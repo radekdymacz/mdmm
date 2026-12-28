@@ -1486,6 +1486,23 @@ const MdJourneys = (() => {
 		]
 	};
 
+	/* the letter keys as 16 pads: P turns them on, each key plays its own track, the selection and the pattern stay; P again: the piano */
+	const notePads = {
+		name: "md-keys-pads", proves: [],
+		steps: [
+			go("seq"), sel(() => soundTrack()),
+			{ say: "press P: the toast and the engine menu say 16 pads", act: async (u, c) => { document.activeElement?.blur?.(); if (KB.pads) setPadKeys(false); c.sel = S.sel; c.sent = []; c.send = Bridge.send; Bridge.send = (m, ...a) => { c.sent.push(m); return c.send.call(Bridge, m, ...a); }; u.key("p"); await sleep(200); },
+				screen: () => ok(KB.pads && /16 pads/.test(toastText()) && /16 PADS/.test($1('#engsel option[value="padKeys"]').textContent), "toast " + toastText()) },
+			{ say: "press Q, R, T, A and K: tracks 1, 4, 5, 9 and 16 play and stop, R randomises nothing, T taps nothing", act: async (u, c) => { c.sent.length = 0; for (const k of "qrtak") { u.key(k); await sleep(60); } },
+				screen: c => ok(S.sel === c.sel, "selected " + S.sel),
+				machine: c => { const of = op => c.sent.filter(m => m.op === op).map(m => m.t).join(); return ok(of("noteOn") === "0,3,4,8,15" && of("noteOff") === "0,3,4,8,15" && c.sent.every(m => /^note/.test(m.op)), "sent " + JSON.stringify(c.sent)); } },
+			{ say: "press ?: the keyboard view draws the track numbers on the pads", act: u => u.key("?", { shift: true }), screen: () => ok(/9$/.test($1('#keyspop .kv-cap[data-code="KeyA"]')?.textContent || "") && $1('#keyspop .kv-cap[data-code="KeyR"]')?.dataset.ids.includes("pads"), `A "${$1('#keyspop .kv-cap[data-code="KeyA"]')?.textContent}", R ${$1('#keyspop .kv-cap[data-code="KeyR"]')?.dataset.ids}`) },
+			{ say: "Escape, P again, then A: the selected track plays", act: async (u, c) => { u.key("Escape"); await sleep(100); u.key("p"); await sleep(100); c.sent.length = 0; u.key("a"); await sleep(100); },
+				machine: c => ok(!KB.pads && c.sent.find(m => m.op === "noteOn")?.t === c.sel, "sent " + JSON.stringify(c.sent)) }
+		],
+		async tidy(u, c) { if (c.send) Bridge.send = c.send; if (KB.pads) setPadKeys(false); if (!$1("#keyspop").hidden) u.key("Escape"); }
+	};
+
 	/* ---------- more: the lock lane's comforts, paste to many, MUTATE's scope, the Song inspector and drag, RAM, PAN ---------- */
 	const undoUntil = async (u, done, n = 6) => { for (let i = 0; i < n && !done(); i++) { u.key("z", { cmd: true }); await until(() => idle() && done(), 1500); } };
 	const laneSteps = (t, i) => locksOf(t, i).map(([s]) => s);
@@ -3801,7 +3818,7 @@ const MdJourneys = (() => {
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
 		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc,
-		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay,
+		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,
 		dropSyxJ, dropSampleJ, dropSamplesJ, ...viewJs, syxExportKinds, syxVerify, syxNoReadBack, syxPlace, modalLock, songFactoryPlay, lockKeysFit, resetFactory, resetEmpty, syxRunningReach];

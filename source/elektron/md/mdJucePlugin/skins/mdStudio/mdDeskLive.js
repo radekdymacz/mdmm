@@ -140,6 +140,10 @@ function tapTempo() {
 	if (TAP.length >= 2) { const bpm = clamp(Math.round(60000 / ((TAP[TAP.length - 1] - TAP[0]) / (TAP.length - 1)) * 10) / 10, 30, 300); cmd("tempo", { bpm }, "tempo", [[["bpm"], bpm]]); renderTop(); toast("Tap tempo: " + bpm.toFixed(1) + " BPM"); }
 	else toast("Tap tempo: keep tapping T");
 }
+/* before the keys they stand in for (T taps, A to L are the piano: the first entry that matches runs); R has its own word (mdDeskGenUi.js) */
+Keys.bind({ id: "pads-run", scope: "any", keys: [...PAD_KEYS], codes: PAD_CODES, group: "Playing", hidden: true, pads: true, field: true, when: () => padKeys(), run: e => padDown(e), does: "" });
+Keys.bind({ id: "pads", short: PAD_CODES.map((c, t) => t + 1).join(" / "), scope: "any", keys: [[...PAD_KEYS.slice(0, 8)].join(" "), [...PAD_KEYS.slice(8)].join(" ")], group: "Playing", pads: true, dispatched: true,
+	does: "Play the 16 tracks, while the keys are pads: Q to I tracks 1 to 8, A to K tracks 9 to 16. While recording: records the trigs" });
 Keys.bind({ id: "tap-tempo", short: "Tap / Tap", scope: "any", keys: ["T", "B"], group: "Transport", does: "Tap tempo (the average of the last taps; B as in the Monomachine Editor)", when: () => kbOn(), run: tapTempo });
 Keys.bind({ id: "tap-tempo-shift", short: "Tap", scope: "any", keys: ["B"], mod: "shift", group: "Transport", does: "Tap tempo: ⇧B taps on every workspace of both editors", when: () => kbOn(), run: tapTempo });
 
@@ -258,15 +262,38 @@ Bridge.onMessage(m => {
    not at all; while live recording the track's TRIG key. What the core says about it (a refusal, "at its
    own pitch", recording) is said once. Key repeat is ignored; a key let go ends its own note (the core
    keeps one note per track: a later key replaces it). */
-const KB = { oct: 0, vel: KEYS_VEL, held: new Map(), told: new Set() };
+const KB = { oct: 0, vel: KEYS_VEL, held: new Map(), told: new Set(), pads: false };
+/* The letter keys as the 16 track pads instead of the piano (after joelanders #119, the panel from the computer
+   keyboard): the engine menu's COMPUTER KEYS, or the key P; kept in this browser, as the plate is. */
+const PAD_STORE = "mddesk.padKeys";
+function renderPadMenu() {
+	const o = document.querySelector('#engsel option[value="padKeys"]'); if (!o) return;
+	o.textContent = "COMPUTER KEYS: " + (KB.pads ? "16 PADS" : "PIANO");
+	o.title = KB.pads ? "The keys Q to I play tracks 1 to 8, A to K tracks 9 to 16. Click for the piano of the selected track."
+		: "The keys A to L play the selected track as a piano. Click for 16 pads, one per track.";
+}
+function setPadKeys(on) {
+	[...KB.held.keys()].forEach(kbUp);
+	KB.pads = !!on; try { localStorage.setItem(PAD_STORE, on ? "1" : "0"); } catch (_) { }
+	renderPadMenu();
+	toast(on ? "Computer keys: 16 pads. Q to I play tracks 1 to 8, A to K tracks 9 to 16." : "Computer keys: piano. A to L play the selected track.");
+}
+try { KB.pads = localStorage.getItem(PAD_STORE) === "1"; } catch (_) { }
+renderPadMenu();
+/* the letter keys are pads now (no dialog or text field has them) */
+function padKeys() { return KB.pads && kbOn(); }
+function padDown(e) { const t = padTrack(e.code); if (t >= 0) kbPlay(e, t, 0); }
 /* the keys that play and act on tracks: no dialog or panel open (GLOBAL, AUDIO / MIDI, the library, the picker, the
    keys list, a question), no text field focused: the one rule of both editors (deskKeys.js) */
 function kbOn() { return Keys.free(); }
 function kbTell(key, text) { if (KB.told.has(key)) return; KB.told.add(key); toast(text); }
 function kbSaid(r) { const say = r.ok ? r.note : (r.errors || [])[0]; if (say) kbTell(say, say); }
 function kbDown(e) {
-	if (e.repeat || KB.held.has(e.code)) return;
-	const t = S.sel, pitch = keyPitch(e.code.replace(/^Key/, ""), KB.oct); if (!V.tracks[t] || pitch == null) return;
+	kbPlay(e, S.sel, keyPitch(e.code.replace(/^Key/, ""), KB.oct));
+}
+/* key e.code plays track t until it is let go */
+function kbPlay(e, t, pitch) {
+	if (e.repeat || KB.held.has(e.code) || !V.tracks[t] || pitch == null) return;
 	if (S.ws === "mix" && audible(t)) DeskTrig.light([t]);
 	Bridge.send({ op: "noteOn", t, vel: KB.vel, pitch }, { onResult: kbSaid }); tx();
 	KB.held.set(e.code, { t, pitch });
@@ -280,11 +307,12 @@ function kbVel(d) { KB.vel = keyVel(KB.vel, d); toast(`Keyboard velocity ${KB.ve
 function kbOct(d) { KB.oct = clamp(KB.oct + d, KEYS_OCT[0], KEYS_OCT[1]); toast(`Keyboard octave ${KB.oct > 0 ? "+" : ""}${KB.oct}`); }
 document.addEventListener("keyup", e => kbUp(e.code));
 addEventListener("blur", () => [...KB.held.keys()].forEach(kbUp));
-Keys.bind({ id: "piano-run", scope: "any", keys: [...KEYS_WHITE], group: "Playing", hidden: true, field: true, when: kbOn, run: kbDown, does: "" });
-Keys.bind({ id: "octave-down", scope: "any", keys: ["Z"], group: "Playing", hidden: true, field: true, when: kbOn, run: () => kbOct(-1), does: "" });
-Keys.bind({ id: "octave-up", scope: "any", keys: ["X"], group: "Playing", hidden: true, field: true, when: kbOn, run: () => kbOct(1), does: "" });
+Keys.bind({ id: "piano-run", scope: "any", keys: [...KEYS_WHITE], group: "Playing", hidden: true, pads: false, field: true, when: () => kbOn() && !KB.pads, run: kbDown, does: "" });
+Keys.bind({ id: "pads-toggle", short: "Pads / piano", scope: "any", keys: ["P"], group: "Playing", when: kbOn, run: () => setPadKeys(!KB.pads), does: () => `The letter keys as 16 track pads or as the piano of the selected track (now ${KB.pads ? "pads" : "the piano"}); also in the engine menu` });
+Keys.bind({ id: "octave-down", scope: "any", keys: ["Z"], group: "Playing", hidden: true, pads: false, field: true, when: () => kbOn() && !KB.pads, run: () => kbOct(-1), does: "" });
+Keys.bind({ id: "octave-up", scope: "any", keys: ["X"], group: "Playing", hidden: true, pads: false, field: true, when: () => kbOn() && !KB.pads, run: () => kbOct(1), does: "" });
 Keys.bind({ id: "velocity-down", scope: "any", keys: ["C"], group: "Playing", hidden: true, field: true, when: kbOn, run: () => kbVel(-1), does: "" });
 Keys.bind({ id: "velocity-up", scope: "any", keys: ["V"], group: "Playing", hidden: true, field: true, when: kbOn, run: () => kbVel(1), does: "" });
-Keys.bind({ id: "piano-white", short: "Play", scope: "any", notes: "C D E F G A B C D", keys: ["A S D F G H J K L"], group: "Playing", does: "Play the selected track: white keys C D E F G A B C D, from any workspace. ROM and RAM-P machines are pitched (PTCH, 3 steps a semitone; given back when the key is let go), others play at their own pitch. While recording: records the trig" });
-Keys.bind({ id: "octave", short: "Oct − / Oct +", scope: "any", keys: ["Z", "X"], group: "Playing", does: () => `Octave down / up, −2 to +2 (now ${KB.oct > 0 ? "+" : ""}${KB.oct})` });
+Keys.bind({ id: "piano-white", pads: false, short: "Play", scope: "any", notes: "C D E F G A B C D", keys: ["A S D F G H J K L"], group: "Playing", does: "Play the selected track: white keys C D E F G A B C D, from any workspace. ROM and RAM-P machines are pitched (PTCH, 3 steps a semitone; given back when the key is let go), others play at their own pitch. While recording: records the trig" });
+Keys.bind({ id: "octave", pads: false, short: "Oct − / Oct +", scope: "any", keys: ["Z", "X"], group: "Playing", does: () => `Octave down / up, −2 to +2 (now ${KB.oct > 0 ? "+" : ""}${KB.oct})` });
 Keys.bind({ id: "velocity", short: "Vel − / Vel +", scope: "any", keys: ["C", "V"], group: "Playing", does: () => `Velocity down / up: 20 40 60 80 100 127 (now ${KB.vel})` });

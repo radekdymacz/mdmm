@@ -393,6 +393,11 @@ function keyVel(v, d) {
 	const up = KEYS_VELS.find(x => x > v), down = [...KEYS_VELS].reverse().find(x => x < v);
 	return d > 0 ? up ?? KEYS_VELS[KEYS_VELS.length - 1] : down ?? KEYS_VELS[0];
 }
+/* the letter keys as the 16 track pads (a choice of the engine menu, the key P), by their place on any layout: the row
+   from Q is tracks 1-8, the row from A tracks 9-16. A pad plays its track at the sound's own pitch. */
+const PAD_KEYS = "QWERTYUIASDFGHJK", PAD_CODES = [...PAD_KEYS].map(k => "Key" + k);
+/* the track a physical key plays while the keys are pads; -1 for a key that is no pad */
+function padTrack(code) { return PAD_CODES.indexOf(code); }
 /* a white key's pitch at octave oct, in semitones from the track's sound; null for a key that is not one */
 function keyPitch(key, oct) {
 	const k = KEYS_WHITE.indexOf(key);

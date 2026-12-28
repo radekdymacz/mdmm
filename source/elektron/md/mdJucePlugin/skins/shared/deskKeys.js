@@ -53,7 +53,8 @@ const Keys = (() => {
 	   run?: e => void, field?: true, hidden?: true (dispatched, but another entry describes it in the ? overlay),
 	   modal?: "keyspop" (it also runs while that dialog is the top one; every other entry is off while one is open)
 	     or "panel" (it also runs over any panel: the library, AUDIO / MIDI, and the GLOBAL page; never over a question),
-	   code?: "KeyR" (matched on the physical key, e.code: with Alt or Cmd held macOS types another character)} */
+	   code?: "KeyR" (matched on the physical key, e.code: with Alt or Cmd held macOS types another character),
+	   codes?: ["KeyQ", ...] (the same for a block of keys that is played by place, on any keyboard layout)} */
 	function bind(entry) { list.push(Object.assign({ mod: "", when: null, field: false }, entry)); }
 	const modOf = e => Modifiers.of(e);
 	/* The one gating rule of both editors: while a dialog or a panel is open (the modal layer, deskModal.js:
@@ -77,7 +78,7 @@ const Keys = (() => {
 	function dispatch(e, inField) {
 		const k = norm(e), m = modOf(e), top = modalTop();
 		for (const b of list) {
-			if (!b.run || !(b.code ? e.code === b.code : b.keys.includes(k))) continue;
+			if (!b.run || !(b.codes ? b.codes.includes(e.code) : b.code ? e.code === b.code : b.keys.includes(k))) continue;
 			if (top && !passes(b, top)) continue;
 			const want = b.mod || "", ok = want === m || (want === "" && m === "shift" && k.length === 1 && !/[A-Z]/.test(k));
 			if (!ok || (inField && !b.field) || (b.when && !b.when())) continue;

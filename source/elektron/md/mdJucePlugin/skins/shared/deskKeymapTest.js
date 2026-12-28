@@ -40,6 +40,7 @@ const ONLY = {
 		"step-wheel-lock": "the MD's trig grid (the MM's lock lane: lockstep-wheel)", "step-accent": "MD accent (no accent on MM synth tracks)", "step-slide": "MD slide on a step (the MM's is in the step menu)",
 		"step-select-trig": "the MD's grid: click a trig to select it, Delete removes it, arrows move it (I-036); the MM does this on its roll (roll-select-note)",
 		"trig-type": "the MD's trig type keys under the grid (Esc back to Trig); the MM sets slide, swing and the envelopes in the step menu since 2026-10-12, no trig type row",
+		"pads-run": "the MD's 16 tracks on the letter keys (the MM's letter keys are its piano, black keys too)", "pads": "as pads-run", "pads-toggle": "as pads-run",
 		"picker-audition": "the MD's EDIT KIT preview in the machine picker (MD manual p.11; the Monomachine has none: DESIGN-machine-menus.md §3)" },
 	mm: { "note-pitch": "the piano roll: a selected note's pitch (I-036); the MD has no pitch", "note-octave": "the piano roll: a selected note's octave (I-036)",
 		"roll-select-note": "the piano roll: click a note to select it (I-036); the MD selects steps on Pattern",

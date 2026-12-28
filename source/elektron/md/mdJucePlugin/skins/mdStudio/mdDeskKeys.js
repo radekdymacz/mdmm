@@ -17,7 +17,7 @@ const WS_NAMES = { seq: "Pattern", sound: "Kit", mix: "Mix", sampler: "Sampler",
 let keyView = null;
 function drawKeys() {
 	const pop = $("#keyspop"); if (!pop) return;
-	if (!keyView) keyView = KeyView.mount(pop, { entries: () => Keys.list(), page: () => S.ws, pageName: () => WS_NAMES[S.ws] || "This page", mapping: () => S.mapping,
+	if (!keyView) keyView = KeyView.mount(pop, { entries: () => Keys.list().filter(b => b.pads == null || b.pads === KB.pads), page: () => S.ws, pageName: () => WS_NAMES[S.ws] || "This page", mapping: () => S.mapping,
 		mac: () => Modifiers.mac, groups: KEY_GROUPS, note: () => Modifiers.say("? or Esc closes. Click a key for what it does.") });
 	pop.classList.add("kview");
 	keyView.draw();
@@ -40,7 +40,7 @@ Keys.bind({ id: "zoom-reset", short: "Zoom 100 %", scope: "any", keys: ["0"], mo
 	["tip-step-menu", "Right-click a step: everything a step can do, with its key (Ctrl-click on a Mac)."],
 	["tip-select", "⌘-click or ⌘-drag steps to select them; the LCD's Copy, Clr and Paste then act on the selection."],
 	["tip-undo", "A drag, a paint or a run of rotates is one undo step: ⌘Z takes it back whole."],
-	["tip-play", "A to L play the selected track from any workspace; Z / X move the octave, C / V the velocity."],
+	["tip-play", "A to L play the selected track from any workspace; Z / X move the octave, C / V the velocity. P makes the letter keys 16 pads, one per track."],
 	["tip-reset", "Double-click a value: back to its default. ⇧ while dragging: fine."]
 ].forEach(([id, does]) => Keys.bind({ id, scope: "any", tip: true, keys: [], group: "Tips", does }));
 

@@ -185,7 +185,7 @@
 			"keys": [],
 			"mod": "",
 			"group": "Tips",
-			"does": "A to L play the selected track from any workspace; Z / X move the octave, C / V the velocity.",
+			"does": "A to L play the selected track from any workspace; Z / X move the octave, C / V the velocity. P makes the letter keys 16 pads, one per track.",
 			"tip": true
 		},
 		{
@@ -1274,6 +1274,46 @@
 			"area": "Tracks"
 		},
 		{
+			"id": "pads-run",
+			"scope": "any",
+			"keys": [
+				"Q",
+				"W",
+				"E",
+				"R",
+				"T",
+				"Y",
+				"U",
+				"I",
+				"A",
+				"S",
+				"D",
+				"F",
+				"G",
+				"H",
+				"J",
+				"K"
+			],
+			"mod": "",
+			"group": "Playing",
+			"does": "",
+			"hidden": true,
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "pads",
+			"scope": "any",
+			"keys": [
+				"Q W E R T Y U I",
+				"A S D F G H J K"
+			],
+			"mod": "",
+			"group": "Playing",
+			"does": "Play the 16 tracks, while the keys are pads: Q to I tracks 1 to 8, A to K tracks 9 to 16. While recording: records the trigs",
+			"short": "1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9 / 10 / 11 / 12 / 13 / 14 / 15 / 16"
+		},
+		{
 			"id": "tap-tempo",
 			"scope": "any",
 			"keys": [
@@ -1317,6 +1357,18 @@
 			"does": "",
 			"hidden": true,
 			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "pads-toggle",
+			"scope": "any",
+			"keys": [
+				"P"
+			],
+			"mod": "",
+			"group": "Playing",
+			"does": "The letter keys as 16 track pads or as the piano of the selected track (now the piano); also in the engine menu",
+			"short": "Pads / piano",
 			"dispatched": true
 		},
 		{

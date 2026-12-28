@@ -60,13 +60,18 @@ for (const b of run) for (const id of ids(b)) for (const m of mods(b)) { const k
    keys are its own while it is open (deskKeys.js), the page's run only while none is (wave 8: Space hears a machine in
    the machine picker, plays everywhere else) */
 const apart = bs => bs.length === 2 && bs.some(b => b.modal && b.modal !== "panel" && b.when) && bs.some(b => !b.modal);
-const clash = [...by].filter(([k, bs]) => bs.length > 1 && !apart(bs) && (bs.some(b => !b.when) || !EXCLUSIVE.has(k)));
+/* the letter keys as 16 pads (pads-run): the piano and R are off while they are pads (pads: false); T's tap stands behind them
+   in the list, so the pad runs first */
+const padRun = run.find(b => b.id === "pads-run");
+const padApart = bs => bs.length === 2 && bs.includes(padRun) && bs.every(b => b.when && (b === padRun || b.pads === false || list.indexOf(b) > list.indexOf(padRun)));
+check(padRun && padRun.codes.length === 16 && new Set(padRun.codes).size === 16, "16 physical keys are the pads");
+const clash = [...by].filter(([k, bs]) => bs.length > 1 && !apart(bs) && !padApart(bs) && (bs.some(b => !b.when) || !EXCLUSIVE.has(k)));
 check(!clash.length, "no two dispatched entries share a key and modifiers" + (clash.length ? ": " + clash.map(([k, bs]) => `${k} → ${bs.map(name).join(" / ")}`).join("; ") : ""));
 
 /* ---- the approved map is there (RULE 1-3) ---- */
 const has = (m, id) => run.some(b => (b.mod || "") === m && ids(b).includes(id));
 const WANT = [["shift", "KeyB", "tap tempo (⇧B, both editors)"], ["", "KeyA", "a note"], ["", "KeyL", "a note"], ["", "KeyZ", "octave down"], ["", "KeyX", "octave up"], ["", "KeyC", "velocity down"], ["", "KeyV", "velocity up"],
-	["", "Space", "play / stop"], ["alt", "Space", "record + play"], ["", "KeyR", "randomise the selected track"], ["", "KeyM", "mute the selected track"], ["", "KeyT", "tap tempo"], ["", "KeyB", "tap tempo (B, the Monomachine Editor's tap key)"],
+	["", "Space", "play / stop"], ["alt", "Space", "record + play"], ["", "KeyR", "randomise the selected track"], ["", "KeyP", "pads or piano"], ["", "KeyM", "mute the selected track"], ["", "KeyT", "tap tempo"], ["", "KeyB", "tap tempo (B, the Monomachine Editor's tap key)"],
 	["", "ArrowUp", "previous track"], ["", "ArrowDown", "next track"], ["alt", "KeyR", "randomise all"], ["alt", "KeyM", "mute / unmute all"], ["alt", "Delete", "clear the pattern"],
 	["alt", "ArrowLeft", "rotate"], ["alt", "ArrowRight", "rotate"], ["cmd", "KeyZ", "undo"], ["cmd", "KeyC", "copy"], ["cmd", "KeyV", "paste"], ["cmd", "KeyX", "cut the selected steps"], ["cmd", "KeyD", "duplicate the selected steps"],
 	["cmd", "KeyA", "select every step"], ["", "Enter", "the selected steps' trigs"], ["shift", "ArrowRight", "extend the selection"]];
@@ -79,7 +84,7 @@ check(byIdOf("step-select")?.mod === "cmd" && byIdOf("step-extend")?.mod === "cm
 	"a step is selected with ⌘ (⌘⇧ extends); no ⌥ gesture on a step");
 check(!list.some(b => b.area === "Steps" && /fill/i.test(does(b)) && b.mod), "the fill is no ⌘-click any more (the step menu has it)");
 const GONE = [["", "KeyW", "Walk"], ["cmd", "KeyR", "⌘R"], ["shift", "KeyR", "⇧R"], ["shift", "KeyD", "⇧D"], ["shift", "KeyF", "⇧F"], ["shift", "KeyG", "⇧G"], ["shift", "KeyL", "⇧L"]];
-const still = GONE.filter(([m, id]) => has(m, id));
+const still = GONE.filter(([m, id]) => run.some(b => b !== padRun && (b.mod || "") === m && ids(b).includes(id)));	/* W is a pad while the keys are pads */
 check(!still.length, "the removed keys are gone" + (still.length ? ": " + still.map(x => x[2]).join(", ") : ""));
 /* the old mute row (Alt+1..8 / Alt+Q..I) had its own listener: its code list must not come back */
 const page = FILES.map(f => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n") + fs.readFileSync(path.join(__dirname, "mdStudio.html"), "utf8");
