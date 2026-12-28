@@ -1,0 +1,2 @@
+# Licences declared by engine/generated/faust/fna-tom.h (scripts/fna-faust.sh). The first line is the machine's own; a <library>/<function>/license line is a Faust library function inlined into the generated code; a "(file header)" line is a library that declares no licence, recorded with the licence of its file header.
+license = Future Native Audio, all rights reserved (own work; no Faust library used)

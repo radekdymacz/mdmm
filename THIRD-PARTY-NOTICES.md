@@ -29,6 +29,11 @@ No Elektron firmware is shipped. You bring the ROM of the machine you own.
 | Barlow Condensed (page font) | Medium, SemiBold | SIL OFL 1.1 | 2017 The Barlow Project Authors (https://github.com/jpt/barlow) | `source/elektron/md/mdJucePlugin/skins/mdStudio/fonts/OFL-BarlowCondensed.txt` |
 | Silkscreen (page font) | Regular | SIL OFL 1.1 | 2001 The Silkscreen Project Authors (https://github.com/googlefonts/silkscreen) | `source/elektron/md/mdJucePlugin/skins/mdStudio/fonts/OFL-Silkscreen.txt` |
 | Roboto (plug-in settings pages) | variable font, upright and italic | SIL OFL 1.1 | 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic) | `source/jucePluginData/` (the licence is named in the font file's own name table) |
+| Mutable Instruments Plaits, Rings, Elements and stmlib (in the native engine) | pichenettes/eurorack at `f4cfa7697095a28d292bff758beb51deb49b5a86`, pichenettes/stmlib at `d18def816c51d1da0c108236928b2bbd25c17481`; the changes are named in `SOURCE.md` beside it | MIT | 2012-2021 Emilie Gillet | `source/elektron/native/engine/third_party/mutable/LICENSE-MUTABLE.txt` |
+| Airwindows (in the native engine) | ports of effects of airwindows/airwindows, commit `e68f75154ed0`; each file names the effect | MIT | 2016 airwindows (Chris Johnson) | the header of each `source/elektron/native/engine/fnaAw*.h` |
+| chowdsp_wdf (in the native engine) | a plain folder | BSD-3-Clause | 2022 Chowdhury-DSP | `source/elektron/native/libs/fna-analog/third_party/chowdsp_wdf/LICENSE` |
+| Wright Omega (inside chowdsp_wdf) | adapted by Jatin Chowdhury | MIT | 2019 Stefano D'Angelo | the header of `chowdsp_wdf/math/omega.h` |
+| Faust libraries (functions in some generated files of the native engine) | `delays.lib`, `maths.lib` | LGPL-2.1-or-later with the Faust exception, which lets generated code be distributed under other terms | GRAME and the libraries' authors | the `.licences.txt` files in `source/elektron/native/engine/generated/faust/` |
 | Microsoft WebView2 loader (Windows builds only) | linked into the Windows binaries | Microsoft's WebView2 licence | Microsoft Corporation | `WebView2-LICENSE.txt`, shipped in the Windows archive |
 
 The macOS and Linux builds use the system's web view (WKWebView, WebKitGTK) and ship none of it.
@@ -58,6 +63,9 @@ from the open-source Gearmulator project by The Usual Suspects (https://github.c
 joelanders' Machinedrum and Monomachine emulation (https://github.com/joelanders/gearmulator-md-mm). Their original
 README is kept in the source tree as `README.upstream.md`.
 
+**The native engine.** `source/elektron/native` is this project's own engine, played when there is no ROM. It is GPL-3 and
+holds no firmware, table or sample of the original machines; where each part comes from is in its `PROVENANCE.md`.
+
 **Machinedrum, Monomachine and Elektron** are trademarks of Elektron Music Machines MAV AB. This project is not
 affiliated with or endorsed by Elektron.
 
@@ -68,7 +76,7 @@ affiliated with or endorsed by Elektron.
 The full text is in `LICENSE.md`, beside this file in every package and at the root of the source tree. It is not
 repeated here.
 
-### MIT licence (RmlUi, robin_hood, lunasvg, Musashi, Lua, elektron-firmware-tool)
+### MIT licence (RmlUi, robin_hood, lunasvg, Musashi, Lua, elektron-firmware-tool, Mutable Instruments, Airwindows, Wright Omega)
 
 Each component's copyright line is in the table; the terms are these.
 
@@ -135,6 +143,37 @@ LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
 ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+### BSD 3-clause licence (chowdsp_wdf)
+
+Copyright (c) 2022, Chowdhury-DSP. All rights reserved.
+
+```
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
 ### CC0 1.0 Universal (Monocypher)
