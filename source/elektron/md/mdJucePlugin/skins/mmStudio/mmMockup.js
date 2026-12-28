@@ -6237,7 +6237,9 @@ function kitSaveAs(k){if(HOST.kit)return HOST.kit("saveAs",k);if(k===S.kit){kitS
  const go=()=>{const from=S.kit;S.kits[k]={name:S.workName,empty:false,data:captureKit()};S.kit=k;relinkCur(k);setKitState("clean");demoRebase(true);tx();render();drawLib(true);toast("Saved as "+kitName(k)+". It is now the current kit; K"+nn(from)+" keeps its saved version.")};
  if(!S.kits[k].empty){ask(`Overwrite <b>${kitName(k)}</b> with the current kit <b>${kitName(S.kit)}</b>? The machine keeps the overwritten kit in its UNDO KIT.`,[["Overwrite","danger",go],["Cancel","",()=>drawLib(true)]]);return}go()}
 function kitSrc(k){return k===S.kit?{from:k,name:S.workName,empty:false,data:captureKit()}:{from:k,name:S.kits[k].name,empty:S.kits[k].empty,data:S.kits[k].data?clone(S.kits[k].data):null}}
-function kitCopy(k){LCLIP={type:"kit",...kitSrc(k)};if(HOST.library)HOST.library("kitCopy",{k});drawLib(true);toast("Copied "+kitName(k)+(k===S.kit&&S.kitState==="edited"?" with its unsaved edits.":"."))}
+/* the page's copy is what Paste offers: with a machine it says "Copied" itself, and a copy it refused leaves the one before */
+function libCopied(op,args,src){const had=LCLIP;LCLIP=src;if(!HOST.library)return false;HOST.library(op,args,ok=>{if(!ok&&LCLIP===src){LCLIP=had;drawLib()}});drawLib(true);return true}
+function kitCopy(k){if(libCopied("kitCopy",{k},{type:"kit",...kitSrc(k)}))return;drawLib(true);toast("Copied "+kitName(k)+(k===S.kit&&S.kitState==="edited"?" with its unsaved edits.":"."))}
 function kitPut(k,src,verb){if(src.from===k){toast("That is the same slot.");return}
  if(READING.kit.has(k)){toast(READ_NOTE);return}
  if(HOST.library){HOST.library(verb==="Paste"?"kitPaste":"kitCopyTo",verb==="Paste"?{k}:{from:src.from,to:k});return}
@@ -6260,7 +6262,7 @@ function finishRename(ok){const k=LIB.renaming;if(k==null)return;const v=($("#ls
  drawLib(true)}
 /* ----- pattern actions ----- */
 function patSrc(p){return{from:p,has:hasPat(p),kit:S.patKit[p],data:p===S.pat?capturePat():clone(S.patData[p]||emptyPat(S.patInfo[p].len))}}
-function patCopy(p){LCLIP={type:"pat",...patSrc(p)};if(HOST.library)HOST.library("patCopy",{p});drawLib(true);toast("Copied "+patName(p)+": notes, locks, arp, transpose, swing, slide and its kit link.")}
+function patCopy(p){if(libCopied("patCopy",{p},{type:"pat",...patSrc(p)}))return;drawLib(true);toast("Copied "+patName(p)+": notes, locks, arp, transpose, swing, slide and its kit link.")}
 function patPut(p,src,verb){if(src.from===p){toast("That is the same slot.");return}
  if(READING.pattern.has(p)){toast(READ_NOTE);return}
  if(HOST.library){HOST.library(verb==="Paste"?"patPaste":"patCopyTo",verb==="Paste"?{p}:{from:src.from,to:p});return}

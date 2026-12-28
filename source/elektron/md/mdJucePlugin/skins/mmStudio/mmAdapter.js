@@ -241,8 +241,8 @@
 	   answer, which comes after the documents it changed; refused: the view shows the documents again. The op
 	   names its document (MmView.kindOf): the kit that plays gets k, a song row op s (the song the Song workspace
 	   edits), a pattern op p, a track's parts (COPY / PASTE / CLEAR what) both; the global's and the library's ops name their own. */
-	function intent(op, args) {
-		if (!canSend()) { unsent = true; return; }
+	function intent(op, args, done) {
+		if (!canSend()) { unsent = true; if (done) done(false); return; }
 		const g = gesture, v = view(), kind = MmView.kindOf(op), c = MmView.toFw(Object.assign({ op }, structuredClone(args)), v, fwDocs());
 		if (kind === "kit") c.k = cur("kit");
 		else if (kind === "song") c.s = songSlot();
@@ -254,6 +254,7 @@
 			answered(r);
 			if (!r.ok) { V().toast(r.errors[0] || "The machine did not take it."); log(op + ": " + r.errors.join("; ")); }
 			else note(r.note, g);
+			if (done) done(!!r.ok);
 		} });
 		clip = MmView.copied(v, c) || clip;
 		Overlay.add(id, MmView.writes(v, c, clip), docOf(op, c));
@@ -476,7 +477,7 @@
 		intent(op, args) { intent(op, args); },
 		/* the library's slot ops (kitCopy ... patClear, kitRename): intents too; what they would lose the machine
 		   asks first (the "ask" message), and the result brings the slots */
-		library(op, args) { intent(op, args); },
+		library(op, args, done) { intent(op, args, done); },
 		undo() { send({ op: "undo" }, { onResult: r => r.ok ? V().toast(r.note || "Undo") : V().toast(r.errors[0]) }); },
 		redo() { send({ op: "redo" }, { onResult: r => r.ok ? V().toast(r.note || "Redo") : V().toast(r.errors[0]) }); },
 		history() { const h = machine?.history; return { undo: h?.undoCount || 0, redo: h?.redoCount || 0 }; },

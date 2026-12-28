@@ -67,7 +67,7 @@ function page(elements = {}) {	/* elements: what a test puts behind a selector; 
 		+ "\n;__start();\nreturn { S: () => S, Overlay, MmView, MmConvert, docStore, storeDoc, MM_SEAM, Dlg, Banner, mockup: { " +
 			"mutApply, genLive, genEnd, setMachine, songAction, secAction, setSel, clearSel, selCut, selDuplicate, selTrigs, selMark, selMove, selGrow, stepMenuItems, Keys, HOST, " +
 			"rollAdd, rollLen, rollRemove, editSpan, setRollLen, selMoveTo, selClear, pitchSel, rollDelNote, noteSpans, vis, " +
-			"ccRows, mapsOf, srcById, rowIdOf, learnedText, overrideLine, applyMaps, tgtLabel, learnBind, trk, LIB } };";
+			"ccRows, mapsOf, srcById, rowIdOf, learnedText, overrideLine, applyMaps, tgtLabel, learnBind, trk, LIB, kitCopy, patCopy, startRename, drawLib, clip: () => LCLIP } };";
 	const out = new Function("scope", "with (scope) {\n" + src + "\n}")(scope);
 	const run = () => { for (let n = 0; timers.length && n < 10000; n++) timers.shift()(); };
 	run();
@@ -885,6 +885,23 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 	check(open("ArrowDown", false) !== '[9,"pat",[]]', "no list open: an arrow moves the chooser's slot: " + open("ArrowDown", false));
 	for (const key of ["ArrowDown", "Enter", "Delete", "b"])
 		check(open(key, true) === '[9,"pat",[]]', "the Kit list open, " + key + ": the chooser stays as it is: " + open(key, true));
+}
+
+/* ---- codex review 2026-12: a copy the machine refused is not called copied, and the copy before it stays ---- */
+{
+	const p = loaded(), toasts = [], M = p.mockup;
+	p.win.MMView.toast = t => toasts.push(t);
+	M.kitCopy(2);
+	check(lastOp(p, "kitCopy").k === 2 && M.clip().from === 2 && !toasts.length, "Copy goes to the machine; the page says nothing yet: " + toasts);
+	p.recv([Object.assign(result(lastOp(p, "kitCopy")), { note: "Copied K03 X" })]);
+	check(M.clip().from === 2 && toasts.join() === "Copied K03 X", "taken: the machine's words: " + toasts);
+	M.kitCopy(5);
+	p.recv([result(lastOp(p, "kitCopy"), false, ["kit K06 is not loaded yet"])]);
+	check(M.clip().from === 2 && toasts.slice(1).every(t => t === "kit K06 is not loaded yet") && toasts.length > 1, "refused: the reason, and Paste keeps the copy before: " + toasts);
+	M.patCopy(3);
+	check(M.clip().type === "pat", "a pattern's copy");
+	p.recv([result(lastOp(p, "patCopy"), false, ["not loaded"])]);
+	check(M.clip().type === "kit" && M.clip().from === 2, "refused too: the kit stays copied");
 }
 
 /* ---- "Load the edits, then save": the forced save goes only when the load was taken (the transport can start while asked) ---- */
