@@ -3456,6 +3456,42 @@ namespace
 		}
 		std::printf("  after the edit, PLAY plays %s first\n", first >= 0 ? ed::mdPatternName(static_cast<uint8_t>(first)).c_str() : "nothing");
 		check(first == 7, "and PLAY plays the edited row (A08) without pressing Reload song");
+		// Paused (MIDI Stop) in SONG mode, row 1 becomes A06: the edits reach the machine and SAVE SONG keeps them
+		{
+			rig.page(R"({"op":"pause","id":20})");
+			rig.runUntil([&] { return !rig.pageTelemetry().playing; }, 1500);
+			rig.run(300);
+			const auto before = rig.messageKinds[0x6c];
+			rig.page(R"({"op":"rowSet","s":6,"i":0,"row":{"kind":"pattern","pattern":5,"repeats":0,"start":0,"end":8,"tempo":null,"mutes":[]},"id":21})");
+			const bool needed2 = rig.runUntil([&] { return rig.desk().linkState().songReloadNeeded; }, 1500);
+			const bool cleared = rig.runUntil([&] { return !rig.desk().linkState().songReloadNeeded; }, 4000);
+			rig.run(300);	// the need is cleared as LOAD SONG is queued
+			check(needed2 && cleared && rig.messageKinds[0x6c] > before, "paused in SONG mode: the edited song is loaded again by the desk (LOAD SONG)");
+			// The slot gets another song behind the desk's back (row 1 A02), so SAVE SONG shows what the machine holds:
+			// A06 only if the paused machine took LOAD SONG
+			m.send(ed::encodeMdSong(song));
+			rig.run(300);
+			rig.page(R"({"op":"saveSong","s":6,"id":22})");
+			rig.run(1500);
+			// what the slot holds: stopped, the song loaded from it, PLAY
+			rig.page(R"({"op":"stop","id":23})");
+			rig.run(300);
+			rig.page(R"({"op":"stop","id":24})");
+			rig.run(300);
+			rig.page(R"({"op":"selectSong","s":6,"id":25})");
+			rig.run(1000);
+			rig.page(R"({"op":"play","id":26})");
+			int kept = -1;
+			for(int i = 0; i < 1000 && kept < 0; ++i)
+			{
+				rig.run(5);
+				const auto t = rig.pageTelemetry();
+				if(t.playing && t.step == 3)
+					kept = m.read8(0x28d205);
+			}
+			std::printf("  paused, edited, SAVE SONG: row 1 of the stored song plays %s\n", kept >= 0 ? ed::mdPatternName(static_cast<uint8_t>(kept)).c_str() : "nothing");
+			check(kept == 5, "paused: the machine took LOAD SONG, and SAVE SONG stores the edited song (A06)");
+		}
 		rig.page(R"({"op":"stop","id":9})");
 		rig.run(600);
 		rig.page(R"({"op":"seqMode","song":false,"id":4})");
