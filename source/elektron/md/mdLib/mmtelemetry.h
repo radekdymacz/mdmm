@@ -132,6 +132,13 @@ namespace md
 		template<typename Read8>
 		void publish(const Read8& _read8)
 		{
+			publish(_read8, [](uint8_t*, size_t) { return false; });
+		}
+
+		// _copyKit copies the working-kit region at once, or returns false: then _read8 reads it.
+		template<typename Read8, typename CopyKit>
+		void publish(const Read8& _read8, const CopyKit& _copyKit)
+		{
 			const auto read32 = [&](const uint32_t _a)
 			{
 				return (uint32_t(_read8(_a)) << 24) | (uint32_t(_read8(_a + 1)) << 16) | (uint32_t(_read8(_a + 2)) << 8)
@@ -171,16 +178,23 @@ namespace md
 			const auto n = blocks.fetch_add(1, std::memory_order_release);
 			if(n % 8)
 				return;
+			// one copy of the region when the caller has one (Microcontroller::read8 takes a lock for each byte)
+			std::array<uint8_t, g_workingKitSize> copy;
+			const bool copied = _copyKit(copy.data(), copy.size());
+			const auto kitByte = [&](const size_t _i)
+			{
+				return copied ? copy[_i] : static_cast<uint8_t>(_read8(g_workingKitAddress + static_cast<uint32_t>(_i)));
+			};
 			bool changed = workingKitSequence.load(std::memory_order_relaxed) == 0;
 			for(size_t i = 0; i < g_workingKitSize && !changed; ++i)
-				changed = _read8(g_workingKitAddress + static_cast<uint32_t>(i)) != workingKit[i].load(std::memory_order_relaxed);
+				changed = kitByte(i) != workingKit[i].load(std::memory_order_relaxed);
 			if(!changed)
 				return;
 			const auto sequence = workingKitSequence.load(std::memory_order_relaxed);
 			workingKitSequence.store(sequence + 1, std::memory_order_relaxed);
 			std::atomic_thread_fence(std::memory_order_release);
 			for(size_t i = 0; i < g_workingKitSize; ++i)
-				workingKit[i].store(_read8(g_workingKitAddress + static_cast<uint32_t>(i)), std::memory_order_relaxed);
+				workingKit[i].store(kitByte(i), std::memory_order_relaxed);
 			workingKitSequence.store(sequence + 2, std::memory_order_release);
 		}
 

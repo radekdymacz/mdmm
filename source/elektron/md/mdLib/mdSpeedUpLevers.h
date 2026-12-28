@@ -33,9 +33,10 @@ namespace md
 		LinkCopy	= 1u << 15,	// MD block link: tracks copied as runs of memory, not word by word
 		LinkRows	= 1u << 16,	// MM block link: DMA moves the rows of a burst as runs of memory
 		ModeTail	= 1u << 17,	// mode-changing blocks run from the dispatcher and check the mode as they leave
+		KitCopy		= 1u << 18,	// the editor's look at the working kit takes the patch RAM lock once, not per byte
 	};
 
-	constexpr uint32_t g_allSpeedUpLevers = 0x3ffffu;
+	constexpr uint32_t g_allSpeedUpLevers = 0x7ffffu;
 
 	constexpr uint32_t bit(const SpeedUpLever _lever) { return static_cast<uint32_t>(_lever); }
 
@@ -46,9 +47,9 @@ namespace md
 		const char* label;		// the Developer menu's
 	};
 
-	inline const std::array<SpeedUpLeverInfo, 18>& speedUpLevers()
+	inline const std::array<SpeedUpLeverInfo, 19>& speedUpLevers()
 	{
-		static const std::array<SpeedUpLeverInfo, 18> levers{{
+		static const std::array<SpeedUpLeverInfo, 19> levers{{
 			{SpeedUpLever::L1,		"L1",		"L1 UC idle skip: inputs tested once per batch"},
 			{SpeedUpLever::L11,		"L11",		"L11 ColdFire memory fast lane"},
 			{SpeedUpLever::L2b,		"L2B",		"L2b MD DSP catch-ups in one entry"},
@@ -67,6 +68,7 @@ namespace md
 			{SpeedUpLever::LinkCopy,	"LINK_COPY",	"MD block link: tracks copied as runs"},
 			{SpeedUpLever::LinkRows,	"LINK_ROWS",	"MM block link: DMA rows moved as runs"},
 			{SpeedUpLever::ModeTail,	"MODE_TAIL",	"DSP mode-changing blocks entered once (all from the next start)"},
+			{SpeedUpLever::KitCopy,		"KIT_COPY",	"Working kit read under one lock"},
 		}};
 		return levers;
 	}

@@ -1,6 +1,8 @@
 #include "mddeskdevice.h"
+#include "mdmemorymap.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 
 namespace md
@@ -209,7 +211,13 @@ namespace md
 			if(hardware.firmwareFingerprint() == g_mmOs132bFingerprint)
 			{
 				auto& uc = hardware.getUC();
-				m_mmTelemetry->publish([&uc](const uint32_t _a) { return uc.read8(_a); });
+				const bool copyKit = hardware.speedUpLeverOn(SpeedUpLever::KitCopy);
+				m_mmTelemetry->publish([&uc](const uint32_t _a) { return uc.read8(_a); },
+					[&uc, copyKit](uint8_t* _out, const size_t _size)
+					{
+						return copyKit && uc.copyPatchRamRange(_out,
+							memorymap::g_patchOsAlias.offset(MmTelemetry::g_workingKitAddress), _size);
+					});
 			}
 			else
 				m_mmTelemetry->clear();
@@ -286,18 +294,24 @@ namespace md
 					std::memory_order_relaxed);
 		}
 		constexpr auto size = SequencerTelemetry::g_workingKitSize;
+		// One copy under one lock: read8 takes the patch RAM lock for each of the 1,122 bytes.
+		std::array<uint8_t, size> copy;
+		const bool copied = hardware.speedUpLeverOn(SpeedUpLever::KitCopy)
+			&& uc.copyPatchRamRange(copy.data(), memorymap::g_patchOsAlias.offset(SequencerTelemetry::g_workingKitAddress), size);
+		const auto kitByte = [&](const size_t _i)
+		{
+			return copied ? copy[_i] : uc.read8(SequencerTelemetry::g_workingKitAddress + static_cast<uint32_t>(_i));
+		};
 		bool changed = t.workingKitSequence.load(std::memory_order_relaxed) == 0;
 		for(size_t i = 0; i < size && !changed; ++i)
-			changed = uc.read8(SequencerTelemetry::g_workingKitAddress + static_cast<uint32_t>(i))
-				!= t.workingKit[i].load(std::memory_order_relaxed);
+			changed = kitByte(i) != t.workingKit[i].load(std::memory_order_relaxed);
 		if(!changed)
 			return;
 		const auto sequence = t.workingKitSequence.load(std::memory_order_relaxed);
 		t.workingKitSequence.store(sequence + 1, std::memory_order_relaxed);
 		std::atomic_thread_fence(std::memory_order_release);
 		for(size_t i = 0; i < size; ++i)
-			t.workingKit[i].store(uc.read8(SequencerTelemetry::g_workingKitAddress + static_cast<uint32_t>(i)),
-				std::memory_order_relaxed);
+			t.workingKit[i].store(kitByte(i), std::memory_order_relaxed);
 		t.workingKitSequence.store(sequence + 2, std::memory_order_release);
 	}
 }
