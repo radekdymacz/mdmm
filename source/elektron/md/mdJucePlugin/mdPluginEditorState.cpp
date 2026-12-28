@@ -130,7 +130,7 @@ namespace mdJucePlugin
 		// runs, the link between the DSPs follows at its next start only: the line below says so until then.
 		developer.push_back(separator());
 		const bool legacyEmulation = processor.isLegacyEmulation();
-		developer.push_back(action("speed-ups", "Speed-ups (faster, same sound)",
+		developer.push_back(action("speed-ups", "Speed-ups (faster, nearly the same sound)",
 			[&processor]
 			{
 				// what the machine runs now, not when the menu was built: the macOS menu bar may show an older build

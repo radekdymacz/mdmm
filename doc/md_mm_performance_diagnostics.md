@@ -49,7 +49,7 @@ cannot change anything, so it has no switch). **Both positions produce the same 
 block link** (below), checked on both firmwares with the block link off (audio, RAM, SRAM, loader RAM, patch RAM and
 MIDI out are compared); only the host CPU differs.
 
-- **Menu: Developer > Speed-ups (faster, same sound).** Ticked (the default) the speed-ups run; unticked is the
+- **Menu: Developer > Speed-ups (faster, nearly the same sound).** Ticked (the default) the speed-ups run; unticked is the
   old, slower emulation, and the items under Speed-ups (each) are then greyed and unticked. The choice applies at
   once, without restarting (but for the block link, which follows at the machine's next start; until then a line under
   the item says so), and is kept in the plug-in's settings (key `legacyEmulation`, true when they are off) and across

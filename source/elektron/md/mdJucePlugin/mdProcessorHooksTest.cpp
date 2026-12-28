@@ -396,7 +396,7 @@ namespace
 void verifyNativeMenuEntriesCanBeTriggered()
 {
 	juceRmlUi::Menu developer;
-	developer.addEntry("Speed-ups (faster, same sound)", true, [] {});
+	developer.addEntry("Speed-ups (faster, nearly the same sound)", true, [] {});
 	juceRmlUi::Menu levers;
 	levers.addEntry("L1", true, [] {});
 	levers.addEntry("L11", true, [] {});
