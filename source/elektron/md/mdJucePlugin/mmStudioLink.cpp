@@ -183,6 +183,9 @@ namespace mdJucePlugin
 			return m_processor.sendDeskCommands({N::keyCommand(N::OpenRecv)});
 		if(std::find(_keys.begin(), _keys.end(), K::Transpose) != _keys.end())
 			return true;
+		constexpr std::array<std::pair<K, uint32_t>, 11> plain{{{K::Play, N::Play}, {K::Stop, N::Stop}, {K::BankGroup, N::BankGroup}, {K::Record, N::Record},
+			{K::LiveRecord, N::RecordLive}, {K::StepRecord, N::RecordSteps}, {K::ExitDown, N::ExitDown}, {K::ExitUp, N::ExitUp}, {K::Left, N::StepLeft},
+			{K::Right, N::StepRight}, {K::Enter, N::StepClear}}};
 		std::vector<synthLib::DeviceCommand> commands;
 		bool mutes = false;		// the MUTE window is open
 		for(const auto k : _keys)
@@ -193,8 +196,8 @@ namespace mdJucePlugin
 				continue;
 			else if(k == K::Exit)
 				commands.push_back(N::keyCommand(N::CloseRecv));
-			else if(k == K::Play || k == K::Stop || k == K::BankGroup)
-				commands.push_back(N::keyCommand(k == K::Play ? N::Play : k == K::Stop ? N::Stop : N::BankGroup));
+			else if(const auto key = std::find_if(plain.begin(), plain.end(), [&](const auto& _p) { return _p.first == k; }); key != plain.end())
+				commands.push_back(N::keyCommand(key->second));
 			else if(k >= K::Track1 && k <= K::Track6)
 				commands.push_back(N::keyCommand(N::Track1 + (static_cast<uint32_t>(k) - static_cast<uint32_t>(K::Track1))));
 			else if(mutes && k >= K::Trig9 && k <= K::Trig14)

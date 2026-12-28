@@ -248,6 +248,18 @@ namespace mdJucePlugin
 					m_machine.pickPatterns(static_cast<uint8_t>(_command.b), _command.data.data(), std::min<size_t>(_command.size, _command.data.size()));
 				else if(key == OpenRecv || key == CloseRecv)
 					m_recv = key == OpenRecv;
+				else if(key == Record)
+					m_machine.pressRecord();
+				else if(key == RecordLive)
+					m_machine.recordLive();
+				else if(key == RecordSteps)
+					m_machine.recordSteps();
+				else if(key == ExitDown || key == ExitUp)
+					m_machine.holdExit(key == ExitDown);
+				else if(key == StepLeft || key == StepRight)
+					m_machine.moveStep(key == StepRight ? 1 : -1);
+				else if(key == StepClear)
+					m_machine.clearStep();
 				else if(key >= Track1 && key < Track1 + tracks)
 					m_machine.selectTrack(key - Track1);
 				else if(key >= MidiMute1 && key < MidiMute1 + tracks)
@@ -267,7 +279,8 @@ namespace mdJucePlugin
 				t.recvErrors.store(s.badDumps, relaxed);
 				t.tempo.store(s.tempo, relaxed);
 				t.mutes.store(s.mutes, relaxed);
-				t.recording.store(0, relaxed);
+				t.recording.store(s.recording, relaxed);
+				t.stepCursor.store(s.stepCursor, relaxed);
 				t.bankGroup.store(s.bankGroup, relaxed);
 				t.songRow.store(s.songRow, relaxed);
 				t.songSteps.store(s.songSteps, relaxed);

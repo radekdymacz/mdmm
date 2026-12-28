@@ -267,6 +267,8 @@ namespace
 					return &m;
 			return nullptr;
 		};
+		const auto accepted = [&](const int _id) { return until([&] { return reply(_id) != nullptr; }) && reply(_id)->find("ok")->asBool(); };
+		const auto mmTelemetry = _processor.getPlugin().withDeviceLocked([](synthLib::Device* _d) { return dynamic_cast<mdJucePlugin::NativeDevice*>(_d)->mmTelemetry(); });
 		auto& desk = *_processor.getDeskHost();
 		const auto before = desk.nativeContent();
 		op(R"({"op":"step","id":711,"g":1,"p":0,"t":0,"s":2,"v":{"n":[61],"a":1,"f":1,"l":1}})");
@@ -288,9 +290,21 @@ namespace
 		check(until([&] { const auto* p = member({"poly"}); const auto* f = member({"focus"}); return p && p->isBool() && p->asBool() && f && f->isNumber() && f->asNumber() == 3; }),
 			"POLY on track 4");
 		op(R"({"op":"record","id":716,"mode":"grid"})");
-		pump(200);
-		const auto* refused = reply(716);
-		check(refused && !refused->find("ok")->asBool() && elektronData::json::write(*refused).find("cannot record yet") != std::string::npos, "RECORD says why not");
+		check(accepted(716), "GRID RECORDING");
+		op(R"({"op":"record","id":717,"mode":"step","t":1})");
+		check(until([&] { return mmTelemetry->recording == 3 && mmTelemetry->stepCursor == 0; }), "STEP RECORDING on track 2");
+		op(R"({"op":"stepKey","id":718,"key":"right"})");
+		check(until([&] { return mmTelemetry->stepCursor == 1; }), "a rest");
+		const auto silent = desk.nativeContent();
+		_processor.addMidiEvent(synthLib::SMidiEvent(synthLib::MidiEventSource::Editor, 0x91, 64, 100));
+		_processor.addMidiEvent(synthLib::SMidiEvent(synthLib::MidiEventSource::Editor, 0x81, 64, 0));
+		check(until([&] { return mmTelemetry->stepCursor == 2; }) && desk.nativeContent() != silent, "a note is written to its step");
+		op(R"({"op":"record","id":719,"mode":"live"})");
+		check(until([&] { return mmTelemetry->recording == 2 && mmTelemetry->running == 1; }), "LIVE RECORDING plays");
+		op(R"({"op":"record","id":720,"mode":"off"})");
+		check(until([&] { return mmTelemetry->recording == 0; }) && mmTelemetry->running == 1, "off: it plays on");
+		op(R"({"op":"stop","id":721})");
+		check(until([&] { return mmTelemetry->running == 0; }), "STOP");
 		desk.setNativeContent({});
 		check(until([&] { const auto* p = member({"poly"}); return p && p->isBool() && !p->asBool(); }), "a new content is read by the page");
 		pump(1500);

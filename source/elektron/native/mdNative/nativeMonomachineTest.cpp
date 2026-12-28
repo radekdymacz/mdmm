@@ -375,6 +375,129 @@ namespace
 		check(rig.level[2] > 0.01 && rig.level[0] > 0.01, "AB=MIX: CD and the mix");
 	}
 
+	// LIVE, GRID and STEP RECORDING as measured on OS 1.32B
+	void recording()
+	{
+		using R = Monomachine::Recording;
+		Rig rig;
+		const auto mode = [&] { return static_cast<R>(rig.mm.status().recording); };
+		const auto pattern = [&]() -> const ed::MmPattern& { return rig.mm.pattern(90); };
+		constexpr size_t step = 44100 / 8;	// a step at 120 BPM
+		const auto until = [&](const int _step, const size_t _more)
+		{
+			for(int i = 0; i < 6000 && rig.mm.status().step == _step; ++i)
+				rig.run(64, {}, 64);
+			for(int i = 0; i < 6000 && rig.mm.status().step != _step; ++i)
+				rig.run(64, {}, 64);
+			rig.run(_more / 64 * 64, {}, 64);
+		};
+		const auto send = [&](const Bytes& _m)
+		{
+			rig.send(_m);
+			rig.run(64, {}, 64);
+		};
+		rig.send(ed::encodeMmKit(rig.sine(90)));
+		auto empty = blankMonoPattern(90);
+		empty.kit = 90;
+		empty.length = 16;
+		rig.send(ed::encodeMmPattern(empty));
+		rig.send(ed::mmLoadPattern(90));
+		rig.run(256);
+
+		// the modes
+		rig.mm.pressRecord();
+		check(mode() == R::Grid, "RECORD: GRID RECORDING");
+		rig.mm.pressRecord();
+		check(mode() == R::Off, "and off");
+		rig.mm.recordLive();
+		check(mode() == R::Live && rig.mm.status().playing, "RECORD + PLAY: LIVE RECORDING plays");
+		rig.mm.pressRecord();
+		check(mode() == R::Grid && rig.mm.status().playing, "RECORD from LIVE: GRID");
+		rig.mm.recordLive();
+		rig.mm.play();
+		check(mode() == R::Off && rig.mm.status().playing, "PLAY ends LIVE, the pattern plays on");
+		rig.mm.recordLive();
+
+		// notes: the nearest step, their end as a NOTE OFF
+		until(3, step / 4);
+		send({0x90, 69, 100});
+		until(5, step / 4);
+		send({0x80, 69, 0});
+		check(pattern().notes[0][3] == 69 && pattern().amp[0] == 1u << 3 && pattern().filter[0] == 1u << 3 && pattern().lfo[0] == 1u << 3 && pattern().pitch[0] == 1u << 3,
+			"a note is a trig with its note");
+		check(pattern().noteOff[0] == 1u << 5, "a key let go is a NOTE OFF");
+		until(15, step * 3 / 4);
+		send({0x91, 60, 100});	// track 2, ahead of the first step
+		send({0x81, 60, 0});
+		check(pattern().notes[1][0] == 60 && pattern().noteOff[1] == 1u << 1, "before the pattern's end: its first step");
+		until(4, 0);
+		rig.run(step / 64 * 64, {}, 64);
+		check(rig.level[0] > 0.005, "what was recorded is heard");
+		// a chord: keys pressed while one is held, on the same step
+		until(8, step / 8);
+		send({0x92, 60, 100});
+		send({0x92, 64, 100});
+		send({0x92, 67, 100});
+		until(9, 0);
+		for(const uint8_t n : {60, 64, 67})
+			send({0x82, n, 0});
+		check(pattern().notes[2][8] == 60 && pattern().chordNoteCount == 2 && ed::mmStepSet(pattern().chord[2], 8), "a chord is one step's");
+
+		// a value on the track's channel: a lock on the step that plays, a trigless trig where there is none
+		until(6, step / 2);
+		send({0xb0, 48, 33});
+		const auto locks = ed::mmLockParams(pattern());
+		check(locks.size() == 1 && locks[0].track == 0 && pattern().lockRows[0][6] == 33 && pattern().lockRowCount == 1, "a CC is a lock on the step that plays");
+		check(ed::mmStepSet(pattern().pitch[0], 6) && !ed::mmStepSet(pattern().amp[0], 6), "on a step without a trig: a trigless one");
+		until(3, step / 4);
+		send({0xb0, 49, 20});
+		send({0xb0, 48, 34});
+		check(pattern().lockRowCount == 2 && pattern().lockRows[0][6] == 33 && pattern().lockRows[0][3] == 34 && pattern().lockRows[1][3] == 20, "each value has its row");
+		check(ed::decodeMmPattern(ed::encodeMmPattern(pattern())) == pattern(), "the recorded pattern is a whole one");
+
+		// EXIT held: the notes of the track in focus go as they pass
+		rig.mm.selectTrack(0);
+		until(1, 0);
+		rig.mm.holdExit(true);
+		until(5, step / 2);
+		rig.mm.holdExit(false);
+		until(12, 0);
+		check(pattern().amp[0] == 0 && pattern().notes[0][3] > 127 && pattern().noteOff[0] == 0, "EXIT: the notes that pass are erased");
+		check(pattern().notes[1][0] == 60 && pattern().notes[2][8] == 60, "the other tracks keep theirs");
+		rig.mm.stop();
+		check(mode() == R::Off, "STOP ends LIVE");
+
+		// STEP: a note is written to the step and the next one comes
+		rig.send(ed::encodeMmPattern(empty));
+		rig.run(256);
+		rig.mm.recordSteps();
+		check(mode() == R::Step && rig.mm.status().stepCursor == 0, "STOP + RECORD: STEP RECORDING");
+		const auto key = [&](const std::vector<uint8_t>& _notes, const uint8_t _channel = 0)
+		{
+			for(const auto n : _notes)
+				send({static_cast<uint8_t>(0x90 | _channel), n, 100});
+			for(const auto n : _notes)
+				send({static_cast<uint8_t>(0x80 | _channel), n, 0});
+		};
+		key({60});
+		check(rig.mm.status().stepCursor == 1, "a note moves on");
+		rig.mm.moveStep(1);
+		key({62, 65});
+		check(rig.mm.status().stepCursor == 3, "a rest and a chord");
+		key({70}, 1);
+		check(rig.mm.status().stepCursor == 3 && pattern().amp[1] == 0, "a note of another track writes nothing");
+		check(pattern().notes[0][0] == 60 && pattern().notes[0][2] == 62 && pattern().amp[0] == 5 && pattern().chordNoteCount == 1, "the steps hold them");
+		rig.mm.moveStep(-1);
+		rig.mm.clearStep();
+		check(pattern().amp[0] == 1 && pattern().chordNoteCount == 0 && rig.mm.status().stepCursor == 3, "ENTER clears the step and moves on");
+		rig.mm.moveStep(-4);
+		check(rig.mm.status().stepCursor == 15, "the cursor goes round");
+		rig.mm.pressRecord();
+		check(mode() == R::Off, "RECORD leaves it");
+		key({72});
+		check(pattern().amp[0] == 1, "a note is only heard then");
+	}
+
 	void song()
 	{
 		namespace r = ed::mmSongRow;
@@ -908,7 +1031,7 @@ namespace
 
 int main(const int _argc, char** _argv)
 {
-	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"notes", notes},
+	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"notes", notes}, {"recording", recording},
 		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
 		{"perform", perform}, {"arps", arps},
 		{"samples", originalSamples}};

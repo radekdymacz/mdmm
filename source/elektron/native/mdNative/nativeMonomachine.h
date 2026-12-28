@@ -29,7 +29,7 @@ namespace mdNative
 	// Dumps are taken at any time: there is no SYSEX RECV screen here.
 	//
 	// Not played: the locks of LFO values that a MIDI track hears, user waveforms. An arpeggiator plays a track's held notes
-	// but not in POLY, where every note has its voice.
+	// but not in POLY, where every note has its voice. Recording writes the synth tracks, not the MIDI tracks.
 	//
 	// One thread at a time. Rendering allocates nothing; a SysEx dump received or answered allocates its value.
 	class Monomachine
@@ -41,6 +41,8 @@ namespace mdNative
 		static constexpr size_t g_tracks = 6;
 		static constexpr size_t g_patterns = 128;
 		static constexpr size_t g_outputs = 6;	// A-F: AB, CD, EF
+
+		enum class Recording : uint8_t { Off, Grid, Live, Step };
 
 		Monomachine();
 		~Monomachine();
@@ -56,6 +58,13 @@ namespace mdNative
 		void toggleBankGroup() { m_bankGroup ^= 1; }
 		void toggleMidiMute(size_t _track) { m_mutes ^= static_cast<uint16_t>(_track < g_tracks ? 1 << (g_tracks + _track) : 0); }
 		void selectTrack(size_t _track);	// the track the AUTO channel and POLY play
+		// RECORD: GRID RECORDING, or out of STEP RECORDING; LIVE goes to GRID. RECORD + PLAY: LIVE. STOP + RECORD: STEP.
+		void pressRecord();
+		void recordLive();
+		void recordSteps();
+		void holdExit(bool _down) { m_exitHeld = _down; }	// LIVE RECORDING: the notes of the track in focus go as they pass
+		void moveStep(int _by);		// STEP RECORDING: LEFT, RIGHT
+		void clearStep();			// and ENTER: the step is emptied, the next one comes
 		// BANK _bank (0-3) of the bank group held, the TRIG keys (0-15) pressed in order: one picks a pattern, more are a chain.
 		void pickPatterns(uint8_t _bank, const uint8_t* _trigs, size_t _count);
 
@@ -83,6 +92,8 @@ namespace mdNative
 			uint8_t bankGroup = 0;	// 0 A-D, 1 E-H
 			bool playing = false;
 			bool songMode = false;
+			uint8_t recording = 0;	// Recording
+			uint8_t stepCursor = 0;	// STEP RECORDING: the step a note is written to next
 			uint32_t dumps = 0;		// dumps taken so far
 			uint32_t badDumps = 0;	// and refused
 		};
@@ -169,6 +180,7 @@ namespace mdNative
 		// patterns into the sequencer
 		void writePattern(const Pattern& _pattern, const Part& _part, bool _blank);
 		void writeTrack(const Pattern& _pattern, size_t _track, size_t _start, size_t _length);
+		void writeLocks(const Pattern& _pattern, size_t _track, size_t _start, size_t _length);
 		void selectPattern(uint8_t _slot);
 		void stage(uint8_t _slot, const Part& _part);
 		void playingPatternChanged();
@@ -181,6 +193,24 @@ namespace mdNative
 		void clearLoops() { m_loops.fill(-1); }
 		void afterBlock();
 		void switched();
+
+		// recording (nativeMonomachineRecord.cpp)
+		struct Place
+		{
+			uint64_t at = 0;		// the sequencer's step count
+			uint8_t pattern = 0;
+			uint8_t step = 0;
+		};
+		bool recordsLive() const { return m_recording == Recording::Live && m_playing; }
+		void recordNote(size_t _track, uint8_t _note, bool _down);
+		void recordValue(size_t _track, uint8_t _page, uint8_t _index, uint8_t _value);
+		void recordStep(uint64_t _at);
+		void recordPassed();
+		void writeNote(Pattern& _pattern, size_t _track, size_t _step, uint8_t _note, bool _chord);
+		void recorded(size_t _track, const Place& _place);
+		void writeRecorded(size_t _track);
+		Place placeOf(uint64_t _at) const;
+		Place nearestPlace() const;
 
 		// the MIDI tracks
 		void midiStep(size_t _step);
@@ -234,6 +264,17 @@ namespace mdNative
 		bool m_poly = false;
 		Chain m_chain;
 		uint32_t m_dumps = 0, m_badDumps = 0;
+
+		Recording m_recording = Recording::Off;
+		bool m_exitHeld = false;
+		uint8_t m_stepCursor = 0;
+		std::array<Place, g_tracks> m_lastNote{};	// where the track's note was recorded last: a key pressed with it is its chord
+		struct Recorded
+		{
+			Place place;
+			uint8_t track = 0;
+		};
+		std::vector<Recorded> m_recorded;	// notes played ahead of their step: the engine gets them once it has passed
 
 		std::array<std::bitset<128>, g_tracks> m_held;	// the notes MIDI holds
 		// The notes a track's arpeggiator turns into a run.

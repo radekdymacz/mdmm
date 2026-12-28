@@ -42,6 +42,14 @@ namespace mdJucePlugin
 			BankTrigs,
 			OpenRecv,		// SYSEX RECV opened and left: the engine takes dumps on every screen, but the desk drives it there
 			CloseRecv,
+			Record,			// GRID RECORDING on and off
+			RecordLive,
+			RecordSteps,
+			ExitDown,
+			ExitUp,
+			StepLeft,
+			StepRight,
+			StepClear,
 			Track1 = 0x110,
 			MidiMute1 = 0x120	// a toggle, as TRIG 9 to 14 in the MUTE window
 		};

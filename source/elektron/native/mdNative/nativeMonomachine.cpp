@@ -133,6 +133,7 @@ namespace mdNative
 		m_midiLfos = std::make_unique<MidiLfos>();
 		m_in.reserve(1024);
 		m_out.reserve(256);
+		m_recorded.reserve(256);
 		reset();
 	}
 
@@ -155,6 +156,7 @@ namespace mdNative
 		m_pattern = 0;
 		m_tempo = 120 * 24;
 		m_chain = {};
+		m_recording = Recording::Off;
 		applyTune();
 		loadKit(m_patterns[0].kit);
 		writePattern(m_patterns[0], {}, false);
@@ -289,7 +291,11 @@ namespace mdNative
 			if(_a == 123)
 				release(_t);
 			else if(const auto c = md::automation::decodeParameterChange(md::MachineModel::Monomachine, {0xb0, _a, _b}, 0))
+			{
 				setParam(_t, c->page, c->index, c->value);
+				if(recordsLive() && c->page < g_pages && c->index < 8)
+					recordValue(_t, c->page, c->index, c->value);
+			}
 			break;
 		default: break;
 		}
@@ -322,6 +328,8 @@ namespace mdNative
 		const bool plays = arp.mode && !m_poly;
 		if(m_arps[_t].count && (!plays || (_velocity && m_held[_t].none())))
 			release(_t);	// it was switched off, or a new chord comes after the one that stayed
+		if(m_recording == Recording::Step || recordsLive())
+			recordNote(_t, _note, _velocity != 0);
 		m_held[_t].set(_note, _velocity != 0);
 		if(plays)
 		{
@@ -900,20 +908,30 @@ namespace mdNative
 			arp.steps = a.steps[t];
 			s.setMmArp(t, arp);
 			writeTrack(_pattern, t, start, length);
+			writeLocks(_pattern, t, start, length);
 		}
+	}
+
+	// The locks of one track. The rows follow the set bits of the masks, track by track.
+	void Monomachine::writeLocks(const Pattern& _pattern, const size_t _t, const size_t _start, const size_t _length)
+	{
 		size_t row = 0;
-		for(const auto& l : ed::mmLockParams(_pattern))
-		{
-			const auto index = row++;
-			if(index >= Pattern::g_lockRows)
-				break;
-			if(l.page >= g_pages)
-				continue;	// the MIDI page: midiStep reads it
-			const auto id = lockOf(l.page, l.param);
-			for(size_t n = 0; n < length; ++n)
-				if(const auto value = _pattern.lockRows[index][start + n]; value <= 127)
-					s.setStepLock(l.track, n, id, l.page >= g_lfoPage ? lfoValue(l.param, value) : value, true);
-		}
+		for(size_t t = 0; t <= _t; ++t)
+			for(uint8_t page = 0; page < Pattern::g_pages; ++page)
+				for(uint8_t param = 0; param < 8; ++param)
+				{
+					if(!((_pattern.lockMasks[t][page] >> param) & 1))
+						continue;
+					const auto index = row++;
+					if(index >= Pattern::g_lockRows)
+						return;
+					if(t < _t || page >= g_pages)
+						continue;	// the MIDI page: midiStep reads it
+					const auto id = lockOf(page, param);
+					for(size_t n = 0; n < _length; ++n)
+						if(const auto value = _pattern.lockRows[index][_start + n]; value <= 127)
+							m_session->setStepLock(_t, n, id, page >= g_lfoPage ? lfoValue(param, value) : value, true);
+				}
 	}
 
 	// The trigs, notes and note offs of one track: a trig plays its note, or the one before it; a NOTE OFF ends the note
@@ -1148,7 +1166,9 @@ namespace mdNative
 			m_steps = steps;
 			++m_songSteps;
 			midiStep(playingStep());
+			recordStep(steps - 1);
 		}
+		recordPassed();
 		if(m_session->takeChainEnded())
 		{
 			stop();
@@ -1425,6 +1445,7 @@ namespace mdNative
 		for(auto& v : m_midi)
 			v.sent.fill(0xff);
 		m_steps = ~uint64_t{0};
+		m_recorded.clear();
 		m_kitLoads = m_session->engine().kitLoadCount();
 		m_rowPasses = m_session->patternPasses();
 		m_clock.restart();
@@ -1436,6 +1457,8 @@ namespace mdNative
 
 	void Monomachine::pause()
 	{
+		if(m_recording == Recording::Live)
+			m_recording = Recording::Off;
 		m_armed = false;
 		if(!m_playing)
 			return;
@@ -1512,6 +1535,11 @@ namespace mdNative
 
 	void Monomachine::play()
 	{
+		const bool live = recordsLive();
+		if(m_recording != Recording::Grid)
+			m_recording = Recording::Off;
+		if(live)
+			return;		// it plays on
 		if(m_playing)
 			pause();
 		else if(m_paused && m_songMode && m_position < 0)
@@ -1532,6 +1560,8 @@ namespace mdNative
 			send({0xfc});
 		if(!m_playing && !m_paused)
 			m_chain = {};
+		if(m_recording == Recording::Live)
+			m_recording = Recording::Off;
 		m_playing = m_paused = m_armed = false;
 		m_staged = m_ending = false;
 		m_position = -1;
@@ -1659,6 +1689,8 @@ namespace mdNative
 		s.songSteps = std::max(m_songSteps, 0);
 		s.tempo = m_tempo;
 		s.bankGroup = m_bankGroup;
+		s.recording = static_cast<uint8_t>(m_recording);
+		s.stepCursor = m_stepCursor;
 		s.dumps = m_dumps;
 		s.badDumps = m_badDumps;
 		if(m_playing || m_paused)

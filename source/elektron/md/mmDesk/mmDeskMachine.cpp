@@ -42,9 +42,8 @@ namespace mmDesk
 		static const Profile p = []
 		{
 			Profile e{"emu", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
-				"Monomachine's machines without a ROM. LOAD ROM runs the real Monomachine OS 1.32B instead. No recording or user "
+				"Monomachine's machines without a ROM. LOAD ROM runs the real Monomachine OS 1.32B instead. No user "
 				"waveforms yet.", false, true, true, true};
-			e.noRecording = "The native engine cannot record yet: write the notes in the grid, or LOAD ROM to record.";
 			e.noWaves = "The native engine has no user waveforms yet. LOAD ROM to use them.";
 			e.noUndoKit = "The native engine keeps no UNDO KIT.";
 			return e;
