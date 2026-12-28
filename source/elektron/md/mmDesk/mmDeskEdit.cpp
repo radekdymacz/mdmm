@@ -2104,7 +2104,10 @@ namespace mmDesk
 			if(c != ' ')
 				return false;
 		}
-		return true;
+		// a kit saved without a name is a kit: only a cleared one (emptyKit) is empty
+		auto cleared = emptyKit(_k, _k.position);
+		cleared.name = _k.name;
+		return cleared == _k;
 	}
 
 	bool patternHasTrigs(const ed::MmPattern& _p)

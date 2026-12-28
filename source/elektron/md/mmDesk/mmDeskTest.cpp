@@ -2239,6 +2239,14 @@ void unreadSlotsAsk()
 	d.onDeviceSysex(ed::encodeMmKit(other));
 	send(R"({"op":"saveKit","k":9,"id":2})");
 	check(asked("overwriteSlot") && !sent(ed::mmSaveKit(9)), "read, it holds a kit: the overwrite question");
+	other.name.fill(0);
+	d.onDeviceSysex(ed::encodeMmKit(other));
+	send(R"({"op":"saveKit","k":9,"id":21})");
+	check(asked("overwriteSlot") && !sent(ed::mmSaveKit(9)), "a kit without a name is a kit: the question too");
+	auto cleared = mmDesk::emptyKit(other, 9);
+	check(mmDesk::kitIsEmpty(cleared), "a cleared kit is empty");
+	cleared.levels[2] = 90;
+	check(!mmDesk::kitIsEmpty(cleared), "one with a level changed is not");
 
 	auto edited = stored;
 	edited.tracks[0].pages[2][0] = 99;

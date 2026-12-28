@@ -126,8 +126,9 @@ const MmConvert = (() => {
 		return { tracks, midi, multi, menv: { ATK: e[0], DEC: e[1], SUS: e[2], REL: e[3], PORT: e[4] } };
 	}
 	const kitName = d => d.nameBytes && /^ff/i.test(d.nameBytes) ? "" : d.name;
-	/* An unused slot: the firmware marks it with a first name byte of 0xff. */
-	const kitEmpty = d => !!(d.nameBytes && /^ff/i.test(d.nameBytes)) || !d.name.trim();
+	/* An unused slot: the firmware marks it with a first name byte of 0xff. A cleared kit is empty too (no name, six
+	   GND-SIN tracks); any other kit without a name is a kit. */
+	const kitEmpty = d => !!(d.nameBytes && /^ff/i.test(d.nameBytes)) || (!d.name.trim() && (d.tracks || []).every(t => machineName(t.machine) === "GND-SIN"));
 
 	/* ---------------- pattern ---------------- */
 	function arpToPage(a, synth) {

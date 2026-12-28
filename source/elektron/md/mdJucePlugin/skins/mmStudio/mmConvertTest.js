@@ -144,6 +144,8 @@ edits.push(["catalogue: DPRO-WAVE WAVE is 32 waveforms", C.enumN("DPRO-WAVE", "S
 	const unused = { name: "?", nameBytes: "ff00415600000000000000" }, junk = { name: "?A", nameBytes: "ff4100560000000000000000".slice(0, 22) };
 	edits.push(["a never-written kit slot (first name byte 0xff) has no name and is empty", C.kitName(unused) === "" && C.kitEmpty(unused) && C.kitName(junk) === "" && C.kitEmpty(junk)]);
 	edits.push(["a written kit slot keeps its name and is not empty", C.kitName({ name: "ACID BATH" }) === "ACID BATH" && !C.kitEmpty({ name: "ACID BATH" })]);
+	const six = m => ({ name: "", tracks: Array.from({ length: 6 }, (_, i) => ({ machine: i ? 1 : m })) });
+	edits.push(["a kit without a name is empty only when it is a cleared one (six GND-SIN tracks)", C.kitEmpty(six(1)) && !C.kitEmpty(six(4))]);
 }
 /* B-049: the amp envelope the page draws is the catalogue's, the firmware's times (mmDeskFirmwareTest ampenv holds the
    catalogue against the firmware): ATK 64 about 0.14 s, DEC 64 down 20 dB in about 0.55 s, HOLD 64 four steps at any
