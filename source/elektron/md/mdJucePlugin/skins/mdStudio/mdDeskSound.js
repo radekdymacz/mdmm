@@ -71,13 +71,13 @@ function renderSound() {
 	if (!syn.length) syn.push({ key: "syn", title: "Synthesis", g: "syn", knobs: [], n: 0, w: 8, body: `<p class="sgabout">${about(tr.m, Cat) || "This machine has no synthesis knobs."}</p>` });
 	else if (!syn.some(x => x.plot)) syn.about = about(tr.m, Cat);
 	const lfoTip = "SPD DEPTH SHMIX are LFOS LFOD LFOM on the Machinedrum's ROUTING page; the shapes, the target and UPDTE are its LFO page";
-	const shapeRow = sl => `<div class="kv" data-lgf="${sl}"><span class="mono">${sl}</span><div class="shapes${V.os === "X.14" ? " many" : ""}">${(V.os === "X.14" ? SHAPES_X14 : SHAPES).map((n, i) => `<button data-slot="${sl}" data-shape="${i}" aria-pressed="${l[sl] === i}" title="${n}${sl === "SHP2" ? ", inverted" : ""}" aria-label="${sl} ${n}">${shapeIcon(i, sl === "SHP2")}</button>`).join("")}</div></div>`;
+	const shapeRow = sl => `<div class="kv" data-lgf="${sl}"><span class="mono">${sl}</span><div class="shapes">${(V.os === "X.14" ? SHAPES_X14 : SHAPES).map((n, i) => `<button data-slot="${sl}" data-shape="${i}" aria-pressed="${l[sl] === i}" title="${n}${sl === "SHP2" ? ", inverted" : ""}" aria-label="${sl} ${n}">${shapeIcon(i, sl === "SHP2")}</button>`).join("")}</div></div>`;
 	const lfo = [
 		{ key: "lshape", title: `LFO ${t + 1} shape`, g: "lfo", knobs: ["SHMIX"], w: 5, tagTip: lfoTip,
 			/* 0.6 wave 4: Copy LFO, Paste LFO, Clear LFO (mdDeskWhat.js) */
 			menu: `<button class="lfomenu" data-lfom="1" aria-haspopup="menu" title="Copy, paste or clear LFO ${t + 1}" aria-label="LFO ${t + 1}: copy, paste or clear">⋯</button>`,
 			plot: sndPlot(`<canvas class="ed" data-ed="lshape" aria-label="One cycle of the LFO's shape. Drag the dot for SHMIX."></canvas>`, SND_TIP.lshape),
-			body: `<div class="sgline lfoshape">${shapeRow("SHP1")}${shapeRow("SHP2")}${pc("lfo", "SHMIX", { color: SND_COL.lfo })}</div>` },
+			body: `<div class="sgline lfoshape${V.os === "X.14" ? " w11" : ""}">${shapeRow("SHP1")}${shapeRow("SHP2")}${pc("lfo", "SHMIX", { color: SND_COL.lfo })}</div>` },
 		{ key: "lmotion", title: "LFO motion", g: "lfo", knobs: ["SPD", "DEPTH"], w: 3.4, tagTip: lfoTip,
 			plot: sndPlot(`<canvas class="ed" data-ed="lmotion" aria-label="The LFO across one bar. Drag the dot for SPD and DEPTH."></canvas>`, SND_TIP.lmotion),
 			body: `<div class="sgline">${pc("lfo", "SPD", { color: SND_COL.lfo })}${clipGap("lfo", "SPD", "DEPTH")}${pc("lfo", "DEPTH", { color: SND_COL.lfo })}<span class="seg" data-set="upd" data-lgf="UPDTE" title="UPDTE: FREE runs on, TRIG restarts it on every trig, HOLD keeps the value a trig takes">${["FREE", "TRIG", "HOLD"].map(u => `<button data-v="${u}" aria-pressed="${l.UPDTE === u}">${u}</button>`).join("")}</span></div>` },

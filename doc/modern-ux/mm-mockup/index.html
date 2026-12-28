@@ -1289,6 +1289,10 @@ body.learn .pc.mapped{outline:2px solid var(--led)}
 body.learn #bpm,body.learn .l2.ed[data-l2="swing"],body.learn [data-lg],body.learn [data-lgn],body.learn [data-lpid]{outline:1px dashed var(--print2);outline-offset:1px;cursor:pointer}
 body.learn .f.mapped,body.learn .l2.mapped,body.learn [data-lg].mapped,body.learn [data-lgn].mapped,body.learn [data-lpid].mapped{outline:2px solid var(--led)}
 body.learn .f.learnt,body.learn .l2.learnt,body.learn [data-lg].learnt,body.learn [data-lgn].learnt,body.learn .pc.learnt,body.learn [data-lpid].learnt{outline:2px solid var(--cream);box-shadow:0 0 0 4px var(--led)}
+/* the page's keys LEARN takes (a button or a pad of the controller presses them) */
+body.learn #play,body.learn #rec,body.learn #patPrev,body.learn #patNext,body.learn [data-mute],body.learn [data-gmute]{outline:1px dashed var(--print2);outline-offset:1px;cursor:pointer}
+body.learn #play.mapped,body.learn #rec.mapped,body.learn #patPrev.mapped,body.learn #patNext.mapped,body.learn [data-mute].mapped,body.learn [data-gmute].mapped{outline:2px solid var(--led)}
+body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.learn #patNext.learnt,body.learn [data-mute].learnt,body.learn [data-gmute].learnt{outline:2px solid var(--cream);box-shadow:0 0 0 4px var(--led)}
 .pc.mapped:not(.lk) span::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--lcd);margin-right:4px;vertical-align:1px}
 .rowst{height:40px;display:grid;align-content:center;gap:3px;padding-left:6px;font:600 10px var(--sans);letter-spacing:.1em;color:var(--print2)}
 .rowst span{display:flex;gap:4px;align-items:center;white-space:nowrap}
@@ -1944,6 +1948,8 @@ body.deskmidi #main,body.deskmidi #rail{opacity:.3;pointer-events:none;transitio
 .syx-export .sxall,.syx-export .sxlist{display:grid;gap:2px;padding:0 2px}
 .syx-export .sxall{border-bottom:2px solid var(--print);padding-bottom:4px}
 .syx-export.sxallon .sxlist{opacity:.45}
+.syx-export .sxnow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px;border-bottom:1px solid var(--rule)}
+.sxnow b{font:600 13px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print)}
 .sxrow{display:grid;grid-template-columns:18px 110px 210px 1fr;gap:12px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--rule);font:500 14px var(--sans);color:var(--print);cursor:pointer}
 .sxrow b{font:600 13px var(--sans);letter-spacing:.14em;text-transform:uppercase}
 .sxrow small{font:12px var(--mono);color:var(--print3)}
@@ -1971,6 +1977,9 @@ body.deskmidi #main,body.deskmidi #rail{opacity:.3;pointer-events:none;transitio
 .syxpop>.syxbody,.syxpop>.sxlist{flex:1 1 auto;min-height:0;overflow:auto}
 .syxpop>.syxfoot{margin-top:auto}
 .syxtipline{margin:0;height:16px;font:12px var(--mono);color:var(--print2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the export panel is as tall as its rows (in the import panel's height they stretched to 160 px each) */
+.syxpop.syx-export{height:-webkit-fit-content;height:fit-content;max-height:calc(100vh - 32px)}
+.syx-export .sxlist{align-content:start}
 /* The AUDIO / MIDI panel (P6, deskAudio.js), the plate's own keys, LEDs and dropdowns */
 .ampop{position:absolute;z-index:22;width:min(1180px,calc(100vw - 32px));display:grid;gap:10px;align-content:start;padding:14px;background:var(--plate);border:2px solid var(--print);border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.35);overflow:auto;overscroll-behavior:contain;color:var(--print)}
 .ampop[hidden]{display:none}
@@ -3860,7 +3869,8 @@ const Keys = (() => {
 	   run?: e => void, field?: true, hidden?: true (dispatched, but another entry describes it in the ? overlay),
 	   modal?: "keyspop" (it also runs while that dialog is the top one; every other entry is off while one is open)
 	     or "panel" (it also runs over any panel: the library, AUDIO / MIDI, and the GLOBAL page; never over a question),
-	   code?: "KeyR" (matched on the physical key, e.code: with Alt or Cmd held macOS types another character)} */
+	   code?: "KeyR" (matched on the physical key, e.code: with Alt or Cmd held macOS types another character),
+	   codes?: ["KeyQ", ...] (the same for a block of keys that is played by place, on any keyboard layout)} */
 	function bind(entry) { list.push(Object.assign({ mod: "", when: null, field: false }, entry)); }
 	const modOf = e => Modifiers.of(e);
 	/* The one gating rule of both editors: while a dialog or a panel is open (the modal layer, deskModal.js:
@@ -3884,7 +3894,7 @@ const Keys = (() => {
 	function dispatch(e, inField) {
 		const k = norm(e), m = modOf(e), top = modalTop();
 		for (const b of list) {
-			if (!b.run || !(b.code ? e.code === b.code : b.keys.includes(k))) continue;
+			if (!b.run || !(b.codes ? b.codes.includes(e.code) : b.code ? e.code === b.code : b.keys.includes(k))) continue;
 			if (top && !passes(b, top)) continue;
 			const want = b.mod || "", ok = want === m || (want === "" && m === "shift" && k.length === 1 && !/[A-Z]/.test(k));
 			if (!ok || (inField && !b.field) || (b.when && !b.when())) continue;
@@ -5606,6 +5616,8 @@ const Boot = (() => {
 	}
 	function audio(a) { audioRun = a; bootLine(); }
 	function romName(m) { return m === "Monomachine" ? "Monomachine SFX-60 OS 1.32B" : "Machinedrum OS 1.63"; }
+	/* the machines whose newer OS is added from its update file, on top of the user's own image (mdRomInstall.h) */
+	const UPDATES = { Machinedrum: "OS X.14 update (.syx)" };
 	const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 	const links = (m) => {	// which of the card's links show: the first-run ones, or the installed firmware's
 		card.querySelector('[data-bootrom="recheck"]').hidden = m;
@@ -5619,7 +5631,7 @@ const Boot = (() => {
 		card.classList.remove("out", "ind"); card.classList.add("rom", "manage");
 		$b("boott").textContent = `${machine} firmware`;
 		$b("bootline").hidden = true; $b("bootrom").hidden = false;
-		$b("bootzone").textContent = `Choose another ${romName(machine)} ROM (.bin or .zip) to add it`;
+		$b("bootzone").textContent = `Choose another ${romName(machine)} ROM (.bin or .zip)${UPDATES[machine] ? ` or an ${UPDATES[machine]}` : ""} to add it`;
 		const cur = $b("bootcur");
 		cur.innerHTML = `<b>${esc(o.os)}</b><span class="bootfile" title="${esc(o.name)}${o.inFolder ? "" : " (outside the editor's ROM folder)"}">${esc(o.name)}</span><i>${(o.size / 1048576).toFixed(1)} MiB</i>`;
 		cur.hidden = false;
@@ -5748,12 +5760,12 @@ const Boot = (() => {
                             changed, unknown, "no reply", commands, unsent, items:[{kind, slot, name, outcome, text}]} (check: same, differs,
                             unknown, "no reply"); readBack false (I-038): the report is {readBack:false, sent, commands, unsent, items:[]}}
      Syx.exported(m)       {type:"syxExport", ok, running?, text}
-     Syx.exportInfo(m)     {type:"syxExportInfo", model, kinds:{kind:{slots, held, used, first, last}}}
+     Syx.exportInfo(m)     {type:"syxExportInfo", model, kinds:{kind:{slots, held, used, first, last}}, playing:{pattern?, kit?}}
      Syx.resetNews(m)      {type:"syxReset", phase, done, total, text}: a factory reset being prepared
      Syx.openExport()      the export panel (the engine menu's EXPORT SYSEX…)
      Syx.reset()           Reset machine…: the question (the engine menu's RESET MACHINE…)
      Syx.menu(value)       an engine menu entry of the panel's (import, export, reset): true when it was one
-     Syx.host = {choose(), start(kinds, skip, {placeAt, checkOnly, readBack}), stop(), place(placeAt), exportInfo(), exportSave({kinds?, ranges?}),
+     Syx.host = {choose(), start(kinds, skip, {placeAt, checkOnly, readBack}), stop(), place(placeAt), exportInfo(), exportSave({kinds?, ranges?} or {playing, name}),
                  reset(how), ask(html, keys), say(text), machine, factory, samples, memory(), factoryMemory()}   the app's host (machine:
                  its name; factory: it has a factory reset; samples: it keeps samples (the reset's words); I-024: memory() the plug-in's machineMemory, factoryMemory() start
                  from factory memory, a third choice of Reset machine… where memory().available)
@@ -5841,6 +5853,17 @@ const Syx = (() => {
 		const on = Object.keys(kinds).filter(k => kinds[k].on);
 		return { kinds: on, ranges: Object.fromEntries(on.map(k => [k, [Math.min(kinds[k].from, kinds[k].to), Math.max(kinds[k].from, kinds[k].to)]])) };
 	}
+	/* what plays now, a key each: the pattern with its kit, the kit alone, the pattern alone; a slot the host does not name is not offered.
+	   {label, title, request}: the kit goes as it sounds, its unsaved edits in it */
+	function playingKeys(info) {
+		const p = info?.playing || {}, hasP = Number.isInteger(p.pattern), hasK = Number.isInteger(p.kit), out = [];
+		const P = hasP ? slotLabel("pattern", p.pattern) : "", K = hasK ? slotLabel("kit", p.kit) : "", m = info?.model || "machine";
+		const kitWords = "the kit as it sounds now, unsaved edits included";
+		if (hasP && hasK) out.push({ id: "both", label: `Pattern ${P} + kit ${K}`, title: `One .syx with the pattern that plays and ${kitWords}`, request: { playing: ["pattern", "kit"], name: `${m} ${P} ${K}` } });
+		if (hasK) out.push({ id: "kit", label: `Kit ${K}`, title: `One .syx with ${kitWords}`, request: { playing: ["kit"], name: `${m} ${K}` } });
+		if (hasP) out.push({ id: "pattern", label: `Pattern ${P}`, title: "One .syx with the pattern that plays, without its kit", request: { playing: ["pattern"], name: `${m} ${P}` } });
+		return out;
+	}
 	function exportLine(all, kinds, info) {
 		if (all) {
 			const f = info?.kinds || {}, held = ["kit", "pattern", "song", "global"].map(k => f[k] ? `${f[k].held} ${KINDS.find(x => x[0] === k)[1].toLowerCase()}` : "").filter(Boolean);
@@ -5881,7 +5904,7 @@ const Syx = (() => {
 		return { text: `${all ? "✓ " : ""}${verb} ${kp.done} of ${kp.total}`, pct: Math.round(kp.done / kp.total * 100) };
 	}
 	const model = { readBackLoad, readBackSave, readBackTick, KINDS, OFF, slotLabel, capacity, layout, kindSums, toggleRange, outcomes, footLine, kindLine, OUTCOME, placeFirst, EXPORT_KINDS, rangeLabel,
-		exportDefaults, exportRequest, exportLine };
+		exportDefaults, exportRequest, exportLine, playingKeys };
 
 	/* ---- the panel ---- */
 	const pop = document.createElement("div");
@@ -6009,7 +6032,9 @@ const Syx = (() => {
 				: f[k] ? `${f[k].used} used of ${f[k].slots}${f[k].held < f[k].slots ? ` · ${f[k].held} read so far` : ""}${k === "global" ? " · MIDI channels and settings" : ""}${k === "song" ? " · a song's patterns and kits are not added by themselves: tick them too" : ""}` : "";
 			return `<label class="sxrow"><input type="checkbox" data-sxk="${k}"${c.on ? " checked" : ""}${ex.all ? " disabled" : ""}><b>${esc(label)}</b><span class="sxrng">${v("from", c.from)}<i>–</i>${v("to", c.to)}</span><small>${esc(sub)}</small></label>`;
 		};
+		const now = playingKeys(ex.info);
 		pop.innerHTML = `<div class="libhead syxhead"><span class="cap">Export SysEx</span><span class="lcdchip">${esc(ex.info?.model || "")}</span><span class="syxfile">machine → one .syx file</span><button type="button" class="libx" data-syxgo="close" title="Close (Esc)">Esc</button></div>
+			${now.length ? `<div class="sxnow"><b>Playing now</b><span class="btnrow">${now.map(n => `<button type="button" data-sxnow="${n.id}" title="${esc(n.title)}">${esc(n.label)}…</button>`).join("")}</span></div>` : ""}
 			<div class="sxall"><label class="sxrow"><input type="checkbox" data-sxk="all"${ex.all ? " checked" : ""}><b>All</b><span class="sxrng"></span><small>a full backup: every kit, pattern, song and global. Untick to choose kinds and ranges</small></label></div>
 			<div class="sxlist">${ex.info ? EXPORT_KINDS.map(row).join("") : `<p class="syxnote">Asking the editor what it holds…</p>`}</div>
 			<div class="syxfoot"><div class="syxmsg"><p class="syxsum">${esc(exportLine(ex.all, ex.kinds, ex.info))}</p></div><div class="btnrow"><button type="button" data-syxgo="close">Cancel</button><button type="button" class="go" data-syxgo="save"${!ex.all && !Object.values(ex.kinds).some(c => c.on) ? " disabled" : ""}>Save .syx…</button></div></div>`;
@@ -6193,6 +6218,12 @@ const Syx = (() => {
 		if (!pop.contains(e.target)) return;
 		const sv = e.target.closest("[data-sxv]");
 		if (sv) { if (!sv.dataset.dragged) nudge(sv, e.shiftKey ? -1 : 1); delete sv.dataset.dragged; return; }
+		const sn = e.target.closest("[data-sxnow]");
+		if (sn && mode === "export" && hostHas("exportSave")) {
+			const k = playingKeys(ex.info).find(n => n.id === sn.dataset.sxnow);
+			if (k) { pop.hidden = true; Syx.host.exportSave(k.request); }
+			return;
+		}
 		const sp = e.target.closest("[data-sxp]");
 		if (sp && state === "preview" && mode === "import") {
 			const specific = sp.dataset.sxp === "specific";
@@ -6254,6 +6285,12 @@ const Syx = (() => {
 		if (!hostHas("ask")) return;
 		const name = esc(Syx.host.machine || "machine"), f = !!Syx.host.factory, smp = !!Syx.host.samples, mem = memoryHere();
 		const kept = smp ? "globals and samples stay" : "globals stay";
+		if (ownEngine()) {
+			Syx.host.ask(`<b>Reset machine</b><br><br><b>Empty reset</b> clears every kit, pattern and song; ${kept}. One Undo puts them back. It asks a second time.<br>`
+				+ `<b>Start over</b> makes the native engine as it was new: its own kits and patterns, and globals${smp ? " and samples" : ""} too. There is no undo.<br><br>Export SysEx… first keeps a copy in a file.`,
+				[["Empty reset…", "danger", () => resetAgain("empty")], ["Start over…", "danger", startOver], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			return;
+		}
 		Syx.host.ask(`<b>Reset machine</b> (the machine's start-up menu: hold FUNCTION at power on).<br><br><b>Empty reset</b> clears every kit, pattern and song; ${kept}. It asks a second time.<br>`
 			+ (f ? `<b>Factory reset</b> brings back the factory kits, patterns and songs, read from a second ${name} started from your own ROM; ${kept}.<br>`
 				: `Factory reset is not offered: the ${name}'s factory data is not in the editor.<br>`)
@@ -6261,6 +6298,12 @@ const Syx = (() => {
 			+ `<br>One Undo puts the kits, patterns and songs back after an empty or factory reset; starting from factory memory cannot be undone. Export SysEx… first keeps a copy in a file.`,
 			[["Empty reset…", "danger", () => resetAgain("empty")], ...(f ? [["Factory reset…", "", () => resetAgain("factory")]] : []),
 				...(mem ? [["Start from factory memory…", "", memoryAgain]] : []), ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+	}
+	/* no ROM, our own engine plays: it has no factory data, and starting over is at once (machineReset, mdSessionMd/Mm.cpp) */
+	function ownEngine() { return !!(hostHas("ownEngine") && Syx.host.ownEngine()); }
+	function startOver() {
+		Syx.host.ask(`<b>Start over:</b> replace everything the native engine holds with its own start kits and patterns now? What it holds is lost: there is no undo. Export SysEx… first keeps a way back.`,
+			[["Start over", "danger", () => Syx.host.reset("factory")], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	/* I-024 (doc/modern-ux/DESIGN-machine-memory.md): starting from factory memory, where the host keeps a machine memory
 	   (its memory() says available) */
@@ -8549,21 +8592,30 @@ const lgAttr=name=>name?` data-lgn="${name}"`:"";
 let LG={list:null,map:new Map()};
 function globalByName(n){const list=learnGlobals();if(LG.list!==list)LG={list,map:new Map(list.map(x=>[x.name,x.g]))};return LG.map.has(n)?LG.map.get(n):-1}
 /* the Add row's global values, one group per card (the tempo, a track's ARP, ASSIGN ...) */
-function globalOptions(){const groups=[],at={};learnGlobals().forEach(x=>{if(!(x.group in at)){at[x.group]=[];groups.push(x.group)}at[x.group].push(opt(x.g,x.name,""))});
+function globalOptions(actionsOnly){const groups=[],at={};learnGlobals().filter(x=>!actionsOnly||x.action).forEach(x=>{if(!(x.group in at)){at[x.group]=[];groups.push(x.group)}at[x.group].push(opt(x.g,x.name,""))});
  return groups.map(g=>groups.length>1&&at[g].length>1?`<optgroup label="${g}">${at[g].join("")}</optgroup>`:at[g].join("")).join("")}
+/* the page's keys that LEARN takes (limits.globals with action: true, by name): a button or a pad of the controller presses them.
+   A track's name is no such key: LEARN needs it to reach another track's values, so SELECT is on the Add row alone */
+const LEARN_KEYS={play:"PLAY / STOP",rec:"RECORD",patPrev:"PREVIOUS PATTERN",patNext:"NEXT PATTERN"};
+const LEARN_KEY_SEL=Object.keys(LEARN_KEYS).map(k=>"#"+k).join()+",[data-mute],[data-gmute]";
+const learnKeyId=el=>{const t=el.dataset.mute??el.dataset.gmute;return globalByName(t!=null?tLabel(+t)+" MUTE":LEARN_KEYS[el.id])};
+const isAction=x=>x.g!=null&&!!learnGlobals().find(q=>q.g===x.g)?.action;
+/* what the controller sends: "CC 21" or "Note C3" */
+const sourceWords=m=>m.note?"Note "+noteName(m.cc):"CC "+m.cc;
+const learnHint=x=>isAction(x)?"Now press a button or a pad on your controller, or 1-8 for a knob row.":"Now turn a knob on your controller, or press 1-8 for a knob row.";
 const globalMaps=g=>LD().mappings.filter(m=>m.g===g);
 /* a global value's element: .mapped while a CC drives it, .learnt while LEARN waits for a knob for it */
 function markGlobal(el,gid){if(!el)return;const g=gid!=null?gid:globalIdOf(el),mp=g>=0?globalMaps(g):[];
  el.classList.toggle("mapped",mp.length>0);el.classList.toggle("learnt",g>=0&&!!S.learnT&&S.learnT.g===g);
- if(mp.length&&el.classList.contains("pc"))el.title="Mapped: "+mp.map(m=>"CC "+m.cc).join(", ");if(mp.length)el.dataset.mapped="CC "+mp.map(m=>m.cc).join(", ");else delete el.dataset.mapped}
+ if(mp.length&&el.classList.contains("pc"))el.title="Mapped: "+mp.map(sourceWords).join(", ");if(mp.length)el.dataset.mapped=mp.map(sourceWords).join(", ");else delete el.dataset.mapped}
 const inColumn=(m,c)=>c==null||(c==="g"?m.g!=null:m.t===c);
 const l2Mark=k=>{const g=k==="swing"?7:k==="ptrn"?globalByName("PATTERN TRANSPOSE"):-1;return g<0?"":(globalMaps(g).length?" mapped":"")+(S.learnT&&S.learnT.g===g?" learnt":"")};
 const knobRows=()=>S.ctl.sources.filter(x=>x.kind==="cc");
-/* a CC row: a knob row (any channel, the knob's CC) or "x<ch>:<cc>" for any other learned (channel, CC) */
-const rowIdOf=m=>{if(m.ch===255){const k=knobRows().find(x=>x.cc===m.cc);if(k)return k.id}return"x"+m.ch+":"+m.cc};
-const srcById=id=>S.ctl.sources.find(x=>x.id===id)||(/^x\d+:\d+$/.test(id)?(S.ctl.xsrc[id]||(S.ctl.xsrc[id]={id,kind:"cc",val:0})):undefined);
+/* a CC row: a knob row (any channel, the knob's CC) or "x<ch>:<cc>" for any other learned (channel, CC), "x<ch>:n<note>" for a note */
+const rowIdOf=m=>{if(m.note)return"x"+m.ch+":n"+m.cc;if(m.ch===255){const k=knobRows().find(x=>x.cc===m.cc);if(k)return k.id}return"x"+m.ch+":"+m.cc};
+const srcById=id=>S.ctl.sources.find(x=>x.id===id)||(/^x\d+:n?\d+$/.test(id)?(S.ctl.xsrc[id]||(S.ctl.xsrc[id]={id,kind:"cc",val:0})):undefined);
 function ccRows(){const rows=knobRows().map(x=>({id:x.id,ch:255,cc:x.cc,label:x.label}));
- for(const m of LD().mappings){const id=rowIdOf(m);if(!rows.some(r=>r.id===id))rows.push({id,ch:m.ch,cc:m.cc,label:m.ch===255?"CC "+m.cc:"CC "+m.cc+" ch "+(m.ch+1)})}
+ for(const m of LD().mappings){const id=rowIdOf(m);if(!rows.some(r=>r.id===id))rows.push({id,ch:m.ch,cc:m.cc,note:!!m.note,label:sourceWords(m)+(m.ch===255?"":" ch "+(m.ch+1))})}
  return rows}
 const mapsOf=id=>LD().mappings.filter(m=>rowIdOf(m)===id);
 /* the learn document's names are the plug-in's parameter names; the page shows its own (the machine's SYN names) */
@@ -8574,7 +8626,7 @@ const chWords=ch=>ch===255?"any channel":"channel "+(ch+1);
 /* what a mapping hides: the machine's own targets of that (channel, CC), one line */
 function overrideLine(m){const o=m.overrides||[];if(!o.length)return"";const it=o.slice(0,4).map(x=>`on channel ${x.ch+1}: ${tgtLabel(x)}`);
  return`Overrides the machine's CC ${m.cc} ${it.join("; ")}${o.length>4?`; +${o.length-4} more`:""}`}
-const learnedText=m=>`Learned CC ${m.cc} on ${chWords(m.ch)}: ${tgtLabel(m)}.`+(m.overrides&&m.overrides.length?" "+overrideLine(m)+".":"");
+const learnedText=m=>`Learned ${sourceWords(m)} on ${chWords(m.ch)}: ${tgtLabel(m)}.`+(m.overrides&&m.overrides.length?" "+overrideLine(m)+".":"");
 const limitMax=()=>LD().limits?.max||128;
 /* the targets the plug-in's learn takes: the document's limits (without a host: the synth tracks' DATA pages and levels) */
 const canLearn=(t,pg,i)=>{const L=LD().limits;return L?t<L.tracks&&L.params.some(q=>q.pg===pg&&q.i===i):t<6&&pg<=LEVELPG&&(pg<LEVELPG||i===0)};
@@ -8601,8 +8653,8 @@ function ctlSetup(){const app=S.ctl.sources.filter(x=>x.kind!=="cc");return JSON
 function ctlChanged(){tx();if(HOST.modulators)HOST.modulators(ctlSetup())}
 /* The browser mockup has no plug-in: the same edits on its own learn document. A host answers with the document. */
 function localLearn(op,a){const d=S.ctl.doc||(S.ctl.doc={enabled:true,mappings:[],learning:null}),ms=d.mappings;
- if(op==="add"){if(ms.some(m=>m.cc===a.cc&&m.ch===a.ch&&m.g===a.g&&m.t===a.t&&m.pg===a.pg&&m.i===a.i)){toast("Already mapped.");return}
-  ms.push(a.g!=null?{index:ms.length,g:a.g,name:globalName(a.g),cc:a.cc,ch:a.ch,mode:"Absolute",invert:false,overrides:[]}:{index:ms.length,t:a.t,pg:a.pg,i:a.i,name:"",cc:a.cc,ch:a.ch,mode:"Absolute",invert:false,overrides:[]})}
+ if(op==="add"){if(ms.some(m=>m.cc===a.cc&&!!m.note===!!a.note&&m.ch===a.ch&&m.g===a.g&&m.t===a.t&&m.pg===a.pg&&m.i===a.i)){toast("Already mapped.");return}
+  ms.push(a.g!=null?{index:ms.length,g:a.g,name:globalName(a.g),cc:a.cc,...(a.note?{note:true}:{}),ch:a.ch,mode:"Absolute",invert:false,overrides:[]}:{index:ms.length,t:a.t,pg:a.pg,i:a.i,name:"",cc:a.cc,ch:a.ch,mode:"Absolute",invert:false,overrides:[]})}
  else if(op==="remove")ms.splice(a.index,1);else if(op==="invert")ms[a.index].invert=!ms[a.index].invert;
  ms.forEach((m,n)=>m.index=n);if(S.ws==="control")render();else syncControls()}
 const pidRef=pid=>pid==="LVL.0"?{pg:LEVELPG,i:0}:{pg:PAGES.indexOf(pid.split(".")[0]),i:+pid.split(".")[1]};
@@ -8629,26 +8681,26 @@ function renderControl(){const C=S.ctl,rows=ccRows();
  const selRow=rows.find(r=>r.id===C.sel),sel=selRow?{...selRow,kind:"cc"}:srcById(C.sel);
  const cs=rows.map(r=>({...r,kind:"cc",val:srcById(r.id).val})),srcs=[...cs,...C.sources.filter(x=>x.kind!=="cc")];
  const mx=`<div class="mx"><span></span>${ALLT.map(i=>`<span class="mxh" title="${trk(i).name}"><b>${tLabel(i)}</b><small>${i<6?shortM(trk(i).m):"CH"+String(trk(i).ch).padStart(2,"0")}</small></span>`).join("")}<span class="mxh" title="Values that belong to no track: the tempo, the master tune, the multi envelope, the pattern's swing"><b>FX</b><small>GLOBAL</small></span>
-  ${srcs.map(sr=>{const cc=sr.kind==="cc",ms=cc?mapsOf(sr.id):[];return`<button class="srch ${sr.id===C.sel?"sel":""} k-${sr.kind}" data-src="${sr.id}" style="--f:${sr.val/127*100}%"${HOST.notes?` title="${cc?HOST.notes.ccSource:HOST.notes.appSource}"`:""}><span class="sk">${cc?"CC "+sr.cc:"APP"}</span><b>${sr.label}</b><span class="sv mono">${sr.val}</span></button>
+  ${srcs.map(sr=>{const cc=sr.kind==="cc",ms=cc?mapsOf(sr.id):[];return`<button class="srch ${sr.id===C.sel?"sel":""} k-${sr.kind}" data-src="${sr.id}" style="--f:${sr.val/127*100}%"${HOST.notes?` title="${cc?HOST.notes.ccSource:HOST.notes.appSource}"`:""}><span class="sk">${cc?(sr.note?"NOTE ":"CC ")+sr.cc:"APP"}</span><b>${sr.label}</b><span class="sv mono">${sr.val}</span></button>
    ${[...ALLT,"g"].map(i=>{const sl=sr.id===C.sel&&C.selT===i?"sel":"";
     if(i==="g"&&!cc)return"<span></span>";
     if(cc){const ls=ms.filter(m=>inColumn(m,i));return`<button class="mxc ${ls.length?"on":""} ${sl}" data-mxsrc="${sr.id}" data-mxt="${i}" title="${ls.map(tgtLabel).join(", ")||"no mapping"}">${ls.slice(0,2).map(m=>`<i>${tgtName(m)}</i>`).join("")}${ls.length>2?`<i>+${ls.length-2}</i>`:""}</button>`}
     const ls=C.links.filter(l=>l.src===sr.id&&l.t===i);return`<button class="mxc ${ls.length?"on":""} ${sl}" data-mxsrc="${sr.id}" data-mxt="${i}" title="${ls.map(l=>pidLabel(i,l.pid)).join(", ")||"no link"}">${ls.slice(0,2).map(l=>`<i>${pname(i,l.pid)}</i>`).join("")}${ls.length>2?`<i>+${ls.length-2}</i>`:""}</button>`}).join("")}`}).join("")}</div>`;
  let insp;
  if(sel.kind==="cc"){
-  const D=LD(),all=sel.id?mapsOf(sel.id):[],ms=all.filter(m=>inColumn(m,C.selT)),full=D.mappings.length>=limitMax(),addT=clampT(C.addT),lt=D.learning,addG=!!C.addG||C.selT==="g";
+  const D=LD(),all=sel.id?mapsOf(sel.id):[],ms=all.filter(m=>inColumn(m,C.selT)),full=D.mappings.length>=limitMax(),addT=clampT(C.addT),lt=D.learning,addG=!!C.addG||C.selT==="g"||!!sel.note;
   const status=D.paused?`<div class="note" data-learnnote="paused">LEARN is paused: ${D.paused}</div>`
-   :lt?`<div class="note" data-learnnote="learning">Learning <b>${tgtLabel(lt)}</b>: turn a knob on your controller both ways (${lt.got} of ${lt.need}).</div>`
-   :`<div class="note" data-learnnote="hint">Pick a target below, or press LEARN, click any value and turn a knob on your controller (or press 1-8 for a knob row).</div>`;
+   :lt?`<div class="note" data-learnnote="learning">Learning <b>${tgtLabel(lt)}</b>: ${isAction(lt)?"press a button or a pad on your controller.":`turn a knob on your controller both ways (${lt.got} of ${lt.need}).`}</div>`
+   :`<div class="note" data-learnnote="hint">Pick a target below, or press LEARN, click any value and turn a knob on your controller (or press 1-8 for a knob row). A key of the page (play, record, a mute) takes a button or a pad.</div>`;
   const left=D.left&&D.left.length?`<div class="note" data-learnnote="left">Left out when the project loaded (${D.left.length}): ${D.left.slice(0,3).join("; ")}${D.left.length>3?`; +${D.left.length-3} more`:""}</div>`:"";
-  insp=`<section class="card"><header><h3>${sel.label}</h3><span>CC ${sel.cc} · ${chWords(sel.ch)} · saved with the project</span></header>
+  insp=`<section class="card"><header><h3>${sel.label}</h3><span>${sel.note?"Note":"CC"} ${sel.cc} · ${chWords(sel.ch)} · saved with the project</span></header>
   ${status}${left}
   <div class="lhead"><span class="cap">Targets</span>${C.selT!=null?`<button class="ptog on" data-selt="all"><i class="led"></i>${C.selT==="g"?"Global values":tLabel(C.selT)} only</button>`:`<span class="note">${ms.length} target${ms.length===1?"":"s"} · ${D.mappings.length} of ${limitMax()} mappings</span>`}</div>
-  <div class="lnks">${ms.map(m=>`<div class="lnk"><span class="lcdchip" title="${tgtLabel(m)}">${tgtLabel(m)}</span><span class="note" style="grid-column:span 2">${m.mode==="RelativeSigned"?"Relative (signed)":m.mode==="RelativeOffset"?"Relative (offset)":"Absolute"}</span><span></span>
-   <button class="ptog ${m.invert?"on":""}" data-minv="${m.index}"><i class="led"></i>Inv</button><button class="iconkey" data-mdel="${m.index}" aria-label="Remove mapping" title="Remove">×</button></div>${m.overrides&&m.overrides.length?`<div class="note" style="font-size:12px" data-ovr="${m.index}">${overrideLine(m)}</div>`:""}`).join("")||`<div class="note">Not mapped: this row does nothing yet.</div>`}</div>
+  <div class="lnks">${ms.map(m=>`<div class="lnk"><span class="lcdchip" title="${tgtLabel(m)}">${tgtLabel(m)}</span><span class="note" style="grid-column:span 2">${isAction(m)?"Press":m.mode==="RelativeSigned"?"Relative (signed)":m.mode==="RelativeOffset"?"Relative (offset)":"Absolute"}</span><span></span>
+   ${m.note?"<span></span>":`<button class="ptog ${m.invert?"on":""}" data-minv="${m.index}"><i class="led"></i>Inv</button>`}<button class="iconkey" data-mdel="${m.index}" aria-label="Remove mapping" title="Remove">×</button></div>${m.overrides&&m.overrides.length?`<div class="note" style="font-size:12px" data-ovr="${m.index}">${overrideLine(m)}</div>`:""}`).join("")||`<div class="note">Not mapped: this row does nothing yet.</div>`}</div>
   ${full?`<div class="note" data-learnnote="full">${limitMax()} mappings at most: remove one to add another.</div>`:""}
-  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${ALLT.filter(i=>i<learnTracks()).map(i=>opt(i,tLabel(i)+" · "+trk(i).m,addG?-1:addT)).join("")}${opt("g","Global values (tempo, tune, transpose, arp, assign, MIDI tracks)",addG?"g":-1)}</select>
-   <select id="lp" aria-label="Target value">${addG?globalOptions():learnOpts(addT)}</select><button class="cream" id="laddl"${full?" disabled":""}>Add target</button></div>
+  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${sel.note?"":ALLT.filter(i=>i<learnTracks()).map(i=>opt(i,tLabel(i)+" · "+trk(i).m,addG?-1:addT)).join("")}${opt("g","Global values (tempo, tune, transpose, arp, assign, MIDI tracks, keys)",addG?"g":-1)}</select>
+   <select id="lp" aria-label="Target value">${addG?globalOptions(sel.note):learnOpts(addT)}</select><button class="cream" id="laddl"${full?" disabled":""}>Add target</button></div>
   <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div></section>`;
  }else{
  const links=C.links.map((l,li)=>({l,li})).filter(o=>o.l.src===sel.id&&(C.selT==null||o.l.t===C.selT));
@@ -8691,7 +8743,7 @@ document.addEventListener("click",e=>{if(S.ws!=="control")return;const C=S.ctl;
  const mi=e.target.closest("[data-minv]");if(mi){if(HOST.learnInvert)HOST.learnInvert(+mi.dataset.minv);else localLearn("invert",{index:+mi.dataset.minv});return}
  const md=e.target.closest("[data-mdel]");if(md){if(HOST.learnRemove)HOST.learnRemove(+md.dataset.mdel);else localLearn("remove",{index:+md.dataset.mdel});return}
  if(e.target.closest("#laddl")){const pid=$("#lp").value,t=C.addT,row=ccRows().find(r=>r.id===C.sel);
-  if(row){if(!pid)return;const a=$("#lt").value==="g"?{cc:row.cc,g:+pid,ch:row.ch}:{cc:row.cc,t,...pidRef(pid),ch:row.ch};if(HOST.learnAdd)HOST.learnAdd(a);else localLearn("add",a);return}
+  if(row){if(!pid)return;const a=$("#lt").value==="g"?{cc:row.cc,...(row.note?{note:true}:{}),g:+pid,ch:row.ch}:{cc:row.cc,t,...pidRef(pid),ch:row.ch};if(HOST.learnAdd)HOST.learnAdd(a);else localLearn("add",a);return}
   if(C.links.some(l=>l.src===C.sel&&l.t===t&&l.pid===pid)){toast("Already a target.");return}C.links.push({src:C.sel,t,pid,min:0,max:127,curve:"lin",inv:false});ctlChanged();render();return}
  const as=e.target.closest("[data-addsrc]");if(as){const k=as.dataset.addsrc,n=C.sources.filter(x=>x.kind===k).length;const id=k+"X"+Date.now();C.sources.push(k==="lfo"?{id,kind:"lfo",label:"LFO "+"ABCDEFGH"[n],val:64,SHAPE:2,RATE:"1",DEPTH:80}:{id,kind:"rnd",label:"Random "+"ABCDEFGH"[n],val:64,RATE:"1/8",SMOOTH:0,_t:64});C.sel=id;ctlChanged();render();return}});
 document.addEventListener("change",e=>{if(e.target.id==="lt"){if(e.target.value==="g"){S.ctl.addG=true;if(S.ctl.selT!=null)S.ctl.selT="g"}else{S.ctl.addG=false;S.ctl.addT=+e.target.value;if(S.ctl.selT!=null)S.ctl.selT=S.ctl.addT}render()}});
@@ -8699,11 +8751,17 @@ document.addEventListener("change",e=>{if(e.target.id==="lt"){if(e.target.value=
 document.addEventListener("pointerdown",e=>{if(!S.learn)return;const el=e.target.closest(GLOBAL_LEARN_SEL),g=globalIdOf(el);if(g<0){if(el&&el.dataset.lgn){e.preventDefault();e.stopPropagation();toast("This value cannot be learned.")}return}
  e.preventDefault();e.stopPropagation();
  if(LD().limits&&!learnGlobals().some(q=>q.g===g)){toast("This value cannot be learned.");return}
- S.learnT={g};markGlobalAll();toast(`Target: ${globalName(g)}. Now turn a knob on your controller, or press 1-8 for a knob row.`);if(HOST.learnTarget)HOST.learnTarget({...S.learnT})},true);
+ S.learnT={g};markGlobalAll();toast(`Target: ${globalName(g)}. ${learnHint({g})}`);if(HOST.learnTarget)HOST.learnTarget({...S.learnT})},true);
 const GLOBAL_LEARN_SEL='[data-lgn], .pc[data-g="menv"], #bpm, .l2.ed[data-l2="swing"], .stepper';
 /* LEARN is on: a click on a choice of the page picks the learn target and changes nothing */
 document.addEventListener("click",e=>{if(S.learn&&e.target.closest("[data-lgn]")){e.stopPropagation();e.preventDefault()}},true);
-function markGlobalAll(){$$('.pc[data-g="menv"]').forEach(el=>markGlobal(el));markGlobal($("#bpm")&&$("#bpm").closest(".f"),0);$$("[data-l2='swing']").forEach(el=>markGlobal(el));$$("#globpop .stepper").forEach(el=>markGlobal(el));$$("#main [data-lgn], .l2[data-lgn]").forEach(el=>markGlobal(el))}
+function markGlobalAll(){$$('.pc[data-g="menv"]').forEach(el=>markGlobal(el));markGlobal($("#bpm")&&$("#bpm").closest(".f"),0);$$("[data-l2='swing']").forEach(el=>markGlobal(el));$$("#globpop .stepper").forEach(el=>markGlobal(el));$$("#main [data-lgn], .l2[data-lgn]").forEach(el=>markGlobal(el));$$(LEARN_KEY_SEL).forEach(el=>markGlobal(el,learnKeyId(el)))}
+/* LEARN is on: a click on a key of the page picks it as the target, it does nothing else (at the window, so before the key's own handlers) */
+const learnKeyAt=e=>S.learn&&!e.target.closest?.("#dlg")?e.target.closest?.(LEARN_KEY_SEL):null;
+addEventListener("pointerdown",e=>{if(e.button===0&&learnKeyAt(e))e.stopImmediatePropagation()},true);
+addEventListener("click",e=>{const el=learnKeyAt(e);if(!el)return;e.stopImmediatePropagation();e.preventDefault();const g=learnKeyId(el);
+ if(g<0){toast("This key cannot be learned.");return}
+ S.learnT={g};markGlobalAll();toast(`Target: ${globalName(g)}. ${learnHint({g})}`);if(HOST.learnTarget)HOST.learnTarget({...S.learnT})},true);
 
 /* B-169: the LFO choice controls address the same DATA values as its numeric controls. Capture before a choice
    changes the sound; the enhanced dropdown carries the select's target too. */
@@ -9923,7 +9981,7 @@ document.addEventListener("click",e=>{
  if(e.target.closest("#kitPrev,#kitNext")){kitStep(e.target.closest("#kitNext")?1:-1);return}
  if(e.target.closest("#kitf")){toggleLib("kit");return}
  if(e.target.closest("#pat")){toggleLib("pat");return}
- if(e.target.closest("#learnkey")){if(!S.learn&&LD().paused){toast("LEARN is paused: "+LD().paused);return}S.learn=!S.learn;S.learnT=null;document.body.classList.toggle("learn",S.learn);renderTop();if(S.learn)toast("LEARN: click a value, then turn a knob on your controller, or press 1-8 for a knob row.");if(HOST.learning)HOST.learning(S.learn);return}
+ if(e.target.closest("#learnkey")){if(!S.learn&&LD().paused){toast("LEARN is paused: "+LD().paused);return}S.learn=!S.learn;S.learnT=null;document.body.classList.toggle("learn",S.learn);renderTop();if(S.learn)toast("LEARN: click a value and turn a knob on your controller (or press 1-8 for a knob row), or click a key and press a pad.");if(HOST.learning)HOST.learning(S.learn);return}
  if(e.target.closest("#controlkey")){toggleControlPage();return}
  const tb=e.target.closest("#tabs button");if(tb){goWs(tb.dataset.ws);return}
  if(e.target.closest("#play")){if(e.shiftKey)pauseToggle();else playButton();return}
@@ -10244,7 +10302,9 @@ function setAutoReceive(on,hw){const k=document.querySelector('#engsel option[va
    waiting for its note leaves the selection where it is */
 const FOLLOW={t:0,raf:0};
 function followSelect(t){FOLLOW.t=t;if(FOLLOW.raf)return;FOLLOW.raf=requestAnimationFrame(()=>{FOLLOW.raf=0;
- if(FOLLOW.t===S.sel||!$("#dlg").hidden||GP.learn!=null)return;select(FOLLOW.t)})}
+ if(FOLLOW.t===S.sel||!$("#dlg").hidden||GP.learn!=null)return;
+ /* a MIDI track is on the rail's other side */
+ S.side=isMidiT(FOLLOW.t)?"midi":"int";select(FOLLOW.t)})}
 /* the AUDIO / MIDI entry of the engine menu: only where the host has the devices (a standalone) */
 function setAudioEntry(on){const o=document.querySelector('#engsel option[value="audio"]');if(o)o.hidden=o.disabled=!on;Boot.midiRefresh()}
 /* the app sources and their links as the host's engine took them (ctlSetup() shape); the knob rows stay */
@@ -10273,15 +10333,15 @@ const dialogOpen=()=>!$("#dlg").hidden;
    steps share its look, so the dialog is named by its key, Dlg in deskModal.js) */
 function closeFirmwareDialog(){Dlg.drop("firstRun")}
 /* SysEx import and export: the host's file dialogs and document writes; the example shows a pretend file */
-Syx.host={machine:"Monomachine",factory:true,samples:false,
+Syx.host={machine:"Monomachine",factory:true,samples:false,ownEngine:()=>S.eng==="ready"&&ENG.ready[0]==="NATIVE ENGINE",
  choose:()=>{if(HOST.syxChoose)return HOST.syxChoose();Syx.preview({ok:true,file:"example.syx",model:"Monomachine",fullBackup:false,problemCount:0,problems:[],items:{kit:[{slot:0,name:"SUPERWAVES",overwrites:true}],pattern:[{slot:0,name:"A01",kit:0,overwrites:true}],song:[],global:[]}})},
  start:(k,s,o)=>{if(HOST.syxStart)return HOST.syxStart(k,s,o);Syx.progress({phase:"done",done:2,total:2,running:false,text:"2 imported (example).",report:{taken:2,items:[]}})},
  stop:()=>{if(HOST.syxStop)return HOST.syxStop()},
  /* 0.6 (wave 6): SPECIFIC place, the export's kinds and ranges (DigiPRO waveforms too), Reset machine… (empty; factory
     from a second Monomachine started from the ROM since 0.9.1) */
  place:p=>{if(HOST.syxPlace)return HOST.syxPlace(p);Syx.preview({ok:true,file:"example.syx",model:"Monomachine",place:p,items:{kit:[{slot:p.kit??0,from:p.kit?0:undefined,name:"SUPERWAVES",overwrites:!p.kit}],pattern:[{slot:p.pattern??0,from:p.pattern?0:undefined,name:"A01",kit:0,overwrites:!p.pattern}],song:[],global:[]}})},
- exportInfo:()=>{if(HOST.syxExportInfo)return HOST.syxExportInfo();Syx.exportInfo({type:"syxExportInfo",model:"Monomachine",kinds:{kit:{slots:128,held:128,used:8,first:0,last:7},pattern:{slots:128,held:128,used:8,first:0,last:7},song:{slots:24,held:24,used:3,first:0,last:2},global:{slots:8,held:8,used:8,first:0,last:7},wave:{slots:64}}})},
- exportSave:r=>{if(HOST.syxExport)return HOST.syxExport(r);toast("In the plug-in: a save dialog, then "+(r.kinds?r.kinds.join(", "):"every document")+" as one .syx.")},
+ exportInfo:()=>{if(HOST.syxExportInfo)return HOST.syxExportInfo();Syx.exportInfo({type:"syxExportInfo",model:"Monomachine",kinds:{kit:{slots:128,held:128,used:8,first:0,last:7},pattern:{slots:128,held:128,used:8,first:0,last:7},song:{slots:24,held:24,used:3,first:0,last:2},global:{slots:8,held:8,used:8,first:0,last:7},wave:{slots:64}},playing:{pattern:0,kit:0}})},
+ exportSave:r=>{if(HOST.syxExport)return HOST.syxExport(r);toast("In the plug-in: a save dialog, then "+(r.playing?"the "+r.playing.join(" and the ")+" playing now":r.kinds?r.kinds.join(", "):"every document")+" as one .syx.")},
  reset:h=>{if(HOST.machineReset)return HOST.machineReset(h);toast("In the plug-in: the "+h+" reset runs in the SysEx panel (example).")},
  memory:()=>S.mem||null,factoryMemory:()=>{if(HOST.memory)HOST.memory("factory")},
  ask:(h,b)=>ask(h,b),say:t=>toast(t)};

@@ -135,3 +135,6 @@
 .syxpop>.syxbody,.syxpop>.sxlist{flex:1 1 auto;min-height:0;overflow:auto}
 .syxpop>.syxfoot{margin-top:auto}
 .syxtipline{margin:0;height:16px;font:12px var(--mono);color:var(--print2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the export panel is as tall as its rows (in the import panel's height they stretched to 160 px each) */
+.syxpop.syx-export{height:-webkit-fit-content;height:fit-content;max-height:calc(100vh - 32px)}
+.syx-export .sxlist{align-content:start}

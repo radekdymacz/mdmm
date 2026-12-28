@@ -1632,6 +1632,9 @@ body.deskmidi #main,body.deskmidi #rail{opacity:.3;pointer-events:none;transitio
 .syxpop>.syxbody,.syxpop>.sxlist{flex:1 1 auto;min-height:0;overflow:auto}
 .syxpop>.syxfoot{margin-top:auto}
 .syxtipline{margin:0;height:16px;font:12px var(--mono);color:var(--print2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the export panel is as tall as its rows (in the import panel's height they stretched to 160 px each) */
+.syxpop.syx-export{height:-webkit-fit-content;height:fit-content;max-height:calc(100vh - 32px)}
+.syx-export .sxlist{align-content:start}
 /* The UI whites and blacks both editors share (0.9.1, tester requests I-063 and I-064): one value each, so the
    PATTERN key, the key text, the white keys and the lettering look the same on every plate and in both editors.
    The plates keep their own identity (panel colours, LCD, bezel, LEDs, label bars); only the neutral tones are
@@ -1957,12 +1960,14 @@ body.erasing .pc.erasing,body.erasing .fader.erasing{box-shadow:inset 0 0 0 2px 
 .lfoshape .shapes{flex-wrap:nowrap;gap:2px}
 .lfoshape .shapes button{padding:3px}
 .lfoshape .shapes svg{width:22px;height:18px}
-/* X.14 has eleven: two short rows */
-.lfoshape .shapes.many{display:grid;grid-template-columns:repeat(6,auto)}
-.lfoshape .shapes.many button{padding:1px 3px}
-.lfoshape .shapes.many svg{width:20px;height:13px}
 .lfoshape>.pc{min-width:84px}
 @media (max-width:1380px){.lfoshape{gap:10px}.lfoshape .shapes svg{width:18px;height:16px}.lfoshape>.pc{min-width:76px}}
+/* eleven shapes (OS X.14): SHP1 over SHP2 in the same 34 px, SHMIX beside both */
+.lfoshape.w11{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:16px 16px;gap:2px 14px}
+.lfoshape.w11 .shapes{flex:1 1 0;min-width:0}
+.lfoshape.w11 .shapes button{flex:1 1 0;min-width:0;height:16px;padding:0;display:grid;place-items:center}
+.lfoshape.w11 .shapes svg{width:18px;height:12px}
+.lfoshape.w11>.pc{grid-column:2;grid-row:1/3}
 /* a group of menus (the LFO's target): one under the other; the relations side by side on the box line */
 .sgsel{display:flex;flex-direction:column;gap:4px;min-width:0}
 .sgsel.pair{flex-direction:row;gap:8px;height:34px;align-items:center}

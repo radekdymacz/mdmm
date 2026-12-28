@@ -15,7 +15,7 @@
      chose ({step, need, workspaces}); TopFit.onShow, if set, runs after each workspace's line 2 is drawn (the journeys' text floor). Plain DOM, ES2020 (an older WebKit, deskCompat.js). */
 const TopFit = (() => {
 	const STEPS = ["tf1", "tf2", "tf3", "tf4"];
-	let host = null, busy = false, queued = 0, last = { step: 0, need: 0, workspaces: [] }, watchTop = null, watchRow = null, watchPanel = null, lastW = 0;
+	let host = null, busy = false, queued = 0, last = { step: 0, need: 0, workspaces: [] }, watchTop = null, watchRow = null, watchPanel = null, watchKeys = null, lastW = 0;
 	const q = s => document.querySelector(s);
 	/* how far line 2 runs past the room it has: its last slot's right edge against the row's inner right edge */
 	function deficit() {
@@ -81,12 +81,15 @@ const TopFit = (() => {
 		if (deficit() > 0.5) fit();
 	}
 	function later(f) { if (!queued) queued = requestAnimationFrame(f === fit ? () => { queued = 0; fit(); } : check); }
-	function unwatch() { for (const w of [watchTop, watchRow, watchPanel]) if (w) w.disconnect(); watchTop = watchRow = watchPanel = null; }
+	function unwatch() { for (const w of [watchTop, watchRow, watchPanel, watchKeys]) if (w) w.disconnect(); watchTop = watchRow = watchPanel = watchKeys = null; }
 	function watch() {
 		const l2 = q("#lcd2"), panel = q(".lcdpanel"), top = q("header.top") || q(".top");
 		if (l2 && typeof MutationObserver !== "undefined") { watchRow = new MutationObserver(() => later(check)); watchRow.observe(l2, { childList: true, subtree: true, characterData: true }); }
 		/* the meter or the volume strip made, the engine card, the kit name: the panel's own members */
 		if (panel && typeof MutationObserver !== "undefined") { watchPanel = new MutationObserver(() => later(fit)); watchPanel.observe(panel, { childList: true, attributes: true, attributeFilter: ["class"] }); }
+		/* a Setup key shown or hidden (LEARN and CONTROL come with MIDI Learn, after the first fit) */
+		const keys = q(".setkeys");
+		if (keys && typeof MutationObserver !== "undefined") { watchKeys = new MutationObserver(() => later(fit)); watchKeys.observe(keys, { subtree: true, attributes: true, attributeFilter: ["hidden"] }); }
 		if (top && typeof ResizeObserver !== "undefined") { watchTop = new ResizeObserver(() => { if (Math.abs(top.getBoundingClientRect().width - lastW) > 0.5) later(fit); }); watchTop.observe(top); }
 	}
 	function connect(h) {
