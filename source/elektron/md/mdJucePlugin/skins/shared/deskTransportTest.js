@@ -40,6 +40,17 @@ check(DeskTransport.nudged(125.5, 10) === 138.1, "to a tenth of a BPM");
 check(DeskTransport.nudged(290, 10) === 300 && DeskTransport.nudged(31, -10) === 30, "kept to 30-300 BPM");
 check(DeskTransport.clampBpm(120.04) === 120 && DeskTransport.NUDGE === 10, "the tempo to a tenth; the nudge 10 %");
 
+/* the nudge ends at the key's release, also when Shift changed the key's name meanwhile (= comes up as +) */
+{
+	const on = {}, nudges = [], doc = { addEventListener: (t, f) => { on[t] = f; } };
+	const T = new Function("document", "addEventListener", "setTimeout", "module", read("deskTransport.js") + "\n;return DeskTransport;")(doc, () => { }, () => 0, undefined);
+	const h = { nudge: p => nudges.push(p) };
+	T.nudgeKey("=", h, "Equal"); on.keyup({ key: "Shift", code: "ShiftLeft" }); on.keyup({ key: "+", code: "Equal" });
+	check(nudges.join() === "10,0", "= held, Shift pressed, = let go: the nudge ends: " + nudges);
+	T.nudgeKey("-", h, "Minus"); on.keyup({ key: "-", code: "Minus" });
+	check(nudges.join() === "10,0,-10,0", "- held and let go: " + nudges);
+}
+
 /* the wiring: both pages */
 const MD = path.join(HERE, "..", "mdStudio"), MM = path.join(HERE, "..", "mmStudio");
 const mdHtml = fs.readFileSync(path.join(MD, "mdStudio.html"), "utf8"), mmJs = fs.readFileSync(path.join(MM, "mmMockup.js"), "utf8");

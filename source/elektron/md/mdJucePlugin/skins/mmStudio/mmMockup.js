@@ -2361,7 +2361,7 @@ const DeskTransport = (() => {
 	}
 	const tempoShown = () => !!pop;
 	/* a nudge held (pct, the button) or let go (0); the host sends it, the pop-up shows it */
-	let keyHeld = "";
+	let keyHeld = "", codeHeld = "";
 	function nudge(pct, btn) {
 		if (pct === held) return;
 		held = pct;
@@ -2370,15 +2370,16 @@ const DeskTransport = (() => {
 		host?.nudge(pct);
 		setTimeout(draw, 0);
 	}
-	/* the keys - and = held: a nudge while down (the page's key map says when they are free), let go at the key's release */
-	function nudgeKey(key, h) {
+	/* the keys - and = held: a nudge while down (the page's key map says when they are free), let go at the key's release,
+	   known by its place too: with Shift pressed meanwhile = comes up as + */
+	function nudgeKey(key, h, code) {
 		if (keyHeld) return;
 		if (!pop) host = h;
-		keyHeld = key;
+		keyHeld = key; codeHeld = code || "";
 		nudge(key === "=" ? NUDGE : -NUDGE, q(key === "=" ? '[data-tp="n+"]' : '[data-tp="n-"]'));
 	}
 	if (typeof document !== "undefined") {
-		document.addEventListener("keyup", e => { if (keyHeld && e.key === keyHeld) { keyHeld = ""; nudge(0); } }, true);
+		document.addEventListener("keyup", e => { if (keyHeld && (e.key === keyHeld || (codeHeld && e.code === codeHeld))) { keyHeld = ""; nudge(0); } }, true);
 		addEventListener("blur", () => { if (keyHeld) { keyHeld = ""; nudge(0); } });
 		document.addEventListener("keydown", e => { if (pop && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); closeTempo(); } }, true);
 		document.addEventListener("pointerdown", e => { if (pop && !pop.contains(e.target) && !(anchorEl && anchorEl.contains(e.target))) closeTempo(); }, true);
@@ -6564,7 +6565,7 @@ document.addEventListener("keyup",e=>{if(e.key==="Delete"||e.key==="Backspace")e
 /* ===== keys ===== */
 Keys.bind({id:"pause",short:"Pause",scope:"any",keys:["Space"],code:"Space",mod:"shift",group:"Transport",does:"Pause: the machine holds its step; again (or ▶) goes on from it, STOP ends it (also ⇧-click ▶)",run:()=>pauseToggle()});
 Keys.bind({id:"panic",short:"Panic",scope:"any",keys:["."],mod:"cmd",group:"Transport",does:"Panic: every note off (All Notes Off on each track's channel) and STOP",run:()=>panicNow()});
-Keys.bind({id:"tempo-nudge",short:"Nudge",scope:"any",keys:["-","="],group:"Transport",does:"Hold: the tempo 10 % slower (-) or faster (=) while held, as the TEMPO menu's nudge",when:()=>kbOn(),run:e=>DeskTransport.nudgeKey(e.key,TEMPO_HOST)});
+Keys.bind({id:"tempo-nudge",short:"Nudge",scope:"any",keys:["-","="],group:"Transport",does:"Hold: the tempo 10 % slower (-) or faster (=) while held, as the TEMPO menu's nudge",when:()=>kbOn(),run:e=>DeskTransport.nudgeKey(e.key,TEMPO_HOST,e.code)});
 Keys.bind({id:"live-erase",short:"Erase",scope:"any",keys:["Delete","Backspace"],group:"Transport",does:"While live recording, hold: erase the selected track's notes as they play (EXIT held on the machine)",when:()=>S.recMode==="live"&&kbOn(),run:e=>eraseDown(e)});
 Keys.bind({id:"step-move",short:"Back / Rest",scope:"any",keys:["ArrowLeft","ArrowRight"],group:"Transport",does:"Step recording: ← a step back, → on (a rest); Delete clears the step, Esc: done",when:()=>stepOn()&&kbOn(),run:e=>stepKey(e.key==="ArrowLeft"?"left":"right")});
 Keys.bind({id:"step-clear",short:"Clear step",hidden:true,scope:"any",keys:["Delete","Backspace"],group:"Transport",does:"Step recording: clear the step under the cursor and move on",when:()=>stepOn()&&kbOn(),run:()=>stepKey("clear")});

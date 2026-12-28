@@ -108,7 +108,7 @@ const DeskTransport = (() => {
 	}
 	const tempoShown = () => !!pop;
 	/* a nudge held (pct, the button) or let go (0); the host sends it, the pop-up shows it */
-	let keyHeld = "";
+	let keyHeld = "", codeHeld = "";
 	function nudge(pct, btn) {
 		if (pct === held) return;
 		held = pct;
@@ -117,15 +117,16 @@ const DeskTransport = (() => {
 		host?.nudge(pct);
 		setTimeout(draw, 0);
 	}
-	/* the keys - and = held: a nudge while down (the page's key map says when they are free), let go at the key's release */
-	function nudgeKey(key, h) {
+	/* the keys - and = held: a nudge while down (the page's key map says when they are free), let go at the key's release,
+	   known by its place too: with Shift pressed meanwhile = comes up as + */
+	function nudgeKey(key, h, code) {
 		if (keyHeld) return;
 		if (!pop) host = h;
-		keyHeld = key;
+		keyHeld = key; codeHeld = code || "";
 		nudge(key === "=" ? NUDGE : -NUDGE, q(key === "=" ? '[data-tp="n+"]' : '[data-tp="n-"]'));
 	}
 	if (typeof document !== "undefined") {
-		document.addEventListener("keyup", e => { if (keyHeld && e.key === keyHeld) { keyHeld = ""; nudge(0); } }, true);
+		document.addEventListener("keyup", e => { if (keyHeld && (e.key === keyHeld || (codeHeld && e.code === codeHeld))) { keyHeld = ""; nudge(0); } }, true);
 		addEventListener("blur", () => { if (keyHeld) { keyHeld = ""; nudge(0); } });
 		document.addEventListener("keydown", e => { if (pop && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); closeTempo(); } }, true);
 		document.addEventListener("pointerdown", e => { if (pop && !pop.contains(e.target) && !(anchorEl && anchorEl.contains(e.target))) closeTempo(); }, true);
