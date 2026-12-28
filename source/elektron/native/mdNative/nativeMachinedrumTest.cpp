@@ -1,0 +1,427 @@
+// The native Machinedrum (nativeMachinedrum.h) without a ROM: every machine sounds, the protocol the editor speaks is
+// answered, patterns, kits and songs change as measured on OS 1.63, and the state comes back.
+
+#include "nativeMachinedrum.h"
+#include "nativeMachines.h"
+
+#include "elektronData/mdCommands.h"
+#include "elektronData/mdMachines.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+
+using namespace mdNative;
+namespace ed = elektronData;
+
+namespace
+{
+	int g_failures = 0;
+	void check(const bool _ok, const std::string& _what)
+	{
+		if(_ok)
+			return;
+		++g_failures;
+		std::printf("FAIL %s\n", _what.c_str());
+	}
+
+	struct Rig
+	{
+		Machinedrum md;
+		std::vector<float> l, r;
+		std::vector<std::vector<uint8_t>> out;
+
+		void send(const std::vector<uint8_t>& _m) { md.receive(_m.data(), _m.size(), 0); }
+		// renders _frames in blocks of _block; _each after each block
+		double run(const size_t _frames, const std::function<void()>& _each = {}, const size_t _block = 256)
+		{
+			double energy = 0;
+			l.assign(_block, 0);
+			r.assign(_block, 0);
+			for(size_t done = 0; done < _frames; done += _block)
+			{
+				float* o[Machinedrum::g_outputs]{l.data(), r.data()};
+				md.render(nullptr, o, _block);
+				for(size_t i = 0; i < _block; ++i)
+				{
+					check(std::isfinite(l[i]) && std::isfinite(r[i]), "finite audio");
+					energy += l[i] * l[i] + r[i] * r[i];
+				}
+				for(auto& m : md.takeOutput())
+					out.push_back(std::move(m.data));
+				if(_each)
+					_each();
+			}
+			return std::sqrt(energy / (2.0 * static_cast<double>(_frames)));
+		}
+		std::vector<uint8_t> ask(const std::vector<uint8_t>& _m)
+		{
+			out.clear();
+			send(_m);
+			run(256);
+			return out.empty() ? std::vector<uint8_t>{} : out.front();
+		}
+		int statusOf(const ed::MdStatus _s)
+		{
+			const auto v = ed::parseMdStatusResponse(ask(ed::mdStatusRequest(_s)));
+			return v ? v->value : -1;
+		}
+	};
+
+	double db(const double _x) { return 20.0 * std::log10(std::max(_x, 1e-9)); }
+
+	void machines()
+	{
+		Rig rig;
+		rig.send(ed::mdLoadKit(20));
+		size_t sounding = 0;
+		double low = 1e9, high = -1e9;
+		for(uint32_t model = 1; model < 128; ++model)
+		{
+			const auto name = ed::mdMachineName(model);
+			if(name.empty() || name.rfind("INP-", 0) == 0 || name.rfind("MID-", 0) == 0 || name.rfind("CTR-", 0) == 0)
+				continue;
+			rig.send(ed::mdAssignMachine(0, model, ed::MdMachineInit::SynthesisEffectsRouting));
+			rig.run(22050);
+			rig.md.trig(0);
+			const auto level = db(rig.run(22050));
+			std::printf("  %-8s %6.1f dB\n", name.c_str(), level);
+			low = std::min(low, level);
+			high = std::max(high, level);
+			check(level > -72.0, name + " sounds");
+			++sounding;
+			check(rig.md.workingKit().models[0] == model, name + " is in the working kit");
+		}
+		check(sounding == 49, "49 sound machines, " + std::to_string(sounding));
+		std::printf("  from %.1f to %.1f dB\n", low, high);
+	}
+
+	void protocol()
+	{
+		Rig rig;
+		check(rig.statusOf(ed::MdStatus::Pattern) == 0, "status pattern");
+		check(rig.statusOf(ed::MdStatus::Kit) == 0, "status kit");
+		const auto kit = ed::decodeMdKit(rig.ask(ed::mdKitRequest(2)));
+		check(kit && kit->position == 2, "kit dump");
+		const auto pattern = ed::decodeMdPattern(rig.ask(ed::mdPatternRequest(3)));
+		check(pattern && pattern->position == 3 && pattern->kit == 3, "pattern dump");
+		check(ed::decodeMdSong(rig.ask(ed::mdSongRequest(5))).has_value(), "song dump");
+		check(ed::decodeMdGlobal(rig.ask(ed::mdGlobalRequest(7))).has_value(), "global dump");
+
+		// a kit dump writes the slot, not the kit that plays
+		auto k = *kit;
+		k.position = 0;
+		k.levels[3] = 33;
+		rig.send(ed::encodeMdKit(k));
+		rig.run(256);
+		check(rig.md.workingKit().levels[3] != 33, "kit dump: the working kit stays");
+		rig.send(ed::mdLoadKit(0));
+		rig.run(256);
+		check(rig.md.workingKit().levels[3] == 33, "LOAD KIT");
+
+		// CCs: track 6's DEC and level, on the second of the four channels
+		rig.send({0xb1, 41, 77});
+		rig.send({0xb1, 9, 55});
+		rig.run(256);
+		check(rig.md.workingKit().params[5][1] == 77 && rig.md.workingKit().levels[5] == 55, "kit CCs");
+		check(ed::decodeMdKit(rig.ask(ed::mdKitRequest(0)))->params[5][1] != 77, "the slot keeps its value until SAVE KIT");
+		rig.send(ed::mdSaveKit(9));
+		rig.run(256);
+		check(rig.statusOf(ed::MdStatus::Kit) == 9 && ed::decodeMdKit(rig.ask(ed::mdKitRequest(9)))->params[5][1] == 77, "SAVE KIT");
+		rig.send({0xb0, 14, 1});
+		rig.run(256);
+		check(rig.md.status().mutes == 4, "mute CC");
+		rig.send(ed::mdSetLfo(4, 1, 12));
+		rig.send(ed::mdSetMasterFx(ed::MdKit::Eq, 2, 99));
+		rig.send(ed::mdSetKitName("HELLO"));
+		rig.send(ed::mdSetTrigGroup(1, 6));
+		rig.run(256);
+		const auto& w = rig.md.workingKit();
+		check(w.lfos[4].param == 12 && w.masterFx[ed::MdKit::Eq][2] == 99 && w.name[0] == 'H' && w.trigGroups[1] == 6, "kit commands");
+	}
+
+	void trigs()
+	{
+		// every trig sounds, from a pad, a note and a second one a while later; a softer one is softer
+		Rig rig;
+		double first = 0;
+		for(int i = 0; i < 4; ++i)
+		{
+			if(i & 1)
+				rig.send({0x90, 36, 127});
+			else
+				rig.md.trig(0);
+			const auto level = db(rig.run(11025));
+			if(!i)
+				first = level;
+			check(std::abs(level - first) < 3, "trig " + std::to_string(i + 1) + " sounds like the first, " + std::to_string(level));
+			rig.run(66150);
+		}
+		rig.md.trig(0, 40);
+		check(db(rig.run(11025)) < first - 3, "velocity");
+	}
+
+	void plays()
+	{
+		{
+			std::vector<elektronData::MdKit> kits;
+			std::vector<elektronData::MdPattern> patterns;
+			mdNative::starterContent(kits, patterns);
+			for(size_t k = 0; k < 4; ++k)
+				for(const auto model : kits[k].models)
+					check(model != 0, "a starter kit has a machine on every track");
+		}
+		Rig rig;
+		check(db(rig.run(8192)) < -80, "silent until PLAY");
+		rig.md.pressKey("play");
+		int steps = 0, last = -1, wraps = 0;
+		const auto level = db(rig.run(44100 * 4, [&]
+		{
+			const auto s = rig.md.status();
+			check(s.playing, "plays");
+			if(s.step != last)
+			{
+				check(last < 0 || s.step == (last + 1) % 16, "steps follow each other");
+				wraps += s.step < last;
+				++steps;
+				last = s.step;
+			}
+		}));
+		check(level > -40, "the first pattern is heard, " + std::to_string(level));
+		check(steps >= 31 && steps <= 34 && wraps == 1 + (steps > 32), "4 s at 120 BPM are 32 steps, " + std::to_string(steps));
+		rig.md.pressKey("stop");
+		rig.run(44100 * 4);
+		check(!rig.md.status().playing && db(rig.run(4096)) < -60, "stops");
+
+		// a pattern with another kit: heard at the wrap, reported about two steps before; unsaved edits go
+		rig.send({0xb0, 17, 3});
+		rig.md.pressKey("play");
+		rig.run(44100);
+		rig.send(ed::mdLoadPattern(1));
+		int reported = -1, kitAt = -1, kitBefore = -1;
+		rig.run(44100 * 2, [&]
+		{
+			const auto s = rig.md.status();
+			if(reported < 0 && s.pattern == 1)
+				reported = s.step;
+			if(kitAt < 0 && s.kit == 1)
+				kitAt = kitBefore;
+			kitBefore = s.step;
+		});
+		check(reported == 14, "the status shows the next pattern at step 15, " + std::to_string(reported + 1));
+		check(kitAt == 15, "its kit comes just before the pattern, " + std::to_string(kitAt + 1));
+		check(rig.md.workingKit() == [&] { auto k = *ed::decodeMdKit(rig.ask(ed::mdKitRequest(1))); return k; }(), "the linked kit plays");
+		rig.md.pressKey("stop");
+
+		// a dump of the pattern that plays is heard in the pass that plays
+		rig.send(ed::mdLoadPattern(40));
+		rig.send(ed::mdAssignMachine(0, 16, ed::MdMachineInit::SynthesisEffectsRouting));
+		rig.run(44100 * 3);
+		rig.md.pressKey("play");
+		check(db(rig.run(11025)) < -60, "an empty pattern is silent");
+		auto p = rig.md.pattern(40);
+		for(size_t i = 0; i < 16; ++i)
+			p = ed::withTrig(p, 0, i, true);
+		rig.send(ed::encodeMdPattern(p));
+		check(db(rig.run(22050)) > -50, "live pattern edit");
+
+		// a lock: the level of a locked VOL 0 step
+		for(size_t i = 0; i < 16; ++i)
+			p = *ed::withLock(p, 0, 17, i, 0);
+		rig.send(ed::encodeMdPattern(p));
+		rig.run(44100);
+		check(db(rig.run(22050)) < -60, "a VOL lock is heard");
+	}
+
+	void song()
+	{
+		Rig rig;
+		for(uint8_t i = 0; i < 3; ++i)
+		{
+			auto p = blankPattern(static_cast<uint8_t>(60 + i));
+			p.kit = i;
+			rig.send(ed::encodeMdPattern(p));
+		}
+		ed::MdSong s;
+		s.position = 2;
+		s.rows.clear();
+		const auto row = [&](const uint8_t _pattern, const uint8_t _repeats, const uint8_t _start, const uint8_t _end, const uint8_t _target = 0)
+		{
+			ed::MdSongRow r;
+			r.pattern = _pattern;
+			r.repeats = _repeats;
+			r.start = _start;
+			r.end = _end;
+			r.target = _target;
+			s.rows.push_back(r);
+		};
+		row(60, 0, 0, 8);
+		row(61, 1, 4, 8);
+		s.rows.back().mutes = 5;
+		s.rows.back().tempo = 150 * 24;
+		row(ed::MdSongRow::g_loopRow, 1, 0, 0, 1);
+		row(62, 0, 0, 16);
+		row(ed::MdSongRow::g_endRow, 0, 0, 0);
+		rig.send(ed::encodeMdSong(s));
+		rig.send(ed::mdLoadSong(2));
+		rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 1));
+		rig.run(256);
+		check(rig.statusOf(ed::MdStatus::SequencerMode) == 1 && rig.statusOf(ed::MdStatus::Song) == 2, "song mode");
+		rig.md.pressKey("play");
+		std::string rows;
+		int last = -1;
+		size_t count = 0;
+		int previous = -1;
+		rig.run(44100 * 10, [&]
+		{
+			const auto t = rig.md.status();
+			if(!t.playing)
+				return;
+			if(t.step != previous)
+			{
+				++count;
+				previous = t.step;
+			}
+			if(t.songRow != last)
+			{
+				rows += std::to_string(t.songRow);
+				last = t.songRow;
+			}
+			if(t.songRow == 1)
+				check(t.mutes == 5 && t.step >= 4 && t.step < 8, "row 2: its mutes and its steps, " + std::to_string(t.step));
+		});
+		check(rows == "013", "the rows play in order, " + rows);
+		check(count == 8 + 4 * 4 + 16, "every pass plays, " + std::to_string(count));
+		check(!rig.md.status().playing, "the song ends");
+
+		// the song position: row 2, second play, step 3 of the four
+		rig.send({0xf2, 14, 0});
+		rig.send({0xfb});
+		rig.run(1024);
+		const auto t = rig.md.status();
+		check(t.playing && t.songRow == 1 && t.step == 6, "song position, row " + std::to_string(t.songRow) + " step " + std::to_string(t.step));
+	}
+
+	void clock()
+	{
+		Rig rig;
+		auto g = rig.md.global();
+		g.syncFlags |= ed::mdGlobalBits::g_tempoInExternal;
+		rig.send(ed::encodeMdGlobal(g));
+		rig.send(ed::mdSetActiveGlobal(0));
+		rig.send({0xfa});
+		rig.run(4096);
+		check(!rig.md.status().playing, "Start waits for the clock");
+		// 137 BPM for 64 steps
+		const double tick = 44100.0 * 60.0 / (137.0 * 24.0);
+		double at = 0;
+		uint64_t frame = 0;
+		int steps = 0, last = -1;
+		std::vector<float> l(256), r(256);
+		float* o[Machinedrum::g_outputs]{l.data(), r.data()};
+		const uint8_t f8 = 0xf8;
+		int ticks = 0;
+		double worst = 0;
+		while(ticks < 64 * 6)
+		{
+			while(at < static_cast<double>(frame + 256))
+			{
+				rig.md.receive(&f8, 1, static_cast<uint32_t>(at - static_cast<double>(frame)));
+				at += tick;
+				++ticks;
+			}
+			rig.md.render(nullptr, o, 256);
+			frame += 256;
+			const auto s = rig.md.status();
+			if(s.step != last)
+			{
+				++steps;
+				last = s.step;
+				if(steps > 17)
+					worst = std::max(worst, std::abs(static_cast<double>(frame) - (steps - 1) * 6 * tick));
+			}
+		}
+		check(std::abs(steps - 64) <= 1, "64 steps on the host's clock, " + std::to_string(steps));
+		std::printf("  the step is at most %.0f frames from the clock's (blocks of 256)\n", worst);
+		check(worst < 700, "the sequencer keeps to the clock");
+	}
+
+	void stateAndSamples()
+	{
+		Rig a;
+		std::vector<int16_t> pcm(4000);
+		for(size_t i = 0; i < pcm.size(); ++i)
+			pcm[i] = static_cast<int16_t>(12000 * std::sin(static_cast<double>(i) * 0.05));
+		const auto dump = ed::mdSdsDump(4, pcm, 22050, "TONE");
+		a.send(dump->header);
+		a.send(dump->name);
+		for(const auto& p : dump->packets)
+			a.send(p);
+		a.run(4096);
+		size_t acks = 0;
+		for(const auto& m : a.out)
+			if(const auto r = ed::parseSdsReply(m); r && r->first == ed::SdsReply::Ack)
+				++acks;
+		check(acks == dump->packets.size() + 1, "each SDS packet is acknowledged");
+		const auto slot = a.md.samples()->rom[4];
+		check(!slot.empty && slot.name == "TONE" && slot.pcm && *slot.pcm == pcm, "the sample is in its slot, sample for sample");
+
+		a.send(ed::mdAssignMachine(2, *ed::mdMachineModel("ROM-05"), ed::MdMachineInit::SynthesisEffectsRouting));
+		a.send(ed::mdSetTempo(140 * 24));
+		a.run(44100);
+		a.md.trig(2);
+		check(db(a.run(8192)) > -50, "ROM-05 plays it");
+		a.send(ed::mdLoadPattern(2));
+		a.run(256);
+		a.send({0xb0, 20, 9});
+		a.run(256);
+
+		std::vector<uint8_t> state{1, 2, 3};
+		a.md.getState(state);
+		std::printf("  the state is %zu bytes\n", state.size());
+		Rig b;
+		check(!b.md.setState(state.data(), state.size()), "another block is refused");
+		check(!b.md.setState(state.data() + 3, state.size() - 4), "a cut block is refused");
+		check(b.md.setState(state.data() + 3, state.size() - 3), "the state is taken");
+		check(b.md.workingKit() == a.md.workingKit() && b.md.status().pattern == 2, "the unsaved kit and the pattern come back");
+		check(*b.md.samples()->rom[4].pcm == pcm, "the samples come back");
+		std::vector<uint8_t> again;
+		b.md.getState(again);
+		check(std::equal(again.begin(), again.end(), state.begin() + 3, state.end()), "the state saved again is the same");
+	}
+
+	void blockSizes()
+	{
+		// the same audio however the host cuts it
+		std::vector<float> reference;
+		for(const size_t block : {64, 160, 512})
+		{
+			Rig rig;
+			rig.md.pressKey("play");
+			std::vector<float> all;
+			rig.run(44160 * 2, [&] { all.insert(all.end(), rig.l.begin(), rig.l.end()); }, block);
+			if(reference.empty())
+				reference = all;
+			const auto n = std::min(all.size(), reference.size());
+			check(std::equal(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(n), reference.begin()), "blocks of " + std::to_string(block));
+		}
+	}
+}
+
+int main(const int _argc, char** _argv)
+{
+	const std::string only = _argc > 1 ? _argv[1] : "";
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"trigs", trigs}, {"plays", plays}, {"song", song},
+		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes}};
+	for(const auto& [name, test] : tests)
+	{
+		if(!only.empty() && only != name)
+			continue;
+		std::printf("%s\n", name);
+		test();
+	}
+	std::printf("nativeMachinedrumTest: %s\n", g_failures ? "FAIL" : "PASS");
+	return g_failures ? 1 : 0;
+}
