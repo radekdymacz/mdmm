@@ -47,6 +47,12 @@ namespace elektronData
 		return out;
 	}
 
+	bool isDumpCutShort(const std::vector<uint8_t>& _sysex)
+	{
+		const auto size = _sysex.size();
+		return size < 15 || static_cast<size_t>((_sysex[size - 3] << 7) | _sysex[size - 2]) != size - 10;
+	}
+
 	std::optional<MmDump> unpackMmDump(const std::vector<uint8_t>& _sysex)
 	{
 		if(_sysex.size() < 15 || _sysex[0] != 0xf0 || _sysex[1] != 0x00 || _sysex[2] != 0x20 || _sysex[3] != 0x3c

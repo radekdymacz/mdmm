@@ -1,6 +1,7 @@
 #pragma once
 
 #include "elektronData/json.h"
+#include "elektronData/mmWave.h"
 #include "elektronData/syxImport.h"
 
 #include "deskCore/deskPacer.h"
@@ -1045,6 +1046,7 @@ namespace mdJucePlugin
 				m_waves.push_back(static_cast<uint8_t>(w));
 			m_next = 0;
 			m_asked = false;
+			m_cut = 0;
 			m_dumps.clear();
 		}
 		bool running() const { return m_next < m_waves.size(); }
@@ -1106,8 +1108,13 @@ namespace mdJucePlugin
 			if(!running())
 				return;
 			const auto w = elektronData::mmWaveDumpSlot(_message);
-			if(w == m_waves[m_next])
+			if(w != m_waves[m_next])
+				return;
+			// cut short by the machine's own MIDI out (elektronData::isDumpCutShort): asked for again, never kept
+			if(_message.size() == elektronData::g_mmWaveDumpSize)
 				m_dumps[static_cast<uint8_t>(w)] = _message;
+			else if(m_cut++ < g_cutAgain)
+				m_asked = false;
 		}
 
 	private:
@@ -1115,8 +1122,11 @@ namespace mdJucePlugin
 		{
 			++m_next;
 			m_asked = false;
+			m_cut = 0;
 		}
 
+		static constexpr int g_cutAgain = 5;	// a waveform's dump cut short, asked again
+		int m_cut = 0;
 		std::vector<uint8_t> m_waves;
 		size_t m_next = 0;
 		bool m_asked = false;

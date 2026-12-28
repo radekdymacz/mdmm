@@ -1826,6 +1826,84 @@ void directPatternEdits()
 	check(held().notes[0][9] == 72 && keys > 0 && m.recvTaken == taken + 1, "a note the memory did not keep goes on SYSEX RECV");
 }
 
+// While it plays, the Monomachine sends its MIDI tracks' controllers also into the middle of an answer, which ends it
+// (measured with mdPatternEditsFirmwareTest). A dump cut short is no answer: asked again, never shown, never kept.
+void answersCutShort()
+{
+	std::puts("answers cut short by the machine's own MIDI: asked again, never shown");
+	FakeMachine m;
+	fillSongMachine(m);
+	auto start = emptyPattern(3);
+	start.kit = m.kit;
+	start.notes[1][4] = 50;
+	start.amp[1] |= ed::mmStepBit(4);
+	m.slots[{0x67, 3}] = ed::encodeMmPattern(start);
+	double now = 0;
+	int cut = 0, cuts = 0;
+	size_t cutAt = 92;
+	mmDesk::Desk::Port port;
+	port.device.sendSysex = [&](const Bytes& _b) { m.take(_b); };
+	port.device.sendParam = [](uint8_t, uint8_t, uint8_t, uint8_t) {};
+	port.device.sendNrpn = [](uint8_t, uint8_t, uint8_t) {};
+	port.device.pressKeys = [&](const std::vector<mmDesk::Key>& _k)
+	{
+		if(mmDesk::RecvSession::isEnterMacro(_k))
+			m.screenWord = mmDesk::Screen::GlobalEdit;
+		else if(_k == mmDesk::RecvSession::exitKeys())
+			m.screenWord = mmDesk::Screen::Main;
+		return true;
+	};
+	std::string errors;
+	port.toPage = [&](const Value& _v)
+	{
+		g_published.push_back(_v);
+		if(_v.find("type") && _v.find("type")->isString() && _v.find("type")->asString() == "error")
+			errors += ed::json::write(_v);
+	};
+	port.device.nowMs = [&] { return now; };
+	mmDesk::Desk d(port);
+	const auto run = [&](const double _ms)
+	{
+		for(double t = 0; t < _ms; t += 10)
+		{
+			now += 10;
+			mmDesk::Telemetry tel = screen(m.screenWord);
+			tel.recvCount = m.recvTaken;
+			d.onTelemetry(tel);
+			d.tick();
+			for(auto r : std::exchange(m.replies, {}))
+			{
+				if(cut > 0 && r[6] == 0x67 && r[9] == 3)
+				{
+					--cut;
+					++cuts;
+					r.resize(std::min(cutAt, r.size() - 40));
+					r.back() = 0xf7;
+				}
+				d.onDeviceSysex(r);
+				if(d.pattern(3))
+					check(d.pattern(3)->notes[1][4] == 50, "never a part of the pattern");
+			}
+		}
+	};
+	cut = 2;
+	d.onPageMessage(*ed::json::parse(R"({"op":"ready"})"));
+	d.setProbe(mmDesk::Desk::Probe::Running);
+	run(20000);
+	check(cuts == 2 && d.pattern(3) && ed::samePattern(*d.pattern(3), start), "the first read, cut twice: the whole pattern is read");
+
+	cutAt = 14;	// not even a header with a trailer
+	cut = 1;
+	auto p = *d.pattern(3);
+	p.notes[1][4] = 50;
+	p.notes[0][2] = 61;
+	p.amp[0] |= ed::mmStepBit(2);
+	d.onPageMessage(*ed::json::parse(R"({"op":"set","kind":"pattern","doc":)" + ed::json::write(ed::mmPatternToJson(p)) + "}"));
+	run(9000);
+	check(cuts == 3 && ed::decodeMmPattern(m.slots[{0x67, 3}])->notes[0][2] == 61 && d.pattern(3)->notes[0][2] == 61, "an edit whose read-back is cut: confirmed by the next answer");
+	check(errors.empty(), ("no error shown " + errors).c_str());
+}
+
 // B-202 (CI run 41475648487, mm-song-row-settings step 3): two + on a row of the song that plays, stopped in SONG mode,
 // the second one 600 ms after SYSEX RECV left (the journey's pace, a person's too). The first was read back on SYSEX RECV;
 // the moment the session left, the desk sent LOAD SONG (pumpSongReload), and the second dump's read-back got no reply at
@@ -3515,6 +3593,7 @@ int main(const int _argc, char** _argv)
 	songReadBackOlder();
 	songEditsBackToBack();
 	directPatternEdits();
+	answersCutShort();
 	modulators();
 	asksAndErrors();
 	unreadSlotsAsk();

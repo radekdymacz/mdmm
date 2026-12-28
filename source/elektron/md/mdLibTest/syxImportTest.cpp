@@ -756,11 +756,30 @@ namespace
 			struct AsIs { size_t queued = 0; bool busy = false; std::string waitsFor; bool reads = false; };
 			std::map<uint8_t, Bytes> used;
 			std::vector<Bytes> wire, replies;
-			std::string sendAsIs(const Bytes& _m, bool) { wire.push_back(_m); if(_m.size() == 9 && _m[6] == 0x5e && used.count(_m[7])) replies.push_back(used[_m[7]]); return {}; }
+			int cut = 0;	// answers the machine's own MIDI out still cuts short
+			std::string sendAsIs(const Bytes& _m, bool)
+			{
+				wire.push_back(_m);
+				if(_m.size() != 9 || _m[6] != 0x5e || !used.count(_m[7]))
+					return {};
+				replies.push_back(used[_m[7]]);
+				if(cut > 0 && cut--)
+				{
+					replies.back().resize(900);
+					replies.back().back() = 0xf7;
+				}
+				return {};
+			}
 			AsIs asIs() const { return {}; }
 		} m;
 		for(const uint8_t w : {2, 5})
-			m.used[w] = Bytes{0xf0, 0x00, 0x20, 0x3c, 0x03, 0x00, 0x5d, 0x01, 0x01, w, 0, 0, 0, 0, 0x11, 0, 0, 0xf7};
+		{
+			m.used[w] = Bytes(ed::g_mmWaveDumpSize, w);
+			const Bytes head{0xf0, 0x00, 0x20, 0x3c, 0x03, 0x00, 0x5d, 0x01, 0x01, w};
+			std::copy(head.begin(), head.end(), m.used[w].begin());
+			m.used[w].back() = 0xf7;
+		}
+		m.cut = 2;
 		mdJucePlugin::SyxWaveRead read;
 		read.start(0, 7);
 		double now = 0;
@@ -773,8 +792,8 @@ namespace
 			m.replies.clear();
 		}
 		const auto dumps = read.dumps();
-		check(!read.running() && read.done() == 8 && m.wire.size() == 8, "waveforms 1-8 asked for, one each (" + std::to_string(m.wire.size()) + ")");
-		check(dumps.size() == 2 && dumps[0] == m.used[2] && dumps[1] == m.used[5], "the two used ones kept as they came; the empty ones time out");
+		check(!read.running() && read.done() == 8 && m.wire.size() == 10, "waveforms 1-8 asked for, one each, and again after two answers cut short (" + std::to_string(m.wire.size()) + ")");
+		check(dumps.size() == 2 && dumps[0] == m.used[2] && dumps[1] == m.used[5], "the two used ones kept whole; the empty ones time out");
 		check(now < 8 * 800 + 200, "an empty waveform costs its short time-out only (" + std::to_string(static_cast<int>(now)) + " ms)");
 	}
 

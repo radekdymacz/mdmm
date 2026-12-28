@@ -132,6 +132,12 @@ namespace mmDesk
 		case Kind::Global: if(auto v = ed::decodeMmGlobal(_sysex)) doc = *v; break;
 		case Kind::WorkingKit: break;
 		}
+		// Cut short by the machine's own MIDI out: no answer. The request stays open and goes again after its timeout.
+		if(!doc && ed::isDumpCutShort(_sysex))
+		{
+			noteReply(_r, "cut short", _sysex.size());
+			return;
+		}
 		m_loads.arrived(_r);
 		if(const auto t = m_readBackTrace.find(_r); t != m_readBackTrace.end())
 			++t->second.replies;

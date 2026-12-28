@@ -45,6 +45,10 @@ namespace elektronData
 
 	// Empty unless the message is a complete, checksum-valid MM dump.
 	std::optional<MmDump> unpackMmDump(const std::vector<uint8_t>& _sysex);
+
+	// A dump that is not as long as its trailer says: cut short on the way. While it plays, the Monomachine sends its MIDI
+	// tracks' controllers also into the middle of an answer, and any status byte ends a SysEx message.
+	bool isDumpCutShort(const std::vector<uint8_t>& _sysex);
 	std::vector<uint8_t> packMmDump(const MmDump& _dump);
 
 	// The run-length stream alone (exposed for tests).
