@@ -328,6 +328,8 @@ namespace mmDesk
 	// then shows the kit number and the kit.
 	Outcome MmMachine::cmdLoadUndoKit(const Value&, const Documents&)
 	{
+		if(!m_profile.noUndoKit.empty())
+			return refuse(m_profile.noUndoKit);
 		if(!m_port.pressKeys)
 			return refuse("The UNDO KIT has no MIDI message: on the machine, KIT > LOAD KIT, the first entry (00 UNDO KIT).");
 		if(m_curKit < 0)

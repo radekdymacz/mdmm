@@ -21,6 +21,7 @@ namespace mdJucePlugin
 			f.valid = true;
 			f.deviceId = native->deviceId();
 			f.hardwareEpoch = native->epoch();
+			f.cycles = static_cast<uint64_t>(static_cast<double>(native->frames()) * md::g_ucClockHz / md::g_samplerate);
 			f.audition = native->auditionStatus();
 			return f;
 		}

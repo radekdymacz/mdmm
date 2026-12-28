@@ -10,8 +10,10 @@ function firstRun(manual) {
 	const mode = manual && V.lifecycle !== "missing" ? "manual" : "1";
 	Dlg.show({ key: "first:" + mode, draw: () => drawFirstRun(mode) });
 }
+/* no ROM: this project's own engine plays */
+function ownEngine() { return V.lifecycle === "ready" && V.caps.label === "NATIVE ENGINE"; }
 function drawFirstRun(mode) {
-	const d = $("#dlg"), m = machineState().desk || {}, own = V.lifecycle === "ready" && V.caps.label === "NATIVE ENGINE";
+	const d = $("#dlg"), m = machineState().desk || {}, own = ownEngine();
 	d.innerHTML = `<div class="dlgbox first" role="dialog" aria-modal="true" aria-label="${own ? "Load a ROM" : "Firmware needed"}">
  <div class="lcdbig">${own ? "RUN THE REAL MACHINEDRUM" : "MACHINEDRUM FIRMWARE NEEDED"}</div>
  <p>${own ? "The native engine is playing. With the firmware from your own machine the editor runs the real Machinedrum operating system instead; what you made on the native engine is kept with the project." : "Machinedrum Editor runs the real Machinedrum operating system. Elektron's firmware cannot be shipped with the app, so you add the one from your own machine."}</p>
@@ -31,7 +33,7 @@ function showRomInfo(m) {
 function askRemoveRom(m) {
 	if (!m.inFolder) { toast("This image is outside the editor's ROM folder (" + m.folder + "); remove it there yourself."); return; }
 	const more = (m.roms || []).length > 1;
-	ask(`Move <b>${escH(m.name)}</b> out of the ROM folder, into its <span class="mono">removed</span> folder? Nothing is deleted. ${more ? "The machine restarts on another image in the folder." : "The machine stops and the editor asks for a firmware again."} Your project stays.`,
+	ask(`Move <b>${escH(m.name)}</b> out of the ROM folder, into its <span class="mono">removed</span> folder? Nothing is deleted. ${more ? "The machine restarts on another image in the folder." : "The machine stops and the native engine plays."} Your project stays.`,
 		[["Remove", "danger", () => cmd("removeRom", { name: m.name })], ["Cancel", "", () => {}]]);
 }
 /* what the plug-in has to say to the user (a question, a warning): its modal, never a native alert. The plug-in
@@ -63,7 +65,7 @@ Drop.host = { send: c => { const { op, ...args } = c; cmd(op, args); }, ask: (ht
 	hint: "Drop a ROM (.bin, .zip), a SysEx file (.syx), or samples (.wav, .aif) for the Sampler's ROM slots" };
 /* SysEx import and export: the host's file dialogs and document writes (the page never reads the file); 0.6: the
    import's place and VERIFY ONLY, the export's kinds and ranges, Reset machine… (empty, and factory from the ROM) */
-Syx.host = { machine: "Machinedrum", factory: true, samples: true, choose: () => cmd("chooseSyx"),
+Syx.host = { machine: "Machinedrum", factory: true, samples: true, ownEngine, choose: () => cmd("chooseSyx"),
 	start: (kinds, skip, o = {}) => cmd("syxImport", Object.assign({ kinds, skip: skip || [] }, o.placeAt ? { placeAt: o.placeAt } : {}, o.checkOnly ? { checkOnly: true } : {}, o.readBack === false ? { readBack: false } : {})),
 	stop: () => cmd("syxCancel"), place: placeAt => cmd("syxPlace", { placeAt }), exportInfo: () => cmd("syxExportInfo"),
 	exportSave: req => cmd("syxExport", req), reset: how => cmd("machineReset", { how }),

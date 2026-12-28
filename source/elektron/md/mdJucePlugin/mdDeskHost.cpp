@@ -18,11 +18,6 @@
 
 namespace mdJucePlugin
 {
-	synthLib::Device* makeNoRomDevice()
-	{
-		return new pluginLib::DummyDevice({});
-	}
-
 	bool isNoRomDevice(const synthLib::Device* const _device)
 	{
 		return dynamic_cast<const pluginLib::DummyDevice*>(_device) != nullptr;

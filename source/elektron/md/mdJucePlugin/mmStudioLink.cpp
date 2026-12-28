@@ -2,10 +2,13 @@
 #include "mdEditFlowCounters.h"
 
 #include "mdController.h"
+#include "mdNativeDevice.h"
 #include "mdPluginProcessor.h"
 #include "mdDeskHost.h"
 
 #include "deskWire/mmWire.h"
+
+#include "mmDesk/mmRecv.h"
 
 #include "elektronData/syxImport.h"
 
@@ -16,6 +19,9 @@
 #include "synthLib/plugin.h"
 
 #include "juce_events/juce_events.h"
+
+#include <algorithm>
+#include <utility>
 
 namespace mdJucePlugin
 {
@@ -167,8 +173,42 @@ namespace mdJucePlugin
 		return true;
 	}
 
+	// Our own engine has no panel: what the desk's key sequences are for, as commands. The transposes of a pattern that
+	// plays (the TRANSPOSE screen) need none: it plays them from the dump. Not a key the engine has: false.
+	bool MmStudioLink::pressNativeKeys(const std::vector<mmDesk::Key>& _keys) const
+	{
+		using K = mmDesk::Key;
+		using N = NativeDevice;
+		if(mmDesk::RecvSession::isEnterMacro(_keys))
+			return m_processor.sendDeskCommands({N::keyCommand(N::OpenRecv)});
+		if(std::find(_keys.begin(), _keys.end(), K::Transpose) != _keys.end())
+			return true;
+		std::vector<synthLib::DeviceCommand> commands;
+		bool mutes = false;		// the MUTE window is open
+		for(const auto k : _keys)
+		{
+			if(k == K::MuteWindow)
+				mutes = true;
+			else if(k == K::Exit && std::exchange(mutes, false))
+				continue;
+			else if(k == K::Exit)
+				commands.push_back(N::keyCommand(N::CloseRecv));
+			else if(k == K::Play || k == K::Stop || k == K::BankGroup)
+				commands.push_back(N::keyCommand(k == K::Play ? N::Play : k == K::Stop ? N::Stop : N::BankGroup));
+			else if(k >= K::Track1 && k <= K::Track6)
+				commands.push_back(N::keyCommand(N::Track1 + (static_cast<uint32_t>(k) - static_cast<uint32_t>(K::Track1))));
+			else if(mutes && k >= K::Trig9 && k <= K::Trig14)
+				commands.push_back(N::keyCommand(N::MidiMute1 + (static_cast<uint32_t>(k) - static_cast<uint32_t>(K::Trig9))));
+			else
+				return false;
+		}
+		return m_processor.sendDeskCommands(commands);
+	}
+
 	bool MmStudioLink::pressKeys(const std::vector<mmDesk::Key>& _keys) const
 	{
+		if(m_processor.machineFacts().kind == MachineFacts::Kind::Native)
+			return pressNativeKeys(_keys);
 		std::vector<md::PanelPacket> states;
 		const auto fn = md::panelPacket(md::MachineModel::Monomachine, md::PanelControl::Function);
 		const auto rec = md::panelPacket(md::MachineModel::Monomachine, md::PanelControl::Record);
@@ -216,6 +256,16 @@ namespace mdJucePlugin
 
 	bool MmStudioLink::pressBankTrigs(const uint8_t _bank, const std::vector<uint8_t>& _trigs) const
 	{
+		if(m_processor.machineFacts().kind == MachineFacts::Kind::Native)
+		{
+			auto c = NativeDevice::keyCommand(NativeDevice::BankTrigs);
+			if(_trigs.empty() || _trigs.size() > c.data.size())
+				return false;
+			c.b = _bank;
+			c.size = static_cast<uint32_t>(_trigs.size());
+			std::copy(_trigs.begin(), _trigs.end(), c.data.begin());
+			return m_processor.sendDeskCommands({c});
+		}
 		std::string spec = "chain:" + std::to_string(_bank & 3) + ":";
 		for(size_t i = 0; i < _trigs.size(); ++i)
 			spec += (i ? "," : "") + std::to_string(_trigs[i]);
@@ -238,6 +288,8 @@ namespace mdJucePlugin
 			m_telemetry = m_processor.getPlugin().withDeviceLocked(
 				[](synthLib::Device* _base) -> std::shared_ptr<const md::MmTelemetry>
 			{
+				if(const auto* native = dynamic_cast<const NativeDevice*>(_base))
+					return native->mmTelemetry();
 				auto* device = dynamic_cast<md::DeskDevice*>(_base);
 				return device ? device->getMmTelemetry() : nullptr;
 			});
@@ -293,6 +345,15 @@ namespace mdJucePlugin
 		using P = deskCore::LifeFacts::Probe;
 		// from the facts the audio thread published (DESIGN-audio-lock.md step 2): no device lock every desk step
 		const auto f = m_processor.machineFacts();
+		if(f.kind == MachineFacts::Kind::Native)
+		{
+			if(f.deviceId == m_nativeSeen && f.hardwareEpoch == m_nativeEpoch)
+				return P::Running;
+			m_nativeSeen = f.deviceId;
+			m_nativeEpoch = f.hardwareEpoch;
+			return P::Loading;	// what it held before is not known any more: the desk reads it again
+		}
+		m_nativeSeen = 0;
 		// No device yet: not a missing ROM (P5). Only an invalid device is a definite NO ROM.
 		if(!f.desk)
 			return f.kind == MachineFacts::Kind::NoRom ? P::Missing : P::Loading;

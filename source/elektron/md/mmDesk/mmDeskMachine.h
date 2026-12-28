@@ -275,6 +275,7 @@ namespace mmDesk
 		bool chained() const { return m_tel.chainKnown && m_tel.chain.active && !m_tel.chain.patterns.empty(); }
 		// The machine's own state is known: its RAM (mutes, recording) and its keys.
 		bool machineState() const { return m_profile.telemetry && m_profile.panel && m_port.pressKeys; }
+		bool canRecord() const { return machineState() && m_profile.noRecording.empty(); }
 
 		const Profile m_profile;
 		Port m_port;

@@ -40,7 +40,7 @@ namespace mmDesk
 	Outcome MmMachine::record(const Value& _m, const bool _first)
 	{
 		m_recordWaiting = false;
-		if(!machineState())
+		if(!canRecord())
 			return refuse(capabilities().reason("gridRecord"));
 		if(m_tel.recording < 0)
 			return refuse("The machine's recording mode is not known yet.");
@@ -85,7 +85,7 @@ namespace mmDesk
 	// track in focus as they pass (measured, OS 1.32B: amp and pitch trigs; TRACK t moves the focus first).
 	Outcome MmMachine::cmdLiveErase(const Value& _m, const Documents&)
 	{
-		if(!machineState())
+		if(!canRecord())
 			return refuse(capabilities().reason("gridRecord"));
 		const bool on = flag(_m, "on");
 		if(!on)
@@ -122,7 +122,7 @@ namespace mmDesk
 	// and moves on (measured).
 	Outcome MmMachine::cmdStepKey(const Value& _m, const Documents&)
 	{
-		if(!machineState())
+		if(!canRecord())
 			return refuse(capabilities().reason("gridRecord"));
 		if(m_tel.recording != 3)
 			return refuse("Not step recording: Shift-click REC first.");

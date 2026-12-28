@@ -431,7 +431,7 @@
 		if (!m.inFolder) { V().toast("This image is outside the editor's ROM folder (" + m.folder + "); remove it there yourself."); return; }
 		const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 		const more = (m.roms || []).length > 1;
-		V().ask(`Move <b>${esc(m.name)}</b> out of the ROM folder, into its <span class="mono">removed</span> folder? Nothing is deleted. ${more ? "The machine restarts on another image in the folder." : "The machine stops and the editor asks for a firmware again."} Your project stays.`,
+		V().ask(`Move <b>${esc(m.name)}</b> out of the ROM folder, into its <span class="mono">removed</span> folder? Nothing is deleted. ${more ? "The machine restarts on another image in the folder." : "The machine stops and the native engine plays."} Your project stays.`,
 			[["Remove", "danger", () => send({ op: "removeRom", name: m.name }, { onResult: r => { if (!r.ok) V().toast(r.errors[0]); } })], ["Cancel", "", () => {}]]);
 	}
 	/* what the plug-in has to say to the user (a question, a warning): its modal, never a native alert. The plug-in
@@ -653,10 +653,12 @@
 		revealRom() { send({ op: "revealRomFolder" }); },
 		recheck() { send({ op: "recheckFirmware" }, { onResult: r => V().toast(r.ok ? r.note : r.errors[0]) }); },
 		firstRun() {
-			noRomShown = true;
+			/* our own engine plays without a ROM: LOAD ROM offers the real machine, and the dialog stays while it plays */
+			const own = machine?.lifecycle === "ready" && machine.capabilities?.label === "NATIVE ENGINE";
+			noRomShown = !own;
 			log("NO ROM dialog shown (lifecycle " + machine?.lifecycle + ")");
-			V().ask(`<div class="lcdbig">MONOMACHINE FIRMWARE NEEDED</div>
- <p>Monomachine Editor runs the real Monomachine operating system. Elektron's firmware cannot ship with the plug-in, so you add the one from your own machine.</p>
+			V().ask(`<div class="lcdbig">${own ? "RUN THE REAL MONOMACHINE" : "MONOMACHINE FIRMWARE NEEDED"}</div>
+ <p>${own ? "The native engine is playing. With the firmware from your own machine the editor runs the real Monomachine operating system instead; what you made on the native engine is kept with the project." : "Monomachine Editor runs the real Monomachine operating system. Elektron's firmware cannot ship with the plug-in, so you add the one from your own machine."}</p>
  <ol class="recvsteps"><li>Dump the <b>OS 1.32B</b> flash image from your Monomachine (<span class="mono">.bin</span>).</li><li>Choose it here: the editor checks it and copies it into its ROM folder.</li><li>The machine starts with it at once. It stays on this computer only.</li></ol>`,
 				[["Choose ROM file…", "cream", () => send({ op: "chooseRom" })], ["Show ROM folder", "", () => send({ op: "revealRomFolder" })],
 					["Check again", "", () => send({ op: "recheckFirmware" }, { onResult: r => { V().toast(r.ok ? r.note : r.errors[0]); if (!r.ok) { noRomShown = false; showEngine(); } } })], ["Close", "", () => {}]], "first", { key: "firstRun" });

@@ -37,6 +37,21 @@ namespace mmDesk
 		return p;
 	}
 
+	const Profile& nativeProfile()
+	{
+		static const Profile p = []
+		{
+			Profile e{"emu", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
+				"Monomachine's machines without a ROM. LOAD ROM runs the real Monomachine OS 1.32B instead. No recording or user "
+				"waveforms yet.", false, true, true, true};
+			e.noRecording = "The native engine cannot record yet: write the notes in the grid, or LOAD ROM to record.";
+			e.noWaves = "The native engine has no user waveforms yet. LOAD ROM to use them.";
+			e.noUndoKit = "The native engine keeps no UNDO KIT.";
+			return e;
+		}();
+		return p;
+	}
+
 	const Profile& wireProfile()
 	{
 		static const Profile p{"hw", "HW MIDI", "Engine: a real Monomachine on the plug-in's MIDI in and out, at MIDI speed. "
@@ -181,7 +196,7 @@ namespace mmDesk
 		// Monomachine has no message for them (Appendix B and C).
 		c.set("midiMutes", machineState(), "Over MIDI the MIDI track mutes cannot be set: the Monomachine has no MIDI message for them"
 			" (Appendix B: CC 3 mutes the six synth tracks only; Appendix C has no mute SysEx). Use FUNCTION + BANK GROUP on the machine.");
-		c.set("gridRecord", machineState(), "Over MIDI the recording modes cannot be switched: RECORD has no MIDI message (Appendix C)."
+		c.set("gridRecord", canRecord(), !m_profile.noRecording.empty() ? m_profile.noRecording : "Over MIDI the recording modes cannot be switched: RECORD has no MIDI message (Appendix C)."
 			" Press RECORD on the Monomachine.");
 		// MM-P8: pattern chaining is the machine's keys, and the chain is read from its RAM.
 		c.set("chains", canChain(), g_noChains);

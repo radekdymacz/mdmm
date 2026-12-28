@@ -35,9 +35,14 @@ namespace mmDesk
 		// speed while the machine plays (deskCore::Stream: a pattern every 1.7 s, the newest wins meanwhile), as
 		// fast as the machine reads while it stands. The SYSEX RECV session times the dumps themselves. Unset: at once.
 		deskCore::StreamPolicy stream;
+		// What only some engines have; "" it does, else why not.
+		std::string noRecording;	// GRID, LIVE and STEP RECORDING
+		std::string noWaves;		// user waveforms (DIGIPRO MGR)
+		std::string noUndoKit;		// the machine's UNDO KIT
 	};
 
 	const Profile& emulatorProfile();	// "emu"
+	const Profile& nativeProfile();		// "emu" without a ROM: our own engine (mdNative)
 	const Profile& wireProfile();		// "hw"
 
 	// The device edge an adapter drives. The engine implements it.

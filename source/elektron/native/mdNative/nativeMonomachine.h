@@ -54,6 +54,7 @@ namespace mdNative
 		void play();		// again: pause
 		void stop();		// and every held note is let go; stopped already: the chain ends too
 		void toggleBankGroup() { m_bankGroup ^= 1; }
+		void toggleMidiMute(size_t _track) { m_mutes ^= static_cast<uint16_t>(_track < g_tracks ? 1 << (g_tracks + _track) : 0); }
 		void selectTrack(size_t _track);	// the track the AUTO channel and POLY play
 		// BANK _bank (0-3) of the bank group held, the TRIG keys (0-15) pressed in order: one picks a pattern, more are a chain.
 		void pickPatterns(uint8_t _bank, const uint8_t* _trigs, size_t _count);

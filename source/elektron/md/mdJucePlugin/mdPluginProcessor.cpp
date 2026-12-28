@@ -1350,14 +1350,10 @@ namespace mdJucePlugin
 		if(!d->isValid())
 		{
 			// no ROM: our own engine plays (mdNativeDevice.h); the page still offers LOAD ROM
-			if(m_model == md::MachineModel::Machinedrum)
-			{
-				auto own = std::make_unique<NativeDevice>();
-				if(!native.empty())
-					own->setContent(native);
-				return own.release();
-			}
-			return makeNoRomDevice();	// no ROM is the page's to ask for, not an alert (mdDeskHost.h, UPSTREAM.md)
+			auto own = NativeDevice::create(m_model);
+			if(!native.empty())
+				own->setContent(native);
+			return own.release();
 		}
 		d->setRamRecordingMode(getRamRecordingMode());
 		if(getConfig().getBoolValue(g_legacyEmulationKey, false))

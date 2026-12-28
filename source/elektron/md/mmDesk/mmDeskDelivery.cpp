@@ -592,6 +592,8 @@ namespace mmDesk
 
 	std::string MmMachine::sendWaves(const std::vector<Bytes>& _dumps)
 	{
+		if(!m_profile.noWaves.empty())
+			return m_profile.noWaves;
 		if(!m_stream.open())
 			return "This engine cannot send SysEx to the machine.";
 		for(const auto& d : _dumps)
@@ -606,6 +608,8 @@ namespace mmDesk
 
 	std::string MmMachine::eraseWave(const int _wave)
 	{
+		if(!m_profile.noWaves.empty())
+			return m_profile.noWaves;
 		if(manualDumps() || !m_port.pressKeys)
 			return "The editor cannot press this machine's keys: erase on the Monomachine, GLOBAL > FILE > DIGIPRO MGR > ERASE.";
 		if(_wave < -1 || _wave > 63)

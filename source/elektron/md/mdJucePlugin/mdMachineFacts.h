@@ -23,7 +23,7 @@ namespace mdJucePlugin
 		enum class Kind : uint8_t
 		{
 			None,		// no device (before the processor made one)
-			NoRom,		// the stand-in without a ROM (mdDeskHost.h, makeNoRomDevice)
+			NoRom,		// upstream's silent stand-in (mdDeskHost.h, isNoRomDevice)
 			Native,		// no ROM either: this project's own engine plays (mdNativeDevice.h)
 			Other,		// a device that is not the machine
 			Machine		// md::Device (a DeskDevice: desk)

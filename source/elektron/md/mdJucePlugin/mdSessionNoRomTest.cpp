@@ -1,11 +1,10 @@
-// A machine without its ROM is not an error: the processor makes a silent stand-in (no alert, no
-// exception), the desk session publishes lifecycle "missing" (not "loading" for ever) so the page
-// opens its ROM card, and installing the user's ROM starts the machine without reopening the
-// plug-in. The data root is an empty temp folder; the ROM (the user's own, from the environment) is
+// A machine without its ROM is not an error: the processor plays our own engine (no alert, no
+// exception), the desk session publishes lifecycle "ready" (not "loading" for ever), and installing
+// the user's ROM starts the machine without reopening the plug-in. The data root is an empty temp folder; the ROM (the user's own, from the environment) is
 // only read, and its copy lives in that folder until the test ends.
 //   mdSessionNoRomTest <md|mm>            no ROM: the state the page sees
 //   mdSessionNoRomTest <md|mm> manage     the same, then LOAD ROM: romInfo, ADD another copy, USE one, REMOVE (nothing
-//                                         is deleted; with no image left the machine stops, the folder is empty, the page is told "missing" again), the
+//                                         is deleted; with no image left our own engine plays again and the folder is empty), the
 //                                         ROM again (starts without a second preparation)
 //   mdSessionNoRomTest <md|mm> install    then the ROM (GEARMULATOR_MD_FIRMWARE_BIN / _MM_): exits 77 without it. A
 //                                         Machinedrum's first start in the empty folder is "loading" while it formats
@@ -106,7 +105,7 @@ namespace
 		return seq;
 	}
 
-	// The machine the page shows has started: past the preparation ("loading") and the stand-in ("missing").
+	// The machine the page shows has started: past the preparation ("loading") and no machine ("missing").
 	bool started(const std::string& _lifecycle)
 	{
 		return _lifecycle == "booting" || _lifecycle == "animating" || _lifecycle == "ready";
@@ -144,7 +143,7 @@ namespace
 		return nullptr;
 	}
 
-	// Without a ROM the Machinedrum's page works on our own engine: it reads the documents, plays, edits and keeps the
+	// Without a ROM the page works on our own engine: it reads the documents, plays, edits and keeps the
 	// content with the project.
 	void nativePlays(mdJucePlugin::AudioPluginAudioProcessor& _processor, mdJucePlugin::DeskSession& _session, std::vector<Value>& _published,
 		std::atomic<float>& _peak)
@@ -179,6 +178,60 @@ namespace
 		_peak = 0;
 		pump(300);
 		check(_peak < 0.003f, "STOP stops it (" + std::to_string(_peak.load()) + ")");
+	}
+
+	// What the Monomachine's desk reaches over the machine's panel works on our own engine: a pattern goes in over SYSEX
+	// RECV and is read back, the MIDI tracks' mutes, a chain, POLY; what the engine lacks is refused with its reason.
+	void nativePanel(mdJucePlugin::AudioPluginAudioProcessor& _processor, mdJucePlugin::DeskSession& _session, std::vector<Value>& _published)
+	{
+		const auto op = [&](const std::string& _json) { _session.onPageMessage(*elektronData::json::parse(_json)); };
+		const auto until = [](const std::function<bool()>& _done)
+		{
+			for(int i = 0; i < 160 && !_done(); ++i)
+				pump(50);
+			return _done();
+		};
+		const auto member = [&](const std::vector<const char*>& _path) -> const Value*
+		{
+			const auto* v = docOf(_published);
+			for(const auto* key : _path)
+				v = v ? v->find(key) : nullptr;
+			return v;
+		};
+		const auto reply = [&](const int _id) -> const Value*
+		{
+			for(const auto& m : _published)
+				if(const auto* id = str(m, "type") == "result" ? m.find("id") : nullptr; id && id->isNumber() && id->asNumber() == _id)
+					return &m;
+			return nullptr;
+		};
+		auto& desk = *_processor.getDeskHost();
+		const auto before = desk.nativeContent();
+		op(R"({"op":"step","id":711,"g":1,"p":0,"t":0,"s":2,"v":{"n":[61],"a":1,"f":1,"l":1}})");
+		check(until([&] { return desk.nativeContent() != before; }), "an edited step reaches the engine's pattern");
+		pump(1500);
+		const auto edited = desk.nativeContent();
+		const int errors = count(_published, "error");
+		pump(5000);
+		check(desk.nativeContent() == edited && count(_published, "error") == errors, "and its read-back agrees: nothing is sent again");
+		op(R"({"op":"muteMidi","id":712,"t":2,"on":true})");
+		check(until([&] { const auto* v = member({"mutes", "midi"}); return v && v->isNumber() && v->asNumber() == 4; }), "a MIDI track is muted");
+		pump(2000);
+		check(member({"mutes", "midi"})->asNumber() == 4, "and stays muted in the machine");
+		op(R"({"op":"muteMidi","id":713,"t":2,"on":false})");
+		op(R"({"op":"chain","id":714,"patterns":[64,65]})");
+		check(until([&] { const auto* v = member({"desk", "chain", "patterns"}); return v && v->isArray() && v->asArray().size() == 2 && v->asArray()[1].asNumber() == 65; }),
+			"a chain in the other bank group");
+		op(R"({"op":"poly","id":715,"t":3,"on":true})");
+		check(until([&] { const auto* p = member({"poly"}); const auto* f = member({"focus"}); return p && p->isBool() && p->asBool() && f && f->isNumber() && f->asNumber() == 3; }),
+			"POLY on track 4");
+		op(R"({"op":"record","id":716,"mode":"grid"})");
+		pump(200);
+		const auto* refused = reply(716);
+		check(refused && !refused->find("ok")->asBool() && elektronData::json::write(*refused).find("cannot record yet") != std::string::npos, "RECORD says why not");
+		desk.setNativeContent({});
+		check(until([&] { const auto* p = member({"poly"}); return p && p->isBool() && !p->asBool(); }), "a new content is read by the page");
+		pump(1500);
 	}
 }
 
@@ -247,7 +300,7 @@ int main(const int _argc, char** const _argv)
 		auto ready = elektronData::json::parse(R"({"op":"ready"})");
 		session->onPageMessage(*ready);
 	}
-	const auto stand = [&] { return processor->getPlugin().withDeviceLocked([](synthLib::Device* _d) { return mdJucePlugin::isNoRomDevice(_d) || dynamic_cast<mdJucePlugin::NativeDevice*>(_d); }); };
+	const auto stand = [&] { return processor->getPlugin().withDeviceLocked([](synthLib::Device* _d) { return dynamic_cast<mdJucePlugin::NativeDevice*>(_d) != nullptr; }); };
 	const auto running = [&]
 	{
 		return processor->getPlugin().withDeviceLocked([](synthLib::Device* _d)
@@ -268,15 +321,15 @@ int main(const int _argc, char** const _argv)
 	};
 	const auto factoryCache = home.getChildFile("nvram/md-uw-1.63-factory-v2.cache");
 
-	// No ROM: the stand-in runs, and within a couple of seconds the page is told "missing".
-	// A Machinedrum plays this project's own engine instead (mdNativeDevice.h) and is "ready".
-	const std::string without = mm ? "missing" : "ready";
+	// No ROM: this project's own engine plays (mdNativeDevice.h), and within a couple of seconds the page is "ready".
+	const std::string without = "ready";
 	for(int i = 0; i < 80 && lifecycleOf(published) != without; ++i)
 		pump(100);
-	check(stand(), "no ROM: the processor runs its stand-in (no exception, so no alert)");
+	check(stand(), "no ROM: the processor runs our own engine (no exception, so no alert)");
 	check(lifecycleOf(published) == without, "without a ROM the page's lifecycle is '" + lifecycleOf(published) + "', not left loading");
-	if(!mm)
-		nativePlays(*processor, *session, published, peak);
+	nativePlays(*processor, *session, published, peak);
+	if(mm)
+		nativePanel(*processor, *session, published);
 	// 0.6 (LEARN, I-002): a note on that reaches the processor from the host goes through addMidiEvent to the page as
 	// midiIn (channel 0-15, note, velocity); one from the device or the editor does not, nor does a note off
 	{
@@ -459,12 +512,11 @@ int main(const int _argc, char** const _argv)
 	}
 
 	// The project the app was opened with is kept while there is no ROM (saving must not overwrite it
-	// with the stand-in's empty state) and nothing is saved when there was none.
+	// with our own engine's) and nothing is saved when there was none.
 	const char kept[] = "the saved project, as the host gave it";
 	{
-		// The Machinedrum's own engine took the notes and the CCs above: what it keeps is saved with the project, comes back with it, and
+		// Our own engine took the notes and the CCs above: what it keeps is saved with the project, comes back with it, and
 		// leaves nothing in a project once it is as it starts new.
-		if(model == md::MachineModel::Machinedrum)
 		{
 			auto& desk = *processor->getDeskHost();
 			const auto edited = desk.nativeContent();
@@ -499,7 +551,7 @@ int main(const int _argc, char** const _argv)
 			std::vector<float> expected;
 			// our own engine keeps a moved parameter in its kit, once the audio has taken it there; and a value a project
 			// load set is the parameter's own only after the message loop ran
-			const auto taken = [&] { if(model == md::MachineModel::Machinedrum) pump(600); };
+			const auto taken = [&] { pump(600); };
 			taken();
 			for(size_t i = 0; i < params.size(); ++i)
 			{
@@ -524,7 +576,7 @@ int main(const int _argc, char** const _argv)
 					return true;
 				};
 				// our own engine's values are in its content: the parameters follow its kit once it is read
-				for(int i = 0; i < 60 && model == md::MachineModel::Machinedrum && !there(); ++i)
+				for(int i = 0; i < 60 && !there(); ++i)
 					pump(50);
 				if(!there())
 					for(size_t i = 0; i < params.size(); ++i)
@@ -586,8 +638,8 @@ int main(const int _argc, char** const _argv)
 			ap.getStateInformation(now);
 			check(now.getSize() > sizeof(kept) && std::memcmp(now.getData(), kept, sizeof(kept)) != 0, "with the ROM the machine's own state is saved");
 		}
-		// The stand-in had no state: the new machine must not try to restore one (the "state restore"
-		// alert on a first run came from the stand-in's bare header being applied to the real device).
+		// Our own engine gives no machine state: the new machine must not try to restore one (the "state restore"
+		// alert on a first run came from a stand-in's bare header being applied to the real device).
 		std::string restoreError;
 		bool restoreFailed = true;
 		processor->getPlugin().withDeviceLocked([&](synthLib::Device* _d)
@@ -714,12 +766,12 @@ int main(const int _argc, char** const _argv)
 		check(mdJucePlugin::romsInFolder(model2, romFolder).size() == 1 && removedDir.getChildFile(juce::String::fromUTF8(addedName.c_str())).existsAsFile(),
 			"REMOVE moves the image to the removed folder, it is not deleted");
 		check(!stand() && running(), "and the machine goes on with the other image");
-		// REMOVE the last one: the machine stops, the page asks for a ROM
+		// REMOVE the last one: the machine stops, our own engine plays
 		published.clear();
 		session->onPageMessage(*elektronData::json::parse(R"({"op":"removeRom","id":22})"));
 		check(mdJucePlugin::romsInFolder(model2, romFolder).empty() && !origFile.existsAsFile(), "REMOVE of the last image takes it out of the ROM folder");
 		check(juce::File(removedDir).findChildFiles(juce::File::findFiles, false, "*.bin").size() == 2, "and both images are still on the disk, in the removed folder");
-		check(stand(), "and the machine stops (the silent stand-in runs)");
+		check(stand(), "and the machine stops: our own engine plays");
 		bool okReply = false;
 		for(const auto& m : published)
 			if(str(m, "type") == "result" && str(m, "op") == "removeRom")
@@ -728,9 +780,10 @@ int main(const int _argc, char** const _argv)
 				okReply = ok && ok->isBool() && ok->asBool();
 			}
 		check(okReply, "the page gets an ok result");
-		for(int i = 0; i < 60 && lifecycleOf(published) != "missing"; ++i)
+		for(int i = 0; i < 60 && lifecycleOf(published) != "ready"; ++i)
 			pump(100);
-		check(lifecycleOf(published) == "missing", "the page is told the ROM is missing again (the start-up card opens)");
+		check(lifecycleOf(published) == "ready" && docOf(published)->find("capabilities") && str(*docOf(published)->find("capabilities"), "label") == "NATIVE ENGINE",
+			"the page works on it again");
 		published.clear();
 		session->onPageMessage(*elektronData::json::parse(R"({"op":"romInfo","id":23})"));
 		const auto* none = lastOf("romInfo");
@@ -776,7 +829,7 @@ int main(const int _argc, char** const _argv)
 				refused = ok && ok->isBool() && !ok->asBool() && !str(m, "text").empty();
 			}
 		check(refused, "a wrong file is refused with a text for the card");
-		check(stand(), "and the machine is still missing");
+		check(stand(), "and our own engine plays on");
 	}
 
 	run = false;

@@ -1,37 +1,50 @@
 #pragma once
 
 #include "mdLib/mddeskdevice.h"
+#include "mdLib/mmtelemetry.h"
 
 #include "elektronData/mdAudition.h"
 #include "elektronData/mdSamples.h"
 
 #include "synthLib/device.h"
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
-namespace mdNative
-{
-	class Machinedrum;
-}
-
 namespace mdJucePlugin
 {
 	// The machine the editor plays when there is no ROM: mdNative's (elektron/native), this project's own engine, behind the
 	// same MIDI, telemetry and working-kit region as md::DeskDevice, so the desk above it is the one that is there. The
 	// processor makes it where it made the silent stand-in (createDevice); with a valid ROM it is never made.
-	class NativeDevice final : public synthLib::Device
+	class NativeDevice : public synthLib::Device
 	{
 	public:
 		using Telemetry = md::DeskDevice::SequencerTelemetry;
 
-		// A key (StudioLink::pressKey) as a device command: a = the key.
+		static std::unique_ptr<NativeDevice> create(md::MachineModel _model);
+
+		// A key as a device command: a = the key, for BankTrigs b = the bank and data the TRIG keys.
 		static constexpr uint32_t g_keyCommand = 0x4e4b4559;	// "NKEY"
-		enum Key : uint32_t { Play, Stop, Trig1 };	// Trig1 + n: track n + 1
-		static bool keyCommand(const std::string& _key, synthLib::DeviceCommand& _command);
+		enum Key : uint32_t
+		{
+			Play,
+			Stop,
+			// the Machinedrum's; + n: track n + 1
+			Trig1 = 0x10,
+			// the Monomachine's
+			BankGroup = 0x100,
+			BankTrigs,
+			OpenRecv,		// SYSEX RECV opened and left: the engine takes dumps on every screen, but the desk drives it there
+			CloseRecv,
+			Track1 = 0x110,
+			MidiMute1 = 0x120	// a toggle, as TRIG 9 to 14 in the MUTE window
+		};
+		static synthLib::DeviceCommand keyCommand(uint32_t _key);
+		static bool keyCommand(const std::string& _key, synthLib::DeviceCommand& _command);	// StudioLink::pressKey's names
 
 		// The sample list's way to the message thread; it outlives the device.
 		class Samples
@@ -46,25 +59,25 @@ namespace mdJucePlugin
 			uint32_t m_sequence = 0;
 		};
 
-		NativeDevice();
-		~NativeDevice() override;
-
 		uint64_t deviceId() const { return m_id; }
 		uint64_t epoch() const { return m_epoch; }	// another content (setContent), another number
-		std::shared_ptr<const Telemetry> telemetry() const { return m_telemetry; }
-		std::shared_ptr<Samples> samples() const { return m_samples; }
+		uint64_t frames() const { return m_frames.load(std::memory_order_relaxed); }	// rendered so far, the machine's own clock
+		// what the machine publishes for its desk; null: the other machine's
+		virtual std::shared_ptr<const Telemetry> telemetry() const { return nullptr; }
+		virtual std::shared_ptr<const md::MmTelemetry> mmTelemetry() const { return nullptr; }
+		virtual std::shared_ptr<Samples> samples() const { return nullptr; }
 		uint64_t audition(const elektronData::AuditionClip& _clip) { return m_audition.play(_clip); }
 		elektronData::AuditionStatus auditionStatus() const { return m_audition.status(); }
 
 		// What the machine keeps, for the project's own chunk (DeskHost, "NATV"); empty: as a new machine starts.
-		std::vector<uint8_t> content() const;
+		virtual std::vector<uint8_t> content() const = 0;
 		// Empty or not readable: as a new machine starts.
-		void setContent(const std::vector<uint8_t>& _content);
+		virtual void setContent(const std::vector<uint8_t>& _content) = 0;
 
 		// What the DAW's parameters stand at on this machine: its kit as it plays, unsaved edits included (mdLib/mdautomation.h).
-		uint8_t baseChannel() const;
-		uint8_t kitSlot() const;
-		uint8_t parameter(uint8_t _page, uint8_t _track, uint8_t _index) const;
+		virtual uint8_t baseChannel() const = 0;
+		virtual uint8_t kitSlot() const = 0;
+		virtual uint8_t parameter(uint8_t _page, uint8_t _track, uint8_t _index) const = 0;
 
 		float getSamplerate() const override { return 44100.0f; }
 		bool isValid() const override { return true; }
@@ -80,25 +93,16 @@ namespace mdJucePlugin
 		uint64_t getDspClockHz() const override { return 100000000; }
 		uint32_t getInternalLatencyMidiToOutput() const override { return m_latency; }
 		uint32_t getInternalLatencyInputToOutput() const override { return m_latency; }
-		bool applyCommand(const synthLib::DeviceCommand& _command) override;
 
 	protected:
-		void readMidiOut(std::vector<synthLib::SMidiEvent>& _midiOut) override;
-		void processAudio(const synthLib::TAudioInputs& _inputs, const synthLib::TAudioOutputs& _outputs, size_t _samples) override;
-		bool sendMidi(const synthLib::SMidiEvent& _ev, std::vector<synthLib::SMidiEvent>& _response) override;
+		NativeDevice();
 
-	private:
-		void publish();
-
-		const uint64_t m_id;
-		std::unique_ptr<mdNative::Machinedrum> m_machine;
 		uint64_t m_epoch = 1;
 		uint32_t m_latency = 0;
-		std::vector<uint8_t> m_fresh;
-		std::shared_ptr<Telemetry> m_telemetry = std::make_shared<Telemetry>();
-		std::shared_ptr<Samples> m_samples = std::make_shared<Samples>();
-		uint32_t m_kitVersion = 0;
-		int m_kit = -1;
+		std::atomic<uint64_t> m_frames{0};
 		elektronData::AuditionMixer m_audition;
+
+	private:
+		const uint64_t m_id;
 	};
 }

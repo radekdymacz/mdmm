@@ -549,6 +549,12 @@ const Syx = (() => {
 		if (!hostHas("ask")) return;
 		const name = esc(Syx.host.machine || "machine"), f = !!Syx.host.factory, smp = !!Syx.host.samples, mem = memoryHere();
 		const kept = smp ? "globals and samples stay" : "globals stay";
+		if (ownEngine()) {
+			Syx.host.ask(`<b>Reset machine</b><br><br><b>Empty reset</b> clears every kit, pattern and song; ${kept}. One Undo puts them back. It asks a second time.<br>`
+				+ `<b>Start over</b> makes the native engine as it was new: its own kits and patterns, and globals${smp ? " and samples" : ""} too. There is no undo.<br><br>Export SysEx… first keeps a copy in a file.`,
+				[["Empty reset…", "danger", () => resetAgain("empty")], ["Start over…", "danger", startOver], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			return;
+		}
 		Syx.host.ask(`<b>Reset machine</b> (the machine's start-up menu: hold FUNCTION at power on).<br><br><b>Empty reset</b> clears every kit, pattern and song; ${kept}. It asks a second time.<br>`
 			+ (f ? `<b>Factory reset</b> brings back the factory kits, patterns and songs, read from a second ${name} started from your own ROM; ${kept}.<br>`
 				: `Factory reset is not offered: the ${name}'s factory data is not in the editor.<br>`)
@@ -556,6 +562,12 @@ const Syx = (() => {
 			+ `<br>One Undo puts the kits, patterns and songs back after an empty or factory reset; starting from factory memory cannot be undone. Export SysEx… first keeps a copy in a file.`,
 			[["Empty reset…", "danger", () => resetAgain("empty")], ...(f ? [["Factory reset…", "", () => resetAgain("factory")]] : []),
 				...(mem ? [["Start from factory memory…", "", memoryAgain]] : []), ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+	}
+	/* no ROM, our own engine plays: it has no factory data, and starting over is at once (machineReset, mdSessionMd/Mm.cpp) */
+	function ownEngine() { return !!(hostHas("ownEngine") && Syx.host.ownEngine()); }
+	function startOver() {
+		Syx.host.ask(`<b>Start over:</b> replace everything the native engine holds with its own start kits and patterns now? What it holds is lost: there is no undo. Export SysEx… first keeps a way back.`,
+			[["Start over", "danger", () => Syx.host.reset("factory")], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	/* I-024 (doc/modern-ux/DESIGN-machine-memory.md): starting from factory memory, where the host keeps a machine memory
 	   (its memory() says available) */

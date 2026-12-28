@@ -3,6 +3,7 @@
 #include "mdSessions.h"
 
 #include "mdController.h"
+#include "mdDeskHost.h"
 #include "mdPluginProcessor.h"
 #include "mmStudioLink.h"
 
@@ -143,6 +144,7 @@ namespace mdJucePlugin
 		explicit MmSession(AudioPluginAudioProcessor& _processor)
 			: SessionOf<mmDesk::Desk, MmEngine>(_processor, engines(), learnModel(), page(), deskCore::setupToJson({}, mmDesk::g_mmSetupSpec))
 		{
+			followMachine();
 		}
 
 	private:
@@ -151,6 +153,19 @@ namespace mdJucePlugin
 			return {
 				{mmDesk::emulatorProfile(), [](DeskSession& _s) { return std::make_unique<MmEmuEngine>(_s); }, {}},
 				{mmDesk::wireProfile(), [](DeskSession& _s) { return std::make_unique<MmWireEngine>(_s); }, midiOutAvailability}};
+		}
+
+		// As the Machinedrum's (mdSessionMd.cpp): "emu" is the ROM's machine, or without a ROM our own engine.
+		void followMachine()
+		{
+			const auto kind = processor().machineFacts().kind;
+			if(kind != MachineFacts::Kind::Native && kind != MachineFacts::Kind::Machine)
+				return;
+			const bool native = kind == MachineFacts::Kind::Native;
+			if(native == m_native)
+				return;
+			m_native = native;
+			setProfile(native ? mmDesk::nativeProfile() : mmDesk::emulatorProfile());
 		}
 
 		static PageSpec page()
@@ -217,12 +232,20 @@ namespace mdJucePlugin
 		// the user's own ROM (mdFactoryReset.h); over a cable the dumps go to the real machine on its SYSEX RECV.
 		void machineReset(const Value& _message) override
 		{
+			const auto* how = _message.find("how");
+			if(m_native && how && how->isString() && how->asString() == "factory")
+			{
+				processor().getDeskHost()->setNativeContent({});
+				reply(_message, true, "The machine starts again with its own kits and patterns.");
+				return;
+			}
 			m_factory.request(desk(), syx(), _message, [this](const Value& _m, const bool _ok, const std::string& _n) { reply(_m, _ok, _n); },
 				[this](const Value& _m) { toPage(_m); });
 		}
 
 		void stepModel() override
 		{
+			followMachine();
 			m_factory.step(desk(), syx(), sessionNowMs(), [this](const Value& _m) { toPage(_m); });
 			auto& p = processor();
 			p.setHostDumpCapture(desk().autoReceive() && !record().profile.wire);
@@ -271,6 +294,7 @@ namespace mdJucePlugin
 			}
 		}
 
+		bool m_native = false;
 		uint32_t m_hostPassedSeen = 0;
 		std::optional<uint32_t> m_stopsSeen;	// B-210
 		uint32_t m_midiStopsSeen = 0;

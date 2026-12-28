@@ -30,11 +30,10 @@ namespace mdJucePlugin
 	class AudioPluginAudioProcessor;
 	class DeskSession;
 
-	// A machine without its ROM is not an error (no alert, no exception): the processor runs this silent
-	// stand-in and the editor's page asks for the ROM (lifecycle "missing"; the page's start-up card takes
-	// a chosen or dropped file, DeskSession::installRom, and the machine starts in its place). The
-	// processor's createDevice calls the first (doc/modern-ux/UPSTREAM.md); the studio links' probes ask the second.
-	synthLib::Device* makeNoRomDevice();
+	// A machine without its ROM is not an error (no alert, no exception): the processor runs our own engine
+	// (NativeDevice), and LOAD ROM or a dropped file (DeskSession::installRom) starts the machine in its place. This is
+	// upstream's silent stand-in, which the plug-in library makes when createDevice failed: the page then asks for the ROM
+	// (lifecycle "missing").
 	bool isNoRomDevice(const synthLib::Device* _device);
 
 	// The editors' part of the plug-in processor (doc/modern-ux/UPSTREAM.md): the editor's setup,
