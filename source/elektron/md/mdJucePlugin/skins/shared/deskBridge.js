@@ -21,7 +21,8 @@ const BridgeTransport = (() => {
 	   iframes). The page loads them in order, polling for the next one, and says how far it got
 	   (gmbridge://a/<seq>; a/0 when it starts) so the plug-in deletes what was read. */
 	const fileRecv = native && /[?&]recv=file(&|$)/.test(location.search);
-	const POLL_MS = 8, ACK_MS = 250;
+	/* quiet for QUIET_MS (nothing came): asked for every SLOW_MS only, until the next batch */
+	const POLL_MS = 8, SLOW_MS = 40, QUIET_MS = 1000, ACK_MS = 250;
 	/* The longest URL one navigation carries (encoded); a longer batch goes in pieces this long. Far above what
 	   a gesture sends (a whole kit document is about 20 KB encoded), so today's batches go as one. */
 	const MAX_URL = 256 * 1024;
@@ -61,7 +62,7 @@ const BridgeTransport = (() => {
 	}
 	/* Linux: load batch 1, 2, ... as scripts (each runs gm.recv); a missing one is asked for again shortly. */
 	function pollFiles() {
-		let next = 1, tries = 0, ackTimer = 0;
+		let next = 1, tries = 0, ackTimer = 0, missed = 0;
 		const ack = () => {
 			ackTimer = 0;
 			navigate("gmbridge://a/" + (next - 1));
@@ -72,10 +73,11 @@ const BridgeTransport = (() => {
 			s.onload = () => {
 				s.remove();
 				++next;
+				missed = 0;
 				if (!ackTimer) ackTimer = setTimeout(ack, ACK_MS);
 				load();
 			};
-			s.onerror = () => { s.remove(); setTimeout(load, POLL_MS); };
+			s.onerror = () => { s.remove(); setTimeout(load, ++missed * POLL_MS < QUIET_MS ? POLL_MS : SLOW_MS); };
 			(document.head || document.documentElement).appendChild(s);
 		};
 		navigate("gmbridge://a/0");

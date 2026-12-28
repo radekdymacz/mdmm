@@ -192,8 +192,15 @@ function standIn(files, extra = {}) {
 		"every message arrives once, in order, after a batch that came 1.5 s late: " + got.length);
 	check(loads.filter(l => l.endsWith(".recv-3.js")).length > 50 && !loads.some(l => /\.recv-0\.js$/.test(l)),
 		"the page asked for batch 3 again and again (every 8 ms) until it was there");
-	check(acks[acks.length - 1] === 30 && acks.every((a, i) => i === 0 || a >= acks[i - 1]),
-		"it says how far it got, never backwards, up to 30: " + acks.slice(-3).join(","));
+	/* nothing comes for a long time (the plug-in has nothing to say): it asks seldom, and the next batch is still soon there */
+	advance(2000); const idle = loads.length; advance(4000);
+	check(loads.length - idle < 110, "quiet: about 24 asks a second, not 111: " + (loads.length - idle) / 4);
+	write({ seq: 31, n: 31 }); const came = now; while (got.length < 31 && now - came < 1000) advance(1);
+	check(got.length === 31 && now - came <= 45, "and a batch after it is read within 45 ms: " + (now - came));
+	const fast = loads.length; advance(500);
+	check(loads.length - fast > 40, "then every 8 ms again: " + (loads.length - fast) + " in half a second");
+	check(acks[acks.length - 1] === 31 && acks.every((a, i) => i === 0 || a >= acks[i - 1]),
+		"it says how far it got, never backwards, up to 31: " + acks.slice(-3).join(","));
 }
 
 if (failures) { console.error("deskBridgeTest: " + failures + " failure(s)"); process.exit(1); }
