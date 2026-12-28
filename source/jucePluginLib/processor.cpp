@@ -481,7 +481,11 @@ namespace pluginLib
 	{
 		if(!m_device)
 			return false;
-		if(!m_device->setDspClockPercent(_percent))
+		// Not while the audio thread runs the device (a project opened, or the menu used, during playback)
+		const auto taken = m_plugin
+			? m_plugin->withDeviceLocked([&](synthLib::Device* const _device) { return _device->setDspClockPercent(_percent); })
+			: m_device->setDspClockPercent(_percent);
+		if(!taken)
 			return false;
 		m_dspClockPercent = _percent;
 		return true;
