@@ -7,6 +7,7 @@
 #include "mdLib/mddeskdevice.h"
 #include "mdLib/mdpanel.h"
 #include "mdLib/mdromloader.h"
+#include "elektronData/mmDump.h"
 #include "baseLib/filesystem.h"
 
 #include <array>
@@ -188,12 +189,13 @@ int main()
 			{
 				// The Monomachine sends its MIDI tracks' own controllers while it plays, also into the middle of a dump, which
 				// ends the dump (measured: 3 of 3600 answers, each beside a CC of the machine): asked once more.
-				auto p = decodeMmPattern(machine.ask(mmPatternRequest(0), 0x67));
-				if(!p)
+				auto dump = machine.ask(mmPatternRequest(0), 0x67);
+				if(isDumpCutShort(dump))
 				{
-					std::puts("  an answer was cut short: asked again");
-					p = decodeMmPattern(machine.ask(mmPatternRequest(0), 0x67));
+					std::printf("  an answer cut short (%zu bytes): asked again\n", dump.size());
+					dump = machine.ask(mmPatternRequest(0), 0x67);
 				}
+				const auto p = decodeMmPattern(dump);
 				require(p.has_value(), "the pattern decodes");
 				return *p;
 			});
