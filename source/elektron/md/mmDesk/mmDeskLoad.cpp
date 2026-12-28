@@ -151,7 +151,11 @@ namespace mmDesk
 			// B-202: the document, not its encoding: the firmware's run-length encoding of the same bytes may differ from
 			// the editor's (CI run 41362123236: a song reply of 1771 bytes for a dump of 1772)
 			const auto& sent = push.slot.inFlight();
-			const bool same = sent && sameDocument(*sent, _sysex);
+			// Edits made in the machine's memory leave the lock rows not in use as the firmware does, a dump as the editor does.
+			const auto* pattern = std::get_if<ed::MmPattern>(&*doc);
+			const bool direct = sent && pattern && m_mirror.sentDirect(_r.slot);
+			const auto sentPattern = direct ? ed::decodeMmPattern(*sent) : std::nullopt;
+			const bool same = sent && (sameDocument(*sent, _sysex) || (sentPattern && ed::samePattern(*sentPattern, *pattern)));
 			action = deskCore::readBack(push.slot, same ? *sent : _sysex);
 			noteReply(_r, action == deskCore::ReadBackAction::Wait ? "older" : "confirmed", _sysex.size());
 			if(action == deskCore::ReadBackAction::Wait)
@@ -162,12 +166,24 @@ namespace mmDesk
 				// machine holding the edit and the page went back to the older document (the next + then built on
 				// that). Asked again, a bounded number of times, while nothing newer waits.
 				noteOlderReply(_r, *push.slot.inFlight(), _sysex);
+				// The machine's memory was not what the editor took it for (or did not take the edits): the whole pattern
+				if(direct && push.slot.asked() && !push.slot.next())
+				{
+					const auto whole = *sent;
+					push.slot.abandon();
+					m_mirror.forget(_r.slot);
+					push.slot.want(whole, now(), pushPolicy(_r));
+					sendDump(_r, whole);
+					return;
+				}
 				if(push.slot.asked() && !push.slot.next() && m_readBackAgain[_r]++ < g_readBackAgain)
 					m_loads.wantFresh(_r);
 				return;
 			}
 			m_lastRoundTripMs = now() - askedMs;
 		}
+		if(const auto* pattern = std::get_if<ed::MmPattern>(&*doc))
+			m_mirror.hold(*pattern);
 		if(action == deskCore::ReadBackAction::Settle)
 		{
 			settle(*doc, Source::Dump);

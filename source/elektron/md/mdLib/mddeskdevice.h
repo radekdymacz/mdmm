@@ -6,12 +6,15 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 #include "elektronData/mdAudition.h"
 #include "elektronData/mdSamples.h"
+#include "elektronData/patternEdits.h"
 
 #include "mddevice.h"
+#include "mdrambridge.h"
 #include "mdsamplesnapshot.h"
 #include "mdsequencerstate.h"
 #include "mmtelemetry.h"
@@ -44,12 +47,23 @@ namespace md
 		{
 			PanelEvent = 1,			// a = row, b = mask: sendPanelEvent
 			PanelSequenceBegin,		// a = hold frames, b = the sequence's packets in all, data = the first packets
-			PanelSequenceMore		// a = hold frames, data = the next packets
+			PanelSequenceMore,		// a = hold frames, data = the next packets
+			PatternEdits			// a = the pattern (0-127), data = edits of 6 bytes each (patternEditCommands)
 		};
 		static constexpr size_t PacketsPerCommand = synthLib::DeviceCommand::DataSize / 2;
 		static constexpr size_t PanelSequenceCapacity = 512;	// packets queued at most (m_panelSequence)
 		static synthLib::DeviceCommand panelEventCommand(uint8_t _row, uint8_t _mask);
 		static std::vector<synthLib::DeviceCommand> panelSequenceCommands(const std::vector<PanelPacket>& _states, uint32_t _holdFrames);
+		// Pattern edits straight into the memory the firmware plays from (md::RamBridge, upstream #125): no dump, so the
+		// machine follows at the next block and does not load its kit again. A few edits a block (g_editsPerBlock,
+		// g_editWritesPerBlock), so a long list never makes one block late. OS 1.63 and 1.32B only: on another
+		// firmware, or while it starts or a state is being restored, the edits are dropped, and the editor's
+		// read-back finds the difference and sends the pattern as a dump.
+		static constexpr size_t PatternEditBytes = 6;
+		static constexpr size_t PatternEditsPerCommand = synthLib::DeviceCommand::DataSize / PatternEditBytes;
+		static constexpr size_t PatternEditCapacity = 1024;		// edits waiting at most
+		static std::vector<synthLib::DeviceCommand> patternEditCommands(uint8_t _pattern, const std::vector<elektronData::PatternEdit>& _edits);
+		static std::optional<RamEdit> ramEdit(uint8_t _pattern, const elektronData::PatternEdit& _edit);
 		bool applyCommand(const synthLib::DeviceCommand& _command) override;
 
 		// MD OS 1.63 sequencer telemetry from emulated RAM, published by the audio
@@ -157,6 +171,10 @@ namespace md
 		void processAudio(const synthLib::TAudioInputs& _inputs, const synthLib::TAudioOutputs& _outputs, size_t _samples) override;
 
 	private:
+		static constexpr size_t g_editsPerBlock = 8;
+		static constexpr size_t g_editWritesPerBlock = 4096;	// a lock row put in or taken out moves up to 63 rows of 64
+		bool queuePatternEdits(const synthLib::DeviceCommand& _command);
+		void applyPatternEdits();
 		void sendPanelPackets();
 		// sendPanelSequence in parts: drops what was sent, then says whether _count more packets fit; then append
 		bool beginPanelSequence(size_t _count);
@@ -199,6 +217,9 @@ namespace md
 		std::array<uint32_t, PanelSequenceCapacity> m_panelSequenceHolds{};
 		uint64_t m_panelSequenceAt = 0;
 		bool m_panelSequenceRefused = false;	// the sequence being applied as commands did not fit: its rest is dropped
+		std::array<RamEdit, PatternEditCapacity> m_patternEdits{};	// a ring, the audio thread's
+		size_t m_patternEditFirst = 0;
+		size_t m_patternEditCount = 0;
 		uint64_t m_frames = 0;
 		bool m_silentOutput = false;
 	};

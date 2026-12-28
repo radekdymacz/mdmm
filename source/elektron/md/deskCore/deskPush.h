@@ -30,6 +30,9 @@ namespace deskCore
 		Mode mode = Mode::Paced;
 	};
 
+	// A pattern that goes as edits straight into the emulated machine's memory (no dump): at most 25 times a second.
+	constexpr double g_directIntervalMs = 40;
+
 	// _base for a document whose dump is _replyBytes long: over a wire (DIN) a dump takes its time on
 	// it, so no faster than that.
 	inline PushPolicy wirePolicy(PushPolicy _base, const bool _wire, const size_t _replyBytes)

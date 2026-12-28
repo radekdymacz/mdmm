@@ -83,6 +83,8 @@ source/mc68k/*	mc68k	mdSessionFirmwareTest|mmBootFirmwareTest	-	*-boot-card	yes	
 source/elektron/md/pgo/*	-	-	-	-	yes	1 2 2b 3 4 5 5b 6a 6b 7a 7d
 # --- the plug-in (JUCE, the window, the host side)
 source/elektron/md/mdJucePlugin/mdPlusDrive*	mdPlusDriveTest|mdStateTest	mdPlusDriveSessionFirmwareTest|mdPlusDriveFirmwareTest	*-engine-plus-drive	-	no	2 6b 7a 7b 7c 7d
+source/elektron/md/mdLib/mdrambridge*	mdRamBridgeTest|mdPatternEditsTest	mdRamBridgeFirmwareTest|mdPatternEditsFirmwareTest	-	-	no	2 6b 7a 7b 7c 7d
+source/elektron/md/elektronData/patternEdits*	mdPatternEditsTest|mdDeskTest|mmDeskTest	mdPatternEditsFirmwareTest	-	-	no	2 6b 7a 7b 7c 7d
 source/elektron/md/mdJucePlugin/mdMachineMemory*	mdMachineMemoryTest	mdMachineMemoryFirmwareTest	*-engine-memory	-	no	2 6b 7a 7b 7c 7d
 source/elektron/md/mdJucePlugin/mdAutomationFirmwareTest.cpp	-	mdAutomationFirmwareTest	-	-	no	2 2b
 source/elektron/md/mdJucePlugin/mmStudioLink.cpp	mdAutomation	mdAutomationFirmwareTest	mm-*	-	no	2 2b 7d

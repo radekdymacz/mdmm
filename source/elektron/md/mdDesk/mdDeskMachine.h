@@ -219,7 +219,12 @@ namespace mdDesk
 		// recording: while recording a turn is a lock).
 		bool tweakByPanel() const;
 		static std::optional<uint8_t> tweakLead(const elektronData::MdKit& _kit, std::optional<uint8_t> _preferred);
-		deskCore::PushPolicy pushPolicy(DocKind _kind) const;
+		deskCore::PushPolicy pushPolicy(const DocRef& _ref) const;
+		// Whether edits can go straight into the machine's memory now: nothing on its way in the stream (a dump
+		// applied after them would undo them), and the machine's own pattern known.
+		bool directOpen(const DocRef& _ref) const;
+		bool sendDirect(const elektronData::MdPattern& _pattern);
+		void sendPatternDump(const elektronData::MdPattern& _pattern, const Documents& _view);
 		void sendDump(const Document& _doc, const Documents& _view);
 		void restoreWorkingKit(const elektronData::MdKit& _stored, const elektronData::MdKit& _working);
 		void sendLive(uint8_t _t, uint8_t _index, uint8_t _value);
@@ -303,6 +308,8 @@ namespace mdDesk
 		bool m_importing = false;		// B-045: a SysEx import is at work (deskCore::Machine::importing)
 		std::set<DocRef> m_reread;		// B-045: the slots an import wrote that are read again (until they have arrived)
 		Pushes m_pushes;
+		elektronData::PatternMirror<elektronData::MdPattern> m_mirror;
+		std::set<uint8_t> m_dumpAgain;	// patterns whose edits the read-back does not show: they go as dumps (pumpPushes)
 
 		deskCore::WorkingCopy<elektronData::MdKit> m_working;	// where the kit that plays comes from
 		double m_kitStatusAskedMs = -1e9;

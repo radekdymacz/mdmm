@@ -148,7 +148,11 @@ namespace mmDesk
 		void loadKitAfter(const Ref& _ref, bool _sent);
 		// The dump the slot lets go now: onto SYSEX RECV (or the person's, HW MIDI).
 		void sendDump(const Ref& _ref, Bytes _dump);
-		deskCore::PushPolicy pushPolicy(Kind _kind) const;
+		deskCore::PushPolicy pushPolicy(const Ref& _ref) const;
+		// Whether edits can go straight into the machine's memory now (as MdMachine's): no dump on its way in the
+		// stream, and the machine's own pattern known.
+		bool directOpen(const Ref& _ref) const;
+		bool sendDirect(const Ref& _ref, const Bytes& _dump);
 		void pumpPushes(double _now);
 		// A message that must follow the dumps queued before it on SYSEX RECV (LOAD KIT after a kit dump).
 		void afterDumps(Bytes _message);
@@ -298,6 +302,7 @@ namespace mmDesk
 		uint32_t m_nextRecvTag = 1;
 		std::map<uint32_t, Ref> m_recvRefs;		// a dump on the RECV session -> the push it is
 		Pushes m_pushes;
+		elektronData::PatternMirror<elektronData::MmPattern> m_mirror;
 		void noteOlderReply(const Ref& _r, const Bytes& _sent, const Bytes& _got);
 		void noteReply(const Ref& _r, const char* _outcome, size_t _bytes);
 		static bool sameDocument(const Bytes& _a, const Bytes& _b);

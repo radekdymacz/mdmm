@@ -258,6 +258,13 @@ namespace deskCore
 		size_t waiting() const { return m_queue.size(); }
 		// "Sending": something waits its turn, or the machine still reads or applies a dump.
 		bool sending(const double _nowMs) const { return !m_queue.empty() || _nowMs < m_settledAtMs; }
+		// A dump waits its turn or is held, or the machine still reads or applies one: what is written into its memory now
+		// could be undone by it. Values waiting do not count.
+		bool dumpOnItsWay(const double _nowMs) const
+		{
+			return _nowMs < m_settledAtMs || !m_held.empty()
+				|| std::any_of(m_queue.begin(), m_queue.end(), [this](const Item& _i) { return _i.lane == Lane::Sysex && isBulk(_i.bytes); });
+		}
 		// How long a message sent now would wait: for what queues before it, and the dump on the wire.
 		double delayMs(const double _nowMs) const
 		{

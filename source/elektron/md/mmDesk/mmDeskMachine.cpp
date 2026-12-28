@@ -141,6 +141,7 @@ namespace mmDesk
 	{
 		m_working = {};
 		m_pushes.clear();
+		m_mirror.clear();
 		m_readBackTrace.clear();
 		m_stream.clear();
 		m_reloadsPending = 0;
@@ -224,6 +225,8 @@ namespace mmDesk
 	{
 		if(!m_stream.open())
 			return "This engine cannot send SysEx to the machine.";
+		if(_message.size() > 9 && _message[0] == 0xf0 && _message[6] == 0x67)
+			m_mirror.forget(_message[9]);
 		if(_dump)
 			afterDumps(_message);
 		else

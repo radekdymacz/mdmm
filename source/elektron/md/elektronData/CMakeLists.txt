@@ -42,6 +42,7 @@ target_sources(elektronData PRIVATE
 	mmSong.cpp mmSong.h
 	mmValidate.cpp mmValidate.h
 	mmWave.cpp mmWave.h
+	patternEdits.cpp patternEdits.h
 	sysex7bit.cpp sysex7bit.h
 	syxImport.cpp syxImport.h
 )

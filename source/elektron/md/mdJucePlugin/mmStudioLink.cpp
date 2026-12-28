@@ -254,6 +254,12 @@ namespace mdJucePlugin
 		return m_processor.sendDeskCommands(md::DeskDevice::panelSequenceCommands(states, md::g_samplerate * 10 / 1000), states.size());
 	}
 
+	bool MmStudioLink::editPattern(const uint8_t _pattern, const std::vector<elektronData::PatternEdit>& _edits) const
+	{
+		return m_ramBridge && m_ramBridge->isAvailable()
+			&& m_processor.sendDeskCommands(md::DeskDevice::patternEditCommands(_pattern, _edits));
+	}
+
 	bool MmStudioLink::pressBankTrigs(const uint8_t _bank, const std::vector<uint8_t>& _trigs) const
 	{
 		if(m_processor.machineFacts().kind == MachineFacts::Kind::Native)
@@ -298,6 +304,11 @@ namespace mdJucePlugin
 				auto* device = dynamic_cast<md::DeskDevice*>(_base);
 				return device ? device->getFrontPanelPublisher() : nullptr;
 			});
+			m_ramBridge = m_processor.getPlugin().withDeviceLocked([](synthLib::Device* _base) -> std::shared_ptr<const md::RamBridge>
+			{
+				auto* device = dynamic_cast<md::DeskDevice*>(_base);
+				return device ? device->getRamBridge() : nullptr;
+			});
 		}
 		mmDesk::Telemetry t;
 		if(!m_telemetry)
@@ -307,6 +318,7 @@ namespace mdJucePlugin
 		t.step = m_telemetry->step.load(std::memory_order_relaxed);
 		const int running = m_telemetry->running.load(std::memory_order_relaxed);
 		t.valid = t.step >= 0 && running >= 0;
+		t.patternEdits = t.valid && m_ramBridge && m_ramBridge->isAvailable();
 		t.running = running == 1;
 		t.screen = md::MmTelemetry::screenOf(m_telemetry->screen.load(std::memory_order_relaxed));
 		t.recvCount = m_telemetry->recvCount.load(std::memory_order_relaxed);

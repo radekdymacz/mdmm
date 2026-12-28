@@ -14,6 +14,7 @@ namespace mdDesk
 		bool gridEdit = false;	// grid edit (RECORD alone)
 		int knobPage = -1;		// DATA ENTRY page: 0 synthesis, 1 effects, 2 routing
 		bool valid = false;		// false: no telemetry for this firmware
+		bool patternEdits = false;	// the firmware takes pattern edits straight into its memory (X.14 does not)
 		// P4: the start-up animation (-1 unknown, 1 running: panel keys are ignored, 0 over),
 		// the pattern mutes (bit 0 = track 1, -1 unknown), the firmware's pattern chain and
 		// the BANK GROUP (0 A-D, 1 E-H, -1 unknown).
@@ -33,7 +34,8 @@ namespace mdDesk
 		bool operator==(const Telemetry& _o) const
 		{
 			return step == _o.step && pattern == _o.pattern && playing == _o.playing && recording == _o.recording
-				&& gridEdit == _o.gridEdit && knobPage == _o.knobPage && valid == _o.valid && bootAnimation == _o.bootAnimation
+				&& gridEdit == _o.gridEdit && knobPage == _o.knobPage && valid == _o.valid && patternEdits == _o.patternEdits
+				&& bootAnimation == _o.bootAnimation
 				&& mutes == _o.mutes && chainKnown == _o.chainKnown && chain == _o.chain && bankGroup == _o.bankGroup
 				&& panelPending == _o.panelPending && songRow == _o.songRow && songRepeats == _o.songRepeats;
 		}

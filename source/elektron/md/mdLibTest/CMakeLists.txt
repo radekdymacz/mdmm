@@ -222,6 +222,38 @@ set_tests_properties(mdPlusDriveFirmwareTest PROPERTIES
 	LABELS "Integration;FirmwareTest;Uw" SKIP_RETURN_CODE 77 TIMEOUT 600)
 set_property(TARGET mdPlusDriveFirmwareTest PROPERTY FOLDER "Elektron/test")
 
+# md::RamBridge: lock-row bookkeeping and the cross-thread queue on a plain byte array.
+add_executable(mdRamBridgeTest mdRamBridgeTest.cpp)
+target_link_libraries(mdRamBridgeTest PRIVATE mdLib Threads::Threads)
+add_test(NAME mdRamBridgeTest COMMAND mdRamBridgeTest)
+set_tests_properties(mdRamBridgeTest PROPERTIES LABELS "UnitTest;RAM")
+set_property(TARGET mdRamBridgeTest PROPERTY FOLDER "Elektron/test")
+
+# The editor's pattern edits (elektronData/patternEdits.h) through md::RamBridge on a plain byte array: what is
+# in the memory afterwards is the pattern the editor shows.
+add_executable(mdPatternEditsTest mdPatternEditsTest.cpp)
+target_link_libraries(mdPatternEditsTest PRIVATE mdLib)
+add_test(NAME mdPatternEditsTest COMMAND mdPatternEditsTest)
+set_tests_properties(mdPatternEditsTest PROPERTIES LABELS "UnitTest;RAM")
+set_property(TARGET mdPatternEditsTest PROPERTY FOLDER "Elektron/test")
+
+# The same edits through md::DeskDevice while the firmware plays, against its own pattern dumps. Skips without ROMs.
+add_executable(mdPatternEditsFirmwareTest mdPatternEditsFirmwareTest.cpp)
+target_link_libraries(mdPatternEditsFirmwareTest PRIVATE mdLib)
+add_test(NAME mdPatternEditsFirmwareTest COMMAND mdPatternEditsFirmwareTest)
+set_tests_properties(mdPatternEditsFirmwareTest PROPERTIES
+	LABELS "Integration;FirmwareTest;RAM" SKIP_RETURN_CODE 77 TIMEOUT 600)
+set_property(TARGET mdPatternEditsFirmwareTest PROPERTY FOLDER "Elektron/test")
+
+# md::RamBridge against MD 1.63 and MM 1.32b: panel-equivalent edits, playback, threaded edits.
+# Requires locally supplied ROMs; skips without them.
+add_executable(mdRamBridgeFirmwareTest mdRamBridgeFirmwareTest.cpp)
+target_link_libraries(mdRamBridgeFirmwareTest PRIVATE mdLib Threads::Threads)
+add_test(NAME mdRamBridgeFirmwareTest COMMAND mdRamBridgeFirmwareTest)
+set_tests_properties(mdRamBridgeFirmwareTest PROPERTIES
+	LABELS "Integration;FirmwareTest;RAM" SKIP_RETURN_CODE 77 TIMEOUT 600)
+set_property(TARGET mdRamBridgeFirmwareTest PROPERTY FOLDER "Elektron/test")
+
 add_executable(mdStateTest mdStateTest.cpp)
 target_link_libraries(mdStateTest PRIVATE mdLib)
 add_test(NAME mdStateTest COMMAND mdStateTest)

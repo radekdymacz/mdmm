@@ -61,6 +61,9 @@ namespace mdJucePlugin
 		bool pressKey(const std::string& _key);
 		// "snapshots" and "sampleBanks": the +Drive's screens, FUNCTION with PATTERN/SONG or KIT held; else pressKey
 		bool pressPlusDriveKey(const std::string& _key);
+		// Pattern edits straight into the memory the firmware plays from (md::DeskDevice::patternEditCommands);
+		// false on a firmware whose memory is not mapped: the pattern goes as a dump.
+		bool editPattern(uint8_t _pattern, const std::vector<elektronData::PatternEdit>& _edits) const;
 		// DATA ENTRY knob 0-7 by _steps.
 		bool turnKnob(uint8_t _encoder, int _steps) const;
 
@@ -107,6 +110,7 @@ namespace mdJucePlugin
 		std::array<std::atomic<uint32_t>, 16> m_dirtyParams{};		// bit n = index n (0-25)
 		std::shared_ptr<const md::DeskDevice::SequencerTelemetry> m_telemetry;
 		std::shared_ptr<md::FrontPanelPublisher> m_panel;
+		std::shared_ptr<const md::RamBridge> m_ramBridge;	// whether this firmware takes pattern edits
 		// the device the handles above and the sample exchange belong to (MachineFacts::deviceId): looked up again,
 		// under the device lock, only when the facts name another device (DESIGN-audio-lock.md step 2)
 		uint64_t m_handlesDevice = 0;

@@ -10,6 +10,7 @@
 
 #include "elektronData/mdAudition.h"
 #include "elektronData/mdSamples.h"
+#include "elektronData/patternEdits.h"
 
 #include <cstdint>
 #include <functional>
@@ -65,6 +66,10 @@ namespace mdDesk
 		// A panel key press and release; false when not possible here. Keys: "play", "stop",
 		// "record", "recordPlay", "page", "trig1".."trig16". Unset: no panel.
 		std::function<bool(const std::string& _key)> pressKey;
+		// The changes of pattern _pattern straight into the memory the machine plays it from (elektronData/patternEdits.h):
+		// heard at the next audio block, no dump, the kit that plays stays as it is. False when not possible now: the
+		// pattern goes as a dump. Unset: this engine has no such way (a real machine).
+		std::function<bool(uint8_t _pattern, const std::vector<elektronData::PatternEdit>& _edits)> editPattern;
 		// The machine's own screen, 128 x 64, one bit a pixel (16 bytes a row, bit 7 the left pixel), as it is now; false when it
 		// cannot be read. The sample manager's Erase looks at it between panel keys (mdDeskErase.h). Unset: no screen (a real
 		// Machinedrum), so no Erase.

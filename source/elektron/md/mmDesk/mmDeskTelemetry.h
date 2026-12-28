@@ -71,6 +71,7 @@ namespace mmDesk
 	struct Telemetry
 	{
 		bool valid = false;
+		bool patternEdits = false;	// the firmware takes pattern edits straight into its memory
 		uint64_t blocks = 0;		// audio blocks the emulator has run (it stands still while this does not move); 0 = unknown
 		int step = -1;
 		bool running = false;

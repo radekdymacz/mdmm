@@ -1774,6 +1774,151 @@ namespace
 		check(edits(shape).errors.empty() && edits(shape).changes.size() == 1, "X.14 takes its LFO shapes");
 	}
 
+	// Pattern edits straight into the emulated machine's memory (upstream #125): a drag follows at 25 a second with no
+	// dump, a read-back confirms at quiet, and what the machine did not take goes as a dump.
+	void testDirectPatternEdits()
+	{
+		using PE = ed::PatternEdit;
+		std::vector<std::vector<uint8_t>> wire;
+		std::vector<size_t> batches;
+		double now = 0;
+		bool takes = true, keeps = true;	// the port says yes; the machine's memory really changes
+		auto pattern = *ed::decodeMdPattern(load("programmed_pattern_1.syx"));
+		auto kit = *ed::decodeMdKit(load("programmed_kit_0.syx"));
+		pattern.kit = kit.position;
+		for(size_t s = 0; s < 16; ++s)
+			pattern = ed::withTrig(pattern, 0, s, true);
+		auto machine = pattern;
+		Desk::Port port;
+		port.device.sendSysex = [&](const std::vector<uint8_t>& _b) { wire.push_back(_b); };
+		port.device.sendKitParam = [](uint8_t, uint8_t, uint8_t) {};
+		port.device.editPattern = [&](const uint8_t _p, const std::vector<PE>& _edits)
+		{
+			check(_p == pattern.position && !_edits.empty(), "the edits name their pattern");
+			if(!takes)
+				return false;
+			batches.push_back(_edits.size());
+			for(const auto& e : _edits)
+				if(keeps && e.kind == PE::Kind::Lock)
+					machine = *ed::withLock(machine, e.track, e.param, e.step, e.value);
+			// the firmware's way: an unused row is 0xff (the editor's dump has zeros)
+			if(keeps && ed::usedLockRows(machine) < machine.lockRows.size())
+				machine.lockRows.back().fill(0xff);
+			return true;
+		};
+		port.toPage = [&](const Value& _m) { g_published.push_back(_m); };
+		port.device.nowMs = [&] { return now; };
+		Desk desk(port);
+		Telemetry t;
+		t.valid = true;
+		t.patternEdits = true;
+		t.bootAnimation = 0;
+		t.playing = true;
+		t.step = 0;
+		t.pattern = pattern.position;
+		desk.onTelemetry(t);
+		const auto status = [](const ed::MdStatus _p, const uint8_t _v)
+		{
+			return std::vector<uint8_t>{0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x72, static_cast<uint8_t>(_p), _v, 0xf7};
+		};
+		desk.onPageMessage(cmd(R"({"op":"ready"})"));
+		desk.onDeviceSysex(status(ed::MdStatus::Pattern, pattern.position));
+		desk.onDeviceSysex(status(ed::MdStatus::Kit, kit.position));
+		desk.onDeviceSysex(ed::encodeMdPattern(pattern));
+		desk.onDeviceSysex(ed::encodeMdKit(kit));
+		int dumps = 0, requests = 0;
+		// what the machine does with the wire: takes a dump, answers a request
+		const auto run = [&](const double _ms)
+		{
+			for(const double end = now + _ms; now < end;)
+			{
+				now += 8;
+				desk.tick();
+				const auto out = std::exchange(wire, {});
+				for(const auto& m : out)
+				{
+					if(m.size() > 9 && m[6] == ed::g_mdPatternDump)
+					{
+						++dumps;
+						machine = *ed::decodeMdPattern(m);
+					}
+					if(m.size() > 7 && m[6] == 0x68 && m[7] == pattern.position)
+					{
+						++requests;
+						desk.onDeviceSysex(ed::encodeMdPattern(machine));
+					}
+				}
+			}
+		};
+		const auto lock = [&](const int _step, const int _value, const int _gesture)
+		{
+			desk.onPageMessage(cmd("{\"op\":\"lock\",\"p\":" + std::to_string(pattern.position) + ",\"t\":0,\"i\":1,\"s\":"
+				+ std::to_string(_step) + ",\"v\":" + std::to_string(_value) + ",\"g\":" + std::to_string(_gesture) + "}"));
+		};
+		const auto pending = [&]
+		{
+			const auto* st = desk.coreState().state({DocKind::Pattern, pattern.position});
+			return st && st->pending.has_value();
+		};
+		run(3000);
+		dumps = requests = 0;
+		batches.clear();
+		for(int n = 0; n < 120; ++n)
+		{
+			lock(n % 16, n, 9);
+			run(16);
+		}
+		check(dumps == 0 && requests == 0 && batches.size() > 40, "a 2 s draw while playing: no dump, the machine follows 25 times a second ("
+			+ std::to_string(batches.size()) + " batches, " + std::to_string(dumps) + " dumps)");
+		run(50);
+		check(ed::lockValue(machine, 0, 1, 119 % 16) == 119, "the last value is in the machine at once");
+		run(2000);
+		check(dumps == 0 && requests == 1 && !pending(), "one read-back at quiet confirms it (" + std::to_string(requests) + " read-backs)");
+
+		// what no edit covers goes as a dump, and an edit right after it waits for it
+		batches.clear();
+		desk.onPageMessage(cmd("{\"op\":\"length\",\"p\":" + std::to_string(pattern.position) + ",\"v\":13,\"g\":10}"));
+		lock(3, 77, 11);
+		run(200);
+		check(batches.empty(), "nothing is written under a dump on its way");
+		run(6000);
+		check(ed::lockValue(machine, 0, 1, 3) == 77 && !pending(), "both arrive");
+
+		// a firmware that takes none (X.14): dumps, at a dump's own pace
+		dumps = 0;
+		batches.clear();
+		t.patternEdits = false;
+		desk.onTelemetry(t);
+		for(int n = 0; n < 60; ++n)
+		{
+			lock(6, n, 14);
+			run(16);
+		}
+		const int drawn = dumps;
+		run(6000);
+		check(batches.empty() && drawn > 0 && drawn <= 8 && ed::lockValue(machine, 0, 1, 6) == 59 && !pending(),
+			"a firmware without direct edits gets dumps at their own pace (" + std::to_string(drawn) + " in a second)");
+		t.patternEdits = true;
+		desk.onTelemetry(t);
+
+		// refused by the port: a dump
+		dumps = 0;
+		takes = false;
+		lock(4, 55, 12);
+		run(4000);
+		check(dumps == 1 && ed::lockValue(machine, 0, 1, 4) == 55 && !pending(), "edits not possible now: the pattern goes as a dump");
+		takes = true;
+
+		// said yes, but the memory did not change (the firmware was starting): the read-back shows it, the dump follows
+		dumps = 0;
+		keeps = false;
+		batches.clear();
+		lock(5, 66, 13);
+		run(6000);
+		check(batches.size() == 1 && dumps == 1 && ed::lockValue(machine, 0, 1, 5) == 66 && !pending(), "edits the machine did not keep go as one dump ("
+			+ std::to_string(batches.size()) + " batches, " + std::to_string(dumps) + " dumps)");
+	}
+
 	// Control All (manual p.37, DESIGN-edit-flow.md): one tweak intent, the machine's own gesture on the
 	// emulator (FUNCTION held, the knob turned by each tick's net steps, released at quiet), coalesced CCs
 	// over MIDI; one undo step per gesture; the firmware's skips.
@@ -4257,6 +4402,7 @@ int main(const int _argc, char** _argv)
 	testKnobRecorder();
 	testDeskRecording();
 	testPacedLockDraw();
+	testDirectPatternEdits();
 	testSysexStream();
 	testControlAll();
 	testSampleName();

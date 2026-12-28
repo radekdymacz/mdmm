@@ -7,6 +7,8 @@
 #include "deskCore/deskPush.h"
 #include "deskCore/deskStream.h"
 
+#include "elektronData/patternEdits.h"
+
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -63,6 +65,10 @@ namespace mmDesk
 		// Press these keys one after another (10 ms held, 10 ms apart, machine time). Over HW
 		// MIDI only Play and Stop exist (MIDI Start / Stop).
 		std::function<bool(const std::vector<Key>&)> pressKeys;
+		// The changes of pattern _pattern straight into the memory the machine plays it from (elektronData/patternEdits.h):
+		// heard at the next audio block, no dump, the kit that plays stays as it is. False when not possible now: the
+		// pattern goes as a dump. Unset: this engine has no such way (a real machine).
+		std::function<bool(uint8_t _pattern, const std::vector<elektronData::PatternEdit>& _edits)> editPattern;
 		// MM-P8: hold BANK _bank (0-3: A/E..D/H) and press the TRIG keys _trigs (0-15) in order, each
 		// held until all are let go (md::panelKeySequence "chain:"), after the keys pressed before. Two
 		// or more make the machine's chain; one is a pattern pick, which ends a chain. Unset: none

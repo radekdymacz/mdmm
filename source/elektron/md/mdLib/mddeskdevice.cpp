@@ -67,8 +67,133 @@ namespace md
 		return commands;
 	}
 
+	namespace
+	{
+		// The firmware's memory, counting what is written.
+		class CountingMemory final : public RamBridgeMemory
+		{
+		public:
+			explicit CountingMemory(Microcontroller& _uc) : m_uc(_uc) {}
+			uint8_t read8(const uint32_t _addr) override { return m_uc.read8(_addr); }
+			void write8(const uint32_t _addr, const uint8_t _value) override
+			{
+				++m_writes;
+				m_uc.write8(_addr, _value);
+			}
+			size_t writes() const { return m_writes; }
+
+		private:
+			Microcontroller& m_uc;
+			size_t m_writes = 0;
+		};
+	}
+
+	std::vector<synthLib::DeviceCommand> DeskDevice::patternEditCommands(const uint8_t _pattern, const std::vector<elektronData::PatternEdit>& _edits)
+	{
+		std::vector<synthLib::DeviceCommand> commands;
+		for(size_t at = 0; at < _edits.size(); at += PatternEditsPerCommand)
+		{
+			synthLib::DeviceCommand c;
+			c.kind = static_cast<uint32_t>(CommandKind::PatternEdits);
+			c.a = _pattern;
+			const auto count = std::min(PatternEditsPerCommand, _edits.size() - at);
+			auto* out = c.data.data();
+			for(size_t i = 0; i < count; ++i)
+			{
+				const auto& e = _edits[at + i];
+				for(const uint8_t b : {static_cast<uint8_t>(e.kind), e.track, e.step, e.param, e.value, static_cast<uint8_t>(e.on)})
+					*out++ = b;
+			}
+			c.size = static_cast<uint32_t>(count * PatternEditBytes);
+			commands.push_back(c);
+		}
+		return commands;
+	}
+
+	std::optional<RamEdit> DeskDevice::ramEdit(const uint8_t _pattern, const elektronData::PatternEdit& _edit)
+	{
+		using From = elektronData::PatternEdit::Kind;
+		using To = RamEdit::Kind;
+		RamEdit e;
+		e.pattern = _pattern;
+		e.track = _edit.track;
+		e.step = _edit.step;
+		e.param = _edit.param;
+		e.value = _edit.value;
+		e.on = _edit.on;
+		const auto flag = [&](const To _kind, const RamFlag _flag)
+		{
+			e.kind = _kind;
+			e.param = static_cast<uint8_t>(_flag);
+			return e;
+		};
+		const auto of = [&](const To _kind)
+		{
+			e.kind = _kind;
+			return e;
+		};
+		switch(_edit.kind)
+		{
+		case From::Trig:
+			e.note = _edit.value;
+			return of(To::Trig);
+		case From::Lock:			return of(To::Lock);
+		case From::Unlock:			return of(To::Unlock);
+		case From::Accent:			return flag(To::Flag, RamFlag::Accent);
+		case From::Slide:			return flag(To::Flag, RamFlag::Slide);
+		case From::Swing:			return flag(To::Flag, RamFlag::Swing);
+		case From::AccentAll:		return flag(To::FlagAll, RamFlag::Accent);
+		case From::SlideAll:		return flag(To::FlagAll, RamFlag::Slide);
+		case From::SwingAll:		return flag(To::FlagAll, RamFlag::Swing);
+		case From::AccentAmount:	return of(To::AccentAmount);
+		case From::SwingAmount:		return of(To::Swing);
+		case From::MmTrig:			return of(To::MmTrig);
+		case From::MmNote:			return of(To::Note);
+		}
+		return std::nullopt;
+	}
+
+	bool DeskDevice::queuePatternEdits(const synthLib::DeviceCommand& _command)
+	{
+		const auto count = std::min<size_t>(_command.size, _command.data.size()) / PatternEditBytes;
+		if(_command.a > 127 || m_patternEditCount + count > m_patternEdits.size())
+			return false;
+		for(size_t i = 0; i < count; ++i)
+		{
+			const auto* b = _command.data.data() + i * PatternEditBytes;
+			const auto edit = ramEdit(static_cast<uint8_t>(_command.a),
+				{static_cast<elektronData::PatternEdit::Kind>(b[0]), b[1], b[2], b[3], b[4], b[5] != 0});
+			if(edit)
+				m_patternEdits[(m_patternEditFirst + m_patternEditCount++) % m_patternEdits.size()] = *edit;
+		}
+		return true;
+	}
+
+	// Between two runs of the machine, on the thread that owns it.
+	void DeskDevice::applyPatternEdits()
+	{
+		if(!m_patternEditCount)
+			return;
+		auto& hardware = getHardware();
+		auto& bridge = *getRamBridge();
+		if(hardware.firmwareFingerprint() != bridge.layout().firmware || !hardware.isFirmwareMidiReady() || hardware.isProjectStateRestorePending())
+		{
+			m_patternEditCount = 0;
+			return;
+		}
+		CountingMemory memory(hardware.getUC());
+		for(size_t n = 0; m_patternEditCount && n < g_editsPerBlock && memory.writes() < g_editWritesPerBlock; ++n)
+		{
+			bridge.apply(memory, m_patternEdits[m_patternEditFirst]);
+			m_patternEditFirst = (m_patternEditFirst + 1) % m_patternEdits.size();
+			--m_patternEditCount;
+		}
+	}
+
 	bool DeskDevice::applyCommand(const synthLib::DeviceCommand& _command)
 	{
+		if(static_cast<CommandKind>(_command.kind) == CommandKind::PatternEdits)
+			return queuePatternEdits(_command);
 		std::array<PanelPacket, PacketsPerCommand> packets;
 		const auto count = std::min<size_t>(_command.size / 2, packets.size());
 		for(size_t i = 0; i < count; ++i)
@@ -88,12 +213,15 @@ namespace md
 				return false;
 			appendPanelSequence(packets.data(), count, _command.a);
 			return true;
+		case CommandKind::PatternEdits:
+			break;
 		}
 		return false;
 	}
 
 	void DeskDevice::processAudio(const synthLib::TAudioInputs& _inputs, const synthLib::TAudioOutputs& _outputs, const size_t _samples)
 	{
+		applyPatternEdits();
 		Device::processAudio(_inputs, _outputs, _samples);
 		// P9: the audition on the main output (Main A/B), from its rate to the machine's.
 		m_audition.mix(_outputs[0], _outputs[1], _samples, getSamplerate());

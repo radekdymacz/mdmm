@@ -249,6 +249,8 @@ namespace mdDesk
 	{
 		if(!canSendSysex())
 			return "This engine cannot send SysEx to the machine.";
+		if(ed::mdDumpCommand(_message) == ed::g_mdPatternDump && _message.size() > 9)
+			m_mirror.forget(_message[9]);
 		sendSysex(_message);
 		// B-026: a global dump is stored at once but applied only when its slot is made active (P5, measured). An
 		// imported dump of the active global would leave the machine running on its old settings (MIDI base channel,
@@ -363,6 +365,8 @@ namespace mdDesk
 		m_loads = {};
 		m_backgroundQueued = false;
 		m_pushes.clear();
+		m_mirror.clear();
+		m_dumpAgain.clear();
 		m_out.clear();
 		m_reloadsPending = 0;
 		m_working = deskCore::switched<ed::MdKit>();
@@ -548,12 +552,35 @@ namespace mdDesk
 		return d;
 	}
 
-	deskCore::PushPolicy MdMachine::pushPolicy(const DocKind _kind) const
+	deskCore::PushPolicy MdMachine::pushPolicy(const DocRef& _ref) const
 	{
-		auto policy = deskCore::wirePolicy(m_profile.push, m_profile.wire, replyBytes(_kind));
+		auto policy = deskCore::wirePolicy(m_profile.push, m_profile.wire, replyBytes(_ref.kind));
+		if(directOpen(_ref))
+		{
+			policy.minIntervalMs = std::min(policy.minIntervalMs, deskCore::g_directIntervalMs);
+			return policy;
+		}
 		// B-014: no faster than the stream carries the dump (latest wins meanwhile)
-		policy.minIntervalMs = std::max(policy.minIntervalMs, m_out.policy().wireMs(replyBytes(_kind)));
+		policy.minIntervalMs = std::max(policy.minIntervalMs, m_out.policy().wireMs(replyBytes(_ref.kind)));
 		return policy;
+	}
+
+	bool MdMachine::directOpen(const DocRef& _ref) const
+	{
+		return _ref.kind == DocKind::Pattern && m_port.editPattern && m_telemetry.patternEdits && m_mirror.holds(static_cast<uint8_t>(_ref.slot))
+			&& !m_out.dumpOnItsWay(now());
+	}
+
+	// The pattern as edits in the machine's memory; false: it has to be a dump.
+	bool MdMachine::sendDirect(const ed::MdPattern& _pattern)
+	{
+		if(!directOpen({DocKind::Pattern, _pattern.position}))
+			return false;
+		const auto edits = m_mirror.editsTo(_pattern);
+		if(!edits || (!edits->empty() && !m_port.editPattern(_pattern.position, *edits)))
+			return false;
+		m_mirror.sent(_pattern, true);
+		return true;
 	}
 
 	// Paced (DESIGN-edit-flow.md): the dump goes now or waits its turn (latest wins); the read-back is
@@ -564,7 +591,7 @@ namespace mdDesk
 		auto problems = ref.kind == DocKind::Pattern ? ed::validate(std::get<ed::MdPattern>(_doc)) : ed::validate(std::get<ed::MdSong>(_doc));
 		if(!problems.empty())
 			return {problems, {}, {}};
-		if(m_pushes.want(ref, _doc, now(), pushPolicy(ref.kind)))
+		if(m_pushes.want(ref, _doc, now(), pushPolicy(ref)))
 			sendDump(_doc, _view);
 		return ok();
 	}
@@ -577,15 +604,22 @@ namespace mdDesk
 			return;
 		}
 		const auto& pattern = std::get<ed::MdPattern>(_doc);
+		if(!sendDirect(pattern))
+			sendPatternDump(pattern, _view);
+	}
+
+	void MdMachine::sendPatternDump(const ed::MdPattern& _pattern, const Documents& _view)
+	{
+		m_mirror.sent(_pattern, false);
 		// A dump over the current pattern makes OS 1.63 load the kit it links from its slot, also when that
 		// is the kit that plays (measured, mdDeskFirmwareTest sampler): the unsaved edits of the working kit
 		// are gone. Taken before the dump, they go again as live edits right after it.
 		const auto kit = currentKit();
-		const bool reloads = m_session.state().pattern == pattern.position && kit && pattern.kit == *kit;
+		const bool reloads = m_session.state().pattern == _pattern.position && kit && _pattern.kit == *kit;
 		const auto stored = reloads ? _view.kits.find(*kit) : _view.kits.end();
 		const auto* held = stored != _view.kits.end() ? heldKit(_view) : nullptr;
 		const auto working = held ? std::optional<ed::MdKit>(*held) : std::nullopt;
-		m_session.pushPattern(pattern, false);
+		m_session.pushPattern(_pattern, false);
 		// after the dump (it may wait its turn in the stream, B-014), once the machine has read and applied it
 		// (B-025: the stream's after-work waits for that). Until then memory shows the kit before the reload or
 		// the stored slot, neither the working kit: no image is taken meanwhile.
@@ -745,7 +779,7 @@ namespace mdDesk
 			// and those requests held its tempo values in the stream (one a 100 ms, the newest wins).
 			auto& push = m_pushes[ref];
 			push.slot.abandon();
-			push.slot.want(_change.after, now(), pushPolicy(ref.kind));
+			push.slot.want(_change.after, now(), pushPolicy(ref));
 			if(!delivery.notLive.empty())
 				push.slot.askedBack(now());
 			return ok();
@@ -1674,12 +1708,22 @@ namespace mdDesk
 
 	void MdMachine::pumpPushes(const double _now, const Documents& _view)
 	{
-		const auto policyOf = [this](const DocRef& _ref) { return pushPolicy(_ref.kind); };
+		const auto policyOf = [this](const DocRef& _ref) { return pushPolicy(_ref); };
 		const auto timeoutOf = [this](const DocRef& _ref)
 		{
 			return g_pushTimeoutMs + (m_profile.wire ? 2.5 * deskCore::DinPacer::wireMs(replyBytes(_ref.kind)) : 0)
 				+ 1.5 * m_out.policy().wireMs(replyBytes(_ref.kind)) + streamTimeoutMs();
 		};
+		for(const auto slot : std::exchange(m_dumpAgain, {}))
+		{
+			auto* push = m_pushes.find({DocKind::Pattern, slot});
+			if(!push || !push->slot.inFlight() || push->slot.next())
+				continue;	// given up, or a newer value goes anyway
+			const auto pattern = std::get<ed::MdPattern>(*push->slot.inFlight());
+			push->slot.abandon();
+			push->slot.want(pattern, _now, pushPolicy({DocKind::Pattern, slot}));
+			sendPatternDump(pattern, _view);
+		}
 		using K = Pushes::Effect::Kind;
 		if(m_out.sending(_now))
 			m_pushes.restartAsked(_now);
@@ -1698,6 +1742,8 @@ namespace mdDesk
 				fail(e.ref, std::string("Push failed: the machine did not read back ") + kindName(e.ref.kind)
 					+ " " + (e.ref.kind == DocKind::Pattern ? ed::mdPatternName(e.ref.slot) : std::to_string(e.ref.slot + 1))
 					+ ". Showing what it holds.");
+				if(e.ref.kind == DocKind::Pattern)
+					m_mirror.forget(static_cast<uint8_t>(e.ref.slot));
 				load(e.ref, true);
 				break;
 			}
@@ -1736,15 +1782,26 @@ namespace mdDesk
 	{
 		const auto ref = refOf(_doc);
 		m_loads.arrived(ref);
+		const auto* pattern = std::get_if<ed::MdPattern>(&_doc);
 		auto* found = m_pushes.find(ref);
 		if(!found)
 		{
+			if(pattern)
+				m_mirror.hold(*pattern);
 			observe(_doc, Source::Dump);
 			return;
 		}
 		auto& push = *found;
 		const auto askedMs = push.slot.asked() ? push.slot.askedMs() : push.slot.sentMs();
-		switch(deskCore::readBack(push.slot, _doc))
+		// Edits made in the machine's memory leave the lock rows not in use as the firmware does, a dump as the editor does.
+		const auto* sent = push.slot.inFlight() ? std::get_if<ed::MdPattern>(&*push.slot.inFlight()) : nullptr;
+		const bool direct = pattern && sent && m_mirror.sentDirect(pattern->position);
+		const auto read = direct && ed::samePattern(*sent, *pattern) ? *push.slot.inFlight() : _doc;
+		const bool asked = push.slot.asked();
+		const auto action = deskCore::readBack(push.slot, read);
+		if(pattern && action != deskCore::ReadBackAction::Wait)
+			m_mirror.hold(*pattern);
+		switch(action)
 		{
 		case deskCore::ReadBackAction::Observe:
 			observe(_doc, Source::Dump);
@@ -1760,8 +1817,12 @@ namespace mdDesk
 			if(ref.kind == DocKind::Pattern && m_session.state().pattern == ref.slot && m_recordedMs >= push.slot.sentMs())
 			{
 				push.slot.abandon();
+				m_mirror.hold(*pattern);
 				settle(_doc, Source::Dump);
 			}
+			// The machine's memory was not what the editor took it for (or did not take the edits): the whole pattern
+			else if(direct && asked && !push.slot.next())
+				m_dumpAgain.insert(pattern->position);
 			break;
 		}
 	}

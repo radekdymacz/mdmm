@@ -363,11 +363,36 @@ namespace mmDesk
 		m_working.expect.sent(loaded, *working, now());
 	}
 
-	deskCore::PushPolicy MmMachine::pushPolicy(const Kind _kind) const
+	bool MmMachine::directOpen(const Ref& _ref) const
 	{
-		auto policy = deskCore::wirePolicy(m_profile.push, m_profile.wire, replyBytes(_kind));
+		return _ref.kind == Kind::Pattern && m_port.editPattern && m_tel.patternEdits && m_mirror.holds(_ref.slot)
+			&& !m_stream.dumpOnItsWay(now());
+	}
+
+	// The pattern as edits in the machine's memory: no SYSEX RECV, no dump, the kit that plays is not loaded again.
+	// False: it has to be a dump.
+	bool MmMachine::sendDirect(const Ref& _ref, const Bytes& _dump)
+	{
+		if(!directOpen(_ref))
+			return false;
+		const auto pattern = ed::decodeMmPattern(_dump);
+		const auto edits = pattern ? m_mirror.editsTo(*pattern) : std::nullopt;
+		if(!edits || (!edits->empty() && !m_port.editPattern(_ref.slot, *edits)))
+			return false;
+		m_mirror.sent(*pattern, true);
+		return true;
+	}
+
+	deskCore::PushPolicy MmMachine::pushPolicy(const Ref& _ref) const
+	{
+		auto policy = deskCore::wirePolicy(m_profile.push, m_profile.wire, replyBytes(_ref.kind));
+		if(directOpen(_ref))
+		{
+			policy.minIntervalMs = std::min(policy.minIntervalMs, deskCore::g_directIntervalMs);
+			return policy;
+		}
 		// B-014: no faster than the stream carries the dump (a MIDI cable's pace while playing; the newest value waits meanwhile)
-		policy.minIntervalMs = std::max(policy.minIntervalMs, m_stream.policy().wireMs(replyBytes(_kind)));
+		policy.minIntervalMs = std::max(policy.minIntervalMs, m_stream.policy().wireMs(replyBytes(_ref.kind)));
 		return policy;
 	}
 
@@ -384,12 +409,12 @@ namespace mmDesk
 				if(w.ref && *w.ref == _ref)
 					w.bytes = _dump;
 			p.slot.abandon();
-			p.slot.want(_dump, now(), pushPolicy(_ref.kind));
+			p.slot.want(_dump, now(), pushPolicy(_ref));
 			return true;
 		}
 		// A dump still queued on SYSEX RECV (parked) goes first; the new one waits its turn (Held). Else
 		// paced; latest wins.
-		if(!m_pushes.want(_ref, _dump, now(), pushPolicy(_ref.kind)))
+		if(!m_pushes.want(_ref, _dump, now(), pushPolicy(_ref)))
 			return false;
 		sendDump(_ref, std::move(_dump));
 		return true;
@@ -417,6 +442,11 @@ namespace mmDesk
 
 	void MmMachine::sendDump(const Ref& _ref, Bytes _dump)
 	{
+		if(sendDirect(_ref, _dump))
+			return;
+		if(_ref.kind == Kind::Pattern)
+			if(const auto pattern = ed::decodeMmPattern(_dump))
+				m_mirror.sent(*pattern, false);
 		m_pushes[_ref].parked = true;
 		if(manualDumps())
 		{
@@ -432,7 +462,7 @@ namespace mmDesk
 
 	void MmMachine::pumpPushes(const double _now)
 	{
-		const auto policyOf = [this](const Ref& _ref) { return pushPolicy(_ref.kind); };
+		const auto policyOf = [this](const Ref& _ref) { return pushPolicy(_ref); };
 		const double timeout = m_profile.wire ? g_wireReadBackTimeoutMs : g_readBackTimeoutMs;
 		const auto timeoutOf = [timeout](const Ref&) { return timeout; };
 		using K = Pushes::Effect::Kind;
@@ -460,6 +490,8 @@ namespace mmDesk
 			case K::TimedOut:
 				// A read-back that never came: the push was given up.
 				fail(e.ref, std::string("The machine did not read back the ") + kindName(e.ref.kind) + " that was sent. Showing what it holds.");
+				if(e.ref.kind == Kind::Pattern)
+					m_mirror.forget(e.ref.slot);
 				request(e.ref, true);
 				break;
 			}
@@ -582,6 +614,8 @@ namespace mmDesk
 				push->slot.abandon();
 			}
 			m_loadAfter.erase(ref);
+			if(ref.kind == Kind::Pattern)
+				m_mirror.forget(ref.slot);
 			fail(ref, std::string("The Monomachine did not open GLOBAL > SYSEX RECV, so the ") + kindName(ref.kind)
 				+ " edit was not sent. Showing what it holds.");
 			request(ref, true);

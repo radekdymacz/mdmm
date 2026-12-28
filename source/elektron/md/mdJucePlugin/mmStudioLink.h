@@ -53,6 +53,9 @@ namespace mdJucePlugin
 		// A short message of 1-3 bytes (a CC, MIDI Stop, Continue, a song position), editor-sourced, after what was sent before.
 		bool sendShort(const Bytes& _message) const;
 		bool pressKeys(const std::vector<mmDesk::Key>& _keys) const;
+		// Pattern edits straight into the memory the firmware plays from (md::DeskDevice::patternEditCommands);
+		// false on a firmware whose memory is not mapped: the pattern goes as a dump.
+		bool editPattern(uint8_t _pattern, const std::vector<elektronData::PatternEdit>& _edits) const;
 		// MM-P8: BANK held, the TRIG keys pressed and held in order (a chain; one key: a pick).
 		bool pressBankTrigs(uint8_t _bank, const std::vector<uint8_t>& _trigs) const;
 
@@ -82,6 +85,7 @@ namespace mdJucePlugin
 		std::shared_ptr<const md::MmTelemetry> m_telemetry;
 		// B-036: the front panel as the device publishes it (lock-free), for the LCD while the machine starts
 		std::shared_ptr<md::FrontPanelPublisher> m_panel;
+		std::shared_ptr<const md::RamBridge> m_ramBridge;	// whether this firmware takes pattern edits
 		// the device the handles above belong to (MachineFacts::deviceId): looked up again, under the device lock, only
 		// when the facts name another device (DESIGN-audio-lock.md step 2)
 		uint64_t m_handlesDevice = 0;

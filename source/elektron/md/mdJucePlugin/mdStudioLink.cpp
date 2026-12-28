@@ -185,6 +185,12 @@ namespace mdJucePlugin
 		return m_processor.sendDeskCommands(commands, 4);
 	}
 
+	bool StudioLink::editPattern(const uint8_t _pattern, const std::vector<elektronData::PatternEdit>& _edits) const
+	{
+		return m_ramBridge && m_ramBridge->isAvailable()
+			&& m_processor.sendDeskCommands(md::DeskDevice::patternEditCommands(_pattern, _edits));
+	}
+
 	bool StudioLink::turnKnob(const uint8_t _encoder, const int _steps) const
 	{
 		const auto command = md::panelEncoderCommand(md::MachineModel::Machinedrum,
@@ -221,6 +227,11 @@ namespace mdJucePlugin
 				auto* device = dynamic_cast<md::DeskDevice*>(_base);
 				return device ? device->getFrontPanelPublisher() : nullptr;
 			});
+			m_ramBridge = m_processor.getPlugin().withDeviceLocked([](synthLib::Device* _base) -> std::shared_ptr<const md::RamBridge>
+			{
+				auto* device = dynamic_cast<md::DeskDevice*>(_base);
+				return device ? device->getRamBridge() : nullptr;
+			});
 		}
 		mdDesk::Telemetry t;
 		if(!m_telemetry)
@@ -228,6 +239,7 @@ namespace mdJucePlugin
 		const int step = m_telemetry->step.load(std::memory_order_relaxed);
 		const int playing = m_telemetry->playing.load(std::memory_order_relaxed);
 		t.valid = step >= 0 && playing >= 0;
+		t.patternEdits = t.valid && m_ramBridge && m_ramBridge->isAvailable();
 		t.step = step;
 		t.pattern = m_telemetry->pattern.load(std::memory_order_relaxed);
 		t.playing = playing == 1;

@@ -61,6 +61,11 @@ namespace mdJucePlugin
 			p.sendParam = [this](const uint8_t _t, const uint8_t _p, const uint8_t _i, const uint8_t _v) { m_link.setParam(_t, _p, _i, _v); };
 			p.paramsHeld = [this] { return m_link.paramsHeld(); };
 			p.sendNrpn = [this](const uint8_t _t, const uint8_t _p, const uint8_t _v) { m_link.sendNrpn(_t, _p, _v); };
+			if(directPatternEdits())
+				p.editPattern = [this](const uint8_t _p, const std::vector<elektronData::PatternEdit>& _e)
+				{
+					return m_link.editPattern(_p, _e);
+				};
 			p.pressKeys = [this](const std::vector<mmDesk::Key>& _k) { return m_link.pressKeys(_k); };
 			p.pressBankTrigs = [this](const uint8_t _b, const std::vector<uint8_t>& _t) { return m_link.pressBankTrigs(_b, _t); };
 			p.sendNote = [this](const uint8_t _ch, const uint8_t _n, const uint8_t _v)

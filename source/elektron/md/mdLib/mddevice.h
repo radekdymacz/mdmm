@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "mdhardware.h"
+#include "mdrambridge.h"
 #include "mdsyseximport.h"
 
 #include "synthLib/device.h"
@@ -267,6 +268,10 @@ namespace md
 		Hardware& getHardware() { return *m_hardware; }
 		const Hardware& getHardware() const { return *m_hardware; }
 
+		// Direct sequencer reads and edits in emulated RAM; serviced at the start of every processAudio block. Shared
+		// like the front panel publisher, so a UI may keep it past the device.
+		const std::shared_ptr<RamBridge>& getRamBridge() const { return m_ramBridge; }
+
 	protected:
 		void extraLatencyChanged() override;
 		void readMidiOut(std::vector<synthLib::SMidiEvent>& _midiOut) override;
@@ -343,5 +348,6 @@ namespace md
 		bool m_sysexStarted = false;
 		bool m_sysexPendingCancelled = false;
 		uint64_t m_deferredStateGeneration = 0;
+		std::shared_ptr<RamBridge> m_ramBridge = std::make_shared<RamBridge>(m_model);
 	};
 }

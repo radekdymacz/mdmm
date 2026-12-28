@@ -1731,6 +1731,101 @@ void songReadBackOlder()
 	check(held() == shown() && errors() == 1, "the same song encoded otherwise: confirmed, no second toast");
 }
 
+// Pattern edits straight into the emulated machine's memory (upstream #125): no SYSEX RECV, no dump; a read-back
+// confirms at quiet; what the machine did not take, or no edit covers, goes on SYSEX RECV as before.
+void directPatternEdits()
+{
+	std::puts("pattern edits straight into the machine's memory");
+	using PE = ed::PatternEdit;
+	FakeMachine m;
+	fillSongMachine(m);
+	auto start = emptyPattern(3);
+	start.kit = m.kit;
+	m.slots[{0x67, 3}] = ed::encodeMmPattern(start);
+	double now = 0;
+	int keys = 0, batches = 0;
+	bool keeps = true;
+	mmDesk::Desk::Port port;
+	port.device.sendSysex = [&](const Bytes& _b) { m.take(_b); };
+	port.device.sendParam = [](uint8_t, uint8_t, uint8_t, uint8_t) {};
+	port.device.sendNrpn = [](uint8_t, uint8_t, uint8_t) {};
+	port.device.pressKeys = [&](const std::vector<mmDesk::Key>& _k)
+	{
+		keys += static_cast<int>(_k.size());
+		if(mmDesk::RecvSession::isEnterMacro(_k))
+			m.screenWord = mmDesk::Screen::GlobalEdit;
+		else if(_k == mmDesk::RecvSession::exitKeys())
+			m.screenWord = mmDesk::Screen::Main;
+		return true;
+	};
+	port.device.editPattern = [&](const uint8_t _p, const std::vector<PE>& _edits)
+	{
+		++batches;
+		check(_p == 3 && !_edits.empty(), "the edits name their pattern");
+		if(!keeps)
+			return true;
+		auto p = *ed::decodeMmPattern(m.slots[{0x67, _p}]);
+		for(const auto& e : _edits)
+		{
+			check(e.kind == PE::Kind::Trig || e.kind == PE::Kind::MmNote, "a note is a trig with its note");
+			const auto bit = ed::mmStepBit(e.step);
+			if(e.kind == PE::Kind::Trig)
+				for(auto* mask : {&p.amp, &p.filter, &p.lfo, &p.pitch})
+					(*mask)[e.track] = e.on ? (*mask)[e.track] | bit : (*mask)[e.track] & ~bit;
+			p.notes[e.track][e.step] = e.on ? e.value : ed::MmPattern::g_noNote;
+		}
+		p.lockRows.back().fill(0xff);	// an unused row as the firmware leaves it
+		m.slots[{0x67, _p}] = ed::encodeMmPattern(p);
+		return true;
+	};
+	port.toPage = [&](const Value& _v) { g_published.push_back(_v); };
+	port.device.nowMs = [&] { return now; };
+	mmDesk::Desk d(port);
+	const auto run = [&](const double _ms)
+	{
+		for(double t = 0; t < _ms; t += 10)
+		{
+			now += 10;
+			mmDesk::Telemetry tel = screen(m.screenWord);
+			tel.recvCount = m.recvTaken;
+			tel.patternEdits = true;
+			d.onTelemetry(tel);
+			d.tick();
+			for(const auto& r : std::exchange(m.replies, {}))
+				d.onDeviceSysex(r);
+		}
+	};
+	const auto note = [&](const size_t _step, const uint8_t _note)
+	{
+		auto p = *d.pattern(3);
+		const auto bit = ed::mmStepBit(_step);
+		p.pitch[0] |= bit; p.amp[0] |= bit; p.filter[0] |= bit; p.lfo[0] |= bit;
+		p.notes[0][_step] = _note;
+		d.onPageMessage(*ed::json::parse(R"({"op":"set","kind":"pattern","doc":)" + ed::json::write(ed::mmPatternToJson(p)) + "}"));
+	};
+	const auto held = [&] { return *ed::decodeMmPattern(m.slots[{0x67, 3}]); };
+	d.onPageMessage(*ed::json::parse(R"({"op":"ready"})"));
+	d.setProbe(mmDesk::Desk::Probe::Running);
+	run(20000);
+	check(d.pattern(3).has_value(), "the pattern was read");
+	keys = 0;
+	const auto taken = m.recvTaken;
+	for(uint8_t s = 0; s < 8; ++s)
+	{
+		note(s, static_cast<uint8_t>(60 + s));
+		run(50);
+		check(held().notes[0][s] == 60 + s, "each note is in the machine at once");
+	}
+	run(4000);
+	check(keys == 0 && m.recvTaken == taken && batches == 8, ("no key pressed, no dump (" + std::to_string(keys) + " keys, " + std::to_string(batches) + " batches)").c_str());
+	check(d.pattern(3)->notes[0][7] == 67, "the read-back confirms them");
+
+	keeps = false;
+	note(9, 72);
+	run(8000);
+	check(held().notes[0][9] == 72 && keys > 0 && m.recvTaken == taken + 1, "a note the memory did not keep goes on SYSEX RECV");
+}
+
 // B-202 (CI run 41475648487, mm-song-row-settings step 3): two + on a row of the song that plays, stopped in SONG mode,
 // the second one 600 ms after SYSEX RECV left (the journey's pace, a person's too). The first was read back on SYSEX RECV;
 // the moment the session left, the desk sent LOAD SONG (pumpSongReload), and the second dump's read-back got no reply at
@@ -3419,6 +3514,7 @@ int main(const int _argc, char** _argv)
 	transposeWhilePlaying();
 	songReadBackOlder();
 	songEditsBackToBack();
+	directPatternEdits();
 	modulators();
 	asksAndErrors();
 	unreadSlotsAsk();

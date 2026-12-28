@@ -17,6 +17,7 @@
 #include "elektronData/mdJson.h"
 #include "elektronData/mdValidate.h"
 
+#include <cstdlib>
 #include <deque>
 
 namespace mdJucePlugin
@@ -63,6 +64,11 @@ namespace mdJucePlugin
 					m_link.sendChannel(*cc);
 			};
 			p.baseChannel = [this](const uint8_t _ch) { m_channel = _ch; };
+			if(directPatternEdits())
+				p.editPattern = [this](const uint8_t _p, const std::vector<elektronData::PatternEdit>& _e)
+				{
+					return m_link.editPattern(_p, _e);
+				};
 			p.pressKey = [this](const std::string& _key) { return m_link.pressKey(_key); };
 			p.lcd = [this](std::vector<uint8_t>& _bits) { return m_link.readLcd(_bits); };
 			p.sendMidi = [this](const std::vector<uint8_t>& _m) { m_link.sendChannel(_m); };
@@ -295,6 +301,12 @@ namespace mdJucePlugin
 			toPage(m);
 		}
 	};
+
+	bool directPatternEdits()
+	{
+		const char* set = std::getenv("GEARMULATOR_MDMM_DIRECT_EDITS");
+		return !set || std::string(set) != "0";
+	}
 
 	std::unique_ptr<DeskSession> makeMdSession(AudioPluginAudioProcessor& _processor)
 	{
