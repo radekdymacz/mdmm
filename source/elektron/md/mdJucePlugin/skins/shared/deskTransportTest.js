@@ -60,6 +60,9 @@ const mdCss = fs.readFileSync(path.join(MD, "mdDesk.css"), "utf8"), mmCss = fs.r
 check(mdCss.includes(".tempopop{") && mmCss.includes(".tempopop{") && mdCss.includes(".lcdt .lt.paused") && mmCss.includes(".lcdt .lt.paused"), "both stylesheets have the TEMPO pop-up and the paused key");
 check(!/playmore/.test(mdHtml) && !fs.readFileSync(path.join(MM, "mmStudio.html"), "utf8").includes("playmore"), "neither page has a ▾ key beside ▶: the transport menu opens by right-click on ▶ (Shift+F10 on the focused key)");
 check(/id="play"[^>]*right-click: Pause, Record, Panic/.test(mdHtml) && fs.readFileSync(path.join(MM, "mmStudio.html"), "utf8").includes("right-click: Pause, Record, Panic"), "▶'s tooltip tells where the transport menu is");
+/* reduced motion: one rule for the whole page, so no blinking key can be forgotten */
+for (const [n, css] of [["Machinedrum", mdCss], ["Monomachine", mmCss]])
+	check(css.includes("@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}"), n + ": with reduced motion nothing moves or blinks");
 /* the keys: the same ids, keys and modifiers on both editors */
 const keymap = JSON.parse(fs.readFileSync(path.join(ROOT, "doc", "modern-ux", "keymap.json"), "utf8"));
 for (const id of ["pause", "panic", "tempo-nudge", "song-play-from", "transport-menu", "tempo-click", "tempo-delayed", "pause-click"]) {

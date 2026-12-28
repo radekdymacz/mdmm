@@ -241,7 +241,8 @@ details.rules ul{margin:10px 0 0;padding-left:18px;columns:2 340px;column-gap:28
 details.rules li{margin:0 0 5px;break-inside:avoid}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--lcd);color:var(--ink);font:12px var(--pix);padding:10px 16px;border-radius:3px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;box-shadow:0 0 0 3px var(--key)}
 .toast.on{opacity:1}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* reduced motion: nothing moves, nothing blinks */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 /* ===== Hardware-true pass (from panel photos) ===== */
 :root{
