@@ -331,3 +331,19 @@ set_tests_properties(mdDamagedFlashFirmwareTest PROPERTIES LABELS "Integration;F
 set_property(TARGET mdDamagedFlashFirmwareTest PROPERTY FOLDER "Elektron")
 
 mdmm_scale_firmware_test_timeouts()
+
+# The block link against the serial path it replaces, with the ROM (mdLib/mdblocklink.h)
+foreach(blockLinkTest mdBlockLinkFirmwareTest)
+	add_executable(${blockLinkTest} ${blockLinkTest}.cpp)
+	target_link_libraries(${blockLinkTest} PRIVATE mdLib)
+	# The tests reject NaN/Inf, which -Ofast and /fp:fast would let through.
+	if(MSVC)
+		target_compile_options(${blockLinkTest} PRIVATE /fp:precise)
+	else()
+		target_compile_options(${blockLinkTest} PRIVATE -fno-fast-math)
+	endif()
+	add_test(NAME ${blockLinkTest} COMMAND ${blockLinkTest})
+	set_tests_properties(${blockLinkTest} PROPERTIES
+		LABELS "Integration;FirmwareTest;AudioIo" SKIP_RETURN_CODE 77 TIMEOUT 300)
+	set_property(TARGET ${blockLinkTest} PROPERTY FOLDER "Elektron/test")
+endforeach()

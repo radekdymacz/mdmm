@@ -137,6 +137,7 @@ namespace dsp56k
 		bool							m_nopGateInstructions = false;	// see setNopGateInstructions
 		uint64_t						m_fastForwardCycleLimit = 0;
 		uint64_t						m_fastForwardedTurns = 0;
+		uint64_t						m_pollValidUntilCycle = ~uint64_t(0);	// see setPollValidUntilCycle
 		// The straight-turn marker of a poll loop that spans several blocks (fastForwardPollCycle): the loop's id and
 		// the address of the block that may run next in a straight turn (JitPollCycle::marker), 0 when none; and the
 		// counters when its head block was entered. Written by those blocks; a peripheral run, an interrupt, a PC set
@@ -538,6 +539,12 @@ namespace dsp56k
 		// The MD/MM speed-ups switch drives it, so that "off" is the legacy emulation exactly. Read at run time.
 		void setJitCmpmFix(const bool _on) { m_jitCmpmFix = _on; }
 		const bool& getJitCmpmFix() const { return m_jitCmpmFix; }
+
+		// A host that answers a polled register itself (Peripherals56303::setDmaRegisterHook, Gpio::setHostInputSource)
+		// may return a value that changes with time, not only with a peripheral run. It says here, at each such read,
+		// the first cycle at which a read could return something else; the poll loop fast-forwards skip no read at or
+		// past it. The default, all ones, is a value that only a peripheral run changes.
+		void setPollValidUntilCycle(const uint64_t _cycle) { m_pollValidUntilCycle = _cycle; }
 
 		uint64_t getFastForwardedTurns() const { return m_fastForwardedTurns; }	// all loop turns skipped so far
 		const uint64_t& getFastForwardCycleLimit() const { return m_fastForwardCycleLimit; }	// read by the JIT

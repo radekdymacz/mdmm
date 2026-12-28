@@ -398,7 +398,7 @@ namespace dsp56k
 		const auto* p = perif[0];
 
 		uint64_t turns = turnsBefore(m_instructions, p->getTargetClock(), _instructionsPerTurn);
-		turns = std::min(turns, turnsBefore(m_cycles, m_fastForwardCycleLimit, _cyclesPerTurn));
+		turns = std::min(turns, turnsBefore(m_cycles, std::min(m_fastForwardCycleLimit, m_pollValidUntilCycle), _cyclesPerTurn));
 		if(p->hasCycleDeadline())
 			turns = std::min(turns, turnsBefore(m_cycles, p->getTargetCycle(), _cyclesPerTurn));
 
@@ -434,7 +434,7 @@ namespace dsp56k
 		const auto* p = perif[0];
 
 		uint64_t turns = turnsBefore(m_instructions, p->getTargetClock(), _cycle.instructions);
-		turns = std::min(turns, turnsBefore(m_cycles, m_fastForwardCycleLimit, _cycle.cycles));
+		turns = std::min(turns, turnsBefore(m_cycles, std::min(m_fastForwardCycleLimit, m_pollValidUntilCycle), _cycle.cycles));
 		if(p->hasCycleDeadline())
 			turns = std::min(turns, turnsBefore(m_cycles, p->getTargetCycle(), _cycle.cycles));
 

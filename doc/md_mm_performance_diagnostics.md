@@ -89,6 +89,11 @@ affected. It acts only while the speed-ups are on.
 holds 8 codec frames back so that a late one is still in time, instead of a silent sample and a dropped one. It delays the
 output by 8 frames of 44.1 kHz (0.18 ms), which the plug-in reports to the host as latency.
 
+**The block link** (Machinedrum, on by default) hands the audio between the two DSPs over in blocks instead of clocking
+their serial link word by word. Less host CPU; the audio is not bit-identical to the serial path's.
+`GEARMULATOR_MDMM_BLOCK_LINK=0` keeps the serial path, and so does `GEARMULATOR_MDMM_SPEEDUPS=0`.
+`mdBlockLinkFirmwareTest` compares both paths with the ROM.
+
 **One switch per speed-up.** To find out which speed-up a difference comes from, each one can be turned off alone
 while the others stay on. Every one is bit-exact on its own, so any mix of them gives the same audio, RAM and MIDI as
 all on (checked against the goldens with each one off alone); only the host CPU differs. With the speed-ups switch
