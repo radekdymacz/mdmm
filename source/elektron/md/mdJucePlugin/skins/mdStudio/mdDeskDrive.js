@@ -27,13 +27,15 @@ function driveNote() {
 	if (!Drive.present) return "This project has no +Drive.";
 	return Drive.offered ? `${used} The drive is saved with the project.` : `${used} It needs OS 1.63, but stays in the project.`;
 }
+const DRIVE_OLDER = "Earlier versions can't open a project with a +Drive. Remove it and save before you go back.";
 const DRIVE_KEYS = [["left", "◀", "Left"], ["up", "▲", "Up"], ["down", "▼", "Down"], ["right", "▶", "Right"], ["enter", "ENTER/YES", ""], ["exit", "EXIT/NO", ""]];
 function drawDrive() {
 	const off = Drive.offered && Drive.present ? "" : " disabled";
 	$("#drivepop").innerHTML = `<div class="libhead"><span class="cap">+Drive</span><span class="note">${driveNote()}</span><button class="libx" data-drive="close" aria-label="Close">✕</button></div>
 <div class="bootlcd drivelcd"><canvas id="drivelcd" width="128" height="64" aria-label="The machine's own screen"></canvas></div>
 <div class="btnrow drivekeys"><button data-drivekey="snapshots"${off}>Snapshots</button><button data-drivekey="sampleBanks"${off}>Sample banks</button>${DRIVE_KEYS.map(([k, t, l]) => `<button data-drivekey="${k}"${l ? ` aria-label="${l}"` : ""}${off}>${t}</button>`).join("")}</div>
-<div class="btnrow">${Drive.present ? '<button data-drive="save">Save…</button>' : '<button class="cream" data-drive="create">Create +Drive</button>'}<button data-drive="load"${Drive.offered ? "" : " disabled"}>Load…</button>${Drive.present ? '<button class="danger" data-drive="remove">Remove…</button>' : ""}</div>`;
+<div class="btnrow">${Drive.present ? '<button data-drive="save">Save…</button>' : '<button class="cream" data-drive="create">Create +Drive</button>'}<button data-drive="load"${Drive.offered ? "" : " disabled"}>Load…</button>${Drive.present ? '<button class="danger" data-drive="remove">Remove…</button>' : ""}</div>
+<p class="note">${DRIVE_OLDER}</p>`;
 	drawDriveLcd();
 }
 function drawDriveLcd() {

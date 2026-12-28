@@ -1027,13 +1027,16 @@ return { Bridge, cmd, onAsk, asked, errors, banners, S, Drop, get V() { return V
 {
 	const pop = { hidden: false, innerHTML: "" }, menu = { hidden: false };
 	hooks["#drivepop"] = pop; hooks['#engsel option[value="plusDrive"]'] = menu;
-	const panel = offered => { bridgeListeners.forEach(f => { try { f({ type: "plusDrive", offered, present: true, bytes: 2048 }); } catch (_) { } }); P.drawDrive(); return pop.innerHTML; };
+	const panel = (offered, present = true) => { bridgeListeners.forEach(f => { try { f({ type: "plusDrive", offered, present, bytes: present ? 2048 : 0 }); } catch (_) { } }); P.drawDrive(); return pop.innerHTML; };
 	const off = (html, attr) => new RegExp(`${attr}[^>]* disabled`).test(html);
 	const on163 = panel(true);
 	check(!off(on163, 'data-drivekey="snapshots"') && !off(on163, 'data-drive="load"') && /saved with the project/.test(on163), "OS 1.63: the drive's keys and Load… work");
 	const onX14 = panel(false);
 	check(off(onX14, 'data-drivekey="snapshots"') && off(onX14, 'data-drive="load"') && !off(onX14, 'data-drive="save"') && !off(onX14, 'data-drive="remove"')
 		&& /data-drive="save"/.test(onX14) && /data-drive="remove"/.test(onX14) && /needs OS 1\.63/.test(onX14) && !menu.hidden, "X.14: Save… and Remove… only");
+	const none = panel(true, false);
+	check(/data-drive="create"/.test(none) && [none, on163, onX14].every(h => /Earlier versions can't open a project with a \+Drive\. Remove it and save before you go back\./.test(h)),
+		"where a drive is made: earlier versions cannot open the project");
 	delete hooks["#drivepop"]; delete hooks['#engsel option[value="plusDrive"]'];
 }
 
