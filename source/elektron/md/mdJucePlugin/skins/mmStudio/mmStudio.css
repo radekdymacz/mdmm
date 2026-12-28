@@ -1289,6 +1289,10 @@ body.learn .pc.mapped{outline:2px solid var(--led)}
 body.learn #bpm,body.learn .l2.ed[data-l2="swing"],body.learn [data-lg],body.learn [data-lgn],body.learn [data-lpid]{outline:1px dashed var(--print2);outline-offset:1px;cursor:pointer}
 body.learn .f.mapped,body.learn .l2.mapped,body.learn [data-lg].mapped,body.learn [data-lgn].mapped,body.learn [data-lpid].mapped{outline:2px solid var(--led)}
 body.learn .f.learnt,body.learn .l2.learnt,body.learn [data-lg].learnt,body.learn [data-lgn].learnt,body.learn .pc.learnt,body.learn [data-lpid].learnt{outline:2px solid var(--cream);box-shadow:0 0 0 4px var(--led)}
+/* the page's keys LEARN takes (a button or a pad of the controller presses them) */
+body.learn #play,body.learn #rec,body.learn #patPrev,body.learn #patNext,body.learn [data-mute],body.learn [data-gmute]{outline:1px dashed var(--print2);outline-offset:1px;cursor:pointer}
+body.learn #play.mapped,body.learn #rec.mapped,body.learn #patPrev.mapped,body.learn #patNext.mapped,body.learn [data-mute].mapped,body.learn [data-gmute].mapped{outline:2px solid var(--led)}
+body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.learn #patNext.learnt,body.learn [data-mute].learnt,body.learn [data-gmute].learnt{outline:2px solid var(--cream);box-shadow:0 0 0 4px var(--led)}
 .pc.mapped:not(.lk) span::before{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--lcd);margin-right:4px;vertical-align:1px}
 .rowst{height:40px;display:grid;align-content:center;gap:3px;padding-left:6px;font:600 10px var(--sans);letter-spacing:.1em;color:var(--print2)}
 .rowst span{display:flex;gap:4px;align-items:center;white-space:nowrap}

@@ -277,8 +277,8 @@ function markGlobal(el, gid) {
 	const g = gid != null ? gid : globalIdOf(el), mp = g >= 0 ? globalMaps(g) : [];
 	el.classList.toggle("mapped", mp.length > 0);
 	el.classList.toggle("learnt", g >= 0 && !!S.ctl.learnT && S.ctl.learnT.g === g);
-	if (mp.length) el.dataset.mapped = "CC " + mp.map(m => m.cc).join(", "); else delete el.dataset.mapped;
-	if (mp.length && el.classList.contains("pc")) el.title = "Mapped: " + mp.map(m => "CC " + m.cc).join(", ");
+	if (mp.length) el.dataset.mapped = mp.map(sourceWords).join(", "); else delete el.dataset.mapped;
+	if (mp.length && el.classList.contains("pc")) el.title = "Mapped: " + mp.map(sourceWords).join(", ");
 }
 /* ===== Controls: sync in place, never rebuild while dragging ===== */
 function syncControls() {
@@ -303,6 +303,7 @@ function syncControls() {
 	markGlobal($("#bpm")?.closest(".f"), 32);
 	$$("[data-l2='swing'],[data-l2='accAmt']").forEach(el => markGlobal(el));
 	$$("#main [data-lgf]").forEach(el => markGlobal(el));
+	$$(LEARN_KEY_SEL).forEach(el => markGlobal(el, learnKeyId(el)));
 	$$("#main [data-show]").forEach(el => el.textContent = V.tracks[+el.dataset.show].rt.VOL ?? "—");
 	syncRevert();
 }

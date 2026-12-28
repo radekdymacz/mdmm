@@ -845,6 +845,10 @@
               },
               "invert": {
                 "type": "boolean"
+              },
+              "note": {
+                "type": "boolean",
+                "description": "true: cc is a note's number (global targets that are actions only); absent: a CC."
               }
             }
           }
@@ -3086,6 +3090,10 @@
                         "type": "integer",
                         "minimum": 0
                       },
+                      "note": {
+                        "type": "boolean",
+                        "description": "true: cc is the number of a note (a pad or a key that presses an action); absent: a CC."
+                      },
                       "overrides": {
                         "type": "array",
                         "items": {
@@ -3177,6 +3185,21 @@
                   }
                 }
               }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "A button or a pad of a MIDI controller pressed a track's SELECT (MIDI Learn's actions): the page selects that track.",
+          "required": ["type", "t"],
+          "properties": {
+            "type": {
+              "const": "selectTrack"
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
             }
           }
         },
@@ -7624,7 +7647,7 @@
             "g": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 255
+              "maximum": 4095
             },
             "force": {
               "type": ["boolean", "integer"]
@@ -7649,7 +7672,7 @@
         },
         {
           "type": "object",
-          "description": "host: a CC mapping without learning, on channel ch (none: all channels)",
+          "description": "host: a CC mapping without learning, on channel ch (none: all channels); note: cc is a note's number, for a global target that is an action",
           "required": ["op", "cc"],
           "properties": {
             "op": {
@@ -7661,7 +7684,7 @@
             "g": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 255
+              "maximum": 4095
             },
             "force": {
               "type": ["boolean", "integer"]
@@ -7690,6 +7713,9 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 15
+            },
+            "note": {
+              "type": ["boolean", "integer"]
             }
           },
           "additionalProperties": false

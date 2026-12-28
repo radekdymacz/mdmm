@@ -32,21 +32,30 @@ const lgAttr=name=>name?` data-lgn="${name}"`:"";
 let LG={list:null,map:new Map()};
 function globalByName(n){const list=learnGlobals();if(LG.list!==list)LG={list,map:new Map(list.map(x=>[x.name,x.g]))};return LG.map.has(n)?LG.map.get(n):-1}
 /* the Add row's global values, one group per card (the tempo, a track's ARP, ASSIGN ...) */
-function globalOptions(){const groups=[],at={};learnGlobals().forEach(x=>{if(!(x.group in at)){at[x.group]=[];groups.push(x.group)}at[x.group].push(opt(x.g,x.name,""))});
+function globalOptions(actionsOnly){const groups=[],at={};learnGlobals().filter(x=>!actionsOnly||x.action).forEach(x=>{if(!(x.group in at)){at[x.group]=[];groups.push(x.group)}at[x.group].push(opt(x.g,x.name,""))});
  return groups.map(g=>groups.length>1&&at[g].length>1?`<optgroup label="${g}">${at[g].join("")}</optgroup>`:at[g].join("")).join("")}
+/* the page's keys that LEARN takes (limits.globals with action: true, by name): a button or a pad of the controller presses them.
+   A track's name is no such key: LEARN needs it to reach another track's values, so SELECT is on the Add row alone */
+const LEARN_KEYS={play:"PLAY / STOP",rec:"RECORD",patPrev:"PREVIOUS PATTERN",patNext:"NEXT PATTERN"};
+const LEARN_KEY_SEL=Object.keys(LEARN_KEYS).map(k=>"#"+k).join()+",[data-mute],[data-gmute]";
+const learnKeyId=el=>{const t=el.dataset.mute??el.dataset.gmute;return globalByName(t!=null?tLabel(+t)+" MUTE":LEARN_KEYS[el.id])};
+const isAction=x=>x.g!=null&&!!learnGlobals().find(q=>q.g===x.g)?.action;
+/* what the controller sends: "CC 21" or "Note C3" */
+const sourceWords=m=>m.note?"Note "+noteName(m.cc):"CC "+m.cc;
+const learnHint=x=>isAction(x)?"Now press a button or a pad on your controller, or 1-8 for a knob row.":"Now turn a knob on your controller, or press 1-8 for a knob row.";
 const globalMaps=g=>LD().mappings.filter(m=>m.g===g);
 /* a global value's element: .mapped while a CC drives it, .learnt while LEARN waits for a knob for it */
 function markGlobal(el,gid){if(!el)return;const g=gid!=null?gid:globalIdOf(el),mp=g>=0?globalMaps(g):[];
  el.classList.toggle("mapped",mp.length>0);el.classList.toggle("learnt",g>=0&&!!S.learnT&&S.learnT.g===g);
- if(mp.length&&el.classList.contains("pc"))el.title="Mapped: "+mp.map(m=>"CC "+m.cc).join(", ");if(mp.length)el.dataset.mapped="CC "+mp.map(m=>m.cc).join(", ");else delete el.dataset.mapped}
+ if(mp.length&&el.classList.contains("pc"))el.title="Mapped: "+mp.map(sourceWords).join(", ");if(mp.length)el.dataset.mapped=mp.map(sourceWords).join(", ");else delete el.dataset.mapped}
 const inColumn=(m,c)=>c==null||(c==="g"?m.g!=null:m.t===c);
 const l2Mark=k=>{const g=k==="swing"?7:k==="ptrn"?globalByName("PATTERN TRANSPOSE"):-1;return g<0?"":(globalMaps(g).length?" mapped":"")+(S.learnT&&S.learnT.g===g?" learnt":"")};
 const knobRows=()=>S.ctl.sources.filter(x=>x.kind==="cc");
-/* a CC row: a knob row (any channel, the knob's CC) or "x<ch>:<cc>" for any other learned (channel, CC) */
-const rowIdOf=m=>{if(m.ch===255){const k=knobRows().find(x=>x.cc===m.cc);if(k)return k.id}return"x"+m.ch+":"+m.cc};
-const srcById=id=>S.ctl.sources.find(x=>x.id===id)||(/^x\d+:\d+$/.test(id)?(S.ctl.xsrc[id]||(S.ctl.xsrc[id]={id,kind:"cc",val:0})):undefined);
+/* a CC row: a knob row (any channel, the knob's CC) or "x<ch>:<cc>" for any other learned (channel, CC), "x<ch>:n<note>" for a note */
+const rowIdOf=m=>{if(m.note)return"x"+m.ch+":n"+m.cc;if(m.ch===255){const k=knobRows().find(x=>x.cc===m.cc);if(k)return k.id}return"x"+m.ch+":"+m.cc};
+const srcById=id=>S.ctl.sources.find(x=>x.id===id)||(/^x\d+:n?\d+$/.test(id)?(S.ctl.xsrc[id]||(S.ctl.xsrc[id]={id,kind:"cc",val:0})):undefined);
 function ccRows(){const rows=knobRows().map(x=>({id:x.id,ch:255,cc:x.cc,label:x.label}));
- for(const m of LD().mappings){const id=rowIdOf(m);if(!rows.some(r=>r.id===id))rows.push({id,ch:m.ch,cc:m.cc,label:m.ch===255?"CC "+m.cc:"CC "+m.cc+" ch "+(m.ch+1)})}
+ for(const m of LD().mappings){const id=rowIdOf(m);if(!rows.some(r=>r.id===id))rows.push({id,ch:m.ch,cc:m.cc,note:!!m.note,label:sourceWords(m)+(m.ch===255?"":" ch "+(m.ch+1))})}
  return rows}
 const mapsOf=id=>LD().mappings.filter(m=>rowIdOf(m)===id);
 /* the learn document's names are the plug-in's parameter names; the page shows its own (the machine's SYN names) */
@@ -57,7 +66,7 @@ const chWords=ch=>ch===255?"any channel":"channel "+(ch+1);
 /* what a mapping hides: the machine's own targets of that (channel, CC), one line */
 function overrideLine(m){const o=m.overrides||[];if(!o.length)return"";const it=o.slice(0,4).map(x=>`on channel ${x.ch+1}: ${tgtLabel(x)}`);
  return`Overrides the machine's CC ${m.cc} ${it.join("; ")}${o.length>4?`; +${o.length-4} more`:""}`}
-const learnedText=m=>`Learned CC ${m.cc} on ${chWords(m.ch)}: ${tgtLabel(m)}.`+(m.overrides&&m.overrides.length?" "+overrideLine(m)+".":"");
+const learnedText=m=>`Learned ${sourceWords(m)} on ${chWords(m.ch)}: ${tgtLabel(m)}.`+(m.overrides&&m.overrides.length?" "+overrideLine(m)+".":"");
 const limitMax=()=>LD().limits?.max||128;
 /* the targets the plug-in's learn takes: the document's limits (without a host: the synth tracks' DATA pages and levels) */
 const canLearn=(t,pg,i)=>{const L=LD().limits;return L?t<L.tracks&&L.params.some(q=>q.pg===pg&&q.i===i):t<6&&pg<=LEVELPG&&(pg<LEVELPG||i===0)};
@@ -84,8 +93,8 @@ function ctlSetup(){const app=S.ctl.sources.filter(x=>x.kind!=="cc");return JSON
 function ctlChanged(){tx();if(HOST.modulators)HOST.modulators(ctlSetup())}
 /* The browser mockup has no plug-in: the same edits on its own learn document. A host answers with the document. */
 function localLearn(op,a){const d=S.ctl.doc||(S.ctl.doc={enabled:true,mappings:[],learning:null}),ms=d.mappings;
- if(op==="add"){if(ms.some(m=>m.cc===a.cc&&m.ch===a.ch&&m.g===a.g&&m.t===a.t&&m.pg===a.pg&&m.i===a.i)){toast("Already mapped.");return}
-  ms.push(a.g!=null?{index:ms.length,g:a.g,name:globalName(a.g),cc:a.cc,ch:a.ch,mode:"Absolute",invert:false,overrides:[]}:{index:ms.length,t:a.t,pg:a.pg,i:a.i,name:"",cc:a.cc,ch:a.ch,mode:"Absolute",invert:false,overrides:[]})}
+ if(op==="add"){if(ms.some(m=>m.cc===a.cc&&!!m.note===!!a.note&&m.ch===a.ch&&m.g===a.g&&m.t===a.t&&m.pg===a.pg&&m.i===a.i)){toast("Already mapped.");return}
+  ms.push(a.g!=null?{index:ms.length,g:a.g,name:globalName(a.g),cc:a.cc,...(a.note?{note:true}:{}),ch:a.ch,mode:"Absolute",invert:false,overrides:[]}:{index:ms.length,t:a.t,pg:a.pg,i:a.i,name:"",cc:a.cc,ch:a.ch,mode:"Absolute",invert:false,overrides:[]})}
  else if(op==="remove")ms.splice(a.index,1);else if(op==="invert")ms[a.index].invert=!ms[a.index].invert;
  ms.forEach((m,n)=>m.index=n);if(S.ws==="control")render();else syncControls()}
 const pidRef=pid=>pid==="LVL.0"?{pg:LEVELPG,i:0}:{pg:PAGES.indexOf(pid.split(".")[0]),i:+pid.split(".")[1]};
@@ -112,26 +121,26 @@ function renderControl(){const C=S.ctl,rows=ccRows();
  const selRow=rows.find(r=>r.id===C.sel),sel=selRow?{...selRow,kind:"cc"}:srcById(C.sel);
  const cs=rows.map(r=>({...r,kind:"cc",val:srcById(r.id).val})),srcs=[...cs,...C.sources.filter(x=>x.kind!=="cc")];
  const mx=`<div class="mx"><span></span>${ALLT.map(i=>`<span class="mxh" title="${trk(i).name}"><b>${tLabel(i)}</b><small>${i<6?shortM(trk(i).m):"CH"+String(trk(i).ch).padStart(2,"0")}</small></span>`).join("")}<span class="mxh" title="Values that belong to no track: the tempo, the master tune, the multi envelope, the pattern's swing"><b>FX</b><small>GLOBAL</small></span>
-  ${srcs.map(sr=>{const cc=sr.kind==="cc",ms=cc?mapsOf(sr.id):[];return`<button class="srch ${sr.id===C.sel?"sel":""} k-${sr.kind}" data-src="${sr.id}" style="--f:${sr.val/127*100}%"${HOST.notes?` title="${cc?HOST.notes.ccSource:HOST.notes.appSource}"`:""}><span class="sk">${cc?"CC "+sr.cc:"APP"}</span><b>${sr.label}</b><span class="sv mono">${sr.val}</span></button>
+  ${srcs.map(sr=>{const cc=sr.kind==="cc",ms=cc?mapsOf(sr.id):[];return`<button class="srch ${sr.id===C.sel?"sel":""} k-${sr.kind}" data-src="${sr.id}" style="--f:${sr.val/127*100}%"${HOST.notes?` title="${cc?HOST.notes.ccSource:HOST.notes.appSource}"`:""}><span class="sk">${cc?(sr.note?"NOTE ":"CC ")+sr.cc:"APP"}</span><b>${sr.label}</b><span class="sv mono">${sr.val}</span></button>
    ${[...ALLT,"g"].map(i=>{const sl=sr.id===C.sel&&C.selT===i?"sel":"";
     if(i==="g"&&!cc)return"<span></span>";
     if(cc){const ls=ms.filter(m=>inColumn(m,i));return`<button class="mxc ${ls.length?"on":""} ${sl}" data-mxsrc="${sr.id}" data-mxt="${i}" title="${ls.map(tgtLabel).join(", ")||"no mapping"}">${ls.slice(0,2).map(m=>`<i>${tgtName(m)}</i>`).join("")}${ls.length>2?`<i>+${ls.length-2}</i>`:""}</button>`}
     const ls=C.links.filter(l=>l.src===sr.id&&l.t===i);return`<button class="mxc ${ls.length?"on":""} ${sl}" data-mxsrc="${sr.id}" data-mxt="${i}" title="${ls.map(l=>pidLabel(i,l.pid)).join(", ")||"no link"}">${ls.slice(0,2).map(l=>`<i>${pname(i,l.pid)}</i>`).join("")}${ls.length>2?`<i>+${ls.length-2}</i>`:""}</button>`}).join("")}`}).join("")}</div>`;
  let insp;
  if(sel.kind==="cc"){
-  const D=LD(),all=sel.id?mapsOf(sel.id):[],ms=all.filter(m=>inColumn(m,C.selT)),full=D.mappings.length>=limitMax(),addT=clampT(C.addT),lt=D.learning,addG=!!C.addG||C.selT==="g";
+  const D=LD(),all=sel.id?mapsOf(sel.id):[],ms=all.filter(m=>inColumn(m,C.selT)),full=D.mappings.length>=limitMax(),addT=clampT(C.addT),lt=D.learning,addG=!!C.addG||C.selT==="g"||!!sel.note;
   const status=D.paused?`<div class="note" data-learnnote="paused">LEARN is paused: ${D.paused}</div>`
-   :lt?`<div class="note" data-learnnote="learning">Learning <b>${tgtLabel(lt)}</b>: turn a knob on your controller both ways (${lt.got} of ${lt.need}).</div>`
-   :`<div class="note" data-learnnote="hint">Pick a target below, or press LEARN, click any value and turn a knob on your controller (or press 1-8 for a knob row).</div>`;
+   :lt?`<div class="note" data-learnnote="learning">Learning <b>${tgtLabel(lt)}</b>: ${isAction(lt)?"press a button or a pad on your controller.":`turn a knob on your controller both ways (${lt.got} of ${lt.need}).`}</div>`
+   :`<div class="note" data-learnnote="hint">Pick a target below, or press LEARN, click any value and turn a knob on your controller (or press 1-8 for a knob row). A key of the page (play, record, a mute) takes a button or a pad.</div>`;
   const left=D.left&&D.left.length?`<div class="note" data-learnnote="left">Left out when the project loaded (${D.left.length}): ${D.left.slice(0,3).join("; ")}${D.left.length>3?`; +${D.left.length-3} more`:""}</div>`:"";
-  insp=`<section class="card"><header><h3>${sel.label}</h3><span>CC ${sel.cc} · ${chWords(sel.ch)} · saved with the project</span></header>
+  insp=`<section class="card"><header><h3>${sel.label}</h3><span>${sel.note?"Note":"CC"} ${sel.cc} · ${chWords(sel.ch)} · saved with the project</span></header>
   ${status}${left}
   <div class="lhead"><span class="cap">Targets</span>${C.selT!=null?`<button class="ptog on" data-selt="all"><i class="led"></i>${C.selT==="g"?"Global values":tLabel(C.selT)} only</button>`:`<span class="note">${ms.length} target${ms.length===1?"":"s"} · ${D.mappings.length} of ${limitMax()} mappings</span>`}</div>
-  <div class="lnks">${ms.map(m=>`<div class="lnk"><span class="lcdchip" title="${tgtLabel(m)}">${tgtLabel(m)}</span><span class="note" style="grid-column:span 2">${m.mode==="RelativeSigned"?"Relative (signed)":m.mode==="RelativeOffset"?"Relative (offset)":"Absolute"}</span><span></span>
-   <button class="ptog ${m.invert?"on":""}" data-minv="${m.index}"><i class="led"></i>Inv</button><button class="iconkey" data-mdel="${m.index}" aria-label="Remove mapping" title="Remove">×</button></div>${m.overrides&&m.overrides.length?`<div class="note" style="font-size:12px" data-ovr="${m.index}">${overrideLine(m)}</div>`:""}`).join("")||`<div class="note">Not mapped: this row does nothing yet.</div>`}</div>
+  <div class="lnks">${ms.map(m=>`<div class="lnk"><span class="lcdchip" title="${tgtLabel(m)}">${tgtLabel(m)}</span><span class="note" style="grid-column:span 2">${isAction(m)?"Press":m.mode==="RelativeSigned"?"Relative (signed)":m.mode==="RelativeOffset"?"Relative (offset)":"Absolute"}</span><span></span>
+   ${m.note?"<span></span>":`<button class="ptog ${m.invert?"on":""}" data-minv="${m.index}"><i class="led"></i>Inv</button>`}<button class="iconkey" data-mdel="${m.index}" aria-label="Remove mapping" title="Remove">×</button></div>${m.overrides&&m.overrides.length?`<div class="note" style="font-size:12px" data-ovr="${m.index}">${overrideLine(m)}</div>`:""}`).join("")||`<div class="note">Not mapped: this row does nothing yet.</div>`}</div>
   ${full?`<div class="note" data-learnnote="full">${limitMax()} mappings at most: remove one to add another.</div>`:""}
-  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${ALLT.filter(i=>i<learnTracks()).map(i=>opt(i,tLabel(i)+" · "+trk(i).m,addG?-1:addT)).join("")}${opt("g","Global values (tempo, tune, transpose, arp, assign, MIDI tracks)",addG?"g":-1)}</select>
-   <select id="lp" aria-label="Target value">${addG?globalOptions():learnOpts(addT)}</select><button class="cream" id="laddl"${full?" disabled":""}>Add target</button></div>
+  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${sel.note?"":ALLT.filter(i=>i<learnTracks()).map(i=>opt(i,tLabel(i)+" · "+trk(i).m,addG?-1:addT)).join("")}${opt("g","Global values (tempo, tune, transpose, arp, assign, MIDI tracks, keys)",addG?"g":-1)}</select>
+   <select id="lp" aria-label="Target value">${addG?globalOptions(sel.note):learnOpts(addT)}</select><button class="cream" id="laddl"${full?" disabled":""}>Add target</button></div>
   <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div></section>`;
  }else{
  const links=C.links.map((l,li)=>({l,li})).filter(o=>o.l.src===sel.id&&(C.selT==null||o.l.t===C.selT));
@@ -174,7 +183,7 @@ document.addEventListener("click",e=>{if(S.ws!=="control")return;const C=S.ctl;
  const mi=e.target.closest("[data-minv]");if(mi){if(HOST.learnInvert)HOST.learnInvert(+mi.dataset.minv);else localLearn("invert",{index:+mi.dataset.minv});return}
  const md=e.target.closest("[data-mdel]");if(md){if(HOST.learnRemove)HOST.learnRemove(+md.dataset.mdel);else localLearn("remove",{index:+md.dataset.mdel});return}
  if(e.target.closest("#laddl")){const pid=$("#lp").value,t=C.addT,row=ccRows().find(r=>r.id===C.sel);
-  if(row){if(!pid)return;const a=$("#lt").value==="g"?{cc:row.cc,g:+pid,ch:row.ch}:{cc:row.cc,t,...pidRef(pid),ch:row.ch};if(HOST.learnAdd)HOST.learnAdd(a);else localLearn("add",a);return}
+  if(row){if(!pid)return;const a=$("#lt").value==="g"?{cc:row.cc,...(row.note?{note:true}:{}),g:+pid,ch:row.ch}:{cc:row.cc,t,...pidRef(pid),ch:row.ch};if(HOST.learnAdd)HOST.learnAdd(a);else localLearn("add",a);return}
   if(C.links.some(l=>l.src===C.sel&&l.t===t&&l.pid===pid)){toast("Already a target.");return}C.links.push({src:C.sel,t,pid,min:0,max:127,curve:"lin",inv:false});ctlChanged();render();return}
  const as=e.target.closest("[data-addsrc]");if(as){const k=as.dataset.addsrc,n=C.sources.filter(x=>x.kind===k).length;const id=k+"X"+Date.now();C.sources.push(k==="lfo"?{id,kind:"lfo",label:"LFO "+"ABCDEFGH"[n],val:64,SHAPE:2,RATE:"1",DEPTH:80}:{id,kind:"rnd",label:"Random "+"ABCDEFGH"[n],val:64,RATE:"1/8",SMOOTH:0,_t:64});C.sel=id;ctlChanged();render();return}});
 document.addEventListener("change",e=>{if(e.target.id==="lt"){if(e.target.value==="g"){S.ctl.addG=true;if(S.ctl.selT!=null)S.ctl.selT="g"}else{S.ctl.addG=false;S.ctl.addT=+e.target.value;if(S.ctl.selT!=null)S.ctl.selT=S.ctl.addT}render()}});
@@ -182,11 +191,17 @@ document.addEventListener("change",e=>{if(e.target.id==="lt"){if(e.target.value=
 document.addEventListener("pointerdown",e=>{if(!S.learn)return;const el=e.target.closest(GLOBAL_LEARN_SEL),g=globalIdOf(el);if(g<0){if(el&&el.dataset.lgn){e.preventDefault();e.stopPropagation();toast("This value cannot be learned.")}return}
  e.preventDefault();e.stopPropagation();
  if(LD().limits&&!learnGlobals().some(q=>q.g===g)){toast("This value cannot be learned.");return}
- S.learnT={g};markGlobalAll();toast(`Target: ${globalName(g)}. Now turn a knob on your controller, or press 1-8 for a knob row.`);if(HOST.learnTarget)HOST.learnTarget({...S.learnT})},true);
+ S.learnT={g};markGlobalAll();toast(`Target: ${globalName(g)}. ${learnHint({g})}`);if(HOST.learnTarget)HOST.learnTarget({...S.learnT})},true);
 const GLOBAL_LEARN_SEL='[data-lgn], .pc[data-g="menv"], #bpm, .l2.ed[data-l2="swing"], .stepper';
 /* LEARN is on: a click on a choice of the page picks the learn target and changes nothing */
 document.addEventListener("click",e=>{if(S.learn&&e.target.closest("[data-lgn]")){e.stopPropagation();e.preventDefault()}},true);
-function markGlobalAll(){$$('.pc[data-g="menv"]').forEach(el=>markGlobal(el));markGlobal($("#bpm")&&$("#bpm").closest(".f"),0);$$("[data-l2='swing']").forEach(el=>markGlobal(el));$$("#globpop .stepper").forEach(el=>markGlobal(el));$$("#main [data-lgn], .l2[data-lgn]").forEach(el=>markGlobal(el))}
+function markGlobalAll(){$$('.pc[data-g="menv"]').forEach(el=>markGlobal(el));markGlobal($("#bpm")&&$("#bpm").closest(".f"),0);$$("[data-l2='swing']").forEach(el=>markGlobal(el));$$("#globpop .stepper").forEach(el=>markGlobal(el));$$("#main [data-lgn], .l2[data-lgn]").forEach(el=>markGlobal(el));$$(LEARN_KEY_SEL).forEach(el=>markGlobal(el,learnKeyId(el)))}
+/* LEARN is on: a click on a key of the page picks it as the target, it does nothing else (at the window, so before the key's own handlers) */
+const learnKeyAt=e=>S.learn&&!e.target.closest?.("#dlg")?e.target.closest?.(LEARN_KEY_SEL):null;
+addEventListener("pointerdown",e=>{if(e.button===0&&learnKeyAt(e))e.stopImmediatePropagation()},true);
+addEventListener("click",e=>{const el=learnKeyAt(e);if(!el)return;e.stopImmediatePropagation();e.preventDefault();const g=learnKeyId(el);
+ if(g<0){toast("This key cannot be learned.");return}
+ S.learnT={g};markGlobalAll();toast(`Target: ${globalName(g)}. ${learnHint({g})}`);if(HOST.learnTarget)HOST.learnTarget({...S.learnT})},true);
 
 /* B-169: the LFO choice controls address the same DATA values as its numeric controls. Capture before a choice
    changes the sound; the enhanced dropdown carries the select's target too. */

@@ -30,7 +30,7 @@ namespace mdJucePlugin
 		uint8_t mapping = 0xff;			// its index in DeskSetup::mappings (for the touched bits)
 	};
 
-	struct LearnTable					// trivially copyable, about 4.2 KiB
+	struct LearnTable					// trivially copyable, about 6.3 KiB
 	{
 		static constexpr size_t MaxTargets = 128;
 		static constexpr size_t AnyChannel = 16;
@@ -43,6 +43,7 @@ namespace mdJucePlugin
 		// chain of its CC. The host parameters Knob 1-8 drive it (LearnRouter::driveKnob) and follow it (takeKnobs).
 		std::array<uint8_t, Knobs> knobCc{21, 22, 23, 24, 25, 26, 27, 28};
 		std::array<std::array<uint8_t, 128>, 17> head = emptyHeads();	// [channel 0-15 or AnyChannel][cc] -> first target, None: none
+		std::array<std::array<uint8_t, 128>, 17> noteHead = emptyHeads();	// the same for notes: the actions a pad or a key presses
 		std::array<LearnTarget, MaxTargets> targets{};
 
 		static constexpr std::array<std::array<uint8_t, 128>, 17> emptyHeads()
@@ -58,14 +59,15 @@ namespace mdJucePlugin
 
 		// Builder (message thread): appends a target to the chain of (_channel, _cc); _channel 0-15 or AnyChannel. False
 		// when the table is full or an argument is out of range (nothing changed). The chain keeps the order of adding.
-		bool add(const size_t _channel, const uint8_t _cc, const LearnTarget& _target)
+		// _note: _cc is a note's number.
+		bool add(const size_t _channel, const uint8_t _cc, const LearnTarget& _target, const bool _note = false)
 		{
 			if(count >= MaxTargets || _channel > AnyChannel || _cc > 127)
 				return false;
 			const auto index = count++;
 			targets[index] = _target;
 			targets[index].next = None;
-			auto* link = &head[_channel][_cc];
+			auto* link = &(_note ? noteHead : head)[_channel][_cc];
 			while(*link != None)
 				link = &targets[*link].next;
 			*link = index;

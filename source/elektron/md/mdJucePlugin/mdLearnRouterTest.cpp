@@ -357,6 +357,54 @@ namespace
 		}
 	}
 
+	// The actions: a note on that is mapped is consumed, its note off never; while an action is learned notes are captured
+	void notes()
+	{
+		std::printf("notes\n");
+		LearnRouter router(&apply);
+		std::vector<deskCore::LearnMapping> list;
+		deskCore::LearnMapping m;
+		m.ch = 9;
+		m.cc = 36;
+		m.note = true;
+		m.at = deskCore::LearnRef::global(600);
+		list.push_back(m);
+		m.at = {0, -1, 0};
+		list.push_back(m);
+		pluginLib::Parameter a;
+		const auto table = buildLearnTable(list, [&](const deskCore::LearnRef&) { return &a; }, 1, nullptr, 640);
+		check(table.count == 1, "a note drives no parameter");
+		router.publish(table);
+		router.beginBlock();
+		allocationProbe::allocations = 0;
+		allocationProbe::enabled = true;
+		const bool on = router.translate(0x99, 36, 90);
+		const bool off = router.translate(0x89, 36, 0);
+		const bool offAsOn = router.translate(0x99, 36, 0);
+		const bool other = router.translate(0x99, 37, 90);
+		const bool cc = router.translate(0xb9, 36, 90);
+		allocationProbe::enabled = false;
+		check(on && allocationProbe::allocations == 0, "a mapped note on is consumed, no allocation");
+		check(!off && !offAsOn, "its note off goes on, in both spellings");
+		check(!other && !cc, "another note and the CC of that number go on");
+		std::vector<deskCore::LearnGlobalEvent> ev;
+		router.drainGlobals([&](const deskCore::LearnGlobalEvent& _e) { ev.push_back(_e); });
+		check(ev.size() == 1 && ev[0].id == 600 && ev[0].note && ev[0].value == 90, "the message thread gets the press as a note");
+
+		int captured = 0;
+		const auto drain = [&] { captured = 0; router.drainCaptured([&](uint8_t, uint8_t, uint8_t) { ++captured; }); };
+		router.setLearning(true);
+		check(!router.translate(0x90, 60, 100), "learning a value: a note plays the machine");
+		drain();
+		check(captured == 0, "and is not captured");
+		router.setLearning(true, true);
+		check(router.translate(0x90, 60, 100) && !router.translate(0x80, 60, 0), "learning an action: the note is captured, its note off goes on");
+		drain();
+		check(captured == 1, "one capture");
+		router.setLearning(false);
+		check(!router.translate(0x90, 60, 100), "learning over: the note plays the machine again");
+	}
+
 	// L2: the table from the setup's mappings; the empty table and the block boundary before parameters are freed; the
 	// port CCs counted
 	void sessionSide()
@@ -424,6 +472,7 @@ int main()
 	threads();
 	noAllocation();
 	globals();
+	notes();
 	sessionSide();
 	if(g_failures)
 	{

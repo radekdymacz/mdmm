@@ -190,6 +190,13 @@ function followNote(m) {
 	});
 }
 
+/* a pad mapped to a track's SELECT (MIDI Learn): the click on that track, while no question is open */
+function learnedSelect(t) {
+	if (t === S.sel || document.getElementById("dlg")?.hidden === false) return;
+	if (S.multi.size) S.multi = new Set();
+	select(t);
+}
+
 /* I-002: a note from a MIDI keyboard (the plug-in's midiIn) on the global's base channel plays the track its map gives
    (GLOBAL › Map editor); that track's number on the rail and its Mix trig square light for a moment, as a trig does. Notes that
    come together are drawn in one pass (one timer, at most one a frame), so a burst never floods the page. */

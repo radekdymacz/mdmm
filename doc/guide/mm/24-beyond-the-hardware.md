@@ -407,4 +407,16 @@ The Monomachine has no such function. With MIDI Learn a knob or fader of your co
 
 Every value of the page can be learned. Values that belong to no track are learned too: the **tempo**, the **master tune** on the Global page, the five values of the **multi envelope** on the Perform tab and the **SWG** value of the playing pattern. So are the **transpose** of the pattern and of each track (with its scale and key), everything of the **arpeggiator** (play, mode, range, speed, octave jump, length, the envelope switches and the value of each of its steps), the **assign** table of each synth track (the page, destination and amount of every row, and mirror, HPF and LPF) and every value of the six **MIDI tracks** (the MIDI page, the four CC numbers and the channel). Click one in Learn as you would a track value. On the Control page they have a column of their own, **FX**, at the right of the matrix. To add one without learning, choose **Global values** in the first list under **Add**, then the value in the second. A learned CC moves the value as a click on the page does, and a turn of a knob is one undo step. A choice, such as an arpeggiator mode or an assign page, is learned over its entries: the CC spreads across the list. The effects of a synth track are on its EFX page and are learned like any other track value. Names cannot be learned.
 
-A button that sends 127 and 0 is learned as the highest and lowest value. Only control changes are mapped, 128 at most, and they are saved with the project. A learned CC wins over the machine's own CC on that channel: the page says what it hides, for example "Overrides the machine's CC 21 on channel 1: T1 DEC", and removing the mapping gives the CC back. Learn is off while the **HW MIDI** engine is in use, and the page says why.
+A button that sends 127 and 0 is learned as the highest and lowest value. A value takes control changes only. A project holds 128 mappings at most, and they are saved with it. A learned CC wins over the machine's own CC on that channel: the page says what it hides, for example "Overrides the machine's CC 21 on channel 1: T1 DEC", and removing the mapping gives the CC back. Learn is off while the **HW MIDI** engine is in use, and the page says why.
+
+### Press the editor's keys from a pad
+
+A pad, a button or a key of your controller can press a key of the editor.
+
+1. Press **Learn**.
+2. Click the key on the page: play, record, the arrows beside the pattern's name, or a track's mute.
+3. Press the pad once. A message names the note or the CC, its channel and the key.
+
+Play starts and stops. A mute goes on with one press and off with the next. On the Control page the list **Global values** holds more of them: **PLAY** and **STOP** apart, **PATTERN 1** to **PATTERN 16** of the bank that plays, and **T1 SELECT** to **M6 SELECT**, which show that track on the page.
+
+A pad that presses a key of the editor no longer plays the machine with that note. The INV key makes a button act on its release. A note has no INV key.

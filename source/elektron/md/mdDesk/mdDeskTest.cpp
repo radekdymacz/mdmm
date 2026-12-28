@@ -3819,6 +3819,41 @@ namespace
 		const auto stepsNow = desk.coreState().history().size();
 		desk.applyLearnGlobals({{200, absolute, false, 5}});
 		check(desk.coreState().history().size() == stepsNow, "an unknown global is ignored");
+
+		// the actions (deskCore::addLearnActions): a press is the page's own command
+		const auto& list = Desk::learnGlobals();
+		check(list[115].name == "PLAY" && list[118].name == "RECORD" && list[121].name == "PATTERN 1" && list[137].name == "T1 MUTE" && list[168].name == "T16 SELECT",
+			"the actions follow the values, their ids fixed");
+		const auto mutes = [&]
+		{
+			now += 500;
+			desk.onTelemetry(t);
+			desk.tick();
+			Value s;
+			for(const auto& m : g_published)
+				if(m.find("type")->asString() == "machine")
+					s = *m.find("doc");
+			return s.find("desk")->find("mutes")->asArray().size();
+		};
+		const auto press = [&](const uint16_t _id) { desk.applyLearnGlobals({{_id, absolute, false, 100, true}}); };
+		const auto muted = mutes();
+		auto from = static_cast<std::ptrdiff_t>(g_published.size());
+		press(155);
+		check(std::any_of(g_published.begin() + from, g_published.end(), [](const Value& _m)
+			{ return _m.find("type") && _m.find("type")->asString() == "selectTrack" && _m.find("t")->asNumber() == 2; }), "a track key asks the page to select the track");
+		from = static_cast<std::ptrdiff_t>(g_published.size());
+		for(uint16_t id = 115; id < 137; ++id)
+			press(id);
+		check(std::none_of(g_published.begin() + from, g_published.end(), [](const Value& _m)
+			{ return _m.find("type") && _m.find("type")->asString() == "result" && !_m.find("ok")->asBool(); }), "no transport or pattern key is refused");
+		check(std::any_of(g_published.begin() + from, g_published.end(), [](const Value& _m)
+			{ return _m.find("type")->asString() == "result" && _m.find("op")->asString() == "select"; }), "and the pattern keys arrive");
+		press(139);
+		check(mutes() == muted + 1, "a pad mutes track 3");
+		desk.applyLearnGlobals({{139, absolute, false, 100, true}, {140, absolute, false, 100, true}});
+		check(mutes() == muted + 1, "pressed again it is unmuted, and track 4's pad in the same step mutes that one");
+		press(140);
+		check(mutes() == muted, "and back");
 	}
 
 	void checkContract(const bool _write)

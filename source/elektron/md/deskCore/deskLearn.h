@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <utility>
 #include <string>
@@ -15,7 +16,8 @@ namespace deskCore
 	// (DeskSetup::mappings, saved with the project in "MDSK"); everything here is pure: no JUCE, no device, no thread.
 	// The realtime table the audio thread reads is derived from this list elsewhere (L1/L2).
 	//
-	// A mapping says: this CC on this channel drives that parameter of the learn model. Only CCs are learned.
+	// A mapping says: this CC on this channel drives that parameter of the learn model. A global target that is an action
+	// (LearnAction: play, a mute, a pattern) also takes a note, so a pad or a key can press it.
 
 	enum class LearnMode : uint8_t
 	{
@@ -48,13 +50,14 @@ namespace deskCore
 	struct LearnMapping
 	{
 		uint8_t ch = g_learnAnyChannel;	// 0-15 or g_learnAnyChannel
-		uint8_t cc = 0;
+		uint8_t cc = 0;					// the controller, or the note's number (note)
 		LearnRef at;
 		LearnMode mode = LearnMode::Absolute;
 		bool invert = false;
+		bool note = false;				// a note on, not a CC
 
 		// the message and the target: what makes a mapping the same mapping
-		bool sameKey(const LearnMapping& _o) const { return ch == _o.ch && cc == _o.cc && at == _o.at; }
+		bool sameKey(const LearnMapping& _o) const { return ch == _o.ch && cc == _o.cc && note == _o.note && at == _o.at; }
 		bool operator==(const LearnMapping& _o) const { return sameKey(_o) && mode == _o.mode && invert == _o.invert; }
 		bool operator!=(const LearnMapping& _o) const { return !(*this == _o); }
 	};
@@ -87,7 +90,7 @@ namespace deskCore
 	// Adds a mapping. The same message to the same target (ch, cc, target) is one mapping: identical is refused
 	// ("already mapped"), a different mode or inversion replaces it where it stands. A different target on the same
 	// message is a second target of that CC. The 129th is refused ("128 mappings at most"), as is a cc over 127, a
-	// channel that is neither 0-15 nor any, or a target with a negative track or parameter.
+	// channel that is neither 0-15 nor any, a target with a negative track or parameter, or a note for a track's parameter.
 	LearnEdit addMapping(const std::vector<LearnMapping>& _list, const LearnMapping& _m);
 
 	// Out of range: the list unchanged.
@@ -137,6 +140,7 @@ namespace deskCore
 		std::vector<uint8_t> values;	// the distinct values seen from the first controller
 		uint8_t ch = 0, cc = 0;
 		bool started = false;		// the first CC has fixed ch and cc
+		bool action = false;		// the target is an action: one press of a button, a pad or a key is enough
 
 		static constexpr size_t need = 2;
 	};
@@ -151,6 +155,7 @@ namespace deskCore
 	// complete it (a knob turned both ways, a button pressed and released). Anything but a CC (status 0xB0 to 0xBF)
 	// changes nothing: notes stay the machine's. The learned mapping carries the channel it came on. After a learned
 	// mapping the capture is empty again (no target).
+	// For an action the first press completes it: a note on, or a CC above 0 (always Absolute).
 	LearnStep learnStep(const LearnCapture& _c, uint8_t _status, uint8_t _cc, uint8_t _value);
 
 	// {0, 127} only: a button, Absolute. 1 and 127 (or low values near 1 with high near 127): Relative Signed.
@@ -159,7 +164,8 @@ namespace deskCore
 
 	// ---- the setup member ----
 
-	// "mappings": a list of {ch, cc, t, [pg,] i, mode, invert} (a global target: {ch, cc, g, mode, invert}). Lenient (FOUNDATION, "What 1.0 promises to read"): an
+	// "mappings": a list of {ch, cc, t, [pg,] i, mode, invert} (a global target: {ch, cc, g, mode, invert}; "note": true
+	// where cc is a note's number, global targets only). Lenient (FOUNDATION, "What 1.0 promises to read"): an
 	// unknown member is ignored, an unknown mode is absolute, an item with a bad or missing ch, cc, t or i (pg for a
 	// model with pages), or a target outside the limits, or one that repeats an earlier (ch, cc, target), is left out
 	// alone, items past 128 are left out. Errors carry the JSON path (_path is the member's, "$.mappings").
@@ -169,14 +175,31 @@ namespace deskCore
 
 	// ---- global targets: values of the page that belong to no track (B-169) ----
 
+	// A global target that is pressed, not turned (after joelanders #104, the panel from a MIDI controller).
+	enum class LearnAction : uint8_t
+	{
+		None,		// a value
+		Play, Stop, PlayStop, Record, PatternPrevious, PatternNext,
+		Pattern,	// arg: 0-15, the pattern in the bank that plays
+		Mute,		// arg: the track; a press turns its mute round
+		Select		// arg: the track the page shows
+	};
+
 	// One global target of a model (the id is its index in the model's list): its page name, its group (the card it sits
-	// on) and the range the learned value moves in (the command's own range).
+	// on) and the range the learned value moves in (the command's own range), or the action a press of it is.
 	struct LearnGlobalSpec
 	{
 		std::string name;
 		std::string group;
 		int min = 0, max = 127;
+		LearnAction action = LearnAction::None;
+		int arg = 0;
 	};
+
+	// The actions, appended to a model's list in this fixed order (the ids are saved in projects): PLAY, STOP, PLAY / STOP,
+	// RECORD, PREVIOUS PATTERN, NEXT PATTERN, PATTERN 1-16, then "<track> MUTE" and "<track> SELECT" for each of _tracks.
+	constexpr int learnActionCount(const int _tracks) { return 22 + 2 * _tracks; }
+	void addLearnActions(std::vector<LearnGlobalSpec>& _list, const std::vector<std::string>& _tracks);
 
 	// A CC the audio thread met for a global target, as it crossed to the message thread (one record in the router's ring).
 	struct LearnGlobalEvent
@@ -184,7 +207,20 @@ namespace deskCore
 		uint16_t id = 0;		// the model's global id (a record of the router's ring holds 16 bits of it)
 		uint8_t mode = 0;		// LearnMode
 		bool invert = false;
-		uint8_t value = 0;		// the CC's 0-127
+		uint8_t value = 0;		// the CC's 0-127, or the note's velocity
+		bool note = false;		// a note on
+	};
+
+	// When an action fires. A note on always does. A CC does when it leaves 0 (a button's 127, a pad's velocity), and when it
+	// repeats the value it had (a button that sends 127 at every press and never a 0); a knob turned past 0 fires once.
+	// Inverted: the release (0) is the press.
+	class LearnPresses
+	{
+	public:
+		bool press(const LearnGlobalEvent& _e);
+
+	private:
+		std::map<uint16_t, uint8_t> m_last;	// the last CC value of a target
 	};
 
 	// The next value of a parameter in [_min, _max] that is at _current, for the CC value _value of a mapping with the

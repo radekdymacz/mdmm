@@ -1017,7 +1017,7 @@ namespace mdDesk
 		// fields in order) are 35 + 5 t + field; SPD, DEPTH and SHMIX are kit parameters of the routing page and were learnable
 		// per track already. A choice (a shape, UPDTE, the target) is learned by spreading the CC over its entries.
 		constexpr int g_lfoFirst = 35, g_lfoFields = 5;
-		static_assert(g_lfoFirst + 16 * g_lfoFields == g_mdLearnGlobals);
+		static_assert(g_lfoFirst + 16 * g_lfoFields + deskCore::learnActionCount(16) == g_mdLearnGlobals);
 	}
 
 	const std::vector<deskCore::LearnGlobalSpec>& Desk::learnGlobals()
@@ -1037,6 +1037,10 @@ namespace mdDesk
 					static constexpr std::array<const char*, g_lfoFields> label{"TRCK", "PARAM", "SHP1", "SHP2", "UPDTE"};
 					v.push_back({"T" + std::to_string(t + 1) + " LFO " + label[f], "LFO T" + std::to_string(t + 1), 0, ed::g_mdLfoFieldMax[f]});
 				}
+			std::vector<std::string> tracks;
+			for(int t = 0; t < 16; ++t)
+				tracks.push_back("T" + std::to_string(t + 1));
+			deskCore::addLearnActions(v, tracks);
 			return v;
 		}();
 		return list;
@@ -1128,6 +1132,30 @@ namespace mdDesk
 		}
 		else
 			return Value();
+		return m;
+	}
+
+	bool Desk::learnPlaying() const { return machine().telemetry().valid && machine().telemetry().playing; }
+
+	Value Desk::learnRecordMessage() const
+	{
+		Value m = Value::object();
+		m.set("op", "record");
+		return m;
+	}
+
+	Value Desk::learnMuteMessage(const int _track, const Value& _state) const
+	{
+		const auto* desk = _state.find("desk");
+		const auto* mutes = desk && desk->isObject() ? desk->find("mutes") : nullptr;
+		if(!mutes || !mutes->isArray())
+			return Value();
+		const auto& list = mutes->asArray();
+		const bool muted = std::any_of(list.begin(), list.end(), [&](const Value& _v) { return _v.isNumber() && static_cast<int>(_v.asNumber()) == _track; });
+		Value m = Value::object();
+		m.set("op", "mute");
+		m.set("t", _track);
+		m.set("on", !muted);
 		return m;
 	}
 }

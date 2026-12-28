@@ -336,6 +336,10 @@ namespace mmDesk
 			std::vector<deskCore::LearnGlobalSpec> v;
 			for(const auto& d : defs())
 				v.push_back(d.spec);
+			std::vector<std::string> tracks;
+			for(int t = 0; t < 12; ++t)
+				tracks.push_back(trackWord(t));
+			deskCore::addLearnActions(v, tracks);
 			return v;
 		}();
 		return list;
@@ -562,6 +566,29 @@ namespace mmDesk
 			m.set("ch", _value);
 			break;
 		}
+		return m;
+	}
+
+	bool Desk::learnPlaying() const { return machine().playing(); }
+
+	// The page's REC key: off when it records, else LIVE RECORDING
+	Value Desk::learnRecordMessage() const
+	{
+		Value m = Value::object();
+		m.set("op", "record");
+		m.set("mode", machine().telemetry().recording > 0 ? "off" : "live");
+		return m;
+	}
+
+	Value Desk::learnMuteMessage(const int _track, const Value& _state) const
+	{
+		const int bits = stateInt(_state, "mutes", _track < 6 ? "synth" : "midi");
+		if(bits < 0)
+			return Value();
+		Value m = Value::object();
+		m.set("op", _track < 6 ? "mute" : "muteMidi");
+		m.set("t", _track % 6);
+		m.set("on", !(bits >> _track % 6 & 1));
 		return m;
 	}
 }

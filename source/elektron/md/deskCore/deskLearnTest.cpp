@@ -448,6 +448,63 @@ namespace
 		check(m.mappings.size() == 1 && m.mappings[0].at == LearnRef{4, 1, 3}, "MDLN: a model with pages gives the page");
 	}
 
+	// The actions: pressed by a note or a CC, one press learns them
+	void actions()
+	{
+		std::vector<LearnGlobalSpec> specs{{"TEMPO", "TOP", 300, 3000}};
+		addLearnActions(specs, {"T1", "T2"});
+		check(specs.size() == static_cast<size_t>(1 + learnActionCount(2)) && specs[1].name == "PLAY" && specs[7].name == "PATTERN 1"
+			&& specs[23].name == "T1 MUTE" && specs[24].arg == 1 && specs[26].name == "T2 SELECT" && specs[26].action == LearnAction::Select,
+			"the actions follow the values in their fixed order");
+
+		LearnMapping pad;
+		pad.ch = 9;
+		pad.cc = 36;
+		pad.at = LearnRef::global(3);
+		pad.note = true;
+		auto r = addMapping({}, pad);
+		check(r.ok() && r.list.size() == 1, "add: a note for a global target");
+		auto cc = pad;
+		cc.note = false;
+		r = addMapping(r.list, cc);
+		check(r.ok() && r.list.size() == 2, "note 36 and CC 36 are two mappings");
+		auto onTrack = pad;
+		onTrack.at = {0, -1, 0};
+		check(!addMapping({}, onTrack).ok(), "a note for a track's parameter is refused");
+
+		const LearnLimits limits{16, 0, 25, 40};
+		std::vector<std::string> errors;
+		const auto back = mappingsFromJson(mappingsToJson(r.list, false), limits, errors);
+		check(errors.empty() && back == r.list && back[0].note && !back[1].note, "a note mapping round-trips, a CC beside it says nothing of notes");
+		const auto bad = mappingsFromJson(parse(R"([{"ch":0,"cc":1,"t":1,"i":1,"note":true}])"), limits, errors);
+		check(bad.empty() && errors.size() == 1, "a saved note on a track's parameter is left out");
+		auto any = pad;
+		any.ch = g_learnAnyChannel;
+		check(moveKnobCc({any}, 36, 40)[0].cc == 36, "a knob row's new CC leaves a note of that number alone");
+
+		LearnCapture c;
+		c.target = LearnRef::global(3);
+		c.action = true;
+		check(!learnStep(c, 0x99, 36, 0).learned && !learnStep(c, 0xB0, 20, 0).learned, "a release teaches nothing");
+		auto s = learnStep(c, 0x99, 36, 90);
+		check(s.learned && s.learned->note && s.learned->ch == 9 && s.learned->cc == 36, "one pad press is learned");
+		s = learnStep(c, 0xB2, 20, 127);
+		check(s.learned && !s.learned->note && s.learned->ch == 2 && s.learned->mode == LearnMode::Absolute, "one button press is learned");
+		c.action = false;
+		check(!learnStep(c, 0x99, 36, 90).learned, "a value takes no note");
+
+		LearnPresses p;
+		const auto ev = [](const uint8_t _v, const bool _note = false, const bool _inv = false) { return LearnGlobalEvent{3, 0, _inv, _v, _note}; };
+		check(p.press(ev(90, true)) && p.press(ev(90, true)), "every note on is a press");
+		check(p.press(ev(127)) && !p.press(ev(0)) && p.press(ev(127)), "a button: its press, not its release");
+		check(p.press(ev(127)), "a button that never sends 0 presses every time");
+		LearnPresses knob;
+		check(!knob.press(ev(0)) && knob.press(ev(1)) && !knob.press(ev(2)) && !knob.press(ev(3)), "a knob turned past 0 presses once");
+		LearnPresses inv;
+		check(!inv.press(ev(127, false, true)) && inv.press(ev(0, false, true)), "inverted: the release is the press");
+		check(foldGlobalEvents({ev(127)}, specs, [](int) { return std::optional<int>(0); }).empty(), "an action is no value to fold");
+	}
+
 	// B-169: a mapping can drive a global target ({"g": id}); a project saved by a 0.8 beta (track mappings only) still loads.
 	void globals()
 	{
@@ -538,6 +595,7 @@ namespace
 int main()
 {
 	globals();
+	actions();
 	edits();
 	learning();
 	overrides();

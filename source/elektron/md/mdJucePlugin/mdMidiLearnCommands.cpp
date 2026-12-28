@@ -108,6 +108,8 @@ namespace mdJucePlugin
 			v.set("group", m_model.globals[g].group);
 			v.set("min", m_model.globals[g].min);
 			v.set("max", m_model.globals[g].max);
+			if(m_model.globals[g].action != deskCore::LearnAction::None)
+				v.set("action", true);
 			globals.push(std::move(v));
 		}
 		json::Value l = json::Value::object();
@@ -131,6 +133,12 @@ namespace mdJucePlugin
 			v.set("pg", _at.pg);
 		v.set("i", _at.i);
 		return v;
+	}
+
+	bool MidiLearnCommands::isAction(const Ref& _at) const
+	{
+		return _at.isGlobal() && _at.i >= 0 && static_cast<size_t>(_at.i) < m_model.globals.size()
+			&& m_model.globals[static_cast<size_t>(_at.i)].action != deskCore::LearnAction::None;
 	}
 
 	void MidiLearnCommands::reply(const Value& _message, const bool _ok, const std::string& _note) const
@@ -267,7 +275,8 @@ namespace mdJucePlugin
 			// a second learnStart while learning moves the target
 			m_capture = deskCore::LearnCapture{};
 			m_capture.target = target;
-			m_router.setLearning(true);
+			m_capture.action = isAction(target);
+			m_router.setLearning(true, m_capture.action);
 			reply(_message, true, {});
 			break;
 		}
@@ -284,6 +293,13 @@ namespace mdJucePlugin
 			// The table checked ch is 0-15; without it, all channels.
 			mapping.ch = static_cast<uint8_t>(intOf(_message, "ch", deskCore::g_learnAnyChannel));
 			mapping.at = target;
+			const auto* note = _message.find("note");
+			mapping.note = note && note->isBool() && note->asBool();
+			if(mapping.note && !isAction(target))
+			{
+				reply(_message, false, "A note can only press a button of the editor (play, a mute, a pattern).");
+				return;
+			}
 			const auto r = deskCore::addMapping(m_host.mappings(), mapping);
 			if(!r.ok())
 			{
@@ -291,7 +307,7 @@ namespace mdJucePlugin
 				return;
 			}
 			edit(r.list);
-			reply(_message, true, "CC " + std::to_string(mapping.cc) + (target.isGlobal() ? " -> " + name : " -> track " + std::to_string(target.t + 1)));
+			reply(_message, true, (mapping.note ? "Note " : "CC ") + std::to_string(mapping.cc) + (target.isGlobal() ? " -> " + name : " -> track " + std::to_string(target.t + 1)));
 			break;
 		}
 		case A::LearnCancel:
@@ -306,6 +322,11 @@ namespace mdJucePlugin
 			if(index < 0 || static_cast<size_t>(index) >= list.size())
 			{
 				reply(_message, false, "learn: no such mapping");
+				return;
+			}
+			if(_action == A::LearnInvert && list[static_cast<size_t>(index)].note)
+			{
+				reply(_message, false, "A note has no inversion: its press is the press.");
 				return;
 			}
 			edit(_action == A::LearnRemove ? deskCore::removeMapping(list, static_cast<size_t>(index))
@@ -472,6 +493,8 @@ namespace mdJucePlugin
 				v.set("ch", static_cast<int>(m.ch));
 				v.set("mode", modeWord(m.mode));
 				v.set("invert", m.invert);
+				if(m.note)
+					v.set("note", true);
 				// the machine's own targets of this (channel, CC) that the mapping hides
 				json::Value overrides = json::Value::array();
 				for(const auto& o : deskCore::overridesOf(m, channels, m_host.firmwareCcMap))
@@ -490,7 +513,7 @@ namespace mdJucePlugin
 			json::Value l = targetJson(m_capture.target);
 			l.set("name", parameterOf(m_capture.target));
 			l.set("got", static_cast<int>(m_capture.values.size()));
-			l.set("need", static_cast<int>(deskCore::LearnCapture::need));
+			l.set("need", m_capture.action ? 1 : static_cast<int>(deskCore::LearnCapture::need));
 			doc.set("learning", std::move(l));
 		}
 		else

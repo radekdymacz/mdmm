@@ -77,6 +77,8 @@ namespace deskCore
 			r.refusal = "channel " + std::to_string(_m.ch + 1) + " is outside 1..16";
 		else if(_m.at.t < 0 || _m.at.i < 0)
 			r.refusal = "no target";
+		else if(_m.note && !_m.at.isGlobal())
+			r.refusal = "a note can only press a button of the editor";
 		else
 		{
 			for(auto& x : r.list)
@@ -121,7 +123,7 @@ namespace deskCore
 		out.reserve(_list.size());
 		for(const auto& m : _list)
 		{
-			if(m.ch != g_learnAnyChannel || m.cc != _from)
+			if(m.ch != g_learnAnyChannel || m.cc != _from || m.note)
 			{
 				out.push_back(m);
 				continue;
@@ -142,7 +144,7 @@ namespace deskCore
 		for(const auto& m : _list)
 		{
 			auto moved = m;
-			if(m.ch == g_learnAnyChannel)
+			if(m.ch == g_learnAnyChannel && !m.note)
 				for(size_t i = 0; i < _from.size() && i < _to.size(); ++i)
 					if(_from[i] == m.cc && _to[i] != _from[i] && _to[i] <= 127)
 					{
@@ -158,7 +160,7 @@ namespace deskCore
 	std::vector<LearnOverride> overridesOf(const LearnMapping& _m, const FirmwareChannels& _channels, const FirmwareCcMap& _map)
 	{
 		std::vector<LearnOverride> out;
-		if(!_map || _channels.span <= 0)
+		if(!_map || _channels.span <= 0 || _m.note)
 			return out;
 		const int first = _m.ch == g_learnAnyChannel ? 0 : _m.ch;
 		const int last = _m.ch == g_learnAnyChannel ? 15 : _m.ch;
@@ -203,6 +205,20 @@ namespace deskCore
 	{
 		LearnStep s;
 		s.next = _c;
+		const bool note = (_status & 0xF0) == 0x90;
+		if(_c.action)
+		{
+			if(!_value || (!note && (_status & 0xF0) != 0xB0))
+				return s;
+			LearnMapping m;
+			m.ch = _status & 0x0F;
+			m.cc = _cc;
+			m.at = _c.target;
+			m.note = note;
+			s.learned = m;
+			s.next = LearnCapture{};
+			return s;
+		}
 		if((_status & 0xF0) != 0xB0)
 			return s;
 		const uint8_t ch = _status & 0x0F;
@@ -254,6 +270,35 @@ namespace deskCore
 		return std::clamp(_current + step, lo, hi);
 	}
 
+	void addLearnActions(std::vector<LearnGlobalSpec>& _list, const std::vector<std::string>& _tracks)
+	{
+		const auto add = [&](std::string _name, std::string _group, const LearnAction _action, const int _arg = 0)
+		{ _list.push_back({std::move(_name), std::move(_group), 0, 127, _action, _arg}); };
+		add("PLAY", "TRANSPORT KEYS", LearnAction::Play);
+		add("STOP", "TRANSPORT KEYS", LearnAction::Stop);
+		add("PLAY / STOP", "TRANSPORT KEYS", LearnAction::PlayStop);
+		add("RECORD", "TRANSPORT KEYS", LearnAction::Record);
+		add("PREVIOUS PATTERN", "PATTERN KEYS", LearnAction::PatternPrevious);
+		add("NEXT PATTERN", "PATTERN KEYS", LearnAction::PatternNext);
+		for(int p = 0; p < 16; ++p)
+			add("PATTERN " + std::to_string(p + 1), "PATTERN KEYS", LearnAction::Pattern, p);
+		for(size_t t = 0; t < _tracks.size(); ++t)
+			add(_tracks[t] + " MUTE", "MUTE KEYS", LearnAction::Mute, static_cast<int>(t));
+		for(size_t t = 0; t < _tracks.size(); ++t)
+			add(_tracks[t] + " SELECT", "TRACK KEYS", LearnAction::Select, static_cast<int>(t));
+	}
+
+	bool LearnPresses::press(const LearnGlobalEvent& _e)
+	{
+		if(_e.note)
+			return _e.value > 0;
+		const auto value = static_cast<uint8_t>(_e.invert ? 127 - std::min<int>(_e.value, 127) : _e.value);
+		const auto it = m_last.find(_e.id);
+		const int last = it == m_last.end() ? 0 : it->second;
+		m_last[_e.id] = value;
+		return value > 0 && (last == 0 || last == value);
+	}
+
 	std::vector<std::pair<int, int>> foldGlobalEvents(const std::vector<LearnGlobalEvent>& _events, const std::vector<LearnGlobalSpec>& _specs,
 		const std::function<std::optional<int>(int)>& _current)
 	{
@@ -264,7 +309,7 @@ namespace deskCore
 		std::vector<Run> runs;
 		for(const auto& e : _events)
 		{
-			if(e.id >= _specs.size())
+			if(e.id >= _specs.size() || _specs[e.id].action != LearnAction::None)
 				continue;
 			auto it = std::find_if(runs.begin(), runs.end(), [&](const Run& _r) { return _r.id == e.id; });
 			if(it == runs.end())
@@ -369,6 +414,13 @@ namespace deskCore
 				if(!known)
 					_errors.push_back(p + ".mode: unknown; absolute is used");
 			}
+			if(const auto* note = it.find("note"); note && note->isBool())
+				m.note = note->asBool();
+			if(m.note && !m.at.isGlobal())
+			{
+				_errors.push_back(p + ".note: a track's parameter takes no note; left out");
+				continue;
+			}
 			if(const auto* inv = it.find("invert"))
 			{
 				if(inv->isBool())
@@ -405,6 +457,8 @@ namespace deskCore
 			}
 			o.set("mode", learnModeName(m.mode));
 			o.set("invert", m.invert);
+			if(m.note)
+				o.set("note", true);
 			a.push(std::move(o));
 		}
 		return a;

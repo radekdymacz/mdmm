@@ -3698,6 +3698,26 @@ const MdJourneys = (() => {
 		{ g: 32, name: "TEMPO", group: "TEMPO", min: 30, max: 300 }, { g: 33, name: "SWING", group: "PATTERN", min: 50, max: 80 }, { g: 34, name: "ACCENT", group: "PATTERN", min: 0, max: 15 }];
 	const gdoc = (maps, o = {}) => ldoc(maps, Object.assign({ limits: { tracks: 16, params: LP, globals: MDG, max: 128 } }, o));
 	const gmap = (index, g, cc, ch, o = {}) => Object.assign({ index, g, name: MDG[g].name, cc, ch, mode: "Absolute", invert: false, overrides: [] }, o);
+	/* the page's keys: a click in LEARN picks them and does nothing else; a pad's note presses them (selectTrack: a track's SELECT) */
+	const KEYG = MDG.concat(["PLAY / STOP", "RECORD", "PREVIOUS PATTERN", "NEXT PATTERN", "T3 MUTE", "T5 SELECT"].map((name, k) => ({ g: 100 + k, name, group: "KEYS", min: 0, max: 127, action: true })));
+	const kdoc = (maps, o = {}) => ldoc(maps, Object.assign({ limits: { tracks: 16, params: LP, globals: KEYG, max: 128 } }, o));
+	const kmap = (index, g, cc, ch, o = {}) => Object.assign({ index, g, name: KEYG.find(x => x.g === g).name, cc, ch, mode: "absolute", invert: false, overrides: [] }, o);
+	const controlLearnKeys = {
+		name: "md-control-learn-keys", proves: [],
+		steps: [
+			{ say: "LEARN on: clicking play, record, the pattern arrows and track 3's M sends learnStart for each and changes nothing", act: async (u, c) => { await learnIn(u, c, kdoc([])); u.click(tab("seq")); await sleep(300); u.click("#learnkey"); c.n = learnSent.mark(); c.was = [V.playing, V.pat, V.tracks[2].mute].join();
+				for (const q of ["#play", "#rec", "#patPrev", "#patNext", '[data-mute="2"]']) { u.click(q); await sleep(60); } },
+				screen: c => ok(S.ctl.learnT?.g === 104 && $1('[data-mute="2"]').classList.contains("learnt") && /T3 MUTE.*press a button or a pad/.test(toastText()) && [V.playing, V.pat, V.tracks[2].mute].join() === c.was, `target ${JSON.stringify(S.ctl.learnT)}, toast "${toastText()}"`),
+				machine: c => { const g = learnSent.since(c.n).filter(x => x.op === "learnStart").map(x => x.g); return ok(g.join() === "100,101,102,103,104", "sent " + JSON.stringify(learnSent.since(c.n))); } },
+			{ say: "a pad pressed: the toast names the note, the key is marked, CONTROL has the note's row without Inv", act: async (u, c) => { window.gm.recv([kdoc([], { learning: { g: 104, name: "T3 MUTE", got: 0, need: 1 } })]); await sleep(100); await learnIn(u, c, kdoc([kmap(0, 104, 36, 9, { note: true })])); c.t1 = toastText(); c.marked = $1('[data-mute="2"]').classList.contains("mapped"); u.click(tab("control")); await sleep(300); },
+				screen: c => ok(/^Note C2 on channel 10 now presses T3 MUTE/.test(c.t1) && c.marked && $1('.srch[data-src="9:n36"]')?.classList.contains("sel") && $1('.lnk [data-ldel="0"]') && !$1(".lnk [data-linv]") && $1("#ct").options.length === 1 && $1("#cp").options.length === 6,
+					`toast "${c.t1}", marked ${c.marked}, row ${!!$1('.srch[data-src="9:n36"]')}, tracks ${$1("#ct")?.options.length}, keys ${$1("#cp")?.options.length}`) },
+			{ say: "Add target on the note's row: learnAdd goes with the note, its channel and the key", act: async (u, c) => { c.n = learnSent.mark(); $1("#cp").value = "100"; u.click("#caddl"); },
+				machine: c => { const m = learnSent.since(c.n).find(x => x.op === "learnAdd"); return ok(m && m.g === 100 && m.cc === 36 && m.ch === 9 && m.note === true, "sent " + JSON.stringify(learnSent.since(c.n))); } },
+			{ say: "a pad mapped to T5 SELECT: the page shows track 5", act: async (u, c) => { u.key("Escape"); u.click(tab("seq")); await sleep(200); window.gm.recv([{ type: "selectTrack", t: 4 }]); await sleep(200); }, screen: () => ok(S.sel === 4, "selected " + S.sel) }
+		],
+		async tidy(u) { if (S.ctl.learn) u.key("Escape"); await learnTidy(u); S.ws = "seq"; select(0); render(); }
+	};
 	const controlLearnGlobals = {
 		name: "md-control-learn-globals", proves: [],
 		steps: [
@@ -3781,7 +3801,7 @@ const MdJourneys = (() => {
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
 		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc,
-		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay,
+		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,
 		dropSyxJ, dropSampleJ, dropSamplesJ, ...viewJs, syxExportKinds, syxVerify, syxNoReadBack, syxPlace, modalLock, songFactoryPlay, lockKeysFit, resetFactory, resetEmpty, syxRunningReach];

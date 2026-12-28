@@ -654,6 +654,13 @@ namespace
 				check(false, ("a learn global named " + _name).c_str());
 				return uint16_t{0};
 			};
+			// the actions: a press is the page's own command
+			const auto press = [&](const std::string& _name) { d.applyLearnGlobals({{idOf(_name), absolute, false, 100, true}}); run(300); };
+			check(idOf("PLAY") == 591 && idOf("T1 MUTE") == 613 && idOf("M6 SELECT") == 636, "the actions follow the values, their ids fixed");
+			page.clear();
+			press("M2 SELECT");
+			check(std::any_of(page.begin(), page.end(), [](const Value& _m) { return _m.find("type")->asString() == "selectTrack" && _m.find("t")->asNumber() == 7; }),
+				"a track key asks the page to select the track");
 			const auto pick = [&](const std::string& _name, const uint8_t _cc) { d.applyLearnGlobals({{idOf(_name), absolute, false, _cc}}); run(200); };
 			check(list.size() == static_cast<size_t>(mmDesk::g_mmLearnGlobals), "the table has the count the setup spec says");
 			for(const char* name : {"M3 CC4 NUMBER", "M1 CHANNEL", "T6 KEY", "M6 TRANSPOSE", "T1 ARP RANGE", "T1 ARP OJMP", "T1 ARP PLAY", "T1 ARP TRIGS", "M1 ARP STEP 16",
@@ -3298,13 +3305,28 @@ void memoryFields()
 	run(20);
 	check(midi() == 0, "settled by memory, then memory again");
 	// taken back before memory shows the first: the keys go again (each press toggles), so it ends unmuted
-	const auto windows = muteWindows;
+	auto windows = muteWindows;
 	msg(R"({"op":"muteMidi","id":30,"t":1,"on":true})");
 	msg(R"({"op":"muteMidi","id":31,"t":1,"on":false})");
 	check(muteWindows == windows + 2 && midi() == 0, "a MIDI mute taken back at once: the MUTE window's keys twice, unmuted");
 	msg(R"({"op":"muteMidi","id":32,"t":1,"on":false})");
 	check(muteWindows == windows + 2, "unmuting what is unmuted: no keys");
 	run(1600);
+	// MIDI Learn's mute keys (T1 MUTE is id 613): each press turns the mute round, two in one step both count
+	const auto pads = [&](const std::vector<uint16_t>& _ids)
+	{
+		std::vector<deskCore::LearnGlobalEvent> events;
+		for(const auto id : _ids)
+			events.push_back({id, 0, false, 100, true});
+		d.applyLearnGlobals(events);
+		run(20);
+	};
+	pads({615, 616, 620});
+	check(synth() == 12 && midi() == 2, "pads mute T3, T4 and M2 in one step");
+	pads({615, 616, 620});
+	check(synth() == 0 && midi() == 0, "and unmute them");
+	run(1600);
+	windows = muteWindows - 2;
 	// B-129 (0.6 e2e, mm-perform-mutes): the panel busy (SYSEX RECV taking an edit): the MIDI mute waits, as PLAY does
 	panelFree = false;
 	msg(R"({"op":"muteMidi","id":33,"t":2,"on":true})");

@@ -4,6 +4,7 @@
 #include "deskLcd.h"
 #include "deskLearn.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <string>
@@ -148,6 +149,7 @@ namespace deskCore
 		// the page applies an edit: as the model's command through onPageMessage, so the machine, the page and undo agree.
 		// A model lists its targets (learnGlobalSpecs, the id is the index), says where each stands now and which command
 		// moves it; this folds a run of events into one command per target. Nothing while the machine takes no input.
+		// A target that is an action (LearnAction: play, a mute, a pattern) runs once a press, after the values.
 		void applyLearnGlobals(const std::vector<LearnGlobalEvent>& _events)
 		{
 			const auto& specs = learnGlobalSpecs();
@@ -163,6 +165,9 @@ namespace deskCore
 				message.set("g", static_cast<double>(m_learnGestures.at(m_nowMs())));
 				onPageMessage(message);
 			}
+			for(const auto& e : _events)
+				if(e.id < specs.size() && specs[e.id].action != LearnAction::None && m_learnPresses.press(e))
+					runLearnAction(specs[e.id]);
 		}
 
 	protected:
@@ -175,6 +180,11 @@ namespace deskCore
 		virtual std::optional<int> learnGlobalValue(int /*_id*/, const Value& /*_state*/) const { return std::nullopt; }
 		// The command that sets target _id to _value, as the page would send it (without its gesture)
 		virtual Value learnGlobalMessage(int /*_id*/, int /*_value*/, const Value& /*_state*/) const { return Value(); }
+		// What the actions of the learn targets need of a model: whether the sequencer plays, the command RECORD is now, and
+		// the command that turns a track's mute round.
+		virtual bool learnPlaying() const { return false; }
+		virtual Value learnRecordMessage() const { return Value(); }
+		virtual Value learnMuteMessage(int /*_track*/, const Value& /*_state*/) const { return Value(); }
 		// The number _state[_a][_b] (e.g. pattern.current), -1 when it is not there
 		static int stateInt(const Value& _state, const char* _a, const char* _b)
 		{
@@ -196,6 +206,48 @@ namespace deskCore
 		double now() const { return m_nowMs(); }
 
 	private:
+		// One press: the command the page's own key sends (a question it raises is the page's to show). The state is read
+		// for each press, so two mutes in one step both count.
+		void runLearnAction(const LearnGlobalSpec& _spec)
+		{
+			const Value state = m_machine->state(m_core.view());
+			Value m = Value::object();
+			switch(_spec.action)
+			{
+			case LearnAction::None: return;
+			case LearnAction::Play: m.set("op", "play"); break;
+			case LearnAction::Stop: m.set("op", "stop"); break;
+			case LearnAction::PlayStop: m.set("op", learnPlaying() ? "stop" : "play"); break;
+			case LearnAction::Record: m = learnRecordMessage(); break;
+			case LearnAction::Mute: m = learnMuteMessage(_spec.arg, state); break;
+			case LearnAction::Select:
+				m.set("type", "selectTrack");
+				m.set("t", _spec.arg);
+				publish(m);
+				m_core.flush();
+				return;
+			case LearnAction::PatternPrevious:
+			case LearnAction::PatternNext:
+			case LearnAction::Pattern:
+			{
+				// the next one counts from the pattern that waits for the end of the one that plays
+				const int current = stateInt(state, "pattern", "current");
+				const int waiting = std::max(stateInt(state, "pattern", "queued"), stateInt(state, "desk", "queued"));
+				if(current < 0)
+					return;
+				const int at = waiting >= 0 ? waiting : current;
+				const int p = _spec.action == LearnAction::Pattern ? at / 16 * 16 + _spec.arg : at + (_spec.action == LearnAction::PatternNext ? 1 : -1);
+				if(p < 0 || p > 127)
+					return;
+				m.set("op", "select");
+				m.set("p", p);
+				break;
+			}
+			}
+			if(m.isObject())
+				onPageMessage(m);
+		}
+
 		void onReady(const Value& _message)
 		{
 			m_core.pageReady();
@@ -216,5 +268,6 @@ namespace deskCore
 		Core<Model> m_core;
 		std::unique_ptr<Adapter> m_machine;
 		LearnGestures m_learnGestures;
+		LearnPresses m_learnPresses;
 	};
 }

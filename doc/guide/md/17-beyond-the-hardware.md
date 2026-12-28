@@ -250,7 +250,19 @@ The machine has no such function. A knob or fader on a MIDI controller can move 
 5. The second value completes it. A message names the CC, its channel and the target. The Control page opens the row of that CC with the new mapping.
 6. Press [ESC] to leave LEARN.
 
-A button is learned the same way: press it and release it. It sends its highest value when pressed and its lowest when released. **Inv** turns that round. Notes are not learned. The notes that play each track are set in "MAP EDITOR" in chapter 10.
+A button is learned the same way: press it and release it. It sends its highest value when pressed and its lowest when released. **Inv** turns that round. A value takes no note. The notes that play each track are set in "MAP EDITOR" in chapter 10.
+
+### Press the editor's keys from a pad
+
+A pad, a button or a key of your controller can press a key of the editor.
+
+1. Click **LEARN**.
+2. Click the key on the page: play, record, the arrows beside the pattern's name, or the **M** of a track.
+3. Press the pad once. A message names the note or the CC, its channel and the key.
+
+Play starts and stops. A mute goes on with one press and off with the next. On the Control page the list **Global values** holds more of them: **PLAY** and **STOP** apart, **PATTERN 1** to **PATTERN 16** of the bank that plays, and **T1 SELECT** to **T16 SELECT**, which show that track on the page.
+
+A pad that presses a key of the editor no longer plays the machine with that note. To play the tracks from pads, use "MAP EDITOR" in chapter 10: the machine then times the notes itself. **Inv** makes a button act on its release. A note has no **Inv**.
 
 ### Values that belong to no track
 

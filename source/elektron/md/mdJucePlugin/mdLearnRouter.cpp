@@ -48,7 +48,9 @@ namespace mdJucePlugin
 			target.invert = m.invert ? 1 : 0;
 			target.mapping = static_cast<uint8_t>(n);
 			const size_t channel = m.ch == deskCore::g_learnAnyChannel ? LearnTable::AnyChannel : m.ch;
-			if(table.add(channel, m.cc, target) && _byMapping)
+			if(m.note && !global)
+				continue;
+			if(table.add(channel, m.cc, target, m.note) && _byMapping)
 				(*_byMapping)[n] = param;
 		}
 		return table;
@@ -63,10 +65,11 @@ namespace mdJucePlugin
 		m_published.write(_table);
 	}
 
-	void LearnRouter::setLearning(const bool _on) noexcept
+	void LearnRouter::setLearning(const bool _on, const bool _notes) noexcept
 	{
 		if(_on)
 			m_captureRead.store(m_captureWrite.load(std::memory_order_acquire), std::memory_order_release);
+		m_learningNotes.store(_on && _notes, std::memory_order_relaxed);
 		m_learning.store(_on, std::memory_order_release);
 	}
 
@@ -146,12 +149,26 @@ namespace mdJucePlugin
 
 	bool LearnRouter::translate(const uint8_t _status, const uint8_t _data1, const uint8_t _data2) noexcept
 	{
-		if((_status & 0xf0) != 0xb0 || _data1 > 127)
+		const bool note = (_status & 0xf0) == 0x90 && _data2 > 0;
+		if((!note && (_status & 0xf0) != 0xb0) || _data1 > 127)
 			return false;
 		if(!onAudioThread())
 		{
 			m_notOnAudioThread.fetch_add(1, std::memory_order_relaxed);
 			return false;
+		}
+
+		const auto channel = static_cast<size_t>(_status & 0x0f);
+		if(note)
+		{
+			if(m_learning.load(std::memory_order_acquire) && m_learningNotes.load(std::memory_order_relaxed))
+			{
+				capture(_status, _data1, _data2);
+				return true;
+			}
+			const bool onChannel = runChain(m_table.noteHead[channel][_data1], _data2, true);
+			const bool anyChannel = runChain(m_table.noteHead[LearnTable::AnyChannel][_data1], _data2, true);
+			return onChannel || anyChannel;
 		}
 
 		if(_data1 < 120 && m_learning.load(std::memory_order_acquire))
@@ -160,7 +177,6 @@ namespace mdJucePlugin
 			return true;
 		}
 
-		const auto channel = static_cast<size_t>(_status & 0x0f);
 		const bool onChannel = runChain(m_table.head[channel][_data1], _data2);
 		const bool anyChannel = runChain(m_table.head[LearnTable::AnyChannel][_data1], _data2);
 		// B-205: a knob row moved by a CC: the host parameter Knob N follows (the session step tells the host)
@@ -192,7 +208,7 @@ namespace mdJucePlugin
 		return runChain(m_table.head[LearnTable::AnyChannel][cc], static_cast<uint8_t>(_value & 0x7f));
 	}
 
-	bool LearnRouter::runChain(uint8_t _head, const uint8_t _value) noexcept
+	bool LearnRouter::runChain(uint8_t _head, const uint8_t _value, const bool _note) noexcept
 	{
 		if(_head == LearnTable::None)
 			return false;
@@ -203,7 +219,7 @@ namespace mdJucePlugin
 			found = true;
 			const auto& target = m_table.targets[_head];
 			if(target.global >= 0)
-				queueGlobal(target, _value);
+				queueGlobal(target, _value, _note);
 			else if(target.param && m_apply(*target.param, target, _value))
 			{
 				m_applied.fetch_add(1, std::memory_order_relaxed);
@@ -215,7 +231,7 @@ namespace mdJucePlugin
 		return found;
 	}
 
-	void LearnRouter::queueGlobal(const LearnTarget& _target, const uint8_t _value) noexcept
+	void LearnRouter::queueGlobal(const LearnTarget& _target, const uint8_t _value, const bool _note) noexcept
 	{
 		const auto write = m_globalWrite.load(std::memory_order_relaxed);
 		const auto read = m_globalRead.load(std::memory_order_acquire);
@@ -225,7 +241,8 @@ namespace mdJucePlugin
 			return;
 		}
 		const auto record = static_cast<uint32_t>(_target.global & 0xffff) | static_cast<uint32_t>(_target.mode & 0xf) << 16
-			| static_cast<uint32_t>(_target.invert ? 1 : 0) << 20 | static_cast<uint32_t>(_value & 0x7f) << 21;
+			| static_cast<uint32_t>(_target.invert ? 1 : 0) << 20 | static_cast<uint32_t>(_value & 0x7f) << 21
+			| static_cast<uint32_t>(_note ? 1 : 0) << 28;
 		m_globalRing[write & (GlobalCapacity - 1)].store(record, std::memory_order_relaxed);
 		m_globalWrite.store(write + 1, std::memory_order_release);
 		m_globalQueued.fetch_add(1, std::memory_order_relaxed);

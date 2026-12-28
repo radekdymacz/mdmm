@@ -8,7 +8,7 @@ function toggleLearn() {
 	if (!S.ctl.learn && paused) { toast(paused); return; }	/* the HW MIDI engine: the host's MIDI in is the machine's own out */
 	if (!S.ctl.learn && Docs.learn && Docs.learn.mappings.length >= learnMax()) { toast(`The project holds ${learnMax()} mappings at most. Remove one to learn another.`); return; }
 	S.ctl.learn = !S.ctl.learn; S.ctl.learnT = null; document.body.classList.toggle("learn", S.ctl.learn); renderTop(); syncControls();
-	if (S.ctl.learn) toast("LEARN: click a value, then turn a knob on your MIDI controller."); else cmd("learnCancel");
+	if (S.ctl.learn) toast("LEARN: click a value and turn a knob on your MIDI controller, or click a key and press a pad."); else cmd("learnCancel");
 }
 /* The CONTROL key (Setup, right of LEARN): opens the Control page; again, or any workspace tab, leaves it (back to the tab it came from). */
 function toggleControlPage() {
@@ -43,11 +43,20 @@ function globalIdOf(el) {
 	if (el.id === "bpm") return 32;
 	return el.dataset.l2 === "swing" ? 33 : el.dataset.l2 === "accAmt" ? 34 : -1;
 }
+/* the page's keys that LEARN takes (limits.globals with action: true, by name): a button or a pad of the controller presses them.
+   A track's number is no such key: LEARN needs it to reach another track's values, so SELECT is on the Add row alone */
+const LEARN_KEYS = { play: "PLAY / STOP", rec: "RECORD", patPrev: "PREVIOUS PATTERN", patNext: "NEXT PATTERN" };
+const LEARN_KEY_SEL = Object.keys(LEARN_KEYS).map(k => "#" + k).join() + ",[data-mute]";
+const learnKeyId = el => globalByName(el.dataset.mute != null ? `T${+el.dataset.mute + 1} MUTE` : LEARN_KEYS[el.id]);
+const isAction = x => x.g != null && !!learnGlobals().find(q => q.g === x.g)?.action;
+/* what the controller sends: "CC 21" or "Note C3" */
+const sourceWords = m => m.note ? "Note " + NOTE(m.cc) : "CC " + m.cc;
+const learnHint = x => isAction(x) ? "Now press a button or a pad on your controller." : "Now turn a knob on your controller.";
 const globalMaps = g => ((Docs.learn && Docs.learn.mappings) || []).filter(m => m.g === g);
 /* the Add row's list of global values, one group per card (the master effects, the tempo, a track's LFO ...) */
-function globalOptions() {
+function globalOptions(actionsOnly) {
 	const groups = [], at = {};
-	learnGlobals().forEach(x => { if (!(x.group in at)) { at[x.group] = []; groups.push(x.group); } at[x.group].push(`<option value="${x.g}">${x.name}</option>`); });
+	learnGlobals().filter(x => !actionsOnly || x.action).forEach(x => { if (!(x.group in at)) { at[x.group] = []; groups.push(x.group); } at[x.group].push(`<option value="${x.g}">${x.name}</option>`); });
 	return groups.map(g => at[g].length > 1 && groups.length > 1 ? `<optgroup label="${g}">${at[g].join("")}</optgroup>` : at[g].join("")).join("");
 }
 /* what a mapping or the learning target drives, in words: "T3 DEC" or "RHYTHM ECHO TIME" */
@@ -69,7 +78,7 @@ function overridesText(m) {
 	const rest = ov.length - shown;
 	return `Overrides the machine's CC ${m.cc} on ${text.join("; ")}${rest > 0 ? `; +${rest} more` : ""}`;
 }
-function progressText(l) { return `Turn a knob on your controller both ways (${l.got} of ${l.need})`; }
+function progressText(l) { return isAction(l) ? "Press a button or a pad on your controller" : `Turn a knob on your controller both ways (${l.got} of ${l.need})`; }
 /* the learn document came (mdDeskRender.js): what the person is told once. A learn that finished names the CC, its channel,
    the target and what it overrides; a project load that left items out says how many (the list is on the Control page) */
 function onLearnDoc(prev, next) {
@@ -79,8 +88,8 @@ function onLearnDoc(prev, next) {
 	const was = prev && prev.mappings ? prev.mappings.length : 0;
 	if (prev && prev.learning && next.mappings.length > was) {
 		const m = next.mappings[next.mappings.length - 1], ov = overridesText(m);
-		S.ctl.sel = m.ch + ":" + m.cc; S.ctl.selT = null;	/* the Control page shows the new mapping's row */
-		toast(`CC ${m.cc} on ${m.ch === 255 ? "any channel" : "channel " + (m.ch + 1)} now moves ${targetWords(m)}.${ov ? " " + ov + "." : ""}`);
+		S.ctl.sel = rowId(m); S.ctl.selT = null;	/* the Control page shows the new mapping's row */
+		toast(`${sourceWords(m)} on ${m.ch === 255 ? "any channel" : "channel " + (m.ch + 1)} now ${isAction(m) ? "presses" : "moves"} ${targetWords(m)}.${ov ? " " + ov + "." : ""}`);
 	}
 	if (next.paused && S.ctl.learn) { S.ctl.learn = false; S.ctl.learnT = null; document.body.classList.remove("learn"); renderTop(); toast(next.paused); }	/* the engine changed under LEARN */
 	const lk = $("#learnkey"); if (lk) lk.title = next.learning ? progressText(next.learning) : "Learn a controller knob (L)";
@@ -134,23 +143,26 @@ function setKnobCc(k, to) {
 	S.ctl.knobs = pending;
 	cmd("knobs", { ccs }, undefined, undefined, () => { if (S.ctl.knobs === pending) S.ctl.knobs = null; });
 }
+/* a row of the matrix: "ch:cc", or "ch:n36" for a note */
+const rowId = m => m.ch + ":" + (m.note ? "n" : "") + m.cc;
+function rowSource(id) { const [ch, n] = id.split(":"), note = n[0] === "n"; return { ch: +ch, cc: +(note ? n.slice(1) : n), note }; }
 function ccRows(maps) {
 	const rows = knobCcs().map((cc, k) => ({ id: "255:" + cc, ch: 255, cc, label: "Knob " + (k + 1), knob: k }));
-	for (const m of maps) { const id = m.ch + ":" + m.cc; if (!rows.some(r => r.id === id)) rows.push({ id, ch: m.ch, cc: m.cc, label: m.ch === 255 ? "CC " + m.cc : "CC " + m.cc + " ch " + (m.ch + 1), knob: -1 }); }
+	for (const m of maps) { const id = rowId(m); if (!rows.some(r => r.id === id)) rows.push({ id, ch: m.ch, cc: m.cc, note: !!m.note, label: sourceWords(m) + (m.ch === 255 ? "" : " ch " + (m.ch + 1)), knob: -1 }); }
 	return rows;
 }
 function renderControl() {
 	const L = Docs.learn || { mappings: [], learning: null }, maps = L.mappings, rows = ccRows(maps);
 	const C = S.ctl;
 	if (C.sel == null || (C.sel.startsWith("app:") && !Mods.source(C.sel.slice(4))) || (!C.sel.startsWith("app:") && !rows.some(r => r.id === C.sel))) C.sel = rows[0].id;
-	const mapsOf = id => maps.filter(m => m.ch + ":" + m.cc === id);
+	const mapsOf = id => maps.filter(m => rowId(m) === id);
 	const max = learnMax(), paused = learnPaused(), left = L.left || [];
 	const status = `<div class="lstat">
   <span class="note ${maps.length >= max ? "hot" : ""}" id="lcount" title="The most mappings one project holds">${maps.length} of ${max} mappings</span>
   ${paused ? `<span class="note paused" id="lpaused" role="status">${paused}</span>` : ""}
   ${left.length ? `<div class="note leftout" id="lleft"><b>Left out when the project loaded (${left.length}):</b>${left.map(x => `<span>${x}</span>`).join("")}</div>` : ""}</div>`;
 	const mx = `<div class="mx"><span></span>${V.tracks.map((t, i) => `<span class="mxh" title="${t.name}"><b>${i + 1}</b><small>${t.m}</small></span>`).join("")}<span class="mxh" title="Values that belong to no track: the master effects, the tempo, the pattern's swing and accent"><b>FX</b><small>GLOBAL</small></span>
-  ${rows.map(src => { const ms = mapsOf(src.id); return `<button class="srch ${src.id === C.sel ? "sel" : ""} k-cc" data-src="${src.id}" style="--f:0%" title="${ms.length ? ms.length + " target" + (ms.length > 1 ? "s" : "") : "Not mapped: does nothing yet"}"><span class="sk">CC ${src.cc}</span><b>${src.label}</b><span class="sv mono">${ms.length ? ms.length : "–"}</span></button>
+  ${rows.map(src => { const ms = mapsOf(src.id); return `<button class="srch ${src.id === C.sel ? "sel" : ""} k-cc" data-src="${src.id}" style="--f:0%" title="${ms.length ? ms.length + " target" + (ms.length > 1 ? "s" : "") : "Not mapped: does nothing yet"}"><span class="sk">${src.note ? "NOTE" : "CC"} ${src.cc}</span><b>${src.label}</b><span class="sv mono">${ms.length ? ms.length : "–"}</span></button>
    ${[...V.tracks.map((t, i) => i), "g"].map(i => { const ls = ms.filter(m => inColumn(m, i)), nm = l => l.g != null ? globalName(l.g) : learnName(i, l.i, l.name), label = i === "g" ? "global values" : "track " + (i + 1); return `<button class="mxc ${ls.length ? "on" : ""} ${src.id === C.sel && C.selT === i ? "sel" : ""}" data-mxsrc="${src.id}" data-mxt="${i}" title="${ls.map(nm).join(", ") || "Map " + src.label + " to " + label}">${ls.slice(0, 2).map(l => `<i>${nm(l)}</i>`).join("")}${ls.length > 2 ? `<i>+${ls.length - 2}</i>` : ""}</button>`; }).join("")}`; }).join("")}
   ${Mods.doc.sources.map(modRow).join("")}</div>`;
 	const app = C.sel.startsWith("app:") ? Mods.source(C.sel.slice(4)) : null;
@@ -158,16 +170,16 @@ function renderControl() {
 	if (app) insp = modInspector(app);
 	else {
 		const row = rows.find(r => r.id === C.sel), selMaps = mapsOf(C.sel).filter(m => inColumn(m, C.selT));
-		const addG = C.addG || C.selT === "g", t = C.selT != null && C.selT !== "g" ? C.selT : C.addT;
-		insp = `<section class="card"><header><h3>${row.label} · CC ${row.cc}</h3><span>${row.ch === 255 ? "any channel" : "channel " + (row.ch + 1)} · from your MIDI controller · saved with the project</span></header>
+		const addG = C.addG || C.selT === "g" || row.note, t = C.selT != null && C.selT !== "g" ? C.selT : C.addT;
+		insp = `<section class="card"><header><h3>${row.label} · ${row.note ? "note" : "CC"} ${row.cc}</h3><span>${row.ch === 255 ? "any channel" : "channel " + (row.ch + 1)} · from your MIDI controller · saved with the project</span></header>
   ${row.knob >= 0 ? `<div class="irow"><span class="ilab">CC</span><span class="stepper"><button data-knobcc="-1" aria-label="Lower CC number">−</button><b class="mono">${row.cc}</b><button data-knobcc="1" aria-label="Higher CC number">+</button></span><span class="note">the CC your controller's knob ${row.knob + 1} sends; its targets follow</span></div>` : ""}
-  <div class="note" id="linfo">${L.learning ? `Learning <b>${L.learning.g != null ? "" : "track "}${L.learning.g != null ? globalName(L.learning.g) : (L.learning.t + 1) + " " + learnName(L.learning.t, L.learning.i, L.learning.name)}</b>. ${progressText(L.learning)}.` : "Pick a target below, or press LEARN, click any value and turn a knob. The mapping moves the value through the plug-in's parameters, like host automation."}</div>
+  <div class="note" id="linfo">${L.learning ? `Learning <b>${L.learning.g != null ? "" : "track "}${L.learning.g != null ? globalName(L.learning.g) : (L.learning.t + 1) + " " + learnName(L.learning.t, L.learning.i, L.learning.name)}</b>. ${progressText(L.learning)}.` : "Pick a target below, or press LEARN, click any value and turn a knob, or click a key of the page (play, record, a mute) and press a button or a pad. The mapping moves the value through the plug-in's parameters, like host automation."}</div>
   <div class="lhead"><span class="cap">Targets</span>${C.selT != null ? `<button class="ptog on" data-selt="all"><i class="led"></i>Track ${C.selT + 1} only</button>` : `<span class="note">${selMaps.length} target${selMaps.length === 1 ? "" : "s"}</span>`}</div>
-  <div class="lnks">${selMaps.map(l => `<div class="lnk"><span class="lcdchip" title="${l.g != null ? "Global value" : V.tracks[l.t].name}">${targetWords(l)}</span><span class="note">${l.mode}</span><span></span>
-   <button class="ptog ${l.invert ? "on" : ""}" data-linv="${l.index}"><i class="led"></i>Inv</button><button class="iconkey" data-ldel="${l.index}" aria-label="Remove mapping" title="Remove">×</button>
+  <div class="lnks">${selMaps.map(l => `<div class="lnk"><span class="lcdchip" title="${l.g != null ? "Global value" : V.tracks[l.t].name}">${targetWords(l)}</span><span class="note">${isAction(l) ? "press" : l.mode}</span><span></span>
+   ${l.note ? "<span></span>" : `<button class="ptog ${l.invert ? "on" : ""}" data-linv="${l.index}"><i class="led"></i>Inv</button>`}<button class="iconkey" data-ldel="${l.index}" aria-label="Remove mapping" title="Remove">×</button>
    ${overridesText(l) ? `<span class="note ovr" data-ovr="${l.index}">${overridesText(l)}</span>` : ""}</div>`).join("") || `<div class="note">Not mapped: this row does nothing yet.</div>`}</div>
-  <div class="irow addrow"><span class="ilab">Add</span><select id="ct">${V.tracks.map((x, i) => `<option value="${i}" ${!addG && i === t ? "selected" : ""}>Track ${i + 1} · ${x.m}</option>`).join("")}<option value="g" ${addG ? "selected" : ""}>Global values (FX, tempo, pattern)</option></select>
-   <select id="cp">${addG ? globalOptions() : slots(V.tracks[t].m, Cat).map((p, i) => p ? `<option value="${i}">${p}</option>` : "").join("") + `<option value="24">LEVEL</option>`}</select><button class="cream" id="caddl" ${maps.length >= max ? "disabled" : ""} title="${maps.length >= max ? "The project holds " + max + " mappings at most. Remove one first." : ""}">Add target</button></div>
+  <div class="irow addrow"><span class="ilab">Add</span><select id="ct">${row.note ? "" : V.tracks.map((x, i) => `<option value="${i}" ${!addG && i === t ? "selected" : ""}>Track ${i + 1} · ${x.m}</option>`).join("")}<option value="g" ${addG ? "selected" : ""}>Global values (FX, tempo, pattern, keys)</option></select>
+   <select id="cp">${addG ? globalOptions(row.note) : slots(V.tracks[t].m, Cat).map((p, i) => p ? `<option value="${i}">${p}</option>` : "").join("") + `<option value="24">LEVEL</option>`}</select><button class="cream" id="caddl" ${maps.length >= max ? "disabled" : ""} title="${maps.length >= max ? "The project holds " + max + " mappings at most. Remove one first." : ""}">Add target</button></div>
   <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="random">+ Random</button></div></section>`;
 	}
 	$("#main").innerHTML = `<div class="ctlui"><section class="card"><header><h3>Mapping matrix</h3><span>rows = controller knobs, learned CCs and app modulators · columns = tracks</span></header>${status}${mx}</section>${insp}</div>`;
@@ -185,7 +197,7 @@ document.addEventListener("pointerdown", e => {
 		e.stopPropagation(); e.preventDefault();
 		const g = globalIdOf(gel), lim = Docs.learn && Docs.learn.limits;
 		if (g < 0 || (lim && !learnGlobals().some(q => q.g === g))) { toast("This value cannot be learned."); return; }
-		S.ctl.learnT = { g }; syncControls(); cmd("learnStart", { g }); toast(`Target: ${globalName(g)}. Now turn a knob on your controller.`);
+		S.ctl.learnT = { g }; syncControls(); cmd("learnStart", { g }); toast(`Target: ${globalName(g)}. ${learnHint({ g })}`);
 		return;
 	}
 	const el = e.target.closest(".pc[data-g],.fader[data-g]");
@@ -201,6 +213,17 @@ document.addEventListener("pointerdown", e => {
 	}
 }, true);
 
+/* LEARN is on: a click on a key of the page picks it as the target, it does nothing else (at the window, so before the key's own handlers) */
+const learnKeyAt = e => S.ctl.learn && !e.target.closest?.("#dlg") ? e.target.closest?.(LEARN_KEY_SEL) : null;
+window.addEventListener("pointerdown", e => { if (e.button === 0 && learnKeyAt(e)) e.stopImmediatePropagation(); }, true);
+window.addEventListener("click", e => {
+	const el = learnKeyAt(e); if (!el) return;
+	e.stopImmediatePropagation(); e.preventDefault();
+	const g = learnKeyId(el);
+	if (g < 0) { toast("This key cannot be learned."); return; }
+	S.ctl.learnT = { g }; syncControls(); cmd("learnStart", { g }); toast(`Target: ${globalName(g)}. ${learnHint({ g })}`);
+}, true);
+
 /* LEARN is on: a click on a choice of the page (a shape, UPDTE, the LFO target) picks the learn target, it does not change the value */
 document.addEventListener("click", e => { if (S.ctl.learn && e.target.closest?.("[data-lgf]")) { e.stopPropagation(); e.preventDefault(); } }, true);
 
@@ -210,7 +233,7 @@ function clickControl(e) {
 	const C = S.ctl;
 	const shh = e.target.closest(".srch.k-cc"); if (shh) { C.sel = shh.dataset.src; C.selT = null; render(); return true; }
 	const mc = e.target.closest(".mxc[data-mxsrc]"); if (mc) { C.sel = mc.dataset.mxsrc; C.addG = mc.dataset.mxt === "g"; C.selT = C.addG ? "g" : (C.addT = +mc.dataset.mxt); render(); return true; }
-	if (e.target.closest("#caddl")) { const [ch, cc] = C.sel.split(":").map(Number); cmd("learnAdd", Object.assign({ cc }, $("#ct").value === "g" ? { g: +$("#cp").value } : { t: +$("#ct").value, i: +$("#cp").value }, ch === 255 ? {} : { ch })); return true; }	/* no ch: any channel */
+	if (e.target.closest("#caddl")) { const { ch, cc, note } = rowSource(C.sel); cmd("learnAdd", Object.assign({ cc }, note ? { note: true } : {}, $("#ct").value === "g" ? { g: +$("#cp").value } : { t: +$("#ct").value, i: +$("#cp").value }, ch === 255 ? {} : { ch })); return true; }	/* no ch: any channel */
 	const kc = e.target.closest("[data-knobcc]"); if (kc) {
 		const [, cc] = C.sel.split(":").map(Number), ccs = knobCcs(), k = ccs.indexOf(cc), to = clamp(cc + +kc.dataset.knobcc, 0, 127);
 		if (k < 0 || ccs.includes(to)) { toast("Another knob row already uses CC " + to + "."); return true; }

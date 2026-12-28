@@ -106,7 +106,8 @@ namespace mdDesk
 
 		// MIDI Learn's global targets (B-169), by id (append-only: a saved project names them): the four master effects
 		// (RHYTHM ECHO 0-7, GATE BOX 8-15, MASTER EQ 16-23, DYNAMIX 24-31, in the page's knob order), the tempo (32) and
-		// the playing pattern's SWING (33) and ACCENT amount (34). Applied by deskCore::Desk::applyLearnGlobals.
+		// the playing pattern's SWING (33) and ACCENT amount (34), the tracks' LFO pages (35-114), and the
+		// actions a button or a pad presses (115 on, deskCore::addLearnActions). Applied by deskCore::Desk::applyLearnGlobals.
 		static const std::vector<deskCore::LearnGlobalSpec>& learnGlobals();
 
 		bool isBusy() const { return machine().busy(); }
@@ -123,6 +124,9 @@ namespace mdDesk
 		const std::vector<deskCore::LearnGlobalSpec>& learnGlobalSpecs() const override { return learnGlobals(); }
 		std::optional<int> learnGlobalValue(int _id, const Value& _state) const override;
 		Value learnGlobalMessage(int _id, int _value, const Value& _state) const override;
+		bool learnPlaying() const override;
+		Value learnRecordMessage() const override;
+		Value learnMuteMessage(int _track, const Value& _state) const override;
 
 	private:
 		static const std::map<std::string, void (Desk::*)(const Value&)>& setups();

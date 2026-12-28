@@ -381,6 +381,8 @@
 		const L = learn && learn.limits, [pg, i] = lt.pid.split("."), p = PAGES.indexOf(pg);
 		return !!L && lt.t < L.tracks && L.params.some(q => q.pg === p && q.i === +i);
 	}
+	/* a key of the page (play, a mute): the plug-in says which globals are pressed */
+	const isKey = lt => lt.g != null && !!learn?.limits?.globals?.find(q => q.g === lt.g)?.action;
 	const learnRef = lt => { if (lt.g != null) return { g: lt.g }; const [pg, i] = lt.pid.split("."); return { t: lt.t, pg: PAGES.indexOf(pg), i: +i }; };
 	const notLearnable = "The plug-in's MIDI learn cannot map this value (MIDI page values are NRPN on the machine).";
 	let leftLogged = "";
@@ -592,7 +594,7 @@
 		learning(on) { if (!on) send({ op: "learnCancel" }); },
 		learnTarget(lt) {
 			if (!learnable(lt)) { V().toast(notLearnable); V().clearLearnTarget(); return; }
-			send(Object.assign({ op: "learnStart" }, learnRef(lt)), { onResult: r => r.ok ? V().toast("Turn a knob on your controller both ways, or press 1-8 for a knob row.") : (V().clearLearnTarget(), V().toast(r.errors[0])) });
+			send(Object.assign({ op: "learnStart" }, learnRef(lt)), { onResult: r => r.ok ? V().toast(isKey(lt) ? "Press a button or a pad on your controller, or 1-8 for a knob row." : "Turn a knob on your controller both ways, or press 1-8 for a knob row.") : (V().clearLearnTarget(), V().toast(r.errors[0])) });
 		},
 		/* the knob row pressed (1-8) for the value clicked: the row's CC, on any channel; the mapping comes back in the learn document */
 		learnBind(lt, cc) {
@@ -601,7 +603,7 @@
 			send(Object.assign({ op: "learnAdd", cc }, learnRef(lt)), { onResult: r => { if (!r.ok) V().toast(r.errors[0]); } });
 		},
 		/* the CC rows' Add target (a: cc, ch (255: any), t, pg, i), Inv and x: the plug-in's mappings */
-		learnAdd(a) { send(Object.assign({ op: "learnAdd", cc: a.cc }, a.g != null ? { g: a.g } : { t: a.t, pg: a.pg, i: a.i }, a.ch === 255 ? {} : { ch: a.ch }), { onResult: r => { if (!r.ok) V().toast(r.errors[0]); } }); },
+		learnAdd(a) { send(Object.assign({ op: "learnAdd", cc: a.cc }, a.note ? { note: true } : {}, a.g != null ? { g: a.g } : { t: a.t, pg: a.pg, i: a.i }, a.ch === 255 ? {} : { ch: a.ch }), { onResult: r => { if (!r.ok) V().toast(r.errors[0]); } }); },
 		learnInvert(index) { send({ op: "learnInvert", index }, { onResult: r => { if (!r.ok) V().toast(r.errors[0]); } }); },
 		learnRemove(index) { send({ op: "learnRemove", index }, { onResult: r => { if (!r.ok) V().toast(r.errors[0]); } }); },
 		/* B-205: a knob row dragged on the page: the plug-in's host parameter Knob k+1 follows */
@@ -761,6 +763,8 @@
 		/* 0.6: a note from a MIDI keyboard (the plug-in's midiIn): the Machinedrum's LEARN reads it; the Monomachine's
 		   page shows the notes held instead (midiHeld: a state, so a lost note off cannot leave a key lit) */
 		else if (m.type === "midiIn") followPlayed(m);
+		/* a pad mapped to a track's SELECT (MIDI Learn) */
+		else if (m.type === "selectTrack") V().selectTrack(m.t);
 		else if (m.type === "follow") { follow = !!m.on; V().setFollow(follow); }
 		/* I-070: AUTO RECEIVE as the plug-in keeps it, and a dump from the DAW's MIDI that went to the machine (or did not) */
 		else if (m.type === "autoReceive") { autoReceive = !!m.on; V().setAutoReceive(autoReceive, machine?.capabilities?.engine === "hw"); }

@@ -105,6 +105,9 @@ namespace mmDesk
 		const std::vector<deskCore::LearnGlobalSpec>& learnGlobalSpecs() const override { return learnGlobals(); }
 		std::optional<int> learnGlobalValue(int _id, const Value& _state) const override;
 		Value learnGlobalMessage(int _id, int _value, const Value& _state) const override;
+		bool learnPlaying() const override;
+		Value learnRecordMessage() const override;
+		Value learnMuteMessage(int _track, const Value& _state) const override;
 
 	private:
 		void onSetup(const Value& _message) override;
@@ -135,6 +138,7 @@ namespace mmDesk
 	// member needs the wrapper.
 	// The learn model: 6 synth tracks, 8 pages (the 7 DATA pages and the level), 8 values a page.
 	// plus the global targets (B-169): the tempo, the master tune, the multi envelope, the pattern's swing (Desk::learnGlobals)
-	constexpr int g_mmLearnGlobals = 591;	// mmDeskTest checks it against Desk::learnGlobals()
+	// and the actions a button or a pad presses (591 on, deskCore::addLearnActions)
+	constexpr int g_mmLearnGlobals = 591 + deskCore::learnActionCount(12);	// mmDeskTest checks it against Desk::learnGlobals()
 	constexpr deskCore::SetupSpec g_mmSetupSpec{"mm-desk/setup", g_mmModLimits, 12, false, true, {6, 8, 8, g_mmLearnGlobals}};
 }

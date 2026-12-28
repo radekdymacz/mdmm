@@ -7,9 +7,11 @@
 // moves the mapped parameters and says whether the event was consumed. No lock, no allocation, no callback: learning
 // is pulled by the message thread from a bounded single-producer, single-consumer ring.
 //
-// Only CCs (status 0xB0 to 0xBF) are consumed: a mapped (channel, CC) never reaches the firmware; while learning, every
+// CCs (status 0xB0 to 0xBF) are consumed: a mapped (channel, CC) never reaches the firmware; while learning, every
 // CC but the channel mode messages (120 to 127: all notes off and the like, which hosts send on stop) is captured and
-// consumed. Everything else (notes, clock, transport, SysEx) goes on to the machine, also while learning.
+// consumed. A note on is consumed when it presses an action (LearnTable::noteHead), or is captured while an action is
+// learned; its note off always goes on, so no note the machine holds can hang. Everything else (other notes, clock,
+// transport, SysEx) goes on to the machine, also while learning.
 
 #include "mdLearnTable.h"
 
@@ -77,10 +79,11 @@ namespace mdJucePlugin
 
 		void publish(const LearnTable& _table) noexcept;
 		// Switching on also empties the ring (what is left from an earlier learn is not this learn's)
-		void setLearning(bool _on) noexcept;
+		// _notes: the target is an action, so notes are captured too
+		void setLearning(bool _on, bool _notes = false) noexcept;
 		bool learning() const noexcept { return m_learning.load(std::memory_order_acquire); }
 
-		// F(uint8_t status, uint8_t cc, uint8_t value) for every captured CC, oldest first
+		// F(uint8_t status, uint8_t cc, uint8_t value) for every captured CC (or note on), oldest first
 		template<typename F> void drainCaptured(F&& _f)
 		{
 			auto read = m_captureRead.load(std::memory_order_relaxed);
@@ -108,6 +111,7 @@ namespace mdJucePlugin
 				e.mode = static_cast<uint8_t>((r >> 16) & 0xf);
 				e.invert = ((r >> 20) & 1) != 0;
 				e.value = static_cast<uint8_t>((r >> 21) & 0x7f);
+				e.note = ((r >> 28) & 1) != 0;
 				_f(e);
 				++read;
 			}
@@ -165,8 +169,8 @@ namespace mdJucePlugin
 	private:
 		bool onAudioThread() const noexcept;
 		void capture(uint8_t _status, uint8_t _cc, uint8_t _value) noexcept;
-		void queueGlobal(const LearnTarget& _target, uint8_t _value) noexcept;
-		bool runChain(uint8_t _head, uint8_t _value) noexcept;
+		void queueGlobal(const LearnTarget& _target, uint8_t _value, bool _note) noexcept;
+		bool runChain(uint8_t _head, uint8_t _value, bool _note = false) noexcept;
 
 		const Apply m_apply;
 
@@ -185,6 +189,7 @@ namespace mdJucePlugin
 		std::atomic<bool> m_haveAudioThread{false};
 
 		std::atomic<bool> m_learning{false};
+		std::atomic<bool> m_learningNotes{false};
 		std::array<std::atomic<uint32_t>, CaptureCapacity> m_capture{};
 		std::atomic<uint32_t> m_captureWrite{0};		// audio thread
 		std::atomic<uint32_t> m_captureRead{0};			// message thread

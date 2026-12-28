@@ -28,7 +28,7 @@ namespace mdJucePlugin
 
 	// The page's MIDI learn commands (P6: one implementation for both editors), on the setup's mappings and the realtime
 	// LearnRouter (doc/midilearn/DESIGN-learn-0.8.md, decision C, slice L2). Message thread only.
-	//   learnStart {t, [pg,] i} or {g}, learnAdd {cc, t, [pg,] i, [ch]} or {cc, g, [ch]}, learnCancel, learnRemove {index},
+	//   learnStart {t, [pg,] i} or {g}, learnAdd {cc, t, [pg,] i, [ch]} or {cc, g, [ch], [note]}, learnCancel, learnRemove {index},
 	//   learnInvert {index}; g is a global target's id (B-169)
 	// The mappings are the desk's (DeskSetup::mappings, saved with the project); this class edits them with the pure
 	// functions of deskLearn.h through the host's accessors, derives the audio thread's table from them and publishes it
@@ -38,7 +38,8 @@ namespace mdJucePlugin
 	// The published document: {"type":"learn","doc":{"enabled", "mappings":[{index,t,[pg],i,name,cc,ch,mode,invert,
 	// overrides:[{ch,t,[pg],i}]}], "learning":{name,t,[pg],i,got,need}|null, "limits":{tracks,params:[{[pg,]i,name}],globals:[{g,name,group,min,max}],max},
 	// a mapping or the learning target of a global is {g, name} without t, pg and i,
-	// "left":[...]}}; the limits are exactly the learnable targets.
+	// "left":[...]}}; the limits are exactly the learnable targets. A global that is an action (a button of the page) says
+	// action: true, and its mapping may say note: true (cc is the note's number).
 	class MidiLearnCommands
 	{
 	public:
@@ -139,6 +140,7 @@ namespace mdJucePlugin
 		std::string parameterOf(const Ref& _t) const;
 		Value limits() const;
 		Value targetJson(const Ref& _at) const;
+		bool isAction(const Ref& _at) const;
 		void reply(const Value& _message, bool _ok, const std::string& _note) const;
 		Ref targetOf(const Value& _message) const;
 		void edit(std::vector<deskCore::LearnMapping> _list);

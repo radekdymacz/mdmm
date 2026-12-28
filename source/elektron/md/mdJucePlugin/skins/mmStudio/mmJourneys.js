@@ -4718,6 +4718,24 @@ const MmJourneys = (() => {
 			],
 			tidy: learnTidy
 		},
+		/* the page's keys: a click in LEARN picks them and does nothing else; a pad's note presses them (selectTrack: a track's SELECT) */
+		keys: {
+			name: "mm-control-learn-keys", proves: [],
+			steps: [
+				{ say: "LEARN on: clicking play, record, the pattern arrows and T3's M sends learnStart for each and changes nothing", act: async (u, c) => {
+					const G = ["PLAY / STOP", "RECORD", "PREVIOUS PATTERN", "NEXT PATTERN", "T3 MUTE", "M2 SELECT"].map((name, k) => ({ g: 100 + k, name, group: "KEYS", min: 0, max: 127, action: true }));
+					window.mmKeysDoc = (maps, o = {}) => lDoc(maps, Object.assign({ limits: Object.assign(lLimits(), { globals: G }) }, o));
+					u.click(tab("seq")); await sleep(300); await learnOn(u, [], { limits: Object.assign(lLimits(), { globals: G }) }); u.click("#learnkey"); await sleep(150); learnSent.length = 0; c.was = [S().playing, S().pat, S().tracks[2].mute].join();
+					for (const q of ["#play", "#rec", "#patPrev", "#patNext", '[data-mute="2"]']) { u.click(q); await sleep(60); } },
+					screen: c => ok(learnSent.filter(m => m.op === "learnStart").map(m => m.g).join() === "100,101,102,103,104" && S().learnT?.g === 104 && $1('[data-mute="2"]').classList.contains("learnt") && [S().playing, S().pat, S().tracks[2].mute].join() === c.was, JSON.stringify(learnSent) + ", was " + c.was) },
+				{ say: "a pad pressed: the toast names the note, the key is marked, Control has the note's row without INV", act: async (u, c) => { lSend(window.mmKeysDoc([], { learning: { g: 104, name: "T3 MUTE", got: 0, need: 1 } })); await sleep(100); lSend(window.mmKeysDoc([{ index: 0, g: 104, name: "T3 MUTE", cc: 36, note: true, ch: 9, mode: "absolute", invert: false, overrides: [] }])); await sleep(200); c.t1 = toastText(); c.marked = $1('[data-mute="2"]').classList.contains("mapped"); u.click(tab("control")); await sleep(300); u.click('#main .srch[data-src="x9:n36"]'); await sleep(200); },
+					screen: c => ok(/^Learned Note C-2 on channel 10: T3 MUTE/.test(c.t1) && c.marked && $1('#main [data-mdel="0"]') && !$1("#main .lnk [data-minv]") && $1("#lt").options.length === 1 && $1("#lp").options.length === 6, `toast "${c.t1}", marked ${c.marked}, tracks ${$1("#lt")?.options.length}, keys ${$1("#lp")?.options.length}`), within: 2000 },
+				{ say: "Add target on the note's row: learnAdd goes with the note, its channel and the key", act: async u => { learnSent.length = 0; $1("#lp").value = "100"; u.click("#laddl"); },
+					screen: () => { const c = lastLearn("learnAdd"); return ok(c && c.g === 100 && c.cc === 36 && c.ch === 9 && c.note === true, JSON.stringify(c)); } },
+				{ say: "a pad mapped to M2 SELECT: the page shows MIDI track 2", act: async u => { u.click("#learnkey"); u.click(tab("seq")); await sleep(200); window.gm.recv([{ type: "selectTrack", t: 7 }]); await sleep(300); }, screen: () => ok(S().sel === 7, "selected " + S().sel) }
+			],
+			tidy: learnTidy
+		},
 		/* B-169 part 2: LEARN on the pattern's and the tracks' transpose, the arpeggiator and ASSIGN: a click picks the target by the control's name and changes nothing */
 		globals2: {
 			name: "mm-control-learn-globals2", proves: [],

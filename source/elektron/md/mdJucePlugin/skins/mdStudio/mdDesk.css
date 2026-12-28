@@ -2447,6 +2447,10 @@ body.learn .pc[data-g="mfx"].learnt,body.learn .f.learnt,body.learn .l2.learnt{o
 body.learn [data-lgf]{outline:1px dashed var(--print2);outline-offset:2px;cursor:pointer}
 body.learn [data-lgf].mapped{outline:2px solid var(--led)}
 body.learn [data-lgf].learnt{outline:2px solid var(--cream);box-shadow:0 0 0 4px var(--led)}
+/* the page's keys LEARN takes (a button or a pad of the controller presses them) */
+body.learn #play,body.learn #rec,body.learn #patPrev,body.learn #patNext,body.learn [data-mute]{outline:1px dashed var(--print2);outline-offset:1px;cursor:pointer}
+body.learn #play.mapped,body.learn #rec.mapped,body.learn #patPrev.mapped,body.learn #patNext.mapped,body.learn [data-mute].mapped{outline:2px solid var(--led)}
+body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.learn #patNext.learnt,body.learn [data-mute].learnt{outline:2px solid var(--cream);box-shadow:0 0 0 4px var(--led)}
 .lgw{display:block;min-width:0}
 
 /* 0.9, the sample manager: the keys of a slot (Copy, Paste, Keep as ROM, Export, Undo) and the clipboard chip on one line that wraps */
