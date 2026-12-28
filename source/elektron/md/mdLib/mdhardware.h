@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "mdblocklink.h"
+#include "mmblocklink.h"
 #include "mddsp.h"
 #include "mdfrontpanel.h"
 #include "mdhostaudioqueue.h"
@@ -274,6 +275,8 @@ namespace md
 		void recordMdLinkPurge(size_t _purgedFrames, uint32_t _direction = 1) noexcept;
 		// True once the inter-DSP link runs as block transfers, see mdblocklink.h. Machine thread only.
 		bool isBlockLinkActive() const { return m_blockLink.active; }
+		// Bursts the Monomachine block link has carried, see mmblocklink.h
+		uint64_t getMmBlockLinkBursts() const { return m_mmBlockLink.bursts; }
 
 		// Mark the start of a Machinedrum DMA receive window. No-op for MM.
 		void mdLinkWindowFlushed();
@@ -605,6 +608,14 @@ namespace md
 		bool blockLinkProducerDma(dsp56k::TWord _addr, dsp56k::TWord& _value, bool _write);
 		void blockLinkDeliverHeld();
 		void blockLinkDeliverReverse();
+		// Monomachine block link: the same idea for the Monomachine's one-way burst link, see mmblocklink.h
+		MmBlockLink m_mmBlockLink;
+		void mmBlockLinkInstall();
+		void mmBlockLinkEngage();
+		void mmBlockLinkReport() const;
+		bool mmBlockLinkProducerDma(dsp56k::TWord _addr, dsp56k::TWord& _value, bool _write);
+		void mmBlockLinkSendDone();
+		void mmBlockLinkDeliver();
 		uint64_t m_mmBpSinceUcCycles[2] = {0,0};// MM backpressure: UC cycle+1 when a DSP's stall began (0 = none)
 		bool     m_mdLinkRoeEngaged = false;	// latched at the first DMA4 receive window
 		bool     m_mdLinkAwaitFresh = false;	// waits for DSP2's first word in a receive window

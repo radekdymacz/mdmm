@@ -15,6 +15,7 @@ set(SOURCES
 	mdflash.cpp mdflash.h
 	mdfrontpanel.cpp mdfrontpanel.h
 	mdblocklink.cpp mdblocklink.h
+	mmblocklink.cpp mmblocklink.h
 	mdhardware.cpp mdhardware.h
 	mdSpeedUpLevers.h
 	mdhostclock.h

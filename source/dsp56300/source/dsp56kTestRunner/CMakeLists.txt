@@ -21,6 +21,11 @@ target_link_libraries(dsp56kJitXyPairWriteTest PRIVATE dsp56kEmu)
 add_test(NAME dsp56300_jitXyPairWriteTest COMMAND dsp56kJitXyPairWriteTest)
 set_tests_properties(dsp56300_jitXyPairWriteTest PROPERTIES LABELS "UnitTest;dsp56300" TIMEOUT 60)
 
+add_executable(dsp56kDmaRequestBurstTests dmaRequestBurstTest.cpp)
+target_link_libraries(dsp56kDmaRequestBurstTests PRIVATE dsp56kEmu)
+add_test(NAME dsp56300_dmaRequestBurstTests COMMAND dsp56kDmaRequestBurstTests)
+set_tests_properties(dsp56300_dmaRequestBurstTests PROPERTIES LABELS "UnitTest;dsp56300")
+
 add_executable(dsp56kAccumulatorTests)
 
 target_sources(dsp56kAccumulatorTests PRIVATE accumulatorTests.cpp manualAccumulatorTests.cpp)

@@ -1,7 +1,9 @@
 #include "esaiclock.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <ios>
+#include <limits>
 
 #include "dsp.h"
 #include "dsp56kBase/logging.h"
@@ -16,6 +18,55 @@ namespace dsp56k
 	}
 
 	uint32_t EsxiClock::exec() noexcept
+	{
+		if(!m_cycleAlarmArmed)
+			return execPorts();
+
+		// DSP::resetHW starts the counter over: an alarm set against the count before belongs to the time before the
+		// reset. The RESET instruction (DSP::resetSW) resets the peripherals but not the counter and keeps the alarm
+		const auto counter = *m_dspInstructionCounter;
+		if(counter < m_cycleAlarmLastSeen)
+		{
+			m_cycleAlarmArmed = false;
+			return execPorts();
+		}
+		m_cycleAlarmLastSeen = counter;
+
+		if(counter >= m_cycleAlarm)
+		{
+			m_cycleAlarmArmed = false;
+			if(m_cycleAlarmCallback)
+				m_cycleAlarmCallback();
+		}
+
+		auto delay = execPorts();
+
+		// still armed, or armed again by the callback: the alarm is one more deadline of this clock
+		if(m_cycleAlarmArmed)
+		{
+			const auto now = *m_dspInstructionCounter;
+			const auto remaining = m_cycleAlarm > now ? m_cycleAlarm - now : 0;
+			if(remaining < m_nextCycleDeadline)
+			{
+				const auto cycles = static_cast<uint32_t>(std::min<uint64_t>(remaining, std::numeric_limits<uint32_t>::max()));
+				m_nextCycleDeadline = cycles;
+				delay = std::min(delay, cycles >> static_cast<uint32_t>(m_clockSource));
+			}
+		}
+		return delay;
+	}
+
+	void EsxiClock::setCycleAlarm(const uint64_t _clock)
+	{
+		m_cycleAlarm = _clock;
+		m_cycleAlarmArmed = true;
+		m_cycleAlarmLastSeen = m_dspInstructionCounter ? *m_dspInstructionCounter : 0;
+		// the pass that is scheduled now does not know about the alarm
+		if(m_periph.hasDSP())
+			m_periph.setDelayCycles(0);
+	}
+
+	uint32_t EsxiClock::execPorts() noexcept
 	{
 		auto scheduleDelay = [this](const uint32_t _delay)
 		{

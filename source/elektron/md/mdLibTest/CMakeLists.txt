@@ -332,8 +332,8 @@ set_property(TARGET mdDamagedFlashFirmwareTest PROPERTY FOLDER "Elektron")
 
 mdmm_scale_firmware_test_timeouts()
 
-# The block link against the serial path it replaces, with the ROM (mdLib/mdblocklink.h)
-foreach(blockLinkTest mdBlockLinkFirmwareTest)
+# The two block links against the serial paths they replace, with the ROMs (mdLib/mdblocklink.h, mmblocklink.h)
+foreach(blockLinkTest mdBlockLinkFirmwareTest mmBlockLinkFirmwareTest)
 	add_executable(${blockLinkTest} ${blockLinkTest}.cpp)
 	target_link_libraries(${blockLinkTest} PRIVATE mdLib)
 	# The tests reject NaN/Inf, which -Ofast and /fp:fast would let through.

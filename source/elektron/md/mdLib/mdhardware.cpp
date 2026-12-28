@@ -649,6 +649,7 @@ namespace md
 			}
 		}
 		blockLinkInstall();
+		mmBlockLinkInstall();
 
 		MD_TRANSPORT_RECORD(m_transportScorecard.link[0].currentRingDepth =
 			m_dspProducer.getPeriph().getEssi0().getAudioInputs().size();
@@ -685,6 +686,7 @@ namespace md
 
 	Hardware::~Hardware()
 	{
+		mmBlockLinkReport();
 		m_uc.setMidiTransmitTap({});
 	}
 
@@ -1731,7 +1733,12 @@ namespace md
 				+ static_cast<uint64_t>((subTarget - m_schedDspOriginFrame[idx]) * static_cast<double>(g_dsp1CyclesPerEsaiFrame));
 			if(targetCyc <= startCyc)
 				targetCyc = startCyc + 1;			// guarantee >=1 step of progress (float rounding)
-			const uint64_t stopCyc = std::min(targetCyc, startCyc + clampCycles);
+			uint64_t stopCyc = std::min(targetCyc, startCyc + clampCycles);
+			// Monomachine block link: a DSP with a host command to serve waits inside its long interrupt for the ColdFire's
+			// next word, and its peripherals do not run in there. The ColdFire does not run while this slice does, so the
+			// slice is kept to one link slot; a whole quantum made codec words late by up to 1.3 frames (mmblocklink.h).
+			if(m_mmBlockLink.active && d.hdi08().hostCommandBusy())
+				stopCyc = std::min(stopCyc, startCyc + MmBlockLink::SlotCycles);
 #if MD_TRANSPORT_DIAGNOSTICS
 			auto& score = m_transportScorecard.backgroundDsp[idx];
 			++score.calls;

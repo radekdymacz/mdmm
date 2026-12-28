@@ -89,10 +89,12 @@ affected. It acts only while the speed-ups are on.
 holds 8 codec frames back so that a late one is still in time, instead of a silent sample and a dropped one. It delays the
 output by 8 frames of 44.1 kHz (0.18 ms), which the plug-in reports to the host as latency.
 
-**The block link** (Machinedrum, on by default) hands the audio between the two DSPs over in blocks instead of clocking
+**The block link** (on by default) hands the audio between the two DSPs over in blocks instead of clocking
 their serial link word by word. Less host CPU; the audio is not bit-identical to the serial path's.
-`GEARMULATOR_MDMM_BLOCK_LINK=0` keeps the serial path, and so does `GEARMULATOR_MDMM_SPEEDUPS=0`.
-`mdBlockLinkFirmwareTest` compares both paths with the ROM.
+`GEARMULATOR_MDMM_BLOCK_LINK=0` keeps the serial path, and so does `GEARMULATOR_MDMM_SPEEDUPS=0`. The Monomachine has its
+own (`mdLib/mmblocklink.h`), switched off by `GEARMULATOR_MDMM_MM_BLOCK_LINK=0` or `GEARMULATOR_MDMM_SPEEDUPS=0`, with
+`GEARMULATOR_MDMM_MM_BLOCK_LINK_STATS=1` to print its counters at the end. `mdBlockLinkFirmwareTest` and
+`mmBlockLinkFirmwareTest` compare both paths with the ROMs.
 
 **The timed block sync** (Monomachine, off by default): `GEARMULATOR_MDMM_TIMED_SYNC=1` delivers DSP1's block-sync
 edge to DSP2 at the time DSP1 wrote it (joelanders' PR #98: notes on tracks 4 to 6 that occasionally never start). It

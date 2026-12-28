@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <vector>
 
 #include "types.h"
@@ -74,6 +75,21 @@ namespace dsp56k
 
 		TWord getRemainingInstructionsForFrameSync() const;
 
+		/*	A one-shot alarm on the clock's own counter (cycles when the clock source is cycles). The callback runs
+			inside the peripheral pass in which the counter has reached the alarm, before the ports are served, and
+			may set the next alarm. For an owner that carries a serial port's traffic itself and needs to act at the
+			time a transfer would have ended, without clocking the port slot by slot to get there.
+
+			The counter starting over (DSP::resetHW) clears
+			it; the RESET instruction (DSP::resetSW) does not. The callback runs inside exec(), which is noexcept: it
+			must not throw. The alarm is plain state: set it from the thread that runs this DSP, or while the DSP is
+			paused.
+		*/
+		void setCycleAlarmCallback(std::function<void()> _callback) { m_cycleAlarmCallback = std::move(_callback); }
+		void setCycleAlarm(uint64_t _clock);
+		void clearCycleAlarm() { m_cycleAlarmArmed = false; }
+		bool hasCycleAlarm() const { return m_cycleAlarmArmed && !(m_dspInstructionCounter && *m_dspInstructionCounter < m_cycleAlarmLastSeen); }
+
 		auto getDspInstructionCounter() const { return *m_dspInstructionCounter; }
 		auto getLastClock() const { return m_lastClock; }
 		auto getCyclesPerSample() const { return m_cyclesPerSample; }
@@ -83,6 +99,7 @@ namespace dsp56k
 		const auto& getPeripherals() const { return m_periph; }
 
 	private:
+		uint32_t execPorts() noexcept;
 		void setClockSource(const DSP* _dsp, ClockSource _clockSource);
 
 		void updateCyclesPerSample();
@@ -129,6 +146,11 @@ namespace dsp56k
 		bool m_hasFineEsais = false;
 		bool m_exactCycleDeadlineEnabled = false;
 		bool m_exactBaseTickDeadline = false;
+
+		bool m_cycleAlarmArmed = false;
+		uint64_t m_cycleAlarm = 0;
+		uint64_t m_cycleAlarmLastSeen = 0;		// the counter at the last pass while armed: a smaller one means it started over
+		std::function<void()> m_cycleAlarmCallback;
 	};
 
 	class EsaiClock : public EsxiClock
