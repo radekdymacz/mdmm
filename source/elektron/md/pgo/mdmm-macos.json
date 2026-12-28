@@ -4,11 +4,11 @@
  "profile": {
   "file": "mdmm-macos.proftext",
   "format": "llvm text (front-end instrumentation), sparse",
-  "sha256": "fdbf94e088a7fc9f85c6a242965c1a77a91b8817899979754657bc66d42fb149",
-  "functions": 4050
+  "sha256": "f5c1856680e3df3b66fb9b14f93dd1f785fde21c29de5b5877923a550833298b",
+  "functions": 4068
  },
  "trained": {
-  "commit": "5d172ecd50ce31467c0ec56d132408f7399a606b",
+  "commit": "e4d482ad89aaceb95bccea9fe441e9cc8930951e",
   "architecture": "arm64",
   "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
   "workload": [
@@ -25,9 +25,9 @@
   }
  },
  "sources": {
-  "source/elektron/md/mdLib": "864910882e361b224212c4a4ef1b1ebf66421c12",
+  "source/elektron/md/mdLib": "17f33910b5ad64d8c2a1d3543bbf5bb19a1bf111",
   "source/mc68k": "bbb286a19b567bca3d2cb79fd74cb12a6dc9a727",
-  "source/dsp56300/source/dsp56kEmu": "7fc5cea580ac5a42f3507abc341bb9ddb19b27bf",
+  "source/dsp56300/source/dsp56kEmu": "239101bc9bbfd2df726403978b01f2ff32e45f50",
   "source/dsp56300/source/dsp56kBase": "4f4ffd2a614d910a7da97fd0586a2fde0101a9d1"
  }
 }

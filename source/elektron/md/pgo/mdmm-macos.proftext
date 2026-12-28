@@ -76,9 +76,9 @@ _ZN2md10automation5sysex11MessageViewC2INSt3__19allocatorIhEEEERKNS4_6vectorIhT_
 
 _ZN2md10automation5sysex17isReadOnlyRequestENS_12MachineModelENS1_11MessageViewE
 # Func Hash:
-1767468559002133998
+2156302833807130266
 # Num Counters:
-16
+28
 # Counter Values:
 30
 10
@@ -90,12 +90,24 @@ _ZN2md10automation5sysex17isReadOnlyRequestENS_12MachineModelENS1_11MessageViewE
 3
 0
 0
+5
+0
+0
+0
 9
+4
 9
 4
 9
 9
-8
+2
+0
+0
+0
+0
+1
+0
+3
 
 _ZN2md11TimedHostRx4takeEyRj
 # Func Hash:
@@ -207,13 +219,23 @@ _ZN2md13PanelRowState7releaseERKNS_11PanelPacketE
 4
 4
 
+_ZN2md13isLikeMdOs163ENS_8FirmwareE
+# Func Hash:
+6354911
+# Num Counters:
+3
+# Counter Values:
+12
+6
+6
+
 _ZN2md13speedUpLeversEv
 # Func Hash:
 24
 # Num Counters:
 1
 # Counter Values:
-6
+18
 
 _ZN2md14HostAudioQueueILm2ELm65536EE4dropEm
 # Func Hash:
@@ -261,12 +283,11 @@ _ZN2md14HostAudioQueueILm6ELm32768EE6trimToEm
 
 _ZN2md14fingerprintRomERKNSt3__16vectorIhNS0_9allocatorIhEEEE
 # Func Hash:
-21592
+24
 # Num Counters:
-2
+1
 # Counter Values:
 6
-50331648
 
 _ZN2md15Microcontroller10paySimOwedEv
 # Func Hash:
@@ -1033,6 +1054,29 @@ _ZN2md15transportPolicyENS_12MachineModelE
 191818424
 141620851
 
+_ZN2md16identifyFirmwareERKNSt3__16vectorIhNS0_9allocatorIhEEEE
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+6
+
+_ZN2md16identifyFirmwareERKNSt3__16vectorIhNS0_9allocatorIhEEEEy
+# Func Hash:
+17272119909221860924
+# Num Counters:
+8
+# Counter Values:
+12
+0
+6
+6
+0
+0
+0
+0
+
 _ZN2md17TurboMidiTransfer11AccessGuardC2ERNSt3__111atomic_flagE
 # Func Hash:
 26
@@ -1207,8 +1251,8 @@ _ZN2md31speedUpLeversOffFromEnvironmentEv
 # Num Counters:
 4
 # Counter Values:
-6
-90
+18
+342
 0
 0
 
@@ -1331,6 +1375,15 @@ _ZN2md3Dsp18hdiTransferUCtoDSPEj
 # Counter Values:
 52084983
 
+_ZN2md3Dsp21setJitModeCheckOnExitEb
+# Func Hash:
+175973905
+# Num Counters:
+2
+# Counter Values:
+12
+12
+
 _ZN2md3Dsp22waitForHostCommandIdleEv
 # Func Hash:
 11766891390511646839
@@ -1384,11 +1437,11 @@ _ZN2md3Dsp9getPeriphEv
 # Num Counters:
 1
 # Counter Values:
-47916998
+47917010
 
 _ZN2md3DspC2ERNS_8HardwareERN5mc68k5Hdi08Ej
 # Func Hash:
-9009305303192355546
+12913631706543828905
 # Num Counters:
 11
 # Counter Values:
@@ -1868,7 +1921,16 @@ _ZN2md3bitENS_12SpeedUpLeverE
 # Num Counters:
 1
 # Counter Values:
-93
+135
+
+_ZN2md5fnv1aEPKhmy
+# Func Hash:
+1160280
+# Num Counters:
+2
+# Counter Values:
+12
+100663296
 
 _ZN2md7RomDataILj8388608EE4dataEv
 # Func Hash:
@@ -1898,6 +1960,15 @@ _ZN2md7initRomERKNSt3__16vectorIhNS0_9allocatorIhEEEERKNS0_12basic_stringIcNS0_1
 6
 6
 6
+
+_ZN2md7modelOfENS_8FirmwareE
+# Func Hash:
+99167
+# Num Counters:
+2
+# Counter Values:
+6
+3
 
 _ZN2md8Hardware11setSpeedUpsEb
 # Func Hash:
@@ -1942,9 +2013,9 @@ _ZN2md8Hardware12processAudioEjj
 
 _ZN2md8Hardware13applySpeedUpsEv
 # Func Hash:
-4127419527696732162
+2494139527452071313
 # Num Counters:
-8
+9
 # Counter Values:
 6
 3
@@ -1953,6 +2024,7 @@ _ZN2md8Hardware13applySpeedUpsEv
 6
 6
 6
+12
 12
 
 _ZN2md8Hardware14deliverUcInputEv
@@ -2062,13 +2134,11 @@ _ZN2md8Hardware15schedCatchUpDspEj
 
 _ZN2md8Hardware16blockLinkInstallEv
 # Func Hash:
-2986918371056078701
+4008785209796113
 # Num Counters:
-8
+6
 # Counter Values:
 6
-3
-3
 6
 3
 0
@@ -2096,9 +2166,9 @@ _ZN2md8Hardware16schedDspFramePosEj
 
 _ZN2md8Hardware17blockLinkMixerDmaEjRjb
 # Func Hash:
-3523847751550527625
+14285928385461113717
 # Num Counters:
-32
+31
 # Counter Values:
 16726919
 0
@@ -2109,7 +2179,6 @@ _ZN2md8Hardware17blockLinkMixerDmaEjRjb
 350612
 0
 175306
-11219584
 0
 6366
 350612
@@ -2263,13 +2332,11 @@ _ZN2md8Hardware18mmBlockLinkDeliverEv
 
 _ZN2md8Hardware18mmBlockLinkInstallEv
 # Func Hash:
-6632240422607146677
+256562275709167121
 # Num Counters:
-8
+6
 # Counter Values:
 6
-3
-3
 6
 3
 0
@@ -2413,19 +2480,18 @@ _ZN2md8Hardware19skipHostCommandWaitEjdy
 
 _ZN2md8Hardware20blockLinkDeliverHeldEv
 # Func Hash:
-4749112401
+18129
 # Num Counters:
-3
+2
 # Counter Values:
 2980181
 2804875
-89756000
 
 _ZN2md8Hardware20blockLinkProducerDmaEjRjb
 # Func Hash:
-16739242580199772264
+3398865910100545988
 # Num Counters:
-17
+16
 # Counter Values:
 12432529
 30
@@ -2435,7 +2501,6 @@ _ZN2md8Hardware20blockLinkProducerDmaEjRjb
 2546071
 0
 2804875
-89756000
 2804875
 175306
 175306
@@ -2571,12 +2636,11 @@ _ZN2md8Hardware23applyEssiCycleDeadlinesEv
 
 _ZN2md8Hardware23blockLinkDeliverReverseEv
 # Func Hash:
-18129
+0
 # Num Counters:
-2
+1
 # Counter Values:
 175306
-11219584
 
 _ZN2md8Hardware23serviceRamRecordingModeEv
 # Func Hash:
@@ -2608,9 +2672,9 @@ _ZN2md8Hardware24setHostAudioInputLatencyEj
 
 _ZN2md8Hardware26advanceFactoryFlashCaptureEv
 # Func Hash:
-6108085165378883368
+9923739746785605957
 # Num Counters:
-29
+31
 # Counter Values:
 146042
 113732
@@ -2636,6 +2700,8 @@ _ZN2md8Hardware26advanceFactoryFlashCaptureEv
 0
 0
 0
+0
+0
 3
 0
 0
@@ -2656,8 +2722,8 @@ _ZN2md8Hardware27registerExternalInteractionEv
 # Num Counters:
 2
 # Counter Values:
-410
-410
+406
+406
 
 _ZN2md8Hardware5runUCEy
 # Func Hash:
@@ -2709,10 +2775,10 @@ _ZN2md8Hardware8sendMidiERKN8synthLib10SMidiEventE
 5
 # Counter Values:
 234
-226
+222
 234
 30
-8
+12
 
 _ZN2md8Hardware9processUCEv
 # Func Hash:
@@ -2855,9 +2921,9 @@ _ZN2md8Hardware9schedStepEv
 
 _ZN2md8HardwareC2ERKNSt3__16vectorIhNS1_9allocatorIhEEEERKNS1_12basic_stringIcNS1_11char_traitsIcEENS3_IcEEEENS_12MachineModelES7_NS1_10shared_ptrINS_19FrontPanelPublisherEEES7_S7_RKNS_18FlashSectorOverlayES7_
 # Func Hash:
-2549217028480310178
+9180158035451780964
 # Num Counters:
-43
+41
 # Counter Values:
 6
 3
@@ -2894,8 +2960,6 @@ _ZN2md8HardwareC2ERKNSt3__16vectorIhNS1_9allocatorIhEEEERKNS1_12basic_stringIcNS
 6
 6
 6
-3
-3
 0
 0
 3
@@ -2913,23 +2977,13 @@ _ZN2md8HardwareD2Ev
 
 _ZN2md9RomLoader13isRomForModelERKNSt3__16vectorIhNS1_9allocatorIhEEEENS_12MachineModelE
 # Func Hash:
-46199222850648
+6350879
 # Num Counters:
 3
 # Counter Values:
 6
-0
-50331648
-
-_ZN2md9RomLoader16isSupportedImageEmyNS_12MachineModelE
-# Func Hash:
-189232017114003423
-# Num Counters:
-3
-# Counter Values:
 6
-0
-3
+6
 
 _ZN2md9memorymap10isPatchRamEj
 # Func Hash:
@@ -4007,7 +4061,7 @@ _ZN6asmjit9_abi_1_1016OperandSignature10fromOpTypeENS0_11OperandTypeE
 # Num Counters:
 1
 # Counter Values:
-594253
+595826
 
 _ZN6asmjit9_abi_1_1016OperandSignature12fromRegGroupENS0_8RegGroupE
 # Func Hash:
@@ -4023,7 +4077,7 @@ _ZN6asmjit9_abi_1_1016OperandSignature13fromPredicateEj
 # Num Counters:
 1
 # Counter Values:
-343012
+344585
 
 _ZN6asmjit9_abi_1_1016OperandSignature15fromMemBaseTypeENS0_7RegTypeE
 # Func Hash:
@@ -4177,6 +4231,14 @@ _ZN6asmjit9_abi_1_103ImmC2IPKyvEERKT_j
 # Counter Values:
 36
 
+_ZN6asmjit9_abi_1_103ImmC2IPvvEERKT_j
+# Func Hash:
+0
+# Num Counters:
+1
+# Counter Values:
+1573
+
 _ZN6asmjit9_abi_1_103ImmC2IivEERKT_j
 # Func Hash:
 0
@@ -4232,6 +4294,14 @@ _ZN6asmjit9_abi_1_103a6416EmitterExplicitTINS1_7BuilderEE1bERKNS0_5LabelE
 1
 # Counter Values:
 1322
+
+_ZN6asmjit9_abi_1_103a6416EmitterExplicitTINS1_7BuilderEE2brERKNS0_3arm2GpE
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+1573
 
 _ZN6asmjit9_abi_1_103a6416EmitterExplicitTINS1_7BuilderEE3addERKNS0_3arm2GpES8_RKNS0_3ImmE
 # Func Hash:
@@ -4399,7 +4469,7 @@ _ZN6asmjit9_abi_1_103a6416EmitterExplicitTINS1_7BuilderEE3movERKNS0_3arm2GpERKNS
 # Num Counters:
 1
 # Counter Values:
-69781
+71354
 
 _ZN6asmjit9_abi_1_103a6416EmitterExplicitTINS1_7BuilderEE3movERKNS0_3arm2GpES8_
 # Func Hash:
@@ -4407,7 +4477,7 @@ _ZN6asmjit9_abi_1_103a6416EmitterExplicitTINS1_7BuilderEE3movERKNS0_3arm2GpES8_
 # Num Counters:
 1
 # Counter Values:
-39500
+41073
 
 _ZN6asmjit9_abi_1_103a6416EmitterExplicitTINS1_7BuilderEE3mvnERKNS0_3arm2GpES8_
 # Func Hash:
@@ -4463,7 +4533,7 @@ _ZN6asmjit9_abi_1_103a6416EmitterExplicitTINS1_7BuilderEE3retERKNS0_3arm2GpE
 # Num Counters:
 1
 # Counter Values:
-7109
+5536
 
 _ZN6asmjit9_abi_1_103a6416EmitterExplicitTINS1_7BuilderEE3strERKNS0_3arm2GpERKNS5_3MemE
 # Func Hash:
@@ -4719,7 +4789,7 @@ _ZN6asmjit9_abi_1_103a6416EmitterExplicitTINS1_7BuilderEE8_emitterEv
 # Num Counters:
 1
 # Counter Values:
-602670
+605816
 
 _ZN6asmjit9_abi_1_103arm2GpC2ERKNS0_16OperandSignatureEj
 # Func Hash:
@@ -4727,7 +4797,7 @@ _ZN6asmjit9_abi_1_103arm2GpC2ERKNS0_16OperandSignatureEj
 # Num Counters:
 1
 # Counter Values:
-1798595
+1800168
 
 _ZN6asmjit9_abi_1_103arm2GpC2ERKS2_
 # Func Hash:
@@ -4775,7 +4845,7 @@ _ZN6asmjit9_abi_1_103arm3GpXC2Ej
 # Num Counters:
 1
 # Counter Values:
-1191118
+1192691
 
 _ZN6asmjit9_abi_1_103arm3GpXC2Ev
 # Func Hash:
@@ -4863,7 +4933,7 @@ _ZN6asmjit9_abi_1_103arm3RegC2ERKNS0_16OperandSignatureEj
 # Num Counters:
 1
 # Counter Values:
-3808765
+3810338
 
 _ZN6asmjit9_abi_1_103arm3RegC2ERKS2_
 # Func Hash:
@@ -5031,7 +5101,7 @@ _ZN6asmjit9_abi_1_107BaseRegC2ERKNS0_16OperandSignatureEj
 # Num Counters:
 1
 # Counter Values:
-4265540
+4267113
 
 _ZN6asmjit9_abi_1_107BaseRegC2ERKS1_
 # Func Hash:
@@ -5047,7 +5117,7 @@ _ZN6asmjit9_abi_1_107OperandC2ENS0_7Globals5Init_ERKNS0_16OperandSignatureEjjj
 # Num Counters:
 1
 # Counter Values:
-4859203
+4862349
 
 _ZN6asmjit9_abi_1_107Section6bufferEv
 # Func Hash:
@@ -5134,15 +5204,18 @@ _ZN6dsp56k10DSPRegTempaSEOS0_
 
 _ZN6dsp56k10DmaChannel12execRequestsEjPKj
 # Func Hash:
-3906195671267542745
+9943105810736347896
 # Num Counters:
-6
+9
 # Counter Values:
 861846
 0
-75840528
-75840528
-75840528
+4309203
+4309203
+4309203
+2154624
+4309203
+1077294
 861801
 
 _ZN6dsp56k10DmaChannel12execTransferEv
@@ -5151,10 +5224,10 @@ _ZN6dsp56k10DmaChannel12execTransferEv
 # Num Counters:
 43
 # Counter Values:
-250194215
+139672211
 0
-250194215
-250194215
+139672211
+139672211
 11219755
 11219755
 33659265
@@ -5165,28 +5238,28 @@ _ZN6dsp56k10DmaChannel12execTransferEv
 33659265
 22439510
 0
-67969553
-180184423
-67969553
-67969553
-65541248
-10342368
-10342368
-10342368
-10342368
-10126902
-112214870
-112214870
-112214870
-160662539
-48447669
+47721107
+106507105
+47721107
+47721107
+45292802
+215466
+215466
+215466
+215466
+0
+58785998
+58785998
+58785998
+80515883
+21729885
 0
 0
 995447
 0
 0
-48447669
-48447669
+21729885
+21729885
 0
 0
 0
@@ -5201,9 +5274,9 @@ _ZN6dsp56k10DmaChannel14convertMemAreaEj
 # Num Counters:
 6
 # Counter Values:
-511473210
+299047227
 0
-441500410
+229074427
 69972800
 0
 0
@@ -5220,9 +5293,9 @@ _ZN6dsp56k10DmaChannel14finishTransferEv
 
 _ZN6dsp56k10DmaChannel15previewRequestsEjPKj
 # Func Hash:
-12010135699383345213
+3593912354069473336
 # Num Counters:
-9
+11
 # Counter Values:
 430827
 0
@@ -5230,8 +5303,10 @@ _ZN6dsp56k10DmaChannel15previewRequestsEjPKj
 430827
 430827
 430827
-37913136
+2154162
 0
+1077081
+2154162
 430827
 
 _ZN6dsp56k10DmaChannel16triggerByRequestEv
@@ -5250,8 +5325,8 @@ _ZN6dsp56k10DmaChannel17dualModeIncrementERjj
 # Num Counters:
 3
 # Counter Values:
-160662539
-156864285
+80515883
+76717629
 2369970
 
 _ZN6dsp56k10DmaChannel17movesBlockPerCallENS0_14AddressGenModeES1_
@@ -5260,8 +5335,8 @@ _ZN6dsp56k10DmaChannel17movesBlockPerCallENS0_14AddressGenModeES1_
 # Num Counters:
 3
 # Counter Values:
-241131556
-10557834
+130609552
+430932
 0
 
 _ZN6dsp56k10DmaChannel4execEv
@@ -5327,6 +5402,43 @@ _ZN6dsp56k10DmaChannel6setDSREj
 # Counter Values:
 4019307
 0
+
+_ZN6dsp56k10DmaChannel7execRunEjPKj
+# Func Hash:
+14989054189761307847
+# Num Counters:
+30
+# Counter Values:
+6463365
+0
+6463365
+6463365
+6463365
+6463365
+4308705
+4308705
+2154660
+2154660
+0
+6463365
+6463365
+4308705
+1292568
+4308705
+2154660
+0
+0
+0
+0
+4308705
+3231660
+3231705
+3231705
+3231705
+3231705
+0
+2154375
+73677318
 
 _ZN6dsp56k10DmaChannelC2ERNS_3DmaERNS_12IPeripheralsEj
 # Func Hash:
@@ -5520,7 +5632,7 @@ _ZN6dsp56k10JitEmitter3retEv
 # Num Counters:
 1
 # Counter Values:
-7109
+5536
 
 _ZN6dsp56k10JitEmitter3salERKN6asmjit9_abi_1_103arm2GpERKNS2_3ImmE
 # Func Hash:
@@ -6932,7 +7044,7 @@ _ZN6dsp56k12JitBlockInfo7addFlagENS0_5FlagsE
 # Num Counters:
 1
 # Counter Values:
-20813
+22386
 
 _ZN6dsp56k12JitScopedReg7acquireEv
 # Func Hash:
@@ -11306,13 +11418,13 @@ _ZN6dsp56k16Peripherals563035writeEjj
 # Num Counters:
 89
 # Counter Values:
-116157018
+79312332
 4112340
 17281914
 4112340
 17713008
 17281914
-91782159
+54937473
 17713008
 186
 0
@@ -11321,7 +11433,7 @@ _ZN6dsp56k16Peripherals563035writeEjj
 2516888
 0
 0
-37922016
+1077330
 0
 0
 0
@@ -11402,7 +11514,7 @@ _ZN6dsp56k16Peripherals563036getDMAEv
 # Num Counters:
 1
 # Counter Values:
-85936552
+85936564
 
 _ZN6dsp56k16Peripherals563036setDSPEPNS_3DSPE
 # Func Hash:
@@ -12639,6 +12751,14 @@ _ZN6dsp56k19JitProfilingSupport15isBeingProfiledEv
 # Counter Values:
 12
 
+_ZN6dsp56k19funcCheckModeChangeEPNS_7DspRegsEj
+# Func Hash:
+0
+# Num Counters:
+1
+# Counter Values:
+114046867
+
 _ZN6dsp56k20callDSPMemReadPeriphEPNS_3DSPEjjNS_11InstructionE
 # Func Hash:
 24
@@ -12790,14 +12910,6 @@ _ZN6dsp56k22SpscSemaphoreWithCountC2Ei
 1
 # Counter Values:
 204
-
-_ZN6dsp56k22funcRunCheckModeChangeEPNS_7DspRegsEj
-# Func Hash:
-0
-# Num Counters:
-1
-# Counter Values:
-114046867
 
 _ZN6dsp56k22getPermutationFromPackINS_10FunctorAbsELNS_11InstructionE0EJLj264EEEENS_11PermutationIXT0_EEEv
 # Func Hash:
@@ -16677,7 +16789,7 @@ _ZN6dsp56k3BitC2Ej
 # Num Counters:
 1
 # Counter Values:
-267884586
+163825947
 
 _ZN6dsp56k3DSP10execPeriphINS_16Peripherals56303ENS_14PeripheralsNopEEEvv
 # Func Hash:
@@ -17036,7 +17148,7 @@ _ZN6dsp56k3DSP4regsEv
 # Num Counters:
 1
 # Counter Values:
-122791432
+8744565
 
 _ZN6dsp56k3DSP5setPCERKNS_7RegTypeIiLj24EEE
 # Func Hash:
@@ -17073,7 +17185,7 @@ _ZN6dsp56k3DSP6getJitEv
 # Num Counters:
 1
 # Counter Values:
-1572960
+1572972
 
 _ZN6dsp56k3DSP6memoryEv
 # Func Hash:
@@ -17081,7 +17193,7 @@ _ZN6dsp56k3DSP6memoryEv
 # Num Counters:
 1
 # Counter Values:
-120042712
+86429731
 
 _ZN6dsp56k3DSP6sr_setENS_6SRMaskE
 # Func Hash:
@@ -17115,7 +17227,7 @@ _ZN6dsp56k3DSP8memWriteENS_8EMemAreaEjj
 # Num Counters:
 1
 # Counter Values:
-180184423
+106507105
 
 _ZN6dsp56k3DSP8sr_clearENS_6SRMaskE
 # Func Hash:
@@ -17131,9 +17243,9 @@ _ZN6dsp56k3DSP9getPeriphENS_8EMemAreaE
 # Num Counters:
 5
 # Counter Values:
-176117769
+139273083
 0
-176117769
+139273083
 0
 0
 
@@ -17143,7 +17255,7 @@ _ZN6dsp56k3DSP9getPeriphEm
 # Num Counters:
 1
 # Counter Values:
-494886836
+458042150
 
 _ZN6dsp56k3DSP9op_PflushEj
 # Func Hash:
@@ -17161,6 +17273,14 @@ _ZN6dsp56k3DSPC2ERNS_6MemoryEPNS_12IPeripheralsES4_
 # Counter Values:
 12
 0
+
+_ZN6dsp56k3Dma11setMoveRunsEb
+# Func Hash:
+0
+# Num Counters:
+1
+# Counter Values:
+12
 
 _ZN6dsp56k3Dma12execRequestsEjjPKj
 # Func Hash:
@@ -17317,14 +17437,16 @@ _ZN6dsp56k3Jit13getTrampolineEv
 
 _ZN6dsp56k3Jit13updateRunFuncERKNS_13JitCacheEntryE
 # Func Hash:
-2302925422406622817
+9434645395501240144
 # Num Counters:
-6
+8
 # Counter Values:
 177630
 51
 0
+0
 1573
+0
 0
 0
 
@@ -17401,14 +17523,6 @@ _ZN6dsp56k3Jit17runCheckPMemWriteEj
 # Counter Values:
 8303755
 
-_ZN6dsp56k3Jit18runCheckModeChangeEj
-# Func Hash:
-0
-# Num Counters:
-1
-# Counter Values:
-114046867
-
 _ZN6dsp56k3Jit21notifyProgramMemWriteEj
 # Func Hash:
 22481
@@ -17458,7 +17572,7 @@ _ZN6dsp56k3Jit3runEj
 # Num Counters:
 5
 # Counter Values:
-122350622
+8303755
 0
 0
 0
@@ -17733,8 +17847,8 @@ _ZN6dsp56k4Essi7writeTXEjj
 # Num Counters:
 2
 # Counter Values:
-92449320
-56097778
+55604634
+19253092
 
 _ZN6dsp56k4Essi8writeCRAEj
 # Func Hash:
@@ -21730,7 +21844,23 @@ _ZN6dsp56k6Memory3setENS_8EMemAreaEjj
 # Num Counters:
 1
 # Counter Values:
-102550254
+1574670
+
+_ZN6dsp56k6Memory6getRunENS_8EMemAreaEjj
+# Func Hash:
+10598241400637943106
+# Num Counters:
+9
+# Counter Values:
+9192067
+0
+9192067
+9192067
+9192067
+9192067
+0
+9192067
+9192067
 
 _ZN6dsp56k6Memory6setDSPEPNS_3DSPE
 # Func Hash:
@@ -21746,8 +21876,8 @@ _ZN6dsp56k6Memory8dspWriteERNS_8EMemAreaERjj
 # Num Counters:
 2
 # Counter Values:
-282734677
-282734677
+108081775
+108081775
 
 _ZN6dsp56k6MemoryC2ERKNS_16IMemoryValidatorEjjjPj
 # Func Hash:
@@ -23073,7 +23203,7 @@ _ZN6dsp56k7bittestIjEEbRKT_j
 # Num Counters:
 1
 # Counter Values:
-423701902
+352170577
 
 _ZN6dsp56k7bittestIjLj0EEET_RKS1_
 # Func Hash:
@@ -23197,7 +23327,7 @@ _ZN6dsp56k8BitfieldIjNS_4Essi12RegSSISRbitsELm8EE4maskES2_
 # Num Counters:
 1
 # Counter Values:
-350676101
+276986729
 
 _ZN6dsp56k8BitfieldIjNS_4Essi12RegSSISRbitsELm8EE5clearES2_
 # Func Hash:
@@ -23205,7 +23335,7 @@ _ZN6dsp56k8BitfieldIjNS_4Essi12RegSSISRbitsELm8EE5clearES2_
 # Num Counters:
 1
 # Counter Values:
-139472168
+65782796
 
 _ZN6dsp56k8BitfieldIjNS_4Essi12RegSSISRbitsELm8EE5clearES2_S2_
 # Func Hash:
@@ -23670,13 +23800,20 @@ _ZN6dsp56k8JitBlock4asm_Ev
 
 _ZN6dsp56k8JitBlock4emitERNS_19JitBlockRuntimeDataEPNS_13JitBlockChainEjRKNS_10PagedArrayINS_13JitCacheEntryELm1024EEERKNSt3__13setIjNSA_4lessIjEENSA_9allocatorIjEEEERKNSA_3mapIjjSD_NSE_INSA_4pairIKjjEEEEEESI_b
 # Func Hash:
-7657541205783091939
+5007663208571727951
 # Num Counters:
-114
+122
 # Counter Values:
 7073
 1985
 1985
+1573
+1573
+1573
+7073
+1573
+7073
+7073
 12
 6
 7073
@@ -23788,6 +23925,7 @@ _ZN6dsp56k8JitBlock4emitERNS_19JitBlockRuntimeDataEPNS_13JitBlockChainEjRKNS_10P
 0
 0
 0
+1573
 
 _ZN6dsp56k8JitBlock4regsEv
 # Func Hash:
@@ -24037,7 +24175,7 @@ _ZN6dsp56k8bitvalueIjEENS_3BitERKT_j
 # Num Counters:
 1
 # Counter Values:
-263850911
+159792272
 
 _ZN6dsp56k8getFuncsINS_10FunctorAbsELNS_11InstructionE0EJLNS_5FieldE8EEEENSt3__15arrayINS_11PermutationIXT0_EEEXcl16permutationCountIXT0_EEEEEEv
 # Func Hash:
@@ -25087,7 +25225,7 @@ _ZNK2md10automation5sysex11MessageViewixEm
 # Num Counters:
 1
 # Counter Values:
-210
+213
 
 _ZNK2md11TimedHostRx10readyCycleEv
 # Func Hash:
@@ -25561,7 +25699,7 @@ _ZNK2md7RomDataILj8388608EE4dataEv
 # Num Counters:
 1
 # Counter Values:
-12
+18
 
 _ZNK2md7RomDataILj8388608EE7isValidEv
 # Func Hash:
@@ -25586,7 +25724,7 @@ _ZNK2md8Hardware13isMonomachineEv
 # Num Counters:
 1
 # Counter Values:
-294895643
+294895625
 
 _ZNK2md8Hardware14speedUpLeverOnENS_12SpeedUpLeverE
 # Func Hash:
@@ -25594,9 +25732,9 @@ _ZNK2md8Hardware14speedUpLeverOnENS_12SpeedUpLeverE
 # Num Counters:
 3
 # Counter Values:
-93
-93
-93
+123
+123
+123
 
 _ZNK2md8Hardware14ucInputPendingEv
 # Func Hash:
@@ -25944,7 +26082,7 @@ _ZNK6asmjit9_abi_1_1016OperandSignatureorERKS1_
 # Num Counters:
 1
 # Counter Values:
-678494
+680067
 
 _ZNK6asmjit9_abi_1_103Imm5valueEv
 # Func Hash:
@@ -25968,7 +26106,7 @@ _ZNK6asmjit9_abi_1_103arm2Gp1xEv
 # Num Counters:
 1
 # Counter Values:
-1191118
+1192691
 
 _ZNK6asmjit9_abi_1_103arm3Reg5isGpWEv
 # Func Hash:
@@ -26169,7 +26307,7 @@ _ZNK6asmjit9_abi_1_108Operand_2idEv
 # Num Counters:
 1
 # Counter Values:
-1847034
+1848607
 
 _ZNK6asmjit9_abi_1_108Operand_5isImmEv
 # Func Hash:
@@ -26254,7 +26392,7 @@ _ZNK6dsp56k10DmaChannel14getSourceSpaceEv
 # Num Counters:
 1
 # Counter Values:
-255305724
+146938380
 
 _ZNK6dsp56k10DmaChannel14servesRequestsEv
 # Func Hash:
@@ -26282,7 +26420,7 @@ _ZNK6dsp56k10DmaChannel15getTransferModeEv
 # Num Counters:
 1
 # Counter Values:
-262122311
+158063672
 
 _ZNK6dsp56k10DmaChannel16getRequestSourceEv
 # Func Hash:
@@ -26298,9 +26436,20 @@ _ZNK6dsp56k10DmaChannel16isPeripheralAddrENS_8EMemAreaEj
 # Num Counters:
 3
 # Counter Values:
-507348938
-507348938
-176117053
+326377934
+326377934
+141427027
+
+_ZNK6dsp56k10DmaChannel16isPeripheralAddrENS_8EMemAreaEjj
+# Func Hash:
+13675983581947122810
+# Num Counters:
+4
+# Counter Values:
+3231705
+0
+0
+3231705
 
 _ZNK6dsp56k10DmaChannel16isRequestTriggerEv
 # Func Hash:
@@ -26308,7 +26457,7 @@ _ZNK6dsp56k10DmaChannel16isRequestTriggerEv
 # Num Counters:
 1
 # Counter Values:
-81481803
+57569820
 
 _ZNK6dsp56k10DmaChannel16wordsLeftInBlockEv
 # Func Hash:
@@ -26329,7 +26478,7 @@ _ZNK6dsp56k10DmaChannel19getDestinationSpaceEv
 # Num Counters:
 1
 # Counter Values:
-255736551
+151677912
 
 _ZNK6dsp56k10DmaChannel23getSourceAddressGenModeEv
 # Func Hash:
@@ -26337,7 +26486,7 @@ _ZNK6dsp56k10DmaChannel23getSourceAddressGenModeEv
 # Num Counters:
 1
 # Counter Values:
-244519838
+140461199
 
 _ZNK6dsp56k10DmaChannel24isDEClearedAfterTransferEv
 # Func Hash:
@@ -26353,7 +26502,7 @@ _ZNK6dsp56k10DmaChannel28getDestinationAddressGenModeEv
 # Num Counters:
 1
 # Counter Values:
-244519838
+140461199
 
 _ZNK6dsp56k10DmaChannel6getDAMEv
 # Func Hash:
@@ -26401,8 +26550,8 @@ _ZNK6dsp56k10DmaChannel7memReadENS_8EMemAreaEj
 # Num Counters:
 3
 # Counter Values:
-272633725
-75831648
+162111721
+2154330
 83667751
 
 _ZNK6dsp56k10DmaChannel8memWriteENS_8EMemAreaEjj
@@ -26411,8 +26560,8 @@ _ZNK6dsp56k10DmaChannel8memWriteENS_8EMemAreaEjj
 # Num Counters:
 3
 # Counter Values:
-272633725
-92449302
+162111721
+55604616
 0
 
 _ZNK6dsp56k10FunctorAbs3getILj0EEEMNS_3DSPEFvjEv
@@ -26799,9 +26948,9 @@ _ZNK6dsp56k10PagedArrayINS_13JitCacheEntryELm1024EEixEm
 # Num Counters:
 3
 # Counter Values:
-130950031
+16903164
 0
-128204833
+14157966
 
 _ZNK6dsp56k10RegScratch3getEv
 # Func Hash:
@@ -27402,7 +27551,7 @@ _ZNK6dsp56k12IPeripherals6getDSPEv
 # Num Counters:
 1
 # Counter Values:
-1019459290
+704048371
 
 _ZNK6dsp56k12IPeripherals6hasDSPEv
 # Func Hash:
@@ -27426,7 +27575,7 @@ _ZNK6dsp56k12JitBlockInfo7hasFlagENS0_5FlagsE
 # Num Counters:
 1
 # Counter Values:
-194351
+210070
 
 _ZNK6dsp56k12JitPollCycle6markerEj
 # Func Hash:
@@ -28018,7 +28167,7 @@ _ZNK6dsp56k13JitBlockChain14getBlockUnsafeEj
 # Num Counters:
 1
 # Counter Values:
-126437610
+12390743
 
 _ZNK6dsp56k13JitBlockChain4execEj
 # Func Hash:
@@ -28572,7 +28721,7 @@ _ZNK6dsp56k13JitTrampoline7execOneEPNS_7DspRegsEjPDoFvS2_jE
 # Num Counters:
 1
 # Counter Values:
-275941896
+161895029
 
 _ZNK6dsp56k14JitStackHelper11stackRegAddEy
 # Func Hash:
@@ -29140,7 +29289,7 @@ _ZNK6dsp56k19JitBlockRuntimeData7getFuncEv
 # Num Counters:
 1
 # Counter Values:
-122533701
+8488407
 
 _ZNK6dsp56k19JitBlockRuntimeData7getInfoEv
 # Func Hash:
@@ -29164,7 +29313,7 @@ _ZNK6dsp56k3BitcvbEv
 # Num Counters:
 1
 # Counter Values:
-263850911
+159792272
 
 _ZNK6dsp56k3BitntEv
 # Func Hash:
@@ -29180,8 +29329,8 @@ _ZNK6dsp56k3DSP12aarTranslateENS_8EMemAreaERj
 # Num Counters:
 8
 # Counter Values:
-180184423
-180184423
+106507105
+106507105
 0
 0
 0
@@ -29203,7 +29352,7 @@ _ZNK6dsp56k3DSP15sr_test_noCacheENS_6SRMaskE
 # Num Counters:
 1
 # Counter Values:
-507348938
+332841344
 
 _ZNK6dsp56k3DSP16getInterruptFuncEv
 # Func Hash:
@@ -29252,7 +29401,7 @@ _ZNK6dsp56k3DSP19isPeripheralAddressEj
 # Num Counters:
 2
 # Counter Values:
-507348938
+332841344
 0
 
 _ZNK6dsp56k3DSP20hasPendingInterruptsEv
@@ -29344,7 +29493,7 @@ _ZNK6dsp56k3DSP7sr_testENS_6SRMaskE
 # Num Counters:
 1
 # Counter Values:
-507348938
+332841344
 
 _ZNK6dsp56k3DSP7ssIndexEv
 # Func Hash:
@@ -29369,6 +29518,14 @@ _ZNK6dsp56k3Dma10hasTriggerENS_10DmaChannel13RequestSourceE
 1
 # Counter Values:
 72608832
+
+_ZNK6dsp56k3Dma11getMoveRunsEv
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+6463365
 
 _ZNK6dsp56k3Dma14servesRequestsEj
 # Func Hash:
@@ -29416,7 +29573,7 @@ _ZNK6dsp56k3Dma6getDOREj
 # Num Counters:
 1
 # Counter Values:
-194537273
+114390617
 
 _ZNK6dsp56k3Dma6getDSREj
 # Func Hash:
@@ -29500,7 +29657,7 @@ _ZNK6dsp56k3Jit9getConfigEv
 # Num Counters:
 1
 # Counter Values:
-200669
+200681
 
 _ZNK6dsp56k4Essi10dmaTriggerEj
 # Func Hash:
@@ -31373,7 +31530,7 @@ _ZNK6dsp56k6Memory13hasMmuSupportEv
 # Num Counters:
 1
 # Counter Values:
-534792793
+240703755
 
 _ZNK6dsp56k6Memory19memTranslateAddressERNS_8EMemAreaERKj
 # Func Hash:
@@ -31381,8 +31538,8 @@ _ZNK6dsp56k6Memory19memTranslateAddressERNS_8EMemAreaERKj
 # Num Counters:
 2
 # Counter Values:
-534769817
-534769817
+240680779
+240680779
 
 _ZNK6dsp56k6Memory23getBridgedMemoryAddressEv
 # Func Hash:
@@ -31398,7 +31555,7 @@ _ZNK6dsp56k6Memory3getENS_8EMemAreaEj
 # Num Counters:
 2
 # Counter Values:
-252032865
+114212595
 0
 
 _ZNK6dsp56k6Memory4sizeENS_8EMemAreaE
@@ -31407,7 +31564,7 @@ _ZNK6dsp56k6Memory4sizeENS_8EMemAreaE
 # Num Counters:
 1
 # Counter Values:
-788366147
+485085042
 
 _ZNK6dsp56k6Memory5sizePEv
 # Func Hash:
@@ -31572,7 +31729,7 @@ _ZNK6dsp56k8BitfieldIjNS_4Essi10RegCRBbitsELm24EEcvRKjEv
 # Num Counters:
 1
 # Counter Values:
-92449320
+55604634
 
 _ZNK6dsp56k8BitfieldIjNS_4Essi12RegSSISRbitsELm8EE4testES2_
 # Func Hash:
@@ -31999,7 +32156,7 @@ _ZZN2md31speedUpLeversOffFromEnvironmentEvENKUlPKcE_clES1_
 # Num Counters:
 3
 # Counter Values:
-96
+360
 0
 0
 
@@ -32485,6 +32642,16 @@ dma.cpp:_ZZN6dsp56k10DmaChannel12execTransferEvENK3$_1clERj
 87653
 5477
 
+dma.cpp:_ZZN6dsp56k10DmaChannel7execRunEjPKjENK3$_0clENS0_14AddressGenModeE
+# Func Hash:
+6354783
+# Num Counters:
+3
+# Counter Values:
+6463365
+1292568
+0
+
 dma.cpp:_ZZNK6dsp56k10DmaChannel14servesRequestsEvENK3$_0clENS0_14AddressGenModeE
 # Func Hash:
 6354911
@@ -32713,8 +32880,8 @@ jitblock.cpp:_ZN6asmjit9_abi_1_107SupportL12unpackU32At0IxEEjT_
 # Num Counters:
 2
 # Counter Values:
-27084
-27084
+28657
+28657
 
 jitblock.cpp:_ZN6asmjit9_abi_1_107SupportL12unpackU32At1IxEEjT_
 # Func Hash:
@@ -32722,8 +32889,16 @@ jitblock.cpp:_ZN6asmjit9_abi_1_107SupportL12unpackU32At1IxEEjT_
 # Num Counters:
 2
 # Counter Values:
-27084
+28657
 0
+
+jitblock.cpp:_ZN6asmjit9_abi_1_107SupportL13ptr_cast_implIPvPDoFvPN6dsp56k7DspRegsEjEEET_T0_
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+1573
 
 jitblock.cpp:_ZN6asmjit9_abi_1_107SupportL13ptr_cast_implIPvPFvPN6dsp56k3DSPEPKNS4_12JitPollCycleEEEET_T0_
 # Func Hash:
@@ -32740,6 +32915,14 @@ jitblock.cpp:_ZN6asmjit9_abi_1_107SupportL13ptr_cast_implIPvPFvPN6dsp56k3DSPEjjj
 1
 # Counter Values:
 45
+
+jitblock.cpp:_ZN6asmjit9_abi_1_10L11func_as_ptrIPDoFvPN6dsp56k7DspRegsEjEEEPvT_
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+1573
 
 jitblock.cpp:_ZN6asmjit9_abi_1_10L11func_as_ptrIPFvPN6dsp56k3DSPEPKNS2_12JitPollCycleEEEEPvT_
 # Func Hash:
@@ -32994,7 +33177,7 @@ jitblock.cpp:_ZN6dsp56kL3r64ERKN6asmjit9_abi_1_103arm2GpE
 # Num Counters:
 1
 # Counter Values:
-18757
+20330
 
 jitblock.cpp:_ZZN6dsp56k8JitBlock4emitERNS_19JitBlockRuntimeDataEPNS_13JitBlockChainEjRKNS_10PagedArrayINS_13JitCacheEntryELm1024EEERKNSt3__13setIjNSA_4lessIjEENSA_9allocatorIjEEEERKNSA_3mapIjjSD_NSE_INSA_4pairIKjjEEEEEESI_bENK3$_0clERKN6asmjit9_abi_1_105LabelERKNST_3arm3GpWES10_S10_
 # Func Hash:
@@ -38199,6 +38382,28 @@ mc68k.cpp:_ZZN5mc68k5Mc68kC1EjENK3$_0clEv
 # Counter Values:
 6
 
+mdblocklink.cpp:_ZN2md12_GLOBAL__N_112copyToMemoryILm32EEEvRN6dsp56k6MemoryENS2_8EMemAreaEjRKNSt3__15arrayIjXT_EEEb
+# Func Hash:
+44893552789201
+# Num Counters:
+4
+# Counter Values:
+2804875
+2804875
+2804875
+0
+
+mdblocklink.cpp:_ZN2md12_GLOBAL__N_112copyToMemoryILm64EEEvRN6dsp56k6MemoryENS2_8EMemAreaEjRKNSt3__15arrayIjXT_EEEb
+# Func Hash:
+44893552789201
+# Num Counters:
+4
+# Counter Values:
+175306
+175306
+175306
+0
+
 mdblocklink.cpp:_ZN2md12_GLOBAL__N_113slotAtOrAfterEyj
 # Func Hash:
 1549
@@ -38207,6 +38412,28 @@ mdblocklink.cpp:_ZN2md12_GLOBAL__N_113slotAtOrAfterEyj
 # Counter Values:
 5609750
 5579759
+
+mdblocklink.cpp:_ZN2md12_GLOBAL__N_114copyFromMemoryILm32EEEvRNSt3__15arrayIjXT_EEERN6dsp56k6MemoryENS6_8EMemAreaEjb
+# Func Hash:
+44893552789201
+# Num Counters:
+4
+# Counter Values:
+2804875
+2804875
+2804875
+0
+
+mdblocklink.cpp:_ZN2md12_GLOBAL__N_114copyFromMemoryILm64EEEvRNSt3__15arrayIjXT_EEERN6dsp56k6MemoryENS6_8EMemAreaEjb
+# Func Hash:
+44893552789201
+# Num Counters:
+4
+# Counter Values:
+175306
+175306
+175306
+0
 
 mdblocklink.cpp:_ZZN2md8Hardware15blockLinkEngageEvENK3$_0clEv
 # Func Hash:
