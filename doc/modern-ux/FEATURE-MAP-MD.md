@@ -305,19 +305,19 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.A-1 | TRX-CL Claves | PTCH DEC DUAL ENH TUNE CLIC | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-1 | TRX-XC Congas | PTCH DEC RAMP RDEC DAMP DIST DTYP | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-4 | EFM-BD Bass drum | PTCH DEC RAMP RDEC MOD MFRQ MDEC MFB | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
-| p.A-4 | EFM-SD Snare | PTCH DEC NOISE NDEC MOD MFRQ MDEC HPF | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
+| p.A-4 | EFM-SD Snare | PTCH DEC NOIS NDEC MOD MFRQ MDEC HPF | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-4 | EFM-XT Tom | PTCH DEC RAMP RDEC MOD MFRQ MDEC CLIC | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-4 | EFM-CP Clap | PTCH DEC CLPS CDEC MOD MFRQ MDEC HPF | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-4 | EFM-RS Rim shot | PTCH DEC MOD HPF SNAR SPTC SDEC SMOD | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-4 | EFM-CB Cow bell | PTCH DEC SNAP FB MOD MFRQ MDEC | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-4 | EFM-HH Hi-hat | PTCH DEC TREM TFRQ MOD MFRQ MDEC FB | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-4 | EFM-CY Cymbal | PTCH DEC FB HPF MOD MFRQ MDEC | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
-| p.A-6 | E12-BD Bass drum | PTCH DEC SNAP SPLEN START RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
+| p.A-6 | E12-BD Bass drum | PTCH DEC SNAP SPLN STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-6 | E12-SD Snare | PTCH DEC HP RING STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-6 | E12-HT High tom | PTCH DEC HP HPQ STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-6 | E12-LT Low tom | PTCH DEC HP HPQ STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-6 | E12-CP Clap | PTCH DEC HP HPQ STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
-| p.A-6 | E12-RS Rim shot | PTCH DEC HP RRTL STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
+| p.A-6 | E12-RS Rim shot | PTCH DEC HP RATL STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-6 | E12-CB Cow bell | PTCH DEC HP HPQ STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-6 | E12-CH Closed hi-hat | PTCH DEC HP HPQ STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-6 | E12-OH Open hi-hat | PTCH DEC HP STOP STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
@@ -329,10 +329,10 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.A-6 | E12-SH Shaker | PTCH DEC HP SLEW STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-6 | E12-BC Bongo conga | PTCH DEC HP BC STRT RTRG RTIM BEND | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-9 | P-I-BD Bass drum | PTCH DEC HARD HAMR TENS DAMP | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
-| p.A-9 | P-I-SD Snare | PTCH DEC HARD TENS RVOL RDEC RING | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
+| p.A-9 | P-I-SD Snare | PTCH DEC HARD RING TENS RVOL RDEC | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-9 | P-I-MT Tom (PI-XT) | PTCH DEC HARD HAMR TUNE DAMP SIZE POS | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-9 | P-I-ML Metallica | PTCH DEC HARD TENS | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
-| p.A-9 | P-I-MA Maracas | DEC GRNS GLEN SIZE HARD | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
+| p.A-9 | P-I-MA Maracas | GRNS DEC GLEN SIZE HARD | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-9 | P-I-RS Rim shot | PTCH DEC HARD RING RVOL RDEC | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-9 | P-I-HH Hi-hat | PTCH DEC CLSN RING AG AU BR CLOS | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-9 | P-I-RC Ride | PTCH DEC HARD RING AG AU BR GRAB | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
@@ -343,11 +343,11 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.A-11 | GND-EMPTY Empty machine | none | ✅ | Machine picker | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-11 | INP-GA/GB Input gate A/B | VOL GATE ATCK HLD DEC | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-11 | INP-FA/FB Input filter follower A/B | ALEV GATE FATK FHLD FDEC FDPH FFRQ FQ | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
-| p.A-11 | INP-EA/EB Input envelope A/B | AVOL AHLD ADEC FQ FDPH FHLD FDEC FFRQ | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
+| p.A-11 | INP-EA/EB Input envelope A/B | ALEV AHLD ADEC FQ FDPH FHLD FDEC FFRQ | ✅ | Kit: group screens and boxes | Group table in mdDeskSoundGroups.js; each knob is in one group. | 1 | pass (md-sound-groups) |
 | p.A-12 | MID-01 to MID-16 MIDI machines (synth, effect and routing pages) | NOTE N2 N3 LEN VEL PB MW AT; CC1-5 D/V; PCHG; LFO | ✅ | Kit: knob boxes (no picture); routing and effects pages as groups | Machine reference lists no extra gaps. | 1 | pass (md-sound-groups) |
 | p.A-12 | CTR-AL Control all | 8 params + TFX + routing pages for all tracks | ✅ | Kit: knob boxes (no picture); routing and effects pages as groups | Machine reference lists no extra gaps. | 1 | pass (md-sound-groups) |
 | p.A-12 | CTR-8P Control 8 parameters | P1-P8; TRK/PAR shortcuts | ✅ | Kit: knob boxes (no picture); routing and effects pages as groups | Machine reference lists no extra gaps. | 1 | pass (md-sound-groups) |
-| p.A-12 | CTR-RE Control Rhythm Echo | TIME MOD MFRQ FB FILTF FILTW MONO LEV | ✅ | Kit: group screens and boxes | Machine reference lists no extra gaps. | 1 | pass (md-sound-groups) |
+| p.A-12 | CTR-RE Control Rhythm Echo | TIME MOD MFRQ FB FLTF FLTW MONO LEV | ✅ | Kit: group screens and boxes | Machine reference lists no extra gaps. | 1 | pass (md-sound-groups) |
 | p.A-12 | CTR-GB Control Gate Box | DVOL PRED DEC DAMP HP LP GATE LEV | ✅ | Kit: group screens and boxes | Machine reference lists no extra gaps. | 1 | pass (md-sound-groups) |
 | p.A-12 | CTR-EQ Control Master EQ | LF LG HF HG PF PG PQ GAIN | ✅ | Kit: group screens and boxes | Machine reference lists no extra gaps. | 1 | pass (md-sound-groups) |
 | p.A-12 | CTR-DX Control Dynamix | ATCK REL TRHD RTIO KNEE HP OUTG MIX | ✅ | Kit: group screens and boxes | Machine reference lists no extra gaps. | 1 | pass (md-sound-groups) |

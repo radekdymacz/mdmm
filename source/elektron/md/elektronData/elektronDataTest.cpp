@@ -200,6 +200,19 @@ namespace
 				"MID routing: CC5D CC5V CC6D CC6V PCHG LFOS LFOD LFOM");
 			check(std::string(ctr[16]).empty() && std::string(ctr[21]) == "LFOS" && std::string(ctr[23]) == "LFOM", "CTR-RE routing: the LFO knobs only");
 		}
+		{
+			// the knobs in the order of the machine's LCD, not the manual's (machineNamesFirmwareTest reads the screen)
+			const auto synthesis = [](const char* _machine)
+			{
+				std::string text;
+				const auto names = elektronData::mdMachineParamNames(*elektronData::mdMachineModel(_machine));
+				for(size_t i = 0; i < 8; ++i)
+					text += std::string(i ? " " : "") + (*names[i] ? names[i] : "-");
+				return text;
+			};
+			check(synthesis("P-I-SD") == "PTCH DEC HARD RING TENS RVOL RDEC -", "P-I-SD's knobs");
+			check(synthesis("P-I-MA") == "GRNS DEC GLEN - SIZE HARD - -", "P-I-MA's knobs");
+		}
 		auto bad = k;
 		bad.lfos[4].shape1 = 7;
 		check(!elektronData::validate(bad).empty(), "LFO shape beyond 5 is refused");

@@ -228,10 +228,10 @@ ED.pitch = synEd((P, role, G) => {
 });
 /* ENVELOPE: a level after a trig (or the input's gate): ATT rises, HOLD keeps it, DEC lets it fall;
    DAMP shortens the tail, STOP CLOS GRAB cut it (127 = never), CLIC adds a click, STRT skips the start
-   (dashed: what is skipped), REV plays the shake backwards. AVOL FDPH set its height. */
+   (dashed: what is skipped), REV plays the shake backwards. ALEV FDPH set its height. */
 ED.env = synEd((P, role, G) => {
-	const at = role("ATT", "ATCK", "FATK"), ho = role("HOLD", "SUS", "HLD", "AHLD", "FHLD"), de = role("DEC", "ADEC", "FDEC", "REL"), lv = role("AVOL", "FDPH");
-	const cu = role("STOP", "CLOS", "GRAB"), dm = role("DAMP"), ck = role("CLIC"), st = role("STRT", "START"), rv = role("REV");
+	const at = role("ATT", "ATCK", "FATK"), ho = role("HOLD", "SUS", "HLD", "AHLD", "FHLD"), de = role("DEC", "ADEC", "FDEC", "REL"), lv = role("ALEV", "FDPH");
+	const cu = role("STOP", "CLOS", "GRAB"), dm = role("DAMP"), ck = role("CLIC"), st = role("STRT"), rv = role("REV");
 	const a = at ? .004 + P(at) / 127 * .25 : .008, hd = ho ? P(ho) / 127 * .4 : 0, k = (.03 + (de ? P(de) : 64) / 127 * .35) * (dm ? 1 - .7 * P(dm) / 127 : 1);
 	const L = (lv ? P(lv) / 127 : 1) * (ck ? .78 : 1), cut = cu && P(cu) < 127 ? .04 + P(cu) / 127 * .9 : 2, s = st ? P(st) / 127 * .35 : 0;
 	const lvl0 = u => u < 0 ? 0 : u < a ? u / a : u < a + hd ? 1 : Math.exp(-(u - a - hd) / k), lvl = u => (u > cut ? 0 : lvl0(u + s)) * L;
@@ -255,10 +255,10 @@ ED.env = synEd((P, role, G) => {
 		paintRails(g, rails);
 	} };
 });
-/* ATTACK: the first moments of the hit: a click (STRT TICK CLIC SNAP) SPLEN long, a noise burst (NOIS),
+/* ATTACK: the first moments of the hit: a click (STRT TICK CLIC SNAP) SPLN long, a noise burst (NOIS),
    a second attack (DUAL) over the body's first cycles (faint). */
 ED.atk = synEd((P, role, G) => {
-	const ck = role("STRT", "TICK", "CLIC", "SNAP"), nz = role("NOIS"), du = role("DUAL"), ln = role("SPLEN");
+	const ck = role("STRT", "TICK", "CLIC", "SNAP"), nz = role("NOIS"), du = role("DUAL"), ln = role("SPLN");
 	const c = ck ? P(ck) / 127 : 0, w = .012 + (ln ? P(ln) / 127 * .12 : .025), z = nz ? P(nz) / 127 : 0, d = du ? P(du) / 127 : 0;
 	const body = u => .5 * Math.exp(-u / .7) * Math.sin(2 * Math.PI * 6 * u), clk = u => u < w ? c * (1 - u / w) : 0, ne = u => z * Math.exp(-u / .08), dl = u => u > .09 && u < .09 + w ? d * .8 * (1 - (u - .09) / w) : 0;
 	const h = [];
@@ -393,9 +393,9 @@ ED.fm = synEd((P, role, G) => {
 		curveU(g, G, u => G.mid - G.amp * ys[Math.round(u * N)], inkL(), 1.6); paintRails(g, rails);
 	} };
 });
-/* NOISE: a noise burst after a trig: NOISE RVOL SNAP how loud, NDEC RDEC how long, HPF thins it. */
+/* NOISE: a noise burst after a trig: NOIS RVOL SNAP how loud, NDEC RDEC how long, HPF thins it. */
 ED.noise = synEd((P, role, G) => {
-	const lv = role("NOISE", "RVOL", "SNAP"), de = role("NDEC", "RDEC"), hp = role("HPF");
+	const lv = role("NOIS", "RVOL", "SNAP"), de = role("NDEC", "RDEC"), hp = role("HPF");
 	const L = lv ? P(lv) / 127 : .6, k = de ? .02 + P(de) / 127 * .4 : .07, sm = hp ? 1 + Math.round((1 - P(hp) / 127) * 5) : 3, e = u => L * Math.exp(-u / k);
 	const nz = u => { let s = 0; const i = Math.round(u * 500); for (let j = 0; j < sm; j++) s += rnd(i - j); return s / Math.sqrt(sm); };
 	const h = [], rails = [];
@@ -439,10 +439,10 @@ ED.trem = synEd((P, role, G) => {
 	const dp = role("TREM", "MOD"), fq = role("TFRQ", "MFRQ"), d = P(dp) / 127, cyc = 1 + P(fq) / 127 * 9;
 	return { h: [[[fq, dp], G.X(P(fq) / 127), G.Y(1 - d) + 2, "xy"]], label: "tremolo", paint(g) { curveU(g, G, u => G.Y(1 - d * (.5 - .5 * Math.cos(2 * Math.PI * cyc * u))), inkL(), 2); hLine(g, G.Y(1 - d), G.W, .3); } };
 });
-/* RESPONSE: a filter, low to high: HP HPF FILTF from below, LPF LP FFRQ from above (FILTW the band's
+/* RESPONSE: a filter, low to high: HP HPF FLTF from below, LPF LP FFRQ from above (FLTW the band's
    width), HPQ FQ the peak at its edge. */
 ED.resp = synEd((P, role, G) => {
-	const hpn = role("HP", "HPF", "FILTF"), lpn = role("LPF", "LP", "FFRQ"), bw = role("FILTW"), qn = role("HPQ", "FQ");
+	const hpn = role("HP", "HPF", "FLTF"), lpn = role("LPF", "LP", "FFRQ"), bw = role("FLTW"), qn = role("HPQ", "FQ");
 	const hp = hpn ? P(hpn) / 127 : 0, lp = bw ? Math.min(1, hp + P(bw) / 127) : lpn ? P(lpn) / 127 : 1, q = qn ? P(qn) / 127 : 0, qAt = hpn && !lpn ? hp : lp;
 	const d = u => (u < hp ? -Math.pow((hp - u) * 7, 2) : 0) + (u > lp ? -Math.pow((u - lp) * 7, 2) : 0) + q * 1.6 * Math.exp(-Math.pow((u - qAt) * 26, 2));
 	const yy = u => clamp(G.H / 2 + 4 - d(u) * (G.H / 4), 6, G.H - 6), h = [];

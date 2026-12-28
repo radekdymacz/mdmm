@@ -42,7 +42,7 @@ const AENV = k => SG("Amp env", k, "env");
 /* E12: pitch and bend, the start and decay, the filter (or the machine's own tone knob), retrigs */
 function e12Groups(m, cat) {
 	const x = (cat.byName[m]?.params || [])[3];
-	if (m === "E12-BD") return [SG("Pitch", "PTCH BEND", "pitch"), AENV("START DEC"), SG("Snap", "SNAP SPLEN", "atk"), SG("Retrig", "RTRG RTIM", "rtrg")];
+	if (m === "E12-BD") return [SG("Pitch", "PTCH BEND", "pitch"), AENV("STRT DEC"), SG("Snap", "SNAP SPLN", "atk"), SG("Retrig", "RTRG RTIM", "rtrg")];
 	const flt = x === "HPQ" ? SG("Filter", "HP HPQ", "resp") : x === "STOP" ? SG("Filter", "HP", "resp") : SG("Tone", "HP " + x, "resp");
 	return [SG("Pitch", "PTCH BEND", "pitch"), AENV(x === "STOP" ? "STRT DEC STOP" : "STRT DEC"), flt, SG("Retrig", "RTRG RTIM", "rtrg")];
 }
@@ -63,7 +63,7 @@ const SYN_TAB = {
 	"TRX-MA": [SG("Shake", "ATT SUS REV", "env"), SG("Rattle", "RATL DAMP RTYP", "grains"), SG("Tone", "TONE HARD", "spec")],
 	"TRX-CL": [SG("Body", "PTCH DEC TUNE ENH", "osc"), SG("Attack", "CLIC DUAL", "atk")],
 	"EFM-BD": [SG("Pitch", "PTCH RAMP RDEC", "pitch"), AENV("DEC"), SG("FM", "MOD MFRQ MDEC MFB", "fm")],
-	"EFM-SD": [SG("Body", "PTCH DEC", "osc"), SG("Noise", "NOISE NDEC HPF", "noise"), SG("FM", "MOD MFRQ MDEC", "fm")],
+	"EFM-SD": [SG("Body", "PTCH DEC", "osc"), SG("Noise", "NOIS NDEC HPF", "noise"), SG("FM", "MOD MFRQ MDEC", "fm")],
 	"EFM-XT": [SG("Pitch", "PTCH RAMP RDEC", "pitch"), AENV("DEC CLIC"), SG("FM", "MOD MFRQ MDEC", "fm")],
 	"EFM-CP": [SG("Body", "PTCH DEC HPF", "osc"), SG("Claps", "CLPS CDEC", "claps"), SG("FM", "MOD MFRQ MDEC", "fm")],
 	"EFM-RS": [SG("Rim", "PTCH DEC MOD HPF", "fm"), SG("Snare", "SNAR SPTC SDEC SMOD", "fm")],
@@ -83,10 +83,11 @@ const SYN_TAB = {
 	"GND-IM": [SG("Impulse", "UP UVAL DOWN DVAL", "imp")],
 	"INP-GA": [SG("Input", "VOL GATE", "ingate"), SG("Gate env", "ATCK HLD DEC", "env")],
 	"INP-FA": [SG("Input", "ALEV GATE", "ingate"), SG("Filter env", "FATK FHLD FDEC FDPH", "env"), SG("Filter", "FFRQ FQ", "resp")],
-	"INP-EA": [SG("Amp env", "AVOL AHLD ADEC", "env"), SG("Filter env", "FDPH FHLD FDEC", "env"), SG("Filter", "FFRQ FQ", "resp")],
+	"INP-EA": [SG("Amp env", "ALEV AHLD ADEC", "env"), SG("Filter env", "FDPH FHLD FDEC", "env"), SG("Filter", "FFRQ FQ", "resp")],
 	MID: [SG("Notes", "NOTE N2 N3", "chord"), SG("Length · velocity", "LEN VEL", "note"), SG("Controllers", "PB MW AT", "bars")],
 	CTR: [SG("Parameters", "P1 P2 P3 P4 P5 P6 P7 P8", null)],
-	"CTR-RE": [SG("Delay", "TIME FB", "taps"), SG("Modulation", "MOD MFRQ", "trem"), SG("Filter", "FILTF FILTW", "resp"), outG("MONO LEV")],
+	"CTR-AL": [SG("Parameters", "SYN1 SYN2 SYN3 SYN4 SYN5 SYN6 SYN7 SYN8", null)],
+	"CTR-RE": [SG("Delay", "TIME FB", "taps"), SG("Modulation", "MOD MFRQ", "trem"), SG("Filter", "FLTF FLTW", "resp"), outG("MONO LEV")],
 	"CTR-GB": [SG("Reverb", "DVOL PRED DEC DAMP", "verb"), SG("Filter", "HP LP", "resp"), outG("GATE LEV")],
 	"CTR-EQ": [SG("EQ", "LF LG PF PG PQ HF HG", "eq3"), outG("GAIN")],
 	"CTR-DX": [SG("Curve", "TRHD RTIO KNEE", "comp"), SG("Attack · release", "ATCK REL", "env"), outG("HP OUTG MIX")],

@@ -82,6 +82,15 @@ function(mdmm_add_lib_tests _dir)
 	add_test(NAME stackedLfoMmSequencerFirmwareTest COMMAND stackedLfoFirmwareTest --mm --scenario mm-stack3-seq --matrix)
 	set_tests_properties(stackedLfoMmSequencerFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1800)
 
+	# Every machine's knob names in elektronData against the machine's own screen (about a minute each).
+	add_executable(machineNamesFirmwareTest ${_dir}/machineNamesFirmwareTest.cpp ${_dir}/mdFirmwareSession.h)
+	target_link_libraries(machineNamesFirmwareTest PRIVATE mdLib elektronData)
+	set_property(TARGET machineNamesFirmwareTest PROPERTY FOLDER "Elektron/test")
+	add_test(NAME mdMachineNamesFirmwareTest COMMAND machineNamesFirmwareTest md)
+	add_test(NAME mmMachineNamesFirmwareTest COMMAND machineNamesFirmwareTest mm)
+	set_tests_properties(mdMachineNamesFirmwareTest mmMachineNamesFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest"
+		SKIP_RETURN_CODE 77 TIMEOUT 900)
+
 	# DESIGN-edit-flow.md: the firmware and the desk under a stream of page edits (manual: needs a ROM).
 	add_executable(editFlowBenchTest ${_dir}/editFlowBenchTest.cpp ${_dir}/mdFirmwareSession.h)
 	target_link_libraries(editFlowBenchTest PRIVATE mdLib mdDesk mmDesk deskWire)
