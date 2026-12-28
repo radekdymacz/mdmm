@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace fna
@@ -47,8 +48,19 @@ namespace mdNative
 		// One complete MIDI message, _offset frames into the next render.
 		void receive(const uint8_t* _data, size_t _size, uint32_t _offset);
 
-		// The keys an editor presses: "play" (again: pause), "stop" (twice: every voice off), "trig1".."trig16". False: none.
-		bool pressKey(const std::string& _key);
+		// The keys an editor presses, by the names of md::panelKeySequence. False: this machine has no such key.
+		// "play" (again: pause; while recording: recording off, the pattern plays on), "stop" (twice: every voice off),
+		// "trig1".."trig16", "recordPlay" (live recording), "record" (ends it), "page" (the knobs' next page),
+		// "chain:<bank>:<trig>,<trig>..." (0-based; "bankGroup" just before it: banks E-H), and "hold:<key>" / "release:<key>"
+		// for "exit", "trig<n>" and "knobA".."knobH": EXIT and a TRIG key held while recording take that track's trigs away
+		// as they play, EXIT and a knob that parameter's locks of the selected track.
+		bool pressKey(std::string_view _key);
+		// DATA ENTRY _encoder (0-7) of the knob page, on the selected track. While recording the value is also a lock on the
+		// track's next trig (P3: CCs are not recorded).
+		void turnKnob(uint8_t _encoder, int _steps);
+		// BANK _bank (0-7) held and TRIG keys _trigs pressed: two or more make a chain, which loops; one is a pattern.
+		void pickPatterns(uint8_t _bank, const uint8_t* _trigs, size_t _count);
+		void record();
 		void play();
 		void stop();
 		void trig(size_t _track, uint8_t _velocity = 127);
@@ -75,8 +87,18 @@ namespace mdNative
 			uint16_t mutes = 0;
 			bool playing = false;
 			bool songMode = false;
+			bool recording = false;
+			int knobPage = 0;		// 0 SYNTHESIS, 1 EFFECTS, 2 ROUTING
 		};
 		Status status() const;
+
+		struct Chain
+		{
+			std::array<uint8_t, 16> patterns{};
+			size_t length = 0;		// 0: none
+			size_t next = 0;		// the entry that comes next
+		};
+		const Chain& chain() const { return m_chain; }
 		uint32_t latency() const;	// frames from an event to its sound
 
 		// The kit that plays, unsaved edits included; its version counts the changes.
@@ -135,7 +157,9 @@ namespace mdNative
 
 		// patterns into the sequencer
 		void writePattern(const Pattern& _pattern, size_t _start, size_t _end, bool _blank);
+		void writeStep(size_t _track, size_t _step);
 		void selectPattern(uint8_t _slot);
+		void cuePattern(uint8_t _slot);
 		void stage(uint8_t _slot, size_t _start, size_t _end);
 		void playingPatternChanged();
 		void cueRow(int _row);
@@ -145,6 +169,22 @@ namespace mdNative
 		void clearLoops() { m_loops.fill(-1); }
 		void afterBlock();
 		void switched();
+
+		// live recording (nativeMachinedrumRecord.cpp)
+		struct Place
+		{
+			uint64_t at = 0;		// the sequencer's step count
+			uint8_t pattern = 0;
+			uint8_t step = 0;
+		};
+		bool holdKey(std::string_view _key, bool _down);
+		bool pressChain(std::string_view _keys);
+		size_t playedSteps() const;
+		Place placeOf(uint64_t _at) const;
+		void recordTrig(size_t _track);
+		void recordLocks(size_t _track, const Place& _place);
+		void recordBlock();
+		void stepBegan(const Place& _place);
 
 		// transport
 		float bpm() const { return static_cast<float>(m_tempo) / 24.0f; }
@@ -186,6 +226,8 @@ namespace mdNative
 		uint8_t m_kitSlot = 0;
 		uint8_t m_pattern = 0;
 		int m_queued = -1;		// pattern mode: the pattern that comes next
+		Chain m_chain;
+		bool m_otherBanks = false;	// "bankGroup" was pressed: the next chain is in E-H
 		uint8_t m_songSlot = 0;
 		uint8_t m_global = 0;
 		uint8_t m_track = 0;
@@ -205,6 +247,20 @@ namespace mdNative
 		uint32_t m_kitLoads = 0;
 		std::array<int16_t, 256> m_loops{};
 		size_t m_shownStart = 0;	// the first step of the pattern that the row plays
+
+		bool m_recording = false;
+		uint8_t m_knobPage = 0;
+		uint64_t m_steps = 0;		// the steps that began, as the sequencer counts them
+		bool m_exitHeld = false;
+		uint16_t m_trigsHeld = 0;
+		uint8_t m_knobsHeld = 0;
+		std::array<uint32_t, g_tracks> m_turned{};	// parameters turned while recording: locks on the track's next trig
+		struct Recorded
+		{
+			Place place;
+			uint8_t track = 0;
+		};
+		std::vector<Recorded> m_recorded;	// trigs played ahead of their step: the engine gets them once it has passed
 
 		// the MIDI clock followed
 		bool m_armed = false;

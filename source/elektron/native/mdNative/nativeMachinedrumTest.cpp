@@ -237,6 +237,153 @@ namespace
 		check(db(rig.run(22050)) < -60, "a VOL lock is heard");
 	}
 
+	// Live recording and chains as measured on OS 1.63 (P3-RESULT.md)
+	void recording()
+	{
+		Rig rig;
+		constexpr size_t step = 44100 / 8;	// a step at 120 BPM
+		const auto pattern = [&]() -> const ed::MdPattern& { return rig.md.pattern(40); };
+		const auto until = [&](const int _step, const size_t _more)
+		{
+			for(int i = 0; i < 4000 && rig.md.status().step == _step; ++i)
+				rig.run(64, {}, 64);
+			for(int i = 0; i < 4000 && rig.md.status().step != _step; ++i)
+				rig.run(64, {}, 64);
+			rig.run(_more / 64 * 64, {}, 64);
+		};
+		rig.send(ed::mdLoadPattern(40));
+		rig.send(ed::mdAssignMachine(0, 16, ed::MdMachineInit::SynthesisEffectsRouting));
+		rig.send(ed::mdAssignMachine(1, 16, ed::MdMachineInit::SynthesisEffectsRouting));
+		rig.run(256);
+		check(rig.md.pressKey("recordPlay"), "RECORD + PLAY");
+		rig.run(64, {}, 64);
+		check(rig.md.status().recording && rig.md.status().playing, "live recording plays");
+
+		until(3, step / 4);
+		rig.md.pressKey("trig1");
+		check(pattern().trigs[0] == 1u << 3, "just after a step: that step");
+		until(5, step * 3 / 4);
+		rig.md.pressKey("trig1");
+		check(pattern().trigs[0] == ((1u << 3) | (1u << 6)), "just before a step: the next one");
+		until(9, step / 4);
+		rig.send({0x90, 36, 100});	// the note of track 1
+		rig.run(64, {}, 64);
+		check(ed::hasTrig(pattern(), 0, 9), "a MIDI note is recorded");
+		until(15, step * 3 / 4);
+		rig.md.pressKey("trig2");
+		check(pattern().trigs[1] == 1, "before the end: the first step");
+		check(db(rig.run(step * 2)) > -50, "what is played is heard");
+
+		// knobs: the lock lands on the track's next trig, not on one that has begun; CCs are not recorded
+		rig.send(ed::mdSetStatus(ed::MdStatus::Track, 0));
+		until(3, step / 2);
+		const auto pitch = rig.md.workingKit().params[0][0];
+		rig.md.turnKnob(0, 5);
+		rig.send({0xb0, 17, 9});
+		until(6, step / 4);
+		check(rig.md.workingKit().params[0][0] == pitch + 5, "a knob turns the kit's value");
+		check(!ed::lockValue(pattern(), 0, 0, 3) && ed::lockValue(pattern(), 0, 0, 6) == pitch + 5, "the lock is on the next trig");
+		check(ed::usedLockRows(pattern()) == 1, "a CC is not recorded");
+		rig.md.pressKey("page");
+		check(rig.md.status().knobPage == 1, "the knobs' page");
+		rig.md.turnKnob(4, -3);
+		until(3, step / 4);
+		check(ed::lockValue(pattern(), 0, 12, 9).has_value(), "a lock of the second page");
+
+		// EXIT and a knob: that parameter's locks of the selected track
+		rig.md.pressKey("page");
+		rig.md.pressKey("page");
+		check(rig.md.pressKey("hold:exit") && rig.md.pressKey("hold:knobA"), "keys are held");
+		until(8, 0);
+		rig.md.pressKey("release:knobA");
+		rig.md.pressKey("release:exit");
+		check(!ed::lockValue(pattern(), 0, 0, 6) && ed::lockValue(pattern(), 0, 12, 9) && ed::hasTrig(pattern(), 0, 6), "only that parameter's locks go");
+
+		// EXIT and a TRIG key: the track's trigs, on the steps that play meanwhile
+		until(4, 0);
+		rig.md.pressKey("hold:exit");
+		rig.md.pressKey("hold:trig1");
+		until(8, 0);
+		rig.md.pressKey("release:exit");
+		rig.md.pressKey("release:trig1");
+		until(4, 0);
+		check(!ed::hasTrig(pattern(), 0, 6) && ed::hasTrig(pattern(), 0, 3) && pattern().trigs[1] == 1, "erase while playing");
+
+		rig.md.pressKey("play");
+		check(rig.md.status().playing && !rig.md.status().recording, "PLAY ends the recording, the pattern plays on");
+		const auto before = pattern();
+		rig.md.pressKey("trig3");
+		check(pattern() == before, "not recording: a trig is only heard");
+		rig.md.pressKey("recordPlay");
+		rig.md.pressKey("stop");
+		check(!rig.md.status().recording && !rig.md.status().playing, "STOP ends the recording");
+	}
+
+	// Every recorded trig sounds once: played before its step, it is not played again when the step begins.
+	void recordedOnce()
+	{
+		Rig rig;
+		rig.send(ed::mdLoadPattern(40));
+		rig.send(ed::mdAssignMachine(0, 16, ed::MdMachineInit::SynthesisEffectsRouting));
+		rig.send({0xb0, 17, 10});	// a short DEC
+		rig.run(256);
+		rig.md.pressKey("recordPlay");
+		while(rig.md.status().step != 5)
+			rig.run(64, {}, 64);
+		rig.run(4096);
+		rig.md.pressKey("trig1");
+		check(ed::hasTrig(rig.md.pattern(40), 0, 6), "recorded on step 7");
+		rig.run(2048);
+		while(rig.md.status().step != 9)
+			rig.run(64, {}, 64);
+		// the second pass plays it from the pattern
+		while(rig.md.status().step != 5)
+			rig.run(64, {}, 64);
+		const auto silent = db(rig.run(4096));
+		const auto heard = db(rig.run(8192));
+		check(heard > silent + 20, "the pattern plays it in the next pass, " + std::to_string(heard) + " after " + std::to_string(silent));
+	}
+
+	void chains()
+	{
+		Rig rig;
+		for(const int i : {64, 65, 67, 3})
+		{
+			auto p = blankPattern(static_cast<uint8_t>(i));
+			p.length = 4;
+			rig.send(ed::encodeMdPattern(p));
+		}
+		rig.send(ed::mdLoadPattern(3));
+		rig.run(256);
+		std::string order;
+		int last = -1;
+		const auto watch = [&](const double _seconds)
+		{
+			rig.run(static_cast<size_t>(_seconds * 44100), [&]
+			{
+				const auto s = rig.md.status();
+				if(s.step < 2 && s.pattern != last)
+				{
+					last = s.pattern;
+					order += std::to_string(last) + " ";
+				}
+			}, 64);
+		};
+		rig.md.pressKey("play");
+		watch(0.3);
+		check(rig.md.pressKey("bankGroup") && rig.md.pressKey("chain:0:1,3,0"), "BANK and TRIG keys");
+		check(rig.md.chain().length == 3, "a chain of three");
+		watch(3.0);
+		check(order == "3 65 67 64 65 67 64 ", "the chain plays from the pattern's end and loops: " + order);
+		rig.md.pressKey("stop");
+		check(rig.md.chain().length == 3, "STOP keeps the chain");
+		rig.send(ed::mdLoadPattern(3));
+		rig.run(256);
+		check(rig.md.chain().length == 0 && rig.md.status().pattern == 3, "LOAD PATTERN ends it");
+		rig.md.pressKey("chain:0:2");
+		check(rig.md.chain().length == 0 && rig.md.status().pattern == 2, "one key is a pattern, banks A-D again");
+	}
+
 	void song()
 	{
 		Rig rig;
@@ -478,7 +625,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
-	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"trigs", trigs}, {"plays", plays}, {"song", song},
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"song", song},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
 		{"samples", originalSamples}};
 	for(const auto& [name, test] : tests)

@@ -180,6 +180,68 @@ namespace
 		check(_peak < 0.003f, "STOP stops it (" + std::to_string(_peak.load()) + ")");
 	}
 
+	// The Machinedrum's desk on our own engine: a chain, live recording with its trigs, knobs and erase; what needs a menu of the
+	// real machine is refused with its reason.
+	void nativeRecording(mdJucePlugin::AudioPluginAudioProcessor& _processor, mdJucePlugin::DeskSession& _session, std::vector<Value>& _published)
+	{
+		const auto op = [&](const std::string& _json) { _session.onPageMessage(*elektronData::json::parse(_json)); };
+		const auto until = [](const std::function<bool()>& _done)
+		{
+			for(int i = 0; i < 400 && !_done(); ++i)
+				pump(20);
+			return _done();
+		};
+		const auto telemetry = _processor.getPlugin().withDeviceLocked([](synthLib::Device* _d) { return dynamic_cast<mdJucePlugin::NativeDevice*>(_d)->telemetry(); });
+		const auto is = [](const std::atomic<int>& _fact, const int _value) { return _fact.load() == _value; };
+		const auto pattern = [&](const size_t _slot)
+		{
+			return _processor.getPlugin().withDeviceLocked([&](synthLib::Device* _d)
+			{
+				std::optional<elektronData::MdPattern> found;
+				const auto content = dynamic_cast<mdJucePlugin::NativeDevice*>(_d)->content();
+				for(size_t at = 4; at + 5 <= content.size();)
+				{
+					const size_t size = content[at + 1] | (content[at + 2] << 8) | (content[at + 3] << 16) | (size_t{content[at + 4]} << 24);
+					if(auto p = elektronData::decodeMdPattern({content.begin() + static_cast<std::ptrdiff_t>(at + 5), content.begin() + static_cast<std::ptrdiff_t>(at + 5 + size)}); p && p->position == _slot)
+						found = p;
+					at += 5 + size;
+				}
+				return found;
+			});
+		};
+		op(R"({"op":"chain","id":721,"patterns":[65,64]})");
+		check(until([&] { return is(telemetry->chainLength, 2) && telemetry->chain[0] == 65 && telemetry->chain[1] == 64; }), "a chain in the other bank group");
+		check(until([&] { return is(telemetry->pattern, 65); }), "it starts with its first pattern");
+		op(R"({"op":"chainClear","id":722})");
+		check(until([&] { return is(telemetry->chainActive, 0); }), "CLEAR ends it");
+		pump(500);
+
+		op(R"({"op":"record","id":723})");
+		check(until([&] { return is(telemetry->recording, 1) && is(telemetry->playing, 1); }), "RECORD: live recording plays");
+		op(R"({"op":"recTrig","id":724,"t":3})");
+		check(until([&] { const auto p = pattern(65); return p && p->trigs[3]; }), "a track played is a trig in the pattern");
+		pump(300);
+		const auto kit = _processor.getPlugin().withDeviceLocked([](synthLib::Device* _d) { return static_cast<int>(dynamic_cast<mdJucePlugin::NativeDevice*>(_d)->kitSlot()); });
+		op("{\"op\":\"param\",\"id\":725,\"k\":" + std::to_string(kit) + ",\"t\":3,\"i\":12,\"v\":33}");
+		check(until([&] { const auto p = pattern(65); return p && elektronData::usedLockRows(*p) == 1 && elektronData::lockRowIndex(*p, 3, 12); }), "a knob turned is a lock on its next trig");
+		check(until([&]
+		{
+			op(R"({"op":"liveErase","id":726,"t":3,"on":true})");	// the page says it again while the key is down
+			const auto p = pattern(65);
+			return !p || !p->trigs[3];
+		}), "Delete held takes the track's trigs away");
+		op(R"({"op":"liveErase","id":727,"t":3,"on":false})");
+		op(R"({"op":"record","id":728})");
+		check(until([&] { return is(telemetry->recording, 0); }) && is(telemetry->playing, 1), "RECORD again: it plays on");
+		op(R"({"op":"stop","id":729})");
+		check(until([&] { return is(telemetry->playing, 0); }), "STOP");
+		for(const auto& m : _published)
+			if(const auto* ok = str(m, "type") == "result" ? m.find("ok") : nullptr; ok && ok->isBool() && !ok->asBool())
+				std::printf("  refused: %s\n", elektronData::json::write(m).c_str());
+		_processor.getDeskHost()->setNativeContent({});
+		pump(2500);
+	}
+
 	// What the Monomachine's desk reaches over the machine's panel works on our own engine: a pattern goes in over SYSEX
 	// RECV and is read back, the MIDI tracks' mutes, a chain, POLY; what the engine lacks is refused with its reason.
 	void nativePanel(mdJucePlugin::AudioPluginAudioProcessor& _processor, mdJucePlugin::DeskSession& _session, std::vector<Value>& _published)
@@ -330,6 +392,8 @@ int main(const int _argc, char** const _argv)
 	nativePlays(*processor, *session, published, peak);
 	if(mm)
 		nativePanel(*processor, *session, published);
+	else
+		nativeRecording(*processor, *session, published);
 	// 0.6 (LEARN, I-002): a note on that reaches the processor from the host goes through addMidiEvent to the page as
 	// midiIn (channel 0-15, note, velocity); one from the device or the editor does not, nor does a note off
 	{

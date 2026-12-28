@@ -197,6 +197,8 @@ namespace mdJucePlugin
 			static_cast<md::PanelEncoder>(_encoder));
 		if(_encoder > 7 || !command || !_steps)
 			return false;
+		if(m_processor.machineFacts().kind == MachineFacts::Kind::Native)
+			return m_processor.sendDeskCommands({NativeDevice::knobCommand(_encoder, _steps)});
 		// One packet a step, through the device's panel sequence, so its pending fact covers them. (A
 		// packet can carry several steps, but with FUNCTION held the firmware then loses some: measured,
 		// editFlowBenchTest tweak and mdDeskFirmwareTest tweak.)
@@ -261,7 +263,9 @@ namespace mdJucePlugin
 			for(int i = 0; i < length; ++i)
 				t.chain.patterns.push_back(m_telemetry->chain[static_cast<size_t>(i)].load(std::memory_order_relaxed));
 		}
-		if(m_panel)
+		if(m_processor.machineFacts().kind == MachineFacts::Kind::Native)
+			t.bankGroup = 0;	// its BANK GROUP key counts for the chain after it only
+		else if(m_panel)
 		{
 			const auto panel = m_panel->read();
 			using L = md::FrontPanel::ModeLed;

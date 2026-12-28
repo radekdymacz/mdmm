@@ -97,7 +97,7 @@ endif()
 
 # A Machinedrum and a Monomachine in software on that engine (mdNative/): what the editors play when there is no ROM.
 add_library(mdNative STATIC
-	mdNative/nativeMachinedrum.cpp mdNative/nativeMachinedrum.h
+	mdNative/nativeMachinedrum.cpp mdNative/nativeMachinedrum.h mdNative/nativeMachinedrumRecord.cpp
 	mdNative/nativeMachines.cpp mdNative/nativeMachines.h
 	mdNative/nativeStarter.cpp
 	mdNative/nativeMonomachine.cpp mdNative/nativeMonomachine.h
@@ -119,7 +119,7 @@ if(BUILD_TESTING)
 	add_executable(nativeMachinedrumTest mdNative/nativeMachinedrumTest.cpp)
 	target_link_libraries(nativeMachinedrumTest PRIVATE mdNative fnaEngine)
 	set_property(TARGET nativeMachinedrumTest PROPERTY FOLDER "Elektron/test")
-	foreach(part machines protocol trigs plays song clock state blocks samples)
+	foreach(part machines protocol trigs plays recording recordedOnce chains song clock state blocks samples)
 		add_test(NAME nativeMachinedrumTest-${part} COMMAND nativeMachinedrumTest ${part})
 		set_tests_properties(nativeMachinedrumTest-${part} PROPERTIES LABELS "UnitTest" TIMEOUT 120)
 	endforeach()

@@ -164,6 +164,10 @@ namespace mdJucePlugin
 			{
 				if(_command.a >= Trig1 && _command.a < Trig1 + 16)
 					m_machine.trig(_command.a - Trig1);
+				else if(_command.a == PanelKey)
+					m_machine.pressKey({reinterpret_cast<const char*>(_command.data.data()), std::min<size_t>(_command.size, _command.data.size())});
+				else if(_command.a == Knob)
+					m_machine.turnKnob(static_cast<uint8_t>(_command.b), static_cast<int8_t>(_command.data[0]));
 			}
 
 			void publish() override
@@ -173,9 +177,15 @@ namespace mdJucePlugin
 				t.step.store(s.step, relaxed);
 				t.pattern.store(s.pattern, relaxed);
 				t.playing.store(s.playing ? 1 : 0, relaxed);
-				t.recording.store(0, relaxed);
+				t.recording.store(s.recording ? 1 : 0, relaxed);
 				t.gridEdit.store(0, relaxed);
-				t.knobPage.store(0, relaxed);
+				t.knobPage.store(s.knobPage, relaxed);
+				const auto& chain = m_machine.chain();
+				for(size_t i = 0; i < chain.length; ++i)
+					t.chain[i].store(chain.patterns[i], relaxed);
+				t.chainLength.store(static_cast<int>(chain.length), relaxed);
+				t.chainNext.store(static_cast<int>(chain.next), relaxed);
+				t.chainActive.store(chain.length ? 1 : 0, relaxed);
 				t.bootAnimation.store(0, relaxed);
 				t.mutes.store(s.mutes, relaxed);
 				t.songRow.store(s.songRow, relaxed);
@@ -325,8 +335,28 @@ namespace mdJucePlugin
 			_command.a = Trig1 + static_cast<uint32_t>(n - 1);
 		}
 		else
-			return false;
+		{
+			// those that need a menu or FUNCTION have nothing to act on here
+			const auto starts = [&](const char* const _with) { return _key.rfind(_with, 0) == 0; };
+			const auto held = starts("hold:") ? _key.substr(5) : starts("release:") ? _key.substr(8) : std::string();
+			const bool known = _key == "recordPlay" || _key == "record" || _key == "page" || _key == "bankGroup" || starts("chain:")
+				|| held == "exit" || held.rfind("trig", 0) == 0 || held.rfind("knob", 0) == 0;
+			if(!known || _key.size() > _command.data.size())
+				return false;
+			_command.a = PanelKey;
+			_command.size = static_cast<uint32_t>(_key.size());
+			std::copy(_key.begin(), _key.end(), _command.data.begin());
+		}
 		return true;
+	}
+
+	synthLib::DeviceCommand NativeDevice::knobCommand(const uint8_t _encoder, const int _steps)
+	{
+		auto c = keyCommand(Knob);
+		c.b = _encoder;
+		c.size = 1;
+		c.data[0] = static_cast<uint8_t>(static_cast<int8_t>(std::clamp(_steps, -127, 127)));
+		return c;
 	}
 
 	NativeDevice::Samples::Bank NativeDevice::Samples::read(uint32_t& _sequence)

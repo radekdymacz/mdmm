@@ -40,6 +40,9 @@ namespace mdDesk
 		deskCore::PushPolicy push{200, 750};
 		// B-014: the editor's SysEx to the machine, as fast as a cable carries it (SysexOut). Unset: at once.
 		StreamPolicy stream;
+		// The panel is the whole machine's: its menus (UNDO KIT) and FUNCTION with a knob (Control All) answer too. Without
+		// them Control All goes as kit values.
+		bool menus = true;
 	};
 
 	const Profile& emulatorProfile();	// "emu"

@@ -81,6 +81,7 @@ namespace mdNative
 			t.assign(g_block, 0.0f);
 		m_in.reserve(1024);
 		m_out.reserve(256);
+		m_recorded.reserve(256);
 		reset();
 	}
 
@@ -107,9 +108,11 @@ namespace mdNative
 		m_song = m_songs[0];
 		m_songSlot = 0;
 		m_global = 0;
+		m_track = m_knobPage = 0;
 		m_mutes = 0;
 		m_pattern = 0;
 		m_queued = -1;
+		m_chain = {};
 		m_tempo = m_globals[0].tempo;
 		loadKit(m_patterns[0].kit);
 		writePattern(m_patterns[0], 0, m_patterns[0].length, false);
@@ -332,6 +335,7 @@ namespace mdNative
 				{
 					m_songMode = arg(1) != 0;
 					m_queued = m_cued = -1;
+					m_chain = {};
 					m_session->cancelStagedPattern();
 					if(m_songMode && !m_playing)
 						m_row = 0;
@@ -507,7 +511,7 @@ namespace mdNative
 				if(p->position == m_pattern)
 					playingPatternChanged();
 				if(p->position == m_queued)
-					selectPattern(p->position);
+					cuePattern(p->position);
 			}
 			break;
 		case ed::g_mdSongDump:
@@ -647,6 +651,7 @@ namespace mdNative
 	{
 		m_kitSlot = static_cast<uint8_t>(_slot % Kit::g_slots);
 		m_kit = m_kits[m_kitSlot];
+		m_turned.fill(0);
 		m_kit.position = m_kitSlot;
 		m_session->setCurrentKit(m_kitSlot);
 		applyKit();
@@ -861,7 +866,33 @@ namespace mdNative
 		writePattern(p, start, end, false);
 	}
 
+	// One step of a track as the pattern has it, into the pattern that plays.
+	void Machinedrum::writeStep(const size_t _track, const size_t _step)
+	{
+		const auto& p = m_patterns[m_pattern];
+		const auto length = playedSteps();
+		if(_step < m_shownStart || _step - m_shownStart >= length)
+			return;
+		const auto n = _step - m_shownStart;
+		m_session->setPatternStep(_track, n, ed::hasTrig(p, _track, _step));
+		for(uint8_t i = 0; i < Kit::g_paramsPerTrack; ++i)
+		{
+			bool known = false;
+			const auto id = lockOf(m_kit.models[_track], i, known);
+			const auto value = ed::lockValue(p, _track, i, _step);
+			if(known)
+				m_session->setStepLock(_track, n, id, value.value_or(0), value.has_value());
+		}
+	}
+
+	// A pattern chosen by a message or a key: a chain ends.
 	void Machinedrum::selectPattern(const uint8_t _slot)
+	{
+		m_chain = {};
+		cuePattern(_slot);
+	}
+
+	void Machinedrum::cuePattern(const uint8_t _slot)
 	{
 		if(m_songMode)
 			return;
@@ -1020,6 +1051,7 @@ namespace mdNative
 			switched();
 		}
 		m_staged = m_session->sequencer().patternQueued();
+		recordBlock();
 		if(m_session->takeChainEnded())
 		{
 			stop();
@@ -1031,6 +1063,12 @@ namespace mdNative
 			m_ending = next < 0;
 			cueRow(next);
 			m_staged = next >= 0;
+		}
+		else if(!m_songMode && m_queued < 0 && m_chain.length)
+		{
+			cuePattern(m_chain.patterns[m_chain.next]);
+			m_chain.next = (m_chain.next + 1) % m_chain.length;
+			m_staged = m_session->sequencer().patternQueued();
 		}
 	}
 
@@ -1092,10 +1130,12 @@ namespace mdNative
 			writePattern(m_patterns[m_pattern], 0, m_patterns[m_pattern].length, false);
 		m_playing = true;
 		m_paused = false;
+		m_recorded.clear();
 		if(_step)
 			m_session->setTransportAt(bpm(), static_cast<double>(_step));
 		else
 			m_session->setTransport(true, bpm());
+		m_steps = m_session->sequencer().stepCounter();
 		m_kitLoads = m_session->engine().kitLoadCount();
 		m_rowPasses = m_session->patternPasses();
 		m_clock.restart();
@@ -1107,7 +1147,7 @@ namespace mdNative
 
 	void Machinedrum::pause()
 	{
-		m_armed = false;
+		m_armed = m_recording = false;
 		if(!m_playing)
 			return;
 		m_session->setTransport(false, bpm());
@@ -1187,7 +1227,9 @@ namespace mdNative
 
 	void Machinedrum::play()
 	{
-		if(m_playing)
+		if(m_playing && m_recording)
+			m_recording = false;
+		else if(m_playing)
 			pause();
 		else if(m_paused && !m_songMode && m_position < 0)
 			resume();
@@ -1206,7 +1248,7 @@ namespace mdNative
 		const bool was = m_playing || m_paused;
 		if(m_playing && (global().syncFlags & ed::mdGlobalBits::g_ctrlOut))
 			send({0xfc});
-		m_playing = m_paused = m_armed = false;
+		m_playing = m_paused = m_armed = m_recording = false;
 		m_staged = m_ending = false;
 		m_position = -1;
 		m_queued = m_cued = -1;
@@ -1227,24 +1269,8 @@ namespace mdNative
 		e.track = static_cast<uint8_t>(_track);
 		e.velocity = static_cast<float>(_velocity) / 127.0f;
 		m_session->submit(e);
-	}
-
-	bool Machinedrum::pressKey(const std::string& _key)
-	{
-		if(_key == "play")
-			play();
-		else if(_key == "stop")
-			stop();
-		else if(_key.rfind("trig", 0) == 0 && _key.size() > 4)
-		{
-			const int n = std::atoi(_key.c_str() + 4);
-			if(n < 1 || n > static_cast<int>(g_tracks))
-				return false;
-			trig(static_cast<size_t>(n - 1));
-		}
-		else
-			return false;
-		return true;
+		if(m_recording && m_playing)
+			recordTrig(_track);
 	}
 
 	void Machinedrum::clockTick()
@@ -1357,6 +1383,8 @@ namespace mdNative
 		s.kit = m_kitSlot;
 		s.pattern = m_pattern;
 		s.songRow = std::max(m_row, 0);
+		s.recording = m_recording;
+		s.knobPage = m_knobPage;
 		const auto& q = m_session->sequencer();
 		const auto& p = m_patterns[m_pattern];
 		size_t length = std::max<size_t>(1, p.length);
@@ -1451,6 +1479,7 @@ namespace mdNative
 		}
 
 		stop();
+		m_chain = {};
 		for(uint8_t i = 0; i < g_patterns; ++i)
 			m_patterns[i] = blankPattern(i);
 		for(uint8_t i = 0; i < Song::g_slots; ++i)

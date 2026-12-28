@@ -35,6 +35,8 @@ namespace mdJucePlugin
 			Stop,
 			// the Machinedrum's; + n: track n + 1
 			Trig1 = 0x10,
+			PanelKey = 0x40,	// data: the key's name (Machinedrum::pressKey)
+			Knob,				// b: the DATA ENTRY knob, data[0]: its steps (int8_t)
 			// the Monomachine's
 			BankGroup = 0x100,
 			BankTrigs,
@@ -45,6 +47,7 @@ namespace mdJucePlugin
 		};
 		static synthLib::DeviceCommand keyCommand(uint32_t _key);
 		static bool keyCommand(const std::string& _key, synthLib::DeviceCommand& _command);	// StudioLink::pressKey's names
+		static synthLib::DeviceCommand knobCommand(uint8_t _encoder, int _steps);
 
 		// The sample list's way to the message thread; it outlives the device.
 		class Samples

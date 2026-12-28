@@ -187,8 +187,8 @@ namespace mdDesk
 	const Profile& nativeProfile()
 	{
 		static const Profile p{"emu", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
-			"Machinedrum's machines without a ROM. LOAD ROM runs the real Machinedrum OS 1.63 instead. No live recording or "
-			"chains yet.", false, false, true, false};
+			"Machinedrum's machines without a ROM. LOAD ROM runs the real Machinedrum OS 1.63 instead.", false, false, true, true,
+			{200, 750}, {}, false};
 		return p;
 	}
 
@@ -1035,6 +1035,8 @@ namespace mdDesk
 	// What stops the UNDO KIT route before it starts: refused before the question is asked, and again when it runs
 	std::optional<Outcome> MdMachine::undoKitRefused() const
 	{
+		if(panelKeys() && !m_profile.menus)
+			return refuse("The native engine has no UNDO KIT: it is the machine's own, LOAD ROM to use it.");
 		if(!panelKeys())
 			return refuse(g_noUndoKitKeys);
 		if(!currentKit())
@@ -2315,7 +2317,7 @@ namespace mdDesk
 
 	bool MdMachine::tweakByPanel() const
 	{
-		return panelKeys() && m_port.turnKnob && m_telemetry.valid && m_telemetry.knobPage >= 0 && !m_telemetry.recording
+		return panelKeys() && m_profile.menus && m_port.turnKnob && m_telemetry.valid && m_telemetry.knobPage >= 0 && !m_telemetry.recording
 			&& !m_telemetry.gridEdit;
 	}
 
