@@ -82,9 +82,11 @@ function drawPatLib() {
 function drawLib(focus) {
 	if (!LIB.open || LIB.drag) return; const html = LIB.open === "kit" ? drawKitLib() : drawPatLib(), pop = $("#libpop"), had = focus || pop.contains(document.activeElement);
 	if (html === LIB.html && pop.firstChild && pop.dataset.kind === LIB.open) { if (focus && !pop.contains(document.activeElement)) libFocus(); return; }
-	LIB.html = html;
+	/* a slot that arrives while a name is typed redraws the list: the text and the caret stay */
+	const was = LIB.renaming != null && LIB.renaming === LIB.typed ? $("#lsin") : null, typed = was && [was.value, was.selectionStart, was.selectionEnd];
+	LIB.html = html; LIB.typed = LIB.renaming;
 	pop.innerHTML = html; pop.dataset.kind = LIB.open; pop.setAttribute("aria-label", LIB.open === "kit" ? "Kit library" : "Pattern chooser");
-	const inp = $("#lsin"); if (inp) { inp.focus({ preventScroll: true }); inp.select(); return; } if (had) libFocus();
+	const inp = $("#lsin"); if (inp) { inp.focus({ preventScroll: true }); if (typed) { inp.value = typed[0]; inp.setSelectionRange(typed[1], typed[2]); } else inp.select(); return; } if (had) libFocus();
 }
 function libFocus() {
 	const pop = $("#libpop"), el = pop.querySelector(".ls[aria-selected=true]"); if (!el) return; el.focus({ preventScroll: true });

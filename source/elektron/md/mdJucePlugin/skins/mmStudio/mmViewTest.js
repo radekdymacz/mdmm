@@ -904,6 +904,21 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 	check(M.clip().type === "kit" && M.clip().from === 2, "refused too: the kit stays copied");
 }
 
+/* ---- a slot read from the machine while a kit is renamed: the typed name and the caret stay ---- */
+{
+	const inp = () => ({ value: "OLD", selectionStart: 0, selectionEnd: 3, focus() { }, select() { this.all = true; }, setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; } });
+	const els = { "#lsin": inp() }, p = loaded(els), LIB = p.mockup.LIB;
+	let was = null;	/* the list drawn again: another input */
+	els["#libpop"] = { dataset: {}, firstChild: {}, querySelectorAll: () => [], querySelector: () => null, contains: () => true, setAttribute() { }, set innerHTML(html) { was = els["#lsin"]; els["#lsin"] = inp(); } };
+	Object.assign(LIB, { open: "kit", sel: 7 });
+	p.mockup.startRename(7);
+	check(els["#lsin"].all, "Rename: the name is selected");
+	Object.assign(els["#lsin"], { value: "NEW NA", selectionStart: 6, selectionEnd: 6 });
+	p.S().kits[40].name = "ARRIVED"; p.mockup.drawLib();
+	const fresh = els["#lsin"];
+	check(fresh !== was && fresh.value === "NEW NA" && fresh.selectionStart === 6 && !fresh.all, "another slot arrives: the typed text stays: " + fresh.value);
+}
+
 /* ---- "Load the edits, then save": the forced save goes only when the load was taken (the transport can start while asked) ---- */
 {
 	const p = loaded(), asked = [], toasts = [];
