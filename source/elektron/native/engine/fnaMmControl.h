@@ -94,6 +94,7 @@ namespace fna
             m_block = 0;
             m_pending = false;
             for(auto& l : m_lfo) l = MmLfo{};
+            m_lfoKnobs.fill(mmlfo::Params{});
             for(size_t k = 0; k < modSlots; ++k)
             {
                 m_modCfg[k] = ModConfig{};
@@ -124,7 +125,7 @@ namespace fna
             m_target[size_t(index)] = m_smoothed[size_t(index)] = m_published[size_t(index)] = w;
         }
 
-        void setLfo(const int lfo, const mmlfo::Params& params) { m_lfo[size_t(lfo)].p = params; }
+        void setLfo(const int lfo, const mmlfo::Params& params) { m_lfo[size_t(lfo)].p = m_lfoKnobs[size_t(lfo)] = params; }
         [[nodiscard]] const MmLfo& lfo(const int i) const { return m_lfo[size_t(i)]; }
         MmLfo& lfoState(const int i) { return m_lfo[size_t(i)]; }
 
@@ -256,7 +257,12 @@ namespace fna
         // The assign slots (kit ASSIGN, six sources x two rows; docs/MACHINES.md (MM CPU side of the track chain (review record))): the amount a source adds to a page word is `value * add * 1024`
         // (PTCH: `value * add * range * 2`), applied in the slot order 0..11 before the LFOs, clamped like them. Sources 0..3 are the joystick (right,
         // left, up, down: 0..127), 4 the note's velocity, 5 its key (the note number); the value of a source stays until it changes.
-        struct Assign { uint8_t page = 0, dest = 0; int8_t add = 0; };
+        struct Assign
+        {
+            uint8_t page = 0, dest = 0;
+            int8_t add = 0;
+            bool operator==(const Assign& o) const { return page == o.page && dest == o.dest && add == o.add; }
+        };
         void setAssign(const int slot, const Assign& a) { m_assign[size_t(slot)] = a; }
         void setSource(const int source, const int value) { m_source[size_t(source)] = value < 0 ? 0 : value > 127 ? 127 : value; }
         [[nodiscard]] static constexpr int assignSlots() { return 12; }
@@ -283,7 +289,7 @@ namespace fna
         [[nodiscard]] bool runsWhileSilent() const
         {
             for(const bool live : m_modLive) if(live) return true;
-            for(const auto& l : m_lfo) if(destinationWord(l.p) >= 0 && l.p.depth != 0) return true;
+            for(const auto& l : m_lfo) if((destinationWord(l.p) >= 0 || (l.p.page >= mmlfo::Lfo1 && l.p.page <= mmlfo::Lfo3)) && l.p.depth != 0) return true;
             return false;
         }
 
@@ -306,8 +312,35 @@ namespace fna
             if(amount > 0) v = int32_t(int64_t(v) + amount > mmlfo::maxWord ? mmlfo::maxWord : v + amount);
             else if(amount < 0) v = int32_t(int64_t(v) + amount < 0 ? 0 : v + amount);
         }
+        // An LFO whose PAGE is LFO 1..3 moves a value of that LFO: what it adds to a knob it adds here, an enumeration moves over its whole range at full
+        // depth. FNA's own reading of the page: the original's was not recorded. LFOs that name no such page run as before, bit for bit.
+        void modulateLfos()
+        {
+            const auto names = [](const mmlfo::Params& p) { return p.page >= mmlfo::Lfo1 && p.page <= mmlfo::Lfo3 && p.depth != 0; };
+            bool any = false;
+            for(const auto& p : m_lfoKnobs) any = any || names(p);
+            if(!any) return;
+            constexpr std::array<int, 8> count{9, 8, 5, 11, 7, 128, 128, 128};
+            std::array<std::array<int, 8>, 3> add{};
+            for(size_t k = 0; k < m_lfo.size(); ++k)
+            {
+                const auto& p = m_lfoKnobs[k];
+                if(!names(p)) continue;
+                if(m_pending) m_lfo[k].pending();
+                add[size_t(p.page - mmlfo::Lfo1)][p.dest & 7] += m_lfo[k].amount() >> 16;
+            }
+            for(size_t k = 0; k < m_lfo.size(); ++k)
+            {
+                const auto moved = [&](const uint8_t knob, const size_t i)
+                { return uint8_t(std::clamp(int(knob) + (count[i] == 128 ? add[k][i] : add[k][i] * count[i] / 128), 0, count[i] - 1)); };
+                const auto& from = m_lfoKnobs[k];
+                m_lfo[k].p = {moved(from.page, 0), moved(from.dest, 1), moved(from.trig, 2), moved(from.wave, 3), moved(from.mult, 4), moved(from.speed, 5),
+                              moved(from.interlace, 6), moved(from.depth, 7)};
+            }
+        }
         void pass(const uint32_t i)
         {
+            modulateLfos();
             // A: effective words
             m_published = m_smoothed;
             for(int slot = 0; slot < assignSlots(); ++slot)
@@ -398,6 +431,7 @@ namespace fna
         uint64_t m_nodeMask = 0;
         std::array<int32_t, mmcpu::smoothedWords> m_target{}, m_smoothed{}, m_published{};
         std::array<MmLfo, 3> m_lfo{};
+        std::array<mmlfo::Params, 3> m_lfoKnobs{};   // as they are set; m_lfo[].p is what plays (modulateLfos)
         std::array<ModConfig, modSlots> m_modCfg{};
         std::array<mod::Slot, modSlots> m_mod{};
         std::array<bool, modSlots> m_modLive{};

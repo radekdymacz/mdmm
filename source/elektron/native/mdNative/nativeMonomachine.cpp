@@ -111,6 +111,15 @@ namespace mdNative
 		return static_cast<uint8_t>(type);
 	}
 
+	// The LFOs of synth track t that have PAGE MIDI move the MIDI page of MIDI track t. They run on the engine's clock: a
+	// pass of 32 frames.
+	struct Monomachine::MidiLfos
+	{
+		std::array<std::array<fna::MmLfo, 3>, g_tracks> lfo;
+		std::array<bool, g_tracks> trig{};
+		uint32_t pass = 0;
+	};
+
 	Monomachine::Monomachine()
 		: m_session(std::make_unique<fna::Session>())
 		, m_blank(std::make_unique<fna::TrackParameters>())
@@ -121,6 +130,7 @@ namespace mdNative
 		*m_blank = m_session->trackParameters(0);
 		for(auto& t : m_tap)
 			t.assign(g_block, 0.0f);
+		m_midiLfos = std::make_unique<MidiLfos>();
 		m_in.reserve(1024);
 		m_out.reserve(256);
 		reset();
@@ -263,8 +273,19 @@ namespace mdNative
 		{
 		case 0x80: note(_t, _a, 0); break;
 		case 0x90: note(_t, _a, _b); break;
-		case 0xe0: m_session->setPitchBend(_t, (_a | (_b << 7)) - 8192); break;
+		case 0xe0:
+			// the joystick's right and left: the kit's ASSIGN rows say what they move
+			m_joystick[_t][0] = static_cast<uint8_t>(_b > 64 ? (_b - 64) * 127 / 63 : 0);
+			m_joystick[_t][1] = static_cast<uint8_t>(_b < 64 ? (64 - _b) * 127 / 64 : 0);
+			m_session->setMmJoystick(_t, m_joystick[_t]);
+			break;
 		case 0xb0:
+			if(_a == 1 || _a == 2)	// up and down
+			{
+				m_joystick[_t][_a + 1u] = _b & 127;
+				m_session->setMmJoystick(_t, m_joystick[_t]);
+				break;
+			}
 			if(_a == 123)
 				release(_t);
 			else if(const auto c = md::automation::decodeParameterChange(md::MachineModel::Monomachine, {0xb0, _a, _b}, 0))
@@ -297,13 +318,98 @@ namespace mdNative
 	{
 		if(m_poly && _t != m_track)
 			return;		// the other tracks are the voices of the one that plays
+		const auto arp = arpOf(_t);
+		const bool plays = arp.mode && !m_poly;
+		if(m_arps[_t].count && (!plays || (_velocity && m_held[_t].none())))
+			release(_t);	// it was switched off, or a new chord comes after the one that stayed
 		m_held[_t].set(_note, _velocity != 0);
+		if(plays)
+		{
+			arpNote(_t, _note, _velocity, arp);
+			return;
+		}
 		m_session->playNote(m_session->currentFrame(), _t, _note, static_cast<float>(_velocity ? _velocity : 127) / 127.0f, _velocity != 0);
+	}
+
+	Arp::Settings Monomachine::arpOf(const size_t _t) const
+	{
+		const auto& a = m_patterns[m_pattern].arp;
+		return Arp::Settings::of(a.mode[_t], a.playOjmp[_t], a.range[_t], a.speed[_t], a.trigs[_t], a.length[_t], a.steps[_t]);
+	}
+
+	// A key while the track's arpeggiator is on. KEY plays what is held; SID needs two notes and keeps them until the next
+	// chord; ADD keeps every note until the last key is let go.
+	void Monomachine::arpNote(const size_t _t, const uint8_t _note, const uint8_t _velocity, const Arp::Settings& _arp)
+	{
+		constexpr uint8_t key = 1, sid = 2;
+		auto& h = m_arps[_t];
+		const auto end = h.notes.begin() + h.count;
+		const auto found = std::find(h.notes.begin(), end, _note);
+		if(_velocity)
+		{
+			if(found == end && h.count < h.notes.size())
+				h.notes[h.count++] = _note;
+			h.velocity = _velocity;
+			if(!h.running && h.count >= (_arp.mode == sid ? 2 : 1))
+			{
+				h.arp.restart();
+				h.running = h.first = true;
+				h.left = 0;
+			}
+			return;
+		}
+		if(_arp.mode == key && found != end)
+		{
+			std::copy(found + 1, end, found);
+			--h.count;
+		}
+		if(m_held[_t].none() && !(_arp.mode == sid && h.running))
+			release(_t);
+	}
+
+	// The runs of the held notes, up to _frames ahead. The first note is a trig; the later ones start the envelopes that the
+	// TRIG keys name.
+	void Monomachine::arpAdvance(const size_t _frames)
+	{
+		for(size_t t = 0; t < g_tracks; ++t)
+		{
+			auto& h = m_arps[t];
+			if(!h.running)
+				continue;
+			const auto arp = arpOf(t);
+			if(!arp.mode)
+			{
+				release(t);
+				continue;
+			}
+			for(; h.left < static_cast<double>(_frames); h.left += Arp::period(arp) * tickFrames())
+			{
+				const int note = h.arp.next(arp, h.notes, h.count);
+				if(note < 0 || note > 127)
+					continue;
+				fna::Event e;
+				e.frame = m_session->currentFrame() + static_cast<uint64_t>(h.left);
+				e.track = static_cast<uint8_t>(t);
+				e.velocity = static_cast<float>(h.velocity) / 127.0f;
+				e.note = static_cast<int16_t>(note);
+				e.semitones = static_cast<float>(note - 60);
+				if(!h.first)
+				{
+					e.flags = fna::Event::partialTrig;
+					e.ticks = arp.trigs & 7;
+				}
+				h.first = false;
+				m_session->submit(e);
+			}
+			h.left -= static_cast<double>(_frames);
+		}
 	}
 
 	// Every note of the track is let go; what sounds releases as at its note off.
 	void Monomachine::release(const size_t _t)
 	{
+		m_arps[_t].count = 0;
+		m_arps[_t].running = false;
 		const auto at = m_session->currentFrame();
 		for(int n = 0; n < 128 && m_held[_t].any(); ++n)
 			if(m_held[_t].test(static_cast<size_t>(n)))
@@ -649,6 +755,19 @@ namespace mdNative
 		for(size_t i = 0; i < mm.multi.size(); ++i)
 			mm.multi[i] = v.multiEnv[i] & 127;
 		mm.portMode = (m_kit.portamentoMask >> _t) & 1 ? 0 : 1;
+		const auto bit = [&](const uint8_t _mask) { return (_mask >> _t) & 1; };
+		mm.legato = static_cast<uint8_t>(bit(m_kit.legatoAmp) | (bit(m_kit.legatoFilter) << 1) | (bit(m_kit.legatoLfo) << 2));
+		mm.keyTrack = static_cast<uint8_t>(bit(m_kit.lpfMask) | (bit(m_kit.hpfMask) << 1));
+		for(size_t i = 0; i < mm.assign.size(); ++i)
+		{
+			// MIRR: the left goes the other way of the right
+			const bool mirrored = (i == 2 || i == 3) && bit(m_kit.mirrorMask);
+			const auto from = mirrored ? i - 2 : i;
+			const auto add = m_kit.assignAdd[_t][from];
+			mm.assign[i] = {static_cast<uint8_t>(m_kit.assignPage[_t][from] & 127), static_cast<uint8_t>(m_kit.assignDest[_t][from] & 7),
+				static_cast<int8_t>(mirrored ? std::min(-add, 127) : add)};
+		}
+		mm.joystick = m_joystick[_t];
 		mm.outputs = ed::mmRoutingOutputs(m_kit.routing[_t]);
 		mm.input = machine && machine->fx ? ed::mmKitInput(m_kit, _t).value_or(fna::MmMachineCandidate::noInput) : 0;
 		m_session->setTrackParameters(_t, p);
@@ -805,7 +924,8 @@ namespace mdNative
 		auto& s = *m_session;
 		const auto at = [&](const size_t _n) { return _start + _n % _length; };
 		const auto lock = [&](const size_t _n, const L _id, const size_t _value) { s.setStepLock(_t, _n, _id, static_cast<float>(_value), true); };
-		const auto& trigs = _pattern.amp[_t];
+		// a step with an envelope or with none (a trigless trig: its note and its locks); what it does not start runs on
+		const auto trigs = _pattern.amp[_t] | _pattern.filter[_t] | _pattern.lfo[_t] | _pattern.pitch[_t];
 		for(size_t n = 0; n < _length; ++n)
 		{
 			const bool trig = ed::mmStepSet(trigs, at(n));
@@ -814,6 +934,8 @@ namespace mdNative
 			s.setStepSwing(_t, n, ed::mmStepSet(_pattern.swing[_t], at(n)));
 			if(!trig)
 				continue;
+			s.setStepTrigMask(_t, n, static_cast<uint8_t>((ed::mmStepSet(_pattern.amp[_t], at(n)) ? 1 : 0) | (ed::mmStepSet(_pattern.filter[_t], at(n)) ? 2 : 0)
+				| (ed::mmStepSet(_pattern.lfo[_t], at(n)) ? 4 : 0)));
 			uint8_t note = Pattern::g_noNote;
 			for(size_t back = 0; back < _length && note > 127; ++back)
 				note = _pattern.notes[_t][at(n + _length - back)];
@@ -1057,11 +1179,132 @@ namespace mdNative
 		v.count = 0;
 	}
 
+	void Monomachine::midiStop(const size_t _t)
+	{
+		midiRelease(_t);
+		m_midi[_t].arpCount = 0;
+	}
+
+	Arp::Settings Monomachine::midiArpOf(const size_t _t) const
+	{
+		const auto& a = m_patterns[m_pattern].midiArp;
+		return Arp::Settings::of(a.mode[_t], a.playOjmp[_t], a.range[_t], a.speed[_t], 0, a.length[_t], a.steps[_t]);
+	}
+
+	// A note of the track after the transposes, -1 out of range.
+	int Monomachine::midiNote(const size_t _t, const int _note) const
+	{
+		const auto& p = m_patterns[m_pattern];
+		return fna::mmTransposedNote(_note, p.patternTranspose + p.midiTranspose.track[_t] + m_part.transpose + m_part.midiTracks[_t] + m_multiTranspose,
+			p.midiTranspose.scale[_t], p.midiTranspose.key[_t]);
+	}
+
 	void Monomachine::midiAdvance(const size_t _frames)
 	{
+		const auto frames = static_cast<double>(_frames);
 		for(size_t t = 0; t < g_tracks; ++t)
-			if(auto& v = m_midi[t]; v.count && v.left >= 0 && (v.left -= static_cast<double>(_frames)) <= 0)
-				midiRelease(t);
+		{
+			auto& v = m_midi[t];
+			if((v.count || v.arpCount) && v.left >= 0 && (v.left -= frames) <= 0)
+				midiStop(t);
+			midiArp(t, frames);
+		}
+	}
+
+	void Monomachine::midiArp(const size_t _t, const double _frames)
+	{
+		auto& v = m_midi[_t];
+		if(!v.arpCount)
+			return;
+		const auto arp = midiArpOf(_t);
+		if(!arp.mode)
+		{
+			midiStop(_t);
+			return;
+		}
+		for(v.arpLeft -= _frames; v.arpLeft <= 0; v.arpLeft += Arp::period(arp) * tickFrames())
+		{
+			const int base = v.arp.next(arp, v.arpNotes, v.arpCount);
+			if(base < 0)
+				continue;
+			midiRelease(_t);
+			if(const int note = midiNote(_t, base); note >= 0)
+			{
+				v.notes[v.count++] = static_cast<uint8_t>(note);
+				send({static_cast<uint8_t>(0x90 | v.channel), static_cast<uint8_t>(note), v.velocity});
+			}
+		}
+	}
+
+	void Monomachine::midiLfos()
+	{
+		auto& l = *m_midiLfos;
+		if(!m_playing)
+		{
+			m_midiPasses = m_frame / 32;
+			return;
+		}
+		const auto tempo = fna::mmcpu::clampTempo(fna::mmcpu::tempoWord(bpm()));
+		for(; m_midiPasses < m_frame / 32; ++m_midiPasses, ++l.pass)
+		{
+			for(size_t t = 0; t < g_tracks; ++t)
+			{
+				for(auto& o : l.lfo[t])
+				{
+					if((l.pass & 1) == 0)
+						o.evenPass(tempo);
+					if((l.pass & 7) == 0)
+						o.clock(tempo, fna::mmcpu::tickBlocks, l.trig[t]);
+				}
+				if((l.pass & 7) == 0)
+					l.trig[t] = false;
+				if((l.pass & 15) == 0)
+					midiValues(t);		// every 512 frames
+			}
+		}
+	}
+
+	// Sends what changed of the bend and the four CCs: the page of the last trig, moved by the LFOs.
+	void Monomachine::midiValues(const size_t _t)
+	{
+		auto& v = m_midi[_t];
+		if(v.channel > 15 || ((m_mutes >> (6 + _t)) & 1) || v.sent[0] == 0xff)
+			return;			// no trig yet
+		const auto page = moved(_t, v.page);
+		if(v.sent[0] != page[g_midiBend])
+			send({static_cast<uint8_t>(0xe0 | v.channel), 0, page[g_midiBend]});
+		v.sent[0] = page[g_midiBend];
+		for(size_t c = 0; c < 4; ++c)
+		{
+			const auto value = page[g_midiCc + c];
+			if(v.sent[2 + c] == value)
+				continue;
+			v.sent[2 + c] = value;
+			const auto cc = global().midiSeqCcs[_t][c];
+			if(cc <= 127)
+				send({static_cast<uint8_t>(0xb0 | v.channel), cc, value});
+			else
+				send({static_cast<uint8_t>(0xd0 | v.channel), value});	// AFT
+		}
+	}
+
+	// A MIDI page with what the LFOs add to it now.
+	std::array<uint8_t, 8> Monomachine::moved(const size_t _t, std::array<uint8_t, 8> _page)
+	{
+		for(size_t i = 0; i < 3; ++i)
+		{
+			auto& o = m_midiLfos->lfo[_t][i];
+			const auto& knobs = m_kit.tracks[_t].pages[g_lfoPage + i];
+			std::array<uint8_t, 8> f{};
+			for(size_t k = 0; k < f.size(); ++k)
+				f[k] = lfoValue(k, knobs[k] & 127);
+			o.p = {f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]};
+			if(o.p.page != fna::mmlfo::Midi || !o.p.depth)
+				continue;
+			auto& to = _page[o.p.dest & 7];
+			to = static_cast<uint8_t>(std::clamp(to + (o.amount() >> 16), 0, 127));
+		}
+		return _page;
 	}
 
 	void Monomachine::midiStep(const size_t _step)
@@ -1071,60 +1314,56 @@ namespace mdNative
 		for(uint8_t t = 0; t < g_tracks; ++t)
 		{
 			if(ed::mmStepSet(p.midiNoteOff[t], _step))
-				midiRelease(t);
+				midiStop(t);
 			const auto channel = global().midiSeqChannels[t];
 			if(!ed::mmStepSet(p.midiTrig[t], _step) || ((m_mutes >> (6 + t)) & 1) || channel > 15)
 				continue;
-			midiRelease(t);
-			auto page = m_kit.tracks[t].midi;
+			midiStop(t);
+			auto& v = m_midi[t];
+			v.page = m_kit.tracks[t].midi;
 			bool program = false;	// a program change goes only where it is locked
 			for(size_t row = 0; row < std::min(params.size(), Pattern::g_lockRows); ++row)
 				if(params[row].track == t && params[row].page == g_pages && p.lockRows[row][_step] <= 127)
 				{
-					page[params[row].param] = p.lockRows[row][_step];
+					v.page[params[row].param] = p.lockRows[row][_step];
 					program |= params[row].param == g_midiProgram;
 				}
-			auto& v = m_midi[t];
+			m_midiLfos->trig[t] = true;
 			v.channel = channel;
-			const auto status = [&](const uint8_t _kind) { return static_cast<uint8_t>(_kind | channel); };
-			if(v.sent[0] != page[g_midiBend])
-				send({status(0xe0), 0, page[g_midiBend]});
-			v.sent[0] = page[g_midiBend];
+			if(v.sent[0] == 0xff)
+				v.sent[0] = 0xfe;	// the first trig: everything is sent
+			const auto page = moved(t, v.page);
 			if(program && v.sent[1] != page[g_midiProgram])
 			{
-				send({status(0xc0), page[g_midiProgram]});
+				send({static_cast<uint8_t>(0xc0 | channel), page[g_midiProgram]});
 				v.sent[1] = page[g_midiProgram];
 			}
-			for(size_t c = 0; c < 4; ++c)
-			{
-				const auto value = page[g_midiCc + c];
-				if(v.sent[2 + c] == value)
-					continue;
-				v.sent[2 + c] = value;
-				const auto cc = global().midiSeqCcs[t][c];
-				if(cc <= 127)
-					send({status(0xb0), cc, value});
-				else
-					send({status(0xd0), value});	// AFT
-			}
+			midiValues(t);
 			if(!ed::mmStepSet(p.midiNote[t], _step))
 				continue;
-			const auto velocity = std::max<uint8_t>(page[g_midiVel], 1);
-			for(size_t i = 0; i < std::min<size_t>(p.midiNoteCount, Pattern::g_midiNoteCapacity) && v.count < v.notes.size(); ++i)
+			v.velocity = std::max<uint8_t>(page[g_midiVel], 1);
+			const auto arp = midiArpOf(t);
+			for(size_t i = 0; i < std::min<size_t>(p.midiNoteCount, Pattern::g_midiNoteCapacity) && v.count < v.notes.size() && v.arpCount < v.arpNotes.size(); ++i)
 			{
 				const auto e = ed::mmNoteEntry(p.midiNotes[i]);
 				if(e.track != t || e.step != _step)
 					continue;
-				const int note = fna::mmTransposedNote(e.note, p.patternTranspose + p.midiTranspose.track[t] + m_part.transpose + m_part.midiTracks[t]
-					+ m_multiTranspose, p.midiTranspose.scale[t], p.midiTranspose.key[t]);
+				if(arp.mode)
+				{
+					v.arpNotes[v.arpCount++] = e.note;
+					continue;
+				}
+				const int note = midiNote(t, e.note);
 				if(note < 0)
 					continue;
 				v.notes[v.count++] = static_cast<uint8_t>(note);
-				send({status(0x90), static_cast<uint8_t>(note), velocity});
+				send({static_cast<uint8_t>(0x90 | channel), static_cast<uint8_t>(note), v.velocity});
 			}
-			const double stepFrames = static_cast<double>(ClockFollower::g_tickNumerator) / m_tempo
-				* fna::Sequencer::ticksPerStep(std::min<uint32_t>(p.multiplier, 3));
+			const double stepFrames = tickFrames() * fna::Sequencer::ticksPerStep(std::min<uint32_t>(p.multiplier, 3));
 			v.left = page[g_midiLen] == g_midiHold ? -1 : std::max(1.0, page[g_midiLen] / g_midiLenStep * stepFrames);
+			v.arp.restart();
+			v.arpLeft = 0;
+			midiArp(t, 0);		// its first note now
 		}
 	}
 
@@ -1363,6 +1602,7 @@ namespace mdNative
 
 	void Monomachine::renderBlock(const float* const* _in, float* const* _out, const size_t _frames)
 	{
+		arpAdvance(_frames);
 		std::array<float, g_block> left{}, right{};
 		std::array<fna::Session::TapPair, 3> taps;
 		for(size_t i = 0; i < taps.size(); ++i)
@@ -1394,6 +1634,7 @@ namespace mdNative
 		}
 		m_frame += _frames;
 		midiAdvance(_frames);
+		midiLfos();
 		afterBlock();
 	}
 

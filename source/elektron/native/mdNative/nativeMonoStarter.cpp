@@ -131,6 +131,10 @@ namespace mdNative
 			track.midi = {6, 100, 64, 0, 0, 0, 0, 0};
 			track.multiEnv = {0, 0, 127, 127, 0, 0};	// leaves the level alone
 			ed::mmSetKitOutputs(k, t, 1);
+			// the joystick bends two semitones: JOY R/L, PTCH 2/12, mirrored to the left
+			k.assignPage[t].fill(0);
+			k.assignDest[t][0] = 1;
+			k.assignAdd[t][0] = 63;
 		}
 		k.trigPos.fill(Kit::g_noTrigPos);
 		return k;
@@ -176,6 +180,7 @@ namespace mdNative
 			auto& k = _kits[s];
 			auto& p = _patterns[s];
 			setName(k.name, names[s]);
+			k.lpfMask = k.hpfMask = 0;	// their filters are set for no KEY tracking
 			p.length = 64;
 			for(size_t t = 0; t < Kit::g_tracks; ++t)
 			{

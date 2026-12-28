@@ -147,6 +147,7 @@ namespace fna
 			step.condition = TrigCondition::None;
 			step.conditionA = 1;
 			step.conditionB = 2;
+			step.trigMask = 7;
 		}
 	}
 

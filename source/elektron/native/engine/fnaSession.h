@@ -243,6 +243,7 @@ namespace fna
         bool setMmPage(size_t track, size_t group, const std::array<double,8>& knobs);
         bool setMmLfo(size_t track, size_t lfo, const std::array<double,8>& values);
         bool setMmMulti(size_t track, const std::array<double,4>& knobs);
+        bool setMmJoystick(size_t track, const std::array<uint8_t, 4>& position);
         bool setMmPortMode(size_t track, int mode);
         bool setMmRouting(size_t track, int outputs, int input);
         // Sample player and RAM recorder (docs/DSP-MD.md (MD sample player (ROM-nn, RAM-Pn) and RAM recorder (RAM-Rn): review record)): knobs, source, buffer, fine positions (Engine).
@@ -349,6 +350,7 @@ namespace fna
 		void setAccentEditAll(bool _all);
 		void setSlideEditAll(bool _all);
 		void setStepAccent(size_t _track, size_t _step, bool _on);
+		void setStepTrigMask(size_t _track, size_t _step, uint8_t _mask);	// the envelopes a Monomachine step fires: 1 AMP, 2 FLT, 4 LFO
 		void setStepSlide(size_t _track, size_t _step, bool _on);
 		void setStepSwing(size_t _track, size_t _step, bool _on);
 		void setPatternAccent(size_t _step, bool _on);

@@ -125,6 +125,10 @@ namespace fna
             // Routing (docs/MACHINES.md (Monomachine FX machines and the bus model (review record)), kit bytes 0x1c7..0x1d0): the output buses the track adds to (bit 0 AB, 1 CD, 2 EF) and, for an FX machine, its input
             // (0 NEIGHBOR, 1 INP A, 2 INP B, 3 INP A+B, 4 BUS AB, 5 BUS CD, 6 BUS EF, 7 none).
             uint8_t outputs = 1, input = 0;
+            uint8_t legato = 7;     // the envelopes a note played over a held one fires again (kit LEGATO: bit 0 AMP, 1 FLT, 2 LFO)
+            uint8_t keyTrack = 0;   // the filters that follow the note (kit KEY: bit 0 LPF, 1 HPF)
+            std::array<MmTrackControl::Assign, 12> assign{};   // the kit's ASSIGN slots
+            std::array<uint8_t, 4> joystick{};                 // where the joystick stands: right, left, up, down
             // Mod 4 of the one slot model (fnaMmControl.h ModConfig): the engine derives it from the track's extra slot 2 (fna::syncMmMod).
             std::array<MmTrackControl::ModConfig, MmTrackControl::modSlots> mod{};   // Mod 2, Mod 3, Mod 4 (the perfect generator, 2026-11-08: three typed slots)
             // Source noise (docs/MODULAR-CHAIN.md "Source noise"): added to the machine's words in front of the chain; amount 0 = off, the path skipped. Every machine that runs through this chain has it.
@@ -135,6 +139,7 @@ namespace fna
             bool operator==(const Raw& o) const
             {
                 if(words != o.words || page != o.page || multi != o.multi || portMode != o.portMode || outputs != o.outputs || input != o.input || mod != o.mod || noise != o.noise ||
+                   legato != o.legato || keyTrack != o.keyTrack || assign != o.assign || joystick != o.joystick ||
                    chainBypass != o.chainBypass) return false;
                 for(size_t i = 0; i < lfo.size(); ++i)
                     if(lfo[i].page != o.lfo[i].page || lfo[i].dest != o.lfo[i].dest || lfo[i].trig != o.lfo[i].trig || lfo[i].wave != o.lfo[i].wave || lfo[i].mult != o.lfo[i].mult ||
@@ -345,10 +350,18 @@ namespace fna
                 for(size_t k = 0; k < raw.multi.size(); ++k) m_multi.setKnob(int(k), raw.multi[k]);
             }
             m_controls = raw;
+            applyKit();
             m_chain.setBypass(raw.chainBypass);
             m_noise.set(raw.noise);
             m_semitones = pitchRatio == 1.0 ? 0.0 : 12.0 * std::log2(pitchRatio);
             return true;
+        }
+        // The kit's switches and ASSIGN slots: no knobs, so nothing to smooth. The routing of the key word: mode bits 9 and 11 (docs/MACHINES.md (MM filter cutoff indices)).
+        void applyKit()
+        {
+            for(size_t k = 0; k < m_controls.assign.size(); ++k) m_control.setAssign(int(k), m_controls.assign[k]);
+            for(size_t k = 0; k < m_controls.joystick.size(); ++k) m_control.setSource(int(k), m_controls.joystick[k]);
+            m_chain.words().modeWord = ((m_controls.keyTrack & 1) ? 0x200 : 0) | ((m_controls.keyTrack & 2) ? 0x800 : 0);
         }
         [[nodiscard]] const Raw& controls() const { return m_controls; }
         [[nodiscard]] double pitchRatio() const { return m_semitones == 0.0 ? 1.0 : std::exp2(m_semitones / 12.0); }   // the ratio the last setControls named
@@ -389,9 +402,13 @@ namespace fna
             const int32_t p = m_pitchWord;
             r.y(mm::rec::kPitch) = p;
             const bool glide = m_sounding && (m_controls.portMode == 0 || (legato && m_held));
+            const bool held = m_held;
             m_held = true;
             if(!glide) { r.x(-0x21) = p; r.x(-0x22) = p; r.x(-0x20) = p; r.x(-0x1f) = 0; }
-            const uint8_t fire = m_sounding ? mask : uint8_t(7);
+            // a whole note over a held key: the kit's LEGATO switches say what starts again
+            const bool over = mask == 7 && legato && held;
+            const uint8_t fire = over ? m_controls.legato : m_sounding ? mask : uint8_t(7);
+            if(!m_sounding && !(fire & 1)) return;   // its envelope has ended and does not start again
             if(fire & 1)
             {
                 r.y(mm::rec::kPending) = mm::sext24(uint32_t(r.y(mm::rec::kPending)) | 0x80u);
@@ -704,6 +721,7 @@ namespace fna
             for(size_t k = 0; k < parameterCount; ++k) m_control.settleKnob(mmcpu::pageWords + int(k), int(uint32_t(m_controls.words[k]) >> 7));
             m_control.settleKnob(mmcpu::wordLevel, 127);
             m_control.setTempo(m_tempoWord);
+            applyKit();
             m_multi.reset();
             for(int k = 0; k < 4; ++k) m_multi.setKnob(k, m_controls.multi[size_t(k)]);
         }

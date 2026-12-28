@@ -961,6 +961,8 @@ namespace fna
         static constexpr uint8_t releaseTrig = 2;
         // Trigger of an arpeggiator note after the first: `ticks` is the mask of the envelopes it fires again (bit 0 AMP, 1 FLT, 2 LFO); the pitch always changes.
         static constexpr uint8_t partialTrig = 4;
+        // With partialTrig, a step that does not fire the amplifier's envelope: it changes the voice that sounds and starts none.
+        static constexpr uint8_t quietTrig = 32;
         // Trigger / NoteOff of a multi-trig note (Session::multiTrigNote): besides the note, a Monomachine track starts (note on) or releases (note off) its multi envelope.
         static constexpr uint8_t multiTrig = 8;
         // A played note (keyboard, MIDI, note-on / note-off commands): on a monophonic track it goes through the note stack (MonoParameters). Sequencer trigs never carry it.
@@ -1288,6 +1290,7 @@ namespace fna
         bool setMmLfo(size_t track, size_t lfo, const std::array<double,8>& values);
         // The multi envelope ATK DEC SUS REL (knobs 0..127).
         bool setMmMulti(size_t track, const std::array<double,4>& knobs);
+        bool setMmJoystick(size_t track, const std::array<uint8_t, 4>& position);   // right, left, up, down: the first sources of the ASSIGN slots
         bool setMmPortMode(size_t track, int mode);   // PORTAMENTO 0 ALWAYS, 1 ONLY LEGATO
         // The routing of a Monomachine track (docs/MACHINES.md (Monomachine FX machines and the bus model (review record))): the output buses it adds to (bit 0 AB, 1 CD, 2 EF) and, for an FX machine, its input
         // (0 NEIGHBOR, 1 INP A, 2 INP B, 3 INP A+B, 4 BUS AB, 5 BUS CD, 6 BUS EF, 7 none).

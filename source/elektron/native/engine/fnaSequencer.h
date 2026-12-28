@@ -204,6 +204,7 @@ namespace fna
 		void setSlideEditAll(bool _all);
 		// Per-track step flags (used when the matching EditAll is false) and pattern-wide step flags (EditAll true).
 		void setStepAccent(size_t _track, size_t _step, bool _on);
+		void setStepTrigMask(size_t _track, size_t _step, uint8_t _mask);
 		void setStepSlide(size_t _track, size_t _step, bool _on);
 		void setStepSwing(size_t _track, size_t _step, bool _on);
 		void setPatternAccent(size_t _step, bool _on);
@@ -300,6 +301,7 @@ namespace fna
 				int16_t graceGap = 0;
 				TrigCondition condition = TrigCondition::None;
 				uint8_t conditionA = 1, conditionB = 2;
+				uint8_t trigMask = 7;	// Monomachine: the envelopes the step fires (bit 0 AMP, 1 FLT, 2 LFO)
 				std::array<Lock, maximumLocksPerStep> locks{};
 			};
 			std::array<Step, maximumPatternSteps> steps{};

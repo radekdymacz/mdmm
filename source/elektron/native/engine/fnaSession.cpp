@@ -452,6 +452,11 @@ namespace fna
         return m_engine.setMmPage(track, group, knobs);
     }
 
+    bool Session::setMmJoystick(size_t track, const std::array<uint8_t, 4>& position)
+    {
+        return m_engine.setMmJoystick(track, position);
+    }
+
     bool Session::setMmPortMode(size_t track, int mode)
     {
         return m_engine.setMmPortMode(track, mode);
@@ -756,6 +761,7 @@ namespace fna
 	void Session::setAccentEditAll(const bool _all) { m_sequencer.setAccentEditAll(_all); }
 	void Session::setSlideEditAll(const bool _all) { m_sequencer.setSlideEditAll(_all); }
 	void Session::setStepAccent(const size_t _track, const size_t _step, const bool _on) { m_sequencer.setStepAccent(_track, _step, _on); }
+	void Session::setStepTrigMask(const size_t _track, const size_t _step, const uint8_t _mask) { m_sequencer.setStepTrigMask(_track, _step, _mask); }
 	void Session::setStepSlide(const size_t _track, const size_t _step, const bool _on) { m_sequencer.setStepSlide(_track, _step, _on); }
 	void Session::setStepSwing(const size_t _track, const size_t _step, const bool _on) { m_sequencer.setStepSwing(_track, _step, _on); }
 	void Session::setPatternAccent(const size_t _step, const bool _on) { m_sequencer.setPatternAccent(_step, _on); }

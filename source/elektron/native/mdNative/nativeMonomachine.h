@@ -1,5 +1,6 @@
 #pragma once
 
+#include "nativeArp.h"
 #include "nativeClock.h"
 
 #include "elektronData/mmGlobal.h"
@@ -27,9 +28,8 @@ namespace mdNative
 	// message follows what the editor's probes measured on OS 1.32B (doc/modern-ux/MM-P0-RESULT.md, PROBES-manual-gaps.md).
 	// Dumps are taken at any time: there is no SYSEX RECV screen here.
 	//
-	// Not played: the ASSIGN pages, the KEY switches (the filter always follows the note), the LEGATO switches, steps that
-	// start only the filter's or the LFOs' envelopes or hold locks without a trig, the arpeggiators on played notes and on
-	// the MIDI tracks, the locks of the MIDI tracks' LFOs, user waveforms.
+	// Not played: the locks of LFO values that a MIDI track hears, user waveforms. An arpeggiator plays a track's held notes
+	// but not in POLY, where every note has its voice.
 	//
 	// One thread at a time. Rendering allocates nothing; a SysEx dump received or answered allocates its value.
 	class Monomachine
@@ -147,6 +147,11 @@ namespace mdNative
 		void sendStatus(uint8_t _param);
 
 		void note(size_t _track, uint8_t _note, uint8_t _velocity);
+		Arp::Settings arpOf(size_t _track) const;
+		Arp::Settings midiArpOf(size_t _track) const;
+		void arpNote(size_t _track, uint8_t _note, uint8_t _velocity, const Arp::Settings& _arp);
+		void arpAdvance(size_t _frames);
+		double tickFrames() const { return static_cast<double>(ClockFollower::g_tickNumerator) / m_tempo; }
 		void release(size_t _track);
 		void releaseAll();
 
@@ -181,6 +186,12 @@ namespace mdNative
 		void midiStep(size_t _step);
 		void midiAdvance(size_t _frames);
 		void midiRelease(size_t _track);
+		void midiStop(size_t _track);
+		void midiArp(size_t _track, double _frames);
+		std::array<uint8_t, 8> moved(size_t _track, std::array<uint8_t, 8> _page);
+		void midiValues(size_t _track);
+		void midiLfos();
+		int midiNote(size_t _track, int _note) const;
 
 		// transport
 		float bpm() const { return static_cast<float>(m_tempo) / 24.0f; }
@@ -225,6 +236,18 @@ namespace mdNative
 		uint32_t m_dumps = 0, m_badDumps = 0;
 
 		std::array<std::bitset<128>, g_tracks> m_held;	// the notes MIDI holds
+		// The notes a track's arpeggiator turns into a run.
+		struct Held
+		{
+			Arp arp;
+			std::array<uint8_t, Arp::g_notes> notes{};	// in the order they came
+			uint8_t count = 0;
+			uint8_t velocity = 0;
+			bool running = false, first = false;
+			double left = 0;		// frames to the next note
+		};
+		std::array<Held, g_tracks> m_arps;
+		std::array<std::array<uint8_t, 4>, g_tracks> m_joystick{};	// right, left, up, down
 		std::array<uint8_t, 2> m_nrpn{0x7f, 0x7f};
 
 		bool m_playing = false;
@@ -249,8 +272,18 @@ namespace mdNative
 			uint8_t channel = 0;
 			double left = 0;		// frames to the note offs; negative: until a NOTE OFF
 			std::array<uint8_t, 6> sent{};	// PB, PCHG, CC1-4 as they were sent last; 0xff none
+			std::array<uint8_t, 8> page{};	// the MIDI page of its last trig, its locks in it
+			uint8_t velocity = 0;
+			Arp arp;
+			std::array<uint8_t, Arp::g_notes> arpNotes{};
+			uint8_t arpCount = 0;			// 0: no arpeggiator runs
+			double arpLeft = 0;				// frames to its next note
 		};
 		std::array<MidiVoice, g_tracks> m_midi;
+		// The LFOs of the synth tracks as the MIDI tracks beside them hear them (PAGE MIDI).
+		struct MidiLfos;
+		std::unique_ptr<MidiLfos> m_midiLfos;
+		uint64_t m_midiPasses = 0;	// of 32 frames
 
 		bool m_armed = false;
 		uint64_t m_frame = 0;

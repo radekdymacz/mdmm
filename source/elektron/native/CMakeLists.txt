@@ -102,7 +102,7 @@ add_library(mdNative STATIC
 	mdNative/nativeStarter.cpp
 	mdNative/nativeMonomachine.cpp mdNative/nativeMonomachine.h
 	mdNative/nativeMonoStarter.cpp
-	mdNative/nativeClock.h)
+	mdNative/nativeArp.h mdNative/nativeClock.h)
 target_link_libraries(mdNative PUBLIC elektronData PRIVATE fnaEngine mdLib)
 target_include_directories(mdNative PUBLIC mdNative ${CMAKE_CURRENT_SOURCE_DIR}/../md ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 target_compile_features(mdNative PUBLIC cxx_std_17)
@@ -126,7 +126,7 @@ if(BUILD_TESTING)
 	add_executable(nativeMonomachineTest mdNative/nativeMonomachineTest.cpp)
 	target_link_libraries(nativeMonomachineTest PRIVATE mdNative fnaEngine)
 	set_property(TARGET nativeMonomachineTest PROPERTY FOLDER "Elektron/test")
-	foreach(part machines protocol plays notes song midi clock state starter blocks samples)
+	foreach(part machines protocol plays notes song midi clock state starter blocks perform arps samples)
 		add_test(NAME nativeMonomachineTest-${part} COMMAND nativeMonomachineTest ${part})
 		set_tests_properties(nativeMonomachineTest-${part} PROPERTIES LABELS "UnitTest" TIMEOUT 120)
 	endforeach()

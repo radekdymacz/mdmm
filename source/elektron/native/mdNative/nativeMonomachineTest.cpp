@@ -611,6 +611,261 @@ namespace
 		check(a == b, "the same audio in blocks of 64 and 2048");
 	}
 
+	// The loudest of the notes from _low to _high in the last run.
+	int heard(const std::vector<float>& _x, const int _low, const int _high, const size_t _from, const size_t _count)
+	{
+		int best = 0;
+		double level = 0.002;
+		for(int n = _low; n <= _high; ++n)
+			if(const auto v = tone(_x, n, _from, _count); v > level)
+			{
+				level = v;
+				best = n;
+			}
+		return best;
+	}
+
+	// The kit's KEY, LEGATO and ASSIGN, and the steps that start some of the envelopes.
+	void perform()
+	{
+		constexpr size_t step = 5512;
+		const auto load = [](Rig& _rig, const ed::MmKit& _k)
+		{
+			_rig.send({0xb0, 123, 0});
+			_rig.run(8192);
+			_rig.send(ed::encodeMmKit(_k));
+			_rig.send(ed::mmLoadKit(_k.position));
+			_rig.run(256);
+		};
+		const auto play = [](Rig& _rig, const uint8_t _note, const uint8_t _velocity = 127)
+		{
+			_rig.send({0x90, _note, _velocity});
+			_rig.run(16384);
+			const auto v = tone(_rig.left, _note, 8192, 8192);
+			_rig.send({0x80, _note, 0});
+			_rig.run(16384);
+			return v;
+		};
+
+		// KEY, as measured on the OS (PROBES-manual-gaps.md, P10): a low LPF and a high HPF, C-1 and C-5
+		{
+			Rig rig;
+			auto k = rig.sine(20);
+			k.tracks[0].pages[2] = {0, 24, 0, 0, 0, 0, 64, 64};
+			load(rig, k);
+			const auto low = play(rig, 36), high = play(rig, 84);
+			k.lpfMask = 0;
+			load(rig, k);
+			const auto lowOff = play(rig, 36), highOff = play(rig, 84);
+			std::printf("  LPF on %.4f %.4f, off %.4f %.4f\n", low, high, lowOff, highOff);
+			check(low > 0.02 && high > 0.7 * low, "the LPF follows the note");
+			check(lowOff < 0.1 * low && highOff < 0.1 * high && highOff < lowOff, "KEY LPF off: it stays");
+			k.tracks[0].pages[2] = {80, 47, 0, 0, 0, 0, 64, 64};
+			k.lpfMask = 0x3f;
+			load(rig, k);
+			const auto through = play(rig, 84);
+			k.hpfMask = 0;
+			load(rig, k);
+			const auto stays = play(rig, 84);
+			std::printf("  HPF on %.4f, off %.4f\n", through, stays);
+			check(through < 0.1 * stays, "KEY HPF: the high note gets through only when it is off");
+		}
+		// LEGATO: a note over a held one starts the amplifier's envelope again, or not
+		for(const bool again : {true, false})
+		{
+			Rig rig;
+			auto k = rig.sine(20);
+			k.tracks[0].pages[1] = {0, 0, 30, 0, 64, 60, 64, 0};	// a short decay
+			k.legatoAmp = again ? 0xff : 0xfe;
+			load(rig, k);
+			rig.send({0x90, 60, 127});
+			rig.run(44032);
+			rig.send({0x90, 67, 127});
+			rig.run(4096);
+			const auto level = tone(rig.left, 67, 0, 4096);
+			check(again ? level > 0.01 : level < 0.001, again ? "LEGATO AMP on: a legato note starts again" : "LEGATO AMP off: it does not");
+			rig.send({0xb0, 123, 0});
+			rig.run(44032);
+			rig.send({0x90, 67, 127});
+			rig.run(4096);
+			check(tone(rig.left, 67, 0, 4096) > 0.01, "a note on its own always starts");
+		}
+		// ASSIGN: the velocity on the volume, the joystick
+		{
+			Rig rig;
+			auto k = rig.sine(20);
+			k.assignPage[0][8] = 2;		// VELOCITY: AMP VOL, down
+			k.assignDest[0][8] = 5;
+			k.assignAdd[0][8] = -20;
+			k.assignPage[0][4] = 2;		// JOY U: AMP VOL, down
+			k.assignDest[0][4] = 5;
+			k.assignAdd[0][4] = -64;
+			load(rig, k);
+			const auto soft = play(rig, 72, 40), loud = play(rig, 72, 127);
+			std::printf("  VOL by velocity: 40 %.4f, 127 %.4f\n", soft, loud);
+			check(soft > 1.5 * loud && loud > 0.001, "ASSIGN VELOCITY moves a value");
+			rig.send({0xb0, 1, 127});
+			const auto up = play(rig, 72, 40);
+			rig.send({0xb0, 1, 0});
+			check(up < 0.05 * soft && play(rig, 72, 40) > 0.9 * soft, "ASSIGN JOY U, and back");
+			// MIRR: down as far as up; off: the left has rows of its own
+			for(const bool mirrored : {true, false})
+			{
+				k.mirrorMask = mirrored ? 0x3f : 0;
+				load(rig, k);
+				rig.send({0x90, 69, 127});
+				rig.send({0xe0, 0, 0});
+				rig.run(16384);
+				const auto n = heard(rig.left, 60, 80, 4096, 8192);
+				check(n == (mirrored ? 67 : 69), "the joystick to the left, " + std::to_string(n));
+				rig.send({0xe0, 0, 64});
+			}
+		}
+		// Steps: a note, a step that only changes the pitch, one that only starts the filter, one that starts nothing alone
+		{
+			Rig rig;
+			auto k = rig.sine(20);
+			k.tracks[0].pages[1] = {0, 0, 127, 0, 64, 60, 64, 0};
+			load(rig, k);
+			auto p = blankMonoPattern(20);
+			p.length = 16;
+			p.pitch[0] = ed::mmStepBit(0) | ed::mmStepBit(4) | ed::mmStepBit(12);
+			p.amp[0] = ed::mmStepBit(0);
+			p.filter[0] = ed::mmStepBit(6);
+			p.noteOff[0] = ed::mmStepBit(8);
+			p.notes[0][0] = 72;
+			p.notes[0][4] = 76;
+			p.notes[0][12] = 79;
+			p.lockMasks[0][1] = 1 << 5;		// a trigless trig carries its lock
+			p.lockRowCount = 1;
+			p.lockRows[0].fill(0xff);
+			p.lockRows[0][4] = 30;
+			rig.send(ed::encodeMmPattern(p));
+			rig.send(ed::mmLoadPattern(20));
+			rig.run(256);
+			rig.mm.play();
+			rig.run(16 * step);
+			const auto at = [&](const size_t _step, const int _note) { return tone(rig.left, _note, _step * step + 1200, 4096); };
+			std::printf("  C5 %.4f, trigless E5 %.4f, after the filter's %.4f, G5 alone %.5f\n", at(0, 72), at(4, 76), at(6, 76), at(12, 79));
+			check(at(0, 72) > 0.02, "the note");
+			check(at(4, 76) > 0.001 && at(4, 76) < 0.5 * at(0, 72) && at(4, 72) < 0.2 * at(4, 76), "a trigless trig: its pitch and its lock, the envelope runs on");
+			check(at(6, 76) > at(4, 76), "a step of the filter's envelope: the note stays, the lock ends");
+			check(at(12, 79) < 0.001, "a trigless trig after the note has ended is silent");
+		}
+	}
+
+	// The arpeggiators on held notes and on a MIDI track, and an LFO on the MIDI page.
+	void arps()
+	{
+		constexpr size_t step = 5512;
+		Rig rig;
+		auto k = rig.sine(20);
+		rig.send(ed::encodeMmKit(k));
+		auto p = blankMonoPattern(20);
+		p.length = 16;
+		p.arp.mode[0] = 1;
+		p.arp.playOjmp[0] = 1;		// UP
+		p.arp.speed[0] = 5;			// a note a step
+		p.arp.trigs[0] = 7;
+		p.arp.length[0] = 16;
+		p.arp.steps[0].fill(0x40);
+		const auto load = [&]
+		{
+			rig.send({0xb0, 123, 0});
+			rig.send(ed::encodeMmPattern(p));
+			rig.send(ed::mmLoadPattern(20));
+			rig.run(16384);
+		};
+		const auto run = [&](const size_t _steps)
+		{
+			rig.run(_steps * step);
+			std::string notes;
+			for(size_t n = 0; n < _steps; ++n)
+				notes += std::to_string(heard(rig.left, 55, 100, n * step + 1000, 4096)) + " ";
+			return notes;
+		};
+		load();
+		rig.send({0x90, 76, 127});
+		rig.send({0x90, 72, 127});
+		auto notes = run(4);
+		check(notes == "72 76 72 76 ", "KEY: the held notes, " + notes);
+		rig.send({0x80, 76, 0});
+		rig.send({0x80, 72, 0});
+		rig.run(16384);
+		check(run(2) == "0 0 ", "KEY: it ends with the keys");
+		p.arp.mode[0] = 2;
+		p.arp.steps[0][1] = 0xff;		// a rest
+		p.arp.steps[0][2] = 0x4c;		// an octave up
+		p.arp.length[0] = 3;
+		load();
+		rig.send({0x90, 72, 127});
+		rig.run(4096);
+		check(db(rig.run(4096)) < -80, "SID: one note is not enough");
+		rig.send({0x90, 76, 127});
+		rig.send({0x80, 76, 0});
+		rig.send({0x80, 72, 0});
+		p.noteOff[0] = 0;
+		notes = run(3);
+		check(notes.rfind("72 ", 0) == 0 && notes.find(" 88 ") != std::string::npos, "SID: the chord stays, with the strip, " + notes);
+		rig.send({0xb0, 123, 0});
+		rig.run(16384);
+		check(db(rig.run(4096)) < -60, "CC 123 ends it");
+		p.arp.mode[0] = 3;
+		p.arp.steps[0].fill(0x40);
+		load();
+		rig.send({0x90, 72, 127});
+		rig.send({0x90, 79, 127});
+		rig.send({0x80, 79, 0});
+		notes = run(4);
+		check(notes == "72 79 72 79 ", "ADD: a note joins while another is held, " + notes);
+		rig.send({0x80, 72, 0});
+		p.arp.mode[0] = 0;
+
+		// MIDI track 2: a chord of two steps, a note a step
+		p.midiTrig[1] = p.midiNote[1] = ed::mmStepBit(0);
+		p.midiNoteCount = 2;
+		p.midiNotes[0] = ed::mmNoteEntryWord({1, 0, 60});
+		p.midiNotes[1] = ed::mmNoteEntryWord({1, 0, 64});
+		p.midiArp = p.arp;
+		p.midiArp.mode[1] = 1;
+		p.midiArp.playOjmp[1] = 2;		// DOWN
+		p.midiArp.speed[1] = 5;
+		p.midiArp.length[1] = 16;
+		p.midiArp.steps[1].fill(0x40);
+		k.tracks[1].midi[0] = 23;		// just under four steps
+		k.tracks[1].midi[4] = 64;
+		k.tracks[1].pages[4] = {ed::mmEnumValue(8, 9), ed::mmEnumValue(4, 8), 0, 0, 0, 120, 0, 127};	// LFO 1: MIDI, CC1
+		rig.send(ed::encodeMmKit(k));
+		load();
+		rig.send(ed::mmLoadKit(20));
+		rig.run(256);
+		rig.out.clear();
+		rig.mm.play();
+		rig.run(8 * step);
+		std::string sent;
+		size_t on = 0, off = 0, values = 0;
+		uint8_t low = 127, high = 0;
+		for(const auto& [at, m] : rig.out)
+		{
+			if((m[0] & 0xf0) == 0x90)
+			{
+				sent += std::to_string(m[1]) + " ";
+				++on;
+			}
+			off += (m[0] & 0xf0) == 0x80 ? 1 : 0;
+			if((m[0] & 0xf0) == 0xb0 || (m[0] & 0xf0) == 0xd0)
+			{
+				++values;
+				low = std::min(low, m.back());
+				high = std::max(high, m.back());
+			}
+		}
+		check(sent == "64 60 64 60 " && on == off, "a MIDI track's arpeggiator, " + sent);
+		std::printf("  the LFO on CC1: %zu values, %d to %d\n", values, low, high);
+		check(values > 10 && values < 700 && high > low + 60, "an LFO moves a CC of the MIDI track");
+		rig.mm.stop();
+	}
+
 	// Stand-ins for the original recordings: silence where the test asks whether the recording is what plays.
 	void originalSamples()
 	{
@@ -655,6 +910,7 @@ int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"notes", notes},
 		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
+		{"perform", perform}, {"arps", arps},
 		{"samples", originalSamples}};
 	for(const auto& [name, part] : parts)
 		if(_argc < 2 ? part != originalSamples : name == _argv[1])	// that one in a process of its own: the engine reads the recordings once

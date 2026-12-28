@@ -289,6 +289,7 @@ namespace fna
             // 11c: an Amp envelope holds its gate to the note off of a played note or a Monomachine track; an MD trig's gate is computed
             m_ampNoted[event.track] = uint8_t((event.flags & Event::liveNote) != 0 || isMmMachine(m_runtimeTracks[event.track].machine));
             if((event.flags & Event::liveNote) && event.note >= 0 && m_polyVoices[event.track] <= 1 && !isInpMachine(m_runtimeTracks[event.track].machine) && monoNote(event)) break;
+            if((event.flags & Event::quietTrig) && !m_voices[event.track].active) break;
             m_mmTrigMask = (event.flags & Event::partialTrig) ? uint8_t(event.ticks & 7) : uint8_t(7); trigger(event.track, event.velocity, event.note, event.semitones, event.mdVelocity, event.flags); m_mmTrigMask = 7; if(event.flags & Event::multiTrig) multiEnvelopeNote(event.track, true); break;
         case Event::Type::Tick: if(m_liveMode) tickSlides(event.frame); break;
         case Event::Type::SlideStart: if(m_liveMode) startSlide(event.track, event.parameter, event.value, event.endValue, event.ticks, event.frame); break;

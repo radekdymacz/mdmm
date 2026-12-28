@@ -94,6 +94,11 @@ namespace fna
 		if(_track < m_trackCount && _step < maximumPatternSteps) setBit(editPat(_track).accent, _step, _on);
 	}
 
+	void Sequencer::setStepTrigMask(const size_t _track, const size_t _step, const uint8_t _mask)
+	{
+		if(_track < m_trackCount && _step < maximumPatternSteps) editPat(_track).steps[_step].trigMask = _mask & 7;
+	}
+
 	void Sequencer::setStepSlide(const size_t _track, const size_t _step, const bool _on)
 	{
 		if(_track < m_trackCount && _step < maximumPatternSteps) setBit(editPat(_track).slide, _step, _on);
@@ -475,13 +480,18 @@ namespace fna
 		Event trigger{_record.frame, track, Event::Type::Trigger, _record.velocity};
 		trigger.mdVelocity = _record.mdVelocity;
 		if(_record.note >= 0) { trigger.note = _record.note; trigger.semitones = noteSemitones(_record.note); }
+		if(_record.trigMask != 7)
+		{
+			trigger.flags = uint8_t(Event::partialTrig | (_record.trigMask & 1 ? 0 : Event::quietTrig));
+			trigger.ticks = _record.trigMask;
+		}
 		emit(trigger);
 		for(size_t i = 0; i < _record.chordCount; ++i)
 		{
 			Event chordTrigger = trigger;
 			chordTrigger.note = _record.chord[i];
 			chordTrigger.semitones = noteSemitones(_record.chord[i]);
-			chordTrigger.flags = Event::chordNote;
+			chordTrigger.flags |= Event::chordNote;
 			emit(chordTrigger);
 		}
 	}
@@ -562,6 +572,7 @@ namespace fna
 		trig.track = uint8_t(_track);
 		trig.mdVelocity = accentWord;
 		trig.velocity = velocity;
+		trig.trigMask = step.trigMask;
 		trig.slot = trigSlot;
 		trig.frame = frameOf(trig.slot);
 		// CAP9 grace hits: soft retriggers before the main hit (flam 1, drag 2, ruff 3), graceGap frames apart, the last one graceGap before the main hit; never before the block being scheduled.

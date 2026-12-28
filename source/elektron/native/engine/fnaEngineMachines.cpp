@@ -275,6 +275,15 @@ namespace fna
         return setTrackParameters(track, parameters);
     }
 
+    bool Engine::setMmJoystick(size_t track, const std::array<uint8_t, 4>& position)
+    {
+        if(!settledTrack(track) || !hasMmChain(m_tracks[track].machine)) return false;
+        for(const auto v : position) if(v > 127) return false;
+        auto parameters = m_tracks[track];
+        parameters.mdGndFamily.mm.joystick = position;
+        return setTrackParameters(track, parameters);
+    }
+
     bool Engine::setMmPortMode(size_t track, int mode)
     {
         if(!settledTrack(track) || !hasMmChain(m_tracks[track].machine) || mode < 0 || mode > 1) return false;
