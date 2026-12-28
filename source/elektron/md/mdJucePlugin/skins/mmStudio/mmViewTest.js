@@ -35,11 +35,12 @@ const FILES = ["shared/deskBridge.js", "shared/deskDocs.js", "shared/deskOverlay
 
 /* ---- the page on a stand-in: every unknown name is "any" (callable, constructible, every property any); timers
    run when the test says; the bridge's dev transport collects what the page sends ---- */
-function page() {
+function page(elements = {}) {	/* elements: what a test puts behind a selector; every other one answers "any" */
 	const any = new Proxy(function () { }, {
 		get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () { } : k === "length" ? 0 : any,
 		apply: () => any, construct: () => any, has: () => false, set: () => true });
 	const timers = [], sent = [], win = {}, frames = { n: 0 };
+	const doc = { querySelector: q => elements[q] || any };
 	const windowP = new Proxy(win, { get: (t, k) => k in t ? t[k] : /EventListener$/.test(String(k)) ? () => { } : undefined,
 		set: (t, k, v) => { t[k] = v; return true; }, has: (t, k) => k in t });
 	win.gmDev = batch => sent.push(...JSON.parse(JSON.stringify(batch)));
@@ -50,6 +51,7 @@ function page() {
 		setTimeout: f => { timers.push(f); return timers.length; }, clearTimeout: () => { }, setInterval: () => 0, clearInterval: () => { },
 		queueMicrotask: f => timers.push(f), performance: { now: () => 0 },
 		/* the frames the page asks for (redraw: every canvas), counted; run at once */
+		document: new Proxy(any, { get: (t, k) => k in doc ? doc[k] : any[k] }),
 		requestAnimationFrame: f => { frames.n++; f(0); return 0; }, cancelAnimationFrame: () => { } };
 	const scope = new Proxy({}, {
 		has: () => true,
@@ -88,8 +90,8 @@ const copy = o => JSON.parse(JSON.stringify(o));
 const machine = (patch = {}) => Object.assign(copy(fixture.machine), patch);
 const docMsg = (kind, slot) => fixture.docs.find(m => m.kind === kind && m.slot === slot);
 /* a page with the fixture's documents shown */
-function loaded() {
-	const p = page();
+function loaded(elements) {
+	const p = page(elements);
 	p.recv([{ type: "catalogue", doc: catalogue }]);
 	p.recv([{ type: "machine", doc: fixture.machine }]);
 	p.recv(fixture.docs);
@@ -842,6 +844,20 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 	asked[0].btns.find(b => b[0] === "Install")[2]();
 	p.run();
 	check(p.sent.some(m => m.op === "dropRom" && m.drop === 5 && m.n === 0), "Install: dropRom {drop 5, n 0}");
+}
+
+/* ---- codex review 2026-12: RECORD as the machine is in it: the light in every recording mode, the guards ("Wait until
+   live recording stops") in LIVE RECORDING only ---- */
+{
+	const el = () => { const a = { on: {}, attr: {} }; return Object.assign(a, { classList: { toggle: (c, v) => { a.on[c] = v; } }, setAttribute: (n, v) => { a.attr[n] = v; },
+		querySelector: () => null, insertAdjacentHTML() { } }); };
+	const key = el(), led = el(), p = loaded({ "#rec": key, "#recled": led }), S = p.S(), toasts = [];
+	p.win.MMView.toast = t => toasts.push(t);
+	const record = mode => { p.recv([{ type: "telemetry", playing: mode === "live", step: 0, record: mode }]); return [led.on.on, key.attr["aria-pressed"], !!S.rec].join(); };
+	check(record("grid") === "true,true,false", "GRID RECORDING: the light is on, no guard: " + record("grid"));
+	check(record("live") === "true,true,true", "LIVE RECORDING: the light is on, the guards wait: " + record("live"));
+	check(record("step") === "true,true,false", "STEP RECORDING: the light is on, no guard: " + record("step"));
+	check(record("off") === "false,false,false", "RECORD off: the light is off: " + record("off"));
 }
 
 console.log(failures ? `mmViewTest: ${failures} failure(s)` : "mmViewTest: PASS");
