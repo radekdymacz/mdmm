@@ -12,6 +12,6 @@ namespace mdJucePlugin
 	std::unique_ptr<DeskSession> makeMmSession(AudioPluginAudioProcessor& _processor);
 
 	// Pattern edits go straight into the emulated machine's memory (md::DeskDevice::patternEditCommands).
-	// GEARMULATOR_MDMM_DIRECT_EDITS=0: every edit as a pattern dump, as in 0.9 (to compare, or should one misbehave).
+	// Off by default: every edit is a pattern dump, as in 0.9. GEARMULATOR_MDMM_DIRECT_EDITS=1 turns it on.
 	bool directPatternEdits();
 }
