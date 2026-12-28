@@ -1,4 +1,5 @@
 #include "dma.h"
+#include "essi.h"
 
 // DSP56300FM.pdf chapter 10 (page 181 ff)
 
@@ -322,6 +323,14 @@ namespace dsp56k
 
 		while(moved < _count && bittest(m_dcr, De))
 		{
+			if(const auto run = m_dma.getMoveRuns() ? execRun(_count - moved, next) : 0)
+			{
+				moved += run;
+				if(next)
+					next += run;
+				continue;
+			}
+
 			++moved;
 
 			// The supplied words are in use only while this channel moves its word. finishTransfer() is the request of
@@ -341,6 +350,57 @@ namespace dsp56k
 		}
 
 		return moved;
+	}
+
+	uint32_t DmaChannel::execRun(uint32_t _count, const TWord* _source)
+	{
+		if(bitvalue(m_dcr, D3d) || !isRequestTrigger() || g_useAARTranslate)
+			return 0;
+
+		const auto agmS = getSourceAddressGenMode();
+		const auto agmD = getDestinationAddressGenMode();
+		const auto counted = [](const AddressGenMode _m) { return _m <= AddressGenMode::DualCounterDOR3 || _m == AddressGenMode::SingleCounterApostInc; };
+
+		// One side walks memory, the other one stands still. The walking side decides the counters: DCOL words are left
+		// in its line, or DCO in its block, before the word that wraps
+		const bool toMemory = agmS == AddressGenMode::SingleCounterAnoUpdate && counted(agmD);
+		const bool fromMemory = agmD == AddressGenMode::SingleCounterAnoUpdate && counted(agmS);
+		if(toMemory == fromMemory || toMemory != (_source != nullptr))
+			return 0;
+
+		auto& address = toMemory ? m_ddr : m_dsr;
+		auto& counter = (toMemory ? agmD : agmS) == AddressGenMode::SingleCounterApostInc ? m_dco : m_dcol;
+		auto& dsp = m_peripherals.getDSP();
+
+		if(fromMemory)
+		{
+			// Into a transmit register of a serial port: it keeps the last word written, so the ones before it need not
+			// go there. The last word of the burst is left to execTransfer().
+			if(!isPeripheralAddr(getDestinationSpace(), m_ddr))
+				return 0;
+			const auto reg = m_ddr | 0xff0000;
+			if(reg != Essi::ESSI0_TX0 && reg != Essi::ESSI1_TX0)
+				return 0;
+			--_count;
+		}
+
+		const auto run = std::min(_count, counter);
+		const auto area = toMemory ? getDestinationSpace() : getSourceSpace();
+		// P memory holds code: a write there has to be told to the JIT
+		if(run < 2 || area == MemArea_P || isPeripheralAddr(area, address, run))
+			return 0;
+		auto* const words = dsp.memory().getRun(area, address, run);
+		if(!words)
+			return 0;
+
+		if(toMemory)
+		{
+			for(uint32_t i = 0; i < run; ++i)
+				words[i] = _source[i] & 0xffffff;
+		}
+		address = (address + run) & 0xffffff;
+		counter -= run;
+		return run;
 	}
 
 	uint32_t DmaChannel::previewRequests(const uint32_t _count, const TWord* _source)
@@ -363,6 +423,13 @@ namespace dsp56k
 			// now and again when the transfer is served (the same test as memWrite)
 			if(isPeripheralAddr(areaD, m_ddr))
 				break;
+
+			if(const auto run = m_dma.getMoveRuns() ? execRun(_count - stored, next) : 0)
+			{
+				stored += run;
+				next += run;
+				continue;
+			}
 
 			++stored;
 

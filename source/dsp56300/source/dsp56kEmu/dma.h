@@ -193,6 +193,9 @@ namespace dsp56k
 		TWord* getMemPtr(EMemArea _area, TWord _addr) const;
 
 		bool execTransfer();
+		// The words of a request burst that need no look at the counters, moved at once: up to the last word of a line or
+		// of the block, which execTransfer() takes. Returns how many, 0 where there is no such run.
+		uint32_t execRun(uint32_t _count, const TWord* _source);
 		void finishTransfer();
 
 		const TWord m_index;
@@ -257,6 +260,10 @@ namespace dsp56k
 		bool servesRequests(const TWord _channel) const { return m_channels[_channel].servesRequests(); }
 		uint32_t wordsLeftInBlock(const TWord _channel) const { return m_channels[_channel].wordsLeftInBlock(); }
 
+		// execRequests() and previewRequests() move runs of memory instead of single words where they can
+		void setMoveRuns(const bool _on) { m_moveRuns = _on; }
+		bool getMoveRuns() const { return m_moveRuns; }
+
 		uint32_t exec() noexcept;
 		void setActiveChannel(TWord _channel);
 		void clearActiveChannel(TWord _channel);
@@ -270,6 +277,7 @@ namespace dsp56k
 		TWord m_dstr;
 		std::array<DmaChannel, 6> m_channels;
 		std::array<TWord, 4> m_dor{};
+		bool m_moveRuns = false;
 		std::array<ChannelList, static_cast<uint32_t>(DmaChannel::RequestSource::Count)> m_requestTargets;
 	};
 }
