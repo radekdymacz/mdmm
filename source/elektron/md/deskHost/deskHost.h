@@ -59,7 +59,11 @@ namespace deskHost
 		MemoryFactory,		// I-024: RESET MACHINE… > Start from factory memory (the file goes; the page asked the user first)
 		MixMeters,			// I-032: the Mix page is shown (on) or left (off): the output pair meters' levels (mixLevels) flow or stop
 		Waves,				// 0.9 wave 2: the Monomachine's DigiPRO manager (the session's SysEx work, mdSyxWaves.h)
-		ChooseWave			// 0.9 wave 2: the native file chooser for a DigiPRO waveform (.syx, WAV, AIFF) into a position
+		ChooseWave,			// 0.9 wave 2: the native file chooser for a DigiPRO waveform (.syx, WAV, AIFF) into a position
+		PlusDrive,			// the Machinedrum's +Drive: create, remove (the page asked the user first)
+		PanelScreen,		// the machine's own LCD while it runs (the +Drive panel is open), or no longer
+		PanelKey,			// a key of the machine's panel (the +Drive panel's)
+		PlusDriveFile		// the native file dialog to load or save the +Drive as a file
 	};
 
 	// Who acts on a row: the session (it outlives the window) or the window (the menu and the

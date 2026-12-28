@@ -6,6 +6,8 @@
 #include <functional>
 #include <string>
 
+#include "mdplusdrive.h"
+
 namespace md
 {
 	// -------------------------------------------------------------------------
@@ -165,6 +167,13 @@ namespace md
 		{
 			m_mk2PortAInvertedLoopback = _enabled;
 		}
+		// Serial MMC +Drive attached to Port A (Machinedrum UW MKII).
+		void setPlusDriveEnabled(bool _enabled) { m_plusDrive.setEnabled(_enabled); }
+		// The CPU sets the cycle of each SIM access so Port A peripherals can model
+		// pin timing relative to the instruction stream.
+		void setBusCycle(uint64_t _cycle) { m_plusDrive.setBusCycle(_cycle); }
+		PlusDrive& getPlusDrive() { return m_plusDrive; }
+		const PlusDrive& getPlusDrive() const { return m_plusDrive; }
 
 		uint8_t getParallelDirection() const { return m_mem[g_ppddr]; }	// PPDDR
 		uint8_t getParallelData()      const { return computeParallelData(); }	// value a PPDAT read returns
@@ -411,6 +420,7 @@ namespace md
 		uint8_t m_ppInputLevel = 0xff;
 		// MKII motherboard strap: input bit 0 inverts driven output bit 2.
 		bool m_mk2PortAInvertedLoopback = false;
+		PlusDrive m_plusDrive;
 
 		std::array<Uart, g_uartCount> m_uart{};
 

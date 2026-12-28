@@ -237,6 +237,14 @@ namespace mdJucePlugin
 				chooseWave(static_cast<uint8_t>(_message.find("wave")->asNumber()));
 				m_page->send(deskCore::resultMessage(_message, {}, {}));
 			}
+			else if(row->handler.action == deskHost::Action::PlusDriveFile)
+			{
+				const bool offered = dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).isPlusDriveOffered();
+				if(offered)
+					choosePlusDrive(_message.find("save")->asBool());
+				m_page->send(deskCore::resultMessage(_message, offered ? std::vector<std::string>{}
+					: std::vector<std::string>{"The +Drive needs a running Machinedrum."}, {}));
+			}
 			else if(row->handler.action == deskHost::Action::ChooseSample)
 			{
 				chooseSample(static_cast<uint8_t>(_message.find("slot")->asNumber()));
@@ -384,6 +392,23 @@ namespace mdJucePlugin
 				if(f.existsAsFile() && m_session)
 					m_session->openWaveFile(_wave, f);
 			});
+	}
+
+	// The Machinedrum's +Drive as a file: the session reads or writes it, the page hears a plusDrive message.
+	void PageEditor::choosePlusDrive(const bool _save)
+	{
+		const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+		m_chooser = std::make_unique<juce::FileChooser>(_save ? "Save the +Drive" : "Load a +Drive (.mdpd)",
+			_save ? dir.getChildFile("Machinedrum.mdpd") : dir, "*.mdpd");
+		const auto flags = _save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
+			: juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
+		m_chooser->launchAsync(flags, [this, _save](const juce::FileChooser& _c)
+		{
+			const genericUI::messageRoute::OwnerScope owner(m_noticeOwner);
+			const auto f = _c.getResult();
+			if(f != juce::File() && m_session)
+				m_session->plusDriveFile(_save ? f.withFileExtension("mdpd") : f, _save);
+		});
 	}
 
 	// 0.9: UW samples as WAV files. One slot: a save dialog named after it. All of a bank: a folder, a file a slot in it.

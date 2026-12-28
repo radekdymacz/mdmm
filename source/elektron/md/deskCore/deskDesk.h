@@ -81,18 +81,24 @@ namespace deskCore
 			return true;
 		}
 
+		// The machine's memory is another one (a +Drive snapshot loaded on its panel): the page drops every document and
+		// all is read again.
+		void startOver()
+		{
+			if(!m_core.pageReadyNow())
+				return;
+			m_core.startOver();
+			onReady({});
+			flush();
+		}
+
 		// An engine of the model's engine map: its adapter; the documents start over. The desk owns
 		// the adapter from here; the old one is gone when this returns.
 		void setEngine(std::unique_ptr<Adapter> _adapter)
 		{
 			m_core.setMachine(_adapter.get());
 			m_machine = std::move(_adapter);
-			if(m_core.pageReadyNow())
-			{
-				m_core.startOver();
-				onReady({});
-				flush();
-			}
+			startOver();
 		}
 
 		// The engine map's entries (published as machine.engines).
@@ -116,9 +122,9 @@ namespace deskCore
 		}
 
 		// The machine's own screen while it starts (a device fact): the page's LCD until it takes input.
-		void showLcd(const std::vector<uint8_t>& _bits)
+		void showLcd(const std::vector<uint8_t>& _bits, const bool _always = false)
 		{
-			if(!isInputReady())
+			if(_always || !isInputReady())
 				m_core.publish(lcdMessage(_bits));
 			flush();
 		}

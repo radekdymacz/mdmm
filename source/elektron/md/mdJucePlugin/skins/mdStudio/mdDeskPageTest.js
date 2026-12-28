@@ -55,7 +55,7 @@ const src = FILES.map(f => fs.readFileSync(path.join(__dirname, f), "utf8").repl
 const P = new Function("scope", "with (scope) {\n" + src + `
 ;let renders = 0;
 render = () => { renders++; }; syncControls = () => { }; renderTop = () => { }; renderSub = () => { }; redraw = () => { }; refreshAudible = () => { };
-return { LIB, drawLib, setCatalogue, machList, tonalSwitch, shape, SHAPES, SHAPES_X14, overridesText, smpManagerBar, smpMemory, onSampleHistory, learnName, progressText, onLearnDoc, learnPaused, learnMax, toggleLearn, kitHit, kitGrab, kitAt, kitNudge, laneAt, slideGrab, slideNext, slideVal, bandLive, bandEsc, drawSlides, endLaneDraw, valueHTML, kitLabelHTML, kitHandleHTML, laneFmt, grp, Gesture, Boot, hostTempoRefused, l2step, onTelemetry, pauseNow, playsText, songLcd, S, Docs, Overlay, Held, PREP, scheduleRender, clickSteps, secAction, selStart, stepMenu, stepMenuItems, Modifiers, selCut, selDuplicate, clearSel, setSel, endSelect, interacting, genEnsure, genSpec, setGenSpec, clickTrackKeys, userMute, soloWrites, muteSel, msSet, prepToggle, unmuteAll, Keys,
+return { LIB, drawLib, setCatalogue, machList, tonalSwitch, drawDrive, shape, SHAPES, SHAPES_X14, overridesText, smpManagerBar, smpMemory, onSampleHistory, learnName, progressText, onLearnDoc, learnPaused, learnMax, toggleLearn, kitHit, kitGrab, kitAt, kitNudge, laneAt, slideGrab, slideNext, slideVal, bandLive, bandEsc, drawSlides, endLaneDraw, valueHTML, kitLabelHTML, kitHandleHTML, laneFmt, grp, Gesture, Boot, hostTempoRefused, l2step, onTelemetry, pauseNow, playsText, songLcd, S, Docs, Overlay, Held, PREP, scheduleRender, clickSteps, secAction, selStart, stepMenu, stepMenuItems, Modifiers, selCut, selDuplicate, clearSel, setSel, endSelect, interacting, genEnsure, genSpec, setGenSpec, clickTrackKeys, userMute, soloWrites, muteSel, msSet, prepToggle, unmuteAll, Keys,
 	get V() { return V; }, setToast(f) { const was = toast; toast = f; return was; }, setV(v) { V = v; }, view, get renders() { return renders; }, get pending() { return pendingRender; } }; }`)(scope);
 
 /* the machine document: its mutes (machine.desk.mutes) as the machine has them */
@@ -1021,6 +1021,20 @@ return { Bridge, cmd, onAsk, asked, errors, banners, S, Drop, get V() { return V
 	check(P.tonalSwitch({ m: "GND-NS", tonal: false }) === "", "none for a machine without TONAL");
 	check(P.SHAPES.length === 6 && P.SHAPES_X14.length === 11 && [6, 7, 8, 9, 10].every(i => [0, .25, .5, .75, 1].some(x => P.shape(i, x) !== 0)), "eleven LFO shapes, each drawn");
 	P.setCatalogue(cat0); P.setV(v0);
+}
+
+/* ---- a project's +Drive: all of it on OS 1.63; on X.14 it can only be saved to a file or removed ---- */
+{
+	const pop = { hidden: false, innerHTML: "" }, menu = { hidden: false };
+	hooks["#drivepop"] = pop; hooks['#engsel option[value="plusDrive"]'] = menu;
+	const panel = offered => { bridgeListeners.forEach(f => { try { f({ type: "plusDrive", offered, present: true, bytes: 2048 }); } catch (_) { } }); P.drawDrive(); return pop.innerHTML; };
+	const off = (html, attr) => new RegExp(`${attr}[^>]* disabled`).test(html);
+	const on163 = panel(true);
+	check(!off(on163, 'data-drivekey="snapshots"') && !off(on163, 'data-drive="load"') && /saved with the project/.test(on163), "OS 1.63: the drive's keys and Load… work");
+	const onX14 = panel(false);
+	check(off(onX14, 'data-drivekey="snapshots"') && off(onX14, 'data-drive="load"') && !off(onX14, 'data-drive="save"') && !off(onX14, 'data-drive="remove"')
+		&& /data-drive="save"/.test(onX14) && /data-drive="remove"/.test(onX14) && /needs OS 1\.63/.test(onX14) && !menu.hidden, "X.14: Save… and Remove… only");
+	delete hooks["#drivepop"]; delete hooks['#engsel option[value="plusDrive"]'];
 }
 
 console.log(failures ? `${failures} failure(s)` : "mdDeskPageTest: all passed");

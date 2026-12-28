@@ -202,7 +202,7 @@ function clickSeg(e) {
 	return true;
 }
 const CLICKS = [clickGen, clickLaneTools, clickTrackKeys, clickSteps, clickSelect, clickSeg, clickLane, clickShape, clickSamplerSteps, clickPage, clickSlots, clickSong, clickOut,
-	clickDialogs, clickEdit, clickControl, clickTop];
+	clickDialogs, clickDrive, clickEdit, clickControl, clickTop];
 document.addEventListener("click", e => { for (const f of CLICKS) if (f(e)) return; });
 /* The editor's keys (mdDeskKeys.js: dispatched from this map, and listed by ?). */
 const dlgOpen = () => !$("#dlg").hidden && $("#dlg").dataset.first !== "1";

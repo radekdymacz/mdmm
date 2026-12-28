@@ -59,6 +59,8 @@ namespace mdJucePlugin
 		// Press and release a front-panel key: "play", "stop", "record", "recordPlay"
 		// (hold RECORD, press PLAY), "page", "trig1".."trig16". Local MD only.
 		bool pressKey(const std::string& _key);
+		// "snapshots" and "sampleBanks": the +Drive's screens, FUNCTION with PATTERN/SONG or KIT held; else pressKey
+		bool pressPlusDriveKey(const std::string& _key);
 		// DATA ENTRY knob 0-7 by _steps.
 		bool turnKnob(uint8_t _encoder, int _steps) const;
 

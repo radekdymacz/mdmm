@@ -83,7 +83,7 @@ for a, b in HONEST:
 # APP is the page's own app, one file a concern (mdDeskApp.js says what each holds), in load order: each only
 # defines at load, and mdDeskRender.js (last) renders the page and says it is ready.
 APP = ['mdDeskApp.js', 'mdDeskSoundGroups.js', 'mdDeskTop.js', 'mdDeskSeq.js', 'mdDeskSound.js', 'mdDeskEditors.js', 'mdDeskMix.js',
-       'mdDeskSampler.js', 'mdDeskSong.js', 'mdDeskPicker.js', 'mdDeskControl.js', 'mdDeskGenUi.js', 'mdDeskLaneTools.js', 'mdDeskComforts.js', 'mdDeskSelect.js', 'mdDeskRom.js', 'mdDeskTransport.js',
+       'mdDeskSampler.js', 'mdDeskSong.js', 'mdDeskPicker.js', 'mdDeskControl.js', 'mdDeskGenUi.js', 'mdDeskLaneTools.js', 'mdDeskComforts.js', 'mdDeskSelect.js', 'mdDeskRom.js', 'mdDeskDrive.js', 'mdDeskTransport.js',
        'mdDeskGestures.js', 'mdDeskRender.js']
 SCRIPTS = ['deskModal.js', 'deskMenu.js', 'deskTransport.js', 'deskCaps.js', 'deskBoot.js', 'deskSyx.js', 'deskBridge.js', 'deskDrop.js',
            'deskZoom.js', 'deskAbout.js', 'deskCpu.js', 'deskVolume.js', 'deskTopFit.js', 'deskTrig.js', 'deskDocs.js', 'deskOverlay.js', 'mdDeskModel.js', 'deskGen.js',

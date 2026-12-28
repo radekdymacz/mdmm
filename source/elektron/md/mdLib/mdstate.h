@@ -31,7 +31,9 @@ namespace md
 		std::vector<uint8_t> patchRam;
 		std::vector<uint8_t> userFlash;
 		FlashSectorOverlay flashOverlay;
+		std::vector<uint8_t> plusDrive;
 		bool containsFlash = false;
+		bool containsPlusDrive = false;
 	};
 
 	// The checksum of the state and the factory cache formats: CRC-32 (IEEE 802.3, as zlib's crc32).
@@ -56,11 +58,14 @@ namespace md
 	// waiting for a new machine to repeat factory initialization.
 	// DSP RAM-machine recordings remain volatile, matching the hardware: users can
 	// copy a recording to a ROM slot when it must survive a reboot/project reload.
+	// A non-empty sparse MDPD +Drive image is embedded as version 5. The +Drive
+	// belongs to the project; it is never mirrored to a shared external file.
 	bool encodeState(std::vector<uint8_t>& _state, const std::vector<uint8_t>& _patchRam,
 		const std::vector<uint8_t>& _flashData,
 		const std::vector<uint8_t>& _factoryFlashBaseline,
 		const std::vector<uint8_t>& _romBaseline,
-		MachineModel _model, synthLib::StateType _type);
+		MachineModel _model, synthLib::StateType _type,
+		const std::vector<uint8_t>& _plusDrive = {});
 	// Use this variant when a validated machine-local factory cache exists. It
 	// remains sparse even when the initialized bytes happen to equal the ROM;
 	// byte equality alone must not be mistaken for the no-cache fallback case.
@@ -76,19 +81,22 @@ namespace md
 		const std::vector<uint8_t>& _flashData,
 		const std::vector<uint8_t>& _factoryFlashBaseline,
 		const std::vector<uint8_t>& _romBaseline,
-		MachineModel _model, synthLib::StateType _type, const FlashFingerprints* _known = nullptr);
+		MachineModel _model, synthLib::StateType _type, const FlashFingerprints* _known = nullptr,
+		const std::vector<uint8_t>& _plusDrive = {});
 	bool encodeState(std::vector<uint8_t>& _state, const std::vector<uint8_t>& _patchRam,
 		const FlashSectorOverlay& _flashOverlay,
 		const std::vector<uint8_t>& _romBaseline,
-		MachineModel _model, synthLib::StateType _type, const uint64_t* _knownRomFingerprint = nullptr);
+		MachineModel _model, synthLib::StateType _type, const uint64_t* _knownRomFingerprint = nullptr,
+		const std::vector<uint8_t>& _plusDrive = {});
 
 	// Validate and decode a device payload. No output is changed on failure.
 	bool decodeState(std::vector<uint8_t>& _patchRam, const std::vector<uint8_t>& _state,
 		MachineModel _expectedModel, synthLib::StateType _expectedType);
 
 	// Decode legacy version-1 patch RAM, version-2 MM patch RAM plus user flash,
-	// or the version-3/4 MD sparse-flash formats. An MD overlay remains deferred
-	// until its factory baseline is available.
+	// the version-3/4 MD sparse-flash formats, or version-5 MD sparse flash plus
+	// +Drive (and the equivalent alpha.7/alpha.8 60-byte version-4 layout). An MD
+	// overlay remains deferred until its factory baseline is available.
 	// A project of OS 1.63 is taken by X.14 too, as on the hardware, where its memory outlives the update; X.14's is not
 	// taken by OS 1.63, whose kits know neither its machines nor its LFO shapes.
 	// No output is changed on failure.
@@ -103,6 +111,11 @@ namespace md
 	constexpr uint32_t g_mdFirmwareFlashEnd = 0x200000;
 	size_t restoreFirmwareSectors(FlashSectorOverlay& _overlay, const std::vector<uint8_t>& _romBaseline);
 
+	// Replace only the project-owned +Drive payload in a validated version-5 MD
+	// state, or add one to a version-4 state. All kit/pattern/song/global and UW
+	// flash bytes remain unchanged.
+	bool replacePlusDriveState(std::vector<uint8_t>& _state,
+		const std::vector<uint8_t>& _plusDrive);
 	bool applyFlashOverlay(std::vector<uint8_t>& _flashData,
 		const FlashSectorOverlay& _overlay,
 		const std::vector<uint8_t>& _factoryFlashBaseline,

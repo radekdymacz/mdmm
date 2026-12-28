@@ -98,6 +98,9 @@ namespace mdJucePlugin
 	// FACTORY MEMORY (doc/modern-ux/DESIGN-machine-memory.md)
 	elektronData::json::Value machineMemoryOf(AudioPluginAudioProcessor& _processor);
 	void machineMemorySampleStoredOf(AudioPluginAudioProcessor& _processor);
+	// The Machinedrum's +Drive: {"type":"plusDrive", offered, present, bytes, ok, text}; text: the outcome of the change just
+	// made (empty in the message that only says how the drive is).
+	elektronData::json::Value plusDriveOf(AudioPluginAudioProcessor& _processor, bool _ok, const std::string& _text);
 	// I-021: the page's volume (outputGain {db}): the processor's output gain (mdOutputLevel.h's range)
 	void setOutputGainDb(AudioPluginAudioProcessor& _processor, double _db);
 	constexpr double g_outputLevelMs = 250;
@@ -116,6 +119,7 @@ namespace mdJucePlugin
 	// relaxed atomics, mdMidiMonitor.h). The pages do not read it yet (the monitor panel is WP4's).
 	elektronData::json::Value midiStatsOf(AudioPluginAudioProcessor& _processor);
 	constexpr double g_midiStatsMs = 1000;
+	constexpr double g_plusDriveMs = 500;		// the +Drive's facts compared (a message only when they changed)
 
 	// I-032 (0.8, WP9): the Mix page's output meters ({"type":"mixLevels","pairs":[{"on","clip","peak":[L,R],"rms":[L,R]} x3]},
 	// pairs A/B, C/D, E/F; dBFS to 0.1 dB, -96 for silence; the largest |sample| and the RMS since the last message), sent
@@ -196,6 +200,9 @@ namespace mdJucePlugin
 		virtual void loadSampleFile(uint8_t _slot, const juce::File& _file) { (void)_slot; (void)_file; }
 		// 0.9 wave 2: a file for the DigiPRO manager's Load into position _wave (.syx, WAV, AIFF): its preview (waveFile)
 		virtual void openWaveFile(uint8_t _wave, const juce::File& _file) { (void)_wave; (void)_file; }
+		// The Machinedrum's +Drive as a file (plusDriveFile): saved to _file, or loaded from it (the machine restarts); a
+		// plusDrive message says how it went
+		void plusDriveFile(const juce::File& _file, bool _save) const;
 		// 0.9: a slot's samples, or a bank's, written as WAV files (sampleExport): _target is the file, or the folder for all of
 		// a bank's; the page hears {"type":"sampleExport"}. A model without a sampler ignores it.
 		virtual void exportSamples(const juce::File& _target, const elektronData::json::Value& _request) { (void)_target; (void)_request; }
@@ -209,6 +216,7 @@ namespace mdJucePlugin
 		// REMOVE moves the named (default: the running) image to the folder "removed" inside the ROM folder, nothing is
 		// deleted; USE ROM makes the named image the one this instance runs (saved with the project) and restarts it.
 		void removeRom(const Value& _message);
+		void plusDrive(const Value& _message) const;	// create or remove it
 		void useRom(const Value& _message);
 		bool restartOnChosenRom(bool _keepProject, std::string& _note);
 	public:
@@ -334,6 +342,9 @@ namespace mdJucePlugin
 		// The machine's global base channel as the adapter last told the port (0 until it has): the channels from it carry
 		// the machine's CC map, which a learned mapping can hide (MIDI Learn's overrides).
 		virtual int baseChannel() const { return 0; }
+		// The machine's own LCD while it runs, and a key of its panel (the +Drive panel's names). False: not this engine's.
+		virtual bool panelScreen(bool _on) { (void)_on; return false; }
+		virtual bool panelKey(const std::string& _key) { (void)_key; return false; }
 	};
 
 	// One engine of the engine map: its profile (id, label, what it offers), how to make it and
@@ -393,7 +404,10 @@ namespace mdJucePlugin
 		{
 			// a page that starts says again whether it shows Mix (mixMeters), so the meters stop until it does
 			if(deskCore::opOf(_message) == "ready")
+			{
 				stopMixMeters();
+				m_engine->panelScreen(false);
+			}
 			if(m_desk->onPageMessage(_message))
 				return;
 			const auto* row = deskHost::commands().find(deskCore::opOf(_message));
@@ -450,6 +464,16 @@ namespace mdJucePlugin
 				std::string note;
 				const bool ok = processor().startFromFactoryMemory(note);
 				reply(_message, ok, note);
+				break;
+			}
+			case Action::PlusDrive: plusDrive(_message); break;
+			case Action::PanelScreen: panelScreen(_message); break;
+			case Action::PanelKey:
+			{
+				const auto key = _message.find("key")->asString();
+				const bool ok = m_engine->panelKey(key);
+				m_panelUsed |= ok && key == "enter";	// only ENTER loads or stores
+				reply(_message, ok, ok ? "" : "The machine's panel takes no keys now.");
 				break;
 			}
 			case Action::LearnStart:
@@ -537,6 +561,13 @@ namespace mdJucePlugin
 				m_memorySeen = processor().machineMemoryVersion();
 				toPage(machineMemoryOf(processor()));
 			}
+			// the +Drive (connected, how much it holds) when it changed; the first message says it is offered at all
+			if(m_desk->pageSeen() && due(g_plusDriveMs))
+				if(auto drive = plusDriveOf(processor(), true, {}); drive != m_plusDriveSeen)
+				{
+					m_plusDriveSeen = drive;
+					toPage(drive);
+				}
 			// I-002, B-062: the notes held from outside, as a state (the Perform keyboard's lit keys; no lock)
 			if(m_desk->pageSeen() && due(g_midiHeldMs))
 				if(const auto held = m_midiHeld.next(heldMidiNotesOf(processor())))
@@ -682,6 +713,7 @@ namespace mdJucePlugin
 				m_hostTempo = {};
 				m_midiHeld = {};
 				m_memorySeen = 0;
+				m_plusDriveSeen = {};
 				if(m_setupNotice)
 					toPage(*m_setupNotice);
 				m_setupNotice.reset();
@@ -914,11 +946,23 @@ namespace mdJucePlugin
 		bool m_followReady = false;
 		HostTempo m_hostTempo;
 		bool m_mixMeters = false;	// I-032: the page shows Mix (its mixMeters command): mixLevels flow, the audio thread measures
+		// The +Drive panel opens or closes. A snapshot it loaded is another memory: after an ENTER there, the documents start over.
+		bool m_panelUsed = false;
+		void panelScreen(const Value& _message)
+		{
+			const bool on = _message.find("on")->asBool();
+			const bool ok = m_engine->panelScreen(on);
+			if(!on && m_panelUsed)
+				m_desk->startOver();
+			m_panelUsed = false;
+			reply(_message, ok, ok ? "" : "This engine has no screen here.");
+		}
 		void stopMixMeters()
 		{
 			m_mixMeters = false;
 			processor().setMixMeterWanted(false);
 		}
+		Value m_plusDriveSeen;		// the plusDrive message last published (null: publish again)
 		uint32_t m_memorySeen = 0;	// the machine memory status last published (0: publish again)
 		midiIn::HeldFeed m_midiHeld;
 		SyxWork<DeskT> m_syx;
@@ -931,10 +975,17 @@ namespace mdJucePlugin
 	class LcdFeed
 	{
 	public:
+		// Also while the machine runs (the +Drive panel shows it)
+		void setAlways(const bool _on)
+		{
+			m_always = _on;
+			m_last.clear();
+		}
+
 		template<typename DeskT, typename Read>
 		void step(DeskT& _desk, const uint64_t _tick, const uint64_t _span, const Read& _read)
 		{
-			if(_desk.isInputReady() || _desk.lifecycle() == deskCore::Lifecycle::Loading)
+			if((_desk.isInputReady() && !m_always) || _desk.lifecycle() == deskCore::Lifecycle::Loading)
 			{
 				m_last.clear();
 				return;
@@ -945,11 +996,12 @@ namespace mdJucePlugin
 			if(_read(bits) && bits != m_last)
 			{
 				m_last = bits;
-				_desk.showLcd(bits);
+				_desk.showLcd(bits, m_always);
 			}
 		}
 
 	private:
 		std::vector<uint8_t> m_last;
+		bool m_always = false;
 	};
 }

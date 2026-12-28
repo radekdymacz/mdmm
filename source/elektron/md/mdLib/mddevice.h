@@ -72,15 +72,18 @@ namespace md
 			friend struct DevicePreparedStateTestAccess;
 
 			PreparedState(std::shared_ptr<const PreparationContext> _context,
-				std::unique_ptr<Hardware> _hardware, const bool _containsFlash)
+				std::unique_ptr<Hardware> _hardware, const bool _containsFlash,
+				const bool _containsPlusDrive)
 				: m_context(std::move(_context)), m_hardware(std::move(_hardware))
 				, m_containsFlash(_containsFlash)
+				, m_containsPlusDrive(_containsPlusDrive)
 			{
 			}
 
 			std::shared_ptr<const PreparationContext> m_context;
 			std::unique_ptr<Hardware> m_hardware;
 			bool m_containsFlash = false;
+			bool m_containsPlusDrive = false;
 			bool m_committed = false;
 		};
 
@@ -191,12 +194,15 @@ namespace md
 			bool restorePending = false;
 			bool factoryBaseline = false;
 			bool candidate = false;
+			bool plusDrive = false;
+			uint64_t plusDriveWrites = 0;
 
 			bool operator==(const StateMark& _other) const
 			{
 				return epoch == _other.epoch && generation == _other.generation && flashWrites == _other.flashWrites
 					&& restoreStatus == _other.restoreStatus && restorePending == _other.restorePending
-					&& factoryBaseline == _other.factoryBaseline && candidate == _other.candidate;
+					&& factoryBaseline == _other.factoryBaseline && candidate == _other.candidate
+					&& plusDrive == _other.plusDrive && plusDriveWrites == _other.plusDriveWrites;
 			}
 			bool operator!=(const StateMark& _other) const { return !(*this == _other); }
 		};
@@ -205,6 +211,10 @@ namespace md
 		std::unique_ptr<DeviceStateCapture> beginDeviceStateCapture(synthLib::StateType _type);
 		// I-024: this device among every device of the process (a rebooted or reinstalled machine is another one)
 		uint64_t deviceId() const { return m_sysexDeviceId; }
+		// Install a validated +Drive image into the live machine and into any
+		// project-state restore that is still pending, so the pending restore cannot
+		// later replace it. Requires the owning Plugin/processor lock.
+		bool installPlusDrive(const std::vector<uint8_t>& _data, bool _dirty);
 		// All import lifecycle calls require the owning Plugin/processor lock.
 		// Payload ownership remains in TurboMidiTransfer; dialogs carry only tickets.
 		std::optional<SysexImportTicket> beginUserSysexImport();

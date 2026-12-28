@@ -361,8 +361,14 @@ namespace md
 			_validated.m_hardware->copyFlashData(), cache);
 		if(!replacement->isValid())
 			return {};
+		// The validated candidate held the project +Drive disconnected during its
+		// first-run initialization, so these are still the project's bytes.
+		if(_validated.m_containsPlusDrive
+			&& !replacement->installPlusDrive(_validated.m_hardware->copyPlusDriveData()))
+			return {};
 		return std::unique_ptr<PreparedState>(new PreparedState(
-			_validated.m_context, std::move(replacement), true));
+			_validated.m_context, std::move(replacement), true,
+			_validated.m_containsPlusDrive));
 	}
 
 	std::unique_ptr<Device::PreparedState> Device::prepareState(
@@ -408,6 +414,7 @@ namespace md
 			if(containsFlash)
 				if(const auto n = restoreFirmwareSectors(decoded.flashOverlay, stateRom.data()))
 					std::fprintf(stderr, "[MD] the project's flash image had %zu damaged firmware sector(s): restored from the ROM\n", n);
+			const bool containsPlusDrive = decoded.containsPlusDrive;
 			auto factory = loadInitialMdFlash(stateRom,
 				mdFlashCacheFilename(_context->m_homePath, identifyFirmware(stateRom.data())));
 			if(factory.cache.empty() && !_factoryFlash.cache.empty())
@@ -454,9 +461,14 @@ namespace md
 				initialFlash, factory.cache, pending);
 			if(!replacement->isValid())
 				return fail("The replacement Machinedrum machine rejected the restored firmware or memory image.");
+			// The replacement has not executed yet, so the +Drive is present from the
+			// first firmware instruction. A deferred first-run candidate keeps it
+			// disconnected until the validated cold reboot.
+			if(containsPlusDrive && !replacement->installPlusDrive(decoded.plusDrive))
+				return fail("The project +Drive image could not be installed.");
 			return std::unique_ptr<PreparedState>(
 				new PreparedState(std::move(_context), std::move(replacement),
-					containsFlash));
+					containsFlash, containsPlusDrive));
 		}
 
 		auto replacement = std::make_unique<Hardware>(
@@ -467,7 +479,7 @@ namespace md
 			return fail("The replacement Monomachine rejected the restored firmware or memory image.");
 		return std::unique_ptr<PreparedState>(
 			new PreparedState(std::move(_context), std::move(replacement),
-				containsFlash));
+				containsFlash, false));
 	}
 
 	bool Device::commitPreparedState(PreparedState& _prepared)
@@ -491,6 +503,11 @@ namespace md
 			// of the multi-megabyte backing stores and factory-capture progress in O(1).
 			if(!_prepared.m_hardware->exchangePersistentFlashState(*m_hardware))
 				return false;
+			// A patch-only state likewise keeps the live +Drive. Complete UW states
+			// without a +Drive describe a machine with no drive connected, so the
+			// previous project's drive is never inherited.
+			if(!_prepared.m_containsPlusDrive)
+				_prepared.m_hardware->exchangePlusDriveState(*m_hardware);
 		}
 
 		m_frontPanelPublisher->reset();
@@ -498,6 +515,26 @@ namespace md
 		m_hardware.swap(_prepared.m_hardware);
 		++m_hardwareEpoch;
 		_prepared.m_committed = true;
+		return true;
+	}
+
+	bool Device::installPlusDrive(const std::vector<uint8_t>& _data, const bool _dirty)
+	{
+		if(m_model != MachineModel::Machinedrum || !m_hardware
+			|| !m_hardware->installPlusDrive(_data, _dirty))
+			return false;
+		if(m_deferredPreparedState && m_deferredPreparedState->m_hardware
+			&& m_deferredPreparedState->m_hardware->installPlusDrive(_data, _dirty))
+			m_deferredPreparedState->m_containsPlusDrive = true;
+		if(m_requestedState)
+		{
+			// Autosave during a pending restore returns the requested bytes. Keep
+			// them coherent with the drive that the restore will finally expose.
+			auto requested = *m_requestedState;
+			if(replacePlusDriveState(requested, _data))
+				m_requestedState = std::make_shared<const std::vector<uint8_t>>(
+					std::move(requested));
+		}
 		return true;
 	}
 

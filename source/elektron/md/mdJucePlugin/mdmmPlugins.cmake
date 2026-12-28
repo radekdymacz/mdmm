@@ -69,7 +69,7 @@ list(APPEND SOURCES
 	skins/mdStudio/mdDeskApp.js skins/mdStudio/mdDeskSoundGroups.js skins/mdStudio/mdDeskTop.js skins/mdStudio/mdDeskSeq.js
 	skins/mdStudio/mdDeskSound.js skins/mdStudio/mdDeskEditors.js skins/mdStudio/mdDeskMix.js skins/mdStudio/mdDeskSampler.js
 	skins/mdStudio/mdDeskSong.js skins/mdStudio/mdDeskPicker.js skins/mdStudio/mdDeskControl.js skins/mdStudio/mdDeskGenUi.js skins/mdStudio/mdDeskLaneTools.js
-	skins/mdStudio/mdDeskComforts.js skins/mdStudio/mdDeskSelect.js skins/mdStudio/mdDeskRom.js skins/mdStudio/mdDeskGestures.js skins/mdStudio/mdDeskRender.js
+	skins/mdStudio/mdDeskComforts.js skins/mdStudio/mdDeskSelect.js skins/mdStudio/mdDeskRom.js skins/mdStudio/mdDeskDrive.js skins/mdStudio/mdDeskGestures.js skins/mdStudio/mdDeskRender.js
 	skins/mdStudio/mdOverrides.css
 	skins/mdStudio/mdDeskModel.js
 	skins/mdStudio/mdDeskGen.js
@@ -838,6 +838,19 @@ function(mdmm_plugin_targets)
 	set_property(TARGET mdFirstStartFirmwareTest PROPERTY FOLDER "Elektron/test")
 	add_test(NAME mdFirstStartFirmwareTest COMMAND mdFirstStartFirmwareTest)
 	set_tests_properties(mdFirstStartFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 900)
+
+	# The +Drive on the firmware, through the plug-in: created, formatted, in the project and in a file, removed.
+	# In ctest; it skips (77) without GEARMULATOR_MD_FIRMWARE_BIN in the environment.
+	add_executable(mdPlusDriveSessionFirmwareTest mdPlusDriveSessionFirmwareTest.cpp)
+	target_link_libraries(mdPlusDriveSessionFirmwareTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdPlusDriveSessionFirmwareTest PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdPlusDriveSessionFirmwareTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	set_property(TARGET mdPlusDriveSessionFirmwareTest PROPERTY FOLDER "Elektron/test")
+	add_test(NAME mdPlusDriveSessionFirmwareTest COMMAND mdPlusDriveSessionFirmwareTest)
+	set_tests_properties(mdPlusDriveSessionFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1200)
 
 	# I-024: the machine memory on the firmware: a kit saved in one session is there in the next, a project wins, START
 	# FROM FACTORY MEMORY, a damaged file. In ctest; each skips (77) without its ROM in the environment.

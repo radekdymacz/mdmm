@@ -19,6 +19,11 @@ namespace mdJucePlugin::storageImage
 	bool writeExactAtomically(const juce::File& _target,
 		const std::vector<uint8_t>& _bytes, juce::String& _error);
 
+	// The Machinedrum's +Drive image ("MDPD": its stored sectors), at most md::g_plusDriveMaxSerializedBytes; checked.
+	bool readPlusDrive(const juce::File& _source, std::vector<uint8_t>& _bytes, juce::String& _error);
+	// Replaces _target through a same-directory temporary file, as writeExactAtomically does.
+	bool writePlusDrive(const juce::File& _target, const std::vector<uint8_t>& _bytes, juce::String& _error);
+
 	// Installs the current live storage as recovery before invoking _commit. If
 	// commit declines, the prior recovery contents (or prior absence) are restored.
 	// The callback is the only portion that may take a device/audio lock; all file

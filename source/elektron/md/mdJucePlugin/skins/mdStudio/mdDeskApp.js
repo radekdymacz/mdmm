@@ -21,6 +21,7 @@
      mdDeskComforts.js    Alt, rotate, every-N fill, double, paste to many, unmute all
      mdDeskSelect.js      a selection of steps: copy, cut, paste, duplicate, clear, a dropped copy
      mdDeskRom.js         firmware, notices, the dialog, the start-up card's and SysEx import's hosts
+     mdDeskDrive.js       the +Drive panel: the drive in the project, the machine's own screens for it
      mdDeskGestures.js    the pointer handlers; each owns its kind of the gesture slot
      mdDeskRender.js      documents in, render, the click router, the editor's keys; the first render
    Each file only defines at load; what it calls in another file runs after every file is in. */

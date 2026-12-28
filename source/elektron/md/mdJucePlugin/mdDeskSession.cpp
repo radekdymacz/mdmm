@@ -162,6 +162,34 @@ namespace mdJucePlugin
 		_processor.machineMemorySampleStored();
 	}
 
+	elektronData::json::Value plusDriveOf(AudioPluginAudioProcessor& _processor, const bool _ok, const std::string& _text)
+	{
+		const auto f = _processor.machineFacts();
+		auto m = elektronData::json::Value::object();
+		m.set("type", "plusDrive");
+		m.set("offered", _processor.isPlusDriveOffered());
+		m.set("present", f.plusDrive);
+		m.set("bytes", static_cast<double>(f.plusDriveSectors) * 512.0);
+		m.set("ok", _ok);
+		m.set("text", _text);
+		return m;
+	}
+
+	void DeskSession::plusDrive(const Value& _message) const
+	{
+		std::string note;
+		const bool ok = _message.find("do")->asString() == "create" ? m_processor.createPlusDrive(note) : m_processor.removePlusDrive(note);
+		reply(_message, ok, note);
+		toPage(plusDriveOf(m_processor, ok, {}));
+	}
+
+	void DeskSession::plusDriveFile(const juce::File& _file, const bool _save) const
+	{
+		std::string note;
+		const bool ok = _save ? m_processor.exportPlusDrive(_file, note) : m_processor.importPlusDrive(_file, note);
+		toPage(plusDriveOf(m_processor, ok, note));
+	}
+
 	elektronData::json::Value machineMemoryOf(AudioPluginAudioProcessor& _processor)
 	{
 		const auto s = _processor.machineMemoryStatus();

@@ -1266,6 +1266,25 @@ namespace
 		toPage(m);
 	}
 
+	// The Machinedrum's +Drive as the plug-in publishes it (plusDrive): none at first; a new one is formatted at once
+	struct StubDrive
+	{
+		bool present = false;
+		double bytes = 0;
+	} g_drive;
+
+	void publishDrive(const bool _offered, const std::string& _text = {})
+	{
+		Value m = Value::object();
+		m.set("type", "plusDrive");
+		m.set("offered", _offered);
+		m.set("present", g_drive.present);
+		m.set("bytes", g_drive.bytes);
+		m.set("ok", true);
+		m.set("text", _text);
+		toPage(m);
+	}
+
 	// The .syx Import SysEx… opens in the page tier: GEARMULATOR_MDMM_SYX_FILE, else two kits named IMPORT 1 and IMPORT 2
 	// in K01 and K02 and two patterns (A01, A02) with trigs on every step of track 1, from the committed test dumps.
 	Bytes stubSyx(const bool _mm)
@@ -1324,7 +1343,10 @@ namespace
 		if(_desk.onPageMessage(_message))
 		{
 			if(op == "ready")
+			{
 				publishMemory();
+				publishDrive(!std::is_same_v<DeskT, mmDesk::Desk>);
+			}
 			return;
 		}
 		const auto* row = deskHost::commands().find(op);
@@ -1371,6 +1393,43 @@ namespace
 			for(size_t i = 0; i < 300; ++i)
 				clip.channels[0][i] = static_cast<float>(std::sin(6.283185307179586 * static_cast<double>(i) / 300.0) * 0.8);
 			toPage(_syx.waves().openFile(ed::encodeWav16(clip), "Page sine.wav", wave));
+			return;
+		}
+		if(op == "panelScreen" || op == "panelKey")
+		{
+			reply(_message, !mm, mm ? "This engine has no screen here." : "");
+			if(!mm && (op == "panelKey" || _message.find("on")->asBool()))
+			{
+				// a screen for the page tier: one filled row, further down with each key
+				static int row = 0;
+				row = op == "panelKey" ? (row + 8) % 64 : 0;
+				std::vector<uint8_t> bits(1024, 0);
+				std::fill_n(bits.begin() + row * 16, 16, uint8_t{0xff});
+				_desk.showLcd(bits, true);
+			}
+			return;
+		}
+		if(op == "plusDrive" || op == "plusDriveFile")
+		{
+			if(mm)
+			{
+				reply(_message, false, "The +Drive needs a running Machinedrum.");
+				return;
+			}
+			if(op == "plusDrive")
+			{
+				const bool create = _message.find("do")->asString() == "create";
+				g_drive = create ? StubDrive{true, 6.0 * 1024 * 1024} : StubDrive{};
+				reply(_message, true, create ? "The Machinedrum starts with an empty +Drive. It formats the drive and restarts by itself."
+					: "The +Drive is removed. The Machinedrum restarts without it.");
+				publishDrive(true);
+				return;
+			}
+			reply(_message, true, "");
+			const bool save = _message.find("save")->asBool();
+			if(!save)
+				g_drive = {true, 12.0 * 1024 * 1024};
+			publishDrive(true, save ? "Wrote page-tier.mdpd." : "The Machinedrum starts with the +Drive from page-tier.mdpd.");
 			return;
 		}
 		if(op == "syxExport")

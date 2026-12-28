@@ -1,5 +1,6 @@
 #include "mdLib/mdfirmware.h"
 #include "mdLib/mdosupdate.h"
+#include "mdLib/mdplusdrive.h"
 #include "mdLib/mdromloader.h"
 #include "mdLib/mdstate.h"
 #include "mdLib/mdtypes.h"
@@ -154,6 +155,42 @@ namespace
 		return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 	}
 
+	// The smallest +Drive payload a project takes: a header and no pages
+	Bytes plusDrivePayload()
+	{
+		return md::PlusDriveImage().serialize();
+	}
+
+	// A project saved by X.14, with a +Drive or without, is refused by OS 1.63, and one of OS 1.63 is taken by X.14
+	bool testProjectsAcross(const Bytes& _official, const Bytes& _x14)
+	{
+		constexpr auto model = md::MachineModel::Machinedrum;
+		constexpr auto type = synthLib::StateTypeGlobal;
+		const Bytes patchRam(md::g_patchRamStateSize, 0x35);
+		const auto drive = plusDrivePayload();
+		for(const auto& plusDrive : {Bytes{}, drive})
+		{
+			const std::string with = plusDrive.empty() ? "" : " with a +Drive";
+			const auto save = [&](Bytes& _state, const Bytes& _rom)
+			{
+				auto flash = _rom;
+				flash[0x300000] ^= 0x18;
+				return md::encodeStateWithFactoryBaseline(_state, patchRam, flash, _rom, _rom, model, type, nullptr, plusDrive);
+			};
+			Bytes own, project;
+			md::DecodedState read;
+			if(!check(save(own, _x14) && md::decodeState(read, own, _x14, model, type) && !read.flashOverlay.migrated
+					&& read.plusDrive == plusDrive, "X.14 did not read its own project" + with)
+				|| !check(!md::decodeState(read, own, _official, model, type), "OS 1.63 took a project of X.14" + with)
+				|| !check(save(project, _official) && md::decodeState(read, project, _official, model, type)
+					&& !read.flashOverlay.migrated && read.plusDrive == plusDrive, "OS 1.63 did not read its own project" + with)
+				|| !check(md::decodeState(read, project, _x14, model, type) && read.flashOverlay.migrated
+					&& read.plusDrive == plusDrive, "X.14 refused a project of OS 1.63" + with))
+				return false;
+		}
+		return true;
+	}
+
 	// The user's own files: X.14's update (GEARMULATOR_MDX_UPDATE_SYX) and the official image it goes on
 	bool testX14()
 	{
@@ -181,6 +218,7 @@ namespace
 		if(!check(installed, "X.14 was not installed: " + error)
 			|| !check(md::RomLoader::isRomForModel(image, md::MachineModel::Machinedrum)
 				&& !md::RomLoader::isRomForModel(image, md::MachineModel::Monomachine), "the image with X.14 is not the Machinedrum's")
+			|| !testProjectsAcross(official, image)
 			|| !check(std::equal(image.begin(), image.begin() + md::g_osFlashBegin, official.begin())
 				&& std::equal(image.begin() + md::g_osFlashEnd, image.end(), official.begin() + md::g_osFlashEnd),
 				"X.14 changed the boot loader or the flash above the OS"))
@@ -227,15 +265,35 @@ namespace
 		auto overlay = decoded.flashOverlay;
 		overlay.baselineFingerprint = factory163;
 		overlay.migrated = true;
+		// the kits of OS 1.63 have no TONAL: X.14 starts with none set
+		auto onX14 = patchRam;
+		std::fill(onX14.begin() + md::g_x14TonalMasks, onX14.begin() + md::g_x14TonalMasksEnd, uint8_t{0});
 		Bytes project;
 		md::DecodedState moved;
 		Bytes restored;
 		if(!check(md::encodeState(project, patchRam, overlay, x14, model, type)
 				&& field(project, romField) == md::g_mdOs163Fingerprint && field(project, baselineField) == factory163,
 				"a project not moved yet does not keep OS 1.63's marks")
-			|| !check(md::decodeState(moved, project, x14, model, type) && moved.flashOverlay.migrated && moved.patchRam == patchRam,
+			|| !check(md::decodeState(moved, project, x14, model, type) && moved.flashOverlay.migrated && moved.patchRam == onX14,
 				"X.14 refused a project of OS 1.63")
 			|| !check(md::applyFlashOverlay(restored, moved.flashOverlay, factory, x14) && restored == flash, "the project's samples were lost"))
+			return false;
+
+		// the same project with a +Drive: X.14 has no use for the drive, but keeps it, and OS 1.63's marks with it
+		auto withDrive = project;
+		const auto drive = plusDrivePayload();
+		Bytes again;
+		if(!check(md::replacePlusDriveState(withDrive, drive) && field(withDrive, romField) == md::g_mdOs163Fingerprint,
+				"the project did not take a +Drive")
+			|| !check(md::decodeState(moved, withDrive, x14, model, type) && moved.flashOverlay.migrated && moved.containsPlusDrive
+				&& moved.plusDrive == drive, "X.14 refused a project of OS 1.63 with a +Drive")
+			|| !check(md::encodeState(again, patchRam, moved.flashOverlay, x14, model, type, nullptr, moved.plusDrive)
+				&& field(again, romField) == md::g_mdOs163Fingerprint && field(again, baselineField) == factory163
+				&& md::decodeState(moved, again, x14, model, type) && moved.plusDrive == drive,
+				"X.14 did not save the +Drive with the project"))
+			return false;
+		withDrive[romField] ^= 1;
+		if(!check(!md::decodeState(moved, withDrive, x14, model, type), "X.14 took a project with a +Drive of an unknown OS"))
 			return false;
 		project[romField] ^= 1;
 		return check(!md::decodeState(moved, project, x14, model, type), "X.14 took a project of an unknown OS");

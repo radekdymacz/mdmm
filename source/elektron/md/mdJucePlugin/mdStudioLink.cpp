@@ -164,6 +164,27 @@ namespace mdJucePlugin
 		return m_processor.sendDeskCommands(md::DeskDevice::panelSequenceCommands(states, md::g_samplerate * 40 / 1000), states.size());
 	}
 
+	bool StudioLink::pressPlusDriveKey(const std::string& _key)
+	{
+		const bool snapshots = _key == "snapshots";
+		if(!snapshots && _key != "sampleBanks")
+			return pressKey(_key);
+		constexpr auto model = md::MachineModel::Machinedrum;
+		const auto function = md::panelPacket(model, md::PanelControl::Function);
+		const auto key = md::panelPacket(model, snapshots ? md::PanelControl::PatternSong : md::PanelControl::Kit);
+		if(!function || !key)
+			return false;
+		// OS 1.63 opens them on a long press (mdPlusDriveFirmwareTest): the pair two seconds, the rest 40 ms each
+		constexpr uint32_t tap = md::g_samplerate * 40 / 1000;
+		auto commands = md::DeskDevice::panelSequenceCommands({*function}, tap);
+		for(const auto& c : md::DeskDevice::panelSequenceCommands({*key}, md::g_samplerate * 2))
+			commands.push_back(c);
+		for(const auto& c : md::DeskDevice::panelSequenceCommands({{key->row, 0}, {function->row, 0}}, tap))
+			commands.push_back(c);
+		editFlow::panelOut(4);
+		return m_processor.sendDeskCommands(commands, 4);
+	}
+
 	bool StudioLink::turnKnob(const uint8_t _encoder, const int _steps) const
 	{
 		const auto command = md::panelEncoderCommand(md::MachineModel::Machinedrum,

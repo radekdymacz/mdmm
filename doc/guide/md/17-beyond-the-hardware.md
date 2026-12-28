@@ -360,6 +360,25 @@ The letter keys can play all 16 tracks instead of the selected one.
 
 The pads go by the place of the keys, so they lie the same on every keyboard layout. While they are on, [R] and [T] are pads: tap the tempo with [B]. The selection stays where it is. The choice is kept on this computer, not in the project.
 
+## +DRIVE
+
+The Machinedrum MKII can have a +Drive: storage for snapshots of the whole machine and for banks of samples. The editor emulates one for each project.
+
+1. Open the engine menu and choose **+DRIVE…**. The **+Drive** panel opens.
+2. Click **Create +Drive**. The machine restarts, formats the empty drive and restarts once more. This takes less than a minute.
+3. Click **Snapshots** or **Sample banks**. The machine's own screen appears in the panel.
+4. Use the arrow keys, **ENTER/YES** and **EXIT/NO** below the screen to choose, load and save, as on the machine.
+5. Press [ESC] to close the panel. After a load, the editor reads the machine's kits, patterns and songs again.
+
+The drive is part of the project: it is saved and loaded with it, and another project does not see it. A project with a +Drive takes more space, as much as the panel says is used.
+
+- **Save…** writes the drive to an .mdpd file. **Load…** puts the drive of such a file in the project, in place of the one there. The machine restarts.
+- **Remove…** deletes the drive and all it holds from the project. It asks first. You cannot undo it.
+
+NOTE: The +Drive needs Machinedrum OS 1.63. When you open a project with a +Drive on OS X.14, the drive stays in the project, but the machine does not see it. You can still save it to a file or remove it.
+
+NOTE: Version 0.9.1 of the editor cannot read a project with a +Drive. It says so and starts without the project's kits, patterns and songs. Do not save the project there: that would replace them. To go back to 0.9.1, remove the drive here and save the project first.
+
 ## TAP TEMPO
 <!-- rows: MD-X20 @124c24 -->
 

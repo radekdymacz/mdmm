@@ -51,6 +51,9 @@ namespace mdJucePlugin
 		f.factoryFlashInitializationExpected = hw.isFactoryFlashInitializationExpected();
 		f.factoryFlashReadyForReboot = hw.isFactoryFlashReadyForReboot();
 		f.factoryFlashBaseline = hw.hasFactoryFlashBaselineRealtime();	// never waits: on the audio thread
+		f.plusDrive = hw.hasPlusDrive();
+		f.plusDriveRebootPending = hw.isPlusDriveFormatRebootPending();
+		f.plusDriveSectors = hw.plusDriveSectors();
 		f.firmwareMidiReady = hw.isFirmwareMidiReady();
 		f.stalled = hw.schedulerStalled();
 		f.cycles = hw.hostCurrentCycle();

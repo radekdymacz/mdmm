@@ -1,5 +1,6 @@
 #include "mdStorageImage.h"
 
+#include "mdLib/mdplusdrive.h"
 #include "mdLib/mdstate.h"
 
 namespace mdJucePlugin::storageImage
@@ -97,6 +98,42 @@ namespace mdJucePlugin::storageImage
 			return false;
 		}
 		return true;
+	}
+
+	bool readPlusDrive(const juce::File& _source, std::vector<uint8_t>& _bytes, juce::String& _error)
+	{
+		_bytes.clear();
+		_error.clear();
+		const auto size = _source.getSize();
+		juce::MemoryBlock raw;
+		if(size > static_cast<juce::int64>(md::g_plusDriveMaxSerializedBytes))
+			_error = _source.getFileName() + " is too large for a +Drive image. Nothing was changed.";
+		else if(!_source.existsAsFile() || !_source.loadFileAsData(raw) || static_cast<juce::int64>(raw.getSize()) != size)
+			_error = _source.getFileName() + " could not be read. Nothing was changed.";
+		else if(!md::PlusDrive::validateStorage(static_cast<const uint8_t*>(raw.getData()), raw.getSize()))
+			_error = _source.getFileName() + " is not a +Drive image. Nothing was changed.";
+		if(_error.isNotEmpty())
+			return false;
+		const auto* const begin = static_cast<const uint8_t*>(raw.getData());
+		_bytes.assign(begin, begin + raw.getSize());
+		return true;
+	}
+
+	bool writePlusDrive(const juce::File& _target, const std::vector<uint8_t>& _bytes, juce::String& _error)
+	{
+		_error.clear();
+		juce::TemporaryFile temporary(_target, juce::TemporaryFile::useHiddenFile);
+		bool ok = false;
+		if(auto output = temporary.getFile().createOutputStream(); output && output->openedOk())
+		{
+			ok = output->write(_bytes.data(), _bytes.size());
+			output->flush();
+			ok = ok && output->getStatus().wasOk();
+		}
+		if(ok && temporary.getFile().getSize() == static_cast<juce::int64>(_bytes.size()) && temporary.overwriteTargetFileWithTemporary())
+			return true;
+		_error = _target.getFileName() + " could not be written.";
+		return false;
 	}
 
 	bool installRecoveryThenCommit(const juce::File& _target,

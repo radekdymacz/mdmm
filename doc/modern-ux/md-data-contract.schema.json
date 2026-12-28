@@ -2189,6 +2189,32 @@
         },
         {
           "type": "object",
+          "description": "The Machinedrum's +Drive (the +DRIVE panel), on the page's ready and whenever it changes. offered: a Machinedrum runs in the emulator, so a drive can be used; present: the project has one; bytes: how much it stores; ok and text: how a +Drive file was read or written (plusDriveFile), text empty in every other message.",
+          "required": ["type", "offered", "present", "bytes", "ok", "text"],
+          "properties": {
+            "type": {
+              "const": "plusDrive"
+            },
+            "offered": {
+              "type": "boolean"
+            },
+            "present": {
+              "type": "boolean"
+            },
+            "bytes": {
+              "type": "number",
+              "minimum": 0
+            },
+            "ok": {
+              "type": "boolean"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
           "description": "I-002, B-062: the notes held down from outside (the host's MIDI in or a MIDI input port), each with its channel (0-15), by channel then low to high: a note on holds a note until its note off (or all notes off, all sound off, a system reset). A state, not events: sent when it changed, looked at every 32 ms (a burst is one message), and once for a new page; a note off is never lost, and a MIDI input that changes or closes, a bypass or a release lets go of every note. Not in HW MIDI (what comes in is the real machine's own MIDI OUT). The page's own keyboard is not in it. The Monomachine Editor lights, on the Perform keyboard, the notes on the channels the machine plays (AUTO, the track channels, MULTI TRIG, MULTI MAP).",
           "required": ["type", "notes"],
           "properties": {
@@ -8206,6 +8232,104 @@
               "minimum": 0
             },
             "force": {
+              "type": ["boolean", "integer"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the Machinedrum's +Drive, kept in the project: create an empty one or remove it with all it holds; the machine restarts (the page asked the user first); a plusDrive message follows; the Monomachine refuses",
+          "required": ["op", "do"],
+          "properties": {
+            "op": {
+              "const": "plusDrive"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "do": {
+              "type": "string",
+              "enum": ["create", "remove"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the machine's own LCD while it runs: lcd messages follow until off (the +Drive panel); off after a panelKey enter, the documents are read again, since the machine's memory may be another one; the Monomachine refuses",
+          "required": ["op", "on"],
+          "properties": {
+            "op": {
+              "const": "panelScreen"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "on": {
+              "type": ["boolean", "integer"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: press a key of the machine's panel; snapshots and sampleBanks are the +Drive's: FUNCTION with PATTERN/SONG or KIT held for two seconds; the Monomachine refuses",
+          "required": ["op", "key"],
+          "properties": {
+            "op": {
+              "const": "panelKey"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "key": {
+              "type": "string",
+              "enum": ["snapshots", "sampleBanks", "up", "down", "left", "right", "enter", "exit"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the +Drive as a file: save it (the native save dialog) or load one in its place (the native file chooser; the machine restarts); a plusDrive message with the outcome in text follows; the Monomachine refuses",
+          "required": ["op", "save"],
+          "properties": {
+            "op": {
+              "const": "plusDriveFile"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "save": {
               "type": ["boolean", "integer"]
             }
           },

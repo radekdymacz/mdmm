@@ -73,6 +73,13 @@ namespace mdJucePlugin
 		static bool hasEmbeddedProductResource(std::string_view _filename);
 		juce::File getStorageRecoveryImage() const;
 		bool loadStorageImage(const juce::File& _source, juce::String& _result);
+		// The Machinedrum's +Drive (mdPlusDriveService.cpp): part of the project. Each change restarts the machine; false
+		// with the reason in _note, and nothing changed. Message thread.
+		bool isPlusDriveOffered() const;
+		bool createPlusDrive(std::string& _note);
+		bool removePlusDrive(std::string& _note);
+		bool importPlusDrive(const juce::File& _source, std::string& _note);
+		bool exportPlusDrive(const juce::File& _target, std::string& _note);
 		bool serviceFactoryInitialization();
 		bool serviceProjectStateRestore();
 		std::string getProjectStateRestoreError();
@@ -247,6 +254,9 @@ namespace mdJucePlugin
 			std::optional<std::string> _deviceHomePath = std::nullopt,
 			std::optional<std::string> _memoryFolder = std::nullopt, bool _standaloneState = false);
 		bool serviceDeferredStateRestore();
+		enum class PlusDriveChange : uint8_t { Keep, Install, Remove };
+		bool rebootWithPlusDrive(PlusDriveChange _change, const std::vector<uint8_t>& _image, std::string& _note);
+		bool servicePlusDriveFormat();
 		bool serviceStateRestoreFailure();
 		void recordStandaloneStartupDiagnostics();
 		void reportProjectStateRestoreFailure(const std::string& _error);

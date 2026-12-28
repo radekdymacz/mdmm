@@ -205,6 +205,22 @@ namespace deskHost
 				"RESET MACHINE… > Start from factory memory: the machine memory file is deleted and the machine restarts from factory memory (the "
 				"page asked the user first); a machineMemory message follows",
 				Action::MemoryFactory),
+			row("plusDrive", {{"do", ArgType::Text, 0, 0, false, {"create", "remove"}}},
+				"the Machinedrum's +Drive, kept in the project: create an empty one or remove it with all it holds; the machine "
+				"restarts (the page asked the user first); a plusDrive message follows; the Monomachine refuses",
+				Action::PlusDrive),
+			row("panelScreen", {{"on", ArgType::Bool}},
+				"the machine's own LCD while it runs: lcd messages follow until off (the +Drive panel); off after a panelKey enter, the "
+				"documents are read again, since the machine's memory may be another one; the Monomachine refuses",
+				Action::PanelScreen),
+			row("panelKey", {{"key", ArgType::Text, 0, 0, false, {"snapshots", "sampleBanks", "up", "down", "left", "right", "enter", "exit"}}},
+				"press a key of the machine's panel; snapshots and sampleBanks are the +Drive's: FUNCTION with PATTERN/SONG or KIT "
+				"held for two seconds; the Monomachine refuses",
+				Action::PanelKey),
+			row("plusDriveFile", {{"save", ArgType::Bool}},
+				"the +Drive as a file: save it (the native save dialog) or load one in its place (the native file chooser; the "
+				"machine restarts); a plusDrive message with the outcome in text follows; the Monomachine refuses",
+				Action::PlusDriveFile, Actor::Window),
 		});
 		return table;
 	}

@@ -9,6 +9,7 @@
 #include "juceUiLib/messageBox.h"
 #include "juceUiLib/messageRoute.h"
 #include "mdDeskHost.h"
+#include "mdLiveState.h"
 #include "mdDeskSession.h"
 #include "deskHost/deskHost.h"
 #include "mdRomInstall.h"
@@ -156,10 +157,8 @@ namespace
 
 }
 
-namespace
+namespace mdJucePlugin
 {
-	// The live machine's state captured a part per device-lock hold (md::DeviceStateCapture::captureMore), every part
-	// of _live at _epoch; _mark: the machine's state mark when the capture completed. False: the machine changed.
 	bool captureLiveState(synthLib::Plugin& _plugin, md::Device* const _live, const uint64_t _epoch,
 		std::unique_ptr<md::DeviceStateCapture>& _capture, md::Device::StateMark& _mark)
 	{
@@ -183,10 +182,7 @@ namespace
 		}
 		return true;
 	}
-}
 
-namespace mdJucePlugin
-{
 	void AudioPluginAudioProcessor::getStateInformation(juce::MemoryBlock& _dest)
 	{
 		if(!m_desk->heldState(_dest)) Processor::getStateInformation(_dest);	// no ROM: the project as it was (mdDeskHost.h)
@@ -1309,7 +1305,9 @@ namespace mdJucePlugin
 		m_memory.serviceTimer();	// I-024: the start's overlay, and the notices the memory's thread left
 		if(serviceProjectStateRestore())
 			return;
-		(void)serviceFactoryInitialization();
+		if(serviceFactoryInitialization())
+			return;
+		(void)servicePlusDriveFormat();
 	}
 
 	jucePluginEditorLib::PluginEditorState* AudioPluginAudioProcessor::createEditorState()

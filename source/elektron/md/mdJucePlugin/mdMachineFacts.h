@@ -45,6 +45,10 @@ namespace mdJucePlugin
 		bool factoryFlashInitializationExpected = false;
 		bool factoryFlashReadyForReboot = false;
 		bool factoryFlashBaseline = false;			// md::Hardware::hasFactoryFlashBaseline
+		// the +Drive: connected, its stored 512-byte sectors, formatted and waiting for the restart
+		bool plusDrive = false;
+		bool plusDriveRebootPending = false;
+		uint32_t plusDriveSectors = 0;
 		// the firmware and the emulation
 		bool firmwareMidiReady = false;
 		bool stalled = false;

@@ -1503,6 +1503,25 @@ const MdJourneys = (() => {
 		async tidy(u, c) { if (c.send) Bridge.send = c.send; if (KB.pads) setPadKeys(false); if (!$1("#keyspop").hidden) u.key("Escape"); }
 	};
 
+	/* the +Drive panel: made, its screens and keys, removed (asked first). What the firmware does with the drive is mdPlusDriveFirmwareTest's */
+	const drivePanel = {
+		name: "md-engine-plus-drive", proves: [],
+		steps: [
+			{ say: "choose +DRIVE… in the engine menu: the panel says the project has none, its machine keys are off", act: u => u.pick("engsel", "plusDrive"),
+				screen: () => ok(driveOpen() && /has no \+Drive/.test($1("#drivepop .note").textContent) && $1('[data-drivekey="snapshots"]').disabled && !$1('[data-drive="remove"]'), $1("#drivepop")?.textContent) },
+			{ say: "click Create +Drive: the project has one, and the keys work", act: u => u.click('[data-drive="create"]'),
+				screen: () => ok(Drive.present && /used/.test($1("#drivepop .note").textContent) && !$1('[data-drivekey="snapshots"]').disabled && !!$1('[data-drive="save"]'), $1("#drivepop .note")?.textContent), within: 60000 },
+			{ say: "click Snapshots: the machine's own screen changes in the panel", act: async (u, c) => { c.bits = String(Drive.bits); u.click('[data-drivekey="snapshots"]'); },
+				screen: c => ok(!!Drive.bits && String(Drive.bits) !== c.bits, "the screen is as it was"), within: 8000 },
+			{ say: "click Remove…, then Cancel: the drive stays", act: async u => { u.click('[data-drive="remove"]'); await until(() => !$1("#dlg").hidden, 2000); u.click([...document.querySelectorAll("#dlg [data-dlg]")].find(b => b.textContent === "Cancel")); },
+				screen: () => ok($1("#dlg").hidden && Drive.present && driveOpen(), "present " + Drive.present) },
+			{ say: "Remove…, then Remove: the project has no +Drive", act: async u => { u.click('[data-drive="remove"]'); await until(() => !$1("#dlg").hidden, 2000); u.click([...document.querySelectorAll("#dlg [data-dlg]")].find(b => b.textContent === "Remove")); },
+				screen: () => ok(!Drive.present && !!$1('[data-drive="create"]'), "present " + Drive.present), within: 60000 },
+			{ say: "press Escape: the panel closes", act: u => u.key("Escape"), screen: () => ok(!driveOpen(), "still open") }
+		],
+		async tidy(u) { if (driveOpen()) closeDrive(); }
+	};
+
 	/* ---------- more: the lock lane's comforts, paste to many, MUTATE's scope, the Song inspector and drag, RAM, PAN ---------- */
 	const undoUntil = async (u, done, n = 6) => { for (let i = 0; i < n && !done(); i++) { u.key("z", { cmd: true }); await until(() => idle() && done(), 1500); } };
 	const laneSteps = (t, i) => locksOf(t, i).map(([s]) => s);
@@ -3818,7 +3837,7 @@ const MdJourneys = (() => {
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
 		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc,
-		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads,
+		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,
 		dropSyxJ, dropSampleJ, dropSamplesJ, ...viewJs, syxExportKinds, syxVerify, syxNoReadBack, syxPlace, modalLock, songFactoryPlay, lockKeysFit, resetFactory, resetEmpty, syxRunningReach];

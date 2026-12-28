@@ -33,6 +33,8 @@ namespace md
 		mark.restoreStatus = m_restoreStatus;
 		mark.restorePending = isProjectStateRestorePending();
 		mark.factoryBaseline = stateHardware->hasFactoryFlashBaseline();
+		mark.plusDrive = stateHardware->hasPlusDrive();
+		mark.plusDriveWrites = stateHardware->plusDriveGeneration();
 		return mark;
 	}
 
@@ -53,6 +55,7 @@ namespace md
 		_capture.factoryBaseline.reset();
 		_capture.rom.reset();
 		_capture.romFingerprint = 0;
+		_capture.plusDrive.reset();
 		_capture.copying = false;
 		if(isProjectStateRestorePending() && _capture.type == m_requestedStateType && m_requestedState)
 		{
@@ -102,6 +105,12 @@ namespace md
 			startStateCapture(_capture);
 			return _capture.copying;
 		}
+		// The +Drive is taken in the hold that finishes the copy, so it is of that moment too
+		const auto takePlusDrive = [&]
+		{
+			if(stateHardware.hasPlusDrive())
+				_capture.plusDrive = stateHardware.plusDriveImage();
+		};
 		switch(_capture.copy.step(stateHardware))
 		{
 		case OneMomentCopy::Step::More:
@@ -128,6 +137,7 @@ namespace md
 				_capture.flash = stateHardware.copyFlashData();
 			break;
 		}
+		takePlusDrive();
 		_capture.copying = false;
 		return false;
 	}
@@ -147,19 +157,22 @@ namespace md
 		if(model == MachineModel::Monomachine)
 			return encodeState(_state, patchRam, model, type, userFlash);
 
+		// Empty when no +Drive is installed: such states stay version 4, byte for byte
+		const auto drive = plusDrive ? plusDrive->serialize() : std::vector<uint8_t>{};
+
 		// B-034: the ROM's and the baseline's fingerprints as md::Hardware keeps them; the baseline is decoded
 		// once per cache, by the first save that needs it
 		FlashFingerprints known;
 		known.rom = romFingerprint;
 		std::shared_ptr<const std::vector<uint8_t>> baseline;
 		if(factoryBaseline && factoryBaseline->get(baseline, known.baseline))
-			return encodeStateWithFactoryBaseline(_state, patchRam, flash, *baseline, rom->data(), model, type, &known);
+			return encodeStateWithFactoryBaseline(_state, patchRam, flash, *baseline, rom->data(), model, type, &known, drive);
 		if(pendingOverlay.valid)
-			return encodeState(_state, patchRam, pendingOverlay, rom->data(), model, type, &known.rom);
+			return encodeState(_state, patchRam, pendingOverlay, rom->data(), model, type, &known.rom, drive);
 		// If interaction happened before the first machine-local baseline was
 		// captured, preserve a complete flash image. An absolute sector set records
 		// ROM-equal deletions and lets the replacement boot coherently without waiting
 		// for another factory-initialization pass.
-		return encodeState(_state, patchRam, flash, rom->data(), rom->data(), model, type);
+		return encodeState(_state, patchRam, flash, rom->data(), rom->data(), model, type, drive);
 	}
 }

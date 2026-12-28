@@ -2544,3 +2544,10 @@ body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.l
 /* 0.9, the sample manager: the keys of a slot (Copy, Paste, Keep as ROM, Export, Undo) and the clipboard chip on one line that wraps */
 .smpbar .smpclip{margin-left:auto;font:11px var(--mono);color:var(--print3)}
 .smpman .smpbar{padding:0 12px 10px}
+
+/* the +Drive panel (mdDeskDrive.js): the machine's own screen, the keys under it */
+.globpop.drivepop{width:min(660px,calc(100vw - 32px))}
+.drivelcd{justify-self:center}
+.drivelcd canvas{width:384px}
+.drivepop .btnrow{flex-wrap:wrap}
+.drivepop button:disabled{opacity:.4;cursor:not-allowed}

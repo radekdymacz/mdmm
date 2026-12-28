@@ -75,6 +75,13 @@ namespace mdJucePlugin
 
 		deskCore::LifeFacts::Probe probe() override { return m_link.probe(); }
 		int baseChannel() const override { return m_channel; }
+		bool panelKey(const std::string& _key) override { return m_link.pressPlusDriveKey(_key); }
+
+		bool panelScreen(const bool _on) override
+		{
+			m_lcd.setAlways(_on);
+			return true;
+		}
 
 		void step(mdDesk::Desk& _desk, const uint64_t _tick, const uint64_t _span) override
 		{

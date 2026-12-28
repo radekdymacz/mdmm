@@ -7,6 +7,7 @@
 
 #include "mdhardware.h"
 #include "mdonemomentcopy.h"
+#include "mdplusdrive.h"
 #include "mdstate.h"
 #include "mdtypes.h"
 
@@ -14,6 +15,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace md
@@ -53,6 +55,7 @@ namespace md
 		std::shared_ptr<FactoryFlashBaseline> factoryBaseline;
 		std::shared_ptr<const Rom> rom;
 		uint64_t romFingerprint = 0;
+		std::optional<PlusDriveImage> plusDrive;	// Machinedrum with a +Drive: its pages, shared (serialized by encode)
 
 		// The copy in parts (Device::continueStateCapture): which Hardware, and the copy
 		Device* device = nullptr;

@@ -165,6 +165,45 @@ namespace md
 		const std::vector<uint8_t>& flashBaseline() const { return m_rom->data(); }
 		// The ROM image, shared: a state capture keeps it alive while it encodes outside the device lock
 		std::shared_ptr<const Rom> sharedRom() const { return m_rom; }
+		// Machinedrum +Drive. The sparse MDPD image is project-owned machine data.
+		// No drive is connected until a project, the standalone checkpoint, or an
+		// explicit user action installs one; an empty copy means "no +Drive".
+		// While first-run UW factory initialization is expected the drive stays
+		// electrically disconnected: OS 1.63 skips writing the factory sample bank
+		// to UW flash when a drive is present, which would change the shared factory
+		// cache. It connects on the reboot that follows initialization.
+		bool hasPlusDrive() const { return m_plusDrivePresent; }
+		// OS 1.63 probes the drive while booting. A drive installed after the
+		// firmware started executing needs a cold reboot before it is used.
+		bool hasFirmwareStarted() const { return m_uc.getCycles() != 0; }
+		bool isPlusDriveConnected() const;
+		std::vector<uint8_t> copyPlusDriveData() const;
+		// The drive's contents, sharing its pages: no sector is copied, so it is cheap under the device lock
+		PlusDriveImage plusDriveImage() const { return m_uc.getSim().getPlusDrive().image(); }
+		// Install (and connect) a validated sparse image. Only valid while the
+		// machine is stopped or under the owning Device lock.
+		bool installPlusDrive(const std::vector<uint8_t>& _data, bool _dirty = false);
+		bool plusDriveDirty() const { return m_plusDrivePresent && m_uc.plusDriveDirty(); }
+		// OS 1.63 formats a blank +Drive while booting and then halts at PLEASE REBOOT,
+		// waiting for a power cycle. True once this machine booted with a blank drive
+		// connected and the drive has been quiet for a while after the format wrote it.
+		// The processor answers it with the same in-process reboot the user could request.
+		// How many 512-byte sectors it stores (the audio thread's machine facts read it: no copy)
+		uint32_t plusDriveSectors() const
+		{
+			return m_plusDrivePresent ? static_cast<uint32_t>(m_uc.getSim().getPlusDrive().storedSectorCount()) : 0;
+		}
+		bool isPlusDriveFormatRebootPending() const
+		{
+			return m_plusDriveFormatRebootPending.load(std::memory_order_acquire);
+		}
+		uint64_t plusDriveGeneration() const { return m_uc.plusDriveGeneration(); }
+		void markPlusDrivePersisted(const uint64_t _generation)
+		{
+			m_uc.markPlusDrivePersisted(_generation);
+		}
+		// Exchange +Drive ownership between two stopped machines in O(1).
+		void exchangePlusDriveState(Hardware& _other);
 		bool flashDirty() const { return m_uc.flashDirty(); }
 		// Microcontroller::flashWrites: copies of the flash taken in parts check it did not move meanwhile
 		uint64_t flashWrites() const { return m_uc.flashWrites(); }
@@ -468,6 +507,8 @@ namespace md
 		void setFrontPanelPublisher(std::shared_ptr<FrontPanelPublisher> _publisher);
 
 		void ensureBufferSize(uint32_t _frames);
+		void updatePlusDriveConnection();
+		void advancePlusDriveFormatWatch();
 		void setHostAudioInputLatency(uint32_t _latency);
 		void queueHostAudioInput(uint32_t _frames);
 		void advanceFactoryFlashCapture();
@@ -488,10 +529,16 @@ namespace md
 		const uint64_t m_firmwareFingerprint;
 		const Firmware m_firmware;
 		bool m_factoryFlashInitializationExpected;
+		bool m_plusDrivePresent = false;
 		Microcontroller m_uc;
 		std::atomic<bool> m_externalInteraction{false};
 		std::atomic<bool> m_factoryFlashReady{false};
 		std::atomic<bool> m_factoryFlashPreparationReady{false};
+		std::atomic<bool> m_plusDriveFormatRebootPending{false};
+		bool m_plusDriveFormatWatchDecided = false;
+		bool m_plusDriveFormatWatchArmed = false;
+		uint64_t m_plusDriveFormatWatchCommands = 0;
+		uint64_t m_plusDriveFormatWatchCycle = 0;
 		mutable std::mutex m_factoryFlashMutex;
 		mutable std::atomic<bool> m_factoryFlashBaselineSeen{false};	// hasFactoryFlashBaseline's last answer
 		// Never null; replaced, never changed, so a state load shares it (SharedFactoryFlashSnapshot)
