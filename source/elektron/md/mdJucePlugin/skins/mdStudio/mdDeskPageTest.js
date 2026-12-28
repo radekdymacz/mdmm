@@ -994,5 +994,17 @@ return { Bridge, cmd, onAsk, asked, errors, banners, S, Drop, get V() { return V
 	Object.assign(P.LIB, { open: null, renaming: null, html: "" }); delete hooks["#lsin"]; delete hooks["#libpop"];
 }
 
+/* ---- Enter on the Song page plays from the row, but not with a button of the page focused: that is the button's click ---- */
+{
+	const rule = P.Keys.list().find(b => b.id === "song-play-from"), ws = P.S.ws;
+	/* a stand-in element: a song row or a button of the workspace */
+	const el = row => ({ closest: q => /#main button:not\(\[data-row\]\)/.test(q) && !row ? {} : null });
+	P.S.ws = "song";
+	document.activeElement = el(true); const row = rule.when();
+	document.activeElement = el(false); const button = rule.when();
+	check(row && !button, "Enter: a focused song row plays, a focused button is pressed: " + row + " " + button);
+	document.activeElement = null; P.S.ws = ws;
+}
+
 console.log(failures ? `${failures} failure(s)` : "mdDeskPageTest: all passed");
 process.exit(failures ? 1 : 0);
