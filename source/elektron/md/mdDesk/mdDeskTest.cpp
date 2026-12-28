@@ -991,6 +991,8 @@ namespace
 		bool answer = false;
 		size_t seen = 0;
 		int asked = 0;
+		int cut = 0;	// answers cut short, still to come
+		bool cutShown = false;
 		const auto run = [&](const double _ms)
 		{
 			for(double t = 0; t < _ms; t += 100)
@@ -1007,8 +1009,16 @@ namespace
 					if(m.size() <= 7 || m[6] != 0x68 || m[7] != pattern.position)
 						continue;
 					++asked;
-					if(answer)
-						desk.onDeviceSysex(ed::encodeMdPattern(pattern));
+					if(!answer)
+						continue;
+					auto reply = ed::encodeMdPattern(pattern);
+					if(cut)
+					{
+						reply.resize(--cut ? 92 : reply.size() - 40);
+						reply.back() = 0xf7;
+					}
+					desk.onDeviceSysex(reply);
+					cutShown = cutShown || (reply.size() < ed::encodeMdPattern(pattern).size() && patternShown(pattern.position));
 				}
 			}
 		};
@@ -1029,8 +1039,10 @@ namespace
 		check(asked > before && asked - before <= 30, "A2: asked again at status replies, with a backoff (at most one round a minute in the end)");
 		check(errors() == 1, "A2: still reported once");
 		answer = true;
+		cut = 2;	// 92 bytes, then all but the last 40: each ends in F7, as a dump another message ran into
 		run(70000);
 		check(patternShown(pattern.position), "A2: the next status asks again; once the machine answers it is read");
+		check(!cut && !cutShown, "an answer cut short is no answer: asked again, never shown");
 		check(errors() == 1, "A2: reported once, not every round");
 	}
 
