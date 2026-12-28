@@ -183,7 +183,7 @@ namespace mdJucePlugin
 	{
 		if(m_folder.empty())
 			return {};
-		return juce::File(juce::String::fromUTF8(m_folder.c_str())).getChildFile(machineMemory::g_fileName);
+		return juce::File(juce::String::fromUTF8(m_folder.c_str())).getChildFile(machineMemory::fileNameOf(m_firmware));
 	}
 
 	void MachineMemoryService::setLookMs(const int _ms)
@@ -320,7 +320,7 @@ namespace mdJucePlugin
 		_ok = true;
 		const auto f = file();
 		if(!f.existsAsFile())
-			return {};
+			return m_firmware == md::Firmware::MdX14 ? seedX14() : machineMemory::StoreFile{};
 		juce::MemoryBlock raw;
 		if(!f.loadFileAsData(raw))
 		{
@@ -342,6 +342,43 @@ namespace mdJucePlugin
 		}
 		_note = moveFileAside(machineMemory::describe(decoded.problem) + " Its saves are not used; the next save starts a new memory file.");
 		return {};
+	}
+
+	// X.14 has no file yet: the slots OS 1.63 saved, as a machine's memory outlives the OS update. Only read; a file that
+	// cannot be used is OS 1.63's to report. The samples in it lie above the OS, on the same official image.
+	machineMemory::StoreFile MachineMemoryService::seedX14() const
+	{
+		juce::MemoryBlock raw;
+		const auto f = file().getSiblingFile(machineMemory::g_fileName);
+		if(!f.existsAsFile() || !f.loadFileAsData(raw))
+			return {};
+		const auto* bytes = static_cast<const uint8_t*>(raw.getData());
+		auto decoded = machineMemory::decode(std::vector<uint8_t>(bytes, bytes + raw.getSize()), m_shape.model);
+		if(decoded.problem != machineMemory::Problem::None)
+			return {};
+		if(decoded.file.romFingerprint == md::g_mdOs163Fingerprint)
+			decoded.file.romFingerprint = session().romFingerprint;
+		return std::move(decoded.file);
+	}
+
+	void MachineMemoryService::takeFirmware(const md::Firmware _firmware)
+	{
+		const auto before = m_firmware.exchange(_firmware);
+		if(before == _firmware || before == md::Firmware::Unknown)
+			return;
+		auto& w = *m_watch;
+		w.rebaseNext = true;
+		w.prevValid = false;
+		w.forced.clear();
+		w.sampleArmedMs.reset();
+		w.lastWriteFailed = false;
+		changeSession([](Session& _s)
+		{
+			_s.startDone = false;
+			_s.ownState = false;
+			_s.loadedMark.reset();
+		});
+		m_version.fetch_add(1, std::memory_order_acq_rel);
 	}
 
 	// The whole store written to a temporary file in the folder, flushed to the disk (FileOutputStream::flush: fsync on
@@ -613,9 +650,13 @@ namespace mdJucePlugin
 		machineMemory::StoreFile store;
 		std::optional<machineMemory::Mark> mark;
 		bool oldOwnState = false;
+		bool seeded = false;
 		{
 			const std::lock_guard lock(m_memoryMutex);
 			bool readOk = true;
+			takeFirmware(memory.firmware);
+			startDone(true);		// also when the thread has not seen the new firmware yet
+			seeded = m_firmware == md::Firmware::MdX14 && !file().existsAsFile();
 			const machineMemory::FileLock fileLock(file(), 2000);
 			if(!fileLock.held())
 			{
@@ -675,7 +716,19 @@ namespace mdJucePlugin
 			}
 		}
 
+		// X.14: the TONAL marks of the kit that plays and its undo copy lie in the stored kits' block; they stay this memory's
+		const std::vector<uint8_t> played(patch.begin() + md::g_x14PlayingTonalMasks, patch.begin() + md::g_x14TonalMasksEnd);
 		const bool changed = machineMemory::overlay(store.slots, model, patch, &sectors, skip);
+		if(m_firmware == md::Firmware::MdX14)
+			std::copy(played.begin(), played.end(), patch.begin() + md::g_x14PlayingTonalMasks);
+		if(seeded && !store.slots.empty())
+		{
+			// OS 1.63's kits have no TONAL: the marks X.14's own start-up left for those slots are not theirs
+			for(const auto& [key, entry] : store.slots)
+				if(key.kind == machineMemory::Kind::Kit)
+					std::fill_n(patch.begin() + md::g_x14TonalMasks + 2 * key.index, 2, uint8_t{0});
+			forced.insert({machineMemory::Kind::Other, md::g_x14TonalMasks / machineMemory::g_otherBlock});
+		}
 		{
 			const std::lock_guard lock(m_memoryMutex);
 			m_watch->forced = forced;
@@ -962,20 +1015,26 @@ namespace mdJucePlugin
 		if(!fileLock.held())
 			return;
 		w.clearFilePending = false;
+		std::string error;
+		// X.14's file stays, empty: without one it would start from OS 1.63's slots again
+		const bool stays = m_firmware == md::Firmware::MdX14;
 		if(!f.existsAsFile())
+		{
+			if(stays && f.getSiblingFile(machineMemory::g_fileName).existsAsFile() && !writeFile(f, machineMemory::encode(m_shape.model, {}), error))
+				m_note = "The machine memory file could not be made: " + f.getFullPathName().toStdString();
 			return;
+		}
 		juce::MemoryBlock raw;
 		const bool read = f.loadFileAsData(raw);
 		const auto* bytes = static_cast<const uint8_t*>(raw.getData());
 		auto decoded = machineMemory::decode(read ? std::vector<uint8_t>(bytes, bytes + raw.getSize()) : std::vector<uint8_t>{}, m_shape.model);
-		std::string error;
 		if(read && decoded.problem != machineMemory::Problem::None && !machineMemory::replaceable(decoded))
 			m_note = moveFileAside("The saved machine memory was written by another editor; it was not deleted.");
 		else if(decoded.problem == machineMemory::Problem::None)
 		{
 			machineMemory::dropSavedBefore(decoded.file, w.factoryAtMs);
 			const bool empty = decoded.file.slots.empty() && decoded.file.foreign.empty();
-			const bool gone = empty ? f.deleteFile() : writeFile(f, machineMemory::encode(m_shape.model, decoded.file), error);
+			const bool gone = empty && !stays ? f.deleteFile() : writeFile(f, machineMemory::encode(m_shape.model, decoded.file), error);
 			if(!gone && !writeFile(f, machineMemory::encode(m_shape.model, {}), error))
 				m_note = "The machine memory file could not be cleared: " + f.getFullPathName().toStdString();
 		}
@@ -994,6 +1053,7 @@ namespace mdJucePlugin
 			return;	// starting or restoring: the base and the last look of the old machine stay for its rebase
 		if(w.epoch != epoch)
 		{
+			takeFirmware(epoch.firmware);
 			if(!rebase(signature, epoch))
 				return;
 		}
@@ -1076,6 +1136,18 @@ namespace mdJucePlugin
 			m_watch->rebaseNext = true;
 	}
 
+	void MachineMemoryService::startOver()
+	{
+		willBeReplaced();
+		changeSession([](Session& _s)
+		{
+			_s.projectState = false;
+			_s.ownState = false;
+			_s.loadedMark.reset();
+			_s.startDone = false;
+		});
+	}
+
 	// Saves not written yet are written now. FlushMode::Close (the instance going away) and Replace (a memory about to be
 	// replaced: a project, the file's slots, factory memory) take one last look whole, in one hold of the plug-in's lock
 	// (about 0.1 ms, 0.3 ms with the MM's user flash); HostSave (the host saving its state, often while it plays, at 32
@@ -1100,6 +1172,7 @@ namespace mdJucePlugin
 			return;
 		if(w.epoch != epoch)
 		{
+			takeFirmware(epoch.firmware);
 			// a new machine: as the thread's look would take it (a memory replaced on purpose waits for its base)
 			if(!w.watch.based() || w.rebaseNext)
 				return;

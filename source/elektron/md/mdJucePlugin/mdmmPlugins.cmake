@@ -469,7 +469,7 @@ function(mdmm_plugin_targets)
 	set_tests_properties(mdProcessorHooksTest PROPERTIES LABELS "UnitTest;AudioIo" TIMEOUT 120)
 	set_property(TARGET mdProcessorHooksTest PROPERTY FOLDER "Elektron/test")
 
-	add_executable(mdRomInstallTest mdRomInstallTest.cpp mdRomInstall.cpp)
+	add_executable(mdRomInstallTest mdRomInstallTest.cpp mdRomInstall.cpp ../mdLib/mdosupdate.cpp)
 	target_include_directories(mdRomInstallTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 	target_link_libraries(mdRomInstallTest PRIVATE juce::juce_core)
 	target_compile_definitions(mdRomInstallTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0)

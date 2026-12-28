@@ -306,19 +306,44 @@ namespace mdJucePlugin
 		}
 	}
 
-	// The machine restarts on the image the instance was told to run, and the project goes with it (a state in hand).
-	bool DeskSession::restartOnChosenRom(const bool _keepProject)
+	// The machine restarts on the image the instance was told to run, and the project goes with it (a state in hand). To
+	// another firmware: the project it had when this instance last left that firmware, else this one if it can read it
+	// (X.14 reads OS 1.63's, not the other way round), else its own memory. _note: what the person should know of it.
+	bool DeskSession::restartOnChosenRom(const bool _keepProject, std::string& _note)
 	{
+		auto& processor = pluginProcessorOf(m_processor);
+		const auto from = _keepProject ? m_processor.machineFacts().firmware : md::Firmware::Unknown;
+		const auto to = m_processor.chosenFirmware();
+		const bool other = from != md::Firmware::Unknown && to != md::Firmware::Unknown && from != to;
 		juce::MemoryBlock project;
+		bool startOver = false;
 		if(_keepProject)
 			m_processor.getStateInformation(project);
-		if(!pluginProcessorOf(m_processor).rebootDevice())
+		if(other)
+		{
+			m_processor.keepLeftProject(from);
+			if(auto left = m_processor.takeLeftProject(to); left.getSize() > 0)
+			{
+				project = std::move(left);
+				_note = std::string("Your ") + md::firmwareName(to) + " project is back as you left it.";
+			}
+			else if(to != md::Firmware::MdX14)
+			{
+				project.reset();
+				startOver = true;
+				_note = std::string(md::firmwareName(to)) + " cannot read a project of " + md::firmwareName(from)
+					+ ", so it runs with its own memory. The project comes back when you run " + md::firmwareName(from)
+					+ " again before you close the editor.";
+			}
+		}
+		if(startOver)
+			m_processor.machineMemoryStartsOver();
+		if(!processor.rebootDevice())
 			return false;
-		if(_keepProject && project.getSize() > 0)
+		if(project.getSize() > 0)
 			m_processor.restoreState(project.getData(), static_cast<int>(project.getSize()));
 		return true;
 	}
-
 	void DeskSession::installRom(const juce::File& _file)
 	{
 		const juce::File folder(juce::String::fromUTF8(m_processor.getPublicRomFolder().c_str()));
@@ -341,7 +366,16 @@ namespace mdJucePlugin
 			return;		// this image already runs: no restart
 		// The machine starts again with the new firmware, without reopening the plug-in; the page's boot
 		// card shows its start-up. A running machine keeps its project; with none, the held one comes back.
-		const bool restarted = restartOnChosenRom(wasUp);
+		std::string note;
+		const bool restarted = restartOnChosenRom(wasUp, note);
+		if(restarted && !note.empty())
+		{
+			Value n = Value::object();
+			n.set("type", "romInstall");
+			n.set("ok", true);
+			n.set("text", r.text + " " + note);
+			toPage(n);
+		}
 		if(restarted && !wasUp)
 			m_processor.restoreHeldState();	// the project the app was opened with (no ROM held it)
 		if(!restarted)
@@ -371,12 +405,13 @@ namespace mdJucePlugin
 			return;
 		}
 		(void)m_processor.useRom(name);
-		if(!restartOnChosenRom(machineUp(*this)))
+		std::string note;
+		if(!restartOnChosenRom(machineUp(*this), note))
 		{
 			reply(_message, false, "The machine did not start with " + name + ": close and reopen the plug-in.");
 			return;
 		}
-		reply(_message, true, "The machine runs " + name + ".");
+		reply(_message, true, "The machine runs " + name + "." + (note.empty() ? "" : " " + note));
 	}
 
 	void DeskSession::romInfo(const Value& _message) const
@@ -384,7 +419,8 @@ namespace mdJucePlugin
 		const auto model = m_processor.getModel();
 		const juce::File folder(juce::String::fromUTF8(m_processor.getPublicRomFolder().c_str()));
 		// The image the machine runs: the one this instance was told to, else the first valid one along the same search paths.
-		juce::File found;
+		juce::File found, custom;
+		auto firmware = md::Firmware::Unknown;
 		if(const auto chosen = findRomByName(model, folder, m_processor.activeRomName()))
 			found = *chosen;
 		for(const auto& path : synthLib::RomLoader::findFiles(".bin", md::g_romSize, md::g_romSize))
@@ -396,13 +432,23 @@ namespace mdJucePlugin
 			if(!f.loadFileAsData(mb))
 				continue;
 			const std::vector<uint8_t> bytes(static_cast<const uint8_t*>(mb.getData()), static_cast<const uint8_t*>(mb.getData()) + mb.getSize());
-			if(md::checkRom(bytes, model).ok)
+			const auto check = md::checkRom(bytes, model);
+			if(!check.ok)
+				continue;
+			firmware = check.firmware;
+			if(md::isOfficial(firmware))
 				found = f;
+			else if(custom == juce::File())
+				custom = f;
 		}
+		if(found == juce::File())
+			found = custom;		// as the engine's search: an official image first (md::RomLoader::findROM)
+		else if(juce::MemoryBlock mb; found.loadFileAsData(mb))
+			firmware = md::identifyFirmware({static_cast<const uint8_t*>(mb.getData()), static_cast<const uint8_t*>(mb.getData()) + mb.getSize()});
 		Value m = Value::object();
 		m.set("type", "romInfo");
 		m.set("installed", found != juce::File());
-		m.set("os", std::string(md::firmwareName(model)));
+		m.set("os", std::string(firmware == md::Firmware::Unknown ? md::firmwareName(model) : md::firmwareName(firmware)));
 		m.set("name", found.getFileName().toStdString());
 		m.set("size", static_cast<double>(found.getSize()));
 		m.set("folder", folder.getFullPathName().toStdString());
@@ -437,12 +483,13 @@ namespace mdJucePlugin
 		if(others)
 		{
 			// another image is there: the machine goes on with it, the project with it
-			if(!restartOnChosenRom(true))
+			std::string note;
+			if(!restartOnChosenRom(true, note))
 			{
 				reply(_message, false, r.text + " The machine did not restart: close and reopen the plug-in.");
 				return;
 			}
-			reply(_message, true, r.text);
+			reply(_message, true, r.text + (note.empty() ? "" : " " + note));
 			return;
 		}
 		// The machine stops (the stand-in takes its place) and the page's start-up card asks for a ROM. The

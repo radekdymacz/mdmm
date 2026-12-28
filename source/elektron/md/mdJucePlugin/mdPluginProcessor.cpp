@@ -239,6 +239,39 @@ namespace mdJucePlugin
 		return {};
 	}
 
+	md::Firmware AudioPluginAudioProcessor::chosenFirmware() const
+	{
+		const juce::File folder(juce::String::fromUTF8(getPublicRomFolder().c_str()));
+		if(const auto f = findRomByName(m_model, folder, m_romChoice))
+		{
+			juce::MemoryBlock mb;
+			if(!f->loadFileAsData(mb))
+				return md::Firmware::Unknown;
+			const auto* bytes = static_cast<const uint8_t*>(mb.getData());
+			return md::identifyFirmware(std::vector<uint8_t>(bytes, bytes + mb.getSize()));
+		}
+		return md::identifyFirmware(md::RomLoader::findROM(m_model).data());
+	}
+
+	void AudioPluginAudioProcessor::keepLeftProject(const md::Firmware _firmware)
+	{
+		const auto choice = std::exchange(m_romChoice, {});
+		juce::MemoryBlock project;
+		getStateInformation(project);
+		m_romChoice = choice;
+		m_leftProjects[_firmware] = std::move(project);
+	}
+
+	juce::MemoryBlock AudioPluginAudioProcessor::takeLeftProject(const md::Firmware _firmware)
+	{
+		const auto it = m_leftProjects.find(_firmware);
+		if(it == m_leftProjects.end())
+			return {};
+		auto project = std::move(it->second);
+		m_leftProjects.erase(it);
+		return project;
+	}
+
 	void AudioPluginAudioProcessor::saveChunkData(baseLib::BinaryStream& _stream)
 	{
 		// the chosen ROM goes first: a project that names another image than the one running restarts the machine on it

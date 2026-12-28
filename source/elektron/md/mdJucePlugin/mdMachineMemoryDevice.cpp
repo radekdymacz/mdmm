@@ -35,7 +35,7 @@ namespace mdJucePlugin
 		// The machine a piece of a look belongs to: a rebooted machine is another one
 		MachineId machineOf(const md::Device& _device)
 		{
-			return {_device.deviceId(), _device.hardwareEpoch()};
+			return {_device.deviceId(), _device.hardwareEpoch(), _device.getHardware().firmware()};
 		}
 	}
 
@@ -235,6 +235,7 @@ namespace mdJucePlugin
 			_memory.factory = std::move(baseline);
 			_memory.rom = std::shared_ptr<const std::vector<uint8_t>>(rom, &rom->data());
 		}
+		_memory.firmware = machine ? machine->firmware : md::Firmware::Unknown;
 		return _memory.patch.size() == md::g_patchRamStateSize;
 	}
 

@@ -29,6 +29,65 @@ namespace
 		b.writeToStream(out, nullptr);
 		return f;
 	}
+
+	// OS X.14's public update (GEARMULATOR_MDX_UPDATE_SYX, read in place): refused without the user's own OS 1.63, and
+	// installed on it when GEARMULATOR_MD_FIRMWARE_BIN is that image. _data is SysEx that is no OS update.
+	void osUpdateFile(const juce::File& _dir, const juce::File& _data)
+	{
+		using md::MachineModel;
+		check(!mdJucePlugin::holdsOsUpdate(_data), "the machine's own SysEx is no OS update");
+		const char* path = std::getenv("GEARMULATOR_MDX_UPDATE_SYX");
+		if(!path || !juce::File(path).existsAsFile())
+		{
+			std::printf("  skip GEARMULATOR_MDX_UPDATE_SYX not set: installing an OS update is not checked\n");
+			return;
+		}
+		_dir.createDirectory();
+		juce::MemoryBlock bytes;
+		juce::File(path).loadFileAsData(bytes);
+		const auto update = _dir.getChildFile("my download.syx");
+		update.replaceWithData(bytes.getData(), bytes.getSize());
+		const auto zipped = zipWith(_dir, "update.zip", "inside/update.syx", bytes);
+		const auto roms = _dir.getChildFile("roms");
+		const auto images = [&] { return mdJucePlugin::romsInFolder(MachineModel::Machinedrum, roms).size(); };
+		check(mdJucePlugin::holdsOsUpdate(update) && mdJucePlugin::holdsOsUpdate(zipped), "the OS update is known, also in a .zip");
+
+		for(const auto& f : {update, zipped})
+		{
+			auto r = mdJucePlugin::installRom(f, MachineModel::Machinedrum, roms);
+			check(!r.ok && has(r.text, "OS 1.63"), "without OS 1.63 in the ROM folder it says to load that first", r.text);
+			r = mdJucePlugin::installRom(f, MachineModel::Monomachine, roms);
+			check(!r.ok && has(r.text, "for the Machinedrum"), "the Monomachine editor refuses it", r.text);
+		}
+		juce::MemoryBlock cut(bytes.getData(), bytes.getSize() / 2);
+		const auto half = _dir.getChildFile("half.syx");
+		half.replaceWithData(cut.getData(), cut.getSize());
+		auto r = mdJucePlugin::installRom(half, MachineModel::Machinedrum, roms);
+		check(!r.ok && images() == 0, "half an update is refused", r.text);
+
+		const char* rom = std::getenv("GEARMULATOR_MD_FIRMWARE_BIN");
+		juce::MemoryBlock official;
+		if(!rom || !juce::File(rom).loadFileAsData(official) || official.getSize() != md::g_romSize
+			|| md::identifyFirmware({static_cast<const uint8_t*>(official.getData()), static_cast<const uint8_t*>(official.getData()) + official.getSize()}) != md::Firmware::MdOs163)
+		{
+			std::printf("  skip GEARMULATOR_MD_FIRMWARE_BIN is not OS 1.63: the accepted update is not checked\n");
+			return;
+		}
+		r = mdJucePlugin::installRom(juce::File(rom), MachineModel::Machinedrum, roms);
+		check(r.ok, "OS 1.63 is installed", r.text);
+		const auto first = r.installed;
+		r = mdJucePlugin::installRom(update, MachineModel::Machinedrum, roms);
+		check(r.ok && r.installed != first && has(r.installed.getFileName().toStdString(), "X.14") && images() == 2, "X.14 joins it as a second image", r.text);
+		const auto x14 = r.installed;
+		juce::MemoryBlock kept, made;
+		first.loadFileAsData(kept);
+		x14.loadFileAsData(made);
+		check(kept == official, "the user's own image is unchanged");
+		check(made.getSize() == md::g_romSize && md::identifyFirmware({static_cast<const uint8_t*>(made.getData()), static_cast<const uint8_t*>(made.getData()) + made.getSize()}) == md::Firmware::MdX14,
+			"the new image is X.14");
+		r = mdJucePlugin::installRom(zipped, MachineModel::Machinedrum, roms);
+		check(r.ok && r.installed == x14 && images() == 2, "installing it again adds nothing", r.text);
+	}
 }
 
 int main()
@@ -68,6 +127,8 @@ int main()
 	r = mdJucePlugin::installRom(unknown, MachineModel::Machinedrum, roms);
 	check(!r.ok && has(r.text, "not the Machinedrum OS 1.63"), "an unknown 8 MiB image is refused", r.text);
 	check(!roms.exists() || roms.getNumberOfChildFiles(juce::File::findFiles) == 0, "nothing was copied for a refused file");
+
+	osUpdateFile(dir.getChildFile("update"), syx);
 
 	// the real images, when the user's own are given
 	for(const auto& [var, model, other] : {std::tuple{"GEARMULATOR_MD_FIRMWARE_BIN", MachineModel::Machinedrum, MachineModel::Monomachine},

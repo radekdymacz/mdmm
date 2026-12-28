@@ -30,6 +30,7 @@ namespace mdJucePlugin
 	{
 		uint64_t device = 0;
 		uint64_t epoch = 0;
+		md::Firmware firmware = md::Firmware::Unknown;		// what it runs (the same for one device and epoch)
 		friend bool operator==(const MachineId& _a, const MachineId& _b) { return _a.device == _b.device && _a.epoch == _b.epoch; }
 		friend bool operator!=(const MachineId& _a, const MachineId& _b) { return !(_a == _b); }
 	};
@@ -73,6 +74,7 @@ namespace mdJucePlugin
 		{
 			std::vector<uint8_t> patch, sectors;
 			std::shared_ptr<const std::vector<uint8_t>> factory, rom;
+			md::Firmware firmware = md::Firmware::Unknown;
 		};
 		virtual bool startMemory(StartMemory& _memory) = 0;
 
@@ -148,6 +150,9 @@ namespace mdJucePlugin
 		void stateComes();
 		// The memory is about to be replaced by another (a project's, the file's slots, factory memory)
 		void willBeReplaced();
+		// The next machine starts afresh, without the memory or the project of this one (another firmware that cannot read
+		// them): its own file's slots are laid over it.
+		void startOver();
 		// The last state's "MMEM" chunk (version 2), or none (a state from before I-024 knows nothing of the file)
 		void setLoadedMark(std::optional<machineMemory::Mark> _mark);
 		// Review 1 (I-026): in a DAW the machine follows the host's clock (the global's host bytes are never saved) or not
@@ -209,6 +214,10 @@ namespace mdJucePlugin
 			const std::vector<uint8_t>& _sectors);
 		WriteResult writeChanges(bool _withForced, bool _consistent);
 		bool look(uint64_t& _signature, MachineId& _epoch, bool _atomic);
+		// The firmware of the machine it now watches, m_memoryMutex held. Another one than before: another file, whose slots
+		// are laid over the memory it runs on (serviceStart), unless that is a DAW project's.
+		void takeFirmware(md::Firmware _firmware);
+		machineMemory::StoreFile seedX14() const;
 		bool rebase(uint64_t _signature, const MachineId& _epoch);
 		void clearFile();
 		void serviceSampleStore();
@@ -223,6 +232,7 @@ namespace mdJucePlugin
 		void wake();
 
 		MachineMemoryPort& m_port;
+		std::atomic<md::Firmware> m_firmware{md::Firmware::Unknown};	// changed by takeFirmware
 		const machineMemory::Shape m_shape;
 		std::string m_folder;		// set once by start; empty: off
 

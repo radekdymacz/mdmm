@@ -25,7 +25,12 @@ namespace mdJucePlugin
 	// The image a file holds: the .bin itself, or the one 8 MiB .bin in a .zip. Empty, with the reason, if none.
 	std::optional<std::vector<uint8_t>> readRomImage(const juce::File& _file, std::string& _why);
 
+	// An OS update (.syx, or a .zip with one) of a custom version the editor knows (md::g_customOs, such as MDX X.14) is
+	// installed on the official image in the ROM folder: the result is a second image beside it, named after the version.
 	RomInstall installRom(const juce::File& _file, md::MachineModel _model, const juce::File& _romFolder);
+
+	// Whether the file is an OS update, not SysEx of the machine's data (a .syx dropped on the window)
+	bool holdsOsUpdate(const juce::File& _file);
 
 	// The firmware images of this machine directly inside the ROM folder (any name; judged by their contents). A
 	// subfolder is not searched: the engine's own search does not look there either, and REMOVE puts images there.

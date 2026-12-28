@@ -3,6 +3,7 @@
 #include "mdMidiIn.h"
 #include "mdMidiLearnCommands.h"
 #include "mdPageSpec.h"
+#include "mdRomInstall.h"
 #include "mdSyxWork.h"
 
 #include "deskCore/deskCapabilities.h"
@@ -209,7 +210,7 @@ namespace mdJucePlugin
 		// deleted; USE ROM makes the named image the one this instance runs (saved with the project) and restarts it.
 		void removeRom(const Value& _message);
 		void useRom(const Value& _message);
-		bool restartOnChosenRom(bool _keepProject);
+		bool restartOnChosenRom(bool _keepProject, std::string& _note);
 	public:
 		// A line for the editor's log (diagnostics builds); set by the window while it is open.
 		void setLog(std::function<void(const std::string&)> _log) { m_log = std::move(_log); }
@@ -821,6 +822,11 @@ namespace mdJucePlugin
 
 		void openSyx(const juce::File& _file) override
 		{
+			if(holdsOsUpdate(_file))	// an OS update is a firmware to install, not data to send
+			{
+				installRom(_file);
+				return;
+			}
 			juce::MemoryBlock mb;
 			if(_file.getSize() > 32 * 1024 * 1024 || !_file.loadFileAsData(mb))
 			{

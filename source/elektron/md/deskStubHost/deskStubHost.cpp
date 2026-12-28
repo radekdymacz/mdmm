@@ -25,6 +25,7 @@
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdGlobal.h"
 #include "elektronData/mdKit.h"
+#include "elektronData/mdMachines.h"
 #include "elektronData/mdPattern.h"
 #include "elektronData/mdSamples.h"
 #include "elektronData/mdAudition.h"
@@ -371,7 +372,12 @@ namespace
 			const auto v = _m[7];
 			switch(cmd)
 			{
-			case 0x70: status(v, statusValue(v)); return;
+			case 0x70:	// X.14's ASSIGN MACHINE with TONAL (5B, size, track, model, UW and TONAL), else a status request
+				if(_m.size() >= 13 && v == 0x5b)
+					m_working.models[_m[9] & 15] = static_cast<uint32_t>(_m[10] | (_m[11] & 1 ? 0x80 : 0) | (_m[11] & 2 ? ed::g_mdTonalFlag : 0));
+				else
+					status(v, statusValue(v));
+				return;
 			case 0x71:	// SET STATUS
 				if(_m.size() < 10)
 					return;

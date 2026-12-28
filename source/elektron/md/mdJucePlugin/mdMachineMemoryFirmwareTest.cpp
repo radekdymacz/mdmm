@@ -5,6 +5,8 @@
 // factory memory, is moved aside and says so. It also measures the watch's look and a write.
 //   GEARMULATOR_MD_FIRMWARE_BIN=<ROM> mdMachineMemoryFirmwareTest md
 //   GEARMULATOR_MM_FIRMWARE_BIN=<ROM> mdMachineMemoryFirmwareTest mm
+// With OS X.14's image as the MD ROM also its own memory file; with OS 1.63 and GEARMULATOR_MDX_UPDATE_SYX (X.14's
+// public .syx) also the way from one to the other in one session.
 // Exits 77 without the ROM. The configs are isolated (EphemeralConfig) and the memory folder is a temporary one.
 
 #include "mdPluginProcessor.h"
@@ -65,6 +67,7 @@ namespace
 	using Bytes = std::vector<uint8_t>;
 
 	md::MachineModel g_model = md::MachineModel::Machinedrum;
+	md::Firmware g_firmware = md::Firmware::Unknown;	// the ROM's: each firmware has its own memory file
 	juce::File g_home;		// the factory caches, shared by the sessions (as a person's data folder)
 	juce::File g_memory;	// the memory folder
 	int g_failures = 0;
@@ -559,7 +562,7 @@ namespace
 #endif
 	}
 
-	juce::File memoryFile() { return g_memory.getChildFile(mdJucePlugin::machineMemory::g_fileName); }
+	juce::File memoryFile() { return g_memory.getChildFile(mdJucePlugin::machineMemory::fileNameOf(g_firmware)); }
 
 	int unusableFiles() { return g_memory.findChildFiles(juce::File::findFiles, false, "machine-memory.unusable-*.bin").size(); }
 
@@ -578,13 +581,15 @@ namespace
 	}
 
 	// Every slot of _before is in _after with the same bytes, but a pattern's link byte (its kit, which SAVE KIT sets
-	// in the pattern that plays)
+	// in the pattern that plays) and X.14's TONAL marks
 	bool keptExceptLinks(const mdJucePlugin::machineMemory::Store& _before, const mdJucePlugin::machineMemory::Store& _after)
 	{
 		for(const auto& [k, e] : _before)
 		{
 			if(!_after.count(k))
 				return false;
+			if(g_firmware == md::Firmware::MdX14 && k == Key{Kind::Other, md::g_x14TonalMasks / mdJucePlugin::machineMemory::g_otherBlock})
+				continue;	// each kit's TONAL marks: a saved kit writes its own
 			const auto& a = _after.at(k).bytes;
 			const auto* slot = mdJucePlugin::machineMemory::findSlot(g_model, k);
 			for(size_t i = 0; i < e.bytes.size(); ++i)
@@ -678,6 +683,8 @@ int main(const int _argc, char** _argv)
 	g_memory = temp.getChildFile(std::string("mdMachineMemoryFirmwareTest-memory-") + tag + "-" + juce::Uuid().toString().toStdString());
 	g_memory.deleteRecursively();
 	g_memory.createDirectory();
+	g_firmware = md::identifyFirmware(readFile(juce::File(juce::String::fromUTF8(rom))));
+	const bool x14 = g_firmware == md::Firmware::MdX14;
 	const uint8_t slot = 5;
 	const std::string name = md ? "MEMTEST" : "MEMTEST";
 	std::printf("mdMachineMemoryFirmwareTest %s (memory in %s)\n", tag, g_memory.getFullPathName().toRawUTF8());
@@ -932,7 +939,11 @@ int main(const int _argc, char** _argv)
 		check(until([] { return memoryFile().existsAsFile(); }, 15000), "the save wrote the memory file");
 		pump(2500);
 		// SAVE KIT also sets the kit of the pattern that plays (stored in that pattern's slot, as on the machine)
-		check(fileHas({Kind::Kit, slot}) && fileStore().size() <= 2 && (fileStore().size() == 1 || fileHas({Kind::Pattern, 0})),
+		// (on X.14 its TONAL marks too, kept beside the kits)
+		auto saved = fileStore();
+		if(x14)
+			saved.erase({Kind::Other, md::g_x14TonalMasks / mdJucePlugin::machineMemory::g_otherBlock});
+		check(saved.count({Kind::Kit, slot}) && saved.size() <= 2 && (saved.size() == 1 || saved.count({Kind::Pattern, 0})),
 			"the file holds that kit's slot (and the playing pattern's, whose kit it is) only: " + fileKeys());
 		const auto c = s.processor->machineMemoryCost();
 		std::printf("  cost: %u looks, look under the lock %.3f ms (worst %.3f), look with hash %.3f ms; %u writes, last %.2f ms, %zu bytes\n",
@@ -1513,6 +1524,75 @@ int main(const int _argc, char** _argv)
 		check(until([&] { return s.processor->machineMemoryCost().failedWrites >= 1; }, 10000), "the save is refused");
 		check(readFile(memoryFile()) == newer, "the newer file is as it was");
 		memoryFile().deleteFile();
+	}
+	if(x14)
+	{
+		std::puts(" session 6: X.14 has no file yet: it starts from OS 1.63's, which it never writes");
+		namespace mm = mdJucePlugin::machineMemory;
+		const auto official = g_memory.getChildFile(mm::g_fileName);
+		auto d = mm::decode(savedFile, g_model);
+		d.file.romFingerprint = md::g_mdOs163Fingerprint;
+		const auto bytes = mm::encode(g_model, d.file);
+		official.replaceWithData(bytes.data(), bytes.size());
+		{
+			Session s;
+			check(s.waitWatching(), "the machine starts");
+			check(s.kitName(slot) == name, "it has the kit OS 1.63 saved: '" + s.kitName(slot) + "'");
+			s.saveKit(20, "ONX14");
+			check(until([&] { return fileHas({Kind::Kit, 20}); }, 15000), "a save makes X.14's own file");
+			check(fileHas({Kind::Kit, slot}), "with OS 1.63's slots in it: " + fileKeys());
+			check(readFile(official) == bytes, "OS 1.63's file is as it was");
+			std::string note;
+			check(s.processor->startFromFactoryMemory(note), "Start from factory memory: " + note);
+			check(s.waitWatching(), "the machine runs on factory memory");
+		}
+		Session s;
+		check(s.waitWatching(), "the machine starts");
+		check(s.kitName(slot) == factoryName, "OS 1.63's slots do not come back after it");
+		check(readFile(official) == bytes, "and OS 1.63's file is still as it was");
+	}
+	const auto* update = std::getenv("GEARMULATOR_MDX_UPDATE_SYX");
+	if(g_firmware == md::Firmware::MdOs163 && update && *update)
+	{
+		std::puts(" session 7: from OS 1.63 to X.14 and back in one session: the project goes to X.14, each keeps its own after that");
+		const auto official = memoryFile();
+		juce::File folder;
+		std::string officialName, x14Name;
+		{
+			Session s;
+			check(s.waitWatching(), "the machine starts");
+			folder = juce::File(juce::String::fromUTF8(s.processor->getPublicRomFolder().c_str()));
+			auto* desk = s.processor->getDeskHost()->session();
+			const auto runs = [&](const md::Firmware _firmware)
+			{
+				return until([&] { return s.processor->machineFacts().firmware == _firmware; }, 60000) && s.waitWatching();
+			};
+			desk->installRom(juce::File(juce::String::fromUTF8(rom)));	// X.14 is installed on an image in the ROM folder
+			check(runs(md::Firmware::MdOs163), "OS 1.63 runs from the ROM folder");
+			officialName = s.processor->runningRomName();
+			s.saveKit(slot, "ON163");
+			check(until([&] { return fileSlotIs(s, {Kind::Kit, slot}); }, 15000), "a kit saved on OS 1.63");
+			desk->installRom(juce::File(juce::String::fromUTF8(update)));
+			check(runs(md::Firmware::MdX14), "X.14 is installed and runs");
+			x14Name = s.processor->runningRomName();
+			check(s.kitName(slot) == "ON163", "OS 1.63's project is on X.14: '" + s.kitName(slot) + "'");
+			const auto before = readFile(official);
+			g_firmware = md::Firmware::MdX14;
+			s.saveKit(20, "ONX14");
+			check(until([&] { return fileSlotIs(s, {Kind::Kit, 20}); }, 15000), "X.14 saves in its own file");
+			check(readFile(official) == before, "and never in OS 1.63's");
+			s.page("{\"op\":\"useRom\",\"name\":\"" + officialName + "\"}");
+			check(runs(md::Firmware::MdOs163), "OS 1.63 runs again");
+			check(s.kitName(slot) == "ON163" && s.kitName(20) != "ONX14", "with its own project: '" + s.kitName(20) + "'");
+			s.page("{\"op\":\"useRom\",\"name\":\"" + x14Name + "\"}");
+			check(runs(md::Firmware::MdX14), "X.14 runs again");
+			check(s.kitName(20) == "ONX14", "with its own project: '" + s.kitName(20) + "'");
+			check(readFile(official) == before, "OS 1.63's file is still as it was");
+		}
+		g_firmware = md::Firmware::MdOs163;
+		for(const auto& image : {officialName, x14Name})	// the images this test put there
+			if(!image.empty())
+				folder.getChildFile(juce::String::fromUTF8(image.c_str())).deleteFile();
 	}
 	g_memory.deleteRecursively();
 	std::printf("mdMachineMemoryFirmwareTest %s: %s\n", tag, g_failures ? "FAIL" : "PASS");

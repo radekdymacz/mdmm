@@ -15,6 +15,7 @@
 #include "mdMachineFacts.h"
 
 #include <functional>
+#include <map>
 #include "mdLib/mdtypes.h"
 #include "synthLib/performanceReport.h"
 #include "synthLib/seqlock.h"
@@ -225,6 +226,13 @@ namespace mdJucePlugin
 		const std::string& romChoice() const { return m_romChoice; }
 		// the file name of the image the machine runs or would run now (the choice, else the search's first)
 		std::string activeRomName() const;
+		// The firmware of the image the next start runs: the chosen one's, else what the engine's search finds
+		md::Firmware chosenFirmware() const;
+		// The project as the running machine leaves its firmware (without the image's name), until it runs again in this
+		// instance; taken once. Message thread.
+		void keepLeftProject(md::Firmware _firmware);
+		juce::MemoryBlock takeLeftProject(md::Firmware _firmware);
+		void machineMemoryStartsOver() { m_memory.startOver(); }
 		// the file name the machine started with (the choice, or what the search found); empty before a device exists
 		const std::string& runningRomName() const { return m_runningRom; }
 		// the project (a state as getStateInformation made it) loaded again after a restart, with the machine memory's
@@ -287,6 +295,7 @@ namespace mdJucePlugin
 		const double m_bootStartMs = juce::Time::getMillisecondCounterHiRes();
 		std::string m_bootRom;
 		std::string m_romChoice;	// the ROM folder's file this instance was told to run ("" = none chosen)
+		std::map<md::Firmware, juce::MemoryBlock> m_leftProjects;
 		std::string m_runningRom;	// the file name the last createDevice used
 		bool m_stallLogged = false;	// the watchdog's stall was logged (recordBoot)
 		// the speed-ups as last written to the log (logSpeedUps): -1 none yet; else on | levers << 1 | L3 << 31

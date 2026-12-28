@@ -1,5 +1,6 @@
 #include "mdRomInstall.h"
 
+#include "mdLib/mdosupdate.h"
 #include "mdLib/mdromcheck.h"
 
 namespace mdJucePlugin
@@ -8,6 +9,119 @@ namespace mdJucePlugin
 	{
 		// a SysEx file chosen where the ROM goes (the start-up card, LOAD ROM)
 		constexpr const char* g_sysexNotRom = "This is a SysEx file, not the ROM image. Choose the ROM (.bin, 8 MB) here; import SysEx with Import SysEx\xE2\x80\xA6 after start-up.";
+		constexpr juce::int64 g_maxFile = 64 * 1024 * 1024;
+
+		std::vector<uint8_t> bytesOf(const juce::MemoryBlock& _block)
+		{
+			const auto* const data = static_cast<const uint8_t*>(_block.getData());
+			return {data, data + _block.getSize()};
+		}
+
+		std::optional<std::vector<uint8_t>> readFile(const juce::File& _file)
+		{
+			juce::MemoryBlock mb;
+			if(_file.getSize() > g_maxFile || !_file.loadFileAsData(mb))
+				return std::nullopt;
+			return bytesOf(mb);
+		}
+
+		// The files of a .zip whose names end in _extension, the ones macOS adds beside them left out
+		std::vector<const juce::ZipFile::ZipEntry*> entriesOf(const juce::ZipFile& _zip, const char* _extension)
+		{
+			std::vector<const juce::ZipFile::ZipEntry*> entries;
+			for(int i = 0; i < _zip.getNumEntries(); ++i)
+				if(const auto* e = _zip.getEntry(i); e && e->filename.endsWithIgnoreCase(_extension) && !e->filename.contains("__MACOSX"))
+					entries.push_back(e);
+			return entries;
+		}
+
+		// The user's own official image, which an OS update is installed on: one in the ROM folder
+		std::optional<std::vector<uint8_t>> officialImage(const md::MachineModel _model, const juce::File& _romFolder)
+		{
+			for(const auto& f : romsInFolder(_model, _romFolder))
+				if(auto bytes = readFile(f); bytes && md::isOfficial(md::identifyFirmware(*bytes)))
+					return bytes;
+			return std::nullopt;
+		}
+
+		// The image of a machine the OS update was installed on, with the name its file gets; or why not
+		std::optional<std::vector<uint8_t>> installedUpdate(const std::vector<uint8_t>& _sysex, const md::MachineModel _model,
+			const juce::File& _romFolder, juce::String& _name, std::string& _why)
+		{
+			md::osUpdate::Update update;
+			std::string error;
+			if(!md::osUpdate::decode(update, _sysex, error))
+			{
+				_why = "This OS update file can't be used: " + error + ".";
+				return std::nullopt;
+			}
+			if(update.model != _model)
+			{
+				_why = std::string("This OS update is for the ") + (update.model == md::MachineModel::Monomachine ? "Monomachine" : "Machinedrum") + ".";
+				return std::nullopt;
+			}
+			const auto firmware = md::osUpdate::identify(update);
+			if(firmware == md::Firmware::Unknown)
+			{
+				_why = "The editor does not know this OS version.";
+				for(const auto& os : md::g_customOs)
+					if(os.model == _model)
+						_why += std::string(" It can install ") + md::firmwareName(os.firmware) + ".";
+				return std::nullopt;
+			}
+			const auto official = officialImage(_model, _romFolder);
+			if(!official)
+			{
+				_why = std::string(md::firmwareName(firmware)) + " is installed on top of your own " + md::firmwareName(_model)
+					+ " image. Load that image (.bin, 8 MB) first, then this file.";
+				return std::nullopt;
+			}
+			std::vector<uint8_t> image;
+			if(!md::osUpdate::install(image, *official, update, error))
+			{
+				_why = "This OS update can't be installed: " + error + ".";
+				return std::nullopt;
+			}
+			_name = md::firmwareName(firmware);
+			return image;
+		}
+
+		// The OS update in a file: the .syx itself, or the only .syx that is one in a .zip. Nothing if the file holds none.
+		std::optional<std::vector<uint8_t>> readOsUpdate(const juce::File& _file)
+		{
+			if(_file.hasFileExtension("syx"))
+			{
+				auto bytes = readFile(_file);
+				return bytes && md::osUpdate::isUpdate(*bytes) ? bytes : std::nullopt;
+			}
+			if(!_file.hasFileExtension("zip"))
+				return std::nullopt;
+			juce::ZipFile zip(_file);
+			if(!entriesOf(zip, ".bin").empty())
+				return std::nullopt;	// a ROM image
+			std::optional<std::vector<uint8_t>> found;
+			for(const auto* e : entriesOf(zip, ".syx"))
+			{
+				if(e->uncompressedSize > g_maxFile)
+					continue;
+				const std::unique_ptr<juce::InputStream> in(zip.createStreamForEntry(*e));
+				juce::MemoryBlock mb;
+				if(!in || in->readIntoMemoryBlock(mb, static_cast<ssize_t>(e->uncompressedSize)) != static_cast<size_t>(e->uncompressedSize))
+					continue;
+				auto bytes = bytesOf(mb);
+				if(!md::osUpdate::isUpdate(bytes))
+					continue;
+				if(found)
+					return std::nullopt;	// which one?
+				found = std::move(bytes);
+			}
+			return found;
+		}
+	}
+
+	bool holdsOsUpdate(const juce::File& _file)
+	{
+		return readOsUpdate(_file).has_value();
 	}
 
 	std::optional<std::vector<uint8_t>> readRomImage(const juce::File& _file, std::string& _why)
@@ -74,7 +188,9 @@ namespace mdJucePlugin
 	RomInstall installRom(const juce::File& _file, const md::MachineModel _model, const juce::File& _romFolder)
 	{
 		std::string why;
-		const auto image = readRomImage(_file, why);
+		auto name = _file.getFileNameWithoutExtension();
+		const auto update = readOsUpdate(_file);
+		const auto image = update ? installedUpdate(*update, _model, _romFolder, name, why) : readRomImage(_file, why);
 		if(!image)
 			return {false, why, {}};
 		const auto check = md::checkRom(*image, _model);
@@ -85,15 +201,14 @@ namespace mdJucePlugin
 		if(!_romFolder.createDirectory())
 			return {false, "The ROM folder could not be made: " + _romFolder.getFullPathName().toStdString(), {}};
 		// The name the user knows, as a .bin; an existing file of that name is kept (the same image is not copied twice).
-		const auto base = _file.hasFileExtension("zip") ? _file.getFileNameWithoutExtension() : _file.getFileNameWithoutExtension();
-		auto target = _romFolder.getChildFile(base + ".bin");
+		auto target = _romFolder.getChildFile(name + ".bin");
 		for(int n = 2; target.existsAsFile(); ++n)
 		{
 			juce::MemoryBlock have;
 			if(target.getSize() == static_cast<juce::int64>(image->size()) && target.loadFileAsData(have)
 				&& std::memcmp(have.getData(), image->data(), image->size()) == 0)
 				return {true, check.text + " (already in the ROM folder)", target};
-			target = _romFolder.getChildFile(base + "-" + juce::String(n) + ".bin");
+			target = _romFolder.getChildFile(name + "-" + juce::String(n) + ".bin");
 		}
 		if(!target.replaceWithData(image->data(), image->size()))
 			return {false, "The ROM could not be written to " + target.getFullPathName().toStdString(), {}};
