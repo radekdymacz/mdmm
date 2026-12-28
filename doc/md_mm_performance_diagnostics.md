@@ -111,6 +111,8 @@ off they are all off whatever these say.
 | `GEARMULATOR_MDMM_UC_IDLE_PROBE=0` | the ColdFire's idle skip (L1) is tried right after its wait branch, not at every 16th step |
 | `GEARMULATOR_MDMM_UC_QUIET=0` | while no ColdFire input waits, its steps skip the per-step input tests |
 | `GEARMULATOR_MDMM_NOP_GATE=0` | L4's silent-voice skip is called only when the next due leaves room (Machinedrum) |
+| `GEARMULATOR_MDMM_UC_RUN=0` | the ColdFire runs instructions back to back while no input, host-port, timer or UART event can come between them |
+| `GEARMULATOR_MDMM_HOST_WAIT=0` | the ColdFire's wait for a DSP to take a host command is accounted in one step (Monomachine only) |
 
 One more environment variable is older than the speed-ups and unrelated to them:
 

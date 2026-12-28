@@ -220,6 +220,16 @@ namespace md
 		Dsp& getDspMixer()    { return m_dspMixer; }	// DSP1, index 0 (main/output)
 
 		void processUC();
+		// HOST_WAIT: called by a DSP's host port bridge when the ColdFire has read that DSP's command vector register
+		// and the host command was still outstanding. See skipHostCommandWait. Machine thread only.
+		void noteHostCommandWait(const uint32_t _dspIndex)
+		{
+			if(m_leverHostWait)
+				m_hostCommandWaitHint = static_cast<uint8_t>(_dspIndex + 1);
+		}
+		// ColdFire instructions executed inside runs (UC_RUN) and wait iterations skipped (HOST_WAIT), for tests
+		uint64_t ucRunInstructions() const { return m_ucRunInstructions; }
+		uint64_t hostWaitSkippedIterations() const { return m_hostCommandWaitSkippedIterations; }
 		void processUCQuiet();		// processUC when no input waits (UC_QUIET, schedStep)
 		void processAudio(uint32_t _frames, uint32_t _latency);
 		void processAudio(const synthLib::TAudioOutputs& _outputs, uint32_t _frames, uint32_t _latency);
@@ -532,6 +542,28 @@ namespace md
 		bool     m_leverL2b = true;
 		bool     m_leverUcIdleProbe = true;
 		bool     m_leverUcQuiet = true;
+		bool     m_leverUcRun = true;
+		bool     m_leverHostWait = false;		// Monomachine only (applySpeedUps)
+		// UC_RUN: ColdFire instructions back to back until something needs the per-instruction path again.
+		bool     runUC(uint64_t _sliceStop);
+		// HOST_WAIT: the Monomachine's ColdFire spins on a DSP's command vector register until the DSP has taken the
+		// host command. While that DSP is ahead of the ColdFire in machine time, every poll returns the same value and
+		// runs nothing; those iterations are accounted in one step.
+		void     skipHostCommandWait(uint32_t _dspIndex, double _subTarget, uint64_t _clampStop);
+		void     serviceHostCommandWait(double _subTarget, uint64_t _clampStop);
+		struct HostCommandWait
+		{
+			uint32_t pc = 0;
+			uint32_t dsp = 0;
+			uint64_t instruction = 0;
+			uint64_t cycle = 0;
+		};
+		HostCommandWait m_hostCommandWait;		// the previous poll, to measure one iteration of the loop
+		uint8_t  m_hostCommandWaitHint = 0;		// DSP index + 1 of a poll made by the instruction just executed
+		uint64_t m_hostCommandWaitSkippedIterations = 0;
+		uint64_t m_ucInstructionCount = 0;		// ColdFire instructions executed under the scheduler
+		uint64_t m_ucRunInstructions = 0;
+		uint32_t m_ucLastInstructionCycles = 0;	// cycles of the most recent one
 		bool     m_exactEssiTiming = false;	// L3 opt-in (setExactEssiTiming)
 		std::array<RealtimeHostAudioInputTimeline, 2> m_hostAudioInput;
 		std::array<int64_t, 2> m_hostAudioInputClockOrigin{};

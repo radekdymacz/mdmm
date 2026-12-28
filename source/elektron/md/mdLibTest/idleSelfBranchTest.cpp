@@ -1,8 +1,11 @@
 #include "mdLib/mdmc.h"
+#include "mdLib/mdmemorymap.h"
 #include "mdLib/mdrom.h"
 #include "mc68k/cpuState.h"
 
+#include <algorithm>
 #include <cstring>
+#include <initializer_list>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
@@ -18,6 +21,28 @@ namespace md
 		static void skip(Microcontroller& c, uint32_t instructions)
 		{
 			c.advanceIdleSelfBranch(instructions);
+		}
+		static void publishPage(Microcontroller& c, bool on)
+		{
+			c.setPublishImmPage(on);
+		}
+		// One instruction run of Hardware::runUC: until _budget cycles, a SIM event or an access outside RAM.
+		// Returns the instructions executed; zero when the per-instruction path has to go first.
+		static uint64_t instructionRun(Microcontroller& c, const uint64_t _budget, uint64_t& _clock)
+		{
+			if(c.getSim().needsInterruptCheck())
+				return 0;
+			const auto event = std::min(c.getSim().cyclesUntilNextTimerInterrupt(),
+				c.getSim().cyclesUntilNextUartTransmit());
+			if(!event)
+				return 0;
+			uint64_t elapsed = 0;
+			uint64_t instructions = 0;
+			c.beginRun();
+			const auto last = c.execRun(std::min<uint64_t>(event, _budget), _clock, elapsed, instructions);
+			c.endRun(last);
+			_clock += last;
+			return instructions;
 		}
 	};
 }
@@ -60,7 +85,7 @@ namespace
 	{
 		require(a.getCycles() == b.getCycles(), "CPU cycles differ");
 		require(std::memcmp(static_cast<m68ki_cpu_core*>(a.getCpuState()),
-			static_cast<m68ki_cpu_core*>(b.getCpuState()), sizeof(m68ki_cpu_core)) == 0,
+			static_cast<m68ki_cpu_core*>(b.getCpuState()), M68KI_CPU_STATE_SIZE) == 0,
 			"CPU architectural/internal state differs");
 		for(unsigned base : {Sim::g_timer1Base, Sim::g_timer2Base})
 			for(unsigned offset : {Sim::g_timerTmr, Sim::g_timerTrr, Sim::g_timerTcn, Sim::g_timerTer})
@@ -204,6 +229,95 @@ namespace
 		require(Access::limit(*c, 1000) > 0, "idle acceleration did not resume");
 		std::cout<<"CPU, code mutation and external IRQ guards passed\n";
 	}
+
+	// Instruction runs (SpeedUpLever::UcRun) against single steps: a loop in RAM that also reads a running
+	// timer's counter, with timer interrupts whose handler clears the event and returns.
+	std::unique_ptr<md::Microcontroller> busyCpu(const uint16_t _reference, const bool _masked)
+	{
+		auto c = cpu();
+		const uint32_t sim = md::memorymap::g_sim.begin;
+		const auto program = [&](uint32_t _address, const std::initializer_list<uint16_t> _words)
+		{
+			for(const auto w : _words)
+			{
+				c->write16(_address, w);
+				_address += 2;
+			}
+		};
+		program(0x201000, {
+			0x5280,				// 1000  addq.l #1,d0
+			0x2080,				// 1002  move.l d0,(a0)
+			0xd280,				// 1004  add.l  d0,d1
+			0x5382,				// 1006  subq.l #1,d2
+			0x66f6,				// 1008  bne.s  $1000
+			0x3611,				// 100a  move.w (a1),d3     the timer's counter
+			0xd883,				// 100c  add.l  d3,d4
+			0x2484,				// 100e  move.l d4,(a2)
+			0x7405,				// 1010  moveq  #5,d2
+			0x60ec});			// 1012  bra.s  $1000
+		const uint32_t ter = sim + Sim::g_timer1Base + Sim::g_timerTer;
+		program(0x201100, {
+			0x5285,				// addq.l #1,d5
+			0x13fc, Sim::g_terRef, static_cast<uint16_t>(ter >> 16), static_cast<uint16_t>(ter),	// move.b #REF,TER
+			0x4e73});			// rte
+		for(unsigned vector = 24; vector < 32; ++vector)
+			program(0x200400 + vector * 4, {0x0020, 0x1100});
+		m68k_set_reg(c->getCpuState(), M68K_REG_A0, 0x202000);
+		m68k_set_reg(c->getCpuState(), M68K_REG_A1, sim + Sim::g_timer1Base + Sim::g_timerTcn);
+		m68k_set_reg(c->getCpuState(), M68K_REG_A2, 0x202004);
+		m68k_set_reg(c->getCpuState(), M68K_REG_D2, 5);
+		c->setPC(0x201000);
+		auto& s = c->getSim();
+		s.write16(Sim::g_imr, _masked ? 0x3ffe : 0);
+		s.write8(Sim::g_icrTimer1, 3 << 2);
+		s.write16(Sim::g_timer1Base + Sim::g_timerTrr, _reference);
+		s.write16(Sim::g_timer1Base + Sim::g_timerTmr, static_cast<uint16_t>((2 << 8) | (1 << 1)
+			| Sim::g_tmrRst | Sim::g_tmrOri | Sim::g_tmrFrr));
+		return c;
+	}
+
+	void instructionRuns()
+	{
+		uint64_t inRuns = 0;
+		uint64_t all = 0;
+		uint32_t interrupts = 0;
+		for(const uint16_t reference : {uint16_t{37}, uint16_t{100}, uint16_t{5000}})
+			for(const bool masked : {false, true})
+				for(const bool deferred : {false, true})
+				{
+					auto a = busyCpu(reference, masked);
+					auto b = busyCpu(reference, masked);
+					a->getSim().setDeferStepping(deferred);
+					b->getSim().setDeferStepping(deferred);
+					Access::publishPage(*b, true);
+					for(const unsigned slice : {1u, 2u, 7u, 100u, 999u, 20000u, 100000u})
+					{
+						const auto stop = a->getCycles() + slice;
+						while(a->getCycles() < stop)
+						{
+							a->exec();
+							++all;
+						}
+						uint64_t clock = b->getCycles();
+						while(b->getCycles() < stop)
+						{
+							const auto n = Access::instructionRun(*b, stop - b->getCycles(), clock);
+							if(!n)
+								clock += b->exec();
+							inRuns += n;
+							require(clock == b->getCycles(), "host clock differs from the CPU clock");
+						}
+						equal(*a, *b);
+						for(uint32_t p = 0x202000; p < 0x202008; p += 2)
+							require(a->read16(p) == b->read16(p), "program output differs");
+					}
+					interrupts += a->getDReg(5);
+				}
+		require(interrupts > 100, "no timer interrupts were taken");
+		require(inRuns * 10 > all * 9, "instruction runs were not exercised");
+		std::cout << "Instruction runs: " << inRuns << " of " << all << " instructions, " << interrupts
+			<< " interrupts, same state as single steps\n";
+	}
 }
 
 int main()
@@ -212,6 +326,7 @@ int main()
 	{
 		guards();
 		timerMatrix();
+		instructionRuns();
 		require(skips > 100000, "accelerated path was not exercised");
 		std::cout<<"Compared "<<skips<<" skipped instructions with individual execution\n";
 	}
