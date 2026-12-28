@@ -45,6 +45,18 @@ int resample_process(void   *handle,
                      float  *outBuffer,
                      int     outBufferLen);
 
+/* resample_process for up to 8 handles that were always fed alike (the channels of one stream): the same samples
+   as one call per handle, the filter looked up once for all of them. Handles that differ, and factors below 1, are
+   processed one by one. No lastFlag: a stream that ends is flushed with resample_process. */
+int resample_process_group(void  **handles,
+                           int     count,
+                           double  factor,
+                           float **inBuffers,
+                           int     inBufferLen,
+                           int    *inBufferUsed,
+                           float **outBuffers,
+                           int     outBufferLen);
+
 void resample_close(void *handle);
 
 #ifdef __cplusplus

@@ -2,8 +2,11 @@
 #include "sampleRateTime.h"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <utility>
 
 #include "libresample/include/libresample.h"
@@ -167,11 +170,32 @@ uint32_t synthLib::Resampler::processResample(const TAudioOutputs& _output, cons
 	uint32_t outBufferUsed = 0;
 	int inBufferUsed = 0;
 
+	// All channels are fed alike: one walk over the filter serves them all (GEARMULATOR_RESAMPLER_GROUP=0: one by one)
+	static const bool g_group = []
+	{
+		const auto* const v = std::getenv("GEARMULATOR_RESAMPLER_GROUP");
+		return !v || std::strcmp(v, "0") != 0;
+	}();
+	std::array<float*, 8> inputs;
+	const bool grouped = g_group && _numChannels > 1 && _numChannels <= inputs.size();
+	if (grouped)
+	{
+		std::array<float*, 8> outputs;
+		for (uint32_t i = 0; i < _numChannels; ++i)
+		{
+			inputs[i] = m_tempOutput[i].data();
+			outputs[i] = _output[i];
+		}
+		outBufferUsed = resample_process_group(m_resamplerOut.data(), static_cast<int>(_numChannels), m_factorOutToIn,
+			inputs.data(), static_cast<int>(inputLen), &inBufferUsed, outputs.data(), static_cast<int>(_numSamples));
+	}
+
 	for (uint32_t i = 0; i < _numChannels; ++i)
 	{
 		float* output = _output[i];
 
-		outBufferUsed = resample_process(m_resamplerOut[i], m_factorOutToIn, m_tempOutput[i].data(), static_cast<int>(inputLen), 0, &inBufferUsed, output, static_cast<int>(_numSamples));
+		if (!grouped)
+			outBufferUsed = resample_process(m_resamplerOut[i], m_factorOutToIn, m_tempOutput[i].data(), static_cast<int>(inputLen), 0, &inBufferUsed, output, static_cast<int>(_numSamples));
 
 		if (static_cast<uint32_t>(inBufferUsed) < inputLen)
 		{

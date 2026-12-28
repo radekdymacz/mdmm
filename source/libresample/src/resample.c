@@ -379,6 +379,99 @@ int resample_process(void   *handle,
    return outSampleCount;
 }
 
+int resample_process_group(void  **handles,
+                           int     count,
+                           double  factor,
+                           float **inBuffers,
+                           int     inBufferLen,
+                           int    *inBufferUsed,
+                           float **outBuffers,
+                           int     outBufferLen)
+{
+   rsdata *hp = (rsdata *)handles[0];
+   float  *X[GroupSize], *Y[GroupSize];
+   float   LpScl = hp->LpScl;
+   int     outSampleCount = 0;
+   int     alike = count > 1 && count <= GroupSize && factor >= 1
+                   && factor >= hp->minFactor && factor <= hp->maxFactor;
+   int     c, len;
+
+   for (c=0; alike && c<count; c++) {
+      const rsdata *h = (const rsdata *)handles[c];
+      alike = h->Time == hp->Time && h->Xread == hp->Xread && h->Xp == hp->Xp && h->Yp == hp->Yp
+              && h->Xoff == hp->Xoff && h->XSize == hp->XSize && h->YSize == hp->YSize
+              && h->Imp == hp->Imp && h->Nwing == hp->Nwing && h->LpScl == hp->LpScl;
+      X[c] = h->X;
+      Y[c] = h->Y;
+   }
+
+   if (!alike) {
+      for (c=0; c<count; c++)
+         outSampleCount = resample_process(handles[c], factor, inBuffers[c], inBufferLen, 0,
+                                           inBufferUsed, outBuffers[c], outBufferLen);
+      return outSampleCount;
+   }
+
+   /* The steps of resample_process, each for all handles; the first handle's state stands for all until the end */
+   *inBufferUsed = 0;
+
+   for (;;) {
+      int Nx, Nout, Ncreep, Nreuse;
+
+      if (hp->Yp && outBufferLen > outSampleCount) {
+         len = MIN(outBufferLen-outSampleCount, (int)hp->Yp);
+         for (c=0; c<count; c++) {
+            memcpy(outBuffers[c] + outSampleCount, Y[c], len * sizeof(float));
+            memmove(Y[c], Y[c] + len, (hp->Yp - len) * sizeof(float));
+         }
+         outSampleCount += len;
+         hp->Yp -= len;
+      }
+      if (hp->Yp)
+         break;
+
+      len = MIN((int)(hp->XSize - hp->Xread), inBufferLen - *inBufferUsed);
+      for (c=0; c<count; c++)
+         memcpy(X[c] + hp->Xread, inBuffers[c] + *inBufferUsed, len * sizeof(float));
+      *inBufferUsed += len;
+      hp->Xread += len;
+
+      Nx = (int)hp->Xread - 2 * (int)hp->Xoff;
+      if (Nx <= 0)
+         break;
+
+      Nout = lrsSrcUpGroup(X, Y, count, factor, &hp->Time, Nx, hp->Nwing, LpScl, hp->Imp);
+
+      hp->Time -= Nx;
+      hp->Xp += Nx;
+      Ncreep = (int)(hp->Time) - (int)hp->Xoff;
+      if (Ncreep) {
+         hp->Time -= Ncreep;
+         hp->Xp += Ncreep;
+      }
+      Nreuse = hp->Xread - (hp->Xp - hp->Xoff);
+      for (c=0; c<count; c++)
+         memmove(X[c], X[c] + (hp->Xp - hp->Xoff), Nreuse * sizeof(float));
+      hp->Xread = Nreuse;
+      hp->Xp = hp->Xoff;
+
+      if (Nout > (int)hp->YSize) {
+         fprintf(stderr, "libresample: Output array overflow!\n");
+         return -1;
+      }
+      hp->Yp = Nout;
+   }
+
+   for (c=1; c<count; c++) {
+      rsdata *h = (rsdata *)handles[c];
+      h->Time = hp->Time;
+      h->Xread = hp->Xread;
+      h->Xp = hp->Xp;
+      h->Yp = hp->Yp;
+   }
+   return outSampleCount;
+}
+
 void resample_close(void *handle)
 {
    rsdata *hp = (rsdata *)handle;

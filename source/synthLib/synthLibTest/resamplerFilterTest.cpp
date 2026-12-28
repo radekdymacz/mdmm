@@ -7,6 +7,8 @@
 
 #include "libresample/include/libresample.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
@@ -74,6 +76,69 @@ namespace
 		resample_close(shared);
 	}
 
+	// The channels of a stream resampled together give the same samples as one by one: any count, uneven chunks, outputs
+	// too small for one call, a duplicate of a running handle, and handles that are not in step.
+	void groupIsBitIdentical(const double _factor, const int _count, const bool _outOfStep)
+	{
+		const auto size = static_cast<size_t>(resample_filter_size(1));
+		std::vector<float> imp(size), impD(size);
+		resample_build_filter(1, imp.data(), impD.data());
+
+		const auto input = noise(48000 + 8 * 977);
+		std::vector<void*> one, group;
+		std::vector<std::vector<float>> a, b;
+		for(int c = 0; c < _count; ++c)
+		{
+			one.push_back(resample_open_with_filter(1, _factor, _factor, imp.data(), impD.data()));
+			group.push_back(resample_open_with_filter(1, _factor, _factor, imp.data(), impD.data()));
+			a.emplace_back(120000);
+			b.emplace_back(120000);
+		}
+		if(_outOfStep)
+		{
+			std::vector<float> scratch(256);
+			for(auto* h : {one.back(), group.back()})
+			{
+				int used = 0;
+				resample_process(h, _factor, const_cast<float*>(input.data()), 100, 0, &used, scratch.data(), 256);
+			}
+		}
+		size_t in = 0, out = 0;
+		const size_t chunks[] = {1, 7, 64, 127, 512, 33, 1024, 5000};
+		const int rooms[] = {4096, 64, 1, 512, 9000};
+		for(size_t k = 0; in < 48000 && out + 9000 <= a[0].size(); ++k)
+		{
+			const auto n = static_cast<int>(std::min(chunks[k % std::size(chunks)], 48000 - in));
+			const auto room = rooms[k % std::size(rooms)];
+			int usedOne = 0, usedGroup = 0, gotOne = 0;
+			std::vector<float*> src, dst;
+			for(int c = 0; c < _count; ++c)
+			{
+				src.push_back(const_cast<float*>(input.data() + in + static_cast<size_t>(c) * 977));
+				dst.push_back(b[c].data() + out);
+				gotOne = resample_process(one[c], _factor, src[c], n, 0, &usedOne, a[c].data() + out, room);
+			}
+			const auto got = resample_process_group(group.data(), _count, _factor, src.data(), n, &usedGroup, dst.data(), room);
+			require(got == gotOne && usedOne == usedGroup, "a group consumed or produced another length");
+			in += static_cast<size_t>(usedGroup);
+			out += static_cast<size_t>(got);
+		}
+		require(out > 30000, "too little output to compare");
+		for(int c = 0; c < _count; ++c)
+		{
+			// to the bit where the compiler keeps the order of the sums (libresample/CMakeLists.txt), else its rounding: -120 dB
+			float worst = 0.0f;
+			for(size_t i = 0; i < a[c].size(); ++i)
+				worst = std::max(worst, std::abs(a[c][i] - b[c][i]));
+#ifndef _MSC_VER
+			require(std::memcmp(a[c].data(), b[c].data(), a[c].size() * sizeof(float)) == 0, "a group changed the output");
+#endif
+			require(worst <= 1.0e-6f, "a group's output is off");
+			resample_close(one[c]);
+			resample_close(group[c]);
+		}
+	}
+
 	// A resampler with eight channels (the editors' 6 outputs + 2 inputs) holds the filter once, not eight times.
 	void resamplerAllocatesNoFilterPerChannel()
 	{
@@ -110,6 +175,10 @@ int main()
 		sharedFilterIsBitIdentical(48000.0 / 44100.0);
 		sharedFilterIsBitIdentical(44100.0 / 48000.0);
 		sharedFilterIsBitIdentical(96000.0 / 44100.0);
+		for(const auto factor : {48000.0 / 44100.0, 96000.0 / 44100.0, 44100.0 / 48000.0, 2.0})
+			for(const int count : {1, 2, 3, 6, 8, 9})
+				groupIsBitIdentical(factor, count, false);
+		groupIsBitIdentical(48000.0 / 44100.0, 6, true);
 		resamplerAllocatesNoFilterPerChannel();
 	}
 	catch(const std::exception& e)

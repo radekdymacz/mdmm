@@ -79,6 +79,12 @@ int lrsSrcUp(float X[], float Y[], double factor, double *Time,
              UWORD Nx, UWORD Nwing, float LpScl,
              float Imp[], float ImpD[], BOOL Interp);
 
+/* lrsSrcUp without coefficient interpolation for up to GroupSize signals that share the time */
+#define GroupSize 8
+
+int lrsSrcUpGroup(float *X[], float *Y[], int count, double factor, double *Time,
+                  UWORD Nx, UWORD Nwing, float LpScl, float Imp[]);
+
 int lrsSrcUD(float X[], float Y[], double factor, double *Time,
              UWORD Nx, UWORD Nwing, float LpScl,
              float Imp[], float ImpD[], BOOL Interp);
