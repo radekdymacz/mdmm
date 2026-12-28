@@ -5,6 +5,7 @@
 
 #include "jsonFirmware.h"
 #include "jsonSchema.h"
+#include "mdCommands.h"
 #include "mdGlobal.h"
 #include "mdJson.h"
 #include "mdKit.h"
@@ -12,6 +13,7 @@
 #include "mdPattern.h"
 #include "mdSong.h"
 #include "mdValidate.h"
+#include "mdWorkingKit.h"
 #include "sysex7bit.h"
 
 #include <clocale>
@@ -216,6 +218,73 @@ namespace
 		auto bad = k;
 		bad.lfos[4].shape1 = 7;
 		check(!elektronData::validate(bad).empty(), "LFO shape beyond 5 is refused");
+	}
+
+	// OS X.14 (MDX): kit format 64.1, its machines, TONAL and LFO shapes; none of it passes as OS 1.63's
+	void testKitX14()
+	{
+		namespace ed = elektronData;
+		using ed::MdOs;
+		constexpr uint32_t snPro = 1, sw = 4, s2 = 29, rom05 = 0x84, unused = 6;
+		check(ed::mdMachineName(snPro) == "GND-SIN" && ed::mdMachineName(snPro, MdOs::X14) == "GND-SN-PRO"
+			&& ed::mdMachineName(sw).empty() && ed::mdMachineName(sw, MdOs::X14) == "GND-SW"
+			&& ed::mdMachineName(rom05, MdOs::X14) == "ROM-05" && ed::mdMachineName(unused, MdOs::X14).empty(), "X.14's machines");
+		check(ed::mdMachineName(s2 | ed::g_mdTonalFlag, MdOs::X14) == "TRX-S2" && ed::mdMachineName(17 | ed::g_mdTonalFlag).empty(),
+			"TONAL is no part of X.14's machine, and no machine of OS 1.63");
+		const auto s2Names = ed::mdMachineParamNames(s2, MdOs::X14);
+		check(std::string(s2Names[7]) == "NTYP" && std::string(s2Names[12]) == "FLTF", "TRX-S2's parameters");
+
+		ed::MdKit k;
+		k.models[2] = sw | ed::g_mdTonalFlag;
+		k.models[3] = rom05;
+		k.lfos[1].shape1 = 10;
+		const auto problems163 = ed::validate(k);
+		check(problems163.size() == 2, "OS 1.63: neither a TONAL machine nor the shape");
+		k.models[2] = sw;
+		k.lfos[1].shape1 = 0;
+		check(ed::validate(k).size() == 1, "OS 1.63: no GND-SW");
+		k.version = ed::MdKit::g_versionX14;
+		k.revision = ed::MdKit::g_revisionX14;
+		k.models[2] = sw | ed::g_mdTonalFlag;
+		k.lfos[1].shape1 = 10;
+		check(ed::validate(k).empty(), "X.14 has them");
+		const auto dump = ed::encodeMdKit(k);
+		const auto back = ed::decodeMdKit(dump);
+		check(dump.size() == ed::MdKit::g_dumpSize && back && *back == k && back->isX14(), "an X.14 dump round-trips");
+
+		const auto json = ed::kitToJson(k);
+		const auto& track = json.find("tracks")->asArray()[2];
+		check(track.find("model")->asNumber() == sw && track.find("tonal")->asBool() && track.find("machine")->asString() == "GND-SW"
+			&& !json.find("tracks")->asArray()[3].find("tonal")->asBool(), "the document names the machine and its TONAL");
+		std::vector<std::string> errors;
+		const auto read = ed::kitFromJson(json, errors);
+		check(read && *read == k && errors.empty(), "an X.14 document round-trips");
+		check(!ed::kitToJson(ed::MdKit{}).find("tracks")->asArray()[0].find("tonal"), "OS 1.63's document has no tonal");
+
+		auto unknown = k;
+		unknown.models[0] = unused;
+		check(ed::validate(unknown).size() == 1, "an id X.14 does not define is refused");
+		unknown = k;
+		unknown.lfos[0].shape2 = 11;
+		check(ed::validate(unknown).size() == 1, "a shape beyond X.14's is refused");
+
+		// the machine's memory: the kit without TONAL, then the word with the tracks' bits
+		auto image = k;
+		image.models[2] = sw;
+		std::vector<uint8_t> region{5, 0};
+		const auto raw = ed::mdWorkingKitImage(image);
+		region.insert(region.end(), raw.begin(), raw.end());
+		auto other = ed::mdWorkingKitFromMemory(region);
+		check(other && !other->isX14(), "OS 1.63's region");
+		region.push_back(0);
+		region.push_back(1 << 2);
+		other = ed::mdWorkingKitFromMemory(region);
+		check(other && other->isX14() && other->models == k.models && other->position == 5, "X.14's region");
+
+		check(ed::mdAssignMachineX14(3, rom05 | ed::g_mdTonalFlag)
+			== std::vector<uint8_t>{0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x70, 0x5b, 0x05, 0x03, 0x04, 0x03, 0xf7}, "X.14's machine message");
+		check(ed::mdAssignMachine(3, sw | ed::g_mdTonalFlag, ed::MdMachineInit::Synthesis) == ed::mdAssignMachine(3, sw, ed::MdMachineInit::Synthesis),
+			"the plain machine message has no TONAL");
 	}
 
 	void testSong()
@@ -513,6 +582,7 @@ int main(const int _argc, char** _argv)
 	testLockRowOrder();
 	testLockBudget();
 	testKitLayout();
+	testKitX14();
 	testSong();
 	testGlobal();
 	testPatternContract();

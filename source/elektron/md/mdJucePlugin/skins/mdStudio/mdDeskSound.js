@@ -11,10 +11,16 @@ function pc(g, n, { t, f, color, unit } = {}) {
 }
 function shapeIcon(i, inv) { const pts = Array.from({ length: 25 }, (_, k) => { const x = k / 24; return [(x * 26 + 1).toFixed(1), (11 - 7 * shape(i, x, inv)).toFixed(1)]; }); return `<svg width="28" height="22" viewBox="0 0 28 22" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${pts.map(p => p.join(",")).join(" ")}"/></svg>`; }
 const RND = [.35, -.7, .9, -.25, .55, -.9, .1, .7];
-function shape(i, x, inv) { const v = [1 - 4 * Math.abs(x - .5), 2 * x - 1, x < .5 ? 1 : -1, 1 - 2 * x, 2 * Math.exp(-4 * x) - 1, RND[Math.floor(x * 8) % 8]][i] ?? 0; return inv ? -v : v; }
+function shape(i, x, inv) { const v = [1 - 4 * Math.abs(x - .5), 2 * x - 1, x < .5 ? 1 : -1, 1 - 2 * x, 2 * Math.exp(-4 * x) - 1, RND[Math.floor(x * 8) % 8],
+	2 * x - 1, 2 * Math.exp(4 * x - 4) - 1, Math.sin(2 * Math.PI * x), x < .5 ? -1 : 1, 1 - 4 * Math.abs(x - .5)][i] ?? 0; return inv ? -v : v; }
 function machButton(tr) {
 	const fk = famKey(tr.m, Cat), fam = FAMS.find(x => x[0] === fk) || ["", ""];
 	return `<button class="machbtn" id="machbtn" aria-haspopup="dialog" aria-expanded="false" aria-label="Change machine"><span class="lcdtxt">${tr.m}</span><span class="mfam">${fam[0].replace("PI", "P-I")} · ${fam[1]}</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>`;
+}
+/* OS X.14: the track's PTCH in quarter tones (EDIT KIT's TONAL), for the machines it tunes */
+function tonalSwitch(tr) {
+	const c = Cat.byName[tr.m]; if (V.os !== "X.14" || !c || !c.tonal) return "";
+	return `<span class="seg tonalsw" data-set="tonal" title="TONAL: PTCH moves in quarter tones, as EDIT KIT's tuning on the machine (OS X.14)">${[["default", "DEFAULT"], ["tonal", "TONAL"]].map(([v, n]) => `<button data-v="${v}" aria-pressed="${tr.tonal === (v === "tonal")}">${n}</button>`).join("")}</span>`;
 }
 const attr = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 const sndPlot = (inner, tip, note) => `<div class="plot" title="${attr(tip)}">${inner}${note ? `<span class="plotnote">${note}</span>` : ""}</div>`;
@@ -65,7 +71,7 @@ function renderSound() {
 	if (!syn.length) syn.push({ key: "syn", title: "Synthesis", g: "syn", knobs: [], n: 0, w: 8, body: `<p class="sgabout">${about(tr.m, Cat) || "This machine has no synthesis knobs."}</p>` });
 	else if (!syn.some(x => x.plot)) syn.about = about(tr.m, Cat);
 	const lfoTip = "SPD DEPTH SHMIX are LFOS LFOD LFOM on the Machinedrum's ROUTING page; the shapes, the target and UPDTE are its LFO page";
-	const shapeRow = sl => `<div class="kv" data-lgf="${sl}"><span class="mono">${sl}</span><div class="shapes">${SHAPES.map((n, i) => `<button data-slot="${sl}" data-shape="${i}" aria-pressed="${l[sl] === i}" title="${n}${sl === "SHP2" ? ", inverted" : ""}" aria-label="${sl} ${n}">${shapeIcon(i, sl === "SHP2")}</button>`).join("")}</div></div>`;
+	const shapeRow = sl => `<div class="kv" data-lgf="${sl}"><span class="mono">${sl}</span><div class="shapes">${(V.os === "X.14" ? SHAPES_X14 : SHAPES).map((n, i) => `<button data-slot="${sl}" data-shape="${i}" aria-pressed="${l[sl] === i}" title="${n}${sl === "SHP2" ? ", inverted" : ""}" aria-label="${sl} ${n}">${shapeIcon(i, sl === "SHP2")}</button>`).join("")}</div></div>`;
 	const lfo = [
 		{ key: "lshape", title: `LFO ${t + 1} shape`, g: "lfo", knobs: ["SHMIX"], w: 5, tagTip: lfoTip,
 			/* 0.6 wave 4: Copy LFO, Paste LFO, Clear LFO (mdDeskWhat.js) */
@@ -81,7 +87,7 @@ function renderSound() {
 			body: `<div class="sgsel pair"><label title="Mute group: this track's trig mutes the chosen track, as open and closed hihats.">Mute${relSel("mg", "muteGroup", "mutes")}</label>
 			<label title="Trig group: this track's trig also trigs the chosen track. Trig relations do not chain.">Trig${relSel("tg", "trigGroup", "trigs")}</label></div>` }];
 	$("#main").innerHTML = `<div class="snd mutating">
-  <div class="sndhead">${machButton(tr)}
+  <div class="sndhead">${machButton(tr)}${tonalSwitch(tr)}
    <div class="genband mutband" id="mutband" title="The groups follow the sound's path: synthesis, effects, routing, then the LFO and the track's relations. Drag a dot or a box; hold Alt to move the same knob on every track (Control All).">${mutStripHtml()}</div></div>
   ${sgRow(syn, "synrow", color)}
   ${sgRow(fxrt, "fxrow", color)}

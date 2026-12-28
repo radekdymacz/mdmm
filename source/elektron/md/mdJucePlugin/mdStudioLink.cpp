@@ -235,7 +235,8 @@ namespace mdJucePlugin
 	{
 		using T = md::DeskDevice::SequencerTelemetry;
 		static_assert(T::g_workingKitAddress == elektronData::g_mdWorkingKitRegionAddress
-			&& T::g_workingKitSize == elektronData::g_mdWorkingKitRegionSize, "working-kit region: mdLib and elektronData disagree");
+			&& T::g_workingKitSize == elektronData::g_mdWorkingKitRegionSize && T::g_tonalMaskAddress == elektronData::g_mdTonalMaskAddress
+			&& T::g_tonalMaskSize == elektronData::g_mdTonalMaskSize, "working-kit region: mdLib and elektronData disagree");
 		if(!m_telemetry)
 			return false;
 		// the kit this link has already: nothing to copy

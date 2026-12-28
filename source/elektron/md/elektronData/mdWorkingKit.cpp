@@ -1,5 +1,7 @@
 #include "mdWorkingKit.h"
 
+#include "mdMachines.h"
+
 namespace elektronData
 {
 	namespace
@@ -36,9 +38,19 @@ namespace elektronData
 
 	std::optional<MdKit> mdWorkingKitFromMemory(const std::vector<uint8_t>& _region)
 	{
-		if(_region.size() != g_mdWorkingKitRegionSize || _region[0] >= MdKit::g_slots)
+		const bool x14 = _region.size() == g_mdWorkingKitRegionSize + g_mdTonalMaskSize;
+		if((_region.size() != g_mdWorkingKitRegionSize && !x14) || _region[0] >= MdKit::g_slots)
 			return {};
-		return mdWorkingKitFromImage(std::vector<uint8_t>(_region.begin() + 2, _region.end()), _region[0]);
+		auto kit = mdWorkingKitFromImage(std::vector<uint8_t>(_region.begin() + 2, _region.begin() + g_mdWorkingKitRegionSize), _region[0]);
+		if(!kit || !x14)
+			return kit;
+		kit->version = MdKit::g_versionX14;
+		kit->revision = MdKit::g_revisionX14;
+		const auto mask = _region[g_mdWorkingKitRegionSize] << 8 | _region[g_mdWorkingKitRegionSize + 1];
+		for(size_t t = 0; t < MdKit::g_tracks; ++t)
+			if(mask & 1 << t)
+				kit->models[t] |= g_mdTonalFlag;
+		return kit;
 	}
 
 	bool mdSameKitSound(const MdKit& _a, const MdKit& _b)

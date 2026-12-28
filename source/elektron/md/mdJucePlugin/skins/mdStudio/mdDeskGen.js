@@ -11,9 +11,9 @@
    Checked against the catalogue's machines in mdDeskGenTest.js: every drum machine has a role, the
    MIDI, CTR and input machines, the empty track and the RAM recorders are left alone. */
 const GEN_ROLES = [
-	["keep", /^(MID-|CTR-|INP-|RAM-R|GND-EMPTY$)/],
+	["keep", /^(MID-|CTR-|INP-|NFX-|RAM-R|GND-EMPTY$)/],
 	["kick", /-(BD|B2)$/],
-	["snare", /-(SD|CP|RS|CL|BR)$/],
+	["snare", /-(SD|S2|CP|RS|CL|BR)$/],
 	["hat", /-(CH|HH)$/],
 	["open", /-OH$/],
 	["cymbal", /-(CY|RC|CC|CB)$/],

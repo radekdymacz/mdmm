@@ -18,7 +18,7 @@ const ED = {
 		draw(g, W, H) {
 			const l = V.tracks[S.sel].lfo, mix = l.SHMIX / 127, A = H / 2 - 16, y = (p, w) => H / 2 + 4 - ((1 - w) * shape(l.SHP1, p, false) + w * shape(l.SHP2, p, true)) * A; grid(g, W, H);
 			line(g, W, x => y(x / W, 0), inkA(.3), 1.2); line(g, W, x => y(x / W, 1), inkA(.3), 1.2, [3, 3]); line(g, W, x => y(x / W, mix), cssv("--ink"), 2.2);
-			label(g, `${SHAPES[l.SHP1] || "?"} ${Math.round((1 - mix) * 100)}% · ${(SHAPES[l.SHP2] || "?").toLowerCase()} inv ${Math.round(mix * 100)}%`);
+			label(g, `${SHAPES_X14[l.SHP1] || "?"} ${Math.round((1 - mix) * 100)}% · ${(SHAPES_X14[l.SHP2] || "?").toLowerCase()} inv ${Math.round(mix * 100)}%`);
 		},
 		handles(W, H) { return [{ x: 8 + V.tracks[S.sel].lfo.SHMIX / 127 * (W - 16), y: H - 10, k: "SHMIX", c: cssv("--ink"), drag: x => ({ SHMIX: clamp(Math.round((x - 8) / (W - 16) * 127)) }) }]; }
 	},
@@ -218,7 +218,7 @@ function paintRails(g, rails) {
 /* PITCH: the pitch after a trig: PTCH the note (dashed), RAMP or BUMP above it falling back at RDEC or
    BENV, BEND up or down into it. */
 ED.pitch = synEd((P, role, G) => {
-	const p = role("PTCH"), a = role("RAMP", "BUMP", "BEND"), t = role("RDEC", "BENV");
+	const p = role("PTCH", "PTC1"), a = role("RAMP", "BUMP", "BEND"), t = role("RDEC", "BENV");
 	const b = p ? .12 + .5 * P(p) / 127 : .3, amt = !a ? 0 : a === "BEND" ? (P(a) - 64) / 64 * .3 : P(a) / 127 * .38, tau = t ? .01 + P(t) / 127 * .3 : a === "BEND" ? .12 : .05;
 	const f = u => b + amt * Math.exp(-u / tau), h = [];
 	if (p) h.push([p, G.X(1) - 4, G.Y(b), "y"]);

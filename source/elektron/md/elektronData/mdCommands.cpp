@@ -1,6 +1,7 @@
 #include "mdCommands.h"
 
 #include "dumpIo.h"
+#include "mdMachines.h"
 
 namespace elektronData
 {
@@ -129,6 +130,14 @@ namespace elektronData
 		const auto uw = static_cast<uint8_t>((_model & 0x80) ? 1 : 0);
 		return command(g_assignMachineId, {static_cast<uint8_t>(_track & 0x0f), static_cast<uint8_t>(_model & 0x7f), uw,
 			static_cast<uint8_t>(_init)});
+	}
+
+	std::vector<uint8_t> mdAssignMachineX14(const uint8_t _track, const uint32_t _model)
+	{
+		constexpr uint8_t bulk = 0x70;
+		constexpr uint8_t size = 5;		// of the command inside, this byte included
+		const auto flags = static_cast<uint8_t>(((_model & g_mdUwFlag) ? 1 : 0) | ((_model & g_mdTonalFlag) ? 2 : 0));
+		return command(bulk, {g_assignMachineId, size, static_cast<uint8_t>(_track & 0x0f), static_cast<uint8_t>(_model & 0x7f), flags});
 	}
 
 	std::vector<uint8_t> mdSetMasterFx(const size_t _fx, const uint8_t _param, const uint8_t _value)

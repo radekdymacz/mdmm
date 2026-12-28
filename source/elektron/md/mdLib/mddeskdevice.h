@@ -93,8 +93,17 @@ namespace md
 			// when it changes; a seqlock of relaxed atomics.
 			static constexpr uint32_t g_workingKitAddress = 0x700008;
 			static constexpr size_t g_workingKitSize = 0x462;
+			// X.14: the tracks' TONAL bits, published after the region (elektronData::g_mdTonalMaskAddress)
+			static constexpr uint32_t g_tonalMaskAddress = 0x7725ba;
+			static constexpr size_t g_tonalMaskSize = 2;
+			std::atomic<bool> hasTonalMask{false};		// set once, before the first publication
 			std::atomic<uint32_t> workingKitSequence{0};		// odd while written, 0 = never
-			std::array<std::atomic<uint8_t>, g_workingKitSize> workingKit{};
+			std::array<std::atomic<uint8_t>, g_workingKitSize + g_tonalMaskSize> workingKit{};
+			size_t workingKitSize() const { return g_workingKitSize + (hasTonalMask.load(std::memory_order_relaxed) ? g_tonalMaskSize : 0); }
+			static uint32_t workingKitAddress(const size_t _i)
+			{
+				return static_cast<uint32_t>(_i < g_workingKitSize ? g_workingKitAddress + _i : g_tonalMaskAddress + (_i - g_workingKitSize));
+			}
 
 			// A consistent copy of the working kit; false while it is being written or
 			// before the first publication. _sequence identifies the copy.
@@ -103,8 +112,9 @@ namespace md
 				const auto before = workingKitSequence.load(std::memory_order_acquire);
 				if(before == 0 || (before & 1))
 					return false;
-				_image.resize(g_workingKitSize);
-				for(size_t i = 0; i < g_workingKitSize; ++i)
+				const auto size = workingKitSize();
+				_image.resize(size);
+				for(size_t i = 0; i < size; ++i)
 					_image[i] = workingKit[i].load(std::memory_order_relaxed);
 				std::atomic_thread_fence(std::memory_order_acquire);
 				if(workingKitSequence.load(std::memory_order_relaxed) != before)

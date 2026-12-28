@@ -15,8 +15,9 @@
    audition (kept). m: the machine tried last, ok: the last one the plug-in took. Measured on
    OS 1.63 (doc/modern-ux/PROBES-manual-gaps.md P9): the note right behind the SysEx plays the new machine, and the old
    machine with its values again gives the old sound. */
-const FAMS = [["TRX", "Analogue model"], ["EFM", "FM drums"], ["E12", "12-bit samples"], ["PI", "Physical model"], ["GND", "Tone and noise"], ["INP", "External input"], ["MID", "MIDI out"], ["CTR", "Control"], ["ROM", "ROM samples · UW"], ["RAM", "RAM record + play · UW"]];
-function machList(f) { return Cat.list.filter(m => famKey(m.machine, Cat) === f).map(m => m.machine); }
+const FAMS = [["TRX", "Analogue model"], ["EFM", "FM drums"], ["E12", "12-bit samples"], ["PI", "Physical model"], ["GND", "Tone and noise"], ["INP", "External input"], ["NFX", "Effect on the neighbour tracks"], ["MID", "MIDI out"], ["CTR", "Control"], ["ROM", "ROM samples · UW"], ["RAM", "RAM record + play · UW"]];
+/* the machines of the OS the kit is for (V.os): X.14 has some of its own, GND-SN-PRO in GND-SIN's place */
+function machList(f) { return Cat.list.filter(m => famKey(m.machine, Cat) === f && (!m.os || m.os === V.os)).map(m => m.machine); }
 function openPicker() {
 	const tr = V.tracks[S.sel]; S.pickFam = S.pickFam && S.pickOpenFor === S.sel ? S.pickFam : famKey(tr.m, Cat); S.pickOpenFor = S.sel; drawPicker();
 	const pop = $("#machpop"), b = $("#machbtn").getBoundingClientRect(); pop.hidden = false; pop.style.top = (b.bottom + scrollY + 6) + "px"; pop.style.left = Math.max(16, Math.min(b.left + scrollX, innerWidth - pop.offsetWidth - 16)) + "px"; $("#machbtn").setAttribute("aria-expanded", "true"); pop.querySelector(".mk[aria-pressed=true],.mk")?.focus();
@@ -25,7 +26,7 @@ function openPicker() {
 function closePicker(keep) { const pop = $("#machpop"); if (pop.hidden) return; endAudition(keep === true); pop.hidden = true; $("#machbtn")?.setAttribute("aria-expanded", "false"); if (pendingRender) scheduleRender(); }
 function drawPicker() {
 	const tr = V.tracks[S.sel], list = machList(S.pickFam), small = list.length > 16;
-	$("#machpop").innerHTML = `<div class="mp-fams">${FAMS.map(([f, n]) => `<button class="mf" data-fam="${f}" aria-pressed="${f === S.pickFam}"><i class="led"></i><b>${f === "PI" ? "P-I" : f}</b><span>${n}</span></button>`).join("")}</div>
+	$("#machpop").innerHTML = `<div class="mp-fams">${FAMS.filter(([f]) => machList(f).length).map(([f, n]) => `<button class="mf" data-fam="${f}" aria-pressed="${f === S.pickFam}"><i class="led"></i><b>${f === "PI" ? "P-I" : f}</b><span>${n}</span></button>`).join("")}</div>
   <div class="mp-right"><div class="mp-head"><span class="cap">${S.pickFam === "PI" ? "P-I" : S.pickFam} · ${FAMS.find(x => x[0] === S.pickFam)[1]}</span><span class="note">${list.length} machines</span></div>
   <div class="mp-grid ${small ? "small" : ""}">${list.map(m => `<button class="mk${S.aud && S.aud.m === m ? " aud" : ""}" data-mach="${m}" aria-pressed="${m === tr.m}"><b>${codeOf(m, Cat)}</b><span>${small ? "" : nameOf(m, Cat)}</span><i class="mk-play" data-play="${m}" role="button" aria-label="Hear ${m}" title="Hear ${m} on track ${S.sel + 1} (Space). Enter keeps it, Esc puts ${S.aud ? S.aud.was : tr.m} back."></i></button>`).join("")}</div>
   <div class="mp-foot"><div class="mp-prev" id="mpprev">${prevText(tr.m)}</div>

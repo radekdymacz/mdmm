@@ -134,13 +134,16 @@ namespace elektronData
 	std::vector<std::string> validate(const MdKit& _k)
 	{
 		Problems p;
+		const auto os = mdKitOs(_k);
 		p.range("position", _k.position, 0, 63);
 		checkName(p, _k.name.data(), _k.name.size());
 		for(size_t t = 0; t < MdKit::g_tracks; ++t)
 		{
 			const auto track = at("tracks", t);
-			if(!isKnownMdMachine(_k.models[t]))
-				p.add(track, " model ", static_cast<long>(_k.models[t]), " is not an OS 1.63 machine");
+			if(os != MdOs::X14 && (_k.models[t] & g_mdTonalFlag))
+				p.add(track, " uses TONAL tuning, which OS 1.63 does not have");
+			else if(!isKnownMdMachine(_k.models[t], os))
+				p.add(track, " model ", static_cast<long>(_k.models[t] & ~g_mdTonalFlag), " is not an ", mdOsName(os), " machine");
 			for(size_t i = 0; i < MdKit::g_paramsPerTrack; ++i)
 				p.range(track + " param " + std::to_string(i), _k.params[t][i], 0, 127);
 			p.range(track + " level", _k.levels[t], 0, 127);
@@ -148,8 +151,8 @@ namespace elektronData
 			// B-131: 16 is the firmware's own value after a CTR machine (no track); a dump of it goes back as it is
 			p.range(track + " lfo.track", l.track, 0, 16);
 			p.range(track + " lfo.param", l.param, 0, 23);
-			p.range(track + " lfo.shape1", l.shape1, 0, 5);
-			p.range(track + " lfo.shape2", l.shape2, 0, 5);
+			p.range(track + " lfo.shape1", l.shape1, 0, mdLfoFieldMax(2, os));
+			p.range(track + " lfo.shape2", l.shape2, 0, mdLfoFieldMax(3, os));
 			p.range(track + " lfo.update", l.update, 0, 2);
 			if(_k.trigGroups[t] != MdKit::g_noGroup)
 				p.range(track + " trigGroup", _k.trigGroups[t], 0, 15);

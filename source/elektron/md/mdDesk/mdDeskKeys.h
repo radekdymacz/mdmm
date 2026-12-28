@@ -28,7 +28,7 @@ namespace mdDesk
 
 		inline Kind kindOf(const uint32_t _model)
 		{
-			const auto facts = elektronData::mdMachineFacts(_model);
+			const auto facts = elektronData::mdMachineFacts(_model, elektronData::MdOs::X14);	// it has all of OS 1.63's
 			if(facts.sampler)
 				return Kind::Pitch;
 			if(facts.empty || facts.recorder)

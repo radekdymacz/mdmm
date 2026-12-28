@@ -194,6 +194,7 @@ function clickSeg(e) {
 	const sg = e.target.closest(".seg[data-set] button"); if (!sg) return false;
 	const k = sg.parentElement.dataset.set, v = sg.dataset.v;
 	if (k === "upd") { sendLfo(S.sel, "UPDTE", v); sg.parentElement.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === sg)); redraw(); }
+	else if (k === "tonal" && S.ws === "sound") cmd("tonal", { k: V.kit, t: S.sel, on: v === "tonal" }, undefined, [[["tracks", S.sel, "tonal"], v === "tonal"]]);
 	else if (k === "srcrate" && S.ws === "control") { const id = S.ctl.sel.slice(4); if (Mods.source(id)) { Mods.setSource(id, { rate: v }); sendMods(); render(); } }
 	else if (k === "lcurve" && S.ws === "control") { const li = +sg.parentElement.dataset.li; if (Mods.doc.links[li]) { Mods.setLink(li, { curve: v }); sendMods(); render(); } }
 	else if (k === "loopkind" && S.ws === "song") { const r = { ...V.song[S.songSel], type: v }; if (v === "halt") r.to = S.songSel; if (v === "loop") { r.count = r.count || 2; r.to = Math.min(r.to ?? 0, Math.max(0, S.songSel - 1)); } if (v === "jump") r.to = Math.max(r.to ?? 0, S.songSel + 1); rowSet(S.songSel, r); render(); }

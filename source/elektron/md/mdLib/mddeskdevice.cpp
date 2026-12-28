@@ -242,6 +242,7 @@ namespace md
 		if(m_bootAnimationOf != &hardware)
 		{
 			m_bootAnimationOf = &hardware;
+			t.hasTonalMask.store(hardware.firmware() == Firmware::MdX14, std::memory_order_relaxed);
 			m_bootAnimation.reset();
 			m_sequencer = {};
 		}
@@ -293,14 +294,14 @@ namespace md
 				t.chain[i].store(static_cast<uint8_t>(long32(ChainAndMutes::g_chainAddress + 12 + 4 * i) & 0x7f),
 					std::memory_order_relaxed);
 		}
-		constexpr auto size = SequencerTelemetry::g_workingKitSize;
-		// One copy under one lock: read8 takes the patch RAM lock for each of the 1,122 bytes.
-		std::array<uint8_t, size> copy;
+		const auto size = t.workingKitSize();
+		// One copy under one lock: read8 takes the patch RAM lock for each of the 1,122 bytes. X.14's TONAL bits lie apart.
+		std::array<uint8_t, SequencerTelemetry::g_workingKitSize> copy;
 		const bool copied = hardware.speedUpLeverOn(SpeedUpLever::KitCopy)
-			&& uc.copyPatchRamRange(copy.data(), memorymap::g_patchOsAlias.offset(SequencerTelemetry::g_workingKitAddress), size);
+			&& uc.copyPatchRamRange(copy.data(), memorymap::g_patchOsAlias.offset(SequencerTelemetry::g_workingKitAddress), copy.size());
 		const auto kitByte = [&](const size_t _i)
 		{
-			return copied ? copy[_i] : uc.read8(SequencerTelemetry::g_workingKitAddress + static_cast<uint32_t>(_i));
+			return copied && _i < copy.size() ? copy[_i] : uc.read8(SequencerTelemetry::workingKitAddress(_i));
 		};
 		bool changed = t.workingKitSequence.load(std::memory_order_relaxed) == 0;
 		for(size_t i = 0; i < size && !changed; ++i)

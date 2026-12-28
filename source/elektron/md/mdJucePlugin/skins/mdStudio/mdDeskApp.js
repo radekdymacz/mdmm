@@ -27,11 +27,13 @@
 
 /* ===== Manual data that is not in the contract ===== */
 const SIGNED = new Set(["MLEV", "ILEV", "MBAL", "IBAL", "EQG", "PAN", "LG", "HG", "PG"]);
-const FAMC = { TRX: "var(--trx)", EFM: "var(--efm)", E12: "var(--e12)", PI: "var(--pi)", GND: "var(--gnd)", INP: "var(--inp)", MID: "var(--mid)", CTR: "var(--ctr)", SMP: "var(--smp)" };
-const FAMN = { TRX: "TRX · analogue model", EFM: "EFM · FM drums", E12: "E12 · 12-bit samples", PI: "P-I · physical model", GND: "GND · tone and noise", INP: "INP · external input", MID: "MID · MIDI out", CTR: "CTR · control", SMP: "ROM / RAM · UW samples" };
+const FAMC = { TRX: "var(--trx)", EFM: "var(--efm)", E12: "var(--e12)", PI: "var(--pi)", GND: "var(--gnd)", INP: "var(--inp)", NFX: "var(--inp)", MID: "var(--mid)", CTR: "var(--ctr)", SMP: "var(--smp)" };
+const FAMN = { TRX: "TRX · analogue model", EFM: "EFM · FM drums", E12: "E12 · 12-bit samples", PI: "P-I · physical model", GND: "GND · tone and noise", INP: "INP · external input", NFX: "NFX · effect on the neighbour tracks", MID: "MID · MIDI out", CTR: "CTR · control", SMP: "ROM / RAM · UW samples" };
 /* nameOf (and its FULL table) live in mdDeskModel.js (P6): pure model, no call up into the app. A machine's
    facts (family, sample slot, recorder...) are machineFacts(m, Cat) there, never a test of its name here. */
 const SHAPES = ["Triangle", "Saw", "Square", "Linear decay", "Exp decay", "Random"];
+/* OS X.14 has five more, in the firmware's order */
+const SHAPES_X14 = [...SHAPES, "Reversed linear decay", "Reversed exp decay", "Sine", "Step", "Notch"];
 
 /* ===== State (P6): the UI's own store here; the machine's data is the view V (mdDeskModel.js,
    deriveView), a value replaced on every document ===== */

@@ -505,6 +505,7 @@ namespace md
 				overlay.baselineFingerprint = romFingerprint;
 			overlay.romFingerprint = romFingerprint;
 			overlay.migrated = true;
+			std::fill(decoded.patchRam.begin() + g_x14TonalMasks, decoded.patchRam.begin() + g_x14TonalMasksEnd, uint8_t{0});
 		}
 		_decoded = std::move(decoded);
 		return true;

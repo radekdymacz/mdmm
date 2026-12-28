@@ -852,12 +852,13 @@ namespace mdDesk
 		{
 			const auto t = size_t(*_in.a.integer("t"));
 			const auto model = uint32_t(*_in.a.integer("model"));
-			if(!ed::isKnownMdMachine(model))
+			const auto os = ed::mdKitOs(_k);
+			if(!ed::isKnownMdMachine(model, os))
 			{
-				_in.errors.push_back("model " + std::to_string(model) + " is not an OS 1.63 machine");
+				_in.errors.push_back("model " + std::to_string(model) + " is not an " + ed::mdOsName(os) + " machine");
 				return {};
 			}
-			_k.models[t] = model;
+			_k.models[t] = model | (_k.models[t] & ed::g_mdTonalFlag);	// as the machine: a new machine keeps the track's TONAL
 			// The synthesis values stay as they are and are sent to the new
 			// machine; without "keep", effects and routing go neutral.
 			if(!_in.a.flag("keepFx").value_or(true))
@@ -866,10 +867,23 @@ namespace mdDesk
 			return _k;
 		}
 
+		// X.14: the track's PTCH in quarter tones (EDIT KIT's TONAL) or as OS 1.63 has it
+		std::optional<ed::MdKit> tonal(ed::MdKit _k, const In& _in)
+		{
+			if(ed::mdKitOs(_k) != ed::MdOs::X14)
+			{
+				_in.errors.push_back("TONAL needs Machinedrum OS X.14");
+				return {};
+			}
+			auto& model = _k.models[size_t(*_in.a.integer("t"))];
+			model = *_in.a.flag("on") ? model | ed::g_mdTonalFlag : model & ~ed::g_mdTonalFlag;
+			return _k;
+		}
+
 		std::optional<ed::MdKit> lfo(ed::MdKit _k, const In& _in)
 		{
 			const auto field = _in.a.indexIn("field", ed::g_mdLfoFields);
-			const auto v = _in.a.within("v", 0, ed::g_mdLfoFieldMax[field]);
+			const auto v = _in.a.within("v", 0, ed::mdLfoFieldMax(field, ed::mdKitOs(_k)));
 			if(!v)
 				return {};
 			auto& l = _k.lfos[size_t(*_in.a.integer("t"))];
@@ -924,7 +938,7 @@ namespace mdDesk
 			s.level = _k.levels[t];
 			s.lfo = _k.lfos[t];
 			_in.clip.sound = s;
-			_in.note = "Copied the sound of " + trackName(t) + " (" + ed::mdMachineName(s.model) + ")";
+			_in.note = "Copied the sound of " + trackName(t) + " (" + ed::mdMachineName(s.model, ed::mdKitOs(_k)) + ")";
 			return _k;
 		}
 
@@ -942,7 +956,7 @@ namespace mdDesk
 			_k.levels[t] = s.level;
 			_k.lfos[t] = s.lfo;
 			_k.lfos[t].track = uint8_t(t);
-			_in.note = "Pasted " + ed::mdMachineName(s.model) + " onto " + trackName(t);
+			_in.note = "Pasted " + ed::mdMachineName(s.model, ed::mdKitOs(_k)) + " onto " + trackName(t);
 			return _k;
 		}
 
@@ -997,7 +1011,7 @@ namespace mdDesk
 		const Edits<ed::MdKit>& kitEdits()
 		{
 			static const Edits<ed::MdKit> edits{
-				{"param", param}, {"params", params}, {"level", level}, {"machine", machine}, {"lfo", lfo}, {"group", group},
+				{"param", param}, {"params", params}, {"level", level}, {"machine", machine}, {"tonal", tonal}, {"lfo", lfo}, {"group", group},
 				{"masterFx", masterFx}, {"kitName", kitName}, {"copySound", copySound}, {"pasteSound", pasteSound},
 				{"clearSound", clearSound}, {"tweak", tweak}};
 			return edits;
@@ -1645,7 +1659,7 @@ namespace mdDesk
 	{
 		if(_index >= 24)
 			return false;
-		const auto facts = ed::mdMachineFacts(_model);
+		const auto facts = ed::mdMachineFacts(_model, ed::MdOs::X14);	// it has all of OS 1.63's
 		if(!facts.audio)
 			return false;
 		// A RAM recorder's synthesis page is its recording setup: left out; its effects and routing move.

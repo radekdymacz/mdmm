@@ -588,12 +588,15 @@ namespace elektronData
 		v.set("format", format(_k.version, _k.revision));
 		setName(v, _k.name);
 
+		const auto os = mdKitOs(_k);
 		Value tracks = Value::array();
 		for(size_t t = 0; t < MdKit::g_tracks; ++t)
 		{
 			Value track = Value::object();
-			track.set("model", static_cast<unsigned>(_k.models[t]));
-			track.set("machine", mdMachineName(_k.models[t]));
+			track.set("model", static_cast<unsigned>(os == MdOs::X14 ? _k.models[t] & ~g_mdTonalFlag : _k.models[t]));
+			track.set("machine", mdMachineName(_k.models[t], os));
+			if(os == MdOs::X14)
+				track.set("tonal", (_k.models[t] & g_mdTonalFlag) != 0);
 			track.set("level", static_cast<int>(_k.levels[t]));
 			track.set("synth", bytes<8>(&_k.params[t][0]));
 			track.set("effects", bytes<8>(&_k.params[t][8]));
@@ -640,6 +643,13 @@ namespace elektronData
 		{
 			const auto track = tracks.element(t);
 			track.integer("model", k.models[t], 0, 255);
+			if(const auto* tonal = track.get("tonal", false))
+			{
+				if(!tonal->isBool())
+					track.error("tonal must be true or false");
+				else if(tonal->asBool())
+					k.models[t] |= g_mdTonalFlag;
+			}
 			track.integer("level", k.levels[t], 0, 127);
 			std::array<uint8_t, 8> page{};
 			for(size_t pg = 0; pg < 3; ++pg)
@@ -652,8 +662,8 @@ namespace elektronData
 			auto& l = k.lfos[t];
 			lfo.integer("track", l.track, 0, 16);	// B-131: 16 after a CTR machine (the firmware's)
 			lfo.integer("param", l.param, 0, 23);
-			lfo.integer("shape1", l.shape1, 0, 5);
-			lfo.integer("shape2", l.shape2, 0, 5);
+			lfo.integer("shape1", l.shape1, 0, g_mdLfoShapeMaxX14);	// validate knows the kit's OS
+			lfo.integer("shape2", l.shape2, 0, g_mdLfoShapeMaxX14);
 			lfo.integer("update", l.update, 0, 2);
 			if(const auto* s = lfo.get("state"))
 			{

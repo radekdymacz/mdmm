@@ -1731,6 +1731,49 @@ namespace
 		check(st && st->pending && std::holds_alternative<ed::MdPattern>(*st->pending) && ed::usedLockRows(std::get<ed::MdPattern>(*st->pending)) > 0, "the page shows the last value, pending");
 	}
 
+	// OS X.14: its machines, TONAL and LFO shapes in the kit that plays; a kit of OS 1.63 refuses them.
+	void testKitEditsX14()
+	{
+		constexpr uint32_t sw = 4;
+		auto kit = *ed::decodeMdKit(load("programmed_kit_0.syx"));
+		const auto edits = [&](const std::string& _command)
+		{
+			Documents docs;
+			docs.working = WorkingKit{kit};
+			Clipboard clip;
+			return apply(docs, cmd(_command), clip, {kit.position});
+		};
+		const auto k = "\"k\":" + std::to_string(kit.position);
+		const auto machine = "{\"op\":\"machine\"," + k + ",\"t\":2,\"model\":4}";
+		const auto tonal = "{\"op\":\"tonal\"," + k + ",\"t\":2,\"on\":true}";
+		const auto shape = "{\"op\":\"lfo\"," + k + ",\"t\":2,\"field\":\"shape1\",\"v\":10}";
+		for(const auto& c : {machine, tonal, shape})
+			check(!edits(c).errors.empty() && edits(c).changes.empty(), "OS 1.63 refuses X.14's edits");
+
+		kit.version = ed::MdKit::g_versionX14;
+		kit.revision = ed::MdKit::g_revisionX14;
+		kit.models[2] |= ed::g_mdTonalFlag;
+		auto r = edits(machine);
+		check(r.errors.empty() && r.changes.size() == 1, "X.14 takes its machine");
+		if(r.changes.size() == 1)
+		{
+			const auto& after = std::get<WorkingKit>(r.changes[0].after).kit;
+			check(after.models[2] == (sw | ed::g_mdTonalFlag), "a new machine keeps the track's TONAL");
+			const auto d = kitDelivery(kit, after);
+			check(!d.edits.empty() && liveEditSysex(d.edits[0]) == ed::mdAssignMachine(2, sw, ed::MdMachineInit::Synthesis), "sent as on OS 1.63");
+		}
+		r = edits("{\"op\":\"tonal\"," + k + ",\"t\":2,\"on\":false}");
+		check(r.errors.empty() && r.changes.size() == 1, "TONAL off");
+		if(r.changes.size() == 1)
+		{
+			const auto& after = std::get<WorkingKit>(r.changes[0].after).kit;
+			const auto d = kitDelivery(kit, after);
+			check(after.models[2] == (kit.models[2] & ~ed::g_mdTonalFlag) && d.edits.size() == 9
+				&& liveEditSysex(d.edits[0]) == ed::mdAssignMachineX14(2, after.models[2]), "TONAL goes with the machine, its values behind it");
+		}
+		check(edits(shape).errors.empty() && edits(shape).changes.size() == 1, "X.14 takes its LFO shapes");
+	}
+
 	// Control All (manual p.37, DESIGN-edit-flow.md): one tweak intent, the machine's own gesture on the
 	// emulator (FUNCTION held, the knob turned by each tick's net steps, released at quiet), coalesced CCs
 	// over MIDI; one undo step per gesture; the firmware's skips.
@@ -4156,6 +4199,7 @@ int main(const int _argc, char** _argv)
 	testCopyPaste();
 	testStepBlocks();
 	testKitEditsAndDelivery();
+	testKitEditsX14();
 	testRevertTrack();
 	testSongEdits();
 	testGlobal();

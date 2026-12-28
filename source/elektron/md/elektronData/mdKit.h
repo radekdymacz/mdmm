@@ -61,6 +61,12 @@ namespace elektronData
 			MasterFxCount
 		};
 
+		// The kit dump of X.14 (MDX): OS 1.63's layout with more machines and LFO shapes, and the TONAL tuning in a
+		// machine's model (mdMachines.h). OS 1.63 refuses a dump of this version.
+		static constexpr uint8_t g_versionX14 = 64;
+		static constexpr uint8_t g_revisionX14 = 1;
+		bool isX14() const { return version >= g_versionX14; }
+
 		uint8_t version = 4;
 		uint8_t revision = 1;
 		uint8_t position = 0;

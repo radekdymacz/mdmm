@@ -13,6 +13,8 @@ namespace elektronData
 	// An LFO's settings in the kit and their largest values.
 	constexpr std::array<const char*, 5> g_mdLfoFields{"track", "param", "shape1", "shape2", "update"};
 	constexpr std::array<int, 5> g_mdLfoFieldMax{15, 23, 5, 5, 2};
+	// X.14 has five more shapes: reversed linear and exponential decay, sine, step, notch
+	constexpr int g_mdLfoShapeMaxX14 = 10;
 	constexpr std::array<const char*, 3> g_mdLfoUpdates{"FREE", "TRIG", "HOLD"};
 	// The routing page's LFO parameters, as kit parameter indices (speed, depth, shape mix).
 	struct MdNamedParam

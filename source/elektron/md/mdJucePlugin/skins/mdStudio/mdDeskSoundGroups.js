@@ -9,6 +9,7 @@
 
 /* a line for a machine whose knobs draw no picture */
 const ABOUT = {
+	NFX: "Has no sound of its own: it works on the neighbour tracks. LEVEL balances the source and the effect.",
 	INP: "Processes external input A or B. It needs one trig to become active.",
 	MID: "No audio. Sends NOTE plus two chord notes (N2, N3), LEN, VEL, PB, MW, AT and 5 CCs on its own MIDI channel.",
 	"CTR-AL": "No audio. Moves the same parameter on all 16 tracks at once, and it can be locked per step.",
@@ -79,6 +80,15 @@ const SYN_TAB = {
 	"P-I-HH": [SG("Metal", "PTCH CLSN RING", "metal"), SG("Decay · close", "DEC CLOS", "env"), SG("EQ", "BR AU AG", "spec")],
 	"P-I-RC": [SG("Metal", "PTCH HARD RING", "metal"), SG("Decay · grab", "DEC GRAB", "env"), SG("EQ", "BR AU AG", "spec")],
 	"GND-SIN": [SG("Pitch", "PTCH RAMP RDEC", "pitch"), AENV("DEC")],
+	/* OS X.14's machines */
+	"GND-SN-PRO": [SG("Pitch", "PTC1 RAMP RDEC", "pitch"), AENV("DEC"), SG("Partials", "PTC2 PTC3 PTC4 UNIS", null, "PTC2 to PTC4 tune the other oscillators against the first. UNIS spreads them.")],
+	"GND-SW": [SG("Pitch", "PTC1 RAMP RDEC", "pitch"), AENV("DEC"), SG("Oscillators", "PTC2 PTC3 SKEW UNIS", null, "PTC2 and PTC3 tune the other oscillators against the first. SKEW goes from saw to triangle, UNIS spreads them.")],
+	"GND-PU": [SG("Pitch", "PTC1 RAMP RDEC", "pitch"), AENV("DEC"), SG("Oscillators", "PTC2 PTC3 WIDT UNIS", null, "PTC2 and PTC3 tune the other oscillators against the first. WIDT is the pulse width, UNIS spreads them.")],
+	"TRX-S2": [SG("Pitch", "PTCH TUNE", "pitch"), AENV("DEC"), SG("Noise", "NOIS NDEC NTUN NTYP", null, "NOIS is the noise's level, NDEC its decay, NTUN its tuning, NTYP its type."), SG("Tone", "POWR", null, "POWR is the drum's power.")],
+	"NFX-EV": [SG("Envelope", "DEL ATK DEC SUS HOLD REL", null, "Shapes the neighbour tracks' sound on each trig."), SG("Ring · balance", "RING NBAL", null, "RING is the ring modulation, NBAL the balance of the neighbours.")],
+	"NFX-CO": [SG("Compressor", "ATK REL THRE RTIO KNEE SIDE", null, "Compresses the neighbour tracks. SIDE is the side chain."), SG("Output", "MKUP NBAL", null, "MKUP is the make-up gain, NBAL the balance of the neighbours.")],
+	"NFX-UC": [SG("Combs", "TIM1 TIM2 TD TI FF FB", null, "Two comb filters over the neighbour tracks: their times, feed-forward and feedback."), SG("Output", "DMIX NBAL", null, "DMIX is the dry mix, NBAL the balance of the neighbours.")],
+	"INP-CA": [SG("Compressor", "ATK REL THRE RTIO KNEE SIDE", null, "Compresses the external input. SIDE is the side chain."), SG("Output", "MKUP IVOL", null, "MKUP is the make-up gain, IVOL the input's volume.")],
 	"GND-NS": [AENV("DEC")],
 	"GND-IM": [SG("Impulse", "UP UVAL DOWN DVAL", "imp")],
 	"INP-GA": [SG("Input", "VOL GATE", "ingate"), SG("Gate env", "ATCK HLD DEC", "env")],
@@ -94,7 +104,7 @@ const SYN_TAB = {
 	ROM: SMP_G, "RAM-P": SMP_G,
 	"RAM-R": [SG("Main in", "MLEV MBAL", "lvbal"), SG("Input", "ILEV IBAL", "lvbal"), SG("Cue", "CUE1 CUE2", "bars"), SG("Record", "LEN RATE", "rec")] };
 /* machines that share a synthesis page */
-const SYN_SAME = { "TRX-XC": "TRX-XT", "TRX-OH": "TRX-CH", "P-I-CC": "P-I-RC", "INP-GB": "INP-GA", "INP-FB": "INP-FA", "INP-EB": "INP-EA" };
+const SYN_SAME = { "TRX-XC": "TRX-XT", "TRX-OH": "TRX-CH", "P-I-CC": "P-I-RC", "INP-GB": "INP-GA", "INP-FB": "INP-FA", "INP-EB": "INP-EA", "INP-CB": "INP-CA" };
 function synTable(m, cat) {
 	const x = machineFacts(m, cat), k = SYN_SAME[m] || m;
 	if (x.key === "E12") return e12Groups(m, cat);

@@ -55,7 +55,7 @@ const src = FILES.map(f => fs.readFileSync(path.join(__dirname, f), "utf8").repl
 const P = new Function("scope", "with (scope) {\n" + src + `
 ;let renders = 0;
 render = () => { renders++; }; syncControls = () => { }; renderTop = () => { }; renderSub = () => { }; redraw = () => { }; refreshAudible = () => { };
-return { LIB, drawLib, overridesText, smpManagerBar, smpMemory, onSampleHistory, learnName, progressText, onLearnDoc, learnPaused, learnMax, toggleLearn, kitHit, kitGrab, kitAt, kitNudge, laneAt, slideGrab, slideNext, slideVal, bandLive, bandEsc, drawSlides, endLaneDraw, valueHTML, kitLabelHTML, kitHandleHTML, laneFmt, grp, Gesture, Boot, hostTempoRefused, l2step, onTelemetry, pauseNow, playsText, songLcd, S, Docs, Overlay, Held, PREP, scheduleRender, clickSteps, secAction, selStart, stepMenu, stepMenuItems, Modifiers, selCut, selDuplicate, clearSel, setSel, endSelect, interacting, genEnsure, genSpec, setGenSpec, clickTrackKeys, userMute, soloWrites, muteSel, msSet, prepToggle, unmuteAll, Keys,
+return { LIB, drawLib, setCatalogue, machList, tonalSwitch, shape, SHAPES, SHAPES_X14, overridesText, smpManagerBar, smpMemory, onSampleHistory, learnName, progressText, onLearnDoc, learnPaused, learnMax, toggleLearn, kitHit, kitGrab, kitAt, kitNudge, laneAt, slideGrab, slideNext, slideVal, bandLive, bandEsc, drawSlides, endLaneDraw, valueHTML, kitLabelHTML, kitHandleHTML, laneFmt, grp, Gesture, Boot, hostTempoRefused, l2step, onTelemetry, pauseNow, playsText, songLcd, S, Docs, Overlay, Held, PREP, scheduleRender, clickSteps, secAction, selStart, stepMenu, stepMenuItems, Modifiers, selCut, selDuplicate, clearSel, setSel, endSelect, interacting, genEnsure, genSpec, setGenSpec, clickTrackKeys, userMute, soloWrites, muteSel, msSet, prepToggle, unmuteAll, Keys,
 	get V() { return V; }, setToast(f) { const was = toast; toast = f; return was; }, setV(v) { V = v; }, view, get renders() { return renders; }, get pending() { return pendingRender; } }; }`)(scope);
 
 /* the machine document: its mutes (machine.desk.mutes) as the machine has them */
@@ -1004,6 +1004,23 @@ return { Bridge, cmd, onAsk, asked, errors, banners, S, Drop, get V() { return V
 	document.activeElement = el(false); const button = rule.when();
 	check(row && !button, "Enter: a focused song row plays, a focused button is pressed: " + row + " " + button);
 	document.activeElement = null; P.S.ws = ws;
+}
+
+/* ---- OS X.14: its own machines, TONAL and five more LFO shapes, for its kits only ---- */
+{
+	const v0 = P.V, cat0 = P.Docs.catalogue, m = (machine, family, more = {}) => ({ model: 0, machine, family, params: [], ...more });
+	P.setCatalogue(Object.assign({}, cat0, { machines: [m("GND-SIN", "GND", { os: "1.63" }), m("GND-SN-PRO", "GND", { os: "X.14", tonal: true }), m("GND-NS", "GND"), m("NFX-CO", "NFX", { os: "X.14" })] }));
+	const on = os => { P.setV(P.view()); P.setV(Object.assign({}, P.V, { os })); };
+	on("1.63");
+	check(P.machList("GND").join() === "GND-SIN,GND-NS" && !P.machList("NFX").length, "OS 1.63: the picker has no X.14 machine: " + P.machList("GND").join());
+	check(P.tonalSwitch({ m: "GND-SN-PRO", tonal: false }) === "", "and no TONAL switch");
+	on("X.14");
+	check(P.machList("GND").join() === "GND-SN-PRO,GND-NS" && P.machList("NFX").join() === "NFX-CO", "X.14: its machines, without GND-SIN: " + P.machList("GND").join());
+	const sw = P.tonalSwitch({ m: "GND-SN-PRO", tonal: true });
+	check(/data-v="tonal" aria-pressed="true"/.test(sw) && /data-v="default" aria-pressed="false"/.test(sw), "the TONAL switch shows the track's tuning");
+	check(P.tonalSwitch({ m: "GND-NS", tonal: false }) === "", "none for a machine without TONAL");
+	check(P.SHAPES.length === 6 && P.SHAPES_X14.length === 11 && [6, 7, 8, 9, 10].every(i => [0, .25, .5, .75, 1].some(x => P.shape(i, x) !== 0)), "eleven LFO shapes, each drawn");
+	P.setCatalogue(cat0); P.setV(v0);
 }
 
 console.log(failures ? `${failures} failure(s)` : "mdDeskPageTest: all passed");

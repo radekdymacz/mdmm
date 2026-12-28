@@ -1,5 +1,8 @@
 #include "mdMachines.h"
 
+#include "mdKit.h"
+#include "mdNames.h"
+
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -31,6 +34,12 @@ namespace elektronData
 			{112, "CTR-AL"}, {113, "CTR-8P"}, {120, "CTR-RE"}, {121, "CTR-GB"}, {122, "CTR-EQ"}, {123, "CTR-DX"},
 		}};
 
+		// X.14's own machines, and GND-SN-PRO with GND-SIN's id (its tables in the firmware, and its readme's names)
+		constexpr std::array<Entry, 9> g_x14{{
+			{1, "GND-SN-PRO"}, {4, "GND-SW"}, {5, "GND-PU"}, {7, "NFX-EV"}, {8, "NFX-CO"}, {9, "NFX-UC"},
+			{29, "TRX-S2"}, {86, "INP-CA"}, {87, "INP-CB"},
+		}};
+
 		std::string numbered(const char* _prefix, const uint32_t _n)
 		{
 			char text[16];
@@ -59,8 +68,42 @@ namespace elektronData
 		}
 	}
 
-	std::string mdMachineName(const uint32_t _model)
+	const char* mdOsName(const MdOs _os) { return _os == MdOs::X14 ? "OS X.14" : "OS 1.63"; }
+
+	int mdLfoFieldMax(const size_t _field, const MdOs _os)
 	{
+		constexpr size_t shape1 = 2, shape2 = 3;
+		return _os == MdOs::X14 && (_field == shape1 || _field == shape2) ? g_mdLfoShapeMaxX14 : g_mdLfoFieldMax[_field];
+	}
+
+	MdOs mdKitOs(const MdKit& _kit)
+	{
+		return _kit.isX14() ? MdOs::X14 : MdOs::Os163;
+	}
+
+	bool mdMachineHasTonal(const uint32_t _model)
+	{
+		// GND: SN SW PU; TRX: BD SD XT RS CB CL XC B2 S2; EFM: all (X.14's readme)
+		switch(_model & ~g_mdTonalFlag)
+		{
+		case 1: case 4: case 5:
+		case 16: case 17: case 18: case 20: case 21: case 26: case 27: case 28: case 29:
+		case 32: case 33: case 34: case 35: case 36: case 37: case 38: case 39:
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	std::string mdMachineName(uint32_t _model, const MdOs _os)
+	{
+		if(_os == MdOs::X14)
+		{
+			_model &= ~g_mdTonalFlag;
+			for(const auto& e : g_x14)
+				if(e.id == _model)
+					return e.name;
+		}
 		if(_model & ~uint32_t{0xff})
 			return {};
 		if(_model & g_mdUwFlag)
@@ -78,8 +121,9 @@ namespace elektronData
 		if(_name.empty())
 			return {};
 		for(uint32_t model = 0; model < 256; ++model)
-			if(mdMachineName(model) == _name)
-				return model;
+			for(const auto os : {MdOs::Os163, MdOs::X14})
+				if(mdMachineName(model, os) == _name)
+					return model;
 		return {};
 	}
 
@@ -96,6 +140,7 @@ namespace elektronData
 		const SynthNames g_synthNames[] = {
 			{"TRX-BD", {"PTCH", "DEC", "RAMP", "RDEC", "STRT", "NOIS", "HARM", "CLIP"}},
 			{"TRX-B2", {"PTCH", "DEC", "RAMP", "HOLD", "TICK", "NOIS", "DIRT", "DIST"}},
+			{"TRX-S2", {"PTCH", "DEC", "NOIS", "NDEC", "POWR", "TUNE", "NTUN", "NTYP"}},
 			{"TRX-SD", {"PTCH", "DEC", "BUMP", "BENV", "SNAP", "TONE", "TUNE", "CLIP"}},
 			{"TRX-XT", {"PTCH", "DEC", "RAMP", "RDEC", "DAMP", "DIST", "DTYP", ""}},
 			{"TRX-CP", {"CLPY", "TONE", "HARD", "RICH", "RATE", "ROOM", "RSIZ", "RTUN"}},
@@ -142,6 +187,9 @@ namespace elektronData
 			{"P-I-CC", {"PTCH", "DEC", "HARD", "RING", "AG", "AU", "BR", "GRAB"}},
 			{"GND-EMPTY", {"", "", "", "", "", "", "", ""}},
 			{"GND-SIN", {"PTCH", "DEC", "RAMP", "RDEC", "", "", "", ""}},
+			{"GND-SN-PRO", {"PTC1", "DEC", "RAMP", "RDEC", "PTC2", "PTC3", "PTC4", "UNIS"}},
+			{"GND-SW", {"PTC1", "DEC", "RAMP", "RDEC", "PTC2", "PTC3", "SKEW", "UNIS"}},
+			{"GND-PU", {"PTC1", "DEC", "RAMP", "RDEC", "PTC2", "PTC3", "WIDT", "UNIS"}},
 			{"GND-NS", {"DEC", "", "", "", "", "", "", ""}},
 			{"GND-IM", {"UP", "UVAL", "DOWN", "DVAL", "", "", "", ""}},
 			{"INP-GA", {"VOL", "GATE", "ATCK", "HLD", "DEC", "", "", ""}},
@@ -150,6 +198,11 @@ namespace elektronData
 			{"INP-FB", {"ALEV", "GATE", "FATK", "FHLD", "FDEC", "FDPH", "FFRQ", "FQ"}},
 			{"INP-EA", {"ALEV", "AHLD", "ADEC", "FQ", "FDPH", "FHLD", "FDEC", "FFRQ"}},
 			{"INP-EB", {"ALEV", "AHLD", "ADEC", "FQ", "FDPH", "FHLD", "FDEC", "FFRQ"}},
+			{"INP-CA", {"ATK", "REL", "THRE", "RTIO", "KNEE", "SIDE", "MKUP", "IVOL"}},
+			{"INP-CB", {"ATK", "REL", "THRE", "RTIO", "KNEE", "SIDE", "MKUP", "IVOL"}},
+			{"NFX-EV", {"DEL", "ATK", "DEC", "SUS", "HOLD", "REL", "RING", "NBAL"}},
+			{"NFX-CO", {"ATK", "REL", "THRE", "RTIO", "KNEE", "SIDE", "MKUP", "NBAL"}},
+			{"NFX-UC", {"TIM1", "TIM2", "TD", "TI", "FF", "FB", "DMIX", "NBAL"}},
 			{"CTR-AL", {"SYN1", "SYN2", "SYN3", "SYN4", "SYN5", "SYN6", "SYN7", "SYN8"}},
 			{"CTR-8P", {"P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"}},
 			{"CTR-RE", {"TIME", "MOD", "MFRQ", "FB", "FLTF", "FLTW", "MONO", "LEV"}},
@@ -178,15 +231,15 @@ namespace elektronData
 		}
 	}
 
-	uint32_t mdMachineClips(const uint32_t _model)
+	uint32_t mdMachineClips(const uint32_t _model, const MdOs _os)
 	{
-		const auto name = mdMachineName(_model);
+		const auto name = mdMachineName(_model, _os);
 		if(name.empty() || name == "CTR-8P")
 			return 0;
 		// the EFFECTS page: AMD-AMF, EQF-EQG, FLTF-FLTW-FLTQ; ROUTING: LFOS-LFOD-LFOM
 		constexpr uint32_t effects = (1u << 8) | (1u << 10) | (1u << 12) | (1u << 13);
 		constexpr uint32_t lfo = (1u << 21) | (1u << 22);
-		const auto family = mdMachineFamily(_model);
+		const auto family = mdMachineFamily(_model, _os);
 		if(family == "MID")	// NOTE-N2-N3; CC1-4 D-V; CC5 D-V, CC6 D-V; the LFO
 			return 0x03u | (0x55u << 8) | (0x05u << 16) | lfo;
 		if(name == "CTR-RE" || name == "CTR-GB" || name == "CTR-EQ" || name == "CTR-DX")
@@ -199,7 +252,10 @@ namespace elektronData
 			{"EFM-BD", 0x74}, {"EFM-SD", 0x34}, {"EFM-CP", 0x34}, {"EFM-HH", 0x34}, {"EFM-RS", 0x70},
 			{"EFM-CB", 0x30}, {"EFM-CY", 0x30}, {"P-I-RC", 0x30}, {"P-I-CC", 0x30}, {"P-I-HH", 0x30},
 			{"E12-SD", 0x20}, {"E12-RS", 0x20}, {"E12-OH", 0x20}, {"E12-RC", 0x20}, {"E12-BR", 0x20}, {"E12-SH", 0x20},
-			{"E12-BC", 0x20}, {"P-I-SD", 0x20}, {"INP-GA", 0x06}, {"INP-GB", 0x06}, {"INP-EA", 0x32}, {"INP-EB", 0x32}};
+			{"E12-BC", 0x20}, {"P-I-SD", 0x20}, {"INP-GA", 0x06}, {"INP-GB", 0x06}, {"INP-EA", 0x32}, {"INP-EB", 0x32},
+			// X.14, from its firmware's table of joined parameters
+			{"GND-SN-PRO", 0x04}, {"GND-SW", 0x04}, {"GND-PU", 0x04}, {"NFX-EV", 0x3f}, {"NFX-CO", 0x5f},
+			{"INP-CA", 0x5f}, {"INP-CB", 0x5f}};
 		uint32_t synthesis = 0;
 		for(const auto& [machine, bits] : g_synthesis)
 			if(name == machine)
@@ -207,9 +263,9 @@ namespace elektronData
 		return synthesis | effects | lfo;
 	}
 
-	std::string mdMachineFamily(const uint32_t _model)
+	std::string mdMachineFamily(const uint32_t _model, const MdOs _os)
 	{
-		const auto name = mdMachineName(_model);
+		const auto name = mdMachineName(_model, _os);
 		if(name.empty())
 			return {};
 		if(name.rfind("P-I-", 0) == 0)
@@ -217,11 +273,11 @@ namespace elektronData
 		return name.substr(0, 3);
 	}
 
-	MdMachineFacts mdMachineFacts(const uint32_t _model)
+	MdMachineFacts mdMachineFacts(const uint32_t _model, const MdOs _os)
 	{
 		MdMachineFacts f;
-		const auto name = mdMachineName(_model);
-		f.family = mdMachineFamily(_model);
+		const auto name = mdMachineName(_model, _os);
+		f.family = mdMachineFamily(_model, _os);
 		f.sampler = f.family == "ROM" || name.rfind("RAM-P", 0) == 0;
 		f.recorder = name.rfind("RAM-R", 0) == 0;
 		f.audio = f.family != "MID" && f.family != "CTR";
@@ -229,14 +285,14 @@ namespace elektronData
 		return f;
 	}
 
-	MdParamNames mdMachineParamNames(const uint32_t _model)
+	MdParamNames mdMachineParamNames(const uint32_t _model, const MdOs _os)
 	{
 		MdParamNames out{};
 		put(out, 0, g_none);
 		put(out, 1, g_effects);
 		put(out, 2, g_routing);
-		const auto name = mdMachineName(_model);
-		const auto facts = mdMachineFacts(_model);
+		const auto name = mdMachineName(_model, _os);
+		const auto facts = mdMachineFacts(_model, _os);
 		const auto& family = facts.family;
 		if(name.empty())
 			return out;

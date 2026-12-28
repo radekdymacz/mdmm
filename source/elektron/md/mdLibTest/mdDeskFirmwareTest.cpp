@@ -80,6 +80,19 @@ namespace
 
 	// The page, the plug-in and the machine in one loop. Desk output is queued and
 	// sent between steps, as the plug-in's MIDI path does: the desk never re-enters.
+	// The working-kit region as md::DeskDevice publishes it: X.14's ends with the tracks' TONAL bits.
+	template<typename Machine>
+	Bytes workingKitRegion(Machine& _machine)
+	{
+		Bytes region;
+		for(uint32_t i = 0; i < ed::g_mdWorkingKitRegionSize; ++i)
+			region.push_back(_machine.read8(ed::g_mdWorkingKitRegionAddress + i));
+		if(_machine.hardware().firmware() == md::Firmware::MdX14)
+			for(uint32_t i = 0; i < ed::g_mdTonalMaskSize; ++i)
+				region.push_back(_machine.read8(ed::g_mdTonalMaskAddress + i));
+		return region;
+	}
+
 	class Rig
 	{
 	public:
@@ -419,9 +432,7 @@ namespace
 			m_lastTelemetry = t;
 			m_desk->onTelemetry(t);
 			// The working-kit region, as md::Device publishes it: when it changed.
-			Bytes region(ed::g_mdWorkingKitRegionSize);
-			for(size_t i = 0; i < region.size(); ++i)
-				region[i] = m_machine.read8(ed::g_mdWorkingKitRegionAddress + static_cast<uint32_t>(i));
+			const auto region = workingKitRegion(m_machine);
 			if(region != m_lastRegion)
 			{
 				m_lastRegion = region;
@@ -1652,13 +1663,7 @@ namespace
 		_rig.pageConfirmed("{\"op\":\"kitCopy\",\"k\":40,\"id\":970}");
 		_rig.pageConfirmed("{\"op\":\"kitPaste\",\"k\":" + std::to_string(cur) + ",\"force\":true,\"id\":971}");
 		settle();
-		const auto image = ed::mdWorkingKitFromMemory([&]
-		{
-			Bytes r(ed::g_mdWorkingKitRegionSize);
-			for(size_t i = 0; i < r.size(); ++i)
-				r[i] = m.read8(ed::g_mdWorkingKitRegionAddress + static_cast<uint32_t>(i));
-			return r;
-		}());
+		const auto image = ed::mdWorkingKitFromMemory(workingKitRegion(m));
 		check(image && kitNameOf(*image) == "LIB TEST" && image->models == readKit(40).models, "paste into the kit that plays: heard at once (working kit in memory)");
 		_rig.pageConfirmed("{\"op\":\"kitName\",\"k\":" + std::to_string(cur) + ",\"name\":\"LIVE NAME\",\"id\":972}");
 		settle();
@@ -2516,10 +2521,7 @@ namespace
 		_rig.run(300);
 		const auto memory = [&]
 		{
-			Bytes region(ed::g_mdWorkingKitRegionSize);
-			for(size_t i = 0; i < region.size(); ++i)
-				region[i] = m.read8(ed::g_mdWorkingKitRegionAddress + static_cast<uint32_t>(i));
-			return ed::mdWorkingKitFromMemory(region);
+			return ed::mdWorkingKitFromMemory(workingKitRegion(m));
 		};
 		_rig.runUntil([&] { const auto& w = _rig.desk().documents().working; return w && w->kit.models == kit.models; }, 3000);
 		check(_rig.desk().documents().working && _rig.desk().documents().working->kit.models == kit.models, "the test kit plays (memory)");
@@ -3860,10 +3862,7 @@ namespace
 	// The working kit as the machine holds it (its memory, the test's own oracle).
 	std::optional<ed::MdKit> workingFromMemory(Rig& _rig)
 	{
-		Bytes region(ed::g_mdWorkingKitRegionSize);
-		for(size_t i = 0; i < region.size(); ++i)
-			region[i] = _rig.machine().read8(ed::g_mdWorkingKitRegionAddress + static_cast<uint32_t>(i));
-		return ed::mdWorkingKitFromMemory(region);
+		return ed::mdWorkingKitFromMemory(workingKitRegion(_rig.machine()));
 	}
 
 	// B-039: a track's machine changed on the Sound page stays, with the kit's other unsaved edits, after what a tester

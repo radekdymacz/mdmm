@@ -511,7 +511,7 @@ table.song tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--led)}
 .subbar .headline h2{width:290px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .subbar .fam{width:230px;flex:none;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .machbtn{flex:none}
-.machbtn .lcdtxt{width:8ch;text-align:center;flex:none}
+.machbtn .lcdtxt{min-width:8ch;text-align:center;flex:none}
 .machbtn .mname{width:180px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .subbar .headline .note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .machbtn{display:grid!important;grid-template-columns:auto 12px;grid-template-rows:auto auto;column-gap:10px;row-gap:2px;height:auto!important;padding:5px 10px 6px!important;width:190px;align-items:center}

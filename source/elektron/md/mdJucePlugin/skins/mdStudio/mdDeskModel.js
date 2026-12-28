@@ -88,7 +88,7 @@ function famOf(m, cat) { const f = famKey(m, cat); return f === "ROM" || f === "
 function codeOf(m, cat) { const c = cat.byName[m]; return c ? m.slice(c.family.length + 1) : m.split("-").slice(1).join("-"); }
 /* What the editor asks of a machine, derived once per catalogue (finding 16 of DESIGN-REVIEW-2026-10-02.md:
    a record, not a test of the name at each place that asks):
-     family  the catalogue's ("TRX" "EFM" "E12" "P-I" "GND" "INP" "MID" "CTR" "ROM" "RAM"); key: the picker's
+     family  the catalogue's ("TRX" "EFM" "E12" "P-I" "GND" "INP" "NFX" "MID" "CTR" "ROM" "RAM"); key: the picker's
              (P-I = PI, famKey); code: the name without its family ("BD", "05", "R1")
      sampler plays a sample slot (ROM-nn, RAM-Pn); player: a RAM-Pn; recorder: a RAM-Rn
      slot    the sample slot it plays or records: ["rom", 0-47] or ["ram", 0-3]; null for the rest
@@ -110,7 +110,7 @@ function machineFacts(m, cat) {
 }
 /* Full English names of the machines' codes (P6: moved from mdDeskApp.js so the model never calls
    up into the app; mdDeskModelTest.js then exercises this nameOf, not a stub). */
-const FULL = { BD: "Bass drum", B2: "Bass drum 2", SD: "Snare drum", XT: "Tom", MT: "Tom", CP: "Clap", RS: "Rim shot", CB: "Cow bell", CH: "Closed hihat", OH: "Open hihat", CY: "Cymbal", MA: "Maracas", CL: "Claves", XC: "Congas", HH: "Hihat", HT: "High tom", LT: "Low tom", RC: "Ride cymbal", CC: "Crash cymbal", BR: "Brushed snare", TA: "Tambourine", TR: "Triangle", SH: "Shaker", BC: "Bongo conga", ML: "Metallica", SIN: "Sinus", NS: "Noise", IM: "Impulse", EMPTY: "Empty", GA: "Input gate A", GB: "Input gate B", FA: "Filter follower A", FB: "Filter follower B", EA: "Input envelope A", EB: "Input envelope B", AL: "Control all", "8P": "Control 8 parameters", RE: "Control rhythm echo", GB2: "Control gate box", EQ: "Control master EQ", DX: "Control Dynamix" };
+const FULL = { "SN-PRO": "Sine, four partials", SW: "Saw", PU: "Pulse", S2: "Snare drum 2", CA: "Input A compressor", CB: "Input B compressor", EV: "Envelope + ring modulator", CO: "Compressor", UC: "Two comb filters", BD: "Bass drum", B2: "Bass drum 2", SD: "Snare drum", XT: "Tom", MT: "Tom", CP: "Clap", RS: "Rim shot", CB: "Cow bell", CH: "Closed hihat", OH: "Open hihat", CY: "Cymbal", MA: "Maracas", CL: "Claves", XC: "Congas", HH: "Hihat", HT: "High tom", LT: "Low tom", RC: "Ride cymbal", CC: "Crash cymbal", BR: "Brushed snare", TA: "Tambourine", TR: "Triangle", SH: "Shaker", BC: "Bongo conga", ML: "Metallica", SIN: "Sinus", NS: "Noise", IM: "Impulse", EMPTY: "Empty", GA: "Input gate A", GB: "Input gate B", FA: "Filter follower A", FB: "Filter follower B", EA: "Input envelope A", EB: "Input envelope B", AL: "Control all", "8P": "Control 8 parameters", RE: "Control rhythm echo", GB2: "Control gate box", EQ: "Control master EQ", DX: "Control Dynamix" };
 function nameOf(m, cat) {
 	const f = famKey(m, cat), c = codeOf(m, cat);
 	if (f === "MID") return "MIDI channel " + (+c);
@@ -274,11 +274,13 @@ function deriveView(docs, ui) {
 		v.swingAll = P.swing.editAll === 1;
 	}
 	const accAll = P ? stepSet(P.accent.steps) : new Set(), slideAll = P ? stepSet(P.slide.steps) : new Set(), swingAll = P ? stepSet(P.swing.steps) : new Set();
+	/* the OS the kit is for, by its format: X.14 has machines, LFO shapes and TONAL that OS 1.63 has not */
+	v.os = K && K.firmware && K.firmware.format && K.firmware.format.version >= 64 ? "X.14" : "1.63";
 	v.tracks = Array.from({ length: 16 }, (_, i) => {
 		const kt = K ? K.tracks[i] : null;
 		const m = kt ? kt.machine || "GND-EMPTY" : "GND-EMPTY";
 		const a = slots(m, cat);
-		const t = { name: nameOf(m, cat), m, model: kt ? kt.model : 0, fam: famOf(m, cat), syn: {}, fx: {}, rt: {}, level: kt ? kt.level : null,
+		const t = { name: nameOf(m, cat), m, tonal: !!(kt && kt.tonal && cat.byName[m] && cat.byName[m].tonal), model: kt ? kt.model : 0, fam: famOf(m, cat), syn: {}, fx: {}, rt: {}, level: kt ? kt.level : null,
 			mute: soloing ? !!(ui.userMutes && ui.userMutes.has(i)) : mutes.has(i), solo: soloing && ui.soloSet.has(i), out: G ? (G.routing[i] === "MAIN" ? "MAIN" : G.routing[i]) : "MAIN",
 			trigs: Array(64).fill(false), acc: new Set(), slide: new Set(), swing: new Set(), muteGroup: kt ? kt.muteGroup : null, trigGroup: kt ? kt.trigGroup : null };
 		if (kt) {

@@ -1,6 +1,7 @@
 #include "mdDeskDelivery.h"
 
 #include "elektronData/mdCommands.h"
+#include "elektronData/mdMachines.h"
 
 namespace mdDesk
 {
@@ -51,6 +52,7 @@ namespace mdDesk
 			{
 				auto e = edit(Kind::Machine, t, 0, 0);
 				e.model = _after.models[t];
+				e.value = ((_before.models[t] ^ _after.models[t]) & ed::g_mdTonalFlag) ? 1 : 0;
 				d.edits.push_back(e);
 			}
 			for(size_t i = 0; i < ed::MdKit::g_paramsPerTrack; ++i)
@@ -118,7 +120,8 @@ namespace mdDesk
 		case Kind::Level:
 			return {};
 		case Kind::Machine:
-			return ed::mdAssignMachine(_e.track, _e.model, ed::MdMachineInit::Synthesis);
+			return _e.value ? ed::mdAssignMachineX14(_e.track, _e.model)
+				: ed::mdAssignMachine(_e.track, _e.model, ed::MdMachineInit::Synthesis);
 		case Kind::Lfo:
 			return ed::mdSetLfo(_e.track, _e.index, _e.value);
 		case Kind::TrigGroup:

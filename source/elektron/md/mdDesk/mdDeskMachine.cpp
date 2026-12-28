@@ -385,6 +385,11 @@ namespace mdDesk
 		c.engine = m_profile.id;
 		c.label = m_profile.label;
 		c.about = m_profile.about;
+		if(m_profile.memory && m_memoryKit && m_memoryKit->isX14())
+		{
+			c.label = "EMU OS X.14";
+			c.about = "Engine: the Machinedrum with the custom OS X.14 runs inside the app. Choose HW MIDI to edit a real Machinedrum instead.";
+		}
 		const bool keys = panelKeys();
 		const bool telemetry = m_telemetry.valid;
 		static const std::string noKeys = "It needs the machine's panel keys; this engine has none.";
@@ -1221,7 +1226,7 @@ namespace mdDesk
 		if(!document)
 			document = heldKit(_view);
 		const auto model = document ? document->models[t] : 0u;
-		const auto machine = ed::mdMachineName(model);
+		const auto machine = ed::mdMachineName(model, document ? ed::mdKitOs(*document) : ed::MdOs::Os163);
 		const auto kind = document ? keys::kindOf(model) : keys::Kind::Trig;
 		if(kind == keys::Kind::None)
 			return refuse(keys::notPlayed(machine));
@@ -1953,7 +1958,7 @@ namespace mdDesk
 		if(kit && _view)
 			if(const auto it = _view->kits.find(*kit); it != _view->kits.end())
 				stored = &it->second;
-		if(stored)
+		if(stored && !image->isX14())
 		{
 			image->version = stored->version;
 			image->revision = stored->revision;

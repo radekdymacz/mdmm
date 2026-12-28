@@ -30,6 +30,11 @@ namespace elektronData
 	constexpr uint32_t g_mdWorkingKitRegionAddress = 0x700008;
 	constexpr size_t g_mdWorkingKitRegionSize = 2 + g_mdWorkingKitSize;
 
+	// X.14 keeps the tracks' TONAL outside the kit it plays: one 16-bit word, bit t is track t (measured, 2026-12-28).
+	// Its region is OS 1.63's and those two bytes, and that length says the kit is X.14's.
+	constexpr uint32_t g_mdTonalMaskAddress = 0x7725ba;
+	constexpr size_t g_mdTonalMaskSize = 2;
+
 	// The image the firmware would hold for _kit (test oracle and the inverse).
 	std::vector<uint8_t> mdWorkingKitImage(const MdKit& _kit);
 

@@ -36,6 +36,11 @@ namespace md
 
 	constexpr uint64_t g_mdBootLoaderFingerprint = 0x17b4e9af660cd177ull;	// of OS 1.63, and what X.14 itself installs
 
+	// X.14 keeps the tracks' TONAL of the 64 stored kits, the kit that plays and its undo copy here in the patch RAM: a
+	// big-endian word each, bit t is track t. OS 1.63 does not use them for a kit: its kits have no TONAL.
+	constexpr uint32_t g_x14TonalMasks = 0x7253a;
+	constexpr uint32_t g_x14TonalMasksEnd = g_x14TonalMasks + 2 * (64 + 2);
+
 	// A custom OS: the bytes its update file holds, which sit in the flash from g_osFlashBegin
 	struct CustomOs
 	{

@@ -166,27 +166,37 @@ namespace mdDesk
 	Value MdModel::catalogue()
 	{
 		Value machines = Value::array();
-		for(uint32_t model = 0; model < 256; ++model)
+		const auto add = [&](const uint32_t _model, const std::string& _name, const ed::MdOs _os, const char* _only)
 		{
-			const auto name = ed::mdMachineName(model);
-			if(name.empty())
-				continue;
 			Value m = Value::object();
-			m.set("model", static_cast<int>(model));
-			m.set("machine", name);
-			m.set("family", ed::mdMachineFamily(model));
+			m.set("model", static_cast<int>(_model));
+			m.set("machine", _name);
+			m.set("family", ed::mdMachineFamily(_model, _os));
 			Value params = Value::array();
-			for(const auto* p : ed::mdMachineParamNames(model))
+			for(const auto* p : ed::mdMachineParamNames(_model, _os))
 				params.push(p && *p ? Value(p) : Value());
 			m.set("params", std::move(params));
 			// MD-033: the LCD's clips, i: parameters i and i + 1 depend on each other
 			Value clips = Value::array();
-			const auto bits = ed::mdMachineClips(model);
+			const auto bits = ed::mdMachineClips(_model, _os);
 			for(int i = 0; i < 23; ++i)
 				if(bits & (1u << i))
 					clips.push(i);
 			m.set("clips", std::move(clips));
+			if(_only)
+				m.set("os", _only);
+			if(ed::mdMachineHasTonal(_model))
+				m.set("tonal", true);
 			machines.push(std::move(m));
+		};
+		for(uint32_t model = 0; model < 256; ++model)
+		{
+			const auto name = ed::mdMachineName(model);
+			const auto nameX14 = ed::mdMachineName(model, ed::MdOs::X14);
+			if(!name.empty())
+				add(model, name, ed::MdOs::Os163, name == nameX14 ? nullptr : "1.63");
+			if(nameX14 != name)
+				add(model, nameX14, ed::MdOs::X14, "X.14");
 		}
 		const auto names = [](const auto& _list)
 		{
@@ -318,7 +328,8 @@ namespace mdDesk
 			{"params", Owner::Core, Gate::Input, W, {k, {"values", ArgType::Array}}, "many kit parameters at once: values [[t, i 0-23, v 0-127]...] (sound mutation)"},
 			{"level", Owner::Core, Gate::Input, W, {k, t, v127}, ""},
 			{"machine", Owner::Core, Gate::Input, W, {k, t, {"model", ArgType::Integer, 0, 255}, {"keepFx", ArgType::Bool, 0, 0, true}}, ""},
-			{"lfo", Owner::Core, Gate::Input, W, {k, t, {"field", ArgType::Text, 0, 0, false, list(ed::g_mdLfoFields)}, {"v", ArgType::Integer, 0, 23}}, "an LFO setting"},
+			{"tonal", Owner::Core, Gate::Input, W, {k, t, {"on", ArgType::Bool}}, "X.14: the track's PTCH in quarter tones (EDIT KIT's TONAL)"},
+			{"lfo", Owner::Core, Gate::Input, W, {k, t, {"field", ArgType::Text, 0, 0, false, list(ed::g_mdLfoFields)}, {"v", ArgType::Integer, 0, 23}}, "an LFO setting (shapes 6 to 10: X.14)"},
 			{"group", Owner::Core, Gate::Input, W, {k, t, {"kind", ArgType::Text, 0, 0, false, {"mute", "trig"}}, {"target", ArgType::IntegerOrNull, 0, 15, true}}, "a mute or trig group"},
 			{"masterFx", Owner::Core, Gate::Input, W, {k, {"fx", ArgType::Text, 0, 0, false, list(ed::g_mdMasterFx)}, {"i", ArgType::Integer, 0, 7}, v127}, ""},
 			{"kitName", Owner::Core, Gate::Input, W, {k, {"name", ArgType::Text}}, "the kit that plays, live (0x55)"},

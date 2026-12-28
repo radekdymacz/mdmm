@@ -21,7 +21,7 @@ namespace mdDesk
 		{
 			Param,		// kit track parameter 0-23 (CC)
 			Level,		// kit track level (CC)
-			Machine,	// assign machine: model, re-initialises the synthesis page
+			Machine,	// assign machine: model, re-initialises the synthesis page; value 1: X.14's TONAL changes too
 			Lfo,		// LFO block field 0-4
 			TrigGroup,
 			MuteGroup,

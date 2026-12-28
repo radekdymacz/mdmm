@@ -47,6 +47,8 @@ namespace elektronData
 
 	// _model as stored in a kit (UW machines carry g_mdUwFlag, see mdMachines.h).
 	std::vector<uint8_t> mdAssignMachine(uint8_t _track, uint32_t _model, MdMachineInit _init);
+	// X.14 only: the machine and its TONAL (g_mdTonalFlag in _model). The message above leaves TONAL as it is.
+	std::vector<uint8_t> mdAssignMachineX14(uint8_t _track, uint32_t _model);
 	// _fx in MdKit::MasterFx order: 0 gate box, 1 rhythm echo, 2 EQ, 3 dynamix.
 	std::vector<uint8_t> mdSetMasterFx(size_t _fx, uint8_t _param, uint8_t _value);
 	// _param: 0 track, 1 parameter, 2 shape 1, 3 shape 2, 4 update mode (the kit's
