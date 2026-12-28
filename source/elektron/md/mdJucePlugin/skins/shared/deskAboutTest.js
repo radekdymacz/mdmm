@@ -27,6 +27,15 @@ check(label.children.length === 1 && label.children[0].textContent === "v" + wan
 About.paint();
 check(label.children.length === 1, "painted again: still once");
 
+/* a test build: its name in the version's place, the version still known */
+const edition = process.argv[3] || "1.0 RC9";
+for (const coded of [encodeURIComponent(edition), edition.replace(/ /g, "+")]) {
+	delete require.cache[require.resolve("./deskAbout.js")];
+	global.location = { search: "?version=" + want + "&edition=" + coded + "&keyprobe=1" };
+	const test = require("./deskAbout.js");
+	check(test.label === edition && test.version === want, `a test build shows its name, ${edition} (got ${test.label})`);
+}
+
 /* a page opened without it (the mockups): nothing */
 delete require.cache[require.resolve("./deskAbout.js")];
 global.location = { search: "" };

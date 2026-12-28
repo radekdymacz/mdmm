@@ -428,6 +428,8 @@ namespace mdJucePlugin
 			url = url.withParameter(pageBridge::g_fileRecvQuery, "file");
 		// 0.3.4: the page shows which version it is (skins/shared/deskAbout.js)
 		url = url.withParameter("version", mdmm::editorVersion());
+		if(*mdmm::editorEdition())
+			url = url.withParameter("edition", mdmm::editorEdition());
 		// The start tests' key probe (skins/shared/deskKeys.js): the page shows which keys reached it, for the
 		// accessibility API to read. Any build, so the shipped one is what the start tests press keys into.
 		if(juce::SystemStats::getEnvironmentVariable("GEARMULATOR_MDMM_KEYPROBE", {}) == "1")

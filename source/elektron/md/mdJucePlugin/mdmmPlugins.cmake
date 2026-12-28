@@ -8,6 +8,9 @@
 # The Machinedrum and Monomachine Editors have their own release version, apart from
 # Gearmulator's (the bundles, the AU version, the installers and the site use it).
 set(MDMM_EDITOR_VERSION 0.9.1)
+# What a test build is called, shown beside the version ("" in a release); the ids, the bundles and the update check
+# keep to the version.
+set(MDMM_EDITOR_EDITION "1.0 RC2")
 string(REPLACE "." ";" _mdmmVersionParts "${MDMM_EDITOR_VERSION}")
 list(GET _mdmmVersionParts 0 _mdmmVersionMajor)
 list(GET _mdmmVersionParts 1 _mdmmVersionMinor)
@@ -753,7 +756,7 @@ function(mdmm_plugin_targets)
 		add_test(NAME deskSoundLayoutPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskSoundLayoutTest.js)
 		set_tests_properties(deskSoundLayoutPageTest PROPERTIES LABELS "UnitTest;Page" TIMEOUT 60)
 		# the version both pages show is the one this build compiles in (MDMM_EDITOR_VERSION)
-		add_test(NAME deskAboutPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskAboutTest.js ${MDMM_EDITOR_VERSION})
+		add_test(NAME deskAboutPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskAboutTest.js ${MDMM_EDITOR_VERSION} "${MDMM_EDITOR_EDITION}")
 		set_tests_properties(deskAboutPageTest PROPERTIES LABELS "UnitTest;Page" TIMEOUT 60)
 		# the preview's scenarios (doc/modern-ux/scenarios) against the data contract: no ROM, no browser
 		add_test(NAME mdmmScenariosPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_SOURCE_DIR}/scripts/mdmm-scenario.mjs --check)

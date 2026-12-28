@@ -7,4 +7,9 @@ namespace mdmm
 	{
 		return "@MDMM_EDITOR_VERSION@";
 	}
+
+	const char* editorEdition()
+	{
+		return "@MDMM_EDITOR_EDITION@";
+	}
 }

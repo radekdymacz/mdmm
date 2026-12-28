@@ -3,13 +3,15 @@
    (mdWebPageHost.cpp); the page shows it as a small "v0.3.4" beside the Setup group's label and in the keyboard
    view's head (deskKeyView.js). A page opened without it (the mockups, a browser) shows nothing.
      About.version   "0.3.4", or "" when the page was not told
-     About.label     "v0.3.4", or ""
+     About.label     "v0.3.4", or a test build's name, or ""
      About.paint()   puts the label beside the Setup group's label (again: does nothing) */
 const About = (() => {
 	const search = typeof location !== "undefined" ? location.search || "" : "";
 	const m = /[?&]version=([0-9A-Za-z.+-]+)/.exec(search);
 	const version = m ? decodeURIComponent(m[1]) : "";
-	const label = version ? "v" + version : "";
+	/* a test build's name ("1.0 RC2", MDMM_EDITOR_EDITION) stands in the version's place */
+	const e = /[?&]edition=([^&]+)/.exec(search);
+	const label = e ? decodeURIComponent(e[1].replace(/\+/g, " ")) : version ? "v" + version : "";
 	function paint(root) {
 		const doc = root || (typeof document !== "undefined" ? document : null);
 		if (!label || !doc) return;
