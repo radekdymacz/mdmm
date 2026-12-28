@@ -275,12 +275,20 @@ namespace md
 		if(m_sampleCopy.active())
 		{
 			// a few chunks a block, then hand the copy over (the reader builds the list from it)
-			if(!m_sampleCopy.copyNext(hardware) || !m_sampleExchange->tryPublish(m_sampleBuffer))
+			if(!m_sampleCopy.copyNext(hardware))
+				return;
+			// What was copied, not what the look before saw: the tables are read many blocks later, and a RAM-R that
+			// loops has started the next take by then. Published as the take before, that short one stayed for good
+			// (B-208). (0: the look could not read the flash, nothing to compare a copy of it with.)
+			const auto copied = m_sampleBuffer->memory();
+			const auto signature = s.copying ? elektronData::mdSampleSignature(copied) : 0;
+			const auto flashSignature = s.copying ? elektronData::mdSampleFlashSignature(copied) : s.copyingFlash;
+			if(!m_sampleExchange->tryPublish(m_sampleBuffer))
 				return;
 			m_sampleCopy.reset();
 			s.published = true;
-			s.publishedSignature = s.copying;
-			s.publishedFlash = s.copyingFlash;
+			s.publishedSignature = signature;
+			s.publishedFlash = flashSignature;
 			return;
 		}
 		// Look at the memory about 10 times a second (64-frame blocks); copy it once it is the same twice

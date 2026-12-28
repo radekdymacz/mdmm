@@ -11,6 +11,7 @@
 
 #include "synthLib/device.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <cstdlib>
@@ -146,6 +147,44 @@ int main()
 			bank = exchange->read(again);
 		}
 		require(allocations == 0 && *bank == live, "the refreshed list differs or allocated");
+
+		// B-208: RAM 1 is long, short while the copy runs (a RAM-R that loops starts its next take), then long again as
+		// before. Wherever in the copy that falls, the list ends with the long one.
+		auto& dsp = hw.getDspProducer().dsp().memory();
+		const auto lengthAt = elektronData::g_mdDspSampleTable + 4 * elektronData::g_mdDspRamEntry + 1;
+		constexpr uint32_t longTake = 10801, shortTake = 1276;
+		uint32_t shortLists = 0;
+		uint64_t handOver = ~uint64_t(0);	// the fewest allocations of a block that hands a list over (the idle machine makes one now and then)
+		dsp.set(dsp56k::MemArea_X, lengthAt, longTake);
+		for(int wait = 0; wait < 128; wait += 8)
+		{
+			for(int i = 0; i < 400; ++i)
+				rig.block();
+			bank = exchange->read(again);
+			require(bank->ram[0].length == longTake, "RAM 1's take is not in the list");
+			device->refreshSampleBank();
+			for(int i = 0; i < wait; ++i)
+				rig.block();
+			dsp.set(dsp56k::MemArea_X, lengthAt, shortTake);
+			for(int i = 0; i < 40; ++i)
+				rig.block();
+			dsp.set(dsp56k::MemArea_X, lengthAt, longTake);
+			for(int i = 0; i < 400; ++i)
+			{
+				const auto made = rig.block();
+				const auto before = again;
+				bank = exchange->read(again);
+				if(again == before)
+					continue;
+				handOver = std::min(handOver, made);
+				shortLists += bank->ram[0].length == shortTake;
+			}
+			require(bank->ram[0].length == longTake, "a take that changed during the copy stayed in the list: "
+				+ std::to_string(bank->ram[0].length) + " samples, the machine holds " + std::to_string(longTake));
+		}
+		std::cout << "a take that changed during the copy: " << shortLists << " short lists, each replaced\n";
+		require(shortLists > 0, "no copy met the short take");
+		require(handOver == 0, "the audio thread allocated to hand a list over");
 
 		// the device goes, a reader still holding the exchange is fine
 		device.reset();

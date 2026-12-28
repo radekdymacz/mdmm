@@ -30,10 +30,12 @@ where it came from, the setup, what happens, what should happen, status.*
 - **`md-mix-heads-trigs`** step 7 (nightly 41761322366, main): the muted track's square flashed once at step 0 (B-171's signature).
 - **Status:** none of these touches a file changed in 0.9.0 since the last green MD run; each is open as a flake. If one fails again, it gets its own entry with the trace.
 
-## B-208 · Machinedrum: the RAM to ROM journey copied a take read mid-way again (flake, logged; B-204's RAM to ROM thread)
+## B-208 · Machinedrum: the RAM to ROM journey copied a take read mid-way again (fixed for 1.0; B-204's RAM to ROM thread)
 
 - **From:** full CI run 41838310348 (`release/0.9.0`, b12f2d212), MD firmware E2E, `md-sampler-ram-rom` step 6 "the RAM take is still there": "RAM 1 {"empty":false,"length":11259}"; the Keep toast said "Sent to ROM-01: RAM1, 0.18 s at 11267 Hz". So step 3 saw a short take (0.18 s) hold still for 3 s after STOP, the copy sent that, and the bank showed the whole take (11259 samples, 1.00 s) only later. The same signature as B-204's RAM to ROM runs; its source fix (a RAM-entry change copied without waiting for the flash) did not hold this once.
-- **Status:** a flake, seen once on `release/0.9.0`; it passed in the full runs after it (41895129624, 41916302331, 41937709263, 41967458126). Not a 0.9.0 blocker. If it comes back, measure when the bank's RAM length changes against the take's end (the device's `scanSamples` log) before touching the journey.
+- **Cause (found 2026-12-29 with a log of the scan; the journey failed 2 of 12 runs on 1.0's first candidate, 6 of 12 on the second):** `scanSamples` saw a whole take (10801 samples) and started the copy; the DSP's table is read some 30 blocks later, and the looping RAM-R had started its next take by then (1276). The short copy was published under the signature of the whole take. After STOP the machine held the whole take again: the signature was the one published, so the short list stayed for good, and Keep as ROM sent it.
+- **Fix:** the copy is published under its own signature. Test: `mdSampleScanFirmwareTest` changes RAM 1's length during the copy and back, at 16 points of it.
+- **Before (the 0.9.0 note):** a flake, seen once on `release/0.9.0`; it passed in the full runs after it (41895129624, 41916302331, 41937709263, 41967458126). Not a 0.9.0 blocker. If it comes back, measure when the bank's RAM length changes against the take's end (the device's `scanSamples` log) before touching the journey.
 
 ## B-207 · Both: the OS Cmd+C / Cmd+V journey passed its copy step before the key arrived (fixed in the journey, closed)
 
