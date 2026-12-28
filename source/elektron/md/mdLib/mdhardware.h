@@ -118,6 +118,13 @@ namespace md
 		{
 			return m_schedHostAudioOverflow.load(std::memory_order_relaxed);
 		}
+		// Host output frames left silent because the codec delivered theirs too late, counted while the output
+		// cushion is on (GEARMULATOR_MDMM_OUTPUT_CUSHION=1). As a lost frame above, each is a click.
+		uint64_t hostAudioUnderflowCount() const
+		{
+			return m_schedHostAudioUnderflow.load(std::memory_order_relaxed);
+		}
+		bool outputCushion() const { return m_outputCushion; }
 		uint64_t hostAudioInputUnderflowCount() const
 		{
 			return hostAudioInputUnderflowCount(0) + hostAudioInputUnderflowCount(1);
@@ -527,6 +534,9 @@ namespace md
 		// drains the queue every callback so stale audio cannot accumulate between blocks.
 		RealtimeHostAudioQueue m_schedHostAudio;
 		std::atomic<uint64_t> m_schedHostAudioOverflow{0};
+		std::atomic<uint64_t> m_schedHostAudioUnderflow{0};
+		const bool m_outputCushion = outputCushionFromEnvironment();
+		HostAudioOutputStream m_schedHostAudioStream;	// whether the codec stream plays, with the cushion on
 		bool     m_schedHostAudioActive = false;	// retain drained frames for a host callback
 		std::atomic<bool> m_schedStalled{false};	// advance()'s watchdog fired (schedulerStalled)
 		// Cycle-bounded DSP background slices (GEARMULATOR_MDMM_BOUNDED_JIT=0: the

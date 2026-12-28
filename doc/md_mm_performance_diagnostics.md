@@ -85,6 +85,10 @@ affected. It acts only while the speed-ups are on.
   is L3 on; applies at once, kept in the plug-in's settings (key `exactEssiTiming`) and across project loads.
 - **`GEARMULATOR_MDMM_EXACT_ESSI=1`** starts every new session with L3 on.
 
+**The output cushion** (experimental, off by default) is for hosts with blocks of a few samples: `GEARMULATOR_MDMM_OUTPUT_CUSHION=1`
+holds 8 codec frames back so that a late one is still in time, instead of a silent sample and a dropped one. It delays the
+output by 8 frames of 44.1 kHz (0.18 ms), which the plug-in reports to the host as latency.
+
 **One switch per speed-up.** To find out which speed-up a difference comes from, each one can be turned off alone
 while the others stay on. Every one is bit-exact on its own, so any mix of them gives the same audio, RAM and MIDI as
 all on (checked against the goldens with each one off alone); only the host CPU differs. With the speed-ups switch

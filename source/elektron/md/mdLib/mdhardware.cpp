@@ -1335,12 +1335,21 @@ namespace md
 			return;
 
 		m_schedHostAudioActive = true;
-		const auto trimmed = renderHostAudio(m_schedHostAudio, m_audioOutputs, _frames,
-			[this](const uint32_t _chunk)
-			{
-				queueHostAudioInput(_chunk);
-				advance(_chunk);
-			});
+		const auto advanceChunk = [this](const uint32_t _chunk)
+		{
+			queueHostAudioInput(_chunk);
+			advance(_chunk);
+		};
+		size_t trimmed;
+		if(m_outputCushion)
+		{
+			const auto result = renderHostAudio(m_schedHostAudio, m_audioOutputs, _frames, m_schedHostAudioStream, advanceChunk);
+			trimmed = result.trimmed;
+			if(result.missing)
+				m_schedHostAudioUnderflow.fetch_add(result.missing, std::memory_order_relaxed);
+		}
+		else
+			trimmed = renderHostAudio(m_schedHostAudio, m_audioOutputs, _frames, advanceChunk);
 		m_schedHostAudioActive = false;
 
 		// Preserve a small surplus to maintain codec continuity, but never allow
@@ -1431,6 +1440,14 @@ namespace md
 				});
 				if(dropped)
 					m_schedHostAudioOverflow.fetch_add(1, std::memory_order_relaxed);
+			}
+			else if(m_outputCushion && (m_schedHostAudioStream.state != HostAudioOutputStream::State::Stopped
+				|| !m_schedHostAudio.empty()))
+			{
+				// The machine runs without a host block to fill (advance() on its own): this frame is lost, and
+				// what is still queued is older than the gap. The next host block starts the stream again.
+				m_schedHostAudio.clear();
+				m_schedHostAudioStream = {};
 			}
 		}
 	}

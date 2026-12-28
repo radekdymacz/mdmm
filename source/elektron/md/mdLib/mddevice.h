@@ -146,9 +146,14 @@ namespace md
 		uint32_t getChannelCountOut() override;
 		// The synchronous scheduler needs no extra host-block MIDI reserve.
 		uint32_t getDefaultLatencyBlocks() const override { return 0; }
+		// The output queue's cushion, when it is on, delays everything the host hears (mdhostaudioqueue.h)
+		uint32_t getInternalLatencyMidiToOutput() const override
+		{
+			return m_outputCushion ? g_hostAudioOutputCushionFrames : 0;
+		}
 		uint32_t getInternalLatencyInputToOutput() const override
 		{
-			return g_hostAudioInputSafetyFrames;
+			return g_hostAudioInputSafetyFrames + getInternalLatencyMidiToOutput();
 		}
 		bool setDspClockPercent(uint32_t _percent) override;
 		uint32_t getDspClockPercent() const override;
@@ -320,6 +325,7 @@ namespace md
 		bool m_speedUps = true;
 		uint32_t m_speedUpLeversOff = 0;
 		bool m_exactEssiTiming = false;
+		const bool m_outputCushion = outputCushionFromEnvironment();	// as every Hardware of this session has it
 		std::string m_mdFlashCacheFilename;
 		uint64_t m_hardwareEpoch = 0;
 		const uint64_t m_sysexDeviceId;
