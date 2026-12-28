@@ -94,6 +94,10 @@ their serial link word by word. Less host CPU; the audio is not bit-identical to
 `GEARMULATOR_MDMM_BLOCK_LINK=0` keeps the serial path, and so does `GEARMULATOR_MDMM_SPEEDUPS=0`.
 `mdBlockLinkFirmwareTest` compares both paths with the ROM.
 
+**The timed block sync** (Monomachine, off by default): `GEARMULATOR_MDMM_TIMED_SYNC=1` delivers DSP1's block-sync
+edge to DSP2 at the time DSP1 wrote it (joelanders' PR #98: notes on tracks 4 to 6 that occasionally never start). It
+moves the machine's timing, so the goldens do not apply with it on.
+
 **One switch per speed-up.** To find out which speed-up a difference comes from, each one can be turned off alone
 while the others stay on. Every one is bit-exact on its own, so any mix of them gives the same audio, RAM and MIDI as
 all on (checked against the goldens with each one off alone); only the host CPU differs. With the speed-ups switch

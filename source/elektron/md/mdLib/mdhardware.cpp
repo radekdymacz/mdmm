@@ -616,8 +616,37 @@ namespace md
 						m_mmLinkStrobeEpoch.fetch_add(1, std::memory_order_acq_rel);
 					}
 				}
+				if(m_mmTimedSync)
+				{
+					m_mmSyncEdges.emplace_back(mmProducerCycleAtMixerNow(), level);
+					return;
+				}
 				m_dspProducer.getPeriph().getPortC().hostWrite(level);
 			});
+
+			// The Monomachine's DSP2 paces each block on this edge (it polls PDRC until the level changes), and the
+			// controller's frame commands follow DSP2's host replies. Applied at once, the edge reaches DSP2 up to about
+			// 2.8k cycles early or late, depending on how the scheduler interleaves the DSPs, so that a voice frame can
+			// land inside DSP1's trigger-read window and a note on tracks 4 to 6 never starts. With this on, DSP2 sees
+			// each edge once its own clock reaches the edge's time. Off by default: it moves the machine's timing.
+			const char* const timedSync = std::getenv("GEARMULATOR_MDMM_TIMED_SYNC");
+			m_mmTimedSync = isMonomachine() && timedSync && std::strcmp(timedSync, "1") == 0;
+			if(m_mmTimedSync)
+			{
+				m_dspProducer.getPeriph().getPortC().setHostInputSource([this]() -> dsp56k::TWord
+				{
+					auto& dsp = m_dspProducer.dsp();
+					const auto now = dsp.getCycles();
+					size_t n = 0;
+					while(n < m_mmSyncEdges.size() && m_mmSyncEdges[n].first <= now)
+						m_mmSyncLevel = m_mmSyncEdges[n++].second;
+					if(n)
+						m_mmSyncEdges.erase(m_mmSyncEdges.begin(), m_mmSyncEdges.begin() + static_cast<ptrdiff_t>(n));
+					// the poll loop fast-forward must not skip past the next edge
+					dsp.setPollValidUntilCycle(m_mmSyncEdges.empty() ? ~uint64_t(0) : m_mmSyncEdges.front().first);
+					return m_mmSyncLevel;
+				});
+			}
 		}
 		blockLinkInstall();
 
@@ -1421,6 +1450,17 @@ namespace md
 
 	}
 
+
+	uint64_t Hardware::mmProducerCycleAtMixerNow()
+	{
+		// DSP1's current machine time on DSP2's cycle counter (the mapping schedCatchUpDspToDsp uses).
+		if(!m_schedDspOriginLatched[0] || !m_schedDspOriginLatched[1])
+			return m_dspProducer.dsp().getCycles();
+		const double deltaFrames = schedDspFramePos(0) - m_schedDspOriginFrame[1];
+		if(deltaFrames <= 0.0)
+			return m_dspProducer.dsp().getCycles();
+		return m_schedDspOriginCycles[1] + static_cast<uint64_t>(deltaFrames * static_cast<double>(g_dsp1CyclesPerEsaiFrame));
+	}
 
 	double Hardware::schedDspFramePos(const uint32_t _dspIndex)
 	{
