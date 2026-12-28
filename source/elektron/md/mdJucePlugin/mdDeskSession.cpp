@@ -334,6 +334,15 @@ namespace mdJucePlugin
 		}
 	}
 
+	namespace
+	{
+		void machineWillBeReplaced(AudioPluginAudioProcessor& _processor)
+		{
+			if(auto* c = _processor.hasController() ? dynamic_cast<Controller*>(&_processor.getController()) : nullptr)
+				c->machineWillBeReplaced();
+		}
+	}
+
 	// The machine restarts on the image the instance was told to run, and the project goes with it (a state in hand). To
 	// another firmware: the project it had when this instance last left that firmware, else this one if it can read it
 	// (X.14 reads OS 1.63's, not the other way round), else its own memory. _note: what the person should know of it.
@@ -366,6 +375,8 @@ namespace mdJucePlugin
 		}
 		if(startOver)
 			m_processor.machineMemoryStartsOver();
+		if(m_processor.machineFacts().withoutRom())
+			machineWillBeReplaced(m_processor);
 		if(!processor.rebootDevice())
 			return false;
 		if(project.getSize() > 0)
@@ -524,6 +535,7 @@ namespace mdJucePlugin
 		// project stays with the app meanwhile (DeskHost::holdState): the next ROM gets it back.
 		juce::MemoryBlock project;
 		m_processor.getStateInformation(project);
+		machineWillBeReplaced(m_processor);
 		if(!pluginProcessorOf(m_processor).rebootDevice())
 		{
 			reply(_message, false, r.text + " The machine did not stop: close and reopen the plug-in.");

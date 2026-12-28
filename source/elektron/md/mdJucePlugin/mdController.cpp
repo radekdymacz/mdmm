@@ -109,6 +109,28 @@ namespace mdJucePlugin
 		requestAutomationState(true);
 	}
 
+	void Controller::machineWillBeReplaced()
+	{
+		const std::lock_guard synchronizationLock(m_synchronizationLock);
+		// not ready: nothing queued is delivered, and the timer asks the next machine for its Global and Kit
+		m_automationReady.store(false, std::memory_order_release);
+		m_synchronizationEpoch.fetch_add(1, std::memory_order_acq_rel);
+		m_haveGlobal.store(false, std::memory_order_release);
+		m_haveKit.store(false, std::memory_order_release);
+		m_currentGlobal.store(0xff, std::memory_order_release);
+		m_currentKit.store(0xff, std::memory_order_release);
+		m_forceApplyRequestedKitDump.store(true, std::memory_order_release);
+		m_globalSynchronization.reset();
+		m_kitSynchronization.reset();
+		m_kitDumpRequestRevision.store(0, std::memory_order_release);
+		// a queued hint whose publication is clean is skipped (deliverAutomationPublication)
+		for(auto& slot : m_automationSlots)
+		{
+			slot.publication.fetch_and(~PublicationDirty, std::memory_order_acq_rel);
+			slot.scanPublication.store(0, std::memory_order_release);
+		}
+	}
+
 	std::vector<uint8_t> Controller::createAutomationSnapshot() const
 	{
 		const auto epoch = m_synchronizationEpoch.load(std::memory_order_acquire);

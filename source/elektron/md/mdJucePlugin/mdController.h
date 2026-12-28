@@ -25,6 +25,9 @@ namespace mdJucePlugin
 		baseLib::Event<pluginLib::SysEx> evDeviceSysex;
 
 		void onStateLoaded() override;
+		// Another kind of machine comes (our own engine for a ROM machine, or back): what this one still had to be sent
+		// is not for the next one, whose own kit is read once it runs. On the message thread, before the swap.
+		void machineWillBeReplaced();
 
 		// B-195: a waveform's dump (0x5D) may be on its way back from the Monomachine for _ms (the editor sent a 0x5E):
 		// the status polls wait meanwhile, as the desk's do. A Monomachine that makes a status reply while it sends
