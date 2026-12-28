@@ -1,0 +1,1531 @@
+#include "nativeMonomachine.h"
+
+#include "elektronData/factoryGlobals.h"
+#include "elektronData/mmCommands.h"
+#include "elektronData/mmDump.h"
+#include "elektronData/mmMachines.h"
+#include "mdLib/mdautomation.h"
+
+#include "fnaSession.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace mdNative
+{
+	namespace ed = elektronData;
+
+	namespace
+	{
+		// The engine works about 20 dB below the machine's outputs. Set so that GND-SIN (VOL 60, LEV 48, velocity 100) has
+		// the level measured on the OS (doc/modern-ux/PROBES-manual-gaps.md, P10).
+		constexpr float g_outputGain = 9.7f;
+		constexpr size_t g_block = 64;
+		constexpr size_t g_engineTracks = 16;	// the engine's smallest; the others stay empty and rest
+		constexpr size_t g_pages = 7, g_lfoPage = 4;
+		constexpr uint8_t g_levelPage = 7, g_mutePage = 8;
+		constexpr uint8_t g_nrpnMidi = 0x38, g_nrpnMultiEnv = 0x40;	// 8 MIDI page values, 6 of the multi envelope
+		constexpr std::array<uint8_t, 4> g_stateId{'N', 'M', 'M', '1'};
+		// the MIDI page
+		constexpr uint8_t g_midiLen = 0, g_midiVel = 1, g_midiBend = 2, g_midiProgram = 3, g_midiCc = 4;
+		constexpr uint8_t g_midiHold = 127;		// LEN: until a NOTE OFF
+		constexpr double g_midiLenStep = 6;		// LEN of one step
+
+		// How many values the enumerations of an LFO page have (PAGE DEST TRIG WAVE MULT); 0: a plain value.
+		constexpr std::array<int, 8> g_lfoEnums{9, 8, 5, 11, 7, 0, 0, 0};
+
+		uint8_t lfoValue(const size_t _field, const uint8_t _raw)
+		{
+			return g_lfoEnums[_field] ? static_cast<uint8_t>(ed::mmEnumIndex(_raw & 127, g_lfoEnums[_field])) : _raw;
+		}
+
+		fna::LockParameter lockOf(const size_t _page, const size_t _param)
+		{
+			using L = fna::LockParameter;
+			constexpr std::array<L, 8> synthesis{L::MdGndPitch, L::MdGndDecay, L::MdGndRamp, L::MdGndRampDecay, L::MdMachineSlot4,
+				L::MdMachineSlot5, L::MdMachineSlot6, L::MdMachineSlot7};
+			return _page ? static_cast<L>(static_cast<unsigned>(L::MmPageLockFirst) + (_page - 1) * 8 + _param) : synthesis[_param];
+		}
+
+		void put32(std::vector<uint8_t>& _out, const uint32_t _v)
+		{
+			for(int i = 0; i < 4; ++i)
+				_out.push_back(static_cast<uint8_t>(_v >> (8 * i)));
+		}
+
+		uint32_t get32(const uint8_t* _d)
+		{
+			return _d[0] | (uint32_t{_d[1]} << 8) | (uint32_t{_d[2]} << 16) | (uint32_t{_d[3]} << 24);
+		}
+
+		void chunk(std::vector<uint8_t>& _out, const char _kind, const std::vector<uint8_t>& _data)
+		{
+			_out.push_back(static_cast<uint8_t>(_kind));
+			put32(_out, static_cast<uint32_t>(_data.size()));
+			_out.insert(_out.end(), _data.begin(), _data.end());
+		}
+
+		ed::MmSong emptySong(const uint8_t _slot)
+		{
+			ed::MmSong s;
+			s.position = _slot;
+			auto& row = s.rows[0].bytes;
+			row[ed::mmSongRow::g_pattern] = ed::MmSong::g_end;
+			row[ed::mmSongRow::g_tempo] = row[ed::mmSongRow::g_tempo + 1] = 0xff;
+			return s;
+		}
+	}
+
+	uint8_t monomachineType(const uint8_t _machine)
+	{
+		using T = fna::MachineType;
+		const auto type = [&]
+		{
+			switch(_machine)
+			{
+			case 1: return T::MdMmGndSinCandidate;
+			case 2: return T::MdMmGndNoisCandidate;
+			case 3: return T::MdMmSidCandidate;
+			case 4: return T::MdMmSwaveSawCandidate;
+			case 5: return T::MdMmSwavePulsCandidate;
+			case 6: return T::MdMmDproWaveCandidate;
+			case 7: return T::MdMmDproBboxCandidate;
+			case 8: return T::MdMmFmStatCandidate;
+			case 9: return T::MdMmFmParCandidate;
+			case 10: return T::MdMmFmDynCandidate;
+			case 11: return T::MdMmVo6Candidate;
+			case 12: return T::MdMmFxThruCandidate;
+			case 13: return T::MdMmFxReverbCandidate;
+			case 14: return T::MdMmSwaveEnsCandidate;
+			case 15: return T::MdMmFxChorusCandidate;
+			case 16: return T::MdMmFxDynamixCandidate;
+			case 17: return T::MdMmFxRingmodCandidate;
+			case 18: return T::MdMmFxPhaserCandidate;
+			case 19: return T::MdMmFxFlangerCandidate;
+			case 32: return T::MdMmDproDdrwCandidate;
+			case 33: return T::MdMmDproDensCandidate;
+			default: return T::MdMmGndGndCandidate;
+			}
+		}();
+		return static_cast<uint8_t>(type);
+	}
+
+	Monomachine::Monomachine()
+		: m_session(std::make_unique<fna::Session>())
+		, m_blank(std::make_unique<fna::TrackParameters>())
+		, m_build(std::make_unique<fna::TrackParameters>())
+	{
+		m_session->prepare(g_sampleRate, g_engineTracks);
+		m_session->configureTapBuses(m_tap.size() / 2);
+		*m_blank = m_session->trackParameters(0);
+		for(auto& t : m_tap)
+			t.assign(g_block, 0.0f);
+		m_in.reserve(1024);
+		m_out.reserve(256);
+		reset();
+	}
+
+	Monomachine::~Monomachine() = default;
+
+	void Monomachine::reset()
+	{
+		m_songs.clear();
+		m_globals.clear();
+		monomachineStarter(m_kits, m_patterns);
+		for(uint8_t i = 0; i < Song::g_slots; ++i)
+			m_songs.push_back(emptySong(i));
+		for(uint8_t i = 0; i < Global::g_slots; ++i)
+			m_globals.push_back(ed::mmFactoryGlobal(i));
+		stop();
+		m_songMode = m_poly = false;
+		m_song = m_songs[0];
+		m_songSlot = m_global = m_track = m_midiSeq = m_midiTrack = m_bankGroup = 0;
+		m_mutes = 0;
+		m_pattern = 0;
+		m_tempo = 120 * 24;
+		m_chain = {};
+		applyTune();
+		loadKit(m_patterns[0].kit);
+		writePattern(m_patterns[0], {}, false);
+		m_session->setTransport(false, bpm());
+	}
+
+	// ---- in and out ----
+
+	void Monomachine::receive(const uint8_t* const _data, const size_t _size, const uint32_t _offset)
+	{
+		if(!_size)
+			return;
+		Timed t;
+		t.offset = _offset;
+		if(_data[0] == 0xf0)
+		{
+			t.index = m_sysexIn.size();
+			m_sysexIn.emplace_back(_data, _data + _size);
+		}
+		else
+		{
+			t.size = static_cast<uint8_t>(std::min<size_t>(_size, 3));
+			std::copy_n(_data, t.size, t.data.begin());
+		}
+		m_in.push_back(t);
+	}
+
+	std::vector<Monomachine::Message> Monomachine::takeOutput()
+	{
+		std::vector<Message> out;
+		out.reserve(m_out.capacity());
+		out.swap(m_out);
+		return out;
+	}
+
+	void Monomachine::send(Bytes _m)
+	{
+		m_out.push_back({m_now, std::move(_m)});
+	}
+
+	void Monomachine::handle(const Timed& _t)
+	{
+		if(_t.size)
+			onShort(_t.data[0], _t.data[1] & 0x7f, _t.data[2] & 0x7f);
+		else
+			onSysex(m_sysexIn[_t.index]);
+	}
+
+	void Monomachine::onShort(const uint8_t _status, const uint8_t _a, const uint8_t _b)
+	{
+		switch(_status)
+		{
+		case 0xf2:
+			if(transportIn() && !m_playing)
+				m_position = _a | (_b << 7);
+			return;
+		case 0xf8: clockTick(); return;
+		case 0xfa:
+			if(transportIn())
+			{
+				m_position = -1;	// Start ignores the song position
+				start();
+			}
+			return;
+		case 0xfb:
+			if(transportIn())
+				resume();
+			return;
+		case 0xfc:
+			if(transportIn())
+				pause();
+			return;
+		default:
+			break;
+		}
+		if(_status >= 0xf0)
+			return;
+		const auto& g = global();
+		const auto channel = static_cast<uint8_t>(_status & 0x0f);
+		const auto kind = static_cast<uint8_t>(_status & 0xf0);
+		if(ed::mmBaseChannelOn(g) && channel == g.baseChannel)
+		{
+			if(kind == 0xc0)
+			{
+				selectPattern(_a);
+				return;
+			}
+			if(kind == 0xb0 && (_a == 99 || _a == 98))
+			{
+				m_nrpn[_a == 99 ? 0 : 1] = _b;
+				return;
+			}
+			if(kind == 0xb0 && _a == 6)
+			{
+				onNrpn(m_nrpn[0], m_nrpn[1], _b);
+				return;
+			}
+		}
+		for(uint8_t t = 0; t < g_tracks; ++t)
+			if(ed::mmTrackChannel(g, t) == channel)
+			{
+				onTrackMessage(t, kind, _a, _b);
+				return;
+			}
+		if(channel == g.autoChannel)
+			onTrackMessage(m_track, kind, _a, _b);
+		else if((kind == 0x90 || kind == 0x80) && channel == g.multiTrigChannel)
+			onMultiTrig(_a, kind == 0x90 ? _b : 0);
+		else if((kind == 0x90 || kind == 0x80) && channel == g.multiMapChannel)
+			onMultiMap(_a, kind == 0x90 ? _b : 0);
+	}
+
+	void Monomachine::onTrackMessage(const size_t _t, const uint8_t _status, const uint8_t _a, const uint8_t _b)
+	{
+		switch(_status)
+		{
+		case 0x80: note(_t, _a, 0); break;
+		case 0x90: note(_t, _a, _b); break;
+		case 0xe0: m_session->setPitchBend(_t, (_a | (_b << 7)) - 8192); break;
+		case 0xb0:
+			if(_a == 123)
+				release(_t);
+			else if(const auto c = md::automation::decodeParameterChange(md::MachineModel::Monomachine, {0xb0, _a, _b}, 0))
+				setParam(_t, c->page, c->index, c->value);
+			break;
+		default: break;
+		}
+	}
+
+	void Monomachine::onNrpn(const uint8_t _track, const uint8_t _param, const uint8_t _value)
+	{
+		if(_track >= g_tracks)
+			return;
+		auto& t = m_kit.tracks[_track];
+		if(_param >= g_nrpnMidi && _param < g_nrpnMidi + t.midi.size())
+			t.midi[_param - g_nrpnMidi] = _value;
+		else if(_param >= g_nrpnMultiEnv && _param < g_nrpnMultiEnv + t.multiEnv.size())
+		{
+			t.multiEnv[_param - g_nrpnMultiEnv] = _value;
+			m_session->setMmMulti(_track, {double(t.multiEnv[0]), double(t.multiEnv[1]), double(t.multiEnv[2]), double(t.multiEnv[3])});
+		}
+		else
+			return;
+		kitChanged();
+	}
+
+	// ---- notes ----
+
+	void Monomachine::note(const size_t _t, const uint8_t _note, const uint8_t _velocity)
+	{
+		if(m_poly && _t != m_track)
+			return;		// the other tracks are the voices of the one that plays
+		m_held[_t].set(_note, _velocity != 0);
+		m_session->playNote(m_session->currentFrame(), _t, _note, static_cast<float>(_velocity ? _velocity : 127) / 127.0f, _velocity != 0);
+	}
+
+	// Every note of the track is let go; what sounds releases as at its note off.
+	void Monomachine::release(const size_t _t)
+	{
+		const auto at = m_session->currentFrame();
+		for(int n = 0; n < 128 && m_held[_t].any(); ++n)
+			if(m_held[_t].test(static_cast<size_t>(n)))
+			{
+				m_held[_t].reset(static_cast<size_t>(n));
+				m_session->playNote(at, _t, n, 1.0f, false);
+			}
+		fna::Event e;
+		e.frame = at;
+		e.track = static_cast<uint8_t>(_t);
+		e.type = fna::Event::Type::NoteOff;
+		m_session->submit(e);
+	}
+
+	void Monomachine::releaseAll()
+	{
+		for(size_t t = 0; t < g_tracks; ++t)
+			release(t);
+	}
+
+	void Monomachine::onMultiTrig(const uint8_t _note, const uint8_t _velocity)
+	{
+		switch(m_kit.multiTrigMode)
+		{
+		case 0:		// ALL TRK, with the multi envelope
+			for(size_t t = 0; t < g_tracks; ++t)
+				m_session->setTrackMultiTrig(t, !m_poly || t == m_track);
+			m_session->multiTrigNote(m_session->currentFrame(), _note, _velocity ? static_cast<float>(_velocity) / 127.0f : 1.0f, _velocity != 0);
+			break;
+		case 1:		// SPLIT KEY
+			for(size_t t = 0; t < g_tracks; ++t)
+				if((_note >= m_kit.splitKey) == (t >= m_kit.splitTrack))
+					note(t, _note, _velocity);
+			break;
+		default:	// SEQ START, SEQ TRNSP
+			if(!_velocity)
+				break;
+			m_multiTranspose = m_kit.multiTrigMode == 3 ? _note - 60 : 0;
+			m_position = -1;
+			start();
+			break;
+		}
+	}
+
+	// A key of the MULTI MAP: its range's pattern plays from the range's offset, transposed.
+	void Monomachine::onMultiMap(const uint8_t _note, const uint8_t _velocity)
+	{
+		if(!_velocity || m_songMode)
+			return;
+		const auto& map = global().multiMap;
+		size_t range = 0;
+		while(range < Global::g_mapRanges && map[0][range] < _note)
+			++range;
+		if(range == Global::g_mapRanges)
+			return;
+		if(map[1][range] < g_patterns && map[1][range] != m_pattern)
+		{
+			if(m_playing)
+			{
+				m_session->setTransport(false, bpm());
+				m_playing = false;
+			}
+			selectPattern(map[1][range]);
+		}
+		m_multiTranspose = static_cast<int8_t>(map[4][range]);
+		m_position = map[2][range] < Pattern::g_steps ? map[2][range] : -1;
+		if(m_position > 0)
+			begin(static_cast<size_t>(m_position));
+		else
+		{
+			m_position = -1;
+			start();
+		}
+	}
+
+	// ---- SysEx ----
+
+	void Monomachine::onSysex(const Bytes& _m)
+	{
+		if(_m.size() < 8 || _m.back() != 0xf7 || _m[1] != 0x00 || _m[2] != 0x20 || _m[3] != 0x3c || _m[4] != ed::g_mmProductId)
+			return;
+		switch(_m[6])
+		{
+		case ed::g_mmGlobalDump: case ed::g_mmKitDump: case ed::g_mmPatternDump: case ed::g_mmSongDump: onDump(_m); break;
+		default: onCommand(_m); break;
+		}
+	}
+
+	void Monomachine::sendStatus(const uint8_t _param)
+	{
+		int value = -1;
+		switch(static_cast<ed::MmStatus>(_param))
+		{
+		case ed::MmStatus::Global: value = m_global; break;
+		case ed::MmStatus::Kit: value = m_kitSlot; break;
+		case ed::MmStatus::Pattern: value = m_pattern; break;
+		case ed::MmStatus::Song: value = m_songSlot; break;
+		case ed::MmStatus::SongMode: value = m_songMode ? 1 : 0; break;
+		case ed::MmStatus::Poly: value = m_poly ? 1 : 0; break;
+		case ed::MmStatus::MidiSeq: value = m_midiSeq; break;
+		case ed::MmStatus::AudioTrack: value = m_track; break;
+		case ed::MmStatus::MidiTrack: value = m_midiTrack; break;
+		}
+		if(value >= 0)
+			send({0xf0, 0x00, 0x20, 0x3c, ed::g_mmProductId, 0x00, 0x72, _param, static_cast<uint8_t>(value & 0x7f), 0xf7});
+	}
+
+	void Monomachine::onCommand(const Bytes& _m)
+	{
+		const auto count = _m.size() - 8;	// data bytes between the command and F7
+		const auto arg = [&](const size_t _i) { return _i < count ? _m[7 + _i] : uint8_t{0}; };
+		if(!count)
+			return;
+		const auto a = arg(0);
+		switch(_m[6])
+		{
+		case 0x51:
+			if(a < Global::g_slots)
+				send(ed::encodeMmGlobal(m_globals[a]));
+			break;
+		case 0x53:
+			send(ed::encodeMmKit(m_kits[a & 0x7f]));
+			break;
+		case 0x68:
+			send(ed::encodeMmPattern(m_patterns[a & 0x7f]));
+			break;
+		case 0x6a:
+			if(a < Song::g_slots)
+				send(ed::encodeMmSong(m_songs[a]));
+			break;
+		case 0x70:
+			sendStatus(a);
+			break;
+		case 0x71:
+			if(count < 2)
+				break;
+			switch(static_cast<ed::MmStatus>(a))
+			{
+			case ed::MmStatus::SongMode:
+				if((arg(1) != 0) != m_songMode)
+				{
+					m_songMode = arg(1) != 0;
+					m_queued = m_cued = -1;
+					m_session->cancelStagedPattern();
+					if(m_songMode && !m_playing)
+						m_row = 0;
+					if(!m_songMode)
+					{
+						m_part = {};
+						playingPatternChanged();
+					}
+					else if(m_playing)
+						start();
+				}
+				break;
+			case ed::MmStatus::Poly:
+				if((arg(1) != 0) != m_poly)
+				{
+					releaseAll();
+					m_poly = arg(1) != 0;
+					applyKit();
+				}
+				break;
+			case ed::MmStatus::MidiSeq: m_midiSeq = arg(1) ? 1 : 0; break;
+			default: break;		// the focused tracks are for requests only
+			}
+			break;
+		case 0x55:
+			if(count >= Kit::g_nameSize)
+			{
+				for(size_t i = 0; i < Kit::g_nameSize; ++i)
+					m_kit.name[i] = arg(i);
+				kitChanged();
+			}
+			break;
+		case 0x56:
+			if(a < Global::g_slots)
+			{
+				m_global = a;
+				applyRouting();
+				applyTune();
+			}
+			break;
+		case 0x57:
+			selectPattern(a & 0x7f);
+			break;
+		case 0x58:
+			loadKit(a & 0x7f);
+			m_patterns[m_pattern].kit = m_kitSlot;		// the pattern plays that kit from now on
+			playingPatternChanged();
+			break;
+		case 0x59:
+			m_kitSlot = a & 0x7f;
+			m_kit.position = m_kitSlot;
+			m_kits[m_kitSlot] = m_kit;
+			m_patterns[m_pattern].kit = m_kitSlot;
+			m_session->setCurrentKit(m_kitSlot);
+			kitChanged();
+			break;
+		case 0x5b:
+			if(count >= 2 && a < g_tracks && ed::mmMachine(arg(1)))
+			{
+				m_kit.machines[a] = arg(1);
+				const auto pages = monomachineStart(arg(1));
+				if(arg(2) == 1)
+					m_kit.tracks[a].pages = pages;
+				else if(arg(2) == 2)
+					m_kit.tracks[a].pages[0] = pages[0];
+				applyKit();
+				kitChanged();
+			}
+			break;
+		case 0x5c:
+			if(count >= 2 && a < g_tracks)
+			{
+				const auto* const machine = ed::mmMachine(m_kit.machines[a]);
+				ed::mmSetKitOutputs(m_kit, a, arg(1) & 7);
+				ed::mmSetKitInput(m_kit, a, machine && machine->fx ? std::optional<uint8_t>(std::min<uint8_t>(arg(2), 6)) : std::nullopt);
+				applyTrack(a);
+				applyRouting();
+				kitChanged();
+			}
+			break;
+		case 0x61:
+			if(count >= 2)
+				setTempo(static_cast<uint16_t>((a << 7) | arg(1)));
+			break;
+		case 0x6c:
+			if(a < Song::g_slots && !m_playing)		// a playing song ignores LOAD SONG
+			{
+				m_songSlot = a;
+				m_song = m_songs[a];
+				m_row = 0;
+				m_position = -1;
+			}
+			break;
+		case 0x6d:
+			if(a < Song::g_slots)
+			{
+				m_songSlot = a;
+				m_song.position = a;
+				m_songs[a] = m_song;
+			}
+			break;
+		default:
+			break;
+		}
+	}
+
+	void Monomachine::onDump(const Bytes& _m)
+	{
+		bool taken = false;
+		switch(_m[6])
+		{
+		case ed::g_mmGlobalDump:
+			// stored; the active one is applied when it is made active (0x56)
+			if(const auto g = ed::decodeMmGlobal(_m); g && g->position < Global::g_slots)
+			{
+				m_globals[g->position] = *g;
+				taken = true;
+			}
+			break;
+		case ed::g_mmKitDump:
+			if(const auto k = ed::decodeMmKit(_m); k && k->position < Kit::g_slots)
+			{
+				m_kits[k->position] = *k;
+				taken = true;
+			}
+			break;
+		case ed::g_mmPatternDump:
+			if(const auto p = ed::decodeMmPattern(_m); p && p->position < g_patterns)
+			{
+				m_patterns[p->position] = *p;
+				taken = true;
+				if(p->position == m_pattern)
+				{
+					if((p->kit & 0x7f) != m_kitSlot)
+						loadKit(p->kit & 0x7f);
+					playingPatternChanged();
+				}
+				if(p->position == m_queued)
+					selectPattern(p->position);
+			}
+			break;
+		case ed::g_mmSongDump:
+			if(const auto s = ed::decodeMmSong(_m); s && s->position < Song::g_slots)
+			{
+				m_songs[s->position] = *s;
+				taken = true;
+			}
+			break;
+		default:
+			break;
+		}
+		++(taken ? m_dumps : m_badDumps);
+	}
+
+	// ---- the kit ----
+
+	void Monomachine::loadKit(const uint8_t _slot)
+	{
+		m_kitSlot = _slot & 0x7f;
+		m_kit = ed::mmKitAsLoaded(m_kits[m_kitSlot]);
+		m_kit.position = m_kitSlot;
+		m_session->setCurrentKit(m_kitSlot);
+		applyKit();
+		kitChanged();
+	}
+
+	void Monomachine::applyKit()
+	{
+		for(size_t t = 0; t < g_tracks; ++t)
+			applyTrack(t);
+		applyRouting();
+		applyMutes();
+	}
+
+	void Monomachine::applyTrack(const size_t _t)
+	{
+		const auto& v = m_kit.tracks[_t];
+		const auto* const machine = ed::mmMachine(m_kit.machines[_t]);
+		auto& p = *m_build;
+		p = *m_blank;
+		p.machine = static_cast<fna::MachineType>(monomachineType(m_kit.machines[_t]));
+		p.mdMixer.level = m_kit.levels[_t];
+		p.mdMixer.delaySend = p.mdMixer.reverbSend = 0;
+		p.mdLfo.enabled = false;
+		p.triggerTarget = static_cast<int8_t>(m_kit.trigPos[_t] < g_tracks && m_kit.trigPos[_t] != _t && !m_poly ? m_kit.trigPos[_t] : -1);
+		p.polyphony.voices = m_poly && _t == m_track ? g_tracks : 1;
+
+		auto& mm = p.mdGndFamily.mm;
+		for(size_t i = 0; i < 8; ++i)
+			mm.words[i] = static_cast<uint16_t>((v.pages[0][i] & 127) * 128);
+		for(size_t i = 0; i < 24; ++i)
+			mm.page[i] = v.pages[1 + i / 8][i % 8] & 127;
+		for(size_t l = 0; l < 3; ++l)
+		{
+			std::array<uint8_t, 8> f{};
+			for(size_t i = 0; i < f.size(); ++i)
+				f[i] = lfoValue(i, v.pages[g_lfoPage + l][i] & 127);
+			mm.lfo[l] = {f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]};
+		}
+		for(size_t i = 0; i < mm.multi.size(); ++i)
+			mm.multi[i] = v.multiEnv[i] & 127;
+		mm.portMode = (m_kit.portamentoMask >> _t) & 1 ? 0 : 1;
+		mm.outputs = ed::mmRoutingOutputs(m_kit.routing[_t]);
+		mm.input = machine && machine->fx ? ed::mmKitInput(m_kit, _t).value_or(fna::MmMachineCandidate::noInput) : 0;
+		m_session->setTrackParameters(_t, p);
+	}
+
+	// One DATA page (or 7, the level) of the working kit into the engine.
+	void Monomachine::applyPage(const size_t _t, const size_t _page)
+	{
+		std::array<double, 8> v{};
+		if(_page < g_pages)
+			for(size_t i = 0; i < 8; ++i)
+				v[i] = _page >= g_lfoPage ? lfoValue(i, m_kit.tracks[_t].pages[_page][i] & 127) : m_kit.tracks[_t].pages[_page][i] & 127;
+		if(_page == 0)
+			m_session->setMmKnobs(_t, v);
+		else if(_page < g_lfoPage)
+			m_session->setMmPage(_t, _page - 1, v);
+		else if(_page < g_pages)
+			m_session->setMmLfo(_t, _page - g_lfoPage, v);
+		else
+		{
+			const auto& mixer = m_blank->mdMixer;
+			m_session->setTrackMixer(_t, mixer.volume, m_kit.levels[_t], mixer.pan, 0, 0);
+		}
+	}
+
+	void Monomachine::setParam(const size_t _t, const uint8_t _page, const uint8_t _index, const uint8_t _value)
+	{
+		if(_page == g_mutePage)
+		{
+			const auto bit = static_cast<uint16_t>(1u << _t);
+			m_mutes = static_cast<uint16_t>(_value ? m_mutes | bit : m_mutes & ~bit);
+			applyMutes();
+			return;
+		}
+		if(_page > g_levelPage || _index > 7)
+			return;
+		auto& v = _page == g_levelPage ? m_kit.levels[_t] : m_kit.tracks[_t].pages[_page][_index];
+		if(v == _value)
+			return;
+		v = _value;
+		applyPage(_t, _page);
+		kitChanged();
+	}
+
+	// The outputs: AB holds the mix. A track on CD or EF alone leaves it unless the global's routing mode mixes them in
+	// (0 3xSTEREO + AB=MIX, 1 3xSTEREO, 2 6xMONO); 6xMONO gives each track its own output.
+	void Monomachine::applyRouting()
+	{
+		for(size_t t = 0; t < g_tracks; ++t)
+		{
+			const auto outputs = ed::mmRoutingOutputs(m_kit.routing[t]);
+			if(global().routingMode == 2)
+				m_session->setTrackRoute(t, t / 2 + 1, false);
+			else
+			{
+				const size_t bus = outputs & 2 ? 2 : outputs & 4 ? 3 : 0;
+				m_session->setTrackRoute(t, bus, (outputs & 1) || global().routingMode == 0);
+			}
+		}
+	}
+
+	void Monomachine::applyMutes()
+	{
+		for(size_t t = 0; t < g_tracks; ++t)
+			m_session->setTrackMuteSolo(t, ((m_mutes >> t) & 1) || (m_poly && t != m_track), false);
+	}
+
+	void Monomachine::applyTune()
+	{
+		const auto tune = std::clamp<int>(global().masterTune, 4000, 4800);
+		const auto cents = static_cast<float>(1200.0 * std::log2(tune / 4400.0));
+		for(size_t n = 0; n < 128; ++n)
+			m_session->setNoteTuning(n, cents);
+	}
+
+	// ---- patterns ----
+
+	Monomachine::Part Monomachine::partOf(const int _row) const
+	{
+		namespace r = ed::mmSongRow;
+		const auto& b = m_song.rows[static_cast<size_t>(_row)].bytes;
+		Part p;
+		p.start = std::min<size_t>(b[r::g_offset], Pattern::g_steps - 1);
+		p.length = std::clamp<size_t>(b[r::g_length], 1, Pattern::g_steps - p.start);
+		p.transpose = static_cast<int8_t>(b[r::g_transpose]);
+		for(size_t t = 0; t < g_tracks; ++t)
+		{
+			p.tracks[t] = static_cast<int8_t>(b[r::g_trackTranspose + t]);
+			p.midiTracks[t] = static_cast<int8_t>(b[r::g_midiTranspose + t]);
+		}
+		return p;
+	}
+
+	Monomachine::Part Monomachine::playingPart() const
+	{
+		return m_songMode && m_playing ? partOf(m_row) : Part{};
+	}
+
+	// _part of _pattern into the pattern the engine edits. _blank: that one is empty (a staged pattern).
+	void Monomachine::writePattern(const Pattern& _pattern, const Part& _part, const bool _blank)
+	{
+		auto& s = *m_session;
+		const auto start = std::min(_part.start, Pattern::g_steps - 1);
+		const auto length = std::clamp<size_t>(_part.length ? _part.length : _pattern.length, 1, Pattern::g_steps - start);
+
+		s.setTempoMultiplier(std::min<uint32_t>(_pattern.multiplier, 3));
+		s.setSwingAmount(std::min<uint32_t>(_pattern.swingAmount, 30) * 16384u / 50u);
+		s.setAccentAmount(0);
+		s.setSlideEditAll(false);
+		s.setMmPatternTranspose(_pattern.patternTranspose + _part.transpose + m_multiTranspose);
+		for(size_t t = 0; t < g_tracks; ++t)
+		{
+			if(!_blank)
+			{
+				s.clearStepTrigs(t);
+				s.clearStepLocks(t);
+			}
+			s.setPatternLength(t, length);
+			s.setTrackSwingOwn(t, true);
+			s.setMmTranspose(t, _pattern.transpose.track[t] + _part.tracks[t], _pattern.transpose.scale[t], _pattern.transpose.key[t]);
+			const auto& a = _pattern.arp;
+			fna::MmArp arp;
+			arp.mode = a.mode[t];
+			arp.play = a.playOjmp[t] & 7;
+			arp.ojmp = (a.playOjmp[t] >> 3) & 15;
+			arp.range = a.range[t];
+			arp.speed = a.speed[t];
+			arp.trigs = a.trigs[t];
+			arp.length = a.length[t];
+			arp.steps = a.steps[t];
+			s.setMmArp(t, arp);
+			writeTrack(_pattern, t, start, length);
+		}
+		size_t row = 0;
+		for(const auto& l : ed::mmLockParams(_pattern))
+		{
+			const auto index = row++;
+			if(index >= Pattern::g_lockRows)
+				break;
+			if(l.page >= g_pages)
+				continue;	// the MIDI page: midiStep reads it
+			const auto id = lockOf(l.page, l.param);
+			for(size_t n = 0; n < length; ++n)
+				if(const auto value = _pattern.lockRows[index][start + n]; value <= 127)
+					s.setStepLock(l.track, n, id, l.page >= g_lfoPage ? lfoValue(l.param, value) : value, true);
+		}
+	}
+
+	// The trigs, notes and note offs of one track: a trig plays its note, or the one before it; a NOTE OFF ends the note
+	// that sounds, and wins over a trig on its own step.
+	void Monomachine::writeTrack(const Pattern& _pattern, const size_t _t, const size_t _start, const size_t _length)
+	{
+		using L = fna::LockParameter;
+		auto& s = *m_session;
+		const auto at = [&](const size_t _n) { return _start + _n % _length; };
+		const auto lock = [&](const size_t _n, const L _id, const size_t _value) { s.setStepLock(_t, _n, _id, static_cast<float>(_value), true); };
+		const auto& trigs = _pattern.amp[_t];
+		for(size_t n = 0; n < _length; ++n)
+		{
+			const bool trig = ed::mmStepSet(trigs, at(n));
+			s.setPatternStep(_t, n, trig);
+			s.setStepSlide(_t, n, ed::mmStepSet(_pattern.slide[_t], at(n)));
+			s.setStepSwing(_t, n, ed::mmStepSet(_pattern.swing[_t], at(n)));
+			if(!trig)
+				continue;
+			uint8_t note = Pattern::g_noNote;
+			for(size_t back = 0; back < _length && note > 127; ++back)
+				note = _pattern.notes[_t][at(n + _length - back)];
+			lock(n, L::MmNote, note > 127 ? 60 : note);
+			if(ed::mmStepSet(_pattern.noteOff[_t], at(n)))
+				lock(n, L::MmNoteLength, Pattern::g_steps + 1);
+			else
+				for(size_t k = 1; k <= _length; ++k)
+				{
+					if(ed::mmStepSet(_pattern.noteOff[_t], at(n + k)))
+					{
+						lock(n, L::MmNoteLength, k);
+						break;
+					}
+					if(ed::mmStepSet(trigs, at(n + k)))
+						break;
+				}
+			if(!ed::mmStepSet(_pattern.chord[_t], at(n)))
+				continue;
+			size_t voice = 0;
+			for(size_t i = 0; i < std::min<size_t>(_pattern.chordNoteCount, Pattern::g_chordNoteCapacity) && voice < 5; ++i)
+				if(const auto e = ed::mmNoteEntry(_pattern.chordNotes[i]); e.track == _t && e.step == at(n))
+					lock(n, static_cast<L>(static_cast<unsigned>(L::MmChord1) + voice++), e.note);
+		}
+	}
+
+	// The pattern that plays was edited: it plays on with the new steps.
+	void Monomachine::playingPatternChanged()
+	{
+		writePattern(m_patterns[m_pattern], playingPart(), false);
+	}
+
+	void Monomachine::selectPattern(const uint8_t _slot)
+	{
+		if(m_songMode)
+			return;
+		if(!m_playing)
+		{
+			m_queued = -1;
+			m_session->cancelStagedPattern();
+			m_pattern = _slot;
+			m_position = -1;
+			m_paused = false;
+			m_multiTranspose = 0;
+			if((m_patterns[_slot].kit & 0x7f) != m_kitSlot)
+				loadKit(m_patterns[_slot].kit & 0x7f);
+			playingPatternChanged();
+			return;
+		}
+		if(_slot == m_pattern && m_queued < 0)
+			return;
+		m_queued = _slot;
+		stage(_slot, {});
+	}
+
+	// A pattern behind the one that plays, with its kit.
+	void Monomachine::stage(const uint8_t _slot, const Part& _part)
+	{
+		const auto& p = m_patterns[_slot];
+		const auto kit = static_cast<uint8_t>(p.kit & 0x7f);
+		m_session->stagePattern(false);
+		writePattern(p, _part, true);
+		m_session->queuePattern(kit != m_kitSlot ? kit : -1);
+	}
+
+	void Monomachine::pickPatterns(const uint8_t _bank, const uint8_t* const _trigs, const size_t _count)
+	{
+		if(!_count)
+			return;
+		m_chain = {};
+		const auto slot = [&](const size_t _i) { return static_cast<uint8_t>(m_bankGroup * 64 + (_bank & 3) * 16 + (_trigs[_i] & 15)); };
+		if(_count > 1)
+		{
+			m_chain.length = std::min(_count, m_chain.patterns.size());
+			for(size_t i = 0; i < m_chain.length; ++i)
+				m_chain.patterns[i] = slot(i);
+			m_chain.next = 1;
+		}
+		selectPattern(slot(0));
+	}
+
+	void Monomachine::selectTrack(const size_t _track)
+	{
+		if(_track >= g_tracks || _track == m_track)
+			return;
+		if(m_poly)
+			releaseAll();
+		m_track = static_cast<uint8_t>(_track);
+		if(m_poly)
+			applyKit();
+	}
+
+	// ---- the song ----
+
+	// The row after m_row's last pass, through its loops and jumps; -1: the song ends.
+	int Monomachine::nextRow()
+	{
+		int row = m_row + 1;
+		for(size_t guard = 0; guard < 2 * Song::g_rows; ++guard)
+		{
+			if(row < 0 || static_cast<size_t>(row) >= Song::g_rows)
+				return -1;
+			const auto& r = m_song.rows[static_cast<size_t>(row)];
+			if(r.pattern() < g_patterns)
+				return row;
+			const int target = r.bytes[ed::mmSongRow::g_target];
+			if(r.pattern() != Song::g_loop || target == row)
+				return -1;		// END, or a HALT
+			if(target > row)
+			{
+				row = target;
+				continue;
+			}
+			const auto repeats = r.bytes[ed::mmSongRow::g_repeats];
+			auto& left = m_loops[static_cast<size_t>(row)];
+			if(repeats == 0)
+			{
+				row = target;
+				continue;
+			}
+			if(left < 0)
+				left = repeats;
+			if(left > 0)
+			{
+				--left;
+				row = target;
+			}
+			else
+			{
+				left = -1;
+				++row;
+			}
+		}
+		return -1;
+	}
+
+	void Monomachine::cueRow(const int _row)
+	{
+		m_cued = _row;
+		if(_row < 0)
+			m_session->stopAtPatternEnd(true);
+		else
+			stage(m_song.rows[static_cast<size_t>(_row)].pattern(), partOf(_row));
+	}
+
+	// Stopped: the song stands at _row.
+	void Monomachine::startRow(const int _row)
+	{
+		m_row = _row;
+		m_cued = -1;
+		m_session->cancelStagedPattern();
+		m_pattern = m_song.rows[static_cast<size_t>(_row)].pattern();
+		if((m_patterns[m_pattern].kit & 0x7f) != m_kitSlot)
+			loadKit(m_patterns[m_pattern].kit & 0x7f);
+		writePattern(m_patterns[m_pattern], partOf(_row), false);
+		rowBegins();
+	}
+
+	void Monomachine::rowBegins()
+	{
+		const auto& r = m_song.rows[static_cast<size_t>(m_row)];
+		m_rowRepeats = r.bytes[ed::mmSongRow::g_repeats];
+		m_part = partOf(m_row);
+		m_mutes = static_cast<uint16_t>((r.bytes[ed::mmSongRow::g_mutes] & 0x3f) | ((r.bytes[ed::mmSongRow::g_midiMutes] & 0x3f) << 6));
+		applyMutes();
+		if(r.tempo() != Song::g_keepTempo)
+			setTempo(ClockFollower::clamped(r.tempo() * 24.0));
+	}
+
+	// The staged pattern began to play.
+	void Monomachine::switched()
+	{
+		m_rowPasses = m_session->patternPasses();
+		if(m_songMode && m_cued >= 0)
+		{
+			m_row = m_cued;
+			m_cued = -1;
+			m_pattern = m_song.rows[static_cast<size_t>(m_row)].pattern();
+			rowBegins();
+		}
+		else if(m_queued >= 0)
+		{
+			m_pattern = static_cast<uint8_t>(m_queued);
+			m_queued = -1;
+		}
+		m_clock.restart();	// another speed counts other clocks
+	}
+
+	void Monomachine::afterBlock()
+	{
+		if(!m_playing)
+			return;
+		const auto loads = m_session->engine().kitLoadCount();
+		if(loads != m_kitLoads)
+		{
+			// one tick before the pattern: its kit
+			m_kitLoads = loads;
+			const int kit = m_session->engine().lastKitLoad();
+			if(kit >= 0 && kit != m_kitSlot)
+				loadKit(static_cast<uint8_t>(kit));
+		}
+		if(m_staged && !m_session->sequencer().patternQueued())
+		{
+			m_staged = false;
+			switched();
+		}
+		m_staged = m_session->sequencer().patternQueued();
+		if(const auto steps = m_session->sequencer().stepCounter(); steps != m_steps)
+		{
+			m_steps = steps;
+			++m_songSteps;
+			midiStep(playingStep());
+		}
+		if(m_session->takeChainEnded())
+		{
+			stop();
+			return;
+		}
+		if(m_songMode && m_cued < 0 && !m_ending && static_cast<int>(m_session->patternPasses() - m_rowPasses) >= m_rowRepeats)
+		{
+			const int next = nextRow();
+			m_ending = next < 0;
+			cueRow(next);
+			m_staged = next >= 0;
+		}
+		else if(!m_songMode && m_queued < 0 && m_chain.length)
+		{
+			selectPattern(m_chain.patterns[m_chain.next]);
+			m_chain.next = (m_chain.next + 1) % m_chain.length;
+			m_staged = m_session->sequencer().patternQueued();
+		}
+	}
+
+	// ---- the MIDI tracks ----
+
+	void Monomachine::midiRelease(const size_t _t)
+	{
+		auto& v = m_midi[_t];
+		for(size_t i = 0; i < v.count; ++i)
+			send({static_cast<uint8_t>(0x80 | v.channel), v.notes[i], 0});
+		v.count = 0;
+	}
+
+	void Monomachine::midiAdvance(const size_t _frames)
+	{
+		for(size_t t = 0; t < g_tracks; ++t)
+			if(auto& v = m_midi[t]; v.count && v.left >= 0 && (v.left -= static_cast<double>(_frames)) <= 0)
+				midiRelease(t);
+	}
+
+	void Monomachine::midiStep(const size_t _step)
+	{
+		const auto& p = m_patterns[m_pattern];
+		const auto params = ed::mmLockParams(p);
+		for(uint8_t t = 0; t < g_tracks; ++t)
+		{
+			if(ed::mmStepSet(p.midiNoteOff[t], _step))
+				midiRelease(t);
+			const auto channel = global().midiSeqChannels[t];
+			if(!ed::mmStepSet(p.midiTrig[t], _step) || ((m_mutes >> (6 + t)) & 1) || channel > 15)
+				continue;
+			midiRelease(t);
+			auto page = m_kit.tracks[t].midi;
+			bool program = false;	// a program change goes only where it is locked
+			for(size_t row = 0; row < std::min(params.size(), Pattern::g_lockRows); ++row)
+				if(params[row].track == t && params[row].page == g_pages && p.lockRows[row][_step] <= 127)
+				{
+					page[params[row].param] = p.lockRows[row][_step];
+					program |= params[row].param == g_midiProgram;
+				}
+			auto& v = m_midi[t];
+			v.channel = channel;
+			const auto status = [&](const uint8_t _kind) { return static_cast<uint8_t>(_kind | channel); };
+			if(v.sent[0] != page[g_midiBend])
+				send({status(0xe0), 0, page[g_midiBend]});
+			v.sent[0] = page[g_midiBend];
+			if(program && v.sent[1] != page[g_midiProgram])
+			{
+				send({status(0xc0), page[g_midiProgram]});
+				v.sent[1] = page[g_midiProgram];
+			}
+			for(size_t c = 0; c < 4; ++c)
+			{
+				const auto value = page[g_midiCc + c];
+				if(v.sent[2 + c] == value)
+					continue;
+				v.sent[2 + c] = value;
+				const auto cc = global().midiSeqCcs[t][c];
+				if(cc <= 127)
+					send({status(0xb0), cc, value});
+				else
+					send({status(0xd0), value});	// AFT
+			}
+			if(!ed::mmStepSet(p.midiNote[t], _step))
+				continue;
+			const auto velocity = std::max<uint8_t>(page[g_midiVel], 1);
+			for(size_t i = 0; i < std::min<size_t>(p.midiNoteCount, Pattern::g_midiNoteCapacity) && v.count < v.notes.size(); ++i)
+			{
+				const auto e = ed::mmNoteEntry(p.midiNotes[i]);
+				if(e.track != t || e.step != _step)
+					continue;
+				const int note = fna::mmTransposedNote(e.note, p.patternTranspose + p.midiTranspose.track[t] + m_part.transpose + m_part.midiTracks[t]
+					+ m_multiTranspose, p.midiTranspose.scale[t], p.midiTranspose.key[t]);
+				if(note < 0)
+					continue;
+				v.notes[v.count++] = static_cast<uint8_t>(note);
+				send({status(0x90), static_cast<uint8_t>(note), velocity});
+			}
+			const double stepFrames = static_cast<double>(ClockFollower::g_tickNumerator) / m_tempo
+				* fna::Sequencer::ticksPerStep(std::min<uint32_t>(p.multiplier, 3));
+			v.left = page[g_midiLen] == g_midiHold ? -1 : std::max(1.0, page[g_midiLen] / g_midiLenStep * stepFrames);
+		}
+	}
+
+	// ---- transport ----
+
+	void Monomachine::setTempo(const uint16_t _tempo)
+	{
+		m_tempo = std::clamp(_tempo, ClockFollower::g_minTempo, ClockFollower::g_maxTempo);
+		m_session->setTransport(m_playing, bpm());
+	}
+
+	void Monomachine::start()
+	{
+		m_paused = false;
+		if(m_position >= 0)
+		{
+			resume();
+			return;
+		}
+		m_armed = follows();
+		if(!m_armed)
+			begin(0);
+	}
+
+	// Plays from step _step of the pattern (the song: from its first row, or m_row when a position chose it).
+	void Monomachine::begin(const size_t _step)
+	{
+		if(m_playing)
+			m_session->setTransport(false, bpm());
+		m_armed = false;
+		m_ending = false;
+		m_staged = false;
+		m_session->stopAtPatternEnd(false);
+		if(!m_songMode)
+		{
+			m_part = {};
+			writePattern(m_patterns[m_pattern], m_part, false);
+		}
+		else if(m_position < 0)
+		{
+			clearLoops();
+			m_row = -1;
+			const int first = nextRow();
+			if(first < 0)
+			{
+				m_row = 0;
+				m_playing = false;
+				return;
+			}
+			startRow(first);
+			m_songSteps = -1;
+		}
+		m_playing = true;
+		m_paused = false;
+		if(_step)
+			m_session->setTransportAt(bpm(), static_cast<double>(_step));
+		else
+			m_session->setTransport(true, bpm());
+		for(auto& v : m_midi)
+			v.sent.fill(0xff);
+		m_steps = ~uint64_t{0};
+		m_kitLoads = m_session->engine().kitLoadCount();
+		m_rowPasses = m_session->patternPasses();
+		m_clock.restart();
+		m_position = -1;
+		m_clockOut = 0;
+		if(global().transportOut)
+			send({0xfa});
+	}
+
+	void Monomachine::pause()
+	{
+		m_armed = false;
+		if(!m_playing)
+			return;
+		m_session->setTransport(false, bpm());
+		m_playing = false;
+		m_paused = true;
+		for(size_t t = 0; t < g_tracks; ++t)
+			midiRelease(t);
+		if(global().transportOut)
+			send({0xfc});
+	}
+
+	void Monomachine::resume()
+	{
+		if(m_playing)
+			return;
+		if(m_position < 0)
+		{
+			if(!m_paused)
+			{
+				start();
+				return;
+			}
+			m_playing = true;
+			m_paused = false;
+			m_clock.restart();
+			m_session->continueTransport(bpm());
+			if(global().transportOut)
+				send({0xfb});
+			return;
+		}
+		if(!m_songMode)
+		{
+			begin(static_cast<size_t>(m_position) % std::max<size_t>(1, m_patterns[m_pattern].length));
+			return;
+		}
+		// the steps of the rows, each row's times its plays
+		int left = m_position;
+		clearLoops();
+		m_row = -1;
+		int row = nextRow(), last = row, plays = 0;
+		for(size_t guard = 0; row >= 0 && guard < 4096; ++guard)
+		{
+			const int steps = static_cast<int>(partOf(row).length);
+			const int whole = steps * (m_song.rows[static_cast<size_t>(row)].bytes[ed::mmSongRow::g_repeats] + 1);
+			if(left < whole)
+			{
+				plays = left / steps;
+				left %= steps;
+				break;
+			}
+			left -= whole;
+			last = row;
+			m_row = row;
+			row = nextRow();
+		}
+		if(last < 0)
+		{
+			m_position = -1;
+			return;
+		}
+		if(row < 0)		// at or past the end: the last row
+		{
+			row = last;
+			left = 0;
+		}
+		if(!follows())	// on its own clock the machine starts the row
+			left = plays = 0;
+		m_songSteps = m_position - 1;
+		startRow(row);
+		begin(static_cast<size_t>(left));
+		m_rowRepeats -= plays;
+	}
+
+	void Monomachine::play()
+	{
+		if(m_playing)
+			pause();
+		else if(m_paused && m_songMode && m_position < 0)
+		{
+			startRow(m_row);
+			m_position = 0;		// keeps the row
+			begin(0);
+		}
+		else if(m_paused && m_position < 0)
+			resume();
+		else
+			start();
+	}
+
+	void Monomachine::stop()
+	{
+		if(m_playing && global().transportOut)
+			send({0xfc});
+		if(!m_playing && !m_paused)
+			m_chain = {};
+		m_playing = m_paused = m_armed = false;
+		m_staged = m_ending = false;
+		m_position = -1;
+		m_queued = m_cued = -1;
+		m_multiTranspose = 0;
+		m_part = {};
+		m_session->cancelStagedPattern();
+		m_session->setTransport(false, bpm());
+		for(size_t t = 0; t < g_tracks; ++t)
+			midiRelease(t);
+		releaseAll();
+	}
+
+	void Monomachine::clockTick()
+	{
+		if(!follows())
+			return;
+		const auto measured = m_clock.clock(m_frame, m_tempo);
+		if(!m_playing)
+			m_tempo = measured;
+		if(m_armed)
+			begin(0);
+		if(!m_playing)
+			return;
+		const double position = m_session->songPosition().quarters * 4.0
+			* fna::Sequencer::ticksPerStep(std::min<uint32_t>(m_patterns[m_pattern].multiplier, 3));
+		if(const auto tempo = m_clock.hold(position, m_tempo); tempo != m_tempo)
+			setTempo(tempo);
+	}
+
+	// ---- audio ----
+
+	uint32_t Monomachine::latency() const
+	{
+		return m_session->songPosition().latencyHostFrames;
+	}
+
+	void Monomachine::render(const float* const* _in, float* const* _out, const size_t _frames)
+	{
+		size_t done = 0, next = 0;
+		// in the order they came: a message is never before one that came earlier
+		uint32_t due = 0;
+		while(done < _frames || next < m_in.size())
+		{
+			m_now = static_cast<uint32_t>(done);
+			while(next < m_in.size())
+			{
+				due = std::max(due, m_in[next].offset);
+				if(due > done && done < _frames)
+					break;
+				handle(m_in[next++]);
+			}
+			if(done >= _frames)
+				break;
+			auto n = std::min(g_block, _frames - done);
+			if(next < m_in.size())
+				n = std::min<size_t>(n, due - done);
+			std::array<const float*, 2> in{_in && _in[0] ? _in[0] + done : nullptr, _in && _in[1] ? _in[1] + done : nullptr};
+			std::array<float*, g_outputs> out{};
+			for(size_t i = 0; i < g_outputs; ++i)
+				out[i] = _out[i] ? _out[i] + done : nullptr;
+			renderBlock(in.data(), out.data(), n);
+			done += n;
+		}
+		m_in.clear();
+		m_sysexIn.clear();
+	}
+
+	void Monomachine::renderBlock(const float* const* _in, float* const* _out, const size_t _frames)
+	{
+		std::array<float, g_block> left{}, right{};
+		std::array<fna::Session::TapPair, 3> taps;
+		for(size_t i = 0; i < taps.size(); ++i)
+			taps[i] = {m_tap[i * 2].data(), m_tap[i * 2 + 1].data()};
+		if(!m_session->render(left.data(), right.data(), _frames, _in[0], _in[1], taps.data(), taps.size()))
+		{
+			left.fill(0);
+			right.fill(0);
+			for(auto& t : m_tap)
+				std::fill(t.begin(), t.end(), 0.0f);
+		}
+		for(size_t c = 0; c < g_outputs; ++c)
+		{
+			if(!_out[c])
+				continue;
+			const auto* const main = c == 0 ? left.data() : c == 1 ? right.data() : nullptr;
+			for(size_t i = 0; i < _frames; ++i)
+				_out[c][i] = g_outputGain * ((main ? main[i] : 0.0f) + m_tap[c][i]);
+		}
+		if(m_playing && global().clockOut)
+		{
+			const double tick = static_cast<double>(ClockFollower::g_tickNumerator) / m_tempo;
+			while(m_clockOut < static_cast<double>(_frames))
+			{
+				m_out.push_back({m_now + static_cast<uint32_t>(m_clockOut), {0xf8}});
+				m_clockOut += tick;
+			}
+			m_clockOut -= static_cast<double>(_frames);
+		}
+		m_frame += _frames;
+		midiAdvance(_frames);
+		afterBlock();
+	}
+
+	// The sequencer's position is the step it starts next.
+	size_t Monomachine::playingStep() const
+	{
+		const auto& q = m_session->sequencer();
+		const auto length = m_part.length ? m_part.length : std::max<size_t>(1, m_patterns[m_pattern].length);
+		const auto next = q.playheadStep(0);
+		return m_part.start + (q.stepCounter() == 0 && next == 0 ? 0 : (next + length - 1) % length);
+	}
+
+	Monomachine::Status Monomachine::status() const
+	{
+		Status s;
+		s.playing = m_playing;
+		s.songMode = m_songMode;
+		s.mutes = m_mutes;
+		s.kit = m_kitSlot;
+		s.pattern = m_pattern;
+		s.songRow = std::max(m_row, 0);
+		s.songSteps = std::max(m_songSteps, 0);
+		s.tempo = m_tempo;
+		s.bankGroup = m_bankGroup;
+		s.dumps = m_dumps;
+		s.badDumps = m_badDumps;
+		if(m_playing || m_paused)
+			s.step = static_cast<int>(playingStep());
+		return s;
+	}
+
+	// ---- the state ----
+
+	void Monomachine::getState(Bytes& _state) const
+	{
+		_state.insert(_state.end(), g_stateId.begin(), g_stateId.end());
+		for(const auto& g : m_globals)
+			chunk(_state, 'D', ed::encodeMmGlobal(g));
+		for(const auto& s : m_songs)
+			if(s != emptySong(s.position))
+				chunk(_state, 'D', ed::encodeMmSong(s));
+		for(const auto& k : m_kits)
+			if(k != blankMonoKit(k.position))
+				chunk(_state, 'D', ed::encodeMmKit(k));
+		for(const auto& p : m_patterns)
+			if(p != blankMonoPattern(p.position))
+				chunk(_state, 'D', ed::encodeMmPattern(p));
+		chunk(_state, 'K', ed::encodeMmKit(m_kit));
+		chunk(_state, 'G', ed::encodeMmSong(m_song));
+		chunk(_state, 'S', {m_global, m_pattern, m_kitSlot, m_songSlot, static_cast<uint8_t>(m_songMode ? 1 : 0), m_track, static_cast<uint8_t>(m_mutes & 0xff),
+			static_cast<uint8_t>(m_mutes >> 8), static_cast<uint8_t>(m_tempo & 0xff), static_cast<uint8_t>(m_tempo >> 8), static_cast<uint8_t>(m_poly ? 1 : 0),
+			m_midiSeq, m_bankGroup});
+	}
+
+	bool Monomachine::setState(const uint8_t* const _data, const size_t _size)
+	{
+		if(_size < g_stateId.size() || !std::equal(g_stateId.begin(), g_stateId.end(), _data))
+			return false;
+		// the block is whole before anything changes
+		struct Chunk
+		{
+			char kind;
+			Bytes data;
+		};
+		std::vector<Chunk> parts;
+		for(size_t at = g_stateId.size(); at < _size;)
+		{
+			if(_size - at < 5)
+				return false;
+			const auto size = get32(_data + at + 1);
+			if(size > _size - at - 5)
+				return false;
+			parts.push_back({static_cast<char>(_data[at]), Bytes(_data + at + 5, _data + at + 5 + size)});
+			at += 5 + size_t{size};
+		}
+
+		stop();
+		for(uint8_t i = 0; i < g_patterns; ++i)
+		{
+			m_patterns[i] = blankMonoPattern(i);
+			m_kits[i] = blankMonoKit(i);
+		}
+		for(uint8_t i = 0; i < Song::g_slots; ++i)
+			m_songs[i] = emptySong(i);
+		m_song = m_songs[0];
+		m_chain = {};
+		std::optional<Kit> working;
+		Bytes selection;
+		for(const auto& p : parts)
+		{
+			switch(p.kind)
+			{
+			case 'D':
+				if(p.data.size() >= 8)
+					onDump(p.data);
+				break;
+			case 'K': working = ed::decodeMmKit(p.data); break;
+			case 'G':
+				if(const auto s = ed::decodeMmSong(p.data))
+					m_song = *s;
+				break;
+			case 'S': selection = p.data; break;
+			default: break;		// a later version's
+			}
+		}
+		m_dumps = m_badDumps = 0;
+		if(selection.size() >= 13)
+		{
+			m_global = selection[0] % Global::g_slots;
+			m_pattern = selection[1] & 0x7f;
+			m_kitSlot = selection[2] & 0x7f;
+			m_songSlot = selection[3] % Song::g_slots;
+			m_songMode = selection[4] != 0;
+			m_track = selection[5] % g_tracks;
+			m_mutes = static_cast<uint16_t>((selection[6] | (selection[7] << 8)) & 0xfff);
+			m_tempo = std::clamp(static_cast<uint16_t>(selection[8] | (selection[9] << 8)), ClockFollower::g_minTempo, ClockFollower::g_maxTempo);
+			m_poly = selection[10] != 0;
+			m_midiSeq = selection[11] & 1;
+			m_bankGroup = selection[12] & 1;
+		}
+		m_row = 0;
+		loadKit(m_kitSlot);
+		if(working)
+		{
+			m_kit = *working;
+			m_kit.position = m_kitSlot;
+			applyKit();
+			kitChanged();
+		}
+		applyTune();
+		writePattern(m_patterns[m_pattern], {}, false);
+		setTempo(m_tempo);
+		return true;
+	}
+}

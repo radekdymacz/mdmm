@@ -1,5 +1,7 @@
 #pragma once
 
+#include "nativeClock.h"
+
 #include "elektronData/mdGlobal.h"
 #include "elektronData/mdKit.h"
 #include "elektronData/mdPattern.h"
@@ -203,10 +205,7 @@ namespace mdNative
 		// the MIDI clock followed
 		bool m_armed = false;
 		uint64_t m_frame = 0;
-		std::array<uint64_t, 25> m_clocks{};
-		size_t m_clockCount = 0;
-		uint64_t m_clocksSince = 0;
-		double m_clockBase = 0;
+		ClockFollower m_clock;
 
 		std::vector<Timed> m_in;
 		std::vector<Bytes> m_sysexIn;

@@ -86,11 +86,14 @@ else()
 	set_source_files_properties(${FNA_VENDORED} PROPERTIES COMPILE_OPTIONS -w)
 endif()
 
-# A Machinedrum in software on that engine (mdNative/): what the editor plays when there is no ROM.
+# A Machinedrum and a Monomachine in software on that engine (mdNative/): what the editors play when there is no ROM.
 add_library(mdNative STATIC
 	mdNative/nativeMachinedrum.cpp mdNative/nativeMachinedrum.h
 	mdNative/nativeMachines.cpp mdNative/nativeMachines.h
-	mdNative/nativeStarter.cpp)
+	mdNative/nativeStarter.cpp
+	mdNative/nativeMonomachine.cpp mdNative/nativeMonomachine.h
+	mdNative/nativeMonoStarter.cpp
+	mdNative/nativeClock.h)
 target_link_libraries(mdNative PUBLIC elektronData PRIVATE fnaEngine mdLib)
 target_include_directories(mdNative PUBLIC mdNative ${CMAKE_CURRENT_SOURCE_DIR}/../md ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 target_compile_features(mdNative PUBLIC cxx_std_17)
@@ -110,5 +113,12 @@ if(BUILD_TESTING)
 	foreach(part machines protocol trigs plays song clock state blocks)
 		add_test(NAME nativeMachinedrumTest-${part} COMMAND nativeMachinedrumTest ${part})
 		set_tests_properties(nativeMachinedrumTest-${part} PROPERTIES LABELS "UnitTest" TIMEOUT 120)
+	endforeach()
+	add_executable(nativeMonomachineTest mdNative/nativeMonomachineTest.cpp)
+	target_link_libraries(nativeMonomachineTest PRIVATE mdNative)
+	set_property(TARGET nativeMonomachineTest PROPERTY FOLDER "Elektron/test")
+	foreach(part machines protocol plays notes song midi clock state starter blocks)
+		add_test(NAME nativeMonomachineTest-${part} COMMAND nativeMonomachineTest ${part})
+		set_tests_properties(nativeMonomachineTest-${part} PROPERTIES LABELS "UnitTest" TIMEOUT 120)
 	endforeach()
 endif()

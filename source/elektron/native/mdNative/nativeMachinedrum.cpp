@@ -16,12 +16,15 @@
 namespace mdNative
 {
 	namespace ed = elektronData;
+	static_assert(ClockFollower::g_tickNumerator == fna::Sequencer::tickNumerator);
 
 	namespace
 	{
+		// The engine works about 14 dB below the machine's outputs. Set so that GND-SIN (LEV 100, velocity 100) has the level
+		// measured on the OS (doc/modern-ux/PROBES-manual-gaps.md, P9).
+		constexpr float g_outputGain = 5.0f;
 		constexpr size_t g_block = 64;
 		constexpr uint8_t g_level = 24;
-		constexpr uint16_t g_minTempo = 30 * 24, g_maxTempo = 300 * 24;
 		constexpr std::array<uint8_t, 4> g_stateId{'N', 'M', 'D', '1'};
 
 		fna::LockParameter lockOf(const uint32_t _model, const uint8_t _param, bool& _known)
@@ -706,6 +709,8 @@ namespace mdNative
 		if(_param < 8)
 		{
 			std::array<double, 8> knobs{};
+			if(machine.type == static_cast<uint8_t>(fna::MachineType::MdPiSdCandidate))
+				knobs[7] = 64;		// not a parameter of the machine (knobOfParam)
 			for(uint8_t i = 0; i < 8; ++i)
 				if(const int k = knobOfParam(m_kit.models[_t], i); k >= 0)
 					knobs[static_cast<size_t>(k)] = v[i];
@@ -978,7 +983,7 @@ namespace mdNative
 			m_pattern = static_cast<uint8_t>(m_queued);
 			m_queued = -1;
 		}
-		m_clocksSince = 0;	// another tempo multiplier counts other ticks
+		m_clock.restart();	// another tempo multiplier counts other ticks
 	}
 
 	void Machinedrum::afterBlock()
@@ -1021,7 +1026,7 @@ namespace mdNative
 
 	void Machinedrum::setTempo(const uint16_t _tempo)
 	{
-		m_tempo = std::clamp(_tempo, g_minTempo, g_maxTempo);
+		m_tempo = std::clamp(_tempo, ClockFollower::g_minTempo, ClockFollower::g_maxTempo);
 		if(m_playing)
 			m_session->setTransport(true, bpm());
 		else
@@ -1078,7 +1083,7 @@ namespace mdNative
 			m_session->setTransport(true, bpm());
 		m_kitLoads = m_session->engine().kitLoadCount();
 		m_rowPasses = m_session->patternPasses();
-		m_clocksSince = 0;
+		m_clock.restart();
 		m_position = -1;
 		m_clockOut = 0;
 		if(global().syncFlags & ed::mdGlobalBits::g_ctrlOut)
@@ -1110,7 +1115,7 @@ namespace mdNative
 			}
 			m_playing = true;
 			m_paused = false;
-			m_clocksSince = 0;
+			m_clock.restart();
 			m_session->continueTransport(bpm());
 			if(global().syncFlags & ed::mdGlobalBits::g_ctrlOut)
 				send({0xfb});
@@ -1227,48 +1232,20 @@ namespace mdNative
 		return true;
 	}
 
-	// One clock of 24 a quarter: the tempo is the mean of the last quarter's clocks, and the sequencer is held to their count.
 	void Machinedrum::clockTick()
 	{
 		if(!follows())
 			return;
-		const auto now = m_frame;
-		if(m_clockCount && now - m_clocks[(m_clockCount - 1) % m_clocks.size()] > g_sampleRate / 4)
-			m_clockCount = 0;	// the clock was away
-		m_clocks[m_clockCount++ % m_clocks.size()] = now;
-		const auto spans = std::min(m_clockCount, m_clocks.size()) - 1;
-		double measured = m_tempo;
-		if(spans)
-		{
-			const auto first = m_clocks[(m_clockCount - 1 - spans) % m_clocks.size()];
-			if(now > first)
-				measured = static_cast<double>(fna::Sequencer::tickNumerator) * static_cast<double>(spans) / static_cast<double>(now - first);
-		}
-		if(m_armed)
-		{
-			if(spans)
-				m_tempo = static_cast<uint16_t>(std::clamp<double>(std::lround(measured), g_minTempo, g_maxTempo));
-			begin(0);
-		}
+		const auto measured = m_clock.clock(m_frame, m_tempo);
 		if(!m_playing)
-		{
-			if(spans)
-				m_tempo = static_cast<uint16_t>(std::clamp<double>(std::lround(measured), g_minTempo, g_maxTempo));
+			m_tempo = measured;
+		if(m_armed)
+			begin(0);
+		if(!m_playing)
 			return;
-		}
-		// the engine's own position in clocks, from where the count began
-		const auto position = m_session->songPosition();
-		const double ticks = position.quarters * 4.0 * fna::Sequencer::ticksPerStep(std::min<uint32_t>(m_patterns[m_pattern].tempoMultiplier, 3));
-		if(!m_clocksSince)
-			m_clockBase = ticks;
-		const double error = static_cast<double>(m_clocksSince) - (ticks - m_clockBase);
-		++m_clocksSince;
-		if(spans < 6)
-			return;
-		if(std::abs(error) > 0.02)
-			measured *= 1.0 + std::clamp(error * 0.05, -0.05, 0.05);
-		const auto tempo = static_cast<uint16_t>(std::clamp<double>(std::lround(measured), g_minTempo, g_maxTempo));
-		if(std::abs(int(tempo) - int(m_tempo)) > (std::abs(error) > 0.02 ? 0 : 2))
+		const double position = m_session->songPosition().quarters * 4.0
+			* fna::Sequencer::ticksPerStep(std::min<uint32_t>(m_patterns[m_pattern].tempoMultiplier, 3));
+		if(const auto tempo = m_clock.hold(position, m_tempo); tempo != m_tempo)
 			setTempo(tempo);
 	}
 
@@ -1329,7 +1306,7 @@ namespace mdNative
 				continue;
 			const auto* const main = c == 0 ? left.data() : c == 1 ? right.data() : nullptr;
 			for(size_t i = 0; i < _frames; ++i)
-				_out[c][i] = (main ? main[i] : 0.0f) + taps[c].left[i] + taps[c].right[i];
+				_out[c][i] = g_outputGain * ((main ? main[i] : 0.0f) + taps[c].left[i] + taps[c].right[i]);
 		}
 		if(m_playing && (global().syncFlags & ed::mdGlobalBits::g_tempoOut))
 		{
@@ -1511,7 +1488,7 @@ namespace mdNative
 			m_songMode = selection[4] != 0;
 			m_track = selection[5] & 0x0f;
 			m_mutes = static_cast<uint16_t>(selection[6] | (selection[7] << 8));
-			m_tempo = std::clamp(static_cast<uint16_t>(selection[8] | (selection[9] << 8)), g_minTempo, g_maxTempo);
+			m_tempo = std::clamp(static_cast<uint16_t>(selection[8] | (selection[9] << 8)), ClockFollower::g_minTempo, ClockFollower::g_maxTempo);
 		}
 		m_row = 0;
 		loadKit(m_kitSlot);

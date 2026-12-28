@@ -47,7 +47,7 @@ namespace mdNative
 			{"EFM-HH", {64, 30, 64, 64, 40, 40, 60, 20}},
 			{"EFM-CY", {64, 80, 20, 60, 40, 40, 80, 0}},
 			{"P-I-BD", {64, 64, 60, 60, 50, 40, 0, 0}},
-			{"P-I-SD", {64, 60, 64, 50, 60, 70, 60, 50}},
+			{"P-I-SD", {64, 60, 64, 50, 60, 70, 60, 0}},
 			{"P-I-MT", {64, 70, 60, 60, 64, 40, 64, 40}},
 			{"P-I-ML", {64, 64, 60, 60, 0, 0, 0, 0}},
 			{"P-I-MA", {40, 40, 40, 0, 64, 64, 0, 0}},
@@ -144,7 +144,10 @@ namespace mdNative
 	{
 		if(_param > 7)
 			return -1;
-		if(mapMachine(_model).type != static_cast<uint8_t>(fna::MachineType::MdPiMaCandidate))
+		const auto type = mapMachine(_model).type;
+		if(type == static_cast<uint8_t>(fna::MachineType::MdPiSdCandidate) && _param == 7)
+			return -1;		// no knob there, and OS 1.63's sound does not follow the value
+		if(type != static_cast<uint8_t>(fna::MachineType::MdPiMaCandidate))
 			return _param;
 		constexpr std::array<int8_t, 8> slots{0, 1, 2, -1, 3, 4, -1, -1};
 		return slots[_param];

@@ -1,0 +1,276 @@
+#pragma once
+
+#include "nativeClock.h"
+
+#include "elektronData/mmGlobal.h"
+#include "elektronData/mmKit.h"
+#include "elektronData/mmPattern.h"
+#include "elektronData/mmSong.h"
+
+#include <array>
+#include <bitset>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace fna
+{
+	class Session;
+	struct TrackParameters;
+}
+
+namespace mdNative
+{
+	// A Monomachine in software without its firmware, as nativeMachinedrum.h's Machinedrum: it answers the machine's own
+	// MIDI, keeps its kits, patterns, songs and globals, and plays them on the Native Groovebox engine. What it does with a
+	// message follows what the editor's probes measured on OS 1.32B (doc/modern-ux/MM-P0-RESULT.md, PROBES-manual-gaps.md).
+	// Dumps are taken at any time: there is no SYSEX RECV screen here.
+	//
+	// Not played: the ASSIGN pages, the KEY switches (the filter always follows the note), the LEGATO switches, steps that
+	// start only the filter's or the LFOs' envelopes or hold locks without a trig, the arpeggiators on played notes and on
+	// the MIDI tracks, the locks of the MIDI tracks' LFOs, user waveforms.
+	//
+	// One thread at a time. Rendering allocates nothing; a SysEx dump received or answered allocates its value.
+	class Monomachine
+	{
+	public:
+		using Bytes = std::vector<uint8_t>;
+
+		static constexpr uint32_t g_sampleRate = 44100;
+		static constexpr size_t g_tracks = 6;
+		static constexpr size_t g_patterns = 128;
+		static constexpr size_t g_outputs = 6;	// A-F: AB, CD, EF
+
+		Monomachine();
+		~Monomachine();
+		Monomachine(const Monomachine&) = delete;
+		Monomachine& operator=(const Monomachine&) = delete;
+
+		// One complete MIDI message, _offset frames into the next render.
+		void receive(const uint8_t* _data, size_t _size, uint32_t _offset);
+
+		// The panel's keys the editor uses.
+		void play();		// again: pause
+		void stop();		// and every held note is let go; stopped already: the chain ends too
+		void toggleBankGroup() { m_bankGroup ^= 1; }
+		void selectTrack(size_t _track);	// the track the AUTO channel and POLY play
+		// BANK _bank (0-3) of the bank group held, the TRIG keys (0-15) pressed in order: one picks a pattern, more are a chain.
+		void pickPatterns(uint8_t _bank, const uint8_t* _trigs, size_t _count);
+
+		// _in: left and right (null: silence). _out: g_outputs channels, each may be null. Replaces them.
+		void render(const float* const* _in, float* const* _out, size_t _frames);
+
+		// What the machine sent since the last call, in order; _offset counts from the start of the last render.
+		struct Message
+		{
+			uint32_t offset = 0;
+			Bytes data;
+		};
+		std::vector<Message> takeOutput();
+		bool hasOutput() const { return !m_out.empty(); }
+
+		struct Status
+		{
+			int step = 0;			// the step that plays, 0-based
+			int pattern = 0;
+			int kit = 0;
+			int songRow = 0;
+			int songSteps = 0;		// played since PLAY
+			uint16_t mutes = 0;		// bits 0-5 the synth tracks, 6-11 the MIDI tracks
+			uint16_t tempo = 0;		// BPM x 24
+			uint8_t bankGroup = 0;	// 0 A-D, 1 E-H
+			bool playing = false;
+			bool songMode = false;
+			uint32_t dumps = 0;		// dumps taken so far
+			uint32_t badDumps = 0;	// and refused
+		};
+		Status status() const;
+		uint32_t latency() const;	// frames from an event to its sound
+
+		struct Chain
+		{
+			std::array<uint8_t, 16> patterns{};
+			size_t length = 0;		// 0: none
+			size_t next = 0;		// the entry that comes next
+		};
+		const Chain& chain() const { return m_chain; }
+
+		// The kit that plays, unsaved edits included; its version counts the changes.
+		const elektronData::MmKit& workingKit() const { return m_kit; }
+		uint32_t workingKitVersion() const { return m_kitVersion; }
+		uint8_t kitSlot() const { return m_kitSlot; }
+		const elektronData::MmPattern& pattern(const uint8_t _slot) const { return m_patterns[_slot & 127]; }
+		const elektronData::MmGlobal& global() const { return m_globals[m_global]; }
+
+		// Everything the machine keeps, as one block (documents as their own SysEx dumps). setState changes nothing when
+		// the block is not one.
+		void getState(Bytes& _state) const;
+		bool setState(const uint8_t* _data, size_t _size);
+
+		// Back to the start content (monomachineStarter).
+		void reset();
+
+	private:
+		using Kit = elektronData::MmKit;
+		using Pattern = elektronData::MmPattern;
+		using Song = elektronData::MmSong;
+		using Global = elektronData::MmGlobal;
+
+		struct Timed
+		{
+			uint32_t offset = 0;
+			uint8_t size = 0;			// 1-3: a short message; 0: m_sysexIn[index]
+			std::array<uint8_t, 3> data{};
+			size_t index = 0;
+		};
+		// What of a pattern plays: a song row takes a part of it, transposed.
+		struct Part
+		{
+			size_t start = 0;
+			size_t length = 0;		// 0: to the pattern's end
+			int transpose = 0;
+			std::array<int8_t, g_tracks> tracks{}, midiTracks{};
+		};
+
+		void handle(const Timed& _message);
+		void onShort(uint8_t _status, uint8_t _a, uint8_t _b);
+		void onTrackMessage(size_t _track, uint8_t _status, uint8_t _a, uint8_t _b);
+		void onNrpn(uint8_t _track, uint8_t _param, uint8_t _value);
+		void onMultiTrig(uint8_t _note, uint8_t _velocity);
+		void onMultiMap(uint8_t _note, uint8_t _velocity);
+		void onSysex(const Bytes& _m);
+		void onCommand(const Bytes& _m);
+		void onDump(const Bytes& _m);
+		void send(Bytes _m);
+		void sendStatus(uint8_t _param);
+
+		void note(size_t _track, uint8_t _note, uint8_t _velocity);
+		void release(size_t _track);
+		void releaseAll();
+
+		// the working kit into the engine
+		void loadKit(uint8_t _slot);
+		void kitChanged() { ++m_kitVersion; }
+		void applyKit();
+		void applyTrack(size_t _track);
+		void applyPage(size_t _track, size_t _page);
+		void applyRouting();
+		void applyMutes();
+		void applyTune();
+		void setParam(size_t _track, uint8_t _page, uint8_t _index, uint8_t _value);
+
+		// patterns into the sequencer
+		void writePattern(const Pattern& _pattern, const Part& _part, bool _blank);
+		void writeTrack(const Pattern& _pattern, size_t _track, size_t _start, size_t _length);
+		void selectPattern(uint8_t _slot);
+		void stage(uint8_t _slot, const Part& _part);
+		void playingPatternChanged();
+		Part partOf(int _row) const;
+		Part playingPart() const;
+		void cueRow(int _row);
+		int nextRow();
+		void startRow(int _row);
+		void rowBegins();
+		void clearLoops() { m_loops.fill(-1); }
+		void afterBlock();
+		void switched();
+
+		// the MIDI tracks
+		void midiStep(size_t _step);
+		void midiAdvance(size_t _frames);
+		void midiRelease(size_t _track);
+
+		// transport
+		float bpm() const { return static_cast<float>(m_tempo) / 24.0f; }
+		bool follows() const { return global().tempoSync != 0; }
+		bool transportIn() const { return global().transportIn != 0; }
+		void start();
+		void begin(size_t _step);
+		void pause();
+		void resume();
+		void clockTick();
+		void setTempo(uint16_t _tempo);
+		void renderBlock(const float* const* _in, float* const* _out, size_t _frames);
+		size_t playingStep() const;
+
+		std::unique_ptr<fna::Session> m_session;
+		std::unique_ptr<fna::TrackParameters> m_blank;	// a track as the engine makes it
+		std::unique_ptr<fna::TrackParameters> m_build;
+
+		std::vector<Kit> m_kits;
+		std::vector<Pattern> m_patterns;
+		std::vector<Song> m_songs;
+		std::vector<Global> m_globals;
+
+		Kit m_kit;				// the working kit
+		Song m_song;			// the working song
+		uint32_t m_kitVersion = 1;
+		uint8_t m_kitSlot = 0;
+		uint8_t m_pattern = 0;
+		int m_queued = -1;		// pattern mode: the pattern that comes next
+		uint8_t m_songSlot = 0;
+		uint8_t m_global = 0;
+		uint8_t m_track = 0;
+		uint8_t m_midiSeq = 0;		// SET STATUS 0x21, kept
+		uint8_t m_midiTrack = 0;
+		uint8_t m_bankGroup = 0;
+		uint16_t m_mutes = 0;
+		uint16_t m_tempo = 120 * 24;
+		int m_multiTranspose = 0;	// what a MULTI TRIG or MULTI MAP key added
+		bool m_songMode = false;
+		bool m_poly = false;
+		Chain m_chain;
+		uint32_t m_dumps = 0, m_badDumps = 0;
+
+		std::array<std::bitset<128>, g_tracks> m_held;	// the notes MIDI holds
+		std::array<uint8_t, 2> m_nrpn{0x7f, 0x7f};
+
+		bool m_playing = false;
+		bool m_paused = false;
+		int m_position = -1;	// a song position received while stopped
+		int m_row = 0;
+		int m_cued = -1;		// the row that comes next, -1 none yet
+		uint32_t m_rowPasses = 0;	// the sequencer's passes when the row began
+		int m_rowRepeats = 0;
+		bool m_staged = false;		// a pattern waits in the sequencer
+		bool m_ending = false;		// the song ends with this pass
+		uint32_t m_kitLoads = 0;
+		std::array<int16_t, Song::g_rows> m_loops{};
+		Part m_part;				// what plays
+		uint64_t m_steps = 0;		// the sequencer's steps handled
+		int m_songSteps = 0;
+
+		struct MidiVoice
+		{
+			std::array<uint8_t, 8> notes{};
+			uint8_t count = 0;
+			uint8_t channel = 0;
+			double left = 0;		// frames to the note offs; negative: until a NOTE OFF
+			std::array<uint8_t, 6> sent{};	// PB, PCHG, CC1-4 as they were sent last; 0xff none
+		};
+		std::array<MidiVoice, g_tracks> m_midi;
+
+		bool m_armed = false;
+		uint64_t m_frame = 0;
+		ClockFollower m_clock;
+
+		std::vector<Timed> m_in;
+		std::vector<Bytes> m_sysexIn;
+		std::vector<Message> m_out;
+		uint32_t m_now = 0;			// the frame of the render that is being made
+		double m_clockOut = 0;		// frames to the next MIDI clock sent
+
+		std::array<std::vector<float>, 6> m_tap;
+	};
+
+	// The engine's machine for a Monomachine machine number (SysEx 0x5b), as fna::MachineType; an unknown one is GND-GND.
+	uint8_t monomachineType(uint8_t _machine);
+
+	// This project's own start values and content (nativeMonoStarter.cpp): the seven DATA pages a machine starts at when it
+	// is assigned, and the kits and patterns of a new machine.
+	std::array<std::array<uint8_t, 8>, 7> monomachineStart(uint8_t _machine);
+	void monomachineStarter(std::vector<elektronData::MmKit>& _kits, std::vector<elektronData::MmPattern>& _patterns);
+	elektronData::MmKit blankMonoKit(uint8_t _slot);
+	elektronData::MmPattern blankMonoPattern(uint8_t _slot);
+}
