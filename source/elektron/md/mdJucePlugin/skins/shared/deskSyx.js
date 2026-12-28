@@ -24,12 +24,12 @@
                             changed, unknown, "no reply", commands, unsent, items:[{kind, slot, name, outcome, text}]} (check: same, differs,
                             unknown, "no reply"); readBack false (I-038): the report is {readBack:false, sent, commands, unsent, items:[]}}
      Syx.exported(m)       {type:"syxExport", ok, running?, text}
-     Syx.exportInfo(m)     {type:"syxExportInfo", model, kinds:{kind:{slots, held, used, first, last}}}
+     Syx.exportInfo(m)     {type:"syxExportInfo", model, kinds:{kind:{slots, held, used, first, last}}, playing:{pattern?, kit?}}
      Syx.resetNews(m)      {type:"syxReset", phase, done, total, text}: a factory reset being prepared
      Syx.openExport()      the export panel (the engine menu's EXPORT SYSEX…)
      Syx.reset()           Reset machine…: the question (the engine menu's RESET MACHINE…)
      Syx.menu(value)       an engine menu entry of the panel's (import, export, reset): true when it was one
-     Syx.host = {choose(), start(kinds, skip, {placeAt, checkOnly, readBack}), stop(), place(placeAt), exportInfo(), exportSave({kinds?, ranges?}),
+     Syx.host = {choose(), start(kinds, skip, {placeAt, checkOnly, readBack}), stop(), place(placeAt), exportInfo(), exportSave({kinds?, ranges?} or {playing, name}),
                  reset(how), ask(html, keys), say(text), machine, factory, samples, memory(), factoryMemory()}   the app's host (machine:
                  its name; factory: it has a factory reset; samples: it keeps samples (the reset's words); I-024: memory() the plug-in's machineMemory, factoryMemory() start
                  from factory memory, a third choice of Reset machine… where memory().available)
@@ -117,6 +117,17 @@ const Syx = (() => {
 		const on = Object.keys(kinds).filter(k => kinds[k].on);
 		return { kinds: on, ranges: Object.fromEntries(on.map(k => [k, [Math.min(kinds[k].from, kinds[k].to), Math.max(kinds[k].from, kinds[k].to)]])) };
 	}
+	/* what plays now, a key each: the pattern with its kit, the kit alone, the pattern alone; a slot the host does not name is not offered.
+	   {label, title, request}: the kit goes as it sounds, its unsaved edits in it */
+	function playingKeys(info) {
+		const p = info?.playing || {}, hasP = Number.isInteger(p.pattern), hasK = Number.isInteger(p.kit), out = [];
+		const P = hasP ? slotLabel("pattern", p.pattern) : "", K = hasK ? slotLabel("kit", p.kit) : "", m = info?.model || "machine";
+		const kitWords = "the kit as it sounds now, unsaved edits included";
+		if (hasP && hasK) out.push({ id: "both", label: `Pattern ${P} + kit ${K}`, title: `One .syx with the pattern that plays and ${kitWords}`, request: { playing: ["pattern", "kit"], name: `${m} ${P} ${K}` } });
+		if (hasK) out.push({ id: "kit", label: `Kit ${K}`, title: `One .syx with ${kitWords}`, request: { playing: ["kit"], name: `${m} ${K}` } });
+		if (hasP) out.push({ id: "pattern", label: `Pattern ${P}`, title: "One .syx with the pattern that plays, without its kit", request: { playing: ["pattern"], name: `${m} ${P}` } });
+		return out;
+	}
 	function exportLine(all, kinds, info) {
 		if (all) {
 			const f = info?.kinds || {}, held = ["kit", "pattern", "song", "global"].map(k => f[k] ? `${f[k].held} ${KINDS.find(x => x[0] === k)[1].toLowerCase()}` : "").filter(Boolean);
@@ -157,7 +168,7 @@ const Syx = (() => {
 		return { text: `${all ? "✓ " : ""}${verb} ${kp.done} of ${kp.total}`, pct: Math.round(kp.done / kp.total * 100) };
 	}
 	const model = { readBackLoad, readBackSave, readBackTick, KINDS, OFF, slotLabel, capacity, layout, kindSums, toggleRange, outcomes, footLine, kindLine, OUTCOME, placeFirst, EXPORT_KINDS, rangeLabel,
-		exportDefaults, exportRequest, exportLine };
+		exportDefaults, exportRequest, exportLine, playingKeys };
 
 	/* ---- the panel ---- */
 	const pop = document.createElement("div");
@@ -285,7 +296,9 @@ const Syx = (() => {
 				: f[k] ? `${f[k].used} used of ${f[k].slots}${f[k].held < f[k].slots ? ` · ${f[k].held} read so far` : ""}${k === "global" ? " · MIDI channels and settings" : ""}${k === "song" ? " · a song's patterns and kits are not added by themselves: tick them too" : ""}` : "";
 			return `<label class="sxrow"><input type="checkbox" data-sxk="${k}"${c.on ? " checked" : ""}${ex.all ? " disabled" : ""}><b>${esc(label)}</b><span class="sxrng">${v("from", c.from)}<i>–</i>${v("to", c.to)}</span><small>${esc(sub)}</small></label>`;
 		};
+		const now = playingKeys(ex.info);
 		pop.innerHTML = `<div class="libhead syxhead"><span class="cap">Export SysEx</span><span class="lcdchip">${esc(ex.info?.model || "")}</span><span class="syxfile">machine → one .syx file</span><button type="button" class="libx" data-syxgo="close" title="Close (Esc)">Esc</button></div>
+			${now.length ? `<div class="sxnow"><b>Playing now</b><span class="btnrow">${now.map(n => `<button type="button" data-sxnow="${n.id}" title="${esc(n.title)}">${esc(n.label)}…</button>`).join("")}</span></div>` : ""}
 			<div class="sxall"><label class="sxrow"><input type="checkbox" data-sxk="all"${ex.all ? " checked" : ""}><b>All</b><span class="sxrng"></span><small>a full backup: every kit, pattern, song and global. Untick to choose kinds and ranges</small></label></div>
 			<div class="sxlist">${ex.info ? EXPORT_KINDS.map(row).join("") : `<p class="syxnote">Asking the editor what it holds…</p>`}</div>
 			<div class="syxfoot"><div class="syxmsg"><p class="syxsum">${esc(exportLine(ex.all, ex.kinds, ex.info))}</p></div><div class="btnrow"><button type="button" data-syxgo="close">Cancel</button><button type="button" class="go" data-syxgo="save"${!ex.all && !Object.values(ex.kinds).some(c => c.on) ? " disabled" : ""}>Save .syx…</button></div></div>`;
@@ -469,6 +482,12 @@ const Syx = (() => {
 		if (!pop.contains(e.target)) return;
 		const sv = e.target.closest("[data-sxv]");
 		if (sv) { if (!sv.dataset.dragged) nudge(sv, e.shiftKey ? -1 : 1); delete sv.dataset.dragged; return; }
+		const sn = e.target.closest("[data-sxnow]");
+		if (sn && mode === "export" && hostHas("exportSave")) {
+			const k = playingKeys(ex.info).find(n => n.id === sn.dataset.sxnow);
+			if (k) { pop.hidden = true; Syx.host.exportSave(k.request); }
+			return;
+		}
 		const sp = e.target.closest("[data-sxp]");
 		if (sp && state === "preview" && mode === "import") {
 			const specific = sp.dataset.sxp === "specific";

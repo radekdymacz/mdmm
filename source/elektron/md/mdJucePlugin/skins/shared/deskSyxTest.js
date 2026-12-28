@@ -137,6 +137,10 @@ check(M.placeFirst([{ slot: 9, from: 3 }, { slot: 10, from: 4 }]) === 3 && M.pla
 	check(q.kinds.join() === "kit,global" && q.ranges.kit.join() === "2,5" && q.ranges.global.join() === "0,0", "a range set backwards goes from low to high");
 	check(M.exportLine(false, d, info) === "Kits K03–K06 · Globals G1.", "the export's line: " + M.exportLine(false, d, info));
 	check(M.exportLine(false, {}, info) === "Nothing chosen.", "nothing ticked");
+	const keys = M.playingKeys({ model: "Machinedrum", playing: { pattern: 17, kit: 4 } });
+	check(keys.map(k => k.label).join("|") === "Pattern B02 + kit K05|Kit K05|Pattern B02", "what plays: " + keys.map(k => k.label).join("|"));
+	check(JSON.stringify(keys[0].request) === '{"playing":["pattern","kit"],"name":"Machinedrum B02 K05"}' && keys[1].request.playing.join() === "kit", "what plays: the request and the file's name");
+	check(!M.playingKeys(info).length && M.playingKeys({ playing: { pattern: 0 } }).length === 1, "a slot the host does not name is not offered");
 	check(M.rangeLabel("wave", 0) === "W01" && M.rangeLabel("wave", 63) === "W64", "waveforms W01..W64");
 }
 

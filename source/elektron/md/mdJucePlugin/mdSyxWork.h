@@ -241,10 +241,13 @@ namespace mdJucePlugin
 		using Snapshot = std::vector<typename Traits::Model::Document>;
 
 		// What syxExport asks for: everything the editor holds (no kinds), or the kinds named with their ranges; the
-		// Monomachine's waveforms as one more kind ("wave"), read from the machine.
+		// Monomachine's waveforms as one more kind ("wave"), read from the machine. Or what plays now (playing: "kit",
+		// "pattern"): the kit as it sounds, its unsaved edits in it, and the pattern, each in its own slot.
 		struct ExportRequest
 		{
 			bool all = true;
+			bool playingKit = false;
+			bool playingPattern = false;
 			elektronData::SyxSelection select;
 			std::optional<elektronData::SyxRange> waves;
 		};
@@ -253,6 +256,16 @@ namespace mdJucePlugin
 		{
 			namespace ed = elektronData;
 			ExportRequest r;
+			if(const auto* playing = _message.find("playing"); playing && playing->isArray())
+			{
+				r.all = false;
+				for(const auto& k : playing->asArray())
+				{
+					r.playingKit |= k.isString() && k.asString() == "kit";
+					r.playingPattern |= k.isString() && k.asString() == "pattern";
+				}
+				return r;
+			}
 			const auto* kinds = _message.find("kinds");
 			if(!kinds || !kinds->isArray())
 				return r;
@@ -286,18 +299,54 @@ namespace mdJucePlugin
 			return r;
 		}
 
+		// The documents an export holds.
+		static typename Traits::Docs exportDocuments(const DeskT& _desk, const ExportRequest& _r)
+		{
+			namespace ed = elektronData;
+			auto docs = Traits::machine(_desk);
+			if(_r.all)
+				return docs;
+			auto select = _r.select;
+			const auto now = Traits::playing(_desk);
+			if(_r.playingPattern && now.pattern >= 0)
+				select[ed::SyxKind::Pattern] = ed::SyxRange{static_cast<uint8_t>(now.pattern), static_cast<uint8_t>(now.pattern)};
+			if(_r.playingKit && now.kit >= 0)
+			{
+				const auto slot = static_cast<uint8_t>(now.kit);
+				select[ed::SyxKind::Kit] = ed::SyxRange{slot, slot};
+				if(const auto* working = _desk.documents().workingKitOf(slot))
+					docs.kits[slot] = *working;
+			}
+			return ed::syxSelect(docs, select);
+		}
+
 		// The documents of an export, as one .syx (the waveforms come from the machine: exportStart).
 		static Bytes exportBytes(const DeskT& _desk, const ExportRequest& _r)
 		{
-			const auto docs = Traits::machine(_desk);
-			return elektronData::writeSyx(_r.all ? docs : elektronData::syxSelect(docs, _r.select));
+			return elektronData::writeSyx(exportDocuments(_desk, _r));
 		}
 
-		// What an export holds, in words: "12 kits, 18 patterns, 4 songs, 1 global".
+		// What an export holds, in words: "12 kits, 18 patterns, 4 songs, 1 global"; of what plays: "pattern A01, kit K05 as
+		// it sounds now" (without the last words where the editor knows only the stored slot).
 		static std::string exportWords(const DeskT& _desk, const ExportRequest& _r, const size_t _waves = 0)
 		{
-			const auto d = _r.all ? Traits::machine(_desk) : elektronData::syxSelect(Traits::machine(_desk), _r.select);
+			const auto d = exportDocuments(_desk, _r);
 			std::string t;
+			if(_r.playingKit || _r.playingPattern)
+			{
+				const auto two = [](const int _n) { return (_n < 10 ? "0" : "") + std::to_string(_n); };
+				if(!d.patterns.empty())
+				{
+					const int p = d.patterns.begin()->first;
+					t = std::string("pattern ") + static_cast<char>('A' + p / 16) + two(p % 16 + 1);
+				}
+				if(!d.kits.empty())
+				{
+					const auto k = d.kits.begin()->first;
+					t += (t.empty() ? "kit K" : ", kit K") + two(k + 1) + (_desk.documents().workingKitOf(k) ? " as it sounds now" : "");
+				}
+				return t.empty() ? "nothing" : t;
+			}
 			const auto add = [&t](const size_t _n, const char* _one, const char* _many)
 			{
 				if(!_n)
@@ -313,7 +362,8 @@ namespace mdJucePlugin
 		}
 
 		// The export panel's facts ({"type":"syxExportInfo"}): per kind its slots, how many the editor holds, how many
-		// hold data and the first and last of those (the panel's default range).
+		// hold data and the first and last of those (the panel's default range); playing: the slots of the pattern and the
+		// kit that play now, where the editor holds them.
 		static Value exportInfo(const DeskT& _desk)
 		{
 			namespace ed = elektronData;
@@ -354,6 +404,13 @@ namespace mdJucePlugin
 				kinds.set("wave", w);
 			}
 			m.set("kinds", kinds);
+			Value playing = Value::object();
+			const auto now = Traits::playing(_desk);
+			if(now.pattern >= 0 && docs.patterns.count(static_cast<uint8_t>(now.pattern)))
+				playing.set("pattern", now.pattern);
+			if(now.kit >= 0 && (docs.kits.count(static_cast<uint8_t>(now.kit)) || _desk.documents().workingKitOf(static_cast<uint8_t>(now.kit))))
+				playing.set("kit", now.kit);
+			m.set("playing", playing);
 			return m;
 		}
 

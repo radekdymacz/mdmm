@@ -439,8 +439,12 @@ namespace mdJucePlugin
 		}
 #endif
 		const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+		const auto* given = _save ? _request.find("name") : nullptr;
+		auto name = juce::File::createLegalFileName(given && given->isString() ? juce::String::fromUTF8(given->asString().c_str()) : juce::String()).trim();
+		if(name.isEmpty())
+			name = juce::String(getProcessor().getProperties().name) + " backup";
 		m_chooser = std::make_unique<juce::FileChooser>(_save ? "Export SysEx" : "Import SysEx (.syx)",
-			_save ? dir.getChildFile(juce::String(getProcessor().getProperties().name) + " backup.syx") : dir, "*.syx");
+			_save ? dir.getChildFile(name + ".syx") : dir, "*.syx");
 		const auto flags = _save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
 			: juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles;
 		m_chooser->launchAsync(flags, [this, _save, _request](const juce::FileChooser& _c)

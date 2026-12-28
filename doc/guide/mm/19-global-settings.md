@@ -144,6 +144,10 @@ On the machine the FILE menu sends and receives SysEx. In the editor you write a
 
 NOTE: On the machine KIT, PAT+KIT and SONG+PAT+KIT take the kits and patterns with them. In the editor you tick each kind and set its range.
 
+### Export what plays now
+
+At the top of the **Export SysEx** panel, **Playing now** has a key for the pattern and its kit together, one for the kit and one for the pattern. A click saves only that, to a file named after its slots. The kit goes as it sounds: edits you have not saved on the machine are in the file. Its slot on the machine stays as it was.
+
 ### Import
 
 1. Choose **IMPORT SYSEX…** in the engine menu, or drop a .syx file on the window (macOS only).

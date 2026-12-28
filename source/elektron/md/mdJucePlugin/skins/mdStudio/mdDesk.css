@@ -1603,6 +1603,8 @@ body.deskmidi #main,body.deskmidi #rail{opacity:.3;pointer-events:none;transitio
 .syx-export .sxall,.syx-export .sxlist{display:grid;gap:2px;padding:0 2px}
 .syx-export .sxall{border-bottom:2px solid var(--print);padding-bottom:4px}
 .syx-export.sxallon .sxlist{opacity:.45}
+.syx-export .sxnow{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px;border-bottom:1px solid var(--rule)}
+.sxnow b{font:600 13px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print)}
 .sxrow{display:grid;grid-template-columns:18px 110px 210px 1fr;gap:12px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--rule);font:500 14px var(--sans);color:var(--print);cursor:pointer}
 .sxrow b{font:600 13px var(--sans);letter-spacing:.14em;text-transform:uppercase}
 .sxrow small{font:12px var(--mono);color:var(--print3)}

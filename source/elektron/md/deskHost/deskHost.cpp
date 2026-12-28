@@ -107,13 +107,16 @@ namespace deskHost
 				"a kind not named in its own slots; each item says where it lands (slot), where it came from (from), whether it "
 				"overwrites data there; an item past the last slot does not land",
 				Action::SyxPlace),
-			row("syxExport", {{"kinds", ArgType::Array, 0, 0, true}, {"ranges", ArgType::Object, 0, 0, true}},
+			row("syxExport", {{"kinds", ArgType::Array, 0, 0, true}, {"ranges", ArgType::Object, 0, 0, true}, {"playing", ArgType::Array, 0, 0, true},
+					{"name", ArgType::Text, 0, 0, true}},
 				"the documents the editor holds as one .syx, through the window's native save dialog: every one (no kinds), or the kinds "
 				"named (global, kit, pattern, song; the Monomachine's DigiPRO waveforms as wave, read from the machine) with their "
-				"ranges ({\"kit\": [0, 11]}, from 0, inclusive; a kind without one: all its slots); syxExport messages follow",
+				"ranges ({\"kit\": [0, 11]}, from 0, inclusive; a kind without one: all its slots), or what plays now (playing: kit, "
+				"the kit as it sounds with its unsaved edits, and pattern, each in its own slot); name is the file name the dialog offers; "
+				"syxExport messages follow",
 				Action::SyxExport, Actor::Window),
 			row("syxExportInfo", {}, "the export panel's facts (a syxExportInfo message): per kind its slots, how many the editor holds, "
-				"how many hold data and the first and last of those", Action::SyxExportInfo),
+				"how many hold data and the first and last of those; and the slots of the pattern and the kit that play", Action::SyxExportInfo),
 			row("machineReset", {{"how", ArgType::Text, 0, 0, false, {"empty", "factory"}}},
 				"Reset machine: empty clears every kit, pattern and song (the library's Clear in each slot, sent as dumps; globals "
 				"and samples stay), factory brings back the factory kits, patterns and songs read from a second machine started "

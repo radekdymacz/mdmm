@@ -1812,12 +1812,28 @@
               "type": "object",
               "description": "B-196 (diagnostics; the page does not read it): the plug-in's parameter layer, which the emulator's kit values (CCs) go through: ready (synchronized: false holds them), haveGlobal and haveKit (its snapshots), base (the base channel it sends them on, 127 OFF), sent (how many it has sent), requests (its synchronization requests). Absent before the controller exists.",
               "properties": {
-                "ready": {"type": "boolean"},
-                "haveGlobal": {"type": "boolean"},
-                "haveKit": {"type": "boolean"},
-                "base": {"type": "integer", "minimum": 0, "maximum": 127},
-                "sent": {"type": "number", "minimum": 0},
-                "requests": {"type": "number", "minimum": 0}
+                "ready": {
+                  "type": "boolean"
+                },
+                "haveGlobal": {
+                  "type": "boolean"
+                },
+                "haveKit": {
+                  "type": "boolean"
+                },
+                "base": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 127
+                },
+                "sent": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "requests": {
+                  "type": "number",
+                  "minimum": 0
+                }
               }
             },
             "translated": {
@@ -2657,6 +2673,20 @@
                     "type": "integer",
                     "minimum": -1
                   }
+                }
+              }
+            },
+            "playing": {
+              "type": "object",
+              "description": "the slots of the pattern and the kit that play now, where the editor holds them",
+              "properties": {
+                "pattern": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "kit": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               }
             }
@@ -6965,7 +6995,7 @@
         },
         {
           "type": "object",
-          "description": "host: the documents the editor holds as one .syx, through the window's native save dialog: every one (no kinds), or the kinds named (global, kit, pattern, song; the Monomachine's DigiPRO waveforms as wave, read from the machine) with their ranges ({\"kit\": [0, 11]}, from 0, inclusive; a kind without one: all its slots); syxExport messages follow",
+          "description": "host: the documents the editor holds as one .syx, through the window's native save dialog: every one (no kinds), or the kinds named (global, kit, pattern, song; the Monomachine's DigiPRO waveforms as wave, read from the machine) with their ranges ({\"kit\": [0, 11]}, from 0, inclusive; a kind without one: all its slots), or what plays now (playing: kit, the kit as it sounds with its unsaved edits, and pattern, each in its own slot); name is the file name the dialog offers; syxExport messages follow",
           "required": ["op"],
           "properties": {
             "op": {
@@ -6986,13 +7016,19 @@
             },
             "ranges": {
               "type": "object"
+            },
+            "playing": {
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
             }
           },
           "additionalProperties": false
         },
         {
           "type": "object",
-          "description": "host: the export panel's facts (a syxExportInfo message): per kind its slots, how many the editor holds, how many hold data and the first and last of those",
+          "description": "host: the export panel's facts (a syxExportInfo message): per kind its slots, how many the editor holds, how many hold data and the first and last of those; and the slots of the pattern and the kit that play",
           "required": ["op"],
           "properties": {
             "op": {

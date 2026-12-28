@@ -169,6 +169,8 @@ The file holds every pattern, kit and song the editor has, and the globals. It i
 
 TIP: Export before you import or reset. Neither has an undo, and the export keeps a way back.
 
+**Export what plays now.** At the top of the **Export SysEx** panel, **Playing now** has a key for the pattern and its kit together, one for the kit and one for the pattern. A click saves only that, to a file named after its slots. The kit goes as it sounds: edits you have not saved on the machine are in the file. Its slot on the machine stays as it was.
+
 ## GLOBAL SYSEX SEND
 <!-- rows: MD-177 @c0f929 -->
 
