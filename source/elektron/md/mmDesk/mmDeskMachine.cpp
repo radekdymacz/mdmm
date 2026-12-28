@@ -316,14 +316,15 @@ namespace mmDesk
 
 	// 0.3.5: the firmware plays the song it loaded; a dump into the current song's slot is heard after LOAD SONG,
 	// which it takes only while stopped. Once the dumps have landed (SYSEX RECV done, nothing pending) and the machine
-	// is stopped in SONG mode, the desk loads the song again by itself; a playing machine gets it at its next stop.
+	// is stopped in SONG mode, the desk loads the song again by itself; a playing or
+	// paused machine (B-210) gets it at its next stop.
 	void MmMachine::pumpSongReload(const double _now)
 	{
 		if(m_recv.state() != RecvSession::State::Idle || m_recv.queued() > 0)
 			m_recvHeldMs = _now;
 		if(!m_songReloadNeeded || m_curSong < 0)
 			return;
-		if(m_playing || m_songMode != 1 || _now - m_songEditedMs < g_songReloadQuietMs || busy() || !m_stream.open()
+		if(m_playing || m_paused || m_songMode != 1 || _now - m_songEditedMs < g_songReloadQuietMs || busy() || !m_stream.open()
 			|| m_recv.state() != RecvSession::State::Idle || m_stream.waiting() > 0 || m_recv.queued() > 0)
 			return;
 		// B-202: not between two edits: the next one comes soon after SYSEX RECV left (a row's + pressed again)

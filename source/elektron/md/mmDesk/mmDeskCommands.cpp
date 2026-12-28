@@ -120,7 +120,8 @@ namespace mmDesk
 
 	// SAVE SONG stores the song the machine holds. The desk's edits are dumps into the slot and the machine loads them
 	// only when it is stopped in SONG mode (pumpSongReload), so until then it would store its older song over them:
-	// asked first, with the way that loses nothing (load the edits, then save) when the machine is stopped.
+	// asked first, with the way that loses nothing (load the edits, then save) when the machine is stopped (B-210: paused
+	// is not stopped, LOAD SONG is refused then).
 	Outcome MmMachine::askSaveSong(const Value& _command, const Documents&)
 	{
 		const auto s = num(_command, "s", m_curSong);
@@ -128,7 +129,7 @@ namespace mmDesk
 			return ok();
 		auto o = ask("overwriteSlot", "<b>S" + std::string(s < 9 ? "0" : "") + std::to_string(s + 1) + "</b> was edited here and the machine has not loaded the edits yet:"
 			" saving now stores the song the machine holds, without them.", "Save the machine's song");
-		if(!m_playing)
+		if(!m_playing && !m_paused)
 		{
 			Value load = Value::object();
 			load.set("op", "loadSong");

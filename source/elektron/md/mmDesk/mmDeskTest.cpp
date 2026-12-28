@@ -1738,6 +1738,8 @@ void songEditsBackToBack()
 	m.songMode = 1;
 	double now = 0;
 	double deafUntil = -1;	// no song request answered until then (after a LOAD SONG)
+	bool playing = false;	// what the sequencer telemetry says
+	int step = 0;
 	int loads = 0;			// LOAD SONG taken
 	int unanswered = 0;		// song requests not answered
 	std::vector<Value> page;
@@ -1776,6 +1778,11 @@ void songEditsBackToBack()
 			now += 10;
 			mmDesk::Telemetry tel = screen(m.screenWord);
 			tel.recvCount = m.recvTaken;
+			tel.running = playing;
+			tel.tempo = 120 * 24;	// a 16th = 125 ms
+			if(playing)
+				step = static_cast<int>(now / 125) % 16;
+			tel.step = step;
 			d.onTelemetry(tel);
 			d.tick();
 			auto replies = std::move(m.replies);
@@ -1842,6 +1849,34 @@ void songEditsBackToBack()
 		const auto* ago = st.find("songLoadMsAgo");
 		check(ago && ago->asNumber() > 0, "the status line says when the desk sent LOAD SONG");
 	}
+
+	// Codex review 2026-12: paused by the editor is not stopped, the firmware ignores LOAD SONG then (B-210). The desk's own
+	// load waits for STOP, and SAVE SONG meanwhile does not offer "Load the edits, then save": the load would be refused
+	// and the save would store the song without the edits.
+	run(11000);
+	playing = true;
+	run(500);
+	msg(R"({"op":"pause","id":90})");
+	playing = false;
+	run(500);
+	plus();
+	settled();
+	run(9000);
+	check(loads == 1, ("paused: the desk sends no LOAD SONG (" + std::to_string(loads - 1) + " sent)").c_str());
+	page.clear();
+	msg(R"({"op":"saveSong","id":91})");
+	{
+		const Value* ask = nullptr;
+		for(const auto& v : page)
+			if(v.find("type")->asString() == "ask")
+				ask = &v;
+		check(ask && ask->find("ask")->asString() == "overwriteSlot", "paused, SAVE SONG over edits not loaded yet asks");
+		check(ask && !ask->find("alternatives"), "and offers no load, which waits for STOP");
+	}
+	msg(R"({"op":"stop","id":92})");
+	run(9000);
+	check(loads == 2, "stopped: the desk loads the edited song");
+	run(11000);
 
 	// The read-back still waiting is on the status line with its requests and replies (the log's evidence): a third + while
 	// the machine answers no song request (a LOAD SONG just taken)
