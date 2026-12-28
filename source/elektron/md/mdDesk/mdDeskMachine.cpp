@@ -865,8 +865,15 @@ namespace mdDesk
 	Outcome MdMachine::askKitSaveAs(const Value& _command, const Documents& _view)
 	{
 		const auto slot = static_cast<uint8_t>(*intOf(_command, "k"));
+		if(slot == currentKit())
+			return ok();
 		const auto it = _view.kits.find(slot);
-		if(slot == currentKit() || it == _view.kits.end() || emptyKit(it->second))
+		if(it == _view.kits.end())
+		{
+			load({DocKind::Kit, slot}, true);
+			return refuse("Kit " + std::to_string(slot + 1) + " is still being read from the machine: it may hold a kit. Try again in a moment.");
+		}
+		if(emptyKit(it->second))
 			return ok();
 		return ask("overwriteSlot", "Overwrite <b>" + kitLabel(_view, slot) + "</b> with the kit that plays? The machine keeps the"
 			" overwritten kit in its UNDO KIT, and " + kitLabel(_view, slot).substr(0, 3) + " becomes the current kit.", "Overwrite");

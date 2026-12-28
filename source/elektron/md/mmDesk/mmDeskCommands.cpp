@@ -98,7 +98,12 @@ namespace mmDesk
 		if(k == m_curKit || k < 0)
 			return ok();
 		const auto it = _view.kits.find(static_cast<uint8_t>(k));
-		if(it == _view.kits.end() || kitIsEmpty(it->second))
+		if(it == _view.kits.end())
+		{
+			request({Kind::Kit, static_cast<uint8_t>(k)}, true);
+			return refuse("Kit " + std::to_string(k + 1) + " is still being read from the machine: it may hold a kit. Try again in a moment.");
+		}
+		if(kitIsEmpty(it->second))
 			return ok();
 		return ask("overwriteSlot", "Overwrite <b>" + kitLabel(_view, k) + "</b> with the kit that plays, <b>" + kitLabel(_view, m_curKit)
 			+ "</b>? The machine keeps the overwritten kit in its UNDO KIT.", "Overwrite");

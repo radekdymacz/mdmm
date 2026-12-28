@@ -1580,6 +1580,78 @@ namespace
 		check(ok() && !wire.empty() && wire[0] == ed::mdSaveSong(7) && desk.linkState().song == 7, "saveSong s: SAVE SONG into that slot, which becomes the current song");
 	}
 
+	// Codex review 2026-12: a slot not read yet may hold a kit. SAVE KIT over it waits for the read, then asks as it does
+	// for a slot that was read.
+	void testUnreadSlotsAsk()
+	{
+		std::vector<std::vector<uint8_t>> wire;
+		std::vector<Value> page;
+		double now = 0;
+		Desk::Port port;
+		port.device.sendSysex = [&](const std::vector<uint8_t>& _b) { wire.push_back(_b); };
+		port.device.sendKitParam = [](uint8_t, uint8_t, uint8_t) {};
+		port.toPage = [&](const Value& _m) { page.push_back(_m); g_published.push_back(_m); };
+		port.device.nowMs = [&] { return now; };
+		Desk desk(port);
+		const auto status = [](const ed::MdStatus _p, const uint8_t _v)
+		{
+			return std::vector<uint8_t>{0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x72, static_cast<uint8_t>(_p), _v, 0xf7};
+		};
+		const auto lastOf = [&](const char* _type) -> const Value*
+		{
+			for(auto it = page.rbegin(); it != page.rend(); ++it)
+				if(const auto* t = it->find("type"); t && t->asString() == _type)
+					return &*it;
+			return nullptr;
+		};
+		const auto send = [&](const char* _json)
+		{
+			page.clear();
+			wire.clear();
+			desk.onPageMessage(cmd(_json));
+			for(int i = 0; i < 40; ++i)
+			{
+				now += 50;
+				desk.tick();
+			}
+		};
+		const auto refused = [&]
+		{
+			const auto* r = lastOf("result");
+			return r && !r->find("ok")->asBool() && !lastOf("ask")
+				&& r->find("errors")->asArray()[0].asString().find("still being read") != std::string::npos;
+		};
+		const auto asked = [&](const char* _what) { const auto* a = lastOf("ask"); return a && a->find("ask")->asString() == _what; };
+		const auto sent = [&](const std::vector<uint8_t>& _b) { return std::find(wire.begin(), wire.end(), _b) != wire.end(); };
+		const auto requested = [&](const uint8_t _command, const uint8_t _slot)
+		{
+			return std::any_of(wire.begin(), wire.end(), [&](const auto& _b) { return _b.size() > 7 && _b[6] == _command && _b[7] == _slot; });
+		};
+
+		auto pattern = *ed::decodeMdPattern(load("programmed_pattern_1.syx"));
+		auto kit = *ed::decodeMdKit(load("programmed_kit_0.syx"));
+		pattern.kit = kit.position;
+		Telemetry t;
+		t.valid = true;
+		t.bootAnimation = 0;	// the start-up animation is over: input is taken
+		desk.onTelemetry(t);
+		desk.onPageMessage(cmd(R"({"op":"ready"})"));
+		desk.onDeviceSysex(status(ed::MdStatus::Pattern, pattern.position));
+		desk.onDeviceSysex(status(ed::MdStatus::Kit, kit.position));
+		desk.onDeviceSysex(status(ed::MdStatus::LockMode, 1));
+		desk.onDeviceSysex(ed::encodeMdPattern(pattern));
+		desk.onDeviceSysex(ed::encodeMdKit(kit));
+
+		send(R"({"op":"kitSaveAs","k":9,"id":1})");
+		check(refused() && !sent(ed::mdSaveKit(9)), "SAVE KIT 10 before its slot is read: refused, nothing saved");
+		check(requested(0x53, 9), "and the slot is read now");
+		auto other = kit;
+		other.position = 9;
+		desk.onDeviceSysex(ed::encodeMdKit(other));
+		send(R"({"op":"kitSaveAs","k":9,"id":2})");
+		check(asked("overwriteSlot") && !sent(ed::mdSaveKit(9)), "read, it holds a kit: the overwrite question");
+	}
+
 	// DESIGN-edit-flow.md: a lock lane drawn at 60 edits a second: at most 5 dumps a second, one read-back.
 	void testPacedLockDraw()
 	{
@@ -4071,6 +4143,7 @@ int main(const int _argc, char** _argv)
 	testStepsAndParamsDesk();
 	testPushSlot();
 	testDesk();
+	testUnreadSlotsAsk();
 	testLoadGivenUp();
 	testLive();
 	testSetup();

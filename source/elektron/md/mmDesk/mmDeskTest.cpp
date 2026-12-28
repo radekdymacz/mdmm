@@ -2136,6 +2136,76 @@ void modulators()
 	check(d.autoReceive() && saved.find("autoReceive") == nullptr, "autoReceiveSet on: the setup says nothing (the default)");
 }
 
+// Codex review 2026-12: a slot not read yet may hold a kit. SAVE KIT over it waits for the read, then asks as it does for
+// a slot that was read.
+void unreadSlotsAsk()
+{
+	std::puts("a slot not read yet: SAVE KIT waits for the read, then asks");
+	double now = 0;
+	std::vector<Value> page;
+	std::vector<Bytes> wire;
+	mmDesk::Desk::Port port;
+	port.device.sendSysex = [&](const Bytes& _b) { wire.push_back(_b); };
+	port.device.sendParam = [](uint8_t, uint8_t, uint8_t, uint8_t) {};
+	port.device.sendNrpn = [](uint8_t, uint8_t, uint8_t) {};
+	port.device.pressKeys = [](const std::vector<mmDesk::Key>&) { return true; };
+	port.device.nowMs = [&] { return now; };
+	port.toPage = [&](const Value& _v) { page.push_back(_v); g_published.push_back(_v); };
+	const auto last = [&](const char* _type) -> const Value*
+	{
+		for(auto it = page.rbegin(); it != page.rend(); ++it)
+			if(it->find("type")->asString() == _type)
+				return &*it;
+		return nullptr;
+	};
+	const auto status = [](const uint8_t _p, const uint8_t _v) { return Bytes{0xf0, 0, 0x20, 0x3c, 3, 0, 0x72, _p, _v, 0xf7}; };
+	ed::MmKit stored;
+	stored.position = 2;
+	stored.machines.fill(1);
+	stored.trigPos.fill(0xff);
+	stored.name = {'S', 'T', 'O', 'R', 'E', 'D'};
+	mmDesk::Desk d(port);
+	const auto send = [&](const std::string& _json)
+	{
+		page.clear();
+		wire.clear();
+		d.onPageMessage(*ed::json::parse(_json));
+		for(int i = 0; i < 40; ++i)
+		{
+			now += 50;
+			d.onTelemetry(screen(mmDesk::Screen::Main));
+			d.tick();
+		}
+	};
+	const auto refused = [&]
+	{
+		const auto* r = last("result");
+		return r && !r->find("ok")->asBool() && !last("ask")
+			&& r->find("errors")->asArray()[0].asString().find("still being read") != std::string::npos;
+	};
+	const auto asked = [&](const char* _what) { const auto* a = last("ask"); return a && a->find("ask")->asString() == _what; };
+	const auto sent = [&](const Bytes& _b) { return std::find(wire.begin(), wire.end(), _b) != wire.end(); };
+	const auto requested = [&](const uint8_t _command, const uint8_t _slot)
+	{
+		return std::any_of(wire.begin(), wire.end(), [&](const Bytes& _b) { return _b.size() > 7 && _b[6] == _command && _b[7] == _slot; });
+	};
+	d.onPageMessage(*ed::json::parse(R"({"op":"ready"})"));
+	d.setProbe(mmDesk::Desk::Probe::Running);
+	d.onTelemetry(screen(mmDesk::Screen::Main));
+	d.onDeviceSysex(status(0x04, 1));
+	d.onDeviceSysex(status(0x02, 2));
+	d.onDeviceSysex(ed::encodeMmKit(stored));
+
+	send(R"({"op":"saveKit","k":9,"id":1})");
+	check(refused() && !sent(ed::mmSaveKit(9)), "SAVE KIT 10 before its slot is read: refused, nothing saved");
+	check(requested(0x53, 9), "and the slot is read now");
+	auto other = stored;
+	other.position = 9;
+	d.onDeviceSysex(ed::encodeMmKit(other));
+	send(R"({"op":"saveKit","k":9,"id":2})");
+	check(asked("overwriteSlot") && !sent(ed::mmSaveKit(9)), "read, it holds a kit: the overwrite question");
+}
+
 // P6: the questions, errors, the machine's own screen and a restart, as the page gets them.
 void asksAndErrors()
 {
@@ -3272,6 +3342,7 @@ int main(const int _argc, char** _argv)
 	songEditsBackToBack();
 	modulators();
 	asksAndErrors();
+	unreadSlotsAsk();
 	stuckDelivery();
 	chains();
 	transport();
