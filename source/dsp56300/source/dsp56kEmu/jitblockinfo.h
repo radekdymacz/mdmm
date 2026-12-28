@@ -32,6 +32,7 @@ namespace dsp56k
 			ModeChange			= 0x02,
 			IsLoopBodyBegin		= 0x04,
 			PeripheralAccess	= 0x08,
+			ChecksModeOnExit	= 0x10,		// JitConfig::modeCheckOnExit
 		};
 
 		auto hasFlag(const Flags _flag) const

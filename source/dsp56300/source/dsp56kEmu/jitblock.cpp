@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include "interrupts.h"
+#include "jit.h"
 #include "jitemitter.h"
 #include "jitblock.h"
 
@@ -725,6 +726,10 @@ namespace dsp56k
 
 		getInfo(info, dsp(), _pc, m_config, _cache, _volatileP, _loopStarts, _loopEnds);
 
+		if(m_config.modeCheckOnExit && !m_config.linkJitBlocks && info.hasFlag(JitBlockInfo::Flags::ModeChange)
+			&& info.terminationReason != JitBlockInfo::TerminationReason::WritePMem)
+			info.addFlag(JitBlockInfo::Flags::ChecksModeOnExit);
+
 		if(isNopLoopBody(info, _pc, isFastInterrupt))
 		{
 			// Once per entry of the block, before its first turn (the turns it runs inside jump to loopBegin): skip
@@ -1369,6 +1374,19 @@ namespace dsp56k
 		else if(nonBranchChild)
 		{
 			jumpToChild(nonBranchChild);
+		}
+		else if(info.hasFlag(JitBlockInfo::Flags::ChecksModeOnExit))
+		{
+			// The registers and the stack are as this block was entered with, so the check returns to its caller
+			const auto func = asmjit::func_as_ptr(&funcCheckModeChange);
+			m_asm.mov(r64(g_funcArgGPs[0]), regDspPtr);
+#ifdef HAVE_ARM64
+			m_asm.mov(asmjit::a64::regs::x16, asmjit::Imm(func));
+			m_asm.br(asmjit::a64::regs::x16);
+#else
+			m_asm.mov(asmjit::x86::rax, asmjit::Imm(func));
+			m_asm.jmp(asmjit::x86::rax);
+#endif
 		}
 		else
 		{

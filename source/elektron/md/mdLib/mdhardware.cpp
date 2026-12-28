@@ -2089,7 +2089,10 @@ namespace md
 			d->setNopGateInstructions(speedUpLeverOn(SpeedUpLever::NopGate));
 		}
 		for(auto* d : {&m_dspMixer, &m_dspProducer})
+		{
 			d->getPeriph().getDMA().setMoveRuns(speedUpLeverOn(SpeedUpLever::LinkRows));
+			d->setJitModeCheckOnExit(speedUpLeverOn(SpeedUpLever::ModeTail));
+		}
 		// Both ends of these rings run on the scheduler thread: no semaphores (dsp56k::RingBuffer::setSingleThreaded)
 		const bool linkRings = speedUpLeverOn(SpeedUpLever::LinkRings);
 		m_dspMixer.getPeriph().getEssi0().getAudioInputs().setSingleThreaded(linkRings);

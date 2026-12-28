@@ -152,4 +152,7 @@ namespace dsp56k
 		// able to use ARM relative addressing, see member ordering in dsp.h
 		JitRuntimeData m_runtimeData;
 	};
+
+	// Where a block with JitConfig::modeCheckOnExit goes instead of returning
+	void funcCheckModeChange(JitDspPtr* _jit, TWord _pc) noexcept;
 }

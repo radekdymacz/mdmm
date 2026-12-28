@@ -54,6 +54,9 @@ namespace md
 		size_t hostTxBacklog();
 		dsp56k::DSP&              dsp()       { return m_dsp; }
 		dsp56k::Peripherals56303& getPeriph() { return m_periphX; }
+		// SpeedUpLever::ModeTail, for blocks compiled from now on. Those there are keep their way, both give the same
+		// result: thrown away while the machine runs, a block of a running DO loop would come back without its loop end.
+		void                      setJitModeCheckOnExit(bool _on);
 
 		bool     booted() const { return m_schedRunnable.load(std::memory_order_acquire); }
 		// B-054: the DSP's PC left P memory (a damaged firmware image): it runs nothing and no time passes for it,

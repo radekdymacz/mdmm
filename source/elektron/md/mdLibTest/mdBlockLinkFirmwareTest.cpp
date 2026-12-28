@@ -82,7 +82,8 @@ namespace
 		}
 	}
 
-	Render render(const std::vector<uint8_t>& _rom, const char* const _path, const bool _blockLink)
+	// _switchLevers: all single speed-ups off and on in turn, hit by hit, as the Developer menu does it
+	Render render(const std::vector<uint8_t>& _rom, const char* const _path, const bool _blockLink, const bool _switchLevers = false)
 	{
 		// The switch is read when the machine is built
 		setEnvironment("GEARMULATOR_MDMM_BLOCK_LINK", _blockLink ? "1" : "0");
@@ -126,6 +127,8 @@ namespace
 		{
 			// 37 has no factor in common with 32: the triggers fall on different positions of the firmware block
 			const uint32_t frames = g_hitFrames + static_cast<uint32_t>(((hit + 1) * 37) % 64);
+			if(_switchLevers)
+				hardware.setSpeedUpLeversOff(hit & 1 ? md::g_allSpeedUpLevers : 0);
 			for(size_t c = 0; c < channels.size(); ++c)
 				outputs[c] = channels[c].data();
 			hardware.sendPanelEvent(trigger->row, trigger->mask);
@@ -196,6 +199,7 @@ int main()
 
 		require(!serial.blockLink, "GEARMULATOR_MDMM_BLOCK_LINK=0 did not keep the serial path");
 		require(block.blockLink, "the block link did not engage on Machinedrum OS 1.63");
+		require(render(rom, path, true, true).hits == block.hits, "the speed-ups switched one by one while the machine plays change the audio");
 
 		for(int hit = 0; hit < g_hits; ++hit)
 		{

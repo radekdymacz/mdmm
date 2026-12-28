@@ -134,6 +134,7 @@ off they are all off whatever these say.
 | `GEARMULATOR_MDMM_HOST_WAIT=0` | the ColdFire's wait for a DSP to take a host command is accounted in one step (Monomachine only) |
 | `GEARMULATOR_MDMM_LINK_COPY=0` | the DSP block link copies a track at once instead of word by word (Machinedrum only) |
 | `GEARMULATOR_MDMM_LINK_ROWS=0` | the DSP block link's DMA moves a burst row by row instead of word by word (Monomachine only) |
+| `GEARMULATOR_MDMM_MODE_TAIL=0` | a compiled DSP block that can change the DSP's mode checks it as it leaves, and is entered once instead of twice (the menu item, used while the machine runs, is for blocks compiled from then on) |
 
 One more environment variable is older than the speed-ups and unrelated to them:
 

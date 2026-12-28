@@ -130,6 +130,9 @@ namespace md
 		// And into poll loops over several blocks (JitBlock::findPollCycle: the MD's DDR0 poll at p:3c, five blocks
 		// because blocks below P:$100 are two words). Same switch. Needs linkJitBlocks off, as above.
 		config.pollCycleFastForward = true;
+		// Blocks that change the DSP mode check it as they leave (SpeedUpLever::ModeTail, setJitModeCheckOnExit). The
+		// environment's choice from the first block on; Hardware::applySpeedUps applies it again with the switches.
+		config.modeCheckOnExit = !(speedUpLeversOffFromEnvironment() & bit(SpeedUpLever::ModeTail));
 		// The Port C data register may be polled too (the MD's DSP2 at p:bb, the MM's DSP2 at p:195: the block sync
 		// from DSP1). Hardware sets that pin from DSP1's writes (hostWrite), or, in the MD's on-demand link, through a
 		// read that releases a pending edge once DSP1's DMA4 is on (setHostInputSource in mdLinkWindowFlushed): a
@@ -502,5 +505,15 @@ namespace md
 			return true;
 		}
 		return false;
+	}
+
+	void Dsp::setJitModeCheckOnExit(const bool _on)
+	{
+		auto& jit = m_dsp.getJit();
+		if(jit.getConfig().modeCheckOnExit == _on)
+			return;
+		auto config = jit.getConfig();
+		config.modeCheckOnExit = _on;
+		jit.setConfig(config);
 	}
 }

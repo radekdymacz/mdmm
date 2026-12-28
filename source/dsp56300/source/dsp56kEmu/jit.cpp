@@ -105,6 +105,11 @@ namespace dsp56k
 		Jit::toJitPtr(_jit)->runCheckModeChange(_pc);
 	}
 
+	void funcCheckModeChange(JitDspPtr* _jit, TWord) noexcept
+	{
+		Jit::toJitPtr(_jit)->checkModeChange();
+	}
+
 	void funcRunCheckPMemWriteAndModeChange(JitDspPtr* _jit, const TWord _pc) noexcept
 	{
 		Jit::toJitPtr(_jit)->runCheckPMemWriteAndModeChange(_pc);
@@ -320,7 +325,7 @@ namespace dsp56k
 			return &funcRunCheckPMemWrite;
 		}
 
-		if(i.hasFlag(JitBlockInfo::Flags::ModeChange))
+		if(i.hasFlag(JitBlockInfo::Flags::ModeChange) && !i.hasFlag(JitBlockInfo::Flags::ChecksModeOnExit))
 			return &funcRunCheckModeChange;
 
 		if constexpr(g_traceOps)

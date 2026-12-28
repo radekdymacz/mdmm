@@ -179,7 +179,9 @@ namespace
 					&& h.getDspMixer().dsp().getNopGateInstructions() == on(md::SpeedUpLever::NopGate)
 					&& h.getDspProducer().dsp().getNopGateInstructions() == on(md::SpeedUpLever::NopGate)
 					&& h.getDspMixer().getPeriph().getDMA().getMoveRuns() == on(md::SpeedUpLever::LinkRows)
-					&& h.getDspProducer().getPeriph().getDMA().getMoveRuns() == on(md::SpeedUpLever::LinkRows);
+					&& h.getDspProducer().getPeriph().getDMA().getMoveRuns() == on(md::SpeedUpLever::LinkRows)
+					&& h.getDspMixer().dsp().getJit().getConfig().modeCheckOnExit == on(md::SpeedUpLever::ModeTail)
+					&& h.getDspProducer().dsp().getJit().getConfig().modeCheckOnExit == on(md::SpeedUpLever::ModeTail);
 				if(!check(ok, (std::string(name) + ": the lever switch " + lever.key + " does not act alone").c_str()))
 					return false;
 			}
@@ -189,7 +191,8 @@ namespace
 				&& !h.getUC().getSim().deferStepping() && !h.getDspMixer().dsp().getIdleFastForward()
 				&& h.getDspMixer().dsp().getIdleFastForwardParts() == 0 && !h.getDspMixer().dsp().getJitCmpmFix()
 				&& !h.getDspMixer().getPeriph().getEssi0().getAudioInputs().singleThreaded()
-				&& !h.getDspMixer().getPeriph().getDMA().getMoveRuns();
+				&& !h.getDspMixer().getPeriph().getDMA().getMoveRuns()
+				&& !h.getDspMixer().dsp().getJit().getConfig().modeCheckOnExit;
 			if(!check(ok, (std::string(name) + ": the speed-ups switch off leaves a lever on").c_str()))
 				return false;
 		}

@@ -52,6 +52,10 @@ namespace dsp56k
 		// pins qualify; a pin whose value follows the DSP's own counters (a clock derived from them) does not.
 		std::vector<TWord> pollLoopPureReads;
 
+		// A block that can change the DSP mode checks the mode as it leaves instead of being wrapped by a function that
+		// enters it again (Jit::runCheckModeChange). Needs linkJitBlocks off: no block may continue in its code.
+		bool modeCheckOnExit = false;
+
 		// needs to be true if there is code that executes code in interrupt regions as regular jumps
 		bool dynamicFastInterrupts = false;
 
