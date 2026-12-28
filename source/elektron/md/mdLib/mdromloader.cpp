@@ -1,5 +1,7 @@
 #include "mdromloader.h"
 
+#include "mdfirmware.h"
+
 namespace md
 {
 	Rom RomLoader::findROM()
@@ -14,13 +16,22 @@ namespace md
 		if(files.empty())
 			return {};
 
+		// The official image comes first: a custom one beside it runs only where the user chose it
+		Rom custom;
 		for (const auto& file : files)
 		{
 			auto rom = Rom(file);
-			if(rom.isValid() && isRomForModel(rom.data(), _model))
+			if(!rom.isValid())
+				continue;
+			const auto firmware = identifyFirmware(rom.data());
+			if(firmware == Firmware::Unknown || modelOf(firmware) != _model)
+				continue;
+			if(isOfficial(firmware))
 				return rom;
+			if(!custom.isValid())
+				custom = std::move(rom);
 		}
-		return {};
+		return custom;
 	}
 
 	bool RomLoader::isSupportedImage(const size_t _size,
@@ -36,17 +47,7 @@ namespace md
 	bool RomLoader::isRomForModel(const std::vector<uint8_t>& _data,
 		const MachineModel _model)
 	{
-		if(_data.size() != g_romSize)
-			return false;
-
-		uint64_t fingerprint = 14695981039346656037ull;
-		for(const auto byte : _data)
-		{
-			fingerprint ^= byte;
-			fingerprint *= 1099511628211ull;
-		}
-
-		// Accept only a supported image for the requested product.
-		return isSupportedImage(_data.size(), fingerprint, _model);
+		const auto firmware = identifyFirmware(_data);
+		return firmware != Firmware::Unknown && modelOf(firmware) == _model;
 	}
 }

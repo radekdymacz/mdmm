@@ -320,7 +320,7 @@ namespace mdJucePlugin
 			return f.kind == MachineFacts::Kind::NoRom ? P::Missing : P::Loading;
 		if(!f.valid)
 			return P::Missing;
-		if(f.model != static_cast<uint8_t>(md::MachineModel::Machinedrum) || f.firmwareFingerprint != md::g_mdOs163Fingerprint)
+		if(!md::isLikeMdOs163(f.firmware))
 			return P::Unsupported;
 		if(f.restorePending)
 			return P::Loading;

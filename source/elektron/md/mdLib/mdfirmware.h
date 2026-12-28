@@ -1,0 +1,104 @@
+#pragma once
+
+#include "mdtypes.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+namespace md
+{
+	// The firmware versions the machines run. The two official images are known by the fingerprint of the whole
+	// 8 MiB. A custom version is known by its two parts: the official boot loader and the OS as its author's update
+	// file installs it. The flash above the OS is the user's own (the factory samples and patterns of their official
+	// image), so it is no part of the identity.
+	enum class Firmware : uint8_t
+	{
+		Unknown,
+		MdOs163,		// Machinedrum OS 1.63
+		MmOs132b,		// Monomachine OS 1.32B
+		MdX14,			// Machinedrum OS X.14 (MDX, github.com/jmamma/MDX)
+	};
+
+	constexpr uint64_t g_fnvStart = 14695981039346656037ull;
+
+	inline uint64_t fnv1a(const uint8_t* _data, const size_t _size, uint64_t _hash = g_fnvStart)
+	{
+		for(size_t i = 0; i < _size; ++i)
+			_hash = (_hash ^ _data[i]) * 1099511628211ull;
+		return _hash;
+	}
+
+	// The layout of a flash image: the boot loader, then the space of the OS update, then everything else
+	constexpr uint32_t g_osFlashBegin = 0x4000;
+	constexpr uint32_t g_osFlashEnd = 0x100000;
+
+	constexpr uint64_t g_mdBootLoaderFingerprint = 0x17b4e9af660cd177ull;	// of OS 1.63, and what X.14 itself installs
+
+	// A custom OS: the bytes its update file holds, which sit in the flash from g_osFlashBegin
+	struct CustomOs
+	{
+		Firmware firmware;
+		MachineModel model;
+		uint32_t size;
+		uint64_t fingerprint;
+	};
+
+	constexpr CustomOs g_customOs[] =
+	{
+		{Firmware::MdX14, MachineModel::Machinedrum, 0xf54a6, 0xb442c26deeeae539ull},
+	};
+
+	constexpr const char* firmwareName(const Firmware _firmware)
+	{
+		switch(_firmware)
+		{
+		case Firmware::MdOs163:		return "Machinedrum OS 1.63";
+		case Firmware::MmOs132b:	return "Monomachine OS 1.32B";
+		case Firmware::MdX14:		return "Machinedrum OS X.14";
+		case Firmware::Unknown:		break;
+		}
+		return "";
+	}
+
+	constexpr bool isOfficial(const Firmware _firmware)
+	{
+		return _firmware == Firmware::MdOs163 || _firmware == Firmware::MmOs132b;
+	}
+
+	// What the editor and the speed-ups know of OS 1.63's memory and DSP programs holds for this firmware. X.14 keeps
+	// 1.63's DSP programs but for one word of the producer's, and its variables where 1.63 has them.
+	constexpr bool isLikeMdOs163(const Firmware _firmware)
+	{
+		return _firmware == Firmware::MdOs163 || _firmware == Firmware::MdX14;
+	}
+
+	constexpr MachineModel modelOf(const Firmware _firmware)
+	{
+		return _firmware == Firmware::MmOs132b ? MachineModel::Monomachine : MachineModel::Machinedrum;
+	}
+
+	// The firmware of a whole flash image; _imageFingerprint is fnv1a of all of it
+	inline Firmware identifyFirmware(const std::vector<uint8_t>& _image, const uint64_t _imageFingerprint)
+	{
+		if(_image.size() != g_romSize)
+			return Firmware::Unknown;
+		if(_imageFingerprint == g_mdOs163Fingerprint)
+			return Firmware::MdOs163;
+		if(_imageFingerprint == g_mmOs132bFingerprint)
+			return Firmware::MmOs132b;
+		for(const auto& os : g_customOs)
+		{
+			if(fnv1a(_image.data() + g_osFlashBegin, os.size) == os.fingerprint
+				&& fnv1a(_image.data(), g_osFlashBegin) == g_mdBootLoaderFingerprint)
+				return os.firmware;
+		}
+		return Firmware::Unknown;
+	}
+
+	inline Firmware identifyFirmware(const std::vector<uint8_t>& _image)
+	{
+		return identifyFirmware(_image, fnv1a(_image.data(), _image.size()));
+	}
+}

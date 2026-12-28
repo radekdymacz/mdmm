@@ -57,7 +57,7 @@ namespace md
 		// GEARMULATOR_MDMM_MM_BLOCK_LINK=0 keeps the serial path, and so do the speed-ups turned off.
 		const auto* const env = std::getenv("GEARMULATOR_MDMM_MM_BLOCK_LINK");
 		m_mmBlockLink.enabled = (env == nullptr || std::strcmp(env, "0") != 0)
-			&& isMonomachine() && m_firmwareFingerprint == g_mmOs132bFingerprint;
+			&& m_firmware == Firmware::MmOs132b;
 		if(!m_mmBlockLink.enabled)
 			return;
 

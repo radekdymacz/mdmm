@@ -13,6 +13,7 @@
 #include "mdblocklink.h"
 #include "mmblocklink.h"
 #include "mddsp.h"
+#include "mdfirmware.h"
 #include "mdfrontpanel.h"
 #include "mdhostaudioqueue.h"
 #include "mdmc.h"
@@ -109,10 +110,10 @@ namespace md
 				&& m_uc.isMidiReceiveReady();
 		}
 		uint64_t firmwareFingerprint() const { return m_firmwareFingerprint; }
+		Firmware firmware() const { return m_firmware; }
 		bool supportsRamRecordingMode() const
 		{
-			return m_model == MachineModel::Machinedrum
-				&& m_firmwareFingerprint == g_mdOs163Fingerprint;
+			return isLikeMdOs163(m_firmware);
 		}
 		void requestRamRecordingMode(RamRecordingMode _mode);
 		RamRecordingMode requestedRamRecordingMode() const { return m_ramRecordingMode; }
@@ -485,6 +486,7 @@ namespace md
 		const MachineModel m_model;
 		const std::shared_ptr<const Rom> m_rom;
 		const uint64_t m_firmwareFingerprint;
+		const Firmware m_firmware;
 		bool m_factoryFlashInitializationExpected;
 		Microcontroller m_uc;
 		std::atomic<bool> m_externalInteraction{false};

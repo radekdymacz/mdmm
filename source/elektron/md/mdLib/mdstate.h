@@ -21,6 +21,9 @@ namespace md
 		std::vector<uint16_t> sectors;
 		std::vector<uint8_t> data;
 		bool valid = false;
+		// From a project of OS 1.63, on a machine with X.14: the sectors are relative to OS 1.63's factory flash, and
+		// they go over X.14's (above the OS both hold the same official image)
+		bool migrated = false;
 	};
 
 	struct DecodedState
@@ -86,6 +89,8 @@ namespace md
 	// Decode legacy version-1 patch RAM, version-2 MM patch RAM plus user flash,
 	// or the version-3/4 MD sparse-flash formats. An MD overlay remains deferred
 	// until its factory baseline is available.
+	// A project of OS 1.63 is taken by X.14 too, as on the hardware, where its memory outlives the update; X.14's is not
+	// taken by OS 1.63, whose kits know neither its machines nor its LFO shapes.
 	// No output is changed on failure.
 	bool decodeState(DecodedState& _decoded, const std::vector<uint8_t>& _state,
 		const std::vector<uint8_t>& _romBaseline,

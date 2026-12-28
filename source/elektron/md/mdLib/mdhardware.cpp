@@ -55,13 +55,7 @@ namespace md
 
 	uint64_t fingerprintRom(const std::vector<uint8_t>& _data)
 	{
-		uint64_t result = 14695981039346656037ull;
-		for(const auto byte : _data)
-		{
-			result ^= byte;
-			result *= 1099511628211ull;
-		}
-		return result;
+		return fnv1a(_data.data(), _data.size());
 	}
 
 	dsp56k::TWord hostAudioInputSample(const synthLib::TAudioInputs& _inputs,
@@ -118,6 +112,7 @@ namespace md
 		: m_model(_model)
 		, m_rom(std::make_shared<const Rom>(initRom(_romData, _romName, _model)))
 		, m_firmwareFingerprint(fingerprintRom(m_rom->data()))
+		, m_firmware(identifyFirmware(m_rom->data(), m_firmwareFingerprint))
 		, m_factoryFlashInitializationExpected(_model == MachineModel::Machinedrum
 			&& _initialFlash.empty() && _factoryFlashCache.empty())
 		, m_uc(*m_rom, m_model,
@@ -178,8 +173,7 @@ namespace md
 		{
 			m_midiSysexTransfer.observeTransmitByte(_byte);
 		});
-		m_mdOnDemandRendezvousArmPending = !isMonomachine()
-			&& m_firmwareFingerprint == g_mdOs163Fingerprint;
+		m_mdOnDemandRendezvousArmPending = isLikeMdOs163(m_firmware);
 
 		// Wake the scheduler host pump when either DSP produces a host word or
 		// the UC-side port state changes. The pump itself runs only on a wake
@@ -809,7 +803,7 @@ namespace md
 					m_factoryBaselineFingerprint.reset();
 			}
 
-			if(m_pendingFlashOverlay.valid
+			if(m_pendingFlashOverlay.valid && !m_pendingFlashOverlay.migrated
 				&& m_pendingFlashOverlay.baselineFingerprint
 					!= m_factoryFlashCaptureFingerprint
 				&& m_pendingFlashOverlay.baselineFingerprint != fingerprintRom(m_rom->data()))

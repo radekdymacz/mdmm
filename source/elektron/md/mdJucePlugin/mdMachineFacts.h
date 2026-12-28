@@ -7,6 +7,8 @@
 
 #include "elektronData/mdAudition.h"
 
+#include "mdLib/mdfirmware.h"
+
 #include <cstdint>
 
 namespace synthLib
@@ -29,7 +31,7 @@ namespace mdJucePlugin
 		bool desk = false;
 		bool valid = false;
 		uint8_t model = 0;							// md::MachineModel of the machine's Hardware
-		uint64_t firmwareFingerprint = 0;
+		md::Firmware firmware = md::Firmware::Unknown;
 		uint64_t deviceId = 0;						// md::Device::deviceId: another device, another number
 		uint64_t hardwareEpoch = 0;					// md::Device::hardwareEpoch: another Hardware, another number
 		// restores (md::Device): the state restore, its generation and status, a deferred candidate ready to commit

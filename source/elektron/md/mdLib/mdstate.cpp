@@ -1,5 +1,7 @@
 #include "mdstate.h"
 
+#include "mdfirmware.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -401,8 +403,13 @@ namespace md
 		appendU16(_state, g_version3FlashFlag);
 		appendU32(_state, static_cast<uint32_t>(_patchRam.size()));
 		appendU32(_state, crc32(_patchRam.data(), _patchRam.size()));
-		appendU64(_state, _flashOverlay.romFingerprint);
-		appendU64(_state, _flashOverlay.baselineFingerprint);
+		// a project of OS 1.63 not laid over X.14's flash yet stays one
+		const auto from = [&](const uint64_t _fingerprint)
+		{
+			return _flashOverlay.migrated && _fingerprint == _flashOverlay.romFingerprint ? g_mdOs163Fingerprint : _fingerprint;
+		};
+		appendU64(_state, from(_flashOverlay.romFingerprint));
+		appendU64(_state, from(_flashOverlay.baselineFingerprint));
 		appendU32(_state, _flashOverlay.flashSize);
 		appendU32(_state, g_uwFlashSectorSize);
 		appendU16(_state, static_cast<uint16_t>(_flashOverlay.sectors.size()));
@@ -460,8 +467,12 @@ namespace md
 			|| _romBaseline.size() != g_romSize || flashSize != g_romSize
 			|| sectorSize != g_uwFlashSectorSize
 			|| (flashSize % sectorSize) != 0
-			|| sectorCount > flashSize / sectorSize
-			|| readU64(_state, 20) != fingerprint(_romBaseline))
+			|| sectorCount > flashSize / sectorSize)
+			return false;
+		const auto romFingerprint = fingerprint(_romBaseline);
+		const bool migrated = readU64(_state, 20) == g_mdOs163Fingerprint && romFingerprint != g_mdOs163Fingerprint
+			&& identifyFirmware(_romBaseline, romFingerprint) == Firmware::MdX14;
+		if(readU64(_state, 20) != romFingerprint && !migrated)
 			return false;
 
 		const auto entrySize = static_cast<size_t>(g_sectorEntryHeaderSize) + sectorSize;
@@ -487,6 +498,14 @@ namespace md
 		decoded.containsFlash = true;
 		if(!decodeFlashEntries(decoded.flashOverlay, _state, overlayOffset, sectorCount))
 			return false;
+		if(migrated)
+		{
+			auto& overlay = decoded.flashOverlay;
+			if(overlay.baselineFingerprint == overlay.romFingerprint)
+				overlay.baselineFingerprint = romFingerprint;
+			overlay.romFingerprint = romFingerprint;
+			overlay.migrated = true;
+		}
 		_decoded = std::move(decoded);
 		return true;
 	}
@@ -518,7 +537,7 @@ namespace md
 		const std::vector<uint8_t>& _romBaseline)
 	{
 		const bool factoryRelative = _factoryFlashBaseline.size() == _overlay.flashSize
-			&& _overlay.baselineFingerprint == fingerprint(_factoryFlashBaseline);
+			&& (_overlay.migrated || _overlay.baselineFingerprint == fingerprint(_factoryFlashBaseline));
 		// Older first-run fallback states are sparse relative to the ROM. New fallback
 		// states carry every sector so ROM-equal deletions are explicit and the image
 		// can be materialized before firmware starts. The ROM fingerprint still binds

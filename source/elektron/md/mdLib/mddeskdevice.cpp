@@ -141,8 +141,8 @@ namespace md
 			s = SampleScan{&hardware};	// another machine (state restore): start over, keep the buffer
 			m_sampleCopy.reset();
 		}
-		if(!m_sampleExchange->wanted() || getModel() != MachineModel::Machinedrum
-			|| hardware.firmwareFingerprint() != g_mdOs163Fingerprint || !hardware.isFirmwareMidiReady())
+		if(!m_sampleExchange->wanted() || !isLikeMdOs163(hardware.firmware())
+			|| !hardware.isFirmwareMidiReady())
 			return;
 		if(m_sampleCopy.active())
 		{
@@ -208,7 +208,7 @@ namespace md
 		auto& hardware = getHardware();
 		if(getModel() == MachineModel::Monomachine)
 		{
-			if(hardware.firmwareFingerprint() == g_mmOs132bFingerprint)
+			if(hardware.firmware() == Firmware::MmOs132b)
 			{
 				auto& uc = hardware.getUC();
 				const bool copyKit = hardware.speedUpLeverOn(SpeedUpLever::KitCopy);
@@ -222,7 +222,7 @@ namespace md
 			else
 				m_mmTelemetry->clear();
 		}
-		if(getModel() != MachineModel::Machinedrum || hardware.firmwareFingerprint() != g_mdOs163Fingerprint)
+		if(!isLikeMdOs163(hardware.firmware()))
 		{
 			t.step.store(-1, std::memory_order_relaxed);
 			t.pattern.store(-1, std::memory_order_relaxed);

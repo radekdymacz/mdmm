@@ -36,7 +36,7 @@ namespace mdJucePlugin
 		auto& hw = device->getHardware();
 		f.blockLinkAwaitsRestart = hw.blockLinkAwaitsRestart();
 		f.model = static_cast<uint8_t>(hw.getModel());
-		f.firmwareFingerprint = hw.firmwareFingerprint();
+		f.firmware = hw.firmware();
 		f.factoryFlashInitializationExpected = hw.isFactoryFlashInitializationExpected();
 		f.factoryFlashReadyForReboot = hw.isFactoryFlashReadyForReboot();
 		f.factoryFlashBaseline = hw.hasFactoryFlashBaselineRealtime();	// never waits: on the audio thread

@@ -106,7 +106,8 @@ namespace
 
 		std::printf("mdmmRomLoadTest: rom=%s fingerprint=%016llx model=%s os=\"%s\" boot_s=%.2f ready=%s "
 			"status_pattern=%d global_format=%s wall_s=%.1f\n", _path.c_str(),
-			static_cast<unsigned long long>(md::romFingerprint(_image)), modelKey(_model), md::firmwareName(_model),
+			static_cast<unsigned long long>(md::romFingerprint(_image)), modelKey(_model),
+			md::firmwareName(m->hardware().firmware()),
 			bootSeconds, booted ? "yes" : "no", pattern, format,
 			std::chrono::duration<double>(std::chrono::steady_clock::now() - wall).count());
 		if(!loaded)

@@ -24,6 +24,7 @@ No Elektron firmware is shipped. You bring the ROM of the machine you own.
 | libresample | based on resample-1.7 by Julius Smith | BSD-2-Clause, chosen from the BSD or LGPL pair it is offered under | 2003 Dominic Mazzoni | `source/libresample/LICENSE-BSD.txt` |
 | Lua | 5.4.7 | MIT | 1994-2024 Lua.org, PUC-Rio | the notice at the end of `source/3rdparty/lua/lua.h` |
 | Monocypher | 4.0.2, unmodified | BSD-2-Clause or CC0-1.0, taken under CC0 | 2017-2023 Loup Vaillant; 2017-2019 Michael Savage; 2017-2023 Fabio Scotoni | `source/elektron/md/mdmmUpdate/monocypher/LICENCE.md` |
+| elektron-firmware-tool (the packet format of an OS update file) | the format followed in `mdosupdate.cpp`, by way of joelanders/gearmulator-md-mm | MIT | 2026 Marcel Bierling | `source/elektron/md/mdLib/elektron-firmware-tool.LICENSE` |
 | IBM Plex Mono (page font) | Regular, Medium | SIL OFL 1.1 | 2017 IBM Corp. with Reserved Font Name "Plex" | `source/elektron/md/mdJucePlugin/skins/mdStudio/fonts/OFL-IBMPlexMono.txt` |
 | Barlow Condensed (page font) | Medium, SemiBold | SIL OFL 1.1 | 2017 The Barlow Project Authors (https://github.com/jpt/barlow) | `source/elektron/md/mdJucePlugin/skins/mdStudio/fonts/OFL-BarlowCondensed.txt` |
 | Silkscreen (page font) | Regular | SIL OFL 1.1 | 2001 The Silkscreen Project Authors (https://github.com/googlefonts/silkscreen) | `source/elektron/md/mdJucePlugin/skins/mdStudio/fonts/OFL-Silkscreen.txt` |
@@ -67,7 +68,7 @@ affiliated with or endorsed by Elektron.
 The full text is in `LICENSE.md`, beside this file in every package and at the root of the source tree. It is not
 repeated here.
 
-### MIT licence (RmlUi, robin_hood, lunasvg, Musashi, Lua)
+### MIT licence (RmlUi, robin_hood, lunasvg, Musashi, Lua, elektron-firmware-tool)
 
 Each component's copyright line is in the table; the terms are these.
 

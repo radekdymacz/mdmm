@@ -1,5 +1,6 @@
 #include "mddevice.h"
 
+#include "mdfirmware.h"
 #include "mdstate.h"
 #include "mdstatecapture.h"
 #include "mdromloader.h"
@@ -42,19 +43,13 @@ namespace
 		return data;
 	}
 
-	std::string mdFlashCacheFilename(const std::string& _homePath,
-		const md::MachineModel _model)
+	// Each firmware initializes the UW flash itself and keeps a cache of its own
+	std::string mdFlashCacheFilename(const std::string& _homePath, const md::Firmware _firmware)
 	{
-		if(_model != md::MachineModel::Machinedrum || _homePath.empty())
+		if(md::modelOf(_firmware) != md::MachineModel::Machinedrum || _homePath.empty())
 			return {};
-		return baseLib::filesystem::validatePath(_homePath)
-			+ "nvram/md-uw-1.63-factory-v2.cache";
-	}
-
-	std::string mdFlashCacheFilename(const synthLib::DeviceCreateParams& _params,
-		const md::MachineModel _model)
-	{
-		return mdFlashCacheFilename(_params.homePath, _model);
+		return baseLib::filesystem::validatePath(_homePath) + (_firmware == md::Firmware::MdX14
+			? "nvram/md-uw-x14-factory-v2.cache" : "nvram/md-uw-1.63-factory-v2.cache");
 	}
 
 	struct InitialMdFlash
@@ -66,9 +61,7 @@ namespace
 	InitialMdFlash loadInitialMdFlash(
 		const synthLib::DeviceCreateParams& _params, const md::MachineModel _model)
 	{
-		const auto filename = mdFlashCacheFilename(_params, _model);
-		std::vector<uint8_t> cache;
-		if(filename.empty() || !baseLib::filesystem::readFile(cache, filename))
+		if(_model != md::MachineModel::Machinedrum || _params.homePath.empty())
 			return {};
 
 		md::Rom rom;
@@ -81,6 +74,11 @@ namespace
 		}
 		if(!rom.isValid())
 			rom = md::RomLoader::findROM(_model);
+
+		const auto filename = mdFlashCacheFilename(_params.homePath, md::identifyFirmware(rom.data()));
+		std::vector<uint8_t> cache;
+		if(!baseLib::filesystem::readFile(cache, filename))
+			return {};
 
 		InitialMdFlash result;
 		if(!rom.isValid()
@@ -128,13 +126,13 @@ namespace md
 		, m_model(machineModelFromDeviceCustomData(_params.customData))
 		, m_frontPanelPublisher(std::make_shared<FrontPanelPublisher>())
 		, m_preparationContext(new PreparationContext(_params, m_model))
-		, m_mdFlashCacheFilename(mdFlashCacheFilename(_params, m_model))
 		, m_sysexDeviceId(g_sysexDeviceIds.fetch_add(1, std::memory_order_relaxed) + 1)
 	{
 		auto initialFlash = loadInitialMdFlash(_params, m_model);
 		m_hardware = std::make_unique<Hardware>(_params.romData, _params.romName, m_model,
 			loadInitialPatchRam(_params, m_model, _initialPatchRam), m_frontPanelPublisher,
 			initialFlash.flash, initialFlash.cache);
+		m_mdFlashCacheFilename = mdFlashCacheFilename(_params.homePath, m_hardware->firmware());
 		m_speedUps = m_hardware->speedUps();
 		m_speedUpLeversOff = m_hardware->speedUpLeversOff();
 		m_exactEssiTiming = m_hardware->exactEssiTiming();
@@ -411,7 +409,7 @@ namespace md
 				if(const auto n = restoreFirmwareSectors(decoded.flashOverlay, stateRom.data()))
 					std::fprintf(stderr, "[MD] the project's flash image had %zu damaged firmware sector(s): restored from the ROM\n", n);
 			auto factory = loadInitialMdFlash(stateRom,
-				mdFlashCacheFilename(_context->m_homePath, _context->m_model));
+				mdFlashCacheFilename(_context->m_homePath, identifyFirmware(stateRom.data())));
 			if(factory.cache.empty() && !_factoryFlash.cache.empty())
 			{
 				if(!decodeFactoryFlashCache(factory.flash, _factoryFlash.cache,
