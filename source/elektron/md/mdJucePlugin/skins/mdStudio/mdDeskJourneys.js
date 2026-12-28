@@ -2985,8 +2985,9 @@ const MdJourneys = (() => {
 		name: "md-sampler-manager", alone: true, proves: ["MD-196", "MD-198"],
 		steps: [
 			go("sampler"),
-			{ say: "the ROM slots' header gives the memory used and free", act: (u, c) => {
+			{ say: "select a ROM slot: the ROM slots' header gives the memory used and free", act: (u, c) => {
 				const rom = Docs.samples.rom, used = rom.map((x, i) => x.empty ? -1 : i).filter(i => i >= 0);
+				u.click('.slotk.rom[data-slot="ROM1"]');	// the Sampler opens on RAM 1, the ROM slots' card shows with a ROM slot
 				[c.a, c.b] = used; c.d0 = smpHist.undo?.depth || 0; c.lenA = rom[c.a].length; c.lenB = rom[c.b].length; },
 				screen: () => ok(/s used · [\d.]+ s free \(\d+ %\)/.test($1(".smpmem")?.textContent || ""), "header " + ($1(".smpmem")?.textContent || "none")) },
 			{ say: "select the first slot that holds a sample and click Copy: the clipboard chip names it", act: async (u, c) => {
@@ -3035,8 +3036,8 @@ const MdJourneys = (() => {
 		name: "md-sampler-erase-all", alone: true, proves: ["MD-194"],
 		steps: [
 			go("sampler"),
-			{ say: "click Erase all…: the question says every ROM slot and that it cannot be undone", act: async (u, c) => {
-				c.used = Docs.samples.rom.filter(x => !x.empty).length; u.click('[data-smperaseall="rom"]'); await until(() => !!dlgButton("Erase every ROM slot"), 3000); },
+			{ say: "select a ROM slot and click Erase all…: the question says every ROM slot and that it cannot be undone", act: async (u, c) => {
+				c.used = Docs.samples.rom.filter(x => !x.empty).length; u.click('.slotk.rom[data-slot="ROM1"]'); await sleep(300); u.click('[data-smperaseall="rom"]'); await until(() => !!dlgButton("Erase every ROM slot"), 3000); },
 				screen: c => ok(!!dlgButton("Erase every ROM slot") && /cannot be undone/.test($1("#dlg")?.textContent || ""), "dialog " + ($1("#dlg")?.textContent || "none")) },
 			{ say: "click Erase every ROM slot: the bank reads every ROM slot empty", act: u => u.click(dlgButton("Erase every ROM slot")),
 				machine: c => { const rom = Docs.samples.rom; return ok(smpErase?.state === "done" && rom.every(x => x.empty), `sampleErase ${smpErase?.state} "${smpErase?.text}"; ${rom.filter(x => !x.empty).length} of ${c.used} slots still hold a sample`); }, within: 120000 }
