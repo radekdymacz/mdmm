@@ -125,10 +125,10 @@
 	const kitPageOf = k => { const d = MmView.kitDocOf(docs(), k); return d ? C().kitToPage(d, globalNow()) : null; };
 
 	/* a stored slot the library shows (the current pattern is the view's: MMView.show) */
-	function setSlotPattern(p) {
+	function setSlotPattern(p, kitPage) {	// kitPage: the pattern's kit as the page shows it, when the caller has it
 		const d = docs().patterns[p];
 		if (!d || p === cur("pattern") || !catalogue) return;
-		V().setPatternSlot(p, { data: C().patternToPage(d, kitPageOf(d.kit)), kit: d.kit, has: C().hasTrigs(d), len: d.length });
+		V().setPatternSlot(p, { data: C().patternToPage(d, kitPage || kitPageOf(d.kit)), kit: d.kit, has: C().hasTrigs(d), len: d.length });
 		libDirty = true;
 	}
 	function setSlotKit(k) {
@@ -155,8 +155,10 @@
 		if (kind === "pattern") setSlotPattern(slot);
 		else if (kind === "kit") setSlotKit(slot);
 		/* the patterns that play this kit read their locks' machines from it */
-		if (kind === "kit" || kind === "workingKit")
-			Object.entries(DOCS.patterns).forEach(([p, d]) => { if (d.kit === slot) setSlotPattern(+p); });
+		if (kind === "kit" || kind === "workingKit") {
+			const kitPage = catalogue ? kitPageOf(slot) : null;	// once for all of them
+			Object.entries(DOCS.patterns).forEach(([p, d]) => { if (d.kit === slot) setSlotPattern(+p, kitPage); });
+		}
 		if (first && (kind === "pattern" || kind === "kit")) markReading();
 		refresh();
 	}

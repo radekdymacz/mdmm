@@ -238,6 +238,9 @@ namespace mdJucePlugin
 			&& T::g_workingKitSize == elektronData::g_mdWorkingKitRegionSize, "working-kit region: mdLib and elektronData disagree");
 		if(!m_telemetry)
 			return false;
+		// the kit this link has already: nothing to copy
+		if(m_workingKitSource == m_telemetry.get() && m_telemetry->workingKitIs(m_workingKitSequence))
+			return false;
 		uint32_t sequence = 0;
 		if(!m_telemetry->readWorkingKit(_region, sequence))
 			return false;

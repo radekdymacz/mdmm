@@ -589,6 +589,10 @@ namespace deskCore
 				send(m);
 		}
 
+		// Something waits for the next flush: a message or a changed document. The machine document is not among
+		// them: only flush() finds out whether it changed, by making it.
+		bool waiting() const { return !m_out.empty() || !m_dirty.empty(); }
+
 	private:
 		void publishDocuments()
 		{

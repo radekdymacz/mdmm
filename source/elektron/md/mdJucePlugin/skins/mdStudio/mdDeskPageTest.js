@@ -390,6 +390,17 @@ sent.length = 0;
 check(P.hostTempoRefused() === true && !sent.some(m => m.op === "tempo"), "the DAW's tempo: a tempo edit is refused, nothing is sent");
 P.setV(Object.assign({}, P.V, { hostTempo: false }));
 check(P.hostTempoRefused() === false, "the machine's own tempo: edits go through");
+/* ---- the host's tempo comes up to ten times a second in a tempo ramp: a render only when the view changes ---- */
+{
+	const host = bpm => { const n = P.renders; bridgeListeners.forEach(f => { try { f({ type: "host", bpm, follows: true }); } catch (_) { } }); run(); return P.renders - n; };
+	const was = P.Docs.global;
+	const sync = tempoIn => { P.Docs.global = { extendedMode: true, tempo: 120, routing: Array(16).fill("MAIN"), control: { tempoIn } }; P.view(); };
+	sync("internal"); host(90);
+	check(host(91) === 0 && P.Docs.host.bpm === 91, "the machine's own tempo: the host's new tempo is kept, nothing is drawn");
+	sync("external"); host(92); P.view();
+	check(host(93) === 1, "the machine follows the host: its new tempo is drawn");
+	P.Docs.global = was; P.view();
+}
 /* ---- 0.3.5: LCD line 2's PLAY field switches the mode; the What plays line says the song row the machine plays ---- */
 P.setV(Object.assign({}, P.V, { songMode: false }));
 sent.length = 0; P.l2step("seqmode", 1);

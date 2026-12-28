@@ -64,7 +64,7 @@ function page(elements = {}) {	/* elements: what a test puts behind a selector; 
 	   plug-in, where start() waits for them): here it is held until they are */
 	const hold = "\n;const __start = window.MMHost.start; window.MMHost.start = () => { };\n";
 	const src = FILES.map(f => fs.readFileSync(f, "utf8").replace(/^"use strict";/, "") + (/mmAdapter/.test(f) ? hold : "")).join("\n;\n")
-		+ "\n;__start();\nreturn { S: () => S, Overlay, MmView, docStore, storeDoc, MM_SEAM, Dlg, Banner, mockup: { " +
+		+ "\n;__start();\nreturn { S: () => S, Overlay, MmView, MmConvert, docStore, storeDoc, MM_SEAM, Dlg, Banner, mockup: { " +
 			"mutApply, genLive, genEnd, setMachine, songAction, secAction, setSel, clearSel, selCut, selDuplicate, selTrigs, selMark, selMove, selGrow, stepMenuItems, Keys, HOST, " +
 			"rollAdd, rollLen, rollRemove, editSpan, setRollLen, selMoveTo, selClear, pitchSel, rollDelNote, noteSpans, vis, " +
 			"ccRows, mapsOf, srcById, rowIdOf, learnedText, overrideLine, applyMaps, tgtLabel, learnBind, trk, LIB } };";
@@ -900,6 +900,22 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 	press();
 	p.recv([result(p.sent[0])]);
 	check(p.sent.map(m => m.op).join() === "loadSong,saveSong" && p.sent[1].force === true, "the load taken: then the save: " + JSON.stringify(p.sent));
+}
+
+/* ---- a kit's document: every other pattern that plays the kit is shown again, with the kit converted once ---- */
+{
+	const p = loaded(), shown = [], C = p.MmConvert, toPage = C.kitToPage;
+	const pat = slot => Object.assign({}, docMsg("pattern", 0), { slot, doc: Object.assign(copy(docMsg("pattern", 0).doc), { kit: 1 }) });
+	p.recv([pat(100), pat(101), pat(102)]);
+	let kits = 0;
+	C.kitToPage = (...a) => { kits++; return toPage(...a); };
+	const set = p.win.MMView.setPatternSlot;
+	p.win.MMView.setPatternSlot = (n, x) => { shown.push([n, x]); set(n, x); };
+	p.recv([docMsg("kit", 1)]);
+	const want = JSON.stringify(plain(C.patternToPage(pat(100).doc, toPage(docMsg("kit", 1).doc, docMsg("global", fixture.machine.global.current).doc))));
+	const three = shown.filter(([n]) => n >= 100);
+	check(three.length === 3 && three.every(([, x]) => JSON.stringify(plain(x.data)) === want), "a kit's document: the three other patterns of that kit are shown again (" + three.length + ")");
+	check(kits <= 3, "the kit is converted once for them, not once a pattern: " + kits + " conversions");
 }
 
 console.log(failures ? `mmViewTest: ${failures} failure(s)` : "mmViewTest: PASS");

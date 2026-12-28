@@ -972,7 +972,11 @@ namespace mdDesk
 			runModulators();
 		publishSampleLoad();
 		pollAudition();
-		flush();
+		// Every 8 ms while a page is up, mostly with nothing new: the sends still go on, but the machine document is made
+		// and compared only when there is something to say. What time alone changes in it goes with the desk's tick (32 ms).
+		core().pump();
+		if(e.any || core().waiting())
+			core().flush();
 	}
 
 	void Desk::onWorkingKitMemory(const Bytes& _region)

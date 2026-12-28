@@ -113,6 +113,12 @@ namespace md
 			return true;
 		}
 
+		// True when the published kit is the copy a reader already has (the sequence readWorkingKit gave it).
+		bool workingKitIs(const uint32_t _sequence) const
+		{
+			return _sequence != 0 && workingKitSequence.load(std::memory_order_acquire) == _sequence;
+		}
+
 		// The chain as last published: false while unknown (another firmware, not booted).
 		bool readChain(bool& _active, int& _next, std::vector<uint8_t>& _patterns) const
 		{

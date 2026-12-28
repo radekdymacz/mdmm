@@ -72,7 +72,11 @@ Bridge.onMessage(m => {
 		break;
 	}
 	case "telemetry": onTelemetry(m); break;
-	case "host": Docs.host = m; scheduleRender(); break;
+	case "host":
+		/* the tempo of the host, up to ten times a second in a ramp: drawn only while the machine follows it (then it is the bpm shown) */
+		Docs.host = m;
+		if (!Base || !sameValue(Base, deriveView(Docs, S))) scheduleRender();
+		break;
 	case "audioRun": Boot.audio(m); break;
 	case "cpuLoad": CpuMeter.update(m); break;
 	case "outputLevel": DeskVolume.update(m); break;
