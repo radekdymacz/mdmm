@@ -4,6 +4,8 @@
 #include "nativeMachinedrum.h"
 #include "nativeMachines.h"
 
+#include "fnaOriginalSamples.h"
+
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdMachines.h"
 
@@ -408,17 +410,83 @@ namespace
 			check(std::equal(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(n), reference.begin()), "blocks of " + std::to_string(block));
 		}
 	}
+
+	// Stand-ins for the original recordings: silence where the test asks whether the recording is what plays.
+	void originalSamples()
+	{
+		static const std::vector<int32_t> silence(30000);
+		static std::vector<int32_t> kick(5500);
+		for(size_t i = 0; i < kick.size(); ++i)
+			kick[i] = i % 100 < 50 ? 0x7000 << 8 : -(0x7000 << 8);
+		static std::vector<int16_t> tone(8000);
+		for(size_t i = 0; i < tone.size(); ++i)
+			tone[i] = static_cast<int16_t>(12000 * std::sin(static_cast<double>(i) * 0.05));
+		static fna::OriginalSamples samples;
+		samples.e12[7] = {kick.data(), kick.size()};		// BD
+		samples.e12[17] = {silence.data(), 5940};			// HT
+		samples.e12[18] = {silence.data(), 100};			// LT: not its length, so not taken
+		samples.piBd = {silence.data(), 1480};
+		samples.piMl = {silence.data(), 2681};
+		samples.romSlots[0] = {tone.data(), tone.size(), 22050, "TONE"};
+		samples.romSlots[47] = {tone.data(), 4000, 44100, "LAST"};
+		fna::setOriginalSamplesForTest(&samples);
+
+		Rig rig;
+		rig.send(ed::mdLoadKit(20));
+		const auto level = [&](const char* const _name)
+		{
+			rig.send(ed::mdAssignMachine(0, *ed::mdMachineModel(_name), ed::MdMachineInit::SynthesisEffectsRouting));
+			rig.run(22050);
+			rig.md.trig(0);
+			const auto x = db(rig.run(22050));
+			std::printf("  %-8s %6.1f dB\n", _name, x);
+			return x;
+		};
+		check(level("E12-BD") > -50, "E12-BD plays its recording");
+		check(level("E12-HT") < -90, "E12-HT plays its recording");
+		check(level("E12-LT") > -72, "a recording of another length is not taken");
+		check(level("E12-SD") > -72, "a machine without a recording keeps the engine's sound");
+		check(level("P-I-BD") < -90, "P-I-BD is excited by its recording");
+		check(level("P-I-ML") < -90, "P-I-ML is excited by its recording");
+		check(level("P-I-MT") > -72, "P-I-MT keeps the engine's sound");
+		check(level("ROM-01") > -50 && level("ROM-48") > -50, "the ROM slots hold the factory's samples");
+		check(level("ROM-02") < -90, "a slot without one is empty");
+		const auto& first = rig.md.samples()->rom[0];
+		check(first.name == "TONE" && first.rate == 22050 && first.pcm && *first.pcm == tone, "ROM-01 is listed");
+
+		// a project names them, and keeps what the user put in their place
+		const std::vector<int16_t> own(2000, 1000);
+		const auto dump = ed::mdSdsDump(47, own, 22050, "MINE");
+		rig.send(dump->header);
+		rig.send(dump->name);
+		for(const auto& p : dump->packets)
+			rig.send(p);
+		rig.run(4096);
+		std::vector<uint8_t> state;
+		rig.md.getState(state);
+		Rig back;
+		check(back.md.setState(state.data(), state.size()), "the state is taken");
+		const auto& rom = back.md.samples()->rom;
+		check(rom[0].pcm && *rom[0].pcm == tone && rom[0].name == "TONE" && rom[0].rate == 22050, "the factory's sample comes back");
+		check(rom[47].pcm && *rom[47].pcm == own && rom[47].name == "MINE", "the user's sample comes back in its place");
+		const std::array<uint8_t, 4> needle{static_cast<uint8_t>(tone[100] & 0xff), static_cast<uint8_t>((tone[100] >> 8) & 0xff),
+			static_cast<uint8_t>(tone[101] & 0xff), static_cast<uint8_t>((tone[101] >> 8) & 0xff)};
+		check(std::search(state.begin(), state.end(), needle.begin(), needle.end()) == state.end(), "a project holds no copy of the factory's samples");
+	}
 }
 
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
 	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"trigs", trigs}, {"plays", plays}, {"song", song},
-		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes}};
+		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
+		{"samples", originalSamples}};
 	for(const auto& [name, test] : tests)
 	{
 		if(!only.empty() && only != name)
 			continue;
+		if(only.empty() && test == originalSamples)
+			continue;	// in a process of its own: the engine reads the recordings once
 		std::printf("%s\n", name);
 		test();
 	}

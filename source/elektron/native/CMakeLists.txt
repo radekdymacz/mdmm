@@ -59,6 +59,7 @@ set(FNA_OWN
 	engine/fnaMachineAdapters.cpp
 	engine/fnaMachineKnobs.cpp
 	engine/fnaMiPhys.cpp
+	engine/fnaOriginalSamples.cpp
 	engine/fnaMiPhysElements.cc
 	engine/fnaMiPhysElementsData.cc
 	engine/fnaMiPhysRings.cc
@@ -71,6 +72,14 @@ set(FNA_OWN
 	engine/fnaStreamNative.cpp
 	libs/fna-analog/src/analog.cpp)
 add_library(fnaEngine STATIC ${FNA_OWN} ${FNA_VENDORED})
+# The original machines' recorded samples: a folder of its own with its own licence (scripts/mdmm-original-samples.py makes
+# it, PROVENANCE.md), compiled in when it is there. Without it the engine plays its own sounds.
+option(MDMM_ORIGINAL_SAMPLES "Compile originalSamples/ in when the folder is there" ON)
+if(MDMM_ORIGINAL_SAMPLES AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/originalSamples/originalSamples.cpp)
+	message(STATUS "Native engine: with the original samples")
+	target_sources(fnaEngine PRIVATE originalSamples/originalSamples.cpp)
+	target_compile_definitions(fnaEngine PRIVATE FNA_ORIGINAL_SAMPLES=1)
+endif()
 set_target_properties(fnaEngine PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "Elektron")
 target_compile_features(fnaEngine PUBLIC cxx_std_17)
 target_include_directories(fnaEngine PUBLIC engine libs/fna-analog/include PRIVATE libs/fna-analog/third_party/chowdsp_wdf)
@@ -108,16 +117,16 @@ set_property(TARGET mdNative PROPERTY FOLDER "Elektron")
 
 if(BUILD_TESTING)
 	add_executable(nativeMachinedrumTest mdNative/nativeMachinedrumTest.cpp)
-	target_link_libraries(nativeMachinedrumTest PRIVATE mdNative)
+	target_link_libraries(nativeMachinedrumTest PRIVATE mdNative fnaEngine)
 	set_property(TARGET nativeMachinedrumTest PROPERTY FOLDER "Elektron/test")
-	foreach(part machines protocol trigs plays song clock state blocks)
+	foreach(part machines protocol trigs plays song clock state blocks samples)
 		add_test(NAME nativeMachinedrumTest-${part} COMMAND nativeMachinedrumTest ${part})
 		set_tests_properties(nativeMachinedrumTest-${part} PROPERTIES LABELS "UnitTest" TIMEOUT 120)
 	endforeach()
 	add_executable(nativeMonomachineTest mdNative/nativeMonomachineTest.cpp)
-	target_link_libraries(nativeMonomachineTest PRIVATE mdNative)
+	target_link_libraries(nativeMonomachineTest PRIVATE mdNative fnaEngine)
 	set_property(TARGET nativeMonomachineTest PROPERTY FOLDER "Elektron/test")
-	foreach(part machines protocol plays notes song midi clock state starter blocks)
+	foreach(part machines protocol plays notes song midi clock state starter blocks samples)
 		add_test(NAME nativeMonomachineTest-${part} COMMAND nativeMonomachineTest ${part})
 		set_tests_properties(nativeMonomachineTest-${part} PROPERTIES LABELS "UnitTest" TIMEOUT 120)
 	endforeach()

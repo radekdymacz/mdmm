@@ -19,7 +19,17 @@ that decision; they are generated and left as they were. The terms here are the 
 Changed against the engine's repository: every file in `engine/romTables/` is an empty slot (below), `fnaRomTablesGate.h`
 fixes the build without them, and `engine/fnaPlaitsWaveStub.cpp` is a silent stand-in for a wavetable that is not used.
 
+## The original samples: a folder of their own
+
+`originalSamples/`, when it is there, holds recordings and sampled waves of the original machines: the E12 samples, the
+hits of P-I-BD, SD, MT, ML and RS, the DigiPRO waves and drums, and the Machinedrum's ROM slots. It is **not under
+GPL-3.0**; its own `LICENCE.md` says under what terms it is here. `scripts/mdmm-original-samples.py` makes it, the build
+compiles it in when it is there (`MDMM_ORIGINAL_SAMPLES`, on by default), and without it the engine plays its own sounds.
+`engine/fnaOriginalSamples.h` is the only door between the two. Tables, coefficients and firmware code do not go there.
+
 ## No data of the original machines
+
+This part is about everything but `originalSamples/`.
 
 `engine/romTables/` holds the names and sizes of the slots where the engine's own repository keeps tables read from the
 original machines. Here every slot is empty and `FNA_ROM_TABLES` is 0: the engine computes its own laws and plays its

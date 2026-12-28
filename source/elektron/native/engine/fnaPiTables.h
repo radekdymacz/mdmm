@@ -2,6 +2,7 @@
 
 #include "fnaTableSource.h"
 #include "fnaRomAlternatives.h"
+#include "fnaOriginalSamples.h"
 #include "romTables/echoFilterCoefficient.h"
 #include "romTables/gateLevel.h"
 #include "romTables/piBdExciter.h"
@@ -18,6 +19,7 @@
 #include "romTables/piModalDecay.h"
 #include "romTables/piModalRadius.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -101,6 +103,11 @@ namespace fna
             generateControl();
             generateExciter();
             generateLater();
+            // A build with the original recordings (fnaOriginalSamples.h) is excited by those.
+            const auto& recorded = originalSamples();
+            const auto take = [](const OriginalWords& from, auto& to) { if(from.is(to.size())) std::copy_n(from.words, to.size(), to.data()); };
+            take(recorded.piBd, m_exciter); take(recorded.piSd, m_sdWindow); take(recorded.piMt, m_exciterMt);
+            take(recorded.piMl, m_exciterMl); take(recorded.piRs, m_clickRs);
         }
         [[nodiscard]] View fna() const
         {

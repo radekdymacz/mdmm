@@ -7,6 +7,7 @@
 #include "elektronData/mdMachines.h"
 #include "mdLib/mdautomation.h"
 
+#include "fnaOriginalSamples.h"
 #include "fnaSession.h"
 
 #include <algorithm>
@@ -100,7 +101,7 @@ namespace mdNative
 		}
 		for(uint8_t i = 0; i < Global::g_slots; ++i)
 			m_globals.push_back(ed::mdFactoryGlobal(i));
-		m_pcm = {};
+		m_pcm = factorySamples();
 		stop();
 		m_songMode = false;
 		m_song = m_songs[0];
@@ -579,6 +580,20 @@ namespace mdNative
 		}
 		else if(_m[3] == 0x7d)
 			m_transfer = {};
+	}
+
+	const Machinedrum::Samples& Machinedrum::factorySamples()
+	{
+		static const Samples samples = []
+		{
+			Samples all;
+			const auto& slots = fna::originalSamples().romSlots;
+			for(size_t i = 0; i < all.size() && i < slots.size(); ++i)
+				if(const auto& s = slots[i]; s.pcm && s.frames)
+					all[i] = {std::make_shared<const std::vector<int16_t>>(s.pcm, s.pcm + s.frames), s.rate, s.name};
+			return all;
+		}();
+		return samples;
 	}
 
 	void Machinedrum::applySamples()
@@ -1383,11 +1398,17 @@ namespace mdNative
 		for(const auto& p : m_patterns)
 			if(p != blankPattern(p.position))
 				chunk(_state, 'D', ed::encodeMdPattern(p));
+		Bytes factory;
 		for(uint8_t i = 0; i < m_pcm.size(); ++i)
 		{
 			const auto& s = m_pcm[i];
 			if(!s.pcm)
 				continue;
+			if(s == factorySamples()[i])
+			{
+				factory.push_back(i);	// by its number: the samples would make every project some MB larger
+				continue;
+			}
 			Bytes b{i, static_cast<uint8_t>(s.name.size())};
 			b.insert(b.end(), s.name.begin(), s.name.end());
 			put32(b, s.rate);
@@ -1399,6 +1420,8 @@ namespace mdNative
 			}
 			chunk(_state, 'P', b);
 		}
+		if(!factory.empty())
+			chunk(_state, 'R', factory);
 		chunk(_state, 'K', ed::encodeMdKit(m_kit));
 		chunk(_state, 'G', ed::encodeMdSong(m_song));
 		chunk(_state, 'S', {m_global, m_pattern, m_kitSlot, m_songSlot, static_cast<uint8_t>(m_songMode ? 1 : 0), m_track, static_cast<uint8_t>(m_mutes & 0xff),
@@ -1460,6 +1483,11 @@ namespace mdNative
 					if(!pcm.empty())
 						s.pcm = std::make_shared<const std::vector<int16_t>>(std::move(pcm));
 				}
+				break;
+			case 'R':
+				for(const auto slot : p.data)
+					if(slot < m_pcm.size())
+						m_pcm[slot] = factorySamples()[slot];
 				break;
 			case 'K':
 				if(const auto k = ed::decodeMdKit(p.data))

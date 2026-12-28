@@ -3,6 +3,8 @@
 
 #include "nativeMonomachine.h"
 
+#include "fnaOriginalSamples.h"
+
 #include "elektronData/mmCommands.h"
 #include "elektronData/mmDump.h"
 #include "elektronData/mmMachines.h"
@@ -608,14 +610,54 @@ namespace
 		const auto a = run(64), b = run(2048);
 		check(a == b, "the same audio in blocks of 64 and 2048");
 	}
+
+	// Stand-ins for the original recordings: silence where the test asks whether the recording is what plays.
+	void originalSamples()
+	{
+		static const std::vector<int32_t> silence(131072);
+		static std::vector<int32_t> loud(2000);
+		for(size_t i = 0; i < loud.size(); ++i)
+			loud[i] = i % 100 < 50 ? 0x700700 : -0x700700;
+		static fna::OriginalSamples samples;
+		samples.dproWaves = {silence.data(), 8448};
+		samples.dproFrames = {silence.data(), 131072};
+		// drums of their own lengths, one after another; only the third is heard
+		for(size_t i = 0; i < samples.dproDrums.size(); ++i)
+			samples.dproDrums[i] = {silence.data(), 1000 + i * 100};
+		samples.dproDrums[2] = {loud.data(), loud.size()};
+		fna::setOriginalSamplesForTest(&samples);
+
+		Rig rig;
+		rig.send(ed::mmLoadKit(40));
+		const auto level = [&](const char* const _name, const uint8_t _note)
+		{
+			for(const auto& m : ed::mmMachines())
+				if(std::string(m.name) == _name)
+					rig.send(ed::mmAssignMachine(0, m.id, 1));
+			rig.run(22016);
+			rig.send({0x90, _note, 100});
+			const auto x = db(rig.run(22016));
+			rig.send({0x80, _note, 0});
+			std::printf("  %-11s %3d %6.1f dB\n", _name, _note, x);
+			return x;
+		};
+		check(level("DPRO-WAVE", 60) < -90, "DPRO-WAVE plays the recorded waves");
+		check(level("DPRO-DDRW", 60) < -90 && level("DPRO-DENS", 60) < -90, "DPRO-DDRW and DENS play the recorded waves");
+		check(level("SWAVE-SAW", 60) > -60, "the other machines keep their sound");
+		size_t heard = 0;
+		for(uint8_t n = 48; n < 72; ++n)
+			heard += level("DPRO-BBOX", n) > -60 ? 1 : 0;
+		check(heard == 1, "DPRO-BBOX: one of the 24 drums is heard, " + std::to_string(heard));
+	}
 }
 
 int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"notes", notes},
-		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks}};
+		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
+		{"samples", originalSamples}};
 	for(const auto& [name, part] : parts)
-		if(_argc < 2 || name == _argv[1])
+		if(_argc < 2 ? part != originalSamples : name == _argv[1])	// that one in a process of its own: the engine reads the recordings once
 		{
 			std::printf("%s\n", name.c_str());
 			part();

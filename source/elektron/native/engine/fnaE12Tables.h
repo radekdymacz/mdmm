@@ -23,6 +23,7 @@
 #include "e12Own/e12OwnSample18.h"
 #include "e12Own/e12OwnSample19.h"
 #include "e12Own/e12OwnSample20.h"
+#include "fnaOriginalSamples.h"
 #include "romTables/e12Descriptors.h"
 #include "romTables/e12FilterMapP.h"
 #include "romTables/e12FilterMapQ.h"
@@ -52,6 +53,7 @@
 #include "romTables/e12Sample17.h"
 #include "romTables/e12Sample18.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -247,6 +249,16 @@ namespace fna
             copyOwn(sample11Offset, e12own::sample11); copyOwn(sample12Offset, e12own::sample12); copyOwn(sample15Offset, e12own::sample15);
             copyOwn(sample00Offset, e12own::sample00); copyOwn(sample05Offset, e12own::sample05); copyOwn(sample06Offset, e12own::sample06);
             copyOwn(sample13Offset, e12own::sample13); copyOwn(sample14Offset, e12own::sample14); copyOwn(sample20Offset, e12own::sample20);
+            // A build with the original recordings (fnaOriginalSamples.h) plays those in the same slots.
+            constexpr std::array<std::array<size_t, 2>, sampleKinds> slots{{{sample00Offset, sample00Words}, {cpSampleOffset, cpSampleWords},
+                {cbSampleOffset, cbSampleWords}, {ccSampleOffset, ccSampleWords}, {chSampleOffset, chSampleWords}, {sample05Offset, sample05Words},
+                {sample06Offset, sample06Words}, {bdSampleOffset, bdSampleWords}, {ohSampleOffset, ohSampleWords}, {sample09Offset, sample09Words},
+                {sample10Offset, sample10Words}, {sample11Offset, sample11Words}, {sample12Offset, sample12Words}, {sample13Offset, sample13Words},
+                {sample14Offset, sample14Words}, {sample15Offset, sample15Words}, {taSampleOffset, taSampleWords}, {htSampleOffset, htSampleWords},
+                {ltSampleOffset, ltSampleWords}, {trSampleOffset, trSampleWords}, {sample20Offset, sample20Words}}};
+            const auto& recorded = originalSamples().e12;
+            for(size_t i = 0; i < sampleKinds; ++i)
+                if(recorded[i].is(slots[i][1])) std::copy_n(recorded[i].words, slots[i][1], sampleStorage(slots[i][0]));
             generateFilter();
             generateRsRatio();
         }

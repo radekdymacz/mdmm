@@ -172,8 +172,12 @@ namespace mdNative
 			std::shared_ptr<const std::vector<int16_t>> pcm;
 			uint32_t rate = 0;
 			std::string name;
+
+			bool operator==(const Sample& _o) const { return pcm == _o.pcm && rate == _o.rate && name == _o.name; }
 		};
-		std::array<Sample, elektronData::g_mdRomSlots> m_pcm;
+		using Samples = std::array<Sample, elektronData::g_mdRomSlots>;
+		static const Samples& factorySamples();		// what the ROM slots hold at the start; empty without the original samples
+		Samples m_pcm;
 		std::shared_ptr<const elektronData::MdSampleBank> m_samples;
 
 		Kit m_kit;				// the working kit

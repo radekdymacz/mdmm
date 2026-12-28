@@ -12,6 +12,7 @@
 #include "fnaMmDsp.h"
 #include "fnaMmSwaveRom.h"
 #include "fnaMmTables.h"
+#include "fnaOriginalSamples.h"
 #include "fnaTableSourceKind.h"
 #include "romTables/mmDproFilter.h"
 #include "romTables/mmDproKernelX1.h"
@@ -120,6 +121,27 @@ namespace fna::mm
                 at += length;
             }
             m_start[sampleCount] = int32_t(windowEnd);
+            takeRecorded();
+        }
+        // A build with the original recordings (fnaOriginalSamples.h) plays those: the waves, and the 24 drums one after another when all are there.
+        void takeRecorded()
+        {
+            const auto& recorded = originalSamples();
+            if(recorded.dproWaves.is(waveWords)) std::copy_n(recorded.dproWaves.words, waveWords, m_words.begin());
+            size_t total = 0;
+            for(const auto& drum : recorded.dproDrums) { if(!drum.words || !drum.count) return; total += drum.count; }
+            if(total > sampleWords) return;
+            auto to = m_words.begin() + (sampleBase - waveBase);
+            std::fill(to, m_words.end(), 0);
+            uint32_t at = sampleBase;
+            for(size_t s = 0; s < sampleCount; ++s)
+            {
+                const auto& drum = recorded.dproDrums[s];
+                m_start[s] = int32_t(at);
+                to = std::copy_n(drum.words, drum.count, to);
+                at += uint32_t(drum.count);
+            }
+            m_start[sampleCount] = int32_t(at);
         }
         std::vector<int32_t> m_words;
         std::array<int32_t, startCount> m_start{};
@@ -173,6 +195,12 @@ namespace fna::mm
         // original waves) at level 0; the lower levels keep only the harmonics a block of N words can hold (N / 2 - 1).
         void generate()
         {
+            // A build with the original recordings (fnaOriginalSamples.h) plays those; the lead-in before the first wave stays silent.
+            if(const auto& recorded = originalSamples().dproFrames; recorded.is(size_t(frames) * frame))
+            {
+                std::copy_n(recorded.words, recorded.count, m_words.begin() + firstFrame);
+                return;
+            }
             constexpr double twoPi = 6.283185307179586476925286766559;
             constexpr int cycle = 1024, maxHarmonic = 511;
             std::array<double, cycle> cosTable{}, sinTable{};
