@@ -96,12 +96,20 @@ namespace md
 	void Hardware::mmBlockLinkEngage()
 	{
 		auto& link = m_mmBlockLink;
-		if(link.active || !link.enabled || !m_speedUps)
+		if(link.active || !link.enabled)
 			return;
 
 		// Both DSPs have to be past their boot and on the shared clock, and their serial ports on the slot grid
 		if(!m_schedDspOriginLatched[0] || !m_schedDspOriginLatched[1])
 			return;
+
+		// The speed-ups are off as the machine starts: serial until its next start, also when they are turned on later
+		if(!m_speedUps)
+		{
+			link.enabled = false;
+			m_blockLinkKeptOff = true;
+			return;
+		}
 
 		// The firmware fingerprint covers the image. Check the loaded programs as well, at the instructions
 		// this depends on: the two arms of each DSP's link channel and DSP2's read of the pin.

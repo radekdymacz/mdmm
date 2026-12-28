@@ -1355,7 +1355,7 @@ namespace mdJucePlugin
 
 	void AudioPluginAudioProcessor::logSpeedUps(const char* _via)
 	{
-		bool known = false, on = true, essi = false;
+		bool known = false, on = true, essi = false, restart = false;
 		uint32_t off = 0;
 		if(const auto f = machineFacts(); f.kind == MachineFacts::Kind::Machine)
 		{
@@ -1363,6 +1363,7 @@ namespace mdJucePlugin
 			on = f.speedUps;
 			off = f.speedUpLeversOff;
 			essi = f.exactEssi;
+			restart = f.blockLinkAwaitsRestart;
 		}
 		std::string levers;
 		for(const auto& l : md::speedUpLevers())
@@ -1371,7 +1372,8 @@ namespace mdJucePlugin
 		m_loggedSpeedUps = known ? (static_cast<int64_t>(on ? 1 : 0) | (static_cast<int64_t>(off) << 1) | (static_cast<int64_t>(essi ? 1 : 0) << 31)) : -1;
 		const auto file = juce::File(juce::String::fromUTF8(getConfigFile().c_str()));
 		m_boot.note(std::string("speed-ups: ") + (!known ? "no machine" : on ? "on" : "off") + (levers.empty() ? "" : ", levers off " + levers)
-			+ (essi ? ", L3 on" : "") + " (" + _via + "), saved legacyEmulation=" + (savedLegacyEmulation() ? "1" : "0")
+			+ (essi ? ", L3 on" : "") + (restart ? ", the block link follows at the next start" : "")
+			+ " (" + _via + "), saved legacyEmulation=" + (savedLegacyEmulation() ? "1" : "0")
 			+ " speedUpLeversOff=" + std::to_string(savedSpeedUpLeversOff()) + " exactEssiTiming=" + (getConfig().getBoolValue(g_exactEssiTimingKey, false) ? "1" : "0")
 			+ " in " + file.getFileName().toStdString() + (file.existsAsFile() ? "" : " (no file)"));
 	}
@@ -1426,6 +1428,12 @@ namespace mdJucePlugin
 	{
 		const auto f = machineFacts();
 		return f.kind == MachineFacts::Kind::Machine && !f.speedUps;
+	}
+
+	bool AudioPluginAudioProcessor::speedUpsAwaitRestart()
+	{
+		const auto f = machineFacts();
+		return f.kind == MachineFacts::Kind::Machine && f.blockLinkAwaitsRestart;
 	}
 
 	bool AudioPluginAudioProcessor::isRamRecordingModeAvailable()

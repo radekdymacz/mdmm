@@ -275,6 +275,9 @@ namespace md
 		void recordMdLinkPurge(size_t _purgedFrames, uint32_t _direction = 1) noexcept;
 		// True once the inter-DSP link runs as block transfers, see mdblocklink.h. Machine thread only.
 		bool isBlockLinkActive() const { return m_blockLink.active; }
+		// The link follows the speed-ups switch only when the machine starts: its serial ports cannot be handed over
+		// mid-word. True while what runs differs from what the switch asks for (mdblocklink.h). Same thread as setSpeedUps.
+		bool blockLinkAwaitsRestart() const { return m_blockLink.active ? !m_speedUps : m_blockLinkKeptOff && m_speedUps; }
 		// Bursts the Monomachine block link has carried, see mmblocklink.h
 		uint64_t getMmBlockLinkBursts() const { return m_mmBlockLink.bursts; }
 
@@ -599,6 +602,7 @@ namespace md
 		uint64_t m_schedUcCyclesDone  = 0;		// UC cycles executed under the scheduler (processUC)
 		// Block link, see mdblocklink.h
 		BlockLink m_blockLink;
+		bool m_blockLinkKeptOff = false;	// the machine started with the speed-ups off (either machine's link)
 		void blockLinkInstall();
 		void blockLinkEngage();
 		void blockLinkSchedulerStep();

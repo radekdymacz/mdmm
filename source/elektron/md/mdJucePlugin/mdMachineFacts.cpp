@@ -34,6 +34,7 @@ namespace mdJucePlugin
 		f.speedUpLeversOff = device->speedUpLeversOff();
 		f.ramRecordingAvailable = device->supportsRamRecordingMode();
 		auto& hw = device->getHardware();
+		f.blockLinkAwaitsRestart = hw.blockLinkAwaitsRestart();
 		f.model = static_cast<uint8_t>(hw.getModel());
 		f.firmwareFingerprint = hw.firmwareFingerprint();
 		f.factoryFlashInitializationExpected = hw.isFactoryFlashInitializationExpected();

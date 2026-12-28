@@ -53,6 +53,7 @@ namespace mdJucePlugin
 		uint64_t scheduledMidiOverflow = 0;
 		// the tester switches
 		bool speedUps = true;
+		bool blockLinkAwaitsRestart = false;		// switched while the machine runs: the DSP link follows at its next start
 		bool exactEssi = false;
 		bool ramRecordingAvailable = false;
 		uint32_t speedUpLeversOff = 0;

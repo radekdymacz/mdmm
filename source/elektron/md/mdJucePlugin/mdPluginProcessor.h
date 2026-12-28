@@ -147,9 +147,12 @@ namespace mdJucePlugin
 		void midiInputsChanged() override { m_midiHeld.clear(); }
 		void releaseResources() override { m_midiHeld.clear(); }	// the base does nothing here
 		// Tester switch (doc/md_mm_performance_diagnostics.md): run the emulation as before the step 1
-		// speed-ups (md::Device::setSpeedUps). Identical audio, more host CPU. Kept in the plug-in's config.
+		// speed-ups (md::Device::setSpeedUps), more host CPU. Applies at once, but for the link between the DSPs
+		// (mdLib/mdblocklink.h), the one part that moves the sound a little: it follows at the machine's next start,
+		// and until then speedUpsAwaitRestart is true. Kept in the plug-in's config.
 		void setLegacyEmulation(bool _legacy);
 		bool isLegacyEmulation();
+		bool speedUpsAwaitRestart();
 		// The speed-ups one by one (md::Device::setSpeedUpLeversOff, md::SpeedUpLever bits): the levers kept off
 		// while the speed-ups are on. Same audio. Kept in the plug-in's config (key speedUpLeversOff).
 		void setSpeedUpLeversOff(uint32_t _off);

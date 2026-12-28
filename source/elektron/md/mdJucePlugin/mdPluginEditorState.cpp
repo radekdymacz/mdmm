@@ -126,7 +126,8 @@ namespace mdJucePlugin
 				}, {}, mode == md::RamRecordingMode::Original, available));
 		}
 		// For testers: tells in minutes whether a problem comes from the speed-ups of the emulation.
-		// Same audio either way; ticked (the default) means the speed-ups run, unticked is the slower emulation of before.
+		// Ticked (the default) means the speed-ups run, unticked is the slower emulation of before. Used while the machine
+		// runs, the link between the DSPs follows at its next start only: the line below says so until then.
 		developer.push_back(separator());
 		const bool legacyEmulation = processor.isLegacyEmulation();
 		developer.push_back(action("speed-ups", "Speed-ups (faster, same sound)",
@@ -135,6 +136,8 @@ namespace mdJucePlugin
 				// what the machine runs now, not when the menu was built: the macOS menu bar may show an older build
 				processor.setLegacyEmulation(!processor.isLegacyEmulation());
 			}, {}, !legacyEmulation));
+		if(processor.speedUpsAwaitRestart())
+			developer.push_back(note("One part of this switch waits: it changes at the next start (open the project again)."));
 		// The same one lever at a time (ticked: on), to find which one a CPU difference comes from. Greyed out and
 		// unticked while the speed-ups are off (nothing shows a tick for what is not running).
 		{

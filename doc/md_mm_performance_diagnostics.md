@@ -45,12 +45,15 @@ nothing set, every speed-up is on and L3 is off.
 find out in minutes whether a CPU problem, a click or a timing difference comes from them. Off, the emulation is the
 one from before them, exactly: it runs the code that the speed-ups replaced, and costs about what it did then (a few
 per cent less, because the one thing that stays on is the `processUC` gating, part B of L5; it only skips work that
-cannot change anything, so it has no switch). **Both positions produce the same audio, bit for bit**, checked on
-both firmwares (audio, RAM, SRAM, loader RAM, patch RAM and MIDI out are compared); only the host CPU differs.
+cannot change anything, so it has no switch). **Both positions produce the same audio, bit for bit, except for the
+block link** (below), checked on both firmwares with the block link off (audio, RAM, SRAM, loader RAM, patch RAM and
+MIDI out are compared); only the host CPU differs.
 
 - **Menu: Developer > Speed-ups (faster, same sound).** Ticked (the default) the speed-ups run; unticked is the
-  old, slower emulation, and the items under Speed-ups (each) are then greyed and unticked. The choice applies at once, without restarting, and is kept in the plug-in's settings (key
-  `legacyEmulation`, true when they are off) and across project loads.
+  old, slower emulation, and the items under Speed-ups (each) are then greyed and unticked. The choice applies at
+  once, without restarting (but for the block link, which follows at the machine's next start; until then a line under
+  the item says so), and is kept in the plug-in's settings (key `legacyEmulation`, true when they are off) and across
+  project loads.
 - **`GEARMULATOR_MDMM_SPEEDUPS=0`** starts every new session with the speed-ups off. Set it as an
   environment variable **before starting the host**; remove it to go back to the default (on). It only sets the
   starting position: an unticked menu item also starts a session with the speed-ups off, and the menu can
@@ -94,7 +97,8 @@ their serial link word by word. Less host CPU; the audio is not bit-identical to
 `GEARMULATOR_MDMM_BLOCK_LINK=0` keeps the serial path, and so does `GEARMULATOR_MDMM_SPEEDUPS=0`. The Monomachine has its
 own (`mdLib/mmblocklink.h`), switched off by `GEARMULATOR_MDMM_MM_BLOCK_LINK=0` or `GEARMULATOR_MDMM_SPEEDUPS=0`, with
 `GEARMULATOR_MDMM_MM_BLOCK_LINK_STATS=1` to print its counters at the end. `mdBlockLinkFirmwareTest` and
-`mmBlockLinkFirmwareTest` compare both paths with the ROMs.
+`mmBlockLinkFirmwareTest` compare both paths with the ROMs. The link is chosen as the machine starts: the speed-ups switch
+used while it runs changes it at the next start (a project opened again, a reboot), never in the middle of the audio.
 
 **The timed block sync** (Monomachine, off by default): `GEARMULATOR_MDMM_TIMED_SYNC=1` delivers DSP1's block-sync
 edge to DSP2 at the time DSP1 wrote it (joelanders' PR #98: notes on tracks 4 to 6 that occasionally never start). It

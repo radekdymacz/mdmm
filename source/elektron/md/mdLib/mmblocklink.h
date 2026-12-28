@@ -67,7 +67,9 @@ namespace md
 
 		Engaged only for Monomachine OS 1.32b after the loaded programs match at the instructions this relies
 		on. On by default, not bit-exact with the serial path, which any other firmware runs on as well:
-		GEARMULATOR_MDMM_MM_BLOCK_LINK=0 keeps it, and so do the speed-ups turned off. The Machinedrum's block link (mdblocklink.h) is separate.
+		GEARMULATOR_MDMM_MM_BLOCK_LINK=0 keeps it, and so do the speed-ups turned off as the machine starts (used
+		while it runs, that switch changes the link at the next start). The Machinedrum's block link (mdblocklink.h) is
+		separate.
 	*/
 	struct MmBlockLink
 	{

@@ -36,7 +36,8 @@ namespace md
 
 		Engaged only for Machinedrum OS 1.63 and only after the loaded programs match at the addresses this
 		relies on. GEARMULATOR_MDMM_BLOCK_LINK=0 keeps the serial path, and so do the speed-ups turned off
-		before the machine has booted. It is not bit-exact with the serial path.
+		as the machine starts. Turned off or on while it runs, they change the link at its next start
+		(Hardware::blockLinkAwaitsRestart). It is not bit-exact with the serial path.
 	*/
 	struct BlockLink
 	{

@@ -59,6 +59,29 @@ namespace
 		}
 	}
 
+	// The speed-ups switch, used while the machine runs: the link stays as the machine started, and the machine says that
+	// the change waits for its next start.
+	void switchWhileRunning(const std::vector<uint8_t>& _rom, const char* const _path)
+	{
+		for(const bool on : {true, false})
+		{
+			const std::string started = on ? "started with the speed-ups on: " : "started with the speed-ups off: ";
+			md::Hardware hardware(_rom, _path, md::MachineModel::Machinedrum);
+			require(hardware.isValid(), "machine was invalid");
+			hardware.setSpeedUps(on);
+			advance(hardware, md::g_samplerate * 20);
+			require(hardware.isFirmwareMidiReady(), started + "the machine did not boot");
+			require(hardware.isBlockLinkActive() == on, started + "the link does not follow the switch");
+			require(!hardware.blockLinkAwaitsRestart(), started + "nothing was switched and a change waits");
+			hardware.setSpeedUps(!on);
+			advance(hardware, md::g_samplerate);
+			require(hardware.isBlockLinkActive() == on, started + "the link changed while the machine runs");
+			require(hardware.blockLinkAwaitsRestart(), started + "switched, and the machine does not say that the link waits");
+			hardware.setSpeedUps(on);
+			require(!hardware.blockLinkAwaitsRestart(), started + "switched back, and a change still waits");
+		}
+	}
+
 	Render render(const std::vector<uint8_t>& _rom, const char* const _path, const bool _blockLink)
 	{
 		// The switch is read when the machine is built
@@ -167,6 +190,7 @@ int main()
 		require(md::RomLoader::isRomForModel(rom, md::MachineModel::Machinedrum),
 			"firmware is not the canonical Machinedrum OS 1.63 image");
 
+		switchWhileRunning(rom, path);
 		const auto serial = render(rom, path, false);
 		const auto block = render(rom, path, true);
 

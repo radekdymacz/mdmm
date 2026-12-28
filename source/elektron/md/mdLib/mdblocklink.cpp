@@ -73,8 +73,16 @@ namespace md
 	void Hardware::blockLinkEngage()
 	{
 		auto& link = m_blockLink;
-		if(link.active || !link.enabled || !m_speedUps)
+		if(link.active || !link.enabled)
 			return;
+
+		// The speed-ups are off as the machine starts: serial until its next start, also when they are turned on later
+		if(!m_speedUps)
+		{
+			link.enabled = false;
+			m_blockLinkKeptOff = true;
+			return;
+		}
 
 		// The firmware fingerprint covers the image. Check the loaded programs as well, at the instructions
 		// this depends on: the mixer's read of DDR4, the producer's wait on DCR0 and its read of the pin.
