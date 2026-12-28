@@ -2033,7 +2033,9 @@ const Dlg = (() => {
 		if (Date.now() >= guardUntil || !el || !el.contains?.(e.target)) return;
 		e.preventDefault(); e.stopImmediatePropagation();
 	}, true);
-	return { show, closed, drop, waiting: () => waiting.length, get now() { return now; } };
+	/* the question as an attribute: what a screen reader calls the dialog */
+	const label = html => String(html).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().replace(/\x22/g, "&quot;");
+	return { show, closed, drop, label, waiting: () => waiting.length, get now() { return now; } };
 })();
 /* The banner (I-005, doc/modern-ux/DESIGN-updates.md): a plug-in notice with "modal": false is not a question in
    the dialog but a strip at the window's bottom right: no backdrop, no focus taken, the page plays on under it, and
@@ -3241,7 +3243,7 @@ let toastT;function toast(m){const e=$("#toast");e.textContent=m;e.classList.add
 let txT;function tx(){const l=$("#txled");if(!l)return;l.classList.add("on");clearTimeout(txT);txT=setTimeout(()=>l.classList.remove("on"),70)}
 /* the question dialog: queued, never replacing what it shows (Dlg, skins/shared/deskModal.js); item: {notice, cancel, key} */
 function ask(html,btns,cls="",item={}){Dlg.show(Object.assign(item,{draw:()=>drawAsk(html,btns,cls)}))}
-function drawAsk(html,btns,cls){const d=$("#dlg");d.innerHTML=`<div class="dlgbox ${cls}" role="alertdialog" aria-modal="true">${/^<(p|div|ol|ul|h[1-6]|section|form)[\s>]/i.test(html)?html:`<p>${html}</p>`}<div class="btnrow">${btns.map(([t,c],i)=>`<button class="${c}" data-dlg="${i}">${t}</button>`).join("")}</div></div>`;d.hidden=false;d._btns=btns;d.querySelector(".btnrow button:last-child")?.focus()}
+function drawAsk(html,btns,cls){const d=$("#dlg");d.innerHTML=`<div class="dlgbox ${cls}" role="alertdialog" aria-modal="true" aria-label="${Dlg.label(html)}">${/^<(p|div|ol|ul|h[1-6]|section|form)[\s>]/i.test(html)?html:`<p>${html}</p>`}<div class="btnrow">${btns.map(([t,c],i)=>`<button class="${c}" data-dlg="${i}">${t}</button>`).join("")}</div></div>`;d.hidden=false;d._btns=btns;d.querySelector(".btnrow button:last-child")?.focus()}
 
 /* ===== Honest machine state =====
    Kit edits go out as CCs at once (Appendix B) but stay unsaved in the kit.

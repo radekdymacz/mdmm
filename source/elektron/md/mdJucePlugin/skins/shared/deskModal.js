@@ -210,7 +210,9 @@ const Dlg = (() => {
 		if (Date.now() >= guardUntil || !el || !el.contains?.(e.target)) return;
 		e.preventDefault(); e.stopImmediatePropagation();
 	}, true);
-	return { show, closed, drop, waiting: () => waiting.length, get now() { return now; } };
+	/* the question as an attribute: what a screen reader calls the dialog */
+	const label = html => String(html).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().replace(/\x22/g, "&quot;");
+	return { show, closed, drop, label, waiting: () => waiting.length, get now() { return now; } };
 })();
 /* The banner (I-005, doc/modern-ux/DESIGN-updates.md): a plug-in notice with "modal": false is not a question in
    the dialog but a strip at the window's bottom right: no backdrop, no focus taken, the page plays on under it, and

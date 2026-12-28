@@ -67,6 +67,10 @@ Dlg.show(ask("first", { key: "first:1" })); Dlg.show(ask("first", { key: "first:
 check(Dlg.waiting() === 0, "an item whose key shows already is not added again");
 Dlg.show(ask("other")); Dlg.show(ask("other2", { key: "k" })); Dlg.show(ask("other2", { key: "k" }));
 check(Dlg.waiting() === 2, "nor one whose key waits already");
+/* the dialog's name for a screen reader: its question without the markup, on both pages */
+check(Dlg.label('Overwrite <b>K05 "A&amp;B"</b>?\n<i>Sure</i>') === "Overwrite K05 &quot;A&amp;B&quot; ? Sure", "a question's name: " + Dlg.label('Overwrite <b>K05 "A&amp;B"</b>?\n<i>Sure</i>'));
+for (const f of ["../mdStudio/mdDeskApp.js", "../mmStudio/src/60-ui.js"])
+	check(/role="alertdialog" aria-modal="true" aria-label="\$\{Dlg\.label\(html\)\}"/.test(fs.readFileSync(path.join(__dirname, f), "utf8")), f + ": the dialog has that name");
 /* closed and asked again in the same click (a key whose handler asks): drawn at once, nothing lost */
 while (Dlg.waiting()) close();
 close();

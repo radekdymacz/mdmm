@@ -247,7 +247,7 @@ function onAsk(m) {
 }
 /* the question dialog: queued, never replacing what it shows (Dlg, skins/shared/deskModal.js); item: {notice, cancel, key} */
 function ask(html, btns, item = {}) { Dlg.show(Object.assign(item, { draw: () => drawAsk(html, btns) })); }
-function drawAsk(html, btns) { const d = $("#dlg"); d.dataset.first = ""; d.innerHTML = `<div class="dlgbox" role="alertdialog" aria-modal="true"><p>${html}</p><div class="btnrow">${btns.map(([t, c], i) => `<button class="${c}" data-dlg="${i}">${t}</button>`).join("")}</div></div>`; d.hidden = false; d._btns = btns; d.querySelector(".btnrow button:last-child")?.focus(); }
+function drawAsk(html, btns) { const d = $("#dlg"); d.dataset.first = ""; d.innerHTML = `<div class="dlgbox" role="alertdialog" aria-modal="true" aria-label="${Dlg.label(html)}"><p>${html}</p><div class="btnrow">${btns.map(([t, c], i) => `<button class="${c}" data-dlg="${i}">${t}</button>`).join("")}</div></div>`; d.hidden = false; d._btns = btns; d.querySelector(".btnrow button:last-child")?.focus(); }
 
 /* Value access for every control: data-g group, data-n name, data-t track, data-f master fx */
 function ref(el) {
