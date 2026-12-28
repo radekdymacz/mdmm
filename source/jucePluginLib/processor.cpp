@@ -275,6 +275,8 @@ namespace pluginLib
 
 	void Processor::updateLatencySamples()
 	{
+		// The standalone app compensates nothing, so there the delay would only make playing later
+		getPlugin().setHostInputActive(getTotalNumInputChannels() > 0 && wrapperType != wrapperType_Standalone);
 		if(getProperties().isSynth)
 			setLatencySamples(getTotalNumInputChannels() > 0
 				? std::max(getPlugin().getLatencyMidiToOutput(),

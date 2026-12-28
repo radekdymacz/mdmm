@@ -27,6 +27,9 @@ namespace synthLib
 			float _hostSamplerate, float _deviceSamplerate);
 		void reserveMidiEventCapacity(size_t _capacity);
 		void prepare(uint32_t _maxHostBlockSize);
+		// Delays incoming MIDI by this many host samples. Plugin gives the MIDI path the audio input path's latency with
+		// it, so that the one latency a host compensates is right for both.
+		void setMidiDelay(uint32_t _hostSamples) { m_midiDelay = _hostSamples; }
 
 		void process(const TAudioInputs& _inputs, TAudioOutputs& _outputs,
 			const TMidiVec& _midiIn, TMidiVec& _midiOut, uint32_t _numSamples,
@@ -38,6 +41,8 @@ namespace synthLib
 
 	private:
 		void recreate();
+		// Moves the events before this device sample to m_processedMidiIn, with offsets from m_deviceSamples
+		void takeMidiInUntil(uint64_t _end);
 		struct TimedMidiEvent
 		{
 			SMidiEvent event;
@@ -71,5 +76,6 @@ namespace synthLib
 		uint32_t m_outputLatency = 0;
 		uint32_t m_inputPadding = 0;
 		uint32_t m_preparedHostBlockSize = 0;
+		uint32_t m_midiDelay = 0;
 	};
 }

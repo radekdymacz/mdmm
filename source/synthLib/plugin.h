@@ -46,6 +46,9 @@ namespace synthLib
 
 		void setHostSamplerate(float _hostSamplerate, float _preferredDeviceSamplerate);
 		void setResamplerMode(Resampler::Mode _mode);
+		// Whether the host feeds audio input and compensates one latency for the whole plug-in. Only then is MIDI
+		// delayed to take as long as the audio input path (upstream joelanders fbacff82)
+		void setHostInputActive(bool _active);
 		float getHostSamplerate() const { return m_hostSamplerate; }
 		float getHostSamplerateInv() const { return m_hostSamplerateInv; }
 
@@ -286,6 +289,8 @@ namespace synthLib
 		uint32_t m_deviceLatencyMidiToOutput = 0;
 		uint32_t m_deviceLatencyInputToOutput = 0;
 		uint32_t m_deviceExtraLatencyHost = 0;
+		uint32_t m_midiDelay = 0;
+		std::atomic<bool> m_hostInputActive{false};	// written under the lock
 
 		MidiClock m_midiClock;
 		std::atomic<bool> m_hostClockOn{true};

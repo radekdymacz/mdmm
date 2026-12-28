@@ -164,6 +164,25 @@ namespace synthLib
 			prepare(m_preparedHostBlockSize);
 	}
 
+	void ResamplerInOut::takeMidiInUntil(const uint64_t _end)
+	{
+		m_processedMidiIn.clear();
+		m_midiIn.erase(std::remove_if(m_midiIn.begin(), m_midiIn.end(), [&](const TimedMidiEvent& timed)
+		{
+			if(timed.sample >= _end)
+				return false;
+			m_processedMidiIn.push_back(timed.event);
+			m_processedMidiIn.back().offset = static_cast<uint32_t>(
+				timed.sample > m_deviceSamples ? timed.sample - m_deviceSamples : 0);
+			return true;
+		}), m_midiIn.end());
+		// In order of arrival, which is not the order of time once the delay has become shorter. An insertion sort:
+		// stable, no allocation on the audio thread, and one pass over what is nearly always sorted.
+		for(size_t i = 1; i < m_processedMidiIn.size(); ++i)
+			for(size_t j = i; j > 0 && m_processedMidiIn[j - 1].offset > m_processedMidiIn[j].offset; --j)
+				std::swap(m_processedMidiIn[j - 1], m_processedMidiIn[j]);
+	}
+
 	void ResamplerInOut::process(const TAudioInputs& _inputs, TAudioOutputs& _outputs,
 		const TMidiVec& _midiIn, TMidiVec& _midiOut, const uint32_t _numSamples,
 		const TProcessFunc& _processFunc)
@@ -173,12 +192,24 @@ namespace synthLib
 
 		if(m_samplerateDevice == m_samplerateHost)
 		{
-			_processFunc(_inputs, _outputs, _numSamples, _midiIn, _midiOut);
+			if(!m_midiDelay && m_midiIn.empty())
+			{
+				_processFunc(_inputs, _outputs, _numSamples, _midiIn, _midiOut);
+				return;
+			}
+
+			// One timeline here. A delayed event waits in m_midiIn until its sample is in this block.
+			for(const auto& event : _midiIn)
+				m_midiIn.push_back({event, m_deviceSamples + event.offset + m_midiDelay});
+			takeMidiInUntil(m_deviceSamples + _numSamples);
+			_processFunc(_inputs, _outputs, _numSamples, m_processedMidiIn, _midiOut);
+			m_deviceSamples += _numSamples;
+			m_hostSamples += _numSamples;
 			return;
 		}
 
 		for(const auto& event : _midiIn)
-			m_midiIn.push_back({event, rescaleSamplesCeil(m_hostSamples + event.offset,
+			m_midiIn.push_back({event, rescaleSamplesCeil(m_hostSamples + event.offset + m_midiDelay,
 				m_samplerateHost, m_samplerateDevice)});
 
 		m_input.append(_inputs, _numSamples);
@@ -224,17 +255,8 @@ namespace synthLib
 				m_scaledInputSize += m_in->process(m_scaledInput, m_scaledInputSize, m_channelCountIn, _numProcessedSamples, false, feedInput);
 			}
 
-			m_processedMidiIn.clear();
 			const auto end = m_deviceSamples + _numProcessedSamples;
-			m_midiIn.erase(std::remove_if(m_midiIn.begin(), m_midiIn.end(), [&](const TimedMidiEvent& timed)
-			{
-				if(timed.sample >= end)
-					return false;
-				m_processedMidiIn.push_back(timed.event);
-				m_processedMidiIn.back().offset = static_cast<uint32_t>(
-					timed.sample > m_deviceSamples ? timed.sample - m_deviceSamples : 0);
-				return true;
-			}), m_midiIn.end());
+			takeMidiInUntil(end);
 
 			TAudioInputs inputs;
 

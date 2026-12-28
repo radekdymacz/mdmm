@@ -88,6 +88,12 @@ if(BUILD_TESTING)
 	add_test(NAME synthLibResamplerTimingTest COMMAND synthLibResamplerTimingTest)
 	set_tests_properties(synthLibResamplerTimingTest PROPERTIES LABELS "UnitTest;AudioIo;Midi;Timing" RUN_SERIAL TRUE)
 
+	add_executable(synthLibMidiInputLatencyTest synthLibTest/midiInputLatencyTest.cpp)
+	target_link_libraries(synthLibMidiInputLatencyTest PRIVATE synthLib)
+	add_test(NAME synthLibMidiInputLatencyTest COMMAND synthLibMidiInputLatencyTest)
+	set_tests_properties(synthLibMidiInputLatencyTest PROPERTIES LABELS "UnitTest;AudioIo;Midi;Timing")
+	set_property(TARGET synthLibMidiInputLatencyTest PROPERTY FOLDER "Gearmulator")
+
 	add_executable(synthLibResamplerFilterTest synthLibTest/resamplerFilterTest.cpp)
 	target_link_libraries(synthLibResamplerFilterTest PRIVATE synthLib)
 	add_test(NAME synthLibResamplerFilterTest COMMAND synthLibResamplerFilterTest)

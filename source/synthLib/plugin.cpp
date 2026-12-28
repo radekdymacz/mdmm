@@ -93,6 +93,17 @@ namespace synthLib
 		updateDeviceLatency();
 	}
 
+	void Plugin::setHostInputActive(const bool _active)
+	{
+		// Called on every latency update: the audio thread's lock only for a change
+		if(m_hostInputActive.load(std::memory_order_relaxed) == _active)
+			return;
+		const LockScope lock(*this);
+		const PublishOnExit publish(*this);
+		m_hostInputActive.store(_active, std::memory_order_relaxed);
+		updateDeviceLatency();
+	}
+
 	void Plugin::reserveMidiEventCapacity(const size_t _capacity)
 	{
 		const LockScope lock(*this);
@@ -570,6 +581,13 @@ namespace synthLib
 			m_device->getInternalLatencyMidiToOutput(), m_device->getSamplerate(), m_hostSamplerate));
 		m_deviceLatencyInputToOutput = static_cast<uint32_t>(rescaleSamplesCeil(
 			m_device->getInternalLatencyInputToOutput(), m_device->getSamplerate(), m_hostSamplerate));
+
+		// Audio input takes longer than MIDI (the input resampler's filter, the device's input queue). The host is told
+		// the longer one, so without this delay notes are early by the difference.
+		const auto input = m_deviceLatencyInputToOutput + m_resampler.getInputLatency();
+		m_midiDelay = m_hostInputActive.load(std::memory_order_relaxed) && m_device->getChannelCountIn() > 0
+			&& input > m_deviceLatencyMidiToOutput ? input - m_deviceLatencyMidiToOutput : 0;
+		m_resampler.setMidiDelay(m_midiDelay);
 	}
 
 	void Plugin::processMidiInEvents()
@@ -647,7 +665,7 @@ namespace synthLib
 
 	void Plugin::publishFacts() const
 	{
-		m_latencyMidiToOutput.store(m_deviceExtraLatencyHost + m_deviceLatencyMidiToOutput
+		m_latencyMidiToOutput.store(m_deviceExtraLatencyHost + m_deviceLatencyMidiToOutput + m_midiDelay
 			+ m_resampler.getOutputLatency(), std::memory_order_release);
 		m_latencyInputToOutput.store(m_deviceExtraLatencyHost + m_deviceLatencyInputToOutput
 			+ m_resampler.getOutputLatency() + m_resampler.getInputLatency(), std::memory_order_release);

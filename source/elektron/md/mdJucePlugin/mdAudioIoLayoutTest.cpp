@@ -443,6 +443,8 @@ namespace
 		require(processor.getLatencySamples()
 			== static_cast<int>(std::max(inputLatency, midiLatency)),
 			"enabled input bus did not contribute to reported latency");
+		require(inputLatency == midiLatency,
+			"MIDI is not delayed to the latency the host is told while the input bus is on");
 
 		auto layout = processor.getBusesLayout();
 		layout.inputBuses.set(0, juce::AudioChannelSet::disabled());
@@ -451,6 +453,8 @@ namespace
 		require(processor.getLatencySamples()
 			== static_cast<int>(processor.getPlugin().getLatencyMidiToOutput()),
 			"disabled input bus retained input-to-output latency");
+		require(processor.getPlugin().getLatencyMidiToOutput() < midiLatency,
+			"MIDI stayed delayed with the input bus off");
 		require(listener.latencyChanges.load() > 0,
 			"input-layout latency change was not published to the host");
 
