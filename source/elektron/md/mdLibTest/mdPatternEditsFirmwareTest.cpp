@@ -186,7 +186,14 @@ int main()
 			Machine machine(md::MachineModel::Monomachine, mm);
 			both<MmPattern>(machine, [&]
 			{
-				const auto p = decodeMmPattern(machine.ask(mmPatternRequest(0), 0x67));
+				// The Monomachine sends its MIDI tracks' own controllers while it plays, also into the middle of a dump, which
+				// ends the dump (measured: 3 of 3600 answers, each beside a CC of the machine): asked once more.
+				auto p = decodeMmPattern(machine.ask(mmPatternRequest(0), 0x67));
+				if(!p)
+				{
+					std::puts("  an answer was cut short: asked again");
+					p = decodeMmPattern(machine.ask(mmPatternRequest(0), 0x67));
+				}
 				require(p.has_value(), "the pattern decodes");
 				return *p;
 			});
