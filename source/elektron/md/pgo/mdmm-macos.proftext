@@ -780,7 +780,7 @@ _ZN2md15Microcontroller6getSimEv
 # Num Counters:
 1
 # Counter Values:
-798655669
+798655675
 
 _ZN2md15Microcontroller6read16Ej
 # Func Hash:
@@ -1487,9 +1487,9 @@ _ZN2md3Sim10tryQueueRxEjh
 
 _ZN2md3Sim11applyWrite8Ejh
 # Func Hash:
-12830447209605176083
+8590628316460109475
 # Num Counters:
-29
+32
 # Counter Values:
 13379986
 0
@@ -1516,6 +1516,9 @@ _ZN2md3Sim11applyWrite8Ejh
 10910
 210390
 192792
+12000390
+12447660
+867336
 24
 75
 21857
@@ -1528,6 +1531,22 @@ _ZN2md3Sim11execToEventEj
 1
 # Counter Values:
 388721
+
+_ZN2md3Sim11setBusCycleEy
+# Func Hash:
+0
+# Num Counters:
+1
+# Counter Values:
+29260480
+
+_ZN2md3Sim12getPlusDriveEv
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+6
 
 _ZN2md3Sim13writeUartModeEjh
 # Func Hash:
@@ -2716,6 +2735,21 @@ _ZN2md8Hardware26notifyHostPumpStateChangedEv
 # Counter Values:
 9567792
 
+_ZN2md8Hardware27advancePlusDriveFormatWatchEv
+# Func Hash:
+224464857829937519
+# Num Counters:
+8
+# Counter Values:
+6
+6
+0
+0
+0
+0
+0
+0
+
 _ZN2md8Hardware27registerExternalInteractionEv
 # Func Hash:
 2729105
@@ -2760,11 +2794,13 @@ _ZN2md8Hardware5runUCEy
 
 _ZN2md8Hardware7advanceEj
 # Func Hash:
-2895582300022289
+2901914248128504003
 # Num Counters:
-3
+5
 # Counter Values:
 146042
+0
+6
 0
 0
 
@@ -2968,6 +3004,41 @@ _ZN2md8HardwareC2ERKNSt3__16vectorIhNS1_9allocatorIhEEEERKNS1_12basic_stringIcNS
 0
 
 _ZN2md8HardwareD2Ev
+# Func Hash:
+0
+# Num Counters:
+1
+# Counter Values:
+6
+
+_ZN2md9PlusDrive11portChangedEhh
+# Func Hash:
+2705062027617494163
+# Num Counters:
+12
+# Counter Values:
+12000390
+12000390
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+
+_ZN2md9PlusDrive11setBusCycleEy
+# Func Hash:
+0
+# Num Counters:
+1
+# Counter Values:
+29260480
+
+_ZN2md9PlusDrive5resetEv
 # Func Hash:
 0
 # Num Counters:
@@ -25334,6 +25405,14 @@ _ZNK2md15Microcontroller28lastInstructionWasSelfBranchEv
 # Counter Values:
 119078321
 
+_ZNK2md15Microcontroller6getSimEv
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+6
+
 _ZNK2md15PanelInputQueue10hasPendingEv
 # Func Hash:
 6354976
@@ -25486,6 +25565,14 @@ _ZNK2md3Sim12eventHorizonEv
 13768719
 13768719
 
+_ZNK2md3Sim12getPlusDriveEv
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+6
+
 _ZNK2md3Sim13queuedRxBytesEj
 # Func Hash:
 99163
@@ -25550,11 +25637,12 @@ _ZNK2md3Sim17midiTransmitPacedEv
 
 _ZNK2md3Sim19computeParallelDataEv
 # Func Hash:
-2696280
+706810029144
 # Num Counters:
-2
+3
 # Counter Values:
 7560024
+0
 7560024
 
 _ZNK2md3Sim19needsInterruptCheckEv
@@ -25798,6 +25886,14 @@ _ZNK2md8Hardware18midiIngressPendingEv
 27375849
 22893241
 
+_ZNK2md8Hardware20isPlusDriveConnectedEv
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+6
+
 _ZNK2md8Hardware21exactEssiTimingActiveEv
 # Func Hash:
 1550
@@ -25825,6 +25921,22 @@ _ZNK2md8Hardware8getModelEv
 1
 # Counter Values:
 53945121
+
+_ZNK2md9PlusDrive12commandCountEv
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+6
+
+_ZNK2md9PlusDrive7enabledEv
+# Func Hash:
+24
+# Num Counters:
+1
+# Counter Values:
+7560030
 
 _ZNK2md9memorymap5Range4sizeEv
 # Func Hash:
@@ -25882,7 +25994,7 @@ _ZNK5mc68k5Mc68k9getCyclesEv
 # Num Counters:
 1
 # Counter Values:
-1810535
+31071015
 
 _ZNK6asmjit9_abi_1_1010ArchTraits18regTypeToSignatureENS0_7RegTypeE
 # Func Hash:
