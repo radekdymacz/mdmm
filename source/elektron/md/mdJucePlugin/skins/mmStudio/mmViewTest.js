@@ -887,5 +887,20 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 		check(open(key, true) === '[9,"pat",[]]', "the Kit list open, " + key + ": the chooser stays as it is: " + open(key, true));
 }
 
+/* ---- "Load the edits, then save": the forced save goes only when the load was taken (the transport can start while asked) ---- */
+{
+	const p = loaded(), asked = [], toasts = [];
+	Object.assign(p.win.MMView, { ask: (html, btns) => asked.push(btns), toast: t => toasts.push(t) });
+	const ask = { type: "ask", ask: "overwriteSlot", message: "S01 was edited here", confirm: "Save the machine's song", command: { op: "saveSong", s: 0, id: 5 },
+		alternatives: [{ label: "Load the edits, then save", first: [{ op: "loadSong", s: 0 }] }] };
+	const press = () => { p.sent.length = 0; p.recv([ask]); asked[asked.length - 1][0][2](); p.run(); return p.sent.map(m => m.op).join(); };
+	check(press() === "loadSong", "the load goes first, alone: " + p.sent.map(m => m.op));
+	p.recv([result(p.sent[0], false, ["Stop first"])]);
+	check(p.sent.map(m => m.op).join() === "loadSong" && toasts.join() === "Stop first", "the load refused: no save, and it says why: " + p.sent.map(m => m.op) + " " + toasts);
+	press();
+	p.recv([result(p.sent[0])]);
+	check(p.sent.map(m => m.op).join() === "loadSong,saveSong" && p.sent[1].force === true, "the load taken: then the save: " + JSON.stringify(p.sent));
+}
+
 console.log(failures ? `mmViewTest: ${failures} failure(s)` : "mmViewTest: PASS");
 process.exit(failures ? 1 : 0);

@@ -406,12 +406,14 @@
 		}], ["Close", "", () => {}]], "", { key: "noChannel" });
 	}
 	/* {type:"ask", ask, message, confirm, command, alternatives}: its words and its keys; confirm sends the
-	   command again with force; an alternative ("Save and load") sends its first commands, then the same
+	   command again with force; an alternative ("Save and load") sends its first commands, each when the one before
+	   was taken, then the same; one refused stops there (its error is said), or the forced command would lose what the first was to keep
 	   (as the Machinedrum Editor's onAsk) */
 	function onAsk(m) {
 		const strip = c => { const o = Object.assign({}, c); delete o.id; delete o.force; return o; };
 		const again = () => send(Object.assign(strip(m.command), { force: true }));
-		const alts = m.command ? (m.alternatives || []).map(a => [a.label, "cream", () => { (a.first || []).forEach(c => send(strip(c))); again(); }]) : [];
+		const through = list => list.length ? send(strip(list[0]), { onResult: r => { if (r.ok) through(list.slice(1)); } }) : again();
+		const alts = m.command ? (m.alternatives || []).map(a => [a.label, "cream", () => through(a.first || [])]) : [];
 		V().ask(m.message || "The machine asks before it goes on.", m.command ? [...alts, [m.confirm || "Go on", "danger", again], ["Cancel", "", () => {}]] : [["OK", "", () => {}]]);
 	}
 	/* LOAD ROM with a firmware installed: the start-up card in its installed form (Boot.showInstalled); the ROM

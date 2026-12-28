@@ -235,12 +235,14 @@ function goPattern(p) {
 function saveKit() { cmd("saveKit"); }
 /* The plug-in asks before a command would lose something (P6: one protocol, the plug-in's): its
    message, its alternatives, its confirm button, Cancel. Confirm sends the command again with force; an
-   alternative ("Save and load") sends its first commands, then the same. The page decides and words no
-   question of its own. */
+   alternative ("Save and load") sends its first commands, each when the one before was taken, then the same;
+   one refused stops there (its error is shown), or the forced command would lose what the first was to keep.
+   The page decides and words no question of its own. */
 function onAsk(m) {
-	const send = c => { const { op, id, ...args } = c; cmd(op, args); };
+	const send = (c, done) => { const { op, id, ...args } = c; cmd(op, args, undefined, undefined, done); };
 	const again = () => send(Object.assign({}, m.command, { force: true }));
-	const alts = (m.alternatives || []).map(a => [a.label, "cream", () => { (a.first || []).forEach(send); again(); }]);
+	const through = list => list.length ? send(list[0], r => { if (r.ok) through(list.slice(1)); }) : again();
+	const alts = (m.alternatives || []).map(a => [a.label, "cream", () => through(a.first || [])]);
 	ask(m.message || "Go on?", [...alts, [m.confirm || "Go on", "danger", again], ["Cancel", "", () => { }]]);
 }
 /* the question dialog: queued, never replacing what it shows (Dlg, skins/shared/deskModal.js); item: {notice, cancel, key} */

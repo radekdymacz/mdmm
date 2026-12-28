@@ -483,7 +483,7 @@ ask = (html, btns, item) => { asked.push({ html, btns, item }); };
 showLastError = e => { errors.push(e); }; toast = t => { errors.push(t); };
 render = () => { }; scheduleRender = () => { };
 const banners = []; Banner.show = (m, answer) => { banners.push({ m, answer }); };
-return { Bridge, cmd, asked, errors, banners, S, Drop, get V() { return V; }, setV(v) { V = v; } }; }`)(scope2);
+return { Bridge, cmd, onAsk, asked, errors, banners, S, Drop, get V() { return V; }, setV(v) { V = v; } }; }`)(scope2);
 	const deliver = () => { win.gm.recv(native.toPage.splice(0)); };
 	Q.cmd("romInfo"); deliver();	/* a command first: the bridge's request numbers are on */
 	const first = native.notice("Delete preset?", ["Yes", "No"]),
@@ -509,6 +509,19 @@ return { Bridge, cmd, asked, errors, banners, S, Drop, get V() { return V; }, se
 	deliver();
 	check(native.ran[native.ran.length - 1] === "Q7:0" && native.ran.length === 3 && native.waiting.size === 27,
 		"a key on notice 7 among 28 waiting answers notice 7 only");
+	/* "Load the edits, then save": the forced save goes only when the load was taken */
+	{
+		const got = [], send0 = Q.Bridge.send, replies = [];
+		Q.Bridge.send = (m, o) => { got.push(m); replies.push(o.onResult); return 0; };
+		const press = () => { got.length = replies.length = 0; Q.onAsk({ message: "edited here", command: { op: "saveSong", s: 0, id: 5 }, alternatives: [{ label: "Load the edits, then save", first: [{ op: "selectSong", s: 0 }] }] });
+			Q.asked[Q.asked.length - 1].btns[0][2](); return got.map(m => m.op).join(); };
+		check(press() === "selectSong", "the load goes first, alone: " + got.map(m => m.op));
+		replies[0]({ id: 1, ok: false, errors: ["Stop first"] });
+		check(got.length === 1, "the load refused: no save: " + got.map(m => m.op));
+		press(); replies[0]({ id: 2, ok: true });
+		check(got.map(m => m.op).join() === "selectSong,saveSong" && got[1].force === true, "the load taken: then the save: " + JSON.stringify(got));
+		Q.Bridge.send = send0;
+	}
 	/* the update banner ("modal": false): its keys answer the banner's notice */
 	const banner = native.notice("Update available: 9.9.9", ["Update", "Later", "Don't check"], false);
 	deliver();
