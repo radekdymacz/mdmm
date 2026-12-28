@@ -176,7 +176,7 @@ document.addEventListener("dragend",()=>{if(!LIB.drag&&!$$("#libpop .dragging").
  .forEach(([k,m,d],i)=>Keys.bind({id:["lib-open","lib-move","lib-load","lib-bank","lib-rename","lib-clear","lib-copy-paste","lib-undo","lib-close"][i],scope:"library",keys:[k],mod:m,group:"Kit library, pattern chooser",does:d}));
 document.addEventListener("keydown",e=>{
  if(!LIB.open){if((e.key==="Enter"||e.key===" ")&&(e.target.id==="kitf"||e.target.id==="pat")){e.preventDefault();e.stopImmediatePropagation();openLib(e.target.id==="kitf"?"kit":"pat")}return}
- if(!$("#dlg").hidden)return;
+ if(!$("#dlg").hidden||!$("#kpop").hidden)return; /* a question, or the Kit list open over the panel: its keys */
  if(e.target.id==="lsin"){if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();finishRename(e.key==="Enter")}e.stopImmediatePropagation();return}
  if(e.key==="Enter"&&e.target.closest?.("#libpop button:not(.ls)")){e.stopImmediatePropagation();return} /* a button's own: Enter presses it */
  const mod=e.metaKey||e.ctrlKey,kit=LIB.open==="kit",n=128,cols=kit?getComputedStyle($("#libpop .libgrid.kits")).gridTemplateColumns.trim().split(/\s+/).length:16,key=e.key;let h=true;

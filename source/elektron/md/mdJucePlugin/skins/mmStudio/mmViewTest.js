@@ -876,6 +876,15 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 	Object.assign(LIB, { open: "pat", sel: 9 });
 	e = enter(false);
 	check(!e.prevented && !p.sent.some(m => m.op === "select"), "the pattern chooser's buttons too: " + JSON.stringify(p.sent.map(m => m.op)));
+	/* the Kit list open over the chooser: its keys are its own, no pattern is chosen, moved or cleared behind it */
+	const option = { id: "", closest: q => /#kpop/.test(q) ? {} : null };
+	const open = (key, list) => { const kpop = { contains: () => true, querySelector: () => null, setAttribute() { } }, q = loaded({ "#dlg": { hidden: true }, "#kpop": kpop });
+		kpop.hidden = !list; Object.assign(q.mockup.LIB, { open: "pat", sel: 9 }); q.sent.length = 0;
+		const ev = q.fire("keydown", { key, code: key, target: option, metaKey: false, ctrlKey: false, altKey: false }); q.run();
+		return JSON.stringify([q.mockup.LIB.sel, q.mockup.LIB.open, q.sent.map(m => m.op)]); };
+	check(open("ArrowDown", false) !== '[9,"pat",[]]', "no list open: an arrow moves the chooser's slot: " + open("ArrowDown", false));
+	for (const key of ["ArrowDown", "Enter", "Delete", "b"])
+		check(open(key, true) === '[9,"pat",[]]', "the Kit list open, " + key + ": the chooser stays as it is: " + open(key, true));
 }
 
 console.log(failures ? `mmViewTest: ${failures} failure(s)` : "mmViewTest: PASS");
