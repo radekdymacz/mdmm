@@ -745,6 +745,17 @@ int main(const int _argc, char** const _argv)
 	if(install && session)
 	{
 		published.clear();
+		// The preparations themselves, from the machine: the page also says "loading" while the processor changes our own
+		// engine for the ROM machine, when a step of the desk falls into that moment.
+		int preparations = 0;
+		bool wasPreparing = false;
+		const auto watch = [&](const int _ms)
+		{
+			pump(_ms);
+			const bool is = preparing();
+			preparations += is && !wasPreparing;
+			wasPreparing = is;
+		};
 		session->installRom(juce::File(rom));
 		check(count(published, "romInstall") >= 1, "the session answers the ROM with a romInstall message");
 		bool okText = false;
@@ -757,9 +768,9 @@ int main(const int _argc, char** const _argv)
 		check(okText, "the ROM is accepted");
 		// The machine starts in place, without reopening the plug-in.
 		for(int i = 0; i < 1500 && !running(); ++i)
-			pump(40);
+			watch(40);
 		check(!stand() && running(), "the machine boots with the installed ROM and takes MIDI");
-		pump(500);
+		watch(500);
 		{
 			juce::MemoryBlock now;
 			ap.getStateInformation(now);
@@ -784,7 +795,7 @@ int main(const int _argc, char** const _argv)
 		{
 			const auto began = std::chrono::steady_clock::now();
 			for(int i = 0; i < 1200 && !started(lifecycleOf(published)); ++i)
-				pump(100);
+				watch(100);
 			const auto life = lifecycleOf(published);
 			const auto seq = lifecycleSequence(published);
 			std::printf("  lifecycle after the install: %s (%.1f s after the machine took MIDI)\n", seq.c_str(),
@@ -793,7 +804,7 @@ int main(const int _argc, char** const _argv)
 			check(!preparing(), "the machine that runs is the started one, not the one being prepared");
 			if(model == md::MachineModel::Machinedrum)
 			{
-				check(seq.find("loading") == seq.rfind("loading"), "one preparation, not two ('" + seq + "')");
+				check(preparations == 1, "one preparation, not two (" + std::to_string(preparations) + ", '" + seq + "')");
 				check(factoryCache.existsAsFile(), "the factory cache is kept, so the next start has no preparation");
 			}
 		}
