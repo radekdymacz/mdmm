@@ -39,8 +39,11 @@ function page(elements = {}) {	/* elements: what a test puts behind a selector; 
 	const any = new Proxy(function () { }, {
 		get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () { } : k === "length" ? 0 : any,
 		apply: () => any, construct: () => any, has: () => false, set: () => true });
-	const timers = [], sent = [], win = {}, frames = { n: 0 };
-	const doc = { querySelector: q => elements[q] || any };
+	const timers = [], sent = [], win = {}, frames = { n: 0 }, on = {};
+	const doc = { addEventListener: (type, f) => { (on[type] = on[type] || []).push(f); }, querySelector: q => elements[q] || any };
+	/* an event at the document's listeners, in their order, until one stops it */
+	const fire = (type, e) => { let stopped = false; e = Object.assign({ prevented: false, preventDefault() { e.prevented = true; }, stopPropagation() { },
+		stopImmediatePropagation() { stopped = true; } }, e); for (const f of on[type] || []) { f(e); if (stopped) break; } return e; };
 	const windowP = new Proxy(win, { get: (t, k) => k in t ? t[k] : /EventListener$/.test(String(k)) ? () => { } : undefined,
 		set: (t, k, v) => { t[k] = v; return true; }, has: (t, k) => k in t });
 	win.gmDev = batch => sent.push(...JSON.parse(JSON.stringify(batch)));
@@ -64,11 +67,11 @@ function page(elements = {}) {	/* elements: what a test puts behind a selector; 
 		+ "\n;__start();\nreturn { S: () => S, Overlay, MmView, docStore, storeDoc, MM_SEAM, Dlg, Banner, mockup: { " +
 			"mutApply, genLive, genEnd, setMachine, songAction, secAction, setSel, clearSel, selCut, selDuplicate, selTrigs, selMark, selMove, selGrow, stepMenuItems, Keys, HOST, " +
 			"rollAdd, rollLen, rollRemove, editSpan, setRollLen, selMoveTo, selClear, pitchSel, rollDelNote, noteSpans, vis, " +
-			"ccRows, mapsOf, srcById, rowIdOf, learnedText, overrideLine, applyMaps, tgtLabel, learnBind, trk } };";
+			"ccRows, mapsOf, srcById, rowIdOf, learnedText, overrideLine, applyMaps, tgtLabel, learnBind, trk, LIB } };";
 	const out = new Function("scope", "with (scope) {\n" + src + "\n}")(scope);
 	const run = () => { for (let n = 0; timers.length && n < 10000; n++) timers.shift()(); };
 	run();
-	return Object.assign(out, { win, sent, run, frames, host: win.MMHost, recv: msgs => { win.gm.recv(msgs); run(); } });
+	return Object.assign(out, { win, sent, run, frames, fire, host: win.MMHost, recv: msgs => { win.gm.recv(msgs); run(); } });
 }
 const plain = v => JSON.parse(JSON.stringify(v, (k, x) => x instanceof Set ? [...x].sort((a, b) => a - b) : x instanceof Map ? [...x] : x === Infinity ? "inf" : x));
 /* the page's document members, as the golden values hold them */
@@ -858,6 +861,21 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 	check(record("live") === "true,true,true", "LIVE RECORDING: the light is on, the guards wait: " + record("live"));
 	check(record("step") === "true,true,false", "STEP RECORDING: the light is on, no guard: " + record("step"));
 	check(record("off") === "false,false,false", "RECORD off: the light is off: " + record("off"));
+}
+
+/* ---- codex review 2026-12: Enter on a button of the library presses that button, on a slot it loads the slot ---- */
+{
+	const p = loaded(), LIB = p.mockup.LIB, dlg = { hidden: true };
+	const at = slot => ({ id: "", closest: q => (/:not\(\.ls\)/.test(q) ? !slot : slot && /\.ls/.test(q)) ? {} : null });
+	const enter = slot => { p.sent.length = 0; const e = p.fire("keydown", { key: "Enter", code: "Enter", target: at(slot) }); p.run(); return e; };
+	Object.assign(LIB, { open: "kit", sel: 7 });
+	let e = enter(false);
+	check(!e.prevented && !p.sent.some(m => /load/i.test(m.op)), "Enter on a button beside the kits: its click, no kit loaded: " + JSON.stringify(p.sent.map(m => m.op)));
+	e = enter(true);
+	check(e.prevented && p.sent.some(m => m.op === "loadKit" && m.k === 7), "Enter on a kit's slot loads it: " + JSON.stringify(p.sent.map(m => m.op)));
+	Object.assign(LIB, { open: "pat", sel: 9 });
+	e = enter(false);
+	check(!e.prevented && !p.sent.some(m => m.op === "select"), "the pattern chooser's buttons too: " + JSON.stringify(p.sent.map(m => m.op)));
 }
 
 console.log(failures ? `mmViewTest: ${failures} failure(s)` : "mmViewTest: PASS");

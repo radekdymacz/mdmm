@@ -55,7 +55,7 @@ const src = FILES.map(f => fs.readFileSync(path.join(__dirname, f), "utf8").repl
 const P = new Function("scope", "with (scope) {\n" + src + `
 ;let renders = 0;
 render = () => { renders++; }; syncControls = () => { }; renderTop = () => { }; renderSub = () => { }; redraw = () => { }; refreshAudible = () => { };
-return { overridesText, smpManagerBar, smpMemory, onSampleHistory, learnName, progressText, onLearnDoc, learnPaused, learnMax, toggleLearn, kitHit, kitGrab, kitAt, kitNudge, laneAt, slideGrab, slideNext, slideVal, bandLive, bandEsc, drawSlides, endLaneDraw, valueHTML, kitLabelHTML, kitHandleHTML, laneFmt, grp, Gesture, Boot, hostTempoRefused, l2step, onTelemetry, pauseNow, playsText, songLcd, S, Docs, Overlay, Held, PREP, scheduleRender, clickSteps, secAction, selStart, stepMenu, stepMenuItems, Modifiers, selCut, selDuplicate, clearSel, setSel, endSelect, interacting, genEnsure, genSpec, setGenSpec, clickTrackKeys, userMute, soloWrites, muteSel, msSet, prepToggle, unmuteAll, Keys,
+return { LIB, overridesText, smpManagerBar, smpMemory, onSampleHistory, learnName, progressText, onLearnDoc, learnPaused, learnMax, toggleLearn, kitHit, kitGrab, kitAt, kitNudge, laneAt, slideGrab, slideNext, slideVal, bandLive, bandEsc, drawSlides, endLaneDraw, valueHTML, kitLabelHTML, kitHandleHTML, laneFmt, grp, Gesture, Boot, hostTempoRefused, l2step, onTelemetry, pauseNow, playsText, songLcd, S, Docs, Overlay, Held, PREP, scheduleRender, clickSteps, secAction, selStart, stepMenu, stepMenuItems, Modifiers, selCut, selDuplicate, clearSel, setSel, endSelect, interacting, genEnsure, genSpec, setGenSpec, clickTrackKeys, userMute, soloWrites, muteSel, msSet, prepToggle, unmuteAll, Keys,
 	get V() { return V; }, setToast(f) { const was = toast; toast = f; return was; }, setV(v) { V = v; }, view, get renders() { return renders; }, get pending() { return pendingRender; } }; }`)(scope);
 
 /* the machine document: its mutes (machine.desk.mutes) as the machine has them */
@@ -933,6 +933,27 @@ return { Bridge, cmd, asked, errors, banners, S, Drop, get V() { return V; }, se
 	check(/data-ramrom="0" disabled title="A real Machinedrum does not send its samples\./.test(h) && /data-smpexport="ram:0" disabled/.test(h), "a real machine: Keep as ROM and Export WAV are off with the engine's reason");
 	P.onSampleHistory({ type: "sampleHistory", clip: null, undo: null });
 	P.setV(v0); delete P.Docs.samples;
+}
+
+/* ---- codex review 2026-12: Enter on a button of the library presses that button, on a slot it loads the slot ---- */
+{
+	const at = slot => ({ id: "", closest: q => (/:not\(\.ls\)/.test(q) ? !slot : slot && /\.ls/.test(q)) ? {} : null });
+	const enter = slot => {
+		sent.length = 0;
+		let stopped = false; const e = { key: "Enter", code: "Enter", target: at(slot), prevented: false, preventDefault() { e.prevented = true; }, stopPropagation() { }, stopImmediatePropagation() { stopped = true; } };
+		for (const f of on.document.keydown) { f(e); if (stopped) break; }
+		return e;
+	};
+	hooks["#dlg"] = { hidden: true };
+	Object.assign(P.LIB, { open: "kit", sel: 7 });
+	let e = enter(false);
+	check(!e.prevented && !sent.some(m => m.op === "kitLoad"), "Enter on a button beside the kits: its click, no kit loaded: " + JSON.stringify(sent.map(m => m.op)));
+	e = enter(true);
+	check(e.prevented && sent.some(m => m.op === "kitLoad" && m.k === 7), "Enter on a kit's slot loads it: " + JSON.stringify(sent.map(m => m.op)));
+	Object.assign(P.LIB, { open: "pat", sel: 9 });
+	e = enter(false);
+	check(!e.prevented && !sent.some(m => m.op === "select"), "the pattern chooser's buttons too: " + JSON.stringify(sent.map(m => m.op)));
+	P.LIB.open = null; delete hooks["#dlg"];
 }
 
 console.log(failures ? `${failures} failure(s)` : "mdDeskPageTest: all passed");
