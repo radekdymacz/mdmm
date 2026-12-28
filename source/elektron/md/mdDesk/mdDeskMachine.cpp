@@ -817,9 +817,16 @@ namespace mdDesk
 		// the two differ without an edit.
 		const auto& st = m_session.state();
 		const auto link = st.patternKits.find(slot);
-		if(!importSettling() && kitState(_view) == deskCore::KitState::Edited && st.extendedMode == true && st.kit && link != st.patternKits.end()
-			&& link->second != *st.kit)
+		if(!importSettling() && kitState(_view) == deskCore::KitState::Edited && st.extendedMode == true && st.kit
+			&& (link == st.patternKits.end() || link->second != *st.kit))
 		{
+			// not read yet: the kit it links, and so whether the edits are lost, is not known
+			if(link == st.patternKits.end())
+			{
+				load({DocKind::Pattern, slot}, true);
+				return refuse(ed::mdPatternName(slot) + " is still being read from the machine, and the kit has unsaved changes it may drop."
+					" Try again in a moment.");
+			}
 			const auto kit = *st.kit;
 			const auto target = link->second;
 			Value d = Value::object();

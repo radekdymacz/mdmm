@@ -2136,11 +2136,11 @@ void modulators()
 	check(d.autoReceive() && saved.find("autoReceive") == nullptr, "autoReceiveSet on: the setup says nothing (the default)");
 }
 
-// Codex review 2026-12: a slot not read yet may hold a kit. SAVE KIT over it waits for the read, then asks as it does for
-// a slot that was read.
+// Codex review 2026-12: a slot not read yet may hold a kit, or a pattern that links another kit. SAVE KIT over it and a
+// pick that may lose the kit's edits wait for the read, then ask as they do for a slot that was read.
 void unreadSlotsAsk()
 {
-	std::puts("a slot not read yet: SAVE KIT waits for the read, then asks");
+	std::puts("a slot not read yet: SAVE KIT and a pick wait for the read, then ask");
 	double now = 0;
 	std::vector<Value> page;
 	std::vector<Bytes> wire;
@@ -2204,6 +2204,20 @@ void unreadSlotsAsk()
 	d.onDeviceSysex(ed::encodeMmKit(other));
 	send(R"({"op":"saveKit","k":9,"id":2})");
 	check(asked("overwriteSlot") && !sent(ed::mmSaveKit(9)), "read, it holds a kit: the overwrite question");
+
+	auto edited = stored;
+	edited.tracks[0].pages[2][0] = 99;
+	send(R"({"op":"set","id":3,"kind":"workingKit","doc":)" + ed::json::write(ed::mmKitToJson(edited)) + "}");
+	send(R"({"op":"select","p":5,"id":4})");
+	check(refused() && !sent(ed::mmLoadPattern(5)), "a pattern of banks A-D not read yet with the kit edited: refused, the edits stay");
+	check(requested(0x68, 5), "and the pattern is read now");
+	auto links = emptyPattern(5);
+	links.kit = 9;
+	d.onDeviceSysex(ed::encodeMmPattern(links));
+	send(R"({"op":"select","p":5,"id":5})");
+	check(asked("discardKit") && !sent(ed::mmLoadPattern(5)), "read, it links another kit: the question about the edits");
+	send(R"({"op":"select","p":70,"id":6})");
+	check(last("result")->find("ok")->asBool() && sent(ed::mmLoadPattern(70)), "banks E-H load no kit: a pattern not read yet is picked at once");
 }
 
 // P6: the questions, errors, the machine's own screen and a restart, as the page gets them.

@@ -1580,8 +1580,8 @@ namespace
 		check(ok() && !wire.empty() && wire[0] == ed::mdSaveSong(7) && desk.linkState().song == 7, "saveSong s: SAVE SONG into that slot, which becomes the current song");
 	}
 
-	// Codex review 2026-12: a slot not read yet may hold a kit. SAVE KIT over it waits for the read, then asks as it does
-	// for a slot that was read.
+	// Codex review 2026-12: a slot not read yet may hold a kit, or a pattern that links another kit. SAVE KIT over it and
+	// a pick that may lose the kit's edits wait for the read, then ask as they do for a slot that was read.
 	void testUnreadSlotsAsk()
 	{
 		std::vector<std::vector<uint8_t>> wire;
@@ -1650,6 +1650,28 @@ namespace
 		desk.onDeviceSysex(ed::encodeMdKit(other));
 		send(R"({"op":"kitSaveAs","k":9,"id":2})");
 		check(asked("overwriteSlot") && !sent(ed::mdSaveKit(9)), "read, it holds a kit: the overwrite question");
+
+		// no edits: nothing to lose, a pattern not read yet plays at once
+		send(R"({"op":"select","p":19,"id":3})");
+		check(lastOf("result")->find("ok")->asBool() && sent(ed::mdLoadPattern(19)), "a pattern not read yet with the kit saved: picked");
+		desk.onDeviceSysex(status(ed::MdStatus::Pattern, pattern.position));
+
+		send(R"({"op":"param","k":0,"t":1,"i":4,"v":77,"id":4})");
+		check(kitWorking(desk) == "edited", "the kit is edited");
+		send(R"({"op":"select","p":20,"id":5})");
+		check(refused() && !sent(ed::mdLoadPattern(20)), "a pattern not read yet with the kit edited: refused, the edits stay");
+		check(requested(0x68, 20), "and the pattern is read now");
+		auto links = pattern;
+		links.position = 20;
+		links.kit = 9;
+		desk.onDeviceSysex(ed::encodeMdPattern(links));
+		send(R"({"op":"select","p":20,"id":6})");
+		check(asked("discardKit") && !sent(ed::mdLoadPattern(20)), "read, it links another kit: the question about the edits");
+
+		// CLASSIC: a pattern loads no kit
+		desk.onDeviceSysex(status(ed::MdStatus::LockMode, 0));
+		send(R"({"op":"select","p":21,"id":7})");
+		check(lastOf("result")->find("ok")->asBool() && sent(ed::mdLoadPattern(21)), "CLASSIC: a pattern not read yet is picked at once");
 	}
 
 	// DESIGN-edit-flow.md: a lock lane drawn at 60 edits a second: at most 5 dumps a second, one read-back.

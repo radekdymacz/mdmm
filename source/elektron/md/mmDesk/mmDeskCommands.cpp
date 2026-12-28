@@ -81,7 +81,16 @@ namespace mmDesk
 		}
 		const auto it = _view.patterns.find(static_cast<uint8_t>(p));
 		// B-053: only a pick in banks A-D loads the kit it links (pickLoadsKit)
-		if(it == _view.patterns.end() || !pickLoadsKit(p) || static_cast<int>(it->second.kit) == m_curKit || kitState(_view) != deskCore::KitState::Edited)
+		if(!pickLoadsKit(p) || kitState(_view) != deskCore::KitState::Edited)
+			return chain;
+		// not read yet: the kit it links, and so whether the edits are lost, is not known
+		if(it == _view.patterns.end())
+		{
+			request({Kind::Pattern, static_cast<uint8_t>(p)}, true);
+			return refuse(ed::mmPatternName(static_cast<uint8_t>(p)) + " is still being read from the machine, and the kit has unsaved changes it may drop."
+				" Try again in a moment.");
+		}
+		if(static_cast<int>(it->second.kit) == m_curKit)
 			return chain;
 		Outcome o = ask("discardKit", "<b>" + ed::mmPatternName(static_cast<uint8_t>(p)) + "</b> uses kit <b>" + kitLabel(_view, it->second.kit)
 			+ "</b>. Your edits to <b>" + kitLabel(_view, m_curKit) + "</b> are not saved on the machine and will be lost.", "Switch and lose edits");
