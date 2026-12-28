@@ -1,0 +1,14 @@
+/* The look of 1.0 (look B), what only the Monomachine has: after shared/deskLook.css. */
+:root{--look-frame:var(--bezel)}
+/* the rail shares its row with three keys on the Pattern page: 11 px, so a nine-character machine name is whole */
+.ws-seq .rail .th .nm b{font-size:11px!important}
+/* a modulated value: "~1" over the name, never over the number (.hasmod: 60-ui.js, syncControls) */
+.snd .pc>.mod{left:9px;right:auto;top:2px;font:500 8px/8px var(--mono);letter-spacing:0;color:var(--lcd);pointer-events:none}
+.snd .pc.hasmod>span{align-self:flex-end;line-height:10px;margin-bottom:5px}
+/* the mixer's small labels */
+.strip6 .pc.mini>span,.strip6 .pc.pan>span{font-size:10px;line-height:11px;letter-spacing:.04em}
+.strip6 .lvl .scale i,.strip6 .lcap{font-size:10px}
+/* Perform: what the envelope does, in full */
+.perf .menvsay{white-space:normal!important;overflow:visible;text-overflow:clip;line-height:16px;color:var(--print2)}
+.perf .menvsay .menvto{display:block;margin:4px 0 0}
+.perf .trksel button small{font-size:10px;line-height:12px;letter-spacing:.02em}

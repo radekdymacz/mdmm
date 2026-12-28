@@ -241,7 +241,8 @@ details.rules ul{margin:10px 0 0;padding-left:18px;columns:2 340px;column-gap:28
 details.rules li{margin:0 0 5px;break-inside:avoid}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--lcd);color:var(--ink);font:12px var(--pix);padding:10px 16px;border-radius:3px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;box-shadow:0 0 0 3px var(--key)}
 .toast.on{opacity:1}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* reduced motion: nothing moves, nothing blinks */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 /* ===== Hardware-true pass (from panel photos) ===== */
 :root{
@@ -1019,18 +1020,18 @@ html,body{min-width:1280px}
    screens, the arp, routing and song grounds); the top bar's LCD, keys and label colours stay each plate's own. */
 :root,:root[data-plate="mk1"]{
   color-scheme:light;
-  --plate:#d9dad6;--plate2:#cdcec9;--plate3:#e5e6e2;--print:#2e3232;--print2:#4f5554;--print3:#6d7372;--rule:#a2a8ab;--body:#232727;
-  --key:#232b28;--key2:#323c38;--keytext:#eef0ee;--keydim:#a9b1ae;--cream:#e4e6e6;--creamtext:#232727;
+  --plate:#d9dad6;--plate2:#cdcec9;--plate3:#e5e6e2;--print:var(--ui-ink);--print2:var(--ui-ink2);--print3:var(--ui-ink3);--rule:var(--ui-rule);--body:var(--ui-ink);
+  --key:var(--ui-black);--key2:var(--ui-black2);--keytext:var(--ui-white);--keydim:var(--ui-keydim);--cream:var(--ui-cream);--creamtext:var(--ui-cream-ink);
   --led:#f0331f;--ledoff:#7b4035;--ledg:#9fc568;--ledgoff:#56604b;--ledy:#e4c45c;--rec:#e8301e;
-  --lcd:#b6d2e8;--scr:#cdcec9;--ink:#0d1626;--bezel:#060707;--labfill:#9a3820;--labtext:#f3eee9;--knob:#323d31;--rust:#9a3820;
+  --lcd:#b6d2e8;--scr:#cdcec9;--ink:#0d1626;--bezel:#060707;--labfill:#9a3820;--labtext:var(--ui-white);--knob:var(--ui-black);--rust:#9a3820;
   --trig:var(--led);--oxblood:var(--rust);--fwd:#1f6fe0;
 }
 :root[data-plate="mk2"]{
   color-scheme:light;
-  --plate:#d9dad6;--plate2:#cdcec9;--plate3:#e5e6e2;--print:#3b3a3c;--print2:#5a585a;--print3:#787577;--rule:#a8a6a1;--body:#262527;
-  --key:#1a1c22;--key2:#2a2d35;--keytext:#efeee8;--keydim:#a7a8ad;--cream:#ecebe4;--creamtext:#262527;
+  --plate:#d9dad6;--plate2:#cdcec9;--plate3:#e5e6e2;--print:var(--ui-ink);--print2:var(--ui-ink2);--print3:var(--ui-ink3);--rule:var(--ui-rule);--body:var(--ui-ink);
+  --key:var(--ui-black);--key2:var(--ui-black2);--keytext:var(--ui-white);--keydim:var(--ui-keydim);--cream:var(--ui-cream);--creamtext:var(--ui-cream-ink);
   --led:#ff3b2f;--ledoff:#7b4035;--ledg:#7fd13b;--ledgoff:#5d6656;--ledy:#e4c45c;--rec:#e2452a;
-  --lcd:#dfeaf1;--scr:#cdcec9;--ink:#121b28;--bezel:#1c1a1d;--labfill:#84434d;--labtext:#f6eff0;--knob:#141416;--rust:#b8433d;
+  --lcd:#dfeaf1;--scr:#cdcec9;--ink:#121b28;--bezel:#1c1a1d;--labfill:#84434d;--labtext:var(--ui-white);--knob:var(--ui-black);--rust:#b8433d;
   --trig:var(--led);--oxblood:var(--rust);--fwd:#3d8cff;
 }
 html{scrollbar-gutter:stable}
@@ -1804,7 +1805,8 @@ svg.route .mtr.off{opacity:.3}
 .bootzone:active{transform:translateY(2px);box-shadow:0 1px 0 var(--print2)}
 .bootzone:hover,.bootzone:focus-visible{border-color:var(--led);background:color-mix(in srgb,var(--led) 10%,transparent)}
 .bootzone b{font:600 15px/1.35 var(--sans);color:var(--print)}
-.bootzone span{font:500 12px var(--sans);color:var(--print2)}
+/* 0.9.1: 13 px in the full ink, not 12 px in the second ink: the Linux smoke test reads this line from a screenshot (OCR) and the shared tones made it marginal */
+.bootzone span{font:500 13px var(--sans);color:var(--print)}
 .bootpriv{margin:0;font:500 12px var(--sans);color:var(--print2);max-width:56ch}
 .bootres{margin:0;min-height:1.3em;font:600 13px var(--sans)}
 .bootres.ok{color:var(--print)}
@@ -1815,6 +1817,8 @@ svg.route .mtr.off{opacity:.3}
 .bootcur b{font:600 13px var(--sans);color:var(--print);flex:none}
 .bootcur .bootfile{font:500 12px var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--print)}
 .bootcur i{font-style:normal;flex:none}
+.bootpick{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;justify-content:center;max-width:100%;font:500 12px var(--sans);color:var(--print2)}
+.bootpick .linkkey{font:500 12px var(--mono);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* HW MIDI with no machine answering (Boot.midi): the workspace dims and takes no gesture; a card over it says why and
    what to do. The header (engine menu, AUDIO / MIDI) stays live. */
@@ -2061,7 +2065,7 @@ body.deskmidi #main,body.deskmidi #rail{opacity:.3;pointer-events:none;transitio
 .grow2 .seg button{height:24px;padding:0 9px;font:600 11px var(--sans);letter-spacing:.1em}
 .gmap{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .gmk{display:grid;gap:1px;padding:4px 5px;text-align:left;font:500 11px var(--mono);letter-spacing:0;height:40px;align-content:center}
-.gmk small{font:10px var(--mono);color:var(--keydim)}
+.gmk small{font:10px var(--mono);color:var(--print2)}
 .gmk .stepper{display:flex;gap:2px}
 .gmk.none{opacity:.55}
 /* the 16 track outputs as two rows of 8 (the map editor's grid beside it): MAIN dim, a direct output A-F lit */
@@ -2096,6 +2100,9 @@ body.deskmidi #main,body.deskmidi #rail{opacity:.3;pointer-events:none;transitio
 /* the map editor's LEARN dots (MD): click one, play a note */
 .gmk small{display:flex;align-items:center;gap:4px}
 .glearn{width:12px;height:12px;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:inset 0 0 0 1.5px currentColor;opacity:.7;cursor:pointer;min-width:0}
+/* the dot is 12 px, what takes the click is 24 */
+.glearn{position:relative}
+.glearn::before{content:"";position:absolute;inset:-6px}
 .glearn[aria-pressed=true]{background:var(--led,var(--red));box-shadow:0 0 5px 1px var(--led,var(--red));opacity:1}
 .glearnhint{font-size:12px;color:var(--print2)}
 /* TRIG IN A / B as steppers (MD) and CONTROL OUT1 rows (MM) */
@@ -2106,6 +2113,43 @@ body.deskmidi #main,body.deskmidi #rail{opacity:.3;pointer-events:none;transitio
 /* a row's note (the map editor's "16 notes play patterns …"): one line of a fixed height, so a glyph from a fallback
    font (→) cannot make the row taller while the fonts settle (md-old-webkit measured 38 px against 32) */
 .globgrid .grow2 .note{line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* The UI whites and blacks both editors share (0.9.1, tester requests I-063 and I-064): one value each, so the
+   PATTERN key, the key text, the white keys and the lettering look the same on every plate and in both editors.
+   The plates keep their own identity (panel colours, LCD, bezel, LEDs, label bars); only the neutral tones are
+   shared. Each editor's token blocks (the Machinedrum's in doc/modern-ux/mockup/index.html, the Monomachine's in
+   skins/mmStudio/src/20-mm.css) point --key, --keytext, --cream, --print and the rest at these. Neutral greys: no
+   blue, green or brown cast. Contrast (WCAG): keys text on key 14.6, print on plate 12.7, print2 9.1, print3 5.9
+   (on plate2, the darkest light ground 4.7), dark plate print on plate 14.5, print3 on plate 6.4. */
+:root{
+	/* the keys: black, white text; the white keys */
+	--ui-black:#232323;--ui-black2:#343434;--ui-white:#eeeeee;--ui-keydim:#a8a8a8;
+	--ui-cream:#e8e8e8;--ui-cream-ink:#232323;
+	/* lettering on the light plates */
+	--ui-ink:#1c1c1c;--ui-ink2:#3f3f3f;--ui-ink3:#555555;--ui-rule:#a6a6a2;
+	/* lettering on a dark plate (the Machinedrum's MKII) */
+	--ui-dink:#eeeeee;--ui-dink2:#c8c8c8;--ui-dink3:#9c9c9c;--ui-drule:#4b4b4b;--ui-dkey:#2c2c2c;--ui-dkey2:#3b3b3b;
+	/* the track lists (the rail, PATTERN and KIT workspaces, both editors) */
+	--tl-num:11px;--tl-name:12px;--tl-small:10px;
+}
+/* The track lists (0.9.1, I-063 and I-064): the rail's rows have one size set in both editors, in the PATTERN, KIT and every
+   other workspace that shows them: the number box, the name (the machine's code, the MIDI channel) and the small line. */
+.rail .th .n{font-size:var(--tl-num)}
+.rail .th .nm b{font-size:var(--tl-name)}
+.rail .th .nm small{font-size:var(--tl-small)}
+/* The PATTERN and KIT choosers (0.9.1, I-063 and I-064): one window size and 16 slots to a row in both editors and both
+   choosers (the pattern chooser was the model: 8 banks of 16). The window's width is .libpop's own; the slots have one height,
+   the grid the height of eight rows whatever the machine's kit count (64 kits on the Machinedrum, 128 on the Monomachine). A
+   kit's name takes two lines so the full name shows in a slot a sixteenth of the window wide. */
+.libgrid.kits{font:500 10px var(--mono);grid-template-columns:repeat(16,minmax(0,1fr))}
+.libgrid.kits,.libgrid.pats{grid-auto-rows:56px;align-content:start;min-height:calc(8 * 56px + 7 * 4px)}
+.ks,.ps{height:56px}
+.ks{padding:3px 4px;gap:1px}
+.ks .lsh b,.ks .lsn,.ks .lsl{font-size:10px}
+.ks .lsh b{font-weight:500}
+.ks .lsh em{font-size:8px;letter-spacing:.08em}
+.ks .lsn{white-space:normal;overflow:hidden;overflow-wrap:anywhere;word-break:break-all;height:22px;line-height:11px}
+.ks .lsl{min-height:10px;line-height:10px}
+.ks .lsin{height:20px;font-size:10px}
 /* P7: the workspace and setup keys: one minimum width each, so the rows look even (MIX was a sliver) */
 #tabs button{min-width:60px!important;justify-content:center;box-sizing:border-box}
 .setkeys button{min-width:46px!important;justify-content:center;box-sizing:border-box}
@@ -2881,6 +2925,86 @@ canvas.ed,canvas.roll,#lanescroll,.lane,.lane .lh,.arptrack,svg.route,.joy,.chop
 .jxrow .keyrow{display:flex;gap:4px}
 .joy .jreg{position:absolute;box-sizing:border-box;border:1px dashed var(--ink);background:color-mix(in srgb,var(--ink) 12%,transparent);pointer-events:none}
 .joy .jreg.edit{border-style:solid;background:color-mix(in srgb,var(--ink) 22%,transparent)}
+
+/* 0.9.1: the Multi map dialog (#mappop), centred by the modal layer like GLOBAL; the table is the page's own */
+.mappop{z-index:var(--mz,22);width:min(1000px,calc(100vw - 48px));box-sizing:border-box}
+.mappop .maprow{border-bottom:0;padding-bottom:0}
+.mappop .libx{margin-left:auto}
+.mapsum .btnrow{display:flex;align-items:center;gap:12px}
+/* The look of 1.0 (look B, Radek, 2026-12-28): the theme polished, with a few hardware cues. One stylesheet for both editors,
+   after every other part of the page's own; what only one editor has is in that editor's own block after it (the Machinedrum's in
+   doc/modern-ux/mockup/index.html, the Monomachine's in skins/mmStudio/src/30-look.css).
+   One light from above: keys have a light upper edge and a dark lower lip, fader caps a bevel and an index line, LEDs a thin
+   rim, the LCD a dark frame. No texture, no screws, no drawn knobs. No blur on anything a page has in the hundreds.
+   No size of a row, a rail or a fader changes. No :has() (older WebKit, deskCompat.js). */
+:root{
+	--look-top:rgba(255,255,255,.16);--look-lip:rgba(0,0,0,.55);--look-side:rgba(0,0,0,.22);--look-frame:#211f1e;--look-under:rgba(255,255,255,.3);
+	--look-face:linear-gradient(to bottom,rgba(255,255,255,.085),rgba(255,255,255,.018) 48%,rgba(0,0,0,.055) 100%);
+	--look-plate:linear-gradient(180deg,rgba(255,255,255,.095) 0%,rgba(255,255,255,.025) 28%,rgba(0,0,0,.012) 100%);
+}
+body{background-color:var(--plate);background-image:var(--look-plate)}
+
+/* the header: whole pixels, and the Workspace and Setup keys on one line */
+.top .brand{width:66px}
+.top>.left,.top>.rightgrp,.top .wsgroup{height:54px}
+.top .wsgroup{grid-template-rows:12px 37px;row-gap:4px;align-content:start}
+.top .grplabel{height:12px;line-height:12px;letter-spacing:.14em;align-items:center}
+.top .tabs>button{height:37px;border-radius:3px;background-image:var(--look-face)!important;box-shadow:inset 0 1px 0 var(--look-top),inset 1px 0 0 rgba(255,255,255,.05),inset -1px 0 0 var(--look-side),inset 0 -3px 0 var(--look-lip),0 1px 0 rgba(255,255,255,.2)!important}
+.top .tabs>button small{opacity:.75}
+.top .tabs>button[aria-selected=true],.top .tabs>button[aria-pressed=true]{background-image:linear-gradient(to bottom,rgba(255,255,255,.4),rgba(255,255,255,.04) 60%,rgba(0,0,0,.045))!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -2px 0 rgba(0,0,0,.28),inset 1px 0 0 rgba(255,255,255,.35),inset -1px 0 0 rgba(0,0,0,.1),0 1px 0 rgba(255,255,255,.25)!important}
+.top .tabs>button:active:not(:disabled){transform:none;box-shadow:inset 0 2px 0 rgba(0,0,0,.34),inset 0 -1px 0 rgba(255,255,255,.09)!important}
+.top .tabs>button .led{width:7px;height:7px;box-shadow:0 0 0 1px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.13)}
+.top .tabs>button[aria-selected=true] .led,.top .tabs>button[aria-pressed=true] .led,.top .tabs>button .led.on{box-shadow:0 0 0 1px rgba(100,15,8,.35),inset 0 1px 0 rgba(255,255,255,.45),0 0 4px var(--led)}
+
+/* the LCD: a dark frame, full-strength lettering, a fainter dot matrix */
+.top .lcdpanel{border-radius:4px;background-image:radial-gradient(circle at 1px 1px,rgba(0,0,0,.03) .5px,transparent .75px)!important;box-shadow:0 0 0 3px var(--look-frame),0 4px 0 var(--look-under),inset 0 0 0 1px rgba(0,0,0,.23),inset 0 2px 0 rgba(0,0,0,.055)!important}
+.top .lcdpanel small,.top .lcdpanel .save,.top .lcdpanel .lcdsec button{opacity:1}
+.top .lcdpanel .lcdsec button{padding:5px 3px!important;box-sizing:border-box;min-height:18px}
+.top .lcdpanel .lcdt .lt{border-radius:2px}
+.top .lcdpanel .lcdt .lt:not([aria-pressed=true]){box-shadow:inset 0 0 0 1px rgba(0,0,0,.42),inset 0 2px 0 rgba(0,0,0,.06)!important}
+
+/* headings, values, keys */
+.cap,.card h3,.sg h3{letter-spacing:.14em}
+.pc>span{letter-spacing:.06em}
+.pc:not(.empty){border-radius:3px;background-image:linear-gradient(to bottom,rgba(255,255,255,.115) 0,rgba(255,255,255,.115) 1px,transparent 1px)}
+.rail .ms:not(.prep),.strip .ms:not(.prep),.strip6 .ms:not(.prep),.shapes button,.pgkey,.iconkey,.perf .mutes12 button{background-image:var(--look-face);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -2px 0 rgba(0,0,0,.46)}
+
+/* the rail: the chosen track is easier to follow, a muted one can still be read */
+.rail .th.sel{background-color:var(--plate3)!important}
+.rail .th .nm b{letter-spacing:0;line-height:16px}
+.rail .th.off .nm{opacity:1}
+.rail .th.off .nm b{color:var(--print3)}
+
+/* the lock parameters: a stripe for "has locks", a count that can be read on both key colours */
+#rail .pk{border-radius:3px}
+#rail .pk.has::before{left:0;top:0;width:3px;height:100%;border-radius:2px 0 0 2px;background:var(--led);box-shadow:none;pointer-events:none}
+#rail .pk.has>i{color:#ff8175;font-size:10px;font-weight:600;line-height:12px}
+#rail .pk.has[aria-pressed=true]>i{color:#b01e15}
+
+/* the faders */
+.fader .tr{border-radius:2px;box-shadow:inset 1px 0 0 rgba(0,0,0,.55),1px 0 0 rgba(255,255,255,.32)}
+.fader .cap2{border-radius:2px;background-color:var(--knob);background-image:linear-gradient(to bottom,rgba(255,255,255,.17) 0,rgba(255,255,255,.035) 42%,rgba(0,0,0,.09) 60%,rgba(0,0,0,.24) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.58),inset 1px 0 0 rgba(255,255,255,.1),inset -1px 0 0 rgba(0,0,0,.28),0 2px 0 rgba(0,0,0,.2)}
+.fader .cap2::after{content:"";position:absolute;left:4px;right:4px;top:6px;height:2px;background:var(--keytext);pointer-events:none}
+.strip .v,.strip6 .lvl .fader .lread{border-radius:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25),inset 0 2px 0 rgba(0,0,0,.055)}
+
+/* the keyboard's focus: the print colour, not the LED red (2.5:1 on the light plate) */
+.app :focus-visible{outline:2px solid var(--print)!important;outline-offset:1px!important}
+.app .lcdpanel :focus-visible{outline-color:var(--ink)!important;outline-offset:0!important}
+.app .pc:focus-visible,.app .ms:focus-visible,.app .pk:focus-visible,.app .tabs button:focus-visible,.app .shapes button:focus-visible{outline-offset:0!important}
+/* The look of 1.0 (look B), what only the Monomachine has: after shared/deskLook.css. */
+:root{--look-frame:var(--bezel)}
+/* the rail shares its row with three keys on the Pattern page: 11 px, so a nine-character machine name is whole */
+.ws-seq .rail .th .nm b{font-size:11px!important}
+/* a modulated value: "~1" over the name, never over the number (.hasmod: 60-ui.js, syncControls) */
+.snd .pc>.mod{left:9px;right:auto;top:2px;font:500 8px/8px var(--mono);letter-spacing:0;color:var(--lcd);pointer-events:none}
+.snd .pc.hasmod>span{align-self:flex-end;line-height:10px;margin-bottom:5px}
+/* the mixer's small labels */
+.strip6 .pc.mini>span,.strip6 .pc.pan>span{font-size:10px;line-height:11px;letter-spacing:.04em}
+.strip6 .lvl .scale i,.strip6 .lcap{font-size:10px}
+/* Perform: what the envelope does, in full */
+.perf .menvsay{white-space:normal!important;overflow:visible;text-overflow:clip;line-height:16px;color:var(--print2)}
+.perf .menvsay .menvto{display:block;margin:4px 0 0}
+.perf .trksel button small{font-size:10px;line-height:12px;letter-spacing:.02em}
 </style>
 <div class="app">
   <header class="top">
@@ -2934,6 +3058,7 @@ canvas.ed,canvas.roll,#lanescroll,.lane,.lane .lh,.arptrack,svg.route,.joy,.chop
 <div class="genpop libpop" id="genpop" role="dialog" aria-label="GEN" hidden></div>
 <div class="libpop keyspop" id="keyspop" role="dialog" aria-label="Keys" hidden></div>
 <div class="libpop globpop" id="globpop" role="region" aria-label="Global" hidden></div>
+<div class="libpop mappop" id="mappop" role="dialog" aria-label="Multi map" hidden></div>
 <div class="ampop" id="audiopop" role="dialog" aria-label="Audio and MIDI settings" hidden></div>
 <div class="dlg" id="dlg" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -3533,7 +3658,7 @@ const MM_SEAM={
   "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","togglePlay",
   "selectPattern","kit","tempo","mutes","keyMode","record","chain","chainClear","seqMode","loadSong","saveSong","waiting",
   "sendNow","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
-  "engine","chooseRom","removeRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
+  "engine","chooseRom","removeRom","useRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
   "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","follow","autoReceive",
   "waveList","waveChoose","waveLoad","waveRename","waveCopy","waveErase","waveUndo","waveSendNow"],
  "view":[
@@ -3642,8 +3767,9 @@ window.MMDemoHost=window.MMHost?null:(()=>{
      syxChoose(), syxExport(request), syxStart(kinds, skip, {placeAt, checkOnly, readBack}), syxStop(), syxPlace(placeAt), syxExportInfo(),
      machineReset(how)   SysEx import and export (P7, B-019; 0.6: SPECIFIC place, VERIFY ONLY, kinds and ranges, Reset machine…): the host's file
                                       dialogs; the preview and progress come back through MMView
-     removeRom(info)   REMOVE in the LOAD ROM card
-     romManage()   LOAD ROM in the engine menu (a host shows which firmware runs, REPLACE and REMOVE; none: the start-up card)
+     removeRom(info)   REMOVE in the LOAD ROM card (moves the image to the "removed" folder; nothing is deleted)
+     useRom(name)   Use <name> in the LOAD ROM card: this instance runs that image of the ROM folder
+     romManage()   LOAD ROM in the engine menu (a host shows which firmware runs, ADD, USE and REMOVE; none: the start-up card)
      follow()       I-003: the engine menu's FOLLOW PLAYED TRACK on / off; the state comes back with MMView.setFollow, and the
                                       host selects the track a MIDI controller played with MMView.selectTrack
      autoReceive()  I-070: the engine menu's AUTO RECEIVE on / off; the state comes back with MMView.setAutoReceive
@@ -4785,7 +4911,7 @@ const MmRoll=(()=>{
 const Modal = (() => {
 	const KINDS = { confirm: { outside: false, focusLast: true, esc: true }, panel: { outside: false, focusLast: false, esc: true },
 		boot: { outside: false, focusLast: false, esc: false }, menu: { outside: true, focusLast: false, esc: true } };
-	const DIALOGS = [["#dlg", "confirm", null], ["#libpop", "panel", "closeLib"], ["#globpop", "panel", "closeGlobal"],
+	const DIALOGS = [["#dlg", "confirm", null], ["#libpop", "panel", "closeLib"], ["#globpop", "panel", "closeGlobal"], ["#mappop", "panel", "closeMap"],
 		["#keyspop", "panel", "toggleKeys"], ["#audiopop", "panel", "closeAudio"], ["#machpop", "panel", "closePicker"], ["#bootcard", "boot", null],
 		["#syxpop", "panel", null], ["#genpop", "panel", "closeGen", { drag: ".gdhead", place: "placeGen", clear: true, through: "[data-genopen],.th[data-sel] .n,.th[data-sel] .nm,.th[data-sel] .sw" }], ["#deskmenu", "menu", "closeDeskMenu"]];
 	/* A row's 4th item is its options, all opt-in: drag (a selector: the handle that moves the dialog; the place is kept for the
@@ -4977,7 +5103,9 @@ const Dlg = (() => {
 		if (Date.now() >= guardUntil || !el || !el.contains?.(e.target)) return;
 		e.preventDefault(); e.stopImmediatePropagation();
 	}, true);
-	return { show, closed, drop, waiting: () => waiting.length, get now() { return now; } };
+	/* the question as an attribute: what a screen reader calls the dialog */
+	const label = html => String(html).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().replace(/\x22/g, "&quot;");
+	return { show, closed, drop, label, waiting: () => waiting.length, get now() { return now; } };
 })();
 /* The banner (I-005, doc/modern-ux/DESIGN-updates.md): a plug-in notice with "modal": false is not a question in
    the dialog but a strip at the window's bottom right: no backdrop, no focus taken, the page plays on under it, and
@@ -5301,7 +5429,7 @@ const DeskTransport = (() => {
 	}
 	const tempoShown = () => !!pop;
 	/* a nudge held (pct, the button) or let go (0); the host sends it, the pop-up shows it */
-	let keyHeld = "";
+	let keyHeld = "", codeHeld = "";
 	function nudge(pct, btn) {
 		if (pct === held) return;
 		held = pct;
@@ -5310,15 +5438,16 @@ const DeskTransport = (() => {
 		host?.nudge(pct);
 		setTimeout(draw, 0);
 	}
-	/* the keys - and = held: a nudge while down (the page's key map says when they are free), let go at the key's release */
-	function nudgeKey(key, h) {
+	/* the keys - and = held: a nudge while down (the page's key map says when they are free), let go at the key's release,
+	   known by its place too: with Shift pressed meanwhile = comes up as + */
+	function nudgeKey(key, h, code) {
 		if (keyHeld) return;
 		if (!pop) host = h;
-		keyHeld = key;
+		keyHeld = key; codeHeld = code || "";
 		nudge(key === "=" ? NUDGE : -NUDGE, q(key === "=" ? '[data-tp="n+"]' : '[data-tp="n-"]'));
 	}
 	if (typeof document !== "undefined") {
-		document.addEventListener("keyup", e => { if (keyHeld && e.key === keyHeld) { keyHeld = ""; nudge(0); } }, true);
+		document.addEventListener("keyup", e => { if (keyHeld && (e.key === keyHeld || (codeHeld && e.code === codeHeld))) { keyHeld = ""; nudge(0); } }, true);
 		addEventListener("blur", () => { if (keyHeld) { keyHeld = ""; nudge(0); } });
 		document.addEventListener("keydown", e => { if (pop && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); closeTempo(); } }, true);
 		document.addEventListener("pointerdown", e => { if (pop && !pop.contains(e.target) && !(anchorEl && anchorEl.contains(e.target))) closeTempo(); }, true);
@@ -5435,6 +5564,7 @@ const Boot = (() => {
  <p class="bootline" id="bootline">Keys work when the start-up animation ends.</p>
  <div class="bootrom" id="bootrom" hidden>
   <p class="bootcur" id="bootcur" hidden></p>
+  <p class="bootpick" id="bootpick" hidden></p>
   <button class="bootzone" data-bootrom="choose" aria-describedby="bootres"><b id="bootzone"></b><span>Click here to choose the file. The editor checks it and copies it into its ROM folder.</span></button>
   <p class="bootres" id="bootres" role="status"></p>
   <p class="bootpriv">The firmware stays on this computer: the editor checks it and copies it into its ROM folder, and sends it nowhere. <button class="linkkey" data-bootrom="folder">Show the ROM folder</button> <button class="linkkey" data-bootrom="recheck">Check again</button> <button class="linkkey" data-bootrom="remove" hidden>Remove the ROM</button> <button class="linkkey" data-bootrom="close" hidden>Close</button></p>
@@ -5482,17 +5612,21 @@ const Boot = (() => {
 		card.querySelector('[data-bootrom="remove"]').hidden = !m;
 		card.querySelector('[data-bootrom="close"]').hidden = !m;
 	};
-	function leaveManage() { if (!manage) return; manage = null; card.classList.remove("manage"); $b("bootcur").hidden = true; links(false); }
+	function leaveManage() { if (!manage) return; manage = null; card.classList.remove("manage"); $b("bootcur").hidden = true; $b("bootpick").hidden = true; links(false); }
 	/* LOAD ROM with a firmware running: the same card, the current image on one line */
 	function showInstalled(o) {
 		machine = o.machine || machine; manage = o; shown = "manage";
 		card.classList.remove("out", "ind"); card.classList.add("rom", "manage");
 		$b("boott").textContent = `${machine} firmware`;
 		$b("bootline").hidden = true; $b("bootrom").hidden = false;
-		$b("bootzone").textContent = `Choose another ${romName(machine)} ROM (.bin or .zip) to replace it`;
+		$b("bootzone").textContent = `Choose another ${romName(machine)} ROM (.bin or .zip) to add it`;
 		const cur = $b("bootcur");
 		cur.innerHTML = `<b>${esc(o.os)}</b><span class="bootfile" title="${esc(o.name)}${o.inFolder ? "" : " (outside the editor's ROM folder)"}">${esc(o.name)}</span><i>${(o.size / 1048576).toFixed(1)} MiB</i>`;
 		cur.hidden = false;
+		/* several images in the ROM folder: this instance runs the one chosen here (kept with the project) */
+		const pick = $b("bootpick"), others = (o.roms || []).filter(n => n !== o.name);
+		pick.innerHTML = others.length ? `<span>Also in the ROM folder:</span> ` + others.map(n => `<button class="linkkey" data-bootuse="${esc(n)}" title="Run ${esc(n)} in this instance">Use ${esc(n)}</button>`).join(" ") : "";
+		pick.hidden = !others.length;
 		$b("bootres").textContent = ""; $b("bootres").className = "bootres";
 		links(true);
 		card.hidden = false;
@@ -5532,6 +5666,8 @@ const Boot = (() => {
 		if (r.ok) { $b("boott").textContent = `Starting the ${machine}…`; t0 = performance.now(); }
 	}
 	card.addEventListener("click", e => {
+		const u = e.target.closest("[data-bootuse]");
+		if (u && Boot.host && Boot.host.useRom) { Boot.host.useRom(u.dataset.bootuse); return; }
 		const k = e.target.closest("[data-bootrom]"); if (!k || !Boot.host) return;
 		const a = k.dataset.bootrom;
 		if (a === "choose") Boot.host.chooseRom(); else if (a === "recheck") Boot.host.recheck(); else if (a === "folder") Boot.host.revealRom();
@@ -5618,8 +5754,8 @@ const Boot = (() => {
      Syx.reset()           Reset machine…: the question (the engine menu's RESET MACHINE…)
      Syx.menu(value)       an engine menu entry of the panel's (import, export, reset): true when it was one
      Syx.host = {choose(), start(kinds, skip, {placeAt, checkOnly, readBack}), stop(), place(placeAt), exportInfo(), exportSave({kinds?, ranges?}),
-                 reset(how), ask(html, keys), say(text), machine, factory, memory(), factoryMemory()}   the app's host (machine:
-                 its name; factory: it has a factory reset; I-024: memory() the plug-in's machineMemory, factoryMemory() start
+                 reset(how), ask(html, keys), say(text), machine, factory, samples, memory(), factoryMemory()}   the app's host (machine:
+                 its name; factory: it has a factory reset; samples: it keeps samples (the reset's words); I-024: memory() the plug-in's machineMemory, factoryMemory() start
                  from factory memory, a third choice of Reset machine… where memory().available)
      Syx.model             the panel's pure part, as data (deskSyxTest.js) */
 const Syx = (() => {
@@ -6116,11 +6252,12 @@ const Syx = (() => {
 	   Esc and a click elsewhere answer the last key) */
 	function reset() {
 		if (!hostHas("ask")) return;
-		const name = esc(Syx.host.machine || "machine"), f = !!Syx.host.factory, mem = memoryHere();
-		Syx.host.ask(`<b>Reset machine</b> (the machine's start-up menu: hold FUNCTION at power on).<br><br><b>Empty reset</b> clears every kit, pattern and song; ${f ? "samples and globals stay" : "globals stay"}. It asks a second time.<br>`
-			+ (f ? `<b>Factory reset</b> brings back the factory kits, patterns and songs, read from a second ${name} started from your own ROM; globals and samples stay.<br>`
+		const name = esc(Syx.host.machine || "machine"), f = !!Syx.host.factory, smp = !!Syx.host.samples, mem = memoryHere();
+		const kept = smp ? "globals and samples stay" : "globals stay";
+		Syx.host.ask(`<b>Reset machine</b> (the machine's start-up menu: hold FUNCTION at power on).<br><br><b>Empty reset</b> clears every kit, pattern and song; ${kept}. It asks a second time.<br>`
+			+ (f ? `<b>Factory reset</b> brings back the factory kits, patterns and songs, read from a second ${name} started from your own ROM; ${kept}.<br>`
 				: `Factory reset is not offered: the ${name}'s factory data is not in the editor.<br>`)
-			+ (mem ? `<b>Start from factory memory</b> restarts the ${name} as on a new install: its whole memory (kits, patterns, songs, globals${f ? ", samples" : ""}) is the factory's, and the saved machine memory for new sessions is deleted (seconds).<br>` : "")
+			+ (mem ? `<b>Start from factory memory</b> restarts the ${name} as on a new install: its whole memory (kits, patterns, songs, globals${smp ? ", samples" : ""}) is the factory's, and the saved machine memory for new sessions is deleted (seconds).<br>` : "")
 			+ `<br>One Undo puts the kits, patterns and songs back after an empty or factory reset; starting from factory memory cannot be undone. Export SysEx… first keeps a copy in a file.`,
 			[["Empty reset…", "danger", () => resetAgain("empty")], ...(f ? [["Factory reset…", "", () => resetAgain("factory")]] : []),
 				...(mem ? [["Start from factory memory…", "", memoryAgain]] : []), ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
@@ -6137,7 +6274,7 @@ const Syx = (() => {
 		const name = esc(Syx.host.machine || "machine");
 		const what = how === "empty" ? `<b>Empty reset:</b> clear every kit, pattern and song on the ${name} now? Each slot is overwritten with an empty one and read back.`
 			: `<b>Factory reset:</b> replace every kit, pattern and song on the ${name} with the factory ones? A second ${name} starts from your ROM first (seconds), then each slot is overwritten and read back (a few minutes).`;
-		Syx.host.ask(`${what}<br><br>One Undo puts the kits, patterns and songs back (not the globals or the samples). Export SysEx… first keeps a copy in a file.`,
+		Syx.host.ask(`${what}<br><br>One Undo puts the kits, patterns and songs back (${Syx.host.samples ? "not the globals or the samples" : "not the globals"}). Export SysEx… first keeps a copy in a file.`,
 			[[how === "empty" ? "Clear everything" : "Factory reset", "danger", () => Syx.host.reset(how)], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	/* an import or a reset at work, its panel hidden (Hide): the engine menu's entries show it again rather than start
@@ -6164,7 +6301,7 @@ let toastT;function toast(m){const e=$("#toast");e.textContent=m;e.classList.add
 let txT;function tx(){const l=$("#txled");if(!l)return;l.classList.add("on");clearTimeout(txT);txT=setTimeout(()=>l.classList.remove("on"),70)}
 /* the question dialog: queued, never replacing what it shows (Dlg, skins/shared/deskModal.js); item: {notice, cancel, key} */
 function ask(html,btns,cls="",item={}){Dlg.show(Object.assign(item,{draw:()=>drawAsk(html,btns,cls)}))}
-function drawAsk(html,btns,cls){const d=$("#dlg");d.innerHTML=`<div class="dlgbox ${cls}" role="alertdialog" aria-modal="true">${/^<(p|div|ol|ul|h[1-6]|section|form)[\s>]/i.test(html)?html:`<p>${html}</p>`}<div class="btnrow">${btns.map(([t,c],i)=>`<button class="${c}" data-dlg="${i}">${t}</button>`).join("")}</div></div>`;d.hidden=false;d._btns=btns;d.querySelector(".btnrow button:last-child")?.focus()}
+function drawAsk(html,btns,cls){const d=$("#dlg");d.innerHTML=`<div class="dlgbox ${cls}" role="alertdialog" aria-modal="true" aria-label="${Dlg.label(html)}">${/^<(p|div|ol|ul|h[1-6]|section|form)[\s>]/i.test(html)?html:`<p>${html}</p>`}<div class="btnrow">${btns.map(([t,c],i)=>`<button class="${c}" data-dlg="${i}">${t}</button>`).join("")}</div></div>`;d.hidden=false;d._btns=btns;d.querySelector(".btnrow button:last-child")?.focus()}
 
 /* ===== Honest machine state =====
    Kit edits go out as CCs at once (Appendix B) but stay unsaved in the kit.
@@ -6245,7 +6382,7 @@ function renderTop(){
  $("#play").setAttribute("aria-pressed",S.playing);$("#playico").textContent=S.playing?"■":"▶";$("#play").setAttribute("aria-label",S.playing?"Stop":S.paused?"Continue":"Play");
  /* wave 2: paused, ▶ blinks and goes on from the step it holds (128-transport.js) */
  $("#play").classList.toggle("paused",!!S.paused);$("#play").title=S.paused?"Paused: ▶ goes on from the step (⇧Space); STOP in the menu ends it":"Play / stop (Space). ⇧-click: pause. Right-click or ▾: Pause, Live record, Panic";
- if(typeof DeskTransport!=="undefined"&&DeskTransport.tempoShown())DeskTransport.refreshTempo();{const st=S.recMode==="step",rk=$("#rec");rk.setAttribute("aria-pressed",!!S.rec||st);$("#recled").classList.toggle("on",!!S.rec||st);rk.classList.toggle("step",st);
+ if(typeof DeskTransport!=="undefined"&&DeskTransport.tempoShown())DeskTransport.refreshTempo();{const st=S.recMode==="step",lit=!!S.rec||st||S.recMode==="grid",rk=$("#rec");rk.setAttribute("aria-pressed",lit);$("#recled").classList.toggle("on",lit);rk.classList.toggle("step",st);
  let m=rk.querySelector(".stepm");if(st&&!m)rk.insertAdjacentHTML("beforeend",'<span class="stepm">STEP</span>');else if(!st&&m)m.remove();if(S.ws==="seq"&&$("#seqscroll"))stepDraw()}
  renderPst();syncLockBudget()}
 /* line 2: fixed-width slots (as in the MD Editor v46), so values never push into COPY / CLR / PASTE */
@@ -6306,13 +6443,13 @@ function pc(g,n,{t,label,cls="",extra=""}={}){if(n==null)return`<div class="pc e
 function page8(t,pg){const names=pnames(t,pg);return Array.from({length:8},(_,i)=>names[i]?pc(pg,i,{t,label:names[i]}):pc(0,null)).join("")}
 function modBy(t,pg,i){const out=[];if(isMidiT(t))return out;const tr=trk(t);["LF1","LF2","LF3"].forEach((l,k)=>{const v=tr.v[l];if(v[7]>0&&LPAGES[v[0]]===pg&&v[1]===i)out.push(k+1)});return out}
 function syncControls(){
- $$("#main [data-g]").forEach(el=>{if(!el.classList.contains("pc")&&!el.classList.contains("fader"))return;const r=ref(el);if(!r)return;const[o,n,m,t,g]=r,v=o[n];
+ $$("#main [data-g],#mappop:not([hidden]) [data-g]").forEach(el=>{if(!el.classList.contains("pc")&&!el.classList.contains("fader"))return;const r=ref(el);if(!r)return;const[o,n,m,t,g]=r,v=o[n];
   const mx=maxOf(m);el.style.setProperty("--f",(v==null?0:v/mx*100)+"%");el.setAttribute("aria-valuenow",v);el.setAttribute("aria-valuemax",mx);
   if(m.signed&&el.classList.contains("pc")){const q=v/mx*100;el.classList.add("bip");el.style.setProperty("--pl",Math.min(q,50.4)+"%");el.style.setProperty("--pw",Math.max(1.5,Math.abs(q-50.4))+"%")}
   /* a PAN bar reads as a mixer does: L / C / R */
   const txt=el.classList.contains("pan")&&m.signed?(v===64?"C":(v<64?"L":"R")+Math.abs(v-64)):fmt(m,v);
   const b=el.querySelector("b");const dw=!el.classList.contains("pan")&&m.tab&&v!=null?tabAt(m.tab,v):null,wn=dw&&dw.n;/* B-150: a D wave box shows the wave's name (the number is in the tip and the screen) */if(b){b.textContent=wn||txt;b.classList.toggle("long",!!wn)}if(wn)el.title=txt;el.setAttribute("aria-valuetext",txt);
-  if(PAGES.includes(g)||g==="MID"){const pid=g+"."+n;el.classList.toggle("lk",S.locks.has(lkKey(t,pid)));const mb=modBy(t,g,+n);let md=el.querySelector(".mod");
+  if(PAGES.includes(g)||g==="MID"){const pid=g+"."+n;el.classList.toggle("lk",S.locks.has(lkKey(t,pid)));const mb=modBy(t,g,+n);el.classList.toggle("hasmod",mb.length>0);let md=el.querySelector(".mod");
    if(mb.length){if(!md){md=document.createElement("i");md.className="mod";el.appendChild(md)}md.textContent="~"+mb.join("");el.title=`Modulated by LFO ${mb.join(" + ")}`}else if(md)md.remove();
    const mp=S.ctl.links.some(l=>l.t===t&&l.pid===pid)||LD().mappings.some(m=>m.t===t&&m.pg!==LEVELPG&&PAGES[m.pg]===g&&m.i===+n);el.classList.toggle("mapped",mp)}});
  markGlobalAll();markLearnChoices();
@@ -8275,18 +8412,33 @@ function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tr
  $("#main").innerHTML=`<div class="perf ${S.mode==="map"?"map":""}">
   ${upper}
 
-  ${S.mode==="map"?`<section class="card maprow"><header><h3>Multi map</h3><span>GLOBAL › CONTROL › MULTIMAP EDIT · stored in the global slot</span></header>
-   <table class="mmap"><thead><tr><th>Range</th><th>Pattern</th><th>Offset</th><th>Length</th><th>Transpose</th><th>Timing</th><th></th></tr></thead><tbody>${(()=>{let lo=0;return S.mmap.map((r,i)=>{const a=lo;lo=r.hi+1;return`<tr class="${i===S.mmapSel?"sel":""}" data-mrow="${i}"><td class="mono">${noteName(a)} – <span class="stepper"><button data-mhi="-1" data-i="${i}" ${i===S.mmap.length-1?"disabled":""}>−</button><b class="mono">${i===S.mmap.length-1?"G-9":noteName(r.hi)}</b><button data-mhi="1" data-i="${i}" ${i===S.mmap.length-1?"disabled":""}>+</button></span></td>
-    <td><select id="mpat${i}" data-mpat="${i}" aria-label="Pattern">${opt(-1,"CUR",r.pat)}${Array.from({length:128},(_,p)=>opt(p,patName(p),r.pat)).join("")}</select></td><td style="width:90px">${pc("mmap","ofs",{extra:`data-i="${i}"`,label:"OFS"})}</td><td style="width:90px">${pc("mmap","len",{extra:`data-i="${i}"`,label:"LEN"})}</td><td style="width:90px">${pc("mmap","trn",{extra:`data-i="${i}"`,label:"TRN"})}</td><td style="width:90px">${pc("mmap","tim",{extra:`data-i="${i}"`,label:"TIM"})}</td>
-    <td><button class="iconkey" data-mdel="${i}" aria-label="Delete range" title="Delete range (FUNCTION + UP)" ${S.mmap.length<2?"disabled":""}>×</button></td></tr>`}).join("")})()}</tbody></table>
-   <div class="btnrow"><button data-madd="1">Split selected range</button><span class="hint">A range's lower key is the key after the one above. LEN needs an offset first. Timing waits for a bar line.</span></div></section>`:""}
+  ${S.mode==="map"?`<section class="card mapsum"><header><h3>Multi map</h3><span>GLOBAL › CONTROL › MULTIMAP EDIT · stored in the global slot</span></header>
+   <div class="btnrow"><button data-mapopen="1" id="mapopen">Edit Multi map…</button><span class="hint">${S.mmap.length} ranges, shown as bands above the keys. The table opens in its own window.</span></div></section>`:""}
 
   <div class="kbsec">
   <div class="kbwrap">${S.mode==="map"?`<div class="mapbands">${mapBands()}</div>`:""}<div class="kb" id="kb">${renderKb()}</div>
    <div class="trklamps" id="trklamps">${S.tracks.map((x,i)=>{const p=S.mode==="poly";return`<span${p?` class="${i===t?"polyt":"polyoff"}" title="${i===t?"Six voices in POLY":"Silent in POLY"}"`:""}><i class="led" data-lamp="${i}"></i>T${i+1} ${shortM(x.m)}${p&&i===t?`<em class="x6">×6</em>`:""}</span>`}).join("")}<span class="hint" id="kbinfo" style="margin-left:auto">Click or drag across the keys to play.</span></div></div>
   </div></div>`;
  /* the cards keep their hints in view (tipify went with the Sound page's groups) */
- syncControls();redraw()}
+ drawMapDlg();syncControls();redraw()}
+
+/* 0.9.1 (tester request): the Multi map table is a dialog of its own, like GLOBAL (#mappop, the modal layer's panel), so the
+   Perform page does not scroll. Its value boxes are the page's: #main's handlers serve it too (130-main.js onMain). */
+let MAPOPEN=false;
+function mapTableH(){return`<table class="mmap">`+`<thead><tr><th>Range</th><th>Pattern</th><th>Offset</th><th>Length</th><th>Transpose</th><th>Timing</th><th></th></tr></thead><tbody>${(()=>{let lo=0;return S.mmap.map((r,i)=>{const a=lo;lo=r.hi+1;return`<tr class="${i===S.mmapSel?"sel":""}" data-mrow="${i}"><td class="mono">${noteName(a)} – <span class="stepper"><button data-mhi="-1" data-i="${i}" ${i===S.mmap.length-1?"disabled":""}>−</button><b class="mono">${i===S.mmap.length-1?"G-9":noteName(r.hi)}</b><button data-mhi="1" data-i="${i}" ${i===S.mmap.length-1?"disabled":""}>+</button></span></td>
+    <td><select id="mpat${i}" data-mpat="${i}" aria-label="Pattern">${opt(-1,"CUR",r.pat)}${Array.from({length:128},(_,p)=>opt(p,patName(p),r.pat)).join("")}</select></td><td style="width:90px">${pc("mmap","ofs",{extra:`data-i="${i}"`,label:"OFS"})}</td><td style="width:90px">${pc("mmap","len",{extra:`data-i="${i}"`,label:"LEN"})}</td><td style="width:90px">${pc("mmap","trn",{extra:`data-i="${i}"`,label:"TRN"})}</td><td style="width:90px">${pc("mmap","tim",{extra:`data-i="${i}"`,label:"TIM"})}</td>
+    <td><button class="iconkey" data-mdel="${i}" aria-label="Delete range" title="Delete range (FUNCTION + UP)" ${S.mmap.length<2?"disabled":""}>×</button></td></tr>`}).join("")})()}</tbody></table>
+   <div class="btnrow"><button data-madd="1">Split selected range</button><span class="hint">A range's lower key is the key after the one above. LEN needs an offset first. Timing waits for a bar line.</span></div>`}
+function drawMapDlg(){const pop=$("#mappop");if(!pop)return;
+ if(MAPOPEN&&(S.ws!=="perform"||S.mode!=="map"))MAPOPEN=false;
+ if(!MAPOPEN){if(!pop.hidden)pop.hidden=true;pop.innerHTML="";return}
+ const a=document.activeElement,fk=a&&pop.contains(a)?(a.id?"#"+a.id:a.dataset.g?`[data-g="${a.dataset.g}"][data-n="${a.dataset.n}"][data-i="${a.dataset.i}"]`:""):"";
+ pop.innerHTML=`<div class="libhead"><span class="cap">Multi map</span><span class="note">GLOBAL › CONTROL › MULTIMAP EDIT · stored in the global slot</span><button class="libx" data-mapclose="1" title="Close (Esc)">Esc</button></div><section class="maprow">${mapTableH()}</section>`;
+ enhanceSelects(pop);syncControls();pop.hidden=false;
+ if(fk){const el=pop.querySelector(fk);if(el&&document.activeElement!==el)el.focus({preventScroll:true})}}
+function openMap(){if(S.mode!=="map")return;MAPOPEN=true;drawMapDlg()}
+function closeMap(){MAPOPEN=false;const pop=$("#mappop");if(pop){pop.hidden=true;pop.innerHTML=""}}
+document.addEventListener("click",e=>{if(e.target.closest?.("[data-mapopen]")){openMap();return}if(e.target.closest?.("[data-mapclose]"))closeMap()});
 let kbDown=null,lampT={};
 function flashTracks(ts){ts.forEach(i=>{const l=$(`[data-lamp="${i}"]`);if(!l)return;l.classList.add("on");clearTimeout(lampT[i]);lampT[i]=setTimeout(()=>l.classList.remove("on"),160)})}
 /* B-062, I-002: the keys lit, one state the keyboard is drawn from (so a render during a hold keeps it): dn the key the
@@ -9064,8 +9216,8 @@ const PTIP={
 
 function kitSlot(k){const cur=k===S.kit,st=S.kits[k],empty=st.empty&&!cur,name=kDisp(k),lp=linked(k),ed=cur&&S.kitState==="edited";
  const links=lp.length?lp.slice(0,3).map(patName).join(" ")+(lp.length>3?" +"+(lp.length-3):""):empty?"":"no pattern";
- const tip=`K${nn(k)} ${name||"(empty)"}${cur?" · current kit, "+(ed?"edited: not saved on the machine":"saved"):""} · ${lp.length?"linked to "+lp.map(patName).join(" "):"no pattern links to it (the machine marks it with a star)"}. ${cur?"":"Click loads it ("+KTIP.load+"); Alt+click only selects it. "}${KTIP.drag}`;
- const nm=LIB.renaming===k?`<input class="lsin" id="lsin" maxlength="${KNAME}" value="${escH(name)}" aria-label="Kit name, up to ${KNAME} characters" spellcheck="false" autocomplete="off">`:empty&&!name?"EMPTY":escH(name||"EMPTY")+(!lp.length&&!empty?"*":"");
+ const tip=`K${nn(k)} ${name||(empty?"(empty)":"(no name)")}${cur?" · current kit, "+(ed?"edited: not saved on the machine":"saved"):""} · ${lp.length?"linked to "+lp.map(patName).join(" "):"no pattern links to it (the machine marks it with a star)"}. ${cur?"":"Click loads it ("+KTIP.load+"); Alt+click only selects it. "}${KTIP.drag}`;
+ const nm=LIB.renaming===k?`<input class="lsin" id="lsin" maxlength="${KNAME}" value="${escH(name)}" aria-label="Kit name, up to ${KNAME} characters" spellcheck="false" autocomplete="off">`:empty&&!name?"EMPTY":escH(name||"(no name)")+(!lp.length&&!empty?"*":"");
  return`<button class="ls ks${empty?" empty":""}${cur?" cur":""}${ed?" edited":""}" data-ks="${k}" draggable="${LIB.renaming===k?"false":"true"}" aria-selected="${k===LIB.sel}" title="${escH(tip)}"><span class="lsh"><b>K${nn(k)}</b>${cur?`<em><i class="led${ed?" on":""}"></i>${ed?"ed":"ok"}</em>`:""}</span><span class="lsn">${nm}</span><span class="lsl">${links}</span></button>`}
 function drawKitLib(){const k=LIB.sel,cur=S.kit,ed=S.kitState==="edited",empty=S.kits[k].empty&&k!==cur,dis=c=>c?" disabled":"";
  return`<div class="libhead"><span class="cap">Kit library</span><span class="lcdchip">K${nn(cur)} ${escH(S.workName||"EMPTY")} · ${ed?"edited":"saved"}</span><span class="note">128 slots. Every pattern recalls its kit. Writes go through SYSEX RECV.</span><button class="libx" data-la="close" title="Close (Esc)">Esc</button></div>
@@ -9089,9 +9241,12 @@ function drawPatLib(){const p=LIB.sel,cur=S.pat,dis=c=>c?" disabled":"";
 let LCLIP=null;
 function libSig(){return[LIB.open,LIB.sel,LIB.renaming,S.pat,S.queued,S.kit,S.kitState,S.workName,S.playing,S.len,LCLIP?.type,LCLIP?.from,hasPat(S.pat),S.patKit.join(),S.kits.map(k=>k.name+(k.empty?0:1)).join("|"),S.patInfo.map(x=>+x.has+"."+x.len).join()].join("~")}
 function drawLib(focus){if(!LIB.open||LIB.drag)return;const sig=libSig(),pop=$("#libpop"),had=focus||pop.contains(document.activeElement);
- if(sig===LIB.sig&&pop.firstChild){if(focus&&!pop.contains(document.activeElement))libFocus();return}LIB.sig=sig;
+ if(sig===LIB.sig&&pop.firstChild){if(focus&&!pop.contains(document.activeElement))libFocus();return}
+ /* a slot that arrives while a name is typed redraws the list: the text and the caret stay */
+ const was=LIB.renaming!=null&&LIB.renaming===LIB.typed?$("#lsin"):null,typed=was&&[was.value,was.selectionStart,was.selectionEnd];
+ LIB.sig=sig;LIB.typed=LIB.renaming;
  pop.innerHTML=LIB.open==="kit"?drawKitLib():drawPatLib();enhanceSelects(pop);pop.dataset.kind=LIB.open;pop.setAttribute("aria-label",LIB.open==="kit"?"Kit library":"Pattern chooser");
- const inp=$("#lsin");if(inp){inp.focus({preventScroll:true});inp.select();return}if(had)libFocus()}
+ const inp=$("#lsin");if(inp){inp.focus({preventScroll:true});if(typed){inp.value=typed[0];inp.setSelectionRange(typed[1],typed[2])}else inp.select();return}if(had)libFocus()}
 function libFocus(){const pop=$("#libpop"),el=pop.querySelector(".ls[aria-selected=true]");if(!el)return;el.focus({preventScroll:true});
  if(pop.scrollHeight>pop.clientHeight){const a=el.getBoundingClientRect(),b=pop.getBoundingClientRect();if(a.top<b.top)pop.scrollTop-=b.top-a.top+8;else if(a.bottom>b.bottom)pop.scrollTop+=a.bottom-b.bottom+8}}
 function placeLib(){const pop=$("#libpop"),r=$(".lcdpanel").getBoundingClientRect(),top=Math.max(16,r.bottom+8);pop.style.top=(top+scrollY)+"px";pop.style.maxHeight=Math.max(240,innerHeight-top-12)+"px";pop.style.left=Math.max(16,(document.documentElement.clientWidth-pop.offsetWidth)/2+scrollX)+"px"}
@@ -9112,7 +9267,9 @@ function kitSaveAs(k){if(HOST.kit)return HOST.kit("saveAs",k);if(k===S.kit){kitS
  const go=()=>{const from=S.kit;S.kits[k]={name:S.workName,empty:false,data:captureKit()};S.kit=k;relinkCur(k);setKitState("clean");demoRebase(true);tx();render();drawLib(true);toast("Saved as "+kitName(k)+". It is now the current kit; K"+nn(from)+" keeps its saved version.")};
  if(!S.kits[k].empty){ask(`Overwrite <b>${kitName(k)}</b> with the current kit <b>${kitName(S.kit)}</b>? The machine keeps the overwritten kit in its UNDO KIT.`,[["Overwrite","danger",go],["Cancel","",()=>drawLib(true)]]);return}go()}
 function kitSrc(k){return k===S.kit?{from:k,name:S.workName,empty:false,data:captureKit()}:{from:k,name:S.kits[k].name,empty:S.kits[k].empty,data:S.kits[k].data?clone(S.kits[k].data):null}}
-function kitCopy(k){LCLIP={type:"kit",...kitSrc(k)};if(HOST.library)HOST.library("kitCopy",{k});drawLib(true);toast("Copied "+kitName(k)+(k===S.kit&&S.kitState==="edited"?" with its unsaved edits.":"."))}
+/* the page's copy is what Paste offers: with a machine it says "Copied" itself, and a copy it refused leaves the one before */
+function libCopied(op,args,src){const had=LCLIP;LCLIP=src;if(!HOST.library)return false;HOST.library(op,args,ok=>{if(!ok&&LCLIP===src){LCLIP=had;drawLib()}});drawLib(true);return true}
+function kitCopy(k){if(libCopied("kitCopy",{k},{type:"kit",...kitSrc(k)}))return;drawLib(true);toast("Copied "+kitName(k)+(k===S.kit&&S.kitState==="edited"?" with its unsaved edits.":"."))}
 function kitPut(k,src,verb){if(src.from===k){toast("That is the same slot.");return}
  if(READING.kit.has(k)){toast(READ_NOTE);return}
  if(HOST.library){HOST.library(verb==="Paste"?"kitPaste":"kitCopyTo",verb==="Paste"?{k}:{from:src.from,to:k});return}
@@ -9135,7 +9292,7 @@ function finishRename(ok){const k=LIB.renaming;if(k==null)return;const v=($("#ls
  drawLib(true)}
 /* ----- pattern actions ----- */
 function patSrc(p){return{from:p,has:hasPat(p),kit:S.patKit[p],data:p===S.pat?capturePat():clone(S.patData[p]||emptyPat(S.patInfo[p].len))}}
-function patCopy(p){LCLIP={type:"pat",...patSrc(p)};if(HOST.library)HOST.library("patCopy",{p});drawLib(true);toast("Copied "+patName(p)+": notes, locks, arp, transpose, swing, slide and its kit link.")}
+function patCopy(p){if(libCopied("patCopy",{p},{type:"pat",...patSrc(p)}))return;drawLib(true);toast("Copied "+patName(p)+": notes, locks, arp, transpose, swing, slide and its kit link.")}
 function patPut(p,src,verb){if(src.from===p){toast("That is the same slot.");return}
  if(READING.pattern.has(p)){toast(READ_NOTE);return}
  if(HOST.library){HOST.library(verb==="Paste"?"patPaste":"patCopyTo",verb==="Paste"?{p}:{from:src.from,to:p});return}
@@ -9182,8 +9339,9 @@ document.addEventListener("dragend",()=>{if(!LIB.drag&&!$$("#libpop .dragging").
  .forEach(([k,m,d],i)=>Keys.bind({id:["lib-open","lib-move","lib-load","lib-bank","lib-rename","lib-clear","lib-copy-paste","lib-undo","lib-close"][i],scope:"library",keys:[k],mod:m,group:"Kit library, pattern chooser",does:d}));
 document.addEventListener("keydown",e=>{
  if(!LIB.open){if((e.key==="Enter"||e.key===" ")&&(e.target.id==="kitf"||e.target.id==="pat")){e.preventDefault();e.stopImmediatePropagation();openLib(e.target.id==="kitf"?"kit":"pat")}return}
- if(!$("#dlg").hidden)return;
+ if(!$("#dlg").hidden||!$("#kpop").hidden)return; /* a question, or the Kit list open over the panel: its keys */
  if(e.target.id==="lsin"){if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();finishRename(e.key==="Enter")}e.stopImmediatePropagation();return}
+ if(e.key==="Enter"&&e.target.closest?.("#libpop button:not(.ls)")){e.stopImmediatePropagation();return} /* a button's own: Enter presses it */
  const mod=e.metaKey||e.ctrlKey,kit=LIB.open==="kit",n=128,cols=kit?getComputedStyle($("#libpop .libgrid.kits")).gridTemplateColumns.trim().split(/\s+/).length:16,key=e.key;let h=true;
  if(key==="Escape")closeLib(true);
  else if(!mod&&!e.altKey&&/^Arrow/.test(key)){LIB.sel=(LIB.sel+{ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols}[key]+n)%n;drawLib(true)}
@@ -9498,12 +9656,12 @@ document.addEventListener("keyup",e=>{if(e.key==="Delete"||e.key==="Backspace")e
 /* ===== keys ===== */
 Keys.bind({id:"pause",short:"Pause",scope:"any",keys:["Space"],code:"Space",mod:"shift",group:"Transport",does:"Pause: the machine holds its step; again (or ▶) goes on from it, STOP ends it (also ⇧-click ▶)",run:()=>pauseToggle()});
 Keys.bind({id:"panic",short:"Panic",scope:"any",keys:["."],mod:"cmd",group:"Transport",does:"Panic: every note off (All Notes Off on each track's channel) and STOP",run:()=>panicNow()});
-Keys.bind({id:"tempo-nudge",short:"Nudge",scope:"any",keys:["-","="],group:"Transport",does:"Hold: the tempo 10 % slower (-) or faster (=) while held, as the TEMPO menu's nudge",when:()=>kbOn(),run:e=>DeskTransport.nudgeKey(e.key,TEMPO_HOST)});
+Keys.bind({id:"tempo-nudge",short:"Nudge",scope:"any",keys:["-","="],group:"Transport",does:"Hold: the tempo 10 % slower (-) or faster (=) while held, as the TEMPO menu's nudge",when:()=>kbOn(),run:e=>DeskTransport.nudgeKey(e.key,TEMPO_HOST,e.code)});
 Keys.bind({id:"live-erase",short:"Erase",scope:"any",keys:["Delete","Backspace"],group:"Transport",does:"While live recording, hold: erase the selected track's notes as they play (EXIT held on the machine)",when:()=>S.recMode==="live"&&kbOn(),run:e=>eraseDown(e)});
 Keys.bind({id:"step-move",short:"Back / Rest",scope:"any",keys:["ArrowLeft","ArrowRight"],group:"Transport",does:"Step recording: ← a step back, → on (a rest); Delete clears the step, Esc: done",when:()=>stepOn()&&kbOn(),run:e=>stepKey(e.key==="ArrowLeft"?"left":"right")});
 Keys.bind({id:"step-clear",short:"Clear step",hidden:true,scope:"any",keys:["Delete","Backspace"],group:"Transport",does:"Step recording: clear the step under the cursor and move on",when:()=>stepOn()&&kbOn(),run:()=>stepKey("clear")});
 Keys.bind({id:"step-done",short:"Done",hidden:true,scope:"any",keys:["Escape"],group:"Transport",does:"Step recording: done",when:()=>stepOn()&&kbOn(),run:()=>stepDone()});
-Keys.bind({id:"song-play-from",short:"From here",scope:"song",keys:["Enter"],group:"Song",does:"Play the song from the selected row (▶ From here)",when:()=>kbOn()&&S.ws==="song"&&!document.activeElement?.closest?.(".songlib,[data-rowact]"),run:()=>playFromRow()});
+Keys.bind({id:"song-play-from",short:"From here",scope:"song",keys:["Enter"],group:"Song",does:"Play the song from the selected row (▶ From here)",when:()=>kbOn()&&S.ws==="song"&&!document.activeElement?.closest?.(".songlib,#main button:not([data-row])"),run:()=>playFromRow()});
 [["transport-menu","any","Top bar",["right-click ▶"],"","Transport","The transport menu: Play / Stop, Pause / Continue, Live record, Step record, Panic (right-click ▶; Shift+F10 or the menu key with ▶ focused)"],
  ["step-record","any","Top bar",["REC"],"shift","Transport","Click (stopped): step recording; again (or Esc): done"],
  ["pause-click","any","Top bar",["▶"],"shift","Transport","Click: pause; ▶ again goes on from the step"],
@@ -9613,7 +9771,9 @@ addEventListener("click",e=>{if(!msClickEaten)return;msClickEaten=false;e.stopIm
 /* ===== Pointer input in the workspace ===== */
 let drag=null,joyDrag=null,splitDrag=null,arpDrag=null;
 const main=$("#main");
-main.addEventListener("pointerdown",e=>{
+/* the Multi map dialog (#mappop, 110-perform.js) holds value boxes of its own: the pointer, wheel and key handlers of #main serve it too */
+const onMain=(t,f,o)=>{for(const el of [main,$("#mappop")])el?.addEventListener(t,f,o)};
+onMain("pointerdown",e=>{
  if(S.learn){const el=e.target.closest(".pc[data-g]");if(el&&(PAGES.includes(el.dataset.g)||el.dataset.g==="MID")){e.preventDefault();e.stopPropagation();const t=el.dataset.t!=null?+el.dataset.t:S.sel;S.learnT={t,pid:el.dataset.g+"."+el.dataset.n};toast(`Target: ${tLabel(t)} ${pidLabel(t,S.learnT.pid)}. Now turn a knob on your controller, or press 1-8 for a knob row.`);if(HOST.learnTarget)HOST.learnTarget({...S.learnT});return}}
  const h=e.target.closest(".lfohandle");if(h){cordStart(e,h);return}
  const pk=e.button===0&&e.target.closest('canvas[data-ed="dktrn"]');if(pk){trnDown(pk,e);e.preventDefault();return}
@@ -9626,7 +9786,7 @@ main.addEventListener("pointerdown",e=>{
  if(e.target.closest("#joy")){joyDrag=S.jx.edit?"reg":true;$("#joy").setPointerCapture(e.pointerId);if(joyDrag==="reg")jxRegStart(e);else joyAt(e);e.preventDefault();return}
  if(e.target.closest("#splitm")){splitDrag=true;$("#splitm").setPointerCapture(e.pointerId);e.preventDefault();return}
  const key=e.target.closest(".kb [data-key]");if(key){kbDown=true;$("#kb").setPointerCapture(e.pointerId);playKey(+key.dataset.key);e.preventDefault()}});
-main.addEventListener("pointermove",e=>{
+onMain("pointermove",e=>{
  if(e.buttons===0&&e.pointerType==="mouse"&&dragging()){endDrag(e);return}
  if(cord){cordMove(e);return}
  const roll=e.target.closest?.("canvas.roll")||(rollDrag&&$("#roll"));if(roll&&(rollDrag||e.target===roll)){rollMove(roll,e);if(rollDrag)return}
@@ -9663,21 +9823,21 @@ function joySet(x,y,t){S.joy={x,y};const k=$("#knobj");if(k){k.style.left=(50+S.
  const tr=S.tracks[asgT()],A=tr.assign,rows=A.tabs[S.asTab];if(!S.asTab.startsWith("JOY")){if(HOST.joy)HOST.joy(S.joy,t);return}const amt=S.asTab==="JOY U"?Math.max(0,S.joy.y):S.asTab==="JOY D"?Math.max(0,-S.joy.y):A.mirr?S.joy.x:Math.max(0,S.joy.x);
  $("#kbinfo")&&($("#kbinfo").textContent=rows.map(r=>`${LPAGES[r.pg]} ${destNames(asgT(),r.pg)[r.d]} ${Math.round((r.add-64)*amt)>=0?"+":""}${Math.round((r.add-64)*amt)}`).join(" · "));tx();if(HOST.joy)HOST.joy(S.joy,t)}
 function renderArp(){const el=$("#arptrack");if(!el)return;const a=trk(S.sel).arp;el.innerHTML=arpCells(a);el.style.gridTemplateColumns=arpCols(a);const c2=$("#arpcap");if(c2)c2.textContent="Rhythm + offset · "+a.len+" steps";$$(".mrowg .rowst").length&&0;redraw()}
-main.addEventListener("keydown",e=>{if(kitNudge(e))return;const ac=e.target.closest?.(".ac[data-ac]");if(!ac||!["Enter"," "].includes(e.key)||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();e.stopPropagation();if(e.repeat||S.learn)return;const k=+ac.dataset.ac,a=trk(S.sel).arp;commit();a.rhy[k]=!a.rhy[k];edit("arp",{t:S.sel,field:"step",i:k,v:a.rhy[k]?clamp(64+a.ofs[k]):255});commit();renderArp();$(`#arptrack [data-ac="${k}"]`)?.focus()});
+onMain("keydown",e=>{if(kitNudge(e))return;const ac=e.target.closest?.(".ac[data-ac]");if(!ac||!["Enter"," "].includes(e.key)||e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();e.stopPropagation();if(e.repeat||S.learn)return;const k=+ac.dataset.ac,a=trk(S.sel).arp;commit();a.rhy[k]=!a.rhy[k];edit("arp",{t:S.sel,field:"step",i:k,v:a.rhy[k]?clamp(64+a.ofs[k]):255});commit();renderArp();$(`#arptrack [data-ac="${k}"]`)?.focus()});
 /* I-022: a value typed (shared/deskValueEdit.js): ⌘-click a value box or fader, or Enter on one that has the focus. What
    may be typed is what the box shows (a list's names, a signed value as -64 to +63, PAN as L12 / C / R5 or the number);
    one edit, its own undo step (commit before and after) */
 const ValueBox={range:el=>[0,maxOf(ref(el)[2])],
  shown(el,v){const m=ref(el)[2],own=fmt(m,v);return el.classList.contains("pan")&&m.signed?[v===64?"C":(v<64?"L":"R")+Math.abs(v-64),own]:own},
  get:el=>getV(el),set(el,v){commit();setV(el,v);commit()},
- find:el=>$("#main")?.querySelector(Object.entries(el.dataset).filter(([k])=>["g","n","t","i","src","li"].includes(k)).map(([k,v])=>`[data-${k}="${CSS.escape(v)}"]`).join(""))||null,
+ find:el=>{const q=Object.entries(el.dataset).filter(([k])=>["g","n","t","i","src","li"].includes(k)).map(([k,v])=>`[data-${k}="${CSS.escape(v)}"]`).join("");return $("#main")?.querySelector(q)||$("#mappop")?.querySelector(q)||null},
  say:t=>toast(t)};
-main.addEventListener("wheel",e=>{
+onMain("wheel",e=>{
  const el=e.target.closest(".pc[data-g],.fader[data-g]");if(el){e.preventDefault();const d=(e.deltaY||e.deltaX)<0?1:-1;stepV(el,d*(e.shiftKey?10:1));return}
  const st=e.target.closest(".mst");if(st){const t=+st.dataset.t,s=+st.dataset.s,x=trk(t).steps[s];if(!x?.n)return;e.preventDefault();const d=((e.deltaY||e.deltaX)<0?1:-1)*(e.shiftKey?12:1);x.n=x.n.map(n=>clamp(n+d));editStep(t,s);refreshRow(t);return}
  const roll=e.target.closest("canvas.roll[data-big]");if(roll){e.preventDefault();const t=+roll.dataset.t;S.rollLoT[t]=clamp((S.rollLoT[t]??S.rollLo)+((e.deltaY)<0?1:-1)*(e.shiftKey?12:2),0,127-ROWS);redraw()}},{passive:false});
-main.addEventListener("dblclick",e=>{const el=e.target.closest(".pc[data-g],.fader[data-g]");if(el&&!ValueEdit.isOpenClick(e)){const m=ref(el)[2];/* I-052: a Mix level goes back to the kit default, 100, as on the Machinedrum Editor */setV(el,el.dataset.g==="lev"?LEV_DEF:m.def??(m.en?0:64))}});
-main.addEventListener("keydown",e=>{const el=e.target.closest("[data-g]");if(!el)return;if(e.key==="Enter"&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&el.matches(".pc,.fader")){e.preventDefault();ValueEdit.open(el,ValueBox);return}const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10}[e.key];if(d==null)return;e.preventDefault();stepV(el,d*(e.shiftKey?10:1))});
+onMain("dblclick",e=>{const el=e.target.closest(".pc[data-g],.fader[data-g]");if(el&&!ValueEdit.isOpenClick(e)){const m=ref(el)[2];/* I-052: a Mix level goes back to the kit default, 100, as on the Machinedrum Editor */setV(el,el.dataset.g==="lev"?LEV_DEF:m.def??(m.en?0:64))}});
+onMain("keydown",e=>{const el=e.target.closest("[data-g]");if(!el)return;if(e.key==="Enter"&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&el.matches(".pc,.fader")){e.preventDefault();ValueEdit.open(el,ValueBox);return}const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1,PageUp:10,PageDown:-10}[e.key];if(d==null)return;e.preventDefault();stepV(el,d*(e.shiftKey?10:1))});
 
 /* ===== Clicks ===== */
 function autoRange(t){const ns=trk(t).steps.flatMap(x=>x?.n||[]);if(!ns.length)return;const lo=Math.min(...ns),hi=Math.max(...ns),cur=S.rollLoT[t];if(cur==null||lo<cur||hi>cur+ROWS-1)S.rollLoT[t]=clamp(Math.round((lo+hi)/2)-Math.floor(ROWS/2),0,127-ROWS)}
@@ -9943,7 +10103,7 @@ function focusedValue(){const el=document.activeElement,d=el&&el.dataset;if(!d||
 function render(){const f=focusedValue();renderPage();if(f){const el=document.querySelector("#main "+f);if(el&&document.activeElement!==el)el.focus({preventScroll:true})}}
 function renderPage(){closePicker();closeK();const sl=$("#seqscroll")?.scrollLeft||0;renderTop();{const m=(S.ws==="seq"||S.ws==="sound")&&S.side==="midi";if(!m&&S.sel>5)S.sel-=6;if(m&&S.sel<6)S.sel+=6}const full=["mix","perform","song","control"].includes(S.ws);
  $("#body").className="body "+(full?"full ":"")+"ws-"+S.ws;document.documentElement.classList.toggle("songpage",S.ws==="song");$("#rail").hidden=full;if(!full)renderRail();renderSub();
- ({control:renderControl,seq:renderSeq,sound:renderSound,mix:renderMix,perform:renderPerform,song:renderSong})[S.ws]();
+ ({control:renderControl,seq:renderSeq,sound:renderSound,mix:renderMix,perform:renderPerform,song:renderSong})[S.ws]();if(S.ws!=="perform")closeMap();
  const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));if(S.learn)document.body.classList.add("learn");movePH(false);polyFollows();mixMetersSync()}
 /* 0.6 wave 9 (B-064): POLY plays the machine's track in focus; the synth track the person selects here (rail, Assign's
    1-6) is the one that plays it: a new selection while in POLY moves it (the host presses that TRACK key) */
@@ -9970,10 +10130,10 @@ addEventListener("resize",()=>{if(S.ws==="seq"){fitLane();drawSlides();alignLock
 const NA_SEL={
  midiMutes:[6,7,8,9,10,11].flatMap(t=>[`[data-mute="${t}"]`,`[data-solo="${t}"]`,`[data-gmute="${t}"]`]).join(","),
  transport:"#play",playFrom:'[data-rowact="from"]',panic:'[data-mid="panic"]',poly:'[data-pmode="poly"]',multiTrig:'[data-set="mtmode"] button,[data-strk],[data-tim],#splitm',
- multiMap:'.maprow [data-mhi],.maprow select,.maprow .kselbtn,.maprow .pc,[data-mdel],[data-madd],[data-band]',
+ multiMap:'.maprow [data-mhi],.maprow select,.maprow .kselbtn,.maprow .pc,[data-mdel],[data-madd],[data-band],[data-mapopen]',
  portamento:'[data-set="port"] button',gridRecord:"#rec",chains:'[data-chainpad],[data-chain]',
  panelKeys:'[data-ga="dperase"]'};	/* 0.9 wave 2: the DigiPRO card's Erase is the machine's panel (HW MIDI: on the machine) */
-const NA_CARD={multiMap:".maprow"};	// a card that also says the reason in words
+const NA_CARD={multiMap:".mapsum"};	// a card that also says the reason in words
 /* capabilities with no control of their own here: they say how the machine is read */
 const NA_INFO=["recvSession","lcd","workingKitMemory","telemetry"];
 const NA={},READING={pattern:new Set(),kit:new Set()},READ_NOTE="Still reading this slot from the machine.";
@@ -10029,7 +10189,7 @@ function show(v,all){
   if(v.kitState!==undefined&&v.kitState!==was.kitState){setKitState(v.kitState);top=true}
   if(v.patSlot&&!sameV(v.patSlot,was.patSlot)){S.patKit[v.patSlot.p]=v.patSlot.kit;S.patInfo[v.patSlot.p]={has:v.patSlot.has,len:v.patSlot.len}}
   if(put(S,"song",v.song,was.song)||v.song!==undefined&&v.songSlot!==was.songSlot){S.songSlot=v.songSlot;S.songSel=Math.min(S.songSel||0,S.song.length-1);doc=true}
-  if(put(S,"songs",v.songs,was.songs))doc=true;
+  if(put(S,"songs",v.songs,was.songs)&&S.ws==="song")doc=true;	/* the song slots' names are on the Song page only: the 24 songs read at the start redraw no other */
   if(put(S,"mmap",v.mmap,was.mmap)){S.mmapSel=Math.min(S.mmapSel||0,S.mmap.length-1);doc=true}
   /* the machine's own mutes (T1-T6, M1-M6; null: not known) */
   const solo=[...S.tracks,...S.midi].some(x=>x.solo);
@@ -10053,9 +10213,9 @@ const busyNow=()=>{try{return !!(S.genEnding||drag||laneDraw||rollDrag||selDrag|
 /* the render a gesture held (showLater) once it ends: the gestures that draw in place call it at their end */
 function showHeld(){if(showLater&&!busyNow()){showLater=false;render();drawLib()}}
 /* RECORD as the machine is in it: "off" | "grid" | "live" | "step" (wave 7: STEP RECORDING, at = the step the next note
-   writes, -1 unknown) */
-function setRecord(mode,at=-1){const on=mode==="grid"||mode==="live",was=S.recMode;S.recMode=mode;S.stepAt=mode==="step"?at:-1;if(mode!=="step")S.stepT=null;if(mode!=="live")eraseUp();
- if(!!S.rec!==on||(was==="step")!==(mode==="step"))renderTop();else if(mode==="step")stepDraw();
+   writes, -1 unknown). S.rec: the notes played are recorded (LIVE RECORDING), what the edits that must wait ask. */
+function setRecord(mode,at=-1){const was=S.recMode;S.recMode=mode;S.rec=mode==="live";S.stepAt=mode==="step"?at:-1;if(mode!=="step")S.stepT=null;if(mode!=="live")eraseUp();
+ if(was!==mode)renderTop();else if(mode==="step")stepDraw();
  const b=$("#rec");if(b)b.title=mode==="step"?"STEP RECORDING: play a note to write the step under the cursor. → a rest, ← back, Delete clears the step. Click (or Esc): done.":mode==="live"?"LIVE RECORDING: notes you play are recorded; hold Delete to erase the selected track's notes as they play. Click to stop recording.":mode==="grid"?"GRID RECORDING: the machine's TRIG keys write steps. Click to leave.":"RECORD: stopped = GRID RECORDING, playing = LIVE RECORDING (the keyboard's notes are recorded). ⇧-click (stopped): STEP RECORDING."}
 /* an engine state's LCD label: [text, led "on" | "blink" | "off", tooltip] */
 function setEngineLabel(st,label){ENG[st]=label;if(S.eng===st)setEng(st)}
@@ -10113,15 +10273,16 @@ const dialogOpen=()=>!$("#dlg").hidden;
    steps share its look, so the dialog is named by its key, Dlg in deskModal.js) */
 function closeFirmwareDialog(){Dlg.drop("firstRun")}
 /* SysEx import and export: the host's file dialogs and document writes; the example shows a pretend file */
-Syx.host={machine:"Monomachine",factory:false,
+Syx.host={machine:"Monomachine",factory:true,samples:false,
  choose:()=>{if(HOST.syxChoose)return HOST.syxChoose();Syx.preview({ok:true,file:"example.syx",model:"Monomachine",fullBackup:false,problemCount:0,problems:[],items:{kit:[{slot:0,name:"SUPERWAVES",overwrites:true}],pattern:[{slot:0,name:"A01",kit:0,overwrites:true}],song:[],global:[]}})},
  start:(k,s,o)=>{if(HOST.syxStart)return HOST.syxStart(k,s,o);Syx.progress({phase:"done",done:2,total:2,running:false,text:"2 imported (example).",report:{taken:2,items:[]}})},
  stop:()=>{if(HOST.syxStop)return HOST.syxStop()},
- /* 0.6 (wave 6): SPECIFIC place, the export's kinds and ranges (DigiPRO waveforms too), Reset machine… (empty) */
+ /* 0.6 (wave 6): SPECIFIC place, the export's kinds and ranges (DigiPRO waveforms too), Reset machine… (empty; factory
+    from a second Monomachine started from the ROM since 0.9.1) */
  place:p=>{if(HOST.syxPlace)return HOST.syxPlace(p);Syx.preview({ok:true,file:"example.syx",model:"Monomachine",place:p,items:{kit:[{slot:p.kit??0,from:p.kit?0:undefined,name:"SUPERWAVES",overwrites:!p.kit}],pattern:[{slot:p.pattern??0,from:p.pattern?0:undefined,name:"A01",kit:0,overwrites:!p.pattern}],song:[],global:[]}})},
  exportInfo:()=>{if(HOST.syxExportInfo)return HOST.syxExportInfo();Syx.exportInfo({type:"syxExportInfo",model:"Monomachine",kinds:{kit:{slots:128,held:128,used:8,first:0,last:7},pattern:{slots:128,held:128,used:8,first:0,last:7},song:{slots:24,held:24,used:3,first:0,last:2},global:{slots:8,held:8,used:8,first:0,last:7},wave:{slots:64}}})},
  exportSave:r=>{if(HOST.syxExport)return HOST.syxExport(r);toast("In the plug-in: a save dialog, then "+(r.kinds?r.kinds.join(", "):"every document")+" as one .syx.")},
- reset:h=>{if(HOST.machineReset)return HOST.machineReset(h);toast("In the plug-in: the empty reset runs in the SysEx panel (example).")},
+ reset:h=>{if(HOST.machineReset)return HOST.machineReset(h);toast("In the plug-in: the "+h+" reset runs in the SysEx panel (example).")},
  memory:()=>S.mem||null,factoryMemory:()=>{if(HOST.memory)HOST.memory("factory")},
  ask:(h,b)=>ask(h,b),say:t=>toast(t)};
 /* the start-up card's keys: the host's native file chooser and ROM folder (the ROM stays on this computer); the
@@ -10129,7 +10290,7 @@ Syx.host={machine:"Monomachine",factory:false,
 Boot.host={chooseRom:()=>{if(HOST.chooseRom)return HOST.chooseRom();Boot.rom({ok:true,text:"\u2713 Monomachine OS 1.32B found (example)"});setTimeout(()=>startEngine("emu"),900)},
  revealRom:()=>{if(HOST.revealRom)return HOST.revealRom();toast("In the plug-in: the ROM folder opens in Finder.")},
  recheck:()=>{if(HOST.recheck)return HOST.recheck();startEngine("emu")},
- removeRom:i=>{if(HOST.removeRom)return HOST.removeRom(i)},say:t=>toast(t)};
+ removeRom:i=>{if(HOST.removeRom)return HOST.removeRom(i)},useRom:n=>{if(HOST.useRom)return HOST.useRom(n)},say:t=>toast(t)};
 /* the editor's menu (a host's): right-click anywhere the page has no menu of its own (DeskMenu.wantsEditor, I-008) */
 document.addEventListener("contextmenu",e=>{if(!HOST.menu||!DeskMenu.wantsEditor(e))return;e.preventDefault();HOST.menu(e.clientX,e.clientY)});
 window.MMView={
@@ -10669,8 +10830,9 @@ const MmConvert = (() => {
 		return { tracks, midi, multi, menv: { ATK: e[0], DEC: e[1], SUS: e[2], REL: e[3], PORT: e[4] } };
 	}
 	const kitName = d => d.nameBytes && /^ff/i.test(d.nameBytes) ? "" : d.name;
-	/* An unused slot: the firmware marks it with a first name byte of 0xff. */
-	const kitEmpty = d => !!(d.nameBytes && /^ff/i.test(d.nameBytes)) || !d.name.trim();
+	/* An unused slot: the firmware marks it with a first name byte of 0xff. A cleared kit is empty too (no name, six
+	   GND-SIN tracks); any other kit without a name is a kit. */
+	const kitEmpty = d => !!(d.nameBytes && /^ff/i.test(d.nameBytes)) || (!d.name.trim() && (d.tracks || []).every(t => machineName(t.machine) === "GND-SIN"));
 
 	/* ---------------- pattern ---------------- */
 	function arpToPage(a, synth) {

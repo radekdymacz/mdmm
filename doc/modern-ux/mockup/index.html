@@ -1235,6 +1235,32 @@ body{box-sizing:border-box;overflow:hidden}
 </style>
 <link rel="stylesheet" href="../../../source/elektron/md/mdJucePlugin/skins/shared/deskSyx.css">
 <link rel="stylesheet" href="../../../source/elektron/md/mdJucePlugin/skins/shared/deskTokens.css">
+<link rel="stylesheet" href="../../../source/elektron/md/mdJucePlugin/skins/shared/deskLook.css">
+<style>
+/* The look of 1.0 (look B), what only the Machinedrum has: after shared/deskLook.css. */
+/* the dark plate: less light from above, a black frame, a dark index on its light fader caps */
+:root[data-plate="mk2"]{--look-frame:#060606;--look-under:rgba(255,255,255,.09);--look-plate:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 40%)}
+:root[data-plate="mk2"] .strips .fader .cap2::after{background:#232323}
+:root[data-plate="mk1"] #rail .th .n.fill{color:#111}
+/* Pattern: a lit step has a flat red tint and edge (no blurred glow), the same on both sides of a page boundary */
+#seqp .st{box-shadow:inset 0 1px 0 rgba(255,255,255,.105),inset 0 -2px 0 rgba(0,0,0,.48)!important}
+#seqp .st.on{background-color:color-mix(in srgb,var(--led) 11%,var(--key));box-shadow:inset 0 1px 0 rgba(255,255,255,.15),inset 0 -2px 0 rgba(0,0,0,.48),inset 0 0 0 1px rgba(255,59,47,.4)!important}
+#seqp .st.on.q{background-color:color-mix(in srgb,var(--led) 11%,var(--key2))}
+#seqp .r.sel .st:not(.on){filter:brightness(1.24)}
+#seqp .st.on.lk::before{right:4px;bottom:4px}
+#seqp .lb i{filter:none!important}
+#seqp .lb.none{opacity:.22!important}
+#seqp .lanehelp{color:var(--print2)}
+#seqp .st:focus-visible,#seqp .st.ph:focus-visible{outline:2px solid #fff!important;outline-offset:-3px!important}
+/* the lock parameters' rule is one line with the lock lane's */
+#rail .railparams{margin-top:calc(var(--seqfoot) - 5px)!important;padding-top:13px;gap:13px}
+/* Kit: the three editors start on one line */
+.soundgrid>.card:nth-child(-n+3)>header{height:26px;min-height:26px;align-items:center}
+.soundgrid>.card>header .machbtn{height:26px!important;margin:0!important}
+.soundgrid>.card>header .machbtn .lcdtxt{padding-top:2px!important;padding-bottom:2px!important}
+.soundgrid .edhint{color:var(--print2)}
+.flow span,.flow i{opacity:1}
+</style>
 
 <div class="app">
   <header class="top">
