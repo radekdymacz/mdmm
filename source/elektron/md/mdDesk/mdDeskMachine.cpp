@@ -184,6 +184,14 @@ namespace mdDesk
 		return p;
 	}
 
+	const Profile& nativeProfile()
+	{
+		static const Profile p{"emu", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
+			"Machinedrum's machines without a ROM. LOAD ROM runs the real Machinedrum OS 1.63 instead. No live recording or "
+			"chains yet.", false, false, true, false};
+		return p;
+	}
+
 	const Profile& wireProfile()
 	{
 		static const Profile p{"hw", "HW MIDI", "Engine: a real Machinedrum on the plug-in's MIDI in and out, at MIDI speed (a "

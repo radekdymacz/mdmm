@@ -51,6 +51,7 @@ list(APPEND SOURCES
 	mdSessionMd.cpp mdSessionMm.cpp mdSessions.h mdSyxSession.h mdSyxWaves.h mdSyxWork.h
 	mdFactorySource.cpp mdFactorySource.h mdFactoryReset.h
 	mdStudioLink.cpp mdStudioLink.h
+	mdNativeDevice.cpp mdNativeDevice.h
 	mdWebPageHost.cpp mdWebPageHost.h
 	mmStudioLink.cpp mmStudioLink.h
 	$<$<PLATFORM_ID:Darwin>:mdStudioWebZoom.mm> mdWebFocus.h
@@ -286,7 +287,7 @@ set(GEARMULATOR_PLUGIN_MANUFACTURER_CODE_mmJucePlugin "${MDMM_AU_MANUFACTURER}")
 
 function(mdmm_plugin_targets)
 	foreach(plugin_target mdJucePlugin mmJucePlugin)
-		target_link_libraries(${plugin_target} PRIVATE elektronData mdDataLink mdDesk mmDesk deskHost deskWire)
+		target_link_libraries(${plugin_target} PRIVATE elektronData mdDataLink mdDesk mmDesk deskHost deskWire mdNative)
 		if(APPLE)
 			target_link_libraries(${plugin_target} PRIVATE "-framework AVFoundation")	# mdMicPermission.mm
 		endif()

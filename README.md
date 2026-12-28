@@ -9,7 +9,10 @@ as a standalone app, VST3 and AU on macOS (Windows x64 and Linux x64 builds exis
 - **Releases:** https://github.com/radekdymacz/mdmm/releases
   (latest: [0.9.1 notes](doc/release/v0.9.1.md); all release notes are in [doc/release/](doc/release/))
 - **User guide** (install, ROM, DAW use, workspaces, every keyboard shortcut): https://mdmm.dev/guide/
-- **Bring your own ROM.** No firmware is included. With no ROM the editor shows a start-up card:
+- **Without a ROM** the Machinedrum editor plays its own native engine: the Machinedrum's machines, kits, patterns and
+  songs with the same controls, a sound close to the original's but not the same. What you make is saved with the project.
+- **Bring your own ROM** for the real machine. No firmware is included. Without one the Monomachine editor shows a
+  start-up card, and the Machinedrum editor has the same card under LOAD ROM:
   choose your machine's image with its file chooser (on macOS you can also drop the `.bin` or `.zip` on the window; on Windows and Linux use the chooser) and the editor
   copies it into its ROM folder. You can also copy it to `~/Documents/Gearmulator Preview/Machinedrum/roms/`
   or `.../Monomachine/roms/` yourself.

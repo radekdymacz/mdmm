@@ -164,6 +164,21 @@ namespace mdJucePlugin
 		return result;
 	}
 
+	std::vector<uint8_t> Controller::automationSnapshotOf(const uint8_t _baseChannel, const uint8_t _kit,
+		const std::function<uint8_t(uint8_t, uint8_t, uint8_t)>& _value) const
+	{
+		const auto count = getExposedParameters().size();
+		std::vector<uint8_t> result{g_snapshotVersion, static_cast<uint8_t>(m_model), _baseChannel, _kit,
+			static_cast<uint8_t>(count >> 8), static_cast<uint8_t>(count & 0xff), g_snapshotComplete};
+		result.reserve(result.size() + count * 5);
+		for(const auto& entry : getExposedParameters())
+		{
+			const auto& a = entry.first;
+			result.insert(result.end(), {a.page, a.partNum, a.paramNum, static_cast<uint8_t>(_value(a.page, a.partNum, a.paramNum) & 0x7f), 0});
+		}
+		return result;
+	}
+
 	bool Controller::restoreAutomationSnapshot(
 		const std::vector<uint8_t>& _snapshot)
 	{

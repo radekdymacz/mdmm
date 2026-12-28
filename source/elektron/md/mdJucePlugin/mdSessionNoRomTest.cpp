@@ -15,6 +15,7 @@
 #include "mdDeskHost.h"
 #include "mdDeskSession.h"
 #include "mdRomInstall.h"
+#include "mdNativeDevice.h"
 
 #include "mdLib/mddeskdevice.h"
 
@@ -129,6 +130,56 @@ namespace
 			n += str(m, "type") == _type;
 		return n;
 	}
+
+	bool hasDoc(const std::vector<Value>& _published, const char* _kind)
+	{
+		return std::any_of(_published.begin(), _published.end(), [&](const Value& _m) { return str(_m, "type") == "doc" && str(_m, "kind") == _kind; });
+	}
+
+	const Value* docOf(const std::vector<Value>& _published)
+	{
+		for(auto it = _published.rbegin(); it != _published.rend(); ++it)
+			if(str(*it, "type") == "machine")
+				return it->find("doc");
+		return nullptr;
+	}
+
+	// Without a ROM the Machinedrum's page works on our own engine: it reads the documents, plays, edits and keeps the
+	// content with the project.
+	void nativePlays(mdJucePlugin::AudioPluginAudioProcessor& _processor, mdJucePlugin::DeskSession& _session, std::vector<Value>& _published,
+		std::atomic<float>& _peak)
+	{
+		const auto op = [&](const std::string& _json) { _session.onPageMessage(*elektronData::json::parse(_json)); };
+		const auto until = [](const std::function<bool()>& _done, const int _ms = 6000)
+		{
+			for(int i = 0; i < _ms / 50 && !_done(); ++i)
+				pump(50);
+			return _done();
+		};
+		const auto caps = [&](const char* _key) -> std::string
+		{
+			const auto* d = docOf(_published);
+			const auto* c = d ? d->find("capabilities") : nullptr;
+			return c ? str(*c, _key) : std::string();
+		};
+		check(caps("label") == "NATIVE ENGINE" && caps("engine") == "emu", "the engine says what it is ('" + caps("label") + "')");
+		check(until([&] { return hasDoc(_published, "kit") && hasDoc(_published, "pattern"); }), "the page gets its kit and pattern");
+		_peak = 0;
+		pump(300);
+		check(_peak < 0.001f, "it is silent until PLAY");
+		op(R"({"op":"play","id":701})");
+		const bool heard = until([&] { return _peak > 0.01f; });
+		check(heard, "PLAY is heard (peak " + std::to_string(_peak.load()) + ")");
+		for(const auto& m : _published)
+			if(str(m, "type") == "result")
+				if(const auto* ok = m.find("ok"); ok && ok->isBool() && !ok->asBool())
+					std::printf("  refused: %s\n", elektronData::json::write(m).c_str());
+		op(R"({"op":"stop","id":702})");
+		pump(2500);
+		_peak = 0;
+		pump(300);
+		check(_peak < 0.003f, "STOP stops it (" + std::to_string(_peak.load()) + ")");
+	}
 }
 
 int main(const int _argc, char** const _argv)
@@ -172,6 +223,7 @@ int main(const int _argc, char** const _argv)
 	} host;
 	ap.setPlayHead(&host);
 	std::atomic<bool> run{true};
+	std::atomic<float> peak{0};	// the main output's, since it was last read
 	std::thread audio([&]
 	{
 		juce::AudioBuffer<float> buf(ap.getTotalNumOutputChannels(), 128);
@@ -181,6 +233,7 @@ int main(const int _argc, char** const _argv)
 			midi.clear();
 			buf.clear();
 			ap.processBlock(buf, midi);
+			peak = std::max(peak.load(), buf.getMagnitude(0, 0, buf.getNumSamples()));
 			std::this_thread::sleep_for(std::chrono::microseconds(1500));
 		}
 	});
@@ -194,7 +247,7 @@ int main(const int _argc, char** const _argv)
 		auto ready = elektronData::json::parse(R"({"op":"ready"})");
 		session->onPageMessage(*ready);
 	}
-	const auto stand = [&] { return processor->getPlugin().withDeviceLocked([](synthLib::Device* _d) { return mdJucePlugin::isNoRomDevice(_d); }); };
+	const auto stand = [&] { return processor->getPlugin().withDeviceLocked([](synthLib::Device* _d) { return mdJucePlugin::isNoRomDevice(_d) || dynamic_cast<mdJucePlugin::NativeDevice*>(_d); }); };
 	const auto running = [&]
 	{
 		return processor->getPlugin().withDeviceLocked([](synthLib::Device* _d)
@@ -216,10 +269,14 @@ int main(const int _argc, char** const _argv)
 	const auto factoryCache = home.getChildFile("nvram/md-uw-1.63-factory-v2.cache");
 
 	// No ROM: the stand-in runs, and within a couple of seconds the page is told "missing".
-	for(int i = 0; i < 40 && lifecycleOf(published) != "missing"; ++i)
+	// A Machinedrum plays this project's own engine instead (mdNativeDevice.h) and is "ready".
+	const std::string without = mm ? "missing" : "ready";
+	for(int i = 0; i < 80 && lifecycleOf(published) != without; ++i)
 		pump(100);
-	check(stand(), "no ROM: the processor runs the silent stand-in (no exception, so no alert)");
-	check(lifecycleOf(published) == "missing", "the page is told the ROM is missing (lifecycle '" + lifecycleOf(published) + "'), not left loading");
+	check(stand(), "no ROM: the processor runs its stand-in (no exception, so no alert)");
+	check(lifecycleOf(published) == without, "without a ROM the page's lifecycle is '" + lifecycleOf(published) + "', not left loading");
+	if(!mm)
+		nativePlays(*processor, *session, published, peak);
 	// 0.6 (LEARN, I-002): a note on that reaches the processor from the host goes through addMidiEvent to the page as
 	// midiIn (channel 0-15, note, velocity); one from the device or the editor does not, nor does a note off
 	{
@@ -405,6 +462,23 @@ int main(const int _argc, char** const _argv)
 	// with the stand-in's empty state) and nothing is saved when there was none.
 	const char kept[] = "the saved project, as the host gave it";
 	{
+		// The Machinedrum's own engine took the notes and the CCs above: what it keeps is saved with the project, comes back with it, and
+		// leaves nothing in a project once it is as it starts new.
+		if(model == md::MachineModel::Machinedrum)
+		{
+			auto& desk = *processor->getDeskHost();
+			const auto edited = desk.nativeContent();
+			check(!edited.empty(), "the engine keeps what was played into it (" + std::to_string(edited.size()) + " bytes)");
+			juce::MemoryBlock project;
+			ap.getStateInformation(project);
+			desk.setNativeContent({});
+			check(desk.nativeContent().empty(), "a new engine has nothing to save");
+			ap.setStateInformation(project.getData(), static_cast<int>(project.getSize()));
+			check(desk.nativeContent() == edited, "the project brings the engine's content back");
+			desk.setNativeContent({});
+			std::vector<uint8_t> held;
+			(void)desk.takeHeldState(held);
+		}
 		juce::MemoryBlock none;
 		ap.getStateInformation(none);
 		check(none.getSize() == 0, "no ROM and no project given: nothing to save");
@@ -423,11 +497,16 @@ int main(const int _argc, char** const _argv)
 			check(params.size() == 8, "the plug-in exposes automatable parameters");
 			const auto step = [](const juce::AudioProcessorParameter* _p, const int _n) { return static_cast<float>(_n) / static_cast<float>(_p->getNumSteps() - 1); };
 			std::vector<float> expected;
+			// our own engine keeps a moved parameter in its kit, once the audio has taken it there; and a value a project
+			// load set is the parameter's own only after the message loop ran
+			const auto taken = [&] { if(model == md::MachineModel::Machinedrum) pump(600); };
+			taken();
 			for(size_t i = 0; i < params.size(); ++i)
 			{
 				params[i]->setValue(step(params[i], static_cast<int>(i) + 1));
 				expected.push_back(params[i]->getValue());
 			}
+			taken();
 			juce::MemoryBlock project;
 			ap.getStateInformation(project);
 			check(project.getSize() > 0, "no ROM, moved parameters: the plug-in's own state is saved");
@@ -435,11 +514,22 @@ int main(const int _argc, char** const _argv)
 			{
 				for(auto* p : params)
 					p->setValue(0.0f);
+				taken();
 				ap.setStateInformation(_state.getData(), static_cast<int>(_state.getSize()));
-				for(size_t i = 0; i < params.size(); ++i)
-					if(std::abs(params[i]->getValue() - _values[i]) > 0.0001f)
-						return false;
-				return true;
+				const auto there = [&]
+				{
+					for(size_t i = 0; i < params.size(); ++i)
+						if(std::abs(params[i]->getValue() - _values[i]) > 0.0001f)
+							return false;
+					return true;
+				};
+				// our own engine's values are in its content: the parameters follow its kit once it is read
+				for(int i = 0; i < 60 && model == md::MachineModel::Machinedrum && !there(); ++i)
+					pump(50);
+				if(!there())
+					for(size_t i = 0; i < params.size(); ++i)
+						std::printf("  %s: %.4f, wanted %.4f\n", params[i]->getName(40).toRawUTF8(), params[i]->getValue(), _values[i]);
+				return there();
 			};
 			check(restores(project, expected), "no ROM: the project restores the automation parameters");
 			{
@@ -447,8 +537,10 @@ int main(const int _argc, char** const _argv)
 				ap.getStateInformation(again);
 				check(again == project, "no ROM, nothing moved: the held project is handed back byte for byte");
 			}
+			taken();
 			params[0]->setValue(step(params[0], 2));
 			expected[0] = params[0]->getValue();
+			taken();
 			juce::MemoryBlock moved;
 			ap.getStateInformation(moved);
 			check(moved.getSize() == project.getSize() && moved != project, "no ROM, a parameter moved: the held project with its automation rewritten");

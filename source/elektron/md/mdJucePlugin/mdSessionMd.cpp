@@ -4,6 +4,7 @@
 
 #include "mdController.h"
 #include "mdPluginProcessor.h"
+#include "mdDeskHost.h"
 #include "mdStudioLink.h"
 
 #include "mdDesk/mdDesk.h"
@@ -146,6 +147,7 @@ namespace mdJucePlugin
 		explicit MdSession(AudioPluginAudioProcessor& _processor)
 			: SessionOf<mdDesk::Desk>(_processor, engines(), learnModel(), page(), mdDesk::deskSetupToJson({}))
 		{
+			followMachine();
 		}
 
 	private:
@@ -154,6 +156,20 @@ namespace mdJucePlugin
 			return {
 				{mdDesk::emulatorProfile(), [](DeskSession& _s) { return std::make_unique<MdEmuEngine>(_s); }, {}},
 				{mdDesk::wireProfile(), [](DeskSession& _s) { return std::make_unique<MdWireEngine>(_s); }, midiOutAvailability}};
+		}
+
+		// The built-in engine is the ROM's machine, or without a ROM our own (mdNativeDevice.h): one entry of the engine
+		// map ("emu"), whose label and abilities follow what runs.
+		void followMachine()
+		{
+			const auto kind = processor().machineFacts().kind;
+			if(kind != MachineFacts::Kind::Native && kind != MachineFacts::Kind::Machine)
+				return;
+			const bool native = kind == MachineFacts::Kind::Native;
+			if(native == m_native)
+				return;
+			m_native = native;
+			setProfile(native ? mdDesk::nativeProfile() : mdDesk::emulatorProfile());
 		}
 
 		static PageSpec page()
@@ -199,15 +215,24 @@ namespace mdJucePlugin
 		// Reset machine… > Factory reset (P6): from a second Machinedrum started from the user's own ROM (mdFactoryReset.h).
 		void machineReset(const Value& _message) override
 		{
+			const auto* how = _message.find("how");
+			if(m_native && how && how->isString() && how->asString() == "factory")
+			{
+				processor().getDeskHost()->setNativeContent({});
+				reply(_message, true, "The machine starts again with its own kits and patterns.");
+				return;
+			}
 			m_factory.request(desk(), syx(), _message, [this](const Value& _m, const bool _ok, const std::string& _n) { reply(_m, _ok, _n); },
 				[this](const Value& _m) { toPage(_m); });
 		}
 
 		void stepModel() override
 		{
+			followMachine();
 			m_factory.step(desk(), syx(), sessionNowMs(), [this](const Value& _m) { toPage(_m); });
 		}
 
+		bool m_native = false;
 		FactoryReset<mdDesk::Desk> m_factory{md::MachineModel::Machinedrum, "Machinedrum", "MD OS 1.63"};
 
 		// P9: a sample file the user chose for a UW ROM slot: read here (never through the page), then the

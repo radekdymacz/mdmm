@@ -589,6 +589,26 @@ namespace mdJucePlugin
 		SyxWork<DeskT>& syx() { return m_syx; }
 		virtual const char* missingText() const = 0;
 		EngineT& currentEngine() { return *m_engine; }
+		// Another profile for the engine _profile.id (what it offers changed: a ROM came or went): the engine that runs
+		// starts again with it.
+		void setProfile(const typename Record::Profile& _profile)
+		{
+			for(auto& r : m_engines)
+			{
+				if(r.profile.id != _profile.id)
+					continue;
+				r.profile = _profile;
+				if(&r == m_record)
+				{
+					auto engine = r.make(*this);
+					m_desk->setEngine(engine->adapter(r.profile));
+					m_engine = std::move(engine);
+					m_desk->setProbe(m_engine->probe());
+				}
+			}
+			m_choices = choices();
+			m_desk->setEngines(m_choices);
+		}
 		void onDetach() override
 		{
 			stopMixMeters();

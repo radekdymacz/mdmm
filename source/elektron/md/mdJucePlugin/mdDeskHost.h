@@ -79,6 +79,12 @@ namespace mdJucePlugin
 		bool heldState(juce::MemoryBlock& _out) const;
 		bool takeHeldState(std::vector<uint8_t>& _out);
 
+		// What this project's own engine keeps (NativeDevice::content; the "NATV" chunk, one of the machine-free ones: it is
+		// saved beside a ROM machine's state and never in its place). Taken from the engine while it runs, kept as read
+		// while a ROM machine does. The processor's createDevice gives it to a new NativeDevice.
+		std::vector<uint8_t> nativeContent() const;
+		void setNativeContent(std::vector<uint8_t> _content);	// empty: as it starts new
+
 		// Changes with every setSetup (the session's saves and project restores) and every "MDLN" read.
 		uint32_t setupVersion() const { return m_setupVersion.load(std::memory_order_acquire); }
 
@@ -98,6 +104,8 @@ namespace mdJucePlugin
 		mutable std::mutex m_setupMutex;
 		std::string m_setup;
 		std::string m_legacyMapping;
+		mutable std::mutex m_nativeMutex;
+		mutable std::vector<uint8_t> m_native;
 		mutable std::mutex m_heldMutex;
 		std::vector<uint8_t> m_held;
 		std::vector<pluginLib::ProjectChunk> m_heldFree;	// the machine-free chunks as the held project left them

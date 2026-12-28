@@ -2,6 +2,7 @@
 #include "mdBackgroundRun.h"	// first: the JUCE plug-in headers define Component as a macro
 #endif
 #include "mdPluginProcessor.h"
+#include "mdNativeDevice.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -1285,6 +1286,8 @@ namespace mdJucePlugin
 
 	synthLib::Device* AudioPluginAudioProcessor::createDevice()
 	{
+		// what our own engine kept while it played goes on with the instance, whichever machine comes next
+		auto native = m_desk ? m_desk->nativeContent() : std::vector<uint8_t>{};
 		synthLib::DeviceCreateParams params;
 		params.customData = md::deviceCustomData(m_model);
 		// the image this instance was told to run (several may sit in the ROM folder); else the engine's search
@@ -1312,7 +1315,17 @@ namespace mdJucePlugin
 		params.homePath = m_deviceHomePath ? *m_deviceHomePath : getDataFolder();
 		auto d = std::make_unique<md::DeskDevice>(params, m_initialPatchRam);
 		if(!d->isValid())
+		{
+			// no ROM: our own engine plays (mdNativeDevice.h); the page still offers LOAD ROM
+			if(m_model == md::MachineModel::Machinedrum)
+			{
+				auto own = std::make_unique<NativeDevice>();
+				if(!native.empty())
+					own->setContent(native);
+				return own.release();
+			}
 			return makeNoRomDevice();	// no ROM is the page's to ask for, not an alert (mdDeskHost.h, UPSTREAM.md)
+		}
 		d->setRamRecordingMode(getRamRecordingMode());
 		if(getConfig().getBoolValue(g_legacyEmulationKey, false))
 			d->setSpeedUps(false);
@@ -1468,7 +1481,7 @@ namespace mdJucePlugin
 	bool AudioPluginAudioProcessor::sendDeskCommands(const std::vector<synthLib::DeviceCommand>& _commands, const size_t _panelPackets)
 	{
 		const auto f = machineFacts();
-		if(!f.desk || !f.valid || _commands.empty())
+		if((!f.desk && f.kind != MachineFacts::Kind::Native) || !f.valid || _commands.empty())
 			return false;
 		if(_panelPackets)
 		{

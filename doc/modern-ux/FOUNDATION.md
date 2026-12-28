@@ -39,6 +39,15 @@ Dependency runs downward only (the session includes the view only through the da
 5. **Nothing else changes.** The engine menu, the LCD label (`capabilities.label` / `about` while ready), disabled controls and their reasons all follow from the published `machine.engines` and `machine.capabilities`.
 6. **Test.** Add a profile case in `mdDesk/mdDeskTest.cpp`; the pattern is `wireProfile()` and the HW tests. A new adapter can start from `FakeMdAdapter` there. If you added a capability name, add it to `$defs/capabilities` in the schema (the schema test fails until you do, in both directions) and to the pages' tables: `CAP_CONTROLS`/`CAP_INFO` in `mdDeskTop.js`, `NA_SEL`/`NA_INFO` in the MM mockup (`page_contract_check.py` fails until you do).
 
+### The native engine (no ROM)
+
+The Machinedrum editor plays without a ROM: `source/elektron/native` is this project's own engine, and `mdNative::Machinedrum` in it is a virtual Machinedrum that speaks the machine's SysEx, CC, notes and clock. `NativeDevice` (`mdJucePlugin/mdNativeDevice.h`) is the `synthLib::Device` around it; `AudioPluginAudioProcessor::createDevice` makes it where it made the silent stand-in, and with a valid ROM it is never made. The Monomachine editor still has the stand-in.
+
+- **The desk above it is the emulator's.** The engine record is `emu` in both cases; its Profile is `emulatorProfile()` with a ROM and `nativeProfile()` without (`EmuEngine::followMachine`, `mdSessionMd.cpp`), so what the native engine does not do (live recording, chains, the firmware's own LCD) is switched off with its reason, from the capabilities.
+- **Keys** go as a device command (`NativeDevice::keyCommand`); the playhead, the working kit and the samples come back the way the emulator's do.
+- **The project** keeps the native engine's kits, patterns, songs, globals and samples in its own chunk, `NATV` (`DeskHost::nativeContent`), written only when they differ from a new machine's. The machine's own state is never written by it: a ROM project opened without the ROM is held and handed back as it came, with `NATV` beside it. While the native engine plays, `AUTO` (the DAW's parameter values) is neither read nor written: the values are the kit's in `NATV`, and in `AUTO` they would become edits of the ROM machine's kit.
+- **Tests:** `nativeMachinedrumTest` (the machine by itself) and `mdSessionNoRomTest md` (the plug-in and its page's messages). Neither needs a ROM.
+
 ## Add a document kind (e.g. an MD sample-slot document)
 
 1. **The value.** In `elektronData/`, add the struct, its SysEx codec, JSON (`mdJson.*`: `...ToJson` / `...FromJson`, plus the v2 wrapper in `jsonFirmware.*` when it has firmware pass-through fields) and `validate`. The corpus tests in `mdLibTest/` show the round-trip pattern.

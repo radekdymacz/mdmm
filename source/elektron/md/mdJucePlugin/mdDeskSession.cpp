@@ -301,7 +301,8 @@ namespace mdJucePlugin
 		bool machineUp(const DeskSession& _s)
 		{
 			const auto life = _s.lifecycleName();
-			return life != "missing" && life != "unsupported";
+			// our own engine plays without a ROM: the held project waits for the ROM machine as with none
+			return life != "missing" && life != "unsupported" && !_s.processor().machineFacts().withoutRom();
 		}
 	}
 

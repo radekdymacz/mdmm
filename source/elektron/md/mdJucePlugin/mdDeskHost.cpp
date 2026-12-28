@@ -2,6 +2,7 @@
 
 #include "mdController.h"
 #include "mdDeskSession.h"
+#include "mdNativeDevice.h"
 #include "mdPluginProcessor.h"
 #if MDMM_EDITFLOW_DRIVER
 #include "mdEditFlowDriver.h"
@@ -40,7 +41,8 @@ namespace mdJucePlugin
 
 	std::vector<uint8_t> DeskHost::automationSnapshot() const
 	{
-		if(!m_processor.hasController())
+		// our own engine's values are its content's (NATV): in AUTO they would be edits of the ROM machine's kit
+		if(!m_processor.hasController() || m_processor.machineFacts().kind == MachineFacts::Kind::Native)
 			return {};
 		return dynamic_cast<const Controller&>(m_processor.getController()).createAutomationSnapshot();
 	}
@@ -48,9 +50,9 @@ namespace mdJucePlugin
 	namespace
 	{
 		// The project's chunks that live without a machine: the editor's setup, the DAW's automation parameters, an
-		// alpha project's MIDI mapping (read only). The rest (the device state "MIDI", the machine memory's mark "MMEM", ...) is the machine's or is
-		// taken from the project when the machine comes.
-		constexpr std::array<std::array<char, 4>, 3> g_machineFree{pluginLib::fourCC("MDSK"), pluginLib::fourCC("AUTO"), pluginLib::fourCC("MDLN")};
+		// alpha project's MIDI mapping (read only), what our own engine keeps. The rest (the device state "MIDI", the machine
+		// memory's mark "MMEM", ...) is the machine's or is taken from the project when the machine comes.
+		constexpr std::array<std::array<char, 4>, 4> g_machineFree{pluginLib::fourCC("MDSK"), pluginLib::fourCC("NATV"), pluginLib::fourCC("AUTO"), pluginLib::fourCC("MDLN")};
 	}
 
 	// Those chunks as the plug-in writes them now (the processor's own writers: saveChunks, pluginLib's MIDI learn).
@@ -81,7 +83,7 @@ namespace mdJucePlugin
 
 	bool DeskHost::holdState(const void* const _data, const int _size)
 	{
-		if(m_processor.machineFacts().kind != MachineFacts::Kind::NoRom)
+		if(!m_processor.machineFacts().withoutRom())
 			return false;
 		std::vector<uint8_t> project(static_cast<const uint8_t*>(_data), static_cast<const uint8_t*>(_data) + std::max(_size, 0));
 		// What lives without a machine follows the project at once: the editor's setup, the DAW's parameters, the MIDI mapping.
@@ -119,7 +121,7 @@ namespace mdJucePlugin
 
 	bool DeskHost::heldState(juce::MemoryBlock& _out) const
 	{
-		if(m_processor.machineFacts().kind != MachineFacts::Kind::NoRom)
+		if(!m_processor.machineFacts().withoutRom())
 			return false;
 		const auto project = heldProject();
 		if(!project)
@@ -154,6 +156,11 @@ namespace mdJucePlugin
 			baseLib::ChunkWriter chunk(_stream, "MDSK", 1);
 			_stream.write(s);
 		}
+		if(const auto content = nativeContent(); !content.empty())
+		{
+			baseLib::ChunkWriter chunk(_stream, "NATV", 1);
+			_stream.write(content);
+		}
 		if(const auto snapshot = automationSnapshot(); !snapshot.empty())
 		{
 			baseLib::ChunkWriter chunk(_stream, "AUTO", 1);
@@ -161,8 +168,48 @@ namespace mdJucePlugin
 		}
 	}
 
+	std::vector<uint8_t> DeskHost::nativeContent() const
+	{
+		auto live = m_processor.getPlugin().withDeviceLocked([](synthLib::Device* const _device) -> std::optional<std::vector<uint8_t>>
+		{
+			const auto* const device = dynamic_cast<const NativeDevice*>(_device);
+			return device ? std::make_optional(device->content()) : std::nullopt;
+		});
+		const std::lock_guard lock(m_nativeMutex);
+		if(live)
+			m_native = std::move(*live);
+		return m_native;
+	}
+
+	void DeskHost::setNativeContent(std::vector<uint8_t> _content)
+	{
+		auto* const controller = m_processor.hasController() ? dynamic_cast<Controller*>(&m_processor.getController()) : nullptr;
+		const auto values = m_processor.getPlugin().withDeviceLocked([&](synthLib::Device* const _device) -> std::vector<uint8_t>
+		{
+			auto* const device = dynamic_cast<NativeDevice*>(_device);
+			if(!device)
+				return {};
+			device->setContent(_content);
+			return !controller ? std::vector<uint8_t>{} : controller->automationSnapshotOf(device->baseChannel(), device->kitSlot(),
+				[&](const uint8_t _page, const uint8_t _part, const uint8_t _index) { return device->parameter(_page, _part, _index); });
+		});
+		{
+			const std::lock_guard lock(m_nativeMutex);
+			m_native = std::move(_content);
+		}
+		// the DAW's parameters follow the kit that came, as from a ROM project's AUTO chunk
+		if(!values.empty())
+			(void)controller->restoreAutomationSnapshot(values);
+	}
+
 	void DeskHost::addChunkReaders(baseLib::ChunkReader& _reader)
 	{
+		_reader.add("NATV", 1, [this](baseLib::BinaryStream& _stream, uint32_t)
+		{
+			std::vector<uint8_t> content;
+			_stream.read(content);
+			setNativeContent(std::move(content));
+		});
 		_reader.add("MDSK", 1, [this](baseLib::BinaryStream& _stream, uint32_t)
 		{
 			setSetup(_stream.readString());
@@ -180,7 +227,8 @@ namespace mdJucePlugin
 		{
 			std::vector<uint8_t> snapshot;
 			_stream.read(snapshot);
-			if(m_processor.hasController())
+			// a held ROM project's values stay in it, for its machine
+			if(m_processor.hasController() && m_processor.machineFacts().kind != MachineFacts::Kind::Native)
 				(void)dynamic_cast<Controller&>(m_processor.getController()).restoreAutomationSnapshot(snapshot);
 		});
 	}
@@ -192,6 +240,7 @@ namespace mdJucePlugin
 			m_legacyMapping.clear();
 		}
 		setSetup({});
+		setNativeContent({});
 	}
 
 	void DeskHost::clearLegacyMapping()

@@ -1,6 +1,7 @@
 #include "mdMachineFacts.h"
 
 #include "mdDeskHost.h"
+#include "mdNativeDevice.h"
 
 #include "mdLib/mddeskdevice.h"
 
@@ -14,6 +15,15 @@ namespace mdJucePlugin
 		if(!_device)
 			return f;
 		auto* const device = dynamic_cast<md::Device*>(_device);
+		if(const auto* const native = device ? nullptr : dynamic_cast<const NativeDevice*>(_device))
+		{
+			f.kind = MachineFacts::Kind::Native;
+			f.valid = true;
+			f.deviceId = native->deviceId();
+			f.hardwareEpoch = native->epoch();
+			f.audition = native->auditionStatus();
+			return f;
+		}
 		if(!device)
 		{
 			f.kind = isNoRomDevice(_device) ? MachineFacts::Kind::NoRom : MachineFacts::Kind::Other;

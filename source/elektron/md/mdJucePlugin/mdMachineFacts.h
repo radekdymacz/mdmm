@@ -24,10 +24,12 @@ namespace mdJucePlugin
 		{
 			None,		// no device (before the processor made one)
 			NoRom,		// the stand-in without a ROM (mdDeskHost.h, makeNoRomDevice)
+			Native,		// no ROM either: this project's own engine plays (mdNativeDevice.h)
 			Other,		// a device that is not the machine
 			Machine		// md::Device (a DeskDevice: desk)
 		};
 		Kind kind = Kind::None;
+		bool withoutRom() const { return kind == Kind::NoRom || kind == Kind::Native; }
 		bool desk = false;
 		bool valid = false;
 		uint8_t model = 0;							// md::MachineModel of the machine's Hardware

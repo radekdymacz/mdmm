@@ -9,6 +9,8 @@
 #include "baseLib/event.h"
 #include "synthLib/midiTypes.h"
 
+#include "mdNativeDevice.h"
+
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -112,6 +114,10 @@ namespace mdJucePlugin
 		bool m_sampleKnown = false;
 		uint32_t m_workingKitSequence = 0;
 		uint32_t m_sampleSequence = 0;
+		std::shared_ptr<NativeDevice::Samples> m_nativeSamples;	// our own engine's (mdNativeDevice.h)
+		// our own engine starts with its content: a new device or a new content is one Loading, then Running
+		mutable uint64_t m_nativeSeen = 0;
+		mutable uint64_t m_nativeEpoch = 0;
 		const void* m_sampleSource = nullptr;
 		const void* m_workingKitSource = nullptr;
 		std::shared_ptr<StudioLink*> m_alive;

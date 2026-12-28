@@ -151,6 +151,11 @@ namespace mdJucePlugin
 
 	bool StudioLink::pressKey(const std::string& _key)
 	{
+		if(m_processor.machineFacts().kind == MachineFacts::Kind::Native)
+		{
+			synthLib::DeviceCommand c;
+			return NativeDevice::keyCommand(_key, c) && m_processor.sendDeskCommands({c});
+		}
 		const auto states = md::panelKeySequence(md::MachineModel::Machinedrum, _key);
 		if(states.empty())
 			return false;
@@ -185,6 +190,8 @@ namespace mdJucePlugin
 			m_telemetry = m_processor.getPlugin().withDeviceLocked(
 				[](synthLib::Device* _base) -> std::shared_ptr<const md::DeskDevice::SequencerTelemetry>
 			{
+				if(const auto* native = dynamic_cast<const NativeDevice*>(_base))
+					return native->telemetry();
 				auto* device = dynamic_cast<md::DeskDevice*>(_base);
 				return device ? device->getSequencerTelemetry() : nullptr;
 			});
@@ -263,6 +270,11 @@ namespace mdJucePlugin
 		{
 			m_sampleKnown = true;
 			m_sampleDevice = device;
+			m_nativeSamples = m_processor.getPlugin().withDeviceLocked([](synthLib::Device* _base) -> std::shared_ptr<NativeDevice::Samples>
+			{
+				const auto* native = dynamic_cast<const NativeDevice*>(_base);
+				return native ? native->samples() : nullptr;
+			});
 			m_sampleExchange = m_processor.getPlugin().withDeviceLocked([&](synthLib::Device* _base) -> std::shared_ptr<md::SampleExchange>
 			{
 				auto* desk = dynamic_cast<md::DeskDevice*>(_base);
@@ -270,9 +282,9 @@ namespace mdJucePlugin
 			});
 		}
 		const auto& exchange = m_sampleExchange;
-		const void* const source = exchange.get();
+		const void* const source = m_nativeSamples ? static_cast<const void*>(m_nativeSamples.get()) : exchange.get();
 		// the list is built from the audio thread's raw copy here, without the lock the audio thread needs
-		auto bank = exchange ? exchange->read(sequence) : nullptr;
+		auto bank = m_nativeSamples ? m_nativeSamples->read(sequence) : exchange ? exchange->read(sequence) : nullptr;
 		if(!bank || (!_again && sequence == m_sampleSequence && source == m_sampleSource))
 			return false;
 		m_sampleSequence = sequence;
@@ -285,6 +297,8 @@ namespace mdJucePlugin
 	{
 		return m_processor.getPlugin().withDeviceLocked([&](synthLib::Device* _base) -> uint64_t
 		{
+			if(auto* native = dynamic_cast<NativeDevice*>(_base))
+				return native->audition(_clip);
 			auto* device = dynamic_cast<md::DeskDevice*>(_base);
 			return device && device->isValid() ? device->audition(_clip) : 0;
 		});
@@ -294,7 +308,7 @@ namespace mdJucePlugin
 	{
 		// published with the facts after every block and after audition() itself
 		const auto f = m_processor.machineFacts();
-		return f.desk ? f.audition : elektronData::AuditionStatus{};
+		return f.desk || f.kind == MachineFacts::Kind::Native ? f.audition : elektronData::AuditionStatus{};
 	}
 
 	bool StudioLink::readLcd(std::vector<uint8_t>& _bits)
@@ -317,6 +331,15 @@ namespace mdJucePlugin
 		const auto f = m_processor.machineFacts();
 		// No device yet (the processor is still making or replacing it): not a missing ROM.
 		// Only a device that exists and has no valid firmware is a definite NO ROM.
+		if(f.kind == MachineFacts::Kind::Native)
+		{
+			if(f.deviceId == m_nativeSeen && f.hardwareEpoch == m_nativeEpoch)
+				return P::Running;
+			m_nativeSeen = f.deviceId;
+			m_nativeEpoch = f.hardwareEpoch;
+			return P::Loading;	// what it held before is not known any more: the desk reads it again
+		}
+		m_nativeSeen = 0;
 		if(!f.desk)
 			return f.kind == MachineFacts::Kind::NoRom ? P::Missing : P::Loading;
 		if(!f.valid)
@@ -338,7 +361,10 @@ namespace mdJucePlugin
 	void StudioLink::onDeviceSysex(const synthLib::SysexBuffer& _message)
 	{
 		// Drain thread -> message thread; the Desk is single-threaded.
-		if(_message.size() < 9 || _message[0] != 0xf0 || _message[4] != 0x02)
+		// our own engine's answers to a sample dump (SDS: ACK, NAK) too: they pace the sender
+		const bool sds = _message.size() >= 6 && _message[0] == 0xf0 && _message[1] == 0x7e
+			&& m_processor.machineFacts().kind == MachineFacts::Kind::Native;
+		if(!sds && (_message.size() < 9 || _message[0] != 0xf0 || _message[4] != 0x02))
 			return;
 		juce::MessageManager::callAsync([alive = std::weak_ptr<StudioLink*>(m_alive),
 			m = Bytes(_message.begin(), _message.end())]
