@@ -919,6 +919,18 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 	check(fresh !== was && fresh.value === "NEW NA" && fresh.selectionStart === 6 && !fresh.all, "another slot arrives: the typed text stays: " + fresh.value);
 }
 
+/* ---- a song read from the machine: only the Song page, which lists the songs, is drawn again ---- */
+{
+	let main = 0;	/* how often the page's middle is written */
+	const any = new Proxy(function () { }, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () { } : k === "length" ? 0 : any, apply: () => any,
+		set: (t, k) => { if (k === "innerHTML") main++; return true; } });
+	const p = loaded({ "#main": any }), names = [];
+	const song = n => Object.assign({}, docMsg("song", 2), { slot: n, doc: Object.assign(copy(docMsg("song", 2).doc), { position: n, name: "S" + n }) });
+	const draws = (ws, n) => { p.S().ws = ws; main = 0; p.recv([song(n)]); names.push(p.S().songs.names[n]); return main; };
+	const seq = draws("seq", 11), page = draws("song", 12);
+	check(seq === 0 && page > 0 && names.join() === "S11,S12", "a song arrives: no draw on Sequence, one on Song, its name kept: " + seq + " " + page + " " + names);
+}
+
 /* ---- "Load the edits, then save": the forced save goes only when the load was taken (the transport can start while asked) ---- */
 {
 	const p = loaded(), asked = [], toasts = [];
