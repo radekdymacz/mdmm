@@ -217,7 +217,8 @@ namespace mdJucePlugin
 		// The firmware of the machine it now watches, m_memoryMutex held. Another one than before: another file, whose slots
 		// are laid over the memory it runs on (serviceStart), unless that is a DAW project's.
 		void takeFirmware(md::Firmware _firmware);
-		machineMemory::StoreFile seedX14() const;
+		machineMemory::StoreFile seedFromOfficial() const;
+		bool hasOwnFile() const { return !md::isOfficial(m_firmware) && m_firmware != md::Firmware::Unknown; }
 		bool rebase(uint64_t _signature, const MachineId& _epoch);
 		void clearFile();
 		void serviceSampleStore();

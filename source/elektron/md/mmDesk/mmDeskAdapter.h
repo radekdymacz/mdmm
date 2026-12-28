@@ -111,6 +111,8 @@ namespace mmDesk
 		virtual void onHostPlay() {}
 
 		virtual const Telemetry& telemetry() const = 0;
+		// The song slots of the firmware that runs (12 in em's OS)
+		virtual int songs() const { return 24; }
 		// The sequencer plays (the RAM flag, or the step byte advancing).
 		virtual bool playing() const = 0;
 

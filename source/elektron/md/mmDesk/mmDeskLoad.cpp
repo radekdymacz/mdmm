@@ -21,7 +21,8 @@ namespace mmDesk
 
 	void MmMachine::request(const Ref& _r, const bool _urgent)
 	{
-		m_loads.want(_r, _urgent);
+		if(has(_r))
+			m_loads.want(_r, _urgent);
 	}
 
 	void MmMachine::requestStatus()

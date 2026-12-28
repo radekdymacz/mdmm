@@ -26,7 +26,8 @@ namespace mdJucePlugin
 	std::optional<std::vector<uint8_t>> readRomImage(const juce::File& _file, std::string& _why);
 
 	// An OS update (.syx, or a .zip with one) of a custom version the editor knows (md::g_customOs, such as MDX X.14) is
-	// installed on the official image in the ROM folder: the result is a second image beside it, named after the version.
+	// installed on the official image in the ROM folder, and so is a known firmware patch (a .zip with its recipe.json,
+	// mdOsPatch, such as em's for the Monomachine): the result is a second image beside it, named after the version.
 	RomInstall installRom(const juce::File& _file, md::MachineModel _model, const juce::File& _romFolder);
 
 	// Whether the file is an OS update, not SysEx of the machine's data (a .syx dropped on the window)

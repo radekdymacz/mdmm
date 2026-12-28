@@ -345,7 +345,7 @@ namespace mdJucePlugin
 
 	// The machine restarts on the image the instance was told to run, and the project goes with it (a state in hand). To
 	// another firmware: the project it had when this instance last left that firmware, else this one if it can read it
-	// (X.14 reads OS 1.63's, not the other way round), else its own memory. _note: what the person should know of it.
+	// (a custom OS reads the official one's, not the other way round), else its own memory. _note: what the person should know of it.
 	bool DeskSession::restartOnChosenRom(const bool _keepProject, std::string& _note)
 	{
 		auto& processor = pluginProcessorOf(m_processor);
@@ -364,7 +364,7 @@ namespace mdJucePlugin
 				project = std::move(left);
 				_note = std::string("Your ") + md::firmwareName(to) + " project is back as you left it.";
 			}
-			else if(to != md::Firmware::MdX14)
+			else if(!md::readsMemoryOf(to, from))
 			{
 				project.reset();
 				startOver = true;

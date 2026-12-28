@@ -18,7 +18,6 @@
    PAGES, INPUTS, DEFV, FX_AMP_DEF, synDefaults, isFx, machName), and Overlay, all loaded before it is called. */
 const MmView = (() => {
 	const C = () => MmConvert;
-	const SONGS = 24;
 	/* the current slot of a kind, from a machine document ({current} per kind; null: not known yet).
 	   One song and one global are always selected on the machine: slot 0 until it says. */
 	function slotIn(m, kind) {
@@ -63,9 +62,9 @@ const MmView = (() => {
 	});
 	const mapPage = memo(g => g.multiMap ? C().mapToPage(g) : undefined);
 
-	/* the 24 songs for the Song workspace's slots (deskSongSlots.js): each one's name ("" none), rows before END and
+	/* the songs (24; 12 in em's OS) for the Song workspace's slots (deskSongSlots.js): each one's name ("" none), rows before END and
 	   whether it is read yet; the one edited, the machine's, and whether its edits wait for a LOAD SONG */
-	function songsOf(docs, slot, current, edited) {
+	function songsOf(docs, slot, current, edited, SONGS) {
 		const at = i => docs.songs[i];
 		const names = Array.from({ length: SONGS }, (_, i) => at(i) && !C().kitEmpty(at(i)) ? C().kitName(at(i)) : "");
 		const rows = Array.from({ length: SONGS }, (_, i) => at(i) ? at(i).rows.filter(r => r.kind !== "end").length : 0);
@@ -103,7 +102,7 @@ const MmView = (() => {
 			v.focus = m.focus ?? null;	/* 0.6 wave 9: the synth track in focus, the one POLY plays */
 			v.mutes = mutesOf(m);
 			v.plays = { chain: m.desk?.chain ?? null, songMode: m.song?.songMode === true, song: m.song?.current ?? 0 };
-			v.songs = songsOf(docs, song, slotIn(m, "song"), m.song?.reloadNeeded === true);
+			v.songs = songsOf(docs, song, slotIn(m, "song"), m.song?.reloadNeeded === true, m.song?.slots ?? 24);
 		}
 		const global = glob != null ? docs.globals[glob] || null : null;
 		/* B-030: in a DAW whose clock the machine follows (its global: CONTROL IN TEMPO SYNC external, set by the

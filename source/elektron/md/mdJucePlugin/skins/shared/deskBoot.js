@@ -77,7 +77,7 @@ const Boot = (() => {
 	function audio(a) { audioRun = a; bootLine(); }
 	function romName(m) { return m === "Monomachine" ? "Monomachine SFX-60 OS 1.32B" : "Machinedrum OS 1.63"; }
 	/* the machines whose newer OS is added from its update file, on top of the user's own image (mdRomInstall.h) */
-	const UPDATES = { Machinedrum: "OS X.14 update (.syx)" };
+	const UPDATES = { Machinedrum: "an OS X.14 update (.syx)", Monomachine: "em's firmware patch (.zip)" };
 	const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 	const links = (m) => {	// which of the card's links show: the first-run ones, or the installed firmware's
 		card.querySelector('[data-bootrom="recheck"]').hidden = m;
@@ -91,7 +91,7 @@ const Boot = (() => {
 		card.classList.remove("out", "ind"); card.classList.add("rom", "manage");
 		$b("boott").textContent = `${machine} firmware`;
 		$b("bootline").hidden = true; $b("bootrom").hidden = false;
-		$b("bootzone").textContent = `Choose another ${romName(machine)} ROM (.bin or .zip)${UPDATES[machine] ? ` or an ${UPDATES[machine]}` : ""} to add it`;
+		$b("bootzone").textContent = `Choose another ${romName(machine)} ROM (.bin or .zip)${UPDATES[machine] ? ` or ${UPDATES[machine]}` : ""} to add it`;
 		const cur = $b("bootcur");
 		cur.innerHTML = `<b>${esc(o.os)}</b><span class="bootfile" title="${esc(o.name)}${o.inFolder ? "" : " (outside the editor's ROM folder)"}">${esc(o.name)}</span><i>${(o.size / 1048576).toFixed(1)} MiB</i>`;
 		cur.hidden = false;

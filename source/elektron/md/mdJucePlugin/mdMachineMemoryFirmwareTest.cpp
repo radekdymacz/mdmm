@@ -1527,40 +1527,52 @@ int main(const int _argc, char** _argv)
 		check(readFile(memoryFile()) == newer, "the newer file is as it was");
 		memoryFile().deleteFile();
 	}
-	if(x14)
+	const bool em = g_firmware == md::Firmware::MmEm26910;
+	if(x14 || em)
 	{
-		std::puts(" session 6: X.14 has no file yet: it starts from OS 1.63's, which it never writes");
+		std::puts(" session 6: a custom OS has no file yet: it starts from the official OS's, which it never writes");
 		namespace mm = mdJucePlugin::machineMemory;
 		memoryFile().deleteFile();	// the session before wrote its save as it closed
 		const auto official = g_memory.getChildFile(mm::g_fileName);
 		auto d = mm::decode(savedFile, g_model);
-		d.file.romFingerprint = md::g_mdOs163Fingerprint;
+		if(x14)
+			d.file.romFingerprint = md::g_mdOs163Fingerprint;
+		if(em)		// a song 13 of OS 1.32B, where em's OS has its own data
+			for(const auto& p : mm::patchSlots(g_model))
+				if(p.key == Key{Kind::Song, md::g_mmEmSongs})
+					d.file.slots[p.key].bytes.assign(p.size, 0x5a);
 		const auto bytes = mm::encode(g_model, d.file);
 		official.replaceWithData(bytes.data(), bytes.size());
 		{
 			Session s;
 			check(s.waitWatching(), "the machine starts");
-			check(s.kitName(slot) == name, "it has the kit OS 1.63 saved: '" + s.kitName(slot) + "'");
-			s.saveKit(20, "ONX14");
-			check(until([&] { return fileHas({Kind::Kit, 20}); }, 15000), "a save makes X.14's own file");
-			check(fileHas({Kind::Kit, slot}), "with OS 1.63's slots in it: " + fileKeys());
-			check(readFile(official) == bytes, "OS 1.63's file is as it was");
+			check(s.kitName(slot) == name, "it has the kit the official OS saved: '" + s.kitName(slot) + "'");
+			s.saveKit(20, "ONNEW");
+			check(until([&] { return fileHas({Kind::Kit, 20}); }, 15000), "a save makes its own file");
+			check(fileHas({Kind::Kit, slot}), "with the official OS's slots in it: " + fileKeys());
+			const auto now = fileStore();
+			const auto song = now.find({Kind::Song, md::g_mmEmSongs});
+			check(!em || song == now.end() || song->second.bytes != Bytes(song->second.bytes.size(), 0x5a), "but not a song em's OS has no room for");
+			check(readFile(official) == bytes, "the official OS's file is as it was");
 			std::string note;
 			check(s.processor->startFromFactoryMemory(note), "Start from factory memory: " + note);
 			check(s.waitWatching(), "the machine runs on factory memory");
 		}
 		Session s;
 		check(s.waitWatching(), "the machine starts");
-		check(s.kitName(slot) == factoryName, "OS 1.63's slots do not come back after it");
-		check(readFile(official) == bytes, "and OS 1.63's file is still as it was");
+		check(s.kitName(slot) == factoryName, "the official OS's slots do not come back after it");
+		check(readFile(official) == bytes, "and the official OS's file is still as it was");
 	}
-	const auto* update = std::getenv("GEARMULATOR_MDX_UPDATE_SYX");
-	if(g_firmware == md::Firmware::MdOs163 && update && *update)
+	const bool isMm = g_model == md::MachineModel::Monomachine;
+	const auto officialOs = isMm ? md::Firmware::MmOs132b : md::Firmware::MdOs163;
+	const auto customOs = isMm ? md::Firmware::MmEm26910 : md::Firmware::MdX14;
+	const auto* update = std::getenv(isMm ? "GEARMULATOR_MM_EM_PATCH" : "GEARMULATOR_MDX_UPDATE_SYX");
+	if(g_firmware == officialOs && update && *update)
 	{
-		std::puts(" session 7: from OS 1.63 to X.14 and back in one session: the project goes to X.14, each keeps its own after that");
+		std::puts(" session 7: from the official OS to a custom one and back in one session: the project goes to the custom OS, each keeps its own after that");
 		const auto official = memoryFile();
 		juce::File folder;
-		std::string officialName, x14Name;
+		std::string officialName, customName;
 		{
 			Session s;
 			check(s.waitWatching(), "the machine starts");
@@ -1570,30 +1582,30 @@ int main(const int _argc, char** _argv)
 			{
 				return until([&] { return s.processor->machineFacts().firmware == _firmware; }, 60000) && s.waitWatching();
 			};
-			desk->installRom(juce::File(juce::String::fromUTF8(rom)));	// X.14 is installed on an image in the ROM folder
-			check(runs(md::Firmware::MdOs163), "OS 1.63 runs from the ROM folder");
+			desk->installRom(juce::File(juce::String::fromUTF8(rom)));	// the custom OS is installed on an image in the ROM folder
+			check(runs(officialOs), "the official OS runs from the ROM folder");
 			officialName = s.processor->runningRomName();
-			s.saveKit(slot, "ON163");
-			check(until([&] { return fileSlotIs(s, {Kind::Kit, slot}); }, 15000), "a kit saved on OS 1.63");
+			s.saveKit(slot, "ONOLD");
+			check(until([&] { return fileSlotIs(s, {Kind::Kit, slot}); }, 15000), "a kit saved on the official OS");
 			desk->installRom(juce::File(juce::String::fromUTF8(update)));
-			check(runs(md::Firmware::MdX14), "X.14 is installed and runs");
-			x14Name = s.processor->runningRomName();
-			check(s.kitName(slot) == "ON163", "OS 1.63's project is on X.14: '" + s.kitName(slot) + "'");
+			check(runs(customOs), "the custom OS is installed and runs");
+			customName = s.processor->runningRomName();
+			check(s.kitName(slot) == "ONOLD", "the official OS's project is on the custom OS: '" + s.kitName(slot) + "'");
 			const auto before = readFile(official);
-			g_firmware = md::Firmware::MdX14;
-			s.saveKit(20, "ONX14");
-			check(until([&] { return fileSlotIs(s, {Kind::Kit, 20}); }, 15000), "X.14 saves in its own file");
-			check(readFile(official) == before, "and never in OS 1.63's");
+			g_firmware = customOs;
+			s.saveKit(20, "ONNEW");
+			check(until([&] { return fileSlotIs(s, {Kind::Kit, 20}); }, 15000), "the custom OS saves in its own file");
+			check(readFile(official) == before, "and never in the official OS's");
 			s.page("{\"op\":\"useRom\",\"name\":\"" + officialName + "\"}");
-			check(runs(md::Firmware::MdOs163), "OS 1.63 runs again");
-			check(s.kitName(slot) == "ON163" && s.kitName(20) != "ONX14", "with its own project: '" + s.kitName(20) + "'");
-			s.page("{\"op\":\"useRom\",\"name\":\"" + x14Name + "\"}");
-			check(runs(md::Firmware::MdX14), "X.14 runs again");
-			check(s.kitName(20) == "ONX14", "with its own project: '" + s.kitName(20) + "'");
-			check(readFile(official) == before, "OS 1.63's file is still as it was");
+			check(runs(officialOs), "the official OS runs again");
+			check(s.kitName(slot) == "ONOLD" && s.kitName(20) != "ONNEW", "with its own project: '" + s.kitName(20) + "'");
+			s.page("{\"op\":\"useRom\",\"name\":\"" + customName + "\"}");
+			check(runs(customOs), "the custom OS runs again");
+			check(s.kitName(20) == "ONNEW", "with its own project: '" + s.kitName(20) + "'");
+			check(readFile(official) == before, "the official OS's file is still as it was");
 		}
-		g_firmware = md::Firmware::MdOs163;
-		for(const auto& image : {officialName, x14Name})	// the images this test put there
+		g_firmware = officialOs;
+		for(const auto& image : {officialName, customName})	// the images this test put there
 			if(!image.empty())
 				folder.getChildFile(juce::String::fromUTF8(image.c_str())).deleteFile();
 	}

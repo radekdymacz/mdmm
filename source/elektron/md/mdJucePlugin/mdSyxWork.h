@@ -98,6 +98,7 @@ namespace mdJucePlugin
 			return o;
 		}
 		// The slots the machine is on (B-019: the preview marks the imported items that land in what plays).
+		static size_t songs(const mdDesk::Desk&) { return 32; }
 		static SyxPlaying playing(const mdDesk::Desk& _d)
 		{
 			const auto& s = _d.linkState();
@@ -168,9 +169,11 @@ namespace mdJucePlugin
 			o.patterns = v.patterns;
 			o.kits = v.kits;
 			o.songs = v.songs;
+			o.songs.erase(o.songs.lower_bound(static_cast<uint8_t>(songs(_d))), o.songs.end());
 			o.globals = v.globals;
 			return o;
 		}
+		static size_t songs(const mmDesk::Desk& _d) { return static_cast<size_t>(_d.machine().songs()); }
 		static SyxPlaying playing(const mmDesk::Desk& _d)
 		{
 			return {_d.currentPattern(), _d.currentKit(), _d.currentSong(), _d.currentGlobal()};
@@ -201,7 +204,7 @@ namespace mdJucePlugin
 				return;
 			_d.machine().reread({kind, kind == K::Kit || kind == K::Pattern ? static_cast<uint8_t>(_slot & 127) : deskCore::slotIn<mmDesk::MmModel>(kind, _slot)});
 		}
-		// Empty reset: 128 kits and 24 songs as the library clears a slot (mmDeskModel.h), 128 patterns as the machine's
+		// Empty reset: 128 kits and the songs as the library clears a slot (mmDeskModel.h), 128 patterns as the machine's
 		// own empty one (emptyPatternMm).
 		static std::string empties(const mmDesk::Desk& _d, std::vector<Bytes>& _out)
 		{
@@ -219,7 +222,7 @@ namespace mdJucePlugin
 				const auto it = v.patterns.find(p);
 				_out.push_back(ed::encodeMmPattern(emptyPatternMm(it != v.patterns.end() ? it->second : v.patterns.begin()->second, p)));
 			}
-			for(uint8_t s = 0; s < 24; ++s)
+			for(uint8_t s = 0; s < songs(_d); ++s)
 			{
 				const auto it = v.songs.find(s);
 				_out.push_back(ed::encodeMmSong(mmDesk::emptySong(it != v.songs.end() ? it->second : v.songs.begin()->second, s)));
@@ -548,6 +551,8 @@ namespace mdJucePlugin
 		// One session step while the machine takes input.
 		void step(DeskT& _desk, const double _nowMs, const bool _wire, const ToPage& _toPage)
 		{
+			for(auto* job : {&m_job, &m_host})
+				job->songs(Traits::songs(_desk));
 			if(!undoReady(_desk, _nowMs))
 				return;
 			// the DigiPRO manager's reads wait while an import or an export uses the machine (they are asked again after)

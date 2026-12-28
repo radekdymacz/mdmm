@@ -160,6 +160,8 @@ namespace mmDesk
 	Outcome MmMachine::submit(const Change& _change, const Intent&, const Documents& _view)
 	{
 		const auto ref = _change.ref();
+		if(!has(ref))
+			return refuse(noSong(ref.slot));
 		m_recv.touch();
 		switch(ref.kind)
 		{

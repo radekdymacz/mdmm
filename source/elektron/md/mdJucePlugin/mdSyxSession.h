@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <map>
 #include <optional>
 #include <set>
@@ -193,7 +194,7 @@ namespace mdJucePlugin
 				i.plays = fits(i) && plays(i, _playing);
 				if(!fits(i))
 					outside.push_back(label(i) + ": it would land past the last slot (" + std::to_string(i.target + 1) + " of "
-						+ std::to_string(ed::syxSlotCount(Traits::model, i.kind)) + "), so it is not sent");
+						+ std::to_string(slotsOf(i.kind)) + "), so it is not sent");
 			}
 			m.set("ok", true);
 			m.set("model", Traits::name);
@@ -311,6 +312,8 @@ namespace mdJucePlugin
 			return "";
 		}
 		bool checkOnly() const { return m_check; }
+		// The song slots of the firmware that runs: a file's songs past them are not sent
+		void songs(const size_t _songs) { m_songs = _songs; }
 		bool readBack() const { return m_readBack; }
 
 		// B-174: the documents this import sent and did not read back (the read-back off, I-038; given up; stopped
@@ -794,9 +797,14 @@ namespace mdJucePlugin
 		}
 
 		// The item lands inside the machine's slots (a SPECIFIC place can push the last ones past the end).
-		static bool fits(const Item& _i)
+		bool fits(const Item& _i) const
 		{
-			return _i.kind == elektronData::SyxKind::Other || _i.target < elektronData::syxSlotCount(Traits::model, _i.kind);
+			return _i.kind == elektronData::SyxKind::Other || _i.target < slotsOf(_i.kind);
+		}
+		size_t slotsOf(const elektronData::SyxKind _kind) const
+		{
+			const size_t n = elektronData::syxSlotCount(Traits::model, _kind);
+			return _kind == elektronData::SyxKind::Song ? std::min(n, m_songs) : n;
 		}
 
 		// A message as it goes: the file's bytes, or placed in another slot (SPECIFIC).
@@ -1020,6 +1028,7 @@ namespace mdJucePlugin
 		elektronData::SyxFile m_file;
 		std::vector<Item> m_items;
 		std::vector<std::string> m_skipped;
+		size_t m_songs = std::numeric_limits<size_t>::max();
 		std::vector<size_t> m_queue;		// message indexes still to send, file order
 		size_t m_total = 0, m_done = 0;		// messages
 		size_t m_reading = 0;				// items read back (or given up)

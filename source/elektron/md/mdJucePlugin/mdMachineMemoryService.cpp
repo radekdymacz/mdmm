@@ -320,7 +320,7 @@ namespace mdJucePlugin
 		_ok = true;
 		const auto f = file();
 		if(!f.existsAsFile())
-			return m_firmware == md::Firmware::MdX14 ? seedX14() : machineMemory::StoreFile{};
+			return hasOwnFile() ? seedFromOfficial() : machineMemory::StoreFile{};
 		juce::MemoryBlock raw;
 		if(!f.loadFileAsData(raw))
 		{
@@ -344,9 +344,9 @@ namespace mdJucePlugin
 		return {};
 	}
 
-	// X.14 has no file yet: the slots OS 1.63 saved, as a machine's memory outlives the OS update. Only read; a file that
-	// cannot be used is OS 1.63's to report. The samples in it lie above the OS, on the same official image.
-	machineMemory::StoreFile MachineMemoryService::seedX14() const
+	// A custom OS has no file yet: the slots the official one saved, as a machine's memory outlives the OS update. Only
+	// read; a file that cannot be used is the official OS's to report. The samples in it lie above the OS, on the same official image.
+	machineMemory::StoreFile MachineMemoryService::seedFromOfficial() const
 	{
 		juce::MemoryBlock raw;
 		const auto f = file().getSiblingFile(machineMemory::g_fileName);
@@ -358,6 +358,9 @@ namespace mdJucePlugin
 			return {};
 		if(decoded.file.romFingerprint == md::g_mdOs163Fingerprint)
 			decoded.file.romFingerprint = session().romFingerprint;
+		if(m_firmware == md::Firmware::MmEm26910)
+			for(uint32_t i = md::g_mmEmSongs; i < 24; ++i)
+				decoded.file.slots.erase({machineMemory::Kind::Song, i});
 		return std::move(decoded.file);
 	}
 
@@ -1016,8 +1019,8 @@ namespace mdJucePlugin
 			return;
 		w.clearFilePending = false;
 		std::string error;
-		// X.14's file stays, empty, beside OS 1.63's: without it X.14 would start from OS 1.63's slots again
-		const bool stays = m_firmware == md::Firmware::MdX14 && f.getSiblingFile(machineMemory::g_fileName).existsAsFile();
+		// A custom OS's file stays, empty, beside the official one's: without it it would start from those slots again
+		const bool stays = hasOwnFile() && f.getSiblingFile(machineMemory::g_fileName).existsAsFile();
 		if(!f.existsAsFile())
 		{
 			if(stays && !writeFile(f, machineMemory::encode(m_shape.model, {}), error))

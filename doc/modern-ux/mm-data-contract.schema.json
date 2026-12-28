@@ -1204,6 +1204,10 @@
             "reloadNeeded": {
               "type": "boolean",
               "description": "0.3.5: the machine's song was edited and is not loaded again yet: the desk does it by itself once the machine is stopped in SONG mode (LOAD SONG)."
+            },
+            "slots": {
+              "type": "integer",
+              "description": "The firmware's song slots: 24, or 12 in em's OS, which keeps other data in the rest."
             }
           }
         },

@@ -340,7 +340,7 @@ namespace mdJucePlugin
 
 	void PageEditor::chooseRom()
 	{
-		m_chooser = std::make_unique<juce::FileChooser>("Choose the firmware image (.bin), or an OS update (.syx); a .zip with either",
+		m_chooser = std::make_unique<juce::FileChooser>("Choose the firmware image (.bin), an OS update (.syx) or a firmware patch (.zip)",
 			juce::File::getSpecialLocation(juce::File::userHomeDirectory), "*.bin;*.syx;*.zip");
 		m_chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
 			[this](const juce::FileChooser& _c)

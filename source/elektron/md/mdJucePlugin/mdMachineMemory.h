@@ -26,9 +26,14 @@ namespace mdJucePlugin::machineMemory
 	// standalone's slots that the file replaced at its first start are kept (a state from before I-024)
 	constexpr const char* g_folder = "memory";
 	constexpr const char* g_fileName = "machine-memory.bin";
-	// X.14 keeps a file of its own: OS 1.63 cannot read its kits. Its first save starts from the slots in g_fileName.
+	// A custom OS keeps a file of its own: OS 1.63 cannot read X.14's kits, em's OS has no songs 13-24. Its first save
+	// starts from the slots in g_fileName.
 	constexpr const char* g_fileNameX14 = "machine-memory-x14.bin";
-	inline const char* fileNameOf(const md::Firmware _firmware) { return _firmware == md::Firmware::MdX14 ? g_fileNameX14 : g_fileName; }
+	constexpr const char* g_fileNameEm = "machine-memory-em.bin";
+	inline const char* fileNameOf(const md::Firmware _firmware)
+	{
+		return _firmware == md::Firmware::MdX14 ? g_fileNameX14 : _firmware == md::Firmware::MmEm26910 ? g_fileNameEm : g_fileName;
+	}
 	constexpr const char* g_unusableName = "machine-memory.unusable";	// + "-<date-time>.bin"
 	constexpr const char* g_keptName = "machine-memory.standalone-kept.bin";
 

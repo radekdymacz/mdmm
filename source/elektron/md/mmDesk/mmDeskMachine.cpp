@@ -396,6 +396,7 @@ namespace mmDesk
 		s.set("current", m_curSong < 0 ? Value() : Value(m_curSong));
 		s.set("songMode", m_songMode < 0 ? Value() : Value(m_songMode == 1));
 		s.set("reloadNeeded", m_songReloadNeeded);
+		s.set("slots", songs());
 		d.set("song", std::move(s));
 		Value g = Value::object();
 		g.set("current", m_curGlobal < 0 ? Value() : Value(m_curGlobal));

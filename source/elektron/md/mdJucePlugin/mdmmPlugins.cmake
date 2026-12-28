@@ -295,7 +295,7 @@ function(mdmm_plugin_targets)
 			target_link_libraries(${plugin_target} PRIVATE "-framework AVFoundation")	# mdMicPermission.mm
 		endif()
 		# public: mdPageEditor.h includes mdUpdater.h, and the tests that build on the plug-in include both
-		target_link_libraries(${plugin_target} PUBLIC mdmmUpdate)
+		target_link_libraries(${plugin_target} PUBLIC mdmmUpdate mdOsPatch)
 		# the version (mdmmVersion.h): the update check, the page's ?version=, the About box
 		target_link_libraries(${plugin_target} PUBLIC mdmmVersion)
 		target_compile_definitions(${plugin_target} PUBLIC
@@ -474,7 +474,7 @@ function(mdmm_plugin_targets)
 
 	add_executable(mdRomInstallTest mdRomInstallTest.cpp mdRomInstall.cpp ../mdLib/mdosupdate.cpp)
 	target_include_directories(mdRomInstallTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
-	target_link_libraries(mdRomInstallTest PRIVATE juce::juce_core)
+	target_link_libraries(mdRomInstallTest PRIVATE mdOsPatch juce::juce_core)
 	target_compile_definitions(mdRomInstallTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0)
 	add_test(NAME mdRomInstallTest COMMAND mdRomInstallTest)
 	set_tests_properties(mdRomInstallTest PROPERTIES LABELS "UnitTest")

@@ -97,6 +97,9 @@ namespace mmDesk
 		int currentPattern() const { return m_curPattern; }
 		int currentKit() const { return m_curKit; }
 		int currentSong() const { return m_curSong; }
+		// The song slots of the firmware that runs (12 in em's OS)
+		int songs() const override { return m_tel.songs; }
+		bool has(const Ref& _r) const { return _r.kind != Kind::Song || _r.slot < songs(); }
 		int currentGlobal() const { return m_curGlobal; }
 
 		const Profile& profile() const { return m_profile; }
@@ -214,6 +217,7 @@ namespace mmDesk
 		deskCore::Outcome cmdLoadKit(const Value&, const Documents&);
 		deskCore::Outcome cmdSaveKit(const Value&, const Documents&);
 		deskCore::Outcome kitAction(int _kit, bool _save);
+		std::string noSong(int _s) const;
 		deskCore::Outcome cmdLoadSong(const Value&, const Documents&);
 		deskCore::Outcome cmdSaveSong(const Value&, const Documents&);
 		deskCore::Outcome askSaveSong(const Value&, const Documents&);

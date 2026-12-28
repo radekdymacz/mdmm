@@ -272,13 +272,21 @@ namespace mmDesk
 		return (this->*(it->second))(_command, _view);
 	}
 
+	std::string MmMachine::noSong(const int _s) const
+	{
+		return _s < 0 || _s > 23 ? "song 0-23" : "This firmware has " + std::to_string(songs()) + " songs: there is no song " + std::to_string(_s + 1) + ".";
+	}
+
 	Outcome MmMachine::cmdLoad(const Value& _m, const Documents&)
 	{
 		const auto* k = _m.find("kind");
 		const auto kind = k && k->isString() ? kindFromName(k->asString()) : std::nullopt;
 		if(!kind || *kind == Kind::WorkingKit)
 			return refuse("kind: expected pattern, kit, song or global");
-		request({*kind, static_cast<uint8_t>(num(_m, "slot", 0))}, true);
+		const Ref ref{*kind, static_cast<uint8_t>(num(_m, "slot", 0))};
+		if(!has(ref))
+			return refuse(noSong(ref.slot));
+		request(ref, true);
 		return ok();
 	}
 
@@ -381,8 +389,8 @@ namespace mmDesk
 	Outcome MmMachine::cmdLoadSong(const Value& _m, const Documents&)
 	{
 		const auto s = num(_m, "s", m_curSong);
-		if(s < 0 || s > 23)
-			return refuse("song 0-23");
+		if(s < 0 || s >= songs())
+			return refuse(noSong(s));
 		if(m_playing)
 			return refuse("The machine loads a song only while stopped.");
 		// B-210: paused (the editor's pause) is not stopped: the firmware keeps its song
@@ -399,8 +407,8 @@ namespace mmDesk
 	Outcome MmMachine::cmdSaveSong(const Value& _m, const Documents&)
 	{
 		const auto s = num(_m, "s", m_curSong);
-		if(s < 0 || s > 23)
-			return refuse("song 0-23");
+		if(s < 0 || s >= songs())
+			return refuse(noSong(s));
 		m_port.sendSysex(ed::mmSaveSong(static_cast<uint8_t>(s)));
 		request({Kind::Song, static_cast<uint8_t>(s)}, true);
 		requestStatus();

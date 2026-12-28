@@ -28,6 +28,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <set>
 #include <string>
 
 namespace
@@ -1600,6 +1601,82 @@ void fillSongMachine(FakeMachine& _m)
 		so.rows[1].bytes[ed::mmSongRow::g_tempo] = so.rows[1].bytes[ed::mmSongRow::g_tempo + 1] = 0xff;
 		_m.slots[{0x69, 0}] = ed::encodeMmSong(so);
 	}
+}
+
+// em's OS has 12 songs and keeps other data where OS 1.32B has the songs 13-24: the desk neither asks for those slots nor
+// writes them, and says why.
+void songsOfEm()
+{
+	std::puts("em's OS: 12 songs");
+	FakeMachine m;
+	fillSongMachine(m);
+	double now = 0;
+	std::vector<Value> page;
+	std::set<int> asked;	// the song slots the machine heard of
+	mmDesk::Desk::Port port;
+	port.device.sendSysex = [&](const Bytes& _b)
+	{
+		if(_b.size() > 7 && (_b[6] == 0x6a || _b[6] == 0x6c || _b[6] == 0x6d))
+			asked.insert(_b[7]);
+		if(_b.size() > 9 && _b[6] == ed::g_mmSongDump)
+			asked.insert(_b[9]);
+		m.take(_b);
+	};
+	port.device.sendParam = [](uint8_t, uint8_t, uint8_t, uint8_t) {};
+	port.device.sendNrpn = [](uint8_t, uint8_t, uint8_t) {};
+	port.device.pressKeys = [&](const std::vector<mmDesk::Key>& _k)
+	{
+		m.screenWord = mmDesk::RecvSession::isEnterMacro(_k) ? mmDesk::Screen::GlobalEdit : mmDesk::Screen::Main;
+		return true;
+	};
+	port.toPage = [&](const Value& _v) { page.push_back(_v); g_published.push_back(_v); };
+	port.device.nowMs = [&] { return now; };
+	mmDesk::Desk d(port);
+	const auto run = [&](const double _ms)
+	{
+		for(double t = 0; t < _ms; t += 10)
+		{
+			now += 10;
+			mmDesk::Telemetry tel = screen(m.screenWord);
+			tel.recvCount = m.recvTaken;
+			tel.songs = 12;
+			d.onTelemetry(tel);
+			d.tick();
+			auto replies = std::move(m.replies);
+			m.replies.clear();
+			for(const auto& r : replies)
+				d.onDeviceSysex(r);
+		}
+	};
+	const auto refused = [&](const std::string& _json)
+	{
+		d.onPageMessage(*ed::json::parse(_json));
+		for(auto it = page.rbegin(); it != page.rend(); ++it)
+			if(it->find("type")->asString() == "result")
+				return !it->find("ok")->asBool() && ed::json::write(*it).find("has 12 songs") != std::string::npos;
+		return false;
+	};
+	d.onPageMessage(*ed::json::parse(R"({"op":"ready"})"));
+	d.setProbe(mmDesk::Desk::Probe::Running);
+	for(int i = 0; i < 6000 && d.documents().songs.size() < 12; ++i)
+		run(20);
+	run(4000);
+	check(d.documents().songs.size() == 12 && d.song(11) && !d.song(12), "em's OS: the 12 songs are read");
+	check(refused(R"({"op":"load","id":1,"kind":"song","slot":12})") && refused(R"({"op":"loadSong","id":2,"s":12})")
+		&& refused(R"({"op":"saveSong","id":3,"s":23})"), "song 13 and up: refused, with the reason");
+	if(d.song(0))
+	{
+		auto s = *d.song(0);
+		s.position = 12;
+		d.onPageMessage(*ed::json::parse(R"({"op":"set","id":4,"kind":"song","doc":)" + ed::json::write(ed::mmSongToJson(s)) + "}"));
+	}
+	run(2000);
+	check(asked.size() == 12 && *asked.rbegin() == 11, "and nothing about them reaches the machine");
+	const Value* machine = nullptr;
+	for(const auto& v : page)
+		if(v.find("type")->asString() == "machine")
+			machine = &v;
+	check(machine && machine->find("doc")->find("song")->find("slots")->asNumber() == 12, "the page is told how many songs there are");
 }
 
 // B-202 (CI run 41336239454, mm-song-row-settings step 3): the read-back of a song row's transpose + was answered with
@@ -3590,6 +3667,7 @@ int main(const int _argc, char** _argv)
 	kitPickRules();
 	transposeRules();
 	transposeWhilePlaying();
+	songsOfEm();
 	songReadBackOlder();
 	songEditsBackToBack();
 	directPatternEdits();

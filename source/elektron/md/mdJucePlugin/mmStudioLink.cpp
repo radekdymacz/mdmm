@@ -333,6 +333,7 @@ namespace mdJucePlugin
 		t.valid = t.step >= 0 && running >= 0;
 		t.patternEdits = t.valid && m_ramBridge && m_ramBridge->isAvailable();
 		t.running = running == 1;
+		t.songs = m_telemetry->songs.load(std::memory_order_relaxed);
 		t.screen = md::MmTelemetry::screenOf(m_telemetry->screen.load(std::memory_order_relaxed));
 		t.recvCount = m_telemetry->recvCount.load(std::memory_order_relaxed);
 		t.recvErrors = m_telemetry->recvErrors.load(std::memory_order_relaxed);
@@ -384,7 +385,7 @@ namespace mdJucePlugin
 			return f.kind == MachineFacts::Kind::NoRom ? P::Missing : P::Loading;
 		if(!f.valid)
 			return P::Missing;
-		if(f.firmware != md::Firmware::MmOs132b)
+		if(!md::isLikeMmOs132b(f.firmware))
 			return P::Unsupported;
 		if(f.restorePending)
 			return P::Loading;

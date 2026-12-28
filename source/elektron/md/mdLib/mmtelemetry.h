@@ -74,6 +74,7 @@ namespace md
 			return _word != 0 && (_word >> 16) == 0x2c ? MmScreen::Other : MmScreen::Unknown;
 		}
 
+		std::atomic<int> songs{24};			// the firmware's song slots (12 in em's OS)
 		std::atomic<int> step{-1};
 		std::atomic<int> running{-1};		// 1 playing, 0 stopped or paused
 		std::atomic<uint32_t> screen{0};

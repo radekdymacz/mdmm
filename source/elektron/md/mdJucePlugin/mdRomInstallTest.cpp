@@ -90,6 +90,52 @@ namespace
 	}
 }
 
+// em's Monomachine firmware (GEARMULATOR_MM_EM_PATCH, the published .zip, read in place): refused without the user's own
+// OS 1.32B, and made from it when GEARMULATOR_MM_FIRMWARE_BIN is that image.
+namespace
+{
+	void firmwarePatchFile(const juce::File& _dir)
+	{
+		using md::MachineModel;
+		_dir.createDirectory();
+		const auto roms = _dir.getChildFile("roms");
+		const auto unknown = zipWith(_dir, "unknown.zip", "recipe.json", juce::MemoryBlock("{}", 2));
+		auto r = mdJucePlugin::installRom(unknown, MachineModel::Monomachine, roms);
+		check(!r.ok && has(r.text, "does not know this firmware patch") && has(r.text, "26910"), "an unknown patch is refused, with the ones it knows", r.text);
+		const char* path = std::getenv("GEARMULATOR_MM_EM_PATCH");
+		if(!path || !juce::File(path).existsAsFile())
+		{
+			std::printf("  skip GEARMULATOR_MM_EM_PATCH not set: em's firmware patch is not checked\n");
+			return;
+		}
+		const juce::File patch(path);
+		r = mdJucePlugin::installRom(patch, MachineModel::Machinedrum, roms);
+		check(!r.ok && has(r.text, "for the Monomachine"), "the Machinedrum editor refuses it", r.text);
+		r = mdJucePlugin::installRom(patch, MachineModel::Monomachine, roms);
+		check(!r.ok && has(r.text, "OS 1.32B") && mdJucePlugin::romsInFolder(MachineModel::Monomachine, roms).empty(), "without OS 1.32B it says to load that first", r.text);
+
+		const char* rom = std::getenv("GEARMULATOR_MM_FIRMWARE_BIN");
+		juce::MemoryBlock official;
+		if(!rom || !juce::File(rom).loadFileAsData(official) || official.getSize() != md::g_romSize
+			|| md::identifyFirmware({static_cast<const uint8_t*>(official.getData()), static_cast<const uint8_t*>(official.getData()) + official.getSize()}) != md::Firmware::MmOs132b)
+		{
+			std::printf("  skip GEARMULATOR_MM_FIRMWARE_BIN is not OS 1.32B: the accepted patch is not checked\n");
+			return;
+		}
+		r = mdJucePlugin::installRom(juce::File(rom), MachineModel::Monomachine, roms);
+		check(r.ok, "OS 1.32B is installed", r.text);
+		const auto first = r.installed;
+		r = mdJucePlugin::installRom(patch, MachineModel::Monomachine, roms);
+		check(r.ok && r.installed != first && has(r.installed.getFileName().toStdString(), "em 26910"), "em's OS joins it as a second image", r.text);
+		const auto made = r.installed;
+		juce::MemoryBlock kept;
+		first.loadFileAsData(kept);
+		check(kept == official, "the user's own image is unchanged");
+		r = mdJucePlugin::installRom(patch, MachineModel::Monomachine, roms);
+		check(r.ok && r.installed == made && mdJucePlugin::romsInFolder(MachineModel::Monomachine, roms).size() == 2, "installing it again adds nothing", r.text);
+	}
+}
+
 int main()
 {
 	using md::MachineModel;
@@ -129,6 +175,7 @@ int main()
 	check(!roms.exists() || roms.getNumberOfChildFiles(juce::File::findFiles) == 0, "nothing was copied for a refused file");
 
 	osUpdateFile(dir.getChildFile("update"), syx);
+	firmwarePatchFile(dir.getChildFile("patch"));
 
 	// the real images, when the user's own are given
 	for(const auto& [var, model, other] : {std::tuple{"GEARMULATOR_MD_FIRMWARE_BIN", MachineModel::Machinedrum, MachineModel::Monomachine},

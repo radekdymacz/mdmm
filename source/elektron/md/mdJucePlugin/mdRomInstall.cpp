@@ -2,6 +2,7 @@
 
 #include "mdLib/mdosupdate.h"
 #include "mdLib/mdromcheck.h"
+#include "mdOsPatch/osPatch.h"
 
 namespace mdJucePlugin
 {
@@ -117,6 +118,57 @@ namespace mdJucePlugin
 			}
 			return found;
 		}
+
+		// The recipe in a .zip an OS is published in as a patch (osPatch.h); nothing if the file holds none
+		std::optional<std::string> readRecipe(const juce::File& _file)
+		{
+			if(!_file.hasFileExtension("zip"))
+				return std::nullopt;
+			juce::ZipFile zip(_file);
+			const auto entries = entriesOf(zip, "recipe.json");
+			if(entries.size() != 1 || entries.front()->uncompressedSize > g_maxFile || !entriesOf(zip, ".bin").empty())
+				return std::nullopt;
+			const std::unique_ptr<juce::InputStream> in(zip.createStreamForEntry(*entries.front()));
+			juce::MemoryBlock mb;
+			if(!in || in->readIntoMemoryBlock(mb, static_cast<ssize_t>(entries.front()->uncompressedSize)) != static_cast<size_t>(entries.front()->uncompressedSize))
+				return std::nullopt;
+			return std::string(static_cast<const char*>(mb.getData()), mb.getSize());
+		}
+
+		// The image of a machine the patch was applied to, as installedUpdate
+		std::optional<std::vector<uint8_t>> installedPatch(const std::string& _recipe, const md::MachineModel _model,
+			const juce::File& _romFolder, juce::String& _name, std::string& _why)
+		{
+			const auto* const recipe = mdOsPatch::identify(_recipe);
+			if(!recipe)
+			{
+				_why = "The editor does not know this firmware patch.";
+				for(const auto& r : mdOsPatch::recipes())
+					if(r.model == _model)
+						_why += std::string(" It can install ") + r.name + ".";
+				return std::nullopt;
+			}
+			if(recipe->model != _model)
+			{
+				_why = std::string("This firmware patch is for the ") + (recipe->model == md::MachineModel::Monomachine ? "Monomachine" : "Machinedrum") + ".";
+				return std::nullopt;
+			}
+			const auto official = officialImage(_model, _romFolder);
+			if(!official)
+			{
+				_why = std::string(recipe->name) + " is made from your own " + md::firmwareName(_model) + " image. Load that image (.bin, 8 MB) first, then this file.";
+				return std::nullopt;
+			}
+			std::vector<uint8_t> image;
+			std::string error;
+			if(!mdOsPatch::apply(image, *official, _recipe, error))
+			{
+				_why = "This firmware patch can't be installed: " + error + ".";
+				return std::nullopt;
+			}
+			_name = md::firmwareName(md::identifyFirmware(image));
+			return image;
+		}
 	}
 
 	bool holdsOsUpdate(const juce::File& _file)
@@ -190,7 +242,9 @@ namespace mdJucePlugin
 		std::string why;
 		auto name = _file.getFileNameWithoutExtension();
 		const auto update = readOsUpdate(_file);
-		const auto image = update ? installedUpdate(*update, _model, _romFolder, name, why) : readRomImage(_file, why);
+		const auto recipe = update ? std::nullopt : readRecipe(_file);
+		const auto image = update ? installedUpdate(*update, _model, _romFolder, name, why)
+			: recipe ? installedPatch(*recipe, _model, _romFolder, name, why) : readRomImage(_file, why);
 		if(!image)
 			return {false, why, {}};
 		const auto check = md::checkRom(*image, _model);
