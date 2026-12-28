@@ -276,6 +276,17 @@ namespace
 			require(isReadOnlyRequest(model, request),
 				"controller query was not classified as read-only");
 		}
+		for(const uint8_t parameter : {0x08, 0x10, 0x20, 0x22})	// the rest of the editor's status poll
+			require(isReadOnlyRequest(md::MachineModel::Machinedrum,
+				statusRequest(md::MachineModel::Machinedrum, static_cast<StatusParameter>(parameter))),
+				"the editor's status poll was not classified as read-only");
+		for(const uint8_t command : {0x68, 0x6a})	// a pattern, a song
+		{
+			auto dumpRequest = kitRequest(md::MachineModel::Machinedrum, 0);
+			dumpRequest[6] = command;
+			require(isReadOnlyRequest(md::MachineModel::Machinedrum, dumpRequest),
+				"a pattern or song request was not classified as read-only");
+		}
 		require(!isReadOnlyRequest(md::MachineModel::Machinedrum, setStatus),
 			"state-changing status message was classified as read-only");
 		require(!isReadOnlyRequest(md::MachineModel::Monomachine,

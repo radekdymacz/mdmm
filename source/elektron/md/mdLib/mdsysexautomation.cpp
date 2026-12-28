@@ -163,10 +163,17 @@ namespace md::automation::sysex
 		case g_kitRequest:
 			return _message[7]
 				< (_model == MachineModel::Monomachine ? 128 : 64);
+		case 0x68:	// pattern and song requests: the editor reads them, nothing changes
+			return _model == MachineModel::Machinedrum;
+		case 0x6a:
+			return _model == MachineModel::Machinedrum && _message[7] < 32;
 		case g_statusRequest:
 			return _message[7] == static_cast<uint8_t>(StatusParameter::Global)
 					|| _message[7] == static_cast<uint8_t>(StatusParameter::Kit)
-					|| _message[7] == static_cast<uint8_t>(StatusParameter::Pattern);
+					|| _message[7] == static_cast<uint8_t>(StatusParameter::Pattern)
+					// the editor's status poll: song, sequencer mode, lock mode, track (elektronData::MdStatus)
+					|| (_model == MachineModel::Machinedrum && (_message[7] == 0x08 || _message[7] == 0x10
+						|| _message[7] == 0x20 || _message[7] == 0x22));
 		default:
 			return false;
 		}
