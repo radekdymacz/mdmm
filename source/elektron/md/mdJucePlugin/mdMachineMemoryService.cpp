@@ -1016,11 +1016,11 @@ namespace mdJucePlugin
 			return;
 		w.clearFilePending = false;
 		std::string error;
-		// X.14's file stays, empty: without one it would start from OS 1.63's slots again
-		const bool stays = m_firmware == md::Firmware::MdX14;
+		// X.14's file stays, empty, beside OS 1.63's: without it X.14 would start from OS 1.63's slots again
+		const bool stays = m_firmware == md::Firmware::MdX14 && f.getSiblingFile(machineMemory::g_fileName).existsAsFile();
 		if(!f.existsAsFile())
 		{
-			if(stays && f.getSiblingFile(machineMemory::g_fileName).existsAsFile() && !writeFile(f, machineMemory::encode(m_shape.model, {}), error))
+			if(stays && !writeFile(f, machineMemory::encode(m_shape.model, {}), error))
 				m_note = "The machine memory file could not be made: " + f.getFullPathName().toStdString();
 			return;
 		}

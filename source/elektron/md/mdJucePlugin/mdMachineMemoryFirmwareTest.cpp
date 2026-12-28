@@ -1529,6 +1529,7 @@ int main(const int _argc, char** _argv)
 	{
 		std::puts(" session 6: X.14 has no file yet: it starts from OS 1.63's, which it never writes");
 		namespace mm = mdJucePlugin::machineMemory;
+		memoryFile().deleteFile();	// the session before wrote its save as it closed
 		const auto official = g_memory.getChildFile(mm::g_fileName);
 		auto d = mm::decode(savedFile, g_model);
 		d.file.romFingerprint = md::g_mdOs163Fingerprint;
