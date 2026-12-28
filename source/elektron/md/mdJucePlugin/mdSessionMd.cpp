@@ -305,7 +305,7 @@ namespace mdJucePlugin
 	bool directPatternEdits()
 	{
 		const char* set = std::getenv("GEARMULATOR_MDMM_DIRECT_EDITS");
-		return set && std::string(set) == "1";
+		return !set || std::string(set) != "0";
 	}
 
 	std::unique_ptr<DeskSession> makeMdSession(AudioPluginAudioProcessor& _processor)
