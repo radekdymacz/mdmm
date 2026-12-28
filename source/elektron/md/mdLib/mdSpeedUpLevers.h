@@ -30,9 +30,10 @@ namespace md
 		NopGate		= 1u << 12,	// L4's NOP-loop gate also tests the instruction target before it calls
 		UcRun		= 1u << 13,	// the ColdFire runs instructions back to back while nothing else can happen
 		HostWait	= 1u << 14,	// the MM's ColdFire wait for a DSP to take a host command is skipped
+		LinkCopy	= 1u << 15,	// MD block link: tracks copied as runs of memory, not word by word
 	};
 
-	constexpr uint32_t g_allSpeedUpLevers = 0x7fffu;
+	constexpr uint32_t g_allSpeedUpLevers = 0xffffu;
 
 	constexpr uint32_t bit(const SpeedUpLever _lever) { return static_cast<uint32_t>(_lever); }
 
@@ -43,9 +44,9 @@ namespace md
 		const char* label;		// the Developer menu's
 	};
 
-	inline const std::array<SpeedUpLeverInfo, 15>& speedUpLevers()
+	inline const std::array<SpeedUpLeverInfo, 16>& speedUpLevers()
 	{
-		static const std::array<SpeedUpLeverInfo, 15> levers{{
+		static const std::array<SpeedUpLeverInfo, 16> levers{{
 			{SpeedUpLever::L1,		"L1",		"L1 UC idle skip: inputs tested once per batch"},
 			{SpeedUpLever::L11,		"L11",		"L11 ColdFire memory fast lane"},
 			{SpeedUpLever::L2b,		"L2B",		"L2b MD DSP catch-ups in one entry"},
@@ -61,6 +62,7 @@ namespace md
 			{SpeedUpLever::NopGate,		"NOP_GATE",		"L4 NOP-loop call gated on the instruction target"},
 			{SpeedUpLever::UcRun,		"UC_RUN",		"UC instructions run back to back"},
 			{SpeedUpLever::HostWait,	"HOST_WAIT",	"MM host command wait skipped"},
+			{SpeedUpLever::LinkCopy,	"LINK_COPY",	"MD block link: tracks copied as runs"},
 		}};
 		return levers;
 	}

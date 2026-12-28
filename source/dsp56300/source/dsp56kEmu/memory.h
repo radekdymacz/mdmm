@@ -100,6 +100,9 @@ namespace dsp56k
 
 		bool				dspWrite			( EMemArea& _area, TWord& _offset, TWord _value );
 		TWord				get					( EMemArea _area, TWord _offset ) const;
+		// The host memory behind _count consecutive words, or null if they are not one run: across the bridged address or
+		// the end of the area, or while something watches single accesses. A writer masks its words to 24 bits.
+		TWord*				getRun				( EMemArea _area, TWord _first, TWord _count );
 		void				getOpcode			( TWord _offset, TWord& _wordA, TWord& _wordB ) const;
 
 		bool				save				(const char* _file, EMemArea _area) const;

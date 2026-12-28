@@ -34,6 +34,33 @@ namespace md
 			const uint64_t rest = (_cycle + BlockLink::SlotCycles - _phase) % BlockLink::SlotCycles;
 			return rest ? _cycle + (BlockLink::SlotCycles - rest) : _cycle;
 		}
+
+		template<size_t Count>
+		void copyFromMemory(std::array<uint32_t, Count>& _words, dsp56k::Memory& _memory, const dsp56k::EMemArea _area,
+			const dsp56k::TWord _first, const bool _asRun)
+		{
+			if(const auto* const run = _asRun ? _memory.getRun(_area, _first, Count) : nullptr)
+			{
+				std::copy_n(run, Count, _words.begin());
+				return;
+			}
+			for(uint32_t k = 0; k < Count; ++k)
+				_words[k] = _memory.get(_area, (_first + k) & 0xffffff);
+		}
+
+		// The words come from DSP memory, so they already are 24 bit
+		template<size_t Count>
+		void copyToMemory(dsp56k::Memory& _memory, const dsp56k::EMemArea _area, const dsp56k::TWord _first,
+			const std::array<uint32_t, Count>& _words, const bool _asRun)
+		{
+			if(auto* const run = _asRun ? _memory.getRun(_area, _first, Count) : nullptr)
+			{
+				std::copy_n(_words.begin(), Count, run);
+				return;
+			}
+			for(uint32_t k = 0; k < Count; ++k)
+				_memory.set(_area, (_first + k) & 0xffffff, _words[k]);
+		}
 	}
 
 	uint64_t Hardware::blockLinkNow(const uint32_t _dspIndex)
@@ -205,8 +232,7 @@ namespace md
 		for(; link.heldFirst < link.sendCount; ++link.heldFirst)
 		{
 			const auto destination = link.windowBase + link.heldFirst * BlockLink::TrackWords;
-			for(uint32_t k = 0; k < BlockLink::TrackWords; ++k)
-				mixerMemory.set(dsp56k::MemArea_Y, (destination + k) & 0xffffff, link.held[link.heldFirst][k]);
+			copyToMemory(mixerMemory, dsp56k::MemArea_Y, destination, link.held[link.heldFirst], m_leverLinkCopy);
 		}
 	}
 
@@ -228,9 +254,7 @@ namespace md
 			if(_value & g_dmaEnable)
 			{
 				const auto source = dma.getDSR(2);
-				const auto& memory = m_dspMixer.dsp().memory();
-				for(uint32_t k = 0; k < BlockLink::ReverseWords; ++k)
-					link.reverse[k] = memory.get(dsp56k::MemArea_X, (source + k) & 0xffffff);
+				copyFromMemory(link.reverse, m_dspMixer.dsp().memory(), dsp56k::MemArea_X, source, m_leverLinkCopy);
 				link.reverseValid = true;
 				if(link.reverseArmed)
 					blockLinkDeliverReverse();
@@ -288,8 +312,7 @@ namespace md
 	{
 		auto& link = m_blockLink;
 		auto& memory = m_dspProducer.dsp().memory();
-		for(uint32_t k = 0; k < BlockLink::ReverseWords; ++k)
-			memory.set(dsp56k::MemArea_X, (link.reverseDestination + k) & 0xffffff, link.reverse[k]);
+		copyToMemory(memory, dsp56k::MemArea_X, link.reverseDestination, link.reverse, m_leverLinkCopy);
 		link.reverseValid = false;
 		link.reverseArmed = false;
 	}
@@ -324,10 +347,7 @@ namespace md
 			if(link.sendCount < BlockLink::TrackCount)
 			{
 				const auto source = dma.getDSR(0);
-				const auto& memory = m_dspProducer.dsp().memory();
-				auto& words = link.held[link.sendCount];
-				for(uint32_t k = 0; k < BlockLink::TrackWords; ++k)
-					words[k] = memory.get(dsp56k::MemArea_Y, (source + k) & 0xffffff);
+				copyFromMemory(link.held[link.sendCount], m_dspProducer.dsp().memory(), dsp56k::MemArea_Y, source, m_leverLinkCopy);
 
 				// One word per slot: it leaves on the producer's grid and arrives on the mixer's
 				const uint64_t firstSent = slotAtOrAfter(now + BlockLink::TransmitOffset, link.gridPhase[1]);

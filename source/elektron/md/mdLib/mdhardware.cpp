@@ -2062,6 +2062,7 @@ namespace md
 	{
 		m_leverL1 = speedUpLeverOn(SpeedUpLever::L1);
 		m_leverL2b = speedUpLeverOn(SpeedUpLever::L2b);
+		m_leverLinkCopy = speedUpLeverOn(SpeedUpLever::LinkCopy);
 		m_leverUcIdleProbe = speedUpLeverOn(SpeedUpLever::UcIdleProbe);
 		m_leverUcQuiet = speedUpLeverOn(SpeedUpLever::UcQuiet);
 		m_leverUcRun = speedUpLeverOn(SpeedUpLever::UcRun);

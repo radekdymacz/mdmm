@@ -563,6 +563,7 @@ namespace md
 		bool     m_leverUcIdleProbe = true;
 		bool     m_leverUcQuiet = true;
 		bool     m_leverUcRun = true;
+		bool     m_leverLinkCopy = false;
 		bool     m_leverHostWait = false;		// Monomachine only (applySpeedUps)
 		// UC_RUN: ColdFire instructions back to back until something needs the per-instruction path again.
 		bool     runUC(uint64_t _sliceStop);

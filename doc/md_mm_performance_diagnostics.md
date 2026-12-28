@@ -132,6 +132,7 @@ off they are all off whatever these say.
 | `GEARMULATOR_MDMM_NOP_GATE=0` | L4's silent-voice skip is called only when the next due leaves room (Machinedrum) |
 | `GEARMULATOR_MDMM_UC_RUN=0` | the ColdFire runs instructions back to back while no input, host-port, timer or UART event can come between them |
 | `GEARMULATOR_MDMM_HOST_WAIT=0` | the ColdFire's wait for a DSP to take a host command is accounted in one step (Monomachine only) |
+| `GEARMULATOR_MDMM_LINK_COPY=0` | the DSP block link copies a track at once instead of word by word (Machinedrum only) |
 
 One more environment variable is older than the speed-ups and unrelated to them:
 

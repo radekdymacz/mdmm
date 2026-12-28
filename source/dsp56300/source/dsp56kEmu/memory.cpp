@@ -188,6 +188,26 @@ namespace dsp56k
 		return res;
 	}
 
+	TWord* Memory::getRun( EMemArea _area, const TWord _first, const TWord _count )
+	{
+#if MEMORY_HEAT_MAP || defined(_DEBUG)
+		return nullptr;
+#else
+#if DSP56300_DEBUGGER
+		if(m_dsp->getDebugger())
+			return nullptr;
+#endif
+		if(!_count || _count > 0x1000000 || _first > 0x1000000 - _count)
+			return nullptr;
+		auto areaLast = _area;
+		memTranslateAddress(_area, _first);
+		memTranslateAddress(areaLast, _first + _count - 1);
+		if(_area != areaLast || _first + _count > size(_area))
+			return nullptr;
+		return m_mem[_area] + _first;
+#endif
+	}
+
 	void Memory::getOpcode(TWord _offset, TWord& _wordA, TWord& _wordB) const
 	{
 #if MEMORY_HEAT_MAP
