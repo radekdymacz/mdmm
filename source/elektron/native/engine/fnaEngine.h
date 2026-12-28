@@ -1290,6 +1290,7 @@ namespace fna
         bool setMmLfo(size_t track, size_t lfo, const std::array<double,8>& values);
         // The multi envelope ATK DEC SUS REL (knobs 0..127).
         bool setMmMulti(size_t track, const std::array<double,4>& knobs);
+        void setMmDproWave(uint32_t wave, const int32_t* words) { m_mmTables.setDproWave(wave, words); }   // a wave of the player's own (MmSharedTables::setDproWave)
         bool setMmJoystick(size_t track, const std::array<uint8_t, 4>& position);   // right, left, up, down: the first sources of the ASSIGN slots
         bool setMmPortMode(size_t track, int mode);   // PORTAMENTO 0 ALWAYS, 1 ONLY LEGATO
         // The routing of a Monomachine track (docs/MACHINES.md (Monomachine FX machines and the bus model (review record))): the output buses it adds to (bit 0 AB, 1 CD, 2 EF) and, for an FX machine, its input

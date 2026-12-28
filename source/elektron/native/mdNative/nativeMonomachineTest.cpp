@@ -8,6 +8,7 @@
 #include "elektronData/mmCommands.h"
 #include "elektronData/mmDump.h"
 #include "elektronData/mmMachines.h"
+#include "elektronData/mmWave.h"
 
 #include <algorithm>
 #include <cmath>
@@ -496,6 +497,74 @@ namespace
 		check(mode() == R::Off, "RECORD leaves it");
 		key({72});
 		check(pattern().amp[0] == 1, "a note is only heard then");
+	}
+
+	// The DigiPRO's user waveforms (doc/release/0.9/mm-digipro.md)
+	void waves()
+	{
+		Rig rig;
+		rig.send(ed::encodeMmKit(rig.sine(20)));
+		rig.send(ed::mmLoadKit(20));
+		std::vector<float> cycle(1024);
+		for(size_t i = 0; i < cycle.size(); ++i)	// its third harmonic alone: no wave of the engine's own is that
+			cycle[i] = 0.25f * static_cast<float>(std::sin(2 * 3.14159265358979 * 3 * static_cast<double>(i) / 1024));
+		std::string why;
+		const auto wave = ed::mmWaveFromCycle(cycle, 5, "THRD", why);
+		check(wave.has_value(), why);
+		const auto dump = ed::encodeMmWave(*wave);
+		const auto ask = [&](Rig& _rig, const uint8_t _wave)
+		{
+			_rig.run(256);
+			_rig.out.clear();
+			_rig.send({0xf0, 0x00, 0x20, 0x3c, 0x03, 0x00, 0x5e, _wave, 0xf7});
+			_rig.run(256);
+			return _rig.out.empty() ? Bytes{} : _rig.out.front().second;
+		};
+		// WAVE (and DDRW's WAV1 and WAV2) at position 6; the level of the note and of its third harmonic
+		const auto plays = [&](Rig& _rig, const char* const _machine, const std::vector<uint8_t>& _params, const uint8_t _note)
+		{
+			for(const auto& m : ed::mmMachines())
+				if(m.name == std::string(_machine))
+					_rig.send(ed::mmAssignMachine(0, m.id, 2));
+			for(const auto p : _params)
+				_rig.send({0xb0, static_cast<uint8_t>(48 + p), 10});
+			_rig.run(2048);
+			_rig.send({0x90, _note, 127});
+			_rig.run(22016);
+			const auto all = _rig.level[0];
+			const double ratio = tone(_rig.left, _note + 19.01955, 8000, 8192) / std::max(1e-9, tone(_rig.left, _note, 8000, 8192));
+			_rig.send({0x80, _note, 0});
+			_rig.run(30000);
+			std::printf("  %s %d: %.1f dB, third harmonic to first %.2f\n", _machine, _note, db(all), ratio);
+			return std::make_pair(all, ratio);
+		};
+		check(ask(rig, 5).empty(), "a position without a user waveform answers nothing");
+		const auto own = plays(rig, "DPRO-DDRW", {0, 2}, 48);
+		rig.send(dump);
+		check(ask(rig, 5) == dump, "a waveform is taken and sent back as it came");
+		const auto user = plays(rig, "DPRO-DDRW", {0, 2}, 48);
+		check(own.second < 2 && user.second > 20, "DDRW plays the user's waveform");
+		check(std::abs(db(user.first) - db(own.first)) < 9, "about as loud as the engine's own");
+		check(plays(rig, "DPRO-DDRW", {0, 2}, 72).second > 20, "and its higher notes");
+		check(plays(rig, "DPRO-DENS", {3}, 48).second > 3, "DENS plays it");
+
+		std::vector<uint8_t> state;
+		rig.mm.getState(state);
+		Rig back;
+		check(back.mm.setState(state.data(), state.size()) && ask(back, 5) == dump, "a project keeps it");
+		check(plays(back, "DPRO-DDRW", {0, 2}, 48).second > 20, "and plays it");
+		Rig other;
+		check(!other.mm.hasWave(5) && plays(other, "DPRO-DDRW", {0, 2}, 48).second < 2, "another machine has its own");
+		rig.mm.eraseWave(4);
+		check(rig.mm.hasWave(5), "another position is erased");
+		rig.mm.eraseWave(5);
+		check(ask(rig, 5).empty(), "erased");
+		const auto again = plays(rig, "DPRO-DDRW", {0, 2}, 48);
+		check(again.second < 2, "the engine's own wave is back");
+		auto broken = dump;
+		broken[100] ^= 1;
+		rig.send(broken);
+		check(ask(rig, 5).empty(), "a broken dump is refused");
 	}
 
 	void song()
@@ -1031,7 +1100,7 @@ namespace
 
 int main(const int _argc, char** _argv)
 {
-	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"notes", notes}, {"recording", recording},
+	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
 		{"perform", perform}, {"arps", arps},
 		{"samples", originalSamples}};

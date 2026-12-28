@@ -452,6 +452,8 @@ namespace fna
         return m_engine.setMmPage(track, group, knobs);
     }
 
+    void Session::setMmDproWave(const uint32_t wave, const int32_t* const words) { m_engine.setMmDproWave(wave, words); }
+
     bool Session::setMmJoystick(size_t track, const std::array<uint8_t, 4>& position)
     {
         return m_engine.setMmJoystick(track, position);

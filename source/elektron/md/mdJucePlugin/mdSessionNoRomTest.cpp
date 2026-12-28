@@ -18,6 +18,7 @@
 
 #include "mdLib/mddeskdevice.h"
 
+#include "elektronData/mmWave.h"
 #include "elektronData/json.h"
 
 #include "juce_audio_utils/juce_audio_utils.h"
@@ -218,7 +219,15 @@ namespace
 
 		op(R"({"op":"record","id":723})");
 		check(until([&] { return is(telemetry->recording, 1) && is(telemetry->playing, 1); }), "RECORD: live recording plays");
-		op(R"({"op":"recTrig","id":724,"t":3})");
+		// The desk reads the machine's state on its own clock and refuses the key until it has seen the recording.
+		check(until([&]
+		{
+			op(R"({"op":"recTrig","id":724,"t":3})");
+			for(auto m = _published.rbegin(); m != _published.rend(); ++m)
+				if(const auto* id = str(*m, "type") == "result" ? m->find("id") : nullptr; id && id->isNumber() && id->asNumber() == 724)
+					return m->find("ok")->asBool();
+			return false;
+		}), "the desk takes the TRIG key");
 		check(until([&] { const auto p = pattern(65); return p && p->trigs[3]; }), "a track played is a trig in the pattern");
 		pump(300);
 		const auto kit = _processor.getPlugin().withDeviceLocked([](synthLib::Device* _d) { return static_cast<int>(dynamic_cast<mdJucePlugin::NativeDevice*>(_d)->kitSlot()); });
@@ -305,6 +314,46 @@ namespace
 		check(until([&] { return mmTelemetry->recording == 0; }) && mmTelemetry->running == 1, "off: it plays on");
 		op(R"({"op":"stop","id":721})");
 		check(until([&] { return mmTelemetry->running == 0; }), "STOP");
+
+		// the DigiPRO card: a user waveform is read, copied (over DIGIPRO MGR > RECEIVE) and erased (over its ERASE)
+		std::vector<float> cycle(1024);
+		for(size_t i = 0; i < cycle.size(); ++i)
+			cycle[i] = static_cast<float>(i) / 512.0f - 1.0f;
+		std::string why;
+		const auto wave = elektronData::encodeMmWave(*elektronData::mmWaveFromCycle(cycle, 5, "SAW", why));
+		const auto kept = [&](const uint8_t _position)
+		{
+			const auto content = desk.nativeContent();
+			const auto dump = elektronData::mmWavePlaced(wave, _position);
+			return std::search(content.begin(), content.end(), dump.begin(), dump.end()) != content.end();
+		};
+		synthLib::SMidiEvent dump(synthLib::MidiEventSource::Editor);
+		dump.sysex.assign(wave.begin(), wave.end());
+		_processor.addMidiEvent(dump);
+		check(until([&] { return kept(5); }), "a waveform's dump is taken");
+		const auto quiet = [&]	// the card has read, written and read back
+		{
+			for(int i = 0; i < 1200; ++i)
+			{
+				pump(50);
+				for(auto it = _published.rbegin(); it != _published.rend(); ++it)
+					if(str(*it, "type") == "waveList")
+					{
+						if(!it->find("running")->asBool())
+							return true;
+						break;
+					}
+			}
+			return false;
+		};
+		op(R"({"op":"waveList","id":722})");
+		check(quiet(), "the card reads the 64 positions");
+		op(R"({"op":"waveCopy","id":723,"from":5,"to":6})");
+		check(accepted(723) && until([&] { return kept(6); }), "the card copies it");
+		check(quiet(), "and is done");
+		op(R"({"op":"waveErase","id":724,"wave":5})");
+		check(accepted(724) && until([&] { return !kept(5); }) && kept(6), "and erases it");
+		check(quiet(), "the card is done");
 		desk.setNativeContent({});
 		check(until([&] { const auto* p = member({"poly"}); return p && p->isBool() && !p->asBool(); }), "a new content is read by the page");
 		pump(1500);

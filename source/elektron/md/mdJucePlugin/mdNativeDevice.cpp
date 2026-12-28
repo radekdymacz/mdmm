@@ -242,12 +242,17 @@ namespace mdJucePlugin
 			{
 				constexpr auto tracks = static_cast<uint32_t>(mdNative::Monomachine::g_tracks);
 				const auto key = _command.a;
-				if(key == BankGroup)
+				if(key == OpenRecv || key == CloseRecv || key == OpenWaves || key == EraseWave)
+				{
+					m_recv = key == OpenRecv;
+					m_wavesOpen = key == OpenWaves || key == EraseWave;
+				}
+				if(key == EraseWave)
+					m_machine.eraseWave(static_cast<int>(_command.b) - 1);
+				else if(key == BankGroup)
 					m_machine.toggleBankGroup();
 				else if(key == BankTrigs)
 					m_machine.pickPatterns(static_cast<uint8_t>(_command.b), _command.data.data(), std::min<size_t>(_command.size, _command.data.size()));
-				else if(key == OpenRecv || key == CloseRecv)
-					m_recv = key == OpenRecv;
 				else if(key == Record)
 					m_machine.pressRecord();
 				else if(key == RecordLive)
@@ -273,7 +278,7 @@ namespace mdJucePlugin
 				auto& t = *m_telemetry;
 				t.step.store(s.step, relaxed);
 				t.running.store(s.playing ? 1 : 0, relaxed);
-				t.screen.store(m_recv ? T::g_screenGlobalEdit : T::g_screenMain, relaxed);
+				t.screen.store(m_recv || m_wavesOpen ? T::g_screenGlobalEdit : T::g_screenMain, relaxed);
 				t.recvActive.store(m_recv ? 1 : 0, relaxed);
 				t.recvCount.store(s.dumps, relaxed);
 				t.recvErrors.store(s.badDumps, relaxed);
@@ -310,7 +315,7 @@ namespace mdJucePlugin
 			static constexpr size_t g_kitOffset = 5;	// md::MmTelemetry: [0] the kit number, [5..] the kit
 
 			std::shared_ptr<md::MmTelemetry> m_telemetry = std::make_shared<md::MmTelemetry>();
-			bool m_recv = false;
+			bool m_recv = false, m_wavesOpen = false;
 			uint32_t m_kitVersion = 0;
 			int m_kit = -1;
 		};

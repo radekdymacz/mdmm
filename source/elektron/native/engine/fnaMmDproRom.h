@@ -189,6 +189,13 @@ namespace fna::mm
         [[nodiscard]] int32_t y(const uint32_t a) const { return a >= base && a - base < count ? m_words[a - base] : 0; }
         [[nodiscard]] const int32_t* data() const { return m_words.data(); }   // the float voices' direct reads (base .. base + count)
         [[nodiscard]] bool original() const { return m_original; }
+        // A frame of this copy: `words` holds its levels one after the other (2,044 words, 1,024 to 4 a level).
+        static constexpr uint32_t frameWords = 2044;
+        void setFrame(const uint32_t w, const int32_t* const words)
+        {
+            if(w < frames) std::copy_n(words, frameWords, m_words.begin() + firstFrame + w * frame);
+        }
+        [[nodiscard]] const int32_t* frameData(const uint32_t w) const { return m_words.data() + firstFrame + (w < frames ? w : 0) * frame; }
     private:
         // Wave w: w < 32 an additive family from a sine to a bright saw-like series (harmonic h at h^-1 exp(-(h - 1) k), k falling with w); w >= 32 a phase-modulated
         // sine (sin(t + b sin(r t)), b rising with w, r = 1..4) whose spectrum is taken by a discrete Fourier transform. Every wave peaks at 3110 x 256 (the level of the

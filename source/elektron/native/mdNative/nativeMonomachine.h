@@ -28,7 +28,7 @@ namespace mdNative
 	// message follows what the editor's probes measured on OS 1.32B (doc/modern-ux/MM-P0-RESULT.md, PROBES-manual-gaps.md).
 	// Dumps are taken at any time: there is no SYSEX RECV screen here.
 	//
-	// Not played: the locks of LFO values that a MIDI track hears, user waveforms. An arpeggiator plays a track's held notes
+	// Not played: the locks of LFO values that a MIDI track hears. An arpeggiator plays a track's held notes
 	// but not in POLY, where every note has its voice. Recording writes the synth tracks, not the MIDI tracks.
 	//
 	// One thread at a time. Rendering allocates nothing; a SysEx dump received or answered allocates its value.
@@ -115,6 +115,10 @@ namespace mdNative
 		const elektronData::MmPattern& pattern(const uint8_t _slot) const { return m_patterns[_slot & 127]; }
 		const elektronData::MmGlobal& global() const { return m_globals[m_global]; }
 
+		// The user waveforms (0-63) come as dumps (0x5d) and are asked for with 0x5e; erased (-1: all), the engine's own plays.
+		void eraseWave(int _wave);
+		bool hasWave(size_t _wave) const { return _wave < m_waves.size() && !m_waves[_wave].empty(); }
+
 		// Everything the machine keeps, as one block (documents as their own SysEx dumps). setState changes nothing when
 		// the block is not one.
 		void getState(Bytes& _state) const;
@@ -154,6 +158,7 @@ namespace mdNative
 		void onSysex(const Bytes& _m);
 		void onCommand(const Bytes& _m);
 		void onDump(const Bytes& _m);
+		void onWave(const Bytes& _m);
 		void send(Bytes _m);
 		void sendStatus(uint8_t _param);
 
@@ -244,6 +249,8 @@ namespace mdNative
 		std::vector<Pattern> m_patterns;
 		std::vector<Song> m_songs;
 		std::vector<Global> m_globals;
+
+		std::array<Bytes, 64> m_waves;	// the user waveforms' dumps; empty: none
 
 		Kit m_kit;				// the working kit
 		Song m_song;			// the working song

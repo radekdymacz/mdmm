@@ -64,6 +64,7 @@ namespace fna
             m_context.sid = {&m_pitch->incrementTable(), m_sidWave.get(), m_sidFilter.get()};
             const mm::DproSet& dpro = *m_romSet->dpro;   // the DPRO tables ride on the same switch as the chain's (MmRomSet)
             m_context.dpro = {&m_pitch->incrementTable(), &dpro.audio, &dpro.filter, &dpro.waves, &dpro.kernel, &dpro.rows, &dpro.recip, m_swave.get()};
+            if(m_waves) m_context.dpro.waves = m_waves.get();
             m_ready = true;
         }
         [[nodiscard]] bool ready() const { return m_ready; }
@@ -74,6 +75,15 @@ namespace fna
         // A source change after prepare: rebuild every table from the new source (control thread).
         void setSource(const TableSource source) { if(m_ready) { m_ready = false; prepare(source); } }
         [[nodiscard]] const mm::FmTableSet& fm() const { return m_fm; }
+        // A wave of the player's own in DPRO-DDRW's and DPRO-DENS's memory (DproWaveMemory::frameWords words; null: the set's own wave again). The first
+        // one makes this object's own copy of the memory (it allocates); never while a voice renders.
+        void setDproWave(const uint32_t wave, const int32_t* const words)
+        {
+            if(!m_ready || wave >= mm::DproWaveMemory::frames || (words == nullptr && !m_waves)) return;
+            if(!m_waves) m_waves = std::make_unique<mm::DproWaveMemory>(m_romSet->dpro->waves);
+            m_waves->setFrame(wave, words != nullptr ? words : m_romSet->dpro->waves.frameData(wave));
+            m_context.dpro.waves = m_waves.get();
+        }
         MmSharedTables() = default;
         // The context points into this object: a copy builds its own tables (the engine is copied or assigned off the audio thread).
         MmSharedTables(const MmSharedTables& other) { if(other.m_ready) prepare(other.m_source); }
@@ -89,6 +99,7 @@ namespace fna
         mm::GndNois::Taps m_noiseTaps{};
         mm::FmTableSet m_fm;
         std::unique_ptr<mm::PitchStage> m_pitch;
+        std::unique_ptr<mm::DproWaveMemory> m_waves;   // setDproWave
         std::unique_ptr<mm::SwaveRom> m_swave;
         std::unique_ptr<mm::Vo6Rom> m_vo6;
         std::unique_ptr<mm::SidWaveTable> m_sidWave;

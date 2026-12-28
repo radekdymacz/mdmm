@@ -18,6 +18,8 @@ that decision; they are generated and left as they were. The terms here are the 
 
 Changed against the engine's repository: every file in `engine/romTables/` is an empty slot (below), `fnaRomTablesGate.h`
 fixes the build without them, and `engine/fnaPlaitsWaveStub.cpp` is a silent stand-in for a wavetable that is not used.
+`fnaMmDproRom.h`, `fnaMmMachine.h`, `fnaEngine.h` and `fnaSession.{h,cpp}` also take waveforms the user loads
+(`setMmDproWave`); those come from the user's own files and live in the project, none are in this folder.
 
 ## The original samples: a folder of their own
 

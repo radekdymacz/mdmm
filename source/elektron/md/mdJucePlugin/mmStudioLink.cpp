@@ -119,8 +119,10 @@ namespace mdJucePlugin
 	{
 		editFlow::sysexOut(_message);
 		// B-195: a waveform request (0x5E): the controller's status polls wait while its dump may come back (a whole
-		// dump's time on a cable, 2.3 s of machine time; wall time here, so twice that for an emulator behind)
-		if(_message.size() > 7 && _message[0] == 0xf0 && _message[6] == elektronData::g_mmWaveRequest)
+		// dump's time on a cable, 2.3 s of machine time; wall time here, so twice that for an emulator behind). Our own
+		// engine answers at once: held, the parameters would reach it up to six seconds late.
+		if(_message.size() > 7 && _message[0] == 0xf0 && _message[6] == elektronData::g_mmWaveRequest
+			&& m_processor.machineFacts().kind != MachineFacts::Kind::Native)
 			m_controller.holdStatusPolls(6000);
 		synthLib::SMidiEvent event(synthLib::MidiEventSource::Editor);
 		event.sysex.assign(_message.begin(), _message.end());
@@ -181,6 +183,14 @@ namespace mdJucePlugin
 		using N = NativeDevice;
 		if(mmDesk::RecvSession::isEnterMacro(_keys))
 			return m_processor.sendDeskCommands({N::keyCommand(N::OpenRecv)});
+		if(mmDesk::WaveRecv::isReceiveMacro(_keys))
+			return m_processor.sendDeskCommands({N::keyCommand(N::OpenWaves)});
+		if(const auto wave = mmDesk::WaveRecv::eraseMacroWave(_keys))
+		{
+			auto c = N::keyCommand(N::EraseWave);
+			c.b = static_cast<uint32_t>(*wave + 1);
+			return m_processor.sendDeskCommands({c});
+		}
 		if(std::find(_keys.begin(), _keys.end(), K::Transpose) != _keys.end())
 			return true;
 		constexpr std::array<std::pair<K, uint32_t>, 11> plain{{{K::Play, N::Play}, {K::Stop, N::Stop}, {K::BankGroup, N::BankGroup}, {K::Record, N::Record},

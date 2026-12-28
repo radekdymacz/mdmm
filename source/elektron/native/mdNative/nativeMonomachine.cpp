@@ -1,11 +1,13 @@
 #include "nativeMonomachine.h"
 
 #include "elektronData/factoryGlobals.h"
+#include "elektronData/mmWave.h"
 #include "elektronData/mmCommands.h"
 #include "elektronData/mmDump.h"
 #include "elektronData/mmMachines.h"
 #include "mdLib/mdautomation.h"
 
+#include "fnaMmDproRom.h"
 #include "fnaSession.h"
 
 #include <algorithm>
@@ -24,6 +26,7 @@ namespace mdNative
 		constexpr size_t g_block = 64;
 		constexpr size_t g_engineTracks = 16;	// the engine's smallest; the others stay empty and rest
 		constexpr size_t g_pages = 7, g_lfoPage = 4;
+		constexpr uint8_t g_waveDump = 0x5d, g_waveRequest = 0x5e;
 		constexpr uint8_t g_levelPage = 7, g_mutePage = 8;
 		constexpr uint8_t g_nrpnMidi = 0x38, g_nrpnMultiEnv = 0x40;	// 8 MIDI page values, 6 of the multi envelope
 		constexpr std::array<uint8_t, 4> g_stateId{'N', 'M', 'M', '1'};
@@ -157,6 +160,7 @@ namespace mdNative
 		m_tempo = 120 * 24;
 		m_chain = {};
 		m_recording = Recording::Off;
+		eraseWave(-1);
 		applyTune();
 		loadKit(m_patterns[0].kit);
 		writePattern(m_patterns[0], {}, false);
@@ -502,8 +506,44 @@ namespace mdNative
 		switch(_m[6])
 		{
 		case ed::g_mmGlobalDump: case ed::g_mmKitDump: case ed::g_mmPatternDump: case ed::g_mmSongDump: onDump(_m); break;
+		case g_waveDump: onWave(_m); break;
 		default: onCommand(_m); break;
 		}
+	}
+
+	// A user waveform: DPRO-DDRW and DPRO-DENS play it at its position. As loud as this engine's own waves whatever its peak is:
+	// a dump may be at full scale, and the engine's memory is not.
+	void Monomachine::onWave(const Bytes& _m)
+	{
+		const auto wave = ed::decodeMmWave(_m);
+		if(!wave || wave->position >= m_waves.size())
+			return;
+		std::array<int32_t, ed::g_mmWaveDataSize / 3> words{};
+		static_assert(words.size() == fna::mm::DproWaveMemory::frameWords);
+		int32_t peak = 1;
+		for(size_t i = 0; i < words.size(); ++i)
+		{
+			const auto* const d = wave->data.data() + i * 3;
+			words[i] = ((d[0] << 16 | d[1] << 8 | d[2]) ^ 0x800000) - 0x800000;
+			if(i < ed::g_mmWavePoints)
+				peak = std::max(peak, std::abs(words[i]));
+		}
+		// the low byte is a second sample that the oscillators blend in: none
+		constexpr double full = 3110.0;
+		for(auto& w : words)
+			w = static_cast<int32_t>(std::lround(std::clamp(w * full / peak, -32768.0, 32767.0))) * 256;
+		m_session->setMmDproWave(wave->position, words.data());
+		m_waves[wave->position] = _m;
+	}
+
+	void Monomachine::eraseWave(const int _wave)
+	{
+		for(size_t i = 0; i < m_waves.size(); ++i)
+			if((_wave < 0 || static_cast<size_t>(_wave) == i) && !m_waves[i].empty())
+			{
+				m_waves[i].clear();
+				m_session->setMmDproWave(static_cast<uint32_t>(i), nullptr);
+			}
 	}
 
 	void Monomachine::sendStatus(const uint8_t _param)
@@ -547,6 +587,10 @@ namespace mdNative
 		case 0x6a:
 			if(a < Song::g_slots)
 				send(ed::encodeMmSong(m_songs[a]));
+			break;
+		case g_waveRequest:
+			if(hasWave(a))
+				send(m_waves[a]);	// the engine's own waves are not sent, as the machine's are not
 			break;
 		case 0x70:
 			sendStatus(a);
@@ -1714,6 +1758,9 @@ namespace mdNative
 		for(const auto& p : m_patterns)
 			if(p != blankMonoPattern(p.position))
 				chunk(_state, 'D', ed::encodeMmPattern(p));
+		for(const auto& w : m_waves)
+			if(!w.empty())
+				chunk(_state, 'W', w);
 		chunk(_state, 'K', ed::encodeMmKit(m_kit));
 		chunk(_state, 'G', ed::encodeMmSong(m_song));
 		chunk(_state, 'S', {m_global, m_pattern, m_kitSlot, m_songSlot, static_cast<uint8_t>(m_songMode ? 1 : 0), m_track, static_cast<uint8_t>(m_mutes & 0xff),
@@ -1753,6 +1800,7 @@ namespace mdNative
 			m_songs[i] = emptySong(i);
 		m_song = m_songs[0];
 		m_chain = {};
+		eraseWave(-1);
 		std::optional<Kit> working;
 		Bytes selection;
 		for(const auto& p : parts)
@@ -1769,6 +1817,7 @@ namespace mdNative
 					m_song = *s;
 				break;
 			case 'S': selection = p.data; break;
+			case 'W': onWave(p.data); break;
 			default: break;		// a later version's
 			}
 		}

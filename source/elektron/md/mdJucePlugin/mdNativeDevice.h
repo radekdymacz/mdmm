@@ -50,6 +50,8 @@ namespace mdJucePlugin
 			StepLeft,
 			StepRight,
 			StepClear,
+			OpenWaves,		// DIGIPRO MGR > RECEIVE, left with CloseRecv
+			EraseWave,		// b: the waveform + 1, 0 all; the screen stays on DIGIPRO MGR
 			Track1 = 0x110,
 			MidiMute1 = 0x120	// a toggle, as TRIG 9 to 14 in the MUTE window
 		};
