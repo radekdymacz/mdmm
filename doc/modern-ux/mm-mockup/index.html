@@ -5039,6 +5039,8 @@ const Modal = (() => {
 	/* first in line (this file loads before the dialogs' own handlers): Esc, Tab and the backdrop */
 	document.addEventListener("keydown", e => {
 		const d = top(); if (!d) return;
+		/* a name edited in its place takes Esc itself (data-esc="own"): it is put back, the dialog stays */
+		if (e.key === "Escape" && e.target.dataset?.esc === "own") return;
 		if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); dismiss(d); return; }
 		/* keys meant for the page behind (its shortcuts) do not reach it; ⌘ (Ctrl off a Mac: deskKeys.js Modifiers) passes,
 		   for the menu bar's own shortcuts and the map's modal: "panel" entries (⌘Z over a panel) */
