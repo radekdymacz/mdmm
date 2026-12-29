@@ -287,6 +287,11 @@ namespace deskCore
 		// Before a machine command runs: a question for the user (ask), or nothing. The core asks
 		// unless the command carries force (the user's answer); the adapter never reads force.
 		virtual Outcome askFor(const Value& _command, const Documents& _view) { (void)_command; (void)_view; return {}; }
+		// A command put something on the core's clipboard: an adapter whose machine keeps more of it than the document says
+		// remembers that part here.
+		virtual void copied(const Value& _command) { (void)_command; }
+		// An edit that changed no document: that part may still differ.
+		virtual void unchanged(const Value& _command, const Documents& _view) { (void)_command; (void)_view; }
 		virtual void onSysex(const Bytes& _message) = 0;
 		virtual void tick(double _nowMs, const Documents& _view) = 0;
 		// The page (re)attached: ask the machine what it holds now.
@@ -434,6 +439,10 @@ namespace deskCore
 		{
 			if(r.clipboard)
 				m_clipboard = *r.clipboard;
+			if(r.clipboard && r.errors.empty() && m_machine)
+				m_machine->copied(_message);
+			else if(r.changes.empty() && r.errors.empty() && m_machine)
+				m_machine->unchanged(_message, m_view);
 			if(!r.errors.empty() || r.changes.empty() || !m_machine)
 			{
 				result(_message, r.errors, r.note);

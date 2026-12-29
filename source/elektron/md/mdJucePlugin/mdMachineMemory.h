@@ -419,6 +419,17 @@ namespace mdJucePlugin::machineMemory
 		return out;
 	}
 
+	// em's OS keeps its own data where OS 1.32B has the songs 13-24, in two parts that begin with a mark. It makes them
+	// itself on a memory without the marks, a moment after its start and the marks last: that is no save.
+	constexpr Range g_emData{0x0f1b78, 0x0ffd38};
+	inline bool emDataMade(const std::vector<uint8_t>& _base, const std::vector<uint8_t>& _now)
+	{
+		if(_base.size() != md::g_patchRamStateSize || _now.size() != md::g_patchRamStateSize)
+			return false;
+		return std::memcmp(_base.data() + 0x0f1b78, _now.data() + 0x0f1b78, 4) != 0
+			|| std::memcmp(_base.data() + 0x0fdb80, _now.data() + 0x0fdb80, 4) != 0;
+	}
+
 	// The flash sectors that differ between two copies (n at n x 64 KiB), within the machine's saved sectors
 	inline std::vector<Key> changedSectors(const md::MachineModel _model, const std::vector<uint8_t>& _base, const std::vector<uint8_t>& _now)
 	{

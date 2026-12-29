@@ -1679,6 +1679,262 @@ void songsOfEm()
 	check(machine && machine->find("doc")->find("song")->find("slots")->asNumber() == 12, "the page is told how many songs there are");
 }
 
+// em's OS plays a length and a speed of each track, not the pattern's: a change of either reaches all twelve, the rest of
+// the pattern's own data stays as it was, and an edit of something else touches none of it.
+void tracksOfEm()
+{
+	std::puts("em's OS: a pattern's length and speed reach its tracks");
+	// A01's three replies as measured on 26910
+	ed::MmTracks tracks;
+	tracks.data.fill(0x7f);
+	std::fill_n(tracks.data.begin(), 12, uint8_t{0});
+	const auto parts = [](const ed::MmTracks& _t)
+	{
+		std::vector<Bytes> out;
+		for(uint8_t i = 0; i < 3; ++i)
+		{
+			const size_t at = i * 64u, count = std::min<size_t>(64, ed::MmTracks::g_size - at);
+			Bytes m{0xf0, 0x00, 0x20, 0x3c, 0x03, 0x00, 0x6f, _t.position, 0x04, i, 0x03, static_cast<uint8_t>(at & 0x7f), static_cast<uint8_t>(at >> 7),
+				static_cast<uint8_t>(count)};
+			m.insert(m.end(), _t.data.begin() + static_cast<std::ptrdiff_t>(at), _t.data.begin() + static_cast<std::ptrdiff_t>(at + count));
+			uint32_t sum = 0;
+			for(size_t b = 7; b < m.size(); ++b)
+				sum += m[b];
+			const auto length = m.size() + 5 - 10;
+			m.insert(m.end(), {static_cast<uint8_t>((sum >> 7) & 0x7f), static_cast<uint8_t>(sum & 0x7f), static_cast<uint8_t>(length >> 7),
+				static_cast<uint8_t>(length & 0x7f), 0xf7});
+			out.push_back(std::move(m));
+		}
+		return out;
+	};
+	{
+		std::fill_n(tracks.data.begin() + 140, 12, uint8_t{0x40});
+		std::fill_n(tracks.data.begin() + 152, 12, uint8_t{0});
+		tracks.data[164] = 1;
+		tracks.data[165] = tracks.data[166] = 0;
+		const auto p = parts(tracks);
+		check(Bytes(p[0].end() - 5, p[0].end()) == Bytes{0x34, 0x13, 0x00, 0x49, 0xf7} && Bytes(p[1].end() - 5, p[1].end()) == Bytes{0x40, 0x48, 0x00, 0x49, 0xf7}
+			&& Bytes(p[2].end() - 5, p[2].end()) == Bytes{0x12, 0x26, 0x00, 0x30, 0xf7}, "the replies are the machine's own");
+		ed::MmTracksReader r;
+		check(!r.take(p[0]) && !r.take(p[1]) && r.take(p[2]) == tracks, "three replies make one");
+		check(!r.take(p[0]) && !r.take(p[2]) && !r.take(p[1]), "a part missing: nothing");
+		auto bad = p[2];
+		bad[20] ^= 1;
+		check(!r.take(p[0]) && !r.take(p[1]) && !r.take(bad), "a damaged part: nothing");
+		const auto set = ed::encodeMmTracks(tracks);
+		check(set.size() == 181 && set[8] == 0x04 && set[178] == 0x01 && set[179] == 0x2b, "the message that sets them: 181 bytes, length 171");
+	}
+	{
+		auto one = ed::encodeMmTracks(tracks);
+		check(ed::decodeMmTracks(one) == tracks, "and it is read back");
+		one[30] ^= 1;
+		check(!ed::decodeMmTracks(one), "a damaged one is not");
+		auto plain = ed::MmTracks::plain(64, 0);
+		check(plain == tracks, "a pattern nobody edited has 26910's own start values");
+	}
+	std::map<uint8_t, ed::MmTracks> mem;
+	for(uint8_t i = 0; i < 128; ++i)
+	{
+		mem[i] = ed::MmTracks::plain(16, 0);
+		mem[i].position = i;
+	}
+	auto& at3 = mem[3];
+
+	FakeMachine m;
+	fillSongMachine(m);
+	double now = 0;
+	std::vector<Value> page;
+	int asked = 0, set = 0;
+	bool refuses = false;
+	mmDesk::Desk::Port port;
+	port.device.sendSysex = [&](const Bytes& _b)
+	{
+		if(_b.size() > 8 && _b[6] == 0x6e)
+		{
+			++asked;
+			for(auto& p : parts(mem[_b[8]]))
+				m.replies.push_back(std::move(p));
+		}
+		else if(_b.size() == 181 && _b[6] == 0x6f)
+		{
+			++set;
+			if(!refuses && m.screenWord == mmDesk::Screen::GlobalEdit)
+				mem[_b[7]] = *ed::decodeMmTracks(_b);
+			++m.recvTaken;
+		}
+		else
+			m.take(_b);
+	};
+	port.device.sendParam = [](uint8_t, uint8_t, uint8_t, uint8_t) {};
+	port.device.sendNrpn = [](uint8_t, uint8_t, uint8_t) {};
+	port.device.pressKeys = [&](const std::vector<mmDesk::Key>& _k)
+	{
+		m.screenWord = mmDesk::RecvSession::isEnterMacro(_k) ? mmDesk::Screen::GlobalEdit : mmDesk::Screen::Main;
+		return true;
+	};
+	port.toPage = [&](const Value& _v) { page.push_back(_v); g_published.push_back(_v); };
+	port.device.nowMs = [&] { return now; };
+	mmDesk::Desk d(port);
+	bool own = true;
+	const auto run = [&](const double _ms)
+	{
+		for(double t = 0; t < _ms; t += 10)
+		{
+			now += 10;
+			mmDesk::Telemetry tel = screen(m.screenWord);
+			tel.recvCount = m.recvTaken;
+			tel.songs = 12;
+			tel.ownTracks = own;
+			d.onTelemetry(tel);
+			d.tick();
+			auto replies = std::move(m.replies);
+			m.replies.clear();
+			for(const auto& r : replies)
+				d.onDeviceSysex(r);
+		}
+	};
+	const auto msg = [&](const std::string& _json) { d.onPageMessage(*ed::json::parse(_json)); };
+	const auto all = [&](const size_t _at, const uint8_t _v) { return std::all_of(at3.data.begin() + static_cast<std::ptrdiff_t>(_at),
+		at3.data.begin() + static_cast<std::ptrdiff_t>(_at) + 12, [&](const uint8_t _b) { return _b == _v; }); };
+	const auto told = [&]
+	{
+		size_t n = 0;
+		for(const auto& v : page)
+			n += v.find("type")->asString() == "error" && v.find("message")->asString().find("TRACK SETUP") != std::string::npos;
+		return n;
+	};
+	msg(R"({"op":"ready"})");
+	d.setProbe(mmDesk::Desk::Probe::Running);
+	run(4000);
+	check(d.pattern(3).has_value(), "the pattern is read");
+	at3.data[0] = 0x05;		// a trig condition set on the machine
+	at3.data[153] = 5;		// T2 at half speed, set there too
+	msg(R"({"op":"length","id":1,"p":3,"v":32})");
+	run(8000);
+	check(d.pattern(3) && d.pattern(3)->length == 32 && all(140, 32), "LEN 32: every track plays 32 steps");
+	check(at3.data[0] == 0x05 && at3.data[153] == 5 && set == 1, "the condition and the tracks' speeds stay, one message set it");
+	msg(R"({"op":"speed","id":2,"p":3,"v":"3/2X"})");
+	run(8000);
+	check(all(152, 4) && all(140, 32), "3/2X: every track's speed, in this OS's numbers");
+	asked = set = 0;
+	msg(R"({"op":"swing","id":3,"p":3,"v":60})");
+	run(8000);
+	check(!set, "an edit of something else sets nothing");
+
+	// what plays is what the page shows
+	const auto playing = [&]() -> const Value&
+	{
+		for(auto it = page.rbegin(); it != page.rend(); ++it)
+			if(it->find("type")->asString() == "machine")
+				return *it->find("doc")->find("pattern")->find("tracks");
+		static const Value none;
+		return none;
+	};
+	const auto pick = [&](const uint8_t _p)
+	{
+		m.pattern = _p;
+		run(7000);
+	};
+	auto& at5 = mem[5];
+	at5.setLength(32);
+	at5.setSpeed(1);
+	check(d.pattern(5) && d.pattern(5)->length != 32, "a pattern that does not play shows its dump's length");
+	pick(5);
+	check(d.pattern(5)->length == 32 && d.pattern(5)->multiplier == 1, "it plays: the length and speed its tracks play");
+	check(playing().isObject() && playing().find("lengths")->asArray()[11].asNumber() == 32 && playing().find("speeds")->asArray()[0].asString() == "2X", "and the page has them per track");
+	at5.data[140] = 48;		// TRACK SETUP on the machine
+	at5.data[153] = 6;
+	run(12000);
+	check(d.pattern(5)->length == 48 && playing().find("lengths")->asArray()[0].asNumber() == 48 && playing().find("lengths")->asArray()[1].asNumber() == 32
+		&& playing().find("speeds")->asArray()[1].asString() == "1/4X", "tracks that differ: the grid as long as the longest, each track's own beside it");
+	check(set == 0, "and showing them wrote nothing");
+	const auto mixed = at5.data;
+	msg(R"({"op":"length","id":10,"p":5,"v":16})");
+	run(8000);
+	check(at5.data[140] == 16 && at5.data[141] == 16 && at5.data[153] == 6, "LEN 16: every track, their speeds stay");
+	msg(R"({"op":"undo","id":11})");
+	run(8000);
+	check(at5.data == mixed && d.pattern(5)->length == 48, "undo: each track's own length again");
+	msg(R"({"op":"redo","id":12})");
+	run(8000);
+	check(at5.data[140] == 16 && at5.data[151] == 16, "redo: 16 again");
+	msg(R"({"op":"undo","id":13})");
+	run(8000);
+	check(at5.data == mixed, "and undo");
+
+	// the library: the copy, the clear and their undo
+	at5.data[2] = 0x0d;
+	at5.data[20] = 0x11;
+	const auto source = at5.data;
+	const auto old7 = mem[7].data;
+	msg(R"({"op":"patCopyTo","id":20,"from":5,"to":7,"force":true})");
+	msg(R"({"op":"length","id":21,"p":5,"v":8})");	// the source edited at once
+	run(12000);
+	check(mem[7].data == source && at5.data[140] == 8, "a copy has the source's lengths, speeds and conditions as they were");
+	msg(R"({"op":"undo","id":22})");
+	msg(R"({"op":"undo","id":23})");
+	run(12000);
+	check(mem[7].data == old7 && at5.data == source, "undo: both as before");
+	msg(R"({"op":"redo","id":24})");
+	run(8000);
+	check(mem[7].data == source, "redo: the copy again");
+	msg(R"({"op":"patCopy","id":25,"p":5})");
+	run(500);
+	msg(R"({"op":"patPaste","id":26,"p":9,"force":true})");
+	run(8000);
+	check(mem[9].data == source, "copy and paste too");
+	msg(R"({"op":"patClear","id":27,"p":5,"force":true})");
+	run(8000);
+	check(at5.data == ed::MmTracks::plain(d.pattern(5)->length, d.pattern(5)->multiplier).data, "a cleared pattern: one length and speed, no conditions");
+	msg(R"({"op":"patCopyTo","id":28,"from":7,"to":5,"force":true})");
+	run(8000);
+	check(at5.data == source, "a copy onto the same steps brings the conditions and lengths");
+	msg(R"({"op":"step","id":29,"p":5,"t":0,"s":2,"v":{"n":[60],"a":true,"f":true,"l":true}})");
+	run(8000);
+	msg(R"({"op":"patClear","id":30,"p":5,"force":true})");
+	run(8000);
+	check(at5.data == ed::MmTracks::plain(d.pattern(5)->length, d.pattern(5)->multiplier).data, "a pattern with notes cleared");
+	msg(R"({"op":"undo","id":31})");
+	run(8000);
+	check(at5.data == source, "undo: all of it back");
+	check(!told(), "no error on the way");
+	refuses = true;
+	set = 0;
+	check(!told(), "nothing went wrong so far");
+	msg(R"({"op":"length","id":4,"p":3,"v":16})");
+	run(30000);
+	check(told() == 1 && set <= 3, "a machine that does not take it: said once, tried at most three times");
+	refuses = false;
+
+	// an import: a pattern of OS 1.32B, and one with this OS's message before its dump
+	auto file = *d.pattern(11);
+	file.length = 24;
+	file.multiplier = 2;
+	mem[11].data[0] = 0x05;
+	mem[12].data[0] = 0;
+	auto with = ed::MmTracks::plain(40, 0);
+	with.position = 12;
+	with.data[0] = 0x09;
+	auto other = file;
+	other.position = 12;
+	auto& adapter = d.machine();
+	adapter.sendAsIs(ed::encodeMmPattern(file), true);
+	adapter.sendAsIs(ed::encodeMmTracks(with), false);
+	adapter.sendAsIs(ed::encodeMmPattern(other), true);
+	run(15000);
+	check(mem[11].data == ed::MmTracks::plain(24, 2).data, "an imported pattern of OS 1.32B plays its own length and speed, no old conditions");
+	check(mem[12].data == with.data, "one with this OS's data plays that");
+
+	pick(3);
+	own = false;
+	run(50);
+	asked = 0;
+	check(!playing().isObject(), "OS 1.32B: the page has no lengths per track");
+	msg(R"({"op":"length","id":5,"p":3,"v":48})");
+	run(8000);
+	check(!asked && d.pattern(3)->length == 48, "OS 1.32B: the pattern's dump alone");
+}
+
 // B-202 (CI run 41336239454, mm-song-row-settings step 3): the read-back of a song row's transpose + was answered with
 // the song as it was before the dump. The push waited for a read-back that was never asked again, timed out after 8 s
 // with the machine holding the edit (the toast), the page went back to the older song, and the second + then sent 1
@@ -3668,6 +3924,7 @@ int main(const int _argc, char** _argv)
 	transposeRules();
 	transposeWhilePlaying();
 	songsOfEm();
+	tracksOfEm();
 	songReadBackOlder();
 	songEditsBackToBack();
 	directPatternEdits();

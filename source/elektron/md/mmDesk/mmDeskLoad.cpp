@@ -109,6 +109,11 @@ namespace mmDesk
 			}
 			return;
 		}
+		if(cmd == ed::g_mmTracksDump)
+		{
+			onTracks(_m);
+			return;
+		}
 		if(_m.size() < 15)
 			return;
 		const auto slot = _m[9];
@@ -189,8 +194,11 @@ namespace mmDesk
 			}
 			m_lastRoundTripMs = now() - askedMs;
 		}
-		if(const auto* pattern = std::get_if<ed::MmPattern>(&*doc))
+		if(auto* pattern = std::get_if<ed::MmPattern>(&*doc))
+		{
 			m_mirror.hold(*pattern);
+			*pattern = asPlayed(*pattern);
+		}
 		if(action == deskCore::ReadBackAction::Settle)
 		{
 			settle(*doc, Source::Dump);

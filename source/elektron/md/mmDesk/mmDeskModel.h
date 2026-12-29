@@ -235,8 +235,17 @@ namespace mmDesk
 	// change the pattern and the kit that plays (deskCore/deskEdits.h trackParts).
 	constexpr int g_track = 2;
 
+	// What happens to a pattern's data beside its dump (em's OS, elektronData/mmTracks.h) with a library command
+	struct TracksIntent
+	{
+		enum class What : uint8_t { Edit, Paste, CopyFrom, Clear };
+		What what = What::Edit;
+		uint8_t from = 0;	// CopyFrom
+	};
+
 	struct MmModel
 	{
+		using Intent = TracksIntent;	// review() hands it to submit() (deskCore::IntentOf)
 		using Kind = mmDesk::Kind;
 		using Ref = mmDesk::Ref;
 		using Document = mmDesk::Document;

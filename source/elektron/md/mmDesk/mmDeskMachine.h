@@ -2,6 +2,7 @@
 
 #include "mmDeskAdapter.h"
 #include "deskCore/deskSongRow.h"
+#include "elektronData/mmTracks.h"
 #include "mmDeskModel.h"
 #include "mmRecv.h"
 #include "mmWaveRecv.h"
@@ -19,6 +20,7 @@
 #include <array>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -218,6 +220,21 @@ namespace mmDesk
 		deskCore::Outcome cmdSaveKit(const Value&, const Documents&);
 		deskCore::Outcome kitAction(int _kit, bool _save);
 		std::string noSong(int _s) const;
+		// em's OS: the length and the speed its tracks play (mmDeskTracks.cpp)
+		using Tracks = elektronData::MmTracks;
+		static TracksIntent tracksIntent(const std::string& _op, const Value& _command);
+		// true: a new speed that the pattern that plays takes at its next start
+		bool wantTracks(const elektronData::MmPattern& _before, const elektronData::MmPattern& _after, const TracksIntent& _intent);
+		bool importTracks(const Bytes& _message);	// true: the message was taken
+		void pumpTracks(const Documents& _view);
+		bool askTracks(uint8_t _slot);
+		void onTracks(const Bytes& _m);
+		void tracksRead(const Tracks& _have);
+		void tracksFailed(uint8_t _slot);
+		elektronData::MmPattern asPlayed(elektronData::MmPattern _p) const;
+		Value tracksDocument() const;
+		void copied(const Value& _command) override;
+		void unchanged(const Value& _command, const Documents& _view) override;
 		deskCore::Outcome cmdLoadSong(const Value&, const Documents&);
 		deskCore::Outcome cmdSaveSong(const Value&, const Documents&);
 		deskCore::Outcome askSaveSong(const Value&, const Documents&);
@@ -273,6 +290,55 @@ namespace mmDesk
 		// request of the song for the next one's whole read-back (8 s): the push failed with the edit on the machine.
 		static constexpr double g_songReloadRecvIdleMs = 3000;
 		double m_recvHeldMs = 0;		// the last time SYSEX RECV held the panel (or had a dump queued)
+		// The data of one pattern an edit takes over: read from slot `slot`, or known from the start. What was still on its
+		// way to that slot (base, lengths, speeds) is part of it.
+		struct TracksSource
+		{
+			uint8_t slot = 0;
+			std::optional<Tracks> data;
+		};
+		using PerTrack = std::array<uint8_t, Tracks::g_tracks>;
+		struct TracksWanted
+		{
+			std::shared_ptr<TracksSource> all;		// everything from here; then the lengths and speeds
+			std::optional<PerTrack> lengths, speeds;	// the speeds as em's OS numbers them
+			bool any() const { return all || lengths || speeds; }
+			Tracks onto(Tracks _t) const;
+		};
+		struct TracksEdit
+		{
+			TracksWanted want;
+			enum class Phase : uint8_t { Read, Send, Check } phase = Phase::Read;
+			std::optional<elektronData::MmPattern> before, after;	// the edit's undo step
+			bool recorded = false;
+			bool imported = false;
+			std::optional<Tracks> result;
+			int sends = 0;
+		};
+		// What an edit replaced, so that its undo and redo bring it back
+		struct TracksStep
+		{
+			elektronData::MmPattern before, after;
+			Tracks from, to;
+			bool all = false;
+		};
+		struct TracksState
+		{
+			std::map<uint8_t, TracksEdit> wanted;
+			std::map<uint8_t, Tracks> known;		// as last read
+			std::map<uint8_t, int> asks;			// without an answer
+			std::set<uint8_t> moved;				// known changed: the pattern's document follows
+			std::shared_ptr<TracksSource> clip;		// the copied pattern's
+			std::vector<std::pair<std::shared_ptr<TracksSource>, TracksWanted>> reads;	// a source to read, and what goes on top
+			std::vector<TracksStep> steps;
+			elektronData::MmTracksReader reader;
+			int asked = -1;							// the pattern asked for
+			double askedMs = 0;
+			int shown = -1;							// the pattern last read to show it, and when
+			double shownMs = 0;
+			void startOver();
+		} m_tracks;
+		std::shared_ptr<TracksSource> tracksOf(uint8_t _slot);
 		double m_songLoadSentMs = -1;	// the desk's own LOAD SONG (pumpSongReload), for the status line
 		// BANK (+ BANK GROUP from the half the machine is in) and the TRIG keys of _patterns (one bank).
 		bool pressBankTrigs(const std::vector<int>& _patterns);

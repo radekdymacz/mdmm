@@ -1149,6 +1149,39 @@
                 }
               ],
               "description": "LOAD PATTERN sent while playing: becomes current at the pattern end."
+            },
+            "tracks": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "required": ["lengths", "speeds"],
+                  "properties": {
+                    "lengths": {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 127
+                      }
+                    },
+                    "speeds": {
+                      "type": "array",
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "items": {
+                        "enum": ["1X", "2X", "3/4X", "3/2X", "1/2X", "1/4X", "1/8X", "?"]
+                      }
+                    }
+                  }
+                }
+              ],
+              "description": "em's OS: the length (steps) and speed T1-T6 and M1-M6 of the current pattern play; null on OS 1.32B, before they are read, and while an edit of them is on its way. The pattern's document has the longest length, and the speed when all tracks share one that OS 1.32B has."
             }
           }
         },

@@ -88,6 +88,7 @@ namespace mmDesk
 		int songRow = -1;			// 0.3.5: the song row that plays (RAM 0x2bdba1, SONG mode); -1 = unknown
 		int songSteps = -1;			// 0.6 (MM-271): the song's played steps since PLAY (RAM 0x2bdf3c); -1 = unknown
 		int songs = 24;				// the firmware's song slots: 12 in em's OS, which keeps other data in the rest
+		bool ownTracks = false;		// em's OS: each track plays a length and a speed of its own (elektronData/mmTracks.h)
 		bool chainKnown = false;	// MM-P8: the chain is readable (RAM 0x2bc2c4)
 		Chain chain;
 		double machineMs = -1;	// elapsed emulator time; -1 when unavailable (wire engines and simple fakes)

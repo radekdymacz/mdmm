@@ -67,7 +67,7 @@ function page(elements = {}) {	/* elements: what a test puts behind a selector; 
 		+ "\n;__start();\nreturn { S: () => S, Overlay, MmView, MmConvert, docStore, storeDoc, MM_SEAM, Dlg, Banner, mockup: { " +
 			"mutApply, genLive, genEnd, setMachine, songAction, secAction, setSel, clearSel, selCut, selDuplicate, selTrigs, selMark, selMove, selGrow, stepMenuItems, Keys, HOST, " +
 			"rollAdd, rollLen, rollRemove, editSpan, setRollLen, selMoveTo, selClear, pitchSel, rollDelNote, noteSpans, vis, " +
-			"ccRows, mapsOf, srcById, rowIdOf, learnedText, overrideLine, applyMaps, tgtLabel, learnBind, trk, LIB, kitCopy, patCopy, startRename, drawLib, clip: () => LCLIP } };";
+			"ccRows, mapsOf, srcById, rowIdOf, learnedText, overrideLine, applyMaps, tgtLabel, learnBind, trk, LIB, kitCopy, patCopy, startRename, drawLib, paceOf, paceTip, clip: () => LCLIP } };";
 	const out = new Function("scope", "with (scope) {\n" + src + "\n}")(scope);
 	const run = () => { for (let n = 0; timers.length && n < 10000; n++) timers.shift()(); };
 	run();
@@ -109,6 +109,19 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 	const p = page(), sorted = a => [...a].sort().join();
 	check(sorted(Object.keys(p.host)) === sorted(p.MM_SEAM.host), "window.MMHost implements exactly the seam's host calls (53-seam.js)");
 	check(sorted(Object.keys(p.win.MMView)) === sorted(p.MM_SEAM.view), "window.MMView gives exactly the seam's view members (53-seam.js)");
+}
+
+/* ---- em's OS: LEN and SPD say what the tracks play, MIX where they differ; an edit sets all of them ---- */
+{
+	const p = loaded(), S = p.S(), { paceOf, paceTip } = p.mockup;
+	check(paceOf("lengths", S.len) === S.len && paceOf("speeds", S.mult) === S.mult && !paceTip("lengths"), "OS 1.32B: the pattern's own");
+	const play = (lengths, speeds) => p.recv([{ type: "machine", doc: machine({ pattern: Object.assign({}, fixture.machine.pattern, { tracks: { lengths, speeds } }) }) }]);
+	play(Array(12).fill(32), Array(12).fill("1/2X"));
+	check(paceOf("lengths", S.len) === 32 && paceOf("speeds", S.mult) === "1/2X" && !paceTip("speeds"), "all tracks alike: that length and speed, also one OS 1.32B has not");
+	play([48, ...Array(11).fill(32)], Array(12).fill("2X"));
+	check(paceOf("lengths", S.len) === "MIX" && /T1 48, T2 32.*M6 32/.test(paceTip("lengths")) && paceOf("speeds", S.mult) === "2X", "lengths that differ: MIX, and each track's in the tip");
+	p.host.intent("length", { v: 24 }); p.run();
+	check(S.len === 24 && paceOf("lengths", S.len) === 24, "a new length shows at once, for all of them");
 }
 
 /* ---- derive: what the adapter before phase 1 showed ---- */

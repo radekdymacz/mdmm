@@ -102,6 +102,8 @@ const MmView = (() => {
 			v.focus = m.focus ?? null;	/* 0.6 wave 9: the synth track in focus, the one POLY plays */
 			v.mutes = mutesOf(m);
 			v.plays = { chain: m.desk?.chain ?? null, songMode: m.song?.songMode === true, song: m.song?.current ?? 0 };
+			/* em's OS: the lengths and speeds T1-T6, M1-M6 play; null elsewhere, and while an edit of them is on its way */
+			v.perTrack = m.pattern?.tracks ?? null;
 			v.songs = songsOf(docs, song, slotIn(m, "song"), m.song?.reloadNeeded === true, m.song?.slots ?? 24);
 		}
 		const global = glob != null ? docs.globals[glob] || null : null;
@@ -277,8 +279,8 @@ const MmView = (() => {
 			}
 			return out.concat(rowLens(v, len * 2));
 		},
-		length: (v, c) => [[["len"], c.v], ...rowLens(v, c.v)],
-		speed: (v, c) => [[["mult"], c.v]],
+		length: (v, c) => [[["len"], c.v], ...rowLens(v, c.v), ...onePace(v)],
+		speed: (v, c) => [[["mult"], c.v], ...onePace(v)],
 		swing: (v, c) => [[["swingAmt"], c.v]],
 		transpose: (v, c) => c.t == null ? [[["patTrn"], c.v + 64]] : [
 			...(c.v != null ? [[[...trackPath(c.t), "tr", "TRACK"], c.v + 64]] : []),
@@ -415,6 +417,8 @@ const MmView = (() => {
 		return f(rows) === false ? [] : [[["mmap"], rows]];
 	}
 	const lenOf = v => q => q === v.pat ? v.len : v.patLens?.[q] ?? 16;
+	/* a new length or speed is every track's: no track differs until the machine says so again */
+	const onePace = v => v.perTrack ? [[["perTrack"], null]] : [];
 	/* the pattern that plays gets another length: a song row of it shows its own length unless it is the whole pattern */
 	function rowLens(v, len) {
 		if (!v.song || !v.song.some(r => !r.type && r.pat === v.pat)) return [];

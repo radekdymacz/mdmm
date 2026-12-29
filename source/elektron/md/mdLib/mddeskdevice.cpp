@@ -348,7 +348,9 @@ namespace md
 			{
 				auto& uc = hardware.getUC();
 				const bool copyKit = hardware.speedUpLeverOn(SpeedUpLever::KitCopy);
-				m_mmTelemetry->songs.store(hardware.firmware() == Firmware::MmEm26910 ? static_cast<int>(g_mmEmSongs) : 24, std::memory_order_relaxed);
+				const bool em = hardware.firmware() == Firmware::MmEm26910;
+				m_mmTelemetry->songs.store(em ? static_cast<int>(g_mmEmSongs) : 24, std::memory_order_relaxed);
+				m_mmTelemetry->ownTracks.store(em, std::memory_order_relaxed);
 				m_mmTelemetry->publish([&uc](const uint32_t _a) { return uc.read8(_a); },
 					[&uc, copyKit](uint8_t* _out, const size_t _size)
 					{

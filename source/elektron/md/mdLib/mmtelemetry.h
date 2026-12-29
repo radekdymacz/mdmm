@@ -75,6 +75,7 @@ namespace md
 		}
 
 		std::atomic<int> songs{24};			// the firmware's song slots (12 in em's OS)
+		std::atomic<bool> ownTracks{false};		// em's OS: a length and a speed per track
 		std::atomic<int> step{-1};
 		std::atomic<int> running{-1};		// 1 playing, 0 stopped or paused
 		std::atomic<uint32_t> screen{0};

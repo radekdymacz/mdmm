@@ -178,6 +178,13 @@ function(mdmm_add_lib_tests _dir)
 	# like the sections below; skips (77) without it. Never a bare ${GEARMULATOR_MM_ROM} (unset in temp/dev = a silent skip).
 	add_test(NAME mmDeskFirmwareTest COMMAND mmDeskFirmwareTest --env)
 	set_tests_properties(mmDeskFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1800)
+	# em's Monomachine firmware: the lengths and speeds its tracks play (GEARMULATOR_MM_EM_FIRMWARE_BIN, the installed image)
+	add_executable(mmTracksFirmwareTest ${_dir}/mmTracksFirmwareTest.cpp ${_dir}/mdFirmwareSession.h)
+	target_link_libraries(mmTracksFirmwareTest PRIVATE mdLib mmDesk deskWire)
+	target_compile_definitions(mmTracksFirmwareTest PRIVATE MMDESK_SCHEMA="${_dir}/../../../../doc/modern-ux/mm-data-contract.schema.json")
+	set_property(TARGET mmTracksFirmwareTest PROPERTY FOLDER "Elektron/test")
+	add_test(NAME mmTracksFirmwareTest COMMAND mmTracksFirmwareTest)
+	set_tests_properties(mmTracksFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1800)
 	add_test(NAME mmEmptyResetFirmwareTest COMMAND mmDeskFirmwareTest --env emptyreset)
 	set_tests_properties(mmEmptyResetFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1800)
 	# 0.9.1 (doc/release/0.9.1/mm-factory-reset.md, MM-318): the factory data from a second machine, the Factory reset,

@@ -40,6 +40,7 @@ target_sources(elektronData PRIVATE
 	mmMachines.cpp mmMachines.h
 	mmPattern.cpp mmPattern.h
 	mmSong.cpp mmSong.h
+	mmTracks.cpp mmTracks.h
 	mmValidate.cpp mmValidate.h
 	mmWave.cpp mmWave.h
 	patternEdits.cpp patternEdits.h

@@ -18,6 +18,7 @@ target_sources(mmDesk PRIVATE
 	mmDeskMachine.cpp mmDeskMachine.h mmDeskMachineParts.h
 	mmDeskNotes.cpp
 	mmDeskRecord.cpp
+	mmDeskTracks.cpp
 	mmDeskTransport.cpp mmDeskTransport.h
 	mmDeskWatch.h
 	mmDeskModel.cpp mmDeskModel.h

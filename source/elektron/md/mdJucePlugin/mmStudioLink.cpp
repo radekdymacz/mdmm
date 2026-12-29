@@ -334,6 +334,7 @@ namespace mdJucePlugin
 		t.patternEdits = t.valid && m_ramBridge && m_ramBridge->isAvailable();
 		t.running = running == 1;
 		t.songs = m_telemetry->songs.load(std::memory_order_relaxed);
+		t.ownTracks = m_telemetry->ownTracks.load(std::memory_order_relaxed);
 		t.screen = md::MmTelemetry::screenOf(m_telemetry->screen.load(std::memory_order_relaxed));
 		t.recvCount = m_telemetry->recvCount.load(std::memory_order_relaxed);
 		t.recvErrors = m_telemetry->recvErrors.load(std::memory_order_relaxed);

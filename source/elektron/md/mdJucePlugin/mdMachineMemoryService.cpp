@@ -535,6 +535,11 @@ namespace mdJucePlugin
 				keys.insert(k);
 		if(keys.empty())
 			return WriteResult::Done;
+		// em's data is whole or not at all: its slots hold every pattern's, under one mark
+		const auto emSlot = [](const machineMemory::Key& _k) { return _k.kind == machineMemory::Kind::Song && _k.index >= md::g_mmEmSongs; };
+		if(m_firmware == md::Firmware::MmEm26910 && std::any_of(keys.begin(), keys.end(), emSlot))
+			for(uint32_t i = md::g_mmEmSongs; i < 24; ++i)
+				keys.insert({machineMemory::Kind::Song, i});
 		// MD sample sectors: copied twice now (or once in one hold), only sectors the same in both are taken
 		const bool sampleSectors = m_shape.sampleFlash && std::any_of(keys.begin(), keys.end(), [](const machineMemory::Key& _k) { return _k.kind == machineMemory::Kind::Sector; });
 		std::vector<uint8_t> flashAgain;
@@ -1065,6 +1070,12 @@ namespace mdJucePlugin
 			std::swap(w.patch, w.scratch);
 			std::swap(w.userFlash, w.scratchUserFlash);
 			w.prevValid = true;
+		}
+		if(m_firmware == md::Firmware::MmEm26910 && w.watch.based() && machineMemory::emDataMade(w.base, w.patch))
+		{
+			std::copy(w.patch.begin() + machineMemory::g_emData.begin, w.patch.begin() + machineMemory::g_emData.end,
+				w.base.begin() + machineMemory::g_emData.begin);
+			w.watch.base(machineMemory::signature(m_shape.model, w.base, w.baseUserFlash.data(), w.baseUserFlash.size()));
 		}
 		if(w.clearFilePending)
 			clearFile();

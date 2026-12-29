@@ -146,6 +146,7 @@ namespace mmDesk
 		m_loads = {};
 		m_backgroundQueued = false;
 		m_recv = {};
+		m_tracks.startOver();
 		m_manual.clear();
 		if(!m_waveRecv.quiet() || !m_manualWaves.empty())
 			++m_wavesGaveUp;
@@ -224,6 +225,8 @@ namespace mmDesk
 			return "This engine cannot send SysEx to the machine.";
 		if(_message.size() > 9 && _message[0] == 0xf0 && _message[6] == 0x67)
 			m_mirror.forget(_message[9]);
+		if(importTracks(_message))
+			return {};
 		if(_dump)
 			afterDumps(_message);
 		else
@@ -243,7 +246,7 @@ namespace mmDesk
 	{
 		AsIs a;
 		a.queued = m_stream.waiting() + m_recv.queued() + m_manual.size();
-		a.busy = a.queued > 0 || m_stream.sending(clock()) || m_recv.taking();
+		a.busy = a.queued > 0 || m_stream.sending(clock()) || m_recv.taking() || !m_tracks.wanted.empty();
 		// B-202 (full CI run 41613472074: readsHeld "wave dump coming ... for 16357 ms"): each waveform request holds the desk's
 		// reads for as long as its dump may take on a cable (B-195); the DigiPRO card's read of the 64 positions asked one after
 		// another, so a push's read-back waited for all of them and timed out. A waveform request waits for the desk's reads.
@@ -317,6 +320,7 @@ namespace mmDesk
 		pumpRecord(_now);
 		pumpAfterAccept(_now, _view);
 		pumpChain();
+		pumpTracks(_view);
 		pumpSongReload(_now);
 		if(!waveDumpComing(_now))
 			pumpLoads(_now);
@@ -387,6 +391,7 @@ namespace mmDesk
 		Value p = Value::object();
 		p.set("current", m_curPattern < 0 ? Value() : Value(m_curPattern));
 		p.set("queued", m_queuedPattern < 0 ? Value() : Value(m_queuedPattern));
+		p.set("tracks", tracksDocument());
 		d.set("pattern", std::move(p));
 		Value k = Value::object();
 		k.set("current", m_curKit < 0 ? Value() : Value(m_curKit));
@@ -466,7 +471,7 @@ namespace mmDesk
 		int total = 0;
 		for(const auto& k : MmModel::kinds())
 			if(k.loadable)
-				total += k.slots;
+				total += k.kind == Kind::Song ? songs() : k.slots;
 		l.set("total", total);
 		d.set("loading", std::move(l));
 		d.set("roundTripMs", m_lastRoundTripMs);

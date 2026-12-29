@@ -72,6 +72,7 @@ namespace mmDesk
 		// MM-095: the pattern that plays given another kit: the machine loads that kit at once, the edits of the kit that
 		// plays are lost (measured, gapProbesFirmwareTest w12patkit). Joined to the library's question (withAsk), never
 		// instead of it: a pattern written over the one that plays asks both.
+		const auto intent = tracksIntent(op, _command);
 		Outcome o;
 		if(kitState(_view) == deskCore::KitState::Edited)
 			for(const auto& c : _changes)
@@ -84,10 +85,10 @@ namespace mmDesk
 				}
 		const auto* row = MmModel::commands().find(op);
 		if(!row || row->group != g_library)
-			return Review(o);
+			return Review(o, intent);
 		const bool clears = op == "kitClear" || op == "patClear" || op == "songClear";
 		if(op == "kitRename" || op == "kitCopy" || op == "patCopy" || op == "songRename" || op == "songCopy" || op == "globalCopy")
-			return Review(o);	// a name, or the clipboard: nothing is lost (but the kit edits, above)
+			return Review(o, intent);	// a name, or the clipboard: nothing is lost (but the kit edits, above)
 		const bool edited = kitState(_view) == deskCore::KitState::Edited;
 		for(const auto& c : _changes)
 		{
@@ -119,7 +120,7 @@ namespace mmDesk
 				o = deskCore::withAsk(std::move(o), ask("overwriteSlot", "Write over <b>" + ed::mmPatternName(ref.slot) + "</b>? Its notes and locks are replaced.",
 					"Overwrite"));
 		}
-		return Review(o);
+		return Review(o, intent);
 	}
 
 	ChannelReach ChannelReach::of(const ed::MmGlobal* _global)
@@ -157,7 +158,7 @@ namespace mmDesk
 		return {};
 	}
 
-	Outcome MmMachine::submit(const Change& _change, const Intent&, const Documents& _view)
+	Outcome MmMachine::submit(const Change& _change, const Intent& _intent, const Documents& _view)
 	{
 		const auto ref = _change.ref();
 		if(!has(ref))
@@ -178,10 +179,13 @@ namespace mmDesk
 			if(moved && machineState())
 				m_trnWanted = static_cast<uint8_t>(m_trnWanted | transposesMoved(*before, pattern));
 			pushDump(ref, ed::encodeMmPattern(pattern));
+			const bool atNextStart = before && wantTracks(*before, pattern, _intent);
 			std::string note = keep ? "The pattern now links " + kitLabel(_view, *keep) + ", the kit that plays (the machine loaded no kit when it was picked)." : "";
 			if(moved && m_playing && !machineState())
 				note += std::string(note.empty() ? "" : " ") + "Heard from the next start: over MIDI the Monomachine plays a pattern's new transpose"
 					" when it starts again (TRANSPOSE on its panel applies it at once).";
+			if(atNextStart)
+				note += std::string(note.empty() ? "" : " ") + "A new speed is heard from the next PLAY or pattern change.";
 			return ok(note);
 		}
 		case Kind::Song:
