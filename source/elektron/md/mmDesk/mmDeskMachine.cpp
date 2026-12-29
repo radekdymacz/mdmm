@@ -391,7 +391,7 @@ namespace mmDesk
 		Value p = Value::object();
 		p.set("current", m_curPattern < 0 ? Value() : Value(m_curPattern));
 		p.set("queued", m_queuedPattern < 0 ? Value() : Value(m_queuedPattern));
-		p.set("tracks", tracksDocument());
+		p.set("tracks", tracksDocument(_view));
 		d.set("pattern", std::move(p));
 		Value k = Value::object();
 		k.set("current", m_curKit < 0 ? Value() : Value(m_curKit));

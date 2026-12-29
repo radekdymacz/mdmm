@@ -232,7 +232,7 @@ namespace mmDesk
 		void tracksRead(const Tracks& _have);
 		void tracksFailed(uint8_t _slot);
 		elektronData::MmPattern asPlayed(elektronData::MmPattern _p) const;
-		Value tracksDocument() const;
+		Value tracksDocument(const Documents& _view) const;
 		void copied(const Value& _command) override;
 		void unchanged(const Value& _command, const Documents& _view) override;
 		deskCore::Outcome cmdLoadSong(const Value&, const Documents&);
@@ -312,6 +312,7 @@ namespace mmDesk
 			std::optional<elektronData::MmPattern> before, after;	// the edit's undo step
 			bool recorded = false;
 			bool imported = false;
+			bool first = false;		// the pattern's first trig: what the machine has of its own stays
 			std::optional<Tracks> result;
 			int sends = 0;
 		};

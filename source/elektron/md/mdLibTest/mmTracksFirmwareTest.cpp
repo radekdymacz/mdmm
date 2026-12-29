@@ -396,6 +396,34 @@ namespace
 		check(_r.tracks(from) == mixed, "each track's own length again");
 		check(_r.errors() == 0, "no error on the way");
 	}
+
+	void empty(Rig& _r)
+	{
+		std::puts("a pattern without notes: its length and speed reach the tracks with the first one");
+		constexpr uint8_t p = 60;
+		const auto errors = _r.errors();
+		check(_r.msg("select", pArg(p)), "D13 picked");
+		_r.run(3000);
+		_r.msg("patClear", pArg(p, R"(,"force":true)"));
+		_r.run(6000);
+		check(_r.msg("length", pArg(p, R"(,"v":24)")) && _r.msg("speed", pArg(p, R"(,"v":"3/2X")")), "LEN 24, SPD 3/2X");
+		_r.run(6000);
+		check(_r.desk->pattern(p)->length == 24 && _r.desk->pattern(p)->multiplier == 3, "the editor shows them");
+		const std::string note = R"(,"t":0,"s":2,"v":{"n":[60],"a":true,"f":true,"l":true})";
+		check(_r.msg("step", pArg(p, note)), "a note");
+		_r.run(9000);
+		const auto t = _r.tracks(p);
+		check(all(t, ed::MmTracks::g_length, 24) && all(t, ed::MmTracks::g_speed, 4), "every track plays 24 steps at 3/2X");
+		check(_r.msg("patClear", pArg(p, R"(,"force":true)")) && _r.msg("undo"), "a clear undone at once");
+		_r.run(9000);
+		check(_r.tracks(p) == t, "nothing lost");
+		check(_r.msg("patClear", pArg(p, R"(,"force":true)")), "cleared");
+		_r.run(9000);
+		check(_r.msg("undo"), "and undone later");
+		_r.run(9000);
+		check(_r.tracks(p) == t, "nothing lost either");
+		check(_r.errors() == errors, "no error on the way");
+	}
 }
 
 int main(const int _argc, char** _argv)
@@ -423,6 +451,7 @@ int main(const int _argc, char** _argv)
 		check(r.loaded() == documents, "every pattern, kit, song and global loads");
 		pattern(r);
 		library(r);
+		empty(r);
 	}
 	catch(const std::exception& e)
 	{

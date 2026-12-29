@@ -14,6 +14,10 @@
 //   a copy brings the source's, a clear and an imported pattern of OS 1.32B get plain ones, undo and redo what was there;
 //   the pattern that plays is read, and its document says the length and speed that play (asPlayed).
 // Everything is read first, then written on SYSEX RECV, then read again.
+// When it stores this data, em's OS drops the conditions of steps without a trig, and in a pattern without any trig it
+// resets everything to 0 (a length of 0 plays 16 steps, also once there are trigs). A pattern's dump alone leaves this
+// data as it is. Such a pattern is shown and edited as its dump says, and its first trig brings that length and speed to
+// the tracks.
 namespace mmDesk
 {
 	using namespace parts;
@@ -25,6 +29,7 @@ namespace mmDesk
 		constexpr double g_againMs = 5000;	// the pattern that plays: TRACK SETUP on the machine may have changed it
 		constexpr int g_maxAsks = 6;
 		constexpr int g_maxSends = 3;
+		constexpr uint8_t g_noLength = 16;	// what a track without a length plays
 		constexpr size_t g_maxSteps = 256;	// more than an import of every pattern
 
 		// The same pattern but for its kit link, which a dump may change on its way (dumpKeepsKit)
@@ -40,6 +45,22 @@ namespace mmDesk
 			_b.length = _a.length;
 			_b.multiplier = _a.multiplier;
 			return sameNotes(_a, _b);
+		}
+
+		// What em's OS calls a pattern with trigs
+		bool hasSteps(const ed::MmPattern& _p)
+		{
+			const auto any = [](const auto& _m) { return std::any_of(_m.begin(), _m.end(), [](const uint64_t _b) { return _b != 0; }); };
+			return patternHasTrigs(_p) || any(_p.noteOff) || any(_p.midiNoteOff) || any(_p.midiNote);
+		}
+
+		// _have is _want but for conditions the machine dropped
+		bool butForConditions(const ed::MmTracks& _want, const ed::MmTracks& _have)
+		{
+			for(size_t i = 0; i < _want.data.size(); ++i)
+				if(_want.data[i] != _have.data[i] && (i >= ed::MmTracks::g_length || _have.data[i] != (i < ed::MmTracks::g_tracks ? 0x00 : 0x7f)))
+					return false;
+			return true;
 		}
 
 		template<typename PerTrack>
@@ -117,6 +138,8 @@ namespace mmDesk
 			return false;
 		const auto slot = _after.position;
 		const bool length = _before.length != _after.length, speed = _before.multiplier != _after.multiplier;
+		const bool steps = hasSteps(_after);
+		bool first = false;
 		TracksWanted want;
 		const auto known = [](const Tracks& _t) { auto s = std::make_shared<TracksSource>(); s->data = _t; return s; };
 		using What = TracksIntent::What;
@@ -128,8 +151,26 @@ namespace mmDesk
 			want.all = known(Tracks::plain(_after.length, _after.multiplier));
 		else
 		{
+			// Taken back before anything of it was written: the machine still has what was there
+			if(const auto w = m_tracks.wanted.find(slot); w != m_tracks.wanted.end() && !w->second.recorded && !w->second.imported
+				&& w->second.before && w->second.after && sameNotes(*w->second.before, _after) && sameNotes(*w->second.after, _before))
+			{
+				if(!w->second.result)
+				{
+					m_tracks.wanted.erase(w);
+					m_tracks.moved.insert(slot);
+					return false;
+				}
+				w->second.want = {known(*w->second.result), std::nullopt, std::nullopt};
+				w->second.after = _after;
+				w->second.recorded = true;
+				w->second.phase = TracksEdit::Phase::Read;
+				w->second.sends = 0;
+				return false;
+			}
 			// An undo or a redo is an edit back to what a step holds
 			const Tracks* back = nullptr;
+			const ed::MmPattern* said = nullptr;
 			bool all = false;
 			for(auto it = m_tracks.steps.rbegin(); it != m_tracks.steps.rend() && !back; ++it)
 			{
@@ -142,28 +183,47 @@ namespace mmDesk
 				if(!(undo || redo) || !(it->all || length || speed))
 					continue;
 				back = undo ? &it->from : &it->to;
+				said = undo ? &it->before : &it->after;
 				all = it->all;
 			}
 			if(all)
+			{
 				want.all = known(*back);
+				// the same steps, but a length or a speed set since: that one, not the step's
+				const auto lengths = perTrack<PerTrack>(*back, Tracks::g_length), speeds = perTrack<PerTrack>(*back, Tracks::g_speed);
+				const auto plain = Tracks::plain(_after.length, _after.multiplier);
+				if(_after.length != said->length && _after.length != *std::max_element(lengths.begin(), lengths.end()))
+					want.lengths = perTrack<PerTrack>(plain, Tracks::g_length);
+				if(_after.multiplier != said->multiplier && Tracks::speedOf(_after.multiplier) != speeds[0])
+					want.speeds = perTrack<PerTrack>(plain, Tracks::g_speed);
+			}
+			else if(!steps && !length && !speed)
+			{
+				const auto k = m_tracks.known.find(slot);
+				if(hasSteps(_before) && k != m_tracks.known.end() && !m_tracks.wanted.count(slot))
+					m_tracks.steps.push_back({_before, _after, k->second, Tracks::plain(_after.length, _after.multiplier), true});
+			}
 			else
 			{
+				first = steps && !back && !hasSteps(_before);
 				Tracks t = back ? *back : Tracks{};
 				if(!back)
 				{
 					t.setLength(_after.length);
 					t.setSpeed(_after.multiplier);
 				}
-				if(length)
+				if(length || first)
 					want.lengths = perTrack<PerTrack>(t, Tracks::g_length);
-				if(speed)
+				if(speed || first)
 					want.speeds = perTrack<PerTrack>(t, Tracks::g_speed);
 			}
 		}
 		if(!want.any())
 			return false;
 		const bool plays = m_playing && static_cast<int>(slot) == m_curPattern && (want.all || want.speeds);
+		first = first && !m_tracks.wanted.count(slot);
 		auto& e = m_tracks.wanted[slot];
+		e.first = first;
 		if(want.all)
 			e.want = std::move(want);
 		else
@@ -355,6 +415,16 @@ namespace mmDesk
 		auto& e = it->second;
 		// a newer edit on top of one the machine may not have yet: it starts from that one's result
 		const auto from = e.result ? *e.result : _have;
+		if(e.first)
+		{
+			const auto lengths = perTrack<PerTrack>(_have, Tracks::g_length), speeds = perTrack<PerTrack>(_have, Tracks::g_speed);
+			if(!std::all_of(lengths.begin(), lengths.end(), [&](const uint8_t _l) { return _l == lengths[0]; }))
+				e.want.lengths.reset();
+			if(std::any_of(speeds.begin(), speeds.end(), [](const uint8_t _s) { return _s != 0; }))
+				e.want.speeds.reset();
+			e.first = false;
+			e.recorded = true;	// its undo takes the trig away again
+		}
 		const auto want = e.want.onto(_have);
 		if(!e.recorded && e.before && e.after)
 		{
@@ -365,7 +435,8 @@ namespace mmDesk
 		}
 		e.recorded = true;
 		e.result = want;
-		if(want == _have)
+		const bool empty = e.after && !hasSteps(*e.after);
+		if(want == _have || (empty && e.sends > 0) || (e.sends > 1 && butForConditions(want, _have)))
 		{
 			m_tracks.moved.insert(_have.position);
 			m_tracks.wanted.erase(it);
@@ -392,10 +463,11 @@ namespace mmDesk
 	ed::MmPattern MmMachine::asPlayed(ed::MmPattern _p) const
 	{
 		const auto known = m_tracks.known.find(_p.position);
-		if(!m_tel.ownTracks || known == m_tracks.known.end() || m_tracks.wanted.count(_p.position))
+		if(!m_tel.ownTracks || known == m_tracks.known.end() || m_tracks.wanted.count(_p.position) || !hasSteps(_p))
 			return _p;
 		const auto lengths = perTrack<PerTrack>(known->second, Tracks::g_length), speeds = perTrack<PerTrack>(known->second, Tracks::g_speed);
-		const auto longest = *std::max_element(lengths.begin(), lengths.end());
+		const auto top = *std::max_element(lengths.begin(), lengths.end());
+		const auto longest = std::any_of(lengths.begin(), lengths.end(), [](const uint8_t _l) { return _l == 0; }) ? std::max(top, g_noLength) : top;
 		if(longest >= 2 && longest <= 64)
 			_p.length = longest;
 		if(const auto m = Tracks::multiplierOf(speeds[0]); m && std::all_of(speeds.begin(), speeds.end(), [&](const uint8_t _s) { return _s == speeds[0]; }))
@@ -403,15 +475,19 @@ namespace mmDesk
 		return _p;
 	}
 
-	MmMachine::Value MmMachine::tracksDocument() const
+	MmMachine::Value MmMachine::tracksDocument(const Documents& _view) const
 	{
+		const auto p = m_curPattern < 0 ? _view.patterns.end() : _view.patterns.find(static_cast<uint8_t>(m_curPattern));
+		if(p == _view.patterns.end() || !hasSteps(p->second))
+			return Value();
 		const auto known = m_curPattern < 0 ? m_tracks.known.end() : m_tracks.known.find(static_cast<uint8_t>(m_curPattern));
 		if(!m_tel.ownTracks || known == m_tracks.known.end() || m_tracks.wanted.count(known->first))
 			return Value();
 		Value lengths = Value::array(), speeds = Value::array();
 		for(size_t t = 0; t < Tracks::g_tracks; ++t)
 		{
-			lengths.push(static_cast<int>(known->second.data[Tracks::g_length + t]));
+			const auto l = known->second.data[Tracks::g_length + t];
+			lengths.push(static_cast<int>(l ? l : g_noLength));
 			speeds.push(Tracks::speedName(known->second.data[Tracks::g_speed + t]));
 		}
 		Value v = Value::object();

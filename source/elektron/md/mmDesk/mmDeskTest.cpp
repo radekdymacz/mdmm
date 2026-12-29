@@ -1742,6 +1742,14 @@ void tracksOfEm()
 
 	FakeMachine m;
 	fillSongMachine(m);
+	for(const uint8_t s : {3, 5, 7, 9, 11, 12})
+	{
+		auto p = emptyPattern(s);
+		p.length = 16;
+		for(size_t t = 0; t < 6; ++t)
+			p.amp[t] = p.filter[t] = p.lfo[t] = p.pitch[t] = uint64_t{1} << s;
+		m.slots[{0x67, s}] = ed::encodeMmPattern(p);
+	}
 	double now = 0;
 	std::vector<Value> page;
 	int asked = 0, set = 0;
@@ -1759,7 +1767,20 @@ void tracksOfEm()
 		{
 			++set;
 			if(!refuses && m.screenWord == mmDesk::Screen::GlobalEdit)
-				mem[_b[7]] = *ed::decodeMmTracks(_b);
+			{
+				auto t = *ed::decodeMmTracks(_b);
+				// as 26910: a pattern without trigs is reset, a track without trigs has no condition of its own
+				const auto p = *ed::decodeMmPattern(m.slots[{0x67, t.position}]);
+				if(!mmDesk::patternHasTrigs(p))
+				{
+					t = ed::MmTracks::plain(0, 0);
+					t.position = p.position;
+				}
+				for(size_t i = 0; i < 6; ++i)
+					if(!p.pitch[i])
+						t.data[i] = 0;
+				mem[t.position] = t;
+			}
 			++m.recvTaken;
 		}
 		else
@@ -1885,7 +1906,7 @@ void tracksOfEm()
 	check(mem[9].data == source, "copy and paste too");
 	msg(R"({"op":"patClear","id":27,"p":5,"force":true})");
 	run(8000);
-	check(at5.data == ed::MmTracks::plain(d.pattern(5)->length, d.pattern(5)->multiplier).data, "a cleared pattern: one length and speed, no conditions");
+	check(at5.data == ed::MmTracks::plain(0, 0).data, "a cleared pattern: one length and speed, no conditions");
 	msg(R"({"op":"patCopyTo","id":28,"from":7,"to":5,"force":true})");
 	run(8000);
 	check(at5.data == source, "a copy onto the same steps brings the conditions and lengths");
@@ -1893,11 +1914,51 @@ void tracksOfEm()
 	run(8000);
 	msg(R"({"op":"patClear","id":30,"p":5,"force":true})");
 	run(8000);
-	check(at5.data == ed::MmTracks::plain(d.pattern(5)->length, d.pattern(5)->multiplier).data, "a pattern with notes cleared");
+	check(at5.data == ed::MmTracks::plain(0, 0).data, "a pattern with notes cleared");
 	msg(R"({"op":"undo","id":31})");
 	run(8000);
 	check(at5.data == source, "undo: all of it back");
 	check(!told(), "no error on the way");
+
+	// a pattern without notes: this OS resets its tracks, the editor keeps what was set for the first note
+	pick(20);
+	msg(R"({"op":"speed","id":40,"p":20,"v":"2X"})");
+	run(8000);
+	msg(R"({"op":"length","id":41,"p":20,"v":32})");
+	run(8000);
+	check(d.pattern(20)->multiplier == 1 && d.pattern(20)->length == 32 && !told() && !playing().isObject(), "an empty pattern takes a length and speed, no error");
+	msg(R"({"op":"step","id":42,"p":20,"t":0,"s":2,"v":{"n":[60],"a":true,"f":true,"l":true}})");
+	run(8000);
+	check(mem[20].data[140] == 32 && mem[20].data[151] == 32 && mem[20].data[152] == 2 && mem[20].data[163] == 2, "its first note: the tracks play them");
+	mem[20].data[0] = 0x05;
+	run(12000);
+	const auto noted = mem[20].data;
+	msg(R"({"op":"step","id":43,"p":20,"t":0,"s":2,"v":null})");
+	run(8000);
+	msg(R"({"op":"undo","id":44})");
+	run(8000);
+	check(mem[20].data == noted && !told(), "the last note removed and undone: its condition and speed too");
+	msg(R"({"op":"patClear","id":45,"p":20,"force":true})");
+	msg(R"({"op":"undo","id":46})");
+	run(8000);
+	check(mem[20].data == noted, "a clear undone at once: nothing lost");
+	msg(R"({"op":"patClear","id":47,"p":20,"force":true})");
+	msg(R"({"op":"length","id":48,"p":20,"v":24})");
+	msg(R"({"op":"step","id":49,"p":20,"t":1,"s":2,"v":{"n":[60],"a":true,"f":true,"l":true}})");
+	run(8000);
+	check(std::count(mem[20].data.begin() + 140, mem[20].data.begin() + 152, 24) == 12 && mem[20].data[0] == 0
+		&& std::count(mem[20].data.begin() + 152, mem[20].data.begin() + 164, 2) == 12, "a clear, a length and a note at once: that length, no old condition");
+	msg(R"({"op":"step","id":50,"p":20,"t":1,"s":2,"v":null})");
+	run(8000);
+	msg(R"({"op":"length","id":51,"p":20,"v":40})");
+	pick(5);
+	msg(R"({"op":"step","id":52,"p":20,"t":1,"s":2,"v":{"n":[60],"a":true,"f":true,"l":true}})");
+	run(8000);
+	check(mem[20].data[140] == 40 && mem[20].data[152] == 2, "another pattern picked in between: the length waits for the note all the same");
+	std::fill_n(mem[5].data.begin() + 140, 12, uint8_t{0});
+	run(12000);
+	check(d.pattern(5)->length == 16 && playing().find("lengths")->asArray()[0].asNumber() == 16, "tracks without a length play 16 steps, and the page says so");
+	check(!told(), "and no error");
 	refuses = true;
 	set = 0;
 	check(!told(), "nothing went wrong so far");
