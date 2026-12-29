@@ -197,7 +197,6 @@ namespace
 				t.recording = tel.recording.load();
 				t.songs = tel.songs.load();
 				t.ownTracks = tel.ownTracks.load();
-				stops += wantsPlay && !t.running;
 				desk->onTelemetry(t);
 				Bytes region;
 				uint32_t seq = 0;
@@ -207,6 +206,7 @@ namespace
 					desk->onWorkingKit(region);
 				}
 				desk->tick();
+				stops += wantsPlay && !desk->machine().playing();	// the running flag alone can stay 0 (mmDeskWatch.h)
 				while(!out.empty())
 				{
 					synthLib::SMidiEvent e(synthLib::MidiEventSource::Host);
@@ -236,6 +236,12 @@ namespace
 			desk->onPageMessage(*ed::json::parse(text));
 			const auto r = result();
 			return r && r->find("ok")->asBool();
+		}
+		// the stored documents that are read (desk->loaded() also counts the working kit, which is no slot)
+		size_t loaded() const
+		{
+			const auto& d = desk->documents();
+			return d.patterns.size() + d.kits.size() + d.globals.size() + d.songs.size();
 		}
 		const Value* result() const
 		{
@@ -334,6 +340,7 @@ namespace
 		_r.run(6000);
 		check(all(_r.tracks(p), ed::MmTracks::g_length, 32) && _r.desk->pattern(p)->length == 32, "every track has 32 steps");
 		const auto stopsForLength = _r.stops;
+		const auto longestForLength = _r.stepLongest();
 		_r.mark();
 		_r.run(32 * step1 * 2);
 		check(_r.topStep == 31, "and 32 play (the last step seen: " + std::to_string(_r.topStep + 1) + ")");
@@ -342,7 +349,8 @@ namespace
 		check(note && note->isString() && note->asString().find("next PLAY") != std::string::npos, "the editor says when it is heard");
 		_r.run(6000);
 		check(all(_r.tracks(p), ed::MmTracks::g_speed, 2), "the machine has it");
-		check(!_r.stops && !stopsForLength, "the music never stopped for either");
+		std::printf("  the longest step: %.1f ms at LEN, %.1f ms at SPD\n", longestForLength, _r.stepLongest());
+		check(!_r.stops && !stopsForLength && std::max(longestForLength, _r.stepLongest()) < step1 * 1.2, "the music never stopped for either");
 		_r.stop();
 		_r.play();
 		_r.run(4000);
@@ -410,9 +418,9 @@ int main(const int _argc, char** _argv)
 		r.msg("ready");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		constexpr size_t documents = 128 + 128 + 8 + md::g_mmEmSongs;
-		for(int i = 0; i < 600 && r.desk->loaded() < documents; ++i)
+		for(int i = 0; i < 600 && r.loaded() < documents; ++i)
 			r.run(100);
-		check(r.desk->loaded() == documents, "every pattern, kit, song and global loads");
+		check(r.loaded() == documents, "every pattern, kit, song and global loads");
 		pattern(r);
 		library(r);
 	}
