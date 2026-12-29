@@ -5,9 +5,11 @@ ROM engine stays in the desktop app. Each editor is **one HTML file** that opens
 internet. Nothing here is published by a script; putting it on a site is a separate decision.
 
     source <emsdk>/emsdk_env.sh
-    node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html, Phone Editor.html
+    node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html,
+                                                 # Machinedrum and Monomachine Editor.html, Phone Editor.html
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
     node scripts/mdmm-web-page-test.cjs md       # the page in Chromium (Playwright): about a minute; also mm
+    node scripts/mdmm-web-pair-test.cjs          # the page with both editors: about two minutes
     node scripts/mdmm-web-phone-test.cjs         # the phone page, with touches
 
 ## How it is made
@@ -25,6 +27,24 @@ internet. Nothing here is published by a script; putting it on a site is a separ
 
 A new command of the page that the window handles needs its answer in `webDesk.cpp` (`act`) or `mdmmWeb.js` (`own`). Without one
 it is refused with a reason, never lost silently.
+
+## Both editors in one page
+
+`source/elektron/web/pair`: the two editors as they are, each in its own frame of one page, with **MD / MM** at the top left (or the
+key **`**; `#md` and `#mm` in the address open one). The page around them, `pair.js`, owns what they share: the module, one audio
+context with a limiter, the switch, and what they do together. An editor asks it through `MDMM_WEB.pair`, which a page with one editor
+does not have. Both machines are always on; a MIDI keyboard plays the one in front.
+
+**In sync** is on at first. Its setting is in the engine menu under Settings (MD + MM SYNC) and in the right-click menu. With it:
+
+- One tempo, one start, stop and pause. The commands for both machines go to the worklet as one, so they start in the same block.
+- A pattern chosen on one is chosen on both. While they play, both change where the longer pattern (length by speed) ends: the machine with the
+  shorter one gets its command late, and both show the choice at once. Of equal length, or stopped: together.
+- One question for unsaved kit edits, whichever machine has them, before anything changes.
+- A chain goes to both only when each of its patterns is as long on one as on the other. A machine in song mode takes no patterns from the other.
+
+The store has the same names as in the pages with one editor, so work from those is there. Don't keep both kinds open at once: the last
+one to save wins. A project file holds one machine.
 
 ## The phone version
 

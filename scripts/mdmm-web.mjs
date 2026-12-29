@@ -2,8 +2,9 @@
 // The editors in a browser, on our own engine (doc/modern-ux/WEB.md): builds the WebAssembly module (source/elektron/web)
 // and writes each editor as ONE file that opens with a double-click: the page as it is in the skins, its stylesheets,
 // scripts and fonts, the module and the audio worklet inside it.
-//   node scripts/mdmm-web.mjs [--no-build] [--slots] [--out DIR] [md|mm|both|phone|all]
-//     phone: both machines in one page for a phone (source/elektron/web/phone); all, the default: the three pages
+//   node scripts/mdmm-web.mjs [--no-build] [--slots] [--out DIR] [md|mm|both|pair|phone|all]
+//     both: the two pages, an editor each; pair: both editors in one page for a computer (source/elektron/web/pair)
+//     phone: both machines in one page for a phone (source/elektron/web/phone); all, the default: the four pages
 //     --slots: pages that start only once scripts/mdmm-web-original.mjs has put the originals' data into them (that needs no
 //       compiler); nothing of the data is in them before. Default folder then: temp/web-slots-pages.
 // Needs Emscripten (EMSDK, or emcmake on the PATH), CMake and Ninja. Default folder: temp/web-pages.
@@ -15,14 +16,14 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKINS = path.join(ROOT, "source/elektron/md/mdJucePlugin/skins"), PAGE = path.join(ROOT, "source/elektron/web/page");
-const usage = () => { console.error("usage: node scripts/mdmm-web.mjs [--no-build] [--slots] [--out DIR] [md|mm|both|phone|all]"); process.exit(2); };
+const usage = () => { console.error("usage: node scripts/mdmm-web.mjs [--no-build] [--slots] [--out DIR] [md|mm|both|pair|phone|all]"); process.exit(2); };
 let out = "", build = true, slots = false, which = "all";
 for (const a = process.argv.slice(2); a.length;) {
 	const x = a.shift();
 	if (x === "--no-build") build = false;
 	else if (x === "--slots") slots = true;
 	else if (x === "--out" && a.length) out = path.resolve(a.shift());
-	else if (["md", "mm", "both", "phone", "all"].includes(x)) which = x;
+	else if (["md", "mm", "both", "pair", "phone", "all"].includes(x)) which = x;
 	else usage();
 }
 
@@ -81,18 +82,24 @@ const write = (name, html) => {
 };
 
 fs.mkdirSync(out, { recursive: true });
-for (const [id, e] of Object.entries(EDITORS)) {
-	if (!["all", "both", id].includes(which)) continue;
+/* an editor's page; packed: the module and the rest are in it, else it stands in a frame of the page that has them */
+const editor = (e, own) => {
 	const find = name => { for (const d of e.dirs) { const f = path.join(SKINS, d, name); if (fs.existsSync(f)) return f; } throw new Error(`${e.name}: no ${name}`); };
 	const css = name => read(find(name)).replace(/url\("(fonts\/[^"]+)"\)/g, (_, f) => `url("data:font/ttf;base64,${fs.readFileSync(find(f)).toString("base64")}")`);
 	const head = `<style>${read(path.join(PAGE, "mdmmWeb.css"))}</style>
-${packed(`mono: ${e.mono}, name: "${e.name}"`)}<script>${script(read(path.join(PAGE, "mdmmWeb.js")))}</script>
+${own ? packed(`mono: ${e.mono}, name: "${e.name}"`) : `<script>window.MDMM_WEB = { ...parent.MDMM_WEB, mono: ${e.mono}, name: "${e.name}", create: o => parent.createMdmm(o), pair: parent.Pair.side(${e.mono ? 1 : 0}) };</script>\n`}<script>${script(read(path.join(PAGE, "mdmmWeb.js")))}</script>
 `;
 	let html = read(path.join(SKINS, e.page));
 	html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, n) => `<style>${css(n)}</style>`);
 	html = html.replace(/<script src="([^"]+)"><\/script>\n?/g, (_, n) => TESTS.test(n) ? "" : `<script>/* ${n} */\n${script(read(find(n)))}</script>\n`);
-	html = html.replace("</head>", () => head + "</head>");
-	write(e.name, html);
+	return html.replace("</head>", () => head + "</head>");
+};
+for (const [id, e] of Object.entries(EDITORS)) if (["all", "both", id].includes(which)) write(e.name, editor(e, true));
+if (["all", "pair"].includes(which)) {
+	const P = path.join(ROOT, "source/elektron/web/pair");
+	write("Machinedrum and Monomachine", read(path.join(P, "pair.html")).replace("</body>", () => Object.entries(EDITORS).map(([id, e]) =>
+		`<script type="text/plain" id="mdmm-page-${id}">${zlib.gzipSync(editor(e, false), { level: 9 }).toString("base64")}</script>\n`).join("")
+		+ packed(`name: "mdmm", edition: "${edition}"`) + `<script>${script(read(path.join(SKINS, "shared/deskDocs.js")) + read(path.join(P, "pair.js")).replace('"use strict";\n', ""))}</script>\n</body>`));
 }
 if (["all", "phone"].includes(which)) {
 	/* the phone page: its own files, and the desktop editors' tables (the same names stand in both, so each set in a function) */
