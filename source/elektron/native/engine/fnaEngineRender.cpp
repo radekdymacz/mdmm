@@ -350,7 +350,8 @@ namespace fna
         }
         if(m_mmSilent.any()) for(size_t track = 0; track < m_trackCount; ++track)   // the silent Monomachine voices' control clocks run the block (nothing for an unmodulated track)
             if(m_mmSilent.test(track) && m_voices[track].holdsMm() && !m_voices[track].mdMm().sounding())
-                m_voices[track].mdMm().idleControl(int(liveBlock / mmcpu::blockFrames));
+                if(!MmMachineCandidate::isFx(m_voices[track].mdMm().kind())) m_voices[track].mdMm().idleControl(int(liveBlock / mmcpu::blockFrames));
+        idleMmFx();
         renderPolyChains();   // Para / Poly: one track chain over the summed voices of each such track (docs/POLYPHONY-AUDIT-2026-10-31.md section 8)
         renderSourceNoise();   // source noise into the chain input (before the chain); nothing runs at Noise 0
         m_liveCapture = m_liveDefer = false;

@@ -39,7 +39,7 @@ namespace fna
             if(!(sequenced ? MixerCandidate::controlsFromAccentKnobs(p.volume,p.level,p.pan,p.delaySend,p.reverbSend,
                                                                       m_mdAccent[track],controls,inverted)
                            : MixerCandidate::controlsFromKnobs(p.volume,p.level,p.pan,p.delaySend,p.reverbSend,
-                                                               m_voices[track].velocity,controls))) return;
+                                                               levelVelocity(m_voices[track]),controls))) return;
             if(!sequenced) inverted = false;
             if(!liveMixerControls(track, controls, inverted)) return;
         }

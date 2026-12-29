@@ -74,6 +74,9 @@ namespace mdNative
 	{
 		m_session->prepare(g_sampleRate, g_tracks);
 		m_session->configureTapBuses(g_outputs);
+		// The machine's own master chain: its EQ and its Dynamix. The engine starts with a bus compressor of ours instead.
+		m_session->setMaster(fna::mix::masterCmpOn, 0);
+		m_session->setMaster(fna::mix::masterDynOn, 1);
 		auto& samples = m_session->mdSample();
 		samples.reserveRecorders();
 		samples.setProvisionOnSelect(true);

@@ -244,6 +244,7 @@ namespace fna
         bool setMmLfo(size_t track, size_t lfo, const std::array<double,8>& values);
         bool setMmMulti(size_t track, const std::array<double,4>& knobs);
         void setMmDproWave(uint32_t wave, const int32_t* words);
+        void setVelocityToLevel(const bool on) { m_engine.setVelocityToLevel(on); }   // see Engine
         bool setMmJoystick(size_t track, const std::array<uint8_t, 4>& position);
         bool setMmPortMode(size_t track, int mode);
         bool setMmRouting(size_t track, int outputs, int input);

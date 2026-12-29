@@ -22,10 +22,10 @@ namespace mdNative
 
 	namespace
 	{
-		// The engine works about 20 dB below the machine's outputs. Set so that GND-SIN (VOL 60, LEV 48, velocity 100) has
-		// the level measured on the OS (doc/modern-ux/PROBES-manual-gaps.md, P10).
-		constexpr float g_outputGain = 9.7f;
+		// The engine's level against the machine's outputs: set with mdEngineCompareTool, on the factory kits and patterns.
+		constexpr float g_outputGain = 4.85f;
 		constexpr size_t g_block = 64;
+		constexpr float g_trigVelocity = 100.0f / 127.0f;	// what ASSIGN VEL gets from the sequencer's trigs
 		constexpr size_t g_engineTracks = 16;	// the engine's smallest; the others stay empty and rest
 		constexpr size_t g_pages = 7, g_lfoPage = 4;
 		constexpr uint8_t g_waveDump = 0x5d, g_waveRequest = 0x5e;
@@ -132,6 +132,10 @@ namespace mdNative
 	{
 		m_session->prepare(g_sampleRate, g_engineTracks);
 		m_session->configureTapBuses(m_tap.size() / 2);
+		// The machine has no master effects: neither our bus compressor nor the Machinedrum's EQ, which the engine starts with
+		m_session->setMaster(fna::mix::masterCmpOn, 0);
+		m_session->setMaster(fna::mix::masterMdEqOn, 0);
+		m_session->setVelocityToLevel(false);
 		*m_blank = m_session->trackParameters(0);
 		for(auto& t : m_tap)
 			t.assign(g_block, 0.0f);
@@ -1023,6 +1027,7 @@ namespace mdNative
 		{
 			const bool trig = ed::mmStepSet(trigs, at(n));
 			s.setPatternStep(_t, n, trig);
+			s.setStepVelocity(_t, n, g_trigVelocity);
 			s.setStepSlide(_t, n, ed::mmStepSet(_pattern.slide[_t], at(n)));
 			s.setStepSwing(_t, n, ed::mmStepSet(_pattern.swing[_t], at(n)));
 			if(!trig)

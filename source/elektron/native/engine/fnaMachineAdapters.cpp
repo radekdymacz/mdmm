@@ -480,6 +480,16 @@ namespace fna
     {
         // Monomachine machine (docs/MACHINES.md (Monomachine machines on the MM tracks)): a machine change re-inits the record and the (provisional) chain; every note restarts the
         // machine's own trigger and the amplifier envelope. A pool voice starts fresh; its pitch ratio transposes the note.
+        readyMm(voice, machine, _track);
+        voice.mdMm().setControls(machine.mdGndFamily.mm, pitchRatio);
+        // A lock moves its words at the trig and the next trig moves them back, both at once (docs/MACHINES.md (Monomachine page locks)).
+        voice.mdMm().settleWords(m_mmLockedWords[_track] | m_mmRestoreWords[_track]); m_mmRestoreWords[_track] = 0;
+        voice.mdMm().setTempo(double(m_liveTempoScalar) / 24.0);   // the tempo words of the track block: hold unit, delay sync, glide rate
+        voice.mdMm().trigger(int(std::lround(clamp(_velocity, 0.0f, 1.0f) * 127.0f)), m_mmLegatoHint, m_mmTrigMask, m_patternWindow);
+    }
+    // The voice as the track's machine: prepared, and started afresh when the machine changed.
+    void Engine::readyMm(SourceVoice& voice, const TrackParameters& machine, const size_t _track)
+    {
         if(!voice.mdMm().prepared()) voice.mdMm().prepare(m_sampleRate, m_mmTables);
         if(voice.gndKind != uint8_t(machine.machine) || voice.mdMm().kind() != mmKindOf(machine.machine))
         {
@@ -489,11 +499,23 @@ namespace fna
             if(_track < m_trackCount && &voice == &m_voices[_track])   // a machine change starts the track's delay lines empty
                 std::fill_n(m_mmDelayTracks.begin() + std::ptrdiff_t(_track * MmMachineCandidate::delayRamWords), MmMachineCandidate::delayRamWords, 0);
         }
-        voice.mdMm().setControls(machine.mdGndFamily.mm, pitchRatio);
-        // A lock moves its words at the trig and the next trig moves them back, both at once (docs/MACHINES.md (Monomachine page locks)).
-        voice.mdMm().settleWords(m_mmLockedWords[_track] | m_mmRestoreWords[_track]); m_mmRestoreWords[_track] = 0;
-        voice.mdMm().setTempo(double(m_liveTempoScalar) / 24.0);   // the tempo words of the track block: hold unit, delay sync, glide rate
-        voice.mdMm().trigger(int(std::lround(clamp(_velocity, 0.0f, 1.0f) * 127.0f)), m_mmLegatoHint, m_mmTrigMask, m_patternWindow);
+    }
+    // The FX machines whose track is silent hear their input all the same, from the kit on (MmMachineCandidate::idleFx).
+    void Engine::idleMmFx()
+    {
+        for(size_t track = 0; track < m_trackCount; ++track)
+        {
+            const auto& machine = m_runtimeTracks[track];
+            auto& voice = m_voices[track];
+            if(!isMmMachine(machine.machine) || !MmMachineCandidate::isFx(mmKindOf(machine.machine)) || !m_liveBlockTrack[track] || m_polyVoices[track] > 1 || voice.active) continue;
+            ensureCell(voice, machineHooks(machine.machine));
+            readyMm(voice, machine, track);
+            voice.gndKind = uint8_t(machine.machine);
+            auto& mm = voice.mdMm();
+            mm.setFxMemory(m_mmFxRam.data() + track * MmMachineCandidate::fxRamWords);
+            mmFxInput(voice, track);
+            if(mm.setControls(machine.mdGndFamily.mm)) mm.idleFx(m_mmTables);
+        }
     }
     bool Engine::renderMm(SourceVoice& _voice, const TrackParameters& _parameters, const size_t _track)
     {

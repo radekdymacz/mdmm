@@ -828,7 +828,7 @@ namespace fna
         if(m_mdAccent[track] != 0)
             return MixerCandidate::controlsFromAccentWords(w[0], uint32_t(p.level) * 128u, w[1], w[2], w[3], m_mdAccent[track], out, inverted);
         inverted = false;
-        return MixerCandidate::controlsFromWords(w[0], uint32_t(p.level) * 128u, w[1], w[2], w[3], m_voices[track].velocity, out);
+        return MixerCandidate::controlsFromWords(w[0], uint32_t(p.level) * 128u, w[1], w[2], w[3], levelVelocity(m_voices[track]), out);
     }
 
     // Block start for a track with an LFO on a mixer word: when the delivered writer words changed,
@@ -844,7 +844,7 @@ namespace fna
         const auto& p = m_runtimeTracks[track].mdMixer;
         const bool ok = m_mdAccent[track] != 0
             ? MixerCandidate::controlsFromAccentWords(w[0], uint32_t(p.level) * 128u, w[1], w[2], w[3], m_mdAccent[track], controls, inverted)
-            : MixerCandidate::controlsFromWords(w[0], uint32_t(p.level) * 128u, w[1], w[2], w[3], m_voices[track].velocity, controls);
+            : MixerCandidate::controlsFromWords(w[0], uint32_t(p.level) * 128u, w[1], w[2], w[3], levelVelocity(m_voices[track]), controls);
         if(!ok || m_liveMixerCount >= m_liveMixer.size()) return;
         m_liveMixerWords[track] = key;
         m_liveMixer[m_liveMixerCount++] = {0, uint8_t(track), p.generatedWavePan, controls, 0u, inverted};   // a step, as the original's mixer holds its words per block

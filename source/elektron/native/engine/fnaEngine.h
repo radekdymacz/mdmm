@@ -1290,6 +1290,8 @@ namespace fna
         bool setMmLfo(size_t track, size_t lfo, const std::array<double,8>& values);
         // The multi envelope ATK DEC SUS REL (knobs 0..127).
         bool setMmMulti(size_t track, const std::array<double,4>& knobs);
+        // Off: a note's velocity reaches only what the kit's ASSIGN page gives it, as on a Monomachine, and not the level (mdmm). Before the first note.
+        void setVelocityToLevel(const bool on) { m_velocityToLevel = on; }
         void setMmDproWave(uint32_t wave, const int32_t* words) { m_mmTables.setDproWave(wave, words); }   // a wave of the player's own (MmSharedTables::setDproWave)
         bool setMmJoystick(size_t track, const std::array<uint8_t, 4>& position);   // right, left, up, down: the first sources of the ASSIGN slots
         bool setMmPortMode(size_t track, int mode);   // PORTAMENTO 0 ALWAYS, 1 ONLY LEGATO
@@ -1990,11 +1992,12 @@ namespace fna
         void multiEnvelopeNote(size_t _track, bool _on);
         void triggerOne(size_t _track, float _velocity, int16_t _note, float _semitones, int16_t _mdVelocity, uint8_t _flags, bool _forward);
         void releaseMmNote(size_t _track, bool _trig = false, float _semitones = 0.0f);   // NOTE OFF of a Monomachine track (docs/MACHINES.md (Monomachine note sequencer))
+        [[nodiscard]] float levelVelocity(const SourceVoice& voice) const { return m_velocityToLevel ? voice.velocity : 1.0f; }
         // The velocity a source scales its output with: the recovered mixer owns the velocity of a track's voice, so only a voice of
         // the polyphonic pool (which has no track mixer slot of its own) keeps its own.
         [[nodiscard]] float sourceVelocity(const SourceVoice& voice, const TrackParameters& parameters) const
         {
-            return (!voice.pooled || isInpMachine(parameters.machine)) ? 1.0f : voice.velocity;
+            return (!voice.pooled || isInpMachine(parameters.machine)) ? 1.0f : levelVelocity(voice);
         }
         void resetPool();
         void updatePolyphony(size_t _track, const PolyphonyParameters& _requested);
@@ -2017,6 +2020,8 @@ namespace fna
         // bus the routing word selects, built from the 32 frames before the block it renders (one block of latency), and the tracks an insert FX replaces do not reach the mix.
         void mmPushStereo(size_t _track);
         void mmFxInput(SourceVoice& _voice, size_t _track);
+        void readyMm(SourceVoice& voice, const TrackParameters& machine, size_t _track);
+        void idleMmFx();
         [[nodiscard]] bool mmConsumed(size_t _track) const;
         void idleMdGndNoise(SourceVoice& _voice, const TrackParameters& _parameters, size_t _track);
         // The machine hooks (docs/MACHINES.md (Node interface: machines, effects, event processors and the engine itself (2026-10-28, rev. 1)) section 2.1, step a; bodies in fnaMachineAdapters.cpp): what initSourceVoice, renderMdGndPlainSource and
@@ -2364,6 +2369,7 @@ namespace fna
         std::array<float, maxTrackCount> m_mmBusGate = [] { std::array<float, maxTrackCount> g{}; g.fill(1.0f); return g; }();
         std::array<float, maxTrackCount> m_mmBusTarget = [] { std::array<float, maxTrackCount> g{}; g.fill(1.0f); return g; }();
         std::vector<int32_t> m_mmFxRam;
+        bool m_velocityToLevel = true;
         // The Monomachine track delay lines (2 x 16384 words, 128 KB per voice): one region per track voice and per pool voice, allocated by prepare() on the
         // control thread (never in the callback); a voice borrows its region before every block (MmMachineCandidate::setDelayMemory).
         std::vector<int32_t> m_mmDelayTracks, m_mmDelayPool;

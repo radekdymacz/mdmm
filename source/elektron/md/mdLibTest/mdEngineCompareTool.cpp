@@ -3,6 +3,7 @@
 //   mdEngineCompareTool <md|mm> <ROM> kits [n]             one hit of every track of the first n factory kits, per machine
 //   mdEngineCompareTool <md|mm> <ROM> pattern <1-128>...   each pattern whole, and each of its tracks alone (both at 120 BPM)
 //   mdEngineCompareTool <md|mm> <ROM> hit <kit>:<track>... one hit in detail: the level over time and the loudest bands of each
+//                                                        (<kit>:<a>+<b>: a hit of b 0.3 s after one of a, for effect tracks)
 // Level: ours minus the ROM's, dB RMS. Distance: how far the A-weighted third-octave levels are apart over time, dB (the
 // phase does not count: 0-1 the same sound, 3 a clear difference, above 6 another sound). By hand; prints, writes nothing.
 
@@ -365,15 +366,23 @@ namespace
 				r.romSilent || r.ownSilent ? (" (silent: ROM " + std::to_string(r.romSilent) + ", ours " + std::to_string(r.ownSilent) + ")").c_str() : "");
 	}
 
-	void hit(Model& _m, Player& _rom, const uint8_t _kit, const uint8_t _track)
+	void hit(Model& _m, Player& _rom, const uint8_t _kit, const uint8_t _track, const int _before)
 	{
-		std::printf("kit %d %s, T%d %s\n", _kit + 1, _m.kitName(_kit).c_str(), _track + 1, _m.machine(_kit, _track).c_str());
+		std::printf("kit %d %s, T%d %s%s\n", _kit + 1, _m.kitName(_kit).c_str(), _track + 1, _m.machine(_kit, _track).c_str(),
+			_before >= 0 ? (" after T" + std::to_string(_before + 1)).c_str() : "");
 		constexpr double seconds = 1.2;
 		size_t i = 0;
 		for(auto* p : {&_rom, _m.own.get()})
 		{
 			p->send(_m.loadKit(_kit));
 			p->run(0.4);
+			if(_before >= 0)
+			{
+				p->send(_m.note(static_cast<uint8_t>(_before), true));
+				p->run(0.6);
+				p->send(_m.note(static_cast<uint8_t>(_before), false));
+				p->run(0.3);
+			}
 			p->send(_m.note(_track, true));
 			const auto a = fromOnset(p->run(seconds + 0.3), seconds);
 			p->send(_m.note(_track, false));
@@ -472,10 +481,11 @@ int main(const int _argc, char** _argv)
 			for(int i = 4; i < _argc; ++i)
 			{
 				const std::string at = _argv[i];
-				const auto colon = at.find(':');
-				const auto track = colon == std::string::npos ? 1 : std::atoi(at.c_str() + colon + 1);
+				const auto colon = at.find(':'), plus = at.find('+');
+				const auto trackAt = [&](const size_t _from) { return std::clamp(std::atoi(at.c_str() + _from + 1), 1, static_cast<int>(model.tracks)) - 1; };
+				const auto first = colon == std::string::npos ? 0 : trackAt(colon);
 				hit(model, *machine, static_cast<uint8_t>(std::clamp(std::atoi(at.c_str()), 1, mm ? 128 : 64) - 1),
-					static_cast<uint8_t>(std::clamp(track, 1, static_cast<int>(model.tracks)) - 1));
+					static_cast<uint8_t>(plus == std::string::npos ? first : trackAt(plus)), plus == std::string::npos ? -1 : first);
 			}
 		else
 			for(int i = 4; i < _argc; ++i)

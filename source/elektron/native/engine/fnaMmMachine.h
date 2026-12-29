@@ -435,7 +435,7 @@ namespace fna
             m_control.setSource(5, 60 + int(std::lround(m_semitones)));
             if(fire & 4) { m_control.trigger(); if(patternStart) m_control.patternStart(); }   // patternStart: this trig is in the first step of the sequencer's pattern
             m_sounding = true;
-            m_quietFrames = 0;
+            m_quietFrames = m_fxQuietFrames = 0;
             m_noise.reseed(++m_noteCount + uint32_t(int32_t(std::lround(m_semitones * 16.0))) * 0x10001u);   // the voices of a chord draw different streams (fixed family, deterministic)
         }
         // A trig on a NOTE OFF step (recorded on OS 1.32b): the pitch word and the filter envelope reset are written and the amplifier releases; no attack.
@@ -510,6 +510,26 @@ namespace fna
             for(int b = 0; b < blocks; ++b) m_control.beginBlock();
         }
 
+        // An FX machine while its envelope is shut (mdmm, 2026-12-29). The original runs a machine whether or not its track sounds, so a reverb takes in the
+        // tracks before it and the next note opens on the tail. The machine and its control run on the input setFxInput() gave; the chain does not. Once
+        // nothing has gone in or come out for as long as the delay memory lasts, only the control runs.
+        void idleFx(const MmSharedTables& tables)
+        {
+            if(!m_prepared || m_sounding || !tables.ready() || !isFx(m_kind)) return;
+            bool quiet = std::all_of(m_fxIn.begin(), m_fxIn.end(), [](const int32_t w) { return w == 0; });
+            for(size_t half = 0; half < blockLength / mmBlockFrames; ++half)
+            {
+                m_control.beginBlock();
+                if(quiet && m_fxQuietFrames >= fxRamWords) continue;
+                applyControl();
+                std::array<int32_t, 32> machine{};
+                mm::FxContext fx = fxContext(tables, half);
+                m_voice.rec.x(-1) = m_voice.renderBlock(tables.context(), machine.data(), m_fxIn.data() + half * 32, &fx).sharedPitch;
+                quiet = quiet && std::all_of(machine.begin(), machine.end(), [](const int32_t w) { return std::abs(w) < 16; });
+            }
+            m_fxQuietFrames = quiet ? std::min<uint32_t>(m_fxQuietFrames + uint32_t(blockLength), fxRamWords) : 0u;
+        }
+
         // Renders the next 32 frames. Returns false when the voice is not prepared.
         bool processBlock(const MmSharedTables& tables, Block& out, const ExternalSource* external = nullptr)
         {
@@ -537,21 +557,8 @@ namespace fna
                 m_chain.setMultiLevel(m_multi.step());
                 // VO-6 reads the amplifier envelope level (Y(B+$d7)) the chain left at the end of the previous block (docs/MACHINES.md (VO-6 (Monomachine) machine DSP review))
                 if(m_kind == Kind::Vo6) m_voice.rec.y(0xaf) = m_chain.ampEnvelope().level;
-                mm::FxContext fx = tables.context().fx;
                 const bool fxMachine = isFx(m_kind);
-                if(fxMachine)
-                {
-                    fx.ram = m_fxRam; fx.ramBase = 0x114000; fx.ramWords = m_fxRam != nullptr ? uint32_t(fxRamWords) : 0u; fx.inputAddress = 0x300;
-                    if(m_kind == Kind::FxRingmod)
-                    {
-                        // the external ring: the receive pointer stays inside the 64-word ring at $100 and this block's audio-input words are written where the machine reads them
-                        mm::Record& r = m_voice.rec;
-                        const uint32_t position = uint32_t(r.y(0x11)) & 63u;
-                        r.y(0x11) = int32_t(0x100u | position);
-                        for(size_t i = 0; i < 32; ++i) m_fxRing[(position + i) & 63u] = m_fxRx[half * 32 + i];
-                        fx.external = m_fxRing.data();
-                    }
-                }
+                mm::FxContext fx = fxMachine ? fxContext(tables, half) : tables.context().fx;
                 const mm::Voice::Result stage = m_voice.renderBlock(tables.context(), machine.data(), fxMachine ? m_fxIn.data() + half * 32 : nullptr, fxMachine ? &fx : nullptr);
                 // SID-6581 reads its neighbour track's pitch (word -1); a single voice has no neighbour, so it is its own (FNA choice)
                 m_voice.rec.x(-1) = stage.sharedPitch;
@@ -709,6 +716,23 @@ namespace fna
         }
 
         // The CPU words the pitch stage and the lifecycle need, at their neutral (no portamento, no pitch modulation) values.
+        // What an FX machine reads besides its input: the track's delay memory and, for FX-RINGMOD, the external ring.
+        mm::FxContext fxContext(const MmSharedTables& tables, const size_t half)
+        {
+            mm::FxContext fx = tables.context().fx;
+            fx.ram = m_fxRam; fx.ramBase = 0x114000; fx.ramWords = m_fxRam != nullptr ? uint32_t(fxRamWords) : 0u; fx.inputAddress = 0x300;
+            if(m_kind == Kind::FxRingmod)
+            {
+                // the external ring: the receive pointer stays inside the 64-word ring at $100 and this block's audio-input words are written where the machine reads them
+                mm::Record& r = m_voice.rec;
+                const uint32_t position = uint32_t(r.y(0x11)) & 63u;
+                r.y(0x11) = int32_t(0x100u | position);
+                for(size_t i = 0; i < 32; ++i) m_fxRing[(position + i) & 63u] = m_fxRx[half * 32 + i];
+                fx.external = m_fxRing.data();
+            }
+            return fx;
+        }
+
         static void setUpRecord(mm::Record& r, const Kind kind, const Raw& raw)
         {
             r.clear();
@@ -777,6 +801,7 @@ namespace fna
         bool m_probeEnabled = false;
         SourceNoise m_noise;   // the source noise of this chain (Raw::noise)
         uint32_t m_noteCount = 0;
+        uint32_t m_fxQuietFrames = 0; // idleFx: frames without anything in or out
         uint32_t m_quietFrames = 0;   // consecutive silent frames of the output (the end of a voice with a delay)
         // FX machines: the delay memory (owned by the engine), the input blocks of the next 32 frames, the external ring and the last block's stereo output
         int32_t* m_fxRam = nullptr;

@@ -20,6 +20,8 @@ Changed against the engine's repository: every file in `engine/romTables/` is a 
 leaves them empty unless the build has the data, and `engine/fnaPlaitsWaveStub.cpp` is a silent stand-in for a wavetable that is not used.
 `fnaMmDproRom.h`, `fnaMmMachine.h`, `fnaEngine.h` and `fnaSession.{h,cpp}` also take waveforms the user loads
 (`setMmDproWave`); those come from the user's own files and live in the project, none are in this folder.
+`fnaMmMachine.h`, `fnaMachineAdapters.cpp` and `fnaEngineRender.cpp` run a Monomachine effect track's machine while the track is
+silent (`idleFx`), as the original does, and `setVelocityToLevel(false)` leaves a note's velocity to the kit's ASSIGN page.
 
 ## The original machines' data: three folders of their own
 
