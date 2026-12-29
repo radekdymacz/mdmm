@@ -402,7 +402,7 @@ const MdJourneys = (() => {
 		steps: [
 			go("seq"),
 			{ say: "click ALL off: one page of 16 steps", act: u => { if (S.viewAll) u.click("#pgall"); }, screen: () => ok(!S.viewAll && $all('#seq .st[data-t="0"]').length === 16 && $1('#seq .st[data-t="0"]').dataset.s === String(S.page * 16), $all('#seq .st[data-t="0"]').length + " steps") },
-			{ say: "click PAGE: the next page", act: (u, c) => { c.p0 = S.page; u.click("#pgkey"); }, screen: c => ok(V.len < 32 || (S.page === (c.p0 + 1) % (V.len / 16) && $1('#seq .st[data-t="0"]').dataset.s === String(S.page * 16)), "page " + S.page) },
+			{ say: "click the next page's number", act: (u, c) => { c.p0 = S.page; u.click(`.pgseg [data-plp="${(S.page + 1) % (V.len / 16)}"]`); }, screen: c => ok(V.len < 32 || (S.page === (c.p0 + 1) % (V.len / 16) && $1('#seq .st[data-t="0"]').dataset.s === String(S.page * 16)), "page " + S.page) },
 			{ say: "press [: back", act: u => { document.activeElement?.blur?.(); u.key("["); }, screen: c => ok(S.page === c.p0, "page " + S.page) },
 			{ say: "click ALL: every step again", act: u => u.click("#pgall"), screen: () => ok(S.viewAll && $all('#seq .st[data-t="0"]').length === V.len, $all('#seq .st[data-t="0"]').length + " steps") }
 		],
@@ -420,7 +420,7 @@ const MdJourneys = (() => {
 			/* D3 (DESIGN-keymap.md): Delete takes only selected steps; the LCD's Clr clears the page shown */
 			{ say: "press Delete with no step selected: nothing is cleared", act: (u, c) => { if (S.stepSel) clearSel(); c.lb = lit(c.b); document.activeElement?.blur?.(); u.key("Delete"); },
 				screen: c => ok(same(lit(c.b), c.lb), "lit " + lit(c.b).join(",")), machine: c => ok(same(trigsOf(c.b).filter(inLen), c.ta.filter(inLen)), "pattern " + trigsOf(c.b).join(",")) },
-			{ say: "click Clr on the LCD: the track's steps are cleared", act: u => u.click('[data-sec="clear"]'), screen: c => ok(!lit(c.b).length, "lit " + lit(c.b).join(",")), machine: c => ok(!trigsOf(c.b).length, "pattern " + trigsOf(c.b).join(",")) },
+			{ say: "click Clr over the grid: the track's steps are cleared", act: u => u.click('[data-sec="clear"]'), screen: c => ok(!lit(c.b).length, "lit " + lit(c.b).join(",")), machine: c => ok(!trigsOf(c.b).length, "pattern " + trigsOf(c.b).join(",")) },
 			{ say: "Cmd+Z twice: the track is as before", act: async u => { u.key("z", { cmd: true }); await sleep(800); u.key("z", { cmd: true }); }, machine: c => ok(same(trigsOf(c.b), c.tb), "pattern " + trigsOf(c.b).join(",")), within: 8000 }
 		]
 	};
@@ -440,7 +440,7 @@ const MdJourneys = (() => {
 				machine: c => ok(c.t0.includes(c.s) === trigsOf(c.t).includes(c.s) && !trigsOf(c.t).some(s => !c.t0.includes(s)), "a Cmd-click changed the pattern: " + trigsOf(c.t).join(",")) },
 			{ say: "press Cmd+C", act: u => { document.activeElement?.blur?.(); u.key("c", { cmd: true }); }, machine: () => ok(V.clipboard.stepsSize?.length === 1 && V.clipboard.stepsSize?.tracks === 1, "clipboard " + JSON.stringify(V.clipboard.stepsSize)) },
 			{ say: "Cmd-click an empty step of the same track", act: (u, c) => u.click(cell(c.t, c.d), { cmd: true }), screen: c => ok($1(cell(c.t, c.d)).classList.contains("selx") && !$1(cell(c.t, c.s)).classList.contains("selx") && $1('[data-sec="paste"]').classList.contains("onsel"), "not selected, or PASTE not marked for it") },
-			{ say: "click PASTE on the LCD: the trig lands on the selected step", act: u => u.click('[data-sec="paste"]'), screen: c => ok(pressed(cell(c.t, c.d)), "not lit"), machine: c => ok(trigsOf(c.t).includes(c.d), "pattern " + trigsOf(c.t).join(",")) },
+			{ say: "click PASTE over the grid: the trig lands on the selected step", act: u => u.click('[data-sec="paste"]'), screen: c => ok(pressed(cell(c.t, c.d)), "not lit"), machine: c => ok(trigsOf(c.t).includes(c.d), "pattern " + trigsOf(c.t).join(",")) },
 			{ say: "Cmd-drag from step 1 of the track to step 4 of the next: a block", act: async (u, c) => { c.b0 = [c.t, c.t + 1].map(t => trigsOf(t).filter(s => s < 4));
 					/* nothing selected first (Escape): the paste left its step selected, and the step menu's "⋯" key sits on that step, over the cells the drag goes through when the cells are small */
 					document.activeElement?.blur?.(); u.key("Escape"); await sleep(300); await u.drag(cell(c.t, 0), [cell(c.t, 2), cell(c.t + 1, 3)], { cmd: true }); },
@@ -448,7 +448,7 @@ const MdJourneys = (() => {
 			{ say: "press Cmd+D: the block again on steps 5-8", act: u => { document.activeElement?.blur?.(); u.key("d", { cmd: true }); },
 				machine: c => ok([c.t, c.t + 1].every((t, k) => same(trigsOf(t).filter(s => s >= 4 && s < 8).map(s => s - 4), c.b0[k])), "steps 5-8 " + [c.t, c.t + 1].map(t => trigsOf(t).filter(s => s >= 4 && s < 8).join(",")).join(" / ")),
 				screen: () => ok(S.stepSel?.from === 4 && $all("#seq .st.selx").length === 8, "selection " + JSON.stringify(S.stepSel)) },
-			{ say: "click CLR on the LCD: the selected block (steps 5-8 of both tracks) is cleared, nothing else", act: (u, c) => { c.out = [c.t, c.t + 1].map(t => trigsOf(t).filter(s => s < 4 || s >= 8)); u.click('[data-sec="clear"]'); },
+			{ say: "click CLR over the grid: the selected block (steps 5-8 of both tracks) is cleared, nothing else", act: (u, c) => { c.out = [c.t, c.t + 1].map(t => trigsOf(t).filter(s => s < 4 || s >= 8)); u.click('[data-sec="clear"]'); },
 				machine: c => ok([c.t, c.t + 1].every((t, k) => !trigsOf(t).some(s => s >= 4 && s < 8) && same(trigsOf(t).filter(s => s < 4 || s >= 8), c.out[k])), "pattern " + [c.t, c.t + 1].map(t => trigsOf(t).join(",")).join(" / ")) },
 			{ say: "press Esc: no selection", act: u => u.key("Escape"), screen: () => ok(!S.stepSel && !$all("#seq .st.selx").length, "still selected") },
 			{ say: "Cmd+Z three times (paste, duplicate, clear): both tracks as before", act: async u => { for (let i = 0; i < 3; i++) { u.key("z", { cmd: true }); await sleep(800); } },
@@ -771,7 +771,7 @@ const MdJourneys = (() => {
 		steps: [
 			go("seq"),
 			{ say: "pick a track with trigs and the first lane", act: async (u, c) => { await settled(); const shown = steps(), onShown = t => trigsOf(t).filter(s => shown.includes(s)); c.t = [...Array(16).keys()].find(t => onShown(t).length >= 3 && soundTracks().includes(t)); u.click(rail(c.t)); await settled(); c.ln = S.lane; c.i = pidx(c.t, c.ln); c.s = onShown(c.t); c.m0 = JSON.stringify(locksOf(c.t, c.i)); c.u0 = V.undoCount; },
-				screen: c => ok(S.sel === c.t && !!$1(".lanetop .xlane [data-xs=up]"), "no lane toolbox on the title row") },
+				screen: c => ok(S.sel === c.t && !!$1(".lanetools .xlane [data-xs=up]"), "no lane toolbox under the lane's title") },
 			{ say: "hover Ramp up: the lane shows it faint, nothing is written", act: async (u, c) => { await u.glide(".xlane [data-xs=up]"); $1(".xlane [data-xs=up]").dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); await sleep(100); }, screen: c => ok($all("#lane .xghost").length >= 3 && JSON.stringify([...(V.locks.get(lk(c.t, c.ln)) || [])]) === c.m0 || $all("#lane .xghost").length >= 3, `${$all("#lane .xghost").length} ghosts`), machine: c => ok(JSON.stringify(locksOf(c.t, c.i)) === c.m0, "the machine has locks written") },
 			{ say: "click Ramp up: the machine holds a lock on every step with a trig, rising", act: u => u.click(".xlane [data-xs=up]"), screen: () => ok($all("#lane .xghost").length === 0, "ghosts stay"),
 				machine: c => { const m = new Map(locksOf(c.t, c.i)), v = c.s.map(s => m.get(s)); return ok(idle() && v.length >= 3 && v.every((x, i) => x != null && (!i || x > v[i - 1])), "locks in the machine: " + v); }, within: 8000 },
@@ -1701,6 +1701,7 @@ const MdJourneys = (() => {
 			go("sampler"),
 			{ say: "set up sampling in an unused RAM slot", act: async (u, c) => { c.n = [1, 2, 3, 4].find(k => !V.tracks.some(t => t.m === "RAM-R" + k || t.m === "RAM-P" + k)); if (!c.n) throw new Error("every RAM slot is used"); u.click(`.slotk[data-slot="RAM${c.n}"]`); await sleep(300); [c.r, c.p] = setupTracks(); c.m0 = [kit().tracks[c.r].machine, kit().tracks[c.p].machine]; c.t0 = trigsOf(c.p); u.click("[data-setupgo]"); },
 				machine: c => ok(kit().tracks[c.r].machine === "RAM-R" + c.n && kit().tracks[c.p].machine === "RAM-P" + c.n, `tracks ${kit().tracks[c.r].machine} ${kit().tracks[c.p].machine}`), within: 8000 },
+			{ say: "the page keys and Follow stand on one line under the steps", act: () => until(() => !!$1(".seqfoot #pgfollow"), 6000), screen: () => { const f = $1(".seqfoot").getBoundingClientRect(), a = $1("#pgall").getBoundingClientRect(), b = $1("#pgfollow").getBoundingClientRect(); return ok(Math.abs(a.top - b.top) < 1 && b.bottom <= f.bottom + 1 && b.right <= f.right + 1, `All at ${a.top}, Follow at ${b.top}, the row ends at ${f.bottom}`); } },
 			{ say: "click up to eight chop cells quickly", act: async (u, c) => { c.s = $all("#chop [data-cp]").map(e => +e.dataset.cp).filter(s => !trigsOf(c.p).includes(s)).slice(0, 8); c.done = []; for (const s of c.s) { const q = `#chop [data-cp="${s}"]`; await until(() => !!$1(q), 1000); if (!$1(q)) continue; u.click(q); c.done.push(s); await sleep(90); } },
 				machine: c => ok(c.done.length >= 2 && c.done.every(s => trigsOf(c.p).includes(s)), "clicked " + c.done + ", player trigs " + trigsOf(c.p)), within: 8000 },
 			{ say: "wait: the kit keeps RAM-R and RAM-P", act: () => sleep(4000),
@@ -3239,10 +3240,10 @@ const MdJourneys = (() => {
 		steps: [
 			go("seq"),
 			{ say: "click ×2 on the LCD if the pattern has one page: the LEDs show the pages of the pattern's total length", act: async (u, c) => { c.n0 = V.undoCount; c.f0 = S.follow; c.a0 = S.viewAll; if (V.length <= 16) { u.click(l2("dbl")); await until(() => V.length > 16 && patDoc()?.length > 16, 8000); await until(idle, 8000); await sleep(300); } if (!S.viewAll === false) u.click("#pgall"); },
-				screen: () => ok($all(".pleds .pl").length === 4 && $all(".pleds .pl:not(.na)").length === V.len / 16, `LEDs ${$all(".pleds .pl").length}, lit ${$all(".pleds .pl:not(.na)").length}, pages ${V.len / 16}`) },
-			{ say: "click the second LED: that page is shown, and the LED marks it", act: (u, c) => u.click('.pleds .pl[data-plp="1"]'), screen: () => ok(S.page === 1 && $1('.pleds .pl[data-plp="1"]').classList.contains("cur") && !$1('.pleds .pl[data-plp="0"]').classList.contains("cur") && $1('#seq .st[data-t="0"]').dataset.s === "16", "page " + S.page) },
-			{ say: "click the first LED, turn Fol on, press PLAY: the lit LED moves to the second page when the position passes step 16", act: async (u, c) => { u.click('.pleds .pl[data-plp="0"]'); if (!S.follow) u.click("#pgfollow"); tele.steps = []; u.click("#play"); await until(() => S.step >= 16 && S.page === 1, 15000); c.pos = $1("#pos").textContent; Journey.snapshot("md-sequence-workspace"); },
-				screen: c => ok(S.page === 1 && $1('.pleds .pl[data-plp="1"]').classList.contains("cur") && /^\d\d\.\d\d$/.test(c.pos), `page ${S.page}, position ${c.pos}`), machine: () => ok(tele.last?.playing && Math.max(...tele.steps) >= 16, "steps " + tele.steps.slice(-4)), within: 16000 },
+				screen: () => ok($all(".pgseg .pl").length === V.len / 16, `keys ${$all(".pgseg .pl").length}, pages ${V.len / 16}`) },
+			{ say: "click the second LED: that page is shown, and the LED marks it", act: (u, c) => u.click('.pgseg .pl[data-plp="1"]'), screen: () => ok(S.page === 1 && $1('.pgseg .pl[data-plp="1"]').classList.contains("cur") && !$1('.pgseg .pl[data-plp="0"]').classList.contains("cur") && $1('#seq .st[data-t="0"]').dataset.s === "16", "page " + S.page) },
+			{ say: "click the first LED, turn Fol on, press PLAY: the lit LED moves to the second page when the position passes step 16", act: async (u, c) => { u.click('.pgseg .pl[data-plp="0"]'); if (!S.follow) u.click("#pgfollow"); tele.steps = []; u.click("#play"); await until(() => S.step >= 16 && S.page === 1, 15000); c.pos = $1("#pos").textContent; Journey.snapshot("md-sequence-workspace"); },
+				screen: c => ok(S.page === 1 && $1('.pgseg .pl[data-plp="1"]').classList.contains("cur") && /^\d\d\.\d\d$/.test(c.pos), `page ${S.page}, position ${c.pos}`), machine: () => ok(tele.last?.playing && Math.max(...tele.steps) >= 16, "steps " + tele.steps.slice(-4)), within: 16000 },
 			{ say: "press STOP", act: u => u.click("#play"), screen: () => ok(!V.playing, "playing") }
 		],
 		async tidy(u, c) { if (V.playing) u.click("#play"); if (c.f0 != null && S.follow !== c.f0) u.click("#pgfollow"); if (c.a0 != null && S.viewAll !== c.a0) u.click("#pgall"); await back(u, c); }
@@ -3304,7 +3305,7 @@ const MdJourneys = (() => {
 		name: "md-seq-clear-page", proves: ["MD-119"],
 		steps: [
 			go("seq"),
-			{ say: "pick a track with trigs and click Clr on the LCD: its page is empty, the other tracks keep theirs", act: async (u, c) => { c.a = soundTracks().find(t => trigsOf(t).length >= 2) ?? soundTrack(); c.o = soundTracks().find(t => t !== c.a && trigsOf(t).length) ?? 0; c.ta = trigsOf(c.a); c.to = trigsOf(c.o); u.click(rail(c.a)); await sleep(200); if (S.stepSel) clearSel(); u.click('.lcdsec [data-sec="clear"]'); },
+			{ say: "pick a track with trigs and click Clr over the grid: its page is empty, the other tracks keep theirs", act: async (u, c) => { c.a = soundTracks().find(t => trigsOf(t).length >= 2) ?? soundTrack(); c.o = soundTracks().find(t => t !== c.a && trigsOf(t).length) ?? 0; c.ta = trigsOf(c.a); c.to = trigsOf(c.o); u.click(rail(c.a)); await sleep(200); if (S.stepSel) clearSel(); u.click('[data-sec="clear"]'); },
 				machine: c => ok(!trigsOf(c.a).filter(s => s < 16).length && same(trigsOf(c.o), c.to), `track ${c.a + 1} ${trigsOf(c.a)}, other ${trigsOf(c.o)}`), screen: c => ok(!lit(c.a).filter(s => s < 16).length && lit(c.o).length === c.to.filter(s => s < V.len).length, "lit " + lit(c.a)), within: 8000 },
 			{ say: "press Cmd+Z: the trigs are back", act: () => blur(), ...undoKey, machine: c => ok(same(trigsOf(c.a), c.ta), "trigs " + trigsOf(c.a)), within: 8000 }
 		]

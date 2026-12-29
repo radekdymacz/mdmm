@@ -1,6 +1,6 @@
 
 /* ===== GEN and MUTATE on the page (MM-PORT-PLAN.md d, the Machinedrum Editor's DESIGN-generators.md §5) =====
-   The GEN bar, always under the piano roll on Pattern (it holds the PAGE control too), and the MUTATE bar, always
+   The action bar over the piano roll on Pattern (its dice key opens GEN), and the MUTATE bar, always
    over the Kit pages. Both are live: a change writes at once. A run of changes in one context (the workspace,
    the selected track, the pattern or the kit) is one gesture, one undo step: the commits after each click wait
    (genHeld, like rotate's rotHold) until the run ends, on another context, any other edit, undo or redo. Each change
@@ -101,8 +101,6 @@ function genNotesHtml(sp,t,bare){const n=sp.notes;if(!n||sp.kind==="keep"||isMid
 /* the step gestures behind a small ? key (a click: the list of keys) */
 function stepLegend(){const midi=isMidiT(S.sel),row=(cls,what,how)=>`<span>${cls!=null?`<i class="lg on ${cls}"></i>`:`<i class="lg none"></i>`}<b>${what}</b>${how}</span>`;
  return`<span class="steplegend"><button class="glegkey" id="steplegend" aria-label="Step gestures" aria-describedby="steplegpop">?</button><span class="legend glegpop" id="steplegpop" role="tooltip">${row("","Note","click in the roll; drag up or down for pitch, sideways to paint (alt: erase)")}${midi?"":row("g","Trigless","no envelope trigs (the ENV row)")}${row("y","Note off","alt-click an empty step")}${row("lk","Has locks","a lock on the step")}${row(null,"Fill","⌘-click: every 2nd step from there to the end gets the note (from a note: off); ⌘⇧-click: every 4th")}${S.dock==="arp"&&!midi?row(null,"Arp",dockHelp(S.sel,"arp")[1]):""}<small>? the list of keys</small></span></span>`}
-/* the bar under the roll: the step legend, the roll's keys, the page keys (the lane toolbox is on the lock lane's header row, 70-seq.js) */
-function genBarHtml(){return`<div class="genbar">${rollKeysHtml()}${stepLegend()}<i class="gdiv"></i>${pageKeys()}</div>`}
 /* ===== The GEN dialog (Radek, 2026-10-14; the Machinedrum Editor's mdDeskGenUi.js has the same one). Opened by the dice key of a track
    in the rail; it fills that track. One session: opening it starts one, DONE (Enter) keeps what it wrote, CANCEL (Esc) takes it back
    (Undo, once for each run the session made: a run is one undo step, and the session has one run for each track it was on). The

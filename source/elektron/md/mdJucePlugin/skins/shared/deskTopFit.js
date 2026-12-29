@@ -44,9 +44,10 @@ const TopFit = (() => {
 		const border = getComputedStyle(panel).boxSizing === "border-box";
 		const pad = border ? 0 : (parseFloat(getComputedStyle(panel).paddingLeft) || 0) + (parseFloat(getComputedStyle(panel).paddingRight) || 0);
 		for (let pass = 0; pass < 8; pass++) {
-			let most = 0;
-			for (const w of names) { show(w); most = Math.max(most, deficit()); }
-			if (most <= 0.5) break;
+			let most = 0, wide = 0;
+			for (const w of names) { show(w); most = Math.max(most, deficit()); wide = Math.max(wide, panel.getBoundingClientRect().width); }
+			/* every line 2 fits: the widest panel of them all is the one size (Pattern and Kit have no clipboard keys on it) */
+			if (most <= 0.5) { panel.style.minWidth = (wide - pad) + "px"; break; }
 			/* the panel's other columns take their share of what it grows by: a little more than the deficit each pass */
 			panel.style.minWidth = (panel.getBoundingClientRect().width - pad + most * 1.4 + 1) + "px";
 		}

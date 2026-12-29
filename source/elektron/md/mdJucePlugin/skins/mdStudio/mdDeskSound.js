@@ -88,7 +88,7 @@ function renderSound() {
 			<label title="Trig group: this track's trig also trigs the chosen track. Trig relations do not chain.">Trig${relSel("tg", "trigGroup", "trigs")}</label></div>` }];
 	$("#main").innerHTML = `<div class="snd mutating">
   <div class="sndhead">${machButton(tr)}${tonalSwitch(tr)}
-   <div class="genband mutband" id="mutband" title="The groups follow the sound's path: synthesis, effects, routing, then the LFO and the track's relations. Drag a dot or a box; hold Alt to move the same knob on every track (Control All).">${mutStripHtml()}</div></div>
+   <div class="genband mutband" id="mutband" title="The groups follow the sound's path: synthesis, effects, routing, then the LFO and the track's relations. Drag a dot or a box; hold Alt to move the same knob on every track (Control All).">${mutStripHtml()}</div>${SecKeys.html()}</div>
   ${sgRow(syn, "synrow", color)}
   ${sgRow(fxrt, "fxrow", color)}
   ${sgRow(lfo, "lforow", color)}

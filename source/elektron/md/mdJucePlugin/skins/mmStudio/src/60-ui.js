@@ -73,7 +73,7 @@ function applyPattern(p){const kc=S.patKit[p]!==S.kit;
 
 /* ===== Top bar ===== */
 function renderTop(){
- Shelf.draw();
+ Shelf.draw();SecKeys.place(S.ws);
  $$("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.ws===S.ws));
  {const ck=$("#controlkey");if(ck){ck.setAttribute("aria-pressed",S.ws==="control");ck.classList.toggle("on",S.ws==="control");const l=ck.querySelector(".led");if(l)l.classList.toggle("on",S.ws==="control")}}
  const lkk=$("#learnkey");if(lkk){lkk.setAttribute("aria-pressed",S.learn);lkk.classList.toggle("on",!!S.learn)}
@@ -107,7 +107,7 @@ function renderSub(){const t=S.sel,tr=trk(t);let h="";
  $("#lcd2").innerHTML=h}
 /* B-061, B-065, B-066 (skins/shared/deskTopFit.js): the LCD is as wide as the widest line 2 of any workspace asks, and the top bar
    tightens until its keys fit; it draws each workspace's line 2 in turn (nothing is painted between) and puts the shown one back */
-if(typeof TopFit!=="undefined")TopFit.connect({workspaces:()=>$$("#tabs button[data-ws]").map(b=>b.dataset.ws),current:()=>S.ws,show:ws=>{S.ws=ws;renderSub()}});
+if(typeof TopFit!=="undefined")TopFit.connect({workspaces:()=>$$("#tabs button[data-ws]").map(b=>b.dataset.ws),current:()=>S.ws,show:ws=>{S.ws=ws;SecKeys.place(ws);renderSub()}});
 /* B-030: an edit of the tempo while the DAW sets it is refused with a word (drag, arrows, tap) */
 function tempoLocked(){if(!S.hostTempo)return false;toast("The DAW sets the tempo. Change it there.");return true}
 

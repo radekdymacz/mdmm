@@ -162,7 +162,7 @@ function kitAt(e) {
 	/* in place: the page's renders wait for the drag (Held) */
 	$$("#lane .base").forEach(b => b.style.setProperty("--bf", (v / 127).toFixed(4)));
 	const k = $("#lane .kvl"); if (k) { k.textContent = laneFmt(v); k.style.bottom = kitLabelAt(v); k.className = kitLabelCls(v); }
-	const h = $("[data-kitvalue]"); if (h) { h.setAttribute("aria-label", "Kit value " + laneFmt(v)); h.title = `Kit value ${laneFmt(v)}: drag up or down, or use arrow keys, to change the sound; the step columns edit locks`; }
+	const h = $("[data-kitvalue]"); if (h) { const b = h.querySelector?.("b"); if (b) b.textContent = laneFmt(v); h.setAttribute("aria-label", "Kit value " + laneFmt(v)); h.title = `Kit value ${laneFmt(v)}: drag up or down, or use arrow keys, to change the sound; the step columns edit locks`; }
 	syncControls(); redraw();
 }
 function kitNudge(e) {
@@ -428,7 +428,7 @@ function selCell(e, d) {
 main.addEventListener("pointerdown", e => {
 	if (e.button !== 0 || V.rec || S.ws !== "seq") return;
 	const st = e.target.closest("#seq .st"), ru = e.target.closest("#seq .rul[data-s]");
-	if (!st && !ru) { if (!e.target.closest("#seq")) clearSel(); return; }
+	if (!st && !ru) { if (!e.target.closest("#seq," + SEL_KEYS)) clearSel(); return; }
 	const d = selStart(e, st ? { t: +st.dataset.t, s: +st.dataset.s } : { s: +ru.dataset.s }, !st);
 	if (!d) return;
 	if (!V.loaded) { toast("The pattern is not loaded yet."); return; }

@@ -49,7 +49,30 @@ document.addEventListener("wheel", e => { const v = e.target.closest?.(".gv[data
 /* how much a dragged value moves a notch: the percentages two */
 const gvDragStep = k => k === "dens" || k === "amt" || k === "racc" ? 2 : 1;
 
-/* the step-gesture popup (the ? key): it opens above the key and is kept fully inside the window, right of the track list (it is measured while hidden, then shifted) */
+/* ===== The Pattern page's action bar (Radek, 2026-12-29: "buttons actions are in one place"): one row over the grid,
+   as wide as the grid. Left: what a click writes (the trig types, the new note's length). Right: the steps shown (All, 1 to 4),
+   Follow, the clipboard's keys, the generator of the selected track, the ? key. */
+/* the steps shown: All, and one key for each page the pattern has; [ and ] step through the pages */
+const pageSeg = (n, cur, all, follow) => `<span class="pgwrap"><span class="pagectl pgseg" role="group" aria-label="Steps shown"><button class="akey" id="pgall" aria-pressed="${all}" title="Show all steps">All</button>${Array.from({ length: n }, (_, k) => `<button class="akey pl${!all && k === cur ? " cur" : ""}" data-plp="${k}" aria-pressed="${!all && k === cur}" aria-label="Page ${k + 1}: steps ${k * 16 + 1} to ${k * 16 + 16}" title="Steps ${k * 16 + 1} to ${k * 16 + 16}. Keys [ and ]: the page before, the next page"><i class="led"></i>${k + 1}</button>`).join("")}</span><button class="akey" id="pgfollow" aria-pressed="${follow}" title="The page follows the play position"><i class="led"></i>Follow</button></span>`;
+/* COPY CLR PASTE and their menu: one set of keys, on the LCD's second line; the pages with an action
+   bar of their own (Pattern, Kit) show it there instead (SecKeys.place, from the page's top render), so each key is there once */
+const SecKeys = {
+	inPage: ws => ws === "seq" || ws === "sound",
+	keys: null,
+	html() { return `<span class="lcdsec actsec" role="group" aria-label="Clipboard">${this.keys || ""}</span>`; },
+	place(ws) {
+		const inPage = this.inPage(ws);
+		const lcd = document.querySelector(".lcdpanel .lcdsec"); if (!lcd) return;
+		if (this.keys == null) this.keys = lcd.innerHTML;
+		if (inPage ? lcd.innerHTML : !lcd.innerHTML) lcd.innerHTML = inPage ? "" : this.keys;
+	}
+};
+/* the keys of the page that work on the selected steps: a press on them keeps the selection */
+const SEL_KEYS = ".actsec,#lockLane";
+const diceSvg = `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><circle cx="5.6" cy="5.6" r=".9"/><circle cx="10.4" cy="5.6" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="5.6" cy="10.4" r=".9"/><circle cx="10.4" cy="10.4" r=".9"/></svg>`;
+const actBar = (left, pages, t, name, legend) => `<div class="actbar">${left}<i class="actgap"></i>${pages}${SecKeys.html()}<button class="akey adice" data-genopen="${t}" aria-label="GEN, ${name}" title="GEN: generate ${name}">${diceSvg}</button>${legend}</div>`;
+
+/* the step-gesture popup (the ? key): it opens under the key and is kept fully inside the window, right of the track list (it is measured while hidden, then shifted) */
 function legendFit(box) {
 	const p = box && box.querySelector(".glegpop"); if (!p) return;
 	p.style.transform = ""; const r = p.getBoundingClientRect(), rail = document.querySelector("#rail"), lo = (rail ? rail.getBoundingClientRect().right : 0) + 8, hi = innerWidth - 8;

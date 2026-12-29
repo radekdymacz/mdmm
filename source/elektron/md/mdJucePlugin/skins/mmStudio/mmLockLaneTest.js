@@ -137,7 +137,7 @@ check(/of 62 locked parameters/.test(meterEl.title), "the lock meter's tooltip c
 	const key = { dataset: { s: "2" }, getBoundingClientRect: () => ({ bottom: 124, top: 0, height: 124, left: 20, right: 30, width: 10 }), insertAdjacentHTML() { }, querySelector: q => q === ".base" ? {} : null };
 	key.closest = q => q === ".lb" ? key : null;
 	const handle = { closest: q => q === "[data-kitvalue]" ? handle : null, style: {}, setAttribute() { } };
-	hooks["#lane"] = laneBox; hooks["#lane .lb"] = key; hooks["#lane [data-kitvalue]"] = handle; hooks.under = key;
+	hooks["#lane"] = laneBox; hooks["#lane .lb"] = key; hooks["[data-kitvalue]"] = handle; hooks.under = key;
 	const at = (y, target = key, m = {}) => Object.assign({ button: 0, clientX: 25, clientY: y, target, pointerId: 1, preventDefault() { } }, m);
 	const M = p.mockup, yOf = v => 124 - 6 - 110 * v / 127;
 	const ops = () => p.sent.map(m => JSON.stringify(m));
@@ -165,8 +165,9 @@ check(/of 62 locked parameters/.test(meterEl.title), "the lock meter's tooltip c
 	M.HOST.commit = hc;
 	for (const k of Object.keys(hooks)) delete hooks[k];
 	S.tracks[TRK].v.AMP[0] = 80; lane("AMP.0", { 2: 90, 10: 30 });
+	hooks["#lanekit"] = { innerHTML: "" };
 	let html = draw("AMP.0");
-	check(/data-kitvalue class="kitvalue"/.test(html) && /aria-label="Kit value 80"/.test(html), "the gutter visibly labels KIT and names its current value");
+	check(!/data-kitvalue/.test(html) && /class="kitvalue" aria-label="Kit value 80"/.test(hooks["#lanekit"].innerHTML), "the KIT window stands outside the lane and shows its current value");
 	check(/<span class="vl"[^>]*>90<\/span>/.test(html) && /<span class="vl"[^>]*>30<\/span>/.test(html) && /<span class="kvl"[^>]*>80<\/span>/.test(html), "locks and kit retain their separate value labels");
 	check(/<div class="lb [^"]*" data-s="2" title="[^"]*"><div class="base"/.test(html), "the baseline remains a reference on a trig step");
 	check((html.match(/class="kvl"/g) || []).length === 1 && html.lastIndexOf('class="kvl"') > html.lastIndexOf('data-s="10"'), "the kit value label is still once at the lane's right end");

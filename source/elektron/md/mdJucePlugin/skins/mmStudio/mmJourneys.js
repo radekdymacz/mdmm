@@ -440,7 +440,7 @@ const MmJourneys = (() => {
 		steps: [
 			go("seq"),
 			{ say: "pick a synth track with notes, the Locks tab and its lane", act: async (u, c) => { const onShown = t => trigsOf(t).filter(s => s >= vis()[0] && s < Math.min(vis()[1], S().len)); c.t = [0, 1, 2, 3, 4, 5].find(t => onShown(t).length >= 3) ?? 0; u.click(rail(c.t)); await sleep(200); if ($1('[data-dock="locks"]')) u.click('[data-dock="locks"]'); await sleep(200); c.pid = S().lane; c.s = onShown(c.t); c.m0 = JSON.stringify(laneLocks(c.t, c.pid)); },
-				screen: c => ok(S().sel === c.t && !!$1(".lanetop .xlane [data-xs=up]"), "no lane toolbox on the lock lane's header row") },
+				screen: c => ok(S().sel === c.t && !!$1(".lanetools .xlane [data-xs=up]"), "no lane toolbox under the lock lane's tabs") },
 			{ say: "hover Ramp up: the lane shows it faint, nothing is written", act: async (u, c) => { await u.glide(".xlane [data-xs=up]"); $1(".xlane [data-xs=up]").dispatchEvent(new PointerEvent("pointerover", { bubbles: true })); await sleep(100); }, screen: c => ok($all("#lane .xghost").length >= 3, `${$all("#lane .xghost").length} ghosts`), machine: c => ok(JSON.stringify(laneLocks(c.t, c.pid)) === c.m0, "the machine has locks written") },
 			{ say: "click Ramp up: the machine holds a lock on every note, rising", act: u => u.click(".xlane [data-xs=up]"), screen: () => ok($all("#lane .xghost").length === 0, "ghosts stay"),
 				machine: c => { const m = new Map(laneLocks(c.t, c.pid)), v = c.s.map(s => m.get(s)); return ok(v.length >= 3 && v.every((x, i) => x != null && (!i || x >= v[i - 1])) && v[v.length - 1] > v[0], "locks in the machine: " + v); }, within: 20000 },
@@ -475,7 +475,7 @@ const MmJourneys = (() => {
 			{ ...undoKey, say: "press Cmd+Z: the lock is gone", act: u => { blur(); u.key("z", { cmd: true }); }, machine: c => ok(laneLocks(c.t, c.lane).length === c.l0, "locks " + JSON.stringify(laneLocks(c.t, c.lane))), within: 20000 },
 			{ say: "drag the labelled KIT handle in the gutter: the kit value follows, no lock is drawn", act: async (u, c) => { c.l0 = laneLocks(c.t, c.lane).length; c.u0 = machine().history?.undoCount || 0; c.k0 = getP(c.t, c.lane);
 					const { mx } = laneMeta(), dy = c.k0 > mx / 2 ? 30 : -30;
-					await u.drag("#lane [data-kitvalue]", [[0, dy / 2], [0, dy]], {}, { click: false }); },
+					await u.drag("#lanekit [data-kitvalue]", [[0, dy / 2], [0, dy]], {}, { click: false }); },
 				screen: c => { const { m } = laneMeta(), v = getP(c.t, c.lane), k = $1("#lane .kvl"); return ok(v !== c.k0 && !!k && k.textContent === fmt(m, v), `kit ${c.k0} -> ${v}, number ${k?.textContent}`); },
 				machine: c => { const v = wk().tracks[c.t].pages[c.pg][c.pi]; return ok(v === getP(c.t, c.lane) && v !== c.k0 && laneLocks(c.t, c.lane).length === c.l0, `machine ${v}, page ${getP(c.t, c.lane)}, was ${c.k0}; locks ${laneLocks(c.t, c.lane).length} (was ${c.l0})`); }, within: 20000 },
 			{ say: "the whole drag was one undo step", machine: c => ok((machine().history?.undoCount || 0) === c.u0 + 1, `undo steps ${c.u0} -> ${machine().history?.undoCount}`), within: 8000 },
@@ -1429,7 +1429,7 @@ const MmJourneys = (() => {
 		steps: [
 			go("seq"),
 			{ say: "click ALL off: one page of 16 steps", act: u => { if (S().viewAll) u.click("#pgall"); }, screen: () => ok(!S().viewAll && vis()[1] - vis()[0] === 16, "view " + vis().join("-")) },
-			{ say: "click PAGE: the next page (when the pattern is longer than 16)", act: (u, c) => { c.p0 = S().page; if (S().len > 16) u.click("#pgkey"); }, screen: c => ok(S().len <= 16 || S().page === (c.p0 + 1) % (S().len / 16), "page " + S().page) },
+			{ say: "click the next page's number (when the pattern is longer than 16)", act: (u, c) => { c.p0 = S().page; if (S().len > 16) u.click(`.pgseg [data-plp="${(S().page + 1) % (S().len / 16)}"]`); }, screen: c => ok(S().len <= 16 || S().page === (c.p0 + 1) % (S().len / 16), "page " + S().page) },
 			{ say: "press [: back", act: u => { blur(); if (S().len > 16) u.key("["); }, screen: c => ok(S().page === c.p0, "page " + S().page) },
 			{ say: "click ALL: every step", act: u => u.click("#pgall"), screen: () => ok(S().viewAll && vis()[1] === S().len, "view " + vis().join("-")) }
 		],
@@ -1443,7 +1443,7 @@ const MmJourneys = (() => {
 			{ say: "pick another track and press Cmd+V", act: async (u, c) => { u.click(rail(c.b)); await sleep(200); blur(); u.key("v", { cmd: true }); }, machine: c => ok(same(trigsOf(c.b), c.ta), "track " + (c.b + 1) + " " + trigsOf(c.b).join(",")), within: 15000 },
 			/* D3 (DESIGN-keymap.md, K7): Delete takes only selected steps; the LCD's Clr clears the page shown */
 			{ say: "press Delete with no step selected: nothing is cleared", act: (u, c) => { if (S().stepSel) clearSel(); blur(); u.key("Delete"); }, machine: c => ok(same(trigsOf(c.b), c.ta), "track " + trigsOf(c.b).join(",")), within: 3000 },
-			{ say: "click Clr on the LCD: the page is cleared", act: u => u.click('[data-sec="clear"]'), machine: c => ok(!trigsOf(c.b).length, "track " + trigsOf(c.b).join(",")), within: 15000 },
+			{ say: "click Clr over the roll: the page is cleared", act: u => u.click('[data-sec="clear"]'), machine: c => ok(!trigsOf(c.b).length, "track " + trigsOf(c.b).join(",")), within: 15000 },
 			{ say: "Cmd+Z twice: as before", act: async (u, c) => { await undoUntil(u, () => same(trigsOf(c.b), c.tb), 3); }, machine: c => ok(same(trigsOf(c.b), c.tb), "track " + trigsOf(c.b).join(",")), within: 15000 }
 		]
 	};
@@ -2079,16 +2079,16 @@ const MmJourneys = (() => {
 			{ say: "the track's arpeggiator OFF (Arp tab, OFF key): new notes get the draw length (B-179)", act: arpOff,
 				screen: c => ok(S().tracks[c.t].arp.MODE === 0, `arp mode ${S().tracks[c.t].arp.MODE}`),
 				machine: c => ok(arpIsOff(c), `arp mode ${S().tracks[c.t].arp.MODE}, pattern ${patDoc()?.tracks[c.t]?.arp?.mode}`), within: 15000 },
-			{ say: "the Len key at 1/16", act: async (u, c) => { c.l0 = S().rollLen; await drawLen(u, 1); }, screen: () => ok($1("#rolllen").textContent === "1/16", "Len " + $1("#rolllen").textContent) },
+			{ say: "the Len key at 1/16", act: async (u, c) => { c.l0 = S().rollLen; await drawLen(u, 1); }, screen: () => ok($1("#rolllen b").textContent === "1/16", "Len " + $1("#rolllen b").textContent) },
 			{ say: "click the run's first cell: a 1/16 note, a NOTE OFF on the next step (it does not run into the next note)", act: (u, c) => {
 				c.run = freeRun(c.t, 6); c.n = freePitch(c.t, c.run[0]); c.t0 = trigsOf(c.t); c.o0 = offsOf(c.t); if (S().stepSel) clearSel(); clickAt(u, c.t, c.run[0], c.n); },
 				screen: c => ok(!!S().tracks[c.t].steps[c.run[0]]?.n && !!S().tracks[c.t].steps[c.run[1]]?.off, "roll " + JSON.stringify(S().tracks[c.t].steps.slice(c.run[0], c.run[0] + 2))),
 				machine: c => ok(trigsOf(c.t).includes(c.run[0]) && offsOf(c.t).includes(c.run[1]), `pattern trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
 			{ say: "click the Len key (1/8), then the run's fourth cell: a note two steps long", act: async (u, c) => { u.click("#rolllen"); await sleep(150); clickAt(u, c.t, c.run[3], c.n); },
-				screen: c => ok($1("#rolllen").textContent === "1/8" && !!S().tracks[c.t].steps[c.run[5]]?.off, "Len " + $1("#rolllen").textContent + ", roll " + JSON.stringify(S().tracks[c.t].steps.slice(c.run[3], c.run[3] + 3))),
+				screen: c => ok($1("#rolllen b").textContent === "1/8" && !!S().tracks[c.t].steps[c.run[5]]?.off, "Len " + $1("#rolllen b").textContent + ", roll " + JSON.stringify(S().tracks[c.t].steps.slice(c.run[3], c.run[3] + 3))),
 				machine: c => ok(trigsOf(c.t).includes(c.run[3]) && offsOf(c.t).includes(c.run[5]), `pattern trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
 			{ say: "drag the first note's end over two more steps: it lasts three steps, up to the next note (its NOTE OFF goes); new notes get 3/16", act: (u, c) => dragAt(u, c.t, [c.run[0], c.n], [c.run[2], c.n, 5], {}, true),
-				screen: c => ok(!S().tracks[c.t].steps[c.run[1]] && $1("#rolllen").textContent === "3/16", "roll " + JSON.stringify(S().tracks[c.t].steps.slice(c.run[0], c.run[0] + 3)) + ", Len " + $1("#rolllen").textContent),
+				screen: c => ok(!S().tracks[c.t].steps[c.run[1]] && $1("#rolllen b").textContent === "3/16", "roll " + JSON.stringify(S().tracks[c.t].steps.slice(c.run[0], c.run[0] + 3)) + ", Len " + $1("#rolllen b").textContent),
 				machine: c => ok(!offsOf(c.t).includes(c.run[1]) && trigsOf(c.t).includes(c.run[0]), `NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
 			{ say: "Cmd+Z three times: the track as before", act: async (u, c) => { await undoUntil(u, () => same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0), 4); },
 				machine: c => ok(same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0), `pattern trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 }
@@ -2219,7 +2219,7 @@ const MmJourneys = (() => {
 			{ say: "press Cmd+C", act: u => { blur(); u.key("c", { cmd: true }); }, screen: () => ok(/Copied/.test($1("#toast")?.textContent || ""), "toast " + $1("#toast")?.textContent) },
 			{ say: "Cmd-click an empty step of the same track", act: (u, c) => { const p = rollCell(c.t, c.d); u.click(p.c, { cmd: true }, p.fx, p.fy); },
 				screen: c => ok(same(selCells(), [c.d]) && $1('[data-sec="paste"]').classList.contains("onsel"), "selected " + selCells().join(",") + ", PASTE marked " + $1('[data-sec="paste"]').classList.contains("onsel")) },
-			{ say: "click PASTE on the LCD: the note lands on the selected step", act: u => u.click('[data-sec="paste"]'), screen: c => ok(!!S().tracks[c.t].steps[c.d]?.n, "roll shows nothing there"),
+			{ say: "click PASTE over the roll: the note lands on the selected step", act: u => u.click('[data-sec="paste"]'), screen: c => ok(!!S().tracks[c.t].steps[c.d]?.n, "roll shows nothing there"),
 				machine: c => ok(trigsOf(c.t).includes(c.d), "pattern " + trigsOf(c.t).join(",")), within: 15000 },
 			{ say: "Cmd-drag in the roll from step 1 to step 4: a block", act: async (u, c) => { c.b0 = [c.t, c.t + 1].map(t => trigsOf(t).filter(s => s < 4)); await dragRoll(u, c.t, [0, 2, 3], { cmd: true }); },
 				screen: c => ok(same(S().stepSel, { t: c.t, n: 1, from: 0, to: 4 }), "selection " + JSON.stringify(S().stepSel)) },
@@ -2228,7 +2228,7 @@ const MmJourneys = (() => {
 			{ say: "press Cmd+D: the block again on steps 5-8", act: u => { blur(); u.key("d", { cmd: true }); },
 				machine: c => ok([c.t, c.t + 1].every((t, k) => same(trigsOf(t).filter(s => s >= 4 && s < 8).map(s => s - 4), c.b0[k])), "steps 5-8 " + [c.t, c.t + 1].map(t => trigsOf(t).filter(s => s >= 4 && s < 8).join(",")).join(" / ")),
 				screen: () => ok(S().stepSel?.from === 4 && S().stepSel?.n === 2, "selection " + JSON.stringify(S().stepSel)), within: 15000 },
-			{ say: "click CLR on the LCD: the selected block (steps 5-8 of both tracks) is cleared, nothing else", act: (u, c) => { c.out = [c.t, c.t + 1].map(t => trigsOf(t).filter(s => s < 4 || s >= 8)); u.click('[data-sec="clear"]'); },
+			{ say: "click CLR over the roll: the selected block (steps 5-8 of both tracks) is cleared, nothing else", act: (u, c) => { c.out = [c.t, c.t + 1].map(t => trigsOf(t).filter(s => s < 4 || s >= 8)); u.click('[data-sec="clear"]'); },
 				machine: c => ok([c.t, c.t + 1].every((t, k) => !trigsOf(t).some(s => s >= 4 && s < 8) && same(trigsOf(t).filter(s => s < 4 || s >= 8), c.out[k])), "pattern " + [c.t, c.t + 1].map(t => trigsOf(t).join(",")).join(" / ")), within: 15000 },
 			{ say: "press Esc: no selection", act: u => { blur(); u.key("Escape"); }, screen: () => ok(!S().stepSel && !selCells().length, "still selected") },
 			{ say: "Cmd+Z three times (paste, duplicate, clear): both tracks as before", act: async (u, c) => { await undoUntil(u, () => same(trigsOf(c.t), c.t0) && same(trigsOf(c.t + 1), c.t1), 3); },
@@ -4082,8 +4082,8 @@ const MmJourneys = (() => {
 					await until(idleNow, 20000); await sleep(300);
 					c.docT = I().doc("kit", c.slot).tracks.map(t => t.machineName); u.click(ksq(c.slot)); if (await until(dlgShown, 1500)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); await until(() => machine().kit.current === c.slot, 15000); await sleep(800); },
 				machine: c => ok(c.docT.every(m => m === "GND-SIN") && machine().kit.current === c.slot && wk().tracks.every(t => t.machineName === "GND-SIN"), `slot ${c.docT}, loaded ${wk().tracks.map(t => t.machineName)}`), within: 50000 },
-			{ say: "Esc; on Kit, track 1 as FM or SID again, then CLR on the LCD: the track is GND-SIN with every page at its start, as the cleared kit's; Cmd+Z brings the machine back", act: async (u, c) => { if (!$1("#libpop").hidden) u.key("Escape"); await sleep(200); u.click(tab("sound")); await sleep(300); u.click(rail(0)); await sleep(200); u.click("#machbtn"); await until(() => !$1("#machpop").hidden, 1500); u.click('#machpop .mf[data-fam="SID"]'); await sleep(50); u.click('#machpop .mk[data-mach="SID-6581"]'); await until(() => wk().tracks[0].machineName === "SID-6581", 4000); await sleep(300);
-					const r = await nudgeBox(u, 0, "AMP", 0); c.m1 = wk().tracks[0].machineName; u.click($all(".lcdpanel button").find(b => b.textContent.trim() === "Clr")); await until(() => wk().tracks[0].machineName === "GND-SIN", 6000); await sleep(600); c.after = JSON.stringify(wk().tracks[0].pages); c.cleared = JSON.stringify(I().doc("kit", c.slot).tracks[0].pages); blur(); u.key("z", { cmd: true }); await until(() => wk().tracks[0].machineName === "SID-6581", 6000); },
+			{ say: "Esc; on Kit, track 1 as FM or SID again, then CLR in the row over the sound: the track is GND-SIN with every page at its start, as the cleared kit's; Cmd+Z brings the machine back", act: async (u, c) => { if (!$1("#libpop").hidden) u.key("Escape"); await sleep(200); u.click(tab("sound")); await sleep(300); u.click(rail(0)); await sleep(200); u.click("#machbtn"); await until(() => !$1("#machpop").hidden, 1500); u.click('#machpop .mf[data-fam="SID"]'); await sleep(50); u.click('#machpop .mk[data-mach="SID-6581"]'); await until(() => wk().tracks[0].machineName === "SID-6581", 4000); await sleep(300);
+					const r = await nudgeBox(u, 0, "AMP", 0); c.m1 = wk().tracks[0].machineName; u.click($all(".actsec button").find(b => b.textContent.trim() === "Clr")); await until(() => wk().tracks[0].machineName === "GND-SIN", 6000); await sleep(600); c.after = JSON.stringify(wk().tracks[0].pages); c.cleared = JSON.stringify(I().doc("kit", c.slot).tracks[0].pages); blur(); u.key("z", { cmd: true }); await until(() => wk().tracks[0].machineName === "SID-6581", 6000); },
 				machine: c => ok(c.m1 === "SID-6581" && c.after === c.cleared && wk().tracks[0].machineName === "SID-6581", `after CLR ${c.after} vs cleared kit ${c.cleared}; machine now ${wk().tracks[0].machineName}`), within: 20000 }
 		],
 		async tidy(u, c) { if (!$1("#libpop").hidden) u.key("Escape"); await back(u, c); if (c.k0 != null && machine().kit.current !== c.k0) { u.click("#kitf", { alt: true }); await sleep(400); u.click(ksq(c.k0)); if (await until(dlgShown, 1500)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); await until(() => machine().kit.current === c.k0, 15000); u.key("Escape"); } }
@@ -4119,8 +4119,8 @@ const MmJourneys = (() => {
 	const copyPageNote = {
 		name: "mm-seq-copy-page", proves: ["MM-185", "MM-204"],
 		steps: [
-			go("seq"), sel(0), { say: "ALL off (one page of 16 steps), COPY on the LCD with nothing selected: it names the page; PAGE to the next page, PASTE: that page holds what the first held, step for step (trigs, envelope trigs, pitches, NOTE OFFs, chords, locks)", act: async (u, c) => { c.n0 = histN(); if (S().viewAll) u.click("#pgall"); await sleep(300); while (S().page !== 0) { blur(); u.key("["); await sleep(150); }
-					if (S().stepSel) { blur(); u.key("Escape"); await sleep(150); } c.t = 0; const btn = n => $all(".lcdpanel button").find(b => b.textContent.trim() === n); u.click(btn("Copy")); await sleep(400); c.toast = $1("#toast")?.textContent || ""; u.click("#pgkey"); await sleep(300); c.p1 = S().page; u.click(btn("Paste")); await sleep(2500);
+			go("seq"), sel(0), { say: "ALL off (one page of 16 steps), COPY over the roll with nothing selected: it names the page; PAGE to the next page, PASTE: that page holds what the first held, step for step (trigs, envelope trigs, pitches, NOTE OFFs, chords, locks)", act: async (u, c) => { c.n0 = histN(); if (S().viewAll) u.click("#pgall"); await sleep(300); while (S().page !== 0) { blur(); u.key("["); await sleep(150); }
+					if (S().stepSel) { blur(); u.key("Escape"); await sleep(150); } c.t = 0; const btn = n => $all(".actbar button").find(b => b.textContent.trim() === n); u.click(btn("Copy")); await sleep(400); c.toast = $1("#toast")?.textContent || ""; u.click(`.pgseg [data-plp="${S().page + 1}"]`); await sleep(300); c.p1 = S().page; u.click(btn("Paste")); await sleep(2500);
 					c.bad = []; for (let k = 0; k < 16; k++) { const a = JSON.parse(stepFacts(0, k)), b = JSON.parse(stepFacts(0, k + 16)); if (JSON.stringify(a) !== JSON.stringify(b)) c.bad.push(`step ${k + 1}: ${JSON.stringify(a)} / ${JSON.stringify(b)}`); } },
 				screen: c => ok(/Copied T1, steps 1.16/.test(c.toast) && c.p1 === 1 && !c.bad.length, `toast "${c.toast}", page ${c.p1}, ${c.bad.slice(0, 2).join(" | ")}`), within: 20000 },
 			{ say: "a note with a lock: right-click it, Copy; right-click an empty step, Paste here: the new step has the pitch and the lock", act: async (u, c) => { while (S().page !== 0) { blur(); u.key("["); await sleep(150); } u.click("#pgall"); await sleep(300);

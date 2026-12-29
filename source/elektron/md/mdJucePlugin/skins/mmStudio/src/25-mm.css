@@ -16,6 +16,9 @@ body.althold #clearLane{color:var(--led);box-shadow:inset 0 0 0 1px var(--led)}
 @media (prefers-reduced-motion:reduce){.lockbudget.full b{animation:none}}
 /* the tracks marked for a paste to many, the rail's M/S off key, a ramp while it is drawn */
 .th.marked{box-shadow:inset 0 0 0 2px var(--led)}
+/* the track list's title stands on the action bar's line, its first track on the roll's first line */
+.ws-seq #rail .railhead{height:calc(var(--actbar) + 24px)!important;align-items:flex-start!important;line-height:28px;box-sizing:border-box}
+.ws-seq #rail .railhead .allon{height:28px}
 .railhead .allon{width:auto;height:18px;padding:0 6px;margin-left:auto;font:600 9px var(--sans);letter-spacing:.08em}
 .railhead .allon:disabled{opacity:.35;cursor:default}
 .railhead .allon:disabled:hover{background:none;color:inherit}
@@ -40,62 +43,31 @@ img,svg,canvas{-webkit-user-drag:none}
 .keyrow kbd{justify-self:start;font:500 11px var(--mono);background:var(--key);color:var(--keytext);border-radius:3px;padding:2px 6px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35);white-space:nowrap}
 /* LEN ×2 (double the pattern) hugs LEN on LCD line 2, as narrow as its text, so SWG still fits */
 .l2[data-l2=dbl]{margin-left:-8px;gap:0;width:auto!important}
-/* ===== GEN and MUTATE (MM-PORT-PLAN.md d, 76-gen.js): the Machinedrum Editor's bars (its mdDesk.css), the
-   GEN bar under the piano roll in place of the old foot row (it holds the PAGE control and the step legend's ?
-   key), the MUTATE bar over the Sound pages. The roll gives the bar's extra height; the lock lane's top border
-   is the line the rail's LOCK PARAMETER block starts on. ===== */
+/* ===== GEN and MUTATE (MM-PORT-PLAN.md d, 76-gen.js): the Machinedrum Editor's parts: the action bar over the piano
+   roll (the new note's length, the pages, the clipboard, GEN, the ? key), the MUTATE bar over the Sound pages. The lock
+   lane's top border is the line the rail's LOCK PARAMETER block starts on. ===== */
 :root{--genband:58px}
 /* @include shared/deskGenBar.css */
 /* @include shared/deskGenDialog.css */
-.ws-seq #main>.genbar{flex:none;margin-top:4px}
 .ws-seq #main>.lanewrap{border-top:2px solid var(--print);margin-top:5px}
 /* 2026-10-12: no trig type row and no A F L row under the roll (a trig's marks are on its note): the roll takes their
    height; a MIDI track keeps its VEL row */
-#seq canvas.roll[data-big]{height:clamp(160px,calc(var(--pvh,100vh) - 494px),620px)!important}
-#seq.midi canvas.roll[data-big]{height:clamp(160px,calc(var(--pvh,100vh) - 518px),620px)!important}
-.genbar .pagectl .pleds{align-self:center}
-/* under the roll: ? and the roll keys on the left, the page keys on the right */
-.ws-seq #main>.genbar .pagectl{margin-left:0!important}
-.ws-seq #main>.genbar .rollkeys{margin-left:auto}
-/* the piano roll's Draw key (B) and the length a new note gets (I-007, I-010), beside the page keys */
-.rollkeys{display:flex;align-items:center;gap:6px;flex:none;height:30px}
-.genbar .rollkeys .rolllen{min-width:58px;letter-spacing:.06em;text-transform:none}
+#seq canvas.roll[data-big]{height:clamp(160px,calc(var(--pvh,100vh) - 456px),720px)!important}
+#seq.midi canvas.roll[data-big]{height:clamp(160px,calc(var(--pvh,100vh) - 480px),720px)!important}
+/* the length a new note gets (I-010), at the action bar's left end */
+.rollkeys{display:flex;align-items:center;gap:6px;flex:none;height:28px}
+#rolllen{min-width:92px;justify-content:space-between;text-transform:none;letter-spacing:.04em}
+#rolllen small{font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+#rolllen b{font-weight:600}
 .gnotes .gv b{min-width:3ch}
 #main>.mutband{margin:0 0 12px;flex:none}
 .ws-sound #main>.mutband .gbc .seg{gap:9px}
 /* the MM's bar holds NOTES too: under 1380 px the title loses its target (the rail shows the track) and the windows narrow */
-/* the MM's GEN bar holds NOTES and the roll's Draw keys too, so R and Defaults would fall off its end at 1440 px: up
-   to 1520 px the windows and gaps narrow (the Machinedrum Editor's bar does so under 1340 px); under 1380 px the
-   title loses its target (the rail shows the track) */
-@media (max-width:1520px){.genbar>.genband{gap:7px}.genbar{gap:8px}.genbar .gbt{min-width:0}.genbar .gbc{gap:4px}.genbar .gv{min-width:44px;padding:0 5px}.genbar .gbc .seg{gap:5px;margin-right:0}.genbar .gbc .seg button{letter-spacing:.03em}.genbar .gkeys{gap:5px}}
-@media (max-width:1380px){.genbar .gbt span{display:none}.genbar .gbc .seg{gap:5px}.genbar .gbc .seg button{letter-spacing:.04em}.genbar .gbl{letter-spacing:.1em}}
-/* B-056: the groups in a row of their own (.gflow, 76-gen.js) that is cut at its end, so R and Defaults always show;
-   genBarFit() adds fit1..fit3 while the groups do not fit (a page zoomed below 100 % has its small text raised by WebKit):
-   fit1 drops the title's target and R's "⌥R all" (both in the tooltips), fit2 narrows spacing and windows, fit3 sets
-   the windows' labels at Silkscreen's own 8 px (below the sizes WebKit raises) */
-.genbar .gflow{display:flex;align-items:flex-end;gap:inherit;flex:1 1 auto;min-width:0;overflow:hidden}
-.genbar.fit1 .gbt span,.genbar.fit1 .kc small em{display:none}
-.genbar.fit1 .gbt{min-width:0}
-.genbar.fit2>.genband{gap:5px}
-.genbar.fit2 .gbt b{letter-spacing:.1em}
-.genbar.fit2 .gbl{letter-spacing:.04em;gap:4px}
-.genbar.fit2 .gbl::after{min-width:6px}
-.genbar.fit2 .gbc{gap:3px}
-.genbar.fit2 .gbc .seg{gap:4px}
-.genbar.fit2 .gbc .seg button{letter-spacing:0}
-.genbar.fit2 .gv{min-width:36px;padding:0 3px}
-.genbar.fit2 .kc small{letter-spacing:.02em}
-.genbar.fit2 .gkeys{gap:4px}
-.genbar.fit3 .gv small{font-size:8px;letter-spacing:0}
 /* the rail's keys in a Sequence row: M, S and the dice (GEN, 76-gen.js openGen), three 24 px keys */
 .ws-seq .rail .threw{grid-template-columns:20px minmax(0,1fr) 22px 22px 22px;gap:4px}
 .ws-seq .rail .th .ms{width:22px}
-/* the lane toolbox sits on the lock lane's header row (70-seq.js renderSeq), on the right, only while the Locks tab is open: tabs and the lock count on the left */
-.lanetop .xlane{display:flex;margin:0 0 0 auto;align-self:center;gap:8px;flex:none}
-.lanetop .xlseg{gap:1px}
+/* the lane toolbox has a row of its own under the tabs (70-seq.js renderSeq; .lanetools, shared/deskGenBar.css), only while the Locks tab is open */
 .lanetop #lockbudget{flex:none}
-@media (max-width:1340px){.lanetop .xlane [data-xg=cycles]{display:none}}
-@media (max-width:1180px){.lanetop .xlane [data-xg=every]{display:none}}
 /* the lock lane's bars: hover is a thin outline, never a fill; the bar keeps its look */
 .ws-seq .lb:not(.none):hover,.ws-seq #lane:active .lb:not(.none):hover{background:var(--lcd)!important;filter:none!important;outline:1px solid var(--ink);outline-offset:-2px}
 /* ===== Sound by function (MM-PORT-PLAN e; 90-sound.js renderSound): the Machinedrum Editor's page and layout
@@ -116,8 +88,7 @@ img,svg,canvas{-webkit-user-drag:none}
 .sndhead>.machbtn{flex:none;width:auto!important;grid-template-columns:auto auto 10px!important;max-width:220px}
 .sndhead>.lcdchip{flex:none}
 .sndhead>.mutband{flex:1 1 auto;margin:0!important;min-width:0}
-.snddock{display:flex;flex-direction:column;gap:3px;flex:none}
-.snddock .ptog{height:17px;padding:0 8px;font-size:10px;letter-spacing:.1em;justify-content:flex-start;border:1px solid var(--rule);border-radius:2px}
+.snddock{display:flex;gap:2px;flex:none}
 .sg>.plot>canvas.ed{position:absolute;inset:0;width:100%;height:100%!important;min-height:0!important}
 .sgabout{margin:0;font:12px var(--mono);line-height:1.5;color:var(--print3)}
 .sgabout .cream{margin-left:8px}
@@ -168,7 +139,13 @@ body.cording,body.cording .snd .lfohandle{cursor:grabbing}
    other tabs), the panel's keys cover its keys area, the body is the lane's box (flex basis 0, so its content
    never sizes it). Switching tabs moves nothing outside the body. */
 #rail .railparams{position:relative}
-body.dockother #rail .railparams>:is(.lpspace,.pagetabs,.pkcol),body.dockother #rail #clearLane{visibility:hidden}
+body.dockother #rail .railparams>:is(.pagetabs,.pkcol){visibility:hidden}
+/* the keys share the height the lock lane has (alignLock): two rows of pages, four of parameters */
+#rail .railparams{grid-template-rows:auto auto minmax(0,1fr)!important}
+#rail .railparams .pkcol{grid-auto-rows:minmax(0,1fr)!important}
+#rail .railparams .pkcol .pk{height:auto!important}
+/* the scale stands on the plate of the roll's own keys, so the lane has the roll's left edge */
+.ws-seq #lane>.lbscale{background:color-mix(in srgb,var(--ink) 12%,transparent);border-radius:3px 0 0 3px;margin-right:3px}
 .dockkeys{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
 .dkg{display:grid;gap:2px;min-width:0}
 .dkl{height:11px;font:600 9px/11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -367,8 +344,6 @@ canvas.ed,canvas.roll,#lanescroll,.lane,.lane .lh,.arptrack,svg.route,.joy,.chop
 /* Keep the 2 px line at fractional WebKit zooms; borders are rounded to device pixels. */
 .ws-seq .lb .base{height:2px;border-top:0!important;background:var(--ink);opacity:1!important;filter:drop-shadow(0 0 1px var(--lcd))}
 .lane.kitdrag,.lane.kitdrag .lb{cursor:ns-resize!important}
-.ws-seq .lbscale .kitvalue{position:absolute;left:2px;right:5px;height:20px;padding:0;transform:translateY(50%);z-index:5;font:8px var(--pix);cursor:ns-resize;color:var(--keytext);background:var(--key);border:1px solid var(--rule);border-radius:3px}
-.ws-seq .lbscale .kitvalue:hover,.ws-seq .lbscale .kitvalue:focus-visible{outline:2px solid var(--led);outline-offset:1px}
 .lb .vl,.lb .kvl{position:absolute;z-index:4;padding:0 3px;border-radius:2px;font:9px/12px var(--pix);pointer-events:none;white-space:nowrap}
 .lb .vl{display:none;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--lcd)}
 .lb:hover .vl,.lb.vsel .vl{display:block}

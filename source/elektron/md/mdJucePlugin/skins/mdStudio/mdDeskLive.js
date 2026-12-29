@@ -28,7 +28,7 @@ const renderSub0 = renderSub;
 renderSub = function () { renderSub0(); const l = $("#lcd2"); if (l && lcdSay.until && performance.now() < lcdSay.until) l.innerHTML = `<b class="lcdmsg">${lcdSay.text}</b>`; };
 /* B-061, B-065, B-066 (shared/deskTopFit.js): the LCD is as wide as the widest line 2 of any workspace asks, and the top bar
    tightens until its keys fit; it draws each workspace's line 2 in turn (nothing is painted between) and puts the shown one back */
-TopFit.connect({ workspaces: () => $$("#tabs button[data-ws]").map(b => b.dataset.ws), current: () => S.ws, show: ws => { S.ws = ws; renderSub0(); }, done: () => renderSub() });
+TopFit.connect({ workspaces: () => $$("#tabs button[data-ws]").map(b => b.dataset.ws), current: () => S.ws, show: ws => { S.ws = ws; SecKeys.place(ws); renderSub0(); }, done: () => renderSub() });
 /* (here, not in mdDeskTop.js: renderSub0 is made above, and the fit draws line 2 as soon as the page is loaded) */
 function applyPrep() {
 	if (!PREP.size) return; const ch = [...PREP];

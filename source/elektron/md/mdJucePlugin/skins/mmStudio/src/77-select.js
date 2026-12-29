@@ -142,8 +142,8 @@ function selCellOf(e){const el=document.elementFromPoint(e.clientX,e.clientY);if
 let selDrag=null;
 document.addEventListener("pointerdown",e=>{if(e.button!==0||S.ws!=="seq")return;
  const inSeq=!!e.target.closest?.("#seq"),c=inSeq?selCellOf(e):null;
- /* a press in the workspace outside the steps (the lock lane, the GEN bar, a dock) ends the selection; the top bar and the rail keep it */
- if(!c){if(!inSeq&&e.target.closest?.("#main"))clearSel();return}
+ /* a press in the workspace outside the steps (the lock lane, a dock) ends the selection; the top bar, the rail and the keys that work on it (SEL_KEYS, deskGenBar.js) keep it */
+ if(!c){if(!inSeq&&e.target.closest?.("#main")&&!e.target.closest(SEL_KEYS))clearSel();return}
  const d=StepSel.start({cmd:Modifiers.cmd(e),shift:e.shiftKey,alt:e.altKey,ctrl:e.ctrlKey},{t:c.t,s:c.s},!!c.ruler,S.stepSel,S.sel);
  /* a press that edits (a note, a chord note, an erase, a trig row's paint) ends the selection; Ctrl on a Mac is the step menu's */
   if(!d){if(!e.metaKey&&!e.ctrlKey)clearSel();return}

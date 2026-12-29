@@ -29,7 +29,7 @@ function renderTop() {
 	setKitState(V.kitState);
 	const sv = $("#save"); if (sv) sv.style.visibility = V.loaded ? "" : "hidden";
 	$("#undo").disabled = !V.canUndo; $("#redo").disabled = !V.canRedo; syncUndoCounts();
-	secLabels();	/* COPY CLR PASTE: the selected steps, or the workspace's own (mdDeskComforts.js) */
+	SecKeys.place(S.ws); secLabels();	/* COPY CLR PASTE: the selected steps, or the workspace's own (mdDeskComforts.js) */
 	/* One key: PLAY while stopped, STOP while playing (the icon follows the machine). */
 	$("#play").setAttribute("aria-pressed", V.playing); $("#playico").textContent = V.playing ? "■" : "▶"; $("#play").setAttribute("aria-label", V.playing ? "Stop" : S.paused ? "Continue" : "Play");
 	/* wave 2: paused, ▶ blinks and goes on from the step it holds (mdDeskTransport.js) */
@@ -245,7 +245,7 @@ function th(i, extra = "") {
 }
 function renderRail() {
 	if (S.ws === "sampler") { renderSlots(); return; }
-	$("#rail").innerHTML = `<div class="railhead ${S.ws === "seq" ? "tall" : ""}">Track<button class="iconkey allon" id="allon" ${V.tracks.some(t => t.mute || t.solo) ? "" : "disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>` + V.tracks.map((_, i) => th(i)).join("") + (S.ws === "seq" ? `<div class="railparams"><div class="rphead"><span class="cap">Lock parameter</span><button id="clearLane" class="iconkey" aria-label="Clear ${S.lane} locks" title="Clear ${S.lane} locks"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4h10M5.5 4V2.5h3V4M3.5 4l.7 8h5.6l.7-8M6 6.5v3.5M8 6.5v3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="pgrid vert" id="chips"></div></div>` : "");
+	$("#rail").innerHTML = `<div class="railhead ${S.ws === "seq" ? "tall" : ""}">Track<button class="iconkey allon" id="allon" ${V.tracks.some(t => t.mute || t.solo) ? "" : "disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>` + V.tracks.map((_, i) => th(i)).join("") + (S.ws === "seq" ? `<div class="railparams"><div class="rphead"><span class="cap">Lock parameter</span></div><div class="pgrid vert" id="chips"></div></div>` : "");
 }
 /* ===== LCD line 2: the workspace's own values ===== */
 const L2 = (k, label, val, title, edit) => `<span class="l2 ${edit ? "ed" : ""} ${edit && (k === "swing" || k === "accAmt") && globalMaps(k === "swing" ? 33 : 34).length ? "mapped" : ""} ${edit && S.ctl.learnT && S.ctl.learnT.g === (k === "swing" ? 33 : k === "accAmt" ? 34 : -1) ? "learnt" : ""}" ${edit ? `data-l2="${k}" role="button" tabindex="0"` : ""} title="${title || ""}"><small>${label}</small><b>${val}</b></span>`;
