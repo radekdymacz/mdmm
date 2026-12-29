@@ -1600,8 +1600,9 @@ const MdJourneys = (() => {
 			{ say: "load slot 1 with Enter (asked first): the machine works on it", act: async u => { u.click(driveKey(0)); await sleep(50); u.key("Enter"); await drivePress(u, "Load"); },
 				screen: () => ok(Drive.snapshot === 0 && $1(".drivegrid .cur")?.dataset.driveslot === "0", "current " + Drive.snapshot), within: 60000 },
 			{ say: "and the editor reads its pattern and its working kit from the machine again", screen: () => ok(V.loaded, "the page has no pattern"), machine: () => ok(!!Docs.patterns[currentPatternSlot()] && !!Docs.workingKit, `pattern ${currentPatternSlot()} ${Docs.patterns[currentPatternSlot()] ? "read" : "not read"}, working kit ${Docs.workingKit ? "read" : "not read"}`), within: 30000 },
-			{ say: "the sample banks: the machine's is marked, there is no Save here", act: u => u.click('[data-drivelist="banks"]'),
-				screen: () => ok(driveName(0) === "FACTORY" && $1(".drivegrid .cur")?.dataset.driveslot === "0" && !$1('[data-driveact="save"]'), driveName(0)) },
+			{ say: "the sample banks: the drive's names are listed, the machine's is marked, there is no Save here", act: u => u.click('[data-drivelist="banks"]'),
+				/* which banks a new drive holds, and which one plays, is the machine's to say (its OS makes them) */
+				screen: () => ok(Drive.banks.length > 0 && Drive.banks.every(b => driveName(b.slot) === b.name) && Drive.banks.some(b => b.slot === Drive.bank) && $1(".drivegrid .cur")?.dataset.driveslot === String(Drive.bank) && !$1('[data-driveact="save"]'), `marked ${$1(".drivegrid .cur")?.dataset.driveslot}, the machine's ${Drive.bank}, banks ${JSON.stringify(Drive.banks)}`) },
 			{ say: "Machine's screen, then Snapshots: the machine's own screen changes in the panel", act: async (u, c) => { u.click('[data-drive="screen"]'); await until(() => !!Drive.bits, 3000); c.bits = String(Drive.bits); u.click('[data-drivekey="snapshots"]'); },
 				screen: c => ok(!!Drive.bits && String(Drive.bits) !== c.bits, "the screen is as it was"), within: 8000 },
 			{ say: "click Remove…, then Cancel: the drive stays", act: async u => { u.click('[data-drive="remove"]'); await drivePress(u, "Cancel"); },
