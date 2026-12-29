@@ -26,9 +26,13 @@ for (const a = process.argv.slice(2); a.length;) {
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: "inherit" });
 if (build) {
 	const emcmake = process.env.EMSDK ? path.join(process.env.EMSDK, "upstream/emscripten/emcmake") : "emcmake";
-	if (!fs.existsSync(path.join(BUILD, "build.ninja"))) run(emcmake, ["cmake", "-S", path.join(ROOT, "source/elektron/web"), "-B", BUILD, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]);
+	/* each time: it looks whether the original data's folders are there */
+	run(emcmake, ["cmake", "-S", path.join(ROOT, "source/elektron/web"), "-B", BUILD, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]);
 	run("cmake", ["--build", BUILD, "--target", "mdmm"]);
 }
+
+/* the folders with Elektron's own data (their scripts: scripts/mdmm-original-*.py), compiled in when they are there */
+const ORIGINAL = ["originalSamples", "originalTables", "originalContent"].filter(d => fs.existsSync(path.join(ROOT, "source/elektron/native", d)));
 
 const read = f => fs.readFileSync(f, "utf8");
 const version = (read(path.join(SKINS, "../mdmmPlugins.cmake")).match(/set\(MDMM_EDITOR_VERSION ([\d.]+)\)/) || [])[1] || "0.0.0";
@@ -70,3 +74,4 @@ window.MDMM_WEB = { mono: ${e.mono}, name: "${e.name}", version: "${version}",
 	fs.writeFileSync(file, html);
 	console.log(`${file}  ${(html.length / 1048576).toFixed(1)} MB`);
 }
+console.log(ORIGINAL.length ? `With original Elektron data (${ORIGINAL.join(", ")}): for this computer only, do not publish or send these pages.` : "Without original Elektron data.");

@@ -41,4 +41,10 @@ changed, every 2 minutes while it plays, and when the page is hidden. KEEP MEMOR
 ## Not there yet
 
 MIDI Learn and plug-in parameters, SysEx from a MIDI port, more than two outputs, desktop projects, editing a real machine over
-MIDI, the original samples (they stay in local builds until their licence notice is written).
+MIDI.
+
+## With the originals' sound and songs
+
+The build takes in `originalSamples/`, `originalTables/` and `originalContent/` of `source/elektron/native` when they are there, as the
+desktop build does (their scripts: `scripts/mdmm-original-*.py`), and says so at its end. Such pages hold Elektron's data and are for that
+computer only: use `--out` for a folder that no one publishes, and do not send them.

@@ -47,7 +47,7 @@ for (const mono of [0, 1]) {
 	console.log(mono ? "Monomachine" : "Machinedrum");
 	const a = await rig(mono), doc = a.last("machine")?.doc;
 	check(doc?.lifecycle === "ready" && (!doc.loading || doc.loading.done === doc.loading.total) && !!a.pattern(), "ready, its pattern read", JSON.stringify([doc?.loading, a.pattern()?.length]));
-	check(!/ROM runs/.test(doc?.capabilities.about), "no offer of a ROM", doc?.capabilities.about);
+	check(!/with a ROM/i.test(doc?.capabilities.about), "no offer of a ROM", doc?.capabilities.about);
 	a.peak = 0; a.run(300); check(a.peak < 0.001, "silent while stopped");
 	a.busy = 0; const from = a.frames;
 	check(a.do({ op: "play" }, 4000)?.ok && a.last("telemetry")?.playing, "plays");

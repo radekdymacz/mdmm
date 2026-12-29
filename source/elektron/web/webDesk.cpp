@@ -65,7 +65,7 @@ namespace mdmmWeb
 		// the engine's words without the offer to load a ROM
 		template<typename P> P noRom(P _profile)
 		{
-			_profile.about = _profile.about.substr(0, _profile.about.find(" LOAD ROM"));
+			_profile.about = _profile.about.substr(0, _profile.about.find(" With a ROM"));
 			return _profile;
 		}
 
@@ -233,11 +233,11 @@ namespace mdmmWeb
 				return p;
 			}
 
-			void start(std::unique_ptr<DeskT> _desk, const std::string& _label)
+			void start(std::unique_ptr<DeskT> _desk, const std::string& _engine, const std::string& _label)
 			{
 				m_desk = std::move(_desk);
 				m_desk->setSysexTap([this](const Bytes& _m) { m_syx.onMachineSysex(_m); });
-				m_desk->setEngines({{"emu", _label, true, {}}});
+				m_desk->setEngines({{_engine, _label, true, {}}});
 				m_desk->setProbe(Probe::Loading);
 			}
 
@@ -315,7 +315,7 @@ namespace mdmmWeb
 				switch(_action)
 				{
 				case Action::Engine:
-					reply(_message, textOf(_message, "kind") == "emu", textOf(_message, "kind") == "emu" ? "" : "Editing a real machine over MIDI needs the desktop editor.");
+					reply(_message, textOf(_message, "kind") == "own", textOf(_message, "kind") == "own" ? "" : "Editing a real machine over MIDI needs the desktop editor.");
 					break;
 				case Action::RecheckFirmware:
 				case Action::RevealRomFolder:
@@ -555,7 +555,7 @@ namespace mdmmWeb
 				const auto profile = noRom(mdDesk::nativeProfile());
 				auto desk = std::make_unique<mdDesk::Desk>(port<mdDesk::Desk::Port>(std::move(d)), profile);
 				desk->loadSetup(mdDesk::deskSetupToJson({}));
-				start(std::move(desk), profile.label);
+				start(std::move(desk), profile.id, profile.label);
 			}
 
 		private:
@@ -693,7 +693,7 @@ namespace mdmmWeb
 					return !_trigs.empty() && _trigs.size() <= 16 && send(Writer(toMachine::BankTrigs).put(_bank).bytes(_trigs.data(), _trigs.size()));
 				};
 				const auto profile = noRom(mmDesk::nativeProfile());
-				start(std::make_unique<mmDesk::Desk>(port<mmDesk::Desk::Port>(std::move(d)), profile), profile.label);
+				start(std::make_unique<mmDesk::Desk>(port<mmDesk::Desk::Port>(std::move(d)), profile), profile.id, profile.label);
 			}
 
 		private:
