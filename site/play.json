@@ -1,13 +1,14 @@
 {
   "release": "mdmm-v1.0.0-rc5",
   "editors": {
-    "sha256": "f117274734fb6cfc58a62ea6d33e2576052461ac792f35964b4eb327d8bba6c0",
-    "bytes": 9626901,
+    "sha256": "52966c663a0178bed013a034e894313e755d0093fce1e03d0038a3c5af92775b",
+    "bytes": 9627267,
     "original": true
   },
   "phone": {
-    "sha256": "2ef5fd67041291c8f5e5317b0f76eff99ed2f2e435f9314ac7c41540d378c72a",
-    "bytes": 3940791
+    "sha256": "222a9dffc99c3d837a7597246583ad69a404f565e6c7ebe65760a478013b1d05",
+    "bytes": 8554560,
+    "original": true
   },
   "machinedrum-editor-guide.pdf": {
     "sha256": "7d615e38fe20bdabcd47d037780124bcb0cc9d96ca94ba320850e696e84377f7",
