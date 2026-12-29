@@ -130,6 +130,8 @@ namespace
 		// queue stays, for the person at the machine (userKeys).
 		explicit Rig(const Bytes& _rom, const bool _hw = false) : m(_rom, "mm", {}, true, g_mm), hw(_hw)
 		{
+			// the song slots of the OS that runs, as the plug-in's device tells the desk (mddeskdevice.cpp)
+			tel.songs = m.hardware().firmware() == md::Firmware::MmEm26910 ? static_cast<int>(md::g_mmEmSongs) : 24;
 			mmDesk::Desk::Port port;
 			port.device.sendSysex = [this](const Bytes& _b) { out.push_back(_b); };
 			// Parameters and NRPN as the plug-in's wire encodes them (deskWire), on the base channel.
@@ -311,8 +313,28 @@ namespace
 			t.bankGroup = tel.bankGroup.load();
 			t.songRow = tel.songRow.load();
 			t.songSteps = tel.songSteps.load();
+			t.songs = tel.songs.load();
 			t.chainKnown = tel.readChain(t.chain.active, t.chain.next, t.chain.patterns);
 			return t;
+		}
+
+		// 128 patterns, 128 kits, 8 globals and the OS's songs; the last song's slot
+		size_t documents() const { return 264 + static_cast<size_t>(tel.songs.load()); }
+		// how many of them are read (desk->loaded() also counts the working kit, which is no slot)
+		size_t loaded() const
+		{
+			const auto& d = desk->documents();
+			return d.patterns.size() + d.kits.size() + d.globals.size() + d.songs.size();
+		}
+		uint8_t lastSong() const { return static_cast<uint8_t>(tel.songs.load() - 1); }
+
+		// Runs until every document is read; too late: the test ends and says how many were
+		void loadAll()
+		{
+			const auto t0 = ms();
+			while(loaded() < documents() && ms() - t0 < (hw ? 900000 : 60000))
+				run(100);
+			require(loaded() == documents(), "every document is read in time (" + std::to_string(loaded()) + " of " + std::to_string(documents()) + ")");
 		}
 
 		// 10 ms of desk ticks and machine time.
@@ -423,10 +445,10 @@ namespace
 		check(r.desk->pattern(0).has_value(), "the current pattern is loaded");
 		check(r.desk->workingKit().has_value(), "the working kit comes from memory");
 		const auto t0 = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - t0 < 30000)
+		while(r.loaded() < r.documents() && r.ms() - t0 < 30000)
 			r.run(100);
-		std::printf("  all 288 documents loaded after %.0f ms\n", r.ms() - t0);
-		check(r.desk->loaded() == 288, "every pattern, kit, song and global loads");
+		std::printf("  %zu of %zu documents loaded after %.0f ms\n", r.loaded(), r.documents(), r.ms() - t0);
+		check(r.loaded() == r.documents(), "every pattern, kit, song and global loads");
 
 		// The library's names (MM-PORT-PLAN f): a fresh machine's kit slots. Written ones hold their name
 		// as text up to a NUL; a never-written one is marked by a first name byte of 0xff (what the page's
@@ -613,8 +635,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		r.run(1500);
 		const auto from = r.desk->currentKit();
 		const int to = from == 3 ? 4 : 3;
@@ -713,8 +734,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		r.run(1500);
 		std::printf("  after boot: kit %d %s\n", r.desk->currentKit(), kitWorking(r).c_str());
 		int asks = 0, edited = 0, loads = 0;
@@ -804,7 +824,7 @@ namespace
 	}
 
 	// 0.3.5, the Song page's playhead: the song row the page is told (telemetry songRow, RAM 0x2bdba1) is the row the
-	// machine plays. Song 24: A02, A03 x2, A04 (8 steps each), a LOOP (forever), END; SONG mode, PLAY: at the middle of
+	// machine plays. The last song: A02, A03 x2, A04 (8 steps each), a LOOP (forever), END; SONG mode, PLAY: at the middle of
 	// each pass the row's pattern is the pattern the machine reports, a row played twice shows twice, the loop goes
 	// back.
 	// Wave 2 (doc/modern-ux/PROBES-manual-gaps.md P1, P5 MM): the transport's commands through the desk on the firmware.
@@ -820,8 +840,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		constexpr uint8_t slot = 66;
 		auto p = *r.desk->pattern(slot);
 		p.length = 16;
@@ -922,8 +941,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		const auto pageRow = [&]
 		{
 			for(auto it = r.page.rbegin(); it != r.page.rend(); ++it)
@@ -974,8 +992,8 @@ namespace
 		r.msg(R"({"op":"stop"})");
 		r.run(400);
 
-		// play from row 3 of song 24 (rows of 8 steps: row 1 once, row 2 twice, row 3)
-		auto s = *r.desk->song(23);
+		// play from row 3 of the last song (rows of 8 steps: row 1 once, row 2 twice, row 3)
+		auto s = *r.desk->song(r.lastSong());
 		const auto row = [&](const size_t _i, const uint8_t _pattern, const uint8_t _repeats)
 		{
 			auto& b = s.rows[_i].bytes;
@@ -988,7 +1006,7 @@ namespace
 		row(0, 1, 0); row(1, 2, 1); row(2, 3, 0); row(3, 4, 0); row(4, ed::MmSong::g_end, 0);
 		r.msg(R"({"op":"set","kind":"song","doc":)" + ed::json::write(ed::mmSongToJson(s)) + "}");
 		r.run(1500);
-		r.msg(R"({"op":"loadSong","s":23})");
+		r.msg(R"({"op":"loadSong","s":)" + std::to_string(r.lastSong()) + "}");
 		r.run(1500);
 		// TRANSPORT IN is IGNORE as booted: the question sets ACCEPT, and the command goes by itself once the machine has
 		// applied it (made active after SYSEX RECV)
@@ -1003,7 +1021,7 @@ namespace
 		const auto machineDoc = lastMachine(r);
 		const auto* song = machineDoc.isObject() ? machineDoc.find("song") : nullptr;
 		std::printf("  playing from row %d (page), step %d\n", seen + 1, r.tel.step.load() + 1);
-		check(seen == 2 && playing() && song && song->find("songMode")->asBool(), "it plays song 24 from row 3 in SONG mode, by itself after the question");
+		check(seen == 2 && playing() && song && song->find("songMode")->asBool(), "it plays the last song from row 3 in SONG mode, by itself after the question");
 		// 0.6 e2e (mm-song-play-from): from another row while it plays (MIDI Stop, then the song position and Continue)
 		r.msg(R"({"op":"playFrom","i":1})");
 		check(ok(), "play from row 2 while playing: accepted");
@@ -1040,9 +1058,8 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
-		auto s = *r.desk->song(23);
+		r.loadAll();
+		auto s = *r.desk->song(r.lastSong());
 		const auto row = [&](const size_t _i, const uint8_t _pattern, const uint8_t _repeats, const uint8_t _target = 0)
 		{
 			auto& b = s.rows[_i].bytes;
@@ -1056,12 +1073,12 @@ namespace
 		row(0, 1, 0); row(1, 2, 1); row(2, 3, 0); row(3, ed::MmSong::g_loop, 0, 1); row(4, ed::MmSong::g_end, 0);
 		r.msg(R"({"op":"set","kind":"song","doc":)" + ed::json::write(ed::mmSongToJson(s)) + "}");
 		r.run(1500);
-		check(r.desk->song(23) && r.desk->song(23)->rows[1].bytes[0] == 2, "song 24 written and read back");
-		if(const auto back = r.desk->song(23))
+		check(r.desk->song(r.lastSong()) && r.desk->song(r.lastSong())->rows[1].bytes[0] == 2, "the last song written and read back");
+		if(const auto back = r.desk->song(r.lastSong()))
 			for(size_t i = 0; i < 5; ++i)
 				std::printf("  row %zu read back: %02x %02x %02x %02x .. length %d\n", i + 1, back->rows[i].bytes[0], back->rows[i].bytes[1], back->rows[i].bytes[2],
 					back->rows[i].bytes[3], back->rows[i].bytes[ed::mmSongRow::g_length]);
-		r.msg(R"({"op":"loadSong","s":23})");
+		r.msg(R"({"op":"loadSong","s":)" + std::to_string(r.lastSong()) + "}");
 		r.run(1500);
 		r.msg(R"({"op":"seqMode","song":true})");
 		r.run(1500);
@@ -1185,9 +1202,8 @@ namespace
 			r.msg(R"({"op":"ready"})");
 			r.desk->setProbe(mmDesk::Desk::Probe::Running);
 			r.run(600);
-			while(r.desk->loaded() < 288)
-				r.run(100);
-			auto s = *r.desk->song(23);
+			r.loadAll();
+			auto s = *r.desk->song(r.lastSong());
 			const auto row = [&](const size_t _i, const uint8_t _pattern, const uint8_t _target = 0)
 			{
 				auto& b = s.rows[_i].bytes;
@@ -1200,9 +1216,9 @@ namespace
 			row(0, 1); row(1, 2); row(2, 3); row(3, 4); row(4, ed::MmSong::g_loop, target); row(5, ed::MmSong::g_end);
 			r.msg(R"({"op":"set","kind":"song","doc":)" + ed::json::write(ed::mmSongToJson(s)) + "}");
 			r.run(1500);
-			const auto back = r.desk->song(23);
+			const auto back = r.desk->song(r.lastSong());
 			check(back && back->rows[4].bytes[ed::mmSongRow::g_target] == target, "the loop's target reads back from the machine");
-			r.msg(R"({"op":"loadSong","s":23})");
+			r.msg(R"({"op":"loadSong","s":)" + std::to_string(r.lastSong()) + "}");
 			r.run(1500);
 			r.msg(R"({"op":"seqMode","song":true})");
 			r.run(1500);
@@ -1246,9 +1262,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto t0 = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - t0 < 60000)
-			r.run(100);
+		r.loadAll();
 		r.run(1000);
 		const auto pick = [&](const int _p, const bool _now = false)
 		{
@@ -1294,9 +1308,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto t0 = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - t0 < 60000)
-			r.run(100);
+		r.loadAll();
 		r.run(1000);
 		r.msg(R"({"op":"followHost"})");
 		r.run(6000);
@@ -1364,15 +1376,14 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto t0 = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - t0 < 60000)
-			r.run(100);
+		r.loadAll();
 		r.run(1000);
 		r.msg(R"({"op":"followHost"})");
 		r.run(6000);
 		const auto gl = r.desk->global(static_cast<uint8_t>(r.desk->currentGlobal()));
 		require(gl.has_value() && gl->tempoSync == 1 && gl->transportIn == 1, "followHost: CLOCK IN and TRANSPORT IN");
-		// songs 23 and 24: four rows of 16 steps each (patterns 1-4 and 9-12), then END
+		// songs A and B, the OS's last two (23 and 24 on OS 1.32B): four rows of 16 steps each (patterns 1-4 and 9-12), then END
+		const int songA = r.lastSong() - 1, songB = r.lastSong();
 		const auto writeSong = [&](const uint8_t _slot, const uint8_t _firstPattern)
 		{
 			auto s = *r.desk->song(_slot);
@@ -1388,15 +1399,15 @@ namespace
 			r.run(1500);
 			check(r.desk->song(_slot) && r.desk->song(_slot)->rows[3].bytes[0] == _firstPattern + 3, "song " + std::to_string(_slot + 1) + " written and read back");
 		};
-		writeSong(22, 0);
-		writeSong(23, 8);
+		writeSong(static_cast<uint8_t>(songA), 0);
+		writeSong(static_cast<uint8_t>(songB), 8);
 		const auto loadSong = [&](const int _s)
 		{
 			r.msg("{\"op\":\"loadSong\",\"s\":" + std::to_string(_s) + "}");
 			r.run(1500);
 		};
-		loadSong(22);
-		check(r.desk->currentSong() == 22, "LOAD SONG 23 while stopped (the rig)");
+		loadSong(songA);
+		check(r.desk->currentSong() == songA, "LOAD SONG A while stopped (the rig)");
 		r.msg(R"({"op":"seqMode","song":true})");
 		r.run(1500);
 
@@ -1432,75 +1443,75 @@ namespace
 		const auto row = [&] { return static_cast<int>(r.tel.songRow.load()); };
 		const auto ok = [&] { const auto v = r.lastResult(); return v.isObject() && v.find("ok")->asBool(); };
 
-		// 1. The report: the host plays song 23 and stops (MIDI Stop alone, the plug-in before B-210). LOAD SONG 24 is not
+		// 1. The report: the host plays song A and stops (MIDI Stop alone, the plug-in before B-210). LOAD SONG B is not
 		// taken, also after a second MIDI Stop (the "Stop twice" a DAW user might try)
 		hostPlay(0, 1000);
-		std::printf("  host plays song 23: row %d, step %d\n", row() + 1, r.tel.step.load() + 1);
-		check(r.tel.step.load() > 4 && row() == 0, "the host's Start plays song 23, row 1");
+		std::printf("  host plays song A: row %d, step %d\n", row() + 1, r.tel.step.load() + 1);
+		check(r.tel.step.load() > 4 && row() == 0, "the host's Start plays song A, row 1");
 		hostStop();
 		r.run(800);
 		const int held = r.tel.step.load();
 		host(0xfc);
 		r.run(300);
-		loadSong(23);
+		loadSong(songB);
 		const int kept = r.desk->currentSong();
-		std::printf("  after the host's Stop (MIDI Stop, twice): step %d held (now %d), LOAD SONG 24 -> the machine's song %d\n", held + 1,
+		std::printf("  after the host's Stop (MIDI Stop, twice): step %d held (now %d), LOAD SONG B -> the machine's song %d\n", held + 1,
 			r.tel.step.load() + 1, kept + 1);
 		check(r.tel.step.load() == held, "MIDI Stop holds the step (a pause, not a stop)");
-		// measured on CI (run 42628062025): this rig's paused machine DID take LOAD SONG (song 24) and the Continue played it from
+		// measured on CI (run 42628062025): this rig's paused machine DID take LOAD SONG (song B) and the Continue played it from
 		// the song position's row, so the report's cause is not reproduced here: a measurement, not a check
-		std::printf("  MEASURE paused by MIDI Stop, LOAD SONG 24 taken: %s\n", kept == 23 ? "yes" : "no");
+		std::printf("  MEASURE paused by MIDI Stop, LOAD SONG B taken: %s\n", kept == songB ? "yes" : "no");
 		// and the host's Play as the plug-in sent it before B-210 (the song position and Continue): the old song goes on
 		hostPlay(16, 600);
 		std::printf("  the host's Play (SPP 16 + Continue) after it: song %d row %d step %d\n", r.desk->currentSong() + 1, row() + 1, r.tel.step.load() + 1);
 		std::printf("  MEASURE the host's Play after the pause plays song %d (the old one: %s)\n", r.desk->currentSong() + 1,
-			r.desk->currentSong() == 22 ? "yes" : "no");
+			r.desk->currentSong() == songA ? "yes" : "no");
 		hostStop();
 		r.run(800);
 		// the user's way out: the editor's STOP key (the panel's STOP)
 		r.msg(R"({"op":"stop"})");
 		r.run(800);
 		std::printf("  after the editor's STOP: the machine's song %d\n", r.desk->currentSong() + 1);
-		loadSong(22);
-		check(r.desk->currentSong() == 22, "after the panel's STOP LOAD SONG is taken again (the user's way out)");
+		loadSong(songA);
+		check(r.desk->currentSong() == songA, "after the panel's STOP LOAD SONG is taken again (the user's way out)");
 
 		// 2. The fix: the host plays into row 2 and stops, then what the plug-in's session does (Desk::onHostStop: the panel's
 		// STOP); the page's LOAD SONG
 		hostPlay(0, 2600);
 		const int stoppedRow = row();
-		std::printf("  host plays song 23 to row %d step %d, then stops\n", stoppedRow + 1, r.tel.step.load() + 1);
-		check(r.desk->machine().playing() && stoppedRow == 1, "the host plays song 23 into row 2");
+		std::printf("  host plays song A to row %d step %d, then stops\n", stoppedRow + 1, r.tel.step.load() + 1);
+		check(r.desk->machine().playing() && stoppedRow == 1, "the host plays song A into row 2");
 		hostStop();
 		const auto keysBefore = r.keysPressed.size();
 		r.desk->onHostStop();
 		r.run(800);
 		check(std::count(r.keysPressed.begin() + static_cast<std::ptrdiff_t>(keysBefore), r.keysPressed.end(), mmDesk::Key::Stop) == 1,
 			"onHostStop presses the panel's STOP");
-		loadSong(23);
-		check(ok() && r.desk->currentSong() == 23, "after the host's Stop LOAD SONG 24 is taken (the machine's song " + std::to_string(r.desk->currentSong() + 1) + ")");
+		loadSong(songB);
+		check(ok() && r.desk->currentSong() == songB, "after the host's Stop LOAD SONG B is taken (the machine's song " + std::to_string(r.desk->currentSong() + 1) + ")");
 		// the host's Play after its Stop, wherever the host stands: Start (synthLib::Plugin::hostPlayStartsAfterStop, on for
 		// the Monomachine), the NEW song from row 1, not the old song's row 2
 		hostPlay(0, 1000);
 		std::printf("  host plays again: song %d row %d step %d (pattern %d)\n", r.desk->currentSong() + 1, row() + 1, r.tel.step.load() + 1,
 			r.machinePattern + 1);
-		check(r.desk->currentSong() == 23 && row() == 0 && moving(), "the host's Play after it plays the new song 24 from row 1 (stopped in row "
-			+ std::to_string(stoppedRow + 1) + " of song 23)");
+		check(r.desk->currentSong() == songB && row() == 0 && moving(), "the host's Play after it plays the new song B from row 1 (stopped in row "
+			+ std::to_string(stoppedRow + 1) + " of song A)");
 
-		// 3. LOAD SONG (0x6C) from the DAW after the host's Stop, through the host's MIDI in: song 23
+		// 3. LOAD SONG (0x6C) from the DAW after the host's Stop, through the host's MIDI in: song A
 		hostStop();
 		r.desk->onHostStop();
 		r.run(800);
 		{
 			synthLib::SMidiEvent e(synthLib::MidiEventSource::Host);
-			const auto load = ed::mmLoadSong(22);
+			const auto load = ed::mmLoadSong(static_cast<uint8_t>(songA));
 			e.sysex.assign(load.begin(), load.end());
 			r.m.hardware().sendMidi(e);
 		}
-		for(int i = 0; i < 40 && r.desk->currentSong() != 22; ++i)
+		for(int i = 0; i < 40 && r.desk->currentSong() != songA; ++i)
 			r.run(100);
-		check(r.desk->currentSong() == 22, "LOAD SONG (0x6C) from the host after its Stop: song 23 (status " + std::to_string(r.desk->currentSong() + 1) + ")");
+		check(r.desk->currentSong() == songA, "LOAD SONG (0x6C) from the host after its Stop: song A (status " + std::to_string(r.desk->currentSong() + 1) + ")");
 		hostPlay(0, 1000);
-		check(row() == 0 && moving(), "and the host's Play plays song 23 from row 1");
+		check(row() == 0 && moving(), "and the host's Play plays song A from row 1");
 
 		// 4. A MIDI Stop alone from the DAW (its MIDI in) while the host's clock runs (the plug-in counts it, the session calls
 		// onHostStop): the machine is stopped, not paused: LOAD SONG is taken, the clock alone does not start it
@@ -1508,8 +1519,8 @@ namespace
 		r.desk->onHostStop();
 		clocks(800);
 		check(!r.desk->machine().playing(), "a MIDI Stop from the DAW, then the panel's STOP: it stops while the clock goes on");
-		loadSong(23);
-		check(r.desk->currentSong() == 23, "LOAD SONG 24 after the DAW's MIDI Stop alone (truly stopped)");
+		loadSong(songB);
+		check(r.desk->currentSong() == songB, "LOAD SONG B after the DAW's MIDI Stop alone (truly stopped)");
 
 		// 5. Paused by the editor (pause: the panel's PLAY) is not stopped: LOAD SONG is refused with what to do
 		hostStop();
@@ -1521,13 +1532,13 @@ namespace
 		const int pausedAt = r.tel.step.load();
 		clocks(400);
 		std::printf("  paused at step %d, 400 ms later %d (the host's clock running)\n", pausedAt + 1, r.tel.step.load() + 1);
-		r.msg(R"({"op":"loadSong","s":22})");
+		r.msg(R"({"op":"loadSong","s":)" + std::to_string(songA) + "}");
 		std::printf("  loadSong while paused: %s\n", ed::json::write(r.lastResult()).c_str());
 		check(!ok(), "LOAD SONG while paused is refused (press STOP)");
 		r.msg(R"({"op":"stop"})");
 		clocks(800);
-		loadSong(22);
-		check(ok() && r.desk->currentSong() == 22, "after STOP it is taken");
+		loadSong(songA);
+		check(ok() && r.desk->currentSong() == songA, "after STOP it is taken");
 		hostStop();
 		r.desk->onHostStop();
 		r.run(800);
@@ -1561,8 +1572,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		r.run(1000);
 		const auto g = r.desk->global(static_cast<uint8_t>(r.desk->currentGlobal()));
 		std::printf("  global %d: tempo %.1f\n", r.desk->currentGlobal(), r.readTelemetry().tempo / 24.0);
@@ -1730,10 +1740,10 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		const auto boot = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - boot < 60000)
+		while(r.loaded() < r.documents() && r.ms() - boot < 60000)
 			r.run(100);
-		check(r.desk->loaded() == 288, "read every slot before resetting");
-		if(r.desk->loaded() < 288)
+		check(r.loaded() == r.documents(), "read every slot before resetting (" + std::to_string(r.loaded()) + ")");
+		if(r.loaded() < r.documents())
 			return;
 		const auto soundMatches = [](const ed::MmKit& a, const ed::MmKit& b)
 		{
@@ -1858,10 +1868,10 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		const auto boot = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - boot < 60000)
+		while(r.loaded() < r.documents() && r.ms() - boot < 60000)
 			r.run(100);
-		check(r.desk->loaded() == 288, "read every slot first");
-		if(r.desk->loaded() < 288)
+		check(r.loaded() == r.documents(), "read every slot first (" + std::to_string(r.loaded()) + ")");
+		if(r.loaded() < r.documents())
 			return;
 		const auto compare = [&](const char* _when)
 		{
@@ -1989,10 +1999,10 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		const auto boot = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - boot < 60000)
+		while(r.loaded() < r.documents() && r.ms() - boot < 60000)
 			r.run(100);
-		check(r.desk->loaded() == 288, "read every slot first");
-		if(r.desk->loaded() < 288)
+		check(r.loaded() == r.documents(), "read every slot first (" + std::to_string(r.loaded()) + ")");
+		if(r.loaded() < r.documents())
 			return;
 		constexpr uint8_t slot = 120;
 		const auto stored = r.desk->kit(slot);
@@ -2135,9 +2145,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto tLoad = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - tLoad < 60000)
-			r.run(100);
+		r.loadAll();
 		r.run(1000);
 		std::string note;
 		bool lastOk = false;
@@ -2744,8 +2752,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto t0 = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - t0 < 60000) r.run(100);
+		r.loadAll();
 		auto docs = machineDocs(*r.desk);
 		// B-026: SYX_BASE_CHANNEL=n (0-15, or 127 = OFF) writes the export's globals with another MIDI base channel
 		if(const char* ch = std::getenv("SYX_BASE_CHANNEL"))
@@ -2776,10 +2783,9 @@ namespace
 		if(!hw)
 			r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto tLoad = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - tLoad < (hw ? 900000 : 60000)) r.run(100);
+		r.loadAll();
 		r.run(1000);
-		std::printf("  %zu documents loaded\n", r.desk->loaded());
+		std::printf("  %zu documents loaded\n", r.loaded());
 
 		mdJucePlugin::SyxJob<MmSyxTraits> job;
 		const auto preview = job.open(bytes, file, machineDocs(*r.desk), {r.desk->currentPattern(), r.desk->currentKit(), r.desk->currentSong(), r.desk->currentGlobal()});
@@ -3035,9 +3041,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto tLoad = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - tLoad < 60000)
-			r.run(100);
+		r.loadAll();
 		r.run(1000);
 		std::vector<std::string> asks;
 		const auto pickAll = [&](const std::vector<int>& _slots, const double _waitMs)
@@ -3189,8 +3193,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		// Kit: T1 GND-SIN, a short amp envelope; the other tracks silent.
 		auto k = *r.desk->workingKit();
 		k.machines[0] = 1;
@@ -3321,8 +3324,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 
 		// POLY: SET STATUS 0x20, read back by status.
 		r.msg(R"({"op":"poly","on":true})");
@@ -3457,7 +3459,7 @@ namespace
 		check(r.desk->global(gl.position) && *r.desk->global(gl.position) == gl, "MULTI MAP fields stored and read back");
 
 		// Another song than the machine's: its slot is edited, LOAD SONG makes it the machine's.
-		auto s = *r.desk->song(23);
+		auto s = *r.desk->song(r.lastSong());
 		s.rows[0].bytes = {};
 		s.rows[0].bytes[0] = 5;
 		s.rows[0].bytes[ed::mmSongRow::g_length] = 16;
@@ -3467,10 +3469,10 @@ namespace
 		s.rows[1].bytes[22] = s.rows[1].bytes[23] = 0xff;
 		r.msg(R"({"op":"set","kind":"song","doc":)" + ed::json::write(ed::mmSongToJson(s)) + "}");
 		r.run(1500);
-		check(r.desk->song(23) && r.desk->song(23)->rows[0].bytes[0] == 5, "song 24 (not the machine's) edited and read back");
-		r.msg(R"({"op":"loadSong","s":23})");
+		check(r.desk->song(r.lastSong()) && r.desk->song(r.lastSong())->rows[0].bytes[0] == 5, "the last song (not the machine's) edited and read back");
+		r.msg(R"({"op":"loadSong","s":)" + std::to_string(r.lastSong()) + "}");
 		r.run(1500);
-		check(r.desk->currentSong() == 23, "LOAD SONG: song 24 is the machine's");
+		check(r.desk->currentSong() == r.lastSong(), "LOAD SONG: the last song is the machine's");
 
 		// Undo reaches a library slot write (P6: the core's one history).
 		const auto k99 = *r.desk->kit(99);
@@ -3563,7 +3565,7 @@ namespace
 		r.run(3000);
 		check(ranges() == n0 + 1, "multiMapSplit: one range more (" + std::to_string(n0) + " -> " + std::to_string(ranges()) + "), read back");
 
-		// Song rows on song 24 (not the machine's)
+		// Song rows on the last song (not the machine's)
 		Value row = Value::object();
 		for(const auto& [key, v] : std::vector<std::pair<std::string, Value>>{{"kind", "pattern"}, {"pattern", 6}, {"target", 0}, {"repeats", 1},
 			{"mutes", 0}, {"midiMutes", 0}, {"offset", 0}, {"length", 16}, {"transpose", 0}, {"tempo", Value()}, {"x3", 0}, {"x21", 0}})
@@ -3572,12 +3574,12 @@ namespace
 		for(int i = 0; i < 6; ++i) zeros.push(0);
 		row.set("trackTranspose", zeros);
 		row.set("midiTranspose", zeros);
-		const auto rows = [&] { return ed::mmSongUsedRows(*r.desk->song(23)); };
+		const auto rows = [&] { return ed::mmSongUsedRows(*r.desk->song(r.lastSong())); };
 		const auto r0 = rows();
-		r.msg(R"({"op":"rowInsert","g":918,"s":23,"i":0,"row":)" + ed::json::write(row) + "}");
+		r.msg(R"({"op":"rowInsert","g":918,"s":)" + std::to_string(r.lastSong()) + R"(,"i":0,"row":)" + ed::json::write(row) + "}");
 		r.run(2500);
-		check(rows() == r0 + 1 && r.desk->song(23)->rows[0].bytes[0] == 6, "rowInsert: song 24 has the row, read back");
-		r.msg(R"({"op":"rowDelete","g":919,"s":23,"i":0})");
+		check(rows() == r0 + 1 && r.desk->song(r.lastSong())->rows[0].bytes[0] == 6, "rowInsert: the last song has the row, read back");
+		r.msg(R"({"op":"rowDelete","g":919,"s":)" + std::to_string(r.lastSong()) + R"(,"i":0})");
 		r.run(2500);
 		check(rows() == r0, "rowDelete: the row goes, read back");
 
@@ -3679,8 +3681,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		check(lastMachine(r).find("capabilities")->find("can")->find("chains")->asBool(), "the emulator can chain");
 		bool active = false;
 		check(chainOf(r, active).empty() && !active && lastMachine(r).find("desk")->find("bankGroup")->asNumber() == 0,
@@ -3918,8 +3919,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		int flip = 0;
 		uint32_t count0 = 0;
 		// An edit of the current pattern (one SLIDE step): its dump parks the machine on SYSEX RECV.
@@ -4055,8 +4055,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		constexpr uint8_t slot = 65;
 		auto empty = *r.desk->pattern(slot);
 		empty.length = 16;
@@ -4141,8 +4140,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		const auto playFor = [&](const char* _what)
 		{
 			r.msg(R"({"op":"play"})");
@@ -4180,8 +4178,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 
 		// E02: T1 trigs on steps 0 and 8 (C-3), nothing else
 		constexpr uint8_t slot = 65;
@@ -4319,8 +4316,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		for(int i = 0; i < 600 && r.desk->loaded() < 288; ++i)
-			r.run(100);
+		r.loadAll();
 		auto& m = r.m;
 		const int p = std::max(0, r.desk->currentPattern());
 		const auto ps = std::to_string(p);
@@ -4464,8 +4460,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		r.run(1500);
 		int gid = 8000;
 		for(const int id : {3, 13, 14, 15, 16, 3, 17, 18, 19, 0, 13, 12})
@@ -4498,8 +4493,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		r.run(1500);
 		int gesture = 7000;
 		const auto machine = [&](const int _t, const int _model)
@@ -4666,9 +4660,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto tLoad = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - tLoad < 60000)
-			r.run(100);
+		r.loadAll();
 		r.run(1000);
 		for(uint8_t s = 0; s < ed::MmGlobal::g_slots; ++s)
 		{
@@ -4743,9 +4735,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto tLoad = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - tLoad < 60000)
-			r.run(100);
+		r.loadAll();
 		r.run(1000);
 		const auto cur = static_cast<uint8_t>(r.desk->currentGlobal());
 		const auto g0 = *r.desk->global(cur);
@@ -4813,9 +4803,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto tLoad = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - tLoad < 60000)
-			r.run(100);
+		r.loadAll();
 		const auto cur = static_cast<uint8_t>(r.desk->currentGlobal());
 		ed::MmDocuments docs;
 		auto g = r.desk->documents().globals.at(cur);
@@ -4866,9 +4854,7 @@ namespace
 			r.msg(R"({"op":"ready"})");
 			r.desk->setProbe(mmDesk::Desk::Probe::Running);
 			r.run(600);
-			const auto tLoad = r.ms();
-			while(r.desk->loaded() < 288 && r.ms() - tLoad < 60000)
-				r.run(100);
+			r.loadAll();
 			r.run(1000);
 			if(v.change)
 			{
@@ -5065,8 +5051,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		r.run(1500);
 		int gesture = 9000;
 		const auto param = [&](const int _t, const int _page, const int _i, const int _v)
@@ -5157,8 +5142,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		r.run(1500);
 		// the pattern that plays (its own kit: a pattern dump reloads it, B-027), emptied, 32 steps
 		const int slot = r.desk->currentPattern(), len = 32;
@@ -5376,8 +5360,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		auto p = *r.desk->pattern(64);
 		p.length = 64;
 		r.msg(R"({"op":"set","kind":"pattern","doc":)" + ed::json::write(ed::mmPatternToJson(p)) + "}");
@@ -5469,8 +5452,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		r.run(1500);
 		const auto linkOf = [&](const int _p) { const auto p = r.desk->pattern(static_cast<uint8_t>(_p)); return p ? static_cast<int>(p->kit) : -1; };
 		const auto memKit = [&] { const auto k = workingKitInMemory(r); return k ? static_cast<int>(k->position) : -1; };
@@ -5553,8 +5535,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		if(_before)
 			_before(r);
 		const uint8_t slot = static_cast<uint8_t>(r.desk->currentPattern());
@@ -5744,9 +5725,9 @@ namespace
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
 		const auto tLoad = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - tLoad < 60000)
+		while(r.loaded() < r.documents() && r.ms() - tLoad < 60000)
 			r.run(100);
-		check(r.desk->loaded() == 288, "every document loads (" + std::to_string(r.desk->loaded()) + ")");
+		check(r.loaded() == r.documents(), "every document loads (" + std::to_string(r.loaded()) + ")");
 		// done when nothing waits for the machine: no edit pending, the SYSEX RECV session idle or parked
 		const auto settle = [&](const double _maxMs)
 		{
@@ -5882,8 +5863,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		r.run(1500);
 		const int slot = r.desk->currentPattern();
 		r.msg("{\"op\":\"clearPattern\",\"g\":" + std::to_string(++g) + ",\"p\":" + std::to_string(slot) + "}");
@@ -6071,8 +6051,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		r.run(1500);
 		const int slot = r.desk->currentPattern();
 		const auto at = [&] { return std::max(r.m.now(), r.panel.empty() ? 0 : r.panel.back().first) + 64; };
@@ -6437,8 +6416,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		while(r.desk->loaded() < 288)
-			r.run(100);
+		r.loadAll();
 		constexpr uint8_t slot = 67;
 		auto p = *r.desk->pattern(slot);
 		p.length = 16;
@@ -6535,9 +6513,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto t0 = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - t0 < 60000)
-			r.run(100);
+		r.loadAll();
 		std::map<uint64_t, int> masks;
 		int onEmpty = 0, onTrig = 0, patterns = 0;
 		for(int i = 0; i < 128; ++i)
@@ -6572,9 +6548,7 @@ namespace
 		r.msg(R"({"op":"ready"})");
 		r.desk->setProbe(mmDesk::Desk::Probe::Running);
 		r.run(600);
-		const auto t0 = r.ms();
-		while(r.desk->loaded() < 288 && r.ms() - t0 < 60000)
-			r.run(100);
+		r.loadAll();
 		r.run(1500);
 		const auto k = std::to_string(r.desk->currentKit()), p = std::to_string(r.desk->currentPattern());
 		const auto gl = r.desk->global(static_cast<uint8_t>(r.desk->currentGlobal()));
