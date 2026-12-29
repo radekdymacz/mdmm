@@ -10,8 +10,10 @@ class Model {
 	get d() { return this.m.docs; }
 	get ready() { return !!(this.P && this.K && this.d.catalogue); }
 	get M() { return this.d.machine || {}; }
+	get edited() { return !!this.M.kit && this.M.kit.working === "edited"; }
 	get pat() { return this.M.pattern ? this.M.pattern.current : 0; }
-	get queued() { const q = this.M.desk && this.M.desk.queued != null ? this.M.desk.queued : this.M.pattern && this.M.pattern.queued; return q == null ? -1 : q; }
+	/* next: what this machine gets when the other one's pattern ends with its own (Sync) */
+	get queued() { if (this.next != null && this.next !== this.pat) return this.next; const q = this.M.desk && this.M.desk.queued != null ? this.M.desk.queued : this.M.pattern && this.M.pattern.queued; return q == null ? -1 : q; }
 	get kit() { return this.M.kit && this.M.kit.current != null ? this.M.kit.current : 0; }
 	get P() { return this.d.patterns[this.pat]; }
 	get K() { const w = this.d.workingKit; return w && w.slot === this.kit ? w.doc : this.d.kits[this.kit]; }

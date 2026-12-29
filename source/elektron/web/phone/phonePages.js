@@ -11,7 +11,7 @@ const Pages = {
 	header() {
 		const d = D(), s = S(), cap = `<div class="glass cap row">${btn("undo", "", ico(K.undo), "b c", "Undo")}${btn("menu", "", ico(K.more, 20, 2.4), "b c", "More", `aria-expanded="${U.menu}"`)}</div>`;
 		const name = d.ready && U.top === "sound" ? `<button type="button" class="nm2" data-a="sheet" data-v="machine" aria-label="Change the machine, ${esc(d.machine(s.tr))}"><b>${esc(d.machine(s.tr))}</b><span>Change ${ico(K.drop, 13, 2.4)}</span></button>` : `<h1${U.top === "seq" ? ' class="long"' : ""}>${{ play: "Play", seq: "Sequencer", sound: "Sound", mix: "Mix", song: "Song" }[U.top]}</h1>`;
-		if (!U.page) return `${name}<div class="glass cap mach row" role="group" aria-label="Instrument">${["MD", "MM"].map((n, i) => (i ? btn("sync", "", ico(K.chain, 18, 1.9), "link" + (U.sync ? " lit" : ""), "Both machines in sync", `aria-pressed="${U.sync}"`) : "") + btn("mach", i, n, (U.mach === i ? "on" : "") + (U.mach !== i && !U.sync && models[i].playing ? " runs" : ""), NAMES[i], `aria-pressed="${U.mach === i}"`)).join("")}</div>${cap}`;
+		if (!U.page) return `${name}<div class="glass cap mach row" role="group" aria-label="Instrument">${["MD", "MM"].map((n, i) => btn("mach", i, n, (U.mach === i ? "on" : "") + (U.mach !== i && !U.sync && models[i].playing ? " runs" : ""), NAMES[i], `aria-pressed="${U.mach === i}"`)).join("")}</div>${cap}`;
 		const title = { pick: "New lock", chan: "Channel", master: d.mm ? "Routing" : "Master effects", arr: "Arrange", sampler: "Sampler" }[U.page];
 		const back = btn("back", "", ico(K.back, 22, 1.9), "back c", "Back");
 		if (!this.steps1(U.page)) return `${back}<h1 class="c" style="font-size:20px;padding:0">${title}</h1>${cap}`;
@@ -60,7 +60,7 @@ const Pages = {
 	/* the Monomachine's six tracks look the same everywhere: a numbered row with the chosen one lit and named above it */
 	six() {
 		const d = D(), s = S();
-		return `<div class="six fix"><p><b>Track ${s.tr + 1}</b> ${esc(d.machine(s.tr))}<span>Tap to choose</span></p><div data-n="6">${Array.from({ length: d.tracks }, (_, t) => btn("track", t, `<b>${t + 1}</b>${ico(d.icon(t), 18, 1.7, 24)}<span>${esc(d.short(t))}</span>`, "t6 tk" + (s.tr === t ? " sel" : "") + (d.muted(t) ? " mute" : "") + (d.notes(t).length ? " has" : ""), `Track ${t + 1}, ${d.machine(t)}`, `data-t="${t}" aria-pressed="${s.tr === t}"`)).join("")}</div></div>`;
+		return `<div class="six fix">${U.top === "sound" ? "" : `<p><b>Track ${s.tr + 1}</b> ${esc(d.machine(s.tr))}<span>Tap to choose</span></p>`}<div data-n="6">${Array.from({ length: d.tracks }, (_, t) => btn("track", t, `<b>${t + 1}</b>${ico(d.icon(t), 18, 1.7, 24)}<span>${esc(d.short(t))}</span>`, "t6 tk" + (s.tr === t ? " sel" : "") + (d.muted(t) ? " mute" : "") + (d.notes(t).length ? " has" : ""), `Track ${t + 1}, ${d.machine(t)}`, `data-t="${t}" aria-pressed="${s.tr === t}"`)).join("")}</div></div>`;
 	},
 	trackKeys() {
 		const d = D(), s = S();
@@ -100,7 +100,7 @@ const Pages = {
 	locks() {
 		const d = D(), s = S(), l = d.locks(s.tr), p = this.laneNow(), m = d.marks(s.tr), all = d.all(s.tr), ids = [...l.keys()].filter(x => all.includes(x)); if (!ids.includes(p)) ids.push(p);
 		const lane = l.get(p) || new Map();
-		const cells = Array.from({ length: 16 }, (_, j) => { const i = s.bar * 16 + j, on = lane.has(i), ok = i < d.len && (d.mm || m.trig.has(i)); return pad(`k.${s.tr}.${p}.${i}`, { n: String(i + 1), grey: !on, blank: !on, cls: ok ? "" : "no", s: i, tap: "lock" }); }).join("");
+		const cells = Array.from({ length: 16 }, (_, j) => { const i = s.bar * 16 + j, on = lane.has(i), ok = i < d.len && (d.mm || m.trig.has(i)); return pad(`k.${s.tr}.${p}.${i}`, { n: String(i + 1), grey: !on, blank: !on, cls: (ok ? "" : "no") + (m.trig.has(i) ? " tg" : ""), s: i, tap: "lock" }); }).join("");
 		const shapes = [["up", "Ramp up", "M20 80 180 20"], ["down", "Ramp down", "M20 20 180 80"], ["hill", "Hill", "M20 80 100 20 180 80"], ["rnd", "Random", "M20 60H50V25H80V75H110V40H140V65H180"]];
 		return `<div class="hs row fix" style="gap:6px">${ids.map(x => btn("lane", x, esc(d.name(s.tr, x)), "chip" + (x === p ? " on" : ""), d.name(s.tr, x) + " locks", `aria-pressed="${x === p}"`)).join("")}${btn("page", "pick", ico(K.plus), "chip add c", "Lock another value")}</div>${this.bars()}<div class="fill g4 g4x4">${cells}</div><div class="keys fix">${shapes.map(([v, n, c]) => btn("shape", v, `<span style="width:44px;height:22px">${line(c, 2)}</span>`, "key", n, 'style="height:46px"')).join("")}${btn("shape", "clear", ico(K.bin), "key", "Clear these locks", 'style="height:46px"')}</div>`;
 	},
@@ -141,7 +141,7 @@ const Pages = {
 	move() {
 		const d = D(), s = S(), t = s.tr, [a, b] = Bend.pair(), [vx, vy] = s.xyNow || [d.val(t, a), d.val(t, b)], la = d.locks(t).get(a) || new Map(), lb = d.locks(t).get(b) || new Map(), ga = d.group(t, a), gb = d.group(t, b);
 		graph.mm = d.mm;
-		const c = g => g ? graph(g.ed, g.k.map(p => d.val(t, p)), g.k.map(p => d.name(t, p))).d : "", y = v => clamp(100 - v / 1.27, 4, 96) + "%", x = v => clamp(v / 1.27, 4, 96) + "%";
+		const c = g => g ? graph(g.ed, g.k.map(p => d.val(t, p)), g.k.map(p => d.name(t, p))).d : "", y = v => `clamp(34px,${100 - v / 1.27}%,100% - 34px)`, x = v => `clamp(34px,${v / 1.27}%,100% - 34px)`;
 		return `<div class="xy fill" data-g="xy" role="img" aria-label="Two-way pad"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0V100M100 0V100M150 0V100M0 25H200M0 50H200M0 75H200" stroke="currentColor" stroke-opacity=".13" stroke-width="1"/><path d="${c(ga)}" stroke="currentColor" stroke-opacity=".7" stroke-width="3"/>${gb && gb.t !== (ga || {}).t ? `<path d="${c(gb)}" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/>` : ""}<path d="${s.trail.map((p, i) => (i ? "L" : "M") + (p[0] / .635).toFixed(1) + " " + (100 - p[1] / 1.27).toFixed(1)).join("") || "M0 0"}" stroke="var(--hot)" stroke-opacity=".5" stroke-width="10"/></svg>${[...la].filter(([q]) => lb.has(q)).slice(0, 16).map(([q, v]) => `<span class="rec" style="left:${x(v)};top:${y(lb.get(q))}"></span>`).join("")}<span class="dot" style="left:${x(vx)};top:${y(vy)}"></span></div>
 <div class="fix" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 58px;gap:8px">${[["mx", a, vx, K.h, "Sideways"], ["my", b, vy, K.v, "Up and down"]].map(([w, p, v, ic, n]) => `<button type="button" class="pickv" data-a="sheet" data-v="${w}" aria-label="${n} moves ${esc(d.name(t, p))}">${ico(ic)}<span>${esc(d.name(t, p))}</span><b>${esc(d.fmt(t, p, v))}</b></button>`).join("")}${btn("moveRec", "", `<svg viewBox="0 0 18 18" width="24" height="24" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="currentColor"/></svg>`, "key red" + (recording() ? " on" : ""), "Record moves as locks", `style="height:58px" aria-pressed="${recording()}"`)}</div>`;
 	},
@@ -161,8 +161,8 @@ const Pages = {
 	/* ---- Mix ---- */
 	mix() {
 		const d = D(), s = S(), mute = d.muted(s.tr);
-		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), tap: "none", attr: `data-lev="${t}"`, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)">${ico(d.icon(t), 24, 1.5, 24)}${esc(d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
-		return `<div class="fill" style="display:grid;grid-template-columns:repeat(${d.mm ? 2 : 4},minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pads}</div><div class="keys fix">${btn("mute", "", ico(K.mute) + (mute ? "Unmute" : "Mute"), "key big soft" + (mute ? " on" : ""), "", `aria-pressed="${mute}"`)}${btn("page", "chan", ico(K.edit) + "Channel", "key big soft")}${btn("page", "master", ico(d.mm ? K.h : K.verb) + (d.mm ? "Routing" : "Master"), "key big soft")}</div>`;
+		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), tap: "none", attr: `data-lev="${t}"`, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)">${ico(d.icon(t), 24, 1.5, 24)}${d.mm ? t + 1 + " " : ""}${esc(d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
+		return `<div class="fill" style="display:grid;grid-template-columns:repeat(${d.mm ? 2 : 4},minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pads}</div><div class="keys fix">${btn("mute", "", ico(K.mute) + (mute ? "Unmute" : "Mute"), "key big soft" + (mute ? " on" : ""), "", `aria-pressed="${mute}"`)}${btn("page", "chan", ico(K.edit) + "Channel", "key big soft")}${btn("page", "master", ico(d.mm ? K.h : K.verb) + (d.mm ? "Routing" : "Master"), "key big soft")}</div><div class="keys fix">${NAMES.map((n, i) => btn("quiet", i, ico(U.quiet[i] ? K.mute : K.vol, 18) + n, "op both" + (U.quiet[i] ? " off" : ""), U.quiet[i] ? `${n} is silent, tap to hear it` : `${n} is heard, tap to silence it`, `aria-pressed="${!U.quiet[i]}"`)).join("")}</div>`;
 	},
 	chan() {
 		const d = D(), s = S(), t = s.tr, list = d.mm ? [[13, "Volume", K.vol], [14, "Pan", K.h], [12, "Drive", K.drive], [28, "Delay", K.echo]] : [[17, "Volume", K.vol], [18, "Pan", K.h], [16, "Drive", K.drive], [19, "Echo", K.echo], [20, "Reverb", K.verb]], mute = d.muted(t);
@@ -202,11 +202,12 @@ const Pages = {
 	},
 	/* ---- what lies over a page ---- */
 	over() {
-		return (Keep.on && !recording() ? btn("keep", "", ico(K.keep, 18) + "Keep", "keep", "Keep what you just played") : "") + (U.menu ? `<div class="dim high t" data-a="menu" style="background:rgba(0,0,0,.2)"></div>${this.menu()}` : "") + (U.sheet ? `<div class="dim high t${U.sheet === "pattern" ? " over" : ""}" data-a="close"></div>${this.sheet()}` : "");
+		/* Keep has its own place, so that a drawer stays still when it comes or goes */
+		return `<div>${Keep.on && !recording() ? btn("keep", "", ico(K.keep, 18) + "Keep", "keep", "Keep what you just played") : ""}</div>` + (U.menu ? `<div class="dim high t" data-a="menu" style="background:rgba(0,0,0,.2)"></div>${this.menu()}` : "") + (U.sheet ? `<div class="dim high t${U.sheet === "pattern" ? " over" : ""}" data-a="close"></div>${this.sheet()}` : "");
 	},
 	menu() {
 		const d = D(), s = S(), it = (a, v, ic, n, x = "", more = "") => btn(a, v, ico(ic) + `<span>${n}</span>${x ? `<em>${esc(x)}</em>` : ""}`, "", "", more), song = !U.page && U.top === "song", clip = d.M.clipboard || {};
-		return `<div class="menu scroll" role="menu">${song ? it("copyPat", "", K.copy, "Copy pattern", patName(d.pat)) + it("pastePat", "", K.paste, "Paste pattern") : it("copyTrack", "", K.copy, "Copy track", String(s.tr + 1)) + it("pasteTrack", "", K.paste, "Paste track") + it("sheet", "machine", K.machine, "Change machine", d.short(s.tr)) + it("random", "", K.dice, "Randomise sound")}${it("sheet", "pattern", K.squares, "Pattern, kit, tempo")}${it("redo", "", K.redo, "Redo", "", d.canRedo ? "" : "disabled")}${d.mm ? "" : it("page", "sampler", K.smp, "Sampler")}${it("sync", "", K.chain, "Sync both machines", U.sync ? "on" : "off")}${it("sheet", "global", K.gear, "Settings")}<hr>${song ? it("clearPat", "", K.bin, "Clear pattern", patName(d.pat)).replace('class=""', 'class="bad"') : it("clearTrack", "", K.bin, "Clear track", String(s.tr + 1)).replace('class=""', 'class="bad"')}</div>`;
+		return `<div class="menu scroll" role="menu">${song ? it("copyPat", "", K.copy, "Copy pattern", patName(d.pat)) + it("pastePat", "", K.paste, "Paste pattern") : it("copyTrack", "", K.copy, "Copy track", String(s.tr + 1)) + it("pasteTrack", "", K.paste, "Paste track") + it("sheet", "machine", K.machine, "Change machine", d.short(s.tr)) + it("random", "", K.dice, "Randomise sound")}${it("sheet", "pattern", K.squares, "Pattern, kit, tempo")}${it("redo", "", K.redo, "Redo", "", d.canRedo ? "" : "disabled")}${d.mm ? "" : it("page", "sampler", K.smp, "Sampler")}${it("sheet", "global", K.gear, "Settings")}<hr>${song ? it("clearPat", "", K.bin, "Clear pattern", patName(d.pat)).replace('class=""', 'class="bad"') : it("clearTrack", "", K.bin, "Clear track", String(s.tr + 1)).replace('class=""', 'class="bad"')}</div>`;
 	},
 	/* the drawer over the display: patterns and kits to tap, one after the other; it stays until it is closed */
 	patKeys() {
@@ -231,7 +232,7 @@ const Pages = {
 		const d = D(), s = S(), t = s.tr;
 		let h = "", title = "";
 		if (U.sheet === "ask") {
-			title = "One question"; const m = U.ask;
+			const m = U.ask; title = m.message.startsWith("You changed") ? "Save the sounds?" : U.asker.name;
 			h = `<p style="color:var(--tx);font-size:18px;line-height:24px">${m.message || "Go on?"}</p>${(m.alternatives || []).map((a, i) => btn("answer", i, esc(a.label), "op on")).join("")}${btn("answer", -1, esc(m.confirm || "Go on"), "op")}${btn("close", "", "Cancel", "op", "", 'style="background:none;color:inherit;box-shadow:inset 0 0 0 1px var(--ln)"')}`;
 		} else if (U.sheet === "value") {
 			const v = value(U.val), x = v.get(); title = v.title || v.name;
@@ -261,7 +262,7 @@ const Pages = {
 			h += btn("rowDel", s.row, ico(K.bin, 18) + "Delete row", "op");
 		} else if (U.sheet === "global") {
 			title = "Settings"; const g = Math.round(mc().kept.gain || 0), site = /^https?:/.test(location.protocol) && /\/play\//.test(location.pathname);
-			h = `<div class="keys">${[-3, 3].map(n => btn("gain", n, n > 0 ? "Louder" : "Quieter", "op")).join("")}<span class="op" style="font-family:var(--mono)">${g > 0 ? "+" : ""}${g} dB</span></div>${btn("sync", "", `<span>Both machines in sync</span><span class="sw"></span>`, "op opw" + (U.sync ? " on" : ""), "", `aria-pressed="${U.sync}" style="background:none;color:inherit;box-shadow:inset 0 0 0 1px var(--ln);height:52px"`)}<div class="keys">${btn("save", "", ico(K.save, 18) + "Save project", "op")}${btn("open", "", ico(K.open, 18) + "Open project", "op")}</div>${btn("factory", "", U.sure ? "Tap again to replace everything" : `Bring back the ${NAMES[U.mach]}'s first content`, "op", "", U.sure ? 'style="background:#c62a20;color:#fff"' : "")}<p>${Store.works ? "Your work is kept in this browser. Save the project to a file to be sure of it, or to move it to a computer." : "This page can't keep your work here. Save the project to a file before you leave."}</p><p>mdmm ${esc(window.MDMM_WEB.edition || window.MDMM_WEB.version)}, on its own sound engine.${site ? ' <a href="/" style="color:inherit">mdmm.dev</a>' : ""}</p>`;
+			h = `<div class="keys">${[-3, 3].map(n => btn("gain", n, n > 0 ? "Louder" : "Quieter", "op")).join("")}<span class="op" style="font-family:var(--mono)">${g > 0 ? "+" : ""}${g} dB</span></div>${btn("sync", "", `<span>Play both machines in sync</span><span class="sw"></span>`, "op opw" + (U.sync ? " on" : ""), "", `aria-pressed="${U.sync}" style="background:none;color:inherit;box-shadow:inset 0 0 0 1px var(--ln);height:52px"`)}<div class="keys">${btn("save", "", ico(K.save, 18) + `Save ${NAMES[U.mach]}`, "op")}${btn("open", "", ico(K.open, 18) + "Open a file", "op")}</div>${btn("factory", "", U.sure ? "Tap again to replace everything" : `Bring back the ${NAMES[U.mach]}'s first content`, "op", "", U.sure ? 'style="background:#c62a20;color:#fff"' : "")}<p>${Store.works ? "Your work is kept in this browser. Save the project to a file to be sure of it, or to move it to a computer." : "This page can't keep your work here. Save the project to a file before you leave."}</p>${Sound.delay ? `<p>Sound comes about ${Sound.delay} ms after a tap here.${Sound.delay > 80 ? " Wireless headphones and speakers cause most of that: use the phone's speaker or a cable to play." : ""}</p>` : ""}<p>mdmm ${esc(window.MDMM_WEB.edition || window.MDMM_WEB.version)}, on its own sound engine.${mc().original ? " The original kits, patterns and sounds belong to Elektron. They are not under the GPL and are included with permission, according to the project's owner." : ""}${site ? ' <a href="/" style="color:inherit">mdmm.dev</a>' : ""}</p>`;
 		}
 		return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-k="${U.sheet}"><header><h2>${esc(title)}</h2>${btn("close", "", ico(K.ok, 24, 2), "x c", "Done")}</header>${h}</div>`;
 	},
@@ -269,7 +270,7 @@ const Pages = {
 	after() {
 		for (const g of $$("#page .grid")) { const r = g.getBoundingClientRect(), k = g.dataset.grid, z = this.size[k]; if (r.height && (!z || Math.abs(z.h - r.height) > 2 || Math.abs(z.w - r.width) > 2)) { this.size[k] = { w: r.width, h: r.height }; paint(); } }
 		const roll = $("#page [data-roll]"), s = S();
-		if (roll && !roll._at) { roll._at = 1; const n = D().notes(s.tr), hi = n.length ? Math.max(...n.map(q => q.n)) : 64; roll.scrollTop = s.roll0 ? s.roll0[1] : Math.max(0, (this.TOP - hi - 2) * 28); roll.scrollLeft = s.roll0 ? s.roll0[0] : 0; roll.addEventListener("scroll", () => { s.roll0 = [roll.scrollLeft, roll.scrollTop]; }); }
+		if (roll && !roll._at) { roll._at = 1; const n = D().notes(s.tr), near = n.filter(q => q.s < 16), v = (near.length ? near : n).map(q => q.n), mid = v.length ? (Math.max(...v) + Math.min(...v)) / 2 : 60; roll.scrollTop = s.roll0 ? s.roll0[1] : Math.max(0, (this.TOP - mid + .5) * 28 - roll.clientHeight / 2); roll.scrollLeft = s.roll0 ? s.roll0[0] : 0; roll.addEventListener("scroll", () => { s.roll0 = [roll.scrollLeft, roll.scrollTop]; }); }
 	}
 };
 /* the title of an inner page plays the track */
@@ -283,7 +284,7 @@ const Acts = {
 	menu() { U.menu = !U.menu; paint(); }, tabs() { U.tabs = !U.tabs; paint(); }, close() { U.sheet = ""; U.sure = false; paint(); },
 	sheet(v) { U.menu = false; U.sheet = v; U.sure = false; paint(); },
 	top(v) { const T = TOPS, a = T.indexOf(U.top), b = T.indexOf(v), was = U.page; U.top = v; go("", null, was ? "out" : a === b ? null : b > a ? "left" : "right"); },
-	mach(v) { if (+v === U.mach) return; quiet(); Keep.drop(); U.mach = +v; go("", null, +v ? "left" : "right"); mc().sound();  },
+	mach(v) { if (+v === U.mach) return; quiet(); Keep.drop(); U.mach = +v; go("", null, +v ? "left" : "right"); mc().sound(); if (U.quiet[U.mach]) say(`${NAMES[U.mach].toUpperCase()} IS SILENT, SEE MIX`); },
 	back() { go(UP[U.page]); }, prev() { nextTrack(-1); }, next() { nextTrack(1); },
 	page(v) { go(v, v === "sound" && S().sec === "lfo" ? {} : null); },
 	flag(v) { const s = S(); s[v] = !s[v]; if (v === "hex") Pages.size = {}; if (v === "arp" && !s.arp) Arp.stop(); Choices.save(); paint(); say({ roll: s.roll ? "HOLD A PAD TO ROLL" : "ROLL OFF", bend: s.bend ? "PUSH A HELD PAD SIDEWAYS" : "BEND OFF", hex: s.hex ? "HEXAGONS" : "SQUARES", arp: s.arp ? "ARP ON" : "ARP OFF" }[v]); },
@@ -316,16 +317,17 @@ const Acts = {
 	kitTo(v) { const k = +v; if (k !== D().kit) mc().send(D().mm ? { op: "loadKit", k } : { op: "kitLoad", k }); },
 	/* the next pattern with nothing in it, with the sounds that play now, and its steps to fill */
 	async newBeat() {
-		for (let i = 0; i < 150 && Object.keys(D().d.patterns).length < 128; i++) { if (!i) say("READING THE PATTERNS", true); await new Promise(r => setTimeout(r, 100)); }
-		const d = D(), p = Array.from({ length: 127 }, (_, i) => (d.pat + 1 + i) % 128).find(q => d.empty(q));
+		const all = Sync.both ? models : [D()];
+		for (let i = 0; i < 150 && all.some(x => Object.keys(x.d.patterns).length < 128); i++) { if (!i) say("READING THE PATTERNS", true); await new Promise(r => setTimeout(r, 100)); }
+		const d = D(), p = Array.from({ length: 127 }, (_, i) => (d.pat + 1 + i) % 128).find(q => all.every(x => x.empty(q)));
 		if (p == null) { say("NO EMPTY PATTERN LEFT"); return; }
 		await startBeat(p); U.top = "seq"; go("", { view: "steps", at: -1, note: null, bank: p >> 4 }); say(`NEW BEAT IN ${patName(p)}`);
 	},
 	cell(v) { const [t, s] = v.split(".").map(Number), d = D(), on = !d.marks(t).trig.has(s); d.mark("trig", t, s, on, mc().gesture()); S().tr = t; if (on) hear(t); },
 	route(v) { const [t, bit] = v.split(".").map(Number), d = D(); mc().send({ op: "route", k: d.kit, t, out: d.K.tracks[t].outputs ^ bit }); },
 	bank(v) { S().bank = +v; paint(); },
-	pat(v) { const s = S(); if (s.chain) { s.chain.push(+v); say("CHAIN " + s.chain.map(patName).slice(-4).join(" ")); paint(); return; } if (D().empty(+v) && +v !== D().pat) startBeat(+v); else selectPattern(+v); },
-	chain() { const s = S(); if (!s.chain) { s.chain = []; say("TAP PATTERNS, THEN PLAY"); paint(); return; } const l = s.chain; s.chain = null; paint(); if (l.length < 2) { mc().send({ op: "chainClear" }); say("CHAIN OFF"); return; } mc().send({ op: "chain", patterns: l.slice(0, 16) }).then(r => { if (r.ok) { say("CHAIN " + l.map(patName).slice(0, 4).join(" ")); if (!D().playing) transport(true); } }); },
+	pat(v) { const s = S(); if (s.chain) { s.chain.push(+v); say("CHAIN " + s.chain.map(patName).slice(-4).join(" ")); paint(); return; } startBeat(+v); },
+	chain() { const s = S(); if (!s.chain) { s.chain = []; say("TAP PATTERNS, THEN PLAY"); paint(); return; } const l = s.chain; s.chain = null; paint(); if (l.length < 2) { for (const m of Sync.both ? machines : [mc()]) m.send({ op: "chainClear" }); say("CHAIN OFF"); return; } const c = { op: "chain", patterns: l.slice(0, 16) }, long = d => c.patterns.map(p => d.d.patterns[p] ? d.d.patterns[p].length : 0).join(); (Sync.both && long(models[0]) === long(models[1]) ? Machine.together(machines.map(m => [m, c])).then(r => r[U.mach]) : mc().send(c)).then(r => { if (r.ok) { say("CHAIN " + l.map(patName).slice(0, 4).join(" ")); if (!D().playing) transport(true); } }); },
 	songMode(v) { mc().send({ op: "seqMode", song: v === "1" }); }, row(v) { if (U.swiped !== "") { U.swiped = ""; shown.delete("#page"); paint(); return; } S().row = +v; U.sheet = "row"; paint(); },
 	rowPlay(v) { Sync.run({ op: "playFrom", i: +v }); },
 	rowUp(v) { if (+v > 0) mc().send({ op: "rowMove", s: D().songSlot, from: +v, to: +v - 1 }); },
@@ -342,17 +344,20 @@ const Acts = {
 	named() { const n = $("#kitname").value.toUpperCase().slice(0, D().mm ? 11 : 16); mc().send({ op: "kitName", k: D().kit, name: n }).then(r => { if (r.ok) say("KIT " + n); }); U.sheet = "pattern"; paint(); },
 	setMachine(v) { const [id, n] = v.split("/"), s = S(); mc().send({ op: "machine", k: D().kit, t: s.tr, model: +id }).then(r => { if (r.ok) { s.sel = s.lane = -1; hear(s.tr); say(n); } }); U.sheet = ""; paint(); },
 	copyTrack() { const d = D(); mc().send({ op: "trackCopy", p: d.pat, k: d.kit, t: S().tr, what: Pages.parts(d) }).then(r => { if (r.ok) say(`TRACK ${S().tr + 1} COPIED`); }); Acts.menu(); },
-	pasteTrack() { const d = D(); mc().send({ op: "trackPaste", p: d.pat, k: d.kit, to: [S().tr], what: Pages.parts(d) }).then(r => { if (r.ok) say("PASTED"); }); Acts.menu(); },
-	clearTrack() { const d = D(); mc().send({ op: "trackClear", p: d.pat, k: d.kit, t: S().tr, what: [d.mm ? "notes" : "trigs", "slide", "locks"].concat(d.mm ? [] : ["accent"]) }).then(r => { if (r.ok) say("CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
-	copyPat() { mc().send({ op: "patCopy", p: D().pat }).then(r => { if (r.ok) say(patName(D().pat) + " COPIED"); }); U.menu = false; paint(); }, pastePat() { mc().send({ op: "patPaste", p: D().pat }).then(r => { if (r.ok) say("PASTED"); }); U.menu = false; paint(); }, clearPat() { mc().send({ op: "patClear", p: D().pat }).then(r => { if (r.ok) say("CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
+	pasteTrack() { const d = D(); mc().send({ op: "trackPaste", p: d.pat, k: d.kit, to: [S().tr], what: Pages.parts(d) }).then(r => { if (r.ok && r.note) say("PASTED"); }); Acts.menu(); },
+	clearTrack() { const d = D(); mc().send({ op: "trackClear", p: d.pat, k: d.kit, t: S().tr, what: [d.mm ? "notes" : "trigs", "slide", "locks"].concat(d.mm ? [] : ["accent"]) }).then(r => { if (r.ok && r.note) say("CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
+	copyPat() { mc().send({ op: "patCopy", p: D().pat }).then(r => { if (r.ok) say(patName(D().pat) + " COPIED"); }); U.menu = false; paint(); }, pastePat() { mc().send({ op: "patPaste", p: D().pat }).then(r => { if (r.ok && r.note) say("PASTED"); }); U.menu = false; paint(); }, clearPat() { mc().send({ op: "patClear", p: D().pat }).then(r => { if (r.ok && r.note) say("CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
 	random() { const d = D(), t = S().tr, sec = Pages.stepSec(S()); d.setMany(d.places(t, sec).filter(p => p >= 0 && !["VOL", "PAN", "LEV"].includes(d.name(t, p))).map(p => [t, p, Math.floor(Math.random() * 128)]), mc().gesture()).then(() => { hear(t); say("RANDOMISED"); }); Acts.menu(); },
+	/* one machine alone: the other plays on, silent */
+	quiet(v) { const i = +v; U.quiet[i] = !U.quiet[i]; if (U.quiet[i] && U.quiet[1 - i]) U.quiet[1 - i] = false; machines.forEach((m, j) => m.hush(U.quiet[j])); Choices.save(); paint(); say(U.quiet[i] ? `ONLY THE ${NAMES[1 - i].toUpperCase()}` : "BOTH MACHINES HEARD"); },
 	sync() { U.menu = false; Sync.set(!U.sync); },
 	keep() { Keep.take(); },
 	/* an answer to what the machine asked: the alternative's own commands first, then the command again, forced */
 	async answer(v) {
 		const m = U.ask, from = U.before, plain = c => { const { id, ...x } = c; return x; }, h = U.asker; U.sheet = from || ""; paint();
+		if (m.run) { await m.run(+v); return; }
 		for (const c of +v < 0 ? [] : m.alternatives[+v].first || []) if (!(await h.send(plain(c))).ok) return;
-		await h.send({ ...plain(m.command), force: true });
+		await h.send({ ...plain(m.command), force: true }).then(r => { if (r.ok && /^(pat|track)Clear$/.test(m.command.op)) say("CLEARED. UNDO BRINGS IT BACK"); });
 	},
 	gain(v) { const db = clamp(Math.round(mc().kept.gain || 0) + +v, -30, 6); mc().send({ op: "outputGain", db }); mc().kept.gain = db; paint(); },
 	save() { mc().saveProject(); }, open() { Files.pick(Files.EXT, f => mc().openProject(f).then(ok => { if (ok) { Acts.close(); say("PROJECT OPENED"); } })); },
@@ -370,11 +375,11 @@ Pages.newRow = p => { const d = D(), x = d.d.patterns[p], len = x ? x.length : 1
 	if (/#mm/i.test(location.hash)) U.mach = 1; else if (/#md/i.test(location.hash)) U.mach = 0;
 	const on = {
 		tick: onStep, say: (t, m) => { if (!m || m === mc()) say(String(t).toUpperCase()); },
-		ask: (m, q) => { if (m !== mc()) return; Object.assign(U, { before: U.sheet === "pattern" ? U.sheet : "", ask: q, asker: m, sheet: "ask", menu: false }); Lcd.clear(); paint(); },
+		ask: (m, q) => { if (m !== mc() && U.sheet === "ask") return; askFirst(m, q); },
 		fail: t => { const b = $("#boot"); b.classList.remove("gone"); b.innerHTML = `<p></p><button type="button">Load again</button>`; b.querySelector("p").textContent = t; b.onclick = () => location.reload(); },
 		change: m => { Sync.changed(); if (m === mc()) paint(); }
 	};
-	NAMES.forEach((n, i) => { const m = new Machine(i === 1, n, on); machines.push(m); models.push(new Model(m)); });
+	NAMES.forEach((n, i) => { const m = new Machine(i === 1, n, on); machines.push(m); models.push(new Model(m)); m.quiet = U.quiet[i]; });
 	pointers();
 	addEventListener("resize", () => { Screen.fit(); Pages.size = {}; paint(); }); Screen.fit();
 	/* an app: iPhones give a page the whole screen only from the home screen, where it also has its own store */

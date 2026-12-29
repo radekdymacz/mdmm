@@ -115,6 +115,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
         0,
     );
     ck("the pad chose its track", (await ev(() => S().tr)) === 5);
+    /* a pattern comes when both machines are at an end: up to four bars */
+    const pat = (n) =>
+      p
+        .waitForFunction((n) => D().pat === n, n, { timeout: 12000 })
+        .catch(() => {});
     /* steps */
     await ev(() => {
       S().tr = 0;
@@ -337,7 +342,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     );
     await p.screenshot({ path: SHOTS + "phone-ask.png" });
     await tap('[data-a="answer"]');
-    await w(2300);
+    await pat(1);
     ck(
       "a pattern is chosen",
       (await ev(() => D().pat)) === 1,
@@ -350,7 +355,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await ev(() => !!document.querySelector(".drw")),
     );
     await tap('.drw [data-a="pat"][data-v="2"]');
-    await w(2300);
+    await pat(2);
     ck(
       "a pattern from the drawer, which stays",
       await ev(() => D().pat === 2 && !!document.querySelector(".drw")),
@@ -363,7 +368,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await tap('[data-a="drawer"][data-v="pats"]');
     const kn = await ev(() => D().kitName);
     await tap('.drw [data-a="newBeat"]');
-    await w(3500);
+    await pat(4);
+    await w(1500);
     ck(
       "a new beat: empty, with the same sounds",
       await ev(
@@ -531,6 +537,117 @@ fs.mkdirSync(SHOTS, { recursive: true });
           .join(),
       ),
     );
+    /* nothing a finger does moves or zooms the page */
+    ck(
+      "a drag never reaches the page",
+      await ev(() => {
+        const free = (el) => {
+          const t = (y) =>
+              new window.Touch({
+                identifier: 1,
+                target: el,
+                clientX: 100,
+                clientY: y,
+              }),
+            go = (type, y) => {
+              const e = new TouchEvent(type, {
+                touches: [t(y)],
+                bubbles: true,
+                cancelable: true,
+              });
+              el.dispatchEvent(e);
+              return !e.defaultPrevented;
+            };
+          go("touchstart", 200);
+          return go("touchmove", 300);
+        };
+        return !["#top", "#page", "#lcd", "#tabs", "#app"].some((q) =>
+          free(document.querySelector(q)),
+        );
+      }),
+    );
+    /* sync: a pattern goes to both, at one moment, also where one is longer */
+    await ev(async () => {
+      for (const m of machines) await m.send({ op: "saveKit" });
+      Acts.play();
+    });
+    await w(1200);
+    const met = await ev(async () => {
+      const to = models[0].pat === 1 ? 2 : 1;
+      Acts.pat(String(to));
+      const off = [];
+      for (let i = 0; i < 1200 && off.length < 40; i++) {
+        /* both in the new pattern: the same step of the same bar */
+        if (models.every((m) => m.pat === to && m.step >= 0 && !m.next))
+          off.push(((models[0].step - models[1].step + 24) % 16) - 8);
+        await new Promise((r) => setTimeout(r, 10));
+      }
+      return off;
+    });
+    ck(
+      "both change pattern together",
+      met.length === 40 &&
+        met.every((d) => Math.abs(d) <= 1) &&
+        met.filter((d) => d === 0).length > 20,
+      met.join(" "),
+    );
+    await ev(() => Acts.play());
+    await w(400);
+    await ev(async () => {
+      await mc().send({ op: "swing", p: D().pat, v: 62 });
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    ck("swing reads as it was set", (await ev(() => value("w").get())) === 62);
+    /* one machine alone */
+    await ev(() => {
+      Acts.mach(0);
+      Acts.top("mix");
+      Acts.play();
+    });
+    await w(1500);
+    await tap('[data-a="quiet"][data-v="1"]');
+    ck(
+      "Mix silences the other machine, which plays on",
+      await ev(
+        () =>
+          machines[1].quiet &&
+          !machines[0].quiet &&
+          models.every((m) => m.playing),
+      ),
+    );
+    ck(
+      "a hit colours the icon only",
+      await ev(async () => {
+        for (let i = 0; i < 40; i++) {
+          const e = document.querySelector(".val.flash");
+          if (e)
+            return (
+              getComputedStyle(e.querySelector(".f")).backgroundColor ===
+              getComputedStyle(document.querySelector(".val:not(.flash) .f"))
+                .backgroundColor
+            );
+          await new Promise((r) => setTimeout(r, 25));
+        }
+        return false;
+      }),
+    );
+    await tap('[data-a="quiet"][data-v="1"]');
+    await tap('[data-a="play"]');
+    await w(400);
+    await ev(() => Acts.mach(1));
+    /* sync: in Settings, nowhere else */
+    ck(
+      "no sync key on the page",
+      !(await ev(() => document.querySelector('[data-a="sync"]'))),
+    );
+    await ev(() => Acts.sheet("global"));
+    await w(400);
+    await p.screenshot({ path: SHOTS + "phone-settings.png" });
+    await tap('.sheet [data-a="sync"]');
+    ck("Settings switches sync off", !(await ev(() => U.sync)));
+    await tap('.sheet [data-a="sync"]');
+    ck("and on", await ev(() => U.sync));
+    await tap(".sheet .x");
     /* both, reload */
     await tap('[data-a="play"]');
     await w(900);
@@ -557,6 +674,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await p.close();
     p = await open("");
     ck("the page opens where it was", await ev(() => isMM()));
+    await p.waitForFunction(
+      () => models.every((m) => m.d.patterns[0] && m.d.songs),
+      null,
+      { timeout: 20000 },
+    );
     await w(1500);
     const now = await p.evaluate(() =>
       JSON.stringify([

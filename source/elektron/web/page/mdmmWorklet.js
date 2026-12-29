@@ -87,3 +87,22 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 		l.busy = l.worst = 0; l.from = now;
 	}
 });
+
+/* The end of the phone's mix: two machines together can go over full scale, here it is caught at once, without looking
+   ahead (the browser's own compressor holds every sound back by 6 ms for that). Below the limit nothing changes. */
+registerProcessor("mdmm-limit", class extends AudioWorkletProcessor {
+	constructor() { super(); this.gain = 1; this.back = 1 - Math.exp(-1 / (.08 * sampleRate)); }
+	process([input], [out]) {
+		if (!input.length) return true;
+		const l = input[0], r = input[1] || l, L = out[0], R = out[1] || out[0], TOP = .944;
+		let g = this.gain;
+		for (let i = 0; i < l.length; i++) {
+			const peak = Math.max(Math.abs(l[i]), Math.abs(r[i]));
+			g += (1 - g) * this.back;
+			if (peak * g > TOP) g = TOP / peak;
+			L[i] = l[i] * g; R[i] = r[i] * g;
+		}
+		this.gain = g > .99999 ? 1 : g;
+		return true;
+	}
+});

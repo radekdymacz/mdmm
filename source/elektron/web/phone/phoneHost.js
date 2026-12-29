@@ -19,15 +19,18 @@ const Sound = (() => {
 			try { navigator.audioSession.type = "playback"; } catch (_) { /* only iOS has it: sound with the mute switch on */ }
 			ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: RATE, latencyHint: "interactive" });
 			ctx.resume();
-			/* two machines together can go over full scale: caught here, below that nothing changes */
-			out = ctx.createDynamicsCompressor();
-			out.threshold.value = -1; out.knee.value = 0; out.ratio.value = 20; out.attack.value = .001; out.release.value = .08;
-			out.connect(ctx.destination);
-			added = ctx.audioWorklet ? add(window.MDMM_WEB.worklet()).catch(() => { main = true; }) : Promise.resolve(main = true);
+			/* two machines together can go over full scale: caught at the end, below that nothing changes */
+			added = (ctx.audioWorklet ? add(window.MDMM_WEB.worklet()).catch(() => { main = true; }) : Promise.resolve(main = true)).then(() => {
+				if (main) { out = ctx.createDynamicsCompressor(); out.threshold.value = -1; out.knee.value = 0; out.ratio.value = 20; out.attack.value = .001; out.release.value = .08; }
+				else out = new AudioWorkletNode(ctx, "mdmm-limit", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+				out.connect(ctx.destination);
+			});
 		},
 		wake() { if (ctx && ctx.state !== "running") ctx.resume().catch(() => { }); },
 		get state() { return ctx ? ctx.state : "none"; },
 		get inPage() { return main; },
+		/* what the browser and the phone need after the machine made a sound, in ms; 0: the browser does not say */
+		get delay() { return ctx ? Math.round(((ctx.outputLatency || 0) + (ctx.baseLatency || 0)) * 1000) : 0; },
 		/* a buffer of the page's thread that no machine was asked for yet */
 		get soon() { return clock + 2.5 * 1024 / RATE; },
 		/* the machine's node: {post(message), on(fn)}. In the worklet; in the page itself where a browser gives no worklet */
@@ -38,8 +41,8 @@ const Sound = (() => {
 				let hear = () => { };
 				n.port.onmessage = e => hear(e.data);
 				n.onprocessorerror = () => hear({ error: "The sound engine stopped. Load the page again: your work up to the last save is kept." });
-				n.connect(out);
-				return { post: (m, move) => n.port.postMessage(m, move || []), on(f) { hear = f; } };
+				const vol = ctx.createGain(); n.connect(vol); vol.connect(out);
+				return { vol, post: (m, move) => n.port.postMessage(m, move || []), on(f) { hear = f; } };
 			}
 			return inPage(mono, wasm, original);
 		}
@@ -71,8 +74,9 @@ const Sound = (() => {
 			for (let s; (s = m._mdmm_next());) { const p = m._mdmm_packet(); packets.push(m.HEAPU8.slice(p, p + s)); }
 			if (packets.length) hear({ packets });
 		};
-		sp.connect(out);
+		const vol = ctx.createGain(); sp.connect(vol); vol.connect(out);
 		return {
+			vol,
 			post(d) {
 				if (d.seen) return;
 				if (d.gain != null) { m._mdmm_machine_gain(d.gain); return; }
@@ -150,7 +154,7 @@ class Machine {
 		await this.load();
 		const n = await Sound.node(this.mm, await Wasm.bytes(), this.original);
 		n.on(d => this.fromMachine(d));
-		this.node = n;
+		this.node = n; this.hush(this.quiet);
 		if (this.kept.state) n.post([this.packet(Machine.KIND.setState, this.kept.state)]);
 		this.gain(this.kept.gain);
 		for (const p of this.waiting.splice(0)) n.post([p]);
@@ -259,6 +263,8 @@ class Machine {
 		for (const m of all) this.post(m);
 	}
 	/* one number for one gesture: everything sent with it (g) is one undo step */
+	/* the whole machine silent, on the phone only: it plays on, and nothing in it changes */
+	hush(on) { this.quiet = !!on; if (this.node) this.node.vol.gain.setTargetAtTime(on ? 0 : 1, 0, .01); }
 	gesture() { return Date.now() * 100 + (this.gestures = (this.gestures + 1) % 100); }
 	/* a channel message straight to the machine: no undo step, no document */
 	midi(...bytes) { this.toMachine([this.packet(Machine.KIND.midi, Uint8Array.from(bytes))]); }
