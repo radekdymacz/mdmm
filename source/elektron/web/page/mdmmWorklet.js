@@ -15,6 +15,13 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 		createMdmm({
 			instantiateWasm: (imports, done) => { const i = new WebAssembly.Instance(wasm, imports); done(i, wasm); return i.exports; }
 		}).then(m => {
+			if (o.original) {
+				const data = new Uint8Array(o.original);
+				m.HEAPU8.set(data, m._mdmm_in(data.length));
+				let at = m._mdmm_original(data.length), error = "";
+				for (; m.HEAPU8[at]; at++) error += String.fromCharCode(m.HEAPU8[at]);
+				if (error) throw new Error(error);
+			}
 			m._mdmm_machine_start(o.mono ? 1 : 0);
 			this.m = m;
 			for (const d of this.queue.splice(0)) this.receive(d);

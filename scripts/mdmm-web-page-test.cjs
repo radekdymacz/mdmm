@@ -103,13 +103,17 @@ function wav() {
 		await p.waitForTimeout(700); await p.screenshot({ path: D + which + "-syx.png" });
 		ck("dropped SysEx opens the import", await p.evaluate(() => window.__msgs.some(m => m.type === "syxPreview"))); await p.keyboard.press("Escape");
 	}
+	let slot = null, sample = null;
 	if (!mm) {
-		await p.evaluate(() => { S.smpSlot = "ROM1"; }); await p.evaluate(wav); await p.waitForTimeout(4000);
-		const w = await p.evaluate(() => JSON.stringify([window.__msgs.filter(m => m.type === "sampleLoad" || /drop|audition/i.test(m.op || m.type)).slice(-6), document.querySelector('#toast').innerText, Docs.samples.rom[0].name]));
-		await p.screenshot({ path: D + which + "-smp.png" }); ck("dropped sample", /BEEP/i.test(w), w.slice(0, 900));
+		await p.click('#tabs [data-ws="sampler"]'); await p.evaluate(() => { S.smpSlot = "ROM1"; }); await p.evaluate(wav); await p.waitForTimeout(5000);
+		slot = () => p.evaluate(() => { const r = Docs.samples.rom[0]; return [r.empty, r.name, r.length, r.rate, r.peaks.length]; });
+		const w = await slot(); await p.screenshot({ path: D + which + "-smp.png" });
+		ck("a dropped sample is in its slot", w[0] === false && /^BEEP/i.test(w[1]) && w[2] === 8000, JSON.stringify(w) + " " + await p.evaluate(() => document.querySelector("#toast").innerText));
+		sample = w;
 	}
 	await p.waitForTimeout(6000); const kept = await key(); await p.close(); p = await open();
 	ck("the pattern is there after a new visit", (await key()) === kept);
+	if (sample) ck("so is the sample", JSON.stringify(await slot()) === JSON.stringify(sample));
 	ck("factory reset", (await p.evaluate(() => window.__cmd({ op: "memoryFactory" }))).ok); await p.waitForTimeout(3000); ck("factory pattern is back", (await key()) === before);
 	await p.evaluate(async t => { await window.mdmmWeb.openProject(new File([t], "x.mdmmweb")); }, fs.readFileSync(project, "utf8"));
 	await p.waitForTimeout(3000); ck("the project opens", (await key()) === after);

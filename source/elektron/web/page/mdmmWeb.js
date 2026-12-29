@@ -5,7 +5,7 @@
      the machine   our own virtual Machinedrum or Monomachine, the same module again, in the audio worklet (mdmmWorklet.js)
    This script carries the packets between them (webWire.h) and does what only a browser can: sound, MIDI ports, files,
    zoom, the right-click menu, and what is kept between visits. Loaded before the page's own scripts.
-   window.MDMM_WEB = {mono, name, version, wasm(): Promise<ArrayBuffer>, worklet(): the script's text} comes from the build. */
+   window.MDMM_WEB = {mono, name, version, wasm(), original(): Promise<ArrayBuffer>, worklet(): the script's text} comes from the build. */
 (() => {
 	const W = window.MDMM_WEB, RATE = 44100, STEP_MS = 16;
 	const enc = new TextEncoder(), dec = new TextDecoder();
@@ -91,9 +91,9 @@
 		const resumed = ctx.resume();	/* inside the click */
 		if (!ctx.audioWorklet) throw new Error("This browser gives a page no audio worklet here. Chrome, Edge, Firefox or Safari 14.1 and later have it, on a page opened from a file or over https.");
 		await addWorklet(W.worklet());
-		const wasm = await wasmBytes;
+		const wasm = await wasmBytes, original = await originalBytes;
 		node = new AudioWorkletNode(ctx, "mdmm-machine", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
-			processorOptions: { wasm, mono: W.mono } });
+			processorOptions: { wasm, original, mono: W.mono } });
 		node.port.onmessage = onMachine;
 		node.onprocessorerror = () => fail("The sound engine stopped. Load the page again: your work up to the last save is kept.");
 		if (Keep.state) toMachine([withKind(KIND.setState, Keep.state)]);
@@ -369,7 +369,8 @@
 	}
 
 	/* ---------- the start ---------- */
-	const wasmBytes = W.wasm();
+	const wasmBytes = W.wasm(), originalBytes = W.original();
+	originalBytes.catch(() => { });	/* START says it */
 	async function boot() {
 		await Keep.open();
 		zoomSet = zoom > 0;

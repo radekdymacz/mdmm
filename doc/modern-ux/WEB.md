@@ -48,3 +48,13 @@ MIDI.
 The build takes in `originalSamples/`, `originalTables/` and `originalContent/` of `source/elektron/native` when they are there, as the
 desktop build does (their scripts: `scripts/mdmm-original-*.py`), and says so at its end. Such pages hold Elektron's data and are for that
 computer only: use `--out` for a folder that no one publishes, and do not send them.
+
+On a computer without Emscripten, node alone is enough. The pages are compiled elsewhere with a place for the data and none of it inside:
+
+    node scripts/mdmm-web.mjs --slots                       # anywhere: temp/web-slots-pages
+    node scripts/mdmm-web-original.mjs --pages DIR --out DIR   # where the three folders are
+    node scripts/mdmm-web-test.mjs "DIR/Machinedrum Editor.html"
+
+The engine reads its table slots at the start then (`webOriginal.h`). `--slots` compiles a copy of the engine made in the build folder, whose
+slots are plain arrays; the engine's own files are the same for every build. The data is one block with a version, a size and a
+checksum. A page whose tables are not exactly the ones it was built for refuses to start and names the table.

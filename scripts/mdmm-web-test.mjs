@@ -1,13 +1,28 @@
 #!/usr/bin/env node
 // The browser version's module without a browser: the machine and the desk as two instances of the WebAssembly module, their
 // packets carried by hand as the page's script does (source/elektron/web/page/mdmmWeb.js). Exits 1 on a failure.
-//   node scripts/mdmm-web-test.mjs [folder with mdmm.js, default temp/web]
+//   node scripts/mdmm-web-test.mjs [folder with mdmm.js, default temp/web | a page ("Machinedrum Editor.html")]
+//     A page is tested as it is, with the originals' data in it (scripts/mdmm-web-original.mjs): needs only node.
 import { createRequire } from "node:module";
+import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const dir = path.resolve(process.argv[2] || path.join(path.dirname(fileURLToPath(import.meta.url)), "../temp/web"));
-const create = createRequire(import.meta.url)(path.join(dir, "mdmm.js"));
+const require = createRequire(import.meta.url);
+let create, original = null, both = [0, 1];
+if (dir.endsWith(".html")) {
+	const html = fs.readFileSync(dir, "utf8");
+	const part = id => (html.match(new RegExp(`<script type="text/plain" id="${id}">([^]*?)</script>`)) || [])[1];
+	const unpack = text => zlib.gunzipSync(Buffer.from(text, "base64"));
+	const wasmBinary = unpack(part("mdmm-wasm")), data = part("mdmm-original"), glue = part("mdmm-worklet").split("/* The machine's half in the browser")[0];
+	if (data === "") { console.log("FAIL this page waits for the original data (scripts/mdmm-web-original.mjs)"); process.exit(1); }
+	original = data ? unpack(data) : null;
+	both = [/mono: true/.test(html) ? 1 : 0];
+	const make = new Function("require", "__filename", "__dirname", glue + "\nreturn createMdmm;")(require, dir, path.dirname(dir));
+	create = () => make({ wasmBinary });
+} else create = require(path.join(dir, "mdmm.js"));
 const enc = new TextEncoder(), dec = new TextDecoder();
 let failed = 0;
 const check = (ok, what, more = "") => { if (!ok) failed++; console.log(`${ok ? "  ok  " : "  FAIL"} ${what} ${more}`); };
@@ -16,6 +31,10 @@ const take = m => { const out = []; for (let n; (n = m._mdmm_next());) { const p
 
 async function rig(mono) {
 	const machine = await create(), desk = await create();
+	if (original) {
+		const why = machine._mdmm_original(put(machine, original));
+		check(!machine.HEAPU8[why], "takes the original data", original.length + " bytes " + Buffer.from(machine.HEAPU8.subarray(why, machine.HEAPU8.indexOf(0, why))));
+	}
 	machine._mdmm_machine_start(mono); desk._mdmm_desk_start(mono);
 	const r = { page: [], state: null, frames: 0, busy: 0, peak: 0, id: 0 };
 	r.say = m => desk._mdmm_desk_page(put(desk, enc.encode(JSON.stringify([m]))));
@@ -43,7 +62,7 @@ async function rig(mono) {
 	return r;
 }
 
-for (const mono of [0, 1]) {
+for (const mono of both) {
 	console.log(mono ? "Monomachine" : "Machinedrum");
 	const a = await rig(mono), doc = a.last("machine")?.doc;
 	check(doc?.lifecycle === "ready" && (!doc.loading || doc.loading.done === doc.loading.total) && !!a.pattern(), "ready, its pattern read", JSON.stringify([doc?.loading, a.pattern()?.length]));

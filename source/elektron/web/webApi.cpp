@@ -2,6 +2,7 @@
 // worklet makes the machine, the page the desk. Packets come in at in(size), and go out through next(), packet and size.
 #include "webDesk.h"
 #include "webMachine.h"
+#include "webOriginal.h"
 
 #include <emscripten.h>
 
@@ -42,6 +43,13 @@ extern "C"
 	}
 	EMSCRIPTEN_KEEPALIVE const uint8_t* mdmm_packet() { return g_packet.data(); }
 
+	// The originals' data (webOriginal.h), before the machine starts. What is wrong with it, or an empty text.
+	EMSCRIPTEN_KEEPALIVE const char* mdmm_original(const size_t _size)
+	{
+		static std::string error;
+		error = mdmmWeb::loadOriginal(g_in.data(), _size);
+		return error.c_str();
+	}
 	EMSCRIPTEN_KEEPALIVE void mdmm_machine_start(const int _mono) { g_machine = mdmmWeb::Machine::create(_mono != 0); }
 	EMSCRIPTEN_KEEPALIVE void mdmm_machine_receive(const size_t _size) { g_machine->receive(g_in.data(), _size); }
 	EMSCRIPTEN_KEEPALIVE void mdmm_machine_gain(const float _gain) { g_machine->setGain(_gain); }
