@@ -731,7 +731,9 @@ namespace fna
         FNA_LAP_SKIP(lap);
         // Keep the completed main bus for the next block's recorder input, before returns and master processing.
         // The recorder records on the word scale (its MLEV and the words it writes are the hardware's): the main bus back down by mixToWord.
-        for(size_t f = 0; f < liveBlock; ++f) captureMasterTail(outputs[MixerCandidate::MainLeft][f] * mix::mixToWord, outputs[MixerCandidate::MainRight][f] * mix::mixToWord);
+        // The original's mix window is 6 dB above the words of the tracks: factory patterns that resample the mix (51 to 64) have the ROM's level with it (2026-12-29).
+        constexpr float recorderWindow = 2.0f * mix::mixToWord;
+        for(size_t f = 0; f < liveBlock; ++f) captureMasterTail(outputs[MixerCandidate::MainLeft][f] * recorderWindow, outputs[MixerCandidate::MainRight][f] * recorderWindow);
         FNA_LAP_SKIP(lap);
         fxFinishBlock(outputs);
         FNA_LAP(lap, evAux);

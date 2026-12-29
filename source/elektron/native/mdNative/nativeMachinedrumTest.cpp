@@ -604,6 +604,38 @@ namespace
 	}
 
 	// Stand-ins for the original recordings: silence where the test asks whether the recording is what plays.
+	// How loud a RAM machine plays the mix it recorded at MLEV 64. The figure is the engine's own once the factory patterns that
+	// resample the mix (51 to 64) had the ROM's level (mdEngineCompareTool, 2026-12-29); it was 6 dB less before.
+	void resampling()
+	{
+		Rig rig;
+		const auto set = [&](const uint8_t _track, const std::vector<uint8_t>& _values)
+		{
+			constexpr uint8_t first[]{16, 40, 72, 96};
+			for(size_t i = 0; i < _values.size(); ++i)
+				rig.send({static_cast<uint8_t>(0xb0 | (_track / 4)), static_cast<uint8_t>(first[_track % 4] + i), _values[i]});
+		};
+		rig.send(ed::mdAssignMachine(0, *ed::mdMachineModel("GND-SIN"), ed::MdMachineInit::SynthesisEffectsRouting));
+		rig.send(ed::mdAssignMachine(12, *ed::mdMachineModel("RAM-R1"), ed::MdMachineInit::SynthesisEffectsRouting));
+		rig.send(ed::mdAssignMachine(14, *ed::mdMachineModel("RAM-P1"), ed::MdMachineInit::SynthesisEffectsRouting));
+		set(0, {64, 90, 0, 0});
+		set(12, {64, 64, 0, 64, 0, 0, 64, 127});
+		set(14, {64, 127, 127, 0, 0, 127, 0, 0});
+		rig.run(4410);
+		rig.md.trig(0);
+		rig.md.trig(12);
+		rig.run(2205);
+		const auto direct = db(rig.run(8820));
+		rig.run(441000);	// it dies away
+		const auto rest = db(rig.run(4410));
+		rig.md.trig(14);
+		rig.run(2205);
+		const auto played = db(rig.run(8820));
+		std::printf("  the mix %.1f dB, then %.1f dB, its recording %.1f dB\n", direct, rest, played);
+		check(rest < direct - 40 && std::abs(played - direct + 9.5) < 1,
+			"the recording is 9.5 dB below the mix: " + std::to_string(direct - played));
+	}
+
 	void originalSamples()
 	{
 		if(FNA_ROM_TABLES)
@@ -744,7 +776,7 @@ int main(const int _argc, char** _argv)
 	const std::string only = _argc > 1 ? _argv[1] : "";
 	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"song", song},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
-		{"samples", originalSamples}, {"content", originalContent}};
+		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, test] : tests)
 	{
