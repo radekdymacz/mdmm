@@ -37,7 +37,7 @@ doc/manuals/
 # Guide PDFs: made by scripts/mdmm-guide-pdf.sh at release, not kept in git
 site/public/guide/*.pdf
 # The editors in the browser, 5 MB each: scripts/mdmm-site-play.mjs puts them there, not kept in git
-site/public/play/app/
+site/public/play/app/*.html
 
 # CI packages downloaded for a hand test (gh run download); never committed
 /artifacts/

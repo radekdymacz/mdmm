@@ -27,9 +27,23 @@ const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
 /* the place mdmm-web-original.mjs fills: anything in it is the original machines' data */
 export const hasOriginal = bytes => /id="mdmm-original">(?!<\/script>)/.test(bytes.toString("latin1"));
 
-function look(file, id, pinned) {
+/* on the site the phone page starts without a network too: this tag tells it that phone-sw.js is beside it */
+const TAG = '<meta name="mdmm-offline" content="1">', HEAD = '<meta charset="utf-8">';
+function forSite(id, bytes) {
+	if (id !== "phone") return bytes;
+	const at = bytes.indexOf(HEAD);
+	if (at < 0 || bytes.includes(TAG)) fail("the phone page has no place for the offline tag, or has it already");
+	return Buffer.concat([bytes.subarray(0, at + HEAD.length), Buffer.from(TAG), bytes.subarray(at + HEAD.length)]);
+}
+function asReleased(id, bytes) {
+	const at = id === "phone" ? bytes.indexOf(TAG) : -1;
+	return at < 0 ? bytes : Buffer.concat([bytes.subarray(0, at), bytes.subarray(at + TAG.length)]);
+}
+
+function look(file, id, pinned, site) {
 	if (!fs.existsSync(file)) fail(`${file} is missing`);
-	const bytes = fs.readFileSync(file);
+	const there = fs.readFileSync(file), bytes = site ? asReleased(id, there) : there;
+	if (site && id === "phone" && !there.includes(TAG)) fail(`${file} has no offline tag: put it there with this script`);
 	if (hasOriginal(bytes)) fail(`${file} holds the original machines' data: not for the site`);
 	const is = { sha256: sha(bytes), bytes: bytes.length };
 	if (pinned && is.sha256 !== pinned[id]?.sha256) fail(`${file} is not the page site/play.json names (a new build: "accept" it)`);
@@ -57,21 +71,21 @@ async function main() {
 	fs.mkdirSync(APP, { recursive: true });
 	if (what === "put" || what === "accept") {
 		for (const id of ids) look(from(id), id, pinned);
-		for (const id of ids) fs.copyFileSync(from(id), to(id));
+		for (const id of ids) fs.writeFileSync(to(id), forSite(id, fs.readFileSync(from(id))));
 	}
 	if (what === "fetch") {
 		if (!pinned.release) fail("site/play.json names no release: its pages are for a preview only. \"accept\" the final ones with the release's tag");
 		for (const { key, file, asset } of all) {
-			if (fs.existsSync(file) && sha(fs.readFileSync(file)) === pinned[key].sha256) continue;
+			if (fs.existsSync(file) && sha(asReleased(key, fs.readFileSync(file))) === pinned[key].sha256) { if (key !== "phone" || fs.readFileSync(file).includes(TAG)) continue; }
 			const url = `${RELEASES}${pinned.release}/${asset}`, r = await fetch(url);
 			if (!r.ok) fail(`${url}: ${r.status}`);
 			const bytes = Buffer.from(await r.arrayBuffer());
 			if (sha(bytes) !== pinned[key].sha256) fail(`${url} is not the file site/play.json names`);
-			fs.writeFileSync(file, bytes);
+			fs.writeFileSync(file, forSite(key, bytes));
 		}
 	}
-	for (const { key, file } of what === "put" ? all.slice(0, ids.length) : all) look(file, key, pinned);
-	const extra = fs.readdirSync(APP).filter(f => !ids.some(id => f === id + ".html"));
+	for (const { key, file } of what === "put" ? all.slice(0, ids.length) : all) look(file, key, pinned, true);
+	const extra = fs.readdirSync(APP).filter(f => f !== "phone-sw.js" && !ids.some(id => f === id + ".html"));
 	if (extra.length) fail(`${APP} holds more than the three pages: ${extra.join(", ")}`);
 	console.log(`site: both editors and the phone page with our own sounds, both guides${pinned.release ? ", for " + pinned.release : " (preview only)"}`);
 }

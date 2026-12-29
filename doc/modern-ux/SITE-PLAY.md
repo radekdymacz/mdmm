@@ -7,6 +7,9 @@
 | `/play/app/phone` | Both machines, made for a phone. Every `/play/` address sends a phone there (touch, and the short side of the screen under 600 px); `#md` or `#mm` opens that machine |
 | `/play/app/*.html` | The three editor files. Not in git: `site/play.json` holds their SHA-256 |
 
+The phone page starts without a network: `phone-sw.js` keeps the last page seen and always asks for the newest one first.
+`mdmm-site-play.mjs` puts one tag into the site's copy of the page that switches this on. The pinned file has no tag.
+
 ## Look at it on this computer
 
 ```

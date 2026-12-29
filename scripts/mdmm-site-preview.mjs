@@ -56,7 +56,7 @@ function find(url) {
 	const own = Object.keys(PAGES).find(id => url === "/play/app/" + id);
 	if (own) return { file: editor(own), type: "html" };
 	const file = path.join(PUBLIC, url), is = f => fs.existsSync(f) && fs.statSync(f).isFile();
-	if (!file.startsWith(PUBLIC + path.sep) || /^\/_(headers|redirects)$/.test(url) || url.startsWith("/play/app/")) return null;
+	if (!file.startsWith(PUBLIC + path.sep) || /^\/_(headers|redirects)$/.test(url) || (url.startsWith("/play/app/") && url !== "/play/app/phone-sw.js")) return null;
 	if (url.endsWith("/")) return is(path.join(file, "index.html")) ? { file: path.join(file, "index.html"), type: "html" } : null;
 	if (is(file) && !file.endsWith(".html")) return { file, type: path.extname(file).slice(1) };
 	if (is(path.join(file, "index.html"))) return { to: url + "/" };
