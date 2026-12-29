@@ -68,8 +68,6 @@ set(FNA_OWN
 	engine/fnaSequencerMd.cpp
 	engine/fnaSession.cpp
 	engine/fnaStream.cpp
-	engine/fnaStreamDisk.cpp
-	engine/fnaStreamNative.cpp
 	libs/fna-analog/src/analog.cpp)
 add_library(fnaEngine STATIC ${FNA_OWN} ${FNA_VENDORED})
 # The original machines' recorded samples: a folder of its own with its own licence (scripts/mdmm-original-samples.py makes
@@ -94,6 +92,10 @@ target_include_directories(fnaEngine PUBLIC engine libs/fna-analog/include PRIVA
 target_include_directories(fnaEngine SYSTEM PUBLIC engine/third_party/mutable)
 # stmlib picks its host build (no ARM assembly) with TEST
 set_source_files_properties(${FNA_VENDORED} PROPERTIES COMPILE_DEFINITIONS TEST=1)
+# a sanitizer build cannot prove the machine table while it compiles (fnaMachineAdapters.cpp): it checks it as it runs
+if(CMAKE_CXX_FLAGS MATCHES "-fsanitize")
+	target_compile_definitions(fnaEngine PRIVATE FNA_SANITIZE_BUILD=1)
+endif()
 if(MSVC)
 	target_compile_definitions(fnaEngine PUBLIC _USE_MATH_DEFINES NOMINMAX)
 	target_compile_options(fnaEngine PRIVATE /fp:precise)
