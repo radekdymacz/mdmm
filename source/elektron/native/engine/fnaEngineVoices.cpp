@@ -780,6 +780,12 @@ namespace fna
 		// P12c: a stereo CIRCUIT voice hands the chain its right channel (the chain runs both lanes already); every other voice is the same frame twice
 		if(parameters.machine == MachineType::MdCircuitCandidate && voice.active && voice.holds(parameters.machine) && voice.mdCircuit().stereo() && voice.mdRawCursor > 0)
 			return {source, voice.mdStereoBlock[1][voice.mdRawCursor - 1] * sourceVelocity(voice, parameters)};
+		// A Monomachine voice's chain ends in stereo (pan, SWAVE-ENS, the delay, the FX machines)
+		if(isMmMachine(parameters.machine) && voice.active && voice.mdRawCursor > 0)
+		{
+			const auto velocity = sourceVelocity(voice, parameters);
+			return {voice.mdStereoBlock[0][voice.mdRawCursor - 1] * velocity, voice.mdStereoBlock[1][voice.mdRawCursor - 1] * velocity};
+		}
 		return {source, source};
 	}
 

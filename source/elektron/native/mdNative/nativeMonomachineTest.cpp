@@ -370,6 +370,49 @@ namespace
 			}
 			check(peak > 0 && apart > peak * 0.05, "the oscillators run while silent, " + std::to_string(apart) + " of " + std::to_string(peak));
 		}
+		// a track reaches the outputs as its own chain leaves it: in stereo and with all its treble
+		for(const uint8_t pan : {0, 64, 127})
+		{
+			Rig rig;
+			auto k = kit(20);
+			k.machines[0] = 2;	// GND-NOIS
+			k.tracks[0].pages[1][6] = pan;
+			rig.send(ed::encodeMmKit(k));
+			rig.send(ed::mmLoadKit(20));
+			rig.send({0x90, 60, 100});
+			rig.run(4410);
+			rig.run(22050);
+			const auto l = db(rig.level[0]), r = db(rig.level[1]);
+			check(pan == 64 ? std::abs(l - r) < 0.5 : pan ? r > l + 40 : l > r + 40,
+				"PAN " + std::to_string(pan) + ": left " + std::to_string(l) + " dB, right " + std::to_string(r));
+			if(pan != 64)
+				continue;
+			double all = 0, steps = 0;	// treble: the power of the step from sample to sample
+			for(size_t i = 1; i < rig.left.size(); ++i)
+			{
+				all += std::pow(rig.left[i], 2);
+				steps += std::pow(rig.left[i] - rig.left[i - 1], 2);
+			}
+			check(steps > 1.25 * all, "the noise keeps its treble: " + std::to_string(steps / all) + ", 1.38 in its own chain");
+		}
+		{
+			Rig rig;
+			auto k = kit(20);
+			k.machines[0] = 14;	// SWAVE-ENS
+			k.tracks[0].pages[0] = {64, 64, 64, 64, 64, 64, 64, 64};
+			rig.send(ed::encodeMmKit(k));
+			rig.send(ed::mmLoadKit(20));
+			rig.send({0x90, 60, 100});
+			rig.run(4410);
+			double side = 0;
+			const auto all = rig.run(22016, [&]
+			{
+				for(size_t i = 0; i < rig.buffers[0].size(); ++i)
+					side += std::pow(rig.buffers[0][i] - rig.buffers[1][i], 2) / 4;
+			});
+			side = std::sqrt(side / 22016);
+			check(side > all * 0.05, "SWAVE-ENS is stereo, sides " + std::to_string(db(side)) + " dB of " + std::to_string(db(all)));
+		}
 	}
 
 	void notes()

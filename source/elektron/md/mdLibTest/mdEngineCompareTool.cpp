@@ -199,11 +199,10 @@ namespace
 	Audio fromOnset(const Audio& _a, const double _seconds) { return part(_a, onset(_a), _seconds); }
 
 	// Where ours is what the ROM plays at _at: the machines answer some ms apart, and a tail or a soft step may be the first
-	// thing heard on one of them. The envelopes, 1 ms each, fit best there.
-	size_t aligned(const Audio& _rom, const Audio& _own, const size_t _at)
+	// thing heard on one of them. The envelopes, 1 ms each, differ least there; _reach: at most so many ms away.
+	size_t aligned(const Audio& _rom, const Audio& _own, const size_t _at, const int _reach)
 	{
 		constexpr size_t hop = 44;
-		constexpr int reach = 300;
 		const auto envelope = [](const Audio& _a)
 		{
 			const auto n = _a.size() / 2;
@@ -217,22 +216,21 @@ namespace
 			return e;
 		};
 		const auto a = envelope(_rom), b = envelope(_own);
-		double best = -1;
+		// the smallest difference, not the best likeness of shape: an even decay looks like its own tail
+		double best = 1e30;
 		int lag = 0;
-		for(int l = -reach; l <= reach; ++l)
+		for(int l = -_reach; l <= _reach; ++l)
 		{
-			double ab = 0, bb = 0;
+			double sum = 0;
 			for(size_t i = _at / hop; i < a.size(); ++i)
 			{
 				const auto j = static_cast<ptrdiff_t>(i) + l;
-				if(j < 0 || j >= static_cast<ptrdiff_t>(b.size()))
-					continue;
-				ab += a[i] * b[static_cast<size_t>(j)];
-				bb += b[static_cast<size_t>(j)] * b[static_cast<size_t>(j)];
+				const auto d = a[i] - (j < 0 || j >= static_cast<ptrdiff_t>(b.size()) ? 0 : b[static_cast<size_t>(j)]);
+				sum += d * d;
 			}
-			if(const auto fit = bb > 0 ? ab / std::sqrt(bb) : 0; fit > best)
+			if(sum < best)
 			{
-				best = fit;
+				best = sum;
 				lag = l;
 			}
 		}
@@ -265,10 +263,10 @@ namespace
 		double rom = -120, own = -120, distance = 0;
 		bool silent() const { return rom < g_silent && own < g_silent; }
 	};
-	Difference compare(const Audio& _rom, const Audio& _own, const double _seconds)
+	Difference compare(const Audio& _rom, const Audio& _own, const double _seconds, const int _reach)
 	{
 		const auto at = onset(_rom);
-		const auto a = part(_rom, at, _seconds), b = part(_own, aligned(_rom, _own, at), _seconds);
+		const auto a = part(_rom, at, _seconds), b = part(_own, aligned(_rom, _own, at, _reach), _seconds);
 		Difference d;
 		d.rom = level(a);
 		d.own = level(b);
@@ -388,7 +386,7 @@ namespace
 					all.insert(all.end(), rest.begin() + static_cast<std::ptrdiff_t>(b), rest.end());
 					sound[i] = std::move(all);
 				}
-				const auto d = compare(sound[0], sound[1], 0.8);
+				const auto d = compare(sound[0], sound[1], 0.8, 30);
 				auto& row = machines[name];
 				if(d.silent())
 					continue;
@@ -470,7 +468,7 @@ namespace
 	void steps(const std::array<Audio, 2>& _sound)
 	{
 		const auto at = onset(_sound[0]);
-		const std::array<size_t, 2> from{at, aligned(_sound[0], _sound[1], at)};
+		const std::array<size_t, 2> from{at, aligned(_sound[0], _sound[1], at, 300)};
 		for(size_t i = 0; i < 2; ++i)
 		{
 			const auto a = part(_sound[i], from[i], 4);
@@ -517,7 +515,7 @@ namespace
 				p.stop();
 				p.run(3);	// an echo's tail
 			}
-			const auto d = compare(sound[0], sound[1], solo < 0 ? 8 : 4);
+			const auto d = compare(sound[0], sound[1], solo < 0 ? 8 : 4, 300);
 			const auto name = solo < 0 ? std::string("all") : "T" + std::to_string(solo + 1) + " " + _m.machine(kit, static_cast<size_t>(solo));
 			if(d.silent())
 				std::printf("  %-16s silent on both\n", name.c_str());

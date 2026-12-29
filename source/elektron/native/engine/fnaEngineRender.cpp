@@ -396,6 +396,12 @@ namespace fna
             // (advanced, not computed), as the hardware's do. The chain alone rests the same way under an awake voice whose output does not pass through it
             // (a Monomachine or own voice on the bus): its input and output under the floor for the hold, awake again the block its input rises.
             if(m_trackRest[track]) { chain.advanceIdle(liveBlock); out = {}; ++chainsAtRest; break; }
+            // A Monomachine has its own chain, all of it in the voice. The Machinedrum's would make it mono and dull the top (4 dB at 16 kHz).
+            if(isMmMachine(m_runtimeTracks[track].machine) && m_polyVoices[track] <= 1)
+            {
+                out = m_liveIn[track];
+                break;
+            }
             float inPeak = 0.0f;
             if(m_restHoldFrames != 0)
             {
@@ -452,7 +458,7 @@ namespace fna
             const auto& chainOut = m_liveOut[track][0];
             const auto& gate = m_liveGate[track];
             for(size_t f = 0; f < liveBlock; ++f) signal[f] = finiteClamp(chainOut[f], -mixGuard, mixGuard, m_nonFinite[track]) * gate[f];
-            if(m_tracks[track].layers.layered() || circuitStereo(track))   // Layers track: the right channel travels too (the layers' pan); P12c: a stereo CIRCUIT track
+            if(m_tracks[track].layers.layered() || circuitStereo(track) || isMmMachine(m_runtimeTracks[track].machine))   // Layers track: the right channel travels too (the layers' pan); P12c: a stereo CIRCUIT track
             {
                 const auto& chainRight = m_liveOut[track][1];
                 auto& signalRight = m_trackSignalR[track];

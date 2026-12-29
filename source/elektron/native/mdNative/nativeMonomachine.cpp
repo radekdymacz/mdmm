@@ -23,7 +23,7 @@ namespace mdNative
 	namespace
 	{
 		// The engine's level against the machine's outputs: set with mdEngineCompareTool, on the factory kits and patterns.
-		constexpr float g_outputGain = 4.85f;
+		constexpr float g_outputGain = 1.157f;
 		constexpr size_t g_block = 64;
 		constexpr float g_trigVelocity = 100.0f / 127.0f;	// what ASSIGN VEL gets from the sequencer's trigs
 		constexpr size_t g_engineTracks = 16;	// the engine's smallest; the others stay empty and rest
