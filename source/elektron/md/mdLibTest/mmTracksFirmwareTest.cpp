@@ -384,7 +384,7 @@ namespace
 		check(_r.tracks(to) == old, "D15 has its own again");
 		check(_r.msg("patClear", R"("p":61,"force":true)"), "D14 cleared");
 		_r.run(9000);
-		check(_r.tracks(from).data == ed::MmTracks::plain(_r.desk->pattern(from)->length, _r.desk->pattern(from)->multiplier).data, "one length and speed, no conditions");
+		check(_r.tracks(from).data == ed::MmTracks::plain(0, 0).data, "no lengths, speeds or conditions: the pattern has no notes");
 		check(_r.msg("undo"), "undo");
 		_r.run(9000);
 		check(_r.tracks(from) == mixed, "D14 as it was");
