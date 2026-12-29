@@ -1,0 +1,63 @@
+/* The machine's half in the browser: our own virtual Machinedrum or Monomachine (webMachine.h) in the audio worklet. The
+   page (mdmmWeb.js) hands over the module's bytes and carries packets (webWire.h) both ways through the port. This file
+   follows the module's own script in one worklet file (scripts/mdmm-web.mjs). */
+const QUANTA_PER_TAKE = 3;	/* the machine's facts go to the desk about every 9 ms */
+const LOAD_MS = 1000, LOAD_PART_MS = 100;
+
+registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
+	constructor({ processorOptions: o }) {
+		super();
+		this.queue = [];	/* what came before the module was ready */
+		this.quanta = 0;
+		this.load = { busy: 0, part: 0, worst: 0, from: Date.now(), partFrom: Date.now() };
+		this.port.onmessage = e => (this.m ? this.receive(e.data) : this.queue.push(e.data));
+		const wasm = new WebAssembly.Module(o.wasm);
+		createMdmm({
+			instantiateWasm: (imports, done) => { const i = new WebAssembly.Instance(wasm, imports); done(i, wasm); return i.exports; }
+		}).then(m => {
+			m._mdmm_machine_start(o.mono ? 1 : 0);
+			this.m = m;
+			for (const d of this.queue.splice(0)) this.receive(d);
+			this.port.postMessage({ up: true });
+		}).catch(e => this.port.postMessage({ error: String(e && e.stack || e) }));
+	}
+	receive(d) {
+		const m = this.m;
+		if (d.gain != null) { m._mdmm_machine_gain(d.gain); return; }
+		for (const p of d) {
+			m.HEAPU8.set(p, m._mdmm_in(p.length));
+			m._mdmm_machine_receive(p.length);
+		}
+	}
+	process(inputs, outputs) {
+		const m = this.m, out = outputs[0], n = out[0].length;
+		if (!m) return true;
+		const t0 = Date.now(), input = inputs[0];
+		if (input && input.length) {
+			const at = m._mdmm_machine_input() >> 2;
+			m.HEAPF32.set(input[0], at);
+			m.HEAPF32.set(input[1] || input[0], at + n);
+		}
+		m._mdmm_machine_render(input && input.length ? 1 : 0, n);
+		const at = m._mdmm_machine_output() >> 2;
+		for (let c = 0; c < out.length; c++) out[c].set(m.HEAPF32.subarray(at + c * n, at + (c + 1) * n));
+		if (++this.quanta >= QUANTA_PER_TAKE) {
+			this.quanta = 0;
+			m._mdmm_machine_take(1);
+			const packets = [];
+			for (let s; (s = m._mdmm_next());) { const p = m._mdmm_packet(); packets.push(m.HEAPU8.slice(p, p + s)); }
+			if (packets.length) this.port.postMessage(packets, packets.map(p => p.buffer));
+		}
+		this.measure(t0);
+		return true;
+	}
+	/* The scope has only the clock in whole milliseconds: over a second its rounding averages out. */
+	measure(t0) {
+		const l = this.load, now = Date.now();
+		l.busy += now - t0; l.part += now - t0;
+		if (now - l.partFrom >= LOAD_PART_MS) { l.worst = Math.max(l.worst, l.part / (now - l.partFrom)); l.part = 0; l.partFrom = now; }
+		if (now - l.from < LOAD_MS) return;
+		this.port.postMessage({ load: l.busy / (now - l.from), worst: Math.min(1, l.worst) });
+		l.busy = l.worst = 0; l.from = now;
+	}
+});

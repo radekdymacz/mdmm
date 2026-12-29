@@ -1,0 +1,284 @@
+#include "webMachine.h"
+
+#include "nativeMachinedrum.h"
+#include "nativeMonomachine.h"
+
+#include "elektronData/mdAudition.h"
+#include "elektronData/mdWorkingKit.h"
+#include "elektronData/mmKit.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace mdmmWeb
+{
+	namespace
+	{
+		template<typename M> class MachineOf : public Machine
+		{
+		public:
+			void receive(const uint8_t* _packet, const size_t _size) override
+			{
+				if(!_size)
+					return;
+				const auto* data = _packet + 1;
+				const size_t size = _size - 1;
+				switch(_packet[0])
+				{
+				case toMachine::Midi:
+					if(size)
+						m_machine.receive(data, size, 0);
+					break;
+				case toMachine::Audition:
+				{
+					Reader r(data, size);
+					elektronData::AuditionClip clip;
+					clip.rate = r.get<uint32_t>();
+					if(const size_t n = r.left() / 2; clip.rate && n)
+					{
+						auto pcm = std::make_shared<std::vector<int16_t>>(n);
+						std::memcpy(pcm->data(), r.bytes(n * 2), n * 2);
+						clip.pcm = std::move(pcm);
+					}
+					m_audition.play(std::move(clip));
+					break;
+				}
+				case toMachine::SetState:
+					if(!size || !m_machine.setState(data, size))
+						m_machine.reset();
+					m_kitVersion = 0;
+					m_out.push_back({toDesk::Started});
+					break;
+				case toMachine::GetState:
+				{
+					Bytes state;
+					m_machine.getState(state);
+					state.insert(state.begin(), toDesk::State);
+					m_out.push_back(std::move(state));
+					break;
+				}
+				default:
+					press(_packet[0], data, size);
+					break;
+				}
+			}
+
+			void render(const float* const* _in, float* const* _out, const size_t _frames) override
+			{
+				m_machine.render(_in, _out, _frames);
+				m_audition.mix(_out[0], _out[1], _frames, M::g_sampleRate);
+				for(size_t c = 0; c < g_outputs; ++c)
+				{
+					float peak = m_facts.peak[c], energy = m_facts.energy[c], gain = m_gainNow;
+					const float step = (m_gain - m_gainNow) / static_cast<float>(_frames);
+					for(size_t i = 0; i < _frames; ++i)
+					{
+						const float s = _out[c][i] *= gain += step;
+						peak = std::max(peak, std::fabs(s));
+						energy += s * s;
+					}
+					m_facts.peak[c] = peak;
+					m_facts.energy[c] = energy;
+				}
+				m_gainNow = m_gain;
+				m_facts.meterFrames += static_cast<uint32_t>(_frames);
+				m_facts.frames += static_cast<double>(_frames);
+			}
+
+			void setGain(const float _gain) override { m_gain = _gain; }
+
+			std::vector<Bytes> take(const bool _facts) override
+			{
+				if(m_machine.hasOutput())
+					for(auto& m : m_machine.takeOutput())
+					{
+						m.data.insert(m.data.begin(), toDesk::Midi);
+						m_out.push_back(std::move(m.data));
+					}
+				if(_facts)
+				{
+					fill();
+					const auto& chain = m_machine.chain();
+					m_facts.chainLength = static_cast<int32_t>(std::min<size_t>(16, chain.length));
+					m_facts.chainNext = static_cast<int32_t>(chain.next);
+					std::copy(chain.patterns.begin(), chain.patterns.end(), m_facts.chain);
+					const auto a = m_audition.status();
+					m_facts.auditionId = static_cast<uint32_t>(a.id);
+					m_facts.auditionPlaying = a.playing;
+					m_facts.auditionPosition = a.position;
+					m_out.push_back(Writer(toDesk::Facts).put(m_facts).take());
+					std::fill(std::begin(m_facts.peak), std::end(m_facts.peak), 0.0f);
+					std::fill(std::begin(m_facts.energy), std::end(m_facts.energy), 0.0f);
+					m_facts.meterFrames = 0;
+					if(m_machine.workingKitVersion() != m_kitVersion || m_facts.kit != m_kit)
+					{
+						m_kitVersion = m_machine.workingKitVersion();
+						m_kit = m_facts.kit;
+						Writer w(toDesk::WorkingKit);
+						writeKit(w);
+						m_out.push_back(w.take());
+					}
+				}
+				return std::move(m_out);
+			}
+
+		protected:
+			virtual void press(uint8_t _kind, const uint8_t* _data, size_t _size) = 0;
+			virtual void fill() = 0;
+			virtual void writeKit(Writer& _w) = 0;
+
+			M m_machine;
+			Facts m_facts;
+			std::vector<Bytes> m_out;
+
+		private:
+			elektronData::AuditionMixer m_audition;
+			uint32_t m_kitVersion = 0;
+			int m_kit = -1;
+			float m_gain = 1, m_gainNow = 1;
+		};
+
+		class Machinedrum final : public MachineOf<mdNative::Machinedrum>
+		{
+			void press(const uint8_t _kind, const uint8_t* _data, const size_t _size) override
+			{
+				if(_kind == toMachine::Key)
+				{
+					const std::string_view key(reinterpret_cast<const char*>(_data), _size);
+					m_machine.pressKey(key);
+				}
+				else if(_kind == toMachine::Knob && _size == 2)
+					m_machine.turnKnob(_data[0], static_cast<int8_t>(_data[1]));
+			}
+
+			void fill() override
+			{
+				const auto s = m_machine.status();
+				m_facts.step = s.step;
+				m_facts.pattern = s.pattern;
+				m_facts.kit = s.kit;
+				m_facts.songRow = s.songRow;
+				m_facts.songRepeats = s.songRepeats;
+				m_facts.mutes = s.mutes;
+				m_facts.playing = s.playing;
+				m_facts.songMode = s.songMode;
+				m_facts.recording = s.recording;
+				m_facts.knobPage = s.knobPage;
+				if(const auto bank = m_machine.samples(); bank && bank != m_samples)
+				{
+					m_samples = bank;
+					Writer w(toDesk::Samples);
+					w.put(bank->signature).put(bank->ramReadable).text(bank->ramReason);
+					for(const auto* slots : {&bank->rom, &bank->ram})
+					{
+						w.put(static_cast<uint32_t>(slots->size()));
+						for(const auto& slot : *slots)
+						{
+							w.put(slot.slot).put(slot.empty).put(slot.length).put(slot.rate).text(slot.name);
+							w.put(slot.loop ? slot.loop->first : ~uint32_t{0}).put(slot.loop ? slot.loop->second : 0);
+							w.put(static_cast<uint32_t>(slot.peaks.size())).bytes(slot.peaks.data(), slot.peaks.size());
+							const uint32_t n = slot.pcm ? static_cast<uint32_t>(slot.pcm->size()) : 0;
+							w.put(n).bytes(n ? slot.pcm->data() : nullptr, n * sizeof(int16_t));
+						}
+					}
+					m_out.push_back(w.take());
+				}
+			}
+
+			// [0] the kit's slot, [2..] the kit as the machine's memory holds it (NativeDevice's MachinedrumDevice)
+			void writeKit(Writer& _w) override
+			{
+				const auto image = elektronData::mdWorkingKitImage(m_machine.workingKit());
+				_w.put(static_cast<uint8_t>(m_facts.kit)).put(uint8_t{0}).bytes(image.data(), image.size());
+			}
+
+			std::shared_ptr<const elektronData::MdSampleBank> m_samples;
+		};
+
+		class Monomachine final : public MachineOf<mdNative::Monomachine>
+		{
+			void press(const uint8_t _kind, const uint8_t* _data, const size_t _size) override
+			{
+				if(_kind == toMachine::BankTrigs && _size > 1)
+					m_machine.pickPatterns(_data[0], _data + 1, _size - 1);
+				else if(_kind == toMachine::EraseWave && _size == 1)
+				{
+					m_recv = false;
+					m_waves = true;
+					m_machine.eraseWave(_data[0] - 1);
+				}
+				else if(_kind == toMachine::MonoKeys)
+					for(size_t i = 0; i < _size; ++i)
+						key(static_cast<MonoKey>(_data[i]));
+			}
+
+			void key(const MonoKey _key)
+			{
+				constexpr auto tracks = static_cast<int>(mdNative::Monomachine::g_tracks);
+				switch(_key)
+				{
+				case MonoKey::Play: m_machine.play(); return;
+				case MonoKey::Stop: m_machine.stop(); return;
+				case MonoKey::BankGroup: m_machine.toggleBankGroup(); return;
+				case MonoKey::Record: m_machine.pressRecord(); return;
+				case MonoKey::RecordLive: m_machine.recordLive(); return;
+				case MonoKey::RecordSteps: m_machine.recordSteps(); return;
+				case MonoKey::ExitDown:
+				case MonoKey::ExitUp: m_machine.holdExit(_key == MonoKey::ExitDown); return;
+				case MonoKey::StepLeft:
+				case MonoKey::StepRight: m_machine.moveStep(_key == MonoKey::StepRight ? 1 : -1); return;
+				case MonoKey::StepClear: m_machine.clearStep(); return;
+				case MonoKey::OpenRecv:
+				case MonoKey::OpenWaves:
+				case MonoKey::CloseRecv:
+					m_recv = _key == MonoKey::OpenRecv;
+					m_waves = _key == MonoKey::OpenWaves;
+					return;
+				default: break;
+				}
+				const int k = static_cast<int>(_key);
+				if(const int t = k - static_cast<int>(MonoKey::Track1); t >= 0 && t < tracks)
+					m_machine.selectTrack(static_cast<size_t>(t));
+				else if(const int m = k - static_cast<int>(MonoKey::MidiMute1); m >= 0 && m < tracks)
+					m_machine.toggleMidiMute(static_cast<size_t>(m));
+			}
+
+			void fill() override
+			{
+				const auto s = m_machine.status();
+				m_facts.step = s.step;
+				m_facts.pattern = s.pattern;
+				m_facts.kit = s.kit;
+				m_facts.songRow = s.songRow;
+				m_facts.songSteps = s.songSteps;
+				m_facts.mutes = s.mutes;
+				m_facts.tempo = s.tempo;
+				m_facts.bankGroup = s.bankGroup;
+				m_facts.playing = s.playing;
+				m_facts.songMode = s.songMode;
+				m_facts.recording = s.recording;
+				m_facts.stepCursor = s.stepCursor;
+				m_facts.dumps = s.dumps;
+				m_facts.badDumps = s.badDumps;
+				m_facts.recvActive = m_recv;
+				m_facts.menuOpen = m_recv || m_waves;
+			}
+
+			// [0] the kit's slot, [5..] the raw kit (md::MmTelemetry)
+			void writeKit(Writer& _w) override
+			{
+				const auto image = elektronData::mmKitRaw(m_machine.workingKit());
+				_w.put(static_cast<uint8_t>(m_facts.kit)).put(uint32_t{0}).bytes(image.data(), image.size());
+			}
+
+			bool m_recv = false, m_waves = false;
+		};
+	}
+
+	std::unique_ptr<Machine> Machine::create(const bool _mono)
+	{
+		if(_mono)
+			return std::make_unique<Monomachine>();
+		return std::make_unique<Machinedrum>();
+	}
+}

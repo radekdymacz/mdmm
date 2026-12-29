@@ -1,0 +1,44 @@
+# The editors in a browser
+
+Both editors run in a web page on our own engine (`source/elektron/native`). There is no ROM in it and it takes none: the
+ROM engine stays in the desktop app. Each editor is **one HTML file** that opens with a double-click and needs no server and no
+internet. Nothing here is published by a script; putting it on a site is a separate decision.
+
+    source <emsdk>/emsdk_env.sh
+    node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html
+    node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
+    node scripts/mdmm-web-page-test.cjs md       # the page in Chromium (Playwright): about a minute; also mm
+
+## How it is made
+
+    the page (skins/, as it is)  <- gm.recv / gmDev ->  mdmmWeb.js + the desk (C++)  <- packets ->  the machine (C++), audio worklet
+
+- **The page** is the plug-in's, unchanged. `deskBridge.js` sees `window.gmDev` and takes it for its host.
+- **The desk** (`webDesk.cpp`) is the plug-in's own core (`mdDesk`, `mmDesk`, `deskHost`) with `webDesk` in the place of the plug-in's
+  session: SysEx files, samples, meters. It runs in the page.
+- **The machine** (`webMachine.cpp`) is `mdNative::Machinedrum` or `Monomachine`. It runs in the audio worklet.
+- Both are one WebAssembly module in two instances. They share no memory (that would need special headers from a server): they
+  send each other packets (`webWire.h`) over the worklet's port.
+- **`page/mdmmWeb.js`** does what the window does in the desktop editor: the start card (a browser gives sound only after a click),
+  the AUDIO / MIDI panel, Web MIDI, file choosers, downloads, dropped files, zoom, the right-click menu, and what is kept.
+
+A new command of the page that the window handles needs its answer in `webDesk.cpp` (`act`) or `mdmmWeb.js` (`own`). Without one
+it is refused with a reason, never lost silently.
+
+## What is kept
+
+The machine's state and the editor's setup, in the browser's IndexedDB, per editor: every 5 s while stopped when something
+changed, every 2 minutes while it plays, and when the page is hidden. KEEP MEMORY: OFF starts from factory memory each time.
+"Save project to a file" writes a `.mdmmweb` file (JSON: the same state and setup). The desktop app does not read it yet.
+
+## Good to know
+
+- 44.1 kHz always (the engine's rate); the browser resamples for the device. Only the main outputs A and B are heard.
+- Chrome refuses a `blob:` worklet script in a page opened from a file and takes a `data:` one; the script tries both.
+- The worklet has no fine clock: the CPU meter adds up whole milliseconds over a second.
+- Safari has no Web MIDI. The panel says so.
+
+## Not there yet
+
+MIDI Learn and plug-in parameters, SysEx from a MIDI port, more than two outputs, desktop projects, editing a real machine over
+MIDI, the original samples (they stay in local builds until their licence notice is written).

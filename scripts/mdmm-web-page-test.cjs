@@ -1,0 +1,119 @@
+// The browser version in a real browser (scripts/mdmm-web.mjs made the pages): opens it from its file, plays, edits, saves,
+// loads again, and tries MIDI (simulated ports), SysEx and a sample. About a minute an editor; exits 1 on a failure.
+//   node scripts/mdmm-web-page-test.cjs md|mm [folder with the pages] [folder for the screenshots]
+// Needs Playwright with its Chromium: installed for this folder, or MDMM_PLAYWRIGHT is the package's folder.
+const { chromium } = require(process.env.MDMM_PLAYWRIGHT || "playwright");
+const path = require("path"), fs = require("fs");
+const which = process.argv[2], mm = which === "mm", name = mm ? "Monomachine" : "Machinedrum", ROOT = path.resolve(__dirname, "..");
+const PAGES = path.resolve(process.argv[3] || path.join(ROOT, "temp/web-pages")), D = path.resolve(process.argv[4] || path.join(ROOT, "temp/web-shots")) + "/";
+if (!["md", "mm"].includes(which)) { console.error("usage: node scripts/mdmm-web-page-test.cjs md|mm [pages] [shots]"); process.exit(2); }
+fs.mkdirSync(D, { recursive: true });
+const url = "file://" + encodeURI(path.join(PAGES, name + " Editor.html"));
+let bad = 0;
+const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + n, x); };
+
+function inPage() {
+	const k = AudioNode.prototype.connect;
+	AudioNode.prototype.connect = function (d, ...a) {
+		if (d === this.context.destination && !(this instanceof GainNode)) { const an = this.context.createAnalyser(); an.fftSize = 8192; k.call(this, an); window.__an = an; }
+		return k.call(this, d, ...a);
+	};
+	window.__level = () => { const f = new Float32Array(8192); window.__an.getFloatTimeDomainData(f); return Math.max(...f.map(Math.abs)); };
+	window.__in = { id: "i1", name: "Pads", state: "connected" };
+	window.__sent = [];
+	navigator.requestMIDIAccess = async () => ({ inputs: new Map([["i1", window.__in]]),
+		outputs: new Map([["o1", { id: "o1", name: "Synth", state: "connected", send: b => window.__sent.push([...b]) }]]) });
+}
+function listen() {
+	window.__docs = {}; window.__msgs = [];
+	const r = window.gm.recv;
+	window.gm.recv = (m, s) => {
+		for (const x of m) {
+			if (x.type === "machine") window.__mach = x.doc;
+			else if (x.type === "doc") window.__docs[JSON.stringify([x.kind, x.slot, x.ref])] = x;
+			else if (x.type === "telemetry") window.__tel = x;
+			else if (x.type !== "outputLevel") window.__msgs.push(x);
+		}
+		return r(m, s);
+	};
+	window.__cmd = m => new Promise(ok => Bridge.send(m, { onResult: ok }));
+	window.__drop = file => {
+		const dt = new DataTransfer(); dt.items.add(file);
+		for (const t of ["dragenter", "dragover", "drop"])
+			document.body.dispatchEvent(new DragEvent(t, { dataTransfer: dt, bubbles: true, cancelable: true, clientX: 600, clientY: 400 }));
+	};
+}
+function wav() {
+	const n = 8000, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), t = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+	t(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); t(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+	v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); t(36, "data"); v.setUint32(40, n * 2, true);
+	for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(i / 20) * 20000, true);
+	window.__drop(new File([b], "beep.wav"));
+}
+
+(async () => {
+	const b = await chromium.launch({ args: ["--mute-audio"] });
+	const c = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+	const log = [];
+	await c.addInitScript(inPage);
+	const open = async () => {
+		const p = await c.newPage();
+		p.on("console", m => { if (m.type() !== "log") log.push(m.type() + ": " + m.text().slice(0, 400)); });
+		p.on("pageerror", e => log.push("PAGEERROR " + String(e.stack || e).slice(0, 500)));
+		await p.goto(url); await p.waitForSelector(".webstart button");
+		await p.evaluate(listen);
+		await p.click(".webstart button");
+		await p.waitForFunction(() => window.__mach && window.__mach.lifecycle === "ready", null, { timeout: 15000 });
+		await p.waitForTimeout(5000);
+		return p;
+	};
+	let p = await open(); ck("ready", true);
+	const key = () => p.evaluate(() => JSON.stringify(Object.values(window.__docs).filter(x => x.kind === "pattern" && JSON.stringify(x).includes('"slot":0,')).map(x => x.doc)));
+	const before = await key();
+	console.log("     docs", await p.evaluate(() => Object.keys(window.__docs).slice(0, 3).join(" ")), before.length);
+	if (mm) await p.mouse.dblclick(620, 300); else await p.mouse.click(395, 212);
+	await p.waitForTimeout(700); const after = await key(); ck("a click edits the pattern", before !== after, after.length);
+	await p.waitForTimeout(6500); const st = await p.evaluate(() => window.mdmmWeb.state); ck("state kept while stopped", st.kept > 1000, JSON.stringify(st));
+
+	await p.mouse.click(30, mm ? 500 : 610, { button: "right" }); await p.waitForTimeout(200); await p.screenshot({ path: D + which + "-menu.png" });
+	ck("menu", await p.evaluate(() => document.querySelectorAll("#deskmenu [data-mid]").length) >= 6);
+	const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click('#deskmenu [data-mid="project-save"]')]);
+	const project = D + which + ".mdmmweb"; await dl.saveAs(project); ck("project file", fs.statSync(project).size > 1000, dl.suggestedFilename() + " " + fs.statSync(project).size);
+
+	await p.keyboard.press("Comma"); await p.waitForTimeout(400); await p.screenshot({ path: D + which + "-audio.png" });
+	ck("panel shows the MIDI input", (await p.innerText("#audiopop")).includes("Pads"));
+	await p.evaluate(() => window.__cmd({ op: "audioSet", set: "midiOutput", device: "o1" }));
+	await p.keyboard.press("Escape");
+	const seen = await p.evaluate(async n => {
+		for (let i = 0; i < 8; i++) { for (let ch = 0; ch < (n === 60 ? 6 : 16); ch++) window.__in.onmidimessage({ data: Uint8Array.of(0x90 | ch, n, 110) }); await new Promise(r => setTimeout(r, 60)); }
+		const l = window.__level(); for (let ch = 0; ch < (n === 60 ? 6 : 16); ch++) window.__in.onmidimessage({ data: Uint8Array.of(0x80 | ch, n, 0) });
+		return [l, window.__msgs.filter(m => m.type === "midiIn").length];
+	}, mm ? 60 : 36);
+	ck("MIDI in sounds", seen[0] > 0.01, JSON.stringify(seen));
+	await p.keyboard.press("Space"); await p.waitForTimeout(1500); ck("plays", await p.evaluate(() => window.__tel.playing));
+	console.log("     MIDI out", await p.evaluate(() => window.__sent.length + " " + JSON.stringify(window.__sent.filter(x => x[0] !== 248)))); await p.keyboard.press("Space");
+
+	const waiting = p.waitForEvent("download", { timeout: 6000 }).catch(() => null);
+	const answer = await p.evaluate(() => window.__cmd({ op: "syxExport", kinds: ["kit"], ranges: { kit: [0, 0] } }));
+	const sx = await waiting; console.log("     export answer", JSON.stringify(answer));
+	ck("SysEx out", !!sx);
+	if (sx) {
+		await sx.saveAs(D + which + ".syx"); const buf = [...fs.readFileSync(D + which + ".syx")]; ck("SysEx bytes", buf[0] === 0xf0, buf.length);
+		await p.evaluate(d => window.__drop(new File([Uint8Array.from(d)], "kit.syx")), buf);
+		await p.waitForTimeout(700); await p.screenshot({ path: D + which + "-syx.png" });
+		ck("dropped SysEx opens the import", await p.evaluate(() => window.__msgs.some(m => m.type === "syxPreview"))); await p.keyboard.press("Escape");
+	}
+	if (!mm) {
+		await p.evaluate(() => { S.smpSlot = "ROM1"; }); await p.evaluate(wav); await p.waitForTimeout(4000);
+		const w = await p.evaluate(() => JSON.stringify([window.__msgs.filter(m => m.type === "sampleLoad" || /drop|audition/i.test(m.op || m.type)).slice(-6), document.querySelector('#toast').innerText, Docs.samples.rom[0].name]));
+		await p.screenshot({ path: D + which + "-smp.png" }); ck("dropped sample", /BEEP/i.test(w), w.slice(0, 900));
+	}
+	await p.waitForTimeout(6000); const kept = await key(); await p.close(); p = await open();
+	ck("the pattern is there after a new visit", (await key()) === kept);
+	ck("factory reset", (await p.evaluate(() => window.__cmd({ op: "memoryFactory" }))).ok); await p.waitForTimeout(3000); ck("factory pattern is back", (await key()) === before);
+	await p.evaluate(async t => { await window.mdmmWeb.openProject(new File([t], "x.mdmmweb")); }, fs.readFileSync(project, "utf8"));
+	await p.waitForTimeout(3000); ck("the project opens", (await key()) === after);
+	await p.setViewportSize({ width: 1000, height: 700 }); await p.waitForTimeout(400); await p.screenshot({ path: D + which + "-small.png" });
+	console.log("console:", log.join("\n") || "clean"); console.log(bad ? bad + " FAILED" : "ALL OK");
+	await b.close(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error("CRASH", e.message.slice(0, 600)); process.exit(1); });

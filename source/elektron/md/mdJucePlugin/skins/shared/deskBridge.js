@@ -15,7 +15,8 @@
      window is covered, and commands and documents must still flow.
    Nothing here knows about patterns or kits; that is each page's model. */
 const BridgeTransport = (() => {
-	const native = location.protocol === "file:" && !/[?&]dev=1/.test(location.search);
+	/* the browser version (source/elektron/web) can be a file too: its host is there before this script */
+	const native = location.protocol === "file:" && !window.gmDev && !/[?&]dev=1/.test(location.search);
 	/* Linux (?recv=file, mdPageBridge.h): the plug-in writes each gm.recv call as <this page's file>.recv-<seq>.js
 	   beside the page instead of a javascript: URL (webkit2gtk's web process crashes on those next to the bridge
 	   iframes). The page loads them in order, polling for the next one, and says how far it got
