@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machinedrum Editor in the browser — MD + MM Editor</title>
+<meta name="description" content="Play the Machinedrum Editor in your browser. Nothing to install, no ROM needed, free.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#161614">
+<link rel="canonical" href="https://mdmm.dev/play/machinedrum/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MD + MM Editor">
+<meta property="og:title" content="Machinedrum Editor in the browser">
+<meta property="og:description" content="Play it in your browser. Nothing to install, no ROM needed, free.">
+<meta property="og:url" content="https://mdmm.dev/play/machinedrum/">
+<meta property="og:image" content="https://mdmm.dev/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/design/tokens.css">
+<link rel="stylesheet" href="/assets/site.css?v=20261229">
+</head>
+<body class="player">
+<header class="playbar">
+  <a class="brand" href="/" aria-label="Back to the MD + MM Editor site"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><i class="dot" aria-hidden="true"></i><b>MD + MM Editor</b></a>
+  <nav class="playswitch" aria-label="Editor"><a href="/play/machinedrum/" aria-current="page">Machinedrum</a><a href="/play/monomachine/">Monomachine</a></nav>
+  <nav class="playlinks" aria-label="Site"><a href="/guide/md/" target="_blank" rel="noopener">Guide</a><a href="/get/">Get the app</a></nav>
+</header>
+<main id="stage" data-app="/play/app/machinedrum" data-name="Machinedrum Editor">
+  <div class="playwait" id="wait" role="status">
+    <i class="playrun" aria-hidden="true"></i>
+    <b>Loading the Machinedrum Editor</b>
+    <span id="waitnote">About 3 MB the first time.</span>
+  </div>
+  <div class="playsmall" id="small" hidden>
+    <h1>Machinedrum Editor</h1>
+    <p>This window is too small for the editor. It is made for a computer, in a window at least 900 pixels wide.</p>
+    <div class="btns"><a class="btn btn-primary" href="/">Back to the site</a><button class="btn btn-ghost" type="button" id="anyway">Open it anyway</button></div>
+  </div>
+  <noscript><p class="playsmall">The editor needs JavaScript.</p></noscript>
+</main>
+<script src="/assets/play.js?v=20261229"></script>
+</body>
+</html>

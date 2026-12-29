@@ -1,0 +1,42 @@
+/* The page around an editor (/play/machinedrum/, /play/monomachine/): the editor is one large file, so it goes into a frame,
+   with a loading line until it is there. A window too small for it says so first and loads nothing. */
+(function () {
+  "use strict";
+  var MIN = 900;	/* the editor's own layout is 1280 wide and shrinks to fit: under this its text is too small to use */
+  var stage = document.getElementById("stage"), wait = document.getElementById("wait"), small = document.getElementById("small");
+  var frame = null, anyway = false, slow = 0;
+
+  function load() {
+    frame = document.createElement("iframe");
+    frame.title = stage.dataset.name;
+    frame.allow = "midi; microphone; autoplay; fullscreen; clipboard-read; clipboard-write";
+    frame.addEventListener("load", function () {
+      clearTimeout(slow);
+      var ok = false;
+      try { ok = !!frame.contentWindow.mdmmWeb; } catch (e) {}
+      if (!ok) { fail(); return; }
+      wait.hidden = true;
+      frame.classList.add("on");
+      frame.focus();	/* the editor's keys work at once */
+    });
+    frame.src = stage.dataset.app;
+    stage.appendChild(frame);
+    slow = setTimeout(function () { document.getElementById("waitnote").textContent = "Still loading. A slow connection can take a minute."; }, 12000);
+  }
+  function fail() {
+    wait.classList.add("bad");
+    wait.querySelector("b").textContent = "The editor did not load.";
+    var again = document.createElement("a");
+    again.href = location.pathname; again.textContent = "Try again";
+    document.getElementById("waitnote").replaceChildren(again);
+  }
+  function fit() {
+    var tooSmall = !frame && !anyway && window.innerWidth < MIN;	/* an open editor stays open */
+    small.hidden = !tooSmall;
+    wait.hidden = tooSmall || !!frame && frame.classList.contains("on");
+    if (!tooSmall && !frame) load();
+  }
+  document.getElementById("anyway").addEventListener("click", function () { anyway = true; fit(); });
+  window.addEventListener("resize", fit);
+  fit();
+})();

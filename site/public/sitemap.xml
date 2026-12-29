@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://mdmm.dev/</loc></url>
+  <url><loc>https://mdmm.dev/play/</loc></url>
+  <url><loc>https://mdmm.dev/play/machinedrum/</loc></url>
+  <url><loc>https://mdmm.dev/play/monomachine/</loc></url>
   <url><loc>https://mdmm.dev/guide/</loc></url>
   <url><loc>https://mdmm.dev/releases/</loc></url>
   <url><loc>https://mdmm.dev/releases/0.9.1/</loc></url>

@@ -14,3 +14,16 @@
 /latest.json
   Cache-Control: public, max-age=300
   Content-Type: application/json; charset=utf-8
+
+# The editors in the browser. The page around an editor may show it in a frame; the editor itself is one file with its
+# scripts, fonts and WebAssembly inside, and may not talk to any server (connect-src 'none').
+/play/*
+  ! Content-Security-Policy
+  ! Permissions-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; frame-src 'self'; connect-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), geolocation=(), microphone=(self), midi=(self)
+
+/play/app/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' data: blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'
+  X-Robots-Tag: noindex
