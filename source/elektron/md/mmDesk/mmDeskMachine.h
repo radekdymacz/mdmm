@@ -73,6 +73,7 @@ namespace mmDesk
 		void tick(double _nowMs, const Documents& _view) override;
 		// a page that came back does not hold Delete: EXIT up
 		void pageReady() override { releaseExit(); }
+		void memoryReplaced() override { startOver(); }
 		Value state(const Documents& _view) const override;
 		Value status() const override;
 		deskCore::Capabilities capabilities() const override;

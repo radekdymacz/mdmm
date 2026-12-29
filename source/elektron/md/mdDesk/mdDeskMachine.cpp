@@ -392,6 +392,14 @@ namespace mdDesk
 		startedOver();
 	}
 
+	// Unlike a boot, the machine runs on: what telemetry said of its start still holds, so it keeps taking input.
+	void MdMachine::memoryReplaced()
+	{
+		const bool seen = m_telemetrySeen;
+		startOver();
+		m_telemetrySeen = seen;
+	}
+
 	deskCore::Capabilities MdMachine::capabilities() const
 	{
 		deskCore::Capabilities c;

@@ -50,6 +50,7 @@ namespace mdDesk
 		void onSysex(const Bytes& _message) override;
 		void tick(double _nowMs, const Documents& _view) override;
 		void pageReady() override;
+		void memoryReplaced() override;
 		Value state(const Documents& _view) const override;
 		Value status() const override;
 		deskCore::Capabilities capabilities() const override;
