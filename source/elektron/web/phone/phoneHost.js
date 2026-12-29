@@ -226,7 +226,12 @@ class Machine {
 				break;
 			}
 			case "ask": this.on.ask(this, m); break;	/* the machine asks before a command loses something */
-			case "sampleLoad": if (m.text || m.error) this.on.say(m.error || m.text, this); break;
+			case "sampleLoad": {
+				const going = m.state === "sending", now = going ? Math.floor(m.sent / Math.max(1, m.total) * 20) : -1;
+				if (m.error) this.on.say(m.error, this); else if (m.state === "done") this.on.say(`${m.name} is in slot ${m.slot + 1}`, this); else if (going && now !== this.shown1) this.on.say(`Loading ${now * 5} %`, this); else if (m.text && !going) this.on.say(m.text, this);
+				if (now !== this.shown1) kinds.add("samples");
+				this.shown1 = now; this.loading1 = going ? m : null; break;
+			}
 			}
 		}
 		kinds.delete("telemetry"); kinds.delete("outputLevel"); kinds.delete("cpuLoad"); kinds.delete("result");

@@ -113,11 +113,11 @@ const Tools = (() => {
 			return ["Row " + (s.row + 1), `<div class="scroll tools">${kind}${body}</div>` + keys(op("rowCopy", "", K.copy, "Copy"), op("rowPaste", "", K.paste, "Paste"), op("rowDel", s.row, K.bin, "Delete"))];
 		},
 		sample() {
-			const d = D(), i = U.slot, x = d.d.samples && d.d.samples.rom[i], ram = d.d.samples ? d.d.samples.ram : []; if (!x) return ["Sample", ""];
-			const no = x.empty ? "disabled" : "";
-			return [`Sample ${i + 1}`, `<p>${x.empty ? "Empty" : `${esc(x.name || "No name")}, ${(x.length / Math.max(1, x.rate)).toFixed(2)} seconds`}</p>` + keys(op("audition", i, K.vol, "Play", "", no), op("useSample", i, K.trig, `On track ${S().tr + 1}`))
-				+ keys(op("loadSample", i, K.open, "Load a file"), op("smName", "", K.pen, "Rename", "", no)) + keys(op("smCopy", "", K.copy, "Copy", "", no), op("smPaste", "", K.paste, "Paste"), op("smErase", "", K.bin, "Erase", "", no))
-				+ (ram.some(y => !y.empty) ? h3("Take a recording here") + keys(...ram.map((y, j) => op("smRam", j, "", "R" + (j + 1), "", y.empty ? "disabled" : ""))) : "") + op("smUndo", "", K.undo, "Undo the last sample change")];
+			const d = D(), i = U.slot, x = d.d.samples && d.d.samples.rom[i]; if (!x) return ["Sample", ""];
+			const no = x.empty ? "disabled" : "", l = D().m.loading1;	/* a sample goes into the machine as it did over MIDI: that takes a while */
+			return [`Sample ${i + 1}`, `<p>${l && l.slot === i ? `Loading ${esc(l.name)}: ${Math.round(l.sent / l.total * 100)} %` : x.empty ? "Empty" : `${esc(x.name || "No name")}, ${(x.length / Math.max(1, x.rate)).toFixed(2)} seconds`}</p>` + keys(op("audition", i, K.vol, "Play", "", no), op("useSample", i, K.trig, `On track ${S().tr + 1}`))
+				+ keys(op("loadSample", i, K.open, "Load a file"), op("smName", "", K.pen, "Rename", "", no)) + keys(op("smCopy", "", K.copy, "Copy", "", no), op("smPaste", "", K.paste, "Paste"))
+				+ op("smUndo", "", K.undo, "Undo the last sample change")];
 		}
 	};
 
@@ -156,8 +156,8 @@ const Tools = (() => {
 		kitCopy() { send({ op: "kitCopy", k: D().kit }, "KIT COPIED"); }, kitPaste() { send({ op: "kitPaste", k: D().kit }).then(r => { if (r.ok && r.note) say("KIT PASTED"); }); },
 		kitClear() { send({ op: "kitClear", k: D().kit }).then(r => { if (r.ok && r.note) say("KIT CLEARED"); }); }, kitBack() { send({ op: D().mm ? "loadKit" : "reloadKit" }).then(r => { if (r.ok && U.sheet !== "ask") say("THE KIT AS IT WAS SAVED"); }); },
 		slot(v) { U.slot = +v; U.sheet = "sample"; paint(); },
-		smCopy() { send({ op: "sampleCopy", bank: "rom", slot: slotNow() }, "SAMPLE COPIED"); }, smPaste() { send({ op: "samplePaste", slot: slotNow() }, "PASTING"); }, smErase() { send({ op: "sampleErase", slot: slotNow() }, "ERASING"); },
-		smRam(v) { send({ op: "ramToRom", ram: +v, slot: slotNow() }, "COPYING THE RECORDING"); }, smUndo() { send({ op: "sampleUndo" }, "THE SAMPLE BEFORE"); },
+		smCopy() { send({ op: "sampleCopy", bank: "rom", slot: slotNow() }, "SAMPLE COPIED"); }, smPaste() { send({ op: "samplePaste", slot: slotNow() }, "PASTING"); },
+		smUndo() { send({ op: "sampleUndo" }, "THE SAMPLE BEFORE"); },
 		smName() { const x = D().d.samples.rom[U.slot], slot = U.slot; askName("Name of the sample", x.name || "", 4, "sample", name => send({ op: "sampleName", slot, name }, "SAMPLE " + name)); },
 		extended() { send({ op: "extended", on: !D().d.global.extendedMode }); }
 	});

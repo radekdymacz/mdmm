@@ -57,6 +57,9 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - `phoneModel.js`: one way to read both machines (tracks, sounds, locks, notes), on the desktop editors' tables (`MDX`, `MMX`:
   their files, each set in a function by `scripts/mdmm-web.mjs`). `phoneGraphs.js`: the curves and icons.
 - `phoneUi.js`: state, painting, gestures, playing and recording. `phonePages.js`: what each page shows, what its keys do, the start.
+- `phoneTools.js`: the desktop editors' tools as sheets: copy, paste and clear for steps, sounds, kits, songs and rows; rotate, transpose,
+  spread evenly, accent amount, arpeggiator, glide, song rows, samples. Left out: MIDI and SysEx (Safari on iPhone has no Web MIDI),
+  the Monomachine's MIDI tracks and multi trig, separate outputs, the app's own modulators.
 - Sync (`Sync` in `phoneUi.js`, switched in Settings): play, stop, tempo and pattern go to both machines. While they play, a
   pattern comes on both at the end of the one that lasts longer; tapped again, now. Mix can silence one machine (`hush`).
 - Delay: a pad plays on touch, nothing is held back, and the end of the mix (`mdmm-limit` in `mdmmWorklet.js`) looks ahead by

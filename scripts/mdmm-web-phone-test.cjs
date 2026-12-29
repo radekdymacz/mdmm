@@ -426,8 +426,19 @@ fs.mkdirSync(SHOTS, { recursive: true });
         (await ev(() => U.sheet)) === "row",
       await ev(() => JSON.stringify(D().rows[0])),
     );
-    await tap('[data-a="rowRep"][data-v="1"]');
-    ck("row repeats", (await ev(() => D().rows[0].repeats)) === 1);
+    const tm = await mid('.sheet .val[data-v="z.rtimes"]');
+    await T("touchStart", [[tm[0], tm[1]]]);
+    for (let i = 1; i <= 12 && (await ev(() => D().rows[0].repeats)) < 1; i++) {
+      await T("touchMove", [[tm[0], tm[1] - i * 3]]);
+      await w(80);
+    }
+    await T("touchEnd", []);
+    await w(300);
+    ck(
+      "row repeats",
+      (await ev(() => D().rows[0].repeats)) >= 1,
+      await ev(() => D().rows[0].repeats),
+    );
     await tap('[data-a="rowPat"][data-v="1"]');
     await p.screenshot({ path: SHOTS + "phone-row.png" });
     await tap(".sheet .x");
@@ -685,6 +696,41 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await tap('[data-a="play"]');
     await w(400);
     ck("both stop", await ev(() => models.every((m) => !m.playing)));
+    // the tools of phoneTools.js: steps, a sound and an LFO's shape, on the machine that is shown
+    const tools = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        out = {};
+      const steps = () => [...D().marks(0).trig].join();
+      const back = [S().tr, S().bar];
+      S().tr = 0;
+      S().bar = 0;
+      const n = steps();
+      Acts.stCopy();
+      await z(400);
+      Acts.stClear();
+      await z(400);
+      out["steps cleared"] = ![...D().marks(0).trig].some((x) => x < 16);
+      Acts.stPaste();
+      await z(400);
+      out["steps pasted"] = steps() === n;
+      Acts.rotate("1");
+      await z(400);
+      out["steps moved"] = steps() !== n;
+      Acts.rotate("-1");
+      await z(400);
+      out["steps moved back"] = steps() === n;
+      const m = D().machine(0);
+      Acts.sndCopy();
+      await z(400);
+      S().tr = 2;
+      Acts.sndPaste();
+      await z(600);
+      out["sound pasted"] = D().machine(2) === m;
+      [S().tr, S().bar] = back;
+      Acts.close();
+      return out;
+    });
+    for (const [n, good] of Object.entries(tools)) ck("tools: " + n, good);
     const was = await ev(() =>
       JSON.stringify([
         models[0].d.patterns[0].tracks[0],
