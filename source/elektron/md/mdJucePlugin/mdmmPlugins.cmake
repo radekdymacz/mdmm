@@ -7,10 +7,10 @@
 
 # The Machinedrum and Monomachine Editors have their own release version, apart from
 # Gearmulator's (the bundles, the AU version, the installers and the site use it).
-set(MDMM_EDITOR_VERSION 1.0.0)
+set(MDMM_EDITOR_VERSION 0.9.1)
 # What a test build is called, shown beside the version ("" in a release); the ids, the bundles and the update check
 # keep to the version.
-set(MDMM_EDITOR_EDITION "")
+set(MDMM_EDITOR_EDITION "1.0 RC5")
 string(REPLACE "." ";" _mdmmVersionParts "${MDMM_EDITOR_VERSION}")
 list(GET _mdmmVersionParts 0 _mdmmVersionMajor)
 list(GET _mdmmVersionParts 1 _mdmmVersionMinor)

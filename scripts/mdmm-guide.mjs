@@ -123,8 +123,10 @@ const cssStr = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}
 const slugOf = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 function editorVersion() {
-	const m = /set\(MDMM_EDITOR_VERSION\s+([\d.]+)\)/.exec(fs.readFileSync(path.join(root, 'source/elektron/md/mdJucePlugin/mdmmPlugins.cmake'), 'utf8'));
-	return m ? m[1] : '';
+	const cmake = fs.readFileSync(path.join(root, 'source/elektron/md/mdJucePlugin/mdmmPlugins.cmake'), 'utf8');
+	const edition = /set\(MDMM_EDITOR_EDITION\s+"([^"]*)"\)/.exec(cmake); // a release candidate's name comes first
+	const m = /set\(MDMM_EDITOR_VERSION\s+([\d.]+)\)/.exec(cmake);
+	return edition && edition[1] ? edition[1] : m ? m[1] : '';
 }
 
 // "8. Pattern sequencer" -> { num: 8, title: "Pattern sequencer", slug: "08-pattern-sequencer" }
@@ -466,7 +468,7 @@ function writeFront(counts) {
 	};
 	write('', siteShell({ title: 'User guide — MD + MM Editor', desc: 'The manuals of the Machinedrum Editor and the Monomachine Editor, online and as PDF. Install, add your ROM, use the editors in a DAW, every keyboard shortcut.', canonical: '/guide/', mainClass: 'gd-landing', body: `<div class="gd-page gd-home">
 <header class="gd-homehead"><span class="eyebrow">MD + MM Editor</span><h1>User guide</h1>
-<p>Choose the manual of your machine.${version ? ` For version <span data-version>v${version}</span>.` : ''}</p></header>
+<p>Choose the manual of your machine.${version ? ` For version <span${/^\d+\.\d+\.\d+$/.test(version) ? ' data-version' : ''}>${/^\d+\.\d+\.\d+$/.test(version) ? 'v' : ''}${version}</span>.` : ''}</p></header>
 <div class="gd-cards">
 ${card('md')}
 ${card('mm')}
