@@ -7,7 +7,8 @@
 #   - the bridge went both ways: the page said "ready" (page -> plug-in), the plug-in answered with the machine's
 #     state (plug-in -> page), and the page's engine key says "NATIVE ENGINE", the built-in engine that plays with no ROM
 #     (or "READING MACHINE" while it reads it, or, with no audio device, the CPU meter's words for that: the meter comes
-#     with the plug-in's message). The text is read through the
+#     with the plug-in's message), or the first kit of that engine's own content: WebKit gives the engine key only by its
+#     label, "Engine: emulator or hardware", and the kit's name can only come from the running engine. The text is read through the
 #     Accessibility API (ui_probe.swift), so the shipped build needs no log;
 #   - real keys reach the page: the app brought to the front, a real click on the page, then ⌘C ⌘V ⌘X ⌘Z ⌘D and ?
 #     pressed through the system's event stream, and the page's key probe (GEARMULATOR_MDMM_KEYPROBE=1) lists them;
@@ -64,7 +65,7 @@ echo "data root: ${GEARMULATOR_DATA_ROOT}"
 run() {
 	local name="$1" label="$2" machine="$3"
 	shift 3
-	local wanted="NATIVE ENGINE|READING MACHINE|CPU: the host has not started the audio yet"
+	local wanted="NATIVE ENGINE|READING MACHINE|CPU: the host has not started the audio yet|K01 OWN (ANALOG|SAWS)"
 	echo "== ${label}: $*"
 	"$@" > "${out}/${name}-stdout.txt" 2> "${out}/${name}-stderr.txt" &
 	local pid=$!
@@ -109,12 +110,12 @@ run() {
 	fi
 	if (( found )); then
 		echo "${label}: the page shows '${wanted}' (page -> plug-in -> page) after ${waited} s"
-		record "${label}" "page shows \"${wanted/|/ or }\"" "yes (${waited} s)"
+		record "${label}" "page shows \"${wanted//|/ or }\"" "yes (${waited} s)"
 	else
 		fail "${label}: the page never showed '${wanted}' within ${timeout_seconds} s"
 		echo "-- texts in the accessibility tree (first 80)"
 		head -n 80 "${out}/${name}-ui.txt" | sed 's/^/   /'
-		record "${label}" "page shows \"${wanted/|/ or }\"" "no"
+		record "${label}" "page shows \"${wanted//|/ or }\"" "no"
 	fi
 	# Real keys (0.3.3 lost ⌘C / ⌘V on macOS: JUCE's web view turned them into copy: / paste: commands the page never
 	# heard): the app in front, a real click on the page's key probe, then real key presses through the system's event
