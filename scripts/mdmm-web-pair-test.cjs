@@ -77,6 +77,12 @@ function inPage() {
 	await p.keyboard.press("Space"); await both(true); await wait(700); await p.keyboard.press("Shift+Space"); ck("pause holds both", await both(false));
 	await wait(300); await p.keyboard.press("Shift+Space"); ck("and both go on", await both(true)); await p.keyboard.press("Space"); await both(false);
 
+	/* a first visit that opens on the Monomachine: the tempo is the Machinedrum's content's there too */
+	{
+		const c2 = await b.newContext({ viewport: { width: 1440, height: 860 } }), q = await c2.newPage(), want = (await st()).bpm;
+		await q.goto(url + "#mm"); await q.waitForTimeout(2500); await q.mouse.click(700, 400); await q.waitForTimeout(9000);
+		const t = await q.evaluate(() => [Pair.state.front, ...Pair.state.sides.map(s => s.bpm)]); ck("opened on the Monomachine: the content's tempo on both", t[0] === 1 && t[1] === want && t[2] === want && want !== 120, t); await c2.close();
+	}
 	/* one tempo */
 	for (const [i, v] of [[0, 98], [1, 141.5]]) { await front(i); await send(i, { op: "tempo", bpm: v }); ck(`${i ? "MM" : "MD"} tempo ${v} is on both`, await until(v => Pair.state.sides.every(s => s.bpm === v), 3000, v), (await st()).sides.map(s => s.bpm)); }
 	await wait(1200); ck("and it stays", (await st()).sides.every(s => s.bpm === 141.5));

@@ -148,17 +148,24 @@ window.Pair = (() => {
 			await go(() => post(s, again));
 		}
 	}
-	/* one tempo: the one that changed goes to the other (a song row, undo, a project); at the start the editor in front has it */
+	/* one tempo: the one that changed goes to the other (a song row, undo, a project). New is a tempo only when that machine's own
+	   number moved, not while it is on its way to the shared one. The first shared one is the Machinedrum's: the Monomachine
+	   says 120 at the start whatever its content */
+	let seen = [0, 0], lead = 0;
 	function even() {
-		clearTimeout(evenT);
-		if (!sync || !both() || !sides.every(s => s.bpm)) return;
-		const who = !bpm || sides[front].bpm !== bpm ? front : 1 - front;
-		bpm = sides[who].bpm;
-		if (sides[1 - who].bpm !== bpm) post(sides[1 - who], { op: "tempo", bpm });
+		clearTimeout(evenT); evenT = 0;
+		if (!sync) return;
+		if (!both() || !sides.every(s => s.bpm)) { evenLater(500); return; }
+		const b = sides.map(s => s.bpm);
+		if (!bpm) bpm = b[lead]; else for (const i of [1 - front, front]) if (seen[i] && b[i] !== seen[i] && b[i] !== bpm) bpm = b[i];
+		seen = b;
+		const late = sides.filter(s => s.bpm !== bpm);
+		for (const s of late) post(s, { op: "tempo", bpm });
+		if (late.length) evenLater(800);
 	}
-	const evenLater = () => { clearTimeout(evenT); evenT = setTimeout(even, 250); };
+	function evenLater(ms = 250) { if (!evenT) evenT = setTimeout(even, ms); }	/* not put off by the next change: at the start they come for ten seconds */
 	function setSync(on) {
-		drop(); sync = on; keep(); bpm = 0;
+		drop(); sync = on; keep(); bpm = 0; lead = front;
 		for (const s of sides) if (s) s.api.synced(on);
 		if (!on || !both()) return;
 		even();
