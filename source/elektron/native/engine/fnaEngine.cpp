@@ -469,6 +469,7 @@ namespace fna
         run.level = mix.level;
         syncLiveMixerUi(_track);   // a UI fader edit: not the MD word smoother (TASKS 16)
         updateMdMixer(_track);
+        if(isMmMachine(m_runtimeTracks[_track].machine)) updateMixerGates();   // the level counts for the FX machines that hear the track
         return true;
     }
 

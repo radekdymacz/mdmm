@@ -413,6 +413,31 @@ namespace
 			side = std::sqrt(side / 22016);
 			check(side > all * 0.05, "SWAVE-ENS is stereo, sides " + std::to_string(db(side)) + " dB of " + std::to_string(db(all)));
 		}
+		// an effect machine hears its track at that track's LEVEL, from the kit and from the fader
+		{
+			std::array<double, 3> heard{};
+			for(size_t i = 0; i < 3; ++i)
+			{
+				Rig rig;
+				auto k = kit(20);
+				k.machines[1] = 12;		// FX-THRU, on the track before it
+				k.tracks[1].pages[0][7] = 64;
+				k.levels[0] = i == 1 ? 64 : 127;
+				ed::mmSetKitOutputs(k, 0, 0);
+				ed::mmSetKitOutputs(k, 1, 1);
+				ed::mmSetKitInput(k, 1, 0);
+				rig.send(ed::encodeMmKit(k));
+				rig.send(ed::mmLoadKit(20));
+				if(i == 2)
+					rig.send({0xb0, ed::g_mmLevelCc, 64});
+				rig.send({0x91, 60, 100});
+				rig.send({0x90, 60, 100});
+				rig.run(8192);
+				heard[i] = db(rig.run(22016));
+			}
+			for(size_t i = 1; i < 3; ++i)
+				check(heard[0] > -60 && std::abs(heard[0] - heard[i] - 12.04) < 0.3, "the effect hears LEVEL 64 " + std::to_string(heard[0] - heard[i]) + " dB below 127");
+		}
 		// SID-6581, MSRC PRCH: the oscillator that syncs it has the pitch of the track before
 		{
 			std::array<std::vector<float>, 2> second;

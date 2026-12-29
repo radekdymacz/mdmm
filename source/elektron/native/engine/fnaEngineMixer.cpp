@@ -129,7 +129,9 @@ namespace fna
             const auto& p = m_runtimeTracks[track];
             m_mixGraph.setTrackSolo(track, p.solo, smoothingFrames());
             const bool silenced = p.muted || (solo && !p.solo);
-            m_mmBusTarget[track] = silenced ? 0.0f : 1.0f;   // a muted track feeds no FX either
+            // what an FX machine hears of a track: its LEVEL counts, as in the original's own output gain (Y(B+$1f) squared); a muted one feeds none
+            const float level = p.mdMixer.level >= 127.0f ? 1.0f : float(p.mdMixer.level) / 128.0f;
+            m_mmBusTarget[track] = silenced ? 0.0f : level * level;
             const float target = silenced || mmConsumed(track) ? 0 : 1;   // an insert FX replaces the tracks before it on the bus (docs/MACHINES.md (Monomachine FX machines and the bus model (review record)))
             if(target == gate.target) continue;
             gate.target = target;
