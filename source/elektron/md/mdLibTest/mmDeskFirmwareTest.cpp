@@ -130,8 +130,10 @@ namespace
 		// queue stays, for the person at the machine (userKeys).
 		explicit Rig(const Bytes& _rom, const bool _hw = false) : m(_rom, "mm", {}, true, g_mm), hw(_hw)
 		{
-			// the song slots of the OS that runs, as the plug-in's device tells the desk (mddeskdevice.cpp)
-			tel.songs = m.hardware().firmware() == md::Firmware::MmEm26910 ? static_cast<int>(md::g_mmEmSongs) : 24;
+			// the song slots of the OS that runs, and whether its tracks have their own length, as the plug-in's device tells the desk (mddeskdevice.cpp)
+			const bool em = m.hardware().firmware() == md::Firmware::MmEm26910;
+			tel.songs = em ? static_cast<int>(md::g_mmEmSongs) : 24;
+			tel.ownTracks = em;
 			mmDesk::Desk::Port port;
 			port.device.sendSysex = [this](const Bytes& _b) { out.push_back(_b); };
 			// Parameters and NRPN as the plug-in's wire encodes them (deskWire), on the base channel.
@@ -314,6 +316,7 @@ namespace
 			t.songRow = tel.songRow.load();
 			t.songSteps = tel.songSteps.load();
 			t.songs = tel.songs.load();
+			t.ownTracks = tel.ownTracks.load();
 			t.chainKnown = tel.readChain(t.chain.active, t.chain.next, t.chain.patterns);
 			return t;
 		}
