@@ -1,0 +1,292 @@
+"use strict";
+/* The phone version's host (doc/modern-ux/WEB.md, "The phone version"): both machines in one page. A Machine is one of
+   them: the desk (webDesk.h, a WebAssembly instance here in the page), the machine itself (webMachine.h, another instance
+   in the audio worklet, page/mdmmWorklet.js), the documents the desk publishes, and what is kept between visits, under
+   the same name and in the same form as the desktop page (page/mdmmWeb.js), so both open the same work.
+   Nothing here knows about screens: phoneUi.js asks for documents and sends the contract's commands. */
+const Sound = (() => {
+	const RATE = 44100;
+	let ctx = null, added = null, main = false;
+	/* Chrome takes no blob: script in a page opened from a file, but a data: one; a page's rules (CSP) may allow only blob: */
+	async function add(code) {
+		try { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
+		catch (_) { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); }
+	}
+	return {
+		/* inside the first touch */
+		open() {
+			if (ctx) return;
+			try { navigator.audioSession.type = "playback"; } catch (_) { /* only iOS has it: sound with the mute switch on */ }
+			ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: RATE, latencyHint: "interactive" });
+			ctx.resume();
+			added = ctx.audioWorklet ? add(window.MDMM_WEB.worklet()).catch(() => { main = true; }) : Promise.resolve(main = true);
+		},
+		wake() { if (ctx && ctx.state !== "running") ctx.resume().catch(() => { }); },
+		get state() { return ctx ? ctx.state : "none"; },
+		get inPage() { return main; },
+		/* the machine's node: {post(message), on(fn)}. In the worklet; in the page itself where a browser gives no worklet */
+		async node(mono, wasm, original) {
+			await added;
+			if (!main) {
+				const n = new AudioWorkletNode(ctx, "mdmm-machine", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm, original, mono } });
+				let hear = () => { };
+				n.port.onmessage = e => hear(e.data);
+				n.onprocessorerror = () => hear({ error: "The sound engine stopped. Load the page again: your work up to the last save is kept." });
+				n.connect(ctx.destination);
+				return { post: (m, move) => n.port.postMessage(m, move || []), on(f) { hear = f; } };
+			}
+			return inPage(mono, wasm, original);
+		}
+	};
+	/* the worklet's class once more, with the page's own thread as its clock: later sound, but sound */
+	async function inPage(mono, wasm, original) {
+		const m = await createMdmm({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(wasm, imports).then(r => done(r.instance, r.module)); return {}; } });
+		if (original) { const d = new Uint8Array(original); m.HEAPU8.set(d, m._mdmm_in(d.length)); m._mdmm_original(d.length); }
+		m._mdmm_machine_start(mono ? 1 : 0);
+		let hear = () => { };
+		const N = 128, sp = ctx.createScriptProcessor(1024, 0, 2);
+		sp.onaudioprocess = e => {
+			const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1);
+			for (let i = 0; i < L.length; i += N) {
+				m._mdmm_machine_render(0, N);
+				const at = m._mdmm_machine_output() >> 2;
+				L.set(m.HEAPF32.subarray(at, at + N), i); R.set(m.HEAPF32.subarray(at + N, at + 2 * N), i);
+			}
+			m._mdmm_machine_take(1);
+			const packets = [];
+			for (let s; (s = m._mdmm_next());) { const p = m._mdmm_packet(); packets.push(m.HEAPU8.slice(p, p + s)); }
+			if (packets.length) hear({ packets });
+		};
+		sp.connect(ctx.destination);
+		return {
+			post(d) {
+				if (d.seen) return;
+				if (d.gain != null) { m._mdmm_machine_gain(d.gain); return; }
+				for (const p of d) { m.HEAPU8.set(p, m._mdmm_in(p.length)); m._mdmm_machine_receive(p.length); }
+			}, on(f) { hear = f; }, keep: sp
+		};
+	}
+})();
+
+/* what stays between visits: the store of the browser version */
+const Store = (() => {
+	let db = null;
+	const opened = new Promise(ok => {
+		try {
+			const r = indexedDB.open("mdmm-browser", 1);
+			r.onupgradeneeded = () => r.result.createObjectStore("kept");
+			r.onsuccess = () => { db = r.result; ok(); };
+			r.onerror = () => ok();
+		} catch (_) { ok(); }
+	});
+	return {
+		async get(name) {
+			await opened;
+			if (!db) return null;
+			return new Promise(ok => { try { const r = db.transaction("kept").objectStore("kept").get(name); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); } catch (_) { ok(null); } });
+		},
+		put(name, value) { if (db) try { db.transaction("kept", "readwrite").objectStore("kept").put(value, name); } catch (e) { console.warn("[phone] not kept:", e); } },
+		get works() { return !!db; }
+	};
+})();
+
+const Wasm = (() => {
+	let bytes = null, module = null;
+	return {
+		bytes: () => bytes = bytes || window.MDMM_WEB.wasm(),
+		async module() { return module = module || await WebAssembly.compile(await this.bytes()); }
+	};
+})();
+
+class Machine {
+	static KIND = { midi: 77, state: 83, setState: 83, getState: 71 };	/* webWire.h */
+	static OUT = { page: 74, script: 72, machine: 68, file: 70 };		/* webDesk.h */
+	static STEP_MS = 16;
+	static IDLE_MS = 5000; static PLAYING_MS = 60000;	/* the machine writes its state in up to 3 ms of the sound's time: seldom while it plays */
+	/* on: {change(machine, kinds), tick(machine, telemetry), say(text), fail(text)} */
+	constructor(mm, name, on) {
+		this.mm = mm; this.name = name; this.on = on;
+		this.docs = { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {}, machine: null, catalogue: null, telemetry: null, samples: null };
+		this.desk = null; this.node = null; this.waiting = []; this.results = new Map(); this.id = 0; this.gestures = 0;
+		this.merged = new Map(); this.timer = 0;
+		this.kept = { on: true, setup: null, state: null, gain: 0 };
+		this.askedAt = 0; this.wanted = null; this.up = false;
+		this.enc = new TextEncoder(); this.dec = new TextDecoder();
+	}
+	/* ---- the start: load() makes the desk, sound() the machine that plays (after the first touch) ---- */
+	load() { return this.loading = this.loading || this.loadNow(); }
+	async loadNow() {
+		this.original = await window.MDMM_WEB.original();
+		this.key = this.name + (this.original ? " original" : "");
+		const k = await Store.get(this.key);
+		if (k) Object.assign(this.kept, k);
+		if (!this.kept.on) this.kept.setup = this.kept.state = null;
+		const module = await Wasm.module();
+		const m = await createMdmm({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(module, imports).then(i => done(i, module)); return {}; } });
+		m._mdmm_desk_start(this.mm ? 1 : 0);
+		this.desk = m;
+		if (this.kept.setup) m._mdmm_desk_setup(this.put(this.text(this.kept.setup)));
+		this.toDesk([{ op: "ready", id: ++this.id }]);
+		setInterval(() => this.step(), Machine.STEP_MS);
+		setInterval(() => this.keepTick(), 1000);
+	}
+	sound() { return this.sounding = this.sounding || this.soundNow(); }
+	async soundNow() {
+		await this.load();
+		const n = await Sound.node(this.mm, await Wasm.bytes(), this.original);
+		n.on(d => this.fromMachine(d));
+		this.node = n;
+		if (this.kept.state) n.post([this.packet(Machine.KIND.setState, this.kept.state)]);
+		this.gain(this.kept.gain);
+		for (const p of this.waiting.splice(0)) n.post([p]);
+	}
+	/* ---- packets ---- */
+	text(o) { return this.enc.encode(JSON.stringify(o)); }
+	put(bytes) { this.desk.HEAPU8.set(bytes, this.desk._mdmm_in(bytes.length)); return bytes.length; }
+	packet(kind, bytes) { const p = new Uint8Array(bytes.length + 1); p[0] = kind; p.set(bytes, 1); return p; }
+	toMachine(packets) { if (this.node) this.node.post(packets, packets.map(p => p.buffer)); else this.waiting.push(...packets); }
+	toDesk(batch) { this.desk._mdmm_desk_page(this.put(this.text(batch))); this.step(); }
+	step() { if (!this.desk) return; this.desk._mdmm_desk_step(performance.now()); this.drain(); }
+	drain() {
+		const out = [], O = Machine.OUT, d = this.desk;
+		for (let n; (n = d._mdmm_next());) {
+			const at = d._mdmm_packet(), p = d.HEAPU8.slice(at, at + n);
+			if (p[0] === O.machine) out.push(p.slice(1));
+			else if (p[0] === O.page) this.hear(JSON.parse(this.dec.decode(p.subarray(1))));
+			else if (p[0] === O.script) this.asked(JSON.parse(this.dec.decode(p.subarray(1))));
+			else if (p[0] === O.file) { const z = new DataView(p.buffer).getUint32(1, true); Files.save(this.dec.decode(p.subarray(5, 5 + z)), p.slice(5 + z)); }
+		}
+		if (out.length) this.toMachine(out);
+	}
+	fromMachine(d) {
+		if (d.error) { this.on.fail(d.error); return; }
+		if (d.up) return;
+		if (d.load != null) { this.load1 = d.load; this.desk._mdmm_desk_load(d.load, d.worst); return; }
+		const K = Machine.KIND;
+		for (const p of d.packets) {
+			if (p[0] === K.state) { this.keepState(p.slice(1)); continue; }
+			if (p[0] === K.midi && p[1] !== 0xf0) continue;	/* a phone has no MIDI output */
+			this.desk._mdmm_desk_machine(this.put(p));
+		}
+		this.step();
+		if (d.facts) this.node.post({ seen: true });
+	}
+	asked(m) {
+		if (m.do === "choose") Files.pick(m.accept, f => this.file(m.use, m.slot, f));
+		else if (m.do === "setup") { this.kept.setup = m.setup; this.write(); }
+		else if (m.do === "keep") { this.kept.on = m.on; this.write(); }
+		else if (m.do === "gain") this.gain(m.db);
+	}
+	gain(db) { this.kept.gain = db; if (this.node) this.node.post({ gain: db <= -60 ? 0 : Math.pow(10, db / 20) }); this.write(); }
+	async file(use, slot, f) {
+		const u = this.enc.encode(use), n = this.enc.encode(f.name), b = new Uint8Array(await f.arrayBuffer()), all = new Uint8Array(u.length + n.length + b.length);
+		all.set(u); all.set(n, u.length); all.set(b, u.length + n.length);
+		this.put(all);
+		this.desk._mdmm_desk_file(u.length, n.length, b.length, slot || 0);
+		this.step();
+	}
+	/* ---- the documents ---- */
+	hear(messages) {
+		const D = this.docs, kinds = new Set();
+		for (const m of messages) {
+			kinds.add(m.type);
+			switch (m.type) {
+			case "doc":
+				if (storeDoc(D, m) == null) break;
+				kinds.add(m.kind); break;
+			case "machine": D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
+			case "catalogue": D.catalogue = m.doc; break;
+			case "samples": D.samples = m.doc; break;
+			case "reset": Object.assign(D, { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} }); break;
+			case "telemetry": { D.telemetry = m; this.on.tick(this, m); break; }
+			case "result": {
+				const r = this.results.get(m.id);
+				this.results.delete(m.id);
+				if (r) r(m);
+				if (!m.ok) this.on.say((m.errors && m.errors[0]) || m.note || "NOT DONE", this);
+				break;
+			}
+			case "ask": this.on.ask(this, m); break;	/* the machine asks before a command loses something */
+			case "sampleLoad": if (m.text || m.error) this.on.say(m.error || m.text, this); break;
+			}
+		}
+		kinds.delete("telemetry"); kinds.delete("outputLevel"); kinds.delete("cpuLoad"); kinds.delete("result");
+		if (kinds.size) this.on.change(this, kinds);
+	}
+	/* a command of the contract now; answers with its result */
+	send(m) {
+		if (!this.desk) return Promise.resolve({ ok: false });
+		this.flush();
+		return this.post(m);
+	}
+	post(m) {
+		const id = ++this.id;
+		return new Promise(ok => { this.results.set(id, ok); this.toDesk([{ ...m, id }]); });
+	}
+	/* a value under a finger: only the newest one of a key goes, once a frame */
+	turn(key, m) {
+		this.merged.set(key, m);
+		if (!this.timer) this.timer = setTimeout(() => this.flush(), Machine.STEP_MS);
+	}
+	flush() {
+		clearTimeout(this.timer); this.timer = 0;
+		const all = [...this.merged.values()];
+		this.merged.clear();
+		for (const m of all) this.post(m);
+	}
+	/* one number for one gesture: everything sent with it (g) is one undo step */
+	gesture() { return Date.now() * 100 + (this.gestures = (this.gestures + 1) % 100); }
+	/* a channel message straight to the machine: no undo step, no document */
+	midi(...bytes) { this.toMachine([this.packet(Machine.KIND.midi, Uint8Array.from(bytes))]); }
+	/* ---- what is kept, and the project as a file ---- */
+	write() { clearTimeout(this.writer); this.writer = setTimeout(() => { if (this.key) Store.put(this.key, { ...this.kept, setup: this.kept.on ? this.kept.setup : null, state: this.kept.on ? this.kept.state : null }); }, 400); }
+	ask() { this.askedAt = performance.now(); if (this.node) this.toMachine([Uint8Array.of(Machine.KIND.getState)]); }
+	get playing() { return !!(this.docs.telemetry && this.docs.telemetry.playing); }
+	keepTick() { if (this.node && this.up && this.kept.on && performance.now() - this.askedAt >= (this.playing ? Machine.PLAYING_MS : Machine.IDLE_MS)) this.ask(); }
+	keepState(bytes) {
+		const o = this.kept.state, same = o && o.length === bytes.length && o.every((b, i) => b === bytes[i]);
+		this.kept.state = bytes;
+		if (!same) this.write();
+		if (this.wanted) { this.wanted(); this.wanted = null; }
+	}
+	saveProject() {
+		this.wanted = () => {
+			const d = new Date(), two = n => String(n).padStart(2, "0"), b = this.kept.state;
+			let s = "";
+			for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+			Files.save(`${this.name} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}${Files.EXT}`,
+				this.text({ format: Files.FORMAT, version: 1, machine: this.name, setup: this.kept.setup, state: btoa(s) }));
+		};
+		this.ask();
+	}
+	async openProject(f) {
+		let p = null;
+		try { p = JSON.parse(await f.text()); } catch (_) { /* not one */ }
+		if (!p || p.format !== Files.FORMAT) { this.on.say("NOT A PROJECT FILE", this); return false; }
+		if (p.machine !== this.name) { this.on.say("THAT IS A " + p.machine.toUpperCase() + " PROJECT", this); return false; }
+		if (p.setup) { this.desk._mdmm_desk_setup(this.put(this.text(p.setup))); this.kept.setup = p.setup; }
+		this.toMachine([this.packet(Machine.KIND.setState, Uint8Array.from(atob(p.state), c => c.charCodeAt(0)))]);
+		this.step();
+		return true;
+	}
+}
+
+const Files = {
+	EXT: ".mdmmweb", FORMAT: "mdmm-browser-project",
+	pick(accept, run) {
+		const i = document.createElement("input");
+		i.type = "file"; i.style.display = "none";
+		if (!/iP(hone|ad|od)/.test(navigator.userAgent)) i.accept = accept;	/* iOS greys out a kind it does not know */
+		i.onchange = () => { if (i.files[0]) run(i.files[0]); i.remove(); };
+		document.body.appendChild(i); i.click();
+	},
+	/* the phone's share sheet where there is one ("Save to Files"), else a download */
+	async save(name, bytes) {
+		const f = new File([bytes], name, { type: "application/octet-stream" });
+		try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
+		const a = document.createElement("a");
+		a.href = URL.createObjectURL(f); a.download = name;
+		document.body.appendChild(a); a.click(); a.remove();
+		setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+	}
+};

@@ -1,0 +1,77 @@
+# The editors in a browser, on our own engine (doc/modern-ux/WEB.md). A project of its own, not part of the plug-ins' build:
+#   node scripts/mdmm-web.mjs
+cmake_minimum_required(VERSION 3.22)
+project(mdmmWeb CXX)
+if(NOT EMSCRIPTEN)
+	message(FATAL_ERROR "Configure this with emcmake (scripts/mdmm-web.mjs does)")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE)
+	set(CMAKE_BUILD_TYPE Release)
+endif()
+set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG")
+set(BUILD_TESTING OFF)
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/../.. ${CMAKE_CURRENT_SOURCE_DIR}/../md)
+
+# all the virtual machines use of mdLib: the machines' CC map (no emulator here)
+add_library(mdAutomation STATIC ../md/mdLib/mdautomation.cpp)
+add_library(mdLib INTERFACE)
+target_link_libraries(mdLib INTERFACE mdAutomation)
+
+foreach(dir deskCore deskWire deskHost elektronData mdDataLink mdDesk mmDesk)
+	add_subdirectory(../md/${dir} ${dir})
+endforeach()
+# MDMM_WEB_SLOTS: a page that gets the originals' tables, samples and content as a block at its start (webOriginal.h,
+# scripts/mdmm-web-original.mjs) and has none of them compiled in. The engine is then a copy in the build tree whose table slots
+# are plain arrays to fill; the engine's own files stay as they are.
+option(MDMM_WEB_SLOTS "The originals' data comes as a block when the page starts" OFF)
+set(NATIVE ${CMAKE_CURRENT_SOURCE_DIR}/../native)
+if(MDMM_WEB_SLOTS)
+	set(COPY ${CMAKE_CURRENT_BINARY_DIR}/slots)
+	file(COPY ${NATIVE}/CMakeLists.txt ${NATIVE}/engine ${NATIVE}/libs ${NATIVE}/mdNative DESTINATION ${COPY}/elektron/native PATTERN romTables EXCLUDE)
+	set(slots "")
+	file(GLOB headers RELATIVE ${NATIVE}/engine/romTables CONFIGURE_DEPENDS ${NATIVE}/engine/romTables/*.h)
+	foreach(h ${headers})
+		file(READ ${NATIVE}/engine/romTables/${h} text)
+		string(REGEX MATCHALL "inline constexpr std::array<[^>\n]*> [A-Za-z0-9_]+[ \t]*\n#if FNA_ROM_TABLES\n" found "${text}")
+		string(REGEX MATCHALL "FNA_ROM_TABLES" uses "${text}")
+		list(LENGTH found foundCount)
+		list(LENGTH uses useCount)
+		if(NOT foundCount EQUAL useCount)
+			message(FATAL_ERROR "${h}: a table slot this file does not know how to read")
+		endif()
+		foreach(f ${found})
+			string(REGEX REPLACE "^inline constexpr std::array<[^>]*> ([A-Za-z0-9_]+).*" "SLOT(\\1)\n" f "${f}")
+			string(APPEND slots "${f}")
+		endforeach()
+		string(REPLACE "inline constexpr std::array<" "inline std::array<" text "${text}")
+		string(REPLACE "#if FNA_ROM_TABLES\n" "#if 0\n" text "${text}")
+		file(CONFIGURE OUTPUT ${COPY}/elektron/native/engine/romTables/${h} CONTENT "${text}" @ONLY)
+		string(APPEND includes "#include \"romTables/${h}\"\n")
+	endforeach()
+	file(CONFIGURE OUTPUT ${COPY}/webSlots.h CONTENT "${includes}" @ONLY)
+	file(CONFIGURE OUTPUT ${COPY}/webSlots.inc CONTENT "${slots}" @ONLY)
+	add_subdirectory(${COPY}/elektron/native native)
+	target_compile_definitions(fnaEngine PUBLIC FNA_ROM_TABLES=1)
+else()
+	add_subdirectory(${NATIVE} native)
+endif()
+
+add_library(mdmmWebParts STATIC webMachine.cpp webMachine.h webDesk.cpp webDesk.h webOriginal.cpp webOriginal.h webWire.h)
+target_link_libraries(mdmmWebParts PUBLIC mdNative fnaEngine mdDesk mmDesk deskHost elektronData deskWire mdLib)
+
+if(MDMM_WEB_SLOTS)
+	target_include_directories(mdmmWebParts PRIVATE ${COPY})
+	target_compile_definitions(mdmmWebParts PRIVATE MDMM_WEB_SLOTS=1)
+endif()
+
+# one module, two instances: the audio worklet's (the machine) and the page's (the desk)
+add_executable(mdmm webApi.cpp)
+target_link_libraries(mdmm PRIVATE mdmmWebParts)
+target_link_options(mdmm PRIVATE -O3 -sMODULARIZE=1 -sEXPORT_NAME=createMdmm -sENVIRONMENT=web,worker,node -sFILESYSTEM=0
+	-sINITIAL_MEMORY=134217728 -sSTACK_SIZE=4194304 -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=1073741824
+	-sINCOMING_MODULE_JS_API=['wasmBinary','instantiateWasm','locateFile','print','printErr']
+	-sEXPORTED_RUNTIME_METHODS=['HEAPU8','HEAPF32'] -sEXPORTED_FUNCTIONS=['_malloc','_free'])

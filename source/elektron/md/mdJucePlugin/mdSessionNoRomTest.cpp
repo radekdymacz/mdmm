@@ -915,6 +915,33 @@ int main(const int _argc, char** const _argv)
 			ap.getStateInformation(moved);
 			check(moved.getSize() == project.getSize() && moved != project, "no ROM, a parameter moved: the held project with its automation rewritten");
 			check(restores(moved, expected), "and that project restores the moved parameter");
+			// Moved and saved at once, no audio in between (a host with its transport suspended, the pluginTester's smoke): the
+			// engine has not taken them yet, the project has them all the same, and the engine takes them after the load.
+			{
+				std::vector<float> atOnce;
+				for(size_t i = 0; i < params.size(); ++i)
+				{
+					params[i]->setValue(step(params[i], static_cast<int>(params.size() - i)));
+					atOnce.push_back(params[i]->getValue());
+				}
+				juce::MemoryBlock quick;
+				ap.getStateInformation(quick);
+				for(auto* p : params)
+					p->setValue(0.0f);
+				ap.setStateInformation(quick.getData(), static_cast<int>(quick.getSize()));
+				bool same = true;
+				for(size_t i = 0; i < params.size(); ++i)
+					same &= std::abs(params[i]->getValue() - atOnce[i]) <= 0.0001f;
+				check(same, "moved and saved with no audio in between: the project restores the parameters at once");
+				taken();
+				juce::MemoryBlock later;
+				ap.getStateInformation(later);
+				const auto parsed = pluginLib::parseProject({static_cast<const uint8_t*>(later.getData()), static_cast<const uint8_t*>(later.getData()) + later.getSize()});
+				check(parsed && !pluginLib::findChunk(parsed->chunks, pluginLib::fourCC("NATP")), "and the engine has them in its kit once the audio ran");
+				check(restores(later, atOnce), "which the next project restores");
+				ap.setStateInformation(moved.getData(), static_cast<int>(moved.getSize()));
+				taken();
+			}
 			// The editor's setup ("MDSK") lives without a machine too.
 			const std::string setupText = R"({"schema":"md-desk/setup","version":1,"knobCcs":[30,31,32,33,34,35,36,37]})";
 			processor->getDeskHost()->setSetup(setupText);

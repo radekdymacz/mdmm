@@ -107,7 +107,7 @@ namespace mdJucePlugin
 					continue;
 				const std::unique_ptr<juce::InputStream> in(zip.createStreamForEntry(*e));
 				juce::MemoryBlock mb;
-				if(!in || in->readIntoMemoryBlock(mb, static_cast<ssize_t>(e->uncompressedSize)) != static_cast<size_t>(e->uncompressedSize))
+				if(!in || in->readIntoMemoryBlock(mb, static_cast<juce::pointer_sized_int>(e->uncompressedSize)) != static_cast<size_t>(e->uncompressedSize))
 					continue;
 				auto bytes = bytesOf(mb);
 				if(!md::osUpdate::isUpdate(bytes))
@@ -130,7 +130,7 @@ namespace mdJucePlugin
 				return std::nullopt;
 			const std::unique_ptr<juce::InputStream> in(zip.createStreamForEntry(*entries.front()));
 			juce::MemoryBlock mb;
-			if(!in || in->readIntoMemoryBlock(mb, static_cast<ssize_t>(entries.front()->uncompressedSize)) != static_cast<size_t>(entries.front()->uncompressedSize))
+			if(!in || in->readIntoMemoryBlock(mb, static_cast<juce::pointer_sized_int>(entries.front()->uncompressedSize)) != static_cast<size_t>(entries.front()->uncompressedSize))
 				return std::nullopt;
 			return std::string(static_cast<const char*>(mb.getData()), mb.getSize());
 		}
