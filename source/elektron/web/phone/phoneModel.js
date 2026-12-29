@@ -30,7 +30,8 @@ class Model {
 	kitOf(p) { const x = this.d.patterns[p]; return x ? x.kit : null; }
 	/* never made: no name to read, and every track as the machine leaves it */
 	kitEmpty(k) { const x = this.d.kits[k]; return !!x && !/[!-~]/.test(x.name || "") && x.tracks.every(t => this.mm ? t.machine === 1 : !t.model); }
-	get bpm() { return this.mm ? this.M.tempo || 120 : this.d.global ? this.d.global.tempo : 120; }
+	get tempo() { return (this.mm ? this.M.tempo : this.d.global && this.d.global.tempo) || 0; }	/* 0: not read yet */
+	get bpm() { return this.tempo || 120; }
 	get poly() { return !!this.M.poly; }
 	get canUndo() { return !!(this.M.history && this.M.history.undo); }
 	get canRedo() { return !!(this.M.history && this.M.history.redo); }

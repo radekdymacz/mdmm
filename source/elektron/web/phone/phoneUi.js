@@ -184,12 +184,23 @@ const Sync = {
 	bpm: 0, timer: 0, turn: 0,
 	get other() { return machines[1 - U.mach]; },
 	/* a machine's documents changed: a tempo that one of them got (a song row, undo, a project) goes to the other */
-	changed() { if (U.sync) { clearTimeout(this.timer); this.timer = setTimeout(() => this.even(), 250); } },
+	changed() { if (U.sync && !this.timer) this.again(250); },	/* not put off by the next change: at the start they come for ten seconds */
+	again(ms) { clearTimeout(this.timer); this.timer = setTimeout(() => this.even(), ms); },
+	/* a tempo counts as new only when a machine's own number moved: one that is still on its way to the shared tempo is not
+	   news. The first shared tempo is the Machinedrum's (the Monomachine starts at 120 whatever its content) */
+	seen: [0, 0], hold: 0, lead: 0,
 	even() {
-		if (!U.sync || !models.every((m, i) => m.ready && machines[i].node)) return;
-		const b = models.map(m => Math.round(m.bpm)), who = !this.bpm || b[U.mach] !== this.bpm ? U.mach : 1 - U.mach;
-		this.bpm = b[who];
-		if (b[1 - who] !== this.bpm) machines[1 - who].send({ op: "tempo", bpm: this.bpm });
+		clearTimeout(this.timer); this.timer = 0;
+		if (!U.sync) return;
+		if (!models.every((m, i) => m.ready && machines[i].node && m.tempo)) { this.again(500); return; }	/* still starting */
+		const wait = this.hold - performance.now();
+		if (wait > 0) { this.again(wait); return; }	/* a finger is on it */
+		const b = models.map(m => Math.round(m.tempo)), news = i => this.seen[i] && b[i] !== this.seen[i] && b[i] !== this.bpm;
+		if (!this.bpm) this.bpm = b[this.lead]; else for (const i of [1 - U.mach, U.mach]) if (news(i)) this.bpm = b[i];
+		this.seen = b;
+		const late = b.map((x, i) => i).filter(i => b[i] !== this.bpm);
+		for (const i of late) machines[i].send({ op: "tempo", bpm: this.bpm });
+		if (late.length) this.again(800);
 	},
 	/* op: the command for the machine on the screen; the other one plays or stops with it, from the top */
 	async run(op) {
@@ -256,7 +267,7 @@ const Sync = {
 	},
 	set(on) {
 		this.drop(); U.sync = on; Choices.save();
-		if (on) { this.bpm = 0; if (models.some(d => d.playing)) this.run({ op: "play" }); else this.other.sound().then(() => this.even()); }
+		if (on) { this.bpm = 0; this.lead = U.mach; if (models.some(d => d.playing)) this.run({ op: "play" }); else this.other.sound().then(() => this.even()); }
 		paint(); say(on ? "BOTH MACHINES IN SYNC" : "EACH MACHINE ON ITS OWN");
 	}
 };
@@ -361,7 +372,7 @@ function value(id) {
 	case "k": return { name: `STEP ${s + 1} ${d.name(t, pid)}`, title: `${d.name(t, pid)}, step ${s + 1}`, get: () => d.lockAt(t, pid, s) ?? d.val(t, pid), set: (v, g) => d.lock(t, pid, s, v, g, true), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), locked: d.lockAt(t, pid, s) != null, off: () => d.lock(t, pid, s, null) };
 	case "l": return { name: `${t + 1} ${d.machine(t)} LEVEL`, title: d.machine(t) + " level", get: () => d.level(t), set: (v, g) => d.setLevel(t, v, g), fmt: String, sel: () => { if (S().tr !== t) { S().tr = t; paint(); } } };
 	case "x": { const f = MASTER[t]; return { name: f[1].toUpperCase() + " " + f[4][pid], title: f[2] + " " + f[4][pid], get: () => d.K.masterFx[f[0]][pid], set: (v, g) => m.turn(id, { op: "masterFx", k: d.kit, fx: f[0], i: pid, v, g }), fmt: v => f[0] === "eq" && [1, 3, 5].includes(pid) ? (v > 64 ? "+" : "") + (v - 64) : String(v), signed: f[0] === "eq" && [1, 3, 5].includes(pid) }; }
-	case "t": return { name: "TEMPO", get: () => Math.round(d.bpm), set: (v, g) => { m.turn(id, { op: "tempo", bpm: v, g }); const o = machines[1 - U.mach]; if (U.sync && o.node) { Sync.bpm = v; o.turn(id, { op: "tempo", bpm: v, g }); } }, fmt: v => v + " BPM", min: 30, max: 300 };
+	case "t": return { name: "TEMPO", get: () => Math.round(d.bpm), set: (v, g) => { m.turn(id, { op: "tempo", bpm: v, g }); const o = machines[1 - U.mach]; if (U.sync && o.node) { Sync.bpm = v; Sync.hold = performance.now() + 700; Sync.changed(); o.turn(id, { op: "tempo", bpm: v, g }); } }, fmt: v => v + " BPM", min: 30, max: 300 };
 	case "n": return { name: "LENGTH", get: () => d.len, set: (v, g) => { if (!d.mm && v > d.P.totalLength) m.turn("tl", { op: "totalLength", p: d.pat, v: Math.ceil(v / 16) * 16, g }); m.turn(id, { op: "length", p: d.pat, v, g }); }, fmt: v => v + " STEPS", min: d.mm ? 2 : 1, max: 64 };
 	case "w": return { name: "SWING", get: () => 50 + (d.mm ? d.P.swingAmount || 0 : Math.round((d.P.swingAmount || 0) * 50 / 16383)), set: (v, g) => m.turn(id, { op: "swing", p: d.pat, v, g }), fmt: v => v + " %", min: 50, max: 80 };
 	}

@@ -68,6 +68,28 @@ fs.mkdirSync(SHOTS, { recursive: true });
     p.cdp = await c.newCDPSession(p);
     return p;
   };
+  /* a first visit that opens on the Monomachine: the tempo is the Machinedrum's there too */
+  {
+    const c2 = await b.newContext({
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      }),
+      q = await c2.newPage();
+    await q.goto(
+      "file://" + encodeURI(path.join(PAGES, "Phone Editor.html")) + "#mm",
+    );
+    await q.waitForTimeout(700);
+    await q.touchscreen.tap(195, 380);
+    await q.waitForTimeout(9000);
+    const t = await q.evaluate(() => [U.mach, ...models.map((m) => m.tempo)]);
+    ck(
+      "opened on the Monomachine: the content's tempo on both",
+      t[0] === 1 && t[1] === t[2] && t[1] === 125,
+      t.join(),
+    );
+    await c2.close();
+  }
   let p = await open("#md");
   const T = (type, pts) =>
     p.cdp.send("Input.dispatchTouchEvent", {
