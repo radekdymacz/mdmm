@@ -86,6 +86,8 @@ namespace md
 			bool m_containsFlash = false;
 			bool m_containsPlusDrive = false;
 			bool m_committed = false;
+			uint64_t m_startFrames = 0;		// startAhead: the machine time so far
+			uint64_t m_mainScreenAt = 0;	// and when the main screen was there (0: not yet)
 		};
 
 		Device(const synthLib::DeviceCreateParams& _params,
@@ -130,6 +132,12 @@ namespace md
 		}
 		static std::unique_ptr<PreparedState> makeDeferredStateReboot(
 			const PreparedState& _validated);
+		// A replacement started before it is committed, off the device lock: the machine that plays goes on meanwhile, and
+		// the one that takes over has its start-up behind it. Formatted: the firmware formatted an empty +Drive and waits
+		// for the power switch, so the replacement is to be prepared again with that drive (startedPlusDrive).
+		enum class StartAhead : uint8_t { Starting, Formatted, Ready, Failed };
+		static StartAhead startAhead(PreparedState& _prepared, uint32_t _frames);
+		static PlusDriveImage startedPlusDrive(const PreparedState& _prepared);
 		// Requires exclusive access to this Device. A successful exchange leaves the
 		// retired Hardware in _prepared so its destruction can happen after the
 		// caller releases any process/control lock.

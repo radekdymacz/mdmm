@@ -206,9 +206,17 @@ namespace deskHost
 				"page asked the user first); a machineMemory message follows",
 				Action::MemoryFactory),
 			row("plusDrive", {{"do", ArgType::Text, 0, 0, false, {"create", "remove"}}},
-				"the Machinedrum's +Drive, kept in the project: create an empty one or remove it with all it holds; the machine "
-				"restarts (the page asked the user first); a plusDrive message follows; the Monomachine refuses",
+				"the Machinedrum's +Drive, kept in the project: create an empty one or remove it with all it holds (the page asked "
+				"the user first); another machine starts with it unheard and takes over once the sequencer stands still; plusDrive "
+				"messages follow (busy, then the outcome); the Monomachine refuses",
 				Action::PlusDrive),
+			row("plusDriveSlot", {{"do", ArgType::Text, 0, 0, false, {"load", "save", "rename", "lock", "unlock", "copy", "clear"}},
+				{"list", ArgType::Text, 0, 0, false, {"snapshots", "banks"}}, {"slot", ArgType::Integer, 0, 127},
+				{"to", ArgType::Integer, 0, 127, true}, {"name", ArgType::Text, 0, 0, true}},
+				"one slot of the +Drive: load it (as plusDrive: busy, then the outcome), or change the drive at once: save the "
+				"machine's memory in a snapshot (name for an empty one), rename (one to eight characters), lock, unlock, copy to slot "
+				"to, clear; the page asked first when something is replaced; a plusDrive message follows; the Monomachine refuses",
+				Action::PlusDriveSlot),
 			row("panelScreen", {{"on", ArgType::Bool}},
 				"the machine's own LCD while it runs: lcd messages follow until off (the +Drive panel); off after a panelKey enter, the "
 				"documents are read again, since the machine's memory may be another one; the Monomachine refuses",
@@ -218,8 +226,8 @@ namespace deskHost
 				"held for two seconds; the Monomachine refuses",
 				Action::PanelKey),
 			row("plusDriveFile", {{"save", ArgType::Bool}},
-				"the +Drive as a file: save it (the native save dialog) or load one in its place (the native file chooser; the "
-				"machine restarts); a plusDrive message with the outcome in text follows; the Monomachine refuses",
+				"the +Drive as a file: save it (the native save dialog) or load one in its place (the native file chooser; as "
+				"plusDrive create); a plusDrive message with the outcome in text follows; the Monomachine refuses",
 				Action::PlusDriveFile, Actor::Window),
 		});
 		return table;

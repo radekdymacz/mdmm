@@ -212,6 +212,12 @@ add_test(NAME mdPlusDriveTest COMMAND mdPlusDriveTest)
 set_tests_properties(mdPlusDriveTest PROPERTIES LABELS "UnitTest")
 set_property(TARGET mdPlusDriveTest PROPERTY FOLDER "Elektron")
 
+add_executable(mdPlusDriveSlotsTest mdPlusDriveSlotsTest.cpp)
+target_link_libraries(mdPlusDriveSlotsTest PRIVATE mdLib)
+add_test(NAME mdPlusDriveSlotsTest COMMAND mdPlusDriveSlotsTest)
+set_tests_properties(mdPlusDriveSlotsTest PROPERTIES LABELS "UnitTest")
+set_property(TARGET mdPlusDriveSlotsTest PROPERTY FOLDER "Elektron")
+
 # Firmware-backed +Drive smoke test: the OS formats a blank drive, project
 # state carries it into fresh Devices (direct and deferred restore), and the
 # restored firmware reads it back without reformatting.

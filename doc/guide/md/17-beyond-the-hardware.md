@@ -365,14 +365,20 @@ The pads go by the place of the keys, so they lie the same on every keyboard lay
 The Machinedrum MKII can have a +Drive: storage for snapshots of the whole machine and for banks of samples. The editor emulates one for each project.
 
 1. Open the engine menu and choose **+DRIVE…**. The **+Drive** panel opens.
-2. Click **Create +Drive**. The machine restarts, formats the empty drive and restarts once more. This takes less than a minute.
-3. Click **Snapshots** or **Sample banks**. The machine's own screen appears in the panel.
-4. Use the arrow keys, **ENTER/YES** and **EXIT/NO** below the screen to choose, load and save, as on the machine.
-5. Press [ESC] to close the panel. After a load, the editor reads the machine's kits, patterns and songs again.
+2. Click **Create +Drive**. The drive is made and formatted while the machine plays on. If a pattern plays, the drive is there when you press [STOP].
+
+The panel lists 128 **Snapshots** and 128 **Sample banks**. The slot marked IN USE is the one the machine works on.
+
+- **Select** a slot with a click or the arrow keys.
+- **Rename** it: click the name of the selected slot and type, up to eight characters. [ENTER] or a click elsewhere keeps the name, [ESC] does not.
+- **Load** (or [ENTER]) puts the snapshot in the machine: every kit, pattern and song and the settings. It asks first, and can save the snapshot in use before. A sample bank loads without a question.
+- **Save here** puts what the machine holds now in the selected snapshot.
+- **Copy** and **Paste** copy a slot. **Lock** protects it: a locked slot cannot be saved to, renamed or cleared. **Clear** (or [DELETE]) empties it.
+- **Machine's screen** shows the machine's own +Drive screens and the keys for them, instead of the lists.
 
 The drive is part of the project: it is saved and loaded with it, and another project does not see it. A project with a +Drive takes more space, as much as the panel says is used.
 
-- **Save…** writes the drive to an .mdpd file. **Load…** puts the drive of such a file in the project, in place of the one there. The machine restarts.
+- **Save to file…** writes the drive to an .mdpd file. **Load from file…** puts the drive of such a file in the project, in place of the one there.
 - **Remove…** deletes the drive and all it holds from the project. It asks first. You cannot undo it.
 
 NOTE: The +Drive needs Machinedrum OS 1.63. When you open a project with a +Drive on OS X.14, the drive stays in the project, but the machine does not see it. You can still save it to a file or remove it.

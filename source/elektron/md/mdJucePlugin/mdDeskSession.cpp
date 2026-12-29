@@ -163,16 +163,48 @@ namespace mdJucePlugin
 		_processor.machineMemorySampleStored();
 	}
 
+	namespace
+	{
+		// The used slots: [{slot, name, locked, bank (a snapshot's)}]
+		elektronData::json::Value plusDriveSlotsOf(const std::vector<md::PlusDriveSlot>& _slots, const bool _snapshots)
+		{
+			auto list = elektronData::json::Value::array();
+			for(size_t i = 0; i < _slots.size(); ++i)
+			{
+				const auto& s = _slots[i];
+				if(!s.used)
+					continue;
+				auto o = elektronData::json::Value::object();
+				o.set("slot", static_cast<int>(i));
+				o.set("name", s.name);
+				o.set("locked", s.locked);
+				if(_snapshots)
+					o.set("bank", static_cast<int>(s.bank));
+				list.push(std::move(o));
+			}
+			return list;
+		}
+	}
+
 	elektronData::json::Value plusDriveOf(AudioPluginAudioProcessor& _processor, const bool _ok, const std::string& _text)
 	{
-		const auto f = _processor.machineFacts();
+		const auto v = _processor.plusDriveView();
 		auto m = elektronData::json::Value::object();
 		m.set("type", "plusDrive");
 		m.set("offered", _processor.isPlusDriveOffered());
-		m.set("present", f.plusDrive);
-		m.set("bytes", static_cast<double>(f.plusDriveSectors) * 512.0);
+		m.set("present", v.present);
+		m.set("bytes", static_cast<double>(v.bytes));
 		m.set("ok", _ok);
 		m.set("text", _text);
+		m.set("busy", v.busy);
+		m.set("stopFirst", v.waitingForStop);
+		if(v.formatted)
+		{
+			m.set("snapshots", plusDriveSlotsOf(v.snapshots, true));
+			m.set("banks", plusDriveSlotsOf(v.banks, false));
+			m.set("snapshot", v.snapshot < v.snapshots.size() ? static_cast<int>(v.snapshot) : -1);
+			m.set("bank", v.bank < v.banks.size() ? static_cast<int>(v.bank) : -1);
+		}
 		return m;
 	}
 
@@ -180,6 +212,29 @@ namespace mdJucePlugin
 	{
 		std::string note;
 		const bool ok = _message.find("do")->asString() == "create" ? m_processor.createPlusDrive(note) : m_processor.removePlusDrive(note);
+		reply(_message, ok, note);
+		toPage(plusDriveOf(m_processor, ok, {}));
+	}
+
+	void DeskSession::plusDriveSlot(const Value& _message) const
+	{
+		using Do = PlusDriveEdit::Do;
+		const auto what = _message.find("do")->asString();
+		const auto number = [&](const char* const _key)
+		{
+			const auto* const v = _message.find(_key);
+			return v ? static_cast<uint32_t>(v->asNumber()) : 0u;
+		};
+		PlusDriveEdit edit;
+		edit.list = _message.find("list")->asString() == "snapshots" ? md::PlusDriveList::Snapshots : md::PlusDriveList::SampleBanks;
+		edit.slot = number("slot");
+		edit.to = number("to");
+		if(const auto* const name = _message.find("name"))
+			edit.name = name->asString();
+		edit.what = what == "save" ? Do::Save : what == "rename" ? Do::Rename : what == "lock" ? Do::Lock
+			: what == "unlock" ? Do::Unlock : what == "copy" ? Do::Copy : Do::Clear;
+		std::string note;
+		const bool ok = what == "load" ? m_processor.loadPlusDriveSlot(edit.list, edit.slot, note) : m_processor.editPlusDrive(edit, note);
 		reply(_message, ok, note);
 		toPage(plusDriveOf(m_processor, ok, {}));
 	}

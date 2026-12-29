@@ -1503,19 +1503,40 @@ const MdJourneys = (() => {
 		async tidy(u, c) { if (c.send) Bridge.send = c.send; if (KB.pads) setPadKeys(false); if (!$1("#keyspop").hidden) u.key("Escape"); }
 	};
 
-	/* the +Drive panel: made, its screens and keys, removed (asked first). What the firmware does with the drive is mdPlusDriveFirmwareTest's */
+	/* the +Drive panel: made, its slots selected, named in place, saved, copied, locked, cleared and loaded, the machine's own
+	   screen, removed (asked first). What the firmware does with the drive is mdPlusDriveFirmwareTest's */
+	const driveKey = i => `[data-driveslot="${i}"]`, driveName = i => $1(`${driveKey(i)} .lsn`)?.textContent;
+	const drivePress = async (u, text) => { await until(() => !$1("#dlg").hidden, 2000); u.click([...document.querySelectorAll("#dlg [data-dlg]")].find(b => b.textContent === text)); };
 	const drivePanel = {
 		name: "md-engine-plus-drive", proves: [],
 		steps: [
-			{ say: "choose +DRIVE… in the engine menu: the panel says the project has none, its machine keys are off", act: u => u.pick("engsel", "plusDrive"),
-				screen: () => ok(driveOpen() && /has no \+Drive/.test($1("#drivepop .note").textContent) && $1('[data-drivekey="snapshots"]').disabled && !$1('[data-drive="remove"]'), $1("#drivepop")?.textContent) },
-			{ say: "click Create +Drive: the project has one, and the keys work", act: u => u.click('[data-drive="create"]'),
-				screen: () => ok(Drive.present && /used/.test($1("#drivepop .note").textContent) && !$1('[data-drivekey="snapshots"]').disabled && !!$1('[data-drive="save"]'), $1("#drivepop .note")?.textContent), within: 60000 },
-			{ say: "click Snapshots: the machine's own screen changes in the panel", act: async (u, c) => { c.bits = String(Drive.bits); u.click('[data-drivekey="snapshots"]'); },
+			{ say: "choose +DRIVE… in the engine menu: the panel says the project has none", act: u => u.pick("engsel", "plusDrive"),
+				screen: () => ok(driveOpen() && /has no \+Drive/.test($1("#drivepop .note").textContent) && !$1("[data-driveslot]") && !$1('[data-drive="remove"]'), $1("#drivepop")?.textContent) },
+			{ say: "click Create +Drive: 128 snapshots, the first is the machine's", act: u => u.click('[data-drive="create"]'),
+				screen: () => ok(Drive.present && document.querySelectorAll("[data-driveslot]").length === 128 && $1(".drivegrid .cur")?.dataset.driveslot === "0" && !!$1('[data-drive="save"]'), $1("#drivepop .note")?.textContent), within: 60000 },
+			{ say: "click its name: it is edited in its place", act: async (u, c) => { c.name0 = driveName(0); u.click(`${driveKey(0)} [data-drivename]`); await sleep(50); if (!$1("#drivein")) u.click(`${driveKey(0)} [data-drivename]`); },
+				screen: c => ok($1("#drivein")?.value === c.name0 && document.activeElement === $1("#drivein"), "no field") },
+			{ say: "type LIVE SET, press Enter: the drive has the name", act: u => { const i = $1("#drivein"); i.value = "live set"; i.dispatchEvent(new Event("input", { bubbles: true })); u.key("Enter"); },
+				screen: () => ok(!$1("#drivein") && driveName(0) === "LIVE SET" && Drive.snapshots[0].name === "LIVE SET", driveName(0)), within: 4000 },
+			{ say: "click the name, type, press Escape: the name stays, the panel too", act: async u => { u.click(`${driveKey(0)} [data-drivename]`); await sleep(50); const i = $1("#drivein"); i.value = "WRONG"; i.dispatchEvent(new Event("input", { bubbles: true })); u.key("Escape"); },
+				screen: () => ok(driveOpen() && !$1("#drivein") && driveName(0) === "LIVE SET", driveName(0)) },
+			{ say: "select slot 3, click Save here: a new snapshot, its name ready to be typed over", act: async u => { u.click(driveKey(2)); await sleep(50); u.click('[data-driveact="save"]'); },
+				screen: () => ok($1("#drivein")?.value === "SNAP003" && Drive.snapshot === 2, "current " + Drive.snapshot), within: 4000 },
+			{ say: "type ENCORE and click slot 5: a click elsewhere keeps the name", act: async u => { const i = $1("#drivein"); i.value = "ENCORE"; i.dispatchEvent(new Event("input", { bubbles: true })); u.click(driveKey(4)); },
+				screen: () => ok(!$1("#drivein") && driveName(2) === "ENCORE" && $1(driveKey(4)).getAttribute("aria-selected") === "true", driveName(2)), within: 4000 },
+			{ say: "copy slot 1, paste into slot 5, lock it: it says so and cannot be cleared", act: async u => { u.click(driveKey(0)); await sleep(50); u.click('[data-driveact="copy"]'); await sleep(50); u.click(driveKey(4)); await sleep(50); u.click('[data-driveact="paste"]'); await until(() => Drive.snapshots.some(s => s.slot === 4), 3000); u.click('[data-driveact="lock"]'); },
+				screen: () => ok(driveName(4) === "LIVE SET" && !!$1(`${driveKey(4)} .drivemark`) && $1('[data-driveact="clear"]').disabled, $1(driveKey(4)).textContent), within: 4000 },
+			{ say: "unlock and clear it (asked first): the slot is empty", act: async u => { u.click('[data-driveact="lock"]'); await until(() => !$1('[data-driveact="clear"]').disabled, 3000); u.click('[data-driveact="clear"]'); await drivePress(u, "Clear"); },
+				screen: () => ok(driveName(4) === "EMPTY", driveName(4)), within: 4000 },
+			{ say: "load slot 1 with Enter (asked first): the machine works on it", act: async u => { u.click(driveKey(0)); await sleep(50); u.key("Enter"); await drivePress(u, "Load"); },
+				screen: () => ok(Drive.snapshot === 0 && $1(".drivegrid .cur")?.dataset.driveslot === "0", "current " + Drive.snapshot), within: 60000 },
+			{ say: "the sample banks: the machine's is marked, there is no Save here", act: u => u.click('[data-drivelist="banks"]'),
+				screen: () => ok(driveName(0) === "FACTORY" && $1(".drivegrid .cur")?.dataset.driveslot === "0" && !$1('[data-driveact="save"]'), driveName(0)) },
+			{ say: "Machine's screen, then Snapshots: the machine's own screen changes in the panel", act: async (u, c) => { u.click('[data-drive="screen"]'); await until(() => !!Drive.bits, 3000); c.bits = String(Drive.bits); u.click('[data-drivekey="snapshots"]'); },
 				screen: c => ok(!!Drive.bits && String(Drive.bits) !== c.bits, "the screen is as it was"), within: 8000 },
-			{ say: "click Remove…, then Cancel: the drive stays", act: async u => { u.click('[data-drive="remove"]'); await until(() => !$1("#dlg").hidden, 2000); u.click([...document.querySelectorAll("#dlg [data-dlg]")].find(b => b.textContent === "Cancel")); },
+			{ say: "click Remove…, then Cancel: the drive stays", act: async u => { u.click('[data-drive="remove"]'); await drivePress(u, "Cancel"); },
 				screen: () => ok($1("#dlg").hidden && Drive.present && driveOpen(), "present " + Drive.present) },
-			{ say: "Remove…, then Remove: the project has no +Drive", act: async u => { u.click('[data-drive="remove"]'); await until(() => !$1("#dlg").hidden, 2000); u.click([...document.querySelectorAll("#dlg [data-dlg]")].find(b => b.textContent === "Remove")); },
+			{ say: "Remove…, then Remove: the project has no +Drive", act: async u => { u.click('[data-drive="remove"]'); await drivePress(u, "Remove"); },
 				screen: () => ok(!Drive.present && !!$1('[data-drive="create"]'), "present " + Drive.present), within: 60000 },
 			{ say: "press Escape: the panel closes", act: u => u.key("Escape"), screen: () => ok(!driveOpen(), "still open") }
 		],

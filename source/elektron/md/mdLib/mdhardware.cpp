@@ -974,6 +974,15 @@ namespace md
 	}
 
 	// OS 1.63's only: another firmware keeps the drive in the project, untouched (X.14 was never run with one).
+	bool Hardware::exchangePlusDriveImage(PlusDriveImage& _image)
+	{
+		auto& drive = m_uc.getSim().getPlusDrive();
+		if(!m_plusDrivePresent || drive.transferring())
+			return false;
+		drive.exchangeImage(_image);
+		return true;
+	}
+
 	void Hardware::updatePlusDriveConnection()
 	{
 		m_uc.getSim().setPlusDriveEnabled(m_plusDrivePresent

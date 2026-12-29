@@ -13,6 +13,7 @@
 #include "mdMachineMemory.h"
 #include "mdMachineMemoryService.h"
 #include "mdMachineFacts.h"
+#include "mdPlusDriveJob.h"
 
 #include <functional>
 #include <map>
@@ -73,13 +74,18 @@ namespace mdJucePlugin
 		static bool hasEmbeddedProductResource(std::string_view _filename);
 		juce::File getStorageRecoveryImage() const;
 		bool loadStorageImage(const juce::File& _source, juce::String& _result);
-		// The Machinedrum's +Drive (mdPlusDriveService.cpp): part of the project. Each change restarts the machine; false
-		// with the reason in _note, and nothing changed. Message thread.
+		// The Machinedrum's +Drive (mdPlusDriveService.cpp): part of the project. create, remove, import and load start a
+		// PlusDriveJob: true while it works, takePlusDriveOutcome says how it went. editPlusDrive is done when it returns.
+		// False with the reason in _note, and nothing changed. Message thread.
 		bool isPlusDriveOffered() const;
 		bool createPlusDrive(std::string& _note);
 		bool removePlusDrive(std::string& _note);
 		bool importPlusDrive(const juce::File& _source, std::string& _note);
 		bool exportPlusDrive(const juce::File& _target, std::string& _note);
+		bool loadPlusDriveSlot(md::PlusDriveList _list, uint32_t _slot, std::string& _note);
+		bool editPlusDrive(const PlusDriveEdit& _edit, std::string& _note);
+		PlusDriveView plusDriveView();
+		std::optional<PlusDriveOutcome> takePlusDriveOutcome();
 		bool serviceFactoryInitialization();
 		bool serviceProjectStateRestore();
 		std::string getProjectStateRestoreError();
@@ -263,8 +269,8 @@ namespace mdJucePlugin
 			std::optional<std::string> _deviceHomePath = std::nullopt,
 			std::optional<std::string> _memoryFolder = std::nullopt, bool _standaloneState = false);
 		bool serviceDeferredStateRestore();
-		enum class PlusDriveChange : uint8_t { Keep, Install, Remove };
-		bool rebootWithPlusDrive(PlusDriveChange _change, const std::vector<uint8_t>& _image, std::string& _note);
+		bool startPlusDriveJob(PlusDriveChange _change, std::string& _note);
+		bool servicePlusDriveJob();		// true: one works
 		bool servicePlusDriveFormat();
 		bool serviceStateRestoreFailure();
 		void recordStandaloneStartupDiagnostics();
@@ -281,6 +287,9 @@ namespace mdJucePlugin
 		const std::vector<uint8_t> m_initialPatchRam;
 		const std::optional<std::string> m_deviceHomePath;
 		std::mutex m_storageLoadMutex;
+		std::unique_ptr<PlusDriveJob> m_plusDriveJob;
+		std::optional<PlusDriveOutcome> m_plusDriveOutcome;
+		PlusDriveView m_plusDriveView;	// the directory as last read
 		uint64_t m_reportedRestoreFailureGeneration = 0;
 		juce::File m_startupDiagnosticsFile;
 		double m_startupDiagnosticsStartMilliseconds = 0.0;

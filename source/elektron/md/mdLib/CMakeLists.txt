@@ -28,6 +28,7 @@ set(SOURCES
 	mdosupdate.cpp mdosupdate.h
 	mdpanel.cpp mdpanel.h
 	mdplusdrive.cpp mdplusdrive.h
+	mdplusdriveslots.cpp mdplusdriveslots.h
 	mdrambridge.cpp mdrambridge.h
 	mdrampacking.h
 	mdsim.cpp mdsim.h

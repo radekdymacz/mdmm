@@ -383,6 +383,8 @@ namespace md
 			m_bootAnimationOf = &hardware;
 			t.hasTonalMask.store(hardware.firmware() == Firmware::MdX14, std::memory_order_relaxed);
 			m_bootAnimation.reset();
+			if(hardware.startedAhead())
+				m_bootAnimation.over();
 			m_sequencer = {};
 		}
 		const bool ready = hardware.isFirmwareMidiReady();

@@ -18,7 +18,7 @@ set(SOURCES
 	mdController.cpp mdController.h
 	mdPluginEditorState.cpp mdPluginEditorState.h
 	mdPluginProcessor.cpp mdPluginProcessor.h
-	mdLiveState.h mdPlusDriveService.cpp
+	mdLiveState.h mdPlusDriveService.cpp mdPlusDriveJob.cpp mdPlusDriveJob.h
 	mdStorageImage.cpp mdStorageImage.h
 	mdPluginEntry.cpp
 

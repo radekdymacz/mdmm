@@ -2554,9 +2554,25 @@ body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.l
 .smpbar .smpclip{margin-left:auto;font:11px var(--mono);color:var(--print3)}
 .smpman .smpbar{padding:0 12px 10px}
 
-/* the +Drive panel (mdDeskDrive.js): the machine's own screen, the keys under it */
-.globpop.drivepop{width:min(660px,calc(100vw - 32px))}
+/* the +Drive panel (mdDeskDrive.js): both lists as the song slots look (a row per slot, the name edited in it), the keys above
+   them, or the machine's own screen */
+.globpop.drivepop{width:min(860px,calc(100vw - 32px))}
+.drivepop .btnrow{flex-wrap:wrap;align-items:center}
+.drivebusy{margin-left:auto}
+.drivebar{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap}
+.driveacts{display:flex;gap:12px}
+.driveacts .sgrp{display:flex;gap:3px}
+.driveacts button{height:28px;padding:0 10px;font:600 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.driveacts .danger:not(:disabled):hover{background:var(--rec);color:#fff}
+.drivegrid{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:34px;max-height:max(154px,min(382px,calc(100vh - 330px)));overflow:auto;align-content:start;padding:3px}
+.drivegrid .ls{grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:4px 9px;text-transform:none}
+.drivegrid .lsn{height:20px;line-height:20px;font-size:13px}
+.drivegrid .lsn [data-drivename]{cursor:text}
+.drivegrid .ls[aria-selected=true] [data-drivename]:hover{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.drivegrid .lsin{box-sizing:border-box;height:20px;font:500 13px var(--mono)}
+.drivegrid .ls.empty{background:transparent;box-shadow:none;border:1px dashed var(--rule);color:var(--print3)}
+.drivegrid .ls.empty .lsh b{font-weight:400}
+.drivemark{font:600 9px var(--sans);font-style:normal;letter-spacing:.12em;opacity:.75}
 .drivelcd{justify-self:center}
 .drivelcd canvas{width:384px}
-.drivepop .btnrow{flex-wrap:wrap}
 .drivepop button:disabled{opacity:.4;cursor:not-allowed}

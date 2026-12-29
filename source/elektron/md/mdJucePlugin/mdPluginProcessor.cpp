@@ -691,6 +691,7 @@ namespace mdJucePlugin
 	AudioPluginAudioProcessor::~AudioPluginAudioProcessor()
 	{
 		stopTimer();
+		m_plusDriveJob.reset();
 		// MIDI Learn: the audio thread reads no table (and so no parameter) from here on; the controller goes with the base
 		// class, after this body and the members
 		m_learnRouter.publishEmptyAndSettle();

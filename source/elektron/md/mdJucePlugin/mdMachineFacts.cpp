@@ -4,6 +4,8 @@
 #include "mdNativeDevice.h"
 
 #include "mdLib/mddeskdevice.h"
+#include "mdLib/mdmemorymap.h"
+#include "mdLib/mdplusdriveslots.h"
 
 #include <algorithm>
 
@@ -54,6 +56,16 @@ namespace mdJucePlugin
 		f.plusDrive = hw.hasPlusDrive();
 		f.plusDriveRebootPending = hw.isPlusDriveFormatRebootPending();
 		f.plusDriveSectors = hw.plusDriveSectors();
+		if(f.plusDrive)
+		{
+			f.plusDriveGeneration = hw.plusDriveGeneration();
+			if(hw.isPlusDriveConnected())
+			{
+				constexpr auto own = md::memorymap::g_patchOsAlias.begin + static_cast<uint32_t>(md::plusDriveSlots::g_entryOffset);
+				f.plusDriveBank = hw.getUC().read8(own + md::plusDriveSlots::g_bankByte);
+				f.plusDriveSnapshot = hw.getUC().read8(own + md::plusDriveSlots::g_slotByte);
+			}
+		}
 		f.firmwareMidiReady = hw.isFirmwareMidiReady();
 		f.stalled = hw.schedulerStalled();
 		f.cycles = hw.hostCurrentCycle();

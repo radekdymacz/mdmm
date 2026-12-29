@@ -2189,8 +2189,8 @@
         },
         {
           "type": "object",
-          "description": "The Machinedrum's +Drive (the +DRIVE panel), on the page's ready and whenever it changes. offered: a Machinedrum runs in the emulator, so a drive can be used; present: the project has one; bytes: how much it stores; ok and text: how a +Drive file was read or written (plusDriveFile), text empty in every other message.",
-          "required": ["type", "offered", "present", "bytes", "ok", "text"],
+          "description": "The Machinedrum's +Drive (the +DRIVE panel), on the page's ready and whenever it changes. offered: a Machinedrum runs in the emulator, so a drive can be used; present: the project has one; bytes: how much it stores; ok and text: how a change went, text empty in every other message; busy: a change is being made (another machine starts with it unheard); stopFirst: it is ready and waits until the sequencer stands still; snapshots and banks: the used slots, absent until the drive is formatted (a snapshot's bank: its sample bank); snapshot and bank: the slots the machine works on, -1 none.",
+          "required": ["type", "offered", "present", "bytes", "ok", "text", "busy", "stopFirst"],
           "properties": {
             "type": {
               "const": "plusDrive"
@@ -2210,6 +2210,69 @@
             },
             "text": {
               "type": "string"
+            },
+            "busy": {
+              "type": "boolean"
+            },
+            "stopFirst": {
+              "type": "boolean"
+            },
+            "snapshots": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["slot", "name", "locked", "bank"],
+                "properties": {
+                  "slot": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "locked": {
+                    "type": "boolean"
+                  },
+                  "bank": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  }
+                },
+                "additionalProperties": true
+              }
+            },
+            "banks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["slot", "name", "locked"],
+                "properties": {
+                  "slot": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 127
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "locked": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": true
+              }
+            },
+            "snapshot": {
+              "type": "integer",
+              "minimum": -1,
+              "maximum": 127
+            },
+            "bank": {
+              "type": "integer",
+              "minimum": -1,
+              "maximum": 127
             }
           }
         },
@@ -8239,7 +8302,7 @@
         },
         {
           "type": "object",
-          "description": "host: the Machinedrum's +Drive, kept in the project: create an empty one or remove it with all it holds; the machine restarts (the page asked the user first); a plusDrive message follows; the Monomachine refuses",
+          "description": "host: the Machinedrum's +Drive, kept in the project: create an empty one or remove it with all it holds (the page asked the user first); another machine starts with it unheard and takes over once the sequencer stands still; plusDrive messages follow (busy, then the outcome); the Monomachine refuses",
           "required": ["op", "do"],
           "properties": {
             "op": {
@@ -8258,6 +8321,48 @@
             "do": {
               "type": "string",
               "enum": ["create", "remove"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: one slot of the +Drive: load it (as plusDrive: busy, then the outcome), or change the drive at once: save the machine's memory in a snapshot (name for an empty one), rename (one to eight characters), lock, unlock, copy to slot to, clear; the page asked first when something is replaced; a plusDrive message follows; the Monomachine refuses",
+          "required": ["op", "do", "list", "slot"],
+          "properties": {
+            "op": {
+              "const": "plusDriveSlot"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "do": {
+              "type": "string",
+              "enum": ["load", "save", "rename", "lock", "unlock", "copy", "clear"]
+            },
+            "list": {
+              "type": "string",
+              "enum": ["snapshots", "banks"]
+            },
+            "slot": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 127
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 127
+            },
+            "name": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -8313,7 +8418,7 @@
         },
         {
           "type": "object",
-          "description": "host: the +Drive as a file: save it (the native save dialog) or load one in its place (the native file chooser; the machine restarts); a plusDrive message with the outcome in text follows; the Monomachine refuses",
+          "description": "host: the +Drive as a file: save it (the native save dialog) or load one in its place (the native file chooser; as plusDrive create); a plusDrive message with the outcome in text follows; the Monomachine refuses",
           "required": ["op", "save"],
           "properties": {
             "op": {

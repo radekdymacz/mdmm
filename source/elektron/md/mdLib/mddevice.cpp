@@ -1,6 +1,7 @@
 #include "mddevice.h"
 
 #include "mdfirmware.h"
+#include "mdsequencerstate.h"
 #include "mdstate.h"
 #include "mdstatecapture.h"
 #include "mdromloader.h"
@@ -480,6 +481,39 @@ namespace md
 		return std::unique_ptr<PreparedState>(
 			new PreparedState(std::move(_context), std::move(replacement),
 				containsFlash, false));
+	}
+
+	Device::StartAhead Device::startAhead(PreparedState& _prepared, const uint32_t _frames)
+	{
+		constexpr uint32_t slice = 128;
+		// The longest start seen takes 14 s; the format of an empty +Drive comes on top
+		constexpr uint64_t limit = uint64_t{g_samplerate} * 90;
+		constexpr uint64_t settle = g_samplerate / 2;	// the main screen is drawn, the panel's keys are taken
+		if(_prepared.m_committed || !_prepared.m_hardware || !_prepared.m_hardware->isValid()
+			|| !isLikeMdOs163(_prepared.m_hardware->firmware()))
+			return StartAhead::Failed;
+		auto& hw = *_prepared.m_hardware;
+		for(uint32_t done = 0; done < _frames; done += slice)
+		{
+			hw.advance(slice);
+			_prepared.m_startFrames += slice;
+			if(hw.isPlusDriveFormatRebootPending())
+				return StartAhead::Formatted;
+			if(!_prepared.m_mainScreenAt && hw.isFirmwareMidiReady()
+				&& BootAnimation::isMainScreen(hw.getUC().read8(BootAnimation::g_mainScreenAddress)))
+				_prepared.m_mainScreenAt = _prepared.m_startFrames;
+			if(_prepared.m_mainScreenAt && _prepared.m_startFrames - _prepared.m_mainScreenAt >= settle)
+			{
+				hw.setStartedAhead();
+				return StartAhead::Ready;
+			}
+		}
+		return hw.schedulerStalled() || _prepared.m_startFrames >= limit ? StartAhead::Failed : StartAhead::Starting;
+	}
+
+	PlusDriveImage Device::startedPlusDrive(const PreparedState& _prepared)
+	{
+		return _prepared.m_hardware ? _prepared.m_hardware->plusDriveImage() : PlusDriveImage{};
 	}
 
 	bool Device::commitPreparedState(PreparedState& _prepared)

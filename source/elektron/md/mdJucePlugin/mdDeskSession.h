@@ -98,8 +98,9 @@ namespace mdJucePlugin
 	// FACTORY MEMORY (doc/modern-ux/DESIGN-machine-memory.md)
 	elektronData::json::Value machineMemoryOf(AudioPluginAudioProcessor& _processor);
 	void machineMemorySampleStoredOf(AudioPluginAudioProcessor& _processor);
-	// The Machinedrum's +Drive: {"type":"plusDrive", offered, present, bytes, ok, text}; text: the outcome of the change just
-	// made (empty in the message that only says how the drive is).
+	// The Machinedrum's +Drive: {"type":"plusDrive", offered, present, bytes, ok, text, busy, stopFirst, snapshots, banks,
+	// snapshot, bank}; text: the outcome of the change just made (empty in the message that only says how the drive is);
+	// snapshots and banks: the used slots, once the drive is formatted; snapshot, bank: what the machine works on.
 	elektronData::json::Value plusDriveOf(AudioPluginAudioProcessor& _processor, bool _ok, const std::string& _text);
 	// I-021: the page's volume (outputGain {db}): the processor's output gain (mdOutputLevel.h's range)
 	void setOutputGainDb(AudioPluginAudioProcessor& _processor, double _db);
@@ -217,6 +218,7 @@ namespace mdJucePlugin
 		// deleted; USE ROM makes the named image the one this instance runs (saved with the project) and restarts it.
 		void removeRom(const Value& _message);
 		void plusDrive(const Value& _message) const;	// create or remove it
+		void plusDriveSlot(const Value& _message) const;	// one snapshot or sample bank of it
 		void useRom(const Value& _message);
 		bool restartOnChosenRom(bool _keepProject, std::string& _note);
 		// The built-in engines: our own (NativeDevice) or the ROM's machine, each with its own content. The one that stops
@@ -488,6 +490,7 @@ namespace mdJucePlugin
 				break;
 			}
 			case Action::PlusDrive: plusDrive(_message); break;
+			case Action::PlusDriveSlot: plusDriveSlot(_message); break;
 			case Action::PanelScreen: panelScreen(_message); break;
 			case Action::PanelKey:
 			{
@@ -584,6 +587,13 @@ namespace mdJucePlugin
 				toPage(machineMemoryOf(processor()));
 			}
 			// the +Drive (connected, how much it holds) when it changed; the first message says it is offered at all
+			if(const auto outcome = processor().takePlusDriveOutcome())
+			{
+				if(m_desk->pageSeen())
+					toPage(plusDriveOf(processor(), outcome->ok, outcome->text));
+				if(outcome->memoryReplaced)
+					m_desk->startOver();
+			}
 			if(m_desk->pageSeen() && due(g_plusDriveMs))
 				if(auto drive = plusDriveOf(processor(), true, {}); drive != m_plusDriveSeen)
 				{

@@ -61,6 +61,7 @@ namespace deskHost
 		Waves,				// 0.9 wave 2: the Monomachine's DigiPRO manager (the session's SysEx work, mdSyxWaves.h)
 		ChooseWave,			// 0.9 wave 2: the native file chooser for a DigiPRO waveform (.syx, WAV, AIFF) into a position
 		PlusDrive,			// the Machinedrum's +Drive: create, remove (the page asked the user first)
+		PlusDriveSlot,		// one snapshot or sample bank of it: load, save, rename, lock, copy, clear
 		PanelScreen,		// the machine's own LCD while it runs (the +Drive panel is open), or no longer
 		PanelKey,			// a key of the machine's panel (the +Drive panel's)
 		PlusDriveFile		// the native file dialog to load or save the +Drive as a file

@@ -74,6 +74,15 @@ namespace md
 		size_t storedSectorCount() const { return m_image.sectorCount(); }
 		std::vector<uint8_t> copyStorage() const { return m_image.serialize(); }
 		PlusDriveImage image() const { return m_image; }
+		const PlusDriveImage& storage() const { return m_image; }
+		// The firmware reads or writes a block now: the storage may not be changed underneath it
+		bool transferring() const { return m_reading || m_writeState != WriteState::Idle; }
+		// Another image in the running machine (an edit of the editor's): O(1), _image leaves with the old one
+		void exchangeImage(PlusDriveImage& _image)
+		{
+			m_image.swap(_image);
+			storageChanged(true);
+		}
 		static bool validateStorage(const uint8_t* _data, size_t _size);
 		static bool validateStorage(const std::vector<uint8_t>& _data)
 		{

@@ -21,6 +21,8 @@
 #include "deskHost/deskHost.h"
 #include "mdJucePlugin/mdSyxWork.h"
 
+#include "mdLib/mdplusdriveslots.h"
+
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdGlobal.h"
@@ -1266,12 +1268,51 @@ namespace
 		toPage(m);
 	}
 
-	// The Machinedrum's +Drive as the plug-in publishes it (plusDrive): none at first; a new one is formatted at once
+	// The Machinedrum's +Drive as the plug-in publishes it (plusDrive): none at first; a new one holds the machine's
+	// memory as its first snapshot, as after the firmware's format. Its lists are read from a drive image.
 	struct StubDrive
 	{
 		bool present = false;
-		double bytes = 0;
+		md::PlusDriveImage image;
+		std::vector<uint8_t> memory = std::vector<uint8_t>(md::plusDriveSlots::g_patchRamSize, 0);
+		int snapshot = 0;
+		int bank = 0;
 	} g_drive;
+
+	StubDrive newDrive()
+	{
+		namespace slots = md::plusDriveSlots;
+		StubDrive d;
+		d.present = true;
+		slots::Entry own;
+		(void)slots::save(d.image, 0, d.memory, "SNAP1", own);
+		md::PlusDriveImage::Sector bank{};
+		const std::string name = "FACTORY";
+		std::copy(name.begin(), name.end(), bank.begin() + 0x1e0);
+		bank[0x1e0 + slots::g_bankByte] = 1;
+		bank[0x1e0 + slots::g_validByte] = 0xab;
+		d.image.write(slots::entrySector(md::PlusDriveList::SampleBanks, 0), bank);
+		return d;
+	}
+
+	Value driveSlots(const md::PlusDriveList _list)
+	{
+		auto out = Value::array();
+		const auto slots = md::plusDriveSlots::read(g_drive.image, _list);
+		for(size_t i = 0; i < slots.size(); ++i)
+		{
+			if(!slots[i].used)
+				continue;
+			auto o = Value::object();
+			o.set("slot", static_cast<int>(i));
+			o.set("name", slots[i].name);
+			o.set("locked", slots[i].locked);
+			if(_list == md::PlusDriveList::Snapshots)
+				o.set("bank", static_cast<int>(slots[i].bank));
+			out.push(std::move(o));
+		}
+		return out;
+	}
 
 	void publishDrive(const bool _offered, const std::string& _text = {})
 	{
@@ -1279,10 +1320,55 @@ namespace
 		m.set("type", "plusDrive");
 		m.set("offered", _offered);
 		m.set("present", g_drive.present);
-		m.set("bytes", g_drive.bytes);
+		m.set("bytes", static_cast<double>(g_drive.image.sectorCount()) * 512.0);
 		m.set("ok", true);
 		m.set("text", _text);
+		m.set("busy", false);
+		m.set("stopFirst", false);
+		if(g_drive.present)
+		{
+			m.set("snapshots", driveSlots(md::PlusDriveList::Snapshots));
+			m.set("banks", driveSlots(md::PlusDriveList::SampleBanks));
+			m.set("snapshot", g_drive.snapshot);
+			m.set("bank", g_drive.bank);
+		}
 		toPage(m);
+	}
+
+	// plusDriveSlot, as the plug-in does it; false: refused, with the reason
+	bool driveSlotCommand(const Value& _message, std::string& _note)
+	{
+		namespace slots = md::plusDriveSlots;
+		const auto what = _message.find("do")->asString();
+		const auto list = _message.find("list")->asString() == "snapshots" ? md::PlusDriveList::Snapshots : md::PlusDriveList::SampleBanks;
+		const auto slot = static_cast<uint32_t>(_message.find("slot")->asNumber());
+		const auto* const to = _message.find("to");
+		const auto* const name = _message.find("name");
+		auto& image = g_drive.image;
+		bool ok = g_drive.present;
+		if(ok && what == "load")
+		{
+			ok = slots::slot(image, list, slot).used;
+			if(ok)
+				(list == md::PlusDriveList::Snapshots ? g_drive.snapshot : g_drive.bank) = static_cast<int>(slot);
+		}
+		else if(ok && what == "save")
+		{
+			slots::Entry own;
+			ok = slots::save(image, slot, g_drive.memory, name ? name->asString() : std::string(), own);
+			if(ok)
+				g_drive.snapshot = static_cast<int>(slot);
+		}
+		else if(ok && what == "rename")
+			ok = name && slots::rename(image, list, slot, name->asString());
+		else if(ok && (what == "lock" || what == "unlock"))
+			ok = slots::lock(image, list, slot, what == "lock");
+		else if(ok && what == "copy")
+			ok = to && slots::copy(image, list, slot, static_cast<uint32_t>(to->asNumber()));
+		else if(ok)
+			ok = slots::clear(image, list, slot);
+		_note = ok ? "" : "This slot is empty or locked.";
+		return ok;
 	}
 
 	// The .syx Import SysEx… opens in the page tier: GEARMULATOR_MDMM_SYX_FILE, else two kits named IMPORT 1 and IMPORT 2
@@ -1409,7 +1495,15 @@ namespace
 			}
 			return;
 		}
-		if(op == "plusDrive" || op == "plusDriveFile")
+		if(op == "plusDriveSlot" && !mm)
+		{
+			std::string note;
+			const bool ok = driveSlotCommand(_message, note);
+			reply(_message, ok, note);
+			publishDrive(true);
+			return;
+		}
+		if(op == "plusDrive" || op == "plusDriveSlot" || op == "plusDriveFile")
 		{
 			if(mm)
 			{
@@ -1419,17 +1513,16 @@ namespace
 			if(op == "plusDrive")
 			{
 				const bool create = _message.find("do")->asString() == "create";
-				g_drive = create ? StubDrive{true, 6.0 * 1024 * 1024} : StubDrive{};
-				reply(_message, true, create ? "The Machinedrum starts with an empty +Drive. It formats the drive and restarts by itself."
-					: "The +Drive is removed. The Machinedrum restarts without it.");
-				publishDrive(true);
+				g_drive = create ? newDrive() : StubDrive{};
+				reply(_message, true, "");
+				publishDrive(true, create ? "The +Drive is ready." : "The +Drive is removed.");
 				return;
 			}
 			reply(_message, true, "");
 			const bool save = _message.find("save")->asBool();
 			if(!save)
-				g_drive = {true, 12.0 * 1024 * 1024};
-			publishDrive(true, save ? "Wrote page-tier.mdpd." : "The Machinedrum starts with the +Drive from page-tier.mdpd.");
+				g_drive = newDrive();
+			publishDrive(true, save ? "Wrote page-tier.mdpd." : "The +Drive from page-tier.mdpd is in the project.");
 			return;
 		}
 		if(op == "syxExport")

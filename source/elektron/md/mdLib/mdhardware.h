@@ -204,6 +204,12 @@ namespace md
 		}
 		// Exchange +Drive ownership between two stopped machines in O(1).
 		void exchangePlusDriveState(Hardware& _other);
+		// The +Drive edited by the host between two slices: false while the firmware moves a block (try again)
+		const PlusDriveImage& plusDriveStorage() const { return m_uc.getSim().getPlusDrive().storage(); }
+		bool exchangePlusDriveImage(PlusDriveImage& _image);
+		// This machine started before it took over (Device::startAhead): no start-up animation is shown for it
+		void setStartedAhead() { m_startedAhead = true; }
+		bool startedAhead() const { return m_startedAhead; }
 		bool flashDirty() const { return m_uc.flashDirty(); }
 		// Microcontroller::flashWrites: copies of the flash taken in parts check it did not move meanwhile
 		uint64_t flashWrites() const { return m_uc.flashWrites(); }
@@ -530,6 +536,7 @@ namespace md
 		const Firmware m_firmware;
 		bool m_factoryFlashInitializationExpected;
 		bool m_plusDrivePresent = false;
+		bool m_startedAhead = false;
 		Microcontroller m_uc;
 		std::atomic<bool> m_externalInteraction{false};
 		std::atomic<bool> m_factoryFlashReady{false};

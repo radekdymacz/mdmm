@@ -1027,13 +1027,16 @@ return { Bridge, cmd, onAsk, asked, errors, banners, S, Drop, get V() { return V
 {
 	const pop = { hidden: false, innerHTML: "" }, menu = { hidden: false };
 	hooks["#drivepop"] = pop; hooks['#engsel option[value="plusDrive"]'] = menu;
-	const panel = (offered, present = true) => { bridgeListeners.forEach(f => { try { f({ type: "plusDrive", offered, present, bytes: present ? 2048 : 0 }); } catch (_) { } }); P.drawDrive(); return pop.innerHTML; };
+	const lists = { snapshots: [{ slot: 0, name: "LIVE <1>", locked: false, bank: 0 }, { slot: 3, name: "KEEP", locked: true, bank: 0 }], banks: [{ slot: 0, name: "FACTORY", locked: false }], snapshot: 0, bank: 0 };
+	const panel = (offered, present = true, more = lists) => { bridgeListeners.forEach(f => { try { f({ type: "plusDrive", offered, present, bytes: present ? 2048 : 0, ...(present ? more : {}) }); } catch (_) { } }); P.drawDrive(); return pop.innerHTML; };
 	const off = (html, attr) => new RegExp(`${attr}[^>]* disabled`).test(html);
 	const on163 = panel(true);
-	check(!off(on163, 'data-drivekey="snapshots"') && !off(on163, 'data-drive="load"') && /saved with the project/.test(on163), "OS 1.63: the drive's keys and Load… work");
+	check((on163.match(/data-driveslot=/g) || []).length === 128 && !off(on163, 'data-driveact="save"') && !off(on163, 'data-drive="load"') && /saved with the project/.test(on163), "OS 1.63: 128 slots, and the keys work");
+	check(/data-drivename="1">LIVE &lt;1&gt;</.test(on163) && !/data-drivename="1">KEEP/.test(on163) && /LOCKED/.test(on163), "a name is a name: escaped, and edited in place unless the slot is locked");
+	check(/when you press STOP/.test(panel(true, true, { ...lists, busy: true, stopFirst: true })) && off(pop.innerHTML, 'data-driveact="load"') && off(pop.innerHTML, 'data-drive="remove"'), "while a change waits for STOP the keys are off, and it says so");
 	const onX14 = panel(false);
-	check(off(onX14, 'data-drivekey="snapshots"') && off(onX14, 'data-drive="load"') && !off(onX14, 'data-drive="save"') && !off(onX14, 'data-drive="remove"')
-		&& /data-drive="save"/.test(onX14) && /data-drive="remove"/.test(onX14) && /needs OS 1\.63/.test(onX14) && !menu.hidden, "X.14: Save… and Remove… only");
+	check(!/data-driveslot/.test(onX14) && off(onX14, 'data-drive="load"') && !off(onX14, 'data-drive="save"') && !off(onX14, 'data-drive="remove"')
+		&& /data-drive="save"/.test(onX14) && /data-drive="remove"/.test(onX14) && /needs OS 1\.63/.test(onX14) && !menu.hidden, "X.14: Save to file… and Remove… only");
 	const none = panel(true, false);
 	check(/data-drive="create"/.test(none) && [none, on163, onX14].every(h => /Earlier versions can't open a project with a \+Drive\. Remove it and save before you go back\./.test(h)),
 		"where a drive is made: earlier versions cannot open the project");

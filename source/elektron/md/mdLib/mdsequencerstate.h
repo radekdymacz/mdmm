@@ -72,6 +72,8 @@ namespace md
 		static constexpr uint64_t g_timeoutFrames = uint64_t(g_samplerate) * 30;
 
 		void reset() { *this = BootAnimation(); }
+		// The machine started before it took over (Hardware::startedAhead)
+		void over() { m_seen = m_over = true; }
 
 		void update(const uint8_t _mainScreen, const uint64_t _frames)
 		{
