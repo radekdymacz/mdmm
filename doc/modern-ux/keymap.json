@@ -1467,7 +1467,7 @@
 			],
 			"mod": "",
 			"group": "Kit library, pattern chooser",
-			"does": "Open the kit library / pattern chooser"
+			"does": "Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"
 		},
 		{
 			"id": "lib-move",
@@ -2575,7 +2575,7 @@
 			],
 			"mod": "",
 			"group": "Kit library, pattern chooser",
-			"does": "Open the kit library / pattern chooser"
+			"does": "Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"
 		},
 		{
 			"id": "lib-move",

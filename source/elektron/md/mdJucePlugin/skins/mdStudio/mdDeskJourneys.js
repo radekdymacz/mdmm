@@ -1180,7 +1180,7 @@ const MdJourneys = (() => {
 	const libDialog = {
 		name: "md-lib-load-save-dialog", proves: ["MD-039", "MD-041", "MD-283"],
 		steps: [
-			{ say: "click KIT on the LCD: the kit library opens", act: u => u.click("#kitf"), screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ks").length === 64, "library closed"), machine: () => ok(Object.keys(Docs.kits).length === 64, Object.keys(Docs.kits).length + " kits read") },
+			{ say: "Alt-click KIT on the LCD: the kit library opens", act: u => u.click("#kitf", { alt: true }), screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ks").length === 64, "library closed"), machine: () => ok(Object.keys(Docs.kits).length === 64, Object.keys(Docs.kits).length + " kits read") },
 			{ say: "click another kit: it loads at once", act: async (u, c) => {
 				const cur = V.kit; c.k = [...Array(64).keys()].find(k => k !== cur && !kitEmpty(k) && kitName(k) && kitName(k) !== kitName(cur));
 				if (c.k == null) throw new Error("no other kit with a name");
@@ -1198,7 +1198,7 @@ const MdJourneys = (() => {
 		async tidy(u, c) { await back(u, c); }
 	};
 	const libSelect = k => ({ say: "Alt-click a slot: selected, not loaded", act: (u, c) => { c.sel = k(c); if (c.sel == null) throw new Error("no slot to pick"); u.click(ks(c.sel), { alt: true }); }, screen: c => ok($1(ks(c.sel))?.getAttribute("aria-selected") === "true", "not selected") });
-	const openKits = { say: "click KIT on the LCD", act: u => u.click("#kitf"), screen: () => ok(!$1("#libpop").hidden && LIB.open === "kit", "closed") };
+	const openKits = { say: "Alt-click KIT on the LCD", act: u => u.click("#kitf", { alt: true }), screen: () => ok(!$1("#libpop").hidden && LIB.open === "kit", "closed") };
 	const otherKit = (c, not = []) => [...Array(64).keys()].reverse().find(k => k !== V.kit && !not.includes(k) && !kitEmpty(k) && kitLoaded(k) && kitName(k));
 	const kitCopy = {
 		name: "md-lib-kit-copy-paste-undo", proves: ["MD-044", "MD-046", "MD-279", "MD-X22"],
@@ -1249,16 +1249,53 @@ const MdJourneys = (() => {
 	const patGo = {
 		name: "md-lib-pattern-go", proves: ["MD-094", "MD-283", "MD-X21"],
 		steps: [
-			{ say: "click the pattern on the LCD: 128 patterns", act: (u, c) => { c.p0 = currentPatternSlot(); u.click("#pat"); }, screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ps").length === 128, $all("#libpop .ps").length + " slots"), machine: () => ok(Object.keys(Docs.patterns).length === 128, Object.keys(Docs.patterns).length + " read") },
+			{ say: "Alt-click the pattern on the LCD: 128 patterns", act: (u, c) => { c.p0 = currentPatternSlot(); u.click("#pat", { alt: true }); }, screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ps").length === 128, $all("#libpop .ps").length + " slots"), machine: () => ok(Object.keys(Docs.patterns).length === 128, Object.keys(Docs.patterns).length + " read") },
 			{ say: "click another pattern (stopped: it switches)", act: async (u, c) => { c.p = (c.p0 + 2) % 128; u.click(psq(c.p)); await confirmIfAsked(u); }, machine: c => ok(currentPatternSlot() === c.p, "machine pattern " + currentPatternSlot()), screen: c => ok($1(psq(c.p))?.classList.contains("cur"), "not current"), within: 5000 },
 			{ say: "click the first one again", act: async (u, c) => { u.click(psq(c.p0)); await confirmIfAsked(u); }, machine: c => ok(currentPatternSlot() === c.p0, "machine pattern " + currentPatternSlot()), within: 5000 },
 			esc
 		]
 	};
+	/* the shelf under the top bar (deskShelf.js): a click on PATTERN or KIT opens it, a pad switches, it stays open and the page under it works on */
+	const pad = q => `#shelf [data-shpad="${q}"]`, shelfOpen = () => !$1("#shelf").hidden, padCur = q => !!$1(pad(q))?.classList.contains("cur");
+	const shelfTidy = async u => { if (dlgShown()) u.key("Escape"); if ($1("#libpop") && !$1("#libpop").hidden) u.key("Escape"); await sleep(150); if (Shelf.open) u.click(Shelf.open === "kit" ? "#kitf" : "#pat"); };
+	const shelfSwitch = {
+		name: "md-shelf-switch", proves: [],
+		steps: [
+			{ say: "click the pattern on the LCD: the shelf opens, no window", act: (u, c) => { c.p0 = currentPatternSlot(); c.k0 = currentKitSlot(); u.click("#pat"); }, screen: () => ok(shelfOpen() && $1("#libpop").hidden && $all("#shelf .shpat").length === 16 && $all("#shelf .shkit").length === 16, `shelf ${shelfOpen()}, pads ${$all("#shelf .shpad").length}`) },
+			{ say: "the current pattern and the current kit are marked, the page fits its window", screen: c => ok(padCur("pat:" + c.p0 % 16) && padCur("kit:" + c.k0 % 16) && document.documentElement.scrollHeight <= innerHeight + 1, `page ${document.documentElement.scrollHeight} in ${innerHeight}`) },
+			{ say: "click another pattern pad: it switches, the shelf stays open", act: async (u, c) => { Journey.snapshot("md-shelf"); c.i = (c.p0 % 16 + 2) % 16; c.p = c.p0 - c.p0 % 16 + c.i; c.m0 = $1(pad("pat:" + c.p0 % 16) + " .on").getAttribute("d"); u.click(pad("pat:" + c.i)); await confirmIfAsked(u); }, machine: c => ok(currentPatternSlot() === c.p, "machine pattern " + currentPatternSlot()), screen: c => ok(shelfOpen() && padCur("pat:" + c.i) && $1(pad("pat:" + c.p0 % 16) + " .on").getAttribute("d") === c.m0, "not marked, or the pattern left lost its step marks"), within: 8000 },
+			{ say: "click another kit pad: it loads", act: async (u, c) => { c.k1 = currentKitSlot(); c.b = c.k1 - c.k1 % 16; c.k = Array.from({ length: 16 }, (_, i) => c.b + i).find(k => k !== c.k1 && !kitEmpty(k)); if (c.k == null) throw new Error("no other kit in this bank"); u.click(pad("kit:" + c.k % 16)); await confirmIfAsked(u); }, machine: c => ok(currentKitSlot() === c.k, "machine kit " + currentKitSlot()), screen: c => ok(shelfOpen() && padCur("kit:" + c.k % 16), "not marked"), within: 8000 },
+			{ say: "click bank C: its patterns show, nothing switches", act: u => u.click('#shelf [data-shbank="pat:2"]'), screen: () => ok($1(pad("pat:0") + " b").textContent === "C01", $1(pad("pat:0") + " b").textContent), machine: c => ok(currentPatternSlot() === c.p, "machine pattern " + currentPatternSlot()) },
+			{ say: "click KIT on the LCD, then KIT again: the shelf moves over, then closes", act: async (u, c) => { u.click("#kitf"); await sleep(150); c.mid = Shelf.open; u.click("#kitf"); }, screen: c => ok(c.mid === "kit" && !shelfOpen() && $1("#kitf").getAttribute("aria-expanded") === "false", `was ${c.mid}, open ${shelfOpen()}`) },
+			{ say: "Alt-click KIT: the full window of 64 kits", act: u => u.click("#kitf", { alt: true }), screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ks").length === 64 && !shelfOpen(), $all("#libpop .ks").length + " slots") }
+		],
+		async tidy(u, c) { await shelfTidy(u); if (c.p0 == null || currentPatternSlot() === c.p0) return; u.click("#pat"); await sleep(200); u.click(pad("pat:" + c.p0 % 16)); await confirmIfAsked(u); await until(() => currentPatternSlot() === c.p0, 8000); await shelfTidy(u); }
+	};
+	const shelfAsk = {
+		name: "md-shelf-edited-kit-asks", proves: [],
+		steps: [
+			go("sound"), sel(() => soundTrack()),
+			{ say: "drag a value: the kit has unsaved edits", act: async u => { const el = $1('#main .pc[data-g="syn"]'); await nudge(u, el, getV(el)); }, machine: () => ok(machineState().kit.working === "edited", machineState().kit.working) },
+			{ say: "open the shelf: the kit pad says edited, Save is on", act: (u, c) => { c.k0 = currentKitSlot(); u.click("#kitf"); }, screen: c => ok($1(pad("kit:" + c.k0 % 16) + " small").textContent === "edited" && !$1("#shelf [data-shsave]").disabled, $1(pad("kit:" + c.k0 % 16)).textContent) },
+			{ say: "click another kit: the editor asks first", act: (u, c) => { const b = c.k0 - c.k0 % 16; c.k = Array.from({ length: 16 }, (_, i) => b + i).find(k => k !== c.k0 && !kitEmpty(k)); u.click(pad("kit:" + c.k % 16)); }, screen: () => ok(dlgShown(), "no question"), machine: c => ok(currentKitSlot() === c.k0, "loaded without asking"), within: 4000 },
+			{ say: "press Escape: nothing loads, the shelf stays open", act: u => u.key("Escape"), screen: () => ok(!dlgShown() && shelfOpen(), `dialog ${dlgShown()}, shelf ${shelfOpen()}`), machine: c => ok(currentKitSlot() === c.k0 && machineState().kit.working === "edited", "machine kit " + currentKitSlot()), within: 3000 }
+		],
+		async tidy(u) { await shelfTidy(u); u.click("#undo"); await sleep(800); }
+	};
+	const shelfQueue = {
+		name: "md-shelf-queue-while-playing", tier: "machine", proves: [],
+		steps: [
+			{ say: "open the shelf and press PLAY", act: async (u, c) => { c.p0 = currentPatternSlot(); u.click("#pat"); await sleep(200); u.click("#play"); }, machine: () => ok(tele.last?.playing, "not playing"), within: 5000 },
+			{ say: "click another pattern pad: it waits, its pad blinks", act: async (u, c) => { c.i = (c.p0 % 16 + 1) % 16; c.p = c.p0 - c.p0 % 16 + c.i; u.click(pad("pat:" + c.i)); await confirmIfAsked(u); c.q = await until(() => $1(pad("pat:" + c.i)).classList.contains("q") || currentPatternSlot() === c.p, 1500); }, screen: c => ok(c.q, "never shown as waiting"), within: 3000 },
+			{ say: "it starts at the pattern end", machine: c => ok(currentPatternSlot() === c.p, "machine pattern " + currentPatternSlot()), screen: c => ok(padCur("pat:" + c.i), "not marked"), within: 30000 },
+			{ say: "Shift-click the first one: at once", act: async (u, c) => { u.click(pad("pat:" + c.p0 % 16), { shift: true }); await confirmIfAsked(u); }, machine: c => ok(currentPatternSlot() === c.p0, "machine pattern " + currentPatternSlot()), within: 4000 }
+		],
+		async tidy(u) { if (V.playing) u.click("#play"); await shelfTidy(u); }
+	};
 	const patClear = {
 		name: "md-lib-pattern-clear-undo", proves: ["MD-121"],
 		steps: [
-			{ say: "open the pattern chooser and move to a pattern with trigs (arrows)", act: async (u, c) => { u.click("#pat"); await sleep(300); c.p = [...Array(128).keys()].find(p => p !== currentPatternSlot() && hasPat(p)); if (c.p == null) throw new Error("no other pattern with trigs"); c.d0 = JSON.stringify(Docs.patterns[c.p]); for (let n = 0; n < 128 && LIB.sel !== c.p; n++) { u.key("ArrowRight"); await sleep(20); } },
+			{ say: "open the pattern chooser and move to a pattern with trigs (arrows)", act: async (u, c) => { u.click("#pat", { alt: true }); await sleep(300); c.p = [...Array(128).keys()].find(p => p !== currentPatternSlot() && hasPat(p)); if (c.p == null) throw new Error("no other pattern with trigs"); c.d0 = JSON.stringify(Docs.patterns[c.p]); for (let n = 0; n < 128 && LIB.sel !== c.p; n++) { u.key("ArrowRight"); await sleep(20); } },
 				screen: c => ok($1(psq(c.p))?.getAttribute("aria-selected") === "true", "not selected") },
 			{ say: "click Clear and answer the question", act: async (u, c) => { results.length = 0; c.selNow = LIB.sel; traceDocs("pattern", c.p); u.click('#libpop [data-la="clear"]'); if (await until(dlgShown, 2000)) { c.note = "asked: " + $1("#dlg p")?.textContent; u.click($1("#dlg .danger")); } }, machine: c => ok(!hasPat(c.p), `still has trigs; selected ${c.selNow} (want ${c.p}); results ${results.map(r => r.op + ":" + r.ok + " " + (r.errors || []).join(";") + (r.note || "")).join(", ")}; tx ${desk().tx}; documents: ${traced()}`), screen: c => ok($1(psq(c.p))?.classList.contains("empty"), "tile not empty"), within: 8000 },
 			{ ...undoKey, machine: c => ok(JSON.stringify(Docs.patterns[c.p]) === c.d0, "not restored"), within: 8000 },
@@ -1272,7 +1309,7 @@ const MdJourneys = (() => {
 		steps: [
 			go("sound"), sel(() => soundTrack()),
 			{ say: "drag a value: the kit has unsaved edits", act: async u => { const el = $1('#main .pc[data-g="syn"]'); await nudge(u, el, getV(el)); }, machine: () => ok(machineState().kit.working === "edited", machineState().kit.working) },
-			{ say: "open the kit library and click another kit: the plug-in asks", act: async (u, c) => { c.k0 = currentKitSlot(); u.click("#kitf"); await sleep(300); c.k = [...Array(64).keys()].find(k => k !== c.k0 && !kitEmpty(k)); u.click(ks(c.k)); },
+			{ say: "open the kit library and click another kit: the plug-in asks", act: async (u, c) => { c.k0 = currentKitSlot(); u.click("#kitf", { alt: true }); await sleep(300); c.k = [...Array(64).keys()].find(k => k !== c.k0 && !kitEmpty(k)); u.click(ks(c.k)); },
 				screen: () => ok(dlgShown() && document.activeElement?.textContent.trim() === "Cancel", `dialog ${dlgShown()}, focus ${document.activeElement?.textContent}`), machine: c => ok(currentKitSlot() === c.k0, "loaded without asking") },
 			{ say: "press Escape: Cancel, nothing loads", act: u => u.key("Escape"), screen: () => ok(!dlgShown(), "still open"), machine: c => ok(currentKitSlot() === c.k0 && machineState().kit.working === "edited", "machine kit " + currentKitSlot()), within: 2000 },
 			{ say: "click the kit again and press Space: the focused Cancel", act: async (u, c) => { u.click(ks(c.k)); await until(() => dlgShown() && document.activeElement?.textContent.trim() === "Cancel", 3000); await sleep(150); u.key(" "); }, screen: () => ok(!dlgShown(), "still open"), machine: c => ok(currentKitSlot() === c.k0, "machine kit " + currentKitSlot()), within: 2000 }
@@ -2102,7 +2139,7 @@ const MdJourneys = (() => {
 	/* Review 1 (Radek, 2026-10-12, B-094): every modal locks: a click outside keeps each kind open, Esc closes it */
 	const modalLock = Journey.modalLockJourney("md-modal-lock", [
 		{ name: "GLOBAL", sel: "#globpop", open: u => u.click("#globkey") },
-		{ name: "the kit library", sel: "#libpop", open: u => u.click("#kitf") },
+		{ name: "the kit library", sel: "#libpop", open: u => u.click("#kitf", { alt: true }) },
 		{ name: "the keys", sel: "#keyspop", open: u => { blur(); u.key("?", { shift: true }); } },
 		{ name: "AUDIO / MIDI", sel: "#audiopop", open: u => { blur(); u.key(","); } },
 		{ name: "Export SysEx", sel: "#syxpop", open: u => u.pick("engsel", "export") },
@@ -2193,8 +2230,8 @@ const MdJourneys = (() => {
 	const esc1 = async u => { u.key("Escape"); await sleep(200); };
 	const viewJs = Journey.viewJourneys("md", [
 		ws("seq"), ws("sound", async u => { u.click(rail(soundTrack())); }), ws("mix"), ws("sampler"), ws("song"),
-		{ name: "kits", open: u => u.click("#kitf"), close: esc1 },
-		{ name: "patterns", open: u => u.click("#pat"), close: esc1 },
+		{ name: "kits", open: u => u.click("#kitf", { alt: true }), close: esc1 },
+		{ name: "patterns", open: u => u.click("#pat", { alt: true }), close: esc1 },
 		{ name: "global", open: u => u.pick("engsel", "global"), close: esc1 },
 		{ name: "audio", needs: () => { const o = $1('#engsel option[value="audio"]'); return o && !o.hidden && !o.disabled ? null : "no AUDIO / MIDI here (the plug-in in a host)"; }, open: u => u.pick("engsel", "audio"), close: esc1 },
 		{ name: "syx-import", needs: syxImportJ.needs, open: async u => { await u.pick("engsel", "import"); await until(() => syxKitIds().length > 0, 8000); },
@@ -2461,10 +2498,10 @@ const MdJourneys = (() => {
 			{ say: "click MODE on the LCD: CLASSIC. The lane says its locks are muted, and they are all still there", act: (u, c) => { c.n0 = $1("#lockn").textContent; u.click(l2("mode")); },
 				screen: c => ok(l2text("mode") === "CLASSIC" && $1("#seqp").classList.contains("classic") && /locks muted/.test($1(".warnline")?.textContent || "") && $1("#lockn").textContent === c.n0, `mode ${l2text("mode")}, warning "${$1(".warnline")?.textContent}", locks ${$1("#lockn").textContent} was ${c.n0}`),
 				machine: c => ok(Docs.global.extendedMode === false && c.on.every(s => locksOf(c.t, c.i).some(([x]) => x === s)), `extended ${Docs.global.extendedMode}, locks ${JSON.stringify(locksOf(c.t, c.i))}`), within: 6000 },
-			{ say: "open the pattern chooser: in CLASSIC no pattern shows a kit", act: async u => { u.click("#pat"); await until(() => $all("#libpop .ps").length === 128, 3000); Journey.snapshot("md-top-mode-classic"); },
+			{ say: "open the pattern chooser: in CLASSIC no pattern shows a kit", act: async u => { u.click("#pat", { alt: true }); await until(() => $all("#libpop .ps").length === 128, 3000); Journey.snapshot("md-top-mode-classic"); },
 				screen: () => ok($all("#libpop .ps span").length === 128 && !$all("#libpop .ps span").some(s => /K\d\d/.test(s.textContent)), "a tile shows a kit") },
 			esc,
-			{ say: "click MODE again: EXT, the lane is live, the pattern chooser shows each pattern's kit", act: async u => { u.click(l2("mode")); await until(() => Docs.global.extendedMode === true, 4000); await sleep(300); u.click("#pat"); await until(() => $all("#libpop .ps").length === 128, 3000); },
+			{ say: "click MODE again: EXT, the lane is live, the pattern chooser shows each pattern's kit", act: async u => { u.click(l2("mode")); await until(() => Docs.global.extendedMode === true, 4000); await sleep(300); u.click("#pat", { alt: true }); await until(() => $all("#libpop .ps").length === 128, 3000); },
 				screen: () => ok(l2text("mode") === "EXT" && !$1(".warnline") && $all("#libpop .ps span").some(s => /· K\d\d/.test(s.textContent)), `mode ${l2text("mode")}, tiles ${$all("#libpop .ps span").slice(0, 3).map(s => s.textContent)}`),
 				machine: () => ok(Docs.global.extendedMode === true && Docs.patterns[currentPatternSlot()].kit != null, "extended " + Docs.global.extendedMode), within: 6000 },
 			esc,
@@ -2524,7 +2561,7 @@ const MdJourneys = (() => {
 	const chooserJ = {
 		name: "md-lib-pattern-chooser", proves: ["MD-006", "MD-095", "MD-120", "MD-291", "MD-X21"],
 		steps: [
-			{ say: "click the pattern on the LCD: the chooser shows the 8 banks of 16", act: (u, c) => { c.p0 = currentPatternSlot(); u.click("#pat"); }, screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ps").length === 128 && $all("#libpop .lbank").length === 8, $all("#libpop .ps").length + " slots, " + $all("#libpop .lbank").length + " banks") },
+			{ say: "Alt-click the pattern on the LCD: the chooser shows the 8 banks of 16", act: (u, c) => { c.p0 = currentPatternSlot(); u.click("#pat", { alt: true }); }, screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ps").length === 128 && $all("#libpop .lbank").length === 8, $all("#libpop .ps").length + " slots, " + $all("#libpop .lbank").length + " banks") },
 			{ say: "every slot without trigs says EMPTY, every other one its length and kit", screen: () => { const bad = $all("#libpop .ps").filter(b => { const p = +b.dataset.ps, t = b.querySelector("span").textContent; return hasPat(p) ? /EMPTY/.test(t) || !/^\d+/.test(t) || b.classList.contains("empty") : t !== "EMPTY" || !b.classList.contains("empty"); }).map(b => b.dataset.ps);
 				return ok(!bad.length && $all("#libpop .ps:not(.empty)").length >= 1, `wrong tiles ${bad.slice(0, 6)}`); } },
 			{ say: "press D: the selection moves to bank D; press A: bank A", act: async (u, c) => { u.key("d"); await sleep(120); c.d = LIB.sel; c.dOk = $1(psq(LIB.sel))?.getAttribute("aria-selected") === "true"; u.key("a"); },
@@ -2551,7 +2588,7 @@ const MdJourneys = (() => {
 		name: "md-lib-kit-menu", proves: ["MD-018", "MD-030", "MD-038", "MD-040"],
 		steps: [
 			{ say: "the LCD shows the kit's slot and name and that it is saved", screen: () => ok($1("#kitname").textContent.trim() === `K${nn(V.kit)} ${kitName(V.kit).trim()}`.trim() && /saved|edited/.test($1("#save").textContent), `LCD "${$1("#kitname").textContent}", chip "${$1("#save").textContent}", kit ${V.kit}`), machine: () => ok(currentKitSlot() === V.kit && Docs.kits[V.kit] != null, "kit slot " + currentKitSlot()) },
-			{ say: "click KIT: the library of 64 kits opens, the current one marked", act: u => u.click("#kitf"), screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ks").length === 64 && $1(ks(V.kit))?.classList.contains("cur"), $all("#libpop .ks").length + " tiles"), machine: () => ok(Object.keys(Docs.kits).length === 64, Object.keys(Docs.kits).length + " kits read") },
+			{ say: "Alt-click KIT: the library of 64 kits opens, the current one marked", act: u => u.click("#kitf", { alt: true }), screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ks").length === 64 && $1(ks(V.kit))?.classList.contains("cur"), $all("#libpop .ks").length + " tiles"), machine: () => ok(Object.keys(Docs.kits).length === 64, Object.keys(Docs.kits).length + " kits read") },
 			{ say: "a kit holds 16 tracks, each with 8 synthesis, 8 effects and 8 routing values and its LFO, the master effects and a name", machine: () => { const k = kitDocOf(Docs); return ok(k && k.tracks.length === 16 && k.tracks.every(t => t.synth.length === 8 && t.effects.length === 8 && t.routing.length === 8 && t.lfo && t.machine) && k.masterFx && typeof kitNameText(k.name) === "string", "kit " + JSON.stringify(Object.keys(k || {}))); } },
 			/* B-105 (the 0.6 e2e run): factory memory links every kit that holds data to a pattern, so no star showed. The
 			   journey makes its own: the kit that plays pasted into an empty slot no pattern links (undone in tidy) */
@@ -2578,7 +2615,7 @@ const MdJourneys = (() => {
 			go("sound"), sel(() => soundTrack()),
 			{ say: "drag a value: the LCD says edited, the slot in the library keeps the stored kit", act: async (u, c) => { c.k = V.kit; c.stored = JSON.stringify(Docs.kits[c.k]); const el = $1('#main .pc[data-g="syn"]'); c.n = el.dataset.n; c.i = pidx(c.t, c.n, "syn"); c.v0 = kitVals(c.t)[c.i]; await nudge(u, el, c.v0); },
 				screen: () => ok(/edited/.test($1("#save").textContent), "chip " + $1("#save").textContent), machine: c => ok(machineState().kit.working === "edited" && kitVals(c.t)[c.i] !== c.v0 && JSON.stringify(Docs.kits[c.k]) === c.stored, `${machineState().kit.working}, value ${kitVals(c.t)[c.i]}, slot ${JSON.stringify(Docs.kits[c.k]) === c.stored ? "as stored" : "changed"}`), within: 6000 },
-			{ say: "click KIT, then Copy: the clipboard holds the kit being edited", act: async u => { u.click("#kitf"); await sleep(200); u.click('#libpop [data-la="copy"]'); }, machine: c => ok(V.clipboard.kit === c.k, "clipboard " + V.clipboard.kit) },
+			{ say: "Alt-click KIT, then Copy: the clipboard holds the kit being edited", act: async u => { u.click("#kitf", { alt: true }); await sleep(200); u.click('#libpop [data-la="copy"]'); }, machine: c => ok(V.clipboard.kit === c.k, "clipboard " + V.clipboard.kit) },
 			{ say: "click Reload (the key is live now): the edits are lost, the kit is as stored", act: async (u, c) => { u.click('#libpop [data-la="reload"]'); if (await until(dlgShown, 1500)) u.click($1("#dlg .danger") || dlgButton("Load without saving")); Journey.snapshot("md-kit-reload"); },
 				screen: () => ok(/saved/.test($1("#save").textContent), "chip " + $1("#save").textContent), machine: c => ok(machineState().kit.working !== "edited" && kitVals(c.t)[c.i] === c.v0, `${machineState().kit.working}, value ${kitVals(c.t)[c.i]} for ${c.v0}`), within: 10000 },
 			esc
@@ -2605,7 +2642,7 @@ const MdJourneys = (() => {
 	const quickJ = {
 		name: "md-quick-start", proves: ["MD-035"],
 		steps: [
-			{ say: "click KIT and click another kit: it loads", act: async (u, c) => { c.k0 = V.kit; u.click("#kitf"); await sleep(250); c.k = [...Array(64).keys()].find(k => k !== c.k0 && !kitEmpty(k) && kitName(k)); u.click(ks(c.k)); if (await until(dlgShown, 1500)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); },
+			{ say: "Alt-click KIT and click another kit: it loads", act: async (u, c) => { c.k0 = V.kit; u.click("#kitf", { alt: true }); await sleep(250); c.k = [...Array(64).keys()].find(k => k !== c.k0 && !kitEmpty(k) && kitName(k)); u.click(ks(c.k)); if (await until(dlgShown, 1500)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); },
 				screen: c => ok($1("#kitname").textContent.includes(kitName(c.k).trim()), "LCD " + $1("#kitname").textContent), machine: c => ok(currentKitSlot() === c.k, "kit " + currentKitSlot()), within: 8000 },
 			esc, go("seq"), sel(() => soundTrack()),
 			{ say: "click an empty step on the track: a trig", act: (u, c) => { c.s = freeSteps(c.t, 1, 4)[0]; u.click(cell(c.t, c.s)); }, screen: c => ok(pressed(cell(c.t, c.s)), "not lit"), machine: c => ok(trigsOf(c.t).includes(c.s), "no trig"), within: 5000 },
@@ -2614,7 +2651,7 @@ const MdJourneys = (() => {
 		],
 		async tidy(u, c) { if (V.playing) u.click("#play"); await undoTo(u, c.back0.undo);
 			/* the kit that was loaded: loaded again (the kit it left is as saved) */
-			if (c.k0 != null && currentKitSlot() !== c.k0) { u.click("#kitf"); await sleep(250); u.click(ks(c.k0)); if (await until(dlgShown, 1500)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); await until(() => currentKitSlot() === c.k0, 8000); u.key("Escape"); await sleep(200); } }
+			if (c.k0 != null && currentKitSlot() !== c.k0) { u.click("#kitf", { alt: true }); await sleep(250); u.click(ks(c.k0)); if (await until(dlgShown, 1500)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); await until(() => currentKitSlot() === c.k0, 8000); u.key("Escape"); await sleep(200); } }
 	};
 	/* MD-036: a value on the Sound page: the wheel steps by 1, Shift + wheel by 10, Shift + drag finely */
 	const knobSteps = {
@@ -3141,7 +3178,7 @@ const MdJourneys = (() => {
 	const kitNameSave = {
 		name: "md-lib-kit-name-save", proves: ["MD-280", "MD-283"],
 		steps: [
-			{ say: "click KIT, double-click the current kit, type a name, Enter: the working kit is renamed and not yet saved", act: async (u, c) => { c.k = V.kit; c.n0 = kitName(c.k); c.st = JSON.stringify(Docs.kits[c.k]); u.click("#kitf"); await sleep(250); u.click(ks(c.k), { alt: true }); u.key("F2"); await sleep(250); u.type("#lsin", "journey"); await sleep(100); u.key("Enter"); if (await until(dlgShown, 1500)) u.click($1("#dlg .danger")); },
+			{ say: "Alt-click KIT, double-click the current kit, type a name, Enter: the working kit is renamed and not yet saved", act: async (u, c) => { c.k = V.kit; c.n0 = kitName(c.k); c.st = JSON.stringify(Docs.kits[c.k]); u.click("#kitf", { alt: true }); await sleep(250); u.click(ks(c.k), { alt: true }); u.key("F2"); await sleep(250); u.type("#lsin", "journey"); await sleep(100); u.key("Enter"); if (await until(dlgShown, 1500)) u.click($1("#dlg .danger")); },
 				screen: c => ok($1("#kitname").textContent.includes("JOURNEY"), "LCD " + $1("#kitname").textContent), machine: c => ok(kitNameText(kitDocOf(Docs).name).trim() === "JOURNEY", "working kit " + kitNameText(kitDocOf(Docs).name)), within: 8000 },
 			{ say: "click Save: the slot holds the new name", act: async u => { u.click('#libpop [data-la="save"]'); if (await until(dlgShown, 1500)) u.click(dlgButton("Overwrite") || $1("#dlg .danger")); },
 				machine: c => ok(kitName(c.k).trim() === "JOURNEY", "slot " + kitName(c.k)), screen: () => ok(/saved/.test($1("#save").textContent), "chip " + $1("#save").textContent), within: 8000 },
@@ -3319,7 +3356,7 @@ const MdJourneys = (() => {
 						cmd("steps", { p: c.p, from: 0, to: 16, rows: [...Array(16).keys()].map(t => ({ t, on: [0] })) }); await until(idle, 8000); await sleep(300);
 						for (let t = 0; t < 16; t++) { for (let i = 0; i < 4; i++) cmd("lock", { p: c.p, t, i, s: 0, v: 40 + i }); await until(idle, 8000); }
 						if (!await until(() => Docs.patterns[c.p]?.locks.length >= 64, 20000)) throw new Error("the 64 locks did not come: " + Docs.patterns[c.p]?.locks.length); }
-					u.click("#pat"); await until(() => $all("#libpop .ps").length === 128, 3000); u.click(psq(c.p)); await confirmIfAsked(u); await until(() => currentPatternSlot() === c.p, 6000); await sleep(500); },
+					u.click("#pat", { alt: true }); await until(() => $all("#libpop .ps").length === 128, 3000); u.click(psq(c.p)); await confirmIfAsked(u); await until(() => currentPatternSlot() === c.p, 6000); await sleep(500); },
 				screen: () => ok($1("#lockn").textContent === "64/64", "counter " + $1("#lockn").textContent), machine: c => ok(currentPatternSlot() === c.p && patDoc().locks.length === 64, "locks " + patDoc().locks.length), within: 8000 },
 			{ say: "pick a track with a trig and a lock key it has not locked, draw a lock: the editor refuses and says so", act: async (u, c) => { u.key("Escape"); await sleep(200);
 					for (const t of soundTracks()) { const s = trigsOf(t).filter(x => x < V.len)[0]; if (s == null) continue; const p = [...$all("#chips .pk[data-lane]")].map(e => e.dataset.lane).find(n => pidx(t, n) >= 0 && !V.locks.has(lk(t, n))); if (p) { c.t = t; c.s = s; c.pn = p; break; } }
@@ -3328,7 +3365,7 @@ const MdJourneys = (() => {
 			{ say: "click Ramp up on the lane toolbox: refused the same way, nothing written, the machine still holds 64 rows", act: async (u, c) => { await sleep(1500); u.click(".xlane [data-xs=up]"); await sleep(400); },
 				screen: () => ok(/64 locked parameters/.test($1("#toast")?.textContent || ""), "toast " + $1("#toast")?.textContent), machine: c => ok(!locksOf(c.t, c.i).length && patDoc().locks.length === 64, `locks ${locksOf(c.t, c.i).length}, rows ${patDoc().locks.length}`), within: 5000 }
 		],
-		async tidy(u, c) { if (c.p0 != null && currentPatternSlot() !== c.p0) { u.click("#pat"); await sleep(400); u.click(psq(c.p0)); await confirmIfAsked(u); await until(() => currentPatternSlot() === c.p0, 6000); u.key("Escape"); }
+		async tidy(u, c) { if (c.p0 != null && currentPatternSlot() !== c.p0) { u.click("#pat", { alt: true }); await sleep(400); u.click(psq(c.p0)); await confirmIfAsked(u); await until(() => currentPatternSlot() === c.p0, 6000); u.key("Escape"); }
 			if (c.u0 != null) await undoTo(u, c.u0); }
 	};
 	/* MD-139: a value moved while recording locks the next trig that has not played */
@@ -3359,9 +3396,9 @@ const MdJourneys = (() => {
 			go("seq"),
 			{ say: "16 tracks on the rail, a kit's 24 values and level on each (384 in all), a pattern's 64 steps and 64 locked parameters", screen: () => ok($all("#rail .th").length === 16 && $1("#lockn").textContent.endsWith("/64") && V.len <= 64, `${$all("#rail .th").length} tracks, counter ${$1("#lockn").textContent}`),
 				machine: () => ok(kit().tracks.length === 16 && kit().tracks.every(t => t.synth.length + t.effects.length + t.routing.length === 24) && kit().tracks.reduce((n, t) => n + t.synth.length + t.effects.length + t.routing.length, 0) === 384, "values per track " + kit().tracks.map(t => t.synth.length + t.effects.length + t.routing.length)) },
-			{ say: "128 patterns in the chooser", act: u => u.click("#pat"), screen: () => ok($all("#libpop .ps").length === 128, $all("#libpop .ps").length + " tiles"), machine: () => ok(Object.keys(Docs.patterns).length === 128, Object.keys(Docs.patterns).length + " patterns") },
+			{ say: "128 patterns in the chooser", act: u => u.click("#pat", { alt: true }), screen: () => ok($all("#libpop .ps").length === 128, $all("#libpop .ps").length + " tiles"), machine: () => ok(Object.keys(Docs.patterns).length === 128, Object.keys(Docs.patterns).length + " patterns") },
 			esc,
-			{ say: "64 kits in the library", act: u => u.click("#kitf"), screen: () => ok($all("#libpop .ks").length === 64, $all("#libpop .ks").length + " tiles"), machine: () => ok(Object.keys(Docs.kits).length === 64, Object.keys(Docs.kits).length + " kits") },
+			{ say: "64 kits in the library", act: u => u.click("#kitf", { alt: true }), screen: () => ok($all("#libpop .ks").length === 64, $all("#libpop .ks").length + " tiles"), machine: () => ok(Object.keys(Docs.kits).length === 64, Object.keys(Docs.kits).length + " kits") },
 			esc,
 			{ say: "32 songs on the Song page", act: u => u.click(tab("song")), screen: () => ok($all("[data-ss]").length === 32, $all("[data-ss]").length + " slots"), machine: () => ok(Object.keys(Docs.songs).length === 32, Object.keys(Docs.songs).length + " songs") }
 		]
@@ -3440,7 +3477,7 @@ const MdJourneys = (() => {
 			{ say: "an empty pattern from the pattern chooser (none: Alt+Delete clears this one), its LEN clicked round to 16, three trigs drawn on page 1 of one track", within: 20000, act: async (u, c) => {
 				await until(() => Object.keys(Docs.patterns).length >= 128, 30000);
 				c.p0 = currentPatternSlot(); c.p = emptyPatternSlot();
-				if (c.p != null) { u.click("#pat"); await until(() => $all("#libpop .ps").length === 128, 4000); u.click(psq(c.p)); await confirmIfAsked(u); if (!$1("#libpop").hidden) u.key("Escape");
+				if (c.p != null) { u.click("#pat", { alt: true }); await until(() => $all("#libpop .ps").length === 128, 4000); u.click(psq(c.p)); await confirmIfAsked(u); if (!$1("#libpop").hidden) u.key("Escape");
 					await until(() => currentPatternSlot() === c.p && !!patDoc(), 6000); await until(idle, 3000); }
 				c.n0 = V.undoCount;
 				if (c.p == null) { blur(); u.key("Delete", { alt: true }); await until(() => !hasTrigs(currentPatternSlot()), 4000); await until(idle, 3000); }
@@ -3457,7 +3494,7 @@ const MdJourneys = (() => {
 			{ ...undoKey, machine: c => ok(patDoc()?.totalLength === 16 && same(patDoc().tracks.map(t => t.trigs.slice().sort((a, b) => a - b)), c.before), "total " + patDoc()?.totalLength), within: 6000 }
 		],
 		async tidy(u, c) { await back(u, c);
-			if (c.p0 != null && currentPatternSlot() !== c.p0) { u.click("#pat"); await sleep(400); u.click(psq(c.p0)); await confirmIfAsked(u); await sleep(800); if (!$1("#libpop").hidden) u.key("Escape"); } }
+			if (c.p0 != null && currentPatternSlot() !== c.p0) { u.click("#pat", { alt: true }); await sleep(400); u.click(psq(c.p0)); await confirmIfAsked(u); await sleep(800); if (!$1("#libpop").hidden) u.key("Escape"); } }
 	};
 	/* MD-147: the playing song row's passes still to come (the machine's counter, telemetry songRepeats) */
 	const leftOf = () => $1("#tl .scell.ph")?.dataset.left;
@@ -3561,7 +3598,7 @@ const MdJourneys = (() => {
 					c.bad = []; c.good = []; c.p0 = currentPatternSlot();
 					if (!c.picks.length) throw new Error("no factory pattern holds trigs");
 					for (const p of c.picks) {
-						u.click("#pat"); await until(() => $all("#libpop .ps").length === 128, 4000); u.click(psq(p)); await confirmIfAsked(u);
+						u.click("#pat", { alt: true }); await until(() => $all("#libpop .ps").length === 128, 4000); u.click(psq(p)); await confirmIfAsked(u);
 						if (!await until(() => currentPatternSlot() === p, 6000)) { c.bad.push(`pattern ${p + 1}: the machine stayed on ${currentPatternSlot() + 1}`); continue; }
 						if (!$1("#libpop").hidden) u.key("Escape");
 						await sleep(300);
@@ -3574,7 +3611,7 @@ const MdJourneys = (() => {
 					c.note = `${c.good.length} of ${c.picks.length} patterns played: ${c.good.join(" ")}`;
 				}, screen: c => ok(!c.bad.length, c.bad.join("; ")) }
 		],
-		async tidy(u, c) { if (V.playing) u.click("#play"); if (c.p0 != null && currentPatternSlot() !== c.p0) { u.click("#pat"); await sleep(400); u.click(psq(c.p0)); await sleep(800); if (!$1("#libpop").hidden) u.key("Escape"); } }
+		async tidy(u, c) { if (V.playing) u.click("#play"); if (c.p0 != null && currentPatternSlot() !== c.p0) { u.click("#pat", { alt: true }); await sleep(400); u.click(psq(c.p0)); await sleep(800); if (!$1("#libpop").hidden) u.key("Escape"); } }
 	};
 	/* What you draw is what plays: in an empty pattern four trigs are drawn, the machine plays them (steps move, the output is not
 	   silent); the pattern cleared, it plays silence; one undo and it plays them again. The page can read the transport and the
@@ -3598,7 +3635,7 @@ const MdJourneys = (() => {
 				act: async (u, c) => { await until(() => Object.keys(Docs.patterns).length >= 128, 30000); c.p0 = currentPatternSlot(); c.p = emptyPatternSlot(); c.own = c.p == null;
 					/* the factory memory may hold no empty pattern: then it clears one of its own (kept first, so the tidy puts it back) */
 					if (c.own) c.p = [...Array(128).keys()].find(p => Docs.patterns[p] && p !== c.p0) ?? c.p0; if (c.p == null) throw new Error("no pattern to use"); await keep(c, "pattern", c.p);
-					u.click("#pat"); await until(() => $all("#libpop .ps").length === 128, 4000); u.click(psq(c.p)); await confirmIfAsked(u); if (!$1("#libpop").hidden) u.key("Escape");
+					u.click("#pat", { alt: true }); await until(() => $all("#libpop .ps").length === 128, 4000); u.click(psq(c.p)); await confirmIfAsked(u); if (!$1("#libpop").hidden) u.key("Escape");
 					if (c.own) { await until(() => currentPatternSlot() === c.p, 8000); document.activeElement?.blur?.(); u.key("Delete", { alt: true }); await until(() => !hasTrigs(c.p) && idle(), 8000); await sleep(1500); } },
 				machine: c => ok(currentPatternSlot() === c.p && !hasTrigs(c.p), "pattern " + currentPatternSlot()) },
 			sel(() => soundTrack()),
@@ -3858,7 +3895,7 @@ const MdJourneys = (() => {
 		shapeSound, typeValue, arrows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, shelfAsk, shelfQueue,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,
@@ -3887,7 +3924,7 @@ const MdJourneys = (() => {
 		/* before the camera: the fullest pattern and its kit, playing */
 		setup: [
 			{ say: "the Pattern workspace", act: async u => { u.click(tab("seq")); }, screen: () => onTab("seq") },
-			{ say: "click the pattern on the LCD: the chooser opens", act: async u => { u.click("#pat"); },
+			{ say: "Alt-click the pattern on the LCD: the chooser opens", act: async u => { u.click("#pat", { alt: true }); },
 				screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ps").length === 128, "chooser closed"), machine: () => ok(Object.keys(Docs.patterns).length === 128, Object.keys(Docs.patterns).length + " patterns read"), within: 8000 },
 			{ say: "click the fullest pattern: it and its kit load", act: async (u, c) => {
 				c.p = fullest(); if (c.p == null) throw new Error("no pattern with trigs on this machine");
@@ -3985,7 +4022,7 @@ const MdJourneys = (() => {
 		card: "Machinedrum Editor|Free · pay what you want|Coming soon",
 		setup: [
 			{ say: "the Pattern workspace", act: async u => { u.click(tab("seq")); }, screen: () => onTab("seq") },
-			{ say: "open the pattern chooser", act: async u => { u.click("#pat"); }, machine: () => ok(Object.keys(Docs.patterns).length === 128, "patterns read " + Object.keys(Docs.patterns).length), within: 8000 },
+			{ say: "open the pattern chooser", act: async u => { u.click("#pat", { alt: true }); }, machine: () => ok(Object.keys(Docs.patterns).length === 128, "patterns read " + Object.keys(Docs.patterns).length), within: 8000 },
 			{ say: "click an empty pattern whose next slot is empty too, on the fullest pattern's kit", act: async (u, c) => {
 				c.A = pickEmpty(); if (c.A == null) throw new Error("no two empty patterns side by side on that kit"); c.B = c.A + 1; c.kit = Docs.patterns[c.A].kit;
 				u.click(psq(c.A)); await confirmIfAsked(u); c.note = `A ${patName(c.A)}, B ${patName(c.B)}, kit ${c.kit + 1}`;
@@ -3996,7 +4033,7 @@ const MdJourneys = (() => {
 		],
 		steps: [
 			/* ---- bar 0: the kit, then PLAY ---- */
-			{ section: "intro", say: "click KIT: the library; click the pattern's kit: it loads at once", caption: "Start from nothing.", act: async (u, c) => { await look(u, "#kitf"); await sleep(500); await look(u, ks(c.kit)); if (await until(dlgShown, 700)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); await sleep(400); u.key("Escape"); },
+			{ section: "intro", say: "Alt-click KIT: the library; click the pattern's kit: it loads at once", caption: "Start from nothing.", act: async (u, c) => { await look(u, "#kitf", { alt: true }); await sleep(500); await look(u, ks(c.kit)); if (await until(dlgShown, 700)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); await sleep(400); u.key("Escape"); },
 				machine: c => ok(currentKitSlot() === c.kit && idle(), "kit " + currentKitSlot()), screen: () => ok($1("#libpop").hidden, "library open"), within: 6000, hold: 300 },
 			{ section: "intro", say: "press PLAY: bar 1", act: async u => { await look(u, "#play"); }, machine: () => ok(tele.last?.playing, "not playing"), within: 4000 },
 			{ section: "intro", say: "kick: GEN Defaults and Random, Euclid 4/16 from bar 2", caption: "GEN writes the kick.", act: async (u, c) => { await genAt(u, c.T.kick); await sleep(150); await look(u, '#genpop [data-gen="fill"]'); await u.glide("#genpop [data-rand]"); await atBar(2, 200); await genUntil(u, c.T.kick, hits(3, 6)); await genDone(u); },
@@ -4060,7 +4097,7 @@ const MdJourneys = (() => {
 			}, machine: c => ok(kitVals(c.T.snare)[pidx(c.T.snare, "DEL", "rt")] <= c.d0 + 4, "DEL " + kitVals(c.T.snare)[pidx(c.T.snare, "DEL", "rt")]), within: 6000 },
 			{ section: "build", say: "bars 22-24: the pattern chooser, A copied onto B; › queues B for bar 25", caption: "Copy the pattern. Queue the next one.", act: async (u, c) => {
 				/* the chooser opens on the current pattern (A) selected; → selects the next slot (B); nothing switches */
-				await look(u, "#pat"); await sleep(400); await u.glide(psq(c.A));
+				await look(u, "#pat", { alt: true }); await sleep(400); await u.glide(psq(c.A));
 				await look(u, '#libpop [data-la="copy"]'); await sleep(300); await u.glide(psq(c.B)); u.key("ArrowRight"); await until(() => LIB.sel === c.B, 1000); await sleep(300);
 				await look(u, '#libpop [data-la="paste"]'); if (await until(dlgShown, 1500)) { c.asked = $1("#dlg p")?.textContent; u.click($1("#dlg .danger") || dlgButton("Paste")); }
 				await until(() => hasPat(c.B) && !dlgShown(), 4000); await sleep(300);
@@ -4267,7 +4304,7 @@ const MdJourneys = (() => {
 		setup: full.setup,
 		steps: [
 			/* ---- 0-4 intro ---- */
-			{ section: "intro", say: "bar 0: the kit library, the pattern's kit loads", caption: "Start from an empty pattern.", act: async (u, c) => { await look(u, "#kitf"); await sleep(500); await look(u, ks(c.kit)); if (await until(dlgShown, 700)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); await sleep(400); u.key("Escape"); },
+			{ section: "intro", say: "bar 0: the kit library, the pattern's kit loads", caption: "Start from an empty pattern.", act: async (u, c) => { await look(u, "#kitf", { alt: true }); await sleep(500); await look(u, ks(c.kit)); if (await until(dlgShown, 700)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); await sleep(400); u.key("Escape"); },
 				machine: c => ok(currentKitSlot() === c.kit && idle(), "kit " + currentKitSlot()), within: 6000, hold: 300 },
 			{ section: "intro", say: "PLAY: bar 1", act: async u => { await look(u, "#play"); }, machine: () => ok(tele.last?.playing, "not playing"), within: 4000 },
 			{ section: "intro", say: "bar 2: GEN Euclid on the kick", caption: "Euclid kick, rotated snare.", act: async (u, c) => { await genAt(u, c.T.kick); await sleep(150); await look(u, '#genpop [data-gen="fill"]'); await u.glide("#genpop [data-rand]"); await atBar(2, 200); await genRoll(u, c.T.kick); await genDone(u); },
@@ -4341,7 +4378,7 @@ const MdJourneys = (() => {
 				await u.glide(del); await atBar(25, 400); await u.drag(del, [[-30, 0], [-60, 0], [-90, 0]], {}, { stepMs: 60 }); if (c.fb0 != null) { await u.glide(fb); await u.drag(fb, [[-6, 0], [-12, 0]], {}, { stepMs: 80 }); }
 			}, machine: c => ok(kitVals(c.T.snare)[pidx(c.T.snare, "DEL", "rt")] <= c.d0 + 4, "DEL " + kitVals(c.T.snare)[pidx(c.T.snare, "DEL", "rt")]), within: 6000 },
 			{ section: "variation", say: "bars 26-28: A copied onto B; › queues B", caption: "Copy it. Queue the next pattern.", act: async (u, c) => {
-				await look(u, "#pat"); await sleep(400); await u.glide(psq(c.A));
+				await look(u, "#pat", { alt: true }); await sleep(400); await u.glide(psq(c.A));
 				await look(u, '#libpop [data-la="copy"]'); await sleep(300); await u.glide(psq(c.B)); u.key("ArrowRight"); await until(() => LIB.sel === c.B, 1000); await sleep(300);
 				await look(u, '#libpop [data-la="paste"]'); if (await until(dlgShown, 1500)) u.click($1("#dlg .danger") || dlgButton("Paste"));
 				await until(() => hasPat(c.B) && !dlgShown(), 4000); await sleep(300);

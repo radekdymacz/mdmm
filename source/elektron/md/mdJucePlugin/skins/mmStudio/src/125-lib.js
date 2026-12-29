@@ -82,7 +82,7 @@ function drawPatLib(){const p=LIB.sel,cur=S.pat,dis=c=>c?" disabled":"";
  <div class="libfoot"><span>Arrows move · A–H jump to a bank · Enter queues · Shift+click or Now switches now · Alt+click selects · Delete clears · drag a slot onto another to copy · Esc closes</span><span class="fw" title="${PTIP.go}">Queued = blinking</span></div>`}
 let LCLIP=null;
 function libSig(){return[LIB.open,LIB.sel,LIB.renaming,S.pat,S.queued,S.kit,S.kitState,S.workName,S.playing,S.len,LCLIP?.type,LCLIP?.from,hasPat(S.pat),S.patKit.join(),S.kits.map(k=>k.name+(k.empty?0:1)).join("|"),S.patInfo.map(x=>+x.has+"."+x.len).join()].join("~")}
-function drawLib(focus){if(!LIB.open||LIB.drag)return;const sig=libSig(),pop=$("#libpop"),had=focus||pop.contains(document.activeElement);
+function drawLib(focus){Shelf.draw();if(!LIB.open||LIB.drag)return;const sig=libSig(),pop=$("#libpop"),had=focus||pop.contains(document.activeElement);
  if(sig===LIB.sig&&pop.firstChild){if(focus&&!pop.contains(document.activeElement))libFocus();return}
  /* a slot that arrives while a name is typed redraws the list: the text and the caret stay */
  const was=LIB.renaming!=null&&LIB.renaming===LIB.typed?$("#lsin"):null,typed=was&&[was.value,was.selectionStart,was.selectionEnd];
@@ -93,7 +93,7 @@ function libFocus(){const pop=$("#libpop"),el=pop.querySelector(".ls[aria-select
  if(pop.scrollHeight>pop.clientHeight){const a=el.getBoundingClientRect(),b=pop.getBoundingClientRect();if(a.top<b.top)pop.scrollTop-=b.top-a.top+8;else if(a.bottom>b.bottom)pop.scrollTop+=a.bottom-b.bottom+8}}
 function placeLib(){const pop=$("#libpop"),r=$(".lcdpanel").getBoundingClientRect(),top=Math.max(16,r.bottom+8);pop.style.top=(top+scrollY)+"px";pop.style.maxHeight=Math.max(240,innerHeight-top-12)+"px";pop.style.left=Math.max(16,(document.documentElement.clientWidth-pop.offsetWidth)/2+scrollX)+"px"}
 function openLib(kind){if(!engReady()){toast("The engine is not ready yet.");return}closePicker();closeK();if(LIB.open)closeLib(false);LIB.open=kind;LIB.sel=kind==="kit"?S.kit:(S.queued??S.pat);LIB.renaming=null;$("#libpop").hidden=false;drawLib();placeLib();libFocus();$(kind==="kit"?"#kitf":"#pat").setAttribute("aria-expanded","true")}
-function closeLib(back){if(!LIB.open)return;const k=LIB.open;LIB.open=null;LIB.sig="";LIB.renaming=null;LIB.drag=null;$("#libpop").hidden=true;const t=$(k==="kit"?"#kitf":"#pat");t.setAttribute("aria-expanded","false");if(back)t.focus()}
+function closeLib(back){if(!LIB.open)return;const k=LIB.open;LIB.open=null;LIB.sig="";LIB.renaming=null;LIB.drag=null;$("#libpop").hidden=true;const t=$(k==="kit"?"#kitf":"#pat");t.setAttribute("aria-expanded","false");Shelf.mark();if(back)t.focus()}
 function toggleLib(kind){LIB.open===kind?closeLib(false):openLib(kind)}
 addEventListener("resize",()=>{if(LIB.open)placeLib()});
 function relinkCur(k){S.patKit[S.pat]=k}
@@ -153,6 +153,14 @@ function libAct(a){const k=LIB.sel,kit=LIB.open==="kit";
  ({close:()=>closeLib(true),load:()=>kitLoad(k),save:kitSave,saveas:()=>kitSaveAs(k),reload:kitReload,undokit:kitUndo,rename:()=>startRename(k),
    copy:()=>kit?kitCopy(k):patCopy(k),paste:()=>kit?kitPaste(k):patPaste(k),clear:()=>kit?kitClear(k):patClear(k),go:()=>patGo(k,false),now:()=>patGo(k,true)})[a]?.()}
 
+/* ----- the shelf under the top bar (shared/deskShelf.js): the same slots and the same commands, 16 patterns and 16 kits at a time ----- */
+Shelf.connect({kits:128,ready:engReady,now:()=>({pat:S.pat,queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited"}),
+ pattern(p){const cur=p===S.pat,d=S.patData[p],tr=cur?[...S.tracks,...S.midi]:d?d.tr:[];
+  return{name:patName(p),loaded:!READING.pattern.has(p),has:hasPat(p),len:patLen(p),kit:S.patKit[p],steps:Array.from({length:16},(_,s)=>tr.some(t=>!!t.steps[s]))}},
+ kit:k=>({name:kDisp(k),loaded:!READING.kit.has(k),empty:S.kits[k].empty}),
+ goPattern:(p,now)=>goPattern(p,now),loadKit:k=>kitLoad(k),saveKit:()=>saveKit(),all:kind=>toggleLib(kind),resized:()=>redraw(),
+ tips:{now:escH(PTIP.now),save:escH(KTIP.save),kit:"Over unsaved edits the editor asks first"}});
+
 /* ----- mouse ----- */
 /* review 1 (B-094): every modal locks: a click outside the library no longer closes it (Esc, its close key) */
 document.addEventListener("click",e=>{if(!LIB.open||!$("#libpop").contains(e.target)||e.target.closest?.("#lsin"))return;
@@ -178,12 +186,12 @@ document.addEventListener("drop",e=>{if(!LIB.drag)return;const t=libTarget(e.tar
  if(d.kit)kitPut(to,kitSrc(d.v),"Copy");else patPut(to,patSrc(d.v),"Copy");drawLib(true)});
 document.addEventListener("dragend",()=>{if(!LIB.drag&&!$$("#libpop .dragging").length)return;LIB.drag=null;drawLib(true)});
 /* ----- keyboard (capture, so the panel owns its keys while it is open) ----- */
-[["Enter / Space on KIT or the pattern","","Open the kit library / pattern chooser"],["Arrows","","Move (kits: without loading)"],["Enter","","Kits: load (a click loads too; Alt+click only selects). Patterns: queue (⇧-click or Now: at once)"],
+[["Enter / Space on KIT or the pattern","","Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"],["Arrows","","Move (kits: without loading)"],["Enter","","Kits: load (a click loads too; Alt+click only selects). Patterns: queue (⇧-click or Now: at once)"],
  ["A–H","","Patterns: jump to a bank"],["F2","","Kits: rename (or click the selected kit's name)"],["Delete","","Clear the slot"],
  ["C / V","cmd","Copy / paste the slot"],["Z","cmd","Undo a paste, clear or rename"],["Escape","","Close"]]
  .forEach(([k,m,d],i)=>Keys.bind({id:["lib-open","lib-move","lib-load","lib-bank","lib-rename","lib-clear","lib-copy-paste","lib-undo","lib-close"][i],scope:"library",keys:[k],mod:m,group:"Kit library, pattern chooser",does:d}));
 document.addEventListener("keydown",e=>{
- if(!LIB.open){if((e.key==="Enter"||e.key===" ")&&(e.target.id==="kitf"||e.target.id==="pat")){e.preventDefault();e.stopImmediatePropagation();openLib(e.target.id==="kitf"?"kit":"pat")}return}
+ if(!LIB.open){if((e.key==="Enter"||e.key===" ")&&(e.target.id==="kitf"||e.target.id==="pat")){e.preventDefault();e.stopImmediatePropagation();Shelf.press(e.target.id==="kitf"?"kit":"pat",e,true)}return}
  if(!$("#dlg").hidden||!$("#kpop").hidden)return; /* a question, or the Kit list open over the panel: its keys */
  if(e.target.id==="lsin"){if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();finishRename(e.key==="Enter")}e.stopImmediatePropagation();return}
  if(e.key==="Enter"&&e.target.closest?.("#libpop button:not(.ls)")){e.stopImmediatePropagation();return} /* a button's own: Enter presses it */

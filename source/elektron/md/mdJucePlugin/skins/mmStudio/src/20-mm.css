@@ -471,12 +471,12 @@ body.engwait #main,body.engwait #rail{pointer-events:none;opacity:.6;transition:
 .mx{grid-template-columns:150px repeat(12,minmax(0,1fr)) minmax(48px,1.4fr)!important}
 /* the RECV / SEND flag floats in the Pattern field (no reserved width) */
 .lcdpanel .patf{position:relative}
-.kb{height:clamp(130px,calc(100vh - 620px),250px)!important}
+.kb{height:clamp(130px,calc(var(--pvh,100vh) - 620px),250px)!important}
 .kb .b{height:62%!important}
-.perf.map .kb{height:clamp(110px,calc(100vh - 800px),220px)!important}
+.perf.map .kb{height:clamp(110px,calc(var(--pvh,100vh) - 800px),220px)!important}
 .mxh small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.kb{height:clamp(130px,calc(100vh - 540px),380px)!important}
-.perf.map .kb{height:clamp(110px,calc(100vh - 740px),300px)!important}
+.kb{height:clamp(130px,calc(var(--pvh,100vh) - 540px),380px)!important}
+.perf.map .kb{height:clamp(110px,calc(var(--pvh,100vh) - 740px),300px)!important}
 
 /* v49 (MD): the queued pattern is its own name, blinking; a short inverted flash when it starts */
 .patrow.queued #pat{animation:blink .5s steps(2) infinite}
@@ -546,7 +546,7 @@ body.engwait #main,body.engwait #rail{pointer-events:none;opacity:.6;transition:
 .bootscr canvas.fwlcd{height:100%;max-width:100%;image-rendering:pixelated;image-rendering:crisp-edges}
 .bootscr.fading{opacity:0}
 /* ===== v5: Sequence rebalance: the roll takes what is left, the lock lane gets MD height ===== */
-#seq canvas.roll[data-big]{height:clamp(240px,calc(100vh - 512px),640px)!important}
+#seq canvas.roll[data-big]{height:clamp(240px,calc(var(--pvh,100vh) - 512px),640px)!important}
 .ws-seq .lb{height:170px!important}
 .ws-seq .lbscale{height:170px}
 /* MD v58/v59: no LCD panel behind the lane; keys with LED meters */
@@ -573,22 +573,22 @@ body.engwait #main,body.engwait #rail{pointer-events:none;opacity:.6;transition:
 .seqcards{margin-top:clamp(12px,calc(3vh - 15px),22px)!important}
 .seqcards .arptrack{height:clamp(62px,calc(20vh - 118px),120px)!important}
 /* ===== Control fills the height ===== */
-.srch,.mxc{height:clamp(36px,calc((100vh - 290px)/10 - 3px),60px)!important}
+.srch,.mxc{height:clamp(36px,calc((var(--pvh,100vh) - 290px)/10 - 3px),60px)!important}
 .sound4 canvas.ed,.sound4 .edblank{height:clamp(86px,calc(50vh - 300px),250px)!important}
 .lfo3 canvas.ed{height:clamp(50px,calc(40vh - 268px),170px)!important}
-#seq canvas.roll[data-big]{height:clamp(240px,calc(100vh - 462px),680px)!important}
+#seq canvas.roll[data-big]{height:clamp(240px,calc(var(--pvh,100vh) - 462px),680px)!important}
 #rail .railparams .pkcol{grid-auto-rows:minmax(0,1fr)!important;gap:2px!important}
-#seq canvas.roll[data-big]{height:clamp(240px,calc(100vh - 498px),660px)!important}
+#seq canvas.roll[data-big]{height:clamp(240px,calc(var(--pvh,100vh) - 498px),660px)!important}
 .ws-seq .lb{height:190px!important}
 .ws-seq .lbscale{height:190px}
 /* fill the height on Perform, Mix and Control too */
-.kb{height:clamp(130px,calc(100vh - 424px),560px)!important}
-.perf.map .kb{height:clamp(110px,calc(100vh - 752px),420px)!important}
-.srch,.mxc{height:clamp(36px,calc((100vh - 222px)/10 - 3px),72px)!important}
-.kb{height:clamp(130px,calc(100vh - 436px),560px)!important}
-.perf.map .kb{height:clamp(110px,calc(100vh - 740px),420px)!important}
-.kb{height:clamp(130px,calc(100vh - 436px),680px)!important}
-.srch,.mxc{height:clamp(36px,calc((100vh - 222px)/10 - 3px),90px)!important}
+.kb{height:clamp(130px,calc(var(--pvh,100vh) - 424px),560px)!important}
+.perf.map .kb{height:clamp(110px,calc(var(--pvh,100vh) - 752px),420px)!important}
+.srch,.mxc{height:clamp(36px,calc((var(--pvh,100vh) - 222px)/10 - 3px),72px)!important}
+.kb{height:clamp(130px,calc(var(--pvh,100vh) - 436px),560px)!important}
+.perf.map .kb{height:clamp(110px,calc(var(--pvh,100vh) - 740px),420px)!important}
+.kb{height:clamp(130px,calc(var(--pvh,100vh) - 436px),680px)!important}
+.srch,.mxc{height:clamp(36px,calc((var(--pvh,100vh) - 222px)/10 - 3px),90px)!important}
 #seq .nlane{width:0;min-width:100%}
 #seq canvas.roll{width:100%!important;min-width:0;max-width:100%}
 /* v6: compact rail lock block: title on the lane title line, keys at the lane bottom, spare height in between */

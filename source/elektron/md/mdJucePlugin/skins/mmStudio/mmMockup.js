@@ -1405,6 +1405,123 @@ const What = (() => {
 	return { open, menu, html, read, ticked, remember, label, isOpen, VERBS };
 })();
 
+/* ---- shared/deskShelf.js ---- */
+"use strict";
+/* The shelf (1.0, from Native Groovebox's Live tray), both editors: a strip that opens under the top bar with one bank of
+   patterns at the left and one bank of kits at the right, 16 pads each. One click switches; the shelf stays open and the
+   page under it stays in use (it is no dialog: nothing is dimmed or locked, every key of the page works on).
+     PATTERN or KIT on the LCD opens it, the same field again closes it (the other field moves the focus to its pads);
+     Alt+click on either, or the shelf's ALL key, opens the full window (every slot; copy, paste, rename, clear).
+     A pattern pad shows its first 16 steps (a mark where any track has a trig) and the kit it plays. NEXT: while the machine
+     plays, a click waits for the pattern end; NOW: it switches at once. Shift+click: at once in either.
+     The banks follow the pattern and the kit that play; a bank key shows another one until they change.
+   The shelf owns no slot and asks no question: the page gives it its state and its commands, the ones the full windows use.
+     Shelf.connect({ kits, ready(), now(), pattern(p), kit(k), goPattern(p, now), loadKit(k), saveKit(), all(kind), resized(), tips })
+       now() -> {pat, queued, playing, song, kit, edited}   pattern(p) -> {name, loaded, has, len, kit (or null), steps: [16 bools]}
+       kit(k) -> {name, loaded, empty}
+     Shelf.draw() after anything changed (it writes only what differs, so a pad is never replaced under the pointer).
+   Plain DOM, ES2020 (an older WebKit, deskCompat.js). */
+const Shelf = (() => {
+	const two = n => String(n).padStart(2, "0"), BANK = 16;
+	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null;
+	const pads = { pat: [], kit: [] };
+	const set = (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); };
+	const text = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+	/* the marks of 16 steps as one path, in a box of 64 x 6: a trig a full bar, no trig a dot at the foot */
+	function marks(steps) {
+		let on = "", off = "";
+		for (let i = 0; i < 16; i++) { const x = i * 4 + (i >> 2) * 0.6; if (steps && steps[i]) on += `M${x.toFixed(1)} 0h2.2v6h-2.2z`; else off += `M${x.toFixed(1)} 5h2.2v1h-2.2z`; }
+		return { on, off };
+	}
+	function bankOf(kind, i) { return Math.floor(i / BANK); }
+	const bankName = (kind, b) => kind === "pat" ? "ABCDEFGH"[b] : `${b * BANK + 1}–${b * BANK + BANK}`;
+	function build() {
+		const banks = (kind, n) => `<div class="shbanks" role="group" aria-label="${kind === "pat" ? "Pattern" : "Kit"} bank">` + Array.from({ length: n }, (_, b) =>
+			`<button type="button" data-shbank="${kind}:${b}" aria-pressed="false" title="${kind === "pat" ? "Patterns" : "Kits"} ${kind === "pat" ? bankName(kind, b) + "01 to " + bankName(kind, b) + "16" : bankName(kind, b).replace("–", " to ")}">${bankName(kind, b)}</button>`).join("") + "</div>";
+		const pad = kind => Array.from({ length: BANK }, (_, i) => `<button type="button" class="shpad sh${kind}" data-shpad="${kind}:${i}"><span class="shtop"><b></b><small></small></span>` +
+			(kind === "pat" ? `<svg viewBox="0 0 64 6" preserveAspectRatio="none" aria-hidden="true"><path class="off"/><path class="on"/></svg>` : `<span class="shname"></span>`) + "</button>").join("");
+		const T = host.tips || {};
+		el.innerHTML = `<section class="shgroup" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` +
+			`<div class="shbanks shmode" role="group" aria-label="When a pattern starts"><button type="button" data-shmode="next" aria-pressed="true" title="While the machine plays, a pattern starts when the one that plays ends">Next</button><button type="button" data-shmode="now" aria-pressed="false" title="${T.now || "A pattern starts at once"}">Now</button></div>` +
+			`<button type="button" class="shall" data-shall="pat" title="All 128 patterns in one window: copy, paste, clear (Alt+click on PATTERN)">All</button></header><div class="shpads">${pad("pat")}</div></section>` +
+			`<section class="shgroup" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
+			`<button type="button" class="shall" data-shsave title="${T.save || "Save the kit"}">Save</button>` +
+			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>`;
+		for (const b of el.querySelectorAll("[data-shpad]")) { const kind = b.dataset.shpad.split(":")[0]; pads[kind].push({ b, id: b.querySelector("b"), sub: b.querySelector("small"), on: b.querySelector(".on"), off: b.querySelector(".off"), name: b.querySelector(".shname") }); }
+	}
+	/* the bank follows what plays (or waits) when that changes; a song goes through patterns by itself: the bank stays */
+	function follow(n) {
+		const p = n.queued != null ? n.queued : n.pat;
+		if (p !== seen.pat) { if (seen.pat < 0 || !n.song) bank.pat = bankOf("pat", p); seen.pat = p; }
+		if (n.kit !== seen.kit) { if (seen.kit < 0 || !n.song) bank.kit = bankOf("kit", n.kit); seen.kit = n.kit; }
+	}
+	function draw() {
+		if (!host || !open) return;
+		const n = host.now(), ready = host.ready(); follow(n);
+		for (const b of el.querySelectorAll("[data-shbank]")) { const [kind, i] = b.dataset.shbank.split(":"); set(b, "aria-pressed", String(+i === bank[kind])); b.classList.toggle("has", bankOf(kind, kind === "pat" ? n.pat : n.kit) === +i); }
+		for (const b of el.querySelectorAll("[data-shmode]")) set(b, "aria-pressed", String(b.dataset.shmode === mode));
+		const sv = el.querySelector("[data-shsave]"); sv.disabled = !ready || !n.edited; sv.classList.toggle("lit", !!n.edited);
+		pads.pat.forEach((o, i) => {
+			const p = bank.pat * BANK + i, d = host.pattern(p), cur = p === n.pat, q = n.queued != null && p === n.queued && !cur, m = marks(d.loaded ? d.steps : null);
+			text(o.id, d.name); text(o.sub, !d.loaded ? "…" : d.has || cur ? (d.kit != null ? "K" + two(d.kit + 1) : String(d.len)) : "");
+			set(o.on, "d", m.on); set(o.off, "d", m.off);
+			o.b.className = "shpad shpat" + (cur ? " cur" : "") + (q ? " q" : "") + (d.loaded && !d.has && !cur ? " empty" : ""); o.b.disabled = !ready;
+			set(o.b, "aria-pressed", String(cur));
+			set(o.b, "title", `${d.name} · ${!d.loaded ? "still being read" : d.has ? d.len + " steps" + (d.kit != null ? " · plays kit K" + two(d.kit + 1) + (host.kit(d.kit).name ? " " + host.kit(d.kit).name : "") : "") : "empty"}${cur ? " · current" : ""}${q ? " · waits for the pattern end" : ""}. ${n.playing && mode === "next" ? "Click: starts at the pattern end. Shift+click: now" : "Click switches"}`);
+		});
+		pads.kit.forEach((o, i) => {
+			const k = bank.kit * BANK + i, d = host.kit(k), cur = k === n.kit;
+			text(o.id, "K" + two(k + 1)); text(o.sub, cur && n.edited ? "edited" : ""); text(o.name, !d.loaded ? "…" : d.empty && !cur ? "empty" : d.name || "(no name)");
+			o.b.className = "shpad shkit" + (cur ? " cur" : "") + (d.loaded && d.empty && !cur ? " empty" : ""); o.b.disabled = !ready;
+			set(o.b, "aria-pressed", String(cur));
+			set(o.b, "title", `K${two(k + 1)} ${!d.loaded ? "still being read" : d.name || (d.empty ? "empty" : "(no name)")}${cur ? " · current kit" + (n.edited ? ", edited" : "") : ". Click loads it. " + ((host.tips || {}).kit || "")}`);
+		});
+	}
+	const field = kind => document.querySelector(kind === "kit" ? "#kitf" : "#pat");
+	function mark() { for (const k of ["pat", "kit"]) { const f = field(k); if (f) set(f, "aria-expanded", String(open === k)); } }
+	function focusPad(kind) { const c = pads[kind].find(o => o.b.classList.contains("cur")) || pads[kind][0]; if (c) c.b.focus({ preventScroll: true }); }
+	function show(kind) {
+		if (!host) return; const was = open; open = kind;
+		if (!was) { seen = { pat: -1, kit: -1 }; el.hidden = false; document.documentElement.classList.add("shelfopen"); }
+		draw(); mark(); if (!was && host.resized) host.resized();
+	}
+	function close(back) {
+		if (!open) return; const k = open; open = null; el.hidden = true; document.documentElement.classList.remove("shelfopen"); mark();
+		if (back) field(k).focus(); if (host.resized) host.resized();
+	}
+	/* a click on an LCD field: true when the shelf took it (with Alt the full window opens) */
+	function press(kind, e, keyboard) {
+		if (!host) return false; if (e && e.altKey) { host.all(kind); return true; }
+		if (open === kind) close(false); else { show(kind); if (keyboard) focusPad(kind); }
+		return true;
+	}
+	function click(e) {
+		const t = e.target.closest("button"); if (!t || t.disabled || !el.contains(t)) return;
+		if (t.dataset.shbank) { const [kind, b] = t.dataset.shbank.split(":"); bank[kind] = +b; draw(); }
+		else if (t.dataset.shmode) { mode = t.dataset.shmode; draw(); }
+		else if (t.dataset.shall) host.all(t.dataset.shall);
+		else if ("shsave" in t.dataset) host.saveKit();
+		else if (t.dataset.shpad) {
+			const [kind, i] = t.dataset.shpad.split(":"), s = bank[kind] * BANK + +i, n = host.now();
+			if (kind === "pat") { if (s !== n.pat || n.queued != null) host.goPattern(s, mode === "now" || e.shiftKey); }
+			else if (s !== n.kit) host.loadKit(s);
+		}
+	}
+	/* the arrows move over the pads (8 to a row), Esc closes: only while the focus is on the shelf */
+	function key(e) {
+		if (e.metaKey || e.ctrlKey || e.altKey) return;
+		if (e.key === "Escape") { close(true); e.preventDefault(); e.stopPropagation(); return; }
+		if (e.key === "Enter") { e.stopPropagation(); return; }	/* a button's own */
+		const p = e.target.closest("[data-shpad]"), d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key]; if (!p || !d) return;
+		const [kind, i] = p.dataset.shpad.split(":"); let to = +i + d, k = kind; e.preventDefault(); e.stopPropagation();
+		if (d === 1 && +i % 8 === 7 && kind === "pat") { k = "kit"; to = +i - 7; } else if (d === -1 && +i % 8 === 0 && kind === "kit") { k = "pat"; to = +i + 7; }
+		if (to >= 0 && to < BANK) pads[k][to].b.focus({ preventScroll: true });
+	}
+	function connect(h) { host = h; el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); mark(); }
+	return { connect, draw, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
+})();
+if (typeof module !== "undefined") module.exports = { Shelf };
+
 /* ---- shared/deskTogglePaint.js ---- */
 "use strict";
 /* A drag across toggle keys (the M and S keys), one module for both editors (skins/shared/): pure, values in,
@@ -3354,6 +3471,7 @@ function applyPattern(p){const kc=S.patKit[p]!==S.kit;
 
 /* ===== Top bar ===== */
 function renderTop(){
+ Shelf.draw();
  $$("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.ws===S.ws));
  {const ck=$("#controlkey");if(ck){ck.setAttribute("aria-pressed",S.ws==="control");ck.classList.toggle("on",S.ws==="control");const l=ck.querySelector(".led");if(l)l.classList.toggle("on",S.ws==="control")}}
  const lkk=$("#learnkey");if(lkk){lkk.setAttribute("aria-pressed",S.learn);lkk.classList.toggle("on",!!S.learn)}
@@ -6283,7 +6401,7 @@ function drawPatLib(){const p=LIB.sel,cur=S.pat,dis=c=>c?" disabled":"";
  <div class="libfoot"><span>Arrows move · A–H jump to a bank · Enter queues · Shift+click or Now switches now · Alt+click selects · Delete clears · drag a slot onto another to copy · Esc closes</span><span class="fw" title="${PTIP.go}">Queued = blinking</span></div>`}
 let LCLIP=null;
 function libSig(){return[LIB.open,LIB.sel,LIB.renaming,S.pat,S.queued,S.kit,S.kitState,S.workName,S.playing,S.len,LCLIP?.type,LCLIP?.from,hasPat(S.pat),S.patKit.join(),S.kits.map(k=>k.name+(k.empty?0:1)).join("|"),S.patInfo.map(x=>+x.has+"."+x.len).join()].join("~")}
-function drawLib(focus){if(!LIB.open||LIB.drag)return;const sig=libSig(),pop=$("#libpop"),had=focus||pop.contains(document.activeElement);
+function drawLib(focus){Shelf.draw();if(!LIB.open||LIB.drag)return;const sig=libSig(),pop=$("#libpop"),had=focus||pop.contains(document.activeElement);
  if(sig===LIB.sig&&pop.firstChild){if(focus&&!pop.contains(document.activeElement))libFocus();return}
  /* a slot that arrives while a name is typed redraws the list: the text and the caret stay */
  const was=LIB.renaming!=null&&LIB.renaming===LIB.typed?$("#lsin"):null,typed=was&&[was.value,was.selectionStart,was.selectionEnd];
@@ -6294,7 +6412,7 @@ function libFocus(){const pop=$("#libpop"),el=pop.querySelector(".ls[aria-select
  if(pop.scrollHeight>pop.clientHeight){const a=el.getBoundingClientRect(),b=pop.getBoundingClientRect();if(a.top<b.top)pop.scrollTop-=b.top-a.top+8;else if(a.bottom>b.bottom)pop.scrollTop+=a.bottom-b.bottom+8}}
 function placeLib(){const pop=$("#libpop"),r=$(".lcdpanel").getBoundingClientRect(),top=Math.max(16,r.bottom+8);pop.style.top=(top+scrollY)+"px";pop.style.maxHeight=Math.max(240,innerHeight-top-12)+"px";pop.style.left=Math.max(16,(document.documentElement.clientWidth-pop.offsetWidth)/2+scrollX)+"px"}
 function openLib(kind){if(!engReady()){toast("The engine is not ready yet.");return}closePicker();closeK();if(LIB.open)closeLib(false);LIB.open=kind;LIB.sel=kind==="kit"?S.kit:(S.queued??S.pat);LIB.renaming=null;$("#libpop").hidden=false;drawLib();placeLib();libFocus();$(kind==="kit"?"#kitf":"#pat").setAttribute("aria-expanded","true")}
-function closeLib(back){if(!LIB.open)return;const k=LIB.open;LIB.open=null;LIB.sig="";LIB.renaming=null;LIB.drag=null;$("#libpop").hidden=true;const t=$(k==="kit"?"#kitf":"#pat");t.setAttribute("aria-expanded","false");if(back)t.focus()}
+function closeLib(back){if(!LIB.open)return;const k=LIB.open;LIB.open=null;LIB.sig="";LIB.renaming=null;LIB.drag=null;$("#libpop").hidden=true;const t=$(k==="kit"?"#kitf":"#pat");t.setAttribute("aria-expanded","false");Shelf.mark();if(back)t.focus()}
 function toggleLib(kind){LIB.open===kind?closeLib(false):openLib(kind)}
 addEventListener("resize",()=>{if(LIB.open)placeLib()});
 function relinkCur(k){S.patKit[S.pat]=k}
@@ -6354,6 +6472,14 @@ function libAct(a){const k=LIB.sel,kit=LIB.open==="kit";
  ({close:()=>closeLib(true),load:()=>kitLoad(k),save:kitSave,saveas:()=>kitSaveAs(k),reload:kitReload,undokit:kitUndo,rename:()=>startRename(k),
    copy:()=>kit?kitCopy(k):patCopy(k),paste:()=>kit?kitPaste(k):patPaste(k),clear:()=>kit?kitClear(k):patClear(k),go:()=>patGo(k,false),now:()=>patGo(k,true)})[a]?.()}
 
+/* ----- the shelf under the top bar (shared/deskShelf.js): the same slots and the same commands, 16 patterns and 16 kits at a time ----- */
+Shelf.connect({kits:128,ready:engReady,now:()=>({pat:S.pat,queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited"}),
+ pattern(p){const cur=p===S.pat,d=S.patData[p],tr=cur?[...S.tracks,...S.midi]:d?d.tr:[];
+  return{name:patName(p),loaded:!READING.pattern.has(p),has:hasPat(p),len:patLen(p),kit:S.patKit[p],steps:Array.from({length:16},(_,s)=>tr.some(t=>!!t.steps[s]))}},
+ kit:k=>({name:kDisp(k),loaded:!READING.kit.has(k),empty:S.kits[k].empty}),
+ goPattern:(p,now)=>goPattern(p,now),loadKit:k=>kitLoad(k),saveKit:()=>saveKit(),all:kind=>toggleLib(kind),resized:()=>redraw(),
+ tips:{now:escH(PTIP.now),save:escH(KTIP.save),kit:"Over unsaved edits the editor asks first"}});
+
 /* ----- mouse ----- */
 /* review 1 (B-094): every modal locks: a click outside the library no longer closes it (Esc, its close key) */
 document.addEventListener("click",e=>{if(!LIB.open||!$("#libpop").contains(e.target)||e.target.closest?.("#lsin"))return;
@@ -6379,12 +6505,12 @@ document.addEventListener("drop",e=>{if(!LIB.drag)return;const t=libTarget(e.tar
  if(d.kit)kitPut(to,kitSrc(d.v),"Copy");else patPut(to,patSrc(d.v),"Copy");drawLib(true)});
 document.addEventListener("dragend",()=>{if(!LIB.drag&&!$$("#libpop .dragging").length)return;LIB.drag=null;drawLib(true)});
 /* ----- keyboard (capture, so the panel owns its keys while it is open) ----- */
-[["Enter / Space on KIT or the pattern","","Open the kit library / pattern chooser"],["Arrows","","Move (kits: without loading)"],["Enter","","Kits: load (a click loads too; Alt+click only selects). Patterns: queue (⇧-click or Now: at once)"],
+[["Enter / Space on KIT or the pattern","","Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"],["Arrows","","Move (kits: without loading)"],["Enter","","Kits: load (a click loads too; Alt+click only selects). Patterns: queue (⇧-click or Now: at once)"],
  ["A–H","","Patterns: jump to a bank"],["F2","","Kits: rename (or click the selected kit's name)"],["Delete","","Clear the slot"],
  ["C / V","cmd","Copy / paste the slot"],["Z","cmd","Undo a paste, clear or rename"],["Escape","","Close"]]
  .forEach(([k,m,d],i)=>Keys.bind({id:["lib-open","lib-move","lib-load","lib-bank","lib-rename","lib-clear","lib-copy-paste","lib-undo","lib-close"][i],scope:"library",keys:[k],mod:m,group:"Kit library, pattern chooser",does:d}));
 document.addEventListener("keydown",e=>{
- if(!LIB.open){if((e.key==="Enter"||e.key===" ")&&(e.target.id==="kitf"||e.target.id==="pat")){e.preventDefault();e.stopImmediatePropagation();openLib(e.target.id==="kitf"?"kit":"pat")}return}
+ if(!LIB.open){if((e.key==="Enter"||e.key===" ")&&(e.target.id==="kitf"||e.target.id==="pat")){e.preventDefault();e.stopImmediatePropagation();Shelf.press(e.target.id==="kitf"?"kit":"pat",e,true)}return}
  if(!$("#dlg").hidden||!$("#kpop").hidden)return; /* a question, or the Kit list open over the panel: its keys */
  if(e.target.id==="lsin"){if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();finishRename(e.key==="Enter")}e.stopImmediatePropagation();return}
  if(e.key==="Enter"&&e.target.closest?.("#libpop button:not(.ls)")){e.stopImmediatePropagation();return} /* a button's own: Enter presses it */
@@ -6909,8 +7035,8 @@ document.addEventListener("click",e=>{
  const sc=e.target.closest("[data-sec]");if(sc){if(e.altKey&&sc.dataset.sec==="clear")clearPattern();else secAction(sc.dataset.sec);return}
  if(e.target.closest("#syncf.warn")){sendDialog();return}
  if(e.target.closest("#kitPrev,#kitNext")){kitStep(e.target.closest("#kitNext")?1:-1);return}
- if(e.target.closest("#kitf")){toggleLib("kit");return}
- if(e.target.closest("#pat")){toggleLib("pat");return}
+ if(e.target.closest("#kitf")){Shelf.press("kit",e);return}
+ if(e.target.closest("#pat")){Shelf.press("pat",e);return}
  if(e.target.closest("#learnkey")){if(!S.learn&&LD().paused){toast("LEARN is paused: "+LD().paused);return}S.learn=!S.learn;S.learnT=null;document.body.classList.toggle("learn",S.learn);renderTop();if(S.learn)toast("LEARN: click a value and turn a knob on your controller (or press 1-8 for a knob row), or click a key and press a pad.");if(HOST.learning)HOST.learning(S.learn);return}
  if(e.target.closest("#controlkey")){toggleControlPage();return}
  const tb=e.target.closest("#tabs button");if(tb){goWs(tb.dataset.ws);return}

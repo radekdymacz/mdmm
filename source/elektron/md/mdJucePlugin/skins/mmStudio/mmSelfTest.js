@@ -500,7 +500,7 @@ window.MMDiagnostics = {};
 		});
 		await check("one modal system: the library centred over a backdrop, Esc closes it; a question starts on Cancel and keeps its place", async () => {
 			const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-			$("#kitf").click(); await sleep(400);
+			$("#kitf").dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true })); await sleep(400);
 			const lib = $("#libpop"), r = lib.getBoundingClientRect(), bg = $("#modalbg");
 			const centred = Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2;
 			const open1 = !lib.hidden && bg && !bg.hidden && lib.contains(document.activeElement);

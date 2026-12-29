@@ -54,7 +54,7 @@ The songs of factory memory are in the editor, and they play. The arrangement fo
 
 The patterns of factory memory are in the editor, and they play. See "PATTERN QUEUE AND CHOOSER" below.
 
-1. Click the pattern on the LCD. The chooser opens.
+1. Hold [⌥] and click the pattern on the LCD. The chooser opens.
 2. Click a pattern that holds trigs. The kit of the pattern loads with it.
 3. Press {key:play-stop}. The step moves through the pattern and the output is not silent.
 4. Press {key:play-stop} again, and choose another pattern the same way.
@@ -402,7 +402,7 @@ Pick any of the 128 patterns from the chooser. A pattern chosen while the machin
 
 ![The pattern chooser](shot:md-pattern-chooser)
 
-1. Click the pattern on the LCD. The chooser shows 8 banks of 16. A slot with no trigs says EMPTY. Every other slot gives its length and kit.
+1. Hold [⌥] and click the pattern on the LCD. The chooser shows 8 banks of 16. A slot with no trigs says EMPTY. Every other slot gives its length and kit.
 2. Press a bank letter, or click the key of a bank. The selection moves to that bank.
 3. Click a pattern. With the machine stopped, it switches at once.
 4. Press {key:play-stop}. While it plays, click **›** on the LCD. The next pattern is queued, and it starts at the end of the one that plays.
@@ -418,7 +418,7 @@ The kit library and the song slots load, copy, paste, rename and clear a slot. E
 
 ### Kit slots
 
-1. Click **KIT** on the LCD. The kit library opens.
+1. Hold [⌥] and click **KIT** on the LCD. The kit library opens.
 2. Click a slot with [⌥] held. It is selected and not loaded.
 3. Click **Copy**. [⌥] click another slot and click **Paste**. Answer **Overwrite** when the editor asks.
 4. Press {key:undo}. The slot is back.

@@ -117,9 +117,9 @@ The machine's [FUNCTION] key gives the other keys a second job. The editor has n
 ## KIT AND SONG KEYS
 <!-- rows: MM-025 MM-026 @d2a720 -->
 
-On the machine [KIT] opens the kit menu. In the editor click the <KIT> field of the LCD to open the kit library. Chapter 6 describes it.
+On the machine [KIT] opens the kit menu. In the editor hold [⌥] and click the <KIT> field of the LCD to open the kit library. Chapter 6 describes it.
 
-1. Click <KIT> on the LCD. The kit library opens.
+1. Hold [⌥] and click <KIT> on the LCD. The kit library opens.
 2. Click another kit. It loads.
 3. Click the first kit again, then press {key:close-dialog}.
 
@@ -149,7 +149,7 @@ The sixteen TRIG keys play notes and set trigs. In the editor:
 
 To set a trig on a step, as the TRIG keys do in grid mode, click the piano roll, or open the step menu (the ⋯ on a selected step, or a right-click).
 
-On the machine, [BANK] + [TRIG] picks a pattern. In the editor click the <PATTERN> field of the LCD for the pattern chooser, or the **‹** and **›** keys beside it. Chapter 4 describes picking.
+On the machine, [BANK] + [TRIG] picks a pattern. In the editor hold [⌥] and click the <PATTERN> field of the LCD for the pattern chooser, or the **‹** and **›** keys beside it. Chapter 4 describes picking.
 
 1. Click **›** beside <PATTERN>. The next pattern is selected.
 2. Click **‹**. The pattern before it is selected again.
@@ -192,7 +192,7 @@ The machine's BANK GROUP and BANK keys choose the pattern bank. The pattern choo
 
 ![The pattern chooser](shot:mm-pattern-chooser)
 
-1. Click <PATTERN> on the LCD. The chooser lists the 128 patterns A01 to H16, with the eight bank keys A to H.
+1. Hold [⌥] and click <PATTERN> on the LCD. The chooser lists the 128 patterns A01 to H16, with the eight bank keys A to H.
 2. Each tile gives the length of its pattern and the kit it recalls. An empty pattern reads EMPTY.
 3. Press [D], then [E], then click the key of bank G. The selection moves into that bank each time.
 4. Click a pattern that recalls another kit. The machine loads that kit.

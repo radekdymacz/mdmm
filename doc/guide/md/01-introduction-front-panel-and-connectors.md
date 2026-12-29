@@ -68,7 +68,7 @@ In CLASSIC mode a pattern holds trigs only. In EXTENDED mode a pattern also hold
 
 In CLASSIC mode the lock lane says that its locks are muted. The locks are not lost: they come back when you switch to EXTENDED. In CLASSIC the pattern chooser shows no kit under any pattern.
 
-4. Click the pattern name in the LCD to open the pattern chooser. In EXTENDED it shows each pattern's kit, in CLASSIC it does not.
+4. Hold [⌥] and click the pattern name in the LCD to open the pattern chooser. In EXTENDED it shows each pattern's kit, in CLASSIC it does not.
 5. Press {key:close-dialog} to close it.
 
 ![The pattern chooser in CLASSIC mode](shot:md-top-mode-classic)
@@ -91,7 +91,7 @@ While you hold [⌥], the keys it changes say what they do then. **Clr** becomes
 
 Patterns are in eight banks, A to H, of 16 patterns each.
 
-1. Click the pattern name in the LCD. The pattern chooser opens.
+1. Hold [⌥] and click the pattern name in the LCD. The pattern chooser opens.
 2. Press a letter from {key:lib-bank} to jump to that bank, or click a bank key.
 3. Click a pattern. While the machine plays, it starts the pattern when the current one ends. When it is stopped, the pattern changes at once.
 4. Press {key:close-dialog} to close the chooser.
@@ -178,7 +178,7 @@ The LCD's second line has a **PLAY** field on every workspace. It reads PAT in p
 
 ### Kits and songs
 
-Click the **Kit** field of the LCD to open the kit library. Chapter 3 describes it. The ‹ and › keys beside the kit name load the previous and the next kit, and go round from K64 to K01. If the kit has unsaved edits, the editor asks first.
+Hold [⌥] and click the **Kit** field of the LCD to open the kit library. Chapter 3 describes it. The ‹ and › keys beside the kit name load the previous and the next kit, and go round from K64 to K01. If the kit has unsaved edits, the editor asks first.
 
 The machine's song menu is the **Songs** column of the Song workspace: load, save, save to another slot with a name, copy, paste, clear and rename. Chapter 9 describes it.
 

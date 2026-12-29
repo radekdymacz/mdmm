@@ -79,9 +79,25 @@ The pattern chooser shows all 128 patterns as eight banks of 16 slots. Each slot
 
 ![The pattern chooser](shot:md-pattern-chooser)
 
+### The shelf
+
+The shelf is the quick way to change the pattern or the kit. It opens under the top bar and stays open. You can work on the page under it.
+
+1. Click the <PATTERN> or the <KIT> field of the LCD. The shelf opens with 16 patterns on the left and 16 kits on the right.
+2. Click a bank key, A to H, or a range of kits, 1 to 16 and up, to see others.
+3. Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.
+4. Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.
+5. Click the same field again to close the shelf.
+
+Each pattern shows a mark for each of its first 16 steps that has a trig, and the kit it links to. Click **Now** to make each click change the pattern at once, or hold [⇧] for one click. **Save** saves the current kit.
+
+**All** opens the full window: the pattern chooser with all 128 patterns, or the kit library with all 64 kits. Copy, paste, clear and rename are there. [⌥]-click on the LCD field opens it too.
+
+### The pattern chooser
+
 To choose a pattern:
 
-1. Click the pattern name in the <PATTERN> field of the LCD. The chooser opens. The arrows beside the name step to the previous and next pattern without it.
+1. Hold [⌥] and click the pattern name in the <PATTERN> field of the LCD. The chooser opens. The arrows beside the name step to the previous and next pattern without it.
 2. Click a bank letter, or press the key A to H, to go to that bank. The arrow keys move over the slots.
 3. Click a slot, or press [ENTER]. While the machine is stopped, the pattern changes at once. While it plays, the pattern is queued and starts at the end of the pattern that plays. The pattern name in the LCD and the queued slot blink until it does.
 4. Click a slot with [⇧] held, or click **Now**, to change at once, without waiting for the end of the pattern. While the machine plays, it stops, loads the pattern and plays again.
@@ -129,7 +145,7 @@ The ‹ and › keys beside the kit name in the <KIT> field of the LCD load the 
 
 To drop the tweaks of a kit and load its stored sound again:
 
-1. Click the kit name in the <KIT> field of the LCD. The kit library opens.
+1. Hold [⌥] and click the kit name in the <KIT> field of the LCD. The kit library opens.
 2. Click **Reload** under **Current**. The button is available only when the kit has unsaved edits. The edits are lost and the kit is as stored.
 
 ![The kit library with Reload](shot:md-kit-reload)

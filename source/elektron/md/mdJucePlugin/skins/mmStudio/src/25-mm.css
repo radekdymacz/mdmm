@@ -51,8 +51,8 @@ img,svg,canvas{-webkit-user-drag:none}
 .ws-seq #main>.lanewrap{border-top:2px solid var(--print);margin-top:5px}
 /* 2026-10-12: no trig type row and no A F L row under the roll (a trig's marks are on its note): the roll takes their
    height; a MIDI track keeps its VEL row */
-#seq canvas.roll[data-big]{height:clamp(160px,calc(100vh - 494px),620px)!important}
-#seq.midi canvas.roll[data-big]{height:clamp(160px,calc(100vh - 518px),620px)!important}
+#seq canvas.roll[data-big]{height:clamp(160px,calc(var(--pvh,100vh) - 494px),620px)!important}
+#seq.midi canvas.roll[data-big]{height:clamp(160px,calc(var(--pvh,100vh) - 518px),620px)!important}
 .genbar .pagectl .pleds{align-self:center}
 /* under the roll: ? and the roll keys on the left, the page keys on the right */
 .ws-seq #main>.genbar .pagectl{margin-left:0!important}
@@ -214,7 +214,9 @@ body.dockother #rail .railparams>:is(.lpspace,.pagetabs,.pkcol),body.dockother #
 /* the stick takes the height the keyboard (--kb) and the rows around it leave, and never the width its rows need */
 .perf{--kb:clamp(96px,20vh,190px);--rest:246px}
 .perf.map{--kb:clamp(84px,14vh,150px);--rest:276px}
-.perf3{--joy:clamp(240px,min(calc(100vh - var(--kb) - var(--rest)),calc(100vw - 870px)),640px);--gut:24px;grid-template-columns:minmax(0,1fr) minmax(360px,440px)!important;gap:var(--gut)!important;min-height:0;align-items:stretch!important}
+/* with the shelf open the keys give it a little height, so the page still fits a 900 px window */
+.shelfopen .perf:not(.map){--kb:clamp(96px,17.5vh,190px)}
+.perf3{--joy:clamp(240px,min(calc(var(--pvh,100vh) - var(--kb) - var(--rest)),calc(100vw - 870px)),640px);--gut:24px;grid-template-columns:minmax(0,1fr) minmax(360px,440px)!important;gap:var(--gut)!important;min-height:0;align-items:stretch!important}
 .perf .card{align-content:start;grid-template-rows:none!important;gap:8px;min-width:0}
 .perf .card header{min-height:28px;align-items:center;flex-wrap:nowrap;white-space:nowrap}
 .perf .card header>span:not(.seg){min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--print2)}
@@ -294,6 +296,7 @@ body.dockother #rail .railparams>:is(.lpspace,.pagetabs,.pkcol),body.dockother #
 /* @include shared/deskSongSlots.css */
 /* 0.6 wave 4: COPY / PASTE / CLEAR what (skins/shared/deskWhat.js) */
 /* @include shared/deskWhat.css */
+/* @include shared/deskShelf.css */
 
 /* the swing mark's teal (a trig's marks in the roll, 70-seq.js) */
 :root{--swg:#15a39a}

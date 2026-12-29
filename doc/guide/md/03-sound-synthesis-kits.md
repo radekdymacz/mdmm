@@ -15,7 +15,7 @@ The kit library, the Kit workspace and the Mix workspace all read and write the 
 ## LOADING A KIT
 <!-- rows: MD-039 MD-040 @960d37 -->
 
-1. Click the **Kit** field of the LCD, or focus it and press {key:lib-open}. The kit library opens with the 64 slots in rows of sixteen, as in the pattern chooser.
+1. Hold [⌥] and click the **Kit** field of the LCD. The kit library opens with the 64 slots in rows of sixteen, as in the pattern chooser.
 2. Click a slot. The machine loads the kit at once. The slot you clicked becomes the current kit.
 3. Press {key:close-dialog} to close the library.
 
@@ -62,7 +62,7 @@ To throw away your edits to the current kit, click **Reload** in the kit library
 
 To get back the kit lost to your last load or save:
 
-1. Open the kit library: click the **KIT** field on the LCD.
+1. Open the kit library: hold [⌥] and click the **KIT** field on the LCD.
 2. Click **UNDO KIT**. The lost kit plays again, with its unsaved edits, and the slot it came from becomes the current kit.
 3. Click **Save** to keep it.
 

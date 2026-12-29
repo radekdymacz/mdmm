@@ -204,7 +204,7 @@ To clear the whole track, or only some of its parts, use **Clear…** in the LCD
 
 A pattern copy takes the whole pattern: the notes, locks, MIDI notes, the arpeggiator, transpose, swing and slide, and the link to the kit.
 
-1. Open the pattern chooser: click the pattern field of the LCD.
+1. Open the pattern chooser: hold [⌥] and click the pattern field of the LCD.
 2. Click the slot to copy, then **Copy**.
 3. Click the target slot, then **Paste**. The slot shows the length and kit of the copy at once.
 4. Press {key:undo} to take the paste back.

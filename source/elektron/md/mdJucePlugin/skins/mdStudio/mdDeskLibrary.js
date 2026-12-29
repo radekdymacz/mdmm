@@ -94,7 +94,7 @@ function libFocus() {
 }
 function placeLib() { const pop = $("#libpop"), r = $(".lcdpanel").getBoundingClientRect(), top = Math.max(16, r.bottom + 8); pop.style.top = (top + scrollY) + "px"; pop.style.maxHeight = Math.max(240, innerHeight - top - 12) + "px"; pop.style.left = Math.max(16, (document.documentElement.clientWidth - pop.offsetWidth) / 2 + scrollX) + "px"; }
 function openLib(kind) { closePicker(); closeK(); if (LIB.open) closeLib(false); LIB.open = kind; LIB.sel = kind === "kit" ? V.kit : (V.queued ?? V.pat); LIB.renaming = null; $("#libpop").hidden = false; drawLib(); placeLib(); libFocus(); $(kind === "kit" ? "#kitf" : "#pat").setAttribute("aria-expanded", "true"); }
-function closeLib(back) { if (!LIB.open) return; const k = LIB.open; LIB.open = null; LIB.html = ""; LIB.renaming = null; LIB.drag = null; $("#libpop").hidden = true; const t = $(k === "kit" ? "#kitf" : "#pat"); t.setAttribute("aria-expanded", "false"); if (back) t.focus(); }
+function closeLib(back) { if (!LIB.open) return; const k = LIB.open; LIB.open = null; LIB.html = ""; LIB.renaming = null; LIB.drag = null; $("#libpop").hidden = true; const t = $(k === "kit" ? "#kitf" : "#pat"); t.setAttribute("aria-expanded", "false"); Shelf.mark(); if (back) t.focus(); }
 function toggleLib(kind) { LIB.open === kind ? closeLib(false) : openLib(kind); }
 addEventListener("resize", () => { if (LIB.open) placeLib(); });
 
@@ -141,14 +141,26 @@ function libAct(a) {
 
 /* what the library shows is the documents' and the machine's */
 Bridge.onMessage(m => {
-	if (LIB.open && (m.type === "doc" || m.type === "machine")) setTimeout(() => drawLib(), 30);
+	if ((LIB.open || Shelf.open) && (m.type === "doc" || m.type === "machine")) setTimeout(() => { drawLib(); Shelf.draw(); }, 30);
 });
+
+/* ----- the shelf under the top bar (deskShelf.js): the same slots and the same commands, 16 patterns and 16 kits at a time ----- */
+Shelf.connect({ kits: 64, ready: () => !!V.loaded,
+	now: () => ({ pat: V.pat, queued: V.queued, playing: V.playing, song: V.songMode === true, kit: V.kit, edited: V.kitState === "edited" }),
+	pattern(p) {
+		const d = Docs.patterns[p], steps = Array(16).fill(false); if (d) for (const t of d.tracks) for (const s of t.trigs) if (s < 16) steps[s] = true;
+		return { name: patName(p), loaded: !!d, has: hasPat(p), len: d ? patLen(p) : 16, kit: d && V.mode === "EXTENDED" ? d.kit : null, steps };
+	},
+	kit: k => ({ name: kDisp(k), loaded: kitLoaded(k), empty: kitEmpty(k) }),
+	goPattern: (p, now) => { if (now) cmd("select", { p, now: true }); else goPattern(p); },
+	loadKit: k => kitLoad(k), saveKit: () => saveKit(), all: kind => toggleLib(kind), resized: () => redraw(),
+	tips: { now: escH(PTIP.now), save: escH(KTIP.save), kit: "Over unsaved edits the editor asks first" } });
 
 /* ----- mouse ----- */
 document.addEventListener("click", e => {
 	if (e.target.closest?.("#kitPrev, #kitNext")) { e.stopImmediatePropagation(); if (V.loaded) kitLoad((V.kit + (e.target.closest("#kitNext") ? 1 : -1) + 64) % 64); return; }	/* I-041: the KIT field's ‹ › load the previous / next of the 64 kits as a click in the chooser does */
-	if (e.target.closest?.("#kitf")) { e.stopImmediatePropagation(); toggleLib("kit"); return; }
-	if (e.target.closest?.("#pat")) { e.stopImmediatePropagation(); toggleLib("pat"); return; }
+	if (e.target.closest?.("#kitf")) { e.stopImmediatePropagation(); Shelf.press("kit", e); return; }
+	if (e.target.closest?.("#pat")) { e.stopImmediatePropagation(); Shelf.press("pat", e); return; }
 	/* review 1 (B-094): every modal locks: a click outside the library no longer closes it (Esc, its close key) */
 }, true);
 document.addEventListener("click", e => {
@@ -181,12 +193,12 @@ document.addEventListener("drop", e => {
 document.addEventListener("dragend", () => { if (!LIB.drag && !$$("#libpop .dragging").length) return; LIB.drag = null; drawLib(true); });
 
 /* ----- keyboard (capture, so the panel owns its keys while it is open) ----- */
-[["Enter / Space on KIT or the pattern", "", "Open the kit library / pattern chooser"], ["Arrows", "", "Move (kits: without loading)"], ["Enter", "", "Kits: load (a click loads too). Patterns: queue"],
+[["Enter / Space on KIT or the pattern", "", "Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"], ["Arrows", "", "Move (kits: without loading)"], ["Enter", "", "Kits: load (a click loads too). Patterns: queue"],
  ["A–H", "", "Patterns: jump to a bank"], ["F2", "", "Kits: rename (or click the selected kit's name)"], ["Delete", "", "Clear the slot"],
  ["C / V", "cmd", "Copy / paste the slot"], ["Z", "cmd", "Undo a paste, clear or rename"], ["Escape", "", "Close"]]
 	.forEach(([k, m, d], i) => Keys.bind({ id: ["lib-open", "lib-move", "lib-load", "lib-bank", "lib-rename", "lib-clear", "lib-copy-paste", "lib-undo", "lib-close"][i], scope: "library", keys: [k], mod: m, group: "Kit library, pattern chooser", does: d }));
 document.addEventListener("keydown", e => {
-	if (!LIB.open) { if ((e.key === "Enter" || e.key === " ") && (e.target.id === "kitf" || e.target.id === "pat")) { e.preventDefault(); e.stopImmediatePropagation(); openLib(e.target.id === "kitf" ? "kit" : "pat"); } return; }
+	if (!LIB.open) { if ((e.key === "Enter" || e.key === " ") && (e.target.id === "kitf" || e.target.id === "pat")) { e.preventDefault(); e.stopImmediatePropagation(); Shelf.press(e.target.id === "kitf" ? "kit" : "pat", e, true); } return; }
 	if (!$("#dlg").hidden) return;
 	if (e.target.id === "lsin") { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); finishRename(e.key === "Enter"); } e.stopImmediatePropagation(); return; }
 	if (e.key === "Enter" && e.target.closest?.("#libpop button:not(.ls)")) { e.stopImmediatePropagation(); return; }	/* a button's own: Enter presses it */

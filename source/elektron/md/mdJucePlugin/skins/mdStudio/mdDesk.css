@@ -1263,7 +1263,7 @@ html,body{min-width:1280px}
    rows share the height the lock lane leaves (the lane keeps at least the lock parameter list's height,
    232 px), the lock lane takes the rest and ends at the window's bottom; the Kit page's editors grow with the height. The rail's track
    rows are the grid's (--row), so they stay aligned at every size. */
-:root{--seqhead:22px;--seqfoot:34px;--row:clamp(18px,calc((100vh - 445px) / 16 - 3px),40px)!important}
+:root{--seqhead:22px;--seqfoot:34px;--row:clamp(18px,calc((var(--pvh,100vh) - 445px) / 16 - 3px),40px)!important}
 html,body{height:100%}
 body{box-sizing:border-box;overflow:hidden}
 .app{height:100%;min-height:0;grid-template-rows:auto minmax(0,1fr);max-width:none!important}
@@ -1310,7 +1310,7 @@ body{box-sizing:border-box;overflow:hidden}
    The 22 px itself (firmware E2E 43236965505, macOS 15: lowest canvas.ed.sm, 847 with #main at 825): the card was a grid with the
    screen in a 1fr row at height 100 %, and that WebKit made the screen 22 px taller than its row (the header and one gap), at every
    fader length. So the card is a column flexbox and the screen takes what is left by flex: no percentage height. */
-.fader{height:clamp(64px,calc(100vh - 770px),210px)!important}
+.fader{height:clamp(64px,calc(var(--pvh,100vh) - 770px),210px)!important}
 .strip{padding:4px 3px;gap:4px}
 .strip .pc{height:22px}
 .flow{margin-top:8px;padding:4px 12px}
@@ -2021,7 +2021,7 @@ body.althold #clearLane{color:var(--led);box-shadow:inset 0 0 0 1px var(--led)}
    then the keys: small square caps with the keyboard key on them and a tiny label over them, in the groups'
    title row (Again cream). The bar replaced the old foot row: its height went half to the grid's rows, half to
    the lock lane. Under 1400 px the hints go and the gaps narrow; the summary shrinks to what fits. */
-:root{--genband:58px;--row:clamp(18px,calc((100vh - 428px - var(--genband) / 2) / 16 - 3px),40px)!important}
+:root{--genband:58px;--row:clamp(18px,calc((var(--pvh,100vh) - 428px - var(--genband) / 2) / 16 - 3px),40px)!important}
 /* The GEN bar (Sequence) and the MUTATE bar (Sound), both editors (DESIGN-generators.md §5; the bars' markup:
    deskGenBar.js). The GEN bar is the one bar under the step grid or the piano roll: GEN, a divider, the step
    gestures behind a small ? key, then PAGE (its LEDs, ALL, FOL) at the far right; the MUTATE bar takes the rest of
@@ -2258,6 +2258,44 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .sg>header.hasmenu{justify-content:flex-start}
 .sg>header.hasmenu>span{margin-left:auto}
 .sg>header .lfomenu{flex:none;height:16px;min-height:0;margin:-4px 0;padding:0 7px;font:600 12px var(--mono);line-height:14px;align-self:center}
+/* The shelf (deskShelf.js, both editors): the strip under the top bar with 16 pattern pads and 16 kit pads. In the page's
+   flow: the workspace under it gives the height (--pvh, the height the page's own rules reckon with instead of 100vh). */
+.shelf{--shpad:42px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding:0 0 12px;border-bottom:2px solid var(--print);min-width:0}
+.shelf[hidden]{display:none}
+.shelfopen{--pvh:calc(100vh - 146px)}
+.shelfopen .app{grid-template-rows:auto auto minmax(0,1fr)}
+.shgroup{min-width:0;display:grid;gap:8px;align-content:start}
+.shgroup>header{display:flex;align-items:center;gap:8px;height:24px;min-width:0}
+.shgroup>header .cap{flex:none;margin-right:4px}
+.shgap{flex:1 1 0;min-width:0}
+.shbanks{display:flex;gap:2px;flex:none}
+.shelf .shbanks button,.shelf .shall{height:24px;min-width:26px;padding:0 7px;font:600 11px var(--sans);letter-spacing:.06em;white-space:nowrap}
+.shelf .shmode button,.shelf .shall{letter-spacing:.12em;text-transform:uppercase;padding:0 9px}
+.shelf .shbanks button.has:not([aria-pressed=true]){box-shadow:inset 0 -2px 0 var(--led)}
+.shelf .shbanks button[aria-pressed=true]{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.shelf .shall:disabled{opacity:.4;cursor:default}
+.shelf .shall.lit::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--led);vertical-align:1px}
+.shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}
+.shtop{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
+.shtop b{font:600 12px/14px var(--mono)}
+.shtop small{font:500 10px/14px var(--mono);color:var(--keydim);white-space:nowrap}
+.shpad svg{display:block;width:100%;height:8px}
+.shpad svg .on{fill:var(--keytext)}
+.shpad svg .off{fill:var(--keydim);opacity:.55}
+.shname{font:500 10px/12px var(--mono);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelf .shpad.empty{background:transparent;box-shadow:inset 0 0 0 1px var(--rule);color:var(--print3)}
+.shpad.empty .shtop small{color:var(--print3)}
+.shpad.empty svg .off{fill:var(--print3)}
+.shelf .shpad.empty:hover{background:var(--plate3)}
+.shelf .shpad.cur,.shelf .shpad.cur:hover{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.shpad.cur .shtop small{color:var(--creamtext)}
+.shpad.cur svg .on,.shpad.cur svg .off{fill:var(--creamtext)}
+.shelf .shpad.q{box-shadow:inset 0 0 0 2px var(--led)}
+.shpad.q b{animation:blink .5s steps(2) infinite}
+.shelf .shpad:disabled{opacity:.45;cursor:default}
+@media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
+@media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
 /* 0.3.5, the Song page's left column by hierarchy (mdDeskSong.js): (a) What plays: the PATTERN | SONG switch, big,
    and one live line from the machine; (b) the song; (c) the palette; (d) the selected row. The mode is lit by what
    the machine reports; the arrangement is framed in red while the song plays, and looks as ever otherwise */

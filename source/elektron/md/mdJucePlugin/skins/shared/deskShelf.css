@@ -1,0 +1,38 @@
+/* The shelf (deskShelf.js, both editors): the strip under the top bar with 16 pattern pads and 16 kit pads. In the page's
+   flow: the workspace under it gives the height (--pvh, the height the page's own rules reckon with instead of 100vh). */
+.shelf{--shpad:42px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding:0 0 12px;border-bottom:2px solid var(--print);min-width:0}
+.shelf[hidden]{display:none}
+.shelfopen{--pvh:calc(100vh - 146px)}
+.shelfopen .app{grid-template-rows:auto auto minmax(0,1fr)}
+.shgroup{min-width:0;display:grid;gap:8px;align-content:start}
+.shgroup>header{display:flex;align-items:center;gap:8px;height:24px;min-width:0}
+.shgroup>header .cap{flex:none;margin-right:4px}
+.shgap{flex:1 1 0;min-width:0}
+.shbanks{display:flex;gap:2px;flex:none}
+.shelf .shbanks button,.shelf .shall{height:24px;min-width:26px;padding:0 7px;font:600 11px var(--sans);letter-spacing:.06em;white-space:nowrap}
+.shelf .shmode button,.shelf .shall{letter-spacing:.12em;text-transform:uppercase;padding:0 9px}
+.shelf .shbanks button.has:not([aria-pressed=true]){box-shadow:inset 0 -2px 0 var(--led)}
+.shelf .shbanks button[aria-pressed=true]{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.shelf .shall:disabled{opacity:.4;cursor:default}
+.shelf .shall.lit::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--led);vertical-align:1px}
+.shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}
+.shtop{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
+.shtop b{font:600 12px/14px var(--mono)}
+.shtop small{font:500 10px/14px var(--mono);color:var(--keydim);white-space:nowrap}
+.shpad svg{display:block;width:100%;height:8px}
+.shpad svg .on{fill:var(--keytext)}
+.shpad svg .off{fill:var(--keydim);opacity:.55}
+.shname{font:500 10px/12px var(--mono);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelf .shpad.empty{background:transparent;box-shadow:inset 0 0 0 1px var(--rule);color:var(--print3)}
+.shpad.empty .shtop small{color:var(--print3)}
+.shpad.empty svg .off{fill:var(--print3)}
+.shelf .shpad.empty:hover{background:var(--plate3)}
+.shelf .shpad.cur,.shelf .shpad.cur:hover{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.shpad.cur .shtop small{color:var(--creamtext)}
+.shpad.cur svg .on,.shpad.cur svg .off{fill:var(--creamtext)}
+.shelf .shpad.q{box-shadow:inset 0 0 0 2px var(--led)}
+.shpad.q b{animation:blink .5s steps(2) infinite}
+.shelf .shpad:disabled{opacity:.45;cursor:default}
+@media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
+@media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}

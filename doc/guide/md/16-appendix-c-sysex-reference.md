@@ -14,7 +14,7 @@ Set kit name is 0x55. Renaming the current kit in the kit library sends it.
 
 To see the kit messages work:
 
-1. Click <KIT> on the LCD. The kit library opens.
+1. Hold [⌥] and click <KIT> on the LCD. The kit library opens.
 2. Alt-click a slot. It is selected, not loaded.
 3. Click **Copy**, Alt-click another slot and click **Paste**. Answer **Overwrite** when the editor asks. Press {key:undo} and the slot is back as it was.
 4. Click the name of the current kit, type a name and press [Enter]. The working kit is renamed and not saved yet.

@@ -1478,12 +1478,12 @@ body.engwait #main,body.engwait #rail{pointer-events:none;opacity:.6;transition:
 .mx{grid-template-columns:150px repeat(12,minmax(0,1fr)) minmax(48px,1.4fr)!important}
 /* the RECV / SEND flag floats in the Pattern field (no reserved width) */
 .lcdpanel .patf{position:relative}
-.kb{height:clamp(130px,calc(100vh - 620px),250px)!important}
+.kb{height:clamp(130px,calc(var(--pvh,100vh) - 620px),250px)!important}
 .kb .b{height:62%!important}
-.perf.map .kb{height:clamp(110px,calc(100vh - 800px),220px)!important}
+.perf.map .kb{height:clamp(110px,calc(var(--pvh,100vh) - 800px),220px)!important}
 .mxh small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.kb{height:clamp(130px,calc(100vh - 540px),380px)!important}
-.perf.map .kb{height:clamp(110px,calc(100vh - 740px),300px)!important}
+.kb{height:clamp(130px,calc(var(--pvh,100vh) - 540px),380px)!important}
+.perf.map .kb{height:clamp(110px,calc(var(--pvh,100vh) - 740px),300px)!important}
 
 /* v49 (MD): the queued pattern is its own name, blinking; a short inverted flash when it starts */
 .patrow.queued #pat{animation:blink .5s steps(2) infinite}
@@ -1553,7 +1553,7 @@ body.engwait #main,body.engwait #rail{pointer-events:none;opacity:.6;transition:
 .bootscr canvas.fwlcd{height:100%;max-width:100%;image-rendering:pixelated;image-rendering:crisp-edges}
 .bootscr.fading{opacity:0}
 /* ===== v5: Sequence rebalance: the roll takes what is left, the lock lane gets MD height ===== */
-#seq canvas.roll[data-big]{height:clamp(240px,calc(100vh - 512px),640px)!important}
+#seq canvas.roll[data-big]{height:clamp(240px,calc(var(--pvh,100vh) - 512px),640px)!important}
 .ws-seq .lb{height:170px!important}
 .ws-seq .lbscale{height:170px}
 /* MD v58/v59: no LCD panel behind the lane; keys with LED meters */
@@ -1580,22 +1580,22 @@ body.engwait #main,body.engwait #rail{pointer-events:none;opacity:.6;transition:
 .seqcards{margin-top:clamp(12px,calc(3vh - 15px),22px)!important}
 .seqcards .arptrack{height:clamp(62px,calc(20vh - 118px),120px)!important}
 /* ===== Control fills the height ===== */
-.srch,.mxc{height:clamp(36px,calc((100vh - 290px)/10 - 3px),60px)!important}
+.srch,.mxc{height:clamp(36px,calc((var(--pvh,100vh) - 290px)/10 - 3px),60px)!important}
 .sound4 canvas.ed,.sound4 .edblank{height:clamp(86px,calc(50vh - 300px),250px)!important}
 .lfo3 canvas.ed{height:clamp(50px,calc(40vh - 268px),170px)!important}
-#seq canvas.roll[data-big]{height:clamp(240px,calc(100vh - 462px),680px)!important}
+#seq canvas.roll[data-big]{height:clamp(240px,calc(var(--pvh,100vh) - 462px),680px)!important}
 #rail .railparams .pkcol{grid-auto-rows:minmax(0,1fr)!important;gap:2px!important}
-#seq canvas.roll[data-big]{height:clamp(240px,calc(100vh - 498px),660px)!important}
+#seq canvas.roll[data-big]{height:clamp(240px,calc(var(--pvh,100vh) - 498px),660px)!important}
 .ws-seq .lb{height:190px!important}
 .ws-seq .lbscale{height:190px}
 /* fill the height on Perform, Mix and Control too */
-.kb{height:clamp(130px,calc(100vh - 424px),560px)!important}
-.perf.map .kb{height:clamp(110px,calc(100vh - 752px),420px)!important}
-.srch,.mxc{height:clamp(36px,calc((100vh - 222px)/10 - 3px),72px)!important}
-.kb{height:clamp(130px,calc(100vh - 436px),560px)!important}
-.perf.map .kb{height:clamp(110px,calc(100vh - 740px),420px)!important}
-.kb{height:clamp(130px,calc(100vh - 436px),680px)!important}
-.srch,.mxc{height:clamp(36px,calc((100vh - 222px)/10 - 3px),90px)!important}
+.kb{height:clamp(130px,calc(var(--pvh,100vh) - 424px),560px)!important}
+.perf.map .kb{height:clamp(110px,calc(var(--pvh,100vh) - 752px),420px)!important}
+.srch,.mxc{height:clamp(36px,calc((var(--pvh,100vh) - 222px)/10 - 3px),72px)!important}
+.kb{height:clamp(130px,calc(var(--pvh,100vh) - 436px),560px)!important}
+.perf.map .kb{height:clamp(110px,calc(var(--pvh,100vh) - 740px),420px)!important}
+.kb{height:clamp(130px,calc(var(--pvh,100vh) - 436px),680px)!important}
+.srch,.mxc{height:clamp(36px,calc((var(--pvh,100vh) - 222px)/10 - 3px),90px)!important}
 #seq .nlane{width:0;min-width:100%}
 #seq canvas.roll{width:100%!important;min-width:0;max-width:100%}
 /* v6: compact rail lock block: title on the lane title line, keys at the lane bottom, spare height in between */
@@ -2328,8 +2328,8 @@ img,svg,canvas{-webkit-user-drag:none}
 .ws-seq #main>.lanewrap{border-top:2px solid var(--print);margin-top:5px}
 /* 2026-10-12: no trig type row and no A F L row under the roll (a trig's marks are on its note): the roll takes their
    height; a MIDI track keeps its VEL row */
-#seq canvas.roll[data-big]{height:clamp(160px,calc(100vh - 494px),620px)!important}
-#seq.midi canvas.roll[data-big]{height:clamp(160px,calc(100vh - 518px),620px)!important}
+#seq canvas.roll[data-big]{height:clamp(160px,calc(var(--pvh,100vh) - 494px),620px)!important}
+#seq.midi canvas.roll[data-big]{height:clamp(160px,calc(var(--pvh,100vh) - 518px),620px)!important}
 .genbar .pagectl .pleds{align-self:center}
 /* under the roll: ? and the roll keys on the left, the page keys on the right */
 .ws-seq #main>.genbar .pagectl{margin-left:0!important}
@@ -2522,7 +2522,9 @@ body.dockother #rail .railparams>:is(.lpspace,.pagetabs,.pkcol),body.dockother #
 /* the stick takes the height the keyboard (--kb) and the rows around it leave, and never the width its rows need */
 .perf{--kb:clamp(96px,20vh,190px);--rest:246px}
 .perf.map{--kb:clamp(84px,14vh,150px);--rest:276px}
-.perf3{--joy:clamp(240px,min(calc(100vh - var(--kb) - var(--rest)),calc(100vw - 870px)),640px);--gut:24px;grid-template-columns:minmax(0,1fr) minmax(360px,440px)!important;gap:var(--gut)!important;min-height:0;align-items:stretch!important}
+/* with the shelf open the keys give it a little height, so the page still fits a 900 px window */
+.shelfopen .perf:not(.map){--kb:clamp(96px,17.5vh,190px)}
+.perf3{--joy:clamp(240px,min(calc(var(--pvh,100vh) - var(--kb) - var(--rest)),calc(100vw - 870px)),640px);--gut:24px;grid-template-columns:minmax(0,1fr) minmax(360px,440px)!important;gap:var(--gut)!important;min-height:0;align-items:stretch!important}
 .perf .card{align-content:start;grid-template-rows:none!important;gap:8px;min-width:0}
 .perf .card header{min-height:28px;align-items:center;flex-wrap:nowrap;white-space:nowrap}
 .perf .card header>span:not(.seg){min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--print2)}
@@ -2811,6 +2813,44 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .sg>header.hasmenu{justify-content:flex-start}
 .sg>header.hasmenu>span{margin-left:auto}
 .sg>header .lfomenu{flex:none;height:16px;min-height:0;margin:-4px 0;padding:0 7px;font:600 12px var(--mono);line-height:14px;align-self:center}
+/* The shelf (deskShelf.js, both editors): the strip under the top bar with 16 pattern pads and 16 kit pads. In the page's
+   flow: the workspace under it gives the height (--pvh, the height the page's own rules reckon with instead of 100vh). */
+.shelf{--shpad:42px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;padding:0 0 12px;border-bottom:2px solid var(--print);min-width:0}
+.shelf[hidden]{display:none}
+.shelfopen{--pvh:calc(100vh - 146px)}
+.shelfopen .app{grid-template-rows:auto auto minmax(0,1fr)}
+.shgroup{min-width:0;display:grid;gap:8px;align-content:start}
+.shgroup>header{display:flex;align-items:center;gap:8px;height:24px;min-width:0}
+.shgroup>header .cap{flex:none;margin-right:4px}
+.shgap{flex:1 1 0;min-width:0}
+.shbanks{display:flex;gap:2px;flex:none}
+.shelf .shbanks button,.shelf .shall{height:24px;min-width:26px;padding:0 7px;font:600 11px var(--sans);letter-spacing:.06em;white-space:nowrap}
+.shelf .shmode button,.shelf .shall{letter-spacing:.12em;text-transform:uppercase;padding:0 9px}
+.shelf .shbanks button.has:not([aria-pressed=true]){box-shadow:inset 0 -2px 0 var(--led)}
+.shelf .shbanks button[aria-pressed=true]{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.shelf .shall:disabled{opacity:.4;cursor:default}
+.shelf .shall.lit::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--led);vertical-align:1px}
+.shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}
+.shtop{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
+.shtop b{font:600 12px/14px var(--mono)}
+.shtop small{font:500 10px/14px var(--mono);color:var(--keydim);white-space:nowrap}
+.shpad svg{display:block;width:100%;height:8px}
+.shpad svg .on{fill:var(--keytext)}
+.shpad svg .off{fill:var(--keydim);opacity:.55}
+.shname{font:500 10px/12px var(--mono);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelf .shpad.empty{background:transparent;box-shadow:inset 0 0 0 1px var(--rule);color:var(--print3)}
+.shpad.empty .shtop small{color:var(--print3)}
+.shpad.empty svg .off{fill:var(--print3)}
+.shelf .shpad.empty:hover{background:var(--plate3)}
+.shelf .shpad.cur,.shelf .shpad.cur:hover{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.shpad.cur .shtop small{color:var(--creamtext)}
+.shpad.cur svg .on,.shpad.cur svg .off{fill:var(--creamtext)}
+.shelf .shpad.q{box-shadow:inset 0 0 0 2px var(--led)}
+.shpad.q b{animation:blink .5s steps(2) infinite}
+.shelf .shpad:disabled{opacity:.45;cursor:default}
+@media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
+@media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
 
 /* the swing mark's teal (a trig's marks in the roll, 70-seq.js) */
 :root{--swg:#15a39a}

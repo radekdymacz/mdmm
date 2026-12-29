@@ -102,7 +102,7 @@ This is a first session. It loads a kit, places trigs, plays them and changes a 
 
 ### Playing and tweaking drum sounds
 
-1. Click the **Kit** field of the LCD. The kit library opens.
+1. Hold [⌥] and click the **Kit** field of the LCD. The kit library opens.
 2. Click a kit. The machine loads it at once. If you have unsaved changes, the editor asks first.
 3. Press {key:close-dialog}, then press {key:workspace-1} for the Pattern workspace.
 4. Click steps in the grid. A click on an empty step draws a trig. A click on a trig selects it. Double-click a trig to remove it. Each row of the grid is a track.
@@ -136,4 +136,4 @@ Each track has an amplitude modulator, an EQ, a filter and a sample rate reducer
 
 ### Selecting and playing a pattern
 
-Click the pattern name in the LCD to open the pattern chooser. Chapter 1 describes how to choose a pattern, and chapter 8 how the sequencer works.
+Hold [⌥] and click the pattern name in the LCD to open the pattern chooser. Chapter 1 describes how to choose a pattern, and chapter 8 how the sequencer works.

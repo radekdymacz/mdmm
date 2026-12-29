@@ -6,6 +6,7 @@
 /* ===== Top bar ===== */
 let lastQueued = null;
 function renderTop() {
+	if (typeof Shelf !== "undefined") Shelf.draw();
 	$$("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.ws === S.ws));
 	const ckk = $("#controlkey"); if (ckk) { ckk.setAttribute("aria-pressed", S.ws === "control"); ckk.classList.toggle("on", S.ws === "control"); const l = ckk.querySelector(".led"); if (l) l.classList.toggle("on", S.ws === "control"); }
 	const lkk = $("#learnkey"); if (lkk) { lkk.setAttribute("aria-pressed", S.ctl.learn); lkk.classList.toggle("on", S.ctl.learn); }

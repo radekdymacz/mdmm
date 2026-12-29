@@ -59,7 +59,7 @@ Every factory song that holds rows plays this way. The arrangement follows the m
 
 The patterns of the factory memory are there too, A01 to H16.
 
-1. Click the pattern field of the LCD. The pattern chooser opens.
+1. Hold [⌥] and click the pattern field of the LCD. The pattern chooser opens.
 2. Click the pattern you want. The machine goes to it and loads the kit it recalls.
 3. Press {key:play-stop}. The step moves through the pattern and the output is not silent.
 4. Press {key:play-stop} again, and pick another pattern.
@@ -319,7 +319,7 @@ The pattern chooser shows all 128 patterns, A01 to H16, in eight banks, with eac
 
 ![The pattern chooser](shot:mm-pattern-chooser)
 
-1. Click the pattern field of the LCD. The chooser opens.
+1. Hold [⌥] and click the pattern field of the LCD. The chooser opens.
 2. Press a letter, A to H, or click a bank key. The selection moves to that bank.
 3. Click a pattern. The machine goes to it, and loads its kit.
 4. Press [ESC] to close the chooser.
@@ -337,7 +337,7 @@ The kit library and the song slots work with the same keys: load, copy, paste, r
 
 ### Kits
 
-1. Click **KIT** on the LCD. The kit library opens.
+1. Hold [⌥] and click **KIT** on the LCD. The kit library opens.
 2. Click a kit. It loads. Hold [⌥] and click to select a slot without loading it.
 3. Click **Copy**, hold [⌥] and click another slot, and click **Paste**. Press {key:undo} and the slot is back as it was.
 4. Click the name of the selected slot, type a name and press [ENTER]. The editor asks before it writes. Or press {key:lib-rename}.

@@ -251,8 +251,8 @@ document.addEventListener("click",e=>{
  const sc=e.target.closest("[data-sec]");if(sc){if(e.altKey&&sc.dataset.sec==="clear")clearPattern();else secAction(sc.dataset.sec);return}
  if(e.target.closest("#syncf.warn")){sendDialog();return}
  if(e.target.closest("#kitPrev,#kitNext")){kitStep(e.target.closest("#kitNext")?1:-1);return}
- if(e.target.closest("#kitf")){toggleLib("kit");return}
- if(e.target.closest("#pat")){toggleLib("pat");return}
+ if(e.target.closest("#kitf")){Shelf.press("kit",e);return}
+ if(e.target.closest("#pat")){Shelf.press("pat",e);return}
  if(e.target.closest("#learnkey")){if(!S.learn&&LD().paused){toast("LEARN is paused: "+LD().paused);return}S.learn=!S.learn;S.learnT=null;document.body.classList.toggle("learn",S.learn);renderTop();if(S.learn)toast("LEARN: click a value and turn a knob on your controller (or press 1-8 for a knob row), or click a key and press a pad.");if(HOST.learning)HOST.learning(S.learn);return}
  if(e.target.closest("#controlkey")){toggleControlPage();return}
  const tb=e.target.closest("#tabs button");if(tb){goWs(tb.dataset.ws);return}

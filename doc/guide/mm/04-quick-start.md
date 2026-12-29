@@ -8,7 +8,7 @@ This chapter takes you through the first things you do with the machine: choose 
 
 A pattern recalls the kit it was saved with. When you pick a pattern, the machine loads its kit.
 
-1. Click the <PATTERN> field in the LCD. The pattern chooser opens: 8 banks, A to H, of 16 patterns.
+1. Hold [⌥] and click the <PATTERN> field in the LCD. The pattern chooser opens: 8 banks, A to H, of 16 patterns.
 2. Click a pattern. Stopped, the machine switches at once. Playing, it queues the pattern and starts it when the current pattern ends. The name in the LCD blinks while it waits.
 3. To switch at once while the machine plays, hold [⇧] and click, or click **Now**.
 4. Press {key:play-stop}. The machine plays and the <POSITION> field counts.
@@ -21,6 +21,20 @@ You can also step through patterns with the **‹** and **›** keys beside the 
 NOTE: The OS loads the kit of a pattern only for the patterns in banks A to D. In banks E to H the kit that played stays. When you pick an A to D pattern with kit edits that are not saved, the editor asks first and offers to save the kit, to switch and let the machine keep the edits in its UNDO KIT, or to cancel.
 
 Press {key:play-stop} again to stop.
+
+### The shelf
+
+The shelf is the quick way to change the pattern or the kit. It opens under the top bar and stays open. You can work on the page under it.
+
+1. Click the <PATTERN> or the <KIT> field of the LCD. The shelf opens with 16 patterns on the left and 16 kits on the right.
+2. Click a bank key, A to H, or a range of kits, 1 to 16 and up, to see others.
+3. Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.
+4. Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.
+5. Click the same field again to close the shelf.
+
+Each pattern shows a mark for each of its first 16 steps that has a note, and the kit it links to. Click **Now** to make each click change the pattern at once, or hold [⇧] for one click. **Save** saves the current kit.
+
+**All** opens the full window: the pattern chooser with all 128 patterns, or the kit library with all 128 kits. Copy, paste, clear and rename are there. [⌥]-click on the LCD field opens it too.
 
 ## PLAYING IN MULTI TRIG
 <!-- rows: MM-073 @e56ab4 -->

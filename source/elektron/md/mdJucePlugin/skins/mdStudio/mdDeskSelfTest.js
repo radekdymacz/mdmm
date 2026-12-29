@@ -108,7 +108,7 @@ if (/[?&]selftest=p4(&|$)/.test(location.search)) (async () => {
 	/* Kit library and pattern chooser: 64 kits and 128 patterns from the machine, a paste into K64, undo. */
 	S.ws = "seq"; render();
 	await until(() => Object.keys(Docs.kits).length === 64, 30000);
-	$("#kitf").click(); await sleep(300);
+	$("#kitf").dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true })); await sleep(300);
 	const cells = document.querySelectorAll("#libpop .ks").length, named = [...document.querySelectorAll("#libpop .ks .lsn")].filter(e => e.textContent !== "…").length;
 	log(`kit library: ${cells} slots, ${named} read from the machine; open ${!$("#libpop").hidden}`);
 	const src = currentKitSlot(), before63 = JSON.stringify(Docs.kits[63]);
@@ -118,7 +118,7 @@ if (/[?&]selftest=p4(&|$)/.test(location.search)) (async () => {
 	log(`paste K${nn(src)} into K64: ${p1 >= 0 ? "ok" : "FAIL"} (the machine's read-back of K64)`);
 	cmd("undo"); p1 = await until(() => JSON.stringify(Docs.kits[63]) === before63, 4000);
 	log(`undo restores K64: ${p1 >= 0 ? "ok" : "FAIL"}`);
-	closeLib(false); $("#pat").click(); await sleep(300);
+	closeLib(false); $("#pat").dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true })); await sleep(300);
 	log(`pattern chooser: ${document.querySelectorAll("#libpop .ps").length} slots, ${[...document.querySelectorAll("#libpop .ps span")].filter(e => e.textContent !== "…").length} read; LCD ${Math.round(document.querySelector(".lcdpanel").getBoundingClientRect().width)} px`);
 	closeLib(false);
 	await p4Mix(log, sleep);
@@ -406,7 +406,7 @@ if (/[?&]selftest=p7(&|$)/.test(location.search)) (async () => {
 	   on a click outside, starts on its Cancel key and Esc answers Cancel */
 	{
 		const esc = () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-		$("#kitf").click(); await sleep(400);
+		$("#kitf").dispatchEvent(new MouseEvent("click", { bubbles: true, altKey: true })); await sleep(400);
 		const lib = $("#libpop"), r = lib.getBoundingClientRect(), bg = $("#modalbg");
 		const centred = Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2 && Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2;
 		const open1 = !lib.hidden && bg && !bg.hidden && lib.contains(document.activeElement);

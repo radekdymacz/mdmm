@@ -46,7 +46,7 @@ If you pick a pattern with a different kit while the current kit has edits that 
 
 Loading a kit from the library makes it the kit of the current pattern. To set the kit of any pattern:
 
-1. Click the <PATTERN> field in the LCD. The pattern chooser opens.
+1. Hold [⌥] and click the <PATTERN> field in the LCD. The pattern chooser opens.
 2. Hold [⌥] and click the pattern. It is selected, not loaded.
 3. Choose a kit in the **Kit** list. The pattern now recalls that kit.
 
@@ -59,7 +59,7 @@ If the pattern plays, the machine loads the new kit at once. When the kit that p
 
 The machine holds 128 kits. The kit library lists them all.
 
-1. Click the <KIT> field in the LCD. The kit library opens with the 128 slots in rows of sixteen, as in the pattern chooser.
+1. Hold [⌥] and click the <KIT> field in the LCD. The kit library opens with the 128 slots in rows of sixteen, as in the pattern chooser.
 2. Click a slot, or move to it with the arrow keys and press {key:lib-load}. The kit loads. If the current kit has unsaved edits, the editor asks first.
 3. To select a slot without loading it, hold [⌥] and click.
 
@@ -78,7 +78,7 @@ The small field beside the <KIT> label reads **edited** while the kit differs fr
 
 To save a kit under another slot:
 
-1. Click <KIT> on the LCD. The kit library opens.
+1. Hold [⌥] and click <KIT> on the LCD. The kit library opens.
 2. Hold [⌥] and click a slot. It is selected.
 3. Click **Save as** and answer the question.
 
@@ -96,7 +96,7 @@ The machine keeps one extra kit, the UNDO KIT, as the first entry of its kit lis
 
 To lose a kit on purpose and bring it back, rename the kit that plays, which is an edit you do not save, then load another kit. The machine keeps the edited kit as its UNDO KIT. To load it:
 
-1. Open the kit library: click the **KIT** field on the LCD.
+1. Open the kit library: hold [⌥] and click the **KIT** field on the LCD.
 2. Click **UNDO KIT**. The lost kit plays again, with its unsaved edits, and the slot it came from becomes the current kit.
 3. Click **Save** to keep it.
 

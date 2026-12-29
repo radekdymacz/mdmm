@@ -108,9 +108,12 @@
 	const readyHooks = [];
 
 	/* the view, shown; all: every member written again (a reset, an edit the machine did not take) */
+	let shownPat = null;
 	function refresh(all) {
 		if (!window.MMView || !catalogue) return;
 		V().show(view(), all);
+		const p = cur("pattern");	/* the pattern just left is a stored slot again: the library and the shelf get it as it is now */
+		if (p !== shownPat) { const left = shownPat; shownPat = p; if (left != null) setSlotPattern(left); }
 		if (libDirty && !V().busy()) { libDirty = false; V().drawLib(); }
 		showEngine();
 	}

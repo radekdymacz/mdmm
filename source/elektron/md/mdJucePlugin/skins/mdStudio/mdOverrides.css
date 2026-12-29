@@ -223,7 +223,7 @@ body.althold #clearLane{color:var(--led);box-shadow:inset 0 0 0 1px var(--led)}
    then the keys: small square caps with the keyboard key on them and a tiny label over them, in the groups'
    title row (Again cream). The bar replaced the old foot row: its height went half to the grid's rows, half to
    the lock lane. Under 1400 px the hints go and the gaps narrow; the summary shrinks to what fits. */
-:root{--genband:58px;--row:clamp(18px,calc((100vh - 428px - var(--genband) / 2) / 16 - 3px),40px)!important}
+:root{--genband:58px;--row:clamp(18px,calc((var(--pvh,100vh) - 428px - var(--genband) / 2) / 16 - 3px),40px)!important}
 /* @include shared/deskGenBar.css */
 /* @include shared/deskGenDialog.css */
 /* the Random mode's row (three boxes and WRITE) is the widest: the dialog's content width */
@@ -261,6 +261,7 @@ img,svg,canvas{-webkit-user-drag:none}
 /* @include shared/deskSongSlots.css */
 /* 0.6 wave 4: COPY / PASTE / CLEAR what (skins/shared/deskWhat.js) */
 /* @include shared/deskWhat.css */
+/* @include shared/deskShelf.css */
 /* 0.3.5, the Song page's left column by hierarchy (mdDeskSong.js): (a) What plays: the PATTERN | SONG switch, big,
    and one live line from the machine; (b) the song; (c) the palette; (d) the selected row. The mode is lit by what
    the machine reports; the arrangement is framed in red while the song plays, and looks as ever otherwise */
