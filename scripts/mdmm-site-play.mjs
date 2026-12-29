@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// The browser version's two pages for the site (doc/modern-ux/SITE-PLAY.md). They are 5 MB each and are not in git: the release holds them.
-//   node scripts/mdmm-site-play.mjs put DIR      copy "Machinedrum Editor.html" and "Monomachine Editor.html" from DIR into
+// The browser version's three pages (each editor for a computer, and both for a phone) for the site (doc/modern-ux/SITE-PLAY.md). They are 5 MB each and are not in git: the release holds them.
+//   node scripts/mdmm-site-play.mjs put DIR      copy the pages from DIR (the names in PAGES, or those on the release) into
 //                                                site/public/play/app/, when they are the pages site/play.json names
 //   node scripts/mdmm-site-play.mjs accept DIR TAG   write new pages, and the guide PDFs, into site/play.json for release TAG, then put them.
 //                                                TAG "none": for a preview, a deploy then stops
 //   node scripts/mdmm-site-play.mjs fetch        take them from the GitHub release play.json names, unless they are there already
-//   node scripts/mdmm-site-play.mjs check        exit 1 unless both are there and are the pages play.json names
+//   node scripts/mdmm-site-play.mjs check        exit 1 unless all are there and are the pages play.json names
 // Only the pages with our own sounds may be published. A page that holds the original machines' data is refused, and
 // play.json pins each page's SHA-256, so no other page gets out by mistake. site/wrangler.jsonc runs `fetch` before a deploy,
 // which ends in the same check.
@@ -15,12 +15,12 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../site");
-export const PAGES = { machinedrum: "Machinedrum Editor.html", monomachine: "Monomachine Editor.html" };
+export const PAGES = { machinedrum: "Machinedrum Editor.html", monomachine: "Monomachine Editor.html", phone: "mdmm Phone.html" };
 export const APP = path.join(SITE, "public/play/app");
 const LIST = path.join(SITE, "play.json");
 const RELEASES = "https://github.com/radekdymacz/mdmm/releases/download/";
 /* the names on the release: GitHub turns a space into a dot */
-export const ASSETS = { machinedrum: "Machinedrum-Editor-Browser.html", monomachine: "Monomachine-Editor-Browser.html" };
+export const ASSETS = { machinedrum: "Machinedrum-Editor-Browser.html", monomachine: "Monomachine-Editor-Browser.html", phone: "mdmm-Phone-Browser.html" };
 
 const fail = why => { throw new Error(why); };
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
@@ -45,7 +45,7 @@ async function main() {
 		console.error("usage: node scripts/mdmm-site-play.mjs check | fetch | put DIR | accept DIR TAG");
 		process.exit(2);
 	}
-	const from = id => path.join(path.resolve(dir), PAGES[id]), to = id => path.join(APP, id + ".html");
+	const from = id => [PAGES[id], ASSETS[id]].map(f => path.join(path.resolve(dir), f)).find((f, i) => i || fs.existsSync(f)), to = id => path.join(APP, id + ".html");
 	if (what === "accept") {
 		const list = { release: tag === "none" ? "" : tag };
 		for (const id of ids) list[id] = look(from(id), id);
@@ -72,8 +72,8 @@ async function main() {
 	}
 	for (const { key, file } of what === "put" ? all.slice(0, ids.length) : all) look(file, key, pinned);
 	const extra = fs.readdirSync(APP).filter(f => !ids.some(id => f === id + ".html"));
-	if (extra.length) fail(`${APP} holds more than the two pages: ${extra.join(", ")}`);
-	console.log(`site: both editors with our own sounds, both guides${pinned.release ? ", for " + pinned.release : " (preview only)"}`);
+	if (extra.length) fail(`${APP} holds more than the three pages: ${extra.join(", ")}`);
+	console.log(`site: both editors and the phone page with our own sounds, both guides${pinned.release ? ", for " + pinned.release : " (preview only)"}`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href)
 	try { await main(); } catch (e) { console.error("mdmm-site-play: " + e.message); process.exit(1); }

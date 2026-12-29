@@ -15,7 +15,7 @@ import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { APP, PAGES, hasOriginal } from "./mdmm-site-play.mjs";
+import { APP, ASSETS, PAGES, hasOriginal } from "./mdmm-site-play.mjs";
 
 const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../site/public");
 let pages = "", port = 8794, lan = false;
@@ -26,7 +26,7 @@ for (const a = process.argv.slice(2); a.length;) {
 	else if (x === "--lan") lan = true;
 	else { console.error("usage: node scripts/mdmm-site-preview.mjs [--pages DIR] [--port N] [--lan]"); process.exit(2); }
 }
-const editor = id => pages ? path.join(pages, PAGES[id]) : path.join(APP, id + ".html");
+const editor = id => (pages ? [PAGES[id], ASSETS[id]].map(f => path.join(pages, f)) : []).concat(path.join(APP, id + ".html")).find((f, i, a) => i === a.length - 1 || fs.existsSync(f));
 for (const id of Object.keys(PAGES)) if (!fs.existsSync(editor(id))) {
 	console.error(`${editor(id)} is missing${pages ? "" : ": node scripts/mdmm-site-play.mjs put DIR"}`);
 	process.exit(1);

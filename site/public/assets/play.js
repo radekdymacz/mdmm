@@ -1,8 +1,17 @@
+/* A phone gets its own page with both machines (/play/app/phone), from every /play/ address. */
+(function () {
+  "use strict";
+  if (!window.matchMedia || !matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) >= 600) return;
+  window.mdmmPhone = true;
+  location.replace("/play/app/phone" + (/monomachine/.test(location.pathname) ? "#mm" : /machinedrum/.test(location.pathname) ? "#md" : ""));
+})();
+
 /* The page around an editor (/play/machinedrum/, /play/monomachine/): the editor is one large file, so it goes into a frame,
    with a loading line until it is there. A window too small for it says so first and loads nothing. */
 (function () {
   "use strict";
   var MIN = 900;	/* the editor's own layout is 1280 wide and shrinks to fit: under this its text is too small to use */
+  if (window.mdmmPhone || !document.getElementById("stage")) return;
   var stage = document.getElementById("stage"), wait = document.getElementById("wait"), small = document.getElementById("small");
   var frame = null, anyway = false, slow = 0;
 
