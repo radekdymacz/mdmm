@@ -2,6 +2,7 @@
 // patterns of the user's own ROM, driven by the same MIDI, and every hit and every track is compared.
 //   mdEngineCompareTool <md|mm> <ROM> kits [n]             one hit of every track of the first n factory kits, per machine
 //   mdEngineCompareTool <md|mm> <ROM> pattern <1-128>...   each pattern whole, and each of its tracks alone (both at 120 BPM)
+//   mdEngineCompareTool <md|mm> <ROM> steps <1-128>...     the same, with the level of every sixteenth and the third octaves of each track
 //   mdEngineCompareTool <md|mm> <ROM> hit <kit>:<track>... one hit in detail: the level over time and the loudest bands of each
 //                                                        (<kit>:<a>+<b>: a hit of b 0.3 s after one of a, for effect tracks)
 // Level: ours minus the ROM's, dB RMS. Distance: how far the A-weighted third-octave levels are apart over time, dB (the
@@ -183,7 +184,7 @@ namespace
 		return at;
 	}
 
-	Audio from(const Audio& _a, const size_t _at, const double _seconds)
+	Audio part(const Audio& _a, const size_t _at, const double _seconds)
 	{
 		const auto n = _a.size() / 2;
 		const auto length = static_cast<size_t>(_seconds * g_rate);
@@ -195,7 +196,7 @@ namespace
 		}
 		return out;
 	}
-	Audio fromOnset(const Audio& _a, const double _seconds) { return from(_a, onset(_a), _seconds); }
+	Audio fromOnset(const Audio& _a, const double _seconds) { return part(_a, onset(_a), _seconds); }
 
 	// Where ours is what the ROM plays at _at: the machines answer some ms apart, and a tail or a soft step may be the first
 	// thing heard on one of them. The envelopes, 1 ms each, fit best there.
@@ -267,7 +268,7 @@ namespace
 	Difference compare(const Audio& _rom, const Audio& _own, const double _seconds)
 	{
 		const auto at = onset(_rom);
-		const auto a = from(_rom, at, _seconds), b = from(_own, aligned(_rom, _own, at), _seconds);
+		const auto a = part(_rom, at, _seconds), b = part(_own, aligned(_rom, _own, at), _seconds);
 		Difference d;
 		d.rom = level(a);
 		d.own = level(b);
@@ -442,9 +443,9 @@ namespace
 			std::printf("  %-4s level %6.1f dB, per 50 ms:", i++ ? "ours" : "ROM", level(a));
 			for(size_t at = 0; at + 2205 <= n; at += 2205)
 			{
-				Audio part(a.begin() + static_cast<std::ptrdiff_t>(at), a.begin() + static_cast<std::ptrdiff_t>(at + 2205));
-				part.insert(part.end(), a.begin() + static_cast<std::ptrdiff_t>(n + at), a.begin() + static_cast<std::ptrdiff_t>(n + at + 2205));
-				std::printf(" %.0f", level(part));
+				Audio one(a.begin() + static_cast<std::ptrdiff_t>(at), a.begin() + static_cast<std::ptrdiff_t>(at + 2205));
+				one.insert(one.end(), a.begin() + static_cast<std::ptrdiff_t>(n + at), a.begin() + static_cast<std::ptrdiff_t>(n + at + 2205));
+				std::printf(" %.0f", level(one));
 			}
 			// the third octaves of the first 100 ms and of 300 to 400 ms, without the weighting
 			const auto all = bands(a);
@@ -465,7 +466,37 @@ namespace
 		std::printf("       (bands: third octaves from 25 Hz to 16 kHz)\n");
 	}
 
-	void pattern(Model& _m, Player& _rom, const uint8_t _pattern)
+	// Four seconds from the ROM's first sound on: the level of every sixteenth at 120 BPM, and the third octaves of the whole
+	void steps(const std::array<Audio, 2>& _sound)
+	{
+		const auto at = onset(_sound[0]);
+		const std::array<size_t, 2> from{at, aligned(_sound[0], _sound[1], at)};
+		for(size_t i = 0; i < 2; ++i)
+		{
+			const auto a = part(_sound[i], from[i], 4);
+			const auto n = a.size() / 2;
+			constexpr size_t step = 5512;
+			std::printf("    %s steps:", i ? "ours" : "ROM ");
+			for(size_t s = 0; (s + 1) * step <= n; ++s)
+			{
+				Audio one(a.begin() + static_cast<std::ptrdiff_t>(s * step), a.begin() + static_cast<std::ptrdiff_t>((s + 1) * step));
+				one.insert(one.end(), a.begin() + static_cast<std::ptrdiff_t>(n + s * step), a.begin() + static_cast<std::ptrdiff_t>(n + (s + 1) * step));
+				std::printf(" %.1f", level(one));
+			}
+			const auto all = bands(a);
+			std::printf("\n    %s bands:", i ? "ours" : "ROM ");
+			for(size_t b = 0; b < 29; ++b)
+			{
+				double e = 0;
+				for(const auto& f : all)
+					e += std::pow(10, f[b] / 10);
+				std::printf(" %.0f", 10 * std::log10(e / static_cast<double>(all.size()) + 1e-14) - aWeight(25 * std::pow(2, static_cast<double>(b) / 3)));
+			}
+			std::printf("\n");
+		}
+	}
+
+	void pattern(Model& _m, Player& _rom, const uint8_t _pattern, const bool _steps)
 	{
 		const auto kit = _m.patternKit(_pattern);
 		std::printf("pattern %d, kit %d %s\n", _pattern + 1, kit + 1, _m.kitName(kit).c_str());
@@ -491,7 +522,11 @@ namespace
 			if(d.silent())
 				std::printf("  %-16s silent on both\n", name.c_str());
 			else
+			{
 				std::printf("  %-16s ROM %6.1f dB, ours %6.1f dB (%+5.1f), distance %4.1f dB\n", name.c_str(), d.rom, d.own, d.own - d.rom, d.distance);
+				if(_steps && solo >= 0)
+					steps(sound);
+			}
 		}
 		for(auto* p : {&_rom, _m.own.get()})
 			for(uint8_t t = 0; t < _m.tracks; ++t)
@@ -503,9 +538,9 @@ int main(const int _argc, char** _argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 1024);
 	const std::string which = _argc > 3 ? _argv[1] : "", what = _argc > 3 ? _argv[3] : "";
-	if((which != "md" && which != "mm") || (what != "kits" && what != "pattern" && what != "hit"))
+	if((which != "md" && which != "mm") || (what != "kits" && what != "pattern" && what != "steps" && what != "hit"))
 	{
-		std::fputs("mdEngineCompareTool <md|mm> <ROM> kits [n] | pattern <1-128>... | hit <kit>:<track>...\n", stderr);
+		std::fputs("mdEngineCompareTool <md|mm> <ROM> kits [n] | pattern <1-128>... | steps <1-128>... | hit <kit>:<track>...\n", stderr);
 		return 2;
 	}
 	try
@@ -540,7 +575,7 @@ int main(const int _argc, char** _argv)
 			}
 		else
 			for(int i = 4; i < _argc; ++i)
-				pattern(model, *machine, static_cast<uint8_t>(std::clamp(std::atoi(_argv[i]), 1, 128) - 1));
+				pattern(model, *machine, static_cast<uint8_t>(std::clamp(std::atoi(_argv[i]), 1, 128) - 1), what == "steps");
 	}
 	catch(const std::exception& _e)
 	{

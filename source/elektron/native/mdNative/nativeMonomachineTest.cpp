@@ -306,6 +306,72 @@ namespace
 		check(note(72, 0) > 0.02 && note(76, 0) < 0.1 * note(72, 0), "one voice plays the base note");
 	}
 
+	// What the original's machines do whether or not anything plays, and what its sequencer sends them
+	void originalBehaviour()
+	{
+		const auto kit = [](const uint8_t _slot)
+		{
+			auto k = blankMonoKit(_slot);
+			for(auto& t : k.tracks)
+				t.pages[1] = {0, 0, 127, 0, 64, 60, 64, 0};
+			k.assignPage[0][8] = 2;	// VELOCITY to VOL
+			k.assignDest[0][8] = 5;
+			k.assignAdd[0][8] = -30;
+			return k;
+		};
+		// the sequencer's trigs are velocity 100 to the kit's VELOCITY assigns
+		{
+			Rig rig;
+			rig.send(ed::encodeMmKit(kit(20)));
+			auto p = blankMonoPattern(20);
+			p.length = 16;
+			p.amp[0] = p.filter[0] = p.lfo[0] = p.pitch[0] = ed::mmStepBit(0);
+			p.notes[0][0] = 60;
+			rig.send(ed::encodeMmPattern(p));
+			rig.send(ed::mmLoadPattern(20));
+			rig.run(22050);
+			std::array<double, 2> played{};
+			for(size_t i = 0; i < 2; ++i)
+			{
+				rig.send({0x90, 60, static_cast<uint8_t>(i ? 127 : 100)});
+				rig.run(4410);
+				played[i] = db(rig.run(4410));
+				rig.send({0x80, 60, 0});
+				rig.run(44100);
+			}
+			rig.mm.play();
+			rig.run(4410);
+			const auto sequenced = db(rig.run(4410));
+			check(played[0] > played[1] + 1, "VELOCITY moves VOL, 100: " + std::to_string(played[0]) + ", 127: " + std::to_string(played[1]));
+			check(std::abs(sequenced - played[0]) < 0.3, "a trig is velocity 100: " + std::to_string(sequenced) + ", a note " + std::to_string(played[0]));
+		}
+		// the oscillators run on while the track is silent: a note opens them where they are
+		{
+			std::array<std::vector<float>, 2> first;
+			for(size_t i = 0; i < 2; ++i)
+			{
+				Rig rig;
+				rig.send(ed::encodeMmKit(kit(20)));
+				rig.send(ed::mmLoadKit(20));
+				rig.run(22016, {}, 64);
+				rig.send({0x90, 60, 100});	// the machine starts with its first note
+				rig.run(4416, {}, 64);
+				rig.send({0x80, 60, 0});
+				rig.run(44096 + i * 64, {}, 64);
+				rig.send({0x90, 60, 100});
+				rig.run(1024, {}, 64);
+				first[i] = rig.left;
+			}
+			double apart = 0, peak = 0;
+			for(size_t i = 0; i < first[0].size(); ++i)
+			{
+				apart = std::max(apart, std::abs(static_cast<double>(first[0][i]) - first[1][i]));
+				peak = std::max(peak, std::abs(static_cast<double>(first[0][i])));
+			}
+			check(peak > 0 && apart > peak * 0.05, "the oscillators run while silent, " + std::to_string(apart) + " of " + std::to_string(peak));
+		}
+	}
+
 	void notes()
 	{
 		Rig rig;
@@ -1175,7 +1241,7 @@ namespace
 
 int main(const int _argc, char** _argv)
 {
-	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"notes", notes}, {"recording", recording}, {"waves", waves},
+	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
 		{"perform", perform}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};

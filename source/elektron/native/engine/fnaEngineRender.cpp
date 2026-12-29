@@ -282,14 +282,6 @@ namespace fna
         applyDueNotes(m_frame);
         if(m_moAny) midiOutDue(m_frame + liveBlock);
         restBlockStart();   // the resting tracks leave the per-frame loop (m_trackRest)
-        // A silent Monomachine voice keeps its control's time (TASKS 17): the tracks silent at the block start, resting or not; a note in the block takes them out.
-        for(size_t track = 0; track < m_trackCount; ++track)
-        {
-            const bool silent = m_liveBlockTrack[track] && m_polyVoices[track] <= 1 && isMmMachine(m_runtimeTracks[track].machine) && m_voices[track].holdsMm() &&
-                                !m_voices[track].mdMm().sounding();
-            if(silent) m_mmSilent.set(track); else if(m_mmSilent.test(track)) m_mmSilent.clear(track);
-        }
-
         for(size_t track = 0; track < m_trackCount; ++track)   // Layers track: the lane inputs start the block silent, the gains held (the voices of the frames write over them)
         {
             if(!m_liveBlockTrack[track] || !m_tracks[track].layers.layered()) continue;
@@ -348,10 +340,7 @@ namespace fna
                 }
             }
         }
-        if(m_mmSilent.any()) for(size_t track = 0; track < m_trackCount; ++track)   // the silent Monomachine voices' control clocks run the block (nothing for an unmodulated track)
-            if(m_mmSilent.test(track) && m_voices[track].holdsMm() && !m_voices[track].mdMm().sounding())
-                if(!MmMachineCandidate::isFx(m_voices[track].mdMm().kind())) m_voices[track].mdMm().idleControl(int(liveBlock / mmcpu::blockFrames));
-        idleMmFx();
+        idleMm();   // the silent Monomachine voices, their machine and its control
         renderPolyChains();   // Para / Poly: one track chain over the summed voices of each such track (docs/POLYPHONY-AUDIT-2026-10-31.md section 8)
         renderSourceNoise();   // source noise into the chain input (before the chain); nothing runs at Noise 0
         m_liveCapture = m_liveDefer = false;

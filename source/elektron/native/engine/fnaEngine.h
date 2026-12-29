@@ -2021,7 +2021,7 @@ namespace fna
         void mmPushStereo(size_t _track);
         void mmFxInput(SourceVoice& _voice, size_t _track);
         void readyMm(SourceVoice& voice, const TrackParameters& machine, size_t _track);
-        void idleMmFx();
+        void idleMm();
         [[nodiscard]] bool mmConsumed(size_t _track) const;
         void idleMdGndNoise(SourceVoice& _voice, const TrackParameters& _parameters, size_t _track);
         // The machine hooks (docs/MACHINES.md (Node interface: machines, effects, event processors and the engine itself (2026-10-28, rev. 1)) section 2.1, step a; bodies in fnaMachineAdapters.cpp): what initSourceVoice, renderMdGndPlainSource and
@@ -2572,7 +2572,6 @@ namespace fna
         std::array<std::array<std::array<float, liveBlock>, 2>, maxTrackCount> m_liveIn{}, m_liveOut{};
         std::array<SourceNoise, maxTrackCount> m_srcNoise{};   // source noise of the tracks whose source is not an MM-chain cell (those carry it inside MmMachineCandidate)
         void renderSourceNoise();   // docs/MODULAR-CHAIN.md "Source noise": adds the noise to the chain input of every such track that has Noise > 0
-        TrackMask m_mmSilent;     // Monomachine tracks whose voice was silent at the block start: their control keeps its time at the block end if still silent (TASKS 17)
         TrackMask m_signalZero;   // m_trackSignal[t] holds exact zeros from a resting block (the handover writes it once, not every block)
         // Layers track (docs/MULTI.md): its handover is a pair, so the layers' pan reaches the strip. m_trackSignalR is the right channel (the chain's right output x gate), m_trackStereoIn the layered tracks.
         std::array<std::array<float, liveBlock>, maxTrackCount> m_trackSignalR{};

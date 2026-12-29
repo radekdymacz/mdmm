@@ -500,21 +500,24 @@ namespace fna
                 std::fill_n(m_mmDelayTracks.begin() + std::ptrdiff_t(_track * MmMachineCandidate::delayRamWords), MmMachineCandidate::delayRamWords, 0);
         }
     }
-    // The FX machines whose track is silent hear their input all the same, from the kit on (MmMachineCandidate::idleFx).
-    void Engine::idleMmFx()
+    // The Monomachine machines whose track is silent run all the same, from the kit on (MmMachineCandidate::idle).
+    void Engine::idleMm()
     {
         for(size_t track = 0; track < m_trackCount; ++track)
         {
             const auto& machine = m_runtimeTracks[track];
             auto& voice = m_voices[track];
-            if(!isMmMachine(machine.machine) || !MmMachineCandidate::isFx(mmKindOf(machine.machine)) || !m_liveBlockTrack[track] || m_polyVoices[track] > 1 || voice.active) continue;
+            if(!isMmMachine(machine.machine) || !m_liveBlockTrack[track] || m_polyVoices[track] > 1 || voice.active) continue;
             ensureCell(voice, machineHooks(machine.machine));
             readyMm(voice, machine, track);
             voice.gndKind = uint8_t(machine.machine);
             auto& mm = voice.mdMm();
-            mm.setFxMemory(m_mmFxRam.data() + track * MmMachineCandidate::fxRamWords);
-            mmFxInput(voice, track);
-            if(mm.setControls(machine.mdGndFamily.mm)) mm.idleFx(m_mmTables);
+            if(MmMachineCandidate::isFx(mm.kind()))
+            {
+                mm.setFxMemory(m_mmFxRam.data() + track * MmMachineCandidate::fxRamWords);
+                mmFxInput(voice, track);
+            }
+            if(mm.setControls(machine.mdGndFamily.mm, mm.pitchRatio())) mm.idle(m_mmTables);
         }
     }
     bool Engine::renderMm(SourceVoice& _voice, const TrackParameters& _parameters, const size_t _track)

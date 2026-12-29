@@ -559,7 +559,8 @@ namespace fna
 		const int16_t plainWord = int16_t(velocityWord(accented, set.accentAmount));
 		const int scaledMagnitude = midiVelocity ? int(std::lround(double(std::abs(int(plainWord))) * midiVelocity / 127.0)) : std::abs(int(plainWord));
 		const int16_t accentWord = int16_t(plainWord < 0 ? -scaledMagnitude : scaledMagnitude);
-		const float velocity = std::min(1.5f, float(std::abs(int(accentWord))) / 128.0f);
+		// A Monomachine step's own velocity is what the kit's VELOCITY assigns get; the level word does not follow it.
+		const float velocity = std::min(1.5f, float(std::abs(int(accentWord))) / 128.0f * (mmTrack ? step.velocity : 1.0f));
 		const double interval = double(_stepSixths) * double(sixthNumerator) / double(m_tempoWord) /
 			double(step.ratchetRate ? step.ratchetRate : step.retriggerCount);
 		const auto slotOf = [&](const uint64_t _frame) { return slotFor(_track, _frame); };

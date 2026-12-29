@@ -510,22 +510,30 @@ namespace fna
             for(int b = 0; b < blocks; ++b) m_control.beginBlock();
         }
 
-        // An FX machine while its envelope is shut (mdmm, 2026-12-29). The original runs a machine whether or not its track sounds, so a reverb takes in the
-        // tracks before it and the next note opens on the tail. The machine and its control run on the input setFxInput() gave; the chain does not. Once
-        // nothing has gone in or come out for as long as the delay memory lasts, only the control runs.
-        void idleFx(const MmSharedTables& tables)
+        // The machine while its envelope is shut (mdmm, 2026-12-29). The original runs a machine whether or not its track sounds: the oscillators are somewhere
+        // in their cycles when a note opens the envelope, those of an ensemble apart from each other, and a reverb has taken in the tracks before it. The
+        // machine and its control run, an FX machine on the input setFxInput() gave; the chain does not. An FX machine whose input and output have been
+        // silent for as long as the delay memory lasts stops, its control goes on.
+        void idle(const MmSharedTables& tables)
         {
-            if(!m_prepared || m_sounding || !tables.ready() || !isFx(m_kind)) return;
-            bool quiet = std::all_of(m_fxIn.begin(), m_fxIn.end(), [](const int32_t w) { return w == 0; });
+            if(!m_prepared || m_sounding || !tables.ready()) return;
+            const bool fxMachine = isFx(m_kind);
+            bool quiet = fxMachine && std::all_of(m_fxIn.begin(), m_fxIn.end(), [](const int32_t w) { return w == 0; });
             for(size_t half = 0; half < blockLength / mmBlockFrames; ++half)
             {
                 m_control.beginBlock();
                 if(quiet && m_fxQuietFrames >= fxRamWords) continue;
                 applyControl();
+                if(m_kind == Kind::Vo6) m_voice.rec.y(0xaf) = m_chain.ampEnvelope().level;
                 std::array<int32_t, 32> machine{};
-                mm::FxContext fx = fxContext(tables, half);
-                m_voice.rec.x(-1) = m_voice.renderBlock(tables.context(), machine.data(), m_fxIn.data() + half * 32, &fx).sharedPitch;
+                mm::FxContext fx = fxMachine ? fxContext(tables, half) : tables.context().fx;
+                m_voice.rec.x(-1) = m_voice.renderBlock(tables.context(), machine.data(), fxMachine ? m_fxIn.data() + half * 32 : nullptr, fxMachine ? &fx : nullptr).sharedPitch;
                 quiet = quiet && std::all_of(machine.begin(), machine.end(), [](const int32_t w) { return std::abs(w) < 16; });
+                if(m_voice.rec.x(-0x1c) == int32_t(mm::swave::EnsVoice::continuation))   // the ensemble's own LFO
+                {
+                    if(m_voice.path == mm::VoicePath::Float) { std::array<float, 16> left{}, right{}; ensembleStageFloat(this, left.data(), right.data(), 0, 0); }
+                    else { std::array<int32_t, 32> lanes{}; ensembleStage(this, lanes, 0, 0); }
+                }
             }
             m_fxQuietFrames = quiet ? std::min<uint32_t>(m_fxQuietFrames + uint32_t(blockLength), fxRamWords) : 0u;
         }
@@ -801,7 +809,7 @@ namespace fna
         bool m_probeEnabled = false;
         SourceNoise m_noise;   // the source noise of this chain (Raw::noise)
         uint32_t m_noteCount = 0;
-        uint32_t m_fxQuietFrames = 0; // idleFx: frames without anything in or out
+        uint32_t m_fxQuietFrames = 0; // idle: frames without anything in or out
         uint32_t m_quietFrames = 0;   // consecutive silent frames of the output (the end of a voice with a delay)
         // FX machines: the delay memory (owned by the engine), the input blocks of the next 32 frames, the external ring and the last block's stereo output
         int32_t* m_fxRam = nullptr;
