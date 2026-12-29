@@ -329,6 +329,23 @@ The letter keys play the selected track from any workspace.
 
 On the Monomachine Editor [T] is a black key, so tap tempo is [B].
 
+## THE FIRMWARE BY EM
+
+There is an unofficial firmware for the Monomachine, made by em and not by Elektron. It is a patch of OS 1.32B (build 26910). The editor can run it beside the original. The editor does not include it and does not offer it for download: you need your own OS 1.32B image and the patch file that em published.
+
+1. Choose **LOAD ROM** in the engine menu. Your OS 1.32B image must be in place.
+2. Choose the patch, a `.zip` file. The editor puts it on a copy of your image. Your OS 1.32B file is not changed.
+3. The machine starts on the new firmware. **LOAD ROM** lists both. Click the other one to change.
+
+With this firmware each track of a pattern can have a length and a speed of its own. On the **Pattern** page <LEN> and <SPD> read MIX where the tracks differ, and the tip lists the value of each track. A click on <LEN> or <SPD> sets all tracks. A new speed starts at the next PLAY or the next pattern change.
+
+- The editor cannot set the length or the speed of one track alone, or the speeds 1/2X, 1/4X and 1/8X. It shows them, and copies them with the pattern.
+- It shows them for the pattern that plays, not for the others.
+- **Export SysEx…** does not hold them.
+- There are 12 songs in place of 24, because the firmware uses the space of the others.
+- The firmware keeps a machine memory of its own.
+- Open a project on the firmware that saved it. On OS 1.32B its songs 13 to 24 would hold data of this firmware.
+
 ## TAP TEMPO
 <!-- rows: MM-X20 @01c5fb -->
 

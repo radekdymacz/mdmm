@@ -2168,6 +2168,14 @@
 <ol class="gd-steps"><li>Click the <b class="gd-ui">Pattern</b> tab and pick track 1 on the rail.</li><li>Press <kbd class="gd-key">[A]</kbd>. Track 1 plays a note.</li><li>Press <kbd class="gd-key">[W]</kbd>, <kbd class="gd-key">[T]</kbd> and <kbd class="gd-key">[P]</kbd> for the black keys. <kbd class="gd-key">[A]</kbd> and <kbd class="gd-key">[S]</kbd> are still the white keys C and D.</li><li>Press <kbd class="gd-key">[Z]</kbd> or <kbd class="gd-key">[X]</kbd> to move the octave, and <kbd class="gd-key">[C]</kbd> or <kbd class="gd-key">[V]</kbd> for the velocity.</li></ol>
 <p>On the Monomachine Editor <kbd class="gd-key">[T]</kbd> is a black key, so tap tempo is <kbd class="gd-key">[B]</kbd>.</p>
 </div></section>
+<section class="gd-sec" id="the-firmware-by-em">
+<aside class="gd-margin"></aside>
+<div class="gd-body gd-prose"><h2>THE FIRMWARE BY EM</h2>
+<p>There is an unofficial firmware for the Monomachine, made by em and not by Elektron. It is a patch of OS 1.32B (build 26910). The editor can run it beside the original. The editor does not include it and does not offer it for download: you need your own OS 1.32B image and the patch file that em published.</p>
+<ol class="gd-steps"><li>Choose <b class="gd-ui">LOAD ROM</b> in the engine menu. Your OS 1.32B image must be in place.</li><li>Choose the patch, a <code>.zip</code> file. The editor puts it on a copy of your image. Your OS 1.32B file is not changed.</li><li>The machine starts on the new firmware. <b class="gd-ui">LOAD ROM</b> lists both. Click the other one to change.</li></ol>
+<p>With this firmware each track of a pattern can have a length and a speed of its own. On the <b class="gd-ui">Pattern</b> page <b class="gd-light">&lt;LEN&gt;</b> and <b class="gd-light">&lt;SPD&gt;</b> read MIX where the tracks differ, and the tip lists the value of each track. A click on <b class="gd-light">&lt;LEN&gt;</b> or <b class="gd-light">&lt;SPD&gt;</b> sets all tracks. A new speed starts at the next PLAY or the next pattern change.</p>
+<ul class="gd-list"><li>The editor cannot set the length or the speed of one track alone, or the speeds 1/2X, 1/4X and 1/8X. It shows them, and copies them with the pattern.</li><li>It shows them for the pattern that plays, not for the others.</li><li><b class="gd-ui">Export SysEx…</b> does not hold them.</li><li>There are 12 songs in place of 24, because the firmware uses the space of the others.</li><li>The firmware keeps a machine memory of its own.</li><li>Open a project on the firmware that saved it. On OS 1.32B its songs 13 to 24 would hold data of this firmware.</li></ul>
+</div></section>
 <section class="gd-sec" id="tap-tempo">
 <aside class="gd-margin"></aside>
 <div class="gd-body gd-prose"><h2>TAP TEMPO</h2>

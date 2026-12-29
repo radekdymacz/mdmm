@@ -29,6 +29,8 @@ To take an image out of use, **LOAD ROM** then **Remove**. The file is moved int
 
 **The X.14 update (Machinedrum).** **LOAD ROM** also takes the published X.14 update and puts it on a copy of your OS 1.63 image. See "MACHINEDRUM OS X.14" in chapter 17 of the Machinedrum guide.
 
+**The firmware by em (Monomachine).** **LOAD ROM** also takes the patch that em published, which is not by Elektron and not part of the editor, and puts it on a copy of your OS 1.32B image. See "THE FIRMWARE BY EM" in chapter 24 of the Monomachine guide.
+
 ## Choose the engine
 
 The **engine menu** in the editor's header chooses what the editor drives.
