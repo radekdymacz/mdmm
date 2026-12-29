@@ -322,7 +322,7 @@ function mutStripHtml() {
 	const groups = [...S.mut.scope].filter(x => x.includes(":")).length;
 	return `${gtitle("Mutate", all ? "whole kit" : `track ${t + 1} · ${codeOf(V.tracks[t].m, Cat)}`, all, "Mutate: each knob in scope is pulled toward a random target by the amount, from a seed. A trial is one undo step; Undo takes it back in one step. Alt: the whole kit.")}
   ${gbg("Move", gv("amt", "Amount", S.mut.amount + "%", "How far each knob moves toward its random target"))}
-  ${gbg("Scope", `<span class="seg">${chips}</span><span class="ghint">${groups ? `+ ${groups} group${groups === 1 ? "" : "s"}` : "+ a group's title"}</span>`, "gscope", "Click a group's title below to add that group to the scope")}
+  ${gbg("Scope", `<span class="seg">${chips}</span><span class="ghint">${groups ? `+ ${groups} group${groups === 1 ? "" : "s"}` : ""}</span>`, "gscope", "Click a group's title below to add that group to the scope")}
   <div class="gsum" title="${S.mut.note}">${S.mut.note}</div>
   <div class="gkeys">${mutRandKey(`${all ? "Randomise the whole kit" : `Randomise track ${t + 1}`}: a fresh random mutation, from the sound before the trial${tr ? "" : " (this sound)"}. One trial is one undo step (R; Alt+R or Alt-click: the whole kit)`)}${revertKey()}</div>`;
 }

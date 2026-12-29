@@ -433,10 +433,11 @@ const iconKey = (icon, name, tip, attrs, cls = "") => `<button class="ikey${cls 
 const helpDot = (text, cls = "") => `<i class="hlp${cls ? " " + cls : ""}" role="note" aria-label="${attrText(text)}" title="${attrText(text)}">?</i>`;
 /* the steps shown: All, and one key for each page the pattern has; [ and ] step through the pages */
 const pageSeg = (n, cur, all, follow) => `<span class="pgwrap"><span class="pagectl pgseg" role="group" aria-label="Steps shown"><button class="akey" id="pgall" aria-pressed="${all}" title="Show all steps">All</button>${Array.from({ length: n }, (_, k) => `<button class="akey pl${!all && k === cur ? " cur" : ""}" data-plp="${k}" aria-pressed="${!all && k === cur}" aria-label="Page ${k + 1}: steps ${k * 16 + 1} to ${k * 16 + 16}" title="Steps ${k * 16 + 1} to ${k * 16 + 16}. Keys [ and ]: the page before, the next page"><i class="led"></i>${k + 1}</button>`).join("")}</span><button class="akey" id="pgfollow" aria-pressed="${follow}" aria-label="Follow" title="Follow: the page follows the play position">${rowIcon("follow")}</button></span>`;
-/* COPY CLR PASTE and their menu: one set of keys, on the LCD's second line; the pages with an action
-   bar of their own (Pattern, Kit) show it there instead (SecKeys.place, from the page's top render), so each key is there once */
+/* COPY CLR PASTE: one rule on every page: icons, in the row of keys of what they act on (Pattern and Kit the action bar, Song the
+   selected row, Perform the assign), and none where they do nothing (Mix, Sampler). The LCD's own words are the source of the keys;
+   SecKeys.place (from the page's top render) takes them off the LCD */
 const SecKeys = {
-	inPage: ws => ws === "seq" || ws === "sound",
+	inPage: ws => ["seq", "sound", "song", "perform"].includes(ws),
 	keys: null,
 	html() { return `<span class="lcdsec actsec" role="group" aria-label="Clipboard">${this.icons()}</span>`; },
 	/* the LCD's keys with icons in place of their words */
@@ -444,13 +445,14 @@ const SecKeys = {
 		return (this.keys || "").replace(/(<button[^>]*data-sec="(copy|clear|paste)"[^>]*)>[^<]*</g, (_, b, k) => `${b} aria-label="${k[0].toUpperCase() + k.slice(1)}">${rowIcon(k)}<`)
 			.replace(/(<button[^>]*data-secwhat[^>]*>)[^<]*</, (_, b) => `${b}${rowIcon("more")}<`);
 	},
+	/* some of the keys alone, for a row of keys of a page (Song's selected row has a delete of its own) */
+	some(...kinds) { return kinds.map(k => `<button class="ikey" data-sec="${k}" aria-label="${k[0].toUpperCase() + k.slice(1)}" title="${k[0].toUpperCase() + k.slice(1)}${{ copy: " (⌘C)", paste: " (⌘V)" }[k] || ""}">${rowIcon(k)}</button>`).join(""); },
 	/* Clear's face: with Alt it is the whole pattern (the page's altLabels) */
-	clearFace(b, all) { if (b.closest(".actsec")) b.setAttribute("aria-label", all ? "Clear all" : "Clear"); else b.textContent = all ? "All" : "Clr"; },
+	clearFace(b, all) { if (!b.closest(".lcdpanel")) b.setAttribute("aria-label", all ? "Clear all" : "Clear"); else b.textContent = all ? "All" : "Clr"; },
 	place(ws) {
-		const inPage = this.inPage(ws);
 		const lcd = document.querySelector(".lcdpanel .lcdsec"); if (!lcd) return;
 		if (this.keys == null) this.keys = lcd.innerHTML;
-		if (inPage ? lcd.innerHTML : !lcd.innerHTML) lcd.innerHTML = inPage ? "" : this.keys;
+		if (lcd.innerHTML) lcd.innerHTML = "";
 	}
 };
 /* the keys of the page that work on the selected steps: a press on them keeps the selection */
@@ -1090,7 +1092,7 @@ const KeyView = (() => {
 		const head = `<div class="libhead kv-head"><span class="cap">Keys</span>${ver}<span class="note">${esc(o.note || "")}</span>`
 			+ `<input class="kv-search" type="search" placeholder="Search keys and gestures" value="${esc(m.query)}" aria-label="Search keys and gestures" data-kvsearch="1">`
 			+ `<span class="kv-scope"><button type="button" class="kv-chip${m.all ? "" : " on"}" data-kvall="0" aria-pressed="${!m.all}">${esc(o.pageName || "This page")}</button><button type="button" class="kv-chip${m.all ? " on" : ""}" data-kvall="1" aria-pressed="${m.all}">All</button></span>`
-			+ `<button class="libx" data-keysx="1">Esc</button></div>`;
+			+ `<button class="libx" data-keysx="1" aria-label="Close" title="Close (Esc)">${rowIcon("close")}</button></div>`;
 		const body = `<div class="kv-layers"><span class="kv-lab">Layer</span><button type="button" class="kv-chip${lay.length ? "" : " on"}" data-kvmod="" aria-pressed="${!lay.length}">Plain</button>${chip("shift", sym.shift)}${chip("alt", sym.alt + " / FN")}${chip("cmd", sym.cmd)}`
 			+ `<span class="kv-hint">Hold a key or click one to see its layer. Piano keys play the selected track.</span></div>`
 			+ `<div class="kv-board ${m.mac ? "kv-osmac" : "kv-ospc"}" role="img" aria-label="The keyboard: what each key does">${m.rows.map(r => `<div class="kv-keys">${r.map(capHtml).join("")}</div>`).join("")}</div>`
@@ -1957,7 +1959,7 @@ Keys.bind({id:"zoom-reset",short:"Zoom 100 %",scope:"any",keys:["0"],mod:"cmd",g
 /* tips: the view's short list (a tip is an entry without keys); the MD Editor's ids where the tip is the same idea */
 [
  ["tip-step-menu","Right-click a note in the piano roll or a step: everything a step can do, with its key (Ctrl-click on a Mac)."],
- ["tip-select","⌘-click or ⌘-drag steps to select them; the LCD's Copy, Clr and Paste then act on the selection."],
+ ["tip-select","⌘-click or ⌘-drag steps to select them; the Copy, Clear and Paste keys then act on the selection."],
  ["tip-undo","A drag, a paint or a run of rotates is one undo step: ⌘Z takes it back whole."],
  ["tip-play","A to L play the selected track from any workspace, W E T Y U O P its black keys; Z / X move the octave, C / V the velocity."],
  ["tip-reset","Double-click a value: back to its default. ⇧ while dragging: fine."],
@@ -2546,7 +2548,7 @@ const DeskTransport = (() => {
 		host = h; anchorEl = anchor;
 		pop = document.createElement("div");
 		pop.className = "tempopop"; pop.id = "tempopop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Tempo");
-		pop.innerHTML = `<div class="th1"><span class="cap">Tempo</span><span class="note">the machine's TEMPO menu</span><button class="libx" data-tp="close" title="Close (Esc)">Esc</button></div>
+		pop.innerHTML = `<div class="th1"><span class="cap">Tempo</span><span class="note">the machine's TEMPO menu</span><button class="libx" data-tp="close" aria-label="Close" title="Close (Esc)">${rowIcon("close")}</button></div>
 			<div class="bpmrow"><span class="bpmbig" id="tpv">0.0</span><small>BPM</small>
 				<button class="sq" data-tp="-1" data-title="−1 BPM (⇧: −0.1)" aria-label="Slower">−</button><button class="sq" data-tp="1" data-title="+1 BPM (⇧: +0.1)" aria-label="Faster">+</button>
 				<button class="tap" data-tp="tap" data-title="Tap the tempo (also ⇧B): four taps or more set it">TAP</button></div>
@@ -2719,54 +2721,66 @@ const DeskCaps = (() => {
    A file dragged onto the page is not opened by the web view (that would replace the page): the card says to click
    the button instead. */
 
-/* The native engine's start-up picture: "Future Native Audio Engine", 128 x 64, one bit a pixel (the bytes Boot.lcd
-   takes). A field of characters settles into a wave, the letters roll until each one stops. Pure: the picture at t ms;
-   line: the words at the bottom. From END on only the wave moves. */
+/* The native engine's start-up picture: "Future Native Audio Engine" in ASCII, 160 x 48 characters. A field of
+   characters settles into a wave of light and shade; the name stands under it, big letters built from the same small
+   characters, and each one rolls until it stops. Pure: the picture at t ms as 48 strings of 160 characters.
+   From END on only the wave moves. */
 const BootArt = (() => {
-	const END = 1600, W = 128, H = 64;
-	/* rows of a 5-high letter, top first; the width is the row's own */
-	const G = Object.fromEntries(`A 010 101 111 101 101|C 011 100 100 100 011|D 110 101 101 101 110|E 111 100 110 100 111|F 111 100 110 100 100|G 011 100 101 101 011
-I 1 1 1 1 1|K 101 101 110 101 101|L 100 100 100 100 111|N 1001 1101 1011 1001 1001|O 010 101 101 101 010|P 110 101 110 100 100|R 110 101 110 101 101
-S 011 100 010 001 110|T 111 010 010 010 010|U 101 101 101 101 111|V 101 101 101 101 010|Y 101 101 010 010 010
-. 000 000 000 000 010|: 000 010 000 010 000|- 000 000 111 000 000|+ 000 010 111 010 000|= 000 111 000 111 000|* 101 010 111 010 101|# 101 111 101 111 101`
-		.split(/[|\n]/).map(s => { const [c, ...rows] = s.split(" "); return [c, rows]; }));
-	const ROLL = "#*+=:ENTDARU", WORDS = ["FUTURE NATIVE", "AUDIO ENGINE"];
+	const END = 1600, COLS = 160, ROWS = 48, TOP = 20;	// the wave's rows; the words begin under them
+	const RAMP = " .:-=+*#%@", EDGE = " .+#@@";
+	/* a letter's strokes on a 6 x 8 field, as lines through points */
+	const arc = (cx, cy, rx, ry, a, b) => Array.from({ length: 9 }, (_, i) => { const w = (a + (b - a) * i / 8) * Math.PI / 180; return [cx + rx * Math.cos(w), cy + ry * Math.sin(w)]; });
+	const G = {
+		A: [[[0, 8], [3, 0], [6, 8]], [[1.2, 5.4], [4.8, 5.4]]], D: [[[0, 0], [0, 8]], [[0, 0], [2.6, 0], ...arc(2.6, 4, 3.4, 4, -90, 90), [0, 8]]],
+		E: [[[6, 0], [0, 0], [0, 8], [6, 8]], [[0, 4], [4.8, 4]]], F: [[[6, 0], [0, 0], [0, 8]], [[0, 4], [4.8, 4]]],
+		G: [[...arc(3, 4, 3, 4, -40, -360), [3.4, 4]].slice(0, 9).concat([[6, 4.4], [3.4, 4.4]])], I: [[[0, 0], [0, 8]]], N: [[[0, 8], [0, 0], [6, 8], [6, 0]]],
+		O: [arc(3, 4, 3, 4, 0, 180).concat(arc(3, 4, 3, 4, 180, 360))], R: [[[0, 8], [0, 0], [3.4, 0], ...arc(3.4, 2.2, 2.4, 2.2, -90, 90), [0, 4.4]], [[3, 4.4], [6, 8]]],
+		T: [[[0, 0], [6, 0]], [[3, 0], [3, 8]]], U: [[[0, 0], [0, 5], ...arc(3, 5, 3, 3, 180, 0), [6, 0]]], V: [[[0, 0], [3, 8], [6, 0]]]
+	};
+	const ROLL = "ENTDARUGOF", WORDS = ["FUTURE NATIVE", "AUDIO ENGINE"];
+	const LW = 10, LH = 10, GAP = 2, wide = c => c === " " ? 5 : c === "I" ? 4 : c === "N" ? 12 : LW;
 	const noise = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
-	const widthOf = (s, k) => [...s].reduce((w, c) => w + (G[c] ? G[c][0].length + 1 : 3) * k, -k);
-	function frame(t, line = "") {
-		const bits = new Uint8Array(W * H / 8);
-		const dot = (x, y) => { if (x >= 0 && x < W && y >= 0 && y < H) bits[y * 16 + (x >> 3)] |= 0x80 >> (x & 7); };
-		const put = (c, x, y, k) => G[c].forEach((row, j) => [...row].forEach((b, i) => { if (b === "1") for (let a = 0; a < k * k; a++) dot(x + i * k + a % k, y + j * k + (a / k | 0)); }));
-		/* the wave: 31 x 10 characters at first, then the four rows over the words */
-		const open = Math.max(0, 1 - t / 700), rows = 4 + Math.round(6 * open), s = t / 1000;
-		for (let y = 0; y < rows; y++) for (let x = 0; x < 31; x++) {
-			const u = x / 31 * 6.283, at = (rows - 1) / 2 * (1 + .92 * Math.sin(u * 1.5 - s * 3.2) * Math.cos(u * .5 + s * .9));
-			const d = Math.abs(y - at) + open * 1.6 * (noise(x * 31 + y * 7 + Math.floor(t / 70) * 3) - .5);
-			const c = d < .4 ? "#" : d < .75 ? "*" : d < 1.1 ? "+" : d < 1.6 ? "-" : d < 2.2 ? "." : "";
-			if (c) put(c, 2 + x * 4, 2 + y * 6, 1);
+	const far = (px, py, [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, k = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0; return Math.hypot(px - ax - k * dx, py - ay - k * dy); };
+	/* a letter as rows of characters, dense inside and thin at its edge; made once */
+	const made = {};
+	const letter = c => made[c] = made[c] || Array.from({ length: LH }, (_, j) => Array.from({ length: wide(c) }, (_, i) => {
+		/* a character is 3 wide and 5 high: distances are measured in these */
+		const s = 3, X = 6 / (Math.max(LW, wide(c)) - 4), Y = 8 / (LH - 1.6), px = (i - 1.5) * s, py = (j - .3) * 5;
+		const P = ([x, y]) => [x / X * s, y / Y * 5];
+		let d = 99; for (const line of G[c]) for (let k = 1; k < line.length; k++) d = Math.min(d, far(px, py, P(line[k - 1]), P(line[k])));
+		return EDGE[Math.round(Math.max(0, Math.min(1, (5.6 - d) / 1.9)) * (EDGE.length - 1))];
+	}));
+	function frame(t) {
+		const out = Array.from({ length: ROWS }, () => new Array(COLS).fill(" "));
+		const open = Math.max(0, 1 - t / 800), s = t / 1000, rows = TOP + Math.round((ROWS - TOP) * open), mid = (rows - 1) / 2, amp = mid * .62;
+		for (let x = 0; x < COLS; x++) {
+			const u = x / COLS * 6.283, a = mid + amp * Math.sin(u * 1.5 - s * 2.6) * Math.cos(u * .5 + s * .8), b = mid + amp * .9 * Math.sin(u * 2.1 + 1.3 - s * 1.7), c = mid + amp * .7 * Math.sin(u * 3.3 + s * 2.2);
+			for (let y = 0; y < rows; y++) {
+				let v = .95 * Math.exp(-(((y - a) / 2.6) ** 2)) + .5 * Math.exp(-(((y - b) / 3.6) ** 2)) + .28 * Math.exp(-(((y - c) / 1.5) ** 2));
+				v *= .78 + .22 * Math.sin(u * 9 + y * .7 - s * 4);
+				if (open) v += open * .9 * (noise(x * 31 + y * 173 + Math.floor(t / 70) * 7) - .45);
+				out[y][x] = RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.floor(v * RAMP.length)))];
+			}
 		}
-		/* the words: a letter rolls from its start to its stop */
 		let n = 0;
 		WORDS.forEach((w, j) => {
-			let x = (W - widthOf(w, 2)) >> 1;
+			let x = (COLS - [...w].reduce((k, c) => k + wide(c) + GAP, -GAP)) >> 1; const y = TOP + 1 + j * (LH + 1);
 			for (const c of w) {
-				if (!G[c]) { x += 6; continue; }
-				const from = 260 + n * 22, stop = from + 380, step = G[c][0].length * 2 + 2; n++;
-				if (t >= from) {
-					const roll = t < stop && c !== "I" ? ROLL[Math.floor(noise(n * 17 + Math.floor(t / 55)) * ROLL.length)] : c;
-					for (let b = 0; b < 12; b++) for (let a = -1; a < step - 1; a++) { const px = x + a, py = 28 + j * 13 + b - 1; if (px >= 0) bits[py * 16 + (px >> 3)] &= ~(0x80 >> (px & 7)); }
-					put(roll, x, 28 + j * 13, 2);
+				if (c !== " ") {
+					const from = 260 + n * 22, stop = from + 380; n++;
+					if (t >= from) letter(t < stop && c !== "I" ? ROLL[Math.floor(noise(n * 17 + Math.floor(t / 55)) * ROLL.length)] : c).forEach((row, a) => { for (let i = -1; i <= row.length; i++) out[y + a][x + i] = row[i] || " "; });
 				}
-				x += step;
+				x += wide(c) + GAP;
 			}
 		});
-		if (line) { let x = (W - widthOf(line, 1)) >> 1; for (const c of line) { if (G[c]) put(c, x, 57, 1); x += G[c] ? G[c][0].length + 1 : 3; } }
-		return bits;
+		for (let y = TOP + 1 + 2 * (LH + 1); y < ROWS && !open; y++) out[y].fill(" ");
+		return out.map(r => r.join(""));
 	}
-	return { END, frame };
+	return { END, COLS, ROWS, frame };
 })();
 
 const Boot = (() => {
+	const ART_W = 640, ART_H = 340;	// the start-up picture on the page, in px
 	const EXPECT = { Machinedrum: 14000, Monomachine: 11000 };	// ms from the first BOOTING OS to input (measured)
 	const card = document.createElement("div");
 	card.id = "bootcard"; card.className = "bootcard"; card.hidden = true;
@@ -2799,19 +2813,35 @@ const Boot = (() => {
 		g.fillStyle = cssv("--ink") || "#1a2418";
 		for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) if (bits[y * 16 + (x >> 3)] & (0x80 >> (x & 7))) g.fillRect(x, y, 1, 1);
 	}
-	/* the native engine's picture now; with reduced motion the one it ends on */
-	function artBits() {
-		const t = performance.now() - art0, still = calm();
-		const line = !gated ? "" : gated.busy ? "STARTING" : still || t % 1400 < 1000 ? "CLICK OR PRESS ANY KEY" : "";
-		return BootArt.frame(still ? BootArt.END : t, line);
+	/* the native engine's picture on canvas c: characters in the page's mono font, as sharp as the screen can show them; line:
+	   the words at the bottom, in the LCD's own letters. With reduced motion the picture it ends on */
+	function paintArt(c, line = "") {
+		const t = performance.now() - art0, w = c.clientWidth || 640, h = w * ART_H / ART_W, k = (typeof devicePixelRatio === "number" && devicePixelRatio) || 1, g = c.getContext("2d");
+		const W = Math.round(w * k), H = Math.round(h * k), css = getComputedStyle(document.documentElement);
+		if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+		g.fillStyle = css.getPropertyValue("--lcd").trim() || "#b8c4b0"; g.fillRect(0, 0, W, H);
+		g.fillStyle = css.getPropertyValue("--ink").trim() || "#1a2418";
+		const mono = css.getPropertyValue("--mono").trim() || "monospace";
+		g.font = `700 100px ${mono}`;
+		const px = W / BootArt.COLS / (g.measureText("M").width / 100), lh = H / BootArt.ROWS;
+		g.font = `700 ${px}px ${mono}`; g.textBaseline = "middle"; g.textAlign = "left";
+		BootArt.frame(calm() ? BootArt.END : t).forEach((r, y) => { if (r.trim()) g.fillText(r, 0, (y + .5) * lh); });
+		if (line) { g.font = `${Math.round(14 * k * w / ART_W)}px ${css.getPropertyValue("--pix").trim() || mono}`; g.textAlign = "center"; g.fillText(line, W / 2, H * .945); }
 	}
-	const draw = () => paint($b("bootlcd"), own ? artBits() : own === false ? lastBits : null);
+	const gateLine = () => !gated ? "" : gated.busy ? "STARTING" : calm() || (performance.now() - art0) % 1400 < 1000 ? "CLICK OR PRESS ANY KEY" : "";
+	/* the firmware's screen is 128 x 64 pixels; the native engine's picture has its canvas at the screen's own resolution */
+	function draw() {
+		const c = $b("bootlcd");
+		if (own) { paintArt(c, gateLine()); return; }
+		if (c.width !== 128 || c.height !== 64) { c.width = 128; c.height = 64; }
+		paint(c, own === false ? lastBits : null);
+	}
 	const starting = () => shown === "booting" || shown === "loading";
 	function tick() {
 		raf = 0;
 		const now = performance.now();
 		if (tail || (own && !card.hidden && (starting() || gated))) {
-			if (now - artAt >= 40) { artAt = now; if (tail) paint(tail.querySelector("canvas"), BootArt.frame(now - art0)); else draw(); }
+			if (now - artAt >= (now - art0 < BootArt.END ? 40 : 66)) { artAt = now; if (tail) paintArt(tail.querySelector("canvas")); else draw(); }	/* 25 pictures a second, 15 when only the wave moves */
 		}
 		else if (shown !== "booting") return;
 		if (shown === "booting" && own === false) {
@@ -2839,7 +2869,7 @@ const Boot = (() => {
 		if (calm() || left < 120) return false;
 		tail = card.cloneNode(true); tail.id = ""; tail.className = "bootcard own boottail"; tail.setAttribute("aria-hidden", "true"); tail.removeAttribute("role"); tail.removeAttribute("aria-modal");
 		for (const e of tail.querySelectorAll("[id]")) e.removeAttribute("id");
-		document.body.appendChild(tail); paint(tail.querySelector("canvas"), artBits());
+		document.body.appendChild(tail); paintArt(tail.querySelector("canvas"));
 		tailT = setTimeout(endTail, left); run();
 		return true;
 	}
@@ -4394,14 +4424,14 @@ Keys.bind({id:"octave-down",scope:"any",keys:["Z"],group:"Playing",hidden:true,f
 Keys.bind({id:"octave-up",scope:"any",keys:["X"],group:"Playing",hidden:true,field:true,when:kbOn,run:()=>kbOct(1),does:""});
 Keys.bind({id:"velocity-down",scope:"any",keys:["C"],group:"Playing",hidden:true,field:true,when:kbOn,run:()=>kbVel(-1),does:""});
 Keys.bind({id:"velocity-up",scope:"any",keys:["V"],group:"Playing",hidden:true,field:true,when:kbOn,run:()=>kbVel(1),does:""});
-Keys.bind({id:"piano-white",scope:"any",notes:"C D E F G A B C D",keys:["A S D F G H J K L"],group:"Playing",does:"Play the selected synth track: white keys C D E F G A B C D, real notes on its MIDI channel, from any workspace. While live recording the machine records them"});
-Keys.bind({id:"piano-black",scope:"any",notes:"C♯ D♯ F♯ G♯ A♯ C♯ D♯",keys:["W E T Y U O P"],group:"Playing",does:"The black keys above them: C♯ D♯ F♯ G♯ A♯ C♯ D♯, so the two rows play every semitone"});
-Keys.bind({id:"octave",scope:"any",keys:["Z","X"],group:"Playing",does:()=>`Octave down / up, −4 to +6: every note 0-127 (now ${KB.oct>0?"+":""}${KB.oct}: A is ${noteName(KEYS_BASE+12*KB.oct)}, MIDI ${KEYS_BASE+12*KB.oct}). Perform: the Octave stepper moves the on-screen keyboard over the same notes`});
-Keys.bind({id:"velocity",scope:"any",keys:["C","V"],group:"Playing",does:()=>`Velocity down / up: 20 40 60 80 100 127 (now ${KB.vel})`});
+Keys.bind({id:"piano-white",short:"Play",scope:"any",notes:"C D E F G A B C D",keys:["A S D F G H J K L"],group:"Playing",does:"Play the selected synth track: white keys C D E F G A B C D, real notes on its MIDI channel, from any workspace. While live recording the machine records them"});
+Keys.bind({id:"piano-black",short:"Play",scope:"any",notes:"C♯ D♯ F♯ G♯ A♯ C♯ D♯",keys:["W E T Y U O P"],group:"Playing",does:"The black keys above them: C♯ D♯ F♯ G♯ A♯ C♯ D♯, so the two rows play every semitone"});
+Keys.bind({id:"octave",short:"Oct − / Oct +",scope:"any",keys:["Z","X"],group:"Playing",does:()=>`Octave down / up, −4 to +6: every note 0-127 (now ${KB.oct>0?"+":""}${KB.oct}: A is ${noteName(KEYS_BASE+12*KB.oct)}, MIDI ${KEYS_BASE+12*KB.oct}). Perform: the Octave stepper moves the on-screen keyboard over the same notes`});
+Keys.bind({id:"velocity",short:"Vel − / Vel +",scope:"any",keys:["C","V"],group:"Playing",does:()=>`Velocity down / up: 20 40 60 80 100 127 (now ${KB.vel})`});
 
 /* ---- the selected track's keys, the all keys, the step gestures ---- */
-Keys.bind({id:"mute-track",scope:"any",keys:["M"],code:"KeyM",group:"Selected track",does:"Mute or unmute the selected track",when:kbOn,run:()=>muteSel()});
-Keys.bind({id:"mute-all",scope:"any",keys:["M"],code:"KeyM",mod:"alt",group:"All",does:"Mute every track; when none is audible, unmute every track",when:kbOn,run:()=>muteAllToggle()});
+Keys.bind({id:"mute-track",short:"Mute",scope:"any",keys:["M"],code:"KeyM",group:"Selected track",does:"Mute or unmute the selected track",when:kbOn,run:()=>muteSel()});
+Keys.bind({id:"mute-all",short:"Mute all",scope:"any",keys:["M"],code:"KeyM",mod:"alt",group:"All",does:"Mute every track; when none is audible, unmute every track",when:kbOn,run:()=>muteAllToggle()});
 /* I-036: with exactly one note selected (a click on it selects it), ↑ / ↓ change its pitch a semitone, ⇧ an octave: the
    note's chord notes together, one undo step a press (the key's release commits). Without a note selected they stay the track move below. */
 function pitchSel(){const x=S.stepSel;if(!x||x.n!==1||S.ws!=="seq")return null;const tr=trk(x.t);let hit=-1,cnt=0;
@@ -4413,14 +4443,14 @@ Keys.bind({id:"note-pitch",short:"Note ↑ / ↓",scope:"seq",keys:["ArrowUp","A
  when:()=>selKeys()&&!!pitchSel(),run:e=>pitchSelMove(e.key==="ArrowUp"?1:-1)});
 Keys.bind({id:"note-octave",short:"Note ⇧↑ / ⇧↓",scope:"seq",keys:["ArrowUp","ArrowDown"],mod:"shift",group:"Pattern",does:"One note selected: its pitch an octave up / down",
  when:()=>selKeys()&&!!pitchSel(),run:e=>pitchSelMove(e.key==="ArrowUp"?12:-12)});
-Keys.bind({id:"track-prev-next",scope:"any",keys:["ArrowUp","ArrowDown"],group:"Selected track",does:"Select the previous / next track of the side shown (a focused value keeps ↑ / ↓ for itself). Pattern with selected steps: move the selection a track",
+Keys.bind({id:"track-prev-next",short:"Track − / Track +",scope:"any",keys:["ArrowUp","ArrowDown"],group:"Selected track",does:"Select the previous / next track of the side shown (a focused value keeps ↑ / ↓ for itself). Pattern with selected steps: move the selection a track",
  when:()=>kbOn()&&$("#kpop").hidden&&S.ws!=="song",run:e=>{if(selKeys()){selMove(e.key==="ArrowDown"?1:-1,0);return}const sd=side(),i=sd.indexOf(S.sel);select(sd[((i<0?0:i)+(e.key==="ArrowDown"?1:5))%6])}});
-Keys.bind({id:"tap-tempo",scope:"any",keys:["B"],group:"Transport",does:"Tap tempo (the average of the last taps; T plays F♯ here).",when:kbOn,run:()=>tapTempo()});
+Keys.bind({id:"tap-tempo",short:"Tap",scope:"any",keys:["B"],group:"Transport",does:"Tap tempo (the average of the last taps; T plays F♯ here).",when:kbOn,run:()=>tapTempo()});
 /* ⇧B taps on every workspace, Sequence included: the one tap chord of both editors (Radek, 2026-10-10) */
 Keys.bind({id:"tap-tempo-shift",short:"Tap",scope:"any",keys:["B"],mod:"shift",group:"Transport",does:"Tap tempo: ⇧B taps on every workspace of both editors",when:kbOn,run:()=>tapTempo()});
-Keys.bind({id:"rotate",scope:"seq",keys:["ArrowLeft","ArrowRight"],mod:"alt",group:"Selected track",does:"Pattern: rotate the selected track one step earlier / later: notes, slides and locks, wrapping at the length. Presses while ⌥ is down are one undo step. The one Alt that is not \"all\": FUNCTION + arrows on the machine",when:seqKeys,run:e=>rotateTrack(e.key==="ArrowRight"?1:-1)});
-Keys.bind({id:"unmute-all",scope:"any",keys:["0"],group:"All",does:"Unmute and unsolo every track",when:kbOn,run:()=>unmuteAll()});
-Keys.bind({id:"unmark-paste",scope:"seq",keys:["Escape"],group:"Pattern",does:"Unmark the tracks marked for paste",when:()=>seqKeys()&&S.marks.size>0,run:()=>{S.marks.clear();renderRail()}});
+Keys.bind({id:"rotate",short:"Rotate ← / Rotate →",scope:"seq",keys:["ArrowLeft","ArrowRight"],mod:"alt",group:"Selected track",does:"Pattern: rotate the selected track one step earlier / later: notes, slides and locks, wrapping at the length. Presses while ⌥ is down are one undo step. The one Alt that is not \"all\": FUNCTION + arrows on the machine",when:seqKeys,run:e=>rotateTrack(e.key==="ArrowRight"?1:-1)});
+Keys.bind({id:"unmute-all",short:"Unmute all",scope:"any",keys:["0"],group:"All",does:"Unmute and unsolo every track",when:kbOn,run:()=>unmuteAll()});
+Keys.bind({id:"unmark-paste",short:"Unmark",scope:"seq",keys:["Escape"],group:"Pattern",does:"Unmark the tracks marked for paste",when:()=>seqKeys()&&S.marks.size>0,run:()=>{S.marks.clear();renderRail()}});
 Keys.bind({id:"lockstep-wheel",scope:"seq",area:"Lock lane",keys:["wheel on a lock step"],group:"Pattern",does:"Move its lock in the lane's parameter, 4 a notch (⇧: 1)"});
 Keys.bind({id:"lane-slide",scope:"seq",area:"Lock lane",keys:["lock's dot"],group:"Pattern",does:"Drag sideways: a slide to the next lock of this parameter, drawn as a ramp (the machine glides every parameter locked on the step; one undo step). Click the ramp's line: slide off. Up and down is the lock's value as before"});
 Keys.bind({id:"lane-slide-band",scope:"seq",area:"Lock lane",keys:["lock bar"],mod:"shift",group:"Pattern",does:"Drag sideways out of a lock bar: a slide, a line to the cursor; drop on this parameter's next lock to set it (one undo step). Anywhere else, Esc or left of the start cancels. From a step without a lock the same drag is the ramp of locks"});
@@ -4659,7 +4689,7 @@ function mutStripHtml(){const t=S.sel,all=S.alt,tr=S.mut.trial&&S.mut.trial.key=
  const chips=MUT_SCOPES.map(([g,n,tip])=>`<button data-mutg="${g}" aria-pressed="${S.mut.scope.has(g)}" title="Every knob of ${tip}">${n}</button>`).join("");
  return`${gtitle("Mutate",all?"every synth track":midi?`${tLabel(t)} · MIDI page`:`${tLabel(t)} · ${trk(t).m.replace("SWAVE-","SW-")}`,all,"Mutate: each knob in scope is pulled toward a random target by the amount, from a seed. A trial is one undo step; Undo takes it back in one step. VOL and TUNE stay. Alt: every synth track.")}
   ${gbg("Move",gv("amt","Amount",S.mut.amount+"%","How far each knob moves toward its random target"))}
-  ${gbg("Scope",`<span class="seg">${chips}</span>${(n=>`<span class="ghint">${n?`+ ${n} group${n===1?"":"s"}`:"+ a group's title"}</span>`)([...S.mut.scope].filter(x=>x.includes(":")).length)}`,"gscope","The DATA pages Mutate moves; click a group's title below to add that group")}
+  ${gbg("Scope",`<span class="seg">${chips}</span>${(n=>`<span class="ghint">${n?`+ ${n} group${n===1?"":"s"}`:""}</span>`)([...S.mut.scope].filter(x=>x.includes(":")).length)}`,"gscope","The DATA pages Mutate moves; click a group's title below to add that group")}
   <div class="gsum" title="${S.mut.note}">${S.mut.note||(midi?"A MIDI track has no sound to move: Alt+R moves every synth track.":"")}</div>
   <div class="gkeys">${mutRandKey(`${all?"Randomise every synth track":`Randomise ${tLabel(t)}`}: a fresh random sound, from the sound before the trial${tr?"":" (this sound)"}. One trial is one undo step (R; Alt+R or Alt-click: every synth track)`)}${revertKey(t)}</div>`}
 function mutBarHtml(){return`<div class="genband mutband" id="mutband" title="The groups follow the sound's path: synthesis and amp, filter and effects, then the three LFOs. Drag a dot or a box; hold Alt to move the same knob on every synth track (Control All).">${mutStripHtml()}</div>`}
@@ -5752,7 +5782,7 @@ function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tr
  /* the page by what the hands do: the stick (big, at the left) with its track and assign rows beside it; then what belongs
     to all tracks, the mutes over a small multi envelope; the keyboard's own keys in one bar on top of the keyboard */
  const upper=`<div class="perf3">
-   <section class="card trkcard"><div class="padcol">${padH}</div><div class="asgcol"><header><h3>${joy?"Joystick · assign":"Assign"}</h3>${scope(`T${t+1} · ${shortM(tr.m)}`,"These settings belong to the selected track")}</header>${selTrack}${tabsH}${rowsH}${extrasH}</div></section>
+   <section class="card trkcard"><div class="padcol">${padH}</div><div class="asgcol"><header><h3>${joy?"Joystick · assign":"Assign"}</h3>${scope(`T${t+1} · ${shortM(tr.m)}`,"These settings belong to the selected track")}${SecKeys.some("copy", "clear", "paste")}</header>${selTrack}${tabsH}${rowsH}${extrasH}</div></section>
    <div class="perfside">${mutesH}${menvH}</div></div>`;
  const kbBar=`<div class="kbcard kbtitle${S.mode==="map"?" mapsum":""}"><h3>Keyboard</h3>${helpDot(kbSay,"kbhint")}<span class="keyrow">${PMODES.map(([k,n])=>`<button class="lkey" data-pmode="${k}" aria-pressed="${S.mode===k}"><i class="led"></i>${n}</button>`).join("")}</span>${mtCtl}${S.mode==="map"?`<button data-mapopen="1" id="mapopen" title="GLOBAL › CONTROL › MULTIMAP EDIT, stored in the global slot: ${S.mmap.length} ranges, shown as bands above the keys. The table opens in its own window.">Edit Multi map…</button>`:""}
    <button class="lkey kbfollow" data-kbfollow="1" aria-pressed="${S.kbFollow}" aria-label="Follow" title="Follow: the keyboard moves to the octave of a note you play outside it: from a MIDI keyboard or the computer keys, never from a click on the keys, and not while another key is held."><i class="led"></i>${rowIcon("follow")}</button><span class="stepper"><span class="ilab">Octave</span><button data-kboct="-1" aria-label="Octave down"${S.kbOct<=KBOCT[0]?" disabled":""}>−</button><b class="mono">${noteName(kbRange()[0])}</b><button data-kboct="1" aria-label="Octave up"${S.kbOct>=KBOCT[1]?" disabled":""}>+</button></span></div>`;
@@ -5776,7 +5806,7 @@ function drawMapDlg(){const pop=$("#mappop");if(!pop)return;
  if(MAPOPEN&&(S.ws!=="perform"||S.mode!=="map"))MAPOPEN=false;
  if(!MAPOPEN){if(!pop.hidden)pop.hidden=true;pop.innerHTML="";return}
  const a=document.activeElement,fk=a&&pop.contains(a)?(a.id?"#"+a.id:a.dataset.g?`[data-g="${a.dataset.g}"][data-n="${a.dataset.n}"][data-i="${a.dataset.i}"]`:""):"";
- pop.innerHTML=`<div class="libhead"><span class="cap">Multi map</span><span class="note">GLOBAL › CONTROL › MULTIMAP EDIT · stored in the global slot</span><button class="libx" data-mapclose="1" title="Close (Esc)">Esc</button></div><section class="maprow">${mapTableH()}</section>`;
+ pop.innerHTML=`<div class="libhead"><span class="cap">Multi map</span><span class="note">GLOBAL › CONTROL › MULTIMAP EDIT · stored in the global slot</span><button class="libx" data-mapclose="1" aria-label="Close" title="Close (Esc)">${rowIcon("close")}</button></div><section class="maprow">${mapTableH()}</section>`;
  enhanceSelects(pop);syncControls();pop.hidden=false;
  if(fk){const el=pop.querySelector(fk);if(el&&document.activeElement!==el)el.focus({preventScroll:true})}}
 function openMap(){if(S.mode!=="map")return;MAPOPEN=true;drawMapDlg()}
@@ -6112,11 +6142,11 @@ function drawGlobal() {
 	if (!pop) return;
 	if (!GP.open || !H) { pop.hidden = true; pop.classList.remove("gpage"); return; }
 	pop.classList.add("gpage");
-	const G = H.view(), back = H.back ? H.back() : "", esc = `<button class="gpback" data-ga="close" title="Back${back ? " to " + back : ""} (Esc)">Esc${back ? " · back to " + back : ""}</button>`;
+	const G = H.view(), back = H.back ? H.back() : "", esc = `<button class="gpback" data-ga="close" title="Back${back ? " to " + back : ""} (Esc)" aria-label="Close">${rowIcon("close")}</button>`;
 	if (!G) { pop.innerHTML = `<div class="gphead"><span class="gpname">Global</span><span class="note">Reading the global settings from the machine…</span><span class="gpsp"></span>${esc}</div>`; pop.hidden = false; return; }
 	const had = pop.contains(document.activeElement) ? document.activeElement : null;
 	const can = !H.canPaste || H.canPaste();
-	pop.innerHTML = `<div class="gphead" title="${H.menu} on the machine. Every change is stored in the active slot and made active at once."><span class="gpname">Global</span><span class="lcdchip">GLOBAL ${G.slot + 1}</span><span class="gslots" title="8 global setups; the lit one is active (SysEx 0x56). A click makes it active">${Array.from({ length: 8 }, (_, k) => `<button data-ga="slot" data-v="${k}" aria-pressed="${k === G.slot}">${k + 1}</button>`).join("")}</span>${H.copy ? `<span class="gpkeys"><button data-ga="copy" title="Copy GLOBAL ${G.slot + 1}: all its settings">Copy</button><button data-ga="paste"${can ? "" : " disabled"} title="${can ? `Paste the copied global into GLOBAL ${G.slot + 1} (asked first; Undo brings it back)` : "Copy a global first"}">Paste</button>` : `<span class="gpkeys">`}<button class="greset danger" data-ga="reset" title="${GRESET_TIP}">Clear</button></span><span class="gpsp"></span>${esc}</div>
+	pop.innerHTML = `<div class="gphead" title="${H.menu} on the machine. Every change is stored in the active slot and made active at once."><span class="gpname">Global</span><span class="lcdchip">GLOBAL ${G.slot + 1}</span><span class="gslots" title="8 global setups; the lit one is active (SysEx 0x56). A click makes it active">${Array.from({ length: 8 }, (_, k) => `<button data-ga="slot" data-v="${k}" aria-pressed="${k === G.slot}">${k + 1}</button>`).join("")}</span>${H.copy ? `<span class="gpkeys"><button class="ikey" data-ga="copy" aria-label="Copy" title="Copy GLOBAL ${G.slot + 1}: all its settings">${rowIcon("copy")}</button><button class="ikey" data-ga="paste" aria-label="Paste"${can ? "" : " disabled"} title="${can ? `Paste the copied global into GLOBAL ${G.slot + 1} (asked first; Undo brings it back)` : "Paste: copy a global first"}">${rowIcon("paste")}</button>` : `<span class="gpkeys">`}<button class="greset ikey danger" data-ga="reset" aria-label="Clear" title="${GRESET_TIP}">${rowIcon("clear")}</button></span><span class="gpsp"></span>${esc}</div>
  <div class="globgrid">${H.cards(G)}</div>`;
 	if (typeof enhanceSelects === "function") enhanceSelects(pop);
 	pop.hidden = false;
@@ -6462,7 +6492,7 @@ function renderSong(){songModeSync();S.songSel=Math.max(0,Math.min(S.songSel,S.s
    ${sel.type==="loop"?`<div class="irow"><span class="ilab">Times</span><span class="stepper"><button data-step="count" data-d="-1">−</button><b class="mono">${sel.count===Infinity?"∞":sel.count}</b><button data-step="count" data-d="1">+</button></span><button class="ptog ${sel.count===Infinity?"on":""}" data-inf="1"><i class="led"></i>Forever</button></div>`:""}`;
  const lines=Math.ceil(200/16);
  $("#main").innerHTML=`<div class="songui lay2 withlib ${S.plays.songMode?"songmode":"patmode"}${S.plays.songMode&&S.playing?" songplaying":""}">${SongSlots.html()}<div class="songleft"><section class="card whatplays ${S.plays.songMode?"song":"pattern"} ${chain?"chainmode":""}">${head}${palette}</section>
-   ${pick==="song"?`<section class="card"><header><h3>Selected row</h3><span class="rowacts">${iconKey("playfrom", "Play from here", "SONG mode, the row from its first step (Enter)", 'data-rowact="from"')}${iconKey("left", "Move left", "", 'data-rowact="up"')}${iconKey("right", "Move right", "", 'data-rowact="down"')}${iconKey("dup", "Duplicate", "the same row again, after this one", 'data-rowact="dup"')}${iconKey("loop", "Add loop", "a loop row after this one", 'data-rowact="loop"')}${iconKey("clear", "Delete row", "(Delete)", 'data-rowact="del"', "danger")}</span></header><div class="insp">${insp}</div></section>`:""}</div>
+   ${!chain?`<section class="card"><header><h3 title="The row selected in the arrangement">Selected</h3><span class="rowacts">${iconKey("playfrom", "Play from here", "SONG mode, the row from its first step (Enter)", 'data-rowact="from"')}${iconKey("left", "Move left", "", 'data-rowact="up"')}${iconKey("right", "Move right", "", 'data-rowact="down"')}${SecKeys.some("copy", "paste")}${iconKey("dup", "Duplicate", "the same row again, after this one", 'data-rowact="dup"')}${iconKey("loop", "Add loop", "a loop row after this one", 'data-rowact="loop"')}${iconKey("clear", "Delete row", "(Delete)", 'data-rowact="del"', "danger")}</span></header><div class="insp">${insp}</div></section>`:""}</div>
   <section class="card arrcard"><header><h3>Arrangement</h3><span class="arrstate" id="arrstate">${arrState()}</span><span class="note">${S.song.length} of 200 rows</span>${helpDot("Drag patterns onto the grid. Drag a row to move it. Right-click a row for its actions. Delete removes it. The marks: B tempo, M mutes, ± transpose, T transpose per track, ~ a part of the pattern.")}</header>
    <div class="durbar" title="Song shape by time (length × repeats); in SONG mode it fills up to the row that plays">${S.song.map((r,i)=>r.type?`<i class="db dbm" data-i="${i}"></i>`:`<i class="db ${i===S.songSel?"sel":""}" data-row="${i}" data-i="${i}" style="flex:${rowLen(r)*r.rep} 1 0"></i>`).join("")}</div>
    <div class="slotgrid" id="tl">${Array.from({length:lines},(_,line)=>`<span class="sglab">${String(line*16+1).padStart(3,"0")}</span>${Array.from({length:16},(_,c)=>{const i=line*16+c,r=S.song[i];if(i>=200)return`<span></span>`;
@@ -6605,24 +6635,24 @@ function kitSlot(k){const cur=k===S.kit,st=S.kits[k],empty=st.empty&&!cur,name=k
  const nm=LIB.renaming===k?`<input class="lsin" id="lsin" maxlength="${KNAME}" value="${escH(name)}" aria-label="Kit name, up to ${KNAME} characters" spellcheck="false" autocomplete="off">`:empty&&!name?"EMPTY":escH(name||"(no name)")+(!lp.length&&!empty?"*":"");
  return`<button class="ls ks${empty?" empty":""}${cur?" cur":""}${ed?" edited":""}" data-ks="${k}" draggable="${LIB.renaming===k?"false":"true"}" aria-selected="${k===LIB.sel}" title="${escH(tip)}"><span class="lsh"><b>K${nn(k)}</b>${cur?`<em><i class="led${ed?" on":""}"></i>${ed?"ed":"ok"}</em>`:""}</span><span class="lsn">${nm}</span><span class="lsl">${links}</span></button>`}
 function drawKitLib(){const k=LIB.sel,cur=S.kit,ed=S.kitState==="edited",empty=S.kits[k].empty&&k!==cur,dis=c=>c?" disabled":"";
- return`<div class="libhead"><span class="cap">Kit library</span><span class="lcdchip">K${nn(cur)} ${escH(S.workName||"EMPTY")} · ${ed?"edited":"saved"}</span><span class="note">128 slots. Every pattern recalls its kit. Writes go through SYSEX RECV.</span><button class="libx" data-la="close" title="Close (Esc)">Esc</button></div>
+ return`<div class="libhead"><span class="cap">Kit library</span><span class="lcdchip">K${nn(cur)} ${escH(S.workName||"EMPTY")} · ${ed?"edited":"saved"}</span><span class="note">128 slots. Every pattern recalls its kit. Writes go through SYSEX RECV.</span>${helpDot("Click loads · arrows move, Enter loads · Alt+click selects · click the name of the selected kit (or F2) to rename · Delete clears · drag a slot onto another to copy · Cmd+Z undoes · Esc closes")}<button class="libx" data-la="close" aria-label="Close" title="Close (Esc)">${rowIcon("close")}</button></div>
  <div class="libacts"><div class="grp"><span class="ilab">Current K${nn(cur)}</span><button data-la="save" title="${KTIP.save}">Save</button><button class="danger" data-la="reload"${dis(!ed)} title="${KTIP.reload}">Reload</button><button data-la="undokit"${NA.panelKeys?` disabled title="${NA.panelKeys}"`:` title="${KTIP.undo}"`}>UNDO KIT</button></div>
   <div class="grp"><span class="ilab">Slot K${nn(k)}</span><button data-la="load"${dis(k===cur&&!ed)} title="${k===cur?"Already the current kit. Enter reloads it when it is edited. ":""}${KTIP.load} (Enter)">Load</button><button data-la="saveas"${dis(k===cur)} title="${k===cur?"This is the current slot: use Save. ":""}${KTIP.saveas}">Save as K${nn(k)}</button>
-  <button data-la="copy" title="${KTIP.copy} (Cmd+C)">Copy</button><button data-la="paste"${dis(LCLIP?.type!=="kit")} title="${LCLIP?.type==="kit"?"Paste K"+nn(LCLIP.from)+" "+escH(LCLIP.name)+". ":"Copy a kit first. "}${KTIP.paste} (Cmd+V)">Paste</button>
-  <button class="danger" data-la="clear"${dis(empty)} title="${KTIP.clear} (Delete)">Clear</button></div></div>
+  <button class="ikey" data-la="copy" aria-label="Copy" title="Copy: ${KTIP.copy} (Cmd+C)">${rowIcon("copy")}</button><button class="ikey" data-la="paste" aria-label="Paste"${dis(LCLIP?.type!=="kit")} title="Paste: ${LCLIP?.type==="kit"?"Paste K"+nn(LCLIP.from)+" "+escH(LCLIP.name)+". ":"Copy a kit first. "}${KTIP.paste} (Cmd+V)">${rowIcon("paste")}</button>
+  <button class="ikey danger" data-la="clear" aria-label="Clear"${dis(empty)} title="Clear: ${KTIP.clear} (Delete)">${rowIcon("clear")}</button></div></div>
  <div class="libgrid kits" aria-label="128 kit slots">${Array.from({length:128},(_,i)=>kitSlot(i)).join("")}</div>
- <div class="libfoot"><span>Click loads · arrows move, Enter loads · Alt+click selects · click the name of the selected kit (or F2) to rename · Delete clears · drag a slot onto another to copy · Cmd+Z undoes · Esc closes</span><span class="fw" title="The machine keeps one UNDO KIT as the first entry of its kit list: the kit lost to the last load or overwrite (1-20). UNDO KIT loads it. The editor's own undo works on top of it.">UNDO KIT: the kit lost last</span></div>`}
+ <div class="libfoot"><span class="fw" title="The machine keeps one UNDO KIT as the first entry of its kit list: the kit lost to the last load or overwrite (1-20). UNDO KIT loads it. The editor's own undo works on top of it.">UNDO KIT: the kit lost last</span></div>`}
 function patSlot(p){const cur=p===S.pat,q=p===S.queued&&!cur,has=hasPat(p);
  const tip=`${patName(p)} · ${has?patLen(p)+" steps · kit "+kitName(S.patKit[p]):"empty"}${cur?" · current":""}${q?" · queued: starts at the pattern end":""}. Click queues, Shift+click switches now. Drag onto another slot to copy.`;
  return`<button class="ls ps${has?"":" empty"}${cur?" cur":""}${q?" q":""}" data-ps="${p}" draggable="${has}" aria-selected="${p===LIB.sel}" title="${escH(tip)}"><b>${patName(p)}</b><span>${has?patLen(p)+" · K"+nn(S.patKit[p]):"EMPTY"}</span></button>`}
 function drawPatLib(){const p=LIB.sel,cur=S.pat,dis=c=>c?" disabled":"";
  const rows=[..."ABCDEFGH"].map((b,i)=>`<button class="bank lbank${i===cur>>4?" on":""}" data-lb="${i}" title="Bank ${b} (key ${b})"><i class="led"></i>${b}</button>`+Array.from({length:16},(_,j)=>patSlot(i*16+j)).join("")).join("");
- return`<div class="libhead"><span class="cap">Patterns</span><span class="lcdchip">${patName(cur)} · ${S.len} steps · K${nn(S.patKit[cur])}${S.queued!=null&&S.queued!==cur?" → "+patName(S.queued):""}</span><span class="note">8 banks × 16. ${S.playing?"Playing: a new pattern starts at the pattern end.":"Stopped: a click switches at once."} Factory presets sit in A-D, E-H start empty.</span><button class="libx" data-la="close" title="Close (Esc)">Esc</button></div>
+ return`<div class="libhead"><span class="cap">Patterns</span><span class="lcdchip">${patName(cur)} · ${S.len} steps · K${nn(S.patKit[cur])}${S.queued!=null&&S.queued!==cur?" → "+patName(S.queued):""}</span><span class="note">8 banks × 16. ${S.playing?"Playing: a new pattern starts at the pattern end.":"Stopped: a click switches at once."} Factory presets sit in A-D, E-H start empty.</span>${helpDot("Arrows move · A–H jump to a bank · Enter queues · Shift+click or Now switches now · Alt+click selects · Delete clears · drag a slot onto another to copy · Esc closes")}<button class="libx" data-la="close" aria-label="Close" title="Close (Esc)">${rowIcon("close")}</button></div>
  <div class="libacts"><div class="grp"><span class="ilab">Slot ${patName(p)}</span><button data-la="go"${dis(p===cur&&S.queued==null)} title="${PTIP.go} (Enter)">${S.playing?"Queue":"Go"}</button><button data-la="now"${dis(p===cur&&S.queued==null)} title="${PTIP.now}">Now</button>
-  <button data-la="copy" title="${PTIP.copy} (Cmd+C)">Copy</button><button data-la="paste"${dis(LCLIP?.type!=="pat")} title="${LCLIP?.type==="pat"?"Paste "+patName(LCLIP.from)+". ":"Copy a pattern first. "}${PTIP.paste} (Cmd+V)">Paste</button><button class="danger" data-la="clear"${dis(!hasPat(p))} title="${PTIP.clear} (Delete)">Clear</button>
+  <button class="ikey" data-la="copy" aria-label="Copy" title="Copy: ${PTIP.copy} (Cmd+C)">${rowIcon("copy")}</button><button class="ikey" data-la="paste" aria-label="Paste"${dis(LCLIP?.type!=="pat")} title="Paste: ${LCLIP?.type==="pat"?"Paste "+patName(LCLIP.from)+". ":"Copy a pattern first. "}${PTIP.paste} (Cmd+V)">${rowIcon("paste")}</button><button class="ikey danger" data-la="clear" aria-label="Clear"${dis(!hasPat(p))} title="Clear: ${PTIP.clear} (Delete)">${rowIcon("clear")}</button>
   <span class="ilab" title="${PTIP.kit}">Kit</span><select id="patkit" aria-label="The kit ${patName(p)} plays" title="${PTIP.kit}">${Array.from({length:128},(_,k)=>`<option value="${k}"${S.patKit[p]===k?" selected":""}>${escH(kitName(k))}</option>`).join("")}</select></div></div>
  <div class="libgrid pats" aria-label="128 patterns">${rows}</div>
- <div class="libfoot"><span>Arrows move · A–H jump to a bank · Enter queues · Shift+click or Now switches now · Alt+click selects · Delete clears · drag a slot onto another to copy · Esc closes</span><span class="fw" title="${PTIP.go}">Queued = blinking</span></div>`}
+ <div class="libfoot"><span class="fw" title="${PTIP.go}">Queued = blinking</span></div>`}
 let LCLIP=null;
 function libSig(){return[LIB.open,LIB.sel,LIB.renaming,S.pat,S.queued,S.kit,S.kitState,S.workName,S.playing,S.len,LCLIP?.type,LCLIP?.from,hasPat(S.pat),S.patKit.join(),S.kits.map(k=>k.name+(k.empty?0:1)).join("|"),S.patInfo.map(x=>+x.has+"."+x.len).join()].join("~")}
 function drawLib(focus){Shelf.draw();if(!LIB.open||LIB.drag)return;const sig=libSig(),pop=$("#libpop"),had=focus||pop.contains(document.activeElement);
@@ -6787,7 +6817,7 @@ const amEsc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"
 /* the delay in whole milliseconds, rounded up (a hair over a whole number is that number) */
 const amMs=v=>v?Math.ceil(v-1e-6)+" ms":"--";
 function drawAudio(){const pop=$("#audiopop");if(!pop)return;if(!AP.open){pop.hidden=true;return}const D=audioDoc();
- const head=note=>`<div class="libhead"><span class="cap">Audio / MIDI</span>${note}<button class="libx" data-am="close" title="Close (Esc)">Esc</button></div>`;
+ const head=note=>`<div class="libhead"><span class="cap">Audio / MIDI</span>${note}<button class="libx" data-am="close" aria-label="Close" title="Close (Esc)">${rowIcon("close")}</button></div>`;
  if(!D){pop.innerHTML=head(`<span class="note">Reading the devices…</span>`);pop.hidden=false;placeAudio();return}
  if(!D.standalone){pop.innerHTML=head(`<span class="note">In a plug-in the host owns audio and MIDI: set them up in the host.</span>`);pop.hidden=false;placeAudio();return}
  const sel=(id,cur,list,tip,none)=>`<select id="am-${id}" data-am="${id}" title="${tip}">${none?`<option value=""${cur?"":" selected"}>${none}</option>`:""}${list.map(o=>{const v=typeof o==="object"?o.id:String(o),l=typeof o==="object"?o.name:String(o);return`<option value="${amEsc(v)}"${v===String(cur)?" selected":""}>${amEsc(l)}</option>`}).join("")}${cur&&!list.some(o=>(typeof o==="object"?o.id:String(o))===String(cur))?`<option value="${amEsc(cur)}" selected>${amEsc(cur)} (gone)</option>`:""}</select>`;
@@ -7290,27 +7320,27 @@ document.addEventListener("change",e=>{const id=e.target.id,v=e.target.value,tr=
    knobs, not workspaces). ===== */
 document.addEventListener("keydown",e=>{if(!(S.learn&&S.learnT&&/^[1-8]$/.test(e.key))||e.metaKey||e.ctrlKey||e.altKey||e.target.closest?.("input,select,textarea"))return;e.preventDefault();e.stopImmediatePropagation();learnBind(+e.key)},true);
 function leaveLearn(){S.learn=false;document.body.classList.remove("learn");renderTop();if(HOST.learning)HOST.learning(false)}
-Keys.bind({id:"close-dialog",scope:"any",keys:["Escape"],group:"Anywhere",does:"Close the dialog",when:()=>dialogOpen(),field:true,run:()=>{$("#dlg").hidden=true}});
-Keys.bind({id:"undo",scope:"any",keys:["Z"],mod:"cmd",group:"Anywhere",does:"Undo",modal:"panel",run:()=>undo()});
-Keys.bind({id:"redo",scope:"any",keys:["Z"],mod:"cmd+shift",group:"Anywhere",does:"Redo",modal:"panel",run:()=>redo()});
-Keys.bind({id:"redo-y",scope:"any",keys:["Y"],mod:"cmd",group:"Anywhere",does:"Redo",modal:"panel",run:()=>redo()});
-Keys.bind({id:"copy",scope:"any",keys:["C"],mod:"cmd",group:"Anywhere",does:"Copy (Pattern: the selected steps, or the page shown of the track; Kit: the machine; Perform: the assign; Song: the row)",run:()=>secAction("copy")});
-Keys.bind({id:"paste",scope:"any",keys:["V"],mod:"cmd",group:"Anywhere",does:"Paste (Pattern: at the selected step, the block from its first step and track; into every track marked for paste)",run:()=>secAction("paste")});
-Keys.bind({id:"leave-learn",scope:"control",keys:["Escape"],group:"Anywhere",does:"Leave LEARN",mapping:true,when:()=>S.mapping&&S.learn,run:()=>leaveLearn()});
+Keys.bind({id:"close-dialog",short:"Close",scope:"any",keys:["Escape"],group:"Anywhere",does:"Close the dialog",when:()=>dialogOpen(),field:true,run:()=>{$("#dlg").hidden=true}});
+Keys.bind({id:"undo",short:"Undo",scope:"any",keys:["Z"],mod:"cmd",group:"Anywhere",does:"Undo",modal:"panel",run:()=>undo()});
+Keys.bind({id:"redo",short:"Redo",scope:"any",keys:["Z"],mod:"cmd+shift",group:"Anywhere",does:"Redo",modal:"panel",run:()=>redo()});
+Keys.bind({id:"redo-y",short:"Redo",scope:"any",keys:["Y"],mod:"cmd",group:"Anywhere",does:"Redo",modal:"panel",run:()=>redo()});
+Keys.bind({id:"copy",short:"Copy",scope:"any",keys:["C"],mod:"cmd",group:"Anywhere",does:"Copy (Pattern: the selected steps, or the page shown of the track; Kit: the machine; Perform: the assign; Song: the row)",run:()=>secAction("copy")});
+Keys.bind({id:"paste",short:"Paste",scope:"any",keys:["V"],mod:"cmd",group:"Anywhere",does:"Paste (Pattern: at the selected step, the block from its first step and track; into every track marked for paste)",run:()=>secAction("paste")});
+Keys.bind({id:"leave-learn",short:"Leave LEARN",scope:"control",keys:["Escape"],group:"Anywhere",does:"Leave LEARN",mapping:true,when:()=>S.mapping&&S.learn,run:()=>leaveLearn()});
 Keys.bind({id:"learn-knob",scope:"control",keys:["1 – 8"],group:"Anywhere",does:"LEARN: the value clicked gets that knob row's CC",mapping:true});
-Keys.bind({id:"audio-settings",scope:"any",keys:[","],group:"Anywhere",does:"AUDIO / MIDI settings (also in the engine menu)"});
-Keys.bind({id:"play-stop",scope:"any",keys:["Space"],group:"Transport",does:"Play / stop (paused: go on from the step)",run:()=>playButton()});
-Keys.bind({id:"record",scope:"any",keys:["Space"],code:"Space",mod:"alt",group:"Transport",does:"Live recording (RECORD + PLAY): Alt + play, the other Alt that is not \"all\". Again: recording off",run:()=>liveRecord()});
+Keys.bind({id:"audio-settings",short:"Audio / MIDI",scope:"any",keys:[","],group:"Anywhere",does:"AUDIO / MIDI settings (also in the engine menu)"});
+Keys.bind({id:"play-stop",short:"Play / stop",scope:"any",keys:["Space"],group:"Transport",does:"Play / stop (paused: go on from the step)",run:()=>playButton()});
+Keys.bind({id:"record",short:"Record",scope:"any",keys:["Space"],code:"Space",mod:"alt",group:"Transport",does:"Live recording (RECORD + PLAY): Alt + play, the other Alt that is not \"all\". Again: recording off",run:()=>liveRecord()});
 ["seq","sound","mix","perform","song"].forEach((ws,i)=>Keys.bind({id:"workspace-"+(i+1),scope:"any",keys:[String(i+1)],group:"Workspaces",does:["Pattern","Kit","Mix","Perform","Song"][i],run:()=>goWs(ws)}));
 Keys.bind({id:"workspace-6",scope:"any",keys:["6"],group:"Workspaces",does:"Control (the CONTROL key in Setup: the MIDI mapping page; again leaves it)",mapping:true,when:()=>S.mapping,run:()=>toggleControlPage()});
-Keys.bind({id:"page-prev-next",scope:"seq",keys:["[","]"],group:"Pattern",does:"Previous / next page",when:()=>S.ws==="seq"&&pages16()>1,run:e=>{const n=pages16();S.viewAll=false;S.page=(S.page+(e.key==="]"?1:-1)+n)%n;render()}});
-Keys.bind({id:"delete",scope:"seq song",keys:["Delete","Backspace"],group:"Pattern",does:"Clear the selected steps; with none selected nothing (Clr clears the page shown, ⌥Delete the pattern). Song: delete the row",when:()=>(S.ws==="song"||S.ws==="seq")&&S.recMode!=="step"&&S.recMode!=="live",
- run:()=>S.ws==="song"?songAction("del"):S.stepSel?secAction("clear"):toast(Modifiers.say("Nothing selected: ⌘-click or ⌘-drag steps first. Clr clears the page shown, ⌥Delete the whole pattern."))});
-Keys.bind({id:"clear-pattern",scope:"seq",keys:["Delete","Backspace"],mod:"alt",group:"All",does:"Pattern: clear the whole pattern: every track's notes, slides and locks (one undo step)",when:()=>S.ws==="seq",run:()=>clearPattern()});
-Keys.bind({id:"clr-key-all",scope:"any",area:"Top bar",keys:["CLR"],mod:"alt",group:"All",does:"Click: clear the whole pattern, every track's notes, slides and locks (one undo step)"});
-Keys.bind({id:"song-row",scope:"song",keys:["ArrowLeft","ArrowRight"],group:"Song",does:"Previous / next row",when:()=>S.ws==="song",run:e=>{S.songSel=clamp(S.songSel+(e.key==="ArrowRight"?1:-1),0,S.song.length-1);render()}});
-Keys.bind({id:"value-up-down",scope:"any",keys:["ArrowUp","ArrowDown"],group:"Values",does:"A focused value, tempo or bar: one step (⇧: ×10, tempo: fine)"});
-Keys.bind({id:"value-left-right",scope:"any",keys:["ArrowLeft","ArrowRight"],group:"Values",does:"A focused value: one step"});
+Keys.bind({id:"page-prev-next",short:"Page − / Page +",scope:"seq",keys:["[","]"],group:"Pattern",does:"Previous / next page",when:()=>S.ws==="seq"&&pages16()>1,run:e=>{const n=pages16();S.viewAll=false;S.page=(S.page+(e.key==="]"?1:-1)+n)%n;render()}});
+Keys.bind({id:"delete",short:"Clear selected / Clear selected",scope:"seq song",keys:["Delete","Backspace"],group:"Pattern",does:"Clear the selected steps; with none selected nothing (the Clear key clears the page shown, ⌥Delete the pattern). Song: delete the row",when:()=>(S.ws==="song"||S.ws==="seq")&&S.recMode!=="step"&&S.recMode!=="live",
+ run:()=>S.ws==="song"?songAction("del"):S.stepSel?secAction("clear"):toast(Modifiers.say("Nothing selected: ⌘-click or ⌘-drag steps first. The Clear key clears the page shown, ⌥Delete the whole pattern."))});
+Keys.bind({id:"clear-pattern",short:"Clear pattern / Clear pattern",scope:"seq",keys:["Delete","Backspace"],mod:"alt",group:"All",does:"Pattern: clear the whole pattern: every track's notes, slides and locks (one undo step)",when:()=>S.ws==="seq",run:()=>clearPattern()});
+Keys.bind({id:"clr-key-all",scope:"seq",area:"Tracks",keys:["Clear key"],mod:"alt",group:"All",does:"Click: clear the whole pattern, every track's notes, slides and locks (one undo step)"});
+Keys.bind({id:"song-row",short:"Row − / Row +",scope:"song",keys:["ArrowLeft","ArrowRight"],group:"Song",does:"Previous / next row",when:()=>S.ws==="song",run:e=>{S.songSel=clamp(S.songSel+(e.key==="ArrowRight"?1:-1),0,S.song.length-1);render()}});
+Keys.bind({id:"value-up-down",short:"Value + / Value −",scope:"any",keys:["ArrowUp","ArrowDown"],group:"Values",does:"A focused value, tempo or bar: one step (⇧: ×10, tempo: fine)"});
+Keys.bind({id:"value-left-right",short:"Value − / Value +",scope:"any",keys:["ArrowLeft","ArrowRight"],group:"Values",does:"A focused value: one step"});
 Keys.bind({id:"control-all",scope:"sound mix",area:"Values",keys:["drag a value"],mod:"alt",group:"All",does:"Control All: move that value on every synth track (an editor feature; the Monomachine has no such key)"});
 Keys.bind({id:"mkey-prepare",scope:"any",area:"Tracks",keys:["M key"],mod:"shift",group:"Anywhere",does:"Click: prepare that track's mute (+ / X); applied when ⇧ is let go"});
 Keys.bind({id:"ms-paint",scope:"any",area:"Tracks",keys:["drag M / S keys"],group:"Anywhere",does:"Mute (solo) or unmute every track the drag crosses, as the first key became"});

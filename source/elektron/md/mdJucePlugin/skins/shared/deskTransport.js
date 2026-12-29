@@ -72,7 +72,7 @@ const DeskTransport = (() => {
 		host = h; anchorEl = anchor;
 		pop = document.createElement("div");
 		pop.className = "tempopop"; pop.id = "tempopop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Tempo");
-		pop.innerHTML = `<div class="th1"><span class="cap">Tempo</span><span class="note">the machine's TEMPO menu</span><button class="libx" data-tp="close" title="Close (Esc)">Esc</button></div>
+		pop.innerHTML = `<div class="th1"><span class="cap">Tempo</span><span class="note">the machine's TEMPO menu</span><button class="libx" data-tp="close" aria-label="Close" title="Close (Esc)">${rowIcon("close")}</button></div>
 			<div class="bpmrow"><span class="bpmbig" id="tpv">0.0</span><small>BPM</small>
 				<button class="sq" data-tp="-1" data-title="−1 BPM (⇧: −0.1)" aria-label="Slower">−</button><button class="sq" data-tp="1" data-title="+1 BPM (⇧: +0.1)" aria-label="Faster">+</button>
 				<button class="tap" data-tp="tap" data-title="Tap the tempo (also ⇧B): four taps or more set it">TAP</button></div>

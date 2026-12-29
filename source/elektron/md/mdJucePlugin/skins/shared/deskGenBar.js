@@ -105,10 +105,11 @@ const iconKey = (icon, name, tip, attrs, cls = "") => `<button class="ikey${cls 
 const helpDot = (text, cls = "") => `<i class="hlp${cls ? " " + cls : ""}" role="note" aria-label="${attrText(text)}" title="${attrText(text)}">?</i>`;
 /* the steps shown: All, and one key for each page the pattern has; [ and ] step through the pages */
 const pageSeg = (n, cur, all, follow) => `<span class="pgwrap"><span class="pagectl pgseg" role="group" aria-label="Steps shown"><button class="akey" id="pgall" aria-pressed="${all}" title="Show all steps">All</button>${Array.from({ length: n }, (_, k) => `<button class="akey pl${!all && k === cur ? " cur" : ""}" data-plp="${k}" aria-pressed="${!all && k === cur}" aria-label="Page ${k + 1}: steps ${k * 16 + 1} to ${k * 16 + 16}" title="Steps ${k * 16 + 1} to ${k * 16 + 16}. Keys [ and ]: the page before, the next page"><i class="led"></i>${k + 1}</button>`).join("")}</span><button class="akey" id="pgfollow" aria-pressed="${follow}" aria-label="Follow" title="Follow: the page follows the play position">${rowIcon("follow")}</button></span>`;
-/* COPY CLR PASTE and their menu: one set of keys, on the LCD's second line; the pages with an action
-   bar of their own (Pattern, Kit) show it there instead (SecKeys.place, from the page's top render), so each key is there once */
+/* COPY CLR PASTE: one rule on every page: icons, in the row of keys of what they act on (Pattern and Kit the action bar, Song the
+   selected row, Perform the assign), and none where they do nothing (Mix, Sampler). The LCD's own words are the source of the keys;
+   SecKeys.place (from the page's top render) takes them off the LCD */
 const SecKeys = {
-	inPage: ws => ws === "seq" || ws === "sound",
+	inPage: ws => ["seq", "sound", "song", "perform"].includes(ws),
 	keys: null,
 	html() { return `<span class="lcdsec actsec" role="group" aria-label="Clipboard">${this.icons()}</span>`; },
 	/* the LCD's keys with icons in place of their words */
@@ -116,13 +117,14 @@ const SecKeys = {
 		return (this.keys || "").replace(/(<button[^>]*data-sec="(copy|clear|paste)"[^>]*)>[^<]*</g, (_, b, k) => `${b} aria-label="${k[0].toUpperCase() + k.slice(1)}">${rowIcon(k)}<`)
 			.replace(/(<button[^>]*data-secwhat[^>]*>)[^<]*</, (_, b) => `${b}${rowIcon("more")}<`);
 	},
+	/* some of the keys alone, for a row of keys of a page (Song's selected row has a delete of its own) */
+	some(...kinds) { return kinds.map(k => `<button class="ikey" data-sec="${k}" aria-label="${k[0].toUpperCase() + k.slice(1)}" title="${k[0].toUpperCase() + k.slice(1)}${{ copy: " (⌘C)", paste: " (⌘V)" }[k] || ""}">${rowIcon(k)}</button>`).join(""); },
 	/* Clear's face: with Alt it is the whole pattern (the page's altLabels) */
-	clearFace(b, all) { if (b.closest(".actsec")) b.setAttribute("aria-label", all ? "Clear all" : "Clear"); else b.textContent = all ? "All" : "Clr"; },
+	clearFace(b, all) { if (!b.closest(".lcdpanel")) b.setAttribute("aria-label", all ? "Clear all" : "Clear"); else b.textContent = all ? "All" : "Clr"; },
 	place(ws) {
-		const inPage = this.inPage(ws);
 		const lcd = document.querySelector(".lcdpanel .lcdsec"); if (!lcd) return;
 		if (this.keys == null) this.keys = lcd.innerHTML;
-		if (inPage ? lcd.innerHTML : !lcd.innerHTML) lcd.innerHTML = inPage ? "" : this.keys;
+		if (lcd.innerHTML) lcd.innerHTML = "";
 	}
 };
 /* the keys of the page that work on the selected steps: a press on them keeps the selection */

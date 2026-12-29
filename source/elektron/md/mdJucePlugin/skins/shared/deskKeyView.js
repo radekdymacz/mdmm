@@ -126,7 +126,7 @@ const KeyView = (() => {
 		const head = `<div class="libhead kv-head"><span class="cap">Keys</span>${ver}<span class="note">${esc(o.note || "")}</span>`
 			+ `<input class="kv-search" type="search" placeholder="Search keys and gestures" value="${esc(m.query)}" aria-label="Search keys and gestures" data-kvsearch="1">`
 			+ `<span class="kv-scope"><button type="button" class="kv-chip${m.all ? "" : " on"}" data-kvall="0" aria-pressed="${!m.all}">${esc(o.pageName || "This page")}</button><button type="button" class="kv-chip${m.all ? " on" : ""}" data-kvall="1" aria-pressed="${m.all}">All</button></span>`
-			+ `<button class="libx" data-keysx="1">Esc</button></div>`;
+			+ `<button class="libx" data-keysx="1" aria-label="Close" title="Close (Esc)">${rowIcon("close")}</button></div>`;
 		const body = `<div class="kv-layers"><span class="kv-lab">Layer</span><button type="button" class="kv-chip${lay.length ? "" : " on"}" data-kvmod="" aria-pressed="${!lay.length}">Plain</button>${chip("shift", sym.shift)}${chip("alt", sym.alt + " / FN")}${chip("cmd", sym.cmd)}`
 			+ `<span class="kv-hint">Hold a key or click one to see its layer. Piano keys play the selected track.</span></div>`
 			+ `<div class="kv-board ${m.mac ? "kv-osmac" : "kv-ospc"}" role="img" aria-label="The keyboard: what each key does">${m.rows.map(r => `<div class="kv-keys">${r.map(capHtml).join("")}</div>`).join("")}</div>`

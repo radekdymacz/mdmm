@@ -32,54 +32,66 @@
    A file dragged onto the page is not opened by the web view (that would replace the page): the card says to click
    the button instead. */
 
-/* The native engine's start-up picture: "Future Native Audio Engine", 128 x 64, one bit a pixel (the bytes Boot.lcd
-   takes). A field of characters settles into a wave, the letters roll until each one stops. Pure: the picture at t ms;
-   line: the words at the bottom. From END on only the wave moves. */
+/* The native engine's start-up picture: "Future Native Audio Engine" in ASCII, 160 x 48 characters. A field of
+   characters settles into a wave of light and shade; the name stands under it, big letters built from the same small
+   characters, and each one rolls until it stops. Pure: the picture at t ms as 48 strings of 160 characters.
+   From END on only the wave moves. */
 const BootArt = (() => {
-	const END = 1600, W = 128, H = 64;
-	/* rows of a 5-high letter, top first; the width is the row's own */
-	const G = Object.fromEntries(`A 010 101 111 101 101|C 011 100 100 100 011|D 110 101 101 101 110|E 111 100 110 100 111|F 111 100 110 100 100|G 011 100 101 101 011
-I 1 1 1 1 1|K 101 101 110 101 101|L 100 100 100 100 111|N 1001 1101 1011 1001 1001|O 010 101 101 101 010|P 110 101 110 100 100|R 110 101 110 101 101
-S 011 100 010 001 110|T 111 010 010 010 010|U 101 101 101 101 111|V 101 101 101 101 010|Y 101 101 010 010 010
-. 000 000 000 000 010|: 000 010 000 010 000|- 000 000 111 000 000|+ 000 010 111 010 000|= 000 111 000 111 000|* 101 010 111 010 101|# 101 111 101 111 101`
-		.split(/[|\n]/).map(s => { const [c, ...rows] = s.split(" "); return [c, rows]; }));
-	const ROLL = "#*+=:ENTDARU", WORDS = ["FUTURE NATIVE", "AUDIO ENGINE"];
+	const END = 1600, COLS = 160, ROWS = 48, TOP = 20;	// the wave's rows; the words begin under them
+	const RAMP = " .:-=+*#%@", EDGE = " .+#@@";
+	/* a letter's strokes on a 6 x 8 field, as lines through points */
+	const arc = (cx, cy, rx, ry, a, b) => Array.from({ length: 9 }, (_, i) => { const w = (a + (b - a) * i / 8) * Math.PI / 180; return [cx + rx * Math.cos(w), cy + ry * Math.sin(w)]; });
+	const G = {
+		A: [[[0, 8], [3, 0], [6, 8]], [[1.2, 5.4], [4.8, 5.4]]], D: [[[0, 0], [0, 8]], [[0, 0], [2.6, 0], ...arc(2.6, 4, 3.4, 4, -90, 90), [0, 8]]],
+		E: [[[6, 0], [0, 0], [0, 8], [6, 8]], [[0, 4], [4.8, 4]]], F: [[[6, 0], [0, 0], [0, 8]], [[0, 4], [4.8, 4]]],
+		G: [[...arc(3, 4, 3, 4, -40, -360), [3.4, 4]].slice(0, 9).concat([[6, 4.4], [3.4, 4.4]])], I: [[[0, 0], [0, 8]]], N: [[[0, 8], [0, 0], [6, 8], [6, 0]]],
+		O: [arc(3, 4, 3, 4, 0, 180).concat(arc(3, 4, 3, 4, 180, 360))], R: [[[0, 8], [0, 0], [3.4, 0], ...arc(3.4, 2.2, 2.4, 2.2, -90, 90), [0, 4.4]], [[3, 4.4], [6, 8]]],
+		T: [[[0, 0], [6, 0]], [[3, 0], [3, 8]]], U: [[[0, 0], [0, 5], ...arc(3, 5, 3, 3, 180, 0), [6, 0]]], V: [[[0, 0], [3, 8], [6, 0]]]
+	};
+	const ROLL = "ENTDARUGOF", WORDS = ["FUTURE NATIVE", "AUDIO ENGINE"];
+	const LW = 10, LH = 10, GAP = 2, wide = c => c === " " ? 5 : c === "I" ? 4 : c === "N" ? 12 : LW;
 	const noise = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
-	const widthOf = (s, k) => [...s].reduce((w, c) => w + (G[c] ? G[c][0].length + 1 : 3) * k, -k);
-	function frame(t, line = "") {
-		const bits = new Uint8Array(W * H / 8);
-		const dot = (x, y) => { if (x >= 0 && x < W && y >= 0 && y < H) bits[y * 16 + (x >> 3)] |= 0x80 >> (x & 7); };
-		const put = (c, x, y, k) => G[c].forEach((row, j) => [...row].forEach((b, i) => { if (b === "1") for (let a = 0; a < k * k; a++) dot(x + i * k + a % k, y + j * k + (a / k | 0)); }));
-		/* the wave: 31 x 10 characters at first, then the four rows over the words */
-		const open = Math.max(0, 1 - t / 700), rows = 4 + Math.round(6 * open), s = t / 1000;
-		for (let y = 0; y < rows; y++) for (let x = 0; x < 31; x++) {
-			const u = x / 31 * 6.283, at = (rows - 1) / 2 * (1 + .92 * Math.sin(u * 1.5 - s * 3.2) * Math.cos(u * .5 + s * .9));
-			const d = Math.abs(y - at) + open * 1.6 * (noise(x * 31 + y * 7 + Math.floor(t / 70) * 3) - .5);
-			const c = d < .4 ? "#" : d < .75 ? "*" : d < 1.1 ? "+" : d < 1.6 ? "-" : d < 2.2 ? "." : "";
-			if (c) put(c, 2 + x * 4, 2 + y * 6, 1);
+	const far = (px, py, [ax, ay], [bx, by]) => { const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, k = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0; return Math.hypot(px - ax - k * dx, py - ay - k * dy); };
+	/* a letter as rows of characters, dense inside and thin at its edge; made once */
+	const made = {};
+	const letter = c => made[c] = made[c] || Array.from({ length: LH }, (_, j) => Array.from({ length: wide(c) }, (_, i) => {
+		/* a character is 3 wide and 5 high: distances are measured in these */
+		const s = 3, X = 6 / (Math.max(LW, wide(c)) - 4), Y = 8 / (LH - 1.6), px = (i - 1.5) * s, py = (j - .3) * 5;
+		const P = ([x, y]) => [x / X * s, y / Y * 5];
+		let d = 99; for (const line of G[c]) for (let k = 1; k < line.length; k++) d = Math.min(d, far(px, py, P(line[k - 1]), P(line[k])));
+		return EDGE[Math.round(Math.max(0, Math.min(1, (5.6 - d) / 1.9)) * (EDGE.length - 1))];
+	}));
+	function frame(t) {
+		const out = Array.from({ length: ROWS }, () => new Array(COLS).fill(" "));
+		const open = Math.max(0, 1 - t / 800), s = t / 1000, rows = TOP + Math.round((ROWS - TOP) * open), mid = (rows - 1) / 2, amp = mid * .62;
+		for (let x = 0; x < COLS; x++) {
+			const u = x / COLS * 6.283, a = mid + amp * Math.sin(u * 1.5 - s * 2.6) * Math.cos(u * .5 + s * .8), b = mid + amp * .9 * Math.sin(u * 2.1 + 1.3 - s * 1.7), c = mid + amp * .7 * Math.sin(u * 3.3 + s * 2.2);
+			for (let y = 0; y < rows; y++) {
+				let v = .95 * Math.exp(-(((y - a) / 2.6) ** 2)) + .5 * Math.exp(-(((y - b) / 3.6) ** 2)) + .28 * Math.exp(-(((y - c) / 1.5) ** 2));
+				v *= .78 + .22 * Math.sin(u * 9 + y * .7 - s * 4);
+				if (open) v += open * .9 * (noise(x * 31 + y * 173 + Math.floor(t / 70) * 7) - .45);
+				out[y][x] = RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.floor(v * RAMP.length)))];
+			}
 		}
-		/* the words: a letter rolls from its start to its stop */
 		let n = 0;
 		WORDS.forEach((w, j) => {
-			let x = (W - widthOf(w, 2)) >> 1;
+			let x = (COLS - [...w].reduce((k, c) => k + wide(c) + GAP, -GAP)) >> 1; const y = TOP + 1 + j * (LH + 1);
 			for (const c of w) {
-				if (!G[c]) { x += 6; continue; }
-				const from = 260 + n * 22, stop = from + 380, step = G[c][0].length * 2 + 2; n++;
-				if (t >= from) {
-					const roll = t < stop && c !== "I" ? ROLL[Math.floor(noise(n * 17 + Math.floor(t / 55)) * ROLL.length)] : c;
-					for (let b = 0; b < 12; b++) for (let a = -1; a < step - 1; a++) { const px = x + a, py = 28 + j * 13 + b - 1; if (px >= 0) bits[py * 16 + (px >> 3)] &= ~(0x80 >> (px & 7)); }
-					put(roll, x, 28 + j * 13, 2);
+				if (c !== " ") {
+					const from = 260 + n * 22, stop = from + 380; n++;
+					if (t >= from) letter(t < stop && c !== "I" ? ROLL[Math.floor(noise(n * 17 + Math.floor(t / 55)) * ROLL.length)] : c).forEach((row, a) => { for (let i = -1; i <= row.length; i++) out[y + a][x + i] = row[i] || " "; });
 				}
-				x += step;
+				x += wide(c) + GAP;
 			}
 		});
-		if (line) { let x = (W - widthOf(line, 1)) >> 1; for (const c of line) { if (G[c]) put(c, x, 57, 1); x += G[c] ? G[c][0].length + 1 : 3; } }
-		return bits;
+		for (let y = TOP + 1 + 2 * (LH + 1); y < ROWS && !open; y++) out[y].fill(" ");
+		return out.map(r => r.join(""));
 	}
-	return { END, frame };
+	return { END, COLS, ROWS, frame };
 })();
 
 const Boot = (() => {
+	const ART_W = 640, ART_H = 340;	// the start-up picture on the page, in px
 	const EXPECT = { Machinedrum: 14000, Monomachine: 11000 };	// ms from the first BOOTING OS to input (measured)
 	const card = document.createElement("div");
 	card.id = "bootcard"; card.className = "bootcard"; card.hidden = true;
@@ -112,19 +124,35 @@ const Boot = (() => {
 		g.fillStyle = cssv("--ink") || "#1a2418";
 		for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) if (bits[y * 16 + (x >> 3)] & (0x80 >> (x & 7))) g.fillRect(x, y, 1, 1);
 	}
-	/* the native engine's picture now; with reduced motion the one it ends on */
-	function artBits() {
-		const t = performance.now() - art0, still = calm();
-		const line = !gated ? "" : gated.busy ? "STARTING" : still || t % 1400 < 1000 ? "CLICK OR PRESS ANY KEY" : "";
-		return BootArt.frame(still ? BootArt.END : t, line);
+	/* the native engine's picture on canvas c: characters in the page's mono font, as sharp as the screen can show them; line:
+	   the words at the bottom, in the LCD's own letters. With reduced motion the picture it ends on */
+	function paintArt(c, line = "") {
+		const t = performance.now() - art0, w = c.clientWidth || 640, h = w * ART_H / ART_W, k = (typeof devicePixelRatio === "number" && devicePixelRatio) || 1, g = c.getContext("2d");
+		const W = Math.round(w * k), H = Math.round(h * k), css = getComputedStyle(document.documentElement);
+		if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+		g.fillStyle = css.getPropertyValue("--lcd").trim() || "#b8c4b0"; g.fillRect(0, 0, W, H);
+		g.fillStyle = css.getPropertyValue("--ink").trim() || "#1a2418";
+		const mono = css.getPropertyValue("--mono").trim() || "monospace";
+		g.font = `700 100px ${mono}`;
+		const px = W / BootArt.COLS / (g.measureText("M").width / 100), lh = H / BootArt.ROWS;
+		g.font = `700 ${px}px ${mono}`; g.textBaseline = "middle"; g.textAlign = "left";
+		BootArt.frame(calm() ? BootArt.END : t).forEach((r, y) => { if (r.trim()) g.fillText(r, 0, (y + .5) * lh); });
+		if (line) { g.font = `${Math.round(14 * k * w / ART_W)}px ${css.getPropertyValue("--pix").trim() || mono}`; g.textAlign = "center"; g.fillText(line, W / 2, H * .945); }
 	}
-	const draw = () => paint($b("bootlcd"), own ? artBits() : own === false ? lastBits : null);
+	const gateLine = () => !gated ? "" : gated.busy ? "STARTING" : calm() || (performance.now() - art0) % 1400 < 1000 ? "CLICK OR PRESS ANY KEY" : "";
+	/* the firmware's screen is 128 x 64 pixels; the native engine's picture has its canvas at the screen's own resolution */
+	function draw() {
+		const c = $b("bootlcd");
+		if (own) { paintArt(c, gateLine()); return; }
+		if (c.width !== 128 || c.height !== 64) { c.width = 128; c.height = 64; }
+		paint(c, own === false ? lastBits : null);
+	}
 	const starting = () => shown === "booting" || shown === "loading";
 	function tick() {
 		raf = 0;
 		const now = performance.now();
 		if (tail || (own && !card.hidden && (starting() || gated))) {
-			if (now - artAt >= 40) { artAt = now; if (tail) paint(tail.querySelector("canvas"), BootArt.frame(now - art0)); else draw(); }
+			if (now - artAt >= (now - art0 < BootArt.END ? 40 : 66)) { artAt = now; if (tail) paintArt(tail.querySelector("canvas")); else draw(); }	/* 25 pictures a second, 15 when only the wave moves */
 		}
 		else if (shown !== "booting") return;
 		if (shown === "booting" && own === false) {
@@ -152,7 +180,7 @@ const Boot = (() => {
 		if (calm() || left < 120) return false;
 		tail = card.cloneNode(true); tail.id = ""; tail.className = "bootcard own boottail"; tail.setAttribute("aria-hidden", "true"); tail.removeAttribute("role"); tail.removeAttribute("aria-modal");
 		for (const e of tail.querySelectorAll("[id]")) e.removeAttribute("id");
-		document.body.appendChild(tail); paint(tail.querySelector("canvas"), artBits());
+		document.body.appendChild(tail); paintArt(tail.querySelector("canvas"));
 		tailT = setTimeout(endTail, left); run();
 		return true;
 	}

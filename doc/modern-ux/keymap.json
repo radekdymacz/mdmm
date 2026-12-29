@@ -167,7 +167,7 @@
 			"keys": [],
 			"mod": "",
 			"group": "Tips",
-			"does": "⌘-click or ⌘-drag steps to select them; the LCD's Copy, Clr and Paste then act on the selection.",
+			"does": "⌘-click or ⌘-drag steps to select them; the Copy, Clear and Paste keys then act on the selection.",
 			"tip": true
 		},
 		{
@@ -1092,7 +1092,7 @@
 			],
 			"mod": "",
 			"group": "Pattern",
-			"does": "Clear the selected steps; with none selected nothing (Clr clears the page shown, ⌥Delete the pattern). Song: delete the row",
+			"does": "Clear the selected steps; with none selected nothing (the Clear key clears the page shown, ⌥Delete the pattern). Song: delete the row",
 			"short": "Clear selected / Clear selected",
 			"dispatched": true
 		},
@@ -1111,14 +1111,14 @@
 		},
 		{
 			"id": "clr-key-all",
-			"scope": "any",
+			"scope": "seq",
 			"keys": [
-				"CLR"
+				"Clear key"
 			],
 			"mod": "alt",
 			"group": "All",
 			"does": "Click: clear the whole pattern, every track's trigs and locks (one undo step)",
-			"area": "Top bar"
+			"area": "Tracks"
 		},
 		{
 			"id": "song-row",
@@ -1769,7 +1769,7 @@
 			"keys": [],
 			"mod": "",
 			"group": "Tips",
-			"does": "⌘-click or ⌘-drag steps to select them; the LCD's Copy, Clr and Paste then act on the selection.",
+			"does": "⌘-click or ⌘-drag steps to select them; the Copy, Clear and Paste keys then act on the selection.",
 			"tip": true
 		},
 		{
@@ -2084,6 +2084,7 @@
 			"mod": "",
 			"group": "Playing",
 			"does": "Play the selected synth track: white keys C D E F G A B C D, real notes on its MIDI channel, from any workspace. While live recording the machine records them",
+			"short": "Play",
 			"notes": "C D E F G A B C D"
 		},
 		{
@@ -2095,6 +2096,7 @@
 			"mod": "",
 			"group": "Playing",
 			"does": "The black keys above them: C♯ D♯ F♯ G♯ A♯ C♯ D♯, so the two rows play every semitone",
+			"short": "Play",
 			"notes": "C♯ D♯ F♯ G♯ A♯ C♯ D♯"
 		},
 		{
@@ -2106,7 +2108,8 @@
 			],
 			"mod": "",
 			"group": "Playing",
-			"does": "Octave down / up, −4 to +6: every note 0-127 (now 0: A is C-3, MIDI 48). Perform: the Octave stepper moves the on-screen keyboard over the same notes"
+			"does": "Octave down / up, −4 to +6: every note 0-127 (now 0: A is C-3, MIDI 48). Perform: the Octave stepper moves the on-screen keyboard over the same notes",
+			"short": "Oct − / Oct +"
 		},
 		{
 			"id": "velocity",
@@ -2117,7 +2120,8 @@
 			],
 			"mod": "",
 			"group": "Playing",
-			"does": "Velocity down / up: 20 40 60 80 100 127"
+			"does": "Velocity down / up: 20 40 60 80 100 127",
+			"short": "Vel − / Vel +"
 		},
 		{
 			"id": "mute-track",
@@ -2129,6 +2133,7 @@
 			"group": "Selected track",
 			"does": "Mute or unmute the selected track",
 			"code": "KeyM",
+			"short": "Mute",
 			"dispatched": true
 		},
 		{
@@ -2141,6 +2146,7 @@
 			"group": "All",
 			"does": "Mute every track; when none is audible, unmute every track",
 			"code": "KeyM",
+			"short": "Mute all",
 			"dispatched": true
 		},
 		{
@@ -2179,6 +2185,7 @@
 			"mod": "",
 			"group": "Selected track",
 			"does": "Select the previous / next track of the side shown (a focused value keeps ↑ / ↓ for itself). Pattern with selected steps: move the selection a track",
+			"short": "Track − / Track +",
 			"dispatched": true
 		},
 		{
@@ -2190,6 +2197,7 @@
 			"mod": "",
 			"group": "Transport",
 			"does": "Tap tempo (the average of the last taps; T plays F♯ here).",
+			"short": "Tap",
 			"dispatched": true
 		},
 		{
@@ -2214,6 +2222,7 @@
 			"mod": "alt",
 			"group": "Selected track",
 			"does": "Pattern: rotate the selected track one step earlier / later: notes, slides and locks, wrapping at the length. Presses while ⌥ is down are one undo step. The one Alt that is not \"all\": FUNCTION + arrows on the machine",
+			"short": "Rotate ← / Rotate →",
 			"dispatched": true
 		},
 		{
@@ -2225,6 +2234,7 @@
 			"mod": "",
 			"group": "All",
 			"does": "Unmute and unsolo every track",
+			"short": "Unmute all",
 			"dispatched": true
 		},
 		{
@@ -2236,6 +2246,7 @@
 			"mod": "",
 			"group": "Pattern",
 			"does": "Unmark the tracks marked for paste",
+			"short": "Unmark",
 			"dispatched": true
 		},
 		{
@@ -2824,6 +2835,7 @@
 			"mod": "",
 			"group": "Anywhere",
 			"does": "Close the dialog",
+			"short": "Close",
 			"field": true,
 			"dispatched": true
 		},
@@ -2836,6 +2848,7 @@
 			"mod": "cmd",
 			"group": "Anywhere",
 			"does": "Undo",
+			"short": "Undo",
 			"modal": "panel",
 			"dispatched": true
 		},
@@ -2848,6 +2861,7 @@
 			"mod": "cmd+shift",
 			"group": "Anywhere",
 			"does": "Redo",
+			"short": "Redo",
 			"modal": "panel",
 			"dispatched": true
 		},
@@ -2860,6 +2874,7 @@
 			"mod": "cmd",
 			"group": "Anywhere",
 			"does": "Redo",
+			"short": "Redo",
 			"modal": "panel",
 			"dispatched": true
 		},
@@ -2872,6 +2887,7 @@
 			"mod": "cmd",
 			"group": "Anywhere",
 			"does": "Copy (Pattern: the selected steps, or the page shown of the track; Kit: the machine; Perform: the assign; Song: the row)",
+			"short": "Copy",
 			"dispatched": true
 		},
 		{
@@ -2883,6 +2899,7 @@
 			"mod": "cmd",
 			"group": "Anywhere",
 			"does": "Paste (Pattern: at the selected step, the block from its first step and track; into every track marked for paste)",
+			"short": "Paste",
 			"dispatched": true
 		},
 		{
@@ -2894,6 +2911,7 @@
 			"mod": "",
 			"group": "Anywhere",
 			"does": "Leave LEARN",
+			"short": "Leave LEARN",
 			"mapping": true,
 			"dispatched": true
 		},
@@ -2916,7 +2934,8 @@
 			],
 			"mod": "",
 			"group": "Anywhere",
-			"does": "AUDIO / MIDI settings (also in the engine menu)"
+			"does": "AUDIO / MIDI settings (also in the engine menu)",
+			"short": "Audio / MIDI"
 		},
 		{
 			"id": "play-stop",
@@ -2927,6 +2946,7 @@
 			"mod": "",
 			"group": "Transport",
 			"does": "Play / stop (paused: go on from the step)",
+			"short": "Play / stop",
 			"dispatched": true
 		},
 		{
@@ -2939,6 +2959,7 @@
 			"group": "Transport",
 			"does": "Live recording (RECORD + PLAY): Alt + play, the other Alt that is not \"all\". Again: recording off",
 			"code": "Space",
+			"short": "Record",
 			"dispatched": true
 		},
 		{
@@ -3018,6 +3039,7 @@
 			"mod": "",
 			"group": "Pattern",
 			"does": "Previous / next page",
+			"short": "Page − / Page +",
 			"dispatched": true
 		},
 		{
@@ -3029,7 +3051,8 @@
 			],
 			"mod": "",
 			"group": "Pattern",
-			"does": "Clear the selected steps; with none selected nothing (Clr clears the page shown, ⌥Delete the pattern). Song: delete the row",
+			"does": "Clear the selected steps; with none selected nothing (the Clear key clears the page shown, ⌥Delete the pattern). Song: delete the row",
+			"short": "Clear selected / Clear selected",
 			"dispatched": true
 		},
 		{
@@ -3042,18 +3065,19 @@
 			"mod": "alt",
 			"group": "All",
 			"does": "Pattern: clear the whole pattern: every track's notes, slides and locks (one undo step)",
+			"short": "Clear pattern / Clear pattern",
 			"dispatched": true
 		},
 		{
 			"id": "clr-key-all",
-			"scope": "any",
+			"scope": "seq",
 			"keys": [
-				"CLR"
+				"Clear key"
 			],
 			"mod": "alt",
 			"group": "All",
 			"does": "Click: clear the whole pattern, every track's notes, slides and locks (one undo step)",
-			"area": "Top bar"
+			"area": "Tracks"
 		},
 		{
 			"id": "song-row",
@@ -3065,6 +3089,7 @@
 			"mod": "",
 			"group": "Song",
 			"does": "Previous / next row",
+			"short": "Row − / Row +",
 			"dispatched": true
 		},
 		{
@@ -3076,7 +3101,8 @@
 			],
 			"mod": "",
 			"group": "Values",
-			"does": "A focused value, tempo or bar: one step (⇧: ×10, tempo: fine)"
+			"does": "A focused value, tempo or bar: one step (⇧: ×10, tempo: fine)",
+			"short": "Value + / Value −"
 		},
 		{
 			"id": "value-left-right",
@@ -3087,7 +3113,8 @@
 			],
 			"mod": "",
 			"group": "Values",
-			"does": "A focused value: one step"
+			"does": "A focused value: one step",
+			"short": "Value − / Value +"
 		},
 		{
 			"id": "control-all",

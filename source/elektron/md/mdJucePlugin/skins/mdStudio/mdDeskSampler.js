@@ -263,12 +263,12 @@ function slotState(n) { const r = recTrack(n); if (r < 0) return "none"; if (S.c
 const STATE_TXT = { none: "not in kit", live: "live", frozen: "frozen", cap: "capturing" };
 function renderSlots() {
 	$("#rail").innerHTML = `<div class="railhead">Slots</div>
- <div class="slotsec"><div class="scap">RAM · lost at power-off</div>${[1, 2, 3, 4].map(n => { const st = slotState(n), r = recTrack(n);
+ <div class="slotsec"><div class="scap">RAM${helpDot("Lost at power-off")}</div>${[1, 2, 3, 4].map(n => { const st = slotState(n), r = recTrack(n);
 		return `<button class="slotk ram st-${st}" data-slot="RAM${n}" aria-pressed="${S.smpSlot === "RAM" + n}"><i class="led"></i><b>RAM ${n}</b><span>${STATE_TXT[st]}${r >= 0 ? " · R" + (r + 1) : ""}</span></button>`; }).join("")}
  <div class="scap">ROM · kept · 48 slots</div><div class="romgrid">${Array.from({ length: 48 }, (_, i) => { const k = i + 1;
 		const used = V.tracks.map((t, i) => t.m === romCode(k) ? i + 1 : 0).filter(Boolean), s = smpSlotOf("rom", i);
 		return `<button class="slotk rom ${used.length ? "has" : ""}" data-slot="ROM${k}" aria-pressed="${S.smpSlot === "ROM" + k}" ${s && s.empty ? 'style="opacity:.55"' : ""} title="${romCode(k)}${romName(k) ? " · " + romName(k) + (s ? "" : " (sent this session)") : ""}${s ? " · " + smpInfo(s) : ""}${used.length ? " · played by track " + used.join(", ") : ""}">${romName(k) || String(k).padStart(2, "0")}</button>`; }).join("")}</div>
- <div class="scap" title="${smpBank() ? "" : NA.names + " " + NA.memory}">${smpBank() ? "Lit: used by this kit. Faint: an empty slot." : "Lit: used by this kit. " + (smpWhy() || "")}</div></div>`;
+ ${smpBank() ? "" : `<div class="scap" title="${NA.names + " " + NA.memory}">${smpWhy() || ""}</div>`}</div>`;
 }
 /* P4: an empty RAM slot is one call to action. It shows what changes (which machines are replaced,
    which trigs stay), does it as one undo step, and then the recorder is ready below. */
@@ -293,14 +293,13 @@ function setupCard(n) {
 	const recOpt = `<span class="seg" ${choice ? "" : 'style="visibility:hidden" aria-hidden="true"'}><button data-smponce="0" aria-pressed="${!S.smpOnce}" ${choice ? "" : 'tabindex="-1"'} title="The recorder keeps its trigs and records on each">Keep</button><button data-smponce="1" aria-pressed="${!!S.smpOnce}" ${choice ? "" : 'tabindex="-1"'} title="Clear the recorder's trigs and put one on step 1: it records once a loop">Once, on step 1</button></span>`;
 	const playTrig = ptr ? `${pl(ptr)} · plays on ${ptr > 1 ? "each" : "it"}` : "no trig · add them in the chop grid";
 	const fx = S.keepFx ? "effects and routing kept · " : "";
-	return `<section class="card smpsetup"><header><h3>Set up sampling · RAM ${n}</h3><span>the UW's RAM machines: one records, one plays</span></header>
+	return `<section class="card smpsetup"><header><h3>Set up sampling · RAM ${n}</h3>${helpDot("One track records, one plays. "+"The recorder samples the main mix with its track's VOL at 0, so it never records itself.")}</header>
   <div class="spflow">
    ${side("r", "Recorder", rt, R.m, "RAM-R" + n, recTrig, recOpt, `Track ${rt + 1}'s machine (${R.m}) becomes RAM-R${n}: it records into RAM ${n} on its trigs.`)}
    <div class="spbuf" aria-hidden="true"><i class="ln"></i><b>RAM ${n}</b><small>buffer</small><i class="ln"></i></div>
-   ${side("p", "Player", pt, P.m, "RAM-P" + n, playTrig, `<span class="sphint">plays what RAM ${n} holds</span>`, `Track ${pt + 1}'s machine (${P.m}) becomes RAM-P${n}: it plays what RAM ${n} holds on its trigs.`)}
+   ${side("p", "Player", pt, P.m, "RAM-P" + n, playTrig, "", `Track ${pt + 1}'s machine (${P.m}) becomes RAM-P${n}: it plays what RAM ${n} holds on its trigs.`)}
   </div>
   <div class="spgo"><button class="cream" data-setupgo="${n}">Set up sampling</button><span class="note" title="Both tracks' machines are replaced${S.keepFx ? " (effects and routing kept)" : ""}${once ? `; track ${rt + 1}'s trigs are cleared` : "; no trig is cleared"}. Undo takes it all back.">One undo step · ${fx}${once ? `track ${rt + 1}'s trigs cleared` : "no trig cleared"}</span></div>
-  <p class="note spmix" title="${OUT_OF_MIX}">The recorder samples the main mix with its track's VOL at 0, so it never records itself.</p>
 </section>`;
 }
 /* The recorder's source, from its levels: MLEV/MBAL = the machine's own mix, ILEV/IBAL = inputs A/B. */

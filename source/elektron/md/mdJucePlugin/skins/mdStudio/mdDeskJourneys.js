@@ -2135,8 +2135,8 @@ const MdJourneys = (() => {
 		name: "md-song-keys", proves: ["MD-017"],
 		steps: [
 			go("song"),
-			{ say: "click PATTERN: the machine plays patterns, no inspector, a pad click queues that pattern", act: async (u, c) => { c.m0 = V.songMode; c.p0 = V.pat; u.click('[data-set="songpick"] button[data-v="pattern"]'); await until(() => V.songMode === false, 4000); await sleep(300); u.click('[data-bank="0"]'); await sleep(200); c.p = c.p0 === 5 ? 6 : 5; u.click(`[data-patgo="${c.p}"]`); },
-				screen: c => ok(pressed('[data-set="songpick"] button[data-v="pattern"]') && !$1(".insp") && !$1("[data-addpat]") && !$1("[data-chainpad]"), "keys/inspector: " + $all('[data-set="songpick"] button').map(b => b.dataset.v + b.getAttribute("aria-pressed")).join(" ") + (!!$1(".insp") ? " inspector" : "")),
+			{ say: "click PATTERN: the machine plays patterns, the selected row stays, a pad click queues that pattern", act: async (u, c) => { c.m0 = V.songMode; c.p0 = V.pat; u.click('[data-set="songpick"] button[data-v="pattern"]'); await until(() => V.songMode === false, 4000); await sleep(300); u.click('[data-bank="0"]'); await sleep(200); c.p = c.p0 === 5 ? 6 : 5; u.click(`[data-patgo="${c.p}"]`); },
+				screen: c => ok(pressed('[data-set="songpick"] button[data-v="pattern"]') && !!$1(".insp") && !$1("[data-addpat]") && !$1("[data-chainpad]"), "keys/inspector: " + $all('[data-set="songpick"] button').map(b => b.dataset.v + b.getAttribute("aria-pressed")).join(" ") + (!!$1(".insp") ? " inspector" : "")),
 				machine: c => ok(V.pat === c.p || V.queued === c.p, `pattern ${V.pat}, queued ${V.queued}`), within: 8000 },
 			{ say: "click CHAIN: the pads number the chain, the machine stays in pattern mode", act: u => u.click('[data-set="songpick"] button[data-v="chain"]'),
 				screen: () => ok(pressed('[data-set="songpick"] button[data-v="chain"]') && !!$1("[data-chainpad]") && !$1(".insp"), "no chain pads"), machine: () => ok(V.songMode === false, "songMode " + V.songMode) },

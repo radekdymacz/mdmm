@@ -34,7 +34,7 @@
 | Sequence, MM | Note · Slide · Swing keys in the row under the roll (the old slide and swing rows go); marks along the foot of the roll; in Slide or Swing a whole step column is the target; hint "Click a step's column to paint slide / swing · Esc: Note". **Step recording**: ⇧-click REC (no key: I and G are taken); a banner, a step cursor, a played note writes and moves on, → rest, ← back, Delete clears, Esc done | mm-11, mm-12 |
 | Sound, MD | LFO card ⋯ menu: Copy LFO, Paste LFO, Clear LFO. Machine picker: ▶ on the hovered or selected machine (or Space) auditions; Enter keeps, Esc puts the old one back | md-14, md-15 |
 | Mix, MD | **LEV** box above the VOL fader on each strip (the machine's per-track level; drag, wheel, double-click 100; a thin bar of the stored value) | md-16 |
-| Song | a **song slots** column on the left (Load · Save · Save to… · Copy · Paste · Clear · Rename; empty slots quiet; MD 32, MM 24); one pattern palette with **PATTERN · CHAIN · SONG** plate keys (what plays and what a pad click does: go to the pattern, chain it live, add a song row); the selected-row inspector only in SONG; **▶ From here** and Enter on a row (after its probe) | md-17 (+mk2), md-18, mm-13, mm-14 |
+| Song | a **song slots** column on the left (Load · Save · Save to… · Copy · Paste · Clear · Rename; empty slots quiet; MD 32, MM 24); one pattern palette with **PATTERN · CHAIN · SONG** plate keys (what plays and what a pad click does: go to the pattern, chain it live, add a song row); the selected-row inspector in PATTERN and SONG; **▶ From here** and Enter on a row (after its probe) | md-17 (+mk2), md-18, mm-13, mm-14 |
 
 ## 3. Keys added
 

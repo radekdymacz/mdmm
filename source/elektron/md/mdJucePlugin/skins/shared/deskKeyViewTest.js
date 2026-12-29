@@ -8,7 +8,7 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 const X = require(path.join(__dirname, "../../../../../../scripts/keymap-export.js"));
 let failures = 0;
 const check = (ok, what) => { console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failures++; };
-const ctx = vm.createContext({ console });
+const ctx = vm.createContext({ console, rowIcon: n => `<svg data-icon="${n}"></svg>` });
 vm.runInContext(fs.readFileSync(path.join(__dirname, "deskKeyView.js"), "utf8") + "\nthis.KeyView = KeyView;", ctx);
 const KV = ctx.KeyView;
 

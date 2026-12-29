@@ -183,3 +183,30 @@ header>.hlp{margin-right:auto}
  #main>.panel.mixpanel{flex:1 1 auto!important}
  .sg[data-sg="ltarget"] .sgsel{flex-direction:row}
 }
+/* windows: the close key and the row of actions as icons */
+.libx,.gphead .gpback{width:28px;height:28px!important;min-width:28px;padding:0!important;display:inline-flex!important;align-items:center;justify-content:center;flex:none}
+.libacts .ikey{height:26px}
+.gphead .gpkeys .ikey{padding:0!important;width:30px;height:30px}
+.libhead>.hlp{margin-left:0}
+.libhead>.hlp+.libx{margin-left:0}
+.libfoot{justify-content:flex-end}
+/* the global map: its columns stay inside the card, away from Routing */
+.globgrid .card{min-width:0}
+.gmk{padding-left:0;padding-right:0;min-width:0}
+.gmk .stepper{min-width:0}
+.gmk .stepper button{width:20px;min-width:0;padding:0}
+.gmk .stepper b{flex:1 1 0;min-width:0}
+.scap .hlp{margin-left:6px;vertical-align:middle}
+/* Song: the pads keep a pad's size; the selected row stands under them */
+.whatplays .pgridp{flex:0 0 auto!important;grid-auto-rows:clamp(40px,8.2vh,72px)!important}
+.songleft>.whatplays{flex:0 0 auto!important}
+.asgcol>header{gap:2px}
+.asgcol>header .scope{margin-left:auto;margin-right:8px}
+/* Mix: the scale's numbers and LEVEL are said once, at the first track; the others keep the ticks */
+.strip6~.strip6 .lvl .scale i{color:transparent}
+.strip6~.strip6 .lcap{visibility:hidden}
+/* library: a name after the icons keeps its distance; machine picker: the long names keep a gap to their description */
+.libacts .ikey+.ilab{margin-left:12px}
+.machpop .mf b{margin-right:8px}
+/* a low window: the Monomachine's lock parameters fit under the pattern shelf */
+@media (max-height:860px){.railparams .pkcol .pk{height:34px;min-height:0}}
