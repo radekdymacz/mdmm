@@ -4,6 +4,21 @@
 repository; the site sends reports to the contact address. Newest first. Each entry:
 where it came from, the setup, what happens, what should happen, status.*
 
+## B-213 · Monomachine: "play from this row" on row 2 plays row 3, now and then (open)
+
+- **From:** the journey `mm-song-play-from`, ROM 1.32B, VST3 host, on the tests of the third 1.0 build, 2026-12-29.
+- **Setup:** the Song page, SONG mode, the machine plays the song from row 3 after ▶ From here. Click row 2, press Enter.
+- **What happens:** the toast says "Plays song 1 from row 002.", and the machine stays on row 3 for the 8 s the journey waits. About 1 run in 4, on both builds: 1 of 4 on "1.0 RC2" (1d7621996), 1 of 3 on "1.0 RC3" (4347c4cbd). So it is not new; `mmDeskTransport.cpp` is the same in both.
+- **Log, 1.0 RC2:**
+  `11:52:05 JOURNEY mm-song-play-from 3/4 ok confirm: ACCEPT goes to the machine, then the song plays from row 3 by itself, in SONG mode (4138 ms)`
+  `11:52:13 JOURNEY mm-song-play-from 4/4 FAIL click row 2 and press Enter: from row 2 after 8169 ms: machine: row 3; page: toast "Plays song 1 from row 002."`
+- **Log, 1.0 RC3:**
+  `11:35:19 JOURNEY mm-song-play-from 3/4 ok confirm: ACCEPT goes to the machine, then the song plays from row 3 by itself, in SONG mode (4138 ms)`
+  `11:35:27 JOURNEY mm-song-play-from 4/4 FAIL click row 2 and press Enter: from row 2 after 8165 ms: machine: row 3; page: toast "Plays song 1 from row 002."`
+- **Should:** the machine plays from the row that was picked, or the toast says that it does not.
+- **Where to look (not measured):** `MmMachine::cmdPlayFrom` sends MIDI Stop, waits for "stopped" (1 s at most), then the song position and Continue. The toast comes before the machine has answered. B-137 was the same journey with another cause.
+- **Status:** open. It can play the wrong row of a song.
+
 ## B-212 · Monomachine: the question about losing kit edits did not say what had changed (fixed for 1.0)
 
 - **From:** the second 1.0 build, by hand, 2026-12-29: B06 with K006 AE-TQ7, picking A01 asked "your edits will be lost", and no edit was known.
