@@ -10,6 +10,10 @@ namespace deskCore
 	class SongRowHeard
 	{
 	public:
+		// The desk sent the machine to another row (a song position): the byte as it is until two steps have gone by. The
+		// playhead need not wrap then (B-213: the old row stayed on the page for the rest of its pass).
+		void moved() { m_follow = 2; }
+
 		// _raw: the RAM byte (-1 unknown), _step: the playhead (-1 unknown), _playing: the transport.
 		int update(const int _raw, const int _step, const bool _playing)
 		{
@@ -21,8 +25,10 @@ namespace deskCore
 				return _raw;
 			}
 			const bool wrapped = m_lastStep >= 0 && _step >= 0 && _step < m_lastStep;
-			if(!m_playing || m_heard < 0 || wrapped)
+			if(!m_playing || m_heard < 0 || wrapped || m_follow > 0)
 				m_heard = _raw;
+			if(m_follow > 0 && _step != m_lastStep)
+				--m_follow;
 			m_playing = true;
 			m_lastStep = _step;
 			return m_heard;
@@ -32,5 +38,6 @@ namespace deskCore
 		int m_heard = -1;
 		int m_lastStep = -1;
 		bool m_playing = false;
+		int m_follow = 0;
 	};
 }

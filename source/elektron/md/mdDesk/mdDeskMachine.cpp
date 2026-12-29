@@ -1615,6 +1615,7 @@ namespace mdDesk
 			return;
 		deskCore::SeqFacts f;
 		f.playing = m_telemetry.playing;
+		f.delivered = !busy();
 		f.statusReplies = m_wire.statusReplies;
 		f.pattern = m_session.state().pattern ? *m_session.state().pattern : -1;
 		f.songMode = m_session.state().songMode ? (*m_session.state().songMode ? 1 : 0) : -1;
@@ -1636,6 +1637,7 @@ namespace mdDesk
 				m_session.selectPattern(static_cast<uint8_t>(d.arg));
 				break;
 			case Act::MidiStop:
+			case Act::Wait:
 			case Act::SongMode:
 			case Act::FromPosition:
 				runTransportAct(d.action, d.arg);

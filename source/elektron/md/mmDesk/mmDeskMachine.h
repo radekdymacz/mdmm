@@ -121,7 +121,7 @@ namespace mmDesk
 		deskCore::Outcome askSelect(const Value&, const Documents&);
 		deskCore::Outcome askPlay(const Value&, const Documents&);
 
-		enum class Act : uint8_t { Stop, Play, SelectPattern, MidiStop, SongMode, LoadSong, FromPosition };
+		enum class Act : uint8_t { Stop, Play, SelectPattern, MidiStop, Wait, StopKey, SongMode, LoadSong, FromPosition };
 		// A push is parked while its dump is queued on the RECV session (or waits for the person's SYSEX
 		// RECV, HW MIDI), not on the wire yet: a newer dump waits for it (PushPolicy::Mode::Held).
 		using Pushes = deskCore::Pushes<Ref, Bytes>;
@@ -284,6 +284,7 @@ namespace mmDesk
 		void pumpChain();
 		// 0.3.5: an edited current song is heard without LOAD SONG by hand (pumpSongReload)
 		void pumpSongReload(double _now);
+		bool songDelivered() const;		// no edit of the current song waits for SYSEX RECV or its read-back
 		bool m_songReloadNeeded = false;
 		double m_songEditedMs = -1;
 		static constexpr double g_songReloadQuietMs = 300;

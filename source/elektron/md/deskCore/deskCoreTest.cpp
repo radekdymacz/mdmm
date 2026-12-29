@@ -61,6 +61,10 @@ namespace
 		check(h.update(1, 0, true) == 1, "the wrap: the second row is heard");
 		check(h.update(2, 6, true) == 1 && h.update(2, 0, true) == 2, "and so on, round a loop too");
 		check(h.update(0, 0, false) == 0 && h.update(5, 1, true) == 5, "STOP, then PLAY: the byte as PLAY found it");
+		// B-213: sent to another row while it plays; the byte follows a moment later and the playhead need not wrap
+		h.moved();
+		check(h.update(5, 1, true) == 5 && h.update(1, 1, true) == 1, "a jump: the new row as soon as the byte says it");
+		check(h.update(1, 2, true) == 1 && h.update(1, 3, true) == 1 && h.update(2, 4, true) == 1, "two steps later the byte may run ahead again");
 	}
 
 	// The note intent and the held layer (deskNotes.h).

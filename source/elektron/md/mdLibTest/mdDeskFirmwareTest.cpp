@@ -159,7 +159,7 @@ namespace
 					m_out.push_back(*b);
 			};
 			// wave 2: MIDI Stop, Continue and the song position, in order with the rest
-			port.device.sendMidi = [this](const Bytes& _b) { m_out.push_back(_b); };
+			port.device.sendMidi = [this](const Bytes& _b) { m_out.push_back(_b); if(midiTap) midiTap(_b); };
 			port.device.baseChannel = [this](const uint8_t _ch) { m_channel = _ch; };
 			port.toPage = [this](const Value& _m) { g_contract(_m); onPage(_m); };
 			port.device.nowMs = [this] { return ms(m_machine.now()); };
@@ -517,6 +517,9 @@ namespace
 		Machine m_machine;
 		std::unique_ptr<mdDesk::Desk> m_desk;
 		std::deque<Bytes> m_out;
+	public:
+		std::function<void(const Bytes&)> midiTap;	// every short MIDI message the desk sends (Stop, position, Continue)
+	private:
 		std::deque<Bytes> m_in;
 		std::deque<std::pair<md::PanelPacket, double>> m_keys;
 		bool m_functionHeld = false;	// hold:function pressed and not released (Control All)	// panel states and how long each is held (ms)
@@ -3236,6 +3239,121 @@ namespace
 			"nudge +10 %: faster while held, back at the release, nothing stored");
 	}
 
+	// B-213 on the Machinedrum (mmDeskFirmwareTest songpos): "play from row 2" while row 3 plays, many times, at every point
+	// of a step, in the first step after a start, from PATTERN mode and after an edit of the song. SONGPOS_RUNS (15)
+	void songPosition(const Bytes& _rom, const std::string& _romName)
+	{
+		std::puts("songpos: play from another row while a row plays");
+		const char* runsEnv = std::getenv("SONGPOS_RUNS");
+		const int runs = runsEnv ? std::atoi(runsEnv) : 15;
+		const char* only = std::getenv("SONGPOS_KIND");
+		Rig rig(_rom, _romName);
+		rig.page(R"({"op":"ready"})");
+		rig.runUntil([&] { return rig.desk().isInputReady() && rig.desk().linkState().pattern; }, 5000);
+		auto& m = rig.machine();
+		const auto base = rig.readPattern(0);
+		require(base.has_value(), "no pattern A01");
+		for(uint8_t s = 1; s < 5; ++s)
+		{
+			auto p = *base;
+			p.position = s;
+			p.length = 32;
+			p.trigs.fill(0);
+			p.lockMasks.fill(0);
+			m.send(ed::encodeMdPattern(p));
+		}
+		ed::MdSong song;
+		song.position = 6;
+		const auto row = [](const uint8_t _pattern, const uint8_t _repeats, const uint8_t _end)
+		{
+			ed::MdSongRow r;
+			r.pattern = _pattern;
+			r.repeats = _repeats;
+			r.end = _end;
+			return r;
+		};
+		song.rows = {row(1, 0, 32), row(2, 3, 32), row(3, 3, 32), row(4, 0, 32), row(ed::MdSongRow::g_endRow, 0, 0)};
+		m.send(ed::encodeMdSong(song));
+		m.send(ed::mdLoadSong(6));
+		rig.run(300);
+		rig.page(R"({"op":"load","kind":"song","slot":6,"id":1})");
+		rig.runUntil([&] { return rig.desk().documents().songs.count(6) && rig.desk().linkState().song == 6; }, 5000);
+		const auto now = [&] { return m.now() * 1000.0 / g_rate; };
+		double t0 = 0, continued = -1;
+		std::string log;
+		rig.midiTap = [&](const Bytes& _b)
+		{
+			char c[48];
+			std::snprintf(c, sizeof c, " %s@%.0f", _b[0] == 0xfc ? "stop" : _b[0] == 0xf2 ? "position" : "continue", now() - t0);
+			if(_b[0] == 0xfc || _b[0] == 0xf2 || _b[0] == 0xfb)
+				log += c;
+			if(_b[0] == 0xfb)
+				continued = now();
+		};
+		const auto rowNow = [&] { return static_cast<int>(m.read8(md::SongPosition::g_rowAddress)); };
+		const char* names[] = {"while it plays", "from PATTERN mode", "after an edit of the song", "in the first steps after a start"};
+		for(int kind = 0; kind < 4; ++kind)
+		{
+			if(only && std::atoi(only) != kind)
+				continue;
+			int machineWrong = 0, pageWrong = 0;
+			for(int n = 0; n < runs; ++n)
+			{
+				rig.page(R"({"op":"panic","id":2})");
+				rig.runUntil([&] { return !rig.pageTelemetry().playing; }, 3000);
+				rig.run(600);
+				if(kind == 1)
+				{
+					rig.page(R"({"op":"seqMode","song":false,"id":3})");
+					rig.run(500);
+					rig.page(R"({"op":"play","id":4})");
+					rig.runUntil([&] { return rig.pageTelemetry().playing; }, 3000);
+				}
+				else
+				{
+					rig.page(R"({"op":"playFrom","i":2,"id":5})");
+					const int from = m.playhead();
+					if(kind == 3)
+						for(int i = 0; i < 400 && !(continued >= 0 && rowNow() == 2 && (m.playhead() != from || now() - continued > 60)); ++i)
+							rig.run(5);
+					else
+						rig.runUntil([&] { return rig.pageTelemetry().playing && rig.pageTelemetry().songRow == 2; }, 4000);
+				}
+				rig.run(kind == 3 ? 1 + (n * 7) % 260 : 20 + (n * 37) % 600);
+				if(kind == 2)
+				{
+					song.rows[0].end = n & 1 ? 32 : 16;
+					rig.page(R"({"op":"rowSet","s":6,"i":0,"row":{"kind":"pattern","pattern":1,"repeats":0,"start":0,"end":)" + std::to_string(song.rows[0].end)
+						+ R"(,"mutes":[],"tempo":null},"id":6})");
+					require(rig.desk().documents().songs.at(6).rows[0].end == song.rows[0].end, "the edit of row 1 is in the document");
+					rig.run(100 + (n % 5) * 300);
+				}
+				const int before = m.playhead();
+				t0 = now();
+				log.clear();
+				continued = -1;
+				rig.page(R"({"op":"playFrom","i":1,"id":7})");
+				for(int i = 0; i < 1000 && (continued < 0 || now() - continued < 1500); ++i)
+					rig.run(10);
+				const int late = m.playhead();
+				rig.run(200);
+				const int step = m.playhead(), machineRow = rowNow(), pageRow = rig.pageTelemetry().songRow;
+				const double stepMs = 60000.0 / (rig.desk().documents().global->tempo / 24.0) / 4;
+				const int latest = continued < 0 ? -1 : static_cast<int>((now() - continued) / stepMs) + 1;	// 0-based, one spare
+				const bool mw = machineRow != 1 || step == late || step > latest, pw = pageRow != 1 || !rig.pageTelemetry().playing;
+				machineWrong += mw;
+				pageWrong += pw;
+				if(mw || pw || std::getenv("SONGPOS_TRACE"))
+					std::printf("    %s run %d: asked at step %d, row 1 ends at %d;%s; then the machine plays row %d step %d (at most %d), the page is told row %d\n", names[kind], n,
+						before + 1, rig.desk().documents().songs.at(6).rows[0].end, log.c_str(), machineRow + 1, step + 1, latest + 1, pageRow + 1);
+			}
+			std::printf("  %s: %d runs, the machine wrong %d, the page wrong %d\n", names[kind], runs, machineWrong, pageWrong);
+			check(machineWrong == 0, std::string("play from row 2, ") + names[kind] + ": the machine plays row 2 from its start every time");
+			check(pageWrong == 0, std::string("play from row 2, ") + names[kind] + ": the page is told row 2 every time");
+		}
+		rig.midiTap = nullptr;
+	}
+
 	// Review 1 (2026-10-12, item 11, B-096): Radek, installed build: the first factory song, SONG mode, PLAY: nothing.
 	// Factory memory, the song slot list's Load (selectSong), SONG (seqMode), PLAY as the top bar sends it.
 	void factorySong(const Bytes& _rom, const std::string& _romName)
@@ -5251,6 +5369,13 @@ int main(const int _argc, char** _argv)
 			editThenRecord(rom, romPath);
 			check(g_contract.loaded() && g_contract.bad() == 0, g_contract.summary());
 			std::printf("mdDeskFirmwareTest liveerase: %s (%d failure(s))\n", g_failures ? "FAIL" : "PASS", g_failures);
+			return g_failures ? 1 : 0;
+		}
+		if(mode == "songpos")
+		{
+			songPosition(rom, romPath);
+			check(g_contract.loaded() && g_contract.bad() == 0, g_contract.summary());
+			std::printf("mdDeskFirmwareTest songpos: %s (%d failure(s))\n", g_failures ? "FAIL" : "PASS", g_failures);
 			return g_failures ? 1 : 0;
 		}
 		if(mode == "transport")

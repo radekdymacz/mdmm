@@ -123,8 +123,15 @@ namespace mdDesk
 		std::vector<deskCore::SeqStep<Act>> steps;
 		if(songNotLoaded())
 			steps.push_back({Act::LoadSong, *cur, deskCore::Wait::StatusReply, 0, 1000});	// B-098
-		if(m_telemetry.playing)
-			steps.push_back({Act::MidiStop, 0, deskCore::Wait::Stopped, 0, 1000});
+		// B-213: always; right after a start it reads as stopped until the first step has moved
+		steps.push_back({Act::MidiStop, 0, deskCore::Wait::Stopped, 0, 1000});
+		// B-213: an edit of the song still waits for its LOAD SONG (pumpSongReload): the machine would play the song as it was
+		// before the edit, and the position would land in another place. The edit first, then LOAD SONG, then the position.
+		if(m_session.state().songReloadNeeded && canSendSysex())
+		{
+			steps.push_back({Act::Wait, 0, deskCore::Wait::Delivered, 0, 8000});
+			steps.push_back({Act::LoadSong, *cur, deskCore::Wait::StatusReply, 0, 1000});
+		}
 		if(m_session.state().songMode != true)
 			steps.push_back({Act::SongMode, 1, deskCore::Wait::SongModeIs, 1, 2000});
 		steps.push_back({Act::FromPosition, pos.sixteenths});
@@ -176,6 +183,8 @@ namespace mdDesk
 			{
 				m_port.sendMidi(*spp);
 				m_port.sendMidi(deskWire::continueMessage());
+				m_songRow.moved();
+				m_songRepeats.moved();
 			}
 			break;
 		default:

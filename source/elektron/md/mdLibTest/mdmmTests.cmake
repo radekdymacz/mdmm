@@ -41,6 +41,8 @@ function(mdmm_add_lib_tests _dir)
 	# wave 2: pause, resume, play from a song row, panic and the tempo nudge through the desk to the firmware
 	add_test(NAME mdTransportFirmwareTest COMMAND mdDeskFirmwareTest --env transport)
 	set_tests_properties(mdTransportFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 600)
+	add_test(NAME mdSongPositionFirmwareTest COMMAND mdDeskFirmwareTest --env songpos)
+	set_tests_properties(mdSongPositionFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 600)
 	# wave 7: erase while live recording (EXIT/NO + TRIG held) through the desk to the firmware
 	add_test(NAME mdLiveEraseFirmwareTest COMMAND mdDeskFirmwareTest --env liveerase)
 	set_tests_properties(mdLiveEraseFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 600)
@@ -192,6 +194,8 @@ function(mdmm_add_lib_tests _dir)
 	set_tests_properties(mmTracksFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1800)
 	add_test(NAME mmEmptyResetFirmwareTest COMMAND mmDeskFirmwareTest --env emptyreset)
 	set_tests_properties(mmEmptyResetFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1800)
+	add_test(NAME mmSongPositionFirmwareTest COMMAND mmDeskFirmwareTest --env songpos)
+	set_tests_properties(mmSongPositionFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1800)
 	# 0.9.1 (doc/release/0.9.1/mm-factory-reset.md, MM-318): the factory data from a second machine, the Factory reset,
 	# B-175 on the true factory K01, and undo
 	add_test(NAME mmFactoryResetFirmwareTest COMMAND mmDeskFirmwareTest --env factoryreset)

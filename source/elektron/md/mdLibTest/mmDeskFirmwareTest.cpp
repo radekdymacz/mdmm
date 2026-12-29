@@ -155,7 +155,7 @@ namespace
 					out.push_back(*b);
 			};
 			// wave 2: MIDI Stop, Continue, the song position and All Notes Off, in order with the rest
-			port.device.sendMidi = [this](const Bytes& _b) { out.push_back(_b); };
+			port.device.sendMidi = [this](const Bytes& _b) { out.push_back(_b); if(midiTap) midiTap(_b); };
 			port.device.pressKeys = [this](const std::vector<mmDesk::Key>& _keys) { return userKeys(_keys); };
 			port.device.pressBankTrigs = [this](const uint8_t _b, const std::vector<uint8_t>& _t) { return userBankTrigs(_b, _t); };
 			port.device.nowMs = [this] { return ms(); };
@@ -290,6 +290,7 @@ namespace
 		}};
 
 		std::vector<Bytes> replies;
+		std::function<void(const Bytes&)> midiTap;	// every short MIDI message the desk sends (Stop, position, Continue)
 		std::function<void(const Bytes&)> tap;	// every SysEx the machine sends, for a test's own read (patternInMemory)
 		int machinePattern = -1;	// the last status reply's pattern
 		int machineKit = -1;		// the last status reply's kit (B-053)
@@ -322,6 +323,16 @@ namespace
 		}
 
 		// 128 patterns, 128 kits, 8 globals and the OS's songs; the last song's slot
+		double tickMs = 0;		// how often the desk looks at the machine (0: every 10 ms; the plug-in's timer: B-213)
+		uint64_t m_nextTick = 0;
+		// The machine goes on, the desk does not look (a busy message thread)
+		void lookAway(const double _ms)
+		{
+			m_nextTick = m.now() + static_cast<uint64_t>(_ms * g_rate / 1000);
+			run(_ms);
+		}
+		int stepMs = 10;		// the machine's time between two looks (songpos: 1)
+		std::function<void()> onStep;
 		size_t documents() const { return 264 + static_cast<size_t>(tel.songs.load()); }
 		// how many of them are read (desk->loaded() also counts the working kit, which is no slot)
 		size_t loaded() const
@@ -359,8 +370,11 @@ namespace
 					}
 					desk->tick();
 				}
+				else if(m.now() < m_nextTick)
+					;	// tickMs: the plug-in's timer has not come yet
 				else
 				{
+					m_nextTick = m.now() + static_cast<uint64_t>(std::max(0.0, tickMs - 5) * g_rate / 1000);
 					desk->onTelemetry(readTelemetry());
 					Bytes region;
 					uint32_t seq = 0;
@@ -389,7 +403,9 @@ namespace
 					m.hardware().sendMidi(e);
 					out.pop_front();
 				}
-				m.run(10);
+				m.run(stepMs);
+				if(onStep)
+					onStep();
 				auto r = std::move(replies);
 				replies.clear();
 				for(const auto& x : r)
@@ -1052,6 +1068,175 @@ namespace
 		r.run(400);
 		std::printf("  tempo %.2f, nudged %.2f, back %.2f BPM\n", base / 24.0, up / 24.0, r.tel.tempo.load() / 24.0);
 		check(std::abs(up - static_cast<int>(std::lround(base * 1.1))) <= 1 && r.tel.tempo.load() == base, "nudge +10 %: faster while held, back at the release");
+	}
+
+	// B-213 (the journey mm-song-play-from): "play from row 2" while row 3 plays, many times, asked at every point of a
+	// step. Two rows are read: the one the machine plays (its RAM byte and the pattern's notes follow it) and the one the
+	// page is told. SONGPOS_RUNS (15), SONGPOS_TRACE=1: each run's times.
+	void songPosition(const Bytes& _rom)
+	{
+		std::puts("songpos: play from another row while a row plays");
+		const char* runsEnv = std::getenv("SONGPOS_RUNS");
+		const int runs = runsEnv ? std::atoi(runsEnv) : 15;
+		const bool trace = std::getenv("SONGPOS_TRACE") != nullptr;
+		Rig r(_rom);
+		r.msg(R"({"op":"ready"})");
+		r.desk->setProbe(mmDesk::Desk::Probe::Running);
+		r.run(600);
+		r.loadAll();
+		const auto told = [&](const char* _key) -> int
+		{
+			for(auto it = r.page.rbegin(); it != r.page.rend(); ++it)
+				if(it->find("type")->asString() == "telemetry")
+				{
+					const auto* v = it->find(_key);
+					return !v ? -1 : v->isNumber() ? static_cast<int>(v->asNumber()) : v->isBool() ? v->asBool() : -1;
+				}
+			return -1;
+		};
+		auto s = *r.desk->song(r.lastSong());
+		const auto row = [&](const size_t _i, const uint8_t _pattern, const uint8_t _repeats)
+		{
+			auto& b = s.rows[_i].bytes;
+			b = {};
+			b[ed::mmSongRow::g_pattern] = _pattern;
+			b[ed::mmSongRow::g_repeats] = _repeats;
+			b[ed::mmSongRow::g_length] = _pattern < 0xfe ? 32 : 0;
+			b[ed::mmSongRow::g_tempo] = b[ed::mmSongRow::g_tempo + 1] = 0xff;
+		};
+		row(0, 1, 0); row(1, 2, 3); row(2, 3, 3); row(3, 4, 0); row(4, ed::MmSong::g_end, 0);
+		const auto writeSong = [&] { r.msg(R"({"op":"set","kind":"song","doc":)" + ed::json::write(ed::mmSongToJson(s)) + "}"); };
+		writeSong();
+		r.run(1500);
+		r.msg(R"({"op":"loadSong","s":)" + std::to_string(r.lastSong()) + "}");
+		r.run(1500);
+		r.msgConfirmed(R"({"op":"playFrom","i":2})");
+		for(int i = 0; i < 1500 && told("playing") != 1; ++i)
+			r.run(10);
+		check(told("playing") == 1, "it plays from row 3 after the question");
+
+		if(const char* fine = std::getenv("SONGPOS_FINE"))
+			r.stepMs = std::atoi(fine);
+		std::string last;
+		double t0 = 0, continued = -1;
+		std::string log;
+		if(trace)
+			r.onStep = [&]
+			{
+				char c[64];
+				std::snprintf(c, sizeof c, "run%d row%d step%d", r.tel.running.load(), r.tel.songRow.load() + 1, r.tel.step.load() + 1);
+				if(last != c && r.ms() - t0 < 500)
+					log += " [" + std::to_string(static_cast<int>(r.ms() - t0)) + ": " + c + "]";
+				last = c;
+			};
+		if(const char* tick = std::getenv("SONGPOS_TICK"))
+			r.tickMs = std::atof(tick);
+		r.midiTap = [&](const Bytes& _b)
+		{
+			char c[48];
+			std::snprintf(c, sizeof c, " %s@%.0f", _b[0] == 0xfc ? "stop" : _b[0] == 0xf2 ? "position" : _b[0] == 0xfb ? "continue" : "other", r.ms() - t0);
+			if(_b[0] == 0xfc || _b[0] == 0xf2 || _b[0] == 0xfb)
+				log += c;
+			if(_b[0] == 0xfb)
+				continued = r.ms();
+		};
+		const char* names[] = {"while it plays", "from PATTERN mode", "after an edit of the song", "right after the TRANSPORT question", "in the first steps after a start", "after a moment without a look"};
+		const char* only = std::getenv("SONGPOS_KIND");
+		for(int kind = 0; kind < 6; ++kind)
+		{
+			if(only && std::atoi(only) != kind)
+				continue;
+			int machineWrong = 0, pageWrong = 0;
+			for(int n = 0; n < runs; ++n)
+			{
+				// row 3 plays, for a time that walks through the step (125 ms at 120 BPM) and through the first steps
+				if(kind == 1)
+				{
+					r.msg(R"({"op":"stop"})"); r.run(300);
+					r.msg(R"({"op":"stop"})"); r.run(300);
+					r.msg(R"({"op":"seqMode","song":false})"); r.run(500);
+					r.msg(R"({"op":"play"})"); r.run(300);
+				}
+				else if(kind == 3)
+				{
+					// as the journey: TRANSPORT IGNORE, the question confirmed, row 3 plays by itself, then at once row 2
+					r.msg(R"({"op":"stop"})"); r.run(300);
+					r.msg(R"({"op":"stop"})"); r.run(300);
+					r.msg(R"({"op":"seqMode","song":false})"); r.run(500);
+					r.msg(R"({"op":"globalMidi","transportIn":false,"force":true})");
+					const auto active = [&] { return r.desk->global(static_cast<uint8_t>(std::max(0, r.machineGlobal) & 7)); };
+					for(int i = 0; i < 1000 && !(active() && active()->transportIn == 0); ++i)
+						r.run(10);
+					r.run(4000);
+					r.msg(R"({"op":"seqMode","song":true})"); r.run(200);
+					r.msgConfirmed(R"({"op":"playFrom","i":2})");
+					for(int i = 0; i < 1500 && !(told("playing") == 1 && told("songRow") == 2); ++i)
+						r.run(10);
+				}
+				else if(kind >= 4)
+				{
+					// stopped for a while, row 3 starts, and row 2 is asked for before two steps have passed
+					r.msg(R"({"op":"stop"})"); r.run(300);
+					r.msg(R"({"op":"stop"})"); r.run(900);
+					log.clear();
+					r.msg(R"({"op":"playFrom","i":2})");
+					// Continue from a stop: the steps move and the running flag stays 0 (measured), so the step says it plays
+					const int from = r.tel.step.load();
+					for(int i = 0; i < 300 && !(r.tel.songRow.load() == 2 && r.tel.step.load() != from); ++i)
+						r.run(10);
+					if(kind == 5)
+					{
+						r.run(800);
+						r.lookAway(300);	// the page was busy: the desk missed a step
+					}
+				}
+				else
+				{
+					r.msg(R"({"op":"playFrom","i":2})");
+					for(int i = 0; i < 300 && !(told("playing") == 1 && told("songRow") == 2); ++i)
+						r.run(10);
+				}
+				r.run(kind >= 4 ? 1 + (n * 7) % 260 : 20 + (n * 37) % 600);
+				if(kind == 2)
+				{
+					s.rows[0].bytes[ed::mmSongRow::g_length] = static_cast<uint8_t>(n & 1 ? 32 : 16);
+					writeSong();
+					r.run(1200);
+				}
+				const int stepBefore = r.tel.step.load();
+				t0 = r.ms();
+				log.clear();
+				continued = -1;
+				r.msg(R"({"op":"playFrom","i":1})");
+				double stopped = -1, again = -1;
+				int machineRow = -1, pageRow = -1;
+				for(int i = 0; i < 2000 && (continued < 0 || r.ms() - continued < 1500); ++i)
+				{
+					r.run(10);
+					const bool runs2 = r.tel.running.load() == 1;	// 0 after a start by Continue
+					if(stopped < 0 && !runs2)
+						stopped = r.ms() - t0;
+					if(stopped >= 0 && again < 0 && runs2)
+						again = r.ms() - t0;
+				}
+				const int stepLate = r.tel.step.load();
+				r.run(200);	// it plays: the step moves
+				machineRow = r.tel.songRow.load();
+				pageRow = told("songRow");
+				// a step is 125 ms at 120 BPM: a later step than the time since Continue allows is a start in the middle of the row
+				const int latest = continued < 0 ? -1 : static_cast<int>((r.ms() - continued) / 125) + 1;
+				const bool mw = machineRow != 1 || r.tel.step.load() == stepLate || r.tel.step.load() > latest, pw = pageRow != 1 || told("playing") != 1;
+				machineWrong += mw;
+				pageWrong += pw;
+				if(trace || mw || pw)
+					std::printf("    %s run %d: asked at step %d;%s; stopped@%.0f, plays@%.0f; then the machine plays row %d step %d, the page is told row %d\n",
+						names[kind], n, stepBefore + 1, log.c_str(), stopped, again, machineRow + 1, r.tel.step.load() + 1, pageRow + 1);
+			}
+			std::printf("  %s: %d runs, the machine wrong %d, the page wrong %d\n", names[kind], runs, machineWrong, pageWrong);
+			check(machineWrong == 0, std::string("play from row 2, ") + names[kind] + ": the machine plays row 2 every time");
+			check(pageWrong == 0, std::string("play from row 2, ") + names[kind] + ": the page is told row 2 every time");
+		}
+		r.midiTap = nullptr;
 	}
 
 	void songRowPlayhead(const Bytes& _rom)
@@ -6895,6 +7080,8 @@ int main(const int _argc, char** _argv)
 			songLoopTarget(rom);
 		if(only.empty() || only == "transport")
 			transport(rom);
+		if(only == "songpos")
+			songPosition(rom);
 		if(only.empty() || only == "steprec")
 			stepRecording(rom);
 		if(only.empty() || only == "patterns")

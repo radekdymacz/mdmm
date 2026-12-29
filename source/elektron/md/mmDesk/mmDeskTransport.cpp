@@ -196,15 +196,24 @@ namespace mmDesk
 		if(!pos.refused.empty())
 			return refuse(pos.refused);
 		std::vector<deskCore::SeqStep<Act>> steps;
-		if(m_playing)
-			steps.push_back({Act::MidiStop, 0, deskCore::Wait::Stopped, 0, 1000});
+		// B-213: always, also when it looks stopped. After a start by Continue the machine's running flag stays 0 and only its
+		// steps say that it plays, so after a start or a missed step the desk takes it for stopped; without the Stop the
+		// machine goes to the row but plays on from the step it was at.
+		steps.push_back({Act::MidiStop, 0, deskCore::Wait::Stopped, 0, 1000});
 		if(m_songMode != 1)
 			steps.push_back({Act::SongMode, 1, deskCore::Wait::SongModeIs, 1, 2000});
 		// B-137 (the 0.6 e2e run, mm-song-play-from: row 2 instead of 3): an edit of the song still waits for its LOAD SONG
 		// (pumpSongReload: stopped, in SONG mode), so the machine played the song as it was before the edit and the song
 		// position landed in another row. Stopped and in SONG mode here: LOAD SONG first, then the position.
+		// B-213: the edited song must have landed (SYSEX RECV, its read-back), else LOAD SONG loads the one before it.
 		if(m_songReloadNeeded)
+		{
+			steps.push_back({Act::Wait, 0, deskCore::Wait::Delivered, 0, 8000});
+			// MIDI Stop is a pause to the machine, and a paused one keeps its song (B-210): the panel's STOP ends it
+			if(panelTransport())
+				steps.push_back({Act::StopKey, 0, deskCore::Wait::StatusReply, 0, 1000});
 			steps.push_back({Act::LoadSong, m_curSong, deskCore::Wait::StatusReply, 0, 1000});
+		}
 		steps.push_back({Act::FromPosition, pos.sixteenths});
 		m_sequence.start(std::move(steps));
 		pumpSequence(now());
@@ -305,6 +314,11 @@ namespace mmDesk
 			if(m_port.sendMidi)
 				m_port.sendMidi(deskWire::stopMessage());
 			break;
+		case Act::StopKey:
+			pressKeys({Key::Stop});
+			requestStatus();
+			m_lastStatusMs = now();
+			break;
 		case Act::SongMode:
 			m_port.sendSysex(ed::mmSetStatus(ed::MmStatus::SongMode, _arg ? 1 : 0));
 			m_port.sendSysex(ed::mmStatusRequest(ed::MmStatus::SongMode));
@@ -320,6 +334,7 @@ namespace mmDesk
 			{
 				m_port.sendMidi(*spp);
 				m_port.sendMidi(deskWire::continueMessage());
+				m_songRow.moved();
 			}
 			break;
 		default:

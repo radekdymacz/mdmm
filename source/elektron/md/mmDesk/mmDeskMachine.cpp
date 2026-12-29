@@ -368,6 +368,12 @@ namespace mmDesk
 		publishTransport(_now, readWhileRecording(_now));
 	}
 
+	bool MmMachine::songDelivered() const
+	{
+		return m_profile.wire || m_curSong < 0 || (!m_pushes.busy({Kind::Song, static_cast<uint8_t>(m_curSong)})
+			&& m_recv.state() == RecvSession::State::Idle && m_recv.queued() == 0 && m_stream.waiting() == 0);
+	}
+
 	// 0.3.5: the firmware plays the song it loaded; a dump into the current song's slot is heard after LOAD SONG,
 	// which it takes only while stopped. Once the dumps have landed (SYSEX RECV done, nothing pending) and the machine
 	// is stopped in SONG mode, the desk loads the song again by itself; a playing or
@@ -397,6 +403,8 @@ namespace mmDesk
 		if(!m_tel.valid)
 			return;
 		// STEP RECORDING: the cursor (RAM) moves without the playhead; a move is news too
+		// every look, not only when the page is told: a stop shorter than g_telemetryMinMs starts a new pass too (B-213)
+		const int row = m_songRow.update(m_tel.songRow, m_tel.step, m_playing);
 		const int cursor = m_tel.recording == 3 ? m_tel.stepCursor : -1;
 		const auto due = telemetryDue(m_telemetryOut, m_tel.step, m_playing, _recordChanged || cursor != m_stepCursorSent, _now, g_telemetryMinMs);
 		if(!due)
@@ -409,7 +417,6 @@ namespace mmDesk
 		t.set("playing", m_playing);
 		t.set("record", m_tel.recording < 0 || m_tel.recording > 3 ? Value() : Value(modes[m_tel.recording]));
 		t.set("stepAt", cursor >= 0 ? Value(cursor) : Value());
-		const int row = m_songRow.update(m_tel.songRow, m_tel.step, m_playing);
 		t.set("songRow", row >= 0 ? Value(row) : Value());
 		// MM-271: the song's played steps, the EDIT SONG header's bars and beats (while a song plays)
 		t.set("songSteps", row >= 0 && m_tel.songSteps >= 0 ? Value(m_tel.songSteps) : Value());

@@ -618,6 +618,7 @@ namespace mmDesk
 		f.statusReplies = m_wire.statusReplies;
 		f.pattern = m_curPattern;
 		f.songMode = m_songMode;
+		f.delivered = songDelivered();
 		for(const auto& d : m_sequence.due(_now, f))
 		{
 			switch(d.action)
@@ -631,6 +632,8 @@ namespace mmDesk
 				m_lastStatusMs = _now;
 				break;
 			case Act::MidiStop:
+			case Act::Wait:
+			case Act::StopKey:
 			case Act::SongMode:
 			case Act::LoadSong:
 			case Act::FromPosition:

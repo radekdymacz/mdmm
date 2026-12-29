@@ -102,7 +102,7 @@ namespace mdDesk
 		static const std::map<std::string, Handler>& handlers();
 
 		// What a sequence step does (deskCore::Sequencer, facts instead of fixed delays).
-		enum class Act : uint8_t { Stop, Play, RecordPlay, LoadSong, SelectPattern, MidiStop, SongMode, FromPosition };
+		enum class Act : uint8_t { Stop, Play, RecordPlay, LoadSong, SelectPattern, MidiStop, Wait, SongMode, FromPosition };
 		using Pushes = deskCore::Pushes<DocRef, Document>;
 		// The firmware tweaks from its selected track, which must lead (controlAllLeads): the adapter
 		// selects one first (SET STATUS, then the machine's status says it is selected).
