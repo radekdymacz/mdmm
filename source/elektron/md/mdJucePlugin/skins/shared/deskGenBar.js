@@ -15,8 +15,10 @@ const gv = (k, label, v, tip) => `<span class="gv" data-gv="${k}" role="spinbutt
 const kc = (attr, act, cap, label, tip, off = false, cls = "", on = null) => `<button class="kc ${cls}${on ? " on" : ""}" ${attr}="${act}" ${off ? "disabled" : ""}${on != null ? ` aria-pressed="${on}"` : ""} title="${tip}" aria-label="${label}"><small>${label}</small><kbd>${cap}</kbd></button>`;
 /* the bars' one randomise key: R, with its "all" chord over it */
 const randKey = tip => `<button class="kc cream krand" data-rand="1" title="${tip}" aria-label="Randomise"><small>Random <em>⌥R all</em></small><kbd>R</kbd></button>`;
+/* the same key in the MUTATE bar (Kit): the dice */
+const mutRandKey = tip => `<button class="kc krand" data-rand="1" title="${tip}" aria-label="Randomise">${rowIcon("dice")}</button>`;
 /* the MUTATE bar's Clear key, beside R and the same key: the track back to the kit's saved sound (the page's revertTrack) */
-const clearKey = (can, tip, label) => `<button class="kc cream kclear" id="revert" ${can ? "" : "disabled"} title="${tip}" aria-label="${label}"><small>Clear</small><kbd>↺</kbd></button>`;
+const clearKey = (can, tip, label) => `<button class="kc kclear" id="revert" ${can ? "" : "disabled"} title="${tip}" aria-label="${label}">${rowIcon("revert")}</button>`;
 /* the bar's title and what it acts on (Alt: all, in the LED's colour) */
 /* the part of the summary line that goes first when the bar is narrow (B-114: under 1500 px the line has room for "8 on"
    and what a run changed, not for the cycle or the range; the whole line is in the tooltip) */
@@ -50,16 +52,47 @@ document.addEventListener("wheel", e => { const v = e.target.closest?.(".gv[data
 const gvDragStep = k => k === "dens" || k === "amt" || k === "racc" ? 2 : 1;
 
 /* ===== The Pattern page's action bar (Radek, 2026-12-29: "buttons actions are in one place"): one row over the grid,
-   as wide as the grid. Left: what a click writes (the trig types, the new note's length). Right: the steps shown (All, 1 to 4),
-   Follow, the clipboard's keys, the generator of the selected track, the ? key. */
+   one group that ends at the grid's right edge: what a click writes (the trig types, the new note's length), the steps shown
+   (All, 1 to 4), Follow, the clipboard's keys, the generator of the selected track, the ? key. */
+/* The rows' icons (Radek, 2026-12-29: "text heavy, use nice icons"): one set, on the lock shapes' 16 x 16 grid with their
+   line (.rowicon, deskGenBar.css). Every key that has one keeps its words as its tooltip and its accessible name. Words stay
+   where the machines have them: trig types, pages, parameters. */
+const iconDot = (x, y) => `<circle cx="${x}" cy="${y}" r="1.1" fill="currentColor" stroke="none"/>`;
+const ROW_ICONS = {
+	copy: `<rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 2.5h-7a1 1 0 0 0-1 1v7"/>`,
+	paste: `<path d="M5.5 3.5H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1.5"/><rect x="5.5" y="2" width="5" height="3" rx=".8"/><path d="M8 7.5v3.5M6.3 9.5 8 11.2l1.7-1.7"/>`,
+	clear: `<path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.7 9h6.6l.7-9M6.7 7.5v3.5M9.3 7.5v3.5"/>`,
+	more: `<path d="m4 6.2 4 4 4-4"/>`,
+	follow: `<path d="M2 2.5h5L4.5 5.2zM4.5 5.2v8.3M7.5 9h6M11 6.5 13.5 9 11 11.5"/>`,
+	dice: `<rect x="2.5" y="2.5" width="11" height="11" rx="2"/>${iconDot(5.6, 5.6)}${iconDot(10.4, 5.6)}${iconDot(8, 8)}${iconDot(5.6, 10.4)}${iconDot(10.4, 10.4)}`,
+	note: `<circle cx="5.2" cy="11.8" r="2"/><path d="M7.2 11.8V2.8l4.8 1.6v3"/>`,
+	lock: `<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>`,
+	human: `<path d="M2.5 8h11" stroke-dasharray="1.5 2.5"/>${iconDot(3.5, 5.5)}${iconDot(8, 10.8)}${iconDot(12.5, 4.3)}`,
+	closer: `<path d="M2.5 8h11M8 1.5v4M6.3 4 8 5.7 9.7 4M8 14.5v-4M6.3 12 8 10.3 9.7 12"/>`,
+	further: `<path d="M2.5 8h11M8 5.7v-4M6.3 3.2 8 1.5l1.7 1.7M8 10.3v4M6.3 12.8 8 14.5l1.7-1.7"/>`,
+	invert: `<path d="M4.5 13V3M2.5 5l2-2 2 2M11.5 3v10M9.5 11l2 2 2-2"/>`,
+	arp: `<path d="M2.5 13H5v-3h3V7h3V4h2.5"/>`,
+	transpose: `<path d="M3 5.5h6M3 10.5h6M12.5 2.5v11M10.8 4.2l1.7-1.7 1.7 1.7M10.8 11.8l1.7 1.7 1.7-1.7"/>`,
+	trigset: `<path d="M2 13.5 4.5 3 7 9h4l3 4.5"/>`,
+	midi: `<circle cx="8" cy="8" r="5.5"/>${iconDot(5.2, 8.6)}${iconDot(10.8, 8.6)}${iconDot(8, 5.4)}`,
+	revert: `<path d="M3 8a5 5 0 1 0 1.8-3.8M4.5 1.8v2.7h2.7"/>`
+};
+const rowIcon = name => `<svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true">${ROW_ICONS[name]}</svg>`;
 /* the steps shown: All, and one key for each page the pattern has; [ and ] step through the pages */
-const pageSeg = (n, cur, all, follow) => `<span class="pgwrap"><span class="pagectl pgseg" role="group" aria-label="Steps shown"><button class="akey" id="pgall" aria-pressed="${all}" title="Show all steps">All</button>${Array.from({ length: n }, (_, k) => `<button class="akey pl${!all && k === cur ? " cur" : ""}" data-plp="${k}" aria-pressed="${!all && k === cur}" aria-label="Page ${k + 1}: steps ${k * 16 + 1} to ${k * 16 + 16}" title="Steps ${k * 16 + 1} to ${k * 16 + 16}. Keys [ and ]: the page before, the next page"><i class="led"></i>${k + 1}</button>`).join("")}</span><button class="akey" id="pgfollow" aria-pressed="${follow}" title="The page follows the play position"><i class="led"></i>Follow</button></span>`;
+const pageSeg = (n, cur, all, follow) => `<span class="pgwrap"><span class="pagectl pgseg" role="group" aria-label="Steps shown"><button class="akey" id="pgall" aria-pressed="${all}" title="Show all steps">All</button>${Array.from({ length: n }, (_, k) => `<button class="akey pl${!all && k === cur ? " cur" : ""}" data-plp="${k}" aria-pressed="${!all && k === cur}" aria-label="Page ${k + 1}: steps ${k * 16 + 1} to ${k * 16 + 16}" title="Steps ${k * 16 + 1} to ${k * 16 + 16}. Keys [ and ]: the page before, the next page"><i class="led"></i>${k + 1}</button>`).join("")}</span><button class="akey" id="pgfollow" aria-pressed="${follow}" aria-label="Follow" title="Follow: the page follows the play position">${rowIcon("follow")}</button></span>`;
 /* COPY CLR PASTE and their menu: one set of keys, on the LCD's second line; the pages with an action
    bar of their own (Pattern, Kit) show it there instead (SecKeys.place, from the page's top render), so each key is there once */
 const SecKeys = {
 	inPage: ws => ws === "seq" || ws === "sound",
 	keys: null,
-	html() { return `<span class="lcdsec actsec" role="group" aria-label="Clipboard">${this.keys || ""}</span>`; },
+	html() { return `<span class="lcdsec actsec" role="group" aria-label="Clipboard">${this.icons()}</span>`; },
+	/* the LCD's keys with icons in place of their words */
+	icons() {
+		return (this.keys || "").replace(/(<button[^>]*data-sec="(copy|clear|paste)"[^>]*)>[^<]*</g, (_, b, k) => `${b} aria-label="${k[0].toUpperCase() + k.slice(1)}">${rowIcon(k)}<`)
+			.replace(/(<button[^>]*data-secwhat[^>]*>)[^<]*</, (_, b) => `${b}${rowIcon("more")}<`);
+	},
+	/* Clear's face: with Alt it is the whole pattern (the page's altLabels) */
+	clearFace(b, all) { if (b.closest(".actsec")) b.setAttribute("aria-label", all ? "Clear all" : "Clear"); else b.textContent = all ? "All" : "Clr"; },
 	place(ws) {
 		const inPage = this.inPage(ws);
 		const lcd = document.querySelector(".lcdpanel .lcdsec"); if (!lcd) return;
@@ -69,8 +102,8 @@ const SecKeys = {
 };
 /* the keys of the page that work on the selected steps: a press on them keeps the selection */
 const SEL_KEYS = ".actsec,#lockLane";
-const diceSvg = `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><circle cx="5.6" cy="5.6" r=".9"/><circle cx="10.4" cy="5.6" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="5.6" cy="10.4" r=".9"/><circle cx="10.4" cy="10.4" r=".9"/></svg>`;
-const actBar = (left, pages, t, name, legend) => `<div class="actbar">${left}<i class="actgap"></i>${pages}${SecKeys.html()}<button class="akey adice" data-genopen="${t}" aria-label="GEN, ${name}" title="GEN: generate ${name}">${diceSvg}</button>${legend}</div>`;
+const diceSvg = rowIcon("dice");
+const actBar = (left, pages, t, name, legend) => `<div class="actbar"><i class="actgap"></i>${left}${pages}${SecKeys.html()}<button class="akey adice" data-genopen="${t}" aria-label="GEN, ${name}" title="GEN: generate ${name}">${diceSvg}</button>${legend}</div>`;
 
 /* the step-gesture popup (the ? key): it opens under the key and is kept fully inside the window, right of the track list (it is measured while hidden, then shifted) */
 function legendFit(box) {

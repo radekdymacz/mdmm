@@ -1299,6 +1299,25 @@ const MmJourneys = (() => {
 		],
 		async tidy(u) { await shelfTidy(u); u.click("#undo"); await sleep(800); }
 	};
+	/* 0008: a running pattern. The key of the page that plays stays a key (an old rule, .pl.play, once took its size and its
+	   face); the playhead covers the grid and the lock lane, not the keys between them, and moves with the grid when the shelf opens */
+	const phFacts = () => {
+		const ph = $1("#phcol"), box = q => $1(q)?.getBoundingClientRect(), p = box("#phcol"), roll = box("#seq .nlane.big"), sc = box("#seqscroll"), lane = box("#lane"), tools = box(".lanetools"), top = box(".lanetop");
+		if (!ph || !roll || !lane || !tools || !top) return "a part is missing";
+		const n = (ph.style.clipPath.match(/-?[\d.]+/g) || []).map(Number), m = n.length === 10, a = m ? p.top + n[3] : 0, b = m ? p.top + n[6] : 0;	/* path(): M -3 -3 H w V a H -3 Z M -3 b H w V h H -3 Z */
+		return Math.abs(p.top + 3 - roll.top) < 2 && Math.abs(p.bottom - 3 - lane.bottom) < 2 && m && a <= top.top && a >= sc.bottom && b >= tools.bottom && b <= lane.top ? "" :
+			`column ${Math.round(p.top)}-${Math.round(p.bottom)}, clear ${Math.round(a)}-${Math.round(b)}; grid ${Math.round(roll.top)}-${Math.round(sc.bottom)}, title ${Math.round(top.top)}, tools to ${Math.round(tools.bottom)}, lane ${Math.round(lane.top)}-${Math.round(lane.bottom)}`;
+	};
+	const playMarks = {
+		name: "mm-play-marks", proves: [],
+		steps: [
+			{ say: "the machine plays on Pattern (its telemetry, staged): the key of the page that plays keeps its size and its face; the playhead leaves the lane's tools clear", act: async u => { u.click('#tabs button[data-ws="seq"]'); await sleep(250); if ($1('[data-dock="locks"]')) u.click('[data-dock="locks"]'); if (Shelf.open) u.click(Shelf.open === "kit" ? "#kitf" : "#pat"); await sleep(200); window.MMView.setPlaying(true); window.MMView.setStep(2); await until(() => $1(".pgseg .pl.plnow") && $1("#phcol")?.style.opacity === "1", 6000); },
+				screen: () => { const k = $1(".pgseg .pl.plnow"), r = k?.getBoundingClientRect(), bad = phFacts(); return ok(k && r.height === 28 && r.width >= 28 && getComputedStyle(k).backgroundColor !== "rgba(0, 0, 0, 0)" && !bad, `key ${Math.round(r?.width)} x ${r?.height}; ${bad}`); } },
+			{ say: "click PATTERN: the shelf opens and the playhead moves down with the grid", act: async (u, c) => { c.y = $1("#phcol").getBoundingClientRect().top; u.click("#pat"); await sleep(400); }, screen: c => { const bad = phFacts(), y = $1("#phcol").getBoundingClientRect().top; return ok(Shelf.open && y > c.y + 50 && !bad, `top ${Math.round(c.y)} -> ${Math.round(y)}; ${bad}`); } },
+			{ say: "click PATTERN again: the shelf closes and the playhead is back", act: async u => { u.click("#pat"); await sleep(400); }, screen: c => { const bad = phFacts(), y = $1("#phcol").getBoundingClientRect().top; return ok(!Shelf.open && Math.abs(y - c.y) < 2 && !bad, `top ${Math.round(c.y)} -> ${Math.round(y)}; ${bad}`); } }
+		],
+		async tidy(u) { window.MMView.setPlaying(false); await shelfTidy(u); }
+	};
 	const shelfQueue = {
 		name: "mm-shelf-queue-while-playing", tier: "machine", proves: [],
 		steps: [
@@ -4083,7 +4102,7 @@ const MmJourneys = (() => {
 					c.docT = I().doc("kit", c.slot).tracks.map(t => t.machineName); u.click(ksq(c.slot)); if (await until(dlgShown, 1500)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); await until(() => machine().kit.current === c.slot, 15000); await sleep(800); },
 				machine: c => ok(c.docT.every(m => m === "GND-SIN") && machine().kit.current === c.slot && wk().tracks.every(t => t.machineName === "GND-SIN"), `slot ${c.docT}, loaded ${wk().tracks.map(t => t.machineName)}`), within: 50000 },
 			{ say: "Esc; on Kit, track 1 as FM or SID again, then CLR in the row over the sound: the track is GND-SIN with every page at its start, as the cleared kit's; Cmd+Z brings the machine back", act: async (u, c) => { if (!$1("#libpop").hidden) u.key("Escape"); await sleep(200); u.click(tab("sound")); await sleep(300); u.click(rail(0)); await sleep(200); u.click("#machbtn"); await until(() => !$1("#machpop").hidden, 1500); u.click('#machpop .mf[data-fam="SID"]'); await sleep(50); u.click('#machpop .mk[data-mach="SID-6581"]'); await until(() => wk().tracks[0].machineName === "SID-6581", 4000); await sleep(300);
-					const r = await nudgeBox(u, 0, "AMP", 0); c.m1 = wk().tracks[0].machineName; u.click($all(".actsec button").find(b => b.textContent.trim() === "Clr")); await until(() => wk().tracks[0].machineName === "GND-SIN", 6000); await sleep(600); c.after = JSON.stringify(wk().tracks[0].pages); c.cleared = JSON.stringify(I().doc("kit", c.slot).tracks[0].pages); blur(); u.key("z", { cmd: true }); await until(() => wk().tracks[0].machineName === "SID-6581", 6000); },
+					const r = await nudgeBox(u, 0, "AMP", 0); c.m1 = wk().tracks[0].machineName; u.click('.actsec [data-sec="clear"]'); await until(() => wk().tracks[0].machineName === "GND-SIN", 6000); await sleep(600); c.after = JSON.stringify(wk().tracks[0].pages); c.cleared = JSON.stringify(I().doc("kit", c.slot).tracks[0].pages); blur(); u.key("z", { cmd: true }); await until(() => wk().tracks[0].machineName === "SID-6581", 6000); },
 				machine: c => ok(c.m1 === "SID-6581" && c.after === c.cleared && wk().tracks[0].machineName === "SID-6581", `after CLR ${c.after} vs cleared kit ${c.cleared}; machine now ${wk().tracks[0].machineName}`), within: 20000 }
 		],
 		async tidy(u, c) { if (!$1("#libpop").hidden) u.key("Escape"); await back(u, c); if (c.k0 != null && machine().kit.current !== c.k0) { u.click("#kitf", { alt: true }); await sleep(400); u.click(ksq(c.k0)); if (await until(dlgShown, 1500)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); await until(() => machine().kit.current === c.k0, 15000); u.key("Escape"); } }
@@ -4120,7 +4139,7 @@ const MmJourneys = (() => {
 		name: "mm-seq-copy-page", proves: ["MM-185", "MM-204"],
 		steps: [
 			go("seq"), sel(0), { say: "ALL off (one page of 16 steps), COPY over the roll with nothing selected: it names the page; PAGE to the next page, PASTE: that page holds what the first held, step for step (trigs, envelope trigs, pitches, NOTE OFFs, chords, locks)", act: async (u, c) => { c.n0 = histN(); if (S().viewAll) u.click("#pgall"); await sleep(300); while (S().page !== 0) { blur(); u.key("["); await sleep(150); }
-					if (S().stepSel) { blur(); u.key("Escape"); await sleep(150); } c.t = 0; const btn = n => $all(".actbar button").find(b => b.textContent.trim() === n); u.click(btn("Copy")); await sleep(400); c.toast = $1("#toast")?.textContent || ""; u.click(`.pgseg [data-plp="${S().page + 1}"]`); await sleep(300); c.p1 = S().page; u.click(btn("Paste")); await sleep(2500);
+					if (S().stepSel) { blur(); u.key("Escape"); await sleep(150); } c.t = 0; const btn = n => $1(`.actbar button[aria-label="${n}"]`); u.click(btn("Copy")); await sleep(400); c.toast = $1("#toast")?.textContent || ""; u.click(`.pgseg [data-plp="${S().page + 1}"]`); await sleep(300); c.p1 = S().page; u.click(btn("Paste")); await sleep(2500);
 					c.bad = []; for (let k = 0; k < 16; k++) { const a = JSON.parse(stepFacts(0, k)), b = JSON.parse(stepFacts(0, k + 16)); if (JSON.stringify(a) !== JSON.stringify(b)) c.bad.push(`step ${k + 1}: ${JSON.stringify(a)} / ${JSON.stringify(b)}`); } },
 				screen: c => ok(/Copied T1, steps 1.16/.test(c.toast) && c.p1 === 1 && !c.bad.length, `toast "${c.toast}", page ${c.p1}, ${c.bad.slice(0, 2).join(" | ")}`), within: 20000 },
 			{ say: "a note with a lock: right-click it, Copy; right-click an empty step, Paste here: the new step has the pitch and the lock", act: async (u, c) => { while (S().page !== 0) { blur(); u.key("["); await sleep(150); } u.click("#pgall"); await sleep(300);
@@ -4848,7 +4867,7 @@ const MmJourneys = (() => {
 	};
 	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
-		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, shelfAsk, shelfQueue,
+		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
 		valueKeys, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,

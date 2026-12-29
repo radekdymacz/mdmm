@@ -561,7 +561,7 @@ table.song tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--led)}
 .pl small{font:600 9px var(--mono);color:var(--print);letter-spacing:0}
 .pl.na{opacity:.3}
 .pl.cur .led{background:var(--led);box-shadow:0 0 6px 1px var(--led)}
-.pl.play:not(.cur) .led{animation:pgblink .25s steps(2) infinite}
+.pl.plnow:not(.cur) .led{animation:pgblink .25s steps(2) infinite}
 .pgkey{height:26px;padding:0 12px;font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;margin-right:6px}
 .pgkey:disabled{opacity:.4;cursor:default}
 

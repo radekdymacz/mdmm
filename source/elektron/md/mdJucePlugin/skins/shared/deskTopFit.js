@@ -15,7 +15,7 @@
      chose ({step, need, workspaces}); TopFit.onShow, if set, runs after each workspace's line 2 is drawn (the journeys' text floor). Plain DOM, ES2020 (an older WebKit, deskCompat.js). */
 const TopFit = (() => {
 	const STEPS = ["tf1", "tf2", "tf3", "tf4"];
-	let host = null, busy = false, queued = 0, last = { step: 0, need: 0, workspaces: [] }, watchTop = null, watchRow = null, watchPanel = null, watchKeys = null, lastW = 0;
+	let host = null, busy = false, queued = 0, wantFit = false, last = { step: 0, need: 0, workspaces: [] }, watchTop = null, watchRow = null, watchPanel = null, watchKeys = null, lastW = 0;
 	const q = s => document.querySelector(s);
 	/* how far line 2 runs past the room it has: its last slot's right edge against the row's inner right edge */
 	function deficit() {
@@ -81,7 +81,11 @@ const TopFit = (() => {
 		if (busy || !host) return;
 		if (deficit() > 0.5) fit();
 	}
-	function later(f) { if (!queued) queued = requestAnimationFrame(f === fit ? () => { queued = 0; fit(); } : check); }
+	/* one frame, one measurement; a fit asked for while a check waits is not lost (the fonts come in just then) */
+	function later(f) {
+		if (f === fit) wantFit = true;
+		if (!queued) queued = requestAnimationFrame(() => { const full = wantFit; queued = 0; wantFit = false; if (full) fit(); else check(); });
+	}
 	function unwatch() { for (const w of [watchTop, watchRow, watchPanel, watchKeys]) if (w) w.disconnect(); watchTop = watchRow = watchPanel = watchKeys = null; }
 	function watch() {
 		const l2 = q("#lcd2"), panel = q(".lcdpanel"), top = q("header.top") || q(".top");

@@ -366,7 +366,7 @@ function onTelemetry(m) {
 	const pp = Math.floor(Math.max(0, S.step) / 16);
 	if (S.ws === "mix" && V.playing && S.step >= 0) DeskTrig.light(V.tracks.map((t, i) => t.trigs[S.step] && audible(i) ? i : -1).filter(i => i >= 0));
 	if ((S.ws === "seq" || S.ws === "sound") && V.playing && S.step >= 0) railLamps(V.tracks.map((t, i) => t.trigs[S.step] && audible(i) ? i : -1).filter(i => i >= 0));
-	$$(".pl").forEach(b => b.classList.toggle("play", +b.dataset.plp === pp && V.playing));
+	$$(".pl").forEach(b => b.classList.toggle("plnow", +b.dataset.plp === pp && V.playing));
 	if (S.follow && (S.ws === "seq" || S.ws === "sampler") && !S.viewAll && pp !== S.page && !Held.as("lane") && V.playing) { S.page = pp; render(); }
 	$("#tempoled").classList.toggle("on", V.playing && S.step % 4 === 0); setPos(); queueMicrotask(movePH); $("#playled")?.classList.toggle("on", V.playing && S.step % 4 === 0);
 	/* B-014: the step cells are not marked (.st.ph draws nothing since the soft playhead, #phcol): marking a column of

@@ -47,25 +47,27 @@ function renderSeq(){const t=S.sel,tr=trk(t),midi=isMidiT(t);dockOf(t);
  let h=`${actBar(rollKeysHtml(),pageKeys(),t,tLabel(t),stepLegend())}<div class="scroll" id="seqscroll"><div class="mstack ${S.viewAll?"all":""} ${midi?"midi":""}" id="seq"><div class="mrowg ruler" style="grid-template-columns:${cols()}"><div class="rul"></div>${steps().map(s=>`<div class="rul ${gapC(s)} ${rulSel(s)}" data-s="${s}">${s%4===0?s+1:""}</div>`).join("")}</div>
   <div class="nlane big"><canvas class="roll" data-ed="lane" data-t="${t}" data-big="1" title="${ROLL_TIP(t)}" aria-label="${ROLL_TIP(t)}"></canvas></div>
   ${midi?`<div class="tlanes" id="tlanes"><div class="tlane env" style="grid-template-columns:${cols()}" title="Velocity per note (VEL, lockable)"><span class="tlab">VEL</span>${steps().map(s=>{const st=tr.steps[s];const v=st&&!st.off?velOf(t,s):null;return`<span class="tc envc ${gapC(s)} ${v==null?"na":""} ${cellSel(s)}" data-s="${s}">${v!=null?`<i class="velbar" style="--v:${v/127*100}%" title="VEL ${v}"></i>`:""}</span>`}).join("")}</div></div>`:""}</div></div>
- <div class="lanewrap"><div class="lanetop">${dockTabs(t)}${S.dock==="locks"?`<span class="cap">${tLabel(t)} · <b>${pidLabel(t,S.lane)}</b></span><span class="lockbudget" id="lockbudget"></span>`:(()=>{const[h,hl]=dockHelp(t,S.dock);return`<span class="lockbudget dkread" id="dkread">${dockRead(t,S.dock)}</span><span class="lanehelp dkhelp" title="${dkAttr(hl)}">${h}</span>`})()}</div>
-  ${S.dock==="locks"?`<div class="lanetools">${laneToolsHtml()}<span class="laneacts"><span id="lanekit"></span><button id="lockLane" class="akey" aria-label="Lock the current value on the selected steps" title="Lock ${pidLabel(t,S.lane)} at its current value on the selected steps (the machine: hold the trig, click the knob)">Lock</button><button id="clearLane" class="akey" aria-label="Clear these locks" title="Clear ${pidLabel(t,S.lane)} locks">Clear</button></span></div>${dockBody(t)}`:`<div class="dockbody dk-${S.dock}" id="dock">${dockBody(t)}</div>`}</div>`;
+ <div class="lanewrap"><div class="lanetop">${dockTabs(t)}${S.dock==="locks"?`<span class="cap" title="The locks of ${tLabel(t)}"><b>${pidLabel(t,S.lane)}</b></span><span class="lockbudget" id="lockbudget"></span><div class="lanetools">${laneToolsHtml()}<span class="laneacts"><span id="lanekit"></span><button id="lockLane" class="akey aicon" aria-label="Lock the current value on the selected steps" title="Lock ${pidLabel(t,S.lane)} at its current value on the selected steps (the machine: hold the trig, click the knob)">${rowIcon("lock")}</button><button id="clearLane" class="akey aicon" aria-label="Clear these locks" title="Clear ${pidLabel(t,S.lane)} locks">${rowIcon("clear")}</button></span></div>`:(()=>{const[h,hl]=dockHelp(t,S.dock);return`<span class="lockbudget dkread" id="dkread">${dockRead(t,S.dock)}</span><span class="lanehelp dkhelp" title="${dkAttr(hl)}">${h}</span>`})()}</div>
+  ${S.dock==="locks"?dockBody(t):`<div class="dockbody dk-${S.dock}" id="dock">${dockBody(t)}</div>`}</div>`;
  $("#main").innerHTML=h;secLabels();altLabels();document.body.classList.toggle("dockother",S.dock!=="locks");genDraw();fitLane();renderLane();syncScroll();syncControls();alignLock();syncLockBudget();markRecLock();stepDraw()}
 /* as in the MD Editor: the rail's LOCK PARAMETER block starts on the line above the lock lane (the panel's top border) and ends
    at the lane's bottom; its title sits on the tabs' line, and its keys share the height from the tool row's top down */
 function alignLock(){const rp=$("#rail .railparams"),lt=$(".lanetop"),sf=$("#main>.lanewrap"),ls=$("#lanescroll")||$("#main>.lanewrap>.dockbody"),tb=rp?.querySelector(".pagetabs"),hd=rp?.querySelector(".rphead");if(!rp||!lt||!sf||!ls||!tb||!hd||S.ws!=="seq")return;
  rp.style.marginTop="0px";rp.style.height="auto";hd.style.marginTop="0px";
- const box=e=>e.getBoundingClientRect(),top=box(sf).top,bot=box(ls).bottom,l=box(lt),keys=box($(".lanetools")||ls).top,gapR=parseFloat(getComputedStyle(rp).rowGap)||0;
+ const box=e=>e.getBoundingClientRect(),top=box(sf).top,bot=box(ls).bottom,l=box(lt),keys=box($("#lane")||ls).top,gapR=parseFloat(getComputedStyle(rp).rowGap)||0;
  rp.style.marginTop=Math.max(0,top-box(rp).top)+"px";rp.style.height=Math.max(0,bot-top)+"px";
  hd.style.height=l.height+"px";hd.style.marginTop=(l.top-box(hd).top)+"px";
- tb.style.marginTop=Math.max(0,keys-l.bottom-gapR)+"px";
+ tb.style.setProperty("margin-top",Math.max(0,keys-l.bottom-gapR)+"px","important");
  /* every tab: the panel's keys cover the LOCK PARAMETER keys area exactly */
  const dk=rp.querySelector(".dockkeys");if(dk){dk.style.top=(keys-box(rp).top-rp.clientTop)+"px";dk.style.bottom="0px"}}
 /* the panel under the steps: the lock lane, or the track's arpeggiator, transpose and trig setup (MIDI tracks: the MIDI page) */
 const DOCKN={locks:"Lock parameter",arp:"Arpeggiator",trn:"Transpose",trig:"Trig setup",midi:"MIDI page"};
 /* the fourth tab is the kit's: TRIG SETUP on a synth track, the MIDI PAGE on a MIDI track (it stays the fourth when the track changes) */
 function dockOf(t){const midi=isMidiT(t);if(S.dock==="midipage")S.dock="midi";if(!DOCKN[S.dock])S.dock="locks";if(S.dock==="midi"&&!midi)S.dock="trig";if(S.dock==="trig"&&midi)S.dock="midi";return S.dock}
-function dockTabs(t){const midi=isMidiT(t),tabs=[["locks","Locks"],["arp","Arp"],["trn","Transpose"],midi?["midi","MIDI page"]:["trig","Trig setup"]];
- return`<span class="docktabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" class="lkey" data-dock="${k}" aria-selected="${S.dock===k}"${S.dock===k&&k!=="locks"?` title="${dkAttr(dockHelp(t,k)[0])}"`:""}><i class="led"></i>${n}</button>`).join("")}</span>`}
+/* a tab: its icon and a short word; the whole name is its tooltip */
+const DOCK_ICON={locks:"lock",arp:"arp",trn:"transpose",trig:"trigset",midi:"midi"};
+function dockTabs(t){const midi=isMidiT(t),tabs=[["locks","Locks"],["arp","Arp"],["trn","Trans"],midi?["midi","MIDI"]:["trig","Trig"]];
+ return`<span class="docktabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" class="lkey" data-dock="${k}" aria-selected="${S.dock===k}" title="${DOCKN[k]}${S.dock===k&&k!=="locks"?`: ${dkAttr(dockHelp(t,k)[0])}`:""}">${rowIcon(DOCK_ICON[k])}${n}</button>`).join("")}</span>`}
 function dockBody(t){if(S.dock==="locks")return`<div class="scroll" id="lanescroll"><div class="lanebox"><div class="lane" id="lane" style="grid-template-columns:${cols()}"></div><svg class="lanesvg" id="lanesvg"></svg></div></div>`;
  if(S.dock==="arp")return arpPanel(t);if(S.dock==="trn")return trnPanel(t);if(S.dock==="trig")return trigPanel(t);return midiPanel(t)}
 /* the roll takes the stack width from CSS (.nlane width:0; min-width:100%), so the canvas bitmap size (dpr) never widens the grid */
@@ -276,7 +278,7 @@ document.addEventListener("pointerout",e=>{const c=e.target.closest?.("canvas.ro
 S.rollLen=1;
 (()=>{let v=null;try{v=JSON.parse(localStorage.getItem("mmeditor.roll")||"null")}catch(_){}if(v&&typeof v==="object"){if(v.len>=1&&v.len<=64)S.rollLen=Math.round(v.len)}})();
 function rollPrefs(){try{localStorage.setItem("mmeditor.roll",JSON.stringify({len:S.rollLen}))}catch(_){}}
-function rollKeysHtml(){return`<span class="rollkeys"><button class="akey" id="rolllen" title="The length a new note gets: click for the next, shift-click the one before (dragging a note's end sets it too)"><small>Note</small><b>${MmRoll.say(S.rollLen)}</b></button></span>`}
+function rollKeysHtml(){return`<span class="rollkeys"><button class="akey" id="rolllen" title="The length a new note gets: click for the next, shift-click the one before (dragging a note's end sets it too)" aria-label="New note length">${rowIcon("note")}<b>${MmRoll.say(S.rollLen)}</b></button></span>`}
 function syncRollKeys(){const l=$("#rolllen b")||$("#rolllen");if(l)l.textContent=MmRoll.say(S.rollLen);const c=$("#seq canvas.roll[data-big]");if(c){const tp=ROLL_TIP(+c.dataset.t);c.title=tp;c.setAttribute("aria-label",tp)}}
 function setRollLen(L,say){L=clamp(Math.round(L),1,64);if(L!==S.rollLen){S.rollLen=L;rollPrefs();syncRollKeys()}if(say)toast(`New notes: ${MmRoll.say(L)}.`)}
 /* the Len key: the next (shift: the one before) of 1/16 1/8 1/4 1/2 1 bar, from where it is */

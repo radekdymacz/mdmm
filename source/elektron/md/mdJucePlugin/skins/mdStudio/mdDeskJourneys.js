@@ -1298,6 +1298,16 @@ const MdJourneys = (() => {
 		],
 		async tidy(u) { await shelfTidy(u); u.click("#undo"); await sleep(800); }
 	};
+	/* 0008: the key of the page that plays stays a key (an old rule, .pl.play, once took its size and its face) */
+	const stagePlay = (step, playing) => onTelemetry({ type: "telemetry", step, pattern: currentPatternSlot(), playing, recording: false, valid: true, songRow: -1 });
+	const playMarks = {
+		name: "md-play-marks", proves: [],
+		steps: [
+			{ say: "the machine plays on Pattern (its telemetry, staged): the key of the page that plays keeps its size and its face", act: async u => { u.click('#tabs button[data-ws="seq"]'); await sleep(250); stagePlay(2, true); await until(() => $1(".pgseg .pl.plnow"), 6000); },
+				screen: () => { const k = $1(".pgseg .pl.plnow"), r = k?.getBoundingClientRect(); return ok(k && r.height === 28 && r.width >= 28 && getComputedStyle(k).backgroundColor !== "rgba(0, 0, 0, 0)", `key ${Math.round(r?.width)} x ${r?.height}`); } }
+		],
+		async tidy() { stagePlay(0, false); await sleep(200); }
+	};
 	const shelfQueue = {
 		name: "md-shelf-queue-while-playing", tier: "machine", proves: [],
 		steps: [
@@ -3912,7 +3922,7 @@ const MdJourneys = (() => {
 		shapeSound, typeValue, arrows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, shelfAsk, shelfQueue,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, shelfAsk, shelfQueue, playMarks,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,

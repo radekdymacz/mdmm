@@ -565,7 +565,7 @@ table.song tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--led)}
 .pl small{font:600 9px var(--mono);color:var(--print);letter-spacing:0}
 .pl.na{opacity:.3}
 .pl.cur .led{background:var(--led);box-shadow:0 0 6px 1px var(--led)}
-.pl.play:not(.cur) .led{animation:pgblink .25s steps(2) infinite}
+.pl.plnow:not(.cur) .led{animation:pgblink .25s steps(2) infinite}
 .pgkey{height:26px;padding:0 12px;font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;margin-right:6px}
 .pgkey:disabled{opacity:.4;cursor:default}
 
@@ -1024,7 +1024,6 @@ html,body{min-width:1280px}
 #kitname{display:inline-block;width:16.2ch;min-width:0!important;max-width:none!important;overflow:hidden;text-overflow:clip;white-space:nowrap}
 .lcdeng span{display:inline-block;min-width:11.2ch}
 /* v47: the old .play key style must not resize the page LEDs while playing */
-.pl.play{width:auto!important;height:auto!important;background:none!important;place-items:initial}
 /* v48: engine status in the LCD */
 .lcdeng .led.blink{animation:pgblink .5s steps(2) infinite}
 .lcdpanel.engwait .f:not(.trf),.lcdpanel.engwait .row2{opacity:.35;transition:opacity .3s}
@@ -2137,7 +2136,7 @@ let clock=null;
 function tick(){const prev=S.step;S.step=(S.step+1)%S.len;ctlTick();if(S.step===0&&S.queued!=null){applyPattern(S.queued);return}
  if(S.ws==="mix")S.tracks.forEach((t,i)=>{if(t.trigs[S.step]&&audible(i)){const l=document.querySelector(`.act[data-act="${i}"]`);if(l){l.classList.add("on");setTimeout(()=>l.classList.remove("on"),90)}}});
  if(S.step===0)for(const n in S.capture){if(S.capture[n]==="armed")S.capture[n]="rec";else if(S.capture[n]==="rec"){delete S.capture[n];const r=recTrack(+n);if(r>=0)S.tracks[r].mute=true;toast("RAM "+n+" captured and frozen.");if(S.ws==="sampler")render()}}const pp=Math.floor(S.step/16);
- $$(".pl").forEach(b=>b.classList.toggle("play",+b.dataset.plp===pp&&S.playing));
+ $$(".pl").forEach(b=>b.classList.toggle("plnow",+b.dataset.plp===pp&&S.playing));
  if(S.follow&&S.ws==="seq"&&!S.viewAll&&pp!==S.page&&!laneDraw){S.page=pp;render()}$("#tempoled").classList.toggle("on",S.step%4===0);setPos();queueMicrotask(movePH);$("#playled")?.classList.toggle("on",S.step%4===0);$$(`.st[data-s="${prev}"],.lb[data-s="${prev}"],.cp[data-cp="${prev}"]`).forEach(c=>c.classList.remove("ph"));$$(`.st[data-s="${S.step}"],.lb[data-s="${S.step}"],.cp[data-cp="${S.step}"]`).forEach(c=>c.classList.add("ph"))}
 /* Soft playhead: one glowing column that glides between steps */
 let phLast=-1;
@@ -2182,7 +2181,7 @@ Boot.host={chooseRom:()=>{Boot.rom({ok:true,text:"\u2713 Machinedrum OS 1.63 fou
 function startEngine(kind){engT.forEach(clearTimeout);engT=[];if(S.playing)togglePlay();
  if(kind==="hw"){setEng("hwwait");engT.push(setTimeout(()=>{setEng("hwready");toast("Hardware mode: edits go to your Machinedrum over MIDI")},900));return}
  setEng("loading");engT.push(setTimeout(()=>setEng("boot"),700));engT.push(setTimeout(()=>{setEng("ready");toast("Emulator ready: the real OS 1.63 is running")},1800))}
-function togglePlay(){if(!S.playing&&S.eng&&S.eng!=="ready"&&S.eng!=="hwready")return;S.playing=!S.playing;phLast=-1;clearInterval(clock);$("#playled")?.classList.remove("on");$$(".pl").forEach(b=>b.classList.remove("play"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));if(S.playing){S.step=-1;tick();restartClock()}setPos();movePH();renderTop()}
+function togglePlay(){if(!S.playing&&S.eng&&S.eng!=="ready"&&S.eng!=="hwready")return;S.playing=!S.playing;phLast=-1;clearInterval(clock);$("#playled")?.classList.remove("on");$$(".pl").forEach(b=>b.classList.remove("plnow"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));if(S.playing){S.step=-1;tick();restartClock()}setPos();movePH();renderTop()}
 
 function render(){closePicker();closeK();const sl=$("#seqscroll")?.scrollLeft||0;renderTop();const full=S.ws==="mix"||S.ws==="song"||S.ws==="control";$("#body").classList.toggle("full",full);$("#rail").hidden=full;if(!full)renderRail();renderSub();
  ({seq:renderSeq,sound:renderSound,mix:renderMix,song:renderSong,sampler:renderSampler,control:renderControl})[S.ws]();const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;$("#lanescroll").scrollLeft=sl}enhanceSelects(document.getElementById("main"));enhanceSelects(document.getElementById("subbar"));if(S.playing)restartClock()}

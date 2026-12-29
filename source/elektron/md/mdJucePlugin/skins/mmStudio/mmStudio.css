@@ -570,7 +570,7 @@ table.song tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--led)}
 .pl small{font:600 9px var(--mono);color:var(--print);letter-spacing:0}
 .pl.na{opacity:.3}
 .pl.cur .led{background:var(--led);box-shadow:0 0 6px 1px var(--led)}
-.pl.play:not(.cur) .led{animation:pgblink .25s steps(2) infinite}
+.pl.plnow:not(.cur) .led{animation:pgblink .25s steps(2) infinite}
 .pgkey{height:26px;padding:0 12px;font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;margin-right:6px}
 .pgkey:disabled{opacity:.4;cursor:default}
 
@@ -1387,7 +1387,6 @@ canvas.roll{width:100%;display:block;border-radius:4px;background:var(--lcd);box
 /* the RECV / SEND n flag has a fixed slot, so the LCD never changes width */
 
 /* the old .play key style must not resize the page LEDs while playing */
-.pl.play{width:auto!important;height:auto!important;background:none!important;place-items:initial}
 /* ===== v4: the MD Editor's Sequence layout, one roll for the selected track ===== */
 .ws-seq .rail .th,.ws-sound .rail .th{height:var(--row)!important;background:transparent}
 .rail .th.sel{background:var(--plate3)!important}
@@ -2275,7 +2274,7 @@ img,svg,canvas{-webkit-user-drag:none}
 .rail .th .nm b{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 
 /* The Pattern page's action bar (deskGenBar.js actBar) and the lock lane's tool row under its title: two rows of the same
-   28 px keys, both from the grid's left edge to its right edge */
+   keys (the row key, at the end of this file), both ending at the grid's right edge */
 :root{--actbar:36px}
 .actbar{display:flex;align-items:flex-start;gap:8px;height:var(--actbar);box-sizing:border-box;min-width:0;flex:none;white-space:nowrap;position:relative;z-index:6}
 .actgap{flex:1 1 0;min-width:0}
@@ -2286,8 +2285,6 @@ img,svg,canvas{-webkit-user-drag:none}
 .pagectl.pgseg{position:static!important;display:inline-flex;gap:2px!important;margin:0!important;padding:0!important;height:28px!important;background:none!important;flex:none}
 .pgseg .akey.pl{display:inline-flex;gap:5px;opacity:1}
 .adice{padding:0}
-.adice svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3}
-.adice svg circle{fill:currentColor;stroke:none}
 .actbar .steplegend{height:28px}
 .actbar .glegkey{width:28px;height:28px;border-radius:3px}
 .lcdpanel .lcdsec:empty{display:none!important}
@@ -2296,13 +2293,12 @@ img,svg,canvas{-webkit-user-drag:none}
 .actsec button:hover{background:var(--key2)}
 .actsec button.onsel{background:var(--cream);color:var(--creamtext);text-decoration:none}
 body.althold .actsec button[data-sec=clear]{background:var(--led);color:#fff}
-.lanetools{display:flex;align-items:center;gap:8px;height:28px;margin:0 0 8px;min-width:0;flex:none;white-space:nowrap}
+.lanetools{display:flex;align-items:center;justify-content:flex-end;gap:8px;height:28px;margin:0 0 0 auto;flex:none;white-space:nowrap}
 .lanetools .xlane{margin:0;display:flex;gap:8px;flex:none}
-.laneacts{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
-.laneacts .akey{height:26px}
+.laneacts{display:flex;align-items:center;gap:8px;flex:none}
 /* the kit's own value: an LCD window, dragged up or down like every value window */
 #lanekit{flex:none}
-#lanekit .kitvalue{all:unset;display:inline-flex;align-items:center;gap:8px;height:26px;box-sizing:border-box;min-width:64px;padding:0 8px;justify-content:space-between;background:var(--lcd);color:var(--ink);border-radius:3px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent);font:12px var(--pix);cursor:ns-resize;touch-action:none;text-transform:uppercase}
+#lanekit .kitvalue{all:unset;display:inline-flex;align-items:center;gap:8px;height:28px;box-sizing:border-box;min-width:64px;padding:0 8px;justify-content:space-between;background:var(--lcd);color:var(--ink);border-radius:3px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent);font:12px var(--pix);cursor:ns-resize;touch-action:none;text-transform:uppercase}
 #lanekit .kitvalue small{font:8px var(--pix);letter-spacing:.06em}
 #lanekit .kitvalue b{font-weight:400}
 #lanekit .kitvalue:hover{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 55%,transparent)}
@@ -2310,8 +2306,6 @@ body.althold .actsec button[data-sec=clear]{background:var(--led);color:#fff}
 /* the track list's dice: the selected track's is in the action bar; a row shows its own under the pointer, on focus, and while the track is kept */
 .rail .th .ms.g:not(.kept):not(:focus-visible){opacity:0}
 .rail .th:hover .ms.g{opacity:1!important}
-.lanetools .xlseg button{height:26px}
-.lanetools .xlseg:is(.shapes) button,.lanetools .xlseg button.ico{width:26px}
 /* Kit: the same one row of 28 px keys: the machine, MUTATE in one line (its groups' titles are in their tooltips), the
    pattern's docks (Monomachine), the clipboard. The keys start at the first group's left edge and end at the last one's right */
 .sndhead{gap:8px!important;height:28px;margin-bottom:8px;white-space:nowrap}
@@ -2328,13 +2322,33 @@ body.althold .actsec button[data-sec=clear]{background:var(--led);color:#fff}
 .sndhead .gkeys{gap:2px;align-items:center}
 .sndhead .kc{display:flex;align-items:center;gap:7px;height:28px;padding:0 9px;border-radius:3px;background:var(--key)!important;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)!important;color:var(--keytext)}
 .sndhead .kc:hover{background:var(--key2)!important}
-.sndhead .kc small{font-size:11px;letter-spacing:.08em;color:inherit}
-.sndhead .kc small em{display:none}
-.sndhead .kc kbd{width:auto;min-width:0;height:auto;padding:0;background:none!important;box-shadow:none!important;color:inherit;opacity:.6;font-size:11px}
 .sndhead .kc:focus-visible{outline:2px solid var(--led);outline-offset:1px}
-.sndhead .kc:focus-visible kbd{outline:none}
 .actsec button[data-secwhat],.actsec .secmore{min-width:24px;justify-content:center}
 .pgwrap{justify-self:end;display:inline-flex;gap:8px;flex:none;align-items:center;white-space:nowrap}
+/* The row key: every key of the Pattern page's two rows and of the Kit page's row has one height, one type size, one
+   padding and one look; pressed is cream. 2 px between the keys of a group, 8 px between groups */
+:is(.actbar,.lanetools,.sndhead) :is(.akey,.glegkey,.ttk,.ttall button,.xlseg button,.actsec button,.kc,.gscope .seg button){height:28px!important;min-width:28px;padding:0 8px!important;display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;border:0;border-radius:3px;font:600 11px var(--sans)!important;letter-spacing:.06em!important;text-transform:uppercase;background:var(--key);color:var(--keytext);box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
+:is(.actbar,.lanetools,.sndhead) :is(.akey,.glegkey,.ttk,.ttall button,.xlseg button,.actsec button,.kc,.gscope .seg button):hover:not(:disabled){background:var(--key2)}
+:is(.actbar,.lanetools,.sndhead) :is(.akey,.glegkey,.ttk,.ttall button,.xlseg button,.gscope .seg button):is([aria-pressed=true],[aria-checked=true]),:is(.actbar,.sndhead) .actsec button.onsel{background:var(--cream)!important;color:var(--creamtext)}
+:is(.actbar,.lanetools,.sndhead,.pgwrap) :is(.adice,.glegkey,.aicon,#pgfollow,.shapes button,.ico,.actsec button,.kc){width:30px;padding:0!important}
+:is(.lanetools .xlseg svg,.rowicon){width:16px!important;height:16px!important;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.sndhead .gscope .gbc .seg{gap:2px;margin:0}
+/* a value window in a row: the same height, the label small, the value in the LCD's type */
+:is(.lanetools .kitvalue,.sndhead .gv){min-width:64px!important;padding:0 8px!important;font:12px var(--pix)!important}
+:is(.lanetools .kitvalue,.sndhead .gv) small{font:8px var(--pix)!important;letter-spacing:.06em}
+/* Kit: the machine stays at the left, every key goes to the right; what a trial did is said between them */
+.sndhead>.mutband{gap:8px;justify-content:flex-end}
+.sndhead .gsum{order:-1;text-align:right}
+.sndhead .gkeys{margin-left:0}
+/* the lock area's one row: the tabs (Machinedrum: the lane's title) at the left, the lane's tools at the right */
+.lanewrap>.lanetop{height:28px!important;margin-bottom:8px!important;gap:10px!important}
+.lanetop .docktabs .lkey{height:28px;box-sizing:border-box;padding:0 7px;display:inline-flex;align-items:center;gap:5px;font:600 11px var(--sans);letter-spacing:.04em}
+.lanetop .docktabs{gap:2px}
+.snddock .akey{gap:5px!important}
+@media (max-width:1439px){:is(.actbar,.lanetools,.sndhead,.pgwrap) :is(.adice,.glegkey,.aicon,#pgfollow,.shapes button,.ico,.actsec button,.kc){width:28px}
+ .lanetop .docktabs~:is(.cap,.lockbudget:not(.warn):not(.full)){display:none}
+ .lanetools{gap:7px}.lanetools .xlane,.laneacts{gap:7px!important}}
+.sndhead .kc:disabled{opacity:.4}
 /* The GEN dialog, the lane toolbox and the track list's dice key, both editors (mdDeskGenUi.js / mmMockup's 76-gen.js build the dialog;
    mdDeskLaneTools.js / 79-lane.js the toolbox). Each page's stylesheet takes this file in at its marker. The MM page's dialog holds its
    Notes group in a second row of the values area, so the area's height is a variable (--gdvals). */
@@ -2396,17 +2410,15 @@ body.althold .actsec button[data-sec=clear]{background:var(--led);color:#fff}
 #seq.midi canvas.roll[data-big]{height:clamp(160px,calc(var(--pvh,100vh) - 480px),720px)!important}
 /* the length a new note gets (I-010), at the action bar's left end */
 .rollkeys{display:flex;align-items:center;gap:6px;flex:none;height:28px}
-#rolllen{min-width:92px;justify-content:space-between;text-transform:none;letter-spacing:.04em}
-#rolllen small{font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+#rolllen{min-width:66px;justify-content:space-between}
 #rolllen b{font-weight:600}
 .gnotes .gv b{min-width:3ch}
 #main>.mutband{margin:0 0 12px;flex:none}
-.ws-sound #main>.mutband .gbc .seg{gap:9px}
 /* the MM's bar holds NOTES too: under 1380 px the title loses its target (the rail shows the track) and the windows narrow */
 /* the rail's keys in a Sequence row: M, S and the dice (GEN, 76-gen.js openGen), three 24 px keys */
 .ws-seq .rail .threw{grid-template-columns:20px minmax(0,1fr) 22px 22px 22px;gap:4px}
 .ws-seq .rail .th .ms{width:22px}
-/* the lane toolbox has a row of its own under the tabs (70-seq.js renderSeq; .lanetools, shared/deskGenBar.css), only while the Locks tab is open */
+/* the lane toolbox shares the tabs' row (70-seq.js renderSeq; .lanetools, shared/deskGenBar.css), only while the Locks tab is open */
 .lanetop #lockbudget{flex:none}
 /* the lock lane's bars: hover is a thin outline, never a fill; the bar keeps its look */
 .ws-seq .lb:not(.none):hover,.ws-seq #lane:active .lb:not(.none):hover{background:var(--lcd)!important;filter:none!important;outline:1px solid var(--ink);outline-offset:-2px}

@@ -380,7 +380,6 @@ canvas.roll{width:100%;display:block;border-radius:4px;background:var(--lcd);box
 /* the RECV / SEND n flag has a fixed slot, so the LCD never changes width */
 
 /* the old .play key style must not resize the page LEDs while playing */
-.pl.play{width:auto!important;height:auto!important;background:none!important;place-items:initial}
 /* ===== v4: the MD Editor's Sequence layout, one roll for the selected track ===== */
 .ws-seq .rail .th,.ws-sound .rail .th{height:var(--row)!important;background:transparent}
 .rail .th.sel{background:var(--plate3)!important}

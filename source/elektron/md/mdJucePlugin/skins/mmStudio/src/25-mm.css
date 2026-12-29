@@ -56,17 +56,15 @@ img,svg,canvas{-webkit-user-drag:none}
 #seq.midi canvas.roll[data-big]{height:clamp(160px,calc(var(--pvh,100vh) - 480px),720px)!important}
 /* the length a new note gets (I-010), at the action bar's left end */
 .rollkeys{display:flex;align-items:center;gap:6px;flex:none;height:28px}
-#rolllen{min-width:92px;justify-content:space-between;text-transform:none;letter-spacing:.04em}
-#rolllen small{font:600 10px var(--sans);letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+#rolllen{min-width:66px;justify-content:space-between}
 #rolllen b{font-weight:600}
 .gnotes .gv b{min-width:3ch}
 #main>.mutband{margin:0 0 12px;flex:none}
-.ws-sound #main>.mutband .gbc .seg{gap:9px}
 /* the MM's bar holds NOTES too: under 1380 px the title loses its target (the rail shows the track) and the windows narrow */
 /* the rail's keys in a Sequence row: M, S and the dice (GEN, 76-gen.js openGen), three 24 px keys */
 .ws-seq .rail .threw{grid-template-columns:20px minmax(0,1fr) 22px 22px 22px;gap:4px}
 .ws-seq .rail .th .ms{width:22px}
-/* the lane toolbox has a row of its own under the tabs (70-seq.js renderSeq; .lanetools, shared/deskGenBar.css), only while the Locks tab is open */
+/* the lane toolbox shares the tabs' row (70-seq.js renderSeq; .lanetools, shared/deskGenBar.css), only while the Locks tab is open */
 .lanetop #lockbudget{flex:none}
 /* the lock lane's bars: hover is a thin outline, never a fill; the bar keeps its look */
 .ws-seq .lb:not(.none):hover,.ws-seq #lane:active .lb:not(.none):hover{background:var(--lcd)!important;filter:none!important;outline:1px solid var(--ink);outline-offset:-2px}

@@ -343,8 +343,10 @@ const gv = (k, label, v, tip) => `<span class="gv" data-gv="${k}" role="spinbutt
 const kc = (attr, act, cap, label, tip, off = false, cls = "", on = null) => `<button class="kc ${cls}${on ? " on" : ""}" ${attr}="${act}" ${off ? "disabled" : ""}${on != null ? ` aria-pressed="${on}"` : ""} title="${tip}" aria-label="${label}"><small>${label}</small><kbd>${cap}</kbd></button>`;
 /* the bars' one randomise key: R, with its "all" chord over it */
 const randKey = tip => `<button class="kc cream krand" data-rand="1" title="${tip}" aria-label="Randomise"><small>Random <em>⌥R all</em></small><kbd>R</kbd></button>`;
+/* the same key in the MUTATE bar (Kit): the dice */
+const mutRandKey = tip => `<button class="kc krand" data-rand="1" title="${tip}" aria-label="Randomise">${rowIcon("dice")}</button>`;
 /* the MUTATE bar's Clear key, beside R and the same key: the track back to the kit's saved sound (the page's revertTrack) */
-const clearKey = (can, tip, label) => `<button class="kc cream kclear" id="revert" ${can ? "" : "disabled"} title="${tip}" aria-label="${label}"><small>Clear</small><kbd>↺</kbd></button>`;
+const clearKey = (can, tip, label) => `<button class="kc kclear" id="revert" ${can ? "" : "disabled"} title="${tip}" aria-label="${label}">${rowIcon("revert")}</button>`;
 /* the bar's title and what it acts on (Alt: all, in the LED's colour) */
 /* the part of the summary line that goes first when the bar is narrow (B-114: under 1500 px the line has room for "8 on"
    and what a run changed, not for the cycle or the range; the whole line is in the tooltip) */
@@ -378,16 +380,47 @@ document.addEventListener("wheel", e => { const v = e.target.closest?.(".gv[data
 const gvDragStep = k => k === "dens" || k === "amt" || k === "racc" ? 2 : 1;
 
 /* ===== The Pattern page's action bar (Radek, 2026-12-29: "buttons actions are in one place"): one row over the grid,
-   as wide as the grid. Left: what a click writes (the trig types, the new note's length). Right: the steps shown (All, 1 to 4),
-   Follow, the clipboard's keys, the generator of the selected track, the ? key. */
+   one group that ends at the grid's right edge: what a click writes (the trig types, the new note's length), the steps shown
+   (All, 1 to 4), Follow, the clipboard's keys, the generator of the selected track, the ? key. */
+/* The rows' icons (Radek, 2026-12-29: "text heavy, use nice icons"): one set, on the lock shapes' 16 x 16 grid with their
+   line (.rowicon, deskGenBar.css). Every key that has one keeps its words as its tooltip and its accessible name. Words stay
+   where the machines have them: trig types, pages, parameters. */
+const iconDot = (x, y) => `<circle cx="${x}" cy="${y}" r="1.1" fill="currentColor" stroke="none"/>`;
+const ROW_ICONS = {
+	copy: `<rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 2.5h-7a1 1 0 0 0-1 1v7"/>`,
+	paste: `<path d="M5.5 3.5H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1.5"/><rect x="5.5" y="2" width="5" height="3" rx=".8"/><path d="M8 7.5v3.5M6.3 9.5 8 11.2l1.7-1.7"/>`,
+	clear: `<path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.7 9h6.6l.7-9M6.7 7.5v3.5M9.3 7.5v3.5"/>`,
+	more: `<path d="m4 6.2 4 4 4-4"/>`,
+	follow: `<path d="M2 2.5h5L4.5 5.2zM4.5 5.2v8.3M7.5 9h6M11 6.5 13.5 9 11 11.5"/>`,
+	dice: `<rect x="2.5" y="2.5" width="11" height="11" rx="2"/>${iconDot(5.6, 5.6)}${iconDot(10.4, 5.6)}${iconDot(8, 8)}${iconDot(5.6, 10.4)}${iconDot(10.4, 10.4)}`,
+	note: `<circle cx="5.2" cy="11.8" r="2"/><path d="M7.2 11.8V2.8l4.8 1.6v3"/>`,
+	lock: `<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>`,
+	human: `<path d="M2.5 8h11" stroke-dasharray="1.5 2.5"/>${iconDot(3.5, 5.5)}${iconDot(8, 10.8)}${iconDot(12.5, 4.3)}`,
+	closer: `<path d="M2.5 8h11M8 1.5v4M6.3 4 8 5.7 9.7 4M8 14.5v-4M6.3 12 8 10.3 9.7 12"/>`,
+	further: `<path d="M2.5 8h11M8 5.7v-4M6.3 3.2 8 1.5l1.7 1.7M8 10.3v4M6.3 12.8 8 14.5l1.7-1.7"/>`,
+	invert: `<path d="M4.5 13V3M2.5 5l2-2 2 2M11.5 3v10M9.5 11l2 2 2-2"/>`,
+	arp: `<path d="M2.5 13H5v-3h3V7h3V4h2.5"/>`,
+	transpose: `<path d="M3 5.5h6M3 10.5h6M12.5 2.5v11M10.8 4.2l1.7-1.7 1.7 1.7M10.8 11.8l1.7 1.7 1.7-1.7"/>`,
+	trigset: `<path d="M2 13.5 4.5 3 7 9h4l3 4.5"/>`,
+	midi: `<circle cx="8" cy="8" r="5.5"/>${iconDot(5.2, 8.6)}${iconDot(10.8, 8.6)}${iconDot(8, 5.4)}`,
+	revert: `<path d="M3 8a5 5 0 1 0 1.8-3.8M4.5 1.8v2.7h2.7"/>`
+};
+const rowIcon = name => `<svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true">${ROW_ICONS[name]}</svg>`;
 /* the steps shown: All, and one key for each page the pattern has; [ and ] step through the pages */
-const pageSeg = (n, cur, all, follow) => `<span class="pgwrap"><span class="pagectl pgseg" role="group" aria-label="Steps shown"><button class="akey" id="pgall" aria-pressed="${all}" title="Show all steps">All</button>${Array.from({ length: n }, (_, k) => `<button class="akey pl${!all && k === cur ? " cur" : ""}" data-plp="${k}" aria-pressed="${!all && k === cur}" aria-label="Page ${k + 1}: steps ${k * 16 + 1} to ${k * 16 + 16}" title="Steps ${k * 16 + 1} to ${k * 16 + 16}. Keys [ and ]: the page before, the next page"><i class="led"></i>${k + 1}</button>`).join("")}</span><button class="akey" id="pgfollow" aria-pressed="${follow}" title="The page follows the play position"><i class="led"></i>Follow</button></span>`;
+const pageSeg = (n, cur, all, follow) => `<span class="pgwrap"><span class="pagectl pgseg" role="group" aria-label="Steps shown"><button class="akey" id="pgall" aria-pressed="${all}" title="Show all steps">All</button>${Array.from({ length: n }, (_, k) => `<button class="akey pl${!all && k === cur ? " cur" : ""}" data-plp="${k}" aria-pressed="${!all && k === cur}" aria-label="Page ${k + 1}: steps ${k * 16 + 1} to ${k * 16 + 16}" title="Steps ${k * 16 + 1} to ${k * 16 + 16}. Keys [ and ]: the page before, the next page"><i class="led"></i>${k + 1}</button>`).join("")}</span><button class="akey" id="pgfollow" aria-pressed="${follow}" aria-label="Follow" title="Follow: the page follows the play position">${rowIcon("follow")}</button></span>`;
 /* COPY CLR PASTE and their menu: one set of keys, on the LCD's second line; the pages with an action
    bar of their own (Pattern, Kit) show it there instead (SecKeys.place, from the page's top render), so each key is there once */
 const SecKeys = {
 	inPage: ws => ws === "seq" || ws === "sound",
 	keys: null,
-	html() { return `<span class="lcdsec actsec" role="group" aria-label="Clipboard">${this.keys || ""}</span>`; },
+	html() { return `<span class="lcdsec actsec" role="group" aria-label="Clipboard">${this.icons()}</span>`; },
+	/* the LCD's keys with icons in place of their words */
+	icons() {
+		return (this.keys || "").replace(/(<button[^>]*data-sec="(copy|clear|paste)"[^>]*)>[^<]*</g, (_, b, k) => `${b} aria-label="${k[0].toUpperCase() + k.slice(1)}">${rowIcon(k)}<`)
+			.replace(/(<button[^>]*data-secwhat[^>]*>)[^<]*</, (_, b) => `${b}${rowIcon("more")}<`);
+	},
+	/* Clear's face: with Alt it is the whole pattern (the page's altLabels) */
+	clearFace(b, all) { if (b.closest(".actsec")) b.setAttribute("aria-label", all ? "Clear all" : "Clear"); else b.textContent = all ? "All" : "Clr"; },
 	place(ws) {
 		const inPage = this.inPage(ws);
 		const lcd = document.querySelector(".lcdpanel .lcdsec"); if (!lcd) return;
@@ -397,8 +430,8 @@ const SecKeys = {
 };
 /* the keys of the page that work on the selected steps: a press on them keeps the selection */
 const SEL_KEYS = ".actsec,#lockLane";
-const diceSvg = `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><circle cx="5.6" cy="5.6" r=".9"/><circle cx="10.4" cy="5.6" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="5.6" cy="10.4" r=".9"/><circle cx="10.4" cy="10.4" r=".9"/></svg>`;
-const actBar = (left, pages, t, name, legend) => `<div class="actbar">${left}<i class="actgap"></i>${pages}${SecKeys.html()}<button class="akey adice" data-genopen="${t}" aria-label="GEN, ${name}" title="GEN: generate ${name}">${diceSvg}</button>${legend}</div>`;
+const diceSvg = rowIcon("dice");
+const actBar = (left, pages, t, name, legend) => `<div class="actbar"><i class="actgap"></i>${left}${pages}${SecKeys.html()}<button class="akey adice" data-genopen="${t}" aria-label="GEN, ${name}" title="GEN: generate ${name}">${diceSvg}</button>${legend}</div>`;
 
 /* the step-gesture popup (the ? key): it opens under the key and is kept fully inside the window, right of the track list (it is measured while hidden, then shifted) */
 function legendFit(box) {
@@ -3816,25 +3849,27 @@ function renderSeq(){const t=S.sel,tr=trk(t),midi=isMidiT(t);dockOf(t);
  let h=`${actBar(rollKeysHtml(),pageKeys(),t,tLabel(t),stepLegend())}<div class="scroll" id="seqscroll"><div class="mstack ${S.viewAll?"all":""} ${midi?"midi":""}" id="seq"><div class="mrowg ruler" style="grid-template-columns:${cols()}"><div class="rul"></div>${steps().map(s=>`<div class="rul ${gapC(s)} ${rulSel(s)}" data-s="${s}">${s%4===0?s+1:""}</div>`).join("")}</div>
   <div class="nlane big"><canvas class="roll" data-ed="lane" data-t="${t}" data-big="1" title="${ROLL_TIP(t)}" aria-label="${ROLL_TIP(t)}"></canvas></div>
   ${midi?`<div class="tlanes" id="tlanes"><div class="tlane env" style="grid-template-columns:${cols()}" title="Velocity per note (VEL, lockable)"><span class="tlab">VEL</span>${steps().map(s=>{const st=tr.steps[s];const v=st&&!st.off?velOf(t,s):null;return`<span class="tc envc ${gapC(s)} ${v==null?"na":""} ${cellSel(s)}" data-s="${s}">${v!=null?`<i class="velbar" style="--v:${v/127*100}%" title="VEL ${v}"></i>`:""}</span>`}).join("")}</div></div>`:""}</div></div>
- <div class="lanewrap"><div class="lanetop">${dockTabs(t)}${S.dock==="locks"?`<span class="cap">${tLabel(t)} · <b>${pidLabel(t,S.lane)}</b></span><span class="lockbudget" id="lockbudget"></span>`:(()=>{const[h,hl]=dockHelp(t,S.dock);return`<span class="lockbudget dkread" id="dkread">${dockRead(t,S.dock)}</span><span class="lanehelp dkhelp" title="${dkAttr(hl)}">${h}</span>`})()}</div>
-  ${S.dock==="locks"?`<div class="lanetools">${laneToolsHtml()}<span class="laneacts"><span id="lanekit"></span><button id="lockLane" class="akey" aria-label="Lock the current value on the selected steps" title="Lock ${pidLabel(t,S.lane)} at its current value on the selected steps (the machine: hold the trig, click the knob)">Lock</button><button id="clearLane" class="akey" aria-label="Clear these locks" title="Clear ${pidLabel(t,S.lane)} locks">Clear</button></span></div>${dockBody(t)}`:`<div class="dockbody dk-${S.dock}" id="dock">${dockBody(t)}</div>`}</div>`;
+ <div class="lanewrap"><div class="lanetop">${dockTabs(t)}${S.dock==="locks"?`<span class="cap" title="The locks of ${tLabel(t)}"><b>${pidLabel(t,S.lane)}</b></span><span class="lockbudget" id="lockbudget"></span><div class="lanetools">${laneToolsHtml()}<span class="laneacts"><span id="lanekit"></span><button id="lockLane" class="akey aicon" aria-label="Lock the current value on the selected steps" title="Lock ${pidLabel(t,S.lane)} at its current value on the selected steps (the machine: hold the trig, click the knob)">${rowIcon("lock")}</button><button id="clearLane" class="akey aicon" aria-label="Clear these locks" title="Clear ${pidLabel(t,S.lane)} locks">${rowIcon("clear")}</button></span></div>`:(()=>{const[h,hl]=dockHelp(t,S.dock);return`<span class="lockbudget dkread" id="dkread">${dockRead(t,S.dock)}</span><span class="lanehelp dkhelp" title="${dkAttr(hl)}">${h}</span>`})()}</div>
+  ${S.dock==="locks"?dockBody(t):`<div class="dockbody dk-${S.dock}" id="dock">${dockBody(t)}</div>`}</div>`;
  $("#main").innerHTML=h;secLabels();altLabels();document.body.classList.toggle("dockother",S.dock!=="locks");genDraw();fitLane();renderLane();syncScroll();syncControls();alignLock();syncLockBudget();markRecLock();stepDraw()}
 /* as in the MD Editor: the rail's LOCK PARAMETER block starts on the line above the lock lane (the panel's top border) and ends
    at the lane's bottom; its title sits on the tabs' line, and its keys share the height from the tool row's top down */
 function alignLock(){const rp=$("#rail .railparams"),lt=$(".lanetop"),sf=$("#main>.lanewrap"),ls=$("#lanescroll")||$("#main>.lanewrap>.dockbody"),tb=rp?.querySelector(".pagetabs"),hd=rp?.querySelector(".rphead");if(!rp||!lt||!sf||!ls||!tb||!hd||S.ws!=="seq")return;
  rp.style.marginTop="0px";rp.style.height="auto";hd.style.marginTop="0px";
- const box=e=>e.getBoundingClientRect(),top=box(sf).top,bot=box(ls).bottom,l=box(lt),keys=box($(".lanetools")||ls).top,gapR=parseFloat(getComputedStyle(rp).rowGap)||0;
+ const box=e=>e.getBoundingClientRect(),top=box(sf).top,bot=box(ls).bottom,l=box(lt),keys=box($("#lane")||ls).top,gapR=parseFloat(getComputedStyle(rp).rowGap)||0;
  rp.style.marginTop=Math.max(0,top-box(rp).top)+"px";rp.style.height=Math.max(0,bot-top)+"px";
  hd.style.height=l.height+"px";hd.style.marginTop=(l.top-box(hd).top)+"px";
- tb.style.marginTop=Math.max(0,keys-l.bottom-gapR)+"px";
+ tb.style.setProperty("margin-top",Math.max(0,keys-l.bottom-gapR)+"px","important");
  /* every tab: the panel's keys cover the LOCK PARAMETER keys area exactly */
  const dk=rp.querySelector(".dockkeys");if(dk){dk.style.top=(keys-box(rp).top-rp.clientTop)+"px";dk.style.bottom="0px"}}
 /* the panel under the steps: the lock lane, or the track's arpeggiator, transpose and trig setup (MIDI tracks: the MIDI page) */
 const DOCKN={locks:"Lock parameter",arp:"Arpeggiator",trn:"Transpose",trig:"Trig setup",midi:"MIDI page"};
 /* the fourth tab is the kit's: TRIG SETUP on a synth track, the MIDI PAGE on a MIDI track (it stays the fourth when the track changes) */
 function dockOf(t){const midi=isMidiT(t);if(S.dock==="midipage")S.dock="midi";if(!DOCKN[S.dock])S.dock="locks";if(S.dock==="midi"&&!midi)S.dock="trig";if(S.dock==="trig"&&midi)S.dock="midi";return S.dock}
-function dockTabs(t){const midi=isMidiT(t),tabs=[["locks","Locks"],["arp","Arp"],["trn","Transpose"],midi?["midi","MIDI page"]:["trig","Trig setup"]];
- return`<span class="docktabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" class="lkey" data-dock="${k}" aria-selected="${S.dock===k}"${S.dock===k&&k!=="locks"?` title="${dkAttr(dockHelp(t,k)[0])}"`:""}><i class="led"></i>${n}</button>`).join("")}</span>`}
+/* a tab: its icon and a short word; the whole name is its tooltip */
+const DOCK_ICON={locks:"lock",arp:"arp",trn:"transpose",trig:"trigset",midi:"midi"};
+function dockTabs(t){const midi=isMidiT(t),tabs=[["locks","Locks"],["arp","Arp"],["trn","Trans"],midi?["midi","MIDI"]:["trig","Trig"]];
+ return`<span class="docktabs" role="tablist">${tabs.map(([k,n])=>`<button role="tab" class="lkey" data-dock="${k}" aria-selected="${S.dock===k}" title="${DOCKN[k]}${S.dock===k&&k!=="locks"?`: ${dkAttr(dockHelp(t,k)[0])}`:""}">${rowIcon(DOCK_ICON[k])}${n}</button>`).join("")}</span>`}
 function dockBody(t){if(S.dock==="locks")return`<div class="scroll" id="lanescroll"><div class="lanebox"><div class="lane" id="lane" style="grid-template-columns:${cols()}"></div><svg class="lanesvg" id="lanesvg"></svg></div></div>`;
  if(S.dock==="arp")return arpPanel(t);if(S.dock==="trn")return trnPanel(t);if(S.dock==="trig")return trigPanel(t);return midiPanel(t)}
 /* the roll takes the stack width from CSS (.nlane width:0; min-width:100%), so the canvas bitmap size (dpr) never widens the grid */
@@ -4045,7 +4080,7 @@ document.addEventListener("pointerout",e=>{const c=e.target.closest?.("canvas.ro
 S.rollLen=1;
 (()=>{let v=null;try{v=JSON.parse(localStorage.getItem("mmeditor.roll")||"null")}catch(_){}if(v&&typeof v==="object"){if(v.len>=1&&v.len<=64)S.rollLen=Math.round(v.len)}})();
 function rollPrefs(){try{localStorage.setItem("mmeditor.roll",JSON.stringify({len:S.rollLen}))}catch(_){}}
-function rollKeysHtml(){return`<span class="rollkeys"><button class="akey" id="rolllen" title="The length a new note gets: click for the next, shift-click the one before (dragging a note's end sets it too)"><small>Note</small><b>${MmRoll.say(S.rollLen)}</b></button></span>`}
+function rollKeysHtml(){return`<span class="rollkeys"><button class="akey" id="rolllen" title="The length a new note gets: click for the next, shift-click the one before (dragging a note's end sets it too)" aria-label="New note length">${rowIcon("note")}<b>${MmRoll.say(S.rollLen)}</b></button></span>`}
 function syncRollKeys(){const l=$("#rolllen b")||$("#rolllen");if(l)l.textContent=MmRoll.say(S.rollLen);const c=$("#seq canvas.roll[data-big]");if(c){const tp=ROLL_TIP(+c.dataset.t);c.title=tp;c.setAttribute("aria-label",tp)}}
 function setRollLen(L,say){L=clamp(Math.round(L),1,64);if(L!==S.rollLen){S.rollLen=L;rollPrefs();syncRollKeys()}if(say)toast(`New notes: ${MmRoll.say(L)}.`)}
 /* the Len key: the next (shift: the one before) of 1/16 1/8 1/4 1/2 1 bar, from where it is */
@@ -4193,7 +4228,7 @@ function rollOffLamp(g,x,cw){const sz=Math.max(4,Math.min(7,cw-4));g.save();g.fi
 /* ---- Alt, a global modifier: Alt + CLR (or Alt + Delete in Sequence) clears the whole pattern, Alt + the lock
    lane's clear key every lock of the selected track. While Alt is held the keys it changes say so. ---- */
 S.alt=false;
-function altLabels(){const c=$('[data-sec="clear"]');if(c){c.textContent=S.alt?"All":"Clr";if(S.alt)c.title=`Clear the whole pattern ${patName(S.pat)}: every track's notes, slides and locks (one undo step)`}secLabels();
+function altLabels(){const c=$('[data-sec="clear"]');if(c){SecKeys.clearFace(c,S.alt);if(S.alt)c.title=`Clear the whole pattern ${patName(S.pat)}: every track's notes, slides and locks (one undo step)`}secLabels();
  const cl=$("#clearLane");if(cl){const t=S.alt?`Clear every lock of ${tLabel(S.sel)}`:`Clear ${pidLabel(S.sel,S.lane)} locks. Alt: every lock of ${tLabel(S.sel)}`;cl.title=t;cl.setAttribute("aria-label",t)}}
 /* Alt seen up (any key or pointer event without it) also ends a rotate run: its keyup may never reach the page */
 function showAlt(on){if(S.alt===on)return;S.alt=on;if(!on)rotEnd();document.body.classList.toggle("althold",on);altLabels();if(S.gen&&S.ws==="seq")genDraw();if(S.gen&&S.ws==="sound")renderMutStrip()}
@@ -4588,7 +4623,7 @@ function mutStripHtml(){const t=S.sel,all=S.alt,tr=S.mut.trial&&S.mut.trial.key=
   ${gbg("Move",gv("amt","Amount",S.mut.amount+"%","How far each knob moves toward its random target"))}
   ${gbg("Scope",`<span class="seg">${chips}</span>${(n=>`<span class="ghint">${n?`+ ${n} group${n===1?"":"s"}`:"+ a group's title"}</span>`)([...S.mut.scope].filter(x=>x.includes(":")).length)}`,"gscope","The DATA pages Mutate moves; click a group's title below to add that group")}
   <div class="gsum" title="${S.mut.note}">${S.mut.note||(midi?"A MIDI track has no sound to move: Alt+R moves every synth track.":"")}</div>
-  <div class="gkeys">${randKey(`${all?"Randomise every synth track":`Randomise ${tLabel(t)}`}: a fresh random sound, from the sound before the trial${tr?"":" (this sound)"}. One trial is one undo step (R; Alt+R or Alt-click: every synth track)`)}${revertKey(t)}</div>`}
+  <div class="gkeys">${mutRandKey(`${all?"Randomise every synth track":`Randomise ${tLabel(t)}`}: a fresh random sound, from the sound before the trial${tr?"":" (this sound)"}. One trial is one undo step (R; Alt+R or Alt-click: every synth track)`)}${revertKey(t)}</div>`}
 function mutBarHtml(){return`<div class="genband mutband" id="mutband" title="The groups follow the sound's path: synthesis and amp, filter and effects, then the three LFOs. Drag a dot or a box; hold Alt to move the same knob on every synth track (Control All).">${mutStripHtml()}</div>`}
 function renderMutStrip(){const host=$("#mutband");if(host)host.innerHTML=mutStripHtml();$$("[data-mutsg]").forEach(b=>b.setAttribute("aria-pressed",S.mut.scope.has(b.dataset.mutsg)))}
 
@@ -4654,7 +4689,7 @@ function laneToolsHtml(){
   <span class="xlseg shapes">${LANE_SHAPES.map(([id,name,,svg])=>`<button data-xs="${id}" aria-label="${name}" title="${laneTitleOf(id==="flat"?laneFlatTip():name)}"><svg viewBox="0 0 16 16" aria-hidden="true">${svg||laneFlatSvg(LT.flat)}</svg></button>`).join("")}</span>
   ${seg("cycles",[[1,"×1","One cycle over the steps shown"],[2,"×2","Two cycles"],[4,"×4","Four cycles"]])}
   ${seg("every",[["all","All","Every step with a note"],["2","/2","Every 2nd step with a note"],["3","/3","Every 3rd"],["4","/4","Every 4th"],["off","Off","The offbeats"]])}
-  <span class="xlseg tools"><button data-xt="human" title="Human: a little random on each lock">Human</button>${ico("shrink","Scale down: the locks closer to the middle","M8 3V13M4 9L8 13L12 9")}${ico("stretch","Scale up: the locks further from the middle","M8 13V3M4 7L8 3L12 7")}<button data-xt="invert" title="Inv: the locks upside down">Inv</button></span>
+  <span class="xlseg tools"><button class="ico" data-xt="human" aria-label="Human: a little random on each lock" title="Human: a little random on each lock">${rowIcon("human")}</button><button class="ico" data-xt="shrink" aria-label="Scale down: the locks closer to the middle" title="Scale down: the locks closer to the middle">${rowIcon("closer")}</button><button class="ico" data-xt="stretch" aria-label="Scale up: the locks further from the middle" title="Scale up: the locks further from the middle">${rowIcon("further")}</button><button class="ico" data-xt="invert" aria-label="Invert: the locks upside down" title="Invert: the locks upside down">${rowIcon("invert")}</button></span>
 </span>`}
 /* the preview: a faint bar per step over the lane */
 const laneClearPreview=()=>$$("#lane .xghost").forEach(x=>x.remove());
@@ -5427,7 +5462,7 @@ function lfoGroup(t,k){const l="LF"+k,v=trk(t).v[l],dn=LPAGES[v[0]]?destNames(t,
    <div class="ctl" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[4,5,6,7].map(i=>pc(l,i,{t,label:FIXED[l][i]})).join("")}</div></div>`}}
 function machButton(m){return`<button class="machbtn" id="machbtn" aria-haspopup="dialog" aria-expanded="false" aria-label="Change machine"><span class="lcdtxt">${m}</span><span class="mfam">${famKey(m)}</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>`}
 /* the track's pattern settings live in the Sequence dock: one key each to go there */
-function sndDockKeys(t){const midi=isMidiT(t);return`<span class="snddock" title="Stored in the pattern (arpeggiator, transpose) or the kit (${midi?"the MIDI page":"trig setup"}): edit them in the Pattern workspace's dock">${[["arp","Arp"],["trn","Transpose"],[midi?"midipage":"trig",midi?"MIDI set":"Trig setup"]].map(([d,n])=>`<button class="akey" data-snddock="${d}">${n}</button>`).join("")}</span>`}
+function sndDockKeys(t){const midi=isMidiT(t);return`<span class="snddock" title="Stored in the pattern (arpeggiator, transpose) or the kit (${midi?"the MIDI page":"trig setup"}): edit them in the Pattern workspace's dock">${[["arp","Arp","arp"],["trn","Trans","trn"],[midi?"midipage":"trig",midi?"MIDI":"Trig",midi?"midi":"trig"]].map(([d,n,k])=>`<button class="akey" data-snddock="${d}" title="${DOCKN[k]}">${rowIcon(DOCK_ICON[k])}${n}</button>`).join("")}</span>`}
 /* 0.6: Revert track. The selected track goes back as the kit's slot stores it (the core's revertTrack: a synth track's machine,
    pages, level, routing, assign rows, mask bits and forward; a MIDI track's MIDI page): one undo step. On while the track
    differs from the slot (the page's own units, as the library keeps the slot: S.kits[k].data). The library's Reload does the whole kit. */
@@ -6619,7 +6654,7 @@ Shelf.connect({kits:128,ready:engReady,now:()=>({pat:S.pat,queued:S.queued,playi
  pattern(p){const cur=p===S.pat,d=S.patData[p],tr=cur?[...S.tracks,...S.midi]:d?d.tr:[];
   return{name:patName(p),loaded:!READING.pattern.has(p),has:hasPat(p),len:patLen(p),kit:S.patKit[p],steps:Array.from({length:16},(_,s)=>tr.some(t=>!!t.steps[s]))}},
  kit:k=>({name:kDisp(k),loaded:!READING.kit.has(k),empty:S.kits[k].empty}),
- goPattern:(p,now)=>goPattern(p,now),loadKit:k=>kitLoad(k),saveKit:()=>saveKit(),all:kind=>toggleLib(kind),resized:()=>redraw(),
+ goPattern:(p,now)=>goPattern(p,now),loadKit:k=>kitLoad(k),saveKit:()=>saveKit(),all:kind=>toggleLib(kind),resized:()=>{redraw();movePH(false)},
  tips:{now:escH(PTIP.now),save:escH(KTIP.save),kit:"Over unsaved edits the editor asks first"}});
 
 /* ----- mouse ----- */
@@ -7302,7 +7337,7 @@ function tick(){const prev=S.step;S.step=(S.step+1)%S.len;ctlTick();if(S.step===
    redrawn (they draw no playhead), and following the playhead to another page rebuilds the sequencer only */
 let stepPage=-1;
 function stepShown(prev){if(S.step===prev)return;const pp=Math.floor(S.step/16);
- if(pp!==stepPage){stepPage=pp;$$(".pl").forEach(b=>b.classList.toggle("play",+b.dataset.plp===pp&&S.playing))}
+ if(pp!==stepPage){stepPage=pp;$$(".pl").forEach(b=>b.classList.toggle("plnow",+b.dataset.plp===pp&&S.playing))}
  if(S.follow&&S.ws==="seq"&&!S.viewAll&&pp!==S.page&&!laneDraw&&!menuOpen()){S.page=pp;followPage()}
  $("#tempoled").classList.toggle("on",S.step%4===0);setPos();queueMicrotask(movePH);
  if(S.ws==="perform"){const act=[0,1,2,3,4,5].filter(i=>{const st=S.tracks[i].steps[S.step];return st&&!st.off&&st.a&&audible(i)&&(S.mode!=="poly"||i===asgT())});flashTracks(act)}
@@ -7329,9 +7364,10 @@ let phX=null,phGeo=null;
    no forced layout read per step) */
 function phGeom(){const seq=$("#seq"),sc=$("#seqscroll");if(!seq||!sc)return null;if(phGeo&&phGeo.seq===seq)return phGeo;
  const v=sc.getBoundingClientRect(),top=(seq.querySelector(".nlane.big")||seq).getBoundingClientRect().top,
-  lane=$("#lane"),bot=(lane&&lane.getClientRects().length?lane:$("#tlanes")||seq).getBoundingClientRect().bottom,cols={};
+  lane=$("#lane"),under=lane&&lane.getClientRects().length?lane.getBoundingClientRect():null,
+  end=Math.min(($("#tlanes")||seq).getBoundingClientRect().bottom,sc.getBoundingClientRect().bottom),bot=under?under.bottom:end,cols={};
  seq.querySelectorAll(".ruler .rul[data-s]").forEach(c=>{const r=c.getBoundingClientRect();cols[c.dataset.s]={left:r.left,right:r.right,width:r.width}});
- return phGeo={seq,v,top,bot,cols}}
+ return phGeo={seq,v,top,bot,cols,gap:under&&under.top>end?[end-top+6,under.top-top]:null}}
 function movePH(glide=true){let ph=document.getElementById("phcol");if(!glide){phGeo=null;stepPage=-1}
  const g=S.playing&&S.step>=0&&S.ws==="seq"?phGeom():null,r=g?g.cols[S.step]:null;
  if(!r){if(ph)ph.style.opacity="0";phX=null;return}
@@ -7340,6 +7376,8 @@ function movePH(glide=true){let ph=document.getElementById("phcol");if(!glide){p
  const jump=!glide||phX==null||r.left<phX;
  ph.style.transition=jump?"opacity .15s":`transform ${Math.round(Math.min(stepMs()*.85,140))}ms cubic-bezier(.2,.7,.3,1),opacity .15s`;
  ph.style.width=r.width+"px";ph.style.top=(top-3)+"px";ph.style.height=(bot-top+6)+"px";ph.style.transform=`translateX(${r.left}px)`;
+ /* two pieces, the grid and the lock lane: the lane's title and tools between them stay clear (the outline is 3 px wide) */
+ const w=r.width+3,h=bot-top+9,q=g.gap;ph.style.clipPath=q?`path("M-3 -3H${w}V${q[0]}H-3ZM-3 ${q[1]}H${w}V${h}H-3Z")`:"";
  ph.style.opacity=r.right>v.left+1&&r.left<v.right-1?"1":"0";phX=r.left}
 addEventListener("scroll",()=>{if(S.playing)movePH(false)},true);addEventListener("resize",()=>{if(S.playing)movePH(false)});
 /* paused: the step the pause holds */
@@ -7348,8 +7386,8 @@ function setPos(){const at=S.playing&&S.step>=0?S.step:S.paused&&S.paused.step>=
 function setStep(step){if(step===S.step)return;const prev=S.step;S.step=step;stepShown(prev)}
 /* B-104: paused, the step the machine holds (the key reaches it a moment after the click): POSITION and CONTINUE's step */
 function setPausedStep(step){if(!S.paused||step<0||S.paused.step===step)return;S.paused.step=step;setPos()}
-function setPlaying(on){if(S.playing===on)return;if(!on)jxStopRandom();S.playing=on;if(on)S.paused=null;if(!on){$$(".pl").forEach(b=>b.classList.remove("play"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));S.step=-1}setPos();renderTop();redraw();movePH(false);markSongRow()}
-function togglePlay(){if(HOST.togglePlay)return HOST.togglePlay();if(!S.playing&&S.eng&&!engReady())return;S.playing=!S.playing;clearInterval(clock);$$(".pl").forEach(b=>b.classList.remove("play"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));if(S.playing){S.step=-1;tick();restartClock()}else S.queued=null;setPos();renderTop();redraw();movePH(false)}
+function setPlaying(on){if(S.playing===on)return;if(!on)jxStopRandom();S.playing=on;if(on)S.paused=null;if(!on){$$(".pl").forEach(b=>b.classList.remove("plnow"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));S.step=-1}setPos();renderTop();redraw();movePH(false);markSongRow()}
+function togglePlay(){if(HOST.togglePlay)return HOST.togglePlay();if(!S.playing&&S.eng&&!engReady())return;S.playing=!S.playing;clearInterval(clock);$$(".pl").forEach(b=>b.classList.remove("plnow"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));if(S.playing){S.step=-1;tick();restartClock()}else S.queued=null;setPos();renderTop();redraw();movePH(false)}
 
 /* ===== Render ===== */
 /* The focused value keeps the focus across a render (its element is a new one then): its keys stay its own (↑ ↓ step

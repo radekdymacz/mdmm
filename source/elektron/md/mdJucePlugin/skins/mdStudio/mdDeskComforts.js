@@ -18,7 +18,7 @@ function clearTrackLocks(t) {
 }
 function altLabels() {
 	const c = $('[data-sec="clear"]');
-	if (c) { c.textContent = S.alt ? "All" : "Clr"; if (S.alt) c.title = `Clear the whole pattern ${patName(V.pat)}: every track's trigs and locks (one undo step)`; }
+	if (c) { SecKeys.clearFace(c, S.alt); if (S.alt) c.title = `Clear the whole pattern ${patName(V.pat)}: every track's trigs and locks (one undo step)`; }
 	secLabels();
 	const cl = $("#clearLane");
 	if (cl) { const t = S.alt ? `Clear every lock of track ${S.sel + 1}` : `Clear ${S.lane} locks. Alt: every lock of track ${S.sel + 1}`; cl.title = t; cl.setAttribute("aria-label", t); }
@@ -46,12 +46,12 @@ document.addEventListener("pointermove", e => showAlt(e.altKey), { passive: true
    wheel on a step moves its lock, a ramp in the lock lane (Shift-drag), double the pattern (LEN ×2), paste to many
    tracks (Shift-click the headers, ⌘V), unmute and unsolo all (0). The step arithmetic is mdDeskGen.js's. ===== */
 S.multi = new Set();
-/* "41 / 64 locked parameters" over the lock lane: the machine's budget per pattern, as the top bar's meter */
+/* "41/64" over the lock lane: the machine's budget per pattern, as the top bar's meter */
 function syncLockBudget() {
 	const el = $("#lockbudget"); if (!el) return;
 	const n = V.locks.size, left = 64 - n;
 	el.className = "lockbudget" + (n >= 64 ? " full" : n >= 52 ? " warn" : "");
-	el.innerHTML = `<b>${n}</b> / 64 locked parameters`;
+	el.innerHTML = `<b>${n}</b>/64`;
 	el.title = `The machine holds 64 locked parameters in a pattern (a track and a parameter with any lock counts once). ${n} in use, ${left} left.${n >= 64 ? " Clear a lane before you lock a new parameter." : ""}`;
 }
 const seqReady = () => { if (!V.loaded) { toast("The pattern is not loaded yet."); return false; } if (V.rec) { toast("Wait until live recording stops."); return false; } return true; };
