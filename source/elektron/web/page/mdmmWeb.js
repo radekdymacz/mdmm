@@ -79,12 +79,13 @@
 		if (d.error) { fail(d.error); return; }
 		if (d.up) return;
 		if (d.load != null) { desk._mdmm_desk_load(d.load, d.worst); return; }
-		for (const p of d) {
+		for (const p of d.packets) {
 			if (p[0] === KIND.state) { Keep.machine(p.slice(1)); continue; }
 			if (p[0] === KIND.midi && p[1] !== 0xf0) { sendOut(p.subarray(1)); continue; }
 			desk._mdmm_desk_machine(put(p));
 		}
 		step();
+		if (d.facts) node.port.postMessage({ seen: true });
 	}
 	async function start() {
 		ctx = new AudioContext({ sampleRate: RATE, latencyHint: "interactive" });
@@ -341,25 +342,12 @@
 	let waiting = false;
 	function gate() {
 		waiting = true;
-		const begin = async () => {
+		Boot.gate({ machine: W.name, note: NOTE, start: async () => {
 			waiting = false;
+			if (card && !card.hidden) { location.reload(); return; }	/* it failed before the click */
 			try { await start(); if (Keep.midi) askMidi(); }
-			catch (e) { fail(e && e.message || String(e)); throw e; }
-		};
-		if (Boot.gate) { Boot.gate({ machine: W.name, note: NOTE, start: begin }); return; }
-		const line = document.createElement("div");
-		line.className = "webline"; line.setAttribute("role", "status");
-		line.innerHTML = "<b>CLICK OR PRESS ANY KEY</b><small></small>"; line.lastChild.textContent = NOTE;
-		document.querySelector("#bootcard .bootbox").appendChild(line);
-		document.body.classList.add("webwait");
-		const first = e => {
-			if (e.type === "pointerup" ? e.button : e.metaKey || e.ctrlKey || e.altKey || /^(Escape|Shift|Control|Alt|Meta|CapsLock|Tab|F\d+)$/.test(e.key)) return;	/* no start, or none a browser counts */
-			e.preventDefault(); e.stopImmediatePropagation();
-			if (!waiting) return;
-			line.firstChild.textContent = "STARTING…";
-			begin().then(() => { removeEventListener("pointerup", first, true); removeEventListener("keydown", first, true); line.remove(); document.body.classList.remove("webwait"); }, () => { });
-		};
-		addEventListener("pointerup", first, true); addEventListener("keydown", first, true);
+			catch (e) { fail(e && e.message || String(e)); }	/* its card has the button then: the gate is done */
+		} });
 	}
 
 	/* ---------- the card for what went wrong ---------- */

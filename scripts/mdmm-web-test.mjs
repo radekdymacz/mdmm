@@ -36,9 +36,10 @@ async function rig(mono) {
 		check(!machine.HEAPU8[why], "takes the original data", original.length + " bytes " + Buffer.from(machine.HEAPU8.subarray(why, machine.HEAPU8.indexOf(0, why))));
 	}
 	machine._mdmm_machine_start(mono); desk._mdmm_desk_start(mono);
-	const r = { page: [], state: null, frames: 0, busy: 0, peak: 0, id: 0 };
+	const r = { up: [], down: [], lag: 0, page: [], state: null, frames: 0, busy: 0, peak: 0, id: 0 };
 	r.say = m => desk._mdmm_desk_page(put(desk, enc.encode(JSON.stringify([m]))));
 	r.toMachine = b => machine._mdmm_machine_receive(put(machine, b));
+	/* lag: how long a packet is under way, as in a page that is behind the sound */
 	r.run = ms => {
 		for (const end = r.frames + ms * 44.1; r.frames < end;) {
 			for (let i = 0; i < 3; i++, r.frames += 128) {
@@ -47,10 +48,13 @@ async function rig(mono) {
 				for (let k = 0; k < 256; k++) r.peak = Math.max(r.peak, Math.abs(machine.HEAPF32[at + k]));
 			}
 			machine._mdmm_machine_take(1);
-			for (const p of take(machine)) if (p[0] === 83) r.state = p; else desk._mdmm_desk_machine(put(desk, p));
+			const now = r.frames / 44.1;
+			for (const p of take(machine)) if (p[0] === 83) r.state = p; else r.up.push([now, p]);
+			while (r.up.length && now - r.up[0][0] >= r.lag) desk._mdmm_desk_machine(put(desk, r.up.shift()[1]));
+			while (r.down.length && now - r.down[0][0] >= r.lag) r.toMachine(r.down.shift()[1]);
 			desk._mdmm_desk_step(r.frames / 44.1);
 			for (const p of take(desk)) {
-				if (p[0] === 68) r.toMachine(p.subarray(1));
+				if (p[0] === 68) { if (r.lag) r.down.push([now, p.slice(1)]); else r.toMachine(p.subarray(1)); }
 				else if (p[0] === 74) r.page.push(...JSON.parse(dec.decode(p.subarray(1))));
 			}
 		}
@@ -74,6 +78,18 @@ for (const mono of both) {
 	const load = a.busy / ((a.frames - from) / 44.1);
 	check(load < 0.5, "faster than real time", (load * 100).toFixed(1) + " %");
 	a.do({ op: "stop" });
+
+	/* an edited value stays on screen, also when the page is seconds behind the sound */
+	const shown = i => { const t = a.page.filter(m => m.type === "doc" && m.kind === "workingKit").pop().doc.tracks[1]; return mono ? t.pages[1][i] : t.effects[i]; };
+	for (const lag of [0, 700, 1500, 3000]) {
+		a.lag = lag;
+		const was = shown(2), seen = new Set();
+		let v;
+		for (let n = 1; n <= 20; n++) { v = (was + n * 2) % 128; a.say(mono ? { op: "param", t: 1, page: 1, i: 2, v, k: 0, g: lag + 1, id: ++a.id } : { op: "param", k: 0, t: 1, i: 10, v, g: lag + 1, id: ++a.id }); a.run(16); }
+		for (let n = 0; n < 80; n++) { a.run(100); seen.add(shown(2)); }
+		check(seen.size === 1 && seen.has(v), `a turned value stays, the page ${lag} ms behind`, `${was} > ${v}: ${[...seen]}`);
+	}
+	a.lag = 0; a.run(500);
 
 	check(a.do({ op: "useRom", name: "x" })?.ok === false, "a ROM command is refused");
 	const state = () => { a.toMachine(Uint8Array.of(71)); a.run(50); return Buffer.from(a.state || []); };

@@ -9,6 +9,7 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 		super();
 		this.queue = [];	/* what came before the module was ready */
 		this.quanta = 0;
+		this.unseen = false;	/* the page still works on the last facts */
 		this.load = { busy: 0, part: 0, worst: 0, from: Date.now(), partFrom: Date.now() };
 		this.port.onmessage = e => (this.m ? this.receive(e.data) : this.queue.push(e.data));
 		const wasm = new WebAssembly.Module(o.wasm);
@@ -30,6 +31,7 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 	}
 	receive(d) {
 		const m = this.m;
+		if (d.seen) { this.unseen = false; return; }
 		if (d.gain != null) { m._mdmm_machine_gain(d.gain); return; }
 		for (const p of d) {
 			m.HEAPU8.set(p, m._mdmm_in(p.length));
@@ -50,10 +52,12 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 		for (let c = 0; c < out.length; c++) out[c].set(m.HEAPF32.subarray(at + c * n, at + (c + 1) * n));
 		if (++this.quanta >= QUANTA_PER_TAKE) {
 			this.quanta = 0;
-			m._mdmm_machine_take(1);
+			const facts = !this.unseen;	/* a slow page gets fewer of them, not a queue that grows */
+			m._mdmm_machine_take(facts ? 1 : 0);
+			this.unseen = true;
 			const packets = [];
 			for (let s; (s = m._mdmm_next());) { const p = m._mdmm_packet(); packets.push(m.HEAPU8.slice(p, p + s)); }
-			if (packets.length) this.port.postMessage(packets, packets.map(p => p.buffer));
+			if (packets.length) this.port.postMessage({ packets, facts }, packets.map(p => p.buffer));
 		}
 		this.measure(t0);
 		return true;

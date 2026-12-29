@@ -22,6 +22,7 @@ namespace mdmmWeb
 		constexpr uint8_t Audition = 'A';	// u32 rate, i16 samples; none: stop
 		constexpr uint8_t SetState = 'S';	// what State gave; empty: as a new machine starts
 		constexpr uint8_t GetState = 'G';
+		constexpr uint8_t Mark = 'Q';		// u32: follows the desk's edits; Facts::mark gives it back
 	}
 	namespace toDesk
 	{
@@ -57,6 +58,7 @@ namespace mdmmWeb
 		float peak[6]{};
 		float energy[6]{};		// the sum of the squares
 		uint32_t meterFrames = 0;
+		uint32_t mark = 0;		// the last Mark that arrived: a working kit sent with it shows every edit up to there
 	};
 
 	class Writer

@@ -49,6 +49,7 @@ namespace mdmmWeb
 					m_kitVersion = 0;
 					m_out.push_back({toDesk::Started});
 					break;
+				case toMachine::Mark: m_facts.mark = Reader(data, size).get<uint32_t>(); break;
 				case toMachine::GetState:
 				{
 					Bytes state;

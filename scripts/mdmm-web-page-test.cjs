@@ -75,6 +75,14 @@ function wav() {
 	console.log("     docs", await p.evaluate(() => Object.keys(window.__docs).slice(0, 3).join(" ")), before.length);
 	if (mm) await p.mouse.dblclick(620, 300); else await p.mouse.click(395, 212);
 	await p.waitForTimeout(700); const after = await key(); ck("a click edits the pattern", before !== after, after.length);
+	/* a value box dragged on the KIT page: what it shows, some seconds long */
+	await p.keyboard.press("2"); await p.waitForTimeout(800);
+	const box = await p.evaluate(() => { for (const e of document.querySelectorAll("button,div")) if (/^EQF [+-]?\d+$/.test((e.innerText || "").trim().replace(/\s+/g, " "))) { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; } });
+	const value = () => p.evaluate(([x, y]) => { let e = document.elementFromPoint(x, y); while (!/\d/.test(e.innerText || "")) e = e.parentElement; return e.innerText.trim().split(/\s+/).pop(); }, box);
+	const first = await value(); await p.mouse.move(...box); await p.mouse.down(); for (let i = 1; i < 16; i++) await p.mouse.move(box[0], box[1] - i * 2);
+	const turned = await value(), later = []; await p.mouse.up(); for (let i = 0; i < 8; i++) { await p.waitForTimeout(500); later.push(await value()); }
+	ck("a dragged value stays", first !== turned && later.every(v => v === turned), `${first} > ${turned}: ${later}`);
+	await p.keyboard.press("1"); await p.waitForTimeout(500);
 	await p.waitForTimeout(6500); const st = await p.evaluate(() => window.mdmmWeb.state); ck("state kept while stopped", st.kept > 1000, JSON.stringify(st));
 
 	await p.mouse.click(30, mm ? 500 : 610, { button: "right" }); await p.waitForTimeout(200); await p.screenshot({ path: D + which + "-menu.png" });

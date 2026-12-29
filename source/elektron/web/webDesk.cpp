@@ -129,6 +129,12 @@ namespace mdmmWeb
 					m_mixFrames += m_facts.meterFrames;
 					m_heard = true;
 				}
+				else if(_packet[0] == toDesk::WorkingKit)
+				{
+					const auto n = r.left();
+					const auto* p = r.bytes(n);
+					m_kit.assign(p, p + n);
+				}
 				else
 					onPacket(_packet[0], r);
 			}
@@ -164,6 +170,10 @@ namespace mdmmWeb
 						m_desk->setProbe(Probe::Running);
 					telemetry();
 				}
+				// A working kit from before the page's latest edit waits for the machine to have that edit: the desk gives an
+				// edit a second to show in memory, and a page that is further behind than that saw its old value come back.
+				if(!m_kit.empty() && !m_edited && m_facts.mark == m_mark)
+					onKit(std::exchange(m_kit, {}));
 				if(m_desk->pageSeen() && due(m_tickAt, g_deskTickMs))
 					m_desk->tick();
 				if(m_syx.due() && m_desk->lifecycle() == deskCore::Lifecycle::Ready)
@@ -183,6 +193,8 @@ namespace mdmmWeb
 
 			std::vector<Bytes> take() override
 			{
+				if(std::exchange(m_edited, false))
+					send(Writer(toMachine::Mark).put(++m_mark));
 				if(!m_toPage.asArray().empty())
 				{
 					const auto text = ed::json::write(m_toPage);
@@ -194,6 +206,7 @@ namespace mdmmWeb
 
 		protected:
 			virtual void telemetry() = 0;
+			virtual void onKit(const Bytes& _region) = 0;
 			virtual void onPacket(uint8_t _kind, Reader& _r) { (void)_kind; (void)_r; }
 			virtual void openSample(int _slot, const std::string& _name, const Bytes& _data) { (void)_slot; (void)_name; (void)_data; }
 			virtual void exportSamples(const Value& _message) { (void)_message; }
@@ -243,8 +256,10 @@ namespace mdmmWeb
 
 			void toMachineMidi(const Bytes& _m)
 			{
-				if(!_m.empty())
-					send(Writer(toMachine::Midi).bytes(_m.data(), _m.size()));
+				if(_m.empty())
+					return;
+				send(Writer(toMachine::Midi).bytes(_m.data(), _m.size()));
+				m_edited |= _m[0] != 0xf0;	// a dump on its way holds the edits by itself (deskCore::fromImage)
 			}
 			void toMachineMidi(const std::optional<Bytes>& _m)
 			{
@@ -510,6 +525,9 @@ namespace mdmmWeb
 			}
 
 			Syx m_syx;
+			Bytes m_kit;			// the machine's latest working kit, not shown to the desk yet
+			bool m_edited = false;	// an edit went out after the last Mark
+			uint32_t m_mark = 0;
 			Value m_toPage = Value::array();
 			std::vector<Bytes> m_out;
 			bool m_heard = false;		// the machine has published its facts
@@ -598,13 +616,7 @@ namespace mdmmWeb
 
 			void onPacket(const uint8_t _kind, Reader& _r) override
 			{
-				if(_kind == toDesk::WorkingKit)
-				{
-					const auto n = _r.left();
-					const auto* p = _r.bytes(n);
-					m_desk->onWorkingKitMemory(Bytes(p, p + n));
-				}
-				else if(_kind == toDesk::Samples)
+				if(_kind == toDesk::Samples)
 				{
 					ed::MdSampleBank bank;
 					bank.signature = _r.get<uint64_t>();
@@ -643,6 +655,8 @@ namespace mdmmWeb
 					}
 				}
 			}
+
+			void onKit(const Bytes& _region) override { m_desk->onWorkingKitMemory(_region); }
 
 			void openSample(const int _slot, const std::string& _name, const Bytes& _data) override
 			{
@@ -768,14 +782,7 @@ namespace mdmmWeb
 				m_desk->onTelemetry(t);
 			}
 
-			void onPacket(const uint8_t _kind, Reader& _r) override
-			{
-				if(_kind != toDesk::WorkingKit)
-					return;
-				const auto n = _r.left();
-				const auto* p = _r.bytes(n);
-				m_desk->onWorkingKit(Bytes(p, p + n));
-			}
+			void onKit(const Bytes& _region) override { m_desk->onWorkingKit(_region); }
 		};
 	}
 
