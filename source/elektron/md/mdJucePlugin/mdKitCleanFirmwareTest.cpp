@@ -260,7 +260,7 @@ int main(const int _argc, char** _argv)
 			const auto* loading = desk ? desk->find("loading") : nullptr;
 			return !loading || !loading->isNumber() || loading->asNumber() == 0;
 		};
-		check(r.until(settled, 60000), "the machine is ready and read");
+		check(r.until(settled, 240000), "the machine is ready and read");	// a cold start on a loaded runner: over 60 s (run 52594869652)
 		r.run(3000);
 		r.checkClean("after the start");
 

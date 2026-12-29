@@ -261,9 +261,10 @@ jobs:
           log="${RUNNER_TEMP}/firmware-ctest.log"
           selection=(-I "${{ matrix.shard }},,4")
           if [ -n "${FIRMWARE_TEST}" ]; then selection=(-R "${FIRMWARE_TEST}"); fi
+          # mmTracksFirmwareTest needs em's Monomachine firmware, which the ROM Worker does not hold: it runs on Radek's Mac.
           set +e
           HOME="${home}" GEARMULATOR_DATA_ROOT="${home}/Documents/" ctest --test-dir build -L FirmwareTest -LE 'Slow|Soak' \
-            -E '^mdSysexLifecycleTest$' "${selection[@]}" \
+            -E '^(mdSysexLifecycleTest|mmTracksFirmwareTest)$' "${selection[@]}" \
             -j1 --output-on-failure --no-tests=error 2>&1 | tee "${log}"
           status=${PIPESTATUS[0]}
           set -e
