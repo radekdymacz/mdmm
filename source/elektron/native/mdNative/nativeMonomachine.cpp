@@ -454,7 +454,7 @@ namespace mdNative
 				e.semitones = static_cast<float>(note - 60);
 				if(!h.first)
 				{
-					e.flags = fna::Event::partialTrig;
+					e.flags = fna::Event::partialTrig | fna::Event::noForward;
 					e.ticks = arp.trigs & 7;
 				}
 				h.first = false;

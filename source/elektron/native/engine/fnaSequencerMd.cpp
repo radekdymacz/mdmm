@@ -430,7 +430,7 @@ namespace fna
 			Event arp{_record.frame, track, Event::Type::Trigger, _record.velocity};
 			arp.mdVelocity = _record.mdVelocity;
 			arp.note = _record.note; arp.semitones = noteSemitones(_record.note);
-			arp.flags = Event::partialTrig; arp.ticks = _record.trigMask;
+			arp.flags = Event::partialTrig | Event::noForward; arp.ticks = _record.trigMask;
 			emit(arp);
 			return;
 		}
@@ -485,6 +485,7 @@ namespace fna
 			trigger.flags = uint8_t(Event::partialTrig | (_record.trigMask & 1 ? 0 : Event::quietTrig));
 			trigger.ticks = _record.trigMask;
 		}
+		if(_record.ownTarget) trigger.flags |= Event::noForward;
 		emit(trigger);
 		for(size_t i = 0; i < _record.chordCount; ++i)
 		{
@@ -629,7 +630,25 @@ namespace fna
 		if(noteLength == maximumPatternSteps + 1) { trig.releaseOnly = true; trig.chordCount = 0; addRecord(trig); return; }
 		// The arpeggiator turns the step's notes (the base note, then the chord notes in their order, before any transpose) into a run that starts with this trig.
 		const int semitones = pattern.mm ? int(set.patternTranspose) + int(pattern.transpose) : 0;
-		if(pattern.arp.mode != 0 && noteLength != maximumPatternSteps + 1)
+		// Tracks behind TRIG POS, when an arpeggiator is on among them: each gets the step's own notes and runs its own arpeggiator with them.
+		const auto targets = arpTargets(_track);
+		if(targets.any() && !recordMuted(trig))
+		{
+			trig.ownTarget = true;
+			std::array<uint8_t, 6> notes{};
+			uint8_t count = 0;
+			const auto add = [&](const int _note)
+			{
+				const int n = arpNote(_track, _note);
+				if(n >= 0) notes[count++] = uint8_t(n);
+			};
+			add(trig.note >= 0 ? trig.note : 60);
+			for(uint8_t i = 0; i < trig.chordCount && count < 6; ++i) add(trig.chord[i]);
+			const uint64_t offTick = noteSteps > 0.0f ? m_tickAbs + (uint64_t(std::llround(double(noteSteps) * double(_stepSixths))) + 3) / 6 : 0;
+			for(size_t t = 0; t < m_trackCount && count; ++t)
+				if(targets.test(t)) forwardTrig(t, trig, notes, count, offTick);
+		}
+		if(pattern.arp.runs(size_t(trig.chordCount) + 1) && noteLength != maximumPatternSteps + 1)
 		{
 			std::array<uint8_t, 6> notes{};
 			uint8_t count = 0;
@@ -643,7 +662,7 @@ namespace fna
 			trig.silent = pattern.arp.steps[0] == 0xff || trig.note < 0;
 			run.index = uint8_t(run.count > 1 ? 1 : 0);
 			run.strip = pattern.arp.length > 1 ? 1 : 0;
-			if(noteSteps > 0.0f) run.offTicks[run.offCount++] = m_tickAbs + (uint64_t(std::llround(double(noteSteps) * double(_stepSixths))) + 3) / 6;
+			if(noteSteps > 0.0f && run.offCount < run.offTicks.size()) run.offTicks[run.offCount++] = m_tickAbs + (uint64_t(std::llround(double(noteSteps) * double(_stepSixths))) + 3) / 6;
 			addGraces();
 			addRecord(trig);
 			return;
@@ -739,6 +758,55 @@ namespace fna
 		return mmTransposedNote(_note, pattern.mm ? int(m_sets[m_active].patternTranspose) + int(pattern.transpose) : 0, pattern.mm ? pattern.scale : uint8_t(0), pattern.key);
 	}
 
+	// The Monomachine tracks behind this one's TRIG POS, or none when no arpeggiator is on among them all (then the engine forwards the trig).
+	std::bitset<maxTrackCount> Sequencer::arpTargets(const size_t _track) const
+	{
+		std::bitset<maxTrackCount> targets;
+		if(!isMmTrack(_track)) return targets;
+		bool arps = m_sets[m_active].patterns[_track].arp.mode != 0;
+		size_t at = _track;
+		for(int hop = 0; hop < 6; ++hop)
+		{
+			const auto next = m_mmTrigTarget[at];
+			if(next < 0 || size_t(next) >= m_trackCount || size_t(next) == _track || !isMmTrack(size_t(next))) break;
+			at = size_t(next);
+			targets.set(at);
+			arps = arps || m_sets[m_active].patterns[at].arp.mode != 0;
+		}
+		return arps ? targets : std::bitset<maxTrackCount>{};
+	}
+
+	void Sequencer::forwardTrig(const size_t _target, const Record& _trig, const std::array<uint8_t, 6>& _notes, const uint8_t _noteCount, const uint64_t _offTick)
+	{
+		const auto& arp = m_sets[m_active].patterns[_target].arp;
+		Record trig;
+		trig.kind = RecordKind::Retrig;   // no locks: those are the first track's
+		trig.track = uint8_t(_target);
+		trig.mdVelocity = _trig.mdVelocity;
+		trig.velocity = _trig.velocity;
+		trig.trigMask = _trig.trigMask;
+		trig.ownTarget = true;
+		trig.slot = _trig.slot;
+		trig.frame = _trig.frame;
+		trig.note = int16_t(_notes[0]);
+		if(!arp.runs(_noteCount))
+		{
+			for(uint8_t i = 1; i < _noteCount && i <= trig.chord.size(); ++i) trig.chord[trig.chordCount++] = _notes[i];
+			addRecord(trig);
+			return;
+		}
+		startArp(_target, _noteCount, _notes, _trig.mdVelocity, _trig.velocity);
+		auto& run = m_arp[_target];
+		run.forwarded = true;
+		run.index = uint8_t(run.count > 1 ? 1 : 0);
+		run.strip = arp.length > 1 ? 1 : 0;
+		if(_offTick && run.offCount < run.offTicks.size()) run.offTicks[run.offCount++] = _offTick;
+		const int note = arp.steps[0] == 0xff || run.cycle[0] == 0xff ? -1 : int(run.cycle[0]) + int(arp.steps[0]) - 0x40;
+		if(note < 0 || note > 127) return;   // the first step is muted
+		trig.note = int16_t(note);
+		addRecord(trig);
+	}
+
 	// One pass of the arpeggiator (recorded on OS 1.32b, docs/MACHINES.md (Monomachine arpeggiator and transposes)): per octave block 0..range the block's order (TRUE: the entry order, UP: ascending, DOWN: descending, CYCLE: up, then
 	// down without the end notes), each note 12 * block above; OJMP moves the last min(ojmp, size - 1) notes of a block one octave up, wrapping round the range.
 	void Sequencer::startArp(const size_t _track, const uint8_t _noteCount, const std::array<uint8_t, 6>& _notes, const int16_t _mdVelocity, const float _velocity)
@@ -808,7 +876,8 @@ namespace fna
 			if(stripValue == 0xff) continue;   // a muted step: no note, the cycle does not advance
 			const uint8_t base = run.cycle[run.index];
 			run.index = uint8_t((run.index + 1) % run.count);
-			const int note = base == 0xff ? -1 : arpNote(track, int(base) + int(stripValue) - 0x40);
+			const int raw = int(base) + int(stripValue) - 0x40;
+			const int note = base == 0xff ? -1 : run.forwarded ? (raw > 127 ? -1 : raw) : arpNote(track, raw);
 			if(note < 0 || (!isMmTrack(track) && m_muted[track] && m_muteFrom[track] <= _tickFrame)) continue;
 			Record arp;
 			arp.kind = RecordKind::ArpNote;

@@ -5,6 +5,7 @@
 #include "fnaPlayer.h"
 
 #include <array>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 
@@ -40,13 +41,15 @@ namespace fna
 		return scale < 0.0f ? 0.0f : scale;
 	}
 
-	// The Monomachine arpeggiator of one track (docs/MACHINES.md (Monomachine arpeggiator and transposes); the pattern's arp block): mode 0 OFF (1 KEY, 2 SID, 3 ADD play alike from a sequencer), play 0 TRUE (the entry order of the chord),
+	// The Monomachine arpeggiator of one track (docs/MACHINES.md (Monomachine arpeggiator and transposes); the pattern's arp block): mode 0 OFF (1 KEY, 2 SID, 3 ADD play alike from a sequencer, but SID needs two notes), play 0 TRUE (the entry order of the chord),
 	// 1 UP, 2 DOWN, 3 CYCLE, 4 RND; range 0..8 octaves above; ojmp 0..15 (the last notes of each octave pass jump one octave up); speed 0..95 (a note every speed + 1 ticks); trigs bit 0 AMP,
 	// 1 FLT, 2 LFO (the envelopes an arp note fires again); length 1..16 steps of the rhythm and offset strip, steps[i] 0x40 + the offset in semitones (-24..24), 0xff muted.
 	struct MmArp
 	{
 		uint8_t mode = 0, play = 0, range = 0, ojmp = 0, speed = 0, trigs = 7, length = 16;
 		std::array<uint8_t, 16> steps{0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40, 0x40};
+		// Whether a trig of so many notes runs it: SID leaves one note alone (demo pattern 26 on OS 1.32b).
+		[[nodiscard]] bool runs(const size_t _notes) const { return mode != 0 && (mode != 2 || _notes > 1); }
 		bool operator==(const MmArp& _o) const { return mode == _o.mode && play == _o.play && range == _o.range && ojmp == _o.ojmp && speed == _o.speed && trigs == _o.trigs && length == _o.length && steps == _o.steps; }
 	};
 	constexpr uint8_t mmScaleOff = 0, mmScaleFix = 1, mmScaleMajor = 2, mmScaleMinor = 3;
@@ -152,6 +155,8 @@ namespace fna
 		void setSwing(float _percent);
 		// Monomachine arpeggiator and transposes of a track of the pattern being edited (docs/MACHINES.md (Monomachine arpeggiator and transposes)); the pattern transpose is shared by the pattern's tracks.
 		void setMmArp(size_t _track, const MmArp& _arp);
+		// TRIG POS of the kit: the Monomachine track that a trig of this one trigs too (-1 none).
+		void setMmTrigTarget(size_t _track, int8_t _target) { if(_track < m_mmTrigTarget.size()) m_mmTrigTarget[_track] = _target; }
 		void setMmTranspose(size_t _track, int _semitones, uint8_t _scale, uint8_t _key);
 		void setMmPatternTranspose(int _semitones);
 		void setMmTrack(size_t _track, bool _mm) { if(_track < m_trackCount) { editPat(_track).mm = _mm; } }
@@ -376,6 +381,7 @@ namespace fna
 			int16_t note = -1;
 			bool releaseOnly = false;
 			bool silent = false;        // an arpeggiator's first step is muted: the trig's locks apply, no note
+			bool ownTarget = false;     // the trigs of the tracks behind TRIG POS are records of their own: the engine forwards none
 			uint8_t trigMask = 7;       // ArpNote: the envelopes the note fires (bit 0 AMP, 1 FLT, 2 LFO)   // a trig on a NOTE OFF step: the pitch, the filter envelope reset and the release, no attack (docs/MACHINES.md (Monomachine note sequencer))
 			uint8_t chordCount = 0;
 			std::array<uint8_t, 5> chord{};
@@ -392,8 +398,12 @@ namespace fna
 			std::array<uint64_t, 4> offTicks{};                    // NOTE OFFs waiting for the next arp step (absolute ticks)
 			uint8_t offCount = 0;
 			int16_t mdVelocity = 0; float velocity = 1.0f;
+			bool forwarded = false;                                // the notes come from another track's trig, transposed by that one
 		};
 		std::array<ArpRun, maxTrackCount> m_arp{};
+		std::array<int8_t, maxTrackCount> m_mmTrigTarget = [] { std::array<int8_t, maxTrackCount> a{}; a.fill(-1); return a; }();
+		[[nodiscard]] std::bitset<maxTrackCount> arpTargets(size_t _track) const;
+		void forwardTrig(size_t _target, const Record& _trig, const std::array<uint8_t, 6>& _notes, uint8_t _noteCount, uint64_t _offTick);
 		void startArp(size_t _track, uint8_t _noteCount, const std::array<uint8_t, 6>& _notes, int16_t _mdVelocity, float _velocity);
 		void stepArps(uint64_t _tickFrame);
 		[[nodiscard]] int arpNote(size_t _track, int _note) const;   // transposes of the track applied (-1 out of range)

@@ -306,6 +306,63 @@ namespace
 		check(note(72, 0) > 0.02 && note(76, 0) < 0.1 * note(72, 0), "one voice plays the base note");
 	}
 
+	// TRIG POS with arpeggiators, as demo pattern 26 has them: the track behind plays its own one with the step's note
+	void linkedArps()
+	{
+		const auto play = [](const uint8_t _firstMode, const uint8_t _secondMode, const bool _second)
+		{
+			Rig rig;
+			auto k = rig.sine(20);
+			k.trigPos[0] = 1;	// track 1 plays track 2 too
+			ed::mmSetKitOutputs(k, _second ? 0 : 1, 0);	// only the other one is heard
+			rig.send(ed::encodeMmKit(k));
+			auto p = blankMonoPattern(20);
+			p.length = 16;
+			p.amp[0] = p.pitch[0] = ed::mmStepBit(0);
+			p.notes[0][0] = 72;
+			for(size_t t = 0; t < 2; ++t)
+			{
+				p.arp.mode[t] = t ? _secondMode : _firstMode;
+				p.arp.speed[t] = 5;	// a note every step
+				p.arp.trigs[t] = 7;
+				p.arp.length[t] = t ? 3 : 2;
+				p.arp.steps[t].fill(0x40);
+			}
+			p.arp.steps[0][1] = 0x45;	// track 1: 0 +5
+			p.arp.steps[1][1] = 0x47;	// track 2: 0 +7 +12
+			p.arp.steps[1][2] = 0x4c;
+			rig.send(ed::encodeMmPattern(p));
+			rig.send(ed::mmLoadPattern(20));
+			rig.run(256);
+			rig.mm.play();
+			rig.run(44032);
+			std::string run;
+			for(size_t n = 0; n < 6; ++n)
+			{
+				int best = 0;
+				double level = 0;
+				for(int c = 60; c < 100; ++c)
+					if(const auto v = tone(rig.left, c, n * 5512 + 1200, 4096); v > level)
+					{
+						level = v;
+						best = c;
+					}
+				run += std::to_string(best) + " ";
+			}
+			return run;
+		};
+		constexpr uint8_t off = 0, key = 1, sid = 2;
+		const auto is = [&](const std::string& _run, const std::string& _wanted, const std::string& _what)
+		{
+			check(_run == _wanted, _what + ": " + _run);
+		};
+		is(play(key, key, false), "72 77 72 77 72 77 ", "the first track's own arpeggiator");
+		is(play(key, key, true), "72 79 84 72 79 84 ", "the track behind runs its own");
+		is(play(off, key, true), "72 79 84 72 79 84 ", "and without one on the first track");
+		is(play(key, off, true), "72 72 72 72 72 72 ", "without its own it plays the trig alone");
+		is(play(sid, off, false), "72 72 72 72 72 72 ", "SID leaves one note alone");
+	}
+
 	// What the original's machines do whether or not anything plays, and what its sequencer sends them
 	void originalBehaviour()
 	{
@@ -1334,7 +1391,7 @@ namespace
 
 int main(const int _argc, char** _argv)
 {
-	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
+	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
 		{"perform", perform}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};

@@ -14,6 +14,7 @@ namespace fna
         syncLiveEditFrame();
 		const bool accepted = m_engine.setTrackParameters(_track, _parameters);
 		if(accepted) ensureDefaultSource(_track);
+		if(accepted) m_sequencer.setMmTrigTarget(_track, isMmMachine(_parameters.machine) ? _parameters.triggerTarget : int8_t(-1));
 		if(accepted && m_sequencer.mdMode()) syncSequencerMutes();
 		return accepted;
 	}

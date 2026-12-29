@@ -967,6 +967,8 @@ namespace fna
         static constexpr uint8_t multiTrig = 8;
         // A played note (keyboard, MIDI, note-on / note-off commands): on a monophonic track it goes through the note stack (MonoParameters). Sequencer trigs never carry it.
         static constexpr uint8_t liveNote = 16;
+        // A Monomachine trig that stays on its track: the sequencer trigs the tracks behind TRIG POS itself, or it is a later note of an arpeggiator.
+        static constexpr uint8_t noForward = 64;
     };
 
     // A counter the audio thread increments and any thread reads. Copyable (the engine is copied when a session is re-prepared).

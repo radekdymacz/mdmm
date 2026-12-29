@@ -10,7 +10,7 @@ namespace fna
                          const int16_t _mdVelocity, const uint8_t _flags)
     {
         triggerOne(_track, _velocity, _note, _semitones, _mdVelocity, _flags, !isMmMachine(m_runtimeTracks[_track].machine));
-        if(!isMmMachine(m_runtimeTracks[_track].machine)) return;
+        if(!isMmMachine(m_runtimeTracks[_track].machine) || (_flags & Event::noForward)) return;
         size_t at = _track;
         for(int hop = 0; hop < 6; ++hop)
         {
