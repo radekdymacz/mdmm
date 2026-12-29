@@ -306,6 +306,69 @@ namespace
 		check(note(72, 0) > 0.02 && note(76, 0) < 0.1 * note(72, 0), "one voice plays the base note");
 	}
 
+	// The LFOs run on through a kit change: two equal tracks, of which only the first drew random numbers in the kit before, play different random pitches
+	// (demo patterns 50, 57 and 59 played such tracks in unison, too loud)
+	void lfosOverKits()
+	{
+		const auto play = [](const size_t _heard, const bool _kitBefore)
+		{
+			Rig rig;
+			constexpr std::array<uint8_t, 8> randomPitch{0, 127, 37, 121, 1, 0, 0, 100};	// PTCH 16 octaves, TRIG, random, speed 0
+			auto first = rig.sine(20);
+			for(size_t t = 0; t < 2; ++t)	// another machine than the second kit's
+				first.machines[t] = 4;	// SWAVE-SAW
+			first.tracks[0].pages[4] = randomPitch;
+			auto second = rig.sine(21);
+			second.tracks[0].pages[4] = second.tracks[1].pages[4] = randomPitch;
+			ed::mmSetKitOutputs(second, 1 - _heard, 0);
+			for(const auto* k : {&first, &second})
+				rig.send(ed::encodeMmKit(*k));
+			for(const uint8_t n : {uint8_t{20}, uint8_t{21}})
+			{
+				auto p = blankMonoPattern(n);
+				p.kit = n;
+				p.length = 16;
+				for(size_t t = 0; t < 2; ++t)
+					for(size_t step = 0; step < 16; step += 2)
+					{
+						p.amp[t] |= ed::mmStepBit(step);
+						p.lfo[t] |= ed::mmStepBit(step);
+						p.pitch[t] |= ed::mmStepBit(step);
+						p.notes[t][step] = 72;
+					}
+				rig.send(ed::encodeMmPattern(p));
+			}
+			std::string run;
+			for(const uint8_t n : {uint8_t{20}, uint8_t{21}})
+			{
+				if(n == 20 && !_kitBefore)
+					continue;
+				rig.send(ed::mmLoadPattern(n));
+				rig.run(256);
+				rig.mm.play();
+				rig.run(77168);
+				rig.mm.stop();
+				if(n == 21)
+					for(size_t trig = 0; trig < 6; ++trig)
+					{
+						int best = 0;
+						double level = 0;
+						for(int c = 36; c < 110; ++c)
+							if(const auto v = tone(rig.left, c, trig * 11025 + 3000, 6000); v > level)
+							{
+								level = v;
+								best = c;
+							}
+						run += std::to_string(best) + " ";
+					}
+			}
+			return run;
+		};
+		const auto a = play(0, true), b = play(1, true), fresh = play(0, false), freshOther = play(1, false);
+		check(fresh == freshOther, "two equal tracks draw the same pitches from the start: " + fresh + "and " + freshOther);
+		check(a != b, "after another kit they draw different ones: " + a + "and " + b);
+	}
+
 	// TRIG POS with arpeggiators, as demo pattern 26 has them: the track behind plays its own one with the step's note
 	void linkedArps()
 	{
@@ -1391,7 +1454,7 @@ namespace
 
 int main(const int _argc, char** _argv)
 {
-	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
+	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
 		{"perform", perform}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};

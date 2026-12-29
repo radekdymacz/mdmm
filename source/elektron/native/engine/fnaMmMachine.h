@@ -329,11 +329,16 @@ namespace fna
         [[nodiscard]] bool exactChain() const { return mmChainIsExact(); }
         static constexpr bool mmChainIsExact() { return MmTrackChain::exact(); }
 
-        // Machine change: a fresh record, the chain cold and killed (silent until the first note).
+        static constexpr int firstStateWord = 0x10;   // below it the record holds the pitch stage and the knobs
+        // Machine change: the knobs and the pitch stage of the record fresh, the chain cold and killed (silent until the first note).
         void init(const Kind kind)
         {
             m_kind = kind;
             const mm::VoicePath path = m_voice.path;
+            // The original's track slot is never cleared: the track keeps its pitch, and a state word the last machine left stays until the new machine's own
+            // init or render writes it. SID-6581's oscillators start from such words, so tracks with one sound are apart from each other after another
+            // kit; from equal phases they add up in step and are too loud (mdmm, demo pattern 57 against OS 1.32b).
+            const mm::Record before = m_voice.rec;
             m_voice = mm::Voice{};
             m_voice.path = path;
             m_ensRing = mm::swave::EnsRing{};
@@ -343,7 +348,9 @@ namespace fna
             m_chain.reset();
             setUpControl();
             m_sounding = false;
-            m_pitchWord = referencePitch;
+            m_voice.rec.y(mm::rec::kPitch) = m_pitchWord;
+            for(const int o : {-0x20, -0x21, -0x22}) m_voice.rec.x(o) = m_pitchWord;
+            for(int o = firstStateWord; o < mm::Record::first + mm::Record::count; ++o) { m_voice.rec.x(o) = before.x(o); m_voice.rec.y(o) = before.y(o); }
             m_fxIn.fill(0); m_fxRx.fill(0); m_fxRing.fill(0); m_stereo.fill(0); m_stereoLeft.fill(0.0f); m_stereoRight.fill(0.0f);
         }
 

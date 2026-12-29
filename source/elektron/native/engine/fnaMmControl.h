@@ -87,13 +87,15 @@ namespace fna
     public:
         MmTrackControl() { reset(); }
 
+        // The LFOs run on: the original's belong to the track, no machine or kit change touches their phases or random generators (mdmm, demo patterns 50, 57
+        // and 59 against OS 1.32b: tracks with one sound and a random pitch per trig played in unison when the generators started afresh together).
         void reset()
         {
             for(int i = 0; i < mmcpu::smoothedWords; ++i) m_target[size_t(i)] = m_smoothed[size_t(i)] = m_published[size_t(i)] = 0;
             m_target[size_t(mmcpu::wordPitchMod)] = m_smoothed[size_t(mmcpu::wordPitchMod)] = m_published[size_t(mmcpu::wordPitchMod)] = mmcpu::knobWord(64);
             m_block = 0;
             m_pending = false;
-            for(auto& l : m_lfo) l = MmLfo{};
+            for(auto& l : m_lfo) l.p = mmlfo::Params{};
             m_lfoKnobs.fill(mmlfo::Params{});
             for(size_t k = 0; k < modSlots; ++k)
             {
