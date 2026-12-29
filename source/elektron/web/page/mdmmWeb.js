@@ -331,7 +331,7 @@
 		Keep.later();
 	}
 	addEventListener("resize", fit);
-	let picks = [];
+	let picks = [], original = false;	// original: this page holds the originals' data
 	function openMenu() {
 		const items = [];
 		picks = [];
@@ -351,6 +351,7 @@
 		add("zoom-in", "Larger", () => zoomBy(1));
 		add("zoom-out", "Smaller", () => zoomBy(-1));
 		add("zoom-fit", "Fit the window", () => zoomBy(0));
+		if (original && W.notice) { line(); items.push({ kind: "note", label: W.notice }); }
 		page({ type: "editorMenu", menu: 1, title: `${W.name} Editor, browser version ${W.version}`, items });
 	}
 
@@ -429,7 +430,8 @@
 	const wasmBytes = W.wasm(), originalBytes = W.original();
 	originalBytes.catch(() => { });	/* the start says it */
 	async function boot() {
-		if (await originalBytes.catch(() => null)) Keep.name += " original";
+		original = !!await originalBytes.catch(() => null);
+		if (original) Keep.name += " original";
 		await Keep.open();
 		zoomSet = zoom > 0;
 		const module = await (P ? P.module() : wasmBytes.then(b => WebAssembly.compile(b)));

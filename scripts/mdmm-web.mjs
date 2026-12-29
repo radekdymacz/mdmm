@@ -58,7 +58,9 @@ const packed = facts => `<script type="text/plain" id="mdmm-wasm">${wasm}</scrip
 <script type="text/plain" id="mdmm-worklet">${script(glue + "\n" + read(path.join(PAGE, "mdmmWorklet.js")))}</script>
 ${slots ? '<script type="text/plain" id="mdmm-original"></script>\n' : ""}<script>
 window.MDMM_WEB = { ${facts}, version: "${version}",
-	/* the bytes packed in this page: the module, and the originals' data in a page made for it (null: another page) */
+${slots ? `	/* a page with the originals' data says whose it is */
+	notice: "The original kits, patterns and sounds belong to Elektron. They are not under the GPL and are included with permission, according to the project's owner.",
+` : ""}	/* the bytes packed in this page: the module, and the originals' data in a page made for it (null: another page) */
 	unpack: async id => {
 		const packed = Uint8Array.from(atob(document.getElementById(id).textContent), c => c.charCodeAt(0));
 		return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
