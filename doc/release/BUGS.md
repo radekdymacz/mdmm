@@ -4,7 +4,13 @@
 repository; the site sends reports to the contact address. Newest first. Each entry:
 where it came from, the setup, what happens, what should happen, status.*
 
-## B-213 · Monomachine: "play from this row" on row 2 plays row 3, now and then (open)
+## B-214 · Monomachine: LOAD SONG by hand right after a song edit could keep the old song (fixed for 1.0)
+
+- **From:** read in the code while fixing B-213, 2026-12-29. No report.
+- **What happened:** `cmdLoadSong` cleared the "needs loading" mark while the edit was still on its way, so the song from before the edit stayed loaded, and "Load the edits, then save" could store it.
+- **Fix:** refused with the reason until the edit has landed, and the mark stays; in SONG mode the desk then loads the song itself. Test: `mmDeskTest`.
+
+## B-213 · Monomachine: "play from this row" on row 2 plays row 3, now and then (fixed for 1.0)
 
 - **From:** the journey `mm-song-play-from`, ROM 1.32B, VST3 host, on the tests of the third 1.0 build, 2026-12-29.
 - **Setup:** the Song page, SONG mode, the machine plays the song from row 3 after ▶ From here. Click row 2, press Enter.
@@ -17,7 +23,8 @@ where it came from, the setup, what happens, what should happen, status.*
   `11:35:27 JOURNEY mm-song-play-from 4/4 FAIL click row 2 and press Enter: from row 2 after 8165 ms: machine: row 3; page: toast "Plays song 1 from row 002."`
 - **Should:** the machine plays from the row that was picked, or the toast says that it does not.
 - **Where to look (not measured):** `MmMachine::cmdPlayFrom` sends MIDI Stop, waits for "stopped" (1 s at most), then the song position and Continue. The toast comes before the machine has answered. B-137 was the same journey with another cause.
-- **Status:** open. It can play the wrong row of a song.
+- **Cause:** an edit of the song still on its way: the machine loaded and played the song as it was before the edit. After a missed look the desk also took a playing machine for a stopped one and sent no MIDI Stop.
+- **Fix:** both machines wait for the edit, then LOAD SONG, then the song position; the MIDI Stop goes out always. Tests: `mdDeskFirmwareTest songpos`, `mmDeskFirmwareTest songpos` (200 runs of each case, none wrong).
 
 ## B-212 · Monomachine: the question about losing kit edits did not say what had changed (fixed for 1.0)
 
