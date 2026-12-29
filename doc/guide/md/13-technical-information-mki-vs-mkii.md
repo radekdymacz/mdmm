@@ -21,7 +21,7 @@ The editor keeps to the limits of the machine. It refuses what the machine canno
 ![The limits as the editor shows them](shot:e2e-md-limits)
 
 ## DIFFERENCES BETWEEN THE MKI AND MKII MODELS
-<!-- rows: MD-208 MD-209 MD-210 @cbb868 -->
+<!-- rows: MD-208 MD-209 MD-210 @e70d37 -->
 
 ### Pattern length
 
@@ -37,7 +37,7 @@ The editor's Sampler has 48 ROM slots and 4 RAM slots.
 
 ### Design
 
-The MKI machine is silver, the MKII black. The editor gives its panel either colour: the MKI has a reddish-orange LCD with black pixels, the MKII an orange one. A note appears when you switch. Open the engine menu (the EMU OS entry in the LCD) and choose **PLATE: MKI** or **PLATE: MKII** to switch. The choice is kept for next time.
+The MKI machine is silver, the MKII black. The editor gives its panel either colour: the MKI has a reddish-orange LCD with black pixels, the MKII an orange one. A note appears when you switch. Open the engine menu (the EMU OS entry in the LCD) and choose **PLATE** to switch. MKI or MKII at its right says which one you have. The choice is kept for next time.
 
-![The PLATE entry in the engine menu](shot:e2e-md-top-plate)
+![The PLATE entry in the engine menu](shot:md-engine-menu)
  The choice is kept for the next time. It changes the colour only.

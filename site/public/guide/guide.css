@@ -178,7 +178,7 @@ kbd.gd-key { font: 600 .86em var(--font-mono); background: none; border: 0; padd
 	/* pictures: compact, and a click opens them full size */
 	.gd-web .gd-shot { max-width: 560px; margin: 18px 0; }
 	.gd-web .gd-shot .gd-ph { aspect-ratio: 16 / 9; max-height: 220px; width: 100%; }
-	.gd-web .gd-shot img { max-height: 340px; object-fit: contain; object-position: left top; background: var(--hw); }
+	.gd-web .gd-shot img { max-height: 361px; object-fit: contain; object-position: left top; background: var(--hw); }
 	.gd-zoom { display: block; cursor: zoom-in; }
 	.gd-zoom:hover img { border-color: var(--accent-ink); }
 

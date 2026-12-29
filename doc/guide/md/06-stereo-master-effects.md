@@ -8,7 +8,7 @@ The stereo master effects are four effects that work on the main outputs. The Rh
 
 The master effects are on the Mix workspace, below the track strips. A line above them shows the signal path: sends, Rhythm Echo, Gate Box, master EQ, Dynamix, main out. Tracks on the individual outputs A to F skip this chain.
 
-Each effect is a card with a name, a screen and eight value boxes. Drag a dot on the screen or a box to change a parameter.
+Each effect is a card with a name, a screen and eight value boxes. Drag a dot on the screen or a box to change a parameter. In a low window the screens fold away and the boxes stay.
 
 1. Click the **Mix** tab.
 2. Drag a value on one of the cards. The change is heard at once.

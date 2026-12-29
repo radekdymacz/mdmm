@@ -52,6 +52,17 @@ Which steps trigger the LFO is set in the sequencer: see "LFO trigs" below.
 
 Eleven keys, each with a small picture, choose the shape. They are, in order: TRI, ITRI, SAW, ISAW, SQR, ISQR, EXP, IEXP, RMP, IRMP and RND. Click a key to choose a shape. The picture of the LFO redraws.
 
+| Shape | One cycle |
+|---|---|
+| TRI | from the middle up to the top, down to the bottom, back to the middle |
+| SAW | rises from the bottom to the top, then drops |
+| SQR | half a cycle at the top, half at the bottom |
+| EXP | starts at the top and falls towards the middle, fast at first |
+| RMP | rises from the middle to the top in half a cycle, then rests in the middle |
+| RND | eight random steps |
+
+ITRI, ISAW, ISQR, IEXP and IRMP are the same shapes upside down.
+
 ## MULT
 <!-- rows: MM-138 @9dbb04 -->
 
@@ -60,12 +71,16 @@ MULT multiplies the speed. Its values are 1X, 2X, 4X, 8X, 16X, 32X and 64X.
 ## SPD
 <!-- rows: MM-139 @ba6f4b -->
 
-SPD sets the speed of the LFO. MULT multiplies it. Drag the value box.
+SPD sets the speed of the LFO, in time with the tempo. MULT multiplies it. Drag the value box.
+
+With MULT at 1X, SPD 64 gives one cycle in two bars and SPD 32 one cycle in four bars. Each step of MULT halves the time. At SPD 0 the LFO stands still.
 
 ## INTL
 <!-- rows: MM-140 @b72954 -->
 
-INTL is the interlace of the LFO. Drag the value box.
+INTL is the interlace of the LFO. It switches the effect of the LFO on and off in turn, in time with the tempo. While it is off, the target has its own value. Drag the value box.
+
+At 0 the LFO is always on. At 1 it is on for two beats and off for two beats. At 2 it is one beat of each, at 8 one step of each. A higher value switches faster. A trig that triggers the LFO starts it switched on.
 
 ## DPTH
 <!-- rows: MM-141 @e437fd -->

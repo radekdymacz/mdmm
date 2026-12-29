@@ -1,14 +1,16 @@
 # 1. Introduction, front panel and connectors
 <!-- summary: The editor's page in place of the front panel: workspaces, the LCD, the transport, the track rail and the connections to your audio and MIDI. -->
 
-The Machinedrum Editor runs the Elektron Machinedrum firmware (OS 1.63) behind one web page. You work on the page. It has no picture of the machine's front panel and no LCD with menus to step through: every function is a control on the page. The firmware does the work underneath, so the sound and the sequencer are the machine's.
+The Machinedrum Editor is a Machinedrum behind one page. You work on the page. It has no picture of the machine's front panel and no LCD with menus to step through: every function is a control on the page.
+
+Two engines can play underneath. With your ROM, the editor runs the machine's own firmware, OS 1.63, so the sound and the sequencer are the machine's. Without a ROM, the editor plays its own built-in engine. The page is the same for both. This guide describes the ROM engine. See "TWO ENGINES" in chapter 17 for what is different in the built-in one.
 
 This chapter maps the machine's front panel and rear connectors to the page. Later chapters follow the manual's order and say how to do each job.
 
 ## FRONT PANEL
-<!-- rows: MD-001 MD-002 MD-003 MD-004 MD-005 MD-006 MD-007 MD-008 MD-009 MD-010 MD-011 MD-012 MD-013 MD-014 MD-015 MD-016 MD-017 MD-018 MD-019 MD-020 MD-021 @e039de -->
+<!-- rows: MD-001 MD-002 MD-003 MD-004 MD-005 MD-006 MD-007 MD-008 MD-009 MD-010 MD-011 MD-012 MD-013 MD-014 MD-015 MD-016 MD-017 MD-018 MD-019 MD-020 MD-021 @55735e -->
 
-The page has three parts. The top bar holds the workspace tabs, the LCD and the Undo, Redo and GLOBAL keys. The track rail runs down the left side. The workspace fills the rest.
+The page has three parts. The top bar holds the workspace tabs, the LCD, the **Undo** and **Redo** arrows and the **GLOBAL** key. The track rail runs down the left side. The workspace fills the rest.
 
 ![The Machinedrum Editor](shot:md-workspaces)
 
@@ -18,13 +20,28 @@ The machine has pages that you reach with keys. The editor has workspaces that y
 
 | Workspace | Key | What it holds |
 |---|---|---|
-| Pattern | {key:workspace-1} | the step grid, the lock lane and the generators |
+| Pattern | {key:workspace-1} | the step grid, the lock lane and the rhythm generator |
 | Kit | {key:workspace-2} | the selected track's machine, effects, routing and LFO |
 | Mix | {key:workspace-3} | one strip a track, and the four master effects |
 | Sampler | {key:workspace-4} | the sample slots and the RAM machines |
 | Song | {key:workspace-5} | the song arrangement |
 
 The PLATE entry in the engine menu (the EMU OS entry in the LCD) switches the page between the silver MKI look and the black MKII look. It changes the colours only.
+
+### Icons and help
+
+Many keys are an icon. Rest the pointer on one to read its name and its shortcut. This guide calls each key by that name.
+
+| Icon | Name |
+|---|---|
+| two sheets | **Copy** |
+| a clipboard | **Paste** |
+| a bin | **Clear** or **Delete** |
+| a chevron under the clipboard keys | the menu **Copy…**, **Paste…**, **Clear…** |
+| a die | **GEN** on Pattern, **Randomise** on Kit |
+| curved arrows | **Undo** and **Redo** |
+
+**Copy**, **Clear** and **Paste** sit beside what they act on: over the grid on **Pattern**, over the sound on **Kit**, and on **Song** over the slots and beside the selected row. A round **?** beside a title opens a short help text. Messages show for a moment on the lower line of the LCD.
 
 ### From the front panel to the page
 
@@ -35,7 +52,7 @@ The PLATE entry in the engine menu (the EMU OS entry in the LCD) switches the pa
 | TRIG keys 1 to 16 | the steps of the grid, and the piano keys |
 | SYNTHESIS, EFFECTS and ROUTING key | groups on the Kit workspace, all in one view |
 | DATA ENTRY knobs A to H | the value boxes |
-| SCALE SETUP key and page LEDs | the **Page** key and four LEDs on the Pattern workspace |
+| SCALE SETUP key and page LEDs | the keys **1** to **4**, each with a light, over the grid on the Pattern workspace |
 | RECORD, PLAY, STOP | **REC** and the Play and Stop key in the LCD |
 | TEMPO key | the **Tempo** field of the LCD |
 | KIT key | the **Kit** field of the LCD |
@@ -83,7 +100,7 @@ The machine's FUNCTION key is the [⌥] key of the computer. Hold it while you p
 - {key:record}: live recording.
 - {key:clear-pattern}: clear the whole pattern.
 
-While you hold [⌥], the keys it changes say what they do then. **Clr** becomes **All**.
+While you hold [⌥], the keys it changes do their wider job. **Clear** on the Pattern workspace then clears the whole pattern.
 
 {gap:MD-005}The editor has no single key for every FUNCTION combination of the machine. Each combination is a control of its own, and the chapter for its job names it.{/gap}
 
@@ -109,16 +126,16 @@ The ‹ and › keys beside the pattern name step to the pattern before or after
 
 ### Level
 
-The machine's LEVEL knob sets the overall level of the selected track. It is stored in the kit, and it cannot be locked or modulated by an LFO. In the editor it is the **LEV** box at the top of each strip on the Mix workspace.
+The machine's LEVEL knob sets the overall level of the selected track. It is stored in the kit, and it cannot be locked or modulated by an LFO. In the editor it is the big fader of each strip on the Mix workspace. The number over it is the level, from 0 to 127.
 
 1. Press {key:workspace-3} for the Mix workspace.
-2. Drag the **LEV** box of a track up or down, or scroll the wheel over it. The kit that plays takes the new level at once.
-3. Double-click the box to set it back to 100.
+2. Drag the fader of a track up or down, or scroll the wheel over it. The kit that plays takes the new level at once.
+3. Double-click the fader to set it back to 100.
 4. {key:undo} takes each change back.
 
-![The Mix workspace with a LEV box on each strip](shot:e2e-md-mix-lev)
+![The Mix workspace with a level fader on each strip](shot:e2e-md-mix-lev)
 
-**VOL** under it is the track's volume on the routing page. It is a different value: VOL can be locked, LEV cannot.
+**VOL** under the fader is the track's volume on the routing page. It is a different value: **VOL** can be locked, the level cannot.
 
 ### Tempo
 
@@ -148,7 +165,7 @@ On the machine you press a DATA ENTRY knob in to turn it in coarse steps. In the
 
 ### The three parameter pages
 
-The machine shows the synthesis, effects and routing parameters one page at a time. The Kit workspace shows all three at once, in groups. A small word at the right of a group's title names the machine's page that holds its knobs.
+The machine shows the synthesis, effects and routing parameters one page at a time. The Kit workspace shows all three at once, in groups.
 
 ### Recording and the transport
 
@@ -201,13 +218,13 @@ The piano keys play the selected track from any workspace: {key:piano-white} pla
 
 A pattern of 64 steps has four pages of 16.
 
-- Click **Page** to show the next page. Hold [⇧] and click to show the previous one. The left and right square bracket keys do the same.
-- Four LEDs beside the key show the pages the pattern has. The page that plays is lit. Click an LED to show that page.
-- If the pattern has one page, click **×2** on the LCD to double its length. The LEDs then show the pages of the new length.
+- Click **1**, **2**, **3** or **4** over the grid to show that page. {key:page-prev-next} go to the page before and after.
+- There is a key for each page the pattern has. The light on the page that plays is on.
+- If the pattern has one page, click <LEN> ×2 on the LCD to double its length. A key for the new page appears.
 - **All** shows every step at once. It is on when the editor starts.
-- **Fol** makes the page follow the play position. With **Fol** on and the machine playing, the lit LED moves to the second page when the position passes step 16.
+- **Follow**, the arrow beside the page keys, makes the page follow the play position. The page changes when the position passes step 16.
 
-![The Pattern workspace with its page LEDs](shot:md-sequence-workspace)
+![The Pattern workspace with its page keys](shot:md-sequence-workspace)
 
 ## REAR CONNECTORS
 <!-- rows: MD-022 MD-023 MD-024 MD-025 MD-026 @a52684 -->
@@ -236,14 +253,12 @@ The input starts **MUTED**, so that a microphone and speakers cannot feed back. 
 
 A track plays the input when its machine is one of the External input machines (INP). Choose one with the machine key on the Kit workspace.
 
-![The AUDIO / MIDI settings](shot:md-audio-midi)
-
 ### Outputs
 
 The machine has a main output and six individual outputs, A to F. Each track goes to one of them.
 
 1. Open the Mix workspace.
-2. Click **OUT** at the foot of a track's strip. The key reads OUT MAIN, OUT A, and on to OUT F, and each click goes to the next.
+2. Click the key of a track in the row **OUT**. It reads MAIN, then A, and on to F, and each click goes to the next.
 
 A track on A to F skips the master effects. The **Routing** card of the GLOBAL panel has the same 16 keys.
 

@@ -3,16 +3,33 @@
 
 The Monomachine has a front panel of keys and knobs, an LCD, a keyboard on the SFX-6 and a row of sockets at the back. The editor has none of these as pictures. Its page holds the same functions as controls of its own, and this chapter names, for each part of the machine, the control that does its job.
 
-The page has a top bar and a body. The top bar holds the workspace tabs, the LCD with its two lines, and the setup keys **Undo**, **Redo**, **Global** and **Learn**. The MKI / MKII plate is in the engine menu of the LCD. The body shows the track rail on the left and the workspace on the right.
+Two engines can play underneath. With your ROM, the editor runs the machine's own firmware, OS 1.32B. Without a ROM, the editor plays its own built-in engine. The page is the same for both. This guide describes the ROM engine. See "TWO ENGINES" in chapter 24 for what is different in the built-in one.
+
+The page has a top bar and a body. The top bar holds the workspace tabs, the LCD with its two lines, the **Undo** and **Redo** arrows and the **Global** key. The MKI / MKII plate is in the engine menu of the LCD. The body shows the track rail on the left and the workspace on the right.
 
 ![The Monomachine Editor](shot:mm-page-overview)
 
 The workspaces are **Pattern**, **Kit**, **Mix**, **Perform** and **Song**. Press {key:workspace-1} to {key:workspace-5} to go to one. A sixth workspace, **Control**, appears only when the plug-in has MIDI mapping on, and it is pressed with {key:workspace-6}.
 
+## ICONS AND HELP
+
+Many keys are an icon. Rest the pointer on one to read its name and its shortcut. This guide calls each key by that name.
+
+| Icon | Name |
+|---|---|
+| two sheets | **Copy** |
+| a clipboard | **Paste** |
+| a bin | **Clear** or **Delete** |
+| a chevron beside the clipboard | the menu **Copy…**, **Paste…**, **Clear…** |
+| a die | **GEN** on Pattern, **Randomise** on Kit, **Random** on Perform |
+| curved arrows | **Undo** and **Redo** |
+
+**Copy**, **Clear** and **Paste** sit beside what they act on: over the roll on **Pattern**, over the sound on **Kit**, beside the assign rows on **Perform**, and on **Song** over the slots and beside the selected row. A round **?** beside a title opens a short help text. Messages show for a moment on the lower line of the LCD.
+
 ## MASTER VOLUME AND LCD
 <!-- rows: MM-012 MM-013 @428894 -->
 
-The machine has one master volume knob. The editor has none: the application or the host sets the output level.
+The machine has one master volume knob. In the editor it is the volume line at the right end of the LCD. See "THE OUTPUT METER AND VOLUME" in chapter 24.
 
 The LCD of the machine is the **LCD** in the top bar. It holds the fields <TEMPO>, <POSITION>, <PATTERN>, <KIT> and <LOCKS>, the record and play keys, and a second line of fields that changes with the workspace. Chapter 3 describes it.
 
@@ -53,7 +70,7 @@ The machine's accelerated edit, where you press a knob and turn it for larger st
 
 The machine has seven DATA pages for each track: SYN, AMP, FLT, EFX, LF1, LF2 and LF3. It shows one at a time on its eight knobs. The **Kit** workspace shows every page of the selected track at once, in groups of a few values. The **Pattern** workspace has the page tabs SYN, AMP, FLT, EFX, LF1, LF2 and LF3 in the track rail. They choose the parameters the lock lane edits.
 
-Pressing both DATA PAGE keys on the machine opens the multi envelope. In the editor the multi envelope is the first card of the **Perform** workspace. What it shapes depends on the multi trig mode of the kit, which the card names: see chapter 9.
+Pressing both DATA PAGE keys on the machine opens the multi envelope. In the editor the multi envelope is the card at the lower right of the **Perform** workspace. What it shapes depends on the multi trig mode of the kit, which the card names: see chapter 9.
 
 ![The Multi envelope card in the Perform workspace](shot:mm-perform-menv)
 
@@ -100,19 +117,17 @@ NOTE: Mutes act on notes. A sound that already plays rings out.
 
 The <TEMPO> field of the LCD is the tempo window of the machine. Drag it up or down: a pixel is half a beat per minute, and [⇧] makes it a tenth. With the field focused, the arrow keys step it.
 
-To tap a tempo, press {key:tap-tempo-shift}. The editor uses the average of your last taps. On every workspace except **Pattern** a plain {key:tap-tempo} taps too. On **Pattern** that key switches the piano roll's Draw mode.
+To tap a tempo, press {key:tap-tempo-shift}. The editor uses the average of your last taps. A plain {key:tap-tempo} taps too.
 
-To tap a tempo on **Pattern**:
-
-1. Press {key:tap-tempo-shift} five times, about half a second apart.
-2. <TEMPO> follows your taps. Draw mode stays as it was.
+1. Press {key:tap-tempo} five times, about half a second apart.
+2. <TEMPO> follows your taps.
 
 NOTE: In a DAW the host sets the tempo. The field is marked and refuses an edit, with a note that says to change it in the DAW. **Tempo in** INT in GLOBAL gives the machine its own clock (chapter 12).
 
 ## FUNCTION KEY
 <!-- rows: MM-024 @8df7bf -->
 
-The machine's [FUNCTION] key gives the other keys a second job. The editor has no such key. The second jobs are separate controls on the page, or they follow a modifier key of your computer. Hold [⌥] and the keys it changes say what they do then: <CLR> becomes the clear of the whole pattern, for example.
+The machine's [FUNCTION] key gives the other keys a second job. The editor has no such key. The second jobs are separate controls on the page, or they follow a modifier key of your computer. Hold [⌥] and the keys it changes do their wider job: **Clear** on **Pattern** then clears the whole pattern, for example.
 
 ## KIT AND SONG KEYS
 <!-- rows: MM-025 MM-026 @d2a720 -->
@@ -201,14 +216,14 @@ The machine's BANK GROUP and BANK keys choose the pattern bank. The pattern choo
 
 The keys that open the secondary windows, ARP, TRANSPOSE, SWING and SLIDE, are as follows.
 
-- **Arp** and **Transpose** are tabs of the dock in the **Pattern** workspace. The **Kit** workspace has keys that go to them.
+- **Arp** and **Trans** are tabs over the lock lane in the **Pattern** workspace. The **Kit** workspace has keys that go to them.
 - Swing is **Swing** in the step menu of the **Pattern** workspace, and the <SWG> field of the LCD's second line.
 - Slide is **Slide** in the step menu of the **Pattern** workspace.
 
 ## RECORD, PLAY AND STOP
-<!-- rows: MM-039 MM-040 MM-041 MM-042 MM-043 MM-044 @f9d2fa -->
+<!-- rows: MM-039 MM-040 MM-041 MM-042 MM-043 MM-044 @33ac94 -->
 
-The record and play keys are at the top right of the LCD.
+The record and play keys are at the left of the LCD.
 
 - Press {key:play-stop} or click the play key. The machine plays. Press it again to stop. After clicking in the piano roll, wait for the pattern to reach the machine. If the editor says the panel is busy, press the key again.
 - Click the record key while the machine is stopped to switch grid recording on. Editing steps on the page does not need it.
@@ -252,7 +267,7 @@ Right-click the play key for the same menu, or press {key:panic}. The editor sen
 
 NOTE: Over a MIDI cable the pause is MIDI Stop and Continue, which the Monomachine takes only with <TRANSPORT> set to ACCEPT (GLOBAL, CONTROL IN). The editor asks to set it the first time.
 
-COPY, CLEAR and PASTE are the three keys under the LCD, <COPY>, <CLR> and <PASTE>, with {key:copy}, {key:delete} and {key:paste}. What they act on depends on the workspace:
+COPY, CLEAR and PASTE are the icons **Copy**, **Clear** and **Paste** on the workspace, with {key:copy}, {key:delete} and {key:paste}. What they act on depends on the workspace:
 
 | Workspace | They act on |
 |---|---|
@@ -261,14 +276,14 @@ COPY, CLEAR and PASTE are the three keys under the LCD, <COPY>, <CLR> and <PASTE
 | **Perform** | the assign tabs of the selected track |
 | **Song** | the selected song row |
 
-{key:clear-pattern} on **Pattern** clears the whole pattern. Clicking <CLR> with [⌥] held does the same.
+{key:clear-pattern} on **Pattern** clears the whole pattern. Clicking **Clear** with [⌥] held does the same.
 
 To copy and paste steps:
 
 1. Click **Pattern**. Click a note with [⌘] held to select it.
-2. Press {key:copy}, or click <COPY> on the LCD.
-3. Click an empty step with [⌘] held, then press {key:paste}, or click <PASTE>. The note lands at the selected step.
-4. With nothing selected, {key:delete} clears nothing. Click <CLR> to clear the page shown.
+2. Press {key:copy}, or click **Copy** over the roll.
+3. Click an empty step with [⌘] held, then press {key:paste}, or click **Paste**. The note lands at the selected step.
+4. With nothing selected, {key:delete} clears nothing. Click **Clear** to clear the page shown.
 5. Press {key:undo} twice to put the track back as it was.
 
 To paste the same steps into several tracks, select the steps, press {key:copy} and press [ESC]. Shift-click the headers of the tracks to mark them and press {key:paste}. Each marked track gets the copied steps.
@@ -276,11 +291,11 @@ To paste the same steps into several tracks, select the steps, press {key:copy} 
 ## SCALE KEY
 <!-- rows: MM-045 MM-046 @e83b74 -->
 
-The machine's [SCALE] key shows one page of 16 steps. In the editor press **Page** in the **Pattern** workspace, or press the square bracket keys, to step through the pages. Four lights show the pages the pattern has and which one is shown.
+The machine's [SCALE] key shows one page of 16 steps. In the editor the page keys **1** to **4** are over the roll in the **Pattern** workspace, one for each page the pattern has. The light on the page that plays is on.
 
-1. Click **Pattern**, then switch **ALL** off. The roll shows one page of 16 steps.
-2. Click **Page**. The next page shows, when the pattern is longer than 16 steps.
-3. Press {key:page-prev-next} to go back. Click **ALL** to show every step again.
+1. Click **Pattern**, then click **2**. The roll shows the second page of 16 steps.
+2. Press {key:page-prev-next} to go to the page before or after.
+3. Click **All** to show every step again.
 
 ![The pages of a pattern](shot:e2e-mm-seq-pages)
 
@@ -307,8 +322,8 @@ On the machine [TRIG SELECT] chooses which trig track the TRIG keys edit: AMP, F
 The SFX-6 has a keyboard and a joystick. The editor has the same functions on the **Perform** workspace.
 
 - The keyboard at the foot plays notes. The bar above it has four modes: **Auto track**, **Multi trig**, **Multi map** and **Poly**.
-- The **Assign** card has a joystick pad. Drag the stick. It springs back when you let go. On the machine's tabletop models the pad sends pitch bend, CC 1 and CC 2. **HOLD** keeps the stick where it is. **RANDOM** moves the stick by itself inside a region that you draw with **REGION**.
-- **Multi trig** and **Multi map** are keys of the card.
+- The big square at the left is the joystick. Drag the stick. It springs back when you let go. On the machine's tabletop models it sends pitch bend, CC 1 and CC 2. The icons beside it are **Hold**, **Random**, **Region** and **Mirror**. **Hold** keeps the stick where it is. **Random** moves the stick by itself inside a region that you draw with **Region**.
+- The rows of **Joystick · Assign** say what the stick moves: see chapter 9.
 - The **Octave** stepper moves the on-screen keyboard over all 128 notes, from MIDI 0 up to 127.
 - **Follow** moves the keyboard to the octave of a note you play. It moves only for a note outside the four octaves shown, and only when no other key is held. A click on the keys never moves it. Press **Follow** again to turn it off. The Octave stepper works as before.
 
@@ -316,9 +331,9 @@ To use the Perform keyboard and joystick:
 
 1. Click **Perform**, then click a key of the keyboard. The note goes to the machine.
 2. Hold a key with the mouse. It is lit. Let go and no key is lit.
-3. Drag the joystick of the **Assign** card and let go. The moves reach the machine and the stick springs back.
-   Click **HOLD** and drag the stick again. When you let go, the stick stays where it is and the machine keeps the value. Click **HOLD** again. The stick returns to the middle.
-   Click **REGION**, drag a rectangle on the pad and click **REGION** again. Click **RANDOM**. The stick moves by itself inside the rectangle. The **Speed** stepper sets how fast it moves, from 1 to 10. Click **RANDOM** again, press STOP or press Panic to end it. STOP and RANDOM return the stick to the middle, and Panic also ends HOLD.
+3. Drag the joystick and let go. The moves reach the machine and the stick springs back.
+   Click **Hold** and drag the stick again. When you let go, the stick stays where it is and the machine keeps the value. Click **Hold** again. The stick returns to the middle.
+   Click **Region**, drag a rectangle on the pad and click **Region** again. Click **Random**. The stick moves by itself inside the rectangle. The **Speed** stepper sets how fast it moves, from 1 to 10. Click **Random** again, press STOP or press Panic to end it. STOP and **Random** return the stick to the middle, and Panic also ends **Hold**.
    Play a note with a MIDI keyboard that lies outside the four octaves shown. With **Follow** lit, the keyboard moves to its octave.
 4. Click **Multi trig**, then SPLIT KEY. Click the first mode again, then **Auto track**.
 5. Click **Multi map**, then **Edit Multi map…**. The map table opens in its own window. Click **Split selected range** to add a range, and click **×** on the new range to take it away.
@@ -340,13 +355,13 @@ In a plug-in the host routes MIDI. The machine's own MIDI out, which carries not
 
 ### Audio inputs and outputs
 
-The audio the host gives the plug-in goes to the machine's inputs. In the **Mix** workspace each FX machine has an **In** selector: NEIBOR, INP A, INP B, INP AB or a bus. This is where you choose which input the machine reads.
+The audio the host gives the plug-in goes to the machine's inputs. In the **Mix** workspace the strip of each FX machine has an input menu, the last row over **M** and **S**: NEIBOR, INP A, INP B, INP AB or a bus. This is where you choose which input the machine reads.
 
-Each track has **Out** keys AB, CD and EF. The routing keys under the strips set the global routing: 3xSTEREO, 3xSTEREO + AB = MIX or 6xMONO. A multi-output VST3 host receives the extra pairs. Other hosts receive the main pair.
+Each track has the output keys AB, CD and EF. The routing keys under the strips set the global routing: 3xSTEREO, 3xSTEREO + AB = MIX or 6xMONO. A multi-output VST3 host receives the extra pairs. Other hosts receive the main pair.
 
 The headphone output has no counterpart. It is a copy of the AB pair.
 
 ## CONNECTING
 <!-- rows: MM-060 @4c91b0 -->
 
-Mounting, cabling, cleaning and the battery are matters for the hardware. The editor needs only the firmware image, which it asks for on the first start.
+Mounting, cabling, cleaning and the battery are matters for the hardware. The editor needs no cable. It plays its built-in engine at once, and runs the machine's own firmware when you give it your ROM.

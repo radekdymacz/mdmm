@@ -58,7 +58,7 @@
 <article class="gd-article">
 <header class="gd-chead"><h1><span class="gd-cnum" aria-hidden="true">9</span><span class="gd-ctitle">Song mode</span></h1><p class="gd-cmeta">MD manual pp.51-56</p></header>
 <div class="gd-intro gd-prose"><p>The song mode plays patterns in a set order. Each row of a song names a pattern and how it plays: how many times, the whole pattern or a part of it, with some tracks muted, at a tempo of its own. Command rows loop back, jump forward or halt the song.</p>
-<p>In the editor the song mode is the <b class="gd-ui">Song</b> workspace. Press <kbd class="gd-key">[5]</kbd>, or click the <b class="gd-ui">Song</b> tab. The <b class="gd-ui">Songs</b> column on the left holds the 32 song slots. The middle column holds the <b class="gd-ui">PATTERN</b>, <b class="gd-ui">CHAIN</b> and <b class="gd-ui">SONG</b> keys over the pattern palette, and in song mode the <b class="gd-ui">Selected row</b>. On the right, the <b class="gd-ui">Arrangement</b> shows every row of the song as a cell, 16 cells to a line.</p>
+<p>In the editor the song mode is the <b class="gd-ui">Song</b> workspace. Press <kbd class="gd-key">[5]</kbd>, or click the <b class="gd-ui">Song</b> tab. The <b class="gd-ui">Songs</b> column on the left holds the 32 song slots. The middle column holds the <b class="gd-ui">PATTERN</b>, <b class="gd-ui">CHAIN</b> and <b class="gd-ui">SONG</b> keys over the pattern palette, and under it the selected row. On the right, the <b class="gd-ui">Arrangement</b> shows every row of the song as a cell, 16 cells to a line.</p>
 <figure class="gd-shot"><a class="gd-zoom" href="/guide/shots/md-song-workspace.webp" aria-label="Open the picture full size: The Song workspace"><img src="/guide/shots/md-song-workspace.webp" width="1440" height="924" alt="The Song workspace" loading="lazy"></a><figcaption>The Song workspace</figcaption></figure>
 <p>The machine plays the song. The editor writes the song into the machine and shows what the machine reports: the mode, the row that plays and the tempo.</p>
 <p>The three keys over the palette say what the machine plays and what a click on a pad does:</p>
@@ -95,7 +95,7 @@
 <p class="gd-ref">MD manual p.52</p>
 <p>Click a cell of the arrangement to select that row. Press <kbd class="gd-key">[←]</kbd> or <kbd class="gd-key">[→]</kbd> to move to the previous or next row. A selected row is the one you edit.</p>
 <p>To start the song from a row:</p>
-<ol class="gd-steps"><li>Click the row's cell in the arrangement.</li><li>Click <b class="gd-ui">▶ From here</b> in the <b class="gd-ui">Selected row</b> card, or press <kbd class="gd-key">[ENTER]</kbd>.</li></ol>
+<ol class="gd-steps"><li>Click the row's cell in the arrangement.</li><li>Click <b class="gd-ui">Play from here</b> in the <b class="gd-ui">Selected</b> card, or press <kbd class="gd-key">[ENTER]</kbd>. You can also right-click the cell and choose <b class="gd-ui">Play from here</b>.</li></ol>
 <p>The machine goes to SONG mode if it was in pattern mode and plays the song from the first step of that row. The editor sends the machine a MIDI song position, the steps of the rows before it, and then Continue.</p>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>A loop or jump row before the chosen row cannot be counted through. The editor says so; start the song and let it play to the row. The machine's <b class="gd-light">&lt;CTRL IN&gt;</b> must be on.</p></aside>
 </div></section>
@@ -103,19 +103,21 @@
 <div class="gd-body gd-prose"><h2 id="song-editing-h">SONG EDITING <a class="gd-anchor" href="#song-editing" aria-label="Link to SONG EDITING">#</a></h2>
 <p class="gd-ref">MD manual p.53</p>
 <h4 class="gd-h3" id="add-patterns">Add patterns</h4>
-<p>The pattern palette shows the 128 patterns by bank. Click <b class="gd-ui">SONG</b> over it. Each pad gives the pattern's name and its length, or &quot;empty&quot;.</p>
+<p>The pattern palette shows the 128 patterns by bank. Click <b class="gd-ui">SONG</b> over it. Each pad gives the pattern's name and its length. A lit pad holds trigs.</p>
 <ol class="gd-steps"><li>Click a bank letter.</li><li>Click a pad. The pattern goes into the song after the selected row, and the new row is selected.</li></ol>
 <p>You can also drag a pad onto the arrangement. It lands on the cell you drop it on. Drop it on the empty end of the arrangement and the row is added at the end. The <b class="gd-light">&lt;BARS&gt;</b> count on the LCD goes up with each row.</p>
 <h4 class="gd-h3" id="set-how-a-row-plays">Set how a row plays</h4>
-<p>Select the row. The <b class="gd-ui">Selected row</b> card shows its values.</p>
+<p>Select the row. The <b class="gd-ui">Selected</b> card shows its values. It is there in <b class="gd-ui">PATTERN</b> and <b class="gd-ui">SONG</b>, not in <b class="gd-ui">CHAIN</b>.</p>
 <ul class="gd-list"><li><b class="gd-ui">Row</b> shows the row number and the pattern. Click <b class="gd-ui">‹</b> or <b class="gd-ui">›</b> to choose another pattern.</li><li><b class="gd-ui">Repeat</b> sets how many times the row plays, 1 to 64.</li><li><b class="gd-ui">Tempo</b> reads <b class="gd-ui">Keep</b> while the row plays at the tempo before it. Click <b class="gd-ui">Keep</b> to give the row a tempo of its own, then click <b class="gd-ui">−</b> or <b class="gd-ui">+</b>, 30 to 300 beats per minute. Click <b class="gd-ui">Keep</b> again to take it off.</li></ul>
 <p>Hold <kbd class="gd-key">[⇧]</kbd> and click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> to change a value ten at a time.</p>
 <h4 class="gd-h3" id="change-the-rows">Change the rows</h4>
-<p>The buttons in the header of the <b class="gd-ui">Selected row</b> card are:</p>
-<ul class="gd-list"><li><b class="gd-ui">←</b> and <b class="gd-ui">→</b> move the row one place.</li><li><b class="gd-ui">Duplicate</b> copies the row to the place after it.</li><li><b class="gd-ui">Add loop</b> adds a loop row. See &quot;SONG LOOP&quot;.</li><li><b class="gd-ui">Delete</b> removes the row.</li></ul>
+<p>The keys in the header of the <b class="gd-ui">Selected</b> card are icons. From the left:</p>
+<ul class="gd-list"><li><b class="gd-ui">Play from here</b> starts the song at the row.</li><li><b class="gd-ui">Move left</b> and <b class="gd-ui">Move right</b> move the row one place.</li><li><b class="gd-ui">Copy</b> and <b class="gd-ui">Paste</b> copy the row and put it after the selected row.</li><li><b class="gd-ui">Duplicate</b> copies the row to the place after it.</li><li><b class="gd-ui">Add loop</b> adds a loop row. See &quot;SONG LOOP&quot;.</li><li><b class="gd-ui">Delete row</b> removes the row.</li></ul>
 <p>You can also drag a cell to move it.</p>
+<h4 class="gd-h3" id="the-row-menu">The row menu</h4>
+<p>Right-click a row in the arrangement for its menu. It holds <b class="gd-ui">Play from here</b>, <b class="gd-ui">Duplicate</b>, <b class="gd-ui">Add loop</b>, <b class="gd-ui">Move left</b>, <b class="gd-ui">Move right</b> and <b class="gd-ui">Remove</b>, with the key of those that have one. The menu acts on the row you clicked, and that row is then the selected one.</p>
 <h4 class="gd-h3" id="copy-paste-and-undo">Copy, paste and undo</h4>
-<p>Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[C]</kbd> to copy the selected row. Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[V]</kbd> to put it after the selected row. Press <kbd class="gd-key">[DELETE]</kbd> or <kbd class="gd-key">[BACKSPACE]</kbd> to delete the row. Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd> to undo the last edit, and <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[⇧]</kbd> + <kbd class="gd-key">[Z]</kbd> to put it back.</p>
+<p>Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[C]</kbd> to copy the selected row, or click <b class="gd-ui">Copy</b> in the <b class="gd-ui">Selected</b> card. Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[V]</kbd> to put it after the selected row. Press <kbd class="gd-key">[DELETE]</kbd> or <kbd class="gd-key">[BACKSPACE]</kbd> to delete the row. Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd> to undo the last edit, and <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[⇧]</kbd> + <kbd class="gd-key">[Z]</kbd> to put it back.</p>
 <figure class="gd-shot"><a class="gd-zoom" href="/guide/shots/e2e-md-song-arrange-rows.webp" aria-label="Open the picture full size: Rows added and deleted in the arrangement"><img src="/guide/shots/e2e-md-song-arrange-rows.webp" width="1440" height="924" alt="Rows added and deleted in the arrangement" loading="lazy"></a><figcaption>Rows added and deleted in the arrangement</figcaption></figure>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>A song holds 256 rows. The editor refuses a row past that.</p></aside>
 <h4 class="gd-h3" id="the-end-row">The END row</h4>
@@ -146,7 +148,7 @@
 <div class="gd-body gd-prose"><h2 id="song-loop-h">SONG LOOP <a class="gd-anchor" href="#song-loop" aria-label="Link to SONG LOOP">#</a></h2>
 <p class="gd-ref">MD manual p.54</p>
 <p>A loop row sends the song back to an earlier row, a set number of times. Loops keep a song short and its shape clear.</p>
-<ol class="gd-steps"><li>Select the last row of the part to repeat.</li><li>Click <b class="gd-ui">Add loop</b> in the header of the <b class="gd-ui">Selected row</b> card. A loop row goes in after it. Its cell reads ↺ and the row it goes back to.</li><li>Click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> beside <b class="gd-ui">Back to</b> to set the first row of the part.</li><li>Click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> beside <b class="gd-ui">Times</b> to set how many times the part plays, 2 to 64. Click <b class="gd-ui">Forever</b> for a loop that never ends. The cell shows ∞.</li></ol>
+<ol class="gd-steps"><li>Select the last row of the part to repeat.</li><li>Click <b class="gd-ui">Add loop</b> in the header of the <b class="gd-ui">Selected</b> card. A loop row goes in after it. Its cell reads ↺ and the row it goes back to.</li><li>Click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> beside <b class="gd-ui">Back to</b> to set the first row of the part.</li><li>Click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> beside <b class="gd-ui">Times</b> to set how many times the part plays, 2 to 64. Click <b class="gd-ui">Forever</b> for a loop that never ends. The cell shows ∞.</li></ol>
 <figure class="gd-shot"><a class="gd-zoom" href="/guide/shots/md-song-loop.webp" aria-label="Open the picture full size: A loop row"><img src="/guide/shots/md-song-loop.webp" width="1440" height="924" alt="A loop row" loading="lazy"></a><figcaption>A loop row</figcaption></figure>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>Loops can sit inside other loops.</p></aside>
 <aside class="gd-note gd-tip"><span class="gd-notelab">Tip</span><p>A loop that runs for ever is good live. Select the row you want next while it plays.</p></aside>
@@ -179,7 +181,7 @@
 <ol class="gd-steps"><li>Select an empty slot, or a slot to write over, in the <b class="gd-ui">Songs</b> column.</li><li>Click <b class="gd-ui">Save to…</b>. The slot shows a name field with the name of the machine's song.</li><li>Type a name, up to 16 characters, and press <kbd class="gd-key">[RETURN]</kbd>. Press <kbd class="gd-key">[ESC]</kbd> to cancel.</li></ol>
 <p>The slot now holds the song, with the new name. The machine still holds the song it had.</p>
 <h4 class="gd-h3" id="name-a-song">Name a song</h4>
-<ol class="gd-steps"><li>Select the slot.</li><li>Click <b class="gd-ui">Rename</b>, press <kbd class="gd-key">[F2]</kbd>, or double-click the slot.</li><li>Type the name and press <kbd class="gd-key">[RETURN]</kbd>.</li></ol>
+<ol class="gd-steps"><li>Select the slot.</li><li>Click its name, or press <kbd class="gd-key">[F2]</kbd>.</li><li>Type the name and press <kbd class="gd-key">[RETURN]</kbd>.</li></ol>
 <p>Names are in capitals. The editor keeps to letters, digits, spaces and a few signs.</p>
 <h4 class="gd-h3" id="copy-paste-and-clear-a-slot">Copy, paste and clear a slot</h4>
 <ol class="gd-steps"><li>Select a slot and click <b class="gd-ui">Copy</b>, or press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[C]</kbd>.</li><li>Select another slot and click <b class="gd-ui">Paste</b>, or press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[V]</kbd>. The slot holds a copy of the song, with its name.</li></ol>

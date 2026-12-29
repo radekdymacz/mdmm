@@ -426,10 +426,13 @@ ${all}
 /* ---------- the front of the guide: /guide/ (the choice of manual), /guide/start/, /guide/keys/ ---------- */
 
 const PDF = { md: 'machinedrum-editor-guide.pdf', mm: 'monomachine-editor-guide.pdf' };
-const PICTURE = { md: 'md-seq-mk2', mm: 'mm-seq' };
+// two of the guide's own snapshots (the stand-in machine), not the site's pictures
+const PICTURE = { md: 'md-workspaces', mm: 'mm-overview' };
 const COVERS = { md: 'The Machinedrum Editor, chapter by chapter in the order of the Machinedrum manual: the sequencer, sounds, kits, the sampler, songs and the rest.', mm: 'The Monomachine Editor, chapter by chapter in the order of the Monomachine manual: the sequencer, sounds, performance, songs and the rest.' };
 
 function pictureHtml(name, alt) {
+	const own = path.join(GUIDE, 'shots', `${name}.webp`);
+	if (fs.existsSync(own)) { const { w, h } = snapSize(own); return `<picture><img src="/guide/shots/${name}.webp" width="${w}" height="${h}" alt="${esc(alt)}" loading="lazy"></picture>`; }
 	const f = (size, ext) => path.join(root, 'site', 'public', 'shots', `${name}-${size}.${ext}`);
 	if (!fs.existsSync(f(1440, 'png'))) return '';
 	const { w, h } = pngSize(f(1440, 'png'));

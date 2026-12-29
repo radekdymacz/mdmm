@@ -19,9 +19,11 @@ The group **LFO target** has two menus.
 1. Open the first menu and choose the track the LFO moves. Entries read T1 and the track's sound.
 2. Open the second menu and choose the parameter. It lists the synthesis, effects and routing parameters of that track.
 
-To move another LFO, choose that LFO's track and then **LFOS**, **LFOD** or **LFOM**. These are its speed, depth and mix. The machine applies its own rule for which LFO may move which.
+To move another LFO, choose that LFO's track and then **LFOS**, **LFOD** or **LFOM**. These are its speed, depth and mix. The machine works through the LFOs in the order of the tracks.
 
 An LFO can move a parameter of another LFO, its own included: choose **LFOS** of the same track as the target, and the LFO changes its own speed.
+
+TIP: To move the depth or the mix of another LFO, put the moving LFO on a track with a lower number. The speed can be moved from any track.
 
 When you choose another track, the parameter stays if the new track has it. If not, the first parameter of the new track is chosen.
 
@@ -78,7 +80,7 @@ An LFO can also move several parameters of a machine at once, one parameter for 
 NOTE: The screens draw each LFO on its own. The editor does not draw the sum of two LFOs on one target.
 
 ## COPY, PASTE, CLEAR AND UNDO
-<!-- rows: MD-086 @885b92 -->
+<!-- rows: MD-086 @47f697 -->
 
 The LFO is part of the track's sound. Copy and paste on the Kit workspace take the machine, its values, its level and its LFO together: see "Copy machine" in chapter 3. Press {key:undo} to take an edit back.
 
@@ -95,6 +97,6 @@ To copy, paste or clear the LFO alone:
 
 NOTE: An LFO that moved a parameter of its own track moves the same parameter of the track it is pasted on. An LFO that moved another track keeps that target.
 
-The LFO is also a part of **Copy…**, **Paste…** and **Clear…** in the LCD's **▾** menu: see "Track copy" in chapter 8.
+The LFO is also a part of **Copy…**, **Paste…** and **Clear…** in the menu beside **Paste** on **Pattern** and **Kit**: see "Track copy" in chapter 8.
 
 LFO settings are stored in the kit. Save the kit to keep them.

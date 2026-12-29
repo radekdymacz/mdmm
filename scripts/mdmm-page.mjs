@@ -15,6 +15,8 @@
 //     --jobs N: N pages per editor at once, each with its own host, each every N-th journey (default 2)
 //     --shuffle [SEED]: the journeys in a seeded random order (the seed is printed; no SEED: a random one); the same seed, the same order
 //     --list: print the names the selector, tier and shuffle choose (one line per editor: "<md|mm>: name name ...") and exit
+//     --shots: each journey leaves a snapshot of the page at its proof moment in its page.log, as the end-to-end run's do (scripts/mdmm-snap.py
+//       renders them; scripts/mdmm-guide-shots.py takes the user guide's pictures this way)
 //     --isolate: every journey in a page and a host of its own, fresh from the start: a journey that passes here and fails in a run
 //       (or the other way round) depends on one before it (Radek's rule 2026-10-13: every journey is independent,
 //       doc/modern-ux/JOURNEYS.md). --jobs N then means N journeys at once per editor. Combines with --shuffle (the order they start in).
@@ -23,7 +25,7 @@
 //     (killed when the page closes), live reload: a CSS save swaps the stylesheet in place, a JS or HTML save reloads the page, a design
 //     source save runs the sync script first, a C++ save rebuilds deskStubHost (MDMM_PREVIEW_BUILD) and reloads. Default port 8791 (md), 8792 (mm).
 // Environment: MDMM_CHROME (Chrome's binary), MDMM_CHROME_ARGS (more Chrome flags, space separated), MDMM_STUB_HOST (deskStubHost's binary; default: the newest under temp/),
-// MDMM_PAGE_OUT (the report folder, default temp/page/<date-time>). Prints the JOURNEY lines and a total; exits 1 on any
+// MDMM_PAGE_VERSION (the version the page shows; default: the editors' own), MDMM_PAGE_OUT (the report folder, default temp/page/<date-time>). Prints the JOURNEY lines and a total; exits 1 on any
 // FAIL, a page that never said JOURNEYS DONE, a command outside the contract or a page error.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -39,7 +41,7 @@ const SKINS = path.join(ROOT, "source/elektron/md/mdJucePlugin/skins");
 const usage = () => { console.error("usage: node scripts/mdmm-page.mjs --serve md|mm [--port N] | [--jobs N] [--tier page|machine|host|all] [--host stub|record] [--timeout S] [--out DIR] [--verbose] [--shuffle [SEED]] [--isolate] [md|mm|both] [selector]"); process.exit(2); };
 
 /* ---------- arguments ---------- */
-const opt = { jobs: 2, tier: "page", host: "stub", timeout: 1800, out: process.env.MDMM_PAGE_OUT || "", verbose: false, shuffle: null, isolate: false, list: false, serve: false, port: 0 };
+const opt = { jobs: 2, tier: "page", host: "stub", timeout: 1800, out: process.env.MDMM_PAGE_OUT || "", verbose: false, shuffle: null, isolate: false, list: false, shots: false, serve: false, port: 0 };
 const rest = [];
 for (let a = process.argv.slice(2); a.length;) {
 	const x = a.shift();
@@ -52,6 +54,7 @@ for (let a = process.argv.slice(2); a.length;) {
 	else if (x === "--verbose") opt.verbose = true;
 	else if (x === "--isolate") opt.isolate = true;
 	else if (x === "--list") opt.list = true;
+	else if (x === "--shots") opt.shots = true;
 	else if (x === "--serve") opt.serve = true;
 	else if (/^--port(=|$)/.test(x)) opt.port = +val();
 	else if (x === "--shuffle") opt.shuffle = a.length && /^\d+$/.test(a[0]) ? +a.shift() : Math.floor(Math.random() * 1e9);
@@ -69,7 +72,7 @@ if (!["md", "mm", "both"].includes(which) || !["page", "machine", "host", "all"]
 const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 const OUT = path.resolve(opt.out || path.join(ROOT, "temp/page", stamp));
 if (!opt.serve) fs.mkdirSync(OUT, { recursive: true });
-const version = (fs.readFileSync(path.join(SKINS, "../mdmmPlugins.cmake"), "utf8").match(/set\(MDMM_EDITOR_VERSION ([\d.]+)\)/) || [])[1] || "0.0.0";
+const version = process.env.MDMM_PAGE_VERSION || (fs.readFileSync(path.join(SKINS, "../mdmmPlugins.cmake"), "utf8").match(/set\(MDMM_EDITOR_VERSION ([\d.]+)\)/) || [])[1] || "0.0.0";
 
 /* ---------- the host program ---------- */
 function newest(dir, name) {
@@ -418,7 +421,7 @@ function runUnit(ed, selector, dir) {
 		await send("Emulation.setUserAgentOverride", { userAgent: await userAgent(), platform: "MacIntel" }, sid);
 		const page = ed === "md" ? "md/mdStudio.html" : "mm/mmStudio.html";
 		timer = setTimeout(() => finish(`no JOURNEYS DONE after ${opt.timeout} s`), opt.timeout * 1000);
-		await send("Page.navigate", { url: `http://127.0.0.1:${PORT}/${page}?dev=1&version=${version}&selftest=${encodeURIComponent(selector)}` }, sid);
+		await send("Page.navigate", { url: `http://127.0.0.1:${PORT}/${page}?dev=1&version=${version}&selftest=${encodeURIComponent(selector + (opt.shots && !/:list$/.test(selector) ? ":e2e" : ""))}` }, sid);
 	});
 }
 

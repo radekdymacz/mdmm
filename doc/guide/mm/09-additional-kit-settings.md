@@ -8,33 +8,33 @@ Besides the sound of each track, a kit holds settings for how the tracks are pla
 
 Assign lets a performance control move a parameter of the track. Each control has two rows. A row names a page, a parameter on that page, and an amount to add.
 
-The **Assign** card follows the track selected in the rail. Its header shows the track and its machine, for example Assign · T2 SWAVE-1. The keys 1 to 6 in the header choose another track.
+The page has the joystick at the left, as a big square, and **Joystick · Assign** beside it. The header shows the track and its machine, for example T2 · SWAVE-1. The keys T1 to T6 under it choose another track.
 
 1. Press {key:workspace-4}.
-2. Click a tab to choose the control: JOY RL, JOY U, JOY D, VEL or KEY.
+2. Click a tab to choose the control: the arrow ↔ for the stick left and right, ↑ for up, ↓ for down, or VEL or KEY.
 3. In a row, choose the page: SYN, AMP, FLT, EFX, LF1, LF2, LF3 or PTCH.
 4. Choose the destination. The list holds the parameters of that page for the machine on the track.
 5. Set **ADD**, from −64 to +63, by dragging the box up or down. Double-click it to return to 0.
 6. Press {key:undo} to take back the change.
 
-![The Assign card with the joystick](shot:e2e-mm-perform-assign)
+![The joystick and its assign rows](shot:e2e-mm-perform-assign)
 
 ### Copy, clear and paste an assign
 
-The LCD keys **Copy**, **Clr** and **Paste** act on all the assign tabs of the track while **Perform** is open.
+The icons **Copy**, **Clear** and **Paste** in the header act on all the assign tabs of the track.
 
 1. Click **Copy**, or press {key:copy}.
-2. Choose another track in the **Assign** header.
+2. Choose another track with the keys T1 to T6.
 3. Click **Paste**, or press {key:paste}. The track takes all the tabs of the copy.
 
-**Clr** empties the tabs of the track. {key:undo} takes back a paste or a clear.
+**Clear** empties the tabs of the track. {key:undo} takes back a paste or a clear.
 
 ### JOYSTICK
 <!-- rows: MM-146 MM-147 @b29bc0 -->
 
-The tabs JOY RL, JOY U and JOY D hold the joystick's three directions: right and left together, up and down. The big square at the left is the stick. Drag it with the pointer to try the assignment. It springs back to the middle when you let go, unless **HOLD** or **RANDOM** beside the stick is lit. **HOLD** keeps the stick where it is until you click it again. **RANDOM** moves the stick by itself inside the rectangle set with **REGION**, at the **Speed** you choose. STOP and Panic end it. The stick sends the same MIDI as your hand, so the machine receives it at the same rate. On the tabletop models JOY RL is pitch bend, JOY U the mod wheel (CC 1) and JOY D the breath controller (CC 2).
+The arrow tabs hold the joystick's three directions, the machine's JOY RL, JOY U and JOY D: right and left together, up and down. Drag the stick with the pointer to try the assignment. It springs back to the middle when you let go, unless **Hold** or **Random** is lit. These are the icons under the rows. **Hold** keeps the stick where it is until you click it again. **Random** moves the stick by itself inside the rectangle set with **Region**, at the **Speed** you choose. STOP and Panic end it. The stick sends the same MIDI as your hand, so the machine receives it at the same rate. On the tabletop models left and right is pitch bend, up the mod wheel (CC 1) and down the breath controller (CC 2).
 
-**MIRR** is on the JOY RL tab. When it is lit, a move to the left acts as the same move to the right with the sign reversed. When it is dark, only the right half of the movement acts.
+**Mirror**, the machine's MIRR, belongs to the ↔ tab. When it is lit, a move to the left acts as the same move to the right with the sign reversed. When it is dark, only the right half of the movement acts.
 
 ### VELOCITY
 <!-- rows: MM-148 @3c8436 -->
@@ -51,13 +51,13 @@ Two keys on this tab, **HPF tracks keys** and **LPF tracks keys**, switch the ke
 ## TRIG TRACK SETTINGS
 <!-- rows: MM-151 MM-152 MM-153 @dec448 -->
 
-These settings belong to one track. They sit in the **Trig setup** tab, in the header of the lock lane on **Pattern**. A MIDI track has the **MIDI page** tab in its place (see chapter 16).
+These settings belong to one track. They sit in the **Trig** tab over the lock lane on **Pattern**. A MIDI track has a tab for its MIDI page in its place (see chapter 16).
 
 1. Press {key:workspace-1}.
 2. Select a synth track in the rail.
-3. Click **Trig setup** above the lock lane. The keys of the tab appear in the rail.
+3. Click **Trig** over the lock lane. The keys of the tab appear in the rail.
 
-![The Trig setup tab](shot:mm-trig-setup)
+![The Trig tab](shot:mm-trig-setup)
 
 **Trig position** chooses a second track that also plays this track's notes. The keys are T1 to T6, without the track itself, and a dash for none. The **Mix** workspace draws the link as a dotted cord labelled TRIG and the target track. On Pattern and Kit, the number of a track that plays only because another track forwards its trig lights in blue; a track with its own trig lights in the usual colour.
 

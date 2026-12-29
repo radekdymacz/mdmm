@@ -6,8 +6,7 @@ Facts the chapter writers could not confirm from the code. Each is left out of t
 
 ### Firmware: a small addition to an existing firmware test would answer it
 
-- MD, LFO order: which LFO may modulate which. The guide says the machine decides. `stackedLfoFirmwareTest` (stacked LFOs on one target) could add one LFO that targets another track's LFOS and read back the speed.
-- MM, LFO INTL and SPD: what each value does, and what the eleven shapes look like on the firmware. `stackedLfoFirmwareTest --mm` already measures a hit's pitch under a SAW LFO; INTL and the other shapes would be more scenarios in its table, with the measured curve compared with the page's LFO picture.
+- MD, LFO order: which LFO may modulate which. The built-in engine follows the recovered order (`fnaMdControlPass.h`, `overlayAndPublish` and `lfoClock`): the LFOs run in track order, so an LFO moves the depth and mix of a higher track's LFO only, and the speed of any. The guide gives this as a TIP. The firmware itself has not confirmed it here: `stackedLfoFirmwareTest` (stacked LFOs on one target) could add one LFO that targets another track's LFOS and read back the speed.
 - MM, song mode: what [SPACE] does after a second stop, and whether a song goes on after a HALT row. `mmDeskFirmwareTest songRowPlayhead` writes song 24 with a loop row; a HALT row (a loop that points at itself) and a second stop and start would answer both.
 
 ### Hardware or Radek: no emulator check can answer it
@@ -20,8 +19,8 @@ Facts the chapter writers could not confirm from the code. Each is left out of t
 
 ### Machinedrum
 
-- MD-053, Clear machine: the machine picker's GND-EMPTY takes the machine away; **Clr** keeps it and resets the values (level 100). Journey `md-sound-keep-clear` (picks GND-EMPTY, undoes). The row note and the guide say so.
-- The FN key: the latch was removed in 0.3.5 (`mdDeskPageTest.js`: "no FN latch any more"; the top bar's GLOBAL key took its place). The note on **FN** is out of the pattern chapter. The keyboard view still names the layer "⌥ / FN". The key tips `tip-fn` and `tip-hold-alt` in `mdDeskKeys.js` and `keymap.json` still say "click FN in the top bar": stale text in the page, to be fixed in code.
+- MD-053, Clear machine: the machine picker's GND-EMPTY takes the machine away; **Clear** beside **Copy** keeps it and resets the values (level 100). Journey `md-sound-keep-clear` (picks GND-EMPTY, undoes). The row note and the guide say so.
+- The FN key: the latch was removed in 0.3.5 (`mdDeskPageTest.js`: "no FN latch any more"; the top bar's GLOBAL key took its place). The note on **FN** is out of the pattern chapter. The keyboard view still names the layer "⌥ / FN". The key tips no longer say "click FN in the top bar".
 - Which LFO may modulate which: written as a limit. The guide says the machine applies its own rule.
 - AUDIO / MIDI settings: standalone only. `PageEditor::openAudioMidiSettings` returns false unless standalone; in a plug-in the panel (`deskAudio.js`) says the host owns audio and MIDI. The MIDI chapter says so.
 - The LFO parameter list (LFOS, LFOD, LFOM): read off the machine's own LCD in B-082 (the routing page shows them) and checked by `elektronDataTest`. The page's LFO row uses the same kit parameters (`mdDeskSoundGroups.js`).
@@ -34,6 +33,8 @@ Facts the chapter writers could not confirm from the code. Each is left out of t
 
 ### Monomachine
 
+- LFO INTL, SPD and the eleven shapes: `source/elektron/native/engine/fnaMmLfo.h`, recovered from OS 1.32B and compared with the running original pass by pass in over 100 random configurations (all waves, trigger modes, INTL, MULT, SPD). SPD: a cycle is 512/SPD beats at 1X. INTL: a gate that is open and shut for 2/INTL beats each; 0 leaves it open. The LFO chapter has both and a table of the shapes.
+- MM, song loop target (B-038): fixed in 0.9, `mmDeskFirmwareTest songloop`. The note about the known fault is out of the song chapter.
 - The tempo range: 30 to 300 BPM, the command table (`mmDeskModel.cpp`, `tempo`). The tempo chapter already says so.
 - Envelope times: measured on the firmware in B-049, `mmDeskFirmwareTest ampenv` (ctest `mmAmpEnvelopeFirmwareTest`): ATK 64 reaches 90 % in 0.14 s, DEC 64 is down 20 dB in 0.55 s. The track effects chapter's figures stand.
 - The machine count: `mmMachines()` lists 22 machines, 15 for a synth track (GND-GND, GND-SIN, GND-NOIS, SID, 3 SWAVE, 4 DPRO, 3 FM+, VO-6) and 7 FX. MM-004 said 14 (without GND-GND). The row note and Appendix A now say 22 and 15.

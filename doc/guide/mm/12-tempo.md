@@ -40,7 +40,7 @@ NOTE: In a DAW, with **Tempo in** on EXT, the machine follows the tempo of the D
 
 The tempo is the average of the last five taps. A pause of two seconds starts the count again.
 
-On workspaces other than **Pattern**, [B] taps too. On **Pattern** [B] is the **Draw** key of the piano roll.
+[B] taps on every workspace.
 
 ## EXTERNAL SYNCHRONISATION
 <!-- rows: MM-198 @35e91f -->

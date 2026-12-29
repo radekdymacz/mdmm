@@ -1,7 +1,7 @@
 # 15. Additional sequencer features
 <!-- summary: Arpeggiator, transpose, swing, slide, the mute window and poly mode. -->
 
-The arpeggiator and transpose are tabs in the header of the lock lane on **Pattern**: **Arp** and **Transpose**. Click a tab to show its keys in the rail and its values and picture under the roll. Swing and slide are in the step menu.
+The arpeggiator and transpose are tabs over the lock lane on **Pattern**: **Arp** and **Trans**. Click a tab to show its keys in the rail and its values and picture beside them. Swing and slide are in the step menu.
 
 ## THE ARPEGGIATOR
 <!-- rows: MM-215 @800324 -->
@@ -17,7 +17,7 @@ The light notes in the roll show what the arpeggiator plays. Press {key:undo} to
 ![The arpeggiator tab](shot:e2e-mm-seq-arp)
 
 ### ARPEGGIATOR BASIC SETTINGS
-<!-- rows: MM-216 MM-217 MM-218 MM-219 MM-220 MM-221 @1a41b3 -->
+<!-- rows: MM-216 MM-217 MM-218 MM-219 MM-220 MM-221 @c07335 -->
 
 - **SPD** is the speed. 6 is a sixteenth note, so the light notes follow one to a step.
 - **RNGE** is the number of octaves the run covers. Scroll over it to raise it. It stops at 9 OCT.
@@ -36,9 +36,9 @@ Each track keeps its own settings: a mode key you click changes the arpeggiator 
 
 To copy, paste or clear the arpeggiator of a track:
 
-1. Click **▾** beside **COPY**, **CLR** and **PASTE** on the LCD, then **Copy…**.
+1. Click the chevron beside **Paste** over the roll, then **Copy…**.
 2. Tick **Arp** (and anything else the track should carry) and click **Copy**.
-3. Select the other track, open **▾** again, choose **Paste…** and click **Paste into 1 track**. The track now has the arpeggiator of the first.
+3. Select the other track, open the menu again, choose **Paste…** and click **Paste into 1 track**. The track now has the arpeggiator of the first.
 4. A clear from **Clear…** turns the arpeggiator off.
 
 Each is one undo step: press {key:undo} to take it back. See chapter 11, "Super copy".
@@ -62,7 +62,7 @@ Under the values is a strip of cells, one per step of **LEN**, up to 16. It repe
 ## TRANSPOSE
 <!-- rows: MM-226 MM-227 MM-228 MM-229 @d449b7 -->
 
-Transpose changes the pitch of the notes while they play. The programmed notes stay as they are. Click **Transpose**.
+Transpose changes the pitch of the notes while they play. The programmed notes stay as they are. Click the **Trans** tab.
 
 1. Set **TRACK**, the transpose of the selected track, by dragging the box. The value runs from −64 to +63 semitones. You can also click a key of the keyboard picture, for example G.
 2. Set **PAT · all**, the transpose of the whole pattern, for example by typing +5. All tracks follow it and no track's own transpose moves.
@@ -86,7 +86,7 @@ For MAJ and MIN, click a key of the keyboard picture to set the root key. A clic
 Swing delays every other sixteenth note. The **SWG** field of the LCD sets the amount for the pattern, from 50 to 80 %. Drag the field up or down, or scroll over it.
 
 ### THE SWING TRACK
-<!-- rows: MM-231 MM-232 @3f95c9 -->
+<!-- rows: MM-231 MM-232 @3243d7 -->
 
 Each step of a track can swing. A step that swings comes late by the amount of **SWG**. Swing does something only on a step with a trig.
 
@@ -102,10 +102,10 @@ To swing four steps at once:
 
 Each track has its own swing steps. The marks show for the selected track. A new pattern swings every second 16th step, so most off beat notes carry the mark.
 
-To copy, paste or clear the swing row of a track, tick **Swing** in **Copy…**, **Paste…** or **Clear…** of the LCD's **▾** menu (chapter 11, "Super copy"). A clear sets it back to every second 16th step. Press {key:undo} to take each back.
+To copy, paste or clear the swing row of a track, tick **Swing** in **Copy…**, **Paste…** or **Clear…** of the menu beside **Paste** (chapter 11, "Super copy"). A clear sets it back to every second 16th step. Press {key:undo} to take each back.
 
 ## SLIDE
-<!-- rows: MM-233 MM-234 @7db6fa -->
+<!-- rows: MM-233 MM-234 @15252e -->
 
 A slide makes a locked value glide to the next lock of that parameter instead of jumping. Without a lock on the step, or without a later lock, a slide does nothing. The glide ends on that lock whether its step has a trig or not. A trig in between that does not lock the parameter plays the kit value, and the glide goes on from there to the lock. The glide of a pitch is PORTAMENTO, in the trig setup.
 
@@ -117,7 +117,7 @@ You can also draw it in the lock lane. Press on the dot at the top of a lock bar
 
 Shift-drag from a lock draws a slide. Shift-drag from an empty step draws a ramp of locks. Hold Shift on a lock bar and drag sideways out of its column. A line follows the pointer and the next lock of that parameter is marked as the target. Drop on that lock and the step slides, in one undo step. Drop anywhere else, press Esc, or move left of the start, and nothing is set. If there is no later lock, the line still follows and the drop does nothing.
 
-To copy, paste or clear the slide row of a track, tick **Slide** in **Copy…**, **Paste…** or **Clear…** of the LCD's **▾** menu (chapter 11, "Super copy"). Press {key:undo} to take each back.
+To copy, paste or clear the slide row of a track, tick **Slide** in **Copy…**, **Paste…** or **Clear…** of the menu beside **Paste** (chapter 11, "Super copy"). Press {key:undo} to take each back.
 
 ## THE MUTE MODE
 <!-- rows: MM-235 MM-236 MM-238 @9cbe3f -->
@@ -160,7 +160,7 @@ The mute window of the machine is a screen of its own. The editor has no such wi
 In poly mode all six engines play the track in focus, with six voices. The sequencer then plays the chord notes of that track's trigs as chords. Out of poly mode a trig plays only its first note.
 
 1. Press {key:workspace-4}.
-2. Select the track with the numbered keys of the **Assign** card.
+2. Select the track with the keys T1 to T6.
 3. In the **Keyboard** bar, click **Poly**. The machine's poly mode is on, on that track.
 4. Click another numbered key. Poly mode moves to that track.
 5. Click **Pattern**. The rail marks the poly track ×6 and dims the others.

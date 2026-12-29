@@ -3,7 +3,7 @@
 
 The pattern sequencer plays 16 tracks, one step after another, in a loop. A pattern is up to 64 steps long. The Machinedrum holds 128 patterns in 8 banks of 16, A01 to H16. Each step can hold a trig, an accent, a slide and parameter locks.
 
-In the editor the sequencer is the **Pattern** workspace. Press {key:workspace-1}, or click the **Pattern** tab. The 16 tracks run down the page, the steps across it, 16 steps to a page. The lock lane lies under the steps. The LCD keeps the tempo, the pattern, the kit and the lock count on every workspace. Its second line holds the pattern's own values: <LEN>, <SPD>, <SWG>, <ACC> and <MODE>.
+In the editor the sequencer is the **Pattern** workspace. Press {key:workspace-1}, or click the **Pattern** tab. The 16 tracks run down the page, the steps across it, 16 steps to a page. The lock lane lies under the steps. One row of keys over the grid, at the right, holds what you use on the steps: the trig types, the pages, **Copy**, **Clear** and **Paste**, the rhythm generator and a **?** with the gestures of a step. The LCD keeps the tempo, the pattern, the kit and the lock count on every workspace. Its second line holds the pattern's own values: <LEN>, <SPD>, <SWG>, <ACC> and <MODE>.
 
 ![The Pattern workspace](shot:md-sequence-workspace)
 
@@ -88,6 +88,8 @@ The shelf is the quick way to change the pattern or the kit. It opens under the 
 3. Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.
 4. Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.
 5. Click the same field again to close the shelf.
+
+![The shelf: patterns on the left, kits on the right](shot:md-shelf)
 
 Each pattern shows a mark for each of its first 16 steps that has a trig, and the kit it links to. Click **Now** to make each click change the pattern at once, or hold [⇧] for one click. **Save** saves the current kit.
 
@@ -177,14 +179,14 @@ Click <SPD> to step through the tempo multipliers 1X, 2X, 3/4X and 3/2X. Click w
 ![The scale fields on the LCD](shot:md-seq-scale)
 
 ## GRID RECORDING
-<!-- rows: MD-107 MD-108 MD-109 MD-110 @9b1e7a -->
+<!-- rows: MD-107 MD-108 MD-109 MD-110 @5f3d8f -->
 
 In grid recording you place the trigs one step at a time. The pattern plays while you work, and each change is in the pattern at once.
 
 1. Click a step to put a trig on it. Click it again to take the trig off.
 2. To place several, press on a step and drag. Every step you cross becomes what the first one became.
-3. To reach the other steps of a long pattern, click **Page** or press {key:page-prev-next}. Click **Page** with [⇧] to go back. The four lights show the page you see.
-4. Click **All** to see every step on one screen. Click **Fol** to make the page follow the play position.
+3. To reach the other steps of a long pattern, click a page key, **1** to **4**, or press {key:page-prev-next}.
+4. Click **All** to see every step on one screen. Click **Follow**, the arrow beside the page keys, to make the page follow the play position.
 
 ![The step grid](shot:md-step-grid)
 
@@ -197,7 +199,7 @@ Press {key:rotate}. The selected track moves one step earlier or later. Its trig
 ## PATTERN PAGE FUNCTIONALITY ON MKI UNITS
 <!-- rows: MD-111 @a59609 -->
 
-This is a feature of the MKI hardware. The editor offers the MKII model only (see chapter 13). Its **Page** control shows the pages as four lights, as described under GRID RECORDING.
+This is a feature of the MKI hardware. The editor offers the MKII model only (see chapter 13). It shows the pages as keys with a light each, as described under GRID RECORDING.
 
 ## LIVE RECORDING
 <!-- rows: MD-112 MD-113 @2668b2 -->
@@ -243,7 +245,7 @@ To use the selection:
 
 Select a step or steps and click the small ⋯ on the selection for the step menu; a right-click on a step opens it too. It holds trig, accent, slide, copy, cut, paste, duplicate, clear, and **Fill every 2nd** and **Fill every 4th** from that step. On a selected step the menu acts on the whole selection.
 
-The <COPY>, <CLR> and <PASTE> keys on the LCD do the same as the keys. They are marked when they act on a selection.
+The **Copy**, **Clear** and **Paste** keys over the grid do the same as the keyboard. They are marked when they act on a selection.
 
 ## CLEAR NOTE PARAMETER LOCKS
 <!-- rows: MD-115 @0fb48a -->
@@ -253,12 +255,12 @@ To take locks off a step, use one of these:
 - Select the step and press {key:delete}, or choose **Clear** in the step menu. This clears the trig and its locks together.
 - Hold [⌥] and drag over the bars of the lock lane. This erases the locks it crosses and leaves the trigs.
 - Press {key:clear-what}, tick **Locks** only and click **Clear**. The locks of the track go and the trigs stay.
-- Click the bin key above the parameter keys to clear every lock of the parameter on this track. Hold [⌥] and it clears every lock of the track.
+- Click the bin at the right end of the lock tools to clear every lock of the parameter on this track. Hold [⌥] and it clears every lock of the track.
 
 Press {key:undo} to take a clear back.
 
 ## TRACK COPY
-<!-- rows: MD-116 @3ae6be -->
+<!-- rows: MD-116 @79a73f -->
 
 1. Select the track by its header. Drag across the step numbers above the grid, from the first step to the last.
 2. Press {key:copy}.
@@ -270,10 +272,10 @@ To paste into several tracks at once, click their headers with [⇧] held. The h
 To choose what goes with the track, as the machine's SUPER COPY does:
 
 1. Select the track.
-2. Click **▾** at the right of <COPY> <CLR> <PASTE> on the LCD, then **Copy…**, or press {key:copy-what}. The **Copy what** window opens.
+2. Click the chevron beside **Paste** over the grid, then **Copy…**, or press {key:copy-what}. The **Copy what** window opens.
 3. Tick the parts to copy. **Pattern** has **Trigs**, **Accent**, **Swing**, **Slide** and **Locks**, each with the number of steps it holds. **Kit** has **Machine + sound** and **LFO**.
 4. Click **Copy**. Every step of the track is copied, not only the page you see.
-5. Select the track to paste into. Click **▾**, then **Paste…**, or press {key:paste-what}.
+5. Select the track to paste into. Click the chevron, then **Paste…**, or press {key:paste-what}.
 6. The parts copied are ticked. Untick any you do not want. Under **To tracks** the selected track is lit, or the tracks marked with [⇧]. Click a track key to light or unlight it.
 7. Click **Paste into 1 track** (the key says how many). Each lit track takes the ticked parts.
 
@@ -282,10 +284,10 @@ The paste is one undo step: press {key:undo} to take it back. The window remembe
 NOTE: Locks land only on steps that hold a trig. The result line says how many were left out.
 
 ## CLEAR TRACK
-<!-- rows: MD-117 @9c11a2 -->
+<!-- rows: MD-117 @8732b4 -->
 
 1. Select the track.
-2. Click **All** so that every step shows, then click <CLR>.
+2. Click **All** so that every step shows, then click **Clear**.
 
 Or select all the steps of the track by the step numbers and press {key:delete}.
 
@@ -294,7 +296,7 @@ NOTE: With no steps selected, {key:delete} does nothing and a message says so.
 To clear only some parts of the track, as the machine's SUPER CLEAR does:
 
 1. Select the track.
-2. Click **▾** at the right of <COPY> <CLR> <PASTE>, then **Clear…**, or press {key:clear-what}.
+2. Click the chevron beside **Paste**, then **Clear…**, or press {key:clear-what}.
 3. Tick the parts to clear and click **Clear**. Clearing **Trigs** clears their locks too. **Machine + sound** sets the sound's values to neutral and keeps the machine.
 
 Press {key:undo} to take the clear back.
@@ -308,9 +310,9 @@ Press {key:undo} to take the clear back.
 4. Press {key:paste}.
 
 ## CLEAR TRACK PAGE
-<!-- rows: MD-119 @faa733 -->
+<!-- rows: MD-119 @19567f -->
 
-Click <CLR> on the LCD. The page you see of the selected track is cleared. Hold [⌥] and the key reads <ALL>: it clears the whole pattern.
+Click **Clear** over the grid. The page you see of the selected track is cleared. With [⌥] held the key clears the whole pattern.
 
 ## PATTERN COPY
 <!-- rows: MD-120 @08e2dc -->
@@ -326,9 +328,9 @@ Or drag one slot onto another.
 If you paste over the pattern that plays and it links another kit, the machine loads that kit. The editor asks first when the kit that plays has unsaved edits.
 
 ## CLEAR PATTERN
-<!-- rows: MD-121 @ba8622 -->
+<!-- rows: MD-121 @69bfa2 -->
 
-To clear the pattern that plays, hold [⌥] and click <CLR>, which then reads <ALL>. Or press {key:clear-pattern}.
+To clear the pattern that plays, hold [⌥] and click **Clear** over the grid. Or press {key:clear-pattern}.
 
 To clear any pattern, click its slot in the pattern chooser and click **Clear**, or press [DELETE].
 
@@ -357,7 +359,7 @@ The mutes are the machine's. The editor reads them from the machine's memory, wh
 On the machine you can minimise the mute window. In the editor the keys are always on the page.
 
 ## ACCENT TRACK
-<!-- rows: MD-126 MD-127 MD-128 MD-129 @97ce5b -->
+<!-- rows: MD-126 MD-127 MD-128 MD-129 @8e6d47 -->
 
 An accent makes a step louder. The accent amount sets how much louder.
 
@@ -366,7 +368,7 @@ An accent makes a step louder. The accent amount sets how much louder.
 
 ### The trig types
 
-The keys **Trig**, **Accent**, **Swing** and **Slide** in the bar under the grid say what a click on a step paints. They are the machine's accent, swing and slide windows (FUNCTION + B/F, C/G and D/H). The lit key is the one in use.
+The keys **Trig**, **Accent**, **Swing** and **Slide** over the grid say what a click on a step paints. They are the machine's accent, swing and slide windows (FUNCTION + B/F, C/G and D/H). The lit key is the one in use.
 
 1. Click **Accent**. The key lights.
 2. Click a step with a trig. It gets an accent. Click it again to take the accent off.
@@ -377,27 +379,27 @@ A step without a trig takes no accent. The editor says so.
 
 ### All tracks or this track
 
-A pattern holds one accent row for all tracks and one for each track. With **Accent** lit, **All tracks** and **This track** show over the keys.
+A pattern holds one accent row for all tracks and one for each track. With **Accent** lit, **All tracks** and **This track** show beside the keys.
 
-- **All tracks**: an accent on a step accents that step on every track. The step legend says "(all)".
+- **All tracks**: an accent on a step accents that step on every track.
 - **This track**: each track has its own accents. Click the steps of the track you want.
 
 The pattern keeps both rows. Switch back and the other row is there again. This is the machine's [RIGHT] key in the accent window. Each of accent, swing and slide has its own setting.
 
 ![The accent of a step](shot:md-accent)
 
-To copy, paste or clear the accents of a track, tick **Accent** in **Copy…**, **Paste…** or **Clear…** of the LCD's **▾** menu (see "Track copy"). A selection copy also takes the accents with the steps.
+To copy, paste or clear the accents of a track, tick **Accent** in **Copy…**, **Paste…** or **Clear…** of the menu beside **Paste** (see "Track copy"). A selection copy also takes the accents with the steps.
 
 NOTE: While the accent is shared by all tracks, a paste or a clear of **Accent** changes it for every track.
 
 ## SWING
-<!-- rows: MD-130 MD-131 MD-132 MD-133 @ae3317 -->
+<!-- rows: MD-130 MD-131 MD-132 MD-133 @f9d121 -->
 
 Swing delays the steps of the swing row. Click <SWG> on the LCD, or drag or scroll on it, to set the amount from 50 to 80 percent. Click with [⇧] to go down. At 50 percent nothing swings.
 
 To choose which steps swing:
 
-1. Click **Swing** in the bar under the grid.
+1. Click **Swing** over the grid.
 2. Click a step with a trig. A teal mark shows on it: the step swings. Click it again to take the swing off.
 3. Drag across steps to paint swing on every step with a trig that you cross.
 4. Press {key:trig-type} to paint trigs again.
@@ -406,9 +408,9 @@ With **All tracks** the swing row is shared: a mark on a step swings that step o
 
 TIP: Swing only the hi-hats for a feel apart from the rest of the pattern.
 
-![The LCD with the accent and swing amounts, and the trig types under the grid](shot:md-seq-swing-accent)
+![The LCD with the accent and swing amounts, and the trig types over the grid](shot:md-seq-swing-accent)
 
-Tick **Swing** in **Copy…**, **Paste…** or **Clear…** of the LCD's **▾** menu to copy, paste or clear the swing steps of a track (see "Track copy"). A selection copy also takes the swing steps with the steps.
+Tick **Swing** in **Copy…**, **Paste…** or **Clear…** of the menu beside **Paste** to copy, paste or clear the swing steps of a track (see "Track copy"). A selection copy also takes the swing steps with the steps.
 
 NOTE: With **All tracks** the swing row is the pattern's, so a paste or a clear of **Swing** changes it for every track.
 
@@ -428,11 +430,22 @@ A parameter lock gives one parameter its own value on one step. The step has to 
 
 ![The lock lane](shot:md-lock-lane)
 
-The lane shows the value locked on each step, and a solid line shows the value of the kit, with its number at the right end of the lane. Rest the pointer on a step, or select it, to read its lock as a number at the top of its bar. Drag the labelled **KIT ↕** handle at the left of the lane header to change the kit value, or focus it and use the arrow keys. The whole drag is one undo step and draws no lock. The line across the steps is a reference: a plain click or vertical drag on a step edits its lock, even when its value equals the kit value. A bipolar parameter draws from the centre: up for right or boost, down for left or cut.
+The lane shows the value locked on each step, and a solid line shows the value of the kit, with its number at the right end of the lane. Rest the pointer on a step, or select it, to read its lock as a number at the top of its bar. Drag the **KIT** box over the lane to change the kit value, or focus it and use the arrow keys. The whole drag is one undo step and draws no lock. The line across the steps is a reference: a plain click or vertical drag on a step edits its lock, even when its value equals the kit value. A bipolar parameter draws from the centre: up for right or boost, down for left or cut.
+
+### The lock tools
+
+The keys over the lane write or change the locks of the parameter you see, on the steps shown that have a trig. Each click is one undo step.
+
+- **The shapes** draw a curve of locks: ramp up, ramp down, triangle, sine, square, decay, random and flat. A click replaces the locks. With [⌘] the shape is added to them, with [⌥] it is taken away from them, and with [⇧] it scales them.
+- **×1**, **×2** and **×4** say how many times the shape runs over the steps.
+- **All**, **/2**, **/3**, **/4** and **Off** say which steps take it: all of them, every second, third or fourth, or the offbeats.
+- **Human** moves each lock a little at random. **Scale down** moves the locks closer to the middle value, **Scale up** further from it. **Invert** turns it upside down.
+- **KIT** is the value of the kit.
+- The bin clears the locks of the parameter. With [⌥] it clears every lock of the track.
 
 ### The lock count
 
-The <LOCKS> field of the LCD and the header of the lane count the locked parameters, for example 41 / 64. The count turns to a warning from 52. At 64 the editor refuses a new lock and tells you to clear a lane first.
+The <LOCKS> field of the LCD and the title over the lane count the locked parameters, for example 41/64. The count turns to a warning from 52. At 64 the editor refuses a new lock and tells you to clear a lane first.
 
 ### Locks in CLASSIC
 
@@ -463,7 +476,7 @@ The trigs and the locks of the other values stay. Press the value first, or with
 NOTE: The machine removes the locks of the track it has selected, from the knob page that holds the value. The editor selects the track and shows that page before it holds the keys, so the first step or two after the press may keep their lock.
 
 ## PARAMETER LOCK SLIDE
-<!-- rows: MD-141 MD-142 @c3aa80 -->
+<!-- rows: MD-141 MD-142 @2ca192 -->
 
 A slide makes a locked value glide instead of jump. Without a slide a lock changes the value exactly when its step plays. A step that slides takes its locks gradually to the next trig.
 
@@ -480,9 +493,9 @@ To set a slide on the grid:
 1. Click a step with a trig, with [⇧] and [⌥] held. The step shows a slide mark.
 2. Do the same again to take it off.
 
-You can also click **Slide** in the bar under the grid. Then a click or a drag on steps with a trig paints slides. Press {key:trig-type} to paint trigs again.
+You can also click **Slide** over the grid. Then a click or a drag on steps with a trig paints slides. Press {key:trig-type} to paint trigs again.
 
-With **Slide** lit, choose **All tracks** or **This track**. With **All tracks** the slide goes on the step of every track, and the step legend says "(all)". With **This track** each track has its own slides.
+With **Slide** lit, choose **All tracks** or **This track**. With **All tracks** the slide goes on the step of every track. With **This track** each track has its own slides.
 
 To draw a slide in the lock lane:
 
@@ -494,4 +507,4 @@ Hold [⇧] on a lock bar and drag sideways out of its column for a rubber band i
 
 Click the line of a ramp to take the slide off. With **All tracks** that takes it off every track. Dragging up or down from the dot changes the lock, as before. A lock on a step without a trig is never played, so no ramp starts or ends there.
 
-To copy, paste or clear the slides of a track, tick **Slide** in **Copy…**, **Paste…** or **Clear…** of the LCD's **▾** menu (see "Track copy"). A selection copy also takes the slides with the steps.
+To copy, paste or clear the slides of a track, tick **Slide** in **Copy…**, **Paste…** or **Clear…** of the menu beside **Paste** (see "Track copy"). A selection copy also takes the slides with the steps.

@@ -6,7 +6,7 @@ The song mode plays patterns in a set order. Each row of a song names a pattern 
 
 The Monomachine holds 24 songs. A song has up to 200 rows.
 
-In the editor the song mode is the **Song** workspace. Press {key:workspace-5}, or click the **Song** tab. The **Songs** column on the left holds the 24 song slots. The middle column holds the **PATTERN**, **CHAIN** and **SONG** keys over the pattern palette, and in song mode the **Selected row**. On the right, the **Arrangement** shows every row of the song as a cell, 16 cells to a line.
+In the editor the song mode is the **Song** workspace. Press {key:workspace-5}, or click the **Song** tab. The **Songs** column on the left holds the 24 song slots. The middle column holds the **PATTERN**, **CHAIN** and **SONG** keys over the pattern palette, and under it the selected row. On the right, the **Arrangement** shows every row of the song as a cell, 16 cells to a line.
 
 ![The Song workspace](shot:mm-song-workspace)
 
@@ -25,7 +25,7 @@ To put the machine in song mode:
 
 ![The PATTERN, CHAIN and SONG keys](shot:e2e-mm-song-keys)
 
-On **PATTERN** the machine plays patterns and a pad click queues that pattern. On **CHAIN** the pads number the chain and the machine stays in pattern mode. On **SONG** the pads add rows and the **Selected row** card shows.
+On **PATTERN** the machine plays patterns and a pad click queues that pattern. On **CHAIN** the pads number the chain and the machine stays in pattern mode. On **SONG** the pads add rows. The **Selected** card shows the selected row in **PATTERN** and **SONG**, not in **CHAIN**.
 
 On the machine you press [PATTERN/SONG]. In the editor you can also click <PLAY> on the second line of the LCD, on every workspace: it reads PAT in pattern mode and SONG in song mode, and each click switches.
 
@@ -105,8 +105,6 @@ In song mode the machine plays the song from row 001, row by row, to its END row
 
 The **Arrangement** marks the row that plays. It moves from row 001 to row 002 as the first row ends.
 
-![The row that plays](shot:e2e-mm-song-playhead)
-
 ![What plays, in song mode: the line over the bank letters](shot:mm-song-what-plays)
 
 You can go to pattern mode and back while the song plays. Click **PATTERN**: the machine plays a pattern and holds its place in the song. Click **SONG** and the song goes on from that place.
@@ -114,12 +112,12 @@ You can go to pattern mode and back while the song plays. Click **PATTERN**: the
 On the machine [PLAY] pauses a song that plays, and [STOP] stops it. In the editor hold [⇧] and click the play key, or press {key:pause}: the song holds its row and step, and the play key blinks. Click the play key to go on from there. {key:play-stop} stops.
 
 ## SONG TRANSPORT
-<!-- rows: MM-258 MM-259 @e81f47 -->
+<!-- rows: MM-258 MM-259 @5c2278 -->
 
 On the machine you move the song pointer to another row while the song plays, and the song goes on from there when the current row ends. In the editor you start the song from the row instead:
 
 1. Click the row's cell in the **Arrangement**.
-2. Click **▶ From here** in the **Selected row** card, or press {key:song-play-from}.
+2. Click **Play from here** in the **Selected** card, or press {key:song-play-from}. You can also right-click the cell and choose **Play from here**.
 3. The editor asks to set <TRANSPORT> to ACCEPT. Confirm. The machine takes ACCEPT, goes to song mode and plays from that row.
 
 To start from another row, click row 2 and press {key:song-play-from} again.
@@ -139,16 +137,16 @@ NOTE: A row with a tempo of its own sets the tempo of the machine when it plays.
 NOTE: The machine sends and follows MIDI song position by itself. The editor does not change that.
 
 ## SONG EDITING
-<!-- rows: MM-260 MM-261 MM-262 MM-263 MM-265 MM-268 MM-269 MM-271 MM-275 @0a5c91 -->
+<!-- rows: MM-260 MM-261 MM-262 MM-263 MM-265 MM-268 MM-269 MM-271 MM-275 @0013d2 -->
 
 The **Arrangement** is where you build the song. Each cell is a row: the pattern it plays, with marks under the name for what else the row does. You can edit the song while it plays.
 
-On the machine each row has columns that you step through with the arrow keys and set with the LEVEL knob. In the editor you select a cell and set the row in the **Selected row** card.
+On the machine each row has columns that you step through with the arrow keys and set with the LEVEL knob. In the editor you select a cell and set the row in the **Selected** card.
 
 | On the machine | In the editor |
 |---|---|
 | ROW | the place of the cell in the **Arrangement**, 001 to 200 |
-| PAT | the pattern name in the cell; **‹** and **›** in **Selected row** |
+| PAT | the pattern name in the cell; **‹** and **›** in **Selected** |
 | REP | **Repeat** |
 | TRN | **Transpose**; single tracks under **More** |
 | OF LN | **Part**, under **More** |
@@ -167,7 +165,7 @@ The last row of every song is END. The song stops there.
 ### Add patterns
 
 1. Click **SONG** over the pattern palette.
-2. Click a bank, A to H. The pads show its 16 patterns, each with its length, or "empty".
+2. Click a bank, A to H. The pads show its 16 patterns, each with its length. A lit pad holds notes.
 3. Click a pad. A new row with that pattern goes in after the selected row, and becomes the selected row.
 
 You can also drag a pad onto the **Arrangement**. Drop it on a cell and that row plays the new pattern. Drop it on the free cell after the last row and a new row goes in before END.
@@ -196,18 +194,22 @@ TIP: For a fill at the end of a 64-step pattern, play its steps 1 to 48 on one r
 ### Insert, move and delete rows
 
 - **Duplicate** puts a copy of the selected row after it.
-- **←** and **→** in the **Selected row** header move the row one place earlier or later. You can also drag a cell to another place.
-- **Delete**, {key:delete} or <CLR> on the LCD deletes the selected row. Press {key:undo} to bring it back.
+- **Move left** and **Move right** in the **Selected** header move the row one place earlier or later. You can also drag a cell to another place.
+- **Delete row** or {key:delete} deletes the selected row. Press {key:undo} to bring it back.
 
 ![Rows added and deleted](shot:e2e-mm-song-rows)
 
 On the machine you insert a row with [FUNCTION] + [DOWN] and remove one with [FUNCTION] + [UP]. In the editor a new row comes from a pad, from **Duplicate** or from a paste.
 
+### The row menu
+
+Right-click a row in the arrangement for its menu. It holds **Play from here**, **Duplicate**, **Add loop**, **Move left**, **Move right** and **Remove**, with the key of those that have one. The menu acts on the row you clicked, and that row is then the selected one.
+
 ### Copy, paste and undo
 
-1. Select a row and press {key:copy}, or click <COPY> on the LCD.
+1. Select a row and press {key:copy}, or click **Copy** in the **Selected** header.
 2. Select the row to paste after.
-3. Press {key:paste}, or click <PASTE>. The copy goes in after the selected row, with the same pattern, repeats, transpose and mutes.
+3. Press {key:paste}, or click **Paste**. The copy goes in after the selected row, with the same pattern, repeats, transpose and mutes.
 
 Press {key:undo} to undo the last edit.
 
@@ -241,9 +243,9 @@ The editor writes each edit into the song on the machine. An edit made while the
 NOTE: With a real Monomachine over MIDI, edits wait until the machine takes them. The sync field at the right of the LCD, which normally reads Sync, reads SEND and the number of edits that wait. Click it and follow the steps.
 
 ## SONG EDIT TRANSPORT
-<!-- rows: MM-270 MM-271 @b66d84 -->
+<!-- rows: MM-270 MM-271 @5c1e04 -->
 
-On the machine you start the song from any row: select the row and press [ENTER/YES]. In the editor select the row and press {key:song-play-from}, or click **▶ From here** (see "SONG TRANSPORT").
+On the machine you start the song from any row: select the row and press [ENTER/YES]. In the editor select the row and press {key:song-play-from}, or click **Play from here** (see "SONG TRANSPORT").
 
 The machine counts the bars and beats the song has played in the EDIT SONG header. The editor shows the same counter in the **Arrangement** header while the song plays: Playing · 002:03 is bar 2, beat 3. The length of the whole song is in the **Songs** column and on the LCD.
 
@@ -260,15 +262,13 @@ A loop row sends the song back to an earlier row, a set number of times. Loops k
 On the machine a loop is a value of the PAT column, after END. In the editor a loop is a command row of its own.
 
 1. Select the last row of the part to repeat.
-2. Click **Add loop** in the **Selected row** header. A loop row goes in after it. Its cell reads ↺ and the row it goes back to, with ×2 under it.
+2. Click **Add loop** in the **Selected** header. A loop row goes in after it. Its cell reads ↺ and the row it goes back to, with ×2 under it.
 3. Click **−** or **+** beside **Back to** to set the first row of the part.
 4. Click **−** or **+** beside **Times** to set how many times the part plays, 1 to 63. Click **Forever** for a loop that never ends. The cell shows ∞.
 
 ![A loop row: its command, the row it goes back to and how many times](shot:e2e-mm-song-row-inspector)
 
 NOTE: Loops can sit inside other loops.
-
-NOTE: {bug:B-038}In this version, a loop written by the editor goes back to the first row of the song on the machine, whatever row **Back to** names. This is a known fault.{/bug}
 
 ## SONG JUMP
 <!-- rows: MM-273 @460744 -->
@@ -282,7 +282,7 @@ On the machine a loop becomes a jump when you set its row after the loop. In the
 3. Click **−** or **+** beside **Jump to** to set the row to go to. The cell reads → and that row.
 
 ## SONG HALT
-<!-- rows: MM-274 MM-258 @f2a157 -->
+<!-- rows: MM-274 MM-258 @4df135 -->
 
 A halt row stops the song where it stands. The song waits there until you choose a row to go on from.
 
@@ -291,7 +291,7 @@ On the machine a loop becomes a halt when it points at itself. In the editor you
 1. Select a command row, or add one with **Add loop**.
 2. Under **Command**, click **HALT**. The cell reads HALT.
 
-To go on after a halt, start the song from a row before it with **▶ From here**. A row after the halt cannot be counted to: start it on the machine.
+To go on after a halt, start the song from a row before it with **Play from here**. A row after the halt cannot be counted to: start it on the machine.
 
 ## SONG TRACK TRANSPOSE
 <!-- rows: MM-264 @95e15d -->

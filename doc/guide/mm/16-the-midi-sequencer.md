@@ -16,7 +16,7 @@ On **Kit** the same **SYNTH** and **MIDI** keys switch between the six synth tra
 
 A MIDI note has a real length. To set it:
 
-1. Switch **Draw** on, choose 1/16 and click a cell. The note is 6 ticks long, one step.
+1. Set the note length key to 1/16 and click a cell. The note is 6 ticks long, one step.
 2. Drag the end of the note over two more steps. The length reads 18, three steps.
 3. Press {key:undo} to take a change back.
 
@@ -27,7 +27,7 @@ The editor writes the note's LEN, 6 to a step. The row under the roll is **VEL**
 ## THE MIDI PAGE
 <!-- rows: MM-243 MM-244 MM-245 MM-246 MM-247 MM-314 MM-315 @45ce25 -->
 
-Click **MIDI page** in the header of the lock lane. The tab holds these values:
+Click the **MIDI** tab over the lock lane. The tab holds these values:
 
 - **LEN**: the length of a note, 1 to 127. 127 lasts until a NOTE OFF. Dragging a note's end sets it.
 - **VEL**: the velocity.
@@ -40,7 +40,7 @@ Below the controller values are the boxes **CL1** to **CL4**. They choose the co
 To write a value on a step:
 
 1. Select a MIDI track and a step that has a note.
-2. In the lock lane choose **MIDI page**, then the value: **VEL**, **PB** or **PCHG**.
+2. In the **Locks** tab choose **MIDI PAGE**, then the value: **VEL**, **PB** or **PCHG**.
 3. Draw the bar on the step. The value is a lock of that step. A program change goes out only when you lock it.
 4. Type 74 in **CL1** to make the first controller CC 74. Type AFT in **CL2** to send aftertouch from the second. The numbers belong to the selected track only.
 
@@ -51,14 +51,14 @@ NOTE: The LFOs of a MIDI track are shared with the synth track of the same numbe
 ## COMPARISON
 <!-- rows: MM-248 MM-249 MM-250 @0b3d7d -->
 
-A MIDI track has no trig tracks, so its row under the roll shows the velocity, without the A, F and L dots. The step menu has no envelopes or trigless trig for it. It has an arpeggiator without envelope switches, swing, slide and transpose, in the same tabs as a synth track.
+A MIDI track has no trig tracks, so its roll has a row of its own at the foot, **VEL**, for the velocity of each note. The step menu has no envelopes or trigless trig for it. It has an arpeggiator without envelope switches, swing, slide and transpose, in the same tabs as a synth track.
 
-1. Drag across four step columns of **Slide** under the roll. Those steps slide.
-2. Click **Swing** on a column to flip the swing of that step.
-3. Open the transpose tab and type +3 in **TRACK**. The pattern holds 3 for the track.
+1. Drag over four steps in the roll with [⌘] held, right-click one of them and choose **Slide**. Those steps slide.
+2. Right-click a step and choose **Swing** to flip the swing of that step.
+3. Open the **Trans** tab and type +3 in **TRACK**. The pattern holds 3 for the track.
 4. Open the **Arp** tab. It says a MIDI track has no envelope switches.
 
-![The docks on a MIDI track](shot:e2e-mm-midi-seq-docks)
+![The tabs on a MIDI track](shot:e2e-mm-midi-seq-docks)
 
 The MIDI page is stored in the kit, so edits of it are kit edits. Raise **VEL**, save the kit to its slot and the slot holds the value.
 

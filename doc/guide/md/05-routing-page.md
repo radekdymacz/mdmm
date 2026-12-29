@@ -5,8 +5,8 @@ The routing parameters set how a track's sound goes through the distortion, the 
 
 There are two places to set them:
 
-- On the Kit workspace they are groups of the second row, after the track effects: **Drive**, **Level · pan** and **Sends**. A small word at the right of the first one names the machine's ROUTING page.
-- On the Mix workspace each track has a strip with its **VOL** fader and the **PAN**, **DIST**, **DEL** and **REV** boxes.
+- On the Kit workspace they are groups of the second row, after the track effects: **Drive**, **Level · pan** and **Sends**.
+- On the Mix workspace each track has a strip. Under its level fader are the boxes **VOL**, **PAN**, **DIST**, **DEL** and **REV**, then **OUT**, **M** and **S**.
 
 ![A strip on the Mix workspace](shot:md-mix-strip)
 
@@ -32,11 +32,13 @@ On the Mix workspace use the **DIST** box of the strip.
 ## VOLUME
 <!-- rows: MD-065 @031642 -->
 
-**VOL** is the volume of the track. It is separate from the overall gain of the track and, unlike it, can be locked and moved by an LFO.
+**VOL** is the volume of the track. It is separate from the level of the track (chapter 1) and, unlike it, can be locked and moved by an LFO.
 
-On the Mix workspace **VOL** is the fader of the strip. Drag the fader, or press {key:value-up-down} while it has focus. Double-click it to set 100. On the Kit workspace **VOL** is in the group **Level · pan**.
+On the Mix workspace **VOL** is the first box under the fader. Drag the box, or press {key:value-up-down} while it has focus. Double-click it to set 100. On the Kit workspace **VOL** is in the group **Level · pan**.
 
-To take a change back, press {key:undo}. The fader goes back to where it was.
+To take a change back, press {key:undo}. The box goes back to its old value.
+
+NOTE: The big fader of a strip is the level of the track, not **VOL**. Up to version 0.9.1 the fader was **VOL**.
 
 ## PAN
 <!-- rows: MD-066 @e21ef2 -->

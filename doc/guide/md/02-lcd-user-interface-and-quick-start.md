@@ -4,7 +4,7 @@
 The LCD sits in the middle of the top bar. It shows the state of the machine: the engine, the transport, the tempo, the position, the pattern, the kit and the lock count. A second line holds values that depend on the workspace. Most fields are also controls.
 
 ## THE LCD USER INTERFACE
-<!-- rows: MD-027 MD-028 MD-029 MD-030 MD-031 MD-032 MD-033 @70bd4a -->
+<!-- rows: MD-027 MD-028 MD-029 MD-030 MD-031 MD-032 MD-033 @ce3647 -->
 
 ![The LCD at the top of the page](shot:md-workspaces)
 
@@ -16,19 +16,21 @@ From left to right the LCD holds:
 - **Pattern**, with ‹ and › keys.
 - **Kit**, with a chip that reads saved or edited.
 - **Locks**.
-- The second line, the **Sync** field, and the **Copy**, **Clr** and **Paste** keys.
+- The second line and the **Sync** field.
+- The output meter and the volume, at the right end. See chapter 17.
 
 ### The engine label
 
-The label says what the machine is doing. READY, with the engine's name (EMU OS 1.63), means it takes input. Until then the fields dim, **REC** and Play are off, and edits wait.
+The label says what the machine is doing. When it reads the name of an engine, the machine takes input. Until then the fields dim, **REC** and Play are off, and edits wait. Click the label to open the engine menu.
 
 | Label | Meaning |
 |---|---|
-| NO ROM | no firmware is installed yet |
 | LOADING ROM | the machine is being prepared or restored |
 | BOOTING OS | the firmware is starting |
-| EMU OS 1.63 | the emulated machine is ready |
-| ROM ERROR | the firmware you installed is not OS 1.63 |
+| EMU OS 1.63 | the emulated machine is ready, on your ROM |
+| EMU OS X.14 | the same with the X.14 update (see chapter 17) |
+| NATIVE ENGINE | the built-in engine plays, with no ROM |
+| ROM ERROR | the ROM is not OS 1.63, or the file is damaged |
 | HW CONNECT, HW NO MIDI | the editor is waiting for a real machine on MIDI |
 
 ### Tempo
@@ -39,7 +41,7 @@ The label says what the machine is doing. READY, with the engine's name (EMU OS 
 
 **Position** shows the bar and step of the playhead, for example 02.05, in bars of 16 steps. It reads --.-- while the machine is stopped.
 
-On the Pattern workspace the four page LEDs beside the **Page** key show the same thing as the machine's four pattern-page boxes: the page that plays is lit.
+On the Pattern workspace the lights on the page keys over the grid show the same thing as the machine's four pattern-page boxes: the page that plays is lit.
 
 ### Transport
 
@@ -49,11 +51,11 @@ While the machine is paused the Play key blinks and **Position** keeps the step 
 
 ### Kit
 
-**Kit** shows the kit number and name, for example K01 WAREHOUSE. The chip beside the label reads **saved** when the kit on the machine is the one stored in its slot, and **edited** when you have changed it since. Click the field to open the kit library.
+**Kit** shows the kit number and name, for example K01 WAREHOUSE. The chip beside the label reads **saved** when the kit on the machine is the one stored in its slot, and **edited** when you have changed it since. Click the field to open the shelf, or hold [⌥] and click it for the kit library.
 
 ### Pattern
 
-**Pattern** shows the pattern that plays, for example A01. While another pattern waits for the end of the current one, the field shows the waiting pattern and blinks.
+**Pattern** shows the pattern that plays, for example A01. While another pattern waits for the end of the current one, the field shows the waiting pattern and blinks. Click the field to open the shelf, or hold [⌥] and click it for the pattern chooser. Chapter 8 describes both.
 
 ### Locks
 
@@ -78,7 +80,7 @@ The **Sync** field reads Sync when the editor is in step with the machine and Se
 
 ### Level
 
-The machine shows the level of the track as a bar on its screen. The editor shows it on the Mix workspace: the bar inside each strip's **LEV** box fills with the track's level. Chapter 1 says how to set it.
+The machine shows the level of the track as a bar on its screen. The editor shows it on the Mix workspace, as the big fader of each strip and the number over it. Chapter 1 says how to set it.
 
 ### Value boxes
 

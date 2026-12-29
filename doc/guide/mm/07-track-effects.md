@@ -28,7 +28,7 @@ ATK, DEC and REL are times. Each 8 more about doubles the time. ATK 64 reaches 9
 
 The picture shows the shape as the machine plays it, with the release dashed. Drag its dots to set the values.
 
-TIP: The **Trig setup** plate in the **Pattern** workspace draws the same envelope together with the portamento, and shows how long a gate really sounds in steps at the current tempo.
+TIP: The **Trig** tab in the **Pattern** workspace draws the same envelope together with the portamento, and shows how long a gate really sounds in steps at the current tempo.
 
 ## DISTORTION
 <!-- rows: MM-118 @0ac7bb -->
@@ -55,7 +55,7 @@ PAN places the track in the stereo field, from L64 to R63. It is in the **Level 
 ## PORTAMENTO
 <!-- rows: MM-121 @95a652 -->
 
-PORT sets how long the pitch glides from the note before to the next note. It is in the **Glide** group of the amp page and in the **Trig setup** plate of the **Pattern** workspace. In the plate, **Port** chooses when it glides: **ALWAYS** glides to every note, and **LEGATO** glides only between notes that overlap.
+PORT sets how long the pitch glides from the note before to the next note. It is in the **Glide** group of the amp page and in the **Trig** tab of the **Pattern** workspace. In the tab, **Port** chooses when it glides: **ALWAYS** glides to every note, and **LEGATO** glides only between notes that overlap.
 
 ## FILTER
 <!-- rows: MM-122 MM-123 MM-124 MM-125 @fe3fc6 -->
@@ -83,9 +83,9 @@ The screen shows the envelope. Drag its peak sideways for ATK and the dot on its
 
 Both filters follow the pitch of the notes. With tracking off a filter stays where BASE and WDTH put it, whatever note plays: under a low LPF the high notes go quiet, and a high HPF lets them through.
 
-The title of the **Filter** group shows the state: **KEY** with a lamp for HPF and one for LPF, lit while that filter follows the notes. The label of the filter's screen says which filter is fixed. The switches are on the **Perform** workspace, in the **Assign** card.
+The title of the **Filter** group shows the state: **KEY** with a lamp for HPF and one for LPF, lit while that filter follows the notes. The label of the filter's screen says which filter is fixed. The switches are on the **Perform** workspace, beside the joystick.
 
-1. Click **KEY** in the title of the **Filter** group. The **Perform** workspace opens on the **KEY** tab of the **Assign** card, for the same track.
+1. Click **KEY** in the title of the **Filter** group. The **Perform** workspace opens on the **KEY** tab beside the joystick, for the same track.
 2. Click **HPF tracks keys** or **LPF tracks keys**. A lit key means the filter follows the keys. Click it and the key goes dark: that filter stops following the notes, and the **KEY** title of the **Filter** group on **Kit** shows it off.
 3. Press {key:undo} to switch it on again.
 

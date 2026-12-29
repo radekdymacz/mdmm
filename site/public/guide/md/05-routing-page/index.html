@@ -59,7 +59,7 @@
 <header class="gd-chead"><h1><span class="gd-cnum" aria-hidden="true">5</span><span class="gd-ctitle">Routing page</span></h1><p class="gd-cmeta">MD manual pp.25-27</p></header>
 <div class="gd-intro gd-prose"><p>The routing parameters set how a track's sound goes through the distortion, the volume and pan, and on to the effect buses. They are part of the kit.</p>
 <p>There are two places to set them:</p>
-<ul class="gd-list"><li>On the Kit workspace they are groups of the second row, after the track effects: <b class="gd-ui">Drive</b>, <b class="gd-ui">Level · pan</b> and <b class="gd-ui">Sends</b>. A small word at the right of the first one names the machine's ROUTING page.</li><li>On the Mix workspace each track has a strip with its <b class="gd-ui">VOL</b> fader and the <b class="gd-ui">PAN</b>, <b class="gd-ui">DIST</b>, <b class="gd-ui">DEL</b> and <b class="gd-ui">REV</b> boxes.</li></ul>
+<ul class="gd-list"><li>On the Kit workspace they are groups of the second row, after the track effects: <b class="gd-ui">Drive</b>, <b class="gd-ui">Level · pan</b> and <b class="gd-ui">Sends</b>.</li><li>On the Mix workspace each track has a strip. Under its level fader are the boxes <b class="gd-ui">VOL</b>, <b class="gd-ui">PAN</b>, <b class="gd-ui">DIST</b>, <b class="gd-ui">DEL</b> and <b class="gd-ui">REV</b>, then <b class="gd-ui">OUT</b>, <b class="gd-ui">M</b> and <b class="gd-ui">S</b>.</li></ul>
 <figure class="gd-shot"><a class="gd-zoom" href="/guide/shots/md-mix-strip.webp" aria-label="Open the picture full size: A strip on the Mix workspace"><img src="/guide/shots/md-mix-strip.webp" width="1440" height="924" alt="A strip on the Mix workspace" loading="lazy"></a><figcaption>A strip on the Mix workspace</figcaption></figure>
 <p>To lock a routing parameter to a step, open the Pattern workspace and click its key in the lock lane, in the row of keys labelled <b class="gd-ui">Routing</b>.</p></div>
 <section class="gd-sec" id="distortion" aria-labelledby="distortion-h">
@@ -75,9 +75,10 @@
 <section class="gd-sec" id="volume" aria-labelledby="volume-h">
 <div class="gd-body gd-prose"><h2 id="volume-h">VOLUME <a class="gd-anchor" href="#volume" aria-label="Link to VOLUME">#</a></h2>
 <p class="gd-ref">MD manual p.25</p>
-<p><b class="gd-ui">VOL</b> is the volume of the track. It is separate from the overall gain of the track and, unlike it, can be locked and moved by an LFO.</p>
-<p>On the Mix workspace <b class="gd-ui">VOL</b> is the fader of the strip. Drag the fader, or press <kbd class="gd-key">[↑]</kbd> or <kbd class="gd-key">[↓]</kbd> while it has focus. Double-click it to set 100. On the Kit workspace <b class="gd-ui">VOL</b> is in the group <b class="gd-ui">Level · pan</b>.</p>
-<p>To take a change back, press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd>. The fader goes back to where it was.</p>
+<p><b class="gd-ui">VOL</b> is the volume of the track. It is separate from the level of the track (chapter 1) and, unlike it, can be locked and moved by an LFO.</p>
+<p>On the Mix workspace <b class="gd-ui">VOL</b> is the first box under the fader. Drag the box, or press <kbd class="gd-key">[↑]</kbd> or <kbd class="gd-key">[↓]</kbd> while it has focus. Double-click it to set 100. On the Kit workspace <b class="gd-ui">VOL</b> is in the group <b class="gd-ui">Level · pan</b>.</p>
+<p>To take a change back, press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd>. The box goes back to its old value.</p>
+<aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>The big fader of a strip is the level of the track, not <b class="gd-ui">VOL</b>. Up to version 0.9.1 the fader was <b class="gd-ui">VOL</b>.</p></aside>
 </div></section>
 <section class="gd-sec" id="pan" aria-labelledby="pan-h">
 <div class="gd-body gd-prose"><h2 id="pan-h">PAN <a class="gd-anchor" href="#pan" aria-label="Link to PAN">#</a></h2>

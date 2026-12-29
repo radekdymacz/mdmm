@@ -1,7 +1,7 @@
 # 4. Quick start
 <!-- summary: Pick a pattern, play it, play the keyboard, draw notes, record live and lock a value on a step. -->
 
-This chapter takes you through the first things you do with the machine: choose a pattern, hear it, change it and record into it. Each part gives the steps in the editor and says where they differ from the Monomachine's panel. The editor must be running with the firmware image loaded, and the LCD must show the kit and the pattern.
+This chapter takes you through the first things you do with the machine: choose a pattern, hear it, change it and record into it. Each part gives the steps in the editor and says where they differ from the Monomachine's panel. It works with your ROM and with the built-in engine. The LCD must show the kit and the pattern.
 
 ## SELECTING AND PLAYING
 <!-- rows: MM-070 MM-071 MM-072 @630393 -->
@@ -31,6 +31,8 @@ The shelf is the quick way to change the pattern or the kit. It opens under the 
 3. Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.
 4. Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.
 5. Click the same field again to close the shelf.
+
+![The shelf: patterns on the left, kits on the right](shot:mm-shelf)
 
 Each pattern shows a mark for each of its first 16 steps that has a note, and the kit it links to. Click **Now** to make each click change the pattern at once, or hold [⇧] for one click. **Save** saves the current kit.
 
@@ -65,8 +67,8 @@ The piano roll plays the pitch of a note when you click it.
 In grid recording you place notes on the steps of a pattern one by one. The machine does this with the TRIG keys. In the editor you draw in the piano roll of the **Pattern** workspace.
 
 1. Go to the **Pattern** workspace ({key:workspace-1}) and select a track.
-2. If you want the pattern's own kit, open the kit library and load it: click <KIT>, choose a kit, click **Load**. Chapter 6 describes the library.
-3. Click an empty step in the roll. A note goes on it, as long as the **Len** key says.
+2. If you want the pattern's own kit, open the kit library and load it: hold [⌥], click <KIT> and click a kit. Chapter 6 describes the library.
+3. Click an empty step in the roll. A note goes on it, as long as the note length key says. That is the key with a note on it, at the left of the row over the roll.
 4. Drag the end of the note to make it longer or shorter, drag it up or down to change its pitch, or sideways to move it.
 
 Click a note to select it. It stays selected, and {key:delete} removes it. Double-click a note to remove it at once. With one note selected, [↑] and [↓] change its pitch by a semitone. Deleting a note writes no NOTE OFF: the note before it runs on to the next trig or NOTE OFF, as on the machine.
@@ -75,9 +77,9 @@ To paint the same note on several steps, drag sideways. The steps you cross get 
 
 To set how long a note is:
 
-1. Check that **Draw** is lit and the **Len** key reads 1/16.
+1. Click the note length key until it reads 1/16.
 2. Click an empty step. A note of one sixteenth goes on it and a NOTE OFF on the step after, so it does not run into the next note.
-3. Click the **Len** key to make it 1/8, then click another empty step. The note is two steps long.
+3. Click the note length key to make it 1/8, then click another empty step. The note is two steps long.
 4. Drag the end of the first note over two more steps. It lasts three steps, up to the next note, and new notes get 3/16.
 5. Press {key:undo} to take the changes back one by one.
 
@@ -106,13 +108,13 @@ A parameter lock gives one parameter a value of its own for one step.
 
 ### Lock a value
 
-1. In the **Pattern** workspace, click the **Locks** tab under the roll, then a page tab in the rail, for example FLT.
-2. Click the parameter, for example BASE. The lock lane under the roll now edits it.
+1. In the **Pattern** workspace, click the **Locks** tab over the lock lane, then a page tab in the rail, for example FLT.
+2. Click the parameter, for example BASE. The lock lane now edits it.
 3. Drag over the bars of the lane. Each step with a trig gets a lock with the value where you dragged.
 4. To draw a straight line of values, hold [⇧] and drag from a step that has no lock. The locks make a ramp over the notes. Hold [⇧] on a lock and drag sideways to draw a slide to the next lock instead (see "Slide" in chapter 15).
 5. To set a locked value from the keys, turn the wheel over a lock step. Each notch is 4, and [⇧] makes it 1.
 
-The lane draws a solid line at the kit value of the parameter, with its number. Drag the line up or down to change the kit value. A lock on a step with no trig is drawn hatched, as a ghost bar: the machine plays it, from that step until the next trig. Hold [⌥] and click it to remove it.
+The lane draws a solid line at the kit value of the parameter, with its number. Drag the **KIT** box over the lane to change the kit value. A lock on a step with no trig is drawn hatched, as a ghost bar: the machine plays it, from that step until the next trig. Hold [⌥] and click it to remove it.
 
 The <LOCKS> field of the LCD counts the locked parameters of the pattern, out of 62.
 
@@ -120,12 +122,12 @@ The <LOCKS> field of the LCD counts the locked parameters of the pattern, out of
 
 ### Lock live
 
-While live recording plays, turn a value on the **Kit** workspace. The machine records the value as a lock on the step that plays when the value arrives. The editor marks that step in the trig row and in the lock lane, for about three seconds, and a note says which value it locked.
+While live recording plays, turn a value on the **Kit** workspace. The machine records the value as a lock on the step that plays when the value arrives. The editor marks that step in the roll and in the lock lane, for about three seconds, and a note says which value it locked.
 
 ### Remove locks
 
 - Hold [⌥] and drag over the lane to erase the locks of one parameter.
-- The clear key in the rail header clears the locks of the parameter you are looking at. Hold [⌥] and click it to clear every lock of the track.
+- The bin over the lane, at the right, clears the locks of the parameter you are looking at. Hold [⌥] and click it to clear every lock of the track.
 - Right-click a step and choose **Clear locks (keep the notes)**. The step loses its locks and keeps its note. On a selected step it works on the whole selection.
 - Select a step and click the **⋯** on it, or right-click it, and choose **Clear locks**. Press {key:undo} to bring the locks back.
 - Select a step and press {key:delete}. The step loses its note, its slide and its locks together.

@@ -28,7 +28,7 @@ NOTE: The editor works the figure out from the samples it reads. The Machinedrum
 
 ### Hear a sample
 
-Click the play key on a tile, or the play key by the waveform of the selected slot. ![A tile with its play key](shot:e2e-md-sampler-audition)
+Click the play key on a tile, or the play key by the waveform of the selected slot.
 
 The sample plays once, from the start, on the output of the plug-in. Click the key again to stop it. A line moves over the waveform as it plays.
 
@@ -116,8 +116,6 @@ The machine takes a sample sent over MIDI at any time. The editor does not wait 
 2. Click **Load sample…** or, on an empty tile, **Load…**.
 3. Choose a WAV or AIFF file.
 4. A bar shows the sending. Click **Stop** to cancel. When it ends, a message says the sample is loaded.
-
-![A sample sent to ROM slot 33](shot:e2e-md-drop-sample)
 
 You can also drop the file on the waveform of an empty ROM slot. The slot takes it.
 

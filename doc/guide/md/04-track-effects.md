@@ -3,7 +3,7 @@
 
 Each track has four effects after its machine: an amplitude modulator, a one-band EQ, a filter and a sample rate reducer. They act on that track only. Their parameters are part of the kit.
 
-On the Kit workspace they are the first four groups of the second row. A small word at the right of the first group names the machine's EFFECTS page. Each group has a screen and value boxes. Drag a box or a dot on the screen to change a parameter.
+On the Kit workspace they are the first four groups of the second row. Each group has a screen and value boxes. Drag a box or a dot on the screen to change a parameter.
 
 ![The track effects on the Kit workspace](shot:md-track-effects)
 

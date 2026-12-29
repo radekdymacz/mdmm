@@ -176,7 +176,7 @@ const MdJourneys = (() => {
 	const plate = {
 		name: "md-top-plate", proves: ["MD-210"],
 		steps: [
-			{ say: "choose PLATE in the engine menu", act: async (u, c) => { c.p0 = document.documentElement.dataset.plate; c.bg = getComputedStyle(document.body).backgroundColor; await u.pick("engsel", "plate"); }, screen: c => ok(document.documentElement.dataset.plate !== c.p0 && document.querySelector('#engsel option[value="plate"]').textContent === "PLATE: " + (document.documentElement.dataset.plate === "mk2" ? "MKII" : "MKI") && !document.querySelector(".skey[aria-label=\"Switch panel colour\"]"), "plate " + document.documentElement.dataset.plate + ", menu " + document.querySelector('#engsel option[value="plate"]').textContent) },
+			{ say: "choose PLATE in the engine menu", act: async (u, c) => { c.p0 = document.documentElement.dataset.plate; c.bg = getComputedStyle(document.body).backgroundColor; u.click('.kselbtn[data-for="engsel"]'); await sleep(300); Journey.snapshot("md-engine-menu"); u.key("Escape"); await sleep(150); await u.pick("engsel", "plate"); }, screen: c => ok(document.documentElement.dataset.plate !== c.p0 && document.querySelector('#engsel option[value="plate"]').textContent === "PLATE: " + (document.documentElement.dataset.plate === "mk2" ? "MKII" : "MKI") && !document.querySelector(".skey[aria-label=\"Switch panel colour\"]"), "plate " + document.documentElement.dataset.plate + ", menu " + document.querySelector('#engsel option[value="plate"]').textContent) },
 			{ say: "choose it again", act: u => u.pick("engsel", "plate"), screen: c => ok(document.documentElement.dataset.plate === c.p0, "plate " + document.documentElement.dataset.plate) },
 			{ say: "both plates: the switch shows a popup, the LCD box has one size, MKI is reddish orange with black pixels", act: async (u, c) => {
 				c.seen = {}; c.toasts = {};
@@ -1586,7 +1586,7 @@ const MdJourneys = (() => {
 				screen: () => ok(!$1("#drivein") && driveName(0) === "LIVE SET" && Drive.snapshots[0].name === "LIVE SET", driveName(0)), within: 4000 },
 			{ say: "click the name, type, press Escape: the name stays, the panel too", act: async u => { u.click(`${driveKey(0)} [data-drivename]`); await sleep(50); const i = $1("#drivein"); i.value = "WRONG"; i.dispatchEvent(new Event("input", { bubbles: true })); u.key("Escape"); },
 				screen: () => ok(driveOpen() && !$1("#drivein") && driveName(0) === "LIVE SET", driveName(0)) },
-			{ say: "select slot 3, click Save here: a new snapshot, its name ready to be typed over", act: async u => { u.click(driveKey(2)); await sleep(50); u.click('[data-driveact="save"]'); },
+			{ say: "select slot 3, click Save here: a new snapshot, its name ready to be typed over", act: async u => { await sleep(300); Journey.snapshot("md-plus-drive"); u.click(driveKey(2)); await sleep(50); u.click('[data-driveact="save"]'); },
 				screen: () => ok($1("#drivein")?.value === "SNAP003" && Drive.snapshot === 2, "current " + Drive.snapshot), within: 4000 },
 			{ say: "type ENCORE and click slot 5: a click elsewhere keeps the name", act: async u => { const i = $1("#drivein"); i.value = "ENCORE"; i.dispatchEvent(new Event("input", { bubbles: true })); u.click(driveKey(4)); },
 				screen: () => ok(!$1("#drivein") && driveName(2) === "ENCORE" && $1(driveKey(4)).getAttribute("aria-selected") === "true", driveName(2)), within: 4000 },
@@ -2501,7 +2501,7 @@ const MdJourneys = (() => {
 			{ say: "pick a track; two tracks whose LFOs differ", act: (u, c) => { const ts = soundTracks();
 				c.a = ts[0] ?? 0; c.b = ts.find(t => t !== c.a && !same(lfoOf(t), lfoOf(c.a))) ?? (c.a + 1) % 16; c.lb = lfoOf(c.b); u.click(rail(c.a)); },
 				screen: c => ok(S.sel === c.a && !!$1("[data-lfom]"), "selected " + S.sel + ", LFO ⋯ " + !!$1("[data-lfom]")) },
-			{ say: "click ⋯ on the LFO card, then Copy LFO", act: async u => { u.click("[data-lfom]"); await until(() => DeskMenu.shown, 1500); Journey.snapshot("md-lfo-menu"); u.click('#deskmenu [data-mid="copy"]'); },
+			{ say: "click ⋯ on the LFO card, then Copy LFO", act: async u => { u.click("[data-lfom]"); await until(() => DeskMenu.shown, 1500); await sleep(400); Journey.snapshot("md-lfo-menu"); u.click('#deskmenu [data-mid="copy"]'); },
 				machine: c => ok(V.clipboard.track && V.clipboard.track.t === c.a && same(V.clipboard.track.what, ["lfo"]), "clipboard " + JSON.stringify(V.clipboard.track)), within: 4000 },
 			{ say: "pick the other track, click ⋯, then Paste LFO", act: async (u, c) => { u.click(rail(c.b)); await sleep(300); u.click("[data-lfom]"); await until(() => DeskMenu.shown, 1500); u.click('#deskmenu [data-mid="paste"]'); },
 				machine: c => { const a = lfoOf(c.a), b = lfoOf(c.b); return ok(b && a.param === b.param && a.shape1 === b.shape1 && a.shape2 === b.shape2 && a.update === b.update && same(a.spd, b.spd)
@@ -2649,7 +2649,7 @@ const MdJourneys = (() => {
 			{ say: "drag a value: the LCD says edited, the slot in the library keeps the stored kit", act: async (u, c) => { c.k = V.kit; c.stored = JSON.stringify(Docs.kits[c.k]); const el = $1('#main .pc[data-g="syn"]'); c.n = el.dataset.n; c.i = pidx(c.t, c.n, "syn"); c.v0 = kitVals(c.t)[c.i]; await nudge(u, el, c.v0); },
 				screen: () => ok(/edited/.test($1("#save").textContent), "chip " + $1("#save").textContent), machine: c => ok(machineState().kit.working === "edited" && kitVals(c.t)[c.i] !== c.v0 && JSON.stringify(Docs.kits[c.k]) === c.stored, `${machineState().kit.working}, value ${kitVals(c.t)[c.i]}, slot ${JSON.stringify(Docs.kits[c.k]) === c.stored ? "as stored" : "changed"}`), within: 6000 },
 			{ say: "Alt-click KIT, then Copy: the clipboard holds the kit being edited", act: async u => { u.click("#kitf", { alt: true }); await sleep(200); u.click('#libpop [data-la="copy"]'); }, machine: c => ok(V.clipboard.kit === c.k, "clipboard " + V.clipboard.kit) },
-			{ say: "click Reload (the key is live now): the edits are lost, the kit is as stored", act: async (u, c) => { u.click('#libpop [data-la="reload"]'); if (await until(dlgShown, 1500)) u.click($1("#dlg .danger") || dlgButton("Load without saving")); Journey.snapshot("md-kit-reload"); },
+			{ say: "click Reload (the key is live now): the edits are lost, the kit is as stored", act: async (u, c) => { u.click('#libpop [data-la="reload"]'); if (await until(dlgShown, 1500)) u.click($1("#dlg .danger") || dlgButton("Load without saving")); await sleep(400); Journey.snapshot("md-kit-reload"); },
 				screen: () => ok(/saved/.test($1("#save").textContent), "chip " + $1("#save").textContent), machine: c => ok(machineState().kit.working !== "edited" && kitVals(c.t)[c.i] === c.v0, `${machineState().kit.working}, value ${kitVals(c.t)[c.i]} for ${c.v0}`), within: 10000 },
 			esc
 		]
@@ -2823,7 +2823,7 @@ const MdJourneys = (() => {
 			go("sound"), sel(() => soundTrack()),
 			{ say: "pick each machine of the catalogue on the track (its family, then its key): the Kit page shows the knobs the manual lists", act: async (u, c) => {
 				c.n0 = V.undoCount; c.m0 = V.tracks[c.t].m; c.bad = []; c.n = 0; await keep(c, "kit", V.kit);
-				const shot = m => { if (m === "TRX-BD") Journey.snapshot("md-sound-groups"); else if (m === "E12-SD") Journey.snapshot("md-machine-e12"); else if (m === "ROM-01") Journey.snapshot("md-machine-rom"); else if (m === "CTR-RE") Journey.snapshot("md-machine-ctr"); };
+				const shot = async m => { if (["TRX-BD", "E12-SD", "ROM-01", "CTR-RE"].includes(m)) await sleep(300); /* its curves drawn */ if (m === "TRX-BD") Journey.snapshot("md-sound-groups"); else if (m === "E12-SD") Journey.snapshot("md-machine-e12"); else if (m === "ROM-01") Journey.snapshot("md-machine-rom"); else if (m === "CTR-RE") Journey.snapshot("md-machine-ctr"); };
 				for (const [m, want] of MACHINE_KNOBS) {
 					if (!Cat.byName[m]) { c.bad.push(m + ": not in the catalogue"); continue; }
 					if (V.tracks[c.t].m !== m) {
@@ -2833,7 +2833,7 @@ const MdJourneys = (() => {
 					}
 					const got = synNames().join(" "), want2 = sortedKnobs(want);
 					if (V.tracks[c.t].m !== m) c.bad.push(m + ": not picked"); else if (got !== want2) c.bad.push(`${m}: ${got} (manual: ${want})`); else c.n++;
-					shot(m);
+					await shot(m);
 				}
 				c.note = `${c.n} machines as the manual lists them`; },
 				screen: c => ok(!c.bad.length, c.bad.slice(0, 6).join(" | ") + (c.bad.length > 6 ? ` (+${c.bad.length - 6})` : "")), machine: c => ok(c.n >= 100, c.n + " machines checked"), within: 1000 }
@@ -2915,7 +2915,7 @@ const MdJourneys = (() => {
 		name: "md-mix-master-cards", proves: ["MD-071", "MD-072", "MD-073", "MD-074", "MD-287"],
 		steps: [
 			go("mix"),
-			{ say: "the Mix page has the Rhythm Echo, Gate Box, Master EQ and Dynamix cards", act: () => Journey.snapshot("md-master-effects"), screen: () => ok(["Rhythm Echo", "Gate Box", "Master EQ", "Dynamix"].every(n => $all("#main .card").some(c => c.textContent.includes(n))) || $all('#main .pc[data-g="mfx"]').length === 32, `${$all('#main .pc[data-g="mfx"]').length} knobs`) },
+			{ say: "the Mix page has the Rhythm Echo, Gate Box, Master EQ and Dynamix cards", act: async () => { await sleep(400); Journey.snapshot("md-master-effects"); }, screen: () => ok(["Rhythm Echo", "Gate Box", "Master EQ", "Dynamix"].every(n => $all("#main .card").some(c => c.textContent.includes(n))) || $all('#main .pc[data-g="mfx"]').length === 32, `${$all('#main .pc[data-g="mfx"]').length} knobs`) },
 			{ say: "drag each of the 32 knobs sideways: each moves its own value of its own master effect and no other", act: async (u, c) => {
 				c.n0 = V.undoCount; c.bad = []; const keys = { echo: "rhythmEcho", gate: "gateBox", eq: "eq", dyn: "dynamix" };
 				for (const el0 of $all('#main .pc[data-g="mfx"]')) {
@@ -3021,7 +3021,7 @@ const MdJourneys = (() => {
 			gOpen,
 			{ say: "click the note of TRACK 3 up: it plays from the next note", act: async (u, c) => { c.n0 = Docs.global.keymap.indexOf(2); c.back0.undo = V.undoCount; u.click('#globpop [data-ga="map"][data-t="2"][data-d="1"]'); },
 				machine: c => ok(Docs.global.keymap.indexOf(2) === c.n0 + 1, `track 3 at note ${Docs.global.keymap.indexOf(2)}, was ${c.n0}`), screen: () => ok(!$1("#globpop").hidden, "panel closed"), within: 6000 },
-			{ say: "click Reset map and answer: tracks from C2, patterns from E4", act: async u => { u.click('#globpop [data-ga="resetmap"]'); if (await until(dlgShown, 2000)) u.click(dlgButton("Reset map") || $1("#dlg .danger")); Journey.snapshot("md-map-editor"); },
+			{ say: "click Reset map and answer: tracks from C2, patterns from E4", act: async u => { u.click('#globpop [data-ga="resetmap"]'); if (await until(dlgShown, 2000)) u.click(dlgButton("Reset map") || $1("#dlg .danger")); await sleep(400); Journey.snapshot("md-map-editor"); },
 				machine: () => { const k = Docs.global.keymap; const tn = [36, 38, 40, 41, 43, 45, 47, 48, 50, 52, 53, 55, 57, 59, 60, 62]; return ok(tn.every((n, t) => k[n] === t) && k[64] === 16 && k[65] === 17 && k[67] === 18, `tracks at ${tn.map(n => k[n])}, E4 gives ${k[64]}`); }, within: 8000 },
 			esc
 		],
@@ -3310,7 +3310,7 @@ const MdJourneys = (() => {
 		name: "md-sound-focus-info", proves: ["MD-031"],
 		steps: [
 			go("sound"), sel(() => soundTrack()),
-			{ say: "the LCD's second line names the track and its machine, and the machine key shows the machine", act: () => Journey.snapshot("md-lcd"),
+			{ say: "the LCD's second line names the track and its machine, and the machine key shows the machine", act: async () => { await sleep(400); Journey.snapshot("md-lcd"); },
 				screen: c => { const t = V.tracks[c.t], l = $1("#lcd2").innerText.replace(/\s+/g, " "); return ok(l.includes("TRACK " + String(c.t + 1).padStart(2, "0")) && l.includes("MACHINE " + t.m) && $1("#machbtn").textContent.includes(t.m), `LCD "${l}", key "${$1("#machbtn").textContent}"`); } },
 			{ say: "pick another track: the line follows", act: (u, c) => { c.t2 = soundTracks().find(t => t !== c.t && V.tracks[t].m !== V.tracks[c.t].m) ?? soundTracks()[1]; u.click(rail(c.t2)); },
 				screen: c => { const t = V.tracks[c.t2], l = $1("#lcd2").innerText.replace(/\s+/g, " "); return ok(l.includes("TRACK " + String(c.t2 + 1).padStart(2, "0")) && l.includes("MACHINE " + t.m) && $1("#machbtn").textContent.includes(t.m), `LCD "${l}"`); } }

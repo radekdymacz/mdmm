@@ -18,8 +18,6 @@ The empty reset clears the memory of the machine. In the editor it is in the eng
 3. Click **Clear everything**. The **Empty reset** panel opens. The editor writes an empty kit, pattern and song into every slot, then reads each one back.
 4. Read the report and click **Done**.
 
-![After the Empty reset: an empty kit and an empty pattern](shot:e2e-md-engine-reset-empty)
-
 The globals and the samples stay. A global is reset in its own slot in GLOBAL (chapter 10).
 
 NOTE: **Undo** takes the Empty reset back in one step. Every kit, pattern and song is written back, and the kit that plays has its edits again. The globals and the samples were not touched. **Redo** clears them again. **Export SysEx…** in the question keeps a copy in a file.
@@ -34,8 +32,6 @@ The factory reset brings back the kits, patterns and songs the machine had when 
 3. Click **Factory reset**. Preparing the factory data takes a few seconds. Then the **Factory reset** panel sends every kit, pattern and song and reads each one back. This takes a few minutes.
 4. Read the report and click **Done**. Kits 1 to 4 are named TRX UW, EFM UW, E12 UW and P-I UW.
 
-![After the Factory reset: the factory kit and song are back](shot:e2e-md-engine-reset-factory)
-
 The globals and the samples stay. **Undo** takes the reset back in one step, as it does for the Empty reset. **Export SysEx…** in the question keeps a copy in a file.
 
 TIP: To bring back the whole factory memory at once, globals and samples too, click **Start from factory memory…** in the same question. The machine restarts in a few seconds. See "MACHINE MEMORY" in chapter 17.
@@ -48,4 +44,6 @@ TIP: To bring back the whole factory memory at once, globals and samples too, cl
 ## MIDI UPGRADE
 <!-- rows: MD-206 @4483c9 -->
 
-The firmware upgrade runs on the real machine. The editor does not upgrade the firmware. It runs the Machinedrum OS 1.63 that you give it as a ROM.
+The firmware upgrade runs on the real machine. The editor runs the Machinedrum OS 1.63 that you give it as a ROM, and does not change that file.
+
+The editor can put one update on a copy of your OS 1.63: X.14. See "MACHINEDRUM OS X.14" in chapter 17.

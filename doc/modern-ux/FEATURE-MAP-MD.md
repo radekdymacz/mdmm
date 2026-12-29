@@ -23,7 +23,7 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.4 | FUNCTION key (secondary functions) | Modifier for everything | 🟡 | Alt key, or FN key in top bar | Alt = 'all tracks'; the machine's FUNCTION combos are mapped one by one below. | – | n/a |
 | p.4 | BANK key and A/E, B/F, C/G, D/H keys | Pick a pattern bank and pattern | ✅ | Pattern chooser (click Pattern in the LCD; keys A-H) | mdDeskLibrary.js. | 1 | pass (md-pattern-chooser) |
 | p.4 | ENTER/YES, EXIT/NO, arrow keys | Menu navigation | ➖ | Not needed | Every menu is a native control. The firmware supports it; only a real machine's panel (HW MIDI engine) can do it today. | – | n/a |
-| p.5 | LEVEL knob (per-track overall gain) | LEV, cannot be locked or LFO'd | ✅ | Mix: the LEV box above each strip's VOL fader (drag, wheel, arrows; double-click 100) | The kit's level of the track (`level`), sent as the track's level CC. Not lockable, as on the machine. The level CC measured on OS 1.63 (P9: 0 silent, 64 about 0.4 of 100, 127 about 1.6). | 1 | pass (e2e-md-mix-lev) |
+| p.5 | LEVEL knob (per-track overall gain) | LEV, cannot be locked or LFO'd | ✅ | Mix: the big LEVEL fader of each strip (drag, wheel, arrows; double-click 100) | The kit's level of the track (`level`), sent as the track's level CC. Not lockable, as on the machine. The level CC measured on OS 1.63 (P9: 0 silent, 64 about 0.4 of 100, 127 about 1.6). | 1 | pass (e2e-md-mix-lev) |
 | p.5 | TEMPO key | Open tempo screen | ✅ | LCD: Tempo (drag), T key to tap | See §9. | 5 | pass (e2e-md-top-tempo-drag) |
 | p.5 | DATA ENTRY knobs (A-H), pressed = coarse | Eight parameter knobs | ✅ | Value boxes on Kit and Mix; drag, wheel, Shift = fine; ⌘-click or Enter: type a value | Wheel notch 1, Shift 10. | 3 | pass (e2e-md-sound-shape-undo) |
 | p.5 | SYNTHESIS/EFFECTS/ROUTING toggle | Switch knob page | ✅ | Kit page shows all three as groups | No page toggle; all pages in one view. | 1 | pass (md-sound-workspace) |
@@ -35,8 +35,8 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.5 | PATTERN/SONG key | Switch sequencer mode | ✅ | Song page: PATTERN · CHAIN · SONG keys; LCD PLAY value | seqMode command. | 5 | pass (e2e-md-song-mode) |
 | p.5 | KIT key (kit menu) / FUNCTION + KIT (song menu) | Open kit / song menus | ✅ | Kit: library popover. Song: the Songs column on the Song page (Load, Save, Save to…, Copy, Paste, Clear, Rename) | The song menu is the Songs column (0.6). | 1 | pass (md-kit-library) |
 | p.5 | TRIG keys 1-16 | Play tracks, place notes, pick patterns | ✅ | Step grid; piano keys A-L play the selected track | Right-click a step for its menu. | 2 | pass (md-step-grid) |
-| p.5 | SCALE SETUP key (page switch) | Pick pattern page | ✅ | Page key and page LEDs above the grid, [ and ] | ALL view shows every step. | 1 | pass (e2e-md-seq-pages) |
-| p.5 | <PATTERN PAGE> LEDs; MKI LEDs | Page indicator | ✅ | Page LEDs (four) in Pattern | MKI 32-step LEDs: see §13. | 1 | pass (md-sequence-workspace) |
+| p.5 | SCALE SETUP key (page switch) | Pick pattern page | ✅ | Page keys 1 to 4 above the grid, each with a light, [ and ] | ALL view shows every step. | 1 | pass (e2e-md-seq-pages) |
+| p.5 | <PATTERN PAGE> LEDs; MKI LEDs | Page indicator | ✅ | Pattern: the lights on the page keys 1 to 4 | MKI 32-step LEDs: see §13. | 1 | pass (md-sequence-workspace) |
 | p.6 | Power switch, DC input | Power | ➖ |  |  | – | n/a |
 | p.6 | MIDI In / Out / Thru | MIDI ports | 🟡 | AUDIO/MIDI settings (standalone); HW MIDI engine; GLOBAL panel | Since 0.4.0 the machine's own MIDI out (notes, CCs, clock; never its SysEx) reaches the DAW's plug-in MIDI output and the standalone's MIDI output. Thru has no meaning in software. | – | n/a |
 | p.6 | Inputs A and B (audio in) | External audio | 🟡 | INP machines on Kit; audio input in settings | Input device choice in AUDIO/MIDI settings. | – | n/a |
@@ -48,11 +48,11 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | Manual § / page | Function | What it does | Our UI | Where in our UI | Notes | Journeys | E2E |
 |---|---|---|---|---|---|---|---|
 | p.9 | Tempo display with one decimal | Show BPM | ✅ | LCD: Tempo |  | 1 | pass (e2e-md-top-tempo-drag) |
-| p.9 | Four pattern-page boxes | Playback page | ✅ | Page LEDs; LCD Position |  | 1 | pass (md-sequence-workspace) |
+| p.9 | Four pattern-page boxes | Playback page | ✅ | The lights on the page keys; LCD Position |  | 1 | pass (md-sequence-workspace) |
 | p.9 | Transport symbols | Record/play/pause/stop | ✅ | Play key: blinks while paused; POSITION keeps the held step |  | 1 | pass (e2e-md-top-pause) |
 | p.9 | Kit name and number | Current kit | ✅ | LCD: Kit with saved/edited chip |  | 1 | pass (md-kit-library) |
 | p.9 | Synth, machine and page text | Focus info | ✅ | Kit: machine button, family; LCD line 2 |  | 1 | pass (md-lcd) |
-| p.9 | Level bar (overall volume of the track) | LEV meter | ✅ | Mix: the LEV box's bar shows the stored level | The box's fill is the level, as the LCD's bar. | 1 | pass (e2e-md-mix-lev) |
+| p.9 | Level bar (overall volume of the track) | LEV meter | ✅ | Mix: the LEVEL fader and the number over it | The box's fill is the level, as the LCD's bar. | 1 | pass (e2e-md-mix-lev) |
 | p.9 | Eight value boxes with 'clip' between dependent values | Parameter display | ✅ | Kit: an arch over the gap between two boxes the machine joins with a clip; each box of a pair names the other in its tooltip | Clips measured on the firmware for every machine and page (gapProbesFirmwareTest w12clip, elektronData::mdMachineClips) | 1 | pass (md-sound-clips) |
 | p.9 | Windows over the main screen, icon help, EXIT closes | Layer edit | ➖ | Popovers close with Esc |  | – | n/a |
 | p.10 | Load a kit and trig tracks (quick start) | Basic play | ✅ | Kit library; step grid; piano keys | See §4. | 1 | pass (md-quick-start) |
@@ -131,7 +131,7 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.33 | DEPTH | Amount | ✅ | Kit > LFO motion |  | 1 | pass (md-lfo) |
 | p.33 | SHMIX | Waveform balance | ✅ | Kit > LFO shape |  | 1 | pass (md-lfo) |
 | p.34 | Two LFOs on one target add up | Layering | ✅ | Set same target twice | Not drawn as a total. | 1 | pass (md-lfo) |
-| p.34 | Copy, paste, clear, undo of an LFO | LFO clipboard | ✅ | Kit: ⋯ on the LFO card: Copy LFO, Paste LFO, Clear LFO; LCD ▾ Copy… / Paste… / Clear… with LFO ticked; Cmd+Z | An LFO that moved its own track moves the track it is pasted on. | 1 | pass (md-lfo-menu) |
+| p.34 | Copy, paste, clear, undo of an LFO | LFO clipboard | ✅ | Kit: ⋯ on the LFO card: Copy LFO, Paste LFO, Clear LFO; the chevron beside Paste: Copy… / Paste… / Clear… with LFO ticked; Cmd+Z | An LFO that moved its own track moves the track it is pasted on. | 1 | pass (md-lfo-menu) |
 
 ## 8. Pattern sequencer (pp.35-50)
 
@@ -158,7 +158,7 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.38 | Scale setup: tempo multiplier 1X, 2X, 3/4X, 3/2X | Speed | ✅ | LCD SPD |  | 1 | pass (md-seq-scale) |
 | p.38 | First page copied to later pages when extending | Auto fill | ✅ | LCD LEN (total length): a longer total repeats the steps into the new ones, as the machine's SCALE SETUP; a message says so | Measured: copied only when no track has a trig past the old total (gapProbesFirmwareTest w12extend); mdDeskFirmwareTest p4 compares the editor with the panel | 1 | pass (e2e-md-seq-len-repeats) |
 | p.39 | Grid recording (trig toggle per step) | Compose | ✅ | Step grid click; drag paints | Undo is one step per drag. | 3 | pass (md-step-grid) |
-| p.39 | Pattern pages in grid mode | Switch page | ✅ | Page key |  | 1 | pass (e2e-md-seq-pages) |
+| p.39 | Pattern pages in grid mode | Switch page | ✅ | Page keys 1 to 4 |  | 1 | pass (e2e-md-seq-pages) |
 | p.39 | No save needed; copy before editing | Work in memory | ✅ | Library copy |  | 1 | pass (md-kit-reload) |
 | p.39 | FUNCTION + LEFT/RIGHT moves notes | Rotate | ✅ | Alt + arrows (Pattern) | Moves trigs, accents and locks, wrapping at the length; a run is one undo step. | 2 | pass (e2e-md-seq-rotate) |
 | p.39 | MKI pattern page LEDs | 32 steps | ➖ |  | See §13. | – | n/a |
@@ -166,24 +166,24 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.40 | Remove notes while live recording (EXIT + TRIG) | Erase live | ✅ | Hold Delete while live recording: the selected track's trigs go as they play |  | 1 | pass (e2e-md-seq-live-erase) |
 | p.40 | Note copy / paste with locks | COPY NOTE | ✅ | Select a step (Cmd-click), Cmd+C, Cmd+V; also Cmd+X, Cmd+D (duplicate), step menu | Copy carries locks, accents and slides. Shared selection code: skins/shared/deskSelect.js. | 4 | pass (e2e-md-seq-select-copy-paste) |
 | p.40 | Clear note parameter locks / undo | CLEAR NOTE LOCKS | ✅ | Step menu clear; lane erase (Alt-drag) |  | 1 | pass (md-lock-lane) |
-| p.41 | Track copy / paste (notes, machine, LFO, locks) | COPY TRACK | ✅ | LCD ▾ beside COPY CLR PASTE: Copy…, Paste…, Clear… what (⌘⇧C, ⌘⇧V): tick trigs, accent, swing, slide, locks, machine + sound, LFO; Paste lights the tracks to paste into; one undo step. Also a selection's Cmd+C / Cmd+V | The whole track (all 64 steps) and its sound in one copy. | 2 | pass (md-copy-what-menu) |
-| p.41 | Clear track / undo | CLEAR TRACK | ✅ | ALL view then Clr, or select the track's steps (step ruler) and press Delete | Delete clears only selected steps; with none selected it does nothing (a hint says so). | 2 | pass (e2e-md-seq-copy-paste-clear) |
+| p.41 | Track copy / paste (notes, machine, LFO, locks) | COPY TRACK | ✅ | The chevron beside Paste (Pattern, Kit): Copy…, Paste…, Clear… what (⌘⇧C, ⌘⇧V): tick trigs, accent, swing, slide, locks, machine + sound, LFO; Paste lights the tracks to paste into; one undo step. Also a selection's Cmd+C / Cmd+V | The whole track (all 64 steps) and its sound in one copy. | 2 | pass (md-copy-what-menu) |
+| p.41 | Clear track / undo | CLEAR TRACK | ✅ | ALL view then the Clear icon, or select the track's steps (step ruler) and press Delete | Delete clears only selected steps; with none selected it does nothing (a hint says so). | 2 | pass (e2e-md-seq-copy-paste-clear) |
 | p.42 | Copy / paste track page | COPY PAGE | ✅ | Cmd+C with no selection copies the page shown |  | 2 | pass (e2e-md-seq-copy-paste-clear) |
-| p.42 | Clear track page | CLEAR PAGE | ✅ | Clr key (LCD) | Clears the page shown of the selected track; with Alt held the key reads All and clears the pattern. | 1 | pass (e2e-md-seq-clear-page) |
+| p.42 | Clear track page | CLEAR PAGE | ✅ | The Clear icon above the grid | Clears the page shown of the selected track; with Alt held the key reads All and clears the pattern. | 1 | pass (e2e-md-seq-clear-page) |
 | p.43 | Pattern copy / paste (with kit link) | COPY PATTERN | ✅ | Pattern chooser: Copy, Paste, drag |  | 1 | pass (md-pattern-chooser) |
-| p.44 | Clear pattern / undo | CLEAR PATTERN | ✅ | Alt+Clr / Alt+Delete; pattern chooser Clear | Chooser clear keeps length and kit link. | 2 | pass (e2e-md-seq-clear-pattern-undo) |
+| p.44 | Clear pattern / undo | CLEAR PATTERN | ✅ | Alt+Clear icon / Alt+Delete; pattern chooser Clear | Chooser clear keeps length and kit link. | 2 | pass (e2e-md-seq-clear-pattern-undo) |
 | p.44 | Mute window: toggle tracks | Track mute | ✅ | M keys in rail and Mix; M key | Read from machine memory. | 4 | pass (e2e-md-keys-mute) |
 | p.44 | Held mute changes applied on release (+ and X marks) | Prepare mutes | ✅ | Shift-click M keys, apply on release |  | 1 | pass (e2e-md-mix-shift-mutes) |
 | p.45 | Minimise mute window | Compact HUD | ➖ |  | Always visible. | – | n/a |
 | p.45 | Mutes persist across patterns and modes | Behaviour | ✅ | Machine memory |  | 1 | pass (e2e-md-keys-mutes-persist) |
 | p.45 | Accent amount 0-15 | ACCENT level | ✅ | LCD ACC |  | 1 | pass (md-seq-swing-accent) |
-| p.45 | Accent trigs per step | Accent pattern | ✅ | Shift-click a step; Accent in the trig types over the grid, then click or drag steps | Honours EDIT ALL (All tracks · This track in the trig types). | 2 | pass (md-accent) |
-| p.45 | Accent pattern ALL vs per-track edit | EDIT ALL toggle | ✅ | Pattern: choose Accent, Swing or Slide in the trig types over the grid, then All tracks or This track | The pattern's EDIT ALL per mark (markMode). Measured (gapProbesFirmwareTest p7): any nonzero flag is ALL and reaches every track; there is no per-track take setting, so the design's track dots are not built. | 1 | pass (e2e-md-seq-trig-types) |
-| p.46 | Copy / paste / clear accent pattern or track | Accent clipboard | ✅ | LCD ▾ beside COPY CLR PASTE: Copy…, Paste…, Clear… what (Accent ticked); a selection's copy includes accents | With EDIT ALL on, the accent row is the pattern's, shared by every track. | 2 | pass (md-copy-what-menu) |
+| p.45 | Accent trigs per step | Accent pattern | ✅ | Shift-click a step; Accent in the trig types under the grid, then click or drag steps | Honours EDIT ALL (All tracks · This track in the trig types). | 2 | pass (md-accent) |
+| p.45 | Accent pattern ALL vs per-track edit | EDIT ALL toggle | ✅ | Pattern: choose Accent, Swing or Slide in the trig types under the grid, then All tracks or This track | The pattern's EDIT ALL per mark (markMode). Measured (gapProbesFirmwareTest p7): any nonzero flag is ALL and reaches every track; there is no per-track take setting, so the design's track dots are not built. | 1 | pass (e2e-md-seq-trig-types) |
+| p.46 | Copy / paste / clear accent pattern or track | Accent clipboard | ✅ | The chevron beside Paste (Pattern, Kit): Copy…, Paste…, Clear… what (Accent ticked); a selection's copy includes accents | With EDIT ALL on, the accent row is the pattern's, shared by every track. | 2 | pass (md-copy-what-menu) |
 | p.46 | Swing amount 50-80 % | SWING level | ✅ | LCD SWG |  | 1 | pass (md-seq-swing-accent) |
-| p.46 | Swing step pattern (which steps swing) | Swing trigs | ✅ | Pattern: Swing in the trig types over the grid, then click or drag steps with a trig; a teal mark on the step | swingStep; a swing mark needs a trig, as accent and slide. | 1 | pass (e2e-md-seq-trig-types) |
+| p.46 | Swing step pattern (which steps swing) | Swing trigs | ✅ | Pattern: Swing in the trig types under the grid, then click or drag steps with a trig; a teal mark on the step | swingStep; a swing mark needs a trig, as accent and slide. | 1 | pass (e2e-md-seq-trig-types) |
 | p.46 | Per-track swing | Swing tracks | ✅ | Pattern: Swing in the trig types, This track: each track's own swing steps | All tracks share the SWG amount, as on the machine. | 1 | pass (e2e-md-seq-trig-types) |
-| p.47 | Copy / paste / clear swing | Swing clipboard | ✅ | LCD ▾ beside COPY CLR PASTE: Copy…, Paste…, Clear… what (Swing ticked); a selection's copy includes swing marks | With EDIT ALL on, the swing row is the pattern's. | 1 | pass (e2e-md-seq-swing-copy) |
+| p.47 | Copy / paste / clear swing | Swing clipboard | ✅ | The chevron beside Paste (Pattern, Kit): Copy…, Paste…, Clear… what (Swing ticked); a selection's copy includes swing marks | With EDIT ALL on, the swing row is the pattern's. | 1 | pass (e2e-md-seq-swing-copy) |
 | p.47 | Parameter locks, grid: hold TRIG + knob | Lock a value | ✅ | Lock lane: drag over a step; parameter keys | 64 budget meter on LCD. | 3 | pass (e2e-md-seq-lock-lane) |
 | p.48 | View a step's locks (hold TRIG) | Inspect | ✅ | Lock lane shows each step's value; chips show counts |  | 1 | pass (e2e-md-seq-lock-lane) |
 | p.48 | Remove all locks of a step / one lock | Unlock | ✅ | Step menu; Alt-drag lane erase; Alt+clear key |  | 2 | pass (e2e-md-seq-lock-lane) |
@@ -191,8 +191,8 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.48 | Locks only play in EXTENDED, kept in CLASSIC | Behaviour | ✅ | Lane greyed in CLASSIC |  | 1 | pass (md-top-mode-classic) |
 | p.48 | Live-recorded locks (move a value while recording) | Live locks | ✅ | REC and move a value | Locks next unplayed trig. | 1 | stub-only (md-live-recording) |
 | p.48 | Remove live locks (EXIT + knob) | Erase live locks | ✅ | Press a track value, then hold Delete while live recording: its locks go as they play | EXIT/NO with the knob's switch on the machine (measured: either order, a tap does not latch, trigs and other locks stay); the core selects the track and shows the knob's page first | 1 | pass (e2e-md-seq-live-unlock) |
-| p.49 | Slide trigs (ALL and per track) | Parameter slide | ✅ | Alt+Shift-click a step; Slide in the trig types over the grid, then click or drag steps; All tracks or This track; in the lock lane: drag a lock's dot sideways, or Shift-drag out of a lock bar and drop on the next trig, click the ramp to remove |  | 2 | pass (md-accent) |
-| p.50 | Copy / paste / clear slide | Slide clipboard | ✅ | LCD ▾ beside COPY CLR PASTE: Copy…, Paste…, Clear… what (Slide ticked); a selection's copy includes slides | With EDIT ALL on, the slide row is the pattern's. | 1 | pass (md-copy-what-menu) |
+| p.49 | Slide trigs (ALL and per track) | Parameter slide | ✅ | Alt+Shift-click a step; Slide in the trig types under the grid, then click or drag steps; All tracks or This track; in the lock lane: drag a lock's dot sideways, or Shift-drag out of a lock bar and drop on the next trig, click the ramp to remove |  | 2 | pass (md-accent) |
+| p.50 | Copy / paste / clear slide | Slide clipboard | ✅ | The chevron beside Paste (Pattern, Kit): Copy…, Paste…, Clear… what (Slide ticked); a selection's copy includes slides | With EDIT ALL on, the slide row is the pattern's. | 1 | pass (md-copy-what-menu) |
 
 ## 9. Song mode (pp.51-56)
 
@@ -201,10 +201,10 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.51 | Song capacity: 256 rows, 32 songs | Limits | ✅ | Song page: Songs column (32 slots); row count |  | 1 | pass (md-song-workspace) |
 | p.51 | Load song | LOAD SONG | ✅ | Songs column: select a slot, Load (Enter); LCD SONG; loads when stopped |  | 2 | pass (e2e-md-song-load-play) |
 | p.52 | Play, pause, stop a song | Transport | ✅ | Play key: play, pause (⇧-click, ⇧Space), stop; in SONG mode as in pattern mode |  | 2 | pass (md-song-what-plays) |
-| p.52 | Move song pointer to a row; start from a row | Navigate, transport | ✅ | Song: ▶ From here on the selected row, or Enter (SONG mode, the song position, Continue) | A LOOP or JUMP before the row cannot be counted through: the editor says so (start the song and let it play there). | 1 | pass (md-song-what-plays) |
+| p.52 | Move song pointer to a row; start from a row | Navigate, transport | ✅ | Song: Play from here on the selected row, or Enter (SONG mode, the song position, Continue) | A LOOP or JUMP before the row cannot be counted through: the editor says so (start the song and let it play there). | 1 | pass (md-song-what-plays) |
 | p.52 | Playing row shown, repeats left | Playhead | ✅ | Song: the playing row marked +2, +1, last; the What plays line ends 2 more / last | The machine's own counter (RAM 0x2b1901, gapProbesFirmwareTest w12repeats), telemetry songRepeats | 2 | pass (e2e-md-song-playhead) |
 | p.52 | STOP holds, second STOP to start | Stop behaviour | ✅ | Play key: ⇧-click pauses and holds the position; ▶ goes on, Stop in the ▶ menu ends it |  | 1 | pass (e2e-md-top-pause) |
-| p.53 | Song editor: pattern, REP, BPM, offset, length, mute | EDIT SONG | ✅ | Song > Selected row; arrangement grid |  | 2 | pass (md-song-loop) |
+| p.53 | Song editor: pattern, REP, BPM, offset, length, mute | EDIT SONG | ✅ | Song > Selected; arrangement grid |  | 2 | pass (md-song-loop) |
 | p.53 | Insert / remove step | FUNCTION + arrows | ✅ | Add by palette, Duplicate, Delete |  | 2 | pass (e2e-md-song-arrange-rows) |
 | p.53 | Copy / paste / clear / undo rows | Row clipboard | ✅ | Cmd+C/V; Delete; Cmd+Z |  | 1 | pass (e2e-md-song-arrange-rows) |
 | p.53 | END mark | Song end | ✅ | END cell |  | 1 | pass (md-song-workspace) |
@@ -285,7 +285,7 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.82 | Specifications (16 tracks, 128 patterns, 32 songs, 64 locks, 384 CC) | Limits | ✅ | All enforced in the page |  | 1 | pass (e2e-md-limits) |
 | p.83 | Pattern length 64 (MKII) / 32 (MKI) | Length | 🟡 | MKII lengths | MKI model not offered. | – | n/a |
 | p.83 | MKI/MKII sample slots (32/48), RAM machines (2/4) | UW size | 🟡 | 48 ROM, 4 RAM | MKII only. | – | n/a |
-| p.83 | MKI / MKII panel colour | Look | ✅ | Engine menu: PLATE: MKI / MKII | Colour only. | 1 | pass (e2e-md-top-plate) |
+| p.83 | MKI / MKII panel colour | Look | ✅ | Engine menu, Settings: PLATE, MKI or MKII at its right | Colour only. | 1 | pass (e2e-md-top-plate) |
 
 ## 14. Appendix A: machine reference (pp.A-1 to A-16)
 
@@ -395,13 +395,13 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p. | What you save stays for every new session | The machine keeps its kits, patterns, songs, globals and samples when it is switched off. | ✅ | By itself (a session without a DAW project, and the standalone, start from the saved memory); engine menu: KEEP MEMORY; Reset machine… > Start from factory memory… | I-024, doc/modern-ux/DESIGN-machine-memory.md | 1 | pass (e2e-md-engine-memory) |
 | p. | Factory songs play | The songs of factory memory are there and play: load one, SONG mode, PLAY. | ✅ | Song workspace: the song slots, Load; the arrangement follows the machine | e2e: every factory song | 2 | pass (md-real-song-playing) |
 | p. | Factory patterns play | The patterns of factory memory are there and play: pick one on the LCD, PLAY. | ✅ | The pattern chooser on the LCD | e2e: patterns spread over all 128 | 2 | pass (md-real-pattern-playing) |
-| p. | GEN rolls a rhythm | No such function: you set the hits by hand. The editor rolls a rhythm for you from a few settings. | ✅ | GEN bar on Pattern: Random, Defaults, Hits; R | One undo step | 4 | pass (e2e-md-gen-keys-r) |
-| p. | MUTATE changes a sound | No such function. The editor nudges the sound of the tracks at random, within a scope and an amount. | ✅ | GEN bar on Pattern: MUTATE, scope chips, amount | One undo step | 2 | pass (e2e-md-gen-mutate-scope) |
+| p. | GEN rolls a rhythm | No such function: you set the hits by hand. The editor rolls a rhythm for you from a few settings. | ✅ | Pattern: the die opens the GEN window (mode, values, R, defaults, Keep); R | One undo step | 4 | pass (e2e-md-gen-keys-r) |
+| p. | MUTATE changes a sound | No such function. The editor nudges the sound of the tracks at random, within a scope and an amount. | ✅ | Kit, top right: MUTATE Amount, scope keys, the die | One undo step | 2 | pass (e2e-md-gen-mutate-scope) |
 | p. | Solo | Solo plays one track alone; the mutes you had come back when you let go. | ✅ | Mix: S on the strip; the rail | The machine has mute only | 2 | pass (e2e-md-mix-mute-solo) |
 | p. | Undo and redo | No undo. Every edit of the editor can be taken back and done again, across kits, patterns and songs. | ✅ | UNDO and REDO in the top bar; Cmd+Z, Cmd+Shift+Z | The machine has no undo | 3 | pass (e2e-md-top-undo-redo) |
 | p. | Typed values | Type a value into a knob instead of turning it. | ✅ | Cmd-click or Enter on a value box; the arrow keys step it | A list takes its names | 2 | pass (e2e-md-sound-type-value) |
 | p. | The step menu | Right-click a step for accent or slide, copy, paste and fill. | ✅ | Right-click a step (MM: in the roll or a trig row) | Keyboard and mouse | 2 | pass (e2e-md-seq-step-menu) |
-| p. | Select, copy and paste steps | Select steps with the mouse, copy, paste and clear them, to one track or several. | ✅ | Cmd-click, Cmd-drag, the top bar's Copy, Paste, Clr; Cmd+C, Cmd+V |  | 4 | pass (e2e-md-seq-select-copy-paste) |
+| p. | Select, copy and paste steps | Select steps with the mouse, copy, paste and clear them, to one track or several. | ✅ | Cmd-click, Cmd-drag, the Copy, Paste and Clear icons above the grid; Cmd+C, Cmd+V |  | 4 | pass (e2e-md-seq-select-copy-paste) |
 | p. | Copy, Paste and Clear what | Choose what a copy, paste or clear takes: trigs, locks, the sound, the whole track. | ✅ | The what menu on Copy, Paste and Clear |  | 2 | pass (md-copy-what-menu) |
 | p. | Drop a file on the window | Drop a SysEx file (or, on the Machinedrum, a sample) on the editor. | ✅ | The window itself | macOS | 2 | pass (e2e-md-drop-syx) |
 | p. | SysEx import with a preview | Look inside a SysEx file before you send it: tick the kinds, choose where each goes, read the report. | ✅ | Engine menu: IMPORT SYSEX… |  | 6 | pass (e2e-md-lib-syx-import) |
@@ -415,7 +415,7 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p. | Pattern queue and chooser | Pick any of the 128 patterns from the chooser; played while it runs, it waits for the end. | ✅ | The pattern on the LCD |  | 3 | pass (md-pattern-chooser) |
 | p. | Kit and song slots | The kit library and the song slots: load, copy, paste, rename and clear a slot, each undoable. | ✅ | The kit on the LCD; Song workspace |  | 4 | pass (e2e-md-lib-kit-copy-paste-undo) |
 | p. | What you draw is what plays | What you enter in the sequencer is what the machine plays. | ✅ | Pattern: the grid or the roll; Alt+Delete clears the pattern; Cmd+Z takes it back | e2e: drawn, played, cleared, undone, each checked on the machine's output | 1 | pass (md-real-sequence-drawn) |
-| p. | Clear (was Revert track) | The machine has no key that puts one track's sound back as stored; LOAD KIT reloads the whole kit. | ✅ | Kit: Clear key at the right end of the MUTATE bar, next to R |  | 1 | pass (e2e-md-sound-revert-track) |
+| p. | Clear (was Revert track) | The machine has no key that puts one track's sound back as stored; LOAD KIT reloads the whole kit. | ✅ | Kit: the round arrow beside the MUTATE die |  | 1 | pass (e2e-md-sound-revert-track) |
 | p. | The selected track follows the last track played | No such function. With it on, the track you select changes to the last one you played from a MIDI keyboard. | ✅ | Engine menu: FOLLOW PLAYED TRACK (off at first) | I-003 | 1 | – |
 | p. | MIDI Learn | No such function. A controller's knob or fader moves a value of your choice; the machine's own CC map stays for the rest. | ✅ | CONTROL key in Setup (right of LEARN, key 6): the LEARN key (L), click a value, turn a knob both ways; the matrix and inspector list, invert and remove the mappings | CCs only (a 0/127 button is learned as an absolute value). 128 mappings at most, saved with the project, off in the HW MIDI engine. Values that belong to no track are learnable too (B-169): the master effects, tempo, swing and accent of the playing pattern and the LFO page of every track (target, shapes, UPDTE; a choice is learned over its entries); the matrix has an FX column for them. Page journeys: md-control-learn-*, mdLearnFirmwareTest. | 1 | – |
 

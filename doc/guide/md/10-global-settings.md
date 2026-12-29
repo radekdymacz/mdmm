@@ -140,8 +140,6 @@ Each track plays on the main output, through the master effects, or on one of th
 
 In the **Routing** card the sixteen keys show the output of each track: MAIN, or A to F. Click a key to go to the next output: MAIN, A, B, C, D, E, F, then MAIN again.
 
-![The Routing card](shot:e2e-md-global-routing)
-
 You can also click **OUT** on the strip of the track in the **Mix** workspace. Delay and reverb sends reach only the main outputs, so a track on an individual output keeps those values but does not use them.
 
 ## TRIG

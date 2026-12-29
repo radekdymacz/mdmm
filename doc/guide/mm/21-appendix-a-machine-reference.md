@@ -73,13 +73,12 @@ VO-6 says a word when you lock its vowel and consonant on each note.
 1. Click the **Kit** tab and select track 3 on the rail.
 2. Click the machine name and choose VO-6.
 3. Click the **Pattern** tab and select track 3 on the rail again.
-4. Switch the piano roll's **Draw** on.
-5. Click five notes into the roll.
+4. Click five notes into the roll.
 
 ![The lock lane](shot:mm-lock-lane)
 
-6. In the lock lane open the SYN page. Lock <CONS> on each note with the wheel, using M, N, M, SJ, N in that order.
-7. Lock <VOC1> on each note with a drawn bar.
+5. In the lock lane open the SYN page. Lock <CONS> on each note with the wheel, using M, N, M, SJ, N in that order.
+6. Lock <VOC1> on each note with a drawn bar.
 
 The roll names the consonant of each note. Play the pattern to hear the word.
 

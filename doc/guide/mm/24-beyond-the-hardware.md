@@ -1,7 +1,29 @@
 # 24. Beyond the hardware
 <!-- summary: What the editor does that the Monomachine itself does not have, or does in its own way. -->
 
-The editor runs the real Monomachine operating system and adds a few things around it. This chapter describes them.
+The editor plays your Monomachine ROM or its own built-in engine, and adds a few things around them. This chapter describes them.
+
+## TWO ENGINES
+
+The editor has two engines. **EMU OS 1.32B** runs the real Monomachine operating system from your ROM. **NATIVE ENGINE (BUILT-IN)** is our own engine. It needs no ROM and is part of the editor. It has the same machines, controls and pages, so everything you see works in the same way.
+
+The built-in engine sounds close to the original. It is not the same to the last detail, so play a project through before you change its engine. It also uses much less of the processor.
+
+1. Open the engine menu, from the engine's name at the left of the LCD.
+2. Choose **NATIVE ENGINE (BUILT-IN)**. The LCD reads NATIVE ENGINE.
+3. Choose **EMU OS 1.32B** to go back to your ROM.
+
+If you have edits that are still on their way to the machine, the change waits for them. Each engine keeps its own kits, patterns and songs, so a change of engine takes nothing with it and loses nothing. The project remembers which engine it plays. With a ROM in place and no choice made, the editor plays the ROM.
+
+To use the ROM for the first time, choose **LOAD ROM** in the engine menu. See the installation guide. When you remove the ROM, the built-in engine plays.
+
+### What the built-in engine does not do
+
+- **UNDO KIT** is off. The editor's own undo works as with the ROM.
+- Live recording does not record the notes of MIDI tracks or of **Multi trig**.
+- In **Poly** the arpeggiator does not play on the notes you play.
+- A MIDI track does not hear a step lock on a value of its LFOs.
+- The machine's own LCD screens and menus do not exist, so a control that would press the machine's keys for you is off. It says why.
 
 ## MACHINE MEMORY
 <!-- rows: MM-X01 @77a95b -->
@@ -24,7 +46,7 @@ New sessions now start from factory memory until you save again. The reset has n
 
 ### Turn it off
 
-Choose **KEEP MEMORY: ON** in the engine menu. It reads **KEEP MEMORY: OFF**, and new sessions start from factory memory. The editor no longer writes the file. The file stays, so when you turn it on again, new sessions start with the memory you saved before.
+Choose **KEEP MEMORY** in the engine menu. The state at its right changes from ON to OFF, and new sessions start from factory memory. The editor no longer writes the file. The file stays, so when you turn it on again, new sessions start with the memory you saved before.
 
 ### Two editors at once
 
@@ -50,8 +72,6 @@ The songs of the factory memory are in the song slots of the editor, and they pl
 5. Press {key:play-stop}. The machine starts, the step moves and the song goes on to a later row. The output is not silent.
 6. Press {key:play-stop} again. The machine stops.
 
-![A factory song loaded](shot:mm-real-song-playing)
-
 Every factory song that holds rows plays this way. The arrangement follows the machine as it plays. See "LOAD SONG" in chapter 17.
 
 ## FACTORY PATTERNS PLAY
@@ -64,49 +84,52 @@ The patterns of the factory memory are there too, A01 to H16.
 3. Press {key:play-stop}. The step moves through the pattern and the output is not silent.
 4. Press {key:play-stop} again, and pick another pattern.
 
-![A factory pattern](shot:mm-real-pattern-playing)
-
 Patterns that hold notes, spread over all 128, play the same way one after the other.
 
 ## GEN ROLLS A RHYTHM
-<!-- rows: MM-X04 @0baf4f -->
+<!-- rows: MM-X04 @aba97e -->
 
-The machine has no such function: you set the hits by hand. The **GEN** bar on **Pattern** rolls a rhythm for the selected track from a few settings. It writes ordinary trigs, so you can edit the result as any other.
+The machine has no such function: you set the hits by hand. **GEN** writes a rhythm and a melody for a track from a few settings. It writes ordinary trigs, so you can edit the result as any other.
 
 1. Press {key:workspace-1}, or click the **Pattern** tab, and pick a track on the rail.
-2. Read the **GEN** bar under the roll. It offers the generator of that track. Its modes are **EUCLID**, **RANDOM** and **KEEP**.
-3. Click the **R** key, or press {key:randomise-track}, until the notes change. Each press rolls a new variation.
-4. Click a value of the bar, for example **Hits** with a Euclid setting or **Density** with RANDOM, to change it. A click steps the value up, a [⇧]-click down.
-5. Press {key:undo}. The whole run of rolls goes back in one step.
+2. Click the die over the roll. The **GEN** window opens and names the track.
+3. Choose **EUCLID**, which spreads the hits evenly, or **RANDOM**.
+4. Drag a value, or click it to step it up and [⇧]-click to step it down. The notes change as you work, and you can play the pattern meanwhile.
+5. Click **R** for a new variation. The round arrow puts the values back to where they start.
+6. Click **Done** to keep the notes, or **Cancel** to put the old ones back.
 
-Hold [⌥] and the bar changes every track at once, over the whole pattern. **Defaults** puts the bar back to its starting values.
+**Hits**, **Steps** and **Rotate** make the rhythm. Under **Notes**, **Motion** says how the pitch moves: **OFF** keeps it, **STEP** walks through the scale and **LEAP** jumps. **Root**, **Scale** and **Range** set the notes it may use. The same **Seed** gives the same notes again.
+
+{key:randomise-track} rolls a new variation without the window, and {key:randomise-all} rolls every track. Everything you do in the window is one undo step.
+
+Tick **Keep** in the window and {key:randomise-all} leaves the track alone. A die with a lock in the rail marks a kept track. Point at another track in the rail and its die shows: click it to open the window for that track.
 
 ![The Kit workspace after a roll of GEN and MUTATE](shot:e2e-mm-gen-mutate-undo)
 
 ## MUTATE CHANGES A SOUND
-<!-- rows: MM-X05 @1a0d71 -->
+<!-- rows: MM-X05 @13088d -->
 
-The machine has no such function. **MUTATE** nudges the sound of the selected track at random. It sits at the top of **Kit**, beside the machine name.
+The machine has no such function. **MUTATE** nudges the sound of the selected track at random. It sits at the top right of **Kit**.
 
 1. Click the **Kit** tab and pick a track on the rail.
-2. Click the **R** key of **MUTATE**. The sound changes. Click it again for another roll.
-3. To keep the change to one part of the sound, click the chips of the **Scope**: **SYN**, **AMP**, **FLT**, **EFX**, **LFO**. Switch **FLT** on and **SYN** off, and only the filter moves.
-4. Click the **Amount** value to say how far a roll goes.
-5. Click **UNDO** in the top bar, or press {key:undo}, to bring the sound back.
+2. Click the die, **Randomise**. The sound changes. Click it again for another roll.
+3. To keep the change to one part of the sound, click the keys **SYN**, **AMP**, **FLT**, **EFX** and **LFO**. Switch **FLT** on and **SYN** off, and only the filter moves. To add one group of values, click its title.
+4. Drag the **Amount** value to say how far a roll goes.
+5. Click **Undo** in the top bar, or press {key:undo}, to bring the sound back.
 
 NOTE: A roll on **Kit** with {key:randomise-track} is always taken from the sound as it was before the trials, so repeated rolls do not wander off.
 
 ## CLEAR
-<!-- rows: MM-X25 @88e02a -->
+<!-- rows: MM-X25 @4574fb -->
 
-When you play with a sound, **Clear** puts the selected track back as the kit's slot stores it. On a synth track it restores the machine, the seven pages, the level, the outputs and input, the assign rows, the key tracking, portamento and legato switches and the track the notes are forwarded to. On a MIDI track it restores the MIDI page. The other tracks, the multi envelope, MULTI TRIG and the kit name stay as they are. The kit library's **Reload** loads the whole kit again. **Clear** does one track.
+When you play with a sound, the round arrow at the top of **Kit** puts the selected track back as the kit's slot stores it. Its name is **Clear** to the kit's saved sound. The bin beside **Copy** is another key: see "Clear machine" in chapter 6. On a synth track it restores the machine, the seven pages, the level, the outputs and input, the assign rows, the key tracking, portamento and legato switches and the track the notes are forwarded to. On a MIDI track it restores the MIDI page. The other tracks, the multi envelope, MULTI TRIG and the kit name stay as they are. The kit library's **Reload** loads the whole kit again. The arrow does one track.
 
 1. Click the **Kit** tab and pick a track on the rail.
-2. Turn a few knobs. **Clear** turns on.
-3. Click **Clear**. The values are the stored ones, and the key is off again.
+2. Turn a few knobs. The arrow turns on.
+3. Click the arrow. The values are the stored ones, and the key is off again.
 4. Press {key:undo}. Your edits are back, and the key is on.
 
-**Clear** is off while the track is as stored. Saving the kit makes the saved sound the stored one.
+The arrow is off while the track is as stored. Saving the kit makes the saved sound the stored one.
 
 ## SOLO
 <!-- rows: MM-X06 @9ed0e1 -->
@@ -124,8 +147,8 @@ The solo is saved with the project, in the DAW and in the standalone editor. Ope
 The machine has no undo. Every edit of the editor can be taken back and done again, across kits, patterns and songs.
 
 1. Make an edit, for example click an empty cell of the piano roll.
-2. Press {key:undo}, or click **UNDO** in the top bar. The edit is gone.
-3. Press {key:redo}, or click **REDO**. It is back.
+2. Press {key:undo}, or click **Undo**, the arrow to the left in the top bar. The edit is gone.
+3. Press {key:redo}, or click **Redo**. It is back.
 
 A drag, a paint or a run of rotates is one undo step. A SysEx import and the Empty reset are one step each: **Undo** writes back the kits, patterns and songs they overwrote. A global is not put back (chapters 19 and 20). A kit you leave without saving is kept as the machine's UNDO KIT: choose it in the kit library to get the edited kit back, still unsaved, in its own slot.
 
@@ -146,10 +169,10 @@ With a value focused, press {key:value-up-down} to step it, and [⇧] for larger
 ## THE STEP MENU
 <!-- rows: MM-X09 @02465f -->
 
-Right-click a step in the roll or on a trig row. A menu offers what a step can do: its trig, accent or slide, copy, cut, paste here, duplicate, clear and the fill of every second or fourth step from it.
+Right-click a step in the roll. A menu offers what a step can do: its trig, accent or slide, copy, cut, paste here, duplicate, clear and the fill of every second or fourth step from it.
 
 1. Click the **Pattern** tab and pick a track.
-2. Switch **Draw** on, and click an empty cell of the roll. A note is there.
+2. Click an empty cell of the roll. A note is there.
 3. Right-click the note. Its menu opens.
 4. Choose **Slide**. The note slides.
 5. Right-click the note again and choose **Copy**. Right-click an empty step and choose **Paste here**. The note lands there.
@@ -157,21 +180,21 @@ Right-click a step in the roll or on a trig row. A menu offers what a step can d
 Each choice is one undo step. {key:deselect} leaves the selection, and {key:undo} takes the choices back in turn.
 
 ## SELECT, COPY AND PASTE STEPS
-<!-- rows: MM-X10 @e24185 -->
+<!-- rows: MM-X10 @19ed49 -->
 
 You select steps with the mouse and copy, paste and clear them, in one track or in several.
 
 1. Click the **Pattern** tab and pick a track that has a note.
 2. Hold [⌘] and click a note in the roll. It is selected. Hold [⌘] and drag to select a block of steps. Hold [⌘] and [⇧] and click a step of another track to take that track in.
-3. Press {key:copy}, or click **COPY** in the top bar.
-4. Hold [⌘] and click an empty step. Press {key:paste}, or click **PASTE**. The block lands there from its first step and track.
+3. Press {key:copy}, or click **Copy** over the roll.
+4. Hold [⌘] and click an empty step. Press {key:paste}, or click **Paste**. The block lands there from its first step and track.
 5. Press {key:duplicate} to repeat the block right after itself.
-6. Click **CLR**. Only the selected steps are cleared.
+6. Click **Clear**. Only the selected steps are cleared.
 7. Press {key:deselect} to leave the selection, and {key:undo} for each step you took.
 
 To paste into several tracks, copy the steps, hold [⇧] and click the headers of the other tracks to mark them, and press {key:paste}. All of them take the copy, and the rest of their pages stays as it was. A paste puts the steps on the page you look at, not on the first page of the track.
 
-The keys of the computer reach the operating system as well: {key:copy} and {key:paste} work from the keyboard as from the top bar.
+The keys of the computer reach the operating system as well: {key:copy} and {key:paste} work from the keyboard as with the mouse.
 
 ## COPY, PASTE AND CLEAR WHAT
 <!-- rows: MM-X11 @d7f942 -->
@@ -181,10 +204,10 @@ The machine's super copy and super clear choose the parts of a track to take. Th
 ![The Copy what window](shot:mm-copy-what)
 
 1. Click the **Pattern** tab and pick a track that has notes.
-2. Click the arrow beside **COPY CLR PASTE** and choose **Copy…**, or press {key:copy-what}.
+2. Click the chevron beside **Paste** over the roll and choose **Copy…**, or press {key:copy-what}.
 3. Tick the parts to take: **Notes**, **Slide**, **Swing**, **Arp**, **Transpose**, **Machine + sound** and the others in the list. Click **Copy**.
 4. Pick the other track on the rail.
-5. Click the arrow again and choose **Paste…**, or press {key:paste-what}. Click **Paste into 1 track**. The parts you ticked are the first track's.
+5. Click the chevron again and choose **Paste…**, or press {key:paste-what}. Click **Paste into 1 track**. The parts you ticked are the first track's.
 6. Press {key:undo}. The whole paste is one undo step.
 
 To clear parts, press {key:clear-what}, tick **Notes** alone, and click **Clear**. The notes go and the slides stay.
@@ -224,7 +247,7 @@ The track you play lights up. The number of the track on the rail and its light 
 
 The machine has no such function. With it on, the track you select changes to the last synth track you played from a MIDI keyboard. It is off until you turn it on, and the project keeps the choice.
 
-1. Open the engine menu and choose **FOLLOW PLAYED TRACK: OFF**. It reads **FOLLOW PLAYED TRACK: ON**.
+1. Open the engine menu and choose **FOLLOW PLAYED TRACK**. The state at its right changes from OFF to ON.
 2. Play a MIDI keyboard on the channel of track 4. Track 4 is selected.
 3. Play it on a channel no synth track plays. The selection stays where it was.
 4. Choose the entry again to turn it off.
@@ -238,7 +261,7 @@ The machine takes a kit, pattern, song or global dump only on GLOBAL > FILE > SY
 
 1. Send a kit, pattern, song or global dump from the DAW to the editor. The editor opens SYSEX RECV on the machine, sends the dump as **IMPORT SYSEX…** does, and goes back to the main screen a few seconds later. A message names what went.
 2. Press {key:undo} to put back what the dump replaced. A burst of dumps is one step.
-3. To have the machine's own behaviour (a dump outside SYSEX RECV is dropped), open the engine menu and choose **AUTO RECEIVE: ON**. It reads **AUTO RECEIVE: OFF**. Choose it again to turn it back on.
+3. To have the machine's own behaviour (a dump outside SYSEX RECV is dropped), open the engine menu and choose **AUTO RECEIVE**. The state at its right changes from ON to OFF. Choose it again to turn it back on.
 
 The machine plays on while it takes the dump. A dump into the kit that plays replaces your unsaved edits of that kit, as on the machine. With the HW MIDI engine it does nothing: open SYSEX RECV on the machine yourself.
 
@@ -247,20 +270,24 @@ The machine plays on while it takes the dump. A dump into the kit that plays rep
 
 The machine has no such function. The emulation needs processor time, and the CPU meter at the right of the top bar, after the version, shows how much of the audio time it takes.
 
-![The CPU meter](shot:e2e-mm-top-cpu-meter)
+![The CPU meter](shot:mm-cpu-details)
 
 1. Press {key:play-stop}. While the machine plays, the meter moves.
 2. Click the meter. Its details open under it: the average, the worst block, the speed of the machine, the rate and block size, the speed-ups, and whether the editor runs native or under Rosetta.
 3. Press [ESC] to close the details.
 
-The speed-ups make the emulation use less time and do not change the sound. They are on by default. To switch them, choose **Speed-ups** in the **Developer** part of the editor's menu, or in the details of the meter. **Speed-ups (each)…** in the details lists every one of them to switch alone.
+The speed-ups make the emulation use less time. The sound stays nearly the same: they do not aim at the same signal to the last bit. They are on by default. To switch them, choose **Speed-ups** in the **Developer** part of the editor's menu, or in the details of the meter. One part of them changes at the next start of the editor. **Speed-ups (each)…** in the details lists every one of them to switch alone.
+
+### What to expect
+
+On one Mac with Apple silicon, the ROM engine took about 25 % of the audio time while a pattern played, and the built-in engine about 2 %. Other computers differ. Intel Macs, Windows and Linux are not measured yet. If the sound breaks up, use a larger block size or the built-in engine.
 
 ## THE OUTPUT METER AND VOLUME
 <!-- rows: MM-X16 @97a60e -->
 
 At the right end of the LCD, two bars show the level of the left and right outputs, and a volume line sits beside them.
 
-![The output meter and volume](shot:e2e-mm-lcd-volume)
+![The output meter and volume](shot:mm-lcd)
 
 1. Drag the volume line down. A readout under the LCD says the level while it changes, for example -6 dB, and goes a moment after you let go.
 2. Scroll a notch up. The volume rises by 1 dB.
@@ -308,7 +335,7 @@ On the Monomachine Editor [T] is a black key, so tap tempo is [B].
 Tap a key to the beat and the editor takes the tempo you tap.
 
 1. Press {key:tap-tempo} five times, about half a second apart. The tempo follows, for example 119 BPM.
-2. On **Pattern**, where [B] switches **Draw**, press {key:tap-tempo-shift}. It taps on every workspace.
+2. {key:tap-tempo-shift} does the same. The key works on every workspace.
 
 The tempo is the average of your last taps.
 
@@ -337,7 +364,7 @@ The kit library and the song slots work with the same keys: load, copy, paste, r
 
 ### Kits
 
-1. Hold [⌥] and click **KIT** on the LCD. The kit library opens.
+1. Hold [⌥] and click <KIT> on the LCD. The kit library opens.
 2. Click a kit. It loads. Hold [⌥] and click to select a slot without loading it.
 3. Click **Copy**, hold [⌥] and click another slot, and click **Paste**. Press {key:undo} and the slot is back as it was.
 4. Click the name of the selected slot, type a name and press [ENTER]. The editor asks before it writes. Or press {key:lib-rename}.
@@ -354,16 +381,16 @@ The kit library and the song slots work with the same keys: load, copy, paste, r
 6. Click **Clear**. The editor asks first. Answer it, and the slot is empty. {key:undo} brings the song back.
 
 ## PIANO ROLL
-<!-- rows: MM-X23 @0670f4 -->
+<!-- rows: MM-X23 @8451a9 -->
 
 The roll on **Pattern** draws notes with a length and moves them. There is no mode to switch: it always draws. It writes the same step data as the machine's own entry.
 
 ![The piano roll](shot:mm-roll-draw)
 
 1. Click the **Pattern** tab and pick a track.
-2. Set **Len** to 1/16.
+2. Click the key with the note on it, over the roll, until it reads 1/16.
 3. Click an empty cell. A note of that length is there, and a NOTE OFF on the step after it, so that it does not run into the next note.
-4. Click **Len** to 1/8 and click another cell. The note is two steps long.
+4. Click it to 1/8 and click another cell. The note is two steps long.
 5. Drag the end of a note over more steps to make it longer. It then lasts up to the next note.
 6. To paint, press an empty cell and drag sideways. Every step you cross gets a note at that pitch. Hold [⌥] and drag over them to erase them. Each paint or erase is one undo step.
 7. Drag the body of a note four steps right. It moves, with its NOTE OFF. Drag it up or down to change its pitch.
@@ -373,7 +400,7 @@ The roll on **Pattern** draws notes with a length and moves them. There is no mo
 
 The keys at the left of the roll play the track. A key is lit while you hold it with the mouse, with the computer keyboard or with a MIDI keyboard, as on **Perform**.
 
-On **Transpose**, click a key of its keyboard to set the transpose of the track. On a MIDI track the length is a number of ticks: a 1/16 note is 6, and three steps are 18.
+In the **Trans** tab, click a key of its keyboard to set the transpose of the track. On a MIDI track the length is a number of ticks: a 1/16 note is 6, and three steps are 18.
 
 ## WHAT YOU DRAW IS WHAT PLAYS
 <!-- rows: MM-X24 @4a402a -->
@@ -388,8 +415,6 @@ What you enter in the sequencer is what the machine plays. The notes you draw re
 4. Click four cells of the piano roll. Each click draws a note.
 5. Press {key:play-stop} and let the pattern run. The position moves through the pattern and the output is not silent.
 6. Press {key:play-stop} to stop. Press {key:clear-pattern}. The pattern is cleared and the notes are gone.
-
-![The pattern cleared](shot:mm-real-sequence-cleared)
 
 7. Press {key:play-stop} again. The position moves through the pattern and the machine plays silence.
 

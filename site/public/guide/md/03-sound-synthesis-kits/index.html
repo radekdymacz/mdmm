@@ -68,7 +68,7 @@
 <section class="gd-sec" id="loading-a-kit" aria-labelledby="loading-a-kit-h">
 <div class="gd-body gd-prose"><h2 id="loading-a-kit-h">LOADING A KIT <a class="gd-anchor" href="#loading-a-kit" aria-label="Link to LOADING A KIT">#</a></h2>
 <p class="gd-ref">MD manual pp.14, 15</p>
-<ol class="gd-steps"><li>Click the <b class="gd-ui">Kit</b> field of the LCD, or focus it and press <kbd class="gd-key">[ENTER / SPACE ON KIT OR THE PATTERN]</kbd>. The kit library opens with the 64 slots in rows of eight.</li><li>Click a slot. The machine loads the kit at once. The slot you clicked becomes the current kit.</li><li>Press <kbd class="gd-key">[ESC]</kbd> to close the library.</li></ol>
+<ol class="gd-steps"><li>Hold <kbd class="gd-key">[⌥]</kbd> and click the <b class="gd-ui">Kit</b> field of the LCD. The kit library opens with the 64 slots in rows of sixteen, as in the pattern chooser.</li><li>Click a slot. The machine loads the kit at once. The slot you clicked becomes the current kit.</li><li>Press <kbd class="gd-key">[ESC]</kbd> to close the library.</li></ol>
 <p>If the working kit has unsaved edits, the editor asks before it loads. The loaded kit replaces your edits, but the machine keeps them in its own UNDO KIT.</p>
 <figure class="gd-shot"><a class="gd-zoom" href="/guide/shots/md-kit-library.webp" aria-label="Open the picture full size: The kit library"><img src="/guide/shots/md-kit-library.webp" width="1440" height="924" alt="The kit library" loading="lazy"></a><figcaption>The kit library</figcaption></figure>
 <p>To look at a slot without loading it, hold <kbd class="gd-key">[⌥]</kbd> and click it, or move with <kbd class="gd-key">[ARROWS]</kbd>. Press <kbd class="gd-key">[ENTER]</kbd> to load the slot you selected.</p>
@@ -82,7 +82,7 @@
 <ol class="gd-steps"><li>Open the kit library.</li><li>Click <b class="gd-ui">Save</b> to store the working kit in the slot it came from.</li><li>Or select another slot and click <b class="gd-ui">Save as</b> with its number. The working kit goes into that slot and becomes the current kit. In EXTENDED mode the current pattern links to it.</li><li>The editor asks before it overwrites a slot that holds a kit. Click <b class="gd-ui">Overwrite</b>. While the question is open, the library's own keys do nothing.</li><li>The chip reads <b class="gd-ui">saved</b>.</li></ol>
 <p>The kit that the save overwrites goes to the machine's UNDO KIT. The slot you saved from keeps what it had when you use <b class="gd-ui">Save as</b>.</p>
 <h4 class="gd-h3" id="name-a-kit">Name a kit</h4>
-<ol class="gd-steps"><li>Select the slot in the kit library.</li><li>Click <b class="gd-ui">Rename</b>, press <kbd class="gd-key">[F2]</kbd>, or double-click the slot.</li><li>Type the name. It has at most 16 characters. Letters become capitals. The name takes letters, digits, spaces and a few marks; the editor drops any other character as you type.</li><li>Press <kbd class="gd-key">[ENTER]</kbd> to keep the name, or <kbd class="gd-key">[ESC]</kbd> to leave it.</li></ol>
+<ol class="gd-steps"><li>Select the slot in the kit library.</li><li>Click its name, or press <kbd class="gd-key">[F2]</kbd>. The name opens where it stands.</li><li>Type the name. It has at most 16 characters. Letters become capitals. The name takes letters, digits, spaces and a few marks; the editor drops any other character as you type.</li><li>Press <kbd class="gd-key">[ENTER]</kbd> to keep the name, or <kbd class="gd-key">[ESC]</kbd> to leave it.</li></ol>
 <p>Renaming the current kit changes the working kit, so you must save to store the name. Renaming another slot writes the name into that slot after the editor asks you to confirm. <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd> takes a rename back.</p>
 </div></section>
 <section class="gd-sec" id="undo-kit" aria-labelledby="undo-kit-h">
@@ -92,7 +92,7 @@
 <p>The editor has its own undo for slot changes. Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd> in the kit library to take back a paste, a clear or a rename. Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd> anywhere to undo your last edit, and <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[⇧]</kbd> + <kbd class="gd-key">[Z]</kbd> to redo it.</p>
 <p>To throw away your edits to the current kit, click <b class="gd-ui">Reload</b> in the kit library. It loads the slot again. <b class="gd-ui">Reload</b> is off while the kit is saved.</p>
 <p>To get back the kit lost to your last load or save:</p>
-<ol class="gd-steps"><li>Open the kit library: click the <b class="gd-ui">KIT</b> field on the LCD.</li><li>Click <b class="gd-ui">UNDO KIT</b>. The lost kit plays again, with its unsaved edits, and the slot it came from becomes the current kit.</li><li>Click <b class="gd-ui">Save</b> to keep it.</li></ol>
+<ol class="gd-steps"><li>Open the kit library: hold <kbd class="gd-key">[⌥]</kbd> and click the <b class="gd-ui">KIT</b> field on the LCD.</li><li>Click <b class="gd-ui">UNDO KIT</b>. The lost kit plays again, with its unsaved edits, and the slot it came from becomes the current kit.</li><li>Click <b class="gd-ui">Save</b> to keep it.</li></ol>
 <p>If the current kit has unsaved edits, the editor asks first: the machine does not keep them when it loads the UNDO KIT.</p>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>The editor presses the machine's own keys (KIT, LOAD KIT, the first entry of the list). There is no MIDI message for the UNDO KIT, so with a real Machinedrum over MIDI the button is off: use the machine's kit list.</p></aside>
 </div></section>
@@ -135,20 +135,20 @@
 <section class="gd-sec" id="copy-machine" aria-labelledby="copy-machine-h">
 <div class="gd-body gd-prose"><h2 id="copy-machine-h">COPY MACHINE <a class="gd-anchor" href="#copy-machine" aria-label="Link to COPY MACHINE">#</a></h2>
 <p class="gd-ref">MD manual p.19</p>
-<ol class="gd-steps"><li>Open the Kit workspace and select a track.</li><li>Click <b class="gd-ui">Copy</b> on the LCD, or press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[C]</kbd>.</li></ol>
+<ol class="gd-steps"><li>Open the Kit workspace and select a track.</li><li>Click <b class="gd-ui">Copy</b> at the top right of the workspace, or press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[C]</kbd>.</li></ol>
 <p>This copies the machine of the track, its parameter values, its level and its LFO.</p>
 </div></section>
 <section class="gd-sec" id="paste-machine" aria-labelledby="paste-machine-h">
 <div class="gd-body gd-prose"><h2 id="paste-machine-h">PASTE MACHINE <a class="gd-anchor" href="#paste-machine" aria-label="Link to PASTE MACHINE">#</a></h2>
 <p class="gd-ref">MD manual p.20</p>
-<ol class="gd-steps"><li>Select the track to paste onto, on the Kit workspace.</li><li>Click <b class="gd-ui">Paste</b> on the LCD, or press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[V]</kbd>.</li></ol>
+<ol class="gd-steps"><li>Select the track to paste onto, on the Kit workspace.</li><li>Click <b class="gd-ui">Paste</b> beside it, or press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[V]</kbd>.</li></ol>
 <p>The track takes the copied machine, values, level and LFO. <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd> takes the paste back. The LFO now targets the track you pasted onto. You can paste as often as you like, onto any track and into any kit: the copy stays until you copy something else.</p>
 </div></section>
 <section class="gd-sec" id="clear-machine" aria-labelledby="clear-machine-h">
 <div class="gd-body gd-prose"><h2 id="clear-machine-h">CLEAR MACHINE <a class="gd-anchor" href="#clear-machine" aria-label="Link to CLEAR MACHINE">#</a></h2>
 <p class="gd-ref">MD manual p.20</p>
 <ol class="gd-steps"><li>Select a track on the Kit workspace.</li><li>Click the machine key at the left of the header. The picker opens.</li><li>Choose <b class="gd-ui">GND-EMPTY</b>. The track has no machine: the key shows GND-EMPTY.</li><li>Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd> to take the clear back.</li></ol>
-<p>The key <b class="gd-ui">Clr</b> on the LCD is a different thing. It sets every parameter of the track, its effects and its routing to neutral values and its level to 100, and the track keeps its machine.</p>
+<p>The key <b class="gd-ui">Clear</b> beside <b class="gd-ui">Copy</b> is a different thing. It sets every parameter of the track, its effects and its routing to neutral values and its level to 100, and the track keeps its machine. The round arrow left of <b class="gd-ui">Copy</b> is different again: it puts back the sound the kit has stored. See &quot;CLEAR&quot; in chapter 17.</p>
 </div></section>
 <section class="gd-sec" id="machine-parameter-editing" aria-labelledby="machine-parameter-editing-h">
 <div class="gd-body gd-prose"><h2 id="machine-parameter-editing-h">MACHINE PARAMETER EDITING <a class="gd-anchor" href="#machine-parameter-editing" aria-label="Link to MACHINE PARAMETER EDITING">#</a></h2>

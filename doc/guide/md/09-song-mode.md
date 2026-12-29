@@ -3,7 +3,7 @@
 
 The song mode plays patterns in a set order. Each row of a song names a pattern and how it plays: how many times, the whole pattern or a part of it, with some tracks muted, at a tempo of its own. Command rows loop back, jump forward or halt the song.
 
-In the editor the song mode is the **Song** workspace. Press {key:workspace-5}, or click the **Song** tab. The **Songs** column on the left holds the 32 song slots. The middle column holds the **PATTERN**, **CHAIN** and **SONG** keys over the pattern palette, and in song mode the **Selected row**. On the right, the **Arrangement** shows every row of the song as a cell, 16 cells to a line.
+In the editor the song mode is the **Song** workspace. Press {key:workspace-5}, or click the **Song** tab. The **Songs** column on the left holds the 32 song slots. The middle column holds the **PATTERN**, **CHAIN** and **SONG** keys over the pattern palette, and under it the selected row. On the right, the **Arrangement** shows every row of the song as a cell, 16 cells to a line.
 
 ![The Song workspace](shot:md-song-workspace)
 
@@ -66,25 +66,25 @@ A row that repeats shows how many more times it plays, as the machine counts the
 ![A row that repeats, playing its first pass](shot:e2e-md-song-repeats-left)
 
 ## NAVIGATING A SONG
-<!-- rows: MD-146 @12c625 -->
+<!-- rows: MD-146 @4bdc7e -->
 
 Click a cell of the arrangement to select that row. Press {key:song-row} to move to the previous or next row. A selected row is the one you edit.
 
 To start the song from a row:
 
 1. Click the row's cell in the arrangement.
-2. Click **▶ From here** in the **Selected row** card, or press {key:song-play-from}.
+2. Click **Play from here** in the **Selected** card, or press {key:song-play-from}. You can also right-click the cell and choose **Play from here**.
 
 The machine goes to SONG mode if it was in pattern mode and plays the song from the first step of that row. The editor sends the machine a MIDI song position, the steps of the rows before it, and then Continue.
 
 NOTE: A loop or jump row before the chosen row cannot be counted through. The editor says so; start the song and let it play to the row. The machine's <CTRL IN> must be on.
 
 ## SONG EDITING
-<!-- rows: MD-149 MD-150 MD-151 MD-152 @885ce9 -->
+<!-- rows: MD-149 MD-150 MD-151 MD-152 @fcbbe6 -->
 
 ### Add patterns
 
-The pattern palette shows the 128 patterns by bank. Click **SONG** over it. Each pad gives the pattern's name and its length, or "empty".
+The pattern palette shows the 128 patterns by bank. Click **SONG** over it. Each pad gives the pattern's name and its length. A lit pad holds trigs.
 
 1. Click a bank letter.
 2. Click a pad. The pattern goes into the song after the selected row, and the new row is selected.
@@ -93,7 +93,7 @@ You can also drag a pad onto the arrangement. It lands on the cell you drop it o
 
 ### Set how a row plays
 
-Select the row. The **Selected row** card shows its values.
+Select the row. The **Selected** card shows its values. It is there in **PATTERN** and **SONG**, not in **CHAIN**.
 
 - **Row** shows the row number and the pattern. Click **‹** or **›** to choose another pattern.
 - **Repeat** sets how many times the row plays, 1 to 64.
@@ -103,18 +103,24 @@ Hold [⇧] and click **−** or **+** to change a value ten at a time.
 
 ### Change the rows
 
-The buttons in the header of the **Selected row** card are:
+The keys in the header of the **Selected** card are icons. From the left:
 
-- **←** and **→** move the row one place.
+- **Play from here** starts the song at the row.
+- **Move left** and **Move right** move the row one place.
+- **Copy** and **Paste** copy the row and put it after the selected row.
 - **Duplicate** copies the row to the place after it.
 - **Add loop** adds a loop row. See "SONG LOOP".
-- **Delete** removes the row.
+- **Delete row** removes the row.
 
 You can also drag a cell to move it.
 
+### The row menu
+
+Right-click a row in the arrangement for its menu. It holds **Play from here**, **Duplicate**, **Add loop**, **Move left**, **Move right** and **Remove**, with the key of those that have one. The menu acts on the row you clicked, and that row is then the selected one.
+
 ### Copy, paste and undo
 
-Press {key:copy} to copy the selected row. Press {key:paste} to put it after the selected row. Press {key:delete} to delete the row. Press {key:undo} to undo the last edit, and {key:redo} to put it back.
+Press {key:copy} to copy the selected row, or click **Copy** in the **Selected** card. Press {key:paste} to put it after the selected row. Press {key:delete} to delete the row. Press {key:undo} to undo the last edit, and {key:redo} to put it back.
 
 ![Rows added and deleted in the arrangement](shot:e2e-md-song-arrange-rows)
 
@@ -176,7 +182,7 @@ On the machine [STOP] holds the song where it is, and [PLAY] goes on from there.
 A loop row sends the song back to an earlier row, a set number of times. Loops keep a song short and its shape clear.
 
 1. Select the last row of the part to repeat.
-2. Click **Add loop** in the header of the **Selected row** card. A loop row goes in after it. Its cell reads ↺ and the row it goes back to.
+2. Click **Add loop** in the header of the **Selected** card. A loop row goes in after it. Its cell reads ↺ and the row it goes back to.
 3. Click **−** or **+** beside **Back to** to set the first row of the part.
 4. Click **−** or **+** beside **Times** to set how many times the part plays, 2 to 64. Click **Forever** for a loop that never ends. The cell shows ∞.
 

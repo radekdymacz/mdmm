@@ -5,7 +5,7 @@ The machine's screen shows the tempo, a level bar, eight parameter circles, four
 
 ![The LCD in the top bar](shot:mm-lcd)
 
-The LCD has two lines. The first line, from the left: the engine menu, the record and play keys, <TEMPO>, <POSITION>, <PATTERN>, <KIT> and <LOCKS>. The second line changes with the workspace. At its right end it has the sync field, then the keys <COPY>, <CLR> and <PASTE>.
+The LCD has two lines. The first line, from the left: the engine's name, which opens the engine menu, the record and play keys, <TEMPO>, <POSITION>, <PATTERN>, <KIT> and <LOCKS>. The second line changes with the workspace. At its right end it has the sync field. The output meter and the volume line close the LCD.
 
 ## LCD
 <!-- rows: MM-013 MM-061 MM-062 MM-063 MM-064 MM-065 MM-066 MM-067 MM-068 @cf3ffd -->
@@ -24,7 +24,7 @@ The machine's level bar is the **LEVEL** fader of the **Mix** workspace. The eig
 
 ### Position
 
-<POSITION> shows the playback position as bar and step, for example 02.05. It reads --.-- when the machine is stopped. While the machine plays it counts the page and the step in it, and the same page is lit in the track rail. In the **Pattern** workspace, four lights beside the **Page** key show which pages the pattern has and the page shown, and a playhead runs across the steps.
+<POSITION> shows the playback position as bar and step, for example 02.05. It reads --.-- when the machine is stopped. While the machine plays it counts the page and the step in it, and the same page is lit in the track rail. In the **Pattern** workspace, the light on the key of the page that plays is on, and a playhead runs across the steps.
 
 ### Status
 
@@ -32,11 +32,11 @@ The record key and the play key light while the machine records and plays. The p
 
 ### Kit
 
-<KIT> shows the number and the name of the current kit, for example K01 MONOMACHINE. Beside the label a small field reads saved or edited. It reads edited when the values of the kit differ from the kit saved in its slot on the machine. Click the field to open the kit library. The **‹** and **›** keys beside the name load the kit before or after, as a click in the library does. When the kit has unsaved edits the machine asks first.
+<KIT> shows the number and the name of the current kit, for example K01 MONOMACHINE. Beside the label a small field reads saved or edited. It reads edited when the values of the kit differ from the kit saved in its slot on the machine. Click the field to open the shelf (chapter 4), or hold [⌥] and click it for the kit library. The **‹** and **›** keys beside the name load the kit before or after, as a click in the library does. When the kit has unsaved edits the machine asks first.
 
 ### Pattern
 
-<PATTERN> shows the current pattern, A01 to H16. The **‹** and **›** keys beside it step to the pattern before or after. Click **›** to step to the next pattern and **‹** to step back. Click the name to open the pattern chooser. A pattern that waits for the end of the current one blinks.
+<PATTERN> shows the current pattern, A01 to H16. The **‹** and **›** keys beside it step to the pattern before or after. Click **›** to step to the next pattern and **‹** to step back. Click the name to open the shelf, or hold [⌥] and click it for the pattern chooser. A pattern that waits for the end of the current one blinks.
 
 ### Machine
 

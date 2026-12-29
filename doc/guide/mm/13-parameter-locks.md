@@ -14,7 +14,7 @@ The lock lane is under the piano roll on **Pattern**. Press {key:workspace-1} an
 
 The rail on the left of the lane lists what you can lock. For a synth track the page keys are SYN, AMP, FLT, EFX, LF1, LF2 and LF3. For a MIDI track there is one key, MIDI PAGE. A green light on a page key means the page holds locks. Under the page keys are the parameters of the page. A number on a parameter key counts its locked steps.
 
-The lane shows one parameter at a time, the one lit in the rail. Each step with a trig has a bar. A solid line across the lane marks the value of the kit, and its number sits on the line at the right end of the lane. Rest the pointer on a step, or select it, to read its lock as a number at the top of its bar. Drag the labelled **KIT ↕** handle in the left gutter to change the kit value, or focus it and use the arrow keys. The whole drag is one undo step and draws no lock. The line across the steps is a reference: a plain click or vertical drag on a step edits its lock, even when its value equals the kit value. Hatched steps have no trig. A lock that sits on a step with no trig is drawn there as a hatched ghost bar with a dashed outline and its number. The machine plays such a lock: its value takes hold on that step, without a new note, and stays until the next trig plays the kit value again. Hold [⌥] and click it, or right-click it and choose **Clear … lock**, to remove it.
+The lane shows one parameter at a time, the one lit in the rail. Each step with a trig has a bar. A solid line across the lane marks the value of the kit, and its number sits on the line at the right end of the lane. Rest the pointer on a step, or select it, to read its lock as a number at the top of its bar. Drag the **KIT** box over the lane to change the kit value, or focus it and use the arrow keys. The whole drag is one undo step and draws no lock. The line across the steps is a reference: a plain click or vertical drag on a step edits its lock, even when its value equals the kit value. Hatched steps have no trig. A lock that sits on a step with no trig is drawn there as a hatched ghost bar with a dashed outline and its number. The machine plays such a lock: its value takes hold on that step, without a new note, and stays until the next trig plays the kit value again. Hold [⌥] and click it, or right-click it and choose **Clear … lock**, to remove it.
 
 A small mark at the top of a bar tells what the trig fires. Red: the trig fires all three envelopes (AMP, FILTER and LFO). Green: it fires only some of them, or none (a trigless trig). The tip of the bar says the same.
 
@@ -36,7 +36,7 @@ Every lock of the parameter shows as a bar, so you can read the values of a step
 
 - Hold [⌥] and drag across the bars to remove the locks of that parameter on the steps you cross. The bars go.
 - Right-click a lock bar and choose **Clear … lock** to remove that parameter on that step. This works on ghost bars too.
-- Click the bin in the lane header to remove all the locks of the parameter.
+- Click the bin at the right over the lane to remove all the locks of the parameter.
 - Hold [⌥] and click the bin to remove every lock of the track.
 - Select a step or steps, click the small ⋯ on the selection (or right-click a step) and choose **Clear locks (keep the notes)** to remove all the locks of the step, or of the selected steps. The note stays. Press {key:undo} to put them back.
 - Select a step and press {key:delete} to clear the step whole, with its note.
@@ -68,6 +68,6 @@ While LIVE RECORDING plays (see chapter 11), turn a value on any page. The machi
 
 1. Press {key:record} to record live.
 2. Turn a value, for example the filter **BASE** on **Kit**.
-3. The editor marks the step in the trig row and the bar in the lock lane, and says which value it locked and on which step, for example Locks T1 FLT BASE on step 5.
+3. The editor marks the step in the roll and the bar in the lock lane, and says which value it locked and on which step, for example Locks T1 FLT BASE on step 5.
 
 To tidy up, stop recording and draw the values again in the lock lane.

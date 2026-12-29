@@ -184,9 +184,10 @@ const MmJourneys = (() => {
 		name: "mm-top-plate", proves: ["MM-322"],
 		steps: [
 			/* MM-322 (wave 10): each plate is its own look, true to the product photos: MKI a light-blue LCD, MKII a bluish-white one */
-			{ say: "click the plate key: the other model, its own LCD colour and label", act: (u, c) => {
+			{ say: "click the plate key: the other model, its own LCD colour and label", act: async (u, c) => {
 				const root = document.documentElement;
-				c.p0 = root.dataset.plate; c.lcd0 = getComputedStyle(root).getPropertyValue("--lcd").trim(); c.key0 = plateLabel(); return platePick(u);
+				c.p0 = root.dataset.plate; c.lcd0 = getComputedStyle(root).getPropertyValue("--lcd").trim(); c.key0 = plateLabel();
+				u.click('.kselbtn[data-for="engsel"]'); await sleep(300); Journey.snapshot("mm-engine-menu"); u.key("Escape"); await sleep(150); return platePick(u);
 			}, screen: c => {
 				const root = document.documentElement, lcd = getComputedStyle(root).getPropertyValue("--lcd").trim(), key = plateLabel();
 				return ok(root.dataset.plate !== c.p0 && lcd !== c.lcd0 && key !== c.key0, `plate ${root.dataset.plate}, LCD ${c.lcd0} -> ${lcd}, key ${c.key0} -> ${key}`);

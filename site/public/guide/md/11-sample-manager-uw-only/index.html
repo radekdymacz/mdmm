@@ -72,12 +72,12 @@
 <p>The header of the <b class="gd-ui">ROM slots</b> card gives the sample memory in seconds: how much the samples hold, how much is free, and the free share in per cent. The ROM slots and the four RAM buffers share the memory, so the figure counts both. Point at the <b class="gd-light">&lt;MEM&gt;</b> field for the same figures in samples. The machine does not report its own figure over MIDI, so the editor works it out from the samples it reads.</p>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>The editor works the figure out from the samples it reads. The Machinedrum does not report its own figure over MIDI, so the share can differ by a few per cent from the one on the machine's SAMPLE MGR screen.</p></aside>
 <h4 class="gd-h3" id="hear-a-sample">Hear a sample</h4>
-<p>Click the play key on a tile, or the play key by the waveform of the selected slot. !<a href="shot:e2e-md-sampler-audition">A tile with its play key</a></p>
+<p>Click the play key on a tile, or the play key by the waveform of the selected slot.</p>
 <p>The sample plays once, from the start, on the output of the plug-in. Click the key again to stop it. A line moves over the waveform as it plays.</p>
 <h4 class="gd-h3" id="name-a-sample">Name a sample</h4>
-<ol class="gd-steps"><li>Select the ROM slot. It must hold a sample.</li><li>Click <b class="gd-ui">Rename</b>.</li><li>Type a name of up to four letters and click <b class="gd-ui">Rename</b>.</li></ol>
+<ol class="gd-steps"><li>Select the ROM slot. It must hold a sample.</li><li>Click the name beside the slot's number.</li><li>Type a name of up to four letters and press <kbd class="gd-key">[ENTER]</kbd>. A click elsewhere keeps the name too; <kbd class="gd-key">[ESC]</kbd> leaves the old one.</li></ol>
 <p>The Machinedrum renames a sample only when it receives the sample. So the editor sends the new name, then the slot's own sample again into the same slot. A bar shows the sending, as when you load a file, and the sample is the same as before: only the name changes. The slot's loop points are not sent again.</p>
-<p>Rename needs the editor to read the slot's audio, so it works with the emulated machine. A real Machinedrum does not send its samples back, so the <b class="gd-ui">Rename</b> key is greyed out, with the reason. Rename the sample in SAMPLE MGR on the machine, or load the file again.</p>
+<p>Rename needs the editor to read the slot's audio, so it works with the emulated machine. A real Machinedrum does not send its samples back, so there the name cannot be edited; its tip gives the reason. Rename the sample in SAMPLE MGR on the machine, or load the file again.</p>
 <h4 class="gd-h3" id="put-a-sample-on-a-track">Put a sample on a track</h4>
 <ol class="gd-steps"><li>Select a track.</li><li>Select the ROM slot on the <b class="gd-ui">Sampler</b> workspace.</li><li>Click <b class="gd-ui">Put on track</b>. The track now plays the sample.</li></ol>
 <p>Under it, the playback controls of the track that plays the slot set the pitch, the decay, the start and the end.</p>
@@ -118,7 +118,6 @@
 <div class="gd-body gd-prose"><h2 id="specific-place-sample-receive-h">SPECIFIC PLACE SAMPLE RECEIVE <a class="gd-anchor" href="#specific-place-sample-receive" aria-label="Link to SPECIFIC PLACE SAMPLE RECEIVE">#</a></h2>
 <p class="gd-ref">MD manual p.73</p>
 <ol class="gd-steps"><li>Select the ROM slot in the rail or on its tile.</li><li>Click <b class="gd-ui">Load sample…</b> or, on an empty tile, <b class="gd-ui">Load…</b>.</li><li>Choose a WAV or AIFF file.</li><li>A bar shows the sending. Click <b class="gd-ui">Stop</b> to cancel. When it ends, a message says the sample is loaded.</li></ol>
-<figure class="gd-shot"><a class="gd-zoom" href="/guide/shots/e2e-md-drop-sample.webp" aria-label="Open the picture full size: A sample sent to ROM slot 33"><img src="/guide/shots/e2e-md-drop-sample.webp" width="1440" height="924" alt="A sample sent to ROM slot 33" loading="lazy"></a><figcaption>A sample sent to ROM slot 33</figcaption></figure>
 <p>You can also drop the file on the waveform of an empty ROM slot. The slot takes it.</p>
 <p>The sample replaces what the slot holds. The plug-in gives it a name of four letters from the file name.</p>
 </div></section>

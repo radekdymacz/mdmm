@@ -1,7 +1,27 @@
 # 17. Beyond the hardware
 <!-- summary: What the editor does that the Machinedrum itself does not have, or does in its own way. -->
 
-The editor runs the real Machinedrum operating system and adds a few things around it. This chapter describes them.
+The editor plays your Machinedrum ROM or its own built-in engine, and adds a few things around them. This chapter describes them.
+
+## TWO ENGINES
+
+The editor has two engines. **EMU OS 1.63** runs the real Machinedrum operating system from your ROM. **NATIVE ENGINE (BUILT-IN)** is our own engine. It needs no ROM and is part of the editor. It has the same machines, controls and pages, so everything you see works in the same way.
+
+The built-in engine sounds close to the original. It is not the same to the last detail, so play a project through before you change its engine. It also uses much less of the processor.
+
+1. Open the engine menu, from the engine's name at the left of the LCD.
+2. Choose **NATIVE ENGINE (BUILT-IN)**. The LCD reads NATIVE ENGINE.
+3. Choose **EMU OS 1.63** to go back to your ROM.
+
+If you have edits that are still on their way to the machine, the change waits for them. Each engine keeps its own kits, patterns and songs, so a change of engine takes nothing with it and loses nothing. The project remembers which engine it plays. With a ROM in place and no choice made, the editor plays the ROM.
+
+To use the ROM for the first time, choose **LOAD ROM** in the engine menu. See the installation guide. When you remove the ROM, the built-in engine plays.
+
+### What the built-in engine does not do
+
+- **UNDO KIT** is off. The editor's own undo works as with the ROM.
+- The machine's own LCD screens and menus do not exist, so a control that would press the machine's keys for you is off. It says why.
+- The +Drive and OS X.14 belong to the ROM engine.
 
 ## MACHINE MEMORY
 <!-- rows: MD-X01 @152d0b -->
@@ -24,7 +44,7 @@ New sessions now start from factory memory until you save again. The reset has n
 
 ### Turn it off
 
-Choose **KEEP MEMORY: ON** in the engine menu. It reads **KEEP MEMORY: OFF**, and new sessions start from factory memory. The editor no longer writes the file. The file stays, so when you turn it on again, new sessions start with the memory you saved before.
+Choose **KEEP MEMORY** in the engine menu. The state at its right changes from ON to OFF, and new sessions start from factory memory. The editor no longer writes the file. The file stays, so when you turn it on again, new sessions start with the memory you saved before.
 
 ### Two editors at once
 
@@ -73,42 +93,53 @@ What you draw in the grid is what the machine plays. Four trigs drawn in an empt
 5. Press {key:play-stop}. The position moves through the pattern and the track sounds.
 6. Press [⌥] [DELETE]. The pattern is cleared.
 
-![The same pattern after the clear](shot:md-real-sequence-cleared)
-
 7. Press {key:play-stop} again. The position moves and nothing sounds.
 8. Press [⌘] [Z] once. The four trigs are back, and they play again.
 
 ## GEN ROLLS A RHYTHM
-<!-- rows: MD-X04 @45388e -->
+<!-- rows: MD-X04 @e50e7b -->
 
-The machine has no such function: you set every hit by hand. The **GEN** bar on the **Pattern** workspace rolls a rhythm for the selected track from a few settings. **Random** rolls a new one, **Defaults** sets the generator the track's sound suits, and **Hits** says how many hits it holds. The key [R] rolls too. A whole roll is one undo step.
+The machine has no such function: you set every hit by hand. **GEN** writes a rhythm for a track from a few settings. It writes ordinary trigs, so you can edit the result as any other.
+
+1. Click the **Pattern** tab and pick a track on the rail.
+2. Click the die over the grid. The **GEN** window opens and names the track.
+3. Choose **EUCLID**, which spreads the hits evenly, or **RANDOM**.
+4. Drag a value, or click it: **Hits**, **Steps**, **Rotate** and **Accent** for EUCLID. The trigs change as you work, and you can play the pattern meanwhile.
+5. Click **R** for a new variation. The round arrow sets the values that suit the track's machine.
+6. Click **Done** to keep the rhythm, or **Cancel** to put the old steps back.
+
+{key:randomise-track} rolls a new variation without the window, and {key:randomise-all} rolls every track. Everything you do in the window is one undo step.
+
+Tick **Keep** in the window and {key:randomise-all} leaves the track alone. A die with a lock in the rail marks a kept track. Point at another track in the rail and its die shows: click it to open the window for that track.
 
 ## MUTATE CHANGES A SOUND
-<!-- rows: MD-X05 @ab980b -->
+<!-- rows: MD-X05 @16ebd1 -->
 
-The machine has no such function. **MUTATE** in the **GEN** bar nudges the sound of the tracks at random. The scope chips choose what moves, and the amount says how far. A mutation is one undo step.
+The machine has no such function. **MUTATE**, at the top right of the **Kit** workspace, nudges the sound of the selected track at random. The keys **SYN**, **FX** and **RTG** choose what moves: the synthesis, the effects or the routing. **Amount** says how far. A mutation is one undo step.
 
 ![MUTATE on the Kit workspace with only the effects chip lit](shot:e2e-md-gen-mutate-scope)
 
 1. Click the **Kit** tab and pick a track on the rail.
-2. In **MUTATE**, switch the **FX** chip on and the **SYN** chip off. Only the effects move.
+2. Beside **MUTATE**, switch **FX** on and **SYN** off. Only the effects move.
 3. Raise the amount by one step.
-4. Click **Random**. The effect values of the track change and the synth values stay.
+4. Click the die, **Randomise**. The effect values of the track change and the synth values stay.
 5. Press [⌘] [Z]. The sound is as it was.
 
-To mutate and roll together, pick a drum track on the **Pattern** workspace and click **Random** in the **GEN** bar until the rhythm changes. Then click the **Kit** tab and **Random** in **MUTATE**. Click **UNDO** once: the sound is back. Click it again: the rhythm is back.
+To move one group of values only, click its title, for example **Filter**. The group joins what **MUTATE** moves. Click the title again to take it out.
+
+To mutate and roll together, pick a drum track on the **Pattern** workspace and press {key:randomise-track} until the rhythm changes. Then click the **Kit** tab and the die. Click **Undo** once: the sound is back. Click it again: the rhythm is back.
 
 ## CLEAR
-<!-- rows: MD-X25 @db4e83 -->
+<!-- rows: MD-X25 @4f0603 -->
 
-When you play with a sound, **Clear** puts the selected track back as the kit's slot stores it. It restores the machine, every value, the level, the LFO and the two relations of that track. The other tracks, the master effects and the kit name stay as they are. The kit library's **Reload** loads the whole kit again. **Clear** does one track.
+When you play with a sound, the round arrow at the top of **Kit** puts the selected track back as the kit's slot stores it. Its name is **Clear** to the kit's saved sound. The bin beside **Copy** is another key: see "CLEAR MACHINE" in chapter 3. It restores the machine, every value, the level, the LFO and the two relations of that track. The other tracks, the master effects and the kit name stay as they are. The kit library's **Reload** loads the whole kit again. The arrow does one track.
 
 1. Click the **Kit** tab and pick a track on the rail.
-2. Turn a few knobs. **Clear** turns on.
-3. Click **Clear**. The values are the stored ones, and the key is off again.
+2. Turn a few knobs. The arrow turns on.
+3. Click the arrow. The values are the stored ones, and the key is off again.
 4. Press {key:undo}. Your edits are back, and the key is on.
 
-**Clear** is off while the track is as stored. Saving the kit makes the saved sound the stored one.
+The arrow is off while the track is as stored. Saving the kit makes the saved sound the stored one.
 
 ## SOLO
 <!-- rows: MD-X06 @1198c3 -->
@@ -134,7 +165,7 @@ The machine cannot take an edit back. In the editor every edit can be taken back
 1. Click an empty step on the **Pattern** workspace. It becomes a trig.
 2. Press {key:undo}. The trig goes.
 3. Press {key:redo}. The trig is back.
-4. Click **UNDO** in the top bar to take it back again, and **REDO** to put it back.
+4. Click **Undo**, the arrow to the left in the top bar, to take it back again, and **Redo** to put it back.
 
 A drag, a paint or a run of rotates is one step. Each typed value is one step. A SysEx import and the Empty reset are one step each: **Undo** writes back the kits, patterns and songs they overwrote. A global is not put back (chapters 10 and 12).
 
@@ -167,18 +198,18 @@ Right-click a step, or select it and click the **⋯** on it, for its menu: acce
 7. Right-click an empty step and choose **Fill every 2nd from here**. Every second step from there comes on. {key:undo} takes it back.
 
 ## SELECT, COPY AND PASTE STEPS
-<!-- rows: MD-X10 @fa67a4 -->
+<!-- rows: MD-X10 @8e906d -->
 
-Select steps with the mouse, then copy, paste and clear them, on one track or on several. [⌘] click a step to select it, [⌘] drag to select a block. Use **Copy**, **Paste** and **Clr** in the top bar, or {key:copy} and {key:paste} on the keyboard. See "NOTE COPY" in chapter 8.
+Select steps with the mouse, then copy, paste and clear them, on one track or on several. [⌘] click a step to select it, [⌘] drag to select a block. Use **Copy**, **Clear** and **Paste** over the grid, or {key:copy} and {key:paste} on the keyboard. See "NOTE COPY" in chapter 8.
 
 1. Click the **Pattern** tab and pick a track on the rail.
 2. [⌘] click a step with a trig. It is selected.
-3. Press {key:copy}, or click **Copy** in the top bar.
+3. Press {key:copy}, or click **Copy** over the grid.
 4. [⌘] click an empty step of the same track.
 5. Press {key:paste}, or click **Paste**. The trig lands on the selected step.
 6. [⌘] drag from step 1 of a track to step 4 of the next. The block is selected.
 7. Press {key:duplicate}. The block appears again on steps 5 to 8.
-8. Click **Clr**. The selected block is cleared and nothing else.
+8. Click **Clear**. The selected block is cleared and nothing else.
 9. Press [ESC]. The selection goes.
 10. Press {key:undo} three times. Both tracks are as they were.
 
@@ -187,7 +218,7 @@ To paste into several tracks, copy a track and click the headers of two other tr
 ## COPY, PASTE AND CLEAR WHAT
 <!-- rows: MD-X11 @e33e53 -->
 
-A copy, a paste or a clear can take only part of what a step holds. The **what** menu on **Copy**, **Paste** and **Clear** chooses: trigs, locks, the sound, or the whole track. The keys {key:copy-what}, {key:paste-what} and {key:clear-what} open it from the keyboard.
+A copy, a paste or a clear can take only part of what a step holds. The menu under the chevron beside **Paste** chooses: trigs, locks, the sound, or the whole track. The keys {key:copy-what}, {key:paste-what} and {key:clear-what} open it from the keyboard.
 
 ## DROP A FILE ON THE WINDOW
 <!-- rows: MD-X12 @1ce61e -->
@@ -204,8 +235,6 @@ To load a sample:
 1. Click the **Sampler** tab.
 2. Click an empty ROM slot.
 3. Drag the WAV file onto the waveform of the slot. The editor sends it, and the slot holds the sample.
-
-![A sample dropped on ROM slot 33](shot:e2e-md-drop-sample)
 
 ## SYSEX IMPORT WITH A PREVIEW
 <!-- rows: MD-X13 @9e13a0 -->
@@ -231,7 +260,7 @@ The notes that play each track are set in "MAP EDITOR" in chapter 10.
 
 The machine has no such function. With it on, the track you select changes to the last track you played from a MIDI keyboard. It is off until you turn it on, and the project keeps the choice.
 
-1. Open the engine menu and choose **FOLLOW PLAYED TRACK: OFF**. It reads **FOLLOW PLAYED TRACK: ON**.
+1. Open the engine menu and choose **FOLLOW PLAYED TRACK**. The state at its right changes from OFF to ON.
 2. Play the note of track 5 from a MIDI keyboard on the base channel. Track 5 is selected.
 3. Play the note of another track on a channel outside the four base channels. The selection stays where it was.
 4. Choose the entry again to turn it off.
@@ -303,15 +332,21 @@ The machine has no such function. A meter after the version in the top bar shows
 2. Press {key:play-stop}. While the machine plays, the meter moves.
 3. Click the meter. Its details open under it: the average, the worst block, the machine's speed, the rate and block size, and the speed-ups.
 4. The details follow the meter while they are open. Press [ESC] to close them.
-5. Open **Developer** and choose **Speed-ups**. The tick turns, and the machine runs with the speed-ups off. Choose it again to turn them on.
+5. Open the editor's menu (see below), then **Developer**, and choose **Speed-ups**. The tick turns, and the machine runs with the speed-ups off. Choose it again to turn them on. One part of them changes at the next start of the editor.
 6. In the details of the meter, **Speed-ups (each)…** lists every lever. Switch one off and on again.
+
+The speed-ups make the emulation use less time. The sound stays nearly the same: they do not aim at the same signal to the last bit. They are on by default.
+
+### What to expect
+
+On one Mac with Apple silicon, the ROM engine took about 20 % of the audio time while a pattern played, and the built-in engine about 2 %. Other computers differ. Intel Macs, Windows and Linux are not measured yet. If the sound breaks up, use a larger block size or the built-in engine.
 
 ## THE OUTPUT METER AND VOLUME
 <!-- rows: MD-X16 @5888f9 -->
 
 Two bars and a volume line sit at the right end of the LCD. The bars show the left and right peaks of the output. The line sets the volume of the editor.
 
-![The output meter and volume at the end of the LCD](shot:e2e-md-lcd-volume)
+![The output meter and volume at the end of the LCD](shot:md-lcd)
 
 1. Drag the meter down. The volume falls, and the readout under the LCD says so while it changes. The readout goes a moment after.
 2. Scroll up one notch to raise it by 1 dB.
@@ -329,6 +364,12 @@ A right-click menu holds the zoom, the updates and the developer switches.
 3. Click a step. The menu closes and the page zooms. Open the menu again: **Zoom** names the new step.
 4. Click **Updates**, then **Check Daily**. Open **Updates** again: the tick has turned.
 5. Press [ESC] to close a submenu, and [ESC] again to close the menu.
+
+### Save Diagnostics
+
+**Save Diagnostics…** in the same menu writes one zip to send with a bug report. The editor asks where to save it. The zip holds the editor's log, its version and your system, your audio and MIDI setup, the editor's settings and the last performance capture. It never holds a ROM, the machine's memory, a project or a sample.
+
+It also works when the page does not start: right-click the empty window.
 
 ## THE KEYBOARD VIEW
 <!-- rows: MD-X18 @297ddb -->
@@ -353,7 +394,7 @@ The two rows of letter keys play the selected track, on any workspace.
 
 The letter keys can play all 16 tracks instead of the selected one.
 
-1. Press [P], or open the engine menu and choose **COMPUTER KEYS: PIANO**. It reads **COMPUTER KEYS: 16 PADS**.
+1. Press [P], or open the engine menu and choose **COMPUTER KEYS**. The state at its right changes from PIANO to 16 PADS.
 2. Press the keys Q, W, E, R, T, Y, U and I for tracks 1 to 8. Press the row below, A, S, D, F, G, H, J and K, for tracks 9 to 16.
 3. While you record, each key writes a trig on its track.
 4. Press [P] again for the piano.
@@ -366,6 +407,8 @@ The Machinedrum MKII can have a +Drive: storage for snapshots of the whole machi
 
 1. Open the engine menu and choose **+DRIVE…**. The **+Drive** panel opens.
 2. Click **Create +Drive**. The drive is made and formatted while the machine plays on. If a pattern plays, the drive is there when you press [STOP].
+
+![The +Drive panel](shot:md-plus-drive)
 
 The panel lists 128 **Snapshots** and 128 **Sample banks**. The slot marked IN USE is the one the machine works on.
 
@@ -384,6 +427,21 @@ The drive is part of the project: it is saved and loaded with it, and another pr
 NOTE: The +Drive needs Machinedrum OS 1.63. When you open a project with a +Drive on OS X.14, the drive stays in the project, but the machine does not see it. You can still save it to a file or remove it.
 
 NOTE: Version 0.9.1 of the editor cannot read a project with a +Drive. It says so and starts without the project's kits, patterns and songs. Do not save the project there: that would replace them. To go back to 0.9.1, remove the drive here and save the project first.
+
+## MACHINEDRUM OS X.14
+
+X.14 is a later version of the Machinedrum's operating system, made by users of the machine. The editor can run it beside OS 1.63. No firmware is included with the editor: you need your own OS 1.63 image and the published X.14 update file.
+
+1. Choose **LOAD ROM** in the engine menu. Your OS 1.63 image must be in place.
+2. Choose the X.14 update, a `.zip` or `.syx` file. The editor puts the update on a copy of your image and keeps the copy as **Machinedrum OS X.14**. Your OS 1.63 file is not changed.
+3. The machine starts on X.14. **LOAD ROM** lists both. Click the other one to change.
+
+X.14 has machines of its own and eleven LFO shapes in place of six. A **TONAL** key makes **PTCH** move in quarter tones on the machines that allow it. All of this appears on the page when X.14 runs.
+
+- X.14 reads the kits and projects of OS 1.63. OS 1.63 cannot read those of X.14.
+- A project you made on OS 1.63 goes along when you change to X.14. When you change back, OS 1.63 has the project it had before.
+- X.14 keeps a machine memory of its own. The first time, it takes over what OS 1.63 had saved. It never writes into the memory of OS 1.63.
+- With both images in the folder and no choice in the project, OS 1.63 runs.
 
 ## TAP TEMPO
 <!-- rows: MD-X20 @124c24 -->
@@ -418,7 +476,7 @@ The kit library and the song slots load, copy, paste, rename and clear a slot. E
 
 ### Kit slots
 
-1. Hold [⌥] and click **KIT** on the LCD. The kit library opens.
+1. Hold [⌥] and click <KIT> on the LCD. The kit library opens.
 2. Click a slot with [⌥] held. It is selected and not loaded.
 3. Click **Copy**. [⌥] click another slot and click **Paste**. Answer **Overwrite** when the editor asks.
 4. Press {key:undo}. The slot is back.

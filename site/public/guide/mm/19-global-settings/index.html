@@ -135,6 +135,8 @@
 <h4 class="gd-h3" id="export">Export</h4>
 <ol class="gd-steps"><li>Choose <b class="gd-ui">EXPORT SYSEX…</b> in the engine menu (the engine name at the left of the LCD). The <b class="gd-ui">Export SysEx</b> panel opens.</li><li><b class="gd-ui">All</b> is ticked: every kit, pattern, song and global the editor holds goes into one file, as the machine's ALL.</li><li>To choose, untick <b class="gd-ui">All</b>. Each kind has its row: <b class="gd-ui">Kits</b>, <b class="gd-ui">Patterns</b>, <b class="gd-ui">Songs</b>, <b class="gd-ui">Globals</b> and <b class="gd-ui">Waveforms</b>. Tick the kinds you want.</li><li>Set the first and the last slot of each kind. Click a value to step it up, <kbd class="gd-key">[⇧]</kbd>-click to step it down, or turn the wheel, drag up or down, or use the arrow keys. A kind with data starts from its first to its last used slot.</li><li>Click <b class="gd-ui">Save .syx…</b> and choose where to put the file. A message says what went into it.</li></ol>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>On the machine KIT, PAT+KIT and SONG+PAT+KIT take the kits and patterns with them. In the editor you tick each kind and set its range.</p></aside>
+<h4 class="gd-h3" id="export-what-plays-now">Export what plays now</h4>
+<p>At the top of the <b class="gd-ui">Export SysEx</b> panel, <b class="gd-ui">Playing now</b> has a key for the pattern and its kit together, one for the kit and one for the pattern. A click saves only that, to a file named after its slots. The kit goes as it sounds: edits you have not saved on the machine are in the file. Its slot on the machine stays as it was.</p>
 <h4 class="gd-h3" id="import">Import</h4>
 <ol class="gd-steps"><li>Choose <b class="gd-ui">IMPORT SYSEX…</b> in the engine menu, or drop a .syx file on the window (macOS only).</li><li>The import window previews the file. It has a tab for each kind: Kits, Patterns, Songs, Globals and Other.</li><li>A slot grid shows the slots. A click leaves a slot out or takes it in again. Hold <kbd class="gd-key">[⇧]</kbd> and click to choose a range.</li><li>Click <b class="gd-ui">Import</b>. The window shows a bar. <b class="gd-ui">Stop</b> ends the import, <b class="gd-ui">Hide</b> puts the window away. The import goes on: <b class="gd-ui">IMPORT SYSEX…</b> in the engine menu shows the window again, with its report when it is done. While it runs, <kbd class="gd-key">[ESC]</kbd> and a click beside the window leave it open.</li><li>A report lists what the machine did with each slot.</li></ol>
 <p>The tick <b class="gd-ui">Read back and compare</b>, beside <b class="gd-ui">Verify only</b>, is on at first and stays as you set it. With it on, the import reads every slot back after it sends and compares it with the file. With it off, the import ends after the send. The report then says how many items were sent and that they were not read back.</p>
@@ -159,7 +161,7 @@
 <h4 class="gd-h3" id="send-waveforms">Send waveforms</h4>
 <p>Select a user waveform and click <b class="gd-ui">Save .syx…</b>. <kbd class="gd-key">[⇧]</kbd>-click <b class="gd-ui">Save .syx…</b> to save every user waveform as one bank. The machine sends user waveforms only. <b class="gd-ui">Export SysEx…</b> in the engine menu saves them too: tick <b class="gd-ui">Waveforms</b> and set the range.</p>
 <h4 class="gd-h3" id="rename-a-waveform">Rename a waveform</h4>
-<ol class="gd-steps"><li>Select a user waveform and click <b class="gd-ui">Rename</b>.</li><li>Type up to four characters: A to Z, 0 to 9, space and - + . / #. Press <kbd class="gd-key">[ENTER]</kbd>.</li></ol>
+<ol class="gd-steps"><li>Select a user waveform and click its name, beside its number.</li><li>Type up to four characters: A to Z, 0 to 9, space and - + . / #. Press <kbd class="gd-key">[ENTER]</kbd>.</li></ol>
 <h4 class="gd-h3" id="copy-a-waveform">Copy a waveform</h4>
 <p>Select a user waveform and click <b class="gd-ui">Copy</b>. Select another position and click <b class="gd-ui">Paste</b>. The editor asks first when that position holds a user waveform.</p>
 <h4 class="gd-h3" id="erase-waveforms">Erase waveforms</h4>
@@ -176,7 +178,7 @@
 <section class="gd-sec" id="midi-seq" aria-labelledby="midi-seq-h">
 <div class="gd-body gd-prose"><h2 id="midi-seq-h">MIDI SEQ <a class="gd-anchor" href="#midi-seq" aria-label="Link to MIDI SEQ">#</a></h2>
 <p class="gd-ref">MM manual pp.1-108, 1-109</p>
-<p>The channel of each MIDI track, and the controller numbers CL1 to CL4, are on the <b class="gd-ui">MIDI page</b> of <b class="gd-ui">Pattern</b>. See chapter 16.</p>
+<p>The channel of each MIDI track, and the controller numbers CL1 to CL4, are on the <b class="gd-ui">MIDI</b> tab of <b class="gd-ui">Pattern</b>. See chapter 16.</p>
 </div></section>
 <nav class="gd-pager" aria-label="Previous and next chapter"><a href="/guide/mm/18-routing/" rel="prev"><span class="gd-pdir">Previous chapter</span><span class="gd-ptitle">18. Routing</span></a><a href="/guide/mm/20-early-startup-menu-technical-information/" rel="next"><span class="gd-pdir">Next chapter</span><span class="gd-ptitle">20. Early startup menu, technical information</span></a></nav>
 </article>

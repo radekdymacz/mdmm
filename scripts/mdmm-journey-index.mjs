@@ -165,5 +165,8 @@ export function snapshotNames(root) {
 	for (const d of dirs) if (fs.existsSync(d)) walk(d);
 	// the end-to-end run (scripts/mdmm-e2e.sh) snapshots every journey at its proof moment as e2e-<journey>
 	for (const j of readJourneys(root)) names.add(`e2e-${j.name}`);
+	// the shared journeys (deskJourney.js) name theirs by the editor: snapshot(`${prefix}-cpu-details`)
+	const shared = path.join(root, 'source/elektron/md/mdJucePlugin/skins/shared/deskJourney.js');
+	if (fs.existsSync(shared)) for (const m of fs.readFileSync(shared, 'utf8').matchAll(/\bsnapshot\(`\$\{prefix\}-([\w-]+)`\)/g)) for (const ed of ['md', 'mm']) names.add(`${ed}-${m[1]}`);
 	return names;
 }

@@ -45,7 +45,7 @@ The kit that the save overwrites goes to the machine's UNDO KIT. The slot you sa
 ### Name a kit
 
 1. Select the slot in the kit library.
-2. Click its name, or press {key:lib-rename}.
+2. Click its name, or press {key:lib-rename}. The name opens where it stands.
 3. Type the name. It has at most 16 characters. Letters become capitals. The name takes letters, digits, spaces and a few marks; the editor drops any other character as you type.
 4. Press [ENTER] to keep the name, or [ESC] to leave it.
 
@@ -151,7 +151,7 @@ Relations are part of the kit. Save the kit to keep them.
 <!-- rows: MD-051 @a1de5c -->
 
 1. Open the Kit workspace and select a track.
-2. Click **Copy** on the LCD, or press {key:copy}.
+2. Click **Copy** at the top right of the workspace, or press {key:copy}.
 
 This copies the machine of the track, its parameter values, its level and its LFO.
 
@@ -159,7 +159,7 @@ This copies the machine of the track, its parameter values, its level and its LF
 <!-- rows: MD-052 @0a32b8 -->
 
 1. Select the track to paste onto, on the Kit workspace.
-2. Click **Paste** on the LCD, or press {key:paste}.
+2. Click **Paste** beside it, or press {key:paste}.
 
 The track takes the copied machine, values, level and LFO. {key:undo} takes the paste back. The LFO now targets the track you pasted onto. You can paste as often as you like, onto any track and into any kit: the copy stays until you copy something else.
 
@@ -171,7 +171,7 @@ The track takes the copied machine, values, level and LFO. {key:undo} takes the 
 3. Choose **GND-EMPTY**. The track has no machine: the key shows GND-EMPTY.
 4. Press {key:undo} to take the clear back.
 
-The key **Clr** on the LCD is a different thing. It sets every parameter of the track, its effects and its routing to neutral values and its level to 100, and the track keeps its machine.
+The key **Clear** beside **Copy** is a different thing. It sets every parameter of the track, its effects and its routing to neutral values and its level to 100, and the track keeps its machine. The round arrow left of **Copy** is different again: it puts back the sound the kit has stored. See "CLEAR" in chapter 17.
 
 ## MACHINE PARAMETER EDITING
 <!-- rows: MD-054 @5ff1cd -->

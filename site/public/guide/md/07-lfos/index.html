@@ -67,8 +67,9 @@
 <h4 class="gd-h3" id="target">Target</h4>
 <p>The group <b class="gd-ui">LFO target</b> has two menus.</p>
 <ol class="gd-steps"><li>Open the first menu and choose the track the LFO moves. Entries read T1 and the track's sound.</li><li>Open the second menu and choose the parameter. It lists the synthesis, effects and routing parameters of that track.</li></ol>
-<p>To move another LFO, choose that LFO's track and then <b class="gd-ui">LFOS</b>, <b class="gd-ui">LFOD</b> or <b class="gd-ui">LFOM</b>. These are its speed, depth and mix. The machine applies its own rule for which LFO may move which.</p>
+<p>To move another LFO, choose that LFO's track and then <b class="gd-ui">LFOS</b>, <b class="gd-ui">LFOD</b> or <b class="gd-ui">LFOM</b>. These are its speed, depth and mix. The machine works through the LFOs in the order of the tracks.</p>
 <p>An LFO can move a parameter of another LFO, its own included: choose <b class="gd-ui">LFOS</b> of the same track as the target, and the LFO changes its own speed.</p>
+<aside class="gd-note gd-tip"><span class="gd-notelab">Tip</span><p>To move the depth or the mix of another LFO, put the moving LFO on a track with a lower number. The speed can be moved from any track.</p></aside>
 <p>When you choose another track, the parameter stays if the new track has it. If not, the first parameter of the new track is chosen.</p>
 </div></section>
 <section class="gd-sec" id="shp1-and-shp2" aria-labelledby="shp1-and-shp2-h">
@@ -118,7 +119,7 @@
 <ol class="gd-steps"><li>On the <b class="gd-ui">Kit</b> workspace, select the track.</li><li>Click <b class="gd-ui">⋯</b> at the right of the LFO card's title. A menu opens.</li><li>Choose <b class="gd-ui">Copy LFO</b>. The shapes, the target, <b class="gd-light">&lt;UPDTE&gt;</b>, <b class="gd-light">&lt;SPD&gt;</b>, <b class="gd-light">&lt;DEPTH&gt;</b> and <b class="gd-light">&lt;SHMIX&gt;</b> are copied.</li><li>Select another track, click <b class="gd-ui">⋯</b> and choose <b class="gd-ui">Paste LFO</b>. The LFO of that track becomes the copy.</li><li>Choose <b class="gd-ui">Clear LFO</b> to set an LFO back to its start: no shapes, the first parameter of its own track, <b class="gd-light">&lt;FREE&gt;</b>, <b class="gd-light">&lt;SPD&gt;</b> 64, <b class="gd-light">&lt;DEPTH&gt;</b> and <b class="gd-light">&lt;SHMIX&gt;</b> 0.</li><li>Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd> twice. The clear goes, then the paste, and the LFO is as it was before.</li></ol>
 <figure class="gd-shot"><a class="gd-zoom" href="/guide/shots/md-lfo-menu.webp" aria-label="Open the picture full size: The LFO menu"><img src="/guide/shots/md-lfo-menu.webp" width="1440" height="924" alt="The LFO menu" loading="lazy"></a><figcaption>The LFO menu</figcaption></figure>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>An LFO that moved a parameter of its own track moves the same parameter of the track it is pasted on. An LFO that moved another track keeps that target.</p></aside>
-<p>The LFO is also a part of <b class="gd-ui">Copy…</b>, <b class="gd-ui">Paste…</b> and <b class="gd-ui">Clear…</b> in the LCD's <b class="gd-ui">▾</b> menu: see &quot;Track copy&quot; in chapter 8.</p>
+<p>The LFO is also a part of <b class="gd-ui">Copy…</b>, <b class="gd-ui">Paste…</b> and <b class="gd-ui">Clear…</b> in the menu beside <b class="gd-ui">Paste</b> on <b class="gd-ui">Pattern</b> and <b class="gd-ui">Kit</b>: see &quot;Track copy&quot; in chapter 8.</p>
 <p>LFO settings are stored in the kit. Save the kit to keep them.</p>
 </div></section>
 <nav class="gd-pager" aria-label="Previous and next chapter"><a href="/guide/md/06-stereo-master-effects/" rel="prev"><span class="gd-pdir">Previous chapter</span><span class="gd-ptitle">6. Stereo master effects</span></a><a href="/guide/md/08-pattern-sequencer/" rel="next"><span class="gd-pdir">Next chapter</span><span class="gd-ptitle">8. Pattern sequencer</span></a></nav>

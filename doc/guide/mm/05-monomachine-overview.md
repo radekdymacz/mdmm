@@ -26,7 +26,7 @@ A pattern holds the notes, the envelope trigs and the parameter locks of the six
 
 Six more tracks in each pattern send MIDI notes. Click **MIDI** in the track rail of the **Pattern** workspace to edit them. The rail then lists M1 to M6, each with its MIDI channel. The **Kit** workspace shows the MIDI page of the selected MIDI track: note length and velocity, pitch bend and program change, and four controllers. Chapter 16 describes the MIDI sequencer.
 
-1. Click **Pattern**, pick track 1 in the rail and check that **Draw** is lit.
+1. Click **Pattern**, pick track 1 in the rail.
 2. Click **MIDI**. The rail lists M1 to M6, each with its own roll.
 3. Click a note into each of the six MIDI tracks. Only that track changes: no other MIDI track and no synth track.
 4. Hold [⇧] and click another pitch on a note of M1. The step holds a chord, and all its notes share one length.
@@ -39,15 +39,15 @@ Six more tracks in each pattern send MIDI notes. Click **MIDI** in the track rai
 In poly mode all six synth engines play one track, the track in focus, so it has six voices. The other five tracks are silent, and so are notes sent on their MIDI channels.
 
 1. Go to the **Perform** workspace ({key:workspace-4}).
-2. Select the track with the numbered keys of the **Assign** card.
+2. Select the track with the keys T1 to T6 beside the joystick.
 3. In the **Keyboard** bar, click **Poly**. The editor presses the [TRACK] key of that track on the machine, so the track you see is the track that plays.
 4. Play the keyboard. The machine also takes the notes of the track on its own MIDI channel and on the auto channel.
 
 ![Poly mode on track 3](shot:mm-perform-poly)
 
-The line under the keyboard modes names the poly track and says that the others are silent. Its key in the **Assign** card and its lamp under the keyboard read ×6. The keys and lamps of the other tracks dim, and so do their rows in the rail on **Pattern** and **Kit**.
+The line under the keyboard modes names the poly track and says that the others are silent. Its key beside the joystick and its lamp under the keyboard read ×6. The keys and lamps of the other tracks dim, and so do their rows in the rail on **Pattern** and **Kit**.
 
-Select another synth track, in the **Assign** card or in the rail, and poly mode moves to it. The first chord on the new track can sound as one note. The chords after it sound in full. A MIDI track selected in the rail leaves poly mode where it is.
+Select another synth track, beside the joystick or in the rail of another workspace, and poly mode moves to it. The first chord on the new track can sound as one note. The chords after it sound in full. A MIDI track selected in the rail leaves poly mode where it is.
 
 The editor follows the machine: press [TRACK] on the machine in poly mode, or switch poly mode on there, and that track is selected and shown as the poly track. If the machine is busy taking a dump, the editor cannot press [TRACK]: the page says so and keeps the track the machine plays.
 

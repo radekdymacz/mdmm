@@ -1,7 +1,7 @@
 # 11. Composing a pattern
 <!-- summary: Write notes in the piano roll or record them live, and copy, move and clear notes, pages, tracks and patterns. -->
 
-You write a pattern on the **Pattern** workspace. Press {key:workspace-1}, or click the **Pattern** tab. The rail on the left holds the tracks. The piano roll in the middle shows the notes of the selected track, one column to a step. Under the roll are the rows for the envelope trigs, slide and swing, and under them the lock lane.
+You write a pattern on the **Pattern** workspace. Press {key:workspace-1}, or click the **Pattern** tab. The rail on the left holds the tracks. The piano roll in the middle shows the notes of the selected track, one column to a step. Under the roll is the lock lane. One row of keys over the roll, at the right, holds the note length, the pages, **Copy**, **Clear** and **Paste**, the note generator and a **?** with the gestures of the roll.
 
 ![The Pattern workspace](shot:mm-sequence-workspace)
 
@@ -16,21 +16,18 @@ On the machine you select a kit, a track and the trig tracks before you record. 
 The roll shows the selected track. The field SEQ on the second line of the LCD also switches between SYNTH and MIDI.
 
 ## GRID RECORDING
-<!-- rows: MM-172 MM-173 MM-174 MM-175 MM-176 MM-177 MM-178 @a4412d -->
+<!-- rows: MM-172 MM-173 MM-174 MM-175 MM-176 MM-177 MM-178 @8a5d8b -->
 
 On the machine you step through the grid with the trig keys. In the editor you draw the notes in the piano roll.
 
 ### Write notes
 
-1. Make sure **Draw** is lit above the roll. Press [B] to turn it on or off.
-2. Click the **Len** key to choose the length a new note gets: 1/16, 1/8, 1/4, 1/2 or 1 bar. Click for the next length. Hold [⇧] and click for the one before.
-3. Click an empty step at the pitch you want. A note of that length goes in.
-4. To change the pitch, drag the note up or down.
-5. To fill steps, drag sideways. Every empty step the pointer crosses gets the note.
+1. Click the key with the note on it, at the left of the row over the roll, to choose the length a new note gets: 1/16, 1/8, 1/4, 1/2 or 1 bar. Click for the next length. Hold [⇧] and click for the one before.
+2. Click an empty step at the pitch you want. A note of that length goes in.
+3. To change the pitch, drag the note up or down.
+4. To fill steps, drag sideways. Every empty step the pointer crosses gets the note.
 
 A drag or a paint is one undo step. {key:undo} takes it back whole.
-
-NOTE: With **Draw** dark, a drag in an empty place draws a box round notes and selects them.
 
 ![The piano roll](shot:mm-roll-draw)
 
@@ -58,9 +55,9 @@ Press {key:rotate} to move all the notes, slides and locks of the selected track
 
 Rotates made while [⌥] stays down are one undo step. Let go of [⌥] and the next rotate is a step of its own, so {key:undo} takes back one rotate at a time.
 
-### Copy, clear and paste on the LCD
+### Copy, clear and paste
 
-The LCD keys **Copy**, **Clr** and **Paste** act on the selected track. With no steps selected they act on the page shown (see "Track page copy"). With steps selected they act on the selection (see "Note copy").
+The icons **Copy**, **Clear** and **Paste** over the roll act on the selected track. With no steps selected they act on the page shown (see "Track page copy"). With steps selected they act on the selection (see "Note copy").
 
 NOTE: The machine also has a GRID RECORDING state. When the machine is stopped, **●** on the LCD turns it on, and the machine's own trig keys write steps. The editor reads the steps back. You do not need it to write notes. With the HW MIDI engine the editor cannot switch the recording modes, because the Monomachine has no MIDI message for RECORD. Press RECORD on the machine.
 
@@ -107,8 +104,8 @@ You can also draw notes in the piano roll at any time.
 
 You copy notes with a selection of steps. A selection holds steps of one track or of several tracks.
 
-1. Hold [⌘] and click a step in the roll or in the trig rows to select it. Hold [⌘] and drag to select a run of steps. A drag over the step ruler above the roll selects steps of the selected track without a key. Hold [⇧] and click the ruler to extend the selection.
-2. Press {key:copy}, or click **Copy** on the LCD.
+1. Hold [⌘] and click a step in the roll to select it. Hold [⌘] and drag to select a run of steps. A drag over the step ruler above the roll selects steps of the selected track without a key. Hold [⇧] and click the ruler to extend the selection.
+2. Press {key:copy}, or click **Copy** over the roll.
 3. Select the step to copy to.
 4. Press {key:paste}, or click **Paste**. The copy goes in with its first step on the selected step.
 
@@ -123,7 +120,7 @@ Notes, NOTE OFFs, envelope trigs, slides and locks go along. Other keys on a sel
 | {key:sel-extend} | extend the selection one step |
 | {key:deselect} | clear the selection |
 
-Drag the selection with [⌘] held to drop a copy where you let go. A dashed frame shows where it lands. With **Draw** dark, drag the selected notes in the roll without [⌘] to move them.
+Drag the selection with [⌘] held to drop a copy where you let go. A dashed frame shows where it lands.
 
 Select a step or steps and click the small ⋯ on the selection for the step menu (a right-click on a step opens it too): note on or off, NOTE OFF, a trigless trig, the envelopes (Amp, Filter, LFO), slide, swing, a chord note, copy, cut, paste here, duplicate, clear, and fill every 2nd or 4th step from the one you clicked. **Clear** takes the notes, the slide and the locks of the steps. To keep the notes, choose **Clear locks (keep the notes)**. Synth steps paste onto synth tracks, MIDI steps onto MIDI tracks.
 
@@ -132,22 +129,22 @@ NOTE: [⌘] is [CTRL] on Windows and Linux.
 ## CLEAR NOTE PARAMETER LOCKS
 <!-- rows: MM-184 @bee19e -->
 
-To clear the locks of one parameter on some steps, hold [⌥] and drag across the bars in the lock lane. Click the bin in the lane header to clear all the locks of that parameter. Hold [⌥] and click the bin to clear every lock of the track. A selected step cleared with {key:delete} loses its note and its locks together.
+To clear the locks of one parameter on some steps, hold [⌥] and drag across the bars in the lock lane. Click the bin at the right over the lane to clear all the locks of that parameter. Hold [⌥] and click the bin to clear every lock of the track. A selected step cleared with {key:delete} loses its note and its locks together.
 
 The machine's CLEAR NOTE LOCKS clears the locks of one note and keeps the note:
 
-1. Select the step, or several steps, in the roll or the trig rows.
+1. Select the step, or several steps, in the roll.
 2. Right-click one of them and choose **Clear locks (keep the notes)**.
 
 You can also click the small ⋯ on a selected step and choose it there. The notes stay. Press {key:undo} to get the locks back.
 
 ## TRACK PAGE COPY
-<!-- rows: MM-185 MM-178 @06846c -->
+<!-- rows: MM-185 MM-178 @0f6438 -->
 
-A page is the 16 steps shown while **Page** is on. While **All** is lit, the page is the whole pattern. With no steps selected, the LCD keys copy and paste the page shown of the selected track.
+A page is the 16 steps shown while a page key is lit. While **All** is lit, the page is the whole pattern. With no steps selected, **Copy** and **Paste** take the page shown of the selected track.
 
 1. Show the page to copy.
-2. Click **Copy** on the LCD. The page is named, and its steps, slides and locks are copied.
+2. Click **Copy** over the roll. The page is named, and its steps, slides and locks are copied.
 3. Show the page to paste into. It can be on another track of the same kind.
 4. Click **Paste**.
 
@@ -158,18 +155,18 @@ To paste into several tracks at once, hold [⇧] and click the tracks in the rai
 ## CLEAR TRACK PAGE
 <!-- rows: MM-186 @ceea17 -->
 
-Click **Clr** on the LCD with no steps selected. The notes, slides and locks of the page shown on the selected track go. {key:undo} takes it back.
+Click **Clear** over the roll with no steps selected. The notes, slides and locks of the page shown on the selected track go. {key:undo} takes it back.
 
 ## TRACK COPY
-<!-- rows: MM-187 @c4beb7 -->
+<!-- rows: MM-187 @1eca25 -->
 
 To copy a track with its sound, arpeggiator, transpose and swing:
 
 1. Select the track in the rail.
-2. Click **▾** beside <COPY> <CLR> <PASTE> on the LCD, then **Copy…**. The **Copy what** window opens.
+2. Click the chevron beside **Paste** over the roll, then **Copy…**. The **Copy what** window opens.
 3. Tick **Notes**, **Slide**, **Swing**, **Arp**, **Transpose** and **Machine + sound**, and click **Copy**.
 4. Select the track to paste into.
-5. Click **▾**, then **Paste…**. The window reads **Paste what**.
+5. Click the chevron, then **Paste…**. The window reads **Paste what**.
 6. Click **Paste into 1 track**. The track now holds the notes, slides, swing, arpeggiator, transpose and machine of the first. Press {key:undo} and the track is as before, in one step.
 
 ![Paste what](shot:mm-paste-what)
@@ -185,19 +182,19 @@ A track copy takes all 64 steps of the track, whatever the length of the pattern
 
 Press {key:select-all} to select the six tracks shown, and paste them as a block. To copy the machine of a track, use **Copy** and **Paste** on the **Kit** workspace.
 
-To copy a whole track with its machine, its arpeggiator, its transpose and its swing in one copy, use **Copy…** in the LCD's **▾** menu: see "Super copy".
+To copy a whole track with its machine, its arpeggiator, its transpose and its swing in one copy, use **Copy…** in the menu beside **Paste**: see "Super copy".
 
 ## CLEAR TRACK
-<!-- rows: MM-188 @ca1110 -->
+<!-- rows: MM-188 @98b957 -->
 
 To clear parts of a track:
 
 1. Select the track in the rail and press {key:clear-what}. The **Clear what** window opens.
 2. Tick the parts, for example **Notes** alone, and click **Clear**. The notes go and the slides stay.
 
-Or select all the steps of the track with the ruler and press {key:delete}. To clear every lock of the track, hold [⌥] and click the bin in the lane header.
+Or select all the steps of the track with the ruler and press {key:delete}. To clear every lock of the track, hold [⌥] and click the bin over the lane.
 
-To clear the whole track, or only some of its parts, use **Clear…** in the LCD's **▾** menu: see "Super clear". **Clr** clears the page shown.
+To clear the whole track, or only some of its parts, use **Clear…** in the menu beside **Paste**: see "Super clear". **Clear** alone clears the page shown.
 
 ## PATTERN COPY
 <!-- rows: MM-189 @ffa0ae -->
@@ -221,15 +218,15 @@ In the pattern chooser, click the slot and then **Clear**, and answer the questi
 Both clear the notes and locks of every track. The pattern keeps its link to the kit, as on the machine.
 
 ## SUPER COPY
-<!-- rows: MM-191 @7ac3db -->
+<!-- rows: MM-191 @da6532 -->
 
 Super copy copies the parts of a track you choose, over every step of the pattern.
 
 1. Select the track in the rail.
-2. Click **▾** at the right of <COPY> <CLR> <PASTE> on the LCD, then **Copy…**, or press {key:copy-what}. The **Copy what** window opens.
+2. Click the chevron beside **Paste** over the roll, then **Copy…**, or press {key:copy-what}. The **Copy what** window opens.
 3. Tick the parts. **Pattern** has **Notes**, **Melody**, **Slide**, **Swing**, **Locks**, **Arp** and **Transpose**. **Kit** has **Machine + sound** (a synth track's).
 4. Click **Copy**.
-5. Select the track to paste into. Click **▾**, then **Paste…**, or press {key:paste-what}.
+5. Select the track to paste into. Click the chevron, then **Paste…**, or press {key:paste-what}.
 6. The parts copied are ticked. Under **To tracks** the selected track is lit, or the tracks marked for paste. Click a track key to light or unlight it.
 7. Click **Paste into 1 track** (the key says how many). The paste is one undo step.
 
@@ -240,10 +237,10 @@ NOTE: A synth track's parts paste onto synth tracks, a MIDI track's parts onto M
 ![Copy what](shot:mm-copy-what)
 
 ## SUPER CLEAR
-<!-- rows: MM-192 @8f9cc0 -->
+<!-- rows: MM-192 @531f59 -->
 
 1. Select the track in the rail.
-2. Click **▾** at the right of <COPY> <CLR> <PASTE>, then **Clear…**, or press {key:clear-what}.
+2. Click the chevron beside **Paste**, then **Clear…**, or press {key:clear-what}.
 3. Tick the parts to clear and click **Clear**.
 
 Clearing **Notes** clears their locks too. **Melody** leaves the trigs without a pitch. **Swing** goes back to every second 16th step, as in a new pattern. **Arp** turns the arpeggiator off and keeps its settings. **Machine + sound** makes the track GND-SIN.

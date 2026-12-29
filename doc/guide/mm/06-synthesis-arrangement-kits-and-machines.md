@@ -148,19 +148,19 @@ NOTE: A processing machine (an FX machine) needs audio. If the track did not hav
 <!-- rows: MM-107 @1b22f5 -->
 
 1. Go to the **Kit** workspace and select the track.
-2. Click <COPY> under the LCD, or press {key:copy}. The machine and all seven DATA pages are copied.
-3. Select another track and click <PASTE>, or press {key:paste}. The track gets the machine and its settings.
+2. Click **Copy** at the top right of the workspace, or press {key:copy}. The machine and all seven DATA pages are copied.
+3. Select another track and click **Paste**, or press {key:paste}. The track gets the machine and its settings.
 4. Press {key:undo} to take the paste back.
 
 ## CLEAR MACHINE
 <!-- rows: MM-108 @87a89e -->
 
-On the **Kit** workspace, click <CLR>. The track plays GND-SIN again, with every page at its start values.
+On the **Kit** workspace, click **Clear** beside **Copy**. The track plays GND-SIN again, with every page at its start values.
 
 ## SETTING THE MIX BUS
 <!-- rows: MM-109 @0e7166 -->
 
-A track sends its sound to one or two mix buses: AB, CD and EF. In the **Mix** workspace each track strip has three **Out** keys. Click a key to send the track to that bus or to stop sending it. A track can feed two buses. Chapter 18 describes routing.
+A track sends its sound to one or two mix buses: AB, CD and EF. In the **Mix** workspace each track strip has three output keys, under the fader. Click a key to send the track to that bus or to stop sending it. A track can feed two buses. Chapter 18 describes routing.
 
 ## PARAMETER EDITING
 <!-- rows: MM-110 MM-111 MM-112 @76b96e -->

@@ -77,7 +77,7 @@
 <ol class="gd-steps"><li>Select the track and go to the <b class="gd-ui">Kit</b> workspace (<kbd class="gd-key">[2]</kbd>).</li><li>In the LFO's group, open the <b class="gd-ui">PAGE</b> select. It lists PTCH, SYN, AMP, FLT, EFX, LF1, LF2, LF3 and MIDI.</li><li>Open the <b class="gd-ui">DEST</b> select and choose the parameter. It lists the parameters of the page. For PTCH it lists eight ranges: 1/12, 2/12, 7/12, 1OCT, 2OCT, 4OCT, 8OCT and 16OCT. For LF1 to LF3 the parameters are those of the other LFOs. For MIDI they are the parameters of the MIDI page.</li><li>Set DPTH, the depth, above 0.</li></ol>
 <p>Changing the page sets the destination back to the first entry.</p>
 <h4 class="gd-h3" id="route-by-dragging">Route by dragging</h4>
-<p>The key marked <b class="gd-ui">~</b> and the LFO's number, at the head of the group, is a handle. Drag it onto any value box on the page. The value boxes that can be a target are marked while you drag. Drop the handle on one. The editor sets PAGE and DEST to that value, and gives the depth a start value of 32 if it was 0. A note names the LFO and the value it now moves.</p>
+<p>The LFO's name at the head of the group (<b class="gd-ui">LFO 1</b>, <b class="gd-ui">LFO 2</b> or <b class="gd-ui">LFO 3</b>) is a handle. Drag it onto any value box on the page. The value boxes that can be a target are marked while you drag. Drop the handle on one. The editor sets PAGE and DEST to that value, and gives the depth a start value of 32 if it was 0. A note names the LFO and the value it now moves.</p>
 </div></section>
 <section class="gd-sec" id="trig" aria-labelledby="trig-h">
 <div class="gd-body gd-prose"><h2 id="trig-h">TRIG <a class="gd-anchor" href="#trig" aria-label="Link to TRIG">#</a></h2>
@@ -90,6 +90,8 @@
 <div class="gd-body gd-prose"><h2 id="wave-h">WAVE <a class="gd-anchor" href="#wave" aria-label="Link to WAVE">#</a></h2>
 <p class="gd-ref">MM manual p.1-35</p>
 <p>Eleven keys, each with a small picture, choose the shape. They are, in order: TRI, ITRI, SAW, ISAW, SQR, ISQR, EXP, IEXP, RMP, IRMP and RND. Click a key to choose a shape. The picture of the LFO redraws.</p>
+<table class="gd-table"><thead><tr><th>Shape</th><th>One cycle</th></tr></thead><tbody><tr><td>TRI</td><td>from the middle up to the top, down to the bottom, back to the middle</td></tr><tr><td>SAW</td><td>rises from the bottom to the top, then drops</td></tr><tr><td>SQR</td><td>half a cycle at the top, half at the bottom</td></tr><tr><td>EXP</td><td>starts at the top and falls towards the middle, fast at first</td></tr><tr><td>RMP</td><td>rises from the middle to the top in half a cycle, then rests in the middle</td></tr><tr><td>RND</td><td>eight random steps</td></tr></tbody></table>
+<p>ITRI, ISAW, ISQR, IEXP and IRMP are the same shapes upside down.</p>
 </div></section>
 <section class="gd-sec" id="mult" aria-labelledby="mult-h">
 <div class="gd-body gd-prose"><h2 id="mult-h">MULT <a class="gd-anchor" href="#mult" aria-label="Link to MULT">#</a></h2>
@@ -99,12 +101,14 @@
 <section class="gd-sec" id="spd" aria-labelledby="spd-h">
 <div class="gd-body gd-prose"><h2 id="spd-h">SPD <a class="gd-anchor" href="#spd" aria-label="Link to SPD">#</a></h2>
 <p class="gd-ref">MM manual p.1-36</p>
-<p>SPD sets the speed of the LFO. MULT multiplies it. Drag the value box.</p>
+<p>SPD sets the speed of the LFO, in time with the tempo. MULT multiplies it. Drag the value box.</p>
+<p>With MULT at 1X, SPD 64 gives one cycle in two bars and SPD 32 one cycle in four bars. Each step of MULT halves the time. At SPD 0 the LFO stands still.</p>
 </div></section>
 <section class="gd-sec" id="intl" aria-labelledby="intl-h">
 <div class="gd-body gd-prose"><h2 id="intl-h">INTL <a class="gd-anchor" href="#intl" aria-label="Link to INTL">#</a></h2>
 <p class="gd-ref">MM manual p.1-36</p>
-<p>INTL is the interlace of the LFO. Drag the value box.</p>
+<p>INTL is the interlace of the LFO. It switches the effect of the LFO on and off in turn, in time with the tempo. While it is off, the target has its own value. Drag the value box.</p>
+<p>At 0 the LFO is always on. At 1 it is on for two beats and off for two beats. At 2 it is one beat of each, at 8 one step of each. A higher value switches faster. A trig that triggers the LFO starts it switched on.</p>
 </div></section>
 <section class="gd-sec" id="dpth" aria-labelledby="dpth-h">
 <div class="gd-body gd-prose"><h2 id="dpth-h">DPTH <a class="gd-anchor" href="#dpth" aria-label="Link to DPTH">#</a></h2>
@@ -114,7 +118,7 @@
 <section class="gd-sec" id="layering" aria-labelledby="layering-h">
 <div class="gd-body gd-prose"><h2 id="layering-h">LAYERING <a class="gd-anchor" href="#layering" aria-label="Link to LAYERING">#</a></h2>
 <p class="gd-ref">MM manual p.1-37</p>
-<p>Two LFOs can move the same target, and their movements add. A value box that an LFO moves shows a small badge, ~ and the number of the LFO, for example ~1 or ~12 when two LFOs move it. Hover over the badge to read which LFOs these are.</p>
+<p>Two LFOs can move the same target, and their movements add. The name of a value that an LFO moves is in the display's colour. Hover over the value to read which LFOs move it.</p>
 </div></section>
 <section class="gd-sec" id="lfo-and-parameter-locks" aria-labelledby="lfo-and-parameter-locks-h">
 <div class="gd-body gd-prose"><h2 id="lfo-and-parameter-locks-h">LFO AND PARAMETER LOCKS <a class="gd-anchor" href="#lfo-and-parameter-locks" aria-label="Link to LFO AND PARAMETER LOCKS">#</a></h2>

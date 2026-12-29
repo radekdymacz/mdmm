@@ -1,5 +1,5 @@
 # Install and first start
-<!-- summary: Install the editors, add your ROM, choose the emulator or a real machine, use them in a DAW. -->
+<!-- summary: Install the editors, choose the built-in engine, your ROM or a real machine, use them in a DAW. -->
 
 Everything a first-time user needs for the Machinedrum Editor and the Monomachine Editor. Tested on macOS (Intel and Apple silicon builds, macOS 12 or later). Windows x64 and Linux x64 builds are available but not tested yet.
 
@@ -8,38 +8,51 @@ Everything a first-time user needs for the Machinedrum Editor and the Monomachin
 1. [Download](/get/) the installer for your machine. Each installer holds the standalone app, the VST3 and the AU.
 2. Double-click the `.pkg`. It is not notarised by Apple, so macOS 15 and later blocks it. Open **System Settings → Privacy & Security**, scroll down to the message about the installer, click **Open Anyway** and confirm with your password or Touch ID. Right-click → Open no longer works for installers.
 3. At **Destination Select** choose **Install for all users** (needs an administrator) or **Install for me only**. The app goes to `/Applications` or `~/Applications`. The plug-ins go to `/Library/Audio/Plug-Ins` or `~/Library/Audio/Plug-Ins`.
-4. Open **Machinedrum Editor** or **Monomachine Editor** from Applications. Next, add your ROM.
+4. Open **Machinedrum Editor** or **Monomachine Editor** from Applications. After a short start-up picture the editor is ready to play on its built-in engine.
+5. If you have the ROM of your machine, add it next. If not, go on to "Workspaces".
 
 ## Add your ROM
 
-The editors run the machine's real firmware. You bring your own: **Machinedrum OS 1.63** or **Monomachine SFX-60 OS 1.32B**, an 8 MiB image. No firmware is included, and we cannot supply it or link to it: use the image from your own machine or your own source. A `.syx` file is not firmware, and the editor does not receive one: import it after the ROM is in, by dropping it on the window or with **IMPORT SYSEX…** in the engine menu.
+Without a ROM the editors play a built-in engine of our own. With a ROM they run the machine's real firmware. You bring your own: **Machinedrum OS 1.63** or **Monomachine SFX-60 OS 1.32B**, an 8 MiB image. No firmware is included, and we cannot supply it or link to it: use the image from your own machine or your own source. A `.syx` file is not firmware, and the editor does not receive one: import it after the ROM is in, by dropping it on the window or with **IMPORT SYSEX…** in the engine menu.
 
-1. Open the editor. With no ROM there is no error pop-up. A start-up card says **Machinedrum firmware needed** (or Monomachine).
+1. Open the editor. Click the engine's name at the left of the LCD and choose **LOAD ROM**. A card opens.
 2. Click the large area on the card: **Choose your Machinedrum OS 1.63 ROM (.bin or .zip, 8 MB)** (for the Monomachine, **Choose your Monomachine SFX-60 OS 1.32B ROM**). Under it, **Click here to choose the file**. The file chooser opens. Pick the `.bin`, or a `.zip` that holds it. On macOS you can also drop the `.bin` or `.zip` onto the window; a dropped `.syx` opens the SysEx import window and dropped samples go into the Sampler. On Windows and Linux use the file chooser.
 3. The editor checks the file and copies it into its ROM folder: on macOS `~/Documents/Gearmulator Preview/Machinedrum/roms/`, on Windows `Documents\Gearmulator Preview\Machinedrum\roms\` (or the `Monomachine` folder). The firmware stays on your computer and is sent nowhere. The machine then starts, which takes 10 to 15 seconds.
 
-You can also copy the image into that folder yourself. On the card, the links **Show the ROM folder** and **Check again** open the folder and look again. A file that is the wrong OS or a damaged dump is refused, with the reason on the card.
+You can also copy the image into that folder yourself. On the card, the links **Show the ROM folder** and **Check again** open the folder and look again. A file that is the wrong OS or a damaged dump is refused, with the reason on the card. [ESC] closes the card.
 
 **Several ROM files.** The ROM folder can hold as many images as you like, under any names. The editor never deletes, overwrites or renames a file in it: a file you choose is added beside the others, and a file that is already in the folder is used where it is. Each plug-in instance runs one image. **LOAD ROM** in the engine menu shows the one that runs and lists the others as **Use** links; click one and the machine restarts on it, with your project. The choice is saved with the project, so each project starts on its own image. A project that names an image you have since moved starts on the one the editor finds first. Only an exact copy of the supported OS counts as a ROM: a changed copy is not listed, and is not touched.
 
 **Where your own SysEx goes.** Dumps you send to the machine are kept in the machine memory, a separate file per editor (`memory/machine-memory.bin` in the editor's data folder), not in a ROM file. Copying a ROM does not make a second memory. Save a set of dumps as a `.syx` or in a project instead.
 
-To take an image out of use, **LOAD ROM** then **Remove**. The file is moved into a folder called `removed` inside the ROM folder; nothing is deleted, and you can move it back. If another image is in the folder the machine restarts on it, otherwise it stops and the start-up card asks for a ROM again. Your project stays. A session that starts without a ROM keeps your saved project, and in a DAW it keeps the automation and the editor setup until the ROM arrives.
+To take an image out of use, **LOAD ROM** then **Remove**. The file is moved into a folder called `removed` inside the ROM folder; nothing is deleted, and you can move it back. If another image is in the folder the machine restarts on it, otherwise the built-in engine plays. Your project stays. A project made on a ROM keeps its ROM data while the built-in engine plays, and in a DAW the automation and the editor setup too. All of it is back when the ROM is.
 
-## Emulator or real machine
+**The X.14 update (Machinedrum).** **LOAD ROM** also takes the published X.14 update and puts it on a copy of your OS 1.63 image. See "MACHINEDRUM OS X.14" in chapter 17 of the Machinedrum guide.
+
+## Choose the engine
 
 The **engine menu** in the editor's header chooses what the editor drives.
 
-- **EMU OS 1.63** (Monomachine: **EMU OS 1.32B**), the default. The real firmware runs inside the editor. It needs the ROM above. Nothing else is needed.
+- **NATIVE ENGINE (BUILT-IN)**. Our own engine, part of the editor. It needs no ROM and little of the processor. It sounds close to the original, not the same to the last detail.
+- **EMU OS 1.63** (Monomachine: **EMU OS 1.32B**). The real firmware runs inside the editor. It needs the ROM above. With a ROM in place this is the engine a new project starts on.
 - **HW MIDI** (beta). The editor drives your own machine over MIDI. Choose its MIDI in and out in **AUDIO/MIDI…** in the same menu (also the [,] key). Until the machine answers, the editor dims and a card offers AUDIO / MIDI or a return to the emulator. It has so far only been tested against the emulator, not a real machine.
 
-The same menu also has **LOAD ROM** and, in the Machinedrum Editor, **GLOBAL…**.
+The built-in engine and the ROM keep their own kits, patterns and songs. You can change between them at any time, and the project remembers which one it plays. See "TWO ENGINES" in the last chapter of each guide.
+
+The menu is one list in four groups:
+
+- **Engine**: the engines above. The one that plays is marked.
+- **Files**: **LOAD ROM**, **IMPORT SYSEX…**, **EXPORT SYSEX…** and, on the Machinedrum, **+DRIVE…**.
+- **Settings**: **GLOBAL…**, **AUDIO/MIDI…** (in the standalone editor only) and the settings of the editor, such as **KEEP MEMORY** and **PLATE**. The state of a setting stands at its right. Click the line to change it.
+- **Reset**: **RESET MACHINE…**.
+
+![The engine menu](shot:md-engine-menu)
 
 Over HW MIDI, some controls are disabled because the machine has no MIDI message for them. The editor says why. Use the standalone app for HW MIDI. In most DAWs the plug-in has no MIDI output to the machine, so HW MIDI is disabled there.
 
 ## In a DAW
 
-After the installer, rescan plug-ins in your DAW. The plug-ins are called **Machinedrum Editor** and **Monomachine Editor** (by Future Native Audio), as VST3 and AU instruments. Up to 0.3.1 they were called Gearmulator MD and Gearmulator MM: the installer removes those, and projects saved with them open with the new names. If your DAW still lists the editor twice, delete the old-named `.vst3` and `.component` from `/Library/Audio/Plug-Ins` and `~/Library/Audio/Plug-Ins` by hand. The installer removes the copies it can show are its own. A copy of the original Gearmulator MD or MM may stay, because it could be the original plug-in, and the files of the `.dmg` are not removed at all. They follow the DAW's tempo and transport. The plug-in window shows the same editor, and the same start-up card if the ROM is missing.
+After the installer, rescan plug-ins in your DAW. The plug-ins are called **Machinedrum Editor** and **Monomachine Editor** (by Future Native Audio), as VST3 and AU instruments. Up to 0.3.1 they were called Gearmulator MD and Gearmulator MM: the installer removes those, and projects saved with them open with the new names. If your DAW still lists the editor twice, delete the old-named `.vst3` and `.component` from `/Library/Audio/Plug-Ins` and `~/Library/Audio/Plug-Ins` by hand. The installer removes the copies it can show are its own. A copy of the original Gearmulator MD or MM may stay, because it could be the original plug-in, and the files of the `.dmg` are not removed at all. They follow the DAW's tempo and transport. The plug-in window shows the same editor. Without a ROM the plug-in plays the built-in engine too.
 
 If a DAW will not load the AU, macOS may have quarantined it. In Terminal run:
 
@@ -111,11 +124,11 @@ Each editor has five workspaces. Switch with the tabs, or with the keys [1] to [
 
 | Workspace | What it shows |
 |---|---|
-| [1] Pattern | The step grid for all 16 tracks, with trigs, accents, slides and drawn parameter locks. A lock needs a trig on its step: the Machinedrum (OS 1.63) keeps a lock on a step without a trig but never plays it, so there are no trigless locks as on the Monomachine. |
+| [1] Pattern | The step grid for all 16 tracks, with trigs, accents, swing, slides and drawn parameter locks. One row of keys over the grid holds the tools. A lock needs a trig on its step: the Machinedrum (OS 1.63) keeps a lock on a step without a trig but never plays it, so there are no trigless locks as on the Monomachine. |
 | [2] Kit | One track: its machine, effects, routing and LFO, grouped by function. |
-| [3] Mix | A strip per track (level, pan, drive, sends, output, mute and solo) and the master effects. |
+| [3] Mix | A strip per track with a big level fader, then volume, pan, distortion, sends, output, mute and solo, and the four master effects. |
 | [4] Sampler | Sample slots as waveform tiles, loading and auditioning WAV or AIFF files, and a RAM view of steps. |
-| [5] Song | The arrangement: add patterns to the song, chain them and edit rows. |
+| [5] Song | The arrangement: add patterns to the song, chain them and edit rows. Right-click a row for its menu. |
 
 ### Monomachine Editor
 
@@ -123,21 +136,30 @@ Each editor has five workspaces. Switch with the tabs, or with the keys [1] to [
 |---|---|
 | [1] Pattern | A piano roll with a lock lane. Click to add a note of the length you pick (1/16, 1/8 …), drag a note's end to lengthen it and its body to move it; marks on a note (slide, swing, envelopes) show only where it differs, and are set in the step menu. |
 | [2] Kit | One track's sound, grouped by function. |
-| [3] Mix | Channel strips with pan, amp volume, distortion and delay send, one level fader, and the routing into the buses. |
-| [4] Perform | Keyboard modes, multi trig, multi map, multi envelope, assign and mutes. |
-| [5] Song | The arrangement: pick a song, add and edit rows. |
+| [3] Mix | Channel strips with amp volume, distortion, delay send and pan, a big level fader, and the routing into the buses. |
+| [4] Perform | A big joystick with what it moves, the mutes, the multi envelope and the keyboard with its modes. |
+| [5] Song | The arrangement: pick a song, add and edit rows. Right-click a row for its menu. |
 
 ### More to know
 
-- **GEN** (Pattern): a rhythm generator per track. [R] rolls a new variation, [⌥] [R] does every track. One undo step.
-- **MUTATE** (Kit): vary a sound at random, then undo it.
+- **Icons**: rest the pointer on a key to read its name and its shortcut.
+- **The shelf**: click the pattern or the kit on the LCD. 16 patterns and 16 kits open under the top bar, to change them with one click. [⌥]-click opens the full window.
+- **Names**: click the name of a selected kit, song or +Drive slot and type.
+- **GEN**, the die on Pattern: a rhythm generator per track. [R] rolls a new variation, [⌥] [R] does every track. One undo step.
+- **MUTATE**, the die on Kit: vary a sound at random, then undo it.
 - **IMPORT SYSEX…** and **EXPORT SYSEX…**, in the engine menu (the engine name at the left of the LCD): open a `.syx` and choose what to import, or save a backup.
 - In a library, drag a kit (or pattern) slot onto another to copy it.
+- **+DRIVE…** (Machinedrum, engine menu, with OS 1.63): snapshots of the whole machine and banks of samples, kept in the project.
 - **Set up sampling** (Machinedrum, Sampler): one card that sets up the recorder and the player.
-- **Transpose** (Monomachine, Perform): a clickable one-octave keyboard.
+- **Trans** (Monomachine, Pattern): transpose with a clickable one-octave keyboard.
+
+### How much of the processor it takes
+
+On one Mac with Apple silicon, with a pattern playing, the ROM engine took about 20 % of the audio time for the Machinedrum and 25 % for the Monomachine, and the built-in engine about 2 %. Intel Macs, Windows and Linux are not measured yet. The **CPU** meter in the top bar shows the figure on your computer.
 
 ### Known limits
 
+- The built-in engine cannot do a few things of the real firmware, such as **UNDO KIT**. The last chapter of each guide lists them.
 - Over HW MIDI you can send a WAV or AIFF to a sample slot when the MIDI port can send SysEx. Samples cannot be read back, so there are no waveforms and no audition. Live recording and chains need the emulator.
 
 ## Uninstall
@@ -149,5 +171,9 @@ Delete the three bundles of each editor. Your ROM and your settings are not touc
 | App | `Machinedrum Editor.app` and `Monomachine Editor.app` in `/Applications` (or `~/Applications`) |
 | VST3 | `Machinedrum Editor.vst3` and `Monomachine Editor.vst3` in `/Library/Audio/Plug-Ins/VST3` (or `~/Library/Audio/Plug-Ins/VST3`) |
 | AU | `Machinedrum Editor.component` and `Monomachine Editor.component` in `/Library/Audio/Plug-Ins/Components` (or `~/Library/Audio/Plug-Ins/Components`) |
+
+## Report a fault
+
+Right-click an empty part of the header and choose **Save Diagnostics…**. It writes one zip with the editor's log, its version and your system, your audio and MIDI setup, the settings and the last performance capture. It never holds a ROM, a project, a sample or the machine's memory. Send it with a line on what you did. It works from an empty window too.
 
 Questions or bugs: [contact](/contact/). Release notes: [every version](/releases/).
