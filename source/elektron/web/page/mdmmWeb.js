@@ -352,7 +352,7 @@
 		add("zoom-out", "Smaller", () => zoomBy(-1));
 		add("zoom-fit", "Fit the window", () => zoomBy(0));
 		if (original && W.notice) { line(); items.push({ kind: "note", label: W.notice }); }
-		page({ type: "editorMenu", menu: 1, title: `${W.name} Editor, browser version ${W.version}`, items });
+		page({ type: "editorMenu", menu: 1, title: `${W.name} Editor, browser version ${W.edition || W.version}`, items });
 	}
 
 	/* ---------- the start: a browser gives sound only after a click or a key, so the start-up screen waits for the first one ---------- */

@@ -57,7 +57,7 @@ const wasm = zlib.gzipSync(fs.readFileSync(path.join(BUILD, "mdmm.wasm")), { lev
 const packed = facts => `<script type="text/plain" id="mdmm-wasm">${wasm}</script>
 <script type="text/plain" id="mdmm-worklet">${script(glue + "\n" + read(path.join(PAGE, "mdmmWorklet.js")))}</script>
 ${slots ? '<script type="text/plain" id="mdmm-original"></script>\n' : ""}<script>
-window.MDMM_WEB = { ${facts}, version: "${version}",
+window.MDMM_WEB = { ${facts}, version: "${version}", edition: "${edition}",
 ${slots ? `	/* a page with the originals' data says whose it is */
 	notice: "The original kits, patterns and sounds belong to Elektron. They are not under the GPL and are included with permission, according to the project's owner.",
 ` : ""}	/* the bytes packed in this page: the module, and the originals' data in a page made for it (null: another page) */
@@ -101,7 +101,7 @@ if (["all", "pair"].includes(which)) {
 	const P = path.join(ROOT, "source/elektron/web/pair");
 	write("Machinedrum and Monomachine", read(path.join(P, "pair.html")).replace("</body>", () => Object.entries(EDITORS).map(([id, e]) =>
 		`<script type="text/plain" id="mdmm-page-${id}">${zlib.gzipSync(editor(e, false), { level: 9 }).toString("base64")}</script>\n`).join("")
-		+ packed(`name: "mdmm", edition: "${edition}"`) + `<script>${script(read(path.join(SKINS, "shared/deskDocs.js")) + read(path.join(P, "pair.js")).replace('"use strict";\n', ""))}</script>\n</body>`));
+		+ packed(`name: "mdmm"`) + `<script>${script(read(path.join(SKINS, "shared/deskDocs.js")) + read(path.join(P, "pair.js")).replace('"use strict";\n', ""))}</script>\n</body>`));
 }
 if (["all", "phone"].includes(which)) {
 	/* the phone page: its own files, and the desktop editors' tables (the same names stand in both, so each set in a function) */
