@@ -4817,7 +4817,8 @@ const MmJourneys = (() => {
 					screen: () => { const c = lastLearn("learnAdd"); return ok(c && c.g === 100 && c.cc === 36 && c.ch === 9 && c.note === true, JSON.stringify(c)); } },
 				{ say: "a pad mapped to M2 SELECT: the page shows MIDI track 2", act: async u => { u.click("#learnkey"); u.click(tab("seq")); await sleep(200); window.gm.recv([{ type: "selectTrack", t: 7 }]); await sleep(300); }, screen: () => ok(S().sel === 7, "selected " + S().sel) }
 			],
-			tidy: learnTidy
+			/* back on a synth track: the rail shows the MIDI tracks otherwise, and the next journey clicks T3 */
+			async tidy(u) { window.gm.recv([{ type: "selectTrack", t: 2 }]); await sleep(200); await learnTidy(u); }
 		},
 		/* B-169 part 2: LEARN on the pattern's and the tracks' transpose, the arpeggiator and ASSIGN: a click picks the target by the control's name and changes nothing */
 		globals2: {
