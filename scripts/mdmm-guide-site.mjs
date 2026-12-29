@@ -20,6 +20,7 @@ export const SITE_HEADER = `<header class="top">
   <div class="wrap">
     <a class="brand" href="/" aria-label="MD + MM Editor, home"><i class="dot" aria-hidden="true"></i><b>MD + MM Editor</b></a>
     <nav class="nav" aria-label="Main">
+      <a class="opt" href="/play/">Play</a>
       <a class="opt" href="/#features">Features</a>
       <a class="keep" href="/guide/">Guide</a>
       <a class="opt" href="/#faq">FAQ</a>

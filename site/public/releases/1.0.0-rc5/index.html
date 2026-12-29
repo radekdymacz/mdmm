@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MD + MM Editor 1.0.0-rc5 release notes</title>
+<meta name="description" content="The editors now play without a ROM, on an engine of their own.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#fbfbf7">
+<link rel="canonical" href="https://mdmm.dev/releases/1.0.0-rc5/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MD + MM Editor">
+<meta property="og:title" content="MD + MM Editor 1.0.0-rc5 release notes">
+<meta property="og:description" content="The editors now play without a ROM, on an engine of their own.">
+<meta property="og:url" content="https://mdmm.dev/releases/1.0.0-rc5/">
+<meta property="og:image" content="https://mdmm.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Free editors for Machinedrum and Monomachine, beside a screenshot of the Machinedrum Editor's step grid and GEN bar.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MD + MM Editor 1.0.0-rc5 release notes">
+<meta name="twitter:description" content="The editors now play without a ROM, on an engine of their own.">
+<meta name="twitter:image" content="https://mdmm.dev/og.png">
+<link rel="stylesheet" href="/design/tokens.css">
+<link rel="stylesheet" href="/assets/site.css?v=20261014b">
+<link rel="stylesheet" href="/guide/guide.css">
+<script src="/assets/theme.js?v=20261008"></script>
+</head>
+<body class="gd">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="MD + MM Editor, home"><i class="dot" aria-hidden="true"></i><b>MD + MM Editor</b></a>
+    <nav class="nav" aria-label="Main">
+      <a class="opt" href="/play/">Play</a>
+      <a class="opt" href="/#features">Features</a>
+      <a class="keep" href="/guide/">Guide</a>
+      <a class="opt" href="/#faq">FAQ</a>
+      <a class="disc" href="https://discord.gg/8xwXwBHbtn" aria-label="Discord community"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7l-3 2.5V11.5H2.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="5.5" cy="7.5" r="1" fill="currentColor"/><circle cx="8" cy="7.5" r="1" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1" fill="currentColor"/></svg><span>Discord</span></a>
+      <button class="themebtn" type="button" data-theme-toggle aria-label="Switch to dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/sponsors/radekdymacz" target="_blank" rel="noopener">Sponsor</a>
+      <a class="btn btn-primary btn-sm" href="/get/">Download free</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="checkout legalpage guide">
+  <div class="wrap">
+    <span class="eyebrow">Release notes</span>
+    <h1>Machinedrum Editor + Monomachine Editor 1.0 RC5</h1>
+<p><small>Released 2026-12-29</small></p>
+<p>The editors now play without a ROM, on an engine of their own. With your ROM they need about a third less processor time.</p>
+<p><b>This is a release candidate:</b> complete, tested, and meant to become 1.0. It is not signed by Apple yet. The editors call themselves 0.9.1 (1.0 RC5), so they still offer you 1.0 when it is out. Please keep a copy of important projects.</p>
+<p>Built on top of <a href="/releases/0.9.1/">0.9.1</a>. Screenshots, features and FAQ: <b><a href="https://mdmm.dev">https://mdmm.dev</a></b> · User guide: <b><a href="https://mdmm.dev/guide/">https://mdmm.dev/guide/</a></b></p>
+<h2>Plays without a ROM</h2>
+<ul>
+<li><b>Our own engine is built in.</b> With no ROM the editors start on NATIVE ENGINE, made for this project: the machines, effects, kits, patterns and songs work as you know them. It needs 2 to 3 % of one core.
+</li>
+<li><b>With a ROM loaded the choice is yours.</b> The engine menu offers both. Each engine keeps its own kits and patterns, and the project opens on the one you chose. EMU OS goes back to the machine as you left it.
+</li>
+<li><b>It is close to the machine, not the same.</b> Nearly all demo patterns are within 1.5 dB of the ROM's level. Single sounds can differ. For the machine's exact sound, use your ROM.
+</li>
+</ul>
+<h2>Faster, both editors</h2>
+<ul>
+<li><b>Less processor time.</b> While a pattern plays, on one Apple silicon Mac, against 0.9.1: the Machinedrum about 34 % less, the Monomachine about 29 % less. Intel Macs, Windows and Linux are not measured yet.
+</li>
+<li><b>Nearly the same sound.</b> The two sound processors of the machine now pass their audio on in blocks. The timing between them moves by very small amounts, so the output is not the same sample for sample as in 0.9.1. <b>Speed-ups</b> in the engine menu switches it off; that part follows at the machine's next start.
+</li>
+<li><b>The pages do less.</b> The Machinedrum page no longer redraws parts that did not change, and the Monomachine page starts with less work.
+</li>
+</ul>
+<h2>New</h2>
+<ul>
+<li><b>A pattern and kit shelf</b> under the top bar: see what is in each slot, and click to go there.
+</li>
+<li><b>Machinedrum: +Drive.</b> Up to 128 snapshots of the whole machine, in the project. Add, load, save, name and lock them in their own panel, with no restart to wait for.
+</li>
+<li><b>Newer firmware.</b> The Machinedrum can run the free MDX X.14 update, and the Monomachine em's firmware, each on top of your own ROM. Neither is by Elektron, and the editors ship neither.
+</li>
+<li><b>A new look.</b> Larger mixer, buttons in one place in rows with icons, larger small text, a Perform page with a big joystick, a new Song page with a menu on each row. Hold the pointer over an icon to read its name.
+</li>
+<li><b>Click a name to change it</b>, everywhere. The RENAME button is gone.
+</li>
+<li><b>MIDI Learn takes buttons and pads</b>, not only knobs.
+</li>
+<li><b>Machinedrum: the letter keys play 16 pads</b> (key P).
+</li>
+<li><b>SysEx export can take what plays now</b>, not only a saved slot.
+</li>
+</ul>
+<h2>Your work is kept</h2>
+<ul>
+<li><b>Monomachine: song edits made while paused survive SAVE SONG.</b>
+</li>
+<li><b>Save as over a kit slot that is not read yet waits for the read</b>, and picking a pattern that is not read yet asks before it drops the kit's edits.
+</li>
+<li><b>"Load the edits, then save" sends no save when the machine refuses the load.</b> The slot would have been written with the old sound.
+</li>
+<li><b>Monomachine: a kit saved without a name is a kit.</b> It was shown as EMPTY and could be overwritten without a question. The library now says "(no name)".
+</li>
+<li><b>Monomachine: a copy the machine refused is not called copied.</b> Paste keeps the copy you had before.
+</li>
+</ul>
+<h2>Fixes, both editors</h2>
+<ul>
+<li><b>Enter on a button presses that button</b>, in the library and on the Song page.
+</li>
+<li><b>A tempo nudge ends when you let its key go</b>, also with Shift pressed. The tempo could stay 10 % off.
+</li>
+<li><b>A kit name you are typing stays</b> when a slot arrives from the machine meanwhile.
+</li>
+<li><b>Monomachine: the RECORD light is on in grid and live recording</b>, and the Kit list in the pattern library takes the arrow keys and Enter.
+</li>
+<li><b>Easier to use:</b> question dialogs have a name for screen readers, the map editor's track names have more contrast, its LEARN dots are easier to hit, and nothing blinks when the system asks for reduced motion.
+</li>
+<li><b>Machinedrum: every knob has the name the machine shows.</b> On P-I-SD and P-I-MA some names stood over the wrong knob (RING, TENS, RVOL, RDEC; GRNS, DEC, SIZE, HARD). Seven more machines have names spelled as on the machine. Your kits do not change.
+</li>
+<li><b>Linux:</b> a page with nothing to do asks for messages less often.
+</li>
+</ul>
+<h2>Upgrade</h2>
+<ul>
+<li>Projects, settings, ROM images and machine memory from 0.9.1 are used as they are.
+</li>
+<li><b>Going back to 0.9.1:</b> it cannot read a Machinedrum project with a +Drive, and saving there loses it. Remove the +Drive and save first. It also cannot run projects made with X.14 or with our own engine.
+</li>
+</ul>
+<h2>Known</h2>
+<ul>
+<li><b>Not signed or notarised yet.</b> macOS blocks the installer at first: open it once, then choose System Settings &gt; Privacy &amp; Security &gt; <b>Open Anyway</b> (on macOS 12 to 14: right-click the installer &gt; <b>Open</b>). The Windows files are not signed either.
+</li>
+<li><b>Monomachine: LIVE RECORDING can record no lock after the GLOBAL base channel was changed</b> (B-196).
+</li>
+<li><b>Monomachine: a GLOBAL change made while the editor is still reading the machine at project open may not reach the memory file</b> (B-192).
+</li>
+<li><b>Machinedrum: after a sample is sent by SDS, live recording records nothing until you restart the editor</b> (B-133). The machine's OS 1.63 bug; the editor keeps the hardware's behaviour.
+</li>
+<li><b>Hardware MIDI is beta.</b>
+</li>
+<li><b>Windows and Linux are community-tested.</b> Please send your logs with Save Diagnostics.
+</li>
+</ul>
+<h2>Platforms</h2>
+<ul>
+<li>macOS 12 or later (Intel and Apple silicon).
+</li>
+<li>Windows x64 and Linux x64: community-tested. Feedback welcome: <a href="https://mdmm.dev/contact/">https://mdmm.dev/contact/</a>
+</li>
+</ul>
+    <p><a href="/releases/">All release notes</a> · <a href="/get/">Download</a></p>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap grid">
+    <p><b>MD + MM Editor</b> <span data-version></span> · Machinedrum Editor and Monomachine Editor<br>A NativeKloud Consulting project — <a href="https://nativekloud.com">nativekloud.com</a></p>
+    <p><b>Free software</b> under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3</a>. <a href="https://github.com/radekdymacz/mdmm">Source</a> · <a href="https://github.com/radekdymacz/mdmm/releases">All releases</a></p>
+    <p><b>Credits.</b> Built on <a href="https://github.com/joelanders/gearmulator-md-mm">gearmulator-md-mm</a> by joelanders (the Machinedrum and Monomachine emulation) and <a href="https://github.com/dsp56300/gearmulator">Gearmulator</a> by The Usual Suspects (dsp56300). Thanks to Elektron for the instruments.</p>
+    <p class="legal"><a href="/guide/">Guide</a> · <a href="/releases/">Release notes</a> · <a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a> · <a href="/refunds/">Refunds</a> · <a href="/contact/">Contact</a> · <a href="https://discord.gg/8xwXwBHbtn">Discord</a> · <a href="https://github.com/sponsors/radekdymacz">Sponsor</a> · <a href="&#109;&#97;&#105;&#108;&#116;&#111;&#58;&#114;&#97;&#100;&#101;&#107;&#100;&#121;&#109;&#97;&#99;&#122;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;">&#114;&#97;&#100;&#101;&#107;&#100;&#121;&#109;&#97;&#99;&#122;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;</a></p>
+    <p><b>Trademarks.</b> Elektron, Machinedrum and Monomachine are trademarks of Elektron Music Machines. This project is independent and not affiliated with or endorsed by Elektron, joelanders or The Usual Suspects. No firmware is included. No cookies, no analytics, no third-party scripts.</p>
+  </div>
+</footer>
+
+<script src="/config.js"></script>
+<script src="/assets/main.js?v=20261008" defer></script>
+<script src="/guide/guide.js" defer></script>
+</body>
+</html>

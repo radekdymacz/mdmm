@@ -1,4 +1,5 @@
 {
+  "release": "",
   "machinedrum": {
     "sha256": "94556fad12f329b62034440c7b7f5ffea277b31515cb994b1fe1371e709efc9f",
     "bytes": 4997054
@@ -6,5 +7,13 @@
   "monomachine": {
     "sha256": "3ff04b3704fd6e8317dbd7ec9f33857ab96341a9a4668ab313cc00519b696397",
     "bytes": 5133235
+  },
+  "machinedrum-editor-guide.pdf": {
+    "sha256": "7d615e38fe20bdabcd47d037780124bcb0cc9d96ca94ba320850e696e84377f7",
+    "bytes": 11441932
+  },
+  "monomachine-editor-guide.pdf": {
+    "sha256": "500e133dc9c8f633601aac0379bacdbf52a7f6dfa685cc4c2df931fdf070de24",
+    "bytes": 11246163
   }
 }

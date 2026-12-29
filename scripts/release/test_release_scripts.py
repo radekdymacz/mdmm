@@ -114,10 +114,20 @@ with tempfile.TemporaryDirectory() as tmp:
     check(r.returncode == 0 and 'version: "0.3.3",' in text and "version: 3" in text, "config.js: the version line, nothing else")
     r = run([os.path.join(HERE, "set_site_version.py"), "0.3.3", cfg])
     check(r.returncode == 0 and "unchanged" in r.stdout, "config.js: the same version is a no-op")
+    rc_cfg = os.path.join(tmp, "rc.js")
+    full = 'x = {\n  version: "1.0.0",\n  edition: "",\n  mac: {\n    label: "macOS",\n  },\n  url: "https://github.com/o/r/releases/latest/download/A.pkg"\n};\n'
+    with open(rc_cfg, "w") as f:
+        f.write(full)
+    r = run([os.path.join(HERE, "set_site_version.py"), "1.0.0-rc5", rc_cfg])
+    text = open(rc_cfg).read()
+    check(r.returncode == 0 and 'edition: "1.0 RC5"' in text and 'label: "macOS"' in text and "/releases/download/mdmm-v1.0.0-rc5/A.pkg" in text,
+          "config.js: a release candidate has its name and its own tag's downloads")
+    r = run([os.path.join(HERE, "set_site_version.py"), "1.0.0", rc_cfg])
+    check(r.returncode == 0 and open(rc_cfg).read() == full, "config.js: the full release after it goes back to the latest downloads")
     r = run([os.path.join(HERE, "set_site_version.py"), "0.3", cfg])
     check(r.returncode != 0, "config.js: a bad version is refused")
     site_cfg = os.path.join(HERE, "..", "..", "site", "public", "config.js")
-    check(len(re.findall(r'^\s*version:\s*"[0-9.]+",', open(site_cfg).read(), re.M)) == 1, "site/public/config.js has exactly one version line")
+    check(len(re.findall(r'^\s*version:\s*"[0-9.]+(-rc[0-9]+)?",', open(site_cfg).read(), re.M)) == 1, "site/public/config.js has exactly one version line")
 
 
 # ---------------------------------------------------------------------------------------------------------------

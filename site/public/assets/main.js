@@ -24,7 +24,8 @@
   label();
 
   /* version, from config (no API call) */
-  if (C.version) document.querySelectorAll("[data-version]").forEach(function (el) { el.textContent = "v" + C.version; });
+  if (C.version) document.querySelectorAll("[data-version]").forEach(function (el) { el.textContent = C.edition || "v" + C.version; });
+  if (C.edition) document.querySelectorAll("[data-candidate]").forEach(function (el) { el.hidden = false; });
   if (C.version) document.querySelectorAll("[data-version-notes]").forEach(function (el) { el.href = "/releases/" + C.version + "/"; });
 
   /* hero: one window; editor tabs (tablist, arrow keys) and the MKI / MKII plate, one image at a time */

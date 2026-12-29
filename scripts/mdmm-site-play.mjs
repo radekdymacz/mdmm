@@ -1,11 +1,14 @@
 #!/usr/bin/env node
-// The browser version's two pages for the site (doc/modern-ux/SITE-PLAY.md). They are 5 MB each and are not in git.
+// The browser version's two pages for the site (doc/modern-ux/SITE-PLAY.md). They are 5 MB each and are not in git: the release holds them.
 //   node scripts/mdmm-site-play.mjs put DIR      copy "Machinedrum Editor.html" and "Monomachine Editor.html" from DIR into
 //                                                site/public/play/app/, when they are the pages site/play.json names
-//   node scripts/mdmm-site-play.mjs accept DIR   write new pages into site/play.json (a new build), then put them
+//   node scripts/mdmm-site-play.mjs accept DIR TAG   write new pages, and the guide PDFs, into site/play.json for release TAG, then put them.
+//                                                TAG "none": for a preview, a deploy then stops
+//   node scripts/mdmm-site-play.mjs fetch        take them from the GitHub release play.json names, unless they are there already
 //   node scripts/mdmm-site-play.mjs check        exit 1 unless both are there and are the pages play.json names
 // Only the pages with our own sounds may be published. A page that holds the original machines' data is refused, and
-// play.json pins each page's SHA-256, so no other page gets out by mistake. site/wrangler.jsonc runs `check` before a deploy.
+// play.json pins each page's SHA-256, so no other page gets out by mistake. site/wrangler.jsonc runs `fetch` before a deploy,
+// which ends in the same check.
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,6 +18,9 @@ const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../site
 export const PAGES = { machinedrum: "Machinedrum Editor.html", monomachine: "Monomachine Editor.html" };
 export const APP = path.join(SITE, "public/play/app");
 const LIST = path.join(SITE, "play.json");
+const RELEASES = "https://github.com/radekdymacz/mdmm/releases/download/";
+/* the names on the release: GitHub turns a space into a dot */
+export const ASSETS = { machinedrum: "Machinedrum-Editor-Browser.html", monomachine: "Monomachine-Editor-Browser.html" };
 
 const fail = why => { throw new Error(why); };
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
@@ -30,27 +36,44 @@ function look(file, id, pinned) {
 	return is;
 }
 
-function main() {
-	const [what, dir] = process.argv.slice(2);
-	if (!(what === "check" || (["put", "accept"].includes(what) && dir))) {
-		console.error("usage: node scripts/mdmm-site-play.mjs check | put DIR | accept DIR");
+/* the guide's PDFs, made by mdmm-guide-pdf.sh, travel the same way: pinned here, taken from the release */
+const GUIDES = ["machinedrum-editor-guide.pdf", "monomachine-editor-guide.pdf"], GUIDE = path.join(SITE, "public/guide");
+
+async function main() {
+	const [what, dir, tag] = process.argv.slice(2), ids = Object.keys(PAGES);
+	if (!(["check", "fetch"].includes(what) || (what === "put" && dir) || (what === "accept" && dir && /^(none|mdmm-v[\w.-]+)$/.test(tag || "")))) {
+		console.error("usage: node scripts/mdmm-site-play.mjs check | fetch | put DIR | accept DIR TAG");
 		process.exit(2);
 	}
-	const from = id => path.join(path.resolve(dir), PAGES[id]), to = id => path.join(APP, id + ".html"), ids = Object.keys(PAGES);
+	const from = id => path.join(path.resolve(dir), PAGES[id]), to = id => path.join(APP, id + ".html");
 	if (what === "accept") {
-		const list = Object.fromEntries(ids.map(id => [id, look(from(id), id)]));
+		const list = { release: tag === "none" ? "" : tag };
+		for (const id of ids) list[id] = look(from(id), id);
+		for (const g of GUIDES) list[g] = look(path.join(GUIDE, g), g);
 		fs.writeFileSync(LIST, JSON.stringify(list, null, 2) + "\n");
 	}
 	const pinned = JSON.parse(fs.readFileSync(LIST, "utf8"));
-	if (what !== "check") {
+	const all = [...ids.map(id => ({ key: id, file: to(id), asset: ASSETS[id] })), ...GUIDES.map(g => ({ key: g, file: path.join(GUIDE, g), asset: g }))];
+	fs.mkdirSync(APP, { recursive: true });
+	if (what === "put" || what === "accept") {
 		for (const id of ids) look(from(id), id, pinned);
-		fs.mkdirSync(APP, { recursive: true });
 		for (const id of ids) fs.copyFileSync(from(id), to(id));
 	}
-	for (const id of ids) look(to(id), id, pinned);
+	if (what === "fetch") {
+		if (!pinned.release) fail("site/play.json names no release: its pages are for a preview only. \"accept\" the final ones with the release's tag");
+		for (const { key, file, asset } of all) {
+			if (fs.existsSync(file) && sha(fs.readFileSync(file)) === pinned[key].sha256) continue;
+			const url = `${RELEASES}${pinned.release}/${asset}`, r = await fetch(url);
+			if (!r.ok) fail(`${url}: ${r.status}`);
+			const bytes = Buffer.from(await r.arrayBuffer());
+			if (sha(bytes) !== pinned[key].sha256) fail(`${url} is not the file site/play.json names`);
+			fs.writeFileSync(file, bytes);
+		}
+	}
+	for (const { key, file } of what === "put" ? all.slice(0, ids.length) : all) look(file, key, pinned);
 	const extra = fs.readdirSync(APP).filter(f => !ids.some(id => f === id + ".html"));
 	if (extra.length) fail(`${APP} holds more than the two pages: ${extra.join(", ")}`);
-	console.log("site/public/play/app/: both editors, our own sounds");
+	console.log(`site: both editors with our own sounds, both guides${pinned.release ? ", for " + pinned.release : " (preview only)"}`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href)
-	try { main(); } catch (e) { console.error("mdmm-site-play: " + e.message); process.exit(1); }
+	try { await main(); } catch (e) { console.error("mdmm-site-play: " + e.message); process.exit(1); }

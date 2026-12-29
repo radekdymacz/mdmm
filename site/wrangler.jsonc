@@ -7,8 +7,8 @@
   "name": "mdmm-site",
   "compatibility_date": "2026-09-01",
   "account_id": "331224f43e4f448483cad2f1185ea965",
-  // Before a deploy: both editors are there, and they are the ones with our own sounds (doc/modern-ux/SITE-PLAY.md).
-  "build": { "command": "node ../scripts/mdmm-site-play.mjs check" },
+  // Before a deploy: both editors are there (else taken from the release), and they are the ones with our own sounds (doc/modern-ux/SITE-PLAY.md).
+  "build": { "command": "node ../scripts/mdmm-site-play.mjs fetch" },
   "assets": {
     "directory": "./public",
     "html_handling": "auto-trailing-slash",

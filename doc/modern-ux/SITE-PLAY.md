@@ -15,21 +15,26 @@ node scripts/mdmm-site-preview.mjs --lan           # also https on the home netw
 ```
 
 Without `--lan` it listens on 127.0.0.1 only. `--pages` is the one switch for a pair with the original demo songs. Such a pair is
-never copied into the site: `mdmm-site-play.mjs` refuses it, and `wrangler deploy` runs that check first.
+never copied into the site: `mdmm-site-play.mjs` refuses it, and `wrangler deploy` runs the same check first.
 
-## A new pair
+## A new pair, and the deploy
 
-1. Build the pair with our own sounds.
-2. `node scripts/mdmm-site-play.mjs accept DIR` writes the new hashes to `site/play.json`. Commit that file.
-3. `node scripts/mdmm-site-play.mjs put DIR` copies the pair into the site.
+The two editor files and the two guide PDFs are not in git. They are assets of the GitHub release, and `site/play.json`
+pins the release's tag and each file's SHA-256. On the release the editors are called `Machinedrum-Editor-Browser.html` and
+`Monomachine-Editor-Browser.html`; the PDFs keep their names.
+
+1. Build the pair with our own sounds. Make the PDFs: `scripts/mdmm-guide.mjs`, `scripts/mdmm-guide-pdf.sh`, `scripts/mdmm-guide.mjs`.
+2. `node scripts/mdmm-site-play.mjs accept DIR TAG` checks the files, writes `site/play.json` and copies the pair into the
+   site. Commit that file. With TAG `none` the pair is for a preview only, and a deploy stops.
+3. Put the four files on the release.
+4. Version, name and download addresses: `python3 scripts/release/set_site_version.py 1.0.0-rc5` (or `1.0.0`: the
+   release workflow does that). Notes pages: `make_release_pages.py --date VERSION=DATE` when the tag is not there yet.
+5. When the release is public: `cd site && npx wrangler deploy`. It runs `mdmm-site-play.mjs fetch` first: that takes the
+   four files from the release unless they are there, and stops if one is not the pinned file. A release candidate is
+   deployed by hand: the release workflow leaves pre-releases alone, and `latest.json` stays at the last full release.
 
 ## What the host needs
 
 - Files of 5 to 10 MB. Cloudflare allows 25 MiB per file.
 - https (the browser needs it for sound worklets), and the `/play` rules in `site/public/_headers`.
 - No cross-origin isolation.
-
-## Open before 1.0
-
-The release workflow deploys from a clean checkout. The two editor files are not there, so the check stops the deploy.
-Put them where the workflow can fetch them (for example on the GitHub release) and add a `put` step, or deploy by hand.
