@@ -332,7 +332,7 @@ namespace
 		std::atomic<float>& _peak)
 	{
 		const auto op = [&](const std::string& _json) { _session.onPageMessage(*elektronData::json::parse(_json)); };
-		const auto until = [](const std::function<bool()>& _done, const int _ms = 6000)
+		const auto until = [](const std::function<bool()>& _done, const int _ms = 20000)
 		{
 			for(int i = 0; i < _ms / 50 && !_done(); ++i)
 				pump(50);
@@ -358,8 +358,14 @@ namespace
 					std::printf("  refused: %s\n", elektronData::json::write(m).c_str());
 		op(R"({"op":"stop","id":702})");
 		pump(2500);
-		_peak = 0;
-		pump(300);
+		// the last sounds ring out on the machine's own time: wait for a silent 300 ms, up to 20 s on a slow runner
+		for(int i = 0; i < 60; ++i)
+		{
+			_peak = 0;
+			pump(300);
+			if(_peak < 0.003f)
+				break;
+		}
 		check(_peak < 0.003f, "STOP stops it (" + std::to_string(_peak.load()) + ")");
 	}
 
@@ -589,13 +595,19 @@ int main(const int _argc, char** const _argv)
 	{
 		juce::AudioBuffer<float> buf(ap.getTotalNumOutputChannels(), 128);
 		juce::MidiBuffer midi;
+		// Paced by the clock, not by a sleep after each block: on a virtual runner a sleep of 1.5 ms can take many times
+		// that, and the machine's time would then stand far behind the test's (run 52594869652): one block
+		// every 1.5 ms where the machine can do it, and after a stall no more than 50 ms are caught up.
+		constexpr auto period = std::chrono::microseconds(1500);
+		auto next = std::chrono::steady_clock::now();
 		while(run)
 		{
 			midi.clear();
 			buf.clear();
 			ap.processBlock(buf, midi);
 			peak = std::max(peak.load(), buf.getMagnitude(0, 0, buf.getNumSamples()));
-			std::this_thread::sleep_for(std::chrono::microseconds(1500));
+			next = std::max(next + period, std::chrono::steady_clock::now() - std::chrono::milliseconds(50));
+			std::this_thread::sleep_until(next);
 		}
 	});
 
