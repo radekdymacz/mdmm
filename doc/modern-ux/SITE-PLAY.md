@@ -11,9 +11,10 @@
 ```
 node scripts/mdmm-site-preview.mjs                 # our own sounds, as published
 node scripts/mdmm-site-preview.mjs --pages DIR     # the pair in DIR, read in place
+node scripts/mdmm-site-preview.mjs --lan           # also https on the home network, for a phone or tablet
 ```
 
-It listens on 127.0.0.1 only. `--pages` is the one switch for a pair with the original demo songs. Such a pair is
+Without `--lan` it listens on 127.0.0.1 only. `--pages` is the one switch for a pair with the original demo songs. Such a pair is
 never copied into the site: `mdmm-site-play.mjs` refuses it, and `wrangler deploy` runs that check first.
 
 ## A new pair
