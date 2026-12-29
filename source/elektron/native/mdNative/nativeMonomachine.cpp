@@ -1,5 +1,7 @@
 #include "nativeMonomachine.h"
 
+#include "nativeOriginalContent.h"
+
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mmWave.h"
 #include "elektronData/mmCommands.h"
@@ -149,6 +151,7 @@ namespace mdNative
 		monomachineStarter(m_kits, m_patterns);
 		for(uint8_t i = 0; i < Song::g_slots; ++i)
 			m_songs.push_back(emptySong(i));
+		factoryContent();
 		for(uint8_t i = 0; i < Global::g_slots; ++i)
 			m_globals.push_back(ed::mmFactoryGlobal(i));
 		stop();
@@ -165,6 +168,34 @@ namespace mdNative
 		loadKit(m_patterns[0].kit);
 		writePattern(m_patterns[0], {}, false);
 		m_session->setTransport(false, bpm());
+	}
+
+	// The original's kits, patterns and songs over the starter's, when this build has them
+	void Monomachine::factoryContent()
+	{
+		const auto& original = originalContent();
+		for(const auto& dump : splitDumps(original.monomachine, original.monomachineSize))
+		{
+			if(dump.size() < 8)
+				continue;
+			switch(dump[6])
+			{
+			case ed::g_mmKitDump:
+				if(const auto k = ed::decodeMmKit(dump); k && k->position < Kit::g_slots)
+					m_kits[k->position] = *k;
+				break;
+			case ed::g_mmPatternDump:
+				if(const auto p = ed::decodeMmPattern(dump); p && p->position < g_patterns)
+					m_patterns[p->position] = *p;
+				break;
+			case ed::g_mmSongDump:
+				if(const auto s = ed::decodeMmSong(dump); s && s->position < Song::g_slots)
+					m_songs[s->position] = *s;
+				break;
+			default:
+				break;
+			}
+		}
 	}
 
 	// ---- in and out ----

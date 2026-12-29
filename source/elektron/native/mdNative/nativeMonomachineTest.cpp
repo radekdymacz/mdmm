@@ -3,7 +3,10 @@
 
 #include "nativeMonomachine.h"
 
+#include "nativeOriginalContent.h"
+
 #include "fnaOriginalSamples.h"
+#include "fnaRomTablesGate.h"
 
 #include "elektronData/mmCommands.h"
 #include "elektronData/mmDump.h"
@@ -22,6 +25,7 @@ namespace ed = elektronData;
 
 namespace
 {
+	const mdNative::OriginalContent g_noContent{};	// the starter content, whatever this build has
 	int g_failures = 0;
 	void check(const bool _ok, const std::string& _what)
 	{
@@ -1061,6 +1065,11 @@ namespace
 	// Stand-ins for the original recordings: silence where the test asks whether the recording is what plays.
 	void originalSamples()
 	{
+		if(FNA_ROM_TABLES)
+		{
+			std::puts("  this build plays the original tables: their samples come first");
+			return;
+		}
 		static const std::vector<int32_t> silence(131072);
 		static std::vector<int32_t> loud(2000);
 		for(size_t i = 0; i < loud.size(); ++i)
@@ -1096,6 +1105,72 @@ namespace
 			heard += level("DPRO-BBOX", n) > -60 ? 1 : 0;
 		check(heard == 1, "DPRO-BBOX: one of the 24 drums is heard, " + std::to_string(heard));
 	}
+	// The original's kits, patterns and songs in place of the starter's (nativeOriginalContent.h)
+	void originalContent()
+	{
+		mdNative::setOriginalContentForTest(nullptr);
+		const auto built = mdNative::originalContent();
+		if(!built.monomachine)
+		{
+			auto kit = mdNative::blankMonoKit(0);
+			kit.levels[2] = 33;
+			auto pattern = mdNative::blankMonoPattern(0);
+			pattern.kit = 77;
+			auto second = kit;
+			second.position = 77;
+			second.levels[2] = 44;
+			ed::MmSong song;
+			song.position = 3;
+			song.rows[0].bytes[0] = 5;
+			std::vector<uint8_t> dumps;
+			for(const auto& d : {ed::encodeMmKit(kit), ed::encodeMmKit(second), ed::encodeMmPattern(pattern), ed::encodeMmSong(song)})
+				dumps.insert(dumps.end(), d.begin(), d.end());
+			dumps.insert(dumps.begin(), 0xf7);	// what is no dump is left out
+			dumps.push_back(0xf0);
+			mdNative::OriginalContent content;
+			content.monomachine = dumps.data();
+			content.monomachineSize = dumps.size();
+			mdNative::setOriginalContentForTest(&content);
+			Rig rig;
+			check(rig.mm.workingKit().levels[2] == 44 && rig.mm.pattern(0).kit == 77, "it starts with the original's first pattern and its kit");
+			rig.send(ed::mmLoadKit(0));
+			rig.run(256);
+			check(rig.mm.workingKit().levels[2] == 33, "the original's kits");
+			const auto back = ed::decodeMmSong(rig.ask(ed::mmSongRequest(3)));
+			check(back && back->rows[0].bytes[0] == 5, "the original's songs");
+			std::vector<uint8_t> state;
+			rig.mm.getState(state);
+			mdNative::setOriginalContentForTest(&g_noContent);
+			Rig other;
+			check(other.mm.setState(state.data(), state.size()) && other.mm.workingKit().levels[2] == 33, "a project holds them: a build without them plays the same");
+			return;
+		}
+		// this build's: every pattern with a trig is heard
+		mdNative::setOriginalContentForTest(nullptr);
+		Rig rig;
+		size_t played = 0;
+		for(size_t p = 0; p < Monomachine::g_patterns; ++p)
+		{
+			const auto& pattern = rig.mm.pattern(static_cast<uint8_t>(p));
+			bool any = false;
+			for(const auto t : pattern.amp)
+				any = any || t;
+			if(!any)
+				continue;
+			rig.send(ed::mmLoadPattern(static_cast<uint8_t>(p)));
+			rig.run(256);
+			rig.mm.play();
+			const auto level = db(rig.run(44032 * 4));
+			rig.mm.stop();
+			rig.mm.stop();
+			rig.run(4096);
+			std::printf("  %3zu %-16.16s %6.1f dB\n", p + 1, reinterpret_cast<const char*>(rig.mm.workingKit().name.data()), level);
+			check(level > -60 && level < -3, "pattern " + std::to_string(p + 1) + " of the original is heard");
+			++played;
+		}
+		std::printf("  %zu patterns\n", played);
+		check(played > 0, "the original has patterns");
+	}
 }
 
 int main(const int _argc, char** _argv)
@@ -1103,7 +1178,8 @@ int main(const int _argc, char** _argv)
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
 		{"perform", perform}, {"arps", arps},
-		{"samples", originalSamples}};
+		{"samples", originalSamples}, {"content", originalContent}};
+	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, part] : parts)
 		if(_argc < 2 ? part != originalSamples : name == _argv[1])	// that one in a process of its own: the engine reads the recordings once
 		{

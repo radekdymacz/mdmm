@@ -1,6 +1,8 @@
 #pragma once
-// An empty table slot: this project ships no data of the original machines. The engine runs its own
-// laws and its own sounds instead (TableSource::Fna); see ../../PROVENANCE.md.
+// A table slot: empty here, and the engine runs its own laws and its own sounds instead (TableSource::Fna). A build with
+// the folder originalTables/ takes the original machine's data from there; see ../../PROVENANCE.md.
+#include "../fnaRomTablesGate.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -9,5 +11,12 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmDproWaveCount = 8448;
 	inline constexpr uint32_t mmDproWaveBase = 0x101d7b;
-	inline constexpr std::array<int32_t, mmDproWaveCount> mmDproWave{};
+	inline constexpr std::array<int32_t, mmDproWaveCount> mmDproWave
+#if FNA_ROM_TABLES
+	{{
+#include "../../originalTables/mmDproWave.inc"
+	}};
+#else
+	{};
+#endif
 }

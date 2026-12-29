@@ -902,6 +902,11 @@ function(mdmm_plugin_targets)
 	target_include_directories(mdFactorySourceFirmwareTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 	set_property(TARGET mdFactorySourceFirmwareTest PROPERTY FOLDER "Elektron/test")
 	add_test(NAME mdFactorySourceFirmwareTest COMMAND mdFactorySourceFirmwareTest)
+	# The same as a file, for the native engine's start content (scripts/mdmm-original-content.py). By hand, never in a package.
+	add_executable(mdFactoryContentTool mdFactoryContentTool.cpp mdFactorySource.cpp)
+	target_link_libraries(mdFactoryContentTool PRIVATE mdLib elektronData)
+	target_include_directories(mdFactoryContentTool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	set_property(TARGET mdFactoryContentTool PROPERTY FOLDER "Elektron/test")
 	set_tests_properties(mdFactorySourceFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 900)
 
 	# A machine without its ROM is not an error: the session says "missing", the page's card takes the ROM,

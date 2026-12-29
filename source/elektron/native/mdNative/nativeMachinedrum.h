@@ -115,7 +115,7 @@ namespace mdNative
 		void getState(Bytes& _state) const;
 		bool setState(const uint8_t* _data, size_t _size);
 
-		// Back to the start content (starterContent).
+		// Back to the start content: the original's (nativeOriginalContent.h) when the build has it, or starterContent.
 		void reset();
 
 	private:
@@ -132,6 +132,7 @@ namespace mdNative
 			size_t index = 0;
 		};
 
+		void factoryContent();
 		void handle(const Timed& _message);
 		void onShort(uint8_t _status, uint8_t _a, uint8_t _b);
 		void onControl(uint8_t _channel, uint8_t _cc, uint8_t _value);

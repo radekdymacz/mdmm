@@ -4,7 +4,10 @@
 #include "nativeMachinedrum.h"
 #include "nativeMachines.h"
 
+#include "nativeOriginalContent.h"
+
 #include "fnaOriginalSamples.h"
+#include "fnaRomTablesGate.h"
 
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdMachines.h"
@@ -20,6 +23,7 @@ namespace ed = elektronData;
 
 namespace
 {
+	const mdNative::OriginalContent g_noContent{};	// the starter content, whatever this build has
 	int g_failures = 0;
 	void check(const bool _ok, const std::string& _what)
 	{
@@ -561,6 +565,11 @@ namespace
 	// Stand-ins for the original recordings: silence where the test asks whether the recording is what plays.
 	void originalSamples()
 	{
+		if(FNA_ROM_TABLES)
+		{
+			std::puts("  this build plays the original tables: their samples come first");
+			return;
+		}
 		static const std::vector<int32_t> silence(30000);
 		static std::vector<int32_t> kick(5500);
 		for(size_t i = 0; i < kick.size(); ++i)
@@ -620,6 +629,73 @@ namespace
 			static_cast<uint8_t>(tone[101] & 0xff), static_cast<uint8_t>((tone[101] >> 8) & 0xff)};
 		check(std::search(state.begin(), state.end(), needle.begin(), needle.end()) == state.end(), "a project holds no copy of the factory's samples");
 	}
+	// The original's kits, patterns and songs in place of the starter's (nativeOriginalContent.h)
+	void originalContent()
+	{
+		mdNative::setOriginalContentForTest(nullptr);
+		const auto built = mdNative::originalContent();
+		if(!built.machinedrum)
+		{
+			auto kit = mdNative::blankKit(0);
+			kit.levels[2] = 33;
+			auto pattern = mdNative::blankPattern(0);
+			pattern.kit = 40;
+			auto second = kit;
+			second.position = 40;
+			second.levels[2] = 44;
+			ed::MdSong song;
+			song.position = 3;
+			song.rows.resize(1);
+			song.rows[0].pattern = 5;
+			std::vector<uint8_t> dumps;
+			for(const auto& d : {ed::encodeMdKit(kit), ed::encodeMdKit(second), ed::encodeMdPattern(pattern), ed::encodeMdSong(song)})
+				dumps.insert(dumps.end(), d.begin(), d.end());
+			dumps.insert(dumps.begin(), 0xf7);	// what is no dump is left out
+			dumps.push_back(0xf0);
+			mdNative::OriginalContent content;
+			content.machinedrum = dumps.data();
+			content.machinedrumSize = dumps.size();
+			mdNative::setOriginalContentForTest(&content);
+			Rig rig;
+			check(rig.md.workingKit().levels[2] == 44 && rig.md.pattern(0).kit == 40, "it starts with the original's first pattern and its kit");
+			rig.send(ed::mdLoadKit(0));
+			rig.run(256);
+			check(rig.md.workingKit().levels[2] == 33, "the original's kits");
+			const auto back = ed::decodeMdSong(rig.ask(ed::mdSongRequest(3)));
+			check(back && !back->rows.empty() && back->rows[0].pattern == 5, "the original's songs");
+			std::vector<uint8_t> state;
+			rig.md.getState(state);
+			mdNative::setOriginalContentForTest(&g_noContent);
+			Rig other;
+			check(other.md.setState(state.data(), state.size()) && other.md.workingKit().levels[2] == 33, "a project holds them: a build without them plays the same");
+			return;
+		}
+		// this build's: every pattern with a trig is heard
+		mdNative::setOriginalContentForTest(nullptr);
+		Rig rig;
+		size_t played = 0;
+		for(size_t p = 0; p < Machinedrum::g_patterns; ++p)
+		{
+			const auto& pattern = rig.md.pattern(static_cast<uint8_t>(p));
+			bool any = false;
+			for(const auto t : pattern.trigs)
+				any = any || t;
+			if(!any)
+				continue;
+			rig.send(ed::mdLoadPattern(static_cast<uint8_t>(p)));
+			rig.run(256);
+			rig.md.play();
+			const auto level = db(rig.run(44032 * 4));
+			rig.md.stop();
+			rig.md.stop();
+			rig.run(4096);
+			std::printf("  %3zu %-16.16s %6.1f dB\n", p + 1, reinterpret_cast<const char*>(rig.md.workingKit().name.data()), level);
+			check(level > -60 && level < -3, "pattern " + std::to_string(p + 1) + " of the original is heard");
+			++played;
+		}
+		std::printf("  %zu patterns\n", played);
+		check(played > 0, "the original has patterns");
+	}
 }
 
 int main(const int _argc, char** _argv)
@@ -627,7 +703,8 @@ int main(const int _argc, char** _argv)
 	const std::string only = _argc > 1 ? _argv[1] : "";
 	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"song", song},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
-		{"samples", originalSamples}};
+		{"samples", originalSamples}, {"content", originalContent}};
+	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, test] : tests)
 	{
 		if(!only.empty() && only != name)

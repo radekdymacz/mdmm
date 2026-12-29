@@ -1,6 +1,7 @@
 #include "nativeMachinedrum.h"
 
 #include "nativeMachines.h"
+#include "nativeOriginalContent.h"
 
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mdCommands.h"
@@ -100,6 +101,7 @@ namespace mdNative
 			s.position = i;
 			m_songs.push_back(s);
 		}
+		factoryContent();
 		for(uint8_t i = 0; i < Global::g_slots; ++i)
 			m_globals.push_back(ed::mdFactoryGlobal(i));
 		m_pcm = factorySamples();
@@ -119,6 +121,32 @@ namespace mdNative
 		applyRouting();
 		applyMutes();
 		applySamples();
+	}
+
+	// The original's kits, patterns and songs over the starter's, when this build has them
+	void Machinedrum::factoryContent()
+	{
+		const auto& original = originalContent();
+		for(const auto& dump : splitDumps(original.machinedrum, original.machinedrumSize))
+		{
+			switch(ed::mdDumpCommand(dump))
+			{
+			case ed::g_mdKitDump:
+				if(const auto k = ed::decodeMdKit(dump); k && k->position < Kit::g_slots)
+					m_kits[k->position] = *k;
+				break;
+			case ed::g_mdPatternDump:
+				if(const auto p = ed::decodeMdPattern(dump); p && p->position < g_patterns)
+					m_patterns[p->position] = *p;
+				break;
+			case ed::g_mdSongDump:
+				if(const auto s = ed::decodeMdSong(dump); s && s->position < Song::g_slots)
+					m_songs[s->position] = *s;
+				break;
+			default:
+				break;
+			}
+		}
 	}
 
 	// ---- in and out ----

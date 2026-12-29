@@ -124,7 +124,7 @@ namespace mdNative
 		void getState(Bytes& _state) const;
 		bool setState(const uint8_t* _data, size_t _size);
 
-		// Back to the start content (monomachineStarter).
+		// Back to the start content: the original's (nativeOriginalContent.h) when the build has it, or monomachineStarter.
 		void reset();
 
 	private:
@@ -149,6 +149,7 @@ namespace mdNative
 			std::array<int8_t, g_tracks> tracks{}, midiTracks{};
 		};
 
+		void factoryContent();
 		void handle(const Timed& _message);
 		void onShort(uint8_t _status, uint8_t _a, uint8_t _b);
 		void onTrackMessage(size_t _track, uint8_t _status, uint8_t _a, uint8_t _b);

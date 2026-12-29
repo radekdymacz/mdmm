@@ -161,6 +161,11 @@ function(mdmm_add_lib_tests _dir)
 	target_link_libraries(gapProbesFirmwareTest PRIVATE mdLib elektronData)
 	set_property(TARGET gapProbesFirmwareTest PROPERTY FOLDER "Elektron/test")
 
+	# The native engine against the firmware, hit by hit, on the ROM's factory kits and patterns. By hand: needs a ROM.
+	add_executable(mdEngineCompareTool ${_dir}/mdEngineCompareTool.cpp ${_dir}/mdFirmwareSession.h ${_dir}/../mdJucePlugin/mdFactorySource.cpp)
+	target_link_libraries(mdEngineCompareTool PRIVATE mdLib elektronData mdNative)
+	set_property(TARGET mdEngineCompareTool PROPERTY FOLDER "Elektron/test")
+
 	# MM-P0 Monomachine Editor discovery probes (SYSEX RECV gate, dumps, playhead,
 	# CC live edits) against MM OS 1.32B firmware. Manual: needs a user-supplied ROM.
 	add_executable(mmEditorProbeFirmwareTest ${_dir}/mmEditorProbeFirmwareTest.cpp ${_dir}/mdFirmwareSession.h ${_dir}/sysexPanelDriver.h)

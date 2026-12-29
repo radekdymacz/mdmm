@@ -1,6 +1,8 @@
 #pragma once
-// An empty table slot: this project ships no data of the original machines. The engine runs its own
-// laws and its own sounds instead (TableSource::Fna); see ../../PROVENANCE.md.
+// A table slot: empty here, and the engine runs its own laws and its own sounds instead (TableSource::Fna). A build with
+// the folder originalTables/ takes the original machine's data from there; see ../../PROVENANCE.md.
+#include "../fnaRomTablesGate.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -9,5 +11,12 @@ namespace fna::romTables
 {
 	inline constexpr size_t trxBdWindowT1Count = 288;
 	inline constexpr int trxBdWindowT1FirstIndex = 0;
-	inline constexpr std::array<int32_t, trxBdWindowT1Count> trxBdWindowT1{};
+	inline constexpr std::array<int32_t, trxBdWindowT1Count> trxBdWindowT1
+#if FNA_ROM_TABLES
+	{{
+#include "../../originalTables/trxBdWindowT1.inc"
+	}};
+#else
+	{};
+#endif
 }

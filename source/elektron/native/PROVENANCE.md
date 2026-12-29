@@ -16,34 +16,40 @@ This folder is the machine the editors play when there is no ROM. With a ROM non
 The strings "all rights reserved" inside `engine/generated/faust/` are what the engine's own repository declared before
 that decision; they are generated and left as they were. The terms here are the ones of this table.
 
-Changed against the engine's repository: every file in `engine/romTables/` is an empty slot (below), `fnaRomTablesGate.h`
-fixes the build without them, and `engine/fnaPlaitsWaveStub.cpp` is a silent stand-in for a wavetable that is not used.
+Changed against the engine's repository: every file in `engine/romTables/` is a slot without its data (below), `fnaRomTablesGate.h`
+leaves them empty unless the build has the data, and `engine/fnaPlaitsWaveStub.cpp` is a silent stand-in for a wavetable that is not used.
 `fnaMmDproRom.h`, `fnaMmMachine.h`, `fnaEngine.h` and `fnaSession.{h,cpp}` also take waveforms the user loads
 (`setMmDproWave`); those come from the user's own files and live in the project, none are in this folder.
 
-## The original samples: a folder of their own
+## The original machines' data: three folders of their own
 
-`originalSamples/`, when it is there, holds recordings and sampled waves of the original machines: the E12 samples, the
-hits of P-I-BD, SD, MT, ML and RS, the DigiPRO waves and drums, and the Machinedrum's ROM slots. It is **not under
-GPL-3.0**; its own `LICENCE.md` says under what terms it is here. `scripts/mdmm-original-samples.py` makes it, the build
-compiles it in when it is there (`MDMM_ORIGINAL_SAMPLES`, on by default), and without it the engine plays its own sounds.
-`engine/fnaOriginalSamples.h` is the only door between the two. Tables, coefficients and firmware code do not go there.
+Each is made by a script, is **not under GPL-3.0**, has its own `LICENCE.md` that says under what terms it is here, goes
+into a commit of its own, and is compiled in when it is there. Without it the build is complete and plays its own.
 
-## No data of the original machines
+| Folder | What | Made by | Off with | Without it |
+|---|---|---|---|---|
+| `originalSamples/` | Recordings and sampled waves: the E12 samples, the hits of P-I-BD, SD, MT, ML and RS, the DigiPRO waves and drums, the Machinedrum's ROM slots | `scripts/mdmm-original-samples.py` | `MDMM_ORIGINAL_SAMPLES` | The engine's own sounds; the ROM slots are empty |
+| `originalTables/` | The tables and the short attack sounds the engine's own repository keeps in `engine/romTables/` | `scripts/mdmm-original-tables.py` | `MDMM_ORIGINAL_TABLES` | The engine's own laws |
+| `originalContent/` | The factory kits, patterns and songs, read from the user's own ROM | `scripts/mdmm-original-content.py` | `MDMM_ORIGINAL_CONTENT` | This project's own kits and patterns |
 
-This part is about everything but `originalSamples/`.
+The doors are `engine/fnaOriginalSamples.h`, the slots in `engine/romTables/` and `mdNative/nativeOriginalContent.h`. No
+firmware code goes into any of them. With `originalTables/` the engine is the one of its own repository, sound for sound.
+
+What the tables change, measured in the engine's repository (`docs/TESTING.md` there): most machines sound the same
+without them. Another sound without them have P-I-MT, ML and SD, VO-6 and the DigiPRO machines; clearly different are
+TRX-BD, SD and RS, P-I-BD and RS and SID. The E12 machines need the samples, from either folder.
+
+## No data of the original machines elsewhere
 
 `engine/romTables/` holds the names and sizes of the slots where the engine's own repository keeps tables read from the
-original machines. Here every slot is empty and `FNA_ROM_TABLES` is 0: the engine computes its own laws and plays its
-own sounds (`TableSource::Fna`). No firmware, no table, no coefficient set and no sample of the original machines is in
-this folder. The E12 machines play `engine/e12Own/`: sounds rendered by the engine from its own machines.
+original machines. Here every slot is empty and `FNA_ROM_TABLES` is 0 unless `originalTables/` is there: the engine
+computes its own laws and plays its own sounds (`TableSource::Fna`). Outside the three folders no firmware, no table, no
+coefficient set and no sample of the original machines is in this tree. The E12 machines play `engine/e12Own/`: sounds
+rendered by the engine from its own machines.
 
 The laws are closed forms and designs of the engine's own. Some of their constants were fitted by its authors to how the
 original's curves run (the engine's repository documents each, `docs/ROM-TABLES.md` there), and knob steps, ratios and
 ranges follow the original because the controls do.
 
-So the native machines have the parameters and the behaviour of the originals, and sound close to them, not the same.
-The original sound is the ROM's.
-
-A check: `nativeMachinedrumTest` runs with these empty slots, and a file in `engine/romTables/` with anything but `{}` as
-its data does not belong here.
+A check: a file in `engine/romTables/` with a number of its own as data does not belong here. `mdEngineCompareTool`
+compares the native machines with the firmware on the factory kits and patterns (needs a ROM).
