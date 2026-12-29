@@ -8,7 +8,7 @@
   "functions": 4080
  },
  "trained": {
-  "commit": "a18586e46f12703828fd34c82874b715aebc14ba",
+  "commit": "1c9a0b346149213a10bcc07941323cb24c18a860",
   "architecture": "arm64",
   "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
   "workload": [
