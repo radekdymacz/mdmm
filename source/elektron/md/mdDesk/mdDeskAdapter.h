@@ -46,7 +46,7 @@ namespace mdDesk
 	};
 
 	const Profile& emulatorProfile();	// "emu"
-	const Profile& nativeProfile();		// "emu" without a ROM: our own engine (mdNative)
+	const Profile& nativeProfile();		// "own": our own engine (mdNative), with a ROM there or not
 	const Profile& wireProfile();		// "hw"
 
 	// The device edge an adapter drives: where bytes, CCs and keys go. The engine implements it.

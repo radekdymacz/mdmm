@@ -224,7 +224,14 @@ namespace mdJucePlugin
 		// No ROM: the project stays as it was (DeskHost::holdState, UPSTREAM.md); the ROM's arrival restores it.
 		void getStateInformation(juce::MemoryBlock& _dest) override;
 		void setStateInformation(const void* _data, int _size) override;
-		void restoreHeldState();
+		// _romName: the image the person chose for it, instead of the one the project names (empty: the project's)
+		void restoreHeldState(const std::string& _romName = {});
+
+		// The person plays our own engine (NativeDevice) though a ROM is there: createDevice then makes it. Saved with the
+		// project (chunk "ENGN", DeskHost::saveChunks); a project without it plays the ROM's machine where there is one.
+		// The caller restarts the machine (DeskSession::chooseMachine), except for a project that comes (engineOf).
+		bool ownEngineChosen() const { return m_ownEngine.load(std::memory_order_acquire); }
+		void chooseOwnEngine(bool _own) { m_ownEngine.store(_own, std::memory_order_release); }
 
 		// Several ROM images may sit in the ROM folder; this instance runs the one it was told to (by its file name in
 		// the folder), saved with the project (chunk "ROMC"). Empty: the engine's own search finds one.
@@ -235,6 +242,8 @@ namespace mdJucePlugin
 		std::string activeRomName() const;
 		// The firmware of the image the next start runs: the chosen one's, else what the engine's search finds
 		md::Firmware chosenFirmware() const;
+		// The firmware of an image of the ROM folder; Unknown when it is not there
+		md::Firmware firmwareOf(const std::string& _romName) const;
 		// The project as the running machine leaves its firmware (without the image's name), until it runs again in this
 		// instance; taken once. Message thread.
 		void keepLeftProject(md::Firmware _firmware);
@@ -304,6 +313,10 @@ namespace mdJucePlugin
 		double m_lastBootRecordMs = 0;	// when recordBoot last ran
 		const double m_bootStartMs = juce::Time::getMillisecondCounterHiRes();
 		std::string m_bootRom;
+		// A project comes: the engine it was saved with runs before its parts are read
+		void engineOf(const void* _data, int _size);
+		std::atomic<bool> m_ownEngine{false};
+		bool m_keepRomChoice = false;	// restoreHeldState: the person chose the image, the project's name for it does not count
 		std::string m_romChoice;	// the ROM folder's file this instance was told to run ("" = none chosen)
 		std::map<md::Firmware, juce::MemoryBlock> m_leftProjects;
 		std::string m_runningRom;	// the file name the last createDevice used

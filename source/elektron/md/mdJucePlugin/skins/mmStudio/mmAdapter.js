@@ -425,13 +425,13 @@
 	   folder is the editor's, nothing outside it is touched */
 	function onRomInfo(m) {
 		if (!m.installed) { host.firstRun(); return; }
-		V().bootInstalled({ machine: "Monomachine", os: m.os, name: m.name, size: m.size, inFolder: m.inFolder, folder: m.folder, roms: m.roms });
+		V().bootInstalled({ machine: "Monomachine", os: m.os, name: m.name, size: m.size, inFolder: m.inFolder, folder: m.folder, roms: m.roms, running: m.running });
 	}
 	function askRemoveRom(m) {
 		if (!m.inFolder) { V().toast("This image is outside the editor's ROM folder (" + m.folder + "); remove it there yourself."); return; }
 		const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-		const more = (m.roms || []).length > 1;
-		V().ask(`Move <b>${esc(m.name)}</b> out of the ROM folder, into its <span class="mono">removed</span> folder? Nothing is deleted. ${more ? "The machine restarts on another image in the folder." : "The machine stops and the native engine plays."} Your project stays.`,
+		const more = (m.roms || []).length > 1, stays = m.running === false;
+		V().ask(`Move <b>${esc(m.name)}</b> out of the ROM folder, into its <span class="mono">removed</span> folder? Nothing is deleted. ${stays ? "The native engine plays on." : more ? "The machine restarts on another image in the folder." : "The machine stops and the native engine plays."} Your project stays.`,
 			[["Remove", "danger", () => send({ op: "removeRom", name: m.name }, { onResult: r => { if (!r.ok) V().toast(r.errors[0]); } })], ["Cancel", "", () => {}]]);
 	}
 	/* what the plug-in has to say to the user (a question, a warning): its modal, never a native alert. The plug-in
@@ -610,7 +610,10 @@
 		knobTurn(k, v) { send({ op: "knobTurn", k, v }); },
 		/* the Control workspace's LFO and Random sources and their links: the plug-in runs them */
 		modulators(setup) { sendMods(setup); },
-		engine(kind) { send({ op: "engine", kind }, { onResult: r => V().toast(r.ok ? r.note : r.errors[0]) }); },
+		engine(kind) {
+			/* refused (no ROM, the machine still starts): the menu shows the engine that plays again */
+			send({ op: "engine", kind }, { onResult: r => { V().toast(r.ok ? r.note : r.errors[0]); if (!r.ok) V().setEngines(machine?.engines || [], machine?.capabilities?.engine); } });
+		},
 		/* the start-up card's keys (P7): the window's native file chooser for the firmware (the page never reads
 		   it), the ROM folder, and a new look */
 		chooseRom() { send({ op: "chooseRom" }); },
@@ -654,7 +657,7 @@
 		recheck() { send({ op: "recheckFirmware" }, { onResult: r => V().toast(r.ok ? r.note : r.errors[0]) }); },
 		firstRun() {
 			/* our own engine plays without a ROM: LOAD ROM offers the real machine, and the dialog stays while it plays */
-			const own = machine?.lifecycle === "ready" && machine.capabilities?.label === "NATIVE ENGINE";
+			const own = machine?.lifecycle === "ready" && machine.capabilities?.engine === "own";
 			noRomShown = !own;
 			log("NO ROM dialog shown (lifecycle " + machine?.lifecycle + ")");
 			V().ask(`<div class="lcdbig">${own ? "RUN THE REAL MONOMACHINE" : "MONOMACHINE FIRMWARE NEEDED"}</div>

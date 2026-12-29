@@ -10,8 +10,8 @@ function firstRun(manual) {
 	const mode = manual && V.lifecycle !== "missing" ? "manual" : "1";
 	Dlg.show({ key: "first:" + mode, draw: () => drawFirstRun(mode) });
 }
-/* no ROM: this project's own engine plays */
-function ownEngine() { return V.lifecycle === "ready" && V.caps.label === "NATIVE ENGINE"; }
+/* this project's own engine plays: chosen in the engine menu, or there is no ROM */
+function ownEngine() { return V.lifecycle === "ready" && V.caps.engine === "own"; }
 function drawFirstRun(mode) {
 	const d = $("#dlg"), m = machineState().desk || {}, own = ownEngine();
 	d.innerHTML = `<div class="dlgbox first" role="dialog" aria-modal="true" aria-label="${own ? "Load a ROM" : "Firmware needed"}">
@@ -28,12 +28,12 @@ function drawFirstRun(mode) {
 function romMenu() { if (V.lifecycle === "missing") { firstRun(true); return; } cmd("romInfo"); }
 function showRomInfo(m) {
 	if (!m.installed) { firstRun(true); return; }
-	Boot.showInstalled({ machine: "Machinedrum", os: m.os, name: m.name, size: m.size, inFolder: m.inFolder, folder: m.folder, roms: m.roms });
+	Boot.showInstalled({ machine: "Machinedrum", os: m.os, name: m.name, size: m.size, inFolder: m.inFolder, folder: m.folder, roms: m.roms, running: m.running });
 }
 function askRemoveRom(m) {
 	if (!m.inFolder) { toast("This image is outside the editor's ROM folder (" + m.folder + "); remove it there yourself."); return; }
-	const more = (m.roms || []).length > 1;
-	ask(`Move <b>${escH(m.name)}</b> out of the ROM folder, into its <span class="mono">removed</span> folder? Nothing is deleted. ${more ? "The machine restarts on another image in the folder." : "The machine stops and the native engine plays."} Your project stays.`,
+	const more = (m.roms || []).length > 1, stays = m.running === false;
+	ask(`Move <b>${escH(m.name)}</b> out of the ROM folder, into its <span class="mono">removed</span> folder? Nothing is deleted. ${stays ? "The native engine plays on." : more ? "The machine restarts on another image in the folder." : "The machine stops and the native engine plays."} Your project stays.`,
 		[["Remove", "danger", () => cmd("removeRom", { name: m.name })], ["Cancel", "", () => {}]]);
 }
 /* what the plug-in has to say to the user (a question, a warning): its modal, never a native alert. The plug-in

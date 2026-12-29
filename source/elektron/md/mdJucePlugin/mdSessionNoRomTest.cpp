@@ -3,6 +3,8 @@
 // the user's ROM starts the machine without reopening the plug-in. The data root is an empty temp folder; the ROM (the user's own, from the environment) is
 // only read, and its copy lives in that folder until the test ends.
 //   mdSessionNoRomTest <md|mm>            no ROM: the state the page sees
+//   mdSessionNoRomTest <md|mm> choice     the same, then the engine menu: our own engine and the ROM's machine in turn, each
+//                                         with its own content, and projects that open on the engine they were saved with
 //   mdSessionNoRomTest <md|mm> manage     the same, then LOAD ROM: romInfo, ADD another copy, USE one, REMOVE (nothing
 //                                         is deleted; with no image left our own engine plays again and the folder is empty), the
 //                                         ROM again (starts without a second preparation)
@@ -144,6 +146,186 @@ namespace
 		return nullptr;
 	}
 
+	// The engine menu's entry _id in the last machine document
+	const Value* engineEntry(const std::vector<Value>& _published, const std::string& _id)
+	{
+		const auto* const d = docOf(_published);
+		const auto* const list = d ? d->find("engines") : nullptr;
+		if(list && list->isArray())
+			for(const auto& e : list->asArray())
+				if(str(e, "id") == _id)
+					return &e;
+		return nullptr;
+	}
+
+	std::string engineOf(const std::vector<Value>& _published)
+	{
+		const auto* const d = docOf(_published);
+		const auto* const c = d ? d->find("capabilities") : nullptr;
+		return c ? str(*c, "engine") : std::string();
+	}
+
+	// The answer to command _id: "ok", "refused", or "" when none came
+	std::string answerOf(const std::vector<Value>& _published, const int _id)
+	{
+		for(const auto& m : _published)
+			if(const auto* id = str(m, "type") == "result" ? m.find("id") : nullptr; id && id->isNumber() && id->asNumber() == _id)
+				return m.find("ok")->asBool() ? "ok" : "refused";
+		return {};
+	}
+
+	// The engine menu without a ROM: our own engine plays, the ROM's entry says what it needs, and HW MIDI and back.
+	void enginesWithoutRom(mdJucePlugin::AudioPluginAudioProcessor& _processor, mdJucePlugin::DeskSession& _session, std::vector<Value>& _published)
+	{
+		const auto pick = [&](const char* _kind, const int _id)
+		{
+			_session.onPageMessage(*elektronData::json::parse(std::string(R"({"op":"engine","kind":")") + _kind + R"(","id":)" + std::to_string(_id) + "}"));
+			for(int i = 0; i < 400 && answerOf(_published, _id).empty(); ++i)
+				pump(50);
+			pump(300);
+			return answerOf(_published, _id);
+		};
+		const auto* const own = engineEntry(_published, "own");
+		const auto* const rom = engineEntry(_published, "emu");
+		check(own && own->find("available")->asBool(), "the engine menu offers our own engine");
+		check(rom && !rom->find("available")->asBool() && !str(*rom, "reason").empty(), "and the ROM's machine, not available, with the reason");
+		check(pick("emu", 741) == "refused" && engineOf(_published) == "own", "choosing the ROM's machine without a ROM is refused and our own engine plays on");
+		check(pick("own", 742) == "ok" && !_processor.ownEngineChosen(), "choosing the engine that plays anyway changes nothing");
+		if(const auto* const hw = engineEntry(_published, "hw"); hw && hw->find("available")->asBool())
+		{
+			check(pick("hw", 743) == "ok" && engineOf(_published) == "hw", "HW MIDI");
+			_published.clear();
+			check(pick("own", 744) == "ok" && engineOf(_published) == "own", "and back to our own engine");
+			// the page has read the machine again: its pattern and kit are known
+			for(int i = 0; i < 200 && !(hasDoc(_published, "kit") && hasDoc(_published, "pattern")); ++i)
+				pump(50);
+			check(hasDoc(_published, "kit") && hasDoc(_published, "pattern"), "whose kit and pattern the page reads again");
+			pump(1500);
+		}
+	}
+
+	// A project saved with our own engine chosen says so, and one without it does not.
+	void choiceInProject(mdJucePlugin::AudioPluginAudioProcessor& _processor)
+	{
+		juce::AudioProcessor& ap = _processor;
+		auto& desk = *_processor.getDeskHost();
+		std::vector<uint8_t> held;
+		_processor.chooseOwnEngine(true);
+		juce::MemoryBlock chosen, again;
+		ap.getStateInformation(chosen);
+		const auto parsed = [](const juce::MemoryBlock& _b)
+		{
+			const auto* const d = static_cast<const uint8_t*>(_b.getData());
+			return pluginLib::parseProject({d, d + _b.getSize()});
+		};
+		check(parsed(chosen) && mdJucePlugin::DeskHost::playsOwnEngine(*parsed(chosen)), "a project saved with our own engine chosen says so");
+		_processor.chooseOwnEngine(false);
+		ap.setStateInformation(chosen.getData(), static_cast<int>(chosen.getSize()));
+		check(_processor.ownEngineChosen(), "and it is chosen again when the project is opened");
+		ap.getStateInformation(again);
+		check(again == chosen, "that project is handed back byte for byte");
+		_processor.chooseOwnEngine(false);
+		juce::MemoryBlock without;
+		ap.getStateInformation(without);
+		check(parsed(without) && !mdJucePlugin::DeskHost::playsOwnEngine(*parsed(without)), "chosen no more: the project does not say so");
+		_processor.chooseOwnEngine(true);
+		ap.setStateInformation(without.getData(), static_cast<int>(without.getSize()));
+		check(!_processor.ownEngineChosen(), "opening a project without the choice takes it back");
+		(void)desk.takeHeldState(held);
+		desk.setNativeContent({});
+	}
+
+	// With a ROM: the engine menu changes between the ROM's machine and our own engine. Each keeps its kits and patterns,
+	// the choice is saved with the project, and a project opens on the engine it was saved with.
+	void engineChoice(mdJucePlugin::AudioPluginAudioProcessor& _processor, mdJucePlugin::DeskSession& _session, std::vector<Value>& _published, const bool _mm)
+	{
+		juce::AudioProcessor& ap = _processor;
+		auto& desk = *_processor.getDeskHost();
+		const auto until = [](const std::function<bool()>& _done)
+		{
+			for(int i = 0; i < 1800 && !_done(); ++i)
+				pump(50);
+			return _done();
+		};
+		const auto kind = [&] { return _processor.machineFacts().kind; };
+		using Kind = mdJucePlugin::MachineFacts::Kind;
+		const auto ready = [&](const char* _engine) { return until([&] { return engineOf(_published) == _engine && lifecycleOf(_published) == "ready"
+			&& hasDoc(_published, "kit") && hasDoc(_published, "pattern"); }); };
+		int id = 760;
+		const auto pick = [&](const char* _kind)
+		{
+			_published.clear();
+			_session.onPageMessage(*elektronData::json::parse(std::string(R"({"op":"engine","kind":")") + _kind + R"(","id":)" + std::to_string(++id) + "}"));
+			(void)until([&] { return !answerOf(_published, id).empty(); });
+			for(const auto& m : _published)
+				if(str(m, "type") == "result" && answerOf(_published, id) == "refused")
+					std::printf("  %s\n", elektronData::json::write(m).c_str());
+			return answerOf(_published, id) == "ok" && ready(_kind);
+		};
+		// a step of the pattern that plays, as each page writes it; and that pattern as the page last got it
+		const auto edit = [&](const int _step)
+		{
+			const auto at = std::to_string(_step);
+			_session.onPageMessage(*elektronData::json::parse(_mm
+				? R"({"op":"step","id":750,"g":)" + at + R"(,"p":0,"t":0,"s":)" + at + R"(,"v":{"n":[61],"a":1,"f":1,"l":1}})"
+				: R"({"op":"trig","id":750,"g":)" + at + R"(,"p":0,"t":0,"s":)" + at + R"(,"on":true})"));
+			pump(6000);		// the edit's dump and its read-back
+		};
+		const auto pattern = [&]
+		{
+			std::string found;
+			for(const auto& m : _published)
+				if(str(m, "type") == "doc" && str(m, "kind") == "pattern")
+					if(const auto* const slot = m.find("slot"); !slot || !slot->isNumber() || slot->asNumber() == 0)
+						if(const auto* const doc = m.find("doc"))
+							found = elektronData::json::write(*doc);
+			return found;
+		};
+		check(ready("emu"), "the ROM's machine plays");
+		check(engineEntry(_published, "own") && engineEntry(_published, "own")->find("available")->asBool(), "with a ROM loaded the menu offers our own engine");
+		_published.clear();
+		edit(3);
+		const auto romPattern = pattern();
+		check(!romPattern.empty(), "a step is edited on the ROM's machine");
+		const auto rom = _processor.runningRomName();
+
+		check(pick("own"), "our own engine is chosen and plays");
+		check(kind() == Kind::Native && _processor.ownEngineChosen(), "the processor runs it, the ROM stays in its folder");
+		check(engineEntry(_published, "emu") && engineEntry(_published, "emu")->find("available")->asBool(), "the menu offers the ROM's machine");
+		edit(5);
+		const auto ownContent = desk.nativeContent();
+		check(!ownContent.empty(), "a step is edited on our own engine");
+		juce::MemoryBlock ownProject;
+		ap.getStateInformation(ownProject);
+
+		check(pick("emu"), "the ROM's machine is chosen again and plays");
+		check(kind() == Kind::Machine && !_processor.ownEngineChosen() && _processor.runningRomName() == rom, "with the image it had");
+		check(until([&] { return pattern() == romPattern; }), "its pattern is as it was left");
+		check(desk.nativeContent() == ownContent, "our own engine's content is kept beside it");
+		pump(3000);
+		juce::MemoryBlock romProject;
+		ap.getStateInformation(romProject);
+
+		check(pick("own") && desk.nativeContent() == ownContent, "our own engine again, as it was left");
+
+		// projects: each opens on the engine it was saved with, whichever plays
+		_published.clear();
+		ap.setStateInformation(romProject.getData(), static_cast<int>(romProject.getSize()));
+		check(ready("emu") && kind() == Kind::Machine, "a project saved on the ROM's machine opens on it");
+		check(until([&] { return pattern() == romPattern; }), "with its pattern");
+		check(desk.nativeContent() == ownContent, "and our own engine's content");
+		pump(3000);
+		_published.clear();
+		ap.setStateInformation(ownProject.getData(), static_cast<int>(ownProject.getSize()));
+		check(ready("own") && kind() == Kind::Native && desk.nativeContent() == ownContent, "a project saved on our own engine opens on it");
+		juce::MemoryBlock back;
+		ap.getStateInformation(back);
+		check(back == ownProject, "and is handed back byte for byte");
+		check(pick("emu"), "the ROM project it holds plays when the ROM's machine is chosen");
+		check(until([&] { return pattern() == romPattern; }), "with its pattern as it was left");
+		check(!mdJucePlugin::romsInFolder(_processor.getModel(), juce::File(juce::String::fromUTF8(_processor.getPublicRomFolder().c_str()))).empty(), "the ROM is still in its folder");
+	}
+
 	// Without a ROM the page works on our own engine: it reads the documents, plays, edits and keeps the
 	// content with the project.
 	void nativePlays(mdJucePlugin::AudioPluginAudioProcessor& _processor, mdJucePlugin::DeskSession& _session, std::vector<Value>& _published,
@@ -162,7 +344,7 @@ namespace
 			const auto* c = d ? d->find("capabilities") : nullptr;
 			return c ? str(*c, _key) : std::string();
 		};
-		check(caps("label") == "NATIVE ENGINE" && caps("engine") == "emu", "the engine says what it is ('" + caps("label") + "')");
+		check(caps("label") == "NATIVE ENGINE" && caps("engine") == "own", "the engine says what it is ('" + caps("label") + "')");
 		check(until([&] { return hasDoc(_published, "kit") && hasDoc(_published, "pattern"); }), "the page gets its kit and pattern");
 		_peak = 0;
 		pump(300);
@@ -364,7 +546,8 @@ int main(const int _argc, char** const _argv)
 {
 	const bool mm = _argc > 1 && std::strcmp(_argv[1], "mm") == 0;
 	const bool manage = _argc > 2 && std::strcmp(_argv[2], "manage") == 0;
-	const bool install = manage || (_argc > 2 && std::strcmp(_argv[2], "install") == 0);
+	const bool choice = _argc > 2 && std::strcmp(_argv[2], "choice") == 0;
+	const bool install = manage || choice || (_argc > 2 && std::strcmp(_argv[2], "install") == 0);
 	const auto model = mm ? md::MachineModel::Monomachine : md::MachineModel::Machinedrum;
 	const char* rom = std::getenv(mm ? "GEARMULATOR_MM_FIRMWARE_BIN" : "GEARMULATOR_MD_FIRMWARE_BIN");
 	if(install && (!rom || !juce::File(rom).existsAsFile()))
@@ -453,6 +636,7 @@ int main(const int _argc, char** const _argv)
 	check(stand(), "no ROM: the processor runs our own engine (no exception, so no alert)");
 	check(lifecycleOf(published) == without, "without a ROM the page's lifecycle is '" + lifecycleOf(published) + "', not left loading");
 	nativePlays(*processor, *session, published, peak);
+	enginesWithoutRom(*processor, *session, published);
 	if(mm)
 		nativePanel(*processor, *session, published);
 	else
@@ -669,6 +853,7 @@ int main(const int _argc, char** const _argv)
 		// install run checks that a first boot leaves the kit clean.
 		if(!install)
 		{
+			choiceInProject(*processor);
 			std::vector<juce::AudioProcessorParameter*> params;
 			for(auto* p : ap.getParameters())
 				if(p->isAutomatable() && p->getNumSteps() >= 3 && params.size() < 8)
@@ -835,6 +1020,8 @@ int main(const int _argc, char** const _argv)
 		const auto life = lifecycleOf(published);
 		check(life != "missing" && life != "loading" && !life.empty(), "the page's lifecycle moved on ('" + life + "')");
 	}
+	if(choice && session)
+		engineChoice(*processor, *session, published, mm);
 	if(manage && session)
 	{
 		const juce::File romFolder(juce::String::fromUTF8(processor->getPublicRomFolder().c_str()));
@@ -977,6 +1164,6 @@ int main(const int _argc, char** const _argv)
 	ap.releaseResources();
 	processor.reset();
 	root.deleteRecursively();
-	std::printf("mdSessionNoRomTest %s%s: %s\n", mm ? "mm" : "md", manage ? " manage" : install ? " install" : "", g_failures ? "FAIL" : "PASS");
+	std::printf("mdSessionNoRomTest %s%s: %s\n", mm ? "mm" : "md", manage ? " manage" : choice ? " choice" : install ? " install" : "", g_failures ? "FAIL" : "PASS");
 	return g_failures ? 1 : 0;
 }

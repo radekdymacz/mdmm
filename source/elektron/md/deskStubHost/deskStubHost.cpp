@@ -1604,7 +1604,7 @@ namespace
 
 	std::vector<deskCore::EngineChoice> engines(const std::string& _emu, const std::string& _hw)
 	{
-		return {{"emu", _emu, true, {}}, {"hw", _hw, false, "the page tier has no MIDI ports"}};
+		return {{"emu", _emu, true, {}}, {"own", "NATIVE ENGINE (BUILT-IN)", true, {}}, {"hw", _hw, false, "the page tier has no MIDI ports"}};
 	}
 }
 

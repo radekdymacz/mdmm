@@ -200,16 +200,45 @@ namespace mdJucePlugin
 		// does not (the file's slots are laid over it)
 		if(_size > 0)
 			m_memory.stateComes();
+		engineOf(_data, _size);
 		if(!m_desk->holdState(_data, _size)) Processor::setStateInformation(_data, _size);
 	}
 
-	void AudioPluginAudioProcessor::restoreHeldState()
+	void AudioPluginAudioProcessor::engineOf(const void* const _data, const int _size)
+	{
+		const auto* const bytes = static_cast<const uint8_t*>(_data);
+		const auto project = _size > 0 ? pluginLib::parseProject({bytes, bytes + _size}) : std::nullopt;
+		if(!project)
+			return;		// not a project of ours to read: the engine stays
+		const bool own = DeskHost::playsOwnEngine(*project);
+		if(own == ownEngineChosen())
+			return;
+		const auto kind = machineFacts().kind;
+		// back to the ROM's machine only where there is a ROM: without one our own engine plays anyway
+		const bool swap = own ? kind == MachineFacts::Kind::Machine
+			: kind == MachineFacts::Kind::Native && (!activeRomName().empty() || md::RomLoader::findROM(m_model).isValid());
+		chooseOwnEngine(own);
+		if(!swap)
+			return;
+		if(!own)
+		{
+			std::vector<uint8_t> left;	// the project that comes takes the held one's place
+			(void)m_desk->takeHeldState(left);
+		}
+		if(hasController())
+			dynamic_cast<Controller&>(getController()).machineWillBeReplaced();
+		(void)rebootDevice();
+	}
+
+	void AudioPluginAudioProcessor::restoreHeldState(const std::string& _romName)
 	{
 		std::vector<uint8_t> held;
 		if(!m_desk->takeHeldState(held))
 			return;
 		m_memory.willBeReplaced();
+		m_keepRomChoice = !_romName.empty();
 		Processor::setStateInformation(held.data(), static_cast<int>(held.size()));
+		m_keepRomChoice = false;
 	}
 
 	void AudioPluginAudioProcessor::restoreState(const void* _data, const int _size)
@@ -235,17 +264,20 @@ namespace mdJucePlugin
 		return {};
 	}
 
-	md::Firmware AudioPluginAudioProcessor::chosenFirmware() const
+	md::Firmware AudioPluginAudioProcessor::firmwareOf(const std::string& _romName) const
 	{
 		const juce::File folder(juce::String::fromUTF8(getPublicRomFolder().c_str()));
-		if(const auto f = findRomByName(m_model, folder, m_romChoice))
-		{
-			juce::MemoryBlock mb;
-			if(!f->loadFileAsData(mb))
-				return md::Firmware::Unknown;
-			const auto* bytes = static_cast<const uint8_t*>(mb.getData());
-			return md::identifyFirmware(std::vector<uint8_t>(bytes, bytes + mb.getSize()));
-		}
+		juce::MemoryBlock mb;
+		if(const auto f = findRomByName(m_model, folder, _romName); !f || !f->loadFileAsData(mb))
+			return md::Firmware::Unknown;
+		const auto* bytes = static_cast<const uint8_t*>(mb.getData());
+		return md::identifyFirmware(std::vector<uint8_t>(bytes, bytes + mb.getSize()));
+	}
+
+	md::Firmware AudioPluginAudioProcessor::chosenFirmware() const
+	{
+		if(!activeRomName().empty())
+			return firmwareOf(m_romChoice);
 		return md::identifyFirmware(md::RomLoader::findROM(m_model).data());
 	}
 
@@ -305,7 +337,7 @@ namespace mdJucePlugin
 		{
 			const auto name = _stream.readString();
 			// a name that is no longer in the folder is ignored: the engine's search runs as before
-			if(name.empty() || !useRom(name))
+			if(m_keepRomChoice || name.empty() || !useRom(name))
 				return;
 			// no device yet: its first start uses the choice; none running (the stand-in): the ROM's arrival restarts it
 			if(!m_runningRom.empty() && m_runningRom != name)
@@ -1323,6 +1355,13 @@ namespace mdJucePlugin
 		params.customData = md::deviceCustomData(m_model);
 		// the image this instance was told to run (several may sit in the ROM folder); else the engine's search
 		m_runningRom.clear();
+		if(ownEngineChosen())
+		{
+			auto own = NativeDevice::create(m_model);
+			if(!native.empty())
+				own->setContent(native);
+			return own.release();
+		}
 		if(!m_romChoice.empty())
 		{
 			const juce::File folder(juce::String::fromUTF8(getPublicRomFolder().c_str()));

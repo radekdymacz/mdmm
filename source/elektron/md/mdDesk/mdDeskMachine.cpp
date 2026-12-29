@@ -186,8 +186,8 @@ namespace mdDesk
 
 	const Profile& nativeProfile()
 	{
-		static const Profile p{"emu", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
-			"Machinedrum's machines without a ROM. LOAD ROM runs the real Machinedrum OS 1.63 instead.", false, false, true, true,
+		static const Profile p{"own", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
+			"Machinedrum's machines and needs no ROM. With a ROM loaded, this menu also runs the real Machinedrum OS 1.63 instead.", false, false, true, true,
 			{200, 750}, {}, false};
 		return p;
 	}

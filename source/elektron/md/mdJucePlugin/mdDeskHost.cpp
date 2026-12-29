@@ -45,9 +45,10 @@ namespace mdJucePlugin
 	namespace
 	{
 		// The project's chunks that live without a machine: the editor's setup, the DAW's automation parameters, an
-		// alpha project's MIDI mapping (read only), what our own engine keeps. The rest (the device state "MIDI", the machine
+		// alpha project's MIDI mapping (read only), what our own engine keeps, and that it was chosen. The rest (the device state "MIDI", the machine
 		// memory's mark "MMEM", ...) is the machine's or is taken from the project when the machine comes.
-		constexpr std::array<std::array<char, 4>, 4> g_machineFree{pluginLib::fourCC("MDSK"), pluginLib::fourCC("NATV"), pluginLib::fourCC("AUTO"), pluginLib::fourCC("MDLN")};
+		constexpr std::array<std::array<char, 4>, 5> g_machineFree{pluginLib::fourCC("MDSK"), pluginLib::fourCC("NATV"), pluginLib::fourCC("ENGN"),
+			pluginLib::fourCC("AUTO"), pluginLib::fourCC("MDLN")};
 	}
 
 	// Those chunks as the plug-in writes them now (the processor's own writers: saveChunks, pluginLib's MIDI learn).
@@ -136,6 +137,33 @@ namespace mdJucePlugin
 		return !_out.empty();
 	}
 
+	std::string DeskHost::heldRomName() const
+	{
+		std::vector<uint8_t> held;
+		{
+			const std::lock_guard lock(m_heldMutex);
+			held = m_held;
+		}
+		const auto project = pluginLib::parseProject(held);
+		const auto* const c = project ? pluginLib::findChunk(project->chunks, pluginLib::fourCC("ROMC")) : nullptr;
+		if(!c)
+			return {};
+		baseLib::BinaryStream s(c->data);
+		return s.readString();
+	}
+
+	bool DeskHost::hasMachineState(const pluginLib::ProjectState& _project)
+	{
+		const auto* const c = pluginLib::findChunk(_project.chunks, pluginLib::fourCC("MIDI"));
+		return c && !c->data.empty();
+	}
+
+	bool DeskHost::playsOwnEngine(const pluginLib::ProjectState& _project)
+	{
+		const auto* const c = pluginLib::findChunk(_project.chunks, pluginLib::fourCC("ENGN"));
+		return c && !c->data.empty() && c->data.front() == 1;
+	}
+
 	void DeskHost::startSession()
 	{
 		m_session = DeskSession::create(m_processor);
@@ -155,6 +183,11 @@ namespace mdJucePlugin
 		{
 			baseLib::ChunkWriter chunk(_stream, "NATV", 1);
 			_stream.write(content);
+		}
+		if(m_processor.ownEngineChosen())
+		{
+			baseLib::ChunkWriter chunk(_stream, "ENGN", 1);		// read before the rest (AudioPluginAudioProcessor::engineOf)
+			_stream.write(static_cast<uint8_t>(1));
 		}
 		if(const auto snapshot = automationSnapshot(); !snapshot.empty())
 		{

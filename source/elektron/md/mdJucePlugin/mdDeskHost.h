@@ -77,6 +77,12 @@ namespace mdJucePlugin
 		bool holdState(const void* _data, int _size);
 		bool heldState(juce::MemoryBlock& _out) const;
 		bool takeHeldState(std::vector<uint8_t>& _out);
+		// The ROM image the held project names (its "ROMC" chunk); empty: none, or no project is held.
+		std::string heldRomName() const;
+		// A project whose machine is kept in it (its "MIDI" chunk): what a ROM machine can be stopped on without a loss.
+		static bool hasMachineState(const pluginLib::ProjectState& _project);
+		// A project saved while the person had chosen our own engine, with a ROM there or not (its "ENGN" chunk).
+		static bool playsOwnEngine(const pluginLib::ProjectState& _project);
 
 		// What this project's own engine keeps (NativeDevice::content; the "NATV" chunk, one of the machine-free ones: it is
 		// saved beside a ROM machine's state and never in its place). Taken from the engine while it runs, kept as read

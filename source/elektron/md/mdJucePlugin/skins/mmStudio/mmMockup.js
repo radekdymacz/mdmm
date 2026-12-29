@@ -2486,7 +2486,8 @@ const DeskCaps = (() => {
      Boot.midi({state, machine, text})   HW MIDI with no machine answering: state "connecting" | "lost" | null. Not
                                          modal: a card over the dimmed workspace (body.deskmidi) says what is wrong and
                                          what to do, with AUDIO / MIDI… (openAudio, deskAudio.js) and Use the emulator
-                                         (the engine menu's "emu" entry, as if chosen there); the header stays live.
+                                         (the engine menu's "emu" entry, as if chosen there; without a ROM the native engine's, "own");
+                                         the header stays live.
                                          AUDIO / MIDI… shows exactly when the engine menu offers its AUDIO entry (not in
                                          a DAW); a page that changes that entry calls Boot.midiRefresh()
      Boot.audio({plugin, seconds, blocks, realtime})   B-035: how the host runs the audio (the plug-in's "audioRun"
@@ -2569,8 +2570,8 @@ const Boot = (() => {
 		cur.innerHTML = `<b>${esc(o.os)}</b><span class="bootfile" title="${esc(o.name)}${o.inFolder ? "" : " (outside the editor's ROM folder)"}">${esc(o.name)}</span><i>${(o.size / 1048576).toFixed(1)} MiB</i>`;
 		cur.hidden = false;
 		/* several images in the ROM folder: this instance runs the one chosen here (kept with the project) */
-		const pick = $b("bootpick"), others = (o.roms || []).filter(n => n !== o.name);
-		pick.innerHTML = others.length ? `<span>Also in the ROM folder:</span> ` + others.map(n => `<button class="linkkey" data-bootuse="${esc(n)}" title="Run ${esc(n)} in this instance">Use ${esc(n)}</button>`).join(" ") : "";
+		const pick = $b("bootpick"), idle = o.running === false, others = (o.roms || []).filter(n => idle || n !== o.name);
+		pick.innerHTML = others.length ? `<span>${idle ? "Not running: the native engine plays. In the ROM folder:" : "Also in the ROM folder:"}</span> ` + others.map(n => `<button class="linkkey" data-bootuse="${esc(n)}" title="Run ${esc(n)} in this instance">Use ${esc(n)}</button>`).join(" ") : "";
 		pick.hidden = !others.length;
 		$b("bootres").textContent = ""; $b("bootres").className = "bootres";
 		links(true);
@@ -2654,15 +2655,16 @@ const Boot = (() => {
 			? `Choose its MIDI in and out in AUDIO / MIDI (in a DAW: route the track's MIDI to and from it). Editing waits until it answers.`
 			: `Editing starts when it answers. Not connected yet? Choose its MIDI in and out in AUDIO / MIDI (in a DAW: route the track's MIDI to and from it).`;
 		wait.querySelector('[data-bootmidi="audio"]').hidden = typeof openAudio !== "function" || !menuOption("audio");
-		wait.querySelector('[data-bootmidi="emu"]').hidden = !menuOption("emu");
+		wait.querySelector('[data-bootmidi="emu"]').hidden = !menuOption("emu") && !menuOption("own");
+		wait.querySelector('[data-bootmidi="emu"]').textContent = menuOption("emu") ? "Use the emulator" : "Use the native engine";
 	}
 	wait.addEventListener("click", e => {
 		const k = e.target.closest("[data-bootmidi]"); if (!k) return;
 		e.stopPropagation();
 		if (k.dataset.bootmidi === "audio" && typeof openAudio === "function" && menuOption("audio")) openAudio();
 		else if (k.dataset.bootmidi === "emu") {
-			const sel = document.getElementById("engsel"); if (!sel || !menuOption("emu")) return;
-			sel.value = "emu"; sel.dispatchEvent(new Event("change", { bubbles: true }));
+			const sel = document.getElementById("engsel"); const v = menuOption("emu") ? "emu" : "own"; if (!sel || !menuOption(v)) return;
+			sel.value = v; sel.dispatchEvent(new Event("change", { bubbles: true }));
 		}
 	});
 	return { update, lcd, rom, showInstalled, midi, midiRefresh: () => midi(midiLast), audio, audioWord, host: null, state: () => shown };
@@ -7259,7 +7261,7 @@ const dialogOpen=()=>!$("#dlg").hidden;
    steps share its look, so the dialog is named by its key, Dlg in deskModal.js) */
 function closeFirmwareDialog(){Dlg.drop("firstRun")}
 /* SysEx import and export: the host's file dialogs and document writes; the example shows a pretend file */
-Syx.host={machine:"Monomachine",factory:true,samples:false,ownEngine:()=>S.eng==="ready"&&ENG.ready[0]==="NATIVE ENGINE",
+Syx.host={machine:"Monomachine",factory:true,samples:false,ownEngine:()=>S.eng==="ready"&&S.engine==="own",
  choose:()=>{if(HOST.syxChoose)return HOST.syxChoose();Syx.preview({ok:true,file:"example.syx",model:"Monomachine",fullBackup:false,problemCount:0,problems:[],items:{kit:[{slot:0,name:"SUPERWAVES",overwrites:true}],pattern:[{slot:0,name:"A01",kit:0,overwrites:true}],song:[],global:[]}})},
  start:(k,s,o)=>{if(HOST.syxStart)return HOST.syxStart(k,s,o);Syx.progress({phase:"done",done:2,total:2,running:false,text:"2 imported (example).",report:{taken:2,items:[]}})},
  stop:()=>{if(HOST.syxStop)return HOST.syxStop()},

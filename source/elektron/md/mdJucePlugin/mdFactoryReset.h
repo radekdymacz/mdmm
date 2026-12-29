@@ -120,6 +120,9 @@ namespace mdJucePlugin
 			}
 		}
 
+		// The factory data is being read: it is meant for the machine that plays now
+		bool preparing() const { return m_wanted; }
+
 	private:
 		md::MachineModel m_model;
 		std::string m_name;

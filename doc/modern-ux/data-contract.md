@@ -456,7 +456,7 @@ firmware (`mdP4ProbeFirmwareTest library`, smoke test p4):
 Slot writes are undoable in the editor; LOAD and SAVE are the machine's (it keeps
 one UNDO KIT).
 
-**HW MIDI (P4).** `{"op":"engine","kind":"hw"|"emu"}` swaps the desk's port. HW:
+**HW MIDI (P4).** `{"op":"engine","kind":"hw"|"emu"|"own"}` swaps the desk's port (`emu` the ROM's machine, `own` the native engine: the plug-in's device changes too, each keeps its content). HW:
 SysEx and CCs go out through the plug-in's MIDI out (host and physical ports,
 `pluginLib::Processor::setExternalMidi`), paced at DIN speed (`mdDesk::DinPacer`,
 3125 bytes a second); SysEx that comes in goes to the desk, not the emulated

@@ -219,7 +219,18 @@ namespace mdJucePlugin
 		void plusDrive(const Value& _message) const;	// create or remove it
 		void useRom(const Value& _message);
 		bool restartOnChosenRom(bool _keepProject, std::string& _note);
+		// The built-in engines: our own (NativeDevice) or the ROM's machine, each with its own content. The one that stops
+		// leaves it with the project: our own's is the chunk NATV, the ROM project is held (DeskHost::holdState) and comes
+		// back with its machine. False: nothing changed, _note says why.
+		bool chooseMachine(bool _own, std::string& _note);
+		// USE and LOAD ROM while the person has chosen our own engine: the held project may need another firmware
+		bool heldProjectNeedsOther(const std::string& _romName, std::string& _why) const;
+		// Which built-in engine the processor runs: our own or the ROM's machine; none: neither (a stand-in)
+		std::optional<bool> ownEngineRuns() const;
+		void romsChanged() const { m_romThere.reset(); }
 	public:
+		// A ROM of this model to start (looked for once, then again after something changed the folder: romsChanged)
+		bool romThere() const;
 		// A line for the editor's log (diagnostics builds); set by the window while it is open.
 		void setLog(std::function<void(const std::string&)> _log) { m_log = std::move(_log); }
 	protected:
@@ -257,6 +268,7 @@ namespace mdJucePlugin
 				startTimer(want);
 		}
 
+		mutable std::optional<bool> m_romThere;
 		ToPage m_toPage;
 		std::function<void(const std::string&)> m_log;
 	};
@@ -312,6 +324,8 @@ namespace mdJucePlugin
 
 	// An engine on the plug-in's MIDI: the host or the plug-in's own ports must give a MIDI out.
 	Availability midiOutAvailability(const DeskSession& _session);
+	// The ROM's machine: where a ROM is
+	Availability romAvailability(const DeskSession& _session);
 
 	// An engine of the engine map, for a model (P6): the device edge its desk's adapter talks to and
 	// the facts it feeds the desk. Engines queue what the device says and hand it over in step():
@@ -358,7 +372,12 @@ namespace mdJucePlugin
 		Profile profile;
 		std::function<std::unique_ptr<EngineT>(DeskSession&)> make;
 		std::function<Availability(const DeskSession&)> available;
+		std::string menu;	// its entry in the engine menu (empty: the profile's label)
 	};
+
+	// The engine map's built-in entries: the ROM's machine and our own engine
+	constexpr const char* g_romEngine = "emu";
+	constexpr const char* g_ownEngine = "own";
 
 	// The session for one model (P6: one class for both editors). The engine map, the plug-in's
 	// commands, the setup store and the step are here; a model gives its engines, its learnable
@@ -402,6 +421,8 @@ namespace mdJucePlugin
 
 		void onPageMessage(const Value& _message) override
 		{
+			if(deskCore::opOf(_message) == "ready")
+				romsChanged();
 			// a page that starts says again whether it shows Mix (mixMeters), so the meters stop until it does
 			if(deskCore::opOf(_message) == "ready")
 			{
@@ -514,6 +535,7 @@ namespace mdJucePlugin
 				m_syx.step(*m_desk, sessionNowMs(), m_record->profile.wire, [this](const Value& _m) { toPage(_m); });
 				m_desk->flush();
 			}
+			stepEngineChoice();
 			stepModel();
 			// B-030: at once when the machine becomes ready (not up to 2 s later), then on the cadence. A refusal is a
 			// result (op followHost) the page shows and logs.
@@ -621,26 +643,22 @@ namespace mdJucePlugin
 		SyxWork<DeskT>& syx() { return m_syx; }
 		virtual const char* missingText() const = 0;
 		EngineT& currentEngine() { return *m_engine; }
-		// Another profile for the engine _profile.id (what it offers changed: a ROM came or went): the engine that runs
-		// starts again with it.
-		void setProfile(const typename Record::Profile& _profile)
+		// The model's own work that must end before another engine plays (a factory reset being prepared)
+		virtual bool modelBusy() const { return false; }
+		// The built-in engine that plays is another one (chosen, a ROM came or went, a project was opened): its entry of
+		// the engine map runs. Over a cable (HW MIDI) the map stays where it is. True: it changed since the last call.
+		bool followMachine()
 		{
-			for(auto& r : m_engines)
-			{
-				if(r.profile.id != _profile.id)
-					continue;
-				r.profile = _profile;
-				if(&r == m_record)
-				{
-					auto engine = r.make(*this);
-					m_desk->setEngine(engine->adapter(r.profile));
-					m_engine = std::move(engine);
-					m_desk->setProbe(m_engine->probe());
-				}
-			}
-			m_choices = choices();
-			m_desk->setEngines(m_choices);
+			const auto runs = ownEngineRuns();
+			if(!runs || *runs == m_own)
+				return false;
+			const bool own = m_own = *runs;
+			if(!m_record->profile.wire)
+				if(const auto* const r = recordOf(own ? g_ownEngine : g_romEngine))
+					run(*r);
+			return true;
 		}
+		bool ownPlays() const { return m_own && !m_record->profile.wire; }
 		void onDetach() override
 		{
 			stopMixMeters();
@@ -801,7 +819,7 @@ namespace mdJucePlugin
 			for(const auto& r : m_engines)
 			{
 				const auto a = r.available ? r.available(*this) : Availability{};
-				out.push_back({r.profile.id, r.profile.label, a.available, a.reason});
+				out.push_back({r.profile.id, r.menu.empty() ? r.profile.label : r.menu, a.available, a.reason});
 			}
 			return out;
 		}
@@ -823,14 +841,17 @@ namespace mdJucePlugin
 		{
 			const auto* kind = _message.find("kind");
 			const auto id = kind && kind->isString() ? kind->asString() : std::string();
-			const Record* record = nullptr;
-			for(const auto& r : m_engines)
-				if(r.profile.id == id)
-					record = &r;
+			const Record* record = recordOf(id);
 			if(!record)
 			{
 				reply(_message, false, "engine: not in the engine map");
 				return;
+			}
+			m_asked.reset();	// the last choice counts
+			if(record == m_record && id == g_ownEngine)
+			{
+				std::string note;
+				(void)chooseMachine(true, note);	// it plays already: from now on because it was chosen
 			}
 			if(record != m_record)
 			{
@@ -839,17 +860,72 @@ namespace mdJucePlugin
 					reply(_message, false, a.reason);
 					return;
 				}
-				// The new engine first, then the desk takes its adapter (the old adapter goes with it),
-				// then the old engine: nothing ever points into an engine that is gone. An engine on a
-				// wire routes the plug-in's MIDI for its own lifetime.
-				auto engine = record->make(*this);
-				m_record = record;
-				m_desk->setEngine(engine->adapter(record->profile));
-				m_engine = std::move(engine);
-				m_choices = choices();
-				m_desk->setEngines(m_choices);
+				if(!record->profile.wire && (id == g_ownEngine) != m_own)
+				{
+					m_asked = Asked{_message, id == g_ownEngine, sessionNowMs()};
+					stepEngineChoice();
+					return;
+				}
+				run(*record);
 			}
 			reply(_message, true, "Engine: " + record->profile.label);
+		}
+
+		const Record* recordOf(const std::string& _id) const
+		{
+			for(const auto& r : m_engines)
+				if(r.profile.id == _id)
+					return &r;
+			return nullptr;
+		}
+
+		// The new engine first, then the desk takes its adapter (the old adapter goes with it), then the old engine:
+		// nothing ever points into an engine that is gone. An engine on a wire routes the plug-in's MIDI for its own
+		// lifetime.
+		void run(const Record& _record)
+		{
+			auto engine = _record.make(*this);
+			m_record = &_record;
+			m_desk->setEngine(engine->adapter(_record.profile));
+			m_engine = std::move(engine);
+			m_desk->setProbe(m_engine->probe());
+			m_choices = choices();
+			m_desk->setEngines(m_choices);
+		}
+
+		// The other built-in engine was asked for: it plays once the edits made so far are in the machine that stops, so
+		// they are saved with its content. What the person started there (an import, a reset) ends first.
+		void stepEngineChoice()
+		{
+			if(!m_asked)
+				return;
+			const auto refuse = [this](const std::string& _why)
+			{
+				const auto message = std::exchange(m_asked, std::nullopt)->message;
+				reply(message, false, _why);
+			};
+			if(m_syx.running() || modelBusy())
+			{
+				refuse("The machine is still taking what you sent it. Choose the engine again when that is done.");
+				return;
+			}
+			if(!m_record->profile.wire && m_desk->isInputReady()
+				&& (m_desk->machine().busy() || m_desk->machine().asIs().queued > 0 || m_desk->coreState().anyPending()))
+			{
+				if(sessionNowMs() - m_asked->atMs > g_engineWaitMs)
+					refuse("Edits are still on their way to the machine. Choose the engine again in a moment.");
+				return;
+			}
+			const auto asked = *std::exchange(m_asked, std::nullopt);
+			std::string note;
+			const bool ok = chooseMachine(asked.own, note);
+			const auto* const record = recordOf(asked.own ? g_ownEngine : g_romEngine);
+			if(ok && record)
+			{
+				m_own = asked.own;
+				run(*record);
+			}
+			reply(asked.message, ok, ok && record ? "Engine: " + record->profile.label + (note.empty() ? "" : ". " + note) : note);
 		}
 
 		void openSyx(const juce::File& _file) override
@@ -924,12 +1000,32 @@ namespace mdJucePlugin
 			using P = deskCore::LifeFacts::Probe;
 			const auto p = m_engine->probe();
 			m_desk->setProbe(p);
+			romsChanged();
+			if(ownPlays())
+			{
+				// our own engine plays: the ROM in the folder, if any, is one the person can choose now
+				m_choices = choices();
+				m_desk->setEngines(m_choices);
+				const auto* const rom = recordOf(g_romEngine);
+				reply(_message, romThere(), !romThere() || !rom ? std::string("There is no ROM for this machine in the ROM folder yet.")
+					: "Firmware found: choose " + rom->profile.label + " in the engine menu to run it.");
+				return;
+			}
 			reply(_message, p != P::Missing && p != P::Unsupported, p == P::Missing ? missingText()
 				: p == P::Unsupported ? "This ROM is not the firmware the editor knows." : "Firmware found");
 		}
 
 		std::vector<Record> m_engines;
 		const Record* m_record = &m_engines.front();
+		bool m_own = false;		// our own engine is the built-in one that plays (followMachine)
+		struct Asked
+		{
+			Value message;
+			bool own = false;
+			double atMs = 0;
+		};
+		std::optional<Asked> m_asked;	// the other built-in engine, waiting for the last edits (stepEngineChoice)
+		static constexpr double g_engineWaitMs = 15000;
 		SetupStore m_setup;
 		std::optional<Value> m_defaultSetup;
 		std::optional<Value> m_setupNotice;	// what the project's setup lacked, for a page that was not up yet

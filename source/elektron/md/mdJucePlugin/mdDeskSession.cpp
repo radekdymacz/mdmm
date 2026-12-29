@@ -2,6 +2,7 @@
 #include "mdController.h"
 #include "synthLib/romLoader.h"
 #include "mdLib/mdromcheck.h"
+#include "mdLib/mdromloader.h"
 
 #include "mdSessions.h"
 #include "mdRomInstall.h"
@@ -383,8 +384,107 @@ namespace mdJucePlugin
 			m_processor.restoreState(project.getData(), static_cast<int>(project.getSize()));
 		return true;
 	}
+
+	std::optional<bool> DeskSession::ownEngineRuns() const
+	{
+		const auto kind = m_processor.machineFacts().kind;
+		if(kind != MachineFacts::Kind::Native && kind != MachineFacts::Kind::Machine)
+			return std::nullopt;
+		return kind == MachineFacts::Kind::Native;
+	}
+
+	bool DeskSession::romThere() const
+	{
+		if(m_processor.machineFacts().kind == MachineFacts::Kind::Machine)
+			return true;
+		if(!m_romThere)
+			m_romThere = !m_processor.activeRomName().empty() || md::RomLoader::findROM(m_processor.getModel()).isValid();
+		return *m_romThere;
+	}
+
+	bool DeskSession::heldProjectNeedsOther(const std::string& _romName, std::string& _why) const
+	{
+		const auto needs = m_processor.firmwareOf(m_processor.getDeskHost()->heldRomName());
+		const auto is = m_processor.firmwareOf(_romName);
+		// as restartOnChosenRom: X.14 reads a project of OS 1.63, no other firmware reads another's
+		if(!m_processor.ownEngineChosen() || needs == md::Firmware::Unknown || is == md::Firmware::Unknown || needs == is || is == md::Firmware::MdX14)
+			return false;
+		_why = std::string("Your ROM project was made with ") + md::firmwareName(needs) + ". Choose the ROM in the engine menu first, then this image.";
+		return true;
+	}
+
+	bool DeskSession::chooseMachine(const bool _own, std::string& _note)
+	{
+		auto& host = *m_processor.getDeskHost();
+		const auto facts = m_processor.machineFacts();
+		if((facts.kind == MachineFacts::Kind::Native) == _own)
+		{
+			m_processor.chooseOwnEngine(_own && romThere());
+			return true;
+		}
+		if(_own)
+		{
+			// the ROM machine's project is what it is now, so it has to be there whole
+			if(facts.kind == MachineFacts::Kind::Machine && (!facts.valid || !facts.firmwareMidiReady || facts.restorePending
+				|| facts.factoryFlashInitializationExpected || facts.plusDriveRebootPending))
+			{
+				_note = "The machine is still starting. Choose the engine again when it is ready.";
+				return false;
+			}
+			m_processor.flushMachineMemory(AudioPluginAudioProcessor::FlushMode::Replace);
+			m_processor.chooseOwnEngine(true);	// before the save: it is part of the project
+			juce::MemoryBlock block;
+			m_processor.getStateInformation(block);
+			const auto* const bytes = static_cast<const uint8_t*>(block.getData());
+			const auto project = pluginLib::parseProject({bytes, bytes + block.getSize()});
+			if(!project || !DeskHost::hasMachineState(*project))
+			{
+				m_processor.chooseOwnEngine(false);
+				_note = "The machine's memory could not be read, so it plays on. Choose the engine again in a moment.";
+				return false;
+			}
+			machineWillBeReplaced(m_processor);
+			if(!pluginProcessorOf(m_processor).rebootDevice())
+			{
+				m_processor.chooseOwnEngine(false);
+				_note = "The engine did not start.";
+				return false;
+			}
+			host.holdState(block.getData(), static_cast<int>(block.getSize()));
+			return true;
+		}
+		romsChanged();
+		if(!romThere())
+		{
+			_note = "There is no ROM for this machine in the ROM folder: LOAD ROM adds one.";
+			return false;
+		}
+		m_processor.chooseOwnEngine(false);
+		// the image the held project was made with, where it is still there; else the one this instance would run
+		if(const auto name = host.heldRomName(); !name.empty())
+			(void)m_processor.useRom(name);
+		std::vector<uint8_t> held;
+		(void)host.takeHeldState(held);
+		machineWillBeReplaced(m_processor);
+		const bool started = pluginProcessorOf(m_processor).rebootDevice() && m_processor.machineFacts().kind == MachineFacts::Kind::Machine;
+		if(!started)
+		{
+			m_processor.chooseOwnEngine(true);
+			if(m_processor.machineFacts().kind != MachineFacts::Kind::Native)
+				(void)pluginProcessorOf(m_processor).rebootDevice();
+			if(!held.empty())
+				host.holdState(held.data(), static_cast<int>(held.size()));
+			_note = "The machine did not start with the ROM.";
+			return false;
+		}
+		if(!held.empty())
+			m_processor.restoreState(held.data(), static_cast<int>(held.size()));
+		return true;
+	}
+
 	void DeskSession::installRom(const juce::File& _file)
 	{
+		romsChanged();
 		const juce::File folder(juce::String::fromUTF8(m_processor.getPublicRomFolder().c_str()));
 		// ADD, never replace: the file joins the images in the folder (or is used where it is) and this instance runs it.
 		// Every other file stays.
@@ -398,6 +498,16 @@ namespace mdJucePlugin
 		if(!r.ok)
 			return;
 		const auto name = r.installed.getFileName().toStdString();
+		if(std::string why; heldProjectNeedsOther(name, why))
+		{
+			Value n = Value::object();
+			n.set("type", "romInstall");
+			n.set("ok", true);
+			n.set("text", r.text + " " + why);
+			toPage(n);
+			return;
+		}
+		m_processor.chooseOwnEngine(false);
 		const bool wasUp = machineUp(*this);
 		const bool same = wasUp && m_processor.runningRomName() == name;
 		(void)m_processor.useRom(name);
@@ -416,7 +526,7 @@ namespace mdJucePlugin
 			toPage(n);
 		}
 		if(restarted && !wasUp)
-			m_processor.restoreHeldState();	// the project the app was opened with (no ROM held it)
+			m_processor.restoreHeldState(name);	// the project the app was opened with (no ROM held it)
 		if(!restarted)
 		{
 			Value e = Value::object();
@@ -443,9 +553,19 @@ namespace mdJucePlugin
 			reply(_message, true, name + " is the image this machine runs.");
 			return;
 		}
+		if(std::string why; heldProjectNeedsOther(name, why))
+		{
+			reply(_message, false, why);
+			return;
+		}
+		m_processor.chooseOwnEngine(false);
 		(void)m_processor.useRom(name);
 		std::string note;
-		if(!restartOnChosenRom(machineUp(*this), note))
+		const bool wasUp = machineUp(*this);
+		const bool restarted = restartOnChosenRom(wasUp, note);
+		if(restarted && !wasUp)
+			m_processor.restoreHeldState(name);	// the project our own engine kept for the ROM machine
+		if(!restarted)
 		{
 			reply(_message, false, "The machine did not start with " + name + ": close and reopen the plug-in.");
 			return;
@@ -487,6 +607,7 @@ namespace mdJucePlugin
 		Value m = Value::object();
 		m.set("type", "romInfo");
 		m.set("installed", found != juce::File());
+		m.set("running", m_processor.machineFacts().kind == MachineFacts::Kind::Machine);
 		m.set("os", std::string(firmware == md::Firmware::Unknown ? md::firmwareName(model) : md::firmwareName(firmware)));
 		m.set("name", found.getFileName().toStdString());
 		m.set("size", static_cast<double>(found.getSize()));
@@ -518,6 +639,12 @@ namespace mdJucePlugin
 		}
 		if(m_processor.romChoice() == name)
 			(void)m_processor.useRom({});
+		romsChanged();
+		if(m_processor.ownEngineChosen())
+		{
+			reply(_message, true, r.text);	// our own engine plays on
+			return;
+		}
 		const bool others = !romsInFolder(model, folder).empty();
 		if(others)
 		{
@@ -646,6 +773,11 @@ namespace mdJucePlugin
 	{
 		m_processor.getExternalMidi().set(false);
 		m_processor.midiInputsChanged();
+	}
+
+	Availability romAvailability(const DeskSession& _session)
+	{
+		return _session.romThere() ? Availability{} : Availability{false, "No ROM yet: LOAD ROM in this menu adds the one from your own machine."};
 	}
 
 	Availability midiOutAvailability(const DeskSession& _session)
