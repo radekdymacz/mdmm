@@ -40,6 +40,7 @@ no journey yet); **not testable** (why). "—": the editor has no such feature.
 | Feature | Machinedrum | Monomachine |
 |---|---|---|
 | Start-up card: covers the window, blocks input, mirrors the firmware LCD, goes when ready | md-boot-card PASS | mm-boot-card PASS |
+| The native engine's start-up picture; the browser version's first click or key; it never holds a machine that is ready | md-boot-own-engine PASS | mm-boot-own-engine PASS |
 | Starting without a ROM: card asks for the ROM, file chooser | not testable: needs the owner's ROM moved out of the ROM folder, and the native file chooser | same |
 | LOAD ROM: the card shows the firmware in use, Close | md-engine-rom-card PASS | mm-engine-rom-card PASS |
 | LOAD ROM replaces or removes the firmware | not testable: would replace the owner's ROM; native file chooser | same |

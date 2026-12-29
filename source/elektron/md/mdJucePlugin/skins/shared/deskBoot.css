@@ -16,6 +16,13 @@
 .bootline{margin:0;font:500 13px var(--sans);color:var(--print2);max-width:48ch}
 /* B-035: the host runs no audio, or the machine is slower than real time */
 .bootline.warn{color:var(--print);font-weight:600}
+/* the native engine's own start (BootArt): its screen alone, and in a browser one quiet line under it */
+.bootcard.own .bootbox{padding:22px}
+.bootcard.own h2,.bootcard.own .bootbar{display:none}
+.bootnote{margin:0;font:500 13px var(--sans);color:var(--print2)}
+.bootnote[hidden]{display:none}
+.boottail,.boottail *{pointer-events:none!important}
+.boottail{z-index:58}
 .bootrom{display:grid;gap:10px;justify-items:center;width:100%}
 .bootzone{all:unset;box-sizing:border-box;width:100%;display:grid;gap:6px;justify-items:center;padding:20px;border:2px solid var(--print);border-radius:8px;background:color-mix(in srgb,var(--print) 8%,var(--plate));box-shadow:0 3px 0 var(--print2);cursor:pointer;text-align:center}
 .bootzone:active{transform:translateY(2px);box-shadow:0 1px 0 var(--print2)}

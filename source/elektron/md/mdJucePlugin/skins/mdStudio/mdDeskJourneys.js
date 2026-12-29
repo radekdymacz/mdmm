@@ -76,6 +76,22 @@ const MdJourneys = (() => {
 		]
 	};
 
+	/* the native engine's own start-up picture (BootArt) and the browser version's first click or key (Boot.gate): the page
+	   tier's machine is the emulator, so the gate is opened by hand over the running editor */
+	const bootOwn = {
+		name: "md-boot-own-engine", proves: [],
+		steps: [
+			{ say: "the native engine's start-up screen waits for a click or a key", act: (u, c) => { c.runs = 0; Boot.gate({ machine: "x", note: "One line.", start: () => { c.runs++; return c.fails ? Promise.reject(new Error("journey: refused")) : null; } }); },
+				screen: () => ok(!$1("#bootcard").hidden && $1("#bootcard").classList.contains("own") && $1("#bootnote").textContent === "One line." && !$1("#boott").offsetParent && /press any key/.test($1("#bootlcd").getAttribute("aria-label")), "card " + $1("#bootcard").className) },
+			{ say: "Escape and Shift alone do not start it (a browser gives no sound for them)", act: u => { u.key("Escape"); u.key("Shift"); }, screen: c => ok(c.runs === 0 && !$1("#bootcard").hidden, "runs " + c.runs) },
+			{ say: "press Space with a start that fails: the screen waits again", act: (u, c) => { c.fails = true; u.key(" "); }, screen: c => ok(c.runs === 1 && !$1("#bootcard").hidden && /press any key/.test($1("#bootlcd").getAttribute("aria-label")), "runs " + c.runs) },
+			{ say: "press Space: the start runs once, the machine does not play, the card goes", act: (u, c) => { c.fails = false; u.key(" "); }, screen: c => ok(c.runs === 2 && $1("#bootcard").hidden && !V.playing, "runs " + c.runs + " hidden " + $1("#bootcard").hidden) },
+			{ say: "a fresh start: a key at once, and the rest of the picture takes no click", act: async (u, c) => { await until(() => !$1(".boottail"), 3000); Boot.gate({ machine: "x", start: () => { c.runs++; } }); u.key(" "); await until(() => $1("#bootcard").hidden, 1000); const t = $1(".boottail"), r = t?.querySelector("canvas").getBoundingClientRect(), hit = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); c.tail = !!t; c.free = !!hit && !hit.closest(".boottail,#bootcard,#modalbg"); },
+				screen: c => ok(c.runs === 3 && c.free && (c.tail || matchMedia("(prefers-reduced-motion:reduce)").matches), JSON.stringify(c)) },
+			{ say: "and it is gone by itself", screen: () => ok(!$1(".boottail") && $1("#bootcard").hidden, "still there"), within: 4000 }
+		]
+	};
+
 	/* ---------- the top bar and the keys ---------- */
 	const firstBeat = {
 		name: "md-seq-first-beat", proves: ["MD-019", "MD-107", "MD-014"],
@@ -3889,7 +3905,7 @@ const MdJourneys = (() => {
 			b = Journey.fitJourneys("md", ["seq", "sound", "mix", "sampler", "song", "control"], { views: mapViews, after: async (v, w) => { if (w === "control") { await sleep(300); Journey.snapshot("learn-md-" + v.name); } } })[0], st = b.steps[0];
 		return { ...b, name: "md-fit-workspaces-mapping", proves: [], steps: [{ ...st, say: "MIDI mapping on: " + st.say, act: async (u, c) => { await learnIn(u, c, ldoc([])); return st.act(u, c); } }],
 			async tidy(u, c) { await b.tidy(u, c); await learnTidy(u); } }; })();
-	const all = [screensFit, ...slice5, ...wave12, ...e2eReal, bootCard, firstBeat, spaceTransport, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, tapTempo, tapTempoB, tapTempoShift, patStep, kitStep, queuePattern, plate, wsKeys, helpKeys, osHelp, undoRedo,
+	const all = [screensFit, ...slice5, ...wave12, ...e2eReal, bootCard, bootOwn, firstBeat, spaceTransport, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, tapTempo, tapTempoB, tapTempoShift, patStep, kitStep, queuePattern, plate, wsKeys, helpKeys, osHelp, undoRedo,
 		paintUndo, stepClickSelect, accentSlide, trigTypesJ, lockLane, laneKitDrag, laneDrawSlide, pagesJ, copyPaste, copyWhat, clearWhat, lfoMenuJ, selectCopyPaste, stepMenuJ, osCopyPaste, buttonsCopyPaste, clearPatternJ, fillEveryJ, rotateJ, rotateUndo, trackKeys, muteKeys, liveRec, liveErase, liveUnlock,
 		genJourney("md-gen-mutate-undo", false, { proves: ["MD-X04", "MD-X05"] }), genJourney("md-gen-defaults-mutate-undo", true, { proves: ["MD-X04"] }), genKeys, genModal, laneTools, gridFits,
 		shapeSound, typeValue, arrows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,

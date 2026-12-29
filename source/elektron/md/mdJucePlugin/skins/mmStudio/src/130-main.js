@@ -351,7 +351,8 @@ function setEng(st){S.eng=st;const[txt,led]=ENG[st],b=document.querySelector(".l
  b.querySelector("span").textContent=txt;l.className="led "+(led==="on"?"on":led==="blink"?"on blink":"");
  refreshEngGate();
  /* P7: the start-up card over the whole window until the machine takes input; NO ROM and ROM ERROR are its first-run states */
- Boot.update({state:{norom:"missing",unsupported:"unsupported",loading:"loading",boot:"booting"}[st]||"ready",machine:"Monomachine"});
+ Boot.update({state:{norom:"missing",unsupported:"unsupported",loading:"loading",boot:"booting"}[st]||"ready",machine:"Monomachine",
+  own:ENG.ready[0]==="NATIVE ENGINE"||(ENG.ready.length>2?false:undefined)});	/* a host's label has its words with it; before it the engine is not known */
  /* HW MIDI with no machine answering: a card over the dimmed workspace says what to do (deskBoot.js) */
  Boot.midi({state:{hwwait:"connecting",hwnone:"lost"}[st]||null,machine:"Monomachine",text:ENG[st][2]});
  const kn=$("#kitname"),sv=$("#save");if(kn)kn.textContent=st==="hwwait"?"—":kitName(S.kit);if(sv)sv.style.visibility=st==="hwwait"?"hidden":"";

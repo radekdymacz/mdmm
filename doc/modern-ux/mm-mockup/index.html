@@ -1799,6 +1799,13 @@ svg.route .mtr.off{opacity:.3}
 .bootline{margin:0;font:500 13px var(--sans);color:var(--print2);max-width:48ch}
 /* B-035: the host runs no audio, or the machine is slower than real time */
 .bootline.warn{color:var(--print);font-weight:600}
+/* the native engine's own start (BootArt): its screen alone, and in a browser one quiet line under it */
+.bootcard.own .bootbox{padding:22px}
+.bootcard.own h2,.bootcard.own .bootbar{display:none}
+.bootnote{margin:0;font:500 13px var(--sans);color:var(--print2)}
+.bootnote[hidden]{display:none}
+.boottail,.boottail *{pointer-events:none!important}
+.boottail{z-index:58}
 .bootrom{display:grid;gap:10px;justify-items:center;width:100%}
 .bootzone{all:unset;box-sizing:border-box;width:100%;display:grid;gap:6px;justify-items:center;padding:20px;border:2px solid var(--print);border-radius:8px;background:color-mix(in srgb,var(--print) 8%,var(--plate));box-shadow:0 3px 0 var(--print2);cursor:pointer;text-align:center}
 .bootzone:active{transform:translateY(2px);box-shadow:0 1px 0 var(--print2)}
@@ -5763,7 +5770,15 @@ const DeskCaps = (() => {
    what to wait for; it fades out when the machine takes input. The same card is the first run: NO ROM and
    ROM ERROR show a clear "choose your ROM" button (the host's native file chooser) and the ROM folder. The page
    reads no ROM bytes: the host opens, checks and copies the file (Boot.host).
-     Boot.update({state, machine, text})  state: "loading" | "booting" | "missing" | "unsupported" | "ready"
+     Boot.update({state, machine, own})  state: "loading" | "booting" | "missing" | "unsupported" | "ready". own: true
+                                         when the native engine starts: the card shows its own start-up animation (BootArt)
+                                         and no text; undefined: the page does not know the engine yet (no text either,
+                                         for a second and a half). The animation never holds a machine that is ready:
+                                         the card goes at once, and a picture nothing can click plays it out
+     Boot.gate({machine, note, start})   the browser version: sound needs a click or a key first, so the native engine's
+                                         screen says CLICK OR PRESS ANY KEY. The first one calls start() inside its own
+                                         event; a promise it gives back is waited for (STARTING), and when that fails the
+                                         line is there again. note: one line under the screen
      Boot.lcd(bytes)                     the firmware's 128 x 64 screen (1024 bytes, rows of 16, MSB first)
      Boot.rom({ok, text})                the host's verdict on a chosen file
      Boot.showInstalled({machine, os, name, size, inFolder})   the same card while a firmware runs (LOAD ROM):
@@ -5781,6 +5796,54 @@ const DeskCaps = (() => {
      Boot.host = {chooseRom(), revealRom(), recheck(), removeRom(info), say(text)}   the app's host calls
    A file dragged onto the page is not opened by the web view (that would replace the page): the card says to click
    the button instead. */
+
+/* The native engine's start-up picture: "Future Native Audio Engine", 128 x 64, one bit a pixel (the bytes Boot.lcd
+   takes). A field of characters settles into a wave, the letters roll until each one stops. Pure: the picture at t ms;
+   line: the words at the bottom. From END on only the wave moves. */
+const BootArt = (() => {
+	const END = 1600, W = 128, H = 64;
+	/* rows of a 5-high letter, top first; the width is the row's own */
+	const G = Object.fromEntries(`A 010 101 111 101 101|C 011 100 100 100 011|D 110 101 101 101 110|E 111 100 110 100 111|F 111 100 110 100 100|G 011 100 101 101 011
+I 1 1 1 1 1|K 101 101 110 101 101|L 100 100 100 100 111|N 1001 1101 1011 1001 1001|O 010 101 101 101 010|P 110 101 110 100 100|R 110 101 110 101 101
+S 011 100 010 001 110|T 111 010 010 010 010|U 101 101 101 101 111|V 101 101 101 101 010|Y 101 101 010 010 010
+. 000 000 000 000 010|: 000 010 000 010 000|- 000 000 111 000 000|+ 000 010 111 010 000|= 000 111 000 111 000|* 101 010 111 010 101|# 101 111 101 111 101`
+		.split(/[|\n]/).map(s => { const [c, ...rows] = s.split(" "); return [c, rows]; }));
+	const ROLL = "#*+=:ENTDARU", WORDS = ["FUTURE NATIVE", "AUDIO ENGINE"];
+	const noise = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+	const widthOf = (s, k) => [...s].reduce((w, c) => w + (G[c] ? G[c][0].length + 1 : 3) * k, -k);
+	function frame(t, line = "") {
+		const bits = new Uint8Array(W * H / 8);
+		const dot = (x, y) => { if (x >= 0 && x < W && y >= 0 && y < H) bits[y * 16 + (x >> 3)] |= 0x80 >> (x & 7); };
+		const put = (c, x, y, k) => G[c].forEach((row, j) => [...row].forEach((b, i) => { if (b === "1") for (let a = 0; a < k * k; a++) dot(x + i * k + a % k, y + j * k + (a / k | 0)); }));
+		/* the wave: 31 x 10 characters at first, then the four rows over the words */
+		const open = Math.max(0, 1 - t / 700), rows = 4 + Math.round(6 * open), s = t / 1000;
+		for (let y = 0; y < rows; y++) for (let x = 0; x < 31; x++) {
+			const u = x / 31 * 6.283, at = (rows - 1) / 2 * (1 + .92 * Math.sin(u * 1.5 - s * 3.2) * Math.cos(u * .5 + s * .9));
+			const d = Math.abs(y - at) + open * 1.6 * (noise(x * 31 + y * 7 + Math.floor(t / 70) * 3) - .5);
+			const c = d < .4 ? "#" : d < .75 ? "*" : d < 1.1 ? "+" : d < 1.6 ? "-" : d < 2.2 ? "." : "";
+			if (c) put(c, 2 + x * 4, 2 + y * 6, 1);
+		}
+		/* the words: a letter rolls from its start to its stop */
+		let n = 0;
+		WORDS.forEach((w, j) => {
+			let x = (W - widthOf(w, 2)) >> 1;
+			for (const c of w) {
+				if (!G[c]) { x += 6; continue; }
+				const from = 260 + n * 22, stop = from + 380, step = G[c][0].length * 2 + 2; n++;
+				if (t >= from) {
+					const roll = t < stop && c !== "I" ? ROLL[Math.floor(noise(n * 17 + Math.floor(t / 55)) * ROLL.length)] : c;
+					for (let b = 0; b < 12; b++) for (let a = -1; a < step - 1; a++) { const px = x + a, py = 28 + j * 13 + b - 1; if (px >= 0) bits[py * 16 + (px >> 3)] &= ~(0x80 >> (px & 7)); }
+					put(roll, x, 28 + j * 13, 2);
+				}
+				x += step;
+			}
+		});
+		if (line) { let x = (W - widthOf(line, 1)) >> 1; for (const c of line) { if (G[c]) put(c, x, 57, 1); x += G[c] ? G[c][0].length + 1 : 3; } }
+		return bits;
+	}
+	return { END, frame };
+})();
+
 const Boot = (() => {
 	const EXPECT = { Machinedrum: 14000, Monomachine: 11000 };	// ms from the first BOOTING OS to input (measured)
 	const card = document.createElement("div");
@@ -5791,6 +5854,7 @@ const Boot = (() => {
  <h2 id="boott">Starting…</h2>
  <div class="bootbar" id="bootbar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></div>
  <p class="bootline" id="bootline">Keys work when the start-up animation ends.</p>
+ <p class="bootnote" id="bootnote" hidden></p>
  <div class="bootrom" id="bootrom" hidden>
   <p class="bootcur" id="bootcur" hidden></p>
   <p class="bootpick" id="bootpick" hidden></p>
@@ -5802,21 +5866,83 @@ const Boot = (() => {
 	document.body.appendChild(card);
 	const $b = id => card.querySelector("#" + id);
 	let shown = null, t0 = 0, raf = 0, machine = "Machinedrum", lastBits = null, manage = null;
+	/* the native engine: own (true, false, undefined: not known yet), when its picture began, the browser's gate */
+	let own = false, art0 = 0, artAt = 0, gated = null, told = false, tail = null, tailT = 0, unknownT = 0;
+	const calm = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion:reduce)").matches;
 	const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-	function draw() {
-		const c = $b("bootlcd"), g = c.getContext("2d");
+	function paint(c, bits) {
+		const g = c.getContext("2d");
 		g.fillStyle = cssv("--lcd") || "#b8c4b0"; g.fillRect(0, 0, 128, 64);
-		if (!lastBits) return;
+		if (!bits) return;
 		g.fillStyle = cssv("--ink") || "#1a2418";
-		for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) if (lastBits[y * 16 + (x >> 3)] & (0x80 >> (x & 7))) g.fillRect(x, y, 1, 1);
+		for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) if (bits[y * 16 + (x >> 3)] & (0x80 >> (x & 7))) g.fillRect(x, y, 1, 1);
 	}
+	/* the native engine's picture now; with reduced motion the one it ends on */
+	function artBits() {
+		const t = performance.now() - art0, still = calm();
+		const line = !gated ? "" : gated.busy ? "STARTING" : still || t % 1400 < 1000 ? "CLICK OR PRESS ANY KEY" : "";
+		return BootArt.frame(still ? BootArt.END : t, line);
+	}
+	const draw = () => paint($b("bootlcd"), own ? artBits() : own === false ? lastBits : null);
+	const starting = () => shown === "booting" || shown === "loading";
 	function tick() {
 		raf = 0;
-		if (shown !== "booting") return;
-		const f = Math.min(.95, (performance.now() - t0) / (EXPECT[machine] || 14000));
-		$b("bootbar").querySelector("i").style.width = (f * 100).toFixed(1) + "%";
-		$b("bootbar").setAttribute("aria-valuenow", Math.round(f * 100));
-		raf = requestAnimationFrame(tick);
+		const now = performance.now();
+		if (tail || (own && !card.hidden && (starting() || gated))) {
+			if (now - artAt >= 40) { artAt = now; if (tail) paint(tail.querySelector("canvas"), BootArt.frame(now - art0)); else draw(); }
+		}
+		else if (shown !== "booting") return;
+		if (shown === "booting" && own === false) {
+			const f = Math.min(.95, (now - t0) / (EXPECT[machine] || 14000));
+			$b("bootbar").querySelector("i").style.width = (f * 100).toFixed(1) + "%";
+			$b("bootbar").setAttribute("aria-valuenow", Math.round(f * 100));
+		}
+		run();
+	}
+	/* no word about the engine for a while: the card says what it is doing */
+	function unknown() { clearTimeout(unknownT); if (own === undefined && starting()) unknownT = setTimeout(() => { if (own !== undefined || !starting()) return; own = false; dress(); }, 1500); }
+	function run() { if (!raf) raf = requestAnimationFrame(tick); }
+	/* the card's dress: with the native engine (or no engine known yet) the screen alone, no title and no bar */
+	function dress() {
+		card.classList.toggle("own", own !== false && (starting() || !!gated));
+		$b("bootlcd").setAttribute("aria-label", own ? "Future Native Audio Engine" + (gated && !gated.busy ? ". Click or press any key" : "") : "The machine's own screen");
+		$b("bootnote").textContent = gated ? gated.note || "" : ""; $b("bootnote").hidden = !(gated && gated.note);
+		bootLine();
+	}
+	/* the machine is ready before the picture has ended: the card (and the modal layer) goes now, a copy that takes no click
+	   and no key plays the rest over the editor; the first press or key ends it */
+	function endTail() { if (!tail) return; clearTimeout(tailT); const e = tail; tail = null; e.classList.add("out"); setTimeout(() => e.remove(), 380); }
+	function playOut() {
+		const left = BootArt.END - (performance.now() - art0);
+		if (calm() || left < 120) return false;
+		tail = card.cloneNode(true); tail.id = ""; tail.className = "bootcard own boottail"; tail.setAttribute("aria-hidden", "true"); tail.removeAttribute("role"); tail.removeAttribute("aria-modal");
+		for (const e of tail.querySelectorAll("[id]")) e.removeAttribute("id");
+		document.body.appendChild(tail); paint(tail.querySelector("canvas"), artBits());
+		tailT = setTimeout(endTail, left); run();
+		return true;
+	}
+	for (const type of ["pointerdown", "keydown"]) addEventListener(type, endTail, true);
+	/* the browser version's first click or key (Boot.gate): nothing behind the card gets it */
+	const PASSIVE = ["Escape", "Shift", "Control", "Alt", "Meta", "CapsLock", "Fn"];	/* no browser gives sound for these */
+	function open(e) {
+		if (!gated) return;
+		if (e.type === "keydown" && (e.metaKey || e.ctrlKey || e.altKey || PASSIVE.includes(e.key))) return;
+		e.preventDefault(); e.stopImmediatePropagation();
+		if (gated.busy || e.repeat) return;
+		const g = gated; g.busy = true; dress(); draw();
+		let p; try { p = Promise.resolve(g.start()); } catch (x) { p = Promise.reject(x); }
+		p.then(() => { gated = null; const st = g.state; shown = shown || "booting"; update({ state: st, own: true }); }, x => { g.busy = false; dress(); draw(); if (typeof console !== "undefined") console.error("[boot]", x); });
+	}
+	for (const type of ["click", "keydown"]) addEventListener(type, open, true);
+	for (const type of ["pointerdown", "mousedown"]) addEventListener(type, e => { if (gated && e.button === 0) e.stopImmediatePropagation(); }, true);
+	function gate(o) {
+		machine = o.machine || machine; endTail(); leaveManage();
+		gated = { note: o.note, start: o.start, busy: false, state: told ? shown || "ready" : "booting" };
+		if (!own || !starting()) art0 = performance.now();
+		own = true; shown = "booting";
+		card.classList.remove("out", "rom", "ind"); $b("bootrom").hidden = true;
+		$b("boott").textContent = `${machine} Editor`;
+		dress(); card.hidden = false; draw(); run();
 	}
 	/* B-035: what the start-up card says about the audio, or "" (pure: the "audioRun" message) */
 	function audioWord(a) {
@@ -5829,9 +5955,9 @@ const Boot = (() => {
 	const BOOTLINE = "Keys work when the start-up animation ends.";
 	/* the line under the bar while the machine starts: the audio's word when there is one */
 	function bootLine() {
-		if (shown !== "booting" && shown !== "loading") return;
+		if (!starting()) return;
 		const w = audioWord(audioRun), el = $b("bootline");
-		el.textContent = w || BOOTLINE; el.classList.toggle("warn", !!w); el.hidden = false;
+		el.textContent = w || BOOTLINE; el.classList.toggle("warn", !!w); el.hidden = own !== false && !w;
 	}
 	function audio(a) { audioRun = a; bootLine(); }
 	function romName(m) { return m === "Monomachine" ? "Monomachine SFX-60 OS 1.32B" : "Machinedrum OS 1.63"; }
@@ -5865,16 +5991,23 @@ const Boot = (() => {
 	function update(o) {
 		machine = o.machine || machine;
 		const st = o.state === "animating" ? "booting" : o.state;
+		told = true;
+		if (gated) { gated.state = st || "ready"; return; }	/* the first click or key comes first */
 		if (manage) { if (st === "ready" || !st) return; leaveManage(); shown = null; }
 		if (st === "ready" || !st) {
-			if (shown && !card.hidden) { card.classList.add("out"); setTimeout(() => { if (shown === null) { card.hidden = true; card.classList.remove("out"); } }, 380); }
+			if (shown && !card.hidden && own && starting() && playOut()) card.hidden = true;
+			else if (shown && !card.hidden) { card.classList.add("out"); setTimeout(() => { if (shown === null) { card.hidden = true; card.classList.remove("out"); } }, 380); }
 			shown = null; return;
 		}
-		card.classList.remove("out");
+		card.classList.remove("out"); endTail();
+		const was = own && starting();
+		own = "own" in o ? o.own : false;
 		if (st !== shown) {
 			if (st === "booting" || st === "loading") t0 = performance.now();
 			shown = st;
 		}
+		if (own === undefined && t0 && performance.now() - t0 > 1500) own = false;
+		if (own && !was) art0 = performance.now();
 		const rom = st === "missing" || st === "unsupported";
 		card.classList.toggle("rom", rom);
 		card.classList.toggle("ind", st === "loading");
@@ -5882,12 +6015,13 @@ const Boot = (() => {
 		$b("bootline").textContent = st === "unsupported" ? "The ROM in the ROM folder is another OS or a damaged dump." : rom ? "" : BOOTLINE;
 		$b("bootline").classList.remove("warn");
 		$b("bootline").hidden = st === "missing";
-		bootLine();
+		dress();
 		$b("bootrom").hidden = !rom;
 		if (rom) $b("bootzone").textContent = `Choose your ${romName(machine)} ROM (.bin or .zip, 8 MB)`;
 		card.hidden = false;
 		draw();
-		if (!raf && st === "booting") raf = requestAnimationFrame(tick);
+		if (st === "booting" || (own && st === "loading")) run();
+		unknown();
 	}
 	function lcd(bits) { lastBits = bits; if (!card.hidden) draw(); }
 	function rom(r) {
@@ -5952,7 +6086,7 @@ const Boot = (() => {
 			sel.value = v; sel.dispatchEvent(new Event("change", { bubbles: true }));
 		}
 	});
-	return { update, lcd, rom, showInstalled, midi, midiRefresh: () => midi(midiLast), audio, audioWord, host: null, state: () => shown };
+	return { update, gate, lcd, rom, showInstalled, midi, midiRefresh: () => midi(midiLast), audio, audioWord, host: null, state: () => shown };
 })();
 "use strict";
 /* SysEx import and export (P7, B-019), one file for both editors and both mockups (skins/shared/).
@@ -10323,7 +10457,8 @@ function setEng(st){S.eng=st;const[txt,led]=ENG[st],b=document.querySelector(".l
  b.querySelector("span").textContent=txt;l.className="led "+(led==="on"?"on":led==="blink"?"on blink":"");
  refreshEngGate();
  /* P7: the start-up card over the whole window until the machine takes input; NO ROM and ROM ERROR are its first-run states */
- Boot.update({state:{norom:"missing",unsupported:"unsupported",loading:"loading",boot:"booting"}[st]||"ready",machine:"Monomachine"});
+ Boot.update({state:{norom:"missing",unsupported:"unsupported",loading:"loading",boot:"booting"}[st]||"ready",machine:"Monomachine",
+  own:ENG.ready[0]==="NATIVE ENGINE"||(ENG.ready.length>2?false:undefined)});	/* a host's label has its words with it; before it the engine is not known */
  /* HW MIDI with no machine answering: a card over the dimmed workspace says what to do (deskBoot.js) */
  Boot.midi({state:{hwwait:"connecting",hwnone:"lost"}[st]||null,machine:"Monomachine",text:ENG[st][2]});
  const kn=$("#kitname"),sv=$("#save");if(kn)kn.textContent=st==="hwwait"?"—":kitName(S.kit);if(sv)sv.style.visibility=st==="hwwait"?"hidden":"";

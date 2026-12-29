@@ -88,6 +88,22 @@ const MmJourneys = (() => {
 		]
 	};
 
+	/* the native engine's own start-up picture (BootArt) and the browser version's first click or key (Boot.gate): the page
+	   tier's machine is the emulator, so the gate is opened by hand over the running editor */
+	const bootOwn = {
+		name: "mm-boot-own-engine", proves: [],
+		steps: [
+			{ say: "the native engine's start-up screen waits for a click or a key", act: (u, c) => { c.runs = 0; Boot.gate({ machine: "x", note: "One line.", start: () => { c.runs++; return c.fails ? Promise.reject(new Error("journey: refused")) : null; } }); },
+				screen: () => ok(!$1("#bootcard").hidden && $1("#bootcard").classList.contains("own") && $1("#bootnote").textContent === "One line." && !$1("#boott").offsetParent && /press any key/.test($1("#bootlcd").getAttribute("aria-label")), "card " + $1("#bootcard").className) },
+			{ say: "Escape and Shift alone do not start it (a browser gives no sound for them)", act: u => { u.key("Escape"); u.key("Shift"); }, screen: c => ok(c.runs === 0 && !$1("#bootcard").hidden, "runs " + c.runs) },
+			{ say: "press Space with a start that fails: the screen waits again", act: (u, c) => { c.fails = true; u.key(" "); }, screen: c => ok(c.runs === 1 && !$1("#bootcard").hidden && /press any key/.test($1("#bootlcd").getAttribute("aria-label")), "runs " + c.runs) },
+			{ say: "press Space: the start runs once, the machine does not play, the card goes", act: (u, c) => { c.fails = false; u.key(" "); }, screen: c => ok(c.runs === 2 && $1("#bootcard").hidden && !tele.last?.playing, "runs " + c.runs + " hidden " + $1("#bootcard").hidden) },
+			{ say: "a fresh start: a key at once, and the rest of the picture takes no click", act: async (u, c) => { await until(() => !$1(".boottail"), 3000); Boot.gate({ machine: "x", start: () => { c.runs++; } }); u.key(" "); await until(() => $1("#bootcard").hidden, 1000); const t = $1(".boottail"), r = t?.querySelector("canvas").getBoundingClientRect(), hit = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); c.tail = !!t; c.free = !!hit && !hit.closest(".boottail,#bootcard,#modalbg"); },
+				screen: c => ok(c.runs === 3 && c.free && (c.tail || matchMedia("(prefers-reduced-motion:reduce)").matches), JSON.stringify(c)) },
+			{ say: "and it is gone by itself", screen: () => ok(!$1(".boottail") && $1("#bootcard").hidden, "still there"), within: 4000 }
+		]
+	};
+
 	/* ---------- Sequence ---------- */
 	const firstBeat = {
 		name: "mm-seq-first-beat", proves: ["MM-076", "MM-172", "MM-040", "MM-041"],
@@ -4830,7 +4846,7 @@ const MmJourneys = (() => {
 			if (c.tr0 != null && c.tr0 !== 1 && tIn() !== c.tr0) { Bridge.send({ op: "globalMidi", transportIn: !!c.tr0, force: true }); await sleep(2500); }
 		}
 	};
-	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
+	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
 		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, shelfAsk, shelfQueue,
 		audioPanel, romCard, notePlay,

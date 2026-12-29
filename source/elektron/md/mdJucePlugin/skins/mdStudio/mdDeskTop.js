@@ -52,7 +52,7 @@ function renderTop() {
 	/* the start-up card over the whole window until the machine takes input; NO ROM and ROM ERROR are its
 	   first-run states (an engine over MIDI has no start-up of its own) */
 	const bootState = { missing: "missing", unsupported: "unsupported", loading: "loading", booting: "booting", animating: "booting" }[V.lifecycle] || "ready";
-	Boot.update({ state: bootState, machine: "Machinedrum" });
+	Boot.update({ state: bootState, machine: "Machinedrum", own: V.caps.engine ? V.caps.engine === "own" : undefined });
 	/* HW MIDI with no machine answering: a card over the dimmed workspace says what to do (deskBoot.js) */
 	Boot.midi({ state: { hwConnecting: "connecting", hwLost: "lost" }[V.lifecycle] || null, machine: "Machinedrum", text: V.lifecycleText });
 	/* the start-up card is the no-ROM screen: the old one goes, shown or still waiting behind another dialog (Dlg, deskModal.js) */
