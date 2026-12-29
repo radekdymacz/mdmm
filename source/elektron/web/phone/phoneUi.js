@@ -366,6 +366,7 @@ const Bend = {
 
 /* ---------- a value under a finger. data-v: "p.t.pid" the sound, "k.t.pid.s" a lock, "l.t" a level, "x.fx.i" a master effect, "t" tempo, "n" length, "w" swing ---------- */
 function value(id) {
+	if (id[0] === "z") return Tools.value(id);	/* phoneTools.js */
 	const [kind, a, b, c] = id.split("."), d = D(), t = +a, pid = +b, s = +c, m = mc();
 	switch (kind) {
 	case "p": return { name: d.name(t, pid), get: () => d.val(t, pid), set: (v, g) => d.set(t, pid, v, g), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), sel: () => { if (S().sel !== pid) { S().sel = pid; paint(); } } };
@@ -495,7 +496,7 @@ const G = {
 			if (p.g) { Lcd.letGo(); return; }
 			if (p.el.dataset.tap === "lock") { const [, t, pid, s] = p.id.split(".").map(Number), d = D(); if (p.v.locked) { d.lock(t, pid, s, null); say(`STEP ${s + 1} LOCK OFF`); } else { d.lock(t, pid, s, p.v.get()); say(`${p.v.name} ${p.v.fmt(p.v.get())}`); hear(t); } return; }
 			if (p.el.dataset.tap === "none") { Lcd.letGo(); return; }
-			Lcd.letGo(); U.sheet = "value"; U.val = p.id; paint();
+			Lcd.letGo(); U.under = U.sheet; U.sheet = "value"; U.val = p.id; paint();
 		}
 	},
 	/* the picture of a group: its handles */
@@ -673,7 +674,7 @@ function still() {
 		const t = e.touches[0], c = q => e.target.closest && e.target.closest(q), g = c("[data-g]");
 		from = { x: t.clientX, y: t.clientY, box: c(".scroll,.hs,.roll"), ok: null };
 		/* a second finger zooms, a finger on a pad or a value plays it, one from the screen's side goes back a page */
-		if (e.touches.length > 1 || (g && g.dataset.g !== "note" && !from.box) || ((t.clientX < 22 || t.clientX > innerWidth - 22) && !c("button,input,a,[data-a]"))) stop(e);
+		if (e.touches.length > 1 || c(".tools .val") || (g && g.dataset.g !== "note" && !from.box) || ((t.clientX < 22 || t.clientX > innerWidth - 22) && !c("button,input,a,[data-a]"))) stop(e);
 	}, hard);
 	document.addEventListener("touchmove", e => {
 		if (!from || e.touches.length > 1 || !from.box) { stop(e); return; }

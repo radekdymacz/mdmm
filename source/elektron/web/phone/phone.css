@@ -160,3 +160,10 @@ svg.g { width: 100%; height: 100%; } svg.g path { fill: none; stroke-linejoin: r
 .val.tg { box-shadow: inset 0 3px 0 var(--led); }
 .both { display: flex; align-items: center; justify-content: center; gap: 8px; } .both.off { opacity: .6; text-decoration: line-through; }
 @media (min-height: 720px) { .seg.sm button { height: 40px; } .stk button { height: 38px; } }
+/* the tools (phoneTools.js): what the desktop editors do beside playing and drawing */
+.tools { display: flex; flex-direction: column; gap: 8px; } .scroll.tools { max-height: 58vh; } .tools > * { flex: none; } .tools p { margin: 0; } .sheet .tools h3 { margin: 6px 0 -2px; }
+.sheet .tools .val { height: 84px; touch-action: none; } .sheet .tools .st .val { height: 64px; } .tools .op { padding: 0 4px; min-width: 0; } .tools .op:disabled, .sheet .op:disabled { opacity: .4; }
+.key.ed { flex: none; width: 74px; height: 44px; } .pt16.sg { height: 56px; }
+.pt16.kt b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ka { gap: 4px; } .ka .key { height: 48px; } .key.on { background: var(--sel); color: var(--si); }
+@media (max-height: 600px) { .drw .pt16.kt { display: flex; flex-direction: row; align-items: center; gap: 5px; padding: 0 6px; font-size: 14px; } .drw .kt b { font-size: 11px; margin: 0; } }
