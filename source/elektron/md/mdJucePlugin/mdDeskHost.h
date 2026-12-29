@@ -87,7 +87,9 @@ namespace mdJucePlugin
 		// What this project's own engine keeps (NativeDevice::content; the "NATV" chunk, one of the machine-free ones: it is
 		// saved beside a ROM machine's state and never in its place). Taken from the engine while it runs, kept as read
 		// while a ROM machine does. The processor's createDevice gives it to a new NativeDevice.
-		std::vector<uint8_t> nativeContent() const;
+		// _pending: the DAW's values the engine has not taken yet (it takes them with the audio), as a snapshot for the
+		// "NATP" chunk; empty when there are none.
+		std::vector<uint8_t> nativeContent(std::vector<uint8_t>* _pending = nullptr) const;
 		void setNativeContent(std::vector<uint8_t> _content);	// empty: as it starts new
 
 		// Changes with every setSetup (the session's saves and project restores) and every "MDLN" read.

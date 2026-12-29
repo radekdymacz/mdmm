@@ -84,6 +84,10 @@ namespace mdJucePlugin
 		int getLastFirmwareKitValue(const pluginLib::Parameter& _parameter) const;
 		void requestAutomationState();
 		std::vector<uint8_t> createAutomationSnapshot() const;
+		// A snapshot cut down to the values still on their way to a machine that plays _value: a partial one, which
+		// restoreAutomationSnapshot applies alone and leaves the rest as they are. Empty: none is.
+		static std::vector<uint8_t> pendingOf(std::vector<uint8_t> _snapshot,
+			const std::function<uint8_t(uint8_t, uint8_t, uint8_t)>& _value);
 		// A whole snapshot of a machine whose values are known: _value(page, part, index) is 0-127 for every parameter.
 		std::vector<uint8_t> automationSnapshotOf(uint8_t _baseChannel, uint8_t _kit,
 			const std::function<uint8_t(uint8_t, uint8_t, uint8_t)>& _value) const;

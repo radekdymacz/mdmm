@@ -201,6 +201,27 @@ namespace mdJucePlugin
 		return result;
 	}
 
+	std::vector<uint8_t> Controller::pendingOf(std::vector<uint8_t> _snapshot,
+		const std::function<uint8_t(uint8_t, uint8_t, uint8_t)>& _value)
+	{
+		constexpr size_t header = 7, entry = 5;
+		if(_snapshot.size() < header || _snapshot[0] != g_snapshotVersion)
+			return {};
+		bool any = false;
+		for(auto i = header; i + entry <= _snapshot.size(); i += entry)
+		{
+			auto& flags = _snapshot[i + 4];
+			if((flags & g_snapshotEntryPending) && (_value(_snapshot[i], _snapshot[i + 1], _snapshot[i + 2]) & 0x7f) == _snapshot[i + 3])
+				flags = 0;
+			any |= (flags & g_snapshotEntryPending) != 0;
+		}
+		if(!any)
+			return {};
+		_snapshot[3] = 0xff;	// no kit of its own: the content's
+		_snapshot[6] = 0;		// not complete
+		return _snapshot;
+	}
+
 	bool Controller::restoreAutomationSnapshot(
 		const std::vector<uint8_t>& _snapshot)
 	{

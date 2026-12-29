@@ -45,9 +45,10 @@ namespace mdJucePlugin
 	namespace
 	{
 		// The project's chunks that live without a machine: the editor's setup, the DAW's automation parameters, an
-		// alpha project's MIDI mapping (read only), what our own engine keeps, and that it was chosen. The rest (the device state "MIDI", the machine
+		// alpha project's MIDI mapping (read only), what our own engine keeps, the DAW's values on their way to it, and that it was
+		// chosen. The rest (the device state "MIDI", the machine
 		// memory's mark "MMEM", ...) is the machine's or is taken from the project when the machine comes.
-		constexpr std::array<std::array<char, 4>, 5> g_machineFree{pluginLib::fourCC("MDSK"), pluginLib::fourCC("NATV"), pluginLib::fourCC("ENGN"),
+		constexpr std::array<std::array<char, 4>, 6> g_machineFree{pluginLib::fourCC("MDSK"), pluginLib::fourCC("NATV"), pluginLib::fourCC("NATP"), pluginLib::fourCC("ENGN"),
 			pluginLib::fourCC("AUTO"), pluginLib::fourCC("MDLN")};
 	}
 
@@ -179,10 +180,16 @@ namespace mdJucePlugin
 			baseLib::ChunkWriter chunk(_stream, "MDSK", 1);
 			_stream.write(s);
 		}
-		if(const auto content = nativeContent(); !content.empty())
+		std::vector<uint8_t> pending;
+		if(const auto content = nativeContent(&pending); !content.empty())
 		{
 			baseLib::ChunkWriter chunk(_stream, "NATV", 1);
 			_stream.write(content);
+		}
+		if(!pending.empty())
+		{
+			baseLib::ChunkWriter chunk(_stream, "NATP", 1);		// after NATV: these win over its kit
+			_stream.write(pending);
 		}
 		if(m_processor.ownEngineChosen())
 		{
@@ -196,12 +203,21 @@ namespace mdJucePlugin
 		}
 	}
 
-	std::vector<uint8_t> DeskHost::nativeContent() const
+	std::vector<uint8_t> DeskHost::nativeContent(std::vector<uint8_t>* const _pending) const
 	{
-		auto live = m_processor.getPlugin().withDeviceLocked([](synthLib::Device* const _device) -> std::optional<std::vector<uint8_t>>
+		// Read before the content: a value the engine takes in between is in both, never in neither.
+		std::vector<uint8_t> snapshot;
+		if(_pending && m_processor.hasController() && m_processor.machineFacts().kind == MachineFacts::Kind::Native)
+			snapshot = dynamic_cast<const Controller&>(m_processor.getController()).createAutomationSnapshot();
+		auto live = m_processor.getPlugin().withDeviceLocked([&](synthLib::Device* const _device) -> std::optional<std::vector<uint8_t>>
 		{
 			const auto* const device = dynamic_cast<const NativeDevice*>(_device);
-			return device ? std::make_optional(device->content()) : std::nullopt;
+			if(!device)
+				return std::nullopt;
+			if(!snapshot.empty())
+				*_pending = Controller::pendingOf(std::move(snapshot),
+					[&](const uint8_t _page, const uint8_t _part, const uint8_t _index) { return device->parameter(_page, _part, _index); });
+			return device->content();
 		});
 		const std::lock_guard lock(m_nativeMutex);
 		if(live)
@@ -237,6 +253,14 @@ namespace mdJucePlugin
 			std::vector<uint8_t> content;
 			_stream.read(content);
 			setNativeContent(std::move(content));
+		});
+		// What the DAW had moved and the engine not taken yet when the project was saved (no audio ran in between).
+		_reader.add("NATP", 1, [this](baseLib::BinaryStream& _stream, uint32_t)
+		{
+			std::vector<uint8_t> pending;
+			_stream.read(pending);
+			if(m_processor.hasController() && m_processor.machineFacts().kind == MachineFacts::Kind::Native)
+				(void)dynamic_cast<Controller&>(m_processor.getController()).restoreAutomationSnapshot(pending);
 		});
 		_reader.add("MDSK", 1, [this](baseLib::BinaryStream& _stream, uint32_t)
 		{
