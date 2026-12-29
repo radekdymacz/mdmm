@@ -396,6 +396,10 @@ namespace mmDesk
 		// B-210: paused (the editor's pause) is not stopped: the firmware keeps its song
 		if(m_paused)
 			return refuse("The machine is paused, and it loads a song only while stopped: press STOP, then load the song.");
+		// B-214: an edit of this song still on its way: the machine would load the song before it, and "Load the edits, then
+		// save" would store that one. The mark stays, so the desk loads the edited song itself (pumpSongReload).
+		if(s == m_curSong && m_songReloadNeeded && (m_pushes.busy({Kind::Song, static_cast<uint8_t>(s)}) || !songDelivered()))
+			return refuse("The machine is still taking your edit of this song. Try again in a moment.");
 		m_port.sendSysex(ed::mmLoadSong(static_cast<uint8_t>(s)));
 		if(s == m_curSong)
 			m_songReloadNeeded = false;

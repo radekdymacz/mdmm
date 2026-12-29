@@ -2452,6 +2452,51 @@ void songEditsBackToBack()
 	check(loads == 2, "stopped: the desk loads the edited song");
 	run(11000);
 
+	// B-214: LOAD SONG by hand while an edit is still on its way loaded the song before the edit and cleared the mark, so
+	// the old song stayed loaded. In PATTERN mode the desk loads nothing by itself, so only the hand's LOAD SONG counts here.
+	{
+		const auto reloadNeeded = [&]
+		{
+			for(auto it = g_published.rbegin(); it != g_published.rend(); ++it)
+				if(it->find("type")->asString() == "machine")
+					return it->find("doc")->find("song")->find("reloadNeeded")->asBool();
+			return false;
+		};
+		const auto taken = [&](const int _id)
+		{
+			for(const auto& v : page)
+				if(v.find("type")->asString() == "result" && v.find("id") && v.find("id")->asNumber() == _id)
+					return v.find("ok")->asBool();
+			return false;
+		};
+		m.songMode = 0;
+		run(3000);
+		const int before = held();
+		plus();
+		run(20);
+		check(held() == before && shown() == before + 1, "an edit of the song is on its way");
+		msg(R"({"op":"loadSong","id":93,"s":0})");
+		run(50);
+		check(!taken(93) && loads == 2 && reloadNeeded(), "LOAD SONG by hand meanwhile: not sent, it says so, and the song still needs loading");
+		settled();
+		run(9000);
+		check(held() == before + 1 && loads == 2 && reloadNeeded(), "the edit has landed, not loaded yet (PATTERN mode)");
+		msg(R"({"op":"loadSong","id":94,"s":0})");
+		run(50);
+		check(taken(94) && loads == 3 && !reloadNeeded(), "LOAD SONG by hand now: sent, the edited song is loaded");
+		run(11000);
+		// in SONG mode the desk loads it by itself after the refused one
+		m.songMode = 1;
+		run(3000);
+		plus();
+		run(20);
+		msg(R"({"op":"loadSong","id":95,"s":0})");
+		settled();
+		run(9000);
+		check(!taken(95) && loads == 4 && held() == before + 2 && !reloadNeeded(), "in SONG mode the desk loads the edited song itself");
+		run(11000);
+	}
+
 	// The read-back still waiting is on the status line with its requests and replies (the log's evidence): a third + while
 	// the machine answers no song request (a LOAD SONG just taken)
 	deafUntil = now + 60000;
