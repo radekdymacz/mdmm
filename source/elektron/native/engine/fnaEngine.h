@@ -2022,6 +2022,7 @@ namespace fna
         void mmFxInput(SourceVoice& _voice, size_t _track);
         void readyMm(SourceVoice& voice, const TrackParameters& machine, size_t _track);
         void idleMm();
+        [[nodiscard]] int32_t mmNeighbourPitch(size_t _track) const;   // the pitch SID-6581 and DPRO-WAVE read of the track before
         [[nodiscard]] bool mmConsumed(size_t _track) const;
         void idleMdGndNoise(SourceVoice& _voice, const TrackParameters& _parameters, size_t _track);
         // The machine hooks (docs/MACHINES.md (Node interface: machines, effects, event processors and the engine itself (2026-10-28, rev. 1)) section 2.1, step a; bodies in fnaMachineAdapters.cpp): what initSourceVoice, renderMdGndPlainSource and

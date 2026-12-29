@@ -413,6 +413,31 @@ namespace
 			side = std::sqrt(side / 22016);
 			check(side > all * 0.05, "SWAVE-ENS is stereo, sides " + std::to_string(db(side)) + " dB of " + std::to_string(db(all)));
 		}
+		// SID-6581, MSRC PRCH: the oscillator that syncs it has the pitch of the track before
+		{
+			std::array<std::vector<float>, 2> second;
+			for(size_t i = 0; i < 2; ++i)
+			{
+				Rig rig;
+				auto k = kit(20);
+				k.tracks[0].pages[1][5] = 0;	// track 1 is not heard
+				k.machines[1] = 3;
+				k.tracks[1].pages[0] = {0, 0, 96, 0, 80, 96, 64, 64};
+				rig.send(ed::encodeMmKit(k));
+				rig.send(ed::mmLoadKit(20));
+				rig.send({0x90, static_cast<uint8_t>(i ? 55 : 36), 100});
+				rig.send({0x91, 60, 100});
+				rig.run(8192);
+				second[i] = rig.left;
+			}
+			double apart = 0, all = 0;
+			for(size_t i = 0; i < second[0].size(); ++i)
+			{
+				apart += std::pow(second[0][i] - second[1][i], 2);
+				all += std::pow(second[0][i], 2);
+			}
+			check(all > 0 && apart > all * 0.1, "track 1's note is in track 2's sound, " + std::to_string(apart / std::max(all, 1e-12)));
+		}
 	}
 
 	void notes()

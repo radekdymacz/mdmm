@@ -517,8 +517,17 @@ namespace fna
                 mm.setFxMemory(m_mmFxRam.data() + track * MmMachineCandidate::fxRamWords);
                 mmFxInput(voice, track);
             }
+            mm.setNeighbourPitch(mmNeighbourPitch(track));
             if(mm.setControls(machine.mdGndFamily.mm, mm.pitchRatio())) mm.idle(m_mmTables);
         }
+    }
+    // The original hands a track's pitch to the next one on its processor (tracks 1 to 3, 4 to 6). From 3 to 4 is our reading of the manual's
+    // "previous channel"; track 1 has none.
+    int32_t Engine::mmNeighbourPitch(const size_t _track) const
+    {
+        if(_track == 0 || _track >= m_trackCount || !isMmMachine(m_runtimeTracks[_track - 1].machine)) return 0;
+        const auto& before = m_voices[_track - 1];
+        return before.holdsMm() ? before.mdMm().sharedPitch() : 0;
     }
     bool Engine::renderMm(SourceVoice& _voice, const TrackParameters& _parameters, const size_t _track)
     {
@@ -533,6 +542,7 @@ namespace fna
             if(own) mmFxInput(_voice, _track); else _voice.mdMm().setFxInput(nullptr, nullptr);
         }
         _voice.mdMm().setDelayMemory(mmDelayMemory(_voice, _track));
+        _voice.mdMm().setNeighbourPitch(mmNeighbourPitch(_track));
         const bool ok = _voice.mdMm().setControls(_parameters.mdGndFamily.mm, _voice.pitchRatio) && _voice.mdMm().processBlock(m_mmTables, _voice.mdRawBlock);
         _voice.mdStereoBlock[0] = _voice.mdMm().stereoLeft();
         _voice.mdStereoBlock[1] = _voice.mdMm().stereoRight();

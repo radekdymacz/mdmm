@@ -337,6 +337,7 @@ namespace fna
             m_voice = mm::Voice{};
             m_voice.path = path;
             m_ensRing = mm::swave::EnsRing{};
+            m_sharedPitch = m_neighbourPitch = 0;
             m_voice.cachedMachine = -1;   // forces the machine's init on the first trigger
             setUpRecord(m_voice.rec, kind, m_controls);
             m_chain.reset();
@@ -473,6 +474,9 @@ namespace fna
         }
         // The chain's stereo output of the last block (the bus contribution of the track): words, two 16-frame halves of L/R interleaved, and the same as floats.
         [[nodiscard]] const std::array<int32_t, 64>& stereoWords() const { return m_stereo; }
+        // The total pitch of the last block, and that of the track before (0: there is none)
+        [[nodiscard]] int32_t sharedPitch() const { return m_sharedPitch; }
+        void setNeighbourPitch(const int32_t _pitch) { m_neighbourPitch = _pitch; }
         [[nodiscard]] const std::array<float, blockLength>& stereoLeft() const { return m_stereoLeft; }
         [[nodiscard]] const std::array<float, blockLength>& stereoRight() const { return m_stereoRight; }
         [[nodiscard]] bool sounding() const { return m_sounding; }
@@ -527,7 +531,8 @@ namespace fna
                 if(m_kind == Kind::Vo6) m_voice.rec.y(0xaf) = m_chain.ampEnvelope().level;
                 std::array<int32_t, 32> machine{};
                 mm::FxContext fx = fxMachine ? fxContext(tables, half) : tables.context().fx;
-                m_voice.rec.x(-1) = m_voice.renderBlock(tables.context(), machine.data(), fxMachine ? m_fxIn.data() + half * 32 : nullptr, fxMachine ? &fx : nullptr).sharedPitch;
+                neighbourPitch();
+                m_sharedPitch = m_voice.renderBlock(tables.context(), machine.data(), fxMachine ? m_fxIn.data() + half * 32 : nullptr, fxMachine ? &fx : nullptr).sharedPitch;
                 quiet = quiet && std::all_of(machine.begin(), machine.end(), [](const int32_t w) { return std::abs(w) < 16; });
                 if(m_voice.rec.x(-0x1c) == int32_t(mm::swave::EnsVoice::continuation))   // the ensemble's own LFO
                 {
@@ -567,9 +572,9 @@ namespace fna
                 if(m_kind == Kind::Vo6) m_voice.rec.y(0xaf) = m_chain.ampEnvelope().level;
                 const bool fxMachine = isFx(m_kind);
                 mm::FxContext fx = fxMachine ? fxContext(tables, half) : tables.context().fx;
+                neighbourPitch();
                 const mm::Voice::Result stage = m_voice.renderBlock(tables.context(), machine.data(), fxMachine ? m_fxIn.data() + half * 32 : nullptr, fxMachine ? &fx : nullptr);
-                // SID-6581 reads its neighbour track's pitch (word -1); a single voice has no neighbour, so it is its own (FNA choice)
-                m_voice.rec.x(-1) = stage.sharedPitch;
+                m_sharedPitch = stage.sharedPitch;
                 if(external != nullptr && external->render != nullptr) external->render(external->context, machine.data());
                 if(m_noise.active() && !fxMachine) m_noise.addWords(machine.data(), mmBlockFrames);   // source noise: into the words in front of the chain (docs/MODULAR-CHAIN.md "Source noise")
                 m_chain.words().machineScale = m_voice.rec.x(-0x1d);   // X(B+$b): the machine init's output scale
@@ -620,8 +625,9 @@ namespace fna
                 m_control.beginBlock();
                 applyControl();
                 m_chain.setMultiLevel(m_multi.step());
+                neighbourPitch();
                 const mm::Voice::Result stage = m_voice.renderBlock(tables.context(), machine.data(), nullptr, nullptr);
-                m_voice.rec.x(-1) = stage.sharedPitch;
+                m_sharedPitch = stage.sharedPitch;
                 if(external != nullptr && external->render != nullptr) external->render(external->context, machine.data());
                 if(m_noise.active()) m_noise.addWords(machine.data(), mmBlockFrames);   // Poly: each voice has its own noise in front of its own filter and envelope
                 m_chain.words().machineScale = m_voice.rec.x(-0x1d);
@@ -686,6 +692,8 @@ namespace fna
                 r.y(mm::rec::kPitch) = live; r.x(-0x21) = live; r.x(-0x22) = live; r.x(-0x20) = live; r.x(-0x1f) = 0;
             }
         }
+        // SID-6581 (MSRC PRCH) and DPRO-WAVE (SYNC) read the pitch of the track before (word -1); without one it is the voice's own.
+        void neighbourPitch() { m_voice.rec.x(-1) = m_neighbourPitch != 0 ? m_neighbourPitch : m_sharedPitch; }
         // Frames of silence that the chain's delay can produce between two repeats: 0 without a send.
         [[nodiscard]] uint32_t delayGapFrames() const
         {
@@ -815,5 +823,6 @@ namespace fna
         int32_t* m_fxRam = nullptr;
         std::array<int32_t, 64> m_fxIn{}, m_fxRx{}, m_fxRing{}, m_stereo{};
         std::array<float, blockLength> m_stereoLeft{}, m_stereoRight{};
+        int32_t m_sharedPitch = 0, m_neighbourPitch = 0;
     };
 }
