@@ -6,7 +6,8 @@
 #   - its page runs in WebKit (a com.apple.WebKit.WebContent process is up);
 #   - the bridge went both ways: the page said "ready" (page -> plug-in), the plug-in answered with the machine's
 #     state (plug-in -> page), and the page's engine key says "NATIVE ENGINE", the built-in engine that plays with no ROM
-#     (or "READING MACHINE" while it reads it: with no audio device it stays there). The text is read through the
+#     (or "READING MACHINE" while it reads it, or, with no audio device, the CPU meter's words for that: the meter comes
+#     with the plug-in's message). The text is read through the
 #     Accessibility API (ui_probe.swift), so the shipped build needs no log;
 #   - real keys reach the page: the app brought to the front, a real click on the page, then ⌘C ⌘V ⌘X ⌘Z ⌘D and ?
 #     pressed through the system's event stream, and the page's key probe (GEARMULATOR_MDMM_KEYPROBE=1) lists them;
@@ -63,7 +64,7 @@ echo "data root: ${GEARMULATOR_DATA_ROOT}"
 run() {
 	local name="$1" label="$2" machine="$3"
 	shift 3
-	local wanted="NATIVE ENGINE|READING MACHINE"
+	local wanted="NATIVE ENGINE|READING MACHINE|CPU: the host has not started the audio yet"
 	echo "== ${label}: $*"
 	"$@" > "${out}/${name}-stdout.txt" 2> "${out}/${name}-stderr.txt" &
 	local pid=$!

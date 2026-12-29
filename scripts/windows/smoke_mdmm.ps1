@@ -5,7 +5,8 @@
 #   - its page runs in WebView2 (msedgewebview2.exe processes with the editors' profile folder), not in the
 #     Internet Explorer control;
 #   - the bridge went both ways: the page said "ready" (page -> plug-in, postMessage), the plug-in answered with
-#     the machine's state, and the page's engine key says "NATIVE ENGINE" or "READING MACHINE" (plug-in -> page, ExecuteScript). The
+#     the machine's state, and the page's engine key says "NATIVE ENGINE" or "READING MACHINE", or, on a runner with no audio device,
+#     its CPU meter says that no audio runs: the meter comes with the plug-in's message (plug-in -> page, ExecuteScript). The
 #     text is read through UI Automation (the page's accessibility tree), so the shipped build needs no log;
 #   - real keys reach the page: the window in front, a real click on the page, then Ctrl+C Ctrl+V Ctrl+X Ctrl+Z Ctrl+D
 #     and ? as real key presses, and the page's key probe (GEARMULATOR_MDMM_KEYPROBE=1) lists them;
@@ -182,8 +183,8 @@ foreach ($run in $runs) {
     foreach ($k in $runEnv.Keys) { Remove-Item -Path "env:$k" -ErrorAction SilentlyContinue }
     if ($run.ContainsKey('After')) { Start-Sleep -Seconds $run.After }
     $failureRun = $run.ContainsKey('Failure') -and $run.Failure
-    $wanted = if ($failureRun) { 'The editor page could not start' } else { 'NATIVE ENGINE or READING MACHINE' }
-    $wantedNames = @(if ($failureRun) { $wanted } else { 'NATIVE ENGINE'; 'READING MACHINE' })
+    $wanted = if ($failureRun) { 'The editor page could not start' } else { 'NATIVE ENGINE, READING MACHINE or no audio' }
+    $wantedNames = @(if ($failureRun) { $wanted } else { 'NATIVE ENGINE'; 'READING MACHINE'; 'CPU: the host has not started the audio yet' })
     $found = $false
     $names = @()
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
