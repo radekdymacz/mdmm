@@ -1,7 +1,8 @@
 // How close the native engine (elektron/native) sounds to the original's firmware: both play the same factory kits and
 // patterns of the user's own ROM, driven by the same MIDI, and every hit and every track is compared.
 //   mdEngineCompareTool <md|mm> <ROM> kits [n]             one hit of every track of the first n factory kits, per machine
-//   mdEngineCompareTool <md|mm> <ROM> pattern <1-128>...   each pattern whole, and each of its tracks alone
+//   mdEngineCompareTool <md|mm> <ROM> pattern <1-128>...   each pattern whole, and each of its tracks alone (both at 120 BPM)
+//   mdEngineCompareTool <md|mm> <ROM> hit <kit>:<track>... one hit in detail: the level over time and the loudest bands of each
 // Level: ours minus the ROM's, dB RMS. Distance: how far the A-weighted third-octave levels are apart over time, dB (the
 // phase does not count: 0-1 the same sound, 3 a clear difference, above 6 another sound). By hand; prints, writes nothing.
 
@@ -242,6 +243,7 @@ namespace
 	{
 		md::MachineModel id;
 		size_t tracks;
+		std::function<Bytes()> tempo;	// 120 BPM
 		std::function<Bytes(uint8_t)> loadKit, loadPattern;
 		std::function<Bytes(uint8_t, bool)> note, mute;	// of a track
 		std::function<std::string(uint8_t, size_t)> machine;	// of a kit and a track
@@ -264,7 +266,7 @@ namespace
 			if(const auto t = md.global().keymap[n]; t < 16)
 				notes[t] = n;
 		const auto channel = md.global().baseChannel;
-		Model m{md::MachineModel::Machinedrum, 16, [](const uint8_t _k) { return ed::mdLoadKit(_k); }, [](const uint8_t _p) { return ed::mdLoadPattern(_p); },
+		Model m{md::MachineModel::Machinedrum, 16, [] { return ed::mdSetTempo(120 * 24); }, [](const uint8_t _k) { return ed::mdLoadKit(_k); }, [](const uint8_t _p) { return ed::mdLoadPattern(_p); },
 			[=](const uint8_t _t, const bool _on) { return Bytes{static_cast<uint8_t>(0x90 | channel), notes[_t], static_cast<uint8_t>(_on ? 127 : 0)}; },
 			[=](const uint8_t _t, const bool _on) { return Bytes{static_cast<uint8_t>(0xb0 | (channel + _t / 4)), static_cast<uint8_t>(12 + _t % 4), static_cast<uint8_t>(_on ? 1 : 0)}; },
 			[=](const uint8_t _k, const size_t _t) { return std::string(ed::mdMachineName(kits[_k].models[_t])); },
@@ -283,7 +285,7 @@ namespace
 			if(const auto k = ed::decodeMmKit(d))
 				kits.push_back(*k);
 		const auto channel = mm.global().baseChannel;
-		Model m{md::MachineModel::Monomachine, 6, [](const uint8_t _k) { return ed::mmLoadKit(_k); }, [](const uint8_t _p) { return ed::mmLoadPattern(_p); },
+		Model m{md::MachineModel::Monomachine, 6, [] { return ed::mmSetTempo(120); }, [](const uint8_t _k) { return ed::mmLoadKit(_k); }, [](const uint8_t _p) { return ed::mmLoadPattern(_p); },
 			[=](const uint8_t _t, const bool _on) { return Bytes{static_cast<uint8_t>(0x90 | (channel + _t)), 60, static_cast<uint8_t>(_on ? 100 : 0)}; },
 			[=](const uint8_t _t, const bool _on) { return Bytes{static_cast<uint8_t>(0xb0 | (channel + _t)), 3, static_cast<uint8_t>(_on ? 1 : 0)}; },
 			[=](const uint8_t _k, const size_t _t) { const auto* const i = ed::mmMachine(kits[_k].machines[_t]); return std::string(i ? i->name : "?"); },
@@ -363,6 +365,46 @@ namespace
 				r.romSilent || r.ownSilent ? (" (silent: ROM " + std::to_string(r.romSilent) + ", ours " + std::to_string(r.ownSilent) + ")").c_str() : "");
 	}
 
+	void hit(Model& _m, Player& _rom, const uint8_t _kit, const uint8_t _track)
+	{
+		std::printf("kit %d %s, T%d %s\n", _kit + 1, _m.kitName(_kit).c_str(), _track + 1, _m.machine(_kit, _track).c_str());
+		constexpr double seconds = 1.2;
+		size_t i = 0;
+		for(auto* p : {&_rom, _m.own.get()})
+		{
+			p->send(_m.loadKit(_kit));
+			p->run(0.4);
+			p->send(_m.note(_track, true));
+			const auto a = fromOnset(p->run(seconds + 0.3), seconds);
+			p->send(_m.note(_track, false));
+			p->run(1);
+			const auto n = a.size() / 2;
+			std::printf("  %-4s level %6.1f dB, per 50 ms:", i++ ? "ours" : "ROM", level(a));
+			for(size_t at = 0; at + 2205 <= n; at += 2205)
+			{
+				Audio part(a.begin() + static_cast<std::ptrdiff_t>(at), a.begin() + static_cast<std::ptrdiff_t>(at + 2205));
+				part.insert(part.end(), a.begin() + static_cast<std::ptrdiff_t>(n + at), a.begin() + static_cast<std::ptrdiff_t>(n + at + 2205));
+				std::printf(" %.0f", level(part));
+			}
+			// the third octaves of the first 100 ms and of 300 to 400 ms, without the weighting
+			const auto all = bands(a);
+			for(const auto& [from, to] : {std::pair<size_t, size_t>{0, 4}, {13, 17}})
+			{
+				std::printf("\n       bands at %3zu ms:", from * 1000 * g_fft / 2 / 44100);
+				for(size_t b = 0; b < 29; ++b)
+				{
+					double e = 0;
+					for(auto f = from; f < std::min(to, all.size()); ++f)
+						e += std::pow(10, all[f][b] / 10);
+					const auto hz = 25 * std::pow(2, static_cast<double>(b) / 3);
+					std::printf(" %.0f", 10 * std::log10(e / static_cast<double>(to - from) + 1e-14) - aWeight(hz));
+				}
+			}
+			std::printf("\n");
+		}
+		std::printf("       (bands: third octaves from 25 Hz to 16 kHz)\n");
+	}
+
 	void pattern(Model& _m, Player& _rom, const uint8_t _pattern)
 	{
 		const auto kit = _m.patternKit(_pattern);
@@ -375,6 +417,7 @@ namespace
 			{
 				auto& p = *players[i];
 				p.send(_m.loadPattern(_pattern));
+				p.send(_m.tempo());
 				p.run(0.4);
 				for(uint8_t t = 0; t < _m.tracks; ++t)
 					p.send(_m.mute(t, solo >= 0 && solo != t));
@@ -400,9 +443,9 @@ int main(const int _argc, char** _argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 1024);
 	const std::string which = _argc > 3 ? _argv[1] : "", what = _argc > 3 ? _argv[3] : "";
-	if((which != "md" && which != "mm") || (what != "kits" && what != "pattern"))
+	if((which != "md" && which != "mm") || (what != "kits" && what != "pattern" && what != "hit"))
 	{
-		std::fputs("mdEngineCompareTool <md|mm> <ROM> kits [n] | pattern <1-128>...\n", stderr);
+		std::fputs("mdEngineCompareTool <md|mm> <ROM> kits [n] | pattern <1-128>... | hit <kit>:<track>...\n", stderr);
 		return 2;
 	}
 	try
@@ -425,6 +468,15 @@ int main(const int _argc, char** _argv)
 		const auto machine = std::make_unique<Rom>(rom, name, id);
 		if(what == "kits")
 			kits(model, *machine, std::min<size_t>(_argc > 4 ? static_cast<size_t>(std::atoi(_argv[4])) : 128, mm ? 128 : 64));
+		else if(what == "hit")
+			for(int i = 4; i < _argc; ++i)
+			{
+				const std::string at = _argv[i];
+				const auto colon = at.find(':');
+				const auto track = colon == std::string::npos ? 1 : std::atoi(at.c_str() + colon + 1);
+				hit(model, *machine, static_cast<uint8_t>(std::clamp(std::atoi(at.c_str()), 1, mm ? 128 : 64) - 1),
+					static_cast<uint8_t>(std::clamp(track, 1, static_cast<int>(model.tracks)) - 1));
+			}
 		else
 			for(int i = 4; i < _argc; ++i)
 				pattern(model, *machine, static_cast<uint8_t>(std::clamp(std::atoi(_argv[i]), 1, 128) - 1));

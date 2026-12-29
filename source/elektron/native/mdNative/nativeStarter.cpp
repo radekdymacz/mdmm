@@ -130,6 +130,7 @@ namespace mdNative
 		{
 			auto& k = _kits[s];
 			setName(k.name, g_sets[s].name);
+			k.masterFx[Kit::Eq][7] = 112;	// their start values are careful: the master GAIN brings them near the other kits
 			for(size_t t = 0; t < Kit::g_tracks; ++t)
 			{
 				const auto& v = (*g_sets[s].set)[t];

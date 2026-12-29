@@ -22,9 +22,9 @@ namespace mdNative
 
 	namespace
 	{
-		// The engine works about 14 dB below the machine's outputs. Set so that GND-SIN (LEV 100, velocity 100) has the level
-		// measured on the OS (doc/modern-ux/PROBES-manual-gaps.md, P9).
-		constexpr float g_outputGain = 5.0f;
+		// The engine's full scale is the machine's: on the ROM's own kits both have the same level at 1 (mdEngineCompareTool,
+		// 2026-12-29). It was 5 until then, set from one GND-SIN note (PROBES-manual-gaps.md, P9) with other master effects.
+		constexpr float g_outputGain = 1.0f;
 		constexpr size_t g_block = 64;
 		constexpr uint8_t g_level = 24;
 		constexpr std::array<uint8_t, 4> g_stateId{'N', 'M', 'D', '1'};

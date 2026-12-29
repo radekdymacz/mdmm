@@ -605,7 +605,7 @@ namespace
 		check(level("P-I-BD") < -90, "P-I-BD is excited by its recording");
 		check(level("P-I-ML") < -90, "P-I-ML is excited by its recording");
 		check(level("P-I-MT") > -72, "P-I-MT keeps the engine's sound");
-		check(level("ROM-01") > -50 && level("ROM-48") > -50, "the ROM slots hold the factory's samples");
+		check(level("ROM-01") > -60 && level("ROM-48") > -60, "the ROM slots hold the factory's samples");
 		check(level("ROM-02") < -90, "a slot without one is empty");
 		const auto& first = rig.md.samples()->rom[0];
 		check(first.name == "TONE" && first.rate == 22050 && first.pcm && *first.pcm == tone, "ROM-01 is listed");
