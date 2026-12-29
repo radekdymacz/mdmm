@@ -36,7 +36,7 @@ async function rig(mono) {
 		check(!machine.HEAPU8[why], "takes the original data", original.length + " bytes " + Buffer.from(machine.HEAPU8.subarray(why, machine.HEAPU8.indexOf(0, why))));
 	}
 	machine._mdmm_machine_start(mono); desk._mdmm_desk_start(mono);
-	const r = { up: [], down: [], lag: 0, page: [], state: null, frames: 0, busy: 0, peak: 0, id: 0 };
+	const r = { up: [], down: [], lag: 0, page: [], state: null, frames: 0, busy: 0, peak: 0, sides: [0, 0], id: 0 };
 	r.say = m => desk._mdmm_desk_page(put(desk, enc.encode(JSON.stringify([m]))));
 	r.toMachine = b => machine._mdmm_machine_receive(put(machine, b));
 	/* lag: how long a packet is under way, as in a page that is behind the sound */
@@ -45,7 +45,7 @@ async function rig(mono) {
 			for (let i = 0; i < 3; i++, r.frames += 128) {
 				const t = performance.now(); machine._mdmm_machine_render(0, 128); r.busy += performance.now() - t;
 				const at = machine._mdmm_machine_output() >> 2;
-				for (let k = 0; k < 256; k++) r.peak = Math.max(r.peak, Math.abs(machine.HEAPF32[at + k]));
+				for (let k = 0; k < 256; k++) { const v = machine.HEAPF32[at + k]; r.peak = Math.max(r.peak, Math.abs(v)); r.sides[k >> 7] += v * v; }
 			}
 			machine._mdmm_machine_take(1);
 			const now = r.frames / 44.1;
@@ -77,6 +77,10 @@ for (const mono of both) {
 	check(a.peak > 0.05 && a.peak < 1.5, "sounds", a.peak.toFixed(2));
 	const load = a.busy / ((a.frames - from) / 44.1);
 	check(load < 0.5, "faster than real time", (load * 100).toFixed(1) + " %");
+	/* every track panned to one side, then to the other: the two outputs are two channels */
+	const pan = v => { for (let t = 0; t < (mono ? 6 : 16); t++) a.do(mono ? { op: "param", t, page: 1, i: 6, v, k: 0 } : { op: "param", k: 0, t, i: 18, v }, 10); a.run(1500); a.sides = [0, 0]; a.run(2500); return a.sides[0] / (a.sides[1] || 1e-12); };
+	const left = pan(0), right = pan(127);
+	check(left > 4 && right < 0.25, "in stereo", `panned left ${left.toFixed(1)}, right ${right.toFixed(2)} (left over right)`);
 	a.do({ op: "stop" });
 
 	/* an edited value stays on screen, also when the page is seconds behind the sound */
