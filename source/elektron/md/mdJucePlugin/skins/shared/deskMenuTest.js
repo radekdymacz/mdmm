@@ -93,5 +93,13 @@ check(/Action::MenuPick/.test(editor) && /"editorMenu"/.test(editor), "the windo
 for (const id of ["zoom", "zoom-in", "zoom-actual", "window-size", "updates", "update-daily", "open-log-folder", "developer", "perf-capture"])
 	check(new RegExp(`"${id}"`).test(editor + state), `the plug-in's menu has "${id}"`);
 
+/* the engine menu: every shown entry once, engines first, the reset last; hidden ones stay out */
+{
+	const { engineMenuHtml, engineMenuText } = require("./deskMenu.js");
+	const o = (value, hidden = false) => ({ value, hidden }), sel = { options: [o("emu"), o("hw"), o("reset"), o("rom"), o("audio", true), o("plate"), o("own")] };
+	const html = engineMenuHtml(sel, x => `[${x.value}]`), order = [...html.matchAll(/\[(\w+)\]/g)].map(m => m[1]).join(" ");
+	check(order === "emu hw own rom plate reset", "engine menu: engines, files, settings, reset last, no hidden entry (" + order + ")");
+	check(engineMenuText("PLATE: MKI") === "<span>PLATE</span><b>MKI</b>" && engineMenuText("LOAD ROM") === "LOAD ROM", "engine menu: a switch's state apart from its name");
+}
 console.log(failures ? `deskMenuTest: FAIL (${failures})` : "deskMenuTest: PASS");
 process.exit(failures ? 1 : 0);

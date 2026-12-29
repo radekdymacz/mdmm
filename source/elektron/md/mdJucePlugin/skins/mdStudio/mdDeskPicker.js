@@ -131,8 +131,9 @@ function enhanceSelects(root) {
 function openK(btn) {
 	const sel = document.getElementById(btn.dataset.for); kFor = btn; const pop = $("#kpop"); let n = 0, h = "";
 	for (const node of sel.children) { if (node.tagName === "OPTGROUP") { h += `<div class="kgrp">${node.label}</div>`; for (const o of node.children) { h += kopt(o, sel); n++; } } else { h += kopt(node, sel); n++; } }
-	const cols = n > 18 ? 3 : n > 9 ? 2 : 1; pop.innerHTML = `<div class="klist" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${h}</div>`;
-	pop.hidden = false; pop.style.minWidth = Math.max(btn.offsetWidth, cols * 150) + "px"; placeK(); btn.setAttribute("aria-expanded", "true");
+	const eng = sel.id === "engsel"; if (eng) h = engineMenuHtml(sel, kopt);
+	const cols = eng ? 1 : n > 18 ? 3 : n > 9 ? 2 : 1; pop.classList.toggle("engmenu", eng); pop.innerHTML = `<div class="klist" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${h}</div>`;
+	pop.hidden = false; pop.style.minWidth = Math.max(btn.offsetWidth, eng ? 230 : cols * 150) + "px"; placeK(); btn.setAttribute("aria-expanded", "true");
 	(pop.querySelector(".kopt[aria-selected=true]") || pop.querySelector(".kopt"))?.focus({ preventScroll: true });
 }
 /* The popup beside its button, inside the window: below when it fits, else above; neither: the side
@@ -152,7 +153,7 @@ function placeK() {
 }
 addEventListener("resize", placeK);
 addEventListener("scroll", e => { if (!$("#kpop").contains(e.target)) placeK(); }, true);
-function kopt(o, sel) { if (o.hidden) return ""; return `<button class="kopt" role="option" data-v="${o.value}" aria-selected="${o.value === sel.value}"${o.disabled ? ` disabled aria-disabled="true" title="${o.title || "Not available"}"` : ""}>${o.text}</button>`; }
+function kopt(o, sel) { if (o.hidden) return ""; return `<button class="kopt" role="option" data-v="${o.value}" aria-selected="${o.value === sel.value}"${o.disabled ? ` disabled aria-disabled="true" title="${o.title || "Not available"}"` : ""}>${sel.id === "engsel" ? engineMenuText(o.text) : o.text}</button>`; }
 function closeK() { const pop = $("#kpop"); if (pop.hidden) return; pop.hidden = true; kFor?.setAttribute("aria-expanded", "false"); if (pendingRender) scheduleRender(); }
 document.addEventListener("click", e => {
 	const b = e.target.closest(".kselbtn"); if (b) { const same = kFor === b && !$("#kpop").hidden; closeK(); if (!same) openK(b); return; }

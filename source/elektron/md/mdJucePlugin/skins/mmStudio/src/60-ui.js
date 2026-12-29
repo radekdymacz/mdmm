@@ -174,8 +174,9 @@ function enhanceSelects(root){root.querySelectorAll("select").forEach(sel=>{if(s
  if(sel.disabled)b.disabled=true;b.innerHTML=`<span>${sel.selectedOptions[0]?.text??""}</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;sel.after(b)});markLearnChoices()}
 function openK(btn){const sel=document.getElementById(btn.dataset.for);kFor=btn;const pop=$("#kpop");let n=0,h="";
  for(const node of sel.children){if(node.tagName==="OPTGROUP"){h+=`<div class="kgrp">${node.label}</div>`;for(const o of node.children){h+=kopt(o,sel);n++}}else{h+=kopt(node,sel);n++}}
- const cols=n>24?4:n>18?3:n>9?2:1;pop.innerHTML=`<div class="klist" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${h}</div>`;
- pop.hidden=false;pop.style.minWidth=Math.max(btn.offsetWidth,cols*110)+"px";placeK();btn.setAttribute("aria-expanded","true");
+ const eng=sel.id==="engsel";if(eng)h=engineMenuHtml(sel,kopt);
+ const cols=eng?1:n>24?4:n>18?3:n>9?2:1;pop.classList.toggle("engmenu",eng);pop.innerHTML=`<div class="klist" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${h}</div>`;
+ pop.hidden=false;pop.style.minWidth=Math.max(btn.offsetWidth,eng?230:cols*110)+"px";placeK();btn.setAttribute("aria-expanded","true");
  (pop.querySelector(".kopt[aria-selected=true]")||pop.querySelector(".kopt"))?.focus({preventScroll:true})}
 /* The popup beside its button, inside the window (from the MD Editor): below when it fits, else above; neither:
    the side with more room, its height capped (the list scrolls). Fixed to the viewport, placed again on resize
@@ -189,7 +190,7 @@ function placeK(){const pop=$("#kpop"),btn=kFor;if(pop.hidden||!btn)return;if(!b
 addEventListener("resize",placeK);addEventListener("scroll",e=>{if(!$("#kpop").contains(e.target))placeK()},true);
 /* a menu or a picker is open: renders wait for it (busyNow), as for a drag */
 function menuOpen(){return!$("#kpop")?.hidden||!$("#machpop")?.hidden}
-function kopt(o,sel){if(o.hidden)return"";return`<button class="kopt" role="option" data-v="${o.value}" aria-selected="${o.value===sel.value}" ${o.disabled?"disabled":""}>${o.text}</button>`}
+function kopt(o,sel){if(o.hidden)return"";return`<button class="kopt" role="option" data-v="${o.value}" aria-selected="${o.value===sel.value}" ${o.disabled?"disabled":""}>${sel.id==="engsel"?engineMenuText(o.text):o.text}</button>`}
 function closeK(){const pop=$("#kpop");if(pop.hidden)return;pop.hidden=true;kFor?.setAttribute("aria-expanded","false")}
 document.addEventListener("click",e=>{const b=e.target.closest(".kselbtn");if(b){if(S.learn&&b.dataset.lpid)return;const same=kFor===b&&!$("#kpop").hidden;closeK();if(!same)openK(b);return}
  const o=e.target.closest("#kpop .kopt");if(o&&kFor){const sel=document.getElementById(kFor.dataset.for);sel.value=o.dataset.v;kFor.querySelector("span").textContent=sel.selectedOptions[0].text;closeK();kFor.focus();sel.dispatchEvent(new Event("change",{bubbles:true}));return}

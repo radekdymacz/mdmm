@@ -210,3 +210,9 @@ header>.hlp{margin-right:auto}
 .machpop .mf b{margin-right:8px}
 /* a low window: the Monomachine's lock parameters fit under the pattern shelf */
 @media (max-height:860px){.railparams .pkcol .pk{height:34px;min-height:0}}
+
+/* The engine menu: one list in groups, a switch's state at the right. */
+.engmenu .kopt{display:flex;align-items:center;justify-content:space-between;gap:16px;height:27px}
+.engmenu .kopt b{font:600 11px var(--mono);opacity:.75}
+.engmenu .kgrp{padding:8px 2px 1px}
+.engmenu .kgrp:first-child{padding-top:0}

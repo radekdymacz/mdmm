@@ -173,4 +173,20 @@ const DeskMenu = (() => {
 })();
 /* the modal layer's close for it (deskModal.js DIALOGS: Esc, a click outside) */
 function closeDeskMenu() { DeskMenu.close(); }
-if (typeof module !== "undefined") module.exports = { DeskMenu };
+
+
+/* The engine menu's list: the engines, then the files, then the settings, the reset last on its own. An
+   entry this table does not name is an engine. A switch ("KEEP MEMORY: ON") shows its state at the right.
+   Each editor's openK draws it; the choices themselves stay the select's options. */
+const ENGINE_MENU = [["Engine", null], ["Files", ["rom", "import", "export", "plusDrive"]],
+	["Settings", ["global", "audio", "memoryKeep", "followPlayed", "autoReceive", "padKeys", "plate"]], ["Reset", ["reset"]]];
+function engineMenuHtml(sel, optionHtml) {
+	const all = [...sel.options].filter(o => !o.hidden), named = ENGINE_MENU.flatMap(g => g[1] || []);
+	return ENGINE_MENU.map(([label, ids]) => {
+		const list = ids ? ids.map(v => all.find(o => o.value === v)).filter(Boolean) : all.filter(o => !named.includes(o.value));
+		return list.length ? `<div class="kgrp">${label}</div>` + list.map(o => optionHtml(o, sel)).join("") : "";
+	}).join("");
+}
+/* "NAME: STATE" as two parts, so the states stand in one column. */
+function engineMenuText(text) { const i = text.indexOf(": "); return i < 0 ? text : `<span>${text.slice(0, i)}</span><b>${text.slice(i + 2)}</b>`; }
+if (typeof module !== "undefined") module.exports = { DeskMenu, engineMenuHtml, engineMenuText };
