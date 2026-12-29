@@ -243,13 +243,13 @@ details.rules li{margin:0 0 5px;break-inside:avoid}
 :root{
   --plate:#d9dad6;--plate2:#cdcec9;--plate3:#e5e6e2;--print:var(--ui-ink);--print2:var(--ui-ink2);--print3:var(--ui-ink3);--rule:var(--ui-rule);--body:var(--ui-ink);
   --key:var(--ui-black);--key2:var(--ui-black2);--keytext:var(--ui-white);--keydim:var(--ui-keydim);--cream:var(--ui-cream);--creamtext:var(--ui-cream-ink);
-  --led:#ff3b2f;--ledoff:#8a3a33;--rec:#e0472e;--lcd:#dc4a2c;--ink:#0b0403;--labfill:#b07a4a;--labtext:var(--ui-white);--knob:var(--ui-black);
+  --led:#ff3b2f;--ledoff:#8a3a33;--rec:#e0472e;--lcd:#ca5036;--ink:#0b0403;--labfill:#b07a4a;--labtext:var(--ui-white);--knob:var(--ui-black);
   --trig:var(--led);--oxblood:var(--print);
 }
 :root[data-plate="mk2"]{
   --plate:#161716;--plate2:#0f100f;--plate3:#232422;--print:var(--ui-dink);--print2:var(--ui-dink2);--print3:var(--ui-dink3);--rule:var(--ui-drule);--body:var(--ui-dink);
   --key:var(--ui-dkey);--key2:var(--ui-dkey2);--keytext:var(--ui-white);--keydim:var(--ui-keydim);--cream:var(--ui-cream);--creamtext:var(--ui-cream-ink);
-  --ledoff:#4d1714;--lcd:#ef5a39;--ink:#3a0e08;--labfill:var(--ui-white);--labtext:var(--ui-black);--knob:#9c9c9c;
+  --ledoff:#4d1714;--lcd:#d9603f;--ink:#2e0b06;--labfill:var(--ui-white);--labtext:var(--ui-black);--knob:#9c9c9c;
 }
 body{color:var(--body)}
 .note,.edhint,.kv,.slot .route{color:var(--print2)}
@@ -1215,10 +1215,20 @@ body{box-sizing:border-box;overflow:hidden}
    screen in a 1fr row at height 100 %, and that WebKit made the screen 22 px taller than its row (the header and one gap), at every
    fader length. So the card is a column flexbox and the screen takes what is left by flex: no percentage height. */
 .fader{height:clamp(64px,calc(var(--pvh,100vh) - 770px),210px)!important}
+/* 1.0 (Radek, 2026-12-29): the mixer two thirds of the page, the signal path and the master effects one third; the faders
+   take what the strips have left. Below 1181 px the effects stack two by two and the page scrolls: the lengths above. */
+@media (min-width:1181px){
+#main>.panel.mixpanel{flex:2 1 0;min-height:0;display:flex;flex-direction:column}
+.mixpanel>.scroll{flex:1 1 auto;min-height:0;display:grid;grid-template-rows:minmax(0,1fr)}
+.mixpanel .strips{min-height:0;grid-template-rows:minmax(0,1fr)}
+.mixpanel .strip{min-height:0;grid-template-rows:auto auto minmax(64px,1fr);align-content:stretch}
+.mixpanel .fader{height:auto!important;min-height:0}
+#main>.panel.mixpanel~.fx4{flex:1 1 0}
+}
 .strip{padding:4px 3px;gap:4px}
 .strip .pc{height:22px}
 .flow{margin-top:8px;padding:4px 12px}
-#main>.fx4{flex:1 1 auto;min-height:0;align-items:stretch;margin-top:8px!important;gap:16px}
+#main>.fx4{flex:1 1 auto;min-height:166px;align-items:stretch;margin-top:8px!important;gap:16px}
 .fx4>.card{min-height:0;display:flex;flex-direction:column;gap:6px;padding-top:6px}
 .fx4>.card>*{flex:none}
 .fx4>.card>canvas.ed.sm{flex:1 1 0;height:auto!important;min-height:56px}
@@ -1869,19 +1879,20 @@ document.addEventListener("click",e=>{const b=e.target.closest(".kselbtn");if(b)
  if(!e.target.closest("#kpop"))closeK()},true);
 document.addEventListener("keydown",e=>{if($("#kpop").hidden)return;if(e.key==="Escape"){closeK();kFor?.focus();return}
  const opts=[...document.querySelectorAll("#kpop .kopt")],i=opts.indexOf(document.activeElement),d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d&&opts.length){e.preventDefault();opts[(i+d+opts.length)%opts.length].focus()}});
+const echoH=H=>(H-35)/1.25;
 ED.echo={draw(g,W,H){const v=S.mfx.echo.v,dt=Math.max(1,v.TIME)/256,fb=v.FB/64;grid(g,W,H);
-  g.strokeStyle=inkA(.35);g.setLineDash([3,3]);g.beginPath();g.moveTo(0,H-8-(H-22));g.lineTo(W,H-8-(H-22));g.stroke();g.setLineDash([]);
-  let a=1,x=0,k=0;g.fillStyle=cssv("--ink");while(x<=1&&k<40){const h=Math.min(1.25,a)*(H-22);g.fillRect(Math.round(x*W),H-8-h,k?4:6,h);x+=dt;a*=fb;k++;if(a<.02)break}
+  g.strokeStyle=inkA(.35);g.setLineDash([3,3]);g.beginPath();g.moveTo(0,H-8-echoH(H));g.lineTo(W,H-8-echoH(H));g.stroke();g.setLineDash([]);
+  let a=1,x=0,k=0;g.fillStyle=cssv("--ink");while(x<=1&&k<40){const h=Math.min(1.25,a)*echoH(H);g.fillRect(Math.round(x*W),H-8-h,k?4:6,h);x+=dt;a*=fb;k++;if(a<.02)break}
   label(g,fb>1?"echo taps · feedback grows!":"echo taps · 2 bars")},
  handles(W,H){const v=S.mfx.echo.v,dt=Math.max(1,v.TIME)/256,a2=Math.min(1.25,v.FB/64);
-  return[{x:dt*W+2,y:H-8-a2*(H-22),k:"TIME · FB",c:cssv("--ink"),drag:(x,y)=>{v.TIME=clamp(Math.round(x/W*256));v.FB=clamp(Math.round((H-8-y)/(H-22)*64))}}]}};
+  return[{x:dt*W+2,y:H-8-a2*echoH(H),k:"TIME · FB",c:cssv("--ink"),drag:(x,y)=>{v.TIME=clamp(Math.round(x/W*256));v.FB=clamp(Math.round((H-8-y)/echoH(H)*64))}}]}};
 ED.gate={draw(g,W,H){const v=S.mfx.gate.v,pre=v.PRED/127*.15,dec=.5+v.DEC/127*2.5,gate=v.GATE>=127?9:v.GATE/127*3,span=3.3;grid(g,W,H);
-  line(g,W,x=>{const t=x/W*span;if(t<pre)return H-8;if(t>pre+gate)return H-8;return H-8-(H-22)*Math.exp(-(t-pre)/(dec/4))},cssv("--ink"),2.2);
+  line(g,W,x=>{const t=x/W*span;if(t<pre)return H-8;if(t>pre+gate)return H-8;return H-8-(H-30)*Math.exp(-(t-pre)/(dec/4))},cssv("--ink"),2.2);
   if(v.GATE<127){const gx=(pre+gate)/span*W;g.strokeStyle=inkA(.6);g.setLineDash([3,3]);g.beginPath();g.moveTo(gx,6);g.lineTo(gx,H);g.stroke();g.setLineDash([])}
   label(g,v.GATE>=127?"reverb · gate off":"reverb · gated")},
  handles(W,H){const v=S.mfx.gate.v,span=3.3,pre=v.PRED/127*.15,dec=.5+v.DEC/127*2.5,gate=v.GATE>=127?3.2:v.GATE/127*3;
   return[{x:pre/span*W+6,y:H-10,k:"PRED",c:cssv("--ink"),drag:x=>{v.PRED=clamp(Math.round((x/W*span)/.15*127))}},
-   {x:(pre+dec/4)/span*W,y:H-8-(H-22)/Math.E,k:"DEC",c:cssv("--ink"),drag:x=>{v.DEC=clamp(Math.round(((x/W*span-pre)*4-.5)/2.5*127))}},
+   {x:(pre+dec/4)/span*W,y:H-8-(H-30)/Math.E,k:"DEC",c:cssv("--ink"),drag:x=>{v.DEC=clamp(Math.round(((x/W*span-pre)*4-.5)/2.5*127))}},
    {x:Math.min(W-6,(pre+gate)/span*W),y:14,k:"GATE",c:cssv("--ink"),drag:x=>{const t=x/W*span-pre;v.GATE=t>=3.05?127:clamp(Math.round(t/3*127))}}]}};
 
 

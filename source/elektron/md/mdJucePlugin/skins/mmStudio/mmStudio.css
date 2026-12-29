@@ -1653,9 +1653,10 @@ body{box-sizing:border-box;overflow:hidden}
 /* Mix: the faders and the routing diagram share the height */
 /* the routing graph is as tall as its width needs (no letterbox); the strips' faders take the rest of the page, up to a
    fader's length (470 px strips, B-004), and the routing follows right under them: a window taller than that has its
-   room under the page, not as a gap between the strips and the routing */
-#main>.routewrap{flex:1 1 auto;min-height:0;grid-template-rows:minmax(0,470px) auto auto auto;align-content:start}
-#main>.routewrap>.strips6{min-height:0;max-height:470px}
+   room under the page, not as a gap between the strips and the routing. 1.0 (Radek, 2026-12-29): no such limit, the
+   mixer takes all the height the routing leaves */
+#main>.routewrap{flex:1 1 auto;min-height:0;grid-template-rows:minmax(0,1fr) auto auto auto}
+#main>.routewrap>.strips6{min-height:0}
 svg.route{width:100%;height:auto;aspect-ratio:1200/146;min-height:0}
 /* Shift + M prepares a mute, as the MD Editor (P7): "+" unmute, "X" mute, blinking until Shift comes up */
 .ms.m.prep{box-shadow:inset 0 0 0 2px var(--led);position:relative;color:transparent!important}
@@ -2783,6 +2784,42 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .padd.q{animation:blink .8s steps(2) infinite}
 @media (prefers-reduced-motion:reduce){.padd.q{animation:none}}
 .whatplays .playsline{display:flex;min-width:0;margin-bottom:8px}
+/* One grid for the three columns (Radek, 2026-12-29): the headings, then a row of 28 px (the loaded song, the PATTERN · CHAIN ·
+   SONG keys, the song's shape), then a second one (the slot keys, what plays, the top of the arrangement), and one bottom line. */
+@media (min-width:1240px){
+.songui.lay2.withlib>.songlib{align-self:stretch!important;display:flex;flex-direction:column;gap:10px;min-height:0;padding-bottom:0}
+.songui.lay2.withlib .songlib>header,.songui.lay2.withlib .whatplays>header,.songui.lay2.withlib .arrcard>header{height:16px;min-height:16px;margin:0;align-items:center;flex-wrap:nowrap;overflow:visible;white-space:nowrap}
+.songui.lay2.withlib .arrcard>header{gap:14px}
+.songui.lay2.withlib .arrcard>header .note{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;font-size:12px}
+.songui.lay2.withlib .phead .note{font-size:12px;margin-left:auto}
+.songlib>*{flex:none}
+.songlib .sltop{height:28px;flex-wrap:nowrap}
+.songlib .sltop .lcdchip{height:28px;box-sizing:border-box;display:block;line-height:28px;padding-top:0;padding-bottom:0;white-space:nowrap}
+.songlib .sltop .slnote{margin-left:auto;white-space:nowrap}
+.songlib .slacts{height:28px;align-items:center;justify-content:space-between}
+.songlib .slacts button{height:28px}
+.songlib .libgrid.songs{flex:1 1 0;min-height:0;max-height:none;grid-auto-rows:minmax(32px,1fr);align-content:stretch;padding:3px}
+.songlib .libgrid.songs .ls{padding-top:1px;padding-bottom:1px}
+.songlib .slfoot{min-height:34px;margin:0}
+.songui.lay2.withlib>.songleft{display:flex;flex-direction:column;gap:14px}
+.songleft>.card{flex:none}
+/* Selected row: its keys are one row under the heading */
+.songui.lay2.withlib .songleft>.card:not(.whatplays)>header{flex-wrap:wrap;gap:8px}
+.songui.lay2.withlib .songleft .rowacts{flex:1 1 100%;display:flex;flex-wrap:nowrap;gap:3px}
+.songui.lay2.withlib .songleft .rowacts button{flex:1 1 auto;height:26px;padding:0 5px;font:600 11px var(--sans);white-space:nowrap}
+.songleft>.whatplays{flex:1 0 auto;display:flex;flex-direction:column;gap:10px}
+.whatplays .pmodekeys{height:28px;gap:4px;flex-wrap:nowrap}
+.whatplays .pmodekeys .pkey{flex:1 1 0;justify-content:center;height:28px;padding:0 6px;font-size:12px}
+.whatplays .playsline{height:28px;margin:0}
+.songleft .whatplays .playsline .playschip{height:28px;box-sizing:border-box;line-height:28px;padding-top:0!important;padding-bottom:0!important}
+.whatplays .banks{margin:0}
+.whatplays .pgridp{flex:1 1 auto;grid-auto-rows:minmax(40px,1fr)}
+.whatplays .pgridp .padd{height:auto;align-content:start;padding-top:6px}
+.whatplays .pnote{min-height:34px;margin:0}
+.songui.lay2.withlib>.arrcard{grid-template-rows:16px 28px minmax(0,1fr);gap:10px}
+.arrcard .durbar{height:auto}
+}
+@media (max-width:1900px){.arrcard header .note .gopt{display:none}}
 /* 0.6 wave 4: COPY / PASTE / CLEAR what (skins/shared/deskWhat.js) */
 /* COPY / PASTE / CLEAR what (deskWhat.js, both editors): the ▾ beside the LCD's COPY CLR PASTE, the dialog's ticks
    grouped PATTERN and KIT, the target tracks, and the Sound page's LFO ⋯ (Machinedrum). The page's tokens (light and

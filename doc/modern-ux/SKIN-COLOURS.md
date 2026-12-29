@@ -1,5 +1,7 @@
 # Skin colours, true to the product photos (0.6, branch `feat/0.6-skins`)
 
+Update 2026-12-29 (Radek, for 1.0: the orange a little calmer): the Machinedrum LCD is #ca5036 on MKI (was #dc4a2c, pixels #0b0403) and #d9603f on MKII (was #ef5a39, pixels now #2e0b06, were #3a0e08). Text on it: 4.5:1 or better.
+
 Update 2026-10-17 (I-045 to I-050, a beta tester on Discord): the Machinedrum MKI LCD is reddish orange (#dc4a2c) with black pixels (#0b0403) instead of green; the Monomachine MKII unlit LEDs take the MKI burgundy (#7b4035); the MKII print under the Monomachine display is gone.
 
 Radek, 2026-10-12: the Monomachine Editor looks like the machines in the product photos; the MKI / MKII plate key

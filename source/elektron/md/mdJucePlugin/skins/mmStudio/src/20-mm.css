@@ -646,9 +646,10 @@ body{box-sizing:border-box;overflow:hidden}
 /* Mix: the faders and the routing diagram share the height */
 /* the routing graph is as tall as its width needs (no letterbox); the strips' faders take the rest of the page, up to a
    fader's length (470 px strips, B-004), and the routing follows right under them: a window taller than that has its
-   room under the page, not as a gap between the strips and the routing */
-#main>.routewrap{flex:1 1 auto;min-height:0;grid-template-rows:minmax(0,470px) auto auto auto;align-content:start}
-#main>.routewrap>.strips6{min-height:0;max-height:470px}
+   room under the page, not as a gap between the strips and the routing. 1.0 (Radek, 2026-12-29): no such limit, the
+   mixer takes all the height the routing leaves */
+#main>.routewrap{flex:1 1 auto;min-height:0;grid-template-rows:minmax(0,1fr) auto auto auto}
+#main>.routewrap>.strips6{min-height:0}
 svg.route{width:100%;height:auto;aspect-ratio:1200/146;min-height:0}
 /* Shift + M prepares a mute, as the MD Editor (P7): "+" unmute, "X" mute, blinking until Shift comes up */
 .ms.m.prep{box-shadow:inset 0 0 0 2px var(--led);position:relative;color:transparent!important}

@@ -247,13 +247,13 @@ details.rules li{margin:0 0 5px;break-inside:avoid}
 :root{
   --plate:#d9dad6;--plate2:#cdcec9;--plate3:#e5e6e2;--print:var(--ui-ink);--print2:var(--ui-ink2);--print3:var(--ui-ink3);--rule:var(--ui-rule);--body:var(--ui-ink);
   --key:var(--ui-black);--key2:var(--ui-black2);--keytext:var(--ui-white);--keydim:var(--ui-keydim);--cream:var(--ui-cream);--creamtext:var(--ui-cream-ink);
-  --led:#ff3b2f;--ledoff:#8a3a33;--rec:#e0472e;--lcd:#dc4a2c;--ink:#0b0403;--labfill:#b07a4a;--labtext:var(--ui-white);--knob:var(--ui-black);
+  --led:#ff3b2f;--ledoff:#8a3a33;--rec:#e0472e;--lcd:#ca5036;--ink:#0b0403;--labfill:#b07a4a;--labtext:var(--ui-white);--knob:var(--ui-black);
   --trig:var(--led);--oxblood:var(--print);
 }
 :root[data-plate="mk2"]{
   --plate:#161716;--plate2:#0f100f;--plate3:#232422;--print:var(--ui-dink);--print2:var(--ui-dink2);--print3:var(--ui-dink3);--rule:var(--ui-drule);--body:var(--ui-dink);
   --key:var(--ui-dkey);--key2:var(--ui-dkey2);--keytext:var(--ui-white);--keydim:var(--ui-keydim);--cream:var(--ui-cream);--creamtext:var(--ui-cream-ink);
-  --ledoff:#4d1714;--lcd:#ef5a39;--ink:#3a0e08;--labfill:var(--ui-white);--labtext:var(--ui-black);--knob:#9c9c9c;
+  --ledoff:#4d1714;--lcd:#d9603f;--ink:#2e0b06;--labfill:var(--ui-white);--labtext:var(--ui-black);--knob:#9c9c9c;
 }
 body{color:var(--body)}
 .note,.edhint,.kv,.slot .route{color:var(--print2)}
@@ -1311,10 +1311,20 @@ body{box-sizing:border-box;overflow:hidden}
    screen in a 1fr row at height 100 %, and that WebKit made the screen 22 px taller than its row (the header and one gap), at every
    fader length. So the card is a column flexbox and the screen takes what is left by flex: no percentage height. */
 .fader{height:clamp(64px,calc(var(--pvh,100vh) - 770px),210px)!important}
+/* 1.0 (Radek, 2026-12-29): the mixer two thirds of the page, the signal path and the master effects one third; the faders
+   take what the strips have left. Below 1181 px the effects stack two by two and the page scrolls: the lengths above. */
+@media (min-width:1181px){
+#main>.panel.mixpanel{flex:2 1 0;min-height:0;display:flex;flex-direction:column}
+.mixpanel>.scroll{flex:1 1 auto;min-height:0;display:grid;grid-template-rows:minmax(0,1fr)}
+.mixpanel .strips{min-height:0;grid-template-rows:minmax(0,1fr)}
+.mixpanel .strip{min-height:0;grid-template-rows:auto auto minmax(64px,1fr);align-content:stretch}
+.mixpanel .fader{height:auto!important;min-height:0}
+#main>.panel.mixpanel~.fx4{flex:1 1 0}
+}
 .strip{padding:4px 3px;gap:4px}
 .strip .pc{height:22px}
 .flow{margin-top:8px;padding:4px 12px}
-#main>.fx4{flex:1 1 auto;min-height:0;align-items:stretch;margin-top:8px!important;gap:16px}
+#main>.fx4{flex:1 1 auto;min-height:166px;align-items:stretch;margin-top:8px!important;gap:16px}
 .fx4>.card{min-height:0;display:flex;flex-direction:column;gap:6px;padding-top:6px}
 .fx4>.card>*{flex:none}
 .fx4>.card>canvas.ed.sm{flex:1 1 0;height:auto!important;min-height:56px}
@@ -2228,6 +2238,42 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .padd.q{animation:blink .8s steps(2) infinite}
 @media (prefers-reduced-motion:reduce){.padd.q{animation:none}}
 .whatplays .playsline{display:flex;min-width:0;margin-bottom:8px}
+/* One grid for the three columns (Radek, 2026-12-29): the headings, then a row of 28 px (the loaded song, the PATTERN · CHAIN ·
+   SONG keys, the song's shape), then a second one (the slot keys, what plays, the top of the arrangement), and one bottom line. */
+@media (min-width:1240px){
+.songui.lay2.withlib>.songlib{align-self:stretch!important;display:flex;flex-direction:column;gap:10px;min-height:0;padding-bottom:0}
+.songui.lay2.withlib .songlib>header,.songui.lay2.withlib .whatplays>header,.songui.lay2.withlib .arrcard>header{height:16px;min-height:16px;margin:0;align-items:center;flex-wrap:nowrap;overflow:visible;white-space:nowrap}
+.songui.lay2.withlib .arrcard>header{gap:14px}
+.songui.lay2.withlib .arrcard>header .note{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;font-size:12px}
+.songui.lay2.withlib .phead .note{font-size:12px;margin-left:auto}
+.songlib>*{flex:none}
+.songlib .sltop{height:28px;flex-wrap:nowrap}
+.songlib .sltop .lcdchip{height:28px;box-sizing:border-box;display:block;line-height:28px;padding-top:0;padding-bottom:0;white-space:nowrap}
+.songlib .sltop .slnote{margin-left:auto;white-space:nowrap}
+.songlib .slacts{height:28px;align-items:center;justify-content:space-between}
+.songlib .slacts button{height:28px}
+.songlib .libgrid.songs{flex:1 1 0;min-height:0;max-height:none;grid-auto-rows:minmax(32px,1fr);align-content:stretch;padding:3px}
+.songlib .libgrid.songs .ls{padding-top:1px;padding-bottom:1px}
+.songlib .slfoot{min-height:34px;margin:0}
+.songui.lay2.withlib>.songleft{display:flex;flex-direction:column;gap:14px}
+.songleft>.card{flex:none}
+/* Selected row: its keys are one row under the heading */
+.songui.lay2.withlib .songleft>.card:not(.whatplays)>header{flex-wrap:wrap;gap:8px}
+.songui.lay2.withlib .songleft .rowacts{flex:1 1 100%;display:flex;flex-wrap:nowrap;gap:3px}
+.songui.lay2.withlib .songleft .rowacts button{flex:1 1 auto;height:26px;padding:0 5px;font:600 11px var(--sans);white-space:nowrap}
+.songleft>.whatplays{flex:1 0 auto;display:flex;flex-direction:column;gap:10px}
+.whatplays .pmodekeys{height:28px;gap:4px;flex-wrap:nowrap}
+.whatplays .pmodekeys .pkey{flex:1 1 0;justify-content:center;height:28px;padding:0 6px;font-size:12px}
+.whatplays .playsline{height:28px;margin:0}
+.songleft .whatplays .playsline .playschip{height:28px;box-sizing:border-box;line-height:28px;padding-top:0!important;padding-bottom:0!important}
+.whatplays .banks{margin:0}
+.whatplays .pgridp{flex:1 1 auto;grid-auto-rows:minmax(40px,1fr)}
+.whatplays .pgridp .padd{height:auto;align-content:start;padding-top:6px}
+.whatplays .pnote{min-height:34px;margin:0}
+.songui.lay2.withlib>.arrcard{grid-template-rows:16px 28px minmax(0,1fr);gap:10px}
+.arrcard .durbar{height:auto}
+}
+@media (max-width:1900px){.arrcard header .note .gopt{display:none}}
 /* 0.6 wave 4: COPY / PASTE / CLEAR what (skins/shared/deskWhat.js) */
 /* COPY / PASTE / CLEAR what (deskWhat.js, both editors): the ▾ beside the LCD's COPY CLR PASTE, the dialog's ticks
    grouped PATTERN and KIT, the target tracks, and the Sound page's LFO ⋯ (Machinedrum). The page's tokens (light and

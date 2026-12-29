@@ -166,7 +166,7 @@ const MdJourneys = (() => {
 				c.seen = {}; c.toasts = {};
 				for (const pl of ["mk1", "mk2"]) { if (document.documentElement.dataset.plate !== pl) { await u.pick("engsel", "plate"); c.toasts[pl] = $1("#toast").textContent; c.on = $1("#toast").classList.contains("on"); } await sleep(200); c.seen[pl] = { box: lcdBox(), lcd: plateTok("--lcd"), ink: plateTok("--ink") }; }
 				if (document.documentElement.dataset.plate !== c.p0) await u.pick("engsel", "plate");
-			}, screen: c => ok(c.seen.mk1.box === c.seen.mk2.box && c.seen.mk1.lcd !== c.seen.mk2.lcd && /^#d/.test(c.seen.mk1.lcd) && contrast(c.seen.mk1.lcd, c.seen.mk1.ink) >= 4.5 && contrast(c.seen.mk1.ink, "#000000") < 1.6 && Object.values(c.toasts).every(t => /^MK/.test(t)), JSON.stringify(c.seen) + JSON.stringify(c.toasts)) }
+			}, screen: c => ok(c.seen.mk1.box === c.seen.mk2.box && c.seen.mk1.lcd !== c.seen.mk2.lcd && /^#[cd]/.test(c.seen.mk1.lcd) && contrast(c.seen.mk1.lcd, c.seen.mk1.ink) >= 4.5 && contrast(c.seen.mk1.ink, "#000000") < 1.6 && Object.values(c.toasts).every(t => /^MK/.test(t)), JSON.stringify(c.seen) + JSON.stringify(c.toasts)) }
 		]
 	};
 	const wsKeys = {

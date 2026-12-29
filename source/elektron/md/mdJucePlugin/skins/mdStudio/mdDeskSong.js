@@ -131,7 +131,7 @@ function renderSong() {
   <div class="banks">${[..."ABCDEFGH"].map((b, k) => `<button class="bank ${k === S.bank ? "on" : ""}" data-bank="${k}"><i class="led"></i>${b}</button>`).join("")}</div>
   <div class="pgridp">${Array.from({ length: 16 }, (_, k) => pad(S.bank * 16 + k)).join("")}</div>
   ${chain ? chainFooter() : `<p class="note pnote">${hint}</p>`}`;
-	const head = `<header class="phead"><div class="pmodekeys" data-set="songpick" role="group" aria-label="What the machine plays, and what a pad click does">${SONG_PICKS.map(([v, t]) => `<button class="pkey" data-v="${v}" aria-pressed="${pick === v}"><i class="led"></i><span>${t}</span></button>`).join("")}<span class="note">what plays, what a pad click does</span></div></header>`;
+	const head = `<header class="phead"><h3>Patterns</h3><span class="note">what plays, what a pad click does</span></header><div class="pmodekeys" data-set="songpick" role="group" aria-label="What the machine plays, and what a pad click does">${SONG_PICKS.map(([v, t]) => `<button class="pkey" data-v="${v}" aria-pressed="${pick === v}"><i class="led"></i><span>${t}</span></button>`).join("")}</div>`;
 	let insp = "";
 	if (!sel.type) {
 		const L = patLen(sel.pat), o = sel.ofs || 0, ln = rowLen(sel);
@@ -155,7 +155,7 @@ function renderSong() {
 	const mode = (V.songMode === true ? "songmode" : V.songMode === false ? "patmode" : "") + (V.songMode === true && V.playing ? " songplaying" : "");
 	$("#main").innerHTML = `<div class="songui lay2 withlib ${mode}">${SongSlots.html()}<div class="songleft"><section class="card whatplays ${V.songMode === true ? "song" : V.songMode === false ? "pattern" : ""} ${chain ? "chainmode" : ""}">${head}${palette}</section>
    ${pick === "song" ? `<section class="card"><header><h3>Selected row</h3><span class="rowacts"><button data-rowact="from" title="Play the song from this row (Enter): SONG mode, the row from its first step">▶ From here</button><button data-rowact="up" title="Move left">←</button><button data-rowact="down" title="Move right">→</button><button data-rowact="dup">Duplicate</button><button data-rowact="loop">Add loop</button><button data-rowact="del" class="danger">Delete</button></span></header><div class="insp">${insp}</div></section>` : ""}</div>
-  <section class="card arrcard"><header><h3>Arrangement</h3><span class="arrstate" id="arrstate">${arrState()}</span><span class="note">${V.song.length} of 256 rows · drag patterns onto the grid · drag cells to move · Delete removes</span></header>
+  <section class="card arrcard"><header><h3>Arrangement</h3><span class="arrstate" id="arrstate">${arrState()}</span><span class="note" title="Drag patterns onto the grid · drag cells to move · Delete removes">${V.song.length} of 256 rows<span class="gopt"> · drag patterns onto the grid · drag cells to move · Delete removes</span></span></header>
     <div class="durbar" title="Song shape by time (length × repeats); in SONG mode it fills up to the row that plays">${V.song.map((r, i) => r.type ? `<i class="db dbm" data-i="${i}"></i>` : `<i class="db ${i === S.songSel ? "sel" : ""}" data-row="${i}" data-i="${i}" style="flex:${rowLen(r) * r.rep} 1 0"></i>`).join("")}</div>
     <div class="slotgrid" id="tl">${Array.from({ length: 16 }, (_, line) => `<span class="sglab">${String(line * 16 + 1).padStart(3, "0")}</span>${Array.from({ length: 16 }, (_, c) => {
 		const i = line * 16 + c, r = V.song[i];

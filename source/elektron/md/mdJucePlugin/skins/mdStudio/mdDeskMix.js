@@ -5,7 +5,7 @@
 
 /* ===== Mix ===== */
 function renderMix() {
-	$("#main").innerHTML = `<div class="panel pad">
+	$("#main").innerHTML = `<div class="panel pad mixpanel">
  <div class="scroll"><div class="strips">${V.tracks.map((t, i) => {
 		const out = t.out || "MAIN", direct = out !== "MAIN"; return `<div class="strip ${i === S.sel ? "sel" : ""} ${direct ? "direct" : ""}" data-sel="${i}" style="${audible(i) ? "" : "opacity:.5"}">
   <div class="top2"><span class="tn">${i + 1}</span><span class="tnm" title="${t.name}">${t.m}</span><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when track ${i + 1} trigs"></i></div>
@@ -49,28 +49,30 @@ ED.dyn = {
 		{ x: W - 6, y: H - 6 - this.out(1) * (H - 12), k: "RTIO", c: cssv("--ink"), drag: (x, y) => { const o = (H - 6 - y) / (H - 12), th = v.TRHD / 127; const r = (1 - th) / Math.max(.01, o - th); return { RTIO: clamp(Math.round((r - 1) / 9 * 127)) }; } }];
 	}
 };
+/* one full echo on the screen; 1.25 of it (feedback that grows) ends under the caption */
+const echoH = H => (H - 35) / 1.25;
 ED.echo = {
 	to: toMfx("echo"),
 	draw(g, W, H) {
 		const v = V.mfx.echo.v, dt = Math.max(1, v.TIME) / 256, fb = v.FB / 64; grid(g, W, H);
-		g.strokeStyle = inkA(.35); g.setLineDash([3, 3]); g.beginPath(); g.moveTo(0, H - 8 - (H - 22)); g.lineTo(W, H - 8 - (H - 22)); g.stroke(); g.setLineDash([]);
-		let a = 1, x = 0, k = 0; g.fillStyle = cssv("--ink"); while (x <= 1 && k < 40) { const h = Math.min(1.25, a) * (H - 22); g.fillRect(Math.round(x * W), H - 8 - h, k ? 4 : 6, h); x += dt; a *= fb; k++; if (a < .02) break; }
+		g.strokeStyle = inkA(.35); g.setLineDash([3, 3]); g.beginPath(); g.moveTo(0, H - 8 - echoH(H)); g.lineTo(W, H - 8 - echoH(H)); g.stroke(); g.setLineDash([]);
+		let a = 1, x = 0, k = 0; g.fillStyle = cssv("--ink"); while (x <= 1 && k < 40) { const h = Math.min(1.25, a) * echoH(H); g.fillRect(Math.round(x * W), H - 8 - h, k ? 4 : 6, h); x += dt; a *= fb; k++; if (a < .02) break; }
 		label(g, fb > 1 ? "echo taps · feedback grows!" : "echo taps · 2 bars");
 	},
-	handles(W, H) { const v = V.mfx.echo.v, dt = Math.max(1, v.TIME) / 256, a2 = Math.min(1.25, v.FB / 64); return [{ x: dt * W + 2, y: H - 8 - a2 * (H - 22), k: "TIME · FB", c: cssv("--ink"), drag: (x, y) => ({ TIME: clamp(Math.round(x / W * 256)), FB: clamp(Math.round((H - 8 - y) / (H - 22) * 64)) }) }]; }
+	handles(W, H) { const v = V.mfx.echo.v, dt = Math.max(1, v.TIME) / 256, a2 = Math.min(1.25, v.FB / 64); return [{ x: dt * W + 2, y: H - 8 - a2 * echoH(H), k: "TIME · FB", c: cssv("--ink"), drag: (x, y) => ({ TIME: clamp(Math.round(x / W * 256)), FB: clamp(Math.round((H - 8 - y) / echoH(H) * 64)) }) }]; }
 };
 ED.gate = {
 	to: toMfx("gate"),
 	draw(g, W, H) {
 		const v = V.mfx.gate.v, pre = v.PRED / 127 * .15, dec = .5 + v.DEC / 127 * 2.5, gate = v.GATE >= 127 ? 9 : v.GATE / 127 * 3, span = 3.3; grid(g, W, H);
-		line(g, W, x => { const t = x / W * span; if (t < pre) return H - 8; if (t > pre + gate) return H - 8; return H - 8 - (H - 22) * Math.exp(-(t - pre) / (dec / 4)); }, cssv("--ink"), 2.2);
+		line(g, W, x => { const t = x / W * span; if (t < pre) return H - 8; if (t > pre + gate) return H - 8; return H - 8 - (H - 30) * Math.exp(-(t - pre) / (dec / 4)); }, cssv("--ink"), 2.2);
 		if (v.GATE < 127) { const gx = (pre + gate) / span * W; g.strokeStyle = inkA(.6); g.setLineDash([3, 3]); g.beginPath(); g.moveTo(gx, 6); g.lineTo(gx, H); g.stroke(); g.setLineDash([]); }
 		label(g, v.GATE >= 127 ? "reverb · gate off" : "reverb · gated");
 	},
 	handles(W, H) {
 		const v = V.mfx.gate.v, span = 3.3, pre = v.PRED / 127 * .15, dec = .5 + v.DEC / 127 * 2.5, gate = v.GATE >= 127 ? 3.2 : v.GATE / 127 * 3;
 		return [{ x: pre / span * W + 6, y: H - 10, k: "PRED", c: cssv("--ink"), drag: x => ({ PRED: clamp(Math.round((x / W * span) / .15 * 127)) }) },
-		{ x: (pre + dec / 4) / span * W, y: H - 8 - (H - 22) / Math.E, k: "DEC", c: cssv("--ink"), drag: x => ({ DEC: clamp(Math.round(((x / W * span - pre) * 4 - .5) / 2.5 * 127)) }) },
+		{ x: (pre + dec / 4) / span * W, y: H - 8 - (H - 30) / Math.E, k: "DEC", c: cssv("--ink"), drag: x => ({ DEC: clamp(Math.round(((x / W * span - pre) * 4 - .5) / 2.5 * 127)) }) },
 		{ x: Math.min(W - 6, (pre + gate) / span * W), y: 14, k: "GATE", c: cssv("--ink"), drag: x => { const t = x / W * span - pre; return { GATE: t >= 3.05 ? 127 : clamp(Math.round(t / 3 * 127)) }; } }];
 	}
 };

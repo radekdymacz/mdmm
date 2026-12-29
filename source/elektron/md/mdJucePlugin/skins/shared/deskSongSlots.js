@@ -49,9 +49,10 @@ const SongSlots = (() => {
 		const s = m.slots[sel], cur = m.slots[m.cur], loaded = !!s && s.loaded, same = sel === m.cur;
 		const dis = c => c ? " disabled" : "";
 		const chip = `${nn(m.cur)} ${esc(cur && cur.loaded ? cur.name || "(no name)" : "…")} · ${m.edited ? "EDITED" : "LOADED"}`;
+		const warn = /songwarn/.test(m.note || "");	/* a warning with a key has its own row; the song's length stands beside its name */
 		const clipTip = m.clip != null ? `Paste song ${nn(m.clip)} into ${nn(sel)}. ` : "Copy a song first. ";
 		return `<aside class="songlib card" aria-label="Songs"><header><h3>Songs</h3><span>${m.count} slots</span></header>
- <div class="sltop"><span class="lcdchip" title="The machine's song: the one the arrangement edits. ${m.edited ? "Edited here: the machine loads the edits when it is stopped." : "The machine has loaded what is shown."}">${chip}</span></div>${m.note || ""}
+ <div class="sltop"><span class="lcdchip" title="The machine's song: the one the arrangement edits. ${m.edited ? "Edited here: the machine loads the edits when it is stopped." : "The machine has loaded what is shown."}">${chip}</span>${warn ? "" : m.note || ""}</div>${warn ? m.note : ""}
  <div class="slacts"><span class="sgrp"><button data-sa="load"${dis(same || !loaded || m.playing)} title="${same ? "That is the machine's song. " : m.playing ? "The machine loads another song only when it is stopped. " : ""}LOAD SONG: the machine plays this song in SONG mode (Enter)">Load</button>`
 			+ `<button class="cream" data-sa="save" title="SAVE SONG: the machine's song into its slot, with its name">Save</button>`
 			+ `<button data-sa="saveas"${dis(same || !loaded)} title="${same ? "The selected slot is the machine's song: Save stores it. " : ""}The machine's song, with a name, into slot ${nn(sel)}">Save to…</button></span>`
