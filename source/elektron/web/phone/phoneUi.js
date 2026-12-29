@@ -1,0 +1,581 @@
+"use strict";
+/* The phone version's screens, part 1: what is on the screen (state), how it gets there (paint), the display, playing,
+   recording, and every gesture. Part 2 (phonePages.js) draws the pages. A page is a string of HTML; paint() makes the
+   screen like it, element by element, so an element under a finger stays the same element. What moves with the music
+   (the playing step, hits) is set on the elements directly (live()), never through a page's string. */
+const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const ico = (d, s = 20, w = 1.7, vb = 16) => `<svg class="i" aria-hidden="true" viewBox="0 0 ${vb} ${vb}" width="${s}" height="${s}" stroke-width="${w}"><path d="${d}"/></svg>`;
+const line = (d, w = 3, c = "currentColor") => `<svg class="g" aria-hidden="true" viewBox="0 0 200 100" preserveAspectRatio="none"><path d="${d}" stroke="${c}" stroke-width="${w}"/></svg>`;
+const NAMES = ["Machinedrum", "Monomachine"], calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* the desktop editors' tables name knobs as they are; each machine's own choices on the screen live here */
+const fresh = mm => ({ tr: 0, sec: mm ? "flt" : "syn", sel: -1, lane: -1, step: 0, bar: 0, tool: "trig", edit: false, roll: false, bend: false, lfo: 0, fx: 0, mx: -1, my: -1, trail: [], note: null, bank: -1, chain: null, rec: false,
+	root: 0, scale: "Minor", hex: false, chord: false, arp: false, oct: mm ? 3 : 0, roll0: null, row: 0 });
+const U = { mach: 0, top: "play", page: "", sheet: "", menu: false, tabs: false, both: false, swiped: "", ms: [fresh(false), fresh(true)] };
+const machines = [], models = [];
+const S = () => U.ms[U.mach], D = () => models[U.mach], mc = () => machines[U.mach], isMM = () => U.mach === 1;
+const UP = { steps: "", grid: "", notes: "", locks: "", sound: "", move: "", chan: "", master: "", arr: "", sampler: "", step: "steps", pick: "locks" };
+const landscape = () => innerWidth > innerHeight && innerHeight <= 560;
+
+/* choices that stay between visits (the music itself: phoneHost.js) */
+const Choices = {
+	keys: ["tr", "sec", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "oct"],
+	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.both = !!k.both; } catch (_) { /* none */ } },
+	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, both: U.both, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
+};
+
+/* ---------- the screen ---------- */
+function same(el, to) {
+	for (const a of [...el.attributes]) if (!to.hasAttribute(a.name)) el.removeAttribute(a.name);
+	for (const a of to.attributes) if (el.getAttribute(a.name) !== a.value) el.setAttribute(a.name, a.value);
+	children(el, to);
+}
+function children(el, to) {
+	let a = el.firstChild, b = to.firstChild;
+	while (b) {
+		const next = b.nextSibling;
+		if (!a) { el.appendChild(b); b = next; continue; }
+		const after = a.nextSibling;
+		if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || (a.nodeType === 1 && a.getAttribute("data-k") !== b.getAttribute("data-k"))) el.replaceChild(b, a);
+		else if (a.nodeType === 1) { if (a.nodeName === "svg" ? a.outerHTML !== b.outerHTML : true) same(a, b); }
+		else if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue;
+		a = after; b = next;
+	}
+	while (a) { const n = a.nextSibling; el.removeChild(a); a = n; }
+}
+const shown = new Map();
+function put(sel, html) {
+	if (shown.get(sel) === html) return false;
+	shown.set(sel, html);
+	const t = document.createElement("template");
+	t.innerHTML = html;
+	children($(sel), t.content);
+	return true;
+}
+let queued = 0;
+function paint() { if (!queued) queued = requestAnimationFrame(() => { queued = 0; paintNow(); }); }
+function paintNow() {
+	const app = $("#app"), land = landscape();
+	const cls = [isMM() ? "mm" : "md", U.page && !land ? "inner" : "home", U.tabs ? "tabs" : "", land ? "land" : ""].filter(Boolean).join(" ");
+	if (app.className !== cls) app.className = cls;
+	const top = $("#top"), tc = U.page ? "in" : "home";
+	if (top.className !== tc) top.className = tc;
+	const s = S(), d = D();
+	s.tr = clamp(s.tr, 0, d.tracks - 1);
+	put("#top", Pages.header());
+	put("#page", d.ready ? land ? Pages.wide() : Pages[U.page || U.top]() : `<p class="fill c" style="font:500 18px var(--sans)">Starting the ${NAMES[U.mach]}…</p>`);
+	put("#lcd", lcdHtml());
+	put("#tabs", Pages.tabs());
+	put("#round", `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${TABICON[U.top]}" fill="currentColor"/></svg>`);
+	put("#over", Pages.over());
+	put("#veil", U.tabs ? `<div class="dim t" data-a="tabs"></div>` : "");
+	live(true);
+	Pages.after();
+}
+/* another page: it grows out of the place touched; a track or a tab comes from its side */
+function go(page, set, how) {
+	const from = U.page, into = !how && page !== from ? (page && (UP[page] === from || !from) ? "in" : "out") : how;
+	quiet();
+	U.page = page; U.menu = U.tabs = false; U.sheet = ""; U.swiped = "";
+	if (set) Object.assign(S(), set);
+	Lcd.clear();
+	if (page !== from) { shown.delete("#page"); $("#page").textContent = ""; }
+	paintNow(); Choices.save();
+	move(into);
+}
+function move(how) {
+	const el = $("#page");
+	if (!el.animate || calm() || !how) { if (el.animate && how) el.animate([{ opacity: .4 }, { opacity: 1 }], 120); return; }
+	const ease = "cubic-bezier(.2,.85,.25,1)", r = el.getBoundingClientRect(), o = `${Math.round((at.x ?? innerWidth / 2) - r.left)}px ${Math.round((at.y ?? innerHeight / 2) - r.top)}px`;
+	if (how === "in") el.animate([{ transform: "scale(.25)", opacity: 0, transformOrigin: o }, { opacity: 1, offset: .4, transformOrigin: o }, { transform: "none", opacity: 1, transformOrigin: o }], { duration: 340, easing: ease });
+	else if (how === "out") el.animate([{ transform: "scale(1.08)", opacity: .2 }, { transform: "none", opacity: 1 }], { duration: 240, easing: ease });
+	else el.animate([{ transform: `translateX(${how === "left" ? 70 : -70}px)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: ease });
+}
+const at = { x: null, y: null };	/* the last touch */
+
+/* ---------- the display ---------- */
+const Lcd = {
+	text: "", timer: 0, held: false,
+	/* hold: while the finger is down; else it goes after two seconds */
+	say(t, hold) { this.text = t; clearTimeout(this.timer); this.held = !!hold; if (!hold) this.timer = setTimeout(() => this.clear(), 2000); put("#lcd", lcdHtml()); live(true); },
+	letGo() { if (this.held) this.say(this.text); },
+	clear() { clearTimeout(this.timer); if (this.text) { this.text = ""; this.held = false; paint(); } }
+};
+const say = (t, hold) => Lcd.say(t, hold);
+function lcdHtml() {
+	const d = D(), s = S(), on = d.playing, q = d.queued;
+	const kit = d.kitName ? "K" + String(d.kit + 1).padStart(2, "0") + " " + d.kitName : "KIT " + (d.kit + 1);
+	const mid = Lcd.text ? `<span class="ms${Lcd.text.length > 19 ? " two" : ""}">${esc(Lcd.text)}</span>`
+		: `<span class="l1"><span>${patName(d.pat)}${d.songMode ? " S" : ""}</span><span class="bt"><i></i><i></i><i></i><i></i><span class="ps">--.--</span></span></span><span class="l2"><span>${q >= 0 && q !== d.pat ? "NEXT " + patName(q) : esc(kit)}</span><span>${Math.round(d.bpm * 10) / 10} BPM</span></span>`;
+	return `<button class="pl c" type="button" data-a="play" aria-label="${on ? "Stop" : "Play"}"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${on ? "M3 3h14v14H3z" : "M4 2 18 10 4 18z"}" fill="currentColor"/></svg></button>
+<button class="rc c${s.rec ? " on" : ""}" type="button" data-a="rec" aria-label="Record" aria-pressed="${s.rec}"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="currentColor"/></svg></button>
+<button class="tx" type="button" data-a="sheet" data-v="pattern" aria-label="Pattern, kit and tempo">${mid}</button>`;
+}
+
+/* ---------- what moves with the music ---------- */
+let lastStep = -1, stepAt = 0;
+function live(again) {
+	const d = D(), st = d.step, s = S();
+	if (!Lcd.text) {
+		const ps = $("#lcd .ps"), t = st < 0 ? "--.--" : String((st >> 4) + 1).padStart(2, "0") + "." + String((st & 15) + 1).padStart(2, "0");
+		if (ps && ps.textContent !== t) ps.textContent = t;
+		$$("#lcd .bt i").forEach((e, i) => e.classList.toggle("on", st >= 0 && ((st >> 2) & 3) === i));
+	}
+	for (const e of $$("#page [data-s]")) e.classList.toggle("now", st >= 0 && +e.dataset.s === st);
+	const ph = $("#page .ph"); if (ph) { ph.style.left = 46 + st * 30 + "px"; ph.style.display = st < 0 ? "none" : ""; }
+	if (again) for (const p of Touch.pads.values()) { const e = $(`#page [data-t="${p.t}"].pad`); if (e) { e.classList.add("down"); if (p.bent) e.classList.add("bent"); } }
+	if (again) for (const q of Touch.by.values()) if (q.kind === "val") q.el.classList.add("hold2");
+	if (d.ready && isMM()) {
+		const held = new Set(Touch.held()), now = new Set(st >= 0 && !d.muted(s.tr) ? d.notes(s.tr).filter(n => st >= n.s && st < n.s + n.len).map(n => n.n) : []);
+		for (const e of $$("#page .cell")) { const n = +e.dataset.n, on = held.has(n); e.classList.toggle("on", on); e.classList.toggle("echo", !on && now.has(n)); }
+	}
+	if (d.songMode) for (const e of $$("#page [data-row-now]")) e.classList.toggle("now", !!d.d.telemetry && d.playing && +e.dataset.rowNow === d.d.telemetry.songRow);
+}
+/* a new step: the tracks that play on it light up */
+function onStep(m, t) {
+	const i = machines.indexOf(m), d = models[i];
+	const st = t.playing ? t.step : -1;
+	if (m.wasStep === st && m.wasOn === t.playing) return;
+	if (m.wasOn !== t.playing) paint();
+	m.wasStep = st; m.wasOn = t.playing; m.stepAt = performance.now();
+	if (i !== U.mach) return;
+	live();
+	if (st < 0 || !d.ready) return;
+	for (const e of $$("#page .pad[data-t], #page .top2 [data-t], #page .val[data-lev], #top .who")) {
+		const tr = +(e.dataset.t ?? e.dataset.lev ?? S().tr);
+		if (d.marks(tr).trig.has(st) && !d.muted(tr)) flash(e);
+	}
+	Arp.tick();
+}
+function flash(e) {
+	const c = e.classList.contains("val") ? "flash" : e.classList.contains("who") ? "on" : "hit";
+	e.classList.add(c); clearTimeout(e._f); e._f = setTimeout(() => e.classList.remove(c), 110);
+}
+
+/* ---------- time: a hit between two steps goes to the nearest one ---------- */
+const stepMs = d => 15000 / d.bpm / ({ "2X": 2, "3/4X": .75, "3/2X": 1.5 }[d.P && (d.P.tempoMultiplier || d.P.multiplier)] || 1);
+/* {s: the step, wait: ms until it is over (a trig written before its step is played would sound twice)} */
+function nearStep() {
+	const d = D(), m = mc(), ms = stepMs(d), f = (performance.now() - (m.stepAt || 0)) / ms;
+	return f > .55 && f < 1.5 ? { s: (d.step + 1) % d.len, wait: Math.max(0, (1 - f) * ms) + 40 } : { s: Math.max(0, d.step), wait: 0 };
+}
+const later = (ms, run) => ms > 0 ? setTimeout(run, ms) : run();
+/* one take is one undo step, until nothing was recorded for a while */
+const Take = { g: 0, last: 0, id() { const n = performance.now(); if (n - this.last > 2500) this.g = mc().gesture(); this.last = n; return this.g; } };
+const recording = () => S().rec && D().playing;
+
+/* ---------- transport ---------- */
+async function transport(on) {
+	const m = mc(), other = machines[1 - U.mach], op = on ? "play" : "stop";
+	m.send({ op });
+	if (U.both && other.node) {
+		if (on && Math.round(models[1 - U.mach].bpm) !== Math.round(D().bpm)) other.send({ op: "tempo", bpm: Math.round(D().bpm) });
+		other.send({ op });
+	}
+}
+/* EDIT ALL off: each track gets its own accents, slides or swing, with what sounded before kept */
+function ownMarks(kind, g) {
+	const d = D(), P = d.P;
+	if (d.mm || kind === "trig" || P[kind].editAll !== 1) return;
+	const all = P[kind].steps;
+	mc().send({ op: "markMode", p: d.pat, mark: kind, all: false, g });
+	for (let t = 0; t < 16; t++) { const has = new Set(P.tracks[t].trigs), was = new Set(P.tracks[t][kind]); for (let s = 0; s < P.length; s++) { const on = has.has(s) && all.includes(s); if (has.has(s) && on !== was.has(s)) d.mark(kind, t, s, on, g); } }
+}
+function toggleMark(kind, t, s, g = mc().gesture()) {
+	const d = D(), m = d.marks(t), on = !m[kind].has(s);
+	if (kind !== "trig") { if (!m.trig.has(s)) { if (!d.mm) d.mark("trig", t, s, true, g); } ownMarks(kind, g); }
+	d.mark(kind, t, s, on, g);
+	return on;
+}
+
+/* ---------- keep: what was played without recording can still go into the pattern ---------- */
+const Keep = {
+	list: [], timer: 0, on: false,
+	add(q) {
+		const now = performance.now(), last = this.list[this.list.length - 1];
+		if (this.list.length && (this.mach !== U.mach || now - last.at > 2500)) this.list = [];
+		this.mach = U.mach; this.list.push({ at: now, s: D().playing ? nearStep().s : -1, len: 1, ...q });
+		if (this.list.length > 64) this.list.shift();
+		clearTimeout(this.timer); this.timer = setTimeout(() => this.drop(), 10000);
+		if (!this.on && this.list.length > 1) { this.on = true; paint(); }
+	},
+	drop() { this.list = []; clearTimeout(this.timer); if (this.on) { this.on = false; paint(); } },
+	take() {
+		const d = D(), L = d.len, ms = stepMs(d), l = this.list, t0 = l.length ? l[0].at : 0, g = mc().gesture(), free = l.every(q => q.s < 0);
+		const step = q => q.s >= 0 ? q.s : Math.round((q.at - t0) / ms) % L;
+		if (d.mm) { const by = new Map(); for (const q of l) { const s = step(q), k = q.t + "." + s, o = by.get(k); if (o) { if (S().chord && !o.n.includes(q.n)) o.n.push(q.n); else if (!S().chord) o.n = [q.n]; o.len = Math.max(o.len, q.len); } else by.set(k, { t: q.t, s, n: [q.n], len: q.len }); } for (const o of by.values()) d.putNote(o.t, o.s, o.n, o.len, g); }
+		else { if (l.some(q => q.v > .93)) ownMarks("accent", g); for (const q of l) { d.mark("trig", q.t, step(q), true, g); if (q.v > .93) d.mark("accent", q.t, step(q), true, g); } }
+		this.drop(); say("KEPT. UNDO TAKES IT BACK");
+		if (free && !d.playing) transport(true);
+	}
+};
+
+/* ---------- playing ---------- */
+function hit(t, v) {
+	const d = D();
+	d.noteOn(t, .35 + .65 * v);
+	if (d.mm) return;
+	if (recording()) { const n = nearStep(), g = Take.id(); later(n.wait, () => { d.mark("trig", t, n.s, true, g); if (v > .93) { ownMarks("accent", g); d.mark("accent", t, n.s, true, g); } }); }
+	else Keep.add({ t, v });
+}
+function recNote(t, notes, from, ms) {
+	const d = D(), len = clamp(Math.round(ms / stepMs(d)), 1, 32);
+	if (recording()) d.putNote(t, from, notes, len, Take.id());
+	else for (const n of notes) Keep.add({ t, n, len, at: performance.now() - ms, ...(d.playing ? { s: from } : {}) });
+}
+const Arp = {
+	timer: 0, n: 0,
+	/* while the pattern plays it follows its steps; else it has its own clock */
+	start() { this.n = 0; this.hit(); clearInterval(this.timer); if (!D().playing) this.timer = setInterval(() => { if (!D().playing) this.hit(); }, stepMs(D())); },
+	stop() { clearInterval(this.timer); this.timer = 0; if (this.last != null) { D().noteOff(this.tr, this.last); this.last = null; } },
+	tick() { if (this.running && isMM()) this.hit(); },
+	get running() { return S().arp && Touch.grid.size > 0; },
+	hit() {
+		const s = S(), d = D(), l = [...new Set([...Touch.grid.values()].flatMap(p => p.notes))].sort((a, b) => a - b);
+		if (this.last != null) d.noteOff(this.tr, this.last);
+		this.last = null;
+		if (!l.length) return;
+		if (l.length === 1) l.push(l[0] + 12);
+		const n = l[this.n++ % l.length];
+		this.tr = s.tr; this.last = n; d.noteOn(s.tr, .85, n);
+		if (recording()) { const q = nearStep(), g = Take.id(); later(q.wait, () => d.putNote(s.tr, q.s, [n], 1, g)); } else Keep.add({ t: s.tr, n });
+	}
+};
+/* everything held is let go: another page, another machine */
+function quiet() {
+	for (const p of Touch.pads.values()) clearInterval(p.timer);
+	for (const p of Touch.grid.values()) for (const n of p.notes) D().noteOff(p.t, n);
+	Arp.stop(); Bend.end(); clearInterval(Touch.xyTimer); clearTimeout(Touch.stepTimer);
+	Touch.pads.clear(); Touch.grid.clear();
+}
+/* a held pad pushed sideways turns the two values chosen on Move, for as long as the finger is there */
+const Bend = {
+	on: null,
+	pair() { const s = S(), d = D(), all = d.all(s.tr), has = p => all.includes(p); const x = has(s.mx) ? s.mx : d.mm ? 16 : 12, y = has(s.my) ? s.my : d.mm ? 18 : 14; return [x, y]; },
+	move(t, dx, dy) {
+		const d = D();
+		if (!this.on || this.on.t !== t) { this.end(); const [x, y] = this.pair(); this.on = { t, x, y, x0: d.val(t, x), y0: d.val(t, y), at: 0, m: U.mach }; }
+		const b = this.on, vx = clamp(Math.round(b.x0 + dx * .8)), vy = clamp(Math.round(b.y0 + dy * .8));
+		if (vx !== b.vx) { d.live(t, b.x, b.vx = vx); } if (vy !== b.vy) { d.live(t, b.y, b.vy = vy); }
+		say(`${d.name(t, b.x)} ${d.fmt(t, b.x, vx)}  ${d.name(t, b.y)} ${d.fmt(t, b.y, vy)}`, true);
+		if (recording() && d.step !== b.wrote && (d.mm || d.marks(t).trig.has(d.step))) { b.wrote = d.step; const g = Take.id(); d.lock(t, b.x, d.step, vx, g); d.lock(t, b.y, d.step, vy, g); }
+	},
+	end() { const b = this.on; if (!b) return; this.on = null; const d = models[b.m]; d.live(b.t, b.x, b.x0); d.live(b.t, b.y, b.y0); Lcd.letGo(); }
+};
+
+/* ---------- a value under a finger. data-v: "p.t.pid" the sound, "k.t.pid.s" a lock, "l.t" a level, "x.fx.i" a master effect, "t" tempo, "n" length, "w" swing ---------- */
+function value(id) {
+	const [kind, a, b, c] = id.split("."), d = D(), t = +a, pid = +b, s = +c, m = mc();
+	switch (kind) {
+	case "p": return { name: d.name(t, pid), get: () => d.val(t, pid), set: (v, g) => d.set(t, pid, v, g), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), sel: () => { if (S().sel !== pid) { S().sel = pid; paint(); } } };
+	case "k": return { name: `STEP ${s + 1} ${d.name(t, pid)}`, title: `${d.name(t, pid)}, step ${s + 1}`, get: () => d.lockAt(t, pid, s) ?? d.val(t, pid), set: (v, g) => d.lock(t, pid, s, v, g, true), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), locked: d.lockAt(t, pid, s) != null, off: () => d.lock(t, pid, s, null) };
+	case "l": return { name: `${t + 1} ${d.machine(t)} LEVEL`, title: d.machine(t) + " level", get: () => d.level(t), set: (v, g) => d.setLevel(t, v, g), fmt: String, sel: () => { if (S().tr !== t) { S().tr = t; paint(); } } };
+	case "x": { const f = MASTER[t]; return { name: f[1].toUpperCase() + " " + f[4][pid], title: f[2] + " " + f[4][pid], get: () => d.K.masterFx[f[0]][pid], set: (v, g) => m.turn(id, { op: "masterFx", k: d.kit, fx: f[0], i: pid, v, g }), fmt: v => f[0] === "eq" && [1, 3, 5].includes(pid) ? (v > 64 ? "+" : "") + (v - 64) : String(v), signed: f[0] === "eq" && [1, 3, 5].includes(pid) }; }
+	case "t": return { name: "TEMPO", get: () => Math.round(d.bpm), set: (v, g) => { m.turn(id, { op: "tempo", bpm: v, g }); const o = machines[1 - U.mach]; if (U.both && o.node) o.turn(id, { op: "tempo", bpm: v, g }); }, fmt: v => v + " BPM", min: 30, max: 300 };
+	case "n": return { name: "LENGTH", get: () => d.len, set: (v, g) => { if (!d.mm && v > d.P.totalLength) m.turn("tl", { op: "totalLength", p: d.pat, v: Math.ceil(v / 16) * 16, g }); m.turn(id, { op: "length", p: d.pat, v, g }); }, fmt: v => v + " STEPS", min: d.mm ? 2 : 1, max: 64 };
+	case "w": return { name: "SWING", get: () => 50 + Math.round((d.P.swingAmount || 0) * 30 / 16383), set: (v, g) => m.turn(id, { op: "swing", p: d.pat, v, g }), fmt: v => v + " %", min: 50, max: 80 };
+	}
+	return null;
+}
+/* the pad for it. o: {n: its name, sel, grey, k: another key, cls, s: a step, blank: no number} */
+function pad(id, o = {}) {
+	const v = value(id), x = v.get(), lo = v.min ?? 0, hi = v.max ?? 127, u = (x - lo) / (hi - lo) * 100, f = v.fmt(x);
+	const fill = v.signed ? `bottom:${Math.min(50, u).toFixed(1)}%;height:${Math.max(1.6, Math.abs(u - 50)).toFixed(1)}%` : `bottom:0;height:${u.toFixed(1)}%`;
+	return `<button type="button" class="val t ${o.cls || ""}${o.sel ? " sel" : ""}${o.grey ? " grey" : ""}" data-g="val" data-v="${id}"${o.s != null ? ` data-s="${o.s}"` : ""}${o.tap ? ` data-tap="${o.tap}"` : ""} ${o.attr || ""} aria-label="${esc((o.n || v.name) + " " + f)}"><span class="f" style="${fill}"></span><span class="n">${o.html || esc(o.n ?? v.name)}</span>${o.curve ? `<span class="cu">${line(o.curve, 1.6)}</span>` : ""}<span class="v${f.length > 5 ? " long" : ""}">${o.blank ? "" : o.v || esc(f)}</span></button>`;
+}
+
+/* ---------- gestures: data-g names one; the pointer that starts it keeps it ---------- */
+const Touch = {
+	pads: new Map(), grid: new Map(), by: new Map(), xyTimer: 0, stepTimer: 0,
+	held() { return S().arp ? Arp.last != null ? [Arp.last] : [] : [...this.grid.values()].flatMap(p => p.notes); }
+};
+const G = {
+	/* the sixteen pads, or the six tracks: several fingers, sliding from one to the next, louder near a pad's top */
+	pads: {
+		find(e, box) {
+			for (const p of box.querySelectorAll("[data-t]")) { const r = p.getBoundingClientRect(); if (e.clientX >= r.left - 3 && e.clientX <= r.right + 3 && e.clientY >= r.top - 3 && e.clientY <= r.bottom + 3) return { el: p, t: +p.dataset.t, v: clamp(1.02 - (e.clientY - r.top) / r.height * .6, .3, 1) }; }
+			return null;
+		},
+		down(e, box) {
+			const q = this.find(e, box); if (!q) return null;
+			const p = { t: q.t, el: q.el, v: q.v, x: e.clientX, y: e.clientY, timer: 0 };
+			Touch.pads.set(e.pointerId, p);
+			this.strike(p);
+			if (S().roll && !isMM()) { const every = () => { p.timer = setTimeout(() => { hit(p.t, p.v); flash(p.el); every(); }, stepMs(D())); }; every(); p.stop = () => clearTimeout(p.timer); }
+			return p;
+		},
+		strike(p) {
+			const s = S(), d = D();
+			p.el.classList.add("down");
+			if (d.mm) { p.n = 12 * (s.oct + 1) + s.root; d.noteOn(p.t, .4 + .6 * p.v, p.n); } else hit(p.t, p.v);
+			if (s.tr !== p.t) { s.tr = p.t; s.sel = s.lane = -1; s.note = null; paint(); Choices.save(); }
+			say(d.machine(p.t) + (d.muted(p.t) ? "  MUTED" : ""));
+		},
+		move(e, p, box) {
+			const q = this.find(e, box);
+			if (S().bend && !isMM()) { const dx = e.clientX - p.x, dy = p.y - e.clientY; if (p.bent || Math.hypot(dx, dy) > 12) { p.bent = true; p.el.classList.add("bent"); Bend.move(p.t, dx, dy); } return; }
+			if (!q) return;
+			p.v = q.v;
+			if (q.t === p.t) return;
+			p.el.classList.remove("down");
+			if (isMM()) D().noteOff(p.t, p.n);
+			p.t = q.t; p.el = q.el; this.strike(p);
+		},
+		up(e, p) { if (p.stop) p.stop(); p.el.classList.remove("down", "bent"); if (isMM()) D().noteOff(p.t, p.n); else D().noteOff(p.t); Touch.pads.delete(e.pointerId); if (p.bent) Bend.end(); }
+	},
+	/* the note grid: held as long as the finger is, a slide glides, higher in a pad is brighter */
+	grid: {
+		find(e, box) {
+			let b = null, m = 1e9;
+			for (const c of box.querySelectorAll(".cell")) { const r = c.getBoundingClientRect(), k = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2); if (k < m) { m = k; b = { d: +c.dataset.d, v: clamp(1 - (e.clientY - r.top) / r.height, 0, 1), far: k > r.width }; } }
+			return b && !b.far ? b : null;
+		},
+		down(e, box) {
+			const q = this.find(e, box); if (!q) return null;
+			const s = S(), d = D(), notes = Pages.notesOf(q.d), p = { t: s.tr, d: q.d, notes, v: q.v, y: e.clientY, at: performance.now(), from: d.playing ? nearStep().s : -1 };
+			const first = !Touch.grid.size;
+			Touch.grid.set(e.pointerId, p);
+			if (s.arp) { if (first) Arp.start(); } else for (const n of notes) d.noteOn(p.t, .45 + .55 * q.v, n);
+			say(notes.map(noteName).join(" "), true); live();
+			return p;
+		},
+		move(e, p, box) {
+			const q = this.find(e, box), s = S(), d = D(); if (!q) return;
+			if (q.d === p.d) {
+				const dy = p.y - e.clientY, w = 17;
+				if (!s.arp && (p.lit || Math.abs(dy) > 14)) { if (p.lit == null) { p.lit = true; p.w0 = d.val(p.t, w); } const v = clamp(Math.round(p.w0 + dy)); if (v !== p.wv) d.live(p.t, w, p.wv = v); }
+				return;
+			}
+			const was = p.notes; this.write(p);
+			p.d = q.d; p.notes = Pages.notesOf(q.d); p.at = performance.now(); p.from = d.playing ? nearStep().s : -1; p.y = p.lit ? p.y : e.clientY;
+			if (!s.arp) { for (const n of p.notes) d.noteOn(p.t, .45 + .55 * q.v, n); for (const n of was) if (!p.notes.includes(n)) d.noteOff(p.t, n); }
+			say(p.notes.map(noteName).join(" "), true); live();
+		},
+		write(p) { if (!S().arp) recNote(p.t, p.notes, p.from, performance.now() - p.at); },
+		up(e, p) {
+			Touch.grid.delete(e.pointerId);
+			if (p.lit) D().live(p.t, 17, p.w0);
+			if (S().arp) { if (!Touch.grid.size) Arp.stop(); } else { for (const n of p.notes) D().noteOff(p.t, n); this.write(p); }
+			Lcd.letGo(); live();
+		}
+	},
+	/* a value: drag up or down, tap for the exact number. In Locks a tap switches the lock */
+	val: {
+		down(e, el) {
+			const id = el.dataset.v, v = value(id); if (!v) return null;
+			if (el.classList.contains("no")) { say(`STEP ${+id.split(".")[3] + 1} HAS NO TRIG`); return null; }
+			if (v.sel) v.sel();
+			el.classList.add("hold2");
+			say(`${v.name} ${v.fmt(v.get())}`, true);
+			return { el, id, v, from: v.get(), y: e.clientY, k: Math.min(1.4, ((v.max ?? 127) - (v.min ?? 0)) / el.clientHeight), g: 0, last: null };
+		},
+		move(e, p) {
+			const dy = p.y - e.clientY;
+			if (!p.g) { if (Math.abs(dy) < 5) return; p.g = mc().gesture(); p.y = e.clientY; return; }
+			const x = clamp(Math.round(p.from + (p.y - e.clientY) * p.k), p.v.min ?? 0, p.v.max ?? 127);
+			if (x === p.last) return;
+			p.last = x; p.v.set(x, p.g);
+			say(`${p.v.name} ${p.v.fmt(x)}`, true);
+			if (p.id[0] === "k" && U.page === "locks") hear(+p.id.split(".")[1]);
+		},
+		up(e, p) {
+			p.el.classList.remove("hold2");
+			if (p.g) { Lcd.letGo(); return; }
+			if (p.el.dataset.tap === "lock") { const [, t, pid, s] = p.id.split(".").map(Number), d = D(); if (p.v.locked) { d.lock(t, pid, s, null); say(`STEP ${s + 1} LOCK OFF`); } else { d.lock(t, pid, s, p.v.get()); say(`${p.v.name} ${p.v.fmt(p.v.get())}`); hear(t); } return; }
+			if (p.el.dataset.tap === "none") { Lcd.letGo(); return; }
+			Lcd.letGo(); U.sheet = "value"; U.val = p.id; paint();
+		}
+	},
+	/* the picture of a group: its handles */
+	curve: {
+		down(e, el) {
+			const c = Pages.curveNow; if (!c || !c.pts.length) return null;
+			const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top - 22) / (r.height - 22) * 100;
+			const pt = c.pts.reduce((a, b) => Math.hypot(b.x - x, (b.y - y) * .5) < Math.hypot(a.x - x, (a.y - y) * .5) ? b : a), vx = pt.kx == null ? null : value(c.ids[pt.kx]), vy = pt.ky == null ? null : value(c.ids[pt.ky]);
+			return { vx, vy, x: e.clientX, y: e.clientY, x0: vx && vx.get(), y0: vy && vy.get(), g: 0 };
+		},
+		move(e, p) {
+			const dx = e.clientX - p.x, dy = p.y - e.clientY;
+			if (!p.g) { if (Math.hypot(dx, dy) < 5) return; p.g = mc().gesture(); }
+			const t = [];
+			if (p.vx && p.vx !== p.vy) { const v = clamp(Math.round(p.x0 + dx * .5)); p.vx.set(v, p.g); t.push(`${p.vx.name} ${p.vx.fmt(v)}`); }
+			if (p.vy) { const v = clamp(Math.round(p.y0 + dy * .9)); p.vy.set(v, p.g); t.push(`${p.vy.name} ${p.vy.fmt(v)}`); }
+			say(t.join("  "), true);
+		},
+		up(e, p) { Lcd.letGo(); if (p.g && U.page === "sound" && !D().playing) hear(S().tr); }
+	},
+	/* Move and Joystick: two values under one finger; while recording they become locks */
+	xy: {
+		down(e, el) {
+			const s = S(), d = D(), p = { el, g: mc().gesture(), stick: el.dataset.stick === "1" };
+			s.trail = []; p.t = s.tr;
+			this.move(e, p, el);
+			if (p.stick) return p;
+			const N = [0, 7, 12, 15, 12, 7, 3, 10]; let n = 0;
+			const note = () => { if (d.playing) return; const k = 12 * (s.oct + 1) + s.root + N[n++ % 8]; if (p.n != null) d.noteOff(p.t, p.n); p.n = d.mm ? k : 0; d.noteOn(p.t, .85, k); };
+			setTimeout(note, 25); Touch.xyTimer = setInterval(note, stepMs(d) * 2);
+			return p;
+		},
+		move(e, p, el) {
+			const r = el.getBoundingClientRect(), d = D(), s = S(), x = clamp((e.clientX - r.left) / r.width, 0, 1), y = clamp(1 - (e.clientY - r.top) / r.height, 0, 1);
+			if (p.stick) { Stick.set(p.t, x * 2 - 1, y * 2 - 1); return; }
+			const [a, b] = Bend.pair(), vx = Math.round(x * 127), vy = Math.round(y * 127);
+			if (recording()) { const st = d.step; if (d.mm || d.marks(p.t).trig.has(st)) { d.lock(p.t, a, st, vx, p.g, true); d.lock(p.t, b, st, vy, p.g, true); } d.live(p.t, a, vx); d.live(p.t, b, vy); s.xyNow = [vx, vy]; p.back = p.back || [a, b, d.val(p.t, a), d.val(p.t, b)]; }
+			else { s.xyNow = null; d.set(p.t, a, vx, p.g); d.set(p.t, b, vy, p.g); }
+			s.trail.push([vx, vy]); if (s.trail.length > 28) s.trail.shift();
+			say(`${d.name(p.t, a)} ${d.fmt(p.t, a, vx)}  ${d.name(p.t, b)} ${d.fmt(p.t, b, vy)}`, true); paint();
+		},
+		up(e, p) { clearInterval(Touch.xyTimer); const d = D(); if (p.stick) { Stick.set(p.t, 0, 0); return; } if (p.n != null) d.noteOff(p.t, d.mm ? p.n : undefined); if (p.back) { d.live(p.t, p.back[0], p.back[2]); d.live(p.t, p.back[1], p.back[3]); S().xyNow = null; } Lcd.letGo(); paint(); }
+	},
+	/* a step: tap for the tool, hold for all of it; a drag paints */
+	step: {
+		down(e, el) {
+			const s = +el.dataset.s, p = { s, el, done: new Set(), y: e.clientY, x: e.clientX };
+			if (S().edit) { p.open = true; return p; }
+			Touch.stepTimer = setTimeout(() => { p.held = true; go("step", { step: s }); }, 380);
+			return p;
+		},
+		move(e, p) {
+			if (p.held || p.open) return;
+			const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest("[data-g=step]");
+			if (!b || (b === p.el && !p.g)) return;
+			clearTimeout(Touch.stepTimer);
+			if (!p.g) { p.g = mc().gesture(); this.apply(p, p.s); }
+			this.apply(p, +b.dataset.s);
+		},
+		apply(p, s) {
+			if (p.done.has(s) || s >= D().len) return;
+			p.done.add(s);
+			const t = S().tr, kind = S().tool, d = D();
+			if (p.on == null) { p.g = p.g || mc().gesture(); p.on = toggleMark(kind, t, s, p.g); if (p.on && kind === "trig") hear(t); say(`STEP ${s + 1} ${p.on ? "ON" : "OFF"}`); }
+			else if (d.marks(t)[kind].has(s) !== p.on) d.mark(kind, t, s, p.on, p.g);
+		},
+		up(e, p) { clearTimeout(Touch.stepTimer); if (p.held) return; if (p.open) { go("step", { step: p.s }); return; } if (!p.g) this.apply(p, p.s); }
+	},
+	/* a note of the roll: drag it, drag its end; the change goes when the finger does */
+	note: {
+		down(e, el) {
+			const s = S(), i = +el.dataset.i, q = D().notes(s.tr)[i]; if (!q) return null;
+			const r = el.getBoundingClientRect();
+			s.note = { s: q.s, i: q.i }; hearNote(s.tr, q.n); paint();
+			return { q, el, x: e.clientX, y: e.clientY, end: r.right - e.clientX < Math.min(18, r.width * .4), to: { ...q } };
+		},
+		move(e, p) {
+			const d = D(), dx = Math.round((e.clientX - p.x) / 30), dy = Math.round((p.y - e.clientY) / 28), q = p.q, was = p.to.n;
+			p.to = p.end ? { ...q, len: clamp(q.len + dx, 1, d.len - q.s) } : { ...q, s: clamp(q.s + dx, 0, d.len - 1), n: clamp(q.n + dy, 12, 119) };
+			p.moved = p.moved || dx || dy;
+			if (p.to.n !== was) hearNote(S().tr, p.to.n);
+			S().drag = p.moved ? { from: q, to: p.to } : null;
+			say(`${noteName(p.to.n)} STEP ${p.to.s + 1} LENGTH ${p.to.len}`, true); paint();
+		},
+		up(e, p) {
+			const s = S(), d = D(), a = p.q, b = p.to; s.drag = null; Lcd.letGo();
+			if (p.moved && (a.s !== b.s || a.n !== b.n || a.len !== b.len)) {
+				const g = mc().gesture(), all = d.notes(s.tr).filter(x => x.s === a.s).map(x => x.i === a.i ? b.n : x.n);
+				if (a.s !== b.s) d.setStep(s.tr, a.s, null, g);
+				if (a.off >= 0) d.setStep(s.tr, a.off, null, g);
+				d.putNote(s.tr, b.s, [...new Set(all)], b.len, g);
+				s.note = { s: b.s, i: a.i };
+			}
+			paint();
+		}
+	}
+};
+const Stick = {
+	x: 0, y: 0,
+	set(t, x, y) { const d = D(), g = d.d.global, ch = ((g && g.channels ? g.channels.base : 0) + t) & 15, m = mc(), b = clamp(Math.round(8192 + x * 8191), 0, 16383); m.midi(0xe0 | ch, b & 127, b >> 7); m.midi(0xb0 | ch, 1, Math.round(Math.max(0, y) * 127)); m.midi(0xb0 | ch, 2, Math.round(Math.max(0, -y) * 127)); this.x = x; this.y = y; const k = $("#page .xy .dot"); if (k) { k.style.left = 50 + x * 42 + "%"; k.style.top = 50 - y * 42 + "%"; } if (x || y) say(`X ${Math.round(x * 127)}  Y ${Math.round(y * 127)}`, true); else Lcd.letGo(); }
+};
+/* the track once, to hear a change while nothing plays */
+let heardAt = 0;
+function hear(t) { const d = D(); if (d.playing || performance.now() - heardAt < 90) return; heardAt = performance.now(); const n = 12 * (S().oct + 1) + S().root; setTimeout(() => { d.noteOn(t, .85, n); if (d.mm) setTimeout(() => d.noteOff(t, n), 180); }, 25); }
+function hearNote(t, n) { const d = D(); if (d.playing) return; d.noteOn(t, .85, n); setTimeout(() => d.noteOff(t, n), 180); }
+const noteName = n => (isFlat(S().root, S().scale) ? NOTE_FLAT : NOTE)[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+
+/* a swipe where no gesture lives: the title changes the track, the display the pattern, an inner page goes back, the tabs follow */
+const Swipe = {
+	p: null,
+	down(e) {
+		const c = q => e.target.closest && e.target.closest(q);
+		this.p = U.sheet || U.menu || U.tabs || c("[data-g],.hs,.roll") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, row: c("[data-row]"), zone: c("#lcd") ? "lcd" : c("#top") ? "top" : c("[data-bank]") ? "bank" : "page" };
+	},
+	move(e) {
+		const p = this.p; if (!p || e.pointerId !== p.id) return;
+		const dx = e.clientX - p.x, dy = e.clientY - p.y;
+		if (!p.on) { if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { this.p = null; return; } if (Math.abs(dx) < 12) return; p.on = true; }
+		if (p.row) { const li = p.row.querySelector(".li"); if (li) { li.style.transition = "none"; li.style.transform = `translateX(${clamp(dx + (U.swiped === p.row.dataset.row ? -88 : 0), -96, 0)}px)`; } }
+		else if (p.zone === "page" && !landscape()) $("#page").style.transform = `translateX(${U.page ? Math.max(0, dx) * .8 : dx * .35}px)`;
+	},
+	up(e, cancelled) {
+		const p = this.p; this.p = null;
+		if (!p || !p.on) return;
+		$("#page").style.transform = "";
+		blockClick();
+		const dx = e.clientX - p.x, far = Math.abs(dx) > 44 && !cancelled, dir = dx < 0 ? 1 : -1;
+		if (p.row) { const li = p.row.querySelector(".li"); U.swiped = far ? dir > 0 ? p.row.dataset.row : "" : U.swiped; if (li) { li.style.transition = ""; li.style.transform = ""; } shown.delete("#page"); paint(); return; }
+		if (!far || landscape()) return;
+		if (p.zone === "lcd") { selectPattern(clamp(D().pat + dir, 0, 127)); return; }
+		if (p.zone === "top") { if (U.page && Pages.steps1(U.page)) nextTrack(dir); return; }
+		if (U.page) { if (dir < 0) go(UP[U.page]); return; }
+		if (p.zone === "bank") { S().bank = (Pages.bank() + dir + 8) % 8; paintNow(); move(dir > 0 ? "left" : "right"); return; }
+		const T = ["play", "mix", "song"], i = T.indexOf(U.top) + dir;
+		if (T[i]) { U.top = T[i]; go("", null, dir > 0 ? "left" : "right"); }
+	}
+};
+function nextTrack(dir) {
+	const d = D(), s = S();
+	if (U.page === "step") { go("step", { step: (s.step + dir + d.len) % d.len }, dir > 0 ? "left" : "right"); return; }
+	go(U.page, { tr: (s.tr + dir + d.tracks) % d.tracks, sel: -1, lane: -1, note: null, trail: [] }, dir > 0 ? "left" : "right");
+}
+function selectPattern(p) { const d = D(); mc().send({ op: "select", p }).then(r => { if (r.ok && d.playing && U.sheet !== "ask") say("NEXT " + patName(p)); }); }
+let blocked = 0, mine = false;	/* mine: the last touch was a gesture, so the click it leaves behind is not for what it opened */
+function blockClick() { blocked = performance.now() + 60; }
+
+function pointers() {
+	const app = $("#app"), by = Touch.by;
+	const pads = new Set(["pads", "grid"]);
+	app.addEventListener("pointerdown", e => {
+		Sound.wake();
+		at.x = e.clientX; at.y = e.clientY;
+		const el = e.target.closest && e.target.closest("[data-g]");
+		mine = !!el;
+		Swipe.down(e);
+		if (!el || (e.pointerType === "mouse" && e.button)) return;
+		const kind = el.dataset.g, g = G[kind];
+		if (!pads.has(kind) && [...by.values()].some(q => !pads.has(q.kind))) return;	/* one value at a time */
+		const p = g.down(e, el);
+		if (!p) return;
+		by.set(e.pointerId, { kind, g, p, el });
+		try { el.setPointerCapture(e.pointerId); } catch (_) { /* it went away */ }
+		if (kind !== "note") e.preventDefault();
+	});
+	app.addEventListener("pointermove", e => {
+		const q = by.get(e.pointerId);
+		if (q) { q.g.move(e, q.p, q.el); return; }
+		Swipe.move(e);
+	});
+	const end = cancelled => e => {
+		const q = by.get(e.pointerId);
+		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
+		Swipe.up(e, cancelled);
+	};
+	app.addEventListener("pointerup", end(false));
+	app.addEventListener("pointercancel", end(true));
+	app.addEventListener("click", e => {
+		const el = e.target.closest("[data-a]");
+		if (el && e.detail && (mine || performance.now() < blocked)) return;
+		if (el) { Acts[el.dataset.a](el.dataset.v, el, e); return; }
+		/* a keyboard or VoiceOver press on something that is dragged */
+		const g = e.detail === 0 && e.target.closest("[data-g]");
+		if (g) { const r = g.getBoundingClientRect(), f = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 3, pointerId: -1 }; const t = e.target.closest("[data-t],.cell"); if (t) { const q = t.getBoundingClientRect(); f.clientX = q.left + q.width / 2; f.clientY = q.top + q.height / 3; } const k = G[g.dataset.g], p = k.down(f, g); if (p) setTimeout(() => k.up(f, p, g), 150); }
+	});
+	app.addEventListener("keydown", e => {
+		const el = e.target.closest && e.target.closest("[data-g=val]"), up = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+		if (el && up) { e.preventDefault(); const v = value(el.dataset.v), x = clamp(v.get() + up * (e.shiftKey ? 10 : 1), v.min ?? 0, v.max ?? 127); v.set(x, 0); say(`${v.name} ${v.fmt(x)}`); }
+		else if (e.key === " " && e.target === document.body) Acts.play();
+	});
+	addEventListener("contextmenu", e => e.preventDefault());
+	addEventListener("gesturestart", e => e.preventDefault());
+	document.addEventListener("touchmove", e => { if (!(e.target.closest && e.target.closest(".scroll,.hs,.roll")) && e.cancelable) e.preventDefault(); }, { passive: false });
+	document.addEventListener("dblclick", e => e.preventDefault());
+}

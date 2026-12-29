@@ -5,9 +5,10 @@ ROM engine stays in the desktop app. Each editor is **one HTML file** that opens
 internet. Nothing here is published by a script; putting it on a site is a separate decision.
 
     source <emsdk>/emsdk_env.sh
-    node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html
+    node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html, Phone Editor.html
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
     node scripts/mdmm-web-page-test.cjs md       # the page in Chromium (Playwright): about a minute; also mm
+    node scripts/mdmm-web-phone-test.cjs         # the phone page, with touches
 
 ## How it is made
 
@@ -24,6 +25,23 @@ internet. Nothing here is published by a script; putting it on a site is a separ
 
 A new command of the page that the window handles needs its answer in `webDesk.cpp` (`act`) or `mdmmWeb.js` (`own`). Without one
 it is refused with a reason, never lost silently.
+
+## The phone version
+
+`Phone Editor.html` (source: `source/elektron/web/phone`) is a second page on the same module: **both** machines in one page, with
+a layout for one hand. `#md` or `#mm` in the address picks the machine it opens with. Four instances of the module run in it: a
+desk and a machine each. Without an audio worklet the machine runs on the page's own thread instead.
+
+- `phoneHost.js`: the sound, the store, and one `Machine` each: the desk, the packets, commands (`send`), values under a finger
+  (`turn`, one command a frame), files. The page sends the desktop editors' own commands and never changes a document itself.
+- `phoneModel.js`: one way to read both machines (tracks, sounds, locks, notes), on the desktop editors' tables (`MDX`, `MMX`:
+  their files, each set in a function by `scripts/mdmm-web.mjs`). `phoneGraphs.js`: the curves and icons.
+- `phoneUi.js`: state, painting, gestures, playing and recording. `phonePages.js`: what each page shows, what its keys do, the start.
+- Kept work: under the same names as the desktop pages, so on the same site a phone and a desktop window of **one browser** share it.
+- Every value is a pad that fills: drag up or down, tap for the exact number. The chord key uses the Monomachine's POLY mode, so
+  the chord's track plays alone, as on the machine.
+- Not in it: MIDI, SysEx, the lock and control editors, MM MIDI tracks and the arpeggiator's own settings; the desktop pages have them.
+  Tried in Chromium with touches; not yet on a real iPhone.
 
 ## What is kept
 

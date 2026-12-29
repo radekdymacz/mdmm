@@ -2,7 +2,8 @@
 // The editors in a browser, on our own engine (doc/modern-ux/WEB.md): builds the WebAssembly module (source/elektron/web)
 // and writes each editor as ONE file that opens with a double-click: the page as it is in the skins, its stylesheets,
 // scripts and fonts, the module and the audio worklet inside it.
-//   node scripts/mdmm-web.mjs [--no-build] [--slots] [--out DIR] [md|mm|both]
+//   node scripts/mdmm-web.mjs [--no-build] [--slots] [--out DIR] [md|mm|both|phone|all]
+//     phone: both machines in one page for a phone (source/elektron/web/phone); all, the default: the three pages
 //     --slots: pages that start only once scripts/mdmm-web-original.mjs has put the originals' data into them (that needs no
 //       compiler); nothing of the data is in them before. Default folder then: temp/web-slots-pages.
 // Needs Emscripten (EMSDK, or emcmake on the PATH), CMake and Ninja. Default folder: temp/web-pages.
@@ -14,14 +15,14 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SKINS = path.join(ROOT, "source/elektron/md/mdJucePlugin/skins"), PAGE = path.join(ROOT, "source/elektron/web/page");
-const usage = () => { console.error("usage: node scripts/mdmm-web.mjs [--no-build] [--slots] [--out DIR] [md|mm|both]"); process.exit(2); };
-let out = "", build = true, slots = false, which = "both";
+const usage = () => { console.error("usage: node scripts/mdmm-web.mjs [--no-build] [--slots] [--out DIR] [md|mm|both|phone|all]"); process.exit(2); };
+let out = "", build = true, slots = false, which = "all";
 for (const a = process.argv.slice(2); a.length;) {
 	const x = a.shift();
 	if (x === "--no-build") build = false;
 	else if (x === "--slots") slots = true;
 	else if (x === "--out" && a.length) out = path.resolve(a.shift());
-	else if (["md", "mm", "both"].includes(x)) which = x;
+	else if (["md", "mm", "both", "phone", "all"].includes(x)) which = x;
 	else usage();
 }
 
@@ -41,6 +42,7 @@ const ORIGINAL = ["originalSamples", "originalTables", "originalContent"].filter
 
 const read = f => fs.readFileSync(f, "utf8");
 const version = (read(path.join(SKINS, "../mdmmPlugins.cmake")).match(/set\(MDMM_EDITOR_VERSION ([\d.]+)\)/) || [])[1] || "0.0.0";
+const edition = (read(path.join(SKINS, "../mdmmPlugins.cmake")).match(/set\(MDMM_EDITOR_EDITION "([^"]+)"\)/) || [])[1] || version;	/* the name a person sees: "1.0 RC5" */
 const EDITORS = {
 	md: { name: "Machinedrum", dirs: ["mdStudio", "shared"], page: "mdStudio/mdStudio.html", mono: false },
 	mm: { name: "Monomachine", dirs: ["mmStudio", "shared", "mdStudio"], page: "mmStudio/mmStudio.html", mono: true }
@@ -50,16 +52,11 @@ const script = s => s.replace(/<\/(script)/gi, "<\\/$1").replace(/<!--/g, "<\\!-
 const glue = read(path.join(BUILD, "mdmm.js"));
 const wasm = zlib.gzipSync(fs.readFileSync(path.join(BUILD, "mdmm.wasm")), { level: 9 }).toString("base64");
 
-fs.mkdirSync(out, { recursive: true });
-for (const [id, e] of Object.entries(EDITORS)) {
-	if (which !== "both" && which !== id) continue;
-	const find = name => { for (const d of e.dirs) { const f = path.join(SKINS, d, name); if (fs.existsSync(f)) return f; } throw new Error(`${e.name}: no ${name}`); };
-	const css = name => read(find(name)).replace(/url\("(fonts\/[^"]+)"\)/g, (_, f) => `url("data:font/ttf;base64,${fs.readFileSync(find(f)).toString("base64")}")`);
-	const head = `<style>${read(path.join(PAGE, "mdmmWeb.css"))}</style>
-<script type="text/plain" id="mdmm-wasm">${wasm}</script>
+/* what every page carries: the module, the audio worklet, and how a page gets at them */
+const packed = facts => `<script type="text/plain" id="mdmm-wasm">${wasm}</script>
 <script type="text/plain" id="mdmm-worklet">${script(glue + "\n" + read(path.join(PAGE, "mdmmWorklet.js")))}</script>
 ${slots ? '<script type="text/plain" id="mdmm-original"></script>\n' : ""}<script>
-window.MDMM_WEB = { mono: ${e.mono}, name: "${e.name}", version: "${version}",
+window.MDMM_WEB = { ${facts}, version: "${version}",
 	/* the bytes packed in this page: the module, and the originals' data in a page made for it (null: another page) */
 	unpack: async id => {
 		const packed = Uint8Array.from(atob(document.getElementById(id).textContent), c => c.charCodeAt(0));
@@ -75,15 +72,37 @@ window.MDMM_WEB = { mono: ${e.mono}, name: "${e.name}", version: "${version}",
 	worklet: () => document.getElementById("mdmm-worklet").textContent };
 </script>
 <script>${script(glue)}</script>
-<script>${script(read(path.join(PAGE, "mdmmWeb.js")))}</script>
+`;
+const write = (name, html) => {
+	if (/<(script|link)[^>]* (src|href)=/.test(html.replace(/<script[\s\S]*?<\/script>/g, ""))) throw new Error(name + ": a file is still outside the page");
+	const file = path.join(out, name + " Editor.html");
+	fs.writeFileSync(file, html);
+	console.log(`${file}  ${(html.length / 1048576).toFixed(1)} MB`);
+};
+
+fs.mkdirSync(out, { recursive: true });
+for (const [id, e] of Object.entries(EDITORS)) {
+	if (!["all", "both", id].includes(which)) continue;
+	const find = name => { for (const d of e.dirs) { const f = path.join(SKINS, d, name); if (fs.existsSync(f)) return f; } throw new Error(`${e.name}: no ${name}`); };
+	const css = name => read(find(name)).replace(/url\("(fonts\/[^"]+)"\)/g, (_, f) => `url("data:font/ttf;base64,${fs.readFileSync(find(f)).toString("base64")}")`);
+	const head = `<style>${read(path.join(PAGE, "mdmmWeb.css"))}</style>
+${packed(`mono: ${e.mono}, name: "${e.name}"`)}<script>${script(read(path.join(PAGE, "mdmmWeb.js")))}</script>
 `;
 	let html = read(path.join(SKINS, e.page));
 	html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, n) => `<style>${css(n)}</style>`);
 	html = html.replace(/<script src="([^"]+)"><\/script>\n?/g, (_, n) => TESTS.test(n) ? "" : `<script>/* ${n} */\n${script(read(find(n)))}</script>\n`);
 	html = html.replace("</head>", () => head + "</head>");
-	if (/<(script|link)[^>]* (src|href)=/.test(html.replace(/<script[\s\S]*?<\/script>/g, ""))) throw new Error(e.name + ": a file is still outside the page");
-	const file = path.join(out, `${e.name} Editor.html`);
-	fs.writeFileSync(file, html);
-	console.log(`${file}  ${(html.length / 1048576).toFixed(1)} MB`);
+	write(e.name, html);
+}
+if (["all", "phone"].includes(which)) {
+	/* the phone page: its own files, and the desktop editors' tables (the same names stand in both, so each set in a function) */
+	const P = path.join(ROOT, "source/elektron/web/phone"), skin = f => read(path.join(SKINS, f)), font = (family, weight, f) => `@font-face{font-family:"${family}";font-weight:${weight};src:url("data:font/ttf;base64,${fs.readFileSync(path.join(SKINS, "mdStudio/fonts", f)).toString("base64")}") format("truetype")}\n`;
+	const tables = `const MDX = (() => {\n${skin("shared/deskDocs.js")}\n${skin("mdStudio/mdDeskModel.js")}\n${skin("mdStudio/mdDeskSoundGroups.js")}\nreturn { storeDoc, slots, catalogueIndex, synTable, nameOf, fxrtKey, machineFacts };\n})();
+const MMX = (() => {\n${skin("mmStudio/src/40-data.js")}\n${skin("mmStudio/src/85-sound-groups.js")}\nreturn { MACH, FIXED, EN, TAB, tabAt, tabStep, SIGNED, BBOX, CCBASE, mmSoundGroups, PAGES };\n})();
+const storeDoc = MDX.storeDoc;\n`;
+	const boot = skin("shared/deskBoot.js"), art = boot.slice(boot.indexOf("const BootArt ="), boot.indexOf("const Boot ="));
+	const css = font("Barlow Condensed", 500, "BarlowCondensed-Medium.ttf") + font("Barlow Condensed", 600, "BarlowCondensed-SemiBold.ttf") + font("IBM Plex Mono", "400 600", "IBMPlexMono-Medium.ttf") + font("Silkscreen", 400, "Silkscreen-Regular.ttf") + read(path.join(P, "phone.css"));
+	write("Phone", read(path.join(P, "phone.html")).replace("</head>", () => `<style>${css}</style>\n</head>`)
+		.replace("</body>", () => packed(`name: "mdmm", edition: "${edition}"`) + [tables, art, ...["phoneHost.js", "phoneGraphs.js", "phoneModel.js", "phoneUi.js", "phonePages.js"].map(f => `/* ${f} */\n` + read(path.join(P, f)))].map(s => `<script>${script(s)}</script>\n`).join("") + "</body>"));
 }
 console.log(ORIGINAL.length ? `With original Elektron data (${ORIGINAL.join(", ")}): for this computer only, do not publish or send these pages.` : slots ? "Without original Elektron data: scripts/mdmm-web-original.mjs puts it in." : "Without original Elektron data.");
