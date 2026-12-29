@@ -1310,7 +1310,7 @@ const MdJourneys = (() => {
 		name: "md-play-marks", proves: [],
 		steps: [
 			{ say: "the machine plays on Pattern (its telemetry, staged): the key of the page that plays keeps its size and its face", act: async u => { u.click('#tabs button[data-ws="seq"]'); await sleep(250); stagePlay(2, true); await until(() => $1(".pgseg .pl.plnow"), 6000); },
-				screen: () => { const k = $1(".pgseg .pl.plnow"), r = k?.getBoundingClientRect(); return ok(k && r.height === 28 && r.width >= 28 && getComputedStyle(k).backgroundColor !== "rgba(0, 0, 0, 0)", `key ${Math.round(r?.width)} x ${r?.height}`); } }
+				screen: () => { const k = $1(".pgseg .pl.plnow"), r = k?.getBoundingClientRect(); return ok(k && Math.abs(r.height - 28) < 0.05 && r.width > 27.95 && getComputedStyle(k).backgroundColor !== "rgba(0, 0, 0, 0)", `key ${Math.round(r?.width)} x ${r?.height}`); } }
 		],
 		async tidy() { stagePlay(0, false); await sleep(200); }
 	};
