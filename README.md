@@ -30,7 +30,7 @@ as a standalone app, VST3 and AU on macOS (Windows x64 and Linux x64 builds exis
   settings are not touched. If a DAW will not load the AU, run
   `xattr -dr com.apple.quarantine "<path to the .component>"` and rescan.
 - **Bugs, questions, beta builds:** the [contact page](https://mdmm.dev/contact/) or the
-  [Discord](https://discord.gg/8xwXwBHbtn) (#bugs, #ideas). Issues are off on GitHub.
+  [Discord](https://discord.gg/8xwXwBHbtn) (#bugs, #ideas). See [CONTRIBUTING.md](CONTRIBUTING.md).
   Never ask for, or share, firmware: bring the ROM of the machine you own.
 - **Credits:** this project grew out of [joelanders' Machinedrum and Monomachine emulation](https://github.com/joelanders/gearmulator-md-mm),
   itself built on [Gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects and contributors
