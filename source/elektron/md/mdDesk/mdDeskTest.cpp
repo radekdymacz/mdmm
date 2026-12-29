@@ -1679,6 +1679,8 @@ namespace
 		desk.onDeviceSysex(ed::encodeMdPattern(links));
 		send(R"({"op":"select","p":20,"id":6})");
 		check(asked("discardKit") && !sent(ed::mdLoadPattern(20)), "read, it links another kit: the question about the edits");
+		check(lastOf("ask")->find("message")->asString().find("Changed since it was saved: the sound of track 2.") != std::string::npos,
+			"and says what was changed");
 
 		// CLASSIC: a pattern loads no kit
 		desk.onDeviceSysex(status(ed::MdStatus::LockMode, 0));

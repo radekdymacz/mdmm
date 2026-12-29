@@ -584,6 +584,14 @@ function(mdmm_plugin_targets)
 	endif()
 
 	# 0.8 (WP4): the AUDIO / MIDI panel's MIDI loop warning (B-154) and input note (B-155) (mdMidiLoop.h, pure; no ROM)
+	# Why a kit is called edited: the log's line
+	add_executable(mdKitTraceTest mdKitTraceTest.cpp mdKitTrace.h)
+	target_link_libraries(mdKitTraceTest PRIVATE elektronData)
+	target_include_directories(mdKitTraceTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
+	add_test(NAME mdKitTraceTest COMMAND mdKitTraceTest)
+	set_tests_properties(mdKitTraceTest PROPERTIES LABELS "UnitTest")
+	set_property(TARGET mdKitTraceTest PROPERTY FOLDER "Elektron/test")
+
 	add_executable(mdMidiLoopTest mdMidiLoopTest.cpp mdMidiLoop.h)
 	add_test(NAME mdMidiLoopTest COMMAND mdMidiLoopTest)
 	set_tests_properties(mdMidiLoopTest PROPERTIES LABELS "UnitTest")

@@ -10,6 +10,7 @@
 #include "elektronData/mmJson.h"
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/kitChanges.h"
 
 #include <algorithm>
 #include <cassert>

@@ -4,6 +4,12 @@
 repository; the site sends reports to the contact address. Newest first. Each entry:
 where it came from, the setup, what happens, what should happen, status.*
 
+## B-212 · Monomachine: the question about losing kit edits did not say what had changed (fixed for 1.0)
+
+- **From:** the second 1.0 build, by hand, 2026-12-29: B06 with K006 AE-TQ7, picking A01 asked "your edits will be lost", and no edit was known.
+- **Cause (likely, not proven):** the kit had really changed: track 1 was SID-6581 for SW-ENS, and its three SYN lock lanes were gone. A click on a machine name in the machine picker is a kit edit and clears those lanes. The stored kit never changed.
+- **Fix:** every question about losing kit edits names what changed since the save, in both editors; when a kit becomes edited, the log gets one line with the fields, the last commands and the MIDI in. Tests: `mdKitTraceTest`, `mdKitCleanFirmwareTest`.
+
 ## B-211 · Monomachine: RESET MACHINE has no "Factory reset…" (the Machinedrum has it) (fixed in 0.9.1)
 
 - **From:** a user on Discord asked for a factory reset on 2026-10-19 ([#general](https://discord.com/channels/1557742798936084565/1557742800060031060/1561786927710076959)) and noted one fewer reset option on the Monomachine on 2026-10-20 ([#general](https://discord.com/channels/1557742798936084565/1557742800060031060/1562211802912268422)); asked again on 2026-11-07 ([#general](https://discord.com/channels/1557742798936084565/1557742800060031060/1568576159426543697)). First logged under I-024.

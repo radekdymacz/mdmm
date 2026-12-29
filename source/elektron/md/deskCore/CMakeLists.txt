@@ -18,6 +18,7 @@ target_sources(deskCore PRIVATE
 	deskContract.h
 	deskEdits.h
 	deskCore.h
+	kitChanges.h
 	deskDesk.h
 	deskLcd.h
 	deskLearn.cpp deskLearn.h

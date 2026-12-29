@@ -258,6 +258,11 @@ namespace mdJucePlugin
 		return m;
 	}
 
+	uint64_t midiInCountOf(AudioPluginAudioProcessor& _processor)
+	{
+		return _processor.midiMonitorCounts().total(midiMonitor::Direction::InFirmware);
+	}
+
 	elektronData::json::Value midiStatsOf(AudioPluginAudioProcessor& _processor)
 	{
 		using Value = elektronData::json::Value;

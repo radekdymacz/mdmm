@@ -212,6 +212,8 @@ namespace mmDesk
 		// for its read-back (B-099)
 		bool pressTransportKeys(const std::vector<Key>& _keys);
 		deskCore::KitState kitState(const Documents& _view) const;
+		// what the kit that plays has that its stored slot has not, for a question about losing it (a sentence, or empty)
+		std::string kitChanges(const Documents& _view) const;
 		void setBaseChannel(const elektronData::MmGlobal& _g);
 
 		deskCore::Outcome cmdLoad(const Value&, const Documents&);

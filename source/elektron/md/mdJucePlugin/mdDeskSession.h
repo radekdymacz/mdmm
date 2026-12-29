@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mdKitTrace.h"
 #include "mdMidiIn.h"
 #include "mdMidiLearnCommands.h"
 #include "mdPageSpec.h"
@@ -17,6 +18,10 @@
 #include "deskWire/deskWire.h"
 
 #include "elektronData/json.h"
+#include "elektronData/mdJson.h"
+#include "elektronData/mdKit.h"
+#include "elektronData/mmJson.h"
+#include "elektronData/mmKit.h"
 
 #include "juce_events/juce_events.h"
 
@@ -28,6 +33,7 @@
 #include <optional>
 #include <string>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace mdJucePlugin
@@ -44,6 +50,7 @@ namespace mdJucePlugin
 	// Learn is off while the HW MIDI engine runs (the host's MIDI in is the machine's own MIDI out): why, "" when it is on
 	std::string learnPausedReason(AudioPluginAudioProcessor& _processor);
 	double sessionNowMs();
+	uint64_t midiInCountOf(AudioPluginAudioProcessor& _processor);	// messages from outside to the machine (MIDI monitor)
 
 	// The session's pace. One step every 8 ms while a page is up (or a .syx import runs): the playhead (the app
 	// modulators move on its steps) is looked at faster than the fastest step (300 BPM at 2X: 25 ms). With no page
@@ -237,6 +244,7 @@ namespace mdJucePlugin
 		void setLog(std::function<void(const std::string&)> _log) { m_log = std::move(_log); }
 	protected:
 		void log(const std::string& _line) const { if(m_log) m_log(_line); }
+		bool logs() const { return static_cast<bool>(m_log); }
 		virtual void onAttach() {}
 		virtual void onDetach() {}
 
@@ -431,6 +439,8 @@ namespace mdJucePlugin
 				stopMixMeters();
 				m_engine->panelScreen(false);
 			}
+			if(logs())
+				m_kitTrace.command(_message, sessionNowMs());
 			if(m_desk->onPageMessage(_message))
 				return;
 			const auto* row = deskHost::commands().find(deskCore::opOf(_message));
@@ -528,6 +538,7 @@ namespace mdJucePlugin
 				publishChoices();
 			if(m_desk->pageSeen() && due(g_deskTickMs))
 				m_desk->tick();
+			traceKit();
 			// P7: in a DAW the host's tempo and transport reach the machine as MIDI clock, Start and Stop
 			// (synthLib::MidiClock); the machine follows them only with its global set for it. The model
 			// says how (hostFollowing), the adapter sets it without an undo step; ready machines only.
@@ -731,7 +742,12 @@ namespace mdJucePlugin
 		{
 			typename DeskT::Port p;
 			p.device.nowMs = [] { return sessionNowMs(); };
-			p.toPage = [this](const Value& _m) { toPage(_m); };
+			p.toPage = [this](const Value& _m)
+			{
+				if(logs())
+					noteKitState(_m);
+				toPage(_m);
+			};
 			p.saveSetup = [this](const Value& _setup) { m_setup.save(_setup); };
 			// After the page's ready the plug-in publishes its own document too, and the host's tempo and the held notes
 			// again, and the machine memory's state.
@@ -747,6 +763,36 @@ namespace mdJucePlugin
 				m_setupNotice.reset();
 			};
 			return p;
+		}
+
+		// Why the kit that plays became edited, one line in the log (mdKitTrace.h): the machine document says that it did,
+		// the next step says why (not from inside the desk's own flush).
+		void noteKitState(const Value& _message)
+		{
+			const auto* type = _message.find("type");
+			if(!type || !type->isString() || type->asString() != "machine")
+				return;
+			const auto* doc = _message.find("doc");
+			const auto* kit = doc ? doc->find("kit") : nullptr;
+			const auto* current = kit ? kit->find("current") : nullptr;
+			const auto* working = kit ? kit->find("working") : nullptr;
+			if(!current || !current->isNumber() || !working || !working->isString())
+				return;
+			if(m_kitTrace.look(working->asString(), static_cast<int>(current->asNumber()), midiInCountOf(processor())))
+				m_kitToTrace = static_cast<int>(current->asNumber());
+		}
+		static Value kitDoc(const elektronData::MdKit& _k) { return elektronData::kitToJson(_k); }
+		static Value kitDoc(const elektronData::MmKit& _k) { return elektronData::mmKitToJson(_k); }
+		void traceKit()
+		{
+			if(m_kitToTrace < 0)
+				return;
+			const auto slot = static_cast<uint8_t>(std::exchange(m_kitToTrace, -1));
+			const auto& docs = m_desk->documents();
+			const auto* working = docs.workingKitOf(slot);
+			const auto stored = docs.kits.find(slot);
+			if(working && stored != docs.kits.end())
+				log(m_kitTrace.line(kitDoc(*working), kitDoc(stored->second), sessionNowMs(), midiInCountOf(processor())));
 		}
 
 		void restoreSetup()
@@ -1071,6 +1117,8 @@ namespace mdJucePlugin
 		Value m_plusDriveSeen;		// the plusDrive message last published (null: publish again)
 		uint32_t m_memorySeen = 0;	// the machine memory status last published (0: publish again)
 		midiIn::HeldFeed m_midiHeld;
+		KitTrace m_kitTrace;
+		int m_kitToTrace = -1;		// the kit whose edit the next step logs, -1 none
 		SyxWork<DeskT> m_syx;
 	};
 

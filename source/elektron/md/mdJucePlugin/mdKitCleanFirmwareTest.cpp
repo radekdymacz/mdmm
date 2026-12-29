@@ -3,11 +3,13 @@
 //   GEARMULATOR_MM_FIRMWARE_BIN=<ROM> mdKitCleanFirmwareTest mm [state]
 //   GEARMULATOR_MD_FIRMWARE_BIN=<ROM> mdKitCleanFirmwareTest md [state]
 // state: a standalone's .settings file (its filterState), or the bytes of a plug-in state; without it factory memory.
-// KITCLEAN_PICKS=0,21,...: the patterns to pick (default a few of banks A-D). Exits 77 without the ROM. For each kit
+// KITCLEAN_PICKS=0,21,...: the patterns to pick (default a few of banks A-D). Exits 77 without the ROM
+// (KITCLEAN_NATIVE=1: our own engine, which needs none). For each kit
 // called edited it prints the fields that differ from the stored slot.
 
 #include "mdDeskHost.h"
 #include "mdDeskSession.h"
+#include "mdKitTrace.h"
 #include "mdPluginProcessor.h"
 
 #include "mdLib/mddeskdevice.h"
@@ -31,6 +33,14 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#if !JUCE_MAC
+namespace juce::detail
+{
+	// JUCE's own step of the message loop, as in mdSessionNoRomTest
+	bool dispatchNextMessageOnSystemQueue(bool _returnIfNoPendingMessages);
+}
+#endif
 
 namespace
 {
@@ -56,32 +66,6 @@ namespace
 	{
 		const auto* t = _v.find(_key);
 		return t && t->isString() ? t->asString() : std::string();
-	}
-
-	void differences(const Value& _a, const Value& _b, const std::string& _path, std::vector<std::string>& _out)
-	{
-		const auto a = elektronData::json::write(_a), b = elektronData::json::write(_b);
-		if(a == b || _out.size() >= 24)
-			return;
-		if(_a.isObject() && _b.isObject())
-		{
-			for(const auto& [key, value] : _a.asObject())
-				if(const auto* other = _b.find(key.c_str()))
-					differences(value, *other, _path + "." + key, _out);
-				else
-					_out.push_back(_path + "." + key + " only in the working kit");
-			for(const auto& [key, value] : _b.asObject())
-				if(!_a.find(key.c_str()))
-					_out.push_back(_path + "." + key + " only in the slot");
-			return;
-		}
-		if(_a.isArray() && _b.isArray() && _a.asArray().size() == _b.asArray().size())
-		{
-			for(size_t i = 0; i < _a.asArray().size(); ++i)
-				differences(_a.asArray()[i], _b.asArray()[i], _path + "[" + std::to_string(i) + "]", _out);
-			return;
-		}
-		_out.push_back(_path + ": working " + a.substr(0, 80) + ", stored " + b.substr(0, 80));
 	}
 
 	juce::MemoryBlock stateOf(const juce::File& _file)
@@ -151,7 +135,8 @@ namespace
 #if JUCE_MAC
 			CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, false);
 #else
-			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+			if(!juce::detail::dispatchNextMessageOnSystemQueue(true))
+				std::this_thread::sleep_for(std::chrono::milliseconds(1));
 #endif
 		}
 
@@ -186,7 +171,7 @@ namespace
 			if(state != "edited" || !working || slot == kits.end())
 				return;
 			std::vector<std::string> out;
-			differences(*working, slot->second, "kit", out);
+			mdJucePlugin::KitTrace::differences(*working, slot->second, "kit", out, 24);
 			for(const auto& d : out)
 				std::printf("         %s\n", d.c_str());
 		}
@@ -216,13 +201,15 @@ int main(const int _argc, char** _argv)
 {
 	const bool mm = _argc < 2 || std::string(_argv[1]) != "md";
 	const auto* rom = std::getenv(mm ? "GEARMULATOR_MM_FIRMWARE_BIN" : "GEARMULATOR_MD_FIRMWARE_BIN");
-	if(!rom || !*rom)
+	const bool native = std::getenv("KITCLEAN_NATIVE");
+	if(!native && (!rom || !*rom))
 	{
 		std::puts("mdKitCleanFirmwareTest: SKIP (no firmware in the environment)");
 		return 77;
 	}
 	juce::ScopedJuceInitialiser_GUI juce;
-	synthLib::RomLoader::addSearchPath(juce::File(rom).getParentDirectory().getFullPathName().toStdString());
+	if(!native)
+		synthLib::RomLoader::addSearchPath(juce::File(rom).getParentDirectory().getFullPathName().toStdString());
 	mdJucePlugin::AudioPluginAudioProcessor::EphemeralConfig config;
 	const auto home = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile(mm ? "mdKitCleanFirmwareTest-mm" : "mdKitCleanFirmwareTest-md");
 	home.createDirectory();
@@ -262,6 +249,7 @@ int main(const int _argc, char** _argv)
 	check(session != nullptr, "a desk session");
 	if(session)
 	{
+		session->setLog([](const std::string& _line) { std::printf("       log: %s\n", _line.c_str()); });
 		session->attach([&](const Value& _m) { r.onMessage(_m); });
 		r.send("ready");
 		const auto settled = [&]
@@ -272,7 +260,7 @@ int main(const int _argc, char** _argv)
 			const auto* loading = desk ? desk->find("loading") : nullptr;
 			return !loading || !loading->isNumber() || loading->asNumber() == 0;
 		};
-		check(r.until(settled, 180000), "the machine is ready and read");
+		check(r.until(settled, 60000), "the machine is ready and read");
 		r.run(3000);
 		r.checkClean("after the start");
 
@@ -318,7 +306,26 @@ int main(const int _argc, char** _argv)
 			r.send("select", {{"p", other}});
 			check(!r.asks.empty() && textAt(r.asks.back(), "ask") == "discardKit", "and a pick of a pattern with another kit asks");
 		}
+		// another machine on track 1 and a pick at once: the change goes with the kit it was made in, the next kit is clean
+		if(picks.size() > 1)
+			for(int round = 0; round < 3; ++round)
+			{
+				const int to = picks[round % 2 ? 0 : 1];
+				const auto* tracks = r.working ? r.working->find("tracks") : nullptr;
+				if(!tracks || !tracks->isArray())
+					break;
+				Value m = Value::object();
+				m.set("op", "machine");
+				m.set("k", r.kit());
+				m.set("t", 0);
+				m.set("model", mm ? 4 + round : 1 + round);
+				r.send(std::move(m));
+				r.run(round * 15);
+				r.pick(to);
+				r.checkClean("a machine changed, then picked at once");
+			}
 		session->detach();
+		session->setLog({});
 	}
 	run = false;
 	audio.join();

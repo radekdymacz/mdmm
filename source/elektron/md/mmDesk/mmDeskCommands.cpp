@@ -42,10 +42,10 @@ namespace mmDesk
 		if(kitState(_view) != deskCore::KitState::Edited)
 			return ok();
 		if(k == m_curKit)
-			return ask("reloadKit", "Reload <b>" + kitLabel(_view, k) + "</b> from the machine? Your edits go to its UNDO KIT.",
+			return ask("reloadKit", "Reload <b>" + kitLabel(_view, k) + "</b> from the machine? Your edits go to its UNDO KIT." + kitChanges(_view),
 				"Reload (discard edits)");
 		auto o = ask("loadKit", "Load <b>" + kitLabel(_view, k) + "</b>? Your edits to <b>" + kitLabel(_view, m_curKit)
-			+ "</b> are not saved on the machine. Without saving, they go to its UNDO KIT.", "Load without saving");
+			+ "</b> are not saved on the machine. Without saving, they go to its UNDO KIT." + kitChanges(_view), "Load without saving");
 		// Save and load (MM-PORT-PLAN f, as the Machinedrum's): SAVE KIT to the current slot, then LOAD KIT
 		// with force (the wire keeps their order).
 		Value save = Value::object();
@@ -61,7 +61,7 @@ namespace mmDesk
 		if(kitState(_view) != deskCore::KitState::Edited)
 			return ok();
 		return ask("loadUndoKit", "<b>" + kitLabel(_view, m_curKit) + "</b> has unsaved changes. Load the UNDO KIT? The machine does not keep"
-			" these edits: they are lost.", "Load the UNDO KIT");
+			" these edits: they are lost." + kitChanges(_view), "Load the UNDO KIT");
 	}
 
 	// A pattern that links another kit loads it: the unsaved edits of the kit that plays are lost.
@@ -93,7 +93,7 @@ namespace mmDesk
 		if(static_cast<int>(it->second.kit) == m_curKit)
 			return chain;
 		Outcome o = ask("discardKit", "<b>" + ed::mmPatternName(static_cast<uint8_t>(p)) + "</b> uses kit <b>" + kitLabel(_view, it->second.kit)
-			+ "</b>. Your edits to <b>" + kitLabel(_view, m_curKit) + "</b> are not saved on the machine and will be lost.", "Switch and lose edits");
+			+ "</b>. Your edits to <b>" + kitLabel(_view, m_curKit) + "</b> are not saved on the machine and will be lost." + kitChanges(_view), "Switch and lose edits");
 		o.ask->details.set("p", p);
 		o.ask->details.set("kit", m_curKit);
 		o.ask->details.set("target", static_cast<int>(it->second.kit));

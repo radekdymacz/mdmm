@@ -6,6 +6,7 @@
 #include "mdDeskTransport.h"
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/kitChanges.h"
 
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdGlobal.h"
@@ -881,7 +882,7 @@ namespace mdDesk
 			d.set("kit", static_cast<int>(kit));
 			d.set("target", static_cast<int>(target));
 			o = deskCore::withAsk(std::move(o), ask("discardKit", "<b>" + ed::mdPatternName(slot) + "</b> uses kit <b>" + kitLabel(_view, target)
-				+ "</b>. Your edits to <b>" + kitLabel(_view, kit) + "</b> are not saved on the machine and will be lost.", "Switch and lose edits",
+				+ "</b>. Your edits to <b>" + kitLabel(_view, kit) + "</b> are not saved on the machine and will be lost." + kitChanges(_view), "Switch and lose edits",
 				std::move(d)));
 		}
 		return o;
@@ -894,7 +895,7 @@ namespace mdDesk
 			return ok();
 		const auto kit = currentKit();
 		auto o = ask("loadKit", "<b>" + (kit ? kitLabel(_view, *kit) : std::string("The kit that plays")) + "</b> has unsaved changes. Load <b>"
-			+ kitLabel(_view, static_cast<uint8_t>(*intOf(_command, "k"))) + "</b>? Without saving, the machine keeps the edits in its UNDO KIT.",
+			+ kitLabel(_view, static_cast<uint8_t>(*intOf(_command, "k"))) + "</b>? Without saving, the machine keeps the edits in its UNDO KIT." + kitChanges(_view),
 			"Load without saving", kitDetails(kit));
 		// Save and load: SAVE KIT to the current slot, then LOAD KIT (the wire keeps their order).
 		if(kit)
@@ -911,7 +912,7 @@ namespace mdDesk
 		const auto kit = currentKit();
 		if(!kit || kitState(_view) != deskCore::KitState::Edited)
 			return ok();
-		return ask("reloadKit", "Reload <b>" + kitLabel(_view, *kit) + "</b> from the machine? Your edits are lost.", "Reload (discard edits)",
+		return ask("reloadKit", "Reload <b>" + kitLabel(_view, *kit) + "</b> from the machine? Your edits are lost." + kitChanges(_view), "Reload (discard edits)",
 			kitDetails(kit));
 	}
 
@@ -2076,6 +2077,37 @@ namespace mdDesk
 			b.name = _a.name;
 			return ed::mdSameKitSound(_a, b);
 		});
+	}
+
+	std::string MdMachine::kitChanges(const Documents& _view) const
+	{
+		const auto kit = currentKit();
+		const auto it = kit ? _view.kits.find(*kit) : _view.kits.end();
+		const auto* working = kit ? _view.workingKitOf(*kit) : nullptr;
+		if(!working || it == _view.kits.end())
+			return {};
+		const auto& stored = it->second;
+		deskCore::KitChanges c;
+		const auto machine = [](const ed::MdKit& _k, const size_t _t)
+		{
+			const auto n = ed::mdMachineName(_k.models[_t], ed::mdKitOs(_k));
+			return n.empty() ? "machine " + std::to_string(_k.models[_t]) : n;
+		};
+		for(size_t t = 0; t < ed::MdKit::g_tracks; ++t)
+		{
+			// the kit compared as a sound with only this track's LFO taken over (its running state is no edit)
+			auto lfo = stored;
+			lfo.lfos[t] = working->lfos[t];
+			c.track(t, machine(*working, t), machine(stored, t), working->params[t] != stored.params[t] || working->models[t] != stored.models[t]
+				|| !ed::mdSameKitSound(lfo, stored), working->levels[t] != stored.levels[t]);
+		}
+		if(kitNameText(*working) != kitNameText(stored))
+			c.add("the name");
+		if(working->masterFx != stored.masterFx)
+			c.add("the master effects");
+		if(working->trigGroups != stored.trigGroups || working->muteGroups != stored.muteGroups)
+			c.add("the trig or mute groups");
+		return c.sentence();
 	}
 
 	void MdMachine::setBaseChannel(const ed::MdGlobal& _g)

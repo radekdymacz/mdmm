@@ -4,6 +4,7 @@
 // mmDeskChain.cpp, mmDeskNotes.cpp, mmDeskRecord.cpp; the small state values with pure steps in mmDeskWatch.h.
 #include "mmDeskMachineParts.h"
 
+#include "elektronData/mmMachines.h"
 #include "elektronData/mmCommands.h"
 #include "elektronData/syxImport.h"
 
@@ -263,6 +264,40 @@ namespace mmDesk
 		// the stored slot as LOAD KIT plays it (a never-written slot plays as NEW KIT): loaded and untouched is clean
 		return deskCore::kitStateOf(_view.workingKitOf(m_curKit), stored == _view.kits.end() ? nullptr : &stored->second,
 			[](const ed::MmKit& _working, const ed::MmKit& _stored) { return ed::mmKitRaw(_working) == ed::mmKitRaw(ed::mmKitAsLoaded(_stored)); });
+	}
+
+	std::string MmMachine::kitChanges(const Documents& _view) const
+	{
+		const auto it = m_curKit >= 0 ? _view.kits.find(static_cast<uint8_t>(m_curKit)) : _view.kits.end();
+		const auto* working = _view.workingKitOf(m_curKit);
+		if(!working || it == _view.kits.end())
+			return {};
+		const auto stored = ed::mmKitAsLoaded(it->second);
+		deskCore::KitChanges c;
+		// as the page writes them: SW-ENS, DP-BBOX
+		const auto machine = [](const uint8_t _id)
+		{
+			const auto* m = ed::mmMachine(_id);
+			std::string n = m ? m->name : "machine " + std::to_string(_id);
+			if(n.rfind("SWAVE-", 0) == 0)
+				return "SW-" + n.substr(6);
+			return n.rfind("DPRO-", 0) == 0 ? "DP-" + n.substr(5) : n;
+		};
+		auto rest = stored;
+		for(size_t t = 0; t < ed::MmKit::g_tracks; ++t)
+		{
+			c.track(t, machine(working->machines[t]), machine(stored.machines[t]), !(working->tracks[t] == stored.tracks[t]),
+				working->levels[t] != stored.levels[t]);
+			rest.machines[t] = working->machines[t];
+			rest.tracks[t] = working->tracks[t];
+			rest.levels[t] = working->levels[t];
+		}
+		if(kitNameText(*working) != kitNameText(stored))
+			c.add("the name");
+		rest.name = working->name;
+		if(ed::mmKitRaw(rest) != ed::mmKitRaw(*working))
+			c.add("the routing, trig or assign settings");
+		return c.sentence();
 	}
 
 

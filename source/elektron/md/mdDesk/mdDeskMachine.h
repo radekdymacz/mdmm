@@ -205,6 +205,8 @@ namespace mdDesk
 		void onState(const mdDataLink::Session::State& _s);
 		void takeWorkingKit(const Documents* _view);
 		deskCore::KitState kitState(const Documents& _view) const;
+		// what the kit that plays has that its stored slot has not, for a question about losing it (a sentence, or empty)
+		std::string kitChanges(const Documents& _view) const;
 		const elektronData::MdKit* heldKit(const Documents& _view) const;
 		void setBaseChannel(const elektronData::MdGlobal& _g);
 		std::string channelsOff(const Documents& _view) const;

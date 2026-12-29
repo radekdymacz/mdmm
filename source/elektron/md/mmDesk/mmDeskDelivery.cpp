@@ -80,7 +80,7 @@ namespace mmDesk
 					&& std::get<ed::MmPattern>(c.after).kit != std::get<ed::MmPattern>(c.before).kit)
 				{
 					o = ask("discardKit", "<b>" + ed::mmPatternName(c.ref().slot) + "</b> plays and gets kit <b>" + kitLabel(_view, std::get<ed::MmPattern>(c.after).kit)
-						+ "</b>: the machine loads it at once, and your edits to <b>" + kitLabel(_view, m_curKit) + "</b> are lost.", "Switch and lose edits");
+						+ "</b>: the machine loads it at once, and your edits to <b>" + kitLabel(_view, m_curKit) + "</b> are lost." + kitChanges(_view), "Switch and lose edits");
 					break;
 				}
 		const auto* row = MmModel::commands().find(op);

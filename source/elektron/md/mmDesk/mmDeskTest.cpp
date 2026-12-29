@@ -2839,6 +2839,14 @@ void unreadSlotsAsk()
 	send(R"({"op":"select","p":5,"id":51})");
 	check(asked("discardKit") && last("ask")->find("message")->asString().find("<b>K010 AE-TQ!</b>") != std::string::npos,
 		"the question names the kit up to its NUL");
+	check(last("ask")->find("message")->asString().find("Changed since it was saved: the sound of track 1.") != std::string::npos,
+		"and says what was changed");
+	edited = stored;
+	edited.machines[0] = stored.machines[0] == 3 ? 14 : 3;
+	send(R"({"op":"set","id":52,"kind":"workingKit","doc":)" + ed::json::write(ed::mmKitToJson(edited)) + "}");
+	send(R"({"op":"select","p":5,"id":53})");
+	check(asked("discardKit") && last("ask")->find("message")->asString().find("track 1 was ") != std::string::npos
+		&& last("ask")->find("message")->asString().find(edited.machines[0] == 3 ? "now SID-6581" : "now SW-ENS") != std::string::npos, "another machine is said with both names");
 	send(R"({"op":"select","p":70,"id":6})");
 	check(last("result")->find("ok")->asBool() && sent(ed::mmLoadPattern(70)), "banks E-H load no kit: a pattern not read yet is picked at once");
 }
