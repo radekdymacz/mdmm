@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The browser version's three pages (each editor for a computer, and both for a phone) for the site (doc/modern-ux/SITE-PLAY.md). They are 5 MB each and are not in git: the release holds them.
+// The browser version's two pages (both editors for a computer, and both machines for a phone) for the site (doc/modern-ux/SITE-PLAY.md). They are 4 to 5 MB each and are not in git: the release holds them.
 //   node scripts/mdmm-site-play.mjs put DIR      copy the pages from DIR (the names in PAGES, or those on the release) into
 //                                                site/public/play/app/, when they are the pages site/play.json names
 //   node scripts/mdmm-site-play.mjs accept DIR TAG   write new pages, and the guide PDFs, into site/play.json for release TAG, then put them.
@@ -13,19 +13,24 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import zlib from "node:zlib";
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../site");
-export const PAGES = { machinedrum: "Machinedrum Editor.html", monomachine: "Monomachine Editor.html", phone: "mdmm Phone.html" };
+export const PAGES = { editors: "Machinedrum and Monomachine Editor.html", phone: "Phone Editor.html" };
 export const APP = path.join(SITE, "public/play/app");
 const LIST = path.join(SITE, "play.json");
 const RELEASES = "https://github.com/radekdymacz/mdmm/releases/download/";
 /* the names on the release: GitHub turns a space into a dot */
-export const ASSETS = { machinedrum: "Machinedrum-Editor-Browser.html", monomachine: "Monomachine-Editor-Browser.html", phone: "mdmm-Phone-Browser.html" };
+export const ASSETS = { editors: "mdmm-Both-Editors-Browser.html", phone: "mdmm-Phone-Browser.html" };
 
 const fail = why => { throw new Error(why); };
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
-/* the place mdmm-web-original.mjs fills: anything in it is the original machines' data */
-export const hasOriginal = bytes => /id="mdmm-original">(?!<\/script>)/.test(bytes.toString("latin1"));
+/* the place mdmm-web-original.mjs fills: anything in it is the original machines' data. The page with both editors has each of
+   them packed inside, so those are opened too */
+export const hasOriginal = bytes => {
+	const page = bytes.toString("latin1");
+	return /id="mdmm-original">(?!<\/script>)/.test(page) || [...page.matchAll(/id="mdmm-page-\w+">([^<]+)</g)].some(m => hasOriginal(zlib.gunzipSync(Buffer.from(m[1], "base64"))));
+};
 
 /* on the site the phone page starts without a network too: this tag tells it that phone-sw.js is beside it */
 const TAG = '<meta name="mdmm-offline" content="1">', HEAD = '<meta charset="utf-8">';
@@ -86,7 +91,7 @@ async function main() {
 	}
 	for (const { key, file } of what === "put" ? all.slice(0, ids.length) : all) look(file, key, pinned, true);
 	const extra = fs.readdirSync(APP).filter(f => f !== "phone-sw.js" && !ids.some(id => f === id + ".html"));
-	if (extra.length) fail(`${APP} holds more than the three pages: ${extra.join(", ")}`);
+	if (extra.length) fail(`${APP} holds more than the two pages: ${extra.join(", ")}`);
 	console.log(`site: both editors and the phone page with our own sounds, both guides${pinned.release ? ", for " + pinned.release : " (preview only)"}`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href)

@@ -2,10 +2,10 @@
 
 | Address | What |
 |---|---|
-| `/play/` | Choose an editor |
-| `/play/machinedrum/`, `/play/monomachine/` | A thin bar with the editor in a frame. Under 900 px wide: a message first |
+| `/play/` | A thin bar with both editors in a frame. They have their own MD / MM switch. Under 900 px wide: a message first |
+| `/play/machinedrum/`, `/play/monomachine/` | The same, with that editor in front. `#md` and `#mm` on `/play/` do that too |
 | `/play/app/phone` | Both machines, made for a phone. Every `/play/` address sends a phone there (touch, and the short side of the screen under 600 px); `#md` or `#mm` opens that machine |
-| `/play/app/*.html` | The three editor files. Not in git: `site/play.json` holds their SHA-256 |
+| `/play/app/*.html` | The two editor files. Not in git: `site/play.json` holds their SHA-256 |
 
 The phone page starts without a network: `phone-sw.js` keeps the last page seen and always asks for the newest one first.
 `mdmm-site-play.mjs` puts one tag into the site's copy of the page that switches this on. The pinned file has no tag.
@@ -23,18 +23,18 @@ never copied into the site: `mdmm-site-play.mjs` refuses it, and `wrangler deplo
 
 ## A new pair, and the deploy
 
-The three editor files and the two guide PDFs are not in git. They are assets of the GitHub release, and `site/play.json`
-pins the release's tag and each file's SHA-256. On the release the editors are called `Machinedrum-Editor-Browser.html`,
-`Monomachine-Editor-Browser.html` and `mdmm-Phone-Browser.html`; the PDFs keep their names.
+The two editor files and the two guide PDFs are not in git. They are assets of the GitHub release, and `site/play.json`
+pins the release's tag and each file's SHA-256. On the release the pages are called `mdmm-Both-Editors-Browser.html`
+and `mdmm-Phone-Browser.html`; the PDFs keep their names. The site does not use the pages with one editor.
 
 1. Build the pair with our own sounds. Make the PDFs: `scripts/mdmm-guide.mjs`, `scripts/mdmm-guide-pdf.sh`, `scripts/mdmm-guide.mjs`.
 2. `node scripts/mdmm-site-play.mjs accept DIR TAG` checks the files, writes `site/play.json` and copies the pair into the
    site. Commit that file. With TAG `none` the pair is for a preview only, and a deploy stops.
-3. Put the five files on the release.
+3. Put the four files on the release.
 4. Version, name and download addresses: `python3 scripts/release/set_site_version.py 1.0.0-rc5` (or `1.0.0`: the
    release workflow does that). Notes pages: `make_release_pages.py --date VERSION=DATE` when the tag is not there yet.
 5. When the release is public: `cd site && npx wrangler deploy`. It runs `mdmm-site-play.mjs fetch` first: that takes the
-   five files from the release unless they are there, and stops if one is not the pinned file. A release candidate is
+   four files from the release unless they are there, and stops if one is not the pinned file. A release candidate is
    deployed by hand: the release workflow leaves pre-releases alone, and `latest.json` stays at the last full release.
 
 ## What the host needs
