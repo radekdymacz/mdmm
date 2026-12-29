@@ -4,368 +4,582 @@
 // Needs what mdmm-web-page-test.cjs needs. About 45 seconds; exits 1 on a failure.
 const { chromium } = require(process.env.MDMM_PLAYWRIGHT || "playwright");
 const path = require("path"),
-	fs = require("fs"),
-	ROOT = path.resolve(__dirname, "..");
-const PAGES = path.resolve(process.argv[2] || path.join(ROOT, "temp/web-pages")),
-	SHOTS = path.resolve(process.argv[3] || path.join(ROOT, "temp/web-shots")) + "/";
+  fs = require("fs"),
+  ROOT = path.resolve(__dirname, "..");
+const PAGES = path.resolve(
+    process.argv[2] || path.join(ROOT, "temp/web-pages"),
+  ),
+  SHOTS =
+    path.resolve(process.argv[3] || path.join(ROOT, "temp/web-shots")) + "/";
 fs.mkdirSync(SHOTS, { recursive: true });
 (async () => {
-	const b = await chromium.launch({ args: ["--mute-audio"] });
-	let bad = 0;
-	const ck = (n, ok, x = "") => {
-		if (!ok) bad++;
-		console.log((ok ? "ok   " : "FAIL ") + n, x);
-	};
-	const c = await b.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
-	const log = [];
-	await c.addInitScript(() => {
-		const k = AudioNode.prototype.connect;
-		AudioNode.prototype.connect = function (d, ...a) {
-			if (d === this.context.destination) {
-				const an = this.context.createAnalyser();
-				an.fftSize = 16384;
-				k.call(this, an);
-				(window.__ans = window.__ans || []).push(an);
-			}
-			return k.call(this, d, ...a);
-		};
-		window.__level = () =>
-			Math.max(
-				0,
-				...(window.__ans || []).map((a) => {
-					const f = new Float32Array(16384);
-					a.getFloatTimeDomainData(f);
-					return Math.max(...f.map(Math.abs));
-				}),
-			);
-		window.__seen = new Set();
-	});
-	const open = async (h) => {
-		const p = await c.newPage();
-		p.on("console", (m) => {
-			if (m.type() !== "log") log.push(m.type() + ": " + m.text().slice(0, 300));
-		});
-		p.on("pageerror", (e) => log.push("PAGEERROR " + String(e.stack).slice(0, 500)));
-		await p.goto("file://" + encodeURI(path.join(PAGES, "Phone Editor.html")) + h);
-		await p.waitForTimeout(700);
-		await p.touchscreen.tap(195, 380);
-		await p.waitForFunction(() => !document.querySelector("#boot"), null, { timeout: 15000 });
-		await p.waitForTimeout(1200);
-		p.cdp = await c.newCDPSession(p);
-		return p;
-	};
-	let p = await open("#md");
-	const T = (type, pts) => p.cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((q, i) => ({ x: q[0], y: q[1], id: q[2] ?? i })) });
-	const w = (ms) => p.waitForTimeout(ms),
-		ev = (f, a) => p.evaluate(f, a);
-	const mid = async (s) => {
-		const r = await p.locator(s).first().boundingBox({ timeout: 3000 });
-		if (!r) throw new Error("not there: " + s);
-		return [r.x + r.width / 2, r.y + r.height / 2, r];
-	};
-	const tap = async (s) => {
-		const [x, y] = await mid(s);
-		await p.touchscreen.tap(x, y);
-		await w(450);
-	};
-	try {
-		let a = await mid('.pad[data-t="0"]'),
-			k = await mid('.pad[data-t="5"]');
-		await T("touchStart", [[a[0], a[1]]]);
-		await w(120);
-		ck("a pad sounds", (await ev(() => __level())) > 0.01, await ev(() => __level()));
-		await T("touchStart", [
-			[a[0], a[1]],
-			[k[0], k[1]],
-		]);
-		await w(80);
-		ck(
-			"two fingers, two pads lit",
-			(await ev(() => document.querySelectorAll("#page .pad.down").length)) === 2,
-			await ev(() => document.querySelectorAll("#page .pad.down").length),
-		);
-		await T("touchEnd", []);
-		await w(200);
-		ck("pads let go", (await ev(() => document.querySelectorAll("#page .pad.down").length)) === 0);
-		ck("the pad chose its track", (await ev(() => S().tr)) === 5);
-		/* steps */
-		await ev(() => {
-			S().tr = 0;
-			paint();
-		});
-		await tap('[data-a="page"][data-v="steps"]');
-		const tr = () => ev(() => [...D().marks(S().tr).trig].join());
-		const t0 = await tr();
-		await tap('[data-g="step"][data-s="2"]');
-		const t1 = await tr();
-		ck("a tap puts a trig", t1 !== t0 && t1.split(",").includes("2"), t1);
-		const s4 = await mid('[data-g="step"][data-s="5"]'),
-			s7 = await mid('[data-g="step"][data-s="7"]');
-		await T("touchStart", [[s4[0], s4[1]]]);
-		for (let i = 1; i <= 8; i++) {
-			await T("touchMove", [[s4[0] + ((s7[0] - s4[0]) * i) / 8, s4[1]]]);
-			await w(16);
-		}
-		await T("touchEnd", []);
-		await w(400);
-		const t2 = await tr();
-		ck(
-			"a stroke draws trigs",
-			["5", "6", "7"].every((x) => t2.split(",").includes(x)),
-			t2,
-		);
-		await tap('[data-a="undo"]');
-		ck("undo takes the stroke back", (await tr()) === t1, await tr());
-		/* sound: drag */
-		await tap('[data-a="back"]');
-		await tap('[data-a="page"][data-v="sound"]');
-		const v = await mid('.val[data-v="p.0.1"]'),
-			v0 = await ev(() => D().val(0, 1));
-		await T("touchStart", [[v[0], v[1]]]);
-		for (let i = 1; i <= 10; i++) {
-			await T("touchMove", [[v[0], v[1] + i * 8]]);
-			await w(16);
-		}
-		const lcd = await ev(() => document.querySelector("#lcd").innerText);
-		await T("touchEnd", []);
-		await w(300);
-		const v1 = await ev(() => D().val(0, 1));
-		ck("a drag turns the value down", v1 < v0 - 10, v0 + " > " + v1 + " LCD: " + lcd.replace(/\n/g, " "));
-		await tap('.val[data-v="p.0.1"]');
-		ck("a tap opens the exact value", (await ev(() => U.sheet)) === "value");
-		await tap('[data-a="nudge"][data-v="10"]');
-		ck("+10", (await ev(() => D().val(0, 1))) === Math.min(127, v1 + 10));
-		await tap(".sheet .x");
-		await w(350);
-		const cu = await mid(".curve .pt");
-		await T("touchStart", [[cu[0], cu[1]]]);
-		const c0 = await ev(() => String(D().val(0, 1)));
-		for (let i = 1; i <= 8; i++) {
-			await T("touchMove", [[cu[0] + i * 8, cu[1] - i * 5]]);
-			await w(16);
-		}
-		await T("touchEnd", []);
-		await w(300);
-		ck(
-			"the curve's handle moves values",
-			(await ev(() => String(D().val(0, 1)))) !== c0,
-			JSON.stringify([cu, await ev(() => [U.sheet, document.querySelector("#lcd").innerText, Pages.curveNow])]),
-		);
-		/* locks */
-		await tap('[data-a="back"]');
-		await tap('[data-a="page"][data-v="locks"]');
-		const L = () => ev(() => [...(D().locks(0).get(S().lane) || [])].map((x) => x.join(":")).join());
-		const lk = await mid('.val[data-s="2"]');
-		await T("touchStart", [[lk[0], lk[1]]]);
-		for (let i = 1; i <= 8; i++) {
-			await T("touchMove", [[lk[0], lk[1] - i * 8]]);
-			await w(16);
-		}
-		await T("touchEnd", []);
-		await w(300);
-		ck("a drag writes a lock", /^2:/.test(await L()), await L());
-		await p.screenshot({ path: SHOTS + "phone-locks.png" });
-		await tap('.val[data-s="2"]');
-		ck("a tap takes the lock away", !(await L()), await L());
-		await tap('[data-a="shape"][data-v="up"]');
-		ck("a shape fills the trigs", (await L()).split(",").length >= 4, await L());
-		/* play, record */
-		await tap('[data-a="back"]');
-		await tap('[data-a="rec"]');
-		await tap('[data-a="play"]');
-		await w(700);
-		ck("it plays", await ev(() => D().playing));
-		const m0 = await ev(() => [...D().marks(6).trig].length);
-		const pd = await mid('.pad[data-t="6"]');
-		for (let i = 0; i < 4; i++) {
-			await p.touchscreen.tap(pd[0], pd[1]);
-			await w(260);
-		}
-		await w(500);
-		ck("record writes pads", (await ev(() => [...D().marks(6).trig].length)) > m0, await ev(() => [...D().marks(6).trig].join()));
-		ck("music sounds", (await ev(() => __level())) > 0.02);
-		await tap('[data-a="rec"]');
-		const k0 = await ev(() => [...D().marks(12).trig].length),
-			pk = await mid('.pad[data-t="12"]');
-		for (let i = 0; i < 3; i++) {
-			await p.touchscreen.tap(pk[0], pk[1]);
-			await w(300);
-		}
-		ck("Keep is offered", await ev(() => !!document.querySelector(".keep")));
-		await tap(".keep");
-		ck("Keep writes them", (await ev(() => [...D().marks(12).trig].length)) > k0, await ev(() => [...D().marks(12).trig].join()));
-		await tap('[data-a="flag"][data-v="roll"]');
-		await T("touchStart", [[pd[0], pd[1]]]);
-		await w(900);
-		await T("touchEnd", []);
-		await tap('[data-a="flag"][data-v="roll"]');
-		/* mix */
-		await tap('[data-a="top"][data-v="mix"]');
-		const mx = await mid('.val[data-v="l.3"]'),
-			l0 = await ev(() => D().level(3));
-		await T("touchStart", [[mx[0], mx[1]]]);
-		for (let i = 1; i <= 8; i++) {
-			await T("touchMove", [[mx[0], mx[1] + i * 6]]);
-			await w(16);
-		}
-		await T("touchEnd", []);
-		await w(300);
-		ck("a level is dragged", (await ev(() => D().level(3))) < l0, l0 + " > " + (await ev(() => D().level(3))));
-		await tap('[data-a="mute"]');
-		ck("mute", await ev(() => D().muted(S().tr)));
-		await tap('[data-a="mute"]');
-		/* song */
-		await tap('[data-a="top"][data-v="song"]');
-		await tap('[data-a="pat"][data-v="1"]');
-		await w(300);
-		ck("the machine asks about the edited kit", (await ev(() => U.sheet)) === "ask");
-		await p.screenshot({ path: SHOTS + "phone-ask.png" });
-		await tap('[data-a="answer"]');
-		await w(2300);
-		ck("a pattern is chosen", (await ev(() => D().pat)) === 1, await ev(() => D().pat + " " + D().queued));
-		await tap('[data-a="page"][data-v="arr"]');
-		await tap('[data-a="rowAdd"]');
-		ck("a song row", (await ev(() => D().rows.length)) > 0 && (await ev(() => U.sheet)) === "row", await ev(() => JSON.stringify(D().rows[0])));
-		await tap('[data-a="rowRep"][data-v="1"]');
-		ck("row repeats", (await ev(() => D().rows[0].repeats)) === 1);
-		await tap('[data-a="rowPat"][data-v="1"]');
-		await p.screenshot({ path: SHOTS + "phone-row.png" });
-		await tap(".sheet .x");
-		await tap('[data-a="rowAdd"]');
-		await tap(".sheet .x");
-		const rw = await mid('[data-row="1"] .main'),
-			n0 = await ev(() => D().rows.length);
-		await T("touchStart", [[rw[0] + 60, rw[1]]]);
-		for (let i = 1; i <= 8; i++) {
-			await T("touchMove", [[rw[0] + 60 - i * 15, rw[1]]]);
-			await w(16);
-		}
-		await T("touchEnd", []);
-		await w(400);
-		await p.screenshot({ path: SHOTS + "phone-swipe.png" });
-		await tap('[data-row="1"] .del');
-		ck("a swiped row is deleted", (await ev(() => D().rows.length)) === n0 - 1, n0);
-		await tap('[data-a="play"]');
-		await w(300);
-		ck("it stops", !(await ev(() => D().playing)));
-		/* Monomachine */
-		await tap('[data-a="back"]');
-		await tap('[data-a="mach"][data-v="1"]');
-		await w(600);
-		await ev(() => Acts.top("play"));
-		await w(400);
-		ck("the other machine", await ev(() => isMM() && mc().up));
-		const g1 = await mid('.cell[data-d="3"]'),
-			g2 = await mid('.cell[data-d="7"]');
-		await T("touchStart", [[g1[0], g1[1]]]);
-		await w(250);
-		const lv = await ev(() => __level());
-		await T("touchMove", [[g2[0], g2[1]]]);
-		await w(100);
-		ck("the grid sounds and slides", lv > 0.004 && (await ev(() => !!document.querySelector('.cell.on[data-d="7"]'))), lv);
-		await T("touchEnd", []);
-		await w(900);
-		await tap('[data-a="page"][data-v="notes"]');
-		const r = await mid("[data-roll]"),
-			nn = () => ev(() => D().notes(S().tr).length),
-			q0 = await nn();
-		await p.touchscreen.tap(r[0] - 60, r[1] + 100);
-		await w(500);
-		ck("a tap adds a note", (await nn()) === q0 + 1, q0 + " > " + (await nn()));
-		await p.screenshot({ path: SHOTS + "phone-notes.png" });
-		const nt = await mid(".nt.sel"),
-			b4 = await ev(() =>
-				JSON.stringify(
-					D()
-						.notes(S().tr)
-						.find((q) => q.s === S().note.s),
-				),
-			);
-		await T("touchStart", [[nt[0] - 8, nt[1]]]);
-		for (let i = 1; i <= 8; i++) {
-			await T("touchMove", [[nt[0] - 8, nt[1] - i * 7]]);
-			await w(16);
-		}
-		await T("touchEnd", []);
-		await w(500);
-		const af = await ev(() =>
-			JSON.stringify(
-				S().note &&
-					D()
-						.notes(S().tr)
-						.find((q) => q.s === S().note.s),
-			),
-		);
-		ck("a note is dragged", af !== b4 && (await nn()) === q0 + 1, b4 + " > " + af);
-		await tap('[data-a="dropNote"]');
-		ck("and deleted", (await nn()) === q0, await nn());
-		await ev(() => go("grid"));
-		await w(300);
-		await tap('[data-a="chord"]');
-		ck("chords: POLY on", await ev(() => D().poly));
-		const g3 = await mid('.cell[data-d="4"]');
-		await T("touchStart", [[g3[0], g3[1]]]);
-		await w(250);
-		ck("a chord sounds", (await ev(() => __level())) > 0.004, await ev(() => __level()));
-		await T("touchEnd", []);
-		await tap('[data-a="chord"]');
-		ck("POLY off", !(await ev(() => D().poly)));
-		await tap('[data-a="flag"][data-v="arp"]');
-		await T("touchStart", [
-			[g3[0], g3[1]],
-			[g1[0], g1[1]],
-		]);
-		await w(700);
-		await T("touchEnd", []);
-		await tap('[data-a="flag"][data-v="arp"]');
-		await tap('[data-a="back"]');
-		await tap('[data-a="page"][data-v="move"]');
-		const xy = await mid(".xy");
-		await T("touchStart", [[xy[0], xy[1]]]);
-		for (let i = 1; i <= 10; i++) {
-			await T("touchMove", [[xy[0] + i * 8, xy[1] - i * 10]]);
-			await w(20);
-		}
-		await T("touchEnd", []);
-		await w(400);
-		ck(
-			"the stick moves values",
-			await ev(() => {
-				const [x, y] = Bend.pair();
-				return D().val(S().tr, x) > 60 && D().val(S().tr, y) > 60;
-			}),
-			await ev(() =>
-				Bend.pair()
-					.map((q) => D().val(S().tr, q))
-					.join(),
-			),
-		);
-		/* both, reload */
-		await ev(() => {
-			Acts.both();
-		});
-		await tap('[data-a="play"]');
-		await w(900);
-		ck("both machines play", await ev(() => models.every((m) => m.playing)), await ev(() => models.map((m) => m.bpm).join()));
-		await tap('[data-a="play"]');
-		await w(400);
-		ck("both stop", await ev(() => models.every((m) => !m.playing)));
-		const was = await ev(() => JSON.stringify([models[0].d.patterns[0].tracks[0], models[0].d.songs[0].rows, models[1].d.patterns[0].tracks[0].notes]));
-		await w(2500);
-		await p.close();
-		p = await open("");
-		ck("the page opens where it was", await ev(() => isMM()));
-		await w(1500);
-		const now = await p.evaluate(() =>
-			JSON.stringify([models[0].d.patterns[0] && models[0].d.patterns[0].tracks[0], models[0].d.songs[0] && models[0].d.songs[0].rows, models[1].d.patterns[0].tracks[0].notes]),
-		);
-		ck("the work is kept", now === was, now === was ? "" : was.slice(0, 300) + "\n" + now.slice(0, 300));
-	} catch (e) {
-		ck("the test ran to its end", false, String(e.stack).slice(0, 600));
-		await p.screenshot({ path: SHOTS + "phone-fail.png" });
-	}
-	ck("no errors in the page", !log.length, [...new Set(log)].slice(0, 12).join("\n"));
-	console.log(bad ? bad + " failed" : "all passed");
-	await b.close();
-	process.exit(bad ? 1 : 0);
+  const b = await chromium.launch({ args: ["--mute-audio"] });
+  let bad = 0;
+  const ck = (n, ok, x = "") => {
+    if (!ok) bad++;
+    console.log((ok ? "ok   " : "FAIL ") + n, x);
+  };
+  const c = await b.newContext({
+    viewport: { width: 390, height: 760 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const log = [];
+  await c.addInitScript(() => {
+    const k = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (d, ...a) {
+      if (d === this.context.destination) {
+        const an = this.context.createAnalyser();
+        an.fftSize = 16384;
+        k.call(this, an);
+        (window.__ans = window.__ans || []).push(an);
+      }
+      return k.call(this, d, ...a);
+    };
+    window.__level = () =>
+      Math.max(
+        0,
+        ...(window.__ans || []).map((a) => {
+          const f = new Float32Array(16384);
+          a.getFloatTimeDomainData(f);
+          return Math.max(...f.map(Math.abs));
+        }),
+      );
+    window.__seen = new Set();
+  });
+  const open = async (h) => {
+    const p = await c.newPage();
+    p.on("console", (m) => {
+      if (m.type() !== "log")
+        log.push(m.type() + ": " + m.text().slice(0, 300));
+    });
+    p.on("pageerror", (e) =>
+      log.push("PAGEERROR " + String(e.stack).slice(0, 500)),
+    );
+    await p.goto(
+      "file://" + encodeURI(path.join(PAGES, "Phone Editor.html")) + h,
+    );
+    await p.waitForTimeout(700);
+    await p.touchscreen.tap(195, 380);
+    await p.waitForFunction(() => !document.querySelector("#boot"), null, {
+      timeout: 15000,
+    });
+    await p.waitForTimeout(1200);
+    p.cdp = await c.newCDPSession(p);
+    return p;
+  };
+  let p = await open("#md");
+  const T = (type, pts) =>
+    p.cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: pts.map((q, i) => ({ x: q[0], y: q[1], id: q[2] ?? i })),
+    });
+  const w = (ms) => p.waitForTimeout(ms),
+    ev = (f, a) => p.evaluate(f, a);
+  const mid = async (s) => {
+    const r = await p.locator(s).first().boundingBox({ timeout: 3000 });
+    if (!r) throw new Error("not there: " + s);
+    return [r.x + r.width / 2, r.y + r.height / 2, r];
+  };
+  const tap = async (s) => {
+    const [x, y] = await mid(s);
+    await p.touchscreen.tap(x, y);
+    await w(450);
+  };
+  try {
+    let a = await mid('.pad[data-t="0"]'),
+      k = await mid('.pad[data-t="5"]');
+    await T("touchStart", [[a[0], a[1]]]);
+    await w(120);
+    ck(
+      "a pad sounds",
+      (await ev(() => __level())) > 0.01,
+      await ev(() => __level()),
+    );
+    await T("touchStart", [
+      [a[0], a[1]],
+      [k[0], k[1]],
+    ]);
+    await w(80);
+    ck(
+      "two fingers, two pads lit",
+      (await ev(() => document.querySelectorAll("#page .pad.down").length)) ===
+        2,
+      await ev(() => document.querySelectorAll("#page .pad.down").length),
+    );
+    await T("touchEnd", []);
+    await w(200);
+    ck(
+      "pads let go",
+      (await ev(() => document.querySelectorAll("#page .pad.down").length)) ===
+        0,
+    );
+    ck("the pad chose its track", (await ev(() => S().tr)) === 5);
+    /* steps */
+    await ev(() => {
+      S().tr = 0;
+      paint();
+    });
+    await tap('[data-a="top"][data-v="seq"]');
+    const tr = () => ev(() => [...D().marks(S().tr).trig].join());
+    const t0 = await tr();
+    await tap('[data-g="step"][data-s="2"]');
+    const t1 = await tr();
+    ck("a tap puts a trig", t1 !== t0 && t1.split(",").includes("2"), t1);
+    const s4 = await mid('[data-g="step"][data-s="5"]'),
+      s7 = await mid('[data-g="step"][data-s="7"]');
+    await T("touchStart", [[s4[0], s4[1]]]);
+    for (let i = 1; i <= 8; i++) {
+      await T("touchMove", [[s4[0] + ((s7[0] - s4[0]) * i) / 8, s4[1]]]);
+      await w(16);
+    }
+    await T("touchEnd", []);
+    await w(400);
+    const t2 = await tr();
+    ck(
+      "a stroke draws trigs",
+      ["5", "6", "7"].every((x) => t2.split(",").includes(x)),
+      t2,
+    );
+    await tap('[data-a="undo"]');
+    ck("undo takes the stroke back", (await tr()) === t1, await tr());
+    /* sound: drag */
+    const hs = await mid('[data-g="step"][data-s="4"]');
+    await T("touchStart", [[hs[0], hs[1]]]);
+    await w(600);
+    await T("touchEnd", []);
+    await w(400);
+    ck(
+      "a held step opens in Sound",
+      (await ev(() => U.top + S().at)) === "sound4" && (await tr()) === t1,
+    );
+    await tap('[data-a="sec"]');
+    const sl = await mid(".val[data-v='k.0.1.4']"),
+      lockOf = (t, k, i) => ev(([t, k, i]) => D().lockAt(t, k, i), [t, k, i]),
+      b0 = await ev(() => D().val(0, 1));
+    await T("touchStart", [[sl[0], sl[1]]]);
+    for (let i = 1; i <= 8; i++) {
+      await T("touchMove", [[sl[0], sl[1] - i * 5]]);
+      await w(16);
+    }
+    await T("touchEnd", []);
+    await w(300);
+    ck(
+      "a drag locks that step only",
+      (await lockOf(0, 1, 4)) > b0 && (await ev(() => D().val(0, 1))) === b0,
+      b0 + " > " + (await lockOf(0, 1, 4)),
+    );
+    await p.screenshot({ path: SHOTS + "phone-step-sound.png" });
+    await tap('[data-a="at"][data-v="4"]');
+    ck("the same step again: the whole sound", (await ev(() => S().at)) === -1);
+    const v = await mid('.val[data-v="p.0.1"]'),
+      v0 = await ev(() => D().val(0, 1));
+    await T("touchStart", [[v[0], v[1]]]);
+    for (let i = 1; i <= 10; i++) {
+      await T("touchMove", [[v[0], v[1] + i * 8]]);
+      await w(16);
+    }
+    const lcd = await ev(() => document.querySelector("#lcd").innerText);
+    await T("touchEnd", []);
+    await w(300);
+    const v1 = await ev(() => D().val(0, 1));
+    ck(
+      "a drag turns the value down",
+      v1 < v0 - 10,
+      v0 + " > " + v1 + " LCD: " + lcd.replace(/\n/g, " "),
+    );
+    await tap('.val[data-v="p.0.1"]');
+    ck("a tap opens the exact value", (await ev(() => U.sheet)) === "value");
+    await tap('[data-a="nudge"][data-v="10"]');
+    ck("+10", (await ev(() => D().val(0, 1))) === Math.min(127, v1 + 10));
+    await tap(".sheet .x");
+    await w(350);
+    const cu = await mid(".curve .pt");
+    await T("touchStart", [[cu[0], cu[1]]]);
+    const c0 = await ev(() => String(D().val(0, 1)));
+    for (let i = 1; i <= 8; i++) {
+      await T("touchMove", [[cu[0] + i * 8, cu[1] - i * 5]]);
+      await w(16);
+    }
+    await T("touchEnd", []);
+    await w(300);
+    ck(
+      "the curve's handle moves values",
+      (await ev(() => String(D().val(0, 1)))) !== c0,
+      JSON.stringify([
+        cu,
+        await ev(() => [
+          U.sheet,
+          document.querySelector("#lcd").innerText,
+          Pages.curveNow,
+        ]),
+      ]),
+    );
+    /* locks */
+    await tap('[data-a="top"][data-v="seq"]');
+    await tap('[data-a="view"][data-v="locks"]');
+    await ev(() => D().lock(0, 1, 4, null, mc().gesture()));
+    await w(300);
+    const L = () =>
+      ev(() =>
+        [...(D().locks(0).get(S().lane) || [])].map((x) => x.join(":")).join(),
+      );
+    const lk = await mid('.val[data-s="2"]');
+    await T("touchStart", [[lk[0], lk[1]]]);
+    for (let i = 1; i <= 8; i++) {
+      await T("touchMove", [[lk[0], lk[1] - i * 8]]);
+      await w(16);
+    }
+    await T("touchEnd", []);
+    await w(300);
+    ck("a drag writes a lock", /^2:/.test(await L()), await L());
+    await p.screenshot({ path: SHOTS + "phone-locks.png" });
+    await tap('.val[data-s="2"]');
+    ck("a tap takes the lock away", !(await L()), await L());
+    await tap('[data-a="shape"][data-v="up"]');
+    ck(
+      "a shape fills the trigs",
+      (await L()).split(",").length >= 4,
+      await L(),
+    );
+    /* play, record */
+    await tap('[data-a="top"][data-v="play"]');
+    await tap('[data-a="rec"]');
+    await tap('[data-a="play"]');
+    await w(700);
+    ck(
+      "it plays, the other machine with it",
+      await ev(() => models.every((m) => m.playing)),
+    );
+    const m0 = await ev(() => [...D().marks(6).trig].length);
+    const pd = await mid('.pad[data-t="6"]');
+    for (let i = 0; i < 4; i++) {
+      await p.touchscreen.tap(pd[0], pd[1]);
+      await w(260);
+    }
+    await w(500);
+    ck(
+      "record writes pads",
+      (await ev(() => [...D().marks(6).trig].length)) > m0,
+      await ev(() => [...D().marks(6).trig].join()),
+    );
+    await tap('[data-a="top"][data-v="sound"]');
+    await tap('[data-a="track"][data-t="0"]');
+    const lr = await mid(".val[data-v='p.0.4']"),
+      r0 = await ev(() => D().val(0, 4));
+    await T("touchStart", [[lr[0], lr[1]]]);
+    for (let i = 1; i <= 24; i++) {
+      await T("touchMove", [[lr[0], lr[1] - i * 3]]);
+      await w(100);
+    }
+    await T("touchEnd", []);
+    await w(1500);
+    ck(
+      "record writes a drag as locks",
+      (await ev(() => (D().locks(0).get(4) || new Map()).size)) >= 3 &&
+        (await ev(() => D().val(0, 4))) === r0,
+      r0 +
+        " > " +
+        (await ev(
+          () =>
+            D().val(0, 4) +
+            ", locks " +
+            [...(D().locks(0).get(4) || [])].join(" "),
+        )),
+    );
+    await tap('[data-a="top"][data-v="play"]');
+    ck("music sounds", (await ev(() => __level())) > 0.02);
+    await tap('[data-a="rec"]');
+    const k0 = await ev(() => [...D().marks(12).trig].length),
+      pk = await mid('.pad[data-t="12"]');
+    for (let i = 0; i < 3; i++) {
+      await p.touchscreen.tap(pk[0], pk[1]);
+      await w(300);
+    }
+    ck("Keep is offered", await ev(() => !!document.querySelector(".keep")));
+    await tap(".keep");
+    ck(
+      "Keep writes them",
+      (await ev(() => [...D().marks(12).trig].length)) > k0,
+      await ev(() => [...D().marks(12).trig].join()),
+    );
+    await tap('[data-a="flag"][data-v="roll"]');
+    await T("touchStart", [[pd[0], pd[1]]]);
+    await w(900);
+    await T("touchEnd", []);
+    await tap('[data-a="flag"][data-v="roll"]');
+    /* mix */
+    await tap('[data-a="top"][data-v="mix"]');
+    const mx = await mid('.val[data-v="l.3"]'),
+      l0 = await ev(() => D().level(3));
+    await T("touchStart", [[mx[0], mx[1]]]);
+    for (let i = 1; i <= 8; i++) {
+      await T("touchMove", [[mx[0], mx[1] + i * 6]]);
+      await w(16);
+    }
+    await T("touchEnd", []);
+    await w(300);
+    ck(
+      "a level is dragged",
+      (await ev(() => D().level(3))) < l0,
+      l0 + " > " + (await ev(() => D().level(3))),
+    );
+    await tap('[data-a="mute"]');
+    ck("mute", await ev(() => D().muted(S().tr)));
+    await tap('[data-a="mute"]');
+    /* song */
+    await tap('[data-a="top"][data-v="song"]');
+    await tap('[data-a="pat"][data-v="1"]');
+    await w(300);
+    ck(
+      "the machine asks about the edited kit",
+      (await ev(() => U.sheet)) === "ask",
+    );
+    await p.screenshot({ path: SHOTS + "phone-ask.png" });
+    await tap('[data-a="answer"]');
+    await w(2300);
+    ck(
+      "a pattern is chosen",
+      (await ev(() => D().pat)) === 1,
+      await ev(() => D().pat + " " + D().queued),
+    );
+    /* the drawer, a new beat, another machine on a track */
+    await tap('[data-zone="lcd"] [data-a="sheet"]');
+    ck(
+      "the display opens the drawer",
+      await ev(() => !!document.querySelector(".drw")),
+    );
+    await tap('.drw [data-a="pat"][data-v="2"]');
+    await w(2300);
+    ck(
+      "a pattern from the drawer, which stays",
+      await ev(() => D().pat === 2 && !!document.querySelector(".drw")),
+    );
+    await tap('[data-a="drawer"][data-v="kits"]');
+    await tap('[data-a="kitTo"][data-v="1"]');
+    await w(600);
+    ck("a kit from the drawer", (await ev(() => D().kit)) === 1);
+    await p.screenshot({ path: SHOTS + "phone-drawer.png" });
+    await tap('[data-a="drawer"][data-v="pats"]');
+    const kn = await ev(() => D().kitName);
+    await tap('.drw [data-a="newBeat"]');
+    await w(3500);
+    ck(
+      "a new beat: empty, with the same sounds",
+      await ev(
+        (kn) =>
+          D().empty(D().pat) &&
+          D().kitName === kn &&
+          U.top === "seq" &&
+          !U.sheet,
+        kn,
+      ),
+      await ev(() => patName(D().pat) + " " + D().kitName),
+    );
+    await tap('[data-a="top"][data-v="sound"]');
+    await tap(".nm2");
+    ck(
+      "the machine's name opens the machines",
+      (await ev(() => U.sheet)) === "machine",
+    );
+    await tap('[data-a="setMachine"]:nth-of-type(2)');
+    await w(500);
+    ck(
+      "another machine on the track",
+      !(await ev(() => U.sheet)),
+      await ev(() => D().machine(S().tr)),
+    );
+    await tap('[data-a="top"][data-v="song"]');
+    await tap('[data-a="page"][data-v="arr"]');
+    await tap('[data-a="rowAdd"]');
+    ck(
+      "a song row",
+      (await ev(() => D().rows.length)) > 0 &&
+        (await ev(() => U.sheet)) === "row",
+      await ev(() => JSON.stringify(D().rows[0])),
+    );
+    await tap('[data-a="rowRep"][data-v="1"]');
+    ck("row repeats", (await ev(() => D().rows[0].repeats)) === 1);
+    await tap('[data-a="rowPat"][data-v="1"]');
+    await p.screenshot({ path: SHOTS + "phone-row.png" });
+    await tap(".sheet .x");
+    await tap('[data-a="rowAdd"]');
+    await tap(".sheet .x");
+    const rw = await mid('[data-row="1"] .main'),
+      n0 = await ev(() => D().rows.length);
+    await T("touchStart", [[rw[0] + 60, rw[1]]]);
+    for (let i = 1; i <= 8; i++) {
+      await T("touchMove", [[rw[0] + 60 - i * 15, rw[1]]]);
+      await w(16);
+    }
+    await T("touchEnd", []);
+    await w(400);
+    await p.screenshot({ path: SHOTS + "phone-swipe.png" });
+    await tap('[data-row="1"] .del');
+    ck(
+      "a swiped row is deleted",
+      (await ev(() => D().rows.length)) === n0 - 1,
+      n0,
+    );
+    await tap('[data-a="play"]');
+    await w(300);
+    ck("it stops", !(await ev(() => D().playing)));
+    /* Monomachine */
+    await tap('[data-a="back"]');
+    await tap('[data-a="mach"][data-v="1"]');
+    await w(600);
+    await ev(() => Acts.top("play"));
+    await w(400);
+    ck("the other machine", await ev(() => isMM() && mc().up));
+    const g1 = await mid('.cell[data-d="3"]'),
+      g2 = await mid('.cell[data-d="7"]');
+    await T("touchStart", [[g1[0], g1[1]]]);
+    await w(250);
+    const lv = await ev(() => __level());
+    await T("touchMove", [[g2[0], g2[1]]]);
+    await w(100);
+    ck(
+      "the grid sounds and slides",
+      lv > 0.004 &&
+        (await ev(() => !!document.querySelector('.cell.on[data-d="7"]'))),
+      lv,
+    );
+    await T("touchEnd", []);
+    await w(900);
+    await tap('[data-a="track"][data-t="1"]');
+    ck("a tap chooses a track", (await ev(() => S().tr)) === 1);
+    await tap('[data-a="track"][data-t="0"]');
+    await tap('[data-a="top"][data-v="seq"]');
+    const r = await mid("[data-roll]"),
+      nn = () => ev(() => D().notes(S().tr).length),
+      q0 = await nn();
+    await p.touchscreen.tap(r[0] - 60, r[1] + 100);
+    await w(500);
+    ck("a tap adds a note", (await nn()) === q0 + 1, q0 + " > " + (await nn()));
+    await p.screenshot({ path: SHOTS + "phone-notes.png" });
+    const nt = await mid(".nt.sel"),
+      b4 = await ev(() =>
+        JSON.stringify(
+          D()
+            .notes(S().tr)
+            .find((q) => q.s === S().note.s),
+        ),
+      );
+    await T("touchStart", [[nt[0] - 8, nt[1]]]);
+    for (let i = 1; i <= 8; i++) {
+      await T("touchMove", [[nt[0] - 8, nt[1] - i * 7]]);
+      await w(16);
+    }
+    await T("touchEnd", []);
+    await w(500);
+    const af = await ev(() =>
+      JSON.stringify(
+        S().note &&
+          D()
+            .notes(S().tr)
+            .find((q) => q.s === S().note.s),
+      ),
+    );
+    ck(
+      "a note is dragged",
+      af !== b4 && (await nn()) === q0 + 1,
+      b4 + " > " + af,
+    );
+    await tap('[data-a="dropNote"]');
+    ck("and deleted", (await nn()) === q0, await nn());
+    await ev(() => Acts.top("play"));
+    await w(300);
+    await tap('[data-a="chord"]');
+    ck("chords: POLY on", await ev(() => D().poly));
+    const g3 = await mid('.cell[data-d="4"]');
+    await T("touchStart", [[g3[0], g3[1]]]);
+    await w(250);
+    ck(
+      "a chord sounds",
+      (await ev(() => __level())) > 0.004,
+      await ev(() => __level()),
+    );
+    await T("touchEnd", []);
+    await tap('[data-a="chord"]');
+    ck("POLY off", !(await ev(() => D().poly)));
+    await tap('[data-a="flag"][data-v="arp"]');
+    await T("touchStart", [
+      [g3[0], g3[1]],
+      [g1[0], g1[1]],
+    ]);
+    await w(700);
+    await T("touchEnd", []);
+    await tap('[data-a="flag"][data-v="arp"]');
+    await tap('[data-a="way"][data-v="move"]');
+    const xy = await mid(".xy");
+    await T("touchStart", [[xy[0], xy[1]]]);
+    for (let i = 1; i <= 10; i++) {
+      await T("touchMove", [[xy[0] + i * 8, xy[1] - i * 10]]);
+      await w(20);
+    }
+    await T("touchEnd", []);
+    await w(400);
+    ck(
+      "the stick moves values",
+      await ev(() => {
+        const [x, y] = Bend.pair();
+        return D().val(S().tr, x) > 60 && D().val(S().tr, y) > 60;
+      }),
+      await ev(() =>
+        Bend.pair()
+          .map((q) => D().val(S().tr, q))
+          .join(),
+      ),
+    );
+    /* both, reload */
+    await tap('[data-a="play"]');
+    await w(900);
+    ck(
+      "both machines play, at one tempo",
+      await ev(
+        () =>
+          models.every((m) => m.playing) &&
+          Math.abs(models[0].bpm - models[1].bpm) < 0.05,
+      ),
+      await ev(() => models.map((m) => m.bpm).join()),
+    );
+    await tap('[data-a="play"]');
+    await w(400);
+    ck("both stop", await ev(() => models.every((m) => !m.playing)));
+    const was = await ev(() =>
+      JSON.stringify([
+        models[0].d.patterns[0].tracks[0],
+        models[0].d.songs[0].rows,
+        models[1].d.patterns[0].tracks[0].notes,
+      ]),
+    );
+    await w(2500);
+    await p.close();
+    p = await open("");
+    ck("the page opens where it was", await ev(() => isMM()));
+    await w(1500);
+    const now = await p.evaluate(() =>
+      JSON.stringify([
+        models[0].d.patterns[0] && models[0].d.patterns[0].tracks[0],
+        models[0].d.songs[0] && models[0].d.songs[0].rows,
+        models[1].d.patterns[0].tracks[0].notes,
+      ]),
+    );
+    ck(
+      "the work is kept",
+      now === was,
+      now === was ? "" : was.slice(0, 300) + "\n" + now.slice(0, 300),
+    );
+  } catch (e) {
+    ck("the test ran to its end", false, String(e.stack).slice(0, 600));
+    await p.screenshot({ path: SHOTS + "phone-fail.png" });
+  }
+  ck(
+    "no errors in the page",
+    !log.length,
+    [...new Set(log)].slice(0, 12).join("\n"),
+  );
+  console.log(bad ? bad + " failed" : "all passed");
+  await b.close();
+  process.exit(bad ? 1 : 0);
 })();

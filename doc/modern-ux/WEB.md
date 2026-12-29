@@ -40,8 +40,18 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - Kept work: under the same names as the desktop pages, so on the same site a phone and a desktop window of **one browser** share it.
 - Every value is a pad that fills: drag up or down, tap for the exact number. The chord key uses the Monomachine's POLY mode, so
   the chord's track plays alone, as on the machine.
+- Five places at the bottom, always the same track: **Play** (pads or note grid, Move or Joystick), **Sequencer** (steps or notes, locks),
+  **Sound** (the machine's name changes it; tap a step and the values below are that step's locks; with record on, a drag while
+  playing writes locks), **Mix** and **Song** (New makes a beat in the next empty pattern with the sounds that play now). Hold a step
+  in the Sequencer to open it in Sound. A tap on the display opens the drawer: patterns, kits, tempo.
+- **Both machines play together** (the link between MD and MM, on by default): one tempo, one start. Their packets carry a meeting's
+  number, and the worklets take them in the same block (`together` in `page/mdmmWorklet.js`).
+- As an app: Safari on an iPhone gives a page the whole screen only from the home screen (Share, Add to Home Screen), where it keeps
+  its own work, apart from Safari's. The icon and the tags are in the page; no manifest is needed. To start **without a network** a site
+  serves `phone-sw.js` beside the page, puts `<meta name="mdmm-offline" content="1">` in its head, and allows it in its policy
+  (`worker-src 'self'`, `connect-src 'self'`).
 - Not in it: MIDI, SysEx, the lock and control editors, MM MIDI tracks and the arpeggiator's own settings; the desktop pages have them.
-  Tried in Chromium with touches; not yet on a real iPhone.
+  Tested in Chromium with touches (`scripts/mdmm-web-phone-test.cjs`); the first version also ran on a real iPhone.
 
 ## What is kept
 

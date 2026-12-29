@@ -6,7 +6,7 @@
    Nothing here knows about screens: phoneUi.js asks for documents and sends the contract's commands. */
 const Sound = (() => {
 	const RATE = 44100;
-	let ctx = null, added = null, main = false;
+	let ctx = null, added = null, main = false, out = null, clock = 0;	/* clock: the last buffer a machine on the page's thread was asked for */
 	/* Chrome takes no blob: script in a page opened from a file, but a data: one; a page's rules (CSP) may allow only blob: */
 	async function add(code) {
 		try { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
@@ -19,11 +19,17 @@ const Sound = (() => {
 			try { navigator.audioSession.type = "playback"; } catch (_) { /* only iOS has it: sound with the mute switch on */ }
 			ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: RATE, latencyHint: "interactive" });
 			ctx.resume();
+			/* two machines together can go over full scale: caught here, below that nothing changes */
+			out = ctx.createDynamicsCompressor();
+			out.threshold.value = -1; out.knee.value = 0; out.ratio.value = 20; out.attack.value = .001; out.release.value = .08;
+			out.connect(ctx.destination);
 			added = ctx.audioWorklet ? add(window.MDMM_WEB.worklet()).catch(() => { main = true; }) : Promise.resolve(main = true);
 		},
 		wake() { if (ctx && ctx.state !== "running") ctx.resume().catch(() => { }); },
 		get state() { return ctx ? ctx.state : "none"; },
 		get inPage() { return main; },
+		/* a buffer of the page's thread that no machine was asked for yet */
+		get soon() { return clock + 2.5 * 1024 / RATE; },
 		/* the machine's node: {post(message), on(fn)}. In the worklet; in the page itself where a browser gives no worklet */
 		async node(mono, wasm, original) {
 			await added;
@@ -32,7 +38,7 @@ const Sound = (() => {
 				let hear = () => { };
 				n.port.onmessage = e => hear(e.data);
 				n.onprocessorerror = () => hear({ error: "The sound engine stopped. Load the page again: your work up to the last save is kept." });
-				n.connect(ctx.destination);
+				n.connect(out);
 				return { post: (m, move) => n.port.postMessage(m, move || []), on(f) { hear = f; } };
 			}
 			return inPage(mono, wasm, original);
@@ -45,7 +51,15 @@ const Sound = (() => {
 		m._mdmm_machine_start(mono ? 1 : 0);
 		let hear = () => { };
 		const N = 128, sp = ctx.createScriptProcessor(1024, 0, 2);
+		let wait = null;
+		const take = d => {
+			if (wait) { wait.after.push(d); return; }
+			if (d.together != null) { wait = { at: d.at, packets: d.packets, after: [] }; return; }
+			for (const p of d) { m.HEAPU8.set(p, m._mdmm_in(p.length)); m._mdmm_machine_receive(p.length); }
+		};
 		sp.onaudioprocess = e => {
+			clock = Math.max(clock, e.playbackTime);
+			if (wait && e.playbackTime >= wait.at) { const w = wait; wait = null; take(w.packets); w.after.forEach(take); }
 			const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1);
 			for (let i = 0; i < L.length; i += N) {
 				m._mdmm_machine_render(0, N);
@@ -57,12 +71,12 @@ const Sound = (() => {
 			for (let s; (s = m._mdmm_next());) { const p = m._mdmm_packet(); packets.push(m.HEAPU8.slice(p, p + s)); }
 			if (packets.length) hear({ packets });
 		};
-		sp.connect(ctx.destination);
+		sp.connect(out);
 		return {
 			post(d) {
 				if (d.seen) return;
 				if (d.gain != null) { m._mdmm_machine_gain(d.gain); return; }
-				for (const p of d) { m.HEAPU8.set(p, m._mdmm_in(p.length)); m._mdmm_machine_receive(p.length); }
+				take(d);
 			}, on(f) { hear = f; }, keep: sp
 		};
 	}
@@ -99,6 +113,7 @@ const Wasm = (() => {
 })();
 
 class Machine {
+	static meetings = 0;
 	static KIND = { midi: 77, state: 83, setState: 83, getState: 71 };	/* webWire.h */
 	static OUT = { page: 74, script: 72, machine: 68, file: 70 };		/* webDesk.h */
 	static STEP_MS = 16;
@@ -144,7 +159,7 @@ class Machine {
 	text(o) { return this.enc.encode(JSON.stringify(o)); }
 	put(bytes) { this.desk.HEAPU8.set(bytes, this.desk._mdmm_in(bytes.length)); return bytes.length; }
 	packet(kind, bytes) { const p = new Uint8Array(bytes.length + 1); p[0] = kind; p.set(bytes, 1); return p; }
-	toMachine(packets) { if (this.node) this.node.post(packets, packets.map(p => p.buffer)); else this.waiting.push(...packets); }
+	toMachine(packets) { if (this.held) { this.held.push(...packets); return; } if (this.node) this.node.post(packets, packets.map(p => p.buffer)); else this.waiting.push(...packets); }
 	toDesk(batch) { this.desk._mdmm_desk_page(this.put(this.text(batch))); this.step(); }
 	step() { if (!this.desk) return; this.desk._mdmm_desk_step(performance.now()); this.drain(); }
 	drain() {
@@ -222,6 +237,15 @@ class Machine {
 	post(m) {
 		const id = ++this.id;
 		return new Promise(ok => { this.results.set(id, ok); this.toDesk([{ ...m, id }]); });
+	}
+	/* commands for two machines that both take at the same instant: [[machine, command], ...]. What the desks make of them
+	   at once goes together; what a desk makes later (it asks, or loads first) goes when it is there */
+	static together(list) {
+		const all = [...new Set(list.map(x => x[0]))], id = ++Machine.meetings;
+		for (const m of all) { m.flush(); m.held = []; }
+		const done = list.map(([m, c]) => m.post(c)), parts = all.map(m => { const p = m.held; m.held = null; return p; }), of = parts.filter(p => p.length).length, at = Sound.soon;
+		all.forEach((m, i) => { if (parts[i].length) m.node.post(of > 1 ? { together: id, of, at, packets: parts[i] } : parts[i]); });
+		return Promise.all(done);
 	}
 	/* a value under a finger: only the newest one of a key goes, once a frame */
 	turn(key, m) {

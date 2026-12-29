@@ -10,19 +10,30 @@ const line = (d, w = 3, c = "currentColor") => `<svg class="g" aria-hidden="true
 const NAMES = ["Machinedrum", "Monomachine"], calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* the desktop editors' tables name knobs as they are; each machine's own choices on the screen live here */
-const fresh = mm => ({ tr: 0, sec: mm ? "flt" : "syn", sel: -1, lane: -1, step: 0, bar: 0, tool: "trig", edit: false, roll: false, bend: false, lfo: 0, fx: 0, mx: -1, my: -1, trail: [], note: null, bank: -1, chain: null, rec: false,
+const fresh = mm => ({ tr: 0, sec: mm ? "flt" : "syn", sel: -1, lane: -1, at: -1, bar: 0, view: "steps", way: "pads", tool: "trig", roll: false, bend: false, lfo: 0, fx: 0, mx: -1, my: -1, trail: [], note: null, bank: -1, kits: -1, chain: null, rec: false,
 	root: 0, scale: "Minor", hex: false, chord: false, arp: false, oct: mm ? 3 : 0, roll0: null, row: 0 });
-const U = { mach: 0, top: "play", page: "", sheet: "", menu: false, tabs: false, both: false, swiped: "", ms: [fresh(false), fresh(true)] };
+const U = { mach: 0, top: "play", page: "", sheet: "", drawer: "pats", menu: false, tabs: false, sync: true, swiped: "", ms: [fresh(false), fresh(true)] };
 const machines = [], models = [];
 const S = () => U.ms[U.mach], D = () => models[U.mach], mc = () => machines[U.mach], isMM = () => U.mach === 1;
-const UP = { steps: "", grid: "", notes: "", locks: "", sound: "", move: "", chan: "", master: "", arr: "", sampler: "", step: "steps", pick: "locks" };
+/* the five places, and the pages behind them. The chosen track is the same in all of them */
+const TOPS = ["play", "seq", "sound", "mix", "song"], UP = { chan: "", master: "", arr: "", sampler: "", pick: "" };
+/* the whole screen: the bar round the page has the page's colour. As an app from the home screen, an iPhone that lets the page
+   under its status bar gives it a height that is too short by that bar; the page then takes the rest itself */
+const Screen = {
+	colour() { const c = getComputedStyle(app).getPropertyValue("--bg").trim(); document.documentElement.style.background = document.body.style.background = c; document.querySelector("meta[name=theme-color]").content = c; },
+	fit() {
+		const p = document.createElement("div"); p.style.cssText = "position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top,0px)"; document.body.append(p);
+		const top = p.offsetHeight, short = screen.height - document.documentElement.clientHeight; p.remove();
+		document.documentElement.classList.toggle("short", top > 19 && innerHeight > innerWidth && innerWidth === screen.width && Math.abs(short - top) < 5);
+	}
+};
 const landscape = () => innerWidth > innerHeight && innerHeight <= 560;
 
 /* choices that stay between visits (the music itself: phoneHost.js) */
 const Choices = {
-	keys: ["tr", "sec", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "oct"],
-	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.both = !!k.both; } catch (_) { /* none */ } },
-	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, both: U.both, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
+	keys: ["tr", "sec", "view", "way", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "oct"],
+	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.sync !== false; } catch (_) { /* none */ } },
+	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, sync: U.sync, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
 };
 
 /* ---------- the screen ---------- */
@@ -58,7 +69,7 @@ function paint() { if (!queued) queued = requestAnimationFrame(() => { queued = 
 function paintNow() {
 	const app = $("#app"), land = landscape();
 	const cls = [isMM() ? "mm" : "md", U.page && !land ? "inner" : "home", U.tabs ? "tabs" : "", land ? "land" : ""].filter(Boolean).join(" ");
-	if (app.className !== cls) app.className = cls;
+	if (app.className !== cls) { app.className = cls; Screen.colour(); }
 	const top = $("#top"), tc = U.page ? "in" : "home";
 	if (top.className !== tc) top.className = tc;
 	const s = S(), d = D();
@@ -142,7 +153,7 @@ function onStep(m, t) {
 	if (i !== U.mach) return;
 	live();
 	if (st < 0 || !d.ready) return;
-	for (const e of $$("#page .pad[data-t], #page .top2 [data-t], #page .val[data-lev], #top .who")) {
+	for (const e of $$("#page .pad[data-t], #page .top2 [data-t], #page .tk, #page .val[data-lev], #top .who")) {
 		const tr = +(e.dataset.t ?? e.dataset.lev ?? S().tr);
 		if (d.marks(tr).trig.has(st) && !d.muted(tr)) flash(e);
 	}
@@ -166,14 +177,44 @@ const Take = { g: 0, last: 0, id() { const n = performance.now(); if (n - this.l
 const recording = () => S().rec && D().playing;
 
 /* ---------- transport ---------- */
-async function transport(on) {
-	const m = mc(), other = machines[1 - U.mach], op = on ? "play" : "stop";
-	m.send({ op });
-	if (U.both && other.node) {
-		if (on && Math.round(models[1 - U.mach].bpm) !== Math.round(D().bpm)) other.send({ op: "tempo", bpm: Math.round(D().bpm) });
-		other.send({ op });
+/* Both machines as one: they start and stop together, on the same sample, and have one tempo. */
+const Sync = {
+	bpm: 0, timer: 0, turn: 0,
+	get other() { return machines[1 - U.mach]; },
+	/* a machine's documents changed: a tempo that one of them got (a song row, undo, a project) goes to the other */
+	changed() { if (U.sync) { clearTimeout(this.timer); this.timer = setTimeout(() => this.even(), 250); } },
+	even() {
+		if (!U.sync || !models.every((m, i) => m.ready && machines[i].node)) return;
+		const b = models.map(m => Math.round(m.bpm)), who = !this.bpm || b[U.mach] !== this.bpm ? U.mach : 1 - U.mach;
+		this.bpm = b[who];
+		if (b[1 - who] !== this.bpm) machines[1 - who].send({ op: "tempo", bpm: this.bpm });
+	},
+	/* op: the command for the machine on the screen; the other one plays or stops with it, from the top */
+	async run(op) {
+		const m = mc(), o = this.other, on = op.op !== "stop", turn = ++this.turn;
+		if (!U.sync) return m.send(op);
+		await o.sound();
+		for (let i = 0; on && i < 100 && !machines.every(x => x.up); i++) { if (!i) say("STARTING", true); await new Promise(ok => setTimeout(ok, 50)); if (turn !== this.turn) return { ok: false }; }
+		this.even();
+		if (on && models.some(d => d.playing)) { await Machine.together(machines.map(x => [x, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 40)); }
+		const go = () => Machine.together([[m, op], [o, { op: on ? "play" : "stop" }]]), r = (await go())[0];
+		/* in its first second a machine can miss the command: both start again, until both play or someone presses a key */
+		for (let i = 0; on && r.ok && i < 6; i++) {
+			await new Promise(ok => setTimeout(ok, 350));
+			if (turn !== this.turn || models.every(d => d.playing)) break;
+			if (models.some(d => d.playing)) { await Machine.together(machines.map(x => [x, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 60)); }
+			if (turn !== this.turn) break;
+			await go();
+		}
+		return r;
+	},
+	set(on) {
+		U.sync = on; Choices.save();
+		if (on) { this.bpm = 0; if (models.some(d => d.playing)) this.run({ op: "play" }); else this.other.sound().then(() => this.even()); }
+		paint(); say(on ? "BOTH MACHINES IN SYNC" : "EACH MACHINE ON ITS OWN");
 	}
-}
+};
+const transport = on => Sync.run({ op: on ? "play" : "stop" });
 /* EDIT ALL off: each track gets its own accents, slides or swing, with what sounded before kept */
 function ownMarks(kind, g) {
 	const d = D(), P = d.P;
@@ -272,7 +313,7 @@ function value(id) {
 	case "k": return { name: `STEP ${s + 1} ${d.name(t, pid)}`, title: `${d.name(t, pid)}, step ${s + 1}`, get: () => d.lockAt(t, pid, s) ?? d.val(t, pid), set: (v, g) => d.lock(t, pid, s, v, g, true), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), locked: d.lockAt(t, pid, s) != null, off: () => d.lock(t, pid, s, null) };
 	case "l": return { name: `${t + 1} ${d.machine(t)} LEVEL`, title: d.machine(t) + " level", get: () => d.level(t), set: (v, g) => d.setLevel(t, v, g), fmt: String, sel: () => { if (S().tr !== t) { S().tr = t; paint(); } } };
 	case "x": { const f = MASTER[t]; return { name: f[1].toUpperCase() + " " + f[4][pid], title: f[2] + " " + f[4][pid], get: () => d.K.masterFx[f[0]][pid], set: (v, g) => m.turn(id, { op: "masterFx", k: d.kit, fx: f[0], i: pid, v, g }), fmt: v => f[0] === "eq" && [1, 3, 5].includes(pid) ? (v > 64 ? "+" : "") + (v - 64) : String(v), signed: f[0] === "eq" && [1, 3, 5].includes(pid) }; }
-	case "t": return { name: "TEMPO", get: () => Math.round(d.bpm), set: (v, g) => { m.turn(id, { op: "tempo", bpm: v, g }); const o = machines[1 - U.mach]; if (U.both && o.node) o.turn(id, { op: "tempo", bpm: v, g }); }, fmt: v => v + " BPM", min: 30, max: 300 };
+	case "t": return { name: "TEMPO", get: () => Math.round(d.bpm), set: (v, g) => { m.turn(id, { op: "tempo", bpm: v, g }); const o = machines[1 - U.mach]; if (U.sync && o.node) { Sync.bpm = v; o.turn(id, { op: "tempo", bpm: v, g }); } }, fmt: v => v + " BPM", min: 30, max: 300 };
 	case "n": return { name: "LENGTH", get: () => d.len, set: (v, g) => { if (!d.mm && v > d.P.totalLength) m.turn("tl", { op: "totalLength", p: d.pat, v: Math.ceil(v / 16) * 16, g }); m.turn(id, { op: "length", p: d.pat, v, g }); }, fmt: v => v + " STEPS", min: d.mm ? 2 : 1, max: 64 };
 	case "w": return { name: "SWING", get: () => 50 + Math.round((d.P.swingAmount || 0) * 30 / 16383), set: (v, g) => m.turn(id, { op: "swing", p: d.pat, v, g }), fmt: v => v + " %", min: 50, max: 80 };
 	}
@@ -309,7 +350,7 @@ const G = {
 			const s = S(), d = D();
 			p.el.classList.add("down");
 			if (d.mm) { p.n = 12 * (s.oct + 1) + s.root; d.noteOn(p.t, .4 + .6 * p.v, p.n); } else hit(p.t, p.v);
-			if (s.tr !== p.t) { s.tr = p.t; s.sel = s.lane = -1; s.note = null; paint(); Choices.save(); }
+			if (s.tr !== p.t) { s.tr = p.t; s.sel = s.lane = s.at = -1; s.note = null; paint(); Choices.save(); }
 			say(d.machine(p.t) + (d.muted(p.t) ? "  MUTED" : ""));
 		},
 		move(e, p, box) {
@@ -368,19 +409,30 @@ const G = {
 			if (v.sel) v.sel();
 			el.classList.add("hold2");
 			say(`${v.name} ${v.fmt(v.get())}`, true);
-			return { el, id, v, from: v.get(), y: e.clientY, k: Math.min(1.4, ((v.max ?? 127) - (v.min ?? 0)) / el.clientHeight), g: 0, last: null };
+			const p = { el, id, v, from: v.get(), y: e.clientY, k: Math.min(1.4, ((v.max ?? 127) - (v.min ?? 0)) / el.clientHeight), g: 0, last: null };
+			if (id[0] === "p") p.every = setInterval(() => { if (p.rec && recording()) this.write(p, p.last); }, 20);	/* a finger that rests still writes */
+			return p;
 		},
 		move(e, p) {
 			const dy = p.y - e.clientY;
 			if (!p.g) { if (Math.abs(dy) < 5) return; p.g = mc().gesture(); p.y = e.clientY; return; }
 			const x = clamp(Math.round(p.from + (p.y - e.clientY) * p.k), p.v.min ?? 0, p.v.max ?? 127);
+			if (p.id[0] === "p" && recording()) { this.write(p, x); return; }
 			if (x === p.last) return;
 			p.last = x; p.v.set(x, p.g);
 			say(`${p.v.name} ${p.v.fmt(x)}`, true);
-			if (p.id[0] === "k" && U.page === "locks") hear(+p.id.split(".")[1]);
+			if (p.id[0] === "k" && U.top === "seq") hear(+p.id.split(".")[1]);
+		},
+		/* recording: the drag is heard at once and becomes a lock on every step that passes; the sound itself stays */
+		write(p, x) {
+			const d = D(), [, t, pid] = p.id.split(".").map(Number), st = d.step;
+			if (x !== p.last) { p.last = x; d.live(t, pid, x); say(`${p.v.name} ${p.v.fmt(x)} REC`, true); }
+			p.rec = { t, pid };
+			if (st >= 0 && st !== p.wrote && (d.mm || d.marks(t).trig.has(st))) { p.wrote = st; d.lock(t, pid, st, x, Take.id()); }
 		},
 		up(e, p) {
-			p.el.classList.remove("hold2");
+			p.el.classList.remove("hold2"); clearInterval(p.every);
+			if (p.rec) { D().live(p.rec.t, p.rec.pid, p.from); Lcd.letGo(); return; }
 			if (p.g) { Lcd.letGo(); return; }
 			if (p.el.dataset.tap === "lock") { const [, t, pid, s] = p.id.split(".").map(Number), d = D(); if (p.v.locked) { d.lock(t, pid, s, null); say(`STEP ${s + 1} LOCK OFF`); } else { d.lock(t, pid, s, p.v.get()); say(`${p.v.name} ${p.v.fmt(p.v.get())}`); hear(t); } return; }
 			if (p.el.dataset.tap === "none") { Lcd.letGo(); return; }
@@ -403,7 +455,7 @@ const G = {
 			if (p.vy) { const v = clamp(Math.round(p.y0 + dy * .9)); p.vy.set(v, p.g); t.push(`${p.vy.name} ${p.vy.fmt(v)}`); }
 			say(t.join("  "), true);
 		},
-		up(e, p) { Lcd.letGo(); if (p.g && U.page === "sound" && !D().playing) hear(S().tr); }
+		up(e, p) { Lcd.letGo(); if (p.g && U.top === "sound" && !D().playing) hear(S().tr); }
 	},
 	/* Move and Joystick: two values under one finger; while recording they become locks */
 	xy: {
@@ -432,12 +484,11 @@ const G = {
 	step: {
 		down(e, el) {
 			const s = +el.dataset.s, p = { s, el, done: new Set(), y: e.clientY, x: e.clientX };
-			if (S().edit) { p.open = true; return p; }
-			Touch.stepTimer = setTimeout(() => { p.held = true; go("step", { step: s }); }, 380);
+			Touch.stepTimer = setTimeout(() => { p.held = true; Acts.openStep(s); }, 380);
 			return p;
 		},
 		move(e, p) {
-			if (p.held || p.open) return;
+			if (p.held) return;
 			const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest("[data-g=step]");
 			if (!b || (b === p.el && !p.g)) return;
 			clearTimeout(Touch.stepTimer);
@@ -451,7 +502,7 @@ const G = {
 			if (p.on == null) { p.g = p.g || mc().gesture(); p.on = toggleMark(kind, t, s, p.g); if (p.on && kind === "trig") hear(t); say(`STEP ${s + 1} ${p.on ? "ON" : "OFF"}`); }
 			else if (d.marks(t)[kind].has(s) !== p.on) d.mark(kind, t, s, p.on, p.g);
 		},
-		up(e, p) { clearTimeout(Touch.stepTimer); if (p.held) return; if (p.open) { go("step", { step: p.s }); return; } if (!p.g) this.apply(p, p.s); }
+		up(e, p) { clearTimeout(Touch.stepTimer); if (p.held) return; if (!p.g) this.apply(p, p.s); }
 	},
 	/* a note of the roll: drag it, drag its end; the change goes when the finger does */
 	note: {
@@ -518,16 +569,32 @@ const Swipe = {
 		if (p.zone === "top") { if (U.page && Pages.steps1(U.page)) nextTrack(dir); return; }
 		if (U.page) { if (dir < 0) go(UP[U.page]); return; }
 		if (p.zone === "bank") { S().bank = (Pages.bank() + dir + 8) % 8; paintNow(); move(dir > 0 ? "left" : "right"); return; }
-		const T = ["play", "mix", "song"], i = T.indexOf(U.top) + dir;
+		const T = TOPS, i = T.indexOf(U.top) + dir;
 		if (T[i]) { U.top = T[i]; go("", null, dir > 0 ? "left" : "right"); }
 	}
 };
 function nextTrack(dir) {
 	const d = D(), s = S();
-	if (U.page === "step") { go("step", { step: (s.step + dir + d.len) % d.len }, dir > 0 ? "left" : "right"); return; }
-	go(U.page, { tr: (s.tr + dir + d.tracks) % d.tracks, sel: -1, lane: -1, note: null, trail: [] }, dir > 0 ? "left" : "right");
+	go(U.page, { tr: (s.tr + dir + d.tracks) % d.tracks, sel: -1, lane: -1, at: -1, note: null, trail: [] }, dir > 0 ? "left" : "right");
 }
 function selectPattern(p) { const d = D(); mc().send({ op: "select", p }).then(r => { if (r.ok && d.playing && U.sheet !== "ask") say("NEXT " + patName(p)); }); }
+/* an empty pattern: it gets the sounds that play now, where its own kit is empty too (the machine would go silent) */
+async function startBeat(p) {
+	const m = mc(), k = D().kitOf(p);
+	if (k != null && !D().d.kits[k]) { say("READING THE KITS", true); for (let i = 0; i < 150 && !D().d.kits[k]; i++) await new Promise(r => setTimeout(r, 100)); }	/* the first seconds after the start */
+	const d = D();
+	if (k != null && k !== d.kit && d.kitEmpty(k)) {
+		const g = m.gesture();
+		if (d.M.kit && d.M.kit.working === "edited") await m.send({ op: "saveKit", g });	/* the beat it comes from keeps its sounds as well */
+		await m.send({ op: "kitCopyTo", from: d.kit, to: k, g });
+		await new Promise(r => setTimeout(r, m.mm ? 1000 : 60));	/* the kit goes to the machine as a dump, behind the command */
+		selectPattern(p);
+		/* a slow phone: the pattern was there before its kit */
+		for (let i = 0; i < 8; i++) { await new Promise(r => setTimeout(r, 400)); if (D().pat === p && D().kitEmpty(k)) continue; if (D().pat === p && D().kit === k && !/[!-~]/.test(D().kitName || "")) m.send(m.mm ? { op: "loadKit", k } : { op: "kitLoad", k }); else if (D().pat === p) break; }
+		return;
+	}
+	selectPattern(p);
+}
 let blocked = 0, mine = false;	/* mine: the last touch was a gesture, so the click it leaves behind is not for what it opened */
 function blockClick() { blocked = performance.now() + 60; }
 
@@ -556,7 +623,7 @@ function pointers() {
 	});
 	const end = cancelled => e => {
 		const q = by.get(e.pointerId);
-		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
+		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); clearInterval(q.p.every); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
 		Swipe.up(e, cancelled);
 	};
 	app.addEventListener("pointerup", end(false));

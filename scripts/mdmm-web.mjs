@@ -74,7 +74,7 @@ window.MDMM_WEB = { ${facts}, version: "${version}",
 <script>${script(glue)}</script>
 `;
 const write = (name, html) => {
-	if (/<(script|link)[^>]* (src|href)=/.test(html.replace(/<script[\s\S]*?<\/script>/g, ""))) throw new Error(name + ": a file is still outside the page");
+	if (/<(script|link)[^>]* (src|href)=(?!"data:)/.test(html.replace(/<script[\s\S]*?<\/script>/g, ""))) throw new Error(name + ": a file is still outside the page");
 	const file = path.join(out, name + " Editor.html");
 	fs.writeFileSync(file, html);
 	console.log(`${file}  ${(html.length / 1048576).toFixed(1)} MB`);
@@ -102,7 +102,7 @@ const MMX = (() => {\n${skin("mmStudio/src/40-data.js")}\n${skin("mmStudio/src/8
 const storeDoc = MDX.storeDoc;\n`;
 	const boot = skin("shared/deskBoot.js"), art = boot.slice(boot.indexOf("const BootArt ="), boot.indexOf("const Boot ="));
 	const css = font("Barlow Condensed", 500, "BarlowCondensed-Medium.ttf") + font("Barlow Condensed", 600, "BarlowCondensed-SemiBold.ttf") + font("IBM Plex Mono", "400 600", "IBMPlexMono-Medium.ttf") + font("Silkscreen", 400, "Silkscreen-Regular.ttf") + read(path.join(P, "phone.css"));
-	write("Phone", read(path.join(P, "phone.html")).replace("</head>", () => `<style>${css}</style>\n</head>`)
+	write("Phone", read(path.join(P, "phone.html")).replace("</head>", () => `<link rel="apple-touch-icon" href="data:image/png;base64,${fs.readFileSync(path.join(P, "icon.png")).toString("base64")}">\n<style>${css}</style>\n</head>`)
 		.replace("</body>", () => packed(`name: "mdmm", edition: "${edition}"`) + [tables, art, ...["phoneHost.js", "phoneGraphs.js", "phoneModel.js", "phoneUi.js", "phonePages.js"].map(f => `/* ${f} */\n` + read(path.join(P, f)))].map(s => `<script>${script(s)}</script>\n`).join("") + "</body>"));
 }
 console.log(ORIGINAL.length ? `With original Elektron data (${ORIGINAL.join(", ")}): for this computer only, do not publish or send these pages.` : slots ? "Without original Elektron data: scripts/mdmm-web-original.mjs puts it in." : "Without original Elektron data.");
