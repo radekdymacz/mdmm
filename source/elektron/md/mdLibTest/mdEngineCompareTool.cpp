@@ -5,6 +5,9 @@
 //   mdEngineCompareTool <md|mm> <ROM> steps <1-128>...     the same, with the level of every sixteenth and the third octaves of each track
 //   mdEngineCompareTool <md|mm> <ROM> hit <kit>:<track>... one hit in detail: the level over time and the loudest bands of each
 //                                                        (<kit>:<a>+<b>: a hit of b 0.3 s after one of a, for effect tracks)
+//   mdEngineCompareTool <md|mm> <ROM> mix <pattern>:<tracks>[,<track>.<CC>=<value>][,r<track>=<outputs>.<input>]...
+//                                                        only these tracks (57:26; a to g: 10 to 16), with changes to the kit: a
+//                                                        track's control change, a Monomachine track's outputs (AB 1, CD 2, EF 4) and input
 // Level: ours minus the ROM's, dB RMS. Distance: how far the A-weighted third-octave levels are apart over time, dB (the
 // phase does not count: 0-1 the same sound, 3 a clear difference, above 6 another sound). By hand; prints, writes nothing.
 
@@ -295,6 +298,7 @@ namespace
 		std::function<Bytes()> tempo;	// 120 BPM
 		std::function<Bytes(uint8_t)> loadKit, loadPattern;
 		std::function<Bytes(uint8_t, bool)> note, mute;	// of a track
+		std::function<Bytes(uint8_t, uint8_t, uint8_t)> control;	// a control change of a track (the Machinedrum: of its group's channel)
 		std::function<std::string(uint8_t, size_t)> machine;	// of a kit and a track
 		std::function<std::string(uint8_t)> kitName;
 		std::function<uint8_t(uint8_t)> patternKit;
@@ -318,6 +322,7 @@ namespace
 		Model m{md::MachineModel::Machinedrum, 16, [] { return ed::mdSetTempo(120 * 24); }, [](const uint8_t _k) { return ed::mdLoadKit(_k); }, [](const uint8_t _p) { return ed::mdLoadPattern(_p); },
 			[=](const uint8_t _t, const bool _on) { return Bytes{static_cast<uint8_t>(0x90 | channel), notes[_t], static_cast<uint8_t>(_on ? 127 : 0)}; },
 			[=](const uint8_t _t, const bool _on) { return Bytes{static_cast<uint8_t>(0xb0 | (channel + _t / 4)), static_cast<uint8_t>(12 + _t % 4), static_cast<uint8_t>(_on ? 1 : 0)}; },
+			[=](const uint8_t _t, const uint8_t _cc, const uint8_t _v) { return Bytes{static_cast<uint8_t>(0xb0 | (channel + _t / 4)), _cc, _v}; },
 			[=](const uint8_t _k, const size_t _t) { return std::string(ed::mdMachineName(kits[_k].models[_t])); },
 			[=](const uint8_t _k) { return std::string(reinterpret_cast<const char*>(kits[_k].name.data()), strnlen(reinterpret_cast<const char*>(kits[_k].name.data()), kits[_k].name.size())); },
 			[&md](const uint8_t _p) { return md.pattern(_p).kit; }, nullptr};
@@ -337,6 +342,7 @@ namespace
 		Model m{md::MachineModel::Monomachine, 6, [] { return ed::mmSetTempo(120); }, [](const uint8_t _k) { return ed::mmLoadKit(_k); }, [](const uint8_t _p) { return ed::mmLoadPattern(_p); },
 			[=](const uint8_t _t, const bool _on) { return Bytes{static_cast<uint8_t>(0x90 | (channel + _t)), 60, static_cast<uint8_t>(_on ? 100 : 0)}; },
 			[=](const uint8_t _t, const bool _on) { return Bytes{static_cast<uint8_t>(0xb0 | (channel + _t)), 3, static_cast<uint8_t>(_on ? 1 : 0)}; },
+			[=](const uint8_t _t, const uint8_t _cc, const uint8_t _v) { return Bytes{static_cast<uint8_t>(0xb0 | (channel + _t)), _cc, _v}; },
 			[=](const uint8_t _k, const size_t _t) { const auto* const i = ed::mmMachine(kits[_k].machines[_t]); return std::string(i ? i->name : "?"); },
 			[=](const uint8_t _k) { return std::string(reinterpret_cast<const char*>(kits[_k].name.data()), strnlen(reinterpret_cast<const char*>(kits[_k].name.data()), kits[_k].name.size())); },
 			[&mm](const uint8_t _p) { return static_cast<uint8_t>(mm.pattern(_p).kit & 0x7f); }, nullptr};
@@ -494,6 +500,46 @@ namespace
 		}
 	}
 
+	// Some tracks of a pattern together, the kit changed on the way: what a part of the mix does
+	void mix(Model& _m, Player& _rom, const std::string& _what)
+	{
+		const auto colon = _what.find(':');
+		mdFirmwareSession::require(colon != std::string::npos, "mix <pattern>:<tracks>[,...]");
+		const auto pattern = static_cast<uint8_t>(std::clamp(std::atoi(_what.c_str()), 1, 128) - 1);
+		const auto comma = _what.find(',');
+		const auto tracks = _what.substr(colon + 1, comma == std::string::npos ? comma : comma - colon - 1);
+		std::array<Audio, 2> sound;
+		std::array<Player*, 2> players{&_rom, _m.own.get()};
+		for(size_t i = 0; i < 2; ++i)
+		{
+			auto& p = *players[i];
+			p.send(_m.loadPattern(pattern));
+			p.send(_m.tempo());
+			for(auto at = comma; at != std::string::npos; at = _what.find(',', at + 1))
+			{
+				const auto* const c = _what.c_str() + at + 1;
+				int track = 0, a = 0, b = 0;
+				if(std::sscanf(c, "r%d=%d.%d", &track, &a, &b) == 3)
+					p.send(ed::mmSetRouting(static_cast<uint8_t>(track - 1), static_cast<uint8_t>(a), static_cast<uint8_t>(b)));
+				else if(std::sscanf(c, "%d.%d=%d", &track, &a, &b) == 3)
+					p.send(_m.control(static_cast<uint8_t>(track - 1), static_cast<uint8_t>(a), static_cast<uint8_t>(b)));
+			}
+			p.run(0.4);
+			for(uint8_t t = 0; t < _m.tracks; ++t)
+				p.send(_m.mute(t, tracks != "all" && tracks.find(static_cast<char>(t < 9 ? '1' + t : 'a' + t - 9)) == std::string::npos));
+			p.play();
+			sound[i] = p.run(9);
+			p.stop();
+			p.run(3);
+			for(uint8_t t = 0; t < _m.tracks; ++t)
+				p.send(_m.mute(t, false));
+		}
+		const auto d = compare(sound[0], sound[1], 8, 300);
+		std::printf("mix %s: ROM %6.1f dB, ours %6.1f dB (%+5.1f), distance %4.1f dB\n", _what.c_str(), d.rom, d.own, d.own - d.rom, d.distance);
+		if(!d.silent())
+			steps(sound);
+	}
+
 	void pattern(Model& _m, Player& _rom, const uint8_t _pattern, const bool _steps)
 	{
 		const auto kit = _m.patternKit(_pattern);
@@ -522,7 +568,7 @@ namespace
 			else
 			{
 				std::printf("  %-16s ROM %6.1f dB, ours %6.1f dB (%+5.1f), distance %4.1f dB\n", name.c_str(), d.rom, d.own, d.own - d.rom, d.distance);
-				if(_steps && solo >= 0)
+				if(_steps)
 					steps(sound);
 			}
 		}
@@ -536,9 +582,9 @@ int main(const int _argc, char** _argv)
 {
 	std::setvbuf(stdout, nullptr, _IOLBF, 1024);
 	const std::string which = _argc > 3 ? _argv[1] : "", what = _argc > 3 ? _argv[3] : "";
-	if((which != "md" && which != "mm") || (what != "kits" && what != "pattern" && what != "steps" && what != "hit"))
+	if((which != "md" && which != "mm") || (what != "kits" && what != "pattern" && what != "steps" && what != "hit" && what != "mix"))
 	{
-		std::fputs("mdEngineCompareTool <md|mm> <ROM> kits [n] | pattern <1-128>... | steps <1-128>... | hit <kit>:<track>...\n", stderr);
+		std::fputs("mdEngineCompareTool <md|mm> <ROM> kits [n] | pattern <1-128>... | steps <1-128>... | hit <kit>:<track>... | mix <pattern>:<tracks>[,<track>.<CC>=<value>]...\n", stderr);
 		return 2;
 	}
 	try
@@ -571,6 +617,9 @@ int main(const int _argc, char** _argv)
 				hit(model, *machine, static_cast<uint8_t>(std::clamp(std::atoi(at.c_str()), 1, mm ? 128 : 64) - 1),
 					static_cast<uint8_t>(plus == std::string::npos ? first : trackAt(plus)), plus == std::string::npos ? -1 : first);
 			}
+		else if(what == "mix")
+			for(int i = 4; i < _argc; ++i)
+				mix(model, *machine, _argv[i]);
 		else
 			for(int i = 4; i < _argc; ++i)
 				pattern(model, *machine, static_cast<uint8_t>(std::clamp(std::atoi(_argv[i]), 1, 128) - 1), what == "steps");
