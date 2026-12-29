@@ -173,8 +173,8 @@ function selGrow(ds){const x=S.stepSel;if(!x)return;setSel(StepSel.grown(x,ds,S.
    pitch; Clear locks after Clear. ===== */
 const keyOf=id=>StepSel.keyOf(Keys,id);
 function stepMenuItems(t,s,pitch){const x=S.stepSel,st=trk(t).steps[s],one=StepSel.one(x),midi=isMidiT(t);
- const marks=[{id:"sel-trigs",label:one?(st&&!st.off?"Note off":"Note on"):"Notes on / off",key:keyOf("sel-trigs"),run:()=>selTrigs()},
-  {id:"step-note-off",label:"NOTE OFF",key:"",checked:selHas("noteoff"),run:()=>selMark("noteoff")},
+ const marks=[{id:"sel-trigs",label:one?(st&&!st.off?"Remove note":"Note on"):"Notes on / off",key:keyOf("sel-trigs"),run:()=>selTrigs()},
+  {id:"step-note-off",label:"NOTE OFF trig",key:"",checked:selHas("noteoff"),run:()=>selMark("noteoff")},
   ...(midi?[]:[{id:"step-trigless",label:"Trigless trig (no envelopes)",key:"",checked:selHas("trigless"),run:()=>selMark("trigless")},
    {id:"step-pitchless",label:"Pitchless trig (the note before)",key:"",checked:selHas("pitchless"),run:()=>selMark("pitchless")},
    {id:"step-env",label:"Envelopes",items:[["a","Amp"],["f","Filter"],["l","LFO"]].map(([k,n])=>({id:"step-env-"+k,label:n,key:"",checked:selHas(k),enabled:selHasTrig(),run:()=>selMark(k)}))}]),

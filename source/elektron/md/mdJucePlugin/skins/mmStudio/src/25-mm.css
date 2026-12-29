@@ -19,7 +19,7 @@ body.althold #clearLane{color:var(--led);box-shadow:inset 0 0 0 1px var(--led)}
 /* the track list's title stands on the action bar's line, its first track on the roll's first line */
 .ws-seq #rail .railhead{height:calc(var(--actbar) + 24px)!important;align-items:flex-start!important;line-height:28px;box-sizing:border-box}
 .ws-seq #rail .railhead .allon{height:28px}
-.railhead .allon{width:auto;height:18px;padding:0 6px;margin-left:auto;font:600 9px var(--sans);letter-spacing:.08em}
+.railhead .allon{width:auto;height:18px;padding:0 6px;margin-left:auto;font:600 10px var(--sans);letter-spacing:.08em}
 .railhead .allon:disabled{opacity:.35;cursor:default}
 .railhead .allon:disabled:hover{background:none;color:inherit}
 .lb.ramp i{opacity:.75}
@@ -146,7 +146,7 @@ body.dockother #rail .railparams>:is(.pagetabs,.pkcol){visibility:hidden}
 .ws-seq #lane>.lbscale{background:color-mix(in srgb,var(--ink) 12%,transparent);border-radius:3px 0 0 3px;margin-right:3px}
 .dockkeys{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
 .dkg{display:grid;gap:2px;min-width:0}
-.dkl{height:11px;font:600 9px/11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dkl{height:11px;font:600 10px/11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dkrow{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:3px}
 #rail .dkk{height:26px;width:auto;padding:0 1px;text-align:center;font:500 10.5px var(--mono);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:clip}
 #rail .dkrow.tight .dkk{font-size:10px}
@@ -170,12 +170,12 @@ body.dockother #rail .railparams>:is(.pagetabs,.pkcol){visibility:hidden}
 .dkvis .arptrack .ac i{position:absolute;left:22%;right:22%;background:repeating-linear-gradient(to top,var(--led) 0 5px,transparent 5px 8px);filter:drop-shadow(0 0 3px color-mix(in srgb,var(--led) 70%,transparent))}
 .dkvis .arptrack .ac i.dn{background:repeating-linear-gradient(to bottom,var(--led) 0 5px,transparent 5px 8px)}
 .dkvis .arptrack .ac.mute i{background:transparent;filter:none;box-shadow:inset 0 0 0 1px var(--led)}
-.dkvis .arptrack .ac b{position:absolute;left:0;right:0;bottom:3px;text-align:center;font:8px var(--pix);color:var(--keytext);font-weight:400;white-space:nowrap;overflow:hidden}
+.dkvis .arptrack .ac b{position:absolute;left:0;right:0;bottom:3px;text-align:center;font:10px var(--pix);color:var(--keytext);font-weight:400;white-space:nowrap;overflow:hidden}
 .dkvis .arptrack .ac b{top:3px;bottom:auto}
 .dkvis .arplenrow{padding:0;gap:3px;flex:none}
 .dkvis .arplenrow button{height:10px}
 .dkvals2 .dkcell{display:block}
-.dkscale{position:absolute;top:0;bottom:14px;left:-53px;width:50px;box-sizing:border-box;padding:0 6px 0 0;justify-items:end;text-align:right;display:grid;align-content:space-between;font:9px var(--pix);color:var(--print2);pointer-events:none}
+.dkscale{position:absolute;top:0;bottom:14px;left:-53px;width:50px;box-sizing:border-box;padding:0 6px 0 0;justify-items:end;text-align:right;display:grid;align-content:space-between;font:10px var(--pix);color:var(--print2);pointer-events:none}
 .dkscale b{font-weight:400;opacity:.75}
 /* TRIG SETUP and TRANSPOSE: an LCD plate (the Sound page's plots) filling the picture area */
 .dkvis canvas.dkplot{flex:1 1 0;height:auto;min-height:0;width:100%}
@@ -187,8 +187,8 @@ body.dockother #rail .railparams>:is(.pagetabs,.pkcol){visibility:hidden}
 /* Perform, upper half: the stick, a big square at the left, its track, rows and setup beside it (per track); then the
    mutes over a small multi envelope (all tracks). The keyboard's mode keys are a bar on the keyboard. */
 /* the stick takes the height the keyboard (--kb) and the rows around it leave, and never the width its rows need */
-.perf{--kb:clamp(96px,20vh,190px);--rest:246px}
-.perf.map{--kb:clamp(84px,14vh,150px);--rest:276px}
+.perf{--kb:clamp(96px,20vh,190px);--rest:222px}
+.perf.map{--kb:clamp(84px,14vh,150px);--rest:252px}
 /* with the shelf open the keys give it a little height, so the page still fits a 900 px window */
 .shelfopen .perf:not(.map){--kb:clamp(96px,17.5vh,190px)}
 .perf3{--joy:clamp(240px,min(calc(var(--pvh,100vh) - var(--kb) - var(--rest)),calc(100vw - 870px)),640px);--gut:24px;grid-template-columns:minmax(0,1fr) minmax(360px,440px)!important;gap:var(--gut)!important;min-height:0;align-items:stretch!important}
@@ -219,7 +219,7 @@ body.dockother #rail .railparams>:is(.pagetabs,.pkcol){visibility:hidden}
 .perf .trksel{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .perf .trksel button{display:grid;gap:1px;justify-items:center;align-content:center;height:48px;padding:0 2px;min-width:0}
 .perf .trksel button b{font:600 12px var(--mono)}
-.perf .trksel button small{font:500 9px var(--sans);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.perf .trksel button small{font:500 10px var(--sans);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .joy.padinfo{display:grid;align-content:center;justify-items:center;gap:8px;padding:0 18px;text-align:center;cursor:default;box-sizing:border-box}
 .joy.padinfo b{font:24px var(--pix);color:var(--ink)}
 .joy.padinfo span{font-size:12px;line-height:1.4;color:var(--print2)}
@@ -277,16 +277,16 @@ body.dockother #rail .railparams>:is(.pagetabs,.pkcol){visibility:hidden}
 :root{--swg:#15a39a}
 /* wave 7: STEP RECORDING (the REC key says STEP, the machine's cursor on the roll; no row of its own) and live erase */
 .lcdt .lt.rec.step{background:var(--ink)!important;color:var(--lcd)!important;animation:none!important}
-.lcdt .lt.rec .stepm{font:9px var(--pix);margin-left:2px}
+.lcdt .lt.rec .stepm{font:10px var(--pix);margin-left:2px}
 #seq .nlane.big{position:relative}
 .stepcur{position:absolute;top:0;bottom:0;pointer-events:none;z-index:5;border:2px solid var(--led);box-shadow:0 0 0 1px var(--plate),0 0 10px 1px var(--led);border-radius:2px;animation:blink 1s steps(2) infinite}
-.stepcur::after{content:attr(data-l);position:absolute;top:2px;left:2px;font:9px var(--pix);background:var(--led);color:#fff;padding:2px 4px;border-radius:2px;white-space:nowrap}
+.stepcur::after{content:attr(data-l);position:absolute;top:2px;left:2px;font:10px var(--pix);background:var(--led);color:#fff;padding:2px 4px;border-radius:2px;white-space:nowrap}
 body.erasing .rail .th.sel{box-shadow:inset 0 0 0 2px var(--rec)!important}
 /* 0.6 wave 9 (B-064): POLY's track (×6) and the silent ones, the filter's key tracking in the Filter header, the
    Multi envelope's word per MULTI TRIG mode */
-.x6{font:600 9px var(--mono);font-style:normal;margin-left:4px;padding:0 3px;border-radius:2px;background:var(--led);color:#fff;vertical-align:1px}
+.x6{font:600 10px var(--mono);font-style:normal;margin-left:4px;padding:0 3px;border-radius:2px;background:var(--led);color:#fff;vertical-align:1px}
 [data-set="astrk"] button.polyoff,#trklamps>span.polyoff{opacity:.42}
-.sg>header>.keytrk{flex:none;margin-left:auto;height:18px;padding:0 6px;display:inline-flex;gap:4px;align-items:center;font:600 9px var(--sans);letter-spacing:.1em;text-transform:uppercase}
+.sg>header>.keytrk{flex:none;margin-left:auto;height:18px;padding:0 6px;display:inline-flex;gap:4px;align-items:center;font:600 10px var(--sans);letter-spacing:.1em;text-transform:uppercase}
 .sg>header>.keytrk .led{width:6px;height:6px}
 .sg>header>span+.keytrk{margin-left:8px}
 .asgcard .keyrow.flash{outline:2px solid var(--led);outline-offset:3px;border-radius:3px}
@@ -318,7 +318,7 @@ canvas.ed,canvas.roll,#lanescroll,.lane,.lane .lh,.arptrack,svg.route,.joy,.chop
 .dkvis .arptrack .ac.add{cursor:pointer;display:grid;place-items:center}
 .dkvis .arptrack .ac.add b{position:static;font:600 18px var(--sans);color:var(--keytext)}
 .dkvis .arptrack .ac b{font-size:10px}
-.dkvis .arptrack .ac .arpstate{position:absolute;bottom:5px;left:0;right:0;text-align:center;font:9px var(--pix);color:var(--keytext)}
+.dkvis .arptrack .ac .arpstate{position:absolute;bottom:5px;left:0;right:0;text-align:center;font:10px var(--pix);color:var(--keytext)}
 .dkvis .arptrack .ac.on{box-shadow:inset 0 -3px 0 var(--led)}
 .dkvis .arptrack .ac.mute .arpstate{opacity:.7}
 .dkvis .arptrack .ac:focus-visible{outline:2px solid var(--led);outline-offset:-2px}
@@ -342,7 +342,7 @@ canvas.ed,canvas.roll,#lanescroll,.lane,.lane .lh,.arptrack,svg.route,.joy,.chop
 /* Keep the 2 px line at fractional WebKit zooms; borders are rounded to device pixels. */
 .ws-seq .lb .base{height:2px;border-top:0!important;background:var(--ink);opacity:1!important;filter:drop-shadow(0 0 1px var(--lcd))}
 .lane.kitdrag,.lane.kitdrag .lb{cursor:ns-resize!important}
-.lb .vl,.lb .kvl{position:absolute;z-index:4;padding:0 3px;border-radius:2px;font:9px/12px var(--pix);pointer-events:none;white-space:nowrap}
+.lb .vl,.lb .kvl{position:absolute;z-index:4;padding:0 3px;border-radius:2px;font:10px/12px var(--pix);pointer-events:none;white-space:nowrap}
 .lb .vl{display:none;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--lcd)}
 .lb:hover .vl,.lb.vsel .vl{display:block}
 .lb .kvl{right:2px;background:var(--lcd);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
@@ -404,3 +404,9 @@ canvas.ed,canvas.roll,#lanescroll,.lane,.lane .lh,.arptrack,svg.route,.joy,.chop
 .mappop .maprow{border-bottom:0;padding-bottom:0}
 .mappop .libx{margin-left:auto}
 .mapsum .btnrow{display:flex;align-items:center;gap:12px}
+/* Perform: the assign column starts under its head and ends with the stick's keys on the pad's lower edge, no loose gaps between */
+.perf .asgcol{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.perf .asgcol .jxrow{margin-top:auto}
+.perf .asgcol .jxrow .lkey,.perf .kbtitle .kbfollow{display:inline-flex;align-items:center;gap:7px;padding:0 9px}
+.perf .seg[data-set=astab] svg.rowicon{vertical-align:middle}
+.strip6 .busrow .inlab svg.rowicon{display:block}

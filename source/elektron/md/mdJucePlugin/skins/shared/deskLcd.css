@@ -7,7 +7,7 @@
  grid-template-rows:minmax(0,1fr) auto!important;row-gap:0!important;padding:6px 4px 5px!important;align-content:stretch!important}
 .lcdpanel .f{border-left:var(--lrule)!important;gap:4px!important;padding:0 9px!important;align-content:start!important}
 .lcdpanel .trf,.lcdpanel .f.trf{border-left:0!important;padding:0 10px 0 4px!important}
-.lcdpanel small,.lcdpanel .save,.lcdeng.kselbtn,.lcdsec button,.l2 small{font-size:8px!important;line-height:8px!important;letter-spacing:.06em!important}
+.lcdpanel small,.lcdpanel .save,.lcdeng.kselbtn,.lcdsec button,.l2 small{font-size:10px!important;line-height:8px!important;letter-spacing:.06em!important}
 .lcdpanel small{height:8px}
 .lcdpanel .f b{font-size:16px!important;line-height:16px!important}
 .l2,.l2 b{font-size:12px!important;line-height:12px!important}

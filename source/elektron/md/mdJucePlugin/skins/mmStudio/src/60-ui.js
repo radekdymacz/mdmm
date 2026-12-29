@@ -1,6 +1,6 @@
 
 /* ===== Feedback: toast, TX lamp, dialogs ===== */
-let toastT;function toast(m){const e=$("#toast");e.textContent=m;e.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("on"),3000)}
+let toastT;function toast(m){const e=$("#toast");e.textContent=m;toastAt(e);e.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("on"),3000)}
 let txT;function tx(){const l=$("#txled");if(!l)return;l.classList.add("on");clearTimeout(txT);txT=setTimeout(()=>l.classList.remove("on"),70)}
 /* the question dialog: queued, never replacing what it shows (Dlg, skins/shared/deskModal.js); item: {notice, cancel, key} */
 function ask(html,btns,cls="",item={}){Dlg.show(Object.assign(item,{draw:()=>drawAsk(html,btns,cls)}))}

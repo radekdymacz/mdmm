@@ -27,7 +27,7 @@
 .gbc .seg{gap:12px;margin-right:4px}
 .gbc .seg button{height:30px;padding:0 2px;font:600 11px var(--sans);letter-spacing:.12em;text-transform:uppercase}
 .gv{display:inline-grid;grid-template-rows:auto auto;align-content:center;gap:1px;height:30px;box-sizing:border-box;min-width:54px;padding:0 8px;background:var(--lcd);color:var(--ink);border-radius:3px;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 18%,transparent);font:14px var(--pix);cursor:ns-resize;user-select:none;-webkit-user-select:none;touch-action:none;text-transform:uppercase;flex:none}
-.gv small{font:9px var(--pix);letter-spacing:.04em;opacity:.8;line-height:1}
+.gv small{font:10px var(--pix);letter-spacing:.04em;opacity:.8;line-height:1}
 .gv b{font-weight:400;text-align:right;line-height:1}
 .gv:hover{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 40%,transparent)}
 .gv:focus-visible{outline:2px solid var(--led);outline-offset:1px}
@@ -38,7 +38,7 @@
 .gbc .gsum{height:auto;line-height:normal}
 .gkeys{display:flex;align-items:flex-end;gap:9px;flex:none;margin-left:auto}
 .kc{display:grid;justify-items:center;gap:4px;padding:0;background:none!important;box-shadow:none!important;color:var(--print2);min-width:30px}
-.kc small{font:600 9px var(--sans);letter-spacing:.1em;text-transform:uppercase;line-height:12px;color:var(--print2)}
+.kc small{font:600 10px var(--sans);letter-spacing:.1em;text-transform:uppercase;line-height:12px;color:var(--print2)}
 .kc kbd{width:30px;height:30px;box-sizing:border-box;display:grid;place-items:center;border-radius:3px;background:var(--key);color:var(--keytext);box-shadow:inset 0 -2px 0 rgba(0,0,0,.35);font:600 12px var(--sans);letter-spacing:0}
 .kc:hover kbd{background:var(--key2)}
 .kc:active kbd{box-shadow:none;transform:translateY(1px)}
@@ -88,7 +88,7 @@ body.althold .actsec button[data-sec=clear]{background:var(--led);color:#fff}
 /* the kit's own value: an LCD window, dragged up or down like every value window */
 #lanekit{flex:none}
 #lanekit .kitvalue{all:unset;display:inline-flex;align-items:center;gap:8px;height:28px;box-sizing:border-box;min-width:64px;padding:0 8px;justify-content:space-between;background:var(--lcd);color:var(--ink);border-radius:3px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent);font:12px var(--pix);cursor:ns-resize;touch-action:none;text-transform:uppercase}
-#lanekit .kitvalue small{font:8px var(--pix);letter-spacing:.06em}
+#lanekit .kitvalue small{font:10px var(--pix);letter-spacing:.06em}
 #lanekit .kitvalue b{font-weight:400}
 #lanekit .kitvalue:hover{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 55%,transparent)}
 #lanekit .kitvalue:focus-visible{outline:2px solid var(--led);outline-offset:1px}
@@ -124,7 +124,7 @@ body.althold .actsec button[data-sec=clear]{background:var(--led);color:#fff}
 .sndhead .gscope .gbc .seg{gap:2px;margin:0}
 /* a value window in a row: the same height, the label small, the value in the LCD's type */
 :is(.lanetools .kitvalue,.sndhead .gv){min-width:64px!important;padding:0 8px!important;font:12px var(--pix)!important}
-:is(.lanetools .kitvalue,.sndhead .gv) small{font:8px var(--pix)!important;letter-spacing:.06em}
+:is(.lanetools .kitvalue,.sndhead .gv) small{font:10px var(--pix)!important;letter-spacing:.06em}
 /* Kit: the machine stays at the left, every key goes to the right; what a trial did is said between them */
 .sndhead>.mutband{gap:8px;justify-content:flex-end}
 .sndhead .gsum{order:-1;text-align:right}
@@ -138,3 +138,48 @@ body.althold .actsec button[data-sec=clear]{background:var(--led);color:#fff}
  .lanetop .docktabs~:is(.cap,.lockbudget:not(.warn):not(.full)){display:none}
  .lanetools{gap:7px}.lanetools .xlane,.laneacts{gap:7px!important}}
 .sndhead .kc:disabled{opacity:.4}
+/* An action's key on every other page: the icon alone, 28 px, the row key's look (iconKey). The keys of a head stand at its right end */
+.ikey{width:28px;height:28px;min-width:28px;padding:0!important;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border:0;border-radius:3px;background:var(--key);color:var(--keytext);box-shadow:inset 0 -2px 0 rgba(0,0,0,.35);flex:none}
+.ikey:hover:not(:disabled){background:var(--key2)}
+.ikey.danger:hover:not(:disabled){background:var(--rec);color:#fff}
+.ikey:disabled{opacity:.35;cursor:default}
+.ikey:focus-visible{outline:2px solid var(--led);outline-offset:1px}
+/* a page's help: a small ? with the text as its tooltip (helpDot) */
+.hlp{display:inline-grid;place-items:center;flex:none;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--rule);color:var(--print2);font:600 10px/1 var(--sans);font-style:normal;letter-spacing:0;cursor:help}
+.hlp:hover{color:var(--print);box-shadow:inset 0 0 0 1px var(--print2)}
+.setkeys .skey svg.rowicon{width:18px!important;height:18px!important}
+.setkeys :is(#undo,#redo){grid-template-rows:1fr!important;align-items:center;padding:0!important;width:36px}
+.setkeys :is(#learnkey,#controlkey){width:36px;padding:6px 0 4px!important;gap:3px}
+/* the top bar's two groups have no names: the keys say what they are. The row over the set-up keys holds the version and the CPU */
+.top .grplabel::before,.top .grplabel::after{display:none}
+.top .setgroup .grplabel{justify-content:flex-end}
+.hlp{margin-left:8px}
+header>.hlp{margin-right:auto}
+.arrcard>header>.arrstate{order:1}.arrcard>header>.note{order:2}
+/* the song slots: one line each: the number, the name, the rows at the right */
+.songlib .libgrid.songs .ls{grid-template-columns:auto minmax(0,1fr) auto;align-content:center}
+.songlib .libgrid.songs .ls .lsh{grid-row:1}
+.songlib .libgrid.songs .ls .lsl{grid-column:3;grid-row:1;opacity:.75}
+.songlib .libgrid.songs{grid-auto-rows:minmax(28px,1fr)}
+/* Song: the selected row's keys stand in its head, at the right, as every row of keys */
+.songui.lay2.withlib .songleft>.card:not(.whatplays)>header{flex-wrap:nowrap!important;align-items:center;height:28px}
+.songui.lay2.withlib .songleft .rowacts{flex:0 0 auto!important;margin-left:auto;gap:2px}
+.songui.lay2.withlib .songleft .rowacts .ikey{flex:none;height:28px;width:28px;padding:0!important}
+.songui .songlib .libgrid.songs{grid-auto-rows:minmax(26px,1fr)}
+.songui .songlib .libgrid.songs .ls{min-height:0}
+/* a message on the display's lower line (toastAt, shared/deskTopFit.js) */
+.toast.onlcd{transform:none;max-width:none;box-sizing:border-box;display:flex;align-items:center;padding:3px 10px;margin:0;border-radius:2px;outline:0;box-shadow:none;border:0;font:12px/15px var(--pix);text-transform:uppercase;text-align:left;pointer-events:none}
+/* a Setup key the page hides (LEARN, CONTROL with MIDI Learn off, as in the browser) is not shown: .skey sets a display */
+.sg>header.hasmenu>:last-child{margin-left:auto}
+.skey[hidden]{display:none!important}
+/* the relations: room for the track's name */
+.sgsel.pair{gap:6px}
+.sgsel.pair>label{gap:5px;letter-spacing:.04em}
+.sgsel.pair .kselbtn{padding:0 4px 0 6px;gap:2px}
+/* a low window: the master effects without their pictures, so the faders stay long; the LFO's two targets side by side */
+@media (max-height:719px){
+ .fx4 .card>:is(.plot,canvas){display:none!important}
+ #main>.panel.mixpanel~.fx4{flex:0 0 auto;min-height:0}
+ #main>.panel.mixpanel{flex:1 1 auto!important}
+ .sg[data-sg="ltarget"] .sgsel{flex-direction:row}
+}

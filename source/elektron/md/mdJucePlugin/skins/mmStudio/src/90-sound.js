@@ -14,7 +14,7 @@ const u7=v=>clamp(v,0,127)/127;
 /* a dot on the foot rail for a knob: x is its value */
 const railH=(W,H,pg,n,y=H-7)=>({x:6+u7(kget(pg,n))*(W-12),y,k:n,drag:x=>kset(pg,n,(x-6)/(W-12)*127)});
 function railDraw(g,W,H,y=H-7){g.strokeStyle=inkA(.35);g.lineWidth=1;g.beginPath();g.moveTo(6,y+.5);g.lineTo(W-6,y+.5);g.stroke()}
-const SFONT="8px Silkscreen, monospace";
+const SFONT="10px Silkscreen, monospace";
 function wfDP(k,p){return Math.sin(p*6.283)*(1-(k%5)/6)+Math.sin(p*6.283*((k%7)+2))*((k%5)/6)*.8+(k%3===2?(p<.5?.3:-.3):0)}
 function hashN(i){const x=Math.sin(i*127.1)*43758.5;return x-Math.floor(x)}
 /* SWAVE: the base saw with the unison pair at ±UNIW (UNIL), the extended pair at twice the width (UNIX) */
@@ -159,7 +159,7 @@ ED.delay={draw(g,W,H){const e=V("EFX"),ink=cssv("--ink"),dt=Math.max(1,e[3])/256
   label(g,(snd>0?"ping-pong":snd<0?"stereo kept":"no send")+(fb>1?" · grows!":""))},
  handles(W,H){const e=V("EFX");return[{x:Math.max(1,e[3])/256*W+2,y:H-10-Math.min(1.2,Math.abs((e[4]-64)/64))*(H-36),k:"DTIM · DSND",drag:(x,y)=>{e[3]=clamp(Math.round(x/W*256));const m=clamp((H-10-y)/(H-36),0,1);e[4]=clamp(Math.round(64+Math.sign(e[4]-64||-1)*m*63))}}]}};
 /* EFFECTS DBAS DWID: the delay's own band */
-ED.dflt={draw(g,W,H){const e=V("EFX");bandDraw(g,W,H,e[6]/127,Math.min(1,(e[6]+e[7])/127),"the repeats' band")},
+ED.dflt={draw(g,W,H){const e=V("EFX");bandDraw(g,W,H,e[6]/127,Math.min(1,(e[6]+e[7])/127),"repeats")},
  handles(W,H){const e=V("EFX");return[{x:e[6]/127*W,y:24,k:"DBAS",drag:x=>e[6]=clamp(Math.round(x/W*127))},{x:Math.min(1,(e[6]+e[7])/127)*W,y:24,k:"DWID",drag:x=>e[7]=clamp(Math.round(x/W*127-e[6]))}]}};
 /* AMPLIFICATION ATK HOLD DEC REL (B-049): one note against steps after the trig at this tempo, as the firmware plays
    it (ampTimes, the catalogue's measured times): ATK up, HOLD flat, DEC's exponential fall (DEC 127 holds), and from
@@ -173,7 +173,7 @@ ED.amp={geo(W,H,c){const e=ampTimes(V("AMP"))||{at:0,ho:0,de:Infinity,re:Infinit
   g.strokeStyle=ink;g.lineWidth=2.2;g.beginPath();g.moveTo(0,G.Y(0));g.lineTo(G.X(e.at),G.Y(1));g.lineTo(G.X(e.at+e.ho),G.Y(1));
   if(G.inf)g.lineTo(G.X(G.off),G.Y(1));else{const d0=e.at+e.ho;for(let k=1;k<=32;k++){const u=k/32*2*e.de;g.lineTo(G.X(d0+u),G.Y(ampFall(u,e.de)))}g.lineTo(W,G.Y(0))}g.stroke();
   g.setLineDash([4,3]);g.lineWidth=1.5;g.beginPath();g.moveTo(G.X(G.off),G.Y(1));const rs=G.rinf?G.span-G.off:2*e.re;for(let k=1;k<=32;k++){const u=k/32*rs;g.lineTo(G.X(G.off+u),G.Y(ampFall(u,e.re)))}g.stroke();g.setLineDash([]);
-  const xo=G.X(G.off);g.fillStyle=inkA(.5);g.fillRect(xo,G.T,1,G.B-G.T);g.font="8px Silkscreen, monospace";g.fillStyle=ink;g.fillText("NOTE OFF",Math.min(xo+3,W-44),H-2);
+  const xo=G.X(G.off);g.fillStyle=inkA(.5);g.fillRect(xo,G.T,1,G.B-G.T);g.font="10px Silkscreen, monospace";g.fillStyle=ink;g.fillText("NOTE OFF",Math.min(xo+3,W-44),H-2);
   label(g,!AENV()?"AHDR":(G.inf?"DEC 127 holds to the note off":"AHDR")+(G.rinf?" · REL 127 never fades":" · dashed = release")+" · "+G.span+" steps")},
  handles(W,H,c){const G=this.geo(W,H,c),e=G.e,a=V("AMP");if(!AENV())return[];const set=(i,v)=>{if(v!=null)a[i]=v};
   return[{x:Math.max(5,G.X(e.at)),y:G.Y(1),k:"ATK",drag:x=>set(0,ampValue("attack",G.S(x)))},{x:G.X(e.at+e.ho),y:G.Y(1)+8,k:"HOLD",drag:x=>set(1,ampValue("hold",G.S(x)-e.at))},
@@ -247,7 +247,7 @@ const MM_PG_TIP={SYN:"the machine's SYNTHESIS page",AMP:"the AMPLIFICATION page"
    or what its knobs do, its boxes; each part is a cell of the row's grid */
 function sgHtml(x,cols,tag,note){const t=S.sel;
  const body=x.body||`<div class="ctl" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${x.idx.map((i,k)=>pc(x.pg,i,{t,label:x.labels?.[k]||x.knobs[k]})).join("")}</div>`;
- return`<section class="sg" data-sg="${x.pg}:${x.key}"><header><h3>${sgTitle(x)}</h3>${tag?`<span title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}">${tag}</span>`:""}${x.pg==="FLT"&&x.key==="filter"&&t<6?keyTrackKey(t):""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
+ return`<section class="sg" data-sg="${x.pg}:${x.key}"><header title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}"><h3>${sgTitle(x)}</h3>${tag==="off"?"<span>off</span>":""}${x.pg==="FLT"&&x.key==="filter"&&t<6?keyTrackKey(t):""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
 /* 0.6 wave 9 (B-064): the filter's key tracking, shown where the filter is; the switches stay in Perform › Assign › KEY
    (KIT › ASSIGN › KEY on the machine), where this key leads */
 function keyTrackKey(t){const A=trk(t).assign;return`<button class="keytrk" data-keytrk="${t}" title="The filter follows the note unless switched off: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Click: Perform › Assign › KEY, where they are switched (KIT › ASSIGN › KEY on the machine)" aria-label="Key tracking: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Opens Perform, Assign, KEY">KEY <i class="led ${A.hpf?"on":""}"></i>HPF <i class="led ${A.lpf?"on":""}"></i>LPF ›</button>`}

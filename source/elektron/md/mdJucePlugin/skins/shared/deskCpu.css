@@ -4,7 +4,7 @@
    are open, over the bar, so the label never moves. Plain colours only (no colour mixing, no parent selector: an older
    WebKit, deskCompat.js). The details are a menu (deskModal.css .deskmenu). */
 .grplabel .cpumeter{all:unset;box-sizing:border-box;position:relative;display:inline-flex;align-items:center;gap:3px;margin-left:.5em;padding:0 1px;height:13px;cursor:pointer;
- font:500 9px/1 var(--mono,ui-monospace,monospace);letter-spacing:0;text-transform:none;color:var(--print);white-space:nowrap;border-radius:2px}
+ font:500 10px/1 var(--mono,ui-monospace,monospace);letter-spacing:0;text-transform:none;color:var(--print);white-space:nowrap;border-radius:2px}
 .grplabel .cpumeter:focus-visible{outline:2px solid var(--print);outline-offset:1px}
 .grplabel .cpumeter .cpulab{opacity:.7;letter-spacing:.06em}
 .grplabel .cpumeter .cpubar{position:relative;display:inline-block;width:24px;height:6px;border:1px solid var(--print);border-radius:1px;overflow:hidden;background:var(--plate3)}

@@ -17,7 +17,7 @@
 .kv-cap{position:relative;min-width:0;height:46px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:3px 4px;border-radius:4px;background:var(--key);color:var(--keytext);box-shadow:inset 0 -3px 0 rgba(0,0,0,.35);overflow:hidden;cursor:pointer;opacity:.55}
 .kv-cap b{font:500 10px/1 var(--mono,monospace);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.8}
 .kv-cap .kv-act{font:600 10px/1.1 var(--sans,sans-serif);font-style:normal;letter-spacing:.02em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
-.kv-cap .kv-act small{font-size:9px;opacity:.7}
+.kv-cap .kv-act small{font-size:10px;opacity:.7}
 .kv-cap.has{opacity:1}
 .kv-cap.has .kv-act{color:var(--cream)}
 .kv-cap.mod{opacity:1;border:0;font:inherit;text-align:left;background:rgba(0,0,0,.45)}
@@ -42,5 +42,5 @@
 .kv-none{font-size:12px;opacity:.65}
 .kv-list>h3{margin:4px 0 6px}
 /* a smaller window: fewer words on the keys, the columns one under the other */
-@media (max-width:900px){.kv-cap{height:38px}.kv-cap .kv-act{-webkit-line-clamp:1;font-size:9px}.kv-cols{grid-template-columns:minmax(0,1fr)}.kv-hint{display:none}.globpop.kview .keysgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){.kv-cap{height:30px;padding:2px}.kv-cap .kv-act{display:none}.kv-cap.has::after{content:"";position:absolute;left:50%;bottom:4px;width:5px;height:5px;margin-left:-2px;border-radius:50%;background:var(--cream)}.kv-keys,.kv-board{gap:2px}.kv-cap b{font-size:8px}.globpop.kview .keysgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.kv-cap{height:38px}.kv-cap .kv-act{-webkit-line-clamp:1;font-size:10px}.kv-cols{grid-template-columns:minmax(0,1fr)}.kv-hint{display:none}.globpop.kview .keysgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.kv-cap{height:30px;padding:2px}.kv-cap .kv-act{display:none}.kv-cap.has::after{content:"";position:absolute;left:50%;bottom:4px;width:5px;height:5px;margin-left:-2px;border-radius:50%;background:var(--cream)}.kv-keys,.kv-board{gap:2px}.kv-cap b{font-size:10px}.globpop.kview .keysgrid{grid-template-columns:minmax(0,1fr)}}

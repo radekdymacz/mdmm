@@ -6,7 +6,7 @@
      the LCD one size on every workspace.
      How: the LCD is as wide as the widest second row of any workspace asks (TopFit.connect gives it a way to draw each
      workspace's line 2 in turn, without painting between), as min-width on the panel; if the bar is then wider than the
-     window it tightens in steps, tf1 to tf4 on the header (deskTopFit.css, each keeps the ones before it), and measures
+     window it tightens in steps, tf1 to tf5 on the header (deskTopFit.css, each keeps the ones before it), and measures
      again. The first step that fits stays. The LCD never moves with the workspace: only a value that grows past what the
      line 2 held (a longer value in a slot) widens it, and a fit again (window, zoom, the meter or the volume strip made,
      fonts loaded) starts from nothing.
@@ -14,7 +14,7 @@
      show(ws) draws the LCD's line 2 for it (renderSub with S.ws set), done() (optional) once the shown one is back. TopFit.fit() measures now; TopFit.report() what it
      chose ({step, need, workspaces}); TopFit.onShow, if set, runs after each workspace's line 2 is drawn (the journeys' text floor). Plain DOM, ES2020 (an older WebKit, deskCompat.js). */
 const TopFit = (() => {
-	const STEPS = ["tf1", "tf2", "tf3", "tf4"];
+	const STEPS = ["tf1", "tf2", "tf3", "tf4", "tf5"];
 	let host = null, busy = false, queued = 0, wantFit = false, last = { step: 0, need: 0, workspaces: [] }, watchTop = null, watchRow = null, watchPanel = null, watchKeys = null, lastW = 0;
 	const q = s => document.querySelector(s);
 	/* how far line 2 runs past the room it has: its last slot's right edge against the row's inner right edge */
@@ -107,3 +107,15 @@ const TopFit = (() => {
 	const api = { connect, fit, report: () => last, overflows, onShow: null };
 	return api;
 })();
+
+/* A message stands on the display's lower line, never over the controls: #toast is laid on that line when it shows; one
+   longer than the line grows upwards over the display. With no display to see (the header scrolled away) it stays at
+   the window's lower edge (the stylesheet's place). */
+function toastAt(e) {
+	const line = document.querySelector(".lcdpanel .row2"), r = line && line.getBoundingClientRect();
+	e.classList.toggle("onlcd", !!r && r.width > 0 && r.bottom > 0);
+	if (!e.classList.contains("onlcd")) { e.style.cssText = ""; return; }
+	/* the page's own zoom: px asked for against px drawn */
+	e.style.cssText = "left:0;width:100px"; const k = e.getBoundingClientRect().width / 100 || 1, px = v => (v / k).toFixed(2) + "px";
+	e.style.cssText = `left:${px(r.left)};width:${px(r.width)};min-height:${px(r.height)};bottom:${px(innerHeight - r.bottom)}`;
+}

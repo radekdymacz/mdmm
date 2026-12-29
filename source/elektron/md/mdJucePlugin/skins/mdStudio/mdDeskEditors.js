@@ -209,7 +209,7 @@ const rnd = i => { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return
 /* a knob without a place in the picture: a dot on a short rail at the screen's foot, its name beside */
 function rail(G, i, n, P) { const y = G.H - 10 - i * 14, x0 = G.W * .62, x1 = G.W - 10; return { n, x0, x1, y, x: x0 + P(n) / 127 * (x1 - x0) }; }
 function paintRails(g, rails) {
-	g.font = "9px Silkscreen, ui-monospace, monospace";
+	g.font = "10px Silkscreen, ui-monospace, monospace";
 	if (!rails.length) return;
 	const lw = Math.max(...rails.map(r => g.measureText(r.n).width)), top = Math.min(...rails.map(r => r.y)) - 8;
 	g.fillStyle = cssv("--lcd"); g.globalAlpha = .85; g.fillRect(rails[0].x0 - lw - 14, top, rails[0].x1 - rails[0].x0 + lw + 22, rails[0].y + 7 - top); g.globalAlpha = 1;

@@ -92,7 +92,7 @@ function onLearnDoc(prev, next) {
 		toast(`${sourceWords(m)} on ${m.ch === 255 ? "any channel" : "channel " + (m.ch + 1)} now ${isAction(m) ? "presses" : "moves"} ${targetWords(m)}.${ov ? " " + ov + "." : ""}`);
 	}
 	if (next.paused && S.ctl.learn) { S.ctl.learn = false; S.ctl.learnT = null; document.body.classList.remove("learn"); renderTop(); toast(next.paused); }	/* the engine changed under LEARN */
-	const lk = $("#learnkey"); if (lk) lk.title = next.learning ? progressText(next.learning) : "Learn a controller knob (L)";
+	const lk = $("#learnkey"); if (lk) lk.title = next.learning ? progressText(next.learning) : "Learn: map any value to a controller knob (L)";
 }
 /* App modulators: the page edits build a new Mods.doc (mdDeskMod.js) and it is sent whole; values
    and the CC rate come back. modInFlight is the id of a modSet not answered yet (the MM page's

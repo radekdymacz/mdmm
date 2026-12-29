@@ -24,7 +24,7 @@ const SongSlots = (() => {
 	const column = () => doc()?.querySelector(".songlib");
 
 	const empty = (s, i, m) => !!s && s.loaded && !s.name && !s.rows && i !== m.cur;
-	const label = (s, i, m) => !s || !s.loaded ? "…" : s.name || (s.rows ? "(no name)" : i === m.cur ? "(no name)" : "EMPTY");
+	const label = (s, i, m) => !s || !s.loaded ? "…" : s.name || (s.rows ? "(no name)" : i === m.cur ? "(no name)" : "");
 
 	function slotHtml(s, i, m) {
 		const cur = i === m.cur, ed = cur && m.edited, emp = empty(s, i, m), loaded = !!s && s.loaded;
@@ -51,15 +51,14 @@ const SongSlots = (() => {
 		const chip = `${nn(m.cur)} ${esc(cur && cur.loaded ? cur.name || "(no name)" : "…")} · ${m.edited ? "EDITED" : "LOADED"}`;
 		const warn = /songwarn/.test(m.note || "");	/* a warning with a key has its own row; the song's length stands beside its name */
 		const clipTip = m.clip != null ? `Paste song ${nn(m.clip)} into ${nn(sel)}. ` : "Copy a song first. ";
-		return `<aside class="songlib card" aria-label="Songs"><header><h3>Songs</h3><span>${m.count} slots</span></header>
+		return `<aside class="songlib card" aria-label="Songs"><header><h3>Songs</h3>${helpDot("Click selects a slot, Enter loads it. Click the name of the selected song to rename it. Drag a slot onto another to copy it. The song being edited is always the one on the right.")}<span>${m.count} slots</span></header>
  <div class="sltop"><span class="lcdchip" title="The machine's song: the one the arrangement edits. ${m.edited ? "Edited here: the machine loads the edits when it is stopped." : "The machine has loaded what is shown."}">${chip}</span>${warn ? "" : m.note || ""}</div>${warn ? m.note : ""}
  <div class="slacts"><span class="sgrp"><button data-sa="load"${dis(same || !loaded || m.playing)} title="${same ? "That is the machine's song. " : m.playing ? "The machine loads another song only when it is stopped. " : ""}LOAD SONG: the machine plays this song in SONG mode (Enter)">Load</button>`
 			+ `<button class="cream" data-sa="save" title="SAVE SONG: the machine's song into its slot, with its name">Save</button>`
 			+ `<button data-sa="saveas"${dis(same || !loaded)} title="${same ? "The selected slot is the machine's song: Save stores it. " : ""}The machine's song, with a name, into slot ${nn(sel)}">Save to…</button></span>`
-			+ `<span class="sgrp"><button data-sa="copy"${dis(!loaded)} title="Copy the song (Cmd+C)">Copy</button><button data-sa="paste"${dis(m.clip == null || !loaded)} title="${esc(clipTip)}(Cmd+V)">Paste</button>`
-			+ `<button class="danger" data-sa="clear"${dis(!loaded || empty(s, sel, m))} title="Clear the song: its rows and its name are removed (Delete)">Clear</button></span></div>
- <div class="libgrid songs" role="listbox" aria-label="${m.count} song slots">${m.slots.map((x, i) => slotHtml(x, i, m)).join("")}</div>
- <div class="slfoot note">Arrows · Enter loads · click the name of the selected song to rename it · drag a slot onto another = copy. The song being edited is always the one on the right.</div></aside>`;
+			+ `<span class="sgrp">${iconKey("copy", "Copy", "the song (Cmd+C)", `data-sa="copy"${dis(!loaded)}`)}${iconKey("paste", "Paste", clipTip + "(Cmd+V)", `data-sa="paste"${dis(m.clip == null || !loaded)}`)}`
+			+ `${iconKey("clear", "Clear", "the song's rows and its name are removed (Delete)", `data-sa="clear"${dis(!loaded || empty(s, sel, m))}`, "danger")}</span></div>
+ <div class="libgrid songs" role="listbox" aria-label="${m.count} song slots">${m.slots.map((x, i) => slotHtml(x, i, m)).join("")}</div></aside>`;
 	}
 	function afterRender() {
 		const c = column(); if (!c) return;

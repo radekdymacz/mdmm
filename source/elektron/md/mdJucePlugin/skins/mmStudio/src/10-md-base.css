@@ -218,7 +218,7 @@ table.song tr.jump td{color:var(--print2);font-style:italic}
 .cp:hover{background:color-mix(in srgb,var(--ink) 12%,transparent)}
 .cp.on{background:var(--ink);cursor:ns-resize}
 .cp .sl{position:absolute;left:0;right:0;top:8px;text-align:center}
-.cp .fx{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:9px}
+.cp .fx{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:10px}
 .cp.ph{outline:2px solid var(--plate);outline-offset:-4px}
 .romlist{border-collapse:collapse;width:100%;min-width:560px;font-size:15px}
 .romlist th{font-weight:600;color:var(--print2);text-align:left;font-size:12px;letter-spacing:.16em;text-transform:uppercase;padding:7px 10px;border-bottom:2px solid var(--print)}
@@ -339,7 +339,7 @@ table.song tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--led)}
 .lcdpanel{display:flex;background:var(--lcd);color:var(--ink);border-radius:4px;padding:5px 4px;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 18%,transparent)}
 .lcdpanel .f{display:grid;gap:1px;padding:0 10px;border-left:1px solid color-mix(in srgb,var(--ink) 35%,transparent)}
 .lcdpanel .f:first-child{border-left:0}
-.lcdpanel small{font:9px var(--pix);letter-spacing:.04em;text-transform:uppercase;display:flex;gap:5px;align-items:center;opacity:.8}
+.lcdpanel small{font:10px var(--pix);letter-spacing:.04em;text-transform:uppercase;display:flex;gap:5px;align-items:center;opacity:.8}
 .lcdpanel b{font:15px var(--pix);font-weight:400;white-space:nowrap}
 .lcdpanel .led{width:6px;height:6px;background:color-mix(in srgb,var(--ink) 30%,transparent)}
 .lcdpanel .led.on{background:var(--ink);box-shadow:none}
@@ -554,11 +554,11 @@ table.song tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--led)}
 :root{--hdr:172px!important}
 .th .nm span{display:none}
 .pgrid.vert .pk{padding:0 4px;font-size:10.5px}
-.pgrid.vert .pk i{font-size:9px}
+.pgrid.vert .pk i{font-size:10px}
 .pleds{display:flex;gap:8px;align-items:end}
 .pl{display:grid;justify-items:center;gap:2px}
 .pl .led{width:8px;height:8px}
-.pl small{font:600 9px var(--mono);color:var(--print);letter-spacing:0}
+.pl small{font:600 10px var(--mono);color:var(--print);letter-spacing:0}
 .pl.na{opacity:.3}
 .pl.cur .led{background:var(--led);box-shadow:0 0 6px 1px var(--led)}
 .pl.plnow:not(.cur) .led{animation:pgblink .25s steps(2) infinite}
@@ -601,9 +601,9 @@ canvas.ed.smpwave{height:200px}
 .timeline2{display:flex;gap:3px;padding:8px;background:var(--lcd);border-radius:4px;min-height:84px;align-items:stretch;overflow-x:auto}
 .sblk{min-width:44px;display:grid;align-content:space-between;justify-items:start;text-align:left;padding:5px 6px;background:var(--ink);color:var(--lcd);border-radius:2px;box-shadow:none;font:11px var(--pix);position:relative;
  background-image:repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--rep,1) - 1px),color-mix(in srgb,var(--lcd) 35%,transparent) calc(100%/var(--rep,1) - 1px) calc(100%/var(--rep,1)))}
-.sblk small{font:9px var(--pix);opacity:.7}
+.sblk small{font:10px var(--pix);opacity:.7}
 .sblk b{font:13px var(--pix);font-weight:400}
-.sblk em{font:9px var(--pix);font-style:normal;opacity:.8}
+.sblk em{font:10px var(--pix);font-style:normal;opacity:.8}
 .sblk:hover{background-color:#000;filter:none}
 .sblk.sel{box-shadow:0 0 0 2px var(--lcd),0 0 0 4px var(--ink)}
 .sblk.inloop::before{content:"";position:absolute;left:0;right:0;top:-6px;height:3px;background:var(--ink);opacity:.5}
@@ -672,10 +672,10 @@ canvas.ed.smpwave{height:200px}
 .db.sel{opacity:1}
 .db.dbm{flex:0 0 2px;background:var(--cream);opacity:.8}
 .slotgrid{display:grid;grid-template-columns:34px repeat(32,minmax(0,1fr));gap:3px;padding:8px;background:var(--lcd);border-radius:4px}
-.sglab{font:9px var(--pix);color:var(--ink);align-self:center;opacity:.75}
+.sglab{font:10px var(--pix);color:var(--ink);align-self:center;opacity:.75}
 .scell{height:34px;min-width:0;padding:2px 3px;border-radius:2px;display:grid;align-content:center;justify-items:center;gap:0;background:var(--ink);color:var(--lcd);box-shadow:none;font:10px var(--pix);position:relative;overflow:hidden}
 .scell b{font:10px var(--pix);font-weight:400;white-space:nowrap}
-.scell small{font:8px var(--pix);opacity:.8;min-height:8px}
+.scell small{font:10px var(--pix);opacity:.8;min-height:8px}
 .scell:hover{background:#000}
 .scell.empty{background:transparent;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 30%,transparent)}
 .scell.empty:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
@@ -697,7 +697,7 @@ canvas.ed.smpwave{height:200px}
 .slotgrid{grid-template-columns:34px repeat(16,minmax(0,1fr))!important}
 .slotgrid .scell{height:32px}
 .slotgrid .scell b{font-size:12px}
-.slotgrid .scell small{font-size:9px}
+.slotgrid .scell small{font-size:10px}
 @media (max-width:1239px){.songui.lay2{grid-template-columns:minmax(0,1fr)!important}}
 .songleft .irow .note{flex-basis:100%;padding-left:74px;font-size:12px}
 
@@ -729,10 +729,10 @@ body.learn .pc.learnt{outline:2px solid var(--cream);box-shadow:0 0 0 4px var(--
 @media (max-width:1150px){.ctlui{grid-template-columns:minmax(0,1fr)}}
 .mx{display:grid;grid-template-columns:170px repeat(16,minmax(0,1fr));gap:3px}
 .mxh{display:grid;justify-items:center;font:600 11px var(--mono)}
-.mxh small{font:9px var(--mono);color:var(--print3)}
+.mxh small{font:10px var(--mono);color:var(--print3)}
 .srch{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;height:36px;padding:0 10px;text-align:left;cursor:ns-resize;overflow:hidden}
 .srch::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--f);background:var(--lcd)}
-.srch .sk{font:600 9px var(--mono);color:var(--keydim)}
+.srch .sk{font:600 10px var(--mono);color:var(--keydim)}
 .srch b{font:600 13px var(--sans);letter-spacing:.04em}
 .srch .sv{font-size:12px}
 .srch.k-lfo,.srch.k-rnd{cursor:pointer}
@@ -742,7 +742,7 @@ body.learn .pc.learnt{outline:2px solid var(--cream);box-shadow:0 0 0 4px var(--
 .mxc:hover{background:var(--plate3)}
 .mxc.on{background:var(--lcd);color:var(--ink);box-shadow:none}
 .mxc.sel{outline:2px solid var(--led);outline-offset:1px}
-.mxc i{font:9px var(--pix);font-style:normal;white-space:nowrap;overflow:hidden}
+.mxc i{font:10px var(--pix);font-style:normal;white-space:nowrap;overflow:hidden}
 .apponly{background:var(--rec);color:#fff;padding:1px 6px;border-radius:2px;font:600 10px var(--sans);letter-spacing:.1em;text-transform:uppercase}
 .lhead{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--rule);padding-top:8px}
 .lnks{display:grid;gap:6px}
@@ -770,7 +770,7 @@ body.learn .pc.learnt{outline:2px solid var(--cream);box-shadow:0 0 0 4px var(--
 .skey:hover{background:var(--key2)!important}
 #learnkey.on{background:var(--cream)!important;color:var(--creamtext)!important}
 #learnkey.on .led{background:var(--led);box-shadow:0 0 6px 1px var(--led);animation:pgblink .6s steps(2) infinite}
-.lcdpanel .save{display:inline-flex;gap:3px;align-items:center;width:auto;font:9px var(--pix);color:var(--ink);letter-spacing:0;text-transform:uppercase;margin-left:4px}
+.lcdpanel .save{display:inline-flex;gap:3px;align-items:center;width:auto;font:10px var(--pix);color:var(--ink);letter-spacing:0;text-transform:uppercase;margin-left:4px}
 .lcdpanel .save i{width:5px;height:5px;border-radius:50%;background:transparent;box-shadow:inset 0 0 0 1px var(--ink)}
 .lcdpanel .save.dirty i{background:var(--ink);box-shadow:none;animation:blink 1s steps(2) infinite}
 html,body{min-width:1280px}
@@ -830,7 +830,7 @@ html,body{min-width:1280px}
 .patkeys button:disabled{opacity:.35;cursor:default}
 .trgroup{display:grid;justify-items:center}
 .seclabels{display:flex;gap:5px;margin-top:3px;width:100%}
-.seclabels button{flex:1;height:auto;padding:1px 0;background:transparent;box-shadow:none;color:var(--print);font:600 9px var(--sans);letter-spacing:.16em;text-transform:uppercase;border-top:1px solid var(--print);border-radius:0}
+.seclabels button{flex:1;height:auto;padding:1px 0;background:transparent;box-shadow:none;color:var(--print);font:600 10px var(--sans);letter-spacing:.16em;text-transform:uppercase;border-top:1px solid var(--print);border-radius:0}
 .seclabels button:hover{background:transparent;color:var(--led)}
 .dlg{position:fixed;inset:0;z-index:40;background:rgba(10,10,8,.45);display:grid;place-items:center;padding:16px}
 .dlgbox{max-width:520px;background:var(--plate);border:2px solid var(--print);border-radius:6px;padding:18px 20px;display:grid;gap:14px;box-shadow:0 24px 60px rgba(0,0,0,.4);color:var(--body)}
@@ -852,7 +852,7 @@ html,body{min-width:1280px}
 .lcdpanel{grid-template-rows:auto auto;height:auto!important;padding:4px 2px 3px!important;row-gap:3px}
 .lcd2{grid-column:1/-1;display:flex;gap:12px;align-items:baseline;padding:3px 9px 0;border-top:1px solid color-mix(in srgb,var(--ink) 30%,transparent);min-height:18px;white-space:nowrap;overflow:hidden}
 .l2{display:inline-flex;gap:5px;align-items:baseline;font:12px var(--pix);color:var(--ink);text-transform:uppercase}
-.l2 small{font:9px var(--pix);opacity:.75}
+.l2 small{font:10px var(--pix);opacity:.75}
 .l2 b{font-weight:400}
 .l2.ed{cursor:pointer;border-radius:2px;padding:0 3px;margin:0 -3px}
 .l2.ed:hover{background:color-mix(in srgb,var(--ink) 14%,transparent)}
@@ -880,7 +880,7 @@ html,body{min-width:1280px}
 .brand{display:grid!important;gap:3px;line-height:1!important;align-self:flex-start!important;margin-top:20px}
 .brand b{font:600 24px/1 var(--sans);letter-spacing:.08em;white-space:nowrap}
 .brand b span{color:var(--oxblood)}
-.brand small{font:600 9px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--print2);white-space:nowrap}
+.brand small{font:600 10px var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--print2);white-space:nowrap}
 .top{align-items:start!important}
 .top .left,.rightgrp{align-items:flex-start!important}
 .lcdgroup{margin-top:18px;align-self:flex-start!important}
@@ -937,7 +937,7 @@ html,body{min-width:1280px}
 .lcdpanel{grid-template-columns:repeat(6,auto)!important}
 .lcd2{grid-column:2/-1!important;grid-row:2}
 .lcdsec{grid-column:1;grid-row:2;display:flex;gap:2px;padding:2px 5px 0;border-top:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
-.lcdsec button{all:unset;cursor:pointer;flex:1;text-align:center;font:9px var(--pix);letter-spacing:.04em;text-transform:uppercase;color:var(--ink);opacity:.8;padding:0 2px;border-radius:2px}
+.lcdsec button{all:unset;cursor:pointer;flex:1;text-align:center;font:10px var(--pix);letter-spacing:.04em;text-transform:uppercase;color:var(--ink);opacity:.8;padding:0 2px;border-radius:2px}
 .lcdsec button:hover{opacity:1;background:color-mix(in srgb,var(--ink) 15%,transparent)}
 .lcdsec button:active{background:var(--ink);color:var(--lcd)}
 .lcdt{display:flex;gap:3px}

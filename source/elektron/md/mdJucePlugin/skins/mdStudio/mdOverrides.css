@@ -140,7 +140,7 @@ body.erasing .pc.erasing,body.erasing .fader.erasing{box-shadow:inset 0 0 0 2px 
 .smpseq [data-cp].on{cursor:ns-resize;touch-action:none}
 .smpseq [data-cp]{overflow:hidden}
 .smpseq .cpn{position:absolute;left:0;right:0;top:12px;text-align:center;font:13px var(--pix);color:var(--print)}
-.smpseq .cpfx{position:absolute;left:2px;right:10px;bottom:4px;text-align:left;font:8px var(--pix);color:var(--cream);white-space:nowrap;overflow:hidden}
+.smpseq .cpfx{position:absolute;left:2px;right:10px;bottom:4px;text-align:left;font:10px var(--pix);color:var(--cream);white-space:nowrap;overflow:hidden}
 .ramsteps .seqfoot{border-bottom:0}
 /* Source and Playback: the source keys and the take line sit in the card's header line, so both fader blocks start on the same line */
 .smp2>.card{grid-template-rows:auto auto}
@@ -244,7 +244,7 @@ img,svg,canvas{-webkit-user-drag:none}
 .lockbudget.full b{animation:blink 1s steps(2) infinite}
 @media (prefers-reduced-motion:reduce){.lockbudget.full b{animation:none}}
 .th.multi{box-shadow:inset 0 0 0 2px var(--led)}
-.railhead .allon{width:auto;padding:0 6px;margin-left:auto;font:600 9px var(--sans);letter-spacing:.08em}
+.railhead .allon{width:auto;padding:0 6px;margin-left:auto;font:600 10px var(--sans);letter-spacing:.08em}
 .railhead .allon:disabled{opacity:.35;cursor:default}
 .railhead .allon:disabled:hover{background:none;color:inherit}
 .lb.ramp i{opacity:.75}
@@ -282,10 +282,10 @@ img,svg,canvas{-webkit-user-drag:none}
 .slotgrid .scell.ph b{text-decoration:underline;text-underline-offset:2px}
 /* the time bar in SONG mode: the rows played up to the one that plays now lit in the LED's red (the playing colour),
    the rest unlit */
-.songmode .durbar .db{background:color-mix(in srgb,var(--ink) 22%,transparent);opacity:1}
+.songmode .durbar .db{background:color-mix(in srgb,var(--lcd) 45%,var(--key));opacity:1}
 .songmode .durbar .db.past,.songmode .durbar .db.now{background:var(--led)}
 .songmode .durbar .db.now{box-shadow:0 0 6px var(--led)}
-.songmode .durbar .db.sel:not(.past):not(.now){background:color-mix(in srgb,var(--ink) 45%,transparent)}
+.songmode .durbar .db.sel:not(.past):not(.now){background:var(--lcd)}
 /* the LCD's pattern slot reads SONG 01 · 017 in SONG mode: one width in both modes (the arrows keep their place,
    unseen), so the LCD and line 2 never move when PLAY switches */
 .lcdpanel .patf #pat{width:6.4ch}
@@ -293,7 +293,7 @@ img,svg,canvas{-webkit-user-drag:none}
 .l2[data-l2="seqmode"] b{display:inline-block;width:4ch;text-align:left}
 /* B-030: TEMPO is the DAW's (the machine follows the host): marked, not editable here */
 .f.hosttempo #bpm{cursor:not-allowed}
-.f.hosttempo small::after{content:"DAW";margin-left:5px;padding:0 3px;border-radius:2px;background:var(--ink);color:var(--lcd);font:8px var(--pix);vertical-align:1px}
+.f.hosttempo small::after{content:"DAW";margin-left:5px;padding:0 3px;border-radius:2px;background:var(--ink);color:var(--lcd);font:10px var(--pix);vertical-align:1px}
 /* I-018: the CPU meter beside the version (skins/shared/deskCpu.js) */
 /* @include shared/deskCpu.css */
 /* @include shared/deskTopFit.css */
@@ -366,7 +366,7 @@ html[data-tt=acc] #seq .st:not(.on),html[data-tt=swg] #seq .st:not(.on),html[dat
 /* A filled 2 px box keeps its thickness when WebKit rounds zoomed borders to device pixels. */
 .lb .base{height:2px;border-top:0!important;background:var(--keytext);opacity:1!important;filter:drop-shadow(0 0 1px rgba(0,0,0,.85))}
 .lane.kitdrag,.lane.kitdrag .lb{cursor:ns-resize!important}
-.lb .vl,.lb .kvl{position:absolute;z-index:4;right:2px;padding:0 3px;border-radius:2px;font:9px/12px var(--pix);pointer-events:none;white-space:nowrap}
+.lb .vl,.lb .kvl{position:absolute;z-index:4;right:2px;padding:0 3px;border-radius:2px;font:10px/12px var(--pix);pointer-events:none;white-space:nowrap}
 .lb .vl{display:none;right:auto;left:50%;transform:translateX(-50%);background:var(--lcd);color:var(--ink)}
 .lb:hover .vl,.lb.vsel .vl{display:block}
 .lb .kvl{background:var(--key);color:var(--keytext);box-shadow:inset 0 0 0 1px var(--keytext)}
@@ -432,7 +432,7 @@ body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.l
 .drivegrid .lsin{box-sizing:border-box;height:20px;font:500 13px var(--mono)}
 .drivegrid .ls.empty{background:transparent;box-shadow:none;border:1px dashed var(--rule);color:var(--print3)}
 .drivegrid .ls.empty .lsh b{font-weight:400}
-.drivemark{font:600 9px var(--sans);font-style:normal;letter-spacing:.12em;opacity:.75}
+.drivemark{font:600 10px var(--sans);font-style:normal;letter-spacing:.12em;opacity:.75}
 .drivelcd{justify-self:center}
 .drivelcd canvas{width:384px}
 .drivepop button:disabled{opacity:.4;cursor:not-allowed}

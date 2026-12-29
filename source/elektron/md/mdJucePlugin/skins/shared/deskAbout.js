@@ -21,7 +21,7 @@ const About = (() => {
 		s.className = "aboutver";
 		s.textContent = label;
 		s.title = "This editor's version";
-		s.style.cssText = "margin-left:.5em;opacity:.55;font-size:.85em;letter-spacing:0;text-transform:none";
+		s.style.cssText = "margin-left:.5em;opacity:.55;font-size:10px;letter-spacing:0;text-transform:none";
 		g.appendChild(s);
 	}
 	if (typeof document !== "undefined") {

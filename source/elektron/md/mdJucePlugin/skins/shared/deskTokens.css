@@ -31,7 +31,7 @@
 .ks{padding:3px 4px;gap:1px}
 .ks .lsh b,.ks .lsn,.ks .lsl{font-size:10px}
 .ks .lsh b{font-weight:500}
-.ks .lsh em{font-size:8px;letter-spacing:.08em}
+.ks .lsh em{font-size:10px;letter-spacing:.08em}
 .ks .lsn{white-space:normal;overflow:hidden;overflow-wrap:anywhere;word-break:break-all;height:22px;line-height:11px}
 .ks .lsl{min-height:10px;line-height:10px}
 .ks .lsin{height:20px;font-size:10px}

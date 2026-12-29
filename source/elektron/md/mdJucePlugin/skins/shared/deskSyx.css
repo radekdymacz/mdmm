@@ -20,7 +20,7 @@
 .syxtabb .t{display:flex;align-items:center;gap:8px;font:600 14px var(--sans);letter-spacing:.14em;text-transform:uppercase}
 .syxct{font:11px/1 var(--pix);letter-spacing:0;background:var(--lcd);color:var(--ink);padding:3px 6px 2px;border-radius:2px}
 .syxpl[hidden]{display:none}
-.syxpl{font:600 9px/1 var(--mono);letter-spacing:0;background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink));padding:3px 4px;border-radius:2px}
+.syxpl{font:600 10px/1 var(--mono);letter-spacing:0;background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink));padding:3px 4px;border-radius:2px}
 .syxtabb .s{max-width:100%;font:500 11px var(--mono);color:var(--print2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .syxtabb .s em,.syxtab.bad .s{font-style:normal;color:var(--rec)}
 /* importing: each kind's own bar under its line; the kind at work blinks its LED */
@@ -62,7 +62,7 @@
 /* the legend and the quick choices under the grid */
 .syxtools{display:flex;align-items:center;justify-content:space-between;gap:6px 18px;flex-wrap:wrap;min-height:26px}
 .syxleg{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;font:500 11px var(--mono);color:var(--print2)}
-.syxleg .lg{display:inline-grid;place-items:center;width:18px;height:14px;margin-left:8px;border-radius:2px;background:var(--key);color:var(--keytext);font:600 9px/1 var(--mono);font-style:normal;position:relative}
+.syxleg .lg{display:inline-grid;place-items:center;width:18px;height:14px;margin-left:8px;border-radius:2px;background:var(--key);color:var(--keytext);font:600 10px/1 var(--mono);font-style:normal;position:relative}
 .syxleg .lg:first-child{margin-left:0}
 .syxleg .lg.over::after{content:"";position:absolute;right:2px;top:2px;width:4px;height:4px;border-radius:50%;background:var(--led)}
 .syxleg .lg.plays{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}

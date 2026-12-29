@@ -55,7 +55,7 @@ const SND_COL = { fx: "var(--e12)", rt: "var(--gnd)", lfo: "var(--teal)" };
 function sgHtml(x, cols, color, tag, note) {
 	const page = SND_TAG[x.g][1];
 	const body = x.body || `<div class="ctl" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${x.knobs.map(n => pc(x.g, n, { color: SND_COL[x.g] || color })).join("")}${clipMarks(x.g, x.knobs, cols)}</div>`;
-	return `<section class="sg" data-sg="${x.key}"><header${x.menu ? ' class="hasmenu"' : ""}><h3>${mutTitle(x)}</h3>${tag ? `<span title="${attr(x.tagTip || "Its knobs are on the Machinedrum's " + page + " page")}">${SND_TAG[x.g][0]}</span>` : ""}${x.menu || ""}</header>${x.plot || (note ? `<p class="sgnote">${note}</p>` : "")}${body}</section>`;
+	return `<section class="sg" data-sg="${x.key}"><header${x.menu ? ' class="hasmenu"' : ""} title="${attr(x.tagTip || "Its knobs are on the Machinedrum's " + page + " page")}"><h3>${mutTitle(x)}</h3>${x.menu || ""}</header>${x.plot || (note ? `<p class="sgnote">${note}</p>` : "")}${body}</section>`;
 }
 /* One row (shared/deskSoundLayout.js soundRow): a group with a screen is a column of its own (a waveform wider),
    the ones without pair up; a lone one says what its knobs do (the machine's about when it has no note) */

@@ -150,7 +150,7 @@ function grp(t, p) { const x = V.tracks[t]; return p in x.syn ? x.syn : p in x.f
 function audible(t) { const any = V.tracks.some(x => x.solo); return any ? V.tracks[t].solo : !V.tracks[t].mute; }
 function clamp(v, a = 0, b = 127) { return Math.max(a, Math.min(b, v)); }
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
-let toastT; function toast(m) { const e = $("#toast"); e.textContent = m; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2800); }
+let toastT; function toast(m) { const e = $("#toast"); e.textContent = m; toastAt(e); e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2800); }
 /* the error line under the header (over the page, never in its flow): 6 s, or until its × is clicked */
 function noChannel(text) {
 	const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);

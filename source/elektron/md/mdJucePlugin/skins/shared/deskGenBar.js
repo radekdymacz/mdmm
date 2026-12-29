@@ -75,9 +75,34 @@ const ROW_ICONS = {
 	transpose: `<path d="M3 5.5h6M3 10.5h6M12.5 2.5v11M10.8 4.2l1.7-1.7 1.7 1.7M10.8 11.8l1.7 1.7 1.7-1.7"/>`,
 	trigset: `<path d="M2 13.5 4.5 3 7 9h4l3 4.5"/>`,
 	midi: `<circle cx="8" cy="8" r="5.5"/>${iconDot(5.2, 8.6)}${iconDot(10.8, 8.6)}${iconDot(8, 5.4)}`,
-	revert: `<path d="M3 8a5 5 0 1 0 1.8-3.8M4.5 1.8v2.7h2.7"/>`
+	revert: `<path d="M3 8a5 5 0 1 0 1.8-3.8M4.5 1.8v2.7h2.7"/>`,
+	undo: `<path d="M5.5 3 2.5 6l3 3M2.5 6H9a4 4 0 0 1 0 8H6"/>`,
+	redo: `<path d="m10.5 3 3 3-3 3M13.5 6H7a4 4 0 0 0 0 8h3"/>`,
+	close: `<path d="m4 4 8 8M12 4l-8 8"/>`,
+	help: `<path d="M5.5 6a2.5 2.5 0 1 1 3.6 2.2C8.3 8.6 8 9 8 10"/>${iconDot(8, 12.7)}`,
+	learn: `<circle cx="7" cy="9" r="4.5"/><path d="M7 9 4.7 6.7M12.5 2v4M10.5 4h4"/>`,
+	control: `<circle cx="4.7" cy="5" r="2.5"/><circle cx="11.3" cy="5" r="2.5"/><path d="M4.7 5V3.2M11.3 5l1.2-1.2M3 10.5V14M8 10.5V14M13 10.5V14"/>`,
+	playfrom: `<path d="M3 2.5v11M6 3.8v8.4L13 8z"/>`,
+	left: `<path d="M13 8H3M6.5 4.5 3 8l3.5 3.5"/>`,
+	right: `<path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5"/>`,
+	up: `<path d="M8 13V3M4.5 6.5 8 3l3.5 3.5"/>`,
+	down: `<path d="M8 3v10M4.5 9.5 8 13l3.5-3.5"/>`,
+	leftright: `<path d="M2 8h12M4.5 5.5 2 8l2.5 2.5M11.5 5.5 14 8l-2.5 2.5"/>`,
+	dup: `<rect x="2.5" y="4" width="5" height="8" rx="1"/><path d="M12 5.5v5M9.5 8h5"/>`,
+	loop: `<path d="M4.5 4.5H11A2.5 2.5 0 0 1 13.5 7M6.5 2.5l-2 2 2 2M11.5 11.5H5A2.5 2.5 0 0 1 2.5 9M9.5 13.5l2-2-2-2"/>`,
+	hold: `<path d="M2.5 11.5h11M2.5 11.5V8a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v3.5M8 1.5V6"/>`,
+	region: `<path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3"/>${iconDot(8, 8)}`,
+	mirror: `<path d="M8 2v12" stroke-dasharray="2 2"/><path d="M5.5 4.5 2 8l3.5 3.5zM10.5 4.5 14 8l-3.5 3.5z"/>`,
+	out: `<path d="M2 8h7.5M6.7 5.2 9.5 8l-2.8 2.8"/><circle cx="12.3" cy="8" r="1.9"/>`,
+	in: `<circle cx="3.7" cy="8" r="1.9"/><path d="M6.5 8H14M11.2 5.2 14 8l-2.8 2.8"/>`,
+	rec: `<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>`
 };
 const rowIcon = name => `<svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true">${ROW_ICONS[name]}</svg>`;
+const attrText = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+/* an action's key: the icon alone; the name (and its key) is the tooltip's first words, the name is what a screen reader says */
+const iconKey = (icon, name, tip, attrs, cls = "") => `<button class="ikey${cls ? " " + cls : ""}" ${attrs} aria-label="${attrText(name)}" title="${attrText(tip ? name + ": " + tip : name)}">${rowIcon(icon)}</button>`;
+/* a page's help: a small ? whose tooltip is the text, in place of a line on the page */
+const helpDot = (text, cls = "") => `<i class="hlp${cls ? " " + cls : ""}" role="note" aria-label="${attrText(text)}" title="${attrText(text)}">?</i>`;
 /* the steps shown: All, and one key for each page the pattern has; [ and ] step through the pages */
 const pageSeg = (n, cur, all, follow) => `<span class="pgwrap"><span class="pagectl pgseg" role="group" aria-label="Steps shown"><button class="akey" id="pgall" aria-pressed="${all}" title="Show all steps">All</button>${Array.from({ length: n }, (_, k) => `<button class="akey pl${!all && k === cur ? " cur" : ""}" data-plp="${k}" aria-pressed="${!all && k === cur}" aria-label="Page ${k + 1}: steps ${k * 16 + 1} to ${k * 16 + 16}" title="Steps ${k * 16 + 1} to ${k * 16 + 16}. Keys [ and ]: the page before, the next page"><i class="led"></i>${k + 1}</button>`).join("")}</span><button class="akey" id="pgfollow" aria-pressed="${follow}" aria-label="Follow" title="Follow: the page follows the play position">${rowIcon("follow")}</button></span>`;
 /* COPY CLR PASTE and their menu: one set of keys, on the LCD's second line; the pages with an action
@@ -112,3 +137,12 @@ function legendFit(box) {
 	const dx = r.left < lo ? lo - r.left : r.right > hi ? hi - r.right : 0; if (dx) p.style.transform = `translateX(${dx}px)`;
 }
 for (const ev of ["mouseover", "focusin"]) document.addEventListener(ev, e => { const b = e.target.closest?.(".steplegend"); if (b) legendFit(b); });
+
+/* Song: a right-click on a row of the arrangement selects it and offers its actions, the same as the keys under Selected
+   row. row: {end: the END row, cmd: a loop, jump or halt row, first, last: no row to move past}; act: the page's songAction */
+function songRowMenu(e, row, title, act) {
+	const it = (id, label, a, on, key) => ({ id, label, key, enabled: on, run: () => act(a) });
+	e.preventDefault();
+	DeskMenu.open([it("rowfrom", "Play from here", "from", !row.end, "Enter"), "-", it("rowdup", "Duplicate", "dup", !row.end && !row.cmd), it("rowloop", "Add loop", "loop", true),
+		it("rowleft", "Move left", "up", !row.end && !row.first), it("rowright", "Move right", "down", !row.end && !row.last), "-", it("rowdel", "Remove", "del", !row.end, "Delete")], e.clientX, e.clientY, { title });
+}

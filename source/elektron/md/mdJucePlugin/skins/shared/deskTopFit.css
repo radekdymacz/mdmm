@@ -39,3 +39,8 @@ header.top.tf3 .row2 .lcdsec{padding:0 3px!important}
 /* tf4: line 2's slots are as wide as their text (the Monomachine gives each a width in characters, for the PAT / SONG switch not to move them) */
 header.top.tf4 .lcdpanel .lcd2 .l2{width:auto!important}
 header.top.tf4 .row2 .lcd2{gap:5px!important}
+header.top.tf4 .setkeys .skey:is(#undo,#redo,#learnkey,#controlkey){width:32px;min-width:0}
+header.top.tf4 .setkeys{gap:3px}
+/* tf5: a page zoomed far out (a window about 860 points wide): SYNC is its lamp only, its word in the tooltip */
+header.top.tf5 .lcdgroup .lcdpanel .syncf{width:auto!important}
+header.top.tf5 .lcdpanel .syncf b{display:none}

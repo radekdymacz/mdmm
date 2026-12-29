@@ -109,7 +109,12 @@ const Shelf = (() => {
 		if (d === 1 && +i % 8 === 7 && kind === "pat") { k = "kit"; to = +i - 7; } else if (d === -1 && +i % 8 === 0 && kind === "kit") { k = "pat"; to = +i + 7; }
 		if (to >= 0 && to < BANK) pads[k][to].b.focus({ preventScroll: true });
 	}
-	function connect(h) { host = h; el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); mark(); }
+	/* Esc closes it from the page too, when nothing else takes the key (a dialog, a menu, a field, a selection) */
+	function pageKey(e) {
+		if (!open || e.key !== "Escape" || e.defaultPrevented || e.target.closest?.("input,textarea,select,[contenteditable]")) return;
+		close(false); e.preventDefault();
+	}
+	function connect(h) { host = h; document.addEventListener("keydown", pageKey); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); mark(); }
 	return { connect, draw, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
 })();
 if (typeof module !== "undefined") module.exports = { Shelf };

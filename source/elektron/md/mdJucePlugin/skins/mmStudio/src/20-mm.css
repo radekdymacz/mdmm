@@ -35,7 +35,7 @@ body{overflow-x:hidden}
 /* the LCD sits in a black bezel, like the hardware */
 .lcdpanel{box-shadow:0 0 0 3px var(--bezel),inset 0 0 0 1px color-mix(in srgb,var(--ink) 14%,transparent)!important}
 canvas.ed,.edblank,#lanescroll,.lcdroll,.slotgrid,.lcdbox{box-shadow:0 0 0 2px var(--bezel)}
-.brand small.mk{font:600 9px var(--sans)!important;letter-spacing:.24em!important;color:var(--print2)!important;margin-top:2px}
+.brand small.mk{font:600 10px var(--sans)!important;letter-spacing:.24em!important;color:var(--print2)!important;margin-top:2px}
 
 /* ===== shared small parts ===== */
 .led.g.on{background:var(--ledg);box-shadow:0 0 6px 1px var(--ledg)}
@@ -66,7 +66,7 @@ canvas.ed,.edblank,#lanescroll,.lcdroll,.slotgrid,.lcdbox{box-shadow:0 0 0 2px v
 .th.trig .n{box-shadow:0 0 0 1px var(--led),0 0 6px 1px var(--led)}
 /* I-031: a track that plays because another track's trig forwards to it (Trig position) */
 .th.trig2 .n{box-shadow:0 0 0 1px var(--fwd),0 0 6px 1px var(--fwd)}
-.sidesw .sosign{font:700 9px/12px var(--mono);letter-spacing:0;padding:0 3px;border-radius:1px;background:var(--cream);color:var(--creamtext)}
+.sidesw .sosign{font:700 10px/12px var(--mono);letter-spacing:0;padding:0 3px;border-radius:1px;background:var(--cream);color:var(--creamtext)}
 .sidesw button[aria-pressed=true] .sosign{background:var(--creamtext);color:var(--cream)}
 .th .nm small{font:500 10px var(--mono);color:var(--print3);margin-left:auto}
 .th.poly-off{opacity:.4}
@@ -77,7 +77,7 @@ canvas.ed,.edblank,#lanescroll,.lcdroll,.slotgrid,.lcdbox{box-shadow:0 0 0 2px v
 .trigsel button[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
 .trigsel button[aria-pressed=true] .led{background:var(--led);box-shadow:0 0 6px 1px var(--led)}
 .pagetabs{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.pagetabs button{height:32px;padding:3px 0 0;display:grid;justify-items:center;gap:3px;font:600 8.5px var(--sans);letter-spacing:.04em;background:var(--key)}
+.pagetabs button{height:32px;padding:3px 0 0;display:grid;justify-items:center;gap:3px;font:600 10px var(--sans);letter-spacing:.04em;background:var(--key)}
 .pagetabs button .led{width:6px;height:6px}
 .pagetabs button[aria-pressed=true] .led{background:var(--led);box-shadow:0 0 5px var(--led)}
 .pagetabs button.has::after{content:"";position:absolute}
@@ -103,7 +103,7 @@ canvas.ed,.edblank,#lanescroll,.lcdroll,.slotgrid,.lcdbox{box-shadow:0 0 0 2px v
 .mst.on.g{--lamp:var(--ledg)}
 .mst.on.y{--lamp:var(--ledy)}
 .mst .nt{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:500 10.5px var(--mono);color:var(--keytext);letter-spacing:0;pointer-events:none;white-space:nowrap}
-.mst .nt em{font-style:normal;color:var(--keydim);font-size:9px}
+.mst .nt em{font-style:normal;color:var(--keydim);font-size:10px}
 .mst.lk::before{content:"";position:absolute;right:4px;top:12px;width:5px;height:5px;background:var(--cream)}
 .mst.sl::after{content:"";position:absolute;left:3px;top:12px;width:9px;height:5px;background:linear-gradient(135deg,transparent 45%,var(--cream) 45% 60%,transparent 60%)}
 .tc.lkpend,.lb.lkpend{outline:2px dashed var(--led);outline-offset:-2px}
@@ -125,7 +125,7 @@ canvas.ed,.edblank,#lanescroll,.lcdroll,.slotgrid,.lcdbox{box-shadow:0 0 0 2px v
 .tlane .tc.ph{box-shadow:inset 0 0 0 2px var(--print)}
 .tlane.amp .tc{--lamp:var(--led)}.tlane.flt .tc{--lamp:var(--ledy)}.tlane.lfo .tc{--lamp:var(--ledg)}.tlane.sld .tc{--lamp:var(--cream)}.tlane.swg .tc{--lamp:var(--keydim)}
 .tlab{font:600 10px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print2);display:flex;justify-content:space-between;align-items:center;padding-right:6px}
-.tlab small{font:9px var(--mono);letter-spacing:0;color:var(--print3)}
+.tlab small{font:10px var(--mono);letter-spacing:0;color:var(--print3)}
 .seqwrap{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
 .seqinfo{display:flex;gap:14px;align-items:center;margin:12px 0 6px;border-top:2px solid var(--print);padding-top:8px;height:34px;white-space:nowrap}
 .seqinfo .legend{margin-left:auto}
@@ -149,7 +149,7 @@ canvas.roll{display:block;width:100%;height:330px;border-radius:4px;background:v
 .arptrack .ac .z{position:absolute;left:0;right:0;top:50%;border-top:1px dashed color-mix(in srgb,var(--ink) 45%,transparent)}
 .arptrack .ac i{position:absolute;left:2px;right:2px;background:var(--ink)}
 .arptrack .ac.mute i{background:transparent;box-shadow:inset 0 0 0 1px var(--ink)}
-.arptrack .ac b{position:absolute;bottom:1px;left:0;right:0;text-align:center;font:8px var(--pix);color:var(--ink);font-weight:400}
+.arptrack .ac b{position:absolute;bottom:1px;left:0;right:0;text-align:center;font:10px var(--pix);color:var(--ink);font-weight:400}
 .arptrack .ac.ph{background:color-mix(in srgb,var(--ink) 22%,transparent)}
 .arplenrow{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px;padding:0 6px}
 .arplenrow button{height:14px;padding:0;background:transparent;box-shadow:none;border-radius:1px;border-top:3px solid var(--rule)}
@@ -236,7 +236,7 @@ svg.route .jack.live{fill:var(--ink)}
 .joy .cross{position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed color-mix(in srgb,var(--ink) 45%,transparent)}
 .joy .cross2{position:absolute;top:50%;left:0;right:0;border-top:1px dashed color-mix(in srgb,var(--ink) 45%,transparent)}
 .joy .knobj{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--lcd),0 0 0 5px var(--ink)}
-.joy small{position:absolute;font:9px var(--pix);color:var(--ink)}
+.joy small{position:absolute;font:10px var(--pix);color:var(--ink)}
 .asgn{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
 .asrow{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 72px;gap:4px;align-items:center}
 .asrow .kselbtn{height:28px}
@@ -287,10 +287,10 @@ body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.l
 .rowst{height:40px;display:grid;align-content:center;gap:3px;padding-left:6px;font:600 10px var(--sans);letter-spacing:.1em;color:var(--print2)}
 .rowst span{display:flex;gap:4px;align-items:center;white-space:nowrap}
 .rowst .led{width:6px;height:6px}
-.tlane .tlab{padding:0 6px 0 0;font-size:9.5px;justify-content:flex-end}	/* the rows' names in the left gutter, by their cells */
-.lbscale{height:150px;display:grid;align-content:space-between;justify-items:end;text-align:right;padding:0 6px 0 0;font:9px var(--pix);color:var(--ink)}
+.tlane .tlab{padding:0 6px 0 0;font-size:10px;justify-content:flex-end}	/* the rows' names in the left gutter, by their cells */
+.lbscale{height:150px;display:grid;align-content:space-between;justify-items:end;text-align:right;padding:0 6px 0 0;font:10px var(--pix);color:var(--ink)}
 .lbscale b{font-weight:400}
-.lbscale span{display:grid;opacity:.75}.lbscale small{font:8px var(--pix)}
+.lbscale span{display:grid;opacity:.75}.lbscale small{font:10px var(--pix)}
 .ws-seq .rail .th,.ws-midi .rail .th{height:32px}
 /* line 2 never widens the LCD (no jump between workspaces) */
 .row2{width:0;min-width:100%;overflow:hidden}
@@ -337,7 +337,7 @@ canvas.roll{width:100%;display:block;border-radius:4px;background:var(--lcd);box
 .dock .lbscale{height:120px}
 .dock #lanescroll{padding:6px 8px!important}
 .dock .arptrack{height:96px}
-.dock .statemach{min-height:0;font-size:9.5px;line-height:1.6}
+.dock .statemach{min-height:0;font-size:10px;line-height:1.6}
 .lanehead{position:sticky;left:0;max-width:100%}
 .lanehead .hint{font-size:12px}
 .sound4 .card header{flex-wrap:nowrap}
@@ -431,7 +431,7 @@ canvas.roll{width:100%;display:block;border-radius:4px;background:var(--lcd);box
 .seqcards .arplenrow button{height:10px}
 .seqcards .kv{gap:6px}
 .seqcards .two label{gap:3px}
-.seqcards .statemach{font-size:9px;line-height:1.5;padding:5px 8px}
+.seqcards .statemach{font-size:10px;line-height:1.5;padding:5px 8px}
 /* ===== Mix: strips on top, graph below ===== */
 .routewrap{gap:10px!important}
 .mixrow{border-bottom:2px solid var(--print);padding-bottom:10px}
@@ -495,17 +495,17 @@ body.engwait #main,body.engwait #rail{pointer-events:none;opacity:.6;transition:
 .libacts .danger:hover:not(:disabled){background:var(--rec);color:#fff}
 .libgrid{display:grid;gap:4px}
 /* Leave room for the full eleven-character name and its unlinked marker, also under WebKit's zoom font floor. */
-.libgrid.kits{font:500 9.5px var(--mono);grid-template-columns:repeat(auto-fit,minmax(calc(12ch + 6px),1fr))}
+.libgrid.kits{font:500 10px var(--mono);grid-template-columns:repeat(auto-fit,minmax(calc(12ch + 6px),1fr))}
 .libgrid.pats{grid-template-columns:30px repeat(16,minmax(0,1fr))}
 .ls{position:relative;display:grid;gap:2px;align-content:center;text-align:left;min-width:0;padding:4px 5px;font-weight:500;letter-spacing:0}
 .ls .lsh{display:flex;justify-content:space-between;align-items:center;gap:3px}
 .ls .lsh b{font:500 11px var(--mono)}
-.ls .lsh em{font:600 8px var(--sans);font-style:normal;letter-spacing:.1em;text-transform:uppercase;display:inline-flex;gap:3px;align-items:center}
+.ls .lsh em{font:600 10px var(--sans);font-style:normal;letter-spacing:.1em;text-transform:uppercase;display:inline-flex;gap:3px;align-items:center}
 .ls .lsh .led{width:5px;height:5px}
 .ls .lsn{font:500 10px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:clip;text-transform:uppercase;height:14px;line-height:14px}
-.ls .lsl{font:9px var(--mono);color:var(--keydim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:11px}
+.ls .lsl{font:10px var(--mono);color:var(--keydim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:11px}
 .ks{height:52px;padding:4px 2px}
-.ks .lsn{font-size:9.5px}
+.ks .lsn{font-size:10px}
 .ps{height:42px;padding:4px 6px;gap:1px}
 .ps b{font:500 13px var(--mono)}
 .ps span{font:10px var(--mono);color:var(--keydim);white-space:nowrap;overflow:hidden}
@@ -664,13 +664,13 @@ svg.route{width:100%;height:auto;aspect-ratio:1200/146;min-height:0}
 /* trim: three small two-line boxes, label over value */
 .strip6 .trim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
 .strip6 .pc.mini{height:32px;padding:2px 6px 4px;display:grid;grid-template-rows:auto auto;align-content:center;justify-content:stretch;gap:1px}
-.strip6 .pc.mini span{font-size:9px;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip6 .pc.mini span{font-size:10px;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .strip6 .pc.mini b{font-size:13px;line-height:1}
 /* PAN: one bar, L to R, with the centre detent */
 .strip6 .pc.pan{height:24px;padding:0 6px;display:flex;justify-content:flex-start;gap:6px;align-items:center;cursor:ew-resize}
 .strip6 .pc.pan span{flex:none;order:0}.strip6 .pc.pan .pt{flex:1 1 auto;order:2}.strip6 .pc.pan b{flex:none;order:3;width:3.4ch}
 .strip6 .pc.pan::after,.strip6 .pc.pan.bip::before{display:none!important}
-.strip6 .pc.pan span{font-size:9px;letter-spacing:.08em}
+.strip6 .pc.pan span{font-size:10px;letter-spacing:.08em}
 .strip6 .pc.pan b{font-size:12px;text-align:right}
 .strip6 .pc.pan .pt{position:relative;height:6px;border-radius:1px;background:color-mix(in srgb,var(--keytext) 16%,transparent)}
 .strip6 .pc.pan .pt::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--keydim)}
@@ -678,12 +678,12 @@ svg.route{width:100%;height:auto;aspect-ratio:1200/146;min-height:0}
 /* LEVEL: the scale, the fader, the readout */
 .strip6 .lvl{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:stretch;min-height:96px;padding:9px 0 7px;border-top:1px solid var(--rule)}
 .strip6 .lvl .scale{position:relative;margin-right:4px}
-.strip6 .lvl .scale i{position:absolute;right:0;transform:translateY(50%);font:500 9px/1 var(--mono);font-style:normal;color:var(--print2);display:flex;align-items:center;gap:3px}
+.strip6 .lvl .scale i{position:absolute;right:0;transform:translateY(50%);font:500 10px/1 var(--mono);font-style:normal;color:var(--print2);display:flex;align-items:center;gap:3px}
 .strip6 .lvl .scale i::after{content:"";width:6px;border-top:1px solid var(--print2)}
 .strip6 .lvl .fader{height:auto!important;min-height:0;width:100%}
 /* the LEVEL value rides beside the fader cap; the column's caption names the fader */
 .strip6 .lvl .fader .lread{position:absolute;left:calc(50% + 22px);bottom:var(--f);transform:translateY(50%);font:13px/1 var(--pix);background:var(--lcd);color:var(--ink);border-radius:2px;padding:2px 4px;min-width:3ch;text-align:right;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 18%,transparent);pointer-events:none}
-.strip6 .lcap{align-self:start;justify-self:start;font:600 9px/1 var(--sans);letter-spacing:.12em;color:var(--print2);margin-top:-3px;cursor:default}
+.strip6 .lcap{align-self:start;justify-self:start;font:600 10px/1 var(--sans);letter-spacing:.12em;color:var(--print2);margin-top:-3px;cursor:default}
 .strip6 .busrow{grid-template-columns:24px minmax(0,1fr);gap:4px}
 .strip6 .busk button,.strip6 .busrow .kselbtn{height:22px}
 .strip6 .mrow{display:grid;grid-template-columns:1fr 1fr;gap:3px}

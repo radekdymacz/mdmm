@@ -2,7 +2,7 @@
   <header class="top">
     <div class="left">
       <div class="brand" aria-label="Monomachine Editor" title="Monomachine Editor"><b>MM</b><small class="ed">Editor</small></div>
-    <div class="wsgroup"><span class="grplabel">Workspace</span>
+    <div class="wsgroup"><span class="grplabel"></span>
     <nav class="tabs" role="tablist" id="tabs">
       <button role="tab" data-ws="seq"><i class="led"></i><span>Pattern</span><small>1</small></button>
       <button role="tab" data-ws="sound"><i class="led"></i><span>Kit</span><small>2</small></button>
@@ -28,13 +28,13 @@
       </div>
     </div>
     <div class="rightgrp">
-    <div class="wsgroup setgroup"><span class="grplabel">Setup</span>
+    <div class="wsgroup setgroup"><span class="grplabel"></span>
      <div class="tabs setkeys">
-      <button class="skey" id="undo" aria-label="Undo" title="Undo (Cmd+Z)"><i class="ico">↶</i><span>Undo</span><small id="undon"></small></button>
-      <button class="skey" id="redo" aria-label="Redo" title="Redo (Shift+Cmd+Z)"><i class="ico">↷</i><span>Redo</span><small id="redon"></small></button>
+      <button class="skey" id="undo" aria-label="Undo" title="Undo (Cmd+Z)"><svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3 2.5 6l3 3M2.5 6H9a4 4 0 0 1 0 8H6"/></svg><small id="undon"></small></button>
+      <button class="skey" id="redo" aria-label="Redo" title="Redo (Shift+Cmd+Z)"><svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true"><path d="m10.5 3 3 3-3 3M13.5 6H7a4 4 0 0 0 0 8h3"/></svg><small id="redon"></small></button>
       <button class="skey" id="globkey" aria-pressed="false" aria-label="Global settings" title="GLOBAL: the machine's MIDI settings (the channels each track listens on, sync in), kept in its active global"><i class="led"></i><span>Global</span></button>
-      <button class="skey" id="learnkey" hidden aria-pressed="false" title="Click a value, then turn a knob on your controller (Esc leaves)"><i class="led"></i><span>Learn</span></button>
-      <button class="skey" id="controlkey" hidden aria-pressed="false" title="The MIDI mapping page: your controller knobs and learned CCs against the tracks (6). Click again to leave"><i class="led"></i><span>Control</span><small>6</small></button>
+      <button class="skey" id="learnkey" hidden aria-pressed="false" aria-label="Learn" title="Learn: click a value, then turn a knob on your controller (Esc leaves)"><i class="led"></i><svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="9" r="4.5"/><path d="M7 9 4.7 6.7M12.5 2v4M10.5 4h4"/></svg></button>
+      <button class="skey" id="controlkey" hidden aria-pressed="false" aria-label="Control" title="Control: the MIDI mapping page: your controller knobs and learned CCs against the tracks (6). Click again to leave"><i class="led"></i><svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.7" cy="5" r="2.5"/><circle cx="11.3" cy="5" r="2.5"/><path d="M4.7 5V3.2M11.3 5l1.2-1.2M3 10.5V14M8 10.5V14M13 10.5V14"/></svg></button>
      </div></div>
     </div>
   </header>

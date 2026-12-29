@@ -1786,11 +1786,11 @@ const MmJourneys = (() => {
 				/* refused while the panel takes an earlier journey's dump (TRACK would be lost): the page stays off POLY and says so; clicked again */
 				for (let i = 0; i < 5 && await until(() => results.some(r => r.op === "poly" && r.ok === false && /busy/.test(r.errors?.[0] || "")), 1500); i++) {
 					c.note = "the plug-in said the panel was busy (SYSEX RECV); clicked again"; results.length = 0; await recvIdle(); if (S().mode === "poly") u.click('[data-pmode="normal"]'); await sleep(300); u.click('[data-pmode="poly"]'); } },
-				screen: () => ok(/^POLY: T3 plays six voices/.test($1(".kbhint")?.textContent || "") && !!$1(astrk(2) + " .x6") && $all('[data-set="astrk"] button.polyoff').length === 5, "hint " + $1(".kbhint")?.textContent),
+				screen: () => ok(/^POLY: T3 plays six voices/.test($1(".kbhint")?.title || "") && !!$1(astrk(2) + " .x6") && $all('[data-set="astrk"] button.polyoff').length === 5, "hint " + $1(".kbhint")?.title),
 				machine: () => ok(machine().poly === true && lastPoly().on === true && lastPoly().t === 2, `poly ${machine().poly}, sent ${JSON.stringify(lastPoly())}`), within: 8000 },
 			{ say: "look at the Perform page in POLY", act: async () => { await sleep(300); Journey.snapshot("mm-perform-poly"); } },
 			{ say: "click track key 5: POLY moves to track 5", act: async u => { await recvIdle(); u.click(astrk(4)); },
-				screen: () => ok(/^POLY: T5 plays six voices/.test($1(".kbhint")?.textContent || "") && !!$1(astrk(4) + " .x6"), "hint " + $1(".kbhint")?.textContent),
+				screen: () => ok(/^POLY: T5 plays six voices/.test($1(".kbhint")?.title || "") && !!$1(astrk(4) + " .x6"), "hint " + $1(".kbhint")?.title),
 				machine: () => ok(machine().poly === true && lastPoly().t === 4, `poly ${machine().poly}, sent ${JSON.stringify(lastPoly())}`), within: 8000 },
 			{ say: "on Pattern the rail marks track 5 ×6 and dims the others", act: u => u.click(tab("seq")),
 				screen: () => ok(!!$1('#rail .th[data-sel="4"] .x6') && $all("#rail .th.poly-off").length === 5, "rail " + $all("#rail .th.poly-off").length + " dimmed") },
@@ -1828,14 +1828,14 @@ const MmJourneys = (() => {
 		steps: [
 			go("perform"),
 			{ say: "with the keys on Auto track, the Multi envelope card names the kit's MULTI TRIG mode and says to choose Multi trig", act: u => { if (!pressed('[data-pmode="normal"]')) u.click('[data-pmode="normal"]'); },
-				screen: () => { const m = S().multi.mode; return ok($1(".menvcard header span")?.textContent === "all tracks · " + MTM_N[m] && (m === 1 || /choose Multi trig/.test($1(".menvsay")?.textContent || "")), "card " + $1(".menvcard header span")?.textContent + " / " + $1(".menvsay")?.textContent); } },
+				screen: () => { const m = S().multi.mode; return ok(($1(".menvcard header span")?.textContent || "").startsWith("all tracks · " + MTM_N[m]) && (m === 1 || /choose Multi trig/.test($1(".menvsay")?.title || "")), "card " + $1(".menvcard header span")?.textContent + " / " + $1(".menvsay")?.title); } },
 			{ say: "click Multi trig, then SPLIT KEY: the card says the envelope has no effect there", act: async (u, c) => { c.m0 = wk()?.multiTrig?.mode; u.click('[data-pmode="multi"]'); await sleep(300); u.click('[data-set="mtmode"] button[data-v="1"]'); },
-				screen: () => ok(/^SPLIT KEY: no effect/.test($1(".menvsay")?.textContent || ""), "hint " + $1(".menvsay")?.textContent), machine: () => ok(wk()?.multiTrig?.mode === 1, "mode " + wk()?.multiTrig?.mode), within: 15000 },
+				screen: () => ok(/^SPLIT KEY: no effect/.test($1(".menvsay")?.title || ""), "hint " + $1(".menvsay")?.title), machine: () => ok(wk()?.multiTrig?.mode === 1, "mode " + wk()?.multiTrig?.mode), within: 15000 },
 			{ say: "click ALL TRK: the card says it shapes MULTI TRIG notes and when it silences every track", act: async u => { u.click('[data-set="mtmode"] button[data-v="0"]'); await sleep(400); Journey.snapshot("mm-perform-menv"); },
-				screen: () => ok(/^ALL TRK: shapes the notes of the MULTI TRIG channel/.test($1(".menvsay")?.textContent || "") && /silent until the next one or STOP/.test($1(".menvsay")?.textContent || ""), "hint " + $1(".menvsay")?.textContent),
+				screen: () => ok(/^ALL TRK: shapes the notes of the MULTI TRIG channel/.test($1(".menvsay")?.title || "") && /silent until the next one or STOP/.test($1(".menvsay")?.title || ""), "hint " + $1(".menvsay")?.title),
 				machine: () => ok(wk()?.multiTrig?.mode === 0, "mode " + wk()?.multiTrig?.mode), within: 15000 },
 			{ say: "click SEQ START: the card says it shapes the pattern a MULTI TRIG note starts", act: u => u.click('[data-set="mtmode"] button[data-v="2"]'),
-				screen: () => ok(/^SEQ START: shapes the pattern a MULTI TRIG note starts/.test($1(".menvsay")?.textContent || ""), "hint " + $1(".menvsay")?.textContent), machine: () => ok(wk()?.multiTrig?.mode === 2, "mode " + wk()?.multiTrig?.mode), within: 15000 },
+				screen: () => ok(/^SEQ START: shapes the pattern a MULTI TRIG note starts/.test($1(".menvsay")?.title || ""), "hint " + $1(".menvsay")?.title), machine: () => ok(wk()?.multiTrig?.mode === 2, "mode " + wk()?.multiTrig?.mode), within: 15000 },
 			{ say: "click the first mode back, then Auto track", act: async (u, c) => { if (c.m0 != null) u.click(`[data-set="mtmode"] button[data-v="${c.m0}"]`); await sleep(300); u.click('[data-pmode="normal"]'); },
 				machine: c => ok(c.m0 == null || wk()?.multiTrig?.mode === c.m0, "mode " + wk()?.multiTrig?.mode), within: 15000 }
 		],
@@ -1956,7 +1956,10 @@ const MmJourneys = (() => {
 			{ say: "add a row (Arrange, pad A01)", act: async (u, c) => { u.click('[data-set="songpick"] button[data-v="song"]'); await sleep(200); c.r0 = JSON.stringify(songDoc()?.rows); c.n0 = songDoc()?.rows.length; u.click('[data-addpat="0"]'); await until(() => songDoc()?.rows.length === c.n0 + 1, 15000); c.i = S().songSel; }, machine: c => ok(songDoc()?.rows.length === c.n0 + 1, "rows " + songDoc()?.rows.length), within: 15000 },
 			{ say: "click Repeat +", act: (u, c) => { c.rep = songDoc().rows[c.i].repeats; u.click('[data-step="rep"][data-d="1"]'); }, machine: c => ok(songDoc().rows[c.i].repeats === c.rep + 1, "repeats " + songDoc().rows[c.i].repeats), within: 15000 },
 			{ say: "click More and mute track 1 for the row", act: async u => { if (!$1('[data-rowmute="0"]')) u.click("[data-rowmore]"); await sleep(250); u.click('[data-rowmute="0"]'); }, machine: c => ok((songDoc().rows[c.i].mutes & 1) === 1, "mutes " + songDoc().rows[c.i].mutes), within: 15000 },
-			{ say: "click Add loop: a loop row after it", act: u => u.click('[data-rowact="loop"]'), machine: c => ok(songDoc().rows[c.i + 1]?.kind === "loop", "row " + JSON.stringify(songDoc().rows[c.i + 1]?.kind)), within: 15000 }
+			{ say: "click Add loop: a loop row after it", act: u => u.click('[data-rowact="loop"]'), machine: c => ok(songDoc().rows[c.i + 1]?.kind === "loop", "row " + JSON.stringify(songDoc().rows[c.i + 1]?.kind)), within: 15000 },
+			{ say: "right-click the loop row: the row's own menu, not the editor's, the row selected", act: async (u, c) => { u.rightClick(`#tl .scell[data-row="${c.i + 1}"]`); await until(() => !!$1('#deskmenu [data-mid="rowdel"]'), 2000); },
+				screen: c => ok(!!$1('#deskmenu:not([hidden]) [data-mid="rowdel"]') && !$1('#deskmenu [data-mid="zoom"]') && $1('#deskmenu [data-mid="rowdup"]')?.disabled, "menu " + $1("#deskmenu")?.textContent) },
+			{ say: "Remove in it takes the loop row out", act: u => u.click('#deskmenu [data-mid="rowdel"]'), machine: c => ok(songDoc().rows[c.i + 1]?.kind !== "loop" && songDoc().rows.length === c.n0 + 1, "rows " + songDoc().rows.length), screen: () => ok($1("#deskmenu").hidden, "menu still open"), within: 15000 }
 		],
 		async tidy(u, c) { if (S().songMore && $1("[data-rowmore]")) u.click("[data-rowmore]"); if (c.r0) await undoUntil(u, () => JSON.stringify(songDoc()?.rows) === c.r0, 8); await back(u, c); }
 	};
@@ -3369,7 +3372,7 @@ const MmJourneys = (() => {
 	const BUS_BIT = { AB: 1, CD: 2, EF: 4 }, IN_NAMES = ["NEIBOR", "INP A", "INP B", "INP AB", "BUS AB", "BUS CD", "BUS EF"];
 	/* the SysEx 0x5C the core sent for a routing edit: F0 00 20 3C 03 00 5C track outputs input F7 (a synth machine takes no input: 0) */
 	const route5c = n0 => wireLog.filter(w => w.seq > n0 && w.kind === "sysex" && w.b[6] === 0x5c).map(w => ({ t: w.b[7], out: w.b[8], inp: w.b[9] }));
-	const flowOf = b => $all(".flowl span").map(e => e.textContent.trim()).find(x => x.startsWith(b + ":")) || "";
+	const flowOf = b => $all("svg.route [data-flow] title").map(e => e.textContent.trim()).find(x => x.startsWith(b + ":")) || "";
 	const lcdRoute = () => $1('#lcd2 [data-l2="route"] b')?.textContent;
 	const setMachineOf = async (u, t, m) => { u.click(tab("sound")); await sleep(200); u.click(rail(t)); await sleep(200); u.click("#machbtn"); await until(() => !$1("#machpop").hidden, 1500); u.click(`#machpop .mf[data-fam="${famKey(m)}"]`); await sleep(50); u.click(`#machpop .mk[data-mach="${m}"]`); await until(() => wk().tracks[t].machineName === m, 4000); await sleep(300); u.click(tab("mix")); await sleep(300); };
 	const mixBuses = {
@@ -3790,7 +3793,7 @@ const MmJourneys = (() => {
 		steps: [
 			go("perform"),
 			{ say: "Multi trig: ALL TRK, SPLIT KEY, SEQ START, SEQ TRNSP in order, each the kit's mode; ALL TRK says every track keeps its own arpeggiator", act: async (u, c) => { c.bad = []; c.n0 = histN(); u.click('[data-pmode="multi"]'); await sleep(400); const names = $all('[data-set="mtmode"] button').map(b => b.textContent); if (names.join(" ") !== "ALL TRK SPLIT KEY SEQ START SEQ TRNSP") c.bad.push("keys " + names);
-					for (let i = 0; i < 4; i++) { u.click(`[data-set="mtmode"] button[data-v="${i}"]`); if (!await until(() => wk().multiTrig.mode === i, 4000)) c.bad.push("mode " + i); if (i === 0) c.arp = $1(".kbhint")?.textContent || ""; } },
+					for (let i = 0; i < 4; i++) { u.click(`[data-set="mtmode"] button[data-v="${i}"]`); if (!await until(() => wk().multiTrig.mode === i, 4000)) c.bad.push("mode " + i); if (i === 0) c.arp = $1(".kbhint")?.title || ""; } },
 				screen: c => ok(!c.bad.length && /each keeps its own arpeggiator/.test(c.arp), c.bad.join(" | ") + " " + c.arp), within: 1000 },
 			{ say: "SPLIT KEY: Upper from + moves the first upper track on, the split marker dragged to another key moves the split key; the hint names both zones", act: async (u, c) => { c.bad = [];
 					/* the marker and the Upper from stepper are drawn from the page's mode, which follows the kit later on the firmware
@@ -3804,7 +3807,7 @@ const MmJourneys = (() => {
 					for (let t = 0; t < 4 && !settled; t++) { u.click('[data-set="mtmode"] button[data-v="1"]'); if (await until(split, 8000)) { await sleep(300); settled = split(); } }
 					if (!settled) { c.bad.push(`SPLIT KEY not taken: kit ${wk().multiTrig.mode}, page ${S().multi.mode}, marker ${!!$1("#splitm")}, stepper ${!!$1('[data-strk="1"]')}`); return; } c.st0 = wk().multiTrig.splitTrack; const wantTrack = c.st0 < 5 ? c.st0 + 1 : 4; u.click(c.st0 < 5 ? '[data-strk="1"]' : '[data-strk="-1"]'); if (!await until(() => wk().multiTrig.splitTrack === wantTrack, 4000)) c.bad.push(`upper from ${wk().multiTrig.splitTrack} for ${wantTrack}`);
 					if (!await until(split, 8000)) { c.bad.push(`the marker went after Upper from: kit ${wk().multiTrig.mode}, page ${S().multi.mode}, marker ${!!$1("#splitm")}`); return; }
-					c.k0 = wk().multiTrig.splitKey; await u.drag("#splitm", [[-60, 0], [-120, 0]]); await sleep(500); c.k1 = wk().multiTrig.splitKey; if (c.k1 >= c.k0) c.bad.push(`split key ${c.k0} -> ${c.k1}`); c.hint = $1(".kbhint")?.textContent || ""; },
+					c.k0 = wk().multiTrig.splitKey; await u.drag("#splitm", [[-60, 0], [-120, 0]]); await sleep(500); c.k1 = wk().multiTrig.splitKey; if (c.k1 >= c.k0) c.bad.push(`split key ${c.k0} -> ${c.k1}`); c.hint = $1(".kbhint")?.title || ""; },
 				screen: c => ok(!c.bad.length && /^.*Keys from .* play T\d-T6, keys below play T1-T\d/.test(c.hint), c.bad.join(" | ") + " hint " + c.hint), within: 1000 },
 			{ say: "SEQ START and SEQ TRNSP have a Timing stepper: from DIRECT through 1/16, 2/16, 4/16, 8/16, 16/16 to 32/16, the kit's timing", act: async (u, c) => { c.bad = []; u.click('[data-set="mtmode"] button[data-v="2"]'); if (!await until(() => wk().multiTrig.mode === 2 && S().multi.mode === 2, 15000)) { c.bad.push(`SEQ START not taken: kit ${wk().multiTrig.mode}, page ${S().multi.mode}`); return; } await sleep(300); const names = ["DIRECT", "1/16", "2/16", "4/16", "8/16", "16/16", "32/16"];
 					/* B-107 (the 0.6 e2e run, "timing 0: 1"): the kit may hold another timing than DIRECT (a kit's own, or one a journey
