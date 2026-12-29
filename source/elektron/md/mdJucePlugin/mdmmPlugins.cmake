@@ -829,6 +829,22 @@ function(mdmm_plugin_targets)
 	add_test(NAME mdSessionFirmwareTest COMMAND mdSessionFirmwareTest)
 	set_tests_properties(mdSessionFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 300)
 
+	# A kit nobody edited is never called edited and a pattern pick asks nothing about it, per machine. In ctest on factory
+	# memory (it skips, 77, without the ROM); by hand on a saved state: mdKitCleanFirmwareTest mm <file>.
+	add_executable(mdKitCleanFirmwareTest mdKitCleanFirmwareTest.cpp)
+	target_link_libraries(mdKitCleanFirmwareTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdKitCleanFirmwareTest PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdKitCleanFirmwareTest PRIVATE
+		JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	set_property(TARGET mdKitCleanFirmwareTest PROPERTY FOLDER "Elektron/test")
+	foreach(m md mm)
+		add_test(NAME mdKitCleanFirmwareTest_${m} COMMAND mdKitCleanFirmwareTest ${m})
+		set_tests_properties(mdKitCleanFirmwareTest_${m} PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 600)
+	endforeach()
+
 	# B-003: the first start without the UW factory cache shows one start-up, not two, and keeps the cache.
 	# In ctest; it skips (77) without GEARMULATOR_MD_FIRMWARE_BIN in the environment.
 	add_executable(mdFirstStartFirmwareTest mdFirstStartFirmwareTest.cpp)

@@ -221,6 +221,8 @@ namespace mmDesk
 	// firmware's unused mark) and no row but END. A song's name as text.
 	elektronData::MmSong emptySong(const elektronData::MmSong& _like, uint8_t _slot);
 	bool songIsEmpty(const elektronData::MmSong& _song);
+	// A kit's name as text: up to its NUL. A stored name keeps other bytes behind it (B-190), which are no text.
+	std::string kitNameText(const elektronData::MmKit& _kit);
 	std::string songNameText(const elektronData::MmSong& _song);
 	// A slot the library shows as empty: a kit without a name (or the firmware's unused mark), a pattern without a trig.
 	bool kitIsEmpty(const elektronData::MmKit& _kit);

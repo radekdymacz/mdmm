@@ -2833,6 +2833,12 @@ void unreadSlotsAsk()
 	d.onDeviceSysex(ed::encodeMmPattern(links));
 	send(R"({"op":"select","p":5,"id":5})");
 	check(asked("discardKit") && !sent(ed::mmLoadPattern(5)), "read, it links another kit: the question about the edits");
+	// a stored name keeps bytes behind its NUL: they are no part of what the question calls the kit
+	other.name = {'A', 'E', '-', 'T', 'Q', '!', 0, 0, 0, 0, 1};
+	d.onDeviceSysex(ed::encodeMmKit(other));
+	send(R"({"op":"select","p":5,"id":51})");
+	check(asked("discardKit") && last("ask")->find("message")->asString().find("<b>K010 AE-TQ!</b>") != std::string::npos,
+		"the question names the kit up to its NUL");
 	send(R"({"op":"select","p":70,"id":6})");
 	check(last("result")->find("ok")->asBool() && sent(ed::mmLoadPattern(70)), "banks E-H load no kit: a pattern not read yet is picked at once");
 }

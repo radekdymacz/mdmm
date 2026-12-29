@@ -83,11 +83,7 @@ namespace mmDesk::parts
 		const auto* w = _view.workingKitOf(_slot);
 		const auto it = _view.kits.find(static_cast<uint8_t>(_slot));
 		const auto* kit = w ? w : it != _view.kits.end() ? &it->second : nullptr;
-		std::string name;
-		if(kit)
-			for(const auto c : kit->name)
-				if(c)
-					name += static_cast<char>(c);
+		const auto name = kit ? kitNameText(*kit) : std::string();
 		return std::string(k) + (name.empty() ? std::string() : " " + name);
 	}
 

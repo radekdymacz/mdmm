@@ -1987,17 +1987,7 @@ namespace mmDesk
 		// ---- the library: the kit and pattern slots (deskCore::library's actions over these two shelves) ----
 		std::string kitLabel(const int _k) { return "K" + std::string(_k < 9 ? "0" : "") + std::to_string(_k + 1); }
 		std::string patternLabel(const int _p) { return ed::mmPatternName(static_cast<unsigned>(_p)); }
-		std::string kitText(const MmKit& _k)
-		{
-			std::string n;
-			for(const auto c : _k.name)
-			{
-				if(!c)
-					break;
-				n += (c >= 0x20 && c < 0x7f) ? static_cast<char>(c) : '?';
-			}
-			return n;
-		}
+		std::string kitText(const MmKit& _k) { return kitNameText(_k); }
 		std::optional<Document> stored(const Documents& _docs, const Kind _kind, const int _slot)
 		{
 			return _docs.get({_kind, static_cast<uint8_t>(_slot)});
@@ -2072,6 +2062,18 @@ namespace mmDesk
 		s.rows[0].bytes[ed::mmSongRow::g_pattern] = MmSong::g_end;
 		s.rows[0].bytes[ed::mmSongRow::g_tempo] = s.rows[0].bytes[ed::mmSongRow::g_tempo + 1] = 0xff;	// keep the tempo
 		return s;
+	}
+
+	std::string kitNameText(const ed::MmKit& _kit)
+	{
+		std::string n;
+		for(const auto c : _kit.name)
+		{
+			if(!c || c == 0xff)
+				break;
+			n += (c >= 0x20 && c < 0x7f) ? static_cast<char>(c) : '?';
+		}
+		return n;
 	}
 
 	std::string songNameText(const ed::MmSong& _song)
