@@ -1264,6 +1264,9 @@ table.mmap tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--led)}
 /* ===== song (MM): per-row transpose ===== */
 .ttr{display:grid;grid-template-columns:34px repeat(6,minmax(0,1fr));gap:3px;align-items:center;flex:1}
 .ttr .ilab{min-width:0}
+/* the twelve steppers beside their name; in a narrower window under it, or their + keys were cut */
+.ttrs{display:grid;gap:3px;flex:1}
+@media (max-width:1400px){.ttrs{flex:1 1 100%}}
 .ttr .tt{display:grid;grid-template-columns:18px 1fr 18px;align-items:center;height:26px;background:var(--key);border-radius:3px;color:var(--keytext)}
 /* B-106: in a narrow inspector a cell is narrower than − T3 + (43 px in the plug-in at 1440 x 923): the + went over the next
    cell's −. The name takes what it needs, the two keys share the rest: each cell keeps its own keys */
