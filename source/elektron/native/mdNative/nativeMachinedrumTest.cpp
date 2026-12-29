@@ -150,6 +150,16 @@ namespace
 
 	void trigs()
 	{
+		// the first hit of a new machine has the attack of a later one
+		{
+			Rig fresh, later;
+			later.run(44100);
+			fresh.md.trig(0);
+			later.md.trig(0);
+			const auto a = db(fresh.run(1024)), b = db(later.run(1024));
+			check(std::abs(a - b) < 1, "a new machine's first hit: " + std::to_string(a) + ", a later one: " + std::to_string(b));
+		}
+
 		// every trig sounds, from a pad, a note and a second one a while later; a softer one is softer
 		Rig rig;
 		double first = 0;

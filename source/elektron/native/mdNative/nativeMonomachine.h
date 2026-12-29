@@ -239,6 +239,7 @@ namespace mdNative
 		void resume();
 		void clockTick();
 		void setTempo(uint16_t _tempo);
+		void settle();
 		void renderBlock(const float* const* _in, float* const* _out, size_t _frames);
 		size_t playingStep() const;
 

@@ -198,6 +198,7 @@ namespace mdNative
 		void songPosition(uint16_t _sixteenths);
 		void clockTick();
 		void setTempo(uint16_t _tempo);
+		void settle();
 		void renderBlock(const float* const* _in, float* const* _out, size_t _frames);
 
 		std::unique_ptr<fna::Session> m_session;

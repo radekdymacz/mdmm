@@ -172,6 +172,18 @@ namespace mdNative
 		loadKit(m_patterns[0].kit);
 		writePattern(m_patterns[0], {}, false);
 		m_session->setTransport(false, bpm());
+		settle();
+	}
+
+	// The output as it is once the machine has run a while: the engine starts with another master chain and fades to ours.
+	void Monomachine::settle()
+	{
+		if(m_playing)
+			return;
+		const std::array<const float*, 2> in{};
+		const std::array<float*, g_outputs> out{};
+		for(size_t frames = 0; frames < static_cast<size_t>(g_sampleRate * 0.4); frames += g_block)
+			renderBlock(in.data(), out.data(), g_block);
 	}
 
 	// The original's kits, patterns and songs over the starter's, when this build has them
@@ -1884,6 +1896,7 @@ namespace mdNative
 		applyTune();
 		writePattern(m_patterns[m_pattern], {}, false);
 		setTempo(m_tempo);
+		settle();
 		return true;
 	}
 }

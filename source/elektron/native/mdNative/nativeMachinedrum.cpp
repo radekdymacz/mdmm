@@ -124,6 +124,19 @@ namespace mdNative
 		applyRouting();
 		applyMutes();
 		applySamples();
+		settle();
+	}
+
+	// The kit's effects as they are once the machine has run a while. The panel's smoothing and the Dynamix take some 100 ms to
+	// get there, and a pattern may start with the first block.
+	void Machinedrum::settle()
+	{
+		if(m_playing)
+			return;
+		const std::array<const float*, 2> in{};
+		const std::array<float*, g_outputs> out{};
+		for(size_t frames = 0; frames < static_cast<size_t>(g_sampleRate * 0.4); frames += g_block)
+			renderBlock(in.data(), out.data(), g_block);
 	}
 
 	// The original's kits, patterns and songs over the starter's, when this build has them
@@ -1592,6 +1605,7 @@ namespace mdNative
 		applyRouting();
 		applyMutes();
 		applySamples();
+		settle();
 		return true;
 	}
 }

@@ -170,8 +170,8 @@ namespace
 		return all;
 	}
 
-	// From the first sample within 40 dB of the peak: the machines answer a note some ms apart
-	Audio fromOnset(const Audio& _a, const double _seconds)
+	// The first sample within 40 dB of the peak
+	size_t onset(const Audio& _a)
 	{
 		const auto n = _a.size() / 2;
 		float peak = 0;
@@ -180,14 +180,62 @@ namespace
 		size_t at = 0;
 		while(at < n && std::max(std::abs(_a[at]), std::abs(_a[n + at])) < peak * 0.01f)
 			++at;
+		return at;
+	}
+
+	Audio from(const Audio& _a, const size_t _at, const double _seconds)
+	{
+		const auto n = _a.size() / 2;
 		const auto length = static_cast<size_t>(_seconds * g_rate);
 		Audio out(length * 2);
-		for(size_t i = 0; i < length && at + i < n; ++i)
+		for(size_t i = 0; i < length && _at + i < n; ++i)
 		{
-			out[i] = _a[at + i];
-			out[length + i] = _a[n + at + i];
+			out[i] = _a[_at + i];
+			out[length + i] = _a[n + _at + i];
 		}
 		return out;
+	}
+	Audio fromOnset(const Audio& _a, const double _seconds) { return from(_a, onset(_a), _seconds); }
+
+	// Where ours is what the ROM plays at _at: the machines answer some ms apart, and a tail or a soft step may be the first
+	// thing heard on one of them. The envelopes, 1 ms each, fit best there.
+	size_t aligned(const Audio& _rom, const Audio& _own, const size_t _at)
+	{
+		constexpr size_t hop = 44;
+		constexpr int reach = 300;
+		const auto envelope = [](const Audio& _a)
+		{
+			const auto n = _a.size() / 2;
+			std::vector<double> e(n / hop);
+			for(size_t i = 0; i < e.size(); ++i)
+			{
+				for(size_t k = i * hop; k < (i + 1) * hop; ++k)
+					e[i] += double{_a[k]} * _a[k] + double{_a[n + k]} * _a[n + k];
+				e[i] = std::sqrt(e[i]);
+			}
+			return e;
+		};
+		const auto a = envelope(_rom), b = envelope(_own);
+		double best = -1;
+		int lag = 0;
+		for(int l = -reach; l <= reach; ++l)
+		{
+			double ab = 0, bb = 0;
+			for(size_t i = _at / hop; i < a.size(); ++i)
+			{
+				const auto j = static_cast<ptrdiff_t>(i) + l;
+				if(j < 0 || j >= static_cast<ptrdiff_t>(b.size()))
+					continue;
+				ab += a[i] * b[static_cast<size_t>(j)];
+				bb += b[static_cast<size_t>(j)] * b[static_cast<size_t>(j)];
+			}
+			if(const auto fit = bb > 0 ? ab / std::sqrt(bb) : 0; fit > best)
+			{
+				best = fit;
+				lag = l;
+			}
+		}
+		return static_cast<size_t>(std::max<ptrdiff_t>(static_cast<ptrdiff_t>(_at) + static_cast<ptrdiff_t>(lag) * static_cast<ptrdiff_t>(hop), 0));
 	}
 
 	double distance(const Audio& _rom, const Audio& _own)
@@ -218,7 +266,8 @@ namespace
 	};
 	Difference compare(const Audio& _rom, const Audio& _own, const double _seconds)
 	{
-		const auto a = fromOnset(_rom, _seconds), b = fromOnset(_own, _seconds);
+		const auto at = onset(_rom);
+		const auto a = from(_rom, at, _seconds), b = from(_own, aligned(_rom, _own, at), _seconds);
 		Difference d;
 		d.rom = level(a);
 		d.own = level(b);
@@ -315,6 +364,7 @@ namespace
 			for(auto* p : players)
 			{
 				p->send(_m.loadKit(kit));
+				p->send(_m.tempo());
 				p->run(0.4);
 			}
 			for(uint8_t t = 0; t < _m.tracks; ++t)
@@ -375,6 +425,7 @@ namespace
 		for(auto* p : {&_rom, _m.own.get()})
 		{
 			p->send(_m.loadKit(_kit));
+			p->send(_m.tempo());
 			p->run(0.4);
 			if(_before >= 0)
 			{
@@ -433,7 +484,7 @@ namespace
 				p.play();
 				sound[i] = p.run(solo < 0 ? 9 : 5);
 				p.stop();
-				p.run(1);
+				p.run(3);	// an echo's tail
 			}
 			const auto d = compare(sound[0], sound[1], solo < 0 ? 8 : 4);
 			const auto name = solo < 0 ? std::string("all") : "T" + std::to_string(solo + 1) + " " + _m.machine(kit, static_cast<size_t>(solo));
