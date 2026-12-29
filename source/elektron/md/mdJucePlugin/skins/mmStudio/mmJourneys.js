@@ -3642,7 +3642,7 @@ const MmJourneys = (() => {
 		name: "mm-seq-record-locks", proves: ["MM-082", "MM-207"],
 		steps: [
 			go("sound"), sel(0),
-			{ say: "press Alt+Space: live recording, playing", act: (u, c) => { c.p0 = pat0(); c.l0 = lockList().length; recTrace(c); blur(); results.length = 0; u.key(" ", { alt: true }, "Space"); },
+			{ say: "press Alt+Space: live recording, playing", act: async (u, c) => { await keep(c, "pattern", cur()); recTrace(c); blur(); results.length = 0; u.key(" ", { alt: true }, "Space"); },
 				machine: () => ok(tele.last?.record === "live" && tele.last?.playing, `record ${tele.last?.record}, playing ${tele.last?.playing}`), within: 8000 },
 			{ say: "turn AMP's DEC on Kit: the CC goes to the machine on track 1's channel, the page says which step it locks", act: async (u, c) => { /* B-196: as a person turns it, once the pattern plays on: a value in the first step after RECORD + PLAY is not locked on the firmware (run 41192356519: sent on step 0, 176 ms after the start, no lock) */ await until(() => tele.last?.playing && tele.last.step >= 1, 4000); c.recv4 = I().machine?.recv?.state; c.f0 = recFacts(); c.d0 = decs(); c.r = await nudgeBox(u, 0, "AMP", 2); await sleep(300); c.toast = $1("#toast")?.textContent || ""; c.cell = c.r.v1; c.f1 = ctlSay(); },
 				machine: c => ok(!checkBox(c.r, 0, "AMP", 2) && /Locks T1 AMP DEC on step \d+/.test(c.toast), `${checkBox(c.r, 0, "AMP", 2) || ""} toast "${c.toast}"`), within: 6000 },
@@ -3652,7 +3652,7 @@ const MmJourneys = (() => {
 			{ say: "on Pattern the lane picker counts the lock the recording made on AMP DEC; the lane's clear key takes it away", act: async (u, c) => { if ($1('[data-dock="locks"]')) u.click('[data-dock="locks"]'); await sleep(200); u.click('[data-lpage="AMP"]'); await sleep(60); u.click('.pk[data-lane="AMP.2"]'); await sleep(300); c.has = $1('.pk[data-lane="AMP.2"]')?.classList.contains("has") && +$1('.pk[data-lane="AMP.2"] i')?.textContent >= 1; u.click("#clearLane"); await sleep(600); },
 				screen: c => ok(c.has, "AMP DEC in the picker has no locked step"), machine: () => ok(lockVals(0, 1, 2).length === 0, "locks " + JSON.stringify(lockVals(0, 1, 2))), within: 8000 }
 		],
-		async tidy(u, c) { if (c.sampler) { clearInterval(c.sampler); Bridge.log("mm-seq-record-locks trace: " + c.trace.join(" | ")); } if (tele.last?.record && tele.last.record !== "off") u.click("#rec"); await sleep(400); if (S().playing) u.click("#play"); await sleep(800); await back(u, c); if (c.p0) await undoUntil(u, () => pat0() === c.p0, 4); const n0 = c.l0; if (n0 != null && lockList().length !== n0) { for (const l of lockList().slice()) if (l.track === 0 && l.page === 1 && l.param === 2) Bridge.send({ op: "clearLane", p: cur(), t: 0, page: 1, i: 2 }); await sleep(800); } }
+		async tidy(u, c) { if (c.sampler) { clearInterval(c.sampler); Bridge.log("mm-seq-record-locks trace: " + c.trace.join(" | ")); } if (tele.last?.record && tele.last.record !== "off") u.click("#rec"); await sleep(400); if (S().playing) u.click("#play"); await sleep(800); /* a recording is no undo step: more Cmd+Z took back the run's own reset of the GLOBAL. The kept pattern goes back instead */ await back(u, c); }
 	};
 	/* ---- Sequence docks and the LCD: the arpeggiators, the scale setup, transpose, trig setup (Additional sequencer features) ---- */
 	const trackDoc = t => t < 6 ? patDoc().tracks[t] : patDoc().midiTracks[t - 6];
@@ -4888,9 +4888,36 @@ const MmJourneys = (() => {
 			if (c.tr0 != null && c.tr0 !== 1 && tIn() !== c.tr0) { Bridge.send({ op: "globalMidi", transportIn: !!c.tr0, force: true }); await sleep(2500); }
 		}
 	};
+	/* A machine that follows the DAW (CLOCK IN, TRANSPORT IN) while the DAW stands: in SONG mode, after ▶ or ▶ From here, it
+	   waits for the DAW's clock (5 to 10 s, then it plays on its own). The page shows it stopped, but the firmware kept its
+	   song: Load was refused with "press STOP" and the ▶ key showed no STOP. The desk presses STOP before that LOAD SONG. */
+	const armedLoad = (say, start, slot) => ({ say: `${say}: nothing plays, the machine waits for the DAW; then select another song slot and click Load: the machine's song is it, and the toast says so`,
+		act: async (u, c) => { c.to = slot(c); await start(u, c); c.played = playing(); u.click(ssEl(c.to)); await sleep(300); u.click('[data-sa="load"]'); },
+		machine: c => ok(!c.played && machine().song?.current === c.to, `machine song ${machine().song?.current}, want ${c.to}, playing before the click ${c.played}, now ${playing()}, song mode ${machine().song?.songMode}, answers ${results.slice(-4).map(r => r.op + (r.ok === false ? "!" : "")).join(" ")}`),
+		screen: () => ok(/is the machine's song now/.test($1("#toast")?.textContent || ""), "toast " + ($1("#toast")?.textContent || "")), within: 5000 });
+	const armedLoadJ = {
+		name: "mm-song-load-armed", tier: "machine", proves: ["MM-253"],
+		steps: [
+			go("song"),
+			{ say: "stop; the machine follows the DAW, which stands: CLOCK IN and TRANSPORT IN on in the active global",
+				act: async (u, c) => { await stopAll(u); await until(() => I().slots("song").length >= 24, 20000);
+					c.cur = machine().song?.current ?? 0; c.in0 = { ...gDoc()?.controlIn };
+					Bridge.send({ op: "globalMidi", clockIn: true, transportIn: true, force: true });
+					/* applied once the panel is back from SYSEX RECV */ await sleep(1000); await until(() => I().machine?.recv?.state === "idle", 15000); await sleep(1000); },
+				machine: () => ok(gDoc()?.controlIn?.tempoSync === 1 && tIn() === 1, "CONTROL IN " + JSON.stringify(gDoc()?.controlIn)), within: 10000 },
+			armedLoad("SONG mode, press PLAY", async u => { u.click('[data-set="songpick"] button[data-v="song"]'); await until(() => machine().song?.songMode === true, 4000); u.click("#play"); await sleep(2000); }, c => (c.cur + 1) % 24),
+			armedLoad("load the first song back, ▶ From here on row 1", async (u, c) => { Bridge.send({ op: "stop" }); await sleep(1500); await loadSlot(u, c.cur); await sleep(500); u.click(ssEl(c.cur)); await sleep(300);
+				u.click('.scell[data-i="0"]'); await sleep(150); u.click('[data-rowact="from"]'); await sleep(2000); }, c => (c.cur + 2) % 24)
+		],
+		async tidy(u, c) {
+			Bridge.send({ op: "stop" }); await sleep(1500); await stopAll(u);
+			if (c.cur != null && machine().song?.current !== c.cur) await loadSlot(u, c.cur);
+			if (c.in0) { Bridge.send({ op: "globalMidi", clockIn: !!c.in0.tempoSync, transportIn: !!c.in0.transport, force: true }); await sleep(2500); }
+		}
+	};
 	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
-		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, shelfAsk, shelfQueue, playMarks,
+		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
 		valueKeys, lfoFollows, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,

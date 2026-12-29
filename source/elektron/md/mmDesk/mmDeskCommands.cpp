@@ -129,7 +129,7 @@ namespace mmDesk
 			return ok();
 		auto o = ask("overwriteSlot", "<b>S" + std::string(s < 9 ? "0" : "") + std::to_string(s + 1) + "</b> was edited here and the machine has not loaded the edits yet:"
 			" saving now stores the song the machine holds, without them.", "Save the machine's song");
-		if(!m_playing && !m_paused)
+		if(!m_playing && !m_paused && !(m_started && panelTransport()))	// started: that load waits for its STOP, the save would go before it
 		{
 			Value load = Value::object();
 			load.set("op", "loadSong");
@@ -217,7 +217,11 @@ namespace mmDesk
 			return false;
 		size_t states = 0;
 		for(const auto k : _keys)
+		{
 			states += static_cast<size_t>(keyStates(k));
+			if(k == Key::Play || k == Key::Stop)
+				m_started = k == Key::Play;
+		}
 		m_keysUntilMs = std::max(m_keysUntilMs, now()) + static_cast<double>(states) * g_keyStateMs + g_keysMarginMs;
 		return true;
 	}
@@ -400,6 +404,14 @@ namespace mmDesk
 		// save" would store that one. The mark stays, so the desk loads the edited song itself (pumpSongReload).
 		if(s == m_curSong && m_songReloadNeeded && (m_pushes.busy({Kind::Song, static_cast<uint8_t>(s)}) || !songDelivered()))
 			return refuse("The machine is still taking your edit of this song. Try again in a moment.");
+		if(m_started && panelTransport())
+		{
+			if(!pressTransportKeys({Key::Stop}))
+				return refuse(g_panelBusy);
+			m_sequence.start({{Act::Wait, 0, deskCore::Wait::KeysThrough, 0, 1000}, {Act::LoadSong, s}});
+			pumpSequence(now());
+			return ok();
+		}
 		m_port.sendSysex(ed::mmLoadSong(static_cast<uint8_t>(s)));
 		if(s == m_curSong)
 			m_songReloadNeeded = false;
@@ -646,6 +658,7 @@ namespace mmDesk
 		f.pattern = m_curPattern;
 		f.songMode = m_songMode;
 		f.delivered = songDelivered();
+		f.keysThrough = _now >= m_keysUntilMs;
 		for(const auto& d : m_sequence.due(_now, f))
 		{
 			switch(d.action)

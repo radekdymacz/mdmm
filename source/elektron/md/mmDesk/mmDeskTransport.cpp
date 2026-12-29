@@ -175,6 +175,7 @@ namespace mmDesk
 		if(!m_port.sendMidi)
 			return refuse("This engine has no transport.");
 		m_port.sendMidi(deskWire::continueMessage());
+		m_started = true;
 		m_steps = resumedByEditor(m_steps, now());
 		return ok();
 	}
@@ -327,7 +328,7 @@ namespace mmDesk
 			break;
 		case Act::LoadSong:
 			m_port.sendSysex(ed::mmLoadSong(static_cast<uint8_t>(_arg)));
-			if(songDelivered())	// B-214: the wait for the edit can run out: it is loaded at the next stop then
+			if(_arg == m_curSong && songDelivered())	// B-214: the wait for the edit can run out: it is loaded at the next stop then
 				m_songReloadNeeded = false;
 			requestStatus();
 			m_lastStatusMs = now();
@@ -337,6 +338,7 @@ namespace mmDesk
 			{
 				m_port.sendMidi(*spp);
 				m_port.sendMidi(deskWire::continueMessage());
+				m_started = true;
 				m_songRow.moved();
 			}
 			break;

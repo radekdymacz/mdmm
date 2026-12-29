@@ -492,6 +492,9 @@ namespace mmDesk
 		// B-210: the editor paused the emulated machine (its panel's PLAY), until it plays again or a STOP, PLAY or panic is
 		// pressed: the firmware keeps its song while paused, so LOAD SONG is refused (the RAM flag reads 0 paused or stopped)
 		bool m_paused = false;
+		// PLAY or MIDI Continue went out and no STOP since: a machine that follows a standing DAW waits for its clock then and,
+		// as when paused, keeps its song, while the playhead says stopped. LOAD SONG presses STOP first (cmdLoadSong)
+		bool m_started = false;
 		void waitTransport(TransportWait _w);
 		bool pressWaiting(TransportWait _w);
 		std::optional<Value> m_pendingRecord;	// review 1 (B-092): RECORD waiting for the panel (pumpRecord)

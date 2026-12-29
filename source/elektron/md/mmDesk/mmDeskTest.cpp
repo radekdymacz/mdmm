@@ -2481,6 +2481,17 @@ void songEditsBackToBack()
 		check(ask && ask->find("ask")->asString() == "overwriteSlot", "paused, SAVE SONG over edits not loaded yet asks");
 		check(ask && !ask->find("alternatives"), "and offers no load, which waits for STOP");
 	}
+	// started, the playhead stands (a machine that follows a standing DAW): LOAD SONG presses STOP first, so none is offered
+	page.clear();
+	msg(R"({"op":"play","id":96})");
+	msg(R"({"op":"saveSong","id":97})");
+	{
+		const Value* ask = nullptr;
+		for(const auto& v : page)
+			if(v.find("type")->asString() == "ask")
+				ask = &v;
+		check(ask && !ask->find("alternatives"), "started but standing, SAVE SONG over edits offers no load either");
+	}
 	msg(R"({"op":"stop","id":92})");
 	run(9000);
 	check(loads == 2, "stopped: the desk loads the edited song");

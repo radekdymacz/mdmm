@@ -175,6 +175,7 @@ namespace mmDesk
 		m_waveRecv = {};
 		m_manualWaves.clear();
 		m_reactivateGlobal = false;
+		m_started = false;
 		m_poly = -1;
 		m_recordReads = {};
 		m_recLock.reset();
