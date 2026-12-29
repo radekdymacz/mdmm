@@ -5,7 +5,8 @@
 #   - the app is still running after a while;
 #   - its page runs in WebKit (a com.apple.WebKit.WebContent process is up);
 #   - the bridge went both ways: the page said "ready" (page -> plug-in), the plug-in answered with the machine's
-#     state (plug-in -> page), and the page shows "<machine> firmware needed". The text is read through the
+#     state (plug-in -> page), and the page's engine key says "NATIVE ENGINE", the built-in engine that plays with no ROM
+#     (or "READING MACHINE" while it reads it: with no audio device it stays there). The text is read through the
 #     Accessibility API (ui_probe.swift), so the shipped build needs no log;
 #   - real keys reach the page: the app brought to the front, a real click on the page, then ⌘C ⌘V ⌘X ⌘Z ⌘D and ?
 #     pressed through the system's event stream, and the page's key probe (GEARMULATOR_MDMM_KEYPROBE=1) lists them;
@@ -57,12 +58,12 @@ fi
 sw_vers
 echo "data root: ${GEARMULATOR_DATA_ROOT}"
 
-# One app or host: start, wait for the firmware card, screenshot, stop.
+# One app or host: start, wait for the page, screenshot, stop.
 #   run <name> <label> <machine> <program> [args...]
 run() {
 	local name="$1" label="$2" machine="$3"
 	shift 3
-	local wanted="${machine} firmware needed"
+	local wanted="NATIVE ENGINE|READING MACHINE"
 	echo "== ${label}: $*"
 	"$@" > "${out}/${name}-stdout.txt" 2> "${out}/${name}-stderr.txt" &
 	local pid=$!
@@ -73,7 +74,7 @@ run() {
 		if ! kill -0 "${pid}" 2>/dev/null; then alive=0; break; fi
 		"${probe}" texts "${pid}" > "${out}/${name}-ui.txt" 2>/dev/null || true
 		# Case-blind: the card shows the text in capitals (CSS), and that is what the accessibility tree says.
-		if grep -q -i -F "${wanted}" "${out}/${name}-ui.txt"; then found=1; break; fi
+		if grep -q -i -E "${wanted}" "${out}/${name}-ui.txt"; then found=1; break; fi
 	done
 	sleep 2
 	kill -0 "${pid}" 2>/dev/null || alive=0
@@ -107,12 +108,12 @@ run() {
 	fi
 	if (( found )); then
 		echo "${label}: the page shows '${wanted}' (page -> plug-in -> page) after ${waited} s"
-		record "${label}" "page shows \"${wanted}\"" "yes (${waited} s)"
+		record "${label}" "page shows \"${wanted/|/ or }\"" "yes (${waited} s)"
 	else
 		fail "${label}: the page never showed '${wanted}' within ${timeout_seconds} s"
 		echo "-- texts in the accessibility tree (first 80)"
 		head -n 80 "${out}/${name}-ui.txt" | sed 's/^/   /'
-		record "${label}" "page shows \"${wanted}\"" "no"
+		record "${label}" "page shows \"${wanted/|/ or }\"" "no"
 	fi
 	# Real keys (0.3.3 lost ⌘C / ⌘V on macOS: JUCE's web view turned them into copy: / paste: commands the page never
 	# heard): the app in front, a real click on the page's key probe, then real key presses through the system's event

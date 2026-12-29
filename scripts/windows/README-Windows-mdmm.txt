@@ -3,8 +3,8 @@
 
 NOT TESTED: this build comes from CI. It compiles and passes the unit
 tests, a VST3 load test and a start test (the standalone and the VST3
-open their editor window on a clean Windows machine and show the "firmware
-needed" card), but no person has used it in a DAW on Windows yet. Reports
+open their editor window on a clean Windows machine with the built-in
+engine), but no person has used it in a DAW on Windows yet. Reports
 are welcome.
 
 Bugs: https://mdmm.dev/contact/
@@ -48,5 +48,6 @@ The files are not signed: Windows SmartScreen may warn on first start
 
 Bring your own ROM
 ------------------
-No firmware is included. On first start the editor asks for the ROM of
-your own machine; follow the card in the editor window.
+Without a ROM the editor plays its own built-in engine, so you can start at
+once. For the real machine's sound, choose LOAD ROM in the engine menu and
+pick the ROM of your own machine. No firmware is included.

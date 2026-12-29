@@ -30,8 +30,9 @@ Install
 
 Bring your own ROM
 ------------------
-No firmware is included. On first start the editor asks for the ROM of
-your own machine; follow the card in the editor window.
+Without a ROM the editor plays its own built-in engine, so you can start at
+once. For the real machine's sound, choose LOAD ROM in the engine menu and
+pick the ROM of your own machine. No firmware is included.
 
 Required packages
 -----------------

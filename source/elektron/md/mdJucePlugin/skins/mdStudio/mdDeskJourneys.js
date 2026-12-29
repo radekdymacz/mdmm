@@ -88,7 +88,10 @@ const MdJourneys = (() => {
 			{ say: "press Space: the start runs once, the machine does not play, the card goes", act: (u, c) => { c.fails = false; u.key(" "); }, screen: c => ok(c.runs === 2 && $1("#bootcard").hidden && !V.playing, "runs " + c.runs + " hidden " + $1("#bootcard").hidden) },
 			{ say: "a fresh start: a key at once, and the rest of the picture takes no click", act: async (u, c) => { await until(() => !$1(".boottail"), 3000); Boot.gate({ machine: "x", start: () => { c.runs++; } }); u.key(" "); await until(() => $1("#bootcard").hidden, 1000); const t = $1(".boottail"), r = t?.querySelector("canvas").getBoundingClientRect(), hit = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); c.tail = !!t; c.free = !!hit && !hit.closest(".boottail,#bootcard,#modalbg"); },
 				screen: c => ok(c.runs === 3 && c.free && (c.tail || matchMedia("(prefers-reduced-motion:reduce)").matches), JSON.stringify(c)) },
-			{ say: "and it is gone by itself", screen: () => ok(!$1(".boottail") && $1("#bootcard").hidden, "still there"), within: 4000 }
+			{ say: "and it is gone by itself", screen: () => ok(!$1(".boottail") && $1("#bootcard").hidden, "still there"), within: 4000 },
+			{ say: "the app learns the engine only with 'ready': the picture still plays, over the editor", act: (u, c) => { Boot.update({ state: "loading", machine: "Machinedrum", own: undefined }); Boot.update({ state: "ready", machine: "Machinedrum", own: true }); c.late = !!$1(".boottail"); c.shut = $1("#bootcard").hidden; },
+				screen: c => ok(c.shut && (c.late || matchMedia("(prefers-reduced-motion:reduce)").matches) && !$1(".boottail"), JSON.stringify(c)), within: 4000 },
+			{ say: "a ROM's start has no such picture", act: (u, c) => { Boot.update({ state: "loading", machine: "Machinedrum", own: false }); Boot.update({ state: "ready", machine: "Machinedrum", own: false }); c.rom = !!$1(".boottail"); }, screen: c => ok(!c.rom, "a picture over the editor") }
 		]
 	};
 

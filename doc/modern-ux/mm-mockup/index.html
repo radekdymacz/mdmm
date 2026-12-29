@@ -6269,6 +6269,8 @@ const Boot = (() => {
 		if (gated) { gated.state = st || "ready"; return; }	/* the first click or key comes first */
 		if (manage) { if (st === "ready" || !st) return; leaveManage(); shown = null; }
 		if (st === "ready" || !st) {
+			/* the app says which engine plays with the word that it is ready: the picture starts here, and plays over the editor */
+			if (o.own === true && !own && !card.hidden && starting()) { own = true; art0 = performance.now(); }
 			if (shown && !card.hidden && own && starting() && playOut()) card.hidden = true;
 			else if (shown && !card.hidden) { card.classList.add("out"); setTimeout(() => { if (shown === null) { card.hidden = true; card.classList.remove("out"); } }, 380); }
 			shown = null; return;

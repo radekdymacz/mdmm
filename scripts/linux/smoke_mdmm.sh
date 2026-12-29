@@ -7,14 +7,15 @@
 #   - its page runs in WebKit: WebKit's own WebKitWebProcess exists, so the shims found a webkit2gtk;
 #   - the bridge went both ways: the plug-in wrote its answers as script files beside the page file and deleted
 #     them, which it does only when the page says it read them (mdPageBridge.h; watched with inotify);
-#   - the page shows "<machine> firmware needed": read through AT-SPI (ui_texts.py), as a screen reader would;
+#   - with no ROM the built-in engine starts: the page shows its display (TEMPO), read through AT-SPI
+#     (ui_texts.py), as a screen reader would;
 #   - real keys reach the page: a real click on the page, then Ctrl+C Ctrl+V Ctrl+X Ctrl+Z Ctrl+D and ? (xdotool,
 #     XTEST), and the page's key probe (GEARMULATOR_MDMM_KEYPROBE=1) lists them;
 #   - the page's zoom: it starts at 125 % (the editor's config, seeded) and Ctrl+= makes it 150 %; webkit2gtk has no
 #     page zoom, so the plug-in sends it as a message (a batch file), and the web process must live through it (a
 #     javascript: URL for it crashed the web process next to the bridge's iframes until the codex review of 2026-10);
-#   - the firmware-needed card is actually drawn in the screenshot (its instruction text, OCR), not only in
-#     the accessibility tree (the exact machine heading);
+#   - the editor is actually drawn in the screenshot (a heading of its Pattern page, OCR), not only in the
+#     accessibility tree;
 #     screenshots of the display (md-standalone.png, md-vst3.png, ...) are kept as artifacts.
 #   - after the working page checks, terminate the standalone's WebKit page process / VST3's GTK helper;
 #     the host stays alive, logs the cause and draws the native error (read from a screenshot using OCR).
@@ -164,10 +165,10 @@ sleep 1
 run() {
 	local name="$1" label="$2" machine="$3" smokeHome="$4"
 	shift 4
-	local wanted="${machine} firmware needed"
-	# The MD heading uses a condensed display font that Tesseract can omit despite drawing correctly.
-	# Its normal-font instruction belongs to the same card; the exact machine heading is checked by AT-SPI.
-	local visible_wanted="Click here to choose the file."
+	# The display of the editor, once the start card is gone. The engine key is a button, which WebKit names only on focus;
+	# that the plug-in answered is the bridge check below.
+	local wanted="TEMPO"
+	local visible_wanted="LOCK PARAMETER"
 	echo "== ${label}: $*"
 	# the page's zoom at 125 % from the start (PageEditor's pageZoom, the editor's config in the data folder)
 	mkdir -p "${smokeHome}/data/Gearmulator Preview/${machine}/config"
@@ -192,22 +193,18 @@ run() {
 			| grep -q -E '^DELETE gearmulator-.*\.recv-[0-9]+\.js$' || continue
 		timeout 20 python3 "${script_dir}/ui_texts.py" > "${out}/${name}-ui.txt" 2>"${out}/${name}-ui-errors.txt" || true
 		# Case-blind: the card shows the text in capitals (CSS), and that is what the accessibility tree says.
-		if grep -q -i -F "${wanted}" "${out}/${name}-ui.txt"; then found=1; break; fi
+		if grep -q -i -E "${wanted}" "${out}/${name}-ui.txt"; then found=1; break; fi
 	done
 	sleep 3
 	kill -0 "${pid}" 2>/dev/null || alive=0
 	ps -eo pid,ppid,args --forest > "${out}/${name}-processes.txt"
 	import -display "${display}" -window root "${out}/${name}.png" 2>/dev/null || true
 	ocr_screen "${out}/${name}.png" "${out}/${name}-screen" 11
-	# The card's instruction line sits on a hover tint (the pointer rests on it) that Tesseract reads only in part
-	# ("Click heretoc"), while the line above it in the same card ("Choose your <machine> ... ROM") reads whole. Either
-	# line proves the card is on screen.
-	if grep -q -i -F "${visible_wanted}" "${out}/${name}-screen.txt" \
-		|| grep -q -i -F "Choose your ${machine}" "${out}/${name}-screen.txt"; then
-		record "${label}" "firmware card visible in screenshot (OCR)" "yes"
+	if grep -q -i -E 'LOCK *PARAMETER|EDITOR *$|PERFORM|SAMPLER' "${out}/${name}-screen.txt"; then
+		record "${label}" "editor visible in screenshot (OCR)" "yes"
 	else
 		fail "${label}: screenshot did not show '${visible_wanted}' (a live accessibility tree alone is not a visible editor)"
-		record "${label}" "firmware card visible in screenshot (OCR)" "no"
+		record "${label}" "editor visible in screenshot (OCR)" "no"
 	fi
 	tail -n "+$((events_before + 1))" "${out}/temp-events.txt" > "${out}/${name}-temp-events.txt"
 	local written read_back
@@ -248,13 +245,13 @@ run() {
 	fi
 	if (( found )); then
 		echo "${label}: the page shows '${wanted}' after ${waited} s"
-		record "${label}" "page shows \"${wanted}\"" "yes (${waited} s)"
+		record "${label}" "page shows \"${wanted/|/ or }\"" "yes (${waited} s)"
 	else
 		fail "${label}: the page never showed '${wanted}' within ${timeout_seconds} s (read through AT-SPI)"
 		echo "-- texts in the accessibility tree (first 80)"
 		head -n 80 "${out}/${name}-ui.txt" | sed 's/^/   /'
 		head -n 20 "${out}/${name}-ui-errors.txt" | sed 's/^/   /'
-		record "${label}" "page shows \"${wanted}\"" "no"
+		record "${label}" "page shows \"${wanted/|/ or }\"" "no"
 	fi
 	# Real input (0.3.3 lost Cmd+C / Cmd+V on macOS; this proves Ctrl+C and the rest reach the page here too): a real
 	# click (XTEST) at the page's key probe, the bottom-left corner of the window (skins/shared/deskKeys.js), then real
