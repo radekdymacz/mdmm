@@ -1012,9 +1012,12 @@ const MdJourneys = (() => {
 		name: "md-mix-fader-undo", proves: ["MD-065"],
 		steps: [
 			go("mix"),
-			{ say: "drag a track's volume fader", act: async (u, c) => { c.t = soundTrack(); c.i = pidx(c.t, "VOL", "rt"); c.v0 = kitVals(c.t)[c.i]; const d = c.v0 > 64 ? 1 : -1; await u.drag(`.strip[data-sel="${c.t}"] .fader[data-g]`, [[0, d * 8], [0, d * 16], [0, d * 24]]); await sleep(200); Journey.snapshot("md-mix-strip"); },
-				screen: c => ok($1(`.strip[data-sel="${c.t}"] .v`)?.textContent === String(V.tracks[c.t].rt.VOL) && V.tracks[c.t].rt.VOL !== c.v0, "shows " + $1(`.strip[data-sel="${c.t}"] .v`)?.textContent), machine: c => ok(kitVals(c.t)[c.i] !== c.v0, "kit VOL " + kitVals(c.t)[c.i]) },
-			{ ...undoKey, machine: c => ok(kitVals(c.t)[c.i] === c.v0, "kit VOL " + kitVals(c.t)[c.i]), screen: c => ok($1(`.strip[data-sel="${c.t}"] .v`)?.textContent === String(c.v0), "shows " + $1(`.strip[data-sel="${c.t}"] .v`)?.textContent) }
+			{ say: "drag a track's fader: its LEVEL moves, the number over it too, VOL stays", act: async (u, c) => { c.t = soundTrack(); c.i = pidx(c.t, "VOL", "rt"); c.vol = kitVals(c.t)[c.i]; c.v0 = kit().tracks[c.t].level; const d = c.v0 > 64 ? 1 : -1; await u.drag(`.strip[data-sel="${c.t}"] .fader[data-g]`, [[0, d * 8], [0, d * 16], [0, d * 24]]); await sleep(200); Journey.snapshot("md-mix-strip"); },
+				screen: c => ok($1(`.strip[data-sel="${c.t}"] .pc.lev b`)?.textContent === String(V.tracks[c.t].level) && V.tracks[c.t].level !== c.v0, "shows " + $1(`.strip[data-sel="${c.t}"] .pc.lev b`)?.textContent), machine: c => ok(kit().tracks[c.t].level !== c.v0 && kitVals(c.t)[c.i] === c.vol, `kit level ${kit().tracks[c.t].level}, VOL ${kitVals(c.t)[c.i]}`) },
+			{ ...undoKey, machine: c => ok(kit().tracks[c.t].level === c.v0, "kit level " + kit().tracks[c.t].level), screen: c => ok($1(`.strip[data-sel="${c.t}"] .pc.lev b`)?.textContent === String(c.v0), "shows " + $1(`.strip[data-sel="${c.t}"] .pc.lev b`)?.textContent) },
+			{ say: "drag its VOL value under the fader", act: async (u, c) => { await nudge(u, `.strip[data-sel="${c.t}"] .pc[data-n="VOL"]`, c.vol); }, machine: c => ok(kitVals(c.t)[c.i] !== c.vol, "kit VOL " + kitVals(c.t)[c.i]) },
+			{ ...undoKey, machine: c => ok(kitVals(c.t)[c.i] === c.vol, "kit VOL " + kitVals(c.t)[c.i]) },
+			{ say: "the names stand once at the left, each beside its row, and the scale's ends are the fader's", screen: () => { const m = e => { const q = e.getBoundingClientRect(); return q.top + q.height / 2; }, L = $all(".mixlab b"), s = $1(".strip"), rows = [".lev", ...["VOL", "PAN", "DIST", "DEL", "REV"].map(n => `[data-n="${n}"]`), ".outk"].map(q => s.querySelector(q)), off = L.map((e, i) => Math.round(m(e) - m(rows[i]))), sc = $all(".mixscale i"), tr = $1(".strip .fader .tr").getBoundingClientRect(); return ok(L.length === 7 && off.every(x => Math.abs(x) <= 1) && Math.abs(m(sc[0]) - tr.top) < 2 && Math.abs(m(sc[4]) - tr.bottom) < 2, `rows off by ${off}, scale ${Math.round(m(sc[0]) - tr.top)} ${Math.round(m(sc[4]) - tr.bottom)}`); } }
 		]
 	};
 	const outKey = {
@@ -1022,14 +1025,14 @@ const MdJourneys = (() => {
 		steps: [
 			go("mix"),
 			{ say: "click a track's OUT key: an individual output", act: (u, c) => { c.t = soundTrack(); c.o0 = Docs.global.routing[c.t]; u.click(`.strip[data-sel="${c.t}"] [data-out]`); },
-				screen: c => ok($1(`.strip[data-sel="${c.t}"] [data-out]`).textContent !== "OUT " + c.o0, "key " + $1(`.strip[data-sel="${c.t}"] [data-out]`).textContent), machine: c => ok(Docs.global.routing[c.t] !== c.o0, "global routing " + Docs.global.routing[c.t]) },
+				screen: c => ok($1(`.strip[data-sel="${c.t}"] [data-out]`).textContent !== String(c.o0), "key " + $1(`.strip[data-sel="${c.t}"] [data-out]`).textContent), machine: c => ok(Docs.global.routing[c.t] !== c.o0, "global routing " + Docs.global.routing[c.t]) },
 			/* the key shows the next output at once; the machine's global follows later, so the key (not the global) says when to stop */
-			{ say: "click it until it is back", act: async (u, c) => { const key = () => $1(`.strip[data-sel="${c.t}"] [data-out]`); for (let k = 0; k < 8 && key().textContent !== "OUT " + c.o0; k++) { u.click(key()); await sleep(400); } },
-				screen: c => ok($1(`.strip[data-sel="${c.t}"] [data-out]`).textContent === "OUT " + c.o0, "key " + $1(`.strip[data-sel="${c.t}"] [data-out]`).textContent),
+			{ say: "click it until it is back", act: async (u, c) => { const key = () => $1(`.strip[data-sel="${c.t}"] [data-out]`); for (let k = 0; k < 8 && key().textContent !== String(c.o0); k++) { u.click(key()); await sleep(400); } },
+				screen: c => ok($1(`.strip[data-sel="${c.t}"] [data-out]`).textContent === String(c.o0), "key " + $1(`.strip[data-sel="${c.t}"] [data-out]`).textContent),
 				machine: c => ok(Docs.global.routing[c.t] === c.o0, "global routing " + Docs.global.routing[c.t]), within: 8000 }
 		]
 	};
-	/* wave 8: LEV, the kit's level of a track (the machine's LEVEL knob), above each strip's VOL */
+	/* wave 8: LEV, the kit's level of a track (the machine's LEVEL knob): the number over each strip's fader */
 	const levOf = t => kit()?.tracks[t]?.level;
 	const levBoxQ = t => `.strip[data-sel="${t}"] .pc[data-g="lev"]`;
 	const lev = {
@@ -4277,8 +4280,8 @@ const MdJourneys = (() => {
 			}, machine: c => ok(c.chops.every(s => trigsOf(c.pl).includes(s)), "player " + trigsOf(c.pl)), hold: 1500 },
 			{ section: "solo", say: "Mix: solo the player and push its fader up, on a bar line", caption: "Solo the chops.", act: async (u, c) => {
 				await look(u, tab("mix")); c.soloBar = await atBar(clock.bar + 1, 120, true); u.click(strip(c.pl, "s"));
-				const f = `.strip[data-sel="${c.pl}"] .fader[data-g]`; c.v0 = kitVals(c.pl)[pidx(c.pl, "VOL", "rt")]; if (c.v0 < 127) { await u.glide(f); await u.drag(f, [[0, -20], [0, -50], [0, -90], [0, -140]], {}, { stepMs: 50 }); }
-			}, machine: c => ok(mutes().length >= 12 && !mutes().includes(c.pl) && kitVals(c.pl)[pidx(c.pl, "VOL", "rt")] >= 120, `mutes ${mutes()}, VOL ${kitVals(c.pl)[pidx(c.pl, "VOL", "rt")]}`), within: 6000, hold: 4500 },
+				const f = `.strip[data-sel="${c.pl}"] .fader[data-g]`; c.v0 = kit().tracks[c.pl].level; if (c.v0 < 127) { await u.glide(f); await u.drag(f, [[0, -20], [0, -50], [0, -90], [0, -140]], {}, { stepMs: 50 }); }
+			}, machine: c => ok(mutes().length >= 12 && !mutes().includes(c.pl) && kit().tracks[c.pl].level >= 120, `mutes ${mutes()}, level ${kit().tracks[c.pl].level}`), within: 6000, hold: 4500 },
 			{ section: "slice", say: "Sampler: six chops dragged to other slices, from a bar line", caption: "Slice it up.", act: async (u, c) => {
 				await look(u, tab("sampler")); await sleep(200);
 				c.slices = [[4, 9], [8, 3], [12, 13], [20, 5], [24, 11], [28, 15]].filter(([s]) => s < c.L);

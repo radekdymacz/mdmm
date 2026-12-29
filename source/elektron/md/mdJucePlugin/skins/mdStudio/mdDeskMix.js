@@ -1,19 +1,27 @@
 "use strict";
-/* Mix: a strip a track (LEV, volume, pan, drive, sends, output, mute and solo), the master effects with their
-   editors. LEV is the kit's level of the track (the machine's LEVEL knob: not lockable, no LFO), the `level`
-   command; VOL under it is the routing page's volume. */
+/* Mix: a strip a track (level, volume, pan, drive, sends, output, mute and solo), the master effects with their
+   editors. The fader is LEVEL, the kit's level of the track (the machine's LEVEL knob: not lockable, no LFO), the
+   `level` command, as on the Monomachine; its number is on the display's ground over it. VOL, the routing page's
+   volume, is a value under it. The names stand once, in the column at the left (mixLabels). */
 
 /* ===== Mix ===== */
+const MIXROWS = { VOL: "VOL: the volume on the routing page. Part of the sound: it can be locked per step and moved by an LFO. Double-click: 100.",
+	PAN: "PAN: the place between left and right. Double-click: the middle.", DIST: "DIST: overdrive", DEL: "DEL: send to Rhythm Echo", REV: "REV: send to Gate Box" };
+/* the names of the rows and the fader's scale, once for the sixteen strips */
+function mixLabels() {
+	return `<div class="mixlab"><i></i><b title="LEVEL: the track's level in the kit, the machine's LEVEL knob. The fader moves it.">LEVEL</b>
+  <div class="mixscale" aria-hidden="true">${[127, 96, 64, 32, 0].map(v => `<i style="bottom:${v / 127 * 100}%">${v}</i>`).join("")}</div>
+  ${Object.entries(MIXROWS).map(([n, tip]) => `<b title="${tip}">${n}</b>`).join("")}<b title="OUT: the main outputs through the master effects, or an output of its own (A to F)">OUT</b></div>`;
+}
 function renderMix() {
 	$("#main").innerHTML = `<div class="panel pad mixpanel">
- <div class="scroll"><div class="strips">${V.tracks.map((t, i) => {
+ <div class="scroll"><div class="strips">${mixLabels()}${V.tracks.map((t, i) => {
 		const out = t.out || "MAIN", direct = out !== "MAIN"; return `<div class="strip ${i === S.sel ? "sel" : ""} ${direct ? "direct" : ""}" data-sel="${i}" style="${audible(i) ? "" : "opacity:.5"}">
   <div class="top2"><span class="tn">${i + 1}</span><span class="tnm" title="${t.name}">${t.m}</span><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when track ${i + 1} trigs"></i></div>
   ${levBox(i)}
-  ${"VOL" in t.rt ? `<div class="fader" role="slider" tabindex="0" aria-label="Track ${i + 1} volume" data-g="rt" data-n="VOL" data-t="${i}"><div class="tr"><i></i></div><div class="cap2"></div></div>` : `<div class="fader"></div>`}
-  <div class="v" data-show="${i}"></div>
-  ${["PAN", "DIST", "DEL", "REV"].map(n => n in t.rt ? (direct && (n === "DEL" || n === "REV") ? pc("rt", n, { t: i }).replace('class="pc"', `class="pc mainonly" title="${n === "DEL" ? "Delay" : "Reverb"} sends only reach the main outputs; this track goes to OUT ${out}. The value is kept."`) : pc("rt", n, { t: i })) : `<div class="pc empty" aria-hidden="true"></div>`).join("")}
-  <button class="outk ${direct ? "on" : ""}" data-out="${i}" title="${direct ? "Individual output " + out + ": skips the master effects" : "Main output, through the master effects"}">OUT ${out}</button>
+  <div class="fader" role="slider" tabindex="0" aria-label="Track ${i + 1} level" aria-valuemin="0" aria-valuemax="127" data-g="lev" data-n="LEV" data-t="${i}" title="${LEVTIP(i)}"><div class="tr"><i></i></div><div class="cap2"></div></div>
+  ${Object.keys(MIXROWS).map(n => mixValue(t, i, n, direct, out)).join("")}
+  <button class="outk ${direct ? "on" : ""}" data-out="${i}" title="${direct ? "Individual output " + out + ": skips the master effects" : "Main output, through the master effects"}. Click: the next output">${out}</button>
   <div class="mrow"><button class="ms m" data-mute="${i}" aria-pressed="${t.mute}" aria-label="Mute track ${i + 1}">M</button><button class="ms s" data-solo="${i}" aria-pressed="${t.solo}" aria-label="Solo track ${i + 1}">S</button></div></div>`;
 	}).join("")}</div></div></div>
  <div class="flow" aria-label="Signal path">SENDS <i>→</i> RHYTHM ECHO <i>→</i> GATE BOX <i>→</i> MASTER EQ <i>→</i> DYNAMIX <i>→</i> MAIN OUT <span>tracks on A–F skip this chain</span></div>
@@ -22,10 +30,17 @@ function renderMix() {
   <div class="ctl four">${f.k.map(n => pc("mfx", n, { f: id })).join("")}</div></section>`).join("")}</div>`;
 	syncControls(); redraw();
 }
-/* the LEV box of track i: a value box like the others (drag, wheel, arrows; double-click 100, the kit's neutral level),
-   its fill the stored level (mdDeskApp.js ref: data-g "lev") */
+/* a routing value of a strip: the number alone (its name is in mixLabels), with the full words in the tooltip */
+function mixValue(t, i, n, direct, out) {
+	if (!(n in t.rt)) return `<div class="pc empty" aria-hidden="true"></div>`;
+	const main = direct && (n === "DEL" || n === "REV");
+	return pc("rt", n, { t: i }).replace(`aria-label="${n}"`, `aria-label="Track ${i + 1} ${n}" title="${main ? `${n === "DEL" ? "Delay" : "Reverb"} sends only reach the main outputs; this track goes to OUT ${out}. The value is kept.` : MIXROWS[n]}"`).replace('class="pc"', `class="pc${main ? " mainonly" : ""}"`);
+}
+const LEVTIP = i => `LEVEL: track ${i + 1}'s level in the kit, the machine's LEVEL knob. Not lockable. Double-click: 100.`;
+/* the level's number over the fader: a value box like the others (drag, wheel, arrows, typing; double-click 100, the
+   kit's neutral level) on the display's ground (mdDeskApp.js ref: data-g "lev") */
 function levBox(i) {
-	return pc("lev", "LEV", { t: i }).replace('aria-label="LEV"', `aria-label="Track ${i + 1} level" title="LEV: track ${i + 1}'s level in the kit, the machine's LEVEL knob. Not lockable. Double-click: 100."`).replace('class="pc"', 'class="pc lev"');
+	return pc("lev", "LEV", { t: i }).replace('aria-label="LEV"', `aria-label="Track ${i + 1} level, number" title="${LEVTIP(i)}"`).replace('class="pc"', 'class="pc lev"');
 }
 /* The master effects' editors (their values: V.mfx; sendEditor sends them as masterFx) */
 ED.eq = {

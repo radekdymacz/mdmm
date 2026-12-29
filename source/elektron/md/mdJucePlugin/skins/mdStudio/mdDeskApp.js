@@ -305,7 +305,6 @@ function syncControls() {
 	$$("[data-l2='swing'],[data-l2='accAmt']").forEach(el => markGlobal(el));
 	$$("#main [data-lgf]").forEach(el => markGlobal(el));
 	$$(LEARN_KEY_SEL).forEach(el => markGlobal(el, learnKeyId(el)));
-	$$("#main [data-show]").forEach(el => el.textContent = V.tracks[+el.dataset.show].rt.VOL ?? "—");
 	syncRevert();
 }
 /* ===== Copy / clear / paste (the hardware's COPY CLEAR PASTE, per workspace; clipboard in the plug-in) ===== */
