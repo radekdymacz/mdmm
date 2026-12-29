@@ -90,6 +90,8 @@ const MmJourneys = (() => {
 
 	/* the native engine's own start-up picture (BootArt) and the browser version's first click or key (Boot.gate): the page
 	   tier's machine is the emulator, so the gate is opened by hand over the running editor */
+	/* with reduced motion there is no picture after the start: the card gives way to the editor */
+	const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 	const bootOwn = {
 		name: "mm-boot-own-engine", proves: [],
 		steps: [
@@ -98,11 +100,11 @@ const MmJourneys = (() => {
 			{ say: "Escape and Shift alone do not start it (a browser gives no sound for them)", act: u => { u.key("Escape"); u.key("Shift"); }, screen: c => ok(c.runs === 0 && !$1("#bootcard").hidden, "runs " + c.runs) },
 			{ say: "press Space with a start that fails: the screen waits again", act: (u, c) => { c.fails = true; u.key(" "); }, screen: c => ok(c.runs === 1 && !$1("#bootcard").hidden && /press any key/.test($1("#bootlcd").getAttribute("aria-label")), "runs " + c.runs) },
 			{ say: "press Space: the start runs once, the machine does not play, the card goes", act: (u, c) => { c.fails = false; u.key(" "); }, screen: c => ok(c.runs === 2 && $1("#bootcard").hidden && !tele.last?.playing, "runs " + c.runs + " hidden " + $1("#bootcard").hidden) },
-			{ say: "a fresh start: a key at once, and the rest of the picture takes no click", act: async (u, c) => { await until(() => !$1(".boottail"), 3000); Boot.gate({ machine: "x", start: () => { c.runs++; } }); u.key(" "); await until(() => $1("#bootcard").hidden, 1000); const t = $1(".boottail"), r = t?.querySelector("canvas").getBoundingClientRect(), hit = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); c.tail = !!t; c.free = !!hit && !hit.closest(".boottail,#bootcard,#modalbg"); },
-				screen: c => ok(c.runs === 3 && c.free && (c.tail || matchMedia("(prefers-reduced-motion:reduce)").matches), JSON.stringify(c)) },
+			{ say: "a fresh start: a key at once, and the rest of the picture takes no click", act: async (u, c) => { await until(() => !$1(".boottail"), 3000); Boot.gate({ machine: "x", start: () => { c.runs++; } }); u.key(" "); await until(() => $1("#bootcard").hidden, 1000); const t = $1(".boottail"), r = (t?.querySelector("canvas") || $1("#main")).getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); c.tail = !!t; c.free = !!hit && !hit.closest(".boottail,#bootcard,#modalbg"); },
+				screen: c => ok(c.runs === 3 && c.free && c.tail === !calm(), `runs ${c.runs}, picture ${c.tail}, reduced motion ${calm()}, the editor takes the click ${c.free}`) },
 			{ say: "and it is gone by itself", screen: () => ok(!$1(".boottail") && $1("#bootcard").hidden, "still there"), within: 4000 },
 			{ say: "the app learns the engine only with 'ready': the picture still plays, over the editor", act: (u, c) => { Boot.update({ state: "loading", machine: "Monomachine", own: undefined }); Boot.update({ state: "ready", machine: "Monomachine", own: true }); c.late = !!$1(".boottail"); c.shut = $1("#bootcard").hidden; },
-				screen: c => ok(c.shut && (c.late || matchMedia("(prefers-reduced-motion:reduce)").matches) && !$1(".boottail"), JSON.stringify(c)), within: 4000 },
+				screen: c => ok((c.shut || calm() && $1("#bootcard").hidden) && c.late === !calm() && !$1(".boottail"), `card gone ${$1("#bootcard").hidden}, at once ${c.shut}, picture ${c.late}, reduced motion ${calm()}, still there ${!!$1(".boottail")}`), within: 4000 },
 			{ say: "a ROM's start has no such picture", act: (u, c) => { Boot.update({ state: "loading", machine: "Monomachine", own: false }); Boot.update({ state: "ready", machine: "Monomachine", own: false }); c.rom = !!$1(".boottail"); }, screen: c => ok(!c.rom, "a picture over the editor") }
 		]
 	};
