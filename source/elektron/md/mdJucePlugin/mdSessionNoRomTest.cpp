@@ -830,6 +830,12 @@ int main(const int _argc, char** const _argv)
 		// leaves nothing in a project once it is as it starts new.
 		{
 			auto& desk = *processor->getDeskHost();
+			// The notes above may only have queued a pattern (it waits for the end of a long factory one): a knob is an edit at once.
+			if(!mm)
+			{
+				processor->addMidiEvent(synthLib::SMidiEvent(synthLib::MidiEventSource::Host, 0xb0, 8, 33));	// track 1's LEVEL
+				pump(300);
+			}
 			const auto edited = desk.nativeContent();
 			check(!edited.empty(), "the engine keeps what was played into it (" + std::to_string(edited.size()) + " bytes)");
 			juce::MemoryBlock project;
