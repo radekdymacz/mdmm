@@ -80,7 +80,7 @@ const serve = (req, res) => {
 const failed = e => { console.error(e.message); process.exit(1); };
 http.createServer(serve).listen(port, "127.0.0.1", () => {
 	const original = Object.keys(PAGES).some(id => hasOriginal(fs.readFileSync(editor(id))));
-	console.log(`http://127.0.0.1:${port}/  editors: ${pages || APP}${original ? "  (with the original machines' data: never publish)" : "  (our own sounds)"}`);
+	console.log(`http://127.0.0.1:${port}/  editors: ${pages || APP}${original ? "  (with the original machines' data)" : "  (our own sounds)"}`);
 }).on("error", failed);
 
 /* a certificate for one address, made once and used again until it is nearly over */

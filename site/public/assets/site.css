@@ -408,13 +408,17 @@ body > main { flex: 1 0 auto; }
 .playbar .brand svg { width: 16px; height: 16px; margin-right: -4px; }
 .playbar a { color: var(--hw-muted); text-decoration: none; }
 .playbar a:hover { color: var(--hw-text); }
-.playlinks { display: flex; gap: 18px; margin-left: auto; white-space: nowrap; }
+.playlinks { display: flex; gap: 18px; white-space: nowrap; }
+.playnote { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.playnote .short { display: none; }
+@media (max-width: 1180px) { .playnote .long { display: none; } .playnote .short { display: inline; } }
 .player > main { position: relative; flex: 1 1 0; min-height: 0; }
 .player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; }
 .player iframe.on { opacity: 1; }
 .playwait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--hw-muted); font-size: 15px; text-align: center; padding: 20px; }
 .playwait b { color: var(--hw-text); font-size: 18px; }
 .playwait a { color: var(--hw-text); }
+.playwait small { max-width: 52ch; margin-top: 14px; font-size: 13px; }
 .playrun { width: 200px; height: 4px; margin-bottom: 14px; background: linear-gradient(var(--led), var(--led)) no-repeat 0 0 / 25% 100% var(--hw-key); animation: playrun 1.2s steps(4, jump-none) infinite; }
 .playwait.bad .playrun { display: none; }
 @keyframes playrun { to { background-position: 100% 0; } }

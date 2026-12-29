@@ -18,8 +18,11 @@ node scripts/mdmm-site-preview.mjs --pages DIR     # the pair in DIR, read in pl
 node scripts/mdmm-site-preview.mjs --lan           # also https on the home network, for a phone or tablet
 ```
 
-Without `--lan` it listens on 127.0.0.1 only. `--pages` is the one switch for a pair with the original demo songs. Such a pair is
-never copied into the site: `mdmm-site-play.mjs` refuses it, and `wrangler deploy` runs the same check first.
+Without `--lan` it listens on 127.0.0.1 only. `--pages` is the one switch for a pair with the original demo songs. 
+
+**The original kits, patterns and sounds** belong to Elektron and are not under the GPL. The project's owner decided to publish the
+two web pages with them. `accept DIR TAG --with-original` marks those files in `site/play.json`, by SHA-256; any other page with
+that data is refused. Such a page never goes into git, only to the release and the host.
 
 ## A new pair, and the deploy
 
