@@ -28,7 +28,7 @@ The machine does not use message 0x54, and neither does the editor.
 ## 0x55 SET CURRENT KIT NAME
 <!-- rows: MM-372 @fc057d -->
 
-This message renames the kit that is loaded. The **Rename** control of the kit library sends it.
+This message renames the kit that is loaded. Renaming the current kit in the kit library sends it.
 
 ## 0x56 SET ACTIVE GLOBAL
 <!-- rows: MM-373 @efd8d9 -->

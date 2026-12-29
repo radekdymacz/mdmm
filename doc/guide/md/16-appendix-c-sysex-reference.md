@@ -10,14 +10,14 @@ You never send these by hand. The editor sends and reads them for you, and this 
 
 A kit dump is 0x52 and its request 0x53. The kit library and the whole page use them. A kit moves between the editor and the machine as a dump.
 
-Set kit name is 0x55. **Rename** in the kit library sends it.
+Set kit name is 0x55. Renaming the current kit in the kit library sends it.
 
 To see the kit messages work:
 
 1. Click <KIT> on the LCD. The kit library opens.
 2. Alt-click a slot. It is selected, not loaded.
 3. Click **Copy**, Alt-click another slot and click **Paste**. Answer **Overwrite** when the editor asks. Press {key:undo} and the slot is back as it was.
-4. Double-click the current kit, type a name and press [Enter]. The working kit is renamed and not saved yet.
+4. Click the name of the current kit, type a name and press [Enter]. The working kit is renamed and not saved yet.
 5. Click **Save**. The slot holds the new name.
 
 ## GLOBALS

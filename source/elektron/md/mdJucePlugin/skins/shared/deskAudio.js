@@ -30,13 +30,15 @@ function amMonitor(){const s=AP.stats;if(!s)return`<span class="note">No MIDI co
  return`<span class="ammon" title="Into the editor from a MIDI port or the host: ${amEsc(ty(i))}"><b>IN</b> <span class="mono">${amN(i.total)}</span>${r(i,"inHost")}</span><span class="ammon" title="Out of the editor to the MIDI output: ${amEsc(ty(o))}"><b>OUT</b> <span class="mono">${amN(o.total)}</span>${r(o,"outHost")}</span>${drop?`<span class="ammon amerr" title="MIDI events the editor had to drop">DROPPED <span class="mono">${amN(drop)}</span></span>`:""}`}
 function audioStats(m){AP.prev=AP.stats;AP.stats=Object.assign({},m,{at:Date.now()});const e=document.getElementById("ammon");if(AP.open&&e)e.innerHTML=amMonitor()}
 const amEsc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+/* the delay in whole milliseconds, rounded up (a hair over a whole number is that number) */
+const amMs=v=>v?Math.ceil(v-1e-6)+" ms":"--";
 function drawAudio(){const pop=$("#audiopop");if(!pop)return;if(!AP.open){pop.hidden=true;return}const D=audioDoc();
  const head=note=>`<div class="libhead"><span class="cap">Audio / MIDI</span>${note}<button class="libx" data-am="close" title="Close (Esc)">Esc</button></div>`;
  if(!D){pop.innerHTML=head(`<span class="note">Reading the devices…</span>`);pop.hidden=false;placeAudio();return}
  if(!D.standalone){pop.innerHTML=head(`<span class="note">In a plug-in the host owns audio and MIDI: set them up in the host.</span>`);pop.hidden=false;placeAudio();return}
  const sel=(id,cur,list,tip,none)=>`<select id="am-${id}" data-am="${id}" title="${tip}">${none?`<option value=""${cur?"":" selected"}>${none}</option>`:""}${list.map(o=>{const v=typeof o==="object"?o.id:String(o),l=typeof o==="object"?o.name:String(o);return`<option value="${amEsc(v)}"${v===String(cur)?" selected":""}>${amEsc(l)}</option>`}).join("")}${cur&&!list.some(o=>(typeof o==="object"?o.id:String(o))===String(cur))?`<option value="${amEsc(cur)}" selected>${amEsc(cur)} (gone)</option>`:""}</select>`;
  const rate=D.sampleRate||{value:0,list:[]},buf=D.bufferSize||{value:0,list:[]};
- const chip=`${rate.value?Math.round(rate.value/100)/10+" kHz":"--"} · ${buf.value||"--"} · ${D.latencyMs?D.latencyMs+" ms":"--"}`;
+ const chip=`${rate.value?Math.round(rate.value/100)/10+" kHz":"--"} · ${buf.value||"--"} · ${amMs(D.latencyMs)}`;
  const outs=D.outputChannels||[],pairs=[];for(let i=0;i<outs.length;i++)pairs.push(i);
  pop.innerHTML=head(`<span class="lcdchip" title="Sample rate · buffer · output latency">${chip}</span><span class="note">${D.running?"The engine is running.":"No audio device is running."}${D.error?` <b class="amerr">${amEsc(D.error)}</b>`:""}</span>`)+`
  <div class="amgrid">
@@ -52,7 +54,7 @@ function drawAudio(){const pop=$("#audiopop");if(!pop)return;if(!AP.open){pop.hi
   <section class="card"><header><h3>Clock</h3><span>rate and buffer</span></header>
    <div class="grow2"><span class="ilab">Sample rate</span>${sel("rate",rate.value,rate.list.map(r=>({id:String(r),name:(r/1000)+" kHz"})),AMTIP.rate)}</div>
    <div class="grow2"><span class="ilab">Buffer</span>${sel("buffer",buf.value,buf.list.map(b=>({id:String(b),name:b+" samples"+(rate.value?" · "+(Math.round(b/rate.value*10000)/10)+" ms":"")})),AMTIP.buffer)}</div>
-   <div class="grow2"><span class="ilab">Latency</span><b class="mono">${D.latencyMs?D.latencyMs+" ms":"--"}</b></div></section>
+   <div class="grow2"><span class="ilab">Latency</span><b class="mono">${amMs(D.latencyMs)}</b></div></section>
   <section class="card amwide"><header><h3>MIDI</h3><span>inputs, output, Bluetooth</span></header>
    <div class="grow2 amtop"><span class="ilab">Inputs</span><span class="amins" title="${AMTIP.midiIn}">${(D.midiInputs||[]).map(m=>`<button class="amled" data-am="midiIn" data-id="${amEsc(m.id)}" aria-pressed="${!!m.on}"><i class="led${m.on?" on":""}"></i>${amEsc(m.name)}</button>`).join("")||`<span class="note">No MIDI inputs.</span>`}</span></div>
    <div class="grow2"><span class="ilab">Output</span>${sel("midiOut",D.midiOutput?.id||"",D.midiOutput?.list||[],AMTIP.midiOut,"NONE")}${D.bluetooth?`<button class="amkey" data-am="bt" title="${AMTIP.bt}">BLUETOOTH MIDI…</button>`:""}</div>${D.midiLoop?`<div class="amnote amwarn" role="alert" id="amloop">${amEsc(D.midiLoop)}</div>`:""}<div class="grow2"><span class="ilab">Monitor</span><span class="ammons" id="ammon" title="${AMTIP.monitor}">${amMonitor()}</span></div>${typeof openGlobal==="function"?`<div class="grow2"><span class="ilab"></span><button class="amlink" data-am="global" title="GLOBAL: the machine's own settings, kept in its memory">The machine's MIDI channel and sync are in GLOBAL</button></div>`:""}</section>

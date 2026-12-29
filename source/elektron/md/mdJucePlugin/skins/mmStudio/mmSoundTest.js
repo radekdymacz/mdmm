@@ -94,20 +94,20 @@ const box = (m, pg, name, v) => { P.S.sel = 0; P.S.tracks[0].m = m; const i = pg
 	check(ends.every(e => e === "-64 0 +63"), "BOFS and WOFS show -64 0 +63 at 0 64 127: " + ends.join(" | "));
 	const H = 100, W = 200, mid = (22 + H - 10) / 2, E = screen("fenv", mid), f = P.S.tracks[0].v.FLT;
 	const draw = (bofs, wofs) => { f[4] = 20; f[5] = 60; f[6] = bofs; f[7] = wofs; E.reset(); E.ED.fenv.draw(G2D, W, H); return E.drawn; };
-	draw(64, 64); check(/does nothing/.test(E.labelled), "both at 0 (64): the envelope does nothing");
-	draw(127, 0); check(/moves/.test(E.labelled) && E.drawn.length === 1, "an offset: the reach pane is labelled and the small pane draws the one envelope curve");
-	/* I-043: the big pane is the reach: a drag left or right covers the full BOFS / WOFS range, -64 to +63; the square pane has ATK and DEC only */
+	draw(64, 64); check(/depth 0/.test(E.labelled), "both at 0 (64): the envelope moves nothing, and the screen says so");
+	draw(127, 0); check(/attack/.test(E.labelled) && E.drawn.length === 1, "an offset: the screen names its handles and draws the one envelope curve");
+	/* the envelope is the screen (ATK, DEC); BOFS and WOFS are sliders beside it, a drag up or down covers -64 to +63 (I-043) */
 	const G = E.ED.fenv.geo(W, H), hs = () => E.ED.fenv.handles(W, H), at = k => hs().find(h => h.k === k);
-	check(G.side < G.bw && G.side <= W * 0.4 && G.side <= H, `the reach pane (${G.bw} px) is larger than the square envelope pane (${G.side} px)`);
-	check(hs().map(h => h.k).join(" ") === "BOFS WOFS ATK DEC", "the handles: BOFS WOFS in the reach pane, ATK DEC in the square: " + hs().map(h => h.k).join(" "));
-	f[6] = 64; f[7] = 64; at("BOFS").drag(-50, 0); at("WOFS").drag(5000, 90);
-	check(f[6] === 0 && f[7] === 127 && box("SWAVE-SAW", "FLT", "BOFS", f[6]).text === "-64" && box("SWAVE-SAW", "FLT", "WOFS", f[7]).text === "+63", `dragging BOFS to the left edge gives -64 and WOFS to the right edge +63 (${f[6]}, ${f[7]})`);
-	at("BOFS").drag(E.ED.fenv.X(G, 64), 0); check(f[6] === 64 && box("SWAVE-SAW", "FLT", "BOFS", f[6]).text === "0", "BOFS dragged onto the zero line is 0 (64)");
-	const xs = [0, 32, 64, 96, 127].map(v => E.ED.fenv.X(G, v)); at("WOFS").drag(xs[1], 0);
-	check(xs.every((x, k) => !k || x > xs[k - 1]) && f[7] === 32 && at("WOFS").x === xs[1], "the reach pane is linear: a value's dot sits where it was dragged");
-	f[6] = 90; f[7] = 40; f[4] = 40; const a0 = at("ATK").x, d0 = at("DEC").x; f[4] = 80; f[5] = 30;
-	check(at("ATK").x > a0 && at("DEC").x > G.sx && hs().filter(h => h.x < G.sx - 1).map(h => h.k).join() === "BOFS,WOFS" && at("ATK").x > G.sx && d0 > G.sx, "ATK and DEC sit inside the square pane, BOFS and WOFS in the big one");
-	f[4] = 0; f[5] = 60; at("ATK").drag(5000, 0); check(f[4] === 127 && f[6] === 90 && f[7] === 40, "ATK to the right edge of the square is 127 and leaves BOFS and WOFS alone");
+	check(G.sx > G.rw && G.sx + G.rw === W, `the envelope (${G.sx} px) is larger than its depth sliders (${G.rw} px)`);
+	check(hs().map(h => h.k).join(" ") === "BOFS WOFS ATK DEC", "the handles: BOFS WOFS ATK DEC: " + hs().map(h => h.k).join(" "));
+	f[6] = 64; f[7] = 64; at("BOFS").drag(0, 5000); at("WOFS").drag(0, -50);
+	check(f[6] === 0 && f[7] === 127 && box("SWAVE-SAW", "FLT", "BOFS", f[6]).text === "-64" && box("SWAVE-SAW", "FLT", "WOFS", f[7]).text === "+63", `dragging BOFS to the foot gives -64 and WOFS to the top +63 (${f[6]}, ${f[7]})`);
+	at("BOFS").drag(0, E.ED.fenv.Y(G, 64)); check(f[6] === 64 && box("SWAVE-SAW", "FLT", "BOFS", f[6]).text === "0", "BOFS dragged onto the zero line is 0 (64)");
+	const ys = [0, 32, 64, 96, 127].map(v => E.ED.fenv.Y(G, v)); at("WOFS").drag(0, ys[1]);
+	check(ys.every((y, k) => !k || y < ys[k - 1]) && f[7] === 32 && at("WOFS").y === ys[1], "the sliders are linear: a value's dot sits where it was dragged");
+	f[6] = 90; f[7] = 40; f[4] = 40; const a0 = at("ATK").x; f[4] = 80; f[5] = 30;
+	check(at("ATK").x > a0 && hs().filter(h => h.x < G.sx).map(h => h.k).join() === "ATK,DEC", "ATK and DEC sit on the envelope, BOFS and WOFS beside it");
+	f[4] = 0; f[5] = 60; at("ATK").drag(5000, 0); check(f[4] === 127 && f[6] === 90 && f[7] === 40, "ATK to the right edge is 127 and leaves BOFS and WOFS alone");
 	at("DEC").drag(0, 0); check(f[5] === 0, "DEC dragged left is 0");
 	const F = screen("flt", 0), fl = n => { E.reset(); F.ED.flt.draw(G2D, 200, H); return F.drawn.length; };
 	f[6] = 64; f[7] = 64; const none = fl(); f[6] = 30; const some = fl();

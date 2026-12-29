@@ -2229,9 +2229,9 @@ function drawKitLib(){const k=LIB.sel,cur=S.kit,ed=S.kitState==="edited",empty=S
  <div class="libacts"><div class="grp"><span class="ilab">Current K${nn(cur)}</span><button data-la="save" title="${KTIP.save}">Save</button><button class="danger" data-la="reload"${dis(!ed)} title="${KTIP.reload}">Reload</button></div>
   <div class="grp"><span class="ilab">Slot K${nn(k)}</span><button data-la="load"${dis(k===cur&&!ed)} title="${k===cur?"Already the current kit. Enter reloads it when it is edited. ":""}${KTIP.load} (Enter)">Load</button><button data-la="saveas"${dis(k===cur)} title="${k===cur?"This is the current slot: use Save. ":""}${KTIP.saveas}">Save as K${nn(k)}</button>
   <button data-la="copy" title="${KTIP.copy} (Cmd+C)">Copy</button><button data-la="paste"${dis(CLIP?.type!=="kit")} title="${CLIP?.type==="kit"?"Paste K"+nn(CLIP.from)+" "+escH(CLIP.name)+". ":"Copy a kit first. "}${KTIP.paste} (Cmd+V)">Paste</button>
-  <button class="danger" data-la="clear"${dis(empty)} title="${KTIP.clear} (Delete)">Clear</button><button data-la="rename" title="${KTIP.rename} (F2 or double-click)">Rename</button></div></div>
+  <button class="danger" data-la="clear"${dis(empty)} title="${KTIP.clear} (Delete)">Clear</button></div></div>
  <div class="libgrid kits" aria-label="64 kit slots">${Array.from({length:64},(_,i)=>kitSlot(i)).join("")}</div>
- <div class="libfoot"><span>Arrows move · Enter loads · F2 or double-click renames · Delete clears · drag a slot onto another to copy · Cmd+Z undoes · Esc closes</span><span class="fw" title="The machine keeps one UNDO KIT as the first entry of its kit list: the kit lost to the last load or overwrite. The editor's own undo works on top of it.">The machine also keeps an UNDO KIT</span></div>`}
+ <div class="libfoot"><span>Arrows move · Enter loads · click the name of the selected kit (or F2) to rename · Delete clears · drag a slot onto another to copy · Cmd+Z undoes · Esc closes</span><span class="fw" title="The machine keeps one UNDO KIT as the first entry of its kit list: the kit lost to the last load or overwrite. The editor's own undo works on top of it.">The machine also keeps an UNDO KIT</span></div>`}
 function patSlot(p){const cur=p===S.pat,q=p===S.queued&&!cur,has=hasPat(p),ext=S.mode==="EXTENDED";
  const tip=`${patName(p)} · ${has?patLen(p)+" steps"+(ext?" · kit "+kitName(S.patKit[p]):""):"empty"}${cur?" · current":""}${q?" · queued: starts at the pattern end":""}. Click queues, Shift+click switches now. Drag onto another slot to copy.`;
  return`<button class="ls ps${has?"":" empty"}${cur?" cur":""}${q?" q":""}" data-ps="${p}" draggable="${has}" aria-selected="${p===LIB.sel}" title="${escH(tip)}"><b>${patName(p)}</b><span>${has?patLen(p)+(ext?" · K"+nn(S.patKit[p]):""):"EMPTY"}</span></button>`}
@@ -2296,7 +2296,7 @@ function libAct(a){const k=LIB.sel,kit=LIB.open==="kit";
 document.addEventListener("click",e=>{if(!LIB.open)return;if($("#libpop").contains(e.target)||e.target.closest?.("#dlg,#kitf,#pat,#undo,#redo"))return;closeLib(false)},true);
 document.addEventListener("click",e=>{if(!LIB.open||!$("#libpop").contains(e.target)||e.target.closest?.("#lsin"))return;
  const a=e.target.closest("[data-la]");if(a){if(!a.disabled)libAct(a.dataset.la);return}
- const ks=e.target.closest("[data-ks]");if(ks){const k=+ks.dataset.ks;if(LIB.renaming!=null)finishRename(true);LIB.sel=k;drawLib(true);return}
+ const ks=e.target.closest("[data-ks]");if(ks){const k=+ks.dataset.ks;if(LIB.renaming!=null)finishRename(true);if(k===LIB.sel&&e.target.closest(".lsn")){startRename(k);return}LIB.sel=k;drawLib(true);return}
  const ps=e.target.closest("[data-ps]");if(ps){patGo(+ps.dataset.ps,e.shiftKey);return}
  const lb=e.target.closest("[data-lb]");if(lb){LIB.sel=+lb.dataset.lb*16+(LIB.sel&15);drawLib(true)}});
 document.addEventListener("dblclick",e=>{const ks=e.target.closest("#libpop [data-ks]");if(ks&&!e.target.closest("#lsin"))startRename(+ks.dataset.ks)});

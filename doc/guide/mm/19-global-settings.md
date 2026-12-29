@@ -197,7 +197,7 @@ Select a user waveform and click **Save .syx…**. [⇧]-click **Save .syx…** 
 
 ### Rename a waveform
 
-1. Select a user waveform and click **Rename**.
+1. Select a user waveform and click its name, beside its number.
 2. Type up to four characters: A to Z, 0 to 9, space and - + . / #. Press [ENTER].
 
 ### Copy a waveform

@@ -30,7 +30,7 @@ const SongSlots = (() => {
 		const cur = i === m.cur, ed = cur && m.edited, emp = empty(s, i, m), loaded = !!s && s.loaded;
 		const tip = `Song ${nn(i)} ${loaded ? (s.name || (s.rows ? "(no name)" : "(empty)")) : "(loading)"}${loaded && s.rows ? " · " + s.rows + " rows" : ""}`
 			+ `${cur ? " · the machine's song, " + (ed ? "edited here: the machine loads the edits when it is stopped" : "loaded") : ""}. `
-			+ "Click selects it (Load or Enter loads it); double-click or F2 renames; drag onto another slot to copy.";
+			+ "Click selects it (Load or Enter loads it); click the name of the selected song (or F2) to rename it; drag onto another slot to copy.";
 		const nm = naming && naming.slot === i
 			? `<input class="lsin" id="slin" maxlength="${m.nameMax}" value="${esc(naming.text)}" aria-label="${naming.mode === "saveas" ? "Name of the song saved to slot " + nn(i) : "Song name"}, up to ${m.nameMax} characters" spellcheck="false" autocomplete="off">`
 			: esc(label(s, i, m));
@@ -56,9 +56,9 @@ const SongSlots = (() => {
 			+ `<button class="cream" data-sa="save" title="SAVE SONG: the machine's song into its slot, with its name">Save</button>`
 			+ `<button data-sa="saveas"${dis(same || !loaded)} title="${same ? "The selected slot is the machine's song: Save stores it. " : ""}The machine's song, with a name, into slot ${nn(sel)}">Save to…</button></span>`
 			+ `<span class="sgrp"><button data-sa="copy"${dis(!loaded)} title="Copy the song (Cmd+C)">Copy</button><button data-sa="paste"${dis(m.clip == null || !loaded)} title="${esc(clipTip)}(Cmd+V)">Paste</button>`
-			+ `<button class="danger" data-sa="clear"${dis(!loaded || empty(s, sel, m))} title="Clear the song: its rows and its name are removed (Delete)">Clear</button><button data-sa="rename"${dis(!loaded)} title="Rename the song (F2 or double-click)">Rename</button></span></div>
+			+ `<button class="danger" data-sa="clear"${dis(!loaded || empty(s, sel, m))} title="Clear the song: its rows and its name are removed (Delete)">Clear</button></span></div>
  <div class="libgrid songs" role="listbox" aria-label="${m.count} song slots">${m.slots.map((x, i) => slotHtml(x, i, m)).join("")}</div>
- <div class="slfoot note">Arrows · Enter loads · F2 renames · drag a slot onto another = copy. The song being edited is always the one on the right.</div></aside>`;
+ <div class="slfoot note">Arrows · Enter loads · click the name of the selected song to rename it · drag a slot onto another = copy. The song being edited is always the one on the right.</div></aside>`;
 	}
 	function afterRender() {
 		const c = column(); if (!c) return;
@@ -117,7 +117,11 @@ const SongSlots = (() => {
 			if (!host || e.target.closest?.("#slin")) return;
 			const c = e.target.closest?.(".songlib"); if (!c) return;
 			const a = e.target.closest("[data-sa]"); if (a) { if (!a.disabled) act(a.dataset.sa); return; }
-			const s = e.target.closest("[data-ss]"); if (s) { if (naming) finishNaming(true); select(+s.dataset.ss); }
+			const s = e.target.closest("[data-ss]"); if (!s) return;
+			const i = +s.dataset.ss, was = !naming && i === sel && !e.altKey && !e.metaKey && !e.ctrlKey && e.target.closest(".lsn");
+			if (naming) finishNaming(true);
+			/* the name of the song that is selected already: typed in place */
+			if (was) startNaming(i, "rename"); else select(i);
 		});
 		dc.addEventListener("dblclick", e => {
 			const s = host && e.target.closest?.(".songlib [data-ss]");

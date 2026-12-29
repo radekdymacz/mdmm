@@ -1056,7 +1056,6 @@ canvas.ed,.edblank,#lanescroll,.lcdroll,.slotgrid,.lcdbox{box-shadow:0 0 0 2px v
 .hint{font-size:13px;color:var(--print3)}
 .hint b{color:var(--print2);font-weight:600}
 .pc.dis{opacity:.35;pointer-events:none}
-.pc .mod{position:absolute;right:4px;top:3px;font:9px var(--pix);color:var(--lcd);letter-spacing:0}
 .pc.lfot{box-shadow:inset 0 -2px 0 rgba(0,0,0,.35),inset 0 0 0 1px var(--lcd)}
 .pc.droptarget{outline:2px dashed var(--lcd);outline-offset:1px}
 .pc.dropok{outline:2px solid var(--led);outline-offset:1px}
@@ -1174,8 +1173,6 @@ canvas.roll{display:block;width:100%;height:330px;border-radius:4px;background:v
 .lfo3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px;align-items:start}
 .lfo3 canvas.ed{height:92px}
 .lfohead{display:flex;align-items:center;gap:8px}
-.lfohandle{width:26px;height:26px;padding:0;display:grid;place-items:center;border-radius:50%;cursor:grab;background:var(--cream);color:var(--creamtext);font:11px var(--pix);flex:none;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
-.lfohandle:active{cursor:grabbing}
 .lforoute{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
 .lforoute .kselbtn{height:26px;min-width:0;width:auto;flex:1}
 .lforoute .arrow{font:12px var(--pix);color:var(--print2)}
@@ -1436,7 +1433,6 @@ canvas.roll{width:100%;display:block;border-radius:4px;background:var(--lcd);box
 .shapes.w11 button{padding:1px 2px;flex:1;min-width:0;height:20px;display:grid;place-items:center}
 .shapes.w11 svg{width:18px;height:13px}
 .lfo3 .seg button{font-size:11px}
-.lfohandle{width:22px;height:22px;font-size:10px}
 .seqcards .card{gap:6px}
 .seqcards .dock3{gap:6px}
 .seqcards .arptrack{height:62px}
@@ -1677,7 +1673,6 @@ svg.route{width:100%;height:auto;aspect-ratio:1200/146;min-height:0}
 .strip6 .pc.mini{height:32px;padding:2px 6px 4px;display:grid;grid-template-rows:auto auto;align-content:center;justify-content:stretch;gap:1px}
 .strip6 .pc.mini span{font-size:9px;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .strip6 .pc.mini b{font-size:13px;line-height:1}
-.strip6 .pc.mini .mod{top:2px;right:3px}
 /* PAN: one bar, L to R, with the centre detent */
 .strip6 .pc.pan{height:24px;padding:0 6px;display:flex;justify-content:flex-start;gap:6px;align-items:center;cursor:ew-resize}
 .strip6 .pc.pan span{flex:none;order:0}.strip6 .pc.pan .pt{flex:1 1 auto;order:2}.strip6 .pc.pan b{flex:none;order:3;width:3.4ch}
@@ -1687,7 +1682,6 @@ svg.route{width:100%;height:auto;aspect-ratio:1200/146;min-height:0}
 .strip6 .pc.pan .pt{position:relative;height:6px;border-radius:1px;background:color-mix(in srgb,var(--keytext) 16%,transparent)}
 .strip6 .pc.pan .pt::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--keydim)}
 .strip6 .pc.pan .pt::after{content:"";position:absolute;top:0;bottom:0;left:var(--pl);width:var(--pw);background:var(--trig)}
-.strip6 .pc.pan .mod{position:static;order:1;flex:none}
 /* LEVEL: the scale, the fader, the readout */
 .strip6 .lvl{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:stretch;min-height:96px;padding:9px 0 7px;border-top:1px solid var(--rule)}
 .strip6 .lvl .scale{position:relative;margin-right:4px}
@@ -2442,7 +2436,8 @@ img,svg,canvas{-webkit-user-drag:none}
 .snd .mutg{all:unset;cursor:pointer;border-bottom:1px dashed currentColor;overflow:hidden;text-overflow:ellipsis}
 .snd .mutg[aria-pressed=true]{background:var(--lcd);color:var(--ink);padding:0 5px;border-radius:2px;border-bottom:0}
 .snd .lfohead{gap:8px;min-width:0}
-.snd .lfohandle{width:22px;height:22px;font-size:10px}
+.snd .mutg.lfohandle{cursor:grab;touch-action:none}
+body.cording,body.cording .snd .lfohandle{cursor:grabbing}
 .lfobody{display:grid;gap:5px}
 .lfobody .lforoute .kselbtn{height:24px;flex:1 1 0}
 .lfobody .lforoute .seg{flex:none;margin-left:6px;gap:7px}
@@ -2518,48 +2513,58 @@ body.dockother #rail .railparams>:is(.lpspace,.pagetabs,.pkcol),body.dockother #
 /* TRIG SETUP and TRANSPOSE: an LCD plate (the Sound page's plots) filling the picture area */
 .dkvis canvas.dkplot{flex:1 1 0;height:auto;min-height:0;width:100%}
 
-/* ===== Perform v2: a short keyboard at the bottom; the joystick a big square in the middle, its rows beside it.
+/* ===== Perform v3: a short keyboard at the bottom; the joystick a big square at the left, its rows beside it.
    The controls row takes the height the keyboard leaves; the stick is sized from the page height. ===== */
 /* The top row never shrinks below its cards (envelope, assign, mutes): in a short window the page scrolls (#main) instead of the cards printing over each other. */
-#main>.perf{flex:1 1 auto;min-height:min-content;grid-template-rows:minmax(300px,1fr);grid-auto-rows:auto}
-/* Perform, upper half, by scope: the multi envelope (all tracks), the track card (the selector, then the joystick or
-   the VEL / KEY panel, its assign rows and setup: per track), the mutes (global). The keyboard's mode keys sit under the mutes. */
-.perf3{--joy:clamp(200px,calc(100vh - 640px),400px);--gut:24px;grid-template-columns:minmax(0,1fr) 392px 320px!important;gap:var(--gut)!important;min-height:0;align-items:start!important}
+#main>.perf{flex:1 1 auto;min-height:min-content;grid-template-rows:auto;align-content:space-between;grid-auto-rows:auto}
+/* Perform, upper half: the stick, a big square at the left, its track, rows and setup beside it (per track); then the
+   mutes over a small multi envelope (all tracks). The keyboard's mode keys are a bar on the keyboard. */
+/* the stick takes the height the keyboard (--kb) and the rows around it leave, and never the width its rows need */
+.perf{--kb:clamp(96px,20vh,190px);--rest:246px}
+.perf.map{--kb:clamp(84px,14vh,150px);--rest:276px}
+.perf3{--joy:clamp(240px,min(calc(100vh - var(--kb) - var(--rest)),calc(100vw - 870px)),640px);--gut:24px;grid-template-columns:minmax(0,1fr) minmax(360px,440px)!important;gap:var(--gut)!important;min-height:0;align-items:stretch!important}
 .perf .card{align-content:start;grid-template-rows:none!important;gap:8px;min-width:0}
 .perf .card header{min-height:28px;align-items:center;flex-wrap:nowrap;white-space:nowrap}
 .perf .card header>span:not(.seg){min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--print2)}
-.perf .menvplot{position:relative;height:calc(var(--joy) + 76px);min-width:0}
+.perf .menvplot{position:relative;height:clamp(80px,calc(var(--joy) - 290px),140px);min-width:0}
 .perf .menvplot>canvas.ed{position:absolute;inset:0;width:100%;height:100%!important;min-height:0!important}
-.perf .trkcard .joy{width:var(--joy)!important;height:var(--joy)!important;max-width:100%;justify-self:center}
+.perf .trkcard{display:grid;grid-template-columns:var(--joy) minmax(0,1fr);gap:20px;align-items:start;padding:2px 0 0 2px!important}
+.perf .trkcard .joy{width:100%!important;height:var(--joy)!important}
+.perf .asgcol{display:grid;gap:9px;align-content:space-between;min-height:min(var(--joy),420px);min-width:0}
+.perf .asgcol .asrow select,.perf .asgcol .asrow .pc,.perf .asgcol .lkey{min-height:32px}
 .perf .asrows{display:grid;gap:6px}
 .perf .asrows .asrow{grid-template-columns:14px minmax(0,.8fr) minmax(0,1.2fr) 72px!important;gap:4px}
-.perf .trkcard{border-left:3px solid var(--led);padding-left:12px}
 .perf .hint,.perf .menvsay{font-size:12px;line-height:1.35;color:var(--print2)}
 .perf .menvsay,.perf .hint.onel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .perf .menvsay .menvto{display:inline;margin:0 0 0 6px}
-.perf .perfside{display:grid;gap:14px;align-content:start;min-width:0}
-.perf .kbcard .kbtitle{flex-wrap:wrap;white-space:normal;padding-right:0;gap:8px 12px}
-.perf .kbcard .kbhint{font-size:12px;color:var(--print2)}
-.perf .trkcard>.seg[data-set=astab]{flex-wrap:wrap;justify-self:start}
+.perf .perfside{display:grid;gap:16px;align-content:space-between;min-width:0;padding:2px 2px 0 0;min-height:min(calc(var(--joy) + 4px),430px);align-self:start}
+.perf .muterow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center}
+.perf .muterow .mutelab{margin:0}
+.perf .kbsec{display:grid;gap:8px}
+.perf .kbtitle{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-right:0}
+.perf .kbtitle .keyrow{display:flex;gap:4px}
+.perf .kbtitle .kbfollow{margin-left:auto}
+.perf .kbtitle h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.perf .kbhint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perf .asgcol>.seg[data-set=astab]{flex-wrap:wrap;justify-self:start}
 .perf .trksel{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
-.perf .trksel button{display:grid;gap:1px;justify-items:center;height:40px;padding:0 2px;min-width:0}
+.perf .trksel button{display:grid;gap:1px;justify-items:center;align-content:center;height:48px;padding:0 2px;min-width:0}
 .perf .trksel button b{font:600 12px var(--mono)}
 .perf .trksel button small{font:500 9px var(--sans);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .joy.padinfo{display:grid;align-content:center;justify-items:center;gap:8px;padding:0 18px;text-align:center;cursor:default;box-sizing:border-box}
 .joy.padinfo b{font:24px var(--pix);color:var(--ink)}
 .joy.padinfo span{font-size:12px;line-height:1.4;color:var(--print2)}
-.perf.map .perf3{--joy:clamp(150px,calc(100vh - 780px),400px)}
 .joy small.jl{left:5px;top:50%;transform:translateY(-50%)}
 .joy small.jr{right:5px;top:50%;transform:translateY(-50%)}
 .joy small.ju{left:50%;top:4px;transform:translateX(-50%)}
 .joy small.jd{left:50%;bottom:4px;transform:translateX(-50%)}
-.joy .knobj{width:28px;height:28px;margin:-14px 0 0 -14px}
+.joy .knobj{width:36px;height:36px;margin:-18px 0 0 -18px}
 .perf3 .joy small{font-size:11px}
 .perf3 .card header{flex-wrap:nowrap;white-space:nowrap;min-width:0}
 .perf3 .card header>span:not(.seg){min-width:0;overflow:hidden;text-overflow:ellipsis}
-.perf3 .mutes12 button{height:40px}
-.perf .kb{height:clamp(96px,20vh,190px)!important}
-.perf.map .kb{height:clamp(84px,14vh,150px)!important}
+.perf3 .mutes12 button{height:36px}
+.perf .kb,.perf.map .kb{height:var(--kb)!important}
+@media (max-height:780px){.perf{--kb:104px}.perf.map{--kb:84px}.perf3 .mutes12 button{height:30px}.perf .perfside{gap:8px}}
 /* Song, as the Machinedrum Editor's: the arrangement's 200 slots fill the page across and down (13 rows of 16
    share the height); the left column (patterns, selected row) scrolls on its own. One column below 1100 px. */
 @media (min-width:1240px){
@@ -2991,6 +2996,15 @@ body{background-color:var(--plate);background-image:var(--look-plate)}
 #rail .pk.has[aria-pressed=true]>i{color:#b01e15}
 
 /* the faders */
+/* a name that a click edits in place: the text cursor and a line under it on hover */
+.ls[aria-selected=true] .lsn,.nameedit{cursor:text}
+.ls[aria-selected=true]:hover .lsn,.nameedit:hover{text-decoration:underline dotted;text-underline-offset:3px}
+button.nameedit{all:unset;box-sizing:border-box;cursor:text}
+button.nameedit:focus-visible{outline:2px solid var(--led);outline-offset:2px}
+button.nameedit[disabled],button.nameedit[data-capna]{cursor:default;text-decoration:none}
+.lsin.rnamein{width:7ch;height:18px;font-size:13px;outline:0}
+/* one even slot: the cap and the number say the level, the slot does not change under the cap */
+.fader .tr i{display:none}
 .fader .tr{border-radius:2px;box-shadow:inset 1px 0 0 rgba(0,0,0,.55),1px 0 0 rgba(255,255,255,.32)}
 .fader .cap2{border-radius:2px;background-color:var(--knob);background-image:linear-gradient(to bottom,rgba(255,255,255,.17) 0,rgba(255,255,255,.035) 42%,rgba(0,0,0,.09) 60%,rgba(0,0,0,.24) 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.58),inset 1px 0 0 rgba(255,255,255,.1),inset -1px 0 0 rgba(0,0,0,.28),0 2px 0 rgba(0,0,0,.2)}
 .fader .cap2::after{content:"";position:absolute;left:4px;right:4px;top:6px;height:2px;background:var(--keytext);pointer-events:none}
@@ -3004,9 +3018,8 @@ body{background-color:var(--plate);background-image:var(--look-plate)}
 :root{--look-frame:var(--bezel)}
 /* the rail shares its row with three keys on the Pattern page: 11 px, so a nine-character machine name is whole */
 .ws-seq .rail .th .nm b{font-size:11px!important}
-/* a modulated value: "~1" over the name, never over the number (.hasmod: 60-ui.js, syncControls) */
-.snd .pc>.mod{left:9px;right:auto;top:2px;font:500 8px/8px var(--mono);letter-spacing:0;color:var(--lcd);pointer-events:none}
-.snd .pc.hasmod>span{align-self:flex-end;line-height:10px;margin-bottom:5px}
+/* a value an LFO moves (.hasmod: 60-ui.js, syncControls): its name in the display's colour; the tip says which LFO */
+.pc.hasmod>span{color:var(--lcd)}
 /* the mixer's small labels */
 .strip6 .pc.mini>span,.strip6 .pc.pan>span{font-size:10px;line-height:11px;letter-spacing:.04em}
 .strip6 .lvl .scale i,.strip6 .lcap{font-size:10px}
@@ -3014,6 +3027,10 @@ body{background-color:var(--plate);background-image:var(--look-plate)}
 .perf .menvsay{white-space:normal!important;overflow:visible;text-overflow:clip;line-height:16px;color:var(--print2)}
 .perf .menvsay .menvto{display:block;margin:4px 0 0}
 .perf .trksel button small{font-size:10px;line-height:12px;letter-spacing:.02em}
+/* the caption stands at the foot of the fader: clear of the number when the level is high */
+.strip6 .lcap{align-self:end;margin:0 0 -3px}
+/* POLY's x6 stands in the key's corner, clear of its two lines */
+.perf .trksel .x6{position:absolute;right:2px;top:2px;margin:0}
 
 /* ===== The real machine's states (not in the mockup) ===== */
 .statusline,.errline{margin:6px 0 0;padding:6px 10px;border-radius:3px;font:12px var(--pix);text-transform:uppercase}

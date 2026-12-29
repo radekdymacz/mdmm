@@ -230,7 +230,7 @@ window.MMDiagnostics = {};
 			V().goWs("perform"); await sleep(300);
 			$('[data-pmode="map"]').click(); await sleep(400);
 			try {
-				const joy = $("#joy")?.getBoundingClientRect(), tbl = $("#main .mapsum")?.getBoundingClientRect(), card = $(".asgcard")?.getBoundingClientRect();
+				const joy = $("#joy")?.getBoundingClientRect(), tbl = $("#main .mapsum")?.getBoundingClientRect(), card = $("#main .trkcard")?.getBoundingClientRect();
 				if (!tbl || tbl.height < 20) throw new Error("the map card is not shown");
 				if ($("#main table.mmap")) throw new Error("the map table is on the page (it has its own window)");
 				if (joy && joy.width > 0 && (joy.bottom > tbl.top + 1 || joy.right > card.right + 1)) throw new Error(`the stick (${Math.round(joy.width)} px, bottom ${Math.round(joy.bottom)}) covers the map card (top ${Math.round(tbl.top)}) at ${innerWidth} x ${innerHeight}`);

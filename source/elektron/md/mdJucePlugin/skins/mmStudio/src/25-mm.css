@@ -128,7 +128,8 @@ img,svg,canvas{-webkit-user-drag:none}
 .snd .mutg{all:unset;cursor:pointer;border-bottom:1px dashed currentColor;overflow:hidden;text-overflow:ellipsis}
 .snd .mutg[aria-pressed=true]{background:var(--lcd);color:var(--ink);padding:0 5px;border-radius:2px;border-bottom:0}
 .snd .lfohead{gap:8px;min-width:0}
-.snd .lfohandle{width:22px;height:22px;font-size:10px}
+.snd .mutg.lfohandle{cursor:grab;touch-action:none}
+body.cording,body.cording .snd .lfohandle{cursor:grabbing}
 .lfobody{display:grid;gap:5px}
 .lfobody .lforoute .kselbtn{height:24px;flex:1 1 0}
 .lfobody .lforoute .seg{flex:none;margin-left:6px;gap:7px}
@@ -204,48 +205,58 @@ body.dockother #rail .railparams>:is(.lpspace,.pagetabs,.pkcol),body.dockother #
 /* TRIG SETUP and TRANSPOSE: an LCD plate (the Sound page's plots) filling the picture area */
 .dkvis canvas.dkplot{flex:1 1 0;height:auto;min-height:0;width:100%}
 
-/* ===== Perform v2: a short keyboard at the bottom; the joystick a big square in the middle, its rows beside it.
+/* ===== Perform v3: a short keyboard at the bottom; the joystick a big square at the left, its rows beside it.
    The controls row takes the height the keyboard leaves; the stick is sized from the page height. ===== */
 /* The top row never shrinks below its cards (envelope, assign, mutes): in a short window the page scrolls (#main) instead of the cards printing over each other. */
-#main>.perf{flex:1 1 auto;min-height:min-content;grid-template-rows:minmax(300px,1fr);grid-auto-rows:auto}
-/* Perform, upper half, by scope: the multi envelope (all tracks), the track card (the selector, then the joystick or
-   the VEL / KEY panel, its assign rows and setup: per track), the mutes (global). The keyboard's mode keys sit under the mutes. */
-.perf3{--joy:clamp(200px,calc(100vh - 640px),400px);--gut:24px;grid-template-columns:minmax(0,1fr) 392px 320px!important;gap:var(--gut)!important;min-height:0;align-items:start!important}
+#main>.perf{flex:1 1 auto;min-height:min-content;grid-template-rows:auto;align-content:space-between;grid-auto-rows:auto}
+/* Perform, upper half: the stick, a big square at the left, its track, rows and setup beside it (per track); then the
+   mutes over a small multi envelope (all tracks). The keyboard's mode keys are a bar on the keyboard. */
+/* the stick takes the height the keyboard (--kb) and the rows around it leave, and never the width its rows need */
+.perf{--kb:clamp(96px,20vh,190px);--rest:246px}
+.perf.map{--kb:clamp(84px,14vh,150px);--rest:276px}
+.perf3{--joy:clamp(240px,min(calc(100vh - var(--kb) - var(--rest)),calc(100vw - 870px)),640px);--gut:24px;grid-template-columns:minmax(0,1fr) minmax(360px,440px)!important;gap:var(--gut)!important;min-height:0;align-items:stretch!important}
 .perf .card{align-content:start;grid-template-rows:none!important;gap:8px;min-width:0}
 .perf .card header{min-height:28px;align-items:center;flex-wrap:nowrap;white-space:nowrap}
 .perf .card header>span:not(.seg){min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--print2)}
-.perf .menvplot{position:relative;height:calc(var(--joy) + 76px);min-width:0}
+.perf .menvplot{position:relative;height:clamp(80px,calc(var(--joy) - 290px),140px);min-width:0}
 .perf .menvplot>canvas.ed{position:absolute;inset:0;width:100%;height:100%!important;min-height:0!important}
-.perf .trkcard .joy{width:var(--joy)!important;height:var(--joy)!important;max-width:100%;justify-self:center}
+.perf .trkcard{display:grid;grid-template-columns:var(--joy) minmax(0,1fr);gap:20px;align-items:start;padding:2px 0 0 2px!important}
+.perf .trkcard .joy{width:100%!important;height:var(--joy)!important}
+.perf .asgcol{display:grid;gap:9px;align-content:space-between;min-height:min(var(--joy),420px);min-width:0}
+.perf .asgcol .asrow select,.perf .asgcol .asrow .pc,.perf .asgcol .lkey{min-height:32px}
 .perf .asrows{display:grid;gap:6px}
 .perf .asrows .asrow{grid-template-columns:14px minmax(0,.8fr) minmax(0,1.2fr) 72px!important;gap:4px}
-.perf .trkcard{border-left:3px solid var(--led);padding-left:12px}
 .perf .hint,.perf .menvsay{font-size:12px;line-height:1.35;color:var(--print2)}
 .perf .menvsay,.perf .hint.onel{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .perf .menvsay .menvto{display:inline;margin:0 0 0 6px}
-.perf .perfside{display:grid;gap:14px;align-content:start;min-width:0}
-.perf .kbcard .kbtitle{flex-wrap:wrap;white-space:normal;padding-right:0;gap:8px 12px}
-.perf .kbcard .kbhint{font-size:12px;color:var(--print2)}
-.perf .trkcard>.seg[data-set=astab]{flex-wrap:wrap;justify-self:start}
+.perf .perfside{display:grid;gap:16px;align-content:space-between;min-width:0;padding:2px 2px 0 0;min-height:min(calc(var(--joy) + 4px),430px);align-self:start}
+.perf .muterow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center}
+.perf .muterow .mutelab{margin:0}
+.perf .kbsec{display:grid;gap:8px}
+.perf .kbtitle{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-right:0}
+.perf .kbtitle .keyrow{display:flex;gap:4px}
+.perf .kbtitle .kbfollow{margin-left:auto}
+.perf .kbtitle h3{margin:0;font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.perf .kbhint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perf .asgcol>.seg[data-set=astab]{flex-wrap:wrap;justify-self:start}
 .perf .trksel{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
-.perf .trksel button{display:grid;gap:1px;justify-items:center;height:40px;padding:0 2px;min-width:0}
+.perf .trksel button{display:grid;gap:1px;justify-items:center;align-content:center;height:48px;padding:0 2px;min-width:0}
 .perf .trksel button b{font:600 12px var(--mono)}
 .perf .trksel button small{font:500 9px var(--sans);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .joy.padinfo{display:grid;align-content:center;justify-items:center;gap:8px;padding:0 18px;text-align:center;cursor:default;box-sizing:border-box}
 .joy.padinfo b{font:24px var(--pix);color:var(--ink)}
 .joy.padinfo span{font-size:12px;line-height:1.4;color:var(--print2)}
-.perf.map .perf3{--joy:clamp(150px,calc(100vh - 780px),400px)}
 .joy small.jl{left:5px;top:50%;transform:translateY(-50%)}
 .joy small.jr{right:5px;top:50%;transform:translateY(-50%)}
 .joy small.ju{left:50%;top:4px;transform:translateX(-50%)}
 .joy small.jd{left:50%;bottom:4px;transform:translateX(-50%)}
-.joy .knobj{width:28px;height:28px;margin:-14px 0 0 -14px}
+.joy .knobj{width:36px;height:36px;margin:-18px 0 0 -18px}
 .perf3 .joy small{font-size:11px}
 .perf3 .card header{flex-wrap:nowrap;white-space:nowrap;min-width:0}
 .perf3 .card header>span:not(.seg){min-width:0;overflow:hidden;text-overflow:ellipsis}
-.perf3 .mutes12 button{height:40px}
-.perf .kb{height:clamp(96px,20vh,190px)!important}
-.perf.map .kb{height:clamp(84px,14vh,150px)!important}
+.perf3 .mutes12 button{height:36px}
+.perf .kb,.perf.map .kb{height:var(--kb)!important}
+@media (max-height:780px){.perf{--kb:104px}.perf.map{--kb:84px}.perf3 .mutes12 button{height:30px}.perf .perfside{gap:8px}}
 /* Song, as the Machinedrum Editor's: the arrangement's 200 slots fill the page across and down (13 rows of 16
    share the height); the left column (patterns, selected row) scrolls on its own. One column below 1100 px. */
 @media (min-width:1240px){

@@ -1611,23 +1611,23 @@ const MmJourneys = (() => {
 			{ ...undoKey, act: u => { blur(); u.key("z", { cmd: true }); }, machine: c => ok(kitT(0) === c.k0, "kit not back"), within: 15000 }
 		]
 	};
-	/* I-043: the filter envelope's reach pane: a drag left or right on its BOFS and WOFS dots covers -64 to +63 */
+	/* I-043: the filter envelope's reach pane: a drag up or down on its BOFS and WOFS sliders covers -64 to +63 */
 	const filterEnv = {
 		name: "mm-sound-filter-env", proves: [],
 		steps: [
 			go("sound"), sel(0),
-			{ say: "drag the BOFS dot of the filter envelope screen to the left edge", act: async (u, c) => {
+			{ say: "drag the BOFS slider of the filter envelope screen to its foot", act: async (u, c) => {
 				const cv = $1('#main canvas.ed[data-ed="fenv"]'); if (!cv) throw new Error("no filter envelope screen"); c.cv = cv; c.b0 = wk().tracks[0].pages[2][6]; c.w0 = wk().tracks[0].pages[2][7];
 				const r = cv.getBoundingClientRect(), h = ED.fenv.handles(r.width, r.height, cv).find(x => x.k === "BOFS");
-				await u.drag(cv, [[-20, 0], [-80, 0], [-300, 0]], {}, { fx: h.x / r.width, fy: h.y / r.height }); },
+				await u.drag(cv, [[0, 20], [0, 80], [0, 300]], {}, { fx: h.x / r.width, fy: h.y / r.height }); },
 				screen: () => ok(valueText('#main .pc[data-g="FLT"][data-n="6"]') === "-64", "BOFS shows " + valueText('#main .pc[data-g="FLT"][data-n="6"]')),
 				machine: () => ok(wk().tracks[0].pages[2][6] === 0, "kit BOFS " + wk().tracks[0].pages[2][6]), within: 8000 },
-			{ say: "drag the WOFS dot to the right edge", act: async u => {
+			{ say: "drag the WOFS slider to the top", act: async u => {
 				const cv = $1('#main canvas.ed[data-ed="fenv"]'), r = cv.getBoundingClientRect(), h = ED.fenv.handles(r.width, r.height, cv).find(x => x.k === "WOFS");
-				await u.drag(cv, [[20, 0], [80, 0], [300, 0]], {}, { fx: h.x / r.width, fy: h.y / r.height }); },
+				await u.drag(cv, [[0, -20], [0, -80], [0, -300]], {}, { fx: h.x / r.width, fy: h.y / r.height }); },
 				screen: () => ok(valueText('#main .pc[data-g="FLT"][data-n="7"]') === "+63", "WOFS shows " + valueText('#main .pc[data-g="FLT"][data-n="7"]')),
 				machine: () => ok(wk().tracks[0].pages[2][7] === 127, "kit WOFS " + wk().tracks[0].pages[2][7]), within: 8000 },
-			{ say: "drag the ATK dot of the small square screen: BOFS stays", act: async (u, c) => {
+			{ say: "drag the peak of the envelope: ATK moves, BOFS stays", act: async (u, c) => {
 				const cv = $1('#main canvas.ed[data-ed="fenv"]'), r = cv.getBoundingClientRect(), h = ED.fenv.handles(r.width, r.height, cv).find(x => x.k === "ATK"); c.a0 = wk().tracks[0].pages[2][4];
 				await u.drag(cv, [[10, 0], [20, 0], [30, 0]], {}, { fx: h.x / r.width, fy: h.y / r.height }); },
 				machine: c => ok(wk().tracks[0].pages[2][4] !== c.a0 && wk().tracks[0].pages[2][6] === 0, `ATK ${wk().tracks[0].pages[2][4]} (was ${c.a0}), BOFS ${wk().tracks[0].pages[2][6]}`), within: 8000 }
@@ -1810,28 +1810,30 @@ const MmJourneys = (() => {
 				for (const pl of ["mk1", "mk2"]) { if (S().plate !== pl) await platePick(u); await until(() => S().plate === pl, 1500); await sleep(150); c.seen[pl] = ["--plate", "--plate2", "--plate3", "--lcd", "--scr"].map(cssTok); c.led = c.led || {}; c.led[pl] = cssTok("--ledoff"); const roll = $1("#seq canvas.roll"), lcd = $1(".lcdpanel"); c.seen[pl].push(roll ? getComputedStyle(roll).backgroundColor : "no roll", lcd ? getComputedStyle(lcd).backgroundColor : "no lcd"); } },
 				screen: c => ok(["mk1", "mk2"].every(pl => c.seen[pl] && c.seen[pl].slice(0, 3).join() === "#d9dad6,#cdcec9,#e5e6e2" && c.seen[pl][4] === "#cdcec9" && (c.seen[pl][5] === "rgb(205, 206, 201)" || c.seen[pl][5] === "no roll")) && c.led.mk1 === c.led.mk2 && /^#[78]/.test(c.led.mk2) && parseInt(c.led.mk2.slice(1, 3), 16) > parseInt(c.led.mk2.slice(5, 7), 16) + 30 && c.seen.mk1[3] === "#b6d2e8" && c.seen.mk2[3] === "#dfeaf1" && c.seen.mk1[6] === "rgb(182, 210, 232)" && c.seen.mk2[6] === "rgb(223, 234, 241)", JSON.stringify(c.seen) + JSON.stringify(c.led)) }],
 		async tidy(u, c) { if (c.p0 && S().plate !== c.p0) await platePick(u); } };
-	/* Radek's review 2026-10-15: left to right the multi envelope, the joystick, the setup and the mutes; the envelope's screen
-	   and the stick's pad start on one line and are as tall as each other; the assign rows sit under the pad, the ADSR faders under the screen. */
+	/* Radek's review 2026-12-29: the stick big at the left, its track and assign rows beside it; the mutes over a small multi
+	   envelope, the ADSR faders under its screen; the keyboard's mode keys in one bar on the keyboard. */
 	const performLayout = {
 		name: "mm-perform-layout", proves: ["MM-160"],
 		steps: [
 			go("perform"),
-			{ say: "Perform by scope: the multi envelope (all tracks), the Track card (selector, tabs, stick, assign rows), the mutes (global), left to right; one header line; the faders under the screen, the rows under the pad; the six machine names whole",
+			{ say: "Perform: the stick at the left, bigger than the multi envelope's screen, its rows beside it, then the mutes (global) over the multi envelope (all tracks); one header line; the faders under the screen; the keyboard's keys in one line on the keyboard; the six machine names whole",
 				act: async (u, c) => { c.bad = []; u.click('[data-set="astab"] button[data-v="JOY RL"]'); await sleep(300);
 					const r = q => $1(q)?.getBoundingClientRect(), cv = r(".menvplot"), pad = r("#joy"), trk = r(".trkcard"), mu = r(".mutecard"), row = r(".trkcard .asrow"), fad = r('.menvcard .pc[data-n="ATK"]');
 					if (![cv, pad, trk, mu, row, fad].every(Boolean)) { c.bad.push("a part is missing"); return; }
-					if (!(cv.right <= trk.left && trk.right <= mu.left)) c.bad.push("order");
-					if (row.top < pad.bottom - 1 || fad.top < cv.bottom - 1) c.bad.push("controls not under their picture");
-					c.heads = $all(".perf3 > .card > header").map(h => Math.round(h.getBoundingClientRect().top)); if (new Set(c.heads).size > 1) c.bad.push("header tops " + c.heads.join(","));
-					const sc = [".menvcard", ".trkcard", ".mutecard"].map(q => $1(q + " > header > span:not(.seg)")?.textContent.trim()); if (!/^all tracks/.test(sc[0]) || sc[2] !== "global" || !/\S/.test(sc[1])) c.bad.push("scopes " + sc.join(" | "));
+					if (!(pad.right <= row.left && trk.right <= mu.left && mu.bottom <= cv.top)) c.bad.push("order");
+					if (pad.width < 240 || Math.abs(pad.width - pad.height) > 1 || pad.height < cv.height * 2) c.bad.push(`the stick's pad ${Math.round(pad.width)} x ${Math.round(pad.height)}, the envelope's screen ${Math.round(cv.height)} high`);
+					if (fad.top < cv.bottom - 1) c.bad.push("the faders are not under the screen");
+					const line = $all(".kbtitle [data-pmode],.kbtitle [data-kbfollow],.kbtitle [data-kboct]").map(e => { const q = e.getBoundingClientRect(); return q.top + q.height / 2; }); if (Math.max(...line) - Math.min(...line) > 1.5 || Math.max(...line) > r("#kb").top) c.bad.push("the keyboard's keys are not one line above it");
+					c.heads = $all(".asgcol > header, .mutecard > header").map(h => Math.round(h.getBoundingClientRect().top)); if (new Set(c.heads).size > 1) c.bad.push("header tops " + c.heads.join(","));
+					const sc = [".menvcard", ".asgcol", ".mutecard"].map(q => $1(q + " > header > span:not(.seg)")?.textContent.trim()); if (!/^all tracks/.test(sc[0]) || sc[2] !== "global" || !/\S/.test(sc[1])) c.bad.push("scopes " + sc.join(" | "));
 					c.bad.push(...Journey.cutText($1(".perf3")).filter(x => !/menvsay|hint/.test(x)), ...Journey.spills(".trksel small"), ...Journey.overlaps(".trkcard .asrow select", ".trkcard .asrow .pc")); },
 				screen: c => ok(!c.bad.length, c.bad.join(" | ")) },
 			{ say: "the selector: T3 sets the selected track (the assign rows and the track list follow), T1 sets it back",
 				act: async (u, c) => { c.r0 = $all(".trkcard .asrow select").map(x => x.value).join(); u.click('[data-set="astrk"] button[data-v="2"]'); await sleep(400); c.r3 = $all(".trkcard .asrow select").map(x => x.value).join(); c.sel3 = S().sel; c.pressed3 = pressed('[data-set="astrk"] button[data-v="2"]'); c.head3 = $1(".trkcard header span")?.textContent; },
-				screen: c => ok(c.sel3 === 2 && c.pressed3 && c.head3 === ($1('[data-set="astrk"] button[data-v="2"] small')?.textContent || "").trim(), `sel ${c.sel3}, pressed ${c.pressed3}, scope "${c.head3}"`) },
+				screen: c => ok(c.sel3 === 2 && c.pressed3 && c.head3 === "T3 · " + ($1('[data-set="astrk"] button[data-v="2"] small')?.textContent || "").trim(), `sel ${c.sel3}, pressed ${c.pressed3}, scope "${c.head3}"`) },
 			{ say: "T1 again: back", act: async u => { u.click('[data-set="astrk"] button[data-v="0"]'); await sleep(300); },
 				screen: () => ok(S().sel === 0 && pressed('[data-set="astrk"] button[data-v="0"]'), "sel " + S().sel) },
-			{ say: "the VEL tab: the pad's place shows what the tab means, the two rows stay under it", act: async u => { u.click('[data-set="astab"] button[data-v="VEL"]'); await sleep(300); },
+			{ say: "the VEL tab: the pad's place shows what the tab means, the two rows stay beside it", act: async u => { u.click('[data-set="astab"] button[data-v="VEL"]'); await sleep(300); },
 				screen: () => { const p = $1(".trkcard .padinfo"); return ok(!!p && !$1("#joy") && $all(".trkcard .asrow").length === 2, "pad box " + !!p); } }
 		],
 		async tidy(u) { u.click('[data-set="astab"] button[data-v="JOY RL"]'); }
@@ -1915,7 +1917,7 @@ const MmJourneys = (() => {
 		name: "mm-lib-kit-rename-undo", proves: ["MM-100", "MM-X22"],
 		steps: [
 			openKits2, altPick(c => { const k = otherSlot(); c.n0 = MmConvert.kitName(I().doc("kit", k)); return k; }),
-			{ say: "click Rename, type JOURNEY, press Enter and answer", act: async (u, c) => { u.click('#libpop [data-la="rename"]'); await sleep(250); u.type("#lsin", "JOURNEY"); await sleep(100); u.key("Enter"); await answer(u, c); }, machine: c => ok(MmConvert.kitName(I().doc("kit", c.sel)).trim() === "JOURNEY", "name " + MmConvert.kitName(I().doc("kit", c.sel))), within: 25000 },
+			{ say: "click the name, type JOURNEY, press Enter and answer", act: async (u, c) => { u.click('#libpop .ls[aria-selected="true"] .lsn'); await sleep(250); u.type("#lsin", "JOURNEY"); await sleep(100); u.key("Enter"); await answer(u, c); }, machine: c => ok(MmConvert.kitName(I().doc("kit", c.sel)).trim() === "JOURNEY", "name " + MmConvert.kitName(I().doc("kit", c.sel))), within: 25000 },
 			{ ...undoKey, machine: c => ok(MmConvert.kitName(I().doc("kit", c.sel)) === c.n0, "name " + MmConvert.kitName(I().doc("kit", c.sel))), within: 25000 },
 			{ say: "press Escape", act: u => u.key("Escape"), screen: () => ok($1("#libpop").hidden, "open") }
 		]
@@ -2799,7 +2801,7 @@ const MmJourneys = (() => {
 			...dgLoad(19, "a one-cycle WAV"),
 			{ say: "click Save .syx\u2026: the waveform is written to a file", act: (u, c) => { c.n = syxNews.length; u.click('#globpop [data-ga="dpsave"]'); },
 				screen: c => { const m = syxNews.length > c.n && lastExport(); return ok(!!m && m.ok && /1 waveform\.$/.test(m.text), m ? m.text : "no export yet"); }, within: dgWait },
-			{ say: "click Rename, type AB, press Enter: W20 is named AB", act: async (u, c) => { c.nm ??= dgName(19); await until(dgIdle, dgWait); u.click('#globpop [data-ga="dprename"]'); await sleep(250); u.type("#dpin", "ab"); await sleep(100); u.key("Enter"); },
+			{ say: "click the name, type AB, press Enter: W20 is named AB", act: async (u, c) => { c.nm ??= dgName(19); await until(dgIdle, dgWait); u.click('#globpop [data-ga="dprename"]'); await sleep(250); u.type("#dpin", "ab"); await sleep(100); u.key("Enter"); },
 				screen: () => ok(dgIdle() && dgName(19) === "uAB", "W20 " + dgName(19)), within: dgWait },
 			{ say: "click Copy, then W30 and Paste: W30 holds the same waveform (nothing asked over a factory position)", act: async u => { await until(dgIdle, dgWait); u.click('#globpop [data-ga="dpcopy"]'); await sleep(200); u.click(dgKey(29)); await sleep(200); u.click('#globpop [data-ga="dppaste"]'); },
 				screen: () => ok(!dlgShown() && dgIdle() && dgUser(29) && dgName(29) === "uAB", `asked ${dlgShown()}, W30 user ${dgUser(29)} "${dgName(29)}"`), within: dgWait },
@@ -2816,7 +2818,7 @@ const MmJourneys = (() => {
 	};
 	/* B-195: many machine jobs in one editor (the firmware's DIGIPRO MGR stalled the eighth): a Load into W40, thirteen renames, an Erase;
 	   each job must end with what it asked. The machine tiers only (the page tier's host has no DIGIPRO MGR) */
-	const dgRename = (n, name) => ({ say: `click Rename, type ${name}, press Enter: W${n + 1} is named ${name.toUpperCase()}`,
+	const dgRename = (n, name) => ({ say: `click the name, type ${name}, press Enter: W${n + 1} is named ${name.toUpperCase()}`,
 		act: async u => { await until(dgIdle, dgWait); u.click('#globpop [data-ga="dprename"]'); await sleep(250); u.type("#dpin", name); await sleep(100); u.key("Enter"); },
 		screen: () => ok(dgIdle() && dgName(n) === "u" + name.toUpperCase(), `W${n + 1} ${dgName(n)}, news ${$1("#globpop .dpnews")?.textContent}`), within: dgWait });
 	const digiproJobsJ = {
@@ -3279,13 +3281,13 @@ const MmJourneys = (() => {
 			{ say: "all eighteen LFOs (three on each of the six tracks): SPD of each moves only its own cell, on its track's channel, with the CC of its own LFO (93, 109, 117)", act: async (u, c) => { c.bad = []; c.n = 0;
 					for (let t = 0; t < 6; t++) { u.click(rail(t)); await sleep(250); for (const g of ["LF1", "LF2", "LF3"]) { const e = checkBox(await nudgeBox(u, t, g, 5), t, g, 5); if (e) c.bad.push(`T${t + 1} ${g}: ${e}`); else c.n++; } } },
 				screen: c => ok(!c.bad.length, c.bad.slice(0, 4).join(" | ")), machine: c => ok(c.n === 18, c.n + " of 18"), within: 1000 },
-			{ say: "two LFOs on one target add: LFO 1 and LFO 2 of track 1 both on FLT BASE with depth: the value shows ~12", act: async (u, c) => { u.click(rail(0)); await sleep(300);
+			{ say: "two LFOs on one target add: LFO 1 and LFO 2 of track 1 both on FLT BASE with depth: the value is marked and its tip names both", act: async (u, c) => { u.click(rail(0)); await sleep(300);
 					/* The earlier persistence check routes LFO 3 to FILTER; this case needs exactly two sources. */
 					await choose(u, "lp3", 0); await until(() => lfoPage(0, 3) === 0, 3000);
 					for (const [k, n] of [[1, 5], [2, 6]]) { await choose(u, "lp" + k, 3); await choose(u, "ld" + k, 0); await until(() => lfoPage(0, k) === 3 && lfoDest(0, k) === 0, 3000);
 						const q = `#main .pc[data-g="LF${k}"][data-n="7"]`; u.click(q, { cmd: true }); typeIn(u, "80"); await until(() => lfoCell(0, k, 7) === 80, 3000); }
-					await sleep(300); c.t = $1('#main .pc[data-g="FLT"][data-n="0"] .mod')?.textContent; c.ti = $1('#main .pc[data-g="FLT"][data-n="0"]')?.title; },
-				screen: c => ok(c.t === "~12" && /LFO 1 \+ 2/.test(c.ti), `badge ${c.t}, title ${c.ti}`), machine: () => ok(lfoPage(0, 1) === 3 && lfoPage(0, 2) === 3 && lfoDest(0, 1) === 0 && lfoDest(0, 2) === 0 && lfoPage(0, 3) === 0, "LFO targets differ"), within: 6000 },
+					await sleep(300); c.t = $1('#main .pc[data-g="FLT"][data-n="0"]')?.classList.contains("hasmod"); c.ti = $1('#main .pc[data-g="FLT"][data-n="0"]')?.title; },
+				screen: c => ok(c.t && /LFO 1 \+ 2/.test(c.ti), `marked ${c.t}, title ${c.ti}`), machine: () => ok(lfoPage(0, 1) === 3 && lfoPage(0, 2) === 3 && lfoDest(0, 1) === 0 && lfoDest(0, 2) === 0 && lfoPage(0, 3) === 0, "LFO targets differ"), within: 6000 },
 			{ say: "the MIDI track of the same number shares the three LFOs: its page says so and one key goes to the synth track's LFOs", act: async (u, c) => { u.click('[data-side="midi"]'); await sleep(300); u.click(rail(6)); await sleep(300); c.txt = $1("#main .sgabout")?.textContent || ""; u.click('[data-goto="0"]'); await sleep(300); },
 				screen: c => ok(/shares its three LFOs with synth track 1/.test(c.txt) && S().sel === 0 && S().side !== "midi" && !!$1("#lp1"), `text "${c.txt.slice(0, 60)}", track ${S().sel}, side ${S().side}`), within: 6000 }
 		],
@@ -4052,7 +4054,7 @@ const MmJourneys = (() => {
 					c.kept0 = set(); let m = await pickM("SID-6581"); const keepOn = $1("#mpkeep")?.getAttribute("aria-pressed") === "true"; u.click(`#machpop .mk[data-mach="${m}"]`); await until(() => wk().tracks[1].machineName === m, 4000); await sleep(500); c.kept1 = set(); c.keepOn = keepOn;
 					m = await pickM("FM+STAT"); u.click("#mpkeep"); await sleep(150); c.keepOff = $1("#mpkeep")?.getAttribute("aria-pressed") === "false"; u.click(`#machpop .mk[data-mach="${m}"]`); await until(() => wk().tracks[1].machineName === m, 4000); await sleep(500); c.init = set(); c.def = JSON.stringify(wk().tracks[4].pages.slice(1, 7)); u.click("#machbtn"); await sleep(300); u.click("#mpkeep"); u.key("Escape"); },
 				screen: c => ok(c.keepOn && c.kept1 === c.kept0 && c.keepOff && c.init !== c.kept0, `keep on ${c.keepOn}, pages kept ${c.kept1 === c.kept0}, keep off ${c.keepOff}, pages init ${c.init !== c.kept0}`), machine: c => { const p = JSON.parse(c.init); return ok(same(p.slice(0, 3), [DEFV.AMP, DEFV.FLT, DEFV.EFX]) && same(p[3], p[4]) && same(p[4], p[5]) && p[3][7] === 0, "init pages " + c.init + " (the page's start values " + JSON.stringify([DEFV.AMP, DEFV.FLT, DEFV.EFX]) + ")"); }, within: 1000 },
-			{ say: "rename the kit that plays (KIT, Rename, JOURNEY): the machine gets the live name SysEx 0x55 and the working kit has the name", act: async (u, c) => { u.click("#kitf"); await sleep(400); c.cur = machine().kit.current; u.click(ksq(c.cur), { alt: true }); await sleep(200); const w0 = wireSeq; u.click('#libpop [data-la="rename"]'); await sleep(250); u.type("#lsin", "JOURNEY"); await sleep(100); u.key("Enter"); await answer(u, c); await until(() => wk().name === "JOURNEY", 20000); await sleep(600); c.syx = wireLog.filter(w => w.seq > w0 && w.kind === "sysex" && w.b[6] === 0x55).map(w => w.b); u.key("Escape"); },
+			{ say: "rename the kit that plays (KIT, its name, JOURNEY): the machine gets the live name SysEx 0x55 and the working kit has the name", act: async (u, c) => { u.click("#kitf"); await sleep(400); c.cur = machine().kit.current; u.click(ksq(c.cur), { alt: true }); await sleep(200); const w0 = wireSeq; u.click('#libpop .ls[aria-selected="true"] .lsn'); await sleep(250); u.type("#lsin", "JOURNEY"); await sleep(100); u.key("Enter"); await answer(u, c); await until(() => wk().name === "JOURNEY", 20000); await sleep(600); c.syx = wireLog.filter(w => w.seq > w0 && w.kind === "sysex" && w.b[6] === 0x55).map(w => w.b); u.key("Escape"); },
 				machine: c => ok(wk().name === "JOURNEY" && (Journey.noWire() || c.syx.length >= 1 && c.syx[0].slice(0, 6).join() === "240,0,32,60,3,0"), `name ${wk().name}, 0x55 sysex ${JSON.stringify(c.syx)}`), within: 30000 },
 			{ say: "undo every edit of the journey (the rename too): the kit that plays is the stored kit again, and says clean (B-190)", act: async (u, c) => { if (!$1("#libpop").hidden) u.key("Escape"); if ($1('[data-dock="trig"]')) u.click('[data-dock="locks"]'); if (S().side === "midi") u.click('[data-side="int"]'); await back(u, c); await until(() => kitEdited() === false, 15000); },
 				machine: () => ok(!kitEdited(), `kit state ${machine().kit?.working}, working ${workName()}; differs: ${kitVsStored()}`), within: 40000 }
@@ -4215,7 +4217,7 @@ const MmJourneys = (() => {
 		steps: [
 			openKits2,
 			{ say: "rename the kit that plays to UNDOJRNY (an unsaved edit)", act: async (u, c) => {
-				c.k0 = machine().kit.current; u.click(ks2(c.k0), { alt: true }); await sleep(150); u.click('#libpop [data-la="rename"]'); await sleep(250); u.type("#lsin", "UNDOJRNY"); await sleep(100); u.key("Enter"); await answer(u, c); },
+				c.k0 = machine().kit.current; u.click(ks2(c.k0), { alt: true }); await sleep(150); u.click('#libpop .ls[aria-selected="true"] .lsn'); await sleep(250); u.type("#lsin", "UNDOJRNY"); await sleep(100); u.key("Enter"); await answer(u, c); },
 				machine: () => ok(workName().trim() === "UNDOJRNY" && kitEdited(), `working ${workName()}, ${machine().kit?.working}`), within: 25000 },
 			{ say: "click another kit and load it without saving: the machine keeps the edited kit as its UNDO KIT", act: async (u, c) => { c.k1 = otherSlot(); u.click(ks2(c.k1)); await answer(u, c); },
 				machine: c => ok(machine().kit.current === c.k1 && workName().trim() !== "UNDOJRNY", `kit ${machine().kit.current}, working ${workName()}`), within: 25000 },

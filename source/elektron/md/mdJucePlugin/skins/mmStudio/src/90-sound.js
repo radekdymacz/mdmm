@@ -128,28 +128,25 @@ ED.dist={k(){return(kget("AMP","DIST")-64)/63},
 ED.pan={draw(g,W,H){const ink=cssv("--ink");grid(g,W,H);g.font=SFONT;g.fillStyle=ink;g.fillText("L",6,H-6);g.fillText("R",W-12,H-6);g.fillStyle=inkA(.5);g.fillRect(W/2,20,1,H-30);
   const p=kget("AMP","PAN")-64;label(g,p?(p<0?"left "+(-p):"right "+p):"centre")},
  handles(W,H){return[{x:10+u7(kget("AMP","PAN"))*(W-20),y:H-10-u7(kget("AMP","VOL"))*(H-34),k:"PAN · VOL",drag:(x,y)=>{kset("AMP","PAN",(x-10)/(W-20)*127);kset("AMP","VOL",(H-10-y)/(H-34)*127)}}]}};
-/* FILTER ATK DEC BOFS WOFS (I-043): the filter's own envelope in two panes of the one screen. The big pane is the reach:
-   BOFS (solid, the base) and WOFS (dashed, the width) each a row across the whole pane, -64 on the left edge, 0 on the
-   line, +63 on the right (B-148: 64 = no sweep), so a drag left or right covers the full range. The small square pane
-   at the right is the envelope's shape alone: ATK and DEC. */
-ED.fenv={geo(W,H){const side=clamp(Math.round(H*.62),56,Math.round(W*.4)),sx=W-side-4,bw=sx-8,P=5;
-  return{side,sx,sy:H-side-4,bw,P,iw:side-2*P,ih:side-2*P,x0:10,x1:Math.max(40,bw-10),rb:Math.round(H*.4),rw:Math.round(H*.72)}},
- X(G,v){return G.x0+v/127*(G.x1-G.x0)},
- V(G,x){return clamp(Math.round((x-G.x0)/(G.x1-G.x0)*127),0,127)},
+/* FILTER ATK DEC BOFS WOFS: the filter's own envelope is the screen, as the amp's: ATK its peak, DEC its fall. How far it
+   moves the filter is beside it: BOFS (the base) and WOFS (the width), each a slider of its own, +63 at the top, 0 on the
+   middle line (64 = no sweep, B-148), -64 at the foot, so a drag up or down covers the full range (I-043). */
+ED.fenv={geo(W,H){const rw=clamp(Math.round(W*.32),72,92),sx=W-rw,P=8;
+  return{rw,sx,x0:P,iw:Math.max(20,sx-2*P),y0:H-10,ih:Math.max(10,H-36),yt:24,yb:H-20,xb:sx+Math.round(rw*.28),xw:sx+Math.round(rw*.74)}},
+ Y(G,v){return G.yb-v/127*(G.yb-G.yt)},
+ V(G,y){return clamp(Math.round((G.yb-y)/(G.yb-G.yt)*127),0,127)},
  shape(G,f){const a=f[4]/127*G.iw*.4,d=Math.max(4,f[5]/127*G.iw*.6);return{a,d,at:x=>x<a?x/Math.max(1,a):Math.exp(-3*(x-a)/d)}},
- draw(g,W,H){const f=V("FLT"),G=this.geo(W,H),ink=cssv("--ink"),S0=this.shape(G,f),zx=this.X(G,64);
-  g.strokeStyle=inkA(.13);g.lineWidth=1;for(let i=1;i<4;i++){const y=Math.round(H*i/4)+.5;g.beginPath();g.moveTo(0,y);g.lineTo(G.bw,y);g.stroke()}
-  g.strokeStyle=inkA(.35);g.beginPath();g.moveTo(Math.round(zx)+.5,22);g.lineTo(Math.round(zx)+.5,H-14);g.stroke();
-  g.font=SFONT;g.fillStyle=inkA(.6);g.fillText("-64",G.x0-4,H-4);g.fillText("0",zx-2,H-4);g.fillText("+63",G.x1-12,H-4);
-  [["BOFS",f[6],G.rb,0],["WOFS",f[7],G.rw,1]].forEach(([n,v,y,dash])=>{const x=this.X(G,v),o=v-64;g.fillStyle=ink;g.font=SFONT;g.fillText(n+" "+(o>0?"+":"")+o,G.x0-4,y-9);
-   g.strokeStyle=dash?inkA(.6):ink;g.lineWidth=dash?1.5:2.2;g.setLineDash(dash?[5,4]:[]);g.beginPath();g.moveTo(zx,y);g.lineTo(x,y);g.stroke();g.setLineDash([])});
-  g.strokeStyle=inkA(.5);g.lineWidth=1;g.strokeRect(G.sx+.5,G.sy+.5,G.side-1,G.side-1);
-  g.save();g.translate(G.sx+G.P,G.sy+G.side-G.P);line(g,G.iw,x=>-S0.at(x)*G.ih,ink,2);g.restore();
-  label(g,f[6]===64&&f[7]===64?"no reach: the envelope does nothing":"how far it moves",8,15)},
- handles(W,H){const f=V("FLT"),G=this.geo(W,H),S0=this.shape(G,f),bx=G.sx+G.P,by=G.sy+G.side-G.P;
-  return[{x:this.X(G,f[6]),y:G.rb,k:"BOFS",drag:x=>kset("FLT","BOFS",this.V(G,x))},{x:this.X(G,f[7]),y:G.rw,k:"WOFS",drag:x=>kset("FLT","WOFS",this.V(G,x))},
-   {x:bx+Math.max(0,S0.a),y:by-G.ih,k:"ATK",drag:x=>kset("FLT","ATK",(x-bx)/(G.iw*.4)*127)},
-   {x:bx+S0.a+S0.d*.35,y:by-Math.exp(-1.05)*G.ih,k:"DEC",drag:x=>kset("FLT","DEC",(x-bx-S0.a)/.35/(G.iw*.6)*127)}]}};
+ draw(g,W,H){const f=V("FLT"),G=this.geo(W,H),ink=cssv("--ink"),S0=this.shape(G,f),still=f[6]===64&&f[7]===64;
+  grid(g,G.sx,H);g.fillStyle=inkA(.35);g.fillRect(G.sx,0,1,H);
+  g.save();g.translate(G.x0,G.y0);line(g,G.iw,x=>-S0.at(x)*G.ih,still?inkA(.45):ink,2);g.restore();
+  [["BOFS",f[6],G.xb],["WOFS",f[7],G.xw]].forEach(([n,v,x])=>{const z=this.Y(G,64),y=this.Y(G,v);
+   g.fillStyle=inkA(.3);g.fillRect(x-1,G.yt,2,G.yb-G.yt);g.fillRect(x-7,Math.round(z),14,1);
+   g.fillStyle=ink;g.fillRect(x-1.5,Math.min(y,z),3,Math.abs(y-z));g.font=SFONT;g.fillText(n,x-11,H-5)});
+  label(g,still?"depth 0":"attack · decay",8,15)},
+ handles(W,H){const f=V("FLT"),G=this.geo(W,H),S0=this.shape(G,f);
+  return[{x:G.xb,y:this.Y(G,f[6]),k:"BOFS",drag:(x,y)=>kset("FLT","BOFS",this.V(G,y))},{x:G.xw,y:this.Y(G,f[7]),k:"WOFS",drag:(x,y)=>kset("FLT","WOFS",this.V(G,y))},
+   {x:G.x0+S0.a,y:G.y0-G.ih,k:"ATK",drag:x=>kset("FLT","ATK",(x-G.x0)/(G.iw*.4)*127)},
+   {x:G.x0+S0.a+S0.d*.35,y:G.y0-Math.exp(-1.05)*G.ih,k:"DEC",drag:x=>kset("FLT","DEC",(x-G.x0-S0.a)/.35/(G.iw*.6)*127)}]}};
 /* EFFECTS EQF EQG: one band, boosted (up) or cut (down) */
 ED.eq={draw(g,W,H){const e=V("EFX"),mid=H/2+4;grid(g,W,H);line(g,W,x=>mid-(e[1]-64)/64*(mid-22)*Math.exp(-Math.pow((x/W-e[0]/127)*8,2)),cssv("--ink"),2);label(g,e[1]===64?"flat":e[1]>64?"boost":"cut")},
  handles(W,H){const e=V("EFX"),mid=H/2+4;return[{x:e[0]/127*W,y:mid-(e[1]-64)/64*(mid-22),k:"EQF · EQG",drag:(x,y)=>{e[0]=clamp(Math.round(x/W*127));e[1]=clamp(Math.round(64+(mid-y)/(mid-22)*64))}}]}};
@@ -234,12 +231,12 @@ const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW 
  dist:"Distortion, in to out (dashed = clean). Drag the dot up or down.",
  pan:"The track in the stereo field: PAN sideways, VOL up. Drag the dot.",
  flt:"The 24 dB gap filter: BASE is the high-pass, WDTH the gap to the low-pass, the dots up for HPQ and LPQ. Dashed: where the envelope takes it. Both follow the note unless KEY (Perform › Assign › KEY) switches one off: the label then says which is fixed.",
- fenv:"The filter's own envelope. Big pane: BOFS how far it moves the base (solid) and WOFS the width (dashed), -64 on the left edge to +63 on the right, 0 on the line: drag a dot left or right. Small square: its shape, ATK and DEC.",
+ fenv:"The filter's own envelope: drag its peak for ATK, its fall for DEC. The sliders are how far it moves the filter: BOFS the base, WOFS the width, from -64 at the foot to +63 at the top, 0 on the middle line.",
  eq:"One EQ band: EQF moves it, EQG boosts (up) or cuts (down). Drag the dot.",
  srr:"Sample-rate reduction: more SRR, longer held steps (the rail).",
  delay:"The repeats over one bar: DTIM apart (in 256ths: 64 = a beat), DSND how loud (below 0 keeps stereo, above ping-pongs), DFB how much each keeps.",
  dflt:"The repeats' band: DBAS the low edge, DWID up to the high edge. Drag the edges.",
- lfo:"The LFO across the pattern (two bars at least), as the trig mode makes it and as this track's locks on TRIG, WAVE, MULT, SPD, INTL and DPTH change it: a lock holds for its own step (shaded; the tick is taller). The ticks are this track's LFO trigs. Drag the ~ key onto any value to route it there."};
+ lfo:"The LFO across the pattern (two bars at least), as the trig mode makes it and as this track's locks on TRIG, WAVE, MULT, SPD, INTL and DPTH change it: a lock holds for its own step (shaded; the tick is taller). The ticks are this track's LFO trigs. Drag its name (LFO 1, 2 or 3) onto any value to route it there."};
 const attrS=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const sndPlot=(ed,pg,knobs,extra="")=>`<div class="plot" title="${attrS(SND_TIP[ed]||"Drag the dots.")}"><canvas class="ed" data-ed="${ed}" data-pg="${pg}" data-k="${knobs.join(" ")}" ${extra} aria-label="${attrS(SND_TIP[ed]||"")}"></canvas></div>`;
 /* a group's title: a MUTATE scope chip (its knobs join what R moves), or plain */
@@ -261,10 +258,10 @@ function keyTrackGo(t){S.ws="perform";S.sel=t;S.asTab="KEY";render();requestAnim
 const SND_ROW={page:x=>x.pg,count:x=>x.idx.length,narrow:[12,1.8,2.4],min:"0",lone:x=>x.note,
  group:(x,cols,first,note)=>sgHtml(x,cols,first?(x.tag??MM_PG_WORD[x.pg]??""):"",note)};
 const sgRow=(list,cls)=>soundRow(list,cls,SND_ROW);
-/* an LFO group: the ~ key and its title, its screen, then PAGE › DEST and TRIG, the eleven shapes, the four boxes */
+/* an LFO group: its title (drag it to route the LFO), its screen, then PAGE › DEST and TRIG, the eleven shapes, the four boxes */
 function lfoGroup(t,k){const l="LF"+k,v=trk(t).v[l],dn=LPAGES[v[0]]?destNames(t,v[0]):["—"];
  return{key:"lfo",title:"LFO "+k,pg:l,idx:[4,5,6,7],knobs:[4,5,6,7].map(i=>FIXED[l][i]),n:4,w:4,tag:v[7]?"":"off",
-  titleHtml:`<span class="lfohead"><button class="lfohandle" data-cord="${l}" title="Drag onto any value to route LFO ${k} there" aria-label="Route LFO ${k}">~${k}</button><button class="mutg" data-mutsg="${l}:lfo" aria-pressed="${S.mut.scope.has(l+":lfo")}" title="Add LFO ${k} to what Mutate moves (its PAGE and DEST stay)">LFO ${k}</button></span>`,
+  titleHtml:`<span class="lfohead"><button class="mutg lfohandle" data-cord="${l}" data-mutsg="${l}:lfo" aria-pressed="${S.mut.scope.has(l+":lfo")}" title="Drag onto any value to route LFO ${k} there. Click: add LFO ${k} to what Mutate moves (its PAGE and DEST stay)">LFO ${k}</button></span>`,
   plot:`<div class="plot" title="${attrS(SND_TIP.lfo)}"><canvas class="ed" data-ed="lfo" data-l="${l}" aria-label="LFO ${k} across the pattern with this track's locks, ticks = LFO trigs"></canvas></div>`,
   body:`<div class="lfobody"><div class="sgline lforoute"><select id="lp${k}" data-lpid="${l}.0" data-t="${t}" aria-label="LFO ${k} page">${LPAGES.map((p,i)=>opt(i,p==="MID"?"MIDI":p,v[0])).join("")}</select><span class="arrow">›</span><select id="ld${k}" data-lpid="${l}.1" data-t="${t}" aria-label="LFO ${k} destination">${dn.map((d,i)=>opt(i,d,v[1])).join("")}</select>
    <span class="seg" data-lpid="${l}.2" data-t="${t}" data-set="ltrig" data-l="${l}" title="TRIG: FREE runs on, TRIG restarts it on a trig, HOLD keeps the value a trig takes, ONE and HALF play one cycle or half of one">${LTRIG.map((n,i)=>`<button data-v="${i}" aria-pressed="${v[2]===i}">${n}</button>`).join("")}</span></div>
@@ -330,11 +327,13 @@ document.addEventListener("click",e=>{
 document.addEventListener("mouseover",e=>{const m=e.target.closest("#machpop .mk");if(m)$("#mpprev").innerHTML=prevText(m.dataset.mach)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#machpop").hidden){closePicker();$("#machbtn")?.focus()}});
 
-/* visual LFO routing: drag the ~ handle onto a value */
+/* visual LFO routing: drag the LFO's name onto a value; a press that does not move is the name's click (Mutate) */
 let cord=null;
-function cordStart(e,h){const r=h.getBoundingClientRect();cord={l:h.dataset.cord,x0:r.left+r.width/2,y0:r.top+r.height/2};document.body.classList.add("cording");
- $$("#main .pc[data-g]").forEach(p=>{const g=p.dataset.g;if(PAGES.includes(g)&&g!==cord.l)p.classList.add("droptarget")});h.setPointerCapture(e.pointerId);e.preventDefault()}
-function cordMove(e){if(!cord)return;const ink=cssv("--led");$("#cordsvg").innerHTML=`<path d="M${cord.x0} ${cord.y0} C${cord.x0} ${cord.y0-60},${e.clientX} ${e.clientY-60},${e.clientX} ${e.clientY}" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/><circle cx="${e.clientX}" cy="${e.clientY}" r="5" fill="${ink}"/>`;
+function cordStart(e,h){const r=h.getBoundingClientRect();cord={l:h.dataset.cord,x0:r.left+r.width/2,y0:r.top+r.height/2,x:e.clientX,y:e.clientY,on:false};h.setPointerCapture(e.pointerId);e.preventDefault()}
+function cordOn(){cord.on=true;document.body.classList.add("cording");$$("#main .pc[data-g]").forEach(p=>{const g=p.dataset.g;if(PAGES.includes(g)&&g!==cord.l)p.classList.add("droptarget")})}
+function cordMove(e){if(!cord)return;if(!cord.on){if(Math.hypot(e.clientX-cord.x,e.clientY-cord.y)<5)return;cordOn()}const ink=cssv("--led");$("#cordsvg").innerHTML=`<path d="M${cord.x0} ${cord.y0} C${cord.x0} ${cord.y0-60},${e.clientX} ${e.clientY-60},${e.clientX} ${e.clientY}" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/><circle cx="${e.clientX}" cy="${e.clientY}" r="5" fill="${ink}"/>`;
  $$(".pc.dropok").forEach(p=>p.classList.remove("dropok"));const el=document.elementFromPoint(e.clientX,e.clientY)?.closest(".pc.droptarget");if(el)el.classList.add("dropok")}
-function cordEnd(e){if(!cord)return;const el=document.elementFromPoint(e.clientX,e.clientY)?.closest(".pc.droptarget");$("#cordsvg").innerHTML="";$$(".droptarget,.dropok").forEach(p=>p.classList.remove("droptarget","dropok"));
+function cordEnd(e){if(!cord)return;if(!cord.on){cord=null;return}document.body.classList.remove("cording");
+ /* the captured pointer's click goes to the name: not a click of its own after a drag */msClickEaten=true;setTimeout(()=>{msClickEaten=false},0);
+ const el=document.elementFromPoint(e.clientX,e.clientY)?.closest(".pc.droptarget");$("#cordsvg").innerHTML="";$$(".droptarget,.dropok").forEach(p=>p.classList.remove("droptarget","dropok"));
  if(el){editTrack(S.sel,()=>{const v=V(cord.l);v[0]=LPAGES.indexOf(el.dataset.g);v[1]=+el.dataset.n;if(!v[7])v[7]=32});toast(`LFO ${cord.l[2]} → ${el.dataset.g} ${pname(S.sel,el.dataset.g+"."+el.dataset.n)} (PAGE and DEST set).`);cord=null;render();return}cord=null}

@@ -1090,7 +1090,7 @@ const SongSlots = (() => {
 		const cur = i === m.cur, ed = cur && m.edited, emp = empty(s, i, m), loaded = !!s && s.loaded;
 		const tip = `Song ${nn(i)} ${loaded ? (s.name || (s.rows ? "(no name)" : "(empty)")) : "(loading)"}${loaded && s.rows ? " · " + s.rows + " rows" : ""}`
 			+ `${cur ? " · the machine's song, " + (ed ? "edited here: the machine loads the edits when it is stopped" : "loaded") : ""}. `
-			+ "Click selects it (Load or Enter loads it); double-click or F2 renames; drag onto another slot to copy.";
+			+ "Click selects it (Load or Enter loads it); click the name of the selected song (or F2) to rename it; drag onto another slot to copy.";
 		const nm = naming && naming.slot === i
 			? `<input class="lsin" id="slin" maxlength="${m.nameMax}" value="${esc(naming.text)}" aria-label="${naming.mode === "saveas" ? "Name of the song saved to slot " + nn(i) : "Song name"}, up to ${m.nameMax} characters" spellcheck="false" autocomplete="off">`
 			: esc(label(s, i, m));
@@ -1116,9 +1116,9 @@ const SongSlots = (() => {
 			+ `<button class="cream" data-sa="save" title="SAVE SONG: the machine's song into its slot, with its name">Save</button>`
 			+ `<button data-sa="saveas"${dis(same || !loaded)} title="${same ? "The selected slot is the machine's song: Save stores it. " : ""}The machine's song, with a name, into slot ${nn(sel)}">Save to…</button></span>`
 			+ `<span class="sgrp"><button data-sa="copy"${dis(!loaded)} title="Copy the song (Cmd+C)">Copy</button><button data-sa="paste"${dis(m.clip == null || !loaded)} title="${esc(clipTip)}(Cmd+V)">Paste</button>`
-			+ `<button class="danger" data-sa="clear"${dis(!loaded || empty(s, sel, m))} title="Clear the song: its rows and its name are removed (Delete)">Clear</button><button data-sa="rename"${dis(!loaded)} title="Rename the song (F2 or double-click)">Rename</button></span></div>
+			+ `<button class="danger" data-sa="clear"${dis(!loaded || empty(s, sel, m))} title="Clear the song: its rows and its name are removed (Delete)">Clear</button></span></div>
  <div class="libgrid songs" role="listbox" aria-label="${m.count} song slots">${m.slots.map((x, i) => slotHtml(x, i, m)).join("")}</div>
- <div class="slfoot note">Arrows · Enter loads · F2 renames · drag a slot onto another = copy. The song being edited is always the one on the right.</div></aside>`;
+ <div class="slfoot note">Arrows · Enter loads · click the name of the selected song to rename it · drag a slot onto another = copy. The song being edited is always the one on the right.</div></aside>`;
 	}
 	function afterRender() {
 		const c = column(); if (!c) return;
@@ -1177,7 +1177,11 @@ const SongSlots = (() => {
 			if (!host || e.target.closest?.("#slin")) return;
 			const c = e.target.closest?.(".songlib"); if (!c) return;
 			const a = e.target.closest("[data-sa]"); if (a) { if (!a.disabled) act(a.dataset.sa); return; }
-			const s = e.target.closest("[data-ss]"); if (s) { if (naming) finishNaming(true); select(+s.dataset.ss); }
+			const s = e.target.closest("[data-ss]"); if (!s) return;
+			const i = +s.dataset.ss, was = !naming && i === sel && !e.altKey && !e.metaKey && !e.ctrlKey && e.target.closest(".lsn");
+			if (naming) finishNaming(true);
+			/* the name of the song that is selected already: typed in place */
+			if (was) startNaming(i, "rename"); else select(i);
 		});
 		dc.addEventListener("dblclick", e => {
 			const s = host && e.target.closest?.(".songlib [data-ss]");
@@ -3429,8 +3433,8 @@ function syncControls(){
   /* a PAN bar reads as a mixer does: L / C / R */
   const txt=el.classList.contains("pan")&&m.signed?(v===64?"C":(v<64?"L":"R")+Math.abs(v-64)):fmt(m,v);
   const b=el.querySelector("b");const dw=!el.classList.contains("pan")&&m.tab&&v!=null?tabAt(m.tab,v):null,wn=dw&&dw.n;/* B-150: a D wave box shows the wave's name (the number is in the tip and the screen) */if(b){b.textContent=wn||txt;b.classList.toggle("long",!!wn)}if(wn)el.title=txt;el.setAttribute("aria-valuetext",txt);
-  if(PAGES.includes(g)||g==="MID"){const pid=g+"."+n;el.classList.toggle("lk",S.locks.has(lkKey(t,pid)));const mb=modBy(t,g,+n);el.classList.toggle("hasmod",mb.length>0);let md=el.querySelector(".mod");
-   if(mb.length){if(!md){md=document.createElement("i");md.className="mod";el.appendChild(md)}md.textContent="~"+mb.join("");el.title=`Modulated by LFO ${mb.join(" + ")}`}else if(md)md.remove();
+  if(PAGES.includes(g)||g==="MID"){const pid=g+"."+n;el.classList.toggle("lk",S.locks.has(lkKey(t,pid)));const mb=modBy(t,g,+n);/* a value an LFO moves: its name in the display's colour, and which LFO in the tip */
+   if(mb.length)el.title=`${wn?txt+" · ":""}Moved by LFO ${mb.join(" + ")}`;else if(el.classList.contains("hasmod")&&!wn)el.title="";el.classList.toggle("hasmod",mb.length>0);
    const mp=S.ctl.links.some(l=>l.t===t&&l.pid===pid)||LD().mappings.some(m=>m.t===t&&m.pg!==LEVELPG&&PAGES[m.pg]===g&&m.i===+n);el.classList.toggle("mapped",mp)}});
  markGlobalAll();markLearnChoices();
  $$("#main [data-show]").forEach(el=>{const t=+el.dataset.show;el.textContent=trk(t).lev});
@@ -5018,28 +5022,25 @@ ED.dist={k(){return(kget("AMP","DIST")-64)/63},
 ED.pan={draw(g,W,H){const ink=cssv("--ink");grid(g,W,H);g.font=SFONT;g.fillStyle=ink;g.fillText("L",6,H-6);g.fillText("R",W-12,H-6);g.fillStyle=inkA(.5);g.fillRect(W/2,20,1,H-30);
   const p=kget("AMP","PAN")-64;label(g,p?(p<0?"left "+(-p):"right "+p):"centre")},
  handles(W,H){return[{x:10+u7(kget("AMP","PAN"))*(W-20),y:H-10-u7(kget("AMP","VOL"))*(H-34),k:"PAN · VOL",drag:(x,y)=>{kset("AMP","PAN",(x-10)/(W-20)*127);kset("AMP","VOL",(H-10-y)/(H-34)*127)}}]}};
-/* FILTER ATK DEC BOFS WOFS (I-043): the filter's own envelope in two panes of the one screen. The big pane is the reach:
-   BOFS (solid, the base) and WOFS (dashed, the width) each a row across the whole pane, -64 on the left edge, 0 on the
-   line, +63 on the right (B-148: 64 = no sweep), so a drag left or right covers the full range. The small square pane
-   at the right is the envelope's shape alone: ATK and DEC. */
-ED.fenv={geo(W,H){const side=clamp(Math.round(H*.62),56,Math.round(W*.4)),sx=W-side-4,bw=sx-8,P=5;
-  return{side,sx,sy:H-side-4,bw,P,iw:side-2*P,ih:side-2*P,x0:10,x1:Math.max(40,bw-10),rb:Math.round(H*.4),rw:Math.round(H*.72)}},
- X(G,v){return G.x0+v/127*(G.x1-G.x0)},
- V(G,x){return clamp(Math.round((x-G.x0)/(G.x1-G.x0)*127),0,127)},
+/* FILTER ATK DEC BOFS WOFS: the filter's own envelope is the screen, as the amp's: ATK its peak, DEC its fall. How far it
+   moves the filter is beside it: BOFS (the base) and WOFS (the width), each a slider of its own, +63 at the top, 0 on the
+   middle line (64 = no sweep, B-148), -64 at the foot, so a drag up or down covers the full range (I-043). */
+ED.fenv={geo(W,H){const rw=clamp(Math.round(W*.32),72,92),sx=W-rw,P=8;
+  return{rw,sx,x0:P,iw:Math.max(20,sx-2*P),y0:H-10,ih:Math.max(10,H-36),yt:24,yb:H-20,xb:sx+Math.round(rw*.28),xw:sx+Math.round(rw*.74)}},
+ Y(G,v){return G.yb-v/127*(G.yb-G.yt)},
+ V(G,y){return clamp(Math.round((G.yb-y)/(G.yb-G.yt)*127),0,127)},
  shape(G,f){const a=f[4]/127*G.iw*.4,d=Math.max(4,f[5]/127*G.iw*.6);return{a,d,at:x=>x<a?x/Math.max(1,a):Math.exp(-3*(x-a)/d)}},
- draw(g,W,H){const f=V("FLT"),G=this.geo(W,H),ink=cssv("--ink"),S0=this.shape(G,f),zx=this.X(G,64);
-  g.strokeStyle=inkA(.13);g.lineWidth=1;for(let i=1;i<4;i++){const y=Math.round(H*i/4)+.5;g.beginPath();g.moveTo(0,y);g.lineTo(G.bw,y);g.stroke()}
-  g.strokeStyle=inkA(.35);g.beginPath();g.moveTo(Math.round(zx)+.5,22);g.lineTo(Math.round(zx)+.5,H-14);g.stroke();
-  g.font=SFONT;g.fillStyle=inkA(.6);g.fillText("-64",G.x0-4,H-4);g.fillText("0",zx-2,H-4);g.fillText("+63",G.x1-12,H-4);
-  [["BOFS",f[6],G.rb,0],["WOFS",f[7],G.rw,1]].forEach(([n,v,y,dash])=>{const x=this.X(G,v),o=v-64;g.fillStyle=ink;g.font=SFONT;g.fillText(n+" "+(o>0?"+":"")+o,G.x0-4,y-9);
-   g.strokeStyle=dash?inkA(.6):ink;g.lineWidth=dash?1.5:2.2;g.setLineDash(dash?[5,4]:[]);g.beginPath();g.moveTo(zx,y);g.lineTo(x,y);g.stroke();g.setLineDash([])});
-  g.strokeStyle=inkA(.5);g.lineWidth=1;g.strokeRect(G.sx+.5,G.sy+.5,G.side-1,G.side-1);
-  g.save();g.translate(G.sx+G.P,G.sy+G.side-G.P);line(g,G.iw,x=>-S0.at(x)*G.ih,ink,2);g.restore();
-  label(g,f[6]===64&&f[7]===64?"no reach: the envelope does nothing":"how far it moves",8,15)},
- handles(W,H){const f=V("FLT"),G=this.geo(W,H),S0=this.shape(G,f),bx=G.sx+G.P,by=G.sy+G.side-G.P;
-  return[{x:this.X(G,f[6]),y:G.rb,k:"BOFS",drag:x=>kset("FLT","BOFS",this.V(G,x))},{x:this.X(G,f[7]),y:G.rw,k:"WOFS",drag:x=>kset("FLT","WOFS",this.V(G,x))},
-   {x:bx+Math.max(0,S0.a),y:by-G.ih,k:"ATK",drag:x=>kset("FLT","ATK",(x-bx)/(G.iw*.4)*127)},
-   {x:bx+S0.a+S0.d*.35,y:by-Math.exp(-1.05)*G.ih,k:"DEC",drag:x=>kset("FLT","DEC",(x-bx-S0.a)/.35/(G.iw*.6)*127)}]}};
+ draw(g,W,H){const f=V("FLT"),G=this.geo(W,H),ink=cssv("--ink"),S0=this.shape(G,f),still=f[6]===64&&f[7]===64;
+  grid(g,G.sx,H);g.fillStyle=inkA(.35);g.fillRect(G.sx,0,1,H);
+  g.save();g.translate(G.x0,G.y0);line(g,G.iw,x=>-S0.at(x)*G.ih,still?inkA(.45):ink,2);g.restore();
+  [["BOFS",f[6],G.xb],["WOFS",f[7],G.xw]].forEach(([n,v,x])=>{const z=this.Y(G,64),y=this.Y(G,v);
+   g.fillStyle=inkA(.3);g.fillRect(x-1,G.yt,2,G.yb-G.yt);g.fillRect(x-7,Math.round(z),14,1);
+   g.fillStyle=ink;g.fillRect(x-1.5,Math.min(y,z),3,Math.abs(y-z));g.font=SFONT;g.fillText(n,x-11,H-5)});
+  label(g,still?"depth 0":"attack · decay",8,15)},
+ handles(W,H){const f=V("FLT"),G=this.geo(W,H),S0=this.shape(G,f);
+  return[{x:G.xb,y:this.Y(G,f[6]),k:"BOFS",drag:(x,y)=>kset("FLT","BOFS",this.V(G,y))},{x:G.xw,y:this.Y(G,f[7]),k:"WOFS",drag:(x,y)=>kset("FLT","WOFS",this.V(G,y))},
+   {x:G.x0+S0.a,y:G.y0-G.ih,k:"ATK",drag:x=>kset("FLT","ATK",(x-G.x0)/(G.iw*.4)*127)},
+   {x:G.x0+S0.a+S0.d*.35,y:G.y0-Math.exp(-1.05)*G.ih,k:"DEC",drag:x=>kset("FLT","DEC",(x-G.x0-S0.a)/.35/(G.iw*.6)*127)}]}};
 /* EFFECTS EQF EQG: one band, boosted (up) or cut (down) */
 ED.eq={draw(g,W,H){const e=V("EFX"),mid=H/2+4;grid(g,W,H);line(g,W,x=>mid-(e[1]-64)/64*(mid-22)*Math.exp(-Math.pow((x/W-e[0]/127)*8,2)),cssv("--ink"),2);label(g,e[1]===64?"flat":e[1]>64?"boost":"cut")},
  handles(W,H){const e=V("EFX"),mid=H/2+4;return[{x:e[0]/127*W,y:mid-(e[1]-64)/64*(mid-22),k:"EQF · EQG",drag:(x,y)=>{e[0]=clamp(Math.round(x/W*127));e[1]=clamp(Math.round(64+(mid-y)/(mid-22)*64))}}]}};
@@ -5124,12 +5125,12 @@ const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW 
  dist:"Distortion, in to out (dashed = clean). Drag the dot up or down.",
  pan:"The track in the stereo field: PAN sideways, VOL up. Drag the dot.",
  flt:"The 24 dB gap filter: BASE is the high-pass, WDTH the gap to the low-pass, the dots up for HPQ and LPQ. Dashed: where the envelope takes it. Both follow the note unless KEY (Perform › Assign › KEY) switches one off: the label then says which is fixed.",
- fenv:"The filter's own envelope. Big pane: BOFS how far it moves the base (solid) and WOFS the width (dashed), -64 on the left edge to +63 on the right, 0 on the line: drag a dot left or right. Small square: its shape, ATK and DEC.",
+ fenv:"The filter's own envelope: drag its peak for ATK, its fall for DEC. The sliders are how far it moves the filter: BOFS the base, WOFS the width, from -64 at the foot to +63 at the top, 0 on the middle line.",
  eq:"One EQ band: EQF moves it, EQG boosts (up) or cuts (down). Drag the dot.",
  srr:"Sample-rate reduction: more SRR, longer held steps (the rail).",
  delay:"The repeats over one bar: DTIM apart (in 256ths: 64 = a beat), DSND how loud (below 0 keeps stereo, above ping-pongs), DFB how much each keeps.",
  dflt:"The repeats' band: DBAS the low edge, DWID up to the high edge. Drag the edges.",
- lfo:"The LFO across the pattern (two bars at least), as the trig mode makes it and as this track's locks on TRIG, WAVE, MULT, SPD, INTL and DPTH change it: a lock holds for its own step (shaded; the tick is taller). The ticks are this track's LFO trigs. Drag the ~ key onto any value to route it there."};
+ lfo:"The LFO across the pattern (two bars at least), as the trig mode makes it and as this track's locks on TRIG, WAVE, MULT, SPD, INTL and DPTH change it: a lock holds for its own step (shaded; the tick is taller). The ticks are this track's LFO trigs. Drag its name (LFO 1, 2 or 3) onto any value to route it there."};
 const attrS=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
 const sndPlot=(ed,pg,knobs,extra="")=>`<div class="plot" title="${attrS(SND_TIP[ed]||"Drag the dots.")}"><canvas class="ed" data-ed="${ed}" data-pg="${pg}" data-k="${knobs.join(" ")}" ${extra} aria-label="${attrS(SND_TIP[ed]||"")}"></canvas></div>`;
 /* a group's title: a MUTATE scope chip (its knobs join what R moves), or plain */
@@ -5151,10 +5152,10 @@ function keyTrackGo(t){S.ws="perform";S.sel=t;S.asTab="KEY";render();requestAnim
 const SND_ROW={page:x=>x.pg,count:x=>x.idx.length,narrow:[12,1.8,2.4],min:"0",lone:x=>x.note,
  group:(x,cols,first,note)=>sgHtml(x,cols,first?(x.tag??MM_PG_WORD[x.pg]??""):"",note)};
 const sgRow=(list,cls)=>soundRow(list,cls,SND_ROW);
-/* an LFO group: the ~ key and its title, its screen, then PAGE › DEST and TRIG, the eleven shapes, the four boxes */
+/* an LFO group: its title (drag it to route the LFO), its screen, then PAGE › DEST and TRIG, the eleven shapes, the four boxes */
 function lfoGroup(t,k){const l="LF"+k,v=trk(t).v[l],dn=LPAGES[v[0]]?destNames(t,v[0]):["—"];
  return{key:"lfo",title:"LFO "+k,pg:l,idx:[4,5,6,7],knobs:[4,5,6,7].map(i=>FIXED[l][i]),n:4,w:4,tag:v[7]?"":"off",
-  titleHtml:`<span class="lfohead"><button class="lfohandle" data-cord="${l}" title="Drag onto any value to route LFO ${k} there" aria-label="Route LFO ${k}">~${k}</button><button class="mutg" data-mutsg="${l}:lfo" aria-pressed="${S.mut.scope.has(l+":lfo")}" title="Add LFO ${k} to what Mutate moves (its PAGE and DEST stay)">LFO ${k}</button></span>`,
+  titleHtml:`<span class="lfohead"><button class="mutg lfohandle" data-cord="${l}" data-mutsg="${l}:lfo" aria-pressed="${S.mut.scope.has(l+":lfo")}" title="Drag onto any value to route LFO ${k} there. Click: add LFO ${k} to what Mutate moves (its PAGE and DEST stay)">LFO ${k}</button></span>`,
   plot:`<div class="plot" title="${attrS(SND_TIP.lfo)}"><canvas class="ed" data-ed="lfo" data-l="${l}" aria-label="LFO ${k} across the pattern with this track's locks, ticks = LFO trigs"></canvas></div>`,
   body:`<div class="lfobody"><div class="sgline lforoute"><select id="lp${k}" data-lpid="${l}.0" data-t="${t}" aria-label="LFO ${k} page">${LPAGES.map((p,i)=>opt(i,p==="MID"?"MIDI":p,v[0])).join("")}</select><span class="arrow">›</span><select id="ld${k}" data-lpid="${l}.1" data-t="${t}" aria-label="LFO ${k} destination">${dn.map((d,i)=>opt(i,d,v[1])).join("")}</select>
    <span class="seg" data-lpid="${l}.2" data-t="${t}" data-set="ltrig" data-l="${l}" title="TRIG: FREE runs on, TRIG restarts it on a trig, HOLD keeps the value a trig takes, ONE and HALF play one cycle or half of one">${LTRIG.map((n,i)=>`<button data-v="${i}" aria-pressed="${v[2]===i}">${n}</button>`).join("")}</span></div>
@@ -5220,13 +5221,15 @@ document.addEventListener("click",e=>{
 document.addEventListener("mouseover",e=>{const m=e.target.closest("#machpop .mk");if(m)$("#mpprev").innerHTML=prevText(m.dataset.mach)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#machpop").hidden){closePicker();$("#machbtn")?.focus()}});
 
-/* visual LFO routing: drag the ~ handle onto a value */
+/* visual LFO routing: drag the LFO's name onto a value; a press that does not move is the name's click (Mutate) */
 let cord=null;
-function cordStart(e,h){const r=h.getBoundingClientRect();cord={l:h.dataset.cord,x0:r.left+r.width/2,y0:r.top+r.height/2};document.body.classList.add("cording");
- $$("#main .pc[data-g]").forEach(p=>{const g=p.dataset.g;if(PAGES.includes(g)&&g!==cord.l)p.classList.add("droptarget")});h.setPointerCapture(e.pointerId);e.preventDefault()}
-function cordMove(e){if(!cord)return;const ink=cssv("--led");$("#cordsvg").innerHTML=`<path d="M${cord.x0} ${cord.y0} C${cord.x0} ${cord.y0-60},${e.clientX} ${e.clientY-60},${e.clientX} ${e.clientY}" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/><circle cx="${e.clientX}" cy="${e.clientY}" r="5" fill="${ink}"/>`;
+function cordStart(e,h){const r=h.getBoundingClientRect();cord={l:h.dataset.cord,x0:r.left+r.width/2,y0:r.top+r.height/2,x:e.clientX,y:e.clientY,on:false};h.setPointerCapture(e.pointerId);e.preventDefault()}
+function cordOn(){cord.on=true;document.body.classList.add("cording");$$("#main .pc[data-g]").forEach(p=>{const g=p.dataset.g;if(PAGES.includes(g)&&g!==cord.l)p.classList.add("droptarget")})}
+function cordMove(e){if(!cord)return;if(!cord.on){if(Math.hypot(e.clientX-cord.x,e.clientY-cord.y)<5)return;cordOn()}const ink=cssv("--led");$("#cordsvg").innerHTML=`<path d="M${cord.x0} ${cord.y0} C${cord.x0} ${cord.y0-60},${e.clientX} ${e.clientY-60},${e.clientX} ${e.clientY}" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/><circle cx="${e.clientX}" cy="${e.clientY}" r="5" fill="${ink}"/>`;
  $$(".pc.dropok").forEach(p=>p.classList.remove("dropok"));const el=document.elementFromPoint(e.clientX,e.clientY)?.closest(".pc.droptarget");if(el)el.classList.add("dropok")}
-function cordEnd(e){if(!cord)return;const el=document.elementFromPoint(e.clientX,e.clientY)?.closest(".pc.droptarget");$("#cordsvg").innerHTML="";$$(".droptarget,.dropok").forEach(p=>p.classList.remove("droptarget","dropok"));
+function cordEnd(e){if(!cord)return;if(!cord.on){cord=null;return}document.body.classList.remove("cording");
+ /* the captured pointer's click goes to the name: not a click of its own after a drag */msClickEaten=true;setTimeout(()=>{msClickEaten=false},0);
+ const el=document.elementFromPoint(e.clientX,e.clientY)?.closest(".pc.droptarget");$("#cordsvg").innerHTML="";$$(".droptarget,.dropok").forEach(p=>p.classList.remove("droptarget","dropok"));
  if(el){editTrack(S.sel,()=>{const v=V(cord.l);v[0]=LPAGES.indexOf(el.dataset.g);v[1]=+el.dataset.n;if(!v[7])v[7]=32});toast(`LFO ${cord.l[2]} → ${el.dataset.g} ${pname(S.sel,el.dataset.g+"."+el.dataset.n)} (PAGE and DEST set).`);cord=null;render();return}cord=null}
 
 /* ---- 100-mix.js ---- */
@@ -5377,7 +5380,7 @@ ED.menv={draw(g,W,H){const G=menvGeo(W,H),ink=cssv("--ink");grid(g,W,H);
    g.fillStyle=ink;g.font="13px Silkscreen, monospace";g.fillText("∞",Math.min(W-14,G.rx+6),G.y(G.s)+(G.s>.85?16:-6))}
   else{g.lineTo(G.rx,G.y(0));g.stroke()}
   g.strokeStyle=inkA(.35);g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(G.hx+.5,G.T);g.lineTo(G.hx+.5,G.B);g.stroke();g.setLineDash([]);
-  label(g,"ADSR over all tracks"+(G.inf?" · REL ∞":""))},
+  label(g,"All tracks"+(G.inf?" · REL ∞":""))},
  handles(W,H){const G=menvGeo(W,H),e=G.e;return[{x:Math.max(G.x0+2,G.ax),y:G.y(1),k:"ATK",drag:x=>e.ATK=clamp(Math.round((x-G.x0)/G.M.a*127))},
   {x:G.dx,y:G.y(G.s),k:"DEC · SUS",drag:(x,yy)=>{e.DEC=clamp(Math.round((x-G.ax)/G.M.d*127));e.SUS=clamp(Math.round((G.B-yy)/(G.B-G.T)*127))}},
   {x:G.rx,y:G.inf?G.y(G.s):G.y(0),k:G.inf?"REL ∞":"REL",drag:x=>{const v=(x-G.hx)/G.M.r*126;e.REL=v>=126.5?127:clamp(Math.round(v),0,126)}}]}};
@@ -5400,24 +5403,23 @@ function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tr
  const menvH=`<section class="card menvcard"><header><h3>Multi envelope</h3><span title="Both DATA PAGE keys on the machine. Its effect depends on the kit's MULTI TRIG mode">all tracks · ${MTM[S.multi.mode]}</span></header><div class="menvplot"><canvas class="ed" data-ed="menv" aria-label="Multi envelope. Drag the dots."></canvas></div>
     <div class="ctl" style="grid-template-columns:repeat(5,minmax(0,1fr))">${["ATK","DEC","SUS","REL","PORT"].map(n=>pc("menv",n,{})).join("")}</div>
     <div class="hint menvsay" title="${menvHint().replace(/<[^>]+>/g,"")} On top of every track's own envelope. For no effect: ATK 0, DEC, SUS and REL at 127.">${menvHint()}</div></section>`;
- const mutesH=`<section class="card mutecard"><header><h3>Mutes</h3><span title="FUNCTION + BANK GROUP on the machine">global</span></header>
-    <div class="mutelab">Synth tracks</div><div class="mutes12">${S.tracks.map((x,i)=>`<button class="${x.mute?"":"on"}" data-gmute="${i}" aria-pressed="${!x.mute}" title="T${i+1} ${x.m}"><i class="led"></i>T${i+1}</button>`).join("")}</div>
-    <div class="mutelab">MIDI tracks</div><div class="mutes12">${S.midi.map((x,i)=>`<button class="${x.mute?"":"on"}" data-gmute="${i+6}" aria-pressed="${!x.mute}" title="M${i+1} CH${x.ch}"><i class="led"></i>M${i+1}</button>`).join("")}</div>
-    <div class="hint">Mutes work on notes: a sound already playing rings out.</div>
+ const mutesH=`<section class="card mutecard"><header><h3>Mutes</h3><span title="FUNCTION + BANK GROUP on the machine. Mutes work on notes: a sound already playing rings out.">global</span></header>
+    <div class="muterow"><div class="mutelab">Synth</div><div class="mutes12">${S.tracks.map((x,i)=>`<button class="${x.mute?"":"on"}" data-gmute="${i}" aria-pressed="${!x.mute}" title="T${i+1} ${x.m}"><i class="led"></i>T${i+1}</button>`).join("")}</div>
+    <div class="mutelab">MIDI</div><div class="mutes12">${S.midi.map((x,i)=>`<button class="${x.mute?"":"on"}" data-gmute="${i+6}" aria-pressed="${!x.mute}" title="M${i+1} CH${x.ch}"><i class="led"></i>M${i+1}</button>`).join("")}</div></div>
 </section>`;
  const scope=(w,tip)=>`<span class="scope" title="${tip}">${w}</span>`;
- const upper=`<div class="perf3">${menvH}
-   <section class="card trkcard"><header><h3>Track</h3>${scope(shortM(tr.m),"These settings belong to the selected track")}</header>${selTrack}${tabsH}${padH}${rowsH}${extrasH}${hintH}</section>
-   <div class="perfside">${mutesH}<section class="card kbcard"><header><h3>Keyboard</h3><span title="What the keys below play">plays · all keys</span></header>  <div class="perfbar kbtitle"><span class="keyrow">${PMODES.map(([k,n])=>`<button class="lkey" data-pmode="${k}" aria-pressed="${S.mode===k}"><i class="led"></i>${n}</button>`).join("")}</span>${mtCtl}
-   <button class="lkey" style="margin-left:auto" data-kbfollow="1" aria-pressed="${S.kbFollow}" title="The keyboard moves to the octave of a note you play outside it: from a MIDI keyboard or the computer keys, never from a click on the keys, and not while another key is held."><i class="led"></i>Follow</button><span class="stepper"><span class="ilab">Octave</span><button data-kboct="-1" aria-label="Octave down"${S.kbOct<=KBOCT[0]?" disabled":""}>−</button><b class="mono">${noteName(kbRange()[0])}</b><button data-kboct="1" aria-label="Octave up"${S.kbOct>=KBOCT[1]?" disabled":""}>+</button></span></div>
-  <div class="hint kbhint">${S.mode==="poly"?polyHint(t):pm[2]} ${S.mode==="multi"?{0:"Notes go to all six tracks; each keeps its own arpeggiator.",1:`Keys from ${noteName(S.multi.splitKey)} play T${S.multi.splitTrack}-T6, keys below play T1-T${S.multi.splitTrack-1}. The multi envelope is not used here.`,2:"Each note restarts the pattern, transposed from C-4.",3:"The first note starts the pattern; later notes only transpose it, so the loop never breaks."}[S.multi.mode]:""}</div></section></div></div>`;
+ const kbSay=(S.mode==="poly"?polyHint(t):pm[2])+(S.mode==="multi"?" "+{0:"Notes go to all six tracks; each keeps its own arpeggiator.",1:`Keys from ${noteName(S.multi.splitKey)} play T${S.multi.splitTrack}-T6, keys below play T1-T${S.multi.splitTrack-1}. The multi envelope is not used here.`,2:"Each note restarts the pattern, transposed from C-4.",3:"The first note starts the pattern; later notes only transpose it, so the loop never breaks."}[S.multi.mode]:"");
+ /* the page by what the hands do: the stick (big, at the left) with its track and assign rows beside it; then what belongs
+    to all tracks, the mutes over a small multi envelope; the keyboard's own keys in one bar on top of the keyboard */
+ const upper=`<div class="perf3">
+   <section class="card trkcard"><div class="padcol">${padH}</div><div class="asgcol"><header><h3>${joy?"Joystick · assign":"Assign"}</h3>${scope(`T${t+1} · ${shortM(tr.m)}`,"These settings belong to the selected track")}</header>${selTrack}${tabsH}${rowsH}${extrasH}${hintH}</div></section>
+   <div class="perfside">${mutesH}${menvH}</div></div>`;
+ const kbBar=`<div class="kbcard kbtitle${S.mode==="map"?" mapsum":""}"><h3>Keyboard</h3><span class="keyrow">${PMODES.map(([k,n])=>`<button class="lkey" data-pmode="${k}" aria-pressed="${S.mode===k}"><i class="led"></i>${n}</button>`).join("")}</span>${mtCtl}${S.mode==="map"?`<button data-mapopen="1" id="mapopen" title="GLOBAL › CONTROL › MULTIMAP EDIT, stored in the global slot: ${S.mmap.length} ranges, shown as bands above the keys. The table opens in its own window.">Edit Multi map…</button>`:""}
+   <button class="lkey kbfollow" data-kbfollow="1" aria-pressed="${S.kbFollow}" title="The keyboard moves to the octave of a note you play outside it: from a MIDI keyboard or the computer keys, never from a click on the keys, and not while another key is held."><i class="led"></i>Follow</button><span class="stepper"><span class="ilab">Octave</span><button data-kboct="-1" aria-label="Octave down"${S.kbOct<=KBOCT[0]?" disabled":""}>−</button><b class="mono">${noteName(kbRange()[0])}</b><button data-kboct="1" aria-label="Octave up"${S.kbOct>=KBOCT[1]?" disabled":""}>+</button></span></div>
+  <div class="hint kbhint" title="${attrS(kbSay)}">${kbSay}</div>`;
  $("#main").innerHTML=`<div class="perf ${S.mode==="map"?"map":""}">
   ${upper}
-
-  ${S.mode==="map"?`<section class="card mapsum"><header><h3>Multi map</h3><span>GLOBAL › CONTROL › MULTIMAP EDIT · stored in the global slot</span></header>
-   <div class="btnrow"><button data-mapopen="1" id="mapopen">Edit Multi map…</button><span class="hint">${S.mmap.length} ranges, shown as bands above the keys. The table opens in its own window.</span></div></section>`:""}
-
-  <div class="kbsec">
+  <div class="kbsec">${kbBar}
   <div class="kbwrap">${S.mode==="map"?`<div class="mapbands">${mapBands()}</div>`:""}<div class="kb" id="kb">${renderKb()}</div>
    <div class="trklamps" id="trklamps">${S.tracks.map((x,i)=>{const p=S.mode==="poly";return`<span${p?` class="${i===t?"polyt":"polyoff"}" title="${i===t?"Six voices in POLY":"Silent in POLY"}"`:""}><i class="led" data-lamp="${i}"></i>T${i+1} ${shortM(x.m)}${p&&i===t?`<em class="x6">×6</em>`:""}</span>`}).join("")}<span class="hint" id="kbinfo" style="margin-left:auto">Click or drag across the keys to play.</span></div></div>
   </div></div>`;
@@ -5919,7 +5921,7 @@ const DGN=n=>"W"+String(n+1).padStart(2,"0");
 const DG_TIP={read:"Read: the 64 positions again from the machine (a factory one answers nothing, so a reading takes a while)",
  load:"Load…: a .syx of DigiPRO waveforms, or a WAV or AIFF of one cycle, into the selected position and on (RECEIVE). Asked first",
  save:"Save .syx…: the selected user waveform to a file (SEND). Shift: every user waveform, a bank",
- rename:"Rename: up to four characters (A to Z, 0 to 9, space - + . / #). User waveforms only",
+ rename:"Up to four characters (A to Z, 0 to 9, space - + . / #). User waveforms only",
  copy:"Copy the selected user waveform", paste:"Paste the copied waveform into the selected position (asked first over a user one)",
  erase:"Erase the selected user waveform: the position's factory waveform comes back (asked first). Shift: every user waveform",
  undo:"Undo: the card's last change to the waveforms, taken back on the machine",
@@ -5937,20 +5939,20 @@ function digiproCard(){
  const off=c=>mk1||busy||!c?" disabled":"";
  const keys=Array.from({length:64},(_,n)=>{const x=dgWave(n),u=x&&x.user;return`<button class="dpk${u?" user":""}${x&&!x.known?" unk":""}" data-ga="dpwave" data-v="${n}" aria-pressed="${n===DG.sel}" title="${DGN(n)}${u?" · user waveform "+escH(x.name||"(no name)"):x&&x.known?" · factory waveform":" · not read yet"}"><small>${DGN(n)}</small><b>${u?"u"+escH(x.name||"----"):""}</b></button>`}).join("");
  const what=!w||!known?`<p class="note">${DGN(DG.sel)} is not read from the machine yet.</p>`:user
-  ?(DG.renaming?`<input class="lsin dpin" id="dpin" maxlength="4" value="${escH(w.name||"")}" aria-label="Name of ${DGN(DG.sel)}, up to 4 characters" spellcheck="false" autocomplete="off">`:`<b class="dpname mono">u${escH(w.name||"----")}</b>`)+`<span class="note">user waveform</span>`
+  ?(DG.renaming?`<input class="lsin dpin" id="dpin" maxlength="4" value="${escH(w.name||"")}" aria-label="Name of ${DGN(DG.sel)}, up to 4 characters" spellcheck="false" autocomplete="off">`:`<button class="nameedit dpname mono" data-ga="dprename" title="${mk1?"":"Click to rename. "+DG_TIP.rename}"${off(user)}>u${escH(w.name||"----")}</button>`)+`<span class="note">user waveform</span>`
   :`<span class="note">the factory waveform: the machine sends, renames and erases user waveforms only</span>`;
  const waits=L&&L.waitsFor?`<p class="gwarn">${escH(L.waitsFor)}</p>`:"";
  return`<section class="card dpcard"><header><h3>DigiPRO</h3><span>the 64 user waveforms · GLOBAL › FILE › DIGIPRO MGR · not part of a global slot</span></header>
   ${mk1?`<p class="gwarn">An MKI has no user waveforms. The MKII plate (engine menu) has them.</p>`:""}
   <div class="dpbody"><div class="dpgrid" role="group" aria-label="DigiPRO positions">${keys}</div>
    <div class="dpsel"><div class="dphead"><b class="mono">${DGN(DG.sel)}</b>${what}</div>${dgSvg(w)}
-    <div class="dpkeys"><button data-ga="dpread" title="${DG_TIP.read}"${mk1||busy?" disabled":""}>Read</button><button data-ga="dpload" title="${DG_TIP.load}"${off(known)}>Load…</button><button data-ga="dpsave" title="${DG_TIP.save}"${off(true)}>Save .syx…</button><button data-ga="dprename" title="${DG_TIP.rename}"${off(user)}>Rename</button><button data-ga="dpcopy" title="${DG_TIP.copy}"${off(user)}>Copy</button><button data-ga="dppaste" title="${DG_TIP.paste}"${off(DG.clip!=null&&known)}>Paste</button><button class="danger" data-ga="dperase" title="${noErase||DG_TIP.erase}"${off(!noErase)}>Erase</button><button data-ga="dpundo" title="${DG_TIP.undo}"${off(L&&L.undo>0)}>Undo</button>${L&&L.waitsFor?`<button class="cream" data-ga="dpsend" title="${DG_TIP.send}">Send</button>`:""}</div>
+    <div class="dpkeys"><button data-ga="dpread" title="${DG_TIP.read}"${mk1||busy?" disabled":""}>Read</button><button data-ga="dpload" title="${DG_TIP.load}"${off(known)}>Load…</button><button data-ga="dpsave" title="${DG_TIP.save}"${off(true)}>Save .syx…</button><button data-ga="dpcopy" title="${DG_TIP.copy}"${off(user)}>Copy</button><button data-ga="dppaste" title="${DG_TIP.paste}"${off(DG.clip!=null&&known)}>Paste</button><button class="danger" data-ga="dperase" title="${noErase||DG_TIP.erase}"${off(!noErase)}>Erase</button><button data-ga="dpundo" title="${DG_TIP.undo}"${off(L&&L.undo>0)}>Undo</button>${L&&L.waitsFor?`<button class="cream" data-ga="dpsend" title="${DG_TIP.send}">Send</button>`:""}</div>
     ${waits}<p class="note dpnews" aria-live="polite">${escH(L?(L.running&&L.total?`Reading ${L.done} of ${L.total}. `:"")+(L.text||""):"Reading the waveforms from the machine.")}</p></div></div></section>`}
 const dgUsers=()=>(DG.list?.waves||[]).filter(x=>x.user);
 function dgRename(ok){if(!DG.renaming)return;const v=(document.getElementById("dpin")?.value||"").toUpperCase().replace(/[^A-Z0-9 \-+./#]/g,"").slice(0,4).trimEnd();DG.renaming=false;
  const w=dgWave(DG.sel);if(ok&&w&&w.user&&v!==(w.name||"")){if(HOST.waveRename)HOST.waveRename(DG.sel,v);else{w.name=v;toast("Renamed "+DGN(DG.sel)+" (example).")}}drawGlobal()}
 function digiproClick(a){const f=a.dataset.ga,w=dgWave(DG.sel),shift=GP.shift;
- if(f!=="dprename"&&DG.renaming){DG.renaming=false}
+ if(f!=="dprename"&&DG.renaming)dgRename(true);/* a click elsewhere keeps what was typed */
  if(f==="dpwave"){DG.sel=+a.dataset.v;drawGlobal();return}
  if(S.plate==="mk1")return;
  if(f==="dpread"){if(HOST.waveList)HOST.waveList(true);else toast("In the plug-in: the 64 positions are read from the machine again.");return}
@@ -5974,7 +5976,9 @@ function setWaveFile(m){if(!m.ok){toast(m.text);return}
  const rep=(m.waves||[]).filter(x=>x.replaces),list=(m.waves||[]).map(x=>`<li><b>${DGN(x.wave)}</b> ${escH(x.name||"(no name)")}${x.replaces?` <span class="gwarn">replaces ${escH(x.replaces)}</span>`:""}</li>`).join("");
  ask(`<b>${escH(m.file)}</b>: ${escH(m.text)}<ul class="recvsteps">${list}</ul>${rep.length?`<p>${rep.length===1?"One user waveform is":rep.length+" user waveforms are"} replaced (Undo on the DigiPRO card brings ${rep.length===1?"it":"them"} back).</p>`:""}`,
   [[rep.length?"Replace":"Load","cream",()=>{if(HOST.waveLoad)HOST.waveLoad()}],["Cancel","",()=>{}]])}
-document.addEventListener("keydown",e=>{if(e.target.id!=="dpin")return;if(e.key==="Enter"){e.preventDefault();e.stopImmediatePropagation();dgRename(true)}});
+document.addEventListener("keydown",e=>{if(e.target.id!=="dpin")return;if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();dgRename(e.key==="Enter")}},true);
+/* the wait lets the click that took the focus land first: digiproClick keeps the name itself */
+document.addEventListener("focusout",e=>{if(e.target.id==="dpin"&&DG.renaming)setTimeout(()=>{if(DG.renaming&&document.activeElement?.id!=="dpin")dgRename(true)},250)});
 document.addEventListener("input",e=>{if(e.target.id!=="dpin")return;const i=e.target,v=i.value.toUpperCase().replace(/[^A-Z0-9 \-+./#]/g,"").slice(0,4);if(v!==i.value)i.value=v});
 
 /* ---- 120-song.js ---- */
@@ -6259,9 +6263,9 @@ function drawKitLib(){const k=LIB.sel,cur=S.kit,ed=S.kitState==="edited",empty=S
  <div class="libacts"><div class="grp"><span class="ilab">Current K${nn(cur)}</span><button data-la="save" title="${KTIP.save}">Save</button><button class="danger" data-la="reload"${dis(!ed)} title="${KTIP.reload}">Reload</button><button data-la="undokit"${NA.panelKeys?` disabled title="${NA.panelKeys}"`:` title="${KTIP.undo}"`}>UNDO KIT</button></div>
   <div class="grp"><span class="ilab">Slot K${nn(k)}</span><button data-la="load"${dis(k===cur&&!ed)} title="${k===cur?"Already the current kit. Enter reloads it when it is edited. ":""}${KTIP.load} (Enter)">Load</button><button data-la="saveas"${dis(k===cur)} title="${k===cur?"This is the current slot: use Save. ":""}${KTIP.saveas}">Save as K${nn(k)}</button>
   <button data-la="copy" title="${KTIP.copy} (Cmd+C)">Copy</button><button data-la="paste"${dis(LCLIP?.type!=="kit")} title="${LCLIP?.type==="kit"?"Paste K"+nn(LCLIP.from)+" "+escH(LCLIP.name)+". ":"Copy a kit first. "}${KTIP.paste} (Cmd+V)">Paste</button>
-  <button class="danger" data-la="clear"${dis(empty)} title="${KTIP.clear} (Delete)">Clear</button><button data-la="rename" title="${KTIP.rename} (F2 or double-click)">Rename</button></div></div>
+  <button class="danger" data-la="clear"${dis(empty)} title="${KTIP.clear} (Delete)">Clear</button></div></div>
  <div class="libgrid kits" aria-label="128 kit slots">${Array.from({length:128},(_,i)=>kitSlot(i)).join("")}</div>
- <div class="libfoot"><span>Click loads · arrows move, Enter loads · Alt+click selects · F2 or double-click renames · Delete clears · drag a slot onto another to copy · Cmd+Z undoes · Esc closes</span><span class="fw" title="The machine keeps one UNDO KIT as the first entry of its kit list: the kit lost to the last load or overwrite (1-20). UNDO KIT loads it. The editor's own undo works on top of it.">UNDO KIT: the kit lost last</span></div>`}
+ <div class="libfoot"><span>Click loads · arrows move, Enter loads · Alt+click selects · click the name of the selected kit (or F2) to rename · Delete clears · drag a slot onto another to copy · Cmd+Z undoes · Esc closes</span><span class="fw" title="The machine keeps one UNDO KIT as the first entry of its kit list: the kit lost to the last load or overwrite (1-20). UNDO KIT loads it. The editor's own undo works on top of it.">UNDO KIT: the kit lost last</span></div>`}
 function patSlot(p){const cur=p===S.pat,q=p===S.queued&&!cur,has=hasPat(p);
  const tip=`${patName(p)} · ${has?patLen(p)+" steps · kit "+kitName(S.patKit[p]):"empty"}${cur?" · current":""}${q?" · queued: starts at the pattern end":""}. Click queues, Shift+click switches now. Drag onto another slot to copy.`;
  return`<button class="ls ps${has?"":" empty"}${cur?" cur":""}${q?" q":""}" data-ps="${p}" draggable="${has}" aria-selected="${p===LIB.sel}" title="${escH(tip)}"><b>${patName(p)}</b><span>${has?patLen(p)+" · K"+nn(S.patKit[p]):"EMPTY"}</span></button>`}
@@ -6353,7 +6357,10 @@ document.addEventListener("click",e=>{if(!LIB.open||!$("#libpop").contains(e.tar
  /* a click loads the slot at once (LOAD KIT; over unsaved edits the machine asks first: Save and load, Load
     without saving, Cancel); the current kit is only selected (Reload, or Enter, reloads it); Alt+click selects
     without loading (MM-PORT-PLAN f, as the Machinedrum Editor) */
- const ks=e.target.closest("[data-ks]");if(ks){const k=+ks.dataset.ks;if(LIB.renaming!=null)finishRename(true);LIB.sel=k;drawLib(true);
+ const ks=e.target.closest("[data-ks]");if(ks){const k=+ks.dataset.ks;if(LIB.renaming!=null)finishRename(true);
+  /* the name of the slot that is selected already: typed in place (EMPTY is no name: that click loads the slot) */
+  if(k===LIB.sel&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&e.target.closest(".lsn")&&(k===S.kit||!ks.classList.contains("empty"))&&$("#dlg").hidden){startRename(k);return}
+  LIB.sel=k;drawLib(true);
   if(k!==S.kit&&!e.altKey&&!e.metaKey&&!e.ctrlKey&&e.detail<2)kitLoad(k);return}
  const ps=e.target.closest("[data-ps]");if(ps){if(e.altKey){LIB.sel=+ps.dataset.ps;drawLib(true);return}patGo(+ps.dataset.ps,e.shiftKey);return}	/* Alt+click: only selects (its Kit list, MM-095) */
  const lb=e.target.closest("[data-lb]");if(lb){LIB.sel=+lb.dataset.lb*16+(LIB.sel&15);drawLib(true)}});
@@ -6369,7 +6376,7 @@ document.addEventListener("drop",e=>{if(!LIB.drag)return;const t=libTarget(e.tar
 document.addEventListener("dragend",()=>{if(!LIB.drag&&!$$("#libpop .dragging").length)return;LIB.drag=null;drawLib(true)});
 /* ----- keyboard (capture, so the panel owns its keys while it is open) ----- */
 [["Enter / Space on KIT or the pattern","","Open the kit library / pattern chooser"],["Arrows","","Move (kits: without loading)"],["Enter","","Kits: load (a click loads too; Alt+click only selects). Patterns: queue (⇧-click or Now: at once)"],
- ["A–H","","Patterns: jump to a bank"],["F2","","Kits: rename (or double-click)"],["Delete","","Clear the slot"],
+ ["A–H","","Patterns: jump to a bank"],["F2","","Kits: rename (or click the selected kit's name)"],["Delete","","Clear the slot"],
  ["C / V","cmd","Copy / paste the slot"],["Z","cmd","Undo a paste, clear or rename"],["Escape","","Close"]]
  .forEach(([k,m,d],i)=>Keys.bind({id:["lib-open","lib-move","lib-load","lib-bank","lib-rename","lib-clear","lib-copy-paste","lib-undo","lib-close"][i],scope:"library",keys:[k],mod:m,group:"Kit library, pattern chooser",does:d}));
 document.addEventListener("keydown",e=>{
@@ -6423,13 +6430,15 @@ function amMonitor(){const s=AP.stats;if(!s)return`<span class="note">No MIDI co
  return`<span class="ammon" title="Into the editor from a MIDI port or the host: ${amEsc(ty(i))}"><b>IN</b> <span class="mono">${amN(i.total)}</span>${r(i,"inHost")}</span><span class="ammon" title="Out of the editor to the MIDI output: ${amEsc(ty(o))}"><b>OUT</b> <span class="mono">${amN(o.total)}</span>${r(o,"outHost")}</span>${drop?`<span class="ammon amerr" title="MIDI events the editor had to drop">DROPPED <span class="mono">${amN(drop)}</span></span>`:""}`}
 function audioStats(m){AP.prev=AP.stats;AP.stats=Object.assign({},m,{at:Date.now()});const e=document.getElementById("ammon");if(AP.open&&e)e.innerHTML=amMonitor()}
 const amEsc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+/* the delay in whole milliseconds, rounded up (a hair over a whole number is that number) */
+const amMs=v=>v?Math.ceil(v-1e-6)+" ms":"--";
 function drawAudio(){const pop=$("#audiopop");if(!pop)return;if(!AP.open){pop.hidden=true;return}const D=audioDoc();
  const head=note=>`<div class="libhead"><span class="cap">Audio / MIDI</span>${note}<button class="libx" data-am="close" title="Close (Esc)">Esc</button></div>`;
  if(!D){pop.innerHTML=head(`<span class="note">Reading the devices…</span>`);pop.hidden=false;placeAudio();return}
  if(!D.standalone){pop.innerHTML=head(`<span class="note">In a plug-in the host owns audio and MIDI: set them up in the host.</span>`);pop.hidden=false;placeAudio();return}
  const sel=(id,cur,list,tip,none)=>`<select id="am-${id}" data-am="${id}" title="${tip}">${none?`<option value=""${cur?"":" selected"}>${none}</option>`:""}${list.map(o=>{const v=typeof o==="object"?o.id:String(o),l=typeof o==="object"?o.name:String(o);return`<option value="${amEsc(v)}"${v===String(cur)?" selected":""}>${amEsc(l)}</option>`}).join("")}${cur&&!list.some(o=>(typeof o==="object"?o.id:String(o))===String(cur))?`<option value="${amEsc(cur)}" selected>${amEsc(cur)} (gone)</option>`:""}</select>`;
  const rate=D.sampleRate||{value:0,list:[]},buf=D.bufferSize||{value:0,list:[]};
- const chip=`${rate.value?Math.round(rate.value/100)/10+" kHz":"--"} · ${buf.value||"--"} · ${D.latencyMs?D.latencyMs+" ms":"--"}`;
+ const chip=`${rate.value?Math.round(rate.value/100)/10+" kHz":"--"} · ${buf.value||"--"} · ${amMs(D.latencyMs)}`;
  const outs=D.outputChannels||[],pairs=[];for(let i=0;i<outs.length;i++)pairs.push(i);
  pop.innerHTML=head(`<span class="lcdchip" title="Sample rate · buffer · output latency">${chip}</span><span class="note">${D.running?"The engine is running.":"No audio device is running."}${D.error?` <b class="amerr">${amEsc(D.error)}</b>`:""}</span>`)+`
  <div class="amgrid">
@@ -6445,7 +6454,7 @@ function drawAudio(){const pop=$("#audiopop");if(!pop)return;if(!AP.open){pop.hi
   <section class="card"><header><h3>Clock</h3><span>rate and buffer</span></header>
    <div class="grow2"><span class="ilab">Sample rate</span>${sel("rate",rate.value,rate.list.map(r=>({id:String(r),name:(r/1000)+" kHz"})),AMTIP.rate)}</div>
    <div class="grow2"><span class="ilab">Buffer</span>${sel("buffer",buf.value,buf.list.map(b=>({id:String(b),name:b+" samples"+(rate.value?" · "+(Math.round(b/rate.value*10000)/10)+" ms":"")})),AMTIP.buffer)}</div>
-   <div class="grow2"><span class="ilab">Latency</span><b class="mono">${D.latencyMs?D.latencyMs+" ms":"--"}</b></div></section>
+   <div class="grow2"><span class="ilab">Latency</span><b class="mono">${amMs(D.latencyMs)}</b></div></section>
   <section class="card amwide"><header><h3>MIDI</h3><span>inputs, output, Bluetooth</span></header>
    <div class="grow2 amtop"><span class="ilab">Inputs</span><span class="amins" title="${AMTIP.midiIn}">${(D.midiInputs||[]).map(m=>`<button class="amled" data-am="midiIn" data-id="${amEsc(m.id)}" aria-pressed="${!!m.on}"><i class="led${m.on?" on":""}"></i>${amEsc(m.name)}</button>`).join("")||`<span class="note">No MIDI inputs.</span>`}</span></div>
    <div class="grow2"><span class="ilab">Output</span>${sel("midiOut",D.midiOutput?.id||"",D.midiOutput?.list||[],AMTIP.midiOut,"NONE")}${D.bluetooth?`<button class="amkey" data-am="bt" title="${AMTIP.bt}">BLUETOOTH MIDI…</button>`:""}</div>${D.midiLoop?`<div class="amnote amwarn" role="alert" id="amloop">${amEsc(D.midiLoop)}</div>`:""}<div class="grow2"><span class="ilab">Monitor</span><span class="ammons" id="ammon" title="${AMTIP.monitor}">${amMonitor()}</span></div>${typeof openGlobal==="function"?`<div class="grow2"><span class="ilab"></span><button class="amlink" data-am="global" title="GLOBAL: the machine's own settings, kept in its memory">The machine's MIDI channel and sync are in GLOBAL</button></div>`:""}</section>
@@ -6750,7 +6759,7 @@ const main=$("#main");
 const onMain=(t,f,o)=>{for(const el of [main,$("#mappop")])el?.addEventListener(t,f,o)};
 onMain("pointerdown",e=>{
  if(S.learn){const el=e.target.closest(".pc[data-g]");if(el&&(PAGES.includes(el.dataset.g)||el.dataset.g==="MID")){e.preventDefault();e.stopPropagation();const t=el.dataset.t!=null?+el.dataset.t:S.sel;S.learnT={t,pid:el.dataset.g+"."+el.dataset.n};toast(`Target: ${tLabel(t)} ${pidLabel(t,S.learnT.pid)}. Now turn a knob on your controller, or press 1-8 for a knob row.`);if(HOST.learnTarget)HOST.learnTarget({...S.learnT});return}}
- const h=e.target.closest(".lfohandle");if(h){cordStart(e,h);return}
+ const h=e.button===0&&e.target.closest(".lfohandle");if(h){cordStart(e,h);return}
  const pk=e.button===0&&e.target.closest('canvas[data-ed="dktrn"]');if(pk){trnDown(pk,e);e.preventDefault();return}
  const roll=e.target.closest("canvas.roll");if(roll){roll.setPointerCapture(e.pointerId);rollDown(roll,e);e.preventDefault();return}
  const c=e.target.closest("canvas.ed");if(c){const hh=nearest(c,e);if(!hh)return;active={c,k:hh.k,all:e.altKey&&!isMidiT(S.sel)};if(active.all)allTip();c.setPointerCapture(e.pointerId);e.preventDefault();redraw();return}

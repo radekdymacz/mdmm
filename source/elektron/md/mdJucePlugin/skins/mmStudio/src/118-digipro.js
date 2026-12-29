@@ -13,7 +13,7 @@ const DGN=n=>"W"+String(n+1).padStart(2,"0");
 const DG_TIP={read:"Read: the 64 positions again from the machine (a factory one answers nothing, so a reading takes a while)",
  load:"Load…: a .syx of DigiPRO waveforms, or a WAV or AIFF of one cycle, into the selected position and on (RECEIVE). Asked first",
  save:"Save .syx…: the selected user waveform to a file (SEND). Shift: every user waveform, a bank",
- rename:"Rename: up to four characters (A to Z, 0 to 9, space - + . / #). User waveforms only",
+ rename:"Up to four characters (A to Z, 0 to 9, space - + . / #). User waveforms only",
  copy:"Copy the selected user waveform", paste:"Paste the copied waveform into the selected position (asked first over a user one)",
  erase:"Erase the selected user waveform: the position's factory waveform comes back (asked first). Shift: every user waveform",
  undo:"Undo: the card's last change to the waveforms, taken back on the machine",
@@ -31,20 +31,20 @@ function digiproCard(){
  const off=c=>mk1||busy||!c?" disabled":"";
  const keys=Array.from({length:64},(_,n)=>{const x=dgWave(n),u=x&&x.user;return`<button class="dpk${u?" user":""}${x&&!x.known?" unk":""}" data-ga="dpwave" data-v="${n}" aria-pressed="${n===DG.sel}" title="${DGN(n)}${u?" · user waveform "+escH(x.name||"(no name)"):x&&x.known?" · factory waveform":" · not read yet"}"><small>${DGN(n)}</small><b>${u?"u"+escH(x.name||"----"):""}</b></button>`}).join("");
  const what=!w||!known?`<p class="note">${DGN(DG.sel)} is not read from the machine yet.</p>`:user
-  ?(DG.renaming?`<input class="lsin dpin" id="dpin" maxlength="4" value="${escH(w.name||"")}" aria-label="Name of ${DGN(DG.sel)}, up to 4 characters" spellcheck="false" autocomplete="off">`:`<b class="dpname mono">u${escH(w.name||"----")}</b>`)+`<span class="note">user waveform</span>`
+  ?(DG.renaming?`<input class="lsin dpin" id="dpin" maxlength="4" value="${escH(w.name||"")}" aria-label="Name of ${DGN(DG.sel)}, up to 4 characters" spellcheck="false" autocomplete="off">`:`<button class="nameedit dpname mono" data-ga="dprename" title="${mk1?"":"Click to rename. "+DG_TIP.rename}"${off(user)}>u${escH(w.name||"----")}</button>`)+`<span class="note">user waveform</span>`
   :`<span class="note">the factory waveform: the machine sends, renames and erases user waveforms only</span>`;
  const waits=L&&L.waitsFor?`<p class="gwarn">${escH(L.waitsFor)}</p>`:"";
  return`<section class="card dpcard"><header><h3>DigiPRO</h3><span>the 64 user waveforms · GLOBAL › FILE › DIGIPRO MGR · not part of a global slot</span></header>
   ${mk1?`<p class="gwarn">An MKI has no user waveforms. The MKII plate (engine menu) has them.</p>`:""}
   <div class="dpbody"><div class="dpgrid" role="group" aria-label="DigiPRO positions">${keys}</div>
    <div class="dpsel"><div class="dphead"><b class="mono">${DGN(DG.sel)}</b>${what}</div>${dgSvg(w)}
-    <div class="dpkeys"><button data-ga="dpread" title="${DG_TIP.read}"${mk1||busy?" disabled":""}>Read</button><button data-ga="dpload" title="${DG_TIP.load}"${off(known)}>Load…</button><button data-ga="dpsave" title="${DG_TIP.save}"${off(true)}>Save .syx…</button><button data-ga="dprename" title="${DG_TIP.rename}"${off(user)}>Rename</button><button data-ga="dpcopy" title="${DG_TIP.copy}"${off(user)}>Copy</button><button data-ga="dppaste" title="${DG_TIP.paste}"${off(DG.clip!=null&&known)}>Paste</button><button class="danger" data-ga="dperase" title="${noErase||DG_TIP.erase}"${off(!noErase)}>Erase</button><button data-ga="dpundo" title="${DG_TIP.undo}"${off(L&&L.undo>0)}>Undo</button>${L&&L.waitsFor?`<button class="cream" data-ga="dpsend" title="${DG_TIP.send}">Send</button>`:""}</div>
+    <div class="dpkeys"><button data-ga="dpread" title="${DG_TIP.read}"${mk1||busy?" disabled":""}>Read</button><button data-ga="dpload" title="${DG_TIP.load}"${off(known)}>Load…</button><button data-ga="dpsave" title="${DG_TIP.save}"${off(true)}>Save .syx…</button><button data-ga="dpcopy" title="${DG_TIP.copy}"${off(user)}>Copy</button><button data-ga="dppaste" title="${DG_TIP.paste}"${off(DG.clip!=null&&known)}>Paste</button><button class="danger" data-ga="dperase" title="${noErase||DG_TIP.erase}"${off(!noErase)}>Erase</button><button data-ga="dpundo" title="${DG_TIP.undo}"${off(L&&L.undo>0)}>Undo</button>${L&&L.waitsFor?`<button class="cream" data-ga="dpsend" title="${DG_TIP.send}">Send</button>`:""}</div>
     ${waits}<p class="note dpnews" aria-live="polite">${escH(L?(L.running&&L.total?`Reading ${L.done} of ${L.total}. `:"")+(L.text||""):"Reading the waveforms from the machine.")}</p></div></div></section>`}
 const dgUsers=()=>(DG.list?.waves||[]).filter(x=>x.user);
 function dgRename(ok){if(!DG.renaming)return;const v=(document.getElementById("dpin")?.value||"").toUpperCase().replace(/[^A-Z0-9 \-+./#]/g,"").slice(0,4).trimEnd();DG.renaming=false;
  const w=dgWave(DG.sel);if(ok&&w&&w.user&&v!==(w.name||"")){if(HOST.waveRename)HOST.waveRename(DG.sel,v);else{w.name=v;toast("Renamed "+DGN(DG.sel)+" (example).")}}drawGlobal()}
 function digiproClick(a){const f=a.dataset.ga,w=dgWave(DG.sel),shift=GP.shift;
- if(f!=="dprename"&&DG.renaming){DG.renaming=false}
+ if(f!=="dprename"&&DG.renaming)dgRename(true);/* a click elsewhere keeps what was typed */
  if(f==="dpwave"){DG.sel=+a.dataset.v;drawGlobal();return}
  if(S.plate==="mk1")return;
  if(f==="dpread"){if(HOST.waveList)HOST.waveList(true);else toast("In the plug-in: the 64 positions are read from the machine again.");return}
@@ -68,5 +68,7 @@ function setWaveFile(m){if(!m.ok){toast(m.text);return}
  const rep=(m.waves||[]).filter(x=>x.replaces),list=(m.waves||[]).map(x=>`<li><b>${DGN(x.wave)}</b> ${escH(x.name||"(no name)")}${x.replaces?` <span class="gwarn">replaces ${escH(x.replaces)}</span>`:""}</li>`).join("");
  ask(`<b>${escH(m.file)}</b>: ${escH(m.text)}<ul class="recvsteps">${list}</ul>${rep.length?`<p>${rep.length===1?"One user waveform is":rep.length+" user waveforms are"} replaced (Undo on the DigiPRO card brings ${rep.length===1?"it":"them"} back).</p>`:""}`,
   [[rep.length?"Replace":"Load","cream",()=>{if(HOST.waveLoad)HOST.waveLoad()}],["Cancel","",()=>{}]])}
-document.addEventListener("keydown",e=>{if(e.target.id!=="dpin")return;if(e.key==="Enter"){e.preventDefault();e.stopImmediatePropagation();dgRename(true)}});
+document.addEventListener("keydown",e=>{if(e.target.id!=="dpin")return;if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();dgRename(e.key==="Enter")}},true);
+/* the wait lets the click that took the focus land first: digiproClick keeps the name itself */
+document.addEventListener("focusout",e=>{if(e.target.id==="dpin"&&DG.renaming)setTimeout(()=>{if(DG.renaming&&document.activeElement?.id!=="dpin")dgRename(true)},250)});
 document.addEventListener("input",e=>{if(e.target.id!=="dpin")return;const i=e.target,v=i.value.toUpperCase().replace(/[^A-Z0-9 \-+./#]/g,"").slice(0,4);if(v!==i.value)i.value=v});

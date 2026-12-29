@@ -340,7 +340,7 @@ The kit library and the song slots work with the same keys: load, copy, paste, r
 1. Click **KIT** on the LCD. The kit library opens.
 2. Click a kit. It loads. Hold [⌥] and click to select a slot without loading it.
 3. Click **Copy**, hold [⌥] and click another slot, and click **Paste**. Press {key:undo} and the slot is back as it was.
-4. Click **Rename**, type a name and press [ENTER]. The editor asks before it writes. Or press {key:lib-rename}.
+4. Click the name of the selected slot, type a name and press [ENTER]. The editor asks before it writes. Or press {key:lib-rename}.
 5. Press {key:lib-clear} and answer the question. The slot is cleared. A kit you leave without saving is kept as the UNDO KIT.
 6. Press [ESC] to close the library.
 
@@ -348,7 +348,7 @@ The kit library and the song slots work with the same keys: load, copy, paste, r
 
 1. Click the **Song** tab.
 2. Click a slot to select it. Click **Load** to give its song to the machine.
-3. Press {key:song-slot-rename}, type a name and press [ENTER].
+3. Click the name of the selected song, or press {key:song-slot-rename}, type a name and press [ENTER].
 4. Click **Copy**, select another slot and click **Paste**. No question is asked. You can also drag a slot onto another to copy it.
 5. Select a slot, choose **Save to…**, type a name and press [ENTER]. The machine's song goes into that slot.
 6. Click **Clear**. The editor asks first. Answer it, and the slot is empty. {key:undo} brings the song back.

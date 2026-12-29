@@ -30,7 +30,7 @@ Changing the page sets the destination back to the first entry.
 
 ### Route by dragging
 
-The key marked **~** and the LFO's number, at the head of the group, is a handle. Drag it onto any value box on the page. The value boxes that can be a target are marked while you drag. Drop the handle on one. The editor sets PAGE and DEST to that value, and gives the depth a start value of 32 if it was 0. A note names the LFO and the value it now moves.
+The LFO's name at the head of the group (**LFO 1**, **LFO 2** or **LFO 3**) is a handle. Drag it onto any value box on the page. The value boxes that can be a target are marked while you drag. Drop the handle on one. The editor sets PAGE and DEST to that value, and gives the depth a start value of 32 if it was 0. A note names the LFO and the value it now moves.
 
 ## TRIG
 <!-- rows: MM-136 @f9e532 -->
@@ -75,7 +75,7 @@ DPTH is the depth: how far the LFO moves its target. At 0 the LFO does nothing a
 ## LAYERING
 <!-- rows: MM-142 @23f3ff -->
 
-Two LFOs can move the same target, and their movements add. A value box that an LFO moves shows a small badge, ~ and the number of the LFO, for example ~1 or ~12 when two LFOs move it. Hover over the badge to read which LFOs these are.
+Two LFOs can move the same target, and their movements add. The name of a value that an LFO moves is in the display's colour. Hover over the value to read which LFOs move it.
 
 ## LFO AND PARAMETER LOCKS
 

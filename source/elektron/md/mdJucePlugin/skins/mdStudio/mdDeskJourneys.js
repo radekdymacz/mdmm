@@ -1221,7 +1221,7 @@ const MdJourneys = (() => {
 		steps: [
 			openKits,
 			libSelect(c => { const k = otherKit(c); c.n0 = kitName(k); return k; }),
-			{ say: "click Rename, type JOURNEY, press Enter and answer the question", act: async (u, c) => { u.click('#libpop [data-la="rename"]'); await sleep(200); u.type("#lsin", "JOURNEY"); await sleep(100); c.typed = `field "${$1("#lsin")?.value}", focus ${document.activeElement?.id || document.activeElement?.tagName}, renaming ${LIB.renaming}`; results.length = 0; traceDocs("kit", c.sel); u.key("Enter"); await sleep(50); c.typed += `; after Enter renaming ${LIB.renaming}`; if (await until(dlgShown, 2000)) { c.asked = $1("#dlg p")?.textContent; u.click($1("#dlg .danger")); c.note = "asked: " + c.asked; } },
+			{ say: "click the name, type JOURNEY, press Enter and answer the question", act: async (u, c) => { u.click('#libpop .ls[aria-selected="true"] .lsn'); await sleep(200); u.type("#lsin", "JOURNEY"); await sleep(100); c.typed = `field "${$1("#lsin")?.value}", focus ${document.activeElement?.id || document.activeElement?.tagName}, renaming ${LIB.renaming}`; results.length = 0; traceDocs("kit", c.sel); u.key("Enter"); await sleep(50); c.typed += `; after Enter renaming ${LIB.renaming}`; if (await until(dlgShown, 2000)) { c.asked = $1("#dlg p")?.textContent; u.click($1("#dlg .danger")); c.note = "asked: " + c.asked; } },
 				machine: c => ok(kitName(c.sel).trim() === "JOURNEY", "name " + kitName(c.sel) + "; before Enter: " + c.typed + "; results " + results.map(r => r.op + ":" + r.ok + " " + (r.errors || []).join(";") + (r.note || "")).join(", ") + "; tx " + desk().tx + "; documents: " + traced()), screen: c => ok($1(ks(c.sel))?.textContent.includes("JOURNEY"), "tile " + $1(ks(c.sel))?.textContent), within: 8000 },
 			{ ...undoKey, machine: c => ok(kitName(c.sel) === c.n0, "name " + kitName(c.sel)), within: 8000 },
 			esc
@@ -2972,7 +2972,7 @@ const MdJourneys = (() => {
 		name: "md-sampler-rename", alone: true, proves: ["MD-197"],
 		steps: [
 			go("sampler"),
-			{ say: "click a ROM slot, click Rename, type a name and click Rename", act: async (u, c) => { const k = $all(".slotk.rom").find(b => !b.style.opacity) || $all(".slotk.rom")[0]; c.slot = +k.dataset.slot.slice(3); u.click(k); await sleep(300); results.length = 0; u.click(`[data-rename="${c.slot}"]`); await until(() => !!$1("#rname"), 2000); u.type("#rname", "jrny"); await sleep(100); u.click(dlgButton("Rename")); },
+			{ say: "click a ROM slot, click the name, type a name and click Rename", act: async (u, c) => { const k = $all(".slotk.rom").find(b => !b.style.opacity) || $all(".slotk.rom")[0]; c.slot = +k.dataset.slot.slice(3); u.click(k); await sleep(300); results.length = 0; u.click(`[data-rename="${c.slot}"]`); await until(() => !!$1("#rname"), 2000); u.type("#rname", "jrny"); await sleep(100); u.key("Enter"); },
 				screen: c => ok(($1(".romsel header")?.textContent || "").includes("JRNY"), "card " + ($1(".romsel header")?.textContent || "")),
 				machine: c => ok(results.some(r => r.op === "sampleName" && r.ok) && (Docs.samples?.rom?.[c.slot - 1]?.name || "").trim() === "JRNY",
 					`results ${results.map(r => r.op + ":" + r.ok).join(",")}; the machine's ROM-${c.slot}: "${Docs.samples?.rom?.[c.slot - 1]?.name ?? "?"}"`), within: 60000 }
@@ -3382,7 +3382,7 @@ const MdJourneys = (() => {
 		steps: [
 			openKits,
 			{ say: "rename the kit that plays to UNDOJRNY (an unsaved edit)", act: async (u, c) => {
-				c.k0 = V.kit; c.name0 = workingName(); u.click(ks(c.k0), { alt: true }); await sleep(100); u.click('#libpop [data-la="rename"]'); await sleep(200); u.type("#lsin", "UNDOJRNY"); await sleep(100); u.key("Enter"); await confirmIfAsked(u); },
+				c.k0 = V.kit; c.name0 = workingName(); u.click(ks(c.k0), { alt: true }); await sleep(100); u.click('#libpop .ls[aria-selected="true"] .lsn'); await sleep(200); u.type("#lsin", "UNDOJRNY"); await sleep(100); u.key("Enter"); await confirmIfAsked(u); },
 				machine: () => ok(workingName() === "UNDOJRNY" && V.kitState === "edited", `working ${workingName()}, ${V.kitState}`), within: 8000 },
 			{ say: "click another kit: it loads without saving (the machine keeps the edited kit as its UNDO KIT)", act: async (u, c) => {
 				c.k1 = otherKit(c, [c.k0]); u.click(ks(c.k1)); if (await until(dlgShown, 2000)) u.click(dlgButton("Load without saving") || $1("#dlg .danger")); },

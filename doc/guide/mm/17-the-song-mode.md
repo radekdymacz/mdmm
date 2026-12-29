@@ -71,7 +71,7 @@ The slot now holds the song, with the new name. The machine still holds the song
 ### Name a song
 
 1. Select the slot.
-2. Click **Rename**, press {key:song-slot-rename}, or double-click the slot.
+2. Click its name, or press {key:song-slot-rename}.
 3. Type the name and press [RETURN].
 
 Names are in capitals. The editor keeps to letters, digits, spaces and a few signs.

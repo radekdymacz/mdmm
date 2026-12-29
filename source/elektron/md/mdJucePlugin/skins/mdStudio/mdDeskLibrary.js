@@ -59,9 +59,9 @@ function drawKitLib() {
  <div class="libacts"><div class="grp"><span class="ilab">Current K${nn(cur)}</span><button data-la="save" title="${KTIP.save}">Save</button><button class="danger" data-la="reload"${dis(!ed)} title="${KTIP.reload}">Reload</button><button data-la="undokit"${dis(!canDo(V, "panelKeys"))} title="${escH(canDo(V, "panelKeys") ? KTIP.undo : V.caps.reasons.panelKeys || "The UNDO KIT needs the machine's keys.")}">UNDO KIT</button></div>
   <div class="grp"><span class="ilab">Slot K${nn(k)}</span><button data-la="saveas"${dis(k === cur)} title="${k === cur ? "This is the current slot: use Save. " : ""}${KTIP.saveas}">Save as K${nn(k)}</button>
   <button data-la="copy"${dis(!loaded)} title="${KTIP.copy} (Cmd+C)">Copy</button><button data-la="paste"${dis(V.clipboard.kit == null || !loaded)} title="${V.clipboard.kit != null ? "Paste K" + nn(V.clipboard.kit) + " " + escH(kDisp(V.clipboard.kit)) + ". " : "Copy a kit first. "}${KTIP.paste} (Cmd+V)">Paste</button>
-  <button class="danger" data-la="clear"${dis(empty || !loaded)} title="${KTIP.clear} (Delete)">Clear</button><button data-la="rename"${dis(!loaded)} title="${KTIP.rename} (F2 or double-click)">Rename</button></div></div>
+  <button class="danger" data-la="clear"${dis(empty || !loaded)} title="${KTIP.clear} (Delete)">Clear</button></div></div>
  <div class="libgrid kits" aria-label="64 kit slots">${Array.from({ length: 64 }, (_, i) => kitSlot(i)).join("")}</div>
- <div class="libfoot"><span>Click loads · arrows move, Enter loads · Alt+click selects · F2 or double-click renames · Delete clears · drag a slot onto another to copy · Cmd+Z undoes a paste, clear or rename · Esc closes</span><span class="fw" title="The machine keeps one UNDO KIT as the first entry of its kit list: the kit lost to the last load or overwrite. UNDO KIT loads it. The editor's own undo works on top of it for slot writes; LOAD and SAVE are the machine's.">UNDO KIT: the kit lost last</span></div>`;
+ <div class="libfoot"><span>Click loads · arrows move, Enter loads · Alt+click selects · click the name of the selected kit (or F2) to rename · Delete clears · drag a slot onto another to copy · Cmd+Z undoes a paste, clear or rename · Esc closes</span><span class="fw" title="The machine keeps one UNDO KIT as the first entry of its kit list: the kit lost to the last load or overwrite. UNDO KIT loads it. The editor's own undo works on top of it for slot writes; LOAD and SAVE are the machine's.">UNDO KIT: the kit lost last</span></div>`;
 }
 function patSlot(p) {
 	const cur = p === V.pat, q = p === V.queued && !cur, has = hasPat(p), ext = V.mode === "EXTENDED", k = patKitOf(p), loaded = !!Docs.patterns[p];
@@ -157,8 +157,11 @@ document.addEventListener("click", e => {
 	/* a click loads the slot at once (LOAD KIT; the plug-in asks first over unsaved edits); the current
 	   kit is only selected (Reload, or Enter, reloads it); Alt+click selects without loading */
 	const ks = e.target.closest("[data-ks]"); if (ks) {
-		const k = +ks.dataset.ks; if (LIB.renaming != null) finishRename(true); LIB.sel = k; drawLib(true);
-		if (k !== V.kit && !e.altKey && !Modifiers.cmd(e) && !e.ctrlKey && e.detail < 2) kitLoad(k);
+		const k = +ks.dataset.ks, plain = !e.altKey && !Modifiers.cmd(e) && !e.ctrlKey; if (LIB.renaming != null) finishRename(true);
+		/* the name of the slot that is selected already: typed in place (EMPTY is no name: that click loads the slot) */
+		if (plain && k === LIB.sel && e.target.closest(".lsn") && (k === V.kit || !ks.classList.contains("empty")) && $("#dlg").hidden) { startRename(k); return; }
+		LIB.sel = k; drawLib(true);
+		if (k !== V.kit && plain && e.detail < 2) kitLoad(k);
 		return;
 	}
 	const ps = e.target.closest("[data-ps]"); if (ps) { patGo(+ps.dataset.ps, e.shiftKey); return; }
@@ -179,7 +182,7 @@ document.addEventListener("dragend", () => { if (!LIB.drag && !$$("#libpop .drag
 
 /* ----- keyboard (capture, so the panel owns its keys while it is open) ----- */
 [["Enter / Space on KIT or the pattern", "", "Open the kit library / pattern chooser"], ["Arrows", "", "Move (kits: without loading)"], ["Enter", "", "Kits: load (a click loads too). Patterns: queue"],
- ["A–H", "", "Patterns: jump to a bank"], ["F2", "", "Kits: rename (or double-click)"], ["Delete", "", "Clear the slot"],
+ ["A–H", "", "Patterns: jump to a bank"], ["F2", "", "Kits: rename (or click the selected kit's name)"], ["Delete", "", "Clear the slot"],
  ["C / V", "cmd", "Copy / paste the slot"], ["Z", "cmd", "Undo a paste, clear or rename"], ["Escape", "", "Close"]]
 	.forEach(([k, m, d], i) => Keys.bind({ id: ["lib-open", "lib-move", "lib-load", "lib-bank", "lib-rename", "lib-clear", "lib-copy-paste", "lib-undo", "lib-close"][i], scope: "library", keys: [k], mod: m, group: "Kit library, pattern chooser", does: d }));
 document.addEventListener("keydown", e => {

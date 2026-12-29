@@ -160,7 +160,7 @@ The mute window of the machine is a screen of its own. The editor has no such wi
 In poly mode all six engines play the track in focus, with six voices. The sequencer then plays the chord notes of that track's trigs as chords. Out of poly mode a trig plays only its first note.
 
 1. Press {key:workspace-4}.
-2. Select the track with the numbered keys in the title of the **Assign** card.
+2. Select the track with the numbered keys of the **Assign** card.
 3. In the **Keyboard** bar, click **Poly**. The machine's poly mode is on, on that track.
 4. Click another numbered key. Poly mode moves to that track.
 5. Click **Pattern**. The rail marks the poly track ×6 and dims the others.

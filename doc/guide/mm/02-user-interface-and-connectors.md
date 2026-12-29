@@ -165,10 +165,10 @@ To play notes from the keyboard:
 
 [PATTERN/SONG] switches between playing a pattern and playing a song. Click <PLAY> in the second line of the LCD. It reads PAT or SONG, what the machine reports, and each click switches. The **Song** workspace has the same switch.
 
-[FUNCTION] + [PATTERN/SONG] switches POLY mode. In the editor the **Perform** workspace has a **Poly** key in the **Keyboard** card. Poly mode plays the track selected on the machine with [TRACK]; the editor presses that key for the track you select. Chapter 5 describes poly mode.
+[FUNCTION] + [PATTERN/SONG] switches POLY mode. In the editor the **Perform** workspace has a **Poly** key in the **Keyboard** bar. Poly mode plays the track selected on the machine with [TRACK]; the editor presses that key for the track you select. Chapter 5 describes poly mode.
 
 1. Click **Perform**.
-2. Click the key of track 3 in the title of the **Assign** card, then click **Poly**. The machine's poly mode is on, on track 3.
+2. Click the key of track 3 of the **Assign** card, then click **Poly**. The machine's poly mode is on, on track 3.
 3. Click the key of track 5. Poly mode moves to track 5.
 4. Click **Auto track** to switch poly mode off.
 
@@ -306,7 +306,7 @@ On the machine [TRIG SELECT] chooses which trig track the TRIG keys edit: AMP, F
 
 The SFX-6 has a keyboard and a joystick. The editor has the same functions on the **Perform** workspace.
 
-- The **Keyboard** card plays notes. It has four modes: **Auto track**, **Multi trig**, **Multi map** and **Poly**.
+- The keyboard at the foot plays notes. The bar above it has four modes: **Auto track**, **Multi trig**, **Multi map** and **Poly**.
 - The **Assign** card has a joystick pad. Drag the stick. It springs back when you let go. On the machine's tabletop models the pad sends pitch bend, CC 1 and CC 2. **HOLD** keeps the stick where it is. **RANDOM** moves the stick by itself inside a region that you draw with **REGION**.
 - **Multi trig** and **Multi map** are keys of the card.
 - The **Octave** stepper moves the on-screen keyboard over all 128 notes, from MIDI 0 up to 127.

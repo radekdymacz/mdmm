@@ -35,12 +35,12 @@ The sample plays once, from the start, on the output of the plug-in. Click the k
 ### Name a sample
 
 1. Select the ROM slot. It must hold a sample.
-2. Click **Rename**.
-3. Type a name of up to four letters and click **Rename**.
+2. Click the name beside the slot's number.
+3. Type a name of up to four letters and press [ENTER]. A click elsewhere keeps the name too; [ESC] leaves the old one.
 
 The Machinedrum renames a sample only when it receives the sample. So the editor sends the new name, then the slot's own sample again into the same slot. A bar shows the sending, as when you load a file, and the sample is the same as before: only the name changes. The slot's loop points are not sent again.
 
-Rename needs the editor to read the slot's audio, so it works with the emulated machine. A real Machinedrum does not send its samples back, so the **Rename** key is greyed out, with the reason. Rename the sample in SAMPLE MGR on the machine, or load the file again.
+Rename needs the editor to read the slot's audio, so it works with the emulated machine. A real Machinedrum does not send its samples back, so there the name cannot be edited; its tip gives the reason. Rename the sample in SAMPLE MGR on the machine, or load the file again.
 
 ### Put a sample on a track
 

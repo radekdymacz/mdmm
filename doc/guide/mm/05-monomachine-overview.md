@@ -39,8 +39,8 @@ Six more tracks in each pattern send MIDI notes. Click **MIDI** in the track rai
 In poly mode all six synth engines play one track, the track in focus, so it has six voices. The other five tracks are silent, and so are notes sent on their MIDI channels.
 
 1. Go to the **Perform** workspace ({key:workspace-4}).
-2. Select the track with the numbered keys in the title of the **Assign** card.
-3. In the **Keyboard** card, click **Poly**. The editor presses the [TRACK] key of that track on the machine, so the track you see is the track that plays.
+2. Select the track with the numbered keys of the **Assign** card.
+3. In the **Keyboard** bar, click **Poly**. The editor presses the [TRACK] key of that track on the machine, so the track you see is the track that plays.
 4. Play the keyboard. The machine also takes the notes of the track on its own MIDI channel and on the auto channel.
 
 ![Poly mode on track 3](shot:mm-perform-poly)
@@ -58,9 +58,9 @@ NOTE: Over a MIDI cable the editor cannot press [TRACK]. Press it on the machine
 ## MULTI TRIG MODE
 <!-- rows: MM-088 @64cd90 -->
 
-In multi trig mode one source plays all six tracks, as if they were one large mono synth. Click **Multi trig** in the **Keyboard** card. The mode takes its notes on MIDI channel 7.
+In multi trig mode one source plays all six tracks, as if they were one large mono synth. Click **Multi trig** in the **Keyboard** bar. The mode takes its notes on MIDI channel 7.
 
-Multi trig has four settings. Choose one with the keys in the title bar of the **Keyboard** card:
+Multi trig has four settings. Choose one with the keys beside the modes, above the keyboard:
 
 | Setting | What the keyboard does |
 |---|---|
@@ -78,7 +78,7 @@ The **Multi envelope** card of the **Perform** workspace holds an ADSR that work
 ## MULTI MAP MODE
 <!-- rows: MM-089 @a3ee1a -->
 
-In multi map mode key ranges of the keyboard start patterns. Click **Multi map** in the **Keyboard** card. The mode takes its notes on MIDI channel 8.
+In multi map mode key ranges of the keyboard start patterns. Click **Multi map** in the **Keyboard** bar. The mode takes its notes on MIDI channel 8.
 
 The **Multi map** card lists the ranges. Each row has:
 

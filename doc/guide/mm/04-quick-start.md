@@ -28,7 +28,7 @@ Press {key:play-stop} again to stop.
 In multi trig mode one source plays all six tracks. To use it:
 
 1. Go to the **Perform** workspace ({key:workspace-4}).
-2. In the **Keyboard** card, click **Multi trig**.
+2. In the **Keyboard** bar, click **Multi trig**.
 3. Click or drag across the on-screen keyboard. Every track plays the note. The lamps below the keyboard flash for each track that sounds.
 
 Multi trig takes its notes on MIDI channel 7. Chapter 5 describes the other keyboard modes.

@@ -77,7 +77,7 @@ Keys.bind({ id: "zoom-reset", short: "Zoom 100 %", scope: "any", keys: ["0"], mo
 	["chop-reverse", "sampler", "Sampler", ["chop step"], "alt", "Sampler", "Click: play its slice backwards"],
 	["chop-retrig", "sampler", "Sampler", ["chop step"], "shift", "Sampler", "Click: a retrig on it"],
 	/* the kit library and the pattern chooser (mdDeskLibrary.js) */
-	["lib-slot-click", "library", "Library", ["kit slot"], "", "Kit library, pattern chooser", "Click: load it (⌥-click: only select it). Double-click: rename"],
+	["lib-slot-click", "library", "Library", ["kit slot"], "", "Kit library, pattern chooser", "Click: load it (⌥-click: only select it). Its name, when it is selected: rename"],
 	["lib-pattern-now", "library", "Library", ["pattern slot"], "shift", "Kit library, pattern chooser", "Click: go there at once, not at the end of the pattern"],
 	["lib-slot-drag", "library", "Library", ["drag a slot onto another"], "", "Kit library, pattern chooser", "Copy it there"]
 ].forEach(([id, scope, area, keys, mod, group, does]) => Keys.bind({ id, scope, area, keys, mod, group, does }));

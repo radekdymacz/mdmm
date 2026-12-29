@@ -76,7 +76,7 @@ In the picture, drag the dots sideways for BASE and WDTH and up for HPQ and LPQ.
 
 The **Filter env** group holds ATK and DEC, the attack and decay times of the filter envelope, and BOFS and WOFS, how far the envelope moves BASE and WDTH: -64 to +63, 0 not at all.
 
-The screen has two parts. The large part is for BOFS and WOFS: a line for each, solid for BOFS and dashed for WOFS, with -64 at the left edge, 0 on the vertical line and +63 at the right edge. Drag a dot left or right; it covers the whole range. The small square at the right shows the shape of the envelope only, with a dot for ATK and a dot for DEC.
+The screen shows the envelope. Drag its peak sideways for ATK and the dot on its fall for DEC. The two sliders at its right are BOFS and WOFS, with -64 at the foot, 0 on the short middle line and +63 at the top. Drag a dot up or down; it covers the whole range. With both at 0 the envelope is drawn pale: it moves nothing.
 
 ## FILTER TRACKING
 <!-- rows: MM-128 @acbf71 -->

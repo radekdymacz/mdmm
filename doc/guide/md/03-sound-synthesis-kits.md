@@ -45,7 +45,7 @@ The kit that the save overwrites goes to the machine's UNDO KIT. The slot you sa
 ### Name a kit
 
 1. Select the slot in the kit library.
-2. Click **Rename**, press {key:lib-rename}, or double-click the slot.
+2. Click its name, or press {key:lib-rename}.
 3. Type the name. It has at most 16 characters. Letters become capitals. The name takes letters, digits, spaces and a few marks; the editor drops any other character as you type.
 4. Press [ENTER] to keep the name, or [ESC] to leave it.
 

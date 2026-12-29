@@ -85,7 +85,7 @@ To save a kit under another slot:
 - **Save** writes the current kit to its own slot. The slot's old content goes to the machine's UNDO KIT.
 - **Save as** writes it to the slot you selected, after asking if that slot is used, and the kit becomes that slot's kit. The slot you saved from keeps what it had.
 
-To rename a kit, select its slot and press {key:lib-rename}, or double-click the slot, or click **Rename**. Type a name of up to 11 characters and press [ENTER]. The editor takes the name as text, so there is no character picker. Press {key:undo} to take a rename back.
+To rename a kit, select its slot and click its name, or press {key:lib-rename}. Type a name of up to 11 characters and press [ENTER]. The editor takes the name as text, so there is no character picker. Press {key:undo} to take a rename back.
 
 ![The kit library: Save as under the slot you picked](shot:mm-kit-library)
 

@@ -25,7 +25,7 @@ function menuOpen() { return !$("#machpop")?.hidden || !$("#kpop")?.hidden; }
    renders once it ends (pendingRender). Each of them draws its own change in place, so a document that lands meanwhile
    does not rebuild the grid (1.0 review: the unheld ones cost a full render a document, about 50 % WebContent). */
 const HOLDS = new Set(["value", "editor", "lane", "l2", "chop", "song", "paint", "mutePaint", "select", "gv", "bpm", "wheel", "rotate"]);
-function interacting() { const h = Held.now; return !!(h && HOLDS.has(h.kind)) || menuOpen() || SongSlots.busy(); }
+function interacting() { const h = Held.now; return !!(h && HOLDS.has(h.kind)) || menuOpen() || SongSlots.busy() || smpNaming; }
 /* the one flush: a render held while a gesture ran is made when it ends, whichever gesture it was (a timer, so
    the gesture's own end handler draws its row first; still held by a menu, it waits for the menu's close) */
 Held.onEnd(() => { if (pendingRender) scheduleRender(); });

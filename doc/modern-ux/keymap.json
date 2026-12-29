@@ -436,7 +436,7 @@
 			],
 			"mod": "",
 			"group": "Kit library, pattern chooser",
-			"does": "Click: load it (⌥-click: only select it). Double-click: rename",
+			"does": "Click: load it (⌥-click: only select it). Its name, when it is selected: rename",
 			"area": "Library"
 		},
 		{
@@ -1507,7 +1507,7 @@
 			],
 			"mod": "",
 			"group": "Kit library, pattern chooser",
-			"does": "Kits: rename (or double-click)"
+			"does": "Kits: rename (or click the selected kit's name)"
 		},
 		{
 			"id": "lib-clear",
@@ -2615,7 +2615,7 @@
 			],
 			"mod": "",
 			"group": "Kit library, pattern chooser",
-			"does": "Kits: rename (or double-click)"
+			"does": "Kits: rename (or click the selected kit's name)"
 		},
 		{
 			"id": "lib-clear",

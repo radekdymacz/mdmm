@@ -416,7 +416,7 @@ The kit library and the song slots load, copy, paste, rename and clear a slot. E
 2. Click a slot with [⌥] held. It is selected and not loaded.
 3. Click **Copy**. [⌥] click another slot and click **Paste**. Answer **Overwrite** when the editor asks.
 4. Press {key:undo}. The slot is back.
-5. To rename, click **Rename**, type a name, press [ENTER] and answer the question.
+5. To rename, click the name of the selected slot, type a name, press [ENTER] and answer the question.
 6. To clear, select a slot and press [DELETE]. It is cleared as the machine clears it. {key:undo} brings it back.
 
 ### Song slots
