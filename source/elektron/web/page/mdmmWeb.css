@@ -9,3 +9,11 @@
 .webcard button:hover{background:#f56a42}
 .webcard button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .webcard .bad{color:#ff9b84;white-space:pre-wrap;overflow-wrap:anywhere}
+/* both editors in one page: the switch in the name's place */
+.top .brand.pair{display:grid!important;grid-template-columns:1fr 1fr;gap:3px;width:84px}
+.brand.pair button{display:grid;justify-items:center;align-content:center;gap:4px;height:54px;padding:0;border:0;border-radius:3px;background:var(--key,#242424);color:#e4e4df;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -3px 0 rgba(0,0,0,.55)}
+.brand.pair button b{font-size:17px!important;letter-spacing:.04em}
+.brand.pair button[aria-pressed=true]{background:#f0f0ec;color:#1b1b1b;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -2px 0 rgba(0,0,0,.28)}
+.brand.pair button:focus-visible{outline:2px solid var(--led);outline-offset:2px}
+/* a low window: the Monomachine's six tracks stand closer, or SYNTH / MIDI lies over the title below it */
+@media (max-height:660px){.ws-seq #rail:has(.sidesw) .th,#rail:has(.sidesw) .th{height:22px!important;min-height:0}#rail:has(.sidesw) .th button{height:18px;min-height:0}}

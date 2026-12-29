@@ -2,6 +2,9 @@
    page (mdmmWeb.js) hands over the module's bytes and carries packets (webWire.h) both ways through the port. This file
    follows the module's own script in one worklet file (scripts/mdmm-web.mjs). */
 const QUANTA_PER_TAKE = 3;	/* the machine's facts go to the desk about every 9 ms */
+/* Packets that two machines on one page must take at the same instant: {together: id, of: 2, packets}. The machines share
+   this scope and its thread, so each waits until all have their part and takes it at its next quantum, which is the same one. */
+const together = new Map();
 const LOAD_MS = 1000, LOAD_PART_MS = 100;
 
 registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
@@ -33,6 +36,12 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 		const m = this.m;
 		if (d.seen) { this.unseen = false; return; }
 		if (d.gain != null) { m._mdmm_machine_gain(d.gain); return; }
+		if (this.wait) { this.wait.after.push(d); return; }	/* what comes later stays later */
+		if (d.together != null) {
+			together.set(d.together, (together.get(d.together) || 0) + 1);
+			this.wait = { id: d.together, of: d.of, packets: d.packets, after: [], left: 100 };
+			return;
+		}
 		for (const p of d) {
 			m.HEAPU8.set(p, m._mdmm_in(p.length));
 			m._mdmm_machine_receive(p.length);
@@ -41,6 +50,12 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 	process(inputs, outputs) {
 		const m = this.m, out = outputs[0], n = out[0].length;
 		if (!m) return true;
+		const w = this.wait;
+		if (w && (together.get(w.id) >= w.of || !--w.left)) {	/* 0.3 s without the other: alone */
+			this.wait = null;
+			this.receive(w.packets);
+			for (const d of w.after) this.receive(d);
+		}
 		const t0 = Date.now(), input = inputs[0];
 		if (input && input.length) {
 			const at = m._mdmm_machine_input() >> 2;
@@ -70,5 +85,24 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 		if (now - l.from < LOAD_MS) return;
 		this.port.postMessage({ load: l.busy / (now - l.from), worst: Math.min(1, l.worst) });
 		l.busy = l.worst = 0; l.from = now;
+	}
+});
+
+/* The end of the mix where both machines share a page: two machines together can go over full scale, here it is caught at once, without looking
+   ahead (the browser's own compressor holds every sound back by 6 ms for that). Below the limit nothing changes. */
+registerProcessor("mdmm-limit", class extends AudioWorkletProcessor {
+	constructor() { super(); this.gain = 1; this.back = 1 - Math.exp(-1 / (.08 * sampleRate)); }
+	process([input], [out]) {
+		if (!input.length) return true;
+		const l = input[0], r = input[1] || l, L = out[0], R = out[1] || out[0], TOP = .944;
+		let g = this.gain;
+		for (let i = 0; i < l.length; i++) {
+			const peak = Math.max(Math.abs(l[i]), Math.abs(r[i]));
+			g += (1 - g) * this.back;
+			if (peak * g > TOP) g = TOP / peak;
+			L[i] = l[i] * g; R[i] = r[i] * g;
+		}
+		this.gain = g > .99999 ? 1 : g;
+		return true;
 	}
 });

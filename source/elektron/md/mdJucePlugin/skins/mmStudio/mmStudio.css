@@ -1264,6 +1264,9 @@ table.mmap tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--led)}
 /* ===== song (MM): per-row transpose ===== */
 .ttr{display:grid;grid-template-columns:34px repeat(6,minmax(0,1fr));gap:3px;align-items:center;flex:1}
 .ttr .ilab{min-width:0}
+/* the twelve steppers beside their name; in a narrower window under it, or their + keys were cut */
+.ttrs{display:grid;gap:3px;flex:1}
+@media (max-width:1400px){.ttrs{flex:1 1 100%}}
 .ttr .tt{display:grid;grid-template-columns:18px 1fr 18px;align-items:center;height:26px;background:var(--key);border-radius:3px;color:var(--keytext)}
 /* B-106: in a narrow inspector a cell is narrower than − T3 + (43 px in the plug-in at 1440 x 923): the + went over the next
    cell's −. The name takes what it needs, the two keys share the rest: each cell keeps its own keys */
@@ -2377,8 +2380,11 @@ header>.hlp{margin-right:auto}
 .songlib .libgrid.songs{grid-auto-rows:minmax(28px,1fr)}
 /* Song: the selected row's keys stand in its head, at the right, as every row of keys */
 .songui.lay2.withlib .songleft>.card:not(.whatplays)>header{flex-wrap:nowrap!important;align-items:center;height:28px}
-.songui.lay2.withlib .songleft .rowacts{flex:0 0 auto!important;margin-left:auto;gap:2px}
-.songui.lay2.withlib .songleft .rowacts .ikey{flex:none;height:28px;width:28px;padding:0!important}
+.songui.lay2.withlib .songleft>.card:not(.whatplays){grid-template-columns:minmax(0,1fr);min-width:0}
+.songui.lay2.withlib .songleft>.card:not(.whatplays)>header>h3{flex:none}
+.songui.lay2.withlib .songleft .rowacts{flex:0 1 auto!important;min-width:0;margin-left:auto;gap:2px}
+/* a scroll bar that takes room (a mouse, "Show scroll bars: Always") leaves the column less: the keys give way */
+.songui.lay2.withlib .songleft .rowacts .ikey{flex:0 1 28px;min-width:22px;height:28px;width:28px;padding:0!important}
 .songui .songlib .libgrid.songs{grid-auto-rows:minmax(26px,1fr)}
 .songui .songlib .libgrid.songs .ls{min-height:0}
 /* a message on the display's lower line (toastAt, shared/deskTopFit.js) */

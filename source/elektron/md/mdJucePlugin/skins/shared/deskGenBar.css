@@ -163,8 +163,11 @@ header>.hlp{margin-right:auto}
 .songlib .libgrid.songs{grid-auto-rows:minmax(28px,1fr)}
 /* Song: the selected row's keys stand in its head, at the right, as every row of keys */
 .songui.lay2.withlib .songleft>.card:not(.whatplays)>header{flex-wrap:nowrap!important;align-items:center;height:28px}
-.songui.lay2.withlib .songleft .rowacts{flex:0 0 auto!important;margin-left:auto;gap:2px}
-.songui.lay2.withlib .songleft .rowacts .ikey{flex:none;height:28px;width:28px;padding:0!important}
+.songui.lay2.withlib .songleft>.card:not(.whatplays){grid-template-columns:minmax(0,1fr);min-width:0}
+.songui.lay2.withlib .songleft>.card:not(.whatplays)>header>h3{flex:none}
+.songui.lay2.withlib .songleft .rowacts{flex:0 1 auto!important;min-width:0;margin-left:auto;gap:2px}
+/* a scroll bar that takes room (a mouse, "Show scroll bars: Always") leaves the column less: the keys give way */
+.songui.lay2.withlib .songleft .rowacts .ikey{flex:0 1 28px;min-width:22px;height:28px;width:28px;padding:0!important}
 .songui .songlib .libgrid.songs{grid-auto-rows:minmax(26px,1fr)}
 .songui .songlib .libgrid.songs .ls{min-height:0}
 /* a message on the display's lower line (toastAt, shared/deskTopFit.js) */

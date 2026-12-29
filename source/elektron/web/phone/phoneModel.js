@@ -10,8 +10,10 @@ class Model {
 	get d() { return this.m.docs; }
 	get ready() { return !!(this.P && this.K && this.d.catalogue); }
 	get M() { return this.d.machine || {}; }
+	get edited() { return !!this.M.kit && this.M.kit.working === "edited"; }
 	get pat() { return this.M.pattern ? this.M.pattern.current : 0; }
-	get queued() { const q = this.M.desk && this.M.desk.queued != null ? this.M.desk.queued : this.M.pattern && this.M.pattern.queued; return q == null ? -1 : q; }
+	/* next: what this machine gets when the other one's pattern ends with its own (Sync) */
+	get queued() { if (this.next != null && this.next !== this.pat) return this.next; const q = this.M.desk && this.M.desk.queued != null ? this.M.desk.queued : this.M.pattern && this.M.pattern.queued; return q == null ? -1 : q; }
 	get kit() { return this.M.kit && this.M.kit.current != null ? this.M.kit.current : 0; }
 	get P() { return this.d.patterns[this.pat]; }
 	get K() { const w = this.d.workingKit; return w && w.slot === this.kit ? w.doc : this.d.kits[this.kit]; }
@@ -23,7 +25,13 @@ class Model {
 	get songSlot() { return this.M.song && this.M.song.current != null ? this.M.song.current : 0; }
 	get song() { return this.d.songs[this.songSlot]; }
 	get rows() { const s = this.song; if (!s) return []; const e = s.rows.findIndex(r => r.kind === "end"); return e < 0 ? s.rows : s.rows.slice(0, e); }
-	get bpm() { return this.mm ? this.M.tempo || 120 : this.d.global ? this.d.global.tempo : 120; }
+	/* nothing to hear in it */
+	empty(p) { const x = this.d.patterns[p]; return !!x && !x.tracks.some(t => (this.mm ? t.trig : t.trigs).length); }
+	kitOf(p) { const x = this.d.patterns[p]; return x ? x.kit : null; }
+	/* never made: no name to read, and every track as the machine leaves it */
+	kitEmpty(k) { const x = this.d.kits[k]; return !!x && !/[!-~]/.test(x.name || "") && x.tracks.every(t => this.mm ? t.machine === 1 : !t.model); }
+	get tempo() { return (this.mm ? this.M.tempo : this.d.global && this.d.global.tempo) || 0; }	/* 0: not read yet */
+	get bpm() { return this.tempo || 120; }
 	get poly() { return !!this.M.poly; }
 	get canUndo() { return !!(this.M.history && this.M.history.undo); }
 	get canRedo() { return !!(this.M.history && this.M.history.redo); }

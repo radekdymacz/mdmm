@@ -5,9 +5,11 @@ ROM engine stays in the desktop app. Each editor is **one HTML file** that opens
 internet. Nothing here is published by a script; putting it on a site is a separate decision.
 
     source <emsdk>/emsdk_env.sh
-    node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html, Phone Editor.html
+    node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html,
+                                                 # Machinedrum and Monomachine Editor.html, Phone Editor.html
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
     node scripts/mdmm-web-page-test.cjs md       # the page in Chromium (Playwright): about a minute; also mm
+    node scripts/mdmm-web-pair-test.cjs          # the page with both editors: about two minutes
     node scripts/mdmm-web-phone-test.cjs         # the phone page, with touches
 
 ## How it is made
@@ -26,6 +28,24 @@ internet. Nothing here is published by a script; putting it on a site is a separ
 A new command of the page that the window handles needs its answer in `webDesk.cpp` (`act`) or `mdmmWeb.js` (`own`). Without one
 it is refused with a reason, never lost silently.
 
+## Both editors in one page
+
+`source/elektron/web/pair`: the two editors as they are, each in its own frame of one page, with **MD / MM** at the top left (or the
+key **`**; `#md` and `#mm` in the address open one). The page around them, `pair.js`, owns what they share: the module, one audio
+context with a limiter, the switch, and what they do together. An editor asks it through `MDMM_WEB.pair`, which a page with one editor
+does not have. Both machines are always on; a MIDI keyboard plays the one in front.
+
+**In sync** is on at first. Its setting is in the engine menu under Settings (MD + MM SYNC) and in the right-click menu. With it:
+
+- One tempo, one start, stop and pause. The commands for both machines go to the worklet as one, so they start in the same block.
+- A pattern chosen on one is chosen on both. While they play, both change where the longer pattern (length by speed) ends: the machine with the
+  shorter one gets its command late, and both show the choice at once. Of equal length, or stopped: together.
+- One question for unsaved kit edits, whichever machine has them, before anything changes.
+- A chain goes to both only when each of its patterns is as long on one as on the other. A machine in song mode takes no patterns from the other.
+
+The store has the same names as in the pages with one editor, so work from those is there. Don't keep both kinds open at once: the last
+one to save wins. A project file holds one machine.
+
 ## The phone version
 
 `Phone Editor.html` (source: `source/elektron/web/phone`) is a second page on the same module: **both** machines in one page, with
@@ -37,11 +57,29 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - `phoneModel.js`: one way to read both machines (tracks, sounds, locks, notes), on the desktop editors' tables (`MDX`, `MMX`:
   their files, each set in a function by `scripts/mdmm-web.mjs`). `phoneGraphs.js`: the curves and icons.
 - `phoneUi.js`: state, painting, gestures, playing and recording. `phonePages.js`: what each page shows, what its keys do, the start.
+- `phoneTools.js`: the desktop editors' tools as sheets: copy, paste and clear for steps, sounds, kits, songs and rows; rotate, transpose,
+  spread evenly, accent amount, arpeggiator, glide, song rows, samples. Left out: MIDI and SysEx (Safari on iPhone has no Web MIDI),
+  the Monomachine's MIDI tracks and multi trig, separate outputs, the app's own modulators.
+- Sync (`Sync` in `phoneUi.js`, switched in Settings): play, stop, tempo and pattern go to both machines. While they play, a
+  pattern comes on both at the end of the one that lasts longer; tapped again, now. Mix can silence one machine (`hush`).
+- Delay: a pad plays on touch, nothing is held back, and the end of the mix (`mdmm-limit` in `mdmmWorklet.js`) looks ahead by
+  nothing; the browser's own compressor would add 6 ms. Settings shows what the browser says it adds after that.
+- The page stands still (`still()`): Safari ignores `user-scalable=no`, so a touch only scrolls what can scroll that way.
 - Kept work: under the same names as the desktop pages, so on the same site a phone and a desktop window of **one browser** share it.
 - Every value is a pad that fills: drag up or down, tap for the exact number. The chord key uses the Monomachine's POLY mode, so
   the chord's track plays alone, as on the machine.
+- Five places at the bottom, always the same track: **Play** (pads or note grid, Move or Joystick), **Sequencer** (steps or notes, locks),
+  **Sound** (the machine's name changes it; tap a step and the values below are that step's locks; with record on, a drag while
+  playing writes locks), **Mix** and **Song** (New makes a beat in the next empty pattern with the sounds that play now). Hold a step
+  in the Sequencer to open it in Sound. A tap on the display opens the drawer: patterns, kits, tempo.
+- **Both machines play together** (on by default, switched in Settings): one tempo, one start. Their packets carry a meeting's
+  number, and the worklets take them in the same block (`together` in `page/mdmmWorklet.js`).
+- As an app: Safari on an iPhone gives a page the whole screen only from the home screen (Share, Add to Home Screen), where it keeps
+  its own work, apart from Safari's. The icon and the tags are in the page; no manifest is needed. To start **without a network** a site
+  serves `phone-sw.js` beside the page, puts `<meta name="mdmm-offline" content="1">` in its head, and allows it in its policy
+  (`worker-src 'self'`, `connect-src 'self'`).
 - Not in it: MIDI, SysEx, the lock and control editors, MM MIDI tracks and the arpeggiator's own settings; the desktop pages have them.
-  Tried in Chromium with touches; not yet on a real iPhone.
+  Tested in Chromium with touches (`scripts/mdmm-web-phone-test.cjs`); the first version also ran on a real iPhone.
 
 ## What is kept
 

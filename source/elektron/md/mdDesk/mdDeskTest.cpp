@@ -1335,6 +1335,46 @@ namespace
 		for(const auto& m : page)
 			samples += m.find("type")->asString() == "samples";
 		check(samples == 1 && desk.hasSamples(), "the same bank after a reboot is published again");
+
+		// Another memory in the same machine (a +Drive snapshot): the page starts over and the machine is asked for its
+		// documents again, also when the snapshot plays the same pattern and kit slots as before.
+		desk.onTelemetry(Telemetry{});	// the start is over
+		ed::MdPattern pattern;
+		pattern.position = 2;
+		const auto says = [&]
+		{
+			desk.onDeviceSysex(status(ed::MdStatus::Pattern, 2));
+			desk.onDeviceSysex(status(ed::MdStatus::Kit, 7));
+			desk.tick();
+			desk.onDeviceSysex(ed::encodeMdKit(next));	// one read at a time: the kit is asked for first
+			for(int i = 0; i < 20; ++i)
+			{
+				now += 10;
+				desk.tick();
+			}
+		};
+		const auto patternAsked = [&]
+		{
+			return std::any_of(wire.begin(), wire.end(), [](const auto& _w) { return _w.size() > 7 && _w[6] == 0x68 && _w[7] == 2; });
+		};
+		says();
+		desk.onDeviceSysex(ed::encodeMdPattern(pattern));
+		desk.onWorkingKitMemory(region(next));
+		desk.tick();
+		check(desk.documents().patterns.count(2) == 1 && desk.documents().working, "the pattern and the kit that play are known");
+		page.clear();
+		wire.clear();
+		desk.memoryReplaced();
+		size_t resets = 0;
+		for(const auto& m : page)
+			resets += m.find("type")->asString() == "reset";
+		check(resets == 1 && desk.documents().patterns.empty() && !desk.documents().working, "another memory: the page starts over once");
+		check(desk.isInputReady(), "another memory: the machine still takes input");
+		says();
+		check(patternAsked(), "another memory: the pattern that plays is asked for again");
+		desk.onWorkingKitMemory(region(next));
+		desk.tick();
+		check(desk.documents().working && desk.documents().working->kit == next, "another memory: the kit that plays comes from it again");
 	}
 
 	// Knob moves while live recording become panel steps: select, page, turn.

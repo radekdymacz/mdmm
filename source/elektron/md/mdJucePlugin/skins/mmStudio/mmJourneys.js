@@ -90,6 +90,8 @@ const MmJourneys = (() => {
 
 	/* the native engine's own start-up picture (BootArt) and the browser version's first click or key (Boot.gate): the page
 	   tier's machine is the emulator, so the gate is opened by hand over the running editor */
+	/* with reduced motion there is no picture after the start: the card gives way to the editor */
+	const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 	const bootOwn = {
 		name: "mm-boot-own-engine", proves: [],
 		steps: [
@@ -98,11 +100,11 @@ const MmJourneys = (() => {
 			{ say: "Escape and Shift alone do not start it (a browser gives no sound for them)", act: u => { u.key("Escape"); u.key("Shift"); }, screen: c => ok(c.runs === 0 && !$1("#bootcard").hidden, "runs " + c.runs) },
 			{ say: "press Space with a start that fails: the screen waits again", act: (u, c) => { c.fails = true; u.key(" "); }, screen: c => ok(c.runs === 1 && !$1("#bootcard").hidden && /press any key/.test($1("#bootlcd").getAttribute("aria-label")), "runs " + c.runs) },
 			{ say: "press Space: the start runs once, the machine does not play, the card goes", act: (u, c) => { c.fails = false; u.key(" "); }, screen: c => ok(c.runs === 2 && $1("#bootcard").hidden && !tele.last?.playing, "runs " + c.runs + " hidden " + $1("#bootcard").hidden) },
-			{ say: "a fresh start: a key at once, and the rest of the picture takes no click", act: async (u, c) => { await until(() => !$1(".boottail"), 3000); Boot.gate({ machine: "x", start: () => { c.runs++; } }); u.key(" "); await until(() => $1("#bootcard").hidden, 1000); const t = $1(".boottail"), r = t?.querySelector("canvas").getBoundingClientRect(), hit = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); c.tail = !!t; c.free = !!hit && !hit.closest(".boottail,#bootcard,#modalbg"); },
-				screen: c => ok(c.runs === 3 && c.free && (c.tail || matchMedia("(prefers-reduced-motion:reduce)").matches), JSON.stringify(c)) },
+			{ say: "a fresh start: a key at once, and the rest of the picture takes no click", act: async (u, c) => { await until(() => !$1(".boottail"), 3000); Boot.gate({ machine: "x", start: () => { c.runs++; } }); u.key(" "); await until(() => $1("#bootcard").hidden, 1000); const t = $1(".boottail"), r = (t?.querySelector("canvas") || $1("#main")).getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); c.tail = !!t; c.free = !!hit && !hit.closest(".boottail,#bootcard,#modalbg"); },
+				screen: c => ok(c.runs === 3 && c.free && c.tail === !calm(), `runs ${c.runs}, picture ${c.tail}, reduced motion ${calm()}, the editor takes the click ${c.free}`) },
 			{ say: "and it is gone by itself", screen: () => ok(!$1(".boottail") && $1("#bootcard").hidden, "still there"), within: 4000 },
 			{ say: "the app learns the engine only with 'ready': the picture still plays, over the editor", act: (u, c) => { Boot.update({ state: "loading", machine: "Monomachine", own: undefined }); Boot.update({ state: "ready", machine: "Monomachine", own: true }); c.late = !!$1(".boottail"); c.shut = $1("#bootcard").hidden; },
-				screen: c => ok(c.shut && (c.late || matchMedia("(prefers-reduced-motion:reduce)").matches) && !$1(".boottail"), JSON.stringify(c)), within: 4000 },
+				screen: c => ok((c.shut || calm() && $1("#bootcard").hidden) && c.late === !calm() && !$1(".boottail"), `card gone ${$1("#bootcard").hidden}, at once ${c.shut}, picture ${c.late}, reduced motion ${calm()}, still there ${!!$1(".boottail")}`), within: 4000 },
 			{ say: "a ROM's start has no such picture", act: (u, c) => { Boot.update({ state: "loading", machine: "Monomachine", own: false }); Boot.update({ state: "ready", machine: "Monomachine", own: false }); c.rom = !!$1(".boottail"); }, screen: c => ok(!c.rom, "a picture over the editor") }
 		]
 	};
@@ -468,7 +470,7 @@ const MmJourneys = (() => {
 			{ say: "the kit line is 2 px and its number is on the lane", screen: c => { const { m } = laneMeta(), b = $1(`#lane .lb[data-s="${c.s}"] .base`), k = $1("#lane .kvl");
 					return ok(Math.abs(b.getBoundingClientRect().height - 2) < 0.05 && !!k && k.textContent === fmt(m, getP(c.t, c.lane)), `line ${b.getBoundingClientRect().height} px, number ${k?.textContent}`); } },
 			{ say: "click exactly on the line: it is a click on the lane, the step is locked at the kit value", act: async (u, c) => { c.l0 = laneLocks(c.t, c.lane).length; c.k0 = getP(c.t, c.lane);
-					const { mx } = laneMeta(), key = `#lane .lb[data-s="${c.s}"]`, r = $1(key).getBoundingClientRect(), y = r.bottom - 6 - (r.height - 14) * c.k0 / mx; u.click(key, {}, 0.5, (y - r.top) / r.height); },
+					const { mx } = laneMeta(), key = `#lane .lb[data-s="${c.s}"]`, r = $1(key).getBoundingClientRect(), y = Math.round(r.bottom - 6 - (r.height - 14) * c.k0 / mx) + 0.1;	/* a mouse stands on whole pixels, and an older WebKit cuts the rest off: the pixel of the line */ u.click(key, {}, 0.5, (y - r.top) / r.height); },
 				machine: c => ok(laneLocks(c.t, c.lane).some(([x, v]) => x === c.s && v === c.k0) && getP(c.t, c.lane) === c.k0, `locks ${JSON.stringify(laneLocks(c.t, c.lane))}, kit value ${c.k0}`), within: 20000 },
 			{ say: "drag the lock exactly at the kit baseline: only the lock changes", act: async (u, c) => { const key = `#lane .lb[data-s="${c.s}"]`, r = $1(key).getBoundingClientRect(), { mx } = laneMeta(), y = r.bottom - 6 - (r.height - 14) * c.k0 / mx;
 					await u.drag(key, [[0, c.k0 > mx / 2 ? 12 : -12], [0, c.k0 > mx / 2 ? 30 : -30]], {}, { fy: (y - r.top) / r.height, click: false }); },
@@ -1316,7 +1318,7 @@ const MmJourneys = (() => {
 		name: "mm-play-marks", proves: [],
 		steps: [
 			{ say: "the machine plays on Pattern (its telemetry, staged): the key of the page that plays keeps its size and its face; the playhead leaves the lane's tools clear", act: async u => { u.click('#tabs button[data-ws="seq"]'); await sleep(250); if ($1('[data-dock="locks"]')) u.click('[data-dock="locks"]'); if (Shelf.open) u.click(Shelf.open === "kit" ? "#kitf" : "#pat"); await sleep(200); window.MMView.setPlaying(true); window.MMView.setStep(2); await until(() => $1(".pgseg .pl.plnow") && $1("#phcol")?.style.opacity === "1", 6000); },
-				screen: () => { const k = $1(".pgseg .pl.plnow"), r = k?.getBoundingClientRect(), bad = phFacts(); return ok(k && r.height === 28 && r.width >= 28 && getComputedStyle(k).backgroundColor !== "rgba(0, 0, 0, 0)" && !bad, `key ${Math.round(r?.width)} x ${r?.height}; ${bad}`); } },
+				screen: () => { const k = $1(".pgseg .pl.plnow"), r = k?.getBoundingClientRect(), bad = phFacts(); return ok(k && Math.abs(r.height - 28) < 0.05 && r.width > 27.95 && getComputedStyle(k).backgroundColor !== "rgba(0, 0, 0, 0)" && !bad, `key ${Math.round(r?.width)} x ${r?.height}; ${bad}`); } },
 			{ say: "click PATTERN: the shelf opens and the playhead moves down with the grid", act: async (u, c) => { c.y = $1("#phcol").getBoundingClientRect().top; u.click("#pat"); await sleep(400); }, screen: c => { const bad = phFacts(), y = $1("#phcol").getBoundingClientRect().top; return ok(Shelf.open && y > c.y + 50 && !bad, `top ${Math.round(c.y)} -> ${Math.round(y)}; ${bad}`); } },
 			{ say: "click PATTERN again: the shelf closes and the playhead is back", act: async u => { u.click("#pat"); await sleep(400); }, screen: c => { const bad = phFacts(), y = $1("#phcol").getBoundingClientRect().top; return ok(!Shelf.open && Math.abs(y - c.y) < 2 && !bad, `top ${Math.round(c.y)} -> ${Math.round(y)}; ${bad}`); } }
 		],
@@ -4815,7 +4817,8 @@ const MmJourneys = (() => {
 					screen: () => { const c = lastLearn("learnAdd"); return ok(c && c.g === 100 && c.cc === 36 && c.ch === 9 && c.note === true, JSON.stringify(c)); } },
 				{ say: "a pad mapped to M2 SELECT: the page shows MIDI track 2", act: async u => { u.click("#learnkey"); u.click(tab("seq")); await sleep(200); window.gm.recv([{ type: "selectTrack", t: 7 }]); await sleep(300); }, screen: () => ok(S().sel === 7, "selected " + S().sel) }
 			],
-			tidy: learnTidy
+			/* back on a synth track: the rail shows the MIDI tracks otherwise, and the next journey clicks T3 */
+			async tidy(u) { window.gm.recv([{ type: "selectTrack", t: 2 }]); await sleep(200); await learnTidy(u); }
 		},
 		/* B-169 part 2: LEARN on the pattern's and the tracks' transpose, the arpeggiator and ASSIGN: a click picks the target by the control's name and changes nothing */
 		globals2: {

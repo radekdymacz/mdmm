@@ -296,6 +296,9 @@ namespace deskCore
 		virtual void tick(double _nowMs, const Documents& _view) = 0;
 		// The page (re)attached: ask the machine what it holds now.
 		virtual void pageReady() {}
+		// The machine that runs has another memory now (a +Drive snapshot): nothing known of it holds any more, all is read
+		// again (the adapter's Reset event tells the core).
+		virtual void memoryReplaced() {}
 
 		virtual std::vector<Ev> drain() = 0;
 		// A small object of what the adapter is doing, for the diagnostics line (not the page's).

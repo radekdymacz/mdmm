@@ -603,7 +603,7 @@ namespace mdJucePlugin
 				if(m_desk->pageSeen())
 					toPage(plusDriveOf(processor(), outcome->ok, outcome->text));
 				if(outcome->memoryReplaced)
-					m_desk->startOver();
+					m_desk->memoryReplaced();
 			}
 			if(m_desk->pageSeen() && due(g_plusDriveMs))
 				if(auto drive = plusDriveOf(processor(), true, {}); drive != m_plusDriveSeen)
@@ -1105,7 +1105,7 @@ namespace mdJucePlugin
 			const bool on = _message.find("on")->asBool();
 			const bool ok = m_engine->panelScreen(on);
 			if(!on && m_panelUsed)
-				m_desk->startOver();
+				m_desk->memoryReplaced();
 			m_panelUsed = false;
 			reply(_message, ok, ok ? "" : "This engine has no screen here.");
 		}

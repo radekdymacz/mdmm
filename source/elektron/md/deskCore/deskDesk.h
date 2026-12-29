@@ -81,13 +81,14 @@ namespace deskCore
 			return true;
 		}
 
-		// The machine's memory is another one (a +Drive snapshot loaded on its panel): the page drops every document and
-		// all is read again.
-		void startOver()
+		// The machine's memory is another one (a +Drive snapshot loaded): the machine's side forgets what it read, or it
+		// would not read it again; the page drops every document. Also with the page closed: it opens on the new memory.
+		void memoryReplaced()
 		{
+			m_machine->memoryReplaced();
+			flush();
 			if(!m_core.pageReadyNow())
 				return;
-			m_core.startOver();
 			onReady({});
 			flush();
 		}
@@ -98,7 +99,11 @@ namespace deskCore
 		{
 			m_core.setMachine(_adapter.get());
 			m_machine = std::move(_adapter);
-			startOver();
+			if(!m_core.pageReadyNow())
+				return;
+			m_core.startOver();
+			onReady({});
+			flush();
 		}
 
 		// The engine map's entries (published as machine.engines).

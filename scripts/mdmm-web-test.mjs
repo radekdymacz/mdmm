@@ -19,7 +19,7 @@ if (dir.endsWith(".html")) {
 	const wasmBinary = unpack(part("mdmm-wasm")), data = part("mdmm-original"), glue = part("mdmm-worklet").split("/* The machine's half in the browser")[0];
 	if (data === "") { console.log("FAIL this page waits for the original data (scripts/mdmm-web-original.mjs)"); process.exit(1); }
 	original = data ? unpack(data) : null;
-	both = [/mono: true/.test(html) ? 1 : 0];
+	if (!part("mdmm-page-mm")) both = [/mono: true/.test(html) ? 1 : 0];	// the page with both editors has both machines
 	const make = new Function("require", "__filename", "__dirname", glue + "\nreturn createMdmm;")(require, dir, path.dirname(dir));
 	create = () => make({ wasmBinary });
 } else create = require(path.join(dir, "mdmm.js"));

@@ -943,6 +943,11 @@ const Journey = (() => {
 					window.dispatchEvent(new Event("resize")); await sleep(350);
 					if (!$q(".songui")) { c.report.push(`${w} x ${h}: no Song page`); continue; }
 					c.n++; for (const x of songFitProblems()) c.report.push(`${w} x ${h}: ${x}`);
+					/* the selected row's More (part, mutes) the other way round: open, the column is longer and may scroll */
+					const more = $q("[data-rowmore]"), was = more?.getAttribute("aria-expanded"); if (!more) continue;
+					hands.click("[data-rowmore]"); await until(() => $q("[data-rowmore]")?.getAttribute("aria-expanded") !== was, 2000); await sleep(100);
+					for (const x of songFitProblems()) c.report.push(`${w} x ${h}, More ${was === "true" ? "closed" : "open"}: ${x}`);
+					hands.click("[data-rowmore]"); await until(() => $q("[data-rowmore]")?.getAttribute("aria-expanded") === was, 2000);
 				}
 			},
 			screen: c => ok(c.n >= 1 && !c.report.length, `${c.n} sizes; ` + c.report.slice(0, 10).join(" | ") + (c.report.length > 10 ? ` (+${c.report.length - 10})` : "")), within: 1000 }],
