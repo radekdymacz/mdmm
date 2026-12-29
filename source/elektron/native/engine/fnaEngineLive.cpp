@@ -143,7 +143,8 @@ namespace fna
         const uint32_t words = m_liveEditMask[track];
         m_liveEditMask[track] = 0;
         refreshLiveModulation();
-        const uint8_t machineBits = uint8_t(words & m_liveMachineMask[track]);
+        // a word an LFO or a slide still moves stays as delivered: the voice that starts now latches it (a sample's END)
+        const uint8_t machineBits = uint8_t(words & m_liveMachineMask[track] & ~m_liveModMask[track]);
         if(machineBits)
         {
             restoreLiveMachine(track, machineBits);

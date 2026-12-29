@@ -160,6 +160,37 @@ namespace
 			check(std::abs(a - b) < 1, "a new machine's first hit: " + std::to_string(a) + ", a later one: " + std::to_string(b));
 		}
 
+		// the first hit after an edit takes the LFO's value like the later ones: the kit's END would stop this sample at once
+		{
+			Rig rig;
+			std::vector<int16_t> pcm(22050);
+			for(size_t i = 0; i < pcm.size(); ++i)
+				pcm[i] = static_cast<int16_t>(12000 * std::sin(static_cast<double>(i) * 0.1));
+			const auto dump = ed::mdSdsDump(4, pcm, 22050, "TONE");
+			rig.send(dump->header);
+			rig.send(dump->name);
+			for(const auto& p : dump->packets)
+				rig.send(p);
+			rig.run(4096);
+			rig.send(ed::mdAssignMachine(0, *ed::mdMachineModel("ROM-05"), ed::MdMachineInit::SynthesisEffectsRouting));
+			const uint8_t lfo[]{0, 5, 2, 0, 1};	// this track's END, retriggered
+			for(uint8_t i = 0; i < 5; ++i)
+				rig.send(ed::mdSetLfo(0, i, lfo[i]));
+			for(const auto& [param, value] : {std::pair<int, int>{4, 63}, {5, 64}, {21, 10}, {22, 127}, {23, 0}})
+				rig.send({0xb0, static_cast<uint8_t>(16 + param), static_cast<uint8_t>(value)});
+			rig.run(22050);
+			double level[2];
+			for(auto& l : level)
+			{
+				rig.md.trig(0);
+				rig.run(4410);
+				l = db(rig.run(4410));
+				rig.run(66150);
+			}
+			check(level[1] > -60 && std::abs(level[0] - level[1]) < 3,
+				"a sample's END from an LFO, first hit " + std::to_string(level[0]) + ", second " + std::to_string(level[1]));
+		}
+
 		// every trig sounds, from a pad, a note and a second one a while later; a softer one is softer
 		Rig rig;
 		double first = 0;
