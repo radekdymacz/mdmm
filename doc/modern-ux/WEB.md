@@ -19,7 +19,7 @@ internet. Nothing here is published by a script; putting it on a site is a separ
 - **The machine** (`webMachine.cpp`) is `mdNative::Machinedrum` or `Monomachine`. It runs in the audio worklet.
 - Both are one WebAssembly module in two instances. They share no memory (that would need special headers from a server): they
   send each other packets (`webWire.h`) over the worklet's port.
-- **`page/mdmmWeb.js`** does what the window does in the desktop editor: the start card (a browser gives sound only after a click),
+- **`page/mdmmWeb.js`** does what the window does in the desktop editor: the start (the start-up screen waits for the first click or key: a browser gives sound only after one),
   the AUDIO / MIDI panel, Web MIDI, file choosers, downloads, dropped files, zoom, the right-click menu, and what is kept.
 
 A new command of the page that the window handles needs its answer in `webDesk.cpp` (`act`) or `mdmmWeb.js` (`own`). Without one

@@ -1,13 +1,15 @@
-/* The browser version's own parts: the start card. The rest is the editor's page as it is. */
-.webstart{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(12,13,14,.72);
+/* The browser version's own parts: the line in the start-up screen that waits for a click, and the card for an error. The rest is the editor's page as it is. */
+.webcard{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(12,13,14,.72);
 	font:15px/1.5 "IBM Plex Mono",ui-monospace,monospace;color:#e9e6dc}
-.webstart[hidden]{display:none}
-.webstart>div{max-width:430px;padding:28px 30px 24px;border:1px solid #4a4c4e;border-radius:10px;background:#202224;box-shadow:0 24px 70px rgba(0,0,0,.6);text-align:center}
-.webstart h1{margin:0 0 8px;font:700 34px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.02em}
-.webstart p{margin:0 0 18px;color:#b9b6ac;font-size:13px}
-.webstart button{min-height:48px;padding:0 34px;border:0;border-radius:6px;background:#e8572f;color:#fff;font:700 19px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;cursor:pointer}
-.webstart button:hover{background:#f56a42}
-.webstart button:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.webstart button[disabled]{opacity:.55;cursor:default}
-.webstart small{display:block;margin-top:16px;color:#8f8d85;font-size:12px}
-.webstart .bad{color:#ff9b84;white-space:pre-wrap;overflow-wrap:anywhere}
+.webcard[hidden]{display:none}
+.webcard>div{max-width:430px;padding:28px 30px 24px;border:1px solid #4a4c4e;border-radius:10px;background:#202224;box-shadow:0 24px 70px rgba(0,0,0,.6);text-align:center}
+.webcard h1{margin:0 0 8px;font:700 34px/1.05 "Barlow Condensed",sans-serif;letter-spacing:.02em}
+.webcard p{margin:0 0 18px;color:#b9b6ac;font-size:13px}
+.webcard button{min-height:48px;padding:0 34px;border:0;border-radius:6px;background:#e8572f;color:#fff;font:700 19px/1 "Barlow Condensed",sans-serif;letter-spacing:.06em;cursor:pointer}
+.webcard button:hover{background:#f56a42}
+.webcard button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.webcard .bad{color:#ff9b84;white-space:pre-wrap;overflow-wrap:anywhere}
+.webwait #boott,.webwait #bootbar,.webwait #bootline{display:none}
+.webline{text-align:center}
+.webline b{display:block;font:700 24px/1.2 "Barlow Condensed",sans-serif;letter-spacing:.06em}
+.webline small{display:block;margin-top:10px;font-size:13px;line-height:1.5}

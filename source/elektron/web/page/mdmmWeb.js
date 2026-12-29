@@ -246,6 +246,7 @@
 	const Keep = {
 		on: true, setup: null, state: null, gain: 0, midi: false, midiOut: "", timer: 0, askedAt: 0, playing: false, wanted: null,
 		db: null,
+		name: W.name,	/* a page with the originals' data keeps its own work: pages opened from files share one store, and another page's work would hide its songs */
 		async open() {
 			try {
 				this.db = await new Promise((ok, no) => {
@@ -253,7 +254,7 @@
 					r.onupgradeneeded = () => r.result.createObjectStore("kept");
 					r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 				});
-				const k = await new Promise((ok, no) => { const r = this.db.transaction("kept").objectStore("kept").get(W.name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+				const k = await new Promise((ok, no) => { const r = this.db.transaction("kept").objectStore("kept").get(this.name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 				if (!k) return;
 				this.on = k.on !== false; this.gain = k.gain || 0; this.midi = !!k.midi; this.midiOut = k.midiOut || ""; midi.off = new Set(k.midiOff || []); zoom = k.zoom || 0;
 				if (this.on) { this.setup = k.setup || null; this.state = k.state || null; }
@@ -264,7 +265,7 @@
 			if (!this.db) return;
 			try {
 				this.db.transaction("kept", "readwrite").objectStore("kept").put({ on: this.on, setup: this.on ? this.setup : null, state: this.on ? this.state : null,
-					gain: this.gain, midi: this.midi, midiOut: this.midiOut, midiOff: [...midi.off], zoom: zoomSet ? zoom : 0 }, W.name);
+					gain: this.gain, midi: this.midi, midiOut: this.midiOut, midiOff: [...midi.off], zoom: zoomSet ? zoom : 0 }, this.name);
 			} catch (e) { console.warn("[desk] not kept:", e); }
 		},
 		ask() { this.askedAt = performance.now(); toMachine([Uint8Array.of(KIND.getState)]); },
@@ -335,43 +336,58 @@
 		page({ type: "editorMenu", menu: 1, title: `${W.name} Editor, browser version ${W.version}`, items });
 	}
 
-	/* ---------- the start card: a browser gives sound only after a click ---------- */
-	let card = null;
-	function showCard() {
-		card = document.createElement("div");
-		card.className = "webstart"; card.setAttribute("role", "dialog"); card.setAttribute("aria-label", "Start");
-		card.innerHTML = `<div><h1></h1><p>The editor and its own sound engine run in this page. Nothing is installed and nothing is sent anywhere.</p>
-			<button type="button">START</button><small>Right-click the page to save or open a project. Your work is also kept in this browser.</small></div>`;
-		card.querySelector("h1").textContent = W.name + " Editor";
-		document.body.appendChild(card);
-		const b = card.querySelector("button");
-		b.onclick = async () => {
-			b.disabled = true; b.textContent = "STARTING…";
-			try { await start(); card.hidden = true; if (Keep.midi) askMidi(); }
-			catch (e) { fail(e && e.message || String(e)); }
+	/* ---------- the start: a browser gives sound only after a click or a key, so the start-up screen waits for the first one ---------- */
+	const NOTE = "Your work is kept in this browser. Right-click the page to save or open a project.";
+	let waiting = false;
+	function gate() {
+		waiting = true;
+		const begin = async () => {
+			waiting = false;
+			try { await start(); if (Keep.midi) askMidi(); }
+			catch (e) { fail(e && e.message || String(e)); throw e; }
 		};
-		b.focus();
+		if (Boot.gate) { Boot.gate({ machine: W.name, note: NOTE, start: begin }); return; }
+		const line = document.createElement("div");
+		line.className = "webline"; line.setAttribute("role", "status");
+		line.innerHTML = "<b>CLICK OR PRESS ANY KEY</b><small></small>"; line.lastChild.textContent = NOTE;
+		document.querySelector("#bootcard .bootbox").appendChild(line);
+		document.body.classList.add("webwait");
+		const first = e => {
+			if (e.type === "pointerup" ? e.button : e.metaKey || e.ctrlKey || e.altKey || /^(Escape|Shift|Control|Alt|Meta|CapsLock|Tab|F\d+)$/.test(e.key)) return;	/* no start, or none a browser counts */
+			e.preventDefault(); e.stopImmediatePropagation();
+			if (!waiting) return;
+			line.firstChild.textContent = "STARTING…";
+			begin().then(() => { removeEventListener("pointerup", first, true); removeEventListener("keydown", first, true); line.remove(); document.body.classList.remove("webwait"); }, () => { });
+		};
+		addEventListener("pointerup", first, true); addEventListener("keydown", first, true);
 	}
-	/* the page's keys wait for the start (the button's own Enter and Space pass) */
+
+	/* ---------- the card for what went wrong ---------- */
+	let card = null;
 	for (const type of ["keydown", "keyup"])
 		addEventListener(type, e => { if (card && !card.hidden && !card.contains(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 	function alertCard(text) {
+		if (!card) {
+			card = document.createElement("div");
+			card.className = "webcard"; card.setAttribute("role", "alertdialog"); card.setAttribute("aria-label", W.name + " Editor");
+			document.body.appendChild(card);
+		}
 		card.hidden = false;
-		card.firstElementChild.innerHTML = `<h1></h1><p class="bad"></p><button type="button">OK</button>`;
+		card.innerHTML = `<div><h1></h1><p class="bad"></p><button type="button">OK</button></div>`;
 		card.querySelector("h1").textContent = W.name + " Editor"; card.querySelector("p").textContent = text;
 		const b = card.querySelector("button"); b.onclick = () => { card.hidden = true; }; b.focus();
 	}
 	function fail(text) {
 		console.error("[desk]", text);
-		if (!card) showCard();
 		alertCard(String(text));
 		const b = card.querySelector("button"); b.textContent = "LOAD AGAIN"; b.onclick = () => location.reload();
 	}
 
 	/* ---------- the start ---------- */
 	const wasmBytes = W.wasm(), originalBytes = W.original();
-	originalBytes.catch(() => { });	/* START says it */
+	originalBytes.catch(() => { });	/* the start says it */
 	async function boot() {
+		if (await originalBytes.catch(() => null)) Keep.name += " original";
 		await Keep.open();
 		zoomSet = zoom > 0;
 		const bytes = await wasmBytes, module = await WebAssembly.compile(bytes);
@@ -386,7 +402,7 @@
 	}
 	addEventListener("DOMContentLoaded", () => {
 		for (const o of document.querySelectorAll('#engsel option[value="rom"], #engsel option[value="hw"], #engsel option[value="plusDrive"]')) o.remove();
-		showCard();
+		gate();
 		boot().catch(e => fail(e && e.message || String(e)));
 		window.gm && watch();
 	});
@@ -399,5 +415,5 @@
 		};
 	}
 	addEventListener("visibilitychange", () => { if (document.hidden && started && Keep.on) Keep.ask(); });
-	window.mdmmWeb = { get state() { return { started, playing: Keep.playing, kept: Keep.state ? Keep.state.length : 0, zoom, audio: ctx && ctx.state }; }, saveProject, openProject };
+	window.mdmmWeb = { get state() { return { waiting, started, playing: Keep.playing, kept: Keep.state ? Keep.state.length : 0, zoom, audio: ctx && ctx.state }; }, saveProject, openProject };
 })();

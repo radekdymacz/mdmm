@@ -56,18 +56,20 @@ function wav() {
 	const c = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 	const log = [];
 	await c.addInitScript(inPage);
+	let visits = 0;
 	const open = async () => {
 		const p = await c.newPage();
 		p.on("console", m => { if (m.type() !== "log") log.push(m.type() + ": " + m.text().slice(0, 400)); });
 		p.on("pageerror", e => log.push("PAGEERROR " + String(e.stack || e).slice(0, 500)));
-		await p.goto(url); await p.waitForSelector(".webstart button");
+		await p.goto(url); await p.waitForFunction(() => window.mdmmWeb && window.mdmmWeb.state.waiting); await p.waitForTimeout(800);
 		await p.evaluate(listen);
-		await p.click(".webstart button");
+		await p.screenshot({ path: D + which + "-waits.png" });
+		if (visits++) await p.keyboard.press("Space"); else await p.mouse.click(300, 700);	/* the first click or key starts it, and does nothing else */
 		await p.waitForFunction(() => window.__mach && window.__mach.lifecycle === "ready", null, { timeout: 15000 });
 		await p.waitForTimeout(5000);
 		return p;
 	};
-	let p = await open(); ck("ready", true);
+	let p = await open(); ck("a click starts it", true);
 	const key = () => p.evaluate(() => JSON.stringify(Object.values(window.__docs).filter(x => x.kind === "pattern" && JSON.stringify(x).includes('"slot":0,')).map(x => x.doc)));
 	const before = await key();
 	console.log("     docs", await p.evaluate(() => Object.keys(window.__docs).slice(0, 3).join(" ")), before.length);
@@ -111,7 +113,7 @@ function wav() {
 		ck("a dropped sample is in its slot", w[0] === false && /^BEEP/i.test(w[1]) && w[2] === 8000, JSON.stringify(w) + " " + await p.evaluate(() => document.querySelector("#toast").innerText));
 		sample = w;
 	}
-	await p.waitForTimeout(6000); const kept = await key(); await p.close(); p = await open();
+	await p.waitForTimeout(6000); const kept = await key(); await p.close(); p = await open(); ck("a key starts it, and only that", !(await p.evaluate(() => window.mdmmWeb.state.playing)));
 	ck("the pattern is there after a new visit", (await key()) === kept);
 	if (sample) ck("so is the sample", JSON.stringify(await slot()) === JSON.stringify(sample));
 	ck("factory reset", (await p.evaluate(() => window.__cmd({ op: "memoryFactory" }))).ok); await p.waitForTimeout(3000); ck("factory pattern is back", (await key()) === before);
