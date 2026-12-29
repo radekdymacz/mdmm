@@ -34,11 +34,13 @@ window.Pair = (() => {
 		if (!ctx) {
 			ctx = new AudioContext({ sampleRate: rate, latencyHint: "interactive" });
 			const resumed = ctx.resume();
-			/* two machines together can go over full scale: caught here, below that nothing changes */
-			out = ctx.createDynamicsCompressor();
-			out.threshold.value = -1; out.knee.value = 0; out.ratio.value = 20; out.attack.value = .001; out.release.value = .08;
-			out.connect(ctx.destination);
-			added = ctx.audioWorklet ? add(W.worklet()).then(() => resumed) : Promise.resolve();
+			/* two machines together can go over full scale: caught at the end by mdmm-limit (mdmmWorklet.js), below that nothing changes */
+			out = ctx.createGain();
+			const end = node => { out.connect(node); node.connect(ctx.destination); }, press = () => {
+				const c = ctx.createDynamicsCompressor();
+				c.threshold.value = -1; c.knee.value = 0; c.ratio.value = 20; c.attack.value = .001; c.release.value = .08; end(c);
+			};
+			added = ctx.audioWorklet ? add(W.worklet()).then(() => { end(new AudioWorkletNode(ctx, "mdmm-limit", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] })); return resumed; }) : Promise.resolve(press());
 			for (const s of sides) if (s) s.api.begin();	/* the other editor starts with the same click */
 		}
 		return { ctx, out, ready: added };

@@ -88,7 +88,7 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 	}
 });
 
-/* The end of the phone's mix: two machines together can go over full scale, here it is caught at once, without looking
+/* The end of the mix where both machines share a page: two machines together can go over full scale, here it is caught at once, without looking
    ahead (the browser's own compressor holds every sound back by 6 ms for that). Below the limit nothing changes. */
 registerProcessor("mdmm-limit", class extends AudioWorkletProcessor {
 	constructor() { super(); this.gain = 1; this.back = 1 - Math.exp(-1 / (.08 * sampleRate)); }

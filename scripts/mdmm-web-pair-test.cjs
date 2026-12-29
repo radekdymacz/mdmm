@@ -14,7 +14,7 @@ const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "ok   " : "FAI
 function inPage() {
 	const k = AudioNode.prototype.connect, all = window.top.__taps = window.top.__taps || [];
 	AudioNode.prototype.connect = function (d, ...a) {
-		if (this instanceof AudioWorkletNode && !this.__tap) {
+		if (this instanceof AudioWorkletNode && d !== this.context.destination && !this.__tap) {	// not the limiter at the end
 			this.__tap = true;
 			const p = this.context.createScriptProcessor(2048, 1, 1), t = { first: 0, frames: 0, on: false };
 			p.onaudioprocess = e => { const x = e.inputBuffer.getChannelData(0); t.peak = Math.max(t.peak || 0, ...x.map(Math.abs)); if (t.on && !t.first) { const i = x.findIndex(v => Math.abs(v) > 5e-3); if (i >= 0) t.first = Math.round(e.playbackTime * 44100) + i; } };

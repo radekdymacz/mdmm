@@ -9,6 +9,11 @@
    In the page with both editors (pair/pair.js) this page stands in a frame and MDMM_WEB has pair, its side of it: the sound,
    the switch and the sync are there then. */
 (() => {
+	/* a window that changes size while the page loads: the editor's scripts are not all there yet, so they hear it once they are */
+	let resized = false;
+	addEventListener("resize", e => { if (document.readyState === "loading") { resized = true; e.stopImmediatePropagation(); } }, true);
+	document.addEventListener("DOMContentLoaded", () => { if (resized) dispatchEvent(new Event("resize")); });
+
 	const W = window.MDMM_WEB, RATE = 44100, STEP_MS = 16;
 	const enc = new TextEncoder(), dec = new TextDecoder();
 	const KIND = { midi: 77, state: 83, setState: 83, getState: 71, started: 82 };	/* webWire.h */
