@@ -7,7 +7,7 @@ as a standalone app, VST3 and AU on macOS (Windows x64 and Linux x64 builds exis
 - **Site, screenshots, download:** https://mdmm.dev
 - **Why and shape:** [VISION.md](VISION.md) and [DESIGN.md](DESIGN.md).
 - **Releases:** https://github.com/radekdymacz/mdmm/releases
-  (latest: [0.9.1 notes](doc/release/v0.9.1.md); all release notes are in [doc/release/](doc/release/))
+  (latest: [1.0.0 notes](doc/release/v1.0.0.md); all release notes are in [doc/release/](doc/release/))
 - **User guide** (install, ROM, DAW use, workspaces, every keyboard shortcut): https://mdmm.dev/guide/
 - **Without a ROM** both editors play their own native engine: the machine's own machines, kits, patterns and songs with
   the same controls, a sound close to the original's but not the same. What you make is saved with the project.
