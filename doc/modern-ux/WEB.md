@@ -43,7 +43,7 @@ what they share: the module, one audio context with a limiter, the tabs, and wha
 `MDMM_WEB.pair`, which a page with one editor does not have. Both machines are always on; a MIDI keyboard plays the one in front.
 
 A site that shows the page in a frame can draw the tabs in a bar of its own, with `postMessage`: `{mdmm:"bar", on:false}` hides these,
-`{mdmm:"show", side:0|1}` changes; the page sends `{mdmm:"tabs", names, front, playing:[MD, MM]}` on every change and as an answer to `bar`.
+`{mdmm:"show", side:0|1}` changes; the page sends `{mdmm:"tabs", names, front, playing:[MD, MM], looks:[{paper, ink}, …]}` on every change and as an answer to `bar`.
 
 **In sync** is on at first. Its setting is in the TEMPO window under SYNC (MD + MM), in the engine menu under Settings and in the
 right-click menu. With it:

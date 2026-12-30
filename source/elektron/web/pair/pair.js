@@ -27,14 +27,28 @@ window.Pair = (() => {
 	for (const type of ["pointerdown", "mousedown", "keydown", "pointerup", "touchend", "click"]) addEventListener(type, () => { if (ctx && ctx.state !== "running") { waking.until = Date.now() + 500; ctx.resume().catch(() => { }); } }, true);
 	/* A site that has this page in a frame can draw the tabs itself, in a bar of its own: {mdmm: "bar", on: false} takes these away,
 	   {mdmm: "show", side: 0 or 1} changes, and it hears {mdmm: "tabs", front, playing: [MD, MM]} */
-	const tell = () => { if (parent !== window) parent.postMessage({ mdmm: "tabs", names: NAMES, front, playing: sides.map(s => !!(s && s.playing)) }, "*"); };
+	const tell = () => { if (parent !== window) parent.postMessage({ mdmm: "tabs", names: NAMES, front, playing: sides.map(s => !!(s && s.playing)), looks }, "*"); };
 	addEventListener("message", e => {
 		const m = e.data;
 		if (parent === window || e.source !== parent || !m) return;
 		if (m.mdmm === "bar") { document.body.classList.toggle("nobar", m.on === false); tell(); }
 		else if (m.mdmm === "show" && (m.side === 0 || m.side === 1)) show(m.side);
 	});
-	/* the editors' letters and paper, from their own page: the tab in front is one with it */
+	/* the editors' plates (the Monomachine has a dark one too): the tab in front is one with its page */
+	const looks = [null, null];
+	function plate(f, i) {
+		const d = f.contentDocument, read = () => {
+			const e = d.createElement("i"); e.style.cssText = "display:none;background:var(--plate)"; d.body.appendChild(e);
+			const paper = getComputedStyle(e).backgroundColor; e.remove();
+			const [r, g, b] = (paper.match(/[\d.]+/g) || [217, 218, 213]).map(Number), ink = r * .3 + g * .6 + b * .1 > 128 ? "#1b1b1b" : "#efefea";
+			if (looks[i] && looks[i].paper === paper) return;
+			looks[i] = { paper, ink };
+			f.style.background = paper;	/* where a scroll bar would stand */
+			keys[i].style.setProperty("--paper", paper); keys[i].style.setProperty("--ink", ink); keys[i].classList.toggle("dark", ink !== "#1b1b1b"); tell();
+		};
+		read(); new MutationObserver(read).observe(d.documentElement, { attributes: true });
+	}
+	/* the editors' letters, from their own page */
 	function dress(f) {
 		const d = f.contentDocument, look = document.createElement("style");
 		look.textContent = [...d.styleSheets].flatMap(s => [...s.cssRules]).filter(x => x.type === CSSRule.FONT_FACE_RULE && /Barlow/.test(x.style.fontFamily)).slice(0, 2).map(x => x.cssText).join("\n");
@@ -325,7 +339,7 @@ window.Pair = (() => {
 			f.title = NAMES[i] + " Editor"; f.allow = "autoplay; midi; microphone";
 			f.id = "editor-" + i; f.setAttribute("role", "tabpanel"); f.setAttribute("aria-labelledby", keys[i].id);
 			f.srcdoc = html;
-			if (!i) f.addEventListener("load", () => dress(f));
+			f.addEventListener("load", () => { if (!i) dress(f); plate(f, i); });
 			frames.push(f); document.body.appendChild(f);
 		});
 		show(front, false);

@@ -71,6 +71,11 @@ function inPage() {
 	await p.focus("#tab-0"); await p.keyboard.press("ArrowRight"); ck("the arrow keys change tabs", (await st()).front === 1); await p.keyboard.press("ArrowLeft"); await front(0);
 	ck("the tabs have the editor's letters", await p.evaluate(() => document.fonts.check('600 14px "Barlow Condensed"')));
 
+	/* the dark Monomachine: its tab is dark too */
+	const paper = i => p.evaluate(i => getComputedStyle(document.querySelector("#tab-" + i)).backgroundColor, i);
+	await p.mouse.move(700, 20); await front(1); await F[1].evaluate(() => { setPlate("mk2d"); }); await wait(300); await p.screenshot({ path: D + "pair-dark.png" });
+	const dark = await paper(1); await F[1].evaluate(() => { setPlate("mk2"); }); await wait(300); ck("the tab has its editor's plate, dark or light", dark !== await paper(1) && +dark.match(/\d+/)[0] < 80, [dark, await paper(1)]); await front(0);
+
 	/* one start, one stop */
 	const start = async (i, how) => {
 		await front(i); await p.evaluate(() => __taps.forEach(t => { t.first = 0; t.on = true; }));
