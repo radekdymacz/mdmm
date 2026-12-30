@@ -1850,6 +1850,10 @@ const MdJourneys = (() => {
 	const syxValue = (k, end) => `#syxpop [data-sxv="${end}"][data-k="${k}"]`;
 	const syxKinds = on => async u => { for (const b of $all("#syxpop [data-syxkind]")) if (b.checked !== on.includes(b.dataset.syxkind)) u.click(b); await sleep(100); };
 	const syxCell = id => `#syxpop button[data-syxitem="${id}"]`;
+	/* B-146: the grid shows the last place's preview (first slot K05), no earlier one (K04 on the way holds K05 too), and the panel is
+	   no longer placing: until then Import and Verify only are off */
+	const syxAtK05 = () => $1(syxValue("kit", "place"))?.textContent === "K05" && !!$1(syxCell("kit:4")) && !!$1(syxCell("kit:5")) && !$1(syxCell("kit:3")) && !$1(syxCell("kit:0"))
+		&& !/Placing/.test($1('#syxpop [data-syxgo="start"]')?.textContent || "");
 	const openImport = { say: "choose IMPORT SYSEX… in the engine menu: the file's preview", act: u => u.pick("engsel", "import"),
 		screen: () => ok(!$1("#syxpop").hidden && !$1("#syxpop").classList.contains("syx-export") && $all('#syxpop button[data-syxitem^="kit:"]').length > 0, "no preview with kits"), within: 8000 };
 	const syxExportKinds = {
@@ -1931,8 +1935,8 @@ const MdJourneys = (() => {
 			{ say: "click Specific place: the kits start at the file's first (K01)", act: u => u.click('#syxpop [data-sxp="specific"]'),
 				screen: () => ok(!!$1(syxValue("kit", "place")) && $1(syxValue("kit", "place")).textContent === "K01", "first " + $1(syxValue("kit", "place"))?.textContent) },
 			{ say: "click the first slot four times: K05; the grid shows the kits landing in K05 and K06", act: async u => { for (let i = 0; i < 4; i++) { u.click(syxValue("kit", "place")); await sleep(60); } },
-				screen: () => ok($1(syxValue("kit", "place"))?.textContent === "K05" && !!$1(syxCell("kit:4")) && !!$1(syxCell("kit:5")) && !$1(syxCell("kit:0")) && /from K0[12]/.test($1(syxCell("kit:4"))?.dataset.syxtip || ""),
-					"cells " + $all('#syxpop button[data-syxitem^="kit:"]').map(b => b.dataset.syxitem).join(" ")), within: 4000 },
+				screen: () => ok(syxAtK05() && /from K0[12]/.test($1(syxCell("kit:4"))?.dataset.syxtip || ""),
+					"cells " + $all('#syxpop button[data-syxitem^="kit:"]').map(b => b.dataset.syxitem).join(" ")), within: 12000 },
 			{ say: "leave Kits ticked only, click Import: it asks first (the file's kits land on K05 and on, which hold kits)", act: async (u, c) => { await syxKinds(["kit"])(u); c.names = $all('#syxpop button[data-syxitem^="kit:"]').map(b => [+b.dataset.syxitem.split(":")[1], (b.dataset.syxname || "").trim()]); c.k0 = kitName(0);
 					/* an import has no undo: the kits it overwrites are kept first (keepMany) and back() in the tidy puts them back */
 					await keepMany(c, "kit", c.names.map(([k]) => k)); u.click('#syxpop [data-syxgo="start"]'); },
@@ -1944,7 +1948,7 @@ const MdJourneys = (() => {
 				u.click('#syxpop [data-syxgo="close"]'); await sleep(200); await u.pick("engsel", "import"); await until(() => !!$1('#syxpop [data-sxp="specific"]'), 6000);
 				await syxKinds(["kit"])(u); u.click('#syxpop [data-syxtab="kit"]'); await sleep(100); u.click('#syxpop [data-sxp="specific"]'); await sleep(200);
 				for (let i = 0; i < 4; i++) { u.click(syxValue("kit", "place")); await sleep(60); }
-				await until(() => !!$1(syxCell("kit:4")), 3000); u.click('#syxpop [data-syxgo="verify"]'); },
+				await until(syxAtK05, 12000); u.click('#syxpop [data-syxgo="verify"]'); },
 				screen: c => ok(new RegExp(`^Verify only: ${c.names.length} of ${c.names.length} the same`).test($1("#syxpop .syxsum")?.textContent || ""), "report " + ($1("#syxpop .syxsum, #syxpop .syxbar span")?.textContent || "")), within: 60000 },
 			{ say: "click Done: the panel closes", act: u => u.click('#syxpop [data-syxgo="close"]'), screen: () => ok($1("#syxpop").hidden, "still open") }
 		],
