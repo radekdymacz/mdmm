@@ -1806,6 +1806,9 @@ namespace
 			check(first && first->asArray().size() == 1 && first->asArray()[0].find("op")->asString() == "saveKit", "and offers to save the kit first");
 		}
 
+		send(R"({"op":"chain","patterns":[20,20],"id":61})");
+		check(asked("discardKit") && lastOf("ask")->find("command")->find("op")->asString() == "chain", "a chain with a pattern of another kit asks as well");
+
 		// CLASSIC: a pattern loads no kit
 		desk.onDeviceSysex(status(ed::MdStatus::LockMode, 0));
 		send(R"({"op":"select","p":21,"id":7})");

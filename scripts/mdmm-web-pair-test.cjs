@@ -37,6 +37,7 @@ function inPage() {
 	const b = await chromium.launch({ args: ["--mute-audio"] });
 	const c = await b.newContext({ viewport: { width: 1440, height: 860 }, acceptDownloads: true }), log = [];
 	await c.addInitScript(inPage);
+	await c.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });	/* as in Safari and Firefox: every Save is a download */
 	let p, F;
 	const open = async (hash = "") => {
 		p = await c.newPage();
@@ -182,6 +183,12 @@ function inPage() {
 	ck("  the changed kit is the saved one", (await level(1)) === 33, await level(1));
 	/* the machine in front has the changed kit: its answer brings the change of pattern at once */
 	for (const i of [0, 1]) { await front(i); await send(i, { op: "level", k: 0, t: 0, v: 41 + i }); await wait(1000); F[i].evaluate(() => goPattern(1)); await F[i].click('#dlg button:has-text("Save them")'); await pat(1, 5000); await wait(500); await send(0, { op: "select", p: 0 }); await pat(0); await wait(1200); ck(`  and the ${i ? "MM" : "MD"}'s, while it is in front`, (await level(i)) === 41 + i, await level(i)); }
+	/* both changed, the answer in front: neither may be written over */
+	for (const i of [0, 1]) {
+		await front(i); for (const x of [0, 1]) await send(x, { op: "level", k: 0, t: 0, v: 51 + 2 * i + x }); await wait(1000);
+		F[i].evaluate(() => goPattern(1)); await F[i].click('#dlg button:has-text("Save them")'); await pat(1, 5000); await wait(500); await send(0, { op: "select", p: 0 }); await pat(0); await wait(1200);
+		const got = [await level(0), await level(1)]; ck(`  both changed, the ${i ? "MM" : "MD"} in front: both are saved`, got.join() === [51 + 2 * i, 52 + 2 * i].join(), got);
+	}
 	await front(0);
 	ck("no question once it is saved", !(await dialog(0)) && (await st()).sides[1].pat === 0);
 
@@ -192,8 +199,15 @@ function inPage() {
 	await send(0, { op: "chain", patterns: [0, 1] }); await wait(500);
 	await p.keyboard.press("Space"); await both(true); await wait(400); let own = false; for (let i = 0; i < 40 && !own; i++) { await wait(100); const x = (await st()).sides; own = x[0].pat === 1 && x[1].pat !== 1; } ck("a chain of unequal lengths stays on its machine", own, (await st()).sides.map(s => s.pat)); await p.keyboard.press("Space"); await both(false); await send(0, { op: "chainClear" }); await wait(300);
 	/* of equal lengths, from stop, and played again while it plays: both follow it (a stop before the start would end the Monomachine's) */
-	for (const i of [0, 1]) for (const p of [4, 5]) await send(i, { op: "length", p, v: 16 });
+	for (const i of [0, 1]) for (const p of [0, 1, 4, 5]) await send(i, { op: "length", p, v: 16 });
 	await wait(1500);
+	await send(0, { op: "select", p: 0 }); await pat(0); await wait(1200);
+	/* a chain brings the kits of its patterns: the same question */
+	await front(0); for (const x of [0, 1]) await send(x, { op: "level", k: 0, t: 0, v: 61 + x }); await wait(1000);
+	F[0].evaluate(() => cmd("chain", { patterns: [1, 0] })); await F[0].waitForSelector("#dlg .dlgbox"); const asks = await F[0].innerText("#dlg"); ck("a chain asks about changed kits", /chain brings other ones[^]*Machinedrum[^]*Monomachine/.test(asks), asks.replace(/\s+/g, " "));
+	await F[0].click('#dlg button:has-text("Save them, then chain")'); await wait(1500); await p.keyboard.press("Space"); await both(true); const chained = await pat(1, 9000); await p.keyboard.press("Space"); await both(false); await send(0, { op: "chainClear" }); await wait(500); await send(0, { op: "select", p: 0 }); await pat(0); await wait(1200);
+	let kitsNow = []; for (let i = 0; i < 25 && kitsNow.join() !== "61,62"; i++) { await wait(200); kitsNow = [await level(0), await level(1)]; }	/* the kit's document comes a moment after the pattern */
+	ck("  both are saved, and the chain plays", chained && kitsNow.join() === "61,62", [chained, kitsNow]);
 	for (const i of [0, 1]) {
 		await front(i); const r = await send(i, { op: "chain", patterns: [4, 5] }); await wait(i ? 0 : 900);
 		const follows = async () => { const seen = new Set(); for (let n = 0; n < 90 && !(seen.has("4,4") && seen.has("5,5")); n++) { const x = (await st()).sides; if (x.every(y => y.playing)) seen.add(x.map(y => y.pat).join()); await wait(100); } return [...seen]; };

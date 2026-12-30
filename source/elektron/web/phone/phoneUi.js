@@ -282,7 +282,7 @@ const Sync = {
 	},
 	/* patterns one after the other: on both machines where their lengths are the same */
 	async chain(l, sure) {
-		const c = { op: "chain", patterns: l.slice(0, 16) }, long = d => c.patterns.map(p => d.d.patterns[p] ? d.d.patterns[p].length : 0).join(), both = this.both && long(models[0]) === long(models[1]);
+		const c = { op: "chain", patterns: l.slice(0, 16), ...(sure ? { force: true } : {}) }, long = d => c.patterns.map(p => d.d.patterns[p] ? d.d.patterns[p].length : 0).join(), both = this.both && long(models[0]) === long(models[1]);
 		if (!sure && this.loses(both ? [0, 1] : [U.mach], c.patterns, () => this.chain(l, true))) return;
 		const all = machines.map(m => [m, c]), on = D().playing;
 		const r = !on ? await this.run({ op: "play" }, both ? all : [[mc(), c]]) : both ? (await Machine.together(all))[U.mach] : await mc().send(c);

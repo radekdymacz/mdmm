@@ -125,7 +125,7 @@ window.Pair = (() => {
 	async function rechain(chains) {
 		for (let i = 0; i < 12 && chains[1] && chained(sides[1]); i++) await pause(25);	/* what the stop did is told a moment later */
 		const lost = sides.filter((s, i) => chains[i] && !chained(s)); if (!lost.length) return;
-		together(() => { for (const s of lost) post(s, { op: "chain", patterns: chains[s.i] }); });
+		together(() => { for (const s of lost) post(s, { op: "chain", patterns: chains[s.i], force: true }); });
 		for (let i = 0; i < 60 && !lost.every(chained); i++) await pause(25);
 	}
 	const TRANSPORT = ["play", "stop", "pause", "resume", "playFrom", "record"], SHARED = [...TRANSPORT, "select", "chain", "chainClear", "tempo", "nudge"];
@@ -138,16 +138,34 @@ window.Pair = (() => {
 		if (["select", "chain", "chainClear"].includes(m.op) && sides.some(x => x.song)) return false;	/* a song has its own patterns */
 		return m.op !== "chain" || m.patterns.every(p => { const l = sides.map(x => (x.docs.patterns[p] || {})); return l[0].length && l[0].length === l[1].length; });
 	}
+	/* the answer to s's page sends the change of pattern at once: it comes when every kit is saved, the own one last */
+	async function saveKits(s, m) {
+		const r = await Promise.all(sides.filter(x => x !== s && m.kitsOf.includes(x.i)).map(x => post(x, { op: "saveKit" }))), bad = r.find(x => !x.ok);
+		if (bad) s.api.page([{ ...bad, op: m.op, id: m.id }]);
+		else if (m.kitsOf.includes(s.i)) pass(s, { op: "saveKit", id: m.id });
+		else say(s, m);
+	}
+	/* one question for both, before anything is sent; its answers come back as commands (kitsOf: the sync's own word) */
+	function question(s, lose, command, message, confirm, label) {
+		s.api.page([{ type: "ask", ask: "discardKit", command, confirm,
+			message: `${message}<br><b>${lose.map(x => `${NAMES[x.i]}: ${esc((((x.docs.workingKit || {}).doc || {}).name || "").trim() || "kit " + (x.kit + 1))}`).join("<br>")}</b>`,
+			alternatives: [{ label, first: [{ op: "saveKit", kitsOf: lose.map(x => x.i) }] }] }]);
+	}
 	function take(s, m) {
 		const o = sides[1 - s.i];
-		if (m.kitsOf) { for (const x of sides) if (m.kitsOf.includes(x.i)) x === s ? pass(s, { op: "saveKit", id: m.id }) : post(x, { op: "saveKit" }); if (!m.kitsOf.includes(s.i)) say(s, m); return; }
+		if (m.kitsOf) { saveKits(s, m); return; }
 		if (TRANSPORT.includes(m.op)) { transport(s, o, m); return; }
 		if (m.op === "tempo") { bpm = m.bpm; pass(s, m); post(o, { op: "tempo", bpm }); return; }
 		if (m.op === "nudge") { pass(s, m); post(o, { op: "nudge", pct: m.pct }); return; }
 		ordered(o, m);
 		if (m.op === "select") { pattern(s, o, m); return; }
+		if (m.op === "chain") {
+			const lose = m.force ? [] : sides.filter(x => x.edited && m.patterns.some(p => kitOf(x, p) !== x.kit));
+			if (lose.length) { question(s, lose, { op: "chain", patterns: m.patterns }, "You changed these kits, and the chain brings other ones:", "Chain without saving", "Save them, then chain"); for (const x of sides) x.order = null; say(s, m); return; }
+			m = { ...m, force: true };
+		}
 		drop();
-		together(() => { pass(s, m); post(o, m.op === "chain" ? { op: m.op, patterns: m.patterns } : { op: m.op }); });
+		together(() => { pass(s, m); post(o, m.op === "chain" ? { op: m.op, patterns: m.patterns, force: true } : { op: m.op }); });
 	}
 	/* the same pattern on both. While they play, a pattern changes at its end: the machine with the longer one gets the command
 	   now, the other one when both ends are the same moment (as in phone/phoneUi.js) */
@@ -161,11 +179,8 @@ window.Pair = (() => {
 	function drop() { wait = null; for (const s of sides) if (s && s.next != null) { s.next = null; s.api.page([{ type: "machine", doc: s.machine }]); } }
 	async function pattern(s, o, m) {
 		const cmd = { op: "select", p: m.p, force: true }, lose = m.force ? [] : sides.filter(x => x.edited && kitOf(x, m.p) !== x.kit);
-		/* one question for both, before anything is sent; its answers come back as commands (kitsOf: the sync's own word) */
 		if (lose.length) {
-			s.api.page([{ type: "ask", ask: "discardKit", command: { op: "select", p: m.p, ...(m.now ? { now: true } : {}) }, confirm: "Change without saving",
-				message: `You changed these kits, and ${name(m.p)} brings its own:<br><b>${lose.map(x => `${NAMES[x.i]}: ${esc((((x.docs.workingKit || {}).doc || {}).name || "").trim() || "kit " + (x.kit + 1))}`).join("<br>")}</b>`,
-				alternatives: [{ label: "Save them, then change", first: [{ op: "saveKit", kitsOf: lose.map(x => x.i) }] }] }]);
+			question(s, lose, { op: "select", p: m.p, ...(m.now ? { now: true } : {}) }, `You changed these kits, and ${name(m.p)} brings its own:`, "Change without saving", "Save them, then change");
 			say(s, m);
 			return;
 		}
@@ -360,7 +375,17 @@ window.Pair = (() => {
 		if (mine.length === 1) show(NAMES.indexOf(mine[0].machine));
 	}
 
+	/* the project file that is open, one for both editors (page/mdmmWeb.js) */
+	const doc = { name: "", handle: null, saved: "", auto: "", say: "", n: 0, tell: () => { for (const s of sides) if (s) s.api.tellFiles(); } };
+	/* its keys while the tabs have the keyboard; in an editor they are the editor's */
+	addEventListener("keydown", e => {
+		const what = (e.metaKey || e.ctrlKey) && !e.altKey && { s: e.shiftKey ? "saveAs" : "save", o: "open" }[e.key.toLowerCase()];
+		if (!what || !sides[front]) return;
+		e.preventDefault(); sides[front].api.files(what).catch(x => sides[front].api.alert(`Not done: ${x && x.message || x}`));
+	});
+
 	const side = i => ({
+		doc,
 		i, names: NAMES, waking,
 		module: () => compiled = compiled || W.wasm().then(b => WebAssembly.compile(b)),
 		sound, node: o => new AudioWorkletNode(ctx, "mdmm-machine", o),

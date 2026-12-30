@@ -2018,32 +2018,59 @@ namespace mdNative
 	// when something is on them: a version from before them passes over that one and plays T1-T6.
 	void Monomachine::getState(Bytes& _state) const
 	{
+		for(size_t i = 0; i < stateParts(); ++i)
+			getStatePart(i, _state);
+	}
+
+	size_t Monomachine::stateParts() const { return 1 + m_globals.size() + m_songs.size() + m_kits.size() + m_patterns.size() + m_waves.size() + 1; }
+
+	void Monomachine::getStatePart(size_t _part, Bytes& _state) const
+	{
 		const auto keep = [&_state](const char _kind, const auto& _doc, const auto _six, const auto _all)
 		{
 			chunk(_state, _kind, _six(_doc));
 			if(ed::mmUsesLayers(_doc))
 				chunk(_state, static_cast<char>(_kind - 'A' + 'a'), _all(_doc));
 		};
-		_state.insert(_state.end(), g_stateId.begin(), g_stateId.end());
-		for(const auto& g : m_globals)
-			chunk(_state, 'D', ed::encodeMmGlobal(g));
-		for(const auto& s : m_songs)
-			if(s != emptySong(s.position))
+		const auto in = [&_part](const auto& _list)
+		{
+			if(_part < _list.size())
+				return true;
+			_part -= _list.size();
+			return false;
+		};
+		if(!_part--)
+			_state.insert(_state.end(), g_stateId.begin(), g_stateId.end());
+		else if(in(m_globals))
+			chunk(_state, 'D', ed::encodeMmGlobal(m_globals[_part]));
+		else if(in(m_songs))
+		{
+			if(const auto& s = m_songs[_part]; s != emptySong(s.position))
 				keep('D', s, ed::encodeMmSong, ed::encodeMmSongAll);
-		for(const auto& k : m_kits)
-			if(k != blankMonoKit(k.position))
+		}
+		else if(in(m_kits))
+		{
+			if(const auto& k = m_kits[_part]; k != blankMonoKit(k.position))
 				keep('D', k, ed::encodeMmKit, ed::encodeMmKitAll);
-		for(const auto& p : m_patterns)
-			if(p != blankMonoPattern(p.position))
+		}
+		else if(in(m_patterns))
+		{
+			if(const auto& p = m_patterns[_part]; p != blankMonoPattern(p.position))
 				keep('D', p, ed::encodeMmPattern, ed::encodeMmPatternAll);
-		for(const auto& w : m_waves)
-			if(!w.empty())
+		}
+		else if(in(m_waves))
+		{
+			if(const auto& w = m_waves[_part]; !w.empty())
 				chunk(_state, 'W', w);
-		keep('K', m_kit, ed::encodeMmKit, ed::encodeMmKitAll);
-		keep('G', m_song, ed::encodeMmSong, ed::encodeMmSongAll);
-		chunk(_state, 'S', {m_global, m_pattern, m_kitSlot, m_songSlot, static_cast<uint8_t>(m_songMode ? 1 : 0), m_track, static_cast<uint8_t>(m_mutes & 0xff),
-			static_cast<uint8_t>((m_mutes >> 8) & 0xff), static_cast<uint8_t>(m_tempo & 0xff), static_cast<uint8_t>(m_tempo >> 8), static_cast<uint8_t>(m_poly ? 1 : 0),
-			m_midiSeq, m_bankGroup, static_cast<uint8_t>(m_mutes >> 16)});
+		}
+		else
+		{
+			keep('K', m_kit, ed::encodeMmKit, ed::encodeMmKitAll);
+			keep('G', m_song, ed::encodeMmSong, ed::encodeMmSongAll);
+			chunk(_state, 'S', {m_global, m_pattern, m_kitSlot, m_songSlot, static_cast<uint8_t>(m_songMode ? 1 : 0), m_track, static_cast<uint8_t>(m_mutes & 0xff),
+				static_cast<uint8_t>((m_mutes >> 8) & 0xff), static_cast<uint8_t>(m_tempo & 0xff), static_cast<uint8_t>(m_tempo >> 8), static_cast<uint8_t>(m_poly ? 1 : 0),
+				m_midiSeq, m_bankGroup, static_cast<uint8_t>(m_mutes >> 16)});
+		}
 	}
 
 	bool Monomachine::setState(const uint8_t* const _data, const size_t _size)

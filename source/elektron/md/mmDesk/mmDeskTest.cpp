@@ -3039,6 +3039,8 @@ void unreadSlotsAsk()
 	send(R"({"op":"select","p":5,"id":53})");
 	check(asked("discardKit") && last("ask")->find("message")->asString().find("track 1 was ") != std::string::npos
 		&& last("ask")->find("message")->asString().find(edited.machines[0] == 3 ? "now SID-6581" : "now SW-ENS") != std::string::npos, "another machine is said with both names");
+	send(R"({"op":"chain","patterns":[5,5],"id":54})");
+	check(asked("discardKit") && last("ask")->find("command")->find("op")->asString() == "chain", "a chain with a pattern of another kit asks as well");
 	send(R"({"op":"select","p":70,"id":6})");
 	check(last("result")->find("ok")->asBool() && sent(ed::mmLoadPattern(70)), "banks E-H load no kit: a pattern not read yet is picked at once");
 }

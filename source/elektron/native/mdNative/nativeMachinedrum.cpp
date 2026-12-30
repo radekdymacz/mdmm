@@ -1582,29 +1582,60 @@ namespace mdNative
 
 	void Machinedrum::getState(Bytes& _state) const
 	{
-		_state.insert(_state.end(), g_stateId.begin(), g_stateId.end());
-		for(const auto& g : m_globals)
-			chunk(_state, 'D', ed::encodeMdGlobal(g));
-		for(const auto& s : m_songs)
+		for(size_t i = 0; i < stateParts(); ++i)
+			getStatePart(i, _state);
+	}
+
+	size_t Machinedrum::stateParts() const { return 1 + m_globals.size() + m_songs.size() + m_kits.size() + m_patterns.size() + m_pcm.size() + 1; }
+
+	void Machinedrum::getStatePart(size_t _part, Bytes& _state) const
+	{
+		const auto in = [&_part](const auto& _list)
+		{
+			if(_part < _list.size())
+				return true;
+			_part -= _list.size();
+			return false;
+		};
+		if(!_part--)
+		{
+			_state.insert(_state.end(), g_stateId.begin(), g_stateId.end());
+			return;
+		}
+		if(in(m_globals))
+		{
+			chunk(_state, 'D', ed::encodeMdGlobal(m_globals[_part]));
+			return;
+		}
+		if(in(m_songs))
+		{
+			const auto& s = m_songs[_part];
 			if(Song blank; s.rows != blank.rows || s.name != blank.name)
 				chunk(_state, 'D', ed::encodeMdSong(s));
-		for(const auto& k : m_kits)
-			chunk(_state, 'D', ed::encodeMdKit(k));
-		for(const auto& p : m_patterns)
-			if(p != blankPattern(p.position))
-				chunk(_state, 'D', ed::encodeMdPattern(p));
-		Bytes factory;
-		for(uint8_t i = 0; i < m_pcm.size(); ++i)
+			return;
+		}
+		if(in(m_kits))
 		{
-			const auto& s = m_pcm[i];
+			chunk(_state, 'D', ed::encodeMdKit(m_kits[_part]));
+			return;
+		}
+		if(in(m_patterns))
+		{
+			if(const auto& p = m_patterns[_part]; p != blankPattern(p.position))
+				chunk(_state, 'D', ed::encodeMdPattern(p));
+			return;
+		}
+		if(in(m_pcm))
+		{
+			const auto& s = m_pcm[_part];
 			if(!s.pcm)
-				continue;
-			if(s == factorySamples()[i])
+				return;
+			if(s == factorySamples()[_part])
 			{
-				factory.push_back(i);	// by its number: the samples would make every project some MB larger
-				continue;
+				chunk(_state, 'R', {static_cast<uint8_t>(_part)});	// by its number: the samples would make every project some MB larger
+				return;
 			}
-			Bytes b{i, static_cast<uint8_t>(s.name.size())};
+			Bytes b{static_cast<uint8_t>(_part), static_cast<uint8_t>(s.name.size())};
 			b.insert(b.end(), s.name.begin(), s.name.end());
 			put32(b, s.rate);
 			b.reserve(b.size() + s.pcm->size() * 2);
@@ -1614,9 +1645,8 @@ namespace mdNative
 				b.push_back(static_cast<uint8_t>((v >> 8) & 0xff));
 			}
 			chunk(_state, 'P', b);
+			return;
 		}
-		if(!factory.empty())
-			chunk(_state, 'R', factory);
 		chunk(_state, 'K', ed::encodeMdKit(m_kit));
 		chunk(_state, 'G', ed::encodeMdSong(m_song));
 		chunk(_state, 'S', {m_global, m_pattern, m_kitSlot, m_songSlot, static_cast<uint8_t>(m_songMode ? 1 : 0), m_track, static_cast<uint8_t>(m_mutes & 0xff),

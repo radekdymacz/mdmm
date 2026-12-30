@@ -240,6 +240,7 @@ namespace mdDesk
 		static const std::map<std::string, Handler>& askers();
 		static Value kitDetails(std::optional<uint8_t> _kit);
 		deskCore::Outcome askSelect(const Value&, const Documents&);
+		deskCore::Outcome askChain(const Value&, const Documents&);
 		deskCore::Outcome askKitLoad(const Value&, const Documents&);
 		deskCore::Outcome askReloadKit(const Value&, const Documents&);
 		deskCore::Outcome askKitSaveAs(const Value&, const Documents&);

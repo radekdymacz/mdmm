@@ -15,7 +15,7 @@ namespace mmDesk
 	const std::map<std::string, MmMachine::Handler>& MmMachine::askers()
 	{
 		static const std::map<std::string, Handler> map{{"loadKit", &MmMachine::askLoadKit}, {"saveKit", &MmMachine::askSaveKit}, {"loadUndoKit", &MmMachine::askLoadUndoKit},
-			{"select", &MmMachine::askSelect}, {"play", &MmMachine::askPlay}, {"saveSong", &MmMachine::askSaveSong},
+			{"select", &MmMachine::askSelect}, {"chain", &MmMachine::askChain}, {"play", &MmMachine::askPlay}, {"saveSong", &MmMachine::askSaveSong},
 			{"pause", &MmMachine::askPause}, {"resume", &MmMachine::askPause}, {"playFrom", &MmMachine::askPlayFrom}};
 		return map;
 	}
@@ -102,6 +102,38 @@ namespace mmDesk
 		save.set("op", "saveKit");
 		o.ask->alternatives.push_back({"Save it, then change", {std::move(save)}});
 		return deskCore::withAsk(std::move(chain), o);
+	}
+
+	// A chain loads the kit of each of its patterns, as a pick does.
+	Outcome MmMachine::askChain(const Value& _command, const Documents& _view)
+	{
+		if(kitState(_view) != deskCore::KitState::Edited)
+			return ok();
+		for(const auto p : deskCore::chainPatterns(_command))
+		{
+			if(p < 0 || p > 127)
+				return ok();	// the command says what is wrong
+			if(!pickLoadsKit(p))
+				continue;
+			const auto slot = static_cast<uint8_t>(p);
+			const auto it = _view.patterns.find(slot);
+			if(it == _view.patterns.end())
+			{
+				request({Kind::Pattern, slot}, true);
+				return refuse(ed::mmPatternName(slot) + " is still being read from the machine, and the kit has unsaved changes it may drop."
+					" Try again in a moment.");
+			}
+			if(static_cast<int>(it->second.kit) == m_curKit)
+				continue;
+			Outcome o = ask("discardKit", "<b>" + ed::mmPatternName(slot) + "</b> in the chain uses kit <b>" + kitLabel(_view, it->second.kit) + "</b>. Your edits to <b>"
+				+ kitLabel(_view, m_curKit) + "</b> are not saved on the machine and will be lost." + kitChanges(_view), "Chain and lose edits");
+			o.ask->details.set("kit", m_curKit);
+			Value save = Value::object();
+			save.set("op", "saveKit");
+			o.ask->alternatives.push_back({"Save it, then chain", {std::move(save)}});
+			return o;
+		}
+		return ok();
 	}
 
 	// SAVE KIT n over another slot that holds a kit.

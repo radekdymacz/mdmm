@@ -80,6 +80,7 @@
 		case "audioSet": audioSet(m); return true;
 		case "audioMeter": meter = m.on; if (m.on && midi.state === "new") askMidi(); result(m, true); return true;
 		case "pageZoom": zoomBy(m.step); result(m, true); return true;
+		case "file": files(m.do).then(() => result(m, true), e => result(m, false, e && e.message || String(e))); return true;
 		case "openMenu": openMenu(); result(m, true); return true;
 		case "menuPick": { const run = picks[m.n]; result(m, true); if (run) run(); return true; }
 		case "dropSyx": case "dropSample": {
@@ -128,6 +129,7 @@
 		setGain();
 		node.connect(shared ? shared.out : ctx.destination);
 		started = true; tickAt = performance.now();
+		tellFiles();
 		page({ type: "audio", doc: audioDoc() });
 	}
 	let heard = false, waking = { until: 0 }, tickAt = 0, told = false;	/* told: the machine has said something */
@@ -279,22 +281,27 @@
 	addEventListener("dragenter", e => { if (!hasFiles(e)) return; e.preventDefault(); if (!over++) page({ type: "dragFiles", active: true }); });
 	addEventListener("dragover", e => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
 	addEventListener("dragleave", e => { if (hasFiles(e) && over && !--over) page({ type: "dragFiles", active: false }); });
+	/* a project, before the page: it would say how a ROM is loaded */
+	addEventListener("drop", e => {
+		const project = hasFiles(e) && [...e.dataTransfer.files].find(f => f.name.toLowerCase().endsWith(EXT));
+		if (!project || !started) return;
+		e.preventDefault(); e.stopImmediatePropagation(); over = 0;
+		page({ type: "dragFiles", active: false }); openProject(project);
+	}, true);
 	addEventListener("drop", e => {
 		if (!hasFiles(e)) return;
 		e.preventDefault(); over = 0;
 		if (!started) return;
 		dropped.id++; dropped.files = [...e.dataTransfer.files];
-		const project = dropped.files.find(f => f.name.toLowerCase().endsWith(EXT));
-		if (project) { page({ type: "dragFiles", active: false }); openProject(project); return; }
 		const z = zoom;
 		page({ type: "drop", drop: dropped.id, items: dropped.files.map((f, n) => ({ n, kind: kindOf(f.name), name: f.name })), x: e.clientX / z, y: e.clientY / z });
 	});
 
 	/* ---------- what stays between visits, and the project as a file ---------- */
 	const EXT = ".mdmmweb", FORMAT = "mdmm-browser-project";
-	const IDLE_MS = 5000, PLAYING_MS = 120000;	/* the machine writes its state in up to 3 ms of the sound's time: seldom while it plays */
+	const KEEP_MS = 5000;	/* while it plays the machine writes its state a little at a time (webMachine.cpp), so this costs the sound nothing */
 	const Keep = {
-		on: true, setup: null, state: null, gain: 0, midi: false, midiOut: "", timer: 0, askedAt: 0, playing: false, wanted: null,
+		on: true, setup: null, state: null, gain: 0, midi: false, midiOut: "", timer: 0, askedAt: 0, playing: false, wanted: [],
 		db: null,
 		name: W.name,	/* a page with the originals' data keeps its own work: pages opened from files share one store, and another page's work would hide its songs */
 		async open() {
@@ -321,36 +328,91 @@
 		ask() { this.askedAt = performance.now(); toMachine([Uint8Array.of(KIND.getState)]); },
 		tick() {
 			if (!started || !this.on) return;
-			if (performance.now() - this.askedAt >= (this.playing ? PLAYING_MS : IDLE_MS)) this.ask();
+			if (performance.now() - this.askedAt >= KEEP_MS) this.ask();
 		},
 		machine(bytes) {
 			const same = this.state && this.state.length === bytes.length && this.state.every((b, i) => b === bytes[i]);
 			this.state = bytes;
 			if (!same) this.write();
-			if (this.wanted) { this.wanted(); this.wanted = null; }
+			for (const w of this.wanted.splice(0)) w();
+			if (this.on && this.db) { const t = clock(); if (Doc.auto !== t) { Doc.auto = t; Doc.tell(); } }
 		}
 	};
 	const b64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 	const from64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 	const stamp = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}`; };
-	const project = () => new Promise(ok => { Keep.wanted = () => ok({ machine: W.name, setup: Keep.setup, state: b64(Keep.state) }); Keep.ask(); });
+	const project = () => new Promise(ok => { Keep.wanted.push(() => ok({ machine: W.name, setup: Keep.setup, state: b64(Keep.state) })); Keep.ask(); });
 	/* with both editors in one page a project has both machines: {machines: [each as in a project of one]} */
-	async function saveProject() {
+	async function projectBytes() {
 		const all = P ? await Promise.all(P.apis().map(a => a.project())) : [await project()];
-		saveAs(`${P ? "MD + MM" : W.name} ${stamp()}${EXT}`, enc.encode(JSON.stringify({ format: FORMAT, ...(P ? { version: 2, machines: all } : { version: 1, ...all[0] }) })));
+		return enc.encode(JSON.stringify({ format: FORMAT, ...(P ? { version: 2, machines: all } : { version: 1, ...all[0] }) }));
+	}
+	const newName = () => `${P ? "MD + MM" : W.name} ${stamp()}${EXT}`;
+	/* the project file that is open: one for both editors of a page. Where the browser can, Save writes into it again; elsewhere every
+	   Save is a download */
+	const clock = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
+	const Doc = P ? P.doc : { name: "", handle: null, saved: "", auto: "", say: "", n: 0, tell: () => tellFiles() };
+	const tellFiles = () => page({ type: "files", name: Doc.name, saved: Doc.saved, auto: Doc.auto, say: Doc.say, n: Doc.n });
+	const KIND_OF_FILE = [{ description: "mdmm project", accept: { "application/x-mdmm-project": [EXT] } }];
+	/* a file of the person's choice; undefined: they closed the window; null: this browser has no such window here */
+	async function chosen(how, options) {
+		if (!window[how]) return null;
+		try { const h = await window[how](options); return Array.isArray(h) ? h[0] : h; }
+		catch (e) { if (e && e.name === "AbortError") return undefined; return null; }
+	}
+	/* false: the person closed the window */
+	async function saveProject(as) {
+		let h = as === true ? null : Doc.handle;
+		/* what needs the click comes before the machines are asked for their state */
+		if (h && h.requestPermission && await h.requestPermission({ mode: "readwrite" }) !== "granted") h = null;
+		if (!h) h = await chosen("showSaveFilePicker", { suggestedName: Doc.name || newName(), types: KIND_OF_FILE });
+		if (h === undefined) return false;
+		const bytes = await projectBytes();
+		let name = Doc.name && as !== true ? Doc.name : newName();
+		if (h) { const w = await h.createWritable(); await w.write(bytes); await w.close(); name = h.name; }
+		else saveAs(name, bytes);
+		Object.assign(Doc, { name, handle: h, saved: clock(), say: h ? `Saved ${name}` : `Saved ${name} in your downloads`, n: Doc.n + 1 }); Doc.tell();
+		return true;
+	}
+	async function files(what) {
+		switch (what) {
+		case "save": return saveProject();
+		case "saveAs": return saveProject(true);
+		case "open": {
+			const h = await chosen("showOpenFilePicker", { types: KIND_OF_FILE });
+			if (h) await openProject(await h.getFile(), false, h);
+			else if (h === null) pick(EXT, openProject);
+			return h !== undefined;
+		}
+		case "new":
+			ask(`A new project starts ${P ? "both machines" : `the ${W.name}`} as on the first day, with the songs that come with it. Your patterns, kits, songs and samples are gone then, and Undo can't bring them back.`, [
+				["Save them first", "cream", async () => { if (await saveProject()) fresh(); }], ["Start new", "danger", fresh], ["Cancel", "", () => { }]]);
+			return true;
+		case "forget": Object.assign(Doc, { name: "", handle: null, saved: "" }); Doc.tell(); return true;
+		}
+		throw new Error("Unknown file command");
+	}
+	function fresh() {
+		for (const a of P ? P.apis() : [{ load }]) a.load({ state: "", setup: {} });
+		Object.assign(Doc, { name: "", handle: null, saved: "", say: "New project", n: Doc.n + 1 }); Doc.tell();
 	}
 	/* a project takes the place of everything the machine holds, and Undo doesn't bring that back: asked first */
 	function replaces(file, names, open) {
 		const text = document.createElement("i"); text.textContent = file.name;
 		ask(`<b>${text.innerHTML}</b> replaces all patterns, kits and songs of the ${names.join(" and the ")}. Undo can't bring them back.`, [
-			["Save them first", "cream", async () => { await saveProject(); open(); }], ["Replace", "danger", open], ["Cancel", "", () => { }]]);
+			["Save them first", "cream", async () => { if (await saveProject()) open(); }], ["Replace", "danger", open], ["Cancel", "", () => { }]]);
 	}
-	async function openProject(file, sure) {
+	async function openProject(file, sure, handle) {
 		let p = null;
 		try { p = JSON.parse(await file.text()); if (p.format !== FORMAT) p = null; } catch (_) { p = null; }
 		if (!p) { alertCard(`${file.name} is not a project of this browser version.`); return; }
 		const all = p.machines || [p];
-		const go = (names, open) => { if (sure === true) open(); else replaces(file, names, open); };
+		/* Save writes both machines: not into a file that came with one */
+		const whole = !P || P.names.every(n => all.some(x => x.machine === n));
+		const go = (names, load) => {
+			const open = () => { load(); Object.assign(Doc, { name: whole ? file.name : "", handle: whole && handle || null, saved: "", say: `Opened ${file.name}`, n: Doc.n + 1 }); Doc.tell(); };
+			if (sure === true) open(); else replaces(file, names, open);
+		};
 		if (P) { const names = P.names.filter(n => all.some(x => x.machine === n)); if (names.length) go(names, () => P.load(all)); else P.load(all); return; }
 		const own = all.find(x => x.machine === W.name);
 		if (!own) { alertCard(`${file.name} is a ${p.machine} project. Open it in the ${p.machine} page.`); return; }
@@ -392,8 +454,11 @@
 		picks = [];
 		const add = (id, label, run, key) => { items.push({ kind: "action", id, label, key: key || "", enabled: true, checked: false, n: picks.length }); picks.push(run); };
 		const line = () => items.push({ kind: "separator" });
-		add("project-save", "Save project to a file…", saveProject);
-		add("project-open", "Open project file…", () => pick(EXT, openProject));
+		const run = what => () => files(what).catch(e => alertCard(`Not done: ${e && e.message || e}`));
+		add("project-new", "New project…", run("new"));
+		add("project-open", "Open project…", run("open"));
+		add("project-save", "Save", run("save"));
+		add("project-save-as", "Save as…", run("saveAs"));
 		line();
 		if (P) {
 			add("pair-other", `Go to the ${P.names[1 - P.i]}`, () => P.other(), "`");
@@ -510,7 +575,7 @@
 		synced(on) { synced = on; if (option) option.textContent = "MD + MM SYNC: " + (on ? "ON" : "OFF"); drawSync(); drawFiles(); },
 		/* files of both machines */
 		openSyx: (name, bytes) => fileToDesk("syx", 0, name, bytes), alert: text => alertCard(text),
-		exportSyx, project, load, saveAs,
+		exportSyx, project, load, saveAs, files, tellFiles,
 		filesChanged: () => drawFiles(),
 		startImport(check) { const b = $(`#syxpop [data-syxgo="${check ? "verify" : "start"}"]`); if (b && !b.disabled) b.click(); },
 		closeImport() { const b = $('#syxpop:not([hidden]) .btnrow [data-syxgo="close"]'); if (b) b.click(); }

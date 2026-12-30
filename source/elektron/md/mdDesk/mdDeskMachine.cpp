@@ -842,7 +842,7 @@ namespace mdDesk
 	// question function per command that has one.
 	const std::map<std::string, MdMachine::Handler>& MdMachine::askers()
 	{
-		static const std::map<std::string, Handler> map{{"select", &MdMachine::askSelect}, {"kitLoad", &MdMachine::askKitLoad},
+		static const std::map<std::string, Handler> map{{"select", &MdMachine::askSelect}, {"chain", &MdMachine::askChain}, {"kitLoad", &MdMachine::askKitLoad},
 			{"reloadKit", &MdMachine::askReloadKit}, {"kitSaveAs", &MdMachine::askKitSaveAs}, {"loadUndoKit", &MdMachine::askLoadUndoKit}, {"saveSong", &MdMachine::askSaveSong}};
 		return map;
 	}
@@ -907,6 +907,37 @@ namespace mdDesk
 			o = deskCore::withAsk(std::move(o), lost);
 		}
 		return o;
+	}
+
+	// A chain loads the kit of each of its patterns, as a pick does.
+	Outcome MdMachine::askChain(const Value& _command, const Documents& _view)
+	{
+		const auto& st = m_session.state();
+		if(importSettling() || kitState(_view) != deskCore::KitState::Edited || st.extendedMode != true || !st.kit)
+			return ok();
+		for(const auto p : deskCore::chainPatterns(_command))
+		{
+			if(p < 0 || p > 127)
+				return ok();	// the command says what is wrong
+			const auto slot = static_cast<uint8_t>(p);
+			const auto link = st.patternKits.find(slot);
+			if(link == st.patternKits.end())
+			{
+				load({DocKind::Pattern, slot}, true);
+				return refuse(ed::mdPatternName(slot) + " is still being read from the machine, and the kit has unsaved changes it may drop."
+					" Try again in a moment.");
+			}
+			if(link->second == *st.kit)
+				continue;
+			const auto kit = *st.kit;
+			auto o = ask("discardKit", "<b>" + ed::mdPatternName(slot) + "</b> in the chain uses kit <b>" + kitLabel(_view, link->second) + "</b>. Your edits to <b>"
+				+ kitLabel(_view, kit) + "</b> are not saved on the machine and will be lost." + kitChanges(_view), "Chain and lose edits", kitDetails(kit));
+			Value save = Value::object();
+			save.set("op", "saveKit");
+			o.ask->alternatives.push_back({"Save it, then chain", {std::move(save)}});
+			return o;
+		}
+		return ok();
 	}
 
 	// LOAD KIT drops the unsaved edits of the kit that plays.

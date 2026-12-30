@@ -123,6 +123,7 @@ namespace mmDesk
 		deskCore::Outcome cmdLoadUndoKit(const Value&, const Documents&);
 		deskCore::Outcome askSaveKit(const Value&, const Documents&);
 		deskCore::Outcome askSelect(const Value&, const Documents&);
+		deskCore::Outcome askChain(const Value&, const Documents&);
 		deskCore::Outcome askPlay(const Value&, const Documents&);
 
 		enum class Act : uint8_t { Stop, Play, SelectPattern, MidiStop, Wait, StopKey, SongMode, LoadSong, FromPosition };
