@@ -3218,11 +3218,13 @@ const MmJourneys = (() => {
 	}
 	/* the Monomachine manual's CC numbers of the DATA pages (Appendix B): SYN 48-55, AMP 56-63, FLT 72-79, EFX 80-87, LFO 1 88-95, LFO 2 104-111, LFO 3 112-119 */
 	const CC_BASE = { SYN: 48, AMP: 56, FLT: 72, EFX: 80, LF1: 88, LF2: 104, LF3: 112 };
+	/* track t's PAGE and DEST cells of the three LFOs */
+	const lfoTargetCells = t => ["LF1", "LF2", "LF3"].flatMap(l => [0, 1].map(k => `T${t + 1}.${PAGES.indexOf(l)}.${k}`));
 	/* did the box's edit reach its own cell, only that cell, and the wire as the one CC the manual names, on the track's channel? */
 	const checkBox = (r, t, g, i) => {
 		if (r.err) return r.err;
 		/* the value moved last becomes the target of an LFO nothing uses (90-sound.js lfoFollow): that LFO's PAGE and DEST may move with it, and send their CC */
-		const LFS = ["LF1", "LF2", "LF3"], follows = !LFS.includes(g), lfCell = LFS.flatMap(l => [0, 1].map(k => `T${t + 1}.${PAGES.indexOf(l)}.${k}`)), lfCc = LFS.flatMap(l => [CC_BASE[l], CC_BASE[l] + 1]);
+		const LFS = ["LF1", "LF2", "LF3"], follows = !LFS.includes(g), lfCell = lfoTargetCells(t), lfCc = LFS.flatMap(l => [CC_BASE[l], CC_BASE[l] + 1]);
 		if (follows) r = { ...r, moved: r.moved.filter(x => !lfCell.includes(x)), cc: r.cc.filter(w => !(w.b[0] === (0xb0 | (baseCh() + t)) && lfCc.includes(w.b[1]))) };
 		const want = `T${t + 1}.${PAGES.indexOf(g)}.${i}`;
 		if (r.moved.length !== 1 || r.moved[0] !== want) return `${g}.${i}: moved ${r.moved.join(",") || "nothing"}`;
@@ -3483,7 +3485,7 @@ const MmJourneys = (() => {
 			{ say: "the base channel: GLOBAL, + once: track 1's value goes out on channel 2; OFF (− twice): the edit reaches the kit but no CC goes", act: async (u, c) => { u.click('[data-side="int"]'); await sleep(300); u.click(rail(0)); await sleep(300); c.base0 = baseCh(); u.click("#globkey"); await sleep(300);
 					const g0 = wireSeq; u.click('#globpop [data-ga="base"][data-d="1"]'); await until(() => baseCh() === c.base0 + 1, 15000); await globalSettled(g0); u.key("Escape"); await sleep(300); c.r1 = await nudgeBox(u, 0, "AMP", 0);
 					u.click("#globkey"); await sleep(300); const g1 = wireSeq; for (let i = 0; i < 2; i++) { u.click('#globpop [data-ga="base"][data-d="-1"]'); await sleep(400); } await until(() => baseCh() > 15, 15000); await globalSettled(g1); u.key("Escape"); await sleep(300); c.offBase = baseCh(); const w0 = wireSeq; c.r2 = await nudgeBox(u, 0, "AMP", 1).catch(e => ({ err: String(e) })); c.ccs = ccsOf(w0); },
-				screen: c => ok(Journey.noWire() ? (c.r1.moved || []).length === 1 : c.r1.cc?.length === 1 && c.r1.cc[0].b[0] === 0xb1 && c.r1.cc[0].b[1] === 56, `base +1: ${c.r1.err || ""} ${c.r1.cc?.map(w => hex2(w))} moved ${c.r1.moved}`), machine: c => ok(c.offBase > 15 && !c.ccs.length && (c.r2.moved || []).length > 0, `base ${c.offBase}, CCs ${c.ccs.map(b => b.join(" "))}, moved ${c.r2.moved}`), within: 6000 }
+				screen: c => ok(Journey.noWire() ? (c.r1.moved || []).filter(x => !lfoTargetCells(0).includes(x)).join() === "T1.1.0" /* an LFO may follow it (checkBox) */ : c.r1.cc?.length === 1 && c.r1.cc[0].b[0] === 0xb1 && c.r1.cc[0].b[1] === 56, `base +1: ${c.r1.err || ""} ${c.r1.cc?.map(w => hex2(w))} moved ${c.r1.moved}`), machine: c => ok(c.offBase > 15 && !c.ccs.length && (c.r2.moved || []).length > 0, `base ${c.offBase}, CCs ${c.ccs.map(b => b.join(" "))}, moved ${c.r2.moved}`), within: 6000 }
 		],
 		async tidy(u, c) {
 			if (c.base0 != null && baseCh() !== c.base0) { if ($1("#globpop").hidden) { u.click("#globkey"); await sleep(300); } for (let i = 0; i < 4 && baseCh() !== c.base0; i++) { u.click(`#globpop [data-ga="base"][data-d="${baseCh() > 15 ? 1 : -1}"]`); await sleep(500); } await until(() => baseCh() === c.base0, 10000); /* B-196: the machine takes the base channel back as a GLOBAL edit (written, read back, made active): closed at once, the next journey's CC went on a channel the machine did not listen to */ await globalSettled(-1); }
