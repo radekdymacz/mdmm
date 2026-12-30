@@ -146,6 +146,7 @@ Each editor has five workspaces. Switch with the tabs, or with the keys [1] to [
 
 - **Icons**: rest the pointer on a key to read its name and its shortcut.
 - **The shelf**: click the pattern or the kit on the LCD. 16 patterns and 16 kits open under the top bar, to change them with one click. [⌥]-click opens the full window.
+- **New beat** [N] and **Duplicate** [⌥] [N], on the shelf: the next free pattern with a kit of its own, empty or as a copy.
 - **Names**: click the name of a selected kit, song or +Drive slot and type.
 - **GEN**, the die on Pattern: a rhythm generator per track. [R] rolls a new variation, [⌥] [R] does every track. One undo step.
 - **MUTATE**, the die on Kit: vary a sound at random, then undo it.

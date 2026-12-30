@@ -1296,6 +1296,36 @@ const MmJourneys = (() => {
 		],
 		async tidy(u, c) { await shelfTidy(u); if (c.p0 == null || cur() === c.p0) return; u.click("#pat"); await sleep(200); u.click(pad("pat:" + c.p0 % 16)); await confirmIfAsked(u); await until(() => cur() === c.p0, 8000); await shelfTidy(u); }
 	};
+	/* New beat and Duplicate (deskBeat.js): the next free pattern with a kit of its own, its sounds chosen on the shelf; one Undo each */
+	/* the test's machine is full: a free pattern and a free kit first */
+	const beatRoom = async c => {
+		const send = (op, args) => new Promise(r => Bridge.send(Object.assign({ op, force: true }, args), { onResult: r })), kitAt = q => I().doc("pattern", q)?.kit;
+		const uses = k => Array.from({ length: 128 }, (_, q) => q).filter(q => kitAt(q) === k);
+		c.room = 0; if (Beat.nextFree(cur(), p => ({ loaded: true, has: hasPat(p) })) != null) return;
+		for (let i = 1; i < 128; i++) { const p = (cur() + i) % 128, k = kitAt(p); if (k == null || uses(k).includes(cur())) continue;
+			for (const q of uses(k)) { await send("patClear", { p: q }); c.room++; }
+			await send("kitClear", { k }); c.room++; await until(() => kitFree(k) && !hasPat(p), 6000); return; }
+	};
+	const beatEmptied = async c => { for (; c.room > 0; c.room--) await new Promise(r => Bridge.send({ op: "undo" }, { onResult: r })); };
+	const beatNew = {
+		name: "mm-beat-new", proves: [],
+		steps: [
+			{ say: "open the shelf and click New beat: an empty pattern plays, with a kit of its own, and the shelf offers its sounds", act: async (u, c) => { await beatRoom(c); c.p0 = cur(); c.k0 = machine().kit.current; c.n0 = kDisp(c.k0); u.click("#pat"); await sleep(200); u.click('#shelf [data-shbeat="new"]'); },
+				screen: c => ok(!$1("#shsounds").hidden && $1("#shkits").hidden && $1("#shbeat").textContent.startsWith(patName(cur())), `"${$1("#shbeat").textContent}"`), machine: c => ok(cur() !== c.p0 && machine().kit.current !== c.k0 && !hasPat(cur()) && kDisp(machine().kit.current).startsWith(patName(cur())), `pattern ${cur()}, kit ${machine().kit.current} "${kDisp(machine().kit.current)}"`), within: 25000 },
+			{ say: "click Empty: no sounds, saved", act: async (u, c) => { await until(() => !Beat.busy, 8000); c.p = cur(); c.k = machine().kit.current; u.click('#shelf [data-shsound="empty"]'); await sleep(100); await until(() => !Beat.busy, 12000); }, screen: () => ok($1('#shelf [data-shsound="empty"]').getAttribute("aria-pressed") === "true", "not marked"), machine: c => ok(machine().kit.current === c.k && kDisp(c.k).trim() === patName(c.p), `kit ${machine().kit.current} "${kDisp(machine().kit.current)}"`), within: 15000 },
+			{ say: "click Same sounds: the first kit's again, as a copy", act: async u => { u.click('#shelf [data-shsound="same"]'); await sleep(100); await until(() => !Beat.busy, 12000); }, machine: c => ok(machine().kit.current === c.k && kDisp(c.k).length > 4, `kit "${kDisp(machine().kit.current)}"`), within: 15000 },
+			{ say: "click All kits: the kits are back", act: u => u.click('#shelf [data-shsound="kits"]'), screen: () => ok($1("#shsounds").hidden && !$1("#shkits").hidden, "still the sounds") }
+		],
+		async tidy(u, c) { await until(() => !Beat.busy, 8000); for (let i = 0; i < 4 && c.k != null; i++) { u.click("#undo"); await sleep(900); } if (dlgShown()) u.key("Escape"); if (c.p0 != null && cur() !== c.p0) { if (!Shelf.open) u.click("#pat"); await sleep(200); u.click(pad("pat:" + c.p0 % 16)); await confirmIfAsked(u); await until(() => cur() === c.p0, 8000); } await shelfTidy(u); await beatEmptied(c); }
+	};
+	const beatCopy = {
+		name: "mm-beat-duplicate-undo", proves: [],
+		steps: [
+			{ say: "press Alt+N: the pattern and its kit are copied, the copy plays", act: async (u, c) => { await beatRoom(c); c.p0 = cur(); c.k0 = machine().kit.current; c.h0 = hasPat(c.p0); u.key("n", { alt: true }); }, screen: c => ok(shelfOpen() && padCur("pat:" + cur() % 16), "the shelf does not show it"), machine: c => ok(cur() !== c.p0 && machine().kit.current !== c.k0 && hasPat(cur()) === c.h0, `pattern ${cur()}, kit ${machine().kit.current}`), within: 25000 },
+			{ say: "click Undo once: back in the pattern before, the copy is gone", act: async (u, c) => { await until(() => !Beat.busy, 8000); c.p = cur(); c.k = machine().kit.current; u.click("#undo"); }, machine: c => ok(cur() === c.p0 && machine().kit.current === c.k0 && !hasPat(c.p), `pattern ${cur()}, kit ${machine().kit.current}, the copy ${hasPat(c.p)}`), within: 12000 }
+		],
+		async tidy(u, c) { if (dlgShown()) u.key("Escape"); await shelfTidy(u); await beatEmptied(c); }
+	};
 	const shelfAsk = {
 		name: "mm-shelf-edited-kit-asks", proves: [],
 		steps: [
@@ -4974,7 +5004,7 @@ const MmJourneys = (() => {
 	};
 	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
-		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, shelfAsk, shelfQueue, playMarks,
+		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, beatNew, beatCopy, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
 		valueKeys, lfoFollows, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,

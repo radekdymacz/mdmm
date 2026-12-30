@@ -95,7 +95,7 @@ const MmView = (() => {
 
 	function derive(docs, ui = {}) {
 		const m = docs.machine || null;
-		const pat = slotIn(m, "pattern"), kit = slotIn(m, "kit"), song = ui.songEdit ?? slotIn(m, "song"), glob = slotIn(m, "global");
+		const pat = ui.pat ?? slotIn(m, "pattern"), kit = slotIn(m, "kit"), song = ui.songEdit ?? slotIn(m, "song"), glob = slotIn(m, "global");
 		const v = { pat, kit, songSlot: song, queued: queuedIn(m) };
 		if (m) {
 			v.kitState = m.kit?.working || "unknown";

@@ -6,6 +6,8 @@
      Alt+click on either, or the shelf's ALL key, opens the full window (every slot; copy, paste, rename, clear).
      A pattern pad shows its first 16 steps (a mark where any track has a trig) and the kit it plays. NEXT: while the machine
      plays, a click waits for the pattern end; NOW: it switches at once. Shift+click: at once in either.
+     NEW BEAT and DUPLICATE (deskBeat.js) take the next free pattern; after New beat the kits' side offers the sounds of the new
+     beat (the same as before, a surprise, none) until ALL KITS, a kit's bank or another pattern.
      The banks follow the pattern and the kit that play; a bank key shows another one until they change.
    The shelf owns no slot and asks no question: the page gives it its state and its commands, the ones the full windows use.
      Shelf.connect({ kits, ready(), now(), pattern(p), kit(k), goPattern(p, now), loadKit(k), saveKit(), all(kind), resized(), tips })
@@ -15,7 +17,7 @@
    Plain DOM, ES2020 (an older WebKit, deskCompat.js). */
 const Shelf = (() => {
 	const two = n => String(n).padStart(2, "0"), BANK = 16;
-	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null;
+	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null, choosing = null;
 	const pads = { pat: [], kit: [] };
 	const set = (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); };
 	const text = (e, v) => { if (e.textContent !== v) e.textContent = v; };
@@ -33,12 +35,16 @@ const Shelf = (() => {
 		const pad = kind => Array.from({ length: BANK }, (_, i) => `<button type="button" class="shpad sh${kind}" data-shpad="${kind}:${i}"><span class="shtop"><b></b><small></small></span>` +
 			(kind === "pat" ? `<svg viewBox="0 0 64 6" preserveAspectRatio="none" aria-hidden="true"><path class="off"/><path class="on"/></svg>` : `<span class="shname"></span>`) + "</button>").join("");
 		const T = host.tips || {};
-		el.innerHTML = `<section class="shgroup" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` +
+		el.innerHTML = `<section class="shgroup" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` + (Beat.on ?
+			`<button type="button" class="shall shdo" data-shbeat="new" title="${Modifiers.say("New beat: the next free pattern, with a kit of its own (N)")}">${rowIcon("add")}<span>New beat</span></button><button type="button" class="shall shdo" data-shbeat="copy" title="${Modifiers.say("Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end (⌥N)")}">${rowIcon("copy")}<span>Duplicate</span></button>` : "") +
 			`<div class="shbanks shmode" role="group" aria-label="When a pattern starts"><button type="button" data-shmode="next" aria-pressed="true" title="While the machine plays, a pattern starts when the one that plays ends">Next</button><button type="button" data-shmode="now" aria-pressed="false" title="${T.now || "A pattern starts at once"}">Now</button></div>` +
 			`<button type="button" class="shall" data-shall="pat" title="All 128 patterns in one window: copy, paste, clear (Alt+click on PATTERN)">All</button></header><div class="shpads">${pad("pat")}</div></section>` +
-			`<section class="shgroup" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
+			`<section class="shgroup" id="shkits" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
 			`<button type="button" class="shall" data-shsave title="${T.save || "Save the kit"}">Save</button>` +
-			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>`;
+			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>` +
+			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><div class="shpads">` +
+			[["same", "copy", "Same sounds", "The kit of the pattern before, as a copy"], ["surprise", "dice", "Surprise me", "Another of the machine's kits, as a copy. Again: another one"], ["empty", "page", "Empty", "No machine on any track: build the kit yourself"]].map(([id, icon, name, tip]) =>
+				`<button type="button" class="shpad shsound" data-shsound="${id}" aria-pressed="false" title="${tip}">${rowIcon(icon)}<span class="shname">${name}</span></button>`).join("") + "</div></section>";
 		for (const b of el.querySelectorAll("[data-shpad]")) { const kind = b.dataset.shpad.split(":")[0]; pads[kind].push({ b, id: b.querySelector("b"), sub: b.querySelector("small"), on: b.querySelector(".on"), off: b.querySelector(".off"), name: b.querySelector(".shname") }); }
 	}
 	/* the bank follows what plays (or waits) when that changes; a song goes through patterns by itself: the bank stays */
@@ -49,7 +55,15 @@ const Shelf = (() => {
 	}
 	function draw() {
 		if (!host || !open) return;
-		const n = host.now(), ready = host.ready(); follow(n);
+		const n = host.now(), ready = host.ready(), b = Beat.fresh(); follow(n);
+		if (choosing && choosing !== b) choosing = null;
+		el.querySelector("#shkits").hidden = !!choosing; el.querySelector("#shsounds").hidden = !choosing;
+		if (choosing) {
+			text(el.querySelector("#shbeat"), `${host.pattern(b.to).name}: choose its sounds`);
+			const c = b.chosen == null ? "same" : typeof b.chosen === "number" ? "surprise" : b.chosen;
+			for (const x of el.querySelectorAll(".shsound")) { const on = x.dataset.shsound === c; set(x, "aria-pressed", String(on)); x.classList.toggle("cur", on); }
+		}
+		for (const x of el.querySelectorAll("[data-shbeat]")) x.disabled = !ready;
 		for (const b of el.querySelectorAll("[data-shbank]")) { const [kind, i] = b.dataset.shbank.split(":"); set(b, "aria-pressed", String(+i === bank[kind])); b.classList.toggle("has", bankOf(kind, kind === "pat" ? n.pat : n.kit) === +i); }
 		for (const b of el.querySelectorAll("[data-shmode]")) set(b, "aria-pressed", String(b.dataset.shmode === mode));
 		const sv = el.querySelector("[data-shsave]"); sv.disabled = !ready || !n.edited; sv.classList.toggle("lit", !!n.edited);
@@ -90,6 +104,8 @@ const Shelf = (() => {
 	function click(e) {
 		const t = e.target.closest("button"); if (!t || t.disabled || !el.contains(t)) return;
 		if (t.dataset.shbank) { const [kind, b] = t.dataset.shbank.split(":"); bank[kind] = +b; draw(); }
+		else if (t.dataset.shbeat) beat(t.dataset.shbeat === "copy");
+		else if (t.dataset.shsound) sound(t.dataset.shsound);
 		else if (t.dataset.shmode) { mode = t.dataset.shmode; draw(); }
 		else if (t.dataset.shall) host.all(t.dataset.shall);
 		else if ("shsave" in t.dataset) host.saveKit();
@@ -98,6 +114,20 @@ const Shelf = (() => {
 			if (kind === "pat") { if (s !== n.pat || n.queued != null) host.goPattern(s, mode === "now" || e.shiftKey); }
 			else if (s !== n.kit) host.loadKit(s);
 		}
+	}
+	/* New beat (its sounds are offered here) or Duplicate; the shelf opens, so the new pattern shows */
+	async function beat(copy) {
+		if (!host || !Beat.on) return;
+		const b = await (copy ? Beat.duplicate() : Beat.newBeat()); if (!b) return;
+		if (!open) show("pat");
+		if (!copy) { for (let i = 0; i < 100 && Beat.fresh() !== b; i++) await new Promise(r => setTimeout(r, 40)); choosing = Beat.fresh(); }
+		draw();
+	}
+	async function sound(id) {
+		const b = choosing; if (!b) return;
+		if (id === "kits") { choosing = null; draw(); return; }
+		await (id === "surprise" ? Beat.surprise() : Beat.sounds(id === "same" ? b.source : null));
+		draw();
 	}
 	/* the arrows move over the pads (8 to a row), Esc closes: only while the focus is on the shelf */
 	function key(e) {
@@ -115,6 +145,6 @@ const Shelf = (() => {
 		close(false); e.preventDefault();
 	}
 	function connect(h) { host = h; document.addEventListener("keydown", pageKey); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); mark(); }
-	return { connect, draw, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
+	return { connect, draw, beat, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
 })();
 if (typeof module !== "undefined") module.exports = { Shelf };

@@ -244,6 +244,8 @@ function goPattern(p) {
 	cmd("select", { p });
 }
 function saveKit() { cmd("saveKit"); }
+/* Undo: right after New beat or Duplicate it also goes back to the pattern before (deskBeat.js) */
+function undoLast() { if (!Beat.undo()) cmd("undo"); }
 /* The plug-in asks before a command would lose something (P6: one protocol, the plug-in's): its
    message, its alternatives, its confirm button, Cancel. Confirm sends the command again with force; an
    alternative ("Save and load") sends its first commands, each when the one before was taken, then the same;

@@ -38,6 +38,17 @@ Each pattern shows a mark for each of its first 16 steps that has a note, and th
 
 **All** opens the full window: the pattern chooser with all 128 patterns, or the kit library with all 128 kits. Copy, paste, clear and rename are there. [⌥]-click on the LCD field opens it too.
 
+### New beat and Duplicate
+
+Both keys are on the shelf. They take the next free pattern, that is the next one without a note.
+
+- **New beat**, or [N]: an empty pattern with a kit of its own. The new pattern plays at once. Then choose its sounds at the right of the shelf: **Same sounds** is a copy of the kit you had, **Surprise me** is a copy of another kit, and **Empty** has no sounds. **All kits** shows the kits again.
+- **Duplicate**, or [⌥] [N]: a copy of the pattern and of its kit. While the machine plays, the copy starts at the end of the pattern. The page shows the copy at once, so you can change it before it starts.
+
+A change of a sound in the new pattern does not change the old one, because each has its own kit. If no kit is free, the two patterns share one, and the editor says so.
+
+One **Undo** right after it takes the new pattern back and returns to the one before.
+
 ## PLAYING IN MULTI TRIG
 <!-- rows: MM-073 @e56ab4 -->
 

@@ -425,6 +425,8 @@ const ROW_ICONS = {
 	revert: `<path d="M3 8a5 5 0 1 0 1.8-3.8M4.5 1.8v2.7h2.7"/>`,
 	undo: `<path d="M5.5 3 2.5 6l3 3M2.5 6H9a4 4 0 0 1 0 8H6"/>`,
 	redo: `<path d="m10.5 3 3 3-3 3M13.5 6H7a4 4 0 0 0 0 8h3"/>`,
+	add: `<path d="M8 3v10M3 8h10"/>`,
+	page: `<path d="M4 2.5h5L12 5.5v8H4z"/>`,
 	close: `<path d="m4 4 8 8M12 4l-8 8"/>`,
 	help: `<path d="M5.5 6a2.5 2.5 0 1 1 3.6 2.2C8.3 8.6 8 9 8 10"/>${iconDot(8, 12.7)}`,
 	learn: `<circle cx="7" cy="9" r="4.5"/><path d="M7 9 4.7 6.7M12.5 2v4M10.5 4h4"/>`,
@@ -718,7 +720,7 @@ function mmPaint(steps,a,b,mode,n){const out=[];for(let s=Math.min(a,b);s<=Math.
    and MMView against it, both ways. Add a call or a member here first. */
 const MM_SEAM={
  "host":[
-  "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","togglePlay",
+  "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","playing","settled","kitMark","redraw","togglePlay",
   "selectPattern","kit","tempo","mutes","keyMode","record","chain","chainClear","seqMode","loadSong","saveSong","waiting",
   "sendNow","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
   "engine","chooseRom","removeRom","useRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
@@ -752,6 +754,8 @@ const MM_SEAM={
                                       patCopy, patPaste, patCopyTo, patClear): intents of the host's machine, which
                                       asks before one loses something; without it the example engine's library
      undo(), redo(), history()        undo lives with the host; history() = {undo, redo} counts
+     playing(), settled(kind, slot), kitMark(), redraw()   for New beat and Duplicate (deskBeat.js): the pattern the machine plays, whether a
+                                      slot's document is the machine's (not on its way), the kit as it sounds now (to compare), and the view shown again
      togglePlay(), ownsClock          the machine is the sequencer
      selectPattern(p, now)            LOAD PATTERN (now: STOP, LOAD PATTERN, PLAY)
      kit(op, k)                       "save" | "load" | "saveAs" | "reload" | "undo" (the machine's UNDO KIT, MM-102)
@@ -1516,6 +1520,176 @@ const What = (() => {
 	return { open, menu, html, read, ticked, remember, label, isOpen, VERBS };
 })();
 
+/* ---- shared/deskBeat.js ---- */
+"use strict";
+/* New beat and Duplicate (1.0, the journey review's proposals 1 and 3), both editors, by the phone version's rules:
+     The next free pattern after the current one (no trig in it), and the first kit with no machine on any track, not by its
+     name. New beat gets the kit as it sounds now, as a copy of its own; other sounds are chosen on the shelf (deskShelf.js).
+     Duplicate copies the steps too. Without a free kit it shares the kit, and says so. In CLASSIC (Machinedrum) patterns
+     recall no kit: only the pattern is taken.
+     Unsaved changes of the kit are saved first, so the beat it comes from keeps them.
+     New beat switches at once; Duplicate, while the machine plays, at the end of the pattern. Until then the page already
+     shows and edits the copy (at(), which the pages read the current pattern through), and a change of a sound goes into
+     the copy's kit.
+     One Undo right after it takes everything back and returns to the pattern before.
+   Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, kitRename, select), one undo step.
+     Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
+       now() -> {pat (the machine's), queued, playing, kit, edited, links (patterns recall kits), undo (steps), waiting}
+       pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
+       mark() -> the kit as it sounds now, as something to compare   settle() -> ms a dump takes to the machine after the page has its document
+     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone()}
+   Plain DOM, ES2020. */
+const Beat = (() => {
+	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
+	let host = null, busy = false, last = null, wait = null, partner = null, again = 0, next = null;
+	const patName = p => "ABCDEFGH"[p >> 4] + two((p & 15) + 1);
+
+	/* ----- pure: which pattern, which kit, which name ----- */
+	function nextFree(from, pattern, also) {
+		for (let i = 1; i < PATTERNS; i++) { const p = (from + i) % PATTERNS, d = pattern(p); if (d.loaded && !d.has && (!also || also(p))) return p; }
+		return null;
+	}
+	function freeKit(count, kit) { for (let k = 0; k < count; k++) { const d = kit(k); if (d.loaded && d.free) return k; } return null; }
+	/* "E06 CLUBBING": the pattern before the kit's own name, without the pattern of the beat it came from */
+	function kitNameFor(p, name, max) { return `${patName(p)} ${String(name || "").replace(/^[A-H](0[1-9]|1[0-6])( |$)/, "")}`.trim().slice(0, max).trimEnd(); }
+
+	/* ----- the machine ----- */
+	const send = (op, args) => new Promise(r => Bridge.send(Object.assign({ op }, args), { onResult: r }));
+	const until = async (test, ms) => { const end = Date.now() + ms; while (!test()) { if (Date.now() > end) return false; await sleep(20); } return true; };
+	async function all(list) { for (const [op, args] of list) { const r = await send(op, args); if (!r.ok) { host.say((r.errors || [])[0] || "The machine did not take it."); return false; } } return true; }
+	/* the first seconds after the start: what is free is known when every slot was read (a real machine takes minutes: then
+	   what is known so far decides) */
+	async function read() {
+		const done = () => Array.from({ length: PATTERNS }, (_, p) => p).every(p => host.pattern(p).loaded) && Array.from({ length: host.kits }, (_, k) => k).every(k => host.kit(k).loaded);
+		if (done()) return;
+		host.say("READING THE KITS"); await until(done, 15000);
+	}
+	/* the pattern the page shows and edits while p plays: the copy that waits for the pattern's end */
+	const at = p => wait && wait.from === p ? wait.to : p;
+
+	async function start(copy, to, alone) {
+		if (!host || busy) return null;
+		busy = true;
+		try { await read(); } finally { busy = false; }
+		const n = host.now();
+		if (to == null) to = nextFree(n.pat, host.pattern, !alone && partner ? partner.free : null);
+		if (to == null) { host.say("NO FREE PATTERN LEFT"); return null; }
+		busy = true;
+		const g = Bridge.gesture(), from = n.pat, k = n.links ? freeKit(host.kits, host.kit) : null, name = host.kit(n.kit).name;
+		if (!alone && partner) partner.start(copy, to);
+		try {
+			const list = [];
+			if (n.links && n.edited) list.push(["saveKit", { g }]);
+			if (k != null) list.push(["kitCopyTo", { from: n.kit, to: k, g }], ["kitRename", { k, name: kitNameFor(to, name, host.name), g, force: true }]);
+			if (copy) list.push(["patCopyTo", { from, to, g }]);
+			if (n.links) list.push(["patternKit", { p: to, v: k != null ? k : n.kit, g }]);
+			if (!await all(list)) return null;
+			/* a dump goes to the machine behind its command: not before it is there */
+			await until(() => host.settled("pattern", to) && (k == null || host.settled("kit", k)), 2000);
+			await sleep(host.settle());
+			if (list.some(([op]) => op !== "saveKit")) await until(() => host.now().undo > n.undo, 600);	/* the count comes a little later */
+			last = { from, to, k, source: n.kit, copy, name: kitNameFor(to, name, host.name), undo: host.now().undo, g };
+			if (host.now().waiting) { host.say(`${patName(to)} WAITS FOR SYSEX RECV`); return last; }
+			if (copy && n.playing) { wait = { from, to, k, since: Date.now() }; host.changed(); }
+			const r = await send("select", { p: to, now: !copy });
+			if (!r.ok) { wait = null; host.changed(); host.say((r.errors || [])[0] || "The machine did not switch."); return last; }
+			host.say(copy ? `${patName(to)} IS A COPY OF ${patName(from)}` : `NEW BEAT ${patName(to)}`);
+			if (n.links && k == null) setTimeout(() => host.say(`NO FREE KIT: ${patName(to)} SHARES K${two(n.kit + 1)}`), 1800);
+			if (copy && n.playing) landed(last);
+			if (k != null) arrive(last);
+			return last;
+		} finally { busy = false; }
+	}
+	/* a slow machine: the pattern was there before its kit */
+	async function arrive(b) {
+		if (!await until(() => host.now().pat === b.to || last !== b, 60000) || last !== b) return;
+		for (let i = 0; i < 3; i++) {
+			await sleep(400);
+			const n = host.now(); if (last !== b || b.chosen != null || n.pat !== b.to || n.kit === b.k && host.kit(b.k).name === b.name) return;
+			await send(host.loadOp, { k: b.k, force: true });
+		}
+	}
+	/* a switch asked for in the last moment before the pattern's end can fall back to the pattern before, with nothing queued: asked again */
+	async function landed(b) {
+		if (!await until(() => host.now().pat === b.to || last !== b, 60000) || last !== b) return;
+		if (!await until(() => host.now().pat === b.from || last !== b, 700) || last !== b || host.now().queued != null) return;
+		wait = { from: b.from, to: b.to, k: b.k, since: Date.now() }; host.changed();
+		await send("select", { p: b.to, now: false });
+	}
+	/* the page says that the machine's documents changed */
+	function follow() {
+		if (!wait) return;
+		const n = host.now();
+		if (n.pat !== wait.from || !n.playing && n.queued == null && Date.now() - wait.since > 500 || n.queued != null && n.queued !== wait.to) { wait = null; clearTimeout(again); again = 0; host.changed(); return; }
+		/* a sound turned while the copy waits: it is the copy's */
+		if (wait.k == null || !n.edited) return;
+		const mark = host.mark();
+		if (mark === wait.mark) return;	/* the copy has it */
+		wait.mark = mark; clearTimeout(again);
+		again = setTimeout(async () => {
+			again = 0; const w = wait; if (!w || !host.now().edited) return;
+			const g = Bridge.gesture(), name = kitNameFor(w.to, host.kit(host.now().kit).name, host.name);
+			await send("kitCopyTo", { from: host.now().kit, to: w.k, g, force: true });
+			if (wait === w) await send("kitRename", { k: w.k, name, g, force: true });
+		}, 120);
+	}
+
+	/* ----- its sounds, chosen on the shelf right after New beat ----- */
+	/* the beat whose sounds can be chosen: the last one made, while it is the one that plays */
+	const fresh = () => { const b = last; return host && b && !b.copy && b.k != null && host.now().pat === b.to ? b : null; };
+	/* from: a kit's slot; null: no machine on any track */
+	async function sounds(from) {
+		const b = fresh(); if (!b) return false;
+		b.chosen = from == null ? "empty" : from === b.source ? "same" : from; host.changed();
+		if (busy) { next = { b, from }; return true; }	/* the last one clicked, once the one before is there */
+		busy = true;
+		try {
+			const g = Bridge.gesture(), name = from == null ? "" : host.kit(from).name;
+			const ok = from == null ? await all([["kitClear", { k: b.k, g, force: true }]]) : await all([["kitCopyTo", { from, to: b.k, g, force: true }]]);
+			if (!ok) return false;
+			/* the machine loads the copy a moment later: a name given before that would be lost. Then saved, or the next switch asks */
+			const now = () => host.kit(b.k).name.trim(), own = kitNameFor(b.to, name, host.name);
+			if (!await until(() => now() === name.trim() && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === name.trim(), 2500); }
+			await sleep(60);
+			await send("kitName", { k: b.k, name: own, g });
+			for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
+			b.undo = -1;	/* sounds chosen: Undo takes the last choice back first */
+			host.changed();
+			return true;
+		} finally { busy = false; const n = next; next = null; if (n && n.b === fresh()) sounds(n.from); }
+	}
+	/* Surprise me: another kit of the machine */
+	function surprise(random = Math.random) {
+		const b = fresh(); if (!b) return false;
+		const list = Array.from({ length: host.kits }, (_, k) => k).filter(k => { const d = host.kit(k); return k !== b.k && k !== b.source && k !== b.chosen && d.loaded && !d.free; });
+		return list.length ? sounds(list[Math.floor(random() * list.length)]) : false;
+	}
+
+	/* ----- Undo: true when it was New beat's or Duplicate's (the page then sends no undo of its own) ----- */
+	function undo(alone) {
+		const b = last; if (!host || !b || busy || host.now().undo !== b.undo) return false;
+		last = null; busy = true;
+		if (!alone && partner) partner.undone();
+		(async () => {
+			try {
+				const n = host.now();
+				wait = null; host.changed();
+				if (n.pat === b.to || n.queued === b.to) {
+					await send("select", { p: b.from, now: n.pat === b.to, force: true });
+					await until(() => { const m = host.now(); return m.pat === b.from && m.queued !== b.to; }, 4000);
+				}
+				const r = await send("undo", {});
+				host.say(r.ok ? `${patName(b.to)} IS GONE. BACK IN ${patName(b.from)}` : (r.errors || [])[0] || "The machine did not take it.");
+			} finally { busy = false; host.changed(); }
+		})();
+		return true;
+	}
+
+	return { connect(h) { host = h; }, start, newBeat: () => start(false), duplicate: () => start(true), sounds, surprise, fresh, undo, at, follow,
+		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
+})();
+if (typeof module !== "undefined") module.exports = { Beat };
+
 /* ---- shared/deskShelf.js ---- */
 "use strict";
 /* The shelf (1.0, from Native Groovebox's Live tray), both editors: a strip that opens under the top bar with one bank of
@@ -1525,6 +1699,8 @@ const What = (() => {
      Alt+click on either, or the shelf's ALL key, opens the full window (every slot; copy, paste, rename, clear).
      A pattern pad shows its first 16 steps (a mark where any track has a trig) and the kit it plays. NEXT: while the machine
      plays, a click waits for the pattern end; NOW: it switches at once. Shift+click: at once in either.
+     NEW BEAT and DUPLICATE (deskBeat.js) take the next free pattern; after New beat the kits' side offers the sounds of the new
+     beat (the same as before, a surprise, none) until ALL KITS, a kit's bank or another pattern.
      The banks follow the pattern and the kit that play; a bank key shows another one until they change.
    The shelf owns no slot and asks no question: the page gives it its state and its commands, the ones the full windows use.
      Shelf.connect({ kits, ready(), now(), pattern(p), kit(k), goPattern(p, now), loadKit(k), saveKit(), all(kind), resized(), tips })
@@ -1534,7 +1710,7 @@ const What = (() => {
    Plain DOM, ES2020 (an older WebKit, deskCompat.js). */
 const Shelf = (() => {
 	const two = n => String(n).padStart(2, "0"), BANK = 16;
-	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null;
+	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null, choosing = null;
 	const pads = { pat: [], kit: [] };
 	const set = (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); };
 	const text = (e, v) => { if (e.textContent !== v) e.textContent = v; };
@@ -1552,12 +1728,16 @@ const Shelf = (() => {
 		const pad = kind => Array.from({ length: BANK }, (_, i) => `<button type="button" class="shpad sh${kind}" data-shpad="${kind}:${i}"><span class="shtop"><b></b><small></small></span>` +
 			(kind === "pat" ? `<svg viewBox="0 0 64 6" preserveAspectRatio="none" aria-hidden="true"><path class="off"/><path class="on"/></svg>` : `<span class="shname"></span>`) + "</button>").join("");
 		const T = host.tips || {};
-		el.innerHTML = `<section class="shgroup" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` +
+		el.innerHTML = `<section class="shgroup" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` + (Beat.on ?
+			`<button type="button" class="shall shdo" data-shbeat="new" title="${Modifiers.say("New beat: the next free pattern, with a kit of its own (N)")}">${rowIcon("add")}<span>New beat</span></button><button type="button" class="shall shdo" data-shbeat="copy" title="${Modifiers.say("Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end (⌥N)")}">${rowIcon("copy")}<span>Duplicate</span></button>` : "") +
 			`<div class="shbanks shmode" role="group" aria-label="When a pattern starts"><button type="button" data-shmode="next" aria-pressed="true" title="While the machine plays, a pattern starts when the one that plays ends">Next</button><button type="button" data-shmode="now" aria-pressed="false" title="${T.now || "A pattern starts at once"}">Now</button></div>` +
 			`<button type="button" class="shall" data-shall="pat" title="All 128 patterns in one window: copy, paste, clear (Alt+click on PATTERN)">All</button></header><div class="shpads">${pad("pat")}</div></section>` +
-			`<section class="shgroup" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
+			`<section class="shgroup" id="shkits" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
 			`<button type="button" class="shall" data-shsave title="${T.save || "Save the kit"}">Save</button>` +
-			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>`;
+			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>` +
+			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><div class="shpads">` +
+			[["same", "copy", "Same sounds", "The kit of the pattern before, as a copy"], ["surprise", "dice", "Surprise me", "Another of the machine's kits, as a copy. Again: another one"], ["empty", "page", "Empty", "No machine on any track: build the kit yourself"]].map(([id, icon, name, tip]) =>
+				`<button type="button" class="shpad shsound" data-shsound="${id}" aria-pressed="false" title="${tip}">${rowIcon(icon)}<span class="shname">${name}</span></button>`).join("") + "</div></section>";
 		for (const b of el.querySelectorAll("[data-shpad]")) { const kind = b.dataset.shpad.split(":")[0]; pads[kind].push({ b, id: b.querySelector("b"), sub: b.querySelector("small"), on: b.querySelector(".on"), off: b.querySelector(".off"), name: b.querySelector(".shname") }); }
 	}
 	/* the bank follows what plays (or waits) when that changes; a song goes through patterns by itself: the bank stays */
@@ -1568,7 +1748,15 @@ const Shelf = (() => {
 	}
 	function draw() {
 		if (!host || !open) return;
-		const n = host.now(), ready = host.ready(); follow(n);
+		const n = host.now(), ready = host.ready(), b = Beat.fresh(); follow(n);
+		if (choosing && choosing !== b) choosing = null;
+		el.querySelector("#shkits").hidden = !!choosing; el.querySelector("#shsounds").hidden = !choosing;
+		if (choosing) {
+			text(el.querySelector("#shbeat"), `${host.pattern(b.to).name}: choose its sounds`);
+			const c = b.chosen == null ? "same" : typeof b.chosen === "number" ? "surprise" : b.chosen;
+			for (const x of el.querySelectorAll(".shsound")) { const on = x.dataset.shsound === c; set(x, "aria-pressed", String(on)); x.classList.toggle("cur", on); }
+		}
+		for (const x of el.querySelectorAll("[data-shbeat]")) x.disabled = !ready;
 		for (const b of el.querySelectorAll("[data-shbank]")) { const [kind, i] = b.dataset.shbank.split(":"); set(b, "aria-pressed", String(+i === bank[kind])); b.classList.toggle("has", bankOf(kind, kind === "pat" ? n.pat : n.kit) === +i); }
 		for (const b of el.querySelectorAll("[data-shmode]")) set(b, "aria-pressed", String(b.dataset.shmode === mode));
 		const sv = el.querySelector("[data-shsave]"); sv.disabled = !ready || !n.edited; sv.classList.toggle("lit", !!n.edited);
@@ -1609,6 +1797,8 @@ const Shelf = (() => {
 	function click(e) {
 		const t = e.target.closest("button"); if (!t || t.disabled || !el.contains(t)) return;
 		if (t.dataset.shbank) { const [kind, b] = t.dataset.shbank.split(":"); bank[kind] = +b; draw(); }
+		else if (t.dataset.shbeat) beat(t.dataset.shbeat === "copy");
+		else if (t.dataset.shsound) sound(t.dataset.shsound);
 		else if (t.dataset.shmode) { mode = t.dataset.shmode; draw(); }
 		else if (t.dataset.shall) host.all(t.dataset.shall);
 		else if ("shsave" in t.dataset) host.saveKit();
@@ -1617,6 +1807,20 @@ const Shelf = (() => {
 			if (kind === "pat") { if (s !== n.pat || n.queued != null) host.goPattern(s, mode === "now" || e.shiftKey); }
 			else if (s !== n.kit) host.loadKit(s);
 		}
+	}
+	/* New beat (its sounds are offered here) or Duplicate; the shelf opens, so the new pattern shows */
+	async function beat(copy) {
+		if (!host || !Beat.on) return;
+		const b = await (copy ? Beat.duplicate() : Beat.newBeat()); if (!b) return;
+		if (!open) show("pat");
+		if (!copy) { for (let i = 0; i < 100 && Beat.fresh() !== b; i++) await new Promise(r => setTimeout(r, 40)); choosing = Beat.fresh(); }
+		draw();
+	}
+	async function sound(id) {
+		const b = choosing; if (!b) return;
+		if (id === "kits") { choosing = null; draw(); return; }
+		await (id === "surprise" ? Beat.surprise() : Beat.sounds(id === "same" ? b.source : null));
+		draw();
 	}
 	/* the arrows move over the pads (8 to a row), Esc closes: only while the focus is on the shelf */
 	function key(e) {
@@ -1634,7 +1838,7 @@ const Shelf = (() => {
 		close(false); e.preventDefault();
 	}
 	function connect(h) { host = h; document.addEventListener("keydown", pageKey); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); mark(); }
-	return { connect, draw, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
+	return { connect, draw, beat, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
 })();
 if (typeof module !== "undefined") module.exports = { Shelf };
 
@@ -6902,8 +7106,18 @@ function libAct(a){const k=LIB.sel,kit=LIB.open==="kit";
  ({close:()=>closeLib(true),load:()=>kitLoad(k),save:kitSave,saveas:()=>kitSaveAs(k),reload:kitReload,undokit:kitUndo,rename:()=>startRename(k),
    copy:()=>kit?kitCopy(k):patCopy(k),paste:()=>kit?kitPaste(k):patPaste(k),clear:()=>kit?kitClear(k):patClear(k),go:()=>patGo(k,false),now:()=>patGo(k,true)})[a]?.()}
 
+/* ----- New beat and Duplicate (shared/deskBeat.js): the machine's commands, so only with a host ----- */
+/* a kit that can be taken: no machine on any track (an unused slot, or every track silent or the plain sine of a cleared one), and no pattern with trigs plays it */
+const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data.tracks.every(t=>!t||t.m==="GND-SIN"||t.m==="GND-GND"))&&!S.patKit.some((q,p)=>q===k&&hasPat(p))};
+if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
+ now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,waiting:HOST.waiting()}),
+ pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
+ settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
+ Keys.bind({id:"new-beat",short:"New beat",scope:"any",keys:["N"],code:"KeyN",group:"Anywhere",does:"New beat: the next free pattern, with a kit of its own",when:engReady,run:()=>Shelf.beat(false)});
+ Keys.bind({id:"duplicate-pattern",short:"Duplicate pattern",scope:"any",keys:["N"],code:"KeyN",mod:"alt",group:"Anywhere",does:"Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end",when:engReady,run:()=>Shelf.beat(true)})}
+
 /* ----- the shelf under the top bar (shared/deskShelf.js): the same slots and the same commands, 16 patterns and 16 kits at a time ----- */
-Shelf.connect({kits:128,ready:engReady,now:()=>({pat:S.pat,queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited"}),
+Shelf.connect({kits:128,ready:engReady,now:()=>({pat:HOST.playing?.()??S.pat,queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited"}),
  pattern(p){const cur=p===S.pat,d=S.patData[p],tr=cur?allTr():d?d.tr:[];
   return{name:patName(p),loaded:!READING.pattern.has(p),has:hasPat(p),len:patLen(p),kit:S.patKit[p],steps:Array.from({length:16},(_,s)=>tr.some(t=>!!t.steps[s]))}},
  kit:k=>({name:kDisp(k),loaded:!READING.kit.has(k),empty:S.kits[k].empty}),
@@ -7217,7 +7431,7 @@ Keys.bind({id:"song-play-from",short:"From here",scope:"song",keys:["Enter"],gro
 /* ===== Undo / redo: the host's, one step per gesture (the plug-in's core; in the browser mockup the demo host's snapshots,
    mm-mockup/demo/54-demo.js). A gesture ends on the events below, unless a drag, a hold or a GEN run or MUTATE trial holds it. ===== */
 function commit(){if(laneDraw||rollDrag||selDrag||drag||active||arpDrag||rotHold)return;genStale();if(genHeld())return;if(HOST.commit)HOST.commit()}
-function undo(){genEnd();if(HOST.undo)HOST.undo()}
+function undo(){genEnd();if(Beat.undo())return;if(HOST.undo)HOST.undo()}
 function redo(){genEnd();if(HOST.redo)HOST.redo()}
 ["pointerup","keyup","click","change"].forEach(ev=>document.addEventListener(ev,()=>setTimeout(commit,0)));
 

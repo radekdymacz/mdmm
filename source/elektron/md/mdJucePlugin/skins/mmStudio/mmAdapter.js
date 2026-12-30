@@ -71,7 +71,8 @@
 		const c = d && d[kind] ? d[kind].current : null;
 		return c != null ? c : kind === "song" || kind === "global" ? (d ? 0 : null) : null;
 	}
-	const cur = kind => slotIn(machine, kind);
+	/* the pattern shown and edited: the one that plays, or its Duplicate that waits for the pattern's end (deskBeat.js) */
+	const cur = kind => { const s = slotIn(machine, kind); return kind === "pattern" && s != null && typeof Beat !== "undefined" ? Beat.at(s) : s; };
 	const kitNow = () => { const d = docs(), k = cur("kit"); return k == null ? null : d.workingKit && d.workingKit.slot === k ? d.workingKit.doc : d.kits[k] || null; };
 	const globalNow = () => docs().globals[cur("global")];
 	/* the song the Song workspace edits (MM-P4): any of the 24; null = the machine's current one */
@@ -95,7 +96,7 @@
 	let autoReceive = true;	/* I-070 (on by default, deskSetup.h g_autoReceiveDefault; the plug-in says the project's value): a dump from the DAW's MIDI goes through SYSEX RECV by itself (the plug-in keeps it with the project) */
 	let follow = false;	/* I-003: the selected track follows the last track a MIDI controller played (the plug-in keeps it with the project) */
 	let memory = { keep: true, available: false, saved: false, note: "" };	/* I-024: the plug-in's machineMemory */
-	const view = () => { const v = MmView.derive(docs(), { songEdit, host: hostTempo, link }); return Overlay.over(Overlay.size() ? MmView.own(v) : v); };
+	const view = () => { const v = MmView.derive(docs(), { pat: cur("pattern"), songEdit, host: hostTempo, link }); return Overlay.over(Overlay.size() ? MmView.own(v) : v); };
 	/* the view shows the machine: the catalogue (MmConvert's enumerations), the current pattern and the kit that plays */
 	const ready = () => !!catalogue && !!(docs().patterns[cur("pattern")] && kitNow());
 	const last = { record: null, stepAt: -1, ready: false, readyLabel: "", caps: null, modSent: null, note: { g: 0, text: "" }, songRow: -1, songSteps: -1, hostRefused: "" };
@@ -117,6 +118,7 @@
 		V().show(view(), all);
 		const p = cur("pattern");	/* the pattern just left is a stored slot again: the library and the shelf get it as it is now */
 		if (p !== shownPat) { const left = shownPat; shownPat = p; if (left != null) setSlotPattern(left); }
+		if (typeof Beat !== "undefined") Beat.follow();
 		if (libDirty && !V().busy()) { libDirty = false; V().drawLib(); }
 		showEngine();
 	}
@@ -492,6 +494,11 @@
 		library(op, args, done) { intent(op, args, done); },
 		undo() { send({ op: "undo" }, { onResult: r => r.ok ? V().toast(r.note || "Undo") : V().toast(r.errors[0]) }); },
 		redo() { send({ op: "redo" }, { onResult: r => r.ok ? V().toast(r.note || "Redo") : V().toast(r.errors[0]) }); },
+		/* New beat and Duplicate (deskBeat.js): the pattern that plays, whether a slot's documents are on their way, and the view again */
+		playing() { return slotIn(machine, "pattern"); },
+		settled(kind, slot) { return docs().sources[kind + ":" + slot] !== "pending"; },
+		kitMark() { return JSON.stringify(docs().workingKit?.doc); },
+		redraw() { refresh(); },
 		history() { const h = machine?.history; return { undo: h?.undoCount || 0, redo: h?.redoCount || 0 }; },
 		togglePlay() { if (V().engReady()) send({ op: V().playing() ? "stop" : "play" }); },
 		/* wave 2: pause, resume, stop, panic, playFrom {i}, nudge {pct}; what the machine says comes as a toast (a question,

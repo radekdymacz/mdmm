@@ -1315,6 +1315,36 @@ const MdJourneys = (() => {
 		],
 		async tidy(u, c) { await shelfTidy(u); if (c.p0 == null || currentPatternSlot() === c.p0) return; u.click("#pat"); await sleep(200); u.click(pad("pat:" + c.p0 % 16)); await confirmIfAsked(u); await until(() => currentPatternSlot() === c.p0, 8000); await shelfTidy(u); }
 	};
+	/* New beat and Duplicate (deskBeat.js): the next free pattern with a kit of its own, its sounds chosen on the shelf; one Undo each */
+	/* the test's machine is full: a free pattern and a free kit first */
+	const beatRoom = async c => {
+		const send = (op, args) => new Promise(r => Bridge.send(Object.assign({ op, force: true }, args), { onResult: r })), kitAt = q => Docs.patterns[q]?.kit;
+		const uses = k => Array.from({ length: 128 }, (_, q) => q).filter(q => kitAt(q) === k);
+		c.room = 0; if (Beat.nextFree(currentPatternSlot(), p => ({ loaded: true, has: hasPat(p) })) != null) return;
+		for (let i = 1; i < 128; i++) { const p = (currentPatternSlot() + i) % 128, k = kitAt(p); if (k == null || uses(k).includes(currentPatternSlot())) continue;
+			for (const q of uses(k)) { await send("patClear", { p: q }); c.room++; }
+			await send("kitClear", { k }); c.room++; await until(() => kitFree(k) && !hasPat(p), 6000); return; }
+	};
+	const beatEmptied = async c => { for (; c.room > 0; c.room--) await new Promise(r => Bridge.send({ op: "undo" }, { onResult: r })); };
+	const beatNew = {
+		name: "md-beat-new", proves: [],
+		steps: [
+			{ say: "open the shelf and click New beat: an empty pattern plays, with a kit of its own, and the shelf offers its sounds", act: async (u, c) => { await beatRoom(c); c.p0 = currentPatternSlot(); c.k0 = currentKitSlot(); c.n0 = kDisp(c.k0); u.click("#pat"); await sleep(200); u.click('#shelf [data-shbeat="new"]'); },
+				screen: c => ok(!$1("#shsounds").hidden && $1("#shkits").hidden && $1("#shbeat").textContent.startsWith(patName(currentPatternSlot())), `"${$1("#shbeat").textContent}"`), machine: c => ok(currentPatternSlot() !== c.p0 && currentKitSlot() !== c.k0 && !hasPat(currentPatternSlot()) && kDisp(currentKitSlot()).startsWith(patName(currentPatternSlot())), `pattern ${currentPatternSlot()}, kit ${currentKitSlot()} "${kDisp(currentKitSlot())}"`), within: 25000 },
+			{ say: "click Empty: no sounds, saved", act: async (u, c) => { await until(() => !Beat.busy, 8000); c.p = currentPatternSlot(); c.k = currentKitSlot(); u.click('#shelf [data-shsound="empty"]'); await sleep(100); await until(() => !Beat.busy, 12000); }, screen: () => ok($1('#shelf [data-shsound="empty"]').getAttribute("aria-pressed") === "true", "not marked"), machine: c => ok(currentKitSlot() === c.k && kDisp(c.k).trim() === patName(c.p), `kit ${currentKitSlot()} "${kDisp(currentKitSlot())}"`), within: 15000 },
+			{ say: "click Same sounds: the first kit's again, as a copy", act: async u => { u.click('#shelf [data-shsound="same"]'); await sleep(100); await until(() => !Beat.busy, 12000); }, machine: c => ok(currentKitSlot() === c.k && kDisp(c.k).length > 4, `kit "${kDisp(currentKitSlot())}"`), within: 15000 },
+			{ say: "click All kits: the kits are back", act: u => u.click('#shelf [data-shsound="kits"]'), screen: () => ok($1("#shsounds").hidden && !$1("#shkits").hidden, "still the sounds") }
+		],
+		async tidy(u, c) { await until(() => !Beat.busy, 8000); for (let i = 0; i < 4 && c.k != null; i++) { u.click("#undo"); await sleep(900); } if (dlgShown()) u.key("Escape"); if (c.p0 != null && currentPatternSlot() !== c.p0) { if (!Shelf.open) u.click("#pat"); await sleep(200); u.click(pad("pat:" + c.p0 % 16)); await confirmIfAsked(u); await until(() => currentPatternSlot() === c.p0, 8000); } await shelfTidy(u); await beatEmptied(c); }
+	};
+	const beatCopy = {
+		name: "md-beat-duplicate-undo", proves: [],
+		steps: [
+			{ say: "press Alt+N: the pattern and its kit are copied, the copy plays", act: async (u, c) => { await beatRoom(c); c.p0 = currentPatternSlot(); c.k0 = currentKitSlot(); c.h0 = hasPat(c.p0); u.key("n", { alt: true }); }, screen: c => ok(shelfOpen() && padCur("pat:" + currentPatternSlot() % 16), "the shelf does not show it"), machine: c => ok(currentPatternSlot() !== c.p0 && currentKitSlot() !== c.k0 && hasPat(currentPatternSlot()) === c.h0, `pattern ${currentPatternSlot()}, kit ${currentKitSlot()}`), within: 25000 },
+			{ say: "click Undo once: back in the pattern before, the copy is gone", act: async (u, c) => { await until(() => !Beat.busy, 8000); c.p = currentPatternSlot(); c.k = currentKitSlot(); u.click("#undo"); }, machine: c => ok(currentPatternSlot() === c.p0 && currentKitSlot() === c.k0 && !hasPat(c.p), `pattern ${currentPatternSlot()}, kit ${currentKitSlot()}, the copy ${hasPat(c.p)}`), within: 12000 }
+		],
+		async tidy(u, c) { if (dlgShown()) u.key("Escape"); await shelfTidy(u); await beatEmptied(c); }
+	};
 	const shelfAsk = {
 		name: "md-shelf-edited-kit-asks", proves: [],
 		steps: [
@@ -3959,7 +3989,7 @@ const MdJourneys = (() => {
 		shapeSound, typeValue, arrows, lfoFollows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, shelfAsk, shelfQueue, playMarks,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, beatNew, beatCopy, shelfAsk, shelfQueue, playMarks,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,

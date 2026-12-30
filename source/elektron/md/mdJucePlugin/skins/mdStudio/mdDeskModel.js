@@ -144,7 +144,9 @@ const paramOf = (kt, i) => i < 8 ? kt.synth[i] : i < 16 ? kt.effects[i - 8] : kt
 
 /* ---- document accessors: pure, of a set of documents; the page's are of Docs ---- */
 function machineOf(docs) { return docs.machine || { pattern: {}, kit: {}, song: {}, desk: {} }; }
-function patternSlotOf(docs) { const m = machineOf(docs); return m.pattern && m.pattern.current != null ? m.pattern.current : 0; }
+function playingPatternOf(docs) { const m = machineOf(docs); return m.pattern && m.pattern.current != null ? m.pattern.current : 0; }
+/* the pattern shown and edited: the one that plays, or its Duplicate that waits for the pattern's end (deskBeat.js) */
+function patternSlotOf(docs) { const p = playingPatternOf(docs); return typeof Beat === "undefined" ? p : Beat.at(p); }
 function kitSlotOf(docs) {
 	const m = machineOf(docs);
 	if (m.kit && m.kit.current != null) return m.kit.current;
