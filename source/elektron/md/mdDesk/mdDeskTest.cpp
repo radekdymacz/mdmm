@@ -5,6 +5,7 @@
 // mdLibTest/mdDeskFirmwareTest.cpp (manual, needs the ROM).
 
 #include "mdDesk.h"
+#include "deskCore/deskStarters.h"
 #include "elektronData/mdNames.h"
 #include "mdDeskLibrary.h"
 #include "mdDeskKeys.h"
@@ -2657,6 +2658,29 @@ namespace
 		r = run(docs, cmd(R"({"op":"kitRename","k":9,"name":"new kit"})"), clip);
 		check(r.changes.size() == 1 && std::get<ed::MdKit>(r.changes[0].after).name[0] == 'N', "rename: upper case, 16 characters");
 		check(!run(docs, cmd(R"({"op":"kitCopyTo","from":9,"to":9})"), clip).errors.empty(), "same slot refused");
+		r = run(docs, cmd("{\"op\":\"kitCopyTo\",\"from\":" + std::to_string(kit.position) + ",\"to\":9,\"name\":\"e02 club\"}"), clip);
+		check(r.changes.size() == 1 && kitNameText(std::get<ed::MdKit>(r.changes[0].after)) == "E02 CLUB", "a copy with a name of its own");
+		{
+			// the sound sets of a new beat: the host's kits, by number
+			using Starters = deskCore::Starters<ed::MdKit>;
+			check(!run(docs, cmd(R"({"op":"kitStarter","k":9,"set":0})"), clip).errors.empty(), "no sound set without a host that gives them");
+			check(!MdModel::catalogue().find("starters"), "and none in the catalogue");
+			auto club = kit;
+			club.position = 0;
+			club.levels[3] = 77;
+			Starters::provide([club] { return Starters::Sets{{"Warm", club}, {"Club", club}}; });
+			const auto list = Starters::list();
+			check(MdModel::catalogue().find("starters") && list.asArray().at(1).find("name")->asString() == "Club" && list.asArray().at(1).find("kit")->asString() == kitNameText(kit),
+				"the catalogue names the sets and their kits");
+			r = run(docs, cmd(R"({"op":"kitStarter","k":9,"set":1})"), clip);
+			const auto* put = r.changes.size() == 1 ? &std::get<ed::MdKit>(r.changes[0].after) : nullptr;
+			check(put && put->position == 9 && put->levels[3] == 77 && kitNameText(*put) == "CLUB" && r.note == "Put CLUB into K10",
+				"a sound set's kit goes into the slot under the set's name");
+			r = run(docs, cmd(R"({"op":"kitStarter","k":9,"set":1,"name":"E01 Club"})"), clip);
+			check(r.changes.size() == 1 && kitNameText(std::get<ed::MdKit>(r.changes[0].after)) == "E01 CLUB", "or under the name given");
+			check(!run(docs, cmd(R"({"op":"kitStarter","k":9,"set":2})"), clip).errors.empty(), "a set that is not there is refused");
+			Starters::provide({});
+		}
 		r = run(docs, cmd(R"({"op":"patClear","p":20})"), clip);
 		const auto& cleared = std::get<ed::MdPattern>(r.changes.at(0).after);
 		check(cleared.length == pat.length && cleared.kit == pat.kit

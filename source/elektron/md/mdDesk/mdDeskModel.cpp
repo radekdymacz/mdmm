@@ -1,6 +1,7 @@
 #include "mdDeskModel.h"
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskStarters.h"
 
 #include "elektronData/mdJson.h"
 #include "elektronData/mdMachines.h"
@@ -223,6 +224,8 @@ namespace mdDesk
 		doc.set("enums", std::move(enums));
 		doc.set("slots", deskCore::slotCounts<MdModel>());
 		doc.set("tracks", static_cast<int>(ed::MdKit::g_tracks));
+		if(auto starters = deskCore::Starters<ed::MdKit>::list(); !starters.asArray().empty())
+			doc.set("starters", std::move(starters));
 		return doc;
 	}
 
@@ -341,9 +344,11 @@ namespace mdDesk
 				{"d", ArgType::Integer, -127, 127}, opt(t)}, "Control All (FUNCTION + a DATA ENTRY knob): that knob on every track, moved by d; t: the gesture's track"},
 			{"kitCopy", Owner::Core, Gate::Input, K, {k}, "the kit library", CoreOp::Edit, g_library},
 			{"kitPaste", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
-			{"kitCopyTo", Owner::Core, Gate::Input, K, {slot("from", DocKind::Kit), slot("to", DocKind::Kit)}, "", CoreOp::Edit, g_library},
+			{"kitCopyTo", Owner::Core, Gate::Input, K, {slot("from", DocKind::Kit), slot("to", DocKind::Kit), opt({"name", ArgType::Text})}, "with a name: the copy's own", CoreOp::Edit, g_library},
 			{"kitClear", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
 			{"kitRename", Owner::Core, Gate::Input, K, {k, {"name", ArgType::Text}}, "", CoreOp::Edit, g_library},
+			{"kitStarter", Owner::Core, Gate::Input, K, {k, {"set", ArgType::Integer, 0, 63}, opt({"name", ArgType::Text})},
+				"a sound set's kit (catalogue.starters) into a slot; name: the slot's name, else the set's", CoreOp::Edit, g_library},
 			{"songCopy", Owner::Core, Gate::Input, S, {s}, "the song slots", CoreOp::Edit, g_library},
 			{"songPaste", Owner::Core, Gate::Input, S, {s}, "", CoreOp::Edit, g_library},
 			{"songCopyTo", Owner::Core, Gate::Input, S, {slot("from", DocKind::Song), slot("to", DocKind::Song), opt({"name", ArgType::Text})},

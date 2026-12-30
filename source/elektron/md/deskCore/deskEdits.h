@@ -320,6 +320,8 @@ namespace deskCore
 			bool (*plays)(const Context&, int);
 			std::optional<Document> (*renamed)(const Document&, const std::string& _name, std::string& _error);
 			std::vector<std::string> (*problems)(const Document&);
+			// Kits: the kit of sound set _set (deskStarters.h), nothing when there is no such set.
+			std::optional<Document> (*starter)(int _set, std::string& _name) = nullptr;
 		};
 
 		template<typename M>
@@ -459,13 +461,31 @@ namespace deskCore
 			_l.put(*d, *named);
 		}
 
+		// A sound set's kit into slot k (kitStarter), under the set's name or the given one. One pattern, one kit: a new beat
+		// writes it into a free slot, links the pattern to it and then goes there, all in one gesture.
+		template<typename M>
+		void starter(const Lib<M>& _l)
+		{
+			const auto set = _l.integer("set");
+			std::string title;
+			const auto src = _l.shelf.starter ? _l.shelf.starter(set, title) : std::nullopt;
+			if(!src)
+			{
+				_l.r.errors.push_back("There is no sound set " + std::to_string(set + 1));
+				return;
+			}
+			if(const auto* name = _l.command.find("name"); name && name->isString())
+				title = name->asString();
+			place(_l, src, _l.slot(), "Put ", &title);
+		}
+
 		// The library ops (the same names on both machines) and the action each runs.
-		enum class Action : uint8_t { Copy, Paste, CopyTo, Clear, Rename };
+		enum class Action : uint8_t { Copy, Paste, CopyTo, Clear, Rename, Starter };
 		inline const std::map<std::string, Action>& actions()
 		{
 			static const std::map<std::string, Action> a{
 				{"kitCopy", Action::Copy}, {"kitPaste", Action::Paste}, {"kitCopyTo", Action::CopyTo}, {"kitClear", Action::Clear},
-				{"kitRename", Action::Rename}, {"patCopy", Action::Copy}, {"patPaste", Action::Paste}, {"patCopyTo", Action::CopyTo},
+				{"kitRename", Action::Rename}, {"kitStarter", Action::Starter}, {"patCopy", Action::Copy}, {"patPaste", Action::Paste}, {"patCopyTo", Action::CopyTo},
 				{"patClear", Action::Clear}, {"songCopy", Action::Copy}, {"songPaste", Action::Paste}, {"songCopyTo", Action::CopyTo},
 				{"songClear", Action::Clear}, {"songRename", Action::Rename}, {"globalCopy", Action::Copy}, {"globalPaste", Action::Paste}};
 			return a;
@@ -498,6 +518,7 @@ namespace deskCore
 			case Action::CopyTo: copyTo(l); break;
 			case Action::Clear: clear(l); break;
 			case Action::Rename: rename(l); break;
+			case Action::Starter: starter(l); break;
 			}
 			return r;
 		}

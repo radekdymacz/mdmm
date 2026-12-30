@@ -34,6 +34,7 @@ target_sources(deskCore PRIVATE
 	deskSequence.h
 	deskSolo.h
 	deskSongRow.h
+	deskStarters.h
 	deskStream.h
 )
 

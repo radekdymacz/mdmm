@@ -547,6 +547,8 @@
 		zoomSet = zoom > 0;
 		const module = await (P ? P.module() : wasmBytes.then(b => WebAssembly.compile(b)));
 		const m = await (W.create || createMdmm)({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(module, imports).then(i => done(i, module)); return {}; } });
+		const data = await originalBytes.catch(() => null);
+		if (data) { const d = new Uint8Array(data); m.HEAPU8.set(d, m._mdmm_in(d.length)); m._mdmm_original(d.length); }	/* the sound sets of a new beat */
 		m._mdmm_desk_start(W.mono ? 1 : 0);
 		desk = m;
 		if (Keep.setup) desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(Keep.setup))));

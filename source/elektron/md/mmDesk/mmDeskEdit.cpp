@@ -9,6 +9,7 @@
 
 #include "deskCore/deskBlocks.h"
 #include "deskCore/deskEdits.h"
+#include "deskCore/deskStarters.h"
 
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mmJson.h"
@@ -2323,7 +2324,15 @@ namespace mmDesk
 				ed::mmSyncLayers(k);
 				return Document(k);
 			},
-			problemsOf};
+			problemsOf,
+			[](const int _set, std::string& _name) -> std::optional<Document>
+			{
+				const auto& sets = deskCore::Starters<MmKit>::all();
+				if(_set < 0 || _set >= static_cast<int>(sets.size()))
+					return {};
+				_name = sets[static_cast<size_t>(_set)].first;
+				return Document(sets[static_cast<size_t>(_set)].second);
+			}};
 
 		const Shelf g_patterns{
 			Kind::Pattern, "p", "pattern", patternLabel,

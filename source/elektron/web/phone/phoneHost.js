@@ -143,6 +143,7 @@ class Machine {
 		if (!this.kept.on) this.kept.setup = this.kept.state = null;
 		const module = await Wasm.module();
 		const m = await createMdmm({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(module, imports).then(i => done(i, module)); return {}; } });
+		if (this.original) { const d = new Uint8Array(this.original); m.HEAPU8.set(d, m._mdmm_in(d.length)); m._mdmm_original(d.length); }	/* the sound sets of a new beat */
 		m._mdmm_desk_start(this.mm ? 1 : 0);
 		this.desk = m;
 		if (this.kept.setup) m._mdmm_desk_setup(this.put(this.text(this.kept.setup)));

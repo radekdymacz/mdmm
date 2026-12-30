@@ -2,6 +2,7 @@
 #include "mdDeskModel.h"
 
 #include "deskCore/deskEdits.h"
+#include "deskCore/deskStarters.h"
 
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mdJson.h"
@@ -100,7 +101,15 @@ namespace mdDesk
 				return Document(k);
 			},
 			[](const Document& _d, const int _slot) { return Document(emptyKit(std::get<ed::MdKit>(_d), static_cast<uint8_t>(_slot))); },
-			": every track GND-EMPTY", asStored, kitPlays, kitRenamed, problemsOf};
+			": every track GND-EMPTY", asStored, kitPlays, kitRenamed, problemsOf,
+			[](const int _set, std::string& _name) -> std::optional<Document>
+			{
+				const auto& sets = deskCore::Starters<ed::MdKit>::all();
+				if(_set < 0 || _set >= static_cast<int>(sets.size()))
+					return {};
+				_name = sets[static_cast<size_t>(_set)].first;
+				return Document(sets[static_cast<size_t>(_set)].second);
+			}};
 
 		const Shelf g_patterns{
 			DocKind::Pattern, "p", "pattern", patternLabel,

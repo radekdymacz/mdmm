@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskStarters.h"
 
 #include "elektronData/mmJson.h"
 #include "elektronData/mmLayers.h"
@@ -264,6 +265,8 @@ namespace mmDesk
 		c.set("ampEnvelope", std::move(env));
 		c.set("slots", deskCore::slotCounts<MmModel>());
 		c.set("tracks", static_cast<int>(ed::MmKit::g_tracks));	// the synth tracks
+		if(auto starters = deskCore::Starters<ed::MmKit>::list(); !starters.asArray().empty())
+			c.set("starters", std::move(starters));
 		return c;
 	}
 
@@ -444,9 +447,11 @@ namespace mmDesk
 			{"patClear", Owner::Core, Gate::Input, P, {p}, "", CoreOp::Edit, g_library},
 			{"kitCopy", Owner::Core, Gate::Input, K, {k}, "the kit library", CoreOp::Edit, g_library},
 			{"kitPaste", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
-			{"kitCopyTo", Owner::Core, Gate::Input, K, {slotK("from"), slotK("to")}, "", CoreOp::Edit, g_library},
+			{"kitCopyTo", Owner::Core, Gate::Input, K, {slotK("from"), slotK("to"), {"name", ArgType::Text, 0, 0, true}}, "with a name: the copy's own", CoreOp::Edit, g_library},
 			{"kitClear", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
 			{"kitRename", Owner::Core, Gate::Input, K, {k, {"name", ArgType::Text}}, "a stored kit's name (kitName renames the kit that plays)", CoreOp::Edit, g_library},
+			{"kitStarter", Owner::Core, Gate::Input, K, {k, {"set", ArgType::Integer, 0, 63}, {"name", ArgType::Text, 0, 0, true}},
+				"a sound set's kit (catalogue.starters) into a slot; name: the slot's name, else the set's", CoreOp::Edit, g_library},
 			{"songCopy", Owner::Core, Gate::Input, S, {s}, "the song slots", CoreOp::Edit, g_library},
 			{"songPaste", Owner::Core, Gate::Input, S, {s}, "", CoreOp::Edit, g_library},
 			{"songCopyTo", Owner::Core, Gate::Input, S, {slotS("from"), slotS("to"), {"name", ArgType::Text, 0, 0, true}},

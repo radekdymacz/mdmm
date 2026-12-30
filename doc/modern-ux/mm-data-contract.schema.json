@@ -1555,6 +1555,22 @@
         "version": {
           "const": 1
         },
+        "starters": {
+          "type": "array",
+          "description": "The sound sets a new beat can start with (command kitStarter): the set's name and this machine's kit in it; set n goes with set n of the other machine. Missing when the host has none.",
+          "items": {
+            "type": "object",
+            "required": ["name", "kit"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kit": {
+                "type": "string"
+              }
+            }
+          }
+        },
         "machines": {
           "type": "array"
         },
@@ -5687,7 +5703,7 @@
         },
         {
           "type": "object",
-          "description": "core",
+          "description": "core: with a name: the copy's own",
           "required": ["op", "from", "to"],
           "properties": {
             "op": {
@@ -5712,6 +5728,9 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 127
+            },
+            "name": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -5764,6 +5783,40 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 127
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "core: a sound set's kit (catalogue.starters) into a slot; name: the slot's name, else the set's",
+          "required": ["op", "k", "set"],
+          "properties": {
+            "op": {
+              "const": "kitStarter"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "k": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 127
+            },
+            "set": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
             },
             "name": {
               "type": "string"

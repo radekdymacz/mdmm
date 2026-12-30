@@ -5,6 +5,7 @@
 #include "nativeMachines.h"
 
 #include "nativeOriginalContent.h"
+#include "nativeStarterSets.h"
 
 #include "fnaOriginalSamples.h"
 #include "fnaRomTablesGate.h"
@@ -762,6 +763,40 @@ namespace
 			static_cast<uint8_t>(tone[101] & 0xff), static_cast<uint8_t>((tone[101] >> 8) & 0xff)};
 		check(std::search(state.begin(), state.end(), needle.begin(), needle.end()) == state.end(), "a project holds no copy of the factory's samples");
 	}
+	// The sound sets of a new beat (nativeStarterSets.h): a kit for each machine, from the start content
+	void starterSets()
+	{
+		mdNative::setOriginalContentForTest(nullptr);
+		const auto sets = mdNative::starterSets();
+		check(sets.size() >= 4, "sound sets for both machines");
+		for(const auto& s : sets)
+		{
+			bool md = false, mm = false;
+			for(const auto model : s.machinedrum.models)
+				md |= model != 0;
+			for(const auto t : s.monomachine.machines)
+				mm |= t > 1;
+			check(md && mm && !s.name.empty() && s.name.size() <= 9, ("the set " + s.name + " has machines on both").c_str());
+		}
+		// the original's: only the pairs that are there
+		auto md = mdNative::blankKit(6);
+		md.levels[2] = 33;
+		ed::MmKit mm;
+		mm.position = 40;
+		mm.levels[1] = 44;
+		const auto a = ed::encodeMdKit(md), b = ed::encodeMmKit(mm);
+		mdNative::OriginalContent content;
+		content.machinedrum = a.data();
+		content.machinedrumSize = a.size();
+		content.monomachine = b.data();
+		content.monomachineSize = b.size();
+		mdNative::setOriginalContentForTest(&content);
+		const auto original = mdNative::starterSets();
+		check(original.size() == 1 && original[0].name == "Club" && original[0].machinedrum.levels[2] == 33 && original[0].monomachine.levels[1] == 44,
+			"the original's K07 and K41 are the set Club");
+		mdNative::setOriginalContentForTest(nullptr);
+	}
+
 	// The original's kits, patterns and songs in place of the starter's (nativeOriginalContent.h)
 	void originalContent()
 	{
@@ -836,7 +871,7 @@ int main(const int _argc, char** _argv)
 	const std::string only = _argc > 1 ? _argv[1] : "";
 	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"song", song},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
-		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}};
+		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, test] : tests)
 	{
