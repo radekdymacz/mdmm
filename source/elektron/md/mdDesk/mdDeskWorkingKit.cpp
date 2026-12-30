@@ -1,5 +1,6 @@
 #include "mdDeskWorkingKit.h"
 
+#include "elektronData/mdMachines.h"
 #include "elektronData/mdWorkingKit.h"
 
 namespace mdDesk
@@ -29,7 +30,9 @@ namespace mdDesk
 			// (kitDelivery), so the image shows them only once they are _after's, changed or not.
 			const bool newMachine = _before.models[t] != _after.models[t];
 			for(size_t i = 0; i < ed::MdKit::g_paramsPerTrack; ++i)
-				if(newMachine && i < 8 ? _image.params[t][i] != _after.params[t][i] : !fieldOk(_image.params[t][i], _before.params[t][i], _after.params[t][i]))
+				if(_after.params[t][i] == ed::g_mdOffValue)
+					continue;	// not sent (kitDelivery): the firmware sets it itself
+				else if(newMachine && i < 8 ? _image.params[t][i] != _after.params[t][i] : !fieldOk(_image.params[t][i], _before.params[t][i], _after.params[t][i]))
 					return false;
 			const auto& a = _after.lfos[t];
 			const auto& b = _before.lfos[t];

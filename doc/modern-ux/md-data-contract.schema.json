@@ -52,6 +52,17 @@
       "minItems": 8,
       "maxItems": 8
     },
+    "page8Off": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 255
+      },
+      "description": "0 to 127; 255 is a MID machine's CC value that is off (the firmware's own, in memory only: 127 in a dump)"
+    },
     "format": {
       "type": "object",
       "required": ["version", "revision"],
@@ -332,11 +343,11 @@
                 "$ref": "#/$defs/page8"
               },
               "effects": {
-                "$ref": "#/$defs/page8",
+                "$ref": "#/$defs/page8Off",
                 "description": "AMD AMF EQF EQG FLTF FLTW FLTQ SRR"
               },
               "routing": {
-                "$ref": "#/$defs/page8",
+                "$ref": "#/$defs/page8Off",
                 "description": "DIST VOL PAN DEL REV LFOS LFOD LFOM"
               },
               "lfo": {

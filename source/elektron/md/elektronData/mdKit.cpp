@@ -94,7 +94,8 @@ namespace elektronData
 
 		m.insert(m.end(), _k.name.begin(), _k.name.end());
 		for(const auto& track : _k.params)
-			m.insert(m.end(), track.begin(), track.end());
+			for(const auto v : track)
+				m.push_back(v & 0x7f);	// a MID machine's CC value that is off is 255 in memory; a dump has seven bits
 		m.insert(m.end(), _k.levels.begin(), _k.levels.end());
 
 		dumpIo::Writer models;

@@ -58,6 +58,8 @@ namespace mdDesk
 			for(size_t i = 0; i < ed::MdKit::g_paramsPerTrack; ++i)
 			{
 				const bool resent = newMachine && i < 8;
+				if(_after.params[t][i] == ed::g_mdOffValue)
+					continue;	// a MID machine's CC value that is off: no CC carries it, the firmware sets it itself
 				if(resent || _before.params[t][i] != _after.params[t][i])
 					d.edits.push_back(edit(Kind::Param, t, i, _after.params[t][i]));
 			}
