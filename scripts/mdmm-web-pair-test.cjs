@@ -53,6 +53,28 @@ function inPage() {
 	const both = on => until(on => Pair.state.sides.every(s => s.playing === on), 5000, on);
 	const pat = (v, ms) => until(v => Pair.state.sides.every(s => s.pat === v), ms, v);
 	const front = i => p.evaluate(i => Pair.show(i), i);
+	const keyboard = () => p.evaluate(() => document.activeElement === document.querySelector("#editor-" + Pair.state.front));
+	const steal = () => F[1 - F.front].evaluate(() => { const b = document.createElement("button"); document.body.appendChild(b); b.focus(); window.focus(); b.focus(); b.remove(); });
+
+	/* the keyboard is the front editor's: after loading, whichever is in front, with the start-up pictures of both */
+	for (const hash of ["", "#mm"]) for (let n = 0; n < 2; n++) {
+		const c2 = await b.newContext({ viewport: { width: 1440, height: 860 } }), q = await c2.newPage(); await q.goto(url + hash);
+		await q.waitForFunction(() => window.Pair && Pair.state.sides.length === 2 && Pair.state.sides.every(s => s && s.up), null, { timeout: 60000 }); await q.waitForTimeout(3000);
+		const at = () => q.evaluate(() => [Pair.state.front, document.activeElement.id]), one = await at(), want = hash ? 1 : 0;
+		await q.keyboard.press("Backquote"); await q.waitForTimeout(200); const two = await at();
+		ck(`opened on the ${want ? "MM" : "MD"}: it has the keyboard, and the first \` switches`, one.join() === `${want},editor-${want}` && two.join() === `${1 - want},editor-${1 - want}`, [one, two]); await c2.close();
+	}
+
+	{	/* in a site's frame: the site gives the keyboard to the page as a whole, and changes the editor from its own bar */
+		const site = D + "pair-site.html"; fs.writeFileSync(site, `<iframe id="f" src="${url}" style="width:1400px;height:800px" allow="autoplay"></iframe>`);
+		const c2 = await b.newContext({ viewport: { width: 1440, height: 860 } }), q = await c2.newPage(); await q.goto("file://" + encodeURI(site));
+		const f = q.frames().find(x => x.parentFrame() === q.mainFrame()), at = () => f.evaluate(() => Pair.state.front + document.activeElement.id);
+		await f.waitForFunction(() => window.Pair && Pair.state.sides.length === 2 && Pair.state.sides.every(s => s && s.up), null, { timeout: 60000 }); await q.waitForTimeout(3000);
+		await q.evaluate(() => document.querySelector("#f").focus()); await q.waitForTimeout(200); const got = [await at()];
+		for (const side of [1, 0]) { await q.evaluate(side => { const f = document.querySelector("#f"); f.contentWindow.postMessage({ mdmm: "show", side }, "*"); f.focus(); }, side); await q.waitForTimeout(200); got.push(await at()); }
+		await q.keyboard.press("Backquote"); await q.waitForTimeout(200); got.push(await at());
+		ck("in a site's frame: the front editor has the keyboard, also changed by the site", got.join() === "0editor-0,1editor-1,0editor-0,1editor-1", got); await c2.close();
+	}
 
 	/* the start and the switch */
 	await open(); ck("both open without a click, no sound yet", await up() && (await st()).audio === "suspended" && !(await st()).sides.some(s => s.playing)); await wait(3000);
@@ -69,6 +91,13 @@ function inPage() {
 	await p.click("#tab-0"); ck("a click on its tab brings the Machinedrum", (await st()).front === 0 && await p.getAttribute("#tab-0", "aria-selected") === "true");
 	ck("  the keys are the editor's again", await p.evaluate(() => document.activeElement.id) === "editor-0");
 	await p.focus("#tab-0"); await p.keyboard.press("ArrowRight"); ck("the arrow keys change tabs", (await st()).front === 1); await p.keyboard.press("ArrowLeft"); await front(0);
+	for (const how of ["key", "tab"]) for (let n = 0; n < 2; n++) {
+		const to = 1 - (await st()).front;
+		if (how === "key") await p.keyboard.press("Backquote"); else await p.click("#tab-" + to);
+		await wait(150); const has = (await st()).front === to && await keyboard(); F.front = to; await steal(); await wait(50);
+		ck(`switched by ${how} to the ${to ? "MM" : "MD"}: it has the keyboard, the hidden one can't take it`, has && await keyboard());
+	}
+	await front(0); await p.focus("#tab-0"); await p.mouse.click(300, 700); await wait(100); ck("a press in the editor brings the keyboard from the tabs", await keyboard()); await p.keyboard.press("Escape");
 	ck("the tabs have the editor's letters", await p.evaluate(() => document.fonts.check('600 14px "Barlow Condensed"')));
 
 	/* the dark Monomachine: its tab is dark too */

@@ -42,6 +42,8 @@ key **`**; `#md` and `#mm` in the address open one). A tab's light is on while i
 what they share: the module, one audio context with a limiter, the tabs, and what they do together. An editor asks it through
 `MDMM_WEB.pair`, which a page with one editor does not have. Both machines are always on; a MIDI keyboard plays the one in front.
 
+The keyboard is always the front editor's, from the start: the hidden frame is `inert`, and `keyboard()` in `pair.js` gives back what it takes all the same.
+
 A site that shows the page in a frame can draw the tabs in a bar of its own, with `postMessage`: `{mdmm:"bar", on:false}` hides these,
 `{mdmm:"show", side:0|1}` changes; the page sends `{mdmm:"tabs", names, front, playing:[MD, MM], looks:[{paper, ink}, …]}` on every change and as an answer to `bar`.
 

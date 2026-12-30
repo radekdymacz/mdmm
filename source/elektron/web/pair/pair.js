@@ -54,13 +54,26 @@ window.Pair = (() => {
 		look.textContent = [...d.styleSheets].flatMap(s => [...s.cssRules]).filter(x => x.type === CSSRule.FONT_FACE_RULE && /Barlow/.test(x.style.fontFamily)).slice(0, 2).map(x => x.cssText).join("\n");
 		document.head.appendChild(look);
 	}
+	/* the keyboard is always the front editor's. Both have start-up pictures and questions that take it for their page: the hidden one
+	   is inert, and where a browser lets it through all the same, it goes back. A press in the editor brings it from the tabs: the
+	   editor's own controls hold the browser's way of doing that */
+	const toFront = () => frames[front].contentWindow.focus();
+	/* a site gives the keyboard to this page as a whole, not to an editor */
+	const mine = () => setTimeout(() => { if (frames[front] && document.hasFocus() && (!document.activeElement || document.activeElement === document.body)) toFront(); });
+	addEventListener("focus", mine);
+	function keyboard(f, i) {
+		const back = () => { if (i !== front && document.activeElement === f) { f.contentDocument.activeElement?.blur(); toFront(); } };
+		f.contentDocument.addEventListener("focusin", back); back();
+		f.contentWindow.addEventListener("blur", mine);
+		f.contentWindow.addEventListener("pointerdown", () => { if (i === front && document.activeElement !== f) f.contentWindow.focus(); }, true);
+	}
 	function show(i, focus = true) {
 		front = i; keep();
 		keys.forEach((b, n) => { b.setAttribute("aria-selected", String(n === i)); b.tabIndex = n === i ? 0 : -1; });
 		tell();
-		frames.forEach((f, n) => f.classList.toggle("on", n === i));
+		frames.forEach((f, n) => { f.classList.toggle("on", n === i); f.inert = n !== i; });	/* inert: nothing in the hidden one takes the keyboard */
 		document.title = NAMES[i] + " Editor";
-		if (focus) frames[i].contentWindow.focus();
+		if (focus) toFront();
 		for (const s of sides) if (s) s.api.shown(s.i === i);
 	}
 
@@ -345,11 +358,10 @@ window.Pair = (() => {
 			f.title = NAMES[i] + " Editor"; f.allow = "autoplay; midi; microphone";
 			f.id = "editor-" + i; f.dataset.zooms = "1"; f.setAttribute("role", "tabpanel"); f.setAttribute("aria-labelledby", keys[i].id);
 			f.srcdoc = html;
-			f.addEventListener("load", () => { if (!i) dress(f); plate(f, i); });
+			f.addEventListener("load", () => { if (!i) dress(f); plate(f, i); keyboard(f, i); if (i === front) toFront(); });
 			frames.push(f); document.body.appendChild(f);
 		});
 		show(front, false);
-		frames[front].addEventListener("load", () => frames[front].contentWindow.focus());
 	}
 	return { side, open, get state() { return { front, sync, bpm, audio: ctx && ctx.state, sides: sides.map(s => s && { up: s.up, playing: s.playing, bpm: s.bpm, pat: s.pat, step: s.step, next: s.next, song: s.song }) }; }, setSync, show };
 })();
