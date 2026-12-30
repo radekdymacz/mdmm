@@ -100,6 +100,9 @@ namespace mdNative
 			size_t next = 0;		// the entry that comes next
 		};
 		const Chain& chain() const { return m_chain; }
+		// Each track's largest sample since the last call, after its level, before the master effects and the volume (1 = 0 dBFS).
+		// The thread that renders.
+		std::array<float, g_tracks> takeTrackPeaks();
 		uint32_t latency() const;	// frames from an event to its sound
 		// Frames from a step that begins _ahead frames from now (below 0: ago) to the sound of its trig: the machine's own control cycle and the output,
 		// as on the original. What must meet the beat (a click) counts from here, not from the step.

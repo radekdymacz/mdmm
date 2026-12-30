@@ -48,6 +48,7 @@ namespace mdJucePlugin
 			}
 
 			uint8_t baseChannel() const override { return m_machine.global().baseChannel; }
+			std::array<float, g_tracks> takeTrackPeaks() override { return m_machine.takeTrackPeaks(); }
 
 			std::vector<uint8_t> content() const override
 			{

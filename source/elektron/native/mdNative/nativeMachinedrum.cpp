@@ -1606,6 +1606,15 @@ namespace mdNative
 		afterBlock();
 	}
 
+	std::array<float, Machinedrum::g_tracks> Machinedrum::takeTrackPeaks()
+	{
+		std::array<float, g_tracks> peaks{};
+		m_session->takeTrackPeaks(peaks.data(), peaks.size());
+		for(auto& p : peaks)
+			p *= g_outputGain * fna::mix::mixToWord;
+		return peaks;
+	}
+
 	Machinedrum::Status Machinedrum::status() const
 	{
 		Status s;

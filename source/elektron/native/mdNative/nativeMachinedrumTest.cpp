@@ -202,6 +202,37 @@ namespace
 		check(rig.statusOf(ed::MdStatus::LockMode) == 0 && link(69) == 9 && rig.statusOf(ed::MdStatus::Kit) == 3, "CLASSIC: no link");
 	}
 
+	// Mix's meters: each track's own peak, after its level
+	void trackPeaks()
+	{
+		Rig rig;
+		rig.run(4096);
+		const auto hit = [&](const uint8_t _level)
+		{
+			rig.send({0xb0, 8, _level});	// T1's level
+			rig.run(4096);
+			rig.md.takeTrackPeaks();
+			rig.md.trig(0);
+			std::array<float, Machinedrum::g_tracks> most{};
+			float out = 0;
+			rig.run(22050, [&]
+			{
+				const auto now = rig.md.takeTrackPeaks();
+				for(size_t t = 0; t < most.size(); ++t)
+					most[t] = std::max(most[t], now[t]);
+				for(const auto* c : {&rig.l, &rig.r})
+					for(const float s : *c)
+						out = std::max(out, std::fabs(s));
+			});
+			std::printf("  level %d: out %.3f, T1 %.3f\n", _level, out, most[0]);
+			for(size_t t = 1; t < most.size(); ++t)
+				check(most[t] < 0.001f, "only T1 has a level");
+			return most[0];
+		};
+		const auto loud = hit(120), quiet = hit(40);
+		check(loud > 0.05f && quiet < 0.6f * loud, "the level counts");
+	}
+
 	// A new pattern plays the kit that played, as a copy in its own slot; looking at it leaves nothing behind.
 	void lentKits()
 	{
@@ -1207,7 +1238,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
-	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song},
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
 		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);

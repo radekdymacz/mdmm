@@ -316,6 +316,18 @@ namespace
 		const auto before = ed::json::write(ed::mmKitToJson(working(_r)));
 		took(R"({"op":"play"})", 500);
 		check(_r.peak(2500) > 0.01f, "with chords on, T2 plays on");
+		took(R"({"op":"mixMeters","on":true})", 100);
+		std::vector<double> most(16, -96);
+		for(int i = 0; i < 100; ++i)
+		{
+			_r.run(40);
+			const auto* m = _r.doc("mixLevels");
+			const auto* tracks = m ? m->find("tracks") : nullptr;
+			for(size_t t = 0; tracks && t < tracks->asArray().size(); ++t)
+				most[t] = std::max(most[t], tracks->asArray()[t].asNumber());
+		}
+		check(most[1] > -40 && most[0] < -60 && most[7] < -60, "Mix has a level for T2 alone, " + std::to_string(most[1]) + " dB");
+		took(R"({"op":"mixMeters","on":false})");
 		took(R"({"op":"stop"})");
 		took(R"({"op":"stop"})", 1500);
 		took(R"({"op":"noteOn","t":0,"vel":100,"pitch":0})", 0);

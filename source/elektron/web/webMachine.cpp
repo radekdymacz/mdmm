@@ -149,6 +149,9 @@ namespace mdmmWeb
 				if(_facts)
 				{
 					fill();
+					const auto peaks = m_machine.takeTrackPeaks();
+					static_assert(peaks.size() == std::size(decltype(m_facts.trackPeak){}));
+					std::copy(peaks.begin(), peaks.end(), m_facts.trackPeak);
 					const auto& chain = m_machine.chain();
 					m_facts.chainLength = static_cast<int32_t>(std::min<size_t>(16, chain.length));
 					m_facts.chainNext = static_cast<int32_t>(chain.next);

@@ -52,6 +52,34 @@ namespace mdJucePlugin::mixMeters
 	// Over 0 dBFS: a sample above 1
 	inline bool clipped(const float _peak) noexcept { return _peak > 1.0f; }
 
+	// The peaks of the tracks, which only our own engine has (mdNativeDevice.h): raised by the audio thread at the end of a
+	// block, taken by the message thread, which swaps in 0. Lock-free maxima.
+	class TrackMeter
+	{
+	public:
+		static constexpr size_t g_tracks = 16;
+		using Peaks = std::array<float, g_tracks>;
+
+		void onBlock(const Peaks& _peaks) noexcept
+		{
+			for(size_t t = 0; t < g_tracks; ++t)
+			{
+				auto was = m_peaks[t].load(std::memory_order_relaxed);
+				while(_peaks[t] > was && !m_peaks[t].compare_exchange_weak(was, _peaks[t], std::memory_order_relaxed)) {}
+			}
+		}
+		Peaks take() noexcept
+		{
+			Peaks p;
+			for(size_t t = 0; t < g_tracks; ++t)
+				p[t] = m_peaks[t].exchange(0.0f, std::memory_order_relaxed);
+			return p;
+		}
+	private:
+		static_assert(std::atomic<float>::is_always_lock_free, "the track meters' atomics must be lock-free");
+		std::array<std::atomic<float>, g_tracks> m_peaks{};
+	};
+
 	class Meter
 	{
 	public:

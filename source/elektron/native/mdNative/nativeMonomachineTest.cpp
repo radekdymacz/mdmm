@@ -1743,6 +1743,55 @@ namespace
 	}
 
 	// POLY: free tracks play the chord with the sound of the track in focus, the others play on, the kit keeps its sounds.
+	// Mix's meters: each track's own peak, as loud as it is at the output, a chord's voices for the track that is played
+	void trackPeaks()
+	{
+		Rig rig;
+		rig.send(ed::encodeMmKit(rig.sine(20)));
+		rig.send(ed::mmLoadKit(20));
+		rig.run(44100);
+		const auto played = [&](const std::initializer_list<uint8_t> _notes)
+		{
+			rig.mm.takeTrackPeaks();
+			for(const auto n : _notes)
+				rig.send({0x92, n, 100});		// T3
+			std::array<float, Monomachine::g_tracks> most{};
+			float out = 0;
+			for(int i = 0; i < 100; ++i)
+			{
+				rig.run(256);
+				for(const auto* c : {&rig.buffers[0], &rig.buffers[1]})
+					for(const float s : *c)
+						out = std::max(out, std::fabs(s));
+				const auto now = rig.mm.takeTrackPeaks();
+				for(size_t t = 0; t < most.size(); ++t)
+					most[t] = std::max(most[t], now[t]);
+			}
+			for(const auto n : _notes)
+				rig.send({0x82, n, 0});
+			rig.run(44100);
+			std::printf("  out %.3f, T3 %.3f\n", out, most[2]);
+			bool alone = most[2] > 0.01f;
+			for(size_t t = 0; t < most.size(); ++t)
+				alone = alone && (t == 2 || most[t] < 0.001f);
+			check(alone, "T3 alone has a level");
+			return most[2] / std::max(out, 1e-6f);
+		};
+		const auto ratio = played({60});
+		check(ratio > 0.9f && ratio < 1.1f, "about as loud as at the output: " + std::to_string(ratio));
+		rig.send(ed::mmSetStatus(ed::MmStatus::AudioTrack, 2));
+		rig.send(ed::mmSetStatus(ed::MmStatus::Poly, 1));
+		rig.run(256);
+		played({60, 64, 67});
+		rig.run(44100 * 2);
+		rig.mm.takeTrackPeaks();
+		rig.run(256);
+		rig.mm.takeTrackPeaks();	// what was gathered up to the last call
+		rig.run(4096);
+		const auto rest = rig.mm.takeTrackPeaks();
+		check(*std::max_element(rest.begin(), rest.end()) < 0.01f, "silence falls back to nothing");
+	}
+
 	void chords()
 	{
 		constexpr size_t step = 5512;
@@ -1901,7 +1950,7 @@ int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"songChanges", songChanges}, {"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
-		{"perform", perform}, {"moreTracks", moreTracks}, {"chords", chords}, {"arps", arps},
+		{"perform", perform}, {"moreTracks", moreTracks}, {"chords", chords}, {"trackPeaks", trackPeaks}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, part] : parts)

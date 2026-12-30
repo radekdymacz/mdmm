@@ -129,6 +129,8 @@ namespace mdmmWeb
 						m_mixPeak[c] = std::max(m_mixPeak[c], m_facts.peak[c]);
 						m_mixEnergy[c] += m_facts.energy[c];
 					}
+					for(size_t t = 0; t < m_trackPeak.size(); ++t)
+						m_trackPeak[t] = std::max(m_trackPeak[t], m_facts.trackPeak[t]);
 					m_mixFrames += m_facts.meterFrames;
 					m_heard = true;
 				}
@@ -560,8 +562,13 @@ namespace mdmmWeb
 				}
 				Value m = message("mixLevels");
 				m.set("pairs", std::move(pairs));
+				auto tracks = Value::array();
+				for(const auto p : m_trackPeak)
+					tracks.push(decibels(p));
+				m.set("tracks", std::move(tracks));
 				toPage(m);
 				m_mixPeak = m_mixEnergy = {};
+				m_trackPeak = {};
 				m_mixFrames = 0;
 			}
 
@@ -578,6 +585,7 @@ namespace mdmmWeb
 			double m_gainDb = 0, m_load = -1, m_worst = -1;
 			double m_tickAt = -1000, m_loadAt = 0, m_levelAt = 0, m_mixAt = 0;
 			std::array<float, 6> m_peak{}, m_mixPeak{}, m_mixEnergy{};
+			std::array<float, 16> m_trackPeak{};
 			uint64_t m_mixFrames = 0;
 		};
 

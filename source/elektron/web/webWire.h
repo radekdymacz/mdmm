@@ -61,6 +61,7 @@ namespace mdmmWeb
 		float peak[6]{};
 		float energy[6]{};		// the sum of the squares
 		uint32_t meterFrames = 0;
+		float trackPeak[16]{};	// each track's, T1-T16, before the volume
 		uint32_t mark = 0;		// the last Mark that arrived: a working kit sent with it shows every edit up to there
 	};
 

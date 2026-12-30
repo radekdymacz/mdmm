@@ -392,6 +392,13 @@ namespace fna
 			_out[MeterBank::loudMomentary] = l.momentary; _out[MeterBank::loudShort] = l.shortTerm; _out[MeterBank::loudIntegrated] = l.integrated;
 			_out[MeterBank::loudRange] = l.range; _out[MeterBank::truePeak] = l.truePeakDb; _out[MeterBank::dynamicRange] = l.dr;
 		}
+		// Only the peaks of the first _count tracks, for a reader that needs no more (mdmm's Mix pages).
+		void takeTrackPeaks(float* _out, size_t _count)
+		{
+			std::array<float, MeterBank::wordCount> all;
+			m_meters.take(all.data());
+			std::copy_n(all.begin(), std::min(_count, MeterBank::trackCount), _out);
+		}
 		// The snapshot (docs/UI.md (UI core: one value, one queue, one frame) 3.3, fnaSnapshot.h): one fixed-layout record for the UI, written by the render and read on another thread.
 		// Off by default (then the meters keep the older publish / take hand-over); a host turns it on after prepare(). While on, the render drains the meter
 		// bank into a record about snapshotRate times a second and at once when a track playhead moves (at most every ~4 ms), so a step change is stamped with

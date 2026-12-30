@@ -2155,6 +2155,15 @@ namespace mdNative
 		return m_part.start + (q.stepCounter() == 0 && next == 0 ? 0 : (next + length - 1) % length);
 	}
 
+	std::array<float, Monomachine::g_tracks> Monomachine::takeTrackPeaks()
+	{
+		std::array<float, g_tracks> voices{}, peaks{};
+		m_session->takeTrackPeaks(voices.data(), voices.size());
+		for(size_t v = 0; v < voices.size(); ++v)
+			peaks[m_source[v]] = std::max(peaks[m_source[v]], voices[v] * g_outputGain * fna::mix::mixToWord);
+		return peaks;
+	}
+
 	Monomachine::Status Monomachine::status() const
 	{
 		Status s;

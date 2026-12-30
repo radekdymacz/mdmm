@@ -892,6 +892,11 @@ int main(const int _argc, char** const _argv)
 		}
 		check(shape, "each message: three pairs, each with on, clip, peak [L, R] and rms [L, R] in dBFS");
 		check(shape && arr[0].find("on")->asBool(), "the main pair A/B is on (the host's buffer has it)");
+		const auto* tracks = last ? last->find("tracks") : nullptr;
+		if(processor->machineFacts().kind == mdJucePlugin::MachineFacts::Kind::Native)
+			check(tracks && tracks->isArray() && tracks->asArray().size() == 16, "our own engine: a level for each of the 16 tracks");
+		else
+			check(!tracks, "no levels of tracks without our own engine");
 		session->onPageMessage(*elektronData::json::parse(R"({"op":"mixMeters","id":32,"on":false})"));
 		check(!processor->mixMeterWanted(), "mixMeters off: the audio thread stops measuring");
 		pump(100);

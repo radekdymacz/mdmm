@@ -624,8 +624,10 @@ namespace mdJucePlugin
 	{
 		// DESIGN-audio-lock.md step 2: the machine's facts, published under the device lock by whoever holds it (the
 		// audio thread at each block's end), read by every thread without it. The callback owns the store it writes.
-		getPlugin().setFactsCallback([facts = m_facts](synthLib::Device* const _device)
+		getPlugin().setFactsCallback([facts = m_facts, tracks = m_trackMeter](synthLib::Device* const _device)
 		{
+			if(auto* const own = dynamic_cast<NativeDevice*>(_device))
+				tracks->onBlock(own->takeTrackPeaks());
 			facts->write(machineFactsOf(_device));
 		});
 		if(m_model == md::MachineModel::Machinedrum)

@@ -2383,6 +2383,16 @@
                   }
                 }
               }
+            },
+            "tracks": {
+              "type": "array",
+              "description": "Only with our own engine: the largest sample of T1-T16 since the previous message, after the track's level and before the volume, in dBFS. Not there with a ROM or a real machine: no meters then.",
+              "minItems": 16,
+              "maxItems": 16,
+              "items": {
+                "type": "number",
+                "minimum": -96
+              }
             }
           }
         },

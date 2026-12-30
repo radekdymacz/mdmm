@@ -167,6 +167,14 @@ namespace mdJucePlugin
 		auto m = Value::object();
 		m.set("type", "mixLevels");
 		m.set("pairs", std::move(pairs));
+		const auto peaks = _processor.takeTrackPeaks();
+		if(_processor.machineFacts().kind == MachineFacts::Kind::Native)
+		{
+			auto tracks = Value::array();
+			for(const auto p : peaks)
+				tracks.push(mm::toDb(p));
+			m.set("tracks", std::move(tracks));
+		}
 		return m;
 	}
 

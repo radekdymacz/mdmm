@@ -117,6 +117,9 @@ namespace mdNative
 			size_t next = 0;		// the entry that comes next
 		};
 		const Chain& chain() const { return m_chain; }
+		// Each track's largest sample since the last call, after its level, before the volume (1 = 0 dBFS). The
+		// voices of a chord count for the track whose sound they play. The thread that renders.
+		std::array<float, g_tracks> takeTrackPeaks();
 
 		// The kit that plays, unsaved edits included; its version counts the changes.
 		const elektronData::MmKit& workingKit() const { return m_kit; }

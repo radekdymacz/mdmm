@@ -358,6 +358,9 @@ The pairs are the plug-in's three stereo outputs in order, A/B, C/D, E/F (the em
 0.1 dB (-96 for silence); `on` says the host enabled that output; `clip` is a sample above 0 dBFS in the window. The audio
 thread's part is `mdMixMeters.h` (one pass over six channels, relaxed atomics, no allocation, no lock; NaN and infinity
 are left out by their bits). Decay (30 dB a second), peak hold (1.5 s) and the clip mark's lifetime (4 s) are the page's.
+With our own engine the message also has `tracks`: the peak of each of the 16 tracks since the previous message, in dBFS to
+0.1 dB, T1 to T16 by place (on the Monomachine T7 to T16 are entries 6 to 15, not the desk's track numbers 12 to 21), after
+the track's level and before the Machinedrum's master effects and the volume. A chord's voices count for the track that is played. No `tracks`: no meters.
 A page that sends `ready` is not metered until it says `mixMeters` on again; a `mixLevels` that reaches a page not showing
 Mix is answered with off. Only the Monomachine page draws them (`100-mix.js`, on the routing graph's bus lines); the
 Machinedrum page does not send `mixMeters`, so its plug-in never measures.
