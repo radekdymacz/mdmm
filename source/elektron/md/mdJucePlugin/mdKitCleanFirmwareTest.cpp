@@ -285,6 +285,62 @@ int main(const int _argc, char** _argv)
 			r.checkClean("stopped again");
 		}
 
+		// an edit soon after a pick stays an edit: the plug-in's own read of the stored kit (its status poll, up to 5 s after
+		// the pick) came after the edit, and the desk took the stored values for the kit that plays: "clean", the edit lost
+		if(picks.size() > 1)
+		{
+			const auto value = [&](const Value& _kit, const bool _level) -> int
+			{
+				const auto at = [](const Value* _v, const size_t _i) { return _v && _v->isArray() && _v->asArray().size() > _i ? &_v->asArray()[_i] : nullptr; };
+				const auto* track = at(_kit.find("tracks"), 0);
+				if(!track)
+					return -1;
+				const auto* v = _level ? (mm ? at(_kit.find("levels"), 0) : track->find("level")) : mm ? at(at(track->find("pages"), 0), 0) : at(track->find("synth"), 0);
+				return v && v->isNumber() ? static_cast<int>(v->asNumber()) : -1;
+			};
+			int round = 0;
+			for(const bool level : {true, false})
+				for(const int wait : {1500, 2500, 4000})
+				{
+					r.pick(picks[0]);
+					r.run(4500);	// the poll after this pick is over
+					r.pick(picks[1]);
+					r.pick(picks[0]);	// 1.5 s are in the pick
+					r.run(wait - 1500);
+					const auto what = std::string(level ? "the level" : "a parameter") + " changed " + std::to_string(wait) + " ms after a pick";
+					const int kit = r.kit(), was = r.working ? value(*r.working, level) : -1, now = was == 33 + round ? 90 : 33 + round;
+					++round;
+					const auto set = [&](const int _v)
+					{
+						std::map<std::string, int> args{{"k", kit}, {"t", 0}, {"v", _v}};
+						if(!level)
+							args["i"] = 0;
+						if(!level && mm)
+							args["page"] = 0;
+						r.send(level ? "level" : "param", args);
+					};
+					check(was >= 0, what + ": it was " + std::to_string(was));
+					set(now);
+					r.run(6500);
+					check(r.kitState() == "edited" && r.working && value(*r.working, level) == now,
+						what + ": " + r.kitState() + ", " + std::to_string(r.working ? value(*r.working, level) : -1) + ", sent " + std::to_string(now));
+					// back to the stored value (what the plug-in's parameter may still hold): it reaches the machine
+					set(was);
+					r.run(1500);
+					r.send("saveKit");
+					r.run(1500);
+					r.kits.erase(kit);
+					Value load = Value::object();
+					load.set("op", "load");
+					load.set("kind", "kit");
+					load.set("slot", kit);
+					load.set("force", true);
+					r.send(std::move(load));
+					r.until([&] { return r.kits.count(kit) != 0; }, 10000);
+					check(r.kits.count(kit) && value(r.kits[kit], level) == was, what + ", then back: the machine has " + std::to_string(r.kits.count(kit) ? value(r.kits[kit], level) : -1));
+				}
+		}
+
 		// a real edit: called edited, and the pick asks
 		if(r.working && picks.size() > 1)
 		{

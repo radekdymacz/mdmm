@@ -48,8 +48,14 @@ namespace mdJucePlugin
 				if(!p)
 					continue;
 				// Any thread; the message thread reads the values in drainParameterChanges.
-				m_paramListeners.emplace_back(p->onValueChanged, [this, t, i](pluginLib::Parameter*)
+				m_paramListeners.emplace_back(p->onValueChanged, [this, t, i](const pluginLib::Parameter* _p)
 				{
+					// The controller's own read of a stored kit (applyKitParameters; its status poll may ask up to 5 s after
+					// another kit plays) is not a change of the kit that plays: taken as one, it put the stored value over an
+					// edit made since, the kit read "clean" and a chain or a pick dropped the edit unasked. The desk has the
+					// slot's dump and the machine's memory itself.
+					if(_p->getChangeOrigin() == pluginLib::Parameter::Origin::PresetChange)
+						return;
 					m_dirtyParams[t].fetch_or(1u << i, std::memory_order_relaxed);
 				});
 			}
