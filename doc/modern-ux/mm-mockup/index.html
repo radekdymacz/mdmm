@@ -10266,7 +10266,7 @@ function gridPlay(id,d){const h=GRID.held.get(id);if(h&&h.d===d)return;gridStop(
  GRID.held.set(id,{d,t,ns});ns.forEach(n=>keyNote(t,n,100));paintKb();const el=$("#kbinfo");if(el)el.textContent=`${tLabel(t)} ${ns.map(gridName).join(" ")}`}
 function gridStop(id){const h=GRID.held.get(id);if(!h)return;GRID.held.delete(id);const on=new Set([...GRID.held.values()].flatMap(x=>x.t===h.t?x.ns:[]));h.ns.forEach(n=>{if(!on.has(n))keyNote(h.t,n,0)});paintKb()}
 const gridStopAll=()=>[...GRID.held.keys()].forEach(gridStop);
-document.addEventListener("pointerdown",e=>{const b=e.target.closest?.("#kbgrid [data-d]");if(!b||e.button>0||e.ctrlKey)return;e.preventDefault();gridPlay(e.pointerId,+b.dataset.d);b.releasePointerCapture?.(e.pointerId)});
+document.addEventListener("pointerdown",e=>{const b=e.target.closest?.("#kbgrid [data-d]");if(!b||e.button>0||e.ctrlKey)return;e.preventDefault();gridPlay(e.pointerId,+b.dataset.d);b.hasPointerCapture?.(e.pointerId)&&b.releasePointerCapture(e.pointerId)});
 document.addEventListener("pointermove",e=>{if(!GRID.held.has(e.pointerId))return;if(e.pointerType==="mouse"&&!e.buttons){gridStop(e.pointerId);return}
  const b=document.elementFromPoint(e.clientX,e.clientY)?.closest("#kbgrid [data-d]");if(b)gridPlay(e.pointerId,+b.dataset.d)});
 for(const ev of ["pointerup","pointercancel"])document.addEventListener(ev,e=>gridStop(e.pointerId));
