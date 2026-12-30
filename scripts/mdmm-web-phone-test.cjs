@@ -1191,6 +1191,19 @@ fs.mkdirSync(SHOTS, { recursive: true });
         for (let i = 0; i < 8 && md.now !== from; i++) { Acts.undo(); await z(900); }
         out["Undo, step by step, ends at the beat it came from"] = await back();
         out["it says so"] = /BACK TO/.test(Lcd.text);
+        // the sounds of a new beat are heard while it plays; two quick Undos wait for each other; Redo brings both halves back
+        const hits = [], on = md.noteOn;
+        md.noteOn = function (...x) { hits.push(x[0]); return on.apply(this, x); };
+        await Beats.fresh(); await until(() => U.sheet === "beat", 3000); hits.length = 0;
+        await Beats.choose("1"); await z(2500); delete md.noteOn;
+        out["a sound set is heard while the new beat plays"] = hits.length > 5 && all((d) => d.playing && d.empty(d.now));
+        const beat = md.now;
+        Acts.close(); await Beats.copy(); await Beats.fresh(); Acts.close(); await z(300);
+        Acts.undo(); await z(100); Acts.undo();
+        out["two quick Undos take both back"] = await until(() => !Beats.backing && all((d, i) => d.now === from && Undos(i) === undos[i]), 9000);
+        Acts.redo();
+        out["Redo brings the new beat back on both"] = await until(() => !Beats.backing && all((d, i) => d.now === beat && Undos(i) === undos[i] + 1 && d.kit === d.kitOf(beat)), 6000);
+        Acts.undo(); await back();
         await transport(false); await z(400);
         await Sync.pattern(0, true); await z(900);
         md.mark("trig", 2, 5, !md.marks(2).trig.has(5), machines[0].gesture()); await z(300);

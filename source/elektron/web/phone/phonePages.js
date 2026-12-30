@@ -284,7 +284,7 @@ const Acts = {
 		if (!D().canUndo) { say("NOTHING TO UNDO"); return; }
 		const w = mc().labels[Undos(U.mach)]; mc().send({ op: "undo" }).then(r => { if (r.ok) say(w ? "UNDONE: " + w : "UNDONE"); });
 	},
-	redo() { U.menu = false; const w = mc().labels[Undos(U.mach) + 1]; mc().send({ op: "redo" }).then(r => { if (r.ok) say(w ? "AGAIN: " + w : "REDO"); }); },
+	redo() { U.menu = false; if (Beats.redo()) { paint(); return; } const w = mc().labels[Undos(U.mach) + 1]; mc().send({ op: "redo" }).then(r => { if (r.ok) say(w ? "AGAIN: " + w : "REDO"); }); },
 	menu() { U.menu = !U.menu; paint(); }, tabs() { U.tabs = !U.tabs; paint(); }, close() { U.sheet = U.sheet === "value" && U.under || (U.sheet === "name" && U.naming ? U.naming.back : ""); U.under = ""; U.naming = null; U.sure = false; paint(); },
 	sheet(v) { U.menu = false; U.sheet = v; U.sure = false; paint(); },
 	top(v) { const T = TOPS, a = T.indexOf(U.top), b = T.indexOf(v), was = U.page; U.top = v; go("", null, was ? "out" : a === b ? null : b > a ? "left" : "right"); },
