@@ -69,7 +69,7 @@
 </ul>
 <h2>In the browser and on the phone</h2>
 <ul>
-<li><b>Play both editors at <a href="https://mdmm.dev/play/">https://mdmm.dev/play/</a></b>, with nothing to install. Both machines are in one page, a tab for each, and they can play in sync. SysEx and project files work there with both. They run on our own engine; a ROM works only in the apps and plug-ins.
+<li><b>Play both editors at <a href="https://mdmm.dev/play/">https://mdmm.dev/play/</a></b>, with nothing to install. Both machines are in one page, a tab for each, and they can play in sync. SysEx and project files work there with both. The browser keeps your work every few seconds, and New, Open and Save work there too. They run on our own engine; a ROM works only in the apps and plug-ins.
 </li>
 <li><b>A phone gets its own version</b>, made for touch: sequencer, sound and mixer each have a page, a drawer picks patterns and kits, and the notes are a grid in scale. It has no MIDI, because Safari on the iPhone gives web pages none.
 </li>
@@ -89,6 +89,10 @@
 </ul>
 <h2>New</h2>
 <ul>
+<li><b>New beat and Duplicate</b>, two keys on the shelf. New beat takes the next free pattern and gives it a kit of its own, with other sounds to choose from. Duplicate copies the pattern with its kit; while the machine plays, the copy starts when the pattern ends. One Undo takes either back.
+</li>
+<li><b>One File menu in the apps:</b> New, Open, Save, Save As, Import and Export, with the usual keys. A project is one file. In a DAW, its project keeps the machine as before.
+</li>
 <li><b>A pattern and kit shelf</b> under the top bar: see what is in each slot, and click to go there.
 </li>
 <li><b>Machinedrum: +Drive.</b> Up to 128 snapshots of the whole machine, in the project. Add, load, save, name and lock them in their own panel, with no restart to wait for.
@@ -112,6 +116,8 @@
 </ul>
 <h2>Your work is kept</h2>
 <ul>
+<li><b>A chain or a song asks before it drops a changed kit.</b> Its patterns can bring other kits, and your changes were gone. The question offers to save first, and playback then waits for the save. A start from your DAW or a MIDI clock does not ask.
+</li>
 <li><b>Monomachine: song edits made while paused survive SAVE SONG.</b>
 </li>
 <li><b>Save as over a kit slot that is not read yet waits for the read</b>, and picking a pattern that is not read yet asks before it drops the kit's edits.
@@ -135,6 +141,10 @@
 </li>
 <li><b>Easier to use:</b> question dialogs have a name for screen readers, the map editor's track names have more contrast, its LEARN dots are easier to hit, and nothing blinks when the system asks for reduced motion.
 </li>
+<li><b>A live recording is one Undo step.</b> It could not be taken back before.
+</li>
+<li><b>Monomachine: PLAY plays the song as you just edited it.</b> For some seconds after an edit it played the old one.
+</li>
 <li><b>Monomachine: a song loads while the machine waits for a stopped DAW.</b> After PLAY in SONG mode the load was refused until you pressed STOP.
 </li>
 <li><b>Machinedrum: a new machine starts with its own values</b>, as on the machine. It used to keep the old machine's numbers, which mean something else there; a sample could be cut to a click.
@@ -152,7 +162,7 @@
 </li>
 <li><b>Going back to 0.9.1:</b> it cannot read a Machinedrum project with a +Drive, and saving there loses it. Remove the +Drive and save first. It also cannot run projects made with X.14 or with our own engine.
 </li>
-<li><b>Tracks 7 to 16 are for our engine only.</b> A SysEx export for the machine takes tracks 1 to 6 and says so. An earlier release candidate opens such a project with tracks 1 to 6, and saving there loses the others. These tracks have no MIDI channel, MIDI Learn or automation yet.
+<li><b>Tracks 7 to 16 are for our engine only.</b> A SysEx export for the machine takes tracks 1 to 6 and says so. These tracks have no MIDI channel, MIDI Learn or automation yet.
 </li>
 </ul>
 <h2>Known</h2>
@@ -164,6 +174,12 @@
 <li><b>Monomachine: a GLOBAL change made while the editor is still reading the machine at project open may not reach the memory file</b> (B-192).
 </li>
 <li><b>Machinedrum: after a sample is sent by SDS, live recording records nothing until you restart the editor</b> (B-133). The machine's OS 1.63 bug; the editor keeps the hardware's behaviour.
+</li>
+<li><b>Monomachine: after several quick Undos, a track's level and output can rarely stay as edited</b> (B-190). Look at them after a series of Undos.
+</li>
+<li><b>In SONG mode, New beat does not open the new pattern</b>, except on the phone. Switch to PATTERN first. No work is lost.
+</li>
+<li><b>Without a sound device the apps wait for one</b> before they show your patterns.
 </li>
 <li><b>Hardware MIDI is beta.</b>
 </li>
