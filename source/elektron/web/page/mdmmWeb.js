@@ -559,6 +559,47 @@
 			recv(messages, seq);
 		};
 	}
+	/* a finger held still on a step (a tablet) opens the step's menu, as the right button does. So a finger's press on the
+	   steps waits until it moves (paints from where it began), lifts (a tap) or has been held; Safari on an iPad sends no
+	   contextmenu, and without the wait the press has already taken the step away. */
+	(() => {
+		const HOLD_MS = 450, HOLD_MOVE = 8;
+		let held = null, eatClick = false;
+		const again = (type, e, more) => new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: e.pointerId, pointerType: e.pointerType,
+			isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, button: 0, buttons: 1, ...more });
+		/* the step there now: a row drawn again meanwhile has new ones */
+		const under = e => document.elementFromPoint(e.clientX, e.clientY) || document.body;
+		const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+		function press() { const h = held; held = null; if (h && !h.menu) { clearTimeout(h.timer); under(h.e).dispatchEvent(again("pointerdown", h.e)); } }
+		function menu() {
+			if (!held || held.menu) return;
+			clearTimeout(held.timer); held.menu = eatClick = true;
+			under(held.e).dispatchEvent(again("contextmenu", held.e, { button: 2, buttons: 2 }));
+		}
+		addEventListener("pointerdown", e => {
+			if (!e.isTrusted || e.pointerType !== "touch") return;
+			eatClick = false;
+			if (held) { if (held.menu) held = null; else press(); return; }
+			if (!e.isPrimary || !e.target.closest?.("#seq .st, #seq canvas.roll, #seq .tlane [data-s]")) return;
+			stop(e);
+			held = { e, timer: setTimeout(menu, HOLD_MS) };
+		}, true);
+		addEventListener("pointermove", e => {
+			if (!held || !e.isTrusted || e.pointerId !== held.e.pointerId) return;
+			if (held.menu || Math.hypot(e.clientX - held.e.clientX, e.clientY - held.e.clientY) < HOLD_MOVE) { stop(e); return; }
+			press();
+		}, true);
+		addEventListener("pointerup", e => {
+			if (!held || !e.isTrusted || e.pointerId !== held.e.pointerId) return;
+			if (held.menu) { stop(e); held = null; } else press();
+		}, true);
+		addEventListener("pointercancel", e => {
+			if (held && e.pointerId === held.e.pointerId) { clearTimeout(held.timer); held = null; }
+		}, true);
+		/* Chrome's own long press: the same menu, once */
+		addEventListener("contextmenu", e => { if (e.isTrusted && (held || eatClick)) { stop(e); menu(); } }, true);
+		addEventListener("click", e => { if (e.isTrusted && eatClick) { eatClick = false; stop(e); } }, true);
+	})();
 	addEventListener("visibilitychange", () => { if (document.hidden && started && Keep.on) Keep.ask(); });
 	window.mdmmWeb = { get state() { return { waiting, started, playing: Keep.playing, kept: Keep.state ? Keep.state.length : 0, zoom, audio: ctx && ctx.state }; }, saveProject, openProject };
 })();

@@ -44,6 +44,8 @@ what they share: the module, one audio context with a limiter, the tabs, and wha
 
 The keyboard is always the front editor's, from the start: the hidden frame is `inert`, and `keyboard()` in `pair.js` gives back what it takes all the same.
 
+On a tablet a finger paints steps; held still on a step it opens the step's menu (`mdmmWeb.js`: the press waits until it moves, lifts or is held).
+
 A site that shows the page in a frame can draw the tabs in a bar of its own, with `postMessage`: `{mdmm:"bar", on:false}` hides these,
 `{mdmm:"show", side:0|1}` changes; the page sends `{mdmm:"tabs", names, front, playing:[MD, MM], looks:[{paper, ink}, …]}` on every change and as an answer to `bar`.
 

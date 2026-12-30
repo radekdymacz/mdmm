@@ -199,6 +199,29 @@ function wav() {
 	}
 	ck("plays from a song row", heard.join() === "1,2,0", heard.join()); await p.keyboard.press("Space");
 	await p.setViewportSize({ width: 1000, height: 700 }); await p.waitForTimeout(400); await p.screenshot({ path: D + which + "-small.png" });
+	/* a tablet: a finger's drag paints steps, a tap sets one, holding one opens its menu and keeps it */
+	{
+		const tc = await b.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true }), t = await tc.newPage(); t.on("pageerror", e => log.push("tablet: " + e.message));
+		await t.goto(url); await t.waitForSelector(mm ? "#seq canvas.roll" : "#seq .st", { timeout: 40000 }); await t.waitForTimeout(4000);
+		const cdp = await tc.newCDPSession(t), finger = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+		const on = () => t.evaluate(mm => mm ? trk(0).steps.map(s => s && s.n ? 1 : 0).join("") : V.tracks[3].trigs.slice(0, 16).map(Number).join(""), mm);
+		const at = i => t.evaluate(([mm, i]) => {	/* a step's place; the Monomachine's: on its note */
+			if (!mm) { const r = document.querySelector(`#seq .st[data-t="3"][data-s="${i}"]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }
+			const c = document.querySelector("#seq canvas.roll[data-big]"), r = c.getBoundingClientRect(), G = laneGeom(c), n = trk(0).steps[i]?.n?.[0];
+			for (let x = r.x + 2; x < r.right; x += 3) for (let y = r.y + 2; y < r.bottom; y += 4) { const e = { clientX: x, clientY: y }; if (onKeys(c, G, e)) continue; const h = laneHit(c, e); if (h && h.cell === i && (n == null || h.n === n)) return [x + 3, y + 2]; }
+			return null;
+		}, [mm, i]);
+		const was = await on();
+		if (!mm) {
+			await finger("touchStart", ...await at(2)); for (let i = 2; i <= 9; i++) { const [x, y] = await at(i); for (const d of [-9, 0, 9]) { await finger("touchMove", x + d, y); await t.waitForTimeout(12); } }
+			await finger("touchEnd"); await t.waitForTimeout(500); ck("tablet: a finger's drag paints every step it crosses", (await on()) === "0011111111000000", await on());
+		}
+		const free = mm ? was.indexOf("0") : 13, b0 = await on(); await finger("touchStart", ...await at(free)); await t.waitForTimeout(60); await finger("touchEnd"); await t.waitForTimeout(500);
+		const b1 = await on(); ck("tablet: a tap sets a step", b1 !== b0 && b1[free] === "1", b1.slice(0, 16));
+		await finger("touchStart", ...await at(mm ? was.indexOf("1") : 5)); await t.waitForTimeout(900); await finger("touchEnd"); await t.waitForTimeout(400);
+		const menu = await t.evaluate(() => [...document.querySelectorAll("[role=menu]")].filter(e => e.getClientRects().length).map(e => e.innerText).join()); ck("tablet: a step held opens its menu and stays", /step \d+/i.test(menu) && (await on()) === b1, menu.slice(0, 40).replace(/\n/g, " "));
+		await t.screenshot({ path: D + which + "-tablet.png" }); await tc.close();
+	}
 	console.log("console:", log.join("\n") || "clean"); if (log.length) bad++; console.log(bad ? bad + " FAILED" : "ALL OK");
 	await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error("CRASH", e.message.slice(0, 600)); process.exit(1); });
