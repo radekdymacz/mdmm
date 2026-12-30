@@ -47,9 +47,11 @@ const STD_CMD = new Set(["cmd KeyZ", "cmd+shift KeyZ", "cmd KeyY", "cmd KeyC", "
 	/* 1.0: the project's file (deskFiles.js), only where the host keeps one */
 	"cmd KeyS", "cmd+shift KeyS", "cmd KeyO", "cmd KeyN",
 	/* 1.0: the mute pads (deskMutes.js), beside M and ⌥M */
-	"shift KeyM"]);
+	"shift KeyM",
+	/* 1.0: the click (DeskClick, deskTransport.js) */
+	"shift KeyC"]);
 const badMod = run.filter(b => ids(b).some(id => { const m = b.mod || ""; return m.includes("shift") && !STD_CMD.has(m + " " + id) || m.includes("cmd") && !STD_CMD.has(m + " " + id); }));
-check(!badMod.length, "no ⇧ or ⌘ commands but ⇧B (tap tempo), ⇧M (the mute pads), ⌘S ⌘⇧S ⌘O ⌘N (the file), ⌘Z ⌘⇧Z ⌘Y ⌘C ⌘V ⌘⇧C ⌘⇧V ⌘⇧⌫ ⌘X ⌘D ⌘A and ⇧← ⇧→ (the selection)" + (badMod.length ? ": " + badMod.map(name).join(", ") : ""));
+check(!badMod.length, "no ⇧ or ⌘ commands but ⇧B (tap tempo), ⇧M (the mute pads), ⇧C (the click), ⌘S ⌘⇧S ⌘O ⌘N (the file), ⌘Z ⌘⇧Z ⌘Y ⌘C ⌘V ⌘⇧C ⌘⇧V ⌘⇧⌫ ⌘X ⌘D ⌘A and ⇧← ⇧→ (the selection)" + (badMod.length ? ": " + badMod.map(name).join(", ") : ""));
 
 /* ---- rule: no two dispatched entries on one key and modifiers, unless both are conditional and known exclusive ---- */
 /* Escape: each closes what is open (the help, a dialog, LEARN, the paste marks, GLOBAL), one at a time */

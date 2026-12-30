@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "elektronData/mdAudition.h"
+#include "elektronData/mdClick.h"
 #include "elektronData/mdSamples.h"
 #include "elektronData/patternEdits.h"
 
@@ -48,10 +49,17 @@ namespace md
 			PanelEvent = 1,			// a = row, b = mask: sendPanelEvent
 			PanelSequenceBegin,		// a = hold frames, b = the sequence's packets in all, data = the first packets
 			PanelSequenceMore,		// a = hold frames, data = the next packets
-			PatternEdits			// a = the pattern (0-127), data = edits of 6 bytes each (patternEditCommands)
+			PatternEdits,			// a = the pattern (0-127), data = edits of 6 bytes each (patternEditCommands)
+			// The metronome (elektronData::Click), NativeDevice's too. While a count-in runs, the keys sent after it wait for its end.
+			Click,					// a = on, b = ticks a step
+			CountIn					// a = beats (0: given up, the waiting keys are dropped), b = BPM * 10, data[0] = heard
 		};
 		static constexpr size_t PacketsPerCommand = synthLib::DeviceCommand::DataSize / 2;
 		static constexpr size_t PanelSequenceCapacity = 512;	// packets queued at most (m_panelSequence)
+		static synthLib::DeviceCommand clickCommand(bool _on, int _ticksPerStep);
+		static synthLib::DeviceCommand countInCommand(int _beats, double _bpm, bool _heard);
+		// _click told by one of the two above; false: another command
+		static bool applyClick(elektronData::Click& _click, const synthLib::DeviceCommand& _command, double _rate);
 		static synthLib::DeviceCommand panelEventCommand(uint8_t _row, uint8_t _mask);
 		static std::vector<synthLib::DeviceCommand> panelSequenceCommands(const std::vector<PanelPacket>& _states, uint32_t _holdFrames);
 		// Pattern edits straight into the memory the firmware plays from (md::RamBridge, upstream #125): no dump, so the
@@ -202,6 +210,7 @@ namespace md
 		std::atomic<uint32_t> m_sampleRefresh{0};
 
 		elektronData::AuditionMixer m_audition;
+		elektronData::Click m_click;
 
 		std::shared_ptr<SequencerTelemetry> m_sequencerTelemetry = std::make_shared<SequencerTelemetry>();
 		std::shared_ptr<MmTelemetry> m_mmTelemetry = std::make_shared<MmTelemetry>();

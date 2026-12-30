@@ -42,6 +42,21 @@ The tempo is the average of the last five taps. A pause of two seconds starts th
 
 [B] taps on every workspace.
 
+## CLICK AND COUNT-IN
+
+The click is a metronome in the editor. The machine has none. You hear it on every beat while the machine plays, higher on the first beat of a bar. No recording and no sample has it.
+
+1. Click the tempo field to open the **TEMPO** window.
+2. Click **Click**. {key:click} does the same on every page.
+3. Click **Count-in** to hear four beats before a live recording.
+4. Start a live recording while the machine stands. The record key counts 4, 3, 2, 1, then the recording starts.
+
+Press the record key or play again while it counts to give it up.
+
+The right-click menu of the play key has both switches too. The editor remembers them.
+
+NOTE: The machine starts at the bar of a DAW, of Ableton Link or of a MIDI clock when it follows one. **Count-in** is off then.
+
 ## EXTERNAL SYNCHRONISATION
 <!-- rows: MM-198 @35e91f -->
 

@@ -118,6 +118,8 @@ namespace mdJucePlugin
 	elektronData::json::Value plusDriveOf(AudioPluginAudioProcessor& _processor, bool _ok, const std::string& _text);
 	// I-021: the page's volume (outputGain {db}): the processor's output gain (mdOutputLevel.h's range)
 	void setOutputGainDb(AudioPluginAudioProcessor& _processor, double _db);
+	// the page's click message as the machine's commands (md::DeskDevice::clickCommand); false: no machine takes them
+	bool sendClick(AudioPluginAudioProcessor& _processor, const elektronData::json::Value& _message);
 	constexpr double g_outputLevelMs = 250;
 	// 0.6 (GLOBAL › Map editor › LEARN, I-002): a note on that reached the plug-in from outside, as the page's
 	// {"type":"midiIn","ch","note","vel"} (ch 0-15). Every step, at most g_midiInPerStep of them (a full queue drops the
@@ -481,6 +483,12 @@ namespace mdJucePlugin
 			case Action::UseRom: useRom(_message); break;
 			case Action::MachineReset: machineReset(_message); break;
 			case Action::Midi: onMidi(_message); break;
+			case Action::Click:
+			{
+				const bool ok = sendClick(processor(), _message);
+				reply(_message, ok, ok ? "" : "The click needs the machine in the editor, and it does not run now.");
+				break;
+			}
 			case Action::OutputGain:
 				// the next outputLevel message (within g_outputLevelMs) brings the gain back to the page
 				setOutputGainDb(processor(), _message.find("db")->asNumber());

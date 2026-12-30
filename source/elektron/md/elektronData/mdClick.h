@@ -64,6 +64,7 @@ namespace elektronData
 		bool waiting() const { return m_countGoes; }
 		uint64_t startsIn() const { return m_countStart > m_countDone ? m_countStart - m_countDone : 0; }
 		void started() { m_countGoes = false; }
+		uint64_t left() const { return m_countFrames + m_countShift - std::min(m_countDone, m_countFrames + m_countShift); }	// frames until the count-in is over
 
 		// _step: the one that plays, -1 while the sequencer stands. _at: where its trigs are heard, in frames from this block's start.
 		void mix(float* _left, float* _right, const size_t _frames, const int _step, const double _rate, const size_t _at = 0)

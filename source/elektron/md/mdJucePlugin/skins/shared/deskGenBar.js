@@ -98,6 +98,8 @@ const ROW_ICONS = {
 	mirror: `<path d="M8 2v12" stroke-dasharray="2 2"/><path d="M5.5 4.5 2 8l3.5 3.5zM10.5 4.5 14 8l-3.5 3.5z"/>`,
 	out: `<path d="M2 8h7.5M6.7 5.2 9.5 8l-2.8 2.8"/><circle cx="12.3" cy="8" r="1.9"/>`,
 	in: `<circle cx="3.7" cy="8" r="1.9"/><path d="M6.5 8H14M11.2 5.2 14 8l-2.8 2.8"/>`,
+	click: `<path d="M5.5 2.5h5l2.500 11H3zM4 10h8M8 10l3.500-6.500"/>`,
+	countin: `<path d="M2 8h1.500M5.500 8H7M9 8h1.500M13.500 3v10"/>`,
 	rec: `<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>`
 };
 const rowIcon = name => `<svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true">${ROW_ICONS[name]}</svg>`;

@@ -11,6 +11,7 @@
 #include "mdAudioMidiLink.h"
 #include "mdDeskHost.h"
 #include "mdProcessArch.h"
+#include "mdLib/mddeskdevice.h"
 #include "mdLib/mdSpeedUpLevers.h"
 
 #include "synthLib/midiTypes.h"
@@ -334,6 +335,18 @@ namespace mdJucePlugin
 	midiIn::Notes heldMidiNotesOf(AudioPluginAudioProcessor& _processor)
 	{
 		return _processor.heldMidiNotes();
+	}
+
+	bool sendClick(AudioPluginAudioProcessor& _processor, const elektronData::json::Value& _message)
+	{
+		const auto number = [&](const char* _key, const double _else) { const auto* v = _message.find(_key); return v ? v->asNumber() : _else; };
+		const auto* heard = _message.find("heard");
+		std::vector<synthLib::DeviceCommand> c;
+		if(const auto* on = _message.find("on"))
+			c.push_back(md::DeskDevice::clickCommand(on->asBool(), static_cast<int>(number("ticks", 6))));
+		if(_message.find("count"))
+			c.push_back(md::DeskDevice::countInCommand(static_cast<int>(number("count", 0)), number("bpm", 120), !heard || heard->asBool()));
+		return _processor.sendDeskCommands(c);
 	}
 
 	void setOutputGainDb(AudioPluginAudioProcessor& _processor, const double _db)

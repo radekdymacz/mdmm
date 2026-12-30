@@ -4,10 +4,12 @@
 #include "mdLib/mmtelemetry.h"
 
 #include "elektronData/mdAudition.h"
+#include "elektronData/mdClick.h"
 #include "elektronData/mdSamples.h"
 
 #include "synthLib/device.h"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -114,6 +116,10 @@ namespace mdJucePlugin
 		uint32_t m_latency = 0;
 		std::atomic<uint64_t> m_frames{0};
 		elektronData::AuditionMixer m_audition;
+		elektronData::Click m_click;
+		// the keys that wait for the end of a count-in
+		std::array<synthLib::DeviceCommand, 8> m_later{};
+		size_t m_laterCount = 0;
 
 	private:
 		const uint64_t m_id;

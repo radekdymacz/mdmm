@@ -174,6 +174,12 @@ namespace deskHost
 				"the editor's volume in dB (I-021: the LCD's output meter): the plug-in's output gain on every output, after the "
 				"emulation (the machine's own volume is untouched); -60 is off; saved with the project and the standalone's state",
 				Action::OutputGain),
+			row("click", {{"on", ArgType::Bool, 0, 0, true}, {"ticks", ArgType::Integer, 1, 24, true}, {"count", ArgType::Integer, 0, 16, true},
+					{"bpm", ArgType::Number, 30, 300, true}, {"heard", ArgType::Bool, 0, 0, true}},
+				"the metronome, mixed in after the machine, so nothing records it: on with ticks, the 24ths of a beat a step lasts (6 at 1X, 3 at "
+				"2X, 4 at 3/2X, 8 at 3/4X); count: a count-in of so many beats at bpm, and the play or record sent next waits for its end "
+				"(heard false: it waits in silence); count 0 gives it up and drops what waits",
+				Action::Click),
 			row("mixMeters", {{"on", ArgType::Bool}},
 				"I-032: the Mix page's output meters: on while the page shows Mix, off when it leaves; the plug-in then sends mixLevels "
 				"messages (about 25 a second) and the audio thread measures the outputs, or neither",

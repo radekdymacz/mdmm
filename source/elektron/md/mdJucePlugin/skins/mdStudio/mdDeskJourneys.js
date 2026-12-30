@@ -1360,6 +1360,22 @@ const MdJourneys = (() => {
 		],
 		async tidy(u) { if (!$1("#deskmenu").hidden) u.key("Escape"); await shelfTidy(u); if ($1('[data-set="songpick"]')) { u.click('[data-set="songpick"] button[data-v="pattern"]'); await sleep(400); } }
 	};
+	/* the click and the count-in (deskTransport.js DeskClick): the TEMPO window's keys, the beats on the REC key, given up */
+	const clickCount = {
+		name: "md-click-count-in", proves: [],
+		steps: [
+			go("seq"),
+			{ say: "stop; click the tempo, click Click and Count-in: both are lit and the machine is told", act: async (u, c) => { if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } c.out = []; c.send0 = Bridge.send; Bridge.send = (m, o) => { if (["click", "record", "stop"].includes(m.op)) c.out.push(m.op + (m.on != null ? ":" + m.on + m.ticks : "") + (m.count != null ? ":" + m.count : "")); return c.send0.call(Bridge, m, o); };
+				u.click("#bpm"); await until(() => $1("#tempopop"), 1500); for (const k of ["click", "count"]) if ($1(`[data-ck="${k}"]`).getAttribute("aria-pressed") === "true") { u.click(`[data-ck="${k}"]`); await sleep(80); } c.out.length = 0;
+				u.click('[data-ck="click"]'); await sleep(100); u.click('[data-ck="count"]'); await sleep(200); Journey.snapshot("md-click-window"); },
+				screen: c => ok($all('[data-ck][aria-pressed="true"]').length === 2 && /^click:true\d$/.test(c.out.join()), c.out.join(" ")) },
+			{ say: "Escape, then Alt+Space: four beats on the REC key before the recording", act: async (u, c) => { u.key("Escape"); await sleep(150); c.out.length = 0; document.activeElement?.blur?.(); u.key(" ", { code: "Space", alt: true }); await sleep(150); c.n = $1("#rec").dataset.count; c.sent = c.out.join(" "); Journey.snapshot("md-count-in"); },
+				screen: c => ok(c.n === "4" && /click:4/.test(c.sent), `count ${c.n}, sent ${c.sent}`) },
+			{ say: "Alt+Space again while it counts: given up", act: async (u, c) => { c.out.length = 0; u.key(" ", { code: "Space", alt: true }); await sleep(200); }, screen: c => ok($1("#rec").dataset.count == null && c.out.includes("click:0"), "sent " + c.out.join(" ")) },
+			{ say: "Shift+C: the click is off", act: async (u, c) => { c.out.length = 0; u.key("C", { shift: true }); await sleep(200); }, screen: c => ok(!DeskClick.click && /^click:false\d$/.test(c.out.join()), "sent " + c.out.join()) }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("click", false); DeskClick.set("count", false); if ($1("#tempopop")) u.key("Escape"); await sleep(300); if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } }
+	};
 	/* Loop song (deskSongSlots.js SongLoop): an endless loop to row 1 before END, a pattern added at the end goes before it */
 	const songLoopKey = {
 		name: "md-song-loop-key", proves: [],
@@ -4075,7 +4091,7 @@ const MdJourneys = (() => {
 		shapeSound, typeValue, arrows, lfoFollows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, reviewSix, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,

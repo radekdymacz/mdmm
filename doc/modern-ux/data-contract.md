@@ -327,6 +327,14 @@ with the project (the GAIN chunk) and so with the standalone's state. Measured o
 the enabled outputs and three lock-free maxima a block (`mdJucePlugin/mdOutputLevel.h`); no lock, no allocation.
 Not a host-automatable parameter (see IDEAS.md I-021).
 
+**The click and the count-in.** `{"op":"click","on","ticks"}` puts the metronome on or off; `ticks` is how many 24ths of a
+beat a step lasts (6 at 1X, 3 at 2X, 4 at 3/2X, 8 at 3/4X), and the page says it again when the pattern's speed changes.
+`{"op":"click","count","bpm"}` counts so many beats; the `play` or `record` sent right after it waits in the machine for
+their end (`md::DeskDevice`, `NativeDevice`; `webMachine.cpp`'s `Later` in the browser). `count` 0 gives it up: what waited is
+dropped. With `heard` false the machine waits as long and is silent (the second of two). The click is mixed in after the
+machine (`elektronData/mdClick.h`), so no recording, resample or export has it; the plug-in's output does. With a DAW, Link or
+a MIDI clock in charge of the start, the page offers no count-in (`shared/deskTransport.js`, `DeskClick`).
+
 **Notes from outside (0.6: GLOBAL › Map editor › LEARN, I-002).** `{"type":"midiIn","ch","note","vel"}`: a note on that
 reached the plug-in from outside (the host's MIDI in or a MIDI input port), sent on the next step while the page is up
 (`mdMidiIn.h`, the processor's `midiInReceived` hook; at most 16 a step, a full queue drops the rest). The page's own

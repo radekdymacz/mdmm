@@ -2871,6 +2871,11 @@ header.top.tf5 .lcdpanel .syncf b{display:none}
 .tempopop .tr{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--print2,inherit)}
 .tempopop .tr .ilab{min-width:58px}
 .tempopop .tr .hold{font:11px var(--mono,monospace);color:var(--print3,inherit);margin-left:auto}
+.tempopop .tclick button{display:inline-flex;align-items:center;gap:6px}
+.tempopop .tclick button[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+/* the beats left of a count-in, on the REC key */
+#rec[data-count]{position:relative;color:transparent!important}
+#rec[data-count]::after{content:attr(data-count);position:absolute;inset:0;display:grid;place-items:center;font:22px var(--pix,monospace);color:var(--ink)}
 .tempopop .tsync .tglob{margin-left:auto}
 .tempopop .tsync .seg{display:inline-flex;gap:2px}
 .tempopop .tsync .seg button{padding:0 9px}
@@ -3906,6 +3911,8 @@ const ROW_ICONS = {
 	mirror: `<path d="M8 2v12" stroke-dasharray="2 2"/><path d="M5.5 4.5 2 8l3.5 3.5zM10.5 4.5 14 8l-3.5 3.5z"/>`,
 	out: `<path d="M2 8h7.5M6.7 5.2 9.5 8l-2.8 2.8"/><circle cx="12.3" cy="8" r="1.9"/>`,
 	in: `<circle cx="3.7" cy="8" r="1.9"/><path d="M6.5 8H14M11.2 5.2 14 8l-2.8 2.8"/>`,
+	click: `<path d="M5.5 2.5h5l2.500 11H3zM4 10h8M8 10l3.500-6.500"/>`,
+	countin: `<path d="M2 8h1.500M5.500 8H7M9 8h1.500M13.500 3v10"/>`,
 	rec: `<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>`
 };
 const rowIcon = name => `<svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true">${ROW_ICONS[name]}</svg>`;
@@ -6661,6 +6668,9 @@ const DeskTransport = (() => {
 			/* wave 7, the Monomachine only (a host with stepRecord): STEP RECORDING, while stopped */
 			...(h.stepRecord ? [{ id: "steprecord", label: st.step ? "Step record: done" : "Step record", key: "⇧-click ●", enabled: can.stepRecord !== false && (!!st.step || !(st.playing || st.paused)), run: () => h.stepRecord() }] : []),
 			"-",
+			{ id: "click", label: DeskClick.click ? "Click: off" : "Click: on", key: "⇧C", run: () => DeskClick.set("click", !DeskClick.click) },
+			{ id: "countin", label: DeskClick.count ? "Count-in: off" : "Count-in: on", enabled: !DeskClick.refused(), run: () => DeskClick.set("count", !DeskClick.count) },
+			"-",
 			{ id: "panic", label: "Panic: all voices off", key: "⌘.", enabled: can.panic !== false, run: () => h.panic() }
 		];
 		if (can.panic === false && why.panic) items.push({ note: why.panic });
@@ -6707,6 +6717,8 @@ const DeskTransport = (() => {
 		const v = q("#tpv"); if (v) v.textContent = (+host.bpm() || 0).toFixed(1);
 		const why = host.refused ? host.refused() : "";
 		pop.querySelectorAll("[data-tp]").forEach(b => { if (b.dataset.tp !== "close" && b.dataset.tp !== "glob") { b.disabled = !!why; b.title = why || b.dataset.title || ""; } });
+		pop.querySelectorAll("[data-ck]").forEach(b => { const c = b.dataset.ck === "count"; b.setAttribute("aria-pressed", String(c ? DeskClick.count : DeskClick.click));
+			if (c) { b.disabled = !!DeskClick.refused(); b.title = DeskClick.refused() || "Four clicks, then a live recording starts (when the machine stands). ■ or ● gives it up"; } });
 		if (linkOn() && !why) pop.querySelectorAll('[data-tp^="n"]').forEach(b => { b.disabled = true; b.title = "Link shares the tempo with the others: no nudge while it is on"; });
 		/* only when it changed: a message between a press and its click must not replace the key */
 		const s = q(".tsync"), row = host.sync ? syncRow() : ""; if (s && row !== s.dataset.row) { s.innerHTML = row; s.dataset.row = row; }
@@ -6735,6 +6747,7 @@ const DeskTransport = (() => {
 				<button class="tap" data-tp="tap" data-title="Tap the tempo (also ⇧B): four taps or more set it">TAP</button></div>
 			<div class="tr"><span class="ilab">Nudge</span><button data-tp="n-" data-title="Hold: 10 % slower while held (key -)">◂ −10 %<kbd>-</kbd></button><button data-tp="n+" data-title="Hold: 10 % faster while held (key =)">+10 % ▸<kbd>=</kbd></button><span class="hold">hold; let go = back</span></div>
 			<label class="tr"><input type="checkbox" id="tpdelay"${delayed() ? " checked" : ""}> Change on release <span class="hold">⌥-drag the tempo: once</span></label>
+			<div class="tr tclick"><span class="ilab">Click</span><button data-ck="click" title="A click on every beat while the machine plays; no recording has it (⇧C)">${rowIcon("click")}Click</button><button data-ck="count">${rowIcon("countin")}Count-in</button><span class="hold">before recording</span></div>
 			<div class="tr tsync"></div>
 			<label class="tr tlink" hidden title="PLAY and STOP here start and stop the other apps, and theirs this machine, at the bar. In Live, switch on Start Stop Sync in its Link settings too"><span class="ilab"></span><input type="checkbox" id="tplinkss"> Start and stop together <span class="hold"></span></label>
 			<div class="tnote">The tempo is global on the machine: a pattern does not store it, a song row can.</div>`;
@@ -6743,6 +6756,7 @@ const DeskTransport = (() => {
 		anchor.setAttribute("aria-expanded", "true");
 		draw(); place();
 		pop.addEventListener("click", e => {
+			const ck = e.target.closest("[data-ck]"); if (ck?.dataset.ck && !ck.disabled) { const w = ck.dataset.ck; DeskClick.set(w, !DeskClick[w]); draw(); return; }
 			const b = e.target.closest("[data-tp]"); if (!b || b.disabled) return;
 			const a = b.dataset.tp;
 			if (a === "close") { closeTempo(); return; }
@@ -6802,7 +6816,59 @@ const DeskTransport = (() => {
 
 	return { menuItems, openMenu, openTempo, closeTempo, tempoShown, refreshTempo: draw, nudgeKey, nudgeHeld: () => held, bindClick, delayed, setDelayed, nudged, clampBpm, NUDGE, setLink, linkOn, linkSlot };
 })();
-if (typeof module !== "undefined") module.exports = { DeskTransport };
+/* The click and the count-in, both editors (the TEMPO pop-up's row, the ▶ menu, ⇧C). The click is the machine's own
+   (elektronData/mdClick.h: mixed in after it, so nothing records it); here it is told what to do with one message,
+   {op: "click", on, ticks} and {op: "click", count, bpm}. All of it hangs on the bridge: before(message) sees each command on
+   its way, so every key and menu that starts a recording gets the count-in, and any transport command gives it up.
+     connect({send, playing, recording, ready, mult, bpm, hostTempo, ext, changed}): hostTempo() a DAW and ext() a MIDI clock
+     start the machine, as Link does: then there is no count-in (refused() says why).
+     even() tells the machine what changed (the page's top bar calls it when it draws). Both switches are this browser's. */
+const DeskClick = (() => {
+	const TICKS = { "1X": 6, "2X": 3, "3/2X": 4, "3/4X": 8 }, BEATS = 4;
+	let host = null, sent = "", until = 0, timers = [];
+	const read = k => { try { return localStorage.getItem("desk." + k) === "1"; } catch (_) { return false; } };
+	const state = { click: read("click"), count: read("countIn") };
+	const now = () => typeof performance !== "undefined" ? performance.now() : Date.now();
+	const counting = () => now() < until;
+	const show = n => { const r = typeof document !== "undefined" && document.querySelector("#rec"); if (r) { if (n) r.dataset.count = n; else delete r.dataset.count; } };
+	function even() {
+		if (!host) return;
+		if (!host.ready()) { sent = ""; return; }
+		const ticks = TICKS[host.mult()] || 6, k = state.click ? "on " + ticks : "";
+		if (k === sent) return;
+		sent = k; host.send({ op: "click", on: state.click, ticks });
+	}
+	function set(what, on) {
+		state[what] = !!on;
+		try { localStorage.setItem(what === "click" ? "desk.click" : "desk.countIn", on ? "1" : "0"); } catch (_) { }
+		if (what === "click") even();
+		host?.changed?.();
+	}
+	/* why a count-in has no place: something else starts the machine */
+	const refused = () => !host ? "" : host.hostTempo() ? "The DAW starts the machine: its own count-in is the one." : DeskTransport.linkOn() ? "Link starts at the bar: no count-in while it is on."
+		: host.ext() ? "The machine follows a MIDI clock: no count-in." : typeof window !== "undefined" && window.MDMM_WEB?.pair && !window.MDMM_WEB.pair.countIn ? "Not yet on the page with both machines." : "";
+	function over() { until = 0; timers.forEach(clearTimeout); timers = []; show(0); }
+	/* a command on its way to the machine; what comes back goes instead of it */
+	function before(m) {
+		if (!host || m.op === "click") return m;
+		const starts = m.op === "record" && (!m.mode || m.mode === "live");
+		if (counting()) {
+			if (!["play", "record", "stop", "pause", "resume", "playFrom", "panic"].includes(m.op)) return m;
+			over(); host.send({ op: "click", count: 0 });
+			return m.op === "panic" ? m : { op: "stop" };
+		}
+		if (["play", "resume", "playFrom", "record"].includes(m.op)) even();
+		if (!starts || !state.count || host.playing() || host.recording() || refused()) return m;
+		const bpm = Math.max(30, Math.min(300, +host.bpm() || 120)), beat = 60000 / bpm;
+		over(); until = now() + BEATS * beat; host.send({ op: "click", count: BEATS, bpm });
+		for (let i = 0; i < BEATS; i++) timers.push(setTimeout(() => show(BEATS - i), i * beat));
+		timers.push(setTimeout(over, BEATS * beat));
+		return m;
+	}
+	function connect(h) { host = h; even(); }
+	return { connect, even, before, set, refused, counting, get click() { return state.click; }, get count() { return state.count; } };
+})();
+if (typeof module !== "undefined") module.exports = { DeskTransport, DeskClick };
 "use strict";
 /* What the engine cannot do, both editors (skins/shared/; DESIGN-REVIEW-2026-10-02 finding 16). One routine marks
    each capability's controls from the page's table ({capability: selector}: CAP_CONTROLS on the MD page, NA_SEL on
@@ -7913,7 +7979,7 @@ function renderTop(){
  $("#play").setAttribute("aria-pressed",S.playing);$("#playico").textContent=S.playing?"■":"▶";$("#play").setAttribute("aria-label",S.playing?"Stop":S.paused?"Continue":"Play");
  /* wave 2: paused, ▶ blinks and goes on from the step it holds (128-transport.js) */
  $("#play").classList.toggle("paused",!!S.paused);$("#play").title=S.paused?"Paused: ▶ goes on from the step (⇧Space); STOP in the menu ends it":"Play / stop (Space). ⇧-click: pause. Right-click or ▾: Pause, Live record, Panic";
- if(typeof DeskTransport!=="undefined"&&DeskTransport.tempoShown())DeskTransport.refreshTempo();{const st=S.recMode==="step",lit=!!S.rec||st||S.recMode==="grid",rk=$("#rec");rk.setAttribute("aria-pressed",lit);$("#recled").classList.toggle("on",lit);rk.classList.toggle("step",st);
+ if(typeof DeskClick!=="undefined")DeskClick.even(); if(typeof DeskTransport!=="undefined"&&DeskTransport.tempoShown())DeskTransport.refreshTempo();{const st=S.recMode==="step",lit=!!S.rec||st||S.recMode==="grid",rk=$("#rec");rk.setAttribute("aria-pressed",lit);$("#recled").classList.toggle("on",lit);rk.classList.toggle("step",st);
  let m=rk.querySelector(".stepm");if(st&&!m)rk.insertAdjacentHTML("beforeend",'<span class="stepm">STEP</span>');else if(!st&&m)m.remove();if(S.ws==="seq"&&$("#seqscroll"))stepDraw()}
  renderPst();syncLockBudget()}
 /* line 2: fixed-width slots (as in the MD Editor v46), so values never push into COPY / CLR / PASTE */
@@ -11289,6 +11355,11 @@ const TEMPO_HOST={bpm:()=>S.tempoDraft??S.bpm,set:bpm=>setTempo(bpm),nudge:pct=>
  sync:{html:()=>{const ext=!!S.glob?.clockIn;return`<span class="seg" title="GLOBAL › Sync › Tempo in: the machine's own tempo (INT) or MIDI clock (EXT)"><button data-tp="sync:int" aria-pressed="${!ext}">INT</button><button data-tp="sync:ext" aria-pressed="${ext}">EXT</button></span>`},
   click:a=>setClockIn(a==="ext"),ext:()=>!!S.glob?.clockIn,setExt:on=>setClockIn(on),
   global:()=>openGlobal()}};
+if(typeof Bridge!=="undefined"){
+ DeskClick.connect({send:m=>Bridge.send(m),playing:()=>S.playing,recording:()=>!!S.rec||stepOn()||S.recMode==="grid",ready:()=>engReady()&&!NA.gridRecord,mult:()=>S.mult,bpm:()=>S.bpm,
+  hostTempo:()=>!!S.hostTempo,ext:()=>!!S.glob?.clockIn,changed:()=>DeskTransport.refreshTempo()});
+ Bridge.setBefore(m=>DeskClick.before(m))}
+Keys.bind({id:"click",short:"Click",scope:"any",keys:["C"],mod:"shift",group:"Transport",does:"The click on every beat, on or off (also in the TEMPO window, with the count-in)",when:()=>kbOn(),run:()=>{DeskClick.set("click",!DeskClick.click);toast(DeskClick.click?"Click on: every beat while it plays.":"Click off.")}});
 function openTempo(){const b=$("#bpm");if(b)DeskTransport.openTempo(b,TEMPO_HOST)}
 (()=>{const b=$("#bpm");if(b){b.setAttribute("aria-haspopup","dialog");DeskTransport.bindClick(b,openTempo)}})();
 

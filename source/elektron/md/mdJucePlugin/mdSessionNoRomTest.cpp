@@ -443,6 +443,100 @@ namespace
 
 	// What the Monomachine's desk reaches over the machine's panel works on our own engine: a pattern goes in over SYSEX
 	// RECV and is read back, the MIDI tracks' mutes, a chain, POLY; what the engine lacks is refused with its reason.
+	// The count-in: a live recording sent after it starts when its four beats are over; given up, nothing starts.
+	void countIn(mdJucePlugin::AudioPluginAudioProcessor& _processor, mdJucePlugin::DeskSession& _session, const std::vector<Value>& _published, const bool _mm)
+	{
+		const auto op = [&](const std::string& _json) { _session.onPageMessage(*elektronData::json::parse(_json)); };
+		const auto native = [&](const auto& _what) { return _processor.getPlugin().withDeviceLocked([&](synthLib::Device* _d) { return _what(*dynamic_cast<mdJucePlugin::NativeDevice*>(_d)); }); };
+		const auto playing = [&]
+		{
+			return native([&](mdJucePlugin::NativeDevice& _d) { return _mm ? _d.mmTelemetry()->running.load() == 1 : _d.telemetry()->playing.load() == 1; });
+		};
+		const auto frames = [&] { return native([](mdJucePlugin::NativeDevice& _d) { return _d.frames(); }); };
+		const auto until = [&](const bool _playing, const int _ms)
+		{
+			for(int i = 0; i < _ms && playing() != _playing; i += 5)
+				pump(5);
+			return playing() == _playing;
+		};
+		const std::string record = _mm ? R"({"op":"record","id":732,"mode":"live"})" : R"({"op":"record","id":732})";
+		op(R"({"op":"stop","id":730})");
+		check(until(false, 3000), "stopped, for the count-in");
+		pump(500);
+		op(R"({"op":"click","id":731,"on":true,"ticks":6})");
+		check(answerOf(_published, 731) == "ok", "the click is taken");
+		const auto from = frames();
+		op(R"({"op":"click","id":733,"count":4,"bpm":120})");
+		op(record);
+		const bool plays = until(true, 8000);
+		const auto after = static_cast<double>(frames() - from) / 44100.0;
+		check(plays && after > 1.9 && after < 2.4, "four beats at 120 BPM, then the recording plays (" + std::to_string(after) + " s)");
+		op(R"({"op":"stop","id":734})");
+		check(until(false, 3000), "stopped again");
+		pump(500);
+		op(R"({"op":"click","id":735,"count":4,"bpm":120})");
+		op(record);
+		pump(200);
+		op(R"({"op":"click","id":736,"count":0})");
+		check(!until(true, 2500), "a count-in given up: nothing starts");
+		op(R"({"op":"click","id":737,"on":false})");
+	}
+
+	// The first step after a count-in is heard where the fifth click is, at every block size.
+	void countInMeetsTheSound(const bool _mm)
+	{
+		using Device = mdJucePlugin::NativeDevice;
+		for(const size_t block : {64, 441, 1024})
+		{
+			const auto heard = [&](const bool _clicks)
+			{
+				const auto d = Device::create(_mm ? md::MachineModel::Monomachine : md::MachineModel::Machinedrum);
+				std::vector<float> all;
+				const auto run = [&](const size_t _frames, const bool _keep)
+				{
+					for(size_t done = 0; done < _frames; done += block)
+					{
+						std::array<std::vector<float>, 12> buffers;
+						for(auto& b : buffers)
+							b.assign(block, 0.0f);
+						synthLib::TAudioInputs in{};
+						synthLib::TAudioOutputs out{};
+						for(size_t i = 0; i < in.size(); ++i)
+							in[i] = nullptr;
+						for(size_t i = 0; i < out.size(); ++i)
+							out[i] = i < buffers.size() ? buffers[i].data() : nullptr;
+						std::vector<synthLib::SMidiEvent> midiOut;
+						d->process(in, out, block, {}, midiOut);
+						if(_keep)
+							all.insert(all.end(), buffers[0].begin(), buffers[0].end());
+					}
+				};
+				run(30000, false);
+				d->applyCommand(md::DeskDevice::clickCommand(_clicks, 6));
+				d->applyCommand(md::DeskDevice::countInCommand(4, 125.0, _clicks));
+				d->applyCommand(Device::keyCommand(Device::Play));
+				run(6 * 21168, true);
+				return all;
+			};
+			auto c = heard(true);
+			const auto s = heard(false);
+			std::vector<int> clicks;
+			for(size_t i = 0, last = 0; i < c.size(); ++i)
+				if(std::fabs(c[i] - s[i]) > 1e-3f)
+				{
+					if(clicks.empty() || i - last > 4000)
+						clicks.push_back(static_cast<int>(i));
+					last = i;
+				}
+			const auto sound = static_cast<int>(std::find_if(s.begin(), s.end(), [](const float _s) { return std::fabs(_s) > 1e-3f; }) - s.begin());
+			const std::string at = "blocks of " + std::to_string(block);
+			const int off = clicks.empty() ? 1 << 20 : sound - clicks[0] - 4 * 21168;
+			const int fifth = clicks.size() < 5 ? 1 << 20 : clicks[4] - clicks[0] - 4 * 21168;
+			check(std::abs(off) <= (_mm ? 24 : 1), at + ": the first step after the count-in is on the beat (" + std::to_string(off) + " frames)");
+			check(clicks.size() >= 5 && std::abs(fifth) <= 16, at + ": and so is the click that goes on (" + std::to_string(fifth) + " frames, " + std::to_string(clicks.size()) + " clicks)");
+		}
+	}
+
 	void nativePanel(mdJucePlugin::AudioPluginAudioProcessor& _processor, mdJucePlugin::DeskSession& _session, std::vector<Value>& _published)
 	{
 		const auto op = [&](const std::string& _json) { _session.onPageMessage(*elektronData::json::parse(_json)); };
@@ -679,6 +773,8 @@ int main(const int _argc, char** const _argv)
 		nativePanel(*processor, *session, published);
 	else
 		nativeRecording(*processor, *session, published);
+	countIn(*processor, *session, published, mm);
+	countInMeetsTheSound(mm);
 	// 0.6 (LEARN, I-002): a note on that reaches the processor from the host goes through addMidiEvent to the page as
 	// midiIn (channel 0-15, note, velocity); one from the device or the editor does not, nor does a note off
 	{

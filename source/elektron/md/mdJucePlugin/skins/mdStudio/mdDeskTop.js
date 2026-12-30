@@ -35,6 +35,7 @@ function renderTop() {
 	/* wave 2: paused, ▶ blinks and goes on from the step it holds (mdDeskTransport.js) */
 	$("#play").classList.toggle("paused", !!S.paused);
 	$("#play").title = S.paused ? "Paused: ▶ goes on from the step (⇧Space); STOP in the menu ends it" : "Play / stop (Space). ⇧-click: pause. Right-click or ▾: Pause, Record, Panic";
+	DeskClick.even();
 	if (DeskTransport.tempoShown()) DeskTransport.refreshTempo();
 	$("#rec").setAttribute("aria-pressed", !!V.rec); $("#recled").classList.toggle("on", !!V.rec);
 	$("#rec").title = V.rec ? "Live recording: click a track's steps to play it, move a value to lock it. A moved value locks the track's next trig whose step has not started yet (the editor marks it). Hold Delete: erase the selected track's trigs as they play; press a value first, then hold Delete: its locks instead. REC again: stop recording, keep playing (Alt+Space)" : "Live recording, as RECORD + PLAY on the machine (Alt+Space: Alt + play)";

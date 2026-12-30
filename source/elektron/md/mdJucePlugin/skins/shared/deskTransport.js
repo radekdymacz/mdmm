@@ -36,6 +36,9 @@ const DeskTransport = (() => {
 			/* wave 7, the Monomachine only (a host with stepRecord): STEP RECORDING, while stopped */
 			...(h.stepRecord ? [{ id: "steprecord", label: st.step ? "Step record: done" : "Step record", key: "⇧-click ●", enabled: can.stepRecord !== false && (!!st.step || !(st.playing || st.paused)), run: () => h.stepRecord() }] : []),
 			"-",
+			{ id: "click", label: DeskClick.click ? "Click: off" : "Click: on", key: "⇧C", run: () => DeskClick.set("click", !DeskClick.click) },
+			{ id: "countin", label: DeskClick.count ? "Count-in: off" : "Count-in: on", enabled: !DeskClick.refused(), run: () => DeskClick.set("count", !DeskClick.count) },
+			"-",
 			{ id: "panic", label: "Panic: all voices off", key: "⌘.", enabled: can.panic !== false, run: () => h.panic() }
 		];
 		if (can.panic === false && why.panic) items.push({ note: why.panic });
@@ -82,6 +85,8 @@ const DeskTransport = (() => {
 		const v = q("#tpv"); if (v) v.textContent = (+host.bpm() || 0).toFixed(1);
 		const why = host.refused ? host.refused() : "";
 		pop.querySelectorAll("[data-tp]").forEach(b => { if (b.dataset.tp !== "close" && b.dataset.tp !== "glob") { b.disabled = !!why; b.title = why || b.dataset.title || ""; } });
+		pop.querySelectorAll("[data-ck]").forEach(b => { const c = b.dataset.ck === "count"; b.setAttribute("aria-pressed", String(c ? DeskClick.count : DeskClick.click));
+			if (c) { b.disabled = !!DeskClick.refused(); b.title = DeskClick.refused() || "Four clicks, then a live recording starts (when the machine stands). ■ or ● gives it up"; } });
 		if (linkOn() && !why) pop.querySelectorAll('[data-tp^="n"]').forEach(b => { b.disabled = true; b.title = "Link shares the tempo with the others: no nudge while it is on"; });
 		/* only when it changed: a message between a press and its click must not replace the key */
 		const s = q(".tsync"), row = host.sync ? syncRow() : ""; if (s && row !== s.dataset.row) { s.innerHTML = row; s.dataset.row = row; }
@@ -110,6 +115,7 @@ const DeskTransport = (() => {
 				<button class="tap" data-tp="tap" data-title="Tap the tempo (also ⇧B): four taps or more set it">TAP</button></div>
 			<div class="tr"><span class="ilab">Nudge</span><button data-tp="n-" data-title="Hold: 10 % slower while held (key -)">◂ −10 %<kbd>-</kbd></button><button data-tp="n+" data-title="Hold: 10 % faster while held (key =)">+10 % ▸<kbd>=</kbd></button><span class="hold">hold; let go = back</span></div>
 			<label class="tr"><input type="checkbox" id="tpdelay"${delayed() ? " checked" : ""}> Change on release <span class="hold">⌥-drag the tempo: once</span></label>
+			<div class="tr tclick"><span class="ilab">Click</span><button data-ck="click" title="A click on every beat while the machine plays; no recording has it (⇧C)">${rowIcon("click")}Click</button><button data-ck="count">${rowIcon("countin")}Count-in</button><span class="hold">before recording</span></div>
 			<div class="tr tsync"></div>
 			<label class="tr tlink" hidden title="PLAY and STOP here start and stop the other apps, and theirs this machine, at the bar. In Live, switch on Start Stop Sync in its Link settings too"><span class="ilab"></span><input type="checkbox" id="tplinkss"> Start and stop together <span class="hold"></span></label>
 			<div class="tnote">The tempo is global on the machine: a pattern does not store it, a song row can.</div>`;
@@ -118,6 +124,7 @@ const DeskTransport = (() => {
 		anchor.setAttribute("aria-expanded", "true");
 		draw(); place();
 		pop.addEventListener("click", e => {
+			const ck = e.target.closest("[data-ck]"); if (ck?.dataset.ck && !ck.disabled) { const w = ck.dataset.ck; DeskClick.set(w, !DeskClick[w]); draw(); return; }
 			const b = e.target.closest("[data-tp]"); if (!b || b.disabled) return;
 			const a = b.dataset.tp;
 			if (a === "close") { closeTempo(); return; }
@@ -177,4 +184,56 @@ const DeskTransport = (() => {
 
 	return { menuItems, openMenu, openTempo, closeTempo, tempoShown, refreshTempo: draw, nudgeKey, nudgeHeld: () => held, bindClick, delayed, setDelayed, nudged, clampBpm, NUDGE, setLink, linkOn, linkSlot };
 })();
-if (typeof module !== "undefined") module.exports = { DeskTransport };
+/* The click and the count-in, both editors (the TEMPO pop-up's row, the ▶ menu, ⇧C). The click is the machine's own
+   (elektronData/mdClick.h: mixed in after it, so nothing records it); here it is told what to do with one message,
+   {op: "click", on, ticks} and {op: "click", count, bpm}. All of it hangs on the bridge: before(message) sees each command on
+   its way, so every key and menu that starts a recording gets the count-in, and any transport command gives it up.
+     connect({send, playing, recording, ready, mult, bpm, hostTempo, ext, changed}): hostTempo() a DAW and ext() a MIDI clock
+     start the machine, as Link does: then there is no count-in (refused() says why).
+     even() tells the machine what changed (the page's top bar calls it when it draws). Both switches are this browser's. */
+const DeskClick = (() => {
+	const TICKS = { "1X": 6, "2X": 3, "3/2X": 4, "3/4X": 8 }, BEATS = 4;
+	let host = null, sent = "", until = 0, timers = [];
+	const read = k => { try { return localStorage.getItem("desk." + k) === "1"; } catch (_) { return false; } };
+	const state = { click: read("click"), count: read("countIn") };
+	const now = () => typeof performance !== "undefined" ? performance.now() : Date.now();
+	const counting = () => now() < until;
+	const show = n => { const r = typeof document !== "undefined" && document.querySelector("#rec"); if (r) { if (n) r.dataset.count = n; else delete r.dataset.count; } };
+	function even() {
+		if (!host) return;
+		if (!host.ready()) { sent = ""; return; }
+		const ticks = TICKS[host.mult()] || 6, k = state.click ? "on " + ticks : "";
+		if (k === sent) return;
+		sent = k; host.send({ op: "click", on: state.click, ticks });
+	}
+	function set(what, on) {
+		state[what] = !!on;
+		try { localStorage.setItem(what === "click" ? "desk.click" : "desk.countIn", on ? "1" : "0"); } catch (_) { }
+		if (what === "click") even();
+		host?.changed?.();
+	}
+	/* why a count-in has no place: something else starts the machine */
+	const refused = () => !host ? "" : host.hostTempo() ? "The DAW starts the machine: its own count-in is the one." : DeskTransport.linkOn() ? "Link starts at the bar: no count-in while it is on."
+		: host.ext() ? "The machine follows a MIDI clock: no count-in." : typeof window !== "undefined" && window.MDMM_WEB?.pair && !window.MDMM_WEB.pair.countIn ? "Not yet on the page with both machines." : "";
+	function over() { until = 0; timers.forEach(clearTimeout); timers = []; show(0); }
+	/* a command on its way to the machine; what comes back goes instead of it */
+	function before(m) {
+		if (!host || m.op === "click") return m;
+		const starts = m.op === "record" && (!m.mode || m.mode === "live");
+		if (counting()) {
+			if (!["play", "record", "stop", "pause", "resume", "playFrom", "panic"].includes(m.op)) return m;
+			over(); host.send({ op: "click", count: 0 });
+			return m.op === "panic" ? m : { op: "stop" };
+		}
+		if (["play", "resume", "playFrom", "record"].includes(m.op)) even();
+		if (!starts || !state.count || host.playing() || host.recording() || refused()) return m;
+		const bpm = Math.max(30, Math.min(300, +host.bpm() || 120)), beat = 60000 / bpm;
+		over(); until = now() + BEATS * beat; host.send({ op: "click", count: BEATS, bpm });
+		for (let i = 0; i < BEATS; i++) timers.push(setTimeout(() => show(BEATS - i), i * beat));
+		timers.push(setTimeout(over, BEATS * beat));
+		return m;
+	}
+	function connect(h) { host = h; even(); }
+	return { connect, even, before, set, refused, counting, get click() { return state.click; }, get count() { return state.count; } };
+})();
+if (typeof module !== "undefined") module.exports = { DeskTransport, DeskClick };

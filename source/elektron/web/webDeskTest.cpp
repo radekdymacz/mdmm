@@ -546,6 +546,18 @@ namespace
 		rig.packet({toMachine::Later, toMachine::Midi, 0xfa});
 		rig.run(700);
 		check(playingNow(), "and after four beats it plays");
+		// the same from the page: the desk holds the key back by itself
+		check(rig.say(R"({"op":"stop"})").empty() && !playingNow(), "stopped");
+		rig.page(R"([{"op":"click","on":true,"ticks":6},{"op":"click","count":4,"bpm":240},{"op":"record"}])");
+		rig.run(600);
+		check(!playingNow(), "the page's count-in: the recording waits");
+		rig.run(1000);
+		check(playingNow(), "and starts after it");
+		rig.say(R"({"op":"stop"})");
+		rig.page(R"([{"op":"click","count":4,"bpm":240},{"op":"record"}])");
+		rig.run(200);
+		rig.say(R"({"op":"click","count":0})", 1500);
+		check(!playingNow(), "given up: nothing starts");
 	}
 
 	// What a count-in is for: the first step is heard where the fifth click would be. The machines take different times from a

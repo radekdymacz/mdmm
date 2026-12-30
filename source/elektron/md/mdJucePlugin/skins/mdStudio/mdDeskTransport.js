@@ -67,6 +67,10 @@ const TEMPO_HOST = {
 		ext: () => Docs.global?.control?.tempoIn === "external", setExt: on => globSend("tempoIn", on),
 		global: () => document.getElementById("globkey")?.click() }
 };
+DeskClick.connect({ send: m => Bridge.send(m), playing: () => V.playing, recording: () => !!V.rec, ready: () => V.loaded && V.lifecycle === "ready" && canDo(V, "liveRecord"), mult: () => V.mult, bpm: () => V.bpm,
+	hostTempo: () => !!V.hostTempo, ext: () => Docs.global?.control?.tempoIn === "external", changed: () => DeskTransport.refreshTempo() });
+Bridge.setBefore(m => DeskClick.before(m));
+Keys.bind({ id: "click", short: "Click", scope: "any", keys: ["C"], mod: "shift", group: "Transport", does: "The click on every beat, on or off (also in the TEMPO window, with the count-in)", when: () => kbOn(), run: () => { DeskClick.set("click", !DeskClick.click); toast(DeskClick.click ? "Click on: every beat while it plays." : "Click off."); } });
 function openTempo() { const b = $("#bpm"); if (b) DeskTransport.openTempo(b, TEMPO_HOST); }
 
 /* ===== play from a song row ===== */

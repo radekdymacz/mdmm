@@ -9,7 +9,7 @@ let failures = 0;
 const check = (ok, what) => { console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failures++; };
 const HERE = __dirname, read = f => fs.readFileSync(path.join(HERE, f), "utf8");
 const ROOT = path.join(HERE, "..", "..", "..", "..", "..", "..");
-const { DeskTransport } = require("./deskTransport.js");
+const { DeskTransport, DeskClick } = require("./deskTransport.js");
 
 /* the menu: stopped, playing, paused; what each entry runs */
 const ran = [];
@@ -33,6 +33,26 @@ m = DeskTransport.menuItems({ playing: true, can: { transport: true, record: tru
 check(byId(m, "panic").enabled === false && m.some(x => x && x.note === "Press STOP twice on the machine."), "panic off: the entry is off and the reason is a line under it");
 m = DeskTransport.menuItems({ playing: true, can: { transport: false } }, host);
 check(byId(m, "play").enabled === false && byId(m, "pause").enabled === false, "no transport: Play and Pause are off");
+
+/* the click and the count-in: what goes to the machine for each command */
+{
+	const f = { playing: false, rec: false, ready: true, mult: "1X", daw: false }, out = [];
+	DeskClick.connect({ send: x => out.push(x), playing: () => f.playing, recording: () => f.rec, ready: () => f.ready, mult: () => f.mult, bpm: () => 120, hostTempo: () => f.daw, ext: () => false });
+	const go = m => { const r = DeskClick.before(m); out.push(r); return out.splice(0).map(x => x.op + (x.on != null ? ":" + x.on + ":" + x.ticks : "") + (x.count != null ? ":" + x.count : "")).join(" "); };
+	check(go({ op: "play" }) === "play" && go({ op: "record" }) === "record", "both off: nothing but the command");
+	DeskClick.set("click", true);
+	check(out.length === 1 && out[0].on === true && out.splice(0)[0].ticks === 6, "the click on: told at once");
+	f.mult = "2X"; check(go({ op: "play" }) === "click:true:3 play" && go({ op: "play" }) === "play", "another speed: told before the next play, once");
+	DeskClick.set("count", true); out.length = 0;
+	check(go({ op: "play" }) === "play" && go({ op: "record", mode: "grid" }) === "record", "a count-in only before a live recording");
+	check(go({ op: "record", mode: "live" }) === "click:4 record" && DeskClick.counting(), "four beats, then the recording waits behind them");
+	check(go({ op: "param" }) === "param" && go({ op: "record" }) === "click:0 stop" && !DeskClick.counting(), "RECORD again while it counts: given up, nothing starts");
+	f.playing = true; check(go({ op: "record" }) === "record", "while it plays: at once"); f.playing = false;
+	f.daw = true; check(go({ op: "record" }) === "record" && /DAW/.test(DeskClick.refused()), "in a DAW: none, and the reason"); f.daw = false;
+	f.ready = false; DeskClick.even(); f.ready = true; DeskClick.even();
+	check(out.splice(0).length === 1, "a machine that starts again is told again");
+	DeskClick.set("click", false); DeskClick.set("count", false);
+}
 
 /* the nudge's numbers */
 check(DeskTransport.nudged(120, 10) === 132 && DeskTransport.nudged(120, -10) === 108, "nudge: 10 % of 120 BPM is 132 and 108");

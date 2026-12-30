@@ -44,6 +44,7 @@ namespace mdJucePlugin
 			{
 				m_latency = m_machine.latency();
 				m_machine.getState(m_fresh);
+				m_heldMidi.reserve(256);
 			}
 
 			uint8_t baseChannel() const override { return m_machine.global().baseChannel; }
@@ -67,8 +68,29 @@ namespace mdJucePlugin
 
 			bool applyCommand(const synthLib::DeviceCommand& _command) override
 			{
+				if(md::DeskDevice::applyClick(m_click, _command, getSamplerate()))
+				{
+					if(_command.kind == static_cast<uint32_t>(md::DeskDevice::CommandKind::CountIn))
+					{
+						// the machine starts so much earlier that its first step sounds on the beat
+						m_click.aim([this](const uint32_t _ahead) { return m_machine.trigDelay(static_cast<int>(_ahead)); });
+						m_laterCount = 0;
+					}
+					return true;
+				}
 				if(_command.kind != g_keyCommand)
 					return false;
+				const bool plays = (_command.a >= Trig1 && _command.a < PanelKey) || _command.a == Knob;
+				if(!m_click.waiting() || plays)
+					return key(_command);
+				if(m_laterCount == m_later.size())
+					return false;
+				m_later[m_laterCount++] = _command;
+				return true;
+			}
+
+			bool key(const synthLib::DeviceCommand& _command)
+			{
 				if(_command.a == Play)
 					m_machine.play();
 				else if(_command.a == Stop)
@@ -85,16 +107,25 @@ namespace mdJucePlugin
 
 			bool sendMidi(const synthLib::SMidiEvent& _ev, std::vector<synthLib::SMidiEvent>&) override
 			{
-			if(!_ev.sysex.empty())
-				m_machine.receive(_ev.sysex.data(), _ev.sysex.size(), _ev.offset);
-			else if(_ev.a >= 0x80)
-			{
-				const std::array<uint8_t, 3> m{_ev.a, _ev.b, _ev.c};
-				const auto status = _ev.a & 0xf0;
-				const size_t size = _ev.a >= 0xf4 ? 1 : _ev.a == 0xf2 ? 3 : _ev.a > 0xf0 || status == 0xc0 || status == 0xd0 ? 2 : 3;
-				m_machine.receive(m.data(), size, _ev.offset);
-			}
+				// the block in which a count-in ends is made in two parts: what comes for it waits to know its part
+				if(m_click.waiting())
+					m_heldMidi.push_back(_ev);
+				else
+					take(_ev, _ev.offset);
 				return true;
+			}
+
+			void take(const synthLib::SMidiEvent& _ev, const uint32_t _offset)
+			{
+				if(!_ev.sysex.empty())
+					m_machine.receive(_ev.sysex.data(), _ev.sysex.size(), _offset);
+				else if(_ev.a >= 0x80)
+				{
+					const std::array<uint8_t, 3> m{_ev.a, _ev.b, _ev.c};
+					const auto status = _ev.a & 0xf0;
+					const size_t size = _ev.a >= 0xf4 ? 1 : _ev.a == 0xf2 ? 3 : _ev.a > 0xf0 || status == 0xc0 || status == 0xd0 ? 2 : 3;
+					m_machine.receive(m.data(), size, _offset);
+				}
 			}
 
 			void processAudio(const synthLib::TAudioInputs& _inputs, const synthLib::TAudioOutputs& _outputs, const size_t _samples) override
@@ -104,38 +135,87 @@ namespace mdJucePlugin
 				float* out[6]{};
 				for(size_t i = 0; i < 6; ++i)
 					out[i] = _outputs[i];
-				m_machine.render(in, out, _samples);
+				// a count-in ends in this block: up to the very frame the start is due, then what waited for it
+				m_split = 0;
+				if(m_click.waiting() && m_click.startsIn() < _samples)
+				{
+					m_split = static_cast<uint32_t>(m_click.startsIn());
+					if(m_split)
+					{
+						takeHeld(0, m_split);
+						m_machine.render(in, out, m_split);
+						if(m_machine.hasOutput())
+							m_early = m_machine.takeOutput();
+					}
+					m_click.started();
+					for(size_t i = 0; i < m_laterCount; ++i)
+						key(m_later[i]);
+					m_laterCount = 0;
+				}
+				takeHeld(m_split, ~uint32_t{0});
+				m_heldMidi.clear();
+				const float* const restIn[2]{in[0] ? in[0] + m_split : nullptr, in[1] ? in[1] + m_split : nullptr};
+				float* restOut[6]{};
+				for(size_t i = 0; i < 6; ++i)
+					restOut[i] = out[i] ? out[i] + m_split : nullptr;
+				m_machine.render(restIn, restOut, _samples - m_split);
 				m_audition.mix(out[0], out[1], _samples, getSamplerate());
+				const auto s = m_machine.status();
+				m_click.mix(out[0], out[1], _samples, s.playing ? s.step : -1, getSamplerate(), stepSound(_samples));
 				m_frames.fetch_add(_samples, relaxed);
 				publish();
 			}
 
 			void readMidiOut(std::vector<synthLib::SMidiEvent>& _midiOut) override
 			{
-			if(!m_machine.hasOutput())
-				return;
-			for(const auto& m : m_machine.takeOutput())
+				for(const auto& m : m_early)
+					give(m, 0, _midiOut);
+				m_early.clear();
+				if(!m_machine.hasOutput())
+					return;
+				for(const auto& m : m_machine.takeOutput())
+					give(m, m_split, _midiOut);
+			}
+
+			static void give(const typename Machine::Message& _m, const uint32_t _after, std::vector<synthLib::SMidiEvent>& _midiOut)
 			{
-				if(m.data.empty())
-					continue;
+				if(_m.data.empty())
+					return;
 				synthLib::SMidiEvent e(synthLib::MidiEventSource::Device);
-				e.offset = m.offset;
-				if(m.data[0] == 0xf0)
-					e.sysex.assign(m.data.begin(), m.data.end());
+				e.offset = _m.offset + _after;
+				if(_m.data[0] == 0xf0)
+					e.sysex.assign(_m.data.begin(), _m.data.end());
 				else
 				{
-					e.a = m.data[0];
-					e.b = m.data.size() > 1 ? m.data[1] : 0;
-					e.c = m.data.size() > 2 ? m.data[2] : 0;
+					e.a = _m.data[0];
+					e.b = _m.data.size() > 1 ? _m.data[1] : 0;
+					e.c = _m.data.size() > 2 ? _m.data[2] : 0;
 				}
 				_midiOut.push_back(std::move(e));
 			}
+
+			// The held messages of one part of the block, their offsets counted from its start.
+			void takeHeld(const uint32_t _from, const uint32_t _to)
+			{
+				for(const auto& e : m_heldMidi)
+					if(e.offset >= _from && e.offset < _to)
+						take(e, e.offset - _from);
+			}
+
+			// Where the step that plays is heard, in frames from the start of the block just made.
+			size_t stepSound(const size_t _samples) const
+			{
+				const int ago = m_machine.stepAge();
+				return static_cast<size_t>(std::max(0, static_cast<int>(_samples) - ago + static_cast<int>(m_machine.trigDelay(-ago))));
 			}
 
 			Machine m_machine;
 
 		private:
 			std::vector<uint8_t> m_fresh;
+			std::vector<synthLib::SMidiEvent> m_heldMidi;
+			std::vector<typename Machine::Message> m_early;
+			uint32_t m_split = 0;
 		};
 
 		class MachinedrumDevice final : public DeviceOf<mdNative::Machinedrum>

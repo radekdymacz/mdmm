@@ -828,6 +828,18 @@
 			"area": "Steps"
 		},
 		{
+			"id": "click",
+			"scope": "any",
+			"keys": [
+				"C"
+			],
+			"mod": "shift",
+			"group": "Transport",
+			"does": "The click on every beat, on or off (also in the TEMPO window, with the count-in)",
+			"short": "Click",
+			"dispatched": true
+		},
+		{
 			"id": "pause",
 			"scope": "any",
 			"keys": [
@@ -2857,6 +2869,18 @@
 			"mod": "",
 			"group": "Kit library, pattern chooser",
 			"does": "Close"
+		},
+		{
+			"id": "click",
+			"scope": "any",
+			"keys": [
+				"C"
+			],
+			"mod": "shift",
+			"group": "Transport",
+			"does": "The click on every beat, on or off (also in the TEMPO window, with the count-in)",
+			"short": "Click",
+			"dispatched": true
 		},
 		{
 			"id": "pause",

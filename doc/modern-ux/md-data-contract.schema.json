@@ -8265,6 +8265,48 @@
         },
         {
           "type": "object",
+          "description": "host: the metronome, mixed in after the machine, so nothing records it: on with ticks, the 24ths of a beat a step lasts (6 at 1X, 3 at 2X, 4 at 3/2X, 8 at 3/4X); count: a count-in of so many beats at bpm, and the play or record sent next waits for its end (heard false: it waits in silence); count 0 gives it up and drops what waits",
+          "required": ["op"],
+          "properties": {
+            "op": {
+              "const": "click"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "on": {
+              "type": "boolean"
+            },
+            "ticks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16
+            },
+            "bpm": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 300
+            },
+            "heard": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
           "description": "host: I-032: the Mix page's output meters: on while the page shows Mix, off when it leaves; the plug-in then sends mixLevels messages (about 25 a second) and the audio thread measures the outputs, or neither",
           "required": ["op", "on"],
           "properties": {

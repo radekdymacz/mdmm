@@ -142,7 +142,9 @@ const Bridge = (() => {
 	   the request's, given here: a value of the caller's there is lost, so it is
 	   logged (a notice's number went that way until the codex review of 2026-10:
 	   it travels as noticeAnswer's "notice"). */
+	let before = null;	/* DeskClick (deskTransport.js): a command that starts or stops the machine passes it */
 	function send(msg, opt = {}) {
+		if (before) msg = before(msg);
 		const i = opt.key ? queue.findIndex(q => q.key === opt.key) : -1;
 		if (i >= 0 && opt.merge) msg = opt.merge(queue[i].msg, msg);
 		if (i < 0 && msg.id != null) log("send " + msg.op + ": its own id " + msg.id + " is replaced by the request's");
@@ -172,7 +174,7 @@ const Bridge = (() => {
 	if (T.up() && typeof requestAnimationFrame === "function") requestAnimationFrame(() => log("painted"));
 	window.addEventListener("error", e => log("page error: " + e.message + " @" + e.lineno + " " + (e.error && e.error.stack || "")));
 	return {
-		send, log, onMessage: h => handlers.push(h),
+		send, log, setBefore: f => { before = f; }, onMessage: h => handlers.push(h),
 		gesture: () => nextGesture++,
 		ready: () => { queue.push({ msg: { op: "ready" } }); flush(); }
 	};

@@ -55,6 +55,7 @@ namespace deskHost
 		DropRom,
 		DropSyx,			// a .syx dropped on the window: its import preview, as a chosen one's
 		DropSample,			// a sample dropped on the window: into a UW ROM slot, as a chosen one
+		Click,				// the metronome and the count-in (elektronData::Click), mixed in after the machine
 		OutputGain,			// I-021: the editor's volume (the plug-in's output gain, after the emulation)
 		MemoryKeep,			// I-024: KEEP MEMORY on or off (the machine memory file for new sessions)
 		MemoryFactory,		// I-024: RESET MACHINE… > Start from factory memory (the file goes; the page asked the user first)

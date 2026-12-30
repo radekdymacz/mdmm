@@ -1341,6 +1341,22 @@ const MmJourneys = (() => {
 		],
 		async tidy(u) { if (!$1("#deskmenu").hidden) u.key("Escape"); await shelfTidy(u); if ($1('[data-set="songpick"]')) { u.click('[data-set="songpick"] button[data-v="pattern"]'); await sleep(400); } }
 	};
+	/* the click and the count-in (deskTransport.js DeskClick): the TEMPO window's keys, the beats on the REC key, given up */
+	const clickCount = {
+		name: "mm-click-count-in", proves: [],
+		steps: [
+			go("seq"),
+			{ say: "stop; click the tempo, click Click and Count-in: both are lit and the machine is told", act: async (u, c) => { if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } c.out = []; c.send0 = Bridge.send; Bridge.send = (m, o) => { if (["click", "record", "stop"].includes(m.op)) c.out.push(m.op + (m.on != null ? ":" + m.on + m.ticks : "") + (m.count != null ? ":" + m.count : "")); return c.send0.call(Bridge, m, o); };
+				u.click("#bpm"); await until(() => $1("#tempopop"), 1500); for (const k of ["click", "count"]) if ($1(`[data-ck="${k}"]`).getAttribute("aria-pressed") === "true") { u.click(`[data-ck="${k}"]`); await sleep(80); } c.out.length = 0;
+				u.click('[data-ck="click"]'); await sleep(100); u.click('[data-ck="count"]'); await sleep(200); Journey.snapshot("mm-click-window"); },
+				screen: c => ok($all('[data-ck][aria-pressed="true"]').length === 2 && /^click:true\d$/.test(c.out.join()), c.out.join(" ")) },
+			{ say: "Escape, then Alt+Space: four beats on the REC key before the recording", act: async (u, c) => { u.key("Escape"); await sleep(150); c.out.length = 0; document.activeElement?.blur?.(); u.key(" ", { code: "Space", alt: true }); await sleep(150); c.n = $1("#rec").dataset.count; c.sent = c.out.join(" "); Journey.snapshot("mm-count-in"); },
+				screen: c => ok(c.n === "4" && /click:4/.test(c.sent), `count ${c.n}, sent ${c.sent}`) },
+			{ say: "Alt+Space again while it counts: given up", act: async (u, c) => { c.out.length = 0; u.key(" ", { code: "Space", alt: true }); await sleep(200); }, screen: c => ok($1("#rec").dataset.count == null && c.out.includes("click:0"), "sent " + c.out.join(" ")) },
+			{ say: "Shift+C: the click is off", act: async (u, c) => { c.out.length = 0; u.key("C", { shift: true }); await sleep(200); }, screen: c => ok(!DeskClick.click && /^click:false\d$/.test(c.out.join()), "sent " + c.out.join()) }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("click", false); DeskClick.set("count", false); if ($1("#tempopop")) u.key("Escape"); await sleep(300); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } }
+	};
 	/* Loop song (deskSongSlots.js SongLoop): an endless loop to row 1 before END, a pattern added at the end goes before it */
 	const songLoopKey = {
 		name: "mm-song-loop-key", proves: [],
@@ -5106,7 +5122,7 @@ const MmJourneys = (() => {
 	};
 	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
-		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, reviewSix, scaleGrid, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, scaleGrid, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
 		valueKeys, lfoFollows, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,

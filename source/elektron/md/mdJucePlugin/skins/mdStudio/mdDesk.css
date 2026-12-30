@@ -2709,6 +2709,11 @@ header.top.tf5 .lcdpanel .syncf b{display:none}
 .tempopop .tr{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--print2,inherit)}
 .tempopop .tr .ilab{min-width:58px}
 .tempopop .tr .hold{font:11px var(--mono,monospace);color:var(--print3,inherit);margin-left:auto}
+.tempopop .tclick button{display:inline-flex;align-items:center;gap:6px}
+.tempopop .tclick button[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+/* the beats left of a count-in, on the REC key */
+#rec[data-count]{position:relative;color:transparent!important}
+#rec[data-count]::after{content:attr(data-count);position:absolute;inset:0;display:grid;place-items:center;font:22px var(--pix,monospace);color:var(--ink)}
 .tempopop .tsync .tglob{margin-left:auto}
 .tempopop .tsync .seg{display:inline-flex;gap:2px}
 .tempopop .tsync .seg button{padding:0 9px}
