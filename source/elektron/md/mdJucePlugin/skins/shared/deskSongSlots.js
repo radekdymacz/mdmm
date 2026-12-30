@@ -254,3 +254,14 @@ const SongMarks = (() => {
 	}
 	return { marks, html, fit, watch };
 })();
+
+/* The song that goes round (both editors): its last row before END is a loop to row 1, for ever. One key puts it there and
+   takes it away. A row added at the end goes before it, since what stands after an endless loop is never played. */
+const SongLoop = (() => {
+	const row = rows => { const i = rows.length - 2, r = rows[i]; return r && r.type === "loop" && r.to === 0 && r.count === Infinity ? i : -1; };
+	const on = rows => row(rows) >= 0, end = rows => on(rows) ? row(rows) : rows.length - 1;
+	/* where a pattern goes that is added after row `sel` */
+	const next = (rows, sel) => Math.min(sel + 1, end(rows));
+	const key = rows => `<button class="ptog songloop${on(rows) ? " on" : ""}" data-songloop="1" aria-pressed="${on(rows)}"${rows.some(r => !r.type) ? "" : " disabled"} title="${on(rows) ? "The song starts over at its end. Click: it stops there." : "The song stops at its end. Click: it starts over, until you stop it."}"><i class="led"></i>Loop song</button>`;
+	return { row, on, end, next, key };
+})();

@@ -168,7 +168,7 @@
 <p>On the machine a T replaces the TRN value. The editor shows both.</p>
 <p>The <b class="gd-ui">Arrangement</b> header counts the rows, out of 200. While the song plays, it reads Playing and the machine's place in bars and beats. The line under the chip in the <b class="gd-ui">Songs</b> column shows the song's rows, its length in bars and its playing time at the current tempo. On the Song workspace the LCD's second line shows the same: SONG, ROWS, BARS and TIME.</p>
 <h4 class="gd-h3" id="when-the-machine-hears-an-edit">When the machine hears an edit</h4>
-<p>The editor writes each edit into the song on the machine. An edit made while the machine is stopped plays at the next start. An edit made while the song plays is heard from the next start of the song. An edit made in pattern mode is there when you switch to song mode.</p>
+<p>The editor writes each edit into the song on the machine. An edit made while the machine is stopped plays at the next start. With our own engine, an edit made while the song plays is heard at once: add a pattern while the last row plays, and it plays next. With the machine's ROM, it is heard from the next start of the song. An edit made in pattern mode is there when you switch to song mode.</p>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>With a real Monomachine over MIDI, edits wait until the machine takes them. The sync field at the right of the LCD, which normally reads Sync, reads SEND and the number of edits that wait. Click it and follow the steps.</p></aside>
 </div></section>
 <section class="gd-sec" id="song-edit-transport" aria-labelledby="song-edit-transport-h">
@@ -185,6 +185,8 @@
 <p>On the machine a loop is a value of the PAT column, after END. In the editor a loop is a command row of its own.</p>
 <ol class="gd-steps"><li>Select the last row of the part to repeat.</li><li>Click <b class="gd-ui">Add loop</b> in the <b class="gd-ui">Selected</b> header. A loop row goes in after it. Its cell reads ↺ and the row it goes back to, with ×2 under it.</li><li>Click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> beside <b class="gd-ui">Back to</b> to set the first row of the part.</li><li>Click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> beside <b class="gd-ui">Times</b> to set how many times the part plays, 1 to 63. Click <b class="gd-ui">Forever</b> for a loop that never ends. The cell shows ∞.</li></ol>
 <figure class="gd-shot"><a class="gd-zoom" href="/guide/shots/e2e-mm-song-row-inspector.webp" aria-label="Open the picture full size: A loop row: its command, the row it goes back to and how many times"><img src="/guide/shots/e2e-mm-song-row-inspector.webp" width="1440" height="924" alt="A loop row: its command, the row it goes back to and how many times" loading="lazy"></a><figcaption>A loop row: its command, the row it goes back to and how many times</figcaption></figure>
+<h4 class="gd-h3" id="a-song-that-starts-over">A song that starts over</h4>
+<p>Click <b class="gd-ui">Loop song</b> beside <b class="gd-ui">Arrangement</b>. The song starts over at its end until you press <kbd class="gd-key">[SPACE]</kbd>. The editor puts a loop row for this before END, back to row 001 for ever. A pattern you add at the end goes in before it. Click <b class="gd-ui">Loop song</b> again to take the loop out: the song stops at its end.</p>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>Loops can sit inside other loops.</p></aside>
 </div></section>
 <section class="gd-sec" id="song-jump" aria-labelledby="song-jump-h">

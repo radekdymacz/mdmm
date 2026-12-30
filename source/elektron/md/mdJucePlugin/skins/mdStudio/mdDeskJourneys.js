@@ -1329,6 +1329,22 @@ const MdJourneys = (() => {
 		],
 		async tidy(u) { if (!$1("#deskmenu").hidden) u.key("Escape"); await shelfTidy(u); }
 	};
+	/* Loop song (deskSongSlots.js SongLoop): an endless loop to row 1 before END, a pattern added at the end goes before it */
+	const songLoopKey = {
+		name: "md-song-loop-key", proves: [],
+		steps: [
+			go("song"),
+			{ say: "song mode; add a pattern, Loop song: a loop for ever to row 1 stands before END", act: async (u, c) => {
+				u.click('[data-set="songpick"] button[data-v="song"]'); await sleep(900); c.n0 = V.song.length; if (SongLoop.on(V.song)) { u.click("[data-songloop]"); await sleep(500); c.n0--; }
+				u.click('.scell[data-row="' + (c.n0 - 1) + '"]'); await sleep(150); u.click('[data-addpat="1"]'); await sleep(500); u.click("[data-songloop]"); },
+				screen: c => ok(SongLoop.on(V.song) && V.song.length === c.n0 + 2 && $1("[data-songloop]").getAttribute("aria-pressed") === "true", V.song.length + " rows of " + c.n0), within: 5000 },
+			{ say: "with END selected, add another pattern: it goes before the loop", act: async (u, c) => { u.click('.scell[data-row="' + (c.n0 + 1) + '"]'); await sleep(150); u.click('[data-addpat="2"]'); await sleep(500); c.at = V.song[c.n0]; },
+				screen: c => ok(SongLoop.on(V.song) && c.at.pat === 2, JSON.stringify(c.at)), within: 5000 },
+			{ say: "take the loop and the two patterns out again", act: async (u, c) => { u.click("[data-songloop]"); await sleep(400); for (const i of [c.n0, c.n0 - 1]) { u.click('.scell[data-row="' + i + '"]'); await sleep(150); u.click('[data-rowact="del"]'); await sleep(400); } },
+				screen: c => ok(V.song.length === c.n0 && !SongLoop.on(V.song), V.song.length + " rows, " + c.n0 + " before"), within: 5000 }
+		],
+		async tidy(u) { u.click('[data-set="songpick"] button[data-v="pattern"]'); await sleep(400); }
+	};
 	/* the mute pads (deskMutes.js): a tap mutes, a held pad is a solo for as long as it is held, On the bar waits for the pattern's end */
 	const mutePads = {
 		name: "md-mute-pads", proves: [],
@@ -4028,7 +4044,7 @@ const MdJourneys = (() => {
 		shapeSound, typeValue, arrows, lfoFollows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,

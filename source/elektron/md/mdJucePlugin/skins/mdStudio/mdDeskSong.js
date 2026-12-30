@@ -127,7 +127,7 @@ function renderSong() {
 	};
 	const hint = { pattern: "A pad click goes to that pattern (queued; ⇧-click now). The machine plays patterns.",
 		song: `A pad click adds a row after row ${String(S.songSel + 1).padStart(3, "0")} (or drag it onto the grid). The machine plays the song.` }[pick] || "";
-	const tip = { chain: "The machine plays its own chain (live, one bank, loops). Clear it in CHAIN, or pick a pattern.", song: "SONG mode: the machine plays the stored song (an edit made while it plays is heard from the next start).", pattern: "PATTERN mode: the machine plays this pattern and stays on it." }[plays.kind];
+	const tip = { chain: "The machine plays its own chain (live, one bank, loops). Clear it in CHAIN, or pick a pattern.", song: `SONG mode: the machine plays the song${V.songReload && V.playing ? " as it was at the start: your edits are heard from the next start" : ""}.`, pattern: "PATTERN mode: the machine plays this pattern and stays on it." }[plays.kind];
 	const palette = `<div class="chainrow playsline"><span class="lcdchip playschip ${plays.kind}" id="songPlays" title="${tip}">${playsText()}</span></div>
   <div class="banks">${[..."ABCDEFGH"].map((b, k) => `<button class="bank ${k === S.bank ? "on" : ""}" data-bank="${k}"><i class="led"></i>${b}</button>`).join("")}</div>
   <div class="pgridp">${Array.from({ length: 16 }, (_, k) => pad(S.bank * 16 + k)).join("")}</div>
@@ -155,7 +155,7 @@ function renderSong() {
 	const mode = (V.songMode === true ? "songmode" : V.songMode === false ? "patmode" : "") + (V.songMode === true && V.playing ? " songplaying" : "");
 	$("#main").innerHTML = `<div class="songui lay2 withlib ${mode}">${SongSlots.html()}<div class="songleft"><section class="card whatplays ${V.songMode === true ? "song" : V.songMode === false ? "pattern" : ""} ${chain ? "chainmode" : ""}">${head}${palette}</section>
    ${!chain ? `<section class="card"><header><h3 title="The row selected in the arrangement">Selected</h3><span class="rowacts">${iconKey("playfrom", "Play from here", "SONG mode, the row from its first step (Enter)", 'data-rowact="from"')}${iconKey("left", "Move left", "", 'data-rowact="up"')}${iconKey("right", "Move right", "", 'data-rowact="down"')}${SecKeys.some("copy", "paste")}${iconKey("dup", "Duplicate", "the same row again, after this one", 'data-rowact="dup"')}${iconKey("loop", "Add loop", "a loop row after this one", 'data-rowact="loop"')}${iconKey("clear", "Delete row", "(Delete)", 'data-rowact="del"', "danger")}</span></header><div class="insp">${insp}</div></section>` : ""}</div>
-  <section class="card arrcard"><header><h3>Arrangement</h3><span class="arrstate" id="arrstate">${arrState()}</span><span class="note">${V.song.length} of 256 rows</span>${helpDot("Drag patterns onto the grid. Drag a row to move it. Right-click a row for its actions. Delete removes it.")}</header>
+  <section class="card arrcard"><header><h3>Arrangement</h3>${SongLoop.key(V.song)}<span class="arrstate" id="arrstate">${arrState()}</span><span class="note">${V.song.length} of 256 rows</span>${helpDot("Drag patterns onto the grid. Drag a row to move it. Right-click a row for its actions. Delete removes it.")}</header>
     <div class="durbar" title="Song shape by time (length × repeats); in SONG mode it fills up to the row that plays">${V.song.map((r, i) => r.type ? `<i class="db dbm" data-i="${i}"></i>` : `<i class="db ${i === S.songSel ? "sel" : ""}" data-row="${i}" data-i="${i}" style="flex:${rowLen(r) * r.rep} 1 0"></i>`).join("")}</div>
     <div class="slotgrid" id="tl">${Array.from({ length: 16 }, (_, line) => `<span class="sglab">${String(line * 16 + 1).padStart(3, "0")}</span>${Array.from({ length: 16 }, (_, c) => {
 		const i = line * 16 + c, r = V.song[i];
@@ -198,14 +198,20 @@ SongSlots.init({
 	copyTo: (from, to) => cmd("songCopyTo", { from, to }),
 	redraw: () => render() });
 /* the arrangement's header and frame: the mode and the transport apart (PLAYING only while the song really plays) */
-function arrState() { return V.songMode === true ? (V.playing ? "Playing" : "Song mode · stopped") : V.songMode === false ? "Pattern mode · song not playing" : ""; }
+function arrState() { return V.songMode === true ? (V.playing ? "Playing" : "Stopped") : V.songMode === false ? "Not playing" : ""; }
+/* a row to another place; a loop's target goes with its row, but a song that goes round still starts at row 1: one undo step */
+function songMove(from, to) {
+	const g = Bridge.gesture(), l = SongLoop.row(V.song);
+	songCmd("rowMove", { from, to, g });
+	if (l >= 0 && from !== l && to !== l && (from === 0 || to === 0)) songCmd("rowSet", { i: l, row: rowToContract(V.song[l], patLen), g });
+}
 function songAction(a) {
 	const i = S.songSel, r = V.song[i];
 	if (a === "from") { playFromRow(i); return; }
 	if (a === "del") { if (r.type === "end") return; songCmd("rowDelete", { i }); S.songSel = Math.max(0, Math.min(i, V.song.length - 2)); }
 	if (a === "dup" && !r.type) { songCmd("rowInsert", { i: i + 1, row: rowToContract(r, patLen) }); S.songSel = i + 1; }
-	if (a === "up" && i > 0 && r.type !== "end") { songCmd("rowMove", { from: i, to: i - 1 }); S.songSel = i - 1; }
-	if (a === "down" && i < V.song.length - 2 && r.type !== "end") { songCmd("rowMove", { from: i, to: i + 1 }); S.songSel = i + 1; }
+	if (a === "up" && i > 0 && r.type !== "end") { songMove(i, i - 1); S.songSel = i - 1; }
+	if (a === "down" && i < V.song.length - 2 && r.type !== "end") { songMove(i, i + 1); S.songSel = i + 1; }
 	if (a === "loop") { const at = r.type === "end" ? i : i + 1; songCmd("rowInsert", { i: at, row: { kind: "loop", target: Math.max(0, at - 1), repeats: 1 } }); S.songSel = at; }
 }
 function songStep(k, d) {
@@ -230,6 +236,7 @@ function showTarget(t) {
 /* the Song's clicks (the router's, mdDeskRender.js CLICKS): true when the click was theirs */
 function clickSong(e) {
 	if (S.ws !== "song") return false;
+	if (e.target.closest("[data-songloop]")) { const i = SongLoop.row(V.song); if (i >= 0) songCmd("rowDelete", { i }); else songCmd("rowInsert", { i: V.song.length - 1, row: rowToContract({ type: "loop", to: 0, count: Infinity }, patLen) }); return true; }
 	const bk = e.target.closest("[data-bank]"); if (bk) { S.bank = +bk.dataset.bank; render(); return true; }
 	const pk = e.target.closest('[data-set="songpick"] button[data-v]'); if (pk) { songPickSet(pk.dataset.v); return true; }
 	const pg = e.target.closest("[data-patgo]"); if (pg) { const p = +pg.dataset.patgo; if (e.shiftKey) cmd("select", { p, now: true }); else goPattern(p); return true; }
@@ -242,7 +249,7 @@ function clickSong(e) {
 	}
 	const rmk = e.target.closest("[data-rowmarks]"); if (rmk) { S.songSel = +rmk.closest(".scell").dataset.row; S.songMore = true; render(); return true; }
 	if (e.target.closest("[data-rowmore]")) { S.songMore = !S.songMore; render(); return true; }
-	const ap = e.target.closest("[data-addpat]"); if (ap) { if (V.song.length >= 256) { toast("A song holds 256 rows."); return true; } let at = S.songSel + 1; if (V.song[S.songSel]?.type === "end") at = S.songSel; songCmd("rowInsert", { i: at, row: rowToContract({ pat: +ap.dataset.addpat, rep: 1 }, patLen) }); S.songSel = at; return true; }
+	const ap = e.target.closest("[data-addpat]"); if (ap) { if (V.song.length >= 256) { toast("A song holds 256 rows."); return true; } const at = SongLoop.next(V.song, S.songSel); songCmd("rowInsert", { i: at, row: rowToContract({ pat: +ap.dataset.addpat, rep: 1 }, patLen) }); S.songSel = at; return true; }
 	const rw = e.target.closest(".scell:not(.empty),.db[data-row]"); if (rw) { S.songSel = +rw.dataset.row; render(); return true; }
 	const ra = e.target.closest("[data-rowact]"); if (ra) { songAction(ra.dataset.rowact); return true; }
 	const stp = e.target.closest("[data-step]"); if (stp) { songStep(stp.dataset.step, +stp.dataset.d * (e.shiftKey ? 10 : 1)); return true; }

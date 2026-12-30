@@ -187,9 +187,9 @@ document.addEventListener("drop", e => {
 	if (d.item === "pat") {
 		if (V.song.length >= 256) { toast("A song holds 256 rows."); }
 		else if (t.mode === "onto" && !V.song[t.i].type) { rowSet(t.i, { ...V.song[t.i], pat: d.v }); S.songSel = t.i; }
-		else { const at = t.mode === "onto" ? t.i : V.song.length - 1; songCmd("rowInsert", { i: at, row: rowToContract({ pat: d.v, rep: 1 }, patLen) }); S.songSel = at; }
+		else { const at = t.mode === "onto" ? t.i : SongLoop.end(V.song); songCmd("rowInsert", { i: at, row: rowToContract({ pat: d.v, rep: 1 }, patLen) }); S.songSel = at; }
 	}
-	else { const from = d.v; let to = t.mode === "onto" ? t.i : V.song.length - 2; if (from !== to && V.song[from].type !== "end") { songCmd("rowMove", { from, to }); S.songSel = to; } }
+	else { const from = d.v; const to = t.mode === "onto" ? t.i : SongLoop.end(V.song) - 1; if (from !== to && V.song[from].type !== "end") { songMove(from, to); S.songSel = to; } }
 	Held.end("song"); render();
 });
 document.addEventListener("dragend", () => { Held.end("song"); showTarget(null); $$(".dragging").forEach(x => x.classList.remove("dragging")); });

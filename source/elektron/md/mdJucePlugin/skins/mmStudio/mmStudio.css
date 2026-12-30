@@ -3014,6 +3014,9 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 @media (max-width:1900px){.arrcard header .note .gopt{display:none}}
 /* a stepper's number that can be typed (the tempo of a song's row) */
 .stepper .stepnum{box-sizing:border-box;width:4.2ch;height:26px;padding:0 2px;text-align:center;font-size:14px}
+/* the song that goes round: a key beside the arrangement's name, the header keeps its height */
+.songui.lay2.withlib .arrcard>header>.songloop{order:0;height:16px;min-height:16px;padding:0;background:none;box-shadow:none;white-space:nowrap;flex:none}
+.songloop:disabled{opacity:.4}
 /* 0.6 wave 4: COPY / PASTE / CLEAR what (skins/shared/deskWhat.js) */
 /* COPY / PASTE / CLEAR what (deskWhat.js, both editors): the ▾ beside the LCD's COPY CLR PASTE, the dialog's ticks
    grouped PATTERN and KIT, the target tracks, and the Sound page's LFO ⋯ (Machinedrum). The page's tokens (light and

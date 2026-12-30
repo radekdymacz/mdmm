@@ -240,7 +240,7 @@ The **Arrangement** header counts the rows, out of 200. While the song plays, it
 
 ### When the machine hears an edit
 
-The editor writes each edit into the song on the machine. An edit made while the machine is stopped plays at the next start. An edit made while the song plays is heard from the next start of the song. An edit made in pattern mode is there when you switch to song mode.
+The editor writes each edit into the song on the machine. An edit made while the machine is stopped plays at the next start. With our own engine, an edit made while the song plays is heard at once: add a pattern while the last row plays, and it plays next. With the machine's ROM, it is heard from the next start of the song. An edit made in pattern mode is there when you switch to song mode.
 
 NOTE: With a real Monomachine over MIDI, edits wait until the machine takes them. The sync field at the right of the LCD, which normally reads Sync, reads SEND and the number of edits that wait. Click it and follow the steps.
 
@@ -269,6 +269,10 @@ On the machine a loop is a value of the PAT column, after END. In the editor a l
 4. Click **−** or **+** beside **Times** to set how many times the part plays, 1 to 63. Click **Forever** for a loop that never ends. The cell shows ∞.
 
 ![A loop row: its command, the row it goes back to and how many times](shot:e2e-mm-song-row-inspector)
+
+### A song that starts over
+
+Click **Loop song** beside **Arrangement**. The song starts over at its end until you press {key:play-stop}. The editor puts a loop row for this before END, back to row 001 for ever. A pattern you add at the end goes in before it. Click **Loop song** again to take the loop out: the song stops at its end.
 
 NOTE: Loops can sit inside other loops.
 

@@ -5,8 +5,8 @@
 const fs = require("fs"), path = require("path"), vm = require("vm");
 
 const ctx = vm.createContext({ console, document: undefined });
-vm.runInContext(fs.readFileSync(path.join(__dirname, "deskSongSlots.js"), "utf8") + "\nthis.T = { SongMarks };", ctx);
-const { SongMarks } = ctx.T;
+vm.runInContext(fs.readFileSync(path.join(__dirname, "deskSongSlots.js"), "utf8") + "\nthis.T = { SongMarks, SongLoop };", ctx);
+const { SongMarks, SongLoop } = ctx.T;
 let failures = 0;
 const check = (ok, what) => { console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failures++; };
 const text = (r, k = "md") => SongMarks.marks(r, k).text;
@@ -47,5 +47,13 @@ check(/Tempo 120 BPM/.test(tip) && /Muted: T2, M2/.test(tip) && /Transpose \+2/.
 check(/Muted: Track 3, Track 16/.test(SongMarks.marks({ rep: 1, mutes: [15, 2] }, "md").title), "MD tooltip names the tracks");
 check(SongMarks.marks({ rep: 1, bpm: 90 }, "md").any === true, "any is true when there is a mark");
 
+/* ---- the song that goes round (SongLoop) ---- */
+{
+	const a = { pat: 0, rep: 1 }, b = { pat: 1, rep: 1 }, end = { type: "end" }, l = { type: "loop", to: 0, count: Infinity };
+	check(!SongLoop.on([a, b, end]) && SongLoop.end([a, b, end]) === 2 && SongLoop.next([a, b, end], 1) === 2 && SongLoop.next([a, b, end], 2) === 2, "no loop: a row is added before END");
+	check(SongLoop.on([a, b, l, end]) && SongLoop.row([a, b, l, end]) === 2 && [1, 2, 3].every(i => SongLoop.next([a, b, l, end], i) === 2) && SongLoop.next([a, b, l, end], 0) === 1, "the song goes round: a row is added before its loop");
+	check(!SongLoop.on([a, { ...l, count: 4 }, end]) && !SongLoop.on([a, b, { ...l, to: 1 }, end]) && !SongLoop.on([l, a, end]) && !SongLoop.on([end]), "a loop that ends, one of a part and one in the middle are the person's own");
+	check(/disabled/.test(SongLoop.key([end])) && /aria-pressed="true"/.test(SongLoop.key([a, l, end])), "the key: off without a pattern, lit while the song goes round");
+}
 console.log(failures ? `deskSongMarksTest: ${failures} failure(s)` : "deskSongMarksTest: PASS");
 process.exit(failures ? 1 : 0);
