@@ -35,7 +35,9 @@ function drawPicker() {
 }
 /* the audition's line under the preview: what plays, on which track, what was there; KEEP and BACK */
 function audBar() {
-	const a = S.aud; if (!a) return "";
+	const a = S.aud;
+	/* its place is kept from the start: the tiles never move under the pointer */
+	if (!a) return `<div class="mp-aud idle"><span>▶ or Space: hear a machine on track ${S.sel + 1} first</span></div>`;
 	return `<div class="mp-aud" id="mpaud" role="status"><span>▶ ${a.m} · track ${a.t + 1} · was ${a.was}</span><button class="mp-audk" data-aud-keep><kbd>Enter</kbd>Keep</button><button class="mp-audk" data-aud-back><kbd>Esc</kbd>Back</button></div>`;
 }
 function prevText(m) { return `<b>${m}</b> ${nameOf(m, Cat)} · ${names(pages(m, Cat).s).join(" ")}`; }

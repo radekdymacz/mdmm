@@ -315,7 +315,7 @@ function mutApply(all) {
 /* amount or scope moved during a trial: heard at once, the same seed */
 function mutLive() { if (S.mut.trial && S.mut.trial.key === mutKey()) mutApply(S.mut.trial.all); }
 /* R on Sound: a fresh random mutation (a new seed) from the trial's base; all: the whole kit */
-function mutAgain(all = false) { S.mut.seed = genSeed(); mutApply(all); }
+function mutAgain(all = false) { S.mut.seed = genSeed(); mutApply(all); hearChange(); }
 function mutStripHtml() {
 	const tr = S.mut.trial && S.mut.trial.key === mutKey() ? S.mut.trial : null, t = S.sel, all = S.alt;
 	const chips = [["syn", "Syn"], ["fx", "Fx"], ["rt", "Rtg"]].map(([g, n]) => `<button data-mutg="${g}" aria-pressed="${S.mut.scope.has(g)}" title="Every named knob of the ${{ syn: "SYNTHESIS", fx: "EFFECTS", rt: "ROUTING" }[g]} page${g === "rt" ? " (VOL is kept)" : ""}">${n}</button>`).join("");

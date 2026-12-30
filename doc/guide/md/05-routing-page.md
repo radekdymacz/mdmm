@@ -38,6 +38,8 @@ On the Mix workspace **VOL** is the first box under the fader. Drag the box, or 
 
 To take a change back, press {key:undo}. The box goes back to its old value.
 
+The last strip, **MAIN**, is the output volume of the editor, with its meter. Double-click its fader for 0 dB. It is not a value of the machine.
+
 NOTE: The big fader of a strip is the level of the track, not **VOL**. Up to version 0.9.1 the fader was **VOL**.
 
 ## PAN

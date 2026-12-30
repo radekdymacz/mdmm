@@ -307,10 +307,18 @@ document.addEventListener("contextmenu", e => {
 		run: id => ({ hear: () => hearTrack(t), mute: () => { userMute(t, !tr.mute); refreshAudible(); }, solo: () => document.querySelector(`#rail [data-solo="${t}"],.strip [data-solo="${t}"]`)?.click(),
 			machine: () => { if (S.ws !== "sound") { S.ws = "sound"; render(); } openPicker(); }, sounds: () => { if (S.ws !== "sound") { S.ws = "sound"; render(); } SoundPick.open(); }, random: () => randomise(false) }[id] || (() => secAction(id)))() });
 }, true);
+/* on the Kit page, once a value was moved or MUTATE ran: the track plays once, while the machine stands. Nothing is said when it has no sound */
+function hearChange() {
+	const t = S.sel;
+	if (S.ws !== "sound" || V.playing || V.rec || DeskClick.counting() || /EMPTY$/.test(V.tracks[t]?.m || "EMPTY")) return;
+	clearTimeout(hearChange.t);
+	hearChange.t = setTimeout(() => { Bridge.send({ op: "noteOn", t, vel: KB.vel, pitch: 0 }, { onResult: () => { } }); setTimeout(() => Bridge.send({ op: "noteOff", t, pitch: 0 }), 300); }, 40);
+}
 /* key e.code plays track t until it is let go */
 function kbPlay(e, t, pitch) {
 	if (e.repeat || KB.held.has(e.code) || !V.tracks[t] || pitch == null) return;
 	if (S.ws === "mix" && audible(t)) DeskTrig.light([t]);
+	if (!/EMPTY$|^RAM-R/.test(V.tracks[t]?.m || "EMPTY")) DeskClick.hit();
 	Bridge.send({ op: "noteOn", t, vel: KB.vel, pitch }, { onResult: kbSaid }); tx();
 	KB.held.set(e.code, { t, pitch });
 }

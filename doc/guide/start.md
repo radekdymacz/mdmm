@@ -193,6 +193,6 @@ Delete the three bundles of each editor. Your ROM and your settings are not touc
 
 ## Report a fault
 
-Right-click an empty part of the header and choose **Save Diagnostics…**. It writes one zip with the editor's log, its version and your system, your audio and MIDI setup, the settings and the last performance capture. It never holds a ROM, a project, a sample or the machine's memory. Send it with a line on what you did. It works from an empty window too.
+Right-click an empty part of the header and choose **Help**, then **Save Diagnostics…**. It writes one zip with the editor's log, its version and your system, your audio and MIDI setup, the settings and the last performance capture. It never holds a ROM, a project, a sample or the machine's memory. Send it with a line on what you did. It works from an empty window too.
 
 Questions or bugs: [contact](/contact/). Release notes: [every version](/releases/).

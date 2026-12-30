@@ -1396,6 +1396,54 @@ const MdJourneys = (() => {
 		],
 		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("click", false); DeskClick.set("count", false); if ($1("#tempopop")) u.key("Escape"); await sleep(300); if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } }
 	};
+	/* Record then Play, First hit starts, the Erase key (deskTransport.js) */
+	const firstHit = {
+		name: "md-first-hit", proves: [],
+		steps: [
+			go("seq"),
+			{ say: "stop; Record, then Play at once: the recording goes on", act: async (u, c) => { if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } DeskClick.set("click", false); DeskClick.set("count", false); DeskClick.set("first", false);
+				c.out = []; c.send0 = Bridge.send; Bridge.send = (m, o) => { if (["record", "stop", "play", "noteOn", "liveErase"].includes(m.op)) c.out.push(m); return c.send0.call(Bridge, m, o); };
+				c.x0 = $1("#bpm").getBoundingClientRect().left; u.click("#rec"); await until(() => V.rec, 4000); u.click("#play"); await sleep(700); }, screen: c => ok(V.playing && V.rec && !c.out.some(m => m.op === "stop"), `playing ${V.playing}, recording ${V.rec}, sent ${c.out.map(m => m.op)}`), within: 5000 },
+			{ say: "the Erase key shows beside Play and moves nothing; held, it erases", act: async (u, c) => { const e = $1("#erasekey"), r = e.getBoundingClientRect(), p = $1("#play").getBoundingClientRect(); c.shift = Math.abs($1("#bpm").getBoundingClientRect().left - c.x0); c.w = r.width; c.inside = r.left >= p.right - 1 && r.right <= e.closest(".lcdt").getBoundingClientRect().right + 1;
+				Journey.snapshot("md-erase-key"); const ev = t => e.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true })); ev("pointerdown"); await sleep(400); c.held = e.classList.contains("held"); ev("pointerup"); await sleep(200); },
+				screen: c => { const l = c.out.filter(m => m.op === "liveErase").map(m => m.on); return ok(c.w > 20 && c.shift < 1 && c.inside && c.held && l[0] === true && l[l.length - 1] === false, `width ${c.w}, moved ${c.shift}, inside ${c.inside}, held ${c.held}, sent ${l}`); } },
+			{ say: "stop; First hit in the tempo window, then Record: it only waits", act: async (u, c) => { await sleep(1500); u.click("#play"); await until(() => !V.playing, 4000); c.gone = await until(() => getComputedStyle($1("#erasekey")).visibility === "hidden", 2000); u.click("#bpm"); await until(() => $1("#tempopop"), 1500); u.click('[data-ck="first"]'); await sleep(150); c.lit = $1('[data-ck="first"]').getAttribute("aria-pressed"); Journey.snapshot("md-first-hit-window"); u.key("Escape"); await sleep(150); c.out.length = 0; u.click("#rec"); await sleep(400); },
+				screen: c => ok(c.gone && c.lit === "true" && DeskClick.armed && !V.playing && !c.out.length && $1("#rec").classList.contains("armed"), `gone ${c.gone}, lit ${c.lit}, armed ${DeskClick.armed}, sent ${c.out.map(m => m.op)}`) },
+			{ say: "the first letter key starts the recording", act: async (u, c) => { document.activeElement?.blur?.(); u.key("a", { code: "KeyA" }); },
+				machine: c => ok(V.playing && V.rec && !c.out.some(m => m.op === "record"), `playing ${V.playing}, sent ${JSON.stringify(c.out[0])}`), within: 6000 }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); if ($1("#tempopop")) u.key("Escape"); await sleep(1500); if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } await sleep(400); u.click("#undo"); }
+	};
+	/* the same with a machine that records: the first hit is a trig on step 1 of the track it played, once */
+	const firstHitStep = {
+		name: "md-first-hit-step", proves: [],
+		steps: [
+			go("seq"),
+			{ say: "First hit on, Record, then a letter key: its track gets step 1", act: async (u, c) => { if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } c.was = V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" ")); DeskClick.set("count", false); DeskClick.set("first", true);
+				c.send0 = Bridge.send; Bridge.send = (m, o) => { if (m.op === "noteOn" && c.t == null) c.t = m.t; return c.send0.call(Bridge, m, o); }; u.click("#rec"); await sleep(300); document.activeElement?.blur?.(); u.key("s", { code: "KeyS" }); await until(() => V.playing, 3000); },
+				machine: c => ok(V.playing && V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t] && (V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t] !== c.was[c.t] || c.was[c.t].startsWith("1")) && V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t].startsWith("1"), `track ${c.t}: ${c.was[c.t]} then ${V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t]}`), within: 8000 }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); await sleep(1500); if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } await sleep(400); u.click("#undo"); }
+	};
+	/* the last points of the second review: what changes is heard, MAIN on Mix, a mark on an empty step */
+	const reviewRest = {
+		name: "md-review-rest", proves: [],
+		steps: [
+			go("sound"),
+			{ say: "stop; move a value on the Kit page: the track plays once, when the mouse lets go", act: async (u, c) => { if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } u.click('#rail [data-sel="0"] .nm'); await sleep(300); c.on = []; c.send0 = Bridge.send; Bridge.send = (m, o) => { if (m.op === "noteOn") c.on.push(m.t); return c.send0.call(Bridge, m, o); };
+				const e = $all("#main .pc[aria-valuenow]").find(x => x.getBoundingClientRect().width > 20 && +x.getAttribute("aria-valuenow") < 100); e.dataset.rest = "1"; await u.drag('[data-rest="1"]', [[0, -6], [0, -12], [0, -18]]); await sleep(500); }, screen: c => ok(c.on.join() === "0", "notes " + c.on.join()) },
+			{ say: "a click on it that changes nothing is silent; Mutate plays the track", act: async (u, c) => { c.on.length = 0; const e = $all("#main .pc[aria-valuenow]").find(x => x.getBoundingClientRect().width > 20); e.dataset.rest2 = "1"; await u.drag('[data-rest2="1"]', []); await sleep(400); c.quiet = c.on.length; u.click("#mutband .gkeys button"); await sleep(600); }, screen: c => ok(!c.quiet && c.on.join() === "0", `quiet ${c.quiet}, notes ${c.on.join()}`) },
+			{ say: "undo both", act: async u => { u.click("#undo"); await sleep(300); u.click("#undo"); await sleep(300); }, screen: () => true },
+			go("mix"),
+			{ say: "drag MAIN down: the output volume follows, on the display too; double-click: 0 dB", act: async (u, c) => { c.g0 = $1(".mainread").textContent; await u.drag(".mainfader", [[0, 20], [0, 40]]); await sleep(300); c.g1 = $1(".mainread").textContent; c.lcd = DeskVolume.last?.gainDb; Journey.snapshot("md-mix-main"); u.dblclick(".mainfader"); await sleep(300); },
+				screen: c => ok(parseFloat(c.g1) < parseFloat(c.g0) && Math.abs(c.lcd - parseFloat(c.g1)) < 0.11 && parseFloat($1(".mainread").textContent) === 0, `from ${c.g0} to ${c.g1}, plug-in ${c.lcd}, now ${$1(".mainread").textContent}`) },
+			go("seq"),
+			{ say: "Accent, then click an empty step: the step and its accent, one undo step", act: async (u, c) => { c.t = 0; c.s = freeSteps(0, 1, 1)[0]; await until(idle, 3000); await sleep(400); u.click('#ttlegend [data-tt="acc"]'); await sleep(200); await until(idle, 3000); c.n = V.undoCount; u.click(cell(0, c.s)); await sleep(500); c.trig = trigsOf(0).includes(c.s); c.acc = $1(cell(0, c.s)).classList.contains("acc"); c.n1 = V.undoCount; u.click("#undo"); },
+				machine: c => ok(c.trig && c.acc && c.n1 === c.n + 1 && !trigsOf(0).includes(c.s), `trig ${c.trig}, accent ${c.acc}, undo steps ${c.n1 - c.n}, after undo ${trigsOf(0).includes(c.s)}`), within: 5000 },
+			{ say: "back to Trig", act: u => u.click('#ttlegend [data-tt="trig"]'), screen: () => true }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; }
+	};
 	/* Loop song (deskSongSlots.js SongLoop): an endless loop to row 1 before END, a pattern added at the end goes before it */
 	const songLoopKey = {
 		name: "md-song-loop-key", proves: [],
@@ -2435,7 +2483,7 @@ const MdJourneys = (() => {
 			{ say: "the editor's menu", act: async u => { await menu.via(u); await sleep(300); shot("menu-1-open"); }, screen: () => menu.titled("Machinedrum Editor"), hold },
 			{ say: "its Zoom submenu", act: async u => { u.click(menu.id("zoom")); await sleep(300); shot("menu-2-zoom"); }, screen: () => ok(DeskMenu.depth() === 2, "no submenu"), hold },
 			{ say: "Zoom › Window Size", act: async u => { u.click(menu.id("window-size")); await sleep(300); shot("menu-3-window-size"); }, screen: () => ok(DeskMenu.depth() === 3, "no submenu"), hold },
-			{ say: "Developer", act: async u => { u.click(menu.id("developer")); await sleep(300); shot("menu-4-developer"); }, screen: () => ok(DeskMenu.depth() === 2, "no submenu"), hold },
+			{ say: "Help › Developer", act: async u => { u.click(menu.id("help")); await sleep(300); u.click(menu.id("developer")); await sleep(300); shot("menu-4-developer"); }, screen: () => ok(DeskMenu.depth() === 3, "no submenu"), hold },
 			{ say: "done", act: async () => { closeDeskMenu(); shot("done"); } }
 		],
 		async tidy() { if (menu.on()) closeDeskMenu(); }
@@ -4128,7 +4176,7 @@ const MdJourneys = (() => {
 		shapeSound, typeValue, arrows, lfoFollows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, soundPick, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, firstHit, firstHitStep, reviewRest, soundPick, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,

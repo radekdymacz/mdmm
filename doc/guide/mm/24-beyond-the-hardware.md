@@ -303,7 +303,7 @@ The machine has no such function. The emulation needs processor time, and the CP
 2. Click the meter. Its details open under it: the average, the worst block, the speed of the machine, the rate and block size, the speed-ups, and whether the editor runs native or under Rosetta.
 3. Press [ESC] to close the details.
 
-The speed-ups make the emulation use less time. The sound stays nearly the same: they do not aim at the same signal to the last bit. They are on by default. To switch them, choose **Speed-ups** in the **Developer** part of the editor's menu, or in the details of the meter. One part of them changes at the next start of the editor. **Speed-ups (each)…** in the details lists every one of them to switch alone.
+The speed-ups make the emulation use less time. The sound stays nearly the same: they do not aim at the same signal to the last bit. They are on by default. To switch them, choose **Speed-ups** in the editor's menu, under **Help** and **Developer**, or in the details of the meter. One part of them changes at the next start of the editor. **Speed-ups (each)…** in the details lists every one of them to switch alone.
 
 ### What to expect
 
@@ -325,7 +325,7 @@ At the right end of the LCD, two bars show the level of the left and right outpu
 ## THE EDITOR'S MENU
 <!-- rows: MM-X17 @bea6bb -->
 
-Right-click the empty part of the header, or the track rail. The editor's menu opens, with the editor and its version as its title. It holds the zoom of the page, the updates, the log folder, **Save Diagnostics…** and the **Developer** switches. **Save Diagnostics…** asks where to save and writes one zip: the editor's log, its version and your system, your audio and MIDI setup, the editor's settings and the last performance capture, never a ROM, the machine's memory, a project or a sample. Send that zip with a bug report. It also works when the page does not start: right-click the empty window.
+Right-click the empty part of the header, or the track rail. The editor's menu opens, with the editor and its version as its title. It holds the zoom of the page, the updates and **Help**. Under **Help** are the log folder, **Save Diagnostics…** and the **Developer** switches. **Save Diagnostics…** asks where to save and writes one zip: the editor's log, its version and your system, your audio and MIDI setup, the editor's settings and the last performance capture, never a ROM, the machine's memory, a project or a sample. Send that zip with a bug report. It also works when the page does not start: right-click the empty window.
 
 1. Right-click the header. The menu opens.
 2. Move to **Zoom** and press the right arrow. Its steps open, with the first one focused. Click a step. The menu closes and the page zooms.

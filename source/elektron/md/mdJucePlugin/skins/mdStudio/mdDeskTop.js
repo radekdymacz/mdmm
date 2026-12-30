@@ -418,7 +418,7 @@ function clickEdit(e) {
 function clickTop(e) {
 	const tb = e.target.closest("#tabs button"); if (tb) { S.ws = tb.dataset.ws; render(); return true; }
 	if (e.target.closest("#play")) { if (e.shiftKey) pauseToggle(); else playButton(); return true; }
-	if (e.target.closest("#rec")) { cmd("record"); return true; }
+	if (e.target.closest("#rec")) { recButton(); return true; }
 	if (e.target.closest("#patPrev")) { goPattern((V.queued ?? V.pat) - 1); return true; }
 	if (e.target.closest("#patNext")) { goPattern((V.queued ?? V.pat) + 1); return true; }
 	return false;

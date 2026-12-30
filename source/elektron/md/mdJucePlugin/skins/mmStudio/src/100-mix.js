@@ -83,13 +83,15 @@ const MIXTIP={
  VOL:"VOL: the voice's volume, part of the sound (AMP page). It comes before LEVEL, can be locked per step and moved by an LFO. Balance tracks with the LEVEL fader; use VOL for movement inside the sound.",
  DIST:"DRIVE: overload distortion and headroom. The machine calls it DIST (AMP page). Below 0 adds headroom: quieter and cleaner.",
  DSND:"DELAY: the send into this track's own delay. The machine calls it DSND (EFFECTS page). Minus keeps the stereo image, plus is ping-pong. 0: no delay.",
- PAN:"PAN: the track's place in the stereo field (AMP page), L64 to R63. Drag sideways, double-click for centre.",
+ PAN:"PAN: the track's place in the stereo field (AMP page), L64 to R63. Drag sideways or up and down, double-click for centre.",
  LEV:"LEVEL: the track's mix level (the LEVEL knob, CC 7), at the end of its path, after VOL. It cannot be locked or modulated."};
 const mixBox=(g,n,i,label,tip)=>pc(g,n,{t:i,label,cls:"mini",extra:`title="${tip}"`});
+/* the rule of the phone: a track of our engine above the machine's six, still on GND-SIN and with no notes */
+const unusedT=t=>t>5&&!isMidiT(t)&&trk(t).m==="GND-SIN"&&!trk(t).steps.some(Boolean);
 function mixStrip(tr,i){const fx=isFx(tr.m);
  const pan=`<div class="pc pan hz" role="slider" tabindex="0" data-g="AMP" data-n="6" data-t="${i}" aria-label="${tLabel(i)} PAN" title="${MIXTIP.PAN}"><span>PAN</span><i class="pt"></i><b></b></div>`;
- return`<div class="strip6 ${i===S.sel?"sel":""}" data-sel="${i}" style="${audible(i)?"":"opacity:.5"}">
-   <div class="shead"><span class="tn">${placeT(i)+1}</span><b class="mc" title="${tr.name}">${shortM(tr.m)}</b><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when ${tLabel(i)} trigs"></i></div>
+ return`<div class="strip6 ${i===S.sel?"sel":""} ${unusedT(i)?"unused":""}" data-sel="${i}" style="${audible(i)?"":"opacity:.5"}">
+   <div class="shead"><span class="tn">${placeT(i)+1}</span><b class="mc" title="${tr.name}">${shortM(tr.m).replace(/^\w+-/,"<em>$&</em>")}</b><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when ${tLabel(i)} trigs"></i></div>
    <div class="trim">${mixBox("AMP",5,i,"VOL",MIXTIP.VOL)}${more()?pan:""}${mixBox("AMP",4,i,"DRIVE",MIXTIP.DIST)}${mixBox("EFX",4,i,"DELAY",MIXTIP.DSND)}</div>
 ${more()?"":"   "+pan}
    <div class="lvl"><div class="scale" aria-hidden="true">${[127,96,64,32,0].map(v=>`<i style="bottom:${v/127*100}%">${v}</i>`).join("")}</div>
@@ -100,8 +102,8 @@ ${more()?"":"   "+pan}
    <div class="mrow"><button class="ms m ${ARMED.has(i)?"prep":""}" ${ARMED.has(i)?`data-prep="${ARMED.get(i)?"X":"+"}"`:""} data-mute="${i}" aria-pressed="${tr.mute}" aria-label="Mute ${tLabel(i)}">M</button><button class="ms s" data-solo="${i}" aria-pressed="${tr.solo}" aria-label="Solo ${tLabel(i)}">S</button></div></div>`}
 function renderMix(){const T=S.tracks;
  $("#main").innerHTML=`<div class="routewrap">
-  <div class="strips6 mixrow${more()?" sixteen":""}">${T.map((tr,i)=>mixStrip(tr,i)).join("")}</div>
+  <div class="strips6 mixrow${more()?" sixteen":""}">${T.map((tr,i)=>mixStrip(tr,i)).join("")}${DeskVolume.strip()}</div>
   <div class="routebar"><span class="cap">Routing</span><span class="seg" data-set="routing">${ROUTES.map(r=>`<button data-v="${r}" aria-pressed="${S.routing===r}">${r.replace("+"," + ")}</button>`).join("")}</span>
    ${helpDot("Tracks sum into a bus in track order, so an FX on a bus only hears the tracks before it. Click a node to pick its strip. Point at a bus to read what is in it.")}</div>
   ${routeSvg()}</div>`;
- syncControls()}
+ syncControls();DeskVolume.drawStrip()}

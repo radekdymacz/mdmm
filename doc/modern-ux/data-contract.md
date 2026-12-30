@@ -335,6 +335,8 @@ dropped. With `heard` false the machine waits as long and is silent (the second 
 machine (`elektronData/mdClick.h`), so no recording, resample or export has it; the plug-in's output does. With a DAW, Link or
 a MIDI clock in charge of the start, the page offers no count-in (`shared/deskTransport.js`, `DeskClick`).
 
+**First hit starts.** `record` can carry the hit that starts it: `t`, and optionally `vel` and `pitch` (the Monomachine: `mode: "live"`, `t`, `vel`, `pitch`). From STOP the core presses that track's TRIG key (the Monomachine: sends that note) right behind RECORD + PLAY, so it is step 1. While the pattern plays it is ignored.
+
 **Notes from outside (0.6: GLOBAL › Map editor › LEARN, I-002).** `{"type":"midiIn","ch","note","vel"}`: a note on that
 reached the plug-in from outside (the host's MIDI in or a MIDI input port), sent on the next step while the page is up
 (`mdMidiIn.h`, the processor's `midiInReceived` hook; at most 16 a step, a full queue drops the rest). The page's own

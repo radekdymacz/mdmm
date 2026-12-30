@@ -6725,7 +6725,7 @@
         },
         {
           "type": "object",
-          "description": "machine: GRID RECORDING (RECORD), LIVE RECORDING (RECORD + PLAY), STEP RECORDING (STOP + RECORD) or off; t: the track in focus first (TRACK t), the one STEP RECORDING writes (again while in it: only the focus)",
+          "description": "machine: GRID RECORDING (RECORD), LIVE RECORDING (RECORD + PLAY), STEP RECORDING (STOP + RECORD) or off; t: the track in focus first (TRACK t), the one STEP RECORDING writes (again while in it: only the focus). live with t, vel and pitch, from off: that note right behind it, the recording's first",
           "required": ["op", "mode"],
           "properties": {
             "op": {
@@ -6749,6 +6749,16 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 21
+            },
+            "vel": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 127
+            },
+            "pitch": {
+              "type": "integer",
+              "minimum": -48,
+              "maximum": 79
             }
           },
           "additionalProperties": false

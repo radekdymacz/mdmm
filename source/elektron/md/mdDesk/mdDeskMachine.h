@@ -400,6 +400,7 @@ namespace mdDesk
 		double m_recordedMs = -1e18;		// B-101: telemetry last said live recording
 		uint64_t m_take = 0;				// live recordings so far (takeOf)
 		bool m_recordedSinceRec = false;	// B-127: live recording ran since REC was last pressed twice (sendChain)
+		int m_firstHit = -1;				// "First hit starts": the track whose TRIG key goes right behind REC
 		double m_recordWaitMs = -1;			// B-101: REC pressed, waiting for the pattern's push (pumpRecordStart)
 		double m_eraseSeenMs = 0;			// liveErase: the page's last word that the key is still held
 		static constexpr int g_eraseMaxPagePresses = 4;

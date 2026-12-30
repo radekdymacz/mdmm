@@ -16,7 +16,7 @@ function resumeNow(){if(!S.paused)return;const at=S.paused.step;S.paused=null;
  renderTop();setPos()}
 function pauseToggle(){if(S.paused)resumeNow();else pauseNow()}
 /* the ▶ key: PLAY, STOP, or (paused) CONTINUE */
-function playButton(){if(S.paused){resumeNow();return}togglePlay()}
+function playButton(){if(DeskClick.justRec())return;if(S.paused){resumeNow();return}togglePlay()}
 function stopNow(){const was=S.paused;S.paused=null;jxStopRandom();
  if(S.playing)togglePlay();
  else if(was&&HOST.transport)transportCmd("stop");	// paused: the machine stands; STOP ends the pause
@@ -41,7 +41,7 @@ const TEMPO_HOST={bpm:()=>S.tempoDraft??S.bpm,set:bpm=>setTempo(bpm),nudge:pct=>
   click:a=>setClockIn(a==="ext"),ext:()=>!!S.glob?.clockIn,setExt:on=>setClockIn(on),
   global:()=>openGlobal()}};
 if(typeof Bridge!=="undefined"){
- DeskClick.connect({send:m=>Bridge.send(m),playing:()=>S.playing,recording:()=>!!S.rec||stepOn()||S.recMode==="grid",ready:()=>engReady()&&!NA.gridRecord,mult:()=>S.mult,bpm:()=>S.bpm,
+ DeskClick.connect({live:{mode:"live"},say:x=>toast(x),send:m=>Bridge.send(m),playing:()=>S.playing,recording:()=>!!S.rec||stepOn()||S.recMode==="grid",ready:()=>engReady()&&!NA.gridRecord,mult:()=>S.mult,bpm:()=>S.bpm,
   hostTempo:()=>!!S.hostTempo,ext:()=>!!S.glob?.clockIn,changed:()=>DeskTransport.refreshTempo()});
  Bridge.setBefore(m=>DeskClick.before(m))}
 Keys.bind({id:"click",short:"Click",scope:"any",keys:["C"],mod:"shift",group:"Transport",does:"The click on every beat, on or off (also in the TEMPO window, with the count-in)",when:()=>kbOn(),run:()=>{DeskClick.set("click",!DeskClick.click);toast(DeskClick.click?"Click on: every beat while it plays.":"Click off.")}});
@@ -91,6 +91,7 @@ function stepDraw(){
  const lr=lane.getBoundingClientRect(),r=ru.getBoundingClientRect();
  lane.insertAdjacentHTML("beforeend",`<div class="stepcur" aria-hidden="true" data-l="${tLabel(t)} · STEP ${String(at+1).padStart(2,"0")}" style="left:${r.left-lr.left-1}px;width:${r.width+2}px"></div>`)}
 const ERASE={t:null,beat:0};
+eraseKey(e=>eraseDown(e),()=>eraseUp());
 function eraseDown(e){if(e.repeat||ERASE.t===S.sel||isMidiT(S.sel))return;ERASE.t=S.sel;document.body.classList.add("erasing");
  if(!HOST.transport){toast(`Erasing ${tLabel(S.sel)}'s notes as they play, while Delete is held.`);return}
  transportCmd("liveErase",{t:S.sel,on:true},ok=>{if(!ok)eraseUp()});

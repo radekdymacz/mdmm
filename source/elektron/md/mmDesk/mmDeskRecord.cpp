@@ -13,17 +13,17 @@ namespace mmDesk
 	// Review 1 (Radek, 2026-10-12, B-092): RECORD waits like PLAY. Refused while the panel takes a dump or leaves SYSEX
 	// RECV, it is pressed as soon as the panel is free (pumpRecord), given up after g_transportWaitMs; RECORD again while
 	// it waits cancels it.
-	Outcome MmMachine::cmdRecord(const Value& _m, const Documents&)
+	Outcome MmMachine::cmdRecord(const Value& _m, const Documents& _view)
 	{
 		if(m_pendingRecord)
 		{
 			m_pendingRecord.reset();
 			return ok("RECORD cancelled: it was waiting for the panel.");
 		}
-		return record(_m, true);
+		return record(_m, true, _view);
 	}
 
-	void MmMachine::pumpRecord(const double _now)
+	void MmMachine::pumpRecord(const double _now, const Documents& _view)
 	{
 		if(!m_pendingRecord)
 			return;
@@ -33,11 +33,11 @@ namespace mmDesk
 			return;
 		}
 		const auto m = *m_pendingRecord;
-		if(record(m, false).errors.empty() && !m_recordWaiting)
+		if(record(m, false, _view).errors.empty() && !m_recordWaiting)
 			m_pendingRecord.reset();
 	}
 
-	Outcome MmMachine::record(const Value& _m, const bool _first)
+	Outcome MmMachine::record(const Value& _m, const bool _first, const Documents& _view)
 	{
 		m_recordWaiting = false;
 		if(!canRecord())
@@ -83,6 +83,9 @@ namespace mmDesk
 			}
 			return ok(g_transportWaits);
 		}
+		// "First hit starts": the note the hand played while RECORD waited for it, right behind the keys
+		if(want == 2 && cur == 0 && _m.find("pitch") && _m.find("vel"))
+			return cmdNoteOn(_m, _view);
 		if(want == 3 && cur != 3)
 			return ok("STEP RECORDING: play a note to write it to the step, then the next. → a rest, ← back, Delete clears the step, Esc: done.");
 		return ok();

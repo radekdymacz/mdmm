@@ -165,12 +165,13 @@ function clickSteps(e) {
 		if (t.trigs[s]) setMark(m, i, s, !t[m.set].has(s));
 		else {
 			Gesture.begin();
-			cmd("trig", { p: V.pat, t: i, s, on: true }, undefined, [[["tracks", i, "trigs", s], true]]);
+			trigUnder(i, s);
 			if (!V.tracks[i][m.set].has(s)) setMark(m, i, s, true);
 			Gesture.end();
 		}
 	} else if (m) {
-		if (!setMark(m, i, s, !t[m.set].has(s))) toast(`A ${m.name.toLowerCase()} needs a trig: step ${s + 1} of track ${i + 1} has none.`);
+		if (t.trigs[s]) setMark(m, i, s, !t[m.set].has(s));
+		else { Gesture.begin(); trigUnder(i, s); if (!V.tracks[i][m.set].has(s)) setMark(m, i, s, true); Gesture.end(); }
 		if (i !== S.sel) select(i); return true;
 	}
 	else {

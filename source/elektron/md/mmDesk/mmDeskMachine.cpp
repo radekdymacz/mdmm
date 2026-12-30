@@ -398,7 +398,7 @@ namespace mmDesk
 		pumpTranspose(_view);
 		pumpTransport();
 		pumpMidiMutes();
-		pumpRecord(_now);
+		pumpRecord(_now, _view);
 		pumpAfterAccept(_now, _view);
 		pumpChain();
 		pumpTracks(_view);

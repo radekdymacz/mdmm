@@ -90,7 +90,7 @@ check(/\["#deskmenu", "menu", "closeDeskMenu"\]/.test(read("deskModal.js")), "th
 const editor = fs.readFileSync(path.join(HERE, "../../mdPageEditor.cpp"), "utf8"), state = fs.readFileSync(path.join(HERE, "../../mdPluginEditorState.cpp"), "utf8");
 check(/Action::MenuPick/.test(editor) && /"editorMenu"/.test(editor), "the window sends editorMenu and runs menuPick (mdPageEditor.cpp)");
 /* the entries the journeys and the shots choose are the plug-in's */
-for (const id of ["zoom", "zoom-in", "zoom-actual", "window-size", "updates", "update-daily", "open-log-folder", "developer", "perf-capture"])
+for (const id of ["zoom", "zoom-in", "zoom-actual", "window-size", "updates", "update-daily", "help", "open-log-folder", "developer", "perf-capture"])
 	check(new RegExp(`"${id}"`).test(editor + state), `the plug-in's menu has "${id}"`);
 
 /* the engine menu: every shown entry once, engines first, the reset last; hidden ones stay out */

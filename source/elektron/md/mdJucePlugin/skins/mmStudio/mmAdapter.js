@@ -379,6 +379,7 @@
 	/* t: one of T7-T16, which have no channel (`ch` null): the message is for that track */
 	const midi = (b, key, t) => send(Object.assign({ op: "midi", b }, t != null ? { t } : {}), key ? { key } : {});
 	const more = t => t >= 12 ? t : null;
+	let first = null;	/* the on-screen key that started a recording (First hit starts) */
 	let held = null;
 	function noteOff() { if (held) { midi([0x80 | held.ch, held.n, 0], undefined, held.t); held = null; } }
 	function joySend(x, y, t) {
@@ -604,12 +605,13 @@
 			if (ch == null) { V().setKeyDown(n, "No MIDI channel for this in the active global: GLOBAL › MIDI (the GLOBAL key)."); return; }
 			if (held && held.n === n && held.ch === ch && held.t === own) return;
 			noteOff();
+			if (DeskClick.armed) { first = { t: V().asgT(), p: n - 48 }; DeskClick.hit(); send({ op: "noteOn", t: first.t, vel: 100, pitch: first.p }); V().setKeyDown(n, `${V().tLabel(first.t)} · ${V().noteName(n)}`); return; }
 			midi([0x90 | ch, n, 100], undefined, own);
 			held = { ch, n, t: own };
 			const what = V().mode() === "multi" ? "MULTI TRIG" : V().mode() === "map" ? "MULTI MAP" : V().tLabel(V().asgT());
 			V().setKeyDown(n, `${what} · ${V().noteName(n)}${own != null ? "" : ` · MIDI channel ${ch + 1}`}`);
 		},
-		keyUp() { noteOff(); },
+		keyUp() { noteOff(); if (first) { send({ op: "noteOff", t: first.t, pitch: first.p }); first = null; } },
 		/* the home row, the piano roll's and the transpose keyboard's keys: the note intent, as on the MD
 		   (noteOn / noteOff, mm-data-contract.md). The core plays synth track t's note on its own MIDI channel
 		   (GLOBAL › MIDI › CHANNELS: base + t, while t < span) and says why not when it cannot */

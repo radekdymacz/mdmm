@@ -207,7 +207,7 @@ document.addEventListener("pointerup", () => { const d = Held.end("chop"); if (d
 document.addEventListener("pointerdown", e => { const v = e.target.closest(".gv[data-gv]"); if (!v || e.button !== 0) return; Held.begin("gv", { v, y: e.clientY, k: v.dataset.gv, acc: 0 }); delete v.dataset.dragged; grabPointer(v, e); });
 /* it ends wherever the button comes up: the bar's redraw drops the pointer capture, so the release can land outside
    the window; a move with no button down, a cancelled pointer and leaving the window end it too (it holds renders) */
-function endGv() { const g = Held.end("gv"); if (!g) return; const k = g.k; setTimeout(() => { const n = document.querySelector(`.gv[data-gv="${k}"]`); if (n) delete n.dataset.dragged; }, 0); }
+function endGv() { const g = Held.end("gv"); if (!g) return; const k = g.k; if (k === "amt" && S.mut.trial?.applied) hearChange(); setTimeout(() => { const n = document.querySelector(`.gv[data-gv="${k}"]`); if (n) delete n.dataset.dragged; }, 0); }
 document.addEventListener("pointermove", e => {
 	const g = Held.as("gv"); if (!g) return; if (e.buttons === 0 && e.pointerType === "mouse") { endGv(); return; }
 	const d = Math.trunc((g.y - e.clientY) / 6) - g.acc; if (!d) return;
@@ -337,16 +337,20 @@ main.addEventListener("pointerdown", e => {
 main.addEventListener("pointermove", e => {
 	if (e.buttons === 0 && e.pointerType === "mouse" && dragging()) { endDrag(); return; }
 	const a = Held.as("editor");
-	if (a) { const r = a.c.getBoundingClientRect(), h = ED[a.c.dataset.ed].handles(r.width, r.height, a.c).find(h => h.k === a.k); if (h) { sendEditor(a.c, h.drag(clamp(e.clientX - r.left, 0, r.width), clamp(e.clientY - r.top, 0, r.height))); syncControls(); redraw(); } return; }
+	if (a) { const r = a.c.getBoundingClientRect(), h = ED[a.c.dataset.ed].handles(r.width, r.height, a.c).find(h => h.k === a.k); if (h) { Held.with("editor", { moved: true }); sendEditor(a.c, h.drag(clamp(e.clientX - r.left, 0, r.width), clamp(e.clientY - r.top, 0, r.height))); syncControls(); redraw(); } return; }
 	/* Mockup v60: a value box follows the axis that moved more (sideways or up/down), one value a pixel. */
 	const drag = Held.as("value");
-	if (drag) { const fine = e.shiftKey ? .25 : 1, dx = e.clientX - drag.x, dy = drag.y - e.clientY; /* a fader's track is its whole range: the cap stays under the pointer */ const d = drag.vert ? dy * 127 / drag.vert : (Math.abs(dx) >= Math.abs(dy) ? dx : dy); setV(drag.el, drag.v + d * fine); return; }
+	if (drag) { const fine = e.shiftKey ? .25 : 1, dx = e.clientX - drag.x, dy = drag.y - e.clientY; /* a fader's track is its whole range: the cap stays under the pointer */ const d = drag.vert ? dy * 127 / drag.vert : (Math.abs(dx) >= Math.abs(dy) ? dx : dy); if (d && !drag.moved) Held.with("value", { moved: true }); setV(drag.el, drag.v + d * fine); return; }
 	if (Held.as("lane")) { laneAt(e); return; }
 	const c = e.target.closest("canvas.ed"); if (c && ED[c.dataset.ed]) c.style.cursor = nearest(c, e) ? "grab" : "default";
 	/* the KIT handle is grabbed with a vertical arrow */
 	const ln = $("#lane"); if (ln) ln.classList.toggle("kithot", !e.altKey && !e.shiftKey && !!kitHit(e));
 });
-function endDrag() { if (Held.end("editor")) redraw(); const drag = Held.end("value"); if (drag) drag.el.classList.remove("act"); endLaneDraw(); Gesture.end(); }
+function endDrag() {
+	const ed = Held.end("editor"); if (ed) redraw();
+	const drag = Held.end("value"); if (drag) drag.el.classList.remove("act");
+	if (ed?.moved || drag?.moved) hearChange();
+	 endLaneDraw(); Gesture.end(); }
 /* P7: a gesture ends wherever the button comes up (a pointerup outside #main left the drag on: every later
    mouse move edited the value, and the page waited for the gesture to end before showing the machine again).
    A move with no button down ends it too, and so does leaving the window. */
@@ -362,6 +366,7 @@ main.addEventListener("keydown", e => { const el = e.target.closest("[data-g]");
 /* ===== Steps: a drag across them paints them (P7): the first step decides (on or off) and every step the pointer
    crosses becomes that, one undo step for the whole drag. A click is a one-step paint. With a trig type other than
    Trig (wave 3) the paint is that mark, on the steps with a trig. ===== */
+function trigUnder(i, s) { cmd("trig", { p: V.pat, t: i, s, on: true }, undefined, [[["tracks", i, "trigs", s], true]]); refreshRow(i); }
 function paintStep(el) {
 	const p = Held.as("paint"); if (!p) return;
 	const i = +el.dataset.t, s = +el.dataset.s, t = V.tracks[i], k = i + ":" + s;
@@ -381,9 +386,11 @@ main.addEventListener("pointerdown", e => {
 	if (!V.loaded) { toast("The pattern is not loaded yet."); return; }
 	const i = +st.dataset.t, s = +st.dataset.s, mark = TT_MARK[S.tt];
 	clearSel();	/* a plain press adds or removes, and ends the selection (DESIGN-step-selection.md §3); ⌘-click selects */
-	if (mark && !V.tracks[i].trigs[s]) { toast(`A ${mark.name.toLowerCase()} needs a trig: step ${s + 1} of track ${i + 1} has none.`); e.preventDefault(); return; }
-	Held.begin("paint", { on: mark ? !V.tracks[i][mark.set].has(s) : !V.tracks[i].trigs[s], mark, done: new Set(), first: i });
+	const bare = mark && !V.tracks[i].trigs[s];
+	Held.begin("paint", { on: mark ? bare || !V.tracks[i][mark.set].has(s) : !V.tracks[i].trigs[s], mark, done: new Set(), first: i });
 	Gesture.begin(); grabPointer(main, e); e.preventDefault();
+	/* a mark on an empty step sets its trig too, one undo step */
+	if (bare) trigUnder(i, s);
 	paintStep(st);
 }, true);
 main.addEventListener("pointermove", e => {

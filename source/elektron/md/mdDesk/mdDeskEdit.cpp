@@ -277,7 +277,7 @@ namespace mdDesk
 			else
 				toggleBit(bits, size_t(*s));
 			if(_p.*_m.editAll)
-				_in.note = "Pattern-wide " + std::string(_m.name) + " (EDIT ALL is on)";
+				_in.note = "Pattern-wide " + std::string(_m.name) + " (All tracks is on)";
 			return _p;
 		}
 
@@ -466,7 +466,7 @@ namespace mdDesk
 			}
 			_in.note = parsed.size() == 1 ? "Set the steps of " + trackName(parsed[0].t) : "Set the steps of " + std::to_string(parsed.size()) + " tracks";
 			if(accentsLeft)
-				_in.note += ". Accents left as they are: EDIT ALL is on (accent is pattern-wide)";
+				_in.note += ". Accents left as they are: All tracks is on (accent is pattern-wide)";
 			return _p;
 		}
 
@@ -494,7 +494,7 @@ namespace mdDesk
 			_in.note = "Rotated " + trackName(t) + (by > 0 ? " later" : " earlier");
 			const bool shared = (_p.accentEditAll && _p.accentPattern) || (_p.slideEditAll && _p.slidePattern) || (_p.swingEditAll && _p.swingPattern);
 			if(shared)
-				_in.note += ". Pattern-wide accents, slides and swings stay (EDIT ALL)";
+				_in.note += ". Pattern-wide accents, slides and swings stay (All tracks)";
 			return _p;
 		}
 

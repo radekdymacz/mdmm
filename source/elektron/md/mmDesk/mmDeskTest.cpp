@@ -812,6 +812,11 @@ namespace
 			};
 			m.recording = 0;
 			run(50);
+			check(keysOf(R"({"op":"record","mode":"live","t":2,"vel":100,"pitch":12})") == std::vector<K>{K::LiveRecord} && lastResult().find("ok")->asBool(),
+				"First hit starts: RECORD + PLAY");
+			check(!notes.empty() && notes.back() == std::array<uint8_t, 3>{2, 60, 100}, "and right behind it the note that was played");
+			msg(R"({"op":"noteOff","t":2,"pitch":12})");
+			notes.clear();
 			check(keysOf(R"({"op":"record","mode":"step","t":2})") == std::vector<K>{K::Track3, K::StepRecord} && lastResult().find("ok")->asBool(),
 				"step from off: TRACK 3, then STOP held + RECORD");
 			check(keysOf(R"({"op":"stepKey","key":"right"})").empty() && !lastResult().find("ok")->asBool(), "a step key refused until the machine is in it");

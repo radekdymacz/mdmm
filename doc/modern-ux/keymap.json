@@ -382,7 +382,7 @@
 			],
 			"mod": "",
 			"group": "Anywhere",
-			"does": "The editor's menu: zoom and window size, updates, the log folder, Developer",
+			"does": "The editor's menu: zoom and window size, updates, Help",
 			"area": "Anywhere"
 		},
 		{
@@ -2067,7 +2067,7 @@
 			],
 			"mod": "",
 			"group": "Anywhere",
-			"does": "The editor's menu: zoom and window size, updates, the log folder, Developer",
+			"does": "The editor's menu: zoom and window size, updates, Help",
 			"area": "Anywhere"
 		},
 		{

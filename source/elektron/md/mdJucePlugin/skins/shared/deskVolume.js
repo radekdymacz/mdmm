@@ -144,6 +144,7 @@ const DeskVolume = (() => {
 		else if (e.key === "0") { e.preventDefault(); e.stopPropagation(); set(0); }
 	}
 	function draw() {
+		drawStrip();
 		const b = ensure();
 		if (!b) return;
 		const quiet = { level: 0, hold: 0 };
@@ -174,6 +175,33 @@ const DeskVolume = (() => {
 			tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + "px";
 		}
 	}
+	/* MAIN on Mix: the same volume and meter as a strip of its own, with a fader. strip(): its HTML; draw() keeps it */
+	const SCALE = [6, 0, -12, -24, -48];
+	function strip() {
+		return `<div class="mainstrip" title="MAIN: the editor's output volume, after the machine. Drag, scroll, double-click for 0 dB"><b class="mainname">MAIN</b><b class="mainread"></b>
+  <div class="mainlvl"><div class="mainmeter"><i class="mtl"><s></s></i><i class="mtr"><s></s></i></div><div class="fader mainfader" role="slider" tabindex="0" aria-label="Main volume" aria-valuemin="${MIN}" aria-valuemax="${MAX}"><div class="tr"><i></i></div><div class="cap2"></div></div>
+   <div class="mainscale" aria-hidden="true">${SCALE.map(v => `<i style="bottom:${(pos(v) * 100).toFixed(1)}%">${v > 0 ? "+" + v : v}</i>`).join("")}</div></div></div>`;
+	}
+	function drawStrip() {
+		const m = typeof document !== "undefined" && document.querySelector(".mainstrip"); if (!m) return;
+		const f = m.querySelector(".mainfader"), p = pos(gain), s = state || { l: { level: 0 }, r: { level: 0 } };
+		if (!f.dataset.on) {
+			f.dataset.on = "1";
+			let d = null;
+			f.addEventListener("pointerdown", e => { if (e.button) return; e.preventDefault(); e.stopPropagation(); f.setPointerCapture?.(e.pointerId); d = { y: e.clientY, p: pos(gain), h: f.querySelector(".tr").getBoundingClientRect().height || 150 }; });
+			f.addEventListener("pointermove", e => { if (!d) return; const at = Math.max(0, Math.min(1, d.p + (d.y - e.clientY) / d.h * (e.shiftKey ? FINE : 1))); set(at <= 0 ? null : round1(MIN + at * (MAX - MIN))); });
+			for (const ev of ["pointerup", "pointercancel"]) f.addEventListener(ev, () => { d = null; });
+			f.addEventListener("dblclick", e => { e.preventDefault(); e.stopPropagation(); set(0); });
+			f.addEventListener("wheel", e => { e.stopPropagation(); wheel(e); }, { passive: false });
+			f.addEventListener("keydown", key);
+		}
+		f.style.setProperty("--f", (p * 100).toFixed(1) + "%");
+		f.setAttribute("aria-valuenow", String(gain == null ? MIN : gain)); f.setAttribute("aria-valuetext", text(gain));
+		m.querySelector(".mainread").textContent = text(gain).replace(" dB", "");
+		m.querySelector(".mtl s").style.height = (pos(dbOfLevel(s.l.level)) * 100).toFixed(1) + "%";
+		m.querySelector(".mtr s").style.height = (pos(dbOfLevel(s.r.level)) * 100).toFixed(1) + "%";
+		m.classList.toggle("clip", !!(state && state.clip));
+	}
 	function update(m) {
 		last = m;
 		state = ballistics(state, m, now());
@@ -182,6 +210,6 @@ const DeskVolume = (() => {
 		draw();
 	}
 	function connect(f) { send = f; }
-	return { pos, text, ballistics, dragDb, wheelDb, update, connect, MIN, MAX, get state() { return state; }, get gain() { return gain; }, get last() { return last; } };
+	return { strip, drawStrip, pos, text, ballistics, dragDb, wheelDb, update, connect, MIN, MAX, get state() { return state; }, get gain() { return gain; }, get last() { return last; } };
 })();
 if (typeof module !== "undefined") module.exports = DeskVolume;

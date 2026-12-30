@@ -40,6 +40,7 @@ const DeskTransport = (() => {
 			"-",
 			{ id: "click", label: "Click", checked: !!DeskClick.click, key: "⇧C", run: () => DeskClick.set("click", !DeskClick.click) },
 			{ id: "countin", label: "Count-in", checked: !!DeskClick.count, enabled: !DeskClick.refused(), run: () => DeskClick.set("count", !DeskClick.count) },
+			{ id: "firsthit", label: "First hit starts", checked: !!DeskClick.first, enabled: !DeskClick.follows(), run: () => DeskClick.set("first", !DeskClick.first) },
 			"-",
 			{ id: "panic", label: "Panic: all voices off", key: "⌘.", enabled: can.panic !== false, run: () => h.panic() }
 		];
@@ -87,7 +88,8 @@ const DeskTransport = (() => {
 		const v = q("#tpv"); if (v) v.textContent = (+host.bpm() || 0).toFixed(1);
 		const why = host.refused ? host.refused() : "";
 		pop.querySelectorAll("[data-tp]").forEach(b => { if (b.dataset.tp !== "close" && b.dataset.tp !== "glob") { b.disabled = !!why; b.title = why || b.dataset.title || ""; } });
-		pop.querySelectorAll("[data-ck]").forEach(b => { const c = b.dataset.ck === "count"; b.setAttribute("aria-pressed", String(c ? DeskClick.count : DeskClick.click));
+		pop.querySelectorAll("[data-ck]").forEach(b => { const c = b.dataset.ck === "count"; b.setAttribute("aria-pressed", String(DeskClick[b.dataset.ck]));
+			if (b.dataset.ck === "first") { b.disabled = !!DeskClick.follows(); b.title = DeskClick.follows() || "First hit starts: ● waits, and the first key or pad you play starts the recording, on step 1"; }
 			if (c) { b.disabled = !!DeskClick.refused(); b.title = DeskClick.refused() || "Four clicks, then a live recording starts (when the machine stands). ■ or ● gives it up"; } });
 		if (linkOn() && !why) pop.querySelectorAll('[data-tp^="n"]').forEach(b => { b.disabled = true; b.title = "Link shares the tempo with the others: no nudge while it is on"; });
 		/* only when it changed: a message between a press and its click must not replace the key */
@@ -117,7 +119,7 @@ const DeskTransport = (() => {
 				<button class="tap" data-tp="tap" data-title="Tap the tempo (also ⇧B): four taps or more set it">TAP</button></div>
 			<div class="tr"><span class="ilab">Nudge</span><button data-tp="n-" data-title="Hold: 10 % slower while held (key -)">◂ −10 %<kbd>-</kbd></button><button data-tp="n+" data-title="Hold: 10 % faster while held (key =)">+10 % ▸<kbd>=</kbd></button><span class="hold">hold; let go = back</span></div>
 			<label class="tr"><input type="checkbox" id="tpdelay"${delayed() ? " checked" : ""}> Change on release <span class="hold">⌥-drag the tempo: once</span></label>
-			<div class="tr tclick"><span class="ilab">Click</span><button data-ck="click" title="A click on every beat while the machine plays; no recording has it (⇧C)">${rowIcon("click")}Click</button><button data-ck="count">${rowIcon("countin")}Count-in</button><span class="hold">before recording</span></div>
+			<div class="tr tclick"><span class="ilab">Click</span><button data-ck="click" title="A click on every beat while the machine plays; no recording has it (⇧C)">${rowIcon("click")}Click</button><button data-ck="count">${rowIcon("countin")}Count-in</button><button data-ck="first">${rowIcon("trig")}First hit</button></div>
 			<div class="tr tsync"></div>
 			<label class="tr tlink" hidden title="PLAY and STOP here start and stop the other apps, and theirs this machine, at the bar. In Live, switch on Start Stop Sync in its Link settings too"><span class="ilab"></span><input type="checkbox" id="tplinkss"> Start and stop together <span class="hold"></span></label>
 			<div class="tnote">The tempo is global on the machine: a pattern does not store it, a song row can.</div>`;
@@ -197,7 +199,7 @@ const DeskClick = (() => {
 	const TICKS = { "1X": 6, "2X": 3, "3/2X": 4, "3/4X": 8 }, BEATS = 4;
 	let host = null, sent = "", until = 0, timers = [];
 	const read = k => { try { return localStorage.getItem("desk." + k) === "1"; } catch (_) { return false; } };
-	const state = { click: read("click"), count: read("countIn") };
+	const state = { click: read("click"), count: read("countIn"), first: read("firstHit") }, KEYS = { click: "click", count: "countIn", first: "firstHit" };
 	const now = () => typeof performance !== "undefined" ? performance.now() : Date.now();
 	const counting = () => now() < until;
 	const show = n => { const r = typeof document !== "undefined" && document.querySelector("#rec"); if (r) { if (n) r.dataset.count = n; else delete r.dataset.count; } };
@@ -210,18 +212,51 @@ const DeskClick = (() => {
 	}
 	function set(what, on) {
 		state[what] = !!on;
-		try { localStorage.setItem(what === "click" ? "desk.click" : "desk.countIn", on ? "1" : "0"); } catch (_) { }
+		try { localStorage.setItem("desk." + KEYS[what], on ? "1" : "0"); } catch (_) { }
 		if (what === "click") even();
+		if (what === "first") disarm();
 		host?.changed?.();
 	}
-	/* why a count-in has no place: something else starts the machine */
-	const refused = () => !host ? "" : host.hostTempo() ? "The DAW starts the machine: its own count-in is the one." : DeskTransport.linkOn() ? "Link starts at the bar: no count-in while it is on."
-		: host.ext() ? "The machine follows a MIDI clock: no count-in." : typeof window !== "undefined" && window.MDMM_WEB?.pair && !window.MDMM_WEB.pair.countIn ? "Not yet on the page with both machines." : "";
+	/* something else starts the machine: then neither a count-in nor a first hit has a place */
+	const follows = () => !host ? "" : host.hostTempo() ? "The DAW starts the machine." : DeskTransport.linkOn() ? "Link starts the machine at the bar." : host.ext() ? "The machine follows a MIDI clock." : "";
+	/* why a count-in has no place */
+	const refused = () => follows() ? follows() + " No count-in." : typeof window !== "undefined" && window.MDMM_WEB?.pair && !window.MDMM_WEB.pair.countIn ? "Not yet on the page with both machines." : "";
 	function over() { until = 0; timers.forEach(clearTimeout); timers = []; show(0); }
+	/* First hit starts: ● only waits (armed); the first key or pad the hand plays (hit(), right before its noteOn) starts the
+	   recording and is its step 1: one command, {op: "record", t, vel, pitch}, so nothing comes between. ▶ starts it without one */
+	let armed = false, hand = false, first = null, recAt = -1e9;
+	const lamp = () => { if (typeof document !== "undefined") document.querySelector("#rec")?.classList.toggle("armed", armed); };
+	function disarm() { if (!armed) return; armed = false; lamp(); }
+	/* the ● key: true when it was only armed, or let go of */
+	function key() {
+		if (!host || !host.ready()) return false;
+		if (armed) { disarm(); host.say?.("Recording off."); return true; }
+		if (!state.first || host.playing() || host.recording() || counting() || follows()) return false;
+		armed = true; lamp(); host.say?.("Recording: the first hit starts."); return true;
+	}
+	const hit = () => { hand = armed; };
+	/* ▶ within two seconds of ●, the machines' own order: the recording goes on */
+	const justRec = () => now() - recAt < 2000;
+	const live = () => ({ op: "record", ...(host.live || {}) });
 	/* a command on its way to the machine; what comes back goes instead of it */
 	function before(m) {
 		if (!host || m.op === "click") return m;
+		const byHand = hand; hand = false;
+		if (first && m.op === "noteOff" && m.t === first.t && m.pitch === first.pitch) {
+			/* its key is up before the machine runs: the note ends a little later, never before it began */
+			const left = 120 - (now() - first.at); first = null;
+			if (left > 0) { const { id, ...off } = m; setTimeout(() => host.send(off), left); return { op: "click", count: 0, ...(id != null ? { id } : {}) }; }
+		}
+		if (armed) {
+			if (m.op === "noteOn" && byHand) {
+				disarm(); even(); recAt = now(); first = { t: m.t, pitch: m.pitch, at: now() };
+				return { ...m, ...live() };
+			}
+			if (m.op === "play") m = { ...m, ...live() };
+			if (["play", "record", "stop", "panic", "playFrom", "pause", "resume"].includes(m.op)) disarm();
+		}
 		const starts = m.op === "record" && (!m.mode || m.mode === "live");
+		if (m.op === "record") recAt = starts && !host.recording() && !counting() ? now() : -1e9;
 		if (counting()) {
 			if (!["play", "record", "stop", "pause", "resume", "playFrom", "panic"].includes(m.op)) return m;
 			over(); host.send({ op: "click", count: 0 });
@@ -236,6 +271,19 @@ const DeskClick = (() => {
 		return m;
 	}
 	function connect(h) { host = h; even(); }
-	return { connect, even, before, set, refused, counting, get click() { return state.click; }, get count() { return state.count; } };
+	return { connect, even, before, set, refused, follows, counting, key, hit, justRec, get armed() { return armed; }, get first() { return state.first; }, get click() { return state.click; }, get count() { return state.count; } };
 })();
+/* The Erase key beside ▶, there only while a live recording plays (body.liverec): held, it is the Delete key held: the
+   selected track's hits go as they pass. down and up: the page's own (eraseDown, eraseUp). */
+function eraseKey(down, up) {
+	const play = document.getElementById("play"); if (!play) return;
+	const b = document.createElement("button");
+	b.type = "button"; b.id = "erasekey"; b.className = "lt"; b.title = "Hold: the selected track's hits go as they play (Delete)"; b.setAttribute("aria-label", "Erase: hold");
+	b.innerHTML = rowIcon("erase");
+	play.after(b);
+	let held = false;
+	const off = () => { if (!held) return; held = false; b.classList.remove("held"); up(); };
+	b.addEventListener("pointerdown", e => { if (e.button) return; e.preventDefault(); held = true; b.classList.add("held"); try { b.setPointerCapture(e.pointerId); } catch (_) { } down({ repeat: false }); });
+	for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(ev, off);
+}
 if (typeof module !== "undefined") module.exports = { DeskTransport, DeskClick };

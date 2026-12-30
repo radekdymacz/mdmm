@@ -39,7 +39,7 @@ const SHAPES_X14 = [...SHAPES, "Reversed linear decay", "Reversed exp decay", "S
 /* ===== State (P6): the UI's own store here; the machine's data is the view V (mdDeskModel.js,
    deriveView), a value replaced on every document ===== */
 const S = { ws: "seq", sel: 0, lane: "FLTF", page: 0, viewAll: true, follow: false, step: -1, soloSet: new Set(), userMutes: new Set(),
-	songSel: 0, bank: 0, songZoom: "fit", smpSlot: "RAM1", chopTrack: null, capture: {}, keepFx: true, plate: "mk1", tt: "trig" };
+	songSel: 0, bank: 0, songZoom: "fit", smpSlot: "", chopTrack: null, capture: {}, keepFx: true, plate: "mk1", tt: "trig" };
 S.ctl = { learn: false, learnT: null, sel: null, selT: null, addT: 1 };
 /* MIDI mapping (the CONTROL key in Setup and LEARN) is hidden until the plug-in's learn document says
    "enabled" (mdmm::midiMappingEnabled, deskHost.h). Off: no CONTROL key, no LEARN key, the keys do nothing. */

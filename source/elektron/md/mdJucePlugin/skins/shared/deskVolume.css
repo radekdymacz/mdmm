@@ -35,3 +35,18 @@
 .lcdpanel .volf .volzero{left:-3px}
 }
 @media (prefers-reduced-motion:reduce){.lcdpanel .volf .volfill{transition:none}}
+/* MAIN, the last strip of Mix: name, value, the meter beside a fader on the same scale */
+.mainstrip{display:grid;grid-template-rows:16px 24px minmax(64px,1fr);gap:4px;min-height:0;min-width:0;padding:4px 0 4px 8px;box-shadow:inset 1px 0 0 rgba(128,128,128,.35)}
+.mainstrip .mainname{font:600 12px/16px var(--sans);letter-spacing:.08em;color:inherit}
+.mainstrip .mainread{display:grid;place-items:center;font:14px/1 var(--pix);font-weight:400;background:var(--lcd);color:var(--ink);border-radius:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.mainlvl{display:grid;grid-template-columns:11px 32px minmax(0,1fr);gap:4px;min-height:0;margin:9px 0}
+.mainmeter{display:flex;gap:1px}
+.mainmeter>i{position:relative;flex:1;background:var(--ink);border-radius:1px;overflow:hidden}
+.mainmeter s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd);transition:height .25s linear}
+.mainstrip.clip .mainmeter>i{box-shadow:inset 0 4px 0 var(--lcd)}
+.mainlvl .fader.mainfader{margin:0!important;height:auto!important;min-height:0;width:100%}
+.mainscale{position:relative}
+.mainscale i{position:absolute;left:0;transform:translateY(50%);font:500 10px/1 var(--mono);font-style:normal;color:inherit;opacity:.65}
+/* a narrow window: a strip keeps the name of its machine and gives up the family */
+.strip .tnm em,.strip6 .mc em{font-style:normal}
+@media (max-width:1250px){.strip .tnm em,.strip6 .mc em{display:none}}
