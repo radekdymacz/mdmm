@@ -124,7 +124,7 @@ function wav() {
 	await p.keyboard.press("1"); await p.waitForTimeout(500);
 	await p.waitForTimeout(6500); const st = await p.evaluate(() => window.mdmmWeb.state); ck("state kept while stopped", st.kept > 1000, JSON.stringify(st));
 
-	await p.mouse.click(30, mm ? 500 : 610, { button: "right" }); await p.waitForTimeout(200); await p.screenshot({ path: D + which + "-menu.png" });
+	await p.mouse.click(400, 140, { button: "right" });	/* beside the keys: a track has a menu of its own */ await p.waitForTimeout(200); await p.screenshot({ path: D + which + "-menu.png" });
 	ck("menu", await p.evaluate(() => document.querySelectorAll("#deskmenu [data-mid]").length) >= 6);
 	const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click('#deskmenu [data-mid="project-save"]')]);
 	const project = D + which + ".mdmmweb"; await dl.saveAs(project); ck("project file", fs.statSync(project).size > 1000, dl.suggestedFilename() + " " + fs.statSync(project).size);
