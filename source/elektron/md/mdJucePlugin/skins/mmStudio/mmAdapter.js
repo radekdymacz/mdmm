@@ -568,7 +568,7 @@
 			if (!V().engReady()) return;
 			const mode = last.record && last.record !== "off" ? "off" : live === "grid" ? "grid" : "live";
 			send({ op: "record", mode }, { onResult: r => V().toast(!r.ok ? r.errors[0] : mode === "off" ? "Recording off."
-				: mode === "live" ? "LIVE RECORDING: play the keyboard; the notes are recorded to the nearest step."
+				: mode === "live" ? "LIVE RECORDING"
 				: "GRID RECORDING on the machine: its TRIG keys write steps; the editor reads them back.") });
 		},
 		/* MM-P8: the machine's pattern chain (the Song palette's CHAIN), and its end */

@@ -4,6 +4,8 @@
 // command goes to run, and state is what the page shows (skins/shared/deskFiles.js). Only the app sets it, so in a plug-in
 // there are no files: the DAW's project holds the machine.
 
+#include "juce_core/juce_core.h"
+
 #include <functional>
 #include <string>
 
@@ -20,9 +22,16 @@ namespace mdJucePlugin::fileActions
 
 	struct Handler
 	{
-		std::function<void(const std::string& _what)> run;	// "new", "open", "save", "saveAs", "forget"
+		std::function<void(const std::string& _what)> run;	// "new", "saveFirst", "open", "save", "saveAs", "forget"
 		std::function<State()> state;
 	};
+
+	// Where a file dialog starts: Documents, or the home folder where there is none (a Linux without ~/Documents).
+	inline juce::File userFolder()
+	{
+		const auto documents = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+		return documents.isDirectory() ? documents : juce::File::getSpecialLocation(juce::File::userHomeDirectory);
+	}
 
 	// One a process, as the app has one window. The message thread only.
 	inline Handler& handler()

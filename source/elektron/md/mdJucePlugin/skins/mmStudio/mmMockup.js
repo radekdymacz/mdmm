@@ -2014,15 +2014,16 @@ if (typeof module !== "undefined") module.exports = { Beat };
    DAW's project holds the machine.
      host -> page  {type: "files", name, saved, auto, say, n}   there are project files: the open one's name ("" for none), when it was
                      saved and when the app last kept the work by itself ("15:42"), and a sentence to show, once for each n
-                   {type: "fileMenu", do: "reset" | "import" | "export"}   the app's menu asks for a dialog of the page
+                   {type: "fileMenu", do: "new" | "fresh" | "reset" | "import" | "export"}   the app's menu asks for a dialog of the page;
+                     fresh: the project is saved (saveFirst), start the new one now
                    {type: "fileMenu", do: "wav", names, pattern, song, first, last}   the sheet of Export as WAV (files.wav: the host can):
                      the machines in it (["MD", "MM"], one: no choice of files), what each choice is called ("E02 125 BPM", "Song 01"),
                      "pattern" or "song", what Play would play now, and the last choice, as below
                    {type: "fileMenu", do: "wavPart", part, end, note}   how far it is, 0 to 1; end: it is over, and what to say
      page -> host  {op: "file", do: "wav"}   asks for the sheet; {do: "wavMake", what: "pattern" | "song", times, apart, ends:
                      {pattern, song: "loop" | "ring"}} makes the file; {do: "wavStop"} gives it up
-                   {op: "file", do: "new" | "open" | "save" | "saveAs" | "forget"}   new: the app answers with the reset's
-                     question (deskSyx.js), the web page with its own; forget: the machine starts over, so the open project's
+                   {op: "file", do: "new" | "saveFirst" | "open" | "save" | "saveAs" | "forget"}   new: the app answers with the page's
+                     question (deskSyx.js newProject), the web page with its own; saveFirst: save, then the app says fresh; forget: the machine starts over, so the open project's
                      file is not the one Save writes over
    Here: the File key in the top bar (#filekey) and its menu, the same entries in the engine menu, and Cmd/Ctrl S, Shift S, O and N, which do nothing where there are no files (the DAW's
    and the browser's own keys then).
@@ -4889,6 +4890,13 @@ const Syx = (() => {
 	}
 	/* no ROM, our own engine plays: it has no factory data, and starting over is at once (machineReset, mdSessionMd/Mm.cpp) */
 	function ownEngine() { return !!(hostHas("ownEngine") && Syx.host.ownEngine()); }
+	/* File, New in an app: the web page's own question. A ROM's machine starts over in more than one way: the reset's question */
+	function fresh() { Files.forget(); Syx.host.reset("factory"); }
+	function newProject() {
+		if (!ownEngine()) { reset(); return; }
+		if (hostHas("ask")) Syx.host.ask(`A new project starts the ${esc(Syx.host.machine || "machine")} as on the first day, with the songs that come with it. Your patterns, kits, songs${Syx.host.samples ? " and samples" : ""} are gone then, and Undo can't bring them back.`,
+			[["Save them first", "cream", () => Files.run("saveFirst")], ["Start new", "danger", fresh], ["Cancel", "", () => { }]]);
+	}
 	function startOver() {
 		Syx.host.ask(`<b>Start over:</b> replace everything the native engine holds with its own start kits and patterns now? What it holds is lost: there is no undo. Export SysEx… first keeps a way back.`,
 			[["Start over", "danger", () => { Files.forget(); Syx.host.reset("factory"); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
@@ -4918,6 +4926,8 @@ const Syx = (() => {
 		if (v === "import") { if (Syx.host) Syx.host.choose(); return true; }
 		if (v === "export") { openExport(); return true; }
 		if (v === "reset") { reset(); return true; }
+		if (v === "new") { newProject(); return true; }
+		if (v === "fresh") { fresh(); return true; }
 		return false;
 	}
 	/* an export's news (written, or the waveforms read so far) */
@@ -9023,7 +9033,7 @@ function showHeld(){if(showLater&&!busyNow()){showLater=false;render();drawLib()
    writes, -1 unknown). S.rec: the notes played are recorded (LIVE RECORDING), what the edits that must wait ask. */
 function setRecord(mode,at=-1){const was=S.recMode;S.recMode=mode;S.rec=mode==="live";document.body.classList.toggle("liverec",S.rec);S.stepAt=mode==="step"?at:-1;if(mode!=="step")S.stepT=null;if(mode!=="live")eraseUp();
  if(was!==mode)renderTop();else if(mode==="step")stepDraw();
- const b=$("#rec");if(b)b.title=mode==="step"?"STEP RECORDING: play a note to write the step under the cursor. → a rest, ← back, Delete clears the step. Click (or Esc): done.":mode==="live"?"LIVE RECORDING: notes you play are recorded; hold Delete to erase the selected track's notes as they play. Click to stop recording.":mode==="grid"?"GRID RECORDING: the machine's TRIG keys write steps. Click to leave.":"Live recording: the notes you play are recorded; stopped, the pattern starts too (Alt+Space). ⇧-click (stopped): step recording."}
+ const b=$("#rec");if(b)b.title=mode==="step"?"STEP RECORDING: play a note to write the step under the cursor. → a rest, ← back, Delete clears the step. Click (or Esc): done.":mode==="live"?"LIVE RECORDING: play the keyboard; the notes are recorded to the nearest step. Hold Delete to erase the selected track's notes as they play. Click to stop recording.":mode==="grid"?"GRID RECORDING: the machine's TRIG keys write steps. Click to leave.":"Live recording: the notes you play are recorded; stopped, the pattern starts too (Alt+Space). ⇧-click (stopped): step recording."}
 /* an engine state's LCD label: [text, led "on" | "blink" | "off", tooltip] */
 function setEngineLabel(st,label){ENG[st]=label;if(S.eng===st)setEng(st)}
 /* a host's engine map ([{id, label, available, reason}]) in the engine menu, before the menu's own entries */

@@ -130,7 +130,7 @@ namespace deskHost
 				Action::Menu, Actor::Window),
 			row("menuPick", {{"menu", ArgType::Integer, 0, 1e9}, {"n", ArgType::Integer, 0, 65535}},
 				"the entry n the user chose in the editor's menu numbered menu (the editorMenu message): the window runs it", Action::MenuPick, Actor::Window),
-			row("file", {{"do", ArgType::Text, 0, 0, false, {"new", "open", "save", "saveAs", "forget"}}},
+			row("file", {{"do", ArgType::Text, 0, 0, false, {"new", "saveFirst", "open", "save", "saveAs", "forget"}}},
 				"the standalone's project file (the page has the entries once a files message came): new asks to start over, open and saveAs ask with the native "
 				"chooser, save writes the open project's file or asks as saveAs, forget: the machine starts over, so save asks again; "
 				"refused in a plug-in",

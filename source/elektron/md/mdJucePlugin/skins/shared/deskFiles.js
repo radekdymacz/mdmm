@@ -4,15 +4,16 @@
    DAW's project holds the machine.
      host -> page  {type: "files", name, saved, auto, say, n}   there are project files: the open one's name ("" for none), when it was
                      saved and when the app last kept the work by itself ("15:42"), and a sentence to show, once for each n
-                   {type: "fileMenu", do: "reset" | "import" | "export"}   the app's menu asks for a dialog of the page
+                   {type: "fileMenu", do: "new" | "fresh" | "reset" | "import" | "export"}   the app's menu asks for a dialog of the page;
+                     fresh: the project is saved (saveFirst), start the new one now
                    {type: "fileMenu", do: "wav", names, pattern, song, first, last}   the sheet of Export as WAV (files.wav: the host can):
                      the machines in it (["MD", "MM"], one: no choice of files), what each choice is called ("E02 125 BPM", "Song 01"),
                      "pattern" or "song", what Play would play now, and the last choice, as below
                    {type: "fileMenu", do: "wavPart", part, end, note}   how far it is, 0 to 1; end: it is over, and what to say
      page -> host  {op: "file", do: "wav"}   asks for the sheet; {do: "wavMake", what: "pattern" | "song", times, apart, ends:
                      {pattern, song: "loop" | "ring"}} makes the file; {do: "wavStop"} gives it up
-                   {op: "file", do: "new" | "open" | "save" | "saveAs" | "forget"}   new: the app answers with the reset's
-                     question (deskSyx.js), the web page with its own; forget: the machine starts over, so the open project's
+                   {op: "file", do: "new" | "saveFirst" | "open" | "save" | "saveAs" | "forget"}   new: the app answers with the page's
+                     question (deskSyx.js newProject), the web page with its own; saveFirst: save, then the app says fresh; forget: the machine starts over, so the open project's
                      file is not the one Save writes over
    Here: the File key in the top bar (#filekey) and its menu, the same entries in the engine menu, and Cmd/Ctrl S, Shift S, O and N, which do nothing where there are no files (the DAW's
    and the browser's own keys then).

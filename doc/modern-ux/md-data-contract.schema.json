@@ -3460,7 +3460,7 @@
               "const": "fileMenu"
             },
             "do": {
-              "enum": ["reset", "import", "export"]
+              "enum": ["new", "fresh", "reset", "import", "export"]
             }
           }
         },
@@ -7857,7 +7857,7 @@
             },
             "do": {
               "type": "string",
-              "enum": ["new", "open", "save", "saveAs", "forget"]
+              "enum": ["new", "saveFirst", "open", "save", "saveAs", "forget"]
             }
           },
           "additionalProperties": false

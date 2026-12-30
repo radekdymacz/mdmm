@@ -1508,7 +1508,10 @@ const MdJourneys = (() => {
 		steps: [
 			{ say: "the top bar has FILE in the standalone, and not in a plug-in", act: () => until(() => Files.on || !standalone(), 3000), screen: () => ok(!!$1("#filekey") === standalone() && Files.on === standalone(), `standalone ${standalone()}, files ${Files.on}`) },
 			{ say: "click FILE: New, Open, Save, Save as, Import and Export SysEx", act: u => { if (Files.on) u.click("#filekey"); }, screen: () => ok(!Files.on || DeskMenu.items().filter(i => i.label).length === 6, DeskMenu.items().map(i => i.label || i.note).join()) },
-			{ say: "press Escape: it closes", act: u => { if (Files.on) u.key("Escape"); }, screen: () => ok(!DeskMenu.shown, "still open") }
+			{ say: "press Escape: it closes", act: u => { if (Files.on) u.key("Escape"); }, screen: () => ok(!DeskMenu.shown, "still open") },
+			{ say: "New, asked by the app: with our own engine the same three answers as the web page", act: async (u, c) => { window.gm.recv([{ type: "fileMenu", do: "new" }]); await sleep(300); c.said = $1("#dlg").textContent; c.b = $all("#dlg .btnrow button").map(b => b.textContent.trim()); c.own = Syx.host.ownEngine(); }, screen: c => ok(c.own ? c.b.join() === "Save them first,Start new,Cancel" && /Undo can't bring them back/.test(c.said) : c.b.includes("Cancel"), `own ${c.own}: ${c.b.join()}`) },
+			{ say: "Cancel: nothing happens", act: async u => { u.click($all("#dlg .btnrow button").find(b => b.textContent.trim() === "Cancel")); await sleep(300); }, screen: () => ok(!dlgShown(), "still asks") },
+			{ say: "the message of a live recording is one line: tempo, pattern and kit stay readable", act: async (u, c) => { toast("Live recording"); await sleep(150); c.t = $1("#toast").getBoundingClientRect(); c.n = $1("#bpm").getBoundingClientRect(); }, screen: c => ok(c.t.top >= c.n.bottom - 2, `message from ${Math.round(c.t.top)}, tempo to ${Math.round(c.n.bottom)}`) }
 		]
 	};
 	const beatNew = {

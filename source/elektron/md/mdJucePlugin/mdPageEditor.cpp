@@ -435,7 +435,7 @@ namespace mdJucePlugin
 	// The Machinedrum's +Drive as a file: the session reads or writes it, the page hears a plusDrive message.
 	void PageEditor::choosePlusDrive(const bool _save)
 	{
-		const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+		const auto dir = fileActions::userFolder();
 		m_chooser = std::make_unique<juce::FileChooser>(_save ? "Save the +Drive" : "Load a +Drive (.mdpd)",
 			_save ? dir.getChildFile("Machinedrum.mdpd") : dir, "*.mdpd");
 		const auto flags = _save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
@@ -501,7 +501,7 @@ namespace mdJucePlugin
 			return;
 		}
 #endif
-		const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+		const auto dir = fileActions::userFolder();
 		const auto* given = _save ? _request.find("name") : nullptr;
 		auto name = juce::File::createLegalFileName(given && given->isString() ? juce::String::fromUTF8(given->asString().c_str()) : juce::String()).trim();
 		if(name.isEmpty())

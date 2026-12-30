@@ -129,7 +129,7 @@ namespace mdJucePlugin
 		{
 			switch(_info.commandID)
 			{
-			case New:		showPageDialog("reset"); return true;
+			case New:		showPageDialog("new"); return true;
 			case Open:		open(); return true;
 			case Save:		save({}); return true;
 			case SaveAs:	saveAs({}); return true;
@@ -142,7 +142,9 @@ namespace mdJucePlugin
 		void run(const std::string& _what)
 		{
 			if(_what == "new")
-				showPageDialog("reset");
+				showPageDialog("new");
+			else if(_what == "saveFirst")	// New's "Save them first": the new project starts once the old one is in its file
+				save([this] { showPageDialog("fresh"); });
 			else if(_what == "open")
 				open();
 			else if(_what == "save")
@@ -277,7 +279,7 @@ namespace mdJucePlugin
 		juce::File folder() const
 		{
 			return m_file != juce::File() && m_file.getParentDirectory().isDirectory() ? m_file.getParentDirectory()
-				: juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+				: fileActions::userFolder();
 		}
 
 		void setFile(const juce::File& _file)
