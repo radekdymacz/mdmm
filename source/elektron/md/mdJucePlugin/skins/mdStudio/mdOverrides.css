@@ -298,6 +298,7 @@ img,svg,canvas{-webkit-user-drag:none}
 /* @include shared/deskCpu.css */
 /* @include shared/deskTopFit.css */
 /* @include shared/deskTransport.css */
+/* @include shared/deskSounds.css */
 /* I-021: the output meter and volume at the LCD's right end (skins/shared/deskVolume.js) */
 /* @include shared/deskVolume.css */
 /* @include shared/deskValueEdit.css */

@@ -416,6 +416,9 @@ namespace mmDesk
 			{"pasteSound", Owner::Core, Gate::Input, W, {k, t6}, "the clipboard's machine and pages onto a track"},
 			{"soundPut", Owner::Core, Gate::Input, W, {k, t6, {"n", ArgType::Integer, 0, 1023}},
 				"a finished sound (catalogue.sounds, n: its place there) onto a track: machine and values in one edit; the track keeps its LEVEL"},
+			{"trialBegin", Owner::Core, Gate::None, -1, {{"g", ArgType::Integer, 1, 9007199254740991.0}}, "a trial of edits under the gesture g (the sounds' window)", CoreOp::Trial},
+			{"trialEnd", Owner::Core, Gate::None, -1, {{"g", ArgType::Integer, 1, 9007199254740991.0}, {"keep", ArgType::Bool, 0, 0, true}},
+				"the trial g ends: kept, or its step taken back while it is the newest one", CoreOp::Trial},
 			{"revertTrack", Owner::Core, Gate::Input, W, {k, t12},
 				"the Sound page's Revert track: the track as the kit's slot stores it (a synth track: machine, pages, level, routing, assign rows,"
 				" its mask bits and where it forwards its notes; a MIDI track: its MIDI page)"},

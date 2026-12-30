@@ -5065,6 +5065,53 @@
         },
         {
           "type": "object",
+          "description": "core: a trial of edits under the gesture g (the sounds' window)",
+          "required": ["op", "g"],
+          "properties": {
+            "op": {
+              "const": "trialBegin"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "core: the trial g ends: kept, or its step taken back while it is the newest one",
+          "required": ["op", "g"],
+          "properties": {
+            "op": {
+              "const": "trialEnd"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "keep": {
+              "type": ["boolean", "integer"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
           "description": "core: the Sound page's Revert track: the track as the kit's slot stores it (a synth track: machine, pages, level, routing, assign rows, its mask bits and where it forwards its notes; a MIDI track: its MIDI page)",
           "required": ["op", "k", "t"],
           "properties": {
@@ -7930,7 +7977,7 @@
               "type": ["boolean", "integer"]
             },
             "on": {
-              "type": "boolean"
+              "type": ["boolean", "integer"]
             },
             "ticks": {
               "type": "integer",
@@ -7948,7 +7995,7 @@
               "maximum": 300
             },
             "heard": {
-              "type": "boolean"
+              "type": ["boolean", "integer"]
             }
           },
           "additionalProperties": false

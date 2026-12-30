@@ -2792,6 +2792,12 @@ void soundPut()
 	}
 	check(!run(R"({"op":"soundPut","k":7,"t":2,"n":1})").errors.empty(), "a sound that is not there is refused");
 	check(!run(R"({"op":"soundPut","k":7,"t":8,"n":0})").errors.empty(), "a MIDI track is refused");
+	const auto isTrial = [](const char* _op)
+	{
+		const auto* c = mmDesk::MmModel::commands().find(_op);
+		return c && c->core == deskCore::CoreOp::Trial;
+	};
+	check(isTrial("trialBegin") && isTrial("trialEnd"), "the sounds tried are a trial of the core, as the Machinedrum's machines");
 	Sounds::provide({});
 }
 

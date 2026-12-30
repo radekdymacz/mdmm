@@ -503,6 +503,7 @@
 		settled(kind, slot) { return docs().sources[kind + ":" + slot] !== "pending"; },
 		hear(pitch, on) { send(on ? { op: "noteOn", t: 0, vel: 102, pitch } : { op: "noteOff", t: 0, pitch }); },
 		starters() { return catalogue?.starters || []; },
+		sounds() { return catalogue?.sounds || []; },
 		kitMark() { return JSON.stringify(docs().workingKit?.doc); },
 		redraw() { refresh(); },
 		history() { const h = machine?.history; return { undo: h?.undoCount || 0, redo: h?.redoCount || 0 }; },

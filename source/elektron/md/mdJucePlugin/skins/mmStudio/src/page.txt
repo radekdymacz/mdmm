@@ -49,6 +49,7 @@ js    mmStudio/src/58-roll.js
 js    shared/deskModal.js
 js    shared/deskMenu.js
 js    shared/deskTransport.js
+js    shared/deskSounds.js
 js    shared/deskCaps.js
 js    shared/deskBoot.js
 js    shared/deskSyx.js

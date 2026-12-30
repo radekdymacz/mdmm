@@ -118,6 +118,13 @@ Keys.bind({ id: "picker-audition", short: "Hear", scope: "sound", keys: ["Space"
 	does: "In the machine picker: hear the focused machine on the track; Enter keeps it, Esc puts the old one back",
 	when: () => !$("#machpop").hidden && !!auditionTarget(), run: () => audition(auditionTarget()) });
 
+/* ===== Finished sounds (deskSounds.js): the key beside the machine's ===== */
+SoundPick.connect({ send: (m, o) => Bridge.send(m, o), gesture: () => Bridge.gesture(), list: () => Docs.catalogue?.sounds || [], toast: x => toast(x), vel: () => 100,
+	track: () => ({ t: S.sel, k: V.kit, machine: V.tracks[S.sel].m, label: "Track " + (S.sel + 1) }), refused: () => !V.loaded || V.lifecycle !== "ready" ? "The machine is not ready." : "",
+	recording: () => !!V.rec, heard: t => V.playing && audible(t) && V.tracks[t].trigs.some(Boolean) });
+
+Keys.bind({ id: "sounds-window", scope: "sound", area: "Sounds window", keys: ["arrow keys"], group: "Machine picker", does: "In the Sounds window: the next sound, on the track and heard; Enter keeps it, Esc puts the old one back. Type in the field to find a name" });
+
 /* ===== Key-style dropdowns: every <select> gets a key + a list of keys ===== */
 let kFor = null;
 function enhanceSelects(root) {

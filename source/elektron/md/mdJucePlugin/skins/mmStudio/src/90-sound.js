@@ -295,7 +295,7 @@ function renderSound(){const t=S.sel,tr=trk(t);let rows,head;
   [...g.SYN,...g.AMP,...g.FLT,...g.EFX].forEach(x=>{x.plot=x.ed?sndPlot(x.ed,x.pg,x.knobs):""});
   const syn=g.SYN.length?g.SYN:[{key:"syn",title:"Synthesis",pg:"SYN",idx:[],knobs:[],n:0,w:3,mut:false,body:`<p class="sgabout">${MACH[tr.m].about}</p>`}];
   rows=[[[...syn,...g.AMP],"srcrow"],[[...g.FLT,...g.EFX],"tonerow"],[[1,2,3].map(k=>lfoGroup(t,k)),"lforow"]];
-  head=machButton(tr.m)}
+  head=machButton(tr.m)+SoundPick.key()}
  $("#main").innerHTML=`<div class="snd mutating"><div class="sndhead">${head}${mutBarHtml()}${sndDockKeys(t)}${SecKeys.html()}</div>${rows.map(([list,cls])=>sgRow(list,cls)).join("")}</div>`;secLabels();altLabels();
  syncControls();redraw()}
 
@@ -326,6 +326,13 @@ document.addEventListener("click",e=>{
  if(!e.target.closest("#machpop"))closePicker()},true);
 document.addEventListener("mouseover",e=>{const m=e.target.closest("#machpop .mk");if(m)$("#mpprev").innerHTML=prevText(m.dataset.mach)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#machpop").hidden){closePicker();$("#machbtn")?.focus()}});
+
+/* Finished sounds (deskSounds.js): the key beside the machine's */
+if(typeof Bridge!=="undefined")SoundPick.connect({send:(m,o)=>Bridge.send(m,o),gesture:()=>Bridge.gesture(),list:()=>HOST.sounds?HOST.sounds():[],toast:x=>toast(x),vel:()=>100,
+ track:()=>({t:S.sel,k:S.kit,machine:trk(S.sel).m,label:tLabel(S.sel)}),refused:()=>!engReady()?"The machine is not ready.":isMidiT(S.sel)?"A MIDI track has no sound.":"",
+ recording:()=>!!S.rec,heard:t=>S.playing&&audible(t)&&trk(t).steps.some(Boolean)});
+
+Keys.bind({ id: "sounds-window", scope: "sound", area: "Sounds window", keys: ["arrow keys"], group: "Sound", does: "In the Sounds window: the next sound, on the track and heard; Enter keeps it, Esc puts the old one back. Type in the field to find a name" });
 
 /* The value moved last is the target of the first free LFO, so raising that LFO's DPTH is the next and only step.
    Free: nothing uses it. Its DPTH is 0 and no lock, ASSIGN row or MIDI mapping moves its DPTH, and its target was not

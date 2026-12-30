@@ -8282,7 +8282,7 @@
               "type": ["boolean", "integer"]
             },
             "on": {
-              "type": "boolean"
+              "type": ["boolean", "integer"]
             },
             "ticks": {
               "type": "integer",
@@ -8300,7 +8300,7 @@
               "maximum": 300
             },
             "heard": {
-              "type": "boolean"
+              "type": ["boolean", "integer"]
             }
           },
           "additionalProperties": false

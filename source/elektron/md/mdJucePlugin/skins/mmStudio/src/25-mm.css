@@ -264,6 +264,7 @@ body.dockother #rail .railparams>:is(.pagetabs,.pkcol){visibility:hidden}
 /* @include shared/deskCpu.css */
 /* @include shared/deskTopFit.css */
 /* @include shared/deskTransport.css */
+/* @include shared/deskSounds.css */
 /* I-021: the output meter and volume at the LCD's right end (skins/shared/deskVolume.js, loaded by the plug-in's page) */
 /* @include shared/deskVolume.css */
 /* @include shared/deskValueEdit.css */

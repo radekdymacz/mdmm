@@ -304,7 +304,7 @@ document.addEventListener("contextmenu", e => {
 	trackMenu(e, `${t + 1} ${tr.name}`, { what: S.ws === "mix" ? "" : S.ws === "sound" ? "Sound" : "Steps", mute: !!tr.mute, solo: S.soloSet.has(t), rKey: !KB.pads,
 		can: id => !!V.loaded && ({ hear: !V.playing && !V.rec, copy: page, paste: page, clear: page, random: page })[id] !== false,
 		run: id => ({ hear: () => hearTrack(t), mute: () => { userMute(t, !tr.mute); refreshAudible(); }, solo: () => document.querySelector(`#rail [data-solo="${t}"],.strip [data-solo="${t}"]`)?.click(),
-			machine: () => { if (S.ws !== "sound") { S.ws = "sound"; render(); } openPicker(); }, random: () => randomise(false) }[id] || (() => secAction(id)))() });
+			machine: () => { if (S.ws !== "sound") { S.ws = "sound"; render(); } openPicker(); }, sounds: () => { if (S.ws !== "sound") { S.ws = "sound"; render(); } SoundPick.open(); }, random: () => randomise(false) }[id] || (() => secAction(id)))() });
 }, true);
 /* key e.code plays track t until it is let go */
 function kbPlay(e, t, pitch) {

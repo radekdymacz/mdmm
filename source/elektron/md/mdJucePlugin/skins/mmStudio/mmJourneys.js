@@ -1341,6 +1341,24 @@ const MmJourneys = (() => {
 		],
 		async tidy(u) { if (!$1("#deskmenu").hidden) u.key("Escape"); await shelfTidy(u); if ($1('[data-set="songpick"]')) { u.click('[data-set="songpick"] button[data-v="pattern"]'); await sleep(400); } }
 	};
+	/* finished sounds (deskSounds.js): by kind, by ear, by name; Put back, Keep and one undo step */
+	const soundPick = {
+		name: "mm-sounds-window", proves: [],
+		steps: [
+			go("sound"),
+			{ say: "click Sounds: the window opens on a kind, with its sounds", act: async (u, c) => { if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } c.m = () => $1("#machbtn .lcdtxt").textContent; c.m0 = c.m(); c.u0 = (machine().history?.undoCount || 0); c.out = []; c.send0 = Bridge.send; Bridge.send = (m, o) => { c.out.push(m.op); return c.send0.call(Bridge, m, o); }; u.click("#sndbtn"); await sleep(300); },
+				screen: () => ok($1("#sndpop") && $all("#sndpop .mk").length > 1 && $1('#sndpop .mf[aria-pressed="true"]'), "no window") },
+			{ say: "another kind, its last sound: on the track, played after it, the window stays", act: async (u, c) => { u.click($all("#sndpop .mf").find(b => b.getAttribute("aria-pressed") !== "true")); await sleep(150); c.out.length = 0; u.click($all("#sndpop .mk").pop()); await sleep(900); Journey.snapshot("mm-sounds-window"); },
+				screen: c => ok($1("#sndpop") && c.m() !== c.m0 && c.out.indexOf("noteOn") > c.out.indexOf("soundPut") && c.out.includes("soundPut"), `machine ${c.m()}, sent ${c.out.join(" ")}`), within: 6000 },
+			{ say: "Escape: the old sound is back, no undo step is left", act: async u => { u.key("Escape"); await sleep(300); }, screen: c => ok(!$1("#sndpop") && c.m() === c.m0 && (machine().history?.undoCount || 0) === c.u0, `machine ${c.m()}, undo ${(machine().history?.undoCount || 0)} was ${c.u0}`), within: 6000 },
+			{ say: "open it again and type a part of a name: only what fits is shown", act: async (u, c) => { u.click("#sndbtn"); await sleep(250); u.click($all("#sndpop .mf").pop()); await sleep(100); c.name = $1("#sndpop .mk b").textContent; const f = $1("#sndfind"); f.focus(); f.value = c.name.slice(0, 5).toUpperCase(); f.dispatchEvent(new Event("input", { bubbles: true })); await sleep(150); },
+				screen: c => ok($all("#sndpop .mk").length && $all("#sndpop .mk").some(b => b.textContent.includes(c.name)) && !$1('#sndpop .mf[aria-pressed="true"]'), "not found: " + c.name) },
+			{ say: "ArrowDown, ArrowRight and Enter: heard, kept, the window closes", act: async (u, c) => { u.key("ArrowDown"); await sleep(500); u.key("ArrowRight"); c.list = $1("#sndpop .mk[aria-pressed=\"true\"]").title; await until(() => c.list.includes(c.m()), 4000); c.kept = c.m(); u.key("Enter"); await sleep(300); },
+				screen: c => ok(!$1("#sndpop") && c.m() === c.kept && (machine().history?.undoCount || 0) === c.u0 + 1, `machine ${c.m()}, undo ${(machine().history?.undoCount || 0)} was ${c.u0}`), within: 6000 },
+			{ say: "Cmd+Z once: the track as before", act: async u => { u.key("z", { cmd: true }); await sleep(300); }, screen: c => ok(c.m() === c.m0 && (machine().history?.undoCount || 0) === c.u0, "machine " + c.m()), within: 6000 }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; SoundPick.close(false); await sleep(200); }
+	};
 	/* the click and the count-in (deskTransport.js DeskClick): the TEMPO window's keys, the beats on the REC key, given up */
 	const clickCount = {
 		name: "mm-click-count-in", proves: [],
@@ -5122,7 +5140,7 @@ const MmJourneys = (() => {
 	};
 	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
-		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, scaleGrid, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, soundPick, scaleGrid, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
 		valueKeys, lfoFollows, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,

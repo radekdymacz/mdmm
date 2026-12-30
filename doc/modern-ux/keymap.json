@@ -532,6 +532,17 @@
 			"dispatched": true
 		},
 		{
+			"id": "sounds-window",
+			"scope": "sound",
+			"keys": [
+				"arrow keys"
+			],
+			"mod": "",
+			"group": "Machine picker",
+			"does": "In the Sounds window: the next sound, on the track and heard; Enter keeps it, Esc puts the old one back. Type in the field to find a name",
+			"area": "Sounds window"
+		},
+		{
 			"id": "randomise-track",
 			"scope": "any",
 			"keys": [
@@ -2717,6 +2728,17 @@
 			"does": "Clear what: choose which parts of the selected track to clear (the machine's SUPER CLEAR)",
 			"short": "Clear what",
 			"dispatched": true
+		},
+		{
+			"id": "sounds-window",
+			"scope": "sound",
+			"keys": [
+				"arrow keys"
+			],
+			"mod": "",
+			"group": "Sound",
+			"does": "In the Sounds window: the next sound, on the track and heard; Enter keeps it, Esc puts the old one back. Type in the field to find a name",
+			"area": "Sounds window"
 		},
 		{
 			"id": "global-key",
