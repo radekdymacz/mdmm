@@ -160,7 +160,7 @@ const Pages = {
 	mix() { return seg("mixTab", [["levels", "Levels"], ["mutes", "Mutes"]], U.mix, "sm") + (U.mix === "mutes" ? Mutes.html() : this.levels()); },
 	levels() {
 		const d = D(), s = S(), mute = d.muted(s.tr);
-		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), cls: d.unused(t) ? "idle" : "", tap: "none", attr: `data-lev="${t}"`, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)"><span class="no"><b>${t + 1}</b>${d.unused(t) ? "" : ico(d.icon(t), 22, 1.5, 24)}</span>${esc(d.unused(t) ? "" : innerHeight <= 700 ? d.short(t) : d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
+		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), cls: d.unused(t) ? "idle" : "", tap: "none", attr: `data-lev="${t}"`, mt: d.unused(t) ? null : t, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)"><span class="no"><b>${t + 1}</b>${d.unused(t) ? "" : ico(d.icon(t), 22, 1.5, 24)}</span>${esc(d.unused(t) ? "" : innerHeight <= 700 ? d.short(t) : d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
 		return `<div class="fill" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pads}</div><div class="keys fix">${btn("mute", "", ico(K.mute) + (mute ? "Unmute" : "Mute"), "key big soft" + (mute ? " on" : ""), "", `aria-pressed="${mute}"`)}${btn("page", "chan", ico(K.edit) + "Channel", "key big soft")}${btn("page", "master", ico(d.mm ? K.h : K.verb) + (d.mm ? "Routing" : "Master"), "key big soft")}</div><div class="keys fix">${NAMES.map((n, i) => btn("quiet", i, ico(U.quiet[i] ? K.mute : K.vol, 18) + n, "op both" + (U.quiet[i] ? " off" : ""), U.quiet[i] ? `${n} is silent, tap to hear it` : `${n} is heard, tap to silence it`, `aria-pressed="${!U.quiet[i]}"`)).join("")}</div>`;
 	},
 	chan() {
@@ -413,7 +413,7 @@ Pages.newRow = (p, d = D()) => { const x = d.d.patterns[p], len = x ? x.length :
 	Choices.load();
 	if (/#mm/i.test(location.hash)) U.mach = 1; else if (/#md/i.test(location.hash)) U.mach = 0;
 	const on = {
-		tick: onStep, say: (t, m) => { if (!m || m === mc()) say(Words.short(String(t)).toUpperCase()); },
+		tick: onStep, levels: (m, l) => Meters.hear(m, l), say: (t, m) => { if (!m || m === mc()) say(Words.short(String(t)).toUpperCase()); },
 		ask: (m, q) => { if (m !== mc() && U.sheet === "ask") return; askFirst(m, q); },
 		fail: t => { const b = $("#boot"); b.classList.remove("gone"); b.innerHTML = `<p></p><button type="button">Load again</button>`; b.querySelector("p").textContent = t; b.onclick = () => location.reload(); },
 		change: m => { Sync.changed(); if (m === mc()) paint(); }
@@ -447,7 +447,7 @@ Pages.newRow = (p, d = D()) => { const x = d.d.patterns[p], len = x ? x.length :
 		} catch (e) { on.fail(String(e && e.message || e)); }
 	};
 	boot.addEventListener("click", start); boot.addEventListener("keydown", start);
-	document.addEventListener("visibilitychange", () => { if (document.hidden) { quiet(); for (const m of machines) if (m.node && m.kept.on) m.ask(); } else Sound.wake(); });
+	document.addEventListener("visibilitychange", () => { Meters.want(); if (document.hidden) { quiet(); for (const m of machines) if (m.node && m.kept.on) m.ask(); } else Sound.wake(); });
 	window.mdmmPhone = { U, machines, models, get audio() { return Sound.state; }, get inPage() { return Sound.inPage; } };
 	paint();
 })();

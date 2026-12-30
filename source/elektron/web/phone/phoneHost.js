@@ -234,6 +234,7 @@ class Machine {
 			case "samples": D.samples = m.doc; break;
 			case "reset": Object.assign(D, { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} }); break;
 			case "telemetry": { D.telemetry = m; this.on.tick(this, m); break; }
+			case "mixLevels": this.on.levels(this, m.tracks); break;
 			case "result": {
 				const r = this.results.get(m.id);
 				this.results.delete(m.id); this.said = m.note || "";
@@ -250,7 +251,7 @@ class Machine {
 			}
 			}
 		}
-		kinds.delete("telemetry"); kinds.delete("outputLevel"); kinds.delete("cpuLoad"); kinds.delete("result");
+		kinds.delete("telemetry"); kinds.delete("outputLevel"); kinds.delete("mixLevels"); kinds.delete("cpuLoad"); kinds.delete("result");
 		if (kinds.size) this.on.change(this, kinds);
 	}
 	/* a command of the contract now; answers with its result */

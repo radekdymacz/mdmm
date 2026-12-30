@@ -116,6 +116,34 @@ const Lcd = {
 	letGo() { if (this.held) this.say(this.text); },
 	clear() { clearTimeout(this.timer); if (this.text) { this.text = ""; this.held = false; paint(); } }
 };
+/* Mix > Levels: how loud each track is now, drawn past the pages' strings. Only the machine in view is asked, only while the page
+   shows; the desk forgets it on "ready", so it is asked again when nothing comes. No tracks in the answer: no meters */
+const Meters = {
+	FLOOR: 48, FALL: 40,	/* dB in view; dB a second */
+	who: -1, at: 0, frame: 0, last: 0, to: [], db: [],
+	get shown() { return U.top === "mix" && !U.page && U.mix !== "mutes" && !document.hidden; },
+	want() {
+		const i = this.shown && D().ready ? U.mach : -1, now = performance.now();
+		if (i !== this.who) { if (this.who >= 0) machines[this.who].send({ op: "mixMeters", on: false }); this.who = i; this.at = -1e9; this.to = []; this.db = []; }
+		if (i >= 0 && now - this.at > 1500) { this.at = now; machines[i].send({ op: "mixMeters", on: true }); }
+	},
+	hear(m, tracks) {
+		if (this.who < 0 || machines[this.who] !== m || !tracks) return;
+		this.at = performance.now(); this.to = tracks; tracks.forEach((x, t) => { if (!(this.db[t] >= x)) this.db[t] = x; });
+		if (!this.frame) { this.last = this.at; this.frame = requestAnimationFrame(() => this.draw()); }
+	},
+	draw() {
+		const now = performance.now(), fall = Math.min(.1, (now - this.last) / 1000) * this.FALL; this.last = now; this.frame = 0;
+		let moves = false;
+		for (const e of $$("#page [data-mt]")) {
+			const t = +e.dataset.mt, x = this.db[t] ?? -96, v = Math.max(0, Math.min(1, 1 + x / this.FLOOR)).toFixed(3);
+			if (e._v !== v) { e._v = v; e.style.setProperty("--l", v); }
+			if (x > -this.FLOOR) moves = true;
+		}
+		this.db = this.db.map((x, t) => Math.max(x - fall, now - this.at < 300 ? this.to[t] : -96));
+		if (moves && this.who >= 0) this.frame = requestAnimationFrame(() => this.draw());
+	}
+};
 const say = (t, hold) => Lcd.say(t, hold);
 /* the two machines on different patterns: said once it lasts, not while one of them is a moment later */
 const Apart = {
@@ -142,6 +170,7 @@ ${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="E
 /* ---------- what moves with the music ---------- */
 let lastStep = -1, stepAt = 0;
 function live(again) {
+	Meters.want();
 	const d = D(), st = d.step, s = S();
 	if (!Lcd.text) {
 		const ps = $("#lcd .ps"), t = st < 0 ? "--.--" : String((st >> 4) + 1).padStart(2, "0") + "." + String((st & 15) + 1).padStart(2, "0");
@@ -486,7 +515,7 @@ function value(id) {
 function pad(id, o = {}) {
 	const v = value(id), x = v.get(), lo = v.min ?? 0, hi = v.max ?? 127, u = (x - lo) / (hi - lo) * 100, f = v.fmt(x);
 	const fill = v.signed ? `bottom:${Math.min(50, u).toFixed(1)}%;height:${Math.max(1.6, Math.abs(u - 50)).toFixed(1)}%` : `bottom:0;height:${u.toFixed(1)}%`;
-	return `<button type="button" class="val t ${o.cls || ""}${o.sel ? " sel" : ""}${o.grey ? " grey" : ""}" data-g="val" data-v="${id}"${o.s != null ? ` data-s="${o.s}"` : ""}${o.tap ? ` data-tap="${o.tap}"` : ""} ${o.attr || ""} aria-label="${esc((o.n || v.name) + " " + f)}"><span class="f" style="${fill}"></span><span class="n">${o.html || esc(o.n ?? v.name)}</span>${o.curve ? `<span class="cu">${line(o.curve, 1.6)}</span>` : ""}<span class="v${f.length > 5 ? " long" : ""}">${o.blank ? "" : o.v || esc(f)}</span></button>`;
+	return `<button type="button" class="val t ${o.cls || ""}${o.sel ? " sel" : ""}${o.grey ? " grey" : ""}" data-g="val" data-v="${id}"${o.s != null ? ` data-s="${o.s}"` : ""}${o.tap ? ` data-tap="${o.tap}"` : ""} ${o.attr || ""} aria-label="${esc((o.n || v.name) + " " + f)}"><span class="f" style="${fill}"></span><span class="n">${o.html || esc(o.n ?? v.name)}</span>${o.curve ? `<span class="cu">${line(o.curve, 1.6)}</span>` : ""}<span class="v${f.length > 5 ? " long" : ""}">${o.blank ? "" : o.v || esc(f)}</span>${o.mt != null ? `<i class="mt" data-mt="${o.mt}" aria-hidden="true"></i>` : ""}</button>`;
 }
 
 /* ---------- gestures: data-g names one; the pointer that starts it keeps it ---------- */

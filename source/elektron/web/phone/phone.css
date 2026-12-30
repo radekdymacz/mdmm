@@ -233,3 +233,6 @@ svg.g { width: 100%; height: 100%; } svg.g path { fill: none; stroke-linejoin: r
 .op.gridk { font: 600 24px var(--mono); padding: 0 4px; box-shadow: inset 0 0 0 2px var(--sel); } #app.mm .op.gridk { box-shadow: inset 0 0 0 2px var(--dm); }
 .rowpat { display: flex; flex-direction: column; gap: 8px; height: min(400px, 56vh); }
 .op i { font: 500 12px/13px var(--sans); opacity: .75; display: block; } .op > span:has(i) { line-height: 17px; text-align: left; }
+/* Mix: how loud the track is now, a thin line at the pad's right edge */
+.val .mt { position: absolute; right: 5px; bottom: 8px; top: 36px; width: 4px; border-radius: 2px; background: rgba(0,0,0,.28); overflow: hidden; } .val .mt::after { content: ""; position: absolute; inset: 0; background: #fff; transform-origin: bottom; transform: scaleY(var(--l, 0)); }
+@media (max-height: 700px) { .val .mt { top: 8px; right: 3px; width: 3px; } }
