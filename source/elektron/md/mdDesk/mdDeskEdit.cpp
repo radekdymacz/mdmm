@@ -9,6 +9,7 @@
 
 #include "elektronData/mdJson.h"
 #include "elektronData/mdMachines.h"
+#include "elektronData/mdMachineStart.h"
 #include "elektronData/mdNames.h"
 #include "elektronData/mdValidate.h"
 
@@ -858,12 +859,16 @@ namespace mdDesk
 				_in.errors.push_back("model " + std::to_string(model) + " is not an " + ed::mdOsName(os) + " machine");
 				return {};
 			}
+			const auto old = _k.models[t] & ~ed::g_mdTonalFlag;
+			const auto start = ed::mdMachineStart(model, os);
 			_k.models[t] = model | (_k.models[t] & ed::g_mdTonalFlag);	// as the machine: a new machine keeps the track's TONAL
-			// The synthesis values stay as they are and are sent to the new
-			// machine; without "keep", effects and routing go neutral.
-			if(!_in.a.flag("keepFx").value_or(true))
-				for(size_t i = 8; i < 24; ++i)
-					_k.params[t][i] = g_neutral[i];
+			// As the machine (manual p.18): a new machine starts with its own synthesis values, the old one's mean something
+			// else. Effects and routing stay, unless "keep" is off, or one of the two is a MID or CTR machine: those pages
+			// hold its own controls (a volume of 0 for the next machine).
+			if(model != old)
+				std::copy_n(start.begin(), 8, _k.params[t].begin());
+			if(!_in.a.flag("keepFx").value_or(true) || ed::mdMachineFacts(model, os).audio != ed::mdMachineFacts(old, os).audio)
+				std::copy(start.begin() + 8, start.end(), _k.params[t].begin() + 8);
 			return _k;
 		}
 

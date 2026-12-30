@@ -6,6 +6,7 @@
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdMachines.h"
+#include "elektronData/mdMachineStart.h"
 #include "mdLib/mdautomation.h"
 
 #include "fnaOriginalSamples.h"
@@ -433,15 +434,8 @@ namespace mdNative
 			{
 				const auto model = static_cast<uint32_t>(arg(1) | (arg(2) ? ed::g_mdUwFlag : 0u));
 				m_kit.models[track] = model;
-				const auto page = [&](const size_t _page, const std::array<uint8_t, 8>& _values)
-				{
-					std::copy(_values.begin(), _values.end(), m_kit.params[track].begin() + static_cast<std::ptrdiff_t>(_page * 8));
-				};
-				page(0, startSynthesis(model));
-				if(arg(3) >= 1)
-					page(1, startEffects(model));
-				if(arg(3) >= 2)
-					page(2, startRouting(model));
+				const auto start = ed::mdMachineStart(model);
+				std::copy_n(start.begin(), std::min<size_t>(arg(3) + 1u, 3) * 8, m_kit.params[track].begin());
 				applyTrack(track);
 				playingPatternChanged();	// a lock means the new machine's parameter
 				kitChanged();

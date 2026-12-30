@@ -26,6 +26,7 @@ target_sources(elektronData PRIVATE
 	mdSamples.cpp mdSamples.h
 	mdWorkingKit.cpp mdWorkingKit.h
 	mdMachines.cpp mdMachines.h
+	mdMachineStart.cpp mdMachineStart.h
 	mdNames.h
 	mdPattern.cpp mdPattern.h
 	mdSong.cpp mdSong.h

@@ -26,10 +26,4 @@ namespace mdNative
 	// The kit's synthesis parameter 0-7 as the engine's knob slot, -1 when the machine has none there. The engine leaves
 	// out the unused parameter in the middle of the P-I-MA's page.
 	int knobOfParam(uint32_t _model, uint8_t _param);
-
-	// The kit values a machine starts at when it is assigned (SysEx 0x5b): the 8 synthesis parameters, and the effects and
-	// routing pages every machine shares. This project's own choice of values.
-	std::array<uint8_t, 8> startSynthesis(uint32_t _model);
-	std::array<uint8_t, 8> startEffects(uint32_t _model);
-	std::array<uint8_t, 8> startRouting(uint32_t _model);
 }

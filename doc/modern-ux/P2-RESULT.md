@@ -214,7 +214,7 @@ Checked on firmware:
 - **First-run drop zone.** The mockup's "drop the .bin here" became "Show the ROM folder / Check again". Reading an 8 MiB file through the URL bridge is not sensible, and the plug-in has no hot ROM reload. After adding the ROM, reopen the plug-in.
 - **MID routing slots.** The positions of `CC5D CC5V PCHG` are inferred as routing 0-2, keeping LFOS/LFOD/LFOM at 5-7. Not verified.
 - **Clear sound** sets neutral values: synthesis 64, standard effect and routing defaults. The machine's own defaults live in the firmware and cannot be read without SAVE KIT.
-- **Machine change.** The new machine keeps the track's current synthesis values. Assignment resets them in the firmware; the desk then sends its eight values by CC, so the machine and the view agree.
+- **Machine change.** (Until 2026-12-30: since then the desk sends its own start values for the new machine, `elektronData/mdMachineStart.h`.) The new machine keeps the track's current synthesis values. Assignment resets them in the firmware; the desk then sends its eight values by CC, so the machine and the view agree.
 
 ## 6. Known issues
 

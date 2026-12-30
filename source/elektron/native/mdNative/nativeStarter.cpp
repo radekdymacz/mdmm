@@ -3,6 +3,7 @@
 #include "nativeMachines.h"
 
 #include "elektronData/mdMachines.h"
+#include "elektronData/mdMachineStart.h"
 
 #include <algorithm>
 #include <cstring>
@@ -77,11 +78,7 @@ namespace mdNative
 		void assign(Kit& _kit, const size_t _t, const uint32_t _model)
 		{
 			_kit.models[_t] = _model;
-			const auto s = startSynthesis(_model), e = startEffects(_model), r = startRouting(_model);
-			auto& p = _kit.params[_t];
-			std::copy(s.begin(), s.end(), p.begin());
-			std::copy(e.begin(), e.end(), p.begin() + 8);
-			std::copy(r.begin(), r.end(), p.begin() + 16);
+			_kit.params[_t] = elektronData::mdMachineStart(_model);
 		}
 	}
 

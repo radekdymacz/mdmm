@@ -21,6 +21,7 @@
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdJson.h"
 #include "elektronData/mdMachines.h"
+#include "elektronData/mdMachineStart.h"
 #include "elektronData/mdSamples.h"
 #include "elektronData/mdValidate.h"
 #include "elektronData/mdWorkingKit.h"
@@ -399,6 +400,18 @@ namespace
 		for(const auto& e : d.edits)
 			synthResent += e.kind == LiveEdit::Kind::Param && e.track == 2 && e.index < 8;
 		check(synthResent == 8, "all eight synthesis values follow a machine change");
+		{
+			const auto start = ed::mdMachineStart(sd);
+			const auto& after = std::get<WorkingKit>(r.changes[0].after).kit.params[2];
+			check(std::equal(after.begin(), after.begin() + 8, start.begin()) && std::equal(after.begin() + 8, after.end(), k.params[2].begin() + 8),
+				"a new machine starts with its own synthesis values and keeps the track's effects and routing");
+			auto midi = docs;
+			midi.working->kit.models[2] = *ed::mdMachineModel("MID-01");
+			midi.working->kit.params[2].fill(0);
+			const auto back = run(midi, cmd("{\"op\":\"machine\",\"k\":0,\"t\":2,\"model\":" + std::to_string(sd) + "}"), clip, plays);
+			check(back.errors.empty() && std::get<WorkingKit>(back.changes.at(0).after).kit.params[2] == start,
+				"after a MIDI machine the effects and routing start afresh too");
+		}
 		const auto bytes = liveEditSysex(d.edits[0]);
 		check(bytes.size() == 12 && bytes[6] == 0x5b && bytes[7] == 2 && bytes[8] == (sd & 0x7f) && bytes[9] == 0
 			&& bytes[10] == 0 && bytes[11] == 0xf7, "assign machine message (manual Appendix C)");
