@@ -202,6 +202,8 @@ const Sync = {
 		for (const i of late) machines[i].send({ op: "tempo", bpm: this.bpm });
 		if (late.length) this.again(800);
 	},
+	/* the Monomachine takes no transport key while an edit is on its way into it, and its desk says so: both wait, or one would start alone */
+	async free() { for (let i = 0; i < 60; i++) { const r = await machines[1].send({ op: "stop" }); if (!r.ok || !/taking an edit/.test(r.note || "")) return; await new Promise(ok => setTimeout(ok, 25)); } },
 	/* op: the command for the machine on the screen; the other one plays or stops with it, from the top */
 	async run(op) {
 		const m = mc(), o = this.other, on = op.op !== "stop", turn = ++this.turn;
@@ -210,6 +212,7 @@ const Sync = {
 		for (let i = 0; on && i < 100 && !machines.every(x => x.up); i++) { if (!i) say("STARTING", true); await new Promise(ok => setTimeout(ok, 50)); if (turn !== this.turn) return { ok: false }; }
 		this.even();
 		if (on && models.some(d => d.playing)) { await Machine.together(machines.map(x => [x, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 40)); }
+		if (on) { await this.free(); if (turn !== this.turn) return { ok: false }; }
 		const go = () => Machine.together([[m, op], [o, { op: on ? "play" : "stop" }]]), r = (await go())[0];
 		await new Promise(ok => setTimeout(ok, 30));
 		if (on && U.sheet === "ask" && U.asker === m) {	/* it asks first (the Monomachine: TRANSPORT): the other one waits for the answer */
@@ -595,7 +598,7 @@ const G = {
 };
 const Stick = {
 	x: 0, y: 0,
-	set(t, x, y) { const d = D(), g = d.d.global, ch = ((g && g.channels ? g.channels.base : 0) + t) & 15, m = mc(), b = clamp(Math.round(8192 + x * 8191), 0, 16383); m.midi(0xe0 | ch, b & 127, b >> 7); m.midi(0xb0 | ch, 1, Math.round(Math.max(0, y) * 127)); m.midi(0xb0 | ch, 2, Math.round(Math.max(0, -y) * 127)); this.x = x; this.y = y; const k = $("#page .xy .dot"); if (k) { k.style.left = 50 + x * 42 + "%"; k.style.top = 50 - y * 42 + "%"; } if (x || y) say(`X ${Math.round(x * 127)}  Y ${Math.round(y * 127)}`, true); else Lcd.letGo(); }
+	set(t, x, y) { const d = D(), b = clamp(Math.round(8192 + x * 8191), 0, 16383); d.toTrack(t, 0xe0, b & 127, b >> 7); d.toTrack(t, 0xb0, 1, Math.round(Math.max(0, y) * 127)); d.toTrack(t, 0xb0, 2, Math.round(Math.max(0, -y) * 127)); this.x = x; this.y = y; const k = $("#page .xy .dot"); if (k) { k.style.left = 50 + x * 42 + "%"; k.style.top = 50 - y * 42 + "%"; } if (x || y) say(`X ${Math.round(x * 127)}  Y ${Math.round(y * 127)}`, true); else Lcd.letGo(); }
 };
 /* the track once, to hear a change while nothing plays */
 let heardAt = 0;

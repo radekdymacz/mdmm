@@ -707,6 +707,59 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await tap('[data-a="play"]');
     await w(400);
     ck("both stop", await ev(() => models.every((m) => !m.playing)));
+    // the Monomachine's track 9: one of the ten our own engine adds; and play right after an edit
+    const nine = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        out = {},
+        was = U.mach,
+        mm = models[1],
+        m = machines[1],
+        t = 8;
+      Acts.mach("1");
+      await z(500);
+      const first = JSON.stringify(mm.P.tracks[2]),
+        model = mm.d.catalogue.machines.find((x) => x.name === "SWAVE-SAW").id;
+      out["there are 16"] = mm.tracks === 16;
+      await m.send({ op: "machine", k: mm.kit, t, model });
+      mm.setStep(t, 0, { n: [48, 55], a: true, f: true, l: true });
+      mm.lock(t, 17, 0, 90);
+      mm.setLevel(t, 101);
+      await z(700);
+      out["another machine"] = mm.machine(t) === "SWAVE-SAW";
+      out["a chord"] =
+        mm
+          .notes(t)
+          .map((q) => q.n)
+          .join() === "48,55";
+      out["a lock"] = mm.lockAt(t, 17, 0) === 90;
+      out["its level"] = mm.level(t) === 101;
+      out["track 3 as it was"] = JSON.stringify(mm.P.tracks[2]) === first;
+      await mm.mute(t, true);
+      await z(300);
+      out["muted"] = mm.muted(t) && !mm.muted(2);
+      await mm.mute(t, false);
+      mm.setStep(t, 1, { n: [50], a: true, f: true, l: true });
+      const seen = [[], []],
+        iv = setInterval(
+          () =>
+            models.forEach(
+              (d, i) => d.playing !== seen[i].at(-1) && seen[i].push(d.playing),
+            ),
+          5,
+        );
+      await Acts.play();
+      await z(1500);
+      clearInterval(iv);
+      out["play right after an edit starts both once"] = seen.every(
+        (l) => l.join() === "false,true",
+      );
+      await Acts.play();
+      await z(500);
+      Acts.mach(String(was));
+      await z(400);
+      return out;
+    });
+    for (const [n, good] of Object.entries(nine)) ck("track 9: " + n, good);
     // the tools of phoneTools.js: steps, a sound and an LFO's shape, on the machine that is shown
     const tools = await p.evaluate(async () => {
       const z = (t) => new Promise((r) => setTimeout(r, t)),

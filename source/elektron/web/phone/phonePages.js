@@ -60,7 +60,7 @@ const Pages = {
 	/* ---- the sequencer: the tracks, then the steps (the Monomachine: notes) or the locks of the chosen one ---- */
 	/* the tracks, the same on both machines and on every page: all of them at once, eight to a row, numbered, the chosen one lit */
 	trackKeys() {
-		const d = D(), s = S(), none = t => /EMPTY$/.test(d.machine(t)) || d.machine(t) === "GND---";
+		const d = D(), s = S(), none = t => d.unused(t);
 		return `<div class="trk fix${d.tracks < 8 ? " few" : ""}">${Array.from({ length: d.tracks }, (_, t) => btn("track", t, `<b>${t + 1}</b>${none(t) ? "" : ico(d.icon(t), 15, 1.7, 24)}<span>${none(t) ? "" : esc(d.short(t))}</span>`, "tk" + (none(t) ? " none" : "") + (s.tr === t ? " sel" : "") + (d.muted(t) ? " mute" : "") + ((d.mm ? d.notes(t).length : d.marks(t).trig.size) ? " has" : ""), `Track ${t + 1}, ${none(t) ? "empty" : d.machine(t)}`, `data-t="${t}" aria-pressed="${s.tr === t}"`)).join("")}</div>`;
 	},
 	seq() {
@@ -157,7 +157,7 @@ const Pages = {
 	/* ---- Mix ---- */
 	mix() {
 		const d = D(), s = S(), mute = d.muted(s.tr);
-		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), tap: "none", attr: `data-lev="${t}"`, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)"><span class="no"><b>${t + 1}</b>${/EMPTY$/.test(d.machine(t)) ? "" : ico(d.icon(t), 22, 1.5, 24)}</span>${esc(/EMPTY$/.test(d.machine(t)) ? "" : innerHeight <= 700 ? d.short(t) : d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
+		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), tap: "none", attr: `data-lev="${t}"`, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)"><span class="no"><b>${t + 1}</b>${d.unused(t) ? "" : ico(d.icon(t), 22, 1.5, 24)}</span>${esc(d.unused(t) ? "" : innerHeight <= 700 ? d.short(t) : d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
 		return `<div class="fill" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pads}</div><div class="keys fix">${btn("mute", "", ico(K.mute) + (mute ? "Unmute" : "Mute"), "key big soft" + (mute ? " on" : ""), "", `aria-pressed="${mute}"`)}${btn("page", "chan", ico(K.edit) + "Channel", "key big soft")}${btn("page", "master", ico(d.mm ? K.h : K.verb) + (d.mm ? "Routing" : "Master"), "key big soft")}</div><div class="keys fix">${NAMES.map((n, i) => btn("quiet", i, ico(U.quiet[i] ? K.mute : K.vol, 18) + n, "op both" + (U.quiet[i] ? " off" : ""), U.quiet[i] ? `${n} is silent, tap to hear it` : `${n} is heard, tap to silence it`, `aria-pressed="${!U.quiet[i]}"`)).join("")}</div>`;
 	},
 	chan() {
@@ -209,7 +209,7 @@ const Pages = {
 	patKeys() {
 		const d = D(), s = S(), b = this.bank(), chain = s.chain;
 		return `<div class="keys fix" style="gap:4px">${[..."ABCDEFGH"].map((n, i) => btn("bank", i, n, "op" + (b === i ? " on" : ""), "Bank " + n, `aria-pressed="${b === i}" style="height:44px;font-family:var(--mono)"`)).join("")}</div><div class="fill g4 g4x4" data-bank="1">${Array.from({ length: 16 }, (_, i) => {
-			const p = b * 16 + i, x = d.d.patterns[p], h = Array(8).fill(0), on = p === d.pat, nx = d.queued === p && !on;
+			const p = b * 16 + i, x = d.pattern(p), h = Array(8).fill(0), on = p === d.pat, nx = d.queued === p && !on;
 			if (x) for (const t of x.tracks) for (const q of (d.mm ? t.trig : t.trigs)) if (q < x.length) h[Math.floor(q / x.length * 8)]++;
 			const top = Math.max(6, ...h), or = chain ? chain.map((c, j) => c === p ? j + 1 : 0).filter(Boolean).join(" ") : "";
 			return btn("pat", p, `${patName(p)}<span class="bars">${h.map(v => `<i style="height:${v ? 15 + v / top * 85 : 6}%"></i>`).join("")}</span>${or ? `<span class="or">${or}</span>` : ""}`, "pt16" + (on ? " on" : nx ? " next" : ""), `Pattern ${patName(p)}${on ? ", playing" : nx ? ", next" : ""}`);
@@ -361,7 +361,7 @@ const Acts = {
 	async resample() { const g = mc().gesture(); if (!await Acts.plain(12, "RAM-R1", [127, 64, 0, 64, 0, 0, 127, 127], g) || !await Acts.plain(13, "RAM-P1", [64, 127, 127, 0, 0, 127, 0, 0], g)) return; D().mark("trig", 12, 0, true, g); say("TRACK 13 RECORDS, 14 PLAYS"); }
 };
 Pages.parts = d => d.mm ? ["notes", "slide", "swing", "locks", "arp", "sound"] : ["trigs", "accent", "swing", "slide", "locks", "sound"];
-Pages.newRow = p => { const d = D(), x = d.d.patterns[p], len = x ? x.length : 16; return d.mm ? { kind: "pattern", pattern: p, target: 0, repeats: 0, mutes: 0, midiMutes: 0, offset: 0, length: len, transpose: 0, trackTranspose: [0, 0, 0, 0, 0, 0], midiTranspose: [0, 0, 0, 0, 0, 0], tempo: null, x3: 0, x21: 0 } : { kind: "pattern", pattern: p, repeats: 0, start: 0, end: len, tempo: null, mutes: [] }; };
+Pages.newRow = p => { const d = D(), x = d.d.patterns[p], len = x ? x.length : 16; return d.mm ? { kind: "pattern", pattern: p, target: 0, repeats: 0, mutes: 0, midiMutes: 0, offset: 0, length: len, transpose: 0, trackTranspose: [0, 0, 0, 0, 0, 0], midiTranspose: [0, 0, 0, 0, 0, 0], ...(d.wide ? { more: Sixteen.blankRow() } : {}), tempo: null, x3: 0, x21: 0 } : { kind: "pattern", pattern: p, repeats: 0, start: 0, end: len, tempo: null, mutes: [] }; };
 
 /* ---------- the start ---------- */
 (() => {

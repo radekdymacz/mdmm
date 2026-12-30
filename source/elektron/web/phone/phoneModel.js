@@ -5,9 +5,46 @@
 const NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"], NOTE_FLAT = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
 const patName = p => "ABCDEFGH"[p >> 4] + String((p & 15) + 1).padStart(2, "0");
 
+/* The Monomachine's tracks 7-16: our own engine plays sixteen, and the documents keep the ten more in `more`, two documents of
+   six tracks (elektronData/mmLayers.h). The phone counts tracks 0-15: here they become one document, and Machine.wire()
+   turns the numbers into the desk's (12-21) on the way out. Nothing in `more`: the tracks as the engine leaves them, a Ground
+   sine with no steps (mmBlankLayer). */
+const Sixteen = {
+	flat: new WeakMap(),
+	of(doc, make) { if (!doc) return doc; let f = this.flat.get(doc); if (!f) this.flat.set(doc, f = make(doc)); return f; },
+	layers(d, blank) { return [0, 1].map(i => d.more && d.more[i] || blank()); },
+	blankSteps: () => ({ chordNotes: [], locks: [], tracks: Array.from({ length: 6 }, () => ({ trig: [], amp: [], filter: [], lfo: [], noteOff: [], notes: [], chord: [], slide: [], swing: Array.from({ length: 32 }, (_, i) => i * 2 + 1), transpose: 0, scale: 0, key: 0,
+		arp: { mode: 0, play: 0, speed: 5, range: 0, ojmp: 0, trigs: 7, length: 8, steps: Array(16).fill(64) } })) }),
+	blankSound(kit) {
+		const lfo = [0, 64, 0, 0, 0, 64, 0, 0];
+		return { levels: Array(6).fill(100), trackMasks: {}, tracks: Array.from({ length: 6 }, () => ({ machine: 1, machineName: "GND-SIN", input: null, outputs: 1, trigPos: null, multiEnv: kit.tracks[0].multiEnv,
+			pages: [[0, 0, 0, 0, 0, 0, 0, 64], [0, 0, 64, 64, 64, 64, 64, 0], [0, 127, 0, 0, 0, 32, 64, 64], [64, 64, 0, 64, 64, 28, 0, 127], lfo, lfo, lfo, [6, 100, 64, 0, 0, 0, 0, 0]],
+			assign: { page: Array(12).fill(0), dest: [1, ...Array(11).fill(0)], add: [63, ...Array(11).fill(0)] } })) };
+	},
+	tracks: (d, l) => [...d.tracks, ...l.flatMap(x => x.tracks)].slice(0, 16),
+	pattern(d) {
+		return this.of(d, p => { const l = this.layers(p, this.blankSteps); return { ...p, tracks: this.tracks(p, l), chordNotes: [...p.chordNotes, ...l.flatMap((x, i) => x.chordNotes.map(([t, ...r]) => [t + 6 * (i + 1), ...r]))],
+			locks: [...p.locks, ...l.flatMap((x, i) => x.locks.map(o => ({ ...o, track: o.track + 6 * (i + 1) })))] }; });
+	},
+	kit(d) {
+		return this.of(d, k => { const l = this.layers(k, () => this.blankSound(k)), M = { ...k.trackMasks }; for (const n in M) if (typeof M[n] === "number") l.forEach((x, i) => { M[n] |= ((x.trackMasks[n] || 0) & 63) << 6 * (i + 1); });
+			return { ...k, tracks: this.tracks(k, l), levels: [...k.levels.slice(0, 6), ...l.flatMap(x => x.levels.slice(0, 6))].slice(0, 16), trackMasks: M }; });
+	},
+	blankRow: () => [0, 1].map(() => ({ mutes: 0, trackTranspose: [0, 0, 0, 0, 0, 0] })),
+	/* a song's rows carry the ten tracks' mutes and transposes with them, as the row commands do */
+	song(d) { return this.of(d, s => ({ ...s, rows: s.rows.map((r, i) => r.more ? r : { ...r, more: this.blankRow().map((b, n) => { const x = s.more && s.more[n] && s.more[n].rows && s.more[n].rows[i]; return x ? { mutes: x.mutes || 0, trackTranspose: x.trackTranspose || b.trackTranspose } : b; }) }) })); },
+	muted: (r, t) => !!((t < 6 ? r.mutes : (r.more && r.more[Math.floor(t / 6) - 1] || { mutes: 0 }).mutes) >> t % 6 & 1),
+	mute(r, t) { if (t < 6) return { ...r, mutes: r.mutes ^ 1 << t }; const more = (r.more || this.blankRow()).map(x => ({ ...x })); more[Math.floor(t / 6) - 1].mutes ^= 1 << t % 6; return { ...r, more }; }
+};
+
 class Model {
-	constructor(machine) { this.m = machine; this.mm = machine.mm; this.tracks = machine.mm ? 6 : 16; this.cat = null; }
+	constructor(machine) { this.m = machine; this.mm = machine.mm; this.cat = null; }
 	get d() { return this.m.docs; }
+	/* six only where the machine says so (the original's program) */
+	get tracks() { const c = this.M.capabilities; return this.mm && c && c.values && String(c.values.tracks) === "6" ? 6 : 16; }
+	get wide() { return this.mm && this.tracks > 6; }
+	pattern(p) { const x = this.d.patterns[p]; return this.wide ? Sixteen.pattern(x) : x; }
+	kitAt(k) { const x = this.d.kits[k]; return this.wide ? Sixteen.kit(x) : x; }
 	get ready() { return !!(this.P && this.K && this.d.catalogue); }
 	get M() { return this.d.machine || {}; }
 	get edited() { return !!this.M.kit && this.M.kit.working === "edited"; }
@@ -15,21 +52,21 @@ class Model {
 	/* next: what this machine gets when the other one's pattern ends with its own (Sync) */
 	get queued() { if (this.next != null && this.next !== this.pat) return this.next; const q = this.M.desk && this.M.desk.queued != null ? this.M.desk.queued : this.M.pattern && this.M.pattern.queued; return q == null ? -1 : q; }
 	get kit() { return this.M.kit && this.M.kit.current != null ? this.M.kit.current : 0; }
-	get P() { return this.d.patterns[this.pat]; }
-	get K() { const w = this.d.workingKit; return w && w.slot === this.kit ? w.doc : this.d.kits[this.kit]; }
+	get P() { return this.pattern(this.pat); }
+	get K() { const w = this.d.workingKit; return w && w.slot === this.kit ? this.wide ? Sixteen.kit(w.doc) : w.doc : this.kitAt(this.kit); }
 	get kitName() { return this.K ? (this.K.name || "").trim() : ""; }
 	get len() { const p = this.P; return p ? (this.mm ? p.length : p.length) : 16; }
 	get playing() { const t = this.d.telemetry; return !!(t && t.playing); }
 	get step() { const t = this.d.telemetry; return t && t.playing ? t.step : -1; }
 	get songMode() { const s = this.mm ? this.M.song && this.M.song.songMode : this.M.songMode; return !!s; }
 	get songSlot() { return this.M.song && this.M.song.current != null ? this.M.song.current : 0; }
-	get song() { return this.d.songs[this.songSlot]; }
+	get song() { const s = this.d.songs[this.songSlot]; return this.wide ? Sixteen.song(s) : s; }
 	get rows() { const s = this.song; if (!s) return []; const e = s.rows.findIndex(r => r.kind === "end"); return e < 0 ? s.rows : s.rows.slice(0, e); }
 	/* nothing to hear in it */
-	empty(p) { const x = this.d.patterns[p]; return !!x && !x.tracks.some(t => (this.mm ? t.trig : t.trigs).length); }
+	empty(p) { const x = this.pattern(p); return !!x && !x.tracks.some(t => (this.mm ? t.trig : t.trigs).length); }
 	kitOf(p) { const x = this.d.patterns[p]; return x ? x.kit : null; }
 	/* never made: no name to read, and every track as the machine leaves it */
-	kitEmpty(k) { const x = this.d.kits[k]; return !!x && !/[!-~]/.test(x.name || "") && x.tracks.every(t => this.mm ? t.machine === 1 : !t.model); }
+	kitEmpty(k) { const x = this.kitAt(k); return !!x && !/[!-~]/.test(x.name || "") && x.tracks.every(t => this.mm ? t.machine === 1 : !t.model); }
 	get tempo() { return (this.mm ? this.M.tempo : this.d.global && this.d.global.tempo) || 0; }	/* 0: not read yet */
 	get bpm() { return this.tempo || 120; }
 	get poly() { return !!this.M.poly; }
@@ -37,9 +74,11 @@ class Model {
 	get canRedo() { return !!(this.M.history && this.M.history.redo); }
 	/* ---- tracks ---- */
 	machine(t) { const k = this.K && this.K.tracks[t]; return k ? (this.mm ? k.machineName : k.machine) || "GND-EMPTY" : ""; }
+	/* nothing on it: an empty machine, or a track above 6 as the engine leaves it */
+	unused(t) { const n = this.machine(t); return /EMPTY$/.test(n) || this.mm && t > 5 && n === "GND-SIN" && !this.marks(t).trig.size; }
 	icon(t) { return ICONS[this.mm ? "mm" : "md"](this.machine(t)); }
 	short(t) { const m = this.machine(t); const [a, ...b] = m.split(/[-+]/), n = b.join("-"); return !n ? m : this.mm && /^\d/.test(n) ? a : n; }
-	muted(t) { return this.mm ? !!((this.M.mutes ? this.M.mutes.synth : 0) >> t & 1) : !!(this.M.desk && this.M.desk.mutes || []).includes(t); }
+	muted(t) { const u = this.M.mutes || {}; return this.mm ? !!((t < 6 ? u.synth : (u.more || 0) << 6) >> t & 1) : !!(this.M.desk && this.M.desk.mutes || []).includes(t); }
 	level(t) { return this.K ? this.mm ? this.K.levels[t] : this.K.tracks[t].level : 0; }
 	mute(t, on) { return this.m.send({ op: "mute", t, on }); }
 	setLevel(t, v, g) { this.m.turn("lev" + t, { op: "level", k: this.kit, t, v, g }); }
@@ -91,8 +130,13 @@ class Model {
 	setMany(list, g) { return this.m.send({ op: "params", k: this.kit, g, values: list.map(([t, pid, v]) => this.mm ? [t, pid >> 3, pid & 7, v] : [t, pid, v]) }); }
 	/* the value while a finger bends it: a control change, no undo step */
 	live(t, pid, v) {
-		if (this.mm) { const g = this.d.global; this.m.midi(0xb0 | ((g ? g.channels.base : 0) + t) & 15, MMX.CCBASE[pid >> 3] + (pid & 7), v); }
+		if (this.mm) this.toTrack(t, 0xb0, MMX.CCBASE[pid >> 3] + (pid & 7), v);
 		else { const b = this.d.global && this.d.global.baseChannel != null ? this.d.global.baseChannel : 0; this.m.midi(0xb0 | (b + (t >> 2)) & 15, [16, 40, 72, 96][t & 3] + pid, v); }
+	}
+	/* a channel message for a Monomachine track; tracks 7-16 have no channel, the desk takes their number */
+	toTrack(t, status, a, b) {
+		if (t > 5) { this.m.send({ op: "midi", b: [status, a, b], t }); return; }
+		const g = this.d.global; this.m.midi(status | ((g && g.channels ? g.channels.base : 0) + t) & 15, a, b);
 	}
 	/* a part's values in groups: [{t: title, ed: its drawing, k: [pid]}] */
 	groups(t, sec) {

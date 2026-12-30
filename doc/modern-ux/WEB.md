@@ -74,6 +74,8 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - `phoneModel.js`: one way to read both machines (tracks, sounds, locks, notes), on the desktop editors' tables (`MDX`, `MMX`:
   their files, each set in a function by `scripts/mdmm-web.mjs`). `phoneGraphs.js`: the curves and icons.
 - `phoneUi.js`: state, painting, gestures, playing and recording. `phonePages.js`: what each page shows, what its keys do, the start.
+- The Monomachine's 16 tracks: the phone counts tracks 0-15. `Sixteen` (`phoneModel.js`) makes one document of the first six and the
+  ten in `more`; `Machine.wire` (`phoneHost.js`) turns 6-15 into the desk's 12-21 in every command.
 - `phoneTools.js`: the desktop editors' tools as sheets: copy, paste and clear for steps, sounds, kits, songs and rows; rotate, transpose,
   spread evenly, accent amount, arpeggiator, glide, song rows, samples. Left out: MIDI and SysEx (Safari on iPhone has no Web MIDI),
   the Monomachine's MIDI tracks and multi trig, separate outputs, the app's own modulators.

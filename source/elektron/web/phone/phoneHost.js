@@ -238,13 +238,22 @@ class Machine {
 		if (kinds.size) this.on.change(this, kinds);
 	}
 	/* a command of the contract now; answers with its result */
+	/* the desk's number of a Monomachine track: 6-11 are its MIDI tracks, 7-16 come after them */
+	static wire(m) {
+		const n = t => typeof t === "number" && t > 5 ? t + 6 : t, o = { ...m };
+		if ("t" in o) o.t = n(o.t);
+		if (Array.isArray(o.to)) o.to = o.to.map(n);
+		if (o.op === "params") o.values = o.values.map(([t, ...r]) => [n(t), ...r]);
+		if (o.op === "trigPos") o.v = n(o.v);
+		return o;
+	}
 	send(m) {
 		if (!this.desk) return Promise.resolve({ ok: false });
 		this.flush();
 		return this.post(m);
 	}
-	post(m) {
-		const id = ++this.id;
+	post(c) {
+		const id = ++this.id, m = this.mm ? Machine.wire(c) : c;
 		return new Promise(ok => { this.results.set(id, ok); this.toDesk([{ ...m, id }]); });
 	}
 	/* commands for two machines that both take at the same instant: [[machine, command], ...]. What the desks make of them
