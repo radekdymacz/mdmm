@@ -4915,9 +4915,38 @@ const MmJourneys = (() => {
 			if (c.in0) { Bridge.send({ op: "globalMidi", clockIn: !!c.in0.tempoSync, transportIn: !!c.in0.transport, force: true }); await sleep(2500); }
 		}
 	};
+	/* The same with a DAW that runs: MIDI Start and Clock from its MIDI in (hostsyx start, hostsyx clock; 21 ms is 119 BPM).
+	   While it plays, Load is refused and the music goes on; once the DAW stands, PLAY waits for its clock and Load is taken. */
+	const clockLoadJ = {
+		name: "mm-song-load-clock", tier: "machine", proves: ["MM-253"],
+		steps: [
+			go("song"),
+			{ say: "stop; CLOCK IN and TRANSPORT IN on in the active global, SONG mode",
+				act: async (u, c) => { await stopAll(u); await until(() => I().slots("song").length >= 24, 20000);
+					c.cur = machine().song?.current ?? 0; c.to = (c.cur + 1) % 24; c.m0 = machine().song?.songMode; c.in0 = { ...gDoc()?.controlIn };
+					Bridge.send({ op: "globalMidi", clockIn: true, transportIn: true, force: true });
+					await sleep(1000); await until(() => I().machine?.recv?.state === "idle", 15000); await sleep(1000);
+					u.click('[data-set="songpick"] button[data-v="song"]'); },
+				machine: () => ok(gDoc()?.controlIn?.tempoSync === 1 && tIn() === 1 && machine().song?.songMode === true, "CONTROL IN " + JSON.stringify(gDoc()?.controlIn) + ", song mode " + machine().song?.songMode), within: 10000 },
+			{ say: "the DAW plays (MIDI Clock, then Start): the machine plays along", act: async () => { Bridge.log("hostsyx clock 21"); await sleep(500); tele.steps = []; Bridge.log("hostsyx start"); },
+				machine: () => ok(playing() && new Set(tele.steps).size >= 3, "playing " + playing() + ", steps " + tele.steps.join(",")), within: 10000 },
+			{ say: "select another song slot and click Load while it plays: refused, the song stays and the music goes on",
+				act: async (u, c) => { u.click(ssEl(c.to)); await sleep(300); u.click('[data-sa="load"]'); await sleep(2500); tele.steps = []; await sleep(1000); },
+				machine: c => ok(playing() && new Set(tele.steps).size >= 3 && machine().song?.current === c.cur, `playing ${playing()}, steps ${tele.steps.join(",")}, machine song ${machine().song?.current}, was ${c.cur}`), within: 3000 },
+			{ say: "the DAW stops (MIDI Stop, then no Clock): the machine stops", act: async () => { Bridge.log("hostsyx stop"); await sleep(200); Bridge.log("hostsyx clock 0"); },
+				machine: () => ok(!playing(), "still playing"), within: 10000 },
+			armedLoad("press PLAY", async u => { await sleep(1000); u.click("#play"); await sleep(2000); }, c => c.to)
+		],
+		async tidy(u, c) {
+			Bridge.log("hostsyx clock 0"); Bridge.send({ op: "stop" }); await sleep(1500); await stopAll(u);
+			if (c.cur != null && machine().song?.current !== c.cur) await loadSlot(u, c.cur);
+			if (c.m0 === false && machine().song?.songMode !== false) { u.click('[data-set="songpick"] button[data-v="pattern"]'); await sleep(1500); }
+			if (c.in0) { Bridge.send({ op: "globalMidi", clockIn: !!c.in0.tempoSync, transportIn: !!c.in0.transport, force: true }); await sleep(2500); }
+		}
+	};
 	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
-		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, shelfAsk, shelfQueue, playMarks,
+		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
 		valueKeys, lfoFollows, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,

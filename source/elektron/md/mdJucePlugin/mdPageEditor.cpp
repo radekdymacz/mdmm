@@ -162,7 +162,15 @@ namespace mdJucePlugin
 			m_diagnostics = std::make_unique<Diagnostics>(*m_page, *m_session, *getRmlComponent(), getProcessor());
 		// I-070 (mm-auto-receive): "kit <slot>": the first kit dump of the run's .syx (GEARMULATOR_MDMM_SYX_FILE), placed at
 		// <slot>, into the processor as the host's MIDI in sends it (addMidiEvent, source Host)
-		m_page->setJourneyHostSysex([this](const juce::String& _spec)
+		// "clock <ms>": MIDI Clock (0xF8) every <ms> until "clock 0"; a thread's timer, as the message thread may be busy
+		struct HostClock final : juce::HighResolutionTimer
+		{
+			explicit HostClock(AudioPluginAudioProcessor& _p) : processor(_p) {}
+			~HostClock() override { stopTimer(); }
+			void hiResTimerCallback() override { processor.injectHostMidiForTest({0xf8}); }
+			AudioPluginAudioProcessor& processor;
+		};
+		m_page->setJourneyHostSysex([this, clock = std::make_shared<HostClock>(dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()))](const juce::String& _spec)
 		{
 			namespace ed = elektronData;
 			const auto words = juce::StringArray::fromTokens(_spec, " ", {});
@@ -173,6 +181,22 @@ namespace mdJucePlugin
 			{
 				processor.injectHostMidiForTest({0xfc});
 				m_page->log("hostsyx (journey): stop: MIDI Stop as host MIDI");
+				return;
+			}
+			if(words.size() >= 1 && words[0] == "start")
+			{
+				processor.injectHostMidiForTest({0xfa});
+				m_page->log("hostsyx (journey): start: MIDI Start as host MIDI");
+				return;
+			}
+			if(words.size() >= 2 && words[0] == "clock")
+			{
+				const auto ms = words[1].getIntValue();
+				if(ms > 0)
+					clock->startTimer(ms);
+				else
+					clock->stopTimer();
+				m_page->log("hostsyx (journey): clock: " + (ms > 0 ? "MIDI Clock every " + juce::String(ms) + " ms" : juce::String("off")));
 				return;
 			}
 			if(words.size() >= 2 && words[0] == "loadsong")
