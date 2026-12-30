@@ -3134,6 +3134,10 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shelf .shmute.mt{background:transparent;color:var(--print3);box-shadow:inset 0 0 0 1px var(--rule)}
 .shmute.mt .shtop small{color:var(--print3)}
 .shmute .shname{color:inherit}
+/* a long name takes two lines: the word that tells two tracks apart (SAW, PULSE) stays readable */
+.shelf #shmutes:not(.one) .shpad{padding:3px 6px 4px}
+#shmutes:not(.one) .shtop,#shmutes:not(.one) .shtop b,#shmutes:not(.one) .shtop small{line-height:12px}
+#shmutes:not(.one) .shname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:11px;white-space:normal;overflow-wrap:anywhere}
 #shmutes.one .shtop b{font-size:15px}
 #shmutes.one .shname{font-size:11px;line-height:13px;white-space:normal;overflow-wrap:break-word;text-overflow:clip}
 .shelf .shmute.under{opacity:.55}
@@ -3383,6 +3387,10 @@ button.nameedit[disabled],button.nameedit[data-capna]{cursor:default;text-decora
 .perf .trksel button small{font-size:10px;line-height:12px;letter-spacing:.02em}
 /* the caption stands at the foot of the fader: clear of the number when the level is high */
 .strip6 .lcap{align-self:end;margin:0 0 -3px}
+/* the chord badge of a track row keeps its width, the name beside it is cut first */
+.th .nm .x6{flex:none;margin-left:0}
+.ws-seq .rail .th .nm{gap:4px}
+.th .nm b{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* POLY's x6 stands in the key's corner, clear of its two lines */
 .perf .trksel .x6{position:absolute;right:2px;top:2px;margin:0}
 /* MKII DARK: the Machinedrum's black plate cues; the roll, the lock lane, the arp and the song's grounds are dark, their ink light */
@@ -3420,7 +3428,10 @@ body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh)
 .sixteen .strip6 .busrow{grid-template-columns:minmax(0,1fr)}
 .sixteen .strip6 .busrow .inlab{display:none}
 .sixteen .strip6 .busk button{padding:0;min-width:0;font-size:10px;letter-spacing:0}
-.sixteen .strip6 .busrow .kselbtn{padding:0 5px;font-size:10px;min-width:0}
+.sixteen .strip6 .busrow .kselbtn{padding:0 5px;gap:4px;font-size:10px;min-width:0}
+/* no room for the row's icon here: the key says IN itself, as VOL and PAN do */
+.sixteen .strip6 .busrow .kselbtn::before{content:"IN";flex:none;opacity:.7;letter-spacing:.04em}
+.sixteen .strip6 .busrow .kselbtn span{margin-left:auto}
 /* Perform */
 .perf .trksel.sixteen{grid-template-columns:repeat(8,minmax(0,1fr))}
 .perf .trksel.sixteen button{height:38px}

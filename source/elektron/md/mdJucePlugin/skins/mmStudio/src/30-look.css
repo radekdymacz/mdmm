@@ -13,6 +13,10 @@
 .perf .trksel button small{font-size:10px;line-height:12px;letter-spacing:.02em}
 /* the caption stands at the foot of the fader: clear of the number when the level is high */
 .strip6 .lcap{align-self:end;margin:0 0 -3px}
+/* the chord badge of a track row keeps its width, the name beside it is cut first */
+.th .nm .x6{flex:none;margin-left:0}
+.ws-seq .rail .th .nm{gap:4px}
+.th .nm b{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* POLY's x6 stands in the key's corner, clear of its two lines */
 .perf .trksel .x6{position:absolute;right:2px;top:2px;margin:0}
 /* MKII DARK: the Machinedrum's black plate cues; the roll, the lock lane, the arp and the song's grounds are dark, their ink light */

@@ -18,10 +18,12 @@ const SoundPick = (() => {
 		saw: "M2 17 9 7v10l7-10v10l6-9", fm: "M2 12c1-8 2-8 3 0s2 8 3 0 2-8 4 0 3 8 5 0 3-8 5 0", digital: "M2 12h2V8h3V5h3v4h2v7h3v3h3v-5h2v-2h2", chip: "M2 17h3V7h6v10h3V7h6v10h2", voice: "M4 12c3-5 13-5 16 0-3 5-13 5-16 0zM4 12h16" };
 	const icon = d => `<svg class="sndicon" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 	const text = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-	/* the places in the list that fit: every word typed is in the name, the kit it is from or the machine; no word: the kind */
+	/* the places in the list that fit: every word typed is in the name, the kit it is from or the machine; no word: the kind.
+	   Spaces and hyphens do not count: hihat, hi-hat and hi hat find the same */
+	const plain = s => String(s).toLowerCase().replace(/[\s-]+/g, "");
 	function find(list, kind, words) {
-		const w = words.toLowerCase().split(/\s+/).filter(Boolean), at = [];
-		list.forEach((s, n) => { const all = `${s.name} ${s.from} ${s.machine} ${s.kind}`.toLowerCase(); if (w.length ? w.every(x => all.includes(x)) : s.kind === kind) at.push(n); });
+		const w = words.split(/\s+/).map(plain).filter(Boolean), at = [];
+		list.forEach((s, n) => { const all = [s.name, s.from, s.machine, s.kind].map(plain).join(" "); if (w.length ? w.every(x => all.includes(x)) : s.kind === kind) at.push(n); });
 		return at;
 	}
 	/* the kind the window opens on: that of the track's own machine, else the first there is */

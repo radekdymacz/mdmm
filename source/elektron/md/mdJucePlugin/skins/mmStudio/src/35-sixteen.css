@@ -27,7 +27,10 @@ body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh)
 .sixteen .strip6 .busrow{grid-template-columns:minmax(0,1fr)}
 .sixteen .strip6 .busrow .inlab{display:none}
 .sixteen .strip6 .busk button{padding:0;min-width:0;font-size:10px;letter-spacing:0}
-.sixteen .strip6 .busrow .kselbtn{padding:0 5px;font-size:10px;min-width:0}
+.sixteen .strip6 .busrow .kselbtn{padding:0 5px;gap:4px;font-size:10px;min-width:0}
+/* no room for the row's icon here: the key says IN itself, as VOL and PAN do */
+.sixteen .strip6 .busrow .kselbtn::before{content:"IN";flex:none;opacity:.7;letter-spacing:.04em}
+.sixteen .strip6 .busrow .kselbtn span{margin-left:auto}
 /* Perform */
 .perf .trksel.sixteen{grid-template-columns:repeat(8,minmax(0,1fr))}
 .perf .trksel.sixteen button{height:38px}

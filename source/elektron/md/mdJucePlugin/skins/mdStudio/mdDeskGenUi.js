@@ -320,7 +320,7 @@ function mutStripHtml() {
 	const tr = S.mut.trial && S.mut.trial.key === mutKey() ? S.mut.trial : null, t = S.sel, all = S.alt;
 	const chips = [["syn", "Syn"], ["fx", "Fx"], ["rt", "Rtg"]].map(([g, n]) => `<button data-mutg="${g}" aria-pressed="${S.mut.scope.has(g)}" title="Every named knob of the ${{ syn: "SYNTHESIS", fx: "EFFECTS", rt: "ROUTING" }[g]} page${g === "rt" ? " (VOL is kept)" : ""}">${n}</button>`).join("");
 	const groups = [...S.mut.scope].filter(x => x.includes(":")).length;
-	return `${gtitle("Mutate", all ? "whole kit" : `track ${t + 1} · ${codeOf(V.tracks[t].m, Cat)}`, all, "Mutate: each knob in scope is pulled toward a random target by the amount, from a seed. A trial is one undo step; Undo takes it back in one step. Alt: the whole kit.")}
+	return `${gtitle("Mutate", all ? "whole kit" : `track ${t + 1} · ${codeOf(V.tracks[t].m, Cat)}`, all, "Mutate: moves each knob you chose toward a random value; the amount says how far. A trial is one undo step; Undo takes it back in one step. Alt: the whole kit.")}
   ${gbg("Move", gv("amt", "Amount", S.mut.amount + "%", "How far each knob moves toward its random target"))}
   ${gbg("Scope", `<span class="seg">${chips}</span><span class="ghint">${groups ? `+ ${groups} group${groups === 1 ? "" : "s"}` : ""}</span>`, "gscope", "Click a group's title below to add that group to the scope")}
   <div class="gsum" title="${S.mut.note}">${S.mut.note}</div>

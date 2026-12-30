@@ -2569,6 +2569,10 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shelf .shmute.mt{background:transparent;color:var(--print3);box-shadow:inset 0 0 0 1px var(--rule)}
 .shmute.mt .shtop small{color:var(--print3)}
 .shmute .shname{color:inherit}
+/* a long name takes two lines: the word that tells two tracks apart (SAW, PULSE) stays readable */
+.shelf #shmutes:not(.one) .shpad{padding:3px 6px 4px}
+#shmutes:not(.one) .shtop,#shmutes:not(.one) .shtop b,#shmutes:not(.one) .shtop small{line-height:12px}
+#shmutes:not(.one) .shname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:11px;white-space:normal;overflow-wrap:anywhere}
 #shmutes.one .shtop b{font-size:15px}
 #shmutes.one .shname{font-size:11px;line-height:13px;white-space:normal;overflow-wrap:break-word;text-overflow:clip}
 .shelf .shmute.under{opacity:.55}
