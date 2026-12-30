@@ -18,12 +18,13 @@ function stepCls(i, s) {
 /* the step gestures, behind the ? key at the right end of the bar over the grid (a click: the list of keys) */
 function stepLegend() {
 	const row = (cls, what, how) => `<span>${cls != null ? `<i class="lg on ${cls}"></i>` : `<i class="lg none"></i>`}<b>${what}</b>${how}</span>`;
-	return `<span class="steplegend"><button class="glegkey" id="steplegend" aria-label="Step gestures" aria-describedby="steplegpop">?</button><span class="legend glegpop" id="steplegpop" role="tooltip">${row("", "Trig", "click")}${row("acc", "Accent", "shift-click" + (V.accAll ? " (all)" : ""))}${row("sl", "Slide", "alt-shift-click" + (V.slideAll ? " (all)" : ""))}${row(null, "Slide in the lock lane", "drag a lock's dot sideways, or ⇧-drag out of a lock bar and drop on the next trig; click the ramp to remove it")}${row("sw", "Swing", "choose Swing in the trig types, then click" + (V.swingAll ? " (all)" : ""))}${row("lk", "Has locks", "a lock on the step")}${row(null, "Select", "⌘-click a step, ⌘-drag steps, or drag in the step numbers; ⌘⇧-click extends; then ⌘C ⌘X ⌘V ⌘D, Delete, Esc. ⌘-drag the selection: a copy")}${row(null, "Menu", "right-click a step: trig, accent, slide, copy, paste, duplicate, clear, fill every 2nd / 4th")}<small>? the keyboard and every gesture</small></span></span>`;
+	return `<span class="steplegend"><button class="glegkey" id="steplegend" aria-label="Step gestures" aria-describedby="steplegpop">?</button><span class="legend glegpop" id="steplegpop" role="tooltip">${row("", "Trig", "click: add, click again: remove")}${row("acc", "Accent", "shift-click" + (V.accAll ? " (all)" : ""))}${row("sw", "Swing", "alt-click" + (V.swingAll ? " (all)" : ""))}${row("sl", "Slide", "alt-shift-click" + (V.slideAll ? " (all)" : ""))}${row(null, "Slide in the lock lane", "drag a lock's dot sideways, or ⇧-drag out of a lock bar and drop on the next trig; click the ramp to remove it")}${row("sw", "Swing", "choose Swing in the trig types, then click" + (V.swingAll ? " (all)" : ""))}${row("lk", "Has locks", "a lock on the step")}${row(null, "Select", "⌘-click a step, ⌘-drag steps, or drag in the step numbers; ⌘⇧-click extends; then ⌘C ⌘X ⌘V ⌘D, Delete, Esc. ⌘-drag the selection: a copy")}${row(null, "Menu", "right-click a step: trig, accent, slide, copy, paste, duplicate, clear, fill every 2nd / 4th")}<small>? the keyboard and every gesture</small></span></span>`;
 }
 /* The trig types (wave 3, DESIGN-machine-menus.md §2): Trig · Accent · Swing · Slide in the bar over the grid say what a
-   click on a step paints, as the machine's FUNCTION + B/F, C/G, D/H windows say what its TRIG keys do. The lit key is
+   click on a step sets, as the machine's FUNCTION + B/F, C/G, D/H windows say what its TRIG keys do. The lit key is
    S.tt. With Accent, Swing or Slide: All tracks · This track, the pattern's EDIT ALL for that mark (markMode). Esc goes
-   back to Trig. ⇧-click (accent) and ⌥⇧-click (slide) work in any type. A mark needs a trig, as before. */
+   back to Trig, and so does the click or drag it was for (Radek, 2026-12-30: a click adds or removes a trig, nothing
+   else stays switched on). ⇧-click (accent), ⌥-click (swing) and ⌥⇧-click (slide) work at any time. */
 const TT_MARK = {
 	acc: { edit: "accent", set: "acc", all: "accAll", mark: "accent", name: "Accent", fn: "B/F" },
 	swg: { edit: "swingStep", set: "swing", all: "swingAll", mark: "swing", name: "Swing", fn: "C/G" },
@@ -31,11 +32,11 @@ const TT_MARK = {
 };
 function trigTypes() {
 	const tt = S.tt || "trig", m = TT_MARK[tt];
-	const tip = { trig: "A click paints trigs (Esc comes back here)", acc: "A click paints accent: the machine's FUNCTION + B/F. ⇧-click still paints accent in any type",
-		swg: "A click paints swing, the steps the SWG amount delays: the machine's FUNCTION + C/G", sld: "A click paints slide, a lock that glides to the next: the machine's FUNCTION + D/H. ⌥⇧-click still paints slide in any type" };
+	const tip = { trig: "A click adds a trig, a click on a trig removes it", acc: "Accent for the next click or drag (⇧-click does it at any time): the machine's FUNCTION + B/F",
+		swg: "Swing for the next click or drag (⌥-click does it at any time), the steps the SWG amount delays: the machine's FUNCTION + C/G", sld: "Slide for the next click or drag (⌥⇧-click does it at any time), a lock that glides to the next: the machine's FUNCTION + D/H" };
 	const key = (id, name, ic) => `<button class="ttk ${id}" role="radio" data-tt="${id}" aria-checked="${tt === id}" title="${tip[id]}"><i class="lg on ${ic}"></i><span>${name}</span></button>`;
 	const all = m ? !!V[m.all] : null;
-	return `<span class="ttlegend" id="ttlegend"><span class="ttkeys" role="radiogroup" aria-label="Trig type: what a click on a step paints">${key("trig", "Trig", "")}${key("acc", "Accent", "acc")}${key("swg", "Swing", "sw")}${key("sld", "Slide", "sl")}</span>${m ? `<span class="ttall" role="group" aria-label="EDIT ALL" title="The pattern's EDIT ALL for ${m.name.toLowerCase()} (the machine's FUNCTION + ${m.fn}, then [RIGHT]): one ${m.name.toLowerCase()} row every track takes, or each track's own. Both rows stay in the pattern"><button data-ttall="1" aria-pressed="${all}">All tracks</button><button data-ttall="0" aria-pressed="${!all}">This track</button></span>` : ""}</span>`;
+	return `<span class="ttlegend" id="ttlegend"><span class="ttkeys" role="radiogroup" aria-label="Trig type: what the next click on a step sets">${key("trig", "Trig", "")}${key("acc", "Accent", "acc")}${key("swg", "Swing", "sw")}${key("sld", "Slide", "sl")}</span>${m ? `<span class="ttall" role="group" aria-label="EDIT ALL" title="The pattern's EDIT ALL for ${m.name.toLowerCase()} (the machine's FUNCTION + ${m.fn}, then [RIGHT]): one ${m.name.toLowerCase()} row every track takes, or each track's own. Both rows stay in the pattern"><button data-ttall="1" aria-pressed="${all}">All tracks</button><button data-ttall="0" aria-pressed="${!all}">This track</button></span>` : ""}</span>`;
 }
 /* the view writes of a mark set on one step: every track with a trig there while EDIT ALL is on, else the track's own */
 function markWrites(m, i, s, on) {
@@ -157,12 +158,20 @@ function clickSteps(e) {
 	}
 	/* a plain mouse click was the paint gesture's (pointerdown); the keyboard's click toggles here */
 	if (!e.shiftKey && !e.altKey && e.detail > 0) return true;
-	/* ⌥ alone on a step was select until 0.3.3; ⌥ is FUNCTION (every track) now: say where select went */
-	if (e.altKey && !e.shiftKey) { toast(Modifiers.say("Select is ⌘-click now (⌘-drag a block); ⌥ means every track. Right-click a step for its menu.")); return true; }
-	const m = TT_MARK[S.tt];
-	if (m && !e.shiftKey && !e.altKey) { if (!setMark(m, i, s, !t[m.set].has(s))) toast(`A ${m.name.toLowerCase()} needs a trig: step ${s + 1} of track ${i + 1} has none.`); if (i !== S.sel) select(i); return true; }
-	if (e.altKey && t.trigs[s]) cmd("slide", { p: V.pat, t: i, s }, undefined, [[["tracks", i, "slide", s], !t.slide.has(s)]]);
-	else if (e.shiftKey && t.trigs[s]) cmd("accent", { p: V.pat, t: i, s }, undefined, [[["tracks", i, "acc", s], !t.acc.has(s)]]);
+	/* the keys add a mark: ⇧ accent, ⌥ swing, ⌥⇧ slide; on an empty step the trig comes with it, one undo step */
+	const keyed = e.shiftKey || e.altKey, m = keyed ? TT_MARK[!e.shiftKey ? "swg" : e.altKey ? "sld" : "acc"] : TT_MARK[S.tt];
+	if (keyed) {
+		if (t.trigs[s]) setMark(m, i, s, !t[m.set].has(s));
+		else {
+			Gesture.begin();
+			cmd("trig", { p: V.pat, t: i, s, on: true }, undefined, [[["tracks", i, "trigs", s], true]]);
+			if (!V.tracks[i][m.set].has(s)) setMark(m, i, s, true);
+			Gesture.end();
+		}
+	} else if (m) {
+		if (setMark(m, i, s, !t[m.set].has(s))) setTrigType("trig"); else toast(`A ${m.name.toLowerCase()} needs a trig: step ${s + 1} of track ${i + 1} has none.`);
+		if (i !== S.sel) select(i); return true;
+	}
 	else {
 		const on = !t.trigs[s], w = [[["tracks", i, "trigs", s], on]];
 		if (!on) w.push(...trigOffWrites(i, s));
@@ -187,5 +196,5 @@ function clickPage(e) {
 	if (e.target.closest("#pgfollow")) { S.follow = !S.follow; render(); return true; }
 	return false;
 }
-Keys.bind({ id: "trig-type", short: "Trig", scope: "seq", keys: ["Escape"], group: "Pattern", does: "Back to Trig after Accent, Swing or Slide: a click on a step paints trigs again",
+Keys.bind({ id: "trig-type", short: "Trig", scope: "seq", keys: ["Escape"], group: "Pattern", does: "Back to Trig after Accent, Swing or Slide: a click on a step adds or removes a trig again",
 	when: () => S.ws === "seq" && S.tt !== "trig", run: () => setTrigType("trig") });

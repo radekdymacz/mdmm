@@ -368,21 +368,22 @@ An accent makes a step louder. The accent amount sets how much louder.
 
 ### The trig types
 
-The keys **Trig**, **Accent**, **Swing** and **Slide** over the grid say what a click on a step paints. They are the machine's accent, swing and slide windows (FUNCTION + B/F, C/G and D/H). The lit key is the one in use.
+A click on a step adds a trig, and a click on a trig removes it. Hold a key and click to set a mark: [⇧] for accent, [⌥] for swing, [⇧] and [⌥] for slide. On an empty step the trig comes with the mark.
+
+The keys **Accent**, **Swing** and **Slide** over the grid do the same without the keyboard, for one click or one drag. They are the machine's accent, swing and slide windows (FUNCTION + B/F, C/G and D/H).
 
 1. Click **Accent**. The key lights.
-2. Click a step with a trig. It gets an accent. Click it again to take the accent off.
+2. Click a step with a trig. It gets an accent. Do the same again to take the accent off.
 3. Drag across steps to paint accents on every step with a trig that you cross. The first step decides: on or off. The drag is one undo step.
-4. Press {key:trig-type}, or click **Trig**, to paint trigs again.
 
-A step without a trig takes no accent. The editor says so.
+After that click or drag **Trig** is lit again, and a click adds or removes a trig. Press {key:trig-type} to go back without a click. With the **Accent** key a step without a trig takes no accent. The editor says so.
 
 ### All tracks or this track
 
 A pattern holds one accent row for all tracks and one for each track. With **Accent** lit, **All tracks** and **This track** show beside the keys.
 
 - **All tracks**: an accent on a step accents that step on every track.
-- **This track**: each track has its own accents. Click the steps of the track you want.
+- **This track**: each track has its own accents.
 
 The pattern keeps both rows. Switch back and the other row is there again. This is the machine's [RIGHT] key in the accent window. Each of accent, swing and slide has its own setting.
 
@@ -400,9 +401,10 @@ Swing delays the steps of the swing row. Click <SWG> on the LCD, or drag or scro
 To choose which steps swing:
 
 1. Click **Swing** over the grid.
-2. Click a step with a trig. A teal mark shows on it: the step swings. Click it again to take the swing off.
-3. Drag across steps to paint swing on every step with a trig that you cross.
-4. Press {key:trig-type} to paint trigs again.
+2. Click a step with a trig. A teal mark shows on it: the step swings. Do the same again to take the swing off.
+3. Or drag across steps to paint swing on every step with a trig that you cross.
+
+Or hold [⌥] and click the step.
 
 With **All tracks** the swing row is shared: a mark on a step swings that step on every track. With **This track** each track has its own swing steps. Every track uses the same <SWG> amount.
 
@@ -493,7 +495,7 @@ To set a slide on the grid:
 1. Click a step with a trig, with [⇧] and [⌥] held. The step shows a slide mark.
 2. Do the same again to take it off.
 
-You can also click **Slide** over the grid. Then a click or a drag on steps with a trig paints slides. Press {key:trig-type} to paint trigs again.
+You can also click **Slide** over the grid. Then the next click or drag on steps with a trig paints slides.
 
 With **Slide** lit, choose **All tracks** or **This track**. With **All tracks** the slide goes on the step of every track. With **This track** each track has its own slides.
 

@@ -218,12 +218,19 @@ function sendEditor(c, vals) {
 		return;
 	}
 	if (tweakEditor(to, vals)) return;	/* Alt held: Control All (mdDeskLive.js) */
+	const a = Held.as("editor"), moved = to.f || !a || a.lfo ? null : Object.keys(vals).find(n => V.tracks[to.t][to.g][n] !== vals[n]);
 	for (const [n, v] of Object.entries(vals)) to.f ? sendMfx(to.f, n, v) : sendParam(to.t, to.g, n, v);
+	if (moved) { Held.with("editor", { lfo: true }); lfoFollow(to.t, to.g, moved); }	/* a handle that moves two values offers the first */
 }
 /* A control (data-g, data-n, data-t, data-f) set to v, sent. */
 function sendControl(el, v) {
 	const d = el.dataset, t = d.t != null ? +d.t : S.sel;
-	if (d.g === "syn" || d.g === "fx" || d.g === "rt") sendParam(t, d.g, d.n, v);
+	if (d.g === "syn" || d.g === "fx" || d.g === "rt") {
+		const one = lfoWants(t, d.g, d.n) && !Gesture.id;	/* a wheel notch or a key: the value and the target are one undo step */
+		if (one) Gesture.begin();
+		sendParam(t, d.g, d.n, v); lfoFollow(t, d.g, d.n);
+		if (one) Gesture.end();
+	}
 	else if (d.g === "lfo") sendLfo(t, d.n, v);
 	else if (d.g === "mfx") sendMfx(d.f, d.n, v);
 	else if (d.g === "lev") sendLevel(t, v);

@@ -153,7 +153,7 @@ Shelf.connect({ kits: 64, ready: () => !!V.loaded,
 	},
 	kit: k => ({ name: kDisp(k), loaded: kitLoaded(k), empty: kitEmpty(k) }),
 	goPattern: (p, now) => { if (now) cmd("select", { p, now: true }); else goPattern(p); },
-	loadKit: k => kitLoad(k), saveKit: () => saveKit(), all: kind => toggleLib(kind), resized: () => redraw(),
+	loadKit: k => kitLoad(k), saveKit: () => saveKit(), all: kind => toggleLib(kind), resized: () => { redraw(); alignLock(); },
 	tips: { now: escH(PTIP.now), save: escH(KTIP.save), kit: "Over unsaved edits the editor asks first" } });
 
 /* ----- mouse ----- */

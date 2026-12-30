@@ -327,6 +327,27 @@ document.addEventListener("click",e=>{
 document.addEventListener("mouseover",e=>{const m=e.target.closest("#machpop .mk");if(m)$("#mpprev").innerHTML=prevText(m.dataset.mach)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#machpop").hidden){closePicker();$("#machbtn")?.focus()}});
 
+/* The value moved last is the target of the first free LFO, so raising that LFO's DPTH is the next and only step.
+   Free: nothing uses it. Its DPTH is 0 and no lock, ASSIGN row or MIDI mapping moves its DPTH, and its target was not
+   picked by hand (lfoPick). A value that an LFO moves already asks for no other one. Only on the Kit page, where the
+   change is seen; it belongs to the undo step of the move. A screen's handle that moves two values offers the first. */
+const lfoPicked=new Set(),lfoKey=(t,l)=>S.kit+"|"+t+"|"+l;
+function lfoPick(l){lfoPicked.add(lfoKey(S.sel,l))}
+function lfoFree(t,l){const tr=trk(t),pg=LPAGES.indexOf(l),r=pidRef(l+".7");
+ return!tr.v[l][7]&&!lfoPicked.has(lfoKey(t,l))&&!S.locks.get(lkKey(t,l+".7"))?.size
+  &&!Object.values(tr.assign.tabs).some(rows=>rows.some(a=>a.pg===pg&&a.d===7&&a.add!==64))
+  &&!LD().mappings.some(m=>m.t===t&&m.pg===r.pg&&m.i===r.i)}
+function lfoFollow(t,pg,i){if(S.ws!=="sound"||t!==S.sel||isMidiT(t)||!["SYN","AMP","FLT","EFX"].includes(pg)||modBy(t,pg,i).length)return;
+ const k=[1,2,3].find(k=>lfoFree(t,"LF"+k));if(!k)return;const v=trk(t).v["LF"+k],p=LPAGES.indexOf(pg);if(v[0]===p&&v[1]===i)return;
+ editTrack(t,()=>{v[0]=p;v[1]=i});lfoShow(t,k)}
+function lfoFollowDrag(was){const t=S.sel;if(!active||active.lfo||!was[t])return;
+ for(const pg of["SYN","AMP","FLT","EFX"]){const i=trk(t).v[pg].findIndex((x,n)=>x!==was[t][pg][n]);if(i>=0){active.lfo=true;lfoFollow(t,pg,i);return}}}
+/* the two lists of LFO k in place (a render would end the drag), lit for a moment */
+function lfoShow(t,k){const v=trk(t).v["LF"+k],row=$("#lp"+k)?.parentElement;if(!row)return;
+ const fill=(sel,names,at)=>{sel.innerHTML=names.map((n,i)=>`<option value="${i}"${i===at?" selected":""}>${n}</option>`).join("");
+  if(sel.nextElementSibling?.classList.contains("kselbtn"))sel.nextElementSibling.remove();delete sel.dataset.k};
+ fill($("#lp"+k),LPAGES.map(p=>p==="MID"?"MIDI":p),v[0]);fill($("#ld"+k),destNames(t,v[0]),v[1]);enhanceSelects(row);
+ row.querySelectorAll(".kselbtn").forEach(b=>b.classList.add("took"))}
 /* visual LFO routing: drag the LFO's name onto a value; a press that does not move is the name's click (Mutate) */
 let cord=null;
 function cordStart(e,h){const r=h.getBoundingClientRect();cord={l:h.dataset.cord,x0:r.left+r.width/2,y0:r.top+r.height/2,x:e.clientX,y:e.clientY,on:false};h.setPointerCapture(e.pointerId);e.preventDefault()}

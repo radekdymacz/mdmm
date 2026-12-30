@@ -77,7 +77,7 @@ function renderTop(){
  $$("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.ws===S.ws));
  {const ck=$("#controlkey");if(ck){ck.setAttribute("aria-pressed",S.ws==="control");ck.classList.toggle("on",S.ws==="control");const l=ck.querySelector(".led");if(l)l.classList.toggle("on",S.ws==="control")}}
  const lkk=$("#learnkey");if(lkk){lkk.setAttribute("aria-pressed",S.learn);lkk.classList.toggle("on",!!S.learn)}
- {const o=document.querySelector('#engsel option[value="plate"]');if(o)o.textContent="PLATE: "+(S.plate==="mk1"?"MKI":"MKII")}
+ {const o=document.querySelector('#engsel option[value="plate"]');if(o)o.textContent="PLATE: "+PLATES[S.plate]}
  const n=S.locks.size,m=$("#meter");$("#lockn").textContent=String(n).padStart(2,"0")+"/62";m.title=`${n} of 62 locked parameters (the machine's limit). A parameter with any lock counts once.`;m.className="f meter"+(n>=62?" full":n>=52?" warn":"");
  $("#bpm").textContent=(S.tempoDraft??S.bpm).toFixed(1);$("#pat").textContent=patName(S.queued??S.pat);$("#pat").parentElement.classList.toggle("queued",S.queued!=null);songLcd();
  /* B-030: the host's tempo (in a DAW the machine follows): marked, and not edited here */
@@ -133,7 +133,7 @@ function pagesCopy(t){const v=trk(t).v,o={};PAGES.forEach(pg=>o[pg]=[...v[pg]]);
 function controlAllFrom(t0,before){PAGES.forEach(pg=>trk(t0).v[pg].forEach((x,i)=>{if(x!==before[pg][i])controlAll(t0,pg,i,x-before[pg][i])}))}
 function setV(el,v){const[o,n,m,t,g]=ref(el);v=clamp(Math.round(v),g==="arp"&&n==="len"?1:0,maxOf(m));if(o[n]===v)return;const d=v-o[n];o[n]=v;
  if(PAGES.includes(g)||g==="MID"){const all=drag&&drag.all&&drag.el===el&&PAGES.includes(g),before={};if(all)for(let k=0;k<6;k++)if(k!==t)before[k]=pagesCopy(k);
-  edit("param",{t,page:g==="MID"?7:PAGES.indexOf(g),i:+n,v});if(all){controlAll(t,g,+n,d);editParams(before)}}
+  edit("param",{t,page:g==="MID"?7:PAGES.indexOf(g),i:+n,v});if(all){controlAll(t,g,+n,d);editParams(before)}lfoFollow(t,g,+n)}
  else if(g==="lev")edit("level",{t,v});
  else if(g==="arp")edit("arp",n==="SPD"?{t,field:"speed",v:clamp(v-1,0,127)}:n==="RNGE"?{t,field:"range",v:clamp(v-1,0,8)}:n==="len"?{t,field:"length",v}:{t,field:"ojmp",v});
  else if(g==="trn")edit("transpose",{t,v:v-64});else if(g==="ptrn")edit("transpose",{v:v-64});else if(g==="key")edit("transpose",{t,key:v});
@@ -200,14 +200,18 @@ document.addEventListener("keydown",e=>{if($("#kpop").hidden)return;if(e.key==="
 const opt=(v,t,sel)=>`<option value="${v}" ${String(v)===String(sel)?"selected":""}>${t}</option>`;
 
 /* ===== Canvas screens (from the MD Editor): draw + drag handles ===== */
-const cssv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+/* a token as the element being drawn has it (drawEd sets cssEl: the dark plate's roll and lane have an ink of their own),
+   else the page's */
+let cssEl=null;
+const cssv=(v,el)=>getComputedStyle(el||cssEl||document.documentElement).getPropertyValue(v).trim();
 function inkA(a){const h=cssv("--ink").replace("#","");const n=parseInt(h.length===3?h.split("").map(c=>c+c).join(""):h,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
 function grid(g,W,H){g.strokeStyle=inkA(0.13);g.lineWidth=1;for(let i=1;i<4;i++){g.beginPath();g.moveTo(0,Math.round(H*i/4)+.5);g.lineTo(W,Math.round(H*i/4)+.5);g.stroke()}for(let i=1;i<8;i++){g.beginPath();g.moveTo(Math.round(W*i/8)+.5,0);g.lineTo(Math.round(W*i/8)+.5,H);g.stroke()}}
 function line(g,W,fy,c,w,dash){g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();for(let x=0;x<=W;x+=1){const y=fy(x);x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();g.setLineDash([])}
 function label(g,t,x=8,y=15){g.fillStyle=cssv("--ink");g.font="10px Silkscreen, monospace";g.fillText(String(t).toUpperCase(),x,y)}
 const ED={};let raf=0,active=null;
 function redraw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;$$("canvas.ed,canvas.roll").forEach(drawEd)})}
-function drawEd(c){const ed=ED[c.dataset.ed];if(!ed)return;const dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W)return;
+function drawEd(c){cssEl=c;try{drawEdIn(c)}finally{cssEl=null}}
+function drawEdIn(c){const ed=ED[c.dataset.ed];if(!ed)return;const dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W)return;
  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
  const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);ed.draw(g,W,H,c);
  (ed.handles?.(W,H,c)||[]).forEach(h=>{const on=active&&active.c===c&&active.k===h.k;const hr=on?7:5.5;g.beginPath();g.arc(clamp(h.x,hr+1,W-hr-1),clamp(h.y,6,H-6),hr,0,7);g.fillStyle=cssv("--scr");g.fill();g.lineWidth=2.5;g.strokeStyle=cssv("--ink");g.stroke();

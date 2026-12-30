@@ -49,8 +49,7 @@ Keys.bind({ id: "zoom-reset", short: "Zoom 100 %", scope: "any", keys: ["0"], mo
    on the page (the "Mouse tricks" of the keyboard view). ===== */
 [
 	/* Sequence (mdDeskGestures.js, mdDeskSeq.js) */
-	["step-paint", "seq", "Steps", ["step"], "", "Pattern", "Click an empty step: a trig there. Drag: every step crossed becomes what the first became (one undo step)"],
-	["step-select-trig", "seq", "Steps", ["trig"], "", "Pattern", "Click a trig: select it (it stays selected: Delete removes it, ← → move it). Double-click: remove it (one undo step)"],
+	["step-paint", "seq", "Steps", ["step"], "", "Pattern", "Click: add a trig, click it again: remove it. Drag: every step crossed becomes what the first became (one undo step)"],
 	["lane-draw", "seq", "Lock lane", ["lock lane"], "", "Pattern", "Drag over the bars: lock the lane's parameter on each step with a trig"],
 	["page-key", "seq sampler", "Steps", ["Page key"], "shift", "Pattern", "Click: the previous page (a plain click: the next)"],
 	/* the values (mdDeskGestures.js) */

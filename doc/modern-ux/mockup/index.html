@@ -1248,7 +1248,7 @@ body{box-sizing:border-box;overflow:hidden}
 <style>
 /* The look of 1.0 (look B), what only the Machinedrum has: after shared/deskLook.css. */
 /* the dark plate: less light from above, a black frame, a dark index on its light fader caps */
-:root[data-plate="mk2"]{--look-frame:#060606;--look-under:rgba(255,255,255,.09);--look-plate:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 40%)}
+:root[data-plate="mk2"]{--look-lcd:0 0 0 3px var(--look-frame),0 4px 0 var(--look-under),inset 0 0 0 1px rgba(0,0,0,.23),inset 0 2px 0 rgba(0,0,0,.055);--look-frame:#060606;--look-under:rgba(255,255,255,.09);--look-plate:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 40%)}
 :root[data-plate="mk2"] .strips .fader .cap2::after{background:#232323}
 :root[data-plate="mk1"] #rail .th .n.fill{color:#111}
 /* Pattern: a lit step has a flat red tint and edge (no blurred glow), the same on both sides of a page boundary */

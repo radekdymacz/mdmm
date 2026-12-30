@@ -118,6 +118,8 @@ const BBOX={48:"BD1",49:"SD1",50:"TOM1",51:"TOM2",52:"BONG",53:"CLAP",54:"RIM",5
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
 function clamp(v,a=0,b=127){return Math.max(a,Math.min(b,v))}
 const newArp=()=>({MODE:0,PLAY:1,SPD:6,RNGE:1,OJMP:0,amp:1,flt:1,lfo:1,len:8,rhy:Array(16).fill(true),ofs:Array(16).fill(0)});
+/* the engine menu's PLATE key goes round these; only mk1 is another model (no user waveforms, no DPRO-DDRW or DENS) */
+const PLATES={mk1:"MKI",mk2:"MKII",mk2d:"MKII DARK"};
 const newAssign=()=>({mirr:true,hpf:true,lpf:true,tabs:{"JOY RL":[{pg:3,d:1,add:88},{pg:2,d:5,add:64}],"JOY U":[{pg:5,d:7,add:94},{pg:3,d:3,add:64}],"JOY D":[{pg:3,d:0,add:40},{pg:2,d:5,add:64}],VEL:[{pg:2,d:5,add:84},{pg:3,d:7,add:64}],KEY:[{pg:3,d:0,add:64},{pg:3,d:1,add:64}]}});
 const LEV_DEF=100;/* the level a new track has (newTrack, the cleared kit) */
 /* B-175, B-176: the firmware's own start values per machine (mmNewKitDefaultsFirmwareTest, 0x5B with init): raw bytes, an enumeration's index; unused slots 0 */
@@ -2181,30 +2183,85 @@ const Modal = (() => {
 	/* focus that leaves the top dialog (a click on the page behind is stopped above) comes back */
 	document.addEventListener("focusin", e => { const d = top(); if (d && !d.el.contains(e.target) && e.target !== bg && !e.target.closest?.("#kpop,.vedit")) focusIn(d); });
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
-	/* Tips: the LCD's titles show under the display, never over it (a native tooltip covers the fields) */
-	const tip = document.createElement("div"); tip.className = "lcdtip"; tip.hidden = true; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
-	let tipT = 0;
-	document.addEventListener("mouseover", e => {
-		const el = e.target.closest?.(".lcdpanel [title],.lcdpanel [data-tip]"), lcd = el?.closest(".lcdpanel");
-		clearTimeout(tipT); tip.hidden = true;
-		if (!el || !lcd) return;
-		if (el.title) { el.dataset.tip = el.title; el.removeAttribute("title"); }
-		tipT = setTimeout(() => {
-			/* never over an open menu (its list opens where the tip would show) */
-			if (document.querySelector("#kpop:not([hidden])") || el.closest("[aria-expanded=true]")) return;
-			const r = el.getBoundingClientRect(), l = lcd.getBoundingClientRect();
-			tip.textContent = el.dataset.tip; tip.hidden = false;
-			tip.style.top = (l.bottom + 8) + "px";
-			tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + "px";
-		}, 450);
-	});
-	/* a press ends the tip at once: the press may open a menu */
-	document.addEventListener("pointerdown", () => { clearTimeout(tipT); tip.hidden = true; }, true);
-	document.addEventListener("mouseout", e => { if (e.target.closest?.(".lcdpanel")) { clearTimeout(tipT); tip.hidden = true; } });
-	/* a title set later (a state's new words) moves to the tip too */
-	new MutationObserver(ms => { for (const m of ms) { const el = m.target; if (el.title && el.closest?.(".lcdpanel")) { el.dataset.tip = el.title; el.removeAttribute("title"); } } })
-		.observe(document.body, { attributes: true, attributeFilter: ["title"], subtree: true });
 	return { place, open: () => stack.map(d => d.el.id), top: () => top()?.el.id || null, kind: () => top()?.kind || null };
+})();
+/* Tips: every title of the page is shown in the editor's own look, quickly, in place of the browser's slow grey one.
+   The pages keep writing plain titles. While the pointer is on an element its title (and those of the elements around it)
+   is held here, so the browser has none to show; `title` still reads and writes as before, and it goes back when the
+   pointer leaves. The first tip comes after WAIT ms, the next ones almost at once while the pointer goes from key to
+   key. A press, a key, the wheel and an open menu end it: it never covers what is being changed.
+   split(text) gives {name, key, rest}: "Copy (⌘C): the track's page" is a name, its key and a line under them. */
+const Tips = (() => {
+	const WAIT = 280, WARM = 60, WARM_FOR = 400, STEPS = 650;
+	const KEYS = /^(?:[⌘⌥⇧]|(?:Ctrl|Alt|Shift|Cmd)\+|(?:Delete|Enter|Space|Esc|Tab|F\d+|[A-Z0-9?])$)/;
+	let el = null, tip = null, held = [], timer = 0, watch = 0, shownAt = 0, x = 0, y = 0, ended = false;
+	function split(text) {
+		const t = String(text || "").trim();
+		let m = /^([^:.(\n]{1,40}?)(?: \(([^()]{1,18})\))?(?:: +([\s\S]+))?$/.exec(t);
+		if (m && m[2] && !KEYS.test(m[2])) m = null;
+		if (m && (m[2] || m[3])) return { name: m[1], key: m[2] || "", rest: m[3] ? m[3][0].toUpperCase() + m[3].slice(1) : "" };
+		m = /^([\s\S]+?) \(([^()]{1,18})\)$/.exec(t);
+		return m && KEYS.test(m[2]) ? { name: "", key: m[2], rest: m[1] } : { name: "", key: "", rest: t };
+	}
+	/* one way to write a key: the symbols on a Mac, the names elsewhere (Modifiers.say) */
+	const keyText = k => typeof Modifiers !== "undefined" && Modifiers.mac ? k.replace(/Cmd\+/g, "⌘").replace(/(?:Alt|Option)\+/g, "⌥").replace(/Shift\+/g, "⇧") : k;
+	const words = t => typeof Modifiers === "undefined" ? t : Modifiers.say(t);
+	/* an element's title is taken over: the property still answers, the attribute is gone */
+	function hold(n) {
+		const h = { n, text: n.getAttribute("title") }; n.removeAttribute("title"); held.push(h);
+		Object.defineProperty(n, "title", { configurable: true, enumerable: true, get: () => h.text, set: v => { h.text = words(String(v)); again(); } });
+	}
+	function release() { for (const h of held) { delete h.n.title; if (!h.n.hasAttribute("title")) h.n.setAttribute("title", h.text); } held = []; }
+	function hide() { clearTimeout(timer); clearInterval(watch); if (tip && !tip.hidden) { tip.hidden = true; shownAt = performance.now(); } }
+	function leave() { hide(); release(); el = null; }
+	const text = () => held.find(h => h.n === el)?.text || "";
+	function draw() {
+		const { name, key, rest } = split(text()); tip.textContent = "";
+		const add = (tag, words, to) => { const n = document.createElement(tag); n.textContent = words; to.appendChild(n); return n; };
+		if (name) { const h = add("header", "", tip); add("b", name, h); if (key) add("kbd", keyText(key), h); }
+		if (rest) { const p = add("p", rest, tip); if (!name && key) add("kbd", keyText(key), p); }
+	}
+	/* under the element, above it where there is no room; a large one (a canvas, a panel): beside the pointer; the LCD's: under the display, never over it */
+	function place() {
+		const M = 8, r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, lcd = el.closest(".lcdpanel")?.getBoundingClientRect();
+		const large = !lcd && (r.width > 320 || r.height > 90), top = large ? y - 6 : r.top, under = (large ? y + 12 : (lcd || r).bottom) + M;
+		tip.style.top = Math.round(under + h + M <= innerHeight ? under : Math.max(M, top - M - h)) + "px";
+		tip.style.left = Math.round(Math.max(M, Math.min(innerWidth - w - M, (large ? x : r.left + r.width / 2) - w / 2))) + "px";
+	}
+	const menuOpen = () => { const k = document.querySelector("#kpop:not([hidden])"); return (k && !k.contains(el)) || !!el.closest("[aria-expanded=true]"); };
+	function show() {
+		if (!el || !el.isConnected || ended || !text() || menuOpen()) return;
+		if (!tip) { tip = document.createElement("div"); tip.className = "lcdtip"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip); }
+		draw(); tip.hidden = false; place(); clearInterval(watch);
+		/* the page drew the element again under a still pointer: the tip goes on with the new one, or goes */
+		watch = setInterval(() => { if (!el || !el.isConnected) enter(document.elementFromPoint(x, y)); }, 200);
+	}
+	/* new words while the pointer stays (Alt held, a value stepped) */
+	function again() { if (tip && !tip.hidden) { if (text()) { draw(); place(); } else hide(); } }
+	function enter(to) {
+		const next = to?.closest?.("[title]") || null, inside = held.length && to ? held.find(h => h.n.contains(to)) : null;
+		if (el && el.isConnected && !next && inside && inside.n === el) return;
+		const warm = (tip && !tip.hidden) || performance.now() - shownAt < WARM_FOR;
+		leave(); ended = false;
+		el = to?.closest?.("[title]") || null; if (!el) return;
+		for (let n = el; n; n = n.parentElement) if (n.hasAttribute("title")) hold(n);
+		if (!text()) return;
+		/* the steps, the piano's keys, the faders and the screens are played and dragged: their tips wait longer, one by one */
+		const steps = !!el.closest(".r,.lane,.lb,.scell,.w,.b,.fader,.pc,.plot,canvas");
+		timer = setTimeout(show, steps ? STEPS : warm ? WARM : WAIT);
+	}
+	function end() { ended = true; hide(); }
+	if (typeof document !== "undefined" && document.addEventListener) {
+		document.addEventListener("mouseover", e => { x = e.clientX; y = e.clientY; if (!e.buttons) enter(e.target); });
+		document.addEventListener("mousemove", e => { x = e.clientX; y = e.clientY; }, { passive: true });
+		document.addEventListener("mouseout", e => { if (!e.relatedTarget) leave(); });
+		document.addEventListener("pointerdown", end, true);
+		document.addEventListener("wheel", end, { capture: true, passive: true });
+		document.addEventListener("scroll", end, true);
+		document.addEventListener("keydown", e => { if (!["Alt", "Shift", "Meta", "Control"].includes(e.key)) end(); }, true);
+		if (typeof addEventListener === "function") addEventListener("blur", leave);
+	}
+	return { split, get shown() { return !!tip && !tip.hidden; }, get text() { return tip && !tip.hidden ? tip.textContent : ""; } };
 })();
 /* The question dialog (#dlg) of both editors is one at a time, and what wants it next waits its turn: nothing
    replaces what it shows. A page shows a question as an item {draw, notice?, cancel?, key?}: draw() writes the
@@ -3745,7 +3802,7 @@ function renderTop(){
  $$("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.ws===S.ws));
  {const ck=$("#controlkey");if(ck){ck.setAttribute("aria-pressed",S.ws==="control");ck.classList.toggle("on",S.ws==="control");const l=ck.querySelector(".led");if(l)l.classList.toggle("on",S.ws==="control")}}
  const lkk=$("#learnkey");if(lkk){lkk.setAttribute("aria-pressed",S.learn);lkk.classList.toggle("on",!!S.learn)}
- {const o=document.querySelector('#engsel option[value="plate"]');if(o)o.textContent="PLATE: "+(S.plate==="mk1"?"MKI":"MKII")}
+ {const o=document.querySelector('#engsel option[value="plate"]');if(o)o.textContent="PLATE: "+PLATES[S.plate]}
  const n=S.locks.size,m=$("#meter");$("#lockn").textContent=String(n).padStart(2,"0")+"/62";m.title=`${n} of 62 locked parameters (the machine's limit). A parameter with any lock counts once.`;m.className="f meter"+(n>=62?" full":n>=52?" warn":"");
  $("#bpm").textContent=(S.tempoDraft??S.bpm).toFixed(1);$("#pat").textContent=patName(S.queued??S.pat);$("#pat").parentElement.classList.toggle("queued",S.queued!=null);songLcd();
  /* B-030: the host's tempo (in a DAW the machine follows): marked, and not edited here */
@@ -3801,7 +3858,7 @@ function pagesCopy(t){const v=trk(t).v,o={};PAGES.forEach(pg=>o[pg]=[...v[pg]]);
 function controlAllFrom(t0,before){PAGES.forEach(pg=>trk(t0).v[pg].forEach((x,i)=>{if(x!==before[pg][i])controlAll(t0,pg,i,x-before[pg][i])}))}
 function setV(el,v){const[o,n,m,t,g]=ref(el);v=clamp(Math.round(v),g==="arp"&&n==="len"?1:0,maxOf(m));if(o[n]===v)return;const d=v-o[n];o[n]=v;
  if(PAGES.includes(g)||g==="MID"){const all=drag&&drag.all&&drag.el===el&&PAGES.includes(g),before={};if(all)for(let k=0;k<6;k++)if(k!==t)before[k]=pagesCopy(k);
-  edit("param",{t,page:g==="MID"?7:PAGES.indexOf(g),i:+n,v});if(all){controlAll(t,g,+n,d);editParams(before)}}
+  edit("param",{t,page:g==="MID"?7:PAGES.indexOf(g),i:+n,v});if(all){controlAll(t,g,+n,d);editParams(before)}lfoFollow(t,g,+n)}
  else if(g==="lev")edit("level",{t,v});
  else if(g==="arp")edit("arp",n==="SPD"?{t,field:"speed",v:clamp(v-1,0,127)}:n==="RNGE"?{t,field:"range",v:clamp(v-1,0,8)}:n==="len"?{t,field:"length",v}:{t,field:"ojmp",v});
  else if(g==="trn")edit("transpose",{t,v:v-64});else if(g==="ptrn")edit("transpose",{v:v-64});else if(g==="key")edit("transpose",{t,key:v});
@@ -3868,14 +3925,18 @@ document.addEventListener("keydown",e=>{if($("#kpop").hidden)return;if(e.key==="
 const opt=(v,t,sel)=>`<option value="${v}" ${String(v)===String(sel)?"selected":""}>${t}</option>`;
 
 /* ===== Canvas screens (from the MD Editor): draw + drag handles ===== */
-const cssv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+/* a token as the element being drawn has it (drawEd sets cssEl: the dark plate's roll and lane have an ink of their own),
+   else the page's */
+let cssEl=null;
+const cssv=(v,el)=>getComputedStyle(el||cssEl||document.documentElement).getPropertyValue(v).trim();
 function inkA(a){const h=cssv("--ink").replace("#","");const n=parseInt(h.length===3?h.split("").map(c=>c+c).join(""):h,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
 function grid(g,W,H){g.strokeStyle=inkA(0.13);g.lineWidth=1;for(let i=1;i<4;i++){g.beginPath();g.moveTo(0,Math.round(H*i/4)+.5);g.lineTo(W,Math.round(H*i/4)+.5);g.stroke()}for(let i=1;i<8;i++){g.beginPath();g.moveTo(Math.round(W*i/8)+.5,0);g.lineTo(Math.round(W*i/8)+.5,H);g.stroke()}}
 function line(g,W,fy,c,w,dash){g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();for(let x=0;x<=W;x+=1){const y=fy(x);x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();g.setLineDash([])}
 function label(g,t,x=8,y=15){g.fillStyle=cssv("--ink");g.font="10px Silkscreen, monospace";g.fillText(String(t).toUpperCase(),x,y)}
 const ED={};let raf=0,active=null;
 function redraw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;$$("canvas.ed,canvas.roll").forEach(drawEd)})}
-function drawEd(c){const ed=ED[c.dataset.ed];if(!ed)return;const dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W)return;
+function drawEd(c){cssEl=c;try{drawEdIn(c)}finally{cssEl=null}}
+function drawEdIn(c){const ed=ED[c.dataset.ed];if(!ed)return;const dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W)return;
  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
  const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);ed.draw(g,W,H,c);
  (ed.handles?.(W,H,c)||[]).forEach(h=>{const on=active&&active.c===c&&active.k===h.k;const hr=on?7:5.5;g.beginPath();g.arc(clamp(h.x,hr+1,W-hr-1),clamp(h.y,6,H-6),hr,0,7);g.fillStyle=cssv("--scr");g.fill();g.lineWidth=2.5;g.strokeStyle=cssv("--ink");g.stroke();
@@ -3987,11 +4048,11 @@ function renderLane(){const lane=$("#lane");if(!lane)return;const t=S.sel,tr=trk
  const kh=$("#lanekit");if(kh)kh.innerHTML=pidArgs(pid).page>=0?kitHandleHTML(m,base,mx):"";
  requestAnimationFrame(drawSlides)}
 function drawSlides(){const svg=$("#lanesvg"),lane=$("#lane");if(!svg||!lane)return;const t=S.sel,tr=trk(t),lm=S.locks.get(lkKey(t,S.lane));svg.innerHTML="";if(!lm)return;
- const[pg,i]=S.lane.split("."),mx=maxOf(meta(t,pg,+i)),box=lane.getBoundingClientRect(),ink=cssv("--ink");let d="";const real=x=>{const q=tr.steps[x];return !!q&&!q.off},locked=[...lm.keys()].sort((a,b)=>a-b);/* a slide starts on a lock on a step with a trig and ends on the parameter's next lock, on a step with a trig or without one (measured on OS 1.32B, mmDeskFirmwareTest/gapProbes w13mmslide: a lock on an empty step is the glide's target, and holds) */
+ const[pg,i]=S.lane.split("."),mx=maxOf(meta(t,pg,+i)),box=lane.getBoundingClientRect(),ink=cssv("--ink",lane);let d="";const real=x=>{const q=tr.steps[x];return !!q&&!q.off},locked=[...lm.keys()].sort((a,b)=>a-b);/* a slide starts on a lock on a step with a trig and ends on the parameter's next lock, on a step with a trig or without one (measured on OS 1.32B, mmDeskFirmwareTest/gapProbes w13mmslide: a lock on an empty step is the glide's target, and holds) */
  locked.forEach(s=>{const pv=laneDraw?.pv===s;if(!real(s)||!tr.slide.has(s)&&!pv)return;const nx=locked.find(x=>x>s);if(nx==null)return;const a=lane.querySelector(`.lb[data-s="${s}"]`),b=lane.querySelector(`.lb[data-s="${nx}"]`);if(!a)return;
   const ra=a.getBoundingClientRect(),y=v=>ra.bottom-box.top-6-v/mx*(ra.height-14),xa=ra.left-box.left+ra.width/2;
-  const xb=b?b.getBoundingClientRect().left-box.left+b.getBoundingClientRect().width/2:box.width;const ya=y(lm.get(s)),yb=y(lm.get(nx)),hl=cssv("--lcd")||"#fff";/* drawn after the lane, so above the bars; a light halo under the ink line reads on a solid bar and on an empty step */const fl=ra.bottom-box.top-6;/* automation ramp: a translucent fill down to the lane floor, a solid line bar top to bar top, a light halo under it; drawn after the lane so it sits above the bars and reads on solid bars, empty and hatched steps. The slide mark itself is the roll's top mark row (rollTopMarks) */d+=`<path d="M${xa} ${ya} L${xb} ${yb} L${xb} ${fl} L${xa} ${fl} Z" fill="${hl}" fill-opacity=".45"/><path d="M${xa} ${ya} L${xb} ${yb} L${xb} ${fl} L${xa} ${fl} Z" fill="${ink}" fill-opacity=".18"/><path d="M${xa} ${ya} L${xb} ${yb}" fill="none" stroke="${hl}" stroke-width="5" stroke-linecap="round"/><path d="M${xa} ${ya} L${xb} ${yb}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"${pv&&!tr.slide.has(s)?' stroke-dasharray="6 4"':""}/><circle cx="${xa}" cy="${ya}" r="4" fill="${ink}" stroke="${hl}" stroke-width="1.5"/><circle cx="${xb}" cy="${yb}" r="3" fill="${ink}" stroke="${hl}" stroke-width="1.5"/>`});
- const lv=bandLive();if(lv){/* the rubber band: from the lock to the cursor, a ring on the only target */const a=lane.querySelector(`.lb[data-s="${lv.s}"]`),ra=a&&a.getBoundingClientRect(),hl=cssv("--lcd")||"#fff";
+  const xb=b?b.getBoundingClientRect().left-box.left+b.getBoundingClientRect().width/2:box.width;const ya=y(lm.get(s)),yb=y(lm.get(nx)),hl=cssv("--lcd",lane)||"#fff";/* drawn after the lane, so above the bars; a light halo under the ink line reads on a solid bar and on an empty step */const fl=ra.bottom-box.top-6;/* automation ramp: a translucent fill down to the lane floor, a solid line bar top to bar top, a light halo under it; drawn after the lane so it sits above the bars and reads on solid bars, empty and hatched steps. The slide mark itself is the roll's top mark row (rollTopMarks) */d+=`<path d="M${xa} ${ya} L${xb} ${yb} L${xb} ${fl} L${xa} ${fl} Z" fill="${hl}" fill-opacity=".45"/><path d="M${xa} ${ya} L${xb} ${yb} L${xb} ${fl} L${xa} ${fl} Z" fill="${ink}" fill-opacity=".18"/><path d="M${xa} ${ya} L${xb} ${yb}" fill="none" stroke="${hl}" stroke-width="5" stroke-linecap="round"/><path d="M${xa} ${ya} L${xb} ${yb}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"${pv&&!tr.slide.has(s)?' stroke-dasharray="6 4"':""}/><circle cx="${xa}" cy="${ya}" r="4" fill="${ink}" stroke="${hl}" stroke-width="1.5"/><circle cx="${xb}" cy="${yb}" r="3" fill="${ink}" stroke="${hl}" stroke-width="1.5"/>`});
+ const lv=bandLive();if(lv){/* the rubber band: from the lock to the cursor, a ring on the only target */const a=lane.querySelector(`.lb[data-s="${lv.s}"]`),ra=a&&a.getBoundingClientRect(),hl=cssv("--lcd",lane)||"#fff";
   if(ra){const y=v=>ra.bottom-box.top-6-v/mx*(ra.height-14),xa=ra.left-box.left+ra.width/2,ya=y(lm.get(lv.s)),xc=lv.cur.x-box.left,yc=lv.cur.y-box.top;
    d+=`<path d="M${xa} ${ya} L${xc} ${yc}" fill="none" stroke="${hl}" stroke-width="5" stroke-linecap="round"/><path d="M${xa} ${ya} L${xc} ${yc}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/><circle cx="${xa}" cy="${ya}" r="4" fill="${ink}" stroke="${hl}" stroke-width="1.5"/>`;
    const b=lv.nx!=null&&lane.querySelector(`.lb[data-s="${lv.nx}"]`);if(b){const rb=b.getBoundingClientRect(),xb=rb.left-box.left+rb.width/2,yb=y(lm.get(lv.nx));d+=`<circle cx="${xb}" cy="${yb}" r="9" fill="${hl}" fill-opacity=".6" stroke="${ink}" stroke-width="2"/><circle cx="${xb}" cy="${yb}" r="3" fill="${ink}"/>`}}}
@@ -4161,8 +4222,8 @@ document.addEventListener("pointerout",e=>{const c=e.target.closest?.("canvas.ro
    Draw (B, or the Draw key over the steps): a press on an empty step adds a note that lasts the draw length (the Len
    key; a NOTE OFF where it ends, or a MIDI note's LEN), a drag sideways paints. Off (select): a drag in an empty place
    boxes notes (the selection both editors share, StepSel: the steps from the first note's trig to the last one's end,
-   its NOTE OFF too), a press on a note selects it, a drag of the selection moves it (⌘-drag: a copy, 77-select.js),
-   a double-click on a note deletes it (an empty place: the first click draws, the second is ignored). Both: a note's end drags its length (the draw length follows), up or down its pitch,
+   its NOTE OFF too), a click on a note deletes it, ⌘-click selects it, a drag of the selection moves it (⌘-drag: a copy, 77-select.js),
+   Both: a note's end drags its length (the draw length follows), up or down its pitch,
    alt-click deletes it (the earlier note runs on to the next trig or NOTE OFF). Prefs per viewer (localStorage); draw by default. */
 S.rollLen=1;
 (()=>{let v=null;try{v=JSON.parse(localStorage.getItem("mmeditor.roll")||"null")}catch(_){}if(v&&typeof v==="object"){if(v.len>=1&&v.len<=64)S.rollLen=Math.round(v.len)}})();
@@ -4181,18 +4242,10 @@ function rollPut(t,changes){const tr=trk(t);for(const[k,v] of changes){tr.steps[
 function rollLen(t,s,L){const r=MmRoll.setLen(trk(t).steps,S.len,s,L,midiOf(t)),off=(r.steps.find(([,v])=>v&&v.off)||[-1])[0],touched=rollPut(t,r.steps);let lock=false;
  if(isMidiT(t)){const key=lkKey(t,"MID.0"),m=S.locks.get(key),had=m?.get(s);if(r.len==null){if(had!=null){m.delete(s);if(!m.size)S.locks.delete(key);lock=true}}else if(had!==r.len&&setLock(t,"MID.0",s,r.len))lock=true}
  return{touched,lock,L:r.L,off}}
-/* a note removed as a person means it (Alt-click, the erase drag, a double-click): the machine's way (MmRoll.remove, I-037): no NOTE OFF is written, the earlier note runs on to the next trig or NOTE OFF */
+/* a note removed as a person means it (a click on it, Alt-click, the erase drag): the machine's way (MmRoll.remove, I-037): no NOTE OFF is written, the earlier note runs on to the next trig or NOTE OFF */
 function rollRemove(t,s){return rollPut(t,MmRoll.remove(trk(t).steps,S.len,s))}
 /* the note under the pointer deleted (one chord note of several: just that pitch); the steps changed */
-/* the step the last press drew a note on, and when: the second click of a double-click on an empty cell must not delete what the first drew */
-let rollDrawn=null;
-const DBL_MS=400;
 function rollDelNote(t,h){const st=trk(t).steps[h.s];if(h.k>0||(st.n&&st.n.length>1)){st.n.splice(h.k,1);return[h.s]}return rollRemove(t,h.s)}
-/* I-036: a double-click on a note deletes it (the first click selected it; one undo step) */
-document.addEventListener("dblclick",e=>{const c=e.target.closest?.("canvas.roll[data-big]");if(!c||S.ws!=="seq"||+c.dataset.t!==S.sel||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)return;
- const G=laneGeom(c);if(onKeys(c,G,e))return;const h=laneHit(c,e);if(!h||h.k<0||h.edge||!trk(S.sel).steps[h.s])return;
- if(rollDrawn&&rollDrawn.t===S.sel&&rollDrawn.s===h.s&&Date.now()-rollDrawn.at<DBL_MS)return;
- const t=S.sel,touched=rollDelNote(t,h);S.stepSel=null;editSpan(t,new Set(touched),true);renderTop();rerenderSeq();syncSel();toast(`Deleted the note on ${tLabel(t)} step ${h.s+1} (⌘Z brings it back).`)});
 /* B-179: the length a new note on track t gets. With the arpeggiator on (KEY, SID, ADD) a synth track's note is drawn as
    the machine's TRIG key writes it: no NOTE OFF, held to the track's next trig. The firmware's arpeggiator runs while
    the note is held, and a NOTE OFF one step later (the 1/16 draw length) released it after one arpeggiated note: "the
@@ -4206,10 +4259,10 @@ function rollDown(c,e){if(e.button!==0)return;const t=+c.dataset.t;if(t!==S.sel)
  if(e.metaKey||e.ctrlKey)return;	/* ⌘ selects (77-select.js), Ctrl on a Mac is the step menu's; the fill is in the step menu (K7) */
  if(h.k>=0&&e.altKey){const st=tr.steps[h.s];let touched;touched=rollDelNote(t,h);rollDrag={mode:"erase",s:h.s,c,last:h.s,touched:new Set(touched)};redraw();return}
  if(h.k<0&&e.altKey){const st=tr.steps[h.cell];if(!st||st.off){tr.steps[h.cell]=st?.off?null:{off:1};editStep(t,h.cell);rerenderSeq()}return}
- if(h.k>=0&&h.edge){rollDrag={mode:"len",s:h.s,c,wrap:!!h.wrap,touched:new Set([h.s]),lock:false,L:null};return}
+ if(h.k>=0&&h.edge){rollDrag={mode:"len",s:h.s,k:h.k,c,wrap:!!h.wrap,touched:new Set([h.s]),lock:false,L:null};return}
  if(h.k>=0){rollSelectDown(c,e,h);return}	/* a note: its end lengthens it (above), its body moves it, across the steps or its pitch up or down; an empty place draws */
  const st=tr.steps[h.cell];
- if(!st||st.off){rollDrawn={t,s:h.cell,at:Date.now()};const a=rollAdd(t,h.cell,h.n);rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true,paint:true,touched:a.touched,lock:a.lock,paintOff:a.off}}
+ if(!st||st.off){const a=rollAdd(t,h.cell,h.n);rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true,paint:true,touched:a.touched,lock:a.lock,paintOff:a.off}}
  else if(e.shiftKey){if(!st.n)st.n=[h.n];else if(!st.n.includes(h.n))st.n.push(h.n);rollDrag={mode:"pitch",s:h.cell,k:st.n.length-1,c,moved:true}}
  else{if(!st.n)st.n=[h.n];else st.n[0]=h.n;rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true}}
  redraw()}
@@ -4263,9 +4316,9 @@ function rollPaintMove(c,e){const d=rollDrag;if(d.mode==="pitch"&&!d.paint)retur
 function editSpan(t,touched,locks){const ss=[...touched];if(!ss.length)return;const a=Math.min(...ss),b=Math.max(...ss)+1;edit("steps",{from:a,to:b,rows:[rangeRow(t,a,b,locks)]})}
 /* the drag's edit, when it ends: the dragged step's notes, or its length (a synth track's NOTE OFFs, a MIDI track's
    LEN lock), or the steps a paint or an erase touched, or the box's selection, or the selection moved */
-function rollUp(){rollUp0()}	/* I-036: the note a click selected stays selected (arrows, Delete, double-click act on it) */
-function rollUp0(){const d=rollDrag;rollDrag=null;if(d?.mode==="key"){if(d.n!=null)keyNote(d.t,d.n,0);drawEd(d.c);return}const t=S.sel;
- if(d?.mode==="note")return;	/* a press on a note that went nowhere: nothing changed (the selection the press made stays) */
+function rollUp(){const d=rollDrag;rollDrag=null;if(d?.mode==="key"){if(d.n!=null)keyNote(d.t,d.n,0);drawEd(d.c);return}const t=S.sel;
+ /* a press on a note that went nowhere is a click: the note is deleted (Radek, 2026-12-30: a click adds, a click again deletes); a drag moves it, ⌘-click selects it */
+ if(d?.mode==="note"||d?.mode==="len"&&!d.moved){if(trk(t).steps[d.s]){const touched=rollDelNote(t,d);S.stepSel=null;editSpan(t,new Set(touched),true);renderTop();rerenderSeq()}syncSel();return}
  if(d?.mode==="move"){syncSel();if(d.ghost)selMoveTo(d.ghost.from);return}
  if(d?.mode==="paint"||d?.mode==="erase"){editSpan(t,d.touched,true);const n=d.mode==="paint"?d.painted.size:d.touched.size;if(n>1)toast(`${d.mode==="paint"?"Painted":"Erased"} ${n} ${d.mode==="paint"?"notes":"steps"} of ${tLabel(t)}${d.mode==="paint"?" with "+noteName(d.n):""} (one undo step).`);renderTop();rerenderSeq();return}
  if(!d?.moved)return;
@@ -4830,9 +4883,10 @@ function drawSel(g,G,t){for(const[b,dash] of [[S.stepSel,false],[selGhost,true]]
 function secLabels(){const sel=S.ws==="seq"&&!!S.stepSel,say=sel?selSay(S.stepSel):"";
  const cp=$('[data-sec="copy"]'),pa=$('[data-sec="paste"]'),c=$('[data-sec="clear"]');
  for(const b of [cp,pa,c])if(b)b.classList.toggle("onsel",sel&&!(b===c&&S.alt));
- if(cp)cp.title=sel?Modifiers.say(`Copy the selected steps, ${say} (⌘C)`):Modifiers.say("Copy (⌘C): Pattern, the selected track's page shown; Kit, the machine; Perform, the assign; Song, the row");
- if(pa)pa.title=sel?Modifiers.say(`Paste at the selected step, ${say} (⌘V)`):Modifiers.say("Paste (⌘V)");
- if(c&&!S.alt)c.title=sel?`Clear the selected steps, ${say} (Delete). Alt: the whole pattern`:"Clear: Pattern, the selected track's page shown (Alt: the whole pattern); Kit, the machine; Song, the row"}
+ const what={seq:"the selected track, on the page shown",sound:"the selected track's machine",perform:"the assignment",song:"the selected row"}[S.ws]||"";
+ if(cp)cp.title=sel?Modifiers.say(`Copy the selected steps, ${say} (⌘C)`):Modifiers.say(`Copy (⌘C): ${what}`);
+ if(pa)pa.title=sel?Modifiers.say(`Paste at the selected step, ${say} (⌘V)`):Modifiers.say(`Paste (⌘V): over ${what}`);
+ if(c&&!S.alt)c.title=sel?`Clear the selected steps, ${say} (Delete). Alt: the whole pattern`:Modifiers.say(`Clear: ${what}${S.ws==="seq"?". With ⌥ the whole pattern":""}`)}
 
 /* ---- the page's copy of what it put on the core's clipboard (CLIP, 130-main.js): a block of rows, so a paste
    says at once where it lands and whether a row fits the track's kind; a block of one row is a page too ---- */
@@ -5607,6 +5661,27 @@ document.addEventListener("click",e=>{
 document.addEventListener("mouseover",e=>{const m=e.target.closest("#machpop .mk");if(m)$("#mpprev").innerHTML=prevText(m.dataset.mach)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#machpop").hidden){closePicker();$("#machbtn")?.focus()}});
 
+/* The value moved last is the target of the first free LFO, so raising that LFO's DPTH is the next and only step.
+   Free: nothing uses it. Its DPTH is 0 and no lock, ASSIGN row or MIDI mapping moves its DPTH, and its target was not
+   picked by hand (lfoPick). A value that an LFO moves already asks for no other one. Only on the Kit page, where the
+   change is seen; it belongs to the undo step of the move. A screen's handle that moves two values offers the first. */
+const lfoPicked=new Set(),lfoKey=(t,l)=>S.kit+"|"+t+"|"+l;
+function lfoPick(l){lfoPicked.add(lfoKey(S.sel,l))}
+function lfoFree(t,l){const tr=trk(t),pg=LPAGES.indexOf(l),r=pidRef(l+".7");
+ return!tr.v[l][7]&&!lfoPicked.has(lfoKey(t,l))&&!S.locks.get(lkKey(t,l+".7"))?.size
+  &&!Object.values(tr.assign.tabs).some(rows=>rows.some(a=>a.pg===pg&&a.d===7&&a.add!==64))
+  &&!LD().mappings.some(m=>m.t===t&&m.pg===r.pg&&m.i===r.i)}
+function lfoFollow(t,pg,i){if(S.ws!=="sound"||t!==S.sel||isMidiT(t)||!["SYN","AMP","FLT","EFX"].includes(pg)||modBy(t,pg,i).length)return;
+ const k=[1,2,3].find(k=>lfoFree(t,"LF"+k));if(!k)return;const v=trk(t).v["LF"+k],p=LPAGES.indexOf(pg);if(v[0]===p&&v[1]===i)return;
+ editTrack(t,()=>{v[0]=p;v[1]=i});lfoShow(t,k)}
+function lfoFollowDrag(was){const t=S.sel;if(!active||active.lfo||!was[t])return;
+ for(const pg of["SYN","AMP","FLT","EFX"]){const i=trk(t).v[pg].findIndex((x,n)=>x!==was[t][pg][n]);if(i>=0){active.lfo=true;lfoFollow(t,pg,i);return}}}
+/* the two lists of LFO k in place (a render would end the drag), lit for a moment */
+function lfoShow(t,k){const v=trk(t).v["LF"+k],row=$("#lp"+k)?.parentElement;if(!row)return;
+ const fill=(sel,names,at)=>{sel.innerHTML=names.map((n,i)=>`<option value="${i}"${i===at?" selected":""}>${n}</option>`).join("");
+  if(sel.nextElementSibling?.classList.contains("kselbtn"))sel.nextElementSibling.remove();delete sel.dataset.k};
+ fill($("#lp"+k),LPAGES.map(p=>p==="MID"?"MIDI":p),v[0]);fill($("#ld"+k),destNames(t,v[0]),v[1]);enhanceSelects(row);
+ row.querySelectorAll(".kselbtn").forEach(b=>b.classList.add("took"))}
 /* visual LFO routing: drag the LFO's name onto a value; a press that does not move is the name's click (Mutate) */
 let cord=null;
 function cordStart(e,h){const r=h.getBoundingClientRect();cord={l:h.dataset.cord,x0:r.left+r.width/2,y0:r.top+r.height/2,x:e.clientX,y:e.clientY,on:false};h.setPointerCapture(e.pointerId);e.preventDefault()}
@@ -7179,7 +7254,7 @@ onMain("pointermove",e=>{
  const roll=e.target.closest?.("canvas.roll")||(rollDrag&&$("#roll"));if(roll&&(rollDrag||e.target===roll)){rollMove(roll,e);if(rollDrag)return}
  if(active){const r=active.c.getBoundingClientRect(),hh=ED[active.c.dataset.ed].handles(r.width,r.height,active.c).find(h=>h.k===active.k);if(hh){const before=active.all?pagesCopy(S.sel):null,was={},menvWas={...S.menv};if(!isMidiT(S.sel))for(let k=0;k<6;k++)was[k]=pagesCopy(k);hh.drag(clamp(e.clientX-r.left,0,r.width),clamp(e.clientY-r.top,0,r.height));if(before)controlAllFrom(S.sel,before);
   /* a screen's handle moves kit values: their param intents; MULTI ENV's its own */
-  if(!editParams(was))editMenv(menvWas);syncControls();redraw()}return}
+  if(!editParams(was))editMenv(menvWas);else lfoFollowDrag(was);syncControls();redraw()}return}
  if(drag){const fine=e.shiftKey?.25:1,scale=drag.mx<16?drag.mx/127*1.6:1;/* a horizontal bar (the Mix PAN): its width is the whole range */
   const d=drag.vert?(drag.y-e.clientY)*127/150:drag.hz?(e.clientX-drag.x)*drag.mx/drag.hz:((e.clientX-drag.x)+(drag.y-e.clientY))/2;setV(drag.el,drag.v+d*fine*scale);return}
  if(laneDraw){laneAt(e);return}
@@ -7321,12 +7396,12 @@ document.addEventListener("change",e=>{const id=e.target.id,v=e.target.value,tr=
  if(id==="engsel"){const btn=document.querySelector(".lcdeng");if(v==="global"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;openGlobal();return}if(v==="audio"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;openAudio();return}if(v==="rom"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.romManage)HOST.romManage();else firstRun();return}
   if(v==="import"||v==="export"||v==="reset"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;Syx.menu(v);return}
   if(v==="memoryKeep"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.memory)HOST.memory("keep");return}
-  if(v==="plate"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;setPlate(S.plate==="mk1"?"mk2":"mk1");return}
+  if(v==="plate"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;{const k=Object.keys(PLATES);setPlate(k[(k.indexOf(S.plate)+1)%k.length])}return}
   if(v==="followPlayed"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.follow)HOST.follow();return}
   if(v==="autoReceive"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.autoReceive)HOST.autoReceive();return}
   S.engine=v;S.pend=0;renderPst();if(HOST.engine)HOST.engine(v);else startEngine(v);return}
- let m=id.match(/^lp(\d)$/);if(m){editTrack(S.sel,()=>{const l=V("LF"+m[1]);l[0]=+v;l[1]=0});render();return}
- m=id.match(/^ld(\d)$/);if(m){editTrack(S.sel,()=>{V("LF"+m[1])[1]=+v});render();return}
+ let m=id.match(/^lp(\d)$/);if(m){lfoPick("LF"+m[1]);editTrack(S.sel,()=>{const l=V("LF"+m[1]);l[0]=+v;l[1]=0});render();return}
+ m=id.match(/^ld(\d)$/);if(m){lfoPick("LF"+m[1]);editTrack(S.sel,()=>{V("LF"+m[1])[1]=+v});render();return}
  m=id.match(/^inp(\d)$/);if(m){S.tracks[+m[1]].inp=v;edit("input",{t:+m[1],v:Math.max(0,INPUTS.indexOf(v))});render();return}
  m=id.match(/^asp(\d)$/);if(m){const r=S.tracks[asgT()].assign.tabs[S.asTab][+m[1]];r.pg=+v;r.d=0;edit("assign",{t:asgT(),src:ASRC[S.asTab],row:+m[1],page:r.pg,dest:0});render();return}
  m=id.match(/^asd(\d)$/);if(m){S.tracks[asgT()].assign.tabs[S.asTab][+m[1]].d=+v;edit("assign",{t:asgT(),src:ASRC[S.asTab],row:+m[1],dest:+v});return}
@@ -7366,7 +7441,7 @@ Keys.bind({id:"ms-paint",scope:"any",area:"Tracks",keys:["drag M / S keys"],grou
 Keys.bind({id:"roll-chord",scope:"seq",area:"Roll",keys:["roll"],mod:"shift",group:"Pattern",does:"Click: a chord note on the step"});
 Keys.bind({id:"roll-paint",scope:"seq",area:"Roll",keys:["roll"],group:"Pattern",does:"Click an empty step: a note there, as long as the Len key says; drag it up or down for its pitch, sideways to paint that note on every empty step crossed (the last one as long as the Len key says; one undo step)."});
 Keys.bind({id:"roll-erase",scope:"seq",area:"Roll",keys:["roll"],mod:"alt",group:"Pattern",does:"Click: delete a note, the earlier note runs on to the next trig or NOTE OFF, as on the machine; no NOTE OFF is written or taken away (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step"});
-Keys.bind({id:"roll-select-note",scope:"seq",area:"Roll",keys:["note"],group:"Pattern",does:"Click a note: select it (it stays selected: ↑ / ↓ its pitch, ⇧ an octave, Delete removes it). Double-click: delete it (one undo step)"});
+Keys.bind({id:"roll-delete-note",scope:"seq",area:"Roll",keys:["note"],group:"Pattern",does:"Click a note: delete it (one undo step). Drag it: move it. To select it: ⌘-click (then ↑ / ↓ its pitch, ⇧ an octave)"});
 Keys.bind({id:"lane-draw",scope:"seq",area:"Lock lane",keys:["lock lane"],group:"Pattern",does:"Drag over the bars: lock the lane's parameter on each step with a trig"});
 Keys.bind({id:"lane-erase",scope:"seq",area:"Lock lane",keys:["lock lane"],mod:"alt",group:"Pattern",does:"Drag: erase locks"});
 Keys.bind({id:"lane-clear-all",scope:"seq",area:"Lock lane",keys:["lock lane clear"],mod:"alt",group:"Pattern",does:"Click: clear every lock of the track (all its parameters)"});
@@ -7506,14 +7581,16 @@ function polyFollows(){if(S.mode!=="poly"){S.polyT=null;return}
 function setPlate(v){S.plate=v;document.documentElement.dataset.plate=v;try{localStorage.setItem("mmeditor.plate",v)}catch(_){}
  if(v==="mk1"){const bad=S.tracks.filter(t=>MACH[t.m].mk2);if(bad.length)toast(`MKI: ${bad.map(t=>t.m).join(", ")} needs a MKII. It would load as nothing on a MKI.`);else toast("MKI: the light-blue LCD; no user waveforms, no DPRO-DDRW or DPRO-DENS.")}
  if(v==="mk2")toast("MKII: the bluish-white LCD, plus user waveforms and the DigiPRO draw machines.");
+ if(v==="mk2d")toast("MKII DARK: the MKII on a black plate, as the Machinedrum Editor's.");
  render();redraw()}
-(()=>{let v=null;try{v=localStorage.getItem("mmeditor.plate")}catch(_){}if(!["mk1","mk2"].includes(v))v="mk2";S.plate=v;document.documentElement.dataset.plate=v})();
+/* the first time: dark where the computer is, as the Machinedrum Editor */
+(()=>{let v=null;try{v=localStorage.getItem("mmeditor.plate")}catch(_){}if(!PLATES[v])v=matchMedia("(prefers-color-scheme: dark)").matches?"mk2d":"mk2";S.plate=v;document.documentElement.dataset.plate=v})();
 document.fonts&&document.fonts.ready.then(()=>{if(S.ws==="seq"){fitLane();drawSlides()}redraw();alignLock()});
 if(window.ResizeObserver)new ResizeObserver(()=>{if(S.ws==="seq"){fitLane();alignLock()}}).observe(document.getElementById("main"));
 addEventListener("resize",()=>{if(S.ws==="seq"){fitLane();drawSlides();alignLock()}redraw()});
 
 /* deep links: #ws=sound&t=3&dock=arp&plate=mk1&mode=multi */
-(()=>{const q=new URLSearchParams(location.hash.slice(1));if(q.get("plate")){S.plate=q.get("plate");document.documentElement.dataset.plate=S.plate}if(q.get("ws"))S.ws=q.get("ws");if(q.get("side")==="midi")S.side="midi";{const t=(q.get("t")?+q.get("t")-1:0)+((S.ws==="seq"||S.ws==="sound")&&S.side==="midi"?6:0);S.sel=t;select(t)}if(q.get("dock"))S.dock=q.get("dock");if(q.get("mode"))S.mode=q.get("mode");if(q.get("mt"))S.multi.mode=+q.get("mt");if(q.get("all"))S.viewAll=true;autoRange(S.sel)})();
+(()=>{const q=new URLSearchParams(location.hash.slice(1));if(PLATES[q.get("plate")]){S.plate=q.get("plate");document.documentElement.dataset.plate=S.plate}if(q.get("ws"))S.ws=q.get("ws");if(q.get("side")==="midi")S.side="midi";{const t=(q.get("t")?+q.get("t")-1:0)+((S.ws==="seq"||S.ws==="sound")&&S.side==="midi"?6:0);S.sel=t;select(t)}if(q.get("dock"))S.dock=q.get("dock");if(q.get("mode"))S.mode=q.get("mode");if(q.get("mt"))S.multi.mode=+q.get("mt");if(q.get("all"))S.viewAll=true;autoRange(S.sel)})();
 /* ===== The view's side for a host (P6) =====
    A host reads the view through values (never its state) and sets it through named setters; what
    its engine cannot do it says with disable(capability, reason). */

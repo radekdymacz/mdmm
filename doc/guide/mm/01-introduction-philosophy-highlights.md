@@ -30,7 +30,7 @@ The machine's main features, and where each one is in the editor:
 
 The DigiPRO machines of an MKII play 64 waveforms, and the MKII lets you load your own. The editor picks a waveform from 1 to 64 in the wave fields of the DigiPRO machines. The **DigiPRO** card of the GLOBAL page lists the 64 positions and loads, saves, renames, copies and erases the user waveforms: see "DIGIPRO MANAGER" in chapter 19.
 
-The **PLATE** entry of the engine menu (the first key of the LCD) switches the editor between the MKI and MKII plate. The MKII adds the user waveforms and the DigiPRO double draw and ensemble machines. On the MKI plate the machine picker greys those two machines out and says "MKII only".
+The **PLATE** entry of the engine menu (the first key of the LCD) switches the editor between the MKI, MKII and MKII DARK plates. The dark one is the MKII on a black plate. The MKII adds the user waveforms and the DigiPRO double draw and ensemble machines. On the MKI plate the machine picker greys those two machines out and says "MKII only".
 
 ## CONVENTIONS
 <!-- rows: MM-001 MM-011 @2bf900 -->

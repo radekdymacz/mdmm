@@ -139,30 +139,85 @@ const Modal = (() => {
 	/* focus that leaves the top dialog (a click on the page behind is stopped above) comes back */
 	document.addEventListener("focusin", e => { const d = top(); if (d && !d.el.contains(e.target) && e.target !== bg && !e.target.closest?.("#kpop,.vedit")) focusIn(d); });
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
-	/* Tips: the LCD's titles show under the display, never over it (a native tooltip covers the fields) */
-	const tip = document.createElement("div"); tip.className = "lcdtip"; tip.hidden = true; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
-	let tipT = 0;
-	document.addEventListener("mouseover", e => {
-		const el = e.target.closest?.(".lcdpanel [title],.lcdpanel [data-tip]"), lcd = el?.closest(".lcdpanel");
-		clearTimeout(tipT); tip.hidden = true;
-		if (!el || !lcd) return;
-		if (el.title) { el.dataset.tip = el.title; el.removeAttribute("title"); }
-		tipT = setTimeout(() => {
-			/* never over an open menu (its list opens where the tip would show) */
-			if (document.querySelector("#kpop:not([hidden])") || el.closest("[aria-expanded=true]")) return;
-			const r = el.getBoundingClientRect(), l = lcd.getBoundingClientRect();
-			tip.textContent = el.dataset.tip; tip.hidden = false;
-			tip.style.top = (l.bottom + 8) + "px";
-			tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + "px";
-		}, 450);
-	});
-	/* a press ends the tip at once: the press may open a menu */
-	document.addEventListener("pointerdown", () => { clearTimeout(tipT); tip.hidden = true; }, true);
-	document.addEventListener("mouseout", e => { if (e.target.closest?.(".lcdpanel")) { clearTimeout(tipT); tip.hidden = true; } });
-	/* a title set later (a state's new words) moves to the tip too */
-	new MutationObserver(ms => { for (const m of ms) { const el = m.target; if (el.title && el.closest?.(".lcdpanel")) { el.dataset.tip = el.title; el.removeAttribute("title"); } } })
-		.observe(document.body, { attributes: true, attributeFilter: ["title"], subtree: true });
 	return { place, open: () => stack.map(d => d.el.id), top: () => top()?.el.id || null, kind: () => top()?.kind || null };
+})();
+/* Tips: every title of the page is shown in the editor's own look, quickly, in place of the browser's slow grey one.
+   The pages keep writing plain titles. While the pointer is on an element its title (and those of the elements around it)
+   is held here, so the browser has none to show; `title` still reads and writes as before, and it goes back when the
+   pointer leaves. The first tip comes after WAIT ms, the next ones almost at once while the pointer goes from key to
+   key. A press, a key, the wheel and an open menu end it: it never covers what is being changed.
+   split(text) gives {name, key, rest}: "Copy (⌘C): the track's page" is a name, its key and a line under them. */
+const Tips = (() => {
+	const WAIT = 280, WARM = 60, WARM_FOR = 400, STEPS = 650;
+	const KEYS = /^(?:[⌘⌥⇧]|(?:Ctrl|Alt|Shift|Cmd)\+|(?:Delete|Enter|Space|Esc|Tab|F\d+|[A-Z0-9?])$)/;
+	let el = null, tip = null, held = [], timer = 0, watch = 0, shownAt = 0, x = 0, y = 0, ended = false;
+	function split(text) {
+		const t = String(text || "").trim();
+		let m = /^([^:.(\n]{1,40}?)(?: \(([^()]{1,18})\))?(?:: +([\s\S]+))?$/.exec(t);
+		if (m && m[2] && !KEYS.test(m[2])) m = null;
+		if (m && (m[2] || m[3])) return { name: m[1], key: m[2] || "", rest: m[3] ? m[3][0].toUpperCase() + m[3].slice(1) : "" };
+		m = /^([\s\S]+?) \(([^()]{1,18})\)$/.exec(t);
+		return m && KEYS.test(m[2]) ? { name: "", key: m[2], rest: m[1] } : { name: "", key: "", rest: t };
+	}
+	/* one way to write a key: the symbols on a Mac, the names elsewhere (Modifiers.say) */
+	const keyText = k => typeof Modifiers !== "undefined" && Modifiers.mac ? k.replace(/Cmd\+/g, "⌘").replace(/(?:Alt|Option)\+/g, "⌥").replace(/Shift\+/g, "⇧") : k;
+	const words = t => typeof Modifiers === "undefined" ? t : Modifiers.say(t);
+	/* an element's title is taken over: the property still answers, the attribute is gone */
+	function hold(n) {
+		const h = { n, text: n.getAttribute("title") }; n.removeAttribute("title"); held.push(h);
+		Object.defineProperty(n, "title", { configurable: true, enumerable: true, get: () => h.text, set: v => { h.text = words(String(v)); again(); } });
+	}
+	function release() { for (const h of held) { delete h.n.title; if (!h.n.hasAttribute("title")) h.n.setAttribute("title", h.text); } held = []; }
+	function hide() { clearTimeout(timer); clearInterval(watch); if (tip && !tip.hidden) { tip.hidden = true; shownAt = performance.now(); } }
+	function leave() { hide(); release(); el = null; }
+	const text = () => held.find(h => h.n === el)?.text || "";
+	function draw() {
+		const { name, key, rest } = split(text()); tip.textContent = "";
+		const add = (tag, words, to) => { const n = document.createElement(tag); n.textContent = words; to.appendChild(n); return n; };
+		if (name) { const h = add("header", "", tip); add("b", name, h); if (key) add("kbd", keyText(key), h); }
+		if (rest) { const p = add("p", rest, tip); if (!name && key) add("kbd", keyText(key), p); }
+	}
+	/* under the element, above it where there is no room; a large one (a canvas, a panel): beside the pointer; the LCD's: under the display, never over it */
+	function place() {
+		const M = 8, r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, lcd = el.closest(".lcdpanel")?.getBoundingClientRect();
+		const large = !lcd && (r.width > 320 || r.height > 90), top = large ? y - 6 : r.top, under = (large ? y + 12 : (lcd || r).bottom) + M;
+		tip.style.top = Math.round(under + h + M <= innerHeight ? under : Math.max(M, top - M - h)) + "px";
+		tip.style.left = Math.round(Math.max(M, Math.min(innerWidth - w - M, (large ? x : r.left + r.width / 2) - w / 2))) + "px";
+	}
+	const menuOpen = () => { const k = document.querySelector("#kpop:not([hidden])"); return (k && !k.contains(el)) || !!el.closest("[aria-expanded=true]"); };
+	function show() {
+		if (!el || !el.isConnected || ended || !text() || menuOpen()) return;
+		if (!tip) { tip = document.createElement("div"); tip.className = "lcdtip"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip); }
+		draw(); tip.hidden = false; place(); clearInterval(watch);
+		/* the page drew the element again under a still pointer: the tip goes on with the new one, or goes */
+		watch = setInterval(() => { if (!el || !el.isConnected) enter(document.elementFromPoint(x, y)); }, 200);
+	}
+	/* new words while the pointer stays (Alt held, a value stepped) */
+	function again() { if (tip && !tip.hidden) { if (text()) { draw(); place(); } else hide(); } }
+	function enter(to) {
+		const next = to?.closest?.("[title]") || null, inside = held.length && to ? held.find(h => h.n.contains(to)) : null;
+		if (el && el.isConnected && !next && inside && inside.n === el) return;
+		const warm = (tip && !tip.hidden) || performance.now() - shownAt < WARM_FOR;
+		leave(); ended = false;
+		el = to?.closest?.("[title]") || null; if (!el) return;
+		for (let n = el; n; n = n.parentElement) if (n.hasAttribute("title")) hold(n);
+		if (!text()) return;
+		/* the steps, the piano's keys, the faders and the screens are played and dragged: their tips wait longer, one by one */
+		const steps = !!el.closest(".r,.lane,.lb,.scell,.w,.b,.fader,.pc,.plot,canvas");
+		timer = setTimeout(show, steps ? STEPS : warm ? WARM : WAIT);
+	}
+	function end() { ended = true; hide(); }
+	if (typeof document !== "undefined" && document.addEventListener) {
+		document.addEventListener("mouseover", e => { x = e.clientX; y = e.clientY; if (!e.buttons) enter(e.target); });
+		document.addEventListener("mousemove", e => { x = e.clientX; y = e.clientY; }, { passive: true });
+		document.addEventListener("mouseout", e => { if (!e.relatedTarget) leave(); });
+		document.addEventListener("pointerdown", end, true);
+		document.addEventListener("wheel", end, { capture: true, passive: true });
+		document.addEventListener("scroll", end, true);
+		document.addEventListener("keydown", e => { if (!["Alt", "Shift", "Meta", "Control"].includes(e.key)) end(); }, true);
+		if (typeof addEventListener === "function") addEventListener("blur", leave);
+	}
+	return { split, get shown() { return !!tip && !tip.hidden; }, get text() { return tip && !tip.hidden ? tip.textContent : ""; } };
 })();
 /* The question dialog (#dlg) of both editors is one at a time, and what wants it next waits its turn: nothing
    replaces what it shows. A page shows a question as an item {draw, notice?, cancel?, key?}: draw() writes the

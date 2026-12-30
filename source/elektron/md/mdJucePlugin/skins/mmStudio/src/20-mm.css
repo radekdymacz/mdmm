@@ -27,6 +27,16 @@
   --lcd:#dfeaf1;--scr:#cdcec9;--ink:#121b28;--bezel:#1c1a1d;--labfill:#84434d;--labtext:var(--ui-white);--knob:var(--ui-black);--rust:#b8433d;
   --trig:var(--led);--oxblood:var(--rust);--fwd:#3d8cff;
 }
+/* MKII DARK (Radek, 2026-12-30): the Machinedrum Editor's black plate, with the Monomachine's own LCD: a calmer light blue.
+   As there, the plots of the Kit page are lit as the LCD; what is played in (the roll, the lock lane, the arp) is dark. */
+:root[data-plate="mk2d"]{
+  color-scheme:dark;
+  --plate:#161716;--plate2:#0f100f;--plate3:#232422;--print:var(--ui-dink);--print2:var(--ui-dink2);--print3:var(--ui-dink3);--rule:var(--ui-drule);--body:var(--ui-dink);
+  --key:var(--ui-dkey);--key2:var(--ui-dkey2);--keytext:var(--ui-white);--keydim:var(--ui-keydim);--cream:var(--ui-cream);--creamtext:var(--ui-cream-ink);
+  --led:#ff3b2f;--ledoff:#4d1714;--ledg:#7fd13b;--ledgoff:#2f3a29;--ledy:#e4c45c;--rec:#e2452a;
+  --lcd:#a9c3d4;--scr:#a9c3d4;--ink:#0c1620;--bezel:#060606;--labfill:#84434d;--labtext:var(--ui-white);--knob:#9c9c9c;--rust:#ff6a5e;
+  --trig:var(--led);--oxblood:var(--rust);--fwd:#5a9dff;
+}
 html{scrollbar-gutter:stable}
 html,body{min-width:0!important}
 .app{min-width:1240px!important}

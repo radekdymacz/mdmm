@@ -80,8 +80,8 @@ check(!missing.length, "the approved keys are bound" + (missing.length ? ": miss
 /* K2 (DESIGN-keymap.md): ⇧← ⇧→ are the selection's, never rotate again (rotate is ⌥← ⌥→); steps select on ⌘, ⌥ selects nothing */
 const byIdOf = id => list.find(b => b.id === id);
 check(run.filter(b => b.mod === "shift" && ids(b).includes("ArrowLeft")).every(b => b.id === "sel-extend"), "⇧← is the selection's extend, not rotate");
-check(byIdOf("step-select")?.mod === "cmd" && byIdOf("step-extend")?.mod === "cmd+shift" && !list.some(b => b.area === "Steps" && b.mod === "alt"),
-	"a step is selected with ⌘ (⌘⇧ extends); no ⌥ gesture on a step");
+check(byIdOf("step-select")?.mod === "cmd" && byIdOf("step-extend")?.mod === "cmd+shift" && list.filter(b => b.area === "Steps" && b.mod === "alt").every(b => b.id === "step-swing"),
+	"a step is selected with ⌘ (⌘⇧ extends); ⌥ on a step is its swing");
 check(!list.some(b => b.area === "Steps" && /fill/i.test(does(b)) && b.mod), "the fill is no ⌘-click any more (the step menu has it)");
 const GONE = [["", "KeyW", "Walk"], ["cmd", "KeyR", "⌘R"], ["shift", "KeyR", "⇧R"], ["shift", "KeyD", "⇧D"], ["shift", "KeyF", "⇧F"], ["shift", "KeyG", "⇧G"], ["shift", "KeyL", "⇧L"]];
 const still = GONE.filter(([m, id]) => run.some(b => b !== padRun && (b.mod || "") === m && ids(b).includes(id)));	/* W is a pad while the keys are pads */

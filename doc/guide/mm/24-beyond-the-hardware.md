@@ -411,7 +411,7 @@ The roll on **Pattern** draws notes with a length and moves them. There is no mo
 5. Drag the end of a note over more steps to make it longer. It then lasts up to the next note.
 6. To paint, press an empty cell and drag sideways. Every step you cross gets a note at that pitch. Hold [⌥] and drag over them to erase them. Each paint or erase is one undo step.
 7. Drag the body of a note four steps right. It moves, with its NOTE OFF. Drag it up or down to change its pitch.
-8. Click a note to select it. It stays selected. Press {key:delete}, or double-click the note, to remove it. The editor writes no NOTE OFF for the removed note, so the note before it runs on.
+8. Click the note to delete it. The editor writes no NOTE OFF for the removed note, so the note before it runs on.
 9. Hold [⌘] and drag over steps to select them, then press {key:delete} to remove what is selected.
 10. Press {key:undo} for each step you took.
 

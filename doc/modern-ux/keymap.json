@@ -205,18 +205,7 @@
 			],
 			"mod": "",
 			"group": "Pattern",
-			"does": "Click an empty step: a trig there. Drag: every step crossed becomes what the first became (one undo step)",
-			"area": "Steps"
-		},
-		{
-			"id": "step-select-trig",
-			"scope": "seq",
-			"keys": [
-				"trig"
-			],
-			"mod": "",
-			"group": "Pattern",
-			"does": "Click a trig: select it (it stays selected: Delete removes it, ← → move it). Double-click: remove it (one undo step)",
+			"does": "Click: add a trig, click it again: remove it. Drag: every step crossed becomes what the first became (one undo step)",
 			"area": "Steps"
 		},
 		{
@@ -469,7 +458,7 @@
 			],
 			"mod": "",
 			"group": "Pattern",
-			"does": "Back to Trig after Accent, Swing or Slide: a click on a step paints trigs again",
+			"does": "Back to Trig after Accent, Swing or Slide: a click on a step adds or removes a trig again",
 			"short": "Trig",
 			"dispatched": true
 		},
@@ -1141,7 +1130,18 @@
 			],
 			"mod": "shift",
 			"group": "Pattern",
-			"does": "Click: accent",
+			"does": "Click: accent (on an empty step: a trig with it)",
+			"area": "Steps"
+		},
+		{
+			"id": "step-swing",
+			"scope": "seq",
+			"keys": [
+				"step"
+			],
+			"mod": "alt",
+			"group": "Pattern",
+			"does": "Click: swing (on an empty step: a trig with it)",
 			"area": "Steps"
 		},
 		{
@@ -1152,7 +1152,7 @@
 			],
 			"mod": "alt+shift",
 			"group": "Pattern",
-			"does": "Click: slide",
+			"does": "Click: slide (on an empty step: a trig with it)",
 			"area": "Steps"
 		},
 		{
@@ -3183,14 +3183,14 @@
 			"area": "Roll"
 		},
 		{
-			"id": "roll-select-note",
+			"id": "roll-delete-note",
 			"scope": "seq",
 			"keys": [
 				"note"
 			],
 			"mod": "",
 			"group": "Pattern",
-			"does": "Click a note: select it (it stays selected: ↑ / ↓ its pitch, ⇧ an octave, Delete removes it). Double-click: delete it (one undo step)",
+			"does": "Click a note: delete it (one undo step). Drag it: move it. To select it: ⌘-click (then ↑ / ↓ its pitch, ⇧ an octave)",
 			"area": "Roll"
 		},
 		{

@@ -185,6 +185,8 @@ const MmJourneys = (() => {
 	/* the plate is a key of the engine menu (PLATE: MKI / MKII), no longer a key of the top bar */
 	const plateLabel = () => $1('#engsel option[value="plate"]')?.textContent.trim();
 	const platePick = u => u.pick("engsel", "plate");
+	/* the plate wanted: PLATE goes MKI, MKII, MKII DARK, a pick each */
+	const plateTo = async (u, want) => { for (let i = 0; i < 3 && S().plate !== want; i++) { await platePick(u); await sleep(150); } };
 	const plate = {
 		name: "mm-top-plate", proves: ["MM-322"],
 		steps: [
@@ -197,17 +199,17 @@ const MmJourneys = (() => {
 				const root = document.documentElement, lcd = getComputedStyle(root).getPropertyValue("--lcd").trim(), key = plateLabel();
 				return ok(root.dataset.plate !== c.p0 && lcd !== c.lcd0 && key !== c.key0, `plate ${root.dataset.plate}, LCD ${c.lcd0} -> ${lcd}, key ${c.key0} -> ${key}`);
 			} },
-			{ say: "click it again: the first look is back", act: u => platePick(u), screen: c => {
+			{ say: "click it on: MKI, MKII, MKII DARK, and the first look is back; the dark one has a dark plate and a dark roll", act: async (u, c) => { for (let i = 0; i < 2; i++) { if (S().plate === "mk2d") c.dark = getComputedStyle(document.body).colorScheme; await platePick(u); await sleep(200); } if (S().plate === "mk2d") c.dark = getComputedStyle(document.body).colorScheme; }, screen: c => {
 				const root = document.documentElement, lcd = getComputedStyle(root).getPropertyValue("--lcd").trim();
-				return ok(root.dataset.plate === c.p0 && lcd === c.lcd0, `plate ${root.dataset.plate}, LCD ${lcd}`);
+				return ok(root.dataset.plate === c.p0 && lcd === c.lcd0 && c.dark === "dark", `dark ${c.dark}, plate ${root.dataset.plate}, LCD ${lcd}`);
 			} },
 			/* I-045, I-046: the LCD box has one size on both plates and no MKII print sits under it */
-			{ say: "both plates: the LCD box has one size and no print under it", act: async (u, c) => {
+			{ say: "every plate: the LCD box has one size and no print under it", act: async (u, c) => {
 				const box = () => { const r = $1(".lcdpanel").getBoundingClientRect(), g = $1(".lcdgroup").getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)} group ${Math.round(g.width)}x${Math.round(g.height)} after ${getComputedStyle($1(".lcdgroup"), "::after").content}`; };
 				c.box = {};
-				for (const pl of ["mk1", "mk2"]) { if (S().plate !== pl) await platePick(u); await until(() => S().plate === pl, 1500); await sleep(150); c.box[pl] = box(); }
-				if (S().plate !== c.p0) await platePick(u);
-			}, screen: c => ok(c.box.mk1 === c.box.mk2 && /after (none|normal)/.test(c.box.mk2), JSON.stringify(c.box)) }
+				for (const pl of ["mk1", "mk2", "mk2d"]) { await plateTo(u, pl); await sleep(150); c.box[pl] = box(); }
+				await plateTo(u, c.p0);
+			}, screen: c => ok(c.box.mk1 === c.box.mk2 && c.box.mk2 === c.box.mk2d && /after (none|normal)/.test(c.box.mk2), JSON.stringify(c.box)) }
 		]
 	};
 	const undoRedo = {
@@ -537,13 +539,13 @@ const MmJourneys = (() => {
 		name: "mm-seq-grid-fits-length", proves: [],
 		steps: [
 			go("seq"),
-			{ say: "ALL: the ruler and the lock lane have as many columns as the pattern has steps", act: async (u, c) => { if (!pressed("#pgall")) u.click("#pgall"); await sleep(300); c.n0 = S().len; c.rul0 = $all("#seq .rul[data-s]").length; c.lane0 = $all("#lane .lb").length; c.doc0 = patDoc().length; Bridge.log(`GRID mm pattern ${cur()} length ${c.doc0} view ${c.n0} ruler ${c.rul0} lane ${c.lane0}`); },
+			{ say: "ALL: the ruler and the lock lane have as many columns as the pattern has steps", act: async (u, c) => { c.all0 = pressed("#pgall"); if (!c.all0) u.click("#pgall"); await sleep(300); c.n0 = S().len; c.rul0 = $all("#seq .rul[data-s]").length; c.lane0 = $all("#lane .lb").length; c.doc0 = patDoc().length; Bridge.log(`GRID mm pattern ${cur()} length ${c.doc0} view ${c.n0} ruler ${c.rul0} lane ${c.lane0}`); },
 				screen: c => ok(c.rul0 === c.n0 && c.lane0 === c.n0 && c.doc0 === c.n0, `${c.rul0} ruler columns, ${c.lane0} lane bars, pattern ${c.doc0}, view ${c.n0}`) },
 			{ say: "click LEN: the next length, the ruler and the lane follow at once", act: async (u, c) => { u.click('[data-l2="len"]'); await until(() => patDoc().length !== c.doc0 && S().len === patDoc().length, 8000); await sleep(300); c.n1 = S().len; c.rul1 = $all("#seq .rul[data-s]").length; c.lane1 = $all("#lane .lb").length; },
 				screen: c => ok(c.n1 !== c.n0 && c.rul1 === c.n1 && c.lane1 === c.n1, `${c.rul1} ruler columns, ${c.lane1} lane bars, view ${c.n1} (was ${c.n0})`), within: 10000 },
 			{ say: "click Undo: back to the first length", act: async u => { await sleep(500); u.click("#undo"); }, machine: c => ok(patDoc().length === c.doc0, "length " + patDoc().length), within: 15000 }
 		],
-		async tidy(u, c) { if (c.doc0 != null) await undoUntil(u, () => patDoc().length === c.doc0, 3); if (pressed("#pgall") && c.n0 != null) u.click("#pgall"); }
+		async tidy(u, c) { if (c.doc0 != null) await undoUntil(u, () => patDoc().length === c.doc0, 3); if (c.all0 != null && pressed("#pgall") !== c.all0) u.click("#pgall"); }
 	};
 
 	/* ---------- Sound ---------- */
@@ -1671,6 +1673,23 @@ const MmJourneys = (() => {
 			{ say: "click Undo until it is back", act: async (u, c) => { for (let k = 0; k < 3 && wk().tracks[0].pages[2][c.i] !== c.v0; k++) { u.click("#undo"); await sleep(1500); } }, machine: c => ok(wk().tracks[0].pages[2][c.i] === c.v0, "kit " + wk().tracks[0].pages[2][c.i]), within: 10000 }
 		]
 	};
+	/* the value moved last is the target of the first LFO nothing uses; the move and the target are one undo step */
+	const lfoRow = k => wk().tracks[0].pages[3 + k], lfoTo = k => [Math.floor(lfoRow(k)[0] * 9 / 128), Math.floor(lfoRow(k)[1] * 8 / 128)];	/* the machine's 0-127 as list places */
+	const lfoFollows = {
+		name: "mm-sound-lfo-follows", proves: ["MM-015"],
+		steps: [
+			go("sound"), sel(0),
+			{ say: "press Page Down on the three DPTH boxes until they are 0", act: async (u, c) => { c.p0 = JSON.stringify(wk().tracks[0].pages); lfoPicked.clear();
+				for (const k of [1, 2, 3]) { const q = `#main .pc[data-g="LF${k}"][data-n="7"]`; for (let n = 0; n < 14 && trk(0).v["LF" + k][7]; n++) { $1(q).focus(); u.key("PageDown"); await sleep(40); } } await sleep(400); c.k = [1, 2, 3].find(k => lfoFree(0, "LF" + k)); },
+				machine: c => ok(c.k != null && [1, 2, 3].every(k => lfoRow(k)[7] === 0), `free LFO ${c.k}, depths ${[1, 2, 3].map(k => lfoRow(k)[7])}`), within: 10000 },
+			{ say: "press an arrow on two filter values: that LFO's target is the last one", act: async (u, c) => { for (const i of [2, 3]) { c.i = i; await sleep(700); c.v0 = wk().tracks[0].pages[2][i]; $1(`#main .pc[data-g="FLT"][data-n="${i}"]`).focus(); u.key(c.v0 > 120 ? "ArrowDown" : "ArrowUp"); await sleep(700); } },
+				screen: c => ok($1("#ld" + c.k).nextElementSibling.textContent.trim() === destNames(0, 3)[c.i] && $1("#lp" + c.k).nextElementSibling.textContent.trim() === "FLT", $1("#lp" + c.k).parentElement.textContent.slice(0, 60)),
+				machine: c => ok(lfoTo(c.k)[0] === 3 && lfoTo(c.k)[1] === c.i, `LFO ${c.k} page ${lfoTo(c.k)[0]}, dest ${lfoTo(c.k)[1]}`), within: 10000 },
+			{ say: "pick a target by hand on that LFO, then move a value: the pick stays", act: async (u, c) => { const s = $1("#ld" + c.k); s.value = "0"; s.dispatchEvent(new Event("change", { bubbles: true })); await sleep(500); $1('#main .pc[data-g="FLT"][data-n="5"]').focus(); u.key("ArrowUp"); await sleep(700); },
+				machine: c => ok(lfoTo(c.k)[0] === 3 && lfoTo(c.k)[1] === 0, `LFO ${c.k} page ${lfoTo(c.k)[0]}, dest ${lfoTo(c.k)[1]}`), within: 10000 }
+		],
+		async tidy(u, c) { lfoPicked.clear(); if (c.p0) await undoUntil(u, () => JSON.stringify(wk().tracks[0].pages) === c.p0, 50); }
+	};
 	const soundCopy = {
 		name: "mm-sound-copy-paste", proves: ["MM-107"],
 		steps: [
@@ -1885,9 +1904,9 @@ const MmJourneys = (() => {
 		name: "mm-plate-greys", proves: [],
 		steps: [go("seq"), { say: "MKI and MKII: the panel greys of the MD's MKI plate (#d9dad6, #cdcec9, #e5e6e2), the roll's ground its grey (--scr #cdcec9), the top bar's LCD light blue on MKI, bluish white on MKII", act: async (u, c) => {
 				c.p0 = S().plate; c.seen = {};
-				for (const pl of ["mk1", "mk2"]) { if (S().plate !== pl) await platePick(u); await until(() => S().plate === pl, 1500); await sleep(150); c.seen[pl] = ["--plate", "--plate2", "--plate3", "--lcd", "--scr"].map(cssTok); c.led = c.led || {}; c.led[pl] = cssTok("--ledoff"); const roll = $1("#seq canvas.roll"), lcd = $1(".lcdpanel"); c.seen[pl].push(roll ? getComputedStyle(roll).backgroundColor : "no roll", lcd ? getComputedStyle(lcd).backgroundColor : "no lcd"); } },
+				for (const pl of ["mk1", "mk2"]) { await plateTo(u, pl); await sleep(150); c.seen[pl] = ["--plate", "--plate2", "--plate3", "--lcd", "--scr"].map(cssTok); c.led = c.led || {}; c.led[pl] = cssTok("--ledoff"); const roll = $1("#seq canvas.roll"), lcd = $1(".lcdpanel"); c.seen[pl].push(roll ? getComputedStyle(roll).backgroundColor : "no roll", lcd ? getComputedStyle(lcd).backgroundColor : "no lcd"); } },
 				screen: c => ok(["mk1", "mk2"].every(pl => c.seen[pl] && c.seen[pl].slice(0, 3).join() === "#d9dad6,#cdcec9,#e5e6e2" && c.seen[pl][4] === "#cdcec9" && (c.seen[pl][5] === "rgb(205, 206, 201)" || c.seen[pl][5] === "no roll")) && c.led.mk1 === c.led.mk2 && /^#[78]/.test(c.led.mk2) && parseInt(c.led.mk2.slice(1, 3), 16) > parseInt(c.led.mk2.slice(5, 7), 16) + 30 && c.seen.mk1[3] === "#b6d2e8" && c.seen.mk2[3] === "#dfeaf1" && c.seen.mk1[6] === "rgb(182, 210, 232)" && c.seen.mk2[6] === "rgb(223, 234, 241)", JSON.stringify(c.seen) + JSON.stringify(c.led)) }],
-		async tidy(u, c) { if (c.p0 && S().plate !== c.p0) await platePick(u); } };
+		async tidy(u, c) { if (c.p0) await plateTo(u, c.p0); } };
 	/* Radek's review 2026-12-29: the stick big at the left, its track and assign rows beside it; the mutes over a small multi
 	   envelope, the ADSR faders under its screen; the keyboard's mode keys in one bar on the keyboard. */
 	const performLayout = {
@@ -2125,10 +2144,7 @@ const MmJourneys = (() => {
 	};
 	/* 0.6 review 2 (Radek: "make it simple and make it work"): the roll always draws, there is no mode. A click adds, a note's end
 	   lengthens it, its body moves it (across the steps, or its pitch), with a swing mark on the note; nothing stays selected */
-	/* ---------- 0.8: a note deleted leaves a gap (I-037); a click keeps the note selected, the arrows move it, a double-click deletes it (I-036) ---------- */
-	/* a double-click on the roll at (s, n): the click, then the dblclick event the browser sends after the second press */
-	const dblAt = async (u, t, s, n) => { const p = rollAt(t, s, n); u.click(p.c, {}, p.fx, p.fy); await sleep(80); const r = p.c.getBoundingClientRect();
-		p.c.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, composed: true, view: window, detail: 2, clientX: r.left + p.fx * r.width, clientY: r.top + p.fy * r.height })); };
+	/* ---------- 0.8: a note deleted leaves a gap (I-037); a click on a note deletes it, a ⌘-click selects it and the arrows move it (Radek, 2026-12-30) ---------- */
 	const noteOf = (t, s) => S().tracks[t].steps[s]?.n?.[0];
 	/* the NOTE OFFs after the first note alone (c.o1), the second drawn over its NOTE OFF and then deleted: its own NOTE OFF (run[4]) stays, the first note's (run[2]) was overwritten */
 	const after1 = c => [...c.o1.filter(x => x !== c.run[2]), c.run[4]].sort((a, b) => a - b);
@@ -2142,19 +2158,13 @@ const MmJourneys = (() => {
 				machine: c => ok(arpIsOff(c) && trigsOf(c.t).includes(c.run[0]) && offsOf(c.t).includes(c.run[2]), `arp OFF ${arpIsOff(c)} (B-179), trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
 			{ say: "click the step where it ends: a second note of two steps, the first now runs into it", act: (u, c) => { c.o1 = offsOf(c.t); clickAt(u, c.t, c.run[2], c.n); },
 				machine: c => ok(trigsOf(c.t).includes(c.run[2]) && !offsOf(c.t).includes(c.run[2]) && offsOf(c.t).includes(c.run[4]), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
-			{ say: "double-click the second note: it is deleted: no NOTE OFF is written where it began and its own NOTE OFF stays (the first note keeps sounding, now to that NOTE OFF, as on the machine)", act: async (u, c) => { if (S().stepSel) clearSel(); await sleep(500); await dblAt(u, c.t, c.run[2], c.n); },
+			{ say: "click the second note: it is deleted: no NOTE OFF is written where it began and its own NOTE OFF stays (the first note keeps sounding, now to that NOTE OFF, as on the machine)", act: async (u, c) => { if (S().stepSel) clearSel(); await sleep(100); clickAt(u, c.t, c.run[2], c.n); },
 				screen: c => ok(!S().tracks[c.t].steps[c.run[2]] && !!S().tracks[c.t].steps[c.run[4]]?.off && !S().stepSel, `steps ${JSON.stringify(S().tracks[c.t].steps.slice(c.run[0], c.run[4] + 1))}, selection ${JSON.stringify(S().stepSel)}`),
 				machine: c => ok(!trigsOf(c.t).includes(c.run[2]) && trigsOf(c.t).includes(c.run[0]) && same(offsOf(c.t), after1(c)), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")} (with the first note alone: ${c.o1.join(",")}), run ${c.run.join(",")}`), within: 15000 },
 			{ say: "Cmd+Z: the second note and its NOTE OFF are back, one undo step", act: u => { blur(); u.key("z", { cmd: true }); },
 				machine: c => ok(trigsOf(c.t).includes(c.run[2]) && offsOf(c.t).includes(c.run[4]) && !offsOf(c.t).includes(c.run[2]), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
 			{ say: "Alt-click the second note: the same, no NOTE OFF written or taken away", act: (u, c) => { if (S().stepSel) clearSel(); const p = rollAt(c.t, c.run[2], c.n); u.click(p.c, { alt: true }, p.fx, p.fy); },
 				machine: c => ok(!trigsOf(c.t).includes(c.run[2]) && same(offsOf(c.t), after1(c)), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
-			{ say: "double-click an empty cell: exactly one note is drawn there (the second click does not delete it), and no message says a note was deleted", act: async (u, c) => { if (S().stepSel) clearSel(); c.s2 = c.run[3]; c.n2 = c.n + 2; await dblAt(u, c.t, c.s2, c.n2); await sleep(400); },
-				screen: c => ok(same(S().tracks[c.t].steps[c.s2]?.n, [c.n2]) && !/Deleted/.test($1("#toast")?.textContent || ""), `step ${JSON.stringify(S().tracks[c.t].steps[c.s2])}, toast "${$1("#toast")?.textContent}"`),
-				machine: c => ok(trigsOf(c.t).includes(c.s2), `trigs ${trigsOf(c.t).join(",")}`), within: 15000 },
-			{ say: "double-click that note once the moment has passed: now it is deleted", act: async (u, c) => { await sleep(500); await dblAt(u, c.t, c.s2, c.n2); },
-				screen: c => ok(!S().tracks[c.t].steps[c.s2]?.n, `step ${JSON.stringify(S().tracks[c.t].steps[c.s2])}`),
-				machine: c => ok(!trigsOf(c.t).includes(c.s2), `trigs ${trigsOf(c.t).join(",")}`), within: 15000 },
 			{ say: "Cmd+Z until the track is as before", act: async (u, c) => { await undoUntil(u, () => same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0), 9); },
 				machine: c => ok(same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 }
 		],
@@ -2168,7 +2178,7 @@ const MmJourneys = (() => {
 				c.t = [0, 1, 2, 3, 4].find(t => freeRun(t, 6)); if (c.t == null) throw new Error("no synth track (1-5) has six free steps in a row"); if (S().side === "midi") u.click('[data-side="int"]'); u.click(rail(c.t)); await sleep(300);
 				c.l0 = S().rollLen; await drawLen(u, 1); c.run = freeRun(c.t, 6); c.n = freePitch(c.t, c.run[0]); c.t0 = trigsOf(c.t); c.o0 = offsOf(c.t); if (S().stepSel) clearSel(); clickAt(u, c.t, c.run[0], c.n); },
 				machine: c => ok(trigsOf(c.t).includes(c.run[0]), `trigs ${trigsOf(c.t).join(",")}`), within: 15000 },
-			{ say: "click the note: it is selected, and stays selected after the release (no Cmd needed)", act: async (u, c) => { clickAt(u, c.t, c.run[0], c.n); await sleep(300); },
+			{ say: "Cmd-click the note: it is selected, and stays", act: async (u, c) => { const p = rollAt(c.t, c.run[0], c.n); u.click(p.c, { cmd: true }, p.fx, p.fy); await sleep(300); },
 				screen: c => ok(S().stepSel?.t === c.t && S().stepSel?.n === 1 && S().stepSel?.from === c.run[0] && trigsOf(c.t).includes(c.run[0]), "selection " + JSON.stringify(S().stepSel)) },
 			{ say: "press the up arrow: the note is a semitone higher, still selected", act: async (u, c) => { blur(); u.key("ArrowUp"); await sleep(300); },
 				screen: c => ok(noteOf(c.t, c.run[0]) === c.n + 1 && S().stepSel?.from === c.run[0] && S().sel === c.t, `note ${noteOf(c.t, c.run[0])}, selection ${JSON.stringify(S().stepSel)}, track ${S().sel}`),
@@ -2181,7 +2191,7 @@ const MmJourneys = (() => {
 				screen: c => ok(noteOf(c.t, c.run[0]) === c.n - 1, `note ${noteOf(c.t, c.run[0])}, began at ${c.n}`), within: 8000 },
 			{ say: "Cmd-click an empty step (a selection with no note), press the down arrow: the selection goes to the next track, as before", act: async (u, c) => { if (S().stepSel) clearSel(); const p = rollAt(c.t, c.run[3], c.n); u.click(p.c, { cmd: true }, p.fx, p.fy); await sleep(150); blur(); u.key("ArrowDown"); },
 				screen: c => ok(S().sel === c.t + 1 && S().stepSel?.t === c.t + 1 && noteOf(c.t, c.run[0]) === c.n - 1, `track ${S().sel}, selection ${JSON.stringify(S().stepSel)}, note ${noteOf(c.t, c.run[0])}`), within: 8000 },
-			{ say: "pick the track again, click the note and press Delete: it is gone", act: async (u, c) => { if (S().stepSel) clearSel(); u.click(rail(c.t)); await sleep(300); clickAt(u, c.t, c.run[0], noteOf(c.t, c.run[0])); await sleep(150); blur(); u.key("Delete"); },
+			{ say: "pick the track again, click the note: it is gone", act: async (u, c) => { if (S().stepSel) clearSel(); u.click(rail(c.t)); await sleep(300); clickAt(u, c.t, c.run[0], noteOf(c.t, c.run[0])); },
 				machine: c => ok(!trigsOf(c.t).includes(c.run[0]), `trigs ${trigsOf(c.t).join(",")}`), screen: c => ok(!S().tracks[c.t].steps[c.run[0]], "still on the roll"), within: 15000 },
 			{ say: "Cmd+Z until the track is as before", act: async (u, c) => { await undoUntil(u, () => same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0), 8); },
 				machine: c => ok(same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 }
@@ -2917,10 +2927,10 @@ const MmJourneys = (() => {
 	const digiproMk1J = {
 		name: "mm-digipro-mk1", proves: ["MM-010"],
 		steps: [
-			{ say: "choose the MKI plate in the engine menu, open GLOBAL: the DigiPRO card says an MKI has none, its keys are off", act: async (u, c) => { c.plate = document.documentElement.dataset.plate; if (c.plate !== "mk1") await u.pick("engsel", "plate"); await sleep(300); await dgOpen(u); },
+			{ say: "choose the MKI plate in the engine menu, open GLOBAL: the DigiPRO card says an MKI has none, its keys are off", act: async (u, c) => { c.plate = document.documentElement.dataset.plate; await plateTo(u, "mk1"); await sleep(300); await dgOpen(u); },
 				screen: () => ok(/An MKI has no user waveforms/.test($1("#globpop .dpcard")?.textContent || "") && !!$1('#globpop [data-ga="dperase"]')?.disabled && !!$1('#globpop [data-ga="dpload"]')?.disabled, "card: " + ($1("#globpop .dpcard .gwarn")?.textContent || "no warning")), within: 8000 }
 		],
-		async tidy(u, c) { await dgTidy(u, c); if (c.plate && document.documentElement.dataset.plate !== c.plate) await u.pick("engsel", "plate"); }
+		async tidy(u, c) { await dgTidy(u, c); if (c.plate) await plateTo(u, c.plate); }
 	};
 	/* B-051: the GLOBAL panel as a screenshot (scripts/mdmm-shots.sh with MDMM_SHOTS_JOURNEY=mm-shots-global) */
 	const shotsGlobal = { name: "mm-shots-global", proves: [], needs: () => !/mm-shots/.test(location.search) ? "screenshots only when asked by name" : null,
@@ -2970,7 +2980,7 @@ const MmJourneys = (() => {
 				await sleep(600); Journey.snapshot("review-perform"); } },
 			{ say: "REL 40", act: async u => { await typeVal(u, '#main .pc[data-g="menv"][data-n="REL"]', 40); await typeVal(u, '#main .pc[data-g="menv"][data-n="SUS"]', 80); await typeVal(u, '#main .pc[data-g="menv"][data-n="DEC"]', 50); await sleep(600); Journey.snapshot("review-perform-rel40"); } },
 			go("seq"),
-			{ say: "both plates", act: async u => { for (const pl of ["mk1", "mk2"]) { if (S().plate !== pl) await platePick(u); await sleep(600); Journey.snapshot("review-plate-" + pl); } } },
+			{ say: "every plate", act: async u => { for (const pl of ["mk1", "mk2", "mk2d"]) { await plateTo(u, pl); await sleep(600); Journey.snapshot("review-plate-" + pl); } } },
 			{ say: "GLOBAL", act: async u => { u.click("#globkey"); await sleep(800); Journey.snapshot("review-global"); u.key("Escape"); await sleep(300); } }],
 		async tidy(u, c) { await back(u, c); } };
 	/* B-054: every view, as macOS 12's WebKit 15 lays it out (Journey.viewJourneys: mm-old-webkit in every run,
@@ -3211,6 +3221,9 @@ const MmJourneys = (() => {
 	/* did the box's edit reach its own cell, only that cell, and the wire as the one CC the manual names, on the track's channel? */
 	const checkBox = (r, t, g, i) => {
 		if (r.err) return r.err;
+		/* the value moved last becomes the target of an LFO nothing uses (90-sound.js lfoFollow): that LFO's PAGE and DEST may move with it, and send their CC */
+		const LFS = ["LF1", "LF2", "LF3"], follows = !LFS.includes(g), lfCell = LFS.flatMap(l => [0, 1].map(k => `T${t + 1}.${PAGES.indexOf(l)}.${k}`)), lfCc = LFS.flatMap(l => [CC_BASE[l], CC_BASE[l] + 1]);
+		if (follows) r = { ...r, moved: r.moved.filter(x => !lfCell.includes(x)), cc: r.cc.filter(w => !(w.b[0] === (0xb0 | (baseCh() + t)) && lfCc.includes(w.b[1]))) };
 		const want = `T${t + 1}.${PAGES.indexOf(g)}.${i}`;
 		if (r.moved.length !== 1 || r.moved[0] !== want) return `${g}.${i}: moved ${r.moved.join(",") || "nothing"}`;
 		if (Journey.noWire()) return null;	/* the firmware run: the plug-in reports no sent CC (I-027) */
@@ -3235,7 +3248,7 @@ const MmJourneys = (() => {
 			go("sound"), sel(0),
 			{ say: "the Kit page has seven pages of eight values: SYN, AMP, FLT, EFX and the three LFOs, and the kit holds them all", screen: () => ok(["AMP", "FLT", "EFX"].every(g => $all(`#main .pc[data-g="${g}"]`).length === 8) && ["LF1", "LF2", "LF3"].every(g => $all(`#main .pc[data-g="${g}"]`).length === 4 && $1(`#lp${g[2]}`) && $1(`#ld${g[2]}`) && $all(`[data-set="ltrig"][data-l="${g}"] button`).length === 5 && $all(`[data-lwave="${g}"]`).length === 11), "boxes " + ["AMP", "FLT", "EFX", "LF1"].map(g => g + $all(`#main .pc[data-g="${g}"]`).length)),
 				machine: () => ok(wk().tracks.every(tr => tr.pages.length >= 7 && tr.pages.slice(0, 7).every(pg => pg.length === 8)), "pages " + wk().tracks[0].pages.map(p => p.length)) },
-			{ say: "the MKII plate on (two of the machines are MKII only)", act: (u, c) => { c.plate0 = document.documentElement.dataset.plate; if (c.plate0 !== "mk2") return platePick(u); }, screen: () => ok(document.documentElement.dataset.plate === "mk2", "plate " + document.documentElement.dataset.plate) },
+			{ say: "the MKII plate on (two of the machines are MKII only)", act: (u, c) => { c.plate0 = document.documentElement.dataset.plate; return plateTo(u, "mk2"); }, screen: () => ok(document.documentElement.dataset.plate === "mk2", "plate " + document.documentElement.dataset.plate) },
 			{ say: "pick each machine of the manual (its family, then its key): the machine is in the kit, the page shows the manual's knobs in the manual's order, each knob moves its own value and sends its own CC", act: async (u, c) => {
 				c.n0 = histN(); c.bad = []; c.n = 0; c.knobs = 0; c.t = 0;
 				for (const [m, want] of MANUAL_MACHINES) {
@@ -3262,7 +3275,7 @@ const MmJourneys = (() => {
 				c.note = `${c.n} machines, ${c.knobs} knobs`; },
 				screen: c => ok(!c.bad.length, c.bad.slice(0, 6).join(" | ") + (c.bad.length > 6 ? ` (+${c.bad.length - 6})` : "")), machine: c => ok(c.n === MANUAL_MACHINES.length, c.n + " of " + MANUAL_MACHINES.length + " machines"), within: 1000 }
 		],
-		async tidy(u, c) { await back(u, c); if (c.plate0 && document.documentElement.dataset.plate !== c.plate0) await platePick(u); }
+		async tidy(u, c) { await back(u, c); if (c.plate0) await plateTo(u, c.plate0); }
 	};
 	/* ---- Sound: the track effects, every value of AMP, FLT and EFX in the manual's order (Track effects chapter) ---- */
 	const EFFECT_PAGES = [["AMP", "ATK HOLD DEC REL DIST VOL PAN PORT"], ["FLT", "BASE WDTH HPQ LPQ ATK DEC BOFS WOFS"], ["EFX", "EQF EQG SRR DTIM DSND DFB DBAS DWID"]];
@@ -3435,7 +3448,7 @@ const MmJourneys = (() => {
 		name: "mm-wire-cc", alone: true /* B-196: after its GLOBAL base channel round trip the plug-in no longer gets a live-recorded CC locked (mm-seq-record-locks); parked for 0.9, so it runs in an editor of its own */, proves: ["MM-353", "MM-354", "MM-355", "MM-356", "MM-357", "MM-358", "MM-359", "MM-360", "MM-362", "MM-289"],
 		steps: [
 			go("sound"), sel(0),
-			{ say: "a machine with all eight SYN values (DPRO-DDRW, MKII): each value of the page sends its own CC, 48 to 55, on the track's channel with the value the kit holds", act: async (u, c) => { c.n0 = histN(); c.bad = []; c.focus = [machine().focus]; c.plate0 = document.documentElement.dataset.plate; if (c.plate0 !== "mk2") await platePick(u); await sleep(200);
+			{ say: "a machine with all eight SYN values (DPRO-DDRW, MKII): each value of the page sends its own CC, 48 to 55, on the track's channel with the value the kit holds", act: async (u, c) => { c.n0 = histN(); c.bad = []; c.focus = [machine().focus]; c.plate0 = document.documentElement.dataset.plate; await plateTo(u, "mk2"); await sleep(200);
 					u.click("#machbtn"); await until(() => !$1("#machpop").hidden, 1500); u.click('#machpop .mf[data-fam="DPRO"]'); await sleep(50); u.click('#machpop .mk[data-mach="DPRO-DDRW"]'); await until(() => wk().tracks[0].machineName === "DPRO-DDRW", 4000); await sleep(300);
 					for (let i = 0; i < 8; i++) { const e = checkBox(await nudgeBox(u, 0, "SYN", i), 0, "SYN", i); if (e) c.bad.push(e); } },
 				screen: c => ok(!c.bad.length, c.bad.join(" | ")), within: 1000 },
@@ -3477,7 +3490,7 @@ const MmJourneys = (() => {
 			if (!$1("#globpop").hidden) u.key("Escape");
 			if (S().side === "midi") u.click('[data-side="int"]');
 			await back(u, c);
-			if (c.plate0 && document.documentElement.dataset.plate !== c.plate0) await platePick(u);
+			if (c.plate0) await plateTo(u, c.plate0);
 			/* B-196: the machine's track in focus (status 0x22) before the journey and after its tidy (LIVE RECORDING may lock only that track's values) */
 			if (c.focus) { await sleep(1200); c.focus.push(machine().focus); Bridge.log(`mm-wire-cc B-196: focus ${c.focus.join(" -> ")}, poly ${machine().poly}, plate ${document.documentElement.dataset.plate}`); }
 		}
@@ -4880,7 +4893,7 @@ const MmJourneys = (() => {
 		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
-		valueKeys, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,
+		valueKeys, lfoFollows, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,
 		blackKeys, octaveRange, kitStep, rollPaint, rollDrawLength, deleteGap, noteClickArrows, rollSimple, rollMidiLen, selectCopyPaste, stepMenuJ, buttonsCopyPaste, syxImportJ, syxImportUndoJ, syxImportMute, autoReceiveJ, osCopyPaste, rotateUndo, faderUndo, tapTempoShift, shotsImport, editorMenuJ, memoryJ, dropSyxJ, globalChannels, globalReset, globalSlot, globalPage, globalClickOut, modalLock, lockKeysFit, globalCopyPaste, globalTune, globalControlOut, digiproCardJ, digiproJobsJ, digiproMk1J, shotsGlobal, genBarFit, shotsSound, shotsReview, ...viewJs, ...cpuJs, ...volJs, syxExportKinds, syxVerify, syxNoReadBack, syxPlace, resetFactory, resetEmpty, syxRunningReach, ...Object.values(learnJ)];
 	/* every journey's tidy is followed by a look: if the machine's documents or modes still differ from what the journey found, back(u, c) puts them back (the journey's own tidy first, for what is its own;
 	   its guard, "left:", names what stays). What back cannot put back, the journey keeps first (keep, keepMany) or is alone: true (doc/modern-ux/JOURNEYS.md, "Independent journeys") */

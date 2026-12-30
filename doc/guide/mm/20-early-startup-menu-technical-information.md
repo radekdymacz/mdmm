@@ -57,7 +57,7 @@ The OS upgrade runs on the real machine. The editor runs the Monomachine OS 1.32
 
 The MKI and the MKII run the same OS. The MKII adds the user waveforms of the DigiPRO machines. The editor draws the panel of either model.
 
-1. Open the engine menu at the left of the LCD and choose **PLATE**. The state at its right, MKI or MKII, says which model the panel has. The panel changes to the other model: the MKI has a light-blue LCD, the MKII a bluish-white one.
+1. Open the engine menu at the left of the LCD and choose **PLATE**. The state at its right, MKI, MKII or MKII DARK, says which panel you have. Each click goes to the next: the MKI has a light-blue LCD, the MKII a bluish-white one, and MKII DARK is the MKII on a black plate.
 2. Choose it again to go back.
 
 ![The PLATE entry in the engine menu](shot:mm-engine-menu)

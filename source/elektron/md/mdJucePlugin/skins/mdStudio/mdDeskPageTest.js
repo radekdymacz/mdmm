@@ -240,7 +240,7 @@ run(); { const before = P.renders; P.Held.begin("gv", {}); P.Held.end("gv"); run
 	sent.length = 0; P.clickSteps(stepEv(2, 0, { ctrlKey: true }));
 	check(!sent.length && P.S.stepSel.t === 1, "Mac: a Ctrl-click on a step neither fills nor selects (the step menu opens on its contextmenu)");
 	sent.length = 0; P.clickSteps(stepEv(2, 0, { altKey: true }));
-	check(!sent.length && P.S.stepSel.t === 1, "⌥-click on a step: no edit, no selection (a hint says select is ⌘-click)");
+	check(sent.length && last().op === "swingStep" && last().s === 0, "⌥-click on a step: its swing");
 	/* the main case: one step copied, another step picked, pasted there */
 	P.setSel({ t: 0, n: 1, from: 1, to: 2 }); sent.length = 0;
 	P.secAction("copy");

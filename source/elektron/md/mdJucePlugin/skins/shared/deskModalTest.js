@@ -20,7 +20,7 @@ const document = { addEventListener: (type, f, cap) => { if (cap) (capture[type]
 	querySelector: s => s === "#dlg" ? dlg : null, activeElement: null };
 let clock = 1000;
 const ctx = vm.createContext({ document, MutationObserver, console, Date: { now: () => clock }, setTimeout: () => 0, clearTimeout() { }, innerWidth: 1440, window: {} });
-vm.runInContext(fs.readFileSync(path.join(__dirname, "deskModal.js"), "utf8") + "\nthis.Dlg = Dlg;", ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, "deskModal.js"), "utf8") + "\nthis.Dlg = Dlg; this.Tips = Tips;", ctx);
 const Dlg = ctx.Dlg;
 /* the dialog closed by whoever (a key's click, Esc, the page): the hidden attribute, then its observers */
 const close = () => { dlg.hidden = true; observers.filter(o => o.el === dlg).forEach(o => o.f([])); };
@@ -152,5 +152,10 @@ close();
 		"banner: the plug-in's words are text, never markup");
 }
 
+/* the tooltip's three parts: the name, the key, the rest */
+const tip = t => { const p = ctx.Tips.split(t); return [p.name, p.key, p.rest].map(x => x || "").join("|"); };
+check(tip("Undo") === "||Undo", "a plain title is one line: " + tip("Undo"));
+check(tip("Clear: empties this track") === "Clear||Empties this track", "a title with a colon is a name and its details: " + tip("Clear: empties this track"));
+check(/Z/.test(ctx.Tips.split("Undo (Cmd+Z)").key || ""), "the key in brackets is the key chip");
 console.log(failures ? `${failures} failure(s)` : "deskModalTest: all passed");
 process.exit(failures ? 1 : 0);
