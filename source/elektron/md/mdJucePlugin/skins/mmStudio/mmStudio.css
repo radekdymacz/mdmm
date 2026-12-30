@@ -2962,6 +2962,10 @@ body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
 .mainlvl .fader.mainfader{margin:0!important;height:auto!important;min-height:0;width:100%}
 .mainscale{position:relative}
 .mainscale i{position:absolute;left:0;transform:translateY(50%);font:500 10px/1 var(--mono);font-style:normal;color:inherit;opacity:.65}
+/* a track's own level, left of its fader's cap: MAIN's colours, the whole height of the fader */
+.tmtr{display:none;position:absolute;left:calc(50% - 17px);top:0;bottom:0;width:3px;background:var(--ink);border-radius:1px;overflow:hidden;pointer-events:none}
+body.tmeters .tmtr{display:block}
+.tmtr s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd)}
 /* a narrow window: a strip keeps the name of its machine and gives up the family */
 .strip .tnm em,.strip6 .mc em{font-style:normal}
 @media (max-width:1420px){.strip .tnm em,.strip6 .mc em{display:none}}
@@ -3487,6 +3491,10 @@ body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh)
 .mx.sixteen .mxh small{display:none}
 .mx.sixteen .mxc{padding:0 1px;min-width:0;overflow:hidden}
 .mx.sixteen .mxc i{font-size:9px;letter-spacing:0}
+/* the level bars of Mix (deskVolume.css): this display is pale, so the level is the ink and the ground is the display, as on the bus lines */
+.tmtr,.mainmeter>i{background:var(--lcd)!important;box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 55%,transparent)}
+.tmtr s,.mainmeter s{background:var(--ink)!important}
+.mainstrip.clip .mainmeter>i{box-shadow:inset 0 4px 0 var(--ink)!important}
 
 /* ===== The real machine's states (not in the mockup) ===== */
 .statusline,.errline{margin:6px 0 0;padding:6px 10px;border-radius:3px;font:12px var(--pix);text-transform:uppercase}

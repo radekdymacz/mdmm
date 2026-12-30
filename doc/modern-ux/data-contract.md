@@ -364,8 +364,8 @@ With our own engine the message also has `tracks`: the peak of each of the 16 tr
 0.1 dB, T1 to T16 by place (on the Monomachine T7 to T16 are entries 6 to 15, not the desk's track numbers 12 to 21), after
 the track's level and before the Machinedrum's master effects and the volume. A chord's voices count for the track that is played. No `tracks`: no meters.
 A page that sends `ready` is not metered until it says `mixMeters` on again; a `mixLevels` that reaches a page not showing
-Mix is answered with off. Only the Monomachine page draws them (`100-mix.js`, on the routing graph's bus lines); the
-Machinedrum page does not send `mixMeters`, so its plug-in never measures.
+Mix is answered with off. Both pages draw `tracks` as a bar beside each fader (`deskVolume.js`, `trackLevels`); only the
+Monomachine page draws the pairs (`100-mix.js`, on the routing graph's bus lines).
 
 **The MIDI monitor (0.8, WP3).** `{"type":"midiStats","directions":{inHost, inFirmware, outMachine, outHost: {total, types:
 {note, cc, pc, clock, transport, sysex, other}, channels:[16]}},"dropped":{scheduled, external, allocation}}` once a second

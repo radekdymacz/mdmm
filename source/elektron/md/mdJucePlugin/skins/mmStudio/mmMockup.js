@@ -749,7 +749,7 @@ const MM_SEAM={
   "setEngineLabel","setEngineTip","setEngines","setAudioEntry","setMemory","setFollow","setAutoReceive","selectTrack","clearLearnTarget","setMapping","setLearn","setModulation",
   "setCtlSetup","disable","setRecord","setRecLock","setLcd","setKeyDown","setMidiHeld","setPst","closeFirmwareDialog","bootRom",
   "bootInstalled","syxPreview","syxProgress","syxExported","syxExportInfo","render","renderTop","drawLib","toast","ask","redraw","movePH",
-  "setPos","flashTracks","goWs","clickStep","autoRange","kitSave","redrawAudio","audioLevel","audioStats","openAudio","mixLevels","mixMeterState","setWaves","setWaveFile"]};
+  "setPos","flashTracks","goWs","clickStep","autoRange","kitSave","redrawAudio","audioLevel","audioStats","openAudio","mixLevels","mixMetersAgain","mixMeterState","setWaves","setWaveFile"]};
 
 /* ---- 55-host.js ---- */
 /* ===== Host (P6): the seam between this UI and what plays it =====
@@ -6961,7 +6961,7 @@ function outOf(b){if(S.routing==="6xMONO")return"not sent out";if(b==="AB")retur
    outputs on their right and the mode label in the bottom corner */
 /* I-032: the output meters, under the graph's bus lines. The plug-in has three stereo outputs, A/B, C/D, E/F, and measures each
    (mixLevels, about 25 a second, only while this page is shown: HOST.mixMeters); the emulation gives no audio per track,
-   so a meter is a bus's, never a track's. Per pair, just under its line, two thin bars (left, right) on the LCD's ground: the RMS solid, the peak
+   so these are a bus's; our own engine sends each track's level too (tracks: the bar beside its fader, deskVolume.js). Per pair, just under its line, two thin bars (left, right) on the LCD's ground: the RMS solid, the peak
    behind it paler, a hold tick at the largest peak (1.5 s, then it falls), and a clip mark on the left (lit 4 s after a
    sample over 0 dBFS). -60 dB at the left end, 0 dBFS at the right. Decay is the page's: 30 dB a second, the bars fall
    on their own between messages. An output the host did not enable is dimmed. The LCD's ink only. */
@@ -6993,12 +6993,14 @@ function mixMeterPaint(now,force){const E=mixMeterEls();if(!E)return;if(force)MI
 function mixMeterFrame(){MIXM.raf=0;if(!MIXM.want)return;mixMeterPaint(performance.now());MIXM.raf=requestAnimationFrame(mixMeterFrame)}
 /* the host's message: into the state, drawn at once when this page is shown; a message while it is not (a restarted page,
    a host that did not hear the page leave) is answered with off */
-function mixLevels(m){if(!MIXM.want){if(HOST.mixMeters)HOST.mixMeters(false);return}mixFeed(m,performance.now());mixMeterPaint(performance.now())}
+function mixLevels(m){if(!MIXM.want){if(HOST.mixMeters)HOST.mixMeters(false);return}mixFeed(m,performance.now());mixMeterPaint(performance.now());DeskVolume.trackLevels(m.tracks)}
 /* called after every render and when the window hides or shows: the page asks the host for levels only while Mix is on screen */
 function mixMetersSync(){const want=S.ws==="mix"&&!document.hidden;
  if(want===MIXM.want){if(want){mixMeterPaint(performance.now(),true);if(!MIXM.raf)MIXM.raf=requestAnimationFrame(mixMeterFrame)}return}
  MIXM.want=want;if(HOST.mixMeters)HOST.mixMeters(want);
  if(want){mixMeterPaint(performance.now(),true);if(!MIXM.raf)MIXM.raf=requestAnimationFrame(mixMeterFrame)}else{if(MIXM.raf)cancelAnimationFrame(MIXM.raf);MIXM.raf=0}}
+/* another engine (the plug-in's "reset"): it measures nothing until it is asked, so the next render asks again */
+function mixMetersAgain(){MIXM.want=false;DeskVolume.trackLevels(null)}
 document.addEventListener("visibilitychange",mixMetersSync);
 const mixMeterState=()=>({want:MIXM.want,running:!!MIXM.raf,drawn:!!(MIXM.els&&MIXM.els.root.isConnected),pairs:MIXM.pairs.map(P=>({on:P.on}))});
 /* what a bus holds, in words: the tooltip of the bus's line in the picture */
@@ -7044,7 +7046,7 @@ function mixStrip(tr,i){const fx=isFx(tr.m);
    <div class="trim">${mixBox("AMP",5,i,"VOL",MIXTIP.VOL)}${more()?pan:""}${mixBox("AMP",4,i,"DRIVE",MIXTIP.DIST)}${mixBox("EFX",4,i,"DELAY",MIXTIP.DSND)}</div>
 ${more()?"":"   "+pan}
    <div class="lvl"><div class="scale" aria-hidden="true">${[127,96,64,32,0].map(v=>`<i style="bottom:${v/127*100}%">${v}</i>`).join("")}</div>
-    <div class="fader" role="slider" tabindex="0" aria-label="${tLabel(i)} LEVEL" data-g="lev" data-t="${i}" title="${MIXTIP.LEV}"><div class="tr"><i></i></div><div class="cap2"></div><b class="lread" data-show="${i}"></b></div>
+    <div class="fader" role="slider" tabindex="0" aria-label="${tLabel(i)} LEVEL" data-g="lev" data-t="${i}" title="${MIXTIP.LEV}"><div class="tr"><i></i></div><div class="cap2"></div><b class="lread" data-show="${i}"></b>${DeskVolume.trackBar(placeT(i))}</div>
     <small class="lcap" title="${MIXTIP.LEV}">LEVEL</small></div>
    <div class="busrow"><span class="inlab" title="Out: the mix buses this track goes to">${rowIcon("out")}</span><div class="busk">${BUSES.map(b=>`<button data-bus="${b}" data-t="${i}" aria-pressed="${tr.out[b]}" title="${tr.out[b]?"Sends to":"Not sent to"} mix bus ${b}">${b}</button>`).join("")}</div></div>
    <div class="busrow"><span class="inlab" title="In: what an FX machine hears">${rowIcon("in")}</span>${fx?`<select id="inp${i}" data-inp="${i}" aria-label="${tLabel(i)} input">${tr.inp==null?`<option value="" selected disabled>none</option>`:""}${INPUTS.filter(x=>!(x==="NEIBOR"&&i===0)).map(x=>opt(x,x,tr.inp)).join("")}</select>`:`<button class="kselbtn" disabled title="Only FX machines take an input"><span>${more()?"none":"synth · none"}</span></button>`}</div>
@@ -9118,7 +9120,7 @@ window.MMView={
  setFollow,setAutoReceive,selectTrack:followSelect,setLcd,setKeyDown,setMidiHeld,setPst,closeFirmwareDialog,bootRom:r=>Boot.rom(r),bootInstalled:o=>Boot.showInstalled(o),syxPreview:m=>Syx.preview(m),syxProgress:m=>Syx.progress(m),syxExported:m=>Syx.exported(m),syxExportInfo:m=>Syx.exportInfo(m),
  /* calls */
  render,renderTop,drawLib,toast,ask,redraw,movePH,setPos,flashTracks,goWs,clickStep,autoRange,kitSave,
- redrawAudio:()=>{if(AP.open)drawAudio()},audioLevel,audioStats,openAudio,mixLevels,mixMeterState,setWaves,setWaveFile};
+ redrawAudio:()=>{if(AP.open)drawAudio()},audioLevel,audioStats,openAudio,mixLevels,mixMetersAgain,mixMeterState,setWaves,setWaveFile};
 /* the view gives exactly the seam's members (53-seam.js) */
 {const have=Object.keys(window.MMView),odd=[...MM_SEAM.view.filter(k=>!have.includes(k)),...have.filter(k=>!MM_SEAM.view.includes(k))];if(odd.length)console.warn("MMView and 53-seam.js differ: "+odd.join(", "))}
 /* The self-tests (a diagnostics build's bundle sets window.MMDiagnostics before this script) play the

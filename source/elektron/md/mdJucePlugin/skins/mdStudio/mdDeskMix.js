@@ -15,13 +15,19 @@ function mixLabels() {
   <div class="mixscale" aria-hidden="true">${[127, 96, 64, 32, 0].map(v => `<i style="bottom:${v / 127 * 100}%">${v}</i>`).join("")}</div>
   ${Object.entries(MIXROWS).map(([n, tip]) => `<b title="${tip}">${MIXNAMES[n] || n}</b>`).join("")}<b title="OUT: the main outputs through the master effects, or an output of its own (A to F)">OUT</b></div>`;
 }
+/* the tracks' levels come only while Mix is on screen (mixMeters on / off), about 25 a second; a message while it is not is
+   answered with off. Called after every render and when the window hides or shows */
+let mixWant = false;
+function mixMetersSync() { const want = S.ws === "mix" && !document.hidden; if (want === mixWant) return; mixWant = want; Bridge.send({ op: "mixMeters", on: want }); }
+function mixLevels(m) { if (!mixWant) { Bridge.send({ op: "mixMeters", on: false }); return; } DeskVolume.trackLevels(m.tracks); }
+document.addEventListener("visibilitychange", mixMetersSync);
 function renderMix() {
 	$("#main").innerHTML = `<div class="panel pad mixpanel">
  <div class="scroll"><div class="strips">${mixLabels()}${V.tracks.map((t, i) => {
 		const out = t.out || "MAIN", direct = out !== "MAIN"; return `<div class="strip ${i === S.sel ? "sel" : ""} ${direct ? "direct" : ""}" data-sel="${i}" style="${audible(i) ? "" : "opacity:.5"}">
   <div class="top2"><span class="tn">${i + 1}</span><span class="tnm" title="${t.name}">${t.m.replace(/^\w+-/, "<em>$&</em>")}</span><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when track ${i + 1} trigs"></i></div>
   ${levBox(i)}
-  <div class="fader" role="slider" tabindex="0" aria-label="Track ${i + 1} level" aria-valuemin="0" aria-valuemax="127" data-g="lev" data-n="LEV" data-t="${i}" title="${LEVTIP(i)}"><div class="tr"><i></i></div><div class="cap2"></div></div>
+  <div class="fader" role="slider" tabindex="0" aria-label="Track ${i + 1} level" aria-valuemin="0" aria-valuemax="127" data-g="lev" data-n="LEV" data-t="${i}" title="${LEVTIP(i)}"><div class="tr"><i></i></div><div class="cap2"></div>${DeskVolume.trackBar(i)}</div>
   ${Object.keys(MIXROWS).map(n => mixValue(t, i, n, direct, out)).join("")}
   <button class="outk ${direct ? "on" : ""}" data-out="${i}" title="${direct ? "Individual output " + out + ": skips the master effects" : "Main output, through the master effects"}. Click: the next output">${out}</button>
   <div class="mrow"><button class="ms m" data-mute="${i}" aria-pressed="${t.mute}" aria-label="Mute track ${i + 1}">M</button><button class="ms s" data-solo="${i}" aria-pressed="${t.solo}" aria-label="Solo track ${i + 1}">S</button></div></div>`;

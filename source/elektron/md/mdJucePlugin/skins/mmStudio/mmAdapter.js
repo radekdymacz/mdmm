@@ -207,6 +207,7 @@
 
 	/* the plug-in's engine changed (HW MIDI or the emulator): its documents start over */
 	function onReset() {
+		V().mixMetersAgain();
 		DOCS = noDocs();
 		machine = null;
 		songEdit = null;

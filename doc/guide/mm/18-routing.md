@@ -14,6 +14,8 @@ Each strip holds, from the top: **VOL**, **PAN**, **DRIVE** (the machine's DIST)
 
 The output keys **AB**, **CD** and **EF** on a strip choose the buses the track feeds. A lit key means the track sends to that bus. A track can feed more than one bus.
 
+With our own engine a thin bar beside each fader shows the level of that track. With a ROM there is no such bar.
+
 The last strip, **MAIN**, is the output volume of the editor, with its meter. Double-click its fader for 0 dB. It is not a value of the machine.
 
 Tracks add into a bus in track order. An effect on a bus therefore hears only the tracks before it.

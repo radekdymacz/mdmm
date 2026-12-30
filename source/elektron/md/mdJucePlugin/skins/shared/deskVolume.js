@@ -202,6 +202,19 @@ const DeskVolume = (() => {
 		m.querySelector(".mtr s").style.height = (pos(dbOfLevel(s.r.level)) * 100).toFixed(1) + "%";
 		m.classList.toggle("clip", !!(state && state.clip));
 	}
+	/* the level of each track on Mix, only from our own engine (mixLevels' tracks: 16 peaks in dBFS, T1 to T16 by place):
+	   a thin bar beside the fader, on MAIN's scale, with the meter's own fall. No tracks (a ROM, a real machine): no bars.
+	   trackBar(i): the bar's HTML inside a fader; trackLevels(list): the bars after a message, or gone (null) */
+	let trackSt = [], trackAt = 0;
+	const trackBar = i => `<i class="tmtr" data-tm="${i}" aria-hidden="true"><s></s></i>`;
+	function trackLevels(list) {
+		const on = Array.isArray(list) && list.length > 0;
+		document.body.classList.toggle("tmeters", on);
+		if (!on) { trackSt = []; return; }
+		const t = now(), dt = Math.max(0, t - trackAt); trackAt = t;
+		trackSt = list.map((db, i) => side(trackSt[i] || { level: 0, hold: 0, holdAt: -1e9 }, db > -96 ? Math.pow(10, db / 20) : 0, dt, t));
+		for (const b of document.querySelectorAll("[data-tm]")) b.firstElementChild.style.height = (pos(dbOfLevel(trackSt[+b.dataset.tm]?.level || 0)) * 100).toFixed(1) + "%";
+	}
 	function update(m) {
 		last = m;
 		state = ballistics(state, m, now());
@@ -210,6 +223,6 @@ const DeskVolume = (() => {
 		draw();
 	}
 	function connect(f) { send = f; }
-	return { strip, drawStrip, pos, text, ballistics, dragDb, wheelDb, update, connect, MIN, MAX, get state() { return state; }, get gain() { return gain; }, get last() { return last; } };
+	return { strip, drawStrip, trackBar, trackLevels, pos, text, ballistics, dragDb, wheelDb, update, connect, MIN, MAX, get state() { return state; }, get gain() { return gain; }, get last() { return last; } };
 })();
 if (typeof module !== "undefined") module.exports = DeskVolume;

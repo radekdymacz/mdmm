@@ -1425,6 +1425,18 @@ const MdJourneys = (() => {
 		],
 		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); await sleep(1500); if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } await sleep(400); u.click("#undo"); }
 	};
+	/* the tracks' level bars on Mix: asked for with Mix, drawn from the message, by place; none without tracks */
+	const trackMeters = {
+		name: "md-track-meters", proves: [],
+		steps: [
+			{ say: "open Mix: the page asks for levels", act: async (u, c) => { c.out = []; c.send0 = Bridge.send; Bridge.send = (m, o) => { c.out.push(m); return c.send0.call(Bridge, m, o); }; u.click(tab("seq")); await sleep(200); u.click(tab("mix")); await sleep(200); }, screen: c => ok(c.out.some(m => m.op === "mixMeters" && m.on === true) && $all("[data-tm]").length === $all(".strip[data-sel]").length, `asked ${JSON.stringify(c.out.filter(m => m.op === "mixMeters"))}, bars ${$all("[data-tm]").length}`) },
+			{ say: "a message with track levels: track 2 at -6 dB is a tall bar, a silent track has none", act: async (u, c) => { const L = Array(16).fill(-96); L[1] = -6; window.gm.recv([{ type: "mixLevels", pairs: [0, 1, 2].map(() => ({ on: true, clip: false, peak: [-96, -96], rms: [-96, -96] })), tracks: L }]); const h = n => $1(`[data-tm="${n}"] s`).style.height; c.h = [h(0), h(1)]; c.w = $1('[data-tm="1"]').getBoundingClientRect().width; Journey.snapshot("md-track-meters"); },
+				screen: c => ok(parseFloat(c.h[1]) > 75 && parseFloat(c.h[0]) === 0 && c.w > 2, `heights ${c.h.join()}, width ${c.w}`) },
+			{ say: "a message without tracks (a ROM): no bars", act: async (u, c) => { window.gm.recv([{ type: "mixLevels", pairs: [0, 1, 2].map(() => ({ on: true, clip: false, peak: [-96, -96], rms: [-96, -96] })) }]); c.w = $1('[data-tm="1"]').getBoundingClientRect().width; }, screen: c => ok(c.w === 0, "width " + c.w) },
+			{ say: "leave Mix: the levels are switched off", act: async (u, c) => { c.out.length = 0; u.click(tab("seq")); await sleep(300); }, screen: c => ok(c.out.some(m => m.op === "mixMeters" && m.on === false), JSON.stringify(c.out.slice(0, 3))) }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; }
+	};
 	/* the last points of the second review: what changes is heard, MAIN on Mix, a mark on an empty step */
 	const reviewRest = {
 		name: "md-review-rest", proves: [],
@@ -4179,7 +4191,7 @@ const MdJourneys = (() => {
 		shapeSound, typeValue, arrows, lfoFollows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, firstHit, firstHitStep, reviewRest, soundPick, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, firstHit, firstHitStep, reviewRest, trackMeters, soundPick, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,

@@ -47,6 +47,10 @@
 .mainlvl .fader.mainfader{margin:0!important;height:auto!important;min-height:0;width:100%}
 .mainscale{position:relative}
 .mainscale i{position:absolute;left:0;transform:translateY(50%);font:500 10px/1 var(--mono);font-style:normal;color:inherit;opacity:.65}
+/* a track's own level, left of its fader's cap: MAIN's colours, the whole height of the fader */
+.tmtr{display:none;position:absolute;left:calc(50% - 17px);top:0;bottom:0;width:3px;background:var(--ink);border-radius:1px;overflow:hidden;pointer-events:none}
+body.tmeters .tmtr{display:block}
+.tmtr s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd)}
 /* a narrow window: a strip keeps the name of its machine and gives up the family */
 .strip .tnm em,.strip6 .mc em{font-style:normal}
 @media (max-width:1420px){.strip .tnm em,.strip6 .mc em{display:none}}
