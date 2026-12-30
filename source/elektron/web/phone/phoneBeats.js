@@ -23,7 +23,8 @@ const Beats = {
 	},
 	/* ---- one Undo for what was done on both: steps = {name, from, who, marks: [undo steps each machine had right after it]} ---- */
 	steps: [],
-	done(name, from, p, who, gs) { this.steps.push({ name, from, p, who, gs, marks: who.map(Undos) }); if (this.steps.length > 30) this.steps.shift(); },
+	/* kits: the ones that played before */
+	done(name, from, p, who, gs, kits) { this.steps.push({ name, from, p, who, gs, kits, marks: who.map(Undos) }); if (this.steps.length > 30) this.steps.shift(); },
 	/* the same step grew (another sound set for the new beat) */
 	grew() { const s = this.steps[this.steps.length - 1]; if (s) s.marks = s.who.map(Undos); },
 	/* true: Undo was one of these and is taken care of */
@@ -71,6 +72,8 @@ const Beats = {
 			await Sync.pattern(s.from, true, ds.some(d => d.now !== s.from));
 			for (let n = 0; n < 60 && !ds.every(d => d.now === s.from && d.queued < 0); n++) await new Promise(r => setTimeout(r, 50));
 		}
+		/* with extended patterns off a pattern brings no kit: the one from before again, the new beat's is empty in a moment */
+		await Promise.all(s.who.map((i, j) => s.kits && s.kits[j] !== models[i].kit && models[i].kitOf(s.p) === models[i].kit ? machines[i].send(i ? { op: "loadKit", k: s.kits[j], force: true } : { op: "kitLoad", k: s.kits[j], force: true }) : null));
 		const r = await Promise.all(s.who.map(i => machines[i].send({ op: "undo" })));
 		await this.counted(s, 1);
 		this.bank(-1); paint();
@@ -82,10 +85,20 @@ const Beats = {
 	last: 0,	/* the set the next one starts with */
 	sets(i) { const c = models[i].d.catalogue; return c && c.starters || []; },
 	get names() { return this.sets(U.mach).map((s, n) => ({ ...s, both: [0, 1].map(i => this.sets(i)[n]) })); },
+	/* a song that is on picks the patterns itself: off, on both, as tapping a pattern needs it */
+	async noSong() {
+		const l = (U.sync ? [0, 1] : [U.mach]).filter(i => models[i].songMode);
+		if (!l.length) return true;
+		await Promise.all(l.map(i => machines[i].send({ op: "seqMode", song: false })));
+		for (let n = 0; n < 60 && l.some(i => models[i].songMode); n++) await new Promise(r => setTimeout(r, 50));
+		if (!l.some(i => models[i].songMode)) return true;
+		say("SONG MODE IS ON. TURN IT OFF FIRST"); return false;
+	},
 	async fresh() {
 		if (this.busy) return;
 		this.busy = true;
 		try {
+			if (!await this.noSong()) return;
 			const who = this.who, from = D().now;
 			if (!await this.read(who)) { say("STILL READING. TRY AGAIN"); return; }
 			const p = this.freePattern(who, from);
@@ -106,7 +119,7 @@ const Beats = {
 			}));
 			this.now.set = set;
 			if (!ok.every(Boolean)) { ds.forEach(d => { d.picked = null; }); this.now = null; return; }
-			this.done("NEW BEAT", from, p, who, g);
+			this.done("NEW BEAT", from, p, who, g, fromKit);
 			await this.landed(who, p, k);
 			/* while something plays it starts now: steps tapped before the old pattern ends would go into that one */
 			const there = await Sync.pattern(p, true, true);
@@ -189,6 +202,7 @@ const Beats = {
 		if (this.busy) return;
 		this.busy = true;
 		try {
+			if (!await this.noSong()) return;
 			const who = this.who, ds = who.map(i => models[i]), from = D().chosen;
 			if (who.every(i => models[i].empty(from))) { say(`${patName(from)} IS EMPTY`); return; }
 			if (!await this.read(who)) { say("STILL READING. TRY AGAIN"); return; }
@@ -203,7 +217,7 @@ const Beats = {
 				return k[j] == null || (await m.send({ op: "patternKit", p, v: k[j], ...c })).ok;
 			}));
 			if (!ok.every(Boolean)) return;
-			this.done("COPY", D().now, p, who, g);
+			this.done("COPY", D().now, p, who, g, ds.map(d => d.kit));
 			S().bank = p >> 4;
 			await this.landed(who, p, k);	/* else the copy would start with the kit that its place had before */
 			const text = k.some(x => x == null) ? `${patName(p)} SHARES ${patName(from)}'S SOUNDS: NO FREE KIT` : `${patName(p)} IS A COPY OF ${patName(from)}`;

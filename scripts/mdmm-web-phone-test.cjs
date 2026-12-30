@@ -1209,9 +1209,21 @@ fs.mkdirSync(SHOTS, { recursive: true });
         md.mark("trig", 2, 5, !md.marks(2).trig.has(5), machines[0].gesture()); await z(300);
         Acts.undo(); await z(200); out["Undo says what it takes back"] = Lcd.text === "UNDONE: TRIG, TRACK 3 STEP 6";
         // changed while the state is not asked for: it is in the journal
-        await z(300); machines[0].journal.clear(); md.mark("trig", 2, 5, !md.marks(2).trig.has(5), machines[0].gesture()); await z(300);
-        out["a change is kept by itself"] = machines[0].journal.has("pattern:0");
+        await z(300); machines[0].journal.clear(); md.mark("trig", 2, 5, !md.marks(2).trig.has(5), machines[0].gesture());
+        out["a change is kept by itself"] = await until(() => machines[0].journal.has("pattern:0"), 1000);
+        await z(300);
         Acts.undo(); await z(300);
+        // extended patterns off: a pattern brings no kit, and Undo of a new beat still brings the sounds back
+        await machines[0].send({ op: "extended", on: false }); await until(() => md.d.global && !md.d.global.extendedMode, 3000);
+        const kit0 = md.kit; await transport(true); await z(600); await Beats.fresh(); Acts.close(); await z(500); Acts.undo();
+        out["Undo of a new beat with extended patterns off: the old kit"] = (await until(() => !Beats.backing && md.kit === kit0 && !md.kitEmpty(kit0), 8000)) && JSON.stringify(md.K.tracks[0].synth) === JSON.stringify(md.d.kits[kit0].tracks[0].synth);
+        await transport(false); await z(400);
+        await machines[0].send({ op: "extended", on: true }); await until(() => md.d.global && md.d.global.extendedMode, 3000);
+        // a song that is on: New beat turns it off on both
+        await Promise.all(machines.map((m) => m.send({ op: "seqMode", song: true }))); await until(() => all((d) => d.songMode), 3000);
+        const at0 = models.map((d) => d.now); await Beats.fresh(); Acts.close();
+        out["New beat in song mode: pattern mode, the new beat on both"] = all((d) => !d.songMode && d.empty(d.now) && d.now === md.now && d.kitOf(d.now) === d.kit) && md.now !== at0[0];
+        Acts.undo(); await until(() => !Beats.backing && all((d, i) => d.now === at0[i]), 6000);
         Acts.sheet("files"); await z(200);
         out["Files: New, Open, Save"] = ["newProject", "open", "save"].every((a) => document.querySelector(`.sheet [data-a="${a}"]`));
         Acts.newProject(); await z(200);
