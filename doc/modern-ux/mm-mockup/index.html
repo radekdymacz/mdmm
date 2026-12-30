@@ -11147,14 +11147,15 @@ function show(v,all){
   if(put(S,"song",v.song,was.song)||v.song!==undefined&&v.songSlot!==was.songSlot){S.songSlot=v.songSlot;S.songSel=Math.min(S.songSel||0,S.song.length-1);doc=true}
   if(put(S,"songs",v.songs,was.songs)&&S.ws==="song")doc=true;	/* the song slots' names are on the Song page only: the 24 songs read at the start redraw no other */
   if(put(S,"mmap",v.mmap,was.mmap)){S.mmapSel=Math.min(S.mmapSel||0,S.mmap.length-1);doc=true}
-  /* the machine's own mutes (by track number; null: not known) */
+  /* the machine's own mutes (by track number; null: not known). The machine can come before the kit: T7-T16 are not there
+     yet then, and get theirs when they are, since setSynthTracks shows the whole view again */
   const solo=allTr().some(x=>x.solo);
-  if(v.mutes&&!solo)v.mutes.forEach((m,i)=>{if(m!=null&&m!==was.mutes?.[i]&&!!trk(i).mute!==m){trk(i).mute=m;doc=true}});
+  if(v.mutes&&!solo)v.mutes.forEach((m,i)=>{if(m!=null&&trk(i)&&m!==was.mutes?.[i]&&!!trk(i).mute!==m){trk(i).mute=m;doc=true}});
   /* POLY is the machine's audio mode; the keyboard's other modes are the page's */
   if(v.poly!=null&&v.poly!==was.poly){const m=v.poly?"poly":S.mode==="poly"?"normal":S.mode;if(m!==S.mode){S.mode=m;doc=true}}
   /* 0.6 wave 9: POLY's track is the machine's track in focus. The page follows it (a reload, POLY or TRACK pressed on
      the machine, a refused move): its track is selected, and nothing is pressed for it (polyFollows) */
-  if(S.mode==="poly"&&v.focus!=null&&v.focus!==S.polyT){S.polyT=v.focus;if(asgT()!==v.focus)S.sel=isMidiT(S.sel)&&(S.ws==="seq"||S.ws==="sound")?sideT(v.focus,true):v.focus;doc=true}
+  if(S.mode==="poly"&&v.focus!=null&&trk(v.focus)&&v.focus!==S.polyT){S.polyT=v.focus;if(asgT()!==v.focus)S.sel=isMidiT(S.sel)&&(S.ws==="seq"||S.ws==="sound")?sideT(v.focus,true):v.focus;doc=true}
   if(doc)pruneLocks();
   if(seq)autoRange(S.sel)}
  if(top)renderTop();

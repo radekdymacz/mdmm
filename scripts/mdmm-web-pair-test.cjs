@@ -40,7 +40,7 @@ function inPage() {
 	let p, F;
 	const open = async (hash = "") => {
 		p = await c.newPage();
-		p.on("console", m => { if (m.type() !== "log" && !/ScriptProcessorNode|AudioContext was not allowed/.test(m.text())) log.push(m.type() + ": " + m.text().slice(0, 400)); });
+		p.on("console", m => { if ((m.type() !== "log" || /page error/.test(m.text())) && !/ScriptProcessorNode|AudioContext was not allowed/.test(m.text())) log.push(m.type() + ": " + m.text().slice(0, 400)); });
 		p.on("pageerror", e => log.push("PAGEERROR " + String(e.stack || e).slice(0, 500)));
 		await p.goto(url + hash); await p.waitForFunction(() => window.Pair && Pair.state.sides.length === 2 && Pair.state.sides.every(Boolean)); await wait(2500);
 		const f = p.frames().filter(x => x !== p.mainFrame()); F = [];

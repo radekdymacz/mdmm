@@ -66,7 +66,7 @@ function wav() {
 	let visits = 0;
 	const open = async () => {
 		const p = await c.newPage();
-		p.on("console", m => { if (m.type() !== "log" && !/AudioContext was not allowed/.test(m.text())) log.push(m.type() + ": " + m.text().slice(0, 400)); });
+		p.on("console", m => { if ((m.type() !== "log" || /page error/.test(m.text())) && !/AudioContext was not allowed/.test(m.text())) log.push(m.type() + ": " + m.text().slice(0, 400)); });
 		p.on("pageerror", e => log.push("PAGEERROR " + String(e.stack || e).slice(0, 500)));
 		await p.goto(url); await p.waitForFunction(() => window.mdmmWeb && window.gm);
 		await p.evaluate(listen);
@@ -92,6 +92,12 @@ function wav() {
 		ck("a note on T16", (await t16()) === 1, await t16());
 		ck("T16 mutes", (await p.evaluate(() => window.__cmd({ op: "mute", t: 21, on: true }))).ok); await p.waitForTimeout(500);
 		ck("  and the page shows it", await p.evaluate(() => S.tracks[21].mute && window.__mach.mutes.more === 512));
+		/* at the start the machine comes before the kit, with its mutes and POLY's track: T7-T16 are not there yet */
+		ck("mutes and POLY's track that come before T7-T16 are kept", await p.evaluate(() => {
+			const v = SHOWN, early = { mutes: Array.from({ length: 22 }, (_, i) => i === 21), poly: true, focus: 13 };
+			setSynthTracks(6); SHOWN = {}; S.mode = "normal"; show(early); show({ ...v, ...early });
+			const ok = S.tracks[21].mute && !S.tracks[20].mute && S.polyT === 13 && S.sel === 13; show(v, true); return ok;
+		}));
 		await p.evaluate(() => window.__cmd({ op: "mute", t: 21, on: false })); await p.screenshot({ path: D + "mm-sixteen.png" });
 		await p.click('#rail .th[data-sel="0"] .nm'); await p.waitForTimeout(300); after = await key();
 	}
@@ -158,6 +164,6 @@ function wav() {
 	}
 	ck("plays from a song row", heard.join() === "1,2,0", heard.join()); await p.keyboard.press("Space");
 	await p.setViewportSize({ width: 1000, height: 700 }); await p.waitForTimeout(400); await p.screenshot({ path: D + which + "-small.png" });
-	console.log("console:", log.join("\n") || "clean"); console.log(bad ? bad + " FAILED" : "ALL OK");
+	console.log("console:", log.join("\n") || "clean"); if (log.length) bad++; console.log(bad ? bad + " FAILED" : "ALL OK");
 	await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error("CRASH", e.message.slice(0, 600)); process.exit(1); });
