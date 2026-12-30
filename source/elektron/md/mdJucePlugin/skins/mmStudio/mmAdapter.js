@@ -50,6 +50,7 @@
 	const isSynth = t => t < SYNTH_TRACKS || t >= 12;
 	const synthTracks = () => [...Array(SYNTH_TRACKS).keys(), ...(MmView.sixteen(machine) ? [12, 13, 14, 15, 16, 17, 18, 19, 20, 21] : [])];
 	let SLOTS = 128;
+	let readAt = 0;	// since when the background read runs (renderPst)
 
 	/* ---------------- what the core shows (DESIGN-UNIFY.md 4.3, 4.4) ---------------- */
 	/* The documents as the plug-in published them: one store (deskDocs.js), never written by a gesture, with
@@ -698,9 +699,10 @@
 			if (!window.MMView) return;	// the mockup's first render, before its view is there
 			const r = machine?.recv, caps = machine?.capabilities, manual = caps?.values?.dumps === "manual";
 			const on = r && (r.sending > 0 || r.state === "entering" || r.state === "parked");
-			const l = machine?.loading;
+			const l = machine?.loading, reads = machine?.input && l && l.done < l.total;
+			readAt = reads ? readAt || Date.now() : 0;	/* a read of a few seconds is over before anyone needs its count: shown from the fifth second on */
 			if (manual && r?.waiting) V().setPst("SEND " + r.waiting, "Edits wait for the Monomachine's SYSEX RECV screen: click for how to send them. " + (caps.reasons?.recvSession || ""), true);
-			else if (machine?.input && l && l.done < l.total) V().setPst(`${l.done}/${l.total}`, "Reading the machine's patterns, kits and songs in the background: edit away, the library fills in.", false, l.done / l.total);
+			else if (reads && Date.now() - readAt > 5000) V().setPst(`${l.done}/${l.total}`, "Reading the machine's patterns, kits and songs in the background: edit away, the library fills in.", false, l.done / l.total);
 			else if (on) V().setPst(r.sending > 0 ? "RECV " + r.sending : "RECV", "The machine is on GLOBAL › SYSEX RECV and takes the edits (" + r.state + ", " + r.received + " received).", false);
 			else if (link?.on) { const s = DeskTransport.linkSlot(); V().setPst(s.text, s.tip, false); }
 			/* P7: the machine follows an external clock (in a DAW: the host's, set by the plug-in): CONTROL IN

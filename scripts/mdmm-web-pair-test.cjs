@@ -24,8 +24,11 @@ function inPage() {
 		if (this instanceof AudioWorkletNode && d !== this.context.destination && !this.__tap) {	// not the limiter at the end
 			this.__tap = true;
 			const p = this.context.createScriptProcessor(2048, 1, 1), t = { first: 0, frames: 0, on: false };
-			p.onaudioprocess = e => { const x = e.inputBuffer.getChannelData(0); t.peak = Math.max(t.peak || 0, ...x.map(Math.abs)); if (t.hits) x.forEach((v, n) => { const f = Math.round(e.playbackTime * 44100) + n; if (Math.abs(v) > .12) { if (f - (t.loud ?? -1e9) > 3000) t.hits.push(f); t.loud = f; } }); if (t.on && !t.first) { const i = x.findIndex(v => Math.abs(v) > 5e-3); if (i >= 0) t.first = Math.round(e.playbackTime * 44100) + i; } };
+			p.onaudioprocess = e => { const x = e.inputBuffer.getChannelData(0); t.peak = Math.max(t.peak || 0, ...x.map(Math.abs)); if (t.on && !t.first) { const i = x.findIndex(v => Math.abs(v) > 5e-3); if (i >= 0) t.first = Math.round(e.playbackTime * 44100) + i; } };
 			k.call(this, p); k.call(p, this.context.destination); all.push(t); this.__p = p;
+			/* what begins when, to the frame (2.5 times as loud as the 20 ms before): in the audio thread, a ScriptProcessor's own time is up to 25 ms off */
+			const from = this, code = `registerProcessor("tap-hits", class extends AudioWorkletProcessor { constructor() { super(); this.last = -1e9; this.was = Array(8).fill(0); } process(i) { const x = i[0] && i[0][0]; if (x) { const quiet = Math.max(.008, ...this.was); let top = 0; for (let n = 0; n < x.length; n++) { const v = Math.abs(x[n]); if (v > 2.5 * quiet && currentFrame + n - this.last > 3000) this.port.postMessage(this.last = currentFrame + n); top = Math.max(top, v); } this.was.shift(); this.was.push(top); } return true; } })`;
+			this.context.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)).catch(() => { }).then(() => { const h = new AudioWorkletNode(this.context, "tap-hits", { numberOfInputs: 1, numberOfOutputs: 0 }); h.port.onmessage = e => { if (t.hits) t.hits.push(e.data); }; k.call(from, h); });
 		}
 		return k.call(this, d, ...a);
 	};
@@ -419,7 +422,7 @@ function inPage() {
 
 	/* the click: one switch for both, one machine clicks. The count-in: four beats of the recording machine, then both start together */
 	const ticks = () => p.evaluate(() => Pair.state.sides.map(s => /^true/.test(s.ticks || "")).join()), switches = () => Promise.all(F.map(f => f.evaluate(() => [DeskClick.click, DeskClick.count].join())));
-	const hits = on => p.evaluate(on => __taps.map(t => { const h = t.hits; t.hits = on ? [] : null; t.loud = -1e9; return h; }), on);
+	const hits = on => p.evaluate(on => __taps.map(t => { const h = t.hits; t.hits = on ? [] : null; return h; }), on);
 	await front(0); await F[0].evaluate(() => { DeskClick.set("click", true); }); await wait(300); const c0 = [await ticks(), ...await switches()];
 	await front(1); await wait(300); const c1 = await ticks(); await F[1].evaluate(() => { DeskClick.set("click", false); }); await wait(300);
 	ck("one click for both, from the machine in front", c0[0] === "true,false" && c0[1] === c0[2] && c1 === "false,true" && (await ticks()) === "false,false" && !(await switches()).join().includes("true"), [c0, c1, await ticks()]);
@@ -429,8 +432,8 @@ function inPage() {
 		await wait(3 * beat - 200); const early = (await st()).sides.some(s => s.playing), on = await both(true), took = Date.now() - at; await wait(1000);
 		const h = (await hits(false)).sort((a, b) => a[0] - b[0]), rec = await F[i].evaluate(i => !!(i ? S.rec : V.rec), i), other = await F[1 - i].evaluate(i => !!(i ? S.rec : V.rec), 1 - i);
 		const counted = h[0].slice(0, 4), gaps = counted.slice(1).map((f, n) => Math.round((f - counted[n]) / 44.1)), firsts = [h[0][4], h[1][0]].map(f => (f - counted[0]) / 44.1 - 4 * beat);
-		ck(`count-in on the ${i ? "MM" : "MD"}: four beats, then both play`, !early && on && took < 4 * beat + 900 && gaps.every(g => Math.abs(g - beat) < 8) && rec && !other, [took, beat, gaps, rec, other]);
-		ck("  heard on one machine, and both meet the count (ms)", firsts.every(f => Math.abs(f) < 12), firsts);
+		ck(`count-in on the ${i ? "MM" : "MD"}: four beats, then both play`, !early && on && took < 4 * beat + 900 && gaps.every(g => Math.abs(g - beat) < 1.1) && rec && !other, [took, beat, gaps, rec, other]);
+		ck("  heard on one machine, and both meet the count (ms)", firsts.every(f => Math.abs(f) < 5), firsts);
 		await wait(400); const still2 = (await st()).sides.every(s => s.playing); await send(i, { op: "stop" }); ck("  one start, and both stop", still2 && await both(false)); await wait(300);
 	}
 	for (const [how, i] of [["the same key", 0], ["PLAY in the other tab", 1]]) {

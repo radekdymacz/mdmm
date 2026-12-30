@@ -168,6 +168,7 @@ const kitName = k => "K" + String(k + 1).padStart(2, "0") + " " + (V.kitNames[k]
 /* TX LED: lit while the desk has an edit on the wire (machine.desk.tx), and briefly for every command. */
 let txT; function tx() { const l = $("#txled"); if (!l) return; l.classList.add("on"); clearTimeout(txT); txT = setTimeout(syncTx, 90); }
 /* P7: the sync slot on LCD line 2 (fixed width): SEND while an edit is on its way, SYNC when the machine shows them all */
+let readAt = 0;	/* a read of a few seconds is over before anyone needs its count: shown from the fifth second on */
 function syncTx() {
 	const l = $("#txled"), t = $("#synct"), f = $("#syncf"); if (!l) return;
 	/* the machine follows an external clock (in a DAW: the host's tempo and transport, set by the plug-in) */
@@ -175,7 +176,8 @@ function syncTx() {
 	/* the slot by priority: the background read of the library (READ n/m and its bar), then SEND, HOST, SYNC */
 	const link = DeskTransport.linkSlot();
 	const left = (machineState().desk || {}).loading || 0, done = Object.keys(Docs.patterns).length + Object.keys(Docs.kits).length + Object.keys(Docs.songs).length;
-	const reading = left > 0 && V.input;
+	readAt = left > 0 && V.input ? readAt || Date.now() : 0;
+	const reading = readAt > 0 && Date.now() - readAt > 5000;
 	if (f) { f.classList.toggle("read", reading); f.style.setProperty("--rf", reading ? (done / (done + left)).toFixed(3) : 0); }
 	l.classList.toggle("on", V.tx); if (t) t.textContent = reading ? `${done}/${done + left}` : V.tx ? "Send" : link ? link.text : host ? "Host" : "Sync";
 	if (f && reading) f.title = "Reading the machine's patterns, kits and songs in the background: edit away, the library fills in";
