@@ -597,6 +597,7 @@ namespace mmDesk
 		// B-067: the macro's cursor goes to the active global (ENTER on another slot would make it active)
 		if(activeSlot() >= 0)
 			m_recv.activeGlobal = activeSlot() & 7;
+		m_recv.leaveSoon = m_clockGlobal && m_activateGlobal >= 0;
 		auto out = m_recv.tick(_now, m_tel);
 		if(!out.keys.empty() && m_port.pressKeys)
 			m_port.pressKeys(out.keys);

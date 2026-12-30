@@ -995,6 +995,19 @@ function(mdmm_plugin_targets)
 	set_tests_properties(mmMoreTracksSessionTest PROPERTIES LABELS "Integration" TIMEOUT 180)
 	set_property(TARGET mmMoreTracksSessionTest PROPERTY FOLDER "Elektron/test")
 
+	# Ableton Link and the ROM's Monomachine: PLAY at any time after LINK on (its new GLOBAL is stored seconds before the machine
+	# runs on it). Skips (77) without GEARMULATOR_MM_FIRMWARE_BIN, and with another Link app on the network.
+	add_executable(mdLinkFirmwareTest mdLinkFirmwareTest.cpp)
+	target_link_libraries(mdLinkFirmwareTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdLinkFirmwareTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdLinkFirmwareTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mdLinkFirmwareTest COMMAND mdLinkFirmwareTest)
+	set_tests_properties(mdLinkFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 600 RUN_SERIAL TRUE
+		RESOURCE_LOCK AbletonLink)
+	set_property(TARGET mdLinkFirmwareTest PROPERTY FOLDER "Elektron/test")
+
 	# What a DAW can map (Ableton Configure, a Rack macro, Push): the host parameter list and a page edit as
 	# begin / value / end on the message thread. No ROM.
 	add_executable(mdAutomationHostGestureTest mdAutomationHostGestureTest.cpp)

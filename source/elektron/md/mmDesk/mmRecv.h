@@ -80,6 +80,8 @@ namespace mmDesk
 
 		int activeGlobal = 0;		// the GLOBAL slot that is active (0-7): the macro's cursor goes there (B-067)
 		double idleMs = 3000;		// parked and quiet this long -> leave
+		bool leaveSoon = false;		// nothing more is expected and the dump sent waits for the machine to be off this screen
+		double soonMs = 150;		// (a global is applied only then): leave this long after it, once it is taken
 		double timeoutMs = 3000;	// a screen that does not come -> retry
 		int maxFailures = 2;		// failed tries (each three attempts, then a pause) before the queue is given up
 		double maxWaitMs = 45000;	// a dump queued this long and not sent is given up, whatever the screen says

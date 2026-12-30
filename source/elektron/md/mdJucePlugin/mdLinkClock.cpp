@@ -82,6 +82,7 @@ namespace mdJucePlugin
 				m_wasOn = false;
 				m_follower.reset();
 				m_waiting.store(false, std::memory_order_relaxed);
+				m_running.store(false, std::memory_order_relaxed);
 				m_wasEverOn = true;
 			}
 			// Off again: a stopped transport. Without one the processor takes its host for playing, at the last tempo it
@@ -112,6 +113,7 @@ namespace mdJucePlugin
 		b.restart = m_restart.load(std::memory_order_acquire);
 		const auto t = m_follower.process(b);
 		m_waiting.store(m_follower.waiting(), std::memory_order_relaxed);
+		m_running.store(m_follower.playing(), std::memory_order_relaxed);
 		return t;
 	}
 }

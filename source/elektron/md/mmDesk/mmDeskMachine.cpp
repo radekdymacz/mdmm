@@ -174,7 +174,7 @@ namespace mmDesk
 			++m_wavesGaveUp;
 		m_waveRecv = {};
 		m_manualWaves.clear();
-		m_reactivateGlobal = false;
+		m_reactivateGlobal = m_clockGlobal = false;
 		m_started = false;
 		m_poly = -1;
 		m_recordReads = {};
@@ -383,6 +383,7 @@ namespace mmDesk
 		{
 			sendActiveGlobal(m_activateGlobal);
 			m_activateGlobal = -1;
+			m_clockGlobal = false;
 		}
 		pumpTranspose(_view);
 		pumpTransport();
@@ -576,6 +577,10 @@ namespace mmDesk
 		v.set("streamSending", m_stream.sending(now()));
 		v.set("roundTripMs", m_lastRoundTripMs);
 		v.set("hostClock", m_hostClock.on);
+		// The active global as the documents say it is what the machine runs on: false from its dump until it was made active
+		// again (0x56), which waits until SYSEX RECV is left (RecvSession). Till then the machine plays by the
+		// old settings: with CLOCK IN and TRANSPORT IN new in it, a Start is lost.
+		v.set("globalApplied", m_activateGlobal < 0 && m_chooseGlobal < 0 && !(m_curGlobal >= 0 && m_pushes.busy({Kind::Global, static_cast<uint8_t>(m_curGlobal & 7)})));
 		// B-202: SYSEX RECV's counts (a dump the firmware refused is an error) and the last read-back answered with an
 		// older document, with how long ago
 		v.set("recvTaken", static_cast<int>(m_tel.recvCount));

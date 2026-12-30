@@ -785,6 +785,8 @@ namespace mdJucePlugin
 			const auto st = m_desk->status();
 			if(const auto* c = st.find("hostClock"))
 				f.ownClock = c->isBool() && !c->asBool();
+			if(const auto* a = st.find("globalApplied"))
+				f.applied = !a->isBool() || a->asBool();
 			activeSync(m_desk->documents(), f);
 			return f;
 		}

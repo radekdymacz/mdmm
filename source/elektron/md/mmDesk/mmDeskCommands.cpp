@@ -501,7 +501,10 @@ namespace mmDesk
 			m_hostClock = {};
 			const int sync = static_cast<int>(s->asNumber());
 			if(MmModel::syncIn(it->second) != sync)
+			{
+				m_clockGlobal = true;
 				pushDump(ref, ed::encodeMmGlobal(MmModel::withSyncIn(it->second, sync)));
+			}
 			return ok();
 		}
 		if(flag(_m, "start"))
@@ -510,6 +513,7 @@ namespace mmDesk
 		// review 1 (I-026): MIDI SYNC CLOCK IN (with TRANSPORT IN) is the switch; the machine's own clock the person chose stays
 		if(!m_hostClock.wants(!g, flag(_m, "project")))
 			return ok(m_hostClock.on ? "" : "The machine runs on its own clock (GLOBAL " + std::to_string(ref.slot + 1) + ": CLOCK IN off)");
+		m_clockGlobal = flag(_m, "start");	// Ableton Link goes on
 		pushDump(ref, ed::encodeMmGlobal(*g));
 		return ok("The machine follows the host's tempo and transport (GLOBAL " + std::to_string(ref.slot + 1) + ": MIDI SYNC CLOCK IN, TRANSPORT IN)");
 	}

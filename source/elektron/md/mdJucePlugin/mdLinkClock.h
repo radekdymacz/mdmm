@@ -48,6 +48,7 @@ namespace mdJucePlugin
 		double tempo() const;		// the session's (message thread)
 		bool playing() const;		// the session's transport (message thread)
 		bool waiting() const { return m_waiting.load(std::memory_order_relaxed); }	// for the bar
+		bool running() const { return m_running.load(std::memory_order_relaxed); }	// the machine was given its Start
 
 		// ---- audio thread ----
 
@@ -59,7 +60,7 @@ namespace mdJucePlugin
 	private:
 		struct Peer;
 		const std::unique_ptr<Peer> m_peer;
-		std::atomic<bool> m_enabled{false}, m_ready{false}, m_waiting{false};
+		std::atomic<bool> m_enabled{false}, m_ready{false}, m_waiting{false}, m_running{false};
 		std::atomic<double> m_latency{0.0};
 		std::atomic<uint32_t> m_restart{0};
 		LinkFollower m_follower;

@@ -30,6 +30,9 @@ namespace mdJucePlugin
 
 		static constexpr int g_follows = 3;			// tempo external, transport taken
 		static constexpr double g_repeatMs = 2000;	// the machine is asked again (as a DAW's plug-in does)
+		static constexpr double g_settleMs = 300;	// from the global made active (0x56) to a Start the machine takes
+		static constexpr double g_startMs = 1500;	// a Start the machine has not played on after this long was lost
+		static constexpr int g_starts = 3;			// and is given again at the next bar, so many times
 
 		struct Port
 		{
@@ -47,6 +50,7 @@ namespace mdJucePlugin
 			bool ownClock = false;		// the person set the machine's own clock in GLOBAL
 			int slot = -1;				// the active global's slot, -1 not known
 			int sync = -1;				// its digit (above), -1 not known
+			bool applied = true;		// the machine runs on that global, not only holds it (the Monomachine: once SYSEX RECV is left)
 		};
 
 		LinkSession(LinkClock& _clock, juce::PropertySet& _settings, Port _port)
@@ -112,6 +116,8 @@ namespace mdJucePlugin
 				if(!m_clock.playing())
 				{
 					m_clock.play();
+					if(!m_follows)
+						return Answer{true, "Starts at a bar of the Link session, once the machine has its new clock setting."};
 					return Answer{true, m_clock.peers() ? "Starts at the next bar of the Link session." : ""};
 				}
 				if(m_clock.waiting() || !m_follows)
@@ -199,6 +205,8 @@ namespace mdJucePlugin
 			m_clock.enable(true, _bpm);
 			m_settings.setValue("linkOn", true);
 			m_set = m_follows = m_play = false;
+			m_unappliedMs = -g_repeatMs;
+			m_tries = 0;
 		}
 
 		void turnOff()
@@ -246,7 +254,13 @@ namespace mdJucePlugin
 				m_sentMs = _nowMs;
 				m_port.toDesk(m);
 			}
-			m_clock.setMachineReady(m_follows = _f.sync == g_follows);
+			// A global just written is only stored at first, and a Start before the machine runs on it is lost: the start
+			// waits, and comes at the next bar after. A machine that plays already is not stopped for it.
+			if(!_f.applied)
+				m_unappliedMs = _nowMs;
+			const bool applied = _nowMs - m_unappliedMs >= g_settleMs || (m_follows && m_clock.running());
+			m_clock.setMachineReady(m_follows = _f.sync == g_follows && applied);
+			startAgain(_f, _nowMs);
 			if(m_play && m_follows)
 			{
 				m_play = false;
@@ -255,6 +269,33 @@ namespace mdJucePlugin
 			}
 			if(const double bpm = m_clock.tempo(); std::abs(bpm - m_keptBpm) > 0.005)
 				m_settings.setValue("linkBpm", m_keptBpm = bpm);
+		}
+
+		// The machine got its Start and stands (its panel was busy, say): Start again at the next bar. Not once it has
+		// played: then something stopped it.
+		void startAgain(const Facts& _f, const double _nowMs)
+		{
+			if(!m_clock.playing())
+				m_tries = 0;
+			if(!m_clock.running())
+			{
+				m_startedMs = -1;
+				m_played = false;
+				return;
+			}
+			if(m_startedMs < 0)
+				m_startedMs = _nowMs;
+			// not at once: what the desk says may still be from before a Stop
+			if(_f.plays && _nowMs - m_startedMs >= g_startMs / 3)
+			{
+				m_played = true;
+				m_tries = 0;
+			}
+			if(m_played || _f.plays || m_tries >= g_starts || _nowMs - m_startedMs < g_startMs)
+				return;
+			++m_tries;
+			m_startedMs = _nowMs;
+			m_clock.restart();
 		}
 
 		void stepOff(const Facts& _f, const double _nowMs)
@@ -320,7 +361,11 @@ namespace mdJucePlugin
 		juce::PropertySet& m_settings;
 		Port m_port;
 		bool m_set = false;			// followHost went out for this machine and slot
-		bool m_follows = false;		// the active global says so
+		bool m_follows = false;		// the active global says so and the machine runs on it
+		double m_unappliedMs = -g_repeatMs;	// when the machine last did not run on it yet
+		double m_startedMs = -1;	// when the machine was given its Start, -1: it was not
+		bool m_played = false;		// and it has played since
+		int m_tries = 0;			// Starts given again
 		bool m_play = false;		// start the session once the machine follows
 		bool m_memory = false;		// the global's clock bytes are LINK's, not the person's
 		bool m_memorySaid = false;

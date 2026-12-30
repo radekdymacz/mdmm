@@ -123,6 +123,20 @@ namespace
 		for(double t = 4700; t < 40000 && r.state() != mmDesk::RecvSession::State::Failed; t += 100)
 			r.tick(t, screen(mmDesk::Screen::Main));
 		check(r.state() == mmDesk::RecvSession::State::Failed, "a screen that never comes fails after three tries");
+		{
+			// a global that is applied only off this screen (Ableton Link's): left soon, but not before it is taken
+			mmDesk::RecvSession link;
+			link.want({0xf0, 1, 0xf7});
+			link.tick(0, screen(mmDesk::Screen::Main));
+			link.tick(850, screen(mmDesk::Screen::GlobalEdit));
+			auto on = screen(mmDesk::Screen::GlobalEdit);
+			check(link.tick(860, on).sends.size() == 1, "a global goes out");
+			link.leaveSoon = true;
+			check(link.tick(1400, on).keys.empty() && link.parked(), "leaveSoon: stays until the machine has taken it");
+			on.recvCount = 1;
+			check(link.tick(1410, on).keys.empty() && link.parked(), "and a moment more");
+			check(link.tick(1600, on).keys == mmDesk::RecvSession::exitKeys(), "then EXIT, not after the idle time");
+		}
 		check(mmDesk::RecvSession::enterMacro().size() == 36, "the macro is 36 keys with GLOBAL 1 active (GLOBAL counts as one)");
 		{
 			// A loaded CI runner advances much less emulator time than wall time. The entry macro must

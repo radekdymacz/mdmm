@@ -83,7 +83,15 @@ namespace
 			session = std::make_unique<LinkSession>(clock, settings, std::move(p));
 		}
 		void step(const double _ms = 100) { now += _ms; session->step(facts, now); }
-		std::string link_(const char* _key, const bool _v) { auto m = msg("link"); m.set(_key, _v); return session->command(m, facts); }
+		std::string link_(const char* _key, const bool _v)
+		{
+			auto m = msg("link");
+			m.set(_key, _v);
+			const auto refused = session->command(m, facts);
+			// Link takes its state over on its own thread as it goes on: a tempo set in that moment would be lost
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+			return refused;
+		}
 		bool said(const char* _key) const { const auto* v = link.find(_key); return v && v->isBool() && v->asBool(); }
 		std::optional<LinkFollower::Transport> block() { return clock.process(g_frames, g_rate, 0, 0); }
 	};
@@ -210,6 +218,58 @@ namespace
 		m.link_("on", false);
 	}
 
+	// The Monomachine stores a changed global and runs on it only seconds later (SYSEX RECV left, SET ACTIVE GLOBAL): a
+	// Start before that is lost. Real blocks: the follower's bar comes in real time.
+	void lostStartTest()
+	{
+		Machine m;
+		const auto run = [&m](const int _ms, const auto& _until)
+		{
+			for(int i = 0; i < _ms / 10 && !_until(); ++i)
+			{
+				const auto t = m.block();
+				(void)t;
+				m.step(10);
+				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+			}
+			return _until();
+		};
+		const auto never = [] { return false; };
+		m.link_("on", true);
+		auto fast = msg("tempo");
+		fast.set("bpm", 240);	// a bar a second
+		m.session->take(fast, m.facts);
+		m.facts.applied = false;
+		m.step();
+		m.step();
+		check(m.facts.sync == 3, "the global says it follows, the machine does not run on it yet");
+		const auto a = m.session->take(msg("play"), m.facts);
+		check(a && a->ok && !a->note.empty() && m.clock.playing(), "PLAY then starts the session and says what it waits for");
+		check(!run(1500, [&] { return m.clock.running(); }) && m.said("waiting"), "no Start goes to the machine, the page says it waits");
+		m.facts.applied = true;
+		check(!run(200, [&] { return m.clock.running(); }), "nor right after the global is made active");
+		check(run(2000, [&] { return m.clock.running(); }), "then it starts at a bar");
+		m.facts.plays = true;
+		run(700, never);
+		m.facts.applied = false;	// another setting changed on the GLOBAL page while it plays
+		check(!run(1000, [&] { return !m.clock.running(); }), "a global written while it plays does not stop it");
+		m.facts.applied = true;
+		m.facts.plays = false;		// a song ended, its own STOP
+		check(!run(2500, [&] { return !m.clock.running(); }), "a machine that has played and stands is left alone");
+
+		m.session->take(msg("stop"), m.facts);
+		run(100, never);
+		m.session->take(msg("play"), m.facts);
+		check(run(2000, [&] { return m.clock.running(); }), "STOP and PLAY: started");
+		check(run(2500, [&] { return !m.clock.running(); }), "a Start the machine did not take: it is stopped");
+		check(run(2000, [&] { return m.clock.running(); }), "and started again at a bar");
+		int starts = 1;
+		bool was = true;
+		run(9000, [&] { const bool is = m.clock.running(); starts += is && !was; was = is; return false; });
+		check(starts == LinkSession::g_starts && m.clock.playing(), "three times at most, the session plays on");
+		m.link_("on", false);
+	}
+
 	// Blocks of both clocks in real time
 	struct Pair
 	{
@@ -243,7 +303,7 @@ namespace
 		p.a.setStartStopSync(true);
 		p.b.setStartStopSync(true);
 		p.a.enable(true, 124);
-		p.until(0.5, [&] { return false; });
+		p.until(1.5, [&] { return false; });	// Link takes the older session, and one within 0.5 s for as old
 		p.b.enable(true, 90);
 		if(!p.until(8, [&] { return p.a.peers() == 1 && p.b.peers() == 1; }))
 		{
@@ -302,6 +362,7 @@ int main()
 	if(othersOnTheNetwork())
 		return 77;
 	sessionTest();
+	lostStartTest();
 	const bool ran = pairTest();
 	std::printf(g_failed ? "%d failed\n" : "all ok\n", g_failed);
 	return g_failed ? 1 : ran ? 0 : 77;
