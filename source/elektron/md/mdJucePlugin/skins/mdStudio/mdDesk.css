@@ -2277,7 +2277,7 @@ header>.hlp{margin-right:auto}
 .shname,.ls .lsn,.ks .lsn,.ps .lsn{font-weight:400!important;color:var(--keysoft)}
 .shname{font-size:11px;letter-spacing:.01em}
 .shpad.empty .shname{color:var(--print3)}
-.shpad.cur .shname,.ls[aria-selected=true] .lsn{color:var(--creamtext)}
+.shpad.cur .shname,.ls.cur .lsn,.ps.cur .lsn{color:var(--creamtext)}
 .shtop small,.padd small,.ls .lsl,.mixscale i,.lvl .scale i{font-weight:400!important}
 /* the track list: the machine's name is read, its number and the M and S keys are found by their place */
 .rail .th .n:not(.fill){font-weight:400}
@@ -2570,8 +2570,10 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shmute.mt .shtop small{color:var(--print3)}
 .shmute .shname{color:inherit}
 #shmutes.one .shtop b{font-size:15px}
-#shmutes.one .shname{font-size:11px}
+#shmutes.one .shname{font-size:11px;line-height:13px;white-space:normal;overflow-wrap:break-word;text-overflow:clip}
 .shelf .shmute.under{opacity:.55}
+.shelf .shmute.none:not(.mt):not(.so){background:transparent;color:var(--print3);box-shadow:inset 0 0 0 1px var(--rule)}
+.shmute.none .shname{color:var(--print3)}
 .shelf .shmute.so{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -3px 0 var(--led)}
 .shmute.so .shtop small{color:var(--creamtext)}
 .shelf .shmute.down{transform:translateY(1px)}
@@ -2835,12 +2837,12 @@ html[data-tt=acc] #seq .st:not(.on),html[data-tt=swg] #seq .st:not(.on),html[dat
 .lb:hover .vl~.kvl,.lb.vsel .vl~.kvl{visibility:hidden}
 
 /* I-039: the marks on an arrangement cell (tempo, mutes, transpose): the words in the small line when every cell has room for them
-   (SongMarks.fit puts .rmkwide on the grid), else short letter codes (B M ± T) in the same line; the cell keeps its height either way */
+   (SongMarks.fit puts .wide on the cell's line), else short letter codes (B M ± T) in the same line; the cell keeps its height either way */
 .scell .rmk{font-style:normal;cursor:pointer}
 .scell .rmk .rt{display:none}
 .scell .rmk .rg{letter-spacing:-.6px}
-.slotgrid.rmkwide .rmk .rt{display:inline}
-.slotgrid.rmkwide .rmk .rg{display:none}
+.scell small.wide .rmk .rt{display:inline}
+.scell small.wide .rmk .rg{display:none}
 .scell small{white-space:nowrap}
 
 /* 0.8 (L4): the Control page's learn lines. The mapping count and the engine's pause sit under the matrix header, what a mapping

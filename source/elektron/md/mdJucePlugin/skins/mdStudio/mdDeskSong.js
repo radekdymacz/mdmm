@@ -260,8 +260,12 @@ function clickSong(e) {
 	return false;
 }
 document.addEventListener("change", e => { if (e.target.id !== "rowbpm") return; const v = Math.round(+e.target.value), r = V.song[S.songSel]; if (v && v !== r.bpm) rowSet(S.songSel, { ...r, bpm: Math.max(30, Math.min(300, v)) }); render(); });
-/* a right-click on a row: its actions (songRowMenu, shared/deskGenBar.js); on the time bar above too */
+/* a right-click on a row: its actions (songRowMenu, shared/deskGenBar.js); on the time bar above too; on a pattern's pad the shelf's menu (deskShelf.js) */
 document.addEventListener("contextmenu", e => {
+	const pd = e.target.closest?.(".songui .pgridp .padd"); if (pd && S.ws === "song") {
+		e.preventDefault(); const p = +(pd.dataset.addpat ?? pd.dataset.patgo ?? pd.dataset.chainpad);
+		Shelf.slotMenu(e, pd, "pat", p, "addpat" in pd.dataset ? [{ id: "song-add", label: "Add to the song", run: () => document.querySelector(`[data-addpat="${p}"]`)?.click() }] : []); return;
+	}
 	const c = S.ws === "song" && e.target.closest?.("#tl .scell[data-row],.durbar .db[data-row]"); if (!c) return;
 	const i = +c.dataset.row, r = V.song[i]; if (!r) return;
 	S.songSel = i; render();

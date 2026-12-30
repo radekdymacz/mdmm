@@ -299,11 +299,11 @@ function hearTrack(t) {
 	setTimeout(() => Bridge.send({ op: "noteOff", t, pitch: 0 }), 300);
 }
 document.addEventListener("contextmenu", e => {
-	const h = e.target.closest?.("#rail .th[data-sel]"); if (!h || S.ws === "sampler") return;
+	const h = e.target.closest?.("#rail .th[data-sel],.strips .strip[data-sel]"); if (!h || S.ws === "sampler") return;
 	const t = +h.dataset.sel, tr = V.tracks[t], page = S.ws === "seq" || S.ws === "sound"; if (t !== S.sel) select(t); if (S.ws === "seq") clearSel();
-	trackMenu(e, `${t + 1} ${tr.name}`, { what: S.ws === "sound" ? "Sound" : "Steps", mute: !!tr.mute, solo: S.soloSet.has(t), rKey: !KB.pads,
+	trackMenu(e, `${t + 1} ${tr.name}`, { what: S.ws === "mix" ? "" : S.ws === "sound" ? "Sound" : "Steps", mute: !!tr.mute, solo: S.soloSet.has(t), rKey: !KB.pads,
 		can: id => !!V.loaded && ({ hear: !V.playing && !V.rec, copy: page, paste: page, clear: page, random: page })[id] !== false,
-		run: id => ({ hear: () => hearTrack(t), mute: () => { userMute(t, !tr.mute); refreshAudible(); }, solo: () => document.querySelector(`#rail [data-solo="${t}"]`)?.click(),
+		run: id => ({ hear: () => hearTrack(t), mute: () => { userMute(t, !tr.mute); refreshAudible(); }, solo: () => document.querySelector(`#rail [data-solo="${t}"],.strip [data-solo="${t}"]`)?.click(),
 			machine: () => { if (S.ws !== "sound") { S.ws = "sound"; render(); } openPicker(); }, random: () => randomise(false) }[id] || (() => secAction(id)))() });
 }, true);
 /* key e.code plays track t until it is let go */

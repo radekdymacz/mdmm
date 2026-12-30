@@ -146,13 +146,13 @@ function legendFit(box) {
 for (const ev of ["mouseover", "focusin"]) document.addEventListener(ev, e => { const b = e.target.closest?.(".steplegend"); if (b) legendFit(b); });
 
 /* A right-click on a track's name: its actions, each the same as its key. page: {ready, mute, solo, playing, can(id), run(id)};
-   run gets the track selected already */
+   run gets the track selected already; no what (the mixer): without copy, paste, randomise and clear */
 function trackMenu(e, title, page) {
 	const it = (id, label, key, checked) => ({ id: "track-" + id, label, key, checked, enabled: page.can(id), run: () => page.run(id) });
 	e.preventDefault();
 	const at = e.target.getBoundingClientRect(), x = e.clientX || at.left + 8, y = e.clientY || at.bottom;
 	DeskMenu.open([it("hear", "Play once"), it("mute", "Mute", "M", page.mute), it("solo", "Solo", "", page.solo), "-", it("machine", "Change machine"),
-		it("copy", page.what + ": copy", "⌘C"), it("paste", page.what + ": paste", "⌘V"), it("random", page.what + ": randomise", page.rKey === false ? "" : "R"), "-", it("clear", page.what + ": clear", "Delete")], x, y, { title });
+		...(page.what ? [it("copy", page.what + ": copy", "⌘C"), it("paste", page.what + ": paste", "⌘V"), it("random", page.what + ": randomise", page.rKey === false ? "" : "R"), "-", it("clear", page.what + ": clear", "Delete")] : [])], x, y, { title });
 }
 /* Song: a right-click on a row of the arrangement selects it and offers its actions, the same as the keys under Selected
    row. row: {end: the END row, cmd: a loop, jump or halt row, first, last: no row to move past}; act: the page's songAction */

@@ -176,7 +176,7 @@ Shelf.connect({kits:128,nameLength:KNAME,ready:engReady,now:()=>({pat:HOST.playi
  slot:(op,kind,i,from)=>(kind==="pat"?{copy:patCopy,paste:patPaste,clear:patClear,put:p=>patPut(p,patSrc(from),"Copy")}
   :{copy:kitCopy,paste:kitPaste,clear:kitClear,saveAs:kitSaveAs,put:k=>kitPut(k,kitSrc(from),"Copy"),rename:k=>kitRename(k,from)})[op](i),
  /* the mute pads: the user's mutes and solos of the synth tracks, as the M and S keys of the rail make them; a solo lets go of the MIDI side's */
- mutes:{name:"Monomachine",ready:engReady,tracks:()=>synthT().map(i=>[trk(i),i]).map(([t,i])=>({name:t.m.replace("SWAVE-","SW-"),tip:`${tLabel(i)} ${t.m} · ${t.name}`,muted:!!t.mute,solo:!!t.solo,can:true})),
+ mutes:{name:"Monomachine",ready:engReady,tracks:()=>synthT().map(i=>[trk(i),i]).map(([t,i])=>({name:t.name||machName(t.m),empty:i>5&&t.m==="GND-SIN"&&!t.steps.slice(0,S.len).some(Boolean),tip:`${tLabel(i)} ${t.m} · ${t.name}`,muted:!!t.mute,solo:!!t.solo,can:true})),
   mute:list=>{list.forEach(([t,on])=>{trk(synthT()[t]).mute=on});mutesChanged()},solo:ts=>{synthT().forEach((n,t)=>{trk(n).solo=ts.includes(t)});mutesChanged()},allOn:()=>unmuteAll(),
   clock:()=>({playing:!!S.playing,step:S.step,len:S.len,ms:stepMs()})},
  tips:{now:escH(PTIP.now),save:escH(KTIP.save),kit:"Over unsaved edits the editor asks first"}});

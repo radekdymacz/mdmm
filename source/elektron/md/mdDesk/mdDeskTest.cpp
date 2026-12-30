@@ -1852,6 +1852,8 @@ namespace
 		desk.onDeviceSysex(ed::encodeMdKit(other));
 		send(R"({"op":"kitSaveAs","k":9,"id":2})");
 		check(asked("overwriteSlot") && !sent(ed::mdSaveKit(9)), "read, it holds a kit: the overwrite question");
+		send(R"({"op":"kitRename","k":9,"name":"SIXTH","id":22})");
+		check(lastOf("result")->find("ok")->asBool() && !asked("overwriteSlot"), "a kit that does not play renamed: only its name changes, no question");
 
 		// no edits: nothing to lose, a pattern not read yet plays at once
 		send(R"({"op":"select","p":19,"id":3})");

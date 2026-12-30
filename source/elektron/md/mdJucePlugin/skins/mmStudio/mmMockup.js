@@ -493,13 +493,13 @@ function legendFit(box) {
 for (const ev of ["mouseover", "focusin"]) document.addEventListener(ev, e => { const b = e.target.closest?.(".steplegend"); if (b) legendFit(b); });
 
 /* A right-click on a track's name: its actions, each the same as its key. page: {ready, mute, solo, playing, can(id), run(id)};
-   run gets the track selected already */
+   run gets the track selected already; no what (the mixer): without copy, paste, randomise and clear */
 function trackMenu(e, title, page) {
 	const it = (id, label, key, checked) => ({ id: "track-" + id, label, key, checked, enabled: page.can(id), run: () => page.run(id) });
 	e.preventDefault();
 	const at = e.target.getBoundingClientRect(), x = e.clientX || at.left + 8, y = e.clientY || at.bottom;
 	DeskMenu.open([it("hear", "Play once"), it("mute", "Mute", "M", page.mute), it("solo", "Solo", "", page.solo), "-", it("machine", "Change machine"),
-		it("copy", page.what + ": copy", "⌘C"), it("paste", page.what + ": paste", "⌘V"), it("random", page.what + ": randomise", page.rKey === false ? "" : "R"), "-", it("clear", page.what + ": clear", "Delete")], x, y, { title });
+		...(page.what ? [it("copy", page.what + ": copy", "⌘C"), it("paste", page.what + ": paste", "⌘V"), it("random", page.what + ": randomise", page.rKey === false ? "" : "R"), "-", it("clear", page.what + ": clear", "Delete")] : [])], x, y, { title });
 }
 /* Song: a right-click on a row of the arrangement selects it and offers its actions, the same as the keys under Selected
    row. row: {end: the END row, cmd: a loop, jump or halt row, first, last: no row to move past}; act: the page's songAction */
@@ -1228,7 +1228,11 @@ const SongSlots = (() => {
 	}
 
 	/* the column; called right before the page puts it in (it notes whether the focus is in it now) */
+	/* what the page's columns were scrolled to: a render makes them anew, and a second click must find the same key there */
+	const SCROLLS = [".songleft", ".songlib .libgrid", "#tl", ".arrcard"];
+	let scrolled = [];
 	function html() {
+		scrolled = doc()?.querySelectorAll ? SCROLLS.map(q => [q, doc().querySelector(q)?.scrollTop || 0]) : [];
 		const m = host.model(), a = doc()?.activeElement;
 		if (a && a.closest && a.closest(".songlib")) refocus = true;
 		if (sel == null || m.cur !== lastCur) { sel = m.cur; lastCur = m.cur; }
@@ -1248,6 +1252,7 @@ const SongSlots = (() => {
  <div class="libgrid songs" role="listbox" aria-label="${m.count} song slots">${m.slots.map((x, i) => slotHtml(x, i, m)).join("")}</div></aside>`;
 	}
 	function afterRender() {
+		for (const [q, y] of scrolled) { const e = y && doc().querySelector(q); if (e) e.scrollTop = y; }
 		const c = column(); if (!c) return;
 		const inp = c.querySelector("#slin");
 		/* a page that renders while a name is typed (the MM's does not hold) keeps what was typed: naming.text */
@@ -1291,6 +1296,14 @@ const SongSlots = (() => {
 		else if (a === "clear") { if (loaded && !empty(s, sel, m)) host.clear(sel); }
 		else if (a === "rename") startNaming(sel, "rename");
 	}
+	/* a right-click on a song: the keys over the list, as a menu */
+	function songMenu(i) {
+		const m = host.model(), s = m.slots[i], loaded = !!s && s.loaded, cur = i === m.cur, emp = empty(s, i, m);
+		const it = (a, label, enabled, key) => ({ id: "song-" + a, label, key, enabled, run: () => act(a) });
+		return [it("load", "Load", !cur && loaded && !m.playing, "Enter"), cur ? it("save", "Save", true) : it("saveas", "Save the current song here", loaded), "-",
+			it("rename", "Rename", loaded, "F2"), it("copy", "Copy", loaded && !emp, "⌘C"), it("paste", m.clip == null ? "Paste" : "Paste song " + nn(m.clip), m.clip != null && m.clip !== i && loaded, "⌘V"), "-",
+			it("clear", "Clear", loaded && !emp, "Delete")];
+	}
 	const inColumn = () => { const a = doc()?.activeElement; return !naming && !!a && !!a.closest && !!a.closest(".songlib") && !a.closest("input"); };
 	function move(key) {
 		const m = host.model(), d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLS, ArrowDown: COLS }[key] || 0;
@@ -1309,6 +1322,11 @@ const SongSlots = (() => {
 			if (naming) finishNaming(true);
 			/* the name of the song that is selected already: typed in place */
 			if (was) startNaming(i, "rename"); else select(i);
+		});
+		dc.addEventListener("contextmenu", e => {
+			const s = host && e.target.closest?.(".songlib [data-ss]"); if (!s || e.target.closest("#slin")) return;
+			e.preventDefault(); const i = +s.dataset.ss, r = s.getBoundingClientRect(); if (naming) finishNaming(true); select(i, false);
+			DeskMenu.open(songMenu(i), e.clientX || r.left + 8, e.clientY || r.bottom - 4, { title: `Song ${nn(i)} ${label(host.model().slots[i], i, host.model())}`.trim() });
 		});
 		dc.addEventListener("dblclick", e => {
 			const s = host && e.target.closest?.(".songlib [data-ss]");
@@ -1384,7 +1402,7 @@ const SongSlots = (() => {
 		Keys.bind({ id: "song-slot-drag", scope: "song", area: "Song", keys: ["drag a song slot onto another"], mod: "", group: "Song", does: "Copies the song into that slot" });
 	}
 
-	return { init(h) { host = h; }, html, afterRender, busy, select, get sel() { return sel; }, get naming() { return naming; } };
+	return { init(h) { host = h; }, scrollOf: q => (scrolled.find(x => x[0] === q) || [0, 0])[1], html, afterRender, busy, select, get sel() { return sel; }, get naming() { return naming; } };
 })();
 
 /* I-039: the marks on an arrangement cell. A row that holds a tempo, mutes or a transpose says so in its cell, as
@@ -1392,8 +1410,8 @@ const SongSlots = (() => {
    transpose (MM) as "T±". A row with none gets nothing, so a plain song looks as it did. The full detail is for the
    cell's tooltip. A cell can be as narrow as 22 px (it is not wider than its pattern name), so the words cannot
    always fit: the same marks are also short letter codes in the same small line (B tempo, M mutes, ± the row's
-   transpose, T single tracks, in that order, e.g. "BM±"), and fit() shows the words when every cell has room for them
-   and the codes when one has not: nothing is ever cut and no cell changes its height. Pure apart from fit(): a row in (MD: bpm, mutes; MM: also trn, ttr,
+   transpose, T single tracks, in that order, e.g. "BM±"), and fit() shows a cell's words where it has room for them
+   (a little narrower, if that is enough) and its codes where it has not: nothing is ever cut and no cell changes its height. Pure apart from fit(): a row in (MD: bpm, mutes; MM: also trn, ttr,
    64 = no transpose), text out. Tested in node by deskSongMarksTest.js. */
 const SongMarks = (() => {
 	const sgn = n => (n > 0 ? "+" : "") + n;
@@ -1416,16 +1434,17 @@ const SongMarks = (() => {
 		const m = marks(r, kind);
 		return m.any ? `<i class="rmk" data-rowmarks="1"><span class="rt">${m.text}</span><span class="rg">${m.codes}</span></i>` : "";
 	}
-	/* the words when each cell's small line holds them, else the codes (re-run after a render and when the page resizes) */
+	/* the words where the cell's small line holds them (pressed to NARROW at most), else its codes: each cell for itself, so one
+	   full cell takes nobody's tempo away (re-run after a render and when the page resizes) */
+	const NARROW = 0.78;
 	function fit(grid) {
 		if (!grid) return;
 		const labels = [...grid.querySelectorAll(".scell>b,.scell>small")];
 		for (const el of labels) el.style.transform = "";
-		grid.classList.add("rmkwide");
-		for (const s of grid.querySelectorAll(".scell small")) {
-			const c = s.parentNode, cs = getComputedStyle(c), room = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-			if (s.getBoundingClientRect().width > room + 0.5) { grid.classList.remove("rmkwide"); break; }
-		}
+		const marked = [...grid.querySelectorAll(".scell small")].filter(s => s.querySelector(".rmk"));
+		for (const s of marked) s.classList.add("wide");
+		const tight = marked.filter(s => { const c = s.parentNode, cs = getComputedStyle(c), room = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); return s.getBoundingClientRect().width * NARROW > room + 0.5; });
+		for (const s of tight) s.classList.remove("wide");
 		/* WebKit's font floor can make even the short codes and pattern names wider than a cell at reduced zoom.
 		   Keep all sixteen steps and the text's height; compress only a line that still overflows after using codes. */
 		const sizes = labels.map(el => {
@@ -1846,7 +1865,7 @@ if (typeof module !== "undefined") module.exports = { Files };
      ALL ON takes off every mute and every solo.
    The page gives its machine as a face:
      MutePads.connect({ name, tracks(), ready(), mute([[t, on], ...]), solo(tracks), allOn(), clock() })
-       tracks() -> [{name, tip, muted, solo, can}]   muted, solo: as the person set them   solo: the soloed tracks, [] ends it
+       tracks() -> [{name, tip, muted, solo, can, empty}]   muted, solo: as the person set them; empty: nothing on it (its pad is dim)   solo: the soloed tracks, [] ends it
        clock() -> {playing, step, len, ms}   the step that plays, the pattern's length and one step's time
      MutePads.step()   the page says every step
      MutePads.join(other, first)   a page with both machines gives each editor the other one's face (MutePads.face): the strip
@@ -1938,7 +1957,7 @@ const MutePads = (() => {
 		faces.forEach((f, m) => { const ready = f.ready(); f.tracks().forEach((x, t) => {
 			const o = pads.get(m + ":" + t); if (!o) return; const w = waiting.get(m + ":" + t);
 			text(o.name, x.name); text(o.sub, w != null ? (w ? "mutes" : "comes in") : x.solo ? "solo" : x.muted ? "muted" : "");
-			const c = "shpad shmute" + (x.muted ? " mt" : "") + (x.solo ? " so" : "") + (soloing[m] && !x.solo ? " under" : "") + (w != null ? " q" : "") + (o.b.classList.contains("down") ? " down" : "");
+			const c = "shpad shmute" + (x.muted ? " mt" : "") + (x.solo ? " so" : "") + (soloing[m] && !x.solo ? " under" : "") + (x.empty ? " none" : "") + (w != null ? " q" : "") + (o.b.classList.contains("down") ? " down" : "");
 			if (o.b.className !== c) o.b.className = c; o.b.disabled = !ready || !x.can;
 			set(o.b, "aria-pressed", String(x.muted)); set(o.b, "aria-label", `Track ${t + 1} ${x.name}: ${x.muted ? "muted" : "on"}`); set(o.b, "title", x.tip || x.name);
 		}); });
@@ -2107,11 +2126,23 @@ const Shelf = (() => {
 	function menu(e) {
 		const p = e.target.closest("[data-shpad]"); if (!p || !host.slot) return;
 		const [kind, j] = p.dataset.shpad.split(":"), i = bank[kind] * BANK + +j; e.preventDefault(); e.stopPropagation();
+		slotMenu(e, p, kind, i);
+	}
+	/* the same menu wherever a slot is shown (the display, the Song page's pads); more: entries of that place, first */
+	function slotMenu(e, p, kind, i, more = []) {
+		if (!host || !host.slot) return;
 		const r = p.getBoundingClientRect(), at = e.clientX || e.clientY ? [e.clientX, e.clientY] : [r.left + 8, r.bottom - 8];
-		DeskMenu.open(padMenu(kind, i), at[0], at[1], { title: kind === "pat" ? host.pattern(i).name : `K${two(i + 1)} ${host.kit(i).name}`.trim() });
+		DeskMenu.open([...more, ...(more.length ? ["-"] : []), ...padMenu(kind, i)], at[0], at[1], { title: kind === "pat" ? host.pattern(i).name : `K${two(i + 1)} ${host.kit(i).name}`.trim() });
+	}
+	/* a right-click on the display's pattern or kit */
+	function fieldMenu(e) {
+		const f = e.target.closest?.(".patf,#kitf"); if (!f || !host || !host.ready() || !host.slot) return;
+		const kind = f.id === "kitf" ? "kit" : "pat"; e.preventDefault(); slotMenu(e, f, kind, host.now()[kind]);
 	}
 	/* a kit's name typed on its pad: Enter or a click elsewhere keeps it, Esc leaves the old one */
 	function rename(i) {
+		if (!open || open === "mutes") show("kit");
+		if (i < bank.kit * BANK || i >= (bank.kit + 1) * BANK) { bank.kit = Math.floor(i / BANK); draw(); }
 		const o = pads.kit[i - bank.kit * BANK]; if (!o) return;
 		const x = document.createElement("input"), was = host.kit(i).name; let done = false;
 		x.id = "shname"; x.type = "text"; x.maxLength = host.nameLength || 16; x.value = was; x.spellcheck = false; x.autocomplete = "off"; x.setAttribute("aria-label", `Name of kit K${two(i + 1)}`);
@@ -2195,10 +2226,10 @@ const Shelf = (() => {
 		if (!open || e.key !== "Escape" || e.defaultPrevented || e.target.closest?.("input,textarea,select,[contenteditable]")) return;
 		close(false); e.preventDefault();
 	}
-	function connect(h) { host = h; document.addEventListener("keydown", pageKey); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); el.addEventListener("contextmenu", menu);
+	function connect(h) { host = h; document.addEventListener("keydown", pageKey); document.addEventListener("contextmenu", fieldMenu, true); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); el.addEventListener("contextmenu", menu);
 		if (h.slot) for (const t of ["dragstart", "dragover", "drop", "dragend"]) el.addEventListener(t, dragging);
 		mark(); MutePads.connect(host.mutes); }
-	return { connect, draw, beat, padMenu, get dragging() { return drag; }, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
+	return { connect, draw, beat, padMenu, slotMenu, get dragging() { return drag; }, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
 })();
 if (typeof module !== "undefined") module.exports = { Shelf };
 
@@ -2951,7 +2982,7 @@ const noticeRefused = r => { if (!r.ok) Bridge.log("noticeAnswer refused: " + (r
      "-"                                a separator
    open(items, x, y, {title?}) shows it at the point: below and right of it where it fits, else above or left (kept
    inside the window); a submenu opens right of its entry, or left where the right has no room. A chosen item closes
-   the menu, then runs. Arrow keys, Home and End move between the items, → or Enter opens a submenu, ← or Esc closes
+   the menu, then runs, with the page's keys on again. Arrow keys, Home and End move between the items, → or Enter opens a submenu, ← or Esc closes
    it, Enter or Space chooses (the focused button's own key); the pointer focuses what it is over.
    I-008: the editor's menu (zoom, updates, the log folder, the developer's entries) is the plug-in's, as data: the
    page asks for it (openMenu), the window answers with an editorMenu message (mdEditorMenu.h), showEditor() draws
@@ -3030,7 +3061,8 @@ const DeskMenu = (() => {
 		if (!it || b.disabled) return;
 		if (it.items) { openSub(level, b, true); return; }
 		close();
-		if (it.run) it.run();
+		/* after the modal layer saw it close (its observer): Keys.free() is false until then, and "Play once" made no sound */
+		if (it.run) Promise.resolve().then(it.run);
 	}
 	function ensure() {
 		if (el) return el;
@@ -5131,11 +5163,11 @@ function homeUp(code){const h=KB.held.get(code);if(!h)return;KB.held.delete(code
 /* a host plays the machine (the note intent: pitch in semitones from KEYS_BASE, C3); the example only shows the track's lamp */
 /* a click on a track's name plays it once, while the machine stands */
 function hearTrack(t){if(S.playing||S.rec||!trk(t)||isMidiT(t)||!Keys.free())return;const n=clamp(KEYS_BASE+12*KB.oct);keyNote(t,n,KB.vel);setTimeout(()=>keyNote(t,n,0),350)}
-document.addEventListener("contextmenu",e=>{const h=e.target.closest?.("#rail .th[data-sel]");if(!h||!engReady())return;
+document.addEventListener("contextmenu",e=>{const h=e.target.closest?.("#rail .th[data-sel],.strip6[data-sel]");if(!h||!engReady())return;
  const t=+h.dataset.sel,tr=trk(t),midi=isMidiT(t),page=S.ws==="seq"||S.ws==="sound"&&!midi;if(t!==S.sel)select(t);if(S.ws==="seq")clearSel();
- trackMenu(e,tLabel(t)+(midi?"":" "+tr.m),{what:S.ws==="sound"?"Sound":"Steps",mute:!!tr.mute,solo:!!tr.solo,
+ trackMenu(e,tLabel(t)+(midi?"":" "+tr.m),{what:S.ws==="mix"?"":S.ws==="sound"?"Sound":"Steps",mute:!!tr.mute,solo:!!tr.solo,
   can:id=>({hear:!S.playing&&!S.rec&&!midi,mute:muteOk(t),solo:muteOk(t),machine:!midi,copy:page,paste:page,clear:page,random:page})[id]!==false,
-  run:id=>({hear:()=>hearTrack(t),mute:()=>document.querySelector(`#rail [data-mute="${t}"]`)?.click(),solo:()=>document.querySelector(`#rail [data-solo="${t}"]`)?.click(),
+  run:id=>({hear:()=>hearTrack(t),mute:()=>document.querySelector(`#rail [data-mute="${t}"],.strip6 [data-mute="${t}"]`)?.click(),solo:()=>document.querySelector(`#rail [data-solo="${t}"],.strip6 [data-solo="${t}"]`)?.click(),
    machine:()=>{if(S.ws!=="sound"){S.ws="sound";render()}openPicker()},random:()=>randomise(false)}[id]||(()=>secAction(id)))()})},true);
 function keyNote(t,n,vel){if(vel&&S.ws==="mix"&&!isMidiT(t)&&audible(t))DeskTrig.light([t]);if(HOST.noteOn){const p=n-KEYS_BASE;return vel?HOST.noteOn(t,p,vel):HOST.noteOff(t,p)}if(vel){flashTracks([t]);kbTell("eg","Example: in the app the keys play the machine.")}}
 function kbVel(d){KB.vel=keyVel(KB.vel,d);toast(`Keyboard velocity ${KB.vel}`)}
@@ -7349,8 +7381,12 @@ document.addEventListener("drop",e=>{if(!drag2)return;const t=dropTarget(e.targe
  drag2=null;render()});
 document.addEventListener("dragend",()=>{drag2=null;showTarget(null);$$(".dragging").forEach(x=>x.classList.remove("dragging"))});
 document.addEventListener("change",e=>{if(e.target.id!=="rowbpm")return;const v=Math.round(+e.target.value),r=S.song[S.songSel];if(v&&v!==r.bpm){r.bpm=Math.max(30,Math.min(300,v));editRow()}render()});
-/* a right-click on a row: its actions (songRowMenu, shared/deskGenBar.js); on the time bar above too */
+/* a right-click on a row: its actions (songRowMenu, shared/deskGenBar.js); on the time bar above too; on a pattern's pad the shelf's menu (deskShelf.js) */
 document.addEventListener("contextmenu", e => {
+	const pd = e.target.closest?.(".songui .pgridp .padd"); if (pd && S.ws === "song") {
+		e.preventDefault(); const p = +(pd.dataset.addpat ?? pd.dataset.patgo ?? pd.dataset.chainpad);
+		Shelf.slotMenu(e, pd, "pat", p, "addpat" in pd.dataset ? [{ id: "song-add", label: "Add to the song", run: () => document.querySelector(`[data-addpat="${p}"]`)?.click() }] : []); return;
+	}
 	const c = S.ws === "song" && e.target.closest?.("#tl .scell[data-row],.durbar .db[data-row]"); if (!c) return;
 	const i = +c.dataset.row, r = S.song[i]; if (!r) return;
 	S.songSel = i; render();
@@ -7536,7 +7572,7 @@ Shelf.connect({kits:128,nameLength:KNAME,ready:engReady,now:()=>({pat:HOST.playi
  slot:(op,kind,i,from)=>(kind==="pat"?{copy:patCopy,paste:patPaste,clear:patClear,put:p=>patPut(p,patSrc(from),"Copy")}
   :{copy:kitCopy,paste:kitPaste,clear:kitClear,saveAs:kitSaveAs,put:k=>kitPut(k,kitSrc(from),"Copy"),rename:k=>kitRename(k,from)})[op](i),
  /* the mute pads: the user's mutes and solos of the synth tracks, as the M and S keys of the rail make them; a solo lets go of the MIDI side's */
- mutes:{name:"Monomachine",ready:engReady,tracks:()=>synthT().map(i=>[trk(i),i]).map(([t,i])=>({name:t.m.replace("SWAVE-","SW-"),tip:`${tLabel(i)} ${t.m} · ${t.name}`,muted:!!t.mute,solo:!!t.solo,can:true})),
+ mutes:{name:"Monomachine",ready:engReady,tracks:()=>synthT().map(i=>[trk(i),i]).map(([t,i])=>({name:t.name||machName(t.m),empty:i>5&&t.m==="GND-SIN"&&!t.steps.slice(0,S.len).some(Boolean),tip:`${tLabel(i)} ${t.m} · ${t.name}`,muted:!!t.mute,solo:!!t.solo,can:true})),
   mute:list=>{list.forEach(([t,on])=>{trk(synthT()[t]).mute=on});mutesChanged()},solo:ts=>{synthT().forEach((n,t)=>{trk(n).solo=ts.includes(t)});mutesChanged()},allOn:()=>unmuteAll(),
   clock:()=>({playing:!!S.playing,step:S.step,len:S.len,ms:stepMs()})},
  tips:{now:escH(PTIP.now),save:escH(KTIP.save),kit:"Over unsaved edits the editor asks first"}});

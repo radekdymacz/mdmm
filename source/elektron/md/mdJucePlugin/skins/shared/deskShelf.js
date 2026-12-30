@@ -108,11 +108,23 @@ const Shelf = (() => {
 	function menu(e) {
 		const p = e.target.closest("[data-shpad]"); if (!p || !host.slot) return;
 		const [kind, j] = p.dataset.shpad.split(":"), i = bank[kind] * BANK + +j; e.preventDefault(); e.stopPropagation();
+		slotMenu(e, p, kind, i);
+	}
+	/* the same menu wherever a slot is shown (the display, the Song page's pads); more: entries of that place, first */
+	function slotMenu(e, p, kind, i, more = []) {
+		if (!host || !host.slot) return;
 		const r = p.getBoundingClientRect(), at = e.clientX || e.clientY ? [e.clientX, e.clientY] : [r.left + 8, r.bottom - 8];
-		DeskMenu.open(padMenu(kind, i), at[0], at[1], { title: kind === "pat" ? host.pattern(i).name : `K${two(i + 1)} ${host.kit(i).name}`.trim() });
+		DeskMenu.open([...more, ...(more.length ? ["-"] : []), ...padMenu(kind, i)], at[0], at[1], { title: kind === "pat" ? host.pattern(i).name : `K${two(i + 1)} ${host.kit(i).name}`.trim() });
+	}
+	/* a right-click on the display's pattern or kit */
+	function fieldMenu(e) {
+		const f = e.target.closest?.(".patf,#kitf"); if (!f || !host || !host.ready() || !host.slot) return;
+		const kind = f.id === "kitf" ? "kit" : "pat"; e.preventDefault(); slotMenu(e, f, kind, host.now()[kind]);
 	}
 	/* a kit's name typed on its pad: Enter or a click elsewhere keeps it, Esc leaves the old one */
 	function rename(i) {
+		if (!open || open === "mutes") show("kit");
+		if (i < bank.kit * BANK || i >= (bank.kit + 1) * BANK) { bank.kit = Math.floor(i / BANK); draw(); }
 		const o = pads.kit[i - bank.kit * BANK]; if (!o) return;
 		const x = document.createElement("input"), was = host.kit(i).name; let done = false;
 		x.id = "shname"; x.type = "text"; x.maxLength = host.nameLength || 16; x.value = was; x.spellcheck = false; x.autocomplete = "off"; x.setAttribute("aria-label", `Name of kit K${two(i + 1)}`);
@@ -196,9 +208,9 @@ const Shelf = (() => {
 		if (!open || e.key !== "Escape" || e.defaultPrevented || e.target.closest?.("input,textarea,select,[contenteditable]")) return;
 		close(false); e.preventDefault();
 	}
-	function connect(h) { host = h; document.addEventListener("keydown", pageKey); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); el.addEventListener("contextmenu", menu);
+	function connect(h) { host = h; document.addEventListener("keydown", pageKey); document.addEventListener("contextmenu", fieldMenu, true); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); el.addEventListener("contextmenu", menu);
 		if (h.slot) for (const t of ["dragstart", "dragover", "drop", "dragend"]) el.addEventListener(t, dragging);
 		mark(); MutePads.connect(host.mutes); }
-	return { connect, draw, beat, padMenu, get dragging() { return drag; }, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
+	return { connect, draw, beat, padMenu, slotMenu, get dragging() { return drag; }, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
 })();
 if (typeof module !== "undefined") module.exports = { Shelf };

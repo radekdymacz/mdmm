@@ -158,6 +158,9 @@ Keys.bind({ id: "mute-pads", short: "Mute pads", scope: "any", keys: ["M"], code
 Keys.bind({ id: "new-beat", short: "New beat", scope: "any", keys: ["N"], code: "KeyN", group: "Anywhere", does: "New beat: the next free pattern, with a kit of its own", when: () => !!V.loaded, run: () => Shelf.beat(false) });
 Keys.bind({ id: "duplicate-pattern", short: "Duplicate pattern", scope: "any", keys: ["N"], code: "KeyN", mod: "alt", group: "Anywhere", does: "Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end", when: () => !!V.loaded, run: () => Shelf.beat(true) });
 
+/* a track's name on its mute pad, short: a sample by its own name */
+function padName(t) { const s = machineFacts(t.m, Cat).slot; return !s ? t.name || t.m : s[0] === "rom" ? romName(s[1] + 1).trim() || `ROM ${s[1] + 1}` : (t.m.includes("-R") ? "Record " : "Play ") + (s[1] + 1); }
+
 /* ----- the shelf under the top bar (deskShelf.js): the same slots and the same commands, 16 patterns and 16 kits at a time ----- */
 Shelf.connect({ kits: 64, ready: () => !!V.loaded,
 	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, song: V.songMode === true, kit: V.kit, edited: V.kitState === "edited" }),
@@ -172,7 +175,7 @@ Shelf.connect({ kits: 64, ready: () => !!V.loaded,
 	slot: (op, kind, i, from) => (kind === "pat" ? { copy: patCopy, paste: patPaste, clear: patClear, put: p => patPut(p, from, "Copy") }
 		: { copy: kitCopy, paste: kitPaste, clear: kitClear, saveAs: kitSaveAs, put: k => kitPut(k, from, "Copy"), rename: k => kitRename(k, from) })[op](i),
 	/* the mute pads: the user's mutes and solos, as the M and S keys of the rail make them */
-	mutes: { name: "Machinedrum", ready: () => !!V.loaded, tracks: () => V.tracks.map((t, i) => ({ name: t.name || t.m, tip: `${i + 1} ${t.m} · ${t.name}`, muted: !!t.mute, solo: !!t.solo, can: true })),
+	mutes: { name: "Machinedrum", ready: () => !!V.loaded, tracks: () => V.tracks.map((t, i) => ({ name: padName(t), empty: /EMPTY$/.test(t.m), tip: `${i + 1} ${t.m} · ${t.name}`, muted: !!t.mute, solo: !!t.solo, can: true })),
 		mute: list => { for (const [t, on] of list) userMute(t, on); refreshAudible(); }, solo: ts => { setSolo(new Set(ts)); refreshAudible(); }, allOn: () => unmuteAll(),
 		clock: () => ({ playing: !!V.playing, step: S.step, len: V.len, ms: stepMs() }) },
 	tips: { now: escH(PTIP.now), save: escH(KTIP.save), kit: "Over unsaved edits the editor asks first" } });

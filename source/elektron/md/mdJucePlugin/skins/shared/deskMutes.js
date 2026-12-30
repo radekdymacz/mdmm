@@ -10,7 +10,7 @@
      ALL ON takes off every mute and every solo.
    The page gives its machine as a face:
      MutePads.connect({ name, tracks(), ready(), mute([[t, on], ...]), solo(tracks), allOn(), clock() })
-       tracks() -> [{name, tip, muted, solo, can}]   muted, solo: as the person set them   solo: the soloed tracks, [] ends it
+       tracks() -> [{name, tip, muted, solo, can, empty}]   muted, solo: as the person set them; empty: nothing on it (its pad is dim)   solo: the soloed tracks, [] ends it
        clock() -> {playing, step, len, ms}   the step that plays, the pattern's length and one step's time
      MutePads.step()   the page says every step
      MutePads.join(other, first)   a page with both machines gives each editor the other one's face (MutePads.face): the strip
@@ -102,7 +102,7 @@ const MutePads = (() => {
 		faces.forEach((f, m) => { const ready = f.ready(); f.tracks().forEach((x, t) => {
 			const o = pads.get(m + ":" + t); if (!o) return; const w = waiting.get(m + ":" + t);
 			text(o.name, x.name); text(o.sub, w != null ? (w ? "mutes" : "comes in") : x.solo ? "solo" : x.muted ? "muted" : "");
-			const c = "shpad shmute" + (x.muted ? " mt" : "") + (x.solo ? " so" : "") + (soloing[m] && !x.solo ? " under" : "") + (w != null ? " q" : "") + (o.b.classList.contains("down") ? " down" : "");
+			const c = "shpad shmute" + (x.muted ? " mt" : "") + (x.solo ? " so" : "") + (soloing[m] && !x.solo ? " under" : "") + (x.empty ? " none" : "") + (w != null ? " q" : "") + (o.b.classList.contains("down") ? " down" : "");
 			if (o.b.className !== c) o.b.className = c; o.b.disabled = !ready || !x.can;
 			set(o.b, "aria-pressed", String(x.muted)); set(o.b, "aria-label", `Track ${t + 1} ${x.name}: ${x.muted ? "muted" : "on"}`); set(o.b, "title", x.tip || x.name);
 		}); });
