@@ -55,7 +55,12 @@ namespace elektronData
 
 	bool mdSameKitSound(const MdKit& _a, const MdKit& _b)
 	{
-		if(_a.name != _b.name || _a.params != _b.params || _a.levels != _b.levels || _a.models != _b.models
+		// seven bits: a MID machine's CC value that is off is 255 in memory and 127 in the machine's own dump of the kit
+		for(size_t t = 0; t < MdKit::g_tracks; ++t)
+			for(size_t i = 0; i < MdKit::g_paramsPerTrack; ++i)
+				if((_a.params[t][i] ^ _b.params[t][i]) & 0x7f)
+					return false;
+		if(_a.name != _b.name || _a.levels != _b.levels || _a.models != _b.models
 			|| _a.masterFx != _b.masterFx || _a.trigGroups != _b.trigGroups || _a.muteGroups != _b.muteGroups)
 			return false;
 		for(size_t t = 0; t < MdKit::g_tracks; ++t)

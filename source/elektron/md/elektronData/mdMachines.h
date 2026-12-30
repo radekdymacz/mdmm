@@ -66,5 +66,9 @@ namespace elektronData
 		bool audio = true;
 		bool empty = false;
 	};
+	// A MID machine's CC value can be off: the firmware puts 255 there itself when the CC number before it changes (CC1 to
+	// CC4 and CC6; measured on OS 1.63). It stands in the machine's memory, a CC can't carry it.
+	constexpr uint8_t g_mdOffValue = 0xff;
+	bool mdMachineOffValue(uint32_t _model, size_t _param, MdOs _os = MdOs::Os163);
 	MdMachineFacts mdMachineFacts(uint32_t _model, MdOs _os = MdOs::Os163);
 }

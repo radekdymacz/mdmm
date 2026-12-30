@@ -273,6 +273,12 @@ namespace elektronData
 		return name.substr(0, 3);
 	}
 
+	bool mdMachineOffValue(const uint32_t _model, const size_t _param, const MdOs _os)
+	{
+		constexpr uint32_t values = (1u << 9) | (1u << 11) | (1u << 13) | (1u << 15) | (1u << 19);
+		return _param < 24 && ((values >> _param) & 1u) && mdMachineFamily(_model, _os) == "MID";
+	}
+
 	MdMachineFacts mdMachineFacts(const uint32_t _model, const MdOs _os)
 	{
 		MdMachineFacts f;

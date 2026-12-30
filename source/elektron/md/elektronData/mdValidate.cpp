@@ -145,7 +145,8 @@ namespace elektronData
 			else if(!isKnownMdMachine(_k.models[t], os))
 				p.add(track, " model ", static_cast<long>(_k.models[t] & ~g_mdTonalFlag), " is not an ", mdOsName(os), " machine");
 			for(size_t i = 0; i < MdKit::g_paramsPerTrack; ++i)
-				p.range(track + " param " + std::to_string(i), _k.params[t][i], 0, 127);
+				if(_k.params[t][i] != g_mdOffValue || !mdMachineOffValue(_k.models[t], i, os))
+					p.range(track + " param " + std::to_string(i), _k.params[t][i], 0, 127);
 			p.range(track + " level", _k.levels[t], 0, 127);
 			const auto& l = _k.lfos[t];
 			// B-131: 16 is the firmware's own value after a CTR machine (no track); a dump of it goes back as it is
