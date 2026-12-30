@@ -463,6 +463,16 @@ namespace
 		rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 1));
 		rig.run(256);
 		check(rig.statusOf(ed::MdStatus::SequencerMode) == 1 && rig.statusOf(ed::MdStatus::Song) == 2, "song mode");
+		// the pattern played before the song: its passes are not the first row's
+		rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 0));
+		rig.run(256);
+		rig.md.pressKey("play");
+		rig.run(44100 * 10);
+		rig.md.pressKey("stop");
+		rig.run(4096);
+		rig.md.pressKey("stop");
+		rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 1));
+		rig.run(4096);
 		rig.md.pressKey("play");
 		std::string rows;
 		int last = -1;

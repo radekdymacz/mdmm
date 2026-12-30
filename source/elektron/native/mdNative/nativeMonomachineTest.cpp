@@ -883,6 +883,13 @@ namespace
 		row(6, {0xff});
 		rig.send(ed::encodeMmSong(s));
 		rig.send(ed::mmLoadSong(3));
+		// the pattern played before the song: its passes are not the first row's
+		rig.run(256);
+		rig.mm.play();
+		rig.run(44032 * 10);
+		rig.mm.stop();
+		rig.run(4096);
+		rig.mm.stop();
 		rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 1));
 		rig.run(256);
 		rig.mm.play();
