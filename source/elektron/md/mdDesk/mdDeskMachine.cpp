@@ -2004,8 +2004,13 @@ namespace mdDesk
 
 	void MdMachine::onHostMute(const uint8_t _track, const bool _muted)
 	{
-		if(_track < 16)
-			observeMute(_track, _muted);
+		if(_track >= 16)
+			return;
+		// B-171: the parameter says the page's own mute back before the machine has it. Not the machine's answer: with the
+		// wait closed here, the telemetry of a PLAY right after still had the old mutes and undid it for a moment.
+		if(m_muteWrites[_track].open && _muted == m_muteWrites[_track].on && m_telemetry.mutes >= 0)
+			return;
+		observeMute(_track, _muted);
 	}
 
 	void MdMachine::observeMute(const size_t _t, const bool _muted)

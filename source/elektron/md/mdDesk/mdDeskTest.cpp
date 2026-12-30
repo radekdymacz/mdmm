@@ -2627,6 +2627,53 @@ namespace
 
 	// P4: HW MIDI link states.
 	// Wave 2: pause, resume, play from a song row, panic, the tempo nudge (doc/modern-ux/PROBES-manual-gaps.md P1, P5).
+	// B-171 (md-mix-heads-trigs step 7): a mute, then PLAY at once. The plug-in's parameter says the mute back before the
+	// machine has it; the telemetry of PLAY still has the old mutes and must not undo it.
+	void testMuteThenPlay()
+	{
+		double now = 0;
+		int sent = 0;
+		Desk::Port port;
+		port.device.sendSysex = [](const std::vector<uint8_t>&) {};
+		port.device.sendMute = [&](uint8_t, bool) { ++sent; };
+		Value machine;
+		std::string said;
+		port.toPage = [&](const Value& _m) { if(_m.find("type")->asString() == "machine") machine = _m; if(_m.find("type")->asString() == "result") said = ed::json::write(_m); g_published.push_back(_m); };
+		port.device.nowMs = [&] { return now; };
+		Desk d(port);
+		mdDesk::Telemetry t;
+		t.valid = true;
+		t.mutes = 0;
+		t.bootAnimation = 0;
+		const auto tell = [&](const bool _playing, const int _step, const int _mutes)
+		{
+			now += 20;
+			t.playing = _playing;
+			t.step = _step;
+			t.mutes = _mutes;
+			d.onTelemetry(t);
+			d.tick();
+		};
+		const auto muted = [&] { return machine.find("doc")->find("desk")->find("mutes")->asArray().size(); };
+		d.onPageMessage(*ed::json::parse(R"({"op":"ready"})"));
+		d.setProbe(Desk::Probe::Running);
+		d.onDeviceSysex({0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x72, 0x04, 0, 0xf7});
+		d.onDeviceSysex({0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x72, 0x02, 0, 0xf7});
+		for(int i = 0; i < 50; ++i)
+			tell(false, 0, 0);
+		d.onPageMessage(*ed::json::parse(R"({"op":"mute","id":1,"t":0,"on":true})"));
+		for(int i = 0; i < 5 && !sent; ++i)
+			tell(false, 0, 0);
+		check(sent == 1 && muted() == 1, "a mute: sent, and the page shows it " + std::to_string(sent) + " " + std::to_string(muted()) + " " + said);
+		d.onHostMute(0, true);	// the plug-in's own parameter, not the machine
+		tell(true, 0, 0);
+		check(muted() == 1, "PLAY before the machine has the mute: it stays shown");
+		tell(true, 1, 1);
+		check(muted() == 1, "the machine has it");
+		tell(true, 2, 0);
+		check(muted() == 0, "and what the machine changes after that is shown");
+	}
+
 	void testTransport()
 	{
 		const auto row = [](const uint8_t _pattern, const uint8_t _repeats, const uint8_t _start, const uint8_t _end, const uint8_t _target = 0)
@@ -4451,6 +4498,7 @@ int main(const int _argc, char** _argv)
 	testLibrary();
 	testHardwareLink();
 	testTransport();
+	testMuteThenPlay();
 	testGlobalSet();
 	testWorkingKitMemory();
 	testKnobRecorder();
