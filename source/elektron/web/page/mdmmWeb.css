@@ -18,5 +18,5 @@
 .webboth .note,.webboth label{font:500 12px var(--mono);color:var(--print2)}
 .webboth label{display:flex;align-items:center;gap:8px;margin-right:auto}
 .webboth label strong{color:var(--print)}
-/* a low window: the Monomachine's six tracks stand closer, or SYNTH / MIDI lies over the title below it */
-@media (max-height:660px){.ws-seq #rail:has(.sidesw) .th,#rail:has(.sidesw) .th{height:22px!important;min-height:0}#rail:has(.sidesw) .th button{height:18px;min-height:0}}
+/* a low window: the Monomachine's six tracks stand closer (sixteen share the height by themselves), or SYNTH / MIDI lies over the title below it */
+@media (max-height:660px){.ws-seq #rail:not(.sixteen):has(.sidesw) .th,#rail:not(.sixteen):has(.sidesw) .th{height:22px!important;min-height:0}#rail:not(.sixteen):has(.sidesw) .th button{height:18px;min-height:0}}

@@ -353,10 +353,17 @@
 
 	/* ---------- zoom and the right-click menu ---------- */
 	const ZOOMS = [0.5, 0.6, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-	const WIDTH = 1280;		/* the narrowest window the page is laid out for */
+	const WIDTH = 1280, HEIGHT = 720;	/* the smallest window the page is laid out for */
 	let zoom = 0, zoomSet = false;
-	const showZoom = () => page({ type: "zoom", zoom });
-	function fit() { if (!zoomSet) { zoom = Math.max(0.5, Math.min(1, innerWidth / WIDTH)); showZoom(); } }
+	/* in the page with both editors the frame is made larger and scaled down as a whole: the page sees a window of its
+	   own size, so what it measures, places and draws needs to know nothing of the zoom. A page alone zooms itself (CSS) */
+	const frame = (() => { try { return window.frameElement?.dataset.zooms === "1" ? window.frameElement : null; } catch { return null; } })();
+	const room = () => frame ? [frame.parentElement.clientWidth, frame.parentElement.clientHeight - frame.offsetTop] : [innerWidth, innerHeight];
+	const showZoom = () => {
+		if (!frame) page({ type: "zoom", zoom });
+		else if (frame.style.getPropertyValue("--zoom") !== String(zoom)) frame.style.setProperty("--zoom", String(zoom));
+	};
+	function fit() { if (!zoomSet) { const [w, h] = room(); zoom = Math.max(0.5, Math.min(1, w / WIDTH, frame ? h / HEIGHT : 1)); showZoom(); } }
 	function zoomBy(n) {
 		if (!n) { zoomSet = false; fit(); }
 		else {
@@ -480,7 +487,7 @@
 		held() { const h = held; held = null; return h; },
 		packets(d) { if (node) node.port.postMessage(d, (d.packets || d).map(p => p.buffer)); },
 		midi() { if (midi.state === "new") askMidi(); },
-		shown(on) { if (on) page({ type: "zoom", zoom: zoom || 1 }); },
+		shown(on) { if (on && zoom) showZoom(); },
 		synced(on) { synced = on; if (option) option.textContent = "MD + MM SYNC: " + (on ? "ON" : "OFF"); drawSync(); drawFiles(); },
 		/* files of both machines */
 		openSyx: (name, bytes) => fileToDesk("syx", 0, name, bytes), alert: text => alertCard(text),

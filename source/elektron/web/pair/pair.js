@@ -343,7 +343,7 @@ window.Pair = (() => {
 		pages.forEach((html, i) => {
 			const f = document.createElement("iframe");
 			f.title = NAMES[i] + " Editor"; f.allow = "autoplay; midi; microphone";
-			f.id = "editor-" + i; f.setAttribute("role", "tabpanel"); f.setAttribute("aria-labelledby", keys[i].id);
+			f.id = "editor-" + i; f.dataset.zooms = "1"; f.setAttribute("role", "tabpanel"); f.setAttribute("aria-labelledby", keys[i].id);
 			f.srcdoc = html;
 			f.addEventListener("load", () => { if (!i) dress(f); plate(f, i); });
 			frames.push(f); document.body.appendChild(f);

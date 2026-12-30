@@ -2101,7 +2101,7 @@ const MmJourneys = (() => {
 	/* a point of the roll: step s (fx: its middle, or its right edge less 2 px), pitch n (the row's middle) */
 	const rollAt = (t, s, n, edge) => { const c = $1(`#seq canvas.roll[data-big][data-t="${t}"]`), G = laneGeom(c), r = c.getBoundingClientRect(), q = G.col[s];
 		if (!q || n < G.lo || n > G.hi) throw new Error(`step ${s + 1} / ${noteName(n)} is not shown`);
-		return { c, fx: (edge ? q.x1 - 2 : (q.x0 + q.x1) / 2) / r.width, fy: (G.y(n) + G.rh / 2) / r.height, w: r.width, h: r.height }; };
+		return { c, fx: (edge ? q.x1 - 2 : (q.x0 + q.x1) / 2) / c.offsetWidth, fy: (G.y(n) + G.rh / 2) / c.offsetHeight, w: r.width, h: r.height }; };
 	/* a press at (s, n) dragged to (s2, n2) (and px more to the right: past a column's middle, where a length counts it) */
 	const dragAt = async (u, t, from, to, m = {}, edge = false) => { const a = rollAt(t, from[0], from[1], edge), b = rollAt(t, to[0], to[1]), dx = (b.fx - a.fx) * a.w + (to[2] || 0), dy = (b.fy - a.fy) * a.h;
 		await u.drag(a.c, [[dx / 2, dy / 2], [dx, dy]], m, { fx: a.fx, fy: a.fy }); };
@@ -2220,6 +2220,27 @@ const MmJourneys = (() => {
 				machine: c => ok(same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0), `pattern trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 }
 		],
 		async tidy(u, c) { if (S().stepSel) clearSel(); if (c.t != null && c.run) S().tracks[c.t].swing.delete(c.run[0]); if (c.t0 && !(same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0))) await undoUntil(u, () => same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0)); if (c.l0) setRollLen(c.l0); await arpBack(u, c); }
+	};
+	/* the page zoomed by CSS (a browser's window under 1280 px, WebKitGTK's: shared/deskZoom.js): a note stands on the step and
+	   the row that were clicked, the first note of a track leaves the rows where they are, and it sounds while the machine stands */
+	const rollZoomed = {
+		name: "mm-roll-zoomed", proves: ["MM-076"],
+		steps: [
+			go("seq"),
+			{ say: "the page at 80 %; an empty step of a track clicked, two rows over the lowest: the note is there, the rows have not moved, and it sounds until the button is up", act: async (u, c) => {
+				c.z0 = document.documentElement.style.zoom; if (S().side === "midi") u.click('[data-side="int"]');
+				c.t = [0, 1, 2, 3, 4, 5].find(t => freeRun(t, 4)); if (c.t == null) throw new Error("no synth track has four free steps in a row"); u.click(rail(c.t)); await sleep(300);
+				document.documentElement.style.zoom = "0.8"; dispatchEvent(new Event("resize")); redraw(); await sleep(300);
+				c.h0 = histN(); c.t0 = trigsOf(c.t); c.run = freeRun(c.t, 4); if (S().stepSel) clearSel(); delete S().rollLoT[c.t]; redraw();
+				c.lo = S().rollLo; c.n = c.lo + 2; c.q0 = noteCmds.seq;
+				const cv = $1("#seq canvas.roll[data-big]"), cr = cv.getBoundingClientRect(), k = $1(`#seq .rul[data-s="${c.run[0]}"]`).getBoundingClientRect();
+				c.right = Math.abs(rollAt(c.t, c.run[0], c.n).fx - ((k.left + k.right) / 2 - cr.left) / cr.width) < .002;
+				clickAt(u, c.t, c.run[0], c.n); await sleep(300); },
+				screen: c => ok(c.right, "the roll's column is not under the ruler's") && ok(same(S().tracks[c.t].steps[c.run[0]]?.n, [c.n]), "step holds " + JSON.stringify(S().tracks[c.t].steps[c.run[0]])) && ok(S().rollLoT[c.t] === c.lo, `lowest row ${c.lo} -> ${S().rollLoT[c.t]}`)
+					&& ok(S().playing || same(noteCmds.filter(x => x.seq > c.q0).map(x => x.on), [true, false]), "sounded " + JSON.stringify(noteCmds.filter(x => x.seq > c.q0))),
+				machine: c => ok(trigsOf(c.t).includes(c.run[0]), "pattern trigs " + trigsOf(c.t).join(",")), within: 15000 }
+		],
+		async tidy(u, c) { document.documentElement.style.zoom = c.z0 || ""; dispatchEvent(new Event("resize")); if (c.t0 && !same(trigsOf(c.t), c.t0)) await undoUntil(u, () => same(trigsOf(c.t), c.t0), 4); redraw(); }
 	};
 	const rollMidiLen = {
 		name: "mm-roll-midi-len", proves: ["MM-243", "MM-X23"],
@@ -2665,8 +2686,8 @@ const MmJourneys = (() => {
 		name: "mm-mix-fader-undo", proves: ["MM-014"],
 		steps: [
 			go("mix"),
-			{ say: "drag track 2's LEVEL fader", act: async (u, c) => { c.l0 = wk().levels[1]; const d = c.l0 > 64 ? 1 : -1; await u.drag(strip(1, '.fader[data-g="lev"]'), [[0, d * 8], [0, d * 16], [0, d * 24]]); },
-				screen: c => ok($1(strip(1, ".lread")).textContent === String(S().tracks[1].lev) && S().tracks[1].lev !== c.l0, "shows " + $1(strip(1, ".lread")).textContent), machine: c => ok(wk().levels[1] !== c.l0, "kit level " + wk().levels[1]), within: 8000 },
+			{ say: "drag track 2's LEVEL fader: the cap goes as far as the mouse", act: async (u, c) => { const top = () => $1(strip(1, ".cap2")).getBoundingClientRect().top; c.l0 = wk().levels[1]; const d = c.l0 > 64 ? 1 : -1, y = top(); await u.drag(strip(1, '.fader[data-g="lev"]'), [[0, d * 8], [0, d * 16], [0, d * 24]]); await sleep(150); c.dy = Math.abs(top() - y); },
+				screen: c => ok(Math.abs(c.dy - 24) < 2.5, `the mouse went 24 px, the cap ${c.dy}`) && ok($1(strip(1, ".lread")).textContent === String(S().tracks[1].lev) && S().tracks[1].lev !== c.l0, "shows " + $1(strip(1, ".lread")).textContent), machine: c => ok(wk().levels[1] !== c.l0, "kit level " + wk().levels[1]), within: 8000 },
 			{ ...undoKey, act: u => { blur(); u.key("z", { cmd: true }); }, machine: c => ok(wk().levels[1] === c.l0, "kit level " + wk().levels[1]), screen: c => ok($1(strip(1, ".lread")).textContent === String(c.l0), "shows " + $1(strip(1, ".lread")).textContent), within: 8000 }
 		]
 	};
@@ -4952,7 +4973,7 @@ const MmJourneys = (() => {
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
 		valueKeys, lfoFollows, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,
-		blackKeys, octaveRange, kitStep, rollPaint, rollDrawLength, deleteGap, noteClickArrows, rollSimple, rollMidiLen, selectCopyPaste, stepMenuJ, buttonsCopyPaste, syxImportJ, syxImportUndoJ, syxImportMute, autoReceiveJ, osCopyPaste, rotateUndo, faderUndo, tapTempoShift, shotsImport, editorMenuJ, memoryJ, dropSyxJ, globalChannels, globalReset, globalSlot, globalPage, globalClickOut, modalLock, lockKeysFit, globalCopyPaste, globalTune, globalControlOut, digiproCardJ, digiproJobsJ, digiproMk1J, shotsGlobal, genBarFit, shotsSound, shotsReview, ...viewJs, ...cpuJs, ...volJs, syxExportKinds, syxVerify, syxNoReadBack, syxPlace, resetFactory, resetEmpty, syxRunningReach, ...Object.values(learnJ)];
+		blackKeys, octaveRange, kitStep, rollPaint, rollDrawLength, deleteGap, noteClickArrows, rollSimple, rollZoomed, rollMidiLen, selectCopyPaste, stepMenuJ, buttonsCopyPaste, syxImportJ, syxImportUndoJ, syxImportMute, autoReceiveJ, osCopyPaste, rotateUndo, faderUndo, tapTempoShift, shotsImport, editorMenuJ, memoryJ, dropSyxJ, globalChannels, globalReset, globalSlot, globalPage, globalClickOut, modalLock, lockKeysFit, globalCopyPaste, globalTune, globalControlOut, digiproCardJ, digiproJobsJ, digiproMk1J, shotsGlobal, genBarFit, shotsSound, shotsReview, ...viewJs, ...cpuJs, ...volJs, syxExportKinds, syxVerify, syxNoReadBack, syxPlace, resetFactory, resetEmpty, syxRunningReach, ...Object.values(learnJ)];
 	/* every journey's tidy is followed by a look: if the machine's documents or modes still differ from what the journey found, back(u, c) puts them back (the journey's own tidy first, for what is its own;
 	   its guard, "left:", names what stays). What back cannot put back, the journey keeps first (keep, keepMany) or is alone: true (doc/modern-ux/JOURNEYS.md, "Independent journeys") */
 	for (const j of all) { const own = j.tidy; j.tidy = async (u, c) => { try { if (own) await own(u, c); } finally { if (c.back0?.state && Journey.stateDiff(c.back0.state, state())) await back(u, c); } }; }

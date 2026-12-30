@@ -7,7 +7,7 @@
      its own, as it is; this page has the sound, the switch and the sync. scripts/mdmm-web.mjs puts it together. -->
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#d9dad5}
-iframe{position:absolute;top:36px;left:0;width:100%;height:calc(100% - 36px);border:0;visibility:hidden}
+iframe{position:absolute;top:36px;left:0;width:calc(100% / var(--zoom,1));height:calc((100% - 36px) / var(--zoom,1));transform:scale(var(--zoom,1));transform-origin:0 0;border:0;visibility:hidden}
 iframe.on{visibility:visible}
 #tabs{position:absolute;inset:0 0 auto;height:36px;box-sizing:border-box;display:flex;align-items:flex-end;gap:4px;padding:0 14px;background:#171716}
 #tabs button{position:relative;display:flex;align-items:center;gap:10px;height:28px;min-width:176px;padding:0 18px 0 14px;border:0;border-radius:6px 6px 0 0;background:#2b2b29;color:#b4b4ac;font:600 14px/1 "Barlow Condensed",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
@@ -24,7 +24,7 @@ iframe.on{visibility:visible}
 #tabs i{width:7px;height:7px;border-radius:50%;background:#7a2a20}
 #tabs .plays i{background:#ff4a30;box-shadow:0 0 6px 1px #ff4a30}
 .nobar #tabs{display:none}
-.nobar iframe{top:0;height:100%}
+.nobar iframe{top:0;height:calc(100% / var(--zoom,1))}
 </style>
 </head>
 <body>

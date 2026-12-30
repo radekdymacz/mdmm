@@ -22,9 +22,10 @@ function stepLegend() {
 }
 /* The trig types (wave 3, DESIGN-machine-menus.md §2): Trig · Accent · Swing · Slide in the bar over the grid say what a
    click on a step sets, as the machine's FUNCTION + B/F, C/G, D/H windows say what its TRIG keys do. The lit key is
-   S.tt. With Accent, Swing or Slide: All tracks · This track, the pattern's EDIT ALL for that mark (markMode). Esc goes
-   back to Trig, and so does the click or drag it was for (Radek, 2026-12-30: a click adds or removes a trig, nothing
-   else stays switched on). ⇧-click (accent), ⌥-click (swing) and ⌥⇧-click (slide) work at any time. */
+   S.tt, and it stays: a click under Accent never removes a trig (the keys were for one click until 2026-12-30: the
+   second click then deleted a step with its locks). With Accent, Swing or Slide: All tracks · This track, the pattern's
+   EDIT ALL for that mark (markMode), before the keys, so no key moves. Esc, or the lit key again, goes back to Trig.
+   ⇧-click (accent), ⌥-click (swing) and ⌥⇧-click (slide) work at any time. */
 const TT_MARK = {
 	acc: { edit: "accent", set: "acc", all: "accAll", mark: "accent", name: "Accent", fn: "B/F" },
 	swg: { edit: "swingStep", set: "swing", all: "swingAll", mark: "swing", name: "Swing", fn: "C/G" },
@@ -32,11 +33,11 @@ const TT_MARK = {
 };
 function trigTypes() {
 	const tt = S.tt || "trig", m = TT_MARK[tt];
-	const tip = { trig: "A click adds a trig, a click on a trig removes it", acc: "Accent for the next click or drag (⇧-click does it at any time): the machine's FUNCTION + B/F",
-		swg: "Swing for the next click or drag (⌥-click does it at any time), the steps the SWG amount delays: the machine's FUNCTION + C/G", sld: "Slide for the next click or drag (⌥⇧-click does it at any time), a lock that glides to the next: the machine's FUNCTION + D/H" };
+	const tip = { trig: "A click adds a trig, a click on a trig removes it", acc: "A click or drag sets accent, until Trig, Esc or this key again (⇧-click does it at any time): the machine's FUNCTION + B/F",
+		swg: "A click or drag sets swing, until Trig, Esc or this key again (⌥-click does it at any time), the steps the SWG amount delays: the machine's FUNCTION + C/G", sld: "A click or drag sets slide, until Trig, Esc or this key again (⌥⇧-click does it at any time), a lock that glides to the next: the machine's FUNCTION + D/H" };
 	const key = (id, name, ic) => `<button class="ttk ${id}" role="radio" data-tt="${id}" aria-checked="${tt === id}" title="${tip[id]}"><i class="lg on ${ic}"></i><span>${name}</span></button>`;
 	const all = m ? !!V[m.all] : null;
-	return `<span class="ttlegend" id="ttlegend"><span class="ttkeys" role="radiogroup" aria-label="Trig type: what the next click on a step sets">${key("trig", "Trig", "")}${key("acc", "Accent", "acc")}${key("swg", "Swing", "sw")}${key("sld", "Slide", "sl")}</span>${m ? `<span class="ttall" role="group" aria-label="EDIT ALL" title="The pattern's EDIT ALL for ${m.name.toLowerCase()} (the machine's FUNCTION + ${m.fn}, then [RIGHT]): one ${m.name.toLowerCase()} row every track takes, or each track's own. Both rows stay in the pattern"><button data-ttall="1" aria-pressed="${all}">All tracks</button><button data-ttall="0" aria-pressed="${!all}">This track</button></span>` : ""}</span>`;
+	return `<span class="ttlegend" id="ttlegend">${m ? `<span class="ttall" role="group" aria-label="EDIT ALL" title="The pattern's EDIT ALL for ${m.name.toLowerCase()} (the machine's FUNCTION + ${m.fn}, then [RIGHT]): one ${m.name.toLowerCase()} row every track takes, or each track's own. Both rows stay in the pattern"><button data-ttall="1" aria-pressed="${all}">All tracks</button><button data-ttall="0" aria-pressed="${!all}">This track</button></span>` : ""}<span class="ttkeys" role="radiogroup" aria-label="Trig type: what a click on a step sets">${key("trig", "Trig", "")}${key("acc", "Accent", "acc")}${key("swg", "Swing", "sw")}${key("sld", "Slide", "sl")}</span></span>`;
 }
 /* the view writes of a mark set on one step: every track with a trig there while EDIT ALL is on, else the track's own */
 function markWrites(m, i, s, on) {
@@ -169,7 +170,7 @@ function clickSteps(e) {
 			Gesture.end();
 		}
 	} else if (m) {
-		if (setMark(m, i, s, !t[m.set].has(s))) setTrigType("trig"); else toast(`A ${m.name.toLowerCase()} needs a trig: step ${s + 1} of track ${i + 1} has none.`);
+		if (!setMark(m, i, s, !t[m.set].has(s))) toast(`A ${m.name.toLowerCase()} needs a trig: step ${s + 1} of track ${i + 1} has none.`);
 		if (i !== S.sel) select(i); return true;
 	}
 	else {
@@ -189,7 +190,7 @@ function clickLane(e) {
 /* the page control (Sequence and the Sampler's RAM steps) and the step gestures' ? key */
 function clickPage(e) {
 	if (e.target.closest("#steplegend")) { toggleKeys(true); return true; }
-	const tk = e.target.closest("#ttlegend [data-tt]"); if (tk) { setTrigType(tk.dataset.tt); return true; }
+	const tk = e.target.closest("#ttlegend [data-tt]"); if (tk) { setTrigType(tk.dataset.tt === S.tt ? "trig" : tk.dataset.tt); return true; }
 	const ta = e.target.closest("#ttlegend [data-ttall]"); if (ta) { const m = TT_MARK[S.tt], all = ta.dataset.ttall === "1"; if (m && all !== !!V[m.all]) cmd("markMode", { p: V.pat, mark: m.mark, all }, undefined, [[[m.all], all]]); render(); return true; }
 	const plp = e.target.closest(".pl[data-plp]"); if (plp && !plp.classList.contains("na")) { S.page = +plp.dataset.plp; S.viewAll = false; render(); return true; }
 	if (e.target.closest("#pgall")) { S.viewAll = !S.viewAll; render(); return true; }

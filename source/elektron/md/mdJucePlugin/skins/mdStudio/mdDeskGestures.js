@@ -329,7 +329,7 @@ const DRAGS = ["value", "editor", "lane"], dragging = () => DRAGS.some(k => Held
 main.addEventListener("pointerdown", e => {
 	const c = e.target.closest("canvas.ed"); if (c) { const h = nearest(c, e); if (!h) return; Held.begin("editor", { c, k: h.k }); Gesture.begin(); grabPointer(c, e); e.preventDefault(); redraw(); return; }
 	const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (el && ValueEdit.isOpenClick(e)) { e.preventDefault(); ValueEdit.open(el, ValueBox); return; }
-	if (el) { Held.begin("value", { el, x: e.clientX, y: e.clientY, v: getV(el), vert: el.classList.contains("fader") }); Gesture.begin(); grabPointer(el, e); el.classList.add("act"); e.preventDefault(); return; }
+	if (el) { Held.begin("value", { el, x: e.clientX, y: e.clientY, v: getV(el), vert: el.classList.contains("fader") && (el.querySelector(".tr")?.getBoundingClientRect().height || 132) }); Gesture.begin(); grabPointer(el, e); el.classList.add("act"); e.preventDefault(); return; }
 	const lb = e.target.closest(".lb"); if ((lb || e.target.id === "lane") && slideGrab(e)) return;
 	if (kitGrab(e)) return;
 	if (lb) { Held.begin("lane", { erase: e.altKey, ramp: e.shiftKey && !e.altKey, touched: new Set() }); Gesture.begin(); grabPointer($("#lane"), e); laneAt(e); e.preventDefault(); }
@@ -340,7 +340,7 @@ main.addEventListener("pointermove", e => {
 	if (a) { const r = a.c.getBoundingClientRect(), h = ED[a.c.dataset.ed].handles(r.width, r.height, a.c).find(h => h.k === a.k); if (h) { sendEditor(a.c, h.drag(clamp(e.clientX - r.left, 0, r.width), clamp(e.clientY - r.top, 0, r.height))); syncControls(); redraw(); } return; }
 	/* Mockup v60: a value box follows the axis that moved more (sideways or up/down), one value a pixel. */
 	const drag = Held.as("value");
-	if (drag) { const fine = e.shiftKey ? .25 : 1, dx = e.clientX - drag.x, dy = drag.y - e.clientY; const d = drag.vert ? dy * 127 / 132 : (Math.abs(dx) >= Math.abs(dy) ? dx : dy); setV(drag.el, drag.v + d * fine); return; }
+	if (drag) { const fine = e.shiftKey ? .25 : 1, dx = e.clientX - drag.x, dy = drag.y - e.clientY; /* a fader's track is its whole range: the cap stays under the pointer */ const d = drag.vert ? dy * 127 / drag.vert : (Math.abs(dx) >= Math.abs(dy) ? dx : dy); setV(drag.el, drag.v + d * fine); return; }
 	if (Held.as("lane")) { laneAt(e); return; }
 	const c = e.target.closest("canvas.ed"); if (c && ED[c.dataset.ed]) c.style.cursor = nearest(c, e) ? "grab" : "default";
 	/* the KIT handle is grabbed with a vertical arrow */
@@ -394,7 +394,6 @@ main.addEventListener("pointermove", e => {
 function endPaint() {
 	const p = Held.end("paint"); if (!p) return; Gesture.end();
 	if (p.locks) renderTop();
-	if (p.mark) setTrigType("trig");	/* a mark key is for one click or drag: the next click adds or removes again */
 	if (p.first !== S.sel) select(p.first); else renderLane();
 }
 document.addEventListener("pointerup", endPaint); document.addEventListener("pointercancel", endPaint);
