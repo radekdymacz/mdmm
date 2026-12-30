@@ -465,4 +465,4 @@ body.learn .fader[data-g="lev"]{outline:0;cursor:ns-resize}
 #rail #chips{overflow-y:auto;scrollbar-width:none}
 #rail #chips .pk{min-height:17px;line-height:1}
 .mp-aud.idle{opacity:.6}
-.sgpick{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px;margin-top:8px}
+.sg>div.sgabout{display:flex;align-items:center;gap:12px}

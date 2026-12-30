@@ -1440,7 +1440,10 @@ const MdJourneys = (() => {
 			go("seq"),
 			{ say: "Accent, then click an empty step: the step and its accent, one undo step", act: async (u, c) => { c.t = 0; c.s = freeSteps(0, 1, 1)[0]; await until(idle, 3000); await sleep(400); u.click('#ttlegend [data-tt="acc"]'); await sleep(200); await until(idle, 3000); c.n = V.undoCount; u.click(cell(0, c.s)); await sleep(500); c.trig = trigsOf(0).includes(c.s); c.acc = $1(cell(0, c.s)).classList.contains("acc"); c.n1 = V.undoCount; u.click("#undo"); },
 				machine: c => ok(c.trig && c.acc && c.n1 === c.n + 1 && !trigsOf(0).includes(c.s), `trig ${c.trig}, accent ${c.acc}, undo steps ${c.n1 - c.n}, after undo ${trigsOf(0).includes(c.s)}`), within: 5000 },
-			{ say: "back to Trig", act: u => u.click('#ttlegend [data-tt="trig"]'), screen: () => true }
+			{ say: "back to Trig", act: u => u.click('#ttlegend [data-tt="trig"]'), screen: () => true },
+			go("sound"),
+			{ say: "an empty track: its key Choose a sound opens the Sounds window; Escape and undo", act: async (u, c) => { await until(idle, 3000); c.m0 = V.tracks[S.sel].m; cmd("machine", { k: V.kit, t: S.sel, model: Cat.byName["GND-EMPTY"].model, keepFx: false, g: "rest" }); await until(() => $1("[data-soundpick]"), 4000); await sleep(300); const k = $1("[data-soundpick]"), r = k.getBoundingClientRect(), x = k.nextElementSibling.getBoundingClientRect(); c.apart = x.left >= r.right; c.icon = !!k.querySelector("svg") && !k.innerHTML.includes("undefined"); u.click("[data-soundpick]"); await sleep(400); c.open = !!$1("#sndpop"); u.key("Escape"); await sleep(300); u.click("#undo"); },
+				machine: c => ok(c.open && c.apart && c.icon && !$1("#sndpop") && V.tracks[S.sel].m === c.m0, `open ${c.open}, text beside it ${c.apart}, icon ${c.icon}, machine ${V.tracks[S.sel].m}, was ${c.m0}`), within: 6000 }
 		],
 		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; }
 	};

@@ -3795,6 +3795,8 @@ const SoundPick = (() => {
 	let page = null, pop = null, anchor = null, now = null, kind = "", words = "", off = 0;
 	const q = s => pop && pop.querySelector(s);
 	const there = () => !!page && page.list().length > 0;
+	/* the key of an empty track (GND-EMPTY, the Kit page): opens the same window */
+	const emptyKey = () => there() ? `<button class="akey sndkey" data-soundpick title="Finished sounds, by kind and by name">${icon(ICON.sample)}Choose a sound</button>` : "";
 	const key = () => there() ? `<button class="akey sndkey" id="sndbtn" aria-haspopup="dialog" aria-expanded="${!!pop}" title="Finished sounds, by kind and by name: a click puts one on the track and plays it">${icon(ICON.sample)}Sounds</button>` : "";
 	/* n: the sound on the track, ok: the one the machine has; g: something was tried */
 	const start = tr => { const n = present(page.list(), tr, page.own); return { t: tr.t, k: tr.k, was: page.list()[n]?.name || tr.machine, g: 0, n, ok: n }; };
@@ -3870,6 +3872,7 @@ const SoundPick = (() => {
 	if (typeof document !== "undefined") {
 		document.addEventListener("click", e => {
 			const a = e.target.closest?.("#sndbtn"); if (a) { pop ? close(true) : open(a); return; }
+			if (e.target.closest?.("[data-soundpick]")) { const k = document.getElementById("sndbtn"); if (k && !pop) open(k); return; }
 			if (!pop) return;
 			if (!e.target.closest?.("#sndpop")) { close(true); return; }
 			const k = e.target.closest(".mf"), m = e.target.closest(".mk"), end = e.target.closest("[data-snd]");
@@ -3892,7 +3895,7 @@ const SoundPick = (() => {
 		document.addEventListener("keyup", e => { if (pop && e.key === " " && e.target.closest?.("#sndpop .mk")) e.preventDefault(); }, true);
 		addEventListener("resize", place);
 	}
-	return { connect(p) { page = p; }, key, open: () => { const a = document.getElementById("sndbtn"); if (a) open(a); }, close, follow, there, find, kindOf, present, get shown() { return !!pop; } };
+	return { connect(p) { page = p; }, key, emptyKey, open: () => { const a = document.getElementById("sndbtn"); if (a) open(a); }, close, follow, there, find, kindOf, present, get shown() { return !!pop; } };
 })();
 if (typeof module !== "undefined") module.exports = { SoundPick };
 

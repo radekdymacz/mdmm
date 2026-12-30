@@ -2964,7 +2964,7 @@ body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
 .mainscale i{position:absolute;left:0;transform:translateY(50%);font:500 10px/1 var(--mono);font-style:normal;color:inherit;opacity:.65}
 /* a narrow window: a strip keeps the name of its machine and gives up the family */
 .strip .tnm em,.strip6 .mc em{font-style:normal}
-@media (max-width:1250px){.strip .tnm em,.strip6 .mc em{display:none}}
+@media (max-width:1420px){.strip .tnm em,.strip6 .mc em{display:none}}
 /* I-022: the field over a value box while a value is typed (deskValueEdit.js): the LCD's ink on the LCD's ground, over the
    box it edits; refused input shows in the record colour until the next key */
 .vedit{position:fixed;z-index:9000;box-sizing:border-box;margin:0;padding:0 6px;border:1px solid var(--ink);border-radius:3px;background:var(--lcd);color:var(--ink);font:600 13px var(--mono);text-align:center;outline:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
@@ -7329,6 +7329,8 @@ const SoundPick = (() => {
 	let page = null, pop = null, anchor = null, now = null, kind = "", words = "", off = 0;
 	const q = s => pop && pop.querySelector(s);
 	const there = () => !!page && page.list().length > 0;
+	/* the key of an empty track (GND-EMPTY, the Kit page): opens the same window */
+	const emptyKey = () => there() ? `<button class="akey sndkey" data-soundpick title="Finished sounds, by kind and by name">${icon(ICON.sample)}Choose a sound</button>` : "";
 	const key = () => there() ? `<button class="akey sndkey" id="sndbtn" aria-haspopup="dialog" aria-expanded="${!!pop}" title="Finished sounds, by kind and by name: a click puts one on the track and plays it">${icon(ICON.sample)}Sounds</button>` : "";
 	/* n: the sound on the track, ok: the one the machine has; g: something was tried */
 	const start = tr => { const n = present(page.list(), tr, page.own); return { t: tr.t, k: tr.k, was: page.list()[n]?.name || tr.machine, g: 0, n, ok: n }; };
@@ -7404,6 +7406,7 @@ const SoundPick = (() => {
 	if (typeof document !== "undefined") {
 		document.addEventListener("click", e => {
 			const a = e.target.closest?.("#sndbtn"); if (a) { pop ? close(true) : open(a); return; }
+			if (e.target.closest?.("[data-soundpick]")) { const k = document.getElementById("sndbtn"); if (k && !pop) open(k); return; }
 			if (!pop) return;
 			if (!e.target.closest?.("#sndpop")) { close(true); return; }
 			const k = e.target.closest(".mf"), m = e.target.closest(".mk"), end = e.target.closest("[data-snd]");
@@ -7426,7 +7429,7 @@ const SoundPick = (() => {
 		document.addEventListener("keyup", e => { if (pop && e.key === " " && e.target.closest?.("#sndpop .mk")) e.preventDefault(); }, true);
 		addEventListener("resize", place);
 	}
-	return { connect(p) { page = p; }, key, open: () => { const a = document.getElementById("sndbtn"); if (a) open(a); }, close, follow, there, find, kindOf, present, get shown() { return !!pop; } };
+	return { connect(p) { page = p; }, key, emptyKey, open: () => { const a = document.getElementById("sndbtn"); if (a) open(a); }, close, follow, there, find, kindOf, present, get shown() { return !!pop; } };
 })();
 if (typeof module !== "undefined") module.exports = { SoundPick };
 "use strict";
