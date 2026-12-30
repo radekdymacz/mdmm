@@ -3041,6 +3041,38 @@ void unreadSlotsAsk()
 		&& last("ask")->find("message")->asString().find(edited.machines[0] == 3 ? "now SID-6581" : "now SW-ENS") != std::string::npos, "another machine is said with both names");
 	send(R"({"op":"chain","patterns":[5,5],"id":54})");
 	check(asked("discardKit") && last("ask")->find("command")->find("op")->asString() == "chain", "a chain with a pattern of another kit asks as well");
+	// a song that starts brings the kits of its rows
+	{
+		auto one = emptyPattern(1);
+		one.kit = 2;
+		d.onDeviceSysex(ed::encodeMmPattern(one));
+		ed::MmSong song;
+		song.position = 3;
+		for(auto& row : song.rows)
+		{
+			row.bytes[0] = ed::MmSong::g_end;
+			row.bytes[22] = row.bytes[23] = 0xff;	// keeps the tempo
+		}
+		song.rows[0].bytes[0] = 1;
+		song.rows[1].bytes[0] = 5;
+		d.onDeviceSysex(status(0x08, 3));
+		d.onDeviceSysex(status(0x10, 0));
+		d.onDeviceSysex(ed::encodeMmSong(song));
+		send(R"({"op":"play","id":55})");
+		check(!asked("discardKit"), "PLAY in PATTERN mode asks nothing");
+		send(R"({"op":"seqMode","song":true,"id":56})");
+		check(!asked("discardKit"), "SONG mode while stopped asks nothing");
+		d.onDeviceSysex(status(0x10, 1));
+		send(R"({"op":"play","id":57})");
+		check(asked("discardKit") && last("ask")->find("command")->find("op")->asString() == "play", "PLAY in SONG mode with a row of another kit asks");
+		send(R"({"op":"playFrom","i":0,"id":58})");
+		check(asked("discardKit"), "play from a row asks");
+		song.rows[1].bytes[0] = 1;
+		d.onDeviceSysex(ed::encodeMmSong(song));
+		send(R"({"op":"play","id":59})");
+		check(!asked("discardKit"), "a song of the same kit asks nothing");
+		d.onDeviceSysex(status(0x10, 0));
+	}
 	send(R"({"op":"select","p":70,"id":6})");
 	check(last("result")->find("ok")->asBool() && sent(ed::mmLoadPattern(70)), "banks E-H load no kit: a pattern not read yet is picked at once");
 }

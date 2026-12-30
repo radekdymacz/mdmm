@@ -1809,6 +1809,41 @@ namespace
 		send(R"({"op":"chain","patterns":[20,20],"id":61})");
 		check(asked("discardKit") && lastOf("ask")->find("command")->find("op")->asString() == "chain", "a chain with a pattern of another kit asks as well");
 
+		// a song that starts brings the kits of its rows
+		{
+			ed::MdSong song;
+			song.position = 3;
+			song.rows.assign(3, {});
+			song.rows[0].pattern = pattern.position;
+			song.rows[1].pattern = 20;
+			desk.onDeviceSysex(status(ed::MdStatus::Song, 3));
+			desk.onDeviceSysex(ed::encodeMdSong(song));
+			send(R"({"op":"play","id":62})");
+			check(!asked("discardKit"), "PLAY in PATTERN mode asks nothing");
+			send(R"({"op":"seqMode","song":true,"id":63})");
+			check(!asked("discardKit"), "SONG mode while stopped asks nothing");
+			desk.onDeviceSysex(status(ed::MdStatus::SequencerMode, 1));
+			send(R"({"op":"play","id":64})");
+			check(asked("discardKit") && lastOf("ask")->find("command")->find("op")->asString() == "play", "PLAY in SONG mode with a row of another kit asks");
+			send(R"({"op":"playFrom","i":0,"id":65})");
+			check(asked("discardKit"), "play from a row asks");
+			desk.onDeviceSysex(status(ed::MdStatus::SequencerMode, 0));
+			t.playing = true;
+			desk.onTelemetry(t);
+			send(R"({"op":"seqMode","song":true,"id":66})");
+			check(asked("discardKit"), "SONG mode while the pattern plays asks");
+			send(R"({"op":"seqMode","song":false,"id":67})");
+			check(!asked("discardKit"), "PATTERN mode asks nothing");
+			t.playing = false;
+			desk.onTelemetry(t);
+			song.rows[1].pattern = pattern.position;
+			desk.onDeviceSysex(ed::encodeMdSong(song));
+			desk.onDeviceSysex(status(ed::MdStatus::SequencerMode, 1));
+			send(R"({"op":"play","id":68})");
+			check(!asked("discardKit"), "a song of the same kit asks nothing");
+			desk.onDeviceSysex(status(ed::MdStatus::SequencerMode, 0));
+		}
+
 		// CLASSIC: a pattern loads no kit
 		desk.onDeviceSysex(status(ed::MdStatus::LockMode, 0));
 		send(R"({"op":"select","p":21,"id":7})");

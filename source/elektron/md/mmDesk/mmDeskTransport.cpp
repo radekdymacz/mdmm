@@ -75,9 +75,10 @@ namespace mmDesk
 		return panelTransport() ? ok() : askTransport(_view, "Over MIDI a pause is <b>MIDI Stop</b> and <b>Continue</b>.");
 	}
 
-	Outcome MmMachine::askPlayFrom(const Value&, const Documents& _view)
+	Outcome MmMachine::askPlayFrom(const Value& _m, const Documents& _view)
 	{
-		return askTransport(_view, "Playing from a song row is the <b>MIDI song position</b> and <b>Continue</b>.");
+		auto o = askTransport(_view, "Playing from a song row is the <b>MIDI song position</b> and <b>Continue</b>.");
+		return o.ask ? o : askSong(_m, _view);
 	}
 
 	// Confirmed (force) while TRANSPORT is IGNORE: ACCEPT in the active global, the machine's own setting (as followHost: no
@@ -202,6 +203,8 @@ namespace mmDesk
 		// machine goes to the row but plays on from the step it was at.
 		if(!m_profile.freeDumps)	// our own engine stops by itself (MmOwn::PlayFrom)
 			steps.push_back({Act::MidiStop, 0, deskCore::Wait::Stopped, 0, 1000});
+		if(kitBeingSaved())
+			steps.push_back({Act::Wait, 0, deskCore::Wait::Delivered, 0, 8000});
 		if(m_songMode != 1)
 			steps.push_back({Act::SongMode, 1, deskCore::Wait::SongModeIs, 1, 2000});
 		// B-137 (the 0.6 e2e run, mm-song-play-from: row 2 instead of 3): an edit of the song still waits for its LOAD SONG

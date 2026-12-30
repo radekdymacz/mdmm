@@ -16,7 +16,7 @@ namespace mmDesk
 	{
 		static const std::map<std::string, Handler> map{{"loadKit", &MmMachine::askLoadKit}, {"saveKit", &MmMachine::askSaveKit}, {"loadUndoKit", &MmMachine::askLoadUndoKit},
 			{"select", &MmMachine::askSelect}, {"chain", &MmMachine::askChain}, {"play", &MmMachine::askPlay}, {"saveSong", &MmMachine::askSaveSong},
-			{"pause", &MmMachine::askPause}, {"resume", &MmMachine::askPause}, {"playFrom", &MmMachine::askPlayFrom}};
+			{"pause", &MmMachine::askPause}, {"resume", &MmMachine::askPause}, {"playFrom", &MmMachine::askPlayFrom}, {"seqMode", &MmMachine::askSong}};
 		return map;
 	}
 
@@ -107,9 +107,34 @@ namespace mmDesk
 	// A chain loads the kit of each of its patterns, as a pick does.
 	Outcome MmMachine::askChain(const Value& _command, const Documents& _view)
 	{
+		return askKitsOf(deskCore::chainPatterns(_command), _view, "chain", "Chain and lose edits", "Save it, then chain");
+	}
+
+	// So does a song that starts: with the first row or with one after it.
+	Outcome MmMachine::askSong(const Value& _command, const Documents& _view)
+	{
+		const auto op = deskCore::opOf(_command);
+		if(op == "play" ? m_songMode != 1 : op == "seqMode" && (!flag(_command, "song") || !m_playing))
+			return ok();
+		const auto song = m_curSong < 0 ? _view.songs.end() : _view.songs.find(static_cast<uint8_t>(m_curSong));
+		if(song == _view.songs.end())
+			return ok();
+		std::vector<int> patterns;
+		for(const auto& row : song->second.rows)
+		{
+			if(row.pattern() == ed::MmSong::g_end)
+				break;
+			if(row.pattern() < 128)
+				patterns.push_back(row.pattern());
+		}
+		return askKitsOf(patterns, _view, "song", "Play and lose edits", "Save it, then play");
+	}
+
+	Outcome MmMachine::askKitsOf(const std::vector<int>& _patterns, const Documents& _view, const std::string& _what, const std::string& _confirm, const std::string& _save)
+	{
 		if(kitState(_view) != deskCore::KitState::Edited)
 			return ok();
-		for(const auto p : deskCore::chainPatterns(_command))
+		for(const auto p : _patterns)
 		{
 			if(p < 0 || p > 127)
 				return ok();	// the command says what is wrong
@@ -125,12 +150,12 @@ namespace mmDesk
 			}
 			if(static_cast<int>(it->second.kit) == m_curKit)
 				continue;
-			Outcome o = ask("discardKit", "<b>" + ed::mmPatternName(slot) + "</b> in the chain uses kit <b>" + kitLabel(_view, it->second.kit) + "</b>. Your edits to <b>"
-				+ kitLabel(_view, m_curKit) + "</b> are not saved on the machine and will be lost." + kitChanges(_view), "Chain and lose edits");
+			Outcome o = ask("discardKit", "<b>" + ed::mmPatternName(slot) + "</b> in the " + _what + " uses kit <b>" + kitLabel(_view, it->second.kit) + "</b>. Your edits to <b>"
+				+ kitLabel(_view, m_curKit) + "</b> are not saved on the machine and will be lost." + kitChanges(_view), _confirm.c_str());
 			o.ask->details.set("kit", m_curKit);
 			Value save = Value::object();
 			save.set("op", "saveKit");
-			o.ask->alternatives.push_back({"Save it, then chain", {std::move(save)}});
+			o.ask->alternatives.push_back({_save, {std::move(save)}});
 			return o;
 		}
 		return ok();
@@ -177,11 +202,11 @@ namespace mmDesk
 
 	// Over MIDI PLAY is MIDI Start, which the machine ignores with CONTROL IN TRANSPORT IGNORE (the
 	// factory global): offer to set it (MM-P4). Confirmed, cmdPlay writes it to the active global.
-	Outcome MmMachine::askPlay(const Value&, const Documents& _view)
+	Outcome MmMachine::askPlay(const Value& _m, const Documents& _view)
 	{
 		const auto* g = m_profile.wire ? activeGlobal(_view, m_curGlobal) : nullptr;
 		if(!g || g->transportIn != 0 || m_pushes.busy({Kind::Global, g->position}))
-			return ok();
+			return askSong(_m, _view);
 		return ask("transportIgnore", "PLAY is <b>MIDI Start</b> over MIDI. This Monomachine ignores it: <b>GLOBAL › CONTROL IN › "
 			"TRANSPORT</b> is <b>IGNORE</b> in GLOBAL " + std::to_string(g->position + 1) + ". Set it to ACCEPT? It goes out as a global dump,"
 			" so it waits for SYSEX RECV (SEND in the pattern field).", "Set TRANSPORT to ACCEPT");
@@ -741,7 +766,7 @@ namespace mmDesk
 		f.statusReplies = m_wire.statusReplies;
 		f.pattern = m_curPattern;
 		f.songMode = m_songMode;
-		f.delivered = songDelivered();
+		f.delivered = songDelivered() && !kitBeingSaved();
 		f.keysThrough = _now >= m_keysUntilMs;
 		for(const auto& d : m_sequence.due(_now, f))
 		{

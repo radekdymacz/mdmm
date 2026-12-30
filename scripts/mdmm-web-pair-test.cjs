@@ -225,6 +225,19 @@ function inPage() {
 	await F[0].click('#dlg button:has-text("Save them, then chain")'); await wait(1500); await p.keyboard.press("Space"); await both(true); const chained = await pat(1, 9000); await p.keyboard.press("Space"); await both(false); await send(0, { op: "chainClear" }); await wait(500); await send(0, { op: "select", p: 0 }); await pat(0); await wait(1200);
 	let kitsNow = []; for (let i = 0; i < 25 && kitsNow.join() !== "61,62"; i++) { await wait(200); kitsNow = [await level(0), await level(1)]; }	/* the kit's document comes a moment after the pattern */
 	ck("  both are saved, and the chain plays", chained && kitsNow.join() === "61,62", [chained, kitsNow]);
+	/* and a song that starts brings the kits of its rows */
+	for (const i of [0, 1]) {
+		await send(i, { op: "rowInsert", s: 0, i: 0, row: i ? { kind: "pattern", pattern: 1, target: 0, repeats: 0, mutes: 0, midiMutes: 0, offset: 0, length: 16, transpose: 0, trackTranspose: Array(6).fill(0), midiTranspose: Array(6).fill(0), tempo: null, x3: 0, x21: 0 }
+			: { kind: "pattern", pattern: 1, repeats: 0, start: 0, end: 16, tempo: null, mutes: [] } });
+		await send(i, { op: "seqMode", song: true }); await send(i, { op: "level", k: 0, t: 0, v: 71 + i });
+	}
+	await until(() => Pair.state.sides.every(s => s.song), 4000); await wait(1200);
+	await p.keyboard.press("Space"); await F[0].waitForSelector("#dlg .dlgbox"); const songAsks = await F[0].innerText("#dlg"); ck("PLAY in song mode asks about changed kits", /song brings other ones[^]*Machinedrum[^]*Monomachine/.test(songAsks), songAsks.replace(/\s+/g, " "));
+	await F[0].click('#dlg button:has-text("Save them, then play")'); const songOn = await both(true) && await until(() => Pair.state.sides.every(s => s.pat === 1), 5000); await send(0, { op: "stop" }); await both(false);
+	for (const i of [0, 1]) { await send(i, { op: "seqMode", song: false }); await send(i, { op: "rowDelete", s: 0, i: 0 }); }
+	await until(() => Pair.state.sides.every(s => !s.song), 4000); await send(0, { op: "select", p: 0, force: true }); await pat(0);
+	kitsNow = []; for (let i = 0; i < 25 && kitsNow.join() !== "71,72"; i++) { await wait(200); kitsNow = [await level(0), await level(1)]; }
+	ck("  both are saved, and the song plays", songOn && kitsNow.join() === "71,72", [songOn, kitsNow]);
 	for (const i of [0, 1]) {
 		await front(i); const r = await send(i, { op: "chain", patterns: [4, 5] }); await wait(i ? 0 : 900);
 		const follows = async () => { const seen = new Set(); for (let n = 0; n < 90 && !(seen.has("4,4") && seen.has("5,5")); n++) { const x = (await st()).sides; if (x.every(y => y.playing)) seen.add(x.map(y => y.pat).join()); await wait(100); } return [...seen]; };

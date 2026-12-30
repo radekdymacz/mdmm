@@ -171,6 +171,7 @@ window.Pair = (() => {
 	   now, the other one when both ends are the same moment (as in phone/phoneUi.js) */
 	const stepMs = s => { const p = s.docs.patterns[s.pat] || {}; return 15000 / (s.bpm || 120) / ({ "2X": 2, "3/4X": .75, "3/2X": 1.5 }[p.tempoMultiplier || p.multiplier] || 1); };
 	const len = s => (s.docs.patterns[s.pat] || {}).length || 16;
+	const songOf = s => { const g = s.machine && s.machine.song, d = s.docs.songs[g && g.current != null ? g.current : 0], l = d ? d.rows : [], e = l.findIndex(r => r.kind === "end"); return (e < 0 ? l : l.slice(0, e)).filter(r => r.kind === "pattern").map(r => r.pattern); };
 	const kitOf = (s, p) => (s.docs.patterns[p] || {}).kit;
 	const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 	/* ---------- New beat and Duplicate (shared/deskBeat.js) on both: each editor makes its own copy, and the switch to it, or back
@@ -244,6 +245,10 @@ window.Pair = (() => {
 	const shown = s => s.next == null || s.next === s.pat ? s.machine : { ...s.machine, pattern: { ...s.machine.pattern, queued: s.next }, desk: { ...s.machine.desk, queued: s.next } };
 	async function transport(s, o, m) {
 		if (!m.id) m = { ...m, id: ++ids };
+		if (["play", "playFrom"].includes(m.op) && !m.force) {	/* a song brings the kits of its rows */
+			const lose = sides.filter(x => (x.song || (x === s && m.op === "playFrom")) && x.edited && songOf(x).some(p => kitOf(x, p) !== x.kit));
+			if (lose.length) { const { id, ...c } = m; question(s, lose, c, "You changed these kits, and the song brings other ones:", "Play without saving", "Save them, then play"); say(s, m); return; }
+		}
 		drop();
 		const mine = ++turn, on = ["play", "playFrom", "record"].includes(m.op);
 		if (!on) { together(() => { pass(s, m); post(o, { op: m.op }); }); return; }
@@ -254,7 +259,7 @@ window.Pair = (() => {
 		let late = false;	/* a machine took the command but plays only once an edit is in */
 		const go = async c => {
 			await rechain(chains);
-			const l = await together(() => Promise.all([c(), post(o, { op: "play" })]));
+			const l = await together(() => Promise.all([c(), post(o, { op: "play", force: true })]));
 			late = l.some(x => /taking an edit/.test(x.note || ""));
 			return l[0];
 		};

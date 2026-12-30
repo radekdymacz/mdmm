@@ -1306,6 +1306,62 @@ fs.mkdirSync(SHOTS, { recursive: true });
       now === was,
       now === was ? "" : was.slice(0, 300) + "\n" + now.slice(0, 300),
     );
+    // a song brings the kits of its rows: asked first, on both machines
+    const played = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        until = async (f, ms) => {
+          const t = performance.now();
+          while (!f() && performance.now() - t < ms) await z(20);
+          return !!f();
+        };
+      const back = U.mach;
+      const was = [U.sync, machines.map((m) => m.up), models.map((d) => [d.songMode, d.pat, d.kit, d.edited, d.rows.length])];
+      if (!U.sync) Sync.set(true);
+      await Sync.other.sound();
+      await until(() => machines.every((m) => m.up), 8000);
+      await Sync.run({ op: "stop" });
+      await Sync.pattern(0, true);
+      await until(() => models.every((d) => d.pat === 0 && d.ready), 5000);
+      const out = { was },
+        kits = models.map((d) => d.kit);
+      for (const i of [0, 1]) {
+        U.mach = i;
+        const d = D(),
+          s = d.songSlot,
+          other = 9;
+        await mc().send({ op: "patternKit", p: other, v: d.kit + 1 });
+        await until(() => d.kitOf(other) === d.kit + 1, 3000);
+        while (d.rows.length) {
+          await mc().send({ op: "rowDelete", s, i: 0 });
+          const n = d.rows.length;
+          await until(() => d.rows.length < n, 300);
+        }
+        const put = await mc().send({ op: "rowInsert", s, i: 0, row: Pages.newRow(other) });
+        out.put = [...(out.put || []), put.ok || put.errors];
+        await mc().send({ op: "seqMode", song: true });
+        await mc().send({ op: "level", k: d.kit, t: 0, v: 41 + i });
+      }
+      out.ready = await until(() => models.every((d) => d.songMode && d.edited && d.rows.length === 1), 6000);
+      out.state = models.map((d) => [d.songMode, d.edited, d.rows.length, d.kit, d.pat]);
+      const q = Sync.run({ op: "play" });
+      out.asked = await until(() => U.sheet === "ask", 3000);
+      out.text = out.asked ? U.ask.message : "";
+      Acts.answer("0");
+      await q;
+      out.plays = await until(() => models.every((d) => d.playing), 8000);
+      out.brought = await until(() => models.every((d, i) => d.kit !== kits[i]), 5000);
+      await z(800);
+      out.kept = models.map((d, i) => JSON.stringify(d.d.kits[kits[i]]).includes(String(41 + i)));
+      await Sync.run({ op: "stop" });
+      for (const m of machines) await m.send({ op: "seqMode", song: false });
+      U.mach = back;
+      return out;
+    });
+    ck(
+      "PLAY in song mode asks about the changed kits, saves both and plays",
+      played.ready && played.asked && /Machinedrum[^]*Monomachine/.test(played.text) && played.plays && played.brought && played.kept.every(Boolean),
+      JSON.stringify(played),
+    );
   } catch (e) {
     ck("the test ran to its end", false, String(e.stack).slice(0, 600));
     await p.screenshot({ path: SHOTS + "phone-fail.png" });

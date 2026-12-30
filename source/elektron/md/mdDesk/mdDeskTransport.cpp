@@ -121,6 +121,8 @@ namespace mdDesk
 		if(!pos.refused.empty())
 			return refuse(pos.refused);
 		std::vector<deskCore::SeqStep<Act>> steps;
+		if(kitBeingSaved())
+			steps.push_back({Act::Wait, 0, deskCore::Wait::Delivered, 0, 8000});
 		if(songNotLoaded())
 			steps.push_back({Act::LoadSong, *cur, deskCore::Wait::StatusReply, 0, 1000});	// B-098
 		// B-213: always; right after a start it reads as stopped until the first step has moved

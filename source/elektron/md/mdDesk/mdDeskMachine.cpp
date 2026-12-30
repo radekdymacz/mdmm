@@ -842,7 +842,8 @@ namespace mdDesk
 	// question function per command that has one.
 	const std::map<std::string, MdMachine::Handler>& MdMachine::askers()
 	{
-		static const std::map<std::string, Handler> map{{"select", &MdMachine::askSelect}, {"chain", &MdMachine::askChain}, {"kitLoad", &MdMachine::askKitLoad},
+		static const std::map<std::string, Handler> map{{"select", &MdMachine::askSelect}, {"chain", &MdMachine::askChain},
+			{"play", &MdMachine::askSong}, {"playFrom", &MdMachine::askSong}, {"seqMode", &MdMachine::askSong}, {"kitLoad", &MdMachine::askKitLoad},
 			{"reloadKit", &MdMachine::askReloadKit}, {"kitSaveAs", &MdMachine::askKitSaveAs}, {"loadUndoKit", &MdMachine::askLoadUndoKit}, {"saveSong", &MdMachine::askSaveSong}};
 		return map;
 	}
@@ -912,10 +913,36 @@ namespace mdDesk
 	// A chain loads the kit of each of its patterns, as a pick does.
 	Outcome MdMachine::askChain(const Value& _command, const Documents& _view)
 	{
+		return askKitsOf(deskCore::chainPatterns(_command), _view, "chain", "Chain and lose edits", "Save it, then chain");
+	}
+
+	// So does a song that starts: with the first row or with one after it.
+	Outcome MdMachine::askSong(const Value& _command, const Documents& _view)
+	{
+		const auto& st = m_session.state();
+		const auto op = deskCore::opOf(_command);
+		if(op == "play" ? st.songMode != true : op == "seqMode" && (!flagOf(_command, "song") || !m_telemetry.playing))
+			return ok();
+		const auto song = st.song ? _view.songs.find(*st.song) : _view.songs.end();
+		if(song == _view.songs.end())
+			return ok();
+		std::vector<int> patterns;
+		for(const auto& row : song->second.rows)
+		{
+			if(row.pattern == ed::MdSongRow::g_endRow)
+				break;
+			if(row.pattern < 128)
+				patterns.push_back(row.pattern);
+		}
+		return askKitsOf(patterns, _view, "song", "Play and lose edits", "Save it, then play");
+	}
+
+	Outcome MdMachine::askKitsOf(const std::vector<int>& _patterns, const Documents& _view, const std::string& _what, const std::string& _confirm, const std::string& _save)
+	{
 		const auto& st = m_session.state();
 		if(importSettling() || kitState(_view) != deskCore::KitState::Edited || st.extendedMode != true || !st.kit)
 			return ok();
-		for(const auto p : deskCore::chainPatterns(_command))
+		for(const auto p : _patterns)
 		{
 			if(p < 0 || p > 127)
 				return ok();	// the command says what is wrong
@@ -930,11 +957,11 @@ namespace mdDesk
 			if(link->second == *st.kit)
 				continue;
 			const auto kit = *st.kit;
-			auto o = ask("discardKit", "<b>" + ed::mdPatternName(slot) + "</b> in the chain uses kit <b>" + kitLabel(_view, link->second) + "</b>. Your edits to <b>"
-				+ kitLabel(_view, kit) + "</b> are not saved on the machine and will be lost." + kitChanges(_view), "Chain and lose edits", kitDetails(kit));
+			auto o = ask("discardKit", "<b>" + ed::mdPatternName(slot) + "</b> in the " + _what + " uses kit <b>" + kitLabel(_view, link->second) + "</b>. Your edits to <b>"
+				+ kitLabel(_view, kit) + "</b> are not saved on the machine and will be lost." + kitChanges(_view), _confirm.c_str(), kitDetails(kit));
 			Value save = Value::object();
 			save.set("op", "saveKit");
-			o.ask->alternatives.push_back({"Save it, then chain", {std::move(save)}});
+			o.ask->alternatives.push_back({_save, {std::move(save)}});
 			return o;
 		}
 		return ok();
@@ -1507,6 +1534,8 @@ namespace mdDesk
 	// The chain (or CLEAR) the page asked for while keys were on their way.
 	void MdMachine::pumpChain()
 	{
+		if(m_playWaits && !kitBeingSaved())
+			(void)cmdPlay({}, {});
 		const auto next = m_chain.takeWhen(!chainWaits());
 		if(!next)
 			return;
@@ -1613,6 +1642,9 @@ namespace mdDesk
 
 	Outcome MdMachine::cmdPlay(const Value&, const Documents& _view)
 	{
+		m_playWaits = m_port.pressKey && m_session.state().songMode == true && kitBeingSaved();
+		if(m_playWaits)
+			return ok("The machine is taking an edit: it plays in a moment.");
 		if(m_port.pressKey && m_session.state().songMode == true && songNotLoaded())
 		{
 			runSequence({{Act::LoadSong, *m_session.state().song, deskCore::Wait::StatusReply, 0, 1000}, {Act::Play}});
@@ -1627,6 +1659,7 @@ namespace mdDesk
 
 	Outcome MdMachine::cmdStop(const Value&, const Documents&)
 	{
+		m_playWaits = false;
 		return pressKey("stop") ? ok() : refuse("Transport keys need the local emulated machine");
 	}
 
@@ -1717,7 +1750,7 @@ namespace mdDesk
 			return;
 		deskCore::SeqFacts f;
 		f.playing = m_telemetry.playing;
-		f.delivered = !busy();
+		f.delivered = !busy() && !kitBeingSaved();
 		f.statusReplies = m_wire.statusReplies;
 		f.pattern = m_session.state().pattern ? *m_session.state().pattern : -1;
 		f.songMode = m_session.state().songMode ? (*m_session.state().songMode ? 1 : 0) : -1;
