@@ -26,13 +26,13 @@ const Pages = {
 		return Array.from({ length: d.tracks }, (_, t) => {
 			const m = d.marks(t), cls = `pad${s.tr === t ? " sel" : ""}${d.muted(t) ? " mute" : ""}`;
 			let p = ""; for (let i = 0; i < 16; i++) p += `M${6 + i * 12.5} 92V${m.trig.has(i) ? 12 : 74}`;
-			return `<button type="button" class="${cls}" data-t="${t}" aria-label="Play ${esc(d.machine(t))}"><span class="lab">${ico(d.icon(t), 32, 1.5, 24)}<span>${esc(d.machine(t))}</span></span><span class="st">${line(p, 2)}</span></button>`;
+			return `<button type="button" class="${cls}" data-t="${t}" aria-label="Play ${esc(d.machine(t))}"><span class="lab">${ico(d.icon(t), 32, 1.5, 24)}<span>${esc(d.machine(t))}</span></span><b class="tn">${t + 1}</b><span class="st">${line(p, 2)}</span></button>`;
 		}).join("");
 	},
 	/* Play: hit the pads or the note grid, or bend two values with one finger */
 	play() {
 		const d = D(), s = S(), move = s.way === "move";
-		if (d.mm) return `${this.six()}${move ? this.move() : this.gridHtml("home") + this.gridKeys()}${seg("way", [["pads", "Grid"], ["move", "Joystick"]], s.way, "sm")}`;
+		if (d.mm) return `${this.trackKeys()}${move ? this.move() : this.gridHtml("home") + this.gridKeys()}${seg("way", [["pads", "Grid"], ["move", "Joystick"]], s.way, "sm")}`;
 		return `${move ? this.trackKeys() + this.move() : `<div class="fill g4 g4x4" data-g="pads">${this.padKeys()}</div>`}<div class="row fix" style="gap:6px"><div class="fill">${seg("way", [["pads", "Pads"], ["move", "Move"]], s.way, "sm")}</div>${btn("flag", "roll", "Roll", "hold" + (s.roll ? " on" : ""), "Roll: repeat while a pad is held", `style="width:64px;height:40px" aria-pressed="${s.roll}"`)}${btn("flag", "bend", "Bend", "hold" + (s.bend ? " on" : ""), "Bend: push a held pad sideways", `style="width:64px;height:40px" aria-pressed="${s.bend}"`)}</div>`;
 	},
 
@@ -58,15 +58,10 @@ const Pages = {
 	},
 
 	/* ---- the sequencer: the tracks, then the steps (the Monomachine: notes) or the locks of the chosen one ---- */
-	/* the Monomachine's six tracks look the same everywhere: a numbered row with the chosen one lit and named above it */
-	six() {
-		const d = D(), s = S();
-		return `<div class="six fix">${U.top === "sound" ? "" : `<p><b>Track ${s.tr + 1}</b> ${esc(d.machine(s.tr))}<span>Tap to choose</span></p>`}<div data-n="6">${Array.from({ length: d.tracks }, (_, t) => btn("track", t, `<b>${t + 1}</b>${ico(d.icon(t), 18, 1.7, 24)}<span>${esc(d.short(t))}</span>`, "t6 tk" + (s.tr === t ? " sel" : "") + (d.muted(t) ? " mute" : "") + (d.notes(t).length ? " has" : ""), `Track ${t + 1}, ${d.machine(t)}`, `data-t="${t}" aria-pressed="${s.tr === t}"`)).join("")}</div></div>`;
-	},
+	/* the tracks, the same on both machines and on every page: all of them at once, eight to a row, numbered, the chosen one lit */
 	trackKeys() {
-		const d = D(), s = S();
-		if (d.mm) return this.six();
-		return `<div class="trk fix${d.mm ? " six" : ""}">${Array.from({ length: d.tracks }, (_, t) => btn("track", t, `${ico(d.icon(t), 18, 1.6, 24)}<b>${esc(d.short(t))}</b>`, "tk" + (s.tr === t ? " sel" : "") + (d.muted(t) ? " mute" : "") + ((d.mm ? d.notes(t).length : d.marks(t).trig.size) ? " has" : ""), `Track ${t + 1}, ${d.machine(t)}`, `data-t="${t}" aria-pressed="${s.tr === t}"`)).join("")}</div>`;
+		const d = D(), s = S(), none = t => /EMPTY$/.test(d.machine(t)) || d.machine(t) === "GND---";
+		return `<div class="trk fix${d.tracks < 8 ? " few" : ""}">${Array.from({ length: d.tracks }, (_, t) => btn("track", t, `<b>${t + 1}</b>${none(t) ? "" : ico(d.icon(t), 15, 1.7, 24)}<span>${none(t) ? "" : esc(d.short(t))}</span>`, "tk" + (none(t) ? " none" : "") + (s.tr === t ? " sel" : "") + (d.muted(t) ? " mute" : "") + ((d.mm ? d.notes(t).length : d.marks(t).trig.size) ? " has" : ""), `Track ${t + 1}, ${none(t) ? "empty" : d.machine(t)}`, `data-t="${t}" aria-pressed="${s.tr === t}"`)).join("")}</div>`;
 	},
 	seq() {
 		const d = D(), s = S(), lk = s.view === "locks";
@@ -162,8 +157,8 @@ const Pages = {
 	/* ---- Mix ---- */
 	mix() {
 		const d = D(), s = S(), mute = d.muted(s.tr);
-		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), tap: "none", attr: `data-lev="${t}"`, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)">${ico(d.icon(t), 24, 1.5, 24)}${d.mm ? t + 1 + " " : ""}${esc(d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
-		return `<div class="fill" style="display:grid;grid-template-columns:repeat(${d.mm ? 2 : 4},minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pads}</div><div class="keys fix">${btn("mute", "", ico(K.mute) + (mute ? "Unmute" : "Mute"), "key big soft" + (mute ? " on" : ""), "", `aria-pressed="${mute}"`)}${btn("page", "chan", ico(K.edit) + "Channel", "key big soft")}${btn("page", "master", ico(d.mm ? K.h : K.verb) + (d.mm ? "Routing" : "Master"), "key big soft")}</div><div class="keys fix">${NAMES.map((n, i) => btn("quiet", i, ico(U.quiet[i] ? K.mute : K.vol, 18) + n, "op both" + (U.quiet[i] ? " off" : ""), U.quiet[i] ? `${n} is silent, tap to hear it` : `${n} is heard, tap to silence it`, `aria-pressed="${!U.quiet[i]}"`)).join("")}</div>`;
+		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), tap: "none", attr: `data-lev="${t}"`, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)"><span class="no"><b>${t + 1}</b>${/EMPTY$/.test(d.machine(t)) ? "" : ico(d.icon(t), 22, 1.5, 24)}</span>${esc(/EMPTY$/.test(d.machine(t)) ? "" : innerHeight <= 700 ? d.short(t) : d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
+		return `<div class="fill" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pads}</div><div class="keys fix">${btn("mute", "", ico(K.mute) + (mute ? "Unmute" : "Mute"), "key big soft" + (mute ? " on" : ""), "", `aria-pressed="${mute}"`)}${btn("page", "chan", ico(K.edit) + "Channel", "key big soft")}${btn("page", "master", ico(d.mm ? K.h : K.verb) + (d.mm ? "Routing" : "Master"), "key big soft")}</div><div class="keys fix">${NAMES.map((n, i) => btn("quiet", i, ico(U.quiet[i] ? K.mute : K.vol, 18) + n, "op both" + (U.quiet[i] ? " off" : ""), U.quiet[i] ? `${n} is silent, tap to hear it` : `${n} is heard, tap to silence it`, `aria-pressed="${!U.quiet[i]}"`)).join("")}</div>`;
 	},
 	chan() {
 		const d = D(), s = S(), t = s.tr, list = d.mm ? [[13, "Volume", K.vol], [14, "Pan", K.h], [12, "Drive", K.drive], [28, "Delay", K.echo]] : [[17, "Volume", K.vol], [18, "Pan", K.h], [16, "Drive", K.drive], [19, "Echo", K.echo], [20, "Reverb", K.verb]], mute = d.muted(t);
@@ -171,7 +166,7 @@ const Pages = {
 	},
 	master() {
 		const d = D(), s = S();
-		if (d.mm) return `<div class="list fill scroll">${Array.from({ length: 6 }, (_, t) => `<div class="li${s.tr === t ? " on" : ""}" style="gap:6px;min-height:62px"><span class="num c">${t + 1}</span><span class="fill" style="font:600 18px var(--sans)">${esc(d.machine(t))}</span>${[["AB", 1], ["CD", 2], ["EF", 4]].map(([n, bit]) => { const on = !!(d.K.tracks[t].outputs & bit); return btn("route", t + "." + bit, n, "op" + (on ? " on" : ""), `${d.machine(t)} to ${n}`, `style="width:54px;font-family:var(--mono)" aria-pressed="${on}"`); }).join("")}</div>`).join("")}<p style="font:400 16px/22px var(--sans);color:var(--dm);padding:0 4px">AB is what you hear. CD and EF are the machine's other outputs, which FX machines can take as their input.</p></div>`;
+		if (d.mm) return `<div class="list fill scroll">${Array.from({ length: d.tracks }, (_, t) => `<div class="li${s.tr === t ? " on" : ""}" style="gap:6px;min-height:62px"><span class="num c">${t + 1}</span><span class="fill" style="font:600 18px var(--sans)">${esc(d.machine(t))}</span>${[["AB", 1], ["CD", 2], ["EF", 4]].map(([n, bit]) => { const on = !!(d.K.tracks[t].outputs & bit); return btn("route", t + "." + bit, n, "op" + (on ? " on" : ""), `${d.machine(t)} to ${n}`, `style="width:54px;font-family:var(--mono)" aria-pressed="${on}"`); }).join("")}</div>`).join("")}<p style="font:400 16px/22px var(--sans);color:var(--dm);padding:0 4px">AB is what you hear. CD and EF are the machine's other outputs, which FX machines can take as their input.</p></div>`;
 		const f = MASTER[s.fx];
 		return `${this.curve(f[2], f[3], f[4].map((_, i) => `x.${s.fx}.${i}`))}<div class="fill g4 g4x2">${f[4].map((n, i) => pad(`x.${s.fx}.${i}`, { n })).join("")}</div>${seg("fx", MASTER.map((x, i) => [i, x[1]]), s.fx)}`;
 	},
@@ -199,7 +194,7 @@ const Pages = {
 			const b = Math.min(s.bar, Math.ceil(d.len / 16) - 1) * 16;
 			return `<div class="top2">${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}${d.len > 16 ? Array.from({ length: Math.ceil(d.len / 16) }, (_, i) => btn("bar", i, i + 1, s.bar === i ? "on" : "", `Steps ${i * 16 + 1} to ${i * 16 + 16}`)).join("") : ""}</div><div class="fill scroll">${Array.from({ length: 16 }, (_, t) => { const m = d.marks(t); return `<div class="wide">${btn("track", t, `${t + 1} ${esc(d.machine(t))}`, "nm" + (s.tr === t ? " on" : ""))}<div class="cs">${Array.from({ length: 16 }, (_, j) => { const i = b + j; return btn("cell", t + "." + i, "", m.trig.has(i) ? "on" : j % 4 === 0 ? "q" : "", `${d.machine(t)} step ${i + 1}`, `data-s="${i}" aria-pressed="${m.trig.has(i)}"`); }).join("")}</div>${btn("muteT", t, "M", "mu" + (d.muted(t) ? " on" : ""), "Mute " + d.machine(t), `aria-pressed="${d.muted(t)}"`)}</div>`; }).join("")}</div>`;
 		}
-		return `<div class="top2">${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}${Array.from({ length: 6 }, (_, t) => btn("track", t, t + 1, s.tr === t ? "on" : "", d.machine(t), `data-t="${t}"`)).join("")}</div><div class="fill row" style="align-items:stretch;gap:10px"><div class="xy" data-g="xy" data-stick="1" style="width:min(34%,280px)"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0V100M0 50H200" stroke="currentColor" stroke-opacity=".25" stroke-width="1"/></svg><span class="dot" style="left:${50 + Stick.x * 42}%;top:${50 - Stick.y * 42}%"></span></div><div class="fill" style="display:flex;flex-direction:column;gap:6px;min-width:0">${this.gridHtml("land")}${this.gridKeys()}</div></div>`;
+		return `<div class="top2">${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div>${this.trackKeys()}<div class="fill row" style="align-items:stretch;gap:10px"><div class="xy" data-g="xy" data-stick="1" style="width:min(34%,280px)"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0V100M0 50H200" stroke="currentColor" stroke-opacity=".25" stroke-width="1"/></svg><span class="dot" style="left:${50 + Stick.x * 42}%;top:${50 - Stick.y * 42}%"></span></div><div class="fill" style="display:flex;flex-direction:column;gap:6px;min-width:0">${this.gridHtml("land")}${this.gridKeys()}</div></div>`;
 	},
 	/* ---- what lies over a page ---- */
 	over() {

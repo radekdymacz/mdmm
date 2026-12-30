@@ -392,7 +392,7 @@ const Touch = {
 	held() { return S().arp ? Arp.last != null ? [Arp.last] : [] : [...this.grid.values()].flatMap(p => p.notes); }
 };
 const G = {
-	/* the sixteen pads, or the six tracks: several fingers, sliding from one to the next, louder near a pad's top */
+	/* the sixteen pads, or the track keys: several fingers, sliding from one to the next, louder near a pad's top */
 	pads: {
 		find(e, box) {
 			for (const p of box.querySelectorAll("[data-t]")) { const r = p.getBoundingClientRect(); if (e.clientX >= r.left - 3 && e.clientX <= r.right + 3 && e.clientY >= r.top - 3 && e.clientY <= r.bottom + 3) return { el: p, t: +p.dataset.t, v: clamp(1.02 - (e.clientY - r.top) / r.height * .6, .3, 1) }; }

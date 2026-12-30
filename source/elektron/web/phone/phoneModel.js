@@ -38,7 +38,7 @@ class Model {
 	/* ---- tracks ---- */
 	machine(t) { const k = this.K && this.K.tracks[t]; return k ? (this.mm ? k.machineName : k.machine) || "GND-EMPTY" : ""; }
 	icon(t) { return ICONS[this.mm ? "mm" : "md"](this.machine(t)); }
-	short(t) { const m = this.machine(t); return m.split(/[-+]/).slice(1).join("-") || m; }
+	short(t) { const m = this.machine(t); const [a, ...b] = m.split(/[-+]/), n = b.join("-"); return !n ? m : this.mm && /^\d/.test(n) ? a : n; }
 	muted(t) { return this.mm ? !!((this.M.mutes ? this.M.mutes.synth : 0) >> t & 1) : !!(this.M.desk && this.M.desk.mutes || []).includes(t); }
 	level(t) { return this.K ? this.mm ? this.K.levels[t] : this.K.tracks[t].level : 0; }
 	mute(t, on) { return this.m.send({ op: "mute", t, on }); }

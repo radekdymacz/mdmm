@@ -487,6 +487,17 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await w(900);
     await tap('[data-a="track"][data-t="1"]');
     ck("a tap chooses a track", (await ev(() => S().tr)) === 1);
+    ck(
+      "all tracks are in reach, without scrolling",
+      await ev(
+        () =>
+          [...document.querySelectorAll(".trk .tk")].length === D().tracks &&
+          [...document.querySelectorAll(".trk .tk")].every((e) => {
+            const r = e.getBoundingClientRect();
+            return r.left >= 0 && r.right <= innerWidth && r.height >= 30;
+          }),
+      ),
+    );
     await tap('[data-a="track"][data-t="0"]');
     await tap('[data-a="top"][data-v="seq"]');
     const r = await mid("[data-roll]"),
