@@ -319,7 +319,15 @@ namespace
 		{
 			if(p == 21)
 				took(R"({"op":"play"})", 500);
-			took(R"({"op":"select","p":)" + std::to_string(p) + "}", 3000);
+			took(R"({"op":"select","p":)" + std::to_string(p) + "}", 12);
+			bool edited = false;
+			for(int i = 0; i < 250; ++i)
+			{
+				r.run(12);
+				const auto* w = member(r.doc("machine"), {"doc", "kit", "working"});
+				edited = edited || !w || w->asString() == "edited";
+			}
+			check(!edited, "a kit that just came is not called edited");
 			took(R"({"op":"stop"})", 300);
 			const auto* k = member(r.doc("kit", p), {"doc", "tracks"});
 			check(current("pattern") == std::to_string(p) && current("kit") == std::to_string(p) && k && k->asArray()[0].find("machine")->asString() == "TRX-BD",

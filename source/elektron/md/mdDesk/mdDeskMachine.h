@@ -347,6 +347,7 @@ namespace mdDesk
 		deskCore::Latest<deskCore::ChainRequest> m_chain;
 		double m_switchReportedMs = -1;
 		std::optional<uint8_t> m_lastKit;
+		bool m_kitSlotRead = true;		// the slot of the kit that plays was read since it came: only then a difference is an edit
 		std::optional<uint8_t> m_lastPattern;
 		Telemetry m_telemetry;
 		deskCore::SongRowHeard m_songRow;	// 0.3.5: the row heard (the RAM byte runs ahead by about two steps)

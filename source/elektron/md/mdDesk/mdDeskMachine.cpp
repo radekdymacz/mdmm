@@ -374,6 +374,7 @@ namespace mdDesk
 		m_keys = {};
 		m_chain.drop();
 		m_lastKit.reset();
+		m_kitSlotRead = true;
 		m_lastPattern.reset();
 		m_audibleQueue.reset();
 		m_knobs.reset();
@@ -1747,6 +1748,8 @@ namespace mdDesk
 	void MdMachine::gaveUpLoad(const DocRef& _ref)
 	{
 		gaveUpReading(_ref, now());
+		if(_ref.kind == DocKind::Kit)
+			m_kitSlotRead = true;
 		if(!current(_ref) || !tellUnread(_ref))
 			return;
 		fail(_ref, std::string("The machine did not answer the request for ") + kindName(_ref.kind) + " "
@@ -1914,6 +1917,7 @@ namespace mdDesk
 		observe(_k, Source::Dump);
 		if(currentKit() != _k.position)
 			return;
+		m_kitSlotRead = true;
 		// Until memory shows it (or on a device without memory), the kit that plays starts as its slot.
 		auto [next, seed] = deskCore::fromDump(std::move(m_working), _k);
 		m_working = std::move(next);
@@ -1967,6 +1971,7 @@ namespace mdDesk
 				forget({DocKind::WorkingKit, 0});
 			load({DocKind::Kit, *_s.kit}, true);
 			m_lastKit = _s.kit;
+			m_kitSlotRead = false;
 			m_working = deskCore::switched(m_working);
 		}
 		if(_s.pattern && _s.pattern != m_lastPattern)
@@ -2135,7 +2140,7 @@ namespace mdDesk
 	{
 		const auto kit = currentKit();
 		const auto stored = kit ? _view.kits.find(*kit) : _view.kits.end();
-		return deskCore::kitStateOf(kit ? _view.workingKitOf(*kit) : nullptr, stored == _view.kits.end() ? nullptr : &stored->second,
+		const auto state = deskCore::kitStateOf(kit ? _view.workingKitOf(*kit) : nullptr, stored == _view.kits.end() ? nullptr : &stored->second,
 			[](const ed::MdKit& _a, const ed::MdKit& _b)
 		{
 			// Names as text. LOAD KIT of a slot whose name bytes are no text (never written) names the
@@ -2147,6 +2152,7 @@ namespace mdDesk
 			b.name = _a.name;
 			return ed::mdSameKitSound(_a, b);
 		});
+		return state == deskCore::KitState::Edited && !m_kitSlotRead ? deskCore::KitState::Unknown : state;
 	}
 
 	std::string MdMachine::kitChanges(const Documents& _view) const
