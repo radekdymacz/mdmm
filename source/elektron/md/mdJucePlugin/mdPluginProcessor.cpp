@@ -188,6 +188,13 @@ namespace mdJucePlugin
 		if(!m_desk->heldState(_dest)) Processor::getStateInformation(_dest);	// no ROM: the project as it was (mdDeskHost.h)
 	}
 
+	void AudioPluginAudioProcessor::getProjectFile(juce::MemoryBlock& _dest)
+	{
+		getStateInformation(_dest);
+		if(_dest.isEmpty())
+			Processor::getStateInformation(_dest);
+	}
+
 	bool AudioPluginAudioProcessor::ownTransport(const int _frames, const uint64_t _hostTimeNs, double& _bpm, double& _ppq, bool& _playing)
 	{
 		if(!m_link)

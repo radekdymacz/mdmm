@@ -806,6 +806,7 @@
 		else if (m.type === "audio") { audioDocument = m.doc; V().setAudioEntry(!!(audioDocument && audioDocument.standalone)); V().redrawAudio(); }
 		else if (m.type === "audioLevel") V().audioLevel(m.in);
 		else if (m.type === "openAudio") V().openAudio();
+		else if (m.type === "files" || m.type === "fileMenu") Files.message(m);
 		else if (m.type === "learn") onLearn(m.doc);
 		else if (m.type === "ask") onAsk(m);
 			else if (m.type === "romInstall") { V().bootRom(m); V().toast(m.text); }

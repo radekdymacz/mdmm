@@ -153,6 +153,7 @@ function libAct(a){const k=LIB.sel,kit=LIB.open==="kit";
  ({close:()=>closeLib(true),load:()=>kitLoad(k),save:kitSave,saveas:()=>kitSaveAs(k),reload:kitReload,undokit:kitUndo,rename:()=>startRename(k),
    copy:()=>kit?kitCopy(k):patCopy(k),paste:()=>kit?kitPaste(k):patPaste(k),clear:()=>kit?kitClear(k):patClear(k),go:()=>patGo(k,false),now:()=>patGo(k,true)})[a]?.()}
 
+Files.connect({say:t=>toast(t)});
 /* ----- New beat and Duplicate (shared/deskBeat.js): the machine's commands, so only with a host ----- */
 /* a kit that can be taken: no machine on any track (an unused slot, or every track silent or the plain sine of a cleared one), and no pattern with trigs plays it */
 const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data.tracks.every(t=>!t||t.m==="GND-SIN"||t.m==="GND-GND"))&&!S.patKit.some((q,p)=>q===k&&hasPat(p))};

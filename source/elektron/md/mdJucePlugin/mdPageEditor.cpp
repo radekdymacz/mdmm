@@ -1,3 +1,4 @@
+#include "mdFileActions.h"
 #include "mdPageEditor.h"
 
 #include "mdAudioMidiLink.h"
@@ -148,6 +149,7 @@ namespace mdJucePlugin
 				m_notices.forget(m_bannerId);
 			m_bannerId = 0;
 			m_bannerShown.clear();
+			m_filesShown.clear();
 			if(m_session)
 				m_session->republish();
 			for(const auto& [notice, shown] : m_notices.waitingNotices())
@@ -238,6 +240,10 @@ namespace mdJucePlugin
 		// MIDI panel, the session for the rest.
 		if(const auto* row = deskHost::commands().find(deskCore::opOf(_message)); row && row->handler.actor == deskHost::Actor::Window)
 		{
+			// the page asks for the devices as it starts, once it hears messages: the project's file again too (one sent
+			// before that was lost)
+			if(row->handler.action == deskHost::Action::AudioPublish)
+				m_filesShown.clear();
 			if(const auto errors = deskHost::Table::check(*row, _message); !errors.empty())
 				m_page->send(deskCore::resultMessage(_message, errors, {}));
 			else if(row->handler.action == deskHost::Action::ChooseRom)
@@ -293,6 +299,14 @@ namespace mdJucePlugin
 			{
 				chooseSyx(row->handler.action == deskHost::Action::SyxExport, _message);
 				m_page->send(deskCore::resultMessage(_message, {}, {}));
+			}
+			else if(row->handler.action == deskHost::Action::File)
+			{
+				const auto run = fileActions::handler().run;
+				m_page->send(deskCore::resultMessage(_message, run ? std::vector<std::string>{}
+					: std::vector<std::string>{"The project is the host's: save it there."}, {}));
+				if(run)
+					run(_message.find("do")->asString());
 			}
 			else if(row->handler.action == deskHost::Action::PageZoom)
 			{
@@ -564,6 +578,37 @@ namespace mdJucePlugin
 		return true;
 	}
 
+	void PageEditor::showFileDialog(const std::string& _which)
+	{
+		if(!m_page || !m_page->pageReady())
+			return;
+		json::Value m = json::Value::object();
+		m.set("type", "fileMenu");
+		m.set("do", _which);
+		m_page->send(std::move(m));
+		m_page->flush();
+	}
+
+	void PageEditor::showFiles()
+	{
+		const auto& handler = fileActions::handler();
+		if(!handler.state)
+			return;
+		const auto s = handler.state();
+		const auto shown = s.name + "\n" + s.saved + "\n" + s.autosaved + "\n" + std::to_string(s.number);
+		if(shown == m_filesShown)
+			return;
+		m_filesShown = shown;
+		json::Value m = json::Value::object();
+		m.set("type", "files");
+		m.set("name", s.name);
+		m.set("saved", s.saved);
+		m.set("auto", s.autosaved);
+		m.set("say", s.say);
+		m.set("n", s.number);
+		m_page->send(std::move(m));
+	}
+
 	void PageEditor::timerCallback()
 	{
 		const genericUI::messageRoute::OwnerScope owner(m_noticeOwner);
@@ -580,6 +625,7 @@ namespace mdJucePlugin
 				m_rosettaOffered = true;
 				offerRosettaNotice();
 			}
+			showFiles();
 			const auto now = juce::Time::currentTimeMillis();
 			if(m_nextUpdatePoll == 0)
 			{

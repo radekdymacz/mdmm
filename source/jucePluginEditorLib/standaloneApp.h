@@ -140,6 +140,16 @@ namespace jucePluginEditorLib
 			menuItemsChanged();
 		}
 
+		// The application's own File menu: first in the menu bar, and the state's Save and Load in "Audio" go (it has them).
+		void setFileMenu(std::function<juce::PopupMenu()> _build)
+		{
+			m_fileMenu = std::move(_build);
+			menuItemsChanged();
+		}
+
+		// When the state last went into the settings file by itself; Time(): not yet.
+		juce::Time lastAutosave() const { return m_autosaved; }
+
 		// The menus' items or their states changed: build them again (the macOS menu bar keeps
 		// its items' key equivalents and enabled states from the last build).
 		void refreshMenus() { menuItemsChanged(); }
@@ -149,19 +159,24 @@ namespace jucePluginEditorLib
 			juce::StringArray names{"Editor", "Audio"};
 			for(const auto& m : m_menus)
 				names.add(m.name);
+			if(m_fileMenu)
+				names.insert(0, "File");
 			return names;
 		}
 
-		juce::PopupMenu getMenuForIndex(const int _index, const juce::String&) override
+		juce::PopupMenu getMenuForIndex(const int _menu, const juce::String&) override
 		{
-			if(_index >= 2)
+			if(m_fileMenu && _menu == 0)
+				return m_fileMenu();
+			const int index = m_fileMenu ? _menu - 1 : _menu;
+			if(index >= 2)
 			{
-				const auto i = static_cast<size_t>(_index - 2);
+				const auto i = static_cast<size_t>(index - 2);
 				if(i >= m_menus.size() || !m_menus[i].build)
 					return {};
 				return m_menus[i].build();
 			}
-			if(_index == 0)
+			if(index == 0)
 			{
 				if(auto* p = dynamic_cast<Processor*>(getAudioProcessor()))
 					if(auto* state = p->getEditorState())
@@ -170,6 +185,8 @@ namespace jucePluginEditorLib
 			}
 			juce::PopupMenu m;
 			m.addItem("Audio/MIDI Settings...", [this] { showAudioMidiSettings(); });
+			if(m_fileMenu)
+				return m;
 			m.addSeparator();
 			m.addItem("Save current state...", [this] { pluginHolder->askUserToSaveState(); });
 			m.addItem("Load a saved state...", [this] { pluginHolder->askUserToLoadState(); });
@@ -188,9 +205,14 @@ namespace jucePluginEditorLib
 		void timerCallback() override
 		{
 			if(!m_quitting && pluginHolder)
+			{
 				pluginHolder->savePluginState();
+				m_autosaved = juce::Time::getCurrentTime();
+			}
 		}
 
+		std::function<juce::PopupMenu()> m_fileMenu;
+		juce::Time m_autosaved;
 		std::vector<Menu> m_menus;
 		juce::String m_aboutName;
 		std::function<void()> m_showAbout;

@@ -3083,6 +3083,8 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 @media (max-width:1420px){.shelf .shdo span{display:none}.shelf .shdo{padding:0 7px}}
 @media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
 @media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
+/* the File key (deskFiles.js) */
+#filekey{min-width:36px}
 
 /* the swing mark's teal (a trig's marks in the roll, 70-seq.js) */
 :root{--swg:#15a39a}
@@ -5124,6 +5126,79 @@ const Beat = (() => {
 })();
 if (typeof module !== "undefined") module.exports = { Beat };
 "use strict";
+/* The project's file on the page (1.0, the journey review's proposal 4), both editors. The host keeps the file: the standalone
+   apps (mdFileMenu.h, with the same entries in their File menu) and the web page (mdmmWeb.js). A plug-in offers none: there the
+   DAW's project holds the machine.
+     host -> page  {type: "files", name, saved, auto, say, n}   there are project files: the open one's name ("" for none), when it was
+                     saved and when the app last kept the work by itself ("15:42"), and a sentence to show, once for each n
+                   {type: "fileMenu", do: "reset" | "import" | "export"}   the app's menu asks for a dialog of the page
+     page -> host  {op: "file", do: "new" | "open" | "save" | "saveAs" | "forget"}   new: the app answers with the reset's
+                     question (deskSyx.js), the web page with its own; forget: the machine starts over, so the open project's
+                     file is not the one Save writes over
+   Here: the File key in the top bar (#filekey) and its menu, the same entries in the engine menu, and Cmd/Ctrl S, Shift S, O and N, which do nothing where there are no files (the DAW's
+   and the browser's own keys then).
+     Files.connect({say})   Files.message(m): true when it was one of these   Files.menu(value)   Files.forget()   Files.on */
+const Files = (() => {
+	const ENTRIES = { "file-open": ["open", "OPEN PROJECT…"], "file-save": ["save", "SAVE PROJECT"], "file-save-as": ["saveAs", "SAVE PROJECT AS…"] };
+	let state = null, host = { say() { } }, said = 0;
+	function run(what) {
+		if (!state) return false;
+		Bridge.send({ op: "file", do: what }, { onResult: r => { if (!r.ok) host.say((r.errors || [])[0] || "The project's file could not be used."); } });
+		return true;
+	}
+	/* the times and the name, as Save's tooltip */
+	function about(s) {
+		return [s.name ? `${s.name}${s.saved ? `, saved at ${s.saved}` : ""}` : "Not saved in a file yet", s.auto ? `The app kept your work at ${s.auto}` : ""].filter(Boolean).join(". ") + ".";
+	}
+	function entries() {
+		const sel = document.getElementById("engsel"); if (!sel) return;
+		const first = sel.querySelector('option[value="import"]');
+		for (const [value, [, label]] of Object.entries(ENTRIES)) {
+			let o = sel.querySelector(`option[value="${value}"]`);
+			if (!o) { o = document.createElement("option"); o.value = value; sel.insertBefore(o, first); }
+			o.hidden = !state; o.textContent = label; o.title = state ? about(state) : "";
+		}
+	}
+	/* the File key: at the left of Undo, only where there are files */
+	function fileKey() {
+		let b = document.getElementById("filekey");
+		if (!b) {
+			const undo = document.getElementById("undo"); if (!undo) return;
+			b = document.createElement("button");
+			b.type = "button"; b.className = "skey"; b.id = "filekey"; b.setAttribute("aria-haspopup", "menu");
+			b.innerHTML = `<i class="led" style="visibility:hidden"></i><span>File</span>`;	/* no light of its own: the word stands where GLOBAL does */
+			b.addEventListener("click", () => { const r = b.getBoundingClientRect(); DeskMenu.open(items(), r.left, r.bottom + 4, { title: "File" }); });
+			undo.parentNode.insertBefore(b, undo);
+		}
+		b.title = "File: " + about(state);
+	}
+	function items() {
+		const it = (label, key, what) => ({ id: "file-" + what, label, key: Keys.label(Keys.byId(key)), run: () => run(what) });
+		return [{ note: state.name || "Not saved in a file yet" }, "-", it("New…", "file-new", "new"), it("Open…", "file-open", "open"), "-",
+			it("Save", "file-save", "save"), it("Save as…", "file-save-as", "saveAs"), "-",
+			{ id: "file-import", label: "Import SysEx…", run: () => Syx.menu("import") }, { id: "file-export", label: "Export SysEx…", run: () => Syx.menu("export") }, "-",
+			{ note: state.auto ? `Your work was kept by itself at ${state.auto}` : "Your work is kept by itself" }];
+	}
+	function message(m) {
+		if (m.type === "fileMenu") { Syx.menu(m.do); return true; }
+		if (m.type !== "files") return false;
+		state = m; entries(); fileKey();
+		if (m.say && m.n !== said) host.say(m.say);
+		said = m.n;
+		return true;
+	}
+	function menu(value) { if (!ENTRIES[value]) return false; run(ENTRIES[value][0]); return true; }
+	return { connect(h) { host = h; }, message, menu, items, run, about, forget() { run("forget"); }, get on() { return !!state; }, get state() { return state; } };
+})();
+if (typeof Keys !== "undefined") {
+	const bind = (id, short, key, mod, what, does) => Keys.bind({ id, short, scope: "any", keys: [key], code: "Key" + key, mod, group: "Anywhere", does, field: true, when: () => Files.on, run: () => Files.run(what) });
+	bind("file-save", "Save", "S", "cmd", "save", "Save the project (the apps and the web page)");
+	bind("file-save-as", "Save as", "S", "cmd+shift", "saveAs", "Save the project under another name (the apps and the web page)");
+	bind("file-open", "Open", "O", "cmd", "open", "Open a project (the apps and the web page)");
+	bind("file-new", "New", "N", "cmd", "new", "New: start over, it asks first (the apps)");
+}
+if (typeof module !== "undefined") module.exports = { Files };
+"use strict";
 /* The shelf (1.0, from Native Groovebox's Live tray), both editors: a strip that opens under the top bar with one bank of
    patterns at the left and one bank of kits at the right, 16 pads each. One click switches; the shelf stays open and the
    page under it stays in use (it is no dialog: nothing is dimmed or locked, every key of the page works on).
@@ -6176,7 +6251,7 @@ function closeDeskMenu() { DeskMenu.close(); }
 /* The engine menu's list: the engines, then the files, then the settings, the reset last on its own. An
    entry this table does not name is an engine. A switch ("KEEP MEMORY: ON") shows its state at the right.
    Each editor's openK draws it; the choices themselves stay the select's options. */
-const ENGINE_MENU = [["Engine", null], ["Files", ["rom", "import", "export", "plusDrive"]],
+const ENGINE_MENU = [["Engine", null], ["Files", ["file-open", "file-save", "file-save-as", "rom", "import", "export", "plusDrive"]],
 	["Settings", ["global", "audio", "memoryKeep", "followPlayed", "autoReceive", "padKeys", "plate"]], ["Reset", ["reset"]]];
 function engineMenuHtml(sel, optionHtml) {
 	const all = [...sel.options].filter(o => !o.hidden), named = ENGINE_MENU.flatMap(g => g[1] || []);
@@ -7355,7 +7430,7 @@ const Syx = (() => {
 	function ownEngine() { return !!(hostHas("ownEngine") && Syx.host.ownEngine()); }
 	function startOver() {
 		Syx.host.ask(`<b>Start over:</b> replace everything the native engine holds with its own start kits and patterns now? What it holds is lost: there is no undo. Export SysEx… first keeps a way back.`,
-			[["Start over", "danger", () => Syx.host.reset("factory")], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			[["Start over", "danger", () => { Files.forget(); Syx.host.reset("factory"); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	/* I-024 (doc/modern-ux/DESIGN-machine-memory.md): starting from factory memory, where the host keeps a machine memory
 	   (its memory() says available) */
@@ -7363,14 +7438,14 @@ const Syx = (() => {
 	function memoryAgain() {
 		const name = esc(Syx.host.machine || "machine"), saved = !!(Syx.host.memory() || {}).saved;
 		Syx.host.ask(`<b>Start from factory memory:</b> restart the ${name} with its factory memory now${saved ? " and delete the saved machine memory" : ""}? New sessions start from factory memory until you save again. A DAW project keeps its own memory.<br><br>What the machine holds now is lost: there is no undo. Export SysEx… first keeps a way back.`,
-			[["Start from factory memory", "danger", () => Syx.host.factoryMemory()], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			[["Start from factory memory", "danger", () => { Files.forget(); Syx.host.factoryMemory(); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	function resetAgain(how) {
 		const name = esc(Syx.host.machine || "machine");
 		const what = how === "empty" ? `<b>Empty reset:</b> clear every kit, pattern and song on the ${name} now? Each slot is overwritten with an empty one and read back.`
 			: `<b>Factory reset:</b> replace every kit, pattern and song on the ${name} with the factory ones? A second ${name} starts from your ROM first (seconds), then each slot is overwritten and read back (a few minutes).`;
 		Syx.host.ask(`${what}<br><br>One Undo puts the kits, patterns and songs back (${Syx.host.samples ? "not the globals or the samples" : "not the globals"}). Export SysEx… first keeps a copy in a file.`,
-			[[how === "empty" ? "Clear everything" : "Factory reset", "danger", () => Syx.host.reset(how)], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			[[how === "empty" ? "Clear everything" : "Factory reset", "danger", () => { Files.forget(); Syx.host.reset(how); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	/* an import or a reset at work, its panel hidden (Hide): the engine menu's entries show it again rather than start
 	   another (review 1, B-094: a running job is never out of reach) */
@@ -10480,6 +10555,7 @@ function libAct(a){const k=LIB.sel,kit=LIB.open==="kit";
  ({close:()=>closeLib(true),load:()=>kitLoad(k),save:kitSave,saveas:()=>kitSaveAs(k),reload:kitReload,undokit:kitUndo,rename:()=>startRename(k),
    copy:()=>kit?kitCopy(k):patCopy(k),paste:()=>kit?kitPaste(k):patPaste(k),clear:()=>kit?kitClear(k):patClear(k),go:()=>patGo(k,false),now:()=>patGo(k,true)})[a]?.()}
 
+Files.connect({say:t=>toast(t)});
 /* ----- New beat and Duplicate (shared/deskBeat.js): the machine's commands, so only with a host ----- */
 /* a kit that can be taken: no machine on any track (an unused slot, or every track silent or the plain sine of a cleared one), and no pattern with trigs plays it */
 const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data.tracks.every(t=>!t||t.m==="GND-SIN"||t.m==="GND-GND"))&&!S.patKit.some((q,p)=>q===k&&hasPat(p))};
@@ -11125,7 +11201,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",e=>{const id=e.target.id,v=e.target.value,tr=trk(S.sel);
  if(id==="romfile"){checkRom(e.target.files[0]);return}
  if(id==="engsel"){const btn=document.querySelector(".lcdeng");if(v==="global"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;openGlobal();return}if(v==="audio"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;openAudio();return}if(v==="rom"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.romManage)HOST.romManage();else firstRun();return}
-  if(v==="import"||v==="export"||v==="reset"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;Syx.menu(v);return}
+  if(v==="import"||v==="export"||v==="reset"||v.startsWith("file-")){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(!Files.menu(v))Syx.menu(v);return}
   if(v==="memoryKeep"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.memory)HOST.memory("keep");return}
   if(v==="plate"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;{const k=Object.keys(PLATES);setPlate(k[(k.indexOf(S.plate)+1)%k.length])}return}
   if(v==="followPlayed"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.follow)HOST.follow();return}
@@ -11420,7 +11496,7 @@ function setRecord(mode,at=-1){const was=S.recMode;S.recMode=mode;S.rec=mode==="
 /* an engine state's LCD label: [text, led "on" | "blink" | "off", tooltip] */
 function setEngineLabel(st,label){ENG[st]=label;if(S.eng===st)setEng(st)}
 /* a host's engine map ([{id, label, available, reason}]) in the engine menu, before the menu's own entries */
-function setEngines(list,current){const sel=$("#engsel");if(!sel)return;const own=["audio","global","rom","import","export","reset","memoryKeep","followPlayed","autoReceive","plate"];
+function setEngines(list,current){const sel=$("#engsel");if(!sel)return;const own=["audio","global","rom","file-open","file-save","file-save-as","import","export","reset","memoryKeep","followPlayed","autoReceive","plate"];
  for(const o of [...sel.options])if(!own.includes(o.value)&&!list.some(e=>e.id===o.value))o.remove();
  const first=[...sel.options].find(o=>own.includes(o.value))||null;
  for(const e of list){let o=sel.querySelector(`option[value="${e.id}"]`);if(!o){o=document.createElement("option");o.value=e.id}sel.insertBefore(o,first);o.textContent=e.label;o.disabled=!e.available;o.title=e.available?"":e.reason||""}

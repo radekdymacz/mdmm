@@ -2544,6 +2544,8 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 @media (max-width:1420px){.shelf .shdo span{display:none}.shelf .shdo{padding:0 7px}}
 @media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
 @media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
+/* the File key (deskFiles.js) */
+#filekey{min-width:36px}
 /* 0.3.5, the Song page's left column by hierarchy (mdDeskSong.js): (a) What plays: the PATTERN | SONG switch, big,
    and one live line from the machine; (b) the song; (c) the palette; (d) the selected row. The mode is lit by what
    the machine reports; the arrangement is framed in red while the song plays, and looks as ever otherwise */

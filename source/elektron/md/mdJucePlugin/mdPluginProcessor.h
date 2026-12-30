@@ -235,6 +235,9 @@ namespace mdJucePlugin
 		bool loadCustomData(const std::vector<uint8_t>& _sourceBuffer) override;
 		// No ROM: the project stays as it was (DeskHost::holdState, UPSTREAM.md); the ROM's arrival restores it.
 		void getStateInformation(juce::MemoryBlock& _dest) override;
+		// The project for a file of the standalone (mdFileMenu.h): the state, and never empty. Without a ROM the state of a
+		// machine nobody has touched is (mdDeskHost.h heldState).
+		void getProjectFile(juce::MemoryBlock& _dest);
 		void setStateInformation(const void* _data, int _size) override;
 		// _romName: the image the person chose for it, instead of the one the project names (empty: the project's)
 		void restoreHeldState(const std::string& _romName = {});

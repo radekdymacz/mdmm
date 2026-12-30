@@ -3083,6 +3083,8 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 @media (max-width:1420px){.shelf .shdo span{display:none}.shelf .shdo{padding:0 7px}}
 @media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
 @media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
+/* the File key (deskFiles.js) */
+#filekey{min-width:36px}
 
 /* the swing mark's teal (a trig's marks in the roll, 70-seq.js) */
 :root{--swg:#15a39a}

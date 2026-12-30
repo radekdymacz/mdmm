@@ -24,6 +24,7 @@ namespace deskHost
 		RevealRomFolder,
 		Midi,				// a channel message from the page (keys, joystick), to the engine
 		Menu,				// the editor's menu
+		File,				// the standalone's project file: open, save, save as
 		LearnStart,			// MIDI learn (mdMidiLearnCommands)
 		LearnAdd,
 		LearnCancel,

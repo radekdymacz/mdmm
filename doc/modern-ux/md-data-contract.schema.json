@@ -3364,6 +3364,44 @@
         },
         {
           "type": "object",
+          "description": "1.0: the standalone's (or the web page's) project file (deskFiles.js): the open one's name (empty: none), when it was saved and when the app last kept the work by itself (hh:mm, empty: not yet), and a sentence to show once for each n. Never in a plug-in.",
+          "required": ["type", "name", "saved", "auto", "say", "n"],
+          "properties": {
+            "type": {
+              "const": "files"
+            },
+            "name": {
+              "type": "string"
+            },
+            "saved": {
+              "type": "string"
+            },
+            "auto": {
+              "type": "string"
+            },
+            "say": {
+              "type": "string"
+            },
+            "n": {
+              "type": "integer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "1.0: the app's File menu asks the page for one of its dialogs: reset (New), import or export (SysEx).",
+          "required": ["type", "do"],
+          "properties": {
+            "type": {
+              "const": "fileMenu"
+            },
+            "do": {
+              "enum": ["reset", "import", "export"]
+            }
+          }
+        },
+        {
+          "type": "object",
           "description": "The window asks the page to open its AUDIO / MIDI panel.",
           "required": ["type"],
           "properties": {
@@ -7640,6 +7678,31 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 65535
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the standalone's project file (the page has the entries once a files message came): new asks to start over, open and saveAs ask with the native chooser, save writes the open project's file or asks as saveAs, forget: the machine starts over, so save asks again; refused in a plug-in",
+          "required": ["op", "do"],
+          "properties": {
+            "op": {
+              "const": "file"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "do": {
+              "type": "string",
+              "enum": ["new", "open", "save", "saveAs", "forget"]
             }
           },
           "additionalProperties": false

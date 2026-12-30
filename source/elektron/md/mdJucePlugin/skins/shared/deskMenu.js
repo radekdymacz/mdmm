@@ -178,7 +178,7 @@ function closeDeskMenu() { DeskMenu.close(); }
 /* The engine menu's list: the engines, then the files, then the settings, the reset last on its own. An
    entry this table does not name is an engine. A switch ("KEEP MEMORY: ON") shows its state at the right.
    Each editor's openK draws it; the choices themselves stay the select's options. */
-const ENGINE_MENU = [["Engine", null], ["Files", ["rom", "import", "export", "plusDrive"]],
+const ENGINE_MENU = [["Engine", null], ["Files", ["file-open", "file-save", "file-save-as", "rom", "import", "export", "plusDrive"]],
 	["Settings", ["global", "audio", "memoryKeep", "followPlayed", "autoReceive", "padKeys", "plate"]], ["Reset", ["reset"]]];
 function engineMenuHtml(sel, optionHtml) {
 	const all = [...sel.options].filter(o => !o.hidden), named = ENGINE_MENU.flatMap(g => g[1] || []);

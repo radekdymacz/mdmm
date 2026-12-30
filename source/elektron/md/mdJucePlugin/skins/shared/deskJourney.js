@@ -270,7 +270,7 @@ const Journey = (() => {
 	              host runs (decision 2026-10-11) */
 	const TIERS = {
 		host: ["boot-card", "keys-space-play", "seq-os-copy-paste", "keys-os-help", "dev-speedups", "top-cpu-meter", "lcd-volume",
-			"top-editor-menu", "engine-rom-card", "song-playhead"],
+			"top-editor-menu", "file-menu", "engine-rom-card", "song-playhead"],
 		machine: ["seq-first-beat", "seq-queue-while-playing", "seq-live-record", "seq-grid-record", "sampler-setup-undo", "sampler-audition", "sampler-rename", "sampler-manager", "sampler-erase", "sampler-erase-all", "sampler-export", "sampler-ram-rom",
 			"sampler-ram-view", "sampler-setup-chop", "lib-syx-import", "lib-syx-import-mute", "auto-receive", "song-mode", "song-mode-cycle", "keys-play-notes", "keys-black-keys",
 			"perform-keyboard", "engine-hw-no-machine", "global-tempo-out", "audio-panel", "drop-syx", "drop-sample", "drop-samples", "old-webkit",

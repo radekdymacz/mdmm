@@ -44,13 +44,29 @@ The built-in engine and the ROM keep their own kits, patterns and songs. You can
 The menu is one list in four groups:
 
 - **Engine**: the engines above. The one that plays is marked.
-- **Files**: **LOAD ROM**, **IMPORT SYSEX…**, **EXPORT SYSEX…** and, on the Machinedrum, **+DRIVE…**.
+- **Files**: in the standalone editor **OPEN PROJECT…**, **SAVE PROJECT** and **SAVE PROJECT AS…**; then **LOAD ROM**, **IMPORT SYSEX…**, **EXPORT SYSEX…** and, on the Machinedrum, **+DRIVE…**.
 - **Settings**: **GLOBAL…**, **AUDIO/MIDI…** (in the standalone editor only) and the settings of the editor, such as **KEEP MEMORY** and **PLATE**. The state of a setting stands at its right. Click the line to change it.
 - **Reset**: **RESET MACHINE…**.
 
 ![The engine menu](shot:md-engine-menu)
 
 Over HW MIDI, some controls are disabled because the machine has no MIDI message for them. The editor says why. Use the standalone app for HW MIDI. In most DAWs the plug-in has no MIDI output to the machine, so HW MIDI is disabled there.
+
+## Save your work
+
+A project holds the whole machine: its kits, patterns, songs, globals and samples, and the settings of the editor. In a DAW the DAW's own project holds all of it, and the editor has no project files.
+
+The standalone editor has a **File** menu in the menu bar and the same menu on the **FILE** key in its header. The three project entries are also in the engine menu, under **Files**.
+
+- **New...** [⌘N] starts over. It opens the questions of **RESET MACHINE…** first. After it, **Save** asks for a new name.
+- **Open...** [⌘O] opens a project. It replaces what the machine holds, so it asks first and offers to save yours.
+- **Save** [⌘S] writes the open project. The first time it asks for a name. After that it asks nothing.
+- **Save As...** [⇧⌘S] writes the project under another name. **Save** uses the new name from then on.
+- **Import SysEx...** and **Export SysEx...** open the same windows as in the engine menu.
+
+The files end in `.machinedrum` or `.monomachine`. A state saved with an earlier version opens with **Open...** too.
+
+The app also keeps your work by itself, every 30 seconds and when you quit. The last line of the **File** menu says when it did so last. The next start goes on from there. It does not change your project files: only **Save** and **Save As...** write those.
 
 ## In a DAW
 

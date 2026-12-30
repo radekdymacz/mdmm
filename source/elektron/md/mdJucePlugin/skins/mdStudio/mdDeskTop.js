@@ -80,7 +80,7 @@ const LIFE = {
 	ready: { label: "READY", led: "on" } };
 const lifeOf = l => LIFE[l] || LIFE.booting;
 /* the engine menu's own entries (not engines) */
-const ENGINE_ACTIONS = ["global", "audio", "rom", "import", "export", "reset", "plusDrive", "memoryKeep", "followPlayed", "padKeys", "plate"];
+const ENGINE_ACTIONS = ["global", "audio", "rom", "file-open", "file-save", "file-save-as", "import", "export", "reset", "plusDrive", "memoryKeep", "followPlayed", "padKeys", "plate"];
 function engineLabel() {
 	const e = lifeOf(V.lifecycle);
 	if (V.lifecycle === "ready") return [V.caps.label || e.label, e.led, V.caps.about || ""];
@@ -147,7 +147,7 @@ document.addEventListener("change", e => {
 	else if (v === "plate") { sel.value = V.caps.engine; renderEngine(); setPlate(S.plate === "mk2" ? "mk1" : "mk2"); }
 	else if (v === "memoryKeep") { sel.value = V.caps.engine; renderEngine(); cmd("memoryKeep", { on: !Memory.keep }); }
 	else if (v === "plusDrive") { sel.value = V.caps.engine; renderEngine(); openDrive(); }
-	else if (Syx.menu(v)) { sel.value = V.caps.engine; renderEngine(); }	/* IMPORT SYSEX…, EXPORT SYSEX…, RESET MACHINE… (wave 6) */
+	else if (Files.menu(v) || Syx.menu(v)) { sel.value = V.caps.engine; renderEngine(); }	/* IMPORT SYSEX…, EXPORT SYSEX…, RESET MACHINE… (wave 6) */
 	else if ((machineState().engines || []).some(x => x.id === v)) cmd("engine", { kind: v });
 });
 /* I-024 (doc/modern-ux/DESIGN-machine-memory.md): the machine memory that stays for new sessions, as the plug-in says

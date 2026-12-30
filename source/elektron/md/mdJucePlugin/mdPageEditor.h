@@ -51,6 +51,8 @@ namespace mdJucePlugin
 		// Audio > Audio/MIDI Settings... in the menu bar opens the page's own panel. The page lays
 		// itself out in any window size (P7, FreeSizeEditor): the window resizes freely.
 		bool openAudioMidiSettings() override;
+		// The app's File menu asks for a dialog of the page: "reset" (New), "import", "export" (mdFileMenu.h).
+		void showFileDialog(const std::string& _which);
 
 		// B-001: the page's zoom in the editor's menu (mdEditorMenu.h, the page's right-click menu, the standalone's
 		// menu bar): smaller, larger, 100 % and the steps, then _windowSize (the window's size, upstream's GUI Scale).
@@ -68,6 +70,8 @@ namespace mdJucePlugin
 		void openMenu();
 		void pickMenu(int _menu, size_t _n);
 		void timerCallback() override;
+		// The open project's file as the app has it (mdFileActions.h), sent when it changes; nothing in a plug-in.
+		void showFiles();
 		void onPageMessage(const elektronData::json::Value& _message);
 		void chooseRom();
 		// _request: the page's syxExport (its kinds and ranges), handed to the session with the file
@@ -107,6 +111,7 @@ namespace mdJucePlugin
 		int m_bannerId = 0;				// the notice number of the banner shown, 0: none
 		std::string m_bannerShown;		// what it says (sent again only when that changes)
 		juce::int64 m_nextUpdatePoll = 0;
+		std::string m_filesShown;		// the files message the page has
 		bool m_rosettaOffered = false;	// offerRosettaNotice ran for this window
 		int m_menuSerial = 0;							// the editor's menu last sent to the page (editorMenu's menu)
 		std::vector<std::function<void()>> m_menuActions;	// its entries' actions, by their n

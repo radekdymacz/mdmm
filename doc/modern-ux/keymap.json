@@ -77,6 +77,62 @@
 			"area": "Song"
 		},
 		{
+			"id": "file-save",
+			"scope": "any",
+			"keys": [
+				"S"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "Save the project (the apps and the web page)",
+			"code": "KeyS",
+			"short": "Save",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-save-as",
+			"scope": "any",
+			"keys": [
+				"S"
+			],
+			"mod": "cmd+shift",
+			"group": "Anywhere",
+			"does": "Save the project under another name (the apps and the web page)",
+			"code": "KeyS",
+			"short": "Save as",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-open",
+			"scope": "any",
+			"keys": [
+				"O"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "Open a project (the apps and the web page)",
+			"code": "KeyO",
+			"short": "Open",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-new",
+			"scope": "any",
+			"keys": [
+				"N"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "New: start over, it asks first (the apps)",
+			"code": "KeyN",
+			"short": "New",
+			"field": true,
+			"dispatched": true
+		},
+		{
 			"id": "keys-help",
 			"scope": "any",
 			"keys": [
@@ -1721,6 +1777,62 @@
 			"group": "Song",
 			"does": "Copies the song into that slot",
 			"area": "Song"
+		},
+		{
+			"id": "file-save",
+			"scope": "any",
+			"keys": [
+				"S"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "Save the project (the apps and the web page)",
+			"code": "KeyS",
+			"short": "Save",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-save-as",
+			"scope": "any",
+			"keys": [
+				"S"
+			],
+			"mod": "cmd+shift",
+			"group": "Anywhere",
+			"does": "Save the project under another name (the apps and the web page)",
+			"code": "KeyS",
+			"short": "Save as",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-open",
+			"scope": "any",
+			"keys": [
+				"O"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "Open a project (the apps and the web page)",
+			"code": "KeyO",
+			"short": "Open",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-new",
+			"scope": "any",
+			"keys": [
+				"N"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "New: start over, it asks first (the apps)",
+			"code": "KeyN",
+			"short": "New",
+			"field": true,
+			"dispatched": true
 		},
 		{
 			"id": "keys-help",

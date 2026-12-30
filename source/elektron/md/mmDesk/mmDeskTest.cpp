@@ -3849,7 +3849,7 @@ void checkContract(const bool _write)
 	for(const auto& gap : contract::docKindGaps(*root, kinds))
 		check(false, gap.c_str());
 	// The plug-in's host sends these; this test has no host.
-	const auto r = contract::checkMessages(*root, g_published, {"learn", "audio", "audioLevel", "openAudio",
+	const auto r = contract::checkMessages(*root, g_published, {"learn", "audio", "audioLevel", "openAudio", "files", "fileMenu",
 		"romInstall", "romInfo", "notice", "syxPreview", "syxProgress", "syxExport", "syxExportInfo", "syxReset", "host", "link", "audioRun", "cpuLoad", "outputLevel", "machineMemory", "midiIn", "midiHeld", "midiStats", "mixLevels", "editorMenu",
 		"zoom", "drop", "dragFiles", "waveList", "waveFile", "hostDump"});
 	for(const auto& p : r.off)
