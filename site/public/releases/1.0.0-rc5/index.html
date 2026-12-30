@@ -50,7 +50,7 @@
   <div class="wrap">
     <span class="eyebrow">Release notes</span>
     <h1>Machinedrum Editor + Monomachine Editor 1.0 RC5</h1>
-<p><small>Released 2026-12-30</small></p>
+<p><small>Released 2026-12-31</small></p>
 <p>The editors now play without a ROM, on an engine of their own. With your ROM they need about a third less processor time.</p>
 <p><b>This is a release candidate:</b> complete, tested, and meant to become 1.0. It is not signed by Apple yet. The editors call themselves 0.9.1 (1.0 RC5), so they still offer you 1.0 when it is out. Please keep a copy of important projects.</p>
 <p>Built on top of <a href="/releases/0.9.1/">0.9.1</a>. Screenshots, features and FAQ: <b><a href="https://mdmm.dev">https://mdmm.dev</a></b> · User guide: <b><a href="https://mdmm.dev/guide/">https://mdmm.dev/guide/</a></b></p>
@@ -119,6 +119,8 @@
 <li><b>A chain or a song asks before it drops a changed kit.</b> Its patterns can bring other kits, and your changes were gone. The question offers to save first, and playback then waits for the save. A start from your DAW or a MIDI clock does not ask.
 </li>
 <li><b>Machinedrum: a sound you change in the first seconds after a pattern change stays changed.</b> With a ROM the screen went back to the saved value, and the next pattern dropped your change without a question.
+</li>
+<li><b>A sound you change just before you pick a pattern stays in its own kit.</b> With a ROM it could reach the kit of the next pattern, if the editor was still reading the kit.
 </li>
 <li><b>Monomachine: song edits made while paused survive SAVE SONG.</b>
 </li>
