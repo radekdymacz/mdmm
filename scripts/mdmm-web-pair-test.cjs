@@ -313,6 +313,28 @@ function inPage() {
 		const empty = await sheet(0, "what:song"); ck("the song's own end", /what:song,apart:1,end:ring/.test(empty.on) && /^Song \d\d MD \/ MM\.wav$/.test(empty.name), empty); await p.keyboard.press("Escape"); await wait(200);
 		ck("Esc closes it", await F[0].evaluate(() => document.querySelector("#wavpop").hidden));
 	}
+	/* the review's walk: Redo of a saved kit links it again, the shelf marks what sounds after Undo, names under LOCK PARAMETER, a note's Undo */
+	{
+		await still(); const said = i => F[i].evaluate(() => (document.querySelector("#toast") || {}).textContent || "");
+		const link = i => F[i].evaluate(i => i ? [S.patKit[S.pat], S.kit].join() : [Docs.patterns[machineState().pattern.current].kit, machineState().kit.current].join(), i);
+		for (const i of [0, 1]) {
+			await front(i); const was = await link(i), l = []; await F[i].evaluate(() => Beat.saveAs(16)); await wait(2000); l.push(await link(i));
+			for (let n = 0; n < 2; n++) { await F[i].click("#undo"); await wait(2000); l.push(await link(i)); await F[i].click("#redo"); await wait(2000); l.push(await link(i)); }
+			const t = await said(i); await F[i].click("#undo"); await wait(2000);
+			ck("Save here, Undo, Redo, twice: the pattern plays the saved kit again", l.join(" ") === `16,16 ${was} 16,16 ${was} 16,16` && t === "Done again: kit saved as K17" && await link(i) === was, [was, l, t]);
+		}
+		await front(0); const marks = () => Promise.all(F.map(f => f.evaluate(() => { Shelf.draw?.(); return [...document.querySelectorAll('.shsound[aria-pressed=true]')].map(b => b.dataset.shsound).join(); })));
+		const p0 = (await st()).sides[0].pat; await F[0].evaluate(() => { Shelf.beat(false); }); await until(x => { const l = Pair.state.sides; return l[0].pat !== x && l[0].pat === l[1].pat; }, 15000, p0); await still(); await wait(900);
+		const m = [await marks()]; for (const s of ["1", "empty"]) { await F[0].click(`[data-shsound="${s}"]`); await wait(300); await still(); await wait(1300); m.push(await marks()); }
+		for (let n = 0; n < 2; n++) { await F[0].click("#undo"); await wait(1300); m.push(await marks()); }
+		await F[0].click("#redo"); await wait(1300); m.push(await marks());
+		ck("the shelf marks the sounds that Undo and Redo bring back", m.map(x => x[0]).join() === "same,1,empty,1,same,1", m);
+		await F[0].click("#undo"); await wait(1000); await F[0].click("#undo"); await wait(2500); await still(); ck("  and the beat goes with the next Undo", (await st()).sides.every(s => s.pat === p0), (await st()).sides.map(s => s.pat));
+		const names = await Promise.all(F.map(f => f.evaluate(() => [...document.querySelectorAll("button.pk[data-lane]")].slice(0, 3).map(b => b.title))));
+		ck("full names under LOCK PARAMETER", names.flat().length === 6 && names.flat().every(t => /^[A-Z][a-z][^:]*: (no locks yet|\d+ locked)/.test(t)), names);
+		await front(1); const c = await F[1].locator("#seq canvas.roll").boundingBox(); await p.mouse.click(c.x + c.width * .3, c.y + c.height * .45); await wait(900);
+		const u = await F[1].evaluate(() => document.querySelector("#undo").title); await F[1].click("#undo"); await wait(900); ck("a note in the roll by its own word", /^Undo: note, track 1 step \d+ /.test(u) && /^Undone: note, track 1 step \d+$/.test(await said(1)), [u, await said(1)]);
+	}
 	/* in SONG mode: PATTERN mode first, on both */
 	await front(0); for (const i of [0, 1]) await send(i, { op: "seqMode", song: true }); await until(() => Pair.state.sides.every(s => s.song), 4000);
 	await F[0].evaluate(() => { document.querySelector('#tabs [data-ws="song"]').click(); Shelf.beat(false); }); const fromSong = await until(() => Pair.state.sides.every(s => !s.song && s.pat === 4), 15000); await still(); await wait(600);

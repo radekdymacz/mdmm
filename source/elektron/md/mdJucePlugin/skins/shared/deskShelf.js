@@ -72,7 +72,7 @@ const Shelf = (() => {
 			const c = b.chosen == null ? "same" : String(b.chosen), sets = Beat.sets(), both = Beat.partner?.sets?.(), kits = i => both ? both.map(l => l[i]?.kit || "").join(" + ") : sets[i].kit, names = sets.map((s, i) => s.name + kits(i)).join();
 			if (names !== offered) {	/* the engine's sound sets, once the machine has said them */
 				offered = names; for (const x of el.querySelectorAll("[data-shset]")) x.remove();
-				el.querySelector("#shsets").insertAdjacentHTML("afterend", sets.map((s, i) => `<button type="button" class="shpad shsound" data-shset data-shsound="${i}" aria-pressed="false" title="${esc(s.name)}: ${esc(kits(i))}"><span class="shtop"><small>${esc(s.kit)}</small></span><span class="shname">${esc(s.name)}</span></button>`).join(""));
+				el.querySelector("#shsets").insertAdjacentHTML("afterend", sets.map((s, i) => sets.some((_, j) => j < i && kits(j) === kits(i)) ? "" : `<button type="button" class="shpad shsound" data-shset data-shsound="${i}" aria-pressed="false" title="${esc(s.name)}: ${esc(kits(i))}"><span class="shtop"><small>${esc(s.kit)}</small></span><span class="shname">${esc(s.name)}</span></button>`).join(""));
 			}
 			for (const x of el.querySelectorAll(".shsound")) { const on = x.dataset.shsound === c; set(x, "aria-pressed", String(on)); x.classList.toggle("cur", on); }
 		}

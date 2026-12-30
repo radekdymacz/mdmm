@@ -241,7 +241,7 @@ document.addEventListener("keydown", e => {
 	else if (key === "Delete" || key === "Backspace") (kit ? kitClear : patClear)(LIB.sel);
 	else if (mod && (key === "c" || key === "C")) (kit ? kitCopy : patCopy)(LIB.sel);
 	else if (mod && (key === "v" || key === "V")) (kit ? kitPaste : patPaste)(LIB.sel);
-	else if (mod && (key === "z" || key === "Z")) { if (e.shiftKey) cmd("redo"); else undoLast(); }
+	else if (mod && (key === "z" || key === "Z")) { if (e.shiftKey) redoLast(); else undoLast(); }
 	else if (!kit && !mod && !e.altKey && /^[a-h]$/i.test(key)) { LIB.sel = "abcdefgh".indexOf(key.toLowerCase()) * 16 + (LIB.sel & 15); drawLib(true); }
 	else h = false;
 	if (h) { e.preventDefault(); e.stopImmediatePropagation(); }

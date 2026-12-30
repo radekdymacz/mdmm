@@ -79,7 +79,7 @@ function renderLane() {
 			/* review 1 (B-097): the key says the parameter's name alone (its column says SYNTH, EFFECTS or ROUTING; the
 			   full name, SYN·DIST or RTG·DIST, in its tip); the count beside the name, never over it */
 			const full = laneLabel(tr.m, p, Cat), plain = full.replace(/^(SYN|RTG|FX)·/, "");
-			return `<button class="pk ${n ? "has" : ""}" data-lane="${p}" aria-pressed="${p === S.lane}" aria-label="${full}${n ? ", " + n + " locked" : ""}" title="${full}: ${n ? n + " locked step" + (n > 1 ? "s" : "") : "no locks yet"}"><span class="pkn">${plain}</span>${n ? `<i>${n}</i>` : ""}</button>`;
+			return `<button class="pk ${n ? "has" : ""}" data-lane="${p}" aria-pressed="${p === S.lane}" aria-label="${full}${n ? ", " + n + " locked" : ""}" title="${ValueNames.of(false, tr.m, p, slots(tr.m, Cat).indexOf(p)) || full}: ${n ? n + " locked step" + (n > 1 ? "s" : "") : "no locks yet"}"><span class="pkn">${plain}</span>${n ? `<i>${n}</i>` : ""}</button>`;
 		}).join("");
 	}).join("");
 	const ons = steps().filter(s => tr.trigs[s]), last = ons.length ? ons[ons.length - 1] : -1;

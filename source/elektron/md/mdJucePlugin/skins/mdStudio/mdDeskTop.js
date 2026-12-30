@@ -407,7 +407,7 @@ function setPlate(v) { S.plate = v; document.documentElement.dataset.plate = v; 
 /* the top bar's clicks (the router's, mdDeskRender.js CLICKS): true when the click was theirs */
 function clickEdit(e) {
 	if (e.target.closest("#undo")) { undoLast(); return true; }
-	if (e.target.closest("#redo")) { cmd("redo"); return true; }
+	if (e.target.closest("#redo")) { redoLast(); return true; }
 	const sc = e.target.closest("[data-sec]"); if (sc) { if (e.altKey && sc.dataset.sec === "clear") clearPattern(); else secAction(sc.dataset.sec); return true; }
 	/* #kitf and #pat open the kit library / pattern chooser (mdDeskLibrary.js). */
 	if (e.target.closest("[data-reloadsong]")) { cmd("reloadSong"); return true; }

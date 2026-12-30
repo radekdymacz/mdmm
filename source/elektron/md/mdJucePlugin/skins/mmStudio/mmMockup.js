@@ -1467,6 +1467,21 @@ const SongMarks = (() => {
 
 /* The song that goes round (both editors): its last row before END is a loop to row 1, for ever. One key puts it there and
    takes it away. A row added at the end goes before it, since what stands after an endless loop is never played. */
+/* how long a song is: its rows as the page has them, in the order they play. Each row's own tempo counts from it on; a loop or
+   jump back for ever ends it. steps(r): a row's steps once, long(r): how long one of them is (1: a 16th), again: how often a
+   loop of count n goes back -> {steps, seconds} */
+function songLength(rows, bpm, steps, long, again) {
+	const left = new Map(), sum = { steps: 0, seconds: 0 };
+	for (let i = 0, guard = 0; guard < 20000; guard++) {
+		const r = rows[i]; if (!r) break;
+		if (!r.type) { if (r.bpm) bpm = r.bpm; const n = steps(r) * r.rep; sum.steps += n; sum.seconds += n * long(r) * 15 / bpm; i++; }
+		else if (r.type === "jump" || r.type === "loop" && r.count === Infinity) { if (r.to <= i) break; i = r.to; }
+		else if (r.type === "loop") { const n = left.get(i) ?? again(r.count); if (n > 0) { left.set(i, n - 1); i = r.to; } else { left.delete(i); i++; } }
+		else break;
+	}
+	return sum;
+}
+const stepLong = mult => ({ "2X": .5, "3/4X": 4 / 3, "3/2X": 2 / 3 })[mult] || 1, minutes = sec => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, "0")}`;
 const SongLoop = (() => {
 	const row = rows => { const i = rows.length - 2, r = rows[i]; return r && r.type === "loop" && r.to === 0 && r.count === Infinity ? i : -1; };
 	const on = rows => row(rows) >= 0, end = rows => on(rows) ? row(rows) : rows.length - 1;
@@ -1631,6 +1646,7 @@ if (typeof module !== "undefined") module.exports = { ValueNames };
      Words.short(text)     what a desk says, for a display of two short lines
      UndoWords             the computer's pages: remembers the words of each undo step by its number, as the machine counts them.
        connect({d, counts() -> {undo, redo}, recording()})
+       next(words)         the next edit is known by these words: what the person did, where the command says less
        name(words)         the newest step is known by these words
        note(result)        the answer to an undo or redo as one line: "Undone: trig, track 5", "Done again: ..."
        tips(undo, redo)    the two keys' tooltips name the step they would take
@@ -1654,17 +1670,18 @@ const Words = {
 		if (c.g && c.g === this.take()) return "RECORDING";	/* a take is one step */
 		const t = typeof c.t === "number" ? ` TRACK ${d.track ? d.track(c.t) : c.t + 1}` : "", s = typeof c.s === "number" && t ? ` STEP ${c.s + 1}` : "";
 		if ((c.op === "param" || c.op === "lock") && t) { const n = d.name(c.t, d.mm ? (c.page || 0) * 8 + c.i : c.i); return `${c.op === "lock" ? "LOCK " : ""}${n || "VALUE"},${s || t}`; }
+		if (c.op === "steps" && c.rows && c.rows.length === 1) return `STEPS, TRACK ${d.track ? d.track(c.rows[0].t) : c.rows[0].t + 1}${c.to - c.from === 1 ? ` STEP ${c.from + 1}` : ""}`;
 		return w + (t ? "," + t : "") + s;
 	}
 };
 const UndoWords = (() => {
-	let host = null, labels = [], word = null, at = 0, count = 0, redos = 0, again = false;
+	let host = null, labels = [], over = null, word = null, at = 0, count = 0, redos = 0, again = false;
 	const asked = new Map(), low = t => t.toLowerCase().replace(/\b[a-km]\d+\b/g, x => x.toUpperCase()),	/* E04, K12, M1 stay */ LATE = 3000;
 	/* every command on its way out (Bridge.onSend) */
 	function sent(m) {
 		if (!host) return;
 		if (m.op === "undo" || m.op === "redo") { const n = host.counts().undo; asked.set(m.id, labels[m.op === "undo" ? n : n + 1] || null); if (asked.size > 20) asked.delete(asked.keys().next().value); again = m.op === "redo"; return; }
-		const w = Words.of(host.d, m); if (w) { word = m.op === "set" ? null : w; at = Date.now(); again = false; }
+		const w = Words.of(host.d, m) && over || Words.of(host.d, m); if (w) { over = null; word = m.op === "set" ? null : w; at = Date.now(); again = false; }
 	}
 	/* the machine's news: a step more is the last command's; without one it is what the machine recorded */
 	function hear(m) {
@@ -1688,7 +1705,7 @@ const UndoWords = (() => {
 		const { undo: n } = host.counts(), set = (e, name, w, keys) => { const t = `${name}${w ? ": " + low(w) : ""} (${keys})`; if (e && e.title !== t && e.dataset.undoTip !== t) { e.title = e.dataset.undoTip = t; } };
 		set(undo, "Undo", labels[n], Modifiers.say("Cmd+Z")); set(redo, "Redo", labels[n + 1], Modifiers.say("Shift+Cmd+Z"));
 	}
-	return { connect(h) { host = h; Bridge.onSend(sent); Bridge.onMessage(hear); }, sent, hear, note, name, tips, label: i => labels[i] || null };
+	return { next(w) { over = w; }, connect(h) { host = h; Bridge.onSend(sent); Bridge.onMessage(hear); }, sent, hear, note, name, tips, label: i => labels[i] || null };
 })();
 if (typeof module !== "undefined") module.exports = { Words, UndoWords };
 
@@ -1721,7 +1738,7 @@ if (typeof module !== "undefined") module.exports = { Words, UndoWords };
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
-	let host = null, busy = false, last = null, before = [], saved = null, mend = null, wait = null, partner = null, again = 0, next = null;
+	let host = null, busy = false, last = null, before = [], saved = null, back = null, mend = null, wait = null, partner = null, again = 0, next = null;
 	const named = w => { if (typeof UndoWords !== "undefined") UndoWords.name(w); };
 	const patName = p => "ABCDEFGH"[p >> 4] + two((p & 15) + 1);
 
@@ -1782,6 +1799,7 @@ const Beat = (() => {
 			if (list.some(([op]) => op !== "saveKit")) await until(() => host.now().undo > n.undo, 600);	/* the count comes a little later */
 			if (last) before.push(last);
 			last = { from, to, k, links: n.links, source: n.kit, copy, chosen: set, name: own, undo: host.now().undo, g };
+			last.picks = [{ undo: last.undo, chosen: set, kit: null }];
 			named(`${copy ? "DUPLICATE" : "NEW BEAT"} ${patName(to)}`);
 			if (host.now().waiting) { host.say(`${patName(to)} WAITS FOR SYSEX RECV`); return last; }
 			if (copy && n.playing) { wait = { from, to, k, since: Date.now() }; host.changed(); }
@@ -1810,8 +1828,16 @@ const Beat = (() => {
 		wait = { from: b.from, to: b.to, k: b.k, since: Date.now() }; host.changed();
 		await send("select", { p: b.to, now: false });
 	}
+	/* an undo or redo of the chosen sounds: chosen is what sounds now. True: it was another one */
+	function sounding() {
+		const p = !busy && last && last.picks && last.picks.filter(p => p.undo <= host.now().undo).pop();
+		if (!p || p.chosen === last.chosen) return false;
+		last.chosen = p.chosen; last.kit = p.kit; return true;
+	}
 	/* the page says that the machine's documents changed */
 	function follow() {
+		if (!busy && back && host.now().undo > back.undo) back = null;	/* something new: there is no redo of it any more */
+		if (sounding()) host.changed();
 		if (!wait) return;
 		const n = host.now();
 		if (n.pat !== wait.from || !n.playing && n.queued == null && Date.now() - wait.since > 500 || n.queued != null && n.queued !== wait.to) { wait = null; clearTimeout(again); again = 0; host.changed(); return; }
@@ -1829,7 +1855,7 @@ const Beat = (() => {
 
 	/* ----- its sounds, chosen on the shelf right after New beat ----- */
 	/* the beat whose sounds can be chosen: the last one made, while it is the one that plays */
-	const fresh = () => { const b = last; return host && b && !b.copy && b.k != null && host.now().pat === b.to ? b : null; };
+	const fresh = () => { if (host) sounding(); const b = last; return host && b && !b.copy && b.k != null && host.now().pat === b.to ? b : null; };
 	const sets = () => host && host.sets && host.sets() || [];
 	/* what: a set's number, "same", "surprise" or "empty" */
 	function pick(what, alone) { const b = fresh(); return !b ? false : what === "surprise" ? surprise(undefined, alone) : sounds(what === "same" ? b.source : what === "empty" ? null : { set: what }, alone); }
@@ -1839,7 +1865,7 @@ const Beat = (() => {
 		const what = from == null ? "empty" : set != null ? set : from === b.source ? "same" : "surprise";
 		b.chosen = what; b.kit = what === "surprise" ? from : null; host.changed();
 		if (busy) { next = { b, from, alone }; return true; }	/* the last one clicked, once the one before is there */
-		busy = true; quiet(); let done = false;
+		busy = true; quiet(); let done = false; const steps = host.now().undo;
 		const other = !alone && partner?.sounds ? partner.sounds(what) : null;
 		try {
 			const g = Bridge.gesture(), name = from == null ? "" : set != null ? sets()[set].name.toUpperCase() : host.kit(from).name, own = kitNameFor(b.to, name, host.name), to = { g, force: true, name: own };
@@ -1851,6 +1877,8 @@ const Beat = (() => {
 			if (!await until(() => now() === own && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === own, 2500); }
 			await sleep(60);
 			if (host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
+			await until(() => host.now().undo > steps, 600);
+			if (b.picks) b.picks = [...b.picks.filter(p => p.undo <= steps), { undo: host.now().undo, chosen: what, kit: b.kit }];
 			host.changed();
 			done = true;
 			return true;
@@ -1937,6 +1965,7 @@ const Beat = (() => {
 			await until(() => host.settled("kit", b.from), 1000); await sleep(host.settle() > 100 ? 200 : 40);
 			const u = host.now().undo; if ((await send("set", { kind: "workingKit", doc: b.held, force: true, g: Bridge.gesture() })).ok && await until(() => host.now().undo > u, 600)) { mend = { undo: host.now().undo }; if (typeof UndoWords !== "undefined") named(UndoWords.label(mend.undo - 1)); }
 		}
+		else if (r.ok) { await until(() => host.now().undo < b.undo, 600); back = { undo: host.now().undo, b }; }
 		host.say(r.ok ? `K${two(b.k + 1)} AS BEFORE. BACK TO K${two(b.from + 1)}` : (r.errors || [])[0] || "The machine did not take it.");
 	}
 	function unsaved(alone) {
@@ -1948,13 +1977,30 @@ const Beat = (() => {
 		return true;
 	}
 
+	/* ----- Redo: true when it was Save as's. The machine keeps the pattern on the old kit then: loading the new one links them again ----- */
+	function redo() {
+		const x = back, n = host && host.now(); if (!x || busy || n.undo !== x.undo || n.pat !== x.b.pat) return false;
+		back = null; busy = true;
+		(async () => {
+			try {
+				const r = await send("redo", {});
+				if (!r.ok) { host.say((r.errors || [])[0] || "The machine did not take it."); return; }
+				await until(() => host.now().undo > n.undo && !host.kit(x.b.k).free, 1500); await until(() => host.settled("kit", x.b.k), 1000); await sleep(host.settle() > 100 ? 200 : 40);
+				await send(host.loadOp, { k: x.b.k, force: true }); await until(() => host.now().kit === x.b.k, 4000);
+				saved = { ...x.b, undo: host.now().undo };
+				host.say(typeof UndoWords !== "undefined" ? UndoWords.note({ ...r, op: "redo" }) : "Redo");
+			} finally { busy = false; host.changed(); }
+		})();
+		return true;
+	}
+
 	/* for a partner: is the pattern free here, has it steps, and a word on this page */
 	const free = p => { const d = host && host.pattern(p); return !!d && d.loaded && !d.has; };
 	const has = p => !!(host && host.pattern(p).has);
 	/* the same pattern on the other machine has steps: its beat uses the kit here too, also when this machine is silent in it */
 	const elsewhere = p => !!partner?.has?.(p);
 
-	return { connect(h) { host = h; }, free, has, elsewhere, saveAs, bare: () => !!(host && host.bare?.()), say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, at, follow,
+	return { connect(h) { host = h; }, free, has, elsewhere, saveAs, bare: () => !!(host && host.bare?.()), say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, redo, at, follow,
 		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
 })();
 if (typeof module !== "undefined") module.exports = { Beat };
@@ -2327,7 +2373,7 @@ const Shelf = (() => {
 			const c = b.chosen == null ? "same" : String(b.chosen), sets = Beat.sets(), both = Beat.partner?.sets?.(), kits = i => both ? both.map(l => l[i]?.kit || "").join(" + ") : sets[i].kit, names = sets.map((s, i) => s.name + kits(i)).join();
 			if (names !== offered) {	/* the engine's sound sets, once the machine has said them */
 				offered = names; for (const x of el.querySelectorAll("[data-shset]")) x.remove();
-				el.querySelector("#shsets").insertAdjacentHTML("afterend", sets.map((s, i) => `<button type="button" class="shpad shsound" data-shset data-shsound="${i}" aria-pressed="false" title="${esc(s.name)}: ${esc(kits(i))}"><span class="shtop"><small>${esc(s.kit)}</small></span><span class="shname">${esc(s.name)}</span></button>`).join(""));
+				el.querySelector("#shsets").insertAdjacentHTML("afterend", sets.map((s, i) => sets.some((_, j) => j < i && kits(j) === kits(i)) ? "" : `<button type="button" class="shpad shsound" data-shset data-shsound="${i}" aria-pressed="false" title="${esc(s.name)}: ${esc(kits(i))}"><span class="shtop"><small>${esc(s.kit)}</small></span><span class="shname">${esc(s.name)}</span></button>`).join(""));
 			}
 			for (const x of el.querySelectorAll(".shsound")) { const on = x.dataset.shsound === c; set(x, "aria-pressed", String(on)); x.classList.toggle("cur", on); }
 		}
@@ -4992,7 +5038,7 @@ function syncControls(){
   const txt=el.classList.contains("pan")&&m.signed?(v===64?"C":(v<64?"L":"R")+Math.abs(v-64)):fmt(m,v);
   const b=el.querySelector("b");const dw=!el.classList.contains("pan")&&m.tab&&v!=null?tabAt(m.tab,v):null,wn=dw&&dw.n;/* B-150: a D wave box shows the wave's name (the number is in the tip and the screen) */if(b){b.textContent=wn||txt;b.classList.toggle("long",!!wn)}if(wn)el.title=txt;el.setAttribute("aria-valuetext",txt);
   if(PAGES.includes(g)||g==="MID"){const pid=g+"."+n;el.classList.toggle("lk",S.locks.has(lkKey(t,pid)));const mb=modBy(t,g,+n);/* a value an LFO moves: its name in the display's colour, and which LFO in the tip */
-   if(mb.length)el.title=`${wn?txt+" · ":""}Moved by LFO ${mb.join(" + ")}`;else if(el.classList.contains("hasmod")&&!wn)el.title="";el.classList.toggle("hasmod",mb.length>0);
+   const nm=mb.length||el.classList.contains("hasmod")?valueName(g,+n,t):"";if(mb.length)el.title=`${nm?nm+"\n":""}${wn?txt+" · ":""}Moved by LFO ${mb.join(" + ")}`;else if(el.classList.contains("hasmod")&&!wn)el.title=nm;el.classList.toggle("hasmod",mb.length>0);
    const mp=S.ctl.links.some(l=>l.t===t&&l.pid===pid)||LD().mappings.some(m=>m.t===t&&m.pg!==LEVELPG&&PAGES[m.pg]===g&&m.i===+n);el.classList.toggle("mapped",mp)}});
  markGlobalAll();markLearnChoices();
  $$("#main [data-show]").forEach(el=>{const t=+el.dataset.show;el.textContent=trk(t).lev});
@@ -5082,7 +5128,7 @@ function th(t){const tr=trk(t),pt=S.polyT??S.sel,polyOff=S.mode==="poly"&&!more(
 const pageKeys=()=>pageSeg(pages16(),S.page,!!S.viewAll,!!S.follow);
 function lockPicker(t){const midi=isMidiT(t),list=pagesOf(t),d=dockOf(t);if(!list.includes(S.lanePage))S.lanePage=list[0];
  return`<div class="railparams ${d==="locks"?"":"dockrail"}"><div class="rphead"><span class="cap">${DOCKN[d]}</span></div><div class="pagetabs" role="group" aria-label="DATA page">${midi?`<button data-lpage="MID" aria-pressed="true" style="grid-column:1/-1"><i class="led"></i>MIDI PAGE</button>`:PAGES.map(p=>{const n=trackLockPids(t).filter(x=>x.startsWith(p+".")).length;return`<button data-lpage="${p}" aria-pressed="${S.lanePage===p}" aria-label="${PAGEN[p]}${n?", "+n+" locked":""}"><i class="led ${n&&S.lanePage!==p?"g on":""}"></i>${p}</button>`}).join("")}</div>
-  <div class="pkcol">${pnames(t,S.lanePage).map((nm,i)=>{if(!nm)return`<span class="pk empty"></span>`;const pid=S.lanePage+"."+i,lm=S.locks.get(lkKey(t,pid)),n=lm?.size||0,gh=lm?[...lm.keys()].filter(x=>{const q=trk(t).steps[x];return !q||q.off}).length:0;return`<button class="pk ${n?"has":""}" data-lane="${pid}" aria-pressed="${pid===S.lane}" title="${n?n+" locked step"+(n>1?"s":"")+(gh?` (${gh} on steps without a trig)`:""):"No locks yet"}"><span class="pkn">${nm}</span>${n?`<i>${n}</i>`:""}</button>`}).join("")}${Array.from({length:8-pnames(t,S.lanePage).length},()=>`<span class="pk empty"></span>`).join("")}</div>${d==="locks"?"":`<div class="dockkeys" id="dockkeys">${dockKeys(t,d)}</div>`}</div>`}
+  <div class="pkcol">${pnames(t,S.lanePage).map((nm,i)=>{if(!nm)return`<span class="pk empty"></span>`;const pid=S.lanePage+"."+i,lm=S.locks.get(lkKey(t,pid)),n=lm?.size||0,gh=lm?[...lm.keys()].filter(x=>{const q=trk(t).steps[x];return !q||q.off}).length:0;return`<button class="pk ${n?"has":""}" data-lane="${pid}" aria-pressed="${pid===S.lane}" title="${valueName(S.lanePage,i,t)||nm}: ${n?n+" locked step"+(n>1?"s":"")+(gh?` (${gh} on steps without a trig)`:""):"no locks yet"}"><span class="pkn">${nm}</span>${n?`<i>${n}</i>`:""}</button>`}).join("")}${Array.from({length:8-pnames(t,S.lanePage).length},()=>`<span class="pk empty"></span>`).join("")}</div>${d==="locks"?"":`<div class="dockkeys" id="dockkeys">${dockKeys(t,d)}</div>`}</div>`}
 /* B-120: a solo silences every other track, also those of the side the rail does not show; each side's key says when
    a solo holds on its tracks (S), so the M keys on the other side are not taken for dead */
 function sideSw(){const so=ts=>ts.some(x=>x.solo),sign=on=>on?`<b class="sosign" aria-label="a solo holds here">S</b>`:"",tip=on=>on?". S: a solo holds on one of them, so every other track is silent":"";
@@ -5446,17 +5492,17 @@ function rollPaintMove(c,e){const d=rollDrag;if(d.mode==="pitch"&&!d.paint)retur
 /* the steps a drag changed, as one steps intent over their span (one per step would not do: each intent shows the
    view again from the documents and its own writes, so the later steps' changes were gone before they were sent);
    locks: the span's locks too (a MIDI note's LEN, the locks of the steps a note left) */
-function editSpan(t,touched,locks){const ss=[...touched];if(!ss.length)return;const a=Math.min(...ss),b=Math.max(...ss)+1;edit("steps",{from:a,to:b,rows:[rangeRow(t,a,b,locks)]})}
+function editSpan(t,touched,locks,note){const ss=[...touched];if(!ss.length)return;if(note!=null)UndoWords.next(`NOTE, TRACK ${tLabel(t).replace(/^T/,"")} STEP ${note+1}`);const a=Math.min(...ss),b=Math.max(...ss)+1;edit("steps",{from:a,to:b,rows:[rangeRow(t,a,b,locks)]})}
 /* the drag's edit, when it ends: the dragged step's notes, or its length (a synth track's NOTE OFFs, a MIDI track's
    LEN lock), or the steps a paint or an erase touched, or the box's selection, or the selection moved */
 function rollUp(){const d=rollDrag;rollDrag=null;rollSound(null,null);if(d?.mode==="key"){if(d.n!=null)keyNote(d.t,d.n,0);drawEd(d.c);return}const t=S.sel;
  /* a press on a note that went nowhere is a click: the note is deleted (Radek, 2026-12-30: a click adds, a click again deletes); a drag moves it, ⌘-click selects it */
- if(d?.mode==="note"||d?.mode==="len"&&!d.moved){if(trk(t).steps[d.s]){const touched=rollDelNote(t,d);S.stepSel=null;editSpan(t,new Set(touched),true);renderTop();rerenderSeq()}syncSel();return}
+ if(d?.mode==="note"||d?.mode==="len"&&!d.moved){if(trk(t).steps[d.s]){const touched=rollDelNote(t,d);S.stepSel=null;editSpan(t,new Set(touched),true,d.s);renderTop();rerenderSeq()}syncSel();return}
  if(d?.mode==="move"){syncSel();if(d.ghost)selMoveTo(d.ghost.from);return}
- if(d?.mode==="paint"||d?.mode==="erase"){editSpan(t,d.touched,true);const n=d.mode==="paint"?d.painted.size:d.touched.size;if(n>1)toast(`${d.mode==="paint"?"Painted":"Erased"} ${n} ${d.mode==="paint"?"notes":"steps"} of ${tLabel(t)}${d.mode==="paint"?" with "+noteName(d.n):""} (one undo step).`);renderTop();rerenderSeq();return}
+ if(d?.mode==="paint"||d?.mode==="erase"){editSpan(t,d.touched,true,d.mode==="paint"&&d.painted.size===1?Math.min(...d.painted):null);const n=d.mode==="paint"?d.painted.size:d.touched.size;if(n>1)toast(`${d.mode==="paint"?"Painted":"Erased"} ${n} ${d.mode==="paint"?"notes":"steps"} of ${tLabel(t)}${d.mode==="paint"?" with "+noteName(d.n):""} (one undo step).`);renderTop();rerenderSeq();return}
  if(!d?.moved)return;
- if(d.mode==="len"){editSpan(t,d.touched,d.lock);if(d.L){setRollLen(d.L);toast(`${tLabel(t)} step ${d.s+1}: ${MmRoll.say(d.L)}${d.L<d.want?" (the next trig ends it)":""}; new notes get it too.`)}rerenderSeq();return}
- if(d.touched)editSpan(t,d.touched,d.lock);else editStep(t,d.s);
+ if(d.mode==="len"){editSpan(t,d.touched,d.lock,d.s);if(d.L){setRollLen(d.L);toast(`${tLabel(t)} step ${d.s+1}: ${MmRoll.say(d.L)}${d.L<d.want?" (the next trig ends it)":""}; new notes get it too.`)}rerenderSeq();return}
+ if(d.touched)editSpan(t,d.touched,d.lock,d.s);else editStep(t,d.s);
  rerenderSeq()}
 
 /* ===== A trig's marks in the roll (2026-10-12, Radek: "needs to be simple to use"; temp/review-1/foot-design): no trig
@@ -7640,8 +7686,10 @@ const ROW_GROUPS=()=>[["INT",[0,1,2,3,4,5]],...(more()?[["",[12,13,14,15,16,17]]
 function patLen(p){return p===S.pat?S.len:S.patInfo[p].len}
 const hasPat=p=>p===S.pat?curHas():S.patInfo[p].has;
 const rowLen=r=>r.len??(patLen(r.pat)-(r.ofs||0));
-function songSteps(){let n=0;S.song.forEach(r=>{if(!r.type)n+=rowLen(r)*r.rep});S.song.forEach((r,i)=>{if(r.type==="loop"&&r.count!==Infinity){let seg=0;for(let k=r.to;k<i;k++){const q=S.song[k];if(!q.type)seg+=rowLen(q)*q.rep}n+=seg*(r.count-1)}});return n}
-function songTime(){const sec=songSteps()*60/S.bpm/4;return`${Math.floor(sec/60)}:${String(Math.round(sec%60)).padStart(2,"0")}`}
+/* a loop of ×n goes back n times on this machine */
+const songSum=()=>songLength(S.song,S.bpm,rowLen,r=>stepLong(r.pat===S.pat?S.mult:S.patData[r.pat]?.mult),n=>n);
+function songSteps(){return songSum().steps}
+function songTime(){return minutes(songSum().seconds)}
 function loopOf(i){return S.song.findIndex((r,k)=>r.type==="loop"&&k>i&&r.to<=i)}
 const hasTtr=r=>r.ttr&&r.ttr.some(v=>v!==64);
 /* ===== One palette and one switch, PATTERN · CHAIN · SONG (0.6, as the Machinedrum Editor's Song; MM-P8 for the
@@ -8363,7 +8411,7 @@ Keys.bind({id:"song-play-from",short:"From here",scope:"song",keys:["Enter"],gro
    mm-mockup/demo/54-demo.js). A gesture ends on the events below, unless a drag, a hold or a GEN run or MUTATE trial holds it. ===== */
 function commit(){if(laneDraw||rollDrag||selDrag||drag||active||arpDrag||rotHold)return;genStale();if(genHeld())return;if(HOST.commit)HOST.commit()}
 function undo(){genEnd();if(Beat.undo())return;if(HOST.undo)HOST.undo()}
-function redo(){genEnd();if(HOST.redo)HOST.redo()}
+function redo(){genEnd();if(Beat.redo())return;if(HOST.redo)HOST.redo()}
 ["pointerup","keyup","click","change"].forEach(ev=>document.addEventListener(ev,()=>setTimeout(commit,0)));
 
 /* ===== COPY CLEAR PASTE, per workspace, as the manual scopes them =====

@@ -4,6 +4,7 @@
      Words.short(text)     what a desk says, for a display of two short lines
      UndoWords             the computer's pages: remembers the words of each undo step by its number, as the machine counts them.
        connect({d, counts() -> {undo, redo}, recording()})
+       next(words)         the next edit is known by these words: what the person did, where the command says less
        name(words)         the newest step is known by these words
        note(result)        the answer to an undo or redo as one line: "Undone: trig, track 5", "Done again: ..."
        tips(undo, redo)    the two keys' tooltips name the step they would take
@@ -27,17 +28,18 @@ const Words = {
 		if (c.g && c.g === this.take()) return "RECORDING";	/* a take is one step */
 		const t = typeof c.t === "number" ? ` TRACK ${d.track ? d.track(c.t) : c.t + 1}` : "", s = typeof c.s === "number" && t ? ` STEP ${c.s + 1}` : "";
 		if ((c.op === "param" || c.op === "lock") && t) { const n = d.name(c.t, d.mm ? (c.page || 0) * 8 + c.i : c.i); return `${c.op === "lock" ? "LOCK " : ""}${n || "VALUE"},${s || t}`; }
+		if (c.op === "steps" && c.rows && c.rows.length === 1) return `STEPS, TRACK ${d.track ? d.track(c.rows[0].t) : c.rows[0].t + 1}${c.to - c.from === 1 ? ` STEP ${c.from + 1}` : ""}`;
 		return w + (t ? "," + t : "") + s;
 	}
 };
 const UndoWords = (() => {
-	let host = null, labels = [], word = null, at = 0, count = 0, redos = 0, again = false;
+	let host = null, labels = [], over = null, word = null, at = 0, count = 0, redos = 0, again = false;
 	const asked = new Map(), low = t => t.toLowerCase().replace(/\b[a-km]\d+\b/g, x => x.toUpperCase()),	/* E04, K12, M1 stay */ LATE = 3000;
 	/* every command on its way out (Bridge.onSend) */
 	function sent(m) {
 		if (!host) return;
 		if (m.op === "undo" || m.op === "redo") { const n = host.counts().undo; asked.set(m.id, labels[m.op === "undo" ? n : n + 1] || null); if (asked.size > 20) asked.delete(asked.keys().next().value); again = m.op === "redo"; return; }
-		const w = Words.of(host.d, m); if (w) { word = m.op === "set" ? null : w; at = Date.now(); again = false; }
+		const w = Words.of(host.d, m) && over || Words.of(host.d, m); if (w) { over = null; word = m.op === "set" ? null : w; at = Date.now(); again = false; }
 	}
 	/* the machine's news: a step more is the last command's; without one it is what the machine recorded */
 	function hear(m) {
@@ -61,6 +63,6 @@ const UndoWords = (() => {
 		const { undo: n } = host.counts(), set = (e, name, w, keys) => { const t = `${name}${w ? ": " + low(w) : ""} (${keys})`; if (e && e.title !== t && e.dataset.undoTip !== t) { e.title = e.dataset.undoTip = t; } };
 		set(undo, "Undo", labels[n], Modifiers.say("Cmd+Z")); set(redo, "Redo", labels[n + 1], Modifiers.say("Shift+Cmd+Z"));
 	}
-	return { connect(h) { host = h; Bridge.onSend(sent); Bridge.onMessage(hear); }, sent, hear, note, name, tips, label: i => labels[i] || null };
+	return { next(w) { over = w; }, connect(h) { host = h; Bridge.onSend(sent); Bridge.onMessage(hear); }, sent, hear, note, name, tips, label: i => labels[i] || null };
 })();
 if (typeof module !== "undefined") module.exports = { Words, UndoWords };

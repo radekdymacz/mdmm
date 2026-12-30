@@ -3,7 +3,7 @@
    mm-mockup/demo/54-demo.js). A gesture ends on the events below, unless a drag, a hold or a GEN run or MUTATE trial holds it. ===== */
 function commit(){if(laneDraw||rollDrag||selDrag||drag||active||arpDrag||rotHold)return;genStale();if(genHeld())return;if(HOST.commit)HOST.commit()}
 function undo(){genEnd();if(Beat.undo())return;if(HOST.undo)HOST.undo()}
-function redo(){genEnd();if(HOST.redo)HOST.redo()}
+function redo(){genEnd();if(Beat.redo())return;if(HOST.redo)HOST.redo()}
 ["pointerup","keyup","click","change"].forEach(ev=>document.addEventListener(ev,()=>setTimeout(commit,0)));
 
 /* ===== COPY CLEAR PASTE, per workspace, as the manual scopes them =====

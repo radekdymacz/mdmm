@@ -26,7 +26,7 @@
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
-	let host = null, busy = false, last = null, before = [], saved = null, mend = null, wait = null, partner = null, again = 0, next = null;
+	let host = null, busy = false, last = null, before = [], saved = null, back = null, mend = null, wait = null, partner = null, again = 0, next = null;
 	const named = w => { if (typeof UndoWords !== "undefined") UndoWords.name(w); };
 	const patName = p => "ABCDEFGH"[p >> 4] + two((p & 15) + 1);
 
@@ -87,6 +87,7 @@ const Beat = (() => {
 			if (list.some(([op]) => op !== "saveKit")) await until(() => host.now().undo > n.undo, 600);	/* the count comes a little later */
 			if (last) before.push(last);
 			last = { from, to, k, links: n.links, source: n.kit, copy, chosen: set, name: own, undo: host.now().undo, g };
+			last.picks = [{ undo: last.undo, chosen: set, kit: null }];
 			named(`${copy ? "DUPLICATE" : "NEW BEAT"} ${patName(to)}`);
 			if (host.now().waiting) { host.say(`${patName(to)} WAITS FOR SYSEX RECV`); return last; }
 			if (copy && n.playing) { wait = { from, to, k, since: Date.now() }; host.changed(); }
@@ -115,8 +116,16 @@ const Beat = (() => {
 		wait = { from: b.from, to: b.to, k: b.k, since: Date.now() }; host.changed();
 		await send("select", { p: b.to, now: false });
 	}
+	/* an undo or redo of the chosen sounds: chosen is what sounds now. True: it was another one */
+	function sounding() {
+		const p = !busy && last && last.picks && last.picks.filter(p => p.undo <= host.now().undo).pop();
+		if (!p || p.chosen === last.chosen) return false;
+		last.chosen = p.chosen; last.kit = p.kit; return true;
+	}
 	/* the page says that the machine's documents changed */
 	function follow() {
+		if (!busy && back && host.now().undo > back.undo) back = null;	/* something new: there is no redo of it any more */
+		if (sounding()) host.changed();
 		if (!wait) return;
 		const n = host.now();
 		if (n.pat !== wait.from || !n.playing && n.queued == null && Date.now() - wait.since > 500 || n.queued != null && n.queued !== wait.to) { wait = null; clearTimeout(again); again = 0; host.changed(); return; }
@@ -134,7 +143,7 @@ const Beat = (() => {
 
 	/* ----- its sounds, chosen on the shelf right after New beat ----- */
 	/* the beat whose sounds can be chosen: the last one made, while it is the one that plays */
-	const fresh = () => { const b = last; return host && b && !b.copy && b.k != null && host.now().pat === b.to ? b : null; };
+	const fresh = () => { if (host) sounding(); const b = last; return host && b && !b.copy && b.k != null && host.now().pat === b.to ? b : null; };
 	const sets = () => host && host.sets && host.sets() || [];
 	/* what: a set's number, "same", "surprise" or "empty" */
 	function pick(what, alone) { const b = fresh(); return !b ? false : what === "surprise" ? surprise(undefined, alone) : sounds(what === "same" ? b.source : what === "empty" ? null : { set: what }, alone); }
@@ -144,7 +153,7 @@ const Beat = (() => {
 		const what = from == null ? "empty" : set != null ? set : from === b.source ? "same" : "surprise";
 		b.chosen = what; b.kit = what === "surprise" ? from : null; host.changed();
 		if (busy) { next = { b, from, alone }; return true; }	/* the last one clicked, once the one before is there */
-		busy = true; quiet(); let done = false;
+		busy = true; quiet(); let done = false; const steps = host.now().undo;
 		const other = !alone && partner?.sounds ? partner.sounds(what) : null;
 		try {
 			const g = Bridge.gesture(), name = from == null ? "" : set != null ? sets()[set].name.toUpperCase() : host.kit(from).name, own = kitNameFor(b.to, name, host.name), to = { g, force: true, name: own };
@@ -156,6 +165,8 @@ const Beat = (() => {
 			if (!await until(() => now() === own && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === own, 2500); }
 			await sleep(60);
 			if (host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
+			await until(() => host.now().undo > steps, 600);
+			if (b.picks) b.picks = [...b.picks.filter(p => p.undo <= steps), { undo: host.now().undo, chosen: what, kit: b.kit }];
 			host.changed();
 			done = true;
 			return true;
@@ -242,6 +253,7 @@ const Beat = (() => {
 			await until(() => host.settled("kit", b.from), 1000); await sleep(host.settle() > 100 ? 200 : 40);
 			const u = host.now().undo; if ((await send("set", { kind: "workingKit", doc: b.held, force: true, g: Bridge.gesture() })).ok && await until(() => host.now().undo > u, 600)) { mend = { undo: host.now().undo }; if (typeof UndoWords !== "undefined") named(UndoWords.label(mend.undo - 1)); }
 		}
+		else if (r.ok) { await until(() => host.now().undo < b.undo, 600); back = { undo: host.now().undo, b }; }
 		host.say(r.ok ? `K${two(b.k + 1)} AS BEFORE. BACK TO K${two(b.from + 1)}` : (r.errors || [])[0] || "The machine did not take it.");
 	}
 	function unsaved(alone) {
@@ -253,13 +265,30 @@ const Beat = (() => {
 		return true;
 	}
 
+	/* ----- Redo: true when it was Save as's. The machine keeps the pattern on the old kit then: loading the new one links them again ----- */
+	function redo() {
+		const x = back, n = host && host.now(); if (!x || busy || n.undo !== x.undo || n.pat !== x.b.pat) return false;
+		back = null; busy = true;
+		(async () => {
+			try {
+				const r = await send("redo", {});
+				if (!r.ok) { host.say((r.errors || [])[0] || "The machine did not take it."); return; }
+				await until(() => host.now().undo > n.undo && !host.kit(x.b.k).free, 1500); await until(() => host.settled("kit", x.b.k), 1000); await sleep(host.settle() > 100 ? 200 : 40);
+				await send(host.loadOp, { k: x.b.k, force: true }); await until(() => host.now().kit === x.b.k, 4000);
+				saved = { ...x.b, undo: host.now().undo };
+				host.say(typeof UndoWords !== "undefined" ? UndoWords.note({ ...r, op: "redo" }) : "Redo");
+			} finally { busy = false; host.changed(); }
+		})();
+		return true;
+	}
+
 	/* for a partner: is the pattern free here, has it steps, and a word on this page */
 	const free = p => { const d = host && host.pattern(p); return !!d && d.loaded && !d.has; };
 	const has = p => !!(host && host.pattern(p).has);
 	/* the same pattern on the other machine has steps: its beat uses the kit here too, also when this machine is silent in it */
 	const elsewhere = p => !!partner?.has?.(p);
 
-	return { connect(h) { host = h; }, free, has, elsewhere, saveAs, bare: () => !!(host && host.bare?.()), say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, at, follow,
+	return { connect(h) { host = h; }, free, has, elsewhere, saveAs, bare: () => !!(host && host.bare?.()), say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, redo, at, follow,
 		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
 })();
 if (typeof module !== "undefined") module.exports = { Beat };

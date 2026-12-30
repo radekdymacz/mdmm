@@ -214,8 +214,8 @@ document.addEventListener("click", e => { for (const f of CLICKS) if (f(e)) retu
 const dlgOpen = () => !$("#dlg").hidden && $("#dlg").dataset.first !== "1";
 Keys.bind({ id: "close-dialog", short: "Close", scope: "any", keys: ["Escape"], group: "Anywhere", does: "Close the dialog", when: dlgOpen, field: true, run: () => { $("#dlg").hidden = true; $("#dlg").dataset.first = ""; } });
 Keys.bind({ id: "undo", short: "Undo", scope: "any", keys: ["Z"], mod: "cmd", group: "Anywhere", does: "Undo", modal: "panel", run: () => undoLast() });
-Keys.bind({ id: "redo", short: "Redo", scope: "any", keys: ["Z"], mod: "cmd+shift", group: "Anywhere", does: "Redo", modal: "panel", run: () => cmd("redo") });
-Keys.bind({ id: "redo-y", short: "Redo", scope: "any", keys: ["Y"], mod: "cmd", group: "Anywhere", does: "Redo", modal: "panel", run: () => cmd("redo") });
+Keys.bind({ id: "redo", short: "Redo", scope: "any", keys: ["Z"], mod: "cmd+shift", group: "Anywhere", does: "Redo", modal: "panel", run: () => redoLast() });
+Keys.bind({ id: "redo-y", short: "Redo", scope: "any", keys: ["Y"], mod: "cmd", group: "Anywhere", does: "Redo", modal: "panel", run: () => redoLast() });
 Keys.bind({ id: "copy", short: "Copy", scope: "any", keys: ["C"], mod: "cmd", group: "Anywhere", does: "Copy (Pattern: the selected steps, or the track page shown; Kit: the sound; Song: the row)", run: () => secAction("copy") });
 Keys.bind({ id: "paste", short: "Paste", scope: "any", keys: ["V"], mod: "cmd", group: "Anywhere", does: "Paste (Pattern: at the selected step, the block from its first step and track)", run: () => secAction("paste") });
 Keys.bind({ id: "leave-learn", short: "Leave LEARN", scope: "control", keys: ["Escape"], group: "Anywhere", does: "Leave LEARN", mapping: true, when: () => S.mapping && S.ctl.learn, run: () => toggleLearn() });

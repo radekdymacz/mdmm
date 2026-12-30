@@ -276,6 +276,21 @@ const SongMarks = (() => {
 
 /* The song that goes round (both editors): its last row before END is a loop to row 1, for ever. One key puts it there and
    takes it away. A row added at the end goes before it, since what stands after an endless loop is never played. */
+/* how long a song is: its rows as the page has them, in the order they play. Each row's own tempo counts from it on; a loop or
+   jump back for ever ends it. steps(r): a row's steps once, long(r): how long one of them is (1: a 16th), again: how often a
+   loop of count n goes back -> {steps, seconds} */
+function songLength(rows, bpm, steps, long, again) {
+	const left = new Map(), sum = { steps: 0, seconds: 0 };
+	for (let i = 0, guard = 0; guard < 20000; guard++) {
+		const r = rows[i]; if (!r) break;
+		if (!r.type) { if (r.bpm) bpm = r.bpm; const n = steps(r) * r.rep; sum.steps += n; sum.seconds += n * long(r) * 15 / bpm; i++; }
+		else if (r.type === "jump" || r.type === "loop" && r.count === Infinity) { if (r.to <= i) break; i = r.to; }
+		else if (r.type === "loop") { const n = left.get(i) ?? again(r.count); if (n > 0) { left.set(i, n - 1); i = r.to; } else { left.delete(i); i++; } }
+		else break;
+	}
+	return sum;
+}
+const stepLong = mult => ({ "2X": .5, "3/4X": 4 / 3, "3/2X": 2 / 3 })[mult] || 1, minutes = sec => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, "0")}`;
 const SongLoop = (() => {
 	const row = rows => { const i = rows.length - 2, r = rows[i]; return r && r.type === "loop" && r.to === 0 && r.count === Infinity ? i : -1; };
 	const on = rows => row(rows) >= 0, end = rows => on(rows) ? row(rows) : rows.length - 1;

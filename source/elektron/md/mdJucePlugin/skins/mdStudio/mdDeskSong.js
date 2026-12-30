@@ -7,8 +7,9 @@
 function patLen(p) { return lengthOfPattern(p); }
 function hasPat(p) { const d = Docs.patterns[p]; return !!d && d.tracks.some(t => t.trigs.length); }
 const rowLen = r => r.len ?? (patLen(r.pat) - (r.ofs || 0));
-function songSteps() { let n = 0; V.song.forEach(r => { if (!r.type) n += rowLen(r) * r.rep; }); V.song.forEach((r, i) => { if (r.type === "loop" && r.count !== Infinity) { let seg = 0; for (let k = r.to; k < i; k++) { const q = V.song[k]; if (!q.type) seg += rowLen(q) * q.rep; } n += seg * (r.count - 1); } }); return n; }
-function songTime() { const st = songSteps(), sec = st * 60 / V.bpm / 4; return `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`; }
+const songSum = () => songLength(V.song, V.bpm, rowLen, r => stepLong(Docs.patterns[r.pat]?.tempoMultiplier), n => n - 1);
+function songSteps() { return songSum().steps; }
+function songTime() { return minutes(songSum().seconds); }
 function loopOf(i) { return V.song.findIndex((r, k) => r.type === "loop" && k > i && r.to <= i); }
 function songCmd(op, args, optimistic) { cmd(op, Object.assign({ s: V.songSlot }, args), undefined, optimistic); }
 /* row i becomes r (a view row): sent, and shown at once */
