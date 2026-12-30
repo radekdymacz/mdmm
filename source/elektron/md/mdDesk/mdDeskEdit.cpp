@@ -863,11 +863,20 @@ namespace mdDesk
 			const auto start = ed::mdMachineStart(model, os);
 			_k.models[t] = model | (_k.models[t] & ed::g_mdTonalFlag);	// as the machine: a new machine keeps the track's TONAL
 			// As the machine (manual p.18): a new machine starts with its own synthesis values, the old one's mean something
-			// else. Effects and routing stay, unless "keep" is off, or one of the two is a MID or CTR machine: those pages
-			// hold its own controls (a volume of 0 for the next machine).
+			// else. Effects and routing stay, unless "keep" is off, or the old one is a MID or CTR machine: those pages held
+			// its own controls (a volume of 0 for the next machine).
 			if(model != old)
 				std::copy_n(start.begin(), 8, _k.params[t].begin());
-			if(!_in.a.flag("keepFx").value_or(true) || ed::mdMachineFacts(model, os).audio != ed::mdMachineFacts(old, os).audio)
+			// A MID or CTR machine keeps what is there: its other two pages are its own controls. Start values sent there made
+			// the firmware switch CC values off by itself (255, mdMachineOffValue).
+			if(!ed::mdMachineFacts(model, os).audio)
+			{
+				for(size_t i = 8; i < 24; ++i)
+					if(_k.params[t][i] == ed::g_mdOffValue && !ed::mdMachineOffValue(model, i, os))
+						_k.params[t][i] = 0;	// off is a MID machine's alone
+				return _k;
+			}
+			if(!_in.a.flag("keepFx").value_or(true) || !ed::mdMachineFacts(old, os).audio)
 				std::copy(start.begin() + 8, start.end(), _k.params[t].begin() + 8);
 			return _k;
 		}

@@ -412,6 +412,52 @@ namespace
 			const auto back = run(midi, cmd("{\"op\":\"machine\",\"k\":0,\"t\":2,\"model\":" + std::to_string(sd) + "}"), clip, plays);
 			check(back.errors.empty() && std::get<WorkingKit>(back.changes.at(0).after).kit.params[2] == start,
 				"after a MIDI machine the effects and routing start afresh too");
+			// to a MID or CTR machine: the other two pages stay as they are, nothing is sent there
+			for(const char* name : {"MID-01", "CTR-AL", "CTR-RE"})
+			{
+				const auto to = run(docs, cmd("{\"op\":\"machine\",\"k\":0,\"t\":2,\"model\":" + std::to_string(*ed::mdMachineModel(name)) + "}"), clip, plays);
+				const auto& kit = std::get<WorkingKit>(to.changes.at(0).after).kit;
+				size_t others = 0;
+				for(const auto& e : kitDelivery(k, kit).edits)
+					others += e.kind == LiveEdit::Kind::Param && e.index >= 8;
+				check(to.errors.empty() && !others && std::equal(kit.params[2].begin() + 8, kit.params[2].end(), k.params[2].begin() + 8),
+					std::string(name) + " keeps the track's other two pages");
+			}
+			// the firmware's own 255 (a CC value that is off): every other edit of the kit goes on, and no CC carries it
+			for(const size_t i : {9, 11, 13, 15, 19})
+				midi.working->kit.params[2][i] = ed::g_mdOffValue;
+			const auto& off = midi.working->kit;
+			check(ed::validate(off).empty(), "a MIDI machine's CC values may be off");
+			auto wrong = off;
+			wrong.params[2][8] = ed::g_mdOffValue;
+			check(!ed::validate(wrong).empty(), "a CC number may not");
+			wrong = off;
+			wrong.models[2] = sd;
+			check(!ed::validate(wrong).empty(), "another machine's values may not");
+			for(const std::string c : {R"("op":"level","t":2,"v":90)", R"("op":"level","t":4,"v":90)", R"("op":"param","t":4,"i":0,"v":44)", R"("op":"param","t":2,"i":9,"v":44)",
+				R"("op":"kitName","name":"ABC")", R"("op":"machine","t":4,"model":)" "" })
+			{
+				const auto full = c.back() == ':' ? c + std::to_string(sd) : c;
+				const auto e = run(midi, cmd("{\"k\":0," + full + "}"), clip, plays);
+				check(e.errors.empty(), "with a MIDI machine's CC values off: " + full);
+			}
+			for(const char* name : {"MID-02", "CTR-AL", "CTR-DX", "TRX-SD", "ROM-01"})
+			{
+				const auto e = run(midi, cmd("{\"op\":\"machine\",\"k\":0,\"t\":2,\"model\":" + std::to_string(*ed::mdMachineModel(name)) + "}"), clip, plays);
+				bool seven = e.errors.empty();
+				if(seven)
+					for(const auto& x : kitDelivery(off, std::get<WorkingKit>(e.changes.at(0).after).kit).edits)
+						seven &= x.kind != LiveEdit::Kind::Param || x.value <= 127;
+				check(seven, std::string("from CC values that are off to ") + name);
+			}
+			auto before = off;
+			before.params[2].fill(5);
+			for(const auto& x : kitDelivery(before, off).edits)
+				check(x.kind != LiveEdit::Kind::Param || x.value <= 127, "off is never sent");
+			const auto dump = ed::encodeMdKit(off);
+			check(std::all_of(dump.begin() + 1, dump.end() - 1, [](const uint8_t b) { return b < 0x80; }), "a dump has seven bits");
+			const auto read = ed::decodeMdKit(dump);
+			check(read && read->params[2][9] == 127 && ed::mdSameKitSound(*read, off), "a CC value that is off is 127 in the dump, as in the machine's own, and the kit is the same");
 		}
 		const auto bytes = liveEditSysex(d.edits[0]);
 		check(bytes.size() == 12 && bytes[6] == 0x5b && bytes[7] == 2 && bytes[8] == (sd & 0x7f) && bytes[9] == 0
