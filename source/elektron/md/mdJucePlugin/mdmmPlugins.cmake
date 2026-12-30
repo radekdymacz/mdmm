@@ -1004,7 +1004,7 @@ function(mdmm_plugin_targets)
 	target_include_directories(mdLinkFirmwareTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
 	target_compile_definitions(mdLinkFirmwareTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
 	add_test(NAME mdLinkFirmwareTest COMMAND mdLinkFirmwareTest)
-	set_tests_properties(mdLinkFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 600 RUN_SERIAL TRUE
+	set_tests_properties(mdLinkFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1200 RUN_SERIAL TRUE
 		RESOURCE_LOCK AbletonLink)
 	set_property(TARGET mdLinkFirmwareTest PROPERTY FOLDER "Elektron/test")
 

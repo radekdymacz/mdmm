@@ -218,6 +218,35 @@ namespace
 		m.link_("on", false);
 	}
 
+	// Changes close together: Link takes each over on its own thread, and one still queued puts its older tempo back for a
+	// moment. What was set last is what is said, and what stays.
+	void quickChangesTest()
+	{
+		LinkClock c;
+		c.enable(true, 120);
+		std::this_thread::sleep_for(std::chrono::milliseconds(700));	// Link has reset its state (its fallback is 500 ms)
+		int said = 0, stayed = 0, transport = 0;
+		constexpr int rounds = 300;
+		for(int i = 0; i < rounds; ++i)
+		{
+			const double bpm = 60 + i % 2 * 70 + i % 50;
+			c.stop();
+			c.setTempo(bpm + 5);
+			c.setTempo(bpm);
+			std::this_thread::sleep_for(std::chrono::microseconds(i % 40 * 5));
+			said += std::abs(c.tempo() - bpm) < 0.01;
+			c.play();
+			transport += c.playing();
+			if(i % 10)
+				continue;
+			std::this_thread::sleep_for(std::chrono::milliseconds(120));	// what Link itself holds now
+			stayed += std::abs(c.tempo() - bpm) < 0.01 && c.playing();
+		}
+		std::printf("     said %d, playing %d of %d; stayed %d of %d\n", said, transport, rounds, stayed, rounds / 10);
+		check(said == rounds && transport == rounds, "a tempo and a start are said at once, also with older changes on their way");
+		check(stayed == rounds / 10, "and are what stays");
+	}
+
 	// The Monomachine stores a changed global and runs on it only seconds later (SYSEX RECV left, SET ACTIVE GLOBAL): a
 	// Start before that is lost. Real blocks: the follower's bar comes in real time.
 	void lostStartTest()
@@ -225,12 +254,15 @@ namespace
 		Machine m;
 		const auto run = [&m](const int _ms, const auto& _until)
 		{
+			// a block of 10 ms every 10 ms, as a sound card asks: slept between them instead, a computer that sleeps 12 ms
+			// for 10 plays a fifth too slow, and the follower rightly starts again
+			auto next = std::chrono::steady_clock::now();
 			for(int i = 0; i < _ms / 10 && !_until(); ++i)
 			{
 				const auto t = m.block();
 				(void)t;
 				m.step(10);
-				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+				std::this_thread::sleep_until(next += std::chrono::milliseconds(10));
 			}
 			return _until();
 		};
@@ -362,6 +394,7 @@ int main()
 	if(othersOnTheNetwork())
 		return 77;
 	sessionTest();
+	quickChangesTest();
 	lostStartTest();
 	const bool ran = pairTest();
 	std::printf(g_failed ? "%d failed\n" : "all ok\n", g_failed);

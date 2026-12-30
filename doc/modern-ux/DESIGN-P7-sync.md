@@ -61,7 +61,7 @@ Not covered yet:
 - **Staying together:** the position runs on from block to block and the tempo leans by at most 4 % to stay on the session's beat; only a jump of a quarter of a beat or more (another session took over) starts it again at a bar.
 - **Time:** on macOS Core Audio's time stamp of the block plus the device's latency; elsewhere Link's own filter on the callback's time plus the latency the driver reports.
 - A clock or transport from a MIDI input does not reach the machine while LINK is on.
-- Tests: `mdLinkFollowerTest` (pure), `mdLinkClockTest` (the session's logic, then two clocks on this computer), `mdLinkEngineTest` (both whole editors on our own engine), `mdLinkFirmwareTest` (the ROM's Monomachine: PLAY at any time after LINK on).
+- Tests: `mdLinkFollowerTest` (pure), `mdLinkClockTest` (the session's logic, then two clocks on this computer), `mdLinkEngineTest` (both whole editors on our own engine), `mdLinkFirmwareTest` (the ROM's Monomachine: PLAY at any time after LINK on; then both ROMs in one session: each machine's place in the bar). The editor's log has a `link:` line for each Start, Stop and Start again.
 
 What was decided and why, before it was built:
 

@@ -38,6 +38,7 @@ namespace mdJucePlugin
 		{
 			std::function<void(const Value&)> toDesk;		// a command to the desk
 			std::function<void(const Value&)> toPage;
+			std::function<void(const std::string&)> log;	// unset: none
 			std::function<void(bool)> memoryFollows;		// the global's clock bytes are LINK's, not the person's
 		};
 
@@ -185,6 +186,8 @@ namespace mdJucePlugin
 	private:
 		static constexpr const char* g_noWire = "LINK runs the editor's own machine. A real Machinedrum or Monomachine over MIDI does not get its clock.";
 
+		void log(const std::string& _what) const { if(m_port.log) m_port.log("link: " + _what); }
+
 		static Value op(const char* _name)
 		{
 			Value v = Value::object();
@@ -259,7 +262,10 @@ namespace mdJucePlugin
 			if(!_f.applied)
 				m_unappliedMs = _nowMs;
 			const bool applied = _nowMs - m_unappliedMs >= g_settleMs || (m_follows && m_clock.running());
+			const bool followed = m_follows;
 			m_clock.setMachineReady(m_follows = _f.sync == g_follows && applied);
+			if(m_follows != followed)
+				log(m_follows ? "the machine takes a Start" : "the machine takes no Start now");
 			startAgain(_f, _nowMs);
 			if(m_play && m_follows)
 			{
@@ -279,12 +285,17 @@ namespace mdJucePlugin
 				m_tries = 0;
 			if(!m_clock.running())
 			{
+				if(m_startedMs >= 0)
+					log("Stop to the machine");
 				m_startedMs = -1;
 				m_played = false;
 				return;
 			}
 			if(m_startedMs < 0)
+			{
 				m_startedMs = _nowMs;
+				log(_f.plays ? "Start to the machine, which plays" : "Start to the machine");
+			}
 			// not at once: what the desk says may still be from before a Stop
 			if(_f.plays && _nowMs - m_startedMs >= g_startMs / 3)
 			{
@@ -295,6 +306,7 @@ namespace mdJucePlugin
 				return;
 			++m_tries;
 			m_startedMs = _nowMs;
+			log("the machine does not play: Start again at the next bar (" + std::to_string(m_tries) + ")");
 			m_clock.restart();
 		}
 

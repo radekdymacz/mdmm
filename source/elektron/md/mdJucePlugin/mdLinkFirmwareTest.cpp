@@ -1,7 +1,10 @@
 // Ableton Link and the ROM's Monomachine: PLAY at any time after LINK on starts it. The firmware stores a changed GLOBAL at once
 // and runs on it only when it is made active again, which the editor does once it has left SYSEX RECV; a Start before that
-// is lost. The whole standalone editor, blocks in real time, no sound card, about two minutes:
-//   GEARMULATOR_MM_FIRMWARE_BIN=<ROM> mdLinkFirmwareTest
+// is lost. Then the Machinedrum beside it in one session: whoever is started, however soon after LINK on, both play the
+// session's bar (each machine's step against Link's beat), not a beat or a bar apart. The whole standalone editors, blocks
+// in real time, no sound card, about four minutes:
+//   GEARMULATOR_MM_FIRMWARE_BIN=<ROM> GEARMULATOR_MD_FIRMWARE_BIN=<ROM> mdLinkFirmwareTest
+//   (without the Machinedrum's ROM the first part only)
 //   mdLinkFirmwareTest native        (our own engine; no ROM: the test itself)
 // Exits 77 without the ROM, and with another Link app on the network (Live: it would be started and stopped). The config is
 // isolated (EphemeralConfig), the device home an empty temp folder.
@@ -23,12 +26,15 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #if JUCE_MAC
@@ -87,6 +93,17 @@ namespace
 		static constexpr int g_block = 128;
 		static constexpr double g_rate = 48000;
 
+		// a new step, and what is heard: at which beat of the session
+		struct At
+		{
+			double beat;
+			int step;		// -1: the first sound after silence
+		};
+
+		std::string name;
+		mdJucePlugin::LinkClock* beats = nullptr;	// a peer that only looks
+		std::mutex lock;
+		std::vector<At> seen;
 		std::unique_ptr<mdJucePlugin::AudioPluginAudioProcessor> processor;
 		mdJucePlugin::DeskSession* session = nullptr;
 		Value link;
@@ -94,12 +111,14 @@ namespace
 		std::atomic<int> steps{0};
 		std::thread audio;
 
-		explicit Editor(const juce::File& _home)
+		Editor(const md::MachineModel _model, const juce::File& _root, mdJucePlugin::LinkClock* _beats) : name(_model == md::MachineModel::Monomachine ? "MM" : "MD"), beats(_beats)
 		{
 			mdJucePlugin::AudioPluginAudioProcessor::EphemeralConfig config;
-			config.deviceHomePath = _home.getFullPathName().toStdString() + "/";
+			const auto home = _root.getChildFile(juce::String(name));
+			home.createDirectory();
+			config.deviceHomePath = home.getFullPathName().toStdString() + "/";
 			config.standaloneState = true;
-			processor = std::make_unique<mdJucePlugin::AudioPluginAudioProcessor>(md::MachineModel::Monomachine, config);
+			processor = std::make_unique<mdJucePlugin::AudioPluginAudioProcessor>(_model, config);
 			host().prepareToPlay(g_rate, g_block);
 			audio = std::thread([this] { play(); });
 		}
@@ -120,6 +139,8 @@ namespace
 			const auto period = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(g_block / g_rate));
 			auto next = Clock::now();
 			int last = -1;
+			bool sounds = false;
+			const bool mm = name == "MM";
 			while(run)
 			{
 				midi.clear();
@@ -130,16 +151,31 @@ namespace
 				processor->getPlugin().withDeviceLocked([&](synthLib::Device* _d)
 				{
 					const auto read = [&](const auto& _t) { if(_t) { step = _t->step; on = _t->running == 1; } };
+					const auto readMd = [&](const auto& _t) { if(_t) { step = _t->step; on = _t->playing == 1; } };
 					if(auto* const n = dynamic_cast<mdJucePlugin::NativeDevice*>(_d))
-						read(n->mmTelemetry());
+					{
+						if(mm) read(n->mmTelemetry());
+						else readMd(n->telemetry());
+					}
 					else if(auto* const d = dynamic_cast<md::DeskDevice*>(_d))
 					{
 						rom = true;
-						read(d->getMmTelemetry());
+						if(mm) read(d->getMmTelemetry());
+						else readMd(d->getSequencerTelemetry());
 					}
 				});
 				if(on && step != last)
+				{
 					++steps;
+					note(step);
+				}
+				if(!on)
+					sounds = false;
+				else if(!sounds && buf.getMagnitude(0, 0, g_block) > 0.01f)
+				{
+					sounds = true;
+					note(-1);
+				}
 				last = on ? step : -1;
 				playing = on;
 				next += period;
@@ -149,6 +185,19 @@ namespace
 			}
 		}
 
+		void note(const int _step)
+		{
+			if(!beats)
+				return;
+			const std::lock_guard l(lock);
+			seen.push_back({beats->beat(), _step});
+		}
+		std::vector<At> take()
+		{
+			const std::lock_guard l(lock);
+			return std::exchange(seen, {});
+		}
+
 		// A reboot replaces the session: the page is attached to the new one
 		mdJucePlugin::DeskSession& now()
 		{
@@ -156,6 +205,11 @@ namespace
 			if(s != session)
 			{
 				session = s;
+				s->setLog([this](const std::string& _l)
+				{
+					if(_l.rfind("link: ", 0) == 0 || _l.rfind("host stop", 0) == 0)
+						std::printf("       %s %8.2f %s\n", name.c_str(), beats ? beats->beat() : 0.0, _l.c_str());
+				});
 				s->attach([this](const Value& _m) { if(const auto* t = _m.find("type"); t && t->isString() && t->asString() == "link") link = _m; });
 				s->onPageMessage(*elektronData::json::parse(R"({"op":"ready"})"));
 			}
@@ -178,6 +232,78 @@ namespace
 			check(until([&] { return !playing; }, 4000) >= 0, "  and STOP stops it");
 		}
 	};
+
+	// Where a machine plays against the session's bar, in steps (16 a bar): 0 on it, 4 a beat ahead, -4 a beat behind. The
+	// median of its steps, and how far they are from it.
+	struct Place
+	{
+		double steps = 0, spread = 99;
+		size_t n = 0;
+		double sound = -99;		// the beat of its bar the first sound came at (-0.5 to 3.5)
+	};
+	Place placeOf(const std::vector<Editor::At>& _seen)
+	{
+		Place p;
+		std::vector<double> off;
+		for(const auto& a : _seen)
+		{
+			if(a.step < 0)
+			{
+				if(p.sound < -9)
+					p.sound = a.beat - std::floor((a.beat + 0.5) / 4) * 4;
+				continue;
+			}
+			double d = std::fmod(a.step - a.beat * 4, 16);
+			if(d < -8) d += 16;
+			if(d >= 8) d -= 16;
+			off.push_back(d);
+		}
+		p.n = off.size();
+		if(off.empty())
+			return p;
+		std::sort(off.begin(), off.end());
+		p.steps = off[off.size() / 2];
+		p.spread = off[off.size() * 9 / 10] - off[off.size() / 10];
+		return p;
+	}
+
+	void bothTest(Editor& _md, Editor& _mm)
+	{
+		std::puts("both machines in one session: where each plays, in steps from the session's bar");
+		const auto both = [&](const char* _op) { _md.op(_op); _mm.op(_op); };
+		int round = 0;
+		// LINK on anew before each, or left on; how long after it; who presses PLAY
+		struct Case { bool anew; int gap; bool mm; };
+		for(const auto c : {Case{true, 8000, true}, {false, 1500, true}, {true, 8000, false}, {false, 700, true}, {true, 3000, true}, {false, 1100, false},
+			{true, 8000, true}, {false, 1900, true}, {true, 500, false}, {false, 1300, true}, {true, 8000, true}, {false, 900, false}})
+		{
+			++round;
+			if(c.anew)
+			{
+				both(R"({"op":"link","on":false})");
+				pump(2500);
+				until([&] { return _mm.quiet(); }, 20000);
+				_md.op(R"({"op":"link","on":true,"bpm":132.5})");
+				pump(600);
+				_mm.op(R"({"op":"link","on":true,"bpm":120})");
+			}
+			pump(c.gap);
+			_md.take();
+			_mm.take();
+			(c.mm ? _mm : _md).op(R"({"op":"play"})");
+			const bool on = until([&] { return _md.playing && _mm.playing; }, 15000) >= 0;
+			pump(3000);
+			const auto a = placeOf(_md.take()), b = placeOf(_mm.take());
+			(c.mm ? _md : _mm).op(R"({"op":"stop"})");
+			const bool off = until([&] { return !_md.playing && !_mm.playing; }, 4000) >= 0;
+			char line[400];
+			std::snprintf(line, sizeof line, "%2d: PLAY on the %s %d ms after %s: MD %+.2f (%zu, spread %.2f), first sound at beat %.2f; MM %+.2f (%zu, spread %.2f), first sound at beat %.2f",
+				round, c.mm ? "MM" : "MD", c.gap, c.anew ? "LINK on" : "STOP", a.steps, a.n, a.spread, a.sound, b.steps, b.n, b.spread, b.sound);
+			check(on && off && a.n > 8 && b.n > 8 && std::abs(a.steps) < 1.5 && std::abs(b.steps) < 1.5 && std::abs(a.steps - b.steps) < 0.5, line);
+		}
+		both(R"({"op":"link","on":false})");
+		pump(2500);
+	}
 
 	bool othersOnTheNetwork()
 	{
@@ -215,7 +341,9 @@ int main(const int _argc, char** _argv)
 		synthLib::RomLoader::addSearchPath(juce::File(rom).getParentDirectory().getFullPathName().toStdString());
 	{
 		juce::ScopedJuceInitialiser_GUI juce;
-		Editor e(root);
+		mdJucePlugin::LinkClock beats;
+		auto mono = std::make_unique<Editor>(md::MachineModel::Monomachine, root, &beats);
+		auto& e = *mono;
 		const bool ready = until([&] { return e.now().lifecycleName() == "ready" && e.quiet(); }, 240000) >= 0;
 		check(ready && e.rom != native, native ? "our own engine is ready" : "the ROM's machine is ready");
 		if(ready && e.rom != native)
@@ -269,6 +397,25 @@ int main(const int _argc, char** _argv)
 			pump(2500);
 			check(until([&] { return e.quiet() && !e.playing; }, 20000) >= 0, "LINK off: it stops");
 			e.playNow("PLAY on its own clock");
+
+			const auto* mdRom = std::getenv("GEARMULATOR_MD_FIRMWARE_BIN");
+			if(native || (mdRom && *mdRom))
+			{
+				if(!native)
+					synthLib::RomLoader::addSearchPath(juce::File(mdRom).getParentDirectory().getFullPathName().toStdString());
+				beats.setStartStopSync(false);
+				Editor d(md::MachineModel::Machinedrum, root, &beats);
+				const bool there = until([&] { return d.now().lifecycleName() == "ready"; }, 240000) >= 0 && d.rom != native;
+				check(there, "the Machinedrum beside it is ready");
+				if(there)
+				{
+					pump(3000);
+					beats.enable(true, 132.5);
+					bothTest(d, e);
+				}
+			}
+			else
+				std::puts("  (no Machinedrum ROM in the environment: the two together are not tested)");
 		}
 	}
 	root.deleteRecursively();

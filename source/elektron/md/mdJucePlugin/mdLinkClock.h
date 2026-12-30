@@ -3,6 +3,7 @@
 #include "mdLinkFollower.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -47,6 +48,7 @@ namespace mdJucePlugin
 		size_t peers() const;
 		double tempo() const;		// the session's (message thread)
 		bool playing() const;		// the session's transport (message thread)
+		double beat() const;		// the session's beat now, from one of its bars (not on the audio thread of an app)
 		bool waiting() const { return m_waiting.load(std::memory_order_relaxed); }	// for the bar
 		bool running() const { return m_running.load(std::memory_order_relaxed); }	// the machine was given its Start
 
@@ -60,6 +62,20 @@ namespace mdJucePlugin
 	private:
 		struct Peer;
 		const std::unique_ptr<Peer> m_peer;
+		// Link takes a change over on a thread of its own, and one still queued there puts its older tempo and transport over
+		// a newer one for a moment: read then, a tempo just set looked lost, and PLAY wrote the old one back for good. So
+		// what was set last stands for this long (message thread).
+		template<typename T> struct Set
+		{
+			static constexpr std::chrono::milliseconds g_stands{100};
+			T value{};
+			std::chrono::steady_clock::time_point until{};
+			void operator=(const T& _v) { value = _v; until = std::chrono::steady_clock::now() + g_stands; }
+			bool stands() const { return std::chrono::steady_clock::now() < until; }
+		};
+		Set<double> m_setTempo;
+		Set<bool> m_setPlaying;
+
 		std::atomic<bool> m_enabled{false}, m_ready{false}, m_waiting{false}, m_running{false};
 		std::atomic<double> m_latency{0.0};
 		std::atomic<uint32_t> m_restart{0};

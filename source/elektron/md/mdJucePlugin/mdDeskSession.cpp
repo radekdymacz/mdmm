@@ -34,7 +34,7 @@ namespace mdJucePlugin
 	}
 
 	std::unique_ptr<LinkSession> makeLinkSession(AudioPluginAudioProcessor& _processor, std::function<void(const LinkSession::Value&)> _toDesk,
-		std::function<void(const LinkSession::Value&)> _toPage)
+		std::function<void(const LinkSession::Value&)> _toPage, std::function<void(const std::string&)> _log)
 	{
 		auto* const clock = _processor.linkClock();
 		if(!clock)
@@ -42,6 +42,7 @@ namespace mdJucePlugin
 		LinkSession::Port port;
 		port.toDesk = std::move(_toDesk);
 		port.toPage = std::move(_toPage);
+		port.log = std::move(_log);
 		port.memoryFollows = [&_processor](const bool _on) { _processor.setLinkFollows(_on); };
 		return std::make_unique<LinkSession>(*clock, _processor.getConfig(), std::move(port));
 	}

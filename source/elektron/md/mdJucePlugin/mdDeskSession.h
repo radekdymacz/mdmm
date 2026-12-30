@@ -91,7 +91,7 @@ namespace mdJucePlugin
 	double hostBpmOf(AudioPluginAudioProcessor& _processor);
 	// Ableton Link: the standalone app's clock (null in a plug-in), its session logic on it, the sound card's latency
 	std::unique_ptr<LinkSession> makeLinkSession(AudioPluginAudioProcessor& _processor, std::function<void(const LinkSession::Value&)> _toDesk,
-		std::function<void(const LinkSession::Value&)> _toPage);
+		std::function<void(const LinkSession::Value&)> _toPage, std::function<void(const std::string&)> _log);
 	void setLinkLatency(AudioPluginAudioProcessor& _processor);
 	constexpr double g_linkMs = 64;
 	constexpr double g_linkLatencyMs = 1000;
@@ -763,7 +763,7 @@ namespace mdJucePlugin
 			{
 				if(m_desk && m_desk->pageSeen())
 					toPage(_m);
-			});
+			}, [this](const std::string& _l) { log(_l); });
 			if(m_link)
 				m_desk->setFilter([this](const Value& _m)
 				{

@@ -27,6 +27,8 @@ namespace mdJucePlugin
 		if(_on == enabled())
 			return;
 		auto& link = m_peer->link;
+		m_setTempo.until = {};
+		m_setPlaying.until = {};
 		if(_on)
 		{
 			// before it is on: the session's own tempo wins over it when there is a session
@@ -48,14 +50,18 @@ namespace mdJucePlugin
 		auto s = link.captureAppSessionState();
 		s.setTempo(std::clamp(_bpm, g_minBpm, g_maxBpm), link.clock().micros());
 		link.commitAppSessionState(s);
+		m_setTempo = std::clamp(_bpm, g_minBpm, g_maxBpm);
 	}
 
 	void LinkClock::play()
 	{
 		auto& link = m_peer->link;
 		auto s = link.captureAppSessionState();
+		if(m_setTempo.stands())
+			s.setTempo(m_setTempo.value, link.clock().micros());
 		s.setIsPlayingAndRequestBeatAtTime(true, m_peer->soon(m_latency.load(std::memory_order_relaxed)), 0.0, g_quantum);
 		link.commitAppSessionState(s);
+		m_setPlaying = true;
 	}
 
 	void LinkClock::stop()
@@ -64,13 +70,16 @@ namespace mdJucePlugin
 		auto s = link.captureAppSessionState();
 		s.setIsPlaying(false, link.clock().micros());
 		link.commitAppSessionState(s);
+		m_setPlaying = false;
 	}
 
 	void LinkClock::restart() { m_restart.fetch_add(1, std::memory_order_acq_rel); }
 
 	size_t LinkClock::peers() const { return m_peer->link.numPeers(); }
-	double LinkClock::tempo() const { return m_peer->link.captureAppSessionState().tempo(); }
-	bool LinkClock::playing() const { return m_peer->link.captureAppSessionState().isPlaying(); }
+	double LinkClock::tempo() const { return m_setTempo.stands() ? m_setTempo.value : m_peer->link.captureAppSessionState().tempo(); }
+	bool LinkClock::playing() const { return m_setPlaying.stands() ? m_setPlaying.value : m_peer->link.captureAppSessionState().isPlaying(); }
+
+	double LinkClock::beat() const { return m_peer->link.captureAppSessionState().beatAtTime(m_peer->link.clock().micros(), g_quantum); }
 
 	std::optional<LinkFollower::Transport> LinkClock::process(const size_t _frames, const double _sampleRate,
 		const uint64_t _hostTimeNs, const int _latencyFrames)
