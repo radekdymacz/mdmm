@@ -767,6 +767,7 @@ namespace mdJucePlugin
 			if(m_link)
 				m_desk->setFilter([this](const Value& _m)
 				{
+					m_link->passed(_m);
 					if(!m_link->on())
 						return false;
 					const auto a = m_link->take(_m, linkFacts());

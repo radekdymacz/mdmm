@@ -396,6 +396,23 @@ int main(const int _argc, char** _argv)
 			md.op(R"({"op":"stop","id":29})");
 			until([&] { return !md.playing; });
 
+			// LINK on in the same moment as STOP: the page still hears that the machine plays
+			mm.op(R"({"op":"link","id":40,"on":false})");
+			pump(4000);
+			mm.op(R"({"op":"play","id":41})");
+			check(until([&] { return mm.playing.load(); }, 5000), "the Monomachine plays on its own clock");
+			pump(1000);
+			mm.op(R"({"op":"stop","id":42})");
+			mm.op(R"({"op":"link","id":43,"on":true})");
+			until([&] { return !mm.playing; }, 3000);
+			bool alone = false;
+			for(int i = 0; i < 250; ++i)
+			{
+				pump(20);
+				alone |= mm.playing || md.playing;
+			}
+			check(!alone, "STOP and LINK on at once: nothing starts by itself");
+
 			// off: its own clock again, at the session's tempo
 			md.op(R"({"op":"link","id":30,"on":false})");
 			mm.op(R"({"op":"link","id":30,"on":false})");

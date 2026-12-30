@@ -67,6 +67,17 @@ namespace mdJucePlugin
 		bool on() const { return m_clock.enabled(); }
 		void pageOpened() { m_said = {}; }
 
+		// Every command to the desk, LINK on or off, before it goes. The desk says "plays" for a while after a STOP (the
+		// machine's telemetry): the machine counts as stopped from the command on, until the desk has said so itself.
+		void passed(const Value& _m)
+		{
+			const auto o = deskCore::opOf(_m);
+			if(o == "stop" || o == "panic" || o == "pause")
+				m_stopped = true;
+			else if(o == "play" || o == "resume" || o == "playFrom")
+				m_stopped = false;
+		}
+
 		// {"op":"link", on?, ext?, startStop?, bpm?}; the reason when it does not
 		std::string command(const Value& _m, const Facts& _f)
 		{
@@ -83,7 +94,7 @@ namespace mdJucePlugin
 				{
 					const auto* bpm = _m.find("bpm");
 					turnOn(bpm ? bpm->asNumber() : m_settings.getDoubleValue("linkBpm", 120.0));
-					if(_f.plays)	// on its own clock: it stops and starts with the session
+					if(_f.plays && !m_stopped)	// on its own clock: it stops and starts with the session
 					{
 						m_port.toDesk(op("stop"));
 						m_play = true;
@@ -174,6 +185,7 @@ namespace mdJucePlugin
 
 		void step(const Facts& _f, const double _nowMs)
 		{
+			m_stopped &= _f.plays;
 			sayMemory();	// not when it is made: the session is made before the machine memory
 			if(on())
 				stepOn(_f, _nowMs);
@@ -378,6 +390,7 @@ namespace mdJucePlugin
 		double m_startedMs = -1;	// when the machine was given its Start, -1: it was not
 		bool m_played = false;		// and it has played since
 		int m_tries = 0;			// Starts given again
+		bool m_stopped = false;		// a STOP went out, the desk still says it plays
 		bool m_play = false;		// start the session once the machine follows
 		bool m_memory = false;		// the global's clock bytes are LINK's, not the person's
 		bool m_memorySaid = false;

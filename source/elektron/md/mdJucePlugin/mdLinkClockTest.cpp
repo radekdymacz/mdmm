@@ -216,6 +216,33 @@ namespace
 		m.step();
 		check(m.clock.playing(), "and starts with the session once it follows");
 		m.link_("on", false);
+
+		// turned on right after STOP: the desk still says that it plays
+		const auto linkOnSoonAfter = [&](const std::vector<const char*>& _ops)
+		{
+			m.facts.sync = 2;
+			m.settings.setValue("linkBefore", "");
+			m.facts.plays = true;
+			for(const auto* o : _ops)
+				m.session->passed(msg(o));
+			m.step(20);
+			m.link_("on", true);
+			m.step();
+			m.facts.plays = false;
+			for(int i = 0; i < 20; ++i)
+				m.step();
+			const bool started = m.clock.playing();
+			m.link_("on", false);
+			m.step(3000);
+			return started;
+		};
+		check(!linkOnSoonAfter({"stop"}), "LINK on right after STOP: nothing starts");
+		check(!linkOnSoonAfter({"pause"}), "nor right after PAUSE");
+		check(linkOnSoonAfter({"stop", "play"}), "STOP, PLAY, LINK on: it plays, so it starts with the session");
+		m.facts.plays = false;
+		m.session->passed(msg("stop"));
+		m.step();
+		check(linkOnSoonAfter({}), "a STOP long past does not count: started since (a key on the machine, a MIDI Start)");
 	}
 
 	// Changes close together: Link takes each over on its own thread, and one still queued puts its older tempo back for a
