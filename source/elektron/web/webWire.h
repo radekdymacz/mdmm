@@ -22,6 +22,9 @@ namespace mdmmWeb
 		constexpr uint8_t Audition = 'A';	// u32 rate, i16 samples; none: stop
 		constexpr uint8_t SetState = 'S';	// what State gave; empty: as a new machine starts
 		constexpr uint8_t GetState = 'G';
+		constexpr uint8_t Click = 'H';		// u8 on, u8 ticks a step (elektronData::Click)
+		constexpr uint8_t CountIn = 'J';	// u8 beats, u8 heard, u32 frames a beat; 0 beats: over now
+		constexpr uint8_t Later = 'L';		// a packet for when the count-in is over (at once without one)
 		constexpr uint8_t Mark = 'Q';		// u32: follows the desk's edits; Facts::mark gives it back
 	}
 	namespace toDesk

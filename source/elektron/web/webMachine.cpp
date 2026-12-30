@@ -4,6 +4,7 @@
 #include "nativeMonomachine.h"
 
 #include "elektronData/mdAudition.h"
+#include "elektronData/mdClick.h"
 #include "elektronData/mdWorkingKit.h"
 #include "elektronData/mmLayers.h"
 
@@ -52,6 +53,25 @@ namespace mdmmWeb
 					m_kitVersion = 0;
 					m_out.push_back({toDesk::Started});
 					break;
+				case toMachine::Click:
+					if(size == 2)
+						m_click.set(data[0] != 0, data[1]);
+					break;
+				case toMachine::CountIn:
+				{
+					Reader r(data, size);
+					const int beats = r.get<uint8_t>();
+					const bool heard = r.get<uint8_t>() != 0;
+					m_click.countIn(beats, r.get<uint32_t>(), heard);
+					release();
+					break;
+				}
+				case toMachine::Later:
+					if(m_click.counting())
+						m_later.emplace_back(data, data + size);
+					else
+						receive(data, size);
+					break;
 				case toMachine::Mark: m_facts.mark = Reader(data, size).get<uint32_t>(); break;
 				case toMachine::GetState: beginState(); break;
 				default:
@@ -62,6 +82,7 @@ namespace mdmmWeb
 
 			void render(const float* const* _in, float* const* _out, const size_t _frames) override
 			{
+				release();
 				m_machine.render(_in, _out, _frames);
 				m_audition.mix(_out[0], _out[1], _frames, M::g_sampleRate);
 				for(size_t c = 0; c < g_outputs; ++c)
@@ -78,6 +99,8 @@ namespace mdmmWeb
 					m_facts.energy[c] = energy;
 				}
 				m_gainNow = m_gain;
+				const auto s = m_machine.status();
+				m_click.mix(_out[0], _out[1], _frames, s.playing ? s.step : -1, M::g_sampleRate);
 				m_facts.meterFrames += static_cast<uint32_t>(_frames);
 				m_facts.frames += static_cast<double>(_frames);
 			}
@@ -153,7 +176,21 @@ namespace mdmmWeb
 
 			Bytes m_state;
 			std::optional<size_t> m_statePart;
+
+			// what waited for the count-in
+			void release()
+			{
+				if(m_click.counting() || m_later.empty())
+					return;
+				const auto later = std::move(m_later);
+				m_later.clear();
+				for(const auto& p : later)
+					receive(p.data(), p.size());
+			}
+
 			elektronData::AuditionMixer m_audition;
+			elektronData::Click m_click;
+			std::vector<Bytes> m_later;
 			uint32_t m_kitVersion = 0;
 			int m_kit = -1;
 			float m_gain = 1, m_gainNow = 1;

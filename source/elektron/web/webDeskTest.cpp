@@ -5,6 +5,7 @@
 #include "webMachine.h"
 
 #include "elektronData/json.h"
+#include "elektronData/mdClick.h"
 #include "elektronData/mdMachines.h"
 #include "elektronData/mmJson.h"
 #include "elektronData/mmLayers.h"
@@ -76,6 +77,7 @@ namespace
 			_message.insert(_message.begin(), toMachine::Midi);
 			m_machine->receive(_message.data(), _message.size());
 		}
+		void packet(const Bytes& _p) { m_machine->receive(_p.data(), _p.size()); }
 		float peak(const double _ms)
 		{
 			m_peak = 0;
@@ -489,6 +491,62 @@ namespace
 		}
 		check(!missing && ms < 2000, std::string(_mono ? "Monomachine" : "Machinedrum") + ": all patterns and kits after " + std::to_string(static_cast<int>(ms)) + " ms");
 	}
+
+	// the metronome's beats, and a start that waits for the count-in
+	void click()
+	{
+		std::printf("click\n");
+		ed::Click c;
+		// where it strikes: a block of 128 at a time, a step every ten blocks
+		const auto struck = [&](const int _blocks, const auto& _step)
+		{
+			std::vector<int> at;
+			for(int b = 0; b < _blocks; ++b)
+			{
+				std::array<float, 128> l{}, before{};
+				c.mix(l.data(), nullptr, 128, _step(b), 44100);
+				float peak = 0;
+				for(const float s : l)
+					peak = std::max(peak, std::fabs(s));
+				if(peak > 0.2f && (at.empty() || b - at.back() > 6))
+					at.push_back(b);
+			}
+			return at;
+		};
+		const auto playing = [](const int _b) { return _b / 10 % 16; };
+		c.set(true, 6);
+		check(struck(165, playing) == std::vector<int>{0, 40, 80, 120, 160}, "a click on every fourth step, also past the pattern's end");
+		struck(40, [](int) { return -1; });
+		c.set(true, 3);
+		check(struck(165, playing) == std::vector<int>{0, 80, 160}, "at 2X on every eighth");
+		struck(40, [](int) { return -1; });
+		c.set(true, 6);
+		check(struck(100, [](const int _b) { return _b / 10 % 6; }) == std::vector<int>{0, 40, 80}, "a pattern of six steps doesn't bend the beat");
+		struck(40, [](int) { return -1; });
+		c.set(false, 6);
+		check(struck(100, playing).empty(), "off: silent");
+		c.countIn(4, 20 * 128, true);
+		check(struck(70, [](int) { return -1; }) == std::vector<int>{0, 20, 40, 60} && c.counting(), "a count-in of four, also with the click off");
+		struck(10, [](int) { return -1; });
+		check(!c.counting(), "and it is over after four beats");
+
+		Rig rig(false);
+		rig.run(3000);
+		const auto playingNow = [&] { const auto* m = rig.doc("telemetry"); const auto* p = m ? m->find("playing") : nullptr; return p && p->asBool(); };
+		const auto countIn = [](const uint8_t _beats) { return Writer(toMachine::CountIn).put(_beats).put(uint8_t{0}).put(uint32_t{4410}).take(); };
+		rig.packet(countIn(4));
+		rig.packet({toMachine::Later, toMachine::Midi, 0xfa});
+		rig.run(300);
+		check(!playingNow(), "a start sent for later waits for the count-in");
+		rig.packet({toMachine::Later, toMachine::Midi, 0xfc});
+		rig.packet(countIn(0));
+		rig.run(300);
+		check(!playingNow(), "a count-in that is stopped lets go in order: start, stop");
+		rig.packet(countIn(4));
+		rig.packet({toMachine::Later, toMachine::Midi, 0xfa});
+		rig.run(700);
+		check(playingNow(), "and after four beats it plays");
+	}
 }
 
 int main(const int _argc, char** _argv)
@@ -508,6 +566,7 @@ int main(const int _argc, char** _argv)
 	songs(rig);
 	chords(rig);
 	machinedrum();
+	click();
 	std::printf(g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);
 	return g_failures ? 1 : 0;
 }
