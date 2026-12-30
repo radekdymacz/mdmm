@@ -443,6 +443,23 @@ X.14 has machines of its own and eleven LFO shapes in place of six. A **TONAL** 
 - X.14 keeps a machine memory of its own. The first time, it takes over what OS 1.63 had saved. It never writes into the memory of OS 1.63.
 - With both images in the folder and no choice in the project, OS 1.63 runs.
 
+## ABLETON LINK
+<!-- rows: MD-X28 @3ee4a8 -->
+
+The Machinedrum has no such function. With Ableton Link the editor, the Monomachine Editor, Live and other Link apps on your network share one tempo and one beat, and start and stop together. The function is in the standalone apps. A plug-in follows its host.
+
+1. Click <TEMPO> in the LCD. The **TEMPO** window opens.
+2. In the **Sync** row click **LINK**. The LCD shows LINK and the number of other apps it has found. On a narrow window it shows a light only.
+3. Do the same in the other editor. In Live, switch on Link and **Start Stop Sync** in the settings.
+4. Press {key:play-stop} in one of them. The others start with it. The machine starts at the next bar.
+5. To leave, click **INT** or **EXT** in the **Sync** row. The machine gets its own clock settings back.
+
+LINK stays on until you switch it off. macOS asks once for access to the local network. Allow it, or the apps cannot find each other.
+
+While LINK is on there is no pause and no tempo nudge, and you cannot play from a row of a song. The tempo changes of a song are ignored. The patterns and songs of the two editors do not follow each other.
+
+NOTE: LINK does not work with the **HW MIDI** engine. The key is off there and says why.
+
 ## TAP TEMPO
 <!-- rows: MD-X20 @124c24 -->
 
