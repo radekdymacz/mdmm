@@ -1578,20 +1578,20 @@ const What = (() => {
      New beat switches at once; Duplicate, while the machine plays, at the end of the pattern. Until then the page already
      shows and edits the copy (at(), which the pages read the current pattern through), and a change of a sound goes into
      the copy's kit.
-     One Undo right after it takes everything back and returns to the pattern before.
+     One Undo right after it takes everything back and returns to the pattern before; so does the next one with the beat before that.
    Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, select), one undo step.
      Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
        now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo (steps), waiting}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
        sets() -> [{name, kit}], the engine's sound sets (the catalogue's starters); not there: none
-       clock() -> {playing, step, ms}, line -> [[step, steps long, start(), end()]]: what is played to hear the chosen sounds; not there: nothing
+       clock() -> {playing, rec, step, ms}, line -> [[step, steps long, start(), end()]]: what is played to hear the chosen sounds; not there: nothing
        mark() -> the kit as it sounds now, as something to compare   settle() -> ms a dump takes to the machine after the page has its document
      Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone(), busy(), patternMode(),
      sounds(what), chosen(), hear(late), sets()}: what is chosen for the new beat (as in pick) is chosen for the other machine's too, and chosen() says that both have it
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
-	let host = null, busy = false, last = null, wait = null, partner = null, again = 0, next = null;
+	let host = null, busy = false, last = null, before = [], wait = null, partner = null, again = 0, next = null;
 	const patName = p => "ABCDEFGH"[p >> 4] + two((p & 15) + 1);
 
 	/* ----- pure: which pattern, which kit, which name ----- */
@@ -1647,6 +1647,7 @@ const Beat = (() => {
 			await until(() => host.settled("pattern", to) && (k == null || host.settled("kit", k)), 2000);
 			await sleep(host.settle());
 			if (list.some(([op]) => op !== "saveKit")) await until(() => host.now().undo > n.undo, 600);	/* the count comes a little later */
+			if (last) before.push(last);
 			last = { from, to, k, links: n.links, source: n.kit, copy, name: kitNameFor(to, name, host.name), undo: host.now().undo, g };
 			if (host.now().waiting) { host.say(`${patName(to)} WAITS FOR SYSEX RECV`); return last; }
 			if (copy && n.playing) { wait = { from, to, k, since: Date.now() }; host.changed(); }
@@ -1731,8 +1732,8 @@ const Beat = (() => {
 	function quiet() { for (const t of timers.splice(0)) clearTimeout(t); for (const off of [...on.values()]) off(); }
 	function hear(late) {
 		quiet();
-		const b = fresh(), c = b && host.clock && host.clock(); if (!c || c.playing && host.pattern(b.to).has) return;
-		const ok = () => { const x = host.clock(); return fresh() === b && x.playing === c.playing && !(x.playing && host.pattern(b.to).has); };
+		const b = fresh(), c = b && host.clock && host.clock(); if (!c || c.rec || c.playing && host.pattern(b.to).has) return;	/* a recording would take it in */
+		const ok = () => { const x = host.clock(); return fresh() === b && !x.rec && x.playing === c.playing && !(x.playing && host.pattern(b.to).has); };
 		const go = late => { for (const [n, len, start, end] of host.line) timers.push(setTimeout(() => {
 			if (!ok()) return;
 			const off = () => { if (on.get(n) !== off) return; on.delete(n); end(); };
@@ -1754,8 +1755,10 @@ const Beat = (() => {
 	/* ----- Undo: true when it was New beat's or Duplicate's (the page then sends no undo of its own) ----- */
 	function undo(alone) {
 		if (busy || !alone && partner?.busy?.()) { if (!alone) host.say("ONE MOMENT: THE BEAT IS STILL BEING MADE"); return true; }	/* the machine's own undo would take back half of it */
-		const b = last; if (!host || !b || host.now().undo !== b.undo) return false;
-		last = null; busy = true;
+		if (!host) return false;
+		while (last && last.undo > host.now().undo) last = before.pop() || null;	/* taken back in another way */
+		const b = last; if (!b || host.now().undo !== b.undo) return false;
+		last = before.pop() || null; busy = true;	/* the beat before it can be taken back too */
 		if (!alone && partner) partner.undone();
 		(async () => {
 			try {
@@ -1984,7 +1987,7 @@ const MutePads = (() => {
 	}
 	function join(other, first, tell) { faces = other ? (first ? [other, own] : [own, other]) : [own]; others = tell || (() => { }); shape = ""; draw(); }
 	/* the page's own mutes changed: this strip, and the other editor's when there are two */
-	function changed() { if (raw && !raw().playing) run = null; if (waiting.size && !playing()) flush(); draw(); others(onBar); }
+	function changed() { if (raw && !raw().playing) run = null; if (waiting.size && !playing()) flush(); draw(); others(); }
 	return { connect, join, draw, follow, changed, step, release, wait, began, longest, get face() { return own; }, get waiting() { return waiting.size; } };
 })();
 if (typeof module !== "undefined") module.exports = { MutePads }; else window.MutePads = MutePads;
@@ -7757,7 +7760,7 @@ const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data
 if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
  now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,waiting:HOST.waiting()}),
  pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
- settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),sets:()=>HOST.starters(),clock:()=>({playing:!!S.playing,step:S.step,ms:stepMs()}),
+ settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),sets:()=>HOST.starters(),clock:()=>({playing:!!S.playing,rec:!!S.rec,step:S.step,ms:stepMs()}),
  line:[[0,36,2],[3,48,1],[6,36,2],[10,43,1],[12,39,3]].map(([n,note,l])=>[n,l*.9,()=>HOST.hear(note-48,true),()=>HOST.hear(note-48,false)]),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
  Keys.bind({id:"mute-pads",short:"Mute pads",scope:"any",keys:["M"],code:"KeyM",mod:"shift",group:"All",does:"Mute pads: every track under your fingers. Tap: mute, hold: solo",when:kbOn,run:()=>Shelf.press("mutes")});
  Keys.bind({id:"new-beat",short:"New beat",scope:"any",keys:["N"],code:"KeyN",group:"Anywhere",does:"New beat: the next free pattern, with a kit of its own",when:engReady,run:()=>Shelf.beat(false)});

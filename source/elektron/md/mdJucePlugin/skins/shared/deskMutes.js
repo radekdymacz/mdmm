@@ -126,7 +126,7 @@ const MutePads = (() => {
 	}
 	function join(other, first, tell) { faces = other ? (first ? [other, own] : [own, other]) : [own]; others = tell || (() => { }); shape = ""; draw(); }
 	/* the page's own mutes changed: this strip, and the other editor's when there are two */
-	function changed() { if (raw && !raw().playing) run = null; if (waiting.size && !playing()) flush(); draw(); others(onBar); }
+	function changed() { if (raw && !raw().playing) run = null; if (waiting.size && !playing()) flush(); draw(); others(); }
 	return { connect, join, draw, follow, changed, step, release, wait, began, longest, get face() { return own; }, get waiting() { return waiting.size; } };
 })();
 if (typeof module !== "undefined") module.exports = { MutePads }; else window.MutePads = MutePads;

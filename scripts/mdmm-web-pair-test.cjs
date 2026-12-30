@@ -24,7 +24,7 @@ function inPage() {
 		if (this instanceof AudioWorkletNode && d !== this.context.destination && !this.__tap) {	// not the limiter at the end
 			this.__tap = true;
 			const p = this.context.createScriptProcessor(2048, 1, 1), t = { first: 0, frames: 0, on: false };
-			p.onaudioprocess = e => { const x = e.inputBuffer.getChannelData(0); t.peak = Math.max(t.peak || 0, ...x.map(Math.abs)); if (t.on && !t.first) { const i = x.findIndex(v => Math.abs(v) > 5e-3); if (i >= 0) t.first = Math.round(e.playbackTime * 44100) + i; } };
+			p.onaudioprocess = e => { const x = e.inputBuffer.getChannelData(0); t.peak = Math.max(t.peak || 0, ...x.map(Math.abs)); if (t.hits) x.forEach((v, n) => { const f = Math.round(e.playbackTime * 44100) + n; if (Math.abs(v) > .12) { if (f - (t.loud ?? -1e9) > 3000) t.hits.push(f); t.loud = f; } }); if (t.on && !t.first) { const i = x.findIndex(v => Math.abs(v) > 5e-3); if (i >= 0) t.first = Math.round(e.playbackTime * 44100) + i; } };
 			k.call(this, p); k.call(p, this.context.destination); all.push(t); this.__p = p;
 		}
 		return k.call(this, d, ...a);
@@ -228,6 +228,13 @@ function inPage() {
 	await F[0].evaluate(() => { Beat.newBeat(); }); await until(() => Pair.state.sides.every(s => s.pat === 4), 15000); await still(); await F[0].evaluate(() => Beat.sounds(null)); await still(); await wait(600);
 	let undos = 0; while (undos < 5 && (await made(0)).undo > first[0].undo) { undos++; await F[0].evaluate(() => { undoLast(); }); await wait(300); await still(); await wait(1200); }
 	const again = [await made(0), await made(1)]; ck("sounds chosen, then Undo: the sounds first, then the beat on both", undos === 2 && again.every((x, n) => x.kit === first[n].kit && x.undo === first[n].undo) && (await st()).sides.every(s => s.pat === 0), [undos, first, again]);
+	/* two beats, two Undos: each takes its own beat back on both */
+	{
+		await front(0); const zero = [await made(0), await made(1)], pats = () => p.evaluate(() => Pair.state.sides.map(s => s.pat).join()), seen = [await pats()];
+		for (const n of [0, 1]) { await F[0].evaluate(() => { Beat.newBeat(); }); await until(x => { const l = Pair.state.sides; return l[0].pat !== x && l[0].pat === l[1].pat; }, 15000, (await st()).sides[0].pat); await still(); await wait(700); seen.push(await pats()); }
+		for (const n of [0, 1]) { await F[0].evaluate(() => { undoLast(); }); await wait(300); await still(); await wait(1200); seen.push(await pats()); }
+		const l = [await made(0), await made(1)]; ck("New beat twice, Undo twice: back step by step on both", seen[0] === seen[4] && seen[1] === seen[3] && seen[1] !== seen[2] && l.every((x, n) => x.kit === zero[n].kit && x.name === zero[n].name && x.undo === zero[n].undo), [seen, zero, l]);
+	}
 	/* in SONG mode: PATTERN mode first, on both */
 	await front(0); for (const i of [0, 1]) await send(i, { op: "seqMode", song: true }); await until(() => Pair.state.sides.every(s => s.song), 4000);
 	await F[0].evaluate(() => { document.querySelector('#tabs [data-ws="song"]').click(); Shelf.beat(false); }); const fromSong = await until(() => Pair.state.sides.every(s => !s.song && s.pat === 4), 15000); await still(); await wait(600);
@@ -261,7 +268,9 @@ function inPage() {
 	await p.keyboard.press("Space"); await both(true); await wait(900); await F[1].click('[data-mtpad="0:0"]'); await F[1].click('[data-mtpad="1:1"]');
 	const held0 = await muted(), at = [0, 0]; for (let i = 0; i < 600 && !at.every(Boolean); i++) { (await muted()).forEach((x, k) => { if (x && !at[k]) at[k] = Date.now(); }); await wait(20); }
 	ck("  On the bar: they wait, then both at once", held0.join("") === "" && at.every(Boolean) && Math.abs(at[0] - at[1]) < 100, [held0, at[0] - at[1]]);
-	await p.keyboard.press("Space"); await both(false); await F[1].click('[data-mtwhen="once"]'); await F[1].click("[data-mton]"); await F[1].click("#mutekey"); await front(0); await wait(300);
+	await F[1].click("[data-mton]"); await wait(100); await F[1].click('[data-mtpad="0:0"]'); await F[1].click('[data-mtwhen="once"]'); await wait(700);
+	ck("  At once while one waits: it goes, and the choice stays", (await muted())[0] === "1" && (await Promise.all(F.map(f => f.evaluate(() => document.querySelector('[data-mtwhen="once"]').getAttribute("aria-pressed"))))).join() === "true,true", await muted());
+	await p.keyboard.press("Space"); await both(false); await F[1].click("[data-mton]"); await F[1].click("#mutekey"); await front(0); await wait(300);
 	ck("  closed on one, closed on both", !(await F[0].evaluate(() => Shelf.open === "mutes"))); await F[0].click("#mutekey"); await front(1); await wait(200); ck("  open on one, open on both", await F[1].evaluate(() => Shelf.open === "mutes")); await F[1].click("#mutekey"); await front(0); await wait(300);
 	/* one song for both: song 6, empty on both, gets the same rows; the Monomachine's A02 is four times as long */
 	const S = 5, mdRow = (pattern, more) => ({ kind: "pattern", pattern, repeats: 0, start: 0, end: 16, tempo: null, mutes: [], ...more });
@@ -296,9 +305,8 @@ function inPage() {
 	await send(0, { op: "playFrom", i: 1 }); await wait(700); await both(true);
 	ck("  from row 2 on both", (await st()).sides.every(x => x.pat === 1), (await st()).sides); await send(0, { op: "stop" }); await both(false);
 	await send(1, { op: "seqMode", song: false }); ck("  pattern mode on both", await until(() => Pair.state.sides.every(s => !s.song), 5000));
-	const mmSong = () => p.evaluate(() => Pair.state.sides[1].songNow ?? null), saying = []; await F[0].evaluate(() => { window.said = []; new MutationObserver(l => l.forEach(m => said.push(m.target.textContent))).observe(document.body, { subtree: true, childList: true, characterData: true }); });
-	const far = await send(0, { op: "selectSong", s: 26 }); await wait(700); saying.push(...await F[0].evaluate(() => said));
-	ck("song 27 is the MD's: said, and the MM stays", far.ok && saying.some(x => /MONOMACHINE HAS SONGS 1 TO 24: IT STAYS ON 06/.test(x)), [far.errors, await mmSong(), saying.filter(x => /MONOM/.test(x)).map(x => x.slice(0, 90))]);
+	const far = await send(0, { op: "selectSong", s: 26 }); await wait(700);
+	ck("song 27 is the MD's: its answer says so, and the MM stays", far.ok && /^Song 27.*Monomachine has songs 1 to 24 and stays on 06$/.test(far.note), [far.errors, far.note]);
 	await send(0, { op: "selectSong", s: S }); await wait(900);
 	/* songs that differ are edited alone */
 	await sync(false); await send(1, { op: "rowDelete", s: S, i: 1 }); await sync(true); await wait(300);
@@ -408,6 +416,40 @@ function inPage() {
 
 	/* recording on one, both play */
 	await front(1); await send(1, { op: "record", mode: "live" }); ck("live recording on the MM starts both", await both(true)); await wait(500); await send(1, { op: "stop" }); await both(false);
+
+	/* the click: one switch for both, one machine clicks. The count-in: four beats of the recording machine, then both start together */
+	const ticks = () => p.evaluate(() => Pair.state.sides.map(s => /^true/.test(s.ticks || "")).join()), switches = () => Promise.all(F.map(f => f.evaluate(() => [DeskClick.click, DeskClick.count].join())));
+	const hits = on => p.evaluate(on => __taps.map(t => { const h = t.hits; t.hits = on ? [] : null; t.loud = -1e9; return h; }), on);
+	await front(0); await F[0].evaluate(() => { DeskClick.set("click", true); }); await wait(300); const c0 = [await ticks(), ...await switches()];
+	await front(1); await wait(300); const c1 = await ticks(); await F[1].evaluate(() => { DeskClick.set("click", false); }); await wait(300);
+	ck("one click for both, from the machine in front", c0[0] === "true,false" && c0[1] === c0[2] && c1 === "false,true" && (await ticks()) === "false,false" && !(await switches()).join().includes("true"), [c0, c1, await ticks()]);
+	for (const i of [1, 0]) {
+		await front(i); await F[i].evaluate(() => { DeskClick.set("count", true); }); await wait(1500); await hits(true);
+		const beat = await p.evaluate(i => 60000 / Pair.state.sides[i].bpm, i), at = Date.now(); await send(i, { op: "record", ...(i ? { mode: "live" } : {}) });
+		await wait(3 * beat - 200); const early = (await st()).sides.some(s => s.playing), on = await both(true), took = Date.now() - at; await wait(1000);
+		const h = (await hits(false)).sort((a, b) => a[0] - b[0]), rec = await F[i].evaluate(i => !!(i ? S.rec : V.rec), i), other = await F[1 - i].evaluate(i => !!(i ? S.rec : V.rec), 1 - i);
+		const counted = h[0].slice(0, 4), gaps = counted.slice(1).map((f, n) => Math.round((f - counted[n]) / 44.1)), firsts = [h[0][4], h[1][0]].map(f => (f - counted[0]) / 44.1 - 4 * beat);
+		ck(`count-in on the ${i ? "MM" : "MD"}: four beats, then both play`, !early && on && took < 4 * beat + 900 && gaps.every(g => Math.abs(g - beat) < 8) && rec && !other, [took, beat, gaps, rec, other]);
+		ck("  heard on one machine, and both meet the count (ms)", firsts.every(f => Math.abs(f) < 12), firsts);
+		await wait(400); const still2 = (await st()).sides.every(s => s.playing); await send(i, { op: "stop" }); ck("  one start, and both stop", still2 && await both(false)); await wait(300);
+	}
+	for (const [how, i] of [["the same key", 0], ["PLAY in the other tab", 1]]) {
+		await front(0); await send(0, { op: "record" }); await wait(700); if (i) await front(1); await send(i, { op: i ? "play" : "record", });
+		let ran = false; for (let n = 0; n < 60; n++) { ran = ran || (await st()).sides.some(s => s.playing); await wait(50); }
+		ck(`  given up by ${how}: nothing starts`, !ran); await send(0, { op: "stop" }); await wait(200);
+	}
+	await F[1].evaluate(() => { DeskClick.set("count", false); }); await front(0); ck("  the count-in is one switch too", (await switches()).join() === "false,false,false,false", await switches());
+	await p.keyboard.press("Space"); ck("  PLAY after a count-in given up", await both(true)); await p.keyboard.press("Space"); await both(false);
+
+	/* a sound tried by ear, then the other tab: it stays, and the window is closed */
+	for (const i of [0, 1]) {
+		await front(i); const before = await made(i); await F[i].evaluate(() => { document.querySelector('#tabs [data-ws="sound"]').click(); }); await wait(500);
+		const there = await F[i].evaluate(() => { SoundPick.open(); return SoundPick.shown; }); await wait(300); const row = await F[i].$('.sndpop [data-n]:nth-child(2)');
+		if (row) await row.click(); await wait(900); await front(1 - i); await wait(900); const after = await made(i);
+		ck(`a sound tried on the ${i ? "MM" : "MD"}, then the other tab: kept as one step`, there && !!row && !(await F[i].evaluate(() => SoundPick.shown)) && after.undo === before.undo + 1, [there, !!row, before, after]);
+		await front(i); await F[i].evaluate(i => { i ? undo() : undoLast(); document.querySelector('#tabs [data-ws="seq"]').click(); }, i); await wait(600);
+	}
+	await front(0);
 
 	/* how busy the page is: how late a 16 ms clock comes while both play */
 	const late = () => p.evaluate(() => new Promise(ok => { const d = []; let t = performance.now(); const i = setInterval(() => { const n = performance.now(); d.push(n - t); t = n; if (d.length === 250) { clearInterval(i); d.sort((a, b) => a - b); ok([d[125], d[237], d[249]].map(x => Math.round(x))); } }, 16); }));

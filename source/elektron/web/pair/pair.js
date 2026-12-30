@@ -70,7 +70,11 @@ window.Pair = (() => {
 	function show(i, focus = true) {
 		const left = sides[front], to = sides[i];
 		if (i !== front && left && to && (left.api.shelf.open === "mutes") !== (to.api.shelf.open === "mutes")) to.api.shelf.press("mutes");	/* the mute pads are open on both or on none */
-		front = i; keep();
+		if (i !== front && left && to) {
+			left.api.sounds.close(true);	/* a sound that is being tried stays, as after a click beside the window */
+			for (const w of ["click", "count"]) if (to.api.click[w] !== left.api.click[w]) to.api.click.set(w, left.api.click[w]);	/* one click and one count-in */
+		}
+		front = i; keep(); clicks();
 		keys.forEach((b, n) => { b.setAttribute("aria-selected", String(n === i)); b.tabIndex = n === i ? 0 : -1; });
 		tell();
 		frames.forEach((f, n) => { f.classList.toggle("on", n === i); f.inert = n !== i; });	/* inert: nothing in the hidden one takes the keyboard */
@@ -131,9 +135,31 @@ window.Pair = (() => {
 		for (let i = 0; i < 60 && !lost.every(chained); i++) await pause(25);
 	}
 	const TRANSPORT = ["play", "stop", "pause", "resume", "playFrom", "record"], SHARED = [...TRANSPORT, "select", "chain", "chainClear", "tempo", "nudge"];
+	/* the click (shared/deskTransport.js): one switch for both, and one machine clicks: the one in front, or the other where that
+	   one is silent. The count-in waits here for its recording, then both machines count and start, and the recording one is heard */
+	function clicks() {
+		if (!sides[0] || !sides[1]) return;
+		const at = sides[front].playing || !sides[1 - front].playing ? front : 1 - front;
+		for (const s of sides) if (s.tick) { const on = s.tick.on && s.i === at, k = on + " " + s.tick.ticks; if (s.ticks !== k) { s.ticks = k; post(s, { op: "click", on, ticks: s.tick.ticks }); } }
+	}
+	function click(s, m) {
+		say(s, m);
+		if (m.on != null) {
+			s.tick = { on: !!m.on, ticks: m.ticks };
+			const o = sides[1 - s.i]; if (s.i === front && o.api.click.click !== s.tick.on) o.api.click.set("click", s.tick.on);
+			clicks();
+		} else if (m.count) s.count = m;
+		else uncount();
+	}
+	let counts = null;	/* {until, s}: both count */
+	function uncount() {
+		turn++; for (const s of sides) s.count = null;
+		if (counts) { counts = null; together(() => { for (const s of sides) post(s, { op: "click", count: 0 }); }); }
+	}
 	/* does the sync take this command? record: only the one that starts the machine; it writes on its own machine alone */
 	function takes(s, m) {
 		if (m.kitsOf) return true;
+		if (m.op === "click" && sides[1 - s.i] && (m.on != null || (sync && both()) || !m.count && counts)) return true;
 		ordered(s, m);
 		if (m.op === "copyRow") s.row = rowAt(s, m.s, m.i);
 		if (!sync || !both()) return false;
@@ -161,6 +187,7 @@ window.Pair = (() => {
 	function take(s, m) {
 		const o = sides[1 - s.i];
 		if (m.kitsOf) { saveKits(s, m); return; }
+		if (m.op === "click") { click(s, m); return; }
 		if (TRANSPORT.includes(m.op)) { transport(s, o, m); return; }
 		if (m.op === "undo" || m.op === "redo") { back(s, o, m); return; }
 		if (SONG.includes(m.op)) { song(s, o, m); return; }
@@ -203,7 +230,7 @@ window.Pair = (() => {
 		if (m.op === "seqMode") return true;
 		const n = slotOf(s, m.s);
 		if (n >= SONGS) {
-			if (LOAD.includes(m.op)) s.api.beat.say(`THE MONOMACHINE HAS SONGS 1 TO ${SONGS}: IT STAYS ON ${String(songNow(sides[1]) + 1).padStart(2, "0")}`);
+			if (LOAD.includes(m.op)) s.tell = { id: m.id, text: `. The Monomachine has songs 1 to ${SONGS} and stays on ${String(songNow(sides[1]) + 1).padStart(2, "0")}` };	/* one line with the machine's own answer */
 			else if (!apart.has(n)) { apart.add(n); s.api.beat.say(`THE MONOMACHINE HAS SONGS 1 TO ${SONGS}: THIS ONE IS THE MACHINEDRUM'S`); }
 		}
 		return n < SONGS && !(m.op === "rowSet" && list(s, n) && !shares(rowAt(s, n, m.i), m.row)) && !(m.op === "pasteRow" && !s.row);
@@ -396,6 +423,9 @@ window.Pair = (() => {
 	const shown = s => s.next == null || s.next === s.pat ? s.machine : { ...s.machine, pattern: { ...s.machine.pattern, queued: s.next }, desk: { ...s.machine.desk, queued: s.next } };
 	async function transport(s, o, m) {
 		if (!m.id) m = { ...m, id: ++ids };
+		let count = m.op === "record" && s.count; s.count = null;
+		if (counts && counts.until > performance.now()) { uncount(); together(() => { pass(s, { op: "stop", id: m.id }); post(o, { op: "stop" }); }); return; }	/* any of these keys gives a count-in up, in either editor */
+		counts = null;
 		if (["play", "playFrom"].includes(m.op) && !m.force) {	/* a song brings the kits of its rows */
 			const lose = sides.filter(x => (x.song || (x === s && m.op === "playFrom")) && x.edited && songOf(x).some(p => kitOf(x, p) !== x.kit));
 			if (lose.length) { const { id, ...c } = m; question(s, lose, c, "You changed these kits, and the song brings other ones:", "Play without saving", "Save them, then play"); say(s, m); return; }
@@ -413,17 +443,23 @@ window.Pair = (() => {
 		let late = false;	/* a machine took the command but plays only once an edit is in */
 		const go = async c => {
 			await rechain(chains);
-			const l = await together(() => Promise.all([c(), post(o, theirs)]));
+			if (count && mine !== turn) return { ok: true };	/* given up meanwhile */
+			const l = await together(() => {
+				if (count) { counts = { until: performance.now() + count.count * 60000 / count.bpm, s }; for (const x of sides) post(x, { op: "click", count: count.count, bpm: count.bpm, heard: x === s }); }
+				return Promise.all([c(), post(o, theirs)]);
+			});
 			late = l.some(x => /taking an edit/.test(x.note || ""));
 			return l[0];
 		};
 		s.asked = o.asked = 0;
 		const r = await go(() => pass(s, m));
-		if (s.asked || o.asked || !r.ok) { stopBoth(); return; }	/* it asks first (TRANSPORT is IGNORE): the answer sends the command again */
+		if (s.asked || o.asked || !r.ok) { if (counts) uncount(); stopBoth(); return; }	/* it asks first (TRANSPORT is IGNORE): the answer sends the command again */
 		/* in its first second a machine can miss the command: both start again, until both play or someone presses a key */
 		for (let i = 0; i < 6; i++) {
-			await pause(350);
+			await pause(350 + (counts && !late ? Math.max(0, counts.until - performance.now()) : 0));	/* they play when the count is over */
 			if (mine !== turn || (!late && s.playing && o.playing)) return;
+			if (counts && late) { counts = null; together(() => { for (const x of sides) post(x, { op: "click", count: 0 }); }); }
+			if (!late) count = null;	/* it was heard */
 			if (late || s.playing || o.playing) { await stopBoth(); await pause(60); }
 			if (late) await free();
 			if (mine !== turn) return;
@@ -470,6 +506,7 @@ window.Pair = (() => {
 			case "result": case "ask": {
 				const id = m.id, r = m.type === "result" && s.waits.get(id);
 				if (m.type === "ask") { s.asked = 1; if (s.i !== front) show(s.i); }	/* a question of the machine behind has to be seen */
+				if (s.tell && s.tell.id === id) { if (m.ok) m.note = (m.note || "Song loaded") + s.tell.text; s.tell = null; }
 				if (r) { s.waits.delete(id); r(m); }
 				return m.type === "ask" || !(id > OWN);
 			}
@@ -489,7 +526,7 @@ window.Pair = (() => {
 				const now = performance.now(), same = s.playing === !!m.playing;
 				s.playing = !!m.playing; s.step = m.playing ? m.step : -1;
 				step();
-				if (!same) { keys[s.i].classList.toggle("plays", s.playing); tell(); }
+				if (!same) { clicks(); keys[s.i].classList.toggle("plays", s.playing); tell(); }
 				/* the editor behind draws its playhead a few times a second only: the one in front has the time */
 				if (s.i === front || !same || now - s.shownAt > QUIET_MS) { s.shownAt = now; return true; }
 				return false;
@@ -591,6 +628,7 @@ window.Pair = (() => {
 			api.beat.partner = partner(i);
 			api.synced(sync); api.shown(front === i);
 		},
+		countIn: true,
 		takes: m => takes(sides[i], m), take: m => take(sides[i], m), hear: m => hear(sides[i], m),
 		apis: () => sides.map(s => s.api), load: all => load(sides[i], all),
 		exportBoth: req => exportBoth(sides[i], req), openSyx: (file, bytes) => openSyx(sides[i], file, bytes), get files() { return files; },
@@ -611,6 +649,6 @@ window.Pair = (() => {
 		});
 		show(front, false);
 	}
-	return { side, open, get state() { return { front, sync, bpm, audio: ctx && ctx.state, sides: sides.map(s => s && { up: s.up, playing: s.playing, bpm: s.bpm, pat: s.pat, step: s.step, next: s.next, song: s.song }) }; }, setSync, show, rows: n => sides.map(s => list(s, n)) };
+	return { side, open, get state() { return { front, sync, bpm, audio: ctx && ctx.state, sides: sides.map(s => s && { up: s.up, playing: s.playing, bpm: s.bpm, pat: s.pat, step: s.step, next: s.next, song: s.song, ticks: s.ticks }) }; }, setSync, show, rows: n => sides.map(s => list(s, n)) };
 })();
 Pair.open();
