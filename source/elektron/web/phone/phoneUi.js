@@ -553,7 +553,7 @@ const G = {
 			if (v.sel) v.sel();
 			el.classList.add("hold2");
 			say(`${v.name} ${v.fmt(v.get())}`, true);
-			const p = { el, id, v, from: v.get(), y: e.clientY, k: v.k || Math.min(1.4, ((v.max ?? 127) - (v.min ?? 0)) / el.clientHeight), g: 0, last: null };
+			const p = { el, id, v, from: v.start ? v.start(v.get()) : v.get(), y: e.clientY, k: v.k || Math.min(1.4, ((v.max ?? 127) - (v.min ?? 0)) / el.clientHeight), g: 0, last: null };
 			if (id[0] === "p") p.every = setInterval(() => { if (p.rec && recording()) this.write(p, p.last); }, 20);	/* a finger that rests still writes */
 			return p;
 		},
@@ -811,7 +811,7 @@ function pointers() {
 	});
 	app.addEventListener("keydown", e => {
 		const el = e.target.closest && e.target.closest("[data-g=val]"), up = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
-		if (el && up) { e.preventDefault(); const v = value(el.dataset.v), x = clamp(v.get() + up * (e.shiftKey ? 10 : 1), v.min ?? 0, v.max ?? 127); v.set(x, 0); say(`${v.name} ${v.fmt(x)}`); }
+		if (el && up) { e.preventDefault(); const v = value(el.dataset.v), x = clamp((v.start ? v.start(v.get()) : v.get()) + up * (e.shiftKey ? 10 : 1), v.min ?? 0, v.max ?? 127); v.set(x, 0); say(`${v.name} ${v.fmt(x)}`); }
 		else if (e.key === " " && e.target === document.body) Acts.play();
 	});
 	addEventListener("contextmenu", e => e.preventDefault());

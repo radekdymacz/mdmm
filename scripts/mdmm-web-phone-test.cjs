@@ -447,6 +447,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
       const r = await ev(async () => {
         const z = (t) => new Promise((ok) => setTimeout(ok, t)), tempos = () => models.map((d) => d.rows.filter((x) => x.kind === "pattern").map((x) => x.tempo)), out = {};
         await Song.add(1); await z(500);
+        S().row = D().rows.length - 1; Object.assign(U, { sheet: "value", val: "z.stempo", valG: 0 }); paint(); await z(200);
+        out.playing = Math.round(D().bpm); Acts.nudge(10); await z(300); out.start = value("z.stempo").get(); await Acts.undo(); await z(600); Acts.close();
+        out.marked = [1, 2, 3].map((t) => Sounds.present(t));
         S().row = D().rows.length - 1; Tools.value("z.stempo").set(90, 0); await z(700);
         out.tempo = tempos(); await Acts.undo(); await z(700); out.undone = tempos();
         out.unit = [Song.meet(192, 288), Song.meet(96, 192)];
@@ -459,6 +462,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
       });
       ck("a row's own tempo: the song's first row gets the one that plays, one Undo", r.tempo.every((l) => l[0] >= 30 && l[l.length - 1] === 90) && r.undone.every((l) => l.every((x) => !x)), JSON.stringify(r));
       ck("one visit to a value is one undo step", r.times === 6 && r.steps === 1, r.steps);
+      ck("a row without a tempo starts from the one that plays", r.start === r.playing + 10, [r.playing, r.start]);
+      ck("the sounds list knows the track's sound by its values", r.marked.every((n) => n >= 0), r.marked);
       ck("32 and 48 steps end together", r.unit.join() === "576,192", r.unit);
       for (const k of ["time", "kits", "pats"]) {
         await ev(() => { Acts.close(); Lcd.clear(); }); await w(600);

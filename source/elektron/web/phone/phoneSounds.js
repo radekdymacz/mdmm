@@ -19,14 +19,19 @@ const Sounds = {
 		const x = d.K.tracks[t];
 		return this.now = { mach: U.mach, t, k: d.kit, g: mc().gesture(), steps: Undos(U.mach), name, n: this.present(t), tried: false, lfo: d.mm ? null : { ...x.lfo }, values: Array.from({ length: d.mm ? 56 : 24 }, (_, p) => [t, p, d.val(t, p)]).filter(x => Number.isInteger(x[2])) };
 	},
-	/* the finished sound that the track has now: the one that was put on it, or the one that came from this kit and track, while the kit
-	   is as it was saved */
+	/* the finished sound that the track has now: the one that was put on it, else the one with its values, wherever its kit was copied
+	   to (New beat): a kit that carries the sound's name has them. Volume and how deep its LFO goes are the list's own */
 	present(t) {
-		const d = D(), l = d.d.catalogue.sounds || [], at = this.put1, m = d.machine(t), kit = d.kitName;
+		const d = D(), l = this.list, at = this.put1, m = d.machine(t), kits = new Map();
 		if (at && at.mach === U.mach && at.t === t && at.k === d.kit && l[at.n] && l[at.n].machine === m) return at.n;
-		if (!kit || d.edited) return -1;
-		const own = `${kit} ${t + 1}`; let n = l.findIndex(x => x.machine === m && (x.name === own || x.from === own));
-		return n >= 0 ? n : l.findIndex(x => x.machine === m && x.from === kit);
+		const own = d.mm ? [13] : [17, 22], pages = d.mm ? 56 : 24, values = (k, i) => { const x = k.tracks[i]; return Array.from({ length: pages }, (_, p) => own.includes(p) ? 0 : (d.mm ? x.pages[p >> 3][p & 7] : p < 8 ? x.synth[p] : p < 16 ? x.effects[p - 8] : x.routing[p - 16]) ?? 0).join(); };
+		for (let k = 0; k < (d.mm ? 128 : 64); k++) { const x = d.kitAt(k), n = x && (x.name || "").trim(); if (n) kits.set(n, [...(kits.get(n) || []), x]); }
+		const now = values(d.K, t);
+		return l.findIndex(x => {
+			if (x.machine !== m) return false;
+			const s = d.mm ? x.name : x.from, one = /^(.*) (\d+)$/.exec(s), same = (k, i) => k.tracks[i] && ((d.mm ? k.tracks[i].machineName : k.tracks[i].machine) || "") === m && values(k, i) === now;
+			return one && (kits.get(one[1]) || []).some(k => same(k, one[2] - 1)) || !d.mm && (kits.get(s) || []).some(k => k.tracks.some((_, i) => same(k, i)));
+		});
 	},
 	async put(c, n, text) {
 		const d = D(), w = this.session(), r = await mc().send({ ...c, k: w.k, g: w.g, ...(c.op === "params" ? {} : { t: w.t }) });
@@ -55,7 +60,7 @@ const Sounds = {
 		let body;
 		if (sounds) {
 			const kinds = this.KINDS[i].filter(([k]) => all.some(x => x.kind === k));
-			body = `<div class="hs row fix" style="gap:6px" data-k="kinds">${kinds.map(([k, n, m]) => btn("soundKind", k, ico(ICONS[d.mm ? "mm" : "md"](m), 22, 1.5, 24) + n, "chip" + (this.kind[i] === k ? " on" : ""), "", `aria-pressed="${this.kind[i] === k}"`)).join("")}</div><div class="fill scroll snds" data-at="on" data-k="s${i}${this.kind[i]}">${all.map((x, n) => x.kind !== this.kind[i] ? "" : btn("sound", n, `<span><b>${esc(x.name)}</b><i>${esc(x.from)}</i></span>${w.n === n ? ico(K.vol, 22) : ""}`, "snd" + (w.n === n ? " on" : ""), "", `aria-pressed="${w.n === n}"`)).join("")}</div>`;
+			body = `<div class="hs row fix" style="gap:6px" data-at="on" data-k="kinds${i}.${w.t}">${kinds.map(([k, n, m]) => btn("soundKind", k, ico(ICONS[d.mm ? "mm" : "md"](m), 22, 1.5, 24) + n, "chip" + (this.kind[i] === k ? " on" : ""), "", `aria-pressed="${this.kind[i] === k}"`)).join("")}</div><div class="fill scroll snds" data-at="on" data-k="s${i}${this.kind[i]}">${all.map((x, n) => x.kind !== this.kind[i] ? "" : btn("sound", n, `<span><b>${esc(x.name)}</b><i>${esc(x.from)}</i></span>${w.n === n ? ico(K.vol, 22) : ""}`, "snd" + (w.n === n ? " on" : ""), "", `aria-pressed="${w.n === n}"`)).join("")}</div>`;
 		} else {
 			const fam = new Map();
 			for (const m of d.d.catalogue.machines) if ((d.mm || !m.os || m.os === "1.63" || d.K.firmware.format.version >= 64) && !["INP", "MID"].includes(m.family)) { if (!fam.has(m.family)) fam.set(m.family, []); fam.get(m.family).push(m); }

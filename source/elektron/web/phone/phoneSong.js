@@ -62,6 +62,10 @@ const Song = {
 		this.busy = true;
 		try { while (this.next) { const [k1, u1, g1] = this.next; this.next = null; await this.write("SONG ROW", i => ({ op: "rowSet", i: k1, row: u1.kind ? this.blank(i, u1) : this.row(i, u1) }), g1); paint(); } } finally { this.busy = false; }
 	},
+	/* a row without a tempo starts from the one that plays when its value is moved */
+	start: v => v < 30 ? Math.round(Sync.bpm && U.sync ? Sync.bpm : D().bpm) : v,
+	/* the songs that were open before this step (n 0) or after it (1); not while they play */
+	async to(s, n) { if (s.songs && await this.still()) for (const i of [0, 1]) await this.load(s.songs[n][i], [i]); },
 	/* a row gets a tempo of its own: the song's first row gets the one that plays now, or it would start in the last row's tempo from the
 	   second round on. Rows after it that keep the tempo keep theirs, as before */
 	first(k, g) {
@@ -100,11 +104,12 @@ const Song = {
 		const empty = stopped ? Array.from({ length: 24 }, (_, n) => n).find(n => this.free(0, n) && this.free(1, n)) : undefined, n = this.rows(o, models[o].songSlot);
 		U.before = ""; U.asker = machines[a];
 		U.ask = { title: "One song for both", message: `The ${NAMES[o]}'s song ${models[o].songSlot + 1} has ${n ? n.length : "its own"} ${n && n.length === 1 ? "row" : "rows"}.`, alternatives: empty == null ? [] : [{ label: `Keep it: both go on in song ${empty + 1}` }], confirm: "Replace it",
-			run: async v => { if (v < 0) return this.same(true); const rows = models[a].rows.map(r => ({ ...r })), name = (models[a].song.name || "").trim(); if (await this.load(empty)) await this.fill([a, o], rows, name); } };
+			run: async v => { if (v < 0) return this.same(true); const rows = models[a].rows.map(r => ({ ...r })), name = (models[a].song.name || "").trim(), from = models.map(d => d.songSlot); if (await this.load(empty)) await this.fill([a, o], rows, name, from); } };
 		U.sheet = "ask"; paint();
 	},
-	/* those rows into the songs of these machines, as one step for Undo wherever it is pressed */
-	async fill(who, rows = models[U.mach].rows.map(r => ({ ...r })), name = "") {
+	/* those rows into the songs of these machines, as one step for Undo wherever it is pressed; from: the songs they came from, Undo
+	   goes back to them */
+	async fill(who, rows = models[U.mach].rows.map(r => ({ ...r })), name = "", from = null) {
 		const a = U.mach, gs = machines.map(m => m.gesture()), was = [0, 1].map(Undos);
 		const ok = await Promise.all(who.map(async i => {
 			const m = machines[i], s = models[i].songSlot, g = gs[i];
@@ -118,7 +123,7 @@ const Song = {
 		}));
 		for (let n = 0; n < 40 && who.some(i => Undos(i) === was[i]); n++) await new Promise(r => setTimeout(r, 25));
 		const did = who.filter(i => Undos(i) > was[i]);
-		if (did.length) { Beats.done("ONE SONG", 0, 0, did, did.map(i => gs[i]), null); const x = Beats.steps[Beats.steps.length - 1]; x.plain = true; x.here = [0, 1].map(Undos); }
+		if (did.length) { Beats.done("ONE SONG", 0, 0, did, did.map(i => gs[i]), null); const x = Beats.steps[Beats.steps.length - 1]; x.plain = true; x.here = [0, 1].map(Undos); if (from) x.songs = [from, models.map(d => d.songSlot)]; }
 		paint(); if (ok.every(Boolean)) say(this.one ? "ONE SONG FOR BOTH" : "NOT EVERY ROW FITS BOTH");
 	},
 	/* song mode on both at the same moment: into the song each goes at the end of its pattern, so the shorter one hears of it later */
@@ -162,7 +167,7 @@ const Song = {
 	field: {
 		stimes: () => { const k = S().row, u = Song.at(k); return { name: "TIMES", get: () => (Song.at(k) || u).times, set: (v, g) => Song.turn(k, { ...Song.at(k), times: v }, g), fmt: v => "× " + v, min: 1, max: Song.most(u), k: .12, quick: [1, 2, 4, 8, 16] }; },
 		ssteps: () => { const k = S().row, u = Song.at(k), t = Song.tps(U.mach, u.p[U.mach]), top = Math.max(u.unit, ...u.p.map((p, i) => Song.full(i, p))) / t; return { name: "STEPS", get: () => Math.round((Song.at(k) || u).unit / t), set: (v, g) => Song.turn(k, { ...Song.at(k), unit: v * t }, g), fmt: String, min: 1, max: Math.max(2, Math.round(top)) }; },
-		stempo: () => { const k = S().row, u = Song.at(k); return { name: "TEMPO", get: () => { const x = (Song.at(k) || u).tempo; return x ? Math.round(x) : 29; }, set: (v, g) => { g = g || mc().gesture(); if (v >= 30) Song.first(k, g); return Song.turn(k, { ...Song.at(k), tempo: v < 30 ? null : v }, g); }, fmt: v => v < 30 ? "KEEP" : v + " BPM", min: 29, max: 300 }; }
+		stempo: () => { const k = S().row, u = Song.at(k); return { name: "TEMPO", get: () => { const x = (Song.at(k) || u).tempo; return x ? Math.round(x) : 29; }, set: (v, g) => { g = g || mc().gesture(); if (v >= 30) Song.first(k, g); return Song.turn(k, { ...Song.at(k), tempo: v < 30 ? null : v }, g); }, start: Song.start, keep: 29, fmt: v => v < 30 ? "KEEP" : v + " BPM", min: 29, max: 300 }; }
 	}
 };
 Pages.arr = () => Song.html();

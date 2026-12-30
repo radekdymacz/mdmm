@@ -18,7 +18,7 @@ const Tools = (() => {
 
 	/* ---- values a pad can hold: "z.name[.more]" ---- */
 	const arp = (f, name, min, max, fmt) => () => { const d = D(), t = S().tr; return { name, get: () => d.P.tracks[t].arp[f], set: (v, g) => mc().turn("arp" + f, { op: "arp", p: d.pat, t, field: f, v, g }), fmt, min, max }; };
-	const inRow = (name, get, put, fmt, min, max, two) => () => ({ name, signed: two, get: () => get(row()), set: (v, g) => setRow(put(row(), v), g), fmt, min, max });
+	const inRow = (name, get, put, fmt, min, max, two, more = {}) => () => ({ ...more, name, signed: two, get: () => get(row()), set: (v, g) => setRow(put(row(), v), g), fmt, min, max });
 	const FIELD = {
 		accent: () => { const d = D(); return { name: "ACCENT AMOUNT", get: () => Math.round((d.P.accentAmount || 0) * 15 / 127), set: (v, g) => mc().turn("acc", { op: "accentAmount", p: d.pat, v, g }), fmt: String, min: 0, max: 15 }; },
 		/* so many hits, as far apart as they can be; a Monomachine track repeats the note it has there, or its key */
@@ -42,7 +42,7 @@ const Tools = (() => {
 		apage: (src, r) => assign(+src, +r, "page"), adest: (src, r) => assign(+src, +r, "dest"), aadd: (src, r) => assign(+src, +r, "add"),
 		rfrom: inRow("FROM STEP", r => D().mm ? r.offset : r.start, (r, v) => D().mm ? { ...r, offset: v } : { ...r, start: Math.min(v, r.end - 1) }, v => String(v + 1), 0, 63),
 		rlen: inRow("STEPS", r => D().mm ? r.length : r.end - r.start, (r, v) => D().mm ? { ...r, length: v } : { ...r, end: Math.min(64, r.start + v) }, String, 1, 64),
-		rtempo: inRow("TEMPO", r => r.tempo == null ? 29 : Math.round(r.tempo), (r, v) => ({ ...r, tempo: v < 30 ? null : v }), v => v < 30 ? "KEEP" : v + " BPM", 29, 300),
+		rtempo: inRow("TEMPO", r => r.tempo == null ? 29 : Math.round(r.tempo), (r, v) => ({ ...r, tempo: v < 30 ? null : v }), v => v < 30 ? "KEEP" : v + " BPM", 29, 300, false, { start: v => Song.start(v), keep: 29 }),
 		rtr: inRow("TRANSPOSE", r => r.transpose, (r, v) => ({ ...r, transpose: v }), signed, -24, 24, true),
 		rtimes: inRow("TIMES", r => r.repeats, (r, v) => ({ ...r, repeats: v }), v => row() && row().kind === "loop" ? v ? "× " + v : "ALWAYS" : "× " + (v + 1), 0, 63),
 /* a loop goes back, a jump forward; a loop on the first row and a jump past the end are not there */
