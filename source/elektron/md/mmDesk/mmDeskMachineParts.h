@@ -30,6 +30,7 @@ namespace mmDesk::parts
 	constexpr double g_lastTakeReadMs = 4000;			// after a recording its last notes are read back within this
 	constexpr double g_recordReadMs = 1000;				// while recording: the current pattern read back this often
 	constexpr deskCore::LoadQueue<Ref>::Policy g_loadPolicy{25, 2};
+	constexpr deskCore::LoadQueue<Ref>::Policy g_fastLoadPolicy{0, 2, 2, 2000, 5};	// our own engine answers at once
 	constexpr double g_loadTimeoutMs = 400;
 	constexpr double g_portHoldMs = 5000;				// B-027: the parameter layer's hold keeps kit edits pending this long at most
 	constexpr double g_telemetryMinMs = 25;				// the playhead message at most this often

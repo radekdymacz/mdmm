@@ -49,6 +49,8 @@ namespace mdDesk
 		// Packets of a sample on their way at once (SdsSender). The firmware takes them one by one; our own engine takes
 		// many, so a sample doesn't need a round trip of the audio block for every 40 of its values.
 		size_t samplePackets = 1;
+		// Our own engine answers at once: documents are read a few at a time, without a pause between two (LoadQueue::ahead)
+		bool fastReads = false;
 	};
 
 	const Profile& emulatorProfile();	// "emu"

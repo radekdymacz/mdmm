@@ -420,6 +420,25 @@ namespace
 	}
 }
 
+namespace
+{
+	// Every pattern and kit is on the page soon after the start (a new beat needs to know which are free)
+	void reads(const bool _mono)
+	{
+		Rig r(_mono);
+		size_t missing = 1;
+		double ms = 0;
+		for(; ms < 20000 && missing; ms += 50)
+		{
+			r.run(50);
+			missing = 0;
+			for(int i = 0; i < 128; ++i)
+				missing += !r.doc("pattern", i) + ((_mono || i < 64) && !r.doc("kit", i));
+		}
+		check(!missing && ms < 2000, std::string(_mono ? "Monomachine" : "Machinedrum") + ": all patterns and kits after " + std::to_string(static_cast<int>(ms)) + " ms");
+	}
+}
+
 int main(const int _argc, char** _argv)
 {
 	Rig rig;
@@ -430,6 +449,8 @@ int main(const int _argc, char** _argv)
 		std::printf("%s\n%s\n", rig.types().c_str(), d ? ed::json::write(*d).substr(0, 6000).c_str() : "none");
 		return 0;
 	}
+	reads(true);
+	reads(false);
 	moreTracks(rig);
 	kitAndEdits(rig);
 	songs(rig);

@@ -39,6 +39,7 @@ namespace mdDesk
 		// Keys the device never reports as pending (no telemetry, a stopped device) are over after this.
 		constexpr double g_keysTimeoutMs = 1000;
 		constexpr deskCore::LoadQueue<DocRef>::Policy g_loadPolicy{30, 1};	// P1: ~30 ms per pattern in the background
+		constexpr deskCore::LoadQueue<DocRef>::Policy g_fastLoadPolicy{0, 1, 2, 2000, 5};
 		// Control All (DESIGN-edit-flow.md): FUNCTION is let go this long after the last turn; the page
 		// key waits as long as the knob recorder's; without the panel, one CC per value per this.
 		constexpr double g_tweakQuietMs = 150;
@@ -191,7 +192,7 @@ namespace mdDesk
 	{
 		static const Profile p{"own", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
 			"Machinedrum's machines and needs no ROM. With a ROM loaded, this menu also runs the real Machinedrum OS 1.63 instead.", false, false, true, true,
-			{200, 750}, {}, false, false, 64};
+			{200, 750}, {}, false, false, 64, true};
 		return p;
 	}
 
@@ -1810,11 +1811,14 @@ namespace mdDesk
 		// Loads wait while an edit is on the wire (they would delay its read-back) and around
 		// panel key presses.
 		const bool mayStart = !busy() && !keysOnTheirWay();
-		const auto step = m_loads.next(_now, timeout, mayStart, g_loadPolicy);
+		const auto& policy = m_profile.fastReads ? g_fastLoadPolicy : g_loadPolicy;
+		const auto step = m_loads.next(_now, timeout, mayStart, policy);
 		if(step.gaveUp)
 			gaveUpLoad(*step.gaveUp);
 		if(step.send)
 			request(*step.send);
+		for(const auto& ref : m_loads.ahead(_now, mayStart, policy))
+			request(ref);
 	}
 
 	// A read with no reply after every resend and round (a slow wire, a cable pulled): the queue gave

@@ -216,6 +216,30 @@ namespace
 		check(n.send && n.send->slot == 7, "resent after its timeout: the resend is asked after the dump");
 		f.arrived({0, 7});
 		check(f.idle(), "so its reply is the fresh one: nothing asked again");
+
+		// a machine that answers at once is asked for a few more
+		LoadQueue<R> a;
+		LoadQueue<R>::Policy fast{0, 1, 2, 2000, 2};
+		for(int i = 1; i <= 5; ++i)
+			a.want({0, i}, false);
+		check(a.next(0, 800, true, fast).send->slot == 1, "the first is in flight");
+		auto more = a.ahead(0, true, fast);
+		check(more.size() == 2 && more[0].slot == 2 && more[1].slot == 3 && a.pending() == 5, "two more are asked for, and still to come");
+		check(a.ahead(1, true, fast).empty(), "no more than that");
+		a.arrived({0, 1});
+		a.arrived({0, 2});
+		check(a.pending() == 3 && a.next(2, 800, true, fast).send->slot == 4, "the one on its way is not asked twice");
+		more = a.ahead(2, true, fast);
+		check(more.size() == 1 && more[0].slot == 5, "and the next one goes");
+		a.wantFresh({0, 5});
+		a.arrived({0, 4});
+		check(a.next(3, 800, true, fast).send->slot == 5, "wanted fresh: asked again");
+		a.arrived({0, 5});
+		check(a.contains({0, 5}), "the older reply doesn't count");
+		a.arrived({0, 5});
+		check(a.pending() == 1 && !a.next(4, 800, true, fast).send, "the fresh one does");
+		n = a.next(900, 800, true, fast);
+		check(n.send && n.send->slot == 3, "one that never came is asked for again");
 	}
 
 	// A2: a request without a reply goes back into the queue with a backoff, a bounded number of

@@ -38,23 +38,32 @@ namespace mmDesk
 		const auto& inFlight = m_loads.loading();
 		const double timeout = g_loadTimeoutMs + (m_profile.wire && inFlight ? 1.5 * deskCore::DinPacer::wireMs(replyBytes(inFlight->kind)) : 0);
 		m_loadsPumpedMs = _now;
-		const auto step = m_loads.next(_now, timeout, true, g_loadPolicy);
+		const auto& policy = m_profile.freeDumps ? g_fastLoadPolicy : g_loadPolicy;
+		const auto step = m_loads.next(_now, timeout, true, policy);
 		if(step.gaveUp)
 			gaveUpLoad(*step.gaveUp);
 		if(!step.send)
 		{
-			const auto held = m_loads.held(_now, g_loadPolicy);
+			const auto held = m_loads.held(_now, policy);
 			noteReadsHeld(_now, held && !m_loads.idle() ? held->why : "", held ? held->ms : 0);
-			return;
 		}
-		noteReadsHeld(_now, "", 0);
-		const auto& r = *step.send;
-		if(const auto t = m_readBackTrace.find(r); t != m_readBackTrace.end())
+		else
+		{
+			noteReadsHeld(_now, "", 0);
+			sendRequest(*step.send);
+		}
+		for(const auto& r : m_loads.ahead(_now, true, policy))
+			sendRequest(r);
+	}
+
+	void MmMachine::sendRequest(const Ref& _r)
+	{
+		if(const auto t = m_readBackTrace.find(_r); t != m_readBackTrace.end())
 			++t->second.requests;
-		auto ask = r.kind == Kind::Pattern ? ed::mmPatternRequest(r.slot) : r.kind == Kind::Kit ? ed::mmKitRequest(r.slot)
-			: r.kind == Kind::Song ? ed::mmSongRequest(r.slot) : ed::mmGlobalRequest(r.slot);
-		if(m_profile.tracks > 6 && r.kind != Kind::Global)
-			ask = ed::mmOwn(ed::MmOwn::Request, {ask[6], r.slot});	// with T7-T16
+		auto ask = _r.kind == Kind::Pattern ? ed::mmPatternRequest(_r.slot) : _r.kind == Kind::Kit ? ed::mmKitRequest(_r.slot)
+			: _r.kind == Kind::Song ? ed::mmSongRequest(_r.slot) : ed::mmGlobalRequest(_r.slot);
+		if(m_profile.tracks > 6 && _r.kind != Kind::Global)
+			ask = ed::mmOwn(ed::MmOwn::Request, {ask[6], _r.slot});	// with T7-T16
 		m_port.sendSysex(ask);
 	}
 

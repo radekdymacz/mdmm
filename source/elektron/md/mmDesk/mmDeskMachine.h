@@ -500,6 +500,7 @@ namespace mmDesk
 		double m_readsHeldSinceMs = -1;
 		double m_readsHeldMoreMs = 0;
 		double m_loadsPumpedMs = -1;
+		void sendRequest(const Ref& _r);
 		void noteReadsHeld(double _now, const std::string& _why, double _moreMs);
 		static constexpr size_t g_waveDumpBytes = 7100;			// a 0x5D dump, as SyxWaves's read waits for one
 		static constexpr double g_waveDumpMarginMs = 500;
