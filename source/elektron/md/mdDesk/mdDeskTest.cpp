@@ -1624,6 +1624,71 @@ namespace
 		desk.tick();
 		check(keys.size() == 2 && keys[1] == "recordPlay", "then starts live recording once stopped");
 
+		// A take is an undo step of its own: what the machine recorded, read back while it records and once after it, also
+		// with a knob turned in between; undo gives back the pattern before it, and leaves the edit before the take alone.
+		{
+			const auto slot = std::to_string(pattern.position);
+			const auto count = [&] { return desk.coreState().history().size(); };
+			const auto shown = [&] { return *desk.coreState().state({DocKind::Pattern, pattern.position})->view(); };
+			const auto readBack = [&](const ed::MdPattern& _p) { desk.onDeviceSysex(ed::encodeMdPattern(_p)); desk.tick(); };
+			const auto before = count();
+			t.playing = t.recording = true;
+			desk.onTelemetry(t);
+			readBack(pattern);
+			check(count() == before, "a take without a hit yet: no undo step");
+			auto hit = pattern;
+			hit.trigs[4] ^= 1u << 3;
+			readBack(hit);
+			check(count() == before + 1, "the first recorded hit: an undo step");
+			desk.onPageMessage(cmd("{\"op\":\"param\",\"k\":" + std::to_string(kit.position) + R"(,"t":3,"i":3,"v":7,"g":77,"id":70})"));
+			check(count() == before + 2, "a knob turned meanwhile: its own step");
+			hit.trigs[4] ^= 1u << 7;
+			readBack(hit);
+			check(count() == before + 2, "more hits of the same take: no more steps");
+			t.recording = false;
+			desk.onTelemetry(t);
+			hit.trigs[5] ^= 1u << 9;
+			readBack(hit);
+			check(count() == before + 2, "the last hits, read after REC is off: still the same step");
+			desk.onPageMessage(cmd(R"({"op":"undo","id":71})"));
+			check(count() == before + 1 && std::get<ed::MdPattern>(shown()) == hit, "undo: the knob, the take stays");
+			desk.onPageMessage(cmd(R"({"op":"undo","id":72})"));
+			check(ok() && count() == before && std::get<ed::MdPattern>(shown()) == pattern, "undo again: the whole take, and nothing before it");
+			desk.onPageMessage(cmd(R"({"op":"redo","id":73})"));
+			check(ok() && std::get<ed::MdPattern>(shown()) == hit, "redo: the take is back");
+			readBack(hit);
+			// undo is refused while the machine records the pattern: the step is not lost
+			now += 5000;
+			t.recording = true;
+			desk.onTelemetry(t);
+			auto second = hit;
+			second.trigs[6] ^= 1u << 1;
+			readBack(second);
+			check(count() == before + 2, "the next recording is another step");
+			desk.onPageMessage(cmd(R"({"op":"undo","id":74})"));
+			check(!ok() && count() == before + 2, "undo while recording: refused, the step stays");
+			t.recording = false;
+			desk.onTelemetry(t);
+			readBack(second);
+			desk.onPageMessage(cmd(R"({"op":"undo","id":75})"));
+			check(ok() && std::get<ed::MdPattern>(shown()) == hit, "and works once REC is off");
+			readBack(hit);
+			now += 5000;
+			auto panel = hit;
+			panel.trigs[7] ^= 1u;
+			readBack(panel);
+			check(count() == before + 1, "a pattern changed on the machine without recording: no step, as before");
+			readBack(pattern);
+			t.playing = false;
+			desk.onTelemetry(t);
+			for(int i = 0; i < 100; ++i)
+			{
+				now += 100;
+				desk.tick();
+			}
+			readBack(pattern);
+		}
+
 		// Song selection: LOAD SONG when stopped, refused while playing.
 		t.playing = true;
 		desk.onTelemetry(t);

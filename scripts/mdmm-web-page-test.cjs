@@ -159,6 +159,29 @@ function wav() {
 		ck("a dropped sample is in its slot", w[0] === false && /^BEEP/i.test(w[1]) && w[2] === 8000, JSON.stringify(w) + " " + await p.evaluate(() => document.querySelector("#toast").innerText));
 		sample = w;
 	}
+	/* Space plays, whatever has the keyboard: also after the shelf was closed with Esc, or its field was used */
+	const running = () => p.evaluate(() => !!(window.__tel && window.__tel.playing)), shelf = () => p.evaluate(() => !!Shelf.open);
+	const plays = async () => { await p.keyboard.press("Space"); const on = await p.waitForFunction(() => window.__tel && window.__tel.playing, null, { timeout: 4000 }).then(() => true, () => false), open = await shelf(); if (on) { await p.keyboard.press("Space"); await p.waitForTimeout(400); } return on && !open; };
+	if (await running()) { await p.keyboard.press("Space"); await p.waitForTimeout(400); }
+	for (const id of ["#pat", "#kitf"]) {
+		await p.click(id, { position: { x: 6, y: 6 } }); await p.waitForTimeout(200); const up = await shelf(); await p.click(id, { position: { x: 6, y: 6 } }); await p.waitForTimeout(200);
+		ck(`${id}: opened and closed with a click, then Space plays`, up && await plays());
+		await p.focus(id); await p.keyboard.press("Enter"); await p.waitForTimeout(200); const again = await shelf(); await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+		ck(`${id}: opened with Enter, closed with Esc, then Space plays`, again && await plays());
+	}
+	/* a live recording is one undo step, and undo leaves the edit before it alone */
+	{
+		const steps = () => p.evaluate(() => window.__mach.history.undoCount), base = await key(), n0 = await steps();
+		ck("  (an edit before the take)", (await p.evaluate(which => window.__cmd(which === "md" ? { op: "param", k: window.__mach.kit.current, t: 0, i: 3, v: 33 } : { op: "level", k: window.__mach.kit.current, t: 0, v: 33 }), which)).ok);
+		await p.waitForTimeout(500); const n1 = await steps();
+		await p.evaluate(which => window.__cmd(which === "md" ? { op: "record" } : { op: "record", mode: "live" }), which); await p.waitForFunction(() => window.__tel && window.__tel.playing, null, { timeout: 5000 });
+		for (let i = 0; i < 5; i++) { await p.waitForTimeout(430); await p.evaluate(which => window.__cmd(which === "md" ? { op: "recTrig", t: 6 } : { op: "noteOn", t: 2, vel: 100, pitch: 7 }), which); await p.waitForTimeout(90); if (which === "mm") await p.evaluate(() => window.__cmd({ op: "noteOff", t: 2, pitch: 7 })); }
+		await p.waitForTimeout(300); await p.evaluate(() => window.__cmd({ op: "stop" })); await p.waitForTimeout(2500);
+		const took = await key(), n2 = await steps(); ck("live recording: a take is one undo step", took !== base && n1 === n0 + 1 && n2 === n1 + 1, [n0, n1, n2]);
+		await p.evaluate(() => window.__cmd({ op: "undo" })); await p.waitForTimeout(2500); ck("  undo takes the whole take back, and only that", (await key()) === base && (await steps()) === n1, await steps());
+		await p.evaluate(() => window.__cmd({ op: "redo" })); await p.waitForTimeout(2500); ck("  redo brings it back", (await key()) === took);
+		for (let i = 0; i < 2; i++) { await p.evaluate(() => window.__cmd({ op: "undo" })); await p.waitForTimeout(1500); }
+	}
 	await p.waitForTimeout(6000); const kept = await key(); await p.close(); p = await open();
 	ck("the pattern is there after a new visit", (await key()) === kept);
 	if (sample) ck("so is the sample", JSON.stringify(await slot()) === JSON.stringify(sample));

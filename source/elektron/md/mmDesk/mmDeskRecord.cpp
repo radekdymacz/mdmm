@@ -144,6 +144,11 @@ namespace mmDesk
 	{
 		const auto r = watchRecord(m_recordReads, m_tel.recording, m_curPattern >= 0, _now, g_recordReadMs);
 		m_recordReads = r.next;
+		if(m_tel.recording > 0)
+		{
+			m_take += r.changed;
+			m_takeMs = now();
+		}
 		if(r.changed && m_tel.recording != 2)
 			releaseExit();
 		if(m_recLock && (r.changed || clock() - m_recLock->atMs > g_recLockMs))
@@ -151,6 +156,13 @@ namespace mmDesk
 		if(r.read)
 			request({Kind::Pattern, static_cast<uint8_t>(m_curPattern)}, true);
 		return r.changed;
+	}
+
+	// The current pattern while the machine records into it, and until its last read-back is in.
+	uint64_t MmMachine::takeOf(const Ref& _ref) const
+	{
+		const bool writes = m_tel.recording > 0 || now() - m_takeMs < g_lastTakeReadMs;
+		return m_take && writes && _ref.kind == Kind::Pattern && m_curPattern == _ref.slot ? g_takes + m_take : 0;
 	}
 
 	// Measured (mmDeskFirmwareTest reclock, OS 1.32B): while LIVE RECORDING plays, a synth track's value on its own MIDI

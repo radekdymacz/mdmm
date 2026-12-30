@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -53,6 +54,25 @@ namespace deskCore
 				return;
 			}
 			push(m_undo, {_changes, _gesture});
+		}
+
+		// A change of a take (Machine::takeOf), which grows while the machine records: it goes into the take's step also when
+		// steps of other documents came in between (the knobs turned meanwhile), so a take stays one step. A step of the same
+		// document in between starts a new one: the order of that document's changes holds.
+		void recordTake(const Change& _change, const uint64_t _take)
+		{
+			for(auto step = m_undo.rbegin(); step != m_undo.rend(); ++step)
+			{
+				const auto same = std::find_if(step->changes.begin(), step->changes.end(), [&](const Change& _c) { return _c.ref() == _change.ref(); });
+				if(same == step->changes.end())
+					continue;
+				if(step->gesture != _take)
+					break;
+				m_redo.clear();
+				same->after = _change.after;
+				return;
+			}
+			record({_change}, _take);
 		}
 
 		// The changes to deliver for an undo (inverted, in reverse order) or a redo, or none.

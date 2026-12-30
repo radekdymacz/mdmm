@@ -763,6 +763,34 @@ namespace
 			run(3500);
 		}
 
+		// a take is an undo step of its own (deskCore, Machine::takeOf)
+		{
+			const auto count = [&] { return d.coreState().history().size(); };
+			m.recording = 0;
+			run(5000);
+			const auto start = *d.pattern(3);
+			const auto before = count();
+			m.recording = 2;
+			run(1200);
+			check(count() == before, "a take without a note yet: no undo step");
+			auto hit = start;
+			hit.swingAmount = static_cast<uint8_t>(start.swingAmount == 10 ? 11 : 10);
+			m.slots[{0x67, 3}] = ed::encodeMmPattern(hit);
+			run(1200);
+			auto more = hit;
+			more.swingAmount = 20;
+			m.slots[{0x67, 3}] = ed::encodeMmPattern(more);
+			m.recording = 0;
+			run(500);
+			check(count() == before + 1 && *d.pattern(3) == more, "what the machine recorded, the last of it read after REC is off: one step");
+			msg(R"({"op":"undo"})");
+			check(lastResult().find("ok")->asBool() && count() == before && *d.pattern(3) == start, "undo takes the take back, and only that");
+			run(6000);
+			check(*d.pattern(3) == start, "and the machine has it");
+			m.recording = -1;
+			run(3500);
+		}
+
 		// 0.6 wave 7: STEP RECORDING (STOP held + RECORD) with TRACK t in focus, its keys, and LIVE RECORDING's erase
 		// (EXIT held), as the machine's keys from the mode it is in (mmEditorProbeFirmwareTest recording).
 		{

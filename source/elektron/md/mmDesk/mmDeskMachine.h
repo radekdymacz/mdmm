@@ -84,6 +84,7 @@ namespace mmDesk
 		bool busy() const override;
 		std::string sendAsIs(const Bytes& _message, bool _dump) override;
 		AsIs asIs() const override;
+		uint64_t takeOf(const Ref& _ref) const override;
 		void reread(const Ref& _ref) override { request(_ref, false); }
 
 		// ---- MmAdapter: Monomachine facts from the device ----
@@ -462,6 +463,8 @@ namespace mmDesk
 		static constexpr double g_eraseQuietMs = 1000;
 		int m_stepCursorSent = -1;		// STEP RECORDING: the cursor the last transport message said
 		struct RecLock { int track = 0, param = 0, step = 0; double atMs = 0; };
+		uint64_t m_take = 0;			// recordings so far, a change of the mode is a new one (takeOf)
+		double m_takeMs = -1e18;		// the machine last recorded
 		std::optional<RecLock> m_recLock;	// the step the last value sent while LIVE RECORDING locks (noteRecLock)
 		int m_queuedPattern = -1;
 		int m_relinked = -1;			// the pattern whose edit waits for SYSEX RECV with a new kit link (relinkPattern)

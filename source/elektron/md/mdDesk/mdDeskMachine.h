@@ -61,6 +61,7 @@ namespace mdDesk
 		AsIs asIs() const override;
 		void reread(const DocRef& _ref) override { m_loads.want(_ref, false); m_reread.insert(_ref); }
 		void importing(const bool _on) override { m_importing = _on; }
+		uint64_t takeOf(const Ref& _ref) const override;
 
 		// ---- MdAdapter: Machinedrum facts from the device ----
 		void setProbe(Probe _probe) override;
@@ -388,6 +389,7 @@ namespace mdDesk
 		};
 		std::optional<Erase> m_erasing;
 		double m_recordedMs = -1e18;		// B-101: telemetry last said live recording
+		uint64_t m_take = 0;				// live recordings so far (takeOf)
 		bool m_recordedSinceRec = false;	// B-127: live recording ran since REC was last pressed twice (sendChain)
 		double m_recordWaitMs = -1;			// B-101: REC pressed, waiting for the pattern's push (pumpRecordStart)
 		double m_eraseSeenMs = 0;			// liveErase: the page's last word that the key is still held

@@ -140,6 +140,8 @@ namespace mdDesk
 		bool anyTrig(const ed::MdPattern& _p) { return std::any_of(_p.trigs.begin(), _p.trigs.end(), [](const uint64_t _t) { return _t != 0; }); }
 
 		// Why the panel-key features are not here (the capabilities' reasons and the refusals).
+		constexpr const char* g_recordingOwns = "Live recording owns this pattern: play the tracks, turn the knobs. Press REC to stop recording, then edit the grid.";
+		constexpr double g_lastTakeReadMs = 4000;	// after a recording its last hits are read back within this
 		constexpr const char* g_noLiveRecordKeys = "Live recording needs the machine's panel keys; this engine has none.";
 		constexpr const char* g_noUndoKitKeys = "The UNDO KIT has no MIDI message: on the machine, KIT > LOAD KIT, the first entry (00 UNDO KIT).";
 		constexpr const char* g_noLiveRecordTelemetry = "Live recording needs the machine's sequencer telemetry (MD OS 1.63).";
@@ -503,8 +505,7 @@ namespace mdDesk
 		if(m_telemetry.recording)
 			for(const auto& c : _changes)
 				if(c.ref().kind == DocKind::Pattern && m_session.state().pattern == c.ref().slot)
-					return refuse("Live recording owns this pattern: play the tracks, turn the knobs. Press REC to stop"
-						" recording, then edit the grid.");
+					return refuse(g_recordingOwns);
 		// Slot writes that lose something ask first (the page sends them again with force): the
 		// library clearing or writing over a slot that holds something, a kit written into the kit
 		// that plays while it holds unsaved edits, a pattern dump into the current pattern that links
@@ -677,6 +678,10 @@ namespace mdDesk
 		switch(ref.kind)
 		{
 		case DocKind::Pattern:
+			// undo and redo come here without a review
+			if(m_telemetry.recording && m_session.state().pattern == ref.slot)
+				return refuse(g_recordingOwns);
+			return pushDump(_change.after, _view);
 		case DocKind::Song:
 			return pushDump(_change.after, _view);
 		case DocKind::Kit:
@@ -2199,6 +2204,8 @@ namespace mdDesk
 		// picked or playing gives way to it (a queued LOAD PATTERN, SONG mode; Session::noteChained).
 		const bool chained = _t.chainKnown && _t.chain.active
 			&& (!m_telemetry.chainKnown || !m_telemetry.chain.active || m_telemetry.chain.patterns != _t.chain.patterns);
+		if(_t.recording && !m_telemetry.recording)
+			++m_take;
 		m_telemetry = _t;
 		if(_t.recording)
 		{
@@ -2263,6 +2270,13 @@ namespace mdDesk
 		t.set("songRepeats", m_songRowHeard >= 0 && m_songRepeatsHeard >= 0 ? Value(m_songRepeatsHeard) : Value());
 		publishTelemetry(std::move(t));
 		return e;
+	}
+
+	// The pattern that plays while live recording writes it, and until its last read-back is in.
+	uint64_t MdMachine::takeOf(const Ref& _ref) const
+	{
+		const bool writes = m_telemetry.recording || now() - m_recordedMs < g_lastTakeReadMs;
+		return m_take && writes && _ref.kind == DocKind::Pattern && m_session.state().pattern == _ref.slot ? g_takes + m_take : 0;
 	}
 
 	void MdMachine::pumpRecording(const double _now, const Documents& _view)
