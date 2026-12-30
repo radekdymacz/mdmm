@@ -21,7 +21,8 @@
    Plain DOM, ES2020 (an older WebKit, deskCompat.js). */
 const Shelf = (() => {
 	const two = n => String(n).padStart(2, "0"), BANK = 16;
-	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null, choosing = null;
+	const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null, choosing = null, offered = "";
 	const pads = { pat: [], kit: [] };
 	const set = (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); };
 	const text = (e, v) => { if (e.textContent !== v) e.textContent = v; };
@@ -46,7 +47,7 @@ const Shelf = (() => {
 			`<section class="shgroup" id="shkits" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
 			`<button type="button" class="shall" data-shsave title="${T.save || "Save the kit"}">Save</button>` +
 			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>` +
-			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><div class="shpads">` +
+			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><div class="shpads"><span id="shsets" hidden></span>` +
 			[["same", "copy", "Same sounds", "The kit of the pattern before, as a copy"], ["surprise", "dice", "Surprise me", "Another of the machine's kits, as a copy. Again: another one"], ["empty", "page", "Empty", "No machine on any track: build the kit yourself"]].map(([id, icon, name, tip]) =>
 				`<button type="button" class="shpad shsound" data-shsound="${id}" aria-pressed="false" title="${tip}">${rowIcon(icon)}<span class="shname">${name}</span></button>`).join("") + "</div></section>";
 		for (const b of el.querySelectorAll("[data-shpad]")) { const kind = b.dataset.shpad.split(":")[0]; pads[kind].push({ b, id: b.querySelector("b"), sub: b.querySelector("small"), on: b.querySelector(".on"), off: b.querySelector(".off"), name: b.querySelector(".shname") }); }
@@ -66,7 +67,11 @@ const Shelf = (() => {
 		el.querySelector("#shkits").hidden = !!choosing; el.querySelector("#shsounds").hidden = !choosing;
 		if (choosing) {
 			text(el.querySelector("#shbeat"), `${host.pattern(b.to).name}: choose its sounds`);
-			const c = b.chosen == null ? "same" : typeof b.chosen === "number" ? "surprise" : b.chosen;
+			const c = b.chosen == null ? "same" : String(b.chosen), sets = Beat.sets(), names = sets.map(s => s.name + s.kit).join();
+			if (names !== offered) {	/* the engine's sound sets, once the machine has said them */
+				offered = names; for (const x of el.querySelectorAll("[data-shset]")) x.remove();
+				el.querySelector("#shsets").insertAdjacentHTML("afterend", sets.map((s, i) => `<button type="button" class="shpad shsound" data-shset data-shsound="${i}" aria-pressed="false" title="${esc(s.name)}: a set of sounds, ${esc(s.kit)} here"><span class="shtop"><small>${esc(s.kit)}</small></span><span class="shname">${esc(s.name)}</span></button>`).join(""));
+			}
 			for (const x of el.querySelectorAll(".shsound")) { const on = x.dataset.shsound === c; set(x, "aria-pressed", String(on)); x.classList.toggle("cur", on); }
 		}
 		for (const x of el.querySelectorAll("[data-shbeat]")) x.disabled = !ready;
@@ -171,7 +176,7 @@ const Shelf = (() => {
 	async function sound(id) {
 		const b = choosing; if (!b) return;
 		if (id === "kits") { choosing = null; draw(); return; }
-		await (id === "surprise" ? Beat.surprise() : Beat.sounds(id === "same" ? b.source : null));
+		await Beat.pick(/^\d+$/.test(id) ? +id : id);
 		draw();
 	}
 	/* the arrows move over the pads (8 to a row), Esc closes: only while the focus is on the shelf */

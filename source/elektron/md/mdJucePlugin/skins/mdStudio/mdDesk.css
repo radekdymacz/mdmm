@@ -2528,6 +2528,7 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shelf .shdo{display:inline-flex;align-items:center;gap:6px}
 .shelf .shdo .rowicon{width:14px;height:14px;flex:none}
 .shelf .shsound .rowicon{width:16px;height:16px}
+.shsound .shtop small{overflow:hidden;text-overflow:ellipsis}
 .shelf .shgroup[hidden]{display:none}
 .shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}

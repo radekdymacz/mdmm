@@ -269,10 +269,13 @@ window.Pair = (() => {
 		marking = both1.then(async ([a, b]) => {
 			if (a.ok && !b.ok) s.api.beat.say(`${NAMES[o.i].toUpperCase()}: ${(b.errors || [])[0] || "THE ROW DID NOT GO IN"}`);
 			if (!a.ok || !b.ok) return;
-			for (let i = 0; i < 20 && !sides.every((x, i) => x.undo > before[i]); i++) await pause(25);	/* the counts come with the machine's news */
-			const l = marks[marks.length - 1] || [0, 0], was = before.map((u, i) => Math.max(u, l[i]));	/* two quick ones: each its mark */
-			for (let k = 1; sides.every((x, i) => was[i] + k <= x.undo); k++) { marks.push(was.map(u => u + k)); undone.length = 0; }
+			await pairSteps(before);
 		});
+	}
+	async function pairSteps(before) {
+		for (let i = 0; i < 20 && !sides.every((x, i) => x.undo > before[i]); i++) await pause(25);	/* the counts come with the machine's news */
+		const l = marks[marks.length - 1] || [0, 0], was = before.map((u, i) => Math.max(u, l[i]));	/* two quick ones: each its mark */
+		for (let k = 1; sides.every((x, i) => was[i] + k <= x.undo); k++) { marks.push(was.map(u => u + k)); undone.length = 0; }
 	}
 	/* one Undo for both: marks holds how many steps each machine had right after such an edit. Undo takes it back on both only
 	   while it is the newest step on both */
@@ -319,6 +322,7 @@ window.Pair = (() => {
 		if (a && b) say(o, got[o.i]);
 		pattern(s, o, a && b ? { ...got[s.i], force: true } : one);
 	}
+	let chosenAt = null;
 	const partner = i => ({
 		free: p => !joined() || sides[1 - i].api.beat.free(p),
 		start(copy, p) {
@@ -331,6 +335,9 @@ window.Pair = (() => {
 			}, () => leave(o));
 		},
 		patternMode: () => !joinable() || sides[1 - i].api.beat.patternMode(),
+		/* the same choice of sounds for the other machine's new beat; one Undo then takes both back */
+		sounds(what) { if (!joined()) return null; chosenAt = sides.map(s => s.undo); return Promise.resolve(sides[1 - i].api.beat.pick(what, true)).catch(() => false); },
+		async chosen() { if (chosenAt) { const was = chosenAt; chosenAt = null; await pairSteps(was); } },
 		busy: () => !!joint || joined() && sides[1 - i].api.beat.busy,
 		undone() { if (!joined()) return; meeting(); if (!sides[1 - i].api.beat.undo(true)) joint.left[1 - i] = true; }
 	});

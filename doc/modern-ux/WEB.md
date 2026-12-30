@@ -58,6 +58,7 @@ right-click menu. With it:
   shorter one gets its command late, and both show the choice at once. Of equal length, or stopped: together.
 - One question for unsaved kit edits, whichever machine has them, before anything changes.
 - A chain goes to both only when each of its patterns is as long on one as on the other. A machine in song mode takes no patterns from the other.
+- The sounds chosen for a new beat (a sound set, Same sounds, Surprise me, Empty) are chosen for both machines, and one Undo takes them back on both.
 - The mute pads (MUTES) hold both machines' tracks in both editors, the Machinedrum's first; on the bar waits for the end of the longer pattern.
 - One song for both: a row added, copied, changed, moved or taken out goes into the same song of the other machine as long as the two songs have the
   same rows (kind, pattern, target). Repeats, tempo and the part of the pattern go along, so that a row lasts equally long on both: the shorter

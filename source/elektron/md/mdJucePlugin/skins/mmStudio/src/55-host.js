@@ -16,7 +16,7 @@
                                       patCopy, patPaste, patCopyTo, patClear): intents of the host's machine, which
                                       asks before one loses something; without it the example engine's library
      undo(), redo(), history()        undo lives with the host; history() = {undo, redo} counts
-     playing(), settled(kind, slot), kitMark(), redraw()   for New beat and Duplicate (deskBeat.js): the pattern the machine plays, whether a
+     playing(), settled(kind, slot), kitMark(), starters(), redraw()   for New beat and Duplicate (deskBeat.js): the pattern the machine plays, whether a
                                       slot's document is the machine's (not on its way), the kit as it sounds now (to compare), and the view shown again
      togglePlay(), ownsClock          the machine is the sequencer
      selectPattern(p, now)            LOAD PATTERN (now: STOP, LOAD PATTERN, PLAY)

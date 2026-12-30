@@ -1,7 +1,9 @@
 "use strict";
 /* New beat and Duplicate (1.0, the journey review's proposals 1 and 3), both editors, by the phone version's rules:
      The next free pattern after the current one (no trig in it), and the first kit with no machine on any track, not by its
-     name. New beat gets the kit as it sounds now, as a copy of its own; other sounds are chosen on the shelf (deskShelf.js).
+     name. New beat gets the kit as it sounds now, as a copy of its own; other sounds are chosen on the shelf (deskShelf.js):
+     one of the engine's sound sets (command kitStarter; set n is the same pair on both machines), the kit of the pattern before,
+     another kit of the machine, or none.
      Duplicate copies the steps too. Without a free kit it shares the kit, and says so. In CLASSIC (Machinedrum) patterns
      recall no kit: only the pattern is taken.
      Unsaved changes of the kit are saved first, so the beat it comes from keeps them.
@@ -13,8 +15,10 @@
      Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
        now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo (steps), waiting}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
+       sets() -> [{name, kit}], the engine's sound sets (the catalogue's starters); not there: none
        mark() -> the kit as it sounds now, as something to compare   settle() -> ms a dump takes to the machine after the page has its document
-     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone(), busy(), patternMode()}
+     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone(), busy(), patternMode(),
+     sounds(what), chosen()}: what is chosen for the new beat (as in pick) is chosen for the other machine's too, and chosen() says that both have it
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -122,31 +126,38 @@ const Beat = (() => {
 	/* ----- its sounds, chosen on the shelf right after New beat ----- */
 	/* the beat whose sounds can be chosen: the last one made, while it is the one that plays */
 	const fresh = () => { const b = last; return host && b && !b.copy && b.k != null && host.now().pat === b.to ? b : null; };
-	/* from: a kit's slot; null: no machine on any track */
-	async function sounds(from) {
-		const b = fresh(); if (!b) return false;
-		b.chosen = from == null ? "empty" : from === b.source ? "same" : from; host.changed();
-		if (busy) { next = { b, from }; return true; }	/* the last one clicked, once the one before is there */
+	const sets = () => host && host.sets && host.sets() || [];
+	/* what: a set's number, "same", "surprise" or "empty" */
+	function pick(what, alone) { const b = fresh(); return !b ? false : what === "surprise" ? surprise(undefined, alone) : sounds(what === "same" ? b.source : what === "empty" ? null : { set: what }, alone); }
+	/* from: a kit's slot; {set}: a sound set; null: no machine on any track */
+	async function sounds(from, alone) {
+		const b = fresh(), set = from && typeof from === "object" ? from.set : null; if (!b || set != null && !sets()[set]) return false;
+		const what = from == null ? "empty" : set != null ? set : from === b.source ? "same" : "surprise";
+		b.chosen = what; b.kit = what === "surprise" ? from : null; host.changed();
+		if (busy) { next = { b, from, alone }; return true; }	/* the last one clicked, once the one before is there */
 		busy = true;
+		const other = !alone && partner?.sounds ? partner.sounds(what) : null;
 		try {
-			const g = Bridge.gesture(), name = from == null ? "" : host.kit(from).name;
-			const ok = from == null ? await all([["kitClear", { k: b.k, g, force: true }]]) : await all([["kitCopyTo", { from, to: b.k, g, force: true, name: kitNameFor(b.to, name, host.name) }]]);
+			/* no sounds: the copy of an empty kit, which can take a name at once (the kit that plays takes none later) */
+			const g = Bridge.gesture(), name = from == null ? "" : set != null ? sets()[set].name.toUpperCase() : host.kit(from).name, own = kitNameFor(b.to, name, host.name);
+			const src = from == null ? freeKit(host.kits, k => k === b.k ? { loaded: true, free: false } : host.kit(k)) : from, to = { g, force: true, name: own };
+			const ok = await all([set != null ? ["kitStarter", { k: b.k, set, ...to }] : src != null ? ["kitCopyTo", { from: src, to: b.k, ...to }] : ["kitClear", { k: b.k, g, force: true }]]);
 			if (!ok) return false;
-			/* the machine loads the copy, with its own name, a moment later. An emptied kit is named after that, then saved, or the next switch asks */
-			const now = () => host.kit(b.k).name.trim(), own = kitNameFor(b.to, name, host.name), there = from == null ? "" : own;
-			if (!await until(() => now() === there && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === there, 2500); }
+			/* the machine loads the copy, with its own name, a moment later. All of it is done to the stored kit: a change of the one that
+			   plays would stay after an Undo */
+			const now = () => host.kit(b.k).name.trim(), named = src == null ? "" : own;
+			if (!await until(() => now() === named && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === named, 2500); }
 			await sleep(60);
-			if (from == null) await send("kitName", { k: b.k, name: own, g });
-			if (from == null || host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
+			if (host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === named, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === named, 1000)) break; }
 			host.changed();
 			return true;
-		} finally { busy = false; const n = next; next = null; if (n && n.b === fresh()) sounds(n.from); }
+		} finally { if (other) { await other; await partner?.chosen?.(); } busy = false; const n = next; next = null; if (n && n.b === fresh()) sounds(n.from, n.alone); }
 	}
 	/* Surprise me: another kit of the machine */
-	function surprise(random = Math.random) {
+	function surprise(random = Math.random, alone = false) {
 		const b = fresh(); if (!b) return false;
-		const list = Array.from({ length: host.kits }, (_, k) => k).filter(k => { const d = host.kit(k); return k !== b.k && k !== b.source && k !== b.chosen && d.loaded && !d.free; });
-		return list.length ? sounds(list[Math.floor(random() * list.length)]) : false;
+		const list = Array.from({ length: host.kits }, (_, k) => k).filter(k => { const d = host.kit(k); return k !== b.k && k !== b.source && k !== b.kit && d.loaded && !d.free; });
+		return list.length ? sounds(list[Math.floor(random() * list.length)], alone) : false;
 	}
 
 	/* ----- Undo: true when it was New beat's or Duplicate's (the page then sends no undo of its own) ----- */
@@ -173,7 +184,7 @@ const Beat = (() => {
 	/* for a partner: is the pattern free here, and a word on this page */
 	const free = p => { const d = host && host.pattern(p); return !!d && d.loaded && !d.has; };
 
-	return { connect(h) { host = h; }, free, say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sounds, surprise, fresh, undo, at, follow,
+	return { connect(h) { host = h; }, free, say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, sounds, surprise, fresh, undo, at, follow,
 		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
 })();
 if (typeof module !== "undefined") module.exports = { Beat };

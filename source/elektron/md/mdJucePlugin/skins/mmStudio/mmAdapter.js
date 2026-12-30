@@ -501,6 +501,7 @@
 		/* New beat and Duplicate (deskBeat.js): the pattern that plays, whether a slot's documents are on their way, and the view again */
 		playing() { return slotIn(machine, "pattern"); },
 		settled(kind, slot) { return docs().sources[kind + ":" + slot] !== "pending"; },
+		starters() { return catalogue?.starters || []; },
 		kitMark() { return JSON.stringify(docs().workingKit?.doc); },
 		redraw() { refresh(); },
 		history() { const h = machine?.history; return { undo: h?.undoCount || 0, redo: h?.redoCount || 0 }; },

@@ -208,6 +208,15 @@ function inPage() {
 		const then = [await made(0), await made(1)]; ck("  one Undo: both are back, and the copies are gone", back && then.every((x, n) => x.kit === before[n].kit && x.undo === before[n].undo), [before, then]);
 		if (copy) { await both(true); await wait(400); await p.keyboard.press("Space"); ck("  it plays on after the Undo, and stops", await both(false)); }
 	}
+	/* a sound set for the new beat: the same one on both, taken back on both */
+	await front(0); const plain = [await made(0), await made(1)], names = async () => { const l = [await made(0), await made(1)].map(x => x.name); return l.join("|"); };
+	await F[0].evaluate(() => { Shelf.beat(false); }); await until(() => Pair.state.sides.every(s => s.pat === 4), 15000); await still(); await wait(600);
+	const copies = await names(); await F[0].click('[data-shset][data-shsound="1"]'); await still(); await wait(600);
+	const fm = await names(); await F[0].click('[data-shsound="empty"]'); await still(); await wait(600); const none = await names();
+	ck("a sound set for a new beat: the same one on both", fm === "A05 FM|A05 FM" && none === "A05|A05", [copies, fm, none]);
+	const undid = []; for (let i = 0; i < 3; i++) { await F[0].evaluate(() => { undoLast(); }); await wait(300); await still(); await wait(1200); undid.push(await names()); }
+	const were = [await made(0), await made(1)]; ck("  three Undos: the set, the copies, no beat", undid[0] === fm && undid[1] === copies && were.every((x, n) => x.kit === plain[n].kit && x.name === plain[n].name && x.undo === plain[n].undo), [undid, were]);
+	await F[0].evaluate(() => Shelf.close()); await wait(300);
 	/* other sounds chosen: the first Undo takes them back, the next one the beat, on both */
 	await front(0); const first = [await made(0), await made(1)];
 	await F[0].evaluate(() => { Beat.newBeat(); }); await until(() => Pair.state.sides.every(s => s.pat === 4), 15000); await still(); await F[0].evaluate(() => Beat.sounds(null)); await still(); await wait(600);

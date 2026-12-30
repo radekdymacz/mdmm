@@ -3067,6 +3067,7 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shelf .shdo{display:inline-flex;align-items:center;gap:6px}
 .shelf .shdo .rowicon{width:14px;height:14px;flex:none}
 .shelf .shsound .rowicon{width:16px;height:16px}
+.shsound .shtop small{overflow:hidden;text-overflow:ellipsis}
 .shelf .shgroup[hidden]{display:none}
 .shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}
@@ -4180,7 +4181,7 @@ function mmPaint(steps,a,b,mode,n){const out=[];for(let s=Math.min(a,b);s<=Math.
    and MMView against it, both ways. Add a call or a member here first. */
 const MM_SEAM={
  "host":[
-  "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","playing","settled","kitMark","redraw","togglePlay",
+  "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","playing","settled","kitMark","starters","redraw","togglePlay",
   "selectPattern","kit","tempo","mutes","keyMode","record","chain","chainClear","seqMode","loadSong","saveSong","waiting",
   "sendNow","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
   "engine","chooseRom","removeRom","useRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
@@ -4256,7 +4257,7 @@ window.MMDemoHost=window.MMHost?null:(()=>{
                                       patCopy, patPaste, patCopyTo, patClear): intents of the host's machine, which
                                       asks before one loses something; without it the example engine's library
      undo(), redo(), history()        undo lives with the host; history() = {undo, redo} counts
-     playing(), settled(kind, slot), kitMark(), redraw()   for New beat and Duplicate (deskBeat.js): the pattern the machine plays, whether a
+     playing(), settled(kind, slot), kitMark(), starters(), redraw()   for New beat and Duplicate (deskBeat.js): the pattern the machine plays, whether a
                                       slot's document is the machine's (not on its way), the kit as it sounds now (to compare), and the view shown again
      togglePlay(), ownsClock          the machine is the sequencer
      selectPattern(p, now)            LOAD PATTERN (now: STOP, LOAD PATTERN, PLAY)
@@ -5027,7 +5028,9 @@ const What = (() => {
 "use strict";
 /* New beat and Duplicate (1.0, the journey review's proposals 1 and 3), both editors, by the phone version's rules:
      The next free pattern after the current one (no trig in it), and the first kit with no machine on any track, not by its
-     name. New beat gets the kit as it sounds now, as a copy of its own; other sounds are chosen on the shelf (deskShelf.js).
+     name. New beat gets the kit as it sounds now, as a copy of its own; other sounds are chosen on the shelf (deskShelf.js):
+     one of the engine's sound sets (command kitStarter; set n is the same pair on both machines), the kit of the pattern before,
+     another kit of the machine, or none.
      Duplicate copies the steps too. Without a free kit it shares the kit, and says so. In CLASSIC (Machinedrum) patterns
      recall no kit: only the pattern is taken.
      Unsaved changes of the kit are saved first, so the beat it comes from keeps them.
@@ -5039,8 +5042,10 @@ const What = (() => {
      Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
        now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo (steps), waiting}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
+       sets() -> [{name, kit}], the engine's sound sets (the catalogue's starters); not there: none
        mark() -> the kit as it sounds now, as something to compare   settle() -> ms a dump takes to the machine after the page has its document
-     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone(), busy(), patternMode()}
+     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone(), busy(), patternMode(),
+     sounds(what), chosen()}: what is chosen for the new beat (as in pick) is chosen for the other machine's too, and chosen() says that both have it
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -5148,31 +5153,38 @@ const Beat = (() => {
 	/* ----- its sounds, chosen on the shelf right after New beat ----- */
 	/* the beat whose sounds can be chosen: the last one made, while it is the one that plays */
 	const fresh = () => { const b = last; return host && b && !b.copy && b.k != null && host.now().pat === b.to ? b : null; };
-	/* from: a kit's slot; null: no machine on any track */
-	async function sounds(from) {
-		const b = fresh(); if (!b) return false;
-		b.chosen = from == null ? "empty" : from === b.source ? "same" : from; host.changed();
-		if (busy) { next = { b, from }; return true; }	/* the last one clicked, once the one before is there */
+	const sets = () => host && host.sets && host.sets() || [];
+	/* what: a set's number, "same", "surprise" or "empty" */
+	function pick(what, alone) { const b = fresh(); return !b ? false : what === "surprise" ? surprise(undefined, alone) : sounds(what === "same" ? b.source : what === "empty" ? null : { set: what }, alone); }
+	/* from: a kit's slot; {set}: a sound set; null: no machine on any track */
+	async function sounds(from, alone) {
+		const b = fresh(), set = from && typeof from === "object" ? from.set : null; if (!b || set != null && !sets()[set]) return false;
+		const what = from == null ? "empty" : set != null ? set : from === b.source ? "same" : "surprise";
+		b.chosen = what; b.kit = what === "surprise" ? from : null; host.changed();
+		if (busy) { next = { b, from, alone }; return true; }	/* the last one clicked, once the one before is there */
 		busy = true;
+		const other = !alone && partner?.sounds ? partner.sounds(what) : null;
 		try {
-			const g = Bridge.gesture(), name = from == null ? "" : host.kit(from).name;
-			const ok = from == null ? await all([["kitClear", { k: b.k, g, force: true }]]) : await all([["kitCopyTo", { from, to: b.k, g, force: true, name: kitNameFor(b.to, name, host.name) }]]);
+			/* no sounds: the copy of an empty kit, which can take a name at once (the kit that plays takes none later) */
+			const g = Bridge.gesture(), name = from == null ? "" : set != null ? sets()[set].name.toUpperCase() : host.kit(from).name, own = kitNameFor(b.to, name, host.name);
+			const src = from == null ? freeKit(host.kits, k => k === b.k ? { loaded: true, free: false } : host.kit(k)) : from, to = { g, force: true, name: own };
+			const ok = await all([set != null ? ["kitStarter", { k: b.k, set, ...to }] : src != null ? ["kitCopyTo", { from: src, to: b.k, ...to }] : ["kitClear", { k: b.k, g, force: true }]]);
 			if (!ok) return false;
-			/* the machine loads the copy, with its own name, a moment later. An emptied kit is named after that, then saved, or the next switch asks */
-			const now = () => host.kit(b.k).name.trim(), own = kitNameFor(b.to, name, host.name), there = from == null ? "" : own;
-			if (!await until(() => now() === there && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === there, 2500); }
+			/* the machine loads the copy, with its own name, a moment later. All of it is done to the stored kit: a change of the one that
+			   plays would stay after an Undo */
+			const now = () => host.kit(b.k).name.trim(), named = src == null ? "" : own;
+			if (!await until(() => now() === named && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === named, 2500); }
 			await sleep(60);
-			if (from == null) await send("kitName", { k: b.k, name: own, g });
-			if (from == null || host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
+			if (host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === named, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === named, 1000)) break; }
 			host.changed();
 			return true;
-		} finally { busy = false; const n = next; next = null; if (n && n.b === fresh()) sounds(n.from); }
+		} finally { if (other) { await other; await partner?.chosen?.(); } busy = false; const n = next; next = null; if (n && n.b === fresh()) sounds(n.from, n.alone); }
 	}
 	/* Surprise me: another kit of the machine */
-	function surprise(random = Math.random) {
+	function surprise(random = Math.random, alone = false) {
 		const b = fresh(); if (!b) return false;
-		const list = Array.from({ length: host.kits }, (_, k) => k).filter(k => { const d = host.kit(k); return k !== b.k && k !== b.source && k !== b.chosen && d.loaded && !d.free; });
-		return list.length ? sounds(list[Math.floor(random() * list.length)]) : false;
+		const list = Array.from({ length: host.kits }, (_, k) => k).filter(k => { const d = host.kit(k); return k !== b.k && k !== b.source && k !== b.kit && d.loaded && !d.free; });
+		return list.length ? sounds(list[Math.floor(random() * list.length)], alone) : false;
 	}
 
 	/* ----- Undo: true when it was New beat's or Duplicate's (the page then sends no undo of its own) ----- */
@@ -5199,7 +5211,7 @@ const Beat = (() => {
 	/* for a partner: is the pattern free here, and a word on this page */
 	const free = p => { const d = host && host.pattern(p); return !!d && d.loaded && !d.has; };
 
-	return { connect(h) { host = h; }, free, say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sounds, surprise, fresh, undo, at, follow,
+	return { connect(h) { host = h; }, free, say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, sounds, surprise, fresh, undo, at, follow,
 		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
 })();
 if (typeof module !== "undefined") module.exports = { Beat };
@@ -5449,7 +5461,8 @@ if (typeof module !== "undefined") module.exports = { Scales };
    Plain DOM, ES2020 (an older WebKit, deskCompat.js). */
 const Shelf = (() => {
 	const two = n => String(n).padStart(2, "0"), BANK = 16;
-	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null, choosing = null;
+	const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null, choosing = null, offered = "";
 	const pads = { pat: [], kit: [] };
 	const set = (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); };
 	const text = (e, v) => { if (e.textContent !== v) e.textContent = v; };
@@ -5474,7 +5487,7 @@ const Shelf = (() => {
 			`<section class="shgroup" id="shkits" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
 			`<button type="button" class="shall" data-shsave title="${T.save || "Save the kit"}">Save</button>` +
 			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>` +
-			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><div class="shpads">` +
+			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><div class="shpads"><span id="shsets" hidden></span>` +
 			[["same", "copy", "Same sounds", "The kit of the pattern before, as a copy"], ["surprise", "dice", "Surprise me", "Another of the machine's kits, as a copy. Again: another one"], ["empty", "page", "Empty", "No machine on any track: build the kit yourself"]].map(([id, icon, name, tip]) =>
 				`<button type="button" class="shpad shsound" data-shsound="${id}" aria-pressed="false" title="${tip}">${rowIcon(icon)}<span class="shname">${name}</span></button>`).join("") + "</div></section>";
 		for (const b of el.querySelectorAll("[data-shpad]")) { const kind = b.dataset.shpad.split(":")[0]; pads[kind].push({ b, id: b.querySelector("b"), sub: b.querySelector("small"), on: b.querySelector(".on"), off: b.querySelector(".off"), name: b.querySelector(".shname") }); }
@@ -5494,7 +5507,11 @@ const Shelf = (() => {
 		el.querySelector("#shkits").hidden = !!choosing; el.querySelector("#shsounds").hidden = !choosing;
 		if (choosing) {
 			text(el.querySelector("#shbeat"), `${host.pattern(b.to).name}: choose its sounds`);
-			const c = b.chosen == null ? "same" : typeof b.chosen === "number" ? "surprise" : b.chosen;
+			const c = b.chosen == null ? "same" : String(b.chosen), sets = Beat.sets(), names = sets.map(s => s.name + s.kit).join();
+			if (names !== offered) {	/* the engine's sound sets, once the machine has said them */
+				offered = names; for (const x of el.querySelectorAll("[data-shset]")) x.remove();
+				el.querySelector("#shsets").insertAdjacentHTML("afterend", sets.map((s, i) => `<button type="button" class="shpad shsound" data-shset data-shsound="${i}" aria-pressed="false" title="${esc(s.name)}: a set of sounds, ${esc(s.kit)} here"><span class="shtop"><small>${esc(s.kit)}</small></span><span class="shname">${esc(s.name)}</span></button>`).join(""));
+			}
 			for (const x of el.querySelectorAll(".shsound")) { const on = x.dataset.shsound === c; set(x, "aria-pressed", String(on)); x.classList.toggle("cur", on); }
 		}
 		for (const x of el.querySelectorAll("[data-shbeat]")) x.disabled = !ready;
@@ -5599,7 +5616,7 @@ const Shelf = (() => {
 	async function sound(id) {
 		const b = choosing; if (!b) return;
 		if (id === "kits") { choosing = null; draw(); return; }
-		await (id === "surprise" ? Beat.surprise() : Beat.sounds(id === "same" ? b.source : null));
+		await Beat.pick(/^\d+$/.test(id) ? +id : id);
 		draw();
 	}
 	/* the arrows move over the pads (8 to a row), Esc closes: only while the focus is on the shelf */
@@ -10885,7 +10902,7 @@ const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data
 if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
  now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,waiting:HOST.waiting()}),
  pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
- settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
+ settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),sets:()=>HOST.starters(),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
  Keys.bind({id:"mute-pads",short:"Mute pads",scope:"any",keys:["M"],code:"KeyM",mod:"shift",group:"All",does:"Mute pads: every track under your fingers. Tap: mute, hold: solo",when:kbOn,run:()=>Shelf.press("mutes")});
  Keys.bind({id:"new-beat",short:"New beat",scope:"any",keys:["N"],code:"KeyN",group:"Anywhere",does:"New beat: the next free pattern, with a kit of its own",when:engReady,run:()=>Shelf.beat(false)});
  Keys.bind({id:"duplicate-pattern",short:"Duplicate pattern",scope:"any",keys:["N"],code:"KeyN",mod:"alt",group:"Anywhere",does:"Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end",when:engReady,run:()=>Shelf.beat(true)})}
