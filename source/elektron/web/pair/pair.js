@@ -114,10 +114,22 @@ window.Pair = (() => {
 	async function free() {
 		for (let i = 0; i < 60; i++) { const r = await post(sides[1], { op: "stop" }); if (!r.ok || !/taking an edit/.test(r.note || "")) return; await pause(25); }
 	}
+	/* STOP twice ends the Monomachine's chain: one that was there goes out again before the start, and is there before PLAY */
+	const chained = s => { const c = !s.song && s.machine && s.machine.desk && s.machine.desk.chain; return c && c.active && c.patterns.length > 1 ? c.patterns : null; };
+	/* a chain just made or ended is not in the machine's news yet: for a moment the order counts */
+	const ordered = (s, m) => { if (["chain", "chainClear", "select"].includes(m.op)) s.order = { chain: m.op === "chain" && m.patterns.length > 1 ? m.patterns : null, t: Date.now() }; };
+	const wanted = s => s.order && Date.now() - s.order.t < 1500 && !s.song ? s.order.chain : chained(s);
+	async function rechain(chains) {
+		for (let i = 0; i < 12 && chains[1] && chained(sides[1]); i++) await pause(25);	/* what the stop did is told a moment later */
+		const lost = sides.filter((s, i) => chains[i] && !chained(s)); if (!lost.length) return;
+		together(() => { for (const s of lost) post(s, { op: "chain", patterns: chains[s.i] }); });
+		for (let i = 0; i < 60 && !lost.every(chained); i++) await pause(25);
+	}
 	const TRANSPORT = ["play", "stop", "pause", "resume", "playFrom", "record"], SHARED = [...TRANSPORT, "select", "chain", "chainClear", "tempo", "nudge"];
 	/* does the sync take this command? record: only the one that starts the machine; it writes on its own machine alone */
 	function takes(s, m) {
 		if (m.kitsOf) return true;
+		ordered(s, m);
 		if (!sync || !both() || !SHARED.includes(m.op)) return false;
 		if (m.op === "record") return !s.playing && (!s.i || m.mode === "live");
 		if (["select", "chain", "chainClear"].includes(m.op) && sides.some(x => x.song)) return false;	/* a song has its own patterns */
@@ -129,6 +141,7 @@ window.Pair = (() => {
 		if (TRANSPORT.includes(m.op)) { transport(s, o, m); return; }
 		if (m.op === "tempo") { bpm = m.bpm; pass(s, m); post(o, { op: "tempo", bpm }); return; }
 		if (m.op === "nudge") { pass(s, m); post(o, { op: "nudge", pct: m.pct }); return; }
+		ordered(o, m);
 		if (m.op === "select") { pattern(s, o, m); return; }
 		drop();
 		together(() => { pass(s, m); post(o, m.op === "chain" ? { op: m.op, patterns: m.patterns } : { op: m.op }); });
@@ -187,17 +200,25 @@ window.Pair = (() => {
 		const mine = ++turn, on = ["play", "playFrom", "record"].includes(m.op);
 		if (!on) { together(() => { pass(s, m); post(o, { op: m.op }); }); return; }
 		even();
+		const chains = sides.map(wanted);
 		if (s.playing || o.playing) { await stopBoth(); await pause(40); if (mine !== turn) return; }
 		await free(); if (mine !== turn) return;
-		const go = c => together(() => { const r = c(); post(o, { op: "play" }); return r; });
+		let late = false;	/* a machine took the command but plays only once an edit is in */
+		const go = async c => {
+			await rechain(chains);
+			const l = await together(() => Promise.all([c(), post(o, { op: "play" })]));
+			late = l.some(x => /taking an edit/.test(x.note || ""));
+			return l[0];
+		};
 		s.asked = 0;
 		const r = await go(() => pass(s, m));
 		if (s.asked || !r.ok) { stopBoth(); return; }	/* it asks first (TRANSPORT is IGNORE): the answer sends the command again */
 		/* in its first second a machine can miss the command: both start again, until both play or someone presses a key */
 		for (let i = 0; i < 6; i++) {
 			await pause(350);
-			if (mine !== turn || (s.playing && o.playing)) return;
-			if (s.playing || o.playing) { await stopBoth(); await pause(60); }
+			if (mine !== turn || (!late && s.playing && o.playing)) return;
+			if (late || s.playing || o.playing) { await stopBoth(); await pause(60); }
+			if (late) await free();
 			if (mine !== turn) return;
 			const { id, ...again } = m;
 			await go(() => post(s, again));

@@ -179,6 +179,17 @@ function inPage() {
 	await send(1, { op: "seqMode", song: false }); await until(() => !Pair.state.sides[1].song, 4000);
 	await send(0, { op: "chain", patterns: [0, 1] }); await wait(500);
 	await p.keyboard.press("Space"); await both(true); await wait(400); let own = false; for (let i = 0; i < 40 && !own; i++) { await wait(100); const x = (await st()).sides; own = x[0].pat === 1 && x[1].pat !== 1; } ck("a chain of unequal lengths stays on its machine", own, (await st()).sides.map(s => s.pat)); await p.keyboard.press("Space"); await both(false); await send(0, { op: "chainClear" }); await wait(300);
+	/* of equal lengths, from stop, and played again while it plays: both follow it (a stop before the start would end the Monomachine's) */
+	for (const i of [0, 1]) for (const p of [4, 5]) await send(i, { op: "length", p, v: 16 });
+	await wait(1500);
+	for (const i of [0, 1]) {
+		await front(i); const r = await send(i, { op: "chain", patterns: [4, 5] }); await wait(i ? 0 : 900);
+		const follows = async () => { const seen = new Set(); for (let n = 0; n < 90 && !(seen.has("4,4") && seen.has("5,5")); n++) { const x = (await st()).sides; if (x.every(y => y.playing)) seen.add(x.map(y => y.pat).join()); await wait(100); } return [...seen]; };
+		await send(i, { op: "play" }); await both(true); const one = await follows(); await send(i, { op: "play" }); await wait(300); await both(true); await wait(1500); const two = await follows();
+		ck(`a chain from stop, on the ${i ? "MM" : "MD"}: both play it, also started again`, r.ok && [one, two].every(l => l.includes("4,4") && l.includes("5,5")), [r.note, r.errors, one, two]);
+		await send(i, { op: "stop" }); await both(false); await send(i, { op: "chainClear" }); await wait(500);
+	}
+	await front(0);
 	await send(0, { op: "select", p: 0 }); await pat(0);
 	await F[0].evaluate(() => { const s = document.querySelector("#engsel"); s.value = "pairSync"; s.dispatchEvent(new Event("change", { bubbles: true })); });
 	ck("the engine menu switches the sync off", !(await st()).sync && await F[1].evaluate(() => document.querySelector('#engsel option[value="pairSync"]').textContent) === "MD + MM SYNC: OFF");
