@@ -52,6 +52,9 @@ namespace mdNative
 			{"DPRO-DDRW", "digital", "Two digital waves"}, {"DPRO-DENS", "digital", "Digital ensemble"}, {"FM+STAT", "fm", "FM static"},
 			{"FM+PAR", "fm", "FM parallel"}, {"FM+DYN", "fm", "FM dynamic"}, {"VO-6", "voice", "Voice"}};
 
+		// tracks of the original Monomachine kits that stay nearly silent with their VOL all the way up, also on a long note
+		constexpr const char* g_tooQuiet[] = {"FACTORY 5", "MULTI BBOX 4", "SPEIS 6", "FREEJAZZ 2", "BROKEN 1", "MULTI MONO 2", "HORNYACID 4"};
+
 		template<size_t N> const Word* find(const Word (&_words)[N], const std::string& _code)
 		{
 			const auto it = std::find_if(std::begin(_words), std::end(_words), [&](const Word& _w) { return _code == _w.code; });
@@ -156,6 +159,13 @@ namespace mdNative
 			}
 		}
 		balance(l.sounds, dB);
+		// two of the same machine in one kit: the track tells them apart ("HITHOT 3")
+		std::vector<bool> twice(l.sounds.size());
+		for(size_t i = 0; i < l.sounds.size(); ++i)
+			twice[i] = std::count_if(l.sounds.begin(), l.sounds.end(), [&](const auto& _s) { return _s.kit == l.sounds[i].kit && _s.name == l.sounds[i].name; }) > 1;
+		for(size_t i = 0; i < l.sounds.size(); ++i)
+			if(twice[i])
+				l.sounds[i].from += " " + std::to_string(l.sounds[i].track + 1);
 		return l;
 	}
 
@@ -189,6 +199,8 @@ namespace mdNative
 					continue;
 				if(std::any_of(l.sounds.begin(), l.sounds.end(), [&](const auto& _s)
 					{ return l.kits[_s.kit].machines[_s.track] == k.machines[t] && l.kits[_s.kit].tracks[_s.track].pages == k.tracks[t].pages; }))
+					continue;
+				if(measured && std::any_of(std::begin(g_tooQuiet), std::end(g_tooQuiet), [&](const char* _q) { return name + " " + std::to_string(t + 1) == _q; }))
 					continue;
 				// a hundred of them are saws: the kit's name says more than the machine's
 				l.sounds.push_back({name + " " + std::to_string(t + 1), what->kind, what->text, m->name, n, t, k.tracks[t].pages[g_mmAmp][g_mmVol]});

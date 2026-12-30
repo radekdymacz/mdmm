@@ -33,7 +33,7 @@ const Pages = {
 	play() {
 		const d = D(), s = S(), move = s.way === "move";
 		if (d.mm) return `${this.trackKeys()}${move ? this.move() : this.gridHtml("home") + this.gridKeys()}${seg("way", [["pads", "Grid"], ["move", "Joystick"]], s.way, "sm")}`;
-		return `${move ? this.trackKeys() + this.move() : `<div class="fill g4 g4x4" data-g="pads">${this.padKeys()}</div>`}<div class="row fix" style="gap:6px"><div class="fill">${seg("way", [["pads", "Pads"], ["move", "Move"]], s.way, "sm")}</div>${btn("flag", "roll", "Roll", "hold" + (s.roll ? " on" : ""), "Roll: repeat while a pad is held", `style="width:64px;height:40px" aria-pressed="${s.roll}"`)}${btn("flag", "bend", "Bend", "hold" + (s.bend ? " on" : ""), "Bend: push a held pad sideways", `style="width:64px;height:40px" aria-pressed="${s.bend}"`)}</div>`;
+		return `${move ? this.trackKeys() + this.move() : `<div class="fill g4 g4x4" data-g="pads">${this.padKeys()}</div>`}<div class="row fix" style="gap:6px"><div class="fill">${seg("way", [["pads", "Pads"], ["move", "Move"]], s.way, "sm")}</div>${s.roll ? btn("rate", "", RATES[s.rate][0], "hold", "Speed of the roll", 'style="width:52px;height:40px;font-family:var(--mono);padding:0"') : ""}${btn("flag", "roll", "Roll", "hold" + (s.roll ? " on" : ""), "Roll: repeat while a pad is held", `style="width:64px;height:40px" aria-pressed="${s.roll}"`)}${btn("flag", "bend", "Bend", "hold" + (s.bend ? " on" : ""), "Bend: push a held pad sideways", `style="width:64px;height:40px" aria-pressed="${s.bend}"`)}</div>`;
 	},
 
 	/* ---- the note grid: every pad is in the scale; squares go up in fourths, hexagons put the octave straight above ---- */
@@ -54,7 +54,7 @@ const Pages = {
 	},
 	gridKeys() {
 		const s = S(), n = isFlat(s.root, s.scale) ? NOTE_FLAT : NOTE;
-		return `<div class="row fix" style="gap:5px">${btn("sheet", "scale", esc(n[s.root] + " " + s.scale), "key soft fill", "Key and scale", 'style="font-size:17px;height:52px"')}${btn("flag", "hex", ico(s.hex ? K.hex : K.squares, 18) + "Shape", "key", "Squares or hexagons", 'style="width:48px"')}${btn("chord", "", ico(K.chord, 18) + "Chord", "key" + (s.chord ? " on" : ""), "Chords", `style="width:48px" aria-pressed="${s.chord}"`)}${btn("flag", "arp", ico(K.arp, 18) + "Arp", "key" + (s.arp ? " on" : ""), "Arpeggio", `style="width:48px" aria-pressed="${s.arp}"`)}<div class="key" style="flex-direction:row;gap:0">${btn("oct", -1, ico(K.minus, 18), "c", "Octave down", 'style="width:34px;height:52px"')}<span style="font-size:16px;width:26px;text-align:center">C${s.oct}</span>${btn("oct", 1, ico(K.plus, 18), "c", "Octave up", 'style="width:34px;height:52px"')}</div></div>`;
+		return `<div class="row fix" style="gap:5px">${btn("sheet", "scale", esc(n[s.root] + " " + s.scale), "key soft fill", "Key and scale", 'style="font-size:17px;height:52px"')}${s.arp ? btn("rate", "", `<span style="font:600 15px var(--mono)">${RATES[s.rate][0]}</span>Speed`, "key", "Speed of the arpeggio", 'style="width:48px"') : btn("flag", "hex", ico(s.hex ? K.hex : K.squares, 18) + "Shape", "key", "Squares or hexagons", 'style="width:48px"')}${btn("chord", "", ico(K.chord, 18) + "Chord", "key" + (s.chord ? " on" : ""), "Chords", `style="width:48px" aria-pressed="${s.chord}"`)}${btn("flag", "arp", ico(K.arp, 18) + "Arp", "key" + (s.arp ? " on" : ""), "Arpeggio", `style="width:48px" aria-pressed="${s.arp}"`)}<div class="key" style="flex-direction:row;gap:0">${btn("oct", -1, ico(K.minus, 18), "c", "Octave down", 'style="width:34px;height:52px"')}<span style="font-size:16px;width:26px;text-align:center">C${s.oct}</span>${btn("oct", 1, ico(K.plus, 18), "c", "Octave up", 'style="width:34px;height:52px"')}</div></div>`;
 	},
 
 	/* ---- the sequencer: the tracks, then the steps (the Monomachine: notes) or the locks of the chosen one ---- */
@@ -235,7 +235,7 @@ const Pages = {
 			h = `<p style="color:var(--tx);font-size:18px;line-height:24px">${m.message || "Go on?"}</p>${(m.alternatives || []).map((a, i) => btn("answer", i, esc(a.label), "op on")).join("")}${btn("answer", -1, esc(m.confirm || "Go on"), "op")}${btn("close", "", "Cancel", "op", "", 'style="background:none;color:inherit;box-shadow:inset 0 0 0 1px var(--ln)"')}`;
 		} else if (U.sheet === "value") {
 			const v = value(U.val), x = v.get(); title = v.title || v.name;
-			h = `<div class="big">${esc(v.fmt(x))}</div>` + (v.choices ? `<div class="scroll" style="max-height:40vh"><div class="g4">${v.choices.map((n, i) => btn("choice", i, esc(n), "op" + (d.ix(x, v.choices.length) === i ? " on" : ""))).join("")}</div></div>` : `<div class="keys">${[-10, -1, 1, 10].map(n => btn("nudge", n, n > 0 ? "+" + n : "−" + -n, "op", "", 'style="height:58px;font:600 20px var(--mono)"')).join("")}</div>`) + (v.off && v.locked ? btn("unlock", "", ico(K.bin, 18) + "Remove the lock", "op") : "");
+			h = `<div class="big">${esc(v.fmt(x))}</div>` + (v.choices ? `<div class="scroll" style="max-height:40vh"><div class="g4">${v.choices.map((n, i) => btn("choice", i, esc(n), "op" + (d.ix(x, v.choices.length) === i ? " on" : ""))).join("")}</div></div>` : `<div class="keys">${(v.quick ? [-1, 1] : [-10, -1, 1, 10]).map(n => btn("nudge", n, n > 0 ? "+" + n : "−" + -n, "op", "", 'style="height:58px;font:600 20px var(--mono)"')).join("")}</div>${v.quick ? `<div class="keys">${v.quick.filter(n => n <= v.max).map(n => btn("exact", n, n, "op" + (n === x ? " on" : ""), "", 'style="height:58px;font:600 20px var(--mono)"')).join("")}</div>` : ""}`) + (v.off && v.locked ? btn("unlock", "", ico(K.bin, 18) + "Remove the lock", "op") : "");
 		} else if (U.sheet === "name") {
 			const n = U.naming; if (!n) return ""; title = n.title;
 			h = `<input id="kitname" type="text" value="${esc(n.value)}" maxlength="${n.max}" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="${esc(title)}">${btn("named", "", ico(K.ok, 18) + "Rename", "op on")}`;
@@ -261,6 +261,11 @@ const Pages = {
 	after() {
 		for (const g of $$("#page .grid")) { const r = g.getBoundingClientRect(), k = g.dataset.grid, z = this.size[k]; if (r.height && (!z || Math.abs(z.h - r.height) > 2 || Math.abs(z.w - r.width) > 2)) { this.size[k] = { w: r.width, h: r.height }; paint(); } }
 		const roll = $("#page [data-roll]"), s = S();
+		/* a list starts at what is chosen: the pattern in Arrange, the sound or the machine that the track has */
+		for (const l of $$('#page .pats, #over [data-at="on"]')) if (l._at !== l.dataset.k) {
+			l._at = l.dataset.k; const o = l.querySelector(".on"); if (!o) continue;
+			const a = l.getBoundingClientRect(), b = o.getBoundingClientRect(); l.scrollLeft += b.left - a.left - (a.width - b.width) / 2; l.scrollTop += b.top - a.top - (a.height - b.height) / 2;
+		}
 		if (roll && !roll._at) { roll._at = 1; const n = D().notes(s.tr), near = n.filter(q => q.s < 16), v = (near.length ? near : n).map(q => q.n).sort((a, b) => a - b), all = v.length ? v[v.length - 1] - v[0] + 2 <= roll.clientHeight / 28 : false, mid = !v.length ? 60 : all ? (v[0] + v[v.length - 1]) / 2 : v[v.length >> 1];	/* all of them, else where most are */ roll.scrollTop = s.roll0 ? s.roll0[1] : Math.max(0, (this.TOP - mid + .5) * 28 - roll.clientHeight / 2); roll.scrollLeft = s.roll0 ? s.roll0[0] : 0; roll.addEventListener("scroll", () => { if (roll.isConnected && roll.clientHeight) s.roll0 = [roll.scrollLeft, roll.scrollTop]; }); }
 	}
 };
@@ -286,12 +291,16 @@ const Acts = {
 	redo() { U.menu = false; if (Beats.redo()) { paint(); return; } const w = mc().labels[Undos(U.mach) + 1]; mc().send({ op: "redo" }).then(r => { if (r.ok) say(w ? "AGAIN: " + w : "REDO"); }); },
 	menu() { U.menu = !U.menu; paint(); }, tabs() { U.tabs = !U.tabs; paint(); }, close() { U.sheet = U.sheet === "value" && U.under || (U.sheet === "name" && U.naming ? U.naming.back : ""); U.under = ""; U.naming = null; U.sure = false; paint(); },
 	sheet(v) { U.menu = false; U.noFile = ""; if (v === "machine") Sounds.now = null; U.sheet = v; U.sure = false; paint(); },
+	/* the display: its tempo opens Tempo, its pattern Patterns, its kit Kits */
+	display(v, el, e) { const q = e && e.clientX && [...el.querySelectorAll("[data-d]")].find(x => { const r = x.getBoundingClientRect(); return e.clientX > r.left - 6 && e.clientX < r.right + 6 && e.clientY > r.top - 4 && e.clientY < r.bottom + 4; }); if (q) { U.drawer = q.dataset.d; U.saveAs = false; } Acts.sheet("pattern"); },
 	top(v) { const T = TOPS, a = T.indexOf(U.top), b = T.indexOf(v), was = U.page; U.top = v; go("", null, was ? "out" : a === b ? null : b > a ? "left" : "right"); },
 	mach(v) { if (+v === U.mach) return; quiet(); Keep.drop(); U.mach = +v; const beat = U.sheet === "beat"; go("", null, +v ? "left" : "right"); mc().sound(); if (beat) { U.sheet = "beat"; paint(); } if (U.quiet[U.mach]) say(`${NAMES[U.mach].toUpperCase()} IS SILENT, SEE MIX`); },
 	back() { go(UP[U.page]); }, prev() { nextTrack(-1); }, next() { nextTrack(1); },
 	page(v) { go(v, v === "sound" && S().sec === "lfo" ? {} : null); },
 	flag(v) { const s = S(); s[v] = !s[v]; if (v === "hex") Pages.size = {}; if (v === "arp" && !s.arp) Arp.stop(); Choices.save(); paint(); say({ roll: s.roll ? "HOLD A PAD TO ROLL" : "ROLL OFF", bend: s.bend ? "PUSH A HELD PAD SIDEWAYS" : "BEND OFF", hex: s.hex ? "HEXAGONS" : "SQUARES", arp: s.arp ? "ARP ON" : "ARP OFF" }[v]); },
-	chord() { const s = S(); s.chord = !s.chord; mc().send({ op: "poly", on: s.chord, t: s.tr }).then(r => { if (r.ok) say(!s.chord ? "CHORDS OFF" : (n => n && n < 6 ? `CHORDS OF ${n} ${n === 1 ? "NOTE" : "NOTES"}, THE REST PLAYS ON` : `CHORDS ON TRACK ${s.tr + 1}`)(D().M.polyVoices)); }); Choices.save(); paint(); },
+	/* the key is for the fingers. Chords that are written in a pattern stay chords, so a line of single notes can go over them */
+	chord() { const s = S(); s.chord = !s.chord; if (!s.chord && D().hasChords()) { Choices.save(); paint(); say("SINGLE NOTES. WRITTEN CHORDS STAY"); return; } mc().send({ op: "poly", on: s.chord, t: s.tr }).then(r => { if (r.ok) say(!s.chord ? "CHORDS OFF" : (n => n && n < 6 ? `CHORDS OF ${n} ${n === 1 ? "NOTE" : "NOTES"}, THE REST PLAYS ON` : `CHORDS ON TRACK ${s.tr + 1}`)(D().M.polyVoices)); }); Choices.save(); paint(); },
+	rate() { const s = S(); s.rate = (s.rate + 1) % RATES.length; Choices.save(); paint(); say(`${isMM() ? "ARP" : "ROLL"} ${RATES[s.rate][0]}`); },
 	oct(v) { const s = S(); s.oct = clamp(s.oct + +v, 0, 7); Choices.save(); paint(); }, root(v) { S().root = +v; Choices.save(); paint(); }, scale(v) { S().scale = v; Pages.size = {}; Choices.save(); paint(); },
 	bar(v) { S().bar = +v; paint(); }, tool(v) { S().tool = v; paint(); }, sec(v) { const s = S(); s.sec = v; s.sel = -1; Choices.save(); paint(); }, fx(v) { S().fx = +v; paint(); },
 	mark(v) { const d = D(), s = S(), g = mc().gesture(); if (v === "off") { const on = d.marks(s.tr).off.has(s.at); d.setStep(s.tr, s.at, on ? null : { off: true }, g); return; } if (d.mm && v === "trig") { const on = d.marks(s.tr).trig.has(s.at); if (on) d.setStep(s.tr, s.at, null, g); else d.setStep(s.tr, s.at, { n: [12 * (s.oct + 1) + s.root], a: true, f: true, l: true }, g); return; } toggleMark(v, s.tr, s.at, g); },
@@ -329,8 +338,10 @@ const Acts = {
 	rowDel(v) { U.swiped = ""; U.sheet = ""; mc().send({ op: "rowDelete", s: D().songSlot, i: +v }).then(() => { shown.delete("#page"); say("ROW DELETED. UNDO BRINGS IT BACK"); paint(); }); },
 	rowAdd() { const d = D(), i = d.rows.length; mc().send({ op: "rowInsert", s: d.songSlot, i, row: Pages.newRow(d.pat) }).then(r => { if (r.ok) { S().row = i; U.sheet = "row"; paint(); } }); },
 	rowPat(v) { const d = D(), r = d.rows[S().row], p = clamp(r.pattern + +v, 0, 127), n = Pages.newRow(p); mc().send({ op: "rowSet", s: d.songSlot, i: S().row, row: d.mm ? { ...r, pattern: p, length: n.length } : { ...r, pattern: p, start: 0, end: n.end } }); },
-	nudge(v) { const x = value(U.val); x.set(clamp(x.get() + +v, x.min ?? 0, x.max ?? 127), 0); mc().flush(); paint(); if (/^[pk]/.test(U.val)) hear(+U.val.split(".")[1]); },
-	choice(v) { const x = value(U.val), d = D(); x.set(d.raw(+v, x.choices.length), 0); mc().flush(); paint(); }, unlock() { value(U.val).off(); Acts.close(); },
+	/* one visit to the sheet is one undo step */
+	exact(v) { const x = value(U.val); U.valG = U.valG || mc().gesture(); x.set(clamp(+v, x.min ?? 0, x.max ?? 127), U.valG); mc().flush(); paint(); },
+	nudge(v) { const x = value(U.val); U.valG = U.valG || mc().gesture(); x.set(clamp(x.get() + +v, x.min ?? 0, x.max ?? 127), U.valG); mc().flush(); paint(); if (/^[pk]/.test(U.val)) hear(+U.val.split(".")[1]); },
+	choice(v) { const x = value(U.val), d = D(); U.valG = U.valG || mc().gesture(); x.set(d.raw(+v, x.choices.length), U.valG); mc().flush(); paint(); }, unlock() { value(U.val).off(); Acts.close(); },
 	speed() { const d = D(), l = ["1X", "2X", "3/4X", "3/2X"], now = d.P.tempoMultiplier || d.P.multiplier; mc().send({ op: "speed", p: d.pat, v: l[(l.indexOf(now) + 1) % 4] }); },
 	saveKit() { mc().send({ op: "saveKit" }).then(r => { if (r.ok) say("KIT SAVED"); }); },
 	kitName() { Tools.askName("Name of the kit", D().kitName || "", D().mm ? 11 : 16, "pattern", name => mc().send({ op: "kitName", k: D().kit, name }).then(r => { if (r.ok) say("KIT " + name); })); },
@@ -339,7 +350,7 @@ const Acts = {
 	pasteTrack() { const d = D(); mc().send({ op: "trackPaste", p: d.pat, k: d.kit, to: [S().tr], what: Pages.parts(d) }).then(r => { if (r.ok && r.note) say("PASTED"); }); Acts.menu(); },
 	clearTrack() { const d = D(); mc().send({ op: "trackClear", p: d.pat, k: d.kit, t: S().tr, what: [d.mm ? "notes" : "trigs", "slide", "locks"].concat(d.mm ? [] : ["accent"]) }).then(r => { if (r.ok && r.note) say("CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
 	/* the pattern that was tapped, also while it still waits; v: this one */
-	copyPat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patCopy", p }).then(r => { if (r.ok) say(patName(p) + " COPIED"); }); U.menu = false; paint(); }, pastePat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patPaste", p }).then(r => { if (r.ok && r.note) say("PASTED IN " + patName(p)); }); U.menu = false; paint(); }, clearPat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patClear", p }).then(r => { if (r.ok && r.note) say(patName(p) + " CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
+	copyPat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patCopy", p }).then(r => { if (r.ok) say(patName(p) + " COPIED"); }); U.menu = false; paint(); }, pastePat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patPaste", p }).then(r => { if (r.ok && r.note) say(`PASTED IN ${patName(p)}${U.sync ? `, ${NAMES[U.mach].toUpperCase()}` : ""}`); }); U.menu = false; paint(); }, clearPat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patClear", p }).then(r => { if (r.ok && r.note) say(patName(p) + " CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
 	random() { const d = D(), t = S().tr, sec = Pages.stepSec(S()); d.setMany(d.places(t, sec).filter(p => p >= 0 && !["VOL", "PAN", "LEV"].includes(d.name(t, p))).map(p => [t, p, Math.floor(Math.random() * 128)]), mc().gesture()).then(() => { hear(t); say("RANDOMISED"); }); Acts.menu(); },
 	/* one machine alone: the other plays on, silent */
 	quiet(v) { const i = +v; U.quiet[i] = !U.quiet[i]; if (U.quiet[i] && U.quiet[1 - i]) U.quiet[1 - i] = false; machines.forEach((m, j) => m.hush(U.quiet[j])); Choices.save(); paint(); say(U.quiet[i] ? `ONLY THE ${NAMES[1 - i].toUpperCase()}` : "BOTH MACHINES HEARD"); },

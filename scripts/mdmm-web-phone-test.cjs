@@ -371,7 +371,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await ev(() => D().pat + " " + D().queued),
     );
     /* the drawer, a new beat, another machine on a track */
-    await tap('[data-zone="lcd"] [data-a="sheet"]');
+    await tap('[data-zone="lcd"] [data-a="display"]');
     ck(
       "the display opens the drawer",
       await ev(() => !!document.querySelector(".drw")),
@@ -442,6 +442,34 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await T("touchEnd", []);
     await w(300);
     ck("a row's times, the same on both", await ev(() => Song.at(S().row).times >= 2 && Song.one), await ev(() => JSON.stringify(models.map((d) => d.rows[S().row].repeats))));
+    {
+      /* the walk by hand, 2026-12-30: tempo of the first row, one undo step a visit, rows that end together */
+      const r = await ev(async () => {
+        const z = (t) => new Promise((ok) => setTimeout(ok, t)), tempos = () => models.map((d) => d.rows.filter((x) => x.kind === "pattern").map((x) => x.tempo)), out = {};
+        await Song.add(1); await z(500);
+        S().row = D().rows.length - 1; Tools.value("z.stempo").set(90, 0); await z(700);
+        out.tempo = tempos(); await Acts.undo(); await z(700); out.undone = tempos();
+        out.unit = [Song.meet(192, 288), Song.meet(96, 192)];
+        S().row = 0; const u = Undos(U.mach);
+        Object.assign(U, { sheet: "value", val: "z.stimes", valG: 0 }); paint(); await z(200);
+        Acts.exact(4); await z(300); Acts.nudge(1); await z(300); Acts.nudge(1); await z(500);
+        out.times = Song.at(0).times; out.steps = Undos(U.mach) - u; await Acts.undo(); await z(500); Acts.close();
+        S().row = D().rows.length - 1; await Acts.rowDel(String(S().row)); await z(500);
+        out.end = [Song.one, D().rows.length]; S().row = 0; return out;
+      });
+      ck("a row's own tempo: the song's first row gets the one that plays, one Undo", r.tempo.every((l) => l[0] >= 30 && l[l.length - 1] === 90) && r.undone.every((l) => l.every((x) => !x)), JSON.stringify(r));
+      ck("one visit to a value is one undo step", r.times === 6 && r.steps === 1, r.steps);
+      ck("32 and 48 steps end together", r.unit.join() === "576,192", r.unit);
+      for (const k of ["time", "kits", "pats"]) {
+        await ev(() => { Acts.close(); Lcd.clear(); }); await w(600);
+        const at = await mid(`#lcd [data-d="${k}"]`); await p.touchscreen.tap(at[0], at[1]); await w(400);
+        ck(`the display opens ${k}`, (await ev(() => U.sheet + U.drawer)) === "pattern" + k);
+      }
+      await ev(() => Acts.close());
+      const long = await ev(() => { say("CHAIN ON THE MONOMACHINE ONLY: THE LENGTHS DIFFER. A SONG FITS THEM"); const e = $("#lcd .ms"), x = [e.scrollWidth <= e.clientWidth, e.offsetHeight <= 48]; Lcd.clear(); return x; });
+      ck("the longest message fits the display", long.every(Boolean), long);
+      await w(300); await tap('[data-a="row"][data-v="0"]');
+    }
     await tap('[data-a="rowPat"][data-v="1"]');
     await p.screenshot({ path: SHOTS + "phone-row.png" });
     await tap(".sheet .x");

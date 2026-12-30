@@ -23,15 +23,16 @@ const Song = {
 	/* row k of both: {p: [pattern, pattern], unit: ticks of one time, times, tempo, mutes: [[tracks], [tracks]]} */
 	at(k) {
 		const r = models.map(d => d.rows[k]); if (!r[0] || r[0].kind !== "pattern") return null;
-		const unit = Math.max(this.once(0, r[0]), this.once(1, r[1]));
+		const o = r.map((x, i) => this.once(i, x)), both = this.meet(...o), unit = both && this.all(0, r[0]) % both === 0 ? both : Math.max(...o);	/* 32 and 48 steps: 96, as 3 and 2 */
 		return { p: r.map(x => x.pattern), unit, times: Math.round(this.all(0, r[0]) / unit), tempo: r[0].tempo || null, r };
 	},
-	/* how long one time of these two patterns is: the longer one, cut to whole times of the shorter one; what is empty doesn't count */
+	/* the first moment that both end together, if no machine has to count past 64 for it */
+	meet(a, b) { let x = a, y = b; while (y) [x, y] = [y, x % y]; return Math.max(a, b) / x <= 64 ? a / x * b : 0; },
+	/* how long one time of these two patterns is: until both end together, as on the computer; what is empty doesn't count */
 	unit(p) {
 		const f = p.map((x, i) => this.full(i, x)), none = p.map((x, i) => models[i].empty(x));
 		if (none[0] !== none[1]) return f[none[0] ? 1 : 0];
-		const [s, l] = f[0] < f[1] ? [0, 1] : [1, 0], cut = f[s] * Math.floor(f[l] / f[s]);
-		return cut % this.tps(l, p[l]) ? f[l] : cut;
+		return this.meet(...f) || Math.max(...f);
 	},
 	/* machine i's row for it: as much of its pattern as fits a whole number of times */
 	row(i, u) {
@@ -61,6 +62,14 @@ const Song = {
 		this.busy = true;
 		try { while (this.next) { const [k1, u1, g1] = this.next; this.next = null; await this.write("SONG ROW", i => ({ op: "rowSet", i: k1, row: u1.kind ? this.blank(i, u1) : this.row(i, u1) }), g1); paint(); } } finally { this.busy = false; }
 	},
+	/* a row gets a tempo of its own: the song's first row gets the one that plays now, or it would start in the last row's tempo from the
+	   second round on. Rows after it that keep the tempo keep theirs, as before */
+	first(k, g) {
+		const d = D(), n = d.rows.findIndex(r => r.kind === "pattern"); if (n < 0 || n === k || d.rows[n].tempo) return;
+		const tempo = Math.round(Sync.bpm && U.sync ? Sync.bpm : d.tempo);
+		if (this.one) this.write("SONG ROW", i => ({ op: "rowSet", i: n, row: { ...models[i].rows[n], tempo } }), g);
+		else mc().send({ op: "rowSet", s: d.songSlot, i: n, row: { ...d.rows[n], tempo }, g });
+	},
 	/* the row that a pattern gets: at the end, but before a loop that has no end */
 	end(d) { const r = d.rows, l = r[r.length - 1]; return l && l.kind === "loop" && !l.repeats ? r.length - 1 : r.length; },
 	async add(p) {
@@ -68,8 +77,7 @@ const Song = {
 		if (!this.one) { const k = this.end(d), r = await mc().send({ op: "rowInsert", s: d.songSlot, i: k, row: Pages.newRow(p) }); if (r.ok) { S().row = k; say(`${patName(p)} IS ROW ${k + 1}`); } return; }
 		const u = { p: [p, p], unit: this.unit([p, p]), times: 1, tempo: null }, k = this.end(d);
 		if (!await this.write("SONG ROW", i => ({ op: "rowInsert", i: k, row: this.row(i, u) }))) return;
-		S().row = k; const f = Math.max(...[0, 1].filter(i => !models[i].empty(p)).map(i => this.full(i, p)), 0);
-		say(f > u.unit ? `ROW ${k + 1} PLAYS ${u.unit / 6} STEPS OF ${patName(p)}` : `${patName(p)} IS ROW ${k + 1}`); paint();
+		S().row = k; say(`${patName(p)} IS ROW ${k + 1}`); paint();
 	},
 	/* what song s of machine i holds; null: not read yet */
 	rows(i, s) { const x = models[i].d.songs[s], e = x ? x.rows.findIndex(r => r.kind === "end") : -1; return x ? e < 0 ? x.rows : x.rows.slice(0, e) : null; },
@@ -152,9 +160,9 @@ const Song = {
 		return seg("rowWho", [[2, "Both"], [0, "Machinedrum"], [1, "Monomachine"]], who, "sm") + `<div class="keys">${[-16, -1].map(n => btn("rowPat", n, n === -16 ? "− bank" : "−1", "op")).join("")}<span class="big" style="font-size:34px;line-height:46px">${who === 2 && u.p[0] !== u.p[1] ? u.p.map(patName).join(" ") : patName(p)}</span>${[1, 16].map(n => btn("rowPat", n, n === 16 ? "+ bank" : "+1", "op")).join("")}</div><div class="g4 tp" style="grid-template-columns:repeat(3,minmax(0,1fr))">${pad("z.stimes", { n: "Times" })}${pad("z.ssteps", { n: "Steps" })}${pad("z.stempo", { n: "Tempo" })}</div><h3>Silent on the Machinedrum</h3>${mutes(0)}<h3>Silent on the Monomachine</h3>${mutes(1)}`;
 	},
 	field: {
-		stimes: () => { const k = S().row, u = Song.at(k); return { name: "TIMES", get: () => (Song.at(k) || u).times, set: (v, g) => Song.turn(k, { ...Song.at(k), times: v }, g), fmt: v => "× " + v, min: 1, max: Song.most(u) }; },
-		ssteps: () => { const k = S().row, u = Song.at(k), t = Song.tps(U.mach, u.p[U.mach]), top = Math.max(...u.p.map((p, i) => Song.full(i, p))) / t; return { name: "STEPS", get: () => Math.round((Song.at(k) || u).unit / t), set: (v, g) => Song.turn(k, { ...Song.at(k), unit: v * t }, g), fmt: String, min: 1, max: Math.max(2, Math.round(top)) }; },
-		stempo: () => { const k = S().row, u = Song.at(k); return { name: "TEMPO", get: () => { const x = (Song.at(k) || u).tempo; return x ? Math.round(x) : 29; }, set: (v, g) => Song.turn(k, { ...Song.at(k), tempo: v < 30 ? null : v }, g), fmt: v => v < 30 ? "KEEP" : v + " BPM", min: 29, max: 300 }; }
+		stimes: () => { const k = S().row, u = Song.at(k); return { name: "TIMES", get: () => (Song.at(k) || u).times, set: (v, g) => Song.turn(k, { ...Song.at(k), times: v }, g), fmt: v => "× " + v, min: 1, max: Song.most(u), k: .12, quick: [1, 2, 4, 8, 16] }; },
+		ssteps: () => { const k = S().row, u = Song.at(k), t = Song.tps(U.mach, u.p[U.mach]), top = Math.max(u.unit, ...u.p.map((p, i) => Song.full(i, p))) / t; return { name: "STEPS", get: () => Math.round((Song.at(k) || u).unit / t), set: (v, g) => Song.turn(k, { ...Song.at(k), unit: v * t }, g), fmt: String, min: 1, max: Math.max(2, Math.round(top)) }; },
+		stempo: () => { const k = S().row, u = Song.at(k); return { name: "TEMPO", get: () => { const x = (Song.at(k) || u).tempo; return x ? Math.round(x) : 29; }, set: (v, g) => { g = g || mc().gesture(); if (v >= 30) Song.first(k, g); return Song.turn(k, { ...Song.at(k), tempo: v < 30 ? null : v }, g); }, fmt: v => v < 30 ? "KEEP" : v + " BPM", min: 29, max: 300 }; }
 	}
 };
 Pages.arr = () => Song.html();

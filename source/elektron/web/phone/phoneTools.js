@@ -13,7 +13,7 @@ const Tools = (() => {
 	const block = () => { const d = D(), s = S(), from = Math.min(s.bar, Math.ceil(d.len / 16) - 1) * 16; return { p: d.pat, t: U.allTracks ? 0 : s.tr, n: U.allTracks ? d.tracks : 1, from, to: Math.min(d.len, from + 16) }; };
 	const range = b => `${b.from + 1}–${b.to}`;
 	const row = () => D().rows[S().row], blank = kind => { const d = D(); return d.mm ? { ...Pages.newRow(d.pat), kind, pattern: 254, length: 0 } : { kind }; };
-	const setRow = (r, g) => Song.one ? Song.turn(S().row, r, g) : mc().turn("row", { op: "rowSet", s: D().songSlot, i: S().row, row: r, ...(g ? { g } : {}) });
+	const setRow = (r, g) => { if (r.tempo && r.tempo !== row().tempo) Song.first(S().row, g = g || mc().gesture()); return Song.one ? Song.turn(S().row, r, g) : mc().turn("row", { op: "rowSet", s: D().songSlot, i: S().row, row: r, ...(g ? { g } : {}) }); };
 	const signed = v => (v > 0 ? "+" : "") + v;
 
 	/* ---- values a pad can hold: "z.name[.more]" ---- */
@@ -100,7 +100,7 @@ const Tools = (() => {
 		},
 		songs() {
 			const d = D(), n = d.mm ? 24 : 32, now = d.songSlot, name = x => x ? (x.name || "").replace(/[^ -~]/g, "").trim() : "";
-			return ["Songs", `<div class="scroll tools">${grid(4, Array.from({ length: n }, (_, i) => { const x = d.d.songs[i], has = x && x.rows.some(r => r.kind !== "end") || Song.both && i < 24 && !!(Song.rows(1 - U.mach, i) || []).length; return btn("songTo", i, `${String(i + 1).padStart(2, "0")}<b>${esc(name(x) || (has ? "Song" : "Empty"))}</b>`, "pt16 kt sg" + (i === now ? " on" : has ? "" : " none"), `Song ${i + 1}`); }))}</div>`
+			return ["Songs", `<div class="scroll tools">${grid(4, Array.from({ length: n }, (_, i) => { const x = d.d.songs[i], has = x && x.rows.some(r => r.kind !== "end") || Song.both && i < 24 && !!(Song.rows(1 - U.mach, i) || []).length; return btn("songTo", i, `${String(i + 1).padStart(2, "0")}<b>${esc(has ? /^[?\0]/.test(x.name || "") ? "Song" : name(x) || "Song" : name(x) && !/^[?\0]/.test(x.name) ? name(x) : "Empty")}</b>`, "pt16 kt sg" + (i === now ? " on" : has ? "" : " none"), `Song ${i + 1}`); }))}</div>`
 				+ keys(op("songName", "", K.pen, "Rename"), op("songCopy", "", K.copy, "Copy")) + keys(op("songPaste", "", K.paste, "Paste"), op("songClear", "", K.bin, "Clear"))];
 		},
 		row() {

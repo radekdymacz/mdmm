@@ -11,7 +11,7 @@ const NAMES = ["Machinedrum", "Monomachine"], calm = () => matchMedia("(prefers-
 
 /* the desktop editors' tables name knobs as they are; each machine's own choices on the screen live here */
 const fresh = mm => ({ tr: 0, sec: mm ? "flt" : "syn", sel: -1, lane: -1, at: -1, bar: 0, view: "steps", way: "pads", tool: "trig", roll: false, bend: false, lfo: 0, fx: 0, mx: -1, my: -1, trail: [], note: null, bank: -1, kits: -1, chain: null, rec: false,
-	root: 0, scale: "Minor", hex: false, chord: false, arp: false, oct: mm ? 3 : 0, roll0: null, row: 0 });
+	root: 0, scale: "Minor", hex: false, chord: false, arp: false, rate: 1, oct: mm ? 3 : 0, roll0: null, row: 0 });
 const U = { mach: 0, top: "play", page: "", sheet: "", drawer: "pats", menu: false, tabs: false, sync: true, click: false, count: false, first: false, onBar: false, soloKey: false, mix: "levels", quiet: [false, false], swiped: "", ms: [fresh(false), fresh(true)] };
 const machines = [], models = [];
 const S = () => U.ms[U.mach], D = () => models[U.mach], mc = () => machines[U.mach], isMM = () => U.mach === 1;
@@ -31,7 +31,7 @@ const landscape = () => innerWidth > innerHeight && innerHeight <= 560;
 
 /* choices that stay between visits (the music itself: phoneHost.js) */
 const Choices = {
-	keys: ["tr", "sec", "view", "way", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "oct"],
+	keys: ["tr", "sec", "view", "way", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "rate", "oct"],
 	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
 	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
 };
@@ -109,7 +109,10 @@ const at = { x: null, y: null };	/* the last touch */
 const Lcd = {
 	text: "", timer: 0, held: false,
 	/* hold: while the finger is down; else it goes after two seconds */
-	say(t, hold) { this.text = t; clearTimeout(this.timer); this.held = !!hold; if (!hold) this.timer = setTimeout(() => this.clear(), 2000); put("#lcd", lcdHtml()); live(true); },
+	say(t, hold) { this.text = t; clearTimeout(this.timer); this.held = !!hold; this.wide = 0; if (!hold) this.timer = setTimeout(() => this.clear(), 2000); put("#lcd", lcdHtml()); this.fit(); live(true); },
+	/* one line if it fits beside the keys, else two small ones, else as small as it takes */
+	wide: 0,
+	fit() { const e = $("#lcd .ms"); if (!e || !this.text) return; const over = () => e.scrollWidth > e.clientWidth || e.scrollHeight > 34; for (let n = 1; n < 4 && over(); n++) { this.wide = n; put("#lcd", lcdHtml()); } },
 	letGo() { if (this.held) this.say(this.text); },
 	clear() { clearTimeout(this.timer); if (this.text) { this.text = ""; this.held = false; paint(); } }
 };
@@ -117,11 +120,11 @@ const say = (t, hold) => Lcd.say(t, hold);
 function lcdHtml() {
 	const d = D(), s = S(), on = d.playing || Time.counting, q = d.queued;
 	const kit = d.kitName ? "K" + String(d.kit + 1).padStart(2, "0") + " " + d.kitName : "KIT " + (d.kit + 1);
-	const mid = Lcd.text ? `<span class="ms${Lcd.text.length > 19 ? " two" : ""}">${esc(Lcd.text)}</span>`
-		: `<span class="l1"><span>${patName(d.pat)}${d.songMode ? " S" : ""}</span><span class="bt"><i></i><i></i><i></i><i></i><span class="ps">--.--</span></span></span><span class="l2"><span>${d.pat !== d.now ? patName(d.now) + " STILL PLAYS" : q >= 0 && q !== d.pat ? "NEXT " + patName(q) : esc(kit)}</span><span>${Math.round(d.bpm * 10) / 10} BPM</span></span>`;
+	const mid = Lcd.text ? `<span class="ms${["", " two", " two s", " two xs"][Lcd.wide || 0]}">${esc(Lcd.text)}</span>`
+		: `<span class="l1"><span data-d="pats">${patName(d.pat)}${d.songMode ? " S" : ""}</span><span class="bt"><i></i><i></i><i></i><i></i><span class="ps">--.--</span></span></span><span class="l2"><span data-d="kits">${d.pat !== d.now ? patName(d.now) + " STILL PLAYS" : q >= 0 && q !== d.pat ? "NEXT " + patName(q) : esc(kit)}</span><span data-d="time">${Math.round(d.bpm * 10) / 10} BPM</span></span>`;
 	return `<button class="pl c" type="button" data-a="play" aria-label="${on ? "Stop" : "Play"}"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${on ? "M3 3h14v14H3z" : "M4 2 18 10 4 18z"}" fill="currentColor"/></svg></button>
 <button class="rc c${s.rec ? " on" : ""}" type="button" data-a="rec" aria-label="Record" aria-pressed="${s.rec}"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="currentColor"/></svg></button>
-${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="Erase: hold it, and the track's hits go as they pass">${ico(K.erase, 20)}</button>` : ""}<button class="tx" type="button" data-a="sheet" data-v="pattern" aria-label="Pattern, kit and tempo">${mid}</button>`;
+${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="Erase: hold it, and the track's hits go as they pass">${ico(K.erase, 20)}</button>` : ""}<button class="tx" type="button" data-a="display" aria-label="Pattern, kit and tempo">${mid}</button>`;
 }
 
 /* ---------- what moves with the music ---------- */
@@ -153,12 +156,14 @@ function beat(m, d, st) {
 	const k = Math.round((n - m.beat) / ms), off = n - m.beat - k * ms;
 	m.beat = Math.abs(off) > .35 * ms ? n : m.beat + k * ms + off * (off < 0 ? .5 : .05);
 }
-/* the steps of a roll, on the pattern's own while it plays, else even from the first hit; answers with what ends it */
+/* how fast a roll and the arpeggio go: their name and how many steps each hit takes */
+const RATES = [["1/8", 2], ["1/16", 1], ["1/32", .5], ["1/16T", 2 / 3]], rate = () => (RATES[S().rate] || RATES[1])[1];
+/* the hits of a roll, on the pattern's own beats while it plays, else even from the first hit; answers with what ends it */
 function rolling(run) {
 	let at = performance.now(), timer = 0;
 	const next = () => {
-		const d = D(), m = mc(), ms = stepMs(d), now = performance.now();
-		at = d.playing && m.beat != null ? m.beat + (Math.floor((at - m.beat) / ms + .5) + 1) * ms : at + ms;
+		const d = D(), m = mc(), one = stepMs(d), ms = one * rate(), now = performance.now(), from = m.beat - Math.max(0, m.wasStep) % 4 * one;	/* the beat this step is in */
+		at = d.playing && m.beat != null ? from + (Math.floor((at - from) / ms + .5) + 1) * ms : at + ms;
 		if (at < now - ms) at = now;	/* the page slept */
 		timer = setTimeout(() => { run(); next(); }, Math.max(0, at - now));
 	};
@@ -234,7 +239,12 @@ const Sync = {
 		if (r && r.tempo && r.tempo !== d.tempo) { d.m.rowTempo = r.tempo; this.even(); paint(); }
 	},
 	/* the Monomachine takes no transport key while an edit is on its way into it, and its desk says so: both wait, or one would start alone */
-	async free() { for (let i = 0; i < 60; i++) { const r = await machines[1].send({ op: "stop" }); if (!r.ok || !/taking an edit/.test(r.note || "")) return; await new Promise(ok => setTimeout(ok, 25)); } },
+	async free() {
+		/* a desk holds a song's PLAY back for half a second after its kit was saved, and lets it go by itself: both would start apart */
+		const busy = () => machines.some((m, i) => models[i].songMode && performance.now() - (m.savedAt || -1e4) < 530);
+		for (let i = 0; i < 80 && busy(); i++) await new Promise(ok => setTimeout(ok, 25));
+		for (let i = 0; i < 60; i++) { const r = await machines[1].send({ op: "stop" }); if (!r.ok || !/taking an edit/.test(r.note || "")) return; await new Promise(ok => setTimeout(ok, 25)); }
+	},
 	/* op: the command for the machine on the screen; the other one plays or stops with it, from the top.
 	   first: commands for both that a stop would undo (a chain), sent right before each start.
 	   now: without the bar that a recording can start with (Time) */
@@ -244,7 +254,7 @@ const Sync = {
 			if (who.length) { const { id, ...c } = op; this.asks(who, "the song brings other kits", "play", () => this.run({ ...c, force: true }, first, now)); return { ok: false, errors: [] }; }
 		}
 		const m = mc(), o = this.other, on = op.op !== "stop", turn = ++this.turn; let count = on && !now && U.count && S().rec ? 1 : 0;
-		const lead = async l => { const n = count; count = 0; if (n) Time.start(this.bpm || D().bpm); return Machine.together(l, n ? this.bpm || D().bpm : 0); };
+		const lead = async l => { const n = count, bpm = this.bpm || D().bpm, r = await Machine.together(l, n ? bpm : 0); if (n && !Machine.late) { count = 0; Time.start(bpm); } return r; };
 		if (!on) Time.cancel();
 		if (!U.sync) { if (first) await m.send(first[0][1]); return count ? (await lead([[m, op]]))[0] : m.send(op); }
 		await o.sound();
@@ -269,8 +279,8 @@ const Sync = {
 			return r;
 		}
 		/* in its first second a machine can miss the command: both start again, until both play or someone presses a key */
-		for (let i = 0; on && r.ok && i < 6; i++) {
-			await new Promise(ok => setTimeout(ok, 350));
+		for (let i = 0, n = 0; on && r.ok && i < 6 && n < 40; late ? n++ : i++) {
+			if (!late) await new Promise(ok => setTimeout(ok, 350));	/* one that waits is called back at once, before it starts alone */
 			if (turn !== this.turn || !late && models.every(d => d.playing)) break;
 			if (late || models.some(d => d.playing)) { await Machine.together(machines.map(x => [x, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 60)); }
 			if (late) await this.free();
@@ -295,14 +305,15 @@ const Sync = {
 		askFirst(mc(), { message: `You changed these sounds, and ${why}:<br><b>${names}</b>`, alternatives: [{ label: `Save them, then ${then}` }], confirm: `${then[0].toUpperCase()}${then.slice(1)} without saving`,
 			run: async v => { if (v >= 0) for (const i of lose) await machines[i].send({ op: "saveKit" }); run(); } });
 	},
-	/* patterns one after the other: on both machines where their lengths are the same */
+	/* patterns one after the other: on both machines where their lengths are the same: a chain holds each pattern once (the machines' rule), so the shorter one
+	   can't be repeated. A song's rows can do it */
 	async chain(l, sure) {
 		const c = { op: "chain", patterns: l.slice(0, 16), ...(sure ? { force: true } : {}) }, long = d => c.patterns.map(p => d.d.patterns[p] ? d.d.patterns[p].length : 0).join(), both = this.both && long(models[0]) === long(models[1]);
 		if (!sure && this.loses(both ? [0, 1] : [U.mach], c.patterns, () => this.chain(l, true))) return;
 		const all = machines.map(m => [m, c]), on = D().playing;
 		const r = !on ? await this.run({ op: "play" }, both ? all : [[mc(), c]]) : both ? (await Machine.together(all))[U.mach] : await mc().send(c);
 		if (!r.ok) return;
-		say(this.both && !both ? `CHAIN ON THE ${NAMES[U.mach].toUpperCase()} ONLY: THE LENGTHS DIFFER` : "CHAIN " + l.map(patName).slice(0, 4).join(" "));
+		say(this.both && !both ? `CHAIN ON THE ${NAMES[U.mach].toUpperCase()} ONLY: THE LENGTHS DIFFER. A SONG FITS THEM` : "CHAIN " + l.map(patName).slice(0, 4).join(" "));
 	},
 	async pattern(p, sure, at1) {
 		/* the pattern that waits, tapped again: now (at1: now in any case) */
@@ -407,7 +418,7 @@ const Arp = {
 		if (l.length === 1) l.push(l[0] + 12);
 		const n = l[this.n++ % l.length];
 		this.tr = s.tr; this.last = n; d.noteOn(s.tr, .85, n);
-		if (recording()) { const q = nearStep(), g = Take.id(); later(q.wait, () => d.putNote(s.tr, q.s, [n], 1, g)); } else Keep.add({ t: s.tr, n });
+		if (recording()) { const q = nearStep(), g = Take.id(); later(q.wait, () => d.putNote(s.tr, q.s, [n], Math.max(1, Math.round(rate())), g)); } else Keep.add({ t: s.tr, n });
 	}
 };
 /* everything held is let go: another page, another machine */
@@ -542,7 +553,7 @@ const G = {
 			if (v.sel) v.sel();
 			el.classList.add("hold2");
 			say(`${v.name} ${v.fmt(v.get())}`, true);
-			const p = { el, id, v, from: v.get(), y: e.clientY, k: Math.min(1.4, ((v.max ?? 127) - (v.min ?? 0)) / el.clientHeight), g: 0, last: null };
+			const p = { el, id, v, from: v.get(), y: e.clientY, k: v.k || Math.min(1.4, ((v.max ?? 127) - (v.min ?? 0)) / el.clientHeight), g: 0, last: null };
 			if (id[0] === "p") p.every = setInterval(() => { if (p.rec && recording()) this.write(p, p.last); }, 20);	/* a finger that rests still writes */
 			return p;
 		},
@@ -569,7 +580,7 @@ const G = {
 			if (p.g) { Lcd.letGo(); return; }
 			if (p.el.dataset.tap === "lock") { const [, t, pid, s] = p.id.split(".").map(Number), d = D(); if (p.v.locked) { d.lock(t, pid, s, null); say(`STEP ${s + 1} LOCK OFF`); } else { d.lock(t, pid, s, p.v.get()); say(`${p.v.name} ${p.v.fmt(p.v.get())}`); hear(t); } return; }
 			if (p.el.dataset.tap === "none") { Lcd.letGo(); return; }
-			Lcd.letGo(); U.under = U.sheet; U.sheet = "value"; U.val = p.id; paint();
+			Lcd.letGo(); U.under = U.sheet; U.sheet = "value"; U.val = p.id; U.valG = 0; paint();
 		}
 	},
 	/* the picture of a group: its handles */

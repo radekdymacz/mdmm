@@ -213,3 +213,8 @@ svg.g { width: 100%; height: 100%; } svg.g path { fill: none; stroke-linejoin: r
 @media (max-height: 620px) { .rows .li, .rows .li .num, .rows .li .main { min-height: 44px; height: 44px; } .pats .pt16 { height: 50px; } }
 .sheet p.bad { color: var(--hot); font: 600 16px/21px var(--sans); }
 @media (orientation: landscape) and (max-height: 560px) { .dim.over, #app.inner .dim.over { bottom: 0; } .sheet.drw .g4x4 { grid-template: repeat(2, minmax(0,1fr)) / repeat(8, minmax(0,1fr)); } .sheet.drw { gap: 6px; } }
+#lcd .ms.two.s { font-size: 11px; line-height: 12px; } #lcd .ms.two.xs { font-size: 9px; line-height: 10px; }
+.swrow .del { visibility: hidden; } .swrow:has(.li[style*="translateX(-"]) .del { visibility: visible; }
+.sheet .big { overflow: visible; line-height: 1.3; }
+@media (max-height: 600px) { .drw .pt16.kt { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; line-height: 15px; } .drw .kt b { max-width: 100%; line-height: 13px; } }
+#app.mm .mk.off { background: var(--track); color: var(--dm); box-shadow: inset 0 0 0 1px var(--ln); } #app.mm .mk.off.wait { box-shadow: inset 0 0 0 3px var(--led); }

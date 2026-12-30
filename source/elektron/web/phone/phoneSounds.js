@@ -17,12 +17,21 @@ const Sounds = {
 		const name = d.machine(t), all = this.list, own = all.find(x => x.machine === name), icon = d.icon(t), like = this.KINDS[U.mach].find(([k, , m]) => ICONS[d.mm ? "mm" : "md"](m) === icon && all.some(x => x.kind === k));
 		this.kind[U.mach] = own ? own.kind : like ? like[0] : this.kind[U.mach] || (all[0] || {}).kind;
 		const x = d.K.tracks[t];
-		return this.now = { mach: U.mach, t, k: d.kit, g: mc().gesture(), steps: Undos(U.mach), name, n: -1, tried: false, lfo: d.mm ? null : { ...x.lfo }, values: Array.from({ length: d.mm ? 56 : 24 }, (_, p) => [t, p, d.val(t, p)]).filter(x => Number.isInteger(x[2])) };
+		return this.now = { mach: U.mach, t, k: d.kit, g: mc().gesture(), steps: Undos(U.mach), name, n: this.present(t), tried: false, lfo: d.mm ? null : { ...x.lfo }, values: Array.from({ length: d.mm ? 56 : 24 }, (_, p) => [t, p, d.val(t, p)]).filter(x => Number.isInteger(x[2])) };
+	},
+	/* the finished sound that the track has now: the one that was put on it, or the one that came from this kit and track, while the kit
+	   is as it was saved */
+	present(t) {
+		const d = D(), l = d.d.catalogue.sounds || [], at = this.put1, m = d.machine(t), kit = d.kitName;
+		if (at && at.mach === U.mach && at.t === t && at.k === d.kit && l[at.n] && l[at.n].machine === m) return at.n;
+		if (!kit || d.edited) return -1;
+		const own = `${kit} ${t + 1}`; let n = l.findIndex(x => x.machine === m && (x.name === own || x.from === own));
+		return n >= 0 ? n : l.findIndex(x => x.machine === m && x.from === kit);
 	},
 	async put(c, n, text) {
 		const d = D(), w = this.session(), r = await mc().send({ ...c, k: w.k, g: w.g, ...(c.op === "params" ? {} : { t: w.t }) });
 		if (!r.ok || this.now !== w) return;
-		w.tried = true; if (c.op !== "params") { w.n = n; w.last = text; S().sel = S().lane = -1; }
+		w.tried = true; this.put1 = c.op === "soundPut" ? { mach: w.mach, t: w.t, k: w.k, n } : null; if (c.op !== "params") { w.n = n; w.last = text; S().sel = S().lane = -1; }
 		this.hear(w.t); say(text); paint();
 	},
 	/* while the beat plays the track's next hit plays it, if it has one */
@@ -46,11 +55,11 @@ const Sounds = {
 		let body;
 		if (sounds) {
 			const kinds = this.KINDS[i].filter(([k]) => all.some(x => x.kind === k));
-			body = `<div class="hs row fix" style="gap:6px" data-k="kinds">${kinds.map(([k, n, m]) => btn("soundKind", k, ico(ICONS[d.mm ? "mm" : "md"](m), 22, 1.5, 24) + n, "chip" + (this.kind[i] === k ? " on" : ""), "", `aria-pressed="${this.kind[i] === k}"`)).join("")}</div><div class="fill scroll snds" data-k="s${i}${this.kind[i]}">${all.map((x, n) => x.kind !== this.kind[i] ? "" : btn("sound", n, `<span><b>${esc(x.name)}</b><i>${esc(x.from)}</i></span>${w.n === n ? ico(K.vol, 22) : ""}`, "snd" + (w.n === n ? " on" : ""), "", `aria-pressed="${w.n === n}"`)).join("")}</div>`;
+			body = `<div class="hs row fix" style="gap:6px" data-k="kinds">${kinds.map(([k, n, m]) => btn("soundKind", k, ico(ICONS[d.mm ? "mm" : "md"](m), 22, 1.5, 24) + n, "chip" + (this.kind[i] === k ? " on" : ""), "", `aria-pressed="${this.kind[i] === k}"`)).join("")}</div><div class="fill scroll snds" data-at="on" data-k="s${i}${this.kind[i]}">${all.map((x, n) => x.kind !== this.kind[i] ? "" : btn("sound", n, `<span><b>${esc(x.name)}</b><i>${esc(x.from)}</i></span>${w.n === n ? ico(K.vol, 22) : ""}`, "snd" + (w.n === n ? " on" : ""), "", `aria-pressed="${w.n === n}"`)).join("")}</div>`;
 		} else {
 			const fam = new Map();
 			for (const m of d.d.catalogue.machines) if ((d.mm || !m.os || m.os === "1.63" || d.K.firmware.format.version >= 64) && !["INP", "MID"].includes(m.family)) { if (!fam.has(m.family)) fam.set(m.family, []); fam.get(m.family).push(m); }
-			body = `<div class="fill scroll" data-k="m${i}">${[...fam].map(([f, l]) => `<h3 style="margin:10px 0 6px">${this.FAMILIES[f] || this.FAMILIES[f.replace("+", "")] || f}</h3><div class="g4" style="grid-template-columns:repeat(3,minmax(0,1fr))">${l.map(m => { const n = m.machine || m.name; return btn("setMachine", (d.mm ? m.id : m.model) + "/" + n, ico(ICONS[d.mm ? "mm" : "md"](n), 20, 1.6, 24) + esc(n.replace(/^(TRX|EFM|E12|GND|CTR|P-I|SWAVE|DPRO|FX|NFX)[-+]/, "")), "op" + (n === cur ? " on" : ""), n); }).join("")}</div>`).join("")}</div>`;
+			body = `<div class="fill scroll" data-at="on" data-k="m${i}">${[...fam].map(([f, l]) => `<h3 style="margin:10px 0 6px">${this.FAMILIES[f] || this.FAMILIES[f.replace("+", "")] || f}</h3><div class="g4" style="grid-template-columns:repeat(3,minmax(0,1fr))">${l.map(m => { const n = m.machine || m.name; return btn("setMachine", (d.mm ? m.id : m.model) + "/" + n, ico(ICONS[d.mm ? "mm" : "md"](n), 20, 1.6, 24) + esc(n.replace(/^(TRX|EFM|E12|GND|CTR|P-I|SWAVE|DPRO|FX|NFX)[-+]/, "")), "op" + (n === cur ? " on" : ""), n); }).join("")}</div>`).join("")}</div>`;
 		}
 		return `<div class="sheet drw bt sn" role="dialog" aria-label="Sounds for track ${w.t + 1}" data-k="machine"><div class="row fix" style="gap:8px"><div class="fill">${all.length ? seg("soundTab", [["sounds", "Sounds"], ["machines", "Machines"]], sounds ? "sounds" : "machines") : `<h2>Machines</h2>`}</div>${btn("close", "", ico(K.drop, 22, 2), "x c", "Close")}</div>${body}<div class="keys fix">${btn("soundBack", "", ico(K.undo, 18) + "Put back", "op", "", w.tried ? "" : "disabled")}${btn("soundMix", "", ico(K.dice, 18) + "Randomise", "op")}${btn("close", "", ico(K.ok, 18, 2) + "Keep", "op on")}</div></div>`;
 	}

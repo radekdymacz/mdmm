@@ -219,6 +219,8 @@ class Model {
 			return out;
 		});
 	}
+	/* a chord is written somewhere in the patterns */
+	hasChords() { return Object.values(this.d.patterns).some(p => p && (p.chordNotes || []).some(([t, s]) => t < 6 && new Set((p.tracks[t] || {}).chord || []).has(s))); }
 	stepAt(t, s) {
 		const x = this.P.tracks[t], m = this.marks(t);
 		if (m.off.has(s)) return { off: true };

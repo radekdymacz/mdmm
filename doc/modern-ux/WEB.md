@@ -120,13 +120,19 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   packets Click, CountIn and Later in `webWire.h`), so they are on the machine's own clock and never in a recording or a resample; only
   the machine in front clicks. A step is heard 2 to 8 ms after it begins, as on the original, so a click strikes where the step's trigs
   are heard (`trigDelay`), and after a count-in each machine starts that much earlier. While it records, the display has Erase: held, the chosen track's hits go as they pass.
+- Roll and the arpeggio have a speed (1/8, 1/16, 1/32, 1/16 triplet), on the playing pattern's beats. Chord is for the fingers: switched off,
+  POLY stays on while a chord is written in any pattern. A chain holds each pattern once, so patterns of different length chain on
+  the machine in front only.
+- One visit to a value's sheet, and one recording, is one undo step. A message is shrunk until it fits the display.
 - Mutes (`phoneMutes.js`, Mix > Mutes): the 32 keys of both machines, several fingers at once; hold one to hear it alone. On the bar:
   what is tapped waits and goes to both machines half a step before the bar of the longer pattern.
 - Sounds (`phoneSounds.js`, the machine's name on Sound): the tracks of the kits the machine starts with, by kind (`catalogue.sounds`,
   `soundPut`; `mdNative/nativeSounds.h`), beside the list of machines. The sheet stays open, all that is tried on a track is one undo step,
-  Put back takes it back. The track keeps its LEVEL; sounds more than 9 dB from the middle one get a nearer VOL.
+  Put back takes it back. The track keeps its LEVEL; sounds more than 9 dB from the middle one get a nearer VOL,
+  and seven that stay nearly silent at any VOL are left out.
 - One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is
-  needed. The longer pattern of a row counts, the shorter one repeats (or is cut where it doesn't fit a whole number of times). Two songs
+  needed. Each pattern of a row repeats until both end together, as on the computer (32 and 48 steps: three and two). A row that gets a
+  tempo gives the song's first row the one that plays, or the second round would start in the last row's. Two songs
   that differ are shown as the front machine's, with a line that says so; "Use it for both" writes it to the other machine: into the same
   number when that is empty there, else it asks whether both go on in an empty number or the other song is replaced; one Undo either way.
   Choosing a song moves both machines, whatever the two songs hold (the Machinedrum's 25 to 32 are its own).

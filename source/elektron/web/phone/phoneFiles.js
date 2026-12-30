@@ -35,6 +35,7 @@ const Words = {
 	},
 	of(d, c) {
 		const w = this.list[c.op]; if (!w) return null;
+		if (c.g && c.g === Take.g) return "RECORDING";	/* a take is one step */
 		const t = typeof c.t === "number" ? ` TRACK ${c.t + 1}` : "", s = typeof c.s === "number" && t ? ` STEP ${c.s + 1}` : "";
 		if ((c.op === "param" || c.op === "lock") && t) { const n = d.name(c.t, d.mm ? (c.page || 0) * 8 + c.i : c.i); return `${c.op === "lock" ? "LOCK " : ""}${n || "VALUE"},${s || t}`; }
 		return w + (t ? "," + t : "") + s;

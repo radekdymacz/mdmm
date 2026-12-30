@@ -236,7 +236,7 @@ class Machine {
 			case "telemetry": { D.telemetry = m; this.on.tick(this, m); break; }
 			case "result": {
 				const r = this.results.get(m.id);
-				this.results.delete(m.id);
+				this.results.delete(m.id); this.said = m.note || "";
 				if (r) r(m);
 				if (!m.ok) this.on.say((m.errors && m.errors[0]) || m.note || "NOT DONE", this);
 				break;
@@ -275,15 +275,22 @@ class Machine {
 		}
 		if (this.follow && "k" in c && !/^kit(CopyTo|Load|Clear|Paste|Starter)$|^loadKit$/.test(c.op)) { if (!c.g) c = { ...c, g: this.gesture() }; this.follow.change(c.g); }	/* Beats.lead */
 		const w = Words.of(models[this.mm ? 1 : 0], c); if (w) this.word = w;
+		if (/^(saveKit|kitSaveAs)$/.test(c.op)) this.savedAt = performance.now();	/* Sync.free */
 		const id = ++this.id, m = this.mm ? Machine.wire(c) : c;
 		return new Promise(ok => { this.results.set(id, ok); this.toDesk([{ ...m, id }]); });
 	}
 	/* commands for two machines that both take at the same instant: [[machine, command], ...]. What the desks make of them
 	   at once goes together; what a desk makes later (it asks, or loads first) goes when it is there */
+	static isPlay(p) { return p[0] === 75 && p.length === 5 && String.fromCharCode(...p.slice(1)) === "play" || p[0] === 67 && p.length === 2 && p[1] === 0; }	/* webWire.h: Key, MonoKeys */
 	static together(list, count) {	/* count: a bar of clicks at that tempo first */
 		const all = [...new Set(list.map(x => x[0]))], id = ++Machine.meetings;
 		for (const m of all) { m.flush(); m.held = []; }
-		const done = list.map(([m, c]) => m.post(c)), parts = all.map(m => { const p = m.held; m.held = null; return p; }).map((p, i) => count && p.length ? Time.hold(p, machines.indexOf(all[i]), count) : p), of = parts.filter(p => p.length).length, at = Sound.soon;
+		for (const m of all) m.said = "";
+		const done = list.map(([m, c]) => m.post(c));
+		/* a start that one desk holds back (it takes an edit) is none for the other one either: it would play alone until both are called back */
+		Machine.late = list.every(([, c]) => /^play/.test(c.op)) && all.some(m => /taking an edit/.test(m.said));
+		if (Machine.late) { count = 0; for (const m of all) m.held = m.held.filter(p => !Machine.isPlay(p)); }
+		const parts = all.map(m => { const p = m.held; m.held = null; return p; }).map((p, i) => count && p.length ? Time.hold(p, machines.indexOf(all[i]), count) : p), of = parts.filter(p => p.length).length, at = Sound.soon;
 		all.forEach((m, i) => { if (parts[i].length) m.node.post(of > 1 ? { together: id, of, at, packets: parts[i] } : parts[i]); });
 		return Promise.all(done);
 	}
