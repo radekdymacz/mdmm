@@ -39,10 +39,20 @@
     frame.focus();	/* the editor's keys work at once */
   }
 
+  /* A dark editor (its paper is a dark colour): the bar goes darker and the tab in front gets a red line, or the two look the same. */
+  function isDark(colour) {
+    var probe = document.createElement("canvas").getContext("2d");
+    probe.fillStyle = colour; probe.fillRect(0, 0, 1, 1);
+    var c = probe.getImageData(0, 0, 1, 1).data;
+    return c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 < 100;
+  }
+
   /* The two tabs: the editors' page says their names, which is in front and which plays, and changes them when asked. */
   window.addEventListener("message", function (e) {
     var m = e.data;
     if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || !m || m.mdmm !== "tabs" || !Array.isArray(m.names)) return;
+    var look = Array.isArray(m.looks) && m.looks[m.front], dark = !!(look && look.paper && isDark(look.paper));
+    tabs.parentNode.classList.toggle("dark", dark);
     m.names.forEach(function (name, i) {
       var b = tabs.children[i];
       if (!b) {
@@ -56,6 +66,8 @@
       b.lastChild.textContent = name;
       b.setAttribute("aria-selected", String(i === m.front));
       b.classList.toggle("plays", plays);
+      b.style.background = look && i === m.front ? look.paper : "";	/* the tab in front has the colours of its editor */
+      b.style.color = look && i === m.front ? look.ink : "";
       b.title = plays ? name + ", playing" : name;
     });
     tabs.hidden = false;
