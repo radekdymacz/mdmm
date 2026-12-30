@@ -57,10 +57,17 @@ function inPage() {
 	const steal = () => F[1 - F.front].evaluate(() => { const b = document.createElement("button"); document.body.appendChild(b); b.focus(); window.focus(); b.focus(); b.remove(); });
 
 	/* the keyboard is the front editor's: after loading, whichever is in front, with the start-up pictures of both */
+	/* which editors a pressed key arrives in: the browser's own focus can be elsewhere than document.activeElement says */
+	const reaches = async q => {
+		const l = []; for (const f of q.frames()) { const i = await f.evaluate(() => { if (!window.MDMM_WEB || !MDMM_WEB.pair) return -1; window.__got = 0; addEventListener("keydown", () => { __got++; }, true); return MDMM_WEB.mono ? 1 : 0; }).catch(() => -1); if (i >= 0) l[i] = f; }
+		await q.keyboard.press("F8"); await q.waitForTimeout(100);
+		const g = []; for (const i of [0, 1]) if (await l[i].evaluate(() => window.__got)) g.push(i); return g.join();
+	};
 	for (const hash of ["", "#mm"]) for (let n = 0; n < 2; n++) {
 		const c2 = await b.newContext({ viewport: { width: 1440, height: 860 } }), q = await c2.newPage(); await q.goto(url + hash);
 		await q.waitForFunction(() => window.Pair && Pair.state.sides.length === 2 && Pair.state.sides.every(s => s && s.up), null, { timeout: 60000 }); await q.waitForTimeout(3000);
 		const at = () => q.evaluate(() => [Pair.state.front, document.activeElement.id]), one = await at(), want = hash ? 1 : 0;
+		const got = await reaches(q); ck("  a real key reaches that one alone", got === String(want), got);
 		await q.keyboard.press("Backquote"); await q.waitForTimeout(200); const two = await at();
 		ck(`opened on the ${want ? "MM" : "MD"}: it has the keyboard, and the first \` switches`, one.join() === `${want},editor-${want}` && two.join() === `${1 - want},editor-${1 - want}`, [one, two]); await c2.close();
 	}

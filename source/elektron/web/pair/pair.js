@@ -372,6 +372,7 @@ window.Pair = (() => {
 		apis: () => sides.map(s => s.api), load: all => load(sides[i], all),
 		exportBoth: req => exportBoth(sides[i], req), openSyx: (file, bytes) => openSyx(sides[i], file, bytes), get files() { return files; },
 		importBoth: check => importBoth(sides[i], check), dropFiles: () => dropFiles(sides[i]),
+		back: () => { if (document.activeElement === frames[i]) toFront(); },	/* from the hidden editor to the front one */
 		show, other: () => show(1 - i), setSync, get inFront() { return front === i; },
 		midi() { for (const s of sides) if (s && s.i !== i) s.api.midi(); }
 	});

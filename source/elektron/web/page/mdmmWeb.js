@@ -421,6 +421,12 @@
 	/* ---------- both editors in one page (pair/pair.js): the sync's settings, the key to the other tab, files with both machines ---------- */
 	let synced = false, option = null;
 	function inPair() {
+		/* the hidden editor may not take the keyboard. inert alone does not hold it: focus() on a page that cannot have it still
+		   moves the browser's own focus into this frame, and no event tells of it */
+		const focus = HTMLElement.prototype.focus;
+		HTMLElement.prototype.focus = function (o) { P.inFront ? focus.call(this, o) : P.back(); };
+		const all = window.focus;
+		window.focus = () => { P.inFront ? all.call(window) : P.back(); };
 		/* the engine menu's setting */
 		const sel = $("#engsel"), o = option = document.createElement("option");
 		o.value = "pairSync"; ENGINE_MENU.find(g => g[0] === "Settings")[1].push("pairSync");
