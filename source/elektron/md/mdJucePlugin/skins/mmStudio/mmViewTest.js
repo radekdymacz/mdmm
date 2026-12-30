@@ -152,6 +152,8 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 		const daw = p.MmView.derive(follow, { host });
 		check(daw.bpm === 72 && daw.hostTempo === true, "the machine follows the DAW: TEMPO is the host's 72 (" + daw.bpm + "), marked");
 		check(p.MmView.derive(own, { host }).bpm === 121.5 && !p.MmView.derive(own, { host }).hostTempo, "TEMPO SYNC internal: the machine's own tempo");
+		const linked = p.MmView.derive(own, { link: { type: "link", on: true, bpm: 126.4 } });
+		check(linked.bpm === 126.4 && !linked.hostTempo, "Ableton Link on: the session's tempo, and it can be set here (" + linked.bpm + ")");
 		check(p.MmView.derive(follow, { host: Object.assign({}, host, { follows: false }) }).bpm === 121.5, "a host that is not followed (the standalone): the machine's tempo");
 		check(p.MmView.derive(follow).bpm === 121.5, "no host message: the machine's tempo");
 	} else check(false, "the fixture has the active global 2");

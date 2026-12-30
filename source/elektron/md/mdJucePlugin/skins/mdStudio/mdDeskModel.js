@@ -258,6 +258,8 @@ function deriveView(docs, ui) {
 	const H = docs.host;
 	v.hostTempo = !!(H && H.follows && H.bpm > 0 && G && G.control && G.control.tempoIn === "external");
 	if (v.hostTempo) v.bpm = H.bpm;
+	/* Ableton Link (the standalone app): the session's tempo, set from here too */
+	if (docs.link && docs.link.on && docs.link.bpm > 0) v.bpm = docs.link.bpm;
 	for (const k in docs.kits) v.kitNames[k] = kitNameText(docs.kits[k].name);
 	if (K) v.kitNames[kit] = kitNameText(K.name);
 	const mutes = new Set(desk.mutes || []), soloing = !!(ui.soloSet && ui.soloSet.size);

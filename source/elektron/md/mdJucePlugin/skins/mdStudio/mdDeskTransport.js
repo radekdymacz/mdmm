@@ -64,6 +64,7 @@ const TEMPO_HOST = {
 	tap: () => tapTempo(),
 	refused: () => V.hostTempo ? "The DAW sets the tempo. Change it there." : "",
 	sync: { text: () => "tempo in: " + (Docs.global?.control?.tempoIn === "external" ? "EXTERNAL" : "INTERNAL"),
+		ext: () => Docs.global?.control?.tempoIn === "external", setExt: on => globSend("tempoIn", on),
 		global: () => document.getElementById("globkey")?.click() }
 };
 function openTempo() { const b = $("#bpm"); if (b) DeskTransport.openTempo(b, TEMPO_HOST); }

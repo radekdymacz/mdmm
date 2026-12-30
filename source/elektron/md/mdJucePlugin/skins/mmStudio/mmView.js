@@ -113,6 +113,8 @@ const MmView = (() => {
 		const H = ui.host;
 		v.hostTempo = !!(H && H.follows && H.bpm > 0 && global && global.controlIn && global.controlIn.tempoSync === 1);
 		if (v.hostTempo) v.bpm = H.bpm;
+		/* Ableton Link (the standalone app): the session's tempo, set from here too */
+		if (ui.link?.on && ui.link.bpm > 0) v.bpm = ui.link.bpm;
 		/* B-051, F3: the GLOBAL page's MIDI part, the active global's (a channel 0-15, null OFF) */
 		if (global) { v.glob = globPage(glob, global); v.glob.clip = m?.clipboard?.global ?? null; }
 		const kd = kitDocOf(docs, kit), pd = pat != null ? docs.patterns[pat] || null : null;

@@ -401,7 +401,8 @@ namespace mdDesk
 			{"panic", Owner::Machine, Gate::Input, -1, {}, "every voice off: the panel's STOP twice (no MIDI message silences the Machinedrum)"},
 			{"nudge", Owner::Machine, Gate::Input, -1, {{"pct", ArgType::Integer, -10, 10}}, "the tempo pct % off while held, 0 = back (TEMPO, LEFT / RIGHT held); not stored, no undo step"},
 			{"mute", Owner::Machine, Gate::Input, -1, {t, on}, ""},
-			{"followHost", Owner::Machine, Gate::Input, -1, {{"project", ArgType::Bool, 0, 0, true}}, "in a DAW: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is"},
+			{"followHost", Owner::Machine, Gate::Input, -1, {{"project", ArgType::Bool, 0, 0, true}, {"start", ArgType::Bool, 0, 0, true}, {"sync", ArgType::Integer, 0, 3, true}},
+				"in a DAW, or with Ableton Link on: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is; start (Link): from now on, whatever it said before; sync (Link off): its clock settings back, +1 tempo external, +2 transport taken"},
 			// ---- the editor's setup ----
 			{"modSet", Owner::Setup, Gate::None, -1, {{"doc", ArgType::Object}}, "the app modulators (md-desk/modulators)"},
 			{"knobs", Owner::Setup, Gate::None, -1, {{"ccs", ArgType::Array}}, "the eight knob rows' CCs"},
@@ -432,10 +433,22 @@ namespace mdDesk
 		return table;
 	}
 
+	int MdModel::syncIn(const ed::MdGlobal& _global)
+	{
+		return (_global.syncFlags & ed::mdGlobalBits::g_tempoInExternal ? 1 : 0) | (_global.syncFlags & ed::mdGlobalBits::g_ctrlInOff ? 0 : 2);
+	}
+
+	ed::MdGlobal MdModel::withSyncIn(ed::MdGlobal _global, const int _sync)
+	{
+		using namespace ed::mdGlobalBits;
+		_global.syncFlags = static_cast<uint8_t>((_global.syncFlags & ~(g_tempoInExternal | g_ctrlInOff))
+			| (_sync & 1 ? g_tempoInExternal : 0) | (_sync & 2 ? 0 : g_ctrlInOff));
+		return _global;
+	}
+
 	std::optional<ed::MdGlobal> MdModel::hostFollowing(const ed::MdGlobal& _global)
 	{
-		auto g = _global;
-		g.syncFlags = static_cast<uint8_t>((g.syncFlags | ed::mdGlobalBits::g_tempoInExternal) & ~ed::mdGlobalBits::g_ctrlInOff);
+		const auto g = withSyncIn(_global, 3);
 		if(g.syncFlags == _global.syncFlags)
 			return std::nullopt;
 		return g;

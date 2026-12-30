@@ -47,6 +47,7 @@ list(APPEND SOURCES
 	mdDeskSession.cpp mdDeskSession.h
 	mdMidiLearnCommands.cpp mdMidiLearnCommands.h
 	mdLearnRouter.cpp mdLearnRouter.h mdLearnTable.h
+	mdLinkClock.h mdLinkFollower.h mdLinkSession.h
 	mdControlKnobs.cpp mdControlKnobs.h
 	mdPageEditor.cpp mdPageEditor.h mdPageZoom.h mdEditorMenu.h mdNoticeBook.h mdDroppedFiles.h
 	mdRomInstall.cpp mdRomInstall.h
@@ -256,6 +257,7 @@ unset(_mdmmKey)
 #   g_dataFolderVendor), and the VST3 class IDs and AU codes come from the codes below, not from names;
 # - the microphone prompt's text and the Bluetooth one (B-155: CoreMIDI's Bluetooth pairing window takes the app down on
 #   macOS without NSBluetoothAlwaysUsageDescription in the Info.plist);
+# - the local network prompt's text (Ableton Link in the standalone apps finds the others on the network, macOS 15 asks);
 # - the LV2 URI as it was with the old product name (it would otherwise follow the name).
 foreach(_mdmmTarget md mm)
 	string(TOUPPER "${_mdmmTarget}" _mdmmUpper)
@@ -268,6 +270,7 @@ foreach(_mdmmTarget md mm)
 		MICROPHONE_PERMISSION_TEXT "${MDMM_PRODUCT_NAME_${_mdmmUpper}} uses audio input to process external instruments."
 		BLUETOOTH_PERMISSION_ENABLED TRUE
 		BLUETOOTH_PERMISSION_TEXT "${MDMM_PRODUCT_NAME_${_mdmmUpper}} connects to Bluetooth MIDI devices (keyboards, controllers)."
+		PLIST_TO_MERGE "<plist><dict><key>NSLocalNetworkUsageDescription</key><string>${MDMM_PRODUCT_NAME_${_mdmmUpper}} finds Ableton Live and other Link apps on your network.</string></dict></plist>"
 		LV2URI "http://theusualsuspects.lv2/Gearmulator${_mdmmUpper}")
 endforeach()
 unset(_mdmmTarget)
@@ -288,9 +291,24 @@ set(GEARMULATOR_PLUGIN_BUNDLE_ID_mmJucePlugin "com.nativekloud.monomachine-edito
 set(GEARMULATOR_PLUGIN_MANUFACTURER_CODE_mdJucePlugin "${MDMM_AU_MANUFACTURER}")
 set(GEARMULATOR_PLUGIN_MANUFACTURER_CODE_mmJucePlugin "${MDMM_AU_MANUFACTURER}")
 
+# Ableton Link (source/3rdparty/link, GPL-2.0-or-later) for the standalone apps' SYNC (mdLinkClock.h): header only, and
+# only mdLinkClock.cpp sees it and its asio.
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../3rdparty/link/modules/asio-standalone/include/asio.hpp")
+	message(FATAL_ERROR "source/3rdparty/link is not there: git submodule update --init --recursive")
+endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../../3rdparty/link/AbletonLinkConfig.cmake")
+add_library(mdLink STATIC mdLinkClock.cpp mdLinkClock.h mdLinkFollower.h)
+target_link_libraries(mdLink PRIVATE Ableton::Link)
+target_include_directories(mdLink PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+set_target_properties(mdLink PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "Elektron")
+if(WIN32)
+	target_compile_definitions(mdLink PRIVATE _WIN32_WINNT=0x0A00 NOMINMAX)
+	target_link_libraries(mdLink PRIVATE avrt iphlpapi ws2_32)	# avrt: Link asks for its thread's priority and names no library
+endif()
+
 function(mdmm_plugin_targets)
 	foreach(plugin_target mdJucePlugin mmJucePlugin)
-		target_link_libraries(${plugin_target} PRIVATE elektronData mdDataLink mdDesk mmDesk deskHost deskWire mdNative)
+		target_link_libraries(${plugin_target} PRIVATE elektronData mdDataLink mdDesk mmDesk deskHost deskWire mdNative mdLink)
 		if(APPLE)
 			target_link_libraries(${plugin_target} PRIVATE "-framework AVFoundation")	# mdMicPermission.mm
 		endif()
@@ -602,6 +620,23 @@ function(mdmm_plugin_targets)
 	add_test(NAME mdMidiHotplugTest COMMAND mdMidiHotplugTest)
 	set_tests_properties(mdMidiHotplugTest PROPERTIES LABELS "UnitTest")
 	set_property(TARGET mdMidiHotplugTest PROPERTY FOLDER "Elektron/test")
+
+	# Ableton Link: when the machine starts, stops and how it holds the session's beat (pure; no ROM, no network)
+	add_executable(mdLinkFollowerTest mdLinkFollowerTest.cpp mdLinkFollower.h)
+	add_test(NAME mdLinkFollowerTest COMMAND mdLinkFollowerTest)
+	set_tests_properties(mdLinkFollowerTest PROPERTIES LABELS "UnitTest")
+	set_property(TARGET mdLinkFollowerTest PROPERTY FOLDER "Elektron/test")
+
+	# Ableton Link: LINK on and off, the global set and set back, the page's transport (mdLinkSession.h), and two clocks on
+	# this computer's own network (skipped where there is none)
+	add_executable(mdLinkClockTest mdLinkClockTest.cpp mdLinkSession.h)
+	target_link_libraries(mdLinkClockTest PRIVATE mdLink deskCore elektronData juce_plugin_modules)
+	target_include_directories(mdLinkClockTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdLinkClockTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mdLinkClockTest COMMAND mdLinkClockTest)
+	set_tests_properties(mdLinkClockTest PROPERTIES LABELS "UnitTest" SKIP_RETURN_CODE 77 TIMEOUT 120
+		RESOURCE_LOCK AbletonLink)
+	set_property(TARGET mdLinkClockTest PROPERTY FOLDER "Elektron/test")
 
 	# 0.8 (I-053): the link's hot-plug callback republishes the document and logs the plugs (fake port lists; no ROM)
 	add_executable(mdAudioMidiLinkTest mdAudioMidiLinkTest.cpp)
@@ -930,6 +965,19 @@ function(mdmm_plugin_targets)
 		add_test(NAME mdSessionNoRomInstallFirmwareTest_${m} COMMAND mdSessionNoRomTest ${m} install)
 		set_tests_properties(mdSessionNoRomInstallFirmwareTest_${m} PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 300)
 	endforeach()
+
+	# Ableton Link through both whole editors on our own engine, in one session on this computer (no ROM; skipped where
+	# they do not find each other)
+	add_executable(mdLinkEngineTest mdLinkEngineTest.cpp)
+	target_link_libraries(mdLinkEngineTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdLinkEngineTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdLinkEngineTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mdLinkEngineTest COMMAND mdLinkEngineTest)
+	set_tests_properties(mdLinkEngineTest PROPERTIES LABELS "Integration" SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE
+		RESOURCE_LOCK AbletonLink)
+	set_property(TARGET mdLinkEngineTest PROPERTY FOLDER "Elektron/test")
 
 	# What a DAW can map (Ableton Configure, a Rack macro, Push): the host parameter list and a page edit as
 	# begin / value / end on the message thread. No ROM.

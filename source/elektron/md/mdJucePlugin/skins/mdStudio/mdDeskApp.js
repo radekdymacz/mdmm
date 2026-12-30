@@ -173,12 +173,13 @@ function syncTx() {
 	/* the machine follows an external clock (in a DAW: the host's tempo and transport, set by the plug-in) */
 	const host = Docs.global?.control?.tempoIn === "external";
 	/* the slot by priority: the background read of the library (READ n/m and its bar), then SEND, HOST, SYNC */
+	const link = DeskTransport.linkSlot();
 	const left = (machineState().desk || {}).loading || 0, done = Object.keys(Docs.patterns).length + Object.keys(Docs.kits).length + Object.keys(Docs.songs).length;
 	const reading = left > 0 && V.input;
 	if (f) { f.classList.toggle("read", reading); f.style.setProperty("--rf", reading ? (done / (done + left)).toFixed(3) : 0); }
-	l.classList.toggle("on", V.tx); if (t) t.textContent = reading ? `${done}/${done + left}` : V.tx ? "Send" : host ? "Host" : "Sync";
+	l.classList.toggle("on", V.tx); if (t) t.textContent = reading ? `${done}/${done + left}` : V.tx ? "Send" : link ? link.text : host ? "Host" : "Sync";
 	if (f && reading) f.title = "Reading the machine's patterns, kits and songs in the background: edit away, the library fills in";
-	else if (f) f.title = V.tx ? "Sending edits to the machine" : (host ? "Follows the host's tempo and transport (GLOBAL: TEMPO IN external). " : "") + "In step with the machine" + (V.roundTrip >= 0 ? " · last round trip " + Math.round(V.roundTrip) + " ms" : "");
+	else if (f) f.title = V.tx ? "Sending edits to the machine" : (link ? link.tip + " " : host ? "Follows the host's tempo and transport (GLOBAL: TEMPO IN external). " : "") + "In step with the machine" + (V.roundTrip >= 0 ? " · last round trip " + Math.round(V.roundTrip) + " ms" : "");
 }
 function setKitState(st) {
 	const s = $("#save"); if (!s) return;

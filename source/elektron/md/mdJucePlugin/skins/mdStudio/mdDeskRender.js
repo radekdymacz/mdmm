@@ -77,6 +77,11 @@ Bridge.onMessage(m => {
 		Docs.host = m;
 		if (!Base || !sameValue(Base, deriveView(Docs, S))) scheduleRender();
 		break;
+	case "link":
+		Docs.link = m; DeskTransport.setLink(m, ({ op, ...args }) => cmd(op, args));
+		if (!Base || !sameValue(Base, deriveView(Docs, S))) scheduleRender();
+		syncTx();
+		break;
 	case "audioRun": Boot.audio(m); break;
 	case "cpuLoad": CpuMeter.update(m); break;
 	case "outputLevel": DeskVolume.update(m); break;

@@ -374,6 +374,13 @@ that the page logs and shows). While `follows` and the global's `control.tempoIn
 `external`, the page shows the host's BPM as TEMPO and refuses tempo edits. The
 standalone sends no `host` message.
 
+**Ableton Link (I-033).** The standalone app sends `{"type":"link","available","reason","on","bpm","peers",
+"startStop","waiting"}` when it changed and to a new page; a plug-in and the web page get none, and then the TEMPO
+window shows no LINK. The page sets it with `{"op":"link"}`: `on` (with `bpm`, the tempo when there is no session yet),
+`on:false` with `ext` (TEMPO IN external or internal instead of what it was), `startStop`. While it is on, `bpm` is the
+TEMPO shown and `tempo`, `play` and `stop` go to the Link session, not to the machine; `pause`, `resume`, `nudge` and
+`playFrom` are refused with the reason (DESIGN-P7-sync.md, section 3).
+
 **Chaining and mutes (P4).** `machine.desk.chain` is the firmware's own pattern
 chain, read from the MC68331 internal SRAM (`md::ChainAndMutes`: 0x1001f5c active,
 0x1001f60 next, 0x1001f64 length, 32-bit patterns from 0x1001f68). The page asks

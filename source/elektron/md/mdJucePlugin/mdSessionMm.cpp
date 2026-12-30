@@ -238,6 +238,17 @@ namespace mdJucePlugin
 
 		bool modelBusy() const override { return m_factory.preparing(); }
 
+		void activeSync(const mmDesk::Desk::Documents& _docs, LinkSession::Facts& _f) const override
+		{
+			const auto st = desk().status();
+			const auto* g = st.find("global");
+			const auto it = _docs.globals.find(static_cast<uint8_t>(g && g->isNumber() && g->asNumber() >= 0 ? g->asNumber() : 255));
+			if(it == _docs.globals.end())
+				return;
+			_f.slot = it->first;
+			_f.sync = mmDesk::MmModel::syncIn(it->second);
+		}
+
 		void stepModel() override
 		{
 			(void)followMachine();

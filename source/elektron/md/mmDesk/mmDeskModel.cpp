@@ -479,7 +479,8 @@ namespace mmDesk
 			{"stepKey", Owner::Machine, Gate::Input, -1, {{"key", ArgType::Text, 0, 0, false, {"left", "right", "clear"}}},
 				"STEP RECORDING: LEFT (a step back), RIGHT (on, a rest) or ENTER (clear the step, on)"},
 			{"hwSend", Owner::Machine, Gate::Input, -1, {}, "HW MIDI: the machine is on SYSEX RECV; send the dumps that wait for it"},
-			{"followHost", Owner::Machine, Gate::Input, -1, {{"project", ArgType::Bool, 0, 0, true}}, "in a DAW: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is"},
+			{"followHost", Owner::Machine, Gate::Input, -1, {{"project", ArgType::Bool, 0, 0, true}, {"start", ArgType::Bool, 0, 0, true}, {"sync", ArgType::Integer, 0, 3, true}},
+				"in a DAW, or with Ableton Link on: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is; start (Link): from now on, whatever it said before; sync (Link off): its clock settings back, +1 tempo external, +2 transport taken"},
 			{"globalSlot", Owner::Machine, Gate::Input, -1, {deskCore::slotArg<MmModel>("slot", Kind::Global)}, "the active GLOBAL slot (SET ACTIVE GLOBAL 0x56)"},
 			// MM-P8
 			{"chain", Owner::Machine, Gate::Input, -1, {{"patterns", ArgType::Array}}, "BANK held + TRIG keys: the machine's pattern chain"},
@@ -490,6 +491,18 @@ namespace mmDesk
 			{"noteOff", Owner::Machine, Gate::Input, -1, {t6, {"pitch", ArgType::Integer, -48, 79, true}}, "the key let go: track t's note of that pitch (none: all of them)"},
 		});
 		return table;
+	}
+
+	int MmModel::syncIn(const ed::MmGlobal& _global)
+	{
+		return (_global.tempoSync == 1 ? 1 : 0) | (_global.transportIn == 1 ? 2 : 0);
+	}
+
+	ed::MmGlobal MmModel::withSyncIn(ed::MmGlobal _global, const int _sync)
+	{
+		_global.tempoSync = _sync & 1 ? 1 : 0;
+		_global.transportIn = _sync & 2 ? 1 : 0;
+		return _global;
 	}
 
 	std::optional<ed::MmGlobal> MmModel::hostFollowing(const ed::MmGlobal& _global)

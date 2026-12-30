@@ -51,6 +51,40 @@ check(DeskTransport.clampBpm(120.04) === 120 && DeskTransport.NUDGE === 10, "the
 	check(nudges.join() === "10,0,-10,0", "- held and let go: " + nudges);
 }
 
+/* Ableton Link: the LCD's slot, and LINK / INT / EXT in the TEMPO pop-up (a page of a few lines: what a click sends) */
+{
+	const m = o => Object.assign({ type: "link", available: true, reason: "", on: true, bpm: 126, peers: 2, startStop: true, waiting: false }, o);
+	DeskTransport.setLink(m({ on: false }));
+	check(!DeskTransport.linkOn() && DeskTransport.linkSlot() === null, "LINK off: the LCD's slot is not its");
+	DeskTransport.setLink(m());
+	check(DeskTransport.linkSlot().text === "Link 2" && /2 other apps/.test(DeskTransport.linkSlot().tip), "LINK on: the slot counts the other apps");
+	DeskTransport.setLink(m({ waiting: true }));
+	check(DeskTransport.linkSlot().text === "Bar..", "waiting for the bar: the slot says so");
+	const on = {}, row = { dataset: {} }, box = {}, count = {}, line = { querySelector: s => s === "input" ? box : count }, sent = [], ext = [];
+	const pop = { style: { setProperty() { } }, setAttribute() { }, remove() { }, offsetWidth: 390, contains: () => false,
+		querySelector: s => s === ".tsync" ? row : s === ".tlink" ? line : null, querySelectorAll: () => [], addEventListener: (t, f) => { on[t] = f; } };
+	const doc = { createElement: () => pop, body: { appendChild() { } }, documentElement: { clientWidth: 1200 }, addEventListener() { } };
+	const T = new Function("document", "addEventListener", "setTimeout", "rowIcon", "module", read("deskTransport.js") + "\n;return DeskTransport;")(doc, () => { }, () => 0, () => "", undefined);
+	const anchor = { getBoundingClientRect: () => ({ left: 0, width: 50, bottom: 40 }), closest: () => null, setAttribute() { } };
+	let external = false;
+	const host = { bpm: () => 118.2, sync: { text: () => "tempo in: INTERNAL", ext: () => external, setExt: v => ext.push(v) } };
+	const click = tp => on.click({ target: { closest: () => ({ dataset: { tp }, disabled: false }) } });
+	T.openTempo(anchor, host);
+	check(row.innerHTML.includes("tempo in: INTERNAL") && !row.innerHTML.includes("LINK"), "no link message (a plug-in, the web page): the sync line as it was");
+	T.setLink(m({ on: false }), c => sent.push(c));
+	check(/data-tp="link:int" aria-pressed="true"/.test(row.innerHTML) && row.innerHTML.includes(">LINK<"), "the app: INT | EXT | LINK, INT lit");
+	click("link:link");
+	check(JSON.stringify(sent.pop()) === '{"op":"link","on":true,"bpm":118.2}', "LINK starts the session at the tempo shown");
+	click("link:ext");
+	check(ext.pop() === true && !sent.length, "EXT with LINK off: the machine's TEMPO IN");
+	T.setLink(m(), c => sent.push(c));
+	check(/data-tp="link:link" aria-pressed="true"/.test(row.innerHTML) && count.textContent === "2 other apps" && box.checked && !line.hidden, "on: LINK lit, the other apps, and start and stop together");
+	click("link:int");
+	check(JSON.stringify(sent.pop()) === '{"op":"link","on":false,"ext":false}', "INT turns LINK off");
+	T.setLink(m({ on: false, available: false, reason: "a \"real\" machine" }), c => sent.push(c));
+	check(/data-tp="link:link"[^>]* disabled title="a &quot;real&quot; machine"/.test(row.innerHTML), "a real machine over MIDI: LINK is off and says why");
+}
+
 /* the wiring: both pages */
 const MD = path.join(HERE, "..", "mdStudio"), MM = path.join(HERE, "..", "mmStudio");
 const mdHtml = fs.readFileSync(path.join(MD, "mdStudio.html"), "utf8"), mmJs = fs.readFileSync(path.join(MM, "mmMockup.js"), "utf8");

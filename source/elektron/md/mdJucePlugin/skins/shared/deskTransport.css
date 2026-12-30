@@ -22,6 +22,8 @@
 .tempopop .tr .hold{font:11px var(--mono,monospace);color:var(--print3,inherit);margin-left:auto}
 .tempopop .tsync .tglob{margin-left:auto}
 .tempopop .tsync .seg{display:inline-flex;gap:2px}
+.tempopop .tsync .seg button{padding:0 9px}
+.tempopop .tlink[hidden]{display:none}
 .tempopop .tsync .seg button[aria-pressed=true]{background:var(--print);color:var(--plate)}
 .tempopop label.tr{cursor:pointer}
 .tempopop label.tr input{accent-color:var(--led)}

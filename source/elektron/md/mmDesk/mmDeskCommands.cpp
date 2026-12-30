@@ -483,6 +483,17 @@ namespace mmDesk
 		const auto it = _view.globals.find(ref.slot);
 		if(it == _view.globals.end() || m_pushes.busy(ref))
 			return ok();
+		if(const auto* s = _m.find("sync"); s && s->isNumber())
+		{
+			// Ableton Link went off: the clock settings the person had (mdLinkSession.h)
+			m_hostClock = {};
+			const int sync = static_cast<int>(s->asNumber());
+			if(MmModel::syncIn(it->second) != sync)
+				pushDump(ref, ed::encodeMmGlobal(MmModel::withSyncIn(it->second, sync)));
+			return ok();
+		}
+		if(flag(_m, "start"))
+			m_hostClock = {};
 		const auto g = MmModel::hostFollowing(it->second);
 		// review 1 (I-026): MIDI SYNC CLOCK IN (with TRANSPORT IN) is the switch; the machine's own clock the person chose stays
 		if(!m_hostClock.wants(!g, flag(_m, "project")))

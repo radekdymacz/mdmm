@@ -4086,7 +4086,7 @@ namespace
 		check(false, gap.c_str());
 		// The plug-in's host sends these; this test has no host.
 		const auto r = contract::checkMessages(*root, g_published, {"learn", "audio", "audioLevel", "openAudio",
-			"romInstall", "romInfo", "notice", "syxPreview", "syxProgress", "syxExport", "syxExportInfo", "syxReset", "host", "audioRun", "cpuLoad", "outputLevel", "machineMemory", "plusDrive", "midiIn", "midiHeld", "midiStats", "mixLevels",
+			"romInstall", "romInfo", "notice", "syxPreview", "syxProgress", "syxExport", "syxExportInfo", "syxReset", "host", "link", "audioRun", "cpuLoad", "outputLevel", "machineMemory", "plusDrive", "midiIn", "midiHeld", "midiStats", "mixLevels",
 			"editorMenu", "zoom", "drop", "dragFiles", "sampleExport"});
 		for(const auto& p : r.off)
 			std::printf("    %s\n", p.c_str());

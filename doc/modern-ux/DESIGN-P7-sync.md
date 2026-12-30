@@ -52,9 +52,20 @@ Not covered yet:
 - **Why the global is not restored automatically:** the machine has no separate "hosted" copy of its global to fall back to. Keeping it out of the stored state would mean saving a second global per project, which is not worth it for this edge. Documented instead.
 - **On screen:** the LCD's sync slot shows HOST while the machine follows an external clock.
 
-## 3. Two standalone apps (decision: Ableton Link, in v0.3)
+## 3. Two standalone apps: Ableton Link (built for 1.0)
 
-**Radek's decision (2026-09-28): Link is the chosen design, built in v0.3; nothing is downloaded or coded for it in P7.** The comparison and the plan below stand. The MIDI-clock-over-IAC route is the alternative until then.
+**As built.** `mdLinkClock.h` owns the `ableton::Link` peer (submodule `source/3rdparty/link`, 4.1.1) and gives the processor's `ownTransport` hook (`jucePluginLib/processor.h`) the tempo, position and transport of each block, where a DAW's playhead would. `mdLinkFollower.h` is the pure part. `mdLinkSession.h` is the session's: LINK on and off, the global, the page. Both engines that run in the editor (the ROM's and our own) follow it; a real machine over MIDI does not get this clock, so LINK is off there with the reason.
+- **The switch** is in the TEMPO window's SYNC row: INT | EXT | LINK, with the number of other apps and, while it is on, "Start and stop together" (on at first). The LCD's sync slot shows LINK 2, or BAR.. while the machine waits for its start. The page's part is `skins/shared/deskTransport.js` (`setLink`); it shows nothing new without the `link` message (a plug-in, the web page).
+- **Turning it on** sets the active global with `followHost {start}`, as in a DAW; what it said before is kept in the editor's settings (`linkBefore`, one digit a slot) and set back with `followHost {sync}` when LINK goes off, also after a restart. The machine memory leaves the global's clock bytes out meanwhile. TEMPO IN set to INT on the GLOBAL page turns LINK off.
+- **Start:** the machine starts at the session's next bar (4 beats). PLAY again before the bar takes it back. **Tempo:** set on the page, it is the session's. **Not with LINK on:** pause, nudge and playing from a song row (said on the page); a song row's own tempo is ignored, as in a DAW.
+- **Staying together:** the position runs on from block to block and the tempo leans by at most 4 % to stay on the session's beat; only a jump of a quarter of a beat or more (another session took over) starts it again at a bar.
+- **Time:** on macOS Core Audio's time stamp of the block plus the device's latency; elsewhere Link's own filter on the callback's time plus the latency the driver reports.
+- A clock or transport from a MIDI input does not reach the machine while LINK is on.
+- Tests: `mdLinkFollowerTest` (pure), `mdLinkClockTest` (the session's logic, then two clocks on this computer), `mdLinkEngineTest` (both whole editors on our own engine).
+
+What was decided and why, before it was built:
+
+**Radek's decision (2026-09-28): Link is the chosen design; nothing is downloaded or coded for it in P7.** The comparison and the plan below stand.
 
 
 Three candidates:

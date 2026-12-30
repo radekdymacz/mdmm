@@ -85,7 +85,7 @@ if [ ! -e "${WT}/.git" ]; then
 else
 	git -C "${WT}" checkout --quiet --detach "${COMMIT}" || { note "checkout of ${COMMIT} failed"; exit 1; }
 fi
-git -C "${WT}" submodule update --init --quiet
+git -C "${WT}" submodule update --init --recursive --quiet
 
 RUN="${STATE}/runs/$(date +%Y%m%d-%H%M)-${COMMIT}"
 args=()

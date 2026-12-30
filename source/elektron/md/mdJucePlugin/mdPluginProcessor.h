@@ -6,6 +6,7 @@
 #include "mdHostDumps.h"
 #include "mdControlKnobs.h"
 #include "mdLearnRouter.h"
+#include "mdLinkClock.h"
 #include "mdMidiIn.h"
 #include "mdMidiMonitor.h"
 #include "mdMixMeters.h"
@@ -104,6 +105,11 @@ namespace mdJucePlugin
 		// host reports one (the standalone app). Any thread.
 		double getHostBpm() const { return m_hostBpm.load(std::memory_order_relaxed); }
 		void processBpm(float _bpm) override { m_hostBpm.store(_bpm, std::memory_order_relaxed); }
+		// Ableton Link (mdLinkClock.h): the standalone app's; null in a plug-in, which follows its host.
+		LinkClock* linkClock() const { return m_link.get(); }
+		bool ownTransport(int _frames, uint64_t _hostTimeNs, double& _bpm, double& _ppq, bool& _playing) override;
+		// Link sets the active global's clock bytes while it is on: they are left out of the machine memory file
+		void setLinkFollows(bool _on) { m_memory.setLinkFollows(_on); }
 		// B-035: the host's audio calls counted, the start-up log's lines and the rates (mdBootDiagnostics.h)
 		void processBlockStarted(int _frames, bool _bypassed) override;
 		BootDiagnostics& bootDiagnostics() { return m_boot; }
@@ -298,6 +304,7 @@ namespace mdJucePlugin
 			static_cast<uint8_t>(md::RamRecordingMode::Original)};
 		bool m_ramRecordingModeChunkSeen = false;
 		std::atomic<double> m_hostBpm{0.0};
+		std::unique_ptr<LinkClock> m_link;	// made in the constructor, before any audio
 		BootDiagnostics m_boot;
 		cpuLoad::Meter m_cpuMeter;
 		cpuLoad::Smoother m_cpuSmoother;	// message thread

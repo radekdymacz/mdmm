@@ -1561,6 +1561,23 @@ namespace mdDesk
 		const auto slot = m_session.state().globalSlot;
 		if(!slot || !_view.global || _view.global->position != *slot)
 			return ok();
+		if(const auto sync = intOf(_m, "sync"))
+		{
+			// Ableton Link went off: the clock settings the person had (mdLinkSession.h)
+			m_hostClock = {};
+			if(MdModel::syncIn(*_view.global) == *sync)
+				return ok();
+			if(auto problems = m_session.pushGlobal(MdModel::withSyncIn(*_view.global, *sync)); !problems.empty())
+				return {problems, {}, {}};
+			if(canSendSysex())
+				sendSysex(ed::mdSetActiveGlobal(*slot));
+			return ok();
+		}
+		if(flagOf(_m, "start"))
+			m_hostClock = {};
+		// B-098: SONG mode after the machine started holds no song until one is loaded; a Start from outside would play nothing
+		if(flagOf(_m, "start") && m_session.state().songMode == true && songNotLoaded())
+			m_session.loadSong(*m_session.state().song);
 		const auto g = MdModel::hostFollowing(*_view.global);
 		// review 1 (I-026): TEMPO IN is the switch; INT the person chose stays
 		if(!m_hostClock.wants(!g, flagOf(_m, "project")))

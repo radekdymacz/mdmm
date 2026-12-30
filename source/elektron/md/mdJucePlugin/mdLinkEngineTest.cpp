@@ -1,0 +1,336 @@
+// Ableton Link through the whole of both standalone editors, without a ROM: a Machinedrum and a Monomachine on our own
+// engine, each with its page's commands and its audio in real time, in one Link session on this computer. LINK on, tempo
+// and PLAY on one, STOP on the other; the steps both play are timed. Uses a temporary data folder. 77 (skipped) where the
+// two do not find each other.
+
+#include "mdPluginProcessor.h"
+#include "mdDeskHost.h"
+#include "mdDeskSession.h"
+#include "mdNativeDevice.h"
+
+#include "elektronData/json.h"
+#include "synthLib/plugin.h"
+
+#include "juce_audio_utils/juce_audio_utils.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <functional>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#if JUCE_MAC
+#include <CoreFoundation/CoreFoundation.h>
+#else
+namespace juce::detail
+{
+	bool dispatchNextMessageOnSystemQueue(bool _returnIfNoPendingMessages);
+}
+#endif
+
+namespace
+{
+	using Value = elektronData::json::Value;
+	using Clock = std::chrono::steady_clock;
+
+	int g_failures = 0;
+	void check(const bool _ok, const std::string& _what)
+	{
+		std::printf("  %s: %s\n", _ok ? "ok" : "FAIL", _what.c_str());
+		std::fflush(stdout);
+		if(!_ok)
+			++g_failures;
+	}
+
+	void pump(const int _ms)
+	{
+		const auto end = Clock::now() + std::chrono::milliseconds(_ms);
+		while(Clock::now() < end)
+		{
+#if JUCE_MAC
+			CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.008, false);
+#else
+			if(!juce::detail::dispatchNextMessageOnSystemQueue(true))
+				std::this_thread::sleep_for(std::chrono::milliseconds(1));
+#endif
+		}
+	}
+	bool until(const std::function<bool()>& _done, const int _ms = 10000)
+	{
+		for(int i = 0; i < _ms / 20 && !_done(); ++i)
+			pump(20);
+		return _done();
+	}
+
+	struct Editor
+	{
+		static constexpr int g_block = 128;
+		static constexpr double g_rate = 48000;
+
+		std::string name;
+		std::unique_ptr<mdJucePlugin::AudioPluginAudioProcessor> processor;
+		mdJucePlugin::DeskSession* session = nullptr;
+		std::vector<Value> published;
+		std::atomic<bool> run{true};
+		std::atomic<bool> playing{false};
+		std::atomic<float> peak{0};
+		std::mutex lock;
+		std::vector<std::pair<double, int>> steps;	// when (ms), which
+		std::thread audio;
+
+		Editor(const md::MachineModel _model, const juce::File& _root, std::string _name) : name(std::move(_name))
+		{
+			mdJucePlugin::AudioPluginAudioProcessor::EphemeralConfig config;
+			const auto home = _root.getChildFile(juce::String(name));
+			home.createDirectory();
+			config.deviceHomePath = home.getFullPathName().toStdString() + "/";
+			config.standaloneState = true;
+			processor = std::make_unique<mdJucePlugin::AudioPluginAudioProcessor>(_model, config);
+			host().prepareToPlay(g_rate, g_block);
+			session = processor->getDeskHost()->session();
+			session->attach([this](const Value& _m) { published.push_back(_m); });
+			op(R"({"op":"ready"})");
+			audio = std::thread([this, mm = _model == md::MachineModel::Monomachine] { play(mm); });
+		}
+		~Editor()
+		{
+			run = false;
+			audio.join();
+			session->detach();
+			host().releaseResources();
+		}
+
+		juce::AudioProcessor& host() { return *processor; }
+
+		void play(const bool _mm)
+		{
+			juce::AudioBuffer<float> buf(host().getTotalNumOutputChannels(), g_block);
+			juce::MidiBuffer midi;
+			const auto period = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(g_block / g_rate));
+			auto next = Clock::now();
+			int last = -1;
+			while(run)
+			{
+				midi.clear();
+				buf.clear();
+				const auto at = std::chrono::duration<double, std::milli>(Clock::now().time_since_epoch()).count();
+				host().processBlock(buf, midi);
+				peak = std::max(peak.load(), buf.getMagnitude(0, 0, g_block));
+				int step = -1;
+				bool on = false;
+				processor->getPlugin().withDeviceLocked([&](synthLib::Device* _d)
+				{
+					auto* const d = dynamic_cast<mdJucePlugin::NativeDevice*>(_d);
+					if(!d)
+						return;
+					if(_mm)
+					{
+						const auto t = d->mmTelemetry();
+						step = t->step;
+						on = t->running == 1;
+					}
+					else
+					{
+						const auto t = d->telemetry();
+						step = t->step;
+						on = t->playing == 1;
+					}
+				});
+				playing = on;
+				if(on && step != last)
+				{
+					const std::lock_guard l(lock);
+					steps.emplace_back(at, step);
+				}
+				last = on ? step : -1;
+				next += period;
+				std::this_thread::sleep_until(next);
+			}
+		}
+
+		void op(const std::string& _json) { session->onPageMessage(*elektronData::json::parse(_json)); }
+		const Value* last(const char* _type) const
+		{
+			for(auto it = published.rbegin(); it != published.rend(); ++it)
+				if(const auto* t = it->find("type"); t && t->asString() == _type)
+					return &*it;
+			return nullptr;
+		}
+		bool link(const char* _key) const { const auto* l = last("link"); return l && l->find(_key)->asBool(); }
+		double linkNumber(const char* _key) const { const auto* l = last("link"); return l ? l->find(_key)->asNumber() : -1; }
+		bool ready() const
+		{
+			const auto* m = last("machine");
+			const auto* d = m ? m->find("doc") : nullptr;
+			const auto* l = d ? d->find("lifecycle") : nullptr;
+			return l && l->isString() && l->asString() == "ready";
+		}
+		std::string answer(const int _id) const
+		{
+			for(const auto& m : published)
+				if(const auto* t = m.find("type"); t && t->asString() == "result")
+					if(const auto* id = m.find("id"); id && id->isNumber() && id->asNumber() == _id)
+						return m.find("ok")->asBool() ? "ok" : elektronData::json::write(m);
+			return "none";
+		}
+		std::vector<std::pair<double, int>> takeSteps()
+		{
+			const std::lock_guard l(lock);
+			auto s = std::move(steps);
+			steps.clear();
+			return s;
+		}
+	};
+
+	// Live or another Link app on this network: the test would play and stop it, and be played by it
+	bool othersOnTheNetwork()
+	{
+		mdJucePlugin::LinkClock probe;
+		probe.setStartStopSync(false);
+		probe.enable(true, 120);
+		for(int i = 0; i < 15 && !probe.peers(); ++i)
+			std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		if(!probe.peers())
+			return false;
+		std::printf("skip: %d other Link app(s) on this network\n", static_cast<int>(probe.peers()));
+		return true;
+	}
+
+	double median(std::vector<double> _v)
+	{
+		std::sort(_v.begin(), _v.end());
+		return _v.empty() ? 1e9 : _v[_v.size() / 2];
+	}
+}
+
+int main()
+{
+	if(othersOnTheNetwork())
+		return 77;
+	const auto root = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("mdLinkEngine-" + juce::Uuid().toDashedString());
+	root.createDirectory();
+#if JUCE_WINDOWS
+	_putenv_s("GEARMULATOR_DATA_ROOT", root.getFullPathName().toRawUTF8());
+#else
+	setenv("GEARMULATOR_DATA_ROOT", root.getFullPathName().toRawUTF8(), 1);
+#endif
+	bool ran = true;
+	{
+		juce::ScopedJuceInitialiser_GUI juce;
+		Editor md(md::MachineModel::Machinedrum, root, "md");
+		Editor mm(md::MachineModel::Monomachine, root, "mm");
+		check(until([&] { return md.ready() && mm.ready(); }, 20000), "both editors play our own engine");
+		check(until([&] { return md.last("link") && mm.last("link"); }) && !md.link("on") && md.link("available"), "both pages are told LINK is there, and off");
+
+		// on its own clock, as before
+		md.op(R"({"op":"play","id":10})");
+		check(until([&] { return md.playing.load(); }) && !mm.playing, "LINK off: PLAY is this machine's only");
+		md.op(R"({"op":"stop","id":11})");
+		until([&] { return !md.playing; });
+
+		md.op(R"({"op":"link","id":20,"on":true,"bpm":126})");
+		check(md.answer(20) == "ok" && until([&] { return md.link("on"); }), "LINK on, the Machinedrum: " + md.answer(20));
+		pump(600);
+		mm.op(R"({"op":"link","id":20,"on":true,"bpm":97})");
+		if(!until([&] { return md.linkNumber("peers") == 1 && mm.linkNumber("peers") == 1; }, 8000))
+		{
+			std::printf("  skip: the two editors do not find each other on this network\n");
+			ran = false;
+		}
+		else
+		{
+			check(true, "the two editors find each other");
+			check(until([&] { return mm.linkNumber("bpm") == 126; }), "the Monomachine takes the session's 126 BPM");
+			mm.op(R"({"op":"tempo","id":21,"bpm":132.5})");
+			check(until([&] { return md.linkNumber("bpm") == 132.5; }), "a tempo set on the Monomachine is the Machinedrum's");
+			pump(2500);	// followHost went out, and the globals say so
+
+			md.takeSteps();
+			mm.takeSteps();
+			mm.op(R"({"op":"play","id":22})");
+			check(until([&] { return md.playing && mm.playing; }, 5000), "PLAY on the Monomachine starts both");
+			for(auto* e : {&md, &mm})	// said when it fails
+				if(!e->playing)
+					std::printf("     %s: %s, %s, desk %s\n", e->name.c_str(), e->answer(22).c_str(), elektronData::json::write(*e->last("link")).c_str(), e->session->status().c_str());
+			md.peak = mm.peak = 0;
+			pump(6000);
+			check(md.peak > 0.01f && mm.peak > 0.01f, "and both are heard");
+			const auto a = md.takeSteps(), b = mm.takeSteps();
+			const double stepMs = 60000 / 132.5 / 4;
+			const auto report = [&](const std::vector<std::pair<double, int>>& _s, const std::string& _who)
+			{
+				std::vector<double> lengths;
+				for(size_t i = 1; i < _s.size(); ++i)
+					lengths.push_back((_s[i].first - _s.front().first) / static_cast<double>(i));
+				const double length = lengths.empty() ? 0 : lengths.back();
+				check(_s.size() > 40 && std::abs(length - stepMs) < 0.3, _who + ": " + std::to_string(_s.size()) + " steps, " + std::to_string(length) + " ms each (" + std::to_string(stepMs) + ")");
+			};
+			report(a, "Machinedrum");
+			report(b, "Monomachine");
+			std::vector<double> apart;
+			for(size_t i = 0; i < std::min(a.size(), b.size()); ++i)
+				apart.push_back(b[i].first - a[i].first);
+			std::printf("     first steps %.2f ms apart, median %.2f ms (blocks of %.2f ms)\n", apart.empty() ? 1e9 : apart.front(), median(apart), 1000 * Editor::g_block / Editor::g_rate);
+			check(std::abs(median(apart)) < 6, "the same step at the same time");
+
+			md.op(R"({"op":"tempo","id":23,"bpm":100})");
+			bool stopped = false;
+			for(int i = 0; i < 100; ++i)
+			{
+				pump(20);
+				stopped |= !md.playing || !mm.playing;
+			}
+			check(!stopped, "a tempo change while they play does not stop them");
+			md.op(R"({"op":"pause","id":24})");
+			check(md.answer(24) != "ok" && md.answer(24) != "none" && md.playing, "PAUSE is refused with its reason");
+			md.op(R"({"op":"stop","id":25})");
+			check(until([&] { return !md.playing && !mm.playing; }, 3000), "STOP on the Machinedrum stops both");
+
+			mm.op(R"({"op":"link","id":26,"startStop":false})");
+			md.op(R"({"op":"play","id":27})");
+			check(until([&] { return md.playing.load(); }, 5000), "the Machinedrum starts alone");
+			pump(1500);
+			check(!mm.playing, "the Monomachine does not: start and stop not shared there");
+			mm.op(R"({"op":"link","id":28,"startStop":true})");
+			md.op(R"({"op":"stop","id":29})");
+			until([&] { return !md.playing; });
+
+			// off: its own clock again, at the session's tempo
+			md.op(R"({"op":"link","id":30,"on":false})");
+			mm.op(R"({"op":"link","id":30,"on":false})");
+			pump(5000);
+			check(!md.link("on") && !mm.link("on"), "LINK off");
+			for(auto* e : {&md, &mm})
+			{
+				e->takeSteps();
+				e->op(R"({"op":"play","id":31})");
+				check(until([&] { return e->playing.load(); }, 5000), e->name + " plays on its own clock again (" + e->answer(31) + ")");
+				pump(2000);
+				const auto s = e->takeSteps();
+				std::vector<double> gaps;	// their median: one late step on a busy computer is no other tempo
+				for(size_t i = 1; i < s.size(); ++i)
+					gaps.push_back(s[i].first - s[i - 1].first);
+				std::sort(gaps.begin(), gaps.end());
+				const double length = gaps.empty() ? 0 : gaps[gaps.size() / 2];
+				if(!(length > 0))	// said when it fails
+					for(auto it = e->published.rbegin(); it != e->published.rend(); ++it)
+						if(const auto* k = it->find("kind"); k && k->isString() && k->asString() == "global")
+						{
+							std::printf("     %s\n     %s\n", e->session->status().c_str(), elektronData::json::write(*it).substr(0, 900).c_str());
+							break;
+						}
+				check(std::abs(length - 150) < 2, "at the session's last tempo: " + std::to_string(length) + " ms a step (150)");
+				e->op(R"({"op":"stop","id":32})");
+				until([&] { return !e->playing; });
+			}
+		}
+	}
+	root.deleteRecursively();
+	std::printf(g_failures ? "%d failed\n" : "all ok\n", g_failures);
+	return g_failures ? 1 : ran ? 0 : 77;
+}

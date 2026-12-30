@@ -77,6 +77,9 @@ namespace mdDesk
 		// plug-in sends them as MIDI clock, Start, Stop): TEMPO IN external, CTRL IN on. Nothing when it
 		// already does. Pure (measured: mdP4ProbeFirmwareTest hostclock).
 		static std::optional<elektronData::MdGlobal> hostFollowing(const elektronData::MdGlobal& _global);
+		// Its clock settings as one number: +1 TEMPO IN external, +2 CTRL IN on (3: it follows), and the global with them
+		static int syncIn(const elektronData::MdGlobal& _global);
+		static elektronData::MdGlobal withSyncIn(elektronData::MdGlobal _global, int _sync);
 		// The OS 1.63 machine table as a "md-desk/machines" document (the page gets it on ready).
 		static elektronData::json::Value catalogue();
 		// What a lifecycle state means for the user (machine.lifecycleText; also why a gated command waits).

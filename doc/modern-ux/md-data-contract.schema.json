@@ -2040,6 +2040,39 @@
         },
         {
           "type": "object",
+          "description": "Ableton Link in the standalone app (doc/modern-ux/DESIGN-P7-sync.md, section 3; the page's op link sets it): when it changed and for a new page; a plug-in and the web page send none. available, reason: a real machine over MIDI has no LINK; on: the machine follows the session; bpm: the session's tempo (0 while off); peers: the other apps in it; startStop: start and stop shared with them; waiting: the session plays and the machine starts at its next bar.",
+          "required": ["type", "available", "reason", "on", "bpm", "peers", "startStop", "waiting"],
+          "properties": {
+            "type": {
+              "const": "link"
+            },
+            "available": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "on": {
+              "type": "boolean"
+            },
+            "bpm": {
+              "type": "number",
+              "minimum": 0
+            },
+            "peers": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "startStop": {
+              "type": "boolean"
+            },
+            "waiting": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
           "description": "I-018: the CPU meter in the top bar, a few times a second while the page is up: the share of each audio block's real-time budget the host's processBlock call spends (load: smoothed over about half a second; worst: the largest single block in the last 3 s; 1 = the whole budget; null unless running), whether the host runs the audio (state: none before the first block, stopped when blocks stopped coming, bypassed, offline while it renders), and the popover's details: the machine's speed (realtime), the host's rate and block size, the speed-ups as the machine runs them (on, off, some: leversOff names the ones off; unknown with no machine), L3 (exactEssi) and whether the editor runs translated (Rosetta).",
           "required": ["type", "state", "load", "worst", "realtime", "sampleRate", "blockSize", "plugin", "speedUps", "leversOff", "exactEssi", "translated", "arch", "saved"],
           "properties": {
@@ -6693,7 +6726,7 @@
         },
         {
           "type": "object",
-          "description": "machine: in a DAW: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is",
+          "description": "machine: in a DAW, or with Ableton Link on: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is; start (Link): from now on, whatever it said before; sync (Link off): its clock settings back, +1 tempo external, +2 transport taken",
           "required": ["op"],
           "properties": {
             "op": {
@@ -6711,6 +6744,14 @@
             },
             "project": {
               "type": ["boolean", "integer"]
+            },
+            "start": {
+              "type": ["boolean", "integer"]
+            },
+            "sync": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
             }
           },
           "additionalProperties": false
@@ -8048,6 +8089,41 @@
               "type": ["boolean", "integer"]
             },
             "on": {
+              "type": ["boolean", "integer"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: Ableton Link, the standalone app's: on joins the session on the network (bpm: the tempo when there is none) and the machine follows it; off gives the machine its own clock settings back (ext: TEMPO IN external or internal instead); startStop: start and stop shared with the others; kept in the editor's settings; a link message follows",
+          "required": ["op"],
+          "properties": {
+            "op": {
+              "const": "link"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "on": {
+              "type": ["boolean", "integer"]
+            },
+            "bpm": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 300
+            },
+            "ext": {
+              "type": ["boolean", "integer"]
+            },
+            "startStop": {
               "type": ["boolean", "integer"]
             }
           },

@@ -254,7 +254,7 @@
 - **From:** Radek and a beta tester on Discord, 2026-10-10 and 2026-10-14. Radek (10-10): wants the MD and MM standalone apps to detect each other and sync "like in the real world, no need for a DAW" (even two laptops over Wi-Fi), then record jams. Radek (10-14): "thinking about adding Ableton Link for standalone apps". The tester (10-14): "Ableton Link would probably be more accurate than MIDI sync" (after trying Ableton -> the standalone over the IAC driver: notes, sync and remote start worked, B-154).
 - **The idea:** Link (tempo and beat phase) in the standalone apps, a switch next to GLOBAL Tempo in (INT / EXT / LINK); optionally songs and patterns that follow each other between the two apps, as two linked machines do.
 - **Notes:** Link's SDK is GPL-3 or commercial; the editors are GPL, so it fits, but the licence has to be checked. In a DAW the host's clock stays the source. The standalone's MIDI clock in (IAC) already works (B-154 is about the sound that follows it).
-- **Status:** idea; Radek decides.
+- **Status:** built for 1.0 (Radek, 2026-12-30): tempo, beat and start / stop, INT | EXT | LINK in the TEMPO window's SYNC row (DESIGN-P7-sync.md, section 3). Not built: songs and patterns that follow each other.
 
 ## I-032 · Mix: a level meter per track, and one per output (the mix buses)
 

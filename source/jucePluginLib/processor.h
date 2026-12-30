@@ -182,6 +182,10 @@ namespace pluginLib
 		const Properties& getProperties() const { return m_properties; }
 
 		virtual void processBpm(float _bpm) {}
+		// A hook: a transport of the processor's own in place of the host's for this block (audio thread; the editors'
+		// standalone apps with Ableton Link on, mdLinkClock.h). True: _bpm, _ppq (at the block's first sample) and
+		// _playing are set. _hostTimeNs: the driver's time stamp of the block, 0 when the host gives none.
+		virtual bool ownTransport(int /*_frames*/, uint64_t /*_hostTimeNs*/, double& /*_bpm*/, double& /*_ppq*/, bool& /*_playing*/) { return false; }
 		// A hook: every audio callback the host makes, as it starts (audio thread; _bypassed: processBlockBypassed).
 		virtual void processBlockStarted(int /*_frames*/, bool /*_bypassed*/) {}
 		// A hook: processBlock (not the bypassed one) is about to return (audio thread; I-018, the editors' CPU meter).

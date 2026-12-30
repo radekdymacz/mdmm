@@ -88,11 +88,11 @@
 	}
 	const songSlot = () => songEdit ?? cur("song");
 	/* B-030: the plug-in's "host" message (a DAW's tempo); the plug-in's, so it stays when the engine changes */
-	let hostTempo = null;
+	let hostTempo = null, link = null;	/* link: Ableton Link's message (the standalone app) */
 	let autoReceive = true;	/* I-070 (on by default, deskSetup.h g_autoReceiveDefault; the plug-in says the project's value): a dump from the DAW's MIDI goes through SYSEX RECV by itself (the plug-in keeps it with the project) */
 	let follow = false;	/* I-003: the selected track follows the last track a MIDI controller played (the plug-in keeps it with the project) */
 	let memory = { keep: true, available: false, saved: false, note: "" };	/* I-024: the plug-in's machineMemory */
-	const view = () => { const v = MmView.derive(docs(), { songEdit, host: hostTempo }); return Overlay.over(Overlay.size() ? MmView.own(v) : v); };
+	const view = () => { const v = MmView.derive(docs(), { songEdit, host: hostTempo, link }); return Overlay.over(Overlay.size() ? MmView.own(v) : v); };
 	/* the view shows the machine: the catalogue (MmConvert's enumerations), the current pattern and the kit that plays */
 	const ready = () => !!catalogue && !!(docs().patterns[cur("pattern")] && kitNow());
 	const last = { record: null, stepAt: -1, ready: false, readyLabel: "", caps: null, modSent: null, note: { g: 0, text: "" }, songRow: -1, songSteps: -1, hostRefused: "" };
@@ -681,6 +681,7 @@
 			if (manual && r?.waiting) V().setPst("SEND " + r.waiting, "Edits wait for the Monomachine's SYSEX RECV screen: click for how to send them. " + (caps.reasons?.recvSession || ""), true);
 			else if (machine?.input && l && l.done < l.total) V().setPst(`${l.done}/${l.total}`, "Reading the machine's patterns, kits and songs in the background: edit away, the library fills in.", false, l.done / l.total);
 			else if (on) V().setPst(r.sending > 0 ? "RECV " + r.sending : "RECV", "The machine is on GLOBAL › SYSEX RECV and takes the edits (" + r.state + ", " + r.received + " received).", false);
+			else if (link?.on) { const s = DeskTransport.linkSlot(); V().setPst(s.text, s.tip, false); }
 			/* P7: the machine follows an external clock (in a DAW: the host's, set by the plug-in): CONTROL IN
 			   TEMPO SYNC EXT MIDI CLK and TRANSPORT ACCEPT, the global's controlIn */
 			else if (globalNow()?.controlIn?.tempoSync === 1 && globalNow()?.controlIn?.transport === 1) V().setPst("Host", "Follows the host's tempo and transport (GLOBAL › CONTROL IN: EXT MIDI CLK, TRANSPORT ACCEPT).", false);
@@ -762,6 +763,7 @@
 			if (steps !== last.songSteps) { last.songSteps = steps; V().setSongSteps(steps); }
 		}
 		else if (m.type === "host") { hostTempo = m; refresh(); }
+		else if (m.type === "link") { link = m; DeskTransport.setLink(m, c => send(c, { onResult: r => { if (!r.ok) V().toast(r.errors[0]); } })); refresh(); V().renderTop(); }
 		else if (m.type === "audioRun") Boot.audio(m);
 		else if (m.type === "cpuLoad") CpuMeter.update(m);
 		else if (m.type === "outputLevel") DeskVolume.update(m);

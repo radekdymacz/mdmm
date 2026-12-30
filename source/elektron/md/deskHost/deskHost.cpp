@@ -171,6 +171,12 @@ namespace deskHost
 				"I-032: the Mix page's output meters: on while the page shows Mix, off when it leaves; the plug-in then sends mixLevels "
 				"messages (about 25 a second) and the audio thread measures the outputs, or neither",
 				Action::MixMeters),
+			row("link", {{"on", ArgType::Bool, 0, 0, true}, {"bpm", ArgType::Number, 30, 300, true}, {"ext", ArgType::Bool, 0, 0, true},
+					{"startStop", ArgType::Bool, 0, 0, true}},
+				"Ableton Link, the standalone app's: on joins the session on the network (bpm: the tempo when there is none) and the "
+				"machine follows it; off gives the machine its own clock settings back (ext: TEMPO IN external or internal instead); "
+				"startStop: start and stop shared with the others; kept in the editor's settings; a link message follows",
+				Action::Link),
 			// I-024 (doc/modern-ux/DESIGN-machine-memory.md): the machine memory that stays for new sessions
 			row("memoryKeep", {{"on", ArgType::Bool}},
 				"KEEP MEMORY: on, a session without a project state starts from the machine memory file and every save on the "
