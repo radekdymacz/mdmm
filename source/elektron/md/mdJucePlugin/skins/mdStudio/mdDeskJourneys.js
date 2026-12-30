@@ -2586,6 +2586,23 @@ const MdJourneys = (() => {
 		],
 		async tidy() { DeskTransport.closeTempo(); }
 	};
+	/* Ableton Link in the TEMPO window. The stub host knows no Link: there the journey says what the app would (the message
+	   and its answer to the key); in the app it is Link itself. */
+	const linkSay = on => { if (Journey.pageTier()) window.gm.recv([{ type: "link", on, available: true, peers: 0, startStop: true, waiting: false, reason: "" }]); };
+	const tempoLinkJ = {
+		name: "md-top-tempo-link", proves: ["MD-X28"],
+		steps: [
+			{ say: "click the tempo on the LCD: the TEMPO window has INT, EXT and LINK, INT lit", act: (u, c) => { linkSay(false); u.click("#bpm"); },
+				screen: () => ok(pressedIn("link:int") && !pressedIn("link:link") && !$1('#tempopop [data-tp="link:link"]').disabled, "sync row " + ($1("#tempopop .tsync")?.textContent || "none")), within: 6000 },
+			{ say: "click LINK: it is lit, the window says how many other apps there are, the nudge keys are off", act: u => { u.click('#tempopop [data-tp="link:link"]'); linkSay(true); },
+				screen: () => ok(pressedIn("link:link") && !$1("#tempopop .tlink").hidden && /other app/.test($1("#tempopop .tlink .hold").textContent) && $1('#tempopop [data-tp="n+"]').disabled, "sync row " + $1("#tempopop .tsync")?.textContent + ", " + $1("#tempopop .tlink")?.textContent),
+				machine: () => ok(DeskTransport.linkOn(), "Link is off"), within: 10000 },
+			{ say: "click INT: Link is off, the machine's own tempo again", act: u => { u.click('#tempopop [data-tp="link:int"]'); linkSay(false); },
+				screen: () => ok(pressedIn("link:int") && $1("#tempopop .tlink").hidden && !$1('#tempopop [data-tp="n+"]').disabled, "sync row " + $1("#tempopop .tsync")?.textContent), machine: () => ok(!DeskTransport.linkOn(), "Link is on"), within: 10000 }
+		],
+		async tidy(u) { if (DeskTransport.linkOn()) { if (!$1("#tempopop")) u.click("#bpm"); await until(() => !!$1('#tempopop [data-tp="link:int"]'), 2000); u.click('#tempopop [data-tp="link:int"]'); linkSay(false); await until(() => !DeskTransport.linkOn(), 6000); } DeskTransport.closeTempo(); await sleep(300); }
+	};
+	function pressedIn(tp) { return $1(`#tempopop [data-tp="${tp}"]`)?.getAttribute("aria-pressed") === "true"; }
 	const tempoReleaseJ = {
 		name: "md-top-tempo-release", proves: ["MD-090"],
 		steps: [
@@ -4103,7 +4120,7 @@ const MdJourneys = (() => {
 			b = Journey.fitJourneys("md", ["seq", "sound", "mix", "sampler", "song", "control"], { views: mapViews, after: async (v, w) => { if (w === "control") { await sleep(300); Journey.snapshot("learn-md-" + v.name); } } })[0], st = b.steps[0];
 		return { ...b, name: "md-fit-workspaces-mapping", proves: [], steps: [{ ...st, say: "MIDI mapping on: " + st.say, act: async (u, c) => { await learnIn(u, c, ldoc([])); return st.act(u, c); } }],
 			async tidy(u, c) { await b.tidy(u, c); await learnTidy(u); } }; })();
-	const all = [screensFit, ...slice5, ...wave12, ...e2eReal, bootCard, bootOwn, firstBeat, spaceTransport, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, tapTempo, tapTempoB, tapTempoShift, patStep, kitStep, queuePattern, plate, wsKeys, helpKeys, osHelp, undoRedo,
+	const all = [screensFit, ...slice5, ...wave12, ...e2eReal, bootCard, bootOwn, firstBeat, spaceTransport, pauseJ, panicJ, tempoWindowJ, tempoLinkJ, tempoReleaseJ, playFromJ, tempoDrag, tapTempo, tapTempoB, tapTempoShift, patStep, kitStep, queuePattern, plate, wsKeys, helpKeys, osHelp, undoRedo,
 		paintUndo, stepClickSelect, accentSlide, trigTypesJ, lockLane, laneKitDrag, laneDrawSlide, pagesJ, copyPaste, copyWhat, clearWhat, lfoMenuJ, selectCopyPaste, stepMenuJ, osCopyPaste, buttonsCopyPaste, clearPatternJ, fillEveryJ, rotateJ, rotateUndo, trackKeys, muteKeys, liveRec, liveErase, liveUnlock,
 		genJourney("md-gen-mutate-undo", false, { proves: ["MD-X04", "MD-X05"] }), genJourney("md-gen-defaults-mutate-undo", true, { proves: ["MD-X04"] }), genKeys, genModal, laneTools, gridFits,
 		shapeSound, typeValue, arrows, lfoFollows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,

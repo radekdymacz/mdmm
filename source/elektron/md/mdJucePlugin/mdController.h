@@ -83,6 +83,9 @@ namespace mdJucePlugin
 		}
 		int getLastFirmwareKitValue(const pluginLib::Parameter& _parameter) const;
 		void requestAutomationState();
+		// The changes held while the machine's kit is read again go out now: the desk loads a pattern or a kit, or saves
+		// the kit, and they belong to the kit that plays before it (held on, they reached the next one).
+		void deliverHeldParameterChanges();
 		std::vector<uint8_t> createAutomationSnapshot() const;
 		// A snapshot cut down to the values still on their way to a machine that plays _value: a partial one, which
 		// restoreAutomationSnapshot applies alone and leaves the rest as they are. Empty: none is.
@@ -152,9 +155,10 @@ namespace mdJucePlugin
 		void transmitParameterChange(const md::automation::ParameterChange& _change);
 		bool transmitRealtimeParameterChange(
 			const md::automation::ParameterChange& _change);
-		void drainRealtimeParameterChanges(size_t _maximumChanges, bool _realtime);
+		// _held: also while the kit is read again (deliverHeldParameterChanges)
+		void drainRealtimeParameterChanges(size_t _maximumChanges, bool _realtime, bool _held = false);
 		bool deliverAutomationPublication(const QueuedAutomationChange& _queued,
-			bool _realtime);
+			bool _realtime, bool _held);
 		uint64_t createPublication(uint8_t _value, bool _dirty);
 		void publishAutomationIntent(const md::automation::ParameterChange& _change,
 			bool _supersedeEarlier = false);

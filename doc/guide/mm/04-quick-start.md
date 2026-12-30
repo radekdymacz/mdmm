@@ -75,7 +75,7 @@ Play the pattern and listen to each track.
 The piano roll plays the pitch of a note when you click it.
 
 ## GRID RECORDING
-<!-- rows: MM-075 MM-076 MM-077 MM-078 @d62239 -->
+<!-- rows: MM-075 MM-076 MM-077 MM-078 @e03c31 -->
 
 In grid recording you place notes on the steps of a pattern one by one. The machine does this with the TRIG keys. In the editor you draw in the piano roll of the **Pattern** workspace.
 
