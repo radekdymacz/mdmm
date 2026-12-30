@@ -2269,7 +2269,9 @@ const MmJourneys = (() => {
 	/* the page zoomed by CSS (a browser's window under 1280 px, WebKitGTK's: shared/deskZoom.js): a note stands on the step and
 	   the row that were clicked, the first note of a track leaves the rows where they are, and it sounds while the machine stands */
 	const rollZoomed = {
-		name: "mm-roll-zoomed", proves: ["MM-076"],
+		name: "mm-roll-zoomed", proves: [],
+		/* the Mac and Windows apps zoom the web view itself, never by CSS; WebKit counts a CSS zoom in other pixels than the click (run 52823970479) */
+		needs: () => Journey.pageTier() || /Linux/.test(navigator.userAgent) ? null : "the page zoomed by CSS: in a browser and in the Linux app only",
 		steps: [
 			go("seq"),
 			{ say: "the page at 80 %; an empty step of a track clicked, two rows over the lowest: the note is there, the rows have not moved, and it sounds until the button is up", act: async (u, c) => {
@@ -3122,11 +3124,13 @@ const MmJourneys = (() => {
 		],
 		async tidy(u) { if (typeof closeDeskMenu === "function") closeDeskMenu(); await stopAll(u); }
 	};
+	/* INT and EXT in the TEMPO window: with Ableton Link (the app) they stand beside LINK */
+	const syncKey = to => ["link:", "sync:"].map(k => `#tempopop [data-tp="${k}${to}"]`).find(q => $1(q)) || `#tempopop [data-tp="sync:${to}"]`;
 	const tempoWindowJ = {
 		name: "mm-top-tempo-window", proves: ["MM-194", "MM-196", "MM-198"],
 		steps: [
 			{ say: "click the tempo on the LCD (no drag): the TEMPO window", act: (u, c) => { c.b0 = machine().tempo; u.click("#bpm"); },
-				screen: () => ok(!!$1("#tempopop") && $1("#tpv")?.textContent === S().bpm.toFixed(1) && !!$1('#tempopop [data-tp="sync:int"]'), "pop-up " + ($1("#tpv")?.textContent || "none")), within: 2000 },
+				screen: () => ok(!!$1("#tempopop") && $1("#tpv")?.textContent === S().bpm.toFixed(1) && !!$1(syncKey("int")), "pop-up " + ($1("#tpv")?.textContent || "none")), within: 2000 },
 			{ say: "click +: one BPM faster", act: u => u.click('#tempopop [data-tp="1"]'),
 				screen: c => ok(parseFloat($1("#bpm").textContent) === lcdBpm(c.b0 + 1), "LCD " + $1("#bpm").textContent), machine: c => ok(Math.abs(machine().tempo - (c.b0 + 1)) < 0.05, "tempo " + machine().tempo), within: 4000 },
 			{ say: "click −: back", act: u => u.click('#tempopop [data-tp="-1"]'), machine: c => ok(Math.abs(machine().tempo - c.b0) < 0.05, "tempo " + machine().tempo), within: 4000 },
@@ -3134,11 +3138,40 @@ const MmJourneys = (() => {
 				machine: c => ok(Math.abs(machine().tempo - DeskTransport.nudged(c.b0, -10)) < 0.05, "tempo " + machine().tempo), screen: c => ok(parseFloat($1("#bpm").textContent) === DeskTransport.nudged(c.b0, -10), "LCD " + $1("#bpm").textContent), within: 4000 },
 			{ say: "let go: back to the tempo it was", act: () => $1('#tempopop [data-tp="n-"]').dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, pointerType: "mouse", isPrimary: true })),
 				machine: c => ok(Math.abs(machine().tempo - c.b0) < 0.05, "tempo " + machine().tempo), within: 4000 },
-			{ say: "click EXT: the machine follows MIDI clock (GLOBAL › Sync › Tempo in); INT: its own tempo again", act: async u => { u.click('#tempopop [data-tp="sync:ext"]'); await until(() => I().doc("global", machine().global?.current ?? 0)?.controlIn?.tempoSync === 1, 6000); u.click('#tempopop [data-tp="sync:int"]'); },
+			{ say: "click EXT: the machine follows MIDI clock (GLOBAL › Sync › Tempo in); INT: its own tempo again", act: async u => { u.click(syncKey("ext")); await until(() => I().doc("global", machine().global?.current ?? 0)?.controlIn?.tempoSync === 1, 6000); u.click(syncKey("int")); },
 				machine: () => ok(I().doc("global", machine().global?.current ?? 0)?.controlIn?.tempoSync === 0, "tempo sync " + I().doc("global", machine().global?.current ?? 0)?.controlIn?.tempoSync), within: 8000 },
 			{ say: "press Escape: it closes", act: u => u.key("Escape"), screen: () => ok(!$1("#tempopop"), "still open") }
 		],
 		async tidy() { DeskTransport.closeTempo(); }
+	};
+	/* Ableton Link in the TEMPO window. The stub host knows no Link: there the journey says what the app would (the message
+	   and its answer to the key); in the app it is Link itself. */
+	const linkSay = on => { if (Journey.pageTier()) window.gm.recv([{ type: "link", on, available: true, peers: 0, startStop: true, waiting: false, reason: "" }]); };
+	const tempoLinkJ = {
+		name: "mm-top-tempo-link", proves: ["MM-X29"],
+		steps: [
+			{ say: "click the tempo on the LCD: the TEMPO window has INT, EXT and LINK, INT lit", act: (u, c) => { linkSay(false); u.click("#bpm"); },
+				screen: () => ok(pressedIn("link:int") && !pressedIn("link:link") && !$1('#tempopop [data-tp="link:link"]').disabled, "sync row " + ($1("#tempopop .tsync")?.textContent || "none")), within: 6000 },
+			{ say: "click LINK: it is lit, the window says how many other apps there are, the nudge keys are off", act: u => { u.click('#tempopop [data-tp="link:link"]'); linkSay(true); },
+				screen: () => ok(pressedIn("link:link") && !$1("#tempopop .tlink").hidden && /other app/.test($1("#tempopop .tlink .hold").textContent) && $1('#tempopop [data-tp="n+"]').disabled, "sync row " + $1("#tempopop .tsync")?.textContent + ", " + $1("#tempopop .tlink")?.textContent),
+				machine: () => ok(DeskTransport.linkOn(), "Link is off"), within: 10000 },
+			{ say: "click INT: Link is off, the machine's own tempo again", act: u => { u.click('#tempopop [data-tp="link:int"]'); linkSay(false); },
+				screen: () => ok(pressedIn("link:int") && $1("#tempopop .tlink").hidden && !$1('#tempopop [data-tp="n+"]').disabled, "sync row " + $1("#tempopop .tsync")?.textContent), machine: () => ok(!DeskTransport.linkOn(), "Link is on"), within: 10000 }
+		],
+		async tidy(u) { if (DeskTransport.linkOn()) { if (!$1("#tempopop")) u.click("#bpm"); await until(() => !!$1('#tempopop [data-tp="link:int"]'), 2000); u.click('#tempopop [data-tp="link:int"]'); linkSay(false); await until(() => !DeskTransport.linkOn(), 6000); } DeskTransport.closeTempo(); await sleep(300); }
+	};
+	function pressedIn(tp) { return $1(`#tempopop [data-tp="${tp}"]`)?.getAttribute("aria-pressed") === "true"; }
+	/* Our own engine's tracks 7 to 16; the ROM has six, so on the firmware this journey sees that it keeps to them. */
+	const sixteenJ = {
+		name: "mm-seq-sixteen-tracks", proves: ["MM-X30"],
+		steps: [
+			go("seq"),
+			{ say: "with the ROM the rail has six synth tracks", act: (u) => { if (S().side === "midi") u.click('[data-side="int"]'); }, screen: () => ok(document.querySelectorAll("#rail .th").length === 6 && S().tracks.length === 6, document.querySelectorAll("#rail .th").length + " rows, " + S().tracks.length + " tracks") },
+			{ say: "our own engine says 16 tracks: the rail has sixteen", pageOnly: "the ROM has six", act: (u, c) => { c.doc = JSON.parse(JSON.stringify(machine())); const d = JSON.parse(JSON.stringify(c.doc)); d.capabilities.values.tracks = "16"; window.gm.recv([{ type: "machine", doc: d }]); },
+				screen: () => ok(document.querySelectorAll("#rail .th").length === 16, document.querySelectorAll("#rail .th").length + " rows"), within: 3000 },
+			{ say: "six again: six rows", pageOnly: "the ROM has six", act: (u, c) => window.gm.recv([{ type: "machine", doc: c.doc }]), screen: () => ok(document.querySelectorAll("#rail .th").length === 6, document.querySelectorAll("#rail .th").length + " rows"), within: 3000 }
+		],
+		async tidy(u, c) { if (c.doc && S().tracks.length > 6) window.gm.recv([{ type: "machine", doc: c.doc }]); await sleep(200); }
 	};
 	const tempoReleaseJ = {
 		name: "mm-top-tempo-release", proves: ["MM-195"],
@@ -5012,7 +5045,7 @@ const MmJourneys = (() => {
 			if (c.in0) { Bridge.send({ op: "globalMidi", clockIn: !!c.in0.tempoSync, transportIn: !!c.in0.transport, force: true }); await sleep(2500); }
 		}
 	};
-	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
+	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoLinkJ, sixteenJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
 		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,

@@ -118,6 +118,9 @@ namespace mdJucePlugin
 
 	void MmStudioLink::sendSysex(const Bytes& _message) const
 	{
+		// LOAD PATTERN, LOAD KIT, SAVE KIT: the values made before go first
+		if(_message.size() > 7 && _message[0] == 0xf0 && _message[6] >= 0x57 && _message[6] <= 0x59)
+			m_controller.deliverHeldParameterChanges();
 		editFlow::sysexOut(_message);
 		// B-195: a waveform request (0x5E): the controller's status polls wait while its dump may come back (a whole
 		// dump's time on a cable, 2.3 s of machine time; wall time here, so twice that for an emulator behind). Our own

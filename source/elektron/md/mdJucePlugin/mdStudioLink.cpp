@@ -81,6 +81,9 @@ namespace mdJucePlugin
 
 	void StudioLink::sendSysex(const Bytes& _message) const
 	{
+		// LOAD PATTERN, LOAD KIT, SAVE KIT: the values made before go first
+		if(_message.size() > 7 && _message[0] == 0xf0 && _message[6] >= 0x57 && _message[6] <= 0x59)
+			m_controller.deliverHeldParameterChanges();
 		// Same route as Controller::sendSysEx: editor-sourced MIDI into the device.
 		editFlow::sysexOut(_message);
 		synthLib::SMidiEvent event(synthLib::MidiEventSource::Editor);

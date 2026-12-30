@@ -444,7 +444,7 @@ X.14 has machines of its own and eleven LFO shapes in place of six. A **TONAL** 
 - With both images in the folder and no choice in the project, OS 1.63 runs.
 
 ## ABLETON LINK
-<!-- rows: MD-X28 @3ee4a8 -->
+<!-- rows: MD-X28 @25bde4 -->
 
 The Machinedrum has no such function. With Ableton Link the editor, the Monomachine Editor, Live and other Link apps on your network share one tempo and one beat, and start and stop together. The function is in the standalone apps. A plug-in follows its host.
 
