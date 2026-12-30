@@ -1046,6 +1046,7 @@ namespace mdDesk
 		// A held key's value must not be saved with the kit: the machine holds the document's again.
 		restore(m_working.held.releaseAll(), _view);
 		m_session.saveKit(*kit);
+		m_kitSavedMs = now();
 		// The stored slot now holds the working kit (as the machine holds it).
 		if(const auto* w = heldKit(_view))
 			observe(*w, Source::Tracked);
@@ -1136,6 +1137,7 @@ namespace mdDesk
 		const auto slot = static_cast<uint8_t>(*intOf(_m, "k"));
 		restore(m_working.held.releaseAll(), _view);
 		m_session.saveKit(slot);
+		m_kitSavedMs = now();
 		// The stored slot now holds the working kit.
 		if(const auto* w = heldKit(_view))
 		{
@@ -1460,7 +1462,7 @@ namespace mdDesk
 			errors.emplace_back(g_noChains);
 		if(!errors.empty())
 			return {errors, {}, {}};
-		if(!m_chain.offer(deskCore::ChainOf{patterns}, keysOnTheirWay()))
+		if(!m_chain.offer(deskCore::ChainOf{patterns}, chainWaits()))
 			return ok("Chain next: the machine is still taking the keys before it");
 		return sendChain(patterns);
 	}
@@ -1505,7 +1507,7 @@ namespace mdDesk
 	// The chain (or CLEAR) the page asked for while keys were on their way.
 	void MdMachine::pumpChain()
 	{
-		const auto next = m_chain.takeWhen(!keysOnTheirWay());
+		const auto next = m_chain.takeWhen(!chainWaits());
 		if(!next)
 			return;
 		if(std::holds_alternative<deskCore::ChainClear>(*next))
@@ -1521,7 +1523,7 @@ namespace mdDesk
 		const auto current = m_session.state().pattern;
 		if(!current)
 			return refuse("The current pattern is not known yet");
-		if(!m_chain.offer(deskCore::ChainClear{}, keysOnTheirWay()))
+		if(!m_chain.offer(deskCore::ChainClear{}, chainWaits()))
 			return ok("Chain cleared once the machine has taken the keys before it: " + ed::mdPatternName(*current) + " plays on");
 		(void)clearChain();
 		return ok("Chain cleared: " + ed::mdPatternName(*current) + " plays on");

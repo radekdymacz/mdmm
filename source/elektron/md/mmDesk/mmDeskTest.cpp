@@ -3527,6 +3527,14 @@ void chains()
 	desk = last("machine")->find("doc")->find("desk");
 	check(desk->find("chain")->find("active")->asBool() && desk->find("chain")->find("patterns")->asArray().size() == 4, "the machine's chain shows (desk.chain)");
 
+	// a SAVE KIT just before: the keys could pass it, and the chain's first kit would be saved over the changed one
+	msg(R"({"op":"saveKit","id":31})");
+	msg(R"({"op":"chain","id":32,"patterns":[2,4]})");
+	check(bankTrigs.size() == 2 && last("result")->find("note")->asString().find("Chain next") == 0, "a chain right after SAVE KIT waits for the save");
+	run(1200);
+	check(bankTrigs.size() == 3 && bankTrigs.back().second == std::vector<uint8_t>{2, 4}, "then it goes out");
+	bankTrigs.pop_back();
+
 	// E-H: BANK GROUP first; then the group is E-H
 	msg(R"({"op":"chain","id":4,"patterns":[66,64]})");
 	run(300);

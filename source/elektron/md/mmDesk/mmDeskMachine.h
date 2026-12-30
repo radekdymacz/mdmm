@@ -377,6 +377,10 @@ namespace mmDesk
 		// Panel keys the desk pressed are still on their way (their own hold times), or the panel is
 		// on SYSEX RECV's way: a chain waits (the latest wins).
 		bool keysOnTheirWay() const;
+		// The panel's keys can pass a SAVE KIT (a MIDI message) that went out just before: the chain's first pattern would
+		// load its kit, and the machine save that one into the slot. So a chain waits for a save as for the keys before it.
+		bool chainWaits() const { return keysOnTheirWay() || now() - m_kitSavedMs < 700.0; }
+		double m_kitSavedMs = -1e9;
 		bool canChain() const { return machineState() && static_cast<bool>(m_port.pressBankTrigs); }
 		bool chained() const { return m_tel.chainKnown && m_tel.chain.active && !m_tel.chain.patterns.empty(); }
 		// The machine's own state is known: its RAM (mutes, recording) and its keys.

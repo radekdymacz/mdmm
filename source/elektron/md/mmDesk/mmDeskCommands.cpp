@@ -442,6 +442,7 @@ namespace mmDesk
 		if(_save)
 		{
 			m_port.sendSysex(ed::mmSaveKit(static_cast<uint8_t>(_k)));
+			m_kitSavedMs = now();
 			request({Kind::Kit, static_cast<uint8_t>(_k)}, true);	// the stored slot now
 		}
 		else

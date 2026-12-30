@@ -2432,6 +2432,33 @@ namespace
 		desk.onPageMessage(cmd(R"({"op":"select","p":5,"force":true,"id":13})"));
 		workOff(1);
 		check(keys.size() == 4, "a pick drops a chain still waiting for its keys");
+
+		// a SAVE KIT just before: the keys could pass it, and the chain's first kit would be saved over the changed one
+		now += 5000;
+		workOff(1);
+		keys.clear();
+		desk.onPageMessage(cmd(R"({"op":"saveKit","id":14})"));
+		desk.onPageMessage(cmd(R"({"op":"chain","patterns":[65,64],"id":15})"));
+		check(ok() && keys.empty(), "a chain right after SAVE KIT waits for the save");
+		now += 600;
+		for(int round = 0; round < 20; ++round)
+		{
+			auto sent = std::move(wire);
+			wire.clear();
+			for(const auto& m : sent)
+			{
+				if(m.size() != 9)
+					continue;
+				const auto s = m[7];
+				if(m == ed::mdKitRequest(s)) { ed::MdKit k; k.position = s; desk.onDeviceSysex(ed::encodeMdKit(k)); }
+				else if(m == ed::mdPatternRequest(s)) { ed::MdPattern p; p.position = s; desk.onDeviceSysex(ed::encodeMdPattern(p)); }
+				else if(m == ed::mdSongRequest(s)) { ed::MdSong g; g.position = s; desk.onDeviceSysex(ed::encodeMdSong(g)); }
+				else if(m == ed::mdGlobalRequest(s)) { ed::MdGlobal g; g.position = s; desk.onDeviceSysex(ed::encodeMdGlobal(g)); }
+			}
+			now += 50;
+			workOff(1);
+		}
+		check(!keys.empty() && keys.back() == "chain:0:1,0", "then it goes out");
 	}
 
 	// P4: the editor's setup (modulators, knob CCs) is saved with the project.

@@ -180,6 +180,10 @@ namespace mdDesk
 		void startOver();
 		double now() const { return m_port.nowMs(); }
 		bool keysOnTheirWay() const;
+		// The panel's keys can pass a SAVE KIT (a MIDI message) that went out just before: the chain's first pattern would
+		// load its kit, and the machine save that one into the slot. So a chain waits for a save as for the keys before it.
+		bool chainWaits() const { return keysOnTheirWay() || now() - m_kitSavedMs < 500.0; }
+		double m_kitSavedMs = -1e9;
 		bool pressKey(const std::string& _key);
 		void releaseKeys();
 		deskCore::Outcome sendChain(const std::vector<int>& _patterns);
