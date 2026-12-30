@@ -188,6 +188,7 @@ namespace mdNative
 		// the working kit into the engine
 		void loadKit(uint8_t _slot);
 		void linkKit();		// the pattern plays the kit that plays
+		void restage();
 		void kitChanged() { ++m_kitVersion; }
 		void applyKit();
 		void applyTrack(size_t _track);

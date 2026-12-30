@@ -148,6 +148,56 @@ namespace
 		check(w.lfos[4].param == 12 && w.masterFx[ed::MdKit::Eq][2] == 99 && w.name[0] == 'H' && w.trigGroups[1] == 6, "kit commands");
 	}
 
+	// A pattern keeps its kit: LOAD KIT and SAVE KIT link it in EXTENDED mode, not in CLASSIC.
+	void kitLinks()
+	{
+		Rig rig;
+		const auto link = [&](const uint8_t _pattern) { return static_cast<int>(ed::decodeMdPattern(rig.ask(ed::mdPatternRequest(_pattern)))->kit); };
+		const auto go = [&](const uint8_t _pattern) { rig.send(ed::mdLoadPattern(_pattern)); rig.run(256); return rig.statusOf(ed::MdStatus::Kit); };
+		check(go(68) == link(68), "an empty pattern plays the kit it links");
+		rig.send(ed::mdLoadKit(4));
+		rig.run(256);
+		check(link(68) == 4 && go(0) != 4 && go(68) == 4, "LOAD KIT: the pattern has that kit when it comes back");
+		rig.send(ed::mdSaveKit(20));
+		rig.run(256);
+		check(link(68) == 20 && go(0) != 20 && go(68) == 20, "SAVE KIT to another slot: the new kit is the pattern's");
+		std::vector<uint8_t> state;
+		rig.md.getState(state);
+		Rig other;
+		check(other.md.setState(state.data(), state.size()) && ed::decodeMdPattern(other.ask(ed::mdPatternRequest(68)))->kit == 20, "a project keeps it");
+
+		// a pattern waits for the end of the one that plays: a kit loaded meanwhile is not its own
+		auto p = *ed::decodeMdPattern(rig.ask(ed::mdPatternRequest(69)));
+		p.kit = 20;
+		p.length = 16;
+		rig.send(ed::encodeMdPattern(p));
+		p.position = 68;
+		rig.send(ed::encodeMdPattern(p));
+		rig.run(256);
+		rig.md.pressKey("play");
+		rig.run(8192);
+		rig.send(ed::mdLoadPattern(69));
+		rig.run(256);
+		rig.send(ed::mdLoadKit(7));
+		rig.run(44100 * 3);
+		check(rig.statusOf(ed::MdStatus::Pattern) == 69 && rig.statusOf(ed::MdStatus::Kit) == 20 && link(68) == 7 && link(69) == 20, "the pattern that waited plays its own kit");
+		rig.md.pressKey("stop");
+
+		// the pattern that plays, sent with another kit
+		p.position = 69;
+		p.kit = 9;
+		rig.send(ed::encodeMdPattern(p));
+		rig.run(256);
+		check(rig.statusOf(ed::MdStatus::Kit) == 9, "a dump of the pattern that plays brings its kit");
+
+		auto g = *ed::decodeMdGlobal(rig.ask(ed::mdGlobalRequest(0)));
+		g.extendedMode = false;
+		rig.send(ed::encodeMdGlobal(g));
+		rig.send(ed::mdLoadKit(3));
+		rig.run(256);
+		check(rig.statusOf(ed::MdStatus::LockMode) == 0 && link(69) == 9 && rig.statusOf(ed::MdStatus::Kit) == 3, "CLASSIC: no link");
+	}
+
 	void trigs()
 	{
 		// the first hit of a new machine has the attack of a later one
@@ -784,7 +834,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
-	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"song", song},
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"song", song},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
 		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);

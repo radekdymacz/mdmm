@@ -1029,11 +1029,11 @@ namespace mdDesk
 	// LOAD KIT and SAVE KIT n from the kit library. Measured (mdP4ProbeFirmwareTest library):
 	// both make the slot the current kit and, in EXTENDED mode, relink the current pattern to
 	// it; LOAD KIT replaces unsaved edits (the machine keeps them in its UNDO KIT; askFor asks).
-	Outcome MdMachine::cmdKitLoad(const Value& _m, const Documents&)
+	Outcome MdMachine::cmdKitLoad(const Value& _m, const Documents& _view)
 	{
 		const auto slot = static_cast<uint8_t>(*intOf(_m, "k"));
 		m_session.loadKit(slot);
-		return kitSwitchedBy(slot, true);
+		return kitSwitchedBy(slot, true, _view);
 	}
 
 	// MD-043: the UNDO KIT, the first entry of the machine's kit list, through the panel's keys (there is no SysEx for
@@ -1099,14 +1099,45 @@ namespace mdDesk
 			saved.position = slot;
 			observe(saved, Source::Tracked);
 		}
-		return kitSwitchedBy(slot, false);
+		return kitSwitchedBy(slot, false, _view);
+	}
+
+	// LOAD KIT and SAVE KIT relinked the pattern that plays on the machine (EXTENDED). The editor's copy follows at
+	// once: an edit is a dump of the whole pattern, and one with the link from before would bring the old kit back.
+	// An edit still on its way has that link too: it goes again.
+	void MdMachine::relinkPattern(const uint8_t _kit, const Documents& _view)
+	{
+		const auto& st = m_session.state();
+		if(!st.pattern || st.extendedMode != true || st.songMode != false || st.queuedPattern || m_audibleQueue || m_telemetry.recording)
+			return;
+		const auto it = _view.patterns.find(*st.pattern);
+		if(it == _view.patterns.end() || it->second.kit == _kit)
+			return;
+		auto p = it->second;
+		p.kit = _kit;
+		const DocRef ref{DocKind::Pattern, p.position};
+		auto* push = m_pushes.find(ref);
+		if(!push || !push->slot.busy())
+		{
+			observe(p, Source::Tracked);
+			return;
+		}
+		push->slot.abandon();
+		push->slot.want(p, now(), pushPolicy(ref));
+		if(!sendDirect(p))
+		{
+			m_mirror.sent(p, false);
+			m_session.pushPattern(p, false);	// the kit was loaded or saved before it: nothing unsaved to bring back
+		}
+		settle(p, Source::Tracked);
 	}
 
 	// The machine switched kits and relinked the pattern: read them back.
-	Outcome MdMachine::kitSwitchedBy(const uint8_t _slot, const bool _load)
+	Outcome MdMachine::kitSwitchedBy(const uint8_t _slot, const bool _load, const Documents& _view)
 	{
 		m_session.requestStatus();
 		load({DocKind::Kit, _slot}, true);
+		relinkPattern(_slot, _view);
 		if(const auto p = m_session.state().pattern)
 			load({DocKind::Pattern, *p}, true);
 		return ok(_load ? "Loaded kit " + std::to_string(_slot + 1) : "Saved as kit " + std::to_string(_slot + 1)

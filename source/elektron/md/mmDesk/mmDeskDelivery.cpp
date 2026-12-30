@@ -177,9 +177,12 @@ namespace mmDesk
 			// B-053: a dump of the pattern that plays keeps the kit that plays (dumpKeepsKit)
 			auto pattern = std::get<ed::MmPattern>(_change.after);
 			const auto* before = std::get_if<ed::MmPattern>(&_change.before);
-			const auto keep = dumpKeepsKit(static_cast<int>(ref.slot) == m_curPattern, m_curKit, before ? before->kit : pattern.kit, pattern.kit);
+			const auto keep = dumpKeepsKit(static_cast<int>(ref.slot) == m_curPattern, kitThatPlays(), before ? before->kit : pattern.kit, pattern.kit);
 			if(keep)
+			{
 				pattern.kit = *keep;
+				ed::mmSyncLayers(pattern);
+			}
 			// B-060: the machine plays a dumped transpose from its next start; the TRANSPOSE knob applies it at once
 			const bool moved = before && static_cast<int>(ref.slot) == m_curPattern && transposesMoved(*before, pattern);
 			if(moved && machineState())

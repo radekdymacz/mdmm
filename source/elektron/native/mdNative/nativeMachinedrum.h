@@ -146,6 +146,8 @@ namespace mdNative
 
 		// the working kit into the engine
 		void loadKit(uint8_t _slot);
+		void linkKit();
+		void restage();
 		void kitChanged() { ++m_kitVersion; }
 		void applyKit();
 		void applyTrack(size_t _track);
@@ -282,9 +284,9 @@ namespace mdNative
 			uint32_t rate = 0;
 			uint8_t bits = 16;
 			uint32_t length = 0;
+			uint8_t packet = 0;		// the number of the one to come
 			std::vector<int16_t> samples;
 		} m_transfer;
-			uint8_t packet = 0;		// the number of the one to come
 
 		std::array<std::vector<float>, 12> m_tap;
 	};

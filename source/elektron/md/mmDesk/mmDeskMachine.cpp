@@ -183,7 +183,7 @@ namespace mmDesk
 		m_expectPoly = {};
 		m_expectFocus = {};
 		m_expectTempo = {};
-		m_curPattern = m_curKit = m_curSong = m_curGlobal = m_songMode = m_queuedPattern = -1;
+		m_curPattern = m_curKit = m_curSong = m_curGlobal = m_songMode = m_queuedPattern = m_kitAsked = m_relinked = -1;
 		m_chosenGlobal = -1;
 		m_chosenSentMs = -1;
 		m_sequence.clear();

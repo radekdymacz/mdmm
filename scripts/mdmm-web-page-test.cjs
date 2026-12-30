@@ -101,6 +101,18 @@ function wav() {
 		await p.evaluate(() => window.__cmd({ op: "mute", t: 21, on: false })); await p.screenshot({ path: D + "mm-sixteen.png" });
 		await p.click('#rail .th[data-sel="0"] .nm'); await p.waitForTimeout(300); after = await key();
 	}
+	else {	/* a pattern keeps its own kit: loaded, then saved into another slot, with an edit right after each */
+		const cmd = x => p.evaluate(x => window.__cmd({ ...x, force: true }), x), at = () => p.evaluate(() => window.__mach.pattern.current + " " + window.__mach.kit.current), seen = [];
+		const links = () => p.evaluate(() => Object.values(window.__docs).find(x => x.kind === "pattern" && x.doc.slot === 68)?.doc.kit);
+		await cmd({ op: "select", p: 68 }); await p.waitForTimeout(800);
+		for (const [op, k] of [["kitLoad", 9], ["kitSaveAs", 20]]) {
+			const took = await cmd({ op, k }); if (!took.ok) seen.push(JSON.stringify(took)); await p.mouse.click(op === "kitLoad" ? 395 : 495, 212); await p.waitForTimeout(1500); const edited = await links();
+			await cmd({ op: "select", p: 0 }); await p.waitForTimeout(800); const away = await at();
+			await cmd({ op: "select", p: 68 }); await p.waitForTimeout(800); seen.push([edited, away !== "68 " + k, await at()].join());
+		}
+		ck("a pattern keeps the kit loaded and saved in it", seen.join(" | ") === "9,true,68 9 | 20,true,68 20", seen.join(" | "));
+		await cmd({ op: "select", p: 0 }); await p.waitForTimeout(800); after = await key();
+	}
 	/* a value box dragged on the KIT page: what it shows, some seconds long */
 	await p.keyboard.press("2"); await p.waitForTimeout(800);
 	const box = await p.evaluate(() => { for (const e of document.querySelectorAll("button,div")) if (/^EQF [+-]?\d+$/.test((e.innerText || "").trim().replace(/\s+/g, " "))) { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; } });

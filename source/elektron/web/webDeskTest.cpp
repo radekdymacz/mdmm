@@ -240,6 +240,50 @@ namespace
 	}
 }
 
+namespace
+{
+	// An edit right before or after LOAD KIT and SAVE KIT, also while the edit still waits for its turn: both stay, and the
+	// pattern keeps the new kit when it comes back.
+	void kitAndEdits(Rig& _r)
+	{
+		const auto at = [&](const uint8_t _p) { return held<ed::MmPattern>(_r, "pattern", _p, [](const Value& _v, auto& _e) { return ed::mmPatternFromJson(_v, _e); }); };
+		const auto now = [&](const char* _what) { return number(member(_r.doc("machine"), {"doc", _what, "current"})); };
+		const auto say = [&](const std::string& _command, const double _ms)
+		{
+			const auto e = _r.say(_command, _ms);
+			check(e.empty(), "taken: " + _command.substr(0, 40) + " " + e);
+		};
+		int p = 70;
+		for(const double gap : {0.0, 60.0, 300.0, 900.0})
+		{
+			const auto slot = std::to_string(++p);
+			const auto step = [&](const int _s) { say(R"({"op":"step","p":)" + slot + R"(,"t":0,"s":)" + std::to_string(_s) + R"(,"v":{"n":[60],"a":true,"f":true,"l":true}})", gap); };
+			const auto good = [&](const int _kit, const uint64_t _steps, const std::string& _what)
+			{
+				bool kept = true;
+				for(int i = 0; i < 20; ++i)
+				{
+					_r.run(100);
+					kept = kept && at(static_cast<uint8_t>(p)).amp[0] == _steps && at(static_cast<uint8_t>(p)).kit == _kit;
+				}
+				check(kept, _what + " " + std::to_string(static_cast<int>(gap)) + " ms: the page keeps both");
+				say(R"({"op":"select","p":0})", 800);
+				say(R"({"op":"select","p":)" + slot + "}", 800);
+				const auto d = at(static_cast<uint8_t>(p));
+				check(d.kit == _kit && d.amp[0] == _steps && now("kit") == _kit && now("pattern") == p, _what + ": the pattern comes back with its kit and its steps");
+			};
+			say(R"({"op":"select","p":)" + slot + "}", 800);
+			step(1);
+			say(R"({"op":"loadKit","k":30,"force":true})", gap);
+			step(5);
+			good(30, 0x22, "LOAD KIT");
+			step(9);
+			say(R"({"op":"saveKit","k":)" + std::to_string(100 + p - 70) + R"(,"force":true})", gap);
+			good(100 + p - 70, 0x222, "SAVE KIT");
+		}
+	}
+}
+
 int main(const int _argc, char** _argv)
 {
 	Rig rig;
@@ -251,6 +295,7 @@ int main(const int _argc, char** _argv)
 		return 0;
 	}
 	moreTracks(rig);
+	kitAndEdits(rig);
 	std::printf(g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);
 	return g_failures ? 1 : 0;
 }

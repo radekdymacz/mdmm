@@ -330,9 +330,9 @@ namespace mmDesk
 		const auto k = num(_m, "k", m_curKit);
 		if(k == m_curKit && kitState(_view) == deskCore::KitState::Clean)
 			return refuse("The kit that plays matches its saved slot. Nothing to reload.");
-		return kitAction(k, false);
+		return kitAction(k, false, _view);
 	}
-	Outcome MmMachine::cmdSaveKit(const Value& _m, const Documents&) { return kitAction(num(_m, "k", m_curKit), true); }
+	Outcome MmMachine::cmdSaveKit(const Value& _m, const Documents& _view) { return kitAction(num(_m, "k", m_curKit), true, _view); }
 
 	// MM-102: the UNDO KIT, the first entry of the machine's kit list, through the panel's keys (no SysEx reaches it;
 	// LOAD KIT 64-127 loads those slots). Measured (gapProbesFirmwareTest w12undo): the kit last lost to a LOAD KIT or an
@@ -360,7 +360,41 @@ namespace mmDesk
 		return ok("UNDO KIT loaded: the kit it came from is current again, unsaved. Save it to keep it");
 	}
 
-	Outcome MmMachine::kitAction(const int _k, const bool _save)
+	// The kit that plays, also between LOAD KIT and the machine's word on it
+	int MmMachine::kitThatPlays() const
+	{
+		return m_kitAsked >= 0 && now() - m_kitAskedMs < 1000 ? m_kitAsked : m_curKit;
+	}
+
+	// The editor's copy of the pattern that plays follows the machine's new link at once: an edit is a dump of the
+	// whole pattern, and one with the link from before would bring the old kit back. An edit still on its way has that
+	// link too: it goes again.
+	void MmMachine::relinkPattern(const uint8_t _kit, const Documents& _view)
+	{
+		if(m_curPattern < 0 || m_songMode == 1 || m_queuedPattern >= 0 || m_tel.recording > 0)
+			return;
+		const auto it = _view.patterns.find(static_cast<uint8_t>(m_curPattern));
+		if(it == _view.patterns.end() || it->second.kit == _kit)
+			return;
+		auto p = it->second;
+		p.kit = _kit;
+		ed::mmSyncLayers(p);
+		const Ref ref{Kind::Pattern, static_cast<uint8_t>(m_curPattern)};
+		auto* push = m_pushes.find(ref);
+		if(!push || !push->slot.busy())
+		{
+			observe(p, deskCore::Source::Tracked);
+			return;
+		}
+		if(push->parked)
+			m_relinked = m_curPattern;
+		else
+			push->slot.abandon();
+		pushDump(ref, ed::encodeMmPatternAll(p));
+		settle(p, deskCore::Source::Tracked);
+	}
+
+	Outcome MmMachine::kitAction(const int _k, const bool _save, const Documents& _view)
 	{
 		if(_k < 0 || _k > 127)
 			return refuse("kit 0-127");
@@ -385,6 +419,9 @@ namespace mmDesk
 		// the answer already shows the relink.
 		requestStatus();
 		m_lastStatusMs = now();
+		m_kitAsked = _k;
+		m_kitAskedMs = now();
+		relinkPattern(static_cast<uint8_t>(_k), _view);
 		if(m_curPattern >= 0)
 			request({Kind::Pattern, static_cast<uint8_t>(m_curPattern)}, true);
 		return ok();

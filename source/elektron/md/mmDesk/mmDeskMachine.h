@@ -235,7 +235,9 @@ namespace mmDesk
 		deskCore::Outcome cmdSelect(const Value&, const Documents&);
 		deskCore::Outcome cmdLoadKit(const Value&, const Documents&);
 		deskCore::Outcome cmdSaveKit(const Value&, const Documents&);
-		deskCore::Outcome kitAction(int _kit, bool _save);
+		deskCore::Outcome kitAction(int _kit, bool _save, const Documents&);
+		void relinkPattern(uint8_t _kit, const Documents&);
+		int kitThatPlays() const;
 		std::string noSong(int _s) const;
 		// em's OS: the length and the speed its tracks play (mmDeskTracks.cpp)
 		using Tracks = elektronData::MmTracks;
@@ -462,6 +464,9 @@ namespace mmDesk
 		struct RecLock { int track = 0, param = 0, step = 0; double atMs = 0; };
 		std::optional<RecLock> m_recLock;	// the step the last value sent while LIVE RECORDING locks (noteRecLock)
 		int m_queuedPattern = -1;
+		int m_relinked = -1;			// the pattern whose edit waits for SYSEX RECV with a new kit link (relinkPattern)
+		int m_kitAsked = -1;			// LOAD KIT or SAVE KIT sent, and the machine has not said yet that this kit plays
+		double m_kitAskedMs = -1e9;
 		TelemetryOut m_telemetryOut;	// the transport message last published (telemetryDue)
 		double m_lastStatusMs = -1e9;
 		// B-195: the machine may be sending a waveform's dump (0x5D, about 7 KB, 2.3 s on a cable), the answer to a 0x5E the

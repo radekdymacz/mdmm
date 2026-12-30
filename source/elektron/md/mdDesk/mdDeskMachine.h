@@ -251,7 +251,8 @@ namespace mdDesk
 		deskCore::Outcome askLoadUndoKit(const Value&, const Documents&);
 		deskCore::Outcome cmdKitLoad(const Value&, const Documents&);
 		deskCore::Outcome cmdKitSaveAs(const Value&, const Documents&);
-		deskCore::Outcome kitSwitchedBy(uint8_t _slot, bool _load);
+		deskCore::Outcome kitSwitchedBy(uint8_t _slot, bool _load, const Documents&);
+		void relinkPattern(uint8_t _kit, const Documents&);
 		deskCore::Outcome cmdRecord(const Value&, const Documents&);
 		deskCore::Outcome cmdLiveErase(const Value&, const Documents&);
 		// liveErase: EXIT/NO and the TRIG key or knob switch let go if they are down.

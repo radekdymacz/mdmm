@@ -176,6 +176,13 @@ namespace mmDesk
 			noteReply(_r, !doc ? "undecodable" : "while its dump waits for SYSEX RECV", _sysex.size());
 		if(!doc)
 			return;
+		// The editor's copy is ahead of the machine's until the edit is there: this reply is the pattern without it
+		if(_r.kind == Kind::Pattern && static_cast<int>(_r.slot) == m_relinked)
+		{
+			if(found && found->slot.busy() && found->parked)
+				return;
+			m_relinked = -1;
+		}
 		if(_r.kind == Kind::Global && static_cast<int>(_r.slot) == (m_curGlobal & 7))
 			setBaseChannel(std::get<ed::MmGlobal>(*doc));
 		auto action = deskCore::ReadBackAction::Observe;
@@ -360,6 +367,8 @@ namespace mmDesk
 			{
 				const auto from = m_curKit;
 				m_curKit = _value;
+				if(_value == m_kitAsked)
+					m_kitAsked = -1;
 				kitSwitched(from, _value);
 			}
 			else if(mayAskAgain({Kind::Kit, _value}, now()) && !m_loads.contains({Kind::Kit, _value}))

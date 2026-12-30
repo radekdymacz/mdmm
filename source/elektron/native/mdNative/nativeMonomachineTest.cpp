@@ -937,6 +937,20 @@ namespace
 		check(rig.mm.chain().length == 3, "STOP keeps the chain");
 		rig.mm.stop();
 		check(rig.mm.chain().length == 0, "STOP twice ends it");
+
+		// a pattern waits for the end of the one that plays: a kit loaded meanwhile is not its own
+		auto waits = *ed::decodeMmPattern(rig.ask(ed::mmPatternRequest(31)));
+		waits.kit = 50;
+		rig.send(ed::encodeMmPattern(waits));
+		rig.send(ed::mmLoadPattern(30));	// kit 50
+		rig.run(4096);
+		rig.mm.play();
+		rig.run(8192);
+		rig.send(ed::mmLoadPattern(31));
+		rig.run(256);
+		rig.send(ed::mmLoadKit(7));
+		rig.run(44032 * 4);
+		check(rig.mm.status().pattern == 31 && rig.mm.status().kit == 50 && rig.mm.pattern(30).kit == 7 && rig.mm.pattern(31).kit == 50, "the pattern that waited plays its own kit");
 	}
 
 	void midi()

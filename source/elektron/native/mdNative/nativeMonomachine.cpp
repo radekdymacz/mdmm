@@ -787,6 +787,7 @@ namespace mdNative
 			loadKit(a & 0x7f);
 			linkKit();		// the pattern plays that kit from now on
 			playingPatternChanged();
+			restage();
 			break;
 		case 0x59:
 			m_kitSlot = a & 0x7f;
@@ -795,6 +796,7 @@ namespace mdNative
 			m_kits[m_kitSlot] = m_kit;
 			linkKit();
 			m_session->setCurrentKit(m_kitSlot);
+			restage();
 			kitChanged();
 			break;
 		case 0x5b:
@@ -900,6 +902,15 @@ namespace mdNative
 		auto& p = m_patterns[m_pattern];
 		p.kit = m_kitSlot;
 		ed::mmSyncLayers(p);
+	}
+
+	// Another kit plays: the pattern that waits says again if it brings its own.
+	void Monomachine::restage()
+	{
+		if(m_songMode && m_cued >= 0)
+			cueRow(m_cued);
+		else if(m_queued >= 0)
+			selectPattern(static_cast<uint8_t>(m_queued));
 	}
 
 	void Monomachine::applyKit()

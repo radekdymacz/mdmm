@@ -417,7 +417,12 @@ namespace mdNative
 			break;
 		case 0x58:
 			if(need(1) && arg(0) < Kit::g_slots)
+			{
 				loadKit(arg(0));
+				linkKit();
+				playingPatternChanged();	// a lock means the new machines' parameters
+				restage();
+			}
 			break;
 		case 0x59:
 			if(need(1) && arg(0) < Kit::g_slots)
@@ -426,6 +431,8 @@ namespace mdNative
 				m_kit.position = m_kitSlot;
 				m_kits[m_kitSlot] = m_kit;
 				m_session->setCurrentKit(m_kitSlot);
+				linkKit();
+				restage();
 				kitChanged();
 			}
 			break;
@@ -547,7 +554,12 @@ namespace mdNative
 			{
 				m_patterns[p->position] = *p;
 				if(p->position == m_pattern)
+				{
+					// as the machine: the pattern that plays brings the kit it links
+					if(global().extendedMode && p->kit % Kit::g_slots != m_kitSlot)
+						loadKit(p->kit);
 					playingPatternChanged();
+				}
 				if(p->position == m_queued)
 					cuePattern(p->position);
 			}
@@ -581,6 +593,7 @@ namespace mdNative
 			m_transfer.bits = _m[6];
 			m_transfer.rate = static_cast<uint32_t>(std::lround(1e9 / period));
 			m_transfer.length = get21(10);
+			m_transfer.packet = 0;
 			m_transfer.samples.clear();
 			m_transfer.samples.reserve(m_transfer.length);
 			reply(0x7f, 0);
@@ -593,7 +606,6 @@ namespace mdNative
 				return;
 			}
 			uint8_t sum = 0;
-			m_transfer.packet = 0;
 			for(size_t i = 1; i < 125; ++i)
 				sum ^= _m[i];
 			if((sum & 0x7f) != _m[125])
@@ -601,6 +613,15 @@ namespace mdNative
 				reply(0x7e, _m[4]);
 				return;
 			}
+			// Several packets are on their way at once: one sent again is not taken twice, one past a gap waits for the
+			// sender to send the missing one again.
+			if(_m[4] != m_transfer.packet)
+			{
+				if(((m_transfer.packet - _m[4]) & 0x7f) <= 64)
+					reply(0x7f, _m[4]);
+				return;
+			}
+			m_transfer.packet = (m_transfer.packet + 1) & 0x7f;
 			const size_t bytes = (m_transfer.bits + 6u) / 7u;
 			for(size_t i = 5; i + bytes <= 125 && m_transfer.samples.size() < m_transfer.length; i += bytes)
 			{
@@ -613,15 +634,6 @@ namespace mdNative
 			reply(0x7f, _m[4]);
 			if(m_transfer.samples.size() >= m_transfer.length)
 			{
-			// Several packets are on their way at once: one sent again is not taken twice, one past a gap waits for the
-			// sender to send the missing one again.
-			if(_m[4] != m_transfer.packet)
-			{
-				if(((m_transfer.packet - _m[4]) & 0x7f) <= 64)
-					reply(0x7f, _m[4]);
-				return;
-			}
-			m_transfer.packet = (m_transfer.packet + 1) & 0x7f;
 				m_transfer.active = false;
 				auto& s = m_pcm[m_transfer.slot];
 				s.rate = m_transfer.rate;
@@ -704,6 +716,22 @@ namespace mdNative
 		m_session->setCurrentKit(m_kitSlot);
 		applyKit();
 		kitChanged();
+	}
+
+	// LOAD KIT and SAVE KIT: in EXTENDED the pattern plays that kit from now on, in CLASSIC a pattern recalls none.
+	void Machinedrum::linkKit()
+	{
+		if(global().extendedMode)
+			m_patterns[m_pattern].kit = m_kitSlot;
+	}
+
+	// Another kit plays: the pattern that waits says again if it brings its own.
+	void Machinedrum::restage()
+	{
+		if(m_songMode && m_cued >= 0)
+			cueRow(m_cued);
+		else if(m_queued >= 0)
+			cuePattern(static_cast<uint8_t>(m_queued));
 	}
 
 	void Machinedrum::applyKit()
