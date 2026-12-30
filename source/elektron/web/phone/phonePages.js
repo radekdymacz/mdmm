@@ -233,7 +233,7 @@ const Pages = {
 		const d = D(), s = S(), t = s.tr;
 		let h = "", title = "";
 		if (U.sheet === "ask") {
-			const m = U.ask; title = m.message.startsWith("You changed") ? "Save the sounds?" : U.asker.name;
+			const m = U.ask; title = m.title || (m.message.startsWith("You changed") ? "Save the sounds?" : U.asker.name);
 			h = `<p style="color:var(--tx);font-size:18px;line-height:24px">${m.message || "Go on?"}</p>${(m.alternatives || []).map((a, i) => btn("answer", i, esc(a.label), "op on")).join("")}${btn("answer", -1, esc(m.confirm || "Go on"), "op")}${btn("close", "", "Cancel", "op", "", 'style="background:none;color:inherit;box-shadow:inset 0 0 0 1px var(--ln)"')}`;
 		} else if (U.sheet === "value") {
 			const v = value(U.val), x = v.get(); title = v.title || v.name;
@@ -278,7 +278,16 @@ G.pads1 = { down(e, el) { const s = S(), d = D(), n = 12 * (s.oct + 1) + s.root;
 const Acts = {
 	play() { const on = !D().playing; transport(on); if (!on) Arp.stop(); },
 	rec() { const s = S(); s.rec = !s.rec; Take.last = 0; Keep.drop(); paint(); say(s.rec ? D().playing ? "RECORDING" : "RECORDING. PRESS PLAY" : "RECORDING OFF"); },
-	undo() { if (!D().canUndo) { say("NOTHING TO UNDO"); return; } mc().send({ op: "undo" }).then(r => { if (r.ok) say("UNDO"); }); },
+	undo() {
+		/* the first step of a new beat is the copy of the sounds for it: without them it would be silent on this machine alone. Back to
+		   the pattern before it, on both, as long as the beat is empty */
+		const b = U.began, i = U.mach;
+		if (b && b.copied[i] && D().pat === b.p && Undos(i) === b.copied[i]) {
+			if (!b.who.every(j => models[j].empty(b.p))) { say("NOTHING TO UNDO IN THIS BEAT"); return; }
+			U.began = null; Sync.pattern(b.from, false, true).then(ok => { if (ok) say("BACK TO " + patName(b.from)); }); return;
+		}
+		if (!D().canUndo) { say("NOTHING TO UNDO"); return; } mc().send({ op: "undo" }).then(r => { if (r.ok) say("UNDO"); });
+	},
 	redo() { U.menu = false; mc().send({ op: "redo" }).then(r => { if (r.ok) say("REDO"); }); },
 	menu() { U.menu = !U.menu; paint(); }, tabs() { U.tabs = !U.tabs; paint(); }, close() { U.sheet = U.sheet === "value" && U.under || (U.sheet === "name" && U.naming ? U.naming.back : ""); U.under = ""; U.naming = null; U.sure = false; paint(); },
 	sheet(v) { U.menu = false; U.sheet = v; U.sure = false; paint(); },
@@ -362,7 +371,22 @@ const Acts = {
 		await h.send({ ...plain(m.command), force: true }).then(r => { if (r.ok && /^(pat|track)Clear$/.test(m.command.op)) say("CLEARED. UNDO BRINGS IT BACK"); });
 	},
 	gain(v) { const db = clamp(Math.round(mc().kept.gain || 0) + +v, -30, 6); mc().send({ op: "outputGain", db }); mc().kept.gain = db; paint(); },
-	save() { mc().saveProject(); }, open() { Files.pick(Files.EXT, f => mc().openProject(f).then(ok => { if (ok) { Acts.close(); say("PROJECT OPENED"); } })); },
+	async save() { await Files.save(...await mc().project()); },
+	open() { Files.pick(Files.EXT, f => Acts.openFile(f)); },
+	/* each part of the file into its own machine, whichever is on the screen. It asks: undo doesn't bring back what was there */
+	async openFile(f) {
+		const parts = await Files.project(f), list = parts && machines.map(m => [m, parts.find(x => x.machine === m.name)]).filter(x => x[1]);
+		if (!list || !list.length) { say("NOT A PROJECT FILE"); return; }
+		const names = list.map(([m]) => m.name).join(" and the ");
+		askFirst(mc(), { title: "Replace your work?", message: `<b>${esc(f.name)}</b> replaces every pattern, kit and song on the ${names}. Undo does not bring them back.`, alternatives: [{ label: "Save my work first, then open" }], confirm: "Replace",
+			run: async v => {
+				if (v >= 0) { const l = []; for (const [m] of list) l.push(await m.project()); if (!await Files.saveAll(l)) { say("NOT SAVED. NOTHING IS REPLACED"); return; } }
+				if (models.some(d => d.playing)) { await transport(false); await new Promise(r => setTimeout(r, 100)); }
+				Sync.drop(); U.began = null;
+				for (const [m, x] of list) { await m.replace(x); const i = machines.indexOf(m); models[i].picked = null; Object.assign(U.ms[i], { sel: -1, lane: -1, at: -1, bar: 0, note: null, bank: -1, kits: -1, chain: null, roll0: null, row: 0 }); }
+				Acts.close(); say("PROJECT OPENED");
+			} });
+	},
 	factory() { if (!U.sure) { U.sure = true; paint(); return; } U.sure = false; U.sheet = ""; mc().send({ op: "machineReset", how: "factory" }).then(r => { if (r.ok) say("FIRST CONTENT IS BACK"); }); paint(); },
 	audition(v) { mc().send({ op: "audition", bank: "rom", slot: +v }); }, loadSample(v) { mc().send({ op: "chooseSample", slot: +v }); },
 	/* a sample machine starts plain: the values of the machine before it would cut the sample short */

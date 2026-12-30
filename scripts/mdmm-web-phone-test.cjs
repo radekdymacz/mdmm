@@ -1039,6 +1039,127 @@ fs.mkdirSync(SHOTS, { recursive: true });
       return out;
     });
     for (const [n, good] of Object.entries(more)) ck(n, good);
+    // a new beat with copied sounds, then one Undo: both machines are back, with their sounds
+    const undone = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        out = {},
+        back = [U.page, U.top, U.mach];
+      for (const m of machines) await m.send({ op: "saveKit" });
+      await z(800);
+      U.mach = 0;
+      const from = models.map((d) => d.pat),
+        kits = models.map((d) => d.kitName);
+      // an empty pattern whose own kits are empty too
+      await startBeat(
+        Array.from({ length: 128 }, (_, q) => q).find((q) =>
+          models.every((d) => d.empty(q) && d.kitEmpty(d.kitOf(q))),
+        ),
+        true,
+      );
+      await z(1500);
+      const p = D().pat,
+        made = models.map((d) => d.kitName);
+      out["a new beat has the sounds that played"] =
+        p !== from[0] && made.join() === kits.join();
+      out.info = [from, p, kits, made, models.map((d) => d.kit), Sync.both].join(" | ");
+      out["copied"] = !!(U.began && U.began.copied[0]);
+      Acts.undo();
+      await z(2500);
+      out["one Undo goes back on both, with the sounds"] =
+        models.every((d, i) => d.pat === from[i] && d.kitName === kits[i]) &&
+        models.every((d) => !d.kitEmpty(d.kit));
+      [U.page, U.top, U.mach] = back;
+      go(U.page);
+      await z(500);
+      return out;
+    });
+    const { info, ...undoing } = undone;
+    for (const [n, good] of Object.entries(undoing)) ck(n, good, good ? "" : info);
+    // a project of the computer's page: one file with both machines
+    {
+      const text = await p.evaluate(async () => {
+        const l = [];
+        for (const m of machines)
+          l.push(JSON.parse(m.dec.decode((await m.project())[1])));
+        return JSON.stringify({
+          format: Files.FORMAT,
+          version: 2,
+          machines: l.map(({ machine, setup, state }) => ({
+            machine,
+            setup,
+            state,
+          })),
+        });
+      });
+      const levels = () => ev(() => models.map((d) => d.level(0)).join()),
+        openIt = async (body, name = "both.mdmmweb") => {
+          await p.evaluate(
+            ([body, name]) => Acts.openFile(new File([body], name)),
+            [body, name],
+          );
+          await w(300);
+        };
+      const was = await levels();
+      await p.evaluate(async () => {
+        for (const m of machines) {
+          await m.send({ op: "level", k: models[machines.indexOf(m)].kit, t: 0, v: 13 });
+          await m.send({ op: "saveKit" });
+        }
+      });
+      await w(1500);
+      const other = await levels();
+      await openIt("no project");
+      ck(
+        "a file that is no project: it says so and asks nothing",
+        await ev(() => /NOT A PROJECT/.test(Lcd.text) && U.sheet !== "ask"),
+      );
+      await openIt(text);
+      const asked = await ev(() => U.sheet === "ask" && document.querySelector("#app, body").textContent.includes("Replace your work?"));
+      await p.screenshot({ path: SHOTS + "phone-open.png" });
+      await ev(() => Acts.close());
+      await w(1500);
+      ck(
+        "opening a file asks, and Cancel changes nothing",
+        asked && other === "13,13" && (await levels()) === other,
+        other,
+      );
+      await openIt(text);
+      const got = [];
+      p.on("download", (d) => got.push(d.suggestedFilename()));
+      await ev(() => Acts.answer(0));
+      await w(9000);
+      ck(
+        "a file with both machines: saves both first, then opens both",
+        got.length === 2 && (await levels()) === was,
+        [got.join(), was, await levels()].join(" | "),
+      );
+      // of one machine, while the other one is on the screen
+      const one = JSON.parse(text);
+      await p.evaluate(async () => {
+        window.__was = U.mach;
+        U.mach = 0;
+        paint();
+        for (const m of machines) await m.send({ op: "level", k: models[machines.indexOf(m)].kit, t: 0, v: 14 });
+      });
+      await w(800);
+      await openIt(
+        JSON.stringify({ format: one.format, version: 1, ...one.machines[1] }),
+      );
+      await ev(() => Acts.answer(-1));
+      await w(6000);
+      ck(
+        "a file of one machine goes into that one alone",
+        (await levels()) === "14," + was.split(",")[1],
+        await levels(),
+      );
+      await openIt(text);
+      await ev(() => Acts.answer(-1));
+      await w(6000);
+      await ev(() => {
+        U.mach = __was;
+        go(U.page);
+      });
+    }
     // a held roll stays on the steps
     {
       await ev(() => {

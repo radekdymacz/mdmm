@@ -300,25 +300,23 @@ class Machine {
 		if (!same) this.write();
 		if (this.wanted) { this.wanted(); this.wanted = null; }
 	}
-	saveProject() {
-		this.wanted = () => {
-			const d = new Date(), two = n => String(n).padStart(2, "0"), b = this.kept.state;
-			let s = "";
-			for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-			Files.save(`${this.name} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}${Files.EXT}`,
-				this.text({ format: Files.FORMAT, version: 1, machine: this.name, setup: this.kept.setup, state: btoa(s) }));
-		};
-		this.ask();
+	/* the machine as a project file: [name, bytes] */
+	async project() {
+		await this.sound();
+		const b = await new Promise(ok => { this.wanted = () => ok(this.kept.state); this.ask(); }), d = new Date(), two = n => String(n).padStart(2, "0");
+		let s = "";
+		for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+		return [`${this.name} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}${Files.EXT}`,
+			this.text({ format: Files.FORMAT, version: 1, machine: this.name, setup: this.kept.setup, state: btoa(s) })];
 	}
-	async openProject(f) {
-		let p = null;
-		try { p = JSON.parse(await f.text()); } catch (_) { /* not one */ }
-		if (!p || p.format !== Files.FORMAT) { this.on.say("NOT A PROJECT FILE", this); return false; }
-		if (p.machine !== this.name) { this.on.say("THAT IS A " + p.machine.toUpperCase() + " PROJECT", this); return false; }
-		if (p.setup) { this.desk._mdmm_desk_setup(this.put(this.text(p.setup))); this.kept.setup = p.setup; }
-		this.toMachine([this.packet(Machine.KIND.setState, Uint8Array.from(atob(p.state), c => c.charCodeAt(0)))]);
+	/* one machine's part of a project (Files.project): replaces everything on it */
+	async replace({ setup, state }) {
+		await this.sound();
+		if (setup) { this.desk._mdmm_desk_setup(this.put(this.text(setup))); this.kept.setup = setup; }
+		this.rowTempo = 0;
+		this.toMachine([this.packet(Machine.KIND.setState, state)]);
 		this.step();
-		return true;
+		this.askedAt = performance.now();
 	}
 }
 
@@ -331,13 +329,27 @@ const Files = {
 		i.onchange = () => { if (i.files[0]) run(i.files[0]); i.remove(); };
 		document.body.appendChild(i); i.click();
 	},
-	/* the phone's share sheet where there is one ("Save to Files"), else a download */
-	async save(name, bytes) {
-		const f = new File([bytes], name, { type: "application/octet-stream" });
-		try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; } } catch (e) { if (e && e.name === "AbortError") return; }
-		const a = document.createElement("a");
-		a.href = URL.createObjectURL(f); a.download = name;
-		document.body.appendChild(a); a.click(); a.remove();
-		setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+	/* the phone's share sheet where there is one ("Save to Files"), else a download; false: the person closed the sheet */
+	save(name, bytes) { return this.saveAll([[name, bytes]]); },
+	async saveAll(list) {
+		const files = list.map(([name, bytes]) => new File([bytes], name, { type: "application/octet-stream" }));
+		try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); return true; } } catch (e) { if (e && e.name === "AbortError") return false; }
+		for (const f of files) {
+			const a = document.createElement("a");
+			a.href = URL.createObjectURL(f); a.download = f.name;
+			document.body.appendChild(a); a.click(); a.remove();
+			setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+		}
+		return true;
+	},
+	/* a project file's parts, one for each machine in it: the phone and a page of one machine write one, the computer's page with
+	   both editors two ({machines: [...]}). Null: not a project */
+	async project(f) {
+		try {
+			const p = JSON.parse(await f.text());
+			if (p.format !== this.FORMAT) return null;
+			const l = (p.machines || [p]).map(x => ({ machine: x.machine, setup: x.setup, state: Uint8Array.from(atob(x.state), c => c.charCodeAt(0)) }));
+			return l.length && l.every(x => x.machine && x.state.length) ? l : null;
+		} catch (_) { return null; }
 	}
 };

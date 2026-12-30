@@ -688,14 +688,17 @@ function nextTrack(dir) {
 function selectPattern(p, now) { return Sync.pattern(p, false, now).then(ok => { if (ok && !now && D().playing && D().pat !== p) say(`NEXT ${patName(p)}. AGAIN: NOW`); return ok; }); }
 /* a pattern for each machine that changes with it. Where it is empty and its own kit is empty too, it gets the sounds that play
    now (the machine would go silent) */
+const Undos = i => models[i].M.history ? models[i].M.history.undoCount : 0;
 async function startBeat(p, now) {
-	const who = Sync.both ? [0, 1] : [U.mach], pick = { p, at: performance.now(), hold: true };
+	const from = D().pat, who = Sync.both ? [0, 1] : [U.mach], pick = { p, at: performance.now(), hold: true };
 	for (const i of who) models[i].picked = pick;
 	paint();
 	let got = [], ok = false;
 	try { got = await Promise.all(who.map(i => carryKit(i, p))); if (models[who[0]].picked === pick) ok = await selectPattern(p, now); }	/* another one tapped meanwhile: that one */
 	finally { for (const i of who) if (models[i].picked === pick) models[i].picked = null; }
 	if (!ok) return ok;
+	/* copied: how many undo steps a machine has right after its sounds were copied (Acts.undo) */
+	U.began = got.some(k => k != null) ? { p, from, who, copied: [0, 1].map(i => got[who.indexOf(i)] != null ? Undos(i) : 0) } : null;
 	/* a slow phone: the pattern was there before its kit */
 	who.forEach(async (i, j) => {
 		const k = got[j], d = models[i];
