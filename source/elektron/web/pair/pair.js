@@ -158,7 +158,7 @@ window.Pair = (() => {
 		if (m.op === "tempo") { bpm = m.bpm; pass(s, m); post(o, { op: "tempo", bpm }); return; }
 		if (m.op === "nudge") { pass(s, m); post(o, { op: "nudge", pct: m.pct }); return; }
 		ordered(o, m);
-		if (m.op === "select") { pattern(s, o, m); return; }
+		if (m.op === "select") { if (joint) meet(s, m); else pattern(s, o, m); return; }
 		if (m.op === "chain") {
 			const lose = m.force ? [] : sides.filter(x => x.edited && m.patterns.some(p => kitOf(x, p) !== x.kit));
 			if (lose.length) { question(s, lose, { op: "chain", patterns: m.patterns }, "You changed these kits, and the chain brings other ones:", "Chain without saving", "Save them, then chain"); for (const x of sides) x.order = null; say(s, m); return; }
@@ -173,6 +173,36 @@ window.Pair = (() => {
 	const len = s => (s.docs.patterns[s.pat] || {}).length || 16;
 	const kitOf = (s, p) => (s.docs.patterns[p] || {}).kit;
 	const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+	/* ---------- New beat and Duplicate (shared/deskBeat.js) on both: each editor makes its own copy, and the switch to it, or back
+	   by Undo, waits here until both have asked for it. Their kits are saved by then ---------- */
+	let joint = null;
+	const joined = () => sync && both() && !sides.some(s => s.song) && sides.every(s => s.api.beat.on);
+	function meeting() { if (joint) clearTimeout(joint.timer); joint = { got: [null, null], left: [false, false], timer: setTimeout(switchBoth, 8000) }; }
+	function meet(s, m) { if (joint.got[s.i]) say(s, joint.got[s.i]); joint.got[s.i] = m; if (joint.got.every((g, i) => g || joint.left[i])) switchBoth(); }
+	/* its editor asks for no switch: it could not make its copy, or is back already */
+	function leave(s) { if (!joint || joint.got[s.i]) return; joint.left[s.i] = true; if (joint.got.some(Boolean)) switchBoth(); }
+	function switchBoth() {
+		const { got, timer } = joint; clearTimeout(timer); joint = null;
+		const [a, b] = got, one = a || b; if (!one) return;
+		if (a && b && a.p !== b.p) { drop(); together(() => sides.forEach((x, i) => pass(x, { ...got[i], force: true }))); return; }	/* back, each to where it was */
+		const s = a && b ? sides[front] : sides[a ? 0 : 1], o = sides[1 - s.i];
+		if (a && b) say(o, got[o.i]);
+		pattern(s, o, a && b ? { ...got[s.i], force: true } : one);
+	}
+	const partner = i => ({
+		free: p => !joined() || sides[1 - i].api.beat.free(p),
+		start(copy, p) {
+			if (!joined()) return;
+			const s = sides[i], o = sides[1 - i], mine = s.api.beat;
+			meeting();
+			o.api.beat.start(copy, p, true).then(b => {
+				if (!b) { leave(o); return; }
+				if (b.links && b.k == null) setTimeout(() => mine.say(`${NAMES[o.i]}: NO FREE KIT, ${name(p)} SHARES K${String(b.source + 1).padStart(2, "0")}`), 3600);
+			}, () => leave(o));
+		},
+		busy: () => !!joint || joined() && sides[1 - i].api.beat.busy,
+		undone() { if (!joined()) return; meeting(); if (!sides[1 - i].api.beat.undo(true)) joint.left[1 - i] = true; }
+	});
 	const name = p => "ABCDEFGH"[p >> 4] + String((p & 15) + 1).padStart(2, "0");
 	const say = (s, m, note = "") => s.api.page([{ type: "result", op: m.op, id: m.id, ok: true, errors: [], note }]);
 	let wait = null;
@@ -391,6 +421,7 @@ window.Pair = (() => {
 		sound, node: o => new AudioWorkletNode(ctx, "mdmm-machine", o),
 		join(api) {
 			sides[i] = { i, api, waits: new Map(), docs: blank(), machine: null, up: false, playing: false, step: -1, pat: 0, next: null, kit: 0, edited: false, song: false, bpm: 0, asked: 0, shownAt: 0 };
+			api.beat.partner = partner(i);
 			api.synced(sync); api.shown(front === i);
 		},
 		takes: m => takes(sides[i], m), take: m => take(sides[i], m), hear: m => hear(sides[i], m),
