@@ -4257,7 +4257,7 @@ const MdJourneys = (() => {
 	     1-2   the groove plays; Sampler › RAM 1 shows the Set up sampling card            "Sample your own groove."
 	     3     Set up sampling (recorder 13, player 14, once on step 1); source Main mix; LEN one bar; the player's PTCH
 	           to 64 (no transpose), HOLD and DEC to the top, so each chop plays out at pitch until the next one: the
-	           RAM-P machine keeps the values the track's machine had (here PTCH 52, DEC 64, STRT 25); STRT to 0 too, so a chop's slice n starts at 8n
+	           RAM-P machine had the values of the track's old machine until 1.0 (here PTCH 52, DEC 64, STRT 25); STRT to 0 too, so a chop's slice n starts at 8n
 	                                                                                      "Recorder and player in one click."
 	     4-7   Capture next loop: the full groove (nothing muted) into RAM 1; the take    "Capture one bar of the groove."
 	     8     sixteen chops, every 2nd step, all slice 1: a stutter                       "Chop it."

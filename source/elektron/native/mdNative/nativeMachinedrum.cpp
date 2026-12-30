@@ -965,7 +965,21 @@ namespace mdNative
 	void Machinedrum::selectPattern(const uint8_t _slot)
 	{
 		m_chain = {};
+		carryKit(_slot);
 		cuePattern(_slot);
+	}
+
+	// A new beat: an empty pattern whose kit has no machine on any track would be silent whatever is put in it. It gets the
+	// kit that plays, as a copy in its own slot. (The machine has factory kits in every slot; ours start empty after the first.)
+	void Machinedrum::carryKit(const uint8_t _slot)
+	{
+		const auto& p = m_patterns[_slot];
+		const auto kit = static_cast<uint8_t>(p.kit % Kit::g_slots);
+		const auto none = [](const auto& _values) { return std::all_of(_values.begin(), _values.end(), [](const auto _v) { return !_v; }); };
+		if(m_songMode || !global().extendedMode || kit == m_kitSlot || !none(p.trigs) || !none(m_kits[kit].models) || none(m_kit.models))
+			return;
+		m_kits[kit] = m_kit;
+		m_kits[kit].position = kit;
 	}
 
 	void Machinedrum::cuePattern(const uint8_t _slot)

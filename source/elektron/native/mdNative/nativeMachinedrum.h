@@ -162,6 +162,7 @@ namespace mdNative
 		void writePattern(const Pattern& _pattern, size_t _start, size_t _end, bool _blank);
 		void writeStep(size_t _track, size_t _step);
 		void selectPattern(uint8_t _slot);
+		void carryKit(uint8_t _slot);
 		void cuePattern(uint8_t _slot);
 		void stage(uint8_t _slot, size_t _start, size_t _end);
 		void playingPatternChanged();

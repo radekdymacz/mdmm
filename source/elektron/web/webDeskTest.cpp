@@ -314,6 +314,22 @@ namespace
 		};
 		const auto current = [&](const char* _what) { return std::to_string(number(member(r.doc("machine"), {"doc", _what, "current"}))); };
 		const auto kit = current("kit");
+		// a new beat is heard: the empty pattern's empty kit gets the sounds that played, while it plays and stopped
+		for(const int p : {20, 21})
+		{
+			if(p == 21)
+				took(R"({"op":"play"})", 500);
+			took(R"({"op":"select","p":)" + std::to_string(p) + "}", 3000);
+			took(R"({"op":"stop"})", 300);
+			const auto* k = member(r.doc("kit", p), {"doc", "tracks"});
+			check(current("pattern") == std::to_string(p) && current("kit") == std::to_string(p) && k && k->asArray()[0].find("machine")->asString() == "TRX-BD",
+				"a new pattern has the kit that played, in its own slot, also on the page");
+			took(R"({"op":"trig","p":)" + std::to_string(p) + R"(,"t":0,"s":0,"on":true})", 1500);
+			took(R"({"op":"play"})", 100);
+			check(r.peak(1500) > 0.01f, "and its first step is heard");
+			took(R"({"op":"stop"})", 2000);
+		}
+		took(R"({"op":"select","p":0})", 1500);
 		r.sample(47, "own.wav", wav(44100));
 		double ms = 0;
 		const auto empty = [&]
