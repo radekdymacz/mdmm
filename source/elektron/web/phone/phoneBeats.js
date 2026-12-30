@@ -32,7 +32,9 @@ const Beats = {
 		if (this.backing) { this.more++; return true; }	/* the one before is still at work: this one comes after it */
 		while (this.steps.length && this.steps[this.steps.length - 1].who.some((i, j) => Undos(i) < this.steps[this.steps.length - 1].marks[j])) this.steps.pop();	/* undone in another way */
 		const s = this.steps[this.steps.length - 1], at = s ? s.who.indexOf(U.mach) : -1;
-		if (at < 0 || Undos(U.mach) !== s.marks[at]) return false;
+		/* what went only into the other machine from here is this Undo's too, until something else is done here */
+		const there = s && at < 0 && s.here && Undos(U.mach) === s.here[U.mach];
+		if (!there && (at < 0 || Undos(U.mach) !== s.marks[at])) return false;
 		const late = s.who.find((i, j) => Undos(i) > s.marks[j]);
 		if (late != null) { say(`UNDO THE ${NAMES[late].toUpperCase()}'S CHANGES FIRST`); return true; }
 		this.steps.pop();
@@ -45,7 +47,7 @@ const Beats = {
 	redo() {
 		const s = this.gone[this.gone.length - 1];
 		if (this.backing) return true;
-		if (!s || !s.who.includes(U.mach)) return false;
+		if (!s || !s.who.includes(U.mach) && !(s.here && Undos(U.mach) === s.here[U.mach])) return false;
 		if (!s.who.every((i, j) => Undos(i) === s.marks[j] - 1 && models[i].canRedo)) { if (Undos(U.mach) === s.marks[s.who.indexOf(U.mach)] - 1) this.gone.pop(); return false; }
 		this.gone.pop(); this.backing = true; this.more = 0;
 		(async () => {

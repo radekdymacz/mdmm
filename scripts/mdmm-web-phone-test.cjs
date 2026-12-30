@@ -1415,7 +1415,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       out["the joystick starts on the low-pass"] = Bend.pair().map((x) => D().name(S().tr, x)).join() === "WDTH,LPQ";
       // one song
       Acts.mach("0"); Acts.top("song"); Acts.page("arr"); await z(100);
-      if (!Song.one) await Song.same();
+      if (!Song.one) await Song.same(true);
       await Acts.songClear(); await until(() => all((d) => !d.rows.length), 1500);
       const u = [0, 1].map(Undos);
       await Song.add(0); await Song.add(1);
@@ -1434,7 +1434,13 @@ fs.mkdirSync(SHOTS, { recursive: true });
       clearInterval(see); await Sync.run({ op: "stop" }); await Song.mode(false);
       await machines[1].send({ op: "rowDelete", s: models[1].songSlot, i: 0 }); await until(() => !Song.one, 1500); paint(); await z(100);
       out["songs that differ are said, not repaired"] = !Song.one && !!document.querySelector(".warn");
-      await Song.same(); out["and one tap makes them one"] = Song.one;
+      const other = JSON.stringify(models[1].rows), at1 = models[1].songSlot;
+      await Song.same(); out["a song of the other machine is not replaced without a question"] = U.sheet === "ask" && JSON.stringify(models[1].rows) === other;
+      Acts.close(); await Song.same(true); out["then they are one"] = Song.one;
+      Acts.undo(); await until(() => !Beats.backing && !Song.one, 2000); out["and one Undo brings the other machine's song back"] = JSON.stringify(models[1].rows) === other;
+      const none = Array.from({ length: 24 }, (_, n) => n).find((n) => Song.free(0, n) && Song.free(1, n));
+      await Acts.songTo(String(none)); out["another song is chosen on both, also while they differ"] = Song.one && all((d) => d.songSlot === none);
+      await Acts.songTo(String(at1)); await Song.same(true);
       // the words
       const words = [];
       for (const m of ["0", "1"]) for (const t of ["play", "seq", "sound", "mix", "song"]) { Acts.mach(m); Acts.top(t); await z(60); words.push(document.querySelector("#app").innerText, ...[...document.querySelectorAll("#app [aria-label]")].map((e) => e.getAttribute("aria-label"))); for (const x of ["pattern", "machine", "files", "global"]) { Acts.sheet(x); await z(60); words.push(document.querySelector("#app").innerText); Acts.close(); } }

@@ -127,7 +127,9 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   Put back takes it back. The track keeps its LEVEL; sounds more than 9 dB from the middle one get a nearer VOL.
 - One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is
   needed. The longer pattern of a row counts, the shorter one repeats (or is cut where it doesn't fit a whole number of times). Two songs
-  that differ are shown as the front machine's, with a line that says so; "Use it for both" writes it to the other machine.
+  that differ are shown as the front machine's, with a line that says so; "Use it for both" writes it to the other machine: into the same
+  number when that is empty there, else it asks whether both go on in an empty number or the other song is replaced; one Undo either way.
+  Choosing a song moves both machines, whatever the two songs hold (the Machinedrum's 25 to 32 are its own).
 - The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is
   asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
   (`Machine.noteChange`), and back in with `set` after a forced end. It belongs to one kept state (`base`) and is dropped with another.

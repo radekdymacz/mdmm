@@ -71,15 +71,47 @@ const Song = {
 		S().row = k; const f = Math.max(...[0, 1].filter(i => !models[i].empty(p)).map(i => this.full(i, p)), 0);
 		say(f > u.unit ? `ROW ${k + 1} PLAYS ${u.unit / 6} STEPS OF ${patName(p)}` : `${patName(p)} IS ROW ${k + 1}`); paint();
 	},
-	/* the song that is on the screen into the other machine, in one step there */
-	async same() {
-		const a = U.mach, o = 1 - a, m = machines[o], d = models[a], s = models[o].songSlot, g = m.gesture();
-		await m.send({ op: "songClear", s, g, force: true });
-		for (const [k, r] of d.rows.entries()) {
-			const row = r.kind !== "pattern" ? this.blank(o, r) : (() => { const u = { p: [r.pattern, r.pattern], unit: this.once(a, r), times: r.repeats + 1, tempo: r.tempo || null }; return this.row(o, u); })();
-			if (!(await m.send({ op: "rowInsert", s, i: k, row, g })).ok) return;
-		}
-		paint(); say(this.one ? "ONE SONG FOR BOTH" : "NOT EVERY ROW FITS BOTH");
+	/* what song s of machine i holds; null: not read yet */
+	rows(i, s) { const x = models[i].d.songs[s], e = x ? x.rows.findIndex(r => r.kind === "end") : -1; return x ? e < 0 ? x.rows : x.rows.slice(0, e) : null; },
+	free(i, s) { const r = this.rows(i, s); return !!r && !r.length; },
+	/* nothing plays; the Monomachine tells a third of a second late that it stopped */
+	async still() { for (let n = 0; n < 40 && !D().playing && models.some(d => d.playing); n++) await new Promise(ok => setTimeout(ok, 25)); return models.every(d => !d.playing); },
+	/* both machines to song s; true when they are there */
+	async load(s, who = [0, 1]) {
+		const r = await Promise.all(who.filter(i => models[i].songSlot !== s).map(i => machines[i].send({ op: i ? "loadSong" : "selectSong", s })));
+		for (let n = 0; n < 40 && r.every(x => x.ok) && who.some(i => models[i].songSlot !== s); n++) await new Promise(ok => setTimeout(ok, 25));
+		for (const i of who) U.ms[i].row = -1;
+		return who.every(i => models[i].songSlot === s);
+	},
+	/* the song that is on the screen for both. A song of the other machine is never written over without a question: it takes the same
+	   number there when that is empty, else it asks: both to an empty number, or in the place of the other one */
+	async same(sure) {
+		const a = U.mach, o = 1 - a, s = models[a].songSlot, stopped = await this.still();
+		if (sure || this.free(o, models[o].songSlot)) return this.fill([o]);
+		if (this.free(o, s)) { if (!stopped) { say("STOP FIRST"); return; } if (await this.load(s, [o])) return this.fill([o]); return; }
+		const empty = stopped ? Array.from({ length: 24 }, (_, n) => n).find(n => this.free(0, n) && this.free(1, n)) : undefined, n = this.rows(o, models[o].songSlot);
+		U.before = ""; U.asker = machines[a];
+		U.ask = { title: "One song for both", message: `The ${NAMES[o]}'s song ${models[o].songSlot + 1} has ${n ? n.length : "its own"} ${n && n.length === 1 ? "row" : "rows"}.`, alternatives: empty == null ? [] : [{ label: `Keep it: both go on in song ${empty + 1}` }], confirm: "Replace it",
+			run: async v => { if (v < 0) return this.same(true); const rows = models[a].rows.map(r => ({ ...r })), name = (models[a].song.name || "").trim(); if (await this.load(empty)) await this.fill([a, o], rows, name); } };
+		U.sheet = "ask"; paint();
+	},
+	/* those rows into the songs of these machines, as one step for Undo wherever it is pressed */
+	async fill(who, rows = models[U.mach].rows.map(r => ({ ...r })), name = "") {
+		const a = U.mach, gs = machines.map(m => m.gesture()), was = [0, 1].map(Undos);
+		const ok = await Promise.all(who.map(async i => {
+			const m = machines[i], s = models[i].songSlot, g = gs[i];
+			if (!this.free(i, s) && !(await m.send({ op: "songClear", s, g, force: true })).ok) return false;
+			for (const [k, r] of rows.entries()) {
+				const row = i === a ? r : r.kind !== "pattern" ? this.blank(i, r) : this.row(i, { p: [r.pattern, r.pattern], unit: this.once(a, r), times: r.repeats + 1, tempo: r.tempo || null });
+				if (!(await m.send({ op: "rowInsert", s, i: k, row, g })).ok) return false;
+			}
+			if (name && i === a) await m.send({ op: "songRename", s, name, g });
+			return true;
+		}));
+		for (let n = 0; n < 40 && who.some(i => Undos(i) === was[i]); n++) await new Promise(r => setTimeout(r, 25));
+		const did = who.filter(i => Undos(i) > was[i]);
+		if (did.length) { Beats.done("ONE SONG", 0, 0, did, did.map(i => gs[i]), null); const x = Beats.steps[Beats.steps.length - 1]; x.plain = true; x.here = [0, 1].map(Undos); }
+		paint(); if (ok.every(Boolean)) say(this.one ? "ONE SONG FOR BOTH" : "NOT EVERY ROW FITS BOTH");
 	},
 	/* song mode on both at the same moment: into the song each goes at the end of its pattern, so the shorter one hears of it later */
 	async mode(on) {
@@ -140,7 +172,8 @@ Pages.arr = () => Song.html();
 	both("rowKind", v => { const k = S().row, r = D().rows[k]; if (r.kind === v) return; const p = D().pat; if (v === "pattern") Song.turn(k, { p: [p, p], unit: Song.unit([p, p]), times: 1, tempo: null }); else Song.turn(k, { kind: v, target: v === "loop" ? Math.max(0, k - 1) : v === "jump" ? k + 1 : k, repeats: v === "loop" ? 1 : 0 }); });
 	both("rowCopy", () => Promise.all(machines.map((m, i) => m.send({ op: "copyRow", s: models[i].songSlot, i: S().row }))).then(() => say("ROW COPIED")));
 	both("rowPaste", () => Song.write("SONG ROW", () => ({ op: "pasteRow", i: S().row })).then(ok => { if (ok) say("ROW PASTED"); paint(); }));
-	both("songTo", async v => { const s = +v; if (models.every(d => s === d.songSlot)) return; if (models.some(d => d.playing)) { say("STOP FIRST"); return; } const r = await Promise.all([machines[0].send({ op: "selectSong", s }), machines[1].send({ op: "loadSong", s })]); if (r.every(x => x.ok)) { for (const q of U.ms) q.row = -1; say("SONG " + (s + 1)); } });
+	/* in sync a song's number is one for both, whatever the two songs hold: an empty number is one song at once. The Machinedrum has eight more */
+	Acts.songTo = async v => { const s = +v; if (!Song.both || s >= 24) { one.songTo(v); return; } if (models.every(d => s === d.songSlot)) return; if (!await Song.still()) { say("STOP FIRST"); return; } if (await Song.load(s)) say("SONG " + (s + 1)); };
 	both("songClear", () => Song.write("SONG", () => ({ op: "songClear", force: true })).then(() => { U.sheet = ""; say("SONG CLEARED. UNDO BRINGS IT BACK"); paint(); }));
 	both("songCopy", () => Promise.all(machines.map((m, i) => m.send({ op: "songCopy", s: models[i].songSlot }))).then(() => say("SONG COPIED")));
 	both("songPaste", () => Song.write("SONG", () => ({ op: "songPaste", force: true })).then(ok => { if (ok) say("SONG PASTED. UNDO TAKES IT BACK"); paint(); }));
