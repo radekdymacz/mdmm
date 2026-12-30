@@ -134,6 +134,8 @@ namespace mdNative
 			chain.patterns[i] = slot(i);
 		chain.next = chain.length ? 1 : 0;
 		selectPattern(slot(0));
+		for(size_t i = 1; i < chain.length; ++i)
+			carryKit(chain.patterns[i]);
 		m_chain = chain;
 	}
 

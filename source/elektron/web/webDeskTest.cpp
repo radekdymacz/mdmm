@@ -386,7 +386,19 @@ namespace
 			check(r.peak(1500) > 0.01f, "and its first step is heard");
 			took(R"({"op":"stop"})", 2000);
 		}
-		took(R"({"op":"select","p":0})", 1500);
+		// and so do all empty patterns of a chain, not only the first
+		const auto machineOf = [&](const int _kit)
+		{
+			const auto* k = member(r.doc("kit", _kit), {"doc", "tracks"});
+			return k ? k->asArray()[0].find("machine")->asString() : std::string("none");
+		};
+		took(R"({"op":"chain","patterns":[24,25,26]})", 3000);
+		took(R"({"op":"play"})", 9000);
+		took(R"({"op":"stop"})", 300);
+		took(R"({"op":"stop"})", 2000);
+		for(const int k : {24, 25, 26})
+			check(machineOf(k) == "TRX-BD", "a chain's new pattern " + std::to_string(k) + " has the kit that played: " + machineOf(k));
+		took(R"({"op":"select","p":0,"force":true})", 1500);
 		r.sample(47, "own.wav", wav(44100));
 		double ms = 0;
 		const auto empty = [&]
