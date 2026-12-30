@@ -208,6 +208,11 @@ function inPage() {
 		const then = [await made(0), await made(1)]; ck("  one Undo: both are back, and the copies are gone", back && then.every((x, n) => x.kit === before[n].kit && x.undo === before[n].undo), [before, then]);
 		if (copy) { await both(true); await wait(400); await p.keyboard.press("Space"); ck("  it plays on after the Undo, and stops", await both(false)); }
 	}
+	/* other sounds chosen: the first Undo takes them back, the next one the beat, on both */
+	await front(0); const first = [await made(0), await made(1)];
+	await F[0].evaluate(() => { Beat.newBeat(); }); await until(() => Pair.state.sides.every(s => s.pat === 4), 15000); await still(); await F[0].evaluate(() => Beat.sounds(null)); await still(); await wait(600);
+	let undos = 0; while (undos < 5 && (await made(0)).undo > first[0].undo) { undos++; await F[0].evaluate(() => { undoLast(); }); await wait(300); await still(); await wait(1200); }
+	const again = [await made(0), await made(1)]; ck("sounds chosen, then Undo: the sounds first, then the beat on both", undos === 2 && again.every((x, n) => x.kit === first[n].kit && x.undo === first[n].undo) && (await st()).sides.every(s => s.pat === 0), [undos, first, again]);
 	/* in SONG mode: PATTERN mode first, on both */
 	await front(0); for (const i of [0, 1]) await send(i, { op: "seqMode", song: true }); await until(() => Pair.state.sides.every(s => s.song), 4000);
 	await F[0].evaluate(() => { Beat.newBeat(); }); const fromSong = await until(() => Pair.state.sides.every(s => !s.song && s.pat === 4), 15000); await still(); await wait(600);

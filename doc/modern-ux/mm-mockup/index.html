@@ -5164,7 +5164,6 @@ const Beat = (() => {
 			await sleep(60);
 			if (from == null) await send("kitName", { k: b.k, name: own, g });
 			if (from == null || host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
-			b.undo = -1;	/* sounds chosen: Undo takes the last choice back first */
 			host.changed();
 			return true;
 		} finally { busy = false; const n = next; next = null; if (n && n.b === fresh()) sounds(n.from); }

@@ -56,6 +56,10 @@ const ops = m => m.sent.map(a => a.op).join(" ");
 	const one = Beat.sounds(0), two = Beat.sounds(1); await one; await two; for (let i = 0; i < 100 && Beat.busy; i++) await sleep(20);
 	check(m.work === "A02 TWO", "a sound clicked while the one before loads: the last one clicked wins");
 
+	m = machine(); await Beat.newBeat(); await Beat.sounds(1); await Beat.sounds(null); const plain = [];
+	for (let i = 0; i < 4 && m.undo; i++) { if (!Beat.undo()) { plain.push(1); m.ops.undo(); } await sleep(150); }
+	check(plain.length > 0, "Undo takes the chosen sounds back first"); check(m.pat === 0 && m.undo === 0 && m.sent.some(a => a.op === "select" && a.p === 0), "then the new beat, back in the pattern before");
+
 	m = machine({ edited: true }); await Beat.newBeat();
 	check(ops(m).startsWith("saveKit kitCopyTo"), "an edited kit is saved before it is left");
 	check(Beat.undo() === true, "Undo right after it is Beat's"); await sleep(200);
