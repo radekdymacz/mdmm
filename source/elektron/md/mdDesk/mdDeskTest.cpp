@@ -1799,6 +1799,11 @@ namespace
 		check(asked("discardKit") && !sent(ed::mdLoadPattern(20)), "read, it links another kit: the question about the edits");
 		check(lastOf("ask")->find("message")->asString().find("Changed since it was saved: the sound of track 2.") != std::string::npos,
 			"and says what was changed");
+		{
+			const auto* alts = lastOf("ask")->find("alternatives");
+			const auto* first = alts && !alts->asArray().empty() ? alts->asArray()[0].find("first") : nullptr;
+			check(first && first->asArray().size() == 1 && first->asArray()[0].find("op")->asString() == "saveKit", "and offers to save the kit first");
+		}
 
 		// CLASSIC: a pattern loads no kit
 		desk.onDeviceSysex(status(ed::MdStatus::LockMode, 0));

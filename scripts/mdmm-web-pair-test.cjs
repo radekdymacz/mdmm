@@ -171,6 +171,11 @@ function inPage() {
 	ck("a kit changed on the machine behind is asked about in front", /Monomachine/.test(q) && (await st()).sides.every(s => s.pat === 0), q.replace(/\s+/g, " ")); await p.screenshot({ path: D + "pair-ask.png" });
 	await F[0].click('#dlg button:has-text("Save them")'); ck("save, then change: both change", await pat(1, 5000));
 	await send(0, { op: "select", p: 0 }); await pat(0); await wait(800);
+	const level = i => F[i].evaluate(i => i ? trk(0).level ?? trk(0).lev : V.tracks[0].level, i);
+	ck("  the changed kit is the saved one", (await level(1)) === 33, await level(1));
+	/* the machine in front has the changed kit: its answer brings the change of pattern at once */
+	for (const i of [0, 1]) { await front(i); await send(i, { op: "level", k: 0, t: 0, v: 41 + i }); await wait(1000); F[i].evaluate(() => goPattern(1)); await F[i].click('#dlg button:has-text("Save them")'); await pat(1, 5000); await wait(500); await send(0, { op: "select", p: 0 }); await pat(0); await wait(1200); ck(`  and the ${i ? "MM" : "MD"}'s, while it is in front`, (await level(i)) === 41 + i, await level(i)); }
+	await front(0);
 	ck("no question once it is saved", !(await dialog(0)) && (await st()).sides[1].pat === 0);
 
 	/* song mode and sync off: each on its own */

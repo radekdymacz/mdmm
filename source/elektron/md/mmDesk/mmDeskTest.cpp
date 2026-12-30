@@ -2991,6 +2991,11 @@ void unreadSlotsAsk()
 		"the question names the kit up to its NUL");
 	check(last("ask")->find("message")->asString().find("Changed since it was saved: the sound of track 1.") != std::string::npos,
 		"and says what was changed");
+	{
+		const auto* alts = last("ask")->find("alternatives");
+		const auto* first = alts && !alts->asArray().empty() ? alts->asArray()[0].find("first") : nullptr;
+		check(first && first->asArray().size() == 1 && first->asArray()[0].find("op")->asString() == "saveKit", "and offers to save the kit first");
+	}
 	edited = stored;
 	edited.machines[0] = stored.machines[0] == 3 ? 14 : 3;
 	send(R"({"op":"set","id":52,"kind":"workingKit","doc":)" + ed::json::write(ed::mmKitToJson(edited)) + "}");

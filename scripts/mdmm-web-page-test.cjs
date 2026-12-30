@@ -190,7 +190,13 @@ function wav() {
 	await openIt(); ck("a project asks before it replaces the work", /x <b>\.mdmmweb replaces all patterns/.test(await p.innerText("#dlg"))); await p.screenshot({ path: D + which + "-replace.png" });
 	await press("Cancel"); await p.waitForTimeout(1500); ck("  Cancel keeps it", (await key()) === before);
 	await openIt(); const [keep] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), press("Save them first")]); ck("  Save them first writes a project", /\.mdmmweb$/.test(keep.suggestedFilename())); await p.waitForTimeout(3000); ck("  and opens the new one", (await key()) === after);
-	await p.evaluate(() => window.__cmd({ op: "memoryFactory" })); await p.waitForTimeout(3000); await openIt(); await press("Replace");
+	await p.evaluate(() => window.__cmd({ op: "memoryFactory" })); await p.waitForTimeout(3000);
+	/* a changed kit is saved before the pattern changes, not the next pattern's kit over it */
+	const level = () => p.evaluate(mm => mm ? trk(0).level ?? trk(0).lev : V.tracks[0].level, mm);
+	await p.evaluate(() => window.__cmd({ op: "level", k: 0, t: 0, v: 33 })); await p.waitForTimeout(1000); for (let i = 0; i < 20 && await p.evaluate(() => document.querySelector("#dlg").hidden); i++) { await p.evaluate(() => { goPattern(1); }); await p.waitForTimeout(500); }	/* right after the reset it is still being read */
+	await press("Save it, then change"); await p.waitForTimeout(2000); const there = await level();
+	await p.evaluate(() => window.__cmd({ op: "select", p: 0 })); await p.waitForTimeout(2000); ck("save it, then change: the changed kit is saved", there !== 33 && (await level()) === 33, [there, await level()]);
+	await openIt(); await press("Replace");
 	await p.waitForTimeout(3000); ck("the project opens", (await key()) === after);
 	/* three rows, then play from one: right after the edit, and while it plays */
 	await p.keyboard.press("5"); await p.waitForTimeout(600); await p.click('[data-set="songpick"] button[data-v="song"]'); await p.waitForTimeout(1000);

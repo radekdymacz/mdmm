@@ -26,19 +26,25 @@
 
 	/* ---------- the desk ---------- */
 	const put = bytes => { desk.HEAPU8.set(bytes, desk._mdmm_in(bytes.length)); return bytes.length; };
+	/* the machine's packets leave before the page hears anything: an answer ("saved") can bring the next command ("change the
+	   pattern") at once, from inside this loop, and that one may not overtake what it waited for */
+	const words = [];
 	function drain() {
 		const packets = [];
 		for (let n; (n = desk._mdmm_next());) {
 			const at = desk._mdmm_packet(), p = desk.HEAPU8.slice(at, at + n);
-			if (p[0] === OUT.machine) packets.push(p.slice(1));
-			else if (p[0] === OUT.page) { const m = JSON.parse(dec.decode(p.subarray(1))); window.gm.recv(P ? P.hear(m) : m); if (written) for (const x of m) if (x.type === "syxExport" && !x.running && written) written(null, null, x); }
+			if (p[0] === OUT.machine) packets.push(p.slice(1)); else words.push(p);
+		}
+		if (packets.length) toMachine(packets);
+		while (words.length) {
+			const p = words.shift();
+			if (p[0] === OUT.page) { const m = JSON.parse(dec.decode(p.subarray(1))); window.gm.recv(P ? P.hear(m) : m); if (written) for (const x of m) if (x.type === "syxExport" && !x.running && written) written(null, null, x); }
 			else if (p[0] === OUT.script) fromDesk(JSON.parse(dec.decode(p.subarray(1))));
 			else if (p[0] === OUT.file) {
 				const size = new DataView(p.buffer).getUint32(1, true);
 				(written || saveAs)(dec.decode(p.subarray(5, 5 + size)), p.slice(5 + size));
 			}
 		}
-		if (packets.length) toMachine(packets);
 	}
 	function step() {
 		if (!desk || !window.gm) return;

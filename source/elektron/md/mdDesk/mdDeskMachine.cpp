@@ -897,9 +897,14 @@ namespace mdDesk
 			d.set("p", slot);
 			d.set("kit", static_cast<int>(kit));
 			d.set("target", static_cast<int>(target));
-			o = deskCore::withAsk(std::move(o), ask("discardKit", "<b>" + ed::mdPatternName(slot) + "</b> uses kit <b>" + kitLabel(_view, target)
+			auto lost = ask("discardKit", "<b>" + ed::mdPatternName(slot) + "</b> uses kit <b>" + kitLabel(_view, target)
 				+ "</b>. Your edits to <b>" + kitLabel(_view, kit) + "</b> are not saved on the machine and will be lost." + kitChanges(_view), "Switch and lose edits",
-				std::move(d)));
+				std::move(d));
+			// SAVE KIT to its own slot, then the pattern (the wire keeps their order)
+			Value save = Value::object();
+			save.set("op", "saveKit");
+			lost.ask->alternatives.push_back({"Save it, then change", {std::move(save)}});
+			o = deskCore::withAsk(std::move(o), lost);
 		}
 		return o;
 	}

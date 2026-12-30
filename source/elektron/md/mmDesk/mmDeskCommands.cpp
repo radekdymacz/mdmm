@@ -97,6 +97,10 @@ namespace mmDesk
 		o.ask->details.set("p", p);
 		o.ask->details.set("kit", m_curKit);
 		o.ask->details.set("target", static_cast<int>(it->second.kit));
+		// SAVE KIT to its own slot, then the pattern (the wire keeps their order)
+		Value save = Value::object();
+		save.set("op", "saveKit");
+		o.ask->alternatives.push_back({"Save it, then change", {std::move(save)}});
 		return deskCore::withAsk(std::move(chain), o);
 	}
 

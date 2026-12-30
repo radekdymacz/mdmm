@@ -101,9 +101,12 @@ window.Pair = (() => {
 	/* the editor page's own command: its answer goes to the page, and here */
 	const pass = (s, m) => new Promise(ok => { s.waits.set(m.id, ok); s.api.post(m); });
 	/* packets of two machines at the same instant: make() lets the desks work, what they send meanwhile leaves together */
+	let gathering = false;
 	function together(make) {
+		if (gathering) return make();	/* an answer inside brought the next command: its packets leave with these, after them */
+		gathering = true;
 		for (const s of sides) s.api.hold();
-		const done = make(), parts = sides.map(s => s.api.held()), of = parts.filter(p => p.length).length, id = ++meetings;
+		const done = make(); gathering = false; const parts = sides.map(s => s.api.held()), of = parts.filter(p => p.length).length, id = ++meetings;
 		sides.forEach((s, i) => { if (parts[i].length) s.api.packets(of > 1 ? { together: id, of, packets: parts[i] } : parts[i]); });
 		return done;
 	}
