@@ -87,7 +87,7 @@ function wav() {
 	await p.waitForTimeout(700); let after = await key(); ck("a click edits the pattern", before !== after, after.length);
 	if (mm) {	/* our own engine's T7-T16 (desk tracks 12-21): shown, edited, muted, kept in the project */
 		ck("sixteen synth tracks", (await p.locator("#rail .th").count()) === 16);
-		await p.click('#rail .th[data-sel="21"] .nm'); await p.waitForTimeout(300); await p.mouse.dblclick(620, 300); await p.waitForTimeout(700);
+		await p.click('#rail .th[data-sel="21"] .nm'); await p.waitForTimeout(300); await p.mouse.click(620, 300); await p.waitForTimeout(700);
 		const t16 = () => p.evaluate(() => Object.values(window.__docs).find(x => x.kind === "pattern" && x.doc.slot === 0).doc.more?.[1].tracks[3].trig.length);
 		ck("a note on T16", (await t16()) === 1, await t16());
 		ck("T16 mutes", (await p.evaluate(() => window.__cmd({ op: "mute", t: 21, on: true }))).ok); await p.waitForTimeout(500);
