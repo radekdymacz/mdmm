@@ -1075,6 +1075,26 @@ namespace
 			&& probe->getUnnormalizedValue() == other, "a desk edit of another value was not sent once");
 		require(send(other) && controller.getTransmittedAutomationChangeCount() == before + 3,
 			"the same desk edit again was not sent (the machine may have been reloaded meanwhile)");
+
+		// Another kit: the layer holds the edits while it reads it. A LOAD PATTERN takes them along first; held on, they
+		// were sent when the read was done, into the kit of the next pattern (GitHub run 52823970479).
+		const auto reply = [&](const pluginLib::SysEx& _m) { controller.parseSysexMessage(_m, synthLib::MidiEventSource::Device); };
+		mdJucePlugin::ControllerAutomationTestAccess::pollNow(controller);
+		reply(statusResponse(_model, md::automation::sysex::StatusParameter::Kit, 1));
+		const auto held = controller.getTransmittedAutomationChangeCount();
+		require(!controller.isAutomationSynchronized() && send(33) && controller.getTransmittedAutomationChangeCount() == held,
+			"an edit while the kit is read did not wait");
+		const std::vector<uint8_t> load{0xf0, 0x00, 0x20, 0x3c, static_cast<uint8_t>(mm ? 0x03 : 0x02), 0x00, 0x57, 5, 0xf7};
+		if(mm)
+			mdJucePlugin::MmStudioLink(harness.processor, controller).sendSysex(load);
+		else
+			mdJucePlugin::StudioLink(harness.processor, controller).sendSysex(load);
+		require(controller.getTransmittedAutomationChangeCount() == held + 1, "a held edit did not go before LOAD PATTERN");
+		reply(statusResponse(_model, md::automation::sysex::StatusParameter::Kit, 2));
+		reply(makeKitDump(_model, 2, 71));
+		reply(statusResponse(_model, md::automation::sysex::StatusParameter::Kit, 2));
+		reply(makeKitDump(_model, 2, 71));
+		require(controller.getTransmittedAutomationChangeCount() == held + 1, "a held edit reached the next pattern's kit");
 	}
 
 	void verifyPendingStateBeforeSynchronization(const md::MachineModel _model)

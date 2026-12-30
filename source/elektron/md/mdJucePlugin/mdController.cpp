@@ -638,7 +638,7 @@ namespace mdJucePlugin
 	}
 
 	bool Controller::deliverAutomationPublication(
-		const QueuedAutomationChange& _queued, const bool _realtime)
+		const QueuedAutomationChange& _queued, const bool _realtime, const bool _held)
 	{
 		if(_queued.slotIndex >= m_automationSlots.size())
 			return true;
@@ -659,7 +659,7 @@ namespace mdJucePlugin
 		}
 		else if(!publicationIsDirty(observed))
 			return true;
-		if(!m_automationReady.load(std::memory_order_acquire)
+		if((!_held && !m_automationReady.load(std::memory_order_acquire))
 			|| getAutomationBaseChannel() == 0x7f)
 			return true;
 
@@ -684,8 +684,18 @@ namespace mdJucePlugin
 		return true;
 	}
 
+	void Controller::deliverHeldParameterChanges()
+	{
+		const std::lock_guard synchronizationLock(m_synchronizationLock);
+		// Synchronized: a page's change went out when it was made. Without the machine's Global its channel isn't known.
+		if(m_automationReady.load(std::memory_order_acquire)
+			|| !m_haveGlobal.load(std::memory_order_acquire) || !firmwareReadyForAutomation())
+			return;
+		drainRealtimeParameterChanges(RealtimeAutomationCapacity + m_automationSlots.size(), false, true);
+	}
+
 	void Controller::drainRealtimeParameterChanges(const size_t _maximumChanges,
-		const bool _realtime)
+		const bool _realtime, const bool _held)
 	{
 		if(_maximumChanges == 0
 			|| m_realtimeAutomationDrain.test_and_set(std::memory_order_acquire))
@@ -696,7 +706,7 @@ namespace mdJucePlugin
 			~ClearFlag() { flag.clear(std::memory_order_release); }
 		} clear{m_realtimeAutomationDrain};
 
-		const auto routable = m_automationReady.load(std::memory_order_acquire)
+		const auto routable = (_held || m_automationReady.load(std::memory_order_acquire))
 			&& getAutomationBaseChannel() != 0x7f && !m_automationSlots.empty();
 		// A successful hint is the only way to preserve an exact DAW sequence. Do not
 		// consume it while firmware routing is unavailable; synchronization completion
@@ -727,7 +737,7 @@ namespace mdJucePlugin
 				queueEmpty = true;
 				break;
 			}
-			if(!deliverAutomationPublication(queued, _realtime))
+			if(!deliverAutomationPublication(queued, _realtime, _held))
 				return;
 			++processed;
 		}
@@ -758,7 +768,7 @@ namespace mdJucePlugin
 					const auto& address = slot.address;
 					if(!deliverAutomationPublication({
 						{address.page, address.track, address.index,
-							publicationValue(publication)}, slotIndex, publication}, _realtime))
+							publicationValue(publication)}, slotIndex, publication}, _realtime, _held))
 						return;
 				}
 				// Retain the marker until the FIFO has actually been observed empty, so a
