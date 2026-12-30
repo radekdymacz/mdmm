@@ -433,6 +433,7 @@ namespace mdNative
 			{
 				m_kitSlot = arg(0);
 				m_kit.position = m_kitSlot;
+				m_lent.erase(m_kitSlot);
 				m_kits[m_kitSlot] = m_kit;
 				m_session->setCurrentKit(m_kitSlot);
 				linkKit();
@@ -551,12 +552,23 @@ namespace mdNative
 			break;
 		case ed::g_mdKitDump:
 			if(const auto k = ed::decodeMdKit(_m); k && k->position < Kit::g_slots)
+			{
+				m_lent.erase(k->position);
 				m_kits[k->position] = *k;
+			}
 			break;
 		case ed::g_mdPatternDump:
 			if(const auto p = ed::decodeMdPattern(_m); p && p->position < g_patterns)
 			{
 				m_patterns[p->position] = *p;
+				// steps for a pattern that was left meanwhile: it gets its kit again
+				const auto kit = static_cast<uint8_t>(p->kit % Kit::g_slots);
+				if(const auto lent = m_lent.find(kit); lent != m_lent.end() && m_kits[kit] == lent->second.before
+					&& std::any_of(p->trigs.begin(), p->trigs.end(), [](const auto _t) { return _t != 0; }))
+				{
+					m_kits[kit] = lent->second.copy;
+					send(ed::encodeMdKit(m_kits[kit]));
+				}
 				if(p->position == m_pattern)
 				{
 					// as the machine: the pattern that plays brings the kit it links
@@ -717,6 +729,8 @@ namespace mdNative
 
 	void Machinedrum::loadKit(const uint8_t _slot)
 	{
+		if(m_lent.count(m_kitSlot) && !untouched(m_kitSlot))
+			m_lent.erase(m_kitSlot);	// used: it is the pattern's own from now on
 		m_kitSlot = static_cast<uint8_t>(_slot % Kit::g_slots);
 		m_kit = m_kits[m_kitSlot];
 		m_turned.fill(0);
@@ -970,6 +984,7 @@ namespace mdNative
 		m_chain = {};
 		carryKit(_slot);
 		cuePattern(_slot);
+		returnKits();
 	}
 
 	// A new beat: an empty pattern whose kit has no machine on any track would be silent whatever is put in it. It gets the
@@ -981,8 +996,39 @@ namespace mdNative
 		const auto none = [](const auto& _values) { return std::all_of(_values.begin(), _values.end(), [](const auto _v) { return !_v; }); };
 		if(m_songMode || !global().extendedMode || kit == m_kitSlot || !none(p.trigs) || !none(m_kits[kit].models) || none(m_kit.models))
 			return;
-		m_kits[kit] = m_kit;
-		m_kits[kit].position = kit;
+		auto copy = m_kit;
+		copy.position = kit;
+		m_lent.insert_or_assign(kit, Lent{m_kits[kit], copy});
+		m_kits[kit] = copy;
+	}
+
+	// A lent kit nobody has used: the slot holds the copy, no pattern with steps plays it, and no value of it was set.
+	bool Machinedrum::untouched(const uint8_t _kit) const
+	{
+		const auto lent = m_lent.find(_kit);
+		return lent != m_lent.end() && m_kits[_kit] == lent->second.copy && (_kit != m_kitSlot || m_kit == lent->second.copy)
+			&& std::none_of(m_patterns.begin(), m_patterns.end(), [&](const Pattern& _p)
+			{
+				return _p.kit % Kit::g_slots == _kit && std::any_of(_p.trigs.begin(), _p.trigs.end(), [](const auto _t) { return _t != 0; });
+			});
+	}
+
+	// The lent kits of patterns that are left go back, when nothing was done with them. The desk hears what the slot holds.
+	void Machinedrum::returnKits()
+	{
+		const auto plays = [&](const uint8_t _kit)
+		{
+			const auto of = [&](const int _pattern) { return _pattern >= 0 && m_patterns[static_cast<size_t>(_pattern)].kit % Kit::g_slots == _kit; };
+			return _kit == m_kitSlot || of(m_pattern) || of(m_queued)
+				|| std::any_of(m_chain.patterns.begin(), m_chain.patterns.begin() + static_cast<std::ptrdiff_t>(m_chain.length), of);
+		};
+		for(const auto& [kit, lent] : m_lent)
+		{
+			if(plays(kit) || !untouched(kit))
+				continue;
+			m_kits[kit] = lent.before;
+			send(ed::encodeMdKit(lent.before));
+		}
 	}
 
 	void Machinedrum::cuePattern(const uint8_t _slot)
@@ -1199,6 +1245,7 @@ namespace mdNative
 		{
 			m_pattern = static_cast<uint8_t>(m_queued);
 			m_queued = -1;
+			returnKits();
 		}
 		m_clock.restart();	// another tempo multiplier counts other ticks
 	}
@@ -1633,7 +1680,8 @@ namespace mdNative
 		}
 		if(in(m_kits))
 		{
-			chunk(_state, 'D', ed::encodeMdKit(m_kits[_part]));
+			const auto kit = static_cast<uint8_t>(_part);
+			chunk(_state, 'D', ed::encodeMdKit(untouched(kit) ? m_lent.at(kit).before : m_kits[_part]));
 			return;
 		}
 		if(in(m_patterns))
@@ -1668,6 +1716,8 @@ namespace mdNative
 		chunk(_state, 'G', ed::encodeMdSong(m_song));
 		chunk(_state, 'S', {m_global, m_pattern, m_kitSlot, m_songSlot, static_cast<uint8_t>(m_songMode ? 1 : 0), m_track, static_cast<uint8_t>(m_mutes & 0xff),
 			static_cast<uint8_t>(m_mutes >> 8), static_cast<uint8_t>(m_tempo & 0xff), static_cast<uint8_t>(m_tempo >> 8)});
+		if(untouched(m_kitSlot))
+			chunk(_state, 'L', {m_kitSlot});	// the kit that plays is lent
 	}
 
 	bool Machinedrum::setState(const uint8_t* const _data, const size_t _size)
@@ -1694,6 +1744,7 @@ namespace mdNative
 
 		stop();
 		m_chain = {};
+		m_lent.clear();
 		for(uint8_t i = 0; i < g_patterns; ++i)
 			m_patterns[i] = blankPattern(i);
 		for(uint8_t i = 0; i < Song::g_slots; ++i)
@@ -1704,7 +1755,7 @@ namespace mdNative
 		m_pcm = {};
 		Kit working = m_kits[0];
 		Bytes selection;
-		bool hasKit = false;
+		bool hasKit = false, isLent = false;
 		for(const auto& p : parts)
 		{
 			switch(p.kind)
@@ -1746,6 +1797,9 @@ namespace mdNative
 			case 'S':
 				selection = p.data;
 				break;
+			case 'L':
+				isLent = true;
+				break;
 			default:
 				break;	// a later version's
 			}
@@ -1767,6 +1821,11 @@ namespace mdNative
 		{
 			m_kit = working;
 			m_kit.position = m_kitSlot;
+			if(isLent)
+			{
+				m_lent.insert_or_assign(m_kitSlot, Lent{m_kits[m_kitSlot], m_kit});
+				m_kits[m_kitSlot] = m_kit;
+			}
 			applyKit();
 			kitChanged();
 		}

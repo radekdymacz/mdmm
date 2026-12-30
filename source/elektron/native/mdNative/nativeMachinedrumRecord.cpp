@@ -137,6 +137,7 @@ namespace mdNative
 		for(size_t i = 1; i < chain.length; ++i)
 			carryKit(chain.patterns[i]);
 		m_chain = chain;
+		returnKits();
 	}
 
 	// The steps of the pattern (the song: of its row) that play.

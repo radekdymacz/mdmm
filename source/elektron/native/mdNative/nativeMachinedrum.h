@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -171,6 +172,8 @@ namespace mdNative
 		void writeStep(size_t _track, size_t _step);
 		void selectPattern(uint8_t _slot);
 		void carryKit(uint8_t _slot);
+		void returnKits();
+		bool untouched(uint8_t _kit) const;
 		void cuePattern(uint8_t _slot);
 		void stage(uint8_t _slot, size_t _start, size_t _end);
 		void playingPatternChanged();
@@ -221,6 +224,13 @@ namespace mdNative
 		std::unique_ptr<fna::TrackParameters> m_build;
 
 		std::vector<Kit> m_kits;
+		// Kits a new pattern got from the one that played (carryKit): what the slot held, and the copy. Looking at a pattern
+		// changes nothing: until a step or a value is set the slot is given back when the pattern is left (returnKits).
+		struct Lent
+		{
+			Kit before, copy;
+		};
+		std::map<uint8_t, Lent> m_lent;
 		std::vector<Pattern> m_patterns;
 		std::vector<Song> m_songs;
 		std::vector<Global> m_globals;

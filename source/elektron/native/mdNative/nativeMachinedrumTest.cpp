@@ -202,6 +202,83 @@ namespace
 		check(rig.statusOf(ed::MdStatus::LockMode) == 0 && link(69) == 9 && rig.statusOf(ed::MdStatus::Kit) == 3, "CLASSIC: no link");
 	}
 
+	// A new pattern plays the kit that played, as a copy in its own slot; looking at it leaves nothing behind.
+	void lentKits()
+	{
+		const auto empty = [](const ed::MdKit& _k) { return std::all_of(_k.models.begin(), _k.models.end(), [](const auto _m) { return !_m; }); };
+		const auto prepared = [&](Rig& _rig)
+		{
+			for(const uint8_t s : {40, 41, 42, 43})
+			{
+				ed::MdKit k;
+				k.position = s;
+				_rig.send(ed::encodeMdKit(k));
+				auto p = *ed::decodeMdPattern(_rig.ask(ed::mdPatternRequest(static_cast<uint8_t>(s + 40))));
+				p.kit = s;
+				p.trigs.fill(0);
+				_rig.send(ed::encodeMdPattern(p));
+			}
+			_rig.run(256);
+		};
+		const auto stored = [&](Rig& _rig, const uint8_t _slot) { return !empty(*ed::decodeMdKit(_rig.ask(ed::mdKitRequest(_slot)))); };
+		const auto go = [&](Rig& _rig, const uint8_t _pattern) { _rig.send(ed::mdLoadPattern(_pattern)); _rig.run(256); };
+		const auto withStep = [&](Rig& _rig, const uint8_t _pattern)
+		{
+			auto p = *ed::decodeMdPattern(_rig.ask(ed::mdPatternRequest(_pattern)));
+			p.trigs[0] = 1;
+			_rig.send(ed::encodeMdPattern(p));
+			_rig.run(256);
+		};
+
+		Rig rig;
+		prepared(rig);
+		go(rig, 80);
+		check(stored(rig, 40) && !empty(rig.md.workingKit()), "a new pattern has the kit that played");
+		go(rig, 81);
+		check(!stored(rig, 40) && stored(rig, 41), "only looked at: its slot is empty again, the next one has it");
+		withStep(rig, 81);
+		go(rig, 0);
+		check(stored(rig, 41), "a step: the kit stays");
+		go(rig, 82);
+		rig.send({0xb0, 16, 3});
+		rig.run(256);
+		go(rig, 0);
+		check(stored(rig, 42), "a value: the kit stays");
+		go(rig, 83);
+		rig.send(ed::mdSaveKit(43));
+		rig.run(256);
+		go(rig, 0);
+		check(stored(rig, 43), "SAVE KIT: the kit stays");
+		go(rig, 80);
+		go(rig, 0);
+		check(!stored(rig, 40), "looked at again");
+		withStep(rig, 80);
+		check(stored(rig, 40), "a step that comes after the pattern was left brings its kit back");
+
+		// a project saved while a new pattern is looked at
+		Rig saved;
+		prepared(saved);
+		go(saved, 80);
+		std::vector<uint8_t> state;
+		saved.md.getState(state);
+		Rig again;
+		check(again.md.setState(state.data(), state.size()) && !empty(again.md.workingKit()) && stored(again, 40), "a project opened there plays on");
+		go(again, 0);
+		check(!stored(again, 40), "and leaves nothing behind either");
+
+		// while it plays
+		Rig live;
+		prepared(live);
+		live.md.pressKey("play");
+		live.run(4096);
+		go(live, 80);
+		live.run(44100 * 9);
+		check(live.statusOf(ed::MdStatus::Pattern) == 80 && !empty(live.md.workingKit()), "while it plays: the new pattern has the kit");
+		go(live, 81);
+		live.run(44100 * 9);
+		check(live.statusOf(ed::MdStatus::Pattern) == 81 && !stored(live, 40) && !empty(live.md.workingKit()), "and gives it back when the next one plays");
+	}
+
 	void trigs()
 	{
 		// the first hit of a new machine has the attack of a later one
@@ -1130,7 +1207,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
-	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song},
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
 		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);
