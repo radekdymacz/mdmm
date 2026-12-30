@@ -85,6 +85,7 @@ namespace mmDesk
 		double timeoutMs = 3000;	// a screen that does not come -> retry
 		int maxFailures = 2;		// failed tries (each three attempts, then a pause) before the queue is given up
 		double maxWaitMs = 45000;	// a dump queued this long and not sent is given up, whatever the screen says
+		bool direct = false;		// the machine takes dumps on any screen: they go out as they come, no keys
 		double settleMs = 60;		// after the machine's RECV count moved, keys wait this long (B-099)
 
 	private:

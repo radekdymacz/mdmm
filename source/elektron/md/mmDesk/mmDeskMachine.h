@@ -302,6 +302,15 @@ namespace mmDesk
 		void pumpChain();
 		// 0.3.5: an edited current song is heard without LOAD SONG by hand (pumpSongReload)
 		void pumpSongReload(double _now);
+		void loadEditedSong(double _now);
+		bool songWaitsForLoad() const;		// the machine stands in SONG mode with an edit of its song not loaded
+		bool songIsIn();
+		void askTaken(double _now);
+		bool taken();
+		uint32_t m_statusAsked = 0;			// status requests sent, against m_wire.statusReplies
+		std::optional<uint32_t> m_takenAt;	// answered up to this one, the machine has taken what was sent before
+		double m_takenAskedMs = 0;
+		double m_songModeAskedMs = -1;		// SONG mode was set by the page, the machine's answer may still be on its way
 		bool songDelivered() const;		// no edit of the current song waits for SYSEX RECV or its read-back
 		bool m_songReloadNeeded = false;
 		double m_songEditedMs = -1;

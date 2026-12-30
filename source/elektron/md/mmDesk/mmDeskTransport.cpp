@@ -63,7 +63,7 @@ namespace mmDesk
 	Outcome MmMachine::askTransport(const Documents& _view, const std::string& _what)
 	{
 		const auto* g = activeGlobal(_view, m_curGlobal);
-		if(!g || g->transportIn != 0 || m_pushes.busy({Kind::Global, g->position}))
+		if(m_profile.freeDumps || !g || g->transportIn != 0 || m_pushes.busy({Kind::Global, g->position}))
 			return ok();
 		return ask("transportIgnore", _what + " This Monomachine ignores them: <b>GLOBAL › CONTROL IN › TRANSPORT</b> is <b>IGNORE</b> in GLOBAL "
 			+ std::to_string(g->position + 1) + ". Set it to ACCEPT? It goes out as a global dump" + (manualDumps()
@@ -187,7 +187,7 @@ namespace mmDesk
 		if(!m_port.sendMidi)
 			return refuse(g_noPlayFrom);
 		Outcome o;
-		if(acceptTransport(_m, _view, o))
+		if(!m_profile.freeDumps && acceptTransport(_m, _view, o))
 			return o;
 		const auto it = m_curSong < 0 ? _view.songs.end() : _view.songs.find(static_cast<uint8_t>(m_curSong));
 		if(it == _view.songs.end())
@@ -200,14 +200,17 @@ namespace mmDesk
 		// B-213: always, also when it looks stopped. After a start by Continue the machine's running flag stays 0 and only its
 		// steps say that it plays, so after a start or a missed step the desk takes it for stopped; without the Stop the
 		// machine goes to the row but plays on from the step it was at.
-		steps.push_back({Act::MidiStop, 0, deskCore::Wait::Stopped, 0, 1000});
+		if(!m_profile.freeDumps)	// our own engine stops by itself (MmOwn::PlayFrom)
+			steps.push_back({Act::MidiStop, 0, deskCore::Wait::Stopped, 0, 1000});
 		if(m_songMode != 1)
 			steps.push_back({Act::SongMode, 1, deskCore::Wait::SongModeIs, 1, 2000});
 		// B-137 (the 0.6 e2e run, mm-song-play-from: row 2 instead of 3): an edit of the song still waits for its LOAD SONG
 		// (pumpSongReload: stopped, in SONG mode), so the machine played the song as it was before the edit and the song
 		// position landed in another row. Stopped and in SONG mode here: LOAD SONG first, then the position.
 		// B-213: the edited song must have landed (SYSEX RECV, its read-back), else LOAD SONG loads the one before it.
-		if(m_songReloadNeeded)
+		if(m_profile.freeDumps)
+			steps.push_back({Act::Wait, 0, deskCore::Wait::Delivered, 0, 8000});
+		else if(m_songReloadNeeded)
 		{
 			steps.push_back({Act::Wait, 0, deskCore::Wait::Delivered, 0, 8000});
 			// MIDI Stop is a pause to the machine, and a paused one keeps its song (B-210): the panel's STOP ends it
@@ -334,7 +337,13 @@ namespace mmDesk
 			m_lastStatusMs = now();
 			break;
 		case Act::FromPosition:
-			if(const auto spp = deskWire::songPosition(_arg); spp && m_port.sendMidi)
+			if(m_profile.freeDumps)
+			{
+				m_port.sendSysex(ed::mmOwn(ed::MmOwn::PlayFrom, {static_cast<uint8_t>(_arg & 0x7f), static_cast<uint8_t>((_arg >> 7) & 0x7f)}));
+				m_started = true;
+				m_songRow.moved();
+			}
+			else if(const auto spp = deskWire::songPosition(_arg); spp && m_port.sendMidi)
 			{
 				m_port.sendMidi(*spp);
 				m_port.sendMidi(deskWire::continueMessage());

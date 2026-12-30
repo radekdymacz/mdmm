@@ -47,6 +47,7 @@ namespace mmDesk
 				"Monomachine's machines and needs no ROM. With a ROM loaded, this menu also runs the real Monomachine OS 1.32B instead.", false, true, true, true};
 			e.noUndoKit = "The native engine keeps no UNDO KIT.";
 			e.tracks = static_cast<int>(ed::g_mmAllTracks);
+			e.freeDumps = true;
 			return e;
 		}();
 		return p;
@@ -85,7 +86,10 @@ namespace mmDesk
 			m_port.sendSysex = [this](const Bytes& _b)
 			{
 				if(ed::mmIsRequest(_b))
+				{
+					m_statusAsked += _b.size() > 6 && _b[6] == 0x70;
 					m_stream.ask(_b, false, clock());
+				}
 				else
 					m_stream.send(_b, false, clock());
 			};
@@ -187,6 +191,9 @@ namespace mmDesk
 		m_chosenGlobal = -1;
 		m_chosenSentMs = -1;
 		m_sequence.clear();
+		m_takenAt.reset();
+		m_statusAsked = m_wire.statusReplies;
+		m_songModeAskedMs = -1;
 		m_chain.drop();
 		m_keysUntilMs = -1e9;
 		m_trnWanted = m_trnDue = 0;
@@ -426,11 +433,56 @@ namespace mmDesk
 		// B-202: not between two edits: the next one comes soon after SYSEX RECV left (a row's + pressed again)
 		if(_now - m_recvHeldMs < g_songReloadRecvIdleMs)
 			return;
+		loadEditedSong(_now);
+	}
+
+	void MmMachine::loadEditedSong(const double _now)
+	{
 		m_port.sendSysex(ed::mmLoadSong(static_cast<uint8_t>(m_curSong)));
 		m_songLoadSentMs = _now;
 		m_songReloadNeeded = false;
-		requestStatus();
+		askTaken(_now);
 		m_lastStatusMs = _now;
+	}
+
+	bool MmMachine::songWaitsForLoad() const
+	{
+		return m_songReloadNeeded && m_curSong >= 0 && !m_profile.wire && !m_playing && !m_paused && !waitsForClock()
+			&& (m_songMode == 1 || (m_songModeAskedMs >= 0 && now() - m_songModeAskedMs < 1000));
+	}
+
+	// PLAY starts the song the page shows: an edit of it not loaded yet is loaded first (pumpSongReload would do it only
+	// seconds later), once it has landed. True when PLAY may go: nothing to load, or the machine answered after LOAD SONG.
+	bool MmMachine::songIsIn()
+	{
+		if(!taken())
+			return false;
+		if(!songWaitsForLoad())
+			return true;
+		if(songDelivered() && m_stream.open() && now() >= m_keysUntilMs)
+			loadEditedSong(now());
+		return false;
+	}
+
+	// Keys and messages reach the machine on two ways, so a key can pass a message sent before it: what a key must not pass
+	// is followed by status requests, and the key waits until those are answered (taken), a second at most.
+	void MmMachine::askTaken(const double _now)
+	{
+		requestStatus();
+		m_takenAt = m_statusAsked;
+		m_takenAskedMs = _now;
+	}
+
+	bool MmMachine::taken()
+	{
+		if(!m_takenAt)
+			return true;
+		if(now() - m_takenAskedMs >= 1000)
+			m_statusAsked = m_wire.statusReplies;	// an answer was lost: count from here
+		else if(static_cast<int32_t>(m_wire.statusReplies - *m_takenAt) < 0)
+			return false;
+		m_takenAt.reset();
+		return true;
 	}
 
 	// The playhead, at most every g_telemetryMinMs, and the recording mode when it changes (the transport).

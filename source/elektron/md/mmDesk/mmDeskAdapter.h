@@ -43,6 +43,9 @@ namespace mmDesk
 		std::string noUndoKit;		// the machine's UNDO KIT
 		// The synth tracks it plays: the Monomachine's six, or all sixteen (elektronData/mmLayers.h)
 		int tracks = 6;
+		// It takes dumps at any time, whatever its panel shows, and has each message done before the next (our own engine):
+		// no SYSEX RECV, PLAY waits only for what was not sent yet, and a dump of the loaded song is in at once.
+		bool freeDumps = false;
 	};
 
 	const Profile& emulatorProfile();	// "emu"

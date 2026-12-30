@@ -2391,6 +2391,7 @@ void songEditsBackToBack()
 	bool playing = false;	// what the sequencer telemetry says
 	int step = 0;
 	int loads = 0;			// LOAD SONG taken
+	std::string order;		// L: LOAD SONG taken, P: PLAY pressed
 	int unanswered = 0;		// song requests not answered
 	std::vector<Value> page;
 	mmDesk::Desk::Port port;
@@ -2399,6 +2400,7 @@ void songEditsBackToBack()
 		if(_b.size() > 7 && _b[6] == 0x6c)
 		{
 			++loads;
+			order += 'L';
 			deafUntil = now + 10000;
 		}
 		if(_b.size() > 7 && _b[6] == 0x6a && now < deafUntil)
@@ -2416,6 +2418,8 @@ void songEditsBackToBack()
 			m.screenWord = mmDesk::Screen::GlobalEdit;
 		else if(_k == mmDesk::RecvSession::exitKeys())
 			m.screenWord = mmDesk::Screen::Main;
+		else if(_k == std::vector<mmDesk::Key>{mmDesk::Key::Play})
+			order += 'P';
 		return true;
 	};
 	port.toPage = [&](const Value& _v) { page.push_back(_v); g_published.push_back(_v); };
@@ -2581,6 +2585,39 @@ void songEditsBackToBack()
 		settled();
 		run(9000);
 		check(!taken(95) && loads == 4 && held() == before + 2 && !reloadNeeded(), "in SONG mode the desk loads the edited song itself");
+		run(11000);
+	}
+
+	// PLAY 0.2 s after an edit of the song played the song before the edit, up to 7 s long. It waits for the edit, loads the
+	// song and plays then, once, however often it is asked for; STOP takes it back.
+	{
+		order.clear();
+		plus();
+		run(200);
+		msg(R"({"op":"play","id":101})");
+		double ms = 0;
+		for(; ms < 10000 && order.find('P') == std::string::npos; ms += 10)
+		{
+			run(10);
+			if(static_cast<int>(ms) % 500 == 490)
+				msg(R"({"op":"play","id":102})");
+		}
+		check(order == "LP" && held() == shown(), ("PLAY right after an edit: LOAD SONG, then PLAY: " + order).c_str());
+		check(ms < 3500, ("without the wait of a song nobody plays: " + std::to_string(static_cast<int>(ms)) + " ms").c_str());
+		playing = true;
+		run(2000);
+		check(order == "LP", ("nothing is pressed again: " + order).c_str());
+		msg(R"({"op":"stop","id":103})");
+		playing = false;
+		run(12000);
+		order.clear();
+		plus();
+		run(200);
+		msg(R"({"op":"play","id":104})");
+		run(300);
+		msg(R"({"op":"stop","id":105})");
+		run(12000);
+		check(order == "L", ("STOP while PLAY waits: the song is loaded, nothing plays: " + order).c_str());
 		run(11000);
 	}
 

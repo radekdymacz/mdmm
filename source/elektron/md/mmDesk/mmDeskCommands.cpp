@@ -184,7 +184,7 @@ namespace mmDesk
 		bool pressed = false;
 		switch(_w)
 		{
-		case TransportWait::Play: pressed = pressTransportKeys({Key::Play}); break;
+		case TransportWait::Play: pressed = songIsIn() && pressTransportKeys({Key::Play}); break;
 		case TransportWait::Stop: pressed = pressTransportKeys({Key::Stop}); break;
 		case TransportWait::Panic: pressed = pressKeys({Key::Stop, Key::Stop}); break;
 		case TransportWait::Pause:
@@ -239,7 +239,12 @@ namespace mmDesk
 	// match keeps a push busy until it times out, which a key need not wait for).
 	bool MmMachine::pressTransportKeys(const std::vector<Key>& _keys)
 	{
-		if(!m_profile.wire && m_pushes.anyBusyWithin(now(), g_transportSettleMs))
+		if(m_profile.freeDumps)
+		{
+			if(m_recv.queued() > 0 || m_pushes.anyUnsent() || !taken())
+				return false;
+		}
+		else if(!m_profile.wire && m_pushes.anyBusyWithin(now(), g_transportSettleMs))
 			return false;
 		if(!pressKeys(_keys))
 			return false;
@@ -501,7 +506,7 @@ namespace mmDesk
 			sendActiveGlobal(activeSlot() & 7);
 			m_reactivateGlobal = false;
 		}
-		if(!pressTransportKeys({Key::Play}))
+		if(!songIsIn() || !pressTransportKeys({Key::Play}))
 		{
 			// 0.3.4: the panel is busy taking an edit (SYSEX RECV): PLAY goes once it is free
 			waitTransport(TransportWait::Play);
@@ -564,6 +569,7 @@ namespace mmDesk
 	Outcome MmMachine::cmdSeqMode(const Value& _m, const Documents&)
 	{
 		const bool song = flag(_m, "song");
+		m_songModeAskedMs = song ? now() : -1;
 		m_port.sendSysex(ed::mmSetStatus(ed::MmStatus::SongMode, song ? 1 : 0));
 		m_port.sendSysex(ed::mmStatusRequest(ed::MmStatus::SongMode));
 		return ok(song ? "SONG mode: the machine plays the song." : "PATTERN mode: the machine plays the pattern.");

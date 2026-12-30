@@ -199,7 +199,7 @@ namespace mmDesk
 		}
 		case Kind::Song:
 			pushDump(ref, ed::encodeMmSongAll(std::get<ed::MmSong>(_change.after)));
-			if(static_cast<int>(ref.slot) != m_curSong)
+			if(static_cast<int>(ref.slot) != m_curSong || m_profile.freeDumps)	// our own engine plays the new one by itself
 				return ok();
 			// 0.3.5: the machine's song: loaded again by the desk once it is stopped in SONG mode (pumpSongReload)
 			m_songReloadNeeded = true;
@@ -600,7 +600,10 @@ namespace mmDesk
 		// B-067: the macro's cursor goes to the active global (ENTER on another slot would make it active)
 		if(activeSlot() >= 0)
 			m_recv.activeGlobal = activeSlot() & 7;
-		m_recv.leaveSoon = m_clockGlobal && m_activateGlobal >= 0;
+		// PLAY waits for the song's edit, which is loaded off this screen: once every dump was read back, nothing keeps it here
+		m_recv.leaveSoon = (m_clockGlobal && m_activateGlobal >= 0)
+			|| (m_pendingTransport == TransportWait::Play && songWaitsForLoad() && !m_pushes.anyBusy());
+		m_recv.direct = m_profile.freeDumps;
 		auto out = m_recv.tick(_now, m_tel);
 		if(!out.keys.empty() && m_port.pressKeys)
 			m_port.pressKeys(out.keys);
@@ -622,6 +625,8 @@ namespace mmDesk
 				transposeFollows();
 			}
 		}
+		if(m_recv.direct && !out.sends.empty())
+			askTaken(_now);
 		// The machine never showed SYSEX RECV: the session dropped what it held. Those pushes fail (the
 		// page shows the error, the edit is no longer pending) and the document is read again.
 		std::set<Ref> failedRefs;

@@ -261,6 +261,11 @@ namespace deskCore
 					return true;
 			return false;
 		}
+		// A document's newest value has not gone out yet.
+		bool anyUnsent() const
+		{
+			return std::any_of(m_pushes.begin(), m_pushes.end(), [](const auto& _p) { return _p.second.parked || _p.second.slot.next(); });
+		}
 		void clear() { m_pushes.clear(); }
 		// The read-backs asked for wait in the editor's stream behind what it still sends (B-014: a whole import's
 		// dumps): their time starts once the stream is quiet, so a long queue does not time them out.

@@ -246,6 +246,55 @@ namespace
 {
 	// An edit right before or after LOAD KIT and SAVE KIT, also while the edit still waits for its turn: both stay, and the
 	// pattern keeps the new kit when it comes back.
+	// PLAY plays the song the page shows: a new one, and one whose row changed 0.2 s before
+	void songs(Rig& _r)
+	{
+		const auto took = [&](const std::string& _command, const double _ms = 400)
+		{
+			const auto e = _r.say(_command, _ms);
+			check(e.empty(), "taken: " + _command.substr(0, 60) + " " + e);
+		};
+		const auto field = [&](std::initializer_list<const char*> _path) { return number(member(_r.doc("machine"), _path)); };
+		took(R"({"op":"stop"})");
+		took(R"({"op":"stop"})", 1500);
+		for(const int p : {40, 41})
+		{
+			took(R"({"op":"clearPattern","p":)" + std::to_string(p) + "}");
+			took(R"({"op":"length","p":)" + std::to_string(p) + R"(,"v":16})", 1500);
+		}
+		took(R"({"op":"step","p":40,"t":0,"s":0,"v":{"n":[60],"a":true,"f":true,"l":true}})", 1500);
+		took(R"({"op":"loadSong","s":7})", 1500);
+		took(R"({"op":"seqMode","song":true})", 1000);
+		const auto end = ed::json::write(member(_r.doc("song", 7), {"doc", "rows"})->asArray()[0]);
+		const auto row = [&](const int _pattern)
+		{
+			auto r = end;
+			const std::string kind = R"("kind":"end","pattern":255)";
+			r.replace(r.find(kind), kind.size(), R"("kind":"pattern","pattern":)" + std::to_string(_pattern));
+			return r.replace(r.find(R"("length":0)"), 10, R"("length":16)");
+		};
+		took(R"({"op":"rowInsert","s":7,"i":0,"row":)" + row(41) + "}", 0);
+		took(R"({"op":"play"})", 1000);
+		check(field({"doc", "pattern", "current"}) == 41, "a new song plays at the first PLAY, pattern "
+			+ std::to_string(field({"doc", "pattern", "current"})));
+		took(R"({"op":"stop"})", 200);
+		took(R"({"op":"stop"})", 1500);
+		took(R"({"op":"rowSet","s":7,"i":0,"row":)" + row(40) + "}", 200);
+		took(R"({"op":"play"})", 60);
+		_r.run(300);
+		check(field({"doc", "pattern", "current"}) == 40, "the changed row plays 0.2 s after the change");
+		took(R"({"op":"rowInsert","s":7,"i":1,"row":)" + row(41) + "}", 2000);
+		check(field({"doc", "pattern", "current"}) == 41, "a row added while it plays follows");
+		took(R"({"op":"playFrom","i":0})", 600);
+		check(!_r.doc("ask") && field({"doc", "pattern", "current"}) == 40, "play from the first row, while it plays, without a question");
+		took(R"({"op":"stop"})");
+		took(R"({"op":"playFrom","i":1})", 600);
+		check(!_r.doc("ask") && field({"doc", "pattern", "current"}) == 41, "and from the second, stopped");
+		took(R"({"op":"stop"})");
+		took(R"({"op":"stop"})");
+		took(R"({"op":"seqMode","song":false})", 1000);
+	}
+
 	void kitAndEdits(Rig& _r)
 	{
 		const auto at = [&](const uint8_t _p) { return held<ed::MmPattern>(_r, "pattern", _p, [](const Value& _v, auto& _e) { return ed::mmPatternFromJson(_v, _e); }); };
@@ -383,6 +432,7 @@ int main(const int _argc, char** _argv)
 	}
 	moreTracks(rig);
 	kitAndEdits(rig);
+	songs(rig);
 	machinedrum();
 	std::printf(g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);
 	return g_failures ? 1 : 0;
