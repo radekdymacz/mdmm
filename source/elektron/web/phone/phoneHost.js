@@ -280,10 +280,10 @@ class Machine {
 	}
 	/* commands for two machines that both take at the same instant: [[machine, command], ...]. What the desks make of them
 	   at once goes together; what a desk makes later (it asks, or loads first) goes when it is there */
-	static together(list) {
+	static together(list, count) {	/* count: a bar of clicks at that tempo first */
 		const all = [...new Set(list.map(x => x[0]))], id = ++Machine.meetings;
 		for (const m of all) { m.flush(); m.held = []; }
-		const done = list.map(([m, c]) => m.post(c)), parts = all.map(m => { const p = m.held; m.held = null; return p; }), of = parts.filter(p => p.length).length, at = Sound.soon;
+		const done = list.map(([m, c]) => m.post(c)), parts = all.map(m => { const p = m.held; m.held = null; return p; }).map((p, i) => count && p.length ? Time.hold(p, machines.indexOf(all[i]), count) : p), of = parts.filter(p => p.length).length, at = Sound.soon;
 		all.forEach((m, i) => { if (parts[i].length) m.node.post(of > 1 ? { together: id, of, at, packets: parts[i] } : parts[i]); });
 		return Promise.all(done);
 	}
@@ -328,6 +328,7 @@ class Machine {
 	async bringBack() {
 		const { docs, pat } = this.back, D = this.docs, wait = async ok => { for (let i = 0; i < 400 && !ok(); i++) await new Promise(r => setTimeout(r, 100)); return ok(); }; this.back = null;
 		if (!await wait(() => this.up && D.machine)) return;
+		Machine.opening = (Machine.opening || 0) + 1; say("OPENING YOUR LAST WORK", true);
 		const g = this.gesture(), order = ["kit", "pattern", "song"]; let n = 0;
 		for (const e of docs.filter(e => order.includes(e.kind)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)))
 			if (await wait(() => D[e.kind + "s"][e.slot]) && (await this.send({ op: "set", kind: e.kind, doc: e.doc, g, force: true })).ok) n++;
@@ -335,6 +336,7 @@ class Machine {
 		const w = docs.find(e => e.kind === "workingKit");
 		if (w && await wait(() => D.workingKit && D.workingKit.slot === w.slot && D.machine.pattern.current === (pat ?? D.machine.pattern.current)) && (await this.send({ op: "set", kind: "workingKit", doc: w.doc, g, force: true })).ok) n++;
 		if (n) this.ask();
+		if (!--Machine.opening && Lcd.text === "OPENING YOUR LAST WORK") Lcd.clear();
 	}
 	get playing() { return !!(this.docs.telemetry && this.docs.telemetry.playing); }
 	keepTick() { if (this.node && this.up && this.kept.on && performance.now() - this.askedAt >= (this.playing ? Machine.PLAYING_MS : Machine.IDLE_MS)) this.ask(); }

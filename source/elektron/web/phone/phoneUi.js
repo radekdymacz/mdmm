@@ -12,7 +12,7 @@ const NAMES = ["Machinedrum", "Monomachine"], calm = () => matchMedia("(prefers-
 /* the desktop editors' tables name knobs as they are; each machine's own choices on the screen live here */
 const fresh = mm => ({ tr: 0, sec: mm ? "flt" : "syn", sel: -1, lane: -1, at: -1, bar: 0, view: "steps", way: "pads", tool: "trig", roll: false, bend: false, lfo: 0, fx: 0, mx: -1, my: -1, trail: [], note: null, bank: -1, kits: -1, chain: null, rec: false,
 	root: 0, scale: "Minor", hex: false, chord: false, arp: false, oct: mm ? 3 : 0, roll0: null, row: 0 });
-const U = { mach: 0, top: "play", page: "", sheet: "", drawer: "pats", menu: false, tabs: false, sync: true, quiet: [false, false], swiped: "", ms: [fresh(false), fresh(true)] };
+const U = { mach: 0, top: "play", page: "", sheet: "", drawer: "pats", menu: false, tabs: false, sync: true, click: false, count: false, first: false, onBar: false, soloKey: false, mix: "levels", quiet: [false, false], swiped: "", ms: [fresh(false), fresh(true)] };
 const machines = [], models = [];
 const S = () => U.ms[U.mach], D = () => models[U.mach], mc = () => machines[U.mach], isMM = () => U.mach === 1;
 /* the five places, and the pages behind them. The chosen track is the same in all of them */
@@ -32,8 +32,8 @@ const landscape = () => innerWidth > innerHeight && innerHeight <= 560;
 /* choices that stay between visits (the music itself: phoneHost.js) */
 const Choices = {
 	keys: ["tr", "sec", "view", "way", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "oct"],
-	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
-	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
+	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
+	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
 };
 
 /* ---------- the screen ---------- */
@@ -82,7 +82,7 @@ function paintNow() {
 	put("#over", Pages.over());
 	put("#veil", U.tabs ? `<div class="dim t" data-a="tabs"></div>` : "");
 	live(true);
-	Pages.after();
+	Pages.after(); Time.even();
 }
 /* another page: it grows out of the place touched; a track or a tab comes from its side */
 function go(page, set, how) {
@@ -115,13 +115,13 @@ const Lcd = {
 };
 const say = (t, hold) => Lcd.say(t, hold);
 function lcdHtml() {
-	const d = D(), s = S(), on = d.playing, q = d.queued;
+	const d = D(), s = S(), on = d.playing || Time.counting, q = d.queued;
 	const kit = d.kitName ? "K" + String(d.kit + 1).padStart(2, "0") + " " + d.kitName : "KIT " + (d.kit + 1);
 	const mid = Lcd.text ? `<span class="ms${Lcd.text.length > 19 ? " two" : ""}">${esc(Lcd.text)}</span>`
 		: `<span class="l1"><span>${patName(d.pat)}${d.songMode ? " S" : ""}</span><span class="bt"><i></i><i></i><i></i><i></i><span class="ps">--.--</span></span></span><span class="l2"><span>${d.pat !== d.now ? patName(d.now) + " STILL PLAYS" : q >= 0 && q !== d.pat ? "NEXT " + patName(q) : esc(kit)}</span><span>${Math.round(d.bpm * 10) / 10} BPM</span></span>`;
 	return `<button class="pl c" type="button" data-a="play" aria-label="${on ? "Stop" : "Play"}"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${on ? "M3 3h14v14H3z" : "M4 2 18 10 4 18z"}" fill="currentColor"/></svg></button>
 <button class="rc c${s.rec ? " on" : ""}" type="button" data-a="rec" aria-label="Record" aria-pressed="${s.rec}"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="currentColor"/></svg></button>
-<button class="tx" type="button" data-a="sheet" data-v="pattern" aria-label="Pattern, kit and tempo">${mid}</button>`;
+${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="Erase: hold it, and the track's hits go as they pass">${ico(K.erase, 20)}</button>` : ""}<button class="tx" type="button" data-a="sheet" data-v="pattern" aria-label="Pattern, kit and tempo">${mid}</button>`;
 }
 
 /* ---------- what moves with the music ---------- */
@@ -173,8 +173,10 @@ function onStep(m, t) {
 	if (m.wasStep === st && m.wasOn === t.playing) return;
 	if (m.wasOn !== t.playing) paint();
 	m.wasStep = st; m.wasOn = t.playing; m.stepAt = performance.now(); beat(m, d, st);
-	Sync.step();
+	Sync.step(); Mutes.step(i, st);
+	if (st >= 0 && d.ready) for (const e of $$(`#page .mk[data-m="${i}"]`)) if (d.marks(+e.dataset.mt).trig.has(st) && !d.muted(+e.dataset.mt)) flash(e);
 	if (i !== U.mach) return;
+	Time.step(st); Song.tick(d, t);
 	live();
 	if (st < 0 || !d.ready) return;
 	for (const e of $$("#page .pad[data-t], #page .top2 [data-t], #page .tk, #page .val[data-lev], #top .who")) {
@@ -192,12 +194,13 @@ const stepMs = d => 15000 / d.bpm / ({ "2X": 2, "3/4X": .75, "3/2X": 1.5 }[d.P &
 /* {s: the step, wait: ms until it is over (a trig written before its step is played would sound twice)} */
 function nearStep() {
 	const d = D(), m = mc(), ms = stepMs(d), f = (performance.now() - (m.stepAt || 0)) / ms;
+	if (!d.playing) return { s: 0, wait: 0 };
 	return f > .55 && f < 1.5 ? { s: (d.step + 1) % d.len, wait: Math.max(0, (1 - f) * ms) + 40 } : { s: Math.max(0, d.step), wait: 0 };
 }
 const later = (ms, run) => ms > 0 ? setTimeout(run, ms) : run();
 /* one take is one undo step, until nothing was recorded for a while */
 const Take = { g: 0, last: 0, id() { const n = performance.now(); if (n - this.last > 2500) this.g = mc().gesture(); this.last = n; return this.g; } };
-const recording = () => S().rec && D().playing;
+const recording = () => S().rec && (D().playing || Time.going || Time.near);
 
 /* ---------- transport ---------- */
 /* Both machines as one: they start and stop together, on the same sample, and have one tempo. */
@@ -220,7 +223,7 @@ const Sync = {
 		if (!this.bpm) this.bpm = b[this.lead]; else for (const i of [1 - U.mach, U.mach]) if (news(i)) this.bpm = b[i];
 		this.seen = b;
 		const late = b.map((x, i) => i).filter(i => b[i] !== this.bpm);
-		for (const i of late) machines[i].send({ op: "tempo", bpm: this.bpm });
+		for (const i of late) { const m = machines[i], was = Undos(i); m.send({ op: "tempo", bpm: this.bpm }).then(() => { if (was <= (m.floor || 0)) m.floor = Undos(i); }); }	/* floor: a step nobody made is none to undo */
 		if (late.length) this.again(800);
 	},
 	/* a row of the Machinedrum's song begins: with a tempo of its own, that is the tempo from there on, on both */
@@ -233,27 +236,32 @@ const Sync = {
 	/* the Monomachine takes no transport key while an edit is on its way into it, and its desk says so: both wait, or one would start alone */
 	async free() { for (let i = 0; i < 60; i++) { const r = await machines[1].send({ op: "stop" }); if (!r.ok || !/taking an edit/.test(r.note || "")) return; await new Promise(ok => setTimeout(ok, 25)); } },
 	/* op: the command for the machine on the screen; the other one plays or stops with it, from the top.
-	   first: commands for both that a stop would undo (a chain), sent right before each start */
-	async run(op, first) {
+	   first: commands for both that a stop would undo (a chain), sent right before each start.
+	   now: without the bar that a recording can start with (Time) */
+	async run(op, first, now) {
 		if (["play", "playFrom"].includes(op.op) && !op.force) {	/* a song brings the kits of its rows */
-			const who = [0, 1].filter(i => (U.sync || i === U.mach) && (models[i].songMode || (i === U.mach && op.op === "playFrom")) && models[i].edited && models[i].rows.some(r => r.kind === "pattern" && models[i].kitOf(r.pattern) !== models[i].kit));
-			if (who.length) { const { id, ...c } = op; this.asks(who, "the song brings other kits", "play", () => this.run({ ...c, force: true }, first)); return { ok: false, errors: [] }; }
+			const who = [0, 1].filter(i => (U.sync || i === U.mach) && (models[i].songMode || (op.op === "playFrom" && (i === U.mach || Song.one))) && models[i].edited && models[i].rows.some(r => r.kind === "pattern" && models[i].kitOf(r.pattern) !== models[i].kit));
+			if (who.length) { const { id, ...c } = op; this.asks(who, "the song brings other kits", "play", () => this.run({ ...c, force: true }, first, now)); return { ok: false, errors: [] }; }
 		}
-		const m = mc(), o = this.other, on = op.op !== "stop", turn = ++this.turn;
-		if (!U.sync) { if (first) await m.send(first[0][1]); return m.send(op); }
+		const m = mc(), o = this.other, on = op.op !== "stop", turn = ++this.turn; let count = on && !now && U.count && S().rec ? 1 : 0;
+		const lead = async l => { const n = count; count = 0; if (n) Time.start(this.bpm || D().bpm); return Machine.together(l, n ? this.bpm || D().bpm : 0); };
+		if (!on) Time.cancel();
+		if (!U.sync) { if (first) await m.send(first[0][1]); return count ? (await lead([[m, op]]))[0] : m.send(op); }
 		await o.sound();
 		for (let i = 0; on && i < 100 && !machines.every(x => x.up); i++) { if (!i) say("STARTING", true); await new Promise(ok => setTimeout(ok, 50)); if (turn !== this.turn) return { ok: false }; }
-		const md = models[0]; if (on && md.songMode && md.song) this.row(md, U.mach === 0 && op.i || 0);
+		const md = models[0]; if (on && md.songMode && md.song) this.row(md, (U.mach === 0 || Song.one) && op.i || 0);
 		this.even();
 		if (on && models.some(d => d.playing)) { await Machine.together(machines.map(x => [x, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 40)); }
-		if (on) { await this.free(); if (turn !== this.turn) return { ok: false }; }
+		if (on && !(Time.going && !machines[1].unsent.size)) { /* a first hit sounds already: that stop would cut it */ await this.free(); if (turn !== this.turn) return { ok: false }; }
 		let late = false;	/* a machine took the command but plays only once an edit is in */
+		const twin = op.op === "playFrom" && Song.one ? { op: "playFrom", i: op.i, force: true } : { op: "play", force: true };
 		const go = async () => {
 			if (first) { await Machine.together(first); for (let i = 0; i < 120 && !first.every(([x]) => { const k = x.docs.machine.desk; return k && k.chain && k.chain.active; }); i++) await new Promise(ok => setTimeout(ok, 25)); }
-			const l = await Machine.together([[m, op], [o, on ? { op: "play", force: true } : { op: "stop" }]]);
+			const l = await lead([[m, op], [o, on ? twin : { op: "stop" }]]);
 			late = l.some(x => /taking an edit/.test(x.note || ""));
 			return l;
 		}, r = (await go())[0];
+		while (Time.counting && turn === this.turn) await new Promise(ok => setTimeout(ok, 20));
 		await new Promise(ok => setTimeout(ok, 30));
 		if (on && U.sheet === "ask" && U.asker === m) {	/* it asks first (the Monomachine: TRANSPORT): the other one waits for the answer */
 			o.send({ op: "stop" }); const q = U.ask;
@@ -333,7 +341,7 @@ const Sync = {
 };
 const selectPattern2 = (p, now) => Sync.pattern(p, true, now).then(ok => { if (ok && D().playing && D().pat !== p) say(`NEXT ${patName(p)}. AGAIN: NOW`); });
 const askFirst = (m, q) => { Object.assign(U, { before: U.sheet === "pattern" ? U.sheet : "", ask: q, asker: m, sheet: "ask", menu: false }); Lcd.clear(); paint(); };
-const transport = on => Sync.run({ op: on ? "play" : "stop" });
+const transport = (on, now) => Sync.run({ op: on ? "play" : "stop" }, null, now);
 /* EDIT ALL off: each track gets its own accents, slides or swing, with what sounded before kept */
 function ownMarks(kind, g) {
 	const d = D(), P = d.P;
@@ -374,14 +382,15 @@ const Keep = {
 /* ---------- playing ---------- */
 function hit(t, v) {
 	const d = D();
+	if (!d.mm && Time.waiting) Time.first();
 	d.noteOn(t, .35 + .65 * v);
 	if (d.mm) return;
-	if (recording()) { const n = nearStep(), g = Take.id(); later(n.wait, () => { d.mark("trig", t, n.s, true, g); if (v > .93) { ownMarks("accent", g); d.mark("accent", t, n.s, true, g); } }); }
+	if (recording()) { const n = nearStep(), g = Take.id(); later(n.wait, () => Time.after(() => { d.mark("trig", t, n.s, true, g); if (v > .93) { ownMarks("accent", g); d.mark("accent", t, n.s, true, g); } })); }
 	else Keep.add({ t, v });
 }
 function recNote(t, notes, from, ms) {
 	const d = D(), len = clamp(Math.round(ms / stepMs(d)), 1, 32);
-	if (recording()) d.putNote(t, from, notes, len, Take.id());
+	if (recording()) { const g = Take.id(); Time.after(() => d.putNote(t, Math.max(0, from), notes, len, g)); }
 	else for (const n of notes) Keep.add({ t, n, len, at: performance.now() - ms, ...(d.playing ? { s: from } : {}) });
 }
 const Arp = {
@@ -407,11 +416,13 @@ function quiet() {
 	for (const p of Touch.grid.values()) for (const n of p.notes) D().noteOff(p.t, n);
 	Arp.stop(); Bend.end(); clearInterval(Touch.xyTimer); clearTimeout(Touch.stepTimer);
 	Touch.pads.clear(); Touch.grid.clear();
+	if (Mutes.base) { U.soloKey = false; Mutes.end(); }
 }
 /* a held pad pushed sideways turns the two values chosen on Move, for as long as the finger is there */
 const Bend = {
 	on: null,
-	pair() { const s = S(), d = D(), all = d.all(s.tr), has = p => all.includes(p); const x = has(s.mx) ? s.mx : d.mm ? 16 : 12, y = has(s.my) ? s.my : d.mm ? 18 : 14; return [x, y]; },
+	/* the low-pass filter and its resonance, until something else is chosen: the high-pass only thins the sound */
+	pair() { const s = S(), d = D(), all = d.all(s.tr), has = p => all.includes(p); const x = has(s.mx) ? s.mx : d.mm ? 17 : 13, y = has(s.my) ? s.my : d.mm ? 19 : 14; return [x, y]; },
 	move(t, dx, dy) {
 		const d = D();
 		if (!this.on || this.on.t !== t) { this.end(); const [x, y] = this.pair(); this.on = { t, x, y, x0: d.val(t, x), y0: d.val(t, y), at: 0, m: U.mach }; }
@@ -462,12 +473,13 @@ const G = {
 			const p = { t: q.t, el: q.el, v: q.v, x: e.clientX, y: e.clientY };
 			Touch.pads.set(e.pointerId, p);
 			this.strike(p);
-			if (S().roll && !isMM()) p.stop = rolling(() => { hit(p.t, p.v); flash(p.el); });
+			if (S().roll && !isMM() && !Time.erase) p.stop = rolling(() => { hit(p.t, p.v); flash(p.el); });
 			return p;
 		},
 		strike(p) {
 			const s = S(), d = D();
 			p.el.classList.add("down");
+			if (Time.pad(p.t)) { p.rub = true; return; }
 			if (d.mm) { p.n = 12 * (s.oct + 1) + s.root; d.noteOn(p.t, .4 + .6 * p.v, p.n); } else hit(p.t, p.v);
 			if (s.tr !== p.t) { s.tr = p.t; s.sel = s.lane = s.at = -1; s.note = null; paint(); Choices.save(); }
 			say(d.machine(p.t) + (d.muted(p.t) ? "  MUTED" : ""));
@@ -479,10 +491,10 @@ const G = {
 			p.v = q.v;
 			if (q.t === p.t) return;
 			p.el.classList.remove("down");
-			if (isMM()) D().noteOff(p.t, p.n);
+			if (p.rub) Time.pad(null, p.t); else if (isMM()) D().noteOff(p.t, p.n);
 			p.t = q.t; p.el = q.el; this.strike(p);
 		},
-		up(e, p) { if (p.stop) p.stop(); p.el.classList.remove("down", "bent"); if (isMM()) D().noteOff(p.t, p.n); else D().noteOff(p.t); Touch.pads.delete(e.pointerId); if (p.bent) Bend.end(); }
+		up(e, p) { if (p.stop) p.stop(); p.el.classList.remove("down", "bent"); Touch.pads.delete(e.pointerId); if (p.rub) { Time.pad(null, p.t); return; } if (isMM()) D().noteOff(p.t, p.n); else D().noteOff(p.t); Touch.pads.delete(e.pointerId); if (p.bent) Bend.end(); }
 	},
 	/* the note grid: held as long as the finger is, a slide glides, higher in a pad is brighter */
 	grid: {
@@ -493,7 +505,9 @@ const G = {
 		},
 		down(e, box) {
 			const q = this.find(e, box); if (!q) return null;
-			const s = S(), d = D(), notes = Pages.notesOf(q.d), p = { t: s.tr, d: q.d, notes, v: q.v, y: e.clientY, at: performance.now(), from: d.playing ? nearStep().s : -1 };
+			const s = S(), d = D(), notes = Pages.notesOf(q.d), p = { t: s.tr, d: q.d, notes, v: q.v, y: e.clientY, at: performance.now(), from: -1 };
+			if (Time.waiting) Time.first();
+			if (d.playing || recording()) p.from = nearStep().s;
 			const first = !Touch.grid.size;
 			Touch.grid.set(e.pointerId, p);
 			if (s.arp) { if (first) Arp.start(); } else for (const n of notes) d.noteOn(p.t, .45 + .55 * q.v, n);
@@ -748,7 +762,7 @@ function still() {
 
 function pointers() {
 	const app = $("#app"), by = Touch.by;
-	const pads = new Set(["pads", "grid"]);
+	const pads = new Set(["pads", "grid", "mute"]);
 	app.addEventListener("pointerdown", e => {
 		Sound.wake();
 		at.x = e.clientX; at.y = e.clientY;
@@ -771,7 +785,7 @@ function pointers() {
 	});
 	const end = cancelled => e => {
 		const q = by.get(e.pointerId);
-		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); clearInterval(q.p.every); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
+		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy" && q.kind !== "erase" && q.kind !== "mute") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); clearInterval(q.p.every); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
 		Swipe.up(e, cancelled);
 	};
 	app.addEventListener("pointerup", end(false));

@@ -1,0 +1,63 @@
+"use strict";
+/* The phone version: the sounds and the machines of a track, over the display and under the tracks. It stays open: each tap puts a
+   sound on the track and plays it, or it is heard with the track's next hit. Everything tried on one track is one undo step;
+   Put back takes it all back, Keep (or going away) leaves it. The finished sounds are the desk's (catalogue.sounds, soundPut). */
+const Sounds = {
+	tab: "sounds", kind: ["", ""], now: null,
+	KINDS: [
+		[["kick", "Kick", "TRX-BD"], ["snare", "Snare", "TRX-SD"], ["clap", "Clap", "TRX-CP"], ["hat", "Hat", "TRX-CH"], ["cymbal", "Cymbal", "TRX-CY"], ["tom", "Tom", "TRX-XT"], ["perc", "Percussion", "TRX-MA"], ["tone", "Tone", "GND-SIN"], ["sample", "Samples", "ROM-01"]],
+		[["saw", "Saw and pulse", "SWAVE-SAW"], ["fm", "FM", "FM+STAT"], ["digital", "Digital", "DPRO-WAVE"], ["chip", "Chip", "SID-6581"], ["voice", "Voice", "VO-6"], ["sine", "Sine and noise", "GND-SIN"], ["drums", "Drums", "DPRO-BBOX"]]
+	],
+	FAMILIES: { GND: "Basics", TRX: "TRX, analogue drums", EFM: "EFM, FM drums", E12: "E12, sampled drums", "P-I": "P-I, physical models", INP: "Audio input", MID: "MIDI", CTR: "Control", ROM: "Samples", RAM: "Recorder", NFX: "Neighbour effects", SID: "SID", SWAVE: "SuperWave", DPRO: "DigiPRO", FM: "FM+", VO: "VO-6", FX: "Effects" },
+	get list() { return D().d.catalogue.sounds || []; },
+	/* what is tried on this track, from here on; another track, kit or machine starts anew */
+	session() {
+		const d = D(), t = S().tr, w = this.now;
+		if (w && w.mach === U.mach && w.t === t && w.k === d.kit) return w;
+		const name = d.machine(t), all = this.list, own = all.find(x => x.machine === name), icon = d.icon(t), like = this.KINDS[U.mach].find(([k, , m]) => ICONS[d.mm ? "mm" : "md"](m) === icon && all.some(x => x.kind === k));
+		this.kind[U.mach] = own ? own.kind : like ? like[0] : this.kind[U.mach] || (all[0] || {}).kind;
+		const x = d.K.tracks[t];
+		return this.now = { mach: U.mach, t, k: d.kit, g: mc().gesture(), steps: Undos(U.mach), name, n: -1, tried: false, lfo: d.mm ? null : { ...x.lfo }, values: Array.from({ length: d.mm ? 56 : 24 }, (_, p) => [t, p, d.val(t, p)]).filter(x => Number.isInteger(x[2])) };
+	},
+	async put(c, n, text) {
+		const d = D(), w = this.session(), r = await mc().send({ ...c, k: w.k, g: w.g, ...(c.op === "params" ? {} : { t: w.t }) });
+		if (!r.ok || this.now !== w) return;
+		w.tried = true; if (c.op !== "params") { w.n = n; w.last = text; S().sel = S().lane = -1; }
+		this.hear(w.t); say(text); paint();
+	},
+	/* while the beat plays the track's next hit plays it, if it has one */
+	hear(t) { const d = D(); if (d.playing && d.marks(t).trig.size) return; const n = 12 * (S().oct + 1) + S().root; setTimeout(() => { d.noteOn(t, .85, n); if (d.mm) setTimeout(() => d.noteOff(t, n), 300); }, 25); },
+	was(name) { const w = this.session(); return name === w.name ? name : `${name}, WAS ${w.name}`; },
+	async back() {
+		const d = D(), w = this.now;
+		if (!w || !w.tried) { Acts.close(); return; }
+		this.now = null;
+		if (Undos(w.mach) === w.steps + 1 && /^(SOUND|MACHINE|VALUES)/.test(mc().labels[w.steps + 1])) await mc().send({ op: "undo" });
+		else {	/* something else was done meanwhile, a recorded hit: that stays */
+			const m = d.d.catalogue.machines.find(x => (x.machine || x.name) === w.name), g = mc().gesture();
+			if (m) await mc().send({ op: "machine", k: w.k, t: w.t, model: d.mm ? m.id : m.model, g });
+			if (w.lfo) for (const [field, v] of Object.entries(w.lfo)) if (Number.isInteger(v)) await mc().send({ op: "lfo", k: w.k, t: w.t, field, v, g });
+			await d.setMany(w.values, g);
+		}
+		Acts.close(); this.hear(w.t); say(`${w.name} IS BACK`);
+	},
+	html() {
+		const d = D(), w = this.session(), i = U.mach, all = this.list, sounds = this.tab === "sounds" && all.length, cur = d.machine(w.t);
+		let body;
+		if (sounds) {
+			const kinds = this.KINDS[i].filter(([k]) => all.some(x => x.kind === k));
+			body = `<div class="hs row fix" style="gap:6px" data-k="kinds">${kinds.map(([k, n, m]) => btn("soundKind", k, ico(ICONS[d.mm ? "mm" : "md"](m), 22, 1.5, 24) + n, "chip" + (this.kind[i] === k ? " on" : ""), "", `aria-pressed="${this.kind[i] === k}"`)).join("")}</div><div class="fill scroll snds" data-k="s${i}${this.kind[i]}">${all.map((x, n) => x.kind !== this.kind[i] ? "" : btn("sound", n, `<span><b>${esc(x.name)}</b><i>${esc(x.from)}</i></span>${w.n === n ? ico(K.vol, 22) : ""}`, "snd" + (w.n === n ? " on" : ""), "", `aria-pressed="${w.n === n}"`)).join("")}</div>`;
+		} else {
+			const fam = new Map();
+			for (const m of d.d.catalogue.machines) if ((d.mm || !m.os || m.os === "1.63" || d.K.firmware.format.version >= 64) && !["INP", "MID"].includes(m.family)) { if (!fam.has(m.family)) fam.set(m.family, []); fam.get(m.family).push(m); }
+			body = `<div class="fill scroll" data-k="m${i}">${[...fam].map(([f, l]) => `<h3 style="margin:10px 0 6px">${this.FAMILIES[f] || this.FAMILIES[f.replace("+", "")] || f}</h3><div class="g4" style="grid-template-columns:repeat(3,minmax(0,1fr))">${l.map(m => { const n = m.machine || m.name; return btn("setMachine", (d.mm ? m.id : m.model) + "/" + n, ico(ICONS[d.mm ? "mm" : "md"](n), 20, 1.6, 24) + esc(n.replace(/^(TRX|EFM|E12|GND|CTR|P-I|SWAVE|DPRO|FX|NFX)[-+]/, "")), "op" + (n === cur ? " on" : ""), n); }).join("")}</div>`).join("")}</div>`;
+		}
+		return `<div class="sheet drw bt sn" role="dialog" aria-label="Sounds for track ${w.t + 1}" data-k="machine"><div class="row fix" style="gap:8px"><div class="fill">${all.length ? seg("soundTab", [["sounds", "Sounds"], ["machines", "Machines"]], sounds ? "sounds" : "machines") : `<h2>Machines</h2>`}</div>${btn("close", "", ico(K.drop, 22, 2), "x c", "Close")}</div>${body}<div class="keys fix">${btn("soundBack", "", ico(K.undo, 18) + "Put back", "op", "", w.tried ? "" : "disabled")}${btn("soundMix", "", ico(K.dice, 18) + "Randomise", "op")}${btn("close", "", ico(K.ok, 18, 2) + "Keep", "op on")}</div></div>`;
+	}
+};
+Object.assign(Acts, {
+	soundTab(v) { Sounds.tab = v; paint(); }, soundKind(v) { Sounds.kind[U.mach] = v; paint(); }, soundBack() { return Sounds.back(); },
+	sound(v) { const x = Sounds.list[+v]; if (x) return Sounds.put({ op: "soundPut", n: +v }, +v, Sounds.was(x.machine)); },
+	setMachine(v) { const [id, n] = v.split("/"); return Sounds.put({ op: "machine", model: +id }, -1, Sounds.was(n)); },
+	soundMix() { const d = D(), t = S().tr; return Sounds.put({ op: "params", values: d.places(t, "syn").filter(p => p >= 0 && !["VOL", "PAN", "LEV"].includes(d.name(t, p))).map(p => { const v = Math.floor(Math.random() * 128); return d.mm ? [t, p >> 3, p & 7, v] : [t, p, v]; }) }, 0, "RANDOMISED"); }
+});

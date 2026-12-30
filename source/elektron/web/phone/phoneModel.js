@@ -243,8 +243,15 @@ class Model {
 		if (q.off >= 0) this.setStep(t, q.off, null, g);
 	}
 	/* ---- playing ---- */
-	noteOn(t, vel, n) { const v = clamp(Math.round(vel * 127), 1, 127); return this.mm ? this.m.send({ op: "noteOn", t, vel: v, pitch: (n ?? 48) - 48 }) : this.m.send({ op: "noteOn", t, vel: v, pitch: 0 }); }
-	noteOff(t, n) { return this.m.send(this.mm ? { op: "noteOff", t, ...(n == null ? {} : { pitch: n - 48 }) } : { op: "noteOff", t, pitch: 0 }); }
+	noteOn(t, vel, n) { const v = clamp(Math.round(vel * 127), 1, 127), o = this.mm && this.offs.get(t + "." + n); if (o) { clearTimeout(o.timer); o.go(); } if (this.mm) this.began.set(t + "." + n, performance.now()); return this.mm ? this.m.send({ op: "noteOn", t, vel: v, pitch: (n ?? 48) - 48 }) : this.m.send({ op: "noteOn", t, vel: v, pitch: 0 }); }
+	/* the quickest tap still sounds: a Monomachine note that ends in the block it began in would never be heard */
+	began = new Map(); offs = new Map();
+	noteOff(t, n) {
+		const k = t + "." + n, left = this.mm && n != null ? 40 - (performance.now() - (this.began.get(k) ?? -1e9)) : 0;
+		if (left <= 0) return this.off(t, n);
+		return new Promise(ok => { const o = { go: () => { this.offs.delete(k); ok(this.off(t, n)); } }; o.timer = setTimeout(o.go, left); this.offs.set(k, o); });
+	}
+	off(t, n) { return this.m.send(this.mm ? { op: "noteOff", t, ...(n == null ? {} : { pitch: n - 48 }) } : { op: "noteOff", t, pitch: 0 }); }
 }
 
 /* the Machinedrum's master effects as the phone shows them */

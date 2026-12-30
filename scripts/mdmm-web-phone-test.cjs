@@ -411,40 +411,42 @@ fs.mkdirSync(SHOTS, { recursive: true });
       "the machine's name opens the machines",
       (await ev(() => U.sheet)) === "machine",
     );
-    await tap('[data-a="setMachine"]:nth-of-type(2)');
-    await w(500);
-    ck(
-      "another machine on the track",
-      !(await ev(() => U.sheet)),
-      await ev(() => D().machine(S().tr)),
-    );
+    {
+      const sound = () => ev(() => JSON.stringify(D().K.tracks[S().tr])), was = await sound(), u0 = await ev(() => Undos(U.mach));
+      for (const n of [1, 2]) { await tap(`.snd >> nth=${n}`); await w(300); }
+      ck("the sounds of a kind: each tap puts one on the track, the list stays", (await ev(() => U.sheet)) === "machine" && (await sound()) !== was, await ev(() => Lcd.text));
+      await tap('[data-a="soundTab"][data-v="machines"]');
+      await tap('[data-a="setMachine"] >> nth=3');
+      await w(400);
+      ck("sounds and machines tried on one track are one step", (await ev(() => Undos(U.mach))) === u0 + 1, await ev(() => D().machine(S().tr)));
+      await p.screenshot({ path: SHOTS + "phone-sounds.png" });
+      await tap('[data-a="soundBack"]');
+      await w(500);
+      ck("Put back: every value as before", (await sound()) === was && !(await ev(() => U.sheet)) && (await ev(() => Undos(U.mach))) === u0);
+    }
     await tap('[data-a="top"][data-v="song"]');
     await tap('[data-a="page"][data-v="arr"]');
-    await tap('[data-a="rowAdd"]');
-    ck(
-      "a song row",
-      (await ev(() => D().rows.length)) > 0 &&
-        (await ev(() => U.sheet)) === "row",
-      await ev(() => JSON.stringify(D().rows[0])),
-    );
-    const tm = await mid('.sheet .val[data-v="z.rtimes"]');
+    await ev(async () => { if (Song.both && !Song.one) await Song.same(); });
+    await w(300);
+    await tap(".pats button");
+    await w(300);
+    ck("a tapped pattern is a row, in both songs", await ev(() => Song.one && models.every((d) => d.rows.length > 0)), await ev(() => JSON.stringify(models.map((d) => d.rows.length))));
+    const rowNo = await ev(() => S().row);
+    await tap(`[data-a="row"][data-v="${rowNo}"]`);
+    const tm = await mid('.sheet .val[data-v="z.stimes"]');
     await T("touchStart", [[tm[0], tm[1]]]);
-    for (let i = 1; i <= 12 && (await ev(() => D().rows[0].repeats)) < 1; i++) {
+    for (let i = 1; i <= 12 && (await ev(() => Song.at(S().row).times)) < 2; i++) {
       await T("touchMove", [[tm[0], tm[1] - i * 3]]);
       await w(80);
     }
     await T("touchEnd", []);
     await w(300);
-    ck(
-      "row repeats",
-      (await ev(() => D().rows[0].repeats)) >= 1,
-      await ev(() => D().rows[0].repeats),
-    );
+    ck("a row's times, the same on both", await ev(() => Song.at(S().row).times >= 2 && Song.one), await ev(() => JSON.stringify(models.map((d) => d.rows[S().row].repeats))));
     await tap('[data-a="rowPat"][data-v="1"]');
     await p.screenshot({ path: SHOTS + "phone-row.png" });
     await tap(".sheet .x");
-    await tap('[data-a="rowAdd"]');
-    await tap(".sheet .x");
+    await tap(".pats button");
+    await w(300);
     const rw = await mid('[data-row="1"] .main'),
       n0 = await ev(() => D().rows.length);
     await T("touchStart", [[rw[0] + 60, rw[1]]]);
@@ -1112,7 +1114,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await openIt("no project");
       ck(
         "a file that is no project: it says so and asks nothing",
-        await ev(() => /NOT A PROJECT/.test(Lcd.text) && U.sheet !== "ask"),
+        await ev(() => U.sheet === "files" && /is not an mdmm project/.test(document.querySelector(".sheet").textContent)),
       );
       await openIt(text);
       const asked = await ev(() => U.sheet === "ask" && document.querySelector("#app, body").textContent.includes("Replace your work?"));
@@ -1374,6 +1376,75 @@ fs.mkdirSync(SHOTS, { recursive: true });
       played.ready && played.asked && /Machinedrum[^]*Monomachine/.test(played.text) && played.plays && played.brought && played.kept.every(Boolean),
       JSON.stringify(played),
     );
+    // tempo, mutes, the song and the words
+    const news = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        until = async (f, ms) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await z(10); return !!f(); },
+        out = {}, all = (f) => models.every(f), silent = () => models.map((d) => Array.from({ length: d.tracks }, (_, t) => t).filter((t) => d.muted(t)).join());
+      await Sync.run({ op: "stop" });
+      if (!U.sync) Sync.set(true);
+      await Sync.other.sound(); await until(() => machines.every((m) => m.up) && all((d) => !d.playing), 8000);
+      Acts.close(); Acts.mach("0"); Acts.top("mix");
+      // the count-in: both wait a bar, then start together
+      const start = [];
+      S().rec = true; U.count = true;
+      const t0 = performance.now(), bar = 240000 / D().bpm, q = Sync.run({ op: "play" });
+      const poll = setInterval(() => { for (const i of [0, 1]) if (start[i] == null && models[i].playing) start[i] = performance.now() - t0; }, 5);
+      out["a count-in: nothing plays yet"] = await until(() => Time.counting, 2500) && all((d) => !d.playing);
+      await until(() => start[0] != null && start[1] != null, 9000); clearInterval(poll); await q;
+      out["after a bar both start"] = start.length === 2 && Math.min(...start) > bar * 0.9 && Math.abs(start[0] - start[1]) < 60 || JSON.stringify(start);
+      S().rec = false; U.count = false;
+      // mutes: several at once, on the bar, all off
+      Acts.mixTab("mutes");
+      const had = silent();
+      Mutes.allOn(); await until(() => silent().every((x) => !x), 1500);
+      Mutes.send([[0, 0, true], [0, 2, true], [1, 1, true]]);
+      out["three mutes on both machines at once"] = await until(() => silent().join("|") === "0,2|1", 1500) || silent().join("|");
+      Mutes.allOn(); await until(() => silent().every((x) => !x), 1500);
+      if (!U.onBar) Acts.onBar();
+      Mutes.tap(0, 1); Mutes.tap(1, 0);
+      out["on the bar they wait"] = Mutes.wait.size === 2 && silent().every((x) => !x);
+      out["and come with it, together"] = await until(() => silent().join("|") === "1|0", 9000) || silent().join("|");
+      Acts.onBar(); Mutes.allOn();
+      out["All on"] = await until(() => silent().every((x) => !x), 1500) && document.querySelectorAll('.mk[data-g="mute"]').length > 8;
+      await Sync.run({ op: "stop" });
+      // the channel: the same names in the same order on both
+      const names = [];
+      for (const m of ["0", "1"]) { Acts.mach(m); Acts.page("chan"); await z(100); names.push([...document.querySelectorAll("#page .val .n")].map((e) => e.innerText.trim())); }
+      out["one name and one order for a channel's values"] = names[0].join() === "Level,Volume,Pan,Drive,Delay,Reverb" && names[1].join() === "Level,Volume,Pan,Drive,Delay" || JSON.stringify(names);
+      out["the joystick starts on the low-pass"] = Bend.pair().map((x) => D().name(S().tr, x)).join() === "WDTH,LPQ";
+      // one song
+      Acts.mach("0"); Acts.top("song"); Acts.page("arr"); await z(100);
+      if (!Song.one) await Song.same();
+      await Acts.songClear(); await until(() => all((d) => !d.rows.length), 1500);
+      const u = [0, 1].map(Undos);
+      await Song.add(0); await Song.add(1);
+      out["two rows in both songs"] = Song.one && all((d) => d.rows.length === 2);
+      Acts.undo(); await until(() => all((d) => d.rows.length === 1), 1500);
+      out["one Undo takes a row back on both"] = Song.one && all((d) => d.rows.length === 1);
+      await until(() => !Beats.backing, 1000); await Song.add(1);
+      const rows = [[], []], at = [];
+      await Song.mode(true); await until(() => all((d) => d.songMode), 2000);
+      Sync.run({ op: "play", force: true });
+      const see = setInterval(() => { for (const i of [0, 1]) { const t = models[i].d.telemetry; if (t && t.playing && rows[i][rows[i].length - 1] !== t.songRow) { rows[i].push(t.songRow); if (t.songRow === 1) at[i] = performance.now(); } } }, 5);
+      await until(() => at[0] && at[1], 30000);
+      out["the rows change together"] = Math.abs(at[0] - at[1]) < 60 || JSON.stringify([rows, at]);
+      await Song.add(0);
+      out["a row added while the last one plays is heard"] = await until(() => all((d) => d.d.telemetry.songRow === 2), 30000) || JSON.stringify(rows);
+      clearInterval(see); await Sync.run({ op: "stop" }); await Song.mode(false);
+      await machines[1].send({ op: "rowDelete", s: models[1].songSlot, i: 0 }); await until(() => !Song.one, 1500); paint(); await z(100);
+      out["songs that differ are said, not repaired"] = !Song.one && !!document.querySelector(".warn");
+      await Song.same(); out["and one tap makes them one"] = Song.one;
+      // the words
+      const words = [];
+      for (const m of ["0", "1"]) for (const t of ["play", "seq", "sound", "mix", "song"]) { Acts.mach(m); Acts.top(t); await z(60); words.push(document.querySelector("#app").innerText, ...[...document.querySelectorAll("#app [aria-label]")].map((e) => e.getAttribute("aria-label"))); for (const x of ["pattern", "machine", "files", "global"]) { Acts.sheet(x); await z(60); words.push(document.querySelector("#app").innerText); Acts.close(); } }
+      const odd = words.join("\n").match(/0x[0-9A-F]{2}|NOT VERIFIED|plug-in/i);
+      out["no page speaks of plug-ins, codes or what is not verified"] = !odd || odd[0];
+      out["a desk's long note fits the display"] = Words.short("Chained: the machine plays them in this order from the pattern end, and loops").length <= 46 && Words.short("Bank A (SysEx 0x59). The plug-in waits") === "Bank A" || Words.short("Bank A (SysEx 0x59). The plug-in waits");
+      Acts.mach("0"); Acts.top("play");
+      return out;
+    });
+    for (const [n, ok] of Object.entries(news)) ck(n, ok === true, ok === true ? "" : ok);
   } catch (e) {
     ck("the test ran to its end", false, String(e.stack).slice(0, 600));
     await p.screenshot({ path: SHOTS + "phone-fail.png" });

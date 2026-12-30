@@ -52,6 +52,7 @@ const Beats = {
 			const r = await Promise.all(s.who.map(i => machines[i].send({ op: "redo" })));
 			if (!r.every(x => x.ok)) return;
 			this.steps.push(s); await this.counted(s, 0);
+			if (s.plain) { paint(); say(`AGAIN: ${s.name}`); return; }
 			const k = s.who.map(i => models[i].kitOf(s.p));
 			await this.landed(s.who, s.p, k);
 			this.bank(-1);
@@ -64,6 +65,7 @@ const Beats = {
 	async counted(s, less) { for (let n = 0; n < 40 && !s.who.every((i, j) => Undos(i) === s.marks[j] - less); n++) await new Promise(r => setTimeout(r, 25)); },
 	bank(b) { for (const s of U.ms) s.bank = b; },
 	async back(s) {
+		if (s.plain) { const r = await Promise.all(s.who.map(i => machines[i].send({ op: "undo" }))); await this.counted(s, 1); paint(); if (r.every(x => x.ok)) { this.gone.push(s); say(`UNDONE: ${s.name}`); } return; }	/* a row of the song, on both */
 		const ds = s.who.map(i => models[i]);
 		if (U.sheet === "beat") Acts.close();
 		if (ds.some(d => d.now !== s.from || d.queued >= 0)) {

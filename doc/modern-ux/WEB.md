@@ -96,8 +96,8 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   nothing; the browser's own compressor would add 6 ms. Settings shows what the browser says it adds after that.
 - The page stands still (`still()`): Safari ignores `user-scalable=no`, so a touch only scrolls what can scroll that way.
 - Kept work: under the same names as the desktop pages, so on the same site a phone and a desktop window of **one browser** share it.
-- Every value is a pad that fills: drag up or down, tap for the exact number. The chord key uses the Monomachine's POLY mode, so
-  the chord's track plays alone, as on the machine.
+- Every value is a pad that fills: drag up or down, tap for the exact number. The chord key uses the Monomachine's POLY mode:
+  a chord's notes play on tracks that have none in the pattern, up to `polyVoices` of them, and the others play on.
 - Five places at the bottom, always the same track: **Play** (pads or note grid, Move or Joystick), **Sequencer** (steps or notes, locks),
   **Sound** (the machine's name changes it; tap a step and the values below are that step's locks; with record on, a drag while
   playing writes locks), **Mix** and **Song** (New makes a beat in the next empty pattern with the sounds that play now). Hold a step
@@ -110,6 +110,18 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   then it is on the screen already (`Model.pat`; `Model.now` is the one that plays): steps go into it, and a changed sound is copied
   into its kit. No free kit: both share one, and the display says so. Each is one undo step on each machine, and one Undo takes it
   back on both, after leaving the pattern.
+- Tempo and recording (`phoneTime.js`): Tap (the average of up to five taps, new after 2 s), a click, a count-in of one bar and "first
+  hit starts" are in the drawer's Tempo tab. Click and count-in are made inside the machine's worklet (`elektronData/mdClick.h`,
+  packets Click, CountIn and Later in `webWire.h`), so they are on the machine's own clock and never in a recording or a resample; only
+  the machine in front clicks. While it records, the display has Erase: held, the chosen track's hits go as they pass.
+- Mutes (`phoneMutes.js`, Mix > Mutes): the 32 keys of both machines, several fingers at once; hold one to hear it alone. On the bar:
+  what is tapped waits and goes to both machines half a step before the bar of the longer pattern.
+- Sounds (`phoneSounds.js`, the machine's name on Sound): the tracks of the kits the machine starts with, by kind (`catalogue.sounds`,
+  `soundPut`; `mdNative/nativeSounds.h`), beside the list of machines. The sheet stays open, all that is tried on a track is one undo step,
+  Put back takes it back. The track keeps its LEVEL; sounds more than 9 dB from the middle one get a nearer VOL.
+- One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is
+  needed. The longer pattern of a row counts, the shorter one repeats (or is cut where it doesn't fit a whole number of times). Two songs
+  that differ are shown as the front machine's, with a line that says so; "Use it for both" writes it to the other machine.
 - The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is
   asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
   (`Machine.noteChange`), and back in with `set` after a forced end. It belongs to one kept state (`base`) and is dropped with another.
