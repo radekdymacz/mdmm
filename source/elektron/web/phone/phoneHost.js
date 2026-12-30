@@ -130,6 +130,7 @@ class Machine {
 		this.merged = new Map(); this.timer = 0;
 		this.kept = { on: true, setup: null, state: null, gain: 0 };
 		this.askedAt = 0; this.wanted = null; this.up = false;
+		this.rowTempo = 0;	/* the Machinedrum: the tempo a song's row set. It plays on with it, and its global, the document, keeps the old one */
 		this.enc = new TextEncoder(); this.dec = new TextDecoder();
 	}
 	/* ---- the start: load() makes the desk, sound() the machine that plays (after the first touch) ---- */
@@ -212,6 +213,8 @@ class Machine {
 			switch (m.type) {
 			case "doc":
 				if (storeDoc(D, m) == null) break;
+				/* the global may bring its own tempo back into a machine that has a song's: the song's again */
+				if (m.kind === "global" && this.rowTempo) this.post({ op: "tempo", bpm: this.rowTempo });
 				kinds.add(m.kind); break;
 			case "machine": D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
 			case "catalogue": D.catalogue = m.doc; break;
@@ -253,6 +256,10 @@ class Machine {
 		return this.post(m);
 	}
 	post(c) {
+		if (c.op === "tempo" && this.rowTempo) {	/* the desk sends nothing when the global has this tempo already: straight to the machine as well */
+			const v = Math.round(c.bpm * 24); this.rowTempo = 0;
+			this.midi(0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x61, v >> 7 & 127, v & 127, 0xf7);
+		}
 		const id = ++this.id, m = this.mm ? Machine.wire(c) : c;
 		return new Promise(ok => { this.results.set(id, ok); this.toDesk([{ ...m, id }]); });
 	}

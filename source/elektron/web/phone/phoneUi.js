@@ -168,6 +168,7 @@ function rolling(run) {
 /* a new step: the tracks that play on it light up */
 function onStep(m, t) {
 	const i = machines.indexOf(m), d = models[i];
+	Sync.row(d, t.playing && d.songMode ? t.songRow : -1);
 	const st = t.playing ? t.step : -1;
 	if (m.wasStep === st && m.wasOn === t.playing) return;
 	if (m.wasOn !== t.playing) paint();
@@ -180,7 +181,6 @@ function onStep(m, t) {
 		const tr = +(e.dataset.t ?? e.dataset.lev ?? S().tr);
 		if (d.marks(tr).trig.has(st) && !d.muted(tr)) flash(e);
 	}
-	Arp.tick();
 }
 function flash(e) {
 	const c = e.classList.contains("val") ? "flash" : e.classList.contains("who") ? "on" : "hit";
@@ -223,18 +223,33 @@ const Sync = {
 		for (const i of late) machines[i].send({ op: "tempo", bpm: this.bpm });
 		if (late.length) this.again(800);
 	},
+	/* a row of the Machinedrum's song begins: with a tempo of its own, that is the tempo from there on, on both */
+	row(d, i) {
+		if (d.mm || d.rowNow === i) return;
+		d.rowNow = i;
+		const r = i >= 0 && d.song && d.song.rows[i];
+		if (r && r.tempo && r.tempo !== d.tempo) { d.m.rowTempo = r.tempo; this.even(); paint(); }
+	},
 	/* the Monomachine takes no transport key while an edit is on its way into it, and its desk says so: both wait, or one would start alone */
 	async free() { for (let i = 0; i < 60; i++) { const r = await machines[1].send({ op: "stop" }); if (!r.ok || !/taking an edit/.test(r.note || "")) return; await new Promise(ok => setTimeout(ok, 25)); } },
-	/* op: the command for the machine on the screen; the other one plays or stops with it, from the top */
-	async run(op) {
+	/* op: the command for the machine on the screen; the other one plays or stops with it, from the top.
+	   first: commands for both that a stop would undo (a chain), sent right before each start */
+	async run(op, first) {
 		const m = mc(), o = this.other, on = op.op !== "stop", turn = ++this.turn;
-		if (!U.sync) return m.send(op);
+		if (!U.sync) { if (first) await m.send(first[0][1]); return m.send(op); }
 		await o.sound();
 		for (let i = 0; on && i < 100 && !machines.every(x => x.up); i++) { if (!i) say("STARTING", true); await new Promise(ok => setTimeout(ok, 50)); if (turn !== this.turn) return { ok: false }; }
+		const md = models[0]; if (on && md.songMode && md.song) this.row(md, U.mach === 0 && op.i || 0);
 		this.even();
 		if (on && models.some(d => d.playing)) { await Machine.together(machines.map(x => [x, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 40)); }
 		if (on) { await this.free(); if (turn !== this.turn) return { ok: false }; }
-		const go = () => Machine.together([[m, op], [o, { op: on ? "play" : "stop" }]]), r = (await go())[0];
+		let late = false;	/* a machine took the command but plays only once an edit is in */
+		const go = async () => {
+			if (first) { await Machine.together(first); for (let i = 0; i < 120 && !first.every(([x]) => { const k = x.docs.machine.desk; return k && k.chain && k.chain.active; }); i++) await new Promise(ok => setTimeout(ok, 25)); }
+			const l = await Machine.together([[m, op], [o, { op: on ? "play" : "stop" }]]);
+			late = l.some(x => /taking an edit/.test(x.note || ""));
+			return l;
+		}, r = (await go())[0];
 		await new Promise(ok => setTimeout(ok, 30));
 		if (on && U.sheet === "ask" && U.asker === m) {	/* it asks first (the Monomachine: TRANSPORT): the other one waits for the answer */
 			o.send({ op: "stop" }); const q = U.ask;
@@ -244,8 +259,9 @@ const Sync = {
 		/* in its first second a machine can miss the command: both start again, until both play or someone presses a key */
 		for (let i = 0; on && r.ok && i < 6; i++) {
 			await new Promise(ok => setTimeout(ok, 350));
-			if (turn !== this.turn || models.every(d => d.playing)) break;
-			if (models.some(d => d.playing)) { await Machine.together(machines.map(x => [x, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 60)); }
+			if (turn !== this.turn || !late && models.every(d => d.playing)) break;
+			if (late || models.some(d => d.playing)) { await Machine.together(machines.map(x => [x, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 60)); }
+			if (late) await this.free();
 			if (turn !== this.turn) break;
 			await go();
 		}
@@ -255,18 +271,30 @@ const Sync = {
 	/* the same pattern on both. While they play, a pattern changes at its end: the machine with the longer one gets the command now,
 	   the other one when both ends are the same moment */
 	wait: null,
+	/* unsaved sounds that one of these patterns would replace, on these machines: asks first, then runs; answers if it asked */
+	loses(who, list, run) {
+		const lose = who.filter(i => models[i].edited && list.some(p => models[i].kitOf(p) !== models[i].kit));
+		if (!lose.length) return false;
+		const names = lose.map(i => `${NAMES[i]}: ${esc(models[i].kitName || "kit " + (models[i].kit + 1))}`).join("<br>");
+		askFirst(mc(), { message: `You changed these sounds, and ${list.length > 1 ? "the chain" : patName(list[0])} brings ${list.length > 1 ? "other kits" : "its own kit"}:<br><b>${names}</b>`, alternatives: [{ label: "Save them, then change" }], confirm: "Change without saving",
+			run: async v => { if (v >= 0) for (const i of lose) await machines[i].send({ op: "saveKit" }); run(); } });
+		return true;
+	},
+	/* patterns one after the other: on both machines where their lengths are the same */
+	async chain(l, sure) {
+		const c = { op: "chain", patterns: l.slice(0, 16) }, long = d => c.patterns.map(p => d.d.patterns[p] ? d.d.patterns[p].length : 0).join(), both = this.both && long(models[0]) === long(models[1]);
+		if (!sure && this.loses(both ? [0, 1] : [U.mach], c.patterns, () => this.chain(l, true))) return;
+		const all = machines.map(m => [m, c]), on = D().playing;
+		const r = !on ? await this.run({ op: "play" }, both ? all : [[mc(), c]]) : both ? (await Machine.together(all))[U.mach] : await mc().send(c);
+		if (!r.ok) return;
+		say(this.both && !both ? `CHAIN ON THE ${NAMES[U.mach].toUpperCase()} ONLY: THE LENGTHS DIFFER` : "CHAIN " + l.map(patName).slice(0, 4).join(" "));
+	},
 	async pattern(p, sure, at1) {
 		/* the pattern that waits, tapped again: now (at1: now in any case) */
 		const now = D().playing && (at1 || D().queued === p), cmd = { op: "select", p, ...(sure ? { force: true } : {}) };
 		const pick = l => { for (const d of l) d.picked = { p, at: performance.now() }; };
 		if (!this.both) { pick([D()]); return (await mc().send(now ? { ...cmd, now: true } : cmd)).ok; }
-		const lose = [0, 1].filter(i => models[i].edited && models[i].kitOf(p) !== models[i].kit);
-		if (lose.length && !sure) {
-			const names = lose.map(i => `${NAMES[i]}: ${esc(models[i].kitName || "kit " + (models[i].kit + 1))}`).join("<br>");
-			askFirst(mc(), { message: `You changed these sounds, and ${patName(p)} brings its own kit:<br><b>${names}</b>`, alternatives: [{ label: "Save them, then change" }], confirm: "Change without saving",
-				run: async v => { if (v >= 0) for (const i of lose) await machines[i].send({ op: "saveKit" }); selectPattern2(p, at1); } });
-			return false;
-		}
+		if (!sure && this.loses([0, 1], [p], () => selectPattern2(p, at1))) return false;
 		this.drop(); pick(models);
 		const t = models.map(d => d.len * stepMs(d));
 		if (now) {
@@ -350,11 +378,10 @@ function recNote(t, notes, from, ms) {
 	else for (const n of notes) Keep.add({ t, n, len, at: performance.now() - ms, ...(d.playing ? { s: from } : {}) });
 }
 const Arp = {
-	timer: 0, n: 0,
+	end: null, n: 0,
 	/* while the pattern plays it follows its steps; else it has its own clock */
-	start() { this.n = 0; this.hit(); clearInterval(this.timer); if (!D().playing) this.timer = setInterval(() => { if (!D().playing) this.hit(); }, stepMs(D())); },
-	stop() { clearInterval(this.timer); this.timer = 0; if (this.last != null) { D().noteOff(this.tr, this.last); this.last = null; } },
-	tick() { if (this.running && isMM()) this.hit(); },
+	start() { this.n = 0; this.hit(); if (this.end) this.end(); this.end = rolling(() => { if (this.running && isMM()) this.hit(); }); },
+	stop() { if (this.end) this.end(); this.end = null; if (this.last != null) { D().noteOff(this.tr, this.last); this.last = null; } },
 	get running() { return S().arp && Touch.grid.size > 0; },
 	hit() {
 		const s = S(), d = D(), l = [...new Set([...Touch.grid.values()].flatMap(p => p.notes))].sort((a, b) => a - b);

@@ -895,6 +895,134 @@ fs.mkdirSync(SHOTS, { recursive: true });
         JSON.stringify(r),
       );
     }
+    // chains, a song's tempo, the note roll's place, a track without the output that is heard
+    const more = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        until = async (f, ms) => {
+          const t = performance.now();
+          while (!f() && performance.now() - t < ms) await z(20);
+          return !!f();
+        };
+      const back = [U.page, U.top, U.mach, S().tr],
+        out = {},
+        md = models[0],
+        chained = (d) => !!(d.M.desk && d.M.desk.chain && d.M.desk.chain.active);
+      const free = Array.from({ length: 100 }, (_, q) => q + 20).filter((q) =>
+        models.every((x) => x.empty(q)),
+      );
+      for (const m of machines) await m.send({ op: "saveKit" });
+      await z(800);
+      // two empty patterns of the same length on both
+      U.mach = 0;
+      S().chain = free.slice(0, 2);
+      Acts.chain();
+      out["a chain from stop runs on both"] = await until(
+        () => models.every((d) => d.playing && chained(d)),
+        8000,
+      );
+      const seen = [new Set(), new Set()];
+      await until(() => {
+        models.forEach((d, i) => seen[i].add(d.pat));
+        return seen.every((x) => x.size > 1);
+      }, 12000);
+      out["and both go on to its next pattern"] = seen.every((x) => x.size > 1);
+      await transport(false);
+      await z(600);
+      for (const m of machines) await m.send({ op: "chainClear" });
+      await z(600);
+      await Sync.pattern(back[2] ? 0 : 0, true);
+      await z(1500);
+      const v = md.val(0, 0);
+      await md.setMany([[0, 0, v ^ 1]]);
+      await until(() => md.edited, 3000);
+      S().chain = free.slice(0, 2);
+      Acts.chain();
+      out["a chain asks before it drops unsaved sounds"] = await until(
+        () => U.sheet === "ask" && !models.some((d) => d.playing),
+        2000,
+      );
+      Acts.close();
+      await z(300);
+      await md.setMany([[0, 0, v]]);
+      await z(300);
+      await machines[0].send({ op: "saveKit" });
+      await z(500);
+      // a row with its own tempo
+      const bpm = md.bpm,
+        song = md.songMode;
+      await machines[0].send({
+        op: "rowInsert",
+        s: md.songSlot,
+        i: 0,
+        row: { ...Pages.newRow(0), tempo: 101 },
+      });
+      await z(400);
+      await machines[0].send({ op: "seqMode", song: true });
+      await z(400);
+      await transport(true);
+      out["a song's tempo is on both and on the display"] = await until(
+        () =>
+          models.every((d) => d.playing && Math.round(d.bpm) === 101) &&
+          /101 BPM/.test(document.querySelector("#lcd").textContent),
+        5000,
+      );
+      await transport(false);
+      await z(300);
+      await machines[0].send({ op: "seqMode", song: false });
+      await z(500);
+      out["also after the song"] = models.every(
+        (d) => Math.round(d.bpm) === 101,
+      );
+      await machines[0].send({ op: "rowDelete", s: md.songSlot, i: 0 });
+      await z(300);
+      if (song) await machines[0].send({ op: "seqMode", song: true });
+      Sync.bpm = bpm;
+      for (const m of machines) await m.send({ op: "tempo", bpm });
+      await z(800);
+      out["the tempo set by hand counts again"] = models.every(
+        (d) => Math.round(d.bpm) === Math.round(bpm),
+      );
+      // the roll keeps its place when its page is left
+      U.mach = 1;
+      S().tr = 0;
+      U.top = "seq";
+      go("", { view: "steps" });
+      await z(500);
+      const roll = document.querySelector("#page [data-roll]"),
+        at = (roll.scrollTop = 400);
+      await z(200);
+      U.top = "mix";
+      go("");
+      await z(300);
+      roll.dispatchEvent(new Event("scroll"));
+      U.top = "seq";
+      go("");
+      await z(500);
+      out["the note roll keeps its place"] =
+        document.querySelector("#page [data-roll]").scrollTop === at;
+      S().roll0 = null;
+      go("master");
+      await z(300);
+      Acts.route("0.2");
+      await z(300);
+      Acts.route("0.1");
+      out["a track that can't be heard says so"] = await until(
+        () =>
+          /Not heard on the phone/.test(
+            document.querySelector("#page").textContent,
+          ) && /NOT HEARD/.test(Lcd.text),
+        2000,
+      );
+      Acts.route("0.1");
+      await z(300);
+      Acts.route("0.2");
+      await z(300);
+      [U.page, U.top, U.mach, S().tr] = back;
+      go(U.page);
+      await z(500);
+      return out;
+    });
+    for (const [n, good] of Object.entries(more)) ck(n, good);
     // a held roll stays on the steps
     {
       await ev(() => {

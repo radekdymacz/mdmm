@@ -70,7 +70,7 @@ class Model {
 	kitOf(p) { const x = this.d.patterns[p]; return x ? x.kit : null; }
 	/* never made: no name to read, and every track as the machine leaves it */
 	kitEmpty(k) { const x = this.kitAt(k); return !!x && !/[!-~]/.test(x.name || "") && x.tracks.every(t => this.mm ? t.machine === 1 : !t.model); }
-	get tempo() { return (this.mm ? this.M.tempo : this.d.global && this.d.global.tempo) || 0; }	/* 0: not read yet */
+	get tempo() { return (this.mm ? this.M.tempo : this.m.rowTempo || this.d.global && this.d.global.tempo) || 0; }	/* 0: not read yet */
 	get bpm() { return this.tempo || 120; }
 	get poly() { return !!this.M.poly; }
 	get canUndo() { return !!(this.M.history && this.M.history.undo); }

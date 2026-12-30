@@ -166,7 +166,7 @@ const Pages = {
 	},
 	master() {
 		const d = D(), s = S();
-		if (d.mm) return `<div class="list fill scroll">${Array.from({ length: d.tracks }, (_, t) => `<div class="li${s.tr === t ? " on" : ""}" style="gap:6px;min-height:62px"><span class="num c">${t + 1}</span><span class="fill" style="font:600 18px var(--sans)">${esc(d.machine(t))}</span>${[["AB", 1], ["CD", 2], ["EF", 4]].map(([n, bit]) => { const on = !!(d.K.tracks[t].outputs & bit); return btn("route", t + "." + bit, n, "op" + (on ? " on" : ""), `${d.machine(t)} to ${n}`, `style="width:54px;font-family:var(--mono)" aria-pressed="${on}"`); }).join("")}</div>`).join("")}<p style="font:400 16px/22px var(--sans);color:var(--dm);padding:0 4px">AB is what you hear. CD and EF are the machine's other outputs, which FX machines can take as their input.</p></div>`;
+		if (d.mm) return `<div class="list fill scroll">${Array.from({ length: d.tracks }, (_, t) => `<div class="li${s.tr === t ? " on" : ""}" style="gap:6px;min-height:62px"><span class="num c">${t + 1}</span><span class="fill" style="font:600 18px var(--sans)">${esc(d.machine(t))}${d.K.tracks[t].outputs & 1 ? "" : `<span style="display:block;font:500 14px/18px var(--sans);color:#c62a20">Not heard on the phone</span>`}</span>${[["AB", 1], ["CD", 2], ["EF", 4]].map(([n, bit]) => { const on = !!(d.K.tracks[t].outputs & bit); return btn("route", t + "." + bit, n, "op" + (on ? " on" : ""), `${d.machine(t)} to ${n}`, `style="width:54px;font-family:var(--mono)" aria-pressed="${on}"`); }).join("")}</div>`).join("")}<p style="font:400 16px/22px var(--sans);color:var(--dm);padding:0 4px">AB is what you hear. CD and EF are the machine's other outputs, which FX machines can take as their input.</p></div>`;
 		const f = MASTER[s.fx];
 		return `${this.curve(f[2], f[3], f[4].map((_, i) => `x.${s.fx}.${i}`))}<div class="fill g4 g4x2">${f[4].map((n, i) => pad(`x.${s.fx}.${i}`, { n })).join("")}</div>${seg("fx", MASTER.map((x, i) => [i, x[1]]), s.fx)}`;
 	},
@@ -269,7 +269,7 @@ const Pages = {
 	after() {
 		for (const g of $$("#page .grid")) { const r = g.getBoundingClientRect(), k = g.dataset.grid, z = this.size[k]; if (r.height && (!z || Math.abs(z.h - r.height) > 2 || Math.abs(z.w - r.width) > 2)) { this.size[k] = { w: r.width, h: r.height }; paint(); } }
 		const roll = $("#page [data-roll]"), s = S();
-		if (roll && !roll._at) { roll._at = 1; const n = D().notes(s.tr), near = n.filter(q => q.s < 16), v = (near.length ? near : n).map(q => q.n).sort((a, b) => a - b), all = v.length ? v[v.length - 1] - v[0] + 2 <= roll.clientHeight / 28 : false, mid = !v.length ? 60 : all ? (v[0] + v[v.length - 1]) / 2 : v[v.length >> 1];	/* all of them, else where most are */ roll.scrollTop = s.roll0 ? s.roll0[1] : Math.max(0, (this.TOP - mid + .5) * 28 - roll.clientHeight / 2); roll.scrollLeft = s.roll0 ? s.roll0[0] : 0; roll.addEventListener("scroll", () => { s.roll0 = [roll.scrollLeft, roll.scrollTop]; }); }
+		if (roll && !roll._at) { roll._at = 1; const n = D().notes(s.tr), near = n.filter(q => q.s < 16), v = (near.length ? near : n).map(q => q.n).sort((a, b) => a - b), all = v.length ? v[v.length - 1] - v[0] + 2 <= roll.clientHeight / 28 : false, mid = !v.length ? 60 : all ? (v[0] + v[v.length - 1]) / 2 : v[v.length >> 1];	/* all of them, else where most are */ roll.scrollTop = s.roll0 ? s.roll0[1] : Math.max(0, (this.TOP - mid + .5) * 28 - roll.clientHeight / 2); roll.scrollLeft = s.roll0 ? s.roll0[0] : 0; roll.addEventListener("scroll", () => { if (roll.isConnected && roll.clientHeight) s.roll0 = [roll.scrollLeft, roll.scrollTop]; }); }
 	}
 };
 /* the title of an inner page plays the track */
@@ -327,10 +327,10 @@ const Acts = {
 		U.top = "seq"; go("", { view: "steps", at: -1, note: null, bank: p >> 4 }); say(`NEW BEAT IN ${patName(p)}`);
 	},
 	cell(v) { const [t, s] = v.split(".").map(Number), d = D(), on = !d.marks(t).trig.has(s); d.mark("trig", t, s, on, mc().gesture()); S().tr = t; if (on) hear(t); },
-	route(v) { const [t, bit] = v.split(".").map(Number), d = D(); mc().send({ op: "route", k: d.kit, t, out: d.K.tracks[t].outputs ^ bit }); },
+	route(v) { const [t, bit] = v.split(".").map(Number), d = D(); const out = d.K.tracks[t].outputs ^ bit; mc().send({ op: "route", k: d.kit, t, out }).then(r => { if (r.ok && !(out & 1)) say(`TRACK ${t + 1} IS NOT HEARD WITHOUT AB`); }); },
 	bank(v) { S().bank = +v; paint(); },
 	pat(v) { const s = S(); if (s.chain) { s.chain.push(+v); say("CHAIN " + s.chain.map(patName).slice(-4).join(" ")); paint(); return; } startBeat(+v); },
-	chain() { const s = S(); if (!s.chain) { s.chain = []; say("TAP PATTERNS, THEN PLAY"); paint(); return; } const l = s.chain; s.chain = null; paint(); if (l.length < 2) { for (const m of Sync.both ? machines : [mc()]) m.send({ op: "chainClear" }); say("CHAIN OFF"); return; } const c = { op: "chain", patterns: l.slice(0, 16) }, long = d => c.patterns.map(p => d.d.patterns[p] ? d.d.patterns[p].length : 0).join(); (Sync.both && long(models[0]) === long(models[1]) ? Machine.together(machines.map(m => [m, c])).then(r => r[U.mach]) : mc().send(c)).then(r => { if (r.ok) { say("CHAIN " + l.map(patName).slice(0, 4).join(" ")); if (!D().playing) transport(true); } }); },
+	chain() { const s = S(); if (!s.chain) { s.chain = []; say("TAP PATTERNS, THEN PLAY"); paint(); return; } const l = s.chain; s.chain = null; paint(); if (l.length < 2) { for (const m of Sync.both ? machines : [mc()]) m.send({ op: "chainClear" }); say("CHAIN OFF"); return; } Sync.chain(l); },
 	songMode(v) { mc().send({ op: "seqMode", song: v === "1" }); }, row(v) { if (U.swiped !== "") { U.swiped = ""; shown.delete("#page"); paint(); return; } S().row = +v; U.sheet = "row"; paint(); },
 	rowPlay(v) { Sync.run({ op: "playFrom", i: +v }); },
 	rowUp(v) { if (+v > 0) mc().send({ op: "rowMove", s: D().songSlot, from: +v, to: +v - 1 }); },
