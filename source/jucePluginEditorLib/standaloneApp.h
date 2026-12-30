@@ -38,7 +38,7 @@
 
 namespace jucePluginEditorLib
 {
-	class StandaloneWindow : public juce::StandaloneFilterWindow, juce::MenuBarModel
+	class StandaloneWindow : public juce::StandaloneFilterWindow, juce::MenuBarModel, juce::Timer
 	{
 	public:
 		// A menu of the application's own, after "Editor" and "Audio": its name and a function
@@ -67,10 +67,12 @@ namespace jucePluginEditorLib
 #else
 			setMenuBar(this);
 #endif
+			startTimer(g_autosaveMs);
 		}
 
 		~StandaloneWindow() override
 		{
+			stopTimer();
 #if JUCE_MAC
 			juce::MenuBarModel::setMacMainMenu(nullptr);
 #else
@@ -177,6 +179,18 @@ namespace jucePluginEditorLib
 		void menuItemSelected(int, int) override {}
 
 	private:
+		// The state goes into the settings file while the application runs, not only at its end: a crash, a killed
+		// process or a power cut loses half a minute, not the session. The state is captured in short holds of the
+		// plug-in's lock and encoded outside it, as for a DAW's own autosave; the settings file is written (through a
+		// temporary file) only when the state is another one than the last.
+		static constexpr int g_autosaveMs = 30000;
+
+		void timerCallback() override
+		{
+			if(!m_quitting && pluginHolder)
+				pluginHolder->savePluginState();
+		}
+
 		std::vector<Menu> m_menus;
 		juce::String m_aboutName;
 		std::function<void()> m_showAbout;
