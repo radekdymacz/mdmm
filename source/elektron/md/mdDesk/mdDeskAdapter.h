@@ -46,6 +46,9 @@ namespace mdDesk
 		// The machine starts up: it takes input after its first status reply. Our own engine has no start-up and publishes its
 		// state from the first moment; its replies come only with the audio, so without a sound device it would never be ready.
 		bool boots = true;
+		// Packets of a sample on their way at once (SdsSender). The firmware takes them one by one; our own engine takes
+		// many, so a sample doesn't need a round trip of the audio block for every 40 of its values.
+		size_t samplePackets = 1;
 	};
 
 	const Profile& emulatorProfile();	// "emu"

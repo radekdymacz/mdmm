@@ -284,6 +284,7 @@ namespace mdNative
 			uint32_t length = 0;
 			std::vector<int16_t> samples;
 		} m_transfer;
+			uint8_t packet = 0;		// the number of the one to come
 
 		std::array<std::vector<float>, 12> m_tap;
 	};

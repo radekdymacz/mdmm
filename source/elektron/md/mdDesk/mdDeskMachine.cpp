@@ -189,7 +189,7 @@ namespace mdDesk
 	{
 		static const Profile p{"own", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
 			"Machinedrum's machines and needs no ROM. With a ROM loaded, this menu also runs the real Machinedrum OS 1.63 instead.", false, false, true, true,
-			{200, 750}, {}, false, false};
+			{200, 750}, {}, false, false, 64};
 		return p;
 	}
 
@@ -296,7 +296,7 @@ namespace mdDesk
 		auto dump = ed::mdSdsDump(_slot, _upload.samples, _upload.rate, _upload.name);
 		if(!dump)
 			return "The sample could not be made into SDS (ROM slot 1-48, 1 to 2 million samples).";
-		m_sds.start(_slot, std::move(*dump), now(), [this](const Bytes& _b) { m_out.sample(_b); });
+		m_sds.start(_slot, std::move(*dump), now(), [this](const Bytes& _b) { m_out.sample(_b); }, m_profile.samplePackets);
 		return {};
 	}
 

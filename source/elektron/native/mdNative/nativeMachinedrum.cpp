@@ -593,6 +593,7 @@ namespace mdNative
 				return;
 			}
 			uint8_t sum = 0;
+			m_transfer.packet = 0;
 			for(size_t i = 1; i < 125; ++i)
 				sum ^= _m[i];
 			if((sum & 0x7f) != _m[125])
@@ -612,6 +613,15 @@ namespace mdNative
 			reply(0x7f, _m[4]);
 			if(m_transfer.samples.size() >= m_transfer.length)
 			{
+			// Several packets are on their way at once: one sent again is not taken twice, one past a gap waits for the
+			// sender to send the missing one again.
+			if(_m[4] != m_transfer.packet)
+			{
+				if(((m_transfer.packet - _m[4]) & 0x7f) <= 64)
+					reply(0x7f, _m[4]);
+				return;
+			}
+			m_transfer.packet = (m_transfer.packet + 1) & 0x7f;
 				m_transfer.active = false;
 				auto& s = m_pcm[m_transfer.slot];
 				s.rate = m_transfer.rate;
