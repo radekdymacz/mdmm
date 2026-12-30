@@ -1463,7 +1463,7 @@
 			"id": "lib-open",
 			"scope": "library",
 			"keys": [
-				"Enter / Space on KIT or the pattern"
+				"Enter on KIT or the pattern"
 			],
 			"mod": "",
 			"group": "Kit library, pattern chooser",
@@ -2582,7 +2582,7 @@
 			"id": "lib-open",
 			"scope": "library",
 			"keys": [
-				"Enter / Space on KIT or the pattern"
+				"Enter on KIT or the pattern"
 			],
 			"mod": "",
 			"group": "Kit library, pattern chooser",

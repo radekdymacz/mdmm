@@ -193,12 +193,12 @@ document.addEventListener("drop", e => {
 document.addEventListener("dragend", () => { if (!LIB.drag && !$$("#libpop .dragging").length) return; LIB.drag = null; drawLib(true); });
 
 /* ----- keyboard (capture, so the panel owns its keys while it is open) ----- */
-[["Enter / Space on KIT or the pattern", "", "Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"], ["Arrows", "", "Move (kits: without loading)"], ["Enter", "", "Kits: load (a click loads too). Patterns: queue"],
+[["Enter on KIT or the pattern", "", "Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"], ["Arrows", "", "Move (kits: without loading)"], ["Enter", "", "Kits: load (a click loads too). Patterns: queue"],
  ["A–H", "", "Patterns: jump to a bank"], ["F2", "", "Kits: rename (or click the selected kit's name)"], ["Delete", "", "Clear the slot"],
  ["C / V", "cmd", "Copy / paste the slot"], ["Z", "cmd", "Undo a paste, clear or rename"], ["Escape", "", "Close"]]
 	.forEach(([k, m, d], i) => Keys.bind({ id: ["lib-open", "lib-move", "lib-load", "lib-bank", "lib-rename", "lib-clear", "lib-copy-paste", "lib-undo", "lib-close"][i], scope: "library", keys: [k], mod: m, group: "Kit library, pattern chooser", does: d }));
 document.addEventListener("keydown", e => {
-	if (!LIB.open) { if ((e.key === "Enter" || e.key === " ") && (e.target.id === "kitf" || e.target.id === "pat")) { e.preventDefault(); e.stopImmediatePropagation(); Shelf.press(e.target.id === "kitf" ? "kit" : "pat", e, true); } return; }
+	if (!LIB.open) { if (e.key === "Enter" && (e.target.id === "kitf" || e.target.id === "pat")) { e.preventDefault(); e.stopImmediatePropagation(); Shelf.press(e.target.id === "kitf" ? "kit" : "pat", e, true); } return; }
 	if (!$("#dlg").hidden) return;
 	if (e.target.id === "lsin") { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); finishRename(e.key === "Enter"); } e.stopImmediatePropagation(); return; }
 	if (e.key === "Enter" && e.target.closest?.("#libpop button:not(.ls)")) { e.stopImmediatePropagation(); return; }	/* a button's own: Enter presses it */
