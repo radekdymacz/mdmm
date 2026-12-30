@@ -2542,6 +2542,24 @@ void songEditsBackToBack()
 		run(11000);
 	}
 
+	// PLAY went out and the playhead stands (a machine that follows a standing DAW): the firmware keeps its song, as when
+	// paused. The desk's own LOAD SONG waits; the song is loaded at the next stop, a stop by the DAW too.
+	{
+		const int before = loads;
+		msg(R"({"op":"play","id":98})");
+		run(500);
+		plus();
+		settled();
+		run(9000);
+		check(loads == before, ("started, the playhead stands: the desk sends no LOAD SONG (" + std::to_string(loads - before) + " sent)").c_str());
+		playing = true;		// the DAW's clock comes
+		run(2000);
+		playing = false;	// and its MIDI Stop: no STOP from the editor
+		run(9000);
+		check(loads == before + 1, ("it played and the DAW stopped it: the desk loads the edited song (" + std::to_string(loads - before) + " sent)").c_str());
+		run(11000);
+	}
+
 	// The read-back still waiting is on the status line with its requests and replies (the log's evidence): a third + while
 	// the machine answers no song request (a LOAD SONG just taken)
 	deafUntil = now + 60000;

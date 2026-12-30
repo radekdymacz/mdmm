@@ -495,6 +495,7 @@ namespace mmDesk
 		// PLAY or MIDI Continue went out and no STOP since: a machine that follows a standing DAW waits for its clock then and,
 		// as when paused, keeps its song, while the playhead says stopped. LOAD SONG presses STOP first (cmdLoadSong)
 		bool m_started = false;
+		bool waitsForClock() const { return m_started && !m_playing && panelTransport(); }
 		void waitTransport(TransportWait _w);
 		bool pressWaiting(TransportWait _w);
 		std::optional<Value> m_pendingRecord;	// review 1 (B-092): RECORD waiting for the panel (pumpRecord)

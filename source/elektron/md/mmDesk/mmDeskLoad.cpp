@@ -434,6 +434,10 @@ namespace mmDesk
 		const auto seen = watchStep(m_steps, _t, t);
 		m_steps = seen.next;
 		const bool stepped = seen.stepped;
+		// it played and stands now, by the DAW's or the panel's STOP: no longer started (not the tail of a STOP before a
+		// PLAY still on its way, whose keys are not through)
+		if(m_playing && !seen.playing && t >= m_keysUntilMs)
+			m_started = false;
 		m_playing = seen.playing;
 		if(m_playing)
 			m_paused = false;	// B-210: it plays on (the host's Continue, a key)
