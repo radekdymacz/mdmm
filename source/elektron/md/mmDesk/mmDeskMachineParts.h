@@ -38,6 +38,9 @@ namespace mmDesk::parts
 	constexpr double g_keysMarginMs = 60;
 	// The keyboard's pitch 0: MIDI note 48 (C3, the home row's A at octave 0).
 	constexpr int g_noteC = 48;
+	// A sounding note's channel with this bit: no channel, a track of our own engine (T7-T16, elektronData/mmLayers.h)
+	constexpr uint8_t g_ownChannel = 0x80;
+	constexpr const char* g_noSuchTrack = "This engine has no such synth track: T7-T16 are there on our own engine only.";
 	constexpr const char* g_noChains = "A chain is made with the Monomachine's keys (hold BANK, press the TRIG keys; manual 1-46), and over"
 		" MIDI no message reaches them: Appendix C has no SysEx for chaining or for the keys. Chain on the machine's panel.";
 	constexpr const char* g_panelBusy = "The panel is busy (SYSEX RECV); try again.";

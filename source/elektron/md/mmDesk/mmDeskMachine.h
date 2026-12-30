@@ -8,6 +8,8 @@
 #include "mmWaveRecv.h"
 #include "mmDeskWatch.h"
 
+#include "elektronData/mmLayers.h"
+
 #include "deskCore/deskAdapter.h"
 #include "deskCore/deskChain.h"
 #include "deskCore/deskHostClock.h"
@@ -139,11 +141,23 @@ namespace mmDesk
 		// status shows it, else the machine's. A dump of this slot is what is made active again after RECV.
 		int activeSlot() const { return m_chosenGlobal >= 0 ? m_chosenGlobal : m_curGlobal; }
 		void sendActiveGlobal(int _slot);
-		// memory's mute of track t (0-5 synth, 6-11 MIDI), POLY and tempo (BPM x 24); nullopt: not known
+		// Is t a synth track of this engine?
+		bool isTrack(const int _t) const { return elektronData::mmIsSynth(_t) && elektronData::mmPlaceOf(_t) < m_profile.tracks; }
+		// TRACK t: the track in focus. False: the panel is busy.
+		bool selectTrack(int _t);
+		// A document as this engine has it: T7-T16 with our own engine only
+		template<typename Doc> std::optional<Doc> fitted(std::optional<Doc> _d) const
+		{
+			if(_d && m_profile.tracks <= 6)
+				_d->more.clear();
+			return _d;
+		}
+		std::optional<elektronData::MmPattern> patternOf(const Bytes& _dump) const { return fitted(elektronData::decodeMmPatternAll(_dump)); }
+		// memory's mute of track t (0-5 synth, 6-11 MIDI, 12-21 T7-T16), POLY and tempo (BPM x 24); nullopt: not known
 		std::optional<bool> muteInMemory(const int _t) const { if(m_tel.mutes < 0) return std::nullopt; return ((m_tel.mutes >> _t) & 1) != 0; }
 		std::optional<bool> polyInMemory() const { if(m_poly < 0) return std::nullopt; return m_poly == 1; }
 		// the track in focus (status 0x22, its TRACK keys: the track POLY plays); nullopt: not known
-		std::optional<int> focusInMemory() const { if(m_focus < 0 || m_focus > 5) return std::nullopt; return m_focus; }
+		std::optional<int> focusInMemory() const { if(!elektronData::mmIsSynth(m_focus)) return std::nullopt; return m_focus; }
 		std::optional<int> tempoInMemory() const { if(m_tel.tempo < 720 || m_tel.tempo > 7200) return std::nullopt; return m_tel.tempo; }
 		void request(const Ref& _ref, bool _urgent);
 		void requestStatus();
@@ -380,7 +394,6 @@ namespace mmDesk
 		elektronData::PatternMirror<elektronData::MmPattern> m_mirror;
 		void noteOlderReply(const Ref& _r, const Bytes& _sent, const Bytes& _got);
 		void noteReply(const Ref& _r, const char* _outcome, size_t _bytes);
-		static bool sameDocument(const Bytes& _a, const Bytes& _b);
 		std::string m_lastReply;				// B-202: what became of the last reply while its push waited
 		double m_lastReplyMs = -1;
 		std::string m_olderReply;				// B-202: the last older reply to a read-back, for the status line
@@ -433,7 +446,7 @@ namespace mmDesk
 		int m_poly = -1;			// the audio mode (SET STATUS 0x20): 0 mono, 1 POLY; -1 unknown
 		// DESIGN-UNIFY.md 4.4: what the editor set and memory has not shown yet: the twelve mutes (bit t of
 		// Telemetry::mutes), POLY and the tempo (BPM x 24). The machine document says these until then.
-		std::array<deskCore::FieldExpectation<bool>, 12> m_expectMute{};
+		std::array<deskCore::FieldExpectation<bool>, elektronData::g_mmTrackEnd> m_expectMute{};
 		deskCore::FieldExpectation<bool> m_expectPoly;
 		deskCore::FieldExpectation<int> m_expectFocus;	// 0.6 wave 9: the TRACK the editor pressed for POLY
 		deskCore::FieldExpectation<int> m_expectTempo;

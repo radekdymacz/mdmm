@@ -553,6 +553,8 @@ Manual page numbers are the manual's own (1-xx, A-x, B-x, C-x).
 |  | The selected track follows the last track played | No such function. With it on, the track you select changes to the last one you played from a MIDI keyboard. | ✅ | Engine menu: FOLLOW PLAYED TRACK (off at first) | I-003 | 1 | – |
 |  | MIDI Learn | No such function. A controller's knob or fader moves a value of your choice; the machine's own CC map stays for the rest. | ✅ | CONTROL key in Setup (right of LEARN, key 6): the LEARN key (L), click a value, turn a knob both ways; the matrix and inspector list, invert and remove the mappings | CCs only (a 0/127 button is learned as an absolute value). 128 mappings at most, saved with the project, off in the HW MIDI engine. Values that belong to no track are learnable too (B-169): tempo, master tune, multi envelope and swing of the playing pattern, the pattern and track transpose, the arpeggiator, ASSIGN and the MIDI tracks (a choice is learned over its entries); the matrix has an FX column for them. Page journeys: mm-control-learn-*, mdLearnFirmwareTest. | 1 | – |
 |  | AUTO RECEIVE: a dump from the DAW lands without SYSEX RECV | The machine takes a kit, pattern, song or global dump only on GLOBAL > FILE > SYSEX RECV. With AUTO RECEIVE on, the editor opens SYSEX RECV itself when such a dump arrives on its MIDI in, sends it as IMPORT SYSEX does, and goes back to the main screen. | ✅ | Engine menu: AUTO RECEIVE (on at first, kept with the project) | I-070. The emulator only (HW MIDI: open SYSEX RECV on the machine). One undo step per burst. mmAutoReceiveFirmwareTest. | 1 | – |
+|  | Ableton Link | No such function: the machine follows MIDI clock. The app shares tempo, beat and start / stop with Live and other Link apps. | ✅ | TEMPO window (click the tempo) > Sync: INT, EXT, LINK; the standalone app only | I-033. Both engines in the editor; not a real machine over MIDI. mdLinkFollowerTest, mdLinkClockTest, mdLinkEngineTest. | – | – |
+|  | Sixteen synth tracks | Six synth tracks. The built-in engine adds tracks 7 to 16; the ROM and HW MIDI engines keep six. | ✅ | NATIVE ENGINE: the rail, Kit, Mix, Perform, Song and Mapping show 16 tracks | T7-T16 have no MIDI channel, no MIDI Learn and no automation; SysEx export takes T1-T6 and says what stays. mmDeskTest and mmViewTest.js run the edit cases on T7-T12 too (scripts/mm16-cases.mjs). | – | – |
 
 ## 24. Editor features with no manual counterpart (for orientation)
 
@@ -564,11 +566,11 @@ Counts are rows of sections 1 to 23 by the Our UI column. (Computed from this fi
 
 | Our UI | Rows |
 |---|---|
-| ✅ | 368 |
+| ✅ | 370 |
 | 🟡 | 11 |
 | ❌ | 0 |
 | ➖ | 34 |
-| Total | 413 |
+| Total | 415 |
 
 ### Top gaps, ranked (our UI)
 

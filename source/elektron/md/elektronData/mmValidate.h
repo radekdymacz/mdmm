@@ -19,6 +19,8 @@ namespace elektronData
 	std::vector<std::string> validate(const MmKit& _kit);
 	std::vector<std::string> validate(const MmSong& _song);
 	std::vector<std::string> validate(const MmGlobal& _global);
+	// A kit's layer (mmLayers.h) by itself: its TRIG POS may name any of the sixteen tracks.
+	std::vector<std::string> validateMmLayer(const MmKit& _layer);
 
 	// Display units: swing 50-80 % = 50 + swingAmount; arp offset = step - 0x40.
 	inline int mmSwingPercent(const uint8_t _amount) { return 50 + _amount; }

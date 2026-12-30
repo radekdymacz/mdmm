@@ -128,7 +128,7 @@ edits.push(["catalogue: DPRO-WAVE WAVE is 32 waveforms", C.enumN("DPRO-WAVE", "S
 	const tracks = Array.from({ length: 6 }, (_, t) => ({ m: t === 2 ? gap : full, v: { SYN: Array(8).fill(t === 4 ? 125 : 60), FLT: Array(8).fill(60) } }));
 	const midi = Array.from({ length: 6 }, () => ({ m: "MIDI", v: { MID: Array(8).fill(60) } }));
 	ctx.CA = { tracks, midi };
-	const controlAll = vm.runInContext("(()=>{const trk=t=>t<6?CA.tracks[t]:CA.midi[t-6],meta=()=>({max:127}),maxOf=m=>m.max;return " + src + "})()", ctx);
+	const controlAll = vm.runInContext("(()=>{const trk=t=>t<6?CA.tracks[t]:CA.midi[t-6],synthT=()=>[0,1,2,3,4,5],meta=()=>({max:127}),maxOf=m=>m.max;return " + src + "})()", ctx);
 	controlAll(0, "SYN", i, 5);
 	controlAll(0, "FLT", 0, -70);
 	edits.push(["Control All: the other synth tracks move, a machine without that SYN parameter (" + gap + " " + i + ") stays, held at 127",

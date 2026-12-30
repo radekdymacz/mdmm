@@ -50,7 +50,14 @@ namespace mmDesk
 		const int cur = m_tel.recording;
 		std::vector<Key> keys;
 		if(const auto t = num(_m, "t"); t >= 0 && (want == 3 || cur == 3))
-			keys.push_back(static_cast<Key>(static_cast<int>(Key::Track1) + t));
+		{
+			if(!isTrack(t))
+				return refuse(g_noSuchTrack);
+			if(ed::mmIsMore(t))
+				selectTrack(t);
+			else
+				keys.push_back(static_cast<Key>(static_cast<int>(Key::Track1) + t));
+		}
 		if(want != cur)
 		{
 			// from -> to (0 off, 1 grid, 2 live, 3 step): the keys
@@ -99,14 +106,13 @@ namespace mmDesk
 		m_exitSeenMs = clock();
 		if(m_exitHeld && m_eraseTrack == t)
 			return ok();
-		std::vector<Key> keys{static_cast<Key>(static_cast<int>(Key::Track1) + t)};
-		if(!m_exitHeld)
-			keys.push_back(Key::ExitDown);
-		if(!pressKeys(keys))
+		if(!isTrack(t))
+			return refuse(g_noSuchTrack);
+		if(!selectTrack(t) || (!m_exitHeld && !pressKeys({Key::ExitDown})))
 			return refuse(g_panelBusy);
 		m_exitHeld = true;
 		m_eraseTrack = t;
-		return ok("Erasing T" + std::to_string(t + 1) + "'s notes as they play, while Delete is held.");
+		return ok("Erasing T" + std::to_string(ed::mmPlaceOf(t) + 1) + "'s notes as they play, while Delete is held.");
 	}
 
 	// EXIT let go (liveErase off, recording left or changed). True when it was down.
@@ -154,14 +160,20 @@ namespace mmDesk
 	{
 		if(m_tel.recording != 2 || !m_playing || m_tel.step < 0 || m_tel.step > 63)
 			return;
-		for(uint8_t t = 0; t < 6; ++t)
+		const auto look = [this](const ed::MmKit& _was, const ed::MmKit& _is, const int _first, const ChannelReach& _r)
 		{
-			if(!_reach.track[t] || _before.machines[t] != _after.machines[t])
-				continue;
-			for(uint8_t pg = 0; pg < 7; ++pg)
-				for(uint8_t i = 0; i < 8; ++i)
-					if(_before.tracks[t].pages[pg][i] != _after.tracks[t].pages[pg][i])
-						m_recLock = RecLock{t, pg * 8 + i, m_tel.step, clock()};
-		}
+			for(uint8_t t = 0; t < 6; ++t)
+			{
+				if(!_r.track[t] || _was.machines[t] != _is.machines[t])
+					continue;
+				for(uint8_t pg = 0; pg < 7; ++pg)
+					for(uint8_t i = 0; i < 8; ++i)
+						if(_was.tracks[t].pages[pg][i] != _is.tracks[t].pages[pg][i])
+							m_recLock = RecLock{static_cast<uint8_t>(_first + t), pg * 8 + i, m_tel.step, clock()};
+			}
+		};
+		look(_before, _after, 0, _reach);
+		for(size_t l = 0; l < std::min(_before.more.size(), _after.more.size()); ++l)
+			look(_before.more[l], _after.more[l], ed::g_mmMoreFirst + 6 * static_cast<int>(l), {});
 	}
 }

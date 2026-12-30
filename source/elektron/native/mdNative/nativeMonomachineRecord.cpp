@@ -103,7 +103,7 @@ namespace mdNative
 	{
 		if(m_recording != Recording::Step)
 			return;
-		clearNotes(m_patterns[m_pattern], m_track, m_stepCursor);
+		clearNotes(part(m_patterns[m_pattern], m_track), m_track % 6, m_stepCursor);
 		writeRecorded(m_track);
 		moveStep(1);
 	}
@@ -179,7 +179,7 @@ namespace mdNative
 		{
 			if(!_down || _track != m_track)
 				return;
-			auto& p = m_patterns[m_pattern];
+			auto& p = part(m_patterns[m_pattern], _track);
 			const bool chord = held.any() && last.step < Pattern::g_steps && last.pattern == m_pattern;
 			if(!chord)
 			{
@@ -187,7 +187,7 @@ namespace mdNative
 				last.step = static_cast<uint8_t>(m_stepCursor % lengthOf(p));
 				moveStep(1);
 			}
-			writeNote(p, _track, last.step, _note, chord);
+			writeNote(p, _track % 6, last.step, _note, chord);
 			writeRecorded(_track);
 			return;
 		}
@@ -195,7 +195,7 @@ namespace mdNative
 		if(_down)
 		{
 			const bool chord = held.any() && last.step < Pattern::g_steps && last.at == place.at;
-			writeNote(m_patterns[place.pattern], _track, place.step, _note, chord);
+			writeNote(part(m_patterns[place.pattern], _track), _track % 6, place.step, _note, chord);
 			last = place;
 			recorded(_track, place);
 			return;
@@ -204,10 +204,10 @@ namespace mdNative
 			return;
 		if(place.at <= last.at)
 			place = placeOf(last.at + 1);
-		auto& p = m_patterns[place.pattern];
-		if(place.at - last.at < lengthOf(p) && !hasTrig(p, _track, place.step))
+		auto& p = part(m_patterns[place.pattern], _track);
+		if(place.at - last.at < lengthOf(p) && !hasTrig(p, _track % 6, place.step))
 		{
-			p.noteOff[_track] |= ed::mmStepBit(place.step);
+			p.noteOff[_track % 6] |= ed::mmStepBit(place.step);
 			recorded(_track, place);
 		}
 		last.step = Pattern::g_noNote;
@@ -218,13 +218,14 @@ namespace mdNative
 	{
 		const auto count = m_session->sequencer().stepCounter();
 		const auto place = placeOf(count ? count - 1 : 0);
-		auto& p = m_patterns[place.pattern];
-		const int row = lockRow(p, _track, _page, _index);
+		auto& p = part(m_patterns[place.pattern], _track);
+		const auto t = _track % 6;
+		const int row = lockRow(p, t, _page, _index);
 		if(row < 0)
 			return;
 		p.lockRows[static_cast<size_t>(row)][place.step] = _value & 127;
-		if(!hasTrig(p, _track, place.step))
-			p.pitch[_track] |= ed::mmStepBit(place.step);
+		if(!hasTrig(p, t, place.step))
+			p.pitch[t] |= ed::mmStepBit(place.step);
 		recorded(_track, place);
 	}
 
@@ -234,10 +235,11 @@ namespace mdNative
 		if(!recordsLive() || !m_exitHeld)
 			return;
 		const auto place = placeOf(_at);
-		auto& p = m_patterns[place.pattern];
-		if(!hasTrig(p, m_track, place.step) && !ed::mmStepSet(p.noteOff[m_track], place.step))
+		auto& p = part(m_patterns[place.pattern], m_track);
+		const auto t = m_track % 6u;
+		if(!hasTrig(p, t, place.step) && !ed::mmStepSet(p.noteOff[t], place.step))
 			return;
-		clearNotes(p, m_track, place.step);
+		clearNotes(p, t, place.step);
 		recorded(m_track, place);
 	}
 

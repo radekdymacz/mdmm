@@ -2,10 +2,12 @@
 
 #include "mmGlobal.h"
 #include "mmKit.h"
+#include "mmLayers.h"
 #include "mmMachines.h"
 #include "mmPattern.h"
 #include "mmSong.h"
 
+#include <algorithm>
 #include <string>
 
 namespace elektronData
@@ -77,9 +79,27 @@ namespace elektronData
 				_p.range(mmNoteEntry(_pool[i]).track, 0, 5, at(_name, i) + ".track");
 			}
 		}
+
+		// T7-T16 (mmLayers.h): none, or every layer, each valid by itself
+		template<typename Doc, typename Check>
+		std::vector<std::string> withLayers(const Doc& _doc, const Check& _check)
+		{
+			auto list = _check(_doc, false);
+			if(!_doc.more.empty() && _doc.more.size() != g_mmLayers)
+				list.emplace_back("expected " + std::to_string(g_mmLayers) + " layers of tracks 7-16");
+			for(size_t i = 0; i < _doc.more.size(); ++i)
+			{
+				const auto first = 7 + 6 * i;
+				for(const auto& e : _check(_doc.more[i], true))
+					list.push_back("tracks " + std::to_string(first) + "-" + std::to_string(std::min(first + 5, g_mmAllTracks)) + ": " + e);
+				if(!_doc.more[i].more.empty())
+					list.emplace_back("a layer of tracks has no layers");
+			}
+			return list;
+		}
 	}
 
-	std::vector<std::string> validate(const MmPattern& _pat)
+	static std::vector<std::string> check(const MmPattern& _pat)
 	{
 		Problems p;
 		p.range(_pat.position, 0, 127, "slot");
@@ -127,7 +147,7 @@ namespace elektronData
 		return p.take();
 	}
 
-	std::vector<std::string> validate(const MmKit& _kit)
+	static std::vector<std::string> check(const MmKit& _kit, const bool _layer)
 	{
 		Problems p;
 		p.range(_kit.position, 0, 127, "slot");
@@ -143,7 +163,7 @@ namespace elektronData
 					p.range(_kit.tracks[t].pages[pg][i], 0, 127, base + ".pages[" + std::to_string(pg) + "][" + std::to_string(i) + "]");
 			for(size_t i = 0; i < 8; ++i)
 				p.range(_kit.tracks[t].midi[i], 0, 127, base + ".pages[7][" + std::to_string(i) + "]");
-			p.check(_kit.trigPos[t] == MmKit::g_noTrigPos || _kit.trigPos[t] < 6, base + ".trigPos must be a track or none");
+			p.check(_kit.trigPos[t] == MmKit::g_noTrigPos || _kit.trigPos[t] < (_layer ? g_mmAllTracks : MmKit::g_tracks), base + ".trigPos must be a track or none");
 			for(size_t i = 0; i < 12; ++i)
 			{
 				p.range(_kit.assignPage[t][i], 0, 127, base + ".assign.page");
@@ -157,7 +177,7 @@ namespace elektronData
 		return p.take();
 	}
 
-	std::vector<std::string> validate(const MmSong& _song)
+	static std::vector<std::string> check(const MmSong& _song)
 	{
 		Problems p;
 		p.range(_song.position, 0, 23, "slot");
@@ -183,6 +203,20 @@ namespace elektronData
 			}
 		}
 		return p.take();
+	}
+
+	std::vector<std::string> validate(const MmPattern& _p)
+	{
+		return withLayers(_p, [](const MmPattern& _l, bool) { return check(_l); });
+	}
+	std::vector<std::string> validate(const MmKit& _k)
+	{
+		return withLayers(_k, [](const MmKit& _l, const bool _layer) { return check(_l, _layer); });
+	}
+	std::vector<std::string> validateMmLayer(const MmKit& _k) { return check(_k, true); }
+	std::vector<std::string> validate(const MmSong& _s)
+	{
+		return withLayers(_s, [](const MmSong& _l, bool) { return check(_l); });
 	}
 
 	std::vector<std::string> validate(const MmGlobal& _g)

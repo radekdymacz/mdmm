@@ -123,7 +123,9 @@ namespace deskHost
 				"from the user's own ROM (globals stay); both read back and reported as an import (syxPreview with reset, then "
 				"syxProgress); one undo step puts them back; the page asks first",
 				Action::MachineReset),
-			row("midi", {bytes}, "a channel message from the page: [status 0x80-0xef, data, data]", Action::Midi),
+			row("midi", {bytes, {"t", ArgType::Integer, 12, 21, true}},
+				"a channel message from the page: [status 0x80-0xef, data, data]; t: it is for that track of our own Monomachine (T7-T16, "
+				"which have no channel: the status's is not used)", Action::Midi),
 			row("openMenu", {}, "the editor's menu: the window answers with an editorMenu message (its entries as data), the page draws it (I-008)",
 				Action::Menu, Actor::Window),
 			row("menuPick", {{"menu", ArgType::Integer, 0, 1e9}, {"n", ArgType::Integer, 0, 65535}},

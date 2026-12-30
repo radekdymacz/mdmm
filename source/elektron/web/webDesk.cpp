@@ -10,6 +10,7 @@
 
 #include "deskCore/deskSetup.h"
 #include "elektronData/mdSamples.h"
+#include "elektronData/mmLayers.h"
 
 #include <algorithm>
 #include <array>
@@ -103,7 +104,7 @@ namespace mdmmWeb
 					// its own SysEx, and the Machinedrum's answers to a sample dump
 					const auto* m = _packet + 1;
 					const size_t n = _size - 1;
-					if(n >= 9 && m[0] == 0xf0 && m[4] == (g_mono ? 0x03 : 0x02))
+					if(n >= 9 && m[0] == 0xf0 && (m[4] == (g_mono ? 0x03 : 0x02) || (g_mono && ed::mmOwnKind(Bytes(m, m + n)))))
 						m_desk->onDeviceSysex(Bytes(m, m + n));
 					else if(!g_mono && n >= 6 && m[0] == 0xf0 && m[1] == 0x7e)
 						m_desk->onDeviceSysex(Bytes(m, m + n));
@@ -259,7 +260,9 @@ namespace mdmmWeb
 				if(_m.empty())
 					return;
 				send(Writer(toMachine::Midi).bytes(_m.data(), _m.size()));
-				m_edited |= _m[0] != 0xf0;	// a dump on its way holds the edits by itself (deskCore::fromImage)
+				// a dump on its way holds the edits by itself (deskCore::fromImage); a value of T7-T16 is a message of our own
+				const auto own = ed::mmOwnKind(_m);
+				m_edited |= _m[0] != 0xf0 || (own && *own != ed::MmOwn::Document && *own != ed::MmOwn::Request);
 			}
 			void toMachineMidi(const std::optional<Bytes>& _m)
 			{
@@ -411,6 +414,9 @@ namespace mdmmWeb
 					reply(_message, false, "midi: this editor's page has no keyboard");
 				else if(v(0) < 0x80 || v(1) > 0x7f || v(2) > 0x7f)
 					reply(_message, false, "midi: a channel message, [status 0x80-0xef, data, data]");
+				else if(const auto* const t = _message.find("t"))
+					toMachineMidi(elektronData::mmChannelFor(static_cast<uint8_t>(t->asNumber()), static_cast<uint8_t>(v(0)),
+						static_cast<uint8_t>(v(1)), static_cast<uint8_t>(v(2))));
 				else
 					toMachineMidi({static_cast<uint8_t>(v(0)), static_cast<uint8_t>(v(1)), static_cast<uint8_t>(v(2))});
 			}
@@ -434,7 +440,7 @@ namespace mdmmWeb
 					name = g_mono ? "Monomachine" : "Machinedrum";
 				if(name.size() < 4 || name.substr(name.size() - 4) != ".syx")
 					name += ".syx";
-				const auto write = [this, name, all = r.all](const Bytes& _bytes, const std::string& _words)
+				const auto write = [this, name, r, all = r.all](const Bytes& _bytes, const std::string& _words)
 				{
 					if(!_bytes.empty())
 						saveFile(name, _bytes);
@@ -443,6 +449,11 @@ namespace mdmmWeb
 					m.set("running", false);
 					m.set("text", _bytes.empty() ? std::string("Nothing to write: the editor holds none of what was chosen.")
 						: "Saved " + name + " (" + std::to_string(_bytes.size()) + " bytes): " + (all ? "every document the editor holds (" + _words + ")." : _words + "."));
+					if(const auto left = Syx::exportLeftOut(*m_desk, r); !_bytes.empty() && !left.empty())
+					{
+						m.set("leftOut", left);
+						m.set("text", m.find("text")->asString() + " " + left);
+					}
 					toPage(m);
 				};
 				if(!r.waves)

@@ -132,13 +132,13 @@ namespace mmDesk
 	};
 
 	// The Monomachine's links address its six synth tracks' DATA pages (page * 8 + index) and levels.
-	constexpr deskCore::ModLimits g_mmModLimits{"mm-desk/modulators", 5, 63};
-	// Its setup: the modulators and the solo of its 12 tracks (no knob rows), written in the 0.x shape (the bare
+	constexpr deskCore::ModLimits g_mmModLimits{"mm-desk/modulators", 21, 63};
+	// Its setup: the modulators and the solo of its tracks, 12 of the machine and T7-T16 (no knob rows), written in the 0.x shape (the bare
 	// mm-desk/modulators with "solo" beside it) so 0.7 reads 1.0 projects; mm-desk/setup is read too, and written once a
 	// member needs the wrapper.
 	// The learn model: 6 synth tracks, 8 pages (the 7 DATA pages and the level), 8 values a page.
 	// plus the global targets (B-169): the tempo, the master tune, the multi envelope, the pattern's swing (Desk::learnGlobals)
 	// and the actions a button or a pad presses (591 on, deskCore::addLearnActions)
 	constexpr int g_mmLearnGlobals = 591 + deskCore::learnActionCount(12);	// mmDeskTest checks it against Desk::learnGlobals()
-	constexpr deskCore::SetupSpec g_mmSetupSpec{"mm-desk/setup", g_mmModLimits, 12, false, true, {6, 8, 8, g_mmLearnGlobals}};
+	constexpr deskCore::SetupSpec g_mmSetupSpec{"mm-desk/setup", g_mmModLimits, 22, false, true, {6, 8, 8, g_mmLearnGlobals}};
 }

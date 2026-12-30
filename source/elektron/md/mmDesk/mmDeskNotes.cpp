@@ -18,10 +18,13 @@ namespace mmDesk
 		const int note = g_noteC + on.pitch;
 		if(note < 0 || note > 127)
 			return refuse("pitch: MIDI note " + std::to_string(note) + " is not a note 0-127");
+		if(!isTrack(on.track) && !(on.track >= 6 && on.track < ed::g_mmMoreFirst))
+			return refuse(g_noSuchTrack);
 		const auto* g = activeGlobal(_view, m_curGlobal);
 		if(!g)
 			return refuse("The global is not read yet.");
-		const auto channel = on.track < 6 ? ed::mmTrackChannel(*g, static_cast<uint8_t>(on.track)) : std::nullopt;
+		const auto channel = on.track < 6 ? ed::mmTrackChannel(*g, static_cast<uint8_t>(on.track))
+			: ed::mmIsMore(on.track) ? std::optional<uint8_t>(static_cast<uint8_t>(g_ownChannel | on.track)) : std::nullopt;
 		if(const auto why = noChannelReason(_view, on.track); !why.empty() || !channel)
 			return refuse(why.empty() ? "T" + std::to_string(on.track + 1) + " has no MIDI channel of its own." : why);
 		const int ch = *channel;

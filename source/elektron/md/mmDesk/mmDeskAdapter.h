@@ -41,6 +41,8 @@ namespace mmDesk
 		std::string noRecording;	// GRID, LIVE and STEP RECORDING
 		std::string noWaves;		// user waveforms (DIGIPRO MGR)
 		std::string noUndoKit;		// the machine's UNDO KIT
+		// The synth tracks it plays: the Monomachine's six, or all sixteen (elektronData/mmLayers.h)
+		int tracks = 6;
 	};
 
 	const Profile& emulatorProfile();	// "emu"
@@ -60,6 +62,7 @@ namespace mmDesk
 		// and global again after a kit change or a SET STATUS, and sends no CC until it has them): they are not on
 		// their way to the machine yet. Unset: sendParam's values go at once.
 		std::function<bool()> paramsHeld;
+		// (Both: T7-T16 don't come here, the adapter reaches them with SysEx of our own.)
 		// NRPN on the base channel: track 0-5, parameter (0x38-0x3f MIDI page, 0x40-0x45 multi env).
 		std::function<void(uint8_t _track, uint8_t _param, uint8_t _value)> sendNrpn;
 		// Press these keys one after another (10 ms held, 10 ms apart, machine time). Over HW

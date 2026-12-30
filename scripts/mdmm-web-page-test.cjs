@@ -84,7 +84,17 @@ function wav() {
 	const before = await key();
 	console.log("     docs", await p.evaluate(() => Object.keys(window.__docs).slice(0, 3).join(" ")), before.length);
 	if (mm) await p.mouse.dblclick(620, 300); else await p.mouse.click(395, 212);
-	await p.waitForTimeout(700); const after = await key(); ck("a click edits the pattern", before !== after, after.length);
+	await p.waitForTimeout(700); let after = await key(); ck("a click edits the pattern", before !== after, after.length);
+	if (mm) {	/* our own engine's T7-T16 (desk tracks 12-21): shown, edited, muted, kept in the project */
+		ck("sixteen synth tracks", (await p.locator("#rail .th").count()) === 16);
+		await p.click('#rail .th[data-sel="21"] .nm'); await p.waitForTimeout(300); await p.mouse.dblclick(620, 300); await p.waitForTimeout(700);
+		const t16 = () => p.evaluate(() => Object.values(window.__docs).find(x => x.kind === "pattern" && x.doc.slot === 0).doc.more?.[1].tracks[3].trig.length);
+		ck("a note on T16", (await t16()) === 1, await t16());
+		ck("T16 mutes", (await p.evaluate(() => window.__cmd({ op: "mute", t: 21, on: true }))).ok); await p.waitForTimeout(500);
+		ck("  and the page shows it", await p.evaluate(() => S.tracks[21].mute && window.__mach.mutes.more === 512));
+		await p.evaluate(() => window.__cmd({ op: "mute", t: 21, on: false })); await p.screenshot({ path: D + "mm-sixteen.png" });
+		await p.click('#rail .th[data-sel="0"] .nm'); await p.waitForTimeout(300); after = await key();
+	}
 	/* a value box dragged on the KIT page: what it shows, some seconds long */
 	await p.keyboard.press("2"); await p.waitForTimeout(800);
 	const box = await p.evaluate(() => { for (const e of document.querySelectorAll("button,div")) if (/^EQF [+-]?\d+$/.test((e.innerText || "").trim().replace(/\s+/g, " "))) { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; } });

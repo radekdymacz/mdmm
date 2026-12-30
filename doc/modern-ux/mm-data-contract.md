@@ -230,6 +230,20 @@ change no document. The on-screen keyboard's MULTI TRIG / MULTI MAP keys and the
 the plug-in's `midi` messages. Over HW MIDI `play` asks first (`transportIgnore`) while the active global's CONTROL IN TRANSPORT
 is IGNORE; confirmed, it writes TRANSPORT ACCEPT (a global dump, so it waits for SYSEX RECV).
 
+### 4.6 Tracks 7-16 (our own engine only)
+
+`capabilities.values.tracks` is 16 on our engine and 6 on the ROM and HW MIDI. The document's six-track part never changes;
+the rest is in `more`, absent while nothing is on it: `more[0]` is T7-T12 and `more[1]` T13-T16 (its last two tracks are not used).
+
+- Pattern and kit: a layer has the members of a document's tracks, with 62 lock rows and 192 chord notes of its own.
+- Song row: `more: [{mutes, trackTranspose[6]}, ...]`.
+- Machine document: `mutes.more`, bit n = track 12 + n; `focus` can be 12-21.
+- A track number in an edit, a command and the page: 0-5 synth, 6-11 MIDI, **12-21 = T7-T16** (`mmLayers.h`).
+- SysEx: a plain dump is T1-T6. All of a document is our own message `F0 7D 4D 4D <kind> ... F7`; a machine ignores it, and an
+  export for the machine leaves it out and says so (`leftOut`).
+- The engine's state keeps the plain dump in its chunk (`D`, `K`, `G`) and the full one after it in the small letter, so a
+  version from before the layers plays T1-T6.
+
 ## 5. Hardware limits (`validate`)
 
 | Document | Limit |

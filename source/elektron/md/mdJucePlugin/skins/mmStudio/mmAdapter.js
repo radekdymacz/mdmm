@@ -46,6 +46,9 @@
 	// The Monomachine's synth tracks (the mute command's t) and its pattern and kit slots: the
 	// catalogue's counts once it has come (the defaults only until then).
 	let SYNTH_TRACKS = 6;
+	/* the synth tracks' numbers: 0-5, and 12-21 (T7-T16) where the engine plays sixteen, our own */
+	const isSynth = t => t < SYNTH_TRACKS || t >= 12;
+	const synthTracks = () => [...Array(SYNTH_TRACKS).keys(), ...(MmView.sixteen(machine) ? [12, 13, 14, 15, 16, 17, 18, 19, 20, 21] : [])];
 	let SLOTS = 128;
 
 	/* ---------------- what the core shows (DESIGN-UNIFY.md 4.3, 4.4) ---------------- */
@@ -125,19 +128,19 @@
 
 	/* ---------------- the machine's documents -> the library's other slots ---------------- */
 	/* a kit as the page shows it, for a stored pattern's locks (the kit that plays: its working kit) */
-	const kitPageOf = k => { const d = MmView.kitDocOf(docs(), k); return d ? C().kitToPage(d, globalNow()) : null; };
+	const kitPageOf = k => { const d = MmView.kitDocOf(docs(), k); return d ? C().kitToPage(d, globalNow(), MmView.sixteen(machine)) : null; };
 
 	/* a stored slot the library shows (the current pattern is the view's: MMView.show) */
 	function setSlotPattern(p, kitPage) {	// kitPage: the pattern's kit as the page shows it, when the caller has it
 		const d = docs().patterns[p];
 		if (!d || p === cur("pattern") || !catalogue) return;
-		V().setPatternSlot(p, { data: C().patternToPage(d, kitPage || kitPageOf(d.kit)), kit: d.kit, has: C().hasTrigs(d), len: d.length });
+		V().setPatternSlot(p, { data: C().patternToPage(d, kitPage || kitPageOf(d.kit), MmView.sixteen(machine)), kit: d.kit, has: C().hasTrigs(d), len: d.length });
 		libDirty = true;
 	}
 	function setSlotKit(k) {
 		const d = docs().kits[k];
 		if (!d || !catalogue) return;
-		V().setKitSlot(k, { name: C().kitName(d), empty: C().kitEmpty(d), data: C().kitToPage(d, globalNow()) });
+		V().setKitSlot(k, { name: C().kitName(d), empty: C().kitEmpty(d), data: C().kitToPage(d, globalNow(), MmView.sixteen(machine)) });
 		libDirty = true;
 	}
 
@@ -171,6 +174,7 @@
 		DOCS.machine = machine = d;
 		const old = slotIn(prev, "pattern");
 		if (old != null && old !== cur("pattern")) setSlotPattern(old);	// the pattern that played goes back to the library
+		if (MmView.sixteen(prev) !== MmView.sixteen(d)) showSlots();	// six tracks or sixteen: the stored slots again
 		if (slotIn(prev, "song") !== cur("song") && songEdit === cur("song")) songEdit = null;
 		songLoaded();
 		if ((d.pattern?.queued ?? null) !== (prev?.pattern?.queued ?? null)) libDirty = true;
@@ -268,7 +272,7 @@
 	/* the page's setup as the plug-in has it: a MIDI track target is not modulated there */
 	function sendMods(setup) {
 		const doc = C().modToFw(setup);
-		if (setup.links.some(l => l.t >= SYNTH_TRACKS) && !sameValue(doc, last.modSent)) V().toast("Targets on MIDI tracks are not moved by the plug-in's modulators.");
+		if (setup.links.some(l => !isSynth(l.t)) && !sameValue(doc, last.modSent)) V().toast("Targets on MIDI tracks are not moved by the plug-in's modulators.");
 		last.modSent = doc;
 		modInFlight = send({ op: "modSet", doc }, { key: "modSet", onResult: r => {
 			if (r.id === modInFlight) modInFlight = 0;
@@ -296,7 +300,7 @@
 		if (!modInFlight && m.doc && !sameValue(C().modToFw(setup), m.doc)) {
 			const page = C().modToPage(m.doc), ids = new Set(page.sources.map(x => x.id));
 			if (page.links.length < m.doc.links.length) log(`modulators: ${m.doc.links.length - page.links.length} link(s) from no source left out`);
-			page.links.push(...setup.links.filter(l => l.t >= SYNTH_TRACKS && ids.has(l.src)));
+			page.links.push(...setup.links.filter(l => !isSynth(l.t) && ids.has(l.src)));
 			V().setCtlSetup(page);
 		}
 		const values = {};
@@ -365,16 +369,19 @@
 		if (!follow || machine?.capabilities?.engine === "hw") return;	/* HW MIDI: the port carries the real machine's own MIDI out */
 		for (let t = 0; t < 6; t++) if (trackChannel(t) === m.ch) { V().selectTrack(t); return; }
 	}
-	const midi = (b, key) => send({ op: "midi", b }, key ? { key } : {});
+	/* t: one of T7-T16, which have no channel (`ch` null): the message is for that track */
+	const midi = (b, key, t) => send(Object.assign({ op: "midi", b }, t != null ? { t } : {}), key ? { key } : {});
+	const more = t => t >= 12 ? t : null;
 	let held = null;
-	function noteOff() { if (held) { midi([0x80 | held.ch, held.n, 0]); held = null; } }
+	function noteOff() { if (held) { midi([0x80 | held.ch, held.n, 0], undefined, held.t); held = null; } }
 	function joySend(x, y, t) {
-		const ch = trackChannel(t == null ? V().asgT() : t);	/* t: the track a held or random stick leaves (I-061) */
+		const at = t == null ? V().asgT() : t, own = more(at);	/* t: the track a held or random stick leaves (I-061) */
+		const ch = own != null ? 0 : trackChannel(at);
 		if (ch == null) return;
 		const pb = Math.max(0, Math.min(16383, Math.round(8192 + x * 8191)));
-		midi([0xe0 | ch, pb & 0x7f, pb >> 7], "joyx");
-		midi([0xb0 | ch, 1, Math.round(Math.max(0, y) * 127)], "joyu");
-		midi([0xb0 | ch, 2, Math.round(Math.max(0, -y) * 127)], "joyd");
+		midi([0xe0 | ch, pb & 0x7f, pb >> 7], "joyx", own);
+		midi([0xb0 | ch, 1, Math.round(Math.max(0, y) * 127)], "joyu", own);
+		midi([0xb0 | ch, 2, Math.round(Math.max(0, -y) * 127)], "joyd", own);
 	}
 
 	/* ---------------- LEARN: the plug-in's MIDI learn (persistent, per plug-in) ---------------- */
@@ -513,7 +520,7 @@
 			   where the engine can reach it (machine.capabilities). A track is sent when the page's differs from the
 			   machine's (the view's: memory, or what the core expects; not known: sent) */
 			const machineMutes = view().mutes || [];
-			for (let i = 0; i < SYNTH_TRACKS; i++) {
+			for (const i of synthTracks()) {
 				const off = !V().audible(i);
 				if (off !== machineMutes[i]) expect(send({ op: "mute", t: i, on: off }, { onResult: answered }), [[["mutes", i], off]]);
 			}
@@ -529,7 +536,7 @@
 		   view shows POLY and the focus at once; a refused command (the panel busy) shows the machine's again, which the
 		   page then follows, and says why */
 		keyMode(mode, t) {
-			const poly = mode === "poly", on = poly && t != null && t >= 0 && t < 6 ? t : null;
+			const poly = mode === "poly", on = poly && t != null && t >= 0 && isSynth(t) ? t : null;
 			if (poly === view().poly && (!poly || on == null || on === view().focus)) return;
 			const writes = [[["poly"], poly]];
 			if (on != null) writes.push([["focus"], on]);
@@ -576,14 +583,14 @@
 		waiting() { return machine?.recv?.waiting || 0; },
 		sendNow() { send({ op: "hwSend" }, { onResult: r => V().toast(r.ok ? r.note : r.errors[0]) }); },
 		playKey(n) {
-			const ch = keyChannel();
+			const own = ["multi", "map"].includes(V().mode()) ? null : more(V().asgT()), ch = own != null ? 0 : keyChannel();
 			if (ch == null) { V().setKeyDown(n, "No MIDI channel for this in the active global: GLOBAL › MIDI (the GLOBAL key)."); return; }
-			if (held && held.n === n && held.ch === ch) return;
+			if (held && held.n === n && held.ch === ch && held.t === own) return;
 			noteOff();
-			midi([0x90 | ch, n, 100]);
-			held = { ch, n };
-			const what = V().mode() === "multi" ? "MULTI TRIG" : V().mode() === "map" ? "MULTI MAP" : "T" + (V().asgT() + 1);
-			V().setKeyDown(n, `${what} · ${V().noteName(n)} · MIDI channel ${ch + 1}`);
+			midi([0x90 | ch, n, 100], undefined, own);
+			held = { ch, n, t: own };
+			const what = V().mode() === "multi" ? "MULTI TRIG" : V().mode() === "map" ? "MULTI MAP" : V().tLabel(V().asgT());
+			V().setKeyDown(n, `${what} · ${V().noteName(n)}${own != null ? "" : ` · MIDI channel ${ch + 1}`}`);
 		},
 		keyUp() { noteOff(); },
 		/* the home row, the piano roll's and the transpose keyboard's keys: the note intent, as on the MD

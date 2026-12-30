@@ -14,6 +14,7 @@
 #include "elektronData/mdPattern.h"
 #include "elektronData/mdSong.h"
 #include "elektronData/mmKit.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmPattern.h"
 #include "elektronData/mmSong.h"
 
@@ -86,6 +87,7 @@ namespace mdJucePlugin
 		static constexpr const char* name = "Machinedrum";
 		static constexpr bool waves = false;
 		static const Docs& docs(const elektronData::SyxFile& _f) { return _f.md; }
+		static std::string leftOut(const Docs&) { return {}; }
 		static Docs machine(const mdDesk::Desk& _d)
 		{
 			const auto& v = _d.documents();
@@ -162,6 +164,21 @@ namespace mdJucePlugin
 		static constexpr const char* name = "Monomachine";
 		static constexpr bool waves = true;
 		static const Docs& docs(const elektronData::SyxFile& _f) { return _f.mm; }
+		// What a .syx has no place for: T7-T16 of our own engine (elektronData/mmLayers.h). Empty: nothing.
+		static std::string leftOut(const Docs& _docs)
+		{
+			std::string what;
+			const auto add = [&what](const auto& _held, const char* _one)
+			{
+				const auto n = std::count_if(_held.begin(), _held.end(), [](const auto& _d) { return elektronData::mmUsesLayers(_d.second); });
+				if(n)
+					what += (what.empty() ? "" : ", ") + std::to_string(n) + " " + _one + (n == 1 ? "" : "s");
+			};
+			add(_docs.kits, "kit");
+			add(_docs.patterns, "pattern");
+			add(_docs.songs, "song");
+			return what.empty() ? what : "Tracks 7-16 are left out (" + what + "): a Monomachine has six tracks. A project keeps all sixteen.";
+		}
 		static Docs machine(const mmDesk::Desk& _d)
 		{
 			const auto& v = _d.documents();
@@ -329,6 +346,9 @@ namespace mdJucePlugin
 			return elektronData::writeSyx(exportDocuments(_desk, _r));
 		}
 
+		// What an export leaves out, for the note after it: empty, or a sentence
+		static std::string exportLeftOut(const DeskT& _desk, const ExportRequest& _r) { return Traits::leftOut(exportDocuments(_desk, _r)); }
+
 		// What an export holds, in words: "12 kits, 18 patterns, 4 songs, 1 global"; of what plays: "pattern A01, kit K05 as
 		// it sounds now" (without the last words where the editor knows only the stored slot).
 		static std::string exportWords(const DeskT& _desk, const ExportRequest& _r, const size_t _waves = 0)
@@ -407,6 +427,8 @@ namespace mdJucePlugin
 				kinds.set("wave", w);
 			}
 			m.set("kinds", kinds);
+			if(const auto left = Traits::leftOut(docs); !left.empty())
+				m.set("leftOut", left);
 			Value playing = Value::object();
 			const auto now = Traits::playing(_desk);
 			if(now.pattern >= 0 && docs.patterns.count(static_cast<uint8_t>(now.pattern)))

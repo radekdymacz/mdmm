@@ -12,6 +12,7 @@
 
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mmJson.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmMachines.h"
 #include "elektronData/mmValidate.h"
 
@@ -89,30 +90,53 @@ namespace mmDesk
 		template<typename T>
 		using Edits = std::map<std::string, EditFn<T>>;
 
-		std::string trackName(const int _t) { return _t < 6 ? "T" + std::to_string(_t + 1) : "M" + std::to_string(_t - 5); }
+		std::string trackName(const int _t) { return ed::mmIsSynth(_t) ? "T" + std::to_string(ed::mmPlaceOf(_t) + 1) : "M" + std::to_string(_t - 5); }
 
-		// ---- a track of the pattern: a synth track (0-5) or a MIDI sequencer track (6-11) ----
+		// ---- a track of the pattern: a synth track (0-5; 12-21 T7-T16 of our own engine, elektronData/mmLayers.h) or a MIDI
+		// sequencer track (6-11) ----
 		struct Track
 		{
 			bool midi;
-			uint8_t t;		// 0-5 in its kind
+			uint8_t t;		// 0-5 in its kind (and layer)
+			uint8_t layer;	// 0 the document itself, 1 and 2 its layers
 		};
-		Track trackOf(const int _t) { return {_t >= 6, static_cast<uint8_t>(_t >= 6 ? _t - 6 : _t)}; }
+		Track trackOf(const int _t)
+		{
+			if(ed::mmIsMore(_t))
+				return {false, static_cast<uint8_t>(ed::mmLayerTrack(_t)), static_cast<uint8_t>(ed::mmLayerOf(_t) + 1)};
+			return {_t >= 6, static_cast<uint8_t>(_t >= 6 ? _t - 6 : _t), 0};
+		}
+		// The document a track is in, given the whole one or its layer already.
+		template<typename Doc> Doc& part(Doc& _doc, const Track& _tr) { return _tr.layer && !_doc.more.empty() ? _doc.more[_tr.layer - 1u] : _doc; }
+
+		// The tracks as the editor lists them: T1-T6, T7-T16 when the pattern has them, M1-M6. A block of tracks runs down it.
+		int rowCount(const MmPattern& _p) { return _p.more.empty() ? 12 : ed::g_mmTrackEnd; }
+		int rowOf(const MmPattern& _p, const int _t)
+		{
+			return _p.more.empty() ? _t : ed::mmIsSynth(_t) ? ed::mmPlaceOf(_t) : _t + static_cast<int>(ed::g_mmMoreTracks);
+		}
+		int trackOnRow(const MmPattern& _p, const int _row)
+		{
+			constexpr auto synths = static_cast<int>(ed::g_mmAllTracks);
+			return _p.more.empty() ? _row : _row < synths ? ed::mmTrackAt(_row) : _row - synths + 6;
+		}
 
 		// The masks of a track that a step's value lives in (slide and swing are tracks of their own).
 		std::vector<uint64_t*> stepMasks(MmPattern& _p, const Track& _tr)
 		{
+			auto& p = part(_p, _tr);
 			if(_tr.midi)
-				return {&_p.midiTrig[_tr.t], &_p.midiNote[_tr.t], &_p.midiNoteOff[_tr.t]};
-			return {&_p.pitch[_tr.t], &_p.amp[_tr.t], &_p.filter[_tr.t], &_p.lfo[_tr.t], &_p.noteOff[_tr.t], &_p.chord[_tr.t]};
+				return {&p.midiTrig[_tr.t], &p.midiNote[_tr.t], &p.midiNoteOff[_tr.t]};
+			return {&p.pitch[_tr.t], &p.amp[_tr.t], &p.filter[_tr.t], &p.lfo[_tr.t], &p.noteOff[_tr.t], &p.chord[_tr.t]};
 		}
-		uint64_t& slideOf(MmPattern& _p, const Track& _tr) { return _tr.midi ? _p.midiSlide[_tr.t] : _p.slide[_tr.t]; }
-		uint64_t& swingOf(MmPattern& _p, const Track& _tr) { return _tr.midi ? _p.midiSwing[_tr.t] : _p.swing[_tr.t]; }
+		uint64_t& slideOf(MmPattern& _p, const Track& _tr) { return _tr.midi ? _p.midiSlide[_tr.t] : part(_p, _tr).slide[_tr.t]; }
+		uint64_t& swingOf(MmPattern& _p, const Track& _tr) { return _tr.midi ? _p.midiSwing[_tr.t] : part(_p, _tr).swing[_tr.t]; }
 
 		// The steps a lock of this track can sit on (mmValidate: a trig or an envelope trig; a MIDI track's trig).
 		uint64_t holds(const MmPattern& _p, const Track& _tr)
 		{
-			return _tr.midi ? _p.midiTrig[_tr.t] : _p.pitch[_tr.t] | _p.amp[_tr.t] | _p.filter[_tr.t] | _p.lfo[_tr.t];
+			const auto& p = part(_p, _tr);
+			return _tr.midi ? p.midiTrig[_tr.t] : p.pitch[_tr.t] | p.amp[_tr.t] | p.filter[_tr.t] | p.lfo[_tr.t];
 		}
 
 		// ---- the note pools: entries (track, step, note), kept in (step, track) order as the firmware keeps them ----
@@ -243,16 +267,18 @@ namespace mmDesk
 		// the locked parameters of a track: a synth track's pages 0-6, a MIDI track's page 7
 		std::vector<ed::MmLockParam> trackLocks(const MmPattern& _p, const Track& _tr)
 		{
+			auto& p = part(_p, _tr);
 			std::vector<ed::MmLockParam> out;
-			for(const auto& lp : ed::mmLockParams(_p))
+			for(const auto& lp : ed::mmLockParams(p))
 				if(lp.track == _tr.t && (lp.page == 7) == _tr.midi)
 					out.push_back(lp);
 			return out;
 		}
 		void clearStepLocks(MmPattern& _p, const Track& _tr, const size_t _s)
 		{
-			for(const auto& lp : trackLocks(_p, _tr))
-				clearLock(_p, lp, _s);
+			auto& p = part(_p, _tr);
+			for(const auto& lp : trackLocks(p, _tr))
+				clearLock(p, lp, _s);
 		}
 
 		// ---- a step's value ----
@@ -303,48 +329,49 @@ namespace mmDesk
 
 		StepValue stepAt(const MmPattern& _p, const Track& _tr, const size_t _s)
 		{
+			auto& p = part(_p, _tr);
 			StepValue v;
 			if(_tr.midi)
 			{
-				if(ed::mmStepSet(_p.midiNoteOff[_tr.t], _s))
+				if(ed::mmStepSet(p.midiNoteOff[_tr.t], _s))
 					v.kind = StepValue::Kind::Off;
-				else if(ed::mmStepSet(_p.midiTrig[_tr.t], _s))
+				else if(ed::mmStepSet(p.midiTrig[_tr.t], _s))
 				{
 					v.kind = StepValue::Kind::On;
 					v.a = v.f = v.l = true;
-					for(size_t i = 0; i < _p.midiNoteCount; ++i)
-						if(_p.midiNotes[i] != 0xffff)
+					for(size_t i = 0; i < p.midiNoteCount; ++i)
+						if(p.midiNotes[i] != 0xffff)
 						{
-							const auto e = ed::mmNoteEntry(_p.midiNotes[i]);
+							const auto e = ed::mmNoteEntry(p.midiNotes[i]);
 							if(e.track == _tr.t && e.step == _s)
 								v.notes.push_back(e.note);
 						}
-					if(!ed::mmStepSet(_p.midiNote[_tr.t], _s))
+					if(!ed::mmStepSet(p.midiNote[_tr.t], _s))
 						v.notes.clear();
 				}
 				return v;
 			}
-			if(ed::mmStepSet(_p.noteOff[_tr.t], _s))
+			if(ed::mmStepSet(p.noteOff[_tr.t], _s))
 			{
 				v.kind = StepValue::Kind::Off;
 				return v;
 			}
-			const bool trig = ed::mmStepSet(_p.pitch[_tr.t], _s);
-			if(!(trig || ed::mmStepSet(_p.amp[_tr.t], _s) || ed::mmStepSet(_p.filter[_tr.t], _s) || ed::mmStepSet(_p.lfo[_tr.t], _s)))
+			const bool trig = ed::mmStepSet(p.pitch[_tr.t], _s);
+			if(!(trig || ed::mmStepSet(p.amp[_tr.t], _s) || ed::mmStepSet(p.filter[_tr.t], _s) || ed::mmStepSet(p.lfo[_tr.t], _s)))
 				return v;
 			v.kind = StepValue::Kind::On;
 			v.trig = trig;
-			v.a = ed::mmStepSet(_p.amp[_tr.t], _s);
-			v.f = ed::mmStepSet(_p.filter[_tr.t], _s);
-			v.l = ed::mmStepSet(_p.lfo[_tr.t], _s);
-			if(_p.notes[_tr.t][_s] != MmPattern::g_noNote)
+			v.a = ed::mmStepSet(p.amp[_tr.t], _s);
+			v.f = ed::mmStepSet(p.filter[_tr.t], _s);
+			v.l = ed::mmStepSet(p.lfo[_tr.t], _s);
+			if(p.notes[_tr.t][_s] != MmPattern::g_noNote)
 			{
-				v.notes.push_back(_p.notes[_tr.t][_s]);
-				if(ed::mmStepSet(_p.chord[_tr.t], _s))
-					for(size_t i = 0; i < _p.chordNoteCount; ++i)
-						if(_p.chordNotes[i] != 0xffff)
+				v.notes.push_back(p.notes[_tr.t][_s]);
+				if(ed::mmStepSet(p.chord[_tr.t], _s))
+					for(size_t i = 0; i < p.chordNoteCount; ++i)
+						if(p.chordNotes[i] != 0xffff)
 						{
-							const auto e = ed::mmNoteEntry(_p.chordNotes[i]);
+							const auto e = ed::mmNoteEntry(p.chordNotes[i]);
 							if(e.track == _tr.t && e.step == _s)
 								v.notes.push_back(e.note);
 						}
@@ -356,18 +383,19 @@ namespace mmDesk
 		// their own). False (and the reason) when a note pool is full.
 		bool setStep(MmPattern& _p, const Track& _tr, const size_t _s, StepValue _v, std::string& _error)
 		{
+			auto& p = part(_p, _tr);
 			const auto bit = ed::mmStepBit(_s);
-			for(auto* m : stepMasks(_p, _tr))
+			for(auto* m : stepMasks(p, _tr))
 				*m &= ~bit;
 			if(_tr.midi)
 			{
-				auto pool = midiPool(_p);
+				auto pool = midiPool(p);
 				pool.remove([&](const ed::MmNoteEntry& _e) { return _e.track == _tr.t && _e.step == _s; });
 				if(_v.kind == StepValue::Kind::On)
 				{
-					_p.midiTrig[_tr.t] |= bit;
+					p.midiTrig[_tr.t] |= bit;
 					if(!_v.notes.empty())
-						_p.midiNote[_tr.t] |= bit;
+						p.midiNote[_tr.t] |= bit;
 					for(const auto n : _v.notes)
 						if(!pool.insert({_tr.t, static_cast<uint8_t>(_s), n}))
 						{
@@ -375,28 +403,28 @@ namespace mmDesk
 							return false;
 						}
 				}
-				store(_p, pool);
+				store(p, pool);
 			}
 			else
 			{
-				auto pool = chordPool(_p);
+				auto pool = chordPool(p);
 				pool.remove([&](const ed::MmNoteEntry& _e) { return _e.track == _tr.t && _e.step == _s; });
-				_p.notes[_tr.t][_s] = MmPattern::g_noNote;
+				p.notes[_tr.t][_s] = MmPattern::g_noNote;
 				// a step with neither a trig nor an envelope trig is empty
 				if(_v.kind == StepValue::Kind::On && !_v.trig && !_v.a && !_v.f && !_v.l)
 					_v.kind = StepValue::Kind::Empty;
 				if(_v.kind == StepValue::Kind::On)
 				{
 					if(_v.trig)
-						_p.pitch[_tr.t] |= bit;
-					if(_v.a) _p.amp[_tr.t] |= bit;
-					if(_v.f) _p.filter[_tr.t] |= bit;
-					if(_v.l) _p.lfo[_tr.t] |= bit;
+						p.pitch[_tr.t] |= bit;
+					if(_v.a) p.amp[_tr.t] |= bit;
+					if(_v.f) p.filter[_tr.t] |= bit;
+					if(_v.l) p.lfo[_tr.t] |= bit;
 					if(!_v.notes.empty())
 					{
-						_p.notes[_tr.t][_s] = _v.notes.front();
+						p.notes[_tr.t][_s] = _v.notes.front();
 						if(_v.notes.size() > 1)
-							_p.chord[_tr.t] |= bit;
+							p.chord[_tr.t] |= bit;
 						for(size_t k = 1; k < _v.notes.size(); ++k)
 							if(!pool.insert({_tr.t, static_cast<uint8_t>(_s), _v.notes[k]}))
 							{
@@ -405,12 +433,12 @@ namespace mmDesk
 							}
 					}
 				}
-				store(_p, pool);
+				store(p, pool);
 			}
 			if(_v.kind == StepValue::Kind::Off)
-				(_tr.midi ? _p.midiNoteOff[_tr.t] : _p.noteOff[_tr.t]) |= bit;
+				(_tr.midi ? p.midiNoteOff[_tr.t] : p.noteOff[_tr.t]) |= bit;
 			if(_v.kind != StepValue::Kind::On)
-				clearStepLocks(_p, _tr, _s);
+				clearStepLocks(p, _tr, _s);
 			return true;
 		}
 
@@ -466,6 +494,7 @@ namespace mmDesk
 		std::optional<MmPattern> lock(MmPattern _p, const In& _in)
 		{
 			const auto tr = trackOf(_in.a.integer("t"));
+			auto& p = part(_p, tr);
 			const auto page = lockPage(_in, tr);
 			if(!page)
 				return {};
@@ -473,15 +502,15 @@ namespace mmDesk
 			const auto lp = lockParam(tr, *page, _in.a.integer("i"));
 			if(!_in.a.has("v"))
 			{
-				clearLock(_p, lp, s);
+				clearLock(p, lp, s);
 				return _p;
 			}
-			if(!ed::mmStepSet(holds(_p, tr), s))
+			if(!ed::mmStepSet(holds(p, tr), s))
 			{
 				_in.a.error("A step without a trig cannot hold a lock");
 				return {};
 			}
-			if(!setLock(_p, lp, s, static_cast<uint8_t>(_in.a.integer("v"))))
+			if(!setLock(p, lp, s, static_cast<uint8_t>(_in.a.integer("v"))))
 			{
 				_in.a.error("All 62 locked parameters are in use. Clear one before you lock a new parameter.");
 				return {};
@@ -492,20 +521,22 @@ namespace mmDesk
 		std::optional<MmPattern> clearLane(MmPattern _p, const In& _in)
 		{
 			const auto tr = trackOf(_in.a.integer("t"));
+			auto& p = part(_p, tr);
 			const auto page = lockPage(_in, tr);
 			if(!page)
 				return {};
-			if(const auto r = ed::mmLockRow(_p, lockParam(tr, *page, _in.a.integer("i"))); r >= 0)
-				removeRow(_p, static_cast<size_t>(r));
+			if(const auto r = ed::mmLockRow(p, lockParam(tr, *page, _in.a.integer("i"))); r >= 0)
+				removeRow(p, static_cast<size_t>(r));
 			return _p;
 		}
 
 		std::optional<MmPattern> clearLocks(MmPattern _p, const In& _in)
 		{
 			const int t = _in.a.integer("t");
-			const auto locks = trackLocks(_p, trackOf(t));
+			auto& p = part(_p, trackOf(t));
+			const auto locks = trackLocks(p, trackOf(t));
 			for(const auto& lp : locks)
-				removeRow(_p, static_cast<size_t>(ed::mmLockRow(_p, lp)));
+				removeRow(p, static_cast<size_t>(ed::mmLockRow(p, lp)));
 			_in.note = locks.empty() ? trackName(t) + " has no locks" : "Cleared every lock of " + trackName(t);
 			return _p;
 		}
@@ -513,9 +544,9 @@ namespace mmDesk
 		std::optional<MmPattern> clearPattern(MmPattern _p, const In& _in)
 		{
 			std::string error;
-			for(int t = 0; t < 12; ++t)
+			for(int row = 0; row < rowCount(_p); ++row)
 			{
-				const auto tr = trackOf(t);
+				const auto tr = trackOf(trackOnRow(_p, row));
 				for(size_t s = 0; s < MmPattern::g_steps; ++s)
 					setStep(_p, tr, s, StepValue{}, error);
 				slideOf(_p, tr) = 0;
@@ -534,9 +565,9 @@ namespace mmDesk
 				return {};
 			}
 			const auto& rows = _in.a.value("rows")->asArray();
-			if(rows.empty() || rows.size() > 12)
+			if(rows.empty() || rows.size() > static_cast<size_t>(rowCount(_p)))
 			{
-				_in.a.error("rows: 1 to 12 rows");
+				_in.a.error("rows: 1 to " + std::to_string(rowCount(_p)) + " rows");
 				return {};
 			}
 			const auto intIn = [](const Value& _x, const int _min, const int _max) -> std::optional<int>
@@ -550,11 +581,11 @@ namespace mmDesk
 			{
 				const auto where = "rows[" + std::to_string(j) + "]";
 				const auto& r = rows[j];
-				const auto t = r.isObject() && r.find("t") ? intIn(*r.find("t"), 0, 11) : std::nullopt;
+				const auto t = r.isObject() && r.find("t") ? intIn(*r.find("t"), 0, rowCount(_p) - 1) : std::nullopt;
 				const auto* list = t ? r.find("steps") : nullptr;
 				if(!t || !list || !list->isArray())
 				{
-					_in.a.error(where + ": expected {t: 0-11, steps: [[s, v]...]}");
+					_in.a.error(where + ": expected {t, steps: [[s, v]...]}");
 					return {};
 				}
 				if(seen >> *t & 1)
@@ -564,6 +595,7 @@ namespace mmDesk
 				}
 				seen |= 1u << *t;
 				const auto tr = trackOf(*t);
+				auto& p = part(_p, tr);
 				std::map<int, StepValue> want;
 				for(const auto& e : list->asArray())
 				{
@@ -581,7 +613,7 @@ namespace mmDesk
 				{
 					std::string error;
 					const auto it = want.find(s);
-					if(!setStep(_p, tr, static_cast<size_t>(s), it == want.end() ? StepValue{} : it->second, error))
+					if(!setStep(p, tr, static_cast<size_t>(s), it == want.end() ? StepValue{} : it->second, error))
 					{
 						_in.a.error(error);
 						return {};
@@ -589,7 +621,7 @@ namespace mmDesk
 				}
 				if(const auto* sl = r.find("slide"); sl && sl->isArray())
 				{
-					auto& bits = slideOf(_p, tr);
+					auto& bits = slideOf(p, tr);
 					bits &= ~deskCore::stepRange(static_cast<size_t>(from), static_cast<size_t>(to));
 					for(const auto& x : sl->asArray())
 						if(const auto s = intIn(x, from, to - 1))
@@ -597,12 +629,12 @@ namespace mmDesk
 				}
 				if(const auto* lk = r.find("locks"); lk && lk->isArray())
 				{
-					for(const auto& lp : trackLocks(_p, tr))
+					for(const auto& lp : trackLocks(p, tr))
 					{
 						for(int s = from; s < to; ++s)
-							if(const auto row = ed::mmLockRow(_p, lp); row >= 0)
-								_p.lockRows[static_cast<size_t>(row)][static_cast<size_t>(s)] = MmPattern::g_noLock;
-						dropEmptyRow(_p, lp);
+							if(const auto row = ed::mmLockRow(p, lp); row >= 0)
+								p.lockRows[static_cast<size_t>(row)][static_cast<size_t>(s)] = MmPattern::g_noLock;
+						dropEmptyRow(p, lp);
 					}
 					for(const auto& x : lk->asArray())
 					{
@@ -616,7 +648,7 @@ namespace mmDesk
 							_in.a.error(where + ".locks: [page, i, s, v] with s in the range");
 							return {};
 						}
-						if(!setLock(_p, lockParam(tr, *pg, *i), static_cast<size_t>(*s), static_cast<uint8_t>(*v)))
+						if(!setLock(p, lockParam(tr, *pg, *i), static_cast<size_t>(*s), static_cast<uint8_t>(*v)))
 						{
 							_in.a.error("All 62 locked parameters are in use");
 							return {};
@@ -633,12 +665,13 @@ namespace mmDesk
 		{
 			const int t = _in.a.integer("t"), by = _in.a.integer("by");
 			const auto tr = trackOf(t);
+			auto& p = part(_p, tr);
 			const size_t len = static_cast<size_t>(patLength(_p));
 			if(by % static_cast<int>(len) == 0)
 				return _p;
-			for(auto* m : stepMasks(_p, tr))
+			for(auto* m : stepMasks(p, tr))
 				*m = deskCore::rotatedBits(*m, by, len);
-			slideOf(_p, tr) = deskCore::rotatedBits(slideOf(_p, tr), by, len);
+			slideOf(p, tr) = deskCore::rotatedBits(slideOf(p, tr), by, len);
 			const auto moveEntries = [&](auto _pool)
 			{
 				for(size_t i = 0; i < _pool.count; ++i)
@@ -656,43 +689,38 @@ namespace mmDesk
 				moveEntries(midiPool(_p));
 			else
 			{
-				deskCore::rotateRow(_p.notes[tr.t], by, len);
-				moveEntries(chordPool(_p));
+				deskCore::rotateRow(p.notes[tr.t], by, len);
+				moveEntries(chordPool(p));
 			}
-			for(const auto& lp : trackLocks(_p, tr))
-				if(const auto row = ed::mmLockRow(_p, lp); row >= 0)
-					deskCore::rotateRow(_p.lockRows[static_cast<size_t>(row)], by, len);
+			for(const auto& lp : trackLocks(p, tr))
+				if(const auto row = ed::mmLockRow(p, lp); row >= 0)
+					deskCore::rotateRow(p.lockRows[static_cast<size_t>(row)], by, len);
 			_in.note = "Rotated " + trackName(t) + (by > 0 ? " later" : " earlier");
 			return _p;
 		}
 
-		std::optional<MmPattern> doublePattern(MmPattern _p, const In& _in)
+		// The second half of one layer becomes a copy of its first _len steps. False: a note pool is full.
+		bool doublePart(MmPattern& _p, const size_t _len, const In& _in)
 		{
-			const size_t len = _p.length;
-			if(len * 2 > MmPattern::g_steps)
-			{
-				_in.a.error("A pattern of " + std::to_string(len) + " steps cannot double: 64 steps is the longest");
-				return {};
-			}
 			for(auto* masks : {&_p.amp, &_p.filter, &_p.lfo, &_p.noteOff, &_p.midiTrig, &_p.midiNoteOff, &_p.pitch, &_p.chord, &_p.midiNote,
 				&_p.slide, &_p.swing, &_p.midiSlide, &_p.midiSwing})
 				for(auto& bits : *masks)
-					bits = deskCore::doubledBits(bits, len);
+					bits = deskCore::doubledBits(bits, _len);
 			for(auto& row : _p.notes)
-				deskCore::doubleRow(row, len, MmPattern::g_noNote);
+				deskCore::doubleRow(row, _len, MmPattern::g_noNote);
 			for(size_t r = 0; r < _p.lockRowCount && r < MmPattern::g_lockRows; ++r)
-				deskCore::doubleRow(_p.lockRows[r], len, MmPattern::g_noLock);
+				deskCore::doubleRow(_p.lockRows[r], _len, MmPattern::g_noLock);
 			// the note pools: the new half's entries are copies of the first half's (a chord note belongs to a chord step)
 			const auto copyEntries = [&](auto _pool, const auto _attached, const char* _what)
 			{
-				_pool.remove([&](const ed::MmNoteEntry& _e) { return _e.step >= len && _e.step < 2 * len; });
+				_pool.remove([&](const ed::MmNoteEntry& _e) { return _e.step >= _len && _e.step < 2 * _len; });
 				std::vector<ed::MmNoteEntry> add;
 				for(size_t i = 0; i < _pool.count; ++i)
 					if(_pool.e[i] != 0xffff)
 					{
 						const auto x = ed::mmNoteEntry(_pool.e[i]);
-						if(x.step < len && _attached(x))
-							add.push_back({x.track, static_cast<uint8_t>(x.step + len), x.note});
+						if(x.step < _len && _attached(x))
+							add.push_back({x.track, static_cast<uint8_t>(x.step + _len), x.note});
 					}
 				for(const auto& x : add)
 					if(!_pool.insert(x))
@@ -706,7 +734,23 @@ namespace mmDesk
 			const auto chord = _p.chord;
 			if(!copyEntries(chordPool(_p), [&](const ed::MmNoteEntry& _x) { return _x.track < 6 && ed::mmStepSet(chord[_x.track], _x.step); }, "chord notes")
 				|| !copyEntries(midiPool(_p), [](const ed::MmNoteEntry& _x) { return _x.track < 6; }, "MIDI notes"))
+				return false;
+			return true;
+		}
+
+		std::optional<MmPattern> doublePattern(MmPattern _p, const In& _in)
+		{
+			const size_t len = _p.length;
+			if(len * 2 > MmPattern::g_steps)
+			{
+				_in.a.error("A pattern of " + std::to_string(len) + " steps cannot double: 64 steps is the longest");
 				return {};
+			}
+			if(!doublePart(_p, len, _in))
+				return {};
+			for(auto& l : _p.more)
+				if(!doublePart(l, len, _in))
+					return {};
 			_p.length = static_cast<uint8_t>(len * 2);
 			_in.note = "Doubled the pattern: " + std::to_string(len) + " to " + std::to_string(len * 2) + " steps, the new half a copy";
 			return _p;
@@ -746,7 +790,8 @@ namespace mmDesk
 				return _p;
 			}
 			const auto tr = trackOf(_in.a.integer("t"));
-			auto& x = tr.midi ? _p.midiTranspose : _p.transpose;
+			auto& p = part(_p, tr);
+			auto& x = tr.midi ? p.midiTranspose : p.transpose;
 			if(_in.a.has("v"))
 				x.track[tr.t] = static_cast<int8_t>(_in.a.integer("v"));
 			if(_in.a.has("scale"))
@@ -759,7 +804,8 @@ namespace mmDesk
 		std::optional<MmPattern> arp(MmPattern _p, const In& _in)
 		{
 			const auto tr = trackOf(_in.a.integer("t"));
-			auto& a = tr.midi ? _p.midiArp : _p.arp;
+			auto& p = part(_p, tr);
+			auto& a = tr.midi ? p.midiArp : p.arp;
 			const auto& f = _in.a.text("field");
 			const int v = _in.a.integer("v");
 			const auto within = [&](const int _min, const int _max)
@@ -806,18 +852,18 @@ namespace mmDesk
 		{
 			int track, rows, from, to;
 		};
-		std::string tracksName(const int _t, const int _rows)
+		std::string tracksName(const MmPattern& _p, const int _t, const int _rows)
 		{
-			return _rows == 1 ? trackName(_t) : trackName(_t) + "-" + trackName(_t + _rows - 1);
+			return _rows == 1 ? trackName(_t) : trackName(_t) + "-" + trackName(trackOnRow(_p, rowOf(_p, _t) + _rows - 1));
 		}
-		std::string rangeName(const StepRange& _r)
+		std::string rangeName(const MmPattern& _p, const StepRange& _r)
 		{
-			return tracksName(_r.track, _r.rows) + ", steps " + std::to_string(_r.from + 1) + "-" + std::to_string(_r.to);
+			return tracksName(_p, _r.track, _r.rows) + ", steps " + std::to_string(_r.from + 1) + "-" + std::to_string(_r.to);
 		}
-		std::optional<StepRange> stepRange(const In& _in)
+		std::optional<StepRange> stepRange(const MmPattern& _p, const In& _in)
 		{
 			const int t = _in.a.integer("t"), n = _in.a.has("n") ? _in.a.integer("n") : 1, from = _in.a.integer("from"), to = _in.a.integer("to");
-			if(t + n > 12)
+			if(rowOf(_p, t) + n > rowCount(_p))
 			{
 				_in.a.error("n: " + std::to_string(n) + " tracks from " + trackName(t) + " go past M6");
 				return {};
@@ -835,25 +881,26 @@ namespace mmDesk
 		{
 			Clipboard::Steps c;
 			c.length = static_cast<size_t>(_r.to - _r.from);
-			for(int t = _r.track; t < _r.track + _r.rows; ++t)
+			for(int i = 0; i < _r.rows; ++i)
 			{
-				const auto tr = trackOf(t);
+				const auto tr = trackOf(trackOnRow(_p, rowOf(_p, _r.track) + i));
+				const auto& p = part(_p, tr);
 				Clipboard::Steps::Row row;
 				row.midi = tr.midi;
-				const auto locks = trackLocks(_p, tr);
-				const auto slide = tr.midi ? _p.midiSlide[tr.t] : _p.slide[tr.t];
+				const auto locks = trackLocks(p, tr);
+				const auto slide = tr.midi ? p.midiSlide[tr.t] : p.slide[tr.t];
 				for(int s = _r.from; s < _r.to; ++s)
 				{
 					const auto rel = static_cast<uint8_t>(s - _r.from);
-					row.steps.push_back(stepAt(_p, tr, static_cast<size_t>(s)));
+					row.steps.push_back(stepAt(p, tr, static_cast<size_t>(s)));
 					if(ed::mmStepSet(slide, static_cast<size_t>(s)))
 						row.slide |= ed::mmStepBit(rel);
 					for(const auto& lp : locks)
 					{
-						const auto lr = ed::mmLockRow(_p, lp);
+						const auto lr = ed::mmLockRow(p, lp);
 						if(lr < 0)
 							continue;
-						const auto v = _p.lockRows[static_cast<size_t>(lr)][static_cast<size_t>(s)];
+						const auto v = p.lockRows[static_cast<size_t>(lr)][static_cast<size_t>(s)];
 						if(v != MmPattern::g_noLock)
 							row.locks[{lp.page, lp.param}][rel] = v;
 					}
@@ -887,13 +934,14 @@ namespace mmDesk
 		// (and the error) when no row has a track of its kind, or a note pool is full.
 		bool putSteps(MmPattern& _p, const Clipboard::Steps& _c, const int _track, const int _at, const size_t _span, const In& _in, Put& _put)
 		{
-			_put.land = deskCore::blockLanding(_c.rows.size(), _span, static_cast<size_t>(_track), static_cast<size_t>(_at), 12,
+			_put.land = deskCore::blockLanding(_c.rows.size(), _span, static_cast<size_t>(rowOf(_p, _track)), static_cast<size_t>(_at), static_cast<size_t>(rowCount(_p)),
 				static_cast<size_t>(patLength(_p)));
 			const auto* kit = kitOf(_in.docs, _p);
 			for(size_t r = 0; r < _put.land.rows; ++r)
 			{
 				const auto& row = _c.rows[r];
-				const auto tr = trackOf(_track + static_cast<int>(r));
+				const auto tr = trackOf(trackOnRow(_p, rowOf(_p, _track) + static_cast<int>(r)));
+				auto& p = part(_p, tr);
 				if(row.midi != tr.midi)
 				{
 					++_put.otherKind;
@@ -901,19 +949,19 @@ namespace mmDesk
 				}
 				// what the steps under the row held goes: their locks too (a step that stays a trig would keep them)
 				for(size_t k = 0; k < _put.land.steps; ++k)
-					clearStepLocks(_p, tr, static_cast<size_t>(_at) + k);
+					clearStepLocks(p, tr, static_cast<size_t>(_at) + k);
 				std::string error;
 				for(size_t k = 0; k < _put.land.steps; ++k)
 				{
 					const auto s = static_cast<size_t>(_at) + k;
-					if(!setStep(_p, tr, s, k < row.steps.size() ? row.steps[k] : StepValue{}, error))
+					if(!setStep(p, tr, s, k < row.steps.size() ? row.steps[k] : StepValue{}, error))
 					{
 						_in.a.error(error);
 						return false;
 					}
-					setBit(slideOf(_p, tr), s, row.slide >> k & 1);
+					setBit(slideOf(p, tr), s, row.slide >> k & 1);
 				}
-				const auto* machine = kit && !tr.midi ? ed::mmMachine(kit->machines[tr.t]) : nullptr;
+				const auto* machine = kit && !tr.midi ? ed::mmMachine(part(*kit, tr).machines[tr.t]) : nullptr;
 				for(const auto& [param, steps] : row.locks)
 				{
 					// a synthesis page parameter this track's machine does not have is skipped
@@ -925,9 +973,9 @@ namespace mmDesk
 					for(const auto& [rel, v] : steps)
 					{
 						const auto s = static_cast<size_t>(_at) + rel;
-						if(rel >= _put.land.steps || !ed::mmStepSet(holds(_p, tr), s))
+						if(rel >= _put.land.steps || !ed::mmStepSet(holds(p, tr), s))
 							continue;
-						if(!setLock(_p, lockParam(tr, param.first, param.second), s, v))
+						if(!setLock(p, lockParam(tr, param.first, param.second), s, v))
 							++_put.full;
 					}
 				}
@@ -941,7 +989,7 @@ namespace mmDesk
 		}
 		std::string putNote(const std::string& _verb, const Put& _put, const int _track, const int _at, const MmPattern& _p)
 		{
-			auto note = deskCore::blockNote(_verb, tracksName(_track, static_cast<int>(_put.land.rows)), static_cast<size_t>(_at), _put.land,
+			auto note = deskCore::blockNote(_verb, tracksName(_p, _track, static_cast<int>(_put.land.rows)), static_cast<size_t>(_at), _put.land,
 				static_cast<size_t>(patLength(_p)), "M6");
 			if(_put.otherKind)
 				note += ". " + std::to_string(_put.otherKind) + " track(s) of the other kind left out: synth steps paste onto synth tracks, MIDI steps onto MIDI tracks";
@@ -962,18 +1010,18 @@ namespace mmDesk
 
 		std::optional<MmPattern> clearSteps(MmPattern _p, const In& _in)
 		{
-			const auto r = stepRange(_in);
+			const auto r = stepRange(_p, _in);
 			if(!r)
 				return {};
 			std::string error;
-			for(int t = r->track; t < r->track + r->rows; ++t)
+			for(int i = 0; i < r->rows; ++i)
 			{
-				const auto tr = trackOf(t);
+				const auto tr = trackOf(trackOnRow(_p, rowOf(_p, r->track) + i));
 				for(int s = r->from; s < r->to; ++s)
 					setStep(_p, tr, static_cast<size_t>(s), StepValue{}, error);
 				slideOf(_p, tr) &= ~deskCore::stepRange(static_cast<size_t>(r->from), static_cast<size_t>(r->to));
 			}
-			_in.note = "Cleared " + rangeName(*r);
+			_in.note = "Cleared " + rangeName(_p, *r);
 			return _p;
 		}
 
@@ -990,30 +1038,39 @@ namespace mmDesk
 
 		std::optional<MmPattern> clearStepLocks(MmPattern _p, const In& _in)
 		{
-			const auto r = stepRange(_in);
+			const auto r = stepRange(_p, _in);
 			if(!r)
 				return {};
-			size_t before = 0, after = 0;
-			for(const auto& lp : ed::mmLockParams(_p))
-				if(const auto row = ed::mmLockRow(_p, lp); row >= 0)
-					before += static_cast<size_t>(std::count_if(_p.lockRows[static_cast<size_t>(row)].begin(), _p.lockRows[static_cast<size_t>(row)].end(), [](const uint8_t _v) { return _v != MmPattern::g_noLock; }));
-			for(int t = r->track; t < r->track + r->rows; ++t)
+			// how many locks the pattern holds
+			const auto count = [&]
+			{
+				size_t n = 0;
+				const auto add = [&n](const MmPattern& _l)
+				{
+					for(size_t row = 0; row < std::min<size_t>(ed::mmLockParams(_l).size(), MmPattern::g_lockRows); ++row)
+						n += MmPattern::g_steps - static_cast<size_t>(std::count(_l.lockRows[row].begin(), _l.lockRows[row].end(), MmPattern::g_noLock));
+				};
+				add(_p);
+				for(const auto& l : _p.more)
+					add(l);
+				return n;
+			};
+			const auto before = count();
+			for(int i = 0; i < r->rows; ++i)
 				for(int s = r->from; s < r->to; ++s)
-					clearStepLocks(_p, trackOf(t), static_cast<size_t>(s));
-			for(const auto& lp : ed::mmLockParams(_p))
-				if(const auto row = ed::mmLockRow(_p, lp); row >= 0)
-					after += static_cast<size_t>(std::count_if(_p.lockRows[static_cast<size_t>(row)].begin(), _p.lockRows[static_cast<size_t>(row)].end(), [](const uint8_t _v) { return _v != MmPattern::g_noLock; }));
-			_in.note = before == after ? rangeName(*r) + ": no locks" : "Cleared " + std::to_string(before - after) + " lock(s) of " + rangeName(*r) + "; the notes stay";
+					clearStepLocks(_p, trackOf(trackOnRow(_p, rowOf(_p, r->track) + i)), static_cast<size_t>(s));
+			const auto after = count();
+			_in.note = before == after ? rangeName(_p, *r) + ": no locks" : "Cleared " + std::to_string(before - after) + " lock(s) of " + rangeName(_p, *r) + "; the notes stay";
 			return _p;
 		}
 
 		std::optional<MmPattern> copySteps(MmPattern _p, const In& _in)
 		{
-			const auto r = stepRange(_in);
+			const auto r = stepRange(_p, _in);
 			if(!r)
 				return {};
 			_in.clip.steps = takeSteps(_p, *r);
-			_in.note = "Copied " + rangeName(*r);
+			_in.note = "Copied " + rangeName(_p, *r);
 			return _p;
 		}
 
@@ -1046,7 +1103,7 @@ namespace mmDesk
 		// down, so a drop over its own source is fine.
 		std::optional<MmPattern> copyStepsTo(MmPattern _p, const In& _in)
 		{
-			const auto r = stepRange(_in);
+			const auto r = stepRange(_p, _in);
 			if(!r)
 				return {};
 			const int at = _in.a.integer("at"), dt = _in.a.has("dt") ? _in.a.integer("dt") : r->track;
@@ -1054,7 +1111,7 @@ namespace mmDesk
 			Put put;
 			if(!putAt(_p, _in, at) || !putSteps(_p, block, dt, at, block.length, _in, put))
 				return {};
-			_in.note = putNote("Copied " + rangeName(*r) + " to", put, dt, at, _p);
+			_in.note = putNote("Copied " + rangeName(_p, *r) + " to", put, dt, at, _p);
 			return _p;
 		}
 
@@ -1071,7 +1128,8 @@ namespace mmDesk
 		// ---- the kit that plays (its working kit) ----
 		std::optional<MmKit> level(MmKit _k, const In& _in)
 		{
-			_k.levels[static_cast<size_t>(_in.a.integer("t"))] = static_cast<uint8_t>(_in.a.integer("v"));
+			const auto tr = trackOf(_in.a.integer("t"));
+			part(_k, tr).levels[tr.t] = static_cast<uint8_t>(_in.a.integer("v"));
 			return _k;
 		}
 
@@ -1079,10 +1137,12 @@ namespace mmDesk
 		// mmEditorProbeFirmwareTest inputs)
 		std::optional<MmKit> route(MmKit _k, const In& _in)
 		{
-			const auto t = static_cast<size_t>(_in.a.integer("t"));
-			ed::mmSetKitOutputs(_k, t, static_cast<uint8_t>(_in.a.integer("out")));
-			if(const auto* m = ed::mmMachine(_k.machines[t]); !m || !m->fx)
-				ed::mmSetKitInput(_k, t, std::nullopt);
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
+			const size_t t = tr.t;
+			ed::mmSetKitOutputs(k, t, static_cast<uint8_t>(_in.a.integer("out")));
+			if(const auto* m = ed::mmMachine(k.machines[t]); !m || !m->fx)
+				ed::mmSetKitInput(k, t, std::nullopt);
 			return _k;
 		}
 
@@ -1090,14 +1150,16 @@ namespace mmDesk
 		// mmEditorProbeFirmwareTest inputs)
 		std::optional<MmKit> input(MmKit _k, const In& _in)
 		{
-			const auto t = static_cast<size_t>(_in.a.integer("t"));
-			const auto* m = ed::mmMachine(_k.machines[t]);
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
+			const size_t t = tr.t;
+			const auto* m = ed::mmMachine(k.machines[t]);
 			if(!m || !m->fx)
 			{
-				_in.a.error("only an FX machine takes an input; " + trackName(static_cast<int>(t)) + " is " + (m ? m->name : std::string("?")));
+				_in.a.error("only an FX machine takes an input; " + trackName(_in.a.integer("t")) + " is " + (m ? m->name : std::string("?")));
 				return {};
 			}
-			ed::mmSetKitInput(_k, t, static_cast<uint8_t>(_in.a.integer("v")));
+			ed::mmSetKitInput(k, t, static_cast<uint8_t>(_in.a.integer("v")));
 			return _k;
 		}
 
@@ -1112,7 +1174,7 @@ namespace mmDesk
 			if(tr.midi)
 				_k.tracks[tr.t].midi[i] = v;
 			else
-				_k.tracks[tr.t].pages[static_cast<size_t>(*page)][i] = v;
+				part(_k, tr).tracks[tr.t].pages[static_cast<size_t>(*page)][i] = v;
 			return _k;
 		}
 
@@ -1124,7 +1186,14 @@ namespace mmDesk
 				_in.a.error("A track does not forward its notes to itself");
 				return {};
 			}
-			_k.trigPos[static_cast<size_t>(t)] = _in.a.has("v") ? static_cast<uint8_t>(_in.a.integer("v")) : MmKit::g_noTrigPos;
+			const int to = _in.a.integer("v");
+			if(_in.a.has("v") && (!ed::mmIsSynth(to) || (ed::mmIsMore(to) && !ed::mmIsMore(t))))
+			{
+				_in.a.error("v: T1-T6 forward their notes to one of T1-T6, as on the machine; T7-T16 to any of the sixteen");
+				return {};
+			}
+			const auto tr = trackOf(t);
+			part(_k, tr).trigPos[tr.t] = _in.a.has("v") ? static_cast<uint8_t>(ed::mmPlaceOf(to)) : MmKit::g_noTrigPos;
 			return _k;
 		}
 
@@ -1135,17 +1204,20 @@ namespace mmDesk
 
 		std::optional<MmKit> legato(MmKit _k, const In& _in)
 		{
-			const int t = _in.a.integer("t");
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
 			const auto& env = _in.a.text("env");
-			auto& mask = env == "amp" ? _k.legatoAmp : env == "filter" ? _k.legatoFilter : _k.legatoLfo;
-			mask = withBit(mask, t, _in.a.flag("on"));
+			auto& mask = env == "amp" ? k.legatoAmp : env == "filter" ? k.legatoFilter : k.legatoLfo;
+			mask = withBit(mask, tr.t, _in.a.flag("on"));
 			return _k;
 		}
 
 		std::optional<MmKit> portamento(MmKit _k, const In& _in)
 		{
 			// set = ALWAYS, clear = ONLY LEGATO (mm-data-contract.md 4.2, trackMasks)
-			_k.portamentoMask = withBit(_k.portamentoMask, _in.a.integer("t"), _in.a.text("v") == "always");
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
+			k.portamentoMask = withBit(k.portamentoMask, tr.t, _in.a.text("v") == "always");
 			return _k;
 		}
 
@@ -1220,7 +1292,7 @@ namespace mmDesk
 		// Track _t gets machine _id with its SYN defaults; without _keepFx its other pages go neutral too. A processing
 		// machine on a track that had none listens (INP A+B on track 1, the neighbour on the others) and lets the sound
 		// through (B-166: AMP DEC and REL at 64, as the hardware starts an FX machine).
-		void assignMachine(MmKit& _k, const size_t _t, const uint8_t _id, const bool _keepFx)
+		void assignMachine(MmKit& _k, const size_t _t, const uint8_t _id, const bool _keepFx, const bool _first)
 		{
 			const auto* was = ed::mmMachine(_k.machines[_t]);
 			const auto* m = ed::mmMachine(_id);
@@ -1231,7 +1303,7 @@ namespace mmDesk
 					_k.tracks[_t].pages[pg] = neutralPage(pg);
 			if(m && m->fx && !(was && was->fx))
 			{
-				ed::mmSetKitInput(_k, _t, static_cast<uint8_t>(_t == 0 ? 3 : 0));
+				ed::mmSetKitInput(_k, _t, static_cast<uint8_t>(_first ? 3 : 0));
 				_k.tracks[_t].pages[1][2] = 64;
 				_k.tracks[_t].pages[1][3] = 64;
 			}
@@ -1239,7 +1311,9 @@ namespace mmDesk
 
 		std::optional<MmKit> machine(MmKit _k, const In& _in)
 		{
-			const auto t = static_cast<size_t>(_in.a.integer("t"));
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
+			const size_t t = tr.t;
 			const auto id = _in.a.integer("model");
 			const auto* m = ed::mmMachine(static_cast<uint8_t>(id));
 			if(!m)
@@ -1247,29 +1321,33 @@ namespace mmDesk
 				_in.a.error("model: " + std::to_string(id) + " is not an OS 1.32B machine");
 				return {};
 			}
-			assignMachine(_k, t, static_cast<uint8_t>(id), !_in.a.has("keepFx") || _in.a.flag("keepFx"));
-			_in.note = trackName(static_cast<int>(t)) + " is " + m->name;
+			assignMachine(k, t, static_cast<uint8_t>(id), !_in.a.has("keepFx") || _in.a.flag("keepFx"), !tr.layer && !t);
+			_in.note = trackName(_in.a.integer("t")) + " is " + m->name;
 			return _k;
 		}
 
 		// CLEAR MACHINE: GND-SIN with every page at its start.
 		std::optional<MmKit> clearSound(MmKit _k, const In& _in)
 		{
-			const auto t = static_cast<size_t>(_in.a.integer("t"));
-			assignMachine(_k, t, 1, false);
-			_in.note = trackName(static_cast<int>(t)) + " is GND-SIN again";
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
+			const size_t t = tr.t;
+			assignMachine(k, t, 1, false, false);
+			_in.note = trackName(_in.a.integer("t")) + " is GND-SIN again";
 			return _k;
 		}
 
 		std::optional<MmKit> copySound(MmKit _k, const In& _in)
 		{
-			const auto t = static_cast<size_t>(_in.a.integer("t"));
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
+			const size_t t = tr.t;
 			Clipboard::Sound c;
-			c.machine = _k.machines[t];
-			c.pages = _k.tracks[t].pages;
+			c.machine = k.machines[t];
+			c.pages = k.tracks[t].pages;
 			_in.clip.sound = c;
 			const auto* m = ed::mmMachine(c.machine);
-			_in.note = "Copied " + trackName(static_cast<int>(t)) + ": " + (m ? m->name : "its machine") + " and its seven pages";
+			_in.note = "Copied " + trackName(_in.a.integer("t")) + ": " + (m ? m->name : "its machine") + " and its seven pages";
 			return _k;
 		}
 
@@ -1280,11 +1358,13 @@ namespace mmDesk
 				_in.a.error("Copy a machine first");
 				return {};
 			}
-			const auto t = static_cast<size_t>(_in.a.integer("t"));
-			_k.machines[t] = _in.clip.sound->machine;
-			_k.tracks[t].pages = _in.clip.sound->pages;
-			const auto* m = ed::mmMachine(_k.machines[t]);
-			_in.note = "Pasted " + std::string(m ? m->name : "the machine") + " onto " + trackName(static_cast<int>(t));
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
+			const size_t t = tr.t;
+			k.machines[t] = _in.clip.sound->machine;
+			k.tracks[t].pages = _in.clip.sound->pages;
+			const auto* m = ed::mmMachine(k.machines[t]);
+			_in.note = "Pasted " + std::string(m ? m->name : "the machine") + " onto " + trackName(_in.a.integer("t"));
 			return _k;
 		}
 
@@ -1302,34 +1382,35 @@ namespace mmDesk
 				_in.a.error("kit " + std::to_string(_k.position + 1) + " is not read from its slot yet");
 				return {};
 			}
-			const auto& s = it->second;
 			const auto tr = trackOf(t);
+			const auto& s = part(it->second, tr);
+			auto& m = part(_k, tr);
 			const size_t k = tr.t;
 			if(tr.midi)
-				_k.tracks[k].midi = s.tracks[k].midi;
+				m.tracks[k].midi = s.tracks[k].midi;
 			else
 			{
-				_k.machines[k] = s.machines[k];
-				_k.tracks[k].pages = s.tracks[k].pages;
-				_k.levels[k] = s.levels[k];
-				_k.routing[k] = s.routing[k];
-				const auto bus = [](const MmKit& _m) { return static_cast<unsigned>((_m.x1cd[1] << 8) | _m.x1cd[2]); };
+				m.machines[k] = s.machines[k];
+				m.tracks[k].pages = s.tracks[k].pages;
+				m.levels[k] = s.levels[k];
+				m.routing[k] = s.routing[k];
+				const auto bus = [](const MmKit& _of) { return static_cast<unsigned>((_of.x1cd[1] << 8) | _of.x1cd[2]); };
 				const auto mine = static_cast<unsigned>(3u << (2 * k));
-				const auto word = (bus(_k) & ~mine) | (bus(s) & mine);
-				_k.x1cd[1] = static_cast<uint8_t>(word >> 8);
-				_k.x1cd[2] = static_cast<uint8_t>(word & 0xff);
-				_k.assignPage[k] = s.assignPage[k];
-				_k.assignDest[k] = s.assignDest[k];
-				_k.assignAdd[k] = s.assignAdd[k];
-				_k.trigPos[k] = s.trigPos[k];
+				const auto word = (bus(m) & ~mine) | (bus(s) & mine);
+				m.x1cd[1] = static_cast<uint8_t>(word >> 8);
+				m.x1cd[2] = static_cast<uint8_t>(word & 0xff);
+				m.assignPage[k] = s.assignPage[k];
+				m.assignDest[k] = s.assignDest[k];
+				m.assignAdd[k] = s.assignAdd[k];
+				m.trigPos[k] = s.trigPos[k];
 				const auto bit = [k](uint8_t& _mine, const uint8_t _stored) { _mine = static_cast<uint8_t>((_mine & ~(1u << k)) | (_stored & (1u << k))); };
-				bit(_k.mirrorMask, s.mirrorMask);
-				bit(_k.lpfMask, s.lpfMask);
-				bit(_k.hpfMask, s.hpfMask);
-				bit(_k.portamentoMask, s.portamentoMask);
-				bit(_k.legatoAmp, s.legatoAmp);
-				bit(_k.legatoFilter, s.legatoFilter);
-				bit(_k.legatoLfo, s.legatoLfo);
+				bit(m.mirrorMask, s.mirrorMask);
+				bit(m.lpfMask, s.lpfMask);
+				bit(m.hpfMask, s.hpfMask);
+				bit(m.portamentoMask, s.portamentoMask);
+				bit(m.legatoAmp, s.legatoAmp);
+				bit(m.legatoFilter, s.legatoFilter);
+				bit(m.legatoLfo, s.legatoLfo);
 			}
 			_in.note = trackName(t) + " is back as kit " + std::to_string(_k.position + 1) + " stores it";
 			return _k;
@@ -1339,9 +1420,9 @@ namespace mmDesk
 		std::optional<MmKit> params(MmKit _k, const In& _in)
 		{
 			const auto& values = _in.a.value("values")->asArray();
-			if(values.size() > 6 * 8 * 8)
+			if(values.size() > ed::g_mmAllTracks * 7 * 8 + 6 * 8)
 			{
-				_in.a.error("values: at most 384 (every value of the kit once)");
+				_in.a.error("values: at most 944 (every value of the kit once)");
 				return {};
 			}
 			for(size_t j = 0; j < values.size(); ++j)
@@ -1354,16 +1435,17 @@ namespace mmDesk
 						return {};
 					return static_cast<int>(a[_i].asNumber());
 				};
-				const auto t = num(0, 0, 11), pg = num(1, 0, 7), i = num(2, 0, 7), v = num(3, 0, 127);
-				if(!t || !pg || !i || !v || (*t >= 6) != (*pg == 7))
+				const auto t = num(0, 0, _k.more.empty() ? 11 : ed::g_mmTrackEnd - 1), pg = num(1, 0, 7), i = num(2, 0, 7), v = num(3, 0, 127);
+				if(!t || !pg || !i || !v || !ed::mmIsSynth(*t) != (*pg == 7))
 				{
-					_in.a.error("values[" + std::to_string(j) + "]: expected [t 0-11, page (a synth track 0-6, a MIDI track 7), i 0-7, v 0-127]");
+					_in.a.error("values[" + std::to_string(j) + "]: expected [t, page (a synth track 0-6, a MIDI track 7), i 0-7, v 0-127]");
 					return {};
 				}
-				if(*t >= 6)
-					_k.tracks[static_cast<size_t>(*t - 6)].midi[static_cast<size_t>(*i)] = static_cast<uint8_t>(*v);
+				const auto tr = trackOf(*t);
+				if(tr.midi)
+					_k.tracks[tr.t].midi[static_cast<size_t>(*i)] = static_cast<uint8_t>(*v);
 				else
-					_k.tracks[static_cast<size_t>(*t)].pages[static_cast<size_t>(*pg)][static_cast<size_t>(*i)] = static_cast<uint8_t>(*v);
+					part(_k, tr).tracks[tr.t].pages[static_cast<size_t>(*pg)][static_cast<size_t>(*i)] = static_cast<uint8_t>(*v);
 			}
 			return _k;
 		}
@@ -1372,7 +1454,9 @@ namespace mmDesk
 		// row 0-1) gets its page, dest and add; and the track's MIRROR, HPF and LPF switches.
 		std::optional<MmKit> assign(MmKit _k, const In& _in)
 		{
-			const auto t = static_cast<size_t>(_in.a.integer("t"));
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
+			const size_t t = tr.t;
 			const bool row = _in.a.has("page") || _in.a.has("dest") || _in.a.has("add");
 			const bool flags = _in.a.has("mirror") || _in.a.has("hpf") || _in.a.has("lpf");
 			if(!row && !flags)
@@ -1388,18 +1472,18 @@ namespace mmDesk
 					return {};
 				}
 				const auto at = static_cast<size_t>(_in.a.integer("src") * 2 + _in.a.integer("row"));
-				if(_in.a.has("page")) _k.assignPage[t][at] = static_cast<uint8_t>(_in.a.integer("page"));
-				if(_in.a.has("dest")) _k.assignDest[t][at] = static_cast<uint8_t>(_in.a.integer("dest"));
-				if(_in.a.has("add")) _k.assignAdd[t][at] = static_cast<int8_t>(_in.a.integer("add"));
+				if(_in.a.has("page")) k.assignPage[t][at] = static_cast<uint8_t>(_in.a.integer("page"));
+				if(_in.a.has("dest")) k.assignDest[t][at] = static_cast<uint8_t>(_in.a.integer("dest"));
+				if(_in.a.has("add")) k.assignAdd[t][at] = static_cast<int8_t>(_in.a.integer("add"));
 			}
 			const auto bit = [&](uint8_t& _mask, const char* _key)
 			{
 				if(_in.a.has(_key))
 					_mask = static_cast<uint8_t>(_in.a.flag(_key) ? _mask | (1u << t) : _mask & ~(1u << t));
 			};
-			bit(_k.mirrorMask, "mirror");
-			bit(_k.hpfMask, "hpf");
-			bit(_k.lpfMask, "lpf");
+			bit(k.mirrorMask, "mirror");
+			bit(k.hpfMask, "hpf");
+			bit(k.lpfMask, "lpf");
 			return _k;
 		}
 
@@ -1407,8 +1491,12 @@ namespace mmDesk
 		std::optional<MmKit> multiEnv(MmKit _k, const In& _in)
 		{
 			const auto i = static_cast<size_t>(_in.a.integer("i"));
+			const auto v = static_cast<uint8_t>(_in.a.integer("v"));
 			for(auto& tr : _k.tracks)
-				tr.multiEnv[i] = static_cast<uint8_t>(_in.a.integer("v"));
+				tr.multiEnv[i] = v;
+			for(auto& l : _k.more)
+				for(auto& tr : l.tracks)
+					tr.multiEnv[i] = v;
 			return _k;
 		}
 
@@ -1493,7 +1581,7 @@ namespace mmDesk
 			_v.midi = tr.midi;
 			if(_p)
 			{
-				auto p = *_p;
+				auto p = part(*_p, tr);
 				_v.steps.clear();
 				for(size_t s = 0; s < MmPattern::g_steps; ++s)
 					_v.steps.push_back(stepAt(p, tr, s));
@@ -1521,8 +1609,8 @@ namespace mmDesk
 			}
 			if(_k && !tr.midi)
 			{
-				_v.sound.machine = _k->machines[tr.t];
-				_v.sound.pages = _k->tracks[tr.t].pages;
+				_v.sound.machine = part(*_k, tr).machines[tr.t];
+				_v.sound.pages = part(*_k, tr).tracks[tr.t].pages;
 			}
 		}
 
@@ -1531,7 +1619,7 @@ namespace mmDesk
 			const auto tr = trackOf(_t);
 			if(_p)
 			{
-				auto& p = *_p;
+				auto& p = part(*_p, tr);
 				std::string error;
 				size_t lost = 0;
 				if(has(_m, PartNotes))
@@ -1565,7 +1653,7 @@ namespace mmDesk
 				{
 					for(const auto& lp : trackLocks(p, tr))
 						removeRow(p, static_cast<size_t>(ed::mmLockRow(p, lp)));
-					const auto* machine = _k && !tr.midi ? ed::mmMachine(_k->machines[tr.t]) : nullptr;
+					const auto* machine = _k && !tr.midi ? ed::mmMachine(part(*_k, tr).machines[tr.t]) : nullptr;
 					size_t noTrig = 0, noParam = 0, full = 0;
 					for(const auto& [param, steps] : _v.locks)
 					{
@@ -1612,8 +1700,8 @@ namespace mmDesk
 			}
 			if(_k && has(_m, PartSound) && !tr.midi)
 			{
-				_k->machines[tr.t] = _v.sound.machine;
-				_k->tracks[tr.t].pages = _v.sound.pages;
+				part(*_k, tr).machines[tr.t] = _v.sound.machine;
+				part(*_k, tr).tracks[tr.t].pages = _v.sound.pages;
 			}
 		}
 
@@ -1622,7 +1710,7 @@ namespace mmDesk
 			const auto tr = trackOf(_t);
 			if(_p)
 			{
-				auto& p = *_p;
+				auto& p = part(*_p, tr);
 				std::string error;
 				if(has(_m, PartNotes))
 				{
@@ -1661,19 +1749,37 @@ namespace mmDesk
 				}
 			}
 			if(_k && has(_m, PartSound) && !tr.midi)
-				assignMachine(*_k, tr.t, 1, false);	// CLEAR MACHINE: GND-SIN
+				assignMachine(part(*_k, tr), tr.t, 1, false, false);	// CLEAR MACHINE: GND-SIN
 		}
 
 		using TrackSpec = deskCore::trackParts::Spec<MmPattern, MmKit, Clipboard::Track>;
 		const TrackSpec& trackSpec()
 		{
-			static const TrackSpec spec{trackParts(), 12, trackName, trackRefuse, trackTake, trackPut, trackClear};
+			static const TrackSpec spec{trackParts(), ed::g_mmTrackEnd, trackName, trackRefuse, trackTake, trackPut, trackClear};
 			return spec;
 		}
 
 		// trackCopy, trackPaste, trackClear: the pattern (p) and the kit that plays (k) the parts need (the kit that plays is
 		// read for a lock's parameter even when no kit part is named), the run (deskCore), then one change a document it
 		// changed (one undo step).
+		// Does the command name one of T7-T16 while the document has none (the ROM engine, a real Monomachine)?
+		template<typename Doc>
+		bool hasTracks(const Doc& _doc, const Value& _command, std::vector<std::string>& _errors)
+		{
+			const auto more = [](const Value* const _v) { return _v && _v->isNumber() && _v->asNumber() >= ed::g_mmMoreFirst; };
+			const auto any = [&](const char* const _key, const auto& _of)
+			{
+				const auto* const v = _command.find(_key);
+				return v && v->isArray() && std::any_of(v->asArray().begin(), v->asArray().end(), [&](const Value& _x) { return more(_of(_x)); });
+			};
+			const auto first = [](const Value& _x) { return _x.isArray() && !_x.asArray().empty() ? &_x.asArray()[0] : nullptr; };
+			if(!_doc.more.empty() || !(more(_command.find("t")) || more(_command.find("dt"))
+				|| any("rows", [](const Value& _x) { return _x.isObject() ? _x.find("t") : nullptr; }) || any("values", first) || any("to", [](const Value& _x) { return &_x; })))
+				return true;
+			_errors.emplace_back("T7-T16 are there on our own engine only: this one has the Monomachine's six tracks");
+			return false;
+		}
+
 		EditResult applyTrack(const Documents& _docs, const Value& _command, Clipboard& _clipboard, const EditContext& _context)
 		{
 			namespace tp = deskCore::trackParts;
@@ -1707,6 +1813,8 @@ namespace mmDesk
 				else
 					r.errors.emplace_back("the kit that plays is not read yet");
 			}
+			if((pattern && !hasTracks(*pattern, _command, r.errors)) || (kit && !hasTracks(*kit, _command, r.errors)))
+				return r;
 			if(!r.errors.empty())
 				return r;
 			const auto before = pattern;
@@ -1950,18 +2058,39 @@ namespace mmDesk
 		// ---- a song: its rows edited as the contract's rows (deskCore::songRows, as on the Machinedrum); the codec
 		// makes them the song's bytes again. The bytes after END stay where they are (residue, kept as the firmware
 		// left it); a row that is no longer used becomes zeros. ----
-		std::optional<MmSong> editSong(const MmSong& _s, const deskCore::songRows::Fn _fn, const In& _in)
+		std::optional<MmSong> editSong(const MmSong& _s, const deskCore::songRows::Fn _fn, const std::string& _op, const In& _in)
 		{
 			const auto doc = ed::mmSongToJson(_s);
 			const auto* rowsValue = doc.find("rows");
-			const deskCore::songRows::Rows rows = rowsValue ? rowsValue->asArray() : deskCore::songRows::Rows{};
+			deskCore::songRows::Rows rows = rowsValue ? rowsValue->asArray() : deskCore::songRows::Rows{};
+			// a row carries what T7-T16 have in it: more [{mutes, trackTranspose}, ...], a layer each
+			for(size_t i = 0; i < rows.size() && !_s.more.empty(); ++i)
+			{
+				Value more = Value::array();
+				for(const auto& l : _s.more)
+				{
+					const auto& b = l.rows[i].bytes;
+					Value tracks = Value::array();
+					for(size_t t = 0; t < 6; ++t)
+						tracks.push(static_cast<int8_t>(b[ed::mmSongRow::g_trackTranspose + t]));
+					Value o = Value::object();
+					o.set("mutes", b[ed::mmSongRow::g_mutes]);
+					o.set("trackTranspose", std::move(tracks));
+					more.push(std::move(o));
+				}
+				rows[i].set("more", std::move(more));
+			}
 			std::vector<std::string> errors;
 			const deskCore::songRows::Edit e{_in.a.command(), errors, _in.note, _in.clip.songRow, MmSong::g_rows};
-			const auto edited = _fn(rows, e);
+			auto edited = _fn(rows, e);
 			for(auto& x : errors)
 				_in.a.error(std::move(x));
 			if(!edited)
 				return {};
+			// a row set without a word about T7-T16 keeps what they had
+			if(_op == "rowSet" && !_s.more.empty())
+				if(const auto i = static_cast<size_t>(_in.a.integer("i")); i < edited->size() && i < rows.size() && !(*edited)[i].find("more"))
+					(*edited)[i].set("more", *rows[i].find("more"));
 			if(*edited == rows)
 				return _s;
 			auto temp = deskCore::songRows::withMember(doc, "rows", Value(Value::Array(edited->begin(), edited->end())));
@@ -1981,6 +2110,22 @@ namespace mmDesk
 				out.rows[i] = read->rows[i];
 			for(size_t i = now; i < was; ++i)
 				out.rows[i].bytes = {};
+			for(size_t l = 0; l < out.more.size(); ++l)
+				for(size_t i = 0; i < std::max(was, now); ++i)
+				{
+					auto& b = out.more[l].rows[i].bytes;
+					b = {};
+					const auto* const more = i < edited->size() ? (*edited)[i].find("more") : nullptr;
+					if(!more || !more->isArray() || l >= more->asArray().size() || !more->asArray()[l].isObject())
+						continue;
+					const auto* const mutes = more->asArray()[l].find("mutes");
+					const auto* const tracks = more->asArray()[l].find("trackTranspose");
+					if(mutes && mutes->isNumber())
+						b[ed::mmSongRow::g_mutes] = static_cast<uint8_t>(std::clamp(static_cast<int>(mutes->asNumber()), 0, 63));
+					for(size_t t = 0; t < 6 && tracks && tracks->isArray() && t < tracks->asArray().size(); ++t)
+						if(const auto& v = tracks->asArray()[t]; v.isNumber())
+							b[ed::mmSongRow::g_trackTranspose + t] = static_cast<uint8_t>(static_cast<int8_t>(std::clamp(static_cast<int>(v.asNumber()), -64, 63)));
+				}
 			return out;
 		}
 
@@ -2033,6 +2178,8 @@ namespace mmDesk
 			ed::mmSetKitInput(k, t, std::nullopt);
 			k.trigPos[t] = MmKit::g_noTrigPos;
 		}
+		for(auto& l : k.more)
+			l = ed::mmBlankLayer(k);
 		return k;
 	}
 
@@ -2049,6 +2196,8 @@ namespace mmDesk
 		}
 		while(p.lockRowCount)
 			removeRow(p, 0);
+		for(auto& l : p.more)
+			l = emptyPattern(l);
 		return p;
 	}
 
@@ -2061,6 +2210,8 @@ namespace mmDesk
 			r.bytes = {};
 		s.rows[0].bytes[ed::mmSongRow::g_pattern] = MmSong::g_end;
 		s.rows[0].bytes[ed::mmSongRow::g_tempo] = s.rows[0].bytes[ed::mmSongRow::g_tempo + 1] = 0xff;	// keep the tempo
+		for(auto& l : s.more)
+			l = ed::mmBlankLayer(s);
 		return s;
 	}
 
@@ -2117,11 +2268,22 @@ namespace mmDesk
 		for(size_t t = 0; t < MmPattern::g_tracks; ++t)
 			if(_p.pitch[t] || _p.amp[t] || _p.filter[t] || _p.lfo[t] || _p.midiTrig[t])
 				return true;
-		return false;
+		return std::any_of(_p.more.begin(), _p.more.end(), patternHasTrigs);
 	}
 
 	namespace
 	{
+		// _d put where _place was: T7-T16 with it on our own engine, not on another
+		template<typename Doc> Document placed(Doc _d, const Document& _place)
+		{
+			if(std::get<Doc>(_place).more.empty())
+				_d.more.clear();
+			else
+				ed::mmAddLayers(_d);
+			ed::mmSyncLayers(_d);
+			return Document(std::move(_d));
+		}
+
 		using Shelf = deskCore::library::Shelf<MmModel>;
 		bool kitPlays(const EditContext& _c, const int _k) { return _c.currentKit == _k; }
 
@@ -2147,7 +2309,7 @@ namespace mmDesk
 				k.position = static_cast<uint8_t>(_slot);
 				k.version = dst.version;
 				k.revision = dst.revision;
-				return Document(k);
+				return placed(std::move(k), _dst);
 			},
 			[](const Document& _d, const int _slot) { return Document(emptyKit(std::get<MmKit>(_d), static_cast<uint8_t>(_slot))); },
 			": every track GND-SIN", asStored, kitPlays,
@@ -2158,6 +2320,7 @@ namespace mmDesk
 					return {};
 				auto k = std::get<MmKit>(_d);
 				k.name = *n;
+				ed::mmSyncLayers(k);
 				return Document(k);
 			},
 			problemsOf};
@@ -2170,11 +2333,11 @@ namespace mmDesk
 			"Copy a pattern first",
 			[](const int _p, const Document&) { return "Copied " + patternLabel(_p) + ": notes, locks, arpeggiator, transposes and its kit link"; },
 			[](const Document& _d) { return patternLabel(std::get<MmPattern>(_d).position); },
-			[](const Document& _src, const Document&, const int _slot)
+			[](const Document& _src, const Document& _dst, const int _slot)
 			{
 				auto p = std::get<MmPattern>(_src);
 				p.position = static_cast<uint8_t>(_slot);
-				return Document(p);
+				return placed(std::move(p), _dst);
 			},
 			[](const Document& _d, const int) { return Document(emptyPattern(std::get<MmPattern>(_d))); },
 			": no notes or locks (length, speed, swing and its kit link stay)", asStored, [](const EditContext&, int) { return false; }, nullptr,
@@ -2200,6 +2363,7 @@ namespace mmDesk
 				}
 				s.name[i] = static_cast<uint8_t>(std::toupper(c));
 			}
+			ed::mmSyncLayers(s);
 			return Document(s);
 		}
 		std::string songLabel(const int _s) { return "S" + std::string(_s < 9 ? "0" : "") + std::to_string(_s + 1); }
@@ -2219,7 +2383,7 @@ namespace mmDesk
 				s.position = static_cast<uint8_t>(_slot);
 				s.version = dst.version;
 				s.revision = dst.revision;
-				return Document(s);
+				return placed(std::move(s), _dst);
 			},
 			[](const Document& _d, const int _slot) { return Document(emptySong(std::get<MmSong>(_d), static_cast<uint8_t>(_slot))); },
 			": no rows, no name", asStored, [](const EditContext&, int) { return false; }, songRenamed, problemsOf};
@@ -2276,9 +2440,17 @@ namespace mmDesk
 				_in.a.error("no edit for command " + _op);	// a table row without its function
 				return {};
 			}
+			if constexpr(!std::is_same_v<T, MmGlobal>)
+				if(std::vector<std::string> none; !hasTracks(_doc, _in.a.command(), none))
+				{
+					_in.a.error(none.front());
+					return {};
+				}
 			auto after = it->second(_doc, _in);
 			if(!after)
 				return {};
+			if constexpr(!std::is_same_v<T, MmGlobal>)
+				ed::mmSyncLayers(*after);
 			return Edited{Document(Wrap{_doc}), Document(Wrap{*after})};
 		}
 
@@ -2311,6 +2483,11 @@ namespace mmDesk
 					_in.a.error("the kit that plays is not read yet");
 					return {};
 				}
+				if(_in.a.has("t") && !ed::mmIsSynth(_in.a.integer("t")) && _op != "param" && _op != "revertTrack")
+				{
+					_in.a.error("t: " + trackName(_in.a.integer("t")) + " is not a synth track");
+					return {};
+				}
 				return run<MmKit, WorkingKit>(kitEdits(), *kit, _op, _in);
 			}
 			case Kind::Global:
@@ -2338,9 +2515,10 @@ namespace mmDesk
 					_in.a.error("no edit for command " + _op);
 					return {};
 				}
-				auto after = editSong(it->second, fn->second, _in);
+				auto after = editSong(it->second, fn->second, _op, _in);
 				if(!after)
 					return {};
+				ed::mmSyncLayers(*after);
 				return Edited{Document(it->second), Document(*after)};
 			}
 			default:

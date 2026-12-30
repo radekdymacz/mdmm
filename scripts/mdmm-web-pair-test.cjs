@@ -162,7 +162,9 @@ function inPage() {
 	const save = f => f.click('#syxpop [data-syxgo="save"]');
 	await F[0].evaluate(() => Syx.openExport()); await wait(500); await p.screenshot({ path: D + "pair-export.png" });
 	ck("the export offers both, and has chosen it in sync", await F[0].getAttribute('#syxpop [data-both="1"]', "aria-pressed") === "true"); await F[0].click('#syxpop [data-syxgo="close"]');
+	await send(1, { op: "level", k: 0, t: 21, v: 77 }); await wait(400); await send(1, { op: "saveKit" }); await wait(1200);	/* T16: our own engine's */
 	const full = await exported(0, save), n = count(full.b); ck("one file with both machines", /^MD \+ MM .*\.syx$/.test(full.name) && n[0] > 100 && n[1] > 100, [full.name, n]);
+	const said = await F[0].evaluate(() => MDMM_WEB.pair.apis()[1].exportSyx({ kinds: ["kit"] }).then(g => g.leftOut)); ck("  it says that T7-T16 are left out", /Tracks 7-16 are left out \(1 kit\)/.test(said), said);
 	const one = await exported(1, async f => { await f.click('#syxpop [data-both="0"]'); await save(f); }), n1 = count(one.b); ck("or this machine alone", n1[0] === 0 && n1[1] === n[1], [one.name, n1]);
 	const now = await exported(1, async f => { await f.click('#syxpop [data-both="1"]'); await f.click('#syxpop [data-sxnow="both"]'); }), n2 = count(now.b); ck("what plays now, of both", n2[0] === 2 && n2[1] === 2, [now.name, n2]);
 	const few = await exported(0, async f => { await f.click('#syxpop [data-sxk="all"]'); await save(f); }), n3 = count(few.b); ck("kinds and ranges, of both", n3[0] > 0 && n3[1] > 0 && n3[0] < n[0], [few.name, n3]);

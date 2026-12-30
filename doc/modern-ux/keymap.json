@@ -2421,7 +2421,7 @@
 			],
 			"mod": "cmd",
 			"group": "Pattern",
-			"does": "Select every step of the six tracks shown (synth or MIDI) up to the length (then ⌘C copies them as a block)",
+			"does": "Select every step of the tracks shown (synth or MIDI) up to the length (then ⌘C copies them as a block)",
 			"short": "Select all",
 			"dispatched": true
 		},

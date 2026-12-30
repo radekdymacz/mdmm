@@ -41,18 +41,18 @@ const MmView = (() => {
 	/* a lock the track's machine has no parameter for is not shown (the mockup's pruneLocks) */
 	function lockShown(key, kit) {
 		const [t, pid] = key.split("|"), [pg, i] = pid.split("."), n = +t;
-		const names = n >= 6 ? FIXED[pg] : pg === "SYN" ? MACH[kit.tracks[n].m]?.p : FIXED[pg];
+		const names = !C().isSynth(n) ? FIXED[pg] : pg === "SYN" ? MACH[kit.tracks[n].m]?.p : FIXED[pg];
 		return !!(names && names[+i]);
 	}
 	/* the kit that plays as the page's tracks (captureKit() shape), its MIDI tracks' channels and CCs from the global */
-	const kitPage = memo((d, global) => {
-		const k = C().kitToPage(d, global);
+	const kitPage = memo((d, global, all) => {
+		const k = C().kitToPage(d, global, all);
 		return Object.assign(k, { name: C().kitName(d) });
 	});
 	/* the current pattern as the page's (capturePat() shape: Sets for SLIDE and SWING, a Map of Maps for the locks),
 	   its locks' values in the kit's machines */
-	const patternPage = memo((d, kit) => {
-		const p = C().patternToPage(d, kit);
+	const patternPage = memo((d, kit, all) => {
+		const p = C().patternToPage(d, kit, all);
 		return {
 			len: p.len, mult: p.mult, swingAmt: p.swingAmt, patTrn: p.patTrn,
 			tr: p.tr.map(x => ({ steps: x.steps, slide: new Set(x.slide), swing: new Set(x.swing), arp: x.arp, tr: x.tr })),
@@ -71,10 +71,12 @@ const MmView = (() => {
 		const loaded = Array.from({ length: SONGS }, (_, i) => !!at(i));
 		return { names, rows, loaded, slot, current, edited };
 	}
-	/* the machine's own mutes, T1-T6 then M1-M6 (null: not known) */
+	/* our own engine plays sixteen synth tracks: T7-T16 are the numbers 12-21 (mmConvert.js) */
+	const sixteen = m => m?.capabilities?.values?.tracks === "16";
+	/* the machine's own mutes, T1-T6, M1-M6 and T7-T16 (null: not known) */
 	function mutesOf(m) {
-		const bits = [m.mutes?.synth, m.mutes?.midi];
-		return Array.from({ length: 12 }, (_, i) => { const b = bits[i < 6 ? 0 : 1]; return b == null ? null : !!((b >> (i % 6)) & 1); });
+		const at = (b, i) => b == null ? null : !!((b >> i) & 1);
+		return Array.from({ length: sixteen(m) ? 22 : 12 }, (_, i) => i < 6 ? at(m.mutes?.synth, i) : i < 12 ? at(m.mutes?.midi, i - 6) : at(m.mutes?.more, i - 12));
 	}
 
 	const chOf = c => c != null && c >= 0 && c <= 15 ? c : null;
@@ -121,7 +123,7 @@ const MmView = (() => {
 		/* the view shows the machine once the current pattern and the kit that plays are there */
 		v.ready = !!(kd && pd);
 		if (!v.ready) return v;
-		const k = kitPage(kd, global), p = patternPage(pd, k);
+		const all = sixteen(m), k = kitPage(kd, global, all), p = patternPage(pd, k, all);
 		v.workName = k.name;
 		if (k.multi !== undefined) v.multi = k.multi;
 		v.menv = k.menv;
@@ -149,22 +151,28 @@ const MmView = (() => {
 	   a case's documents they make the view of the documents after it. A command whose effect the view cannot know
 	   (pasteSteps: the core's clipboard) writes nothing; the result brings it. */
 	const DELETE = () => Overlay.DELETE;
-	const trackPath = t => t < 6 ? ["tracks", t] : ["midi", t - 6];
-	const trackOf = (v, t) => t < 6 ? v.tracks[t] : v.midi[t - 6];
-	const lockKeyOf = (t, page, i) => t < 6 ? C().lockKey(t, page, i) : C().lockKey(t - 6, 7, i);
+	/* the synth tracks are kept by track number: 0-5, and 12-21 where there are sixteen */
+	const synth = t => C().isSynth(t);
+	const trackPath = t => synth(t) ? ["tracks", t] : ["midi", t - 6];
+	const trackOf = (v, t) => synth(t) ? v.tracks[t] : v.midi[t - 6];
+	const allTracks = v => [...Array(v.tracks.length > 6 ? v.tracks.length : 12).keys()];
+	/* a block of tracks runs down the rows T1-T6, T7-T16, M1-M6 (the core's rowOf and trackOnRow, mmDeskEdit.cpp) */
+	const rowsOf = v => { const all = allTracks(v); return [...all.filter(synth), ...all.filter(t => !synth(t))]; };
+	const blockTracks = (v, t, n) => { const rows = rowsOf(v), i = rows.indexOf(t); return i < 0 ? [] : rows.slice(i, i + n); };
+	const lockKeyOf = (t, page, i) => synth(t) ? C().lockKey(t, page, i) : C().lockKey(t - 6, 7, i);
 	const keysOf = (v, t) => [...v.locks.keys()].filter(k => +k.split("|")[0] === t);
 	/* a lock the view shows (the track's machine has the parameter), in page units */
 	function lockWrite(v, t, page, i, raw) {
 		const key = lockKeyOf(t, page, i);
-		if (t < 6 && !lockShown(key, { tracks: v.tracks })) return null;
-		return [key, t < 6 ? C().valueToPage(v.tracks[t].m, PAGES[page], i, raw) : raw];
+		if (synth(t) && !lockShown(key, { tracks: v.tracks })) return null;
+		return [key, synth(t) ? C().valueToPage(v.tracks[t].m, PAGES[page], i, raw) : raw];
 	}
 	/* a step value of the intent as the view holds it (MmConvert.patternToPage's shape) */
 	function pageStep(x, t) {
 		if (x == null) return null;
 		if (x.off) return { off: 1 };
 		const n = Array.isArray(x.n) && x.n.length ? x.n.map(Number) : null;
-		if (t >= 6) return n ? { a: 1, f: 1, l: 1, n } : { a: 1, f: 1, l: 1 };
+		if (!synth(t)) return n ? { a: 1, f: 1, l: 1, n } : { a: 1, f: 1, l: 1 };
 		const trig = !x.notrig || !!n, st = { a: x.a ? 1 : 0, f: x.f ? 1 : 0, l: x.l ? 1 : 0 };
 		if (!trig && !st.a && !st.f && !st.l) return null;
 		if (n) st.n = n;
@@ -178,28 +186,28 @@ const MmView = (() => {
 		return out;
 	}
 	/* ---- a block of steps (DESIGN-step-selection.md §7; the core's takeSteps and putSteps, mmDeskEdit.cpp) ---- */
-	/* tracks t to t + n - 1, steps [from, to) of the view: per track its steps, slides and locks (page units) */
+	/* n rows of tracks from t on, steps [from, to) of the view: per track its steps, slides and locks (page units) */
 	function blockOf(v, t0, n, from, to) {
 		const rows = [];
-		for (let t = t0; t < t0 + n; t++) {
+		for (const t of blockTracks(v, t0, n)) {
 			const tr = trackOf(v, t), locks = [];
 			for (const k of keysOf(v, t)) {
 				const steps = [...v.locks.get(k)].filter(([s]) => s >= from && s < to).map(([s, x]) => [s - from, x]);
 				if (steps.length) locks.push([k.split("|")[1], steps]);
 			}
-			rows.push({ midi: t >= 6, steps: structuredClone(tr.steps.slice(from, to)), slide: [...tr.slide].filter(s => s >= from && s < to).map(s => s - from), locks });
+			rows.push({ midi: !synth(t), steps: structuredClone(tr.steps.slice(from, to)), slide: [...tr.slide].filter(s => s >= from && s < to).map(s => s - from), locks });
 		}
 		return { kind: "steps", length: to - from, rows };
 	}
 	/* a block put down with its first step at `at` on track t0, `span` steps (past the block: cleared): it stops at the
-	   pattern's length and at M6, a row lands on a track of its kind only, a lock only on a step that holds one and of
+	   pattern's length and at the last row, a row lands on a track of its kind only, a lock only on a step that holds one and of
 	   a parameter the track's machine has; what the steps under a row held goes, their locks too */
 	function putWrites(v, block, t0, at, span) {
 		const len = Math.max(2, Math.min(64, v.len)), end = Math.min(at + span, len), out = [];
 		if (at >= len) return out;
-		for (let r = 0; r < block.rows.length && t0 + r < 12; r++) {
-			const row = block.rows[r], t = t0 + r;
-			if (row.midi !== t >= 6) continue;
+		for (const [r, t] of blockTracks(v, t0, block.rows.length).entries()) {
+			const row = block.rows[r];
+			if (row.midi === synth(t)) continue;
 			const on = new Set();
 			for (const k of keysOf(v, t)) for (const s of v.locks.get(k).keys()) if (s >= at && s < end) out.push([["locks", k, s], DELETE()]);
 			for (let s = at; s < end; s++) {
@@ -209,7 +217,7 @@ const MmView = (() => {
 			}
 			for (const [pid, steps] of row.locks) {
 				const [pg, i] = pid.split(".");
-				if (t < 6 && pg === "SYN" && !MACH[v.tracks[t].m]?.p[+i]) continue;	// that machine has no such parameter
+				if (synth(t) && pg === "SYN" && !MACH[v.tracks[t].m]?.p[+i]) continue;	// that machine has no such parameter
 				for (const [rel, x] of steps) if (at + rel < end && on.has(at + rel)) out.push([["locks", t + "|" + pid, at + rel], x]);
 			}
 		}
@@ -221,9 +229,9 @@ const MmView = (() => {
 		level: (v, c) => [[["tracks", c.t, "lev"], c.v]],
 		/* as the core (0x5C): a machine that takes no input has none after it */
 		route: (v, c) => [[["tracks", c.t, "out"], { AB: !!(c.out & 1), CD: !!(c.out & 2), EF: !!(c.out & 4) }]]
-			.concat(c.t < 6 && !isFx(v.tracks[c.t].m) ? [[["tracks", c.t, "inp"], null]] : []),
+			.concat(!isFx(v.tracks[c.t].m) ? [[["tracks", c.t, "inp"], null]] : []),
 		input: (v, c) => [[["tracks", c.t, "inp"], INPUTS[c.v] ?? INPUTS[0]]],
-		param: (v, c) => c.t < 6 ? [[["tracks", c.t, "v", PAGES[c.page], c.i], C().valueToPage(v.tracks[c.t].m, PAGES[c.page], c.i, c.v)]]
+		param: (v, c) => synth(c.t) ? [[["tracks", c.t, "v", PAGES[c.page], c.i], C().valueToPage(v.tracks[c.t].m, PAGES[c.page], c.i, c.v)]]
 			: [[["midi", c.t - 6, "v", "MID", c.i], c.v]],
 		trigPos: (v, c) => [[["tracks", c.t, "trigpos"], c.v ?? null]],
 		legato: (v, c) => [[["tracks", c.t, "leg", { amp: "amp", filter: "flt", lfo: "lfo" }[c.env]], c.on ? 1 : 0]],
@@ -245,7 +253,7 @@ const MmView = (() => {
 		},
 		clearLane: (v, c) => [[["locks", lockKeyOf(c.t, c.page, c.i)], DELETE()]],
 		clearLocks: (v, c) => keysOf(v, c.t).map(k => [["locks", k], DELETE()]),
-		clearPattern: v => [...Array(12).keys()].flatMap(t => [[[...trackPath(t), "steps"], Array(64).fill(null)], [[...trackPath(t), "slide"], new Set()]])
+		clearPattern: v => allTracks(v).flatMap(t => [[[...trackPath(t), "steps"], Array(64).fill(null)], [[...trackPath(t), "slide"], new Set()]])
 			.concat([[["locks"], new Map()]]),
 		steps: (v, c) => c.rows.flatMap(r => {
 			const out = [], want = new Map(r.steps.map(([s, x]) => [s, x]));
@@ -269,7 +277,7 @@ const MmView = (() => {
 		doublePattern: v => {
 			const len = v.len, out = [[["len"], len * 2]];
 			if (len * 2 > 64) return [];
-			for (let t = 0; t < 12; t++) {
+			for (const t of allTracks(v)) {
 				const tr = trackOf(v, t), steps = [...tr.steps], dbl = set => { const o = new Set([...set].filter(s => s < len || s >= 2 * len)); for (const s of set) if (s < len) o.add(s + len); return o; };
 				for (let s = 0; s < len; s++) steps[s + len] = tr.steps[s];
 				out.push([[...trackPath(t), "steps"], steps], [[...trackPath(t), "slide"], dbl(tr.slide)], [[...trackPath(t), "swing"], dbl(tr.swing)]);
@@ -298,13 +306,13 @@ const MmView = (() => {
 		},
 		clearSteps: (v, c) => {
 			const out = [];
-			for (let t = c.t; t < c.t + (c.n || 1); t++) for (let s = c.from; s < c.to; s++) out.push(...stepWrites(v, t, s, null), [[...trackPath(t), "slide", s], false]);
+			for (const t of blockTracks(v, c.t, c.n || 1)) for (let s = c.from; s < c.to; s++) out.push(...stepWrites(v, t, s, null), [[...trackPath(t), "slide", s], false]);
 			return out;
 		},
 		/* MM-083: the steps' locks go, their notes stay */
 		clearStepLocks: (v, c) => {
 			const out = [];
-			for (let t = c.t; t < c.t + (c.n || 1); t++) for (const k of keysOf(v, t)) for (const s of v.locks.get(k).keys()) if (s >= c.from && s < c.to) out.push([["locks", k, s], DELETE()]);
+			for (const t of blockTracks(v, c.t, c.n || 1)) for (const k of keysOf(v, t)) for (const s of v.locks.get(k).keys()) if (s >= c.from && s < c.to) out.push([["locks", k, s], DELETE()]);
 			return out;
 		},
 		copySteps: () => [],
@@ -476,16 +484,16 @@ const MmView = (() => {
 	function toFw(c, v, docs = {}) {
 		const p = docs.pattern, k = docs.kit, m = t => v.tracks?.[t]?.m;
 		const lockFw = (t, page, i, s, x) => {
-			if (t >= 6) return x;
-			const l = p?.locks?.find(y => y.track === t && y.page === page && y.param === i), base = l?.steps.find(([y]) => y === s)?.[1];
+			if (!synth(t)) return x;
+			const l = p && C().partOf(p, t)?.locks?.find(y => y.track === C().placeIn(t) && y.page === page && y.param === i), base = l?.steps.find(([y]) => y === s)?.[1];
 			return C().valueToFw(m(t), PAGES[page], i, x, base);
 		};
-		const knobFw = (t, page, i, x) => t < 6 ? C().valueToFw(m(t), PAGES[page], i, x, k ? k.tracks[t].pages[page][i] : null) : x;
+		const knobFw = (t, page, i, x) => synth(t) ? C().valueToFw(m(t), PAGES[page], i, x, k ? C().partOf(k, t)?.tracks[C().placeIn(t)].pages[page][i] : null) : x;
 		if (c.op === "param") c.v = knobFw(c.t, c.page, c.i, c.v);
 		if (c.op === "params") c.values = c.values.map(([t, page, i, x]) => [t, page, i, knobFw(t, page, i, x)]);
 		if (c.op === "lock" && c.v != null) c.v = lockFw(c.t, c.page, c.i, c.s, c.v);
 		if (c.op === "steps") c.rows = c.rows.map(r => r.locks ? Object.assign({}, r, { locks: r.locks.map(([page, i, s, x]) => [page, i, s, lockFw(r.t, page, i, s, x)]) }) : r);
-		if (c.op === "rowSet" || c.op === "rowInsert") c.row = C().rowToFw(c.row, c.op === "rowSet" ? docs.song?.rows?.[c.i] : null, c.i, lenOf(v));
+		if (c.op === "rowSet" || c.op === "rowInsert") c.row = C().rowToFw(c.row, c.op === "rowSet" && docs.song ? C().songRows(docs.song)[c.i] : null, c.i, lenOf(v), v?.tracks?.length > 6);
 		return c;
 	}
 
@@ -505,5 +513,5 @@ const MmView = (() => {
 	const KIND = new Map(Object.entries(OPS).flatMap(([kind, ops]) => ops.map(op => [op, kind])));
 	const kindOf = op => KIND.get(op) || "pattern";
 
-	return { derive, slotIn, queuedIn, kitDocOf, writes, copied, toFw, kindOf, own, trackChannel };
+	return { derive, slotIn, queuedIn, sixteen, kitDocOf, writes, copied, toFw, kindOf, own, trackChannel };
 })();

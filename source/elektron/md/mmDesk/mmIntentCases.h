@@ -41,8 +41,9 @@ namespace mmDesk::intentCases
 			{
 				if(!v->isObject())
 					return nullptr;
-				auto* next = v->find(k.asString());
-				v = next ? next : &v->set(k.asString(), Value());
+				if(!v->find(k.asString()))
+					v->set(k.asString(), Value());
+				v = v->find(k.asString());
 			}
 			else
 			{
@@ -241,12 +242,13 @@ namespace mmDesk::intentCases
 			_d.working->kit = elektronData::mmKitAsLoaded(_d.kits.at(slot));
 	}
 
-	// the file's MM cases; nullopt with the problem when they do not load
-	inline std::optional<Cases> load(const std::string& _path, std::string& _problem)
+	// The file's MM cases; nullopt with the problem when they do not load. _sixteen: the ones on T7-T12 of our own engine
+	// instead ("mm16", made by scripts/mm16-cases.mjs), on the same documents with their layers.
+	inline std::optional<Cases> load(const std::string& _path, std::string& _problem, const bool _sixteen = false)
 	{
 		std::ifstream in(_path);
 		const auto file = elektronData::json::parse(std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()});
-		if(!file || !file->find("mm"))
+		if(!file || !file->find("mm") || (_sixteen && !file->find("mm16")))
 		{
 			_problem = "the intent cases do not load: " + _path;
 			return std::nullopt;
@@ -255,14 +257,14 @@ namespace mmDesk::intentCases
 		Cases c;
 		for(const auto& [name, doc] : mm.find("docs")->asObject())
 			c.base[name] = doc;
-		if(!patch(c.base, *mm.find("given")))
+		if(!patch(c.base, *mm.find("given")) || (_sixteen && !patch(c.base, *file->find("mm16")->find("given"))))
 		{
 			_problem = "the cases' given values do not fit the documents";
 			return std::nullopt;
 		}
 		c.context.currentKit = static_cast<int>(mm.find("context")->find("kit")->asNumber());
 		c.context.currentGlobal = static_cast<int>(mm.find("context")->find("global")->asNumber());
-		c.cases = mm.find("cases")->asArray();
+		c.cases = (_sixteen ? *file->find("mm16") : mm).find("cases")->asArray();
 		return c;
 	}
 }

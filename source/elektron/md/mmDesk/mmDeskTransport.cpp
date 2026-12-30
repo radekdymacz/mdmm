@@ -231,6 +231,8 @@ namespace mmDesk
 			for(uint8_t t = 0; t < 6; ++t)
 				if(const auto ch = ed::mmTrackChannel(*g, t))
 					m_port.sendMidi(deskWire::controlChange(*ch, deskWire::midi::g_allNotesOff, 0));
+		for(int t = ed::g_mmMoreFirst; m_profile.tracks > 6 && t < ed::g_mmTrackEnd; ++t)
+			m_port.sendSysex(ed::mmOwn(ed::MmOwn::Channel, {static_cast<uint8_t>(t), 3, deskWire::midi::g_allNotesOff, 0}));
 		if(panelTransport())
 		{
 			// B-135 (mm-top-panic): the two STOPs were dropped while the panel took an edit, the machine played on: they

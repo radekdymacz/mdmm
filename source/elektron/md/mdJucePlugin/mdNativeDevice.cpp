@@ -4,7 +4,7 @@
 #include "nativeMonomachine.h"
 
 #include "elektronData/mdWorkingKit.h"
-#include "elektronData/mmKit.h"
+#include "elektronData/mmLayers.h"
 #include "mdLib/mdautomation.h"
 
 #include <algorithm>
@@ -218,7 +218,11 @@ namespace mdJucePlugin
 		class MonomachineDevice final : public DeviceOf<mdNative::Monomachine>
 		{
 		public:
-			MonomachineDevice() { publish(); }
+			MonomachineDevice()
+			{
+				m_telemetry->workingKitSize.store(md::MmTelemetry::g_ownWorkingKitSize, relaxed);
+				publish();
+			}
 
 			std::shared_ptr<const md::MmTelemetry> mmTelemetry() const override { return m_telemetry; }
 			uint8_t kitSlot() const override { return m_machine.kitSlot(); }
@@ -227,7 +231,7 @@ namespace mdJucePlugin
 			{
 				namespace a = md::automation::monomachine;
 				const auto& kit = m_machine.workingKit();
-				if(_track >= mdNative::Monomachine::g_tracks)
+				if(_track >= g_keyTracks)
 					return 0;
 				if(_page == a::Level)
 					return kit.levels[_track];
@@ -240,7 +244,7 @@ namespace mdJucePlugin
 		private:
 			void press(const synthLib::DeviceCommand& _command) override
 			{
-				constexpr auto tracks = static_cast<uint32_t>(mdNative::Monomachine::g_tracks);
+				constexpr auto tracks = static_cast<uint32_t>(g_keyTracks);
 				const auto key = _command.a;
 				if(key == OpenRecv || key == CloseRecv || key == OpenWaves || key == EraseWave)
 				{
@@ -299,8 +303,8 @@ namespace mdJucePlugin
 
 				if(m_machine.workingKitVersion() == m_kitVersion && s.kit == m_kit)
 					return;
-				const auto image = elektronData::mmKitRaw(m_machine.workingKit());
-				if(image.size() + g_kitOffset != T::g_workingKitSize)
+				const auto image = elektronData::mmKitRawAll(m_machine.workingKit());
+				if(image.size() + g_kitOffset != T::g_ownWorkingKitSize)
 					return;
 				m_kitVersion = m_machine.workingKitVersion();
 				m_kit = s.kit;
@@ -312,7 +316,9 @@ namespace mdJucePlugin
 				});
 			}
 
-			static constexpr size_t g_kitOffset = 5;	// md::MmTelemetry: [0] the kit number, [5..] the kit
+			// The plug-in's parameters and the panel's keys are those of T1-T6; the editor reaches T7-T16 with SysEx of our own
+			static constexpr size_t g_keyTracks = 6;
+			static constexpr size_t g_kitOffset = 5;	// md::MmTelemetry: [0] the kit number, [5..] the kit and its layers
 
 			std::shared_ptr<md::MmTelemetry> m_telemetry = std::make_shared<md::MmTelemetry>();
 			bool m_recv = false, m_wavesOpen = false;

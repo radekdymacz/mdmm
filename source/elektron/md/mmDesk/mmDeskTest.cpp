@@ -1232,6 +1232,40 @@ void kitAfterPatternDump(const uint8_t _link3 = 5)
 		"a dump of another pattern: nothing again");
 }
 
+// The Monomachine of our own engine: sixteen tracks, T7-T16 as the numbers 12-21 (elektronData/mmLayers.h)
+void sixteenTracks()
+{
+	std::puts("our own engine: the machine document says sixteen tracks and T7-T16's mutes");
+	double now = 0;
+	Value machine;
+	mmDesk::Desk::Port port;
+	port.device.nowMs = [&] { return now; };
+	port.device.sendSysex = [](const Bytes&) {};
+	port.toPage = [&](const Value& v)
+	{
+		g_published.push_back(v);
+		if(const auto* const doc = v.find("doc"); doc && doc->find("capabilities"))
+			machine = *doc;
+	};
+	auto profile = mmDesk::emulatorProfile();
+	profile.tracks = 16;
+	mmDesk::Desk d(port, profile);
+	auto tel = screen(mmDesk::Screen::Main);
+	tel.running = true;
+	tel.mutes = 1 << 14;	// T9
+	d.onTelemetry(tel);
+	d.setProbe(mmDesk::Desk::Probe::Running);
+	d.onPageMessage(*ed::json::parse(R"({"op":"ready"})"));
+	for(; now < 2000; now += 10)
+	{
+		d.onTelemetry(tel);
+		d.tick();
+	}
+	const auto* const mutes = machine.find("mutes");
+	const auto* const more = mutes ? mutes->find("more") : nullptr;
+	check(more && more->asNumber() == 4, "T9 muted on the machine: bit 2 of mutes.more");
+}
+
 // B-027: a value budget or a preceding dump can keep a live edit in the stream longer than the
 // memory expectation's timeout. Old memory must not discard that edit before it is delivered.
 void workingKitWaitsForStream()
@@ -2692,7 +2726,7 @@ void modulators()
 	page.clear();
 	auto errors = d.loadSetup(*ed::json::parse(R"({"schema":"mm-desk/setup","version":1.1,"engine":"x",
 		"modulators":{"schema":"mm-desk/modulators","version":1,"sources":[{"id":"l1","kind":"lfo"},{"id":"w1","kind":"wave"}],
-			"links":[{"source":"l1","track":5,"param":63},{"source":"l1","track":6,"param":1},{"source":"w1","track":0,"param":0}]},
+			"links":[{"source":"l1","track":5,"param":63},{"source":"l1","track":22,"param":1},{"source":"w1","track":0,"param":0}]},
 		"solo":{"tracks":[0,11]}})"));
 	const auto* mod = last("mod");
 	check(errors.size() == 3 && mod && mod->find("doc")->find("sources")->asArray().size() == 1 && mod->find("doc")->find("links")->asArray().size() == 1
@@ -3766,11 +3800,11 @@ namespace intentCases
 {
 	using namespace mmDesk::intentCases;
 
-	void run()
+	void run(const bool _sixteen = false)
 	{
-		std::puts("edit intents (doc/modern-ux/intent-cases.json)");
+		std::puts(_sixteen ? "edit intents on T7-T12 (doc/modern-ux/intent-cases.json, mm16)" : "edit intents (doc/modern-ux/intent-cases.json)");
 		std::string problem;
-		const auto cases = load(MMDESK_INTENT_CASES, problem);
+		const auto cases = load(MMDESK_INTENT_CASES, problem, _sixteen);
 		check(cases.has_value(), problem.empty() ? "the intent cases load" : problem.c_str());
 		if(!cases)
 			return;
@@ -4038,6 +4072,7 @@ int main(const int _argc, char** _argv)
 	kitAfterPatternDump();
 	kitAfterPatternDump(9);
 	workingKitWaitsForStream();
+	sixteenTracks();
 	workingKitWaitsForParameterLayer();
 	kitRenameUndoSendsStoredNameBytes();
 	kitPickRules();
@@ -4057,6 +4092,7 @@ int main(const int _argc, char** _argv)
 	transport();
 	memoryFields();
 	intentCases::run();
+	intentCases::run(true);
 	checkContract(false);
 	std::printf("%s (%d failures)\n", g_failures ? "FAIL" : "PASS", g_failures);
 	return g_failures ? 1 : 0;

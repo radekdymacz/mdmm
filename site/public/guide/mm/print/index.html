@@ -1996,6 +1996,19 @@
 <h4 class="gd-h3">What the built-in engine does not do</h4>
 <ul class="gd-list"><li><b class="gd-ui">UNDO KIT</b> is off. The editor's own undo works as with the ROM.</li><li>Live recording does not record the notes of MIDI tracks or of <b class="gd-ui">Multi trig</b>.</li><li>In <b class="gd-ui">Poly</b> the arpeggiator does not play on the notes you play.</li><li>A MIDI track does not hear a step lock on a value of its LFOs.</li><li>The machine's own LCD screens and menus do not exist, so a control that would press the machine's keys for you is off. It says why.</li></ul>
 </div></section>
+<section class="gd-sec" id="sixteen-tracks">
+<aside class="gd-margin"></aside>
+<div class="gd-body gd-prose"><h2>SIXTEEN TRACKS</h2>
+<p>The Monomachine has six synth tracks. The built-in engine has sixteen, because it has none of the machine's limits. Tracks 1 to 6 are the machine's own and work as they always did. Tracks 7 to 16 are extra synth tracks. The ROM and the <b class="gd-ui">HW MIDI</b> engine keep six.</p>
+<ol class="gd-steps"><li>Choose <b class="gd-ui">NATIVE ENGINE (BUILT-IN)</b> in the engine menu. The rail shows sixteen tracks.</li><li>Click track 7 on the rail. It is empty until you use it.</li><li>Click the <b class="gd-ui">Kit</b> tab and choose a machine for it. The extra tracks have the same machines, pages, LFOs and assigns as tracks 1 to 6.</li><li>Click the <b class="gd-ui">Pattern</b> tab and draw notes. Press <kbd class="gd-key">[SPACE]</kbd>. The track plays with the others.</li></ol>
+<p><b class="gd-ui">Mix</b>, <b class="gd-ui">Perform</b>, <b class="gd-ui">Song</b> and <b class="gd-ui">Mapping</b> show all sixteen as well: levels, mutes, solo, song mutes and transposes. Tracks 7 to 12 have their own 62 rows of parameter locks, and so do tracks 13 to 16. They take none from tracks 1 to 6.</p>
+<p>The kits, patterns and songs you have do not change. Their extra tracks are empty, and they sound as before.</p>
+<h4 class="gd-h3">What the machine cannot take</h4>
+<p>A real Monomachine has no place for tracks 7 to 16. When you export SysEx or send to the machine, tracks 1 to 6 go and the editor says that the others stay behind. Save the project to keep them. A SysEx kit you import has six tracks, so it empties tracks 7 to 16 of the slot it goes to.</p>
+<p>An editor from before 1.0 RC5 opens such a project with tracks 1 to 6. When you save there, the extra tracks are lost.</p>
+<h4 class="gd-h3">Differences from tracks 1 to 6</h4>
+<ul class="gd-list"><li>Tracks 7 to 16 have no MIDI channel of their own. To play one from a keyboard, select it and play on the AUTO channel.</li><li><b class="gd-ui">MIDI Learn</b> and the automation of a DAW reach tracks 1 to 6 only.</li><li>The six separate outputs of the plug-in are shared: tracks 7 and 13 go with track 1, 8 and 14 with track 2, and so on.</li><li>The phone version shows them in its own layout.</li></ul>
+</div></section>
 <section class="gd-sec" id="machine-memory">
 <aside class="gd-margin"></aside>
 <div class="gd-body gd-prose"><h2>MACHINE MEMORY</h2>

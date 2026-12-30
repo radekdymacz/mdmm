@@ -2871,6 +2871,8 @@ header.top.tf5 .lcdpanel .syncf b{display:none}
 .tempopop .tr .hold{font:11px var(--mono,monospace);color:var(--print3,inherit);margin-left:auto}
 .tempopop .tsync .tglob{margin-left:auto}
 .tempopop .tsync .seg{display:inline-flex;gap:2px}
+.tempopop .tsync .seg button{padding:0 9px}
+.tempopop .tlink[hidden]{display:none}
 .tempopop .tsync .seg button[aria-pressed=true]{background:var(--print);color:var(--plate)}
 .tempopop label.tr{cursor:pointer}
 .tempopop label.tr input{accent-color:var(--led)}
@@ -3309,6 +3311,44 @@ button.nameedit[disabled],button.nameedit[data-capna]{cursor:default;text-decora
 :root[data-plate="mk2d"] .rul.gap,:root[data-plate="mk2d"] .card header .playschip{color:var(--print)}
 :root[data-plate="mk2d"] #phcol{--ink:#cfe2ee;mix-blend-mode:screen}
 :root[data-plate="mk2d"] .strips .fader .cap2::after{background:#232323}
+/* Sixteen synth tracks (our own engine, 50-state.js: more()). With six, nothing here applies. */
+/* the rail: its rows share the height above the lock lane (alignLock sets --row16) */
+#rail.sixteen{gap:2px!important}
+.ws-seq #rail.sixteen .th,.ws-sound #rail.sixteen .th{height:var(--row16,var(--row))!important}
+#rail.sixteen .ms{height:calc(var(--row16,var(--row)) - 3px);min-height:0;max-height:24px;line-height:1}
+#rail.sixteen .th .n{line-height:12px;padding:0}
+body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh) - 456px),720px)!important}
+/* Mix: sixteen narrow strips in one row, as the Machinedrum's */
+.strips6.sixteen{grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+.sixteen .strip6{padding:4px 3px 6px!important}
+.sixteen .strip6 .shead{gap:4px}
+.sixteen .strip6 .shead b.mc{font-size:11px;letter-spacing:-.02em}
+.sixteen .strip6 .shead .trigsq{display:none}
+.sixteen .strip6 .trim{grid-template-columns:minmax(0,1fr);gap:2px}
+.sixteen .strip6 .pc.mini{height:22px;padding:0 5px;display:flex;align-items:center;justify-content:space-between;gap:3px}
+.sixteen .strip6 .pc.mini b{font-size:12px}
+.sixteen .strip6 .pc.pan{height:22px;padding:0 5px;gap:3px;justify-content:space-between}
+.sixteen .strip6 .pc.pan .pt{position:absolute;left:5px;right:5px;bottom:2px;height:2px}
+.sixteen .strip6 .pc.pan .pt::before{top:-2px;bottom:0}
+.sixteen .strip6 .lvl{grid-template-columns:0 34px minmax(0,1fr)}
+.sixteen .strip6 .lvl .scale,.sixteen .strip6 .lcap{display:none}
+.sixteen .strip6 .lvl .fader{grid-column:2}
+.sixteen .strip6 .lvl .fader .lread{left:calc(50% + 18px);font-size:12px;padding:2px 3px}
+.sixteen .strip6 .busrow{grid-template-columns:minmax(0,1fr)}
+.sixteen .strip6 .busrow .inlab{display:none}
+.sixteen .strip6 .busk button{padding:0;min-width:0;font-size:10px;letter-spacing:0}
+.sixteen .strip6 .busrow .kselbtn{padding:0 5px;font-size:10px;min-width:0}
+/* Perform */
+.perf .trksel.sixteen{grid-template-columns:repeat(8,minmax(0,1fr))}
+.perf .trksel.sixteen button{height:38px}
+.perf .trksel.sixteen button small{max-width:100%}
+.perf3 .mutes12.sixteen{grid-template-columns:repeat(8,minmax(0,1fr))}
+.trklamps.sixteen{gap:9px}
+/* the mapping matrix */
+.mx.sixteen{grid-template-columns:118px repeat(22,minmax(0,1fr)) minmax(34px,1.2fr)!important;gap:2px}
+.mx.sixteen .mxh small{display:none}
+.mx.sixteen .mxc{padding:0 1px;min-width:0;overflow:hidden}
+.mx.sixteen .mxc i{font-size:9px;letter-spacing:0}
 </style>
 <div class="app">
   <header class="top">
@@ -3511,14 +3551,28 @@ const S={ws:"seq",sel:0,side:"int",len:16,mult:"1X",swingAmt:50,playing:false,st
    pattern on kit 1. The machine's documents fill it (MMView.show); the browser mockup's example is its own
    (doc/modern-ux/mm-mockup/demo/126-example.js), never the plug-in's. */
 S.tracks=Array.from({length:6},()=>newTrack("GND-SIN",machName("GND-SIN")));
+/* Our own engine plays sixteen synth tracks (the view's tracks say it: setSynthTracks); a real machine and its OS six.
+   Track numbers, on the whole page: 0-5 T1-T6, 6-11 M1-M6, 12-21 T7-T16. S.tracks is kept by track number, so with
+   sixteen it has no entries 6-11 (map, forEach, some and filter pass over them). */
+function setSynthTracks(n){const now=S.tracks.length>6?16:6;if(n===now)return false;
+ if(n===6)S.tracks.length=6;else for(let t=12;t<22;t++)S.tracks[t]=newTrack("GND-SIN",machName("GND-SIN"));
+ for(const k of[...S.locks.keys()])if(+k.split("|")[0]>=12)S.locks.delete(k);S.stepSel=null;S.marks?.clear();
+ if(S.sel>=12&&n===6)S.sel=0;return true}
 S.midi=[1,2,3,4,5,6].map(k=>newMidi([10,3,4,5,6,7][k-1]));
 S.patKit=Array(128).fill(0);
 
 /* ===== Model helpers ===== */
-const trk=t=>t<6?S.tracks[t]:S.midi[t-6];
-const isMidiT=t=>t>=6;
-const tLabel=t=>t<6?"T"+(t+1):"M"+(t-5);
-function side(){return(S.ws==="seq"||S.ws==="sound")&&S.side==="midi"?[6,7,8,9,10,11]:[0,1,2,3,4,5]}
+const isMidiT=t=>t>=6&&t<12;
+const trk=t=>isMidiT(t)?S.midi[t-6]:S.tracks[t];
+const placeT=t=>t<6?t:t-6;	/* a synth track's place, 0-15 */
+const tLabel=t=>isMidiT(t)?"M"+(t-5):"T"+(placeT(t)+1);
+const more=()=>S.tracks.length>6;	/* are there T7-T16? */
+const synthT=()=>more()?[0,1,2,3,4,5,12,13,14,15,16,17,18,19,20,21]:[0,1,2,3,4,5],midiT=()=>[6,7,8,9,10,11];
+const allT=()=>[...Array(more()?22:12).keys()],allTr=()=>allT().map(trk);	/* by track number */
+const beforeT=t=>t===12?5:t-1;	/* the synth track before t (NEIBOR, PRCH) */
+/* the track a switch between the synth and the MIDI side selects: M1-M6 under T1-T6, T7-T12, T13-T16 */
+const sideT=(t,midi)=>midi===isMidiT(t)?t:midi?6+placeT(t)%6:t-6;
+function side(){return(S.ws==="seq"||S.ws==="sound")&&S.side==="midi"?midiT():synthT()}
 function pagesOf(t){return isMidiT(t)?["MID"]:PAGES}
 function pnames(t,pg){if(pg==="SYN")return MACH[trk(t).m].p;return FIXED[pg]}
 function pname(t,pid){const[pg,i]=pid.split(".");return pnames(t,pg)[+i]||null}
@@ -3535,11 +3589,14 @@ const maxOf=m=>m.en?m.en.length-1:m.max;
 function fmt(m,v){if(v==null)return"—";if(m.tab){const e=tabAt(m.tab,v);return e.n?e.t+" "+e.n:e.t}if(m.en)return m.en[clamp(v,0,m.en.length-1)];if(m.signed){const d=v-64;return(d>0?"+":"")+d}return String(v)}
 function getP(t,pid){const[pg,i]=pid.split(".");return trk(t).v[pg]?.[+i]}
 function lkKey(t,pid){return t+"|"+pid}
-function setLock(t,pid,s,v,quiet){const k=lkKey(t,pid);if(!S.locks.has(k)){if(S.locks.size>=62){if(!quiet)toast("All 62 locked parameters are in use. Clear one before you lock a new parameter.");return false}S.locks.set(k,new Map())}S.locks.get(k).set(s,v);return true}
+/* the lock rows a track shares: the machine's 62 for its twelve tracks, 62 more for T7-T12 and for T13-T16 */
+const lockPool=t=>t<12?0:t<18?1:2,LOCKPOOL=["over all twelve tracks","over T7 to T12","over T13 to T16"];
+function locksUsed(t){const p=lockPool(t);let n=0;for(const k of S.locks.keys())if(lockPool(+k.split("|")[0])===p)n++;return n}
+function setLock(t,pid,s,v,quiet){const k=lkKey(t,pid);if(!S.locks.has(k)){if(locksUsed(t)>=62){if(!quiet)toast("All 62 locked parameters are in use. Clear one before you lock a new parameter.");return false}S.locks.set(k,new Map())}S.locks.get(k).set(s,v);return true}
 function stepLocked(t,s){for(const[k,m] of S.locks)if(+k.split("|")[0]===t&&m.has(s))return true;return false}
 function trackLockPids(t){return[...S.locks.keys()].filter(k=>+k.split("|")[0]===t).map(k=>k.split("|")[1])}
 function clearStepLocks(t,s){for(const[k,m] of [...S.locks])if(+k.split("|")[0]===t){m.delete(s);if(!m.size)S.locks.delete(k)}}
-function audible(t){const all=[...S.tracks,...S.midi],any=all.some(x=>x.solo);return any?trk(t).solo:!trk(t).mute}
+function audible(t){const all=allTr(),any=all.some(x=>x.solo);return any?trk(t).solo:!trk(t).mute}
 function stepKind(st){if(!st)return null;if(st.off)return"off";if(st.a&&st.f&&st.l)return"full";if(!st.a&&!st.f&&!st.l)return"trigless";return"part"}
 /* LED colour the way the hardware shows it for the current TRIG SELECT */
 function lampOf(t,st){if(!st)return"";if(st.off)return"y";if(isMidiT(t))return"r";const k=S.trigSel;if(k==="ALL")return stepKind(st)==="full"?"r":"g";const b={AMP:"a",FLT:"f",LFO:"l"}[k];return st[b]?"r":"g"}
@@ -4062,7 +4119,7 @@ const MM_SEAM={
   "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","follow","autoReceive",
   "waveList","waveChoose","waveLoad","waveRename","waveCopy","waveErase","waveUndo","waveSendNow"],
  "view":[
-  "audible","soloed","engReady","asgT","noteName","pname","machName","kitName","gated","busy","sel","mode",
+  "audible","soloed","engReady","asgT","tLabel","noteName","pname","machName","kitName","gated","busy","sel","mode",
   "playing","step","tempo","engineState","kitState","learnTarget","learning","ctlSetup","show","startEmpty",
   "setPatternSlot","setKitSlot","setReading","setTempo","setSolo","setInput","setPlaying","setStep","setPausedStep","setSongRow","setSongSteps","setEng","dlgOpen",
   "setEngineLabel","setEngineTip","setEngines","setAudioEntry","setMemory","setFollow","setAutoReceive","selectTrack","clearLearnTarget","setMapping","setLearn","setModulation",
@@ -5931,6 +5988,10 @@ if (typeof module !== "undefined") module.exports = { DeskMenu, engineMenuHtml, 
      openTempo(anchor, host): host.bpm() the tempo shown, set(bpm), nudge(pct) (0 = let go), tap(), refused() the reason
      the tempo cannot be set here or "" (a DAW sets it), sync: {text: () => words, html?: () => markup, click?(action),
      global?: () => void}.
+     Ableton Link (the standalone app only; its "link" message, doc/modern-ux/data-contract.md): setLink(message, send) keeps
+     it, and the sync line becomes INT | EXT | LINK with the number of other apps and, while it is on, "Start and stop
+     together". The host adds sync.ext() (TEMPO IN is external) and sync.setExt(on). Without the message (a plug-in, the
+     web page) the sync line is the host's own. linkSlot() is the LCD's sync slot while it is on: {text, tip} or null.
      delayed() / setDelayed(on): "Change on release", remembered in this browser only (a convenience, nothing breaks
      without it). nudged(bpm, pct) and clampBpm(v) are the numbers. Plain DOM, ES2020. */
 const DeskTransport = (() => {
@@ -5964,6 +6025,31 @@ const DeskTransport = (() => {
 	function delayed() { try { return localStorage.getItem(KEY) === "1"; } catch (_) { return false; } }
 	function setDelayed(on) { try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (_) { } }
 
+	/* ---- Ableton Link ---- */
+	let link = null, linkSend = null;
+	function setLink(m, send) { link = m; linkSend = send; draw(); }
+	const linkOn = () => !!(link && link.on);
+	const others = n => n ? `${n} other app${n > 1 ? "s" : ""}` : "no other app yet";
+	function linkSlot() {
+		if (!linkOn()) return null;
+		return { text: link.waiting ? "Bar.." : link.peers ? "Link " + link.peers : "Link",
+			tip: `Ableton Link: ${others(link.peers)}. ` + (link.waiting ? "Starts at the next bar." : "Tempo and beat are shared; click the tempo to change it.") };
+	}
+	function linkHtml() {
+		const ext = !!host.sync?.ext?.(), at = linkOn() ? "link" : ext ? "ext" : "int", no = link.available === false;
+		const key = (id, label, tip, off) => `<button data-tp="link:${id}" aria-pressed="${at === id}"${off ? " disabled" : ""} title="${esc(tip)}">${label}</button>`;
+		return `<span class="seg">${key("int", "INT", "The machine's own tempo")}${key("ext", "EXT", "Follows MIDI clock (GLOBAL › Sync › Tempo in)")}`
+			+ `${key("link", "LINK", no ? link.reason : "Ableton Link: tempo, beat and start / stop shared with Live and other Link apps on this network", no)}</span>`;
+	}
+	function linkClick(a) {
+		const at = linkOn() ? "link" : host.sync?.ext?.() ? "ext" : "int";
+		if (a === at) return;
+		if (a === "link") linkSend({ op: "link", on: true, bpm: clampBpm(+host.bpm() || 120) });
+		else if (linkOn()) linkSend({ op: "link", on: false, ext: a === "ext" });
+		else host.sync?.setExt?.(a === "ext");
+		setTimeout(draw, 0);
+	}
+
 	/* ---- the TEMPO pop-up ---- */
 	let pop = null, host = null, anchorEl = null, held = 0;
 	const q = s => pop && pop.querySelector(s);
@@ -5972,11 +6058,14 @@ const DeskTransport = (() => {
 		const v = q("#tpv"); if (v) v.textContent = (+host.bpm() || 0).toFixed(1);
 		const why = host.refused ? host.refused() : "";
 		pop.querySelectorAll("[data-tp]").forEach(b => { if (b.dataset.tp !== "close" && b.dataset.tp !== "glob") { b.disabled = !!why; b.title = why || b.dataset.title || ""; } });
-		const s = q(".tsync"); if (s && host.sync) s.innerHTML = syncRow();
+		if (linkOn() && !why) pop.querySelectorAll('[data-tp^="n"]').forEach(b => { b.disabled = true; b.title = "Link shares the tempo with the others: no nudge while it is on"; });
+		/* only when it changed: a message between a press and its click must not replace the key */
+		const s = q(".tsync"), row = host.sync ? syncRow() : ""; if (s && row !== s.dataset.row) { s.innerHTML = row; s.dataset.row = row; }
+		const l = q(".tlink"); if (l) { l.hidden = !linkOn(); const c = l.querySelector("input"); if (c && link) c.checked = !!link.startStop; const n = l.querySelector(".hold"); if (n && link) n.textContent = others(link.peers); }
 	}
 	function syncRow() {
 		const s = host.sync || {};
-		return `<span class="ilab">Sync</span>${s.html ? s.html() : `<span class="note">${esc(s.text ? s.text() : "")}</span>`}`
+		return `<span class="ilab">Sync</span>${link ? linkHtml() : s.html ? s.html() : `<span class="note">${esc(s.text ? s.text() : "")}</span>`}`
 			+ (s.global ? `<button data-tp="glob" class="tglob" title="GLOBAL › Sync: where the tempo comes from">Sync in GLOBAL →</button>` : "");
 	}
 	function place() {
@@ -5998,6 +6087,7 @@ const DeskTransport = (() => {
 			<div class="tr"><span class="ilab">Nudge</span><button data-tp="n-" data-title="Hold: 10 % slower while held (key -)">◂ −10 %<kbd>-</kbd></button><button data-tp="n+" data-title="Hold: 10 % faster while held (key =)">+10 % ▸<kbd>=</kbd></button><span class="hold">hold; let go = back</span></div>
 			<label class="tr"><input type="checkbox" id="tpdelay"${delayed() ? " checked" : ""}> Change on release <span class="hold">⌥-drag the tempo: once</span></label>
 			<div class="tr tsync"></div>
+			<label class="tr tlink" hidden title="PLAY and STOP here start and stop the other apps, and theirs this machine, at the bar. In Live, switch on Start Stop Sync in its Link settings too"><span class="ilab"></span><input type="checkbox" id="tplinkss"> Start and stop together <span class="hold"></span></label>
 			<div class="tnote">The tempo is global on the machine: a pattern does not store it, a song row can.</div>`;
 		document.body.appendChild(pop);
 		anchor.closest(".f")?.classList.add("tempof");
@@ -6010,9 +6100,10 @@ const DeskTransport = (() => {
 			if (a === "glob") { closeTempo(); host.sync?.global?.(); return; }
 			if (a === "tap") { host.tap(); setTimeout(draw, 0); return; }
 			if (a === "-1" || a === "1") { host.set(clampBpm(+host.bpm() + (+a) * (e.shiftKey ? .1 : 1))); setTimeout(draw, 0); return; }
+			if (a.startsWith("link:")) { linkClick(a.slice(5)); return; }
 			if (a.startsWith("sync:")) host.sync?.click?.(a.slice(5));
 		});
-		pop.addEventListener("change", e => { if (e.target.id === "tpdelay") setDelayed(e.target.checked); });
+		pop.addEventListener("change", e => { if (e.target.id === "tpdelay") setDelayed(e.target.checked); if (e.target.id === "tplinkss") linkSend?.({ op: "link", startStop: e.target.checked }); });
 		pop.addEventListener("pointerdown", e => { const b = e.target.closest('[data-tp="n-"],[data-tp="n+"]'); if (b && !b.disabled) nudge(b.dataset.tp === "n+" ? NUDGE : -NUDGE, b); });
 		for (const ev of ["pointerup", "pointerleave", "pointercancel"]) pop.addEventListener(ev, () => { if (held && !keyHeld) nudge(0); });
 		setTimeout(() => pop && q('[data-tp="tap"]')?.focus({ preventScroll: true }), 0);
@@ -6029,7 +6120,7 @@ const DeskTransport = (() => {
 	/* a nudge held (pct, the button) or let go (0); the host sends it, the pop-up shows it */
 	let keyHeld = "", codeHeld = "";
 	function nudge(pct, btn) {
-		if (pct === held) return;
+		if (pct === held || (pct && linkOn())) return;
 		held = pct;
 		pop?.querySelectorAll(".nudging").forEach(x => x.classList.remove("nudging"));
 		if (btn) btn.classList.add("nudging");
@@ -6060,7 +6151,7 @@ const DeskTransport = (() => {
 		el.addEventListener("pointerup", e => { const was = d; d = null; if (was && !was.moved && Math.abs(e.clientY - was.y) < 3 && Math.abs(e.clientX - was.x) < 3) setTimeout(open, 0); }, true);
 	}
 
-	return { menuItems, openMenu, openTempo, closeTempo, tempoShown, refreshTempo: draw, nudgeKey, nudgeHeld: () => held, bindClick, delayed, setDelayed, nudged, clampBpm, NUDGE };
+	return { menuItems, openMenu, openTempo, closeTempo, tempoShown, refreshTempo: draw, nudgeKey, nudgeHeld: () => held, bindClick, delayed, setDelayed, nudged, clampBpm, NUDGE, setLink, linkOn, linkSlot };
 })();
 if (typeof module !== "undefined") module.exports = { DeskTransport };
 "use strict";
@@ -7165,7 +7256,7 @@ function renderTop(){
  {const ck=$("#controlkey");if(ck){ck.setAttribute("aria-pressed",S.ws==="control");ck.classList.toggle("on",S.ws==="control");const l=ck.querySelector(".led");if(l)l.classList.toggle("on",S.ws==="control")}}
  const lkk=$("#learnkey");if(lkk){lkk.setAttribute("aria-pressed",S.learn);lkk.classList.toggle("on",!!S.learn)}
  {const o=document.querySelector('#engsel option[value="plate"]');if(o)o.textContent="PLATE: "+PLATES[S.plate]}
- const n=S.locks.size,m=$("#meter");$("#lockn").textContent=String(n).padStart(2,"0")+"/62";m.title=`${n} of 62 locked parameters (the machine's limit). A parameter with any lock counts once.`;m.className="f meter"+(n>=62?" full":n>=52?" warn":"");
+ const n=locksUsed(S.sel),m=$("#meter");$("#lockn").textContent=String(n).padStart(2,"0")+"/62";m.title=`${n} of 62 locked parameters ${more()?LOCKPOOL[lockPool(S.sel)]:"(the machine's limit)"}. A parameter with any lock counts once.`;m.className="f meter"+(n>=62?" full":n>=52?" warn":"");
  $("#bpm").textContent=(S.tempoDraft??S.bpm).toFixed(1);$("#pat").textContent=patName(S.queued??S.pat);$("#pat").parentElement.classList.toggle("queued",S.queued!=null);songLcd();
  /* B-030: the host's tempo (in a DAW the machine follows): marked, and not edited here */
  $("#bpm").parentElement.classList.toggle("hosttempo",!!S.hostTempo);$("#bpm").title=S.hostTempo?"The DAW's tempo: the machine follows the host. Change it in the DAW.":"Drag up or down";
@@ -7183,7 +7274,7 @@ function paceOf(k,v){const x=S.perTrack?.[k];return!x?v:x.every(y=>y===x[0])?x[0
 function paceTip(k){const x=S.perTrack?.[k];if(!x||paceOf(k)!=="MIX")return"";
  return`The tracks differ: ${x.map((y,t)=>tLabel(t)+" "+y).join(", ")}. A change here sets all of them; TRACK SETUP on the machine sets one. `}
 function renderSub(){const t=S.sel,tr=trk(t);let h="";
- if(S.ws==="seq")h=L2("side","SEQ",S.side==="midi"?"MIDI":"SYNTH","SYNTH or MIDI: which six tracks the rail and the roll show. Click to switch.",1,9)+L2("len","LEN",paceOf("lengths",S.len),paceTip("lengths")+"Pattern length 2-64 steps, "+(S.perTrack?"set for":"shared by")+" all tracks. Click = next page (16, 32, 48, 64, then 16 again), shift-click = back, scroll = one step.",1,6)+L2("dbl","","×2",`Double the pattern: ${S.len} to ${S.len*2} steps, the new half a copy of every track's steps and locks. One undo step.`,1,3)+L2("mult","SPD",paceOf("speeds",S.mult),paceTip("speeds")+"Tempo multiplier: 1X, 2X, 3/4X, 3/2X. Click to step.",1,7)+L2("swing","SWG",S.swingAmt+"%","Swing 50-80 %, one amount per pattern. Drag or scroll.",1,7);
+ if(S.ws==="seq")h=L2("side","SEQ",S.side==="midi"?"MIDI":"SYNTH","SYNTH or MIDI: which tracks the rail and the roll show. Click to switch.",1,9)+L2("len","LEN",paceOf("lengths",S.len),paceTip("lengths")+"Pattern length 2-64 steps, "+(S.perTrack?"set for":"shared by")+" all tracks. Click = next page (16, 32, 48, 64, then 16 again), shift-click = back, scroll = one step.",1,6)+L2("dbl","","×2",`Double the pattern: ${S.len} to ${S.len*2} steps, the new half a copy of every track's steps and locks. One undo step.`,1,3)+L2("mult","SPD",paceOf("speeds",S.mult),paceTip("speeds")+"Tempo multiplier: 1X, 2X, 3/4X, 3/2X. Click to step.",1,7)+L2("swing","SWG",S.swingAmt+"%","Swing 50-80 %, one amount per pattern. Drag or scroll.",1,7);
  else if(S.ws==="sound")h=L2("","TRK",tLabel(t),"",0,6)+L2("","",isMidiT(t)?"MIDI CH"+String(tr.ch).padStart(2,"0"):tr.m,isMidiT(t)?"LFOs are shared with T"+(t-5):machName(tr.m),0,11);
  else if(S.ws==="mix")h=L2("route","ROUTE",S.routing.replace("3xSTEREO+AB=MIX","3xST+AB=MIX"),"Global routing: 3xSTEREO, 3xSTEREO+AB=MIX or 6xMONO. Click to step.",1,17)+L2("","IN","A B","",0,6);
  else if(S.ws==="perform")h=L2("pmode","MODE",{normal:"AUTO",multi:"MULTI",map:"MAP",poly:"POLY"}[S.mode],"Keyboard mode: auto track, multi trig, multi map or poly. Click to step.",1,10)+L2("","",S.mode==="multi"?["ALL TRK","SPLIT","SEQ STRT","SEQ TRNS"][S.multi.mode]:"","",0,9)+L2("","CH",{normal:"09",multi:"07",map:"08",poly:"09"}[S.mode],"MIDI channel of this keyboard mode","",5);
@@ -7215,11 +7306,11 @@ const getV=el=>{const[o,n]=ref(el);return o[n]};
    value of every synth track by the same amount. A machine without that SYN parameter is left out, the
    MIDI tracks are never touched, a value that hits its end does not come back symmetrically. The host
    gets it as one kit edit per frame (edited "sound"): one undo step per gesture. */
-function controlAll(t0,g,i,d){for(let t=0;t<6;t++){if(t===t0)continue;const tr=trk(t);if(g==="SYN"&&!MACH[tr.m].p[i])continue;tr.v[g][i]=clamp(tr.v[g][i]+d,0,maxOf(meta(t,g,i)))}}
+function controlAll(t0,g,i,d){for(const t of synthT()){if(t===t0)continue;const tr=trk(t);if(g==="SYN"&&!MACH[tr.m].p[i])continue;tr.v[g][i]=clamp(tr.v[g][i]+d,0,maxOf(meta(t,g,i)))}}
 function pagesCopy(t){const v=trk(t).v,o={};PAGES.forEach(pg=>o[pg]=[...v[pg]]);return o}
 function controlAllFrom(t0,before){PAGES.forEach(pg=>trk(t0).v[pg].forEach((x,i)=>{if(x!==before[pg][i])controlAll(t0,pg,i,x-before[pg][i])}))}
 function setV(el,v){const[o,n,m,t,g]=ref(el);v=clamp(Math.round(v),g==="arp"&&n==="len"?1:0,maxOf(m));if(o[n]===v)return;const d=v-o[n];o[n]=v;
- if(PAGES.includes(g)||g==="MID"){const all=drag&&drag.all&&drag.el===el&&PAGES.includes(g),before={};if(all)for(let k=0;k<6;k++)if(k!==t)before[k]=pagesCopy(k);
+ if(PAGES.includes(g)||g==="MID"){const all=drag&&drag.all&&drag.el===el&&PAGES.includes(g),before={};if(all)for(const k of synthT())if(k!==t)before[k]=pagesCopy(k);
   edit("param",{t,page:g==="MID"?7:PAGES.indexOf(g),i:+n,v});if(all){controlAll(t,g,+n,d);editParams(before)}lfoFollow(t,g,+n)}
  else if(g==="lev")edit("level",{t,v});
  else if(g==="arp")edit("arp",n==="SPD"?{t,field:"speed",v:clamp(v-1,0,127)}:n==="RNGE"?{t,field:"range",v:clamp(v-1,0,8)}:n==="len"?{t,field:"length",v}:{t,field:"ojmp",v});
@@ -7327,8 +7418,8 @@ const gapC=s=>s%16===0&&s!==vis()[0]?"gap":"";
    ONE piano roll for the selected track (the height of the MD's 16-row grid; a trig's marks on its note), a MIDI
    track's VEL row, lock lane. */
 const ROLL_H=16*28+15*3;
-function th(t){const tr=trk(t),pt=S.polyT??S.sel,polyOff=S.mode==="poly"&&t!==pt&&t<6;return`<div class="th ${t===S.sel?"sel":""} ${S.ws==="seq"&&S.marks?.has(t)?"marked":""} ${trackSel(t)} ${audible(t)?"":"off"} ${polyOff?"poly-off":""}" data-sel="${t}">
- <div class="threw"><div class="sw"></div><div class="n ${t<6?"":"fill"}">${t<6?t+1:"M"+(t-5)}</div><div class="nm" title="${polyOff?"Silent in POLY":S.mode==="poly"&&t===pt?"POLY: six voices":tr.name}"><b title="${t<6?tr.m:"MIDI channel "+tr.ch}">${t<6?tr.m.replace("SWAVE-","SW-"):"CH"+String(tr.ch).padStart(2,"0")}${S.mode==="poly"&&t===pt&&t<6?`<em class="x6">×6</em>`:""}</b></div>
+function th(t){const tr=trk(t),pt=S.polyT??S.sel,polyOff=S.mode==="poly"&&t!==pt&&!isMidiT(t);return`<div class="th ${t===S.sel?"sel":""} ${S.ws==="seq"&&S.marks?.has(t)?"marked":""} ${trackSel(t)} ${audible(t)?"":"off"} ${polyOff?"poly-off":""}" data-sel="${t}">
+ <div class="threw"><div class="sw"></div><div class="n ${isMidiT(t)?"fill":""}">${isMidiT(t)?tLabel(t):placeT(t)+1}</div><div class="nm" title="${polyOff?"Silent in POLY":S.mode==="poly"&&t===pt?"POLY: six voices":tr.name}"><b title="${isMidiT(t)?"MIDI channel "+tr.ch:tr.m}">${!isMidiT(t)?tr.m.replace("SWAVE-","SW-"):"CH"+String(tr.ch).padStart(2,"0")}${S.mode==="poly"&&t===pt&&!isMidiT(t)?`<em class="x6">×6</em>`:""}</b></div>
  <button class="ms m ${ARMED.has(t)?"prep":""}" ${ARMED.has(t)?`data-prep="${ARMED.get(t)?"X":"+"}"`:""} data-mute="${t}" aria-pressed="${tr.mute}" aria-label="Mute ${tLabel(t)}">M</button><button class="ms s" data-solo="${t}" aria-pressed="${tr.solo}" aria-label="Solo ${tLabel(t)}">S</button>${S.ws==="seq"?`<button class="ms g${genIsKept(t)?" kept":""}" data-genopen="${t}" aria-label="GEN, ${tLabel(t)}" title="GEN: generate this track · ⌘-click: keep on ⌥R all${genIsKept(t)?" (kept now)":""}"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><circle cx="5.6" cy="5.6" r=".9"/><circle cx="10.4" cy="5.6" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="5.6" cy="10.4" r=".9"/><circle cx="10.4" cy="10.4" r=".9"/></svg><svg class="lk" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="5.5" width="9" height="6" rx="1" fill="currentColor" stroke="none"/><path d="M3.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:""}</div></div>`}
 const pageKeys=()=>pageSeg(pages16(),S.page,!!S.viewAll,!!S.follow);
 function lockPicker(t){const midi=isMidiT(t),list=pagesOf(t),d=dockOf(t);if(!list.includes(S.lanePage))S.lanePage=list[0];
@@ -7337,11 +7428,11 @@ function lockPicker(t){const midi=isMidiT(t),list=pagesOf(t),d=dockOf(t);if(!lis
 /* B-120: a solo silences every other track, also those of the side the rail does not show; each side's key says when
    a solo holds on its tracks (S), so the M keys on the other side are not taken for dead */
 function sideSw(){const so=ts=>ts.some(x=>x.solo),sign=on=>on?`<b class="sosign" aria-label="a solo holds here">S</b>`:"",tip=on=>on?". S: a solo holds on one of them, so every other track is silent":"";
- return`<div class="sidesw" role="group" aria-label="Sequencer side"><button data-side="int" aria-pressed="${S.side!=="midi"}" title="The six synth tracks${tip(so(S.tracks))}"><i class="led"></i>Synth${sign(so(S.tracks))}</button><button data-side="midi" aria-pressed="${S.side==="midi"}" title="The six MIDI sequencer tracks (FUNCTION + TRIG SELECT on the machine)${tip(so(S.midi))}"><i class="led"></i>MIDI${sign(so(S.midi))}</button></div>`}
+ return`<div class="sidesw" role="group" aria-label="Sequencer side"><button data-side="int" aria-pressed="${S.side!=="midi"}" title="The ${more()?"sixteen":"six"} synth tracks${tip(so(S.tracks))}"><i class="led"></i>Synth${sign(so(S.tracks))}</button><button data-side="midi" aria-pressed="${S.side==="midi"}" title="The six MIDI sequencer tracks (FUNCTION + TRIG SELECT on the machine)${tip(so(S.midi))}"><i class="led"></i>MIDI${sign(so(S.midi))}</button></div>`}
 function renderRail(){const r=$("#rail"),withSide=S.ws==="seq"||S.ws==="sound";
- const anyMs=[...S.tracks,...S.midi].some(x=>x.mute||x.solo);
- r.innerHTML=`<div class="railhead">Track<button class="iconkey allon" id="allon" ${anyMs?"":"disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>`+side().map(th).join("")+(withSide?`<div style="margin-top:4px">${sideSw()}</div>`:"")+(S.ws==="seq"?lockPicker(S.sel):"");altLabels()}
-function rowStatus(t){const tr=trk(t),arp=tr.arp.MODE>0,trn=tr.tr.TRACK-64;return[arp?"ARP":"",t<6&&tr.tr.SCALE?["","FIX","MAJ","MIN"][tr.tr.SCALE]:(trn?(trn>0?"+":"")+trn:"")].filter(Boolean).join(" ")}
+ const anyMs=allTr().some(x=>x.mute||x.solo);
+ r.classList.toggle("sixteen",more()&&S.side!=="midi");document.body.classList.toggle("sixteen",more());r.innerHTML=`<div class="railhead">Track<button class="iconkey allon" id="allon" ${anyMs?"":"disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>`+side().map(th).join("")+(withSide?`<div style="margin-top:4px">${sideSw()}</div>`:"")+(S.ws==="seq"?lockPicker(S.sel):"");altLabels()}
+function rowStatus(t){const tr=trk(t),arp=tr.arp.MODE>0,trn=tr.tr.TRACK-64;return[arp?"ARP":"",!isMidiT(t)&&tr.tr.SCALE?["","FIX","MAJ","MIN"][tr.tr.SCALE]:(trn?(trn>0?"+":"")+trn:"")].filter(Boolean).join(" ")}
 const ROLL_TIP=t=>`${tLabel(t)} notes. Click an empty place: a note of ${drawLen(t)===S.rollLen?MmRoll.say(S.rollLen):"to the next trig (the arpeggiator is on: no NOTE OFF, as a TRIG key writes it)"} (drag sideways paints) · drag a note's end: its length (new notes get it too; a ${isMidiT(t)?"MIDI note's LEN, 6 a step":"NOTE OFF where it ends"}) · drag a note: up or down its pitch, sideways to move it · shift-click adds a chord note · alt-click deletes a note (the earlier note runs on to the next trig or NOTE OFF), or sets a NOTE OFF on an empty step · ⌘-click or ⌘-drag selects steps · right-click: the step menu · scroll = pitch${isMidiT(t)?"":" · the keys on the left play the note"}${(()=>{const a=trk(t).arp;return a.MODE&&a.SPD?` · light notes: what the arpeggiator plays${a.PLAY===4?" (random order: outlined, the pitches vary)":""}`:""})()}`;
 /* ===== Values while live recording (as the MD Editor's): the firmware locks the step that plays when a value arrives (CC; a
    step without a trig gets a trigless lock); the plug-in names it (machine.desk.recLock: track, page.value, step) and
@@ -7363,8 +7454,12 @@ function renderSeq(){const t=S.sel,tr=trk(t),midi=isMidiT(t);dockOf(t);
 /* as in the MD Editor: the rail's LOCK PARAMETER block starts on the line above the lock lane (the panel's top border) and ends
    at the lane's bottom; its title sits on the tabs' line, and its keys share the height from the tool row's top down */
 function alignLock(){const rp=$("#rail .railparams"),lt=$(".lanetop"),sf=$("#main>.lanewrap"),ls=$("#lanescroll")||$("#main>.lanewrap>.dockbody"),tb=rp?.querySelector(".pagetabs"),hd=rp?.querySelector(".rphead");if(!rp||!lt||!sf||!ls||!tb||!hd||S.ws!=="seq")return;
- rp.style.marginTop="0px";rp.style.height="auto";hd.style.marginTop="0px";
- const box=e=>e.getBoundingClientRect(),top=box(sf).top,bot=box(ls).bottom,l=box(lt),keys=box($("#lane")||ls).top,gapR=parseFloat(getComputedStyle(rp).rowGap)||0;
+ rp.style.marginTop="0px";rp.style.height="auto";hd.style.marginTop="0px";const box=e=>e.getBoundingClientRect();
+ /* sixteen synth tracks: the rows share the height above the lock lane (box() is in window pixels, the row in the page's) */
+ const rail=$("#rail"),r0=rail.querySelector(".th"),side=rail.querySelector(".sidesw");
+ if(more()&&r0&&side){rail.style.removeProperty("--row16");const z=box(r0).height/r0.offsetHeight||1,n=rail.querySelectorAll(".th").length;
+  if(n>12)rail.style.setProperty("--row16",clamp((box(sf).top-box(r0).top)/z/n-(side.offsetHeight+14)/n-2,17,28)+"px")}
+ const top=box(sf).top,bot=box(ls).bottom,l=box(lt),keys=box($("#lane")||ls).top,gapR=parseFloat(getComputedStyle(rp).rowGap)||0;
  rp.style.marginTop=Math.max(0,top-box(rp).top)+"px";rp.style.height=Math.max(0,bot-top)+"px";
  hd.style.height=l.height+"px";hd.style.marginTop=(l.top-box(hd).top)+"px";
  tb.style.setProperty("margin-top",Math.max(0,keys-l.bottom-gapR)+"px","important");
@@ -7537,7 +7632,7 @@ ED.lane={draw(g,W,H,c){const G=laneGeom(c),t=G.t,tr=trk(t),ink=cssv("--ink");if(
   else{g.fillStyle=ink;g.font="10px Silkscreen, monospace";const ns=tr.steps.slice(0,S.len).flatMap(x=>x?.n||[]);if(ns.length){const mn=Math.min(...ns),mx=Math.max(...ns);g.fillText(mn===mx?noteName(mn).replace("-",""):noteName(mn).replace("-","")+"-"+noteName(mx).replace("-",""),G.lastX+4,11)}const st=rowStatus(t);if(st)g.fillText(st,G.lastX+4,H-5)}
   G.vs.forEach(s=>{const x=G.col[s];if(!x)return;if(s%4===0){g.fillStyle=inkA(G.big?.1:.07);g.fillRect(x.x0,0,x.x1-x.x0,G.H)}});
   if(G.big)drawSel(g,G,t);
-  if(G.big&&S.ghost)side().forEach(o=>{if(o===t||(o<6&&(isFx(trk(o).m)||trk(o).m==="DPRO-BBOX")))return;noteSpans(o).forEach(sp=>{const r=spanX(G,sp);if(!r||sp.n[0]<G.lo||sp.n[0]>G.hi)return;g.fillStyle=inkA(.14);g.fillRect(r[0]+2,G.y(sp.n[0])+3,r[1]-r[0]-4,G.rh-6)})});
+  if(G.big&&S.ghost)side().forEach(o=>{if(o===t||(!isMidiT(o)&&(isFx(trk(o).m)||trk(o).m==="DPRO-BBOX")))return;noteSpans(o).forEach(sp=>{const r=spanX(G,sp);if(!r||sp.n[0]<G.lo||sp.n[0]>G.hi)return;g.fillStyle=inkA(.14);g.fillRect(r[0]+2,G.y(sp.n[0])+3,r[1]-r[0]-4,G.rh-6)})});
   /* the arpeggiator's output as ghost notes at their real pitch, under the trigs: lighter and thinner, never hit-tested. PLAY RND is not predictable: outlined, hatched */
   if(G.arp){const rnd=tr.arp.PLAY===4,gh=Math.max(3,Math.round(G.rh*.5));noteSpans(t).forEach(sp=>arpTicks(t,sp).forEach(q=>{if(q.n<G.lo||q.n>G.hi||q.x<G.a||q.x>=G.b)return;const s0=Math.floor(q.x),c1=G.col[s0];if(!c1)return;const cw=c1.x1-c1.x0,xx=c1.x0+(q.x-s0)*cw+1,ww=Math.max(2,q.w*cw-2),yy=G.y(q.n)+(G.rh-gh)/2;
    if(rnd){g.strokeStyle=inkA(.45);g.lineWidth=1;g.strokeRect(xx+.5,yy+.5,ww-1,gh-1);g.fillStyle=inkA(.22);for(let k=2;k<ww-1;k+=4)g.fillRect(xx+k,yy+1,1,gh-2)}else{g.fillStyle=inkA(.3);g.fillRect(xx,yy,ww,gh)}}))}
@@ -7631,8 +7726,8 @@ function rollDown(c,e){if(e.button!==0)return;const t=+c.dataset.t;if(t!==S.sel)
    down the note's pitch */
 function rollSelectDown(c,e,h){const t=S.sel,tr=trk(t);
  const sp=MmRoll.span(tr.steps,S.len,h.s,isMidiT(t)?{len:midiLenOf(t,h.s)}:null),x=S.stepSel;
- if(e.shiftKey&&x&&x.n===1&&x.t===t){setSel({t,n:1,from:Math.min(x.from,sp.from),to:Math.max(x.to,sp.to)});return}
- const inside=inSel(t,h.s);if(!inside)setSel({t,n:1,from:sp.from,to:sp.to});
+ if(e.shiftKey&&x&&x.n===1&&x.t===rowT(t)){setSel({t:x.t,n:1,from:Math.min(x.from,sp.from),to:Math.max(x.to,sp.to)});return}
+ const inside=inSel(t,h.s);if(!inside)setSel({t:rowT(t),n:1,from:sp.from,to:sp.to});
  rollDrag={mode:"note",c,s:h.s,k:h.k,cell0:h.cell,n0:h.n,moved:false,sel:true}}
 /* the length a drag of a note's end makes, in steps from its trig: the column the pointer is past the middle of; on
    the part of a gate at the pattern's start, a step there is a step past the end; past the last column shown, a
@@ -7652,7 +7747,7 @@ function rollMove(c,e){const t=+c.dataset.t;if(!rollDrag){if(t!==S.sel){c.style.
  c=rollDrag.c;const d=rollDrag,G=laneGeom(c),r=c.getBoundingClientRect();
  if(d.mode==="note"||d.mode==="move"){const h=laneHit(c,e),cell=h?h.cell:d.cell0,n=clamp(G.lo+G.rows-1-Math.floor((e.clientY-r.top-G.top)/G.rh),0,127);
   if(d.mode==="note"){if(cell!==d.cell0){d.mode="move"}else if(n!==d.n0&&d.k>=0){Object.assign(d,{mode:"pitch"});rollMove(c,e);return}else return}
-  const x=S.stepSel;if(!x)return;const ghost=StepSel.dropAt(x,{from:{t:x.t,s:d.cell0},at:{t:x.t,s:cell}},S.len,SEL_TRACKS);d.ghost=ghost.from!==x.from?ghost:null;syncSel(d.ghost);return}
+  const x=S.stepSel;if(!x)return;const ghost=StepSel.dropAt(x,{from:{t:x.t,s:d.cell0},at:{t:x.t,s:cell}},S.len,allT().length);d.ghost=ghost.from!==x.from?ghost:null;syncSel(d.ghost);return}
  if(rollPaintMove(c,e))return;const tr=trk(S.sel),st=tr.steps[d.s];if(!st)return;
  if(d.mode==="pitch"){const n=clamp(G.lo+G.rows-1-Math.floor((e.clientY-r.top-G.top)/G.rh),0,127);if(st.n&&st.n[d.k]!==n){st.n[d.k]=n;d.moved=true;redraw()}}
  else if(d.mode==="len"){const L=rollLenAt(G,d,e.clientX-r.left);if(L===d.want)return;d.want=L;const q=rollLen(S.sel,d.s,L);q.touched.forEach(k=>d.touched.add(k));d.lock=d.lock||q.lock;d.L=q.L;d.moved=true;redraw()}}
@@ -7732,13 +7827,13 @@ function altLabels(){const c=$('[data-sec="clear"]');if(c){SecKeys.clearFace(c,S
 function showAlt(on){if(S.alt===on)return;S.alt=on;if(!on)rotEnd();document.body.classList.toggle("althold",on);altLabels();if(S.gen&&S.ws==="seq")genDraw();if(S.gen&&S.ws==="sound")renderMutStrip()}
 addEventListener("keydown",e=>showAlt(e.altKey),true);addEventListener("keyup",e=>showAlt(e.altKey),true);addEventListener("blur",()=>showAlt(false));
 document.addEventListener("pointermove",e=>showAlt(e.altKey),{passive:true,capture:true});
-function clearPattern(){[...S.tracks,...S.midi].forEach(tr=>{tr.steps=tr.steps.map(()=>null);tr.slide=new Set()});S.locks.clear();edit("clearPattern",{});render();toast(`Cleared ${patName(S.pat)}: every track's notes, slides and locks.`)}
+function clearPattern(){allTr().forEach(tr=>{tr.steps=tr.steps.map(()=>null);tr.slide=new Set()});S.locks.clear();edit("clearPattern",{});render();toast(`Cleared ${patName(S.pat)}: every track's notes, slides and locks.`)}
 function clearTrackLocks(t){const n=trackLockPids(t).length;[...S.locks.keys()].forEach(k=>{if(+k.split("|")[0]===t)S.locks.delete(k)});if(!n){toast(tLabel(t)+" has no locks.");return}edit("clearLocks",{t});render();toast(`Cleared every lock of ${tLabel(t)} (${n} parameter${n>1?"s":""}).`)}
 
 /* ---- the lock budget over the lock lane: the machine's 62 locked parameters in a pattern, pooled over all
    twelve tracks (manual 1-58), as the LCD's meter (dark from 52, blinking at 62) ---- */
-function syncLockBudget(){const el=$("#lockbudget");if(!el)return;const n=S.locks.size;el.className="lockbudget"+(n>=62?" full":n>=52?" warn":"");el.innerHTML=`<b>${n}</b>/62`;
- el.title=`The Monomachine holds 62 locked parameters in a pattern, over all twelve tracks (a track and a parameter with any lock counts once). ${n} in use, ${62-n} left.${n>=62?" Clear a lane before you lock a new parameter.":""}`}
+function syncLockBudget(){const el=$("#lockbudget");if(!el)return;const n=locksUsed(S.sel);el.className="lockbudget"+(n>=62?" full":n>=52?" warn":"");el.innerHTML=`<b>${n}</b>/62`;
+ el.title=`The Monomachine holds 62 locked parameters in a pattern, ${LOCKPOOL[lockPool(S.sel)]} (a track and a parameter with any lock counts once). ${n} in use, ${62-n} left.${n>=62?" Clear a lane before you lock a new parameter.":""}`}
 
 /* ---- rotate: Alt + Left / Right (FUNCTION + arrows on the machine) moves the selected track's steps, slides
    and locks one step, wrapping at the length; swing stays on its steps (the groove, not the notes). The presses
@@ -7789,7 +7884,7 @@ function rampSend(){let n=0;for(const[s,v] of rampPoints()){if(!setLock(S.sel,S.
 /* ---- double the pattern (LEN ×2 on LCD line 2): length × 2, the new half a copy of every track's steps, slides,
    swing and locks (64 steps is the longest) ---- */
 function doublePattern(){const len=S.len;if(len*2>64){toast(`A pattern of ${len} steps cannot double: 64 steps is the longest.`);return}
- [...S.tracks,...S.midi].forEach(tr=>{for(let s=0;s<len;s++){tr.steps[s+len]=tr.steps[s]&&JSON.parse(JSON.stringify(tr.steps[s]));for(const set of[tr.slide,tr.swing])set.has(s)?set.add(s+len):set.delete(s+len)}});
+ allTr().forEach(tr=>{for(let s=0;s<len;s++){tr.steps[s+len]=tr.steps[s]&&JSON.parse(JSON.stringify(tr.steps[s]));for(const set of[tr.slide,tr.swing])set.has(s)?set.add(s+len):set.delete(s+len)}});
  for(const m of S.locks.values()){for(let s=len;s<2*len;s++)m.delete(s);for(const[s,v] of[...m])if(s<len)m.set(s+len,v)}
  S.len=len*2;edit("doublePattern",{});render();toast(`Doubled ${patName(S.pat)}: ${len} to ${len*2} steps, the new half a copy.`)}
 
@@ -7808,15 +7903,15 @@ function pasteToMany(){const[a,b]=vis();if(!CLIP?.rows){toast("Copy a track page
 
 /* ---- mutes from the keys: M the selected track, Alt+M every track (any audible: mute all; none: unmute all), 0
    unmutes and unsolos every track (also the rail's M/S OFF key). MIDI tracks only where the engine mutes them. ---- */
-const muteOk=t=>t<6||!NA.midiMutes;
-/* B-123: the solo (the soloed tracks, 0-11) and, while one holds, the mutes the person set: what the plug-in keeps with the
+const muteOk=t=>!isMidiT(t)||!NA.midiMutes;
+/* B-123: the solo (the soloed tracks' numbers) and, while one holds, the mutes the person set: what the plug-in keeps with the
    project (HOST.mutes(state) says it with every change; the plug-in says it back as MMView.setSolo) */
-function soloFacts(){const ts=[...S.tracks,...S.midi],solo=ts.flatMap((x,t)=>x.solo?[t]:[]);return{solo,mutes:solo.length?ts.flatMap((x,t)=>x.mute?[t]:[]):[]}}
-function setSolo(tracks,mutes){const ts=[...S.tracks,...S.midi],any=tracks.length>0;ts.forEach((x,t)=>{x.solo=tracks.includes(t);if(any)x.mute=mutes.includes(t)});render()}
+function soloFacts(){const ts=allTr(),solo=ts.flatMap((x,t)=>x.solo?[t]:[]);return{solo,mutes:solo.length?ts.flatMap((x,t)=>x.mute?[t]:[]):[]}}
+function setSolo(tracks,mutes){const ts=allTr(),any=tracks.length>0;ts.forEach((x,t)=>{x.solo=tracks.includes(t);if(any)x.mute=mutes.includes(t)});render()}
 function mutesChanged(say){tx();if(HOST.mutes)HOST.mutes(soloFacts());render();if(say&&!["seq","sound","mix","perform"].includes(S.ws))toast(say)}
 function muteSel(){const t=S.sel;if(!muteOk(t)){toast(NA.midiMutes);return}const tr=trk(t);tr.mute=!tr.mute;mutesChanged(`${tr.mute?"Muted":"Unmuted"} ${tLabel(t)}`)}
-function muteAllToggle(){const ts=[...Array(12).keys()].filter(muteOk),on=ts.some(t=>!trk(t).mute);ts.forEach(t=>trk(t).mute=on);mutesChanged();toast(on?"Every track muted (Alt+M again: unmute all)":"Every track unmuted")}
-function unmuteAll(){const ts=[...Array(12).keys()];if(!ts.some(t=>trk(t).solo||(trk(t).mute&&muteOk(t)))){toast("No track is muted or soloed.");return}ts.forEach(t=>{trk(t).solo=false;if(muteOk(t))trk(t).mute=false});mutesChanged();toast("Every track unmuted and unsoloed")}
+function muteAllToggle(){const ts=allT().filter(muteOk),on=ts.some(t=>!trk(t).mute);ts.forEach(t=>trk(t).mute=on);mutesChanged();toast(on?"Every track muted (Alt+M again: unmute all)":"Every track unmuted")}
+function unmuteAll(){const ts=allT();if(!ts.some(t=>trk(t).solo||(trk(t).mute&&muteOk(t)))){toast("No track is muted or soloed.");return}ts.forEach(t=>{trk(t).solo=false;if(muteOk(t))trk(t).mute=false});mutesChanged();toast("Every track unmuted and unsoloed")}
 document.addEventListener("click",e=>{if(e.target.closest("#allon"))unmuteAll()});
 
 /* ---- tap tempo (manual p.36's TAP): the average of the last taps; live recording: RECORD + PLAY ---- */
@@ -7864,8 +7959,8 @@ Keys.bind({id:"mute-track",short:"Mute",scope:"any",keys:["M"],code:"KeyM",group
 Keys.bind({id:"mute-all",short:"Mute all",scope:"any",keys:["M"],code:"KeyM",mod:"alt",group:"All",does:"Mute every track; when none is audible, unmute every track",when:kbOn,run:()=>muteAllToggle()});
 /* I-036: with exactly one note selected (a click on it selects it), ↑ / ↓ change its pitch a semitone, ⇧ an octave: the
    note's chord notes together, one undo step a press (the key's release commits). Without a note selected they stay the track move below. */
-function pitchSel(){const x=S.stepSel;if(!x||x.n!==1||S.ws!=="seq")return null;const tr=trk(x.t);let hit=-1,cnt=0;
- for(let s=x.from;s<Math.min(x.to,S.len);s++){const st=tr.steps[s];if(st&&!st.off&&st.n?.length){cnt++;hit=s}}return cnt===1?{t:x.t,s:hit}:null}
+function pitchSel(){const x=S.stepSel;if(!x||x.n!==1||S.ws!=="seq")return null;const t=trkOn(x.t),tr=trk(t);let hit=-1,cnt=0;
+ for(let s=x.from;s<Math.min(x.to,S.len);s++){const st=tr.steps[s];if(st&&!st.off&&st.n?.length){cnt++;hit=s}}return cnt===1?{t,s:hit}:null}
 function pitchSelMove(d){const h=pitchSel();if(!h)return;const st=trk(h.t).steps[h.s],ns=st.n.map(n=>n+d);
  if(ns.some(n=>n<0||n>127)){toast(`${tLabel(h.t)} step ${h.s+1}: ${noteName(d>0?127:0)} is as far as it goes.`);return}
  st.n=ns;editStep(h.t,h.s);autoRange(h.t);rerenderSeq();toast(`${tLabel(h.t)} step ${h.s+1}: ${ns.map(noteName).join(" ")}`)}
@@ -7874,7 +7969,7 @@ Keys.bind({id:"note-pitch",short:"Note ↑ / ↓",scope:"seq",keys:["ArrowUp","A
 Keys.bind({id:"note-octave",short:"Note ⇧↑ / ⇧↓",scope:"seq",keys:["ArrowUp","ArrowDown"],mod:"shift",group:"Pattern",does:"One note selected: its pitch an octave up / down",
  when:()=>selKeys()&&!!pitchSel(),run:e=>pitchSelMove(e.key==="ArrowUp"?12:-12)});
 Keys.bind({id:"track-prev-next",short:"Track − / Track +",scope:"any",keys:["ArrowUp","ArrowDown"],group:"Selected track",does:"Select the previous / next track of the side shown (a focused value keeps ↑ / ↓ for itself). Pattern with selected steps: move the selection a track",
- when:()=>kbOn()&&$("#kpop").hidden&&S.ws!=="song",run:e=>{if(selKeys()){selMove(e.key==="ArrowDown"?1:-1,0);return}const sd=side(),i=sd.indexOf(S.sel);select(sd[((i<0?0:i)+(e.key==="ArrowDown"?1:5))%6])}});
+ when:()=>kbOn()&&$("#kpop").hidden&&S.ws!=="song",run:e=>{if(selKeys()){selMove(e.key==="ArrowDown"?1:-1,0);return}const sd=side(),i=sd.indexOf(S.sel);select(sd[((i<0?0:i)+(e.key==="ArrowDown"?1:sd.length-1))%sd.length])}});
 Keys.bind({id:"tap-tempo",short:"Tap",scope:"any",keys:["B"],group:"Transport",does:"Tap tempo (the average of the last taps; T plays F♯ here).",when:kbOn,run:()=>tapTempo()});
 /* ⇧B taps on every workspace, Sequence included: the one tap chord of both editors (Radek, 2026-10-10) */
 Keys.bind({id:"tap-tempo-shift",short:"Tap",scope:"any",keys:["B"],mod:"shift",group:"Transport",does:"Tap tempo: ⇧B taps on every workspace of both editors",when:kbOn,run:()=>tapTempo()});
@@ -7908,7 +8003,7 @@ function genInfo(t){const tr=trk(t);return{m:tr.m,notes:tr.steps.slice(0,S.len).
 /* every track's spec: from its role the first time, again when its machine changed and the spec was never edited */
 function genSpecs(fill){const len=S.len||64;
  if(!S.gen.specs||fill){S.gen.specs=[];S.gen.last=[];S.gen.m=[]}
- for(let t=0;t<12;t++){const m=trk(t).m;if(!S.gen.specs[t]||(S.gen.m[t]!==m&&!S.gen.last[t]?.edited)){S.gen.specs[t]=mmGenDefault(genInfo(t),len,isMidiT(t));S.gen.m[t]=m;S.gen.last[t]={}}
+ for(const t of allT()){const m=trk(t).m;if(!S.gen.specs[t]||(S.gen.m[t]!==m&&!S.gen.last[t]?.edited)){S.gen.specs[t]=mmGenDefault(genInfo(t),len,isMidiT(t));S.gen.m[t]=m;S.gen.last[t]={}}
   S.gen.specs[t]=genFit(S.gen.specs[t],len)}	/* STEPS never longer than the pattern, also when it got shorter */
  return S.gen.specs}
 function genSpec(t=S.sel){return genSpecs()[t]}
@@ -7922,7 +8017,7 @@ function genEnd(){if(!S.gen)return;const r=S.gen.run,m=S.mut.trial,live=(r&&r.ap
  S.genEnding=true;try{if(HOST.commit)HOST.commit()}finally{S.genEnding=false}}
 function genStale(){if(S.gen&&((S.gen.run&&S.gen.run.key!==genKey())||(S.mut.trial&&S.mut.trial.key!==mutKey())))genEnd()}
 /* a run's base: every track's steps, slides and locks before the run */
-function genBase(){return[...Array(12).keys()].map(t=>{const tr=trk(t);return{steps:tr.steps.map(x=>x&&JSON.parse(JSON.stringify(x))),slide:new Set(tr.slide),
+function genBase(){return allT().map(t=>{const tr=trk(t);return{steps:tr.steps.map(x=>x&&JSON.parse(JSON.stringify(x))),slide:new Set(tr.slide),
  locks:[...S.locks].filter(([k])=>+k.split("|")[0]===t).map(([k,m])=>[k.split("|")[1],new Map(m)])}})}
 function genStart(key){if(S.gen.run&&S.gen.run.key===key)return;genEnd();commit()}
 /* one track over [from, to): back to the run's base there, then the generated steps; the trigs it turns off lose
@@ -8015,7 +8110,7 @@ function closeGen(done){const pop=$("#genpop");if(!pop||pop.hidden)return;
  for(let i=0;i<n;i++)undo();
  if(n)toast("GEN cancelled: the track is back as it was.")}
 /* another track's key, or ↑ / ↓: the dialog goes to that track, the session goes on */
-function genSwitch(t){if(t>=0&&t<12&&trk(t)&&t!==S.sel&&side().includes(t))openGen(t)}
+function genSwitch(t){if(t>=0&&trk(t)&&t!==S.sel&&side().includes(t))openGen(t)}
 /* the dialog's content again (only while it is open, or to fill it before it opens); the focus stays on the same control */
 function genDraw(fill){const pop=$("#genpop");if(!pop||(pop.hidden&&!fill))return;
  const act=pop.contains(document.activeElement)?document.activeElement:null,ref=act&&["data-gv","data-genkind","data-genmode","data-rand","data-gen","data-genclose","data-gencancel","data-genkeep"].find(a=>act.hasAttribute(a)),key=ref?`[${ref}="${act.getAttribute(ref)}"]`:null;
@@ -8098,7 +8193,7 @@ function mutApply(all){
  if(!S.mut.scope.size){toast("Pick what to move: SYN, AMP, FLT, EFX or LFO, or a group's title.");return}
  genStale();let tr=S.mut.trial;
  if(!tr||tr.key!==mutKey()){genStart(mutKey());S.mut.seed=genSeed();tr=S.mut.trial={key:mutKey(),base:S.tracks.map(x=>({m:x.m,v:JSON.parse(JSON.stringify(x.v))})),touched:new Set(),all:false,applied:0}}
- tr.all=all;const tracks=all?[0,1,2,3,4,5]:[S.sel];
+ tr.all=all;const tracks=all?synthT():[S.sel];
  const spec={tracks,pages:[...S.mut.scope].filter(x=>!x.includes(":")),extra:mutGroupKnobs(tracks,tr.base),amount:S.mut.amount,seed:S.mut.seed,protect:["VOL","TUNE"]};
  const values=mmMutate(spec,tr.base,mutInfo),now=new Set(values.map(([t,pg,i])=>t+":"+pg+":"+i));
  /* what an earlier apply moved and this one does not goes back to the base */
@@ -8200,7 +8295,8 @@ document.addEventListener("pointerover",e=>{const sh=e.target.closest?.(".xlane 
 document.addEventListener("pointerout",e=>{if(e.target.closest?.(".xlane [data-xs],.xlane [data-xt]"))laneClearPreview()});
 
 /* ===== Selected steps (DESIGN-step-selection.md §7, DESIGN-keymap.md K7): as the Machinedrum Editor =====
-   The selection is one value, S.stepSel = {t, n, from, to} (tracks t to t + n - 1, steps [from, to)); what it is and
+   The selection is one value, S.stepSel = {t, n, from, to} (rows t to t + n - 1, steps [from, to); a row is a track in the
+   order T1-T16, M1-M6: rowT and trkOn, the core's rowOf and trackOnRow); what it is and
    what moves it, the press / drag / release decisions, its keys and the step menu's order are both editors' (StepSel,
    skins/shared/deskSelect.js). Here: where the Monomachine shows it (the piano roll's columns, the trig rows, the
    step ruler, the rail's tracks), its pointer (⌘-click or ⌘-drag in the roll or a trig row, the ruler without a
@@ -8209,15 +8305,16 @@ document.addEventListener("pointerout",e=>{if(e.target.closest?.(".xlane [data-x
    shows one track: ⌘⇧-click on another track's roll extends the selection to it; ⌘A takes every track of the side
    shown. A row of steps pastes onto a track of its kind only (synth or MIDI), as on the machine. */
 S.stepSel=null;
-const SEL_TRACKS=12;
-const selName=(t,n)=>n>1?`${tLabel(t)}–${tLabel(t+n-1)}`:tLabel(t);
+const rowsT=()=>[...synthT(),...midiT()],rowT=t=>isMidiT(t)?synthT().length+t-6:placeT(t),trkOn=r=>rowsT()[r];
+const selT=x=>rowsT().slice(x.t,x.t+x.n);	/* the selection's tracks */
+const selName=(r,n)=>n>1?`${tLabel(trkOn(r))}–${tLabel(trkOn(r+n-1))}`:tLabel(trkOn(r));
 const selSay=x=>StepSel.say(x,selName);
-function inSel(t,s,x=S.stepSel){return StepSel.inside(x,t,s)}
+function inSel(t,s,x=S.stepSel){return StepSel.inside(x,rowT(t),s)}
 function selShown(x=S.stepSel){return StepSel.shown(x,S.len)}
 /* the classes the rows' templates (70-seq.js) and syncSel give: the ruler's numbers, the selected track's trig cells, the rail's tracks */
 const rulSel=s=>S.stepSel&&s>=S.stepSel.from&&s<S.stepSel.to?"selx":"";
 const cellSel=s=>(inSel(S.sel,s)?"selx":"")+(inSel(S.sel,s,selGhost)?" selghost":"");
-const trackSel=t=>S.ws==="seq"&&S.stepSel&&t>=S.stepSel.t&&t<S.stepSel.t+S.stepSel.n?"selt":"";
+const trackSel=t=>S.ws==="seq"&&S.stepSel&&rowT(t)>=S.stepSel.t&&rowT(t)<S.stepSel.t+S.stepSel.n?"selt":"";
 let selGhost=null;	/* where a ⌘-drag of the selection would drop its copy (dashed) */
 function syncSel(ghost){selGhost=ghost||null;
  $$("#seq .ruler .rul[data-s]").forEach(r=>r.classList.toggle("selx",!!rulSel(+r.dataset.s)));
@@ -8228,7 +8325,7 @@ function syncSel(ghost){selGhost=ghost||null;
 function setSel(x){S.stepSel=x;syncSel()}
 function clearSel(){if(!S.stepSel&&!selGhost)return;S.stepSel=null;syncSel()}
 /* the roll draws the selection over the selected track's columns (ED.lane, 70-seq.js) */
-function drawSel(g,G,t){for(const[b,dash] of [[S.stepSel,false],[selGhost,true]]){if(!b||t<b.t||t>=b.t+b.n)continue;
+function drawSel(g,G,t){for(const[b,dash] of [[S.stepSel,false],[selGhost,true]]){if(!b||rowT(t)<b.t||rowT(t)>=b.t+b.n)continue;
  const a=Math.max(b.from,G.a),e=Math.min(b.to,G.b);if(e<=a)continue;const c0=G.col[a],c1=G.col[e-1];if(!c0||!c1)continue;
  g.save();if(!dash){g.fillStyle=inkA(.1);g.fillRect(c0.x0,0,c1.x1-c0.x0,G.H)}g.strokeStyle=cssv("--ink");g.lineWidth=2;if(dash)g.setLineDash([5,4]);g.strokeRect(c0.x0+1,1,c1.x1-c0.x0-2,G.H-2);g.restore()}}
 /* the LCD's COPY CLR PASTE say what they act on, marked while it is the selected steps */
@@ -8243,33 +8340,33 @@ function secLabels(){const sel=S.ws==="seq"&&!!S.stepSel,say=sel?selSay(S.stepSe
 /* ---- the page's copy of what it put on the core's clipboard (CLIP, 130-main.js): a block of rows, so a paste
    says at once where it lands and whether a row fits the track's kind; a block of one row is a page too ---- */
 function clipOf(x){const rows=[];
- for(let t=x.t;t<x.t+x.n;t++){const tr=trk(t);rows.push({midi:isMidiT(t),steps:tr.steps.slice(x.from,x.to).map(v=>v&&JSON.parse(JSON.stringify(v))),slide:[...tr.slide].filter(s=>s>=x.from&&s<x.to).map(s=>s-x.from),
+ for(const t of selT(x)){const tr=trk(t);rows.push({midi:isMidiT(t),steps:tr.steps.slice(x.from,x.to).map(v=>v&&JSON.parse(JSON.stringify(v))),slide:[...tr.slide].filter(s=>s>=x.from&&s<x.to).map(s=>s-x.from),
   locks:[...S.locks].filter(([k])=>+k.split("|")[0]===t).map(([k,m])=>[k.split("|")[1],[...m].filter(([s])=>s>=x.from&&s<x.to).map(([s,v])=>[s-x.from,v])])})}
  const r=rows[0];return x.n===1?{type:"page",midi:r.midi,steps:r.steps,slide:r.slide,locks:r.locks,length:x.to-x.from,rows}:{type:"block",length:x.to-x.from,rows}}
 const clipSize=()=>CLIP&&CLIP.rows?{tracks:CLIP.rows.length,length:CLIP.length}:null;
 
 /* ---- the operations (⌘C ⌘X ⌘V ⌘D Delete Enter, the drop, the step menu): each one undo step; the result's note says what was done ---- */
-const selArgs=x=>({t:x.t,n:x.n,from:x.from,to:x.to});
+const selArgs=x=>({t:trkOn(x.t),n:x.n,from:x.from,to:x.to});
 function selCopy(){const x=selShown();if(!x)return false;CLIP=clipOf(x);edit("copySteps",selArgs(x));toast(`Copied ${selSay(x)}.`);return true}
 function selCut(){const x=selShown();if(!x)return false;CLIP=clipOf(x);edit("copySteps",selArgs(x));edit("clearSteps",selArgs(x));toast(`Cut ${selSay(x)}.`);return true}
 /* ⌘V at the selection: the copied block's first step on its first step and track */
 function selPaste(){const x=S.stepSel;if(!x)return false;const size=clipSize();
  if(!size){toast(Modifiers.say("Copy some steps first: ⌘-click or ⌘-drag steps, then ⌘C."));return true}
  if(x.from>=S.len){toast(`Step ${x.from+1} is past the pattern's length (${S.len}).`);return true}
- const land=StepSel.landing(size,x.t,x.from,SEL_TRACKS,S.len);
- if(!CLIP.rows.slice(0,land.n).some((r,k)=>r.midi===isMidiT(x.t+k))){toast("Synth steps paste onto synth tracks, MIDI steps onto MIDI tracks.");return true}
- edit("pasteSteps",{t:x.t,from:x.from});setSel(land);return true}
+ const land=StepSel.landing(size,x.t,x.from,rowsT().length,S.len);
+ if(!CLIP.rows.slice(0,land.n).some((r,k)=>r.midi===isMidiT(trkOn(x.t+k)))){toast("Synth steps paste onto synth tracks, MIDI steps onto MIDI tracks.");return true}
+ edit("pasteSteps",{t:trkOn(x.t),from:x.from});setSel(land);return true}
 /* the block copied within the pattern: at its own end (⌘D), or where a ⌘-drag of it lets go */
 function selCopyTo(dt,at){const x=selShown();if(!x)return false;
  if(at>=S.len){toast(`No room: the pattern is ${S.len} steps.`);return true}
- edit("copyStepsTo",Object.assign(selArgs(x),{at,dt}));setSel(StepSel.landing({tracks:x.n,length:x.to-x.from},dt,at,SEL_TRACKS,S.len));return true}
+ edit("copyStepsTo",Object.assign(selArgs(x),{at,dt:trkOn(dt)}));setSel(StepSel.landing({tracks:x.n,length:x.to-x.from},dt,at,rowsT().length,S.len));return true}
 function selDuplicate(){const x=selShown();return x?selCopyTo(x.t,x.to):false}
 /* Delete / Clr / the step menu's Clear (I-037): the selected steps go (a NOTE OFF only when its own step is selected) and nothing is written; the earlier note runs on to the next trig or NOTE OFF, as on the machine */
 function selClear(){const x=selShown();if(!x)return false;edit("clearSteps",selArgs(x));return true}
 /* MM-201: the lane's parameter locked at its current value (the kit's) on every selected step of the lane's track that has a
    note (the machine: hold the TRIG key, click the knob, manual 1-57); one undo step */
 function lockCurrent(){const t=S.sel,x=S.stepSel,pid=S.lane;
- if(!x||t<x.t||t>=x.t+x.n){toast(`Select steps of ${tLabel(t)} first (⌘-click or drag on the ruler), then click the lock.`);return}
+ if(!x||!selT(x).includes(t)){toast(`Select steps of ${tLabel(t)} first (⌘-click or drag on the ruler), then click the lock.`);return}
  const v=getP(t,pid);if(v==null){toast(`${pidLabel(t,pid)} has no value on ${tLabel(t)}.`);return}
  const steps=[];for(let s=x.from;s<x.to&&s<S.len;s++){const st=trk(t).steps[s];if(st&&!st.off)steps.push(s)}
  if(!steps.length){toast("The selected steps have no notes: a step without a note cannot hold a lock.");return}
@@ -8281,16 +8378,16 @@ function selClearLocks(){const x=selShown();if(!x)return false;edit("clearStepLo
    (no NOTE OFF written where it was: the earlier note runs on to the next trig or NOTE OFF, I-037); one undo step (the intents of one gesture) */
 function selMoveTo(at){const x=selShown();if(!x)return false;const n=x.to-x.from;if(at===x.from)return true;
  if(at>=S.len){toast(`No room: the pattern is ${S.len} steps.`);return true}
- edit("copyStepsTo",Object.assign(selArgs(x),{at,dt:x.t}));
+ edit("copyStepsTo",Object.assign(selArgs(x),{at,dt:trkOn(x.t)}));
  const a=at>x.from?x.from:Math.max(x.from,at+n),b=at>x.from?Math.min(x.to,at):x.to;
- if(b>a){edit("clearSteps",{t:x.t,n:x.n,from:a,to:b})}
- setSel(StepSel.landing({tracks:x.n,length:n},x.t,at,SEL_TRACKS,S.len));toast(`Moved ${selSay(x)} to step ${at+1} (⌘Z undoes it).`);return true}
+ if(b>a){edit("clearSteps",{t:trkOn(x.t),n:x.n,from:a,to:b})}
+ setSel(StepSel.landing({tracks:x.n,length:n},x.t,at,rowsT().length,S.len));toast(`Moved ${selSay(x)} to step ${at+1} (⌘Z undoes it).`);return true}
 /* the selection's steps of each track as one steps intent (rows), after f changed the view's steps */
-function selSteps(x,f){const rows=[];for(let t=x.t;t<x.t+x.n;t++){f(t,trk(t));rows.push(rangeRow(t,x.from,x.to))}edit("steps",{from:x.from,to:x.to,rows});renderTop();rerenderSeq()}
+function selSteps(x,f){const rows=[];for(const t of selT(x)){f(t,trk(t));rows.push(rangeRow(t,x.from,x.to))}edit("steps",{from:x.from,to:x.to,rows});renderTop();rerenderSeq()}
 /* Enter, the step menu's Trig: a note on every empty selected step (the track's last pitch), or, when none is empty,
    every selected note off (a NOTE OFF stays) */
 function selTrigs(){const x=selShown();if(!x)return false;let on=false;
- for(let t=x.t;t<x.t+x.n;t++)for(let s=x.from;s<x.to;s++)if(!trk(t).steps[s])on=true;
+ for(const t of selT(x))for(let s=x.from;s<x.to;s++)if(!trk(t).steps[s])on=true;
  selSteps(x,(t,tr)=>{for(let s=x.from;s<x.to;s++){const st=tr.steps[s];if(on){if(!st)tr.steps[s]=note(lastNote(t,s))}else if(st&&!st.off){tr.steps[s]=null;tr.slide.delete(s);clearStepLocks(t,s)}}});
  return true}
 /* the step menu's marks (since 2026-10-12 the only place they are set; the roll shows them on the notes, 70-seq.js):
@@ -8299,7 +8396,7 @@ function selTrigs(){const x=selShown();if(!x)return false;let on=false;
    an envelope (AMP, FILTER, LFO: the trig tracks) on for every selected trig, off when each has it; a slide or swing on
    every selected step, off when each has it (the machine keeps both per step, trig or not: they do something on a trig) */
 function selMark(kind){const x=selShown();if(!x)return false;const cells=[];
- for(let t=x.t;t<x.t+x.n;t++)for(let s=x.from;s<x.to;s++)cells.push([t,s,trk(t).steps[s]]);
+ for(const t of selT(x))for(let s=x.from;s<x.to;s++)cells.push([t,s,trk(t).steps[s]]);
  if(kind==="noteoff"){const on=cells.some(([,,st])=>!st?.off);selSteps(x,(t,tr)=>{for(let s=x.from;s<x.to;s++){tr.steps[s]=on?{off:1}:tr.steps[s]?.off?null:tr.steps[s];if(on){tr.slide.delete(s);clearStepLocks(t,s)}}});return true}
  if(kind==="trigless"){const syn=cells.filter(([t])=>!isMidiT(t));if(!syn.length){toast("A MIDI track has no trigless trigs (no envelopes).");return true}
   const on=syn.some(([,,st])=>stepKind(st)!=="trigless");
@@ -8323,14 +8420,14 @@ function selMark(kind){const x=selShown();if(!x)return false;const cells=[];
  return false}
 /* what the step menu ticks: true when every selected step (of those it applies to) has the mark */
 const hasTrig=st=>!!st&&!st.off&&!st.notrig,isPitchless=st=>hasTrig(st)&&!st.n;
-function selHas(kind){const x=selShown();if(!x)return false;const c=[];for(let t=x.t;t<x.t+x.n;t++)for(let s=x.from;s<x.to;s++)c.push([t,s,trk(t).steps[s]]);
+function selHas(kind){const x=selShown();if(!x)return false;const c=[];for(const t of selT(x))for(let s=x.from;s<x.to;s++)c.push([t,s,trk(t).steps[s]]);
  if(kind==="noteoff")return c.every(([,,st])=>st?.off);
  if(kind==="trigless"){const y=c.filter(([t])=>!isMidiT(t));return y.length>0&&y.every(([,,st])=>stepKind(st)==="trigless")}
  if(kind==="pitchless"){const y=c.filter(([t,,st])=>!isMidiT(t)&&hasTrig(st));return y.length>0&&y.every(([,,st])=>isPitchless(st))}
  if(kind==="slide")return c.every(([t,s])=>trk(t).slide.has(s));
  if(kind==="swing")return c.every(([t,s])=>trk(t).swing.has(s));
  const y=c.filter(([t,,st])=>st&&!st.off&&!isMidiT(t));return y.length>0&&y.every(([,,st])=>!!st[kind])}
-const selHasTrig=()=>{const x=selShown();if(!x)return false;for(let t=x.t;t<x.t+x.n;t++)for(let s=x.from;s<x.to;s++){const st=trk(t).steps[s];if(st&&!st.off&&!isMidiT(t))return true}return false};
+const selHasTrig=()=>{const x=selShown();if(!x)return false;for(const t of selT(x))for(let s=x.from;s<x.to;s++){const st=trk(t).steps[s];if(st&&!st.off&&!isMidiT(t))return true}return false};
 /* the step menu's chord note: the pitch right-clicked in the roll joins the step's notes */
 function selChord(t,s,pitch){const st=trk(t).steps[s];if(!st?.n||st.n.includes(pitch))return;st.n.push(pitch);editStep(t,s);rerenderSeq()}
 
@@ -8345,7 +8442,7 @@ document.addEventListener("pointerdown",e=>{if(e.button!==0||S.ws!=="seq")return
  const inSeq=!!e.target.closest?.("#seq"),c=inSeq?selCellOf(e):null;
  /* a press in the workspace outside the steps (the lock lane, a dock) ends the selection; the top bar, the rail and the keys that work on it (SEL_KEYS, deskGenBar.js) keep it */
  if(!c){if(!inSeq&&e.target.closest?.("#main")&&!e.target.closest(SEL_KEYS))clearSel();return}
- const d=StepSel.start({cmd:Modifiers.cmd(e),shift:e.shiftKey,alt:e.altKey,ctrl:e.ctrlKey},{t:c.t,s:c.s},!!c.ruler,S.stepSel,S.sel);
+ const d=StepSel.start({cmd:Modifiers.cmd(e),shift:e.shiftKey,alt:e.altKey,ctrl:e.ctrlKey},{t:rowT(c.t),s:c.s},!!c.ruler,S.stepSel,rowT(S.sel));
  /* a press that edits (a note, a chord note, an erase, a trig row's paint) ends the selection; Ctrl on a Mac is the step menu's */
   if(!d){if(!e.metaKey&&!e.ctrlKey)clearSel();return}
  if(S.rec){toast("Wait until live recording stops.");return}
@@ -8353,18 +8450,18 @@ document.addEventListener("pointerdown",e=>{if(e.button!==0||S.ws!=="seq")return
 document.addEventListener("pointermove",e=>{const d=selDrag;if(!d)return;if(e.buttons===0&&e.pointerType==="mouse"){endSelect();return}
  const c=selCellOf(e);if(!c||c.s===d.at.s)return;
  selDrag=Object.assign({},d,{at:{t:d.at.t,s:c.s},moved:true});
- const w=StepSel.during(selDrag,S.stepSel,S.len,SEL_TRACKS);if(w.ghost)syncSel(w.ghost);else{S.stepSel=w.sel;syncSel()}});
+ const w=StepSel.during(selDrag,S.stepSel,S.len,rowsT().length);if(w.ghost)syncSel(w.ghost);else{S.stepSel=w.sel;syncSel()}});
 function endSelect(){const d=selDrag;if(!d)return;selDrag=null;
  if(d.moved){const eat=e=>{e.stopPropagation();e.preventDefault()};addEventListener("click",eat,{capture:true,once:true});setTimeout(()=>removeEventListener("click",eat,true),0)}
- const r=StepSel.end(d,S.stepSel,S.len,SEL_TRACKS);
+ const r=StepSel.end(d,S.stepSel,S.len,rowsT().length);
  if(r.drop){syncSel();selCopyTo(r.drop.t,r.drop.from);return}
  setSel(r.sel);toast(Modifiers.say(`Selected ${selSay(r.sel)} · ⌘C copy · ⌘X cut · ⌘V paste here · ⌘D duplicate · Delete (or Copy, Clr, Paste above) · right-click: more`))}
 document.addEventListener("pointerup",endSelect);document.addEventListener("pointercancel",endSelect);addEventListener("blur",endSelect);
 
 /* ---- moving it: ← → a step, ↑ ↓ a track of the side (the selected track follows a one-track selection), ⇧← ⇧→ longer ---- */
 function selToPage(){const x=S.stepSel;if(!x||S.viewAll)return;const p=Math.floor(x.from/16);if(p!==S.page&&p<pages16()){S.page=p;render()}}
-function selMove(dt,ds){const x=S.stepSel;if(!x)return;const base=x.t<6?0:6,y=StepSel.moved(Object.assign({},x,{t:x.t-base}),dt,ds,S.len,6);y.t+=base;
- setSel(y);if(x.n===1&&y.t!==S.sel)select(y.t);selToPage()}
+function selMove(dt,ds){const x=S.stepSel;if(!x)return;const n=synthT().length,midi=x.t>=n,base=midi?n:0,y=StepSel.moved(Object.assign({},x,{t:x.t-base}),dt,ds,S.len,midi?6:n);y.t+=base;
+ setSel(y);if(x.n===1&&trkOn(y.t)!==S.sel)select(trkOn(y.t));selToPage()}
 function selGrow(ds){const x=S.stepSel;if(!x)return;setSel(StepSel.grown(x,ds,S.len))}
 
 /* ===== the step menu (right-click a step in the roll; Ctrl-click on a Mac; the ⋯ key; the Menu key): every step and
@@ -8387,20 +8484,20 @@ function stepMenuItems(t,s,pitch){const x=S.stepSel,st=trk(t).steps[s],one=StepS
  /* MM-083: right after Clear, the locks alone */
  const at=items.findIndex(x=>x&&x.id==="delete");items.splice(at+1,0,{id:"clear-step-locks",label:"Clear locks (keep the notes)",key:"",run:()=>selClearLocks()});
  return items}
-function stepMenu(t,s,pitch,x,y){if(!inSel(t,s))setSel({t,n:1,from:s,to:s+1});
- DeskMenu.open(stepMenuItems(t,s,pitch),x,y,{title:StepSel.menuTitle(S.stepSel,t,s,selName)})}
+function stepMenu(t,s,pitch,x,y){if(!inSel(t,s))setSel({t:rowT(t),n:1,from:s,to:s+1});
+ DeskMenu.open(stepMenuItems(t,s,pitch),x,y,{title:StepSel.menuTitle(S.stepSel,rowT(t),s,selName)})}
 /* the step menu's visible key: ⋯ on the selection's last step shown, over the ruler (shared/deskSelect.js moreKey) */
 StepSel.moreKey({active:()=>S.ws==="seq"&&!!S.stepSel&&!S.rec,cells:()=>document.querySelectorAll("#seq .ruler .rul.selx"),clip:()=>document.getElementById("seqscroll"),
- open:(x,y)=>{if(S.stepSel)stepMenu(S.stepSel.t,S.stepSel.from,undefined,x,y)}});
+ open:(x,y)=>{if(S.stepSel)stepMenu(trkOn(S.stepSel.t),S.stepSel.from,undefined,x,y)}});
 document.addEventListener("contextmenu",e=>{if(S.ws!=="seq"||!e.target.closest?.("#seq"))return;const c=selCellOf(e);if(!c||c.ruler)return;
  e.preventDefault();if(S.rec){toast("Wait until live recording stops.");return}stepMenu(c.t,c.s,c.pitch,e.clientX,e.clientY)});
 
 /* ---- the keys: both editors' (StepSel.bind); on Sequence while there is a selection, no dialog, and no other control has the focus ---- */
 const selKeys=()=>seqKeys()&&!!S.stepSel&&!stepOn()&&!document.activeElement?.closest?.("button:not(.tc),[role=button],[role=tab],[data-g],[data-gv],[role=slider],input,select,textarea");
 StepSel.bind(Keys,{seqKeys:()=>seqKeys(),has:()=>!!S.stepSel,selKeys,cut:selCut,duplicate:selDuplicate,trigs:selTrigs,deselect:clearSel,deselectWhen:()=>!S.marks.size&&!stepOn(),
- selectAll:()=>{const t=side()[0];setSel({t,n:6,from:0,to:S.len});toast(Modifiers.say(`Selected ${selSay(S.stepSel)} · ⌘C copy · Delete clear · Esc`))},
+ selectAll:()=>{const sd=side();setSel({t:rowT(sd[0]),n:sd.length,from:0,to:S.len});toast(Modifiers.say(`Selected ${selSay(S.stepSel)} · ⌘C copy · Delete clear · Esc`))},
  move:ds=>selMove(0,ds),grow:selGrow,area:"Roll",
- does:{"select-all":"Select every step of the six tracks shown (synth or MIDI) up to the length (then ⌘C copies them as a block)",
+ does:{"select-all":"Select every step of the tracks shown (synth or MIDI) up to the length (then ⌘C copies them as a block)",
   "sel-trigs":"A note on each empty selected step, or, when none is empty, the selected notes off (one undo step)",
   "step-select":"Click (roll or trig rows): select the step (⌘V pastes there). Drag: select steps. Drag the selection: a copy where you let go",
   "step-extend":"Click: extend the selection to the step (on another track's roll: the tracks between too)",
@@ -8429,7 +8526,7 @@ function whatOpen(verb){
  const marked=S.marks&&S.marks.size?[...S.marks]:[t];
  What.open({verb,editor:"mm",groups,src:whatName(verb==="paste"?clip.t:t),
   srcNote:verb==="paste"?"copied from "+tLabel(clip.t):"pattern "+patName(S.pat)+" · all steps",
-  to:verb==="paste"?Array.from({length:12},(_,i)=>({t:i,label:tLabel(i),name:whatName(i),on:marked.includes(i),
+  to:verb==="paste"?rowsT().map(i=>({t:i,label:tLabel(i),name:whatName(i),on:marked.includes(i),
    why:isMidiT(i)!==clip.midi?(clip.midi?"A MIDI track's parts paste onto MIDI tracks":"A synth track's parts paste onto synth tracks"):""})):null,
   defaults:verb==="copy"?["notes","slide","swing","locks"]:verb==="paste"?clip.what:["locks"],
   done:(what,to)=>{
@@ -8490,7 +8587,7 @@ function dockKeys(t,d){const tr=trk(t),midi=isMidiT(t);
   +dkGroup("Trig",midi?`<span class="dkna" title="MIDI arpeggiators have no envelope switches">none on MIDI</span>`:["amp","flt","lfo"].map(k=>dkk(`data-arptrig="${k}"`,a[k],k.toUpperCase(),`The arpeggiator's notes retrigger the ${k.toUpperCase()} envelope`)).join(""),3,midi?"":lgAttr(`${tLabel(t)} ARP TRIGS`))}
  if(d==="trn"){const sc=tr.tr.SCALE;return dkGroup("Scale",SCALES.map((m,i)=>dkk(`data-v="${i}"`,sc===i,m)).join(""),4,`data-set="scale"${lgAttr(`${tLabel(t)} SCALE`)}`)
   +`<div class="dkg"${lgAttr(`${tLabel(t)} KEY`)}><span class="dkl">Key</span><span class="dkna" title="${sc>1?"Click a key on the keyboard to set the root":"KEY only matters for MAJ and MIN"}">${sc>1?KEYS[tr.tr.KEY]+" · click the keyboard":"only for MAJ and MIN"}</span></div>`}
- if(d==="trig"){const tp=tr.trigpos??"";return dkGroup("Trig position",[dkk(`data-v=""`,tp==="","—","No forwarding")].concat([0,1,2,3,4,5].filter(k=>k!==t).map(k=>dkk(`data-v="${k}"`,tp===k,"T"+(k+1),"Also play "+tLabel(k)+" "+S.tracks[k].m))).join(""),6,`data-set="trigpos"`)
+ if(d==="trig"){const tp=tr.trigpos??"";return dkGroup("Trig position",[dkk(`data-v=""`,tp==="","—","No forwarding")].concat(synthT().filter(k=>k!==t&&(t>=12||k<6)).map(k=>dkk(`data-v="${k}"`,tp===k,tLabel(k),"Also play "+tLabel(k)+" "+S.tracks[k].m))).join(""),t>=12?8:6,`data-set="trigpos"`)
   +dkGroup("Port",["ALWAYS","LEGATO"].map((m,i)=>dkk(`data-v="${i}"`,tr.port===i,m,i?"ONLY LEGATO: glide only between overlapping notes":"Glide on every note")).join(""),2,`data-set="port"`)
   +dkGroup("Legato",["amp","flt","lfo"].map(k=>dkk(`data-leg="${k}"`,tr.leg[k],k.toUpperCase(),`On: the ${k.toUpperCase()} envelope still fires when notes overlap`)).join(""),3)}
  return dkGroup("Channel",Array.from({length:16},(_,k)=>dkk(`data-v="${k+1}"`,tr.ch===k+1,k+1,"MIDI channel "+(k+1))).join(""),8,`data-set="mch"${lgAttr(`${tLabel(t)} CHANNEL`)}`)
@@ -8859,7 +8956,7 @@ ED.amp={geo(W,H,c){const e=ampTimes(V("AMP"))||{at:0,ho:0,de:Infinity,re:Infinit
    {x:G.rinf?W-5:G.X(G.off+e.re),y:G.Y(G.rinf?1:.1),k:"REL",drag:x=>set(3,x>=W-3?127:Math.min(126,ampValue("fall",G.S(x)-G.off)))}]}};
 /* the dashed curve: the envelope at its peak, BASE and WDTH moved by the signed BOFS and WOFS (B-148: 64 = no sweep) */
 ED.flt={resp(u,env){const f=V("FLT"),b=clamp((f[0]+(env?f[6]-64:0))/127,0,1),w=Math.max(0,(f[1]+(env?f[7]-64:0))/127),lp=Math.min(1,b+w);let d=0;if(u<b)d-=Math.pow((b-u)*7,2);if(u>lp)d-=Math.pow((u-lp)*7,2);d+=f[2]/127*1.6*Math.exp(-Math.pow((u-b)*26,2))+f[3]/127*1.6*Math.exp(-Math.pow((u-lp)*26,2));return d},
- draw(g,W,H){grid(g,W,H);const f=V("FLT"),A=S.sel<6?trk(S.sel).assign:null;if(f[6]!==64||f[7]!==64)line(g,W,x=>clamp(H/2+8-this.resp(x/W,1)*(H/4),6,H-6),inkA(.55),1.5,[5,4]);line(g,W,x=>clamp(H/2+8-this.resp(x/W)*(H/4),6,H-6),cssv("--ink"),2.2);
+ draw(g,W,H){grid(g,W,H);const f=V("FLT"),A=!isMidiT(S.sel)?trk(S.sel).assign:null;if(f[6]!==64||f[7]!==64)line(g,W,x=>clamp(H/2+8-this.resp(x/W,1)*(H/4),6,H-6),inkA(.55),1.5,[5,4]);line(g,W,x=>clamp(H/2+8-this.resp(x/W)*(H/4),6,H-6),cssv("--ink"),2.2);
   const fixed=!A||A.hpf&&A.lpf?"":!A.hpf&&!A.lpf?" · fixed: no key tracking":!A.hpf?" · HPF fixed":" · LPF fixed";label(g,"base + width"+(fixed||(f[6]!==64||f[7]!==64?" · dashed = env peak":"")))},
  handles(W,H){const f=V("FLT"),b=f[0]/127,lp=Math.min(1,b+f[1]/127),yy=u=>clamp(H/2+8-this.resp(u)*(H/4),6,H-6);
   return[{x:Math.max(6,b*W),y:yy(b),k:"BASE · HPQ",drag:(x,y)=>{f[0]=clamp(Math.round(x/W*127));f[2]=clamp(Math.round((H/2+8-y)/(H/2)*127))}},{x:Math.min(W-6,lp*W),y:yy(lp),k:"WDTH · LPQ",drag:(x,y)=>{f[1]=clamp(Math.round((x/W-f[0]/127)*127));f[3]=clamp(Math.round((H/2+8-y)/(H/2)*127))}}]}};
@@ -8885,7 +8982,7 @@ ED.lfo={draw(g,W,H,c){const l=c.dataset.l,v=V(l),t=S.sel,tr=trk(t),ink=cssv("--i
   line(g,W,x=>H/2+4-o[Math.min(o.length-1,Math.round(x))]*(H/2-16),ink,2);
   for(let s=0;s<N;s++)if(tg(s%S.len)){const x=Math.round(s*sw);g.fillStyle=ink;const lk=LK.steps.has(s%S.len);g.fillRect(x,H-(lk?13:7),2,lk?12:6)}
   label(g,`${LTRIG[v[2]]} · ${cyc===Infinity?"stopped":"cycle "+(cyc>=1?Math.round(cyc*10)/10+" steps":Math.round(cyc*16)/16+" step")}${LK.idx.length?" · locks "+LK.idx.map(i=>FIXED[l][i]).join(" "):""}`)}};
-function inputLabel(t){const tr=trk(t);if(!isFx(tr.m))return"—";if(tr.inp==null)return"none";if(tr.inp==="NEIBOR")return t===0?"NEIBOR (none)":"T"+t+" "+S.tracks[t-1].m;return tr.inp}
+function inputLabel(t){const tr=trk(t);if(!isFx(tr.m))return"—";if(tr.inp==null)return"none";if(tr.inp==="NEIBOR")return t===0?"NEIBOR (none)":tLabel(beforeT(t))+" "+S.tracks[beforeT(t)].m;return tr.inp}
 /* each screen's help: its tooltip */
 const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW how far (sideways), UNIL how loud (up); dashed, the extended pair at twice the width (UNIX, never above UNIL). Drag the dot.",
  sub:"The subs below the base (faint): SUB1 a sine one octave down, SUB2 two, SUBX a square one octave down. Drag a bar's top.",
@@ -8925,7 +9022,7 @@ const MM_PG_TIP={SYN:"the machine's SYNTHESIS page",AMP:"the AMPLIFICATION page"
    or what its knobs do, its boxes; each part is a cell of the row's grid */
 function sgHtml(x,cols,tag,note){const t=S.sel;
  const body=x.body||`<div class="ctl" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${x.idx.map((i,k)=>pc(x.pg,i,{t,label:x.labels?.[k]||x.knobs[k]})).join("")}</div>`;
- return`<section class="sg" data-sg="${x.pg}:${x.key}"><header title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}"><h3>${sgTitle(x)}</h3>${tag==="off"?"<span>off</span>":""}${x.pg==="FLT"&&x.key==="filter"&&t<6?keyTrackKey(t):""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
+ return`<section class="sg" data-sg="${x.pg}:${x.key}"><header title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}"><h3>${sgTitle(x)}</h3>${tag==="off"?"<span>off</span>":""}${x.pg==="FLT"&&x.key==="filter"&&!isMidiT(t)?keyTrackKey(t):""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
 /* 0.6 wave 9 (B-064): the filter's key tracking, shown where the filter is; the switches stay in Perform › Assign › KEY
    (KIT › ASSIGN › KEY on the machine), where this key leads */
 function keyTrackKey(t){const A=trk(t).assign;return`<button class="keytrk" data-keytrk="${t}" title="The filter follows the note unless switched off: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Click: Perform › Assign › KEY, where they are switched (KIT › ASSIGN › KEY on the machine)" aria-label="Key tracking: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Opens Perform, Assign, KEY">KEY <i class="led ${A.hpf?"on":""}"></i>HPF <i class="led ${A.lpf?"on":""}"></i>LPF ›</button>`}
@@ -8953,14 +9050,14 @@ function sndDockKeys(t){const midi=isMidiT(t);return`<span class="snddock" title
    differs from the slot (the page's own units, as the library keeps the slot: S.kits[k].data). The library's Reload does the whole kit. */
 function revertFacts(t){const st=S.kits[S.kit]?.data,J=JSON.stringify;
  if(!st)return{can:false,why:`${kitName(S.kit)} is not read from its slot yet.`};
- const a=trk(t),b=t<6?st.tracks?.[t]:st.midi?.[t-6];
+ const a=trk(t),b=!isMidiT(t)?st.tracks?.[t]:st.midi?.[t-6];
  if(!b)return{can:false,why:"This track is not in the stored kit."};
- const keys=t<6?["m","v","lev","out","inp","trigpos","port","leg","assign"]:["v"];
+ const keys=!isMidiT(t)?["m","v","lev","out","inp","trigpos","port","leg","assign"]:["v"];
  return keys.some(k=>J(a[k])!==J(b[k]))
-  ?{can:true,why:`Put ${tLabel(t)} back as ${kitName(S.kit)} stores it: ${t<6?"its machine, pages, level, routing, assign rows and forward":"its MIDI page"}. One undo step. The kit library's Reload does the whole kit.`}
+  ?{can:true,why:`Put ${tLabel(t)} back as ${kitName(S.kit)} stores it: ${!isMidiT(t)?"its machine, pages, level, routing, assign rows and forward":"its MIDI page"}. One undo step. The kit library's Reload does the whole kit.`}
   :{can:false,why:`${tLabel(t)} is as ${kitName(S.kit)} stores it.`}}
-function revertTip(f,t){return"Clear: back to the kit's saved sound (one undo)"+(f.can?"":`. Track ${t+1} is as saved.`)}
-function revertKey(t){const f=revertFacts(t);return clearKey(f.can,attrS(revertTip(f,t)),`Clear track ${t+1} to the kit's saved sound`)}
+function revertTip(f,t){return"Clear: back to the kit's saved sound (one undo)"+(f.can?"":`. ${tLabel(t)} is as saved.`)}
+function revertKey(t){const f=revertFacts(t);return clearKey(f.can,attrS(revertTip(f,t)),`Clear ${tLabel(t)} to the kit's saved sound`)}
 function syncRevert(){const b=$("#revert");if(!b)return;const f=revertFacts(S.sel);b.disabled=!f.can;b.title=revertTip(f,S.sel)}
 document.addEventListener("click",e=>{const b=e.target.closest("#revert");if(!b||b.disabled)return;edit("revertTrack",{t:S.sel})});
 function renderSound(){const t=S.sel,tr=trk(t);let rows,head;
@@ -9041,7 +9138,7 @@ function cordEnd(e){if(!cord)return;if(!cord.on){cord=null;return}document.body.
 const BUSES=["AB","CD","EF"],ROUTES=["3xSTEREO","3xSTEREO+AB=MIX","6xMONO"],INPUTS=["NEIBOR","INP A","INP B","INP AB","BUS AB","BUS CD","BUS EF"];
 const shortM=m=>m.replace("SWAVE-","SW-").replace("DPRO-","DP-");
 function busFlow(b){const T=S.tracks;let items=[];const notes=[];
- T.forEach((tr,t)=>{const lab=(tr.inp==="NEIBOR"&&isFx(tr.m)&&t>0?`T${t}›`:"")+`T${t+1} ${shortM(tr.m)}`;
+ T.forEach((tr,t)=>{const lab=(tr.inp==="NEIBOR"&&isFx(tr.m)&&t>0?`${tLabel(beforeT(t))}›`:"")+`${tLabel(t)} ${shortM(tr.m)}`;
   if(isFx(tr.m)&&tr.inp==="BUS "+b){if(tr.out[b]){items=[`(${items.join(" + ")||"silence"}) › ${lab} INSERT`]}else notes.push(`${lab} takes a copy`);return}
   if(tr.out[b]&&!tr.mute)items.push(lab)});
  return{items,notes}}
@@ -9092,22 +9189,22 @@ document.addEventListener("visibilitychange",mixMetersSync);
 const mixMeterState=()=>({want:MIXM.want,running:!!MIXM.raf,drawn:!!(MIXM.els&&MIXM.els.root.isConnected),pairs:MIXM.pairs.map(P=>({on:P.on}))});
 /* what a bus holds, in words: the tooltip of the bus's line in the picture */
 function busWords(b){const f=busFlow(b);return`${b}: ${f.items.join(" + ")||"empty"} › ${outOf(b)}${f.notes.length?" · "+f.notes.join(", "):""}`}
-function routeSvg(){const T=S.tracks,W=1200,NW=140,nx=i=>118+172*i,NY=30,NH=44,by={AB:94,CD:110,EF:126},H=146,BX=110,mono=S.routing==="6xMONO";let h="";
+function routeSvg(){const T=S.tracks,W=1200,many=more(),gap=many?9:32,NW=(many?MX0-120:1032)/synthT().length-gap,nx=t=>118+(NW+gap)*placeT(t),NY=30,NH=44,by={AB:94,CD:110,EF:126},H=146,BX=110,mono=S.routing==="6xMONO";let h="";
  const IX=6,IY=by.AB-10,IW=78,IH=by.EF-by.AB+20;h+=`<g><rect x="${IX}" y="${IY}" width="${IW}" height="${IH}" rx="3" class="jack"/><text x="${IX+8}" y="${IY+15}" font-size="10">INPUT</text><text x="${IX+8}" y="${IY+IH-9}" font-size="12">A  B</text></g>`;
  BUSES.forEach(b=>{h+=`<rect x="${BX-18}" y="${by[b]-8}" width="1080" height="16" fill="none" pointer-events="all" data-flow="${b}"><title>${attrText(busWords(b))}</title></rect><line x1="${BX}" y1="${by[b]}" x2="1146" y2="${by[b]}" class="bus ${mono?"dim":""}"/><text x="${BX-4}" y="${by[b]+3}" font-size="10" text-anchor="end">${b}</text>`});
  h+=`<text x="1194" y="${H-3}" font-size="10" text-anchor="end">${mono?"6 X MONO":S.routing==="3xSTEREO"?"3 X STEREO":"3 X STEREO · AB = MIX"}</text>`;
  if(!mono)BUSES.forEach(b=>{h+=`<circle cx="1158" cy="${by[b]}" r="6" class="jack ${busFlow(b).items.length?"live":""}"/><text x="1169" y="${by[b]+4}" font-size="10">${b}</text>`;
   if(S.routing==="3xSTEREO+AB=MIX"&&b!=="AB")h+=`<path d="M1146 ${by[b]} C1130 ${by[b]-8},1130 ${by.AB+6},1146 ${by.AB}" class="cord dash"/>`});
  T.forEach((tr,i)=>{const x=nx(i),fx=isFx(tr.m),sel=i===S.sel;
-  if(mono)h+=`<path d="M${x+NW/2} ${NY+NH} L${x+NW/2} ${H-12}" class="cord ${tr.mute?"dash":""}" opacity=".5"/><text x="${x+NW/2+4}" y="${H-3}" font-size="10">OUT ${"ABCDEF"[i]}</text>`;
-  BUSES.forEach((b,k)=>{if(!tr.out[b])return;const dx=x+24+k*18;h+=`<line x1="${dx}" y1="${NY+NH}" x2="${dx}" y2="${by[b]}" class="cord ${mono?"dash":""}"/><circle cx="${dx}" cy="${by[b]}" r="4" class="tap"/>`});
-  if(fx&&tr.inp?.startsWith("BUS")){const b=tr.inp.slice(4),dx=x+NW-20;h+=`<path d="M${dx} ${by[b]} L${dx} ${NY+NH+6}" class="cord dash"/><path d="M${dx-4} ${NY+NH+8} L${dx} ${NY+NH+2} L${dx+4} ${NY+NH+8}" class="cord"/><circle cx="${dx}" cy="${by[b]}" r="3.5" class="jack"/><text x="${dx-7}" y="${NY+NH+13}" font-size="10" text-anchor="end">IN ${b}</text>`}
-  if(fx&&tr.inp==="NEIBOR"&&i>0)h+=`<path d="M${nx(i-1)+NW} ${NY+NH/2} L${x-3} ${NY+NH/2}" class="cord"/><path d="M${x-9} ${NY+NH/2-5} L${x-2} ${NY+NH/2} L${x-9} ${NY+NH/2+5}" class="cord"/><text x="${x-16}" y="${NY-5}" font-size="10" text-anchor="middle">NEIBOR</text>`;
+  if(mono)h+=`<path d="M${x+NW/2} ${NY+NH} L${x+NW/2} ${H-12}" class="cord ${tr.mute?"dash":""}" opacity=".5"/><text x="${x+NW/2+4}" y="${H-3}" font-size="10">${many?"":"OUT "}${"ABCDEF"[placeT(i)%6]}</text>`;
+  BUSES.forEach((b,k)=>{if(!tr.out[b])return;const dx=many?x+10+k*12:x+24+k*18;h+=`<line x1="${dx}" y1="${NY+NH}" x2="${dx}" y2="${by[b]}" class="cord ${mono?"dash":""}"/><circle cx="${dx}" cy="${by[b]}" r="4" class="tap"/>`});
+  if(fx&&tr.inp?.startsWith("BUS")){const b=tr.inp.slice(4),dx=x+NW-(many?8:20);h+=`<path d="M${dx} ${by[b]} L${dx} ${NY+NH+6}" class="cord dash"/><path d="M${dx-4} ${NY+NH+8} L${dx} ${NY+NH+2} L${dx+4} ${NY+NH+8}" class="cord"/><circle cx="${dx}" cy="${by[b]}" r="3.5" class="jack"/><text x="${dx-7}" y="${NY+NH+13}" font-size="10" text-anchor="end">${many?"":"IN "+b}</text>`}
+  if(fx&&tr.inp==="NEIBOR"&&i>0)h+=`<path d="M${nx(beforeT(i))+NW} ${NY+NH/2} L${x-3} ${NY+NH/2}" class="cord"/><path d="M${x-9} ${NY+NH/2-5} L${x-2} ${NY+NH/2} L${x-9} ${NY+NH/2+5}" class="cord"/><text x="${x-16}" y="${NY-5}" font-size="10" text-anchor="middle">${many?"":"NEIBOR"}</text>`;
   if(fx&&tr.inp?.startsWith("INP"))h+=`<path d="M${IX+IW} ${by.EF+6} L${x+NW/2-8} ${by.EF+9} Q${x+NW/2} ${by.EF+9},${x+NW/2} ${by.EF}L${x+NW/2} ${NY+NH}" class="cord dash"/><text x="${x+NW/2+6}" y="${NY+NH+13}" font-size="10">${tr.inp}</text>`;
-  if(tr.m==="SID-6581"&&i>0&&sv2(tr,"MOD")&&sv2(tr,"MSRC")===1)h+=`<path d="M${nx(i-1)+NW-10} ${NY} C${nx(i-1)+NW} ${NY-18},${x+10} ${NY-18},${x+18} ${NY}" class="cord dot"/><text x="${x-10}" y="${NY-17}" font-size="10">PRCH</text>`;
-  if(tr.trigpos!=null){const j=tr.trigpos;h+=`<path d="M${x+NW/2} ${NY} C${x+NW/2} ${NY-24},${nx(j)+NW/2} ${NY-24},${nx(j)+NW/2} ${NY}" class="cord dot"/><text x="${(x+nx(j))/2+NW/2-18}" y="${NY-20}" font-size="10">TRIG ›T${j+1}</text>`}
+  if(tr.m==="SID-6581"&&i>0&&sv2(tr,"MOD")&&sv2(tr,"MSRC")===1)h+=`<path d="M${nx(beforeT(i))+NW-10} ${NY} C${nx(beforeT(i))+NW} ${NY-18},${x+10} ${NY-18},${x+18} ${NY}" class="cord dot"/><text x="${x-10}" y="${NY-17}" font-size="10">PRCH</text>`;
+  if(tr.trigpos!=null){const j=tr.trigpos;h+=`<path d="M${x+NW/2} ${NY} C${x+NW/2} ${NY-24},${nx(j)+NW/2} ${NY-24},${nx(j)+NW/2} ${NY}" class="cord dot"/><text x="${(x+nx(j))/2+NW/2-18}" y="${NY-20}" font-size="10">${many?"":"TRIG "}›${tLabel(j)}</text>`}
   h+=`<g class="node ${fx?"fx":""} ${sel?"sel":""} ${audible(i)?"":"muted"}" data-node="${i}"><rect class="body" x="${x}" y="${NY}" width="${NW}" height="${NH}" rx="3"/>${sel?`<rect class="frame" x="${x-4}" y="${NY-4}" width="${NW+8}" height="${NH+8}" rx="5"/>`:""}
-   <text x="${x+8}" y="${NY+13}" font-size="10">T${i+1}${fx?" · FX":""}</text><text x="${x+8}" y="${NY+28}" font-size="11">${shortM(tr.m)}</text><text x="${x+8}" y="${NY+39}" font-size="10" opacity=".8">${tr.name.toUpperCase().slice(0,18)}</text></g>`});
+   <text x="${x+(many?6:8)}" y="${NY+13}" font-size="10">${tLabel(i)}${fx?many?" FX":" · FX":""}</text>${many?`<title>${attrText(tLabel(i)+" "+tr.m+" · "+tr.name)}</title><text x="${x+(NW>58?6:4)}" y="${NY+31}" font-size="9">${tr.m.split("-").pop().slice(0,7)}</text>`:`<text x="${x+8}" y="${NY+28}" font-size="11">${shortM(tr.m)}</text><text x="${x+8}" y="${NY+39}" font-size="10" opacity=".8">${tr.name.toUpperCase().slice(0,18)}</text>`}</g>`});
  BUSES.forEach((b,k)=>{h+=meterSvg(k,by[b])});
  return`<svg class="route" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Routing: tracks, mix buses, outputs">${h}</svg>`}
 function sv2(tr,n){const i=MACH[tr.m].p.indexOf(n);return i<0?0:tr.v.SYN[i]}
@@ -9115,7 +9212,7 @@ function sv2(tr,n){const i=MACH[tr.m].p.indexOf(n);return i<0?0:tr.v.SYN[i]}
    then the LEVEL fader at the end of the track's path, then where it goes (OUT buses, IN for an FX machine) and
    M / S. AMP VOL is part of the sound (lockable, LFO-able), so it sits with DIST and DSND as the strip's trim;
    the fader is LEVEL (the LEVEL knob, CC 7), the track's mix level, which can be neither locked nor modulated.
-   Every row is the same height on every strip, so the six line up. */
+   Every row is the same height on every strip, so they line up. */
 const MIXTIP={
  VOL:"AMP VOL: the voice's volume, part of the sound (AMP page). It comes before LEVEL, can be locked per step and moved by an LFO. Balance tracks with the LEVEL fader; use AMP VOL for movement inside the sound.",
  DIST:"DIST: overload distortion and headroom (AMP page). Below 0 adds headroom: quieter and cleaner.",
@@ -9125,29 +9222,29 @@ const MIXTIP={
 const mixBox=(g,n,i,label,tip)=>pc(g,n,{t:i,label,cls:"mini",extra:`title="${tip}"`});
 function mixStrip(tr,i){const fx=isFx(tr.m);
  return`<div class="strip6 ${i===S.sel?"sel":""}" data-sel="${i}" style="${audible(i)?"":"opacity:.5"}">
-   <div class="shead"><span class="tn">${i+1}</span><b class="mc" title="${tr.name}">${shortM(tr.m)}</b><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when T${i+1} trigs"></i></div>
-   <div class="trim">${mixBox("AMP",5,i,"AMP VOL",MIXTIP.VOL)}${mixBox("AMP",4,i,"DIST",MIXTIP.DIST)}${mixBox("EFX",4,i,"DSND",MIXTIP.DSND)}</div>
-   <div class="pc pan hz" role="slider" tabindex="0" data-g="AMP" data-n="6" data-t="${i}" aria-label="T${i+1} PAN" title="${MIXTIP.PAN}"><span>PAN</span><i class="pt"></i><b></b></div>
+   <div class="shead"><span class="tn">${placeT(i)+1}</span><b class="mc" title="${tr.name}">${shortM(tr.m)}</b><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when ${tLabel(i)} trigs"></i></div>
+   <div class="trim">${mixBox("AMP",5,i,more()?"AMP":"AMP VOL",MIXTIP.VOL)}${mixBox("AMP",4,i,"DIST",MIXTIP.DIST)}${mixBox("EFX",4,i,"DSND",MIXTIP.DSND)}</div>
+   <div class="pc pan hz" role="slider" tabindex="0" data-g="AMP" data-n="6" data-t="${i}" aria-label="${tLabel(i)} PAN" title="${MIXTIP.PAN}"><span>PAN</span><i class="pt"></i><b></b></div>
    <div class="lvl"><div class="scale" aria-hidden="true">${[127,96,64,32,0].map(v=>`<i style="bottom:${v/127*100}%">${v}</i>`).join("")}</div>
-    <div class="fader" role="slider" tabindex="0" aria-label="T${i+1} LEVEL" data-g="lev" data-t="${i}" title="${MIXTIP.LEV}"><div class="tr"><i></i></div><div class="cap2"></div><b class="lread" data-show="${i}"></b></div>
+    <div class="fader" role="slider" tabindex="0" aria-label="${tLabel(i)} LEVEL" data-g="lev" data-t="${i}" title="${MIXTIP.LEV}"><div class="tr"><i></i></div><div class="cap2"></div><b class="lread" data-show="${i}"></b></div>
     <small class="lcap" title="${MIXTIP.LEV}">LEVEL</small></div>
    <div class="busrow"><span class="inlab" title="Out: the mix buses this track goes to">${rowIcon("out")}</span><div class="busk">${BUSES.map(b=>`<button data-bus="${b}" data-t="${i}" aria-pressed="${tr.out[b]}" title="${tr.out[b]?"Sends to":"Not sent to"} mix bus ${b}">${b}</button>`).join("")}</div></div>
-   <div class="busrow"><span class="inlab" title="In: what an FX machine hears">${rowIcon("in")}</span>${fx?`<select id="inp${i}" data-inp="${i}" aria-label="T${i+1} input">${tr.inp==null?`<option value="" selected disabled>none</option>`:""}${INPUTS.filter(x=>!(x==="NEIBOR"&&i===0)).map(x=>opt(x,x,tr.inp)).join("")}</select>`:`<button class="kselbtn" disabled title="Only FX machines take an input"><span>synth · none</span></button>`}</div>
-   <div class="mrow"><button class="ms m ${ARMED.has(i)?"prep":""}" ${ARMED.has(i)?`data-prep="${ARMED.get(i)?"X":"+"}"`:""} data-mute="${i}" aria-pressed="${tr.mute}" aria-label="Mute T${i+1}">M</button><button class="ms s" data-solo="${i}" aria-pressed="${tr.solo}" aria-label="Solo T${i+1}">S</button></div></div>`}
+   <div class="busrow"><span class="inlab" title="In: what an FX machine hears">${rowIcon("in")}</span>${fx?`<select id="inp${i}" data-inp="${i}" aria-label="${tLabel(i)} input">${tr.inp==null?`<option value="" selected disabled>none</option>`:""}${INPUTS.filter(x=>!(x==="NEIBOR"&&i===0)).map(x=>opt(x,x,tr.inp)).join("")}</select>`:`<button class="kselbtn" disabled title="Only FX machines take an input"><span>${more()?"none":"synth · none"}</span></button>`}</div>
+   <div class="mrow"><button class="ms m ${ARMED.has(i)?"prep":""}" ${ARMED.has(i)?`data-prep="${ARMED.get(i)?"X":"+"}"`:""} data-mute="${i}" aria-pressed="${tr.mute}" aria-label="Mute ${tLabel(i)}">M</button><button class="ms s" data-solo="${i}" aria-pressed="${tr.solo}" aria-label="Solo ${tLabel(i)}">S</button></div></div>`}
 function renderMix(){const T=S.tracks;
  $("#main").innerHTML=`<div class="routewrap">
-  <div class="strips6 mixrow">${T.map((tr,i)=>mixStrip(tr,i)).join("")}</div>
+  <div class="strips6 mixrow${more()?" sixteen":""}">${T.map((tr,i)=>mixStrip(tr,i)).join("")}</div>
   <div class="routebar"><span class="cap">Routing</span><span class="seg" data-set="routing">${ROUTES.map(r=>`<button data-v="${r}" aria-pressed="${S.routing===r}">${r.replace("+"," + ")}</button>`).join("")}</span>
    ${helpDot("Tracks sum into a bus in track order, so an FX on a bus only hears the tracks before it. Click a node to pick its strip. Point at a bus to read what is in it.")}</div>
   ${routeSvg()}</div>`;
  syncControls()}
 
 /* ===== Perform: keyboard modes, multi trig, multi map, multi env, assign, mutes ===== */
-const PMODES=[["normal","Auto track","Keys play the track in focus (AUTO TRACK channel 9)."],["multi","Multi trig","One source plays all six tracks as one big mono synth (channel 7)."],["map","Multi map","Key ranges start patterns, with offset, length and transpose (channel 8)."],["poly","Poly","All six engines play the track in focus with six voices. Other tracks go quiet."]];
+const PMODES=[["normal","Auto track","Keys play the track in focus (AUTO TRACK channel 9)."],["multi","Multi trig","One source plays all tracks as one big mono synth (channel 7)."],["map","Multi map","Key ranges start patterns, with offset, length and transpose (channel 8)."],["poly","Poly","Six voices of the track in focus with six voices. Other tracks go quiet."]];
 /* 0.6 wave 9 (B-064), measured (PROBES-manual-gaps.md P10): POLY plays the machine's track in focus, the one selected
    here (HOST.keyMode presses its TRACK key); the MULTI ENV per MULTI TRIG mode */
-function polyHint(t){return`POLY: T${t+1} plays six voices (TRACK ${t+1} on the machine); the other five tracks are silent, notes on their channels too. The sequencer plays T${t+1}'s chord notes. Select another track to move POLY there (its first chord can sound as one note).`}
-const MENV_SAY=["shapes the notes of the MULTI TRIG channel, which play all six tracks. After such a note, with REL under 127, every track stays silent until the next one or STOP.",
+function polyHint(t){return`POLY: ${tLabel(t)} plays six voices${t<6?` (TRACK ${t+1} on the machine)`:""}; the other tracks are silent, notes on their channels too. The sequencer plays ${tLabel(t)}'s chord notes. Select another track to move POLY there (its first chord can sound as one note).`}
+const MENV_SAY=["shapes the notes of the MULTI TRIG channel, which play all tracks. After such a note, with REL under 127, every track stays silent until the next one or STOP.",
  "no effect in this mode. The envelope works in ALL TRK, SEQ START and SEQ TRNSP (Multi trig under Keyboard).",
  "shapes the pattern a MULTI TRIG note starts. After that note, with REL under 127, every track stays silent until the next one or STOP.",
  "shapes the pattern a MULTI TRIG note starts and transposes. After that note, with REL under 127, every track stays silent until the next one or STOP."];
@@ -9165,7 +9262,7 @@ function renderKb(){const[lo,hi]=kbRange(),whites=[];for(let n=lo;n<=hi;n++)if(!
  for(let n=lo;n<=hi;n++){if(isBlack(n)){h+=`<div class="b${kbLit(n)}" data-key="${n}" style="left:${wi*ww-ww*.3}%;width:${ww*.6}%" aria-label="${noteName(n)}" title="${noteName(n)}"></div>`;continue}
   h+=`<div class="w${kbLit(n)}" data-key="${n}" style="left:${wi*ww}%;width:${ww}%" aria-label="${noteName(n)}" title="${noteName(n)}">${n%12===0?`<small>${noteName(n)}</small>`:""}</div>`;wi++}
  if(S.mode==="multi"&&S.multi.mode===1){const sk=S.multi.splitKey;let idx=whites.findIndex(w=>w>=sk);if(idx<0)idx=whites.length;const x=idx*ww;
-  h+=`<div class="zone" style="left:0;width:${x}%;background:var(--ledg)"></div><div class="zone" style="left:${x}%;width:${whites.length*ww-x}%;background:var(--led)"></div><div class="splitm" id="splitm" style="left:${x}%" title="Drag the split point"><span>SPLIT ${noteName(sk)} · T${S.multi.splitTrack}-6 above</span></div>`}
+  h+=`<div class="zone" style="left:0;width:${x}%;background:var(--ledg)"></div><div class="zone" style="left:${x}%;width:${whites.length*ww-x}%;background:var(--led)"></div><div class="splitm" id="splitm" style="left:${x}%" title="Drag the split point"><span>SPLIT ${noteName(sk)} · T${S.multi.splitTrack}-${synthT().length} above</span></div>`}
  return h}
 function mapBands(){const[lo,hi]=kbRange(),whites=[];for(let n=lo;n<=hi;n++)if(!isBlack(n))whites.push(n);const ww=100/KB_WHITE_COUNT,xOf=n=>{let i=whites.findIndex(w=>w>=n);if(i<0)i=whites.length;return i*ww};let from=0;
  return S.mmap.map((r,i)=>{const a=Math.max(from,lo),b=Math.min(r.hi,hi);from=r.hi+1;if(b<lo||a>hi)return"";const x0=xOf(a),x1=xOf(b+1);return`<div class="band ${i===S.mmapSel?"sel":""}" data-band="${i}" style="left:${x0}%;width:${Math.max(2,x1-x0)}%">${r.pat<0?"CUR":patName(r.pat)}${r.trn!==0&&r.trn!==64?"":""}</div>`}).join("")}
@@ -9187,20 +9284,20 @@ ED.menv={draw(g,W,H){const G=menvGeo(W,H),ink=cssv("--ink");grid(g,W,H);
   {x:G.dx,y:G.y(G.s),k:"DEC · SUS",drag:(x,yy)=>{e.DEC=clamp(Math.round((x-G.ax)/G.M.d*127));e.SUS=clamp(Math.round((G.B-yy)/(G.B-G.T)*127))}},
   {x:G.rx,y:G.inf?G.y(G.s):G.y(0),k:G.inf?"REL ∞":"REL",drag:x=>{const v=(x-G.hx)/G.M.r*126;e.REL=v>=126.5?127:clamp(Math.round(v),0,126)}}]}};
 const ASG_SAY={"JOY RL":"Tabletop: pitch bend. MIRR off = right only.","JOY U":"Tabletop: mod wheel (CC 1).","JOY D":"Tabletop: breath controller (CC 2).",VEL:"Velocity from the keys. The sequencer always plays velocity 100.",KEY:"Follows the last key: low for C-1, near max for C-8."};
-function asgT(){return S.sel<6?S.sel:S.sel-6}
+function asgT(){return sideT(S.sel,false)}
 function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tracks[t],A=tr.assign,rows=A.tabs[S.asTab];
  const mtCtl=S.mode==="multi"?`<span class="seg" data-set="mtmode">${MTM.map((m,i)=>`<button data-v="${i}" aria-pressed="${S.multi.mode===i}">${m}</button>`).join("")}</span>
    ${S.multi.mode===1?`<span class="stepper"><span class="ilab">Upper from</span><button data-strk="-1">−</button><b class="mono">T${S.multi.splitTrack}</b><button data-strk="1">+</button></span>`:""}
    ${S.multi.mode>=2?`<span class="stepper"><span class="ilab">Timing</span><button data-tim="-1">−</button><b class="mono">${TIMS[S.multi.timing]}</b><button data-tim="1">+</button></span>`:""}`:"";
- const asRow=(r,k)=>`<div class="asrow"><b>${k+1}</b><span class="lgw"${lgAttr(`T${t+1} ASSIGN ${ASN[S.asTab]} ${k+1} PAGE`)}><select id="asp${k}" aria-label="Assign ${k+1} page">${[...PAGES,"PTCH"].map(p=>opt(LPAGES.indexOf(p),p,r.pg)).join("")}</select></span><span class="lgw"${lgAttr(`T${t+1} ASSIGN ${ASN[S.asTab]} ${k+1} DEST`)}><select id="asd${k}" aria-label="Assign ${k+1} destination">${destNames(t,r.pg).map((d,i)=>opt(i,d,r.d)).join("")}</select></span>${pc("asg",k,{t,label:"ADD"})}</div>`;
+ const asRow=(r,k)=>`<div class="asrow"><b>${k+1}</b><span class="lgw"${lgAttr(`${tLabel(t)} ASSIGN ${ASN[S.asTab]} ${k+1} PAGE`)}><select id="asp${k}" aria-label="Assign ${k+1} page">${[...PAGES,"PTCH"].map(p=>opt(LPAGES.indexOf(p),p,r.pg)).join("")}</select></span><span class="lgw"${lgAttr(`${tLabel(t)} ASSIGN ${ASN[S.asTab]} ${k+1} DEST`)}><select id="asd${k}" aria-label="Assign ${k+1} destination">${destNames(t,r.pg).map((d,i)=>opt(i,d,r.d)).join("")}</select></span>${pc("asg",k,{t,label:"ADD"})}</div>`;
  const joy=S.asTab.startsWith("JOY");
- const selTrack=`<span class="seg trksel" data-set="astrk">${[0,1,2,3,4,5].map(k=>{const p=S.mode==="poly";return`<button data-v="${k}" aria-pressed="${k===t}"${p?` class="${k===t?"polyt":"polyoff"}" title="${k===t?`T${k+1} plays POLY: six voices`:`Silent in POLY. Click: T${k+1} plays POLY instead`}"`:""}><b>T${k+1}</b><small>${shortM(S.tracks[k].m)}</small>${p&&k===t?`<em class="x6">×6</em>`:""}</button>`}).join("")}</span>`;
+ const selTrack=`<span class="seg trksel${more()?" sixteen":""}" data-set="astrk">${synthT().map(k=>{const p=S.mode==="poly";return`<button data-v="${k}" aria-pressed="${k===t}"${p?` class="${k===t?"polyt":"polyoff"}" title="${k===t?`${tLabel(k)} plays POLY: six voices`:`Silent in POLY. Click: ${tLabel(k)} plays POLY instead`}"`:""}><b>${tLabel(k)}</b><small>${shortM(S.tracks[k].m)}</small>${p&&k===t?`<em class="x6">×6</em>`:""}</button>`}).join("")}</span>`;
  /* the stick's directions as arrows; the words are the tooltips (ASG_SAY) */
  const TABF={"JOY RL":["leftright","Stick left and right"],"JOY U":["up","Stick up"],"JOY D":["down","Stick down"]};
  const tabsH=`<span class="seg" data-set="astab">${Object.keys(A.tabs).map(k=>`<button data-v="${k}" aria-pressed="${S.asTab===k}" aria-label="${TABF[k]?.[1]??k}" title="${TABF[k]?.[1]??k}: ${ASG_SAY[k]} ADD −64…+63.">${TABF[k]?rowIcon(TABF[k][0]):k}</button>`).join("")}</span>`;
- const mirH=S.asTab==="JOY RL"?`<button class="lkey" data-mirr="1"${lgAttr(`T${t+1} ASSIGN MIRROR`)} aria-pressed="${A.mirr}" aria-label="Mirror" title="Mirror: left is the opposite of right (MIRR)"><i class="led"></i>${rowIcon("mirror")}</button>`:"";
+ const mirH=S.asTab==="JOY RL"?`<button class="lkey" data-mirr="1"${lgAttr(`${tLabel(t)} ASSIGN MIRROR`)} aria-pressed="${A.mirr}" aria-label="Mirror" title="Mirror: left is the opposite of right (MIRR)"><i class="led"></i>${rowIcon("mirror")}</button>`:"";
  const extrasH=`${joy?jxRowH(mirH):""}
-    ${S.asTab==="KEY"?`<span class="keyrow"><button class="lkey" data-ktrk="hpf"${lgAttr(`T${t+1} ASSIGN HPF`)} aria-pressed="${A.hpf}"><i class="led"></i>HPF tracks keys</button><button class="lkey" data-ktrk="lpf"${lgAttr(`T${t+1} ASSIGN LPF`)} aria-pressed="${A.lpf}"><i class="led"></i>LPF tracks keys</button></span>`:""}`;
+    ${S.asTab==="KEY"?`<span class="keyrow"><button class="lkey" data-ktrk="hpf"${lgAttr(`${tLabel(t)} ASSIGN HPF`)} aria-pressed="${A.hpf}"><i class="led"></i>HPF tracks keys</button><button class="lkey" data-ktrk="lpf"${lgAttr(`${tLabel(t)} ASSIGN LPF`)} aria-pressed="${A.lpf}"><i class="led"></i>LPF tracks keys</button></span>`:""}`;
  const padH=`${joy?`<div class="joy" id="joy" title="${S.jx.edit?"Drag a rectangle: the region RANDOM moves in.":S.jx.hold?"Held: drag to move it, HOLD again lets it go.":"Drag the stick. It springs back (unless HOLD or RANDOM is on)."}"><span class="cross"></span><span class="cross2"></span><small class="jl">L</small><small class="jr">R</small><small class="ju">U</small><small class="jd">D</small>${jxRegH()}<span class="knobj" id="knobj" style="left:${50+S.joy.x*42}%;top:${50-S.joy.y*42}%"></span></div>`
      :`<div class="joy padinfo"><b>${S.asTab}</b><span>${ASG_SAY[S.asTab]}</span></div>`}`;
  const rowsH=`<div class="asrows">${rows.map(asRow).join("")}</div>`;
@@ -9208,15 +9305,15 @@ function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tr
     <div class="ctl" style="grid-template-columns:repeat(5,minmax(0,1fr))">${["ATK","DEC","SUS","REL","PORT"].map(n=>pc("menv",n,{})).join("")}</div>
     </section>`;
  const mutesH=`<section class="card mutecard"><header><h3>Mutes</h3><span title="FUNCTION + BANK GROUP on the machine. Mutes work on notes: a sound already playing rings out.">global</span></header>
-    <div class="muterow"><div class="mutelab">Synth</div><div class="mutes12">${S.tracks.map((x,i)=>`<button class="${x.mute?"":"on"}" data-gmute="${i}" aria-pressed="${!x.mute}" title="T${i+1} ${x.m}"><i class="led"></i>T${i+1}</button>`).join("")}</div>
+    <div class="muterow"><div class="mutelab">Synth</div><div class="mutes12${more()?" sixteen":""}">${S.tracks.map((x,i)=>`<button class="${x.mute?"":"on"}" data-gmute="${i}" aria-pressed="${!x.mute}" title="${tLabel(i)} ${x.m}"><i class="led"></i>${tLabel(i)}</button>`).join("")}</div>
     <div class="mutelab">MIDI</div><div class="mutes12">${S.midi.map((x,i)=>`<button class="${x.mute?"":"on"}" data-gmute="${i+6}" aria-pressed="${!x.mute}" title="M${i+1} CH${x.ch}"><i class="led"></i>M${i+1}</button>`).join("")}</div></div>
 </section>`;
  const scope=(w,tip)=>`<span class="scope" title="${tip}">${w}</span>`;
- const kbSay=(S.mode==="poly"?polyHint(t):pm[2])+(S.mode==="multi"?" "+{0:"Notes go to all six tracks; each keeps its own arpeggiator.",1:`Keys from ${noteName(S.multi.splitKey)} play T${S.multi.splitTrack}-T6, keys below play T1-T${S.multi.splitTrack-1}. The multi envelope is not used here.`,2:"Each note restarts the pattern, transposed from C-4.",3:"The first note starts the pattern; later notes only transpose it, so the loop never breaks."}[S.multi.mode]:"");
+ const kbSay=(S.mode==="poly"?polyHint(t):pm[2])+(S.mode==="multi"?" "+{0:"Notes go to all tracks; each keeps its own arpeggiator.",1:`Keys from ${noteName(S.multi.splitKey)} play T${S.multi.splitTrack}-T${synthT().length}, keys below play T1-T${S.multi.splitTrack-1}. The multi envelope is not used here.`,2:"Each note restarts the pattern, transposed from C-4.",3:"The first note starts the pattern; later notes only transpose it, so the loop never breaks."}[S.multi.mode]:"");
  /* the page by what the hands do: the stick (big, at the left) with its track and assign rows beside it; then what belongs
     to all tracks, the mutes over a small multi envelope; the keyboard's own keys in one bar on top of the keyboard */
  const upper=`<div class="perf3">
-   <section class="card trkcard"><div class="padcol">${padH}</div><div class="asgcol"><header><h3>${joy?"Joystick · assign":"Assign"}</h3>${scope(`T${t+1} · ${shortM(tr.m)}`,"These settings belong to the selected track")}${SecKeys.some("copy", "clear", "paste")}</header>${selTrack}${tabsH}${rowsH}${extrasH}</div></section>
+   <section class="card trkcard"><div class="padcol">${padH}</div><div class="asgcol"><header><h3>${joy?"Joystick · assign":"Assign"}</h3>${scope(`${tLabel(t)} · ${shortM(tr.m)}`,"These settings belong to the selected track")}${SecKeys.some("copy", "clear", "paste")}</header>${selTrack}${tabsH}${rowsH}${extrasH}</div></section>
    <div class="perfside">${mutesH}${menvH}</div></div>`;
  const kbBar=`<div class="kbcard kbtitle${S.mode==="map"?" mapsum":""}"><h3>Keyboard</h3>${helpDot(kbSay,"kbhint")}<span class="keyrow">${PMODES.map(([k,n])=>`<button class="lkey" data-pmode="${k}" aria-pressed="${S.mode===k}"><i class="led"></i>${n}</button>`).join("")}</span>${mtCtl}${S.mode==="map"?`<button data-mapopen="1" id="mapopen" title="GLOBAL › CONTROL › MULTIMAP EDIT, stored in the global slot: ${S.mmap.length} ranges, shown as bands above the keys. The table opens in its own window.">Edit Multi map…</button>`:""}
    <button class="lkey kbfollow" data-kbfollow="1" aria-pressed="${S.kbFollow}" aria-label="Follow" title="Follow: the keyboard moves to the octave of a note you play outside it: from a MIDI keyboard or the computer keys, never from a click on the keys, and not while another key is held."><i class="led"></i>${rowIcon("follow")}</button><span class="stepper"><span class="ilab">Octave</span><button data-kboct="-1" aria-label="Octave down"${S.kbOct<=KBOCT[0]?" disabled":""}>−</button><b class="mono">${noteName(kbRange()[0])}</b><button data-kboct="1" aria-label="Octave up"${S.kbOct>=KBOCT[1]?" disabled":""}>+</button></span></div>`;
@@ -9224,7 +9321,7 @@ function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tr
   ${upper}
   <div class="kbsec">${kbBar}
   <div class="kbwrap">${S.mode==="map"?`<div class="mapbands">${mapBands()}</div>`:""}<div class="kb" id="kb">${renderKb()}</div>
-   <div class="trklamps" id="trklamps">${S.tracks.map((x,i)=>{const p=S.mode==="poly";return`<span${p?` class="${i===t?"polyt":"polyoff"}" title="${i===t?"Six voices in POLY":"Silent in POLY"}"`:""}><i class="led" data-lamp="${i}"></i>T${i+1} ${shortM(x.m)}${p&&i===t?`<em class="x6">×6</em>`:""}</span>`}).join("")}<span class="hint" id="kbinfo" style="margin-left:auto"></span></div></div>
+   <div class="trklamps${more()?" sixteen":""}" id="trklamps">${S.tracks.map((x,i)=>{const p=S.mode==="poly";return`<span${p?` class="${i===t?"polyt":"polyoff"}" title="${i===t?"Six voices in POLY":"Silent in POLY"}"`:""}><i class="led" data-lamp="${i}"></i>${tLabel(i)}${more()?"":" "+shortM(x.m)}${p&&i===t?`<em class="x6">×6</em>`:""}</span>`}).join("")}<span class="hint" id="kbinfo" style="margin-left:auto"></span></div></div>
   </div></div>`;
  /* the cards keep their hints in view (tipify went with the Sound page's groups) */
  drawMapDlg();syncControls();redraw()}
@@ -9264,9 +9361,9 @@ function setMidiHeld(notes){const was=kbAnyHeld();KBLIT.midi=new Set(notes||[]);
 /* a key shown held by the mouse (null: none) and the keyboard's info line (null: unchanged) */
 function setKeyDown(n,info){KBLIT.mouse=n;paintKb();const el=$("#kbinfo");if(el&&info!=null)el.textContent=info}
 function playKey(n){if(HOST.playKey)return HOST.playKey(n);setKeyDown(n,null);let ts=[],msg="";
- if(S.mode==="normal"||S.mode==="poly"){const t=asgT();ts=[t];msg=`${S.mode==="poly"?"POLY ":""}T${t+1} ${noteName(n)}`}
- else if(S.mode==="multi"){const m=S.multi.mode;if(m===0){ts=[0,1,2,3,4,5];msg=`All tracks ${noteName(n)}`}else if(m===1){const up=n>=S.multi.splitKey,a=S.multi.splitTrack-1;ts=up?[0,1,2,3,4,5].filter(i=>i>=a):[0,1,2,3,4,5].filter(i=>i<a);msg=`${up?"Upper":"Lower"} zone ${noteName(n)}`}
-  else{S.mtTrn=n-60;msg=`${m===2?"Restart":"Transpose"} pattern ${S.mtTrn>=0?"+":""}${S.mtTrn}${S.multi.timing?" at the next "+TIMS[S.multi.timing]:""}`;if(!S.playing)togglePlay();else if(m===2){S.step=-1}ts=[0,1,2,3,4,5]}}
+ if(S.mode==="normal"||S.mode==="poly"){const t=asgT();ts=[t];msg=`${S.mode==="poly"?"POLY ":""}${tLabel(t)} ${noteName(n)}`}
+ else if(S.mode==="multi"){const m=S.multi.mode;if(m===0){ts=synthT();msg=`All tracks ${noteName(n)}`}else if(m===1){const up=n>=S.multi.splitKey,a=S.multi.splitTrack-1;ts=synthT().filter(i=>up===(i>=a));msg=`${up?"Upper":"Lower"} zone ${noteName(n)}`}
+  else{S.mtTrn=n-60;msg=`${m===2?"Restart":"Transpose"} pattern ${S.mtTrn>=0?"+":""}${S.mtTrn}${S.multi.timing?" at the next "+TIMS[S.multi.timing]:""}`;if(!S.playing)togglePlay();else if(m===2){S.step=-1}ts=synthT()}}
  else{const i=mapRow(n);if(i>=0){const r=S.mmap[i];S.mmapSel=i;msg=`${noteName(n)} › ${r.pat<0?"current":patName(r.pat)} from step ${r.ofs+1}${r.len?", "+r.len+" steps":""}${r.trn!==64&&r.trn?"":""}`;$$(".band").forEach(b=>b.classList.toggle("sel",+b.dataset.band===i))}}
  flashTracks(ts);setKeyDown(n,msg)}
 
@@ -9350,7 +9447,7 @@ function globalIdOf(el){if(!el)return-1;if(el.dataset.lgn)return globalByName(el
 const ARPF={SPD:"SPEED",RNGE:"RANGE",OJMP:"OJMP",len:"LENGTH"},ASN={"JOY RL":"JOY R","JOY U":"JOY U","JOY D":"JOY D",VEL:"VEL",KEY:"KEY"};
 function lgFor(g,n,t){const x=t!=null?+t:S.sel;
  switch(g){case"arp":return ARPF[n]?`${tLabel(x)} ARP ${ARPF[n]}`:"";case"trn":return`${tLabel(x)} TRANSPOSE`;case"ptrn":return"PATTERN TRANSPOSE";case"key":return`${tLabel(x)} KEY`;
-  case"asg":return`T${asgT()+1} ASSIGN ${ASN[S.asTab]} ${+n+1} ADD`;case"cc":return`${tLabel(x)} CC${+n+1} NUMBER`;case"MID":return x>=6?`${tLabel(x)} MIDI ${FIXED.MID[n]}`:""}
+  case"asg":return`${tLabel(asgT())} ASSIGN ${ASN[S.asTab]} ${+n+1} ADD`;case"cc":return`${tLabel(x)} CC${+n+1} NUMBER`;case"MID":return isMidiT(x)?`${tLabel(x)} MIDI ${FIXED.MID[n]}`:""}
  return""}
 const lgAttr=name=>name?` data-lgn="${name}"`:"";
 let LG={list:null,map:new Map()};
@@ -9434,7 +9531,7 @@ function setLearn(doc){const prev=S.ctl.doc;S.ctl.doc=doc;const ms=doc.mappings|
  const lf=(doc.left||[]).join("\n");if(lf&&lf!==S.ctl.left)toast(`${doc.left.length} saved mapping${doc.left.length===1?"":"s"} could not be loaded (see the log).`);S.ctl.left=lf;
  if(typeof GP!=="undefined"&&GP.open&&typeof drawGlobal==="function")drawGlobal();
  if(S.ws==="control")render();else syncControls()}
-const ALLT=[0,1,2,3,4,5,6,7,8,9,10,11];
+const ALLT=()=>rowsT();
 function targetOpts(t){return pagesOf(t).flatMap(pg=>pnames(t,pg).map((n,i)=>n?opt(pg+"."+i,pg+" "+n,""):"")).join("")}
 /* the values a CC row can take: only what the plug-in's learn takes (limits), the level last */
 function learnOpts(t){if(t>=learnTracks())return"";const o=[];PAGES.forEach((pg,p)=>pnames(t,pg).forEach((n,i)=>{if(n&&canLearn(t,p,i))o.push(opt(pg+"."+i,pg+" "+n,""))}));if(canLearn(t,LEVELPG,0))o.push(opt("LVL.0","LEVEL",""));return o.join("")}
@@ -9444,9 +9541,9 @@ function renderControl(){const C=S.ctl,rows=ccRows();
  if(!isCc&&!C.sources.some(x=>x.id===C.sel&&x.kind!=="cc"))C.sel=rows[0].id;
  const selRow=rows.find(r=>r.id===C.sel),sel=selRow?{...selRow,kind:"cc"}:srcById(C.sel);
  const cs=rows.map(r=>({...r,kind:"cc",val:srcById(r.id).val})),srcs=[...cs,...C.sources.filter(x=>x.kind!=="cc")];
- const mx=`<div class="mx"><span></span>${ALLT.map(i=>`<span class="mxh" title="${trk(i).name}"><b>${tLabel(i)}</b><small>${i<6?shortM(trk(i).m):"CH"+String(trk(i).ch).padStart(2,"0")}</small></span>`).join("")}<span class="mxh" title="Values that belong to no track: the tempo, the master tune, the multi envelope, the pattern's swing"><b>FX</b><small>GLOBAL</small></span>
+ const mx=`<div class="mx${more()?" sixteen":""}"><span></span>${ALLT().map(i=>`<span class="mxh" title="${trk(i).name}"><b>${tLabel(i)}</b><small>${!isMidiT(i)?shortM(trk(i).m):"CH"+String(trk(i).ch).padStart(2,"0")}</small></span>`).join("")}<span class="mxh" title="Values that belong to no track: the tempo, the master tune, the multi envelope, the pattern's swing"><b>FX</b><small>GLOBAL</small></span>
   ${srcs.map(sr=>{const cc=sr.kind==="cc",ms=cc?mapsOf(sr.id):[];return`<button class="srch ${sr.id===C.sel?"sel":""} k-${sr.kind}" data-src="${sr.id}" style="--f:${sr.val/127*100}%"${HOST.notes?` title="${cc?HOST.notes.ccSource:HOST.notes.appSource}"`:""}><span class="sk">${cc?(sr.note?"NOTE ":"CC ")+sr.cc:"APP"}</span><b>${sr.label}</b><span class="sv mono">${sr.val}</span></button>
-   ${[...ALLT,"g"].map(i=>{const sl=sr.id===C.sel&&C.selT===i?"sel":"";
+   ${[...ALLT(),"g"].map(i=>{const sl=sr.id===C.sel&&C.selT===i?"sel":"";
     if(i==="g"&&!cc)return"<span></span>";
     if(cc){const ls=ms.filter(m=>inColumn(m,i));return`<button class="mxc ${ls.length?"on":""} ${sl}" data-mxsrc="${sr.id}" data-mxt="${i}" title="${ls.map(tgtLabel).join(", ")||"no mapping"}">${ls.slice(0,2).map(m=>`<i>${tgtName(m)}</i>`).join("")}${ls.length>2?`<i>+${ls.length-2}</i>`:""}</button>`}
     const ls=C.links.filter(l=>l.src===sr.id&&l.t===i);return`<button class="mxc ${ls.length?"on":""} ${sl}" data-mxsrc="${sr.id}" data-mxt="${i}" title="${ls.map(l=>pidLabel(i,l.pid)).join(", ")||"no link"}">${ls.slice(0,2).map(l=>`<i>${pname(i,l.pid)}</i>`).join("")}${ls.length>2?`<i>+${ls.length-2}</i>`:""}</button>`}).join("")}`}).join("")}</div>`;
@@ -9463,7 +9560,7 @@ function renderControl(){const C=S.ctl,rows=ccRows();
   <div class="lnks">${ms.map(m=>`<div class="lnk"><span class="lcdchip" title="${tgtLabel(m)}">${tgtLabel(m)}</span><span class="note" style="grid-column:span 2">${isAction(m)?"Press":m.mode==="RelativeSigned"?"Relative (signed)":m.mode==="RelativeOffset"?"Relative (offset)":"Absolute"}</span><span></span>
    ${m.note?"<span></span>":`<button class="ptog ${m.invert?"on":""}" data-minv="${m.index}"><i class="led"></i>Inv</button>`}<button class="iconkey" data-mdel="${m.index}" aria-label="Remove mapping" title="Remove">×</button></div>${m.overrides&&m.overrides.length?`<div class="note" style="font-size:12px" data-ovr="${m.index}">${overrideLine(m)}</div>`:""}`).join("")||`<div class="note">Not mapped: this row does nothing yet.</div>`}</div>
   ${full?`<div class="note" data-learnnote="full">${limitMax()} mappings at most: remove one to add another.</div>`:""}
-  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${sel.note?"":ALLT.filter(i=>i<learnTracks()).map(i=>opt(i,tLabel(i)+" · "+trk(i).m,addG?-1:addT)).join("")}${opt("g","Global values (tempo, tune, transpose, arp, assign, MIDI tracks, keys)",addG?"g":-1)}</select>
+  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${sel.note?"":ALLT().filter(i=>i<learnTracks()).map(i=>opt(i,tLabel(i)+" · "+trk(i).m,addG?-1:addT)).join("")}${opt("g","Global values (tempo, tune, transpose, arp, assign, MIDI tracks, keys)",addG?"g":-1)}</select>
    <select id="lp" aria-label="Target value">${addG?globalOptions(sel.note):learnOpts(addT)}</select><button class="cream" id="laddl"${full?" disabled":""}>Add target</button></div>
   <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div></section>`;
  }else{
@@ -9481,7 +9578,7 @@ function renderControl(){const C=S.ctl,rows=ccRows();
    <div class="pc" role="slider" tabindex="0" aria-label="Min" data-g="link" data-n="min" data-li="${li}"><span>MIN</span><b></b></div><div class="pc" role="slider" tabindex="0" aria-label="Max" data-g="link" data-n="max" data-li="${li}"><span>MAX</span><b></b></div>
    <span class="seg" data-set="lcurve" data-li="${li}">${["lin","exp","log"].map(c=>`<button data-v="${c}" aria-pressed="${l.curve===c}">${c.toUpperCase()}</button>`).join("")}</span>
    <button class="ptog ${l.inv?"on":""}" data-linv="${li}"><i class="led"></i>Inv</button><button class="iconkey" data-ldel="${li}" aria-label="Remove target" title="Remove">×</button></div>`).join("")||`<div class="note">No targets yet. Add one below.</div>`}</div>
-  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${ALLT.map(i=>opt(i,tLabel(i)+" · "+(i<6?trk(i).m:"MIDI CH"+trk(i).ch),C.addT)).join("")}</select>
+  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${ALLT().map(i=>opt(i,tLabel(i)+" · "+(!isMidiT(i)?trk(i).m:"MIDI CH"+trk(i).ch),C.addT)).join("")}</select>
    <select id="lp" aria-label="Target value">${targetOpts(C.addT)}</select><button class="cream" id="laddl">Add target</button></div>
   <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div></section>`}
  $("#main").innerHTML=`<div class="ctlui"><section class="card"><header><h3>Mapping matrix</h3><span>rows = sources · columns = tracks · drag a knob row to turn it</span></header>${mx}</section>${insp}</div>`;
@@ -9490,7 +9587,7 @@ let knobDrag=null;
 document.addEventListener("pointerdown",e=>{const h=e.target.closest(".srch.k-cc");if(h){knobDrag={h,src:srcById(h.dataset.src),y:e.clientY,x:e.clientX,v:srcById(h.dataset.src).val,moved:false};h.setPointerCapture(e.pointerId)}},true);
 document.addEventListener("pointermove",e=>{if(!knobDrag)return;if(e.buttons===0&&e.pointerType==="mouse"){knobDrag=null;return}const d=((e.clientX-knobDrag.x)+(knobDrag.y-e.clientY))/2;if(Math.abs(d)>2)knobDrag.moved=true;knobDrag.src.val=clamp(Math.round(knobDrag.v+d));
  /* the knob row drives its targets through the editor: the kit values it moved, as param intents */
- const was={};for(let t=0;t<6;t++)was[t]=pagesCopy(t);applyMaps(knobDrag.src.id);editParams(was);
+ const was={};for(const t of synthT())was[t]=pagesCopy(t);applyMaps(knobDrag.src.id);editParams(was);
  /* B-205: the plug-in's host parameter Knob 1-8 follows the row (a DAW maps or records it) */
  const kn=knobRows().indexOf(knobDrag.src);if(kn>=0&&HOST.knobTurn)HOST.knobTurn(kn,knobDrag.src.val);ctlRefresh()});
 document.addEventListener("pointerup",()=>{if(knobDrag){const k=knobDrag;knobDrag=null;if(k.moved)k.h.dataset.moved="1"}},true);
@@ -9777,11 +9874,13 @@ document.addEventListener("focusout",e=>{if(e.target.id==="dpin"&&DG.renaming)se
 document.addEventListener("input",e=>{if(e.target.id!=="dpin")return;const i=e.target,v=i.value.toUpperCase().replace(/[^A-Z0-9 \-+./#]/g,"").slice(0,4);if(v!==i.value)i.value=v});
 
 /* ===== Song (from the MD Editor, with the MM's per-row transpose, 6 + 6 mutes, 200 rows) ===== */
-const T64=()=>Array(12).fill(64);
+const T64=()=>allT().map(()=>64);	/* by track number */
 S.song=[{type:"end"}];
 S.songSel=0;S.bank=0;
 /* the row's rarer settings (per-track transpose, part, mutes) behind MORE, as the Machinedrum Editor's Song (2026-10) */
 S.songMore=false;
+/* the row's tracks as its settings show them: T1-T6 (T7-T12, T13-T16), M1-M6 */
+const ROW_GROUPS=()=>[["INT",[0,1,2,3,4,5]],...(more()?[["",[12,13,14,15,16,17]],["",[18,19,20,21]]]:[]),["MIDI",midiT()]];
 function patLen(p){return p===S.pat?S.len:S.patInfo[p].len}
 const hasPat=p=>p===S.pat?curHas():S.patInfo[p].has;
 const rowLen=r=>r.len??(patLen(r.pat)-(r.ofs||0));
@@ -9905,11 +10004,11 @@ function renderSong(){songModeSync();S.songSel=Math.max(0,Math.min(S.songSel,S.s
     <span class="ilab" style="margin-left:18px">Tempo</span><button class="ptog ${sel.bpm?"":"on"}" data-bpmkeep="1" title="Keep: the row uses the tempo before it"><i class="led"></i>Keep</button>${sel.bpm?`<span class="stepper"><button data-step="bpm" data-d="-1">−</button><b class="mono">${sel.bpm}</b><button data-step="bpm" data-d="1">+</button></span>` : ""}</div>
    <div class="irow"><span class="ilab" title="The whole pattern, all tracks. FIX tracks ignore it">Transpose</span><span class="stepper"><button data-step="trn" data-d="-1">−</button><b class="mono">${trn>0?"+":""}${trn}</b><button data-step="trn" data-d="1">+</button></span></div>
    <div class="irow"><span class="ilab"></span><button class="ptog morebtn ${S.songMore?"on":""}" data-rowmore="1" aria-expanded="${S.songMore}" title="Transpose single tracks, play part of the pattern, or mute tracks for this row"><i class="led"></i>More<small>${[hasTtr(sel)?"tracks transposed":"",sel.ofs||sel.len?`part ${o+1}–${o+ln}`:"",(sel.mutes||[]).length?`${sel.mutes.length} muted`:""].filter(Boolean).map(x=>" · "+x).join("")||" · per track, part, mutes"}</small></button></div>
-   ${S.songMore?`<div class="irow"><span class="ilab">Per track</span><div class="ttrs">${[0,6].map(off=>`<div class="ttr"><span class="ilab">${off?"MIDI":"INT"}</span>${[0,1,2,3,4,5].map(k=>{const v=tt[off+k]-64;return`<span class="tt ${v?"on":""}" title="${off?"M":"T"}${k+1}"><button data-ttr="${off+k}" data-d="-1" aria-label="${off?"M":"T"}${k+1} down">−</button><b>${v?(v>0?"+":"")+v:(off?"M":"T")+(k+1)}</b><button data-ttr="${off+k}" data-d="1" aria-label="${off?"M":"T"}${k+1} up">+</button></span>`}).join("")}</div>`).join("")}</div></div>
+   ${S.songMore?`<div class="irow"><span class="ilab">Per track</span><div class="ttrs">${ROW_GROUPS().map(([lab,ts])=>`<div class="ttr"><span class="ilab">${lab}</span>${ts.map(k=>{const v=(tt[k]??64)-64,n=tLabel(k);return`<span class="tt ${v?"on":""}" title="${n}"><button data-ttr="${k}" data-d="-1" aria-label="${n} down">−</button><b>${v?(v>0?"+":"")+v:n}</b><button data-ttr="${k}" data-d="1" aria-label="${n} up">+</button></span>`}).join("")}</div>`).join("")}</div></div>
    <div class="irow"><span class="ilab">Part</span><div class="partbar" style="grid-template-columns:repeat(${L},1fr)">${Array.from({length:L},(_,k)=>`<i class="${k>=o&&k<o+ln?"on":""} ${k%16===0&&k?"pg":""}"></i>`).join("")}</div></div>
    <div class="irow"><span class="ilab"></span><span class="stepper"><span class="ilab">Offset</span><button data-step="ofs" data-d="-1">−</button><b class="mono">${o+1}</b><button data-step="ofs" data-d="1">+</button></span>
     <span class="stepper"><span class="ilab">Length</span><button data-step="len" data-d="-1">−</button><b class="mono">${ln}</b><button data-step="len" data-d="1">+</button></span><button class="ptog ${sel.ofs||sel.len?"":"on"}" data-fullpat="1"><i class="led"></i>Whole pattern</button></div>
-   <div class="irow"><span class="ilab">Mutes</span><div style="display:grid;gap:3px;flex:1"><div class="mkeys m12">${[0,1,2,3,4,5].map(k=>`<button class="mkey ${(sel.mutes||[]).includes(k)?"off":""}" data-rowmute="${k}" title="T${k+1} ${S.tracks[k].m}">T${k+1}</button>`).join("")}</div><div class="mkeys m12">${[6,7,8,9,10,11].map(k=>`<button class="mkey ${(sel.mutes||[]).includes(k)?"off":""}" data-rowmute="${k}" title="MIDI ${k-5}">M${k-5}</button>`).join("")}</div></div></div>`:""}`}
+   <div class="irow"><span class="ilab">Mutes</span><div style="display:grid;gap:3px;flex:1">${ROW_GROUPS().map(([,ts])=>`<div class="mkeys m12">${ts.map(k=>`<button class="mkey ${(sel.mutes||[]).includes(k)?"off":""}" data-rowmute="${k}" title="${isMidiT(k)?"MIDI "+(k-5):tLabel(k)+" "+S.tracks[k].m}">${tLabel(k)}</button>`).join("")}</div>`).join("")}</div></div>`:""}`}
  else if(sel.type==="end")insp=`<div class="irow"><span class="ilab">Row</span><span class="lcdchip" title="The song stops here. Add patterns before it from the pads.">${String(S.songSel + 1).padStart(3, "0")} · END</span></div>`;
  else insp=`<div class="irow"><span class="ilab">Command${helpDot(sel.type==="loop"?"Loops nest. Loops also stretch a part past the 64-step pattern limit.":sel.type==="jump"?"Jumps the song pointer forward.":"Pauses until you pick a row to go on from.")}</span><span class="seg" data-set="loopkind">${["loop","jump","halt"].map(k=>`<button data-v="${k}" aria-pressed="${sel.type===k}">${k.toUpperCase()}</button>`).join("")}</span></div>
    ${sel.type!=="halt"?`<div class="irow"><span class="ilab">${sel.type==="loop"?"Back to":"Jump to"}</span><span class="stepper"><button data-step="to" data-d="-1">−</button><b class="mono">${String(sel.to+1).padStart(3,"0")}</b><button data-step="to" data-d="1">+</button></span></div>`:""}
@@ -10003,7 +10102,7 @@ document.addEventListener("contextmenu", e => {
    the slots come back as its documents (MMView.setKitSlot, setPatternSlot). On its own the example engine's library
    below plays them, with its own questions. */
 var LIB={open:null,sel:0,renaming:null,drag:null,sig:""};
-const clone=o=>JSON.parse(JSON.stringify(o));
+const clone=o=>structuredClone(o);	/* keeps S.tracks' gap (50-state.js) */
 const nn=k=>String(k+1).padStart(2,"0");
 const escH=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const KNAME=11;
@@ -10016,18 +10115,18 @@ let FACTORY=captureKit();
 const FKM=[["SWAVE-PULS","FM+STAT","SID-6581","DPRO-WAVE","GND-NOIS","FX-CHORUS"],["VO-6","SWAVE-ENS","FM+DYN","DPRO-BBOX","SID-6581","FX-REVERB"]];
 function setMach(d,i,m){const t=d.tracks[i];t.m=m;t.v.SYN=synDefaults(m);t.name=machName(m);t.inp=isFx(m)?(i?"NEIBOR":"INP AB"):t.inp}
 function factoryKit(k){const d=clone(FACTORY);if(!k)return d;const set=FKM[k%2];d.tracks.forEach((t,i)=>{if((k+i)%3===0)setMach(d,i,set[i]);Object.values(t.v).forEach(a=>a.forEach((x,j)=>a[j]=clamp(x+(k*37+i*11+j*5)%21-10)))});return d}
-function clearedKit(){const d=clone(FACTORY);d.tracks.forEach((t,i)=>{t.m="GND-SIN";t.name="Sine";t.v={SYN:synDefaults("GND-SIN"),AMP:[...DEFV.AMP],FLT:[...DEFV.FLT],EFX:[...DEFV.EFX],LF1:[...DEFV.LFO],LF2:[...DEFV.LFO],LF3:[...DEFV.LFO]};t.lev=100;t.out={AB:true,CD:false,EF:false};t.inp="NEIBOR";t.trigpos=null});return d}
+function clearedKit(){const d=clone(FACTORY),now=captureKit();d.tracks.length=now.tracks.length;now.tracks.forEach((t,i)=>{if(!d.tracks[i])d.tracks[i]=t});d.tracks.forEach((t,i)=>{t.m="GND-SIN";t.name="Sine";t.v={SYN:synDefaults("GND-SIN"),AMP:[...DEFV.AMP],FLT:[...DEFV.FLT],EFX:[...DEFV.EFX],LF1:[...DEFV.LFO],LF2:[...DEFV.LFO],LF3:[...DEFV.LFO]};t.lev=100;t.out={AB:true,CD:false,EF:false};t.inp="NEIBOR";t.trigpos=null});return d}
 S.kits=Array.from({length:128},()=>({name:"",empty:true,data:null}));S.workName="";
 function kitData(k){const s=S.kits[k];return s.data?clone(s.data):s.empty?clearedKit():factoryKit(k)}
 function pruneLocks(){for(const k of [...S.locks.keys()]){const[t,p]=k.split("|");if(!pname(+t,p))S.locks.delete(k)}if(!pname(S.sel,S.lane)){S.lane=isMidiT(S.sel)?"MID.1":"FLT.1";S.lanePage=S.lane.split(".")[0]}}
-function applyKit(d){d=clone(d);S.tracks.forEach((t,i)=>Object.assign(t,d.tracks[i]));S.midi.forEach((t,i)=>Object.assign(t,d.midi[i]));S.multi=d.multi;S.menv=d.menv;pruneLocks()}
+function applyKit(d){d=clone(d);S.tracks.forEach((t,i)=>{if(d.tracks[i])Object.assign(t,d.tracks[i])});S.midi.forEach((t,i)=>Object.assign(t,d.midi[i]));S.multi=d.multi;S.menv=d.menv;pruneLocks()}
 /* pattern content (1-53): notes, locks, kit link, MIDI notes, arp / transpose / swing / slide per track; plus scale setup */
 const packSeq=t=>({steps:t.steps,slide:[...t.slide],swing:[...t.swing],arp:t.arp,tr:t.tr});
-function capturePat(){return clone({len:S.len,mult:S.mult,swingAmt:S.swingAmt,patTrn:S.patTrn,tr:[...S.tracks,...S.midi].map(packSeq),locks:[...S.locks].map(([k,m])=>[k,[...m]])})}
-function emptyPat(len){return{len,mult:"1X",swingAmt:50,patTrn:64,tr:[...S.tracks,...S.midi].map(()=>({steps:Array(64).fill(null),slide:[],swing:[1,3,5,7,9,11,13,15].flatMap(x=>[x,x+16,x+32,x+48]),arp:newArp(),tr:{TRACK:64,SCALE:0,KEY:0}})),locks:[]}}
-function applyPat(d){d=clone(d);S.len=d.len;S.mult=d.mult;S.swingAmt=d.swingAmt;S.patTrn=d.patTrn;[...S.tracks,...S.midi].forEach((t,i)=>{const x=d.tr[i];t.steps=x.steps;t.slide=new Set(x.slide);t.swing=new Set(x.swing);t.arp=x.arp;t.tr=x.tr});S.locks=new Map(d.locks.map(([k,m])=>[k,new Map(m)]));pruneLocks()}
+function capturePat(){return clone({len:S.len,mult:S.mult,swingAmt:S.swingAmt,patTrn:S.patTrn,tr:allTr().map(packSeq),locks:[...S.locks].map(([k,m])=>[k,[...m]])})}
+function emptyPat(len){return{len,mult:"1X",swingAmt:50,patTrn:64,tr:allT().map(()=>({steps:Array(64).fill(null),slide:[],swing:[1,3,5,7,9,11,13,15].flatMap(x=>[x,x+16,x+32,x+48]),arp:newArp(),tr:{TRACK:64,SCALE:0,KEY:0}})),locks:[]}}
+function applyPat(d){d=clone(d);S.len=d.len;S.mult=d.mult;S.swingAmt=d.swingAmt;S.patTrn=d.patTrn;allTr().forEach((t,i)=>{const x=d.tr[i];if(!x)return;t.steps=x.steps;t.slide=new Set(x.slide);t.swing=new Set(x.swing);t.arp=x.arp;t.tr=x.tr});S.locks=new Map(d.locks.map(([k,m])=>[k,new Map(m)]));pruneLocks()}
 S.patInfo=Array.from({length:128},()=>({has:false,len:16}));S.patData={};
-const curHas=()=>[...S.tracks,...S.midi].some(t=>t.steps.slice(0,S.len).some(Boolean));
+const curHas=()=>allTr().some(t=>t.steps.slice(0,S.len).some(Boolean));
 const linked=k=>Array.from({length:128},(_,p)=>p).filter(p=>S.patKit[p]===k&&hasPat(p));
 const kDisp=k=>k===S.kit?S.workName:S.kits[k].name;
 
@@ -10116,7 +10215,7 @@ function kitPaste(k){if(LCLIP?.type!=="kit"){toast("Copy a kit first.");return}k
 function kitClear(k){if(S.kits[k].empty&&k!==S.kit){toast(kitName(k)+" is already empty.");return}
  if(READING.kit.has(k)){toast(READ_NOTE);return}
  if(HOST.library){HOST.library("kitClear",{k});return}
- ask(`Clear <b>${kitName(k)}</b>?${k===S.kit?" It is the current kit: all six tracks go back to GND-SIN"+(S.kitState==="edited"?" and the unsaved edits are lost.":"."):""}${linked(k).length?" "+linked(k).length+" pattern(s) link to it.":""}`,[["Clear kit","danger",()=>{S.kits[k]={name:"",empty:true,data:null};if(k===S.kit){applyKit(clearedKit());S.workName="";setKitState("clean")}exampleDump();demoRebase(true);render();drawLib(true);toast("Cleared K"+nn(k)+".")}],["Cancel","",()=>drawLib(true)]])}
+ ask(`Clear <b>${kitName(k)}</b>?${k===S.kit?" It is the current kit: all tracks go back to GND-SIN"+(S.kitState==="edited"?" and the unsaved edits are lost.":"."):""}${linked(k).length?" "+linked(k).length+" pattern(s) link to it.":""}`,[["Clear kit","danger",()=>{S.kits[k]={name:"",empty:true,data:null};if(k===S.kit){applyKit(clearedKit());S.workName="";setKitState("clean")}exampleDump();demoRebase(true);render();drawLib(true);toast("Cleared K"+nn(k)+".")}],["Cancel","",()=>drawLib(true)]])}
 function kitUndo(){if(HOST.kit)return HOST.kit("undo",S.kit);toast("The UNDO KIT is the machine's: this example has none.")}
 function kitReload(){if(HOST.kit)return HOST.kit("reload",S.kit);if(S.kitState!=="edited"){toast(kitName(S.kit)+" matches its saved slot. Nothing to reload.");return}
  ask(`Reload <b>${kitName(S.kit)}</b> from the machine? Your edits go to its UNDO KIT.`,[["Reload (discard edits)","danger",()=>{applyKit(kitData(S.kit));S.workName=S.kits[S.kit].name;setKitState("clean");demoRebase(true);tx();render();drawLib(true);toast("Reloaded "+kitName(S.kit)+" from the machine.")}],["Cancel","",()=>drawLib(true)]])}
@@ -10150,7 +10249,7 @@ function libAct(a){const k=LIB.sel,kit=LIB.open==="kit";
 
 /* ----- the shelf under the top bar (shared/deskShelf.js): the same slots and the same commands, 16 patterns and 16 kits at a time ----- */
 Shelf.connect({kits:128,ready:engReady,now:()=>({pat:S.pat,queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited"}),
- pattern(p){const cur=p===S.pat,d=S.patData[p],tr=cur?[...S.tracks,...S.midi]:d?d.tr:[];
+ pattern(p){const cur=p===S.pat,d=S.patData[p],tr=cur?allTr():d?d.tr:[];
   return{name:patName(p),loaded:!READING.pattern.has(p),has:hasPat(p),len:patLen(p),kit:S.patKit[p],steps:Array.from({length:16},(_,s)=>tr.some(t=>!!t.steps[s]))}},
  kit:k=>({name:kDisp(k),loaded:!READING.kit.has(k),empty:S.kits[k].empty}),
  goPattern:(p,now)=>goPattern(p,now),loadKit:k=>kitLoad(k),saveKit:()=>saveKit(),all:kind=>toggleLib(kind),resized:()=>{redraw();movePH(false)},
@@ -10445,10 +10544,11 @@ function nudgeTempo(pct){if(pct&&tempoLocked())return;
  if(HOST.transport){transportCmd("nudge",{pct});return}
  if(pct&&S.nudgeFrom==null)S.nudgeFrom=S.bpm;if(S.nudgeFrom!=null)S.bpm=pct?DeskTransport.nudged(S.nudgeFrom,pct):S.nudgeFrom;if(!pct)S.nudgeFrom=null;renderTop();if(S.playing)restartClock()}
 function setTempo(bpm){if(tempoLocked())return;S.bpm=bpm;if(HOST.tempo)HOST.tempo(S.bpm);renderTop();if(S.playing)restartClock()}
+function setClockIn(ext){if(!S.glob||!!S.glob.clockIn===ext)return;S.glob.clockIn=ext;edit("globalMidi",{clockIn:ext});DeskTransport.refreshTempo()}
 const TEMPO_HOST={bpm:()=>S.tempoDraft??S.bpm,set:bpm=>setTempo(bpm),nudge:pct=>nudgeTempo(pct),tap:()=>tapTempo(),
  refused:()=>S.hostTempo?"The DAW sets the tempo. Change it there.":"",
  sync:{html:()=>{const ext=!!S.glob?.clockIn;return`<span class="seg" title="GLOBAL › Sync › Tempo in: the machine's own tempo (INT) or MIDI clock (EXT)"><button data-tp="sync:int" aria-pressed="${!ext}">INT</button><button data-tp="sync:ext" aria-pressed="${ext}">EXT</button></span>`},
-  click:a=>{if(!S.glob||!!S.glob.clockIn===(a==="ext"))return;S.glob.clockIn=a==="ext";edit("globalMidi",{clockIn:a==="ext"});DeskTransport.refreshTempo()},
+  click:a=>setClockIn(a==="ext"),ext:()=>!!S.glob?.clockIn,setExt:on=>setClockIn(on),
   global:()=>openGlobal()}};
 function openTempo(){const b=$("#bpm");if(b)DeskTransport.openTempo(b,TEMPO_HOST)}
 (()=>{const b=$("#bpm");if(b){b.setAttribute("aria-haspopup","dialog");DeskTransport.bindClick(b,openTempo)}})();
@@ -10536,8 +10636,8 @@ function pastePage(t,a,b){const tr=trk(t);for(let i=a;i<b;i++){tr.steps[i]=CLIP.
 /* copied steps (a selection: one track's or a block's, not COPY PAGE) pasted with no step selected: their first step on
    step a of track t, only the copied steps, as the Machinedrum pastes; the rest of the page stays (no "to": the core
    puts the block down, its own length). False (and why) when no row lands on a track of its kind. */
-function pasteCopied(t,a){const land=StepSel.landing(clipSize(),t,a,SEL_TRACKS,S.len);
- if(!CLIP.rows.slice(0,land.n).some((r,k)=>r.midi===isMidiT(t+k))){toast("Synth steps paste onto synth tracks, MIDI steps onto MIDI tracks.");return false}
+function pasteCopied(t,a){const land=StepSel.landing(clipSize(),rowT(t),a,rowsT().length,S.len);
+ if(!CLIP.rows.slice(0,land.n).some((r,k)=>r.midi===isMidiT(trkOn(rowT(t)+k)))){toast("Synth steps paste onto synth tracks, MIDI steps onto MIDI tracks.");return false}
  edit("pasteSteps",{t,from:a});toast(`Pasted ${CLIP.rows.length>1?CLIP.rows.length+" tracks, ":""}${land.to-land.from} step(s) at step ${a+1} of ${tLabel(t)}.`);return true}
 /* ASSIGN's rows of a track as intents: page, dest and add of each tab's two rows, and its switches */
 function editAssign(t,A){Object.entries(A.tabs).forEach(([tab,rows])=>rows.forEach((r,row)=>edit("assign",{t,src:ASRC[tab],row,page:r.pg,dest:r.d,add:r.add-64})));
@@ -10547,14 +10647,14 @@ function secAction(kind){const t=S.sel,tr=trk(t);
   /* a selection of steps (77-select.js) is what copy and clear take, and where paste puts the copied block (the marked tracks take a paste first) */
   if(S.stepSel&&(kind!=="paste"||!S.marks.size)&&(kind==="copy"?selCopy():kind==="clear"?selClear():selPaste()))return;
   const[a,b]=vis(),where=`${tLabel(t)}, steps ${a+1}–${b}`;
-  if(kind==="copy"){CLIP=Object.assign(clipOf({t,n:1,from:a,to:b}),{whole:true});edit("copySteps",{t,from:a,to:b});toast("COPY PAGE: "+where+".");return}
+  if(kind==="copy"){CLIP=Object.assign(clipOf({t:rowT(t),n:1,from:a,to:b}),{whole:true});edit("copySteps",{t,from:a,to:b});toast("COPY PAGE: "+where+".");return}
   if(kind==="clear"){for(let i=a;i<b;i++){tr.steps[i]=null;tr.slide.delete(i);clearStepLocks(t,i)}edit("clearSteps",{t,from:a,to:b});render();toast("CLEAR PAGE: "+where+".");return}
   if(kind==="paste"){if(S.marks.size){pasteToMany();return}if(CLIP?.rows&&!CLIP.whole){pasteCopied(t,a);return}if(CLIP?.type!=="page"){toast("Copy a track page first.");return}if(CLIP.midi!==isMidiT(t)){toast("Track pages paste between synth tracks or between MIDI tracks.");return}
    const skip=pastePage(t,a,b);edit("pasteSteps",{t,from:a,to:b});render();toast("PASTE PAGE into "+where+"."+(skip?" "+skip+" lock(s) skipped: this machine has no such parameter.":""));return}}
  if(S.ws==="sound"&&!isMidiT(t)){if(kind==="copy"){CLIP={type:"machine",m:tr.m,v:JSON.parse(JSON.stringify(tr.v))};edit("copySound",{t});toast("COPY MACHINE: "+tr.m+" and all seven DATA pages.");return}
   if(kind==="clear"){tr.m="GND-SIN";tr.name=machName("GND-SIN");tr.v={SYN:synDefaults("GND-SIN"),AMP:[...DEFV.AMP],FLT:[...DEFV.FLT],EFX:[...DEFV.EFX],LF1:[...DEFV.LFO],LF2:[...DEFV.LFO],LF3:[...DEFV.LFO]};edit("clearSound",{t});render();toast("CLEAR MACHINE: "+tLabel(t)+" is GND-SIN again.");return}
   if(kind==="paste"){if(CLIP?.type!=="machine"){toast("Copy a machine first.");return}tr.m=CLIP.m;tr.name=machName(CLIP.m);tr.v=JSON.parse(JSON.stringify(CLIP.v));edit("pasteSound",{t});render();toast("PASTE MACHINE: "+CLIP.m+" onto "+tLabel(t)+".");return}}
- if(S.ws==="perform"){const A=S.tracks[asgT()];if(kind==="copy"){CLIP={type:"assign",a:JSON.parse(JSON.stringify(A.assign))};toast("Copied the assign tabs of T"+(asgT()+1)+".");return}
+ if(S.ws==="perform"){const A=S.tracks[asgT()];if(kind==="copy"){CLIP={type:"assign",a:JSON.parse(JSON.stringify(A.assign))};toast("Copied the assign tabs of "+tLabel(asgT())+".");return}
   if(kind==="clear"){A.assign=newAssign();editAssign(asgT(),A.assign);render();return}if(kind==="paste"){if(CLIP?.type!=="assign"){toast("Copy an assign first.");return}A.assign=JSON.parse(JSON.stringify(CLIP.a));editAssign(asgT(),A.assign);render();toast("Pasted the assign tabs.");return}}
  if(S.ws==="song"){const i=S.songSel,r=S.song[i];if(kind==="copy"){if(r.type==="end"){toast("END cannot be copied.");return}CLIP={type:"row",row:JSON.parse(JSON.stringify(r))};edit("copyRow",{i});toast("Copied row "+String(i+1).padStart(3,"0")+".");return}
   if(kind==="clear"){songAction("del");return}if(kind==="paste"){if(CLIP?.type!=="row"){toast("Copy a song row first.");return}if(S.song.length>=200){toast("A song holds 200 rows.");return}const at=r.type==="end"?i:i+1;S.song.splice(at,0,JSON.parse(JSON.stringify(CLIP.row)));S.songSel=at;edit("pasteRow",{i:at});render();return}}
@@ -10595,14 +10695,14 @@ document.addEventListener("keyup",e=>{if(e.key!=="Shift"||!ARMED.size)return;ARM
 addEventListener("blur",()=>{ARMED.clear();showArmed()});
 /* As the MD Editor: a drag across the M (or S) keys paints them (shared/deskTogglePaint.js), rail, Mix and the
    Perform page's mutes alike: the pressed key toggles where the pointer goes down and its new state is the paint;
-   every other key of its kind on the same side (synth T1-T6, MIDI M1-M6) the pointer crosses becomes that, once.
+   every other key of its kind on the same side (synth or MIDI) the pointer crosses becomes that, once.
    Every point between two pointer events is looked at (no key skipped on a fast drag); the page's mutes go out
    once per event through HOST.mutes, which sends only the tracks that differ from the machine's (FieldExpectation).
    A click is a one-key paint and the click after the press is the gesture's; the keyboard's click and Shift-click
    (prepare) stay the click's. msPaint: {group, value, seen, at} or null. */
 let msPaint=null,msClickEaten=false;
 function msKeyAt(el){const b=el?.closest?.("[data-mute],[data-solo],[data-gmute]");if(!b||b.disabled||b.closest("[data-na]"))return null;
- const kind=b.dataset.mute!=null?"mute":b.dataset.solo!=null?"solo":"gmute",i=+b.dataset[kind];if(!trk(i))return null;return{group:kind+(i<6?":synth":":midi"),kind,i}}
+ const kind=b.dataset.mute!=null?"mute":b.dataset.solo!=null?"solo":"gmute",i=+b.dataset[kind];if(!trk(i))return null;return{group:kind+(isMidiT(i)?":midi":":synth"),kind,i}}
 const msOn=k=>!!trk(k.i)[k.kind==="solo"?"solo":"mute"];
 function msSet(k,on){trk(k.i)[k.kind==="solo"?"solo":"mute"]=on}
 function msSend(){tx();if(HOST.mutes)HOST.mutes(soloFacts());render()}
@@ -10640,7 +10740,7 @@ onMain("pointermove",e=>{
  if(e.buttons===0&&e.pointerType==="mouse"&&dragging()){endDrag(e);return}
  if(cord){cordMove(e);return}
  const roll=e.target.closest?.("canvas.roll")||(rollDrag&&$("#roll"));if(roll&&(rollDrag||e.target===roll)){rollMove(roll,e);if(rollDrag)return}
- if(active){const r=active.c.getBoundingClientRect(),hh=ED[active.c.dataset.ed].handles(r.width,r.height,active.c).find(h=>h.k===active.k);if(hh){const before=active.all?pagesCopy(S.sel):null,was={},menvWas={...S.menv};if(!isMidiT(S.sel))for(let k=0;k<6;k++)was[k]=pagesCopy(k);hh.drag(clamp(e.clientX-r.left,0,r.width),clamp(e.clientY-r.top,0,r.height));if(before)controlAllFrom(S.sel,before);
+ if(active){const r=active.c.getBoundingClientRect(),hh=ED[active.c.dataset.ed].handles(r.width,r.height,active.c).find(h=>h.k===active.k);if(hh){const before=active.all?pagesCopy(S.sel):null,was={},menvWas={...S.menv};if(!isMidiT(S.sel))for(const k of synthT())was[k]=pagesCopy(k);hh.drag(clamp(e.clientX-r.left,0,r.width),clamp(e.clientY-r.top,0,r.height));if(before)controlAllFrom(S.sel,before);
   /* a screen's handle moves kit values: their param intents; MULTI ENV's its own */
   if(!editParams(was))editMenv(menvWas);else lfoFollowDrag(was);syncControls();redraw()}return}
  if(drag){const fine=e.shiftKey?.25:1,scale=drag.mx<16?drag.mx/127*1.6:1;/* a horizontal bar (the Mix PAN): its width is the whole range */
@@ -10653,7 +10753,7 @@ onMain("pointermove",e=>{
  const c=e.target.closest?.("canvas.ed");if(c)c.style.cursor=ED[c.dataset.ed]?.cursor?.(c,e)||(nearest(c,e)?"grab":"default");
  /* the kit line is grabbed with a vertical arrow */
  const ln=$("#lane");if(ln)ln.classList.toggle("kithot",!e.altKey&&!e.shiftKey&&!!kitHit(e))});
-function allTip(){if(S.allTold)return;S.allTold=1;toast("Control All: this value moves on all six synth tracks by the same amount (MIDI tracks stay).")}
+function allTip(){if(S.allTold)return;S.allTold=1;toast("Control All: this value moves on every synth track by the same amount (MIDI tracks stay).")}
 function endDrag(e){trnUp();if(cord){cordEnd(e);return}if(rollDrag)rollUp();if(active){active=null;redraw()}if(drag){drag.el.classList.remove("act");drag=null}endLaneDraw();
  if(kbDown&&HOST.keyUp)HOST.keyUp();
  if(arpDrag){const a=trk(S.sel).arp,k=arpDrag.k;if(!arpDrag.moved){a.rhy[k]=!a.rhy[k];renderArp()}edit("arp",{t:S.sel,field:"step",i:k,v:a.rhy[k]?clamp(64+a.ofs[k]):255});arpDrag=null}
@@ -10695,10 +10795,10 @@ function autoRange(t){const ns=trk(t).steps.flatMap(x=>x?.n||[]);if(!ns.length)r
    "enabled", mmAdapter.js); the mockup on its own shows it. */
 function setMapping(on){S.mapping=!!on;{const t=$("#controlkey"),k=$("#learnkey");if(t)t.hidden=!on;if(k)k.hidden=!on}if(!on){S.learn=false;S.learnT=null;document.body.classList.remove("learn");if(S.ws==="control")S.ws="seq"}}
 function toggleControlPage(){if(!S.mapping)return;if(S.ws==="control")goWs(S.wsBeforeControl&&S.wsBeforeControl!=="control"?S.wsBeforeControl:"seq");else{S.wsBeforeControl=S.ws;goWs("control")}}
-function goWs(ws){if(ws==="control"&&!S.mapping)return;S.ws=ws;const t=S.sel%6+((ws==="seq"||ws==="sound")&&S.side==="midi"?6:0);select(t)}
-/* Midi -> Synth in POLY selects the machine's own POLY track, not S.sel%6 (the M2 would pick T2): only a person's own
+function goWs(ws){if(ws==="control"&&!S.mapping)return;S.ws=ws;select(sideT(S.sel,(ws==="seq"||ws==="sound")&&S.side==="midi"))}
+/* Midi -> Synth in POLY selects the machine's own POLY track, not the one beside it (the M2 would pick T2): only a person's own
    track pick moves POLY (polyFollows), and a rail switch is no pick */
-function setSide(sd){S.side=sd;select(sd==="int"&&S.mode==="poly"&&S.polyT!=null?S.polyT:S.sel%6+(sd==="midi"?6:0))}
+function setSide(sd){S.side=sd;select(sd==="int"&&S.mode==="poly"&&S.polyT!=null?S.polyT:sideT(S.sel,sd==="midi"))}
 function select(t){S.sel=t;stepFocus();autoRange(t);const pg=S.lane.split(".")[0];if(isMidiT(t)){if(pg!=="MID"){S.lane="MID.1";S.lanePage="MID"}}else if(pg==="MID"||!pname(t,S.lane)){S.lane="FLT.1";S.lanePage="FLT"}render()}
 document.addEventListener("click",e=>{
  const mu=e.target.closest("[data-mute]"),so=e.target.closest("[data-solo]");
@@ -10730,7 +10830,7 @@ document.addEventListener("click",e=>{
  const lw=e.target.closest("[data-lwave]");if(lw){editTrack(S.sel,()=>{V(lw.dataset.lwave)[3]=+lw.dataset.w});render();return}
  const gt=e.target.closest("[data-goto]");if(gt){S.ws="sound";S.side="int";select(+gt.dataset.goto);return}
  const bs=e.target.closest("[data-bus]");if(bs){const t=+bs.dataset.t,tr=S.tracks[t];tr.out[bs.dataset.bus]=!tr.out[bs.dataset.bus];edit("route",{t,out:(tr.out.AB?1:0)|(tr.out.CD?2:0)|(tr.out.EF?4:0)});render();return}
- const pmk=e.target.closest("[data-pmode]");if(pmk){S.mode=pmk.dataset.pmode;S.polyT=S.mode==="poly"?asgT():null;if(HOST.keyMode)HOST.keyMode(S.mode,asgT());if(S.mode==="poly")toast("POLY: T"+(asgT()+1)+" now plays six voices. The other five tracks are silent until you leave POLY.");render();return}
+ const pmk=e.target.closest("[data-pmode]");if(pmk){S.mode=pmk.dataset.pmode;S.polyT=S.mode==="poly"?asgT():null;if(HOST.keyMode)HOST.keyMode(S.mode,asgT());if(S.mode==="poly")toast("POLY: "+tLabel(asgT())+" now plays six voices. The other tracks are silent until you leave POLY.");render();return}
  const so2=e.target.closest("[data-strk]");if(so2){S.multi.splitTrack=clamp(S.multi.splitTrack+ +so2.dataset.strk,2,6);edit("multiTrig",{splitTrack:S.multi.splitTrack-1});render();return}
  const tm=e.target.closest("[data-tim]");if(tm){S.multi.timing=clamp(S.multi.timing+ +tm.dataset.tim,0,6);edit("multiTrig",{timing:S.multi.timing});render();return}
  const kf=e.target.closest("[data-kbfollow]");if(kf){S.kbFollow=!S.kbFollow;perfPrefs();render();return}
@@ -10757,7 +10857,7 @@ document.addEventListener("click",e=>{
   const rw=e.target.closest(".scell:not(.empty),.db[data-row]");if(rw){S.songSel=+rw.dataset.row;render();return}
   const ra=e.target.closest("[data-rowact]");if(ra){songAction(ra.dataset.rowact);return}
   const stp=e.target.closest("[data-step]");if(stp){songStep(stp.dataset.step,+stp.dataset.d*(e.shiftKey?10:1));return}
-  const tt=e.target.closest("[data-ttr]");if(tt){const r=S.song[S.songSel];r.ttr=r.ttr||T64();const k=+tt.dataset.ttr;r.ttr[k]=clamp(r.ttr[k]+ +tt.dataset.d,0,127);editRow();render();return}
+  const tt=e.target.closest("[data-ttr]");if(tt){const r=S.song[S.songSel];r.ttr=r.ttr||T64();const k=+tt.dataset.ttr;while(r.ttr.length<=k)r.ttr.push(64);r.ttr[k]=clamp(r.ttr[k]+ +tt.dataset.d,0,127);editRow();render();return}
   const mk=e.target.closest("[data-rowmute]");if(mk){const r=S.song[S.songSel],k=+mk.dataset.rowmute;r.mutes=r.mutes||[];r.mutes=r.mutes.includes(k)?r.mutes.filter(x=>x!==k):[...r.mutes,k];editRow();render();return}
   if(e.target.closest("[data-bpmkeep]")){const r=S.song[S.songSel];r.bpm=r.bpm?undefined:Math.round(S.bpm);editRow();render();return}
   if(e.target.closest("[data-rowmore]")){S.songMore=!S.songMore;render();return}
@@ -10790,7 +10890,7 @@ document.addEventListener("change",e=>{const id=e.target.id,v=e.target.value,tr=
   S.engine=v;S.pend=0;renderPst();if(HOST.engine)HOST.engine(v);else startEngine(v);return}
  let m=id.match(/^lp(\d)$/);if(m){lfoPick("LF"+m[1]);editTrack(S.sel,()=>{const l=V("LF"+m[1]);l[0]=+v;l[1]=0});render();return}
  m=id.match(/^ld(\d)$/);if(m){lfoPick("LF"+m[1]);editTrack(S.sel,()=>{V("LF"+m[1])[1]=+v});render();return}
- m=id.match(/^inp(\d)$/);if(m){S.tracks[+m[1]].inp=v;edit("input",{t:+m[1],v:Math.max(0,INPUTS.indexOf(v))});render();return}
+ m=id.match(/^inp(\d+)$/);if(m){S.tracks[+m[1]].inp=v;edit("input",{t:+m[1],v:Math.max(0,INPUTS.indexOf(v))});render();return}
  m=id.match(/^asp(\d)$/);if(m){const r=S.tracks[asgT()].assign.tabs[S.asTab][+m[1]];r.pg=+v;r.d=0;edit("assign",{t:asgT(),src:ASRC[S.asTab],row:+m[1],page:r.pg,dest:0});render();return}
  m=id.match(/^asd(\d)$/);if(m){S.tracks[asgT()].assign.tabs[S.asTab][+m[1]].d=+v;edit("assign",{t:asgT(),src:ASRC[S.asTab],row:+m[1],dest:+v});return}
  m=id.match(/^mpat(\d+)$/);if(m){S.mmap[+m[1]].pat=+v;edit("multiMap",{i:+m[1],pat:mmapFw("pat",+v)});render();return}
@@ -10899,8 +10999,8 @@ function stepShown(prev){if(S.step===prev)return;const pp=Math.floor(S.step/16);
  if(pp!==stepPage){stepPage=pp;$$(".pl").forEach(b=>b.classList.toggle("plnow",+b.dataset.plp===pp&&S.playing))}
  if(S.follow&&S.ws==="seq"&&!S.viewAll&&pp!==S.page&&!laneDraw&&!menuOpen()){S.page=pp;followPage()}
  $("#tempoled").classList.toggle("on",S.step%4===0);setPos();queueMicrotask(movePH);
- if(S.ws==="perform"){const act=[0,1,2,3,4,5].filter(i=>{const st=S.tracks[i].steps[S.step];return st&&!st.off&&st.a&&audible(i)&&(S.mode!=="poly"||i===asgT())});flashTracks(act)}
- if(S.ws==="mix"&&S.playing&&S.step>=0)DeskTrig.light([0,1,2,3,4,5].filter(i=>{const st=S.tracks[i].steps[S.step];return st&&!st.off&&st.a&&audible(i)}));
+ if(S.ws==="perform"){const act=synthT().filter(i=>{const st=S.tracks[i].steps[S.step];return st&&!st.off&&st.a&&audible(i)&&(S.mode!=="poly"||i===asgT())});flashTracks(act)}
+ if(S.ws==="mix"&&S.playing&&S.step>=0)DeskTrig.light(synthT().filter(i=>{const st=S.tracks[i].steps[S.step];return st&&!st.off&&st.a&&audible(i)}));
  if((S.ws==="seq"||S.ws==="sound")&&S.playing&&S.step>=0){const own=side().filter(i=>{const st=trk(i).steps[S.step];return st&&!st.off&&(isMidiT(i)||st.a)&&audible(i)});railLamps(own);railLamps(fwdTargets(own).filter(i=>side().includes(i)),"trig2")}}
 /* I-028 (Discord 2026-10-12): on Sequence and Sound a rail track's number lights while its trig plays (the step
    telemetry and the pattern, no audio), as the Perform page's lamps; every lamp of a step in one frame */
@@ -10909,7 +11009,7 @@ const RailLamps={due:null,off:new Map()};
    Trig position, trigpos: the source's own trig makes the target play, and on to that track's own target) */
 function railLamps(ts,cls="trig"){if(!ts.length)return;const first=!RailLamps.due;RailLamps.due=RailLamps.due||new Map();for(const i of ts)RailLamps.due.set(i+cls,[i,cls]);if(!first)return;
  requestAnimationFrame(()=>{const due=RailLamps.due;RailLamps.due=null;for(const[k,[i,c]]of due){const l=$(`#rail .th[data-sel="${i}"]`);if(!l)continue;l.classList.add(c);clearTimeout(RailLamps.off.get(k));RailLamps.off.set(k,setTimeout(()=>$(`#rail .th[data-sel="${i}"]`)?.classList.remove(c),110))}})}
-function fwdTargets(own){const out=new Set();for(const i of own){let c=i;for(let h=0;h<6;h++){const j=isMidiT(c)?null:trk(c).trigpos;if(j==null||j===i||out.has(j))break;out.add(j);c=j}}return[...out].filter(j=>!own.includes(j)&&audible(j))}
+function fwdTargets(own){const out=new Set();for(const i of own){let c=i;for(let h=0;h<16;h++){const j=isMidiT(c)?null:trk(c).trigpos;if(j==null||j===i||out.has(j))break;out.add(j);c=j}}return[...out].filter(j=>!own.includes(j)&&audible(j))}
 /* the playhead's page while following: the sequencer only (renderPage's work for it), not the whole page */
 function followPage(){const sl=$("#seqscroll")?.scrollLeft||0;renderSeq();const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));movePH(false)}
 function stepMs(){const m={"1X":1,"2X":2,"3/4X":.75,"3/2X":1.5}[S.mult];return 60000/S.bpm/4/m}
@@ -10954,7 +11054,7 @@ function togglePlay(){if(HOST.togglePlay)return HOST.togglePlay();if(!S.playing&
 const FOCUS_KEYS=["g","n","t","i","l","gv"];
 function focusedValue(){const el=document.activeElement,d=el&&el.dataset;if(!d||(d.g==null&&d.gv==null)||!$("#main")?.contains(el))return null;return FOCUS_KEYS.filter(k=>d[k]!=null).map(k=>`[data-${k}="${d[k]}"]`).join("")}
 function render(){const f=focusedValue();renderPage();if(f){const el=document.querySelector("#main "+f);if(el&&document.activeElement!==el)el.focus({preventScroll:true})}}
-function renderPage(){closePicker();closeK();const sl=$("#seqscroll")?.scrollLeft||0;renderTop();{const m=(S.ws==="seq"||S.ws==="sound")&&S.side==="midi";if(!m&&S.sel>5)S.sel-=6;if(m&&S.sel<6)S.sel+=6}const full=["mix","perform","song","control"].includes(S.ws);
+function renderPage(){closePicker();closeK();const sl=$("#seqscroll")?.scrollLeft||0;renderTop();{const m=(S.ws==="seq"||S.ws==="sound")&&S.side==="midi";S.sel=sideT(S.sel,m)}const full=["mix","perform","song","control"].includes(S.ws);
  $("#body").className="body "+(full?"full ":"")+"ws-"+S.ws;document.documentElement.classList.toggle("songpage",S.ws==="song");$("#rail").hidden=full;if(!full)renderRail();renderSub();
  ({control:renderControl,seq:renderSeq,sound:renderSound,mix:renderMix,perform:renderPerform,song:renderSong})[S.ws]();if(S.ws!=="perform")closeMap();
  const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));if(S.learn)document.body.classList.add("learn");movePH(false);polyFollows();mixMetersSync()}
@@ -10978,7 +11078,7 @@ if(window.ResizeObserver)new ResizeObserver(()=>{if(S.ws==="seq"){fitLane();alig
 addEventListener("resize",()=>{if(S.ws==="seq"){fitLane();drawSlides();alignLock()}redraw()});
 
 /* deep links: #ws=sound&t=3&dock=arp&plate=mk1&mode=multi */
-(()=>{const q=new URLSearchParams(location.hash.slice(1));if(PLATES[q.get("plate")]){S.plate=q.get("plate");document.documentElement.dataset.plate=S.plate}if(q.get("ws"))S.ws=q.get("ws");if(q.get("side")==="midi")S.side="midi";{const t=(q.get("t")?+q.get("t")-1:0)+((S.ws==="seq"||S.ws==="sound")&&S.side==="midi"?6:0);S.sel=t;select(t)}if(q.get("dock"))S.dock=q.get("dock");if(q.get("mode"))S.mode=q.get("mode");if(q.get("mt"))S.multi.mode=+q.get("mt");if(q.get("all"))S.viewAll=true;autoRange(S.sel)})();
+(()=>{const q=new URLSearchParams(location.hash.slice(1));if(PLATES[q.get("plate")]){S.plate=q.get("plate");document.documentElement.dataset.plate=S.plate}if(q.get("ws"))S.ws=q.get("ws");if(q.get("side")==="midi")S.side="midi";{const k=sideT(q.get("t")?+q.get("t")-1:0,(S.ws==="seq"||S.ws==="sound")&&S.side==="midi"),t=trk(k)?k:0;S.sel=t;select(t)}if(q.get("dock"))S.dock=q.get("dock");if(q.get("mode"))S.mode=q.get("mode");if(q.get("mt"))S.multi.mode=+q.get("mt");if(q.get("all"))S.viewAll=true;autoRange(S.sel)})();
 /* ===== The view's side for a host (P6) =====
    A host reads the view through values (never its state) and sets it through named setters; what
    its engine cannot do it says with disable(capability, reason). */
@@ -11034,6 +11134,7 @@ function show(v,all){
  let doc=false,top=false,seq=false;
  if(v){const was=SHOWN;SHOWN=v;
   /* o[k] = a copy of x, unless the view has none or showed the same last time */
+  if(v.tracks&&setSynthTracks(v.tracks.length>6?16:6)){SHOWN=was;show(v,true);return}
   const put=(o,k,x,y)=>{if(x===undefined||sameV(x,y))return false;o[k]=copyV(x);return true};
   for(const[k,f] of [["tracks",[...KIT_F,...SEQ_F]],["midi",[...MIDI_KIT_F,...SEQ_F]]])if(v[k])v[k].forEach((x,t)=>{const y=was[k]?.[t]||{};for(const n of f)if(put(S[k][t],n,x[n],y[n])){doc=true;if(SEQ_F.includes(n))seq=true}});
   for(const k of["len","mult","swingAmt","patTrn","locks"])if(put(S,k,v[k],was[k])){doc=true;seq=true}
@@ -11046,14 +11147,14 @@ function show(v,all){
   if(put(S,"song",v.song,was.song)||v.song!==undefined&&v.songSlot!==was.songSlot){S.songSlot=v.songSlot;S.songSel=Math.min(S.songSel||0,S.song.length-1);doc=true}
   if(put(S,"songs",v.songs,was.songs)&&S.ws==="song")doc=true;	/* the song slots' names are on the Song page only: the 24 songs read at the start redraw no other */
   if(put(S,"mmap",v.mmap,was.mmap)){S.mmapSel=Math.min(S.mmapSel||0,S.mmap.length-1);doc=true}
-  /* the machine's own mutes (T1-T6, M1-M6; null: not known) */
-  const solo=[...S.tracks,...S.midi].some(x=>x.solo);
+  /* the machine's own mutes (by track number; null: not known) */
+  const solo=allTr().some(x=>x.solo);
   if(v.mutes&&!solo)v.mutes.forEach((m,i)=>{if(m!=null&&m!==was.mutes?.[i]&&!!trk(i).mute!==m){trk(i).mute=m;doc=true}});
   /* POLY is the machine's audio mode; the keyboard's other modes are the page's */
   if(v.poly!=null&&v.poly!==was.poly){const m=v.poly?"poly":S.mode==="poly"?"normal":S.mode;if(m!==S.mode){S.mode=m;doc=true}}
   /* 0.6 wave 9: POLY's track is the machine's track in focus. The page follows it (a reload, POLY or TRACK pressed on
      the machine, a refused move): its track is selected, and nothing is pressed for it (polyFollows) */
-  if(S.mode==="poly"&&v.focus!=null&&v.focus!==S.polyT){S.polyT=v.focus;if(asgT()!==v.focus)S.sel=isMidiT(S.sel)&&(S.ws==="seq"||S.ws==="sound")?v.focus+6:v.focus;doc=true}
+  if(S.mode==="poly"&&v.focus!=null&&v.focus!==S.polyT){S.polyT=v.focus;if(asgT()!==v.focus)S.sel=isMidiT(S.sel)&&(S.ws==="seq"||S.ws==="sound")?sideT(v.focus,true):v.focus;doc=true}
   if(doc)pruneLocks();
   if(seq)autoRange(S.sel)}
  if(top)renderTop();
@@ -11152,7 +11253,7 @@ Boot.host={chooseRom:()=>{if(HOST.chooseRom)return HOST.chooseRom();Boot.rom({ok
 document.addEventListener("contextmenu",e=>{if(!HOST.menu||!DeskMenu.wantsEditor(e))return;e.preventDefault();HOST.menu(e.clientX,e.clientY)});
 window.MMView={
  /* values */
- audible,soloed:()=>[...S.tracks,...S.midi].some(x=>x.solo),engReady,asgT,noteName,pname,machName,kitName,
+ audible,soloed:()=>allTr().some(x=>x.solo),engReady,asgT,tLabel,noteName,pname,machName,kitName,
  gated:()=>Object.keys(NA_SEL),
  busy:busyNow,
  sel:()=>S.sel,mode:()=>S.mode,playing:()=>S.playing,step:()=>S.step,tempo:()=>S.bpm,engineState:()=>S.eng,kitState:()=>S.kitState,
@@ -11576,6 +11677,11 @@ const DocOverlay = (() => {
    rowToFw(rowToPage(row), row) == row for every factory and programmed song
    (mmConvertTest.js).
 
+   Track numbers, everywhere: 0-5 the synth tracks, 6-11 the MIDI sequencer tracks, 12-21 T7-T16, which only our
+   own engine plays (elektronData/mmLayers.h). The documents keep T7-T16 in `more`, two documents of six tracks
+   (the last two not used; not there: nothing on T7-T16 yet). `tracks` of the page's kit is kept by track number,
+   so with sixteen tracks it has no entries 6-11.
+
    Depends on the mockup's tables: MACH, PAGES, EN, INPUTS, machName, clamp. The enumeration
    counts (which values are list indices, and how many) are the catalogue's (useCatalogue): the
    plug-in's one table (MmModel::catalogue), given before any document is converted.
@@ -11653,27 +11759,37 @@ const MmConvert = (() => {
 	const machineName = id => ID2M[id] ?? null;
 	const bit = (mask, t) => (mask >> t) & 1;
 
+	/* ---------------- T7-T16 ---------------- */
+	const FIRST = 12, END = 22;	// T7 and the end
+	const isSynth = t => t < 6 || t >= FIRST;
+	/* a document's part with track t, and t's place there: the document itself, or a layer of its `more` */
+	const partOf = (d, t) => t < FIRST ? d : d.more?.[Math.floor((t - FIRST) / 6)];
+	const placeIn = t => t < FIRST ? t : (t - FIRST) % 6;
+	/* the layers with the number of their first track: [part, first] (`all`: the engine plays sixteen tracks) */
+	const partsOf = (d, all, blank) => all ? [[d, 0], [d.more?.[0] ?? blank(), FIRST], [d.more?.[1] ?? blank(), FIRST + 6]] : [[d, 0]];
+	/* what T7-T16 are without a `more` (mmBlankLayer): a Ground sine each, no steps */
+	const LFO0 = [0, 64, 0, 0, 0, 64, 0, 0];	// DEST 4 of 8: 2OCT
+	const blankTrack = () => ({
+		machine: MACH["GND-SIN"].id, input: null, outputs: 1, trigPos: null,
+		pages: [[...synDefaults("GND-SIN")], [0, 0, 64, 64, 64, 64, 64, 0], [0, 127, 0, 0, 0, 32, 64, 64], [64, 64, 0, 64, 64, 28, 0, 127], LFO0, LFO0, LFO0, [6, 100, 64, 0, 0, 0, 0, 0]],
+		assign: { page: Array(12).fill(0), dest: [1, ...Array(11).fill(0)], add: [63, ...Array(11).fill(0)] }
+	});
+	const blankKit = () => ({
+		levels: Array(6).fill(100), tracks: Array.from({ length: 6 }, blankTrack),
+		trackMasks: { mirror: 0, hpf: 0, lpf: 0, portamento: 0, legatoAmp: 0, legatoFilter: 0, legatoLfo: 0 }
+	});
+	const ODD = Array.from({ length: 32 }, (_, k) => k * 2 + 1);
+	const blankPattern = () => ({
+		tracks: Array.from({ length: 6 }, () => ({ trig: [], amp: [], filter: [], lfo: [], noteOff: [], notes: [], chord: [], slide: [], swing: ODD, transpose: 0, scale: 0, key: 0,
+			arp: { mode: 0, play: 0, speed: 5, range: 0, ojmp: 0, trigs: 7, length: 8, steps: Array(16).fill(64) } })),
+		chordNotes: [], locks: []
+	});
+
 	/* ---------------- kit ---------------- */
-	/* -> the page's kit (captureKit() shape). `global` gives the MIDI tracks' channel and CCs. */
-	function kitToPage(d, global) {
-		const M = d.trackMasks;
-		const tracks = d.tracks.map((x, t) => {
-			const m = machineName(x.machine) ?? "GND-GND";
-			const v = {};
-			PAGES.forEach((pg, p) => v[pg] = x.pages[p].map((r, i) => valueToPage(m, pg, i, r)));
-			const tabs = {};
-			TABS.forEach(([tab, src]) => tabs[tab] = [0, 1].map(r => {
-				const k = src * 2 + r;
-				return { pg: x.assign.page[k], d: x.assign.dest[k], add: cl(x.assign.add[k] + 64) };
-			}));
-			return {
-				m, name: machName(m), v, lev: d.levels[t],
-				out: { AB: !!(x.outputs & 1), CD: !!(x.outputs & 2), EF: !!(x.outputs & 4) },
-				inp: x.input == null ? null : INPUTS[x.input] ?? INPUTS[0], trigpos: x.trigPos ?? null, port: bit(M.portamento, t) ? 0 : 1,
-				leg: { amp: bit(M.legatoAmp, t), flt: bit(M.legatoFilter, t), lfo: bit(M.legatoLfo, t) },
-				assign: { mirr: !!bit(M.mirror, t), hpf: !!bit(M.hpf, t), lpf: !!bit(M.lpf, t), tabs }
-			};
-		});
+	/* -> the page's kit (captureKit() shape). `global` gives the MIDI tracks' channel and CCs; `all`: with T7-T16. */
+	function kitToPage(d, global, all) {
+		const tracks = [];
+		for (const [part, first] of partsOf(d, all, blankKit)) part.tracks.forEach((x, t) => { if (first + t < END) tracks[first + t] = kitTrack(part, x, t, first); });
 		const midi = d.tracks.map((x, t) => ({
 			v: { MID: [...x.pages[7]] },
 			cc: global ? [...global.midiSeq.ccs[t]] : [1, 2, 7, 10],
@@ -11686,10 +11802,29 @@ const MmConvert = (() => {
 		const multi = mt ? { mode: mt.mode, splitKey: mt.splitKey, splitTrack: mt.splitTrack + 1, timing: mt.timing } : undefined;
 		return { tracks, midi, multi, menv: { ATK: e[0], DEC: e[1], SUS: e[2], REL: e[3], PORT: e[4] } };
 	}
+	/* track t of a part of the kit. T7-T16's trig position is a place among the sixteen (0-15): here its track number */
+	function kitTrack(d, x, t, first) {
+		const M = d.trackMasks, to = x.trigPos ?? null;
+		const m = machineName(x.machine) ?? "GND-GND";
+		const v = {};
+		PAGES.forEach((pg, p) => v[pg] = x.pages[p].map((r, i) => valueToPage(m, pg, i, r)));
+		const tabs = {};
+		TABS.forEach(([tab, src]) => tabs[tab] = [0, 1].map(r => {
+			const k = src * 2 + r;
+			return { pg: x.assign.page[k], d: x.assign.dest[k], add: cl(x.assign.add[k] + 64) };
+		}));
+		return {
+			m, name: machName(m), v, lev: d.levels[t],
+			out: { AB: !!(x.outputs & 1), CD: !!(x.outputs & 2), EF: !!(x.outputs & 4) },
+			inp: x.input == null ? null : INPUTS[x.input] ?? INPUTS[0], trigpos: first && to > 5 ? to + 6 : to, port: bit(M.portamento, t) ? 0 : 1,
+			leg: { amp: bit(M.legatoAmp, t), flt: bit(M.legatoFilter, t), lfo: bit(M.legatoLfo, t) },
+			assign: { mirr: !!bit(M.mirror, t), hpf: !!bit(M.hpf, t), lpf: !!bit(M.lpf, t), tabs }
+		};
+	}
 	const kitName = d => d.nameBytes && /^ff/i.test(d.nameBytes) ? "" : d.name;
 	/* An unused slot: the firmware marks it with a first name byte of 0xff. A cleared kit is empty too (no name, six
-	   GND-SIN tracks); any other kit without a name is a kit. */
-	const kitEmpty = d => !!(d.nameBytes && /^ff/i.test(d.nameBytes)) || (!d.name.trim() && (d.tracks || []).every(t => machineName(t.machine) === "GND-SIN"));
+	   GND-SIN tracks, or sixteen); any other kit without a name is a kit. */
+	const kitEmpty = d => !!(d.nameBytes && /^ff/i.test(d.nameBytes)) || (!d.name.trim() && [d, ...(d.more || [])].every(p => (p.tracks || []).every(t => machineName(t.machine) === "GND-SIN")));
 
 	/* ---------------- pattern ---------------- */
 	function arpToPage(a, synth) {
@@ -11706,16 +11841,18 @@ const MmConvert = (() => {
 		const [t, pid] = k.split("|"), [pg, i] = pid.split(".");
 		return pg === "MID" ? { track: +t - 6, page: 7, param: +i } : { track: +t, page: PAGES.indexOf(pg), param: +i };
 	}
-	const hasTrigs = d => d.tracks.some(x => x.trig.length || x.amp.length || x.filter.length || x.lfo.length)
+	const hasTrigs = d => [d, ...(d.more || [])].some(p => p.tracks.some(x => x.trig.length || x.amp.length || x.filter.length || x.lfo.length))
 		|| d.midiTracks.some(x => x.trig.length);
 
-	/* -> the page's pattern (capturePat() shape). `kit` (a page kit) names the machines for the locks. */
-	function patternToPage(d, kit) {
-		const tr = [];
-		d.tracks.forEach((x, t) => {
+	/* -> the page's pattern (capturePat() shape; `tr` by track number). `kit` (a page kit) names the machines for the
+	   locks; `all`: with T7-T16. */
+	function patternToPage(d, kit, all) {
+		const tr = [], parts = partsOf(d, all, blankPattern);
+		for (const [part, first] of parts) part.tracks.forEach((x, t) => {
+			if (first + t >= END) return;
 			const T = new Set(x.trig), A = new Set(x.amp), F = new Set(x.filter), L = new Set(x.lfo), O = new Set(x.noteOff);
 			const N = new Map(x.notes), C = new Set(x.chord), chord = {};
-			d.chordNotes.forEach(([ct, s, n]) => { if (ct === t) (chord[s] = chord[s] || []).push(n); });
+			part.chordNotes.forEach(([ct, s, n]) => { if (ct === t) (chord[s] = chord[s] || []).push(n); });
 			const steps = Array(64).fill(null);
 			for (let s = 0; s < 64; s++) {
 				if (O.has(s)) { steps[s] = { off: 1 }; continue; }
@@ -11725,7 +11862,7 @@ const MmConvert = (() => {
 				if (!T.has(s)) st.notrig = 1;	// envelope bits without the trig bit (TRIG SELECT)
 				steps[s] = st;
 			}
-			tr.push({ steps, slide: [...x.slide], swing: [...x.swing], arp: arpToPage(x.arp, true), tr: trnToPage(x) });
+			tr[first + t] = { steps, slide: [...x.slide], swing: [...x.swing], arp: arpToPage(x.arp, true), tr: trnToPage(x) };
 		});
 		d.midiTracks.forEach((x, t) => {
 			const T = new Set(x.trig), N = new Set(x.note), O = new Set(x.noteOff), notes = {};
@@ -11740,16 +11877,18 @@ const MmConvert = (() => {
 				if (N.has(s) && notes[s]) st.n = notes[s];
 				steps[s] = st;
 			}
-			tr.push({ steps, slide: [...x.slide], swing: [...x.swing], arp: arpToPage(x.arp, false), tr: trnToPage(x) });
+			tr[6 + t] = { steps, slide: [...x.slide], swing: [...x.swing], arp: arpToPage(x.arp, false), tr: trnToPage(x) };
 		});
-		const locks = d.locks.map(l => {
-			const m = kit?.tracks[l.track]?.m, pg = l.page === 7 ? "MID" : PAGES[l.page];
-			return [lockKey(l.track, l.page, l.param), l.steps.map(([s, v]) => [s, l.page === 7 ? v : valueToPage(m, pg, l.param, v)])];
-		});
+		const locks = parts.flatMap(([part, first]) => part.locks.filter(l => first + l.track < END).map(l => {
+			const t = first + l.track, m = kit?.tracks[t]?.m, pg = l.page === 7 ? "MID" : PAGES[l.page];
+			return [lockKey(t, l.page, l.param), l.steps.map(([s, v]) => [s, l.page === 7 ? v : valueToPage(m, pg, l.param, v)])];
+		}));
 		return { len: d.length, mult: d.multiplier, swingAmt: d.swingAmount + 50, patTrn: d.patternTranspose + 64, tr, locks };
 	}
 
 	/* ---------------- song ---------------- */
+	/* the rows with T7-T16's transposes and mutes beside each (`more`), as the row commands carry them */
+	const songRows = d => d.more ? d.rows.map((r, i) => r.more ? r : Object.assign({}, r, { more: d.more.map(l => ({ mutes: l.rows[i]?.mutes ?? 0, trackTranspose: l.rows[i]?.trackTranspose ?? Array(6).fill(0) })) })) : d.rows;
 	/* a song row -> the page's (`i` its place: a HALT row's target; `lenOf(pattern)`: that pattern's length, for
 	   "full pattern" rows) */
 	function rowToPage(r, i, lenOf) {
@@ -11759,7 +11898,7 @@ const MmConvert = (() => {
 		if (r.kind === "halt") return { type: "halt", to: i };
 		const o = { pat: r.pattern, rep: r.repeats + 1 };
 		if (r.transpose) o.trn = r.transpose + 64;
-		const tt = [...r.trackTranspose, ...r.midiTranspose];
+		const tt = [...r.trackTranspose, ...r.midiTranspose, ...(r.more || []).flatMap(l => l.trackTranspose)].slice(0, END);
 		if (tt.some(Boolean)) o.ttr = tt.map(v => v + 64);
 		if (r.offset) o.ofs = r.offset;
 		if (r.length !== lenOf(r.pattern) - r.offset) o.len = r.length;
@@ -11767,15 +11906,16 @@ const MmConvert = (() => {
 		const mu = [];
 		for (let k = 0; k < 6; k++) if (bit(r.mutes, k)) mu.push(k);
 		for (let k = 0; k < 6; k++) if (bit(r.midiMutes, k)) mu.push(k + 6);
+		(r.more || []).forEach((l, n) => { for (let k = 0; k < 6; k++) if (bit(l.mutes, k) && FIRST + 6 * n + k < END) mu.push(FIRST + 6 * n + k); });
 		if (mu.length) o.mutes = mu;
 		return o;
 	}
-	const songToPage = (d, lenOf) => d.rows.map((r, i) => rowToPage(r, i, lenOf));
+	const songToPage = (d, lenOf) => songRows(d).map((r, i) => rowToPage(r, i, lenOf));
 	/* the page's row -> a song row for the row intents (rowSet, rowInsert), at place `i`, on top of `b` (the row it
-	   replaces: what the page does not show rides along) */
+	   replaces: what the page does not show rides along); `all`: the engine plays sixteen tracks */
 	const ROW0 = { kind: "pattern", pattern: 0, target: 0, repeats: 0, mutes: 0, midiMutes: 0, offset: 0, length: 16, transpose: 0,
 		trackTranspose: [0, 0, 0, 0, 0, 0], midiTranspose: [0, 0, 0, 0, 0, 0], tempo: null, x3: 0, x21: 0 };
-	function rowToFw(r, b, i, lenOf) {
+	function rowToFw(r, b, i, lenOf, all) {
 		const o = clone(b || ROW0);
 		const kind = r.type || "pattern";
 		o.kind = kind;
@@ -11791,13 +11931,18 @@ const MmConvert = (() => {
 		o.transpose = r.trn != null ? cl(r.trn) - 64 : 0;
 		const tt = r.ttr || Array(12).fill(64);
 		o.trackTranspose = tt.slice(0, 6).map(v => cl(v) - 64);
+		const more = all || b?.more;
+		if (more) o.more = [0, 1].map(n => ({
+			mutes: (r.mutes || []).filter(k => k >= FIRST + 6 * n && k < FIRST + 6 * (n + 1)).reduce((m, k) => m | 1 << (k - FIRST - 6 * n), 0),
+			trackTranspose: Array.from({ length: 6 }, (_, k) => cl(tt[FIRST + 6 * n + k] ?? 64) - 64)
+		}));
 		o.midiTranspose = tt.slice(6, 12).map(v => cl(v) - 64);
 		o.offset = cl(r.ofs || 0, 0, 63);
 		o.length = cl(r.len ?? (lenOf(o.pattern) - o.offset), 1, 64);
 		o.tempo = r.bpm != null ? r.bpm : null;
 		const mu = r.mutes || [];
 		o.mutes = mu.filter(k => k < 6).reduce((m, k) => m | 1 << k, 0);
-		o.midiMutes = mu.filter(k => k >= 6).reduce((m, k) => m | 1 << (k - 6), 0);
+		o.midiMutes = mu.filter(k => k >= 6 && k < FIRST).reduce((m, k) => m | 1 << (k - 6), 0);
 		return o;
 	}
 
@@ -11833,7 +11978,7 @@ const MmConvert = (() => {
 		}));
 		const links = setup.links.map(l => {
 			const [pg, i] = l.pid.split("."), p = PAGES.indexOf(pg);
-			if (l.t < 0 || l.t > 5 || p < 0) return null;
+			if (!(l.t >= 0 && l.t < END && isSynth(l.t)) || p < 0) return null;
 			return { source: l.src, track: l.t, param: p * 8 + +i, min: cl(l.min), max: cl(l.max), curve: l.curve, invert: !!l.inv };
 		}).filter(Boolean);
 		return { schema: "mm-desk/modulators", version: 1, sources, links };
@@ -11851,7 +11996,7 @@ const MmConvert = (() => {
 	}
 
 	return {
-		kitToPage, kitName, kitEmpty, patternToPage, songToPage, rowToPage, rowToFw, mapToPage,
+		kitToPage, kitName, kitEmpty, patternToPage, songToPage, rowToPage, rowToFw, songRows, isSynth, partOf, placeIn, mapToPage,
 		modToFw, modToPage, hasTrigs, machineName, useCatalogue, ampEnv, enumN, valueToPage, valueToFw, lockKey, parseLockKey, TABS
 	};
 })();
@@ -11898,18 +12043,18 @@ const MmView = (() => {
 	/* a lock the track's machine has no parameter for is not shown (the mockup's pruneLocks) */
 	function lockShown(key, kit) {
 		const [t, pid] = key.split("|"), [pg, i] = pid.split("."), n = +t;
-		const names = n >= 6 ? FIXED[pg] : pg === "SYN" ? MACH[kit.tracks[n].m]?.p : FIXED[pg];
+		const names = !C().isSynth(n) ? FIXED[pg] : pg === "SYN" ? MACH[kit.tracks[n].m]?.p : FIXED[pg];
 		return !!(names && names[+i]);
 	}
 	/* the kit that plays as the page's tracks (captureKit() shape), its MIDI tracks' channels and CCs from the global */
-	const kitPage = memo((d, global) => {
-		const k = C().kitToPage(d, global);
+	const kitPage = memo((d, global, all) => {
+		const k = C().kitToPage(d, global, all);
 		return Object.assign(k, { name: C().kitName(d) });
 	});
 	/* the current pattern as the page's (capturePat() shape: Sets for SLIDE and SWING, a Map of Maps for the locks),
 	   its locks' values in the kit's machines */
-	const patternPage = memo((d, kit) => {
-		const p = C().patternToPage(d, kit);
+	const patternPage = memo((d, kit, all) => {
+		const p = C().patternToPage(d, kit, all);
 		return {
 			len: p.len, mult: p.mult, swingAmt: p.swingAmt, patTrn: p.patTrn,
 			tr: p.tr.map(x => ({ steps: x.steps, slide: new Set(x.slide), swing: new Set(x.swing), arp: x.arp, tr: x.tr })),
@@ -11928,10 +12073,12 @@ const MmView = (() => {
 		const loaded = Array.from({ length: SONGS }, (_, i) => !!at(i));
 		return { names, rows, loaded, slot, current, edited };
 	}
-	/* the machine's own mutes, T1-T6 then M1-M6 (null: not known) */
+	/* our own engine plays sixteen synth tracks: T7-T16 are the numbers 12-21 (mmConvert.js) */
+	const sixteen = m => m?.capabilities?.values?.tracks === "16";
+	/* the machine's own mutes, T1-T6, M1-M6 and T7-T16 (null: not known) */
 	function mutesOf(m) {
-		const bits = [m.mutes?.synth, m.mutes?.midi];
-		return Array.from({ length: 12 }, (_, i) => { const b = bits[i < 6 ? 0 : 1]; return b == null ? null : !!((b >> (i % 6)) & 1); });
+		const at = (b, i) => b == null ? null : !!((b >> i) & 1);
+		return Array.from({ length: sixteen(m) ? 22 : 12 }, (_, i) => i < 6 ? at(m.mutes?.synth, i) : i < 12 ? at(m.mutes?.midi, i - 6) : at(m.mutes?.more, i - 12));
 	}
 
 	const chOf = c => c != null && c >= 0 && c <= 15 ? c : null;
@@ -11970,13 +12117,15 @@ const MmView = (() => {
 		const H = ui.host;
 		v.hostTempo = !!(H && H.follows && H.bpm > 0 && global && global.controlIn && global.controlIn.tempoSync === 1);
 		if (v.hostTempo) v.bpm = H.bpm;
+		/* Ableton Link (the standalone app): the session's tempo, set from here too */
+		if (ui.link?.on && ui.link.bpm > 0) v.bpm = ui.link.bpm;
 		/* B-051, F3: the GLOBAL page's MIDI part, the active global's (a channel 0-15, null OFF) */
 		if (global) { v.glob = globPage(glob, global); v.glob.clip = m?.clipboard?.global ?? null; }
 		const kd = kitDocOf(docs, kit), pd = pat != null ? docs.patterns[pat] || null : null;
 		/* the view shows the machine once the current pattern and the kit that plays are there */
 		v.ready = !!(kd && pd);
 		if (!v.ready) return v;
-		const k = kitPage(kd, global), p = patternPage(pd, k);
+		const all = sixteen(m), k = kitPage(kd, global, all), p = patternPage(pd, k, all);
 		v.workName = k.name;
 		if (k.multi !== undefined) v.multi = k.multi;
 		v.menv = k.menv;
@@ -12004,22 +12153,28 @@ const MmView = (() => {
 	   a case's documents they make the view of the documents after it. A command whose effect the view cannot know
 	   (pasteSteps: the core's clipboard) writes nothing; the result brings it. */
 	const DELETE = () => Overlay.DELETE;
-	const trackPath = t => t < 6 ? ["tracks", t] : ["midi", t - 6];
-	const trackOf = (v, t) => t < 6 ? v.tracks[t] : v.midi[t - 6];
-	const lockKeyOf = (t, page, i) => t < 6 ? C().lockKey(t, page, i) : C().lockKey(t - 6, 7, i);
+	/* the synth tracks are kept by track number: 0-5, and 12-21 where there are sixteen */
+	const synth = t => C().isSynth(t);
+	const trackPath = t => synth(t) ? ["tracks", t] : ["midi", t - 6];
+	const trackOf = (v, t) => synth(t) ? v.tracks[t] : v.midi[t - 6];
+	const allTracks = v => [...Array(v.tracks.length > 6 ? v.tracks.length : 12).keys()];
+	/* a block of tracks runs down the rows T1-T6, T7-T16, M1-M6 (the core's rowOf and trackOnRow, mmDeskEdit.cpp) */
+	const rowsOf = v => { const all = allTracks(v); return [...all.filter(synth), ...all.filter(t => !synth(t))]; };
+	const blockTracks = (v, t, n) => { const rows = rowsOf(v), i = rows.indexOf(t); return i < 0 ? [] : rows.slice(i, i + n); };
+	const lockKeyOf = (t, page, i) => synth(t) ? C().lockKey(t, page, i) : C().lockKey(t - 6, 7, i);
 	const keysOf = (v, t) => [...v.locks.keys()].filter(k => +k.split("|")[0] === t);
 	/* a lock the view shows (the track's machine has the parameter), in page units */
 	function lockWrite(v, t, page, i, raw) {
 		const key = lockKeyOf(t, page, i);
-		if (t < 6 && !lockShown(key, { tracks: v.tracks })) return null;
-		return [key, t < 6 ? C().valueToPage(v.tracks[t].m, PAGES[page], i, raw) : raw];
+		if (synth(t) && !lockShown(key, { tracks: v.tracks })) return null;
+		return [key, synth(t) ? C().valueToPage(v.tracks[t].m, PAGES[page], i, raw) : raw];
 	}
 	/* a step value of the intent as the view holds it (MmConvert.patternToPage's shape) */
 	function pageStep(x, t) {
 		if (x == null) return null;
 		if (x.off) return { off: 1 };
 		const n = Array.isArray(x.n) && x.n.length ? x.n.map(Number) : null;
-		if (t >= 6) return n ? { a: 1, f: 1, l: 1, n } : { a: 1, f: 1, l: 1 };
+		if (!synth(t)) return n ? { a: 1, f: 1, l: 1, n } : { a: 1, f: 1, l: 1 };
 		const trig = !x.notrig || !!n, st = { a: x.a ? 1 : 0, f: x.f ? 1 : 0, l: x.l ? 1 : 0 };
 		if (!trig && !st.a && !st.f && !st.l) return null;
 		if (n) st.n = n;
@@ -12033,28 +12188,28 @@ const MmView = (() => {
 		return out;
 	}
 	/* ---- a block of steps (DESIGN-step-selection.md §7; the core's takeSteps and putSteps, mmDeskEdit.cpp) ---- */
-	/* tracks t to t + n - 1, steps [from, to) of the view: per track its steps, slides and locks (page units) */
+	/* n rows of tracks from t on, steps [from, to) of the view: per track its steps, slides and locks (page units) */
 	function blockOf(v, t0, n, from, to) {
 		const rows = [];
-		for (let t = t0; t < t0 + n; t++) {
+		for (const t of blockTracks(v, t0, n)) {
 			const tr = trackOf(v, t), locks = [];
 			for (const k of keysOf(v, t)) {
 				const steps = [...v.locks.get(k)].filter(([s]) => s >= from && s < to).map(([s, x]) => [s - from, x]);
 				if (steps.length) locks.push([k.split("|")[1], steps]);
 			}
-			rows.push({ midi: t >= 6, steps: structuredClone(tr.steps.slice(from, to)), slide: [...tr.slide].filter(s => s >= from && s < to).map(s => s - from), locks });
+			rows.push({ midi: !synth(t), steps: structuredClone(tr.steps.slice(from, to)), slide: [...tr.slide].filter(s => s >= from && s < to).map(s => s - from), locks });
 		}
 		return { kind: "steps", length: to - from, rows };
 	}
 	/* a block put down with its first step at `at` on track t0, `span` steps (past the block: cleared): it stops at the
-	   pattern's length and at M6, a row lands on a track of its kind only, a lock only on a step that holds one and of
+	   pattern's length and at the last row, a row lands on a track of its kind only, a lock only on a step that holds one and of
 	   a parameter the track's machine has; what the steps under a row held goes, their locks too */
 	function putWrites(v, block, t0, at, span) {
 		const len = Math.max(2, Math.min(64, v.len)), end = Math.min(at + span, len), out = [];
 		if (at >= len) return out;
-		for (let r = 0; r < block.rows.length && t0 + r < 12; r++) {
-			const row = block.rows[r], t = t0 + r;
-			if (row.midi !== t >= 6) continue;
+		for (const [r, t] of blockTracks(v, t0, block.rows.length).entries()) {
+			const row = block.rows[r];
+			if (row.midi === synth(t)) continue;
 			const on = new Set();
 			for (const k of keysOf(v, t)) for (const s of v.locks.get(k).keys()) if (s >= at && s < end) out.push([["locks", k, s], DELETE()]);
 			for (let s = at; s < end; s++) {
@@ -12064,7 +12219,7 @@ const MmView = (() => {
 			}
 			for (const [pid, steps] of row.locks) {
 				const [pg, i] = pid.split(".");
-				if (t < 6 && pg === "SYN" && !MACH[v.tracks[t].m]?.p[+i]) continue;	// that machine has no such parameter
+				if (synth(t) && pg === "SYN" && !MACH[v.tracks[t].m]?.p[+i]) continue;	// that machine has no such parameter
 				for (const [rel, x] of steps) if (at + rel < end && on.has(at + rel)) out.push([["locks", t + "|" + pid, at + rel], x]);
 			}
 		}
@@ -12076,9 +12231,9 @@ const MmView = (() => {
 		level: (v, c) => [[["tracks", c.t, "lev"], c.v]],
 		/* as the core (0x5C): a machine that takes no input has none after it */
 		route: (v, c) => [[["tracks", c.t, "out"], { AB: !!(c.out & 1), CD: !!(c.out & 2), EF: !!(c.out & 4) }]]
-			.concat(c.t < 6 && !isFx(v.tracks[c.t].m) ? [[["tracks", c.t, "inp"], null]] : []),
+			.concat(!isFx(v.tracks[c.t].m) ? [[["tracks", c.t, "inp"], null]] : []),
 		input: (v, c) => [[["tracks", c.t, "inp"], INPUTS[c.v] ?? INPUTS[0]]],
-		param: (v, c) => c.t < 6 ? [[["tracks", c.t, "v", PAGES[c.page], c.i], C().valueToPage(v.tracks[c.t].m, PAGES[c.page], c.i, c.v)]]
+		param: (v, c) => synth(c.t) ? [[["tracks", c.t, "v", PAGES[c.page], c.i], C().valueToPage(v.tracks[c.t].m, PAGES[c.page], c.i, c.v)]]
 			: [[["midi", c.t - 6, "v", "MID", c.i], c.v]],
 		trigPos: (v, c) => [[["tracks", c.t, "trigpos"], c.v ?? null]],
 		legato: (v, c) => [[["tracks", c.t, "leg", { amp: "amp", filter: "flt", lfo: "lfo" }[c.env]], c.on ? 1 : 0]],
@@ -12100,7 +12255,7 @@ const MmView = (() => {
 		},
 		clearLane: (v, c) => [[["locks", lockKeyOf(c.t, c.page, c.i)], DELETE()]],
 		clearLocks: (v, c) => keysOf(v, c.t).map(k => [["locks", k], DELETE()]),
-		clearPattern: v => [...Array(12).keys()].flatMap(t => [[[...trackPath(t), "steps"], Array(64).fill(null)], [[...trackPath(t), "slide"], new Set()]])
+		clearPattern: v => allTracks(v).flatMap(t => [[[...trackPath(t), "steps"], Array(64).fill(null)], [[...trackPath(t), "slide"], new Set()]])
 			.concat([[["locks"], new Map()]]),
 		steps: (v, c) => c.rows.flatMap(r => {
 			const out = [], want = new Map(r.steps.map(([s, x]) => [s, x]));
@@ -12124,7 +12279,7 @@ const MmView = (() => {
 		doublePattern: v => {
 			const len = v.len, out = [[["len"], len * 2]];
 			if (len * 2 > 64) return [];
-			for (let t = 0; t < 12; t++) {
+			for (const t of allTracks(v)) {
 				const tr = trackOf(v, t), steps = [...tr.steps], dbl = set => { const o = new Set([...set].filter(s => s < len || s >= 2 * len)); for (const s of set) if (s < len) o.add(s + len); return o; };
 				for (let s = 0; s < len; s++) steps[s + len] = tr.steps[s];
 				out.push([[...trackPath(t), "steps"], steps], [[...trackPath(t), "slide"], dbl(tr.slide)], [[...trackPath(t), "swing"], dbl(tr.swing)]);
@@ -12153,13 +12308,13 @@ const MmView = (() => {
 		},
 		clearSteps: (v, c) => {
 			const out = [];
-			for (let t = c.t; t < c.t + (c.n || 1); t++) for (let s = c.from; s < c.to; s++) out.push(...stepWrites(v, t, s, null), [[...trackPath(t), "slide", s], false]);
+			for (const t of blockTracks(v, c.t, c.n || 1)) for (let s = c.from; s < c.to; s++) out.push(...stepWrites(v, t, s, null), [[...trackPath(t), "slide", s], false]);
 			return out;
 		},
 		/* MM-083: the steps' locks go, their notes stay */
 		clearStepLocks: (v, c) => {
 			const out = [];
-			for (let t = c.t; t < c.t + (c.n || 1); t++) for (const k of keysOf(v, t)) for (const s of v.locks.get(k).keys()) if (s >= c.from && s < c.to) out.push([["locks", k, s], DELETE()]);
+			for (const t of blockTracks(v, c.t, c.n || 1)) for (const k of keysOf(v, t)) for (const s of v.locks.get(k).keys()) if (s >= c.from && s < c.to) out.push([["locks", k, s], DELETE()]);
 			return out;
 		},
 		copySteps: () => [],
@@ -12331,16 +12486,16 @@ const MmView = (() => {
 	function toFw(c, v, docs = {}) {
 		const p = docs.pattern, k = docs.kit, m = t => v.tracks?.[t]?.m;
 		const lockFw = (t, page, i, s, x) => {
-			if (t >= 6) return x;
-			const l = p?.locks?.find(y => y.track === t && y.page === page && y.param === i), base = l?.steps.find(([y]) => y === s)?.[1];
+			if (!synth(t)) return x;
+			const l = p && C().partOf(p, t)?.locks?.find(y => y.track === C().placeIn(t) && y.page === page && y.param === i), base = l?.steps.find(([y]) => y === s)?.[1];
 			return C().valueToFw(m(t), PAGES[page], i, x, base);
 		};
-		const knobFw = (t, page, i, x) => t < 6 ? C().valueToFw(m(t), PAGES[page], i, x, k ? k.tracks[t].pages[page][i] : null) : x;
+		const knobFw = (t, page, i, x) => synth(t) ? C().valueToFw(m(t), PAGES[page], i, x, k ? C().partOf(k, t)?.tracks[C().placeIn(t)].pages[page][i] : null) : x;
 		if (c.op === "param") c.v = knobFw(c.t, c.page, c.i, c.v);
 		if (c.op === "params") c.values = c.values.map(([t, page, i, x]) => [t, page, i, knobFw(t, page, i, x)]);
 		if (c.op === "lock" && c.v != null) c.v = lockFw(c.t, c.page, c.i, c.s, c.v);
 		if (c.op === "steps") c.rows = c.rows.map(r => r.locks ? Object.assign({}, r, { locks: r.locks.map(([page, i, s, x]) => [page, i, s, lockFw(r.t, page, i, s, x)]) }) : r);
-		if (c.op === "rowSet" || c.op === "rowInsert") c.row = C().rowToFw(c.row, c.op === "rowSet" ? docs.song?.rows?.[c.i] : null, c.i, lenOf(v));
+		if (c.op === "rowSet" || c.op === "rowInsert") c.row = C().rowToFw(c.row, c.op === "rowSet" && docs.song ? C().songRows(docs.song)[c.i] : null, c.i, lenOf(v), v?.tracks?.length > 6);
 		return c;
 	}
 
@@ -12360,6 +12515,6 @@ const MmView = (() => {
 	const KIND = new Map(Object.entries(OPS).flatMap(([kind, ops]) => ops.map(op => [op, kind])));
 	const kindOf = op => KIND.get(op) || "pattern";
 
-	return { derive, slotIn, queuedIn, kitDocOf, writes, copied, toFw, kindOf, own, trackChannel };
+	return { derive, slotIn, queuedIn, sixteen, kitDocOf, writes, copied, toFw, kindOf, own, trackChannel };
 })();
 </script>

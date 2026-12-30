@@ -5,6 +5,7 @@
 
 #include "elektronData/mmGlobal.h"
 #include "elektronData/mmKit.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmPattern.h"
 #include "elektronData/mmSong.h"
 
@@ -31,6 +32,9 @@ namespace mdNative
 	// Not played: the locks of LFO values that a MIDI track hears. An arpeggiator plays a track's held notes
 	// but not in POLY, where every note has its voice. Recording writes the synth tracks, not the MIDI tracks.
 	//
+	// Six tracks are the machine's; ten more, T7-T16, are this engine's own (elektronData/mmLayers.h): synth tracks without
+	// a MIDI channel, which the messages of MmOwn reach, and the AUTO channel when one is in focus.
+	//
 	// One thread at a time. Rendering allocates nothing; a SysEx dump received or answered allocates its value.
 	class Monomachine
 	{
@@ -38,7 +42,8 @@ namespace mdNative
 		using Bytes = std::vector<uint8_t>;
 
 		static constexpr uint32_t g_sampleRate = 44100;
-		static constexpr size_t g_tracks = 6;
+		static constexpr size_t g_tracks = elektronData::g_mmAllTracks;	// the synth tracks
+		static constexpr size_t g_midiTracks = 6;
 		static constexpr size_t g_patterns = 128;
 		static constexpr size_t g_outputs = 6;	// A-F: AB, CD, EF
 
@@ -56,8 +61,8 @@ namespace mdNative
 		void play();		// again: pause
 		void stop();		// and every held note is let go; stopped already: the chain ends too
 		void toggleBankGroup() { m_bankGroup ^= 1; }
-		void toggleMidiMute(size_t _track) { m_mutes ^= static_cast<uint16_t>(_track < g_tracks ? 1 << (g_tracks + _track) : 0); }
-		void selectTrack(size_t _track);	// the track the AUTO channel and POLY play
+		void toggleMidiMute(size_t _track) { m_mutes ^= _track < g_midiTracks ? 1u << (6 + _track) : 0u; }
+		void selectTrack(size_t _track);	// the synth track (0-15) the AUTO channel and POLY play
 		// RECORD: GRID RECORDING, or out of STEP RECORDING; LIVE goes to GRID. RECORD + PLAY: LIVE. STOP + RECORD: STEP.
 		void pressRecord();
 		void recordLive();
@@ -87,7 +92,7 @@ namespace mdNative
 			int kit = 0;
 			int songRow = 0;
 			int songSteps = 0;		// played since PLAY
-			uint16_t mutes = 0;		// bits 0-5 the synth tracks, 6-11 the MIDI tracks
+			uint32_t mutes = 0;		// bits 0-5 the synth tracks, 6-11 the MIDI tracks, 12-21 T7-T16
 			uint16_t tempo = 0;		// BPM x 24
 			uint8_t bankGroup = 0;	// 0 A-D, 1 E-H
 			bool playing = false;
@@ -146,10 +151,15 @@ namespace mdNative
 			size_t start = 0;
 			size_t length = 0;		// 0: to the pattern's end
 			int transpose = 0;
-			std::array<int8_t, g_tracks> tracks{}, midiTracks{};
+			std::array<int8_t, g_tracks> tracks{};
+			std::array<int8_t, g_midiTracks> midiTracks{};
 		};
 
 		void factoryContent();
+		// The document that holds synth track _track (0-15), where it is track _track % 6.
+		template<typename Doc> static Doc& part(Doc& _doc, const size_t _track) { return _track < 6 ? _doc : _doc.more[_track / 6 - 1]; }
+		static uint32_t muteBit(const size_t _track) { return 1u << elektronData::mmTrackAt(static_cast<int>(_track)); }
+		bool untouched(size_t _track) const;
 		void handle(const Timed& _message);
 		void onShort(uint8_t _status, uint8_t _a, uint8_t _b);
 		void onTrackMessage(size_t _track, uint8_t _status, uint8_t _a, uint8_t _b);
@@ -158,6 +168,9 @@ namespace mdNative
 		void onMultiMap(uint8_t _note, uint8_t _velocity);
 		void onSysex(const Bytes& _m);
 		void onCommand(const Bytes& _m);
+		void onOwn(elektronData::MmOwn _kind, const Bytes& _m);
+		void assignMachine(size_t _track, uint8_t _machine, uint8_t _init);
+		void setRouting(size_t _track, uint8_t _outputs, uint8_t _input);
 		void onDump(const Bytes& _m);
 		void onWave(const Bytes& _m);
 		void send(Bytes _m);
@@ -174,6 +187,7 @@ namespace mdNative
 
 		// the working kit into the engine
 		void loadKit(uint8_t _slot);
+		void linkKit();		// the pattern plays the kit that plays
 		void kitChanged() { ++m_kitVersion; }
 		void applyKit();
 		void applyTrack(size_t _track);
@@ -266,7 +280,7 @@ namespace mdNative
 		uint8_t m_midiSeq = 0;		// SET STATUS 0x21, kept
 		uint8_t m_midiTrack = 0;
 		uint8_t m_bankGroup = 0;
-		uint16_t m_mutes = 0;
+		uint32_t m_mutes = 0;
 		uint16_t m_tempo = 120 * 24;
 		int m_multiTranspose = 0;	// what a MULTI TRIG or MULTI MAP key added
 		bool m_songMode = false;
@@ -329,7 +343,7 @@ namespace mdNative
 			uint8_t arpCount = 0;			// 0: no arpeggiator runs
 			double arpLeft = 0;				// frames to its next note
 		};
-		std::array<MidiVoice, g_tracks> m_midi;
+		std::array<MidiVoice, g_midiTracks> m_midi;
 		// The LFOs of the synth tracks as the MIDI tracks beside them hear them (PAGE MIDI).
 		struct MidiLfos;
 		std::unique_ptr<MidiLfos> m_midiLfos;

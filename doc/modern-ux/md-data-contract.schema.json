@@ -7558,7 +7558,7 @@
         },
         {
           "type": "object",
-          "description": "host: a channel message from the page: [status 0x80-0xef, data, data]",
+          "description": "host: a channel message from the page: [status 0x80-0xef, data, data]; t: it is for that track of our own Monomachine (T7-T16, which have no channel: the status's is not used)",
           "required": ["op", "b"],
           "properties": {
             "op": {
@@ -7583,6 +7583,11 @@
                 "minimum": 0,
                 "maximum": 239
               }
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 12,
+              "maximum": 21
             }
           },
           "additionalProperties": false

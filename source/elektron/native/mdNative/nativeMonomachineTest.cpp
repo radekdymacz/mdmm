@@ -10,6 +10,7 @@
 
 #include "elektronData/mmCommands.h"
 #include "elektronData/mmDump.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmMachines.h"
 #include "elektronData/mmWave.h"
 
@@ -98,6 +99,7 @@ namespace
 			k.name[0] = 'S';
 			for(auto& t : k.tracks)
 				t.pages[1] = {0, 0, 127, 0, 64, 60, 64, 0};
+			ed::mmSyncLayers(k);
 			return k;
 		}
 		size_t count(const std::function<bool(const Bytes&)>& _is) const
@@ -737,7 +739,7 @@ namespace
 		send({0xb0, 49, 20});
 		send({0xb0, 48, 34});
 		check(pattern().lockRowCount == 2 && pattern().lockRows[0][6] == 33 && pattern().lockRows[0][3] == 34 && pattern().lockRows[1][3] == 20, "each value has its row");
-		check(ed::decodeMmPattern(ed::encodeMmPattern(pattern())) == pattern(), "the recorded pattern is a whole one");
+		check(ed::decodeMmPatternAll(ed::encodeMmPatternAll(pattern())) == pattern(), "the recorded pattern is a whole one");
 
 		// EXIT held: the notes of the track in focus go as they pass
 		rig.mm.selectTrack(0);
@@ -1385,6 +1387,229 @@ namespace
 		check(heard == 1, "DPRO-BBOX: one of the 24 drums is heard, " + std::to_string(heard));
 	}
 	// The original's kits, patterns and songs in place of the starter's (nativeOriginalContent.h)
+	// T7-T16, this engine's own.
+	void moreTracks()
+	{
+		Rig rig;
+		const auto slot = uint8_t{90};
+		auto k = rig.sine(slot);
+		for(auto& l : k.more)
+			l.tracks = k.tracks;
+		rig.send(ed::encodeMmKitAll(k));
+		auto p = blankMonoPattern(slot);
+		p.length = 16;
+		// a note on every track, each on a step and a pitch of its own
+		for(int t = 0; t < 16; ++t)
+		{
+			auto& q = t < 6 ? p : p.more[static_cast<size_t>(t) / 6 - 1];
+			const auto i = static_cast<size_t>(t) % 6;
+			q.amp[i] = q.filter[i] = q.lfo[i] = q.pitch[i] = ed::mmStepBit(static_cast<size_t>(t));
+			q.notes[i][static_cast<size_t>(t)] = static_cast<uint8_t>(48 + t);
+			q.noteOff[i] = ed::mmStepBit(static_cast<size_t>(t + 1) % 16);
+		}
+		ed::mmSyncLayers(p);
+		rig.send(ed::encodeMmPatternAll(p));
+		rig.send(ed::mmLoadPattern(slot));
+		rig.run(4096);
+		const auto step = static_cast<size_t>(44100.0 * 60 / 120 / 4);
+		// the notes that sound in one pass, each on its step
+		const auto played = [&](const std::string& _what, const uint32_t _tracks)
+		{
+			rig.mm.play();
+			const auto latency = rig.mm.latency();
+			rig.run(16 * step + 8192);
+			rig.mm.stop();
+			const auto x = rig.left;
+			rig.run(22016);
+			for(size_t t = 0; t < 16; ++t)
+			{
+				const auto heard = tone(x, 48.0 + static_cast<double>(t), latency + t * step + 600, step - 900) > 0.01;
+				check(heard == (((_tracks >> t) & 1) != 0), _what + ": T" + std::to_string(t + 1) + (heard ? " sounds" : " is silent"));
+			}
+		};
+		played("every track", 0xffff);
+
+		// messages by the editor's track numbers
+		const auto own = [&](const ed::MmOwn _kind, const Bytes& _data) { rig.send(ed::mmOwn(_kind, _data)); };
+		own(ed::MmOwn::Param, {12, 8, 0, 1});
+		own(ed::MmOwn::Param, {21, 8, 0, 1});
+		rig.run(256);
+		check(rig.mm.status().mutes == ((1u << 12) | (1u << 21)), "the mutes of T7 and T16");
+		played("T7 and T16 muted", 0xffffu & ~((1u << 6) | (1u << 15)));
+		own(ed::MmOwn::Param, {12, 8, 0, 0});
+		own(ed::MmOwn::Param, {21, 8, 0, 0});
+		own(ed::MmOwn::Param, {13, 7, 0, 0});	// T8's level
+		own(ed::MmOwn::Param, {14, 2, 3, 77});
+		own(ed::MmOwn::Nrpn, {15, 0x42, 99});
+		own(ed::MmOwn::Machine, {16, 4, 1});
+		own(ed::MmOwn::Machine, {17, 13, 1});
+		own(ed::MmOwn::Routing, {17, 2, 5});
+		rig.run(256);
+		const auto& w = rig.mm.workingKit();
+		check(w.more[0].levels[1] == 0 && w.more[0].tracks[2].pages[2][3] == 77 && w.more[0].tracks[3].multiEnv[2] == 99, "values of T8, T9, T10");
+		check(w.more[0].machines[4] == 4 && w.more[0].tracks[4].pages == monomachineStart(4), "a machine on T11");
+		check(w.more[0].machines[5] == 13 && ed::mmRoutingOutputs(w.more[0].routing[5]) == 2 && ed::mmKitInput(w.more[0], 5) == 5, "an FX machine on T12, its output and input");
+		check(w.machines == k.machines && w.tracks == k.tracks, "T1-T6 are as they were");
+		rig.send(ed::mmLoadKit(slot));
+		rig.run(256);
+		check(rig.mm.workingKit().more[0].levels[1] == 100, "LOAD KIT brings T7-T16 back too");
+
+		// a machine's request gets the machine's dump, the editor's gets everything
+		const auto plain = rig.ask(ed::mmPatternRequest(slot));
+		const auto all = rig.ask(ed::mmOwn(ed::MmOwn::Request, {0x68, slot}));
+		check(plain == ed::encodeMmPattern(p) && all == ed::encodeMmPatternAll(p) && plain != all, "both forms of a pattern");
+		check(rig.ask(ed::mmOwn(ed::MmOwn::Request, {0x53, slot})) == ed::mmDocument(ed::encodeMmKitAll(k)), "the kit with T7-T16");
+		check(rig.ask(ed::mmOwn(ed::MmOwn::Request, {0x53, 91})) == ed::mmDocument(ed::encodeMmKit(blankMonoKit(91))), "a kit without them: the machine's dump, said to be all");
+
+		// in focus: the AUTO channel plays it
+		own(ed::MmOwn::Select, {20});
+		check(rig.statusOf(ed::MmStatus::AudioTrack) == 20, "T15 is in focus");
+		const auto automatic = rig.mm.global().autoChannel;
+		rig.send({static_cast<uint8_t>(0x90 | automatic), 72, 100});
+		rig.run(8192);
+		check(tone(rig.left, 72, 2048, 6000) > 0.01, "the AUTO channel plays T15");
+		rig.send({static_cast<uint8_t>(0x80 | automatic), 72, 0});
+		own(ed::MmOwn::Channel, {21, 1, 74, 100});
+		rig.run(8192);
+		check(tone(rig.left, 74, 2048, 6000) > 0.01, "a note for T16");
+		own(ed::MmOwn::Channel, {21, 0, 74, 0});
+		rig.run(22016);
+
+		// TRIG POS across the layers: T7 plays T16's notes too
+		auto linked = k;
+		linked.more[0].trigPos[0] = 15;
+		linked.more[0].levels[0] = 0;
+		rig.send(ed::encodeMmKitAll(linked));
+		rig.send(ed::mmLoadKit(slot));
+		rig.run(256);
+		own(ed::MmOwn::Channel, {12, 1, 76, 100});
+		rig.run(8192);
+		check(tone(rig.left, 76, 2048, 6000) > 0.01, "T7's note plays T16");
+		own(ed::MmOwn::Channel, {12, 0, 76, 0});
+		rig.send(ed::encodeMmKitAll(k));
+		rig.send(ed::mmLoadKit(slot));
+		rig.run(22016);
+
+		// MULTI TRIG leaves tracks out that the kit never used
+		{
+			Rig fresh;
+			auto quiet = fresh.sine(3);
+			quiet.levels.fill(0);
+			fresh.send(ed::encodeMmKitAll(quiet));
+			fresh.send(ed::mmLoadKit(3));
+			fresh.run(4096);
+			const auto channel = fresh.mm.global().multiTrigChannel;
+			fresh.send({static_cast<uint8_t>(0x90 | channel), 60, 100});
+			check(fresh.run(8192) < 1e-4, "MULTI TRIG: T7-T16 of a kit without them are silent");
+			fresh.send({static_cast<uint8_t>(0x80 | channel), 60, 0});
+			fresh.send(ed::mmOwn(ed::MmOwn::Machine, {18, 4, 1}));
+			fresh.run(256);
+			fresh.send({static_cast<uint8_t>(0x90 | channel), 60, 100});
+			check(fresh.run(8192) > 1e-3, "and one with a machine of its own plays");
+		}
+
+		// a song row's mutes and transposes
+		{
+			namespace r = ed::mmSongRow;
+			auto song = ed::MmSong{};
+			song.position = 5;
+			auto& row = song.rows[0].bytes;
+			row[r::g_pattern] = slot;
+			row[r::g_length] = 16;
+			row[r::g_tempo] = row[r::g_tempo + 1] = 0xff;
+			song.rows[1].bytes[r::g_pattern] = ed::MmSong::g_end;
+			ed::mmAddLayers(song);
+			song.more[0].rows[0].bytes[r::g_mutes] = 0x3f;
+			song.more[1].rows[0].bytes[r::g_mutes] = 0x07;
+			song.more[1].rows[0].bytes[r::g_trackTranspose + 3] = 12;
+			rig.send(ed::encodeMmSongAll(song));
+			rig.send(ed::mmLoadSong(5));
+			rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 1));
+			rig.run(256);
+			rig.mm.play();
+			const auto latency = rig.mm.latency();
+			rig.run(16 * step + 8192);
+			check(tone(rig.left, 75, latency + 15 * step + 600, step - 900) > 0.01, "the row transposes T16 an octave up");
+			check(tone(rig.left, 54, latency + 6 * step + 600, step - 900) < 0.01 && tone(rig.left, 62, latency + 14 * step + 600, step - 900) < 0.01, "and mutes T7-T15");
+			rig.mm.stop();
+			rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 0));
+			for(uint8_t t = 12; t < 22; ++t)
+				own(ed::MmOwn::Param, {t, 8, 0, 0});
+			rig.run(256);
+			check(rig.ask(ed::mmOwn(ed::MmOwn::Request, {0x6a, 5})) == ed::mmDocument(ed::encodeMmSongAll(song)), "the song comes back");
+		}
+
+		// recording
+		{
+			auto empty = blankMonoPattern(91);
+			empty.kit = slot;
+			ed::mmSyncLayers(empty);
+			rig.send(ed::encodeMmPatternAll(empty));
+			rig.send(ed::mmLoadPattern(91));
+			own(ed::MmOwn::Select, {19});
+			rig.run(256);
+			rig.mm.recordSteps();
+			own(ed::MmOwn::Channel, {19, 1, 50, 100});
+			own(ed::MmOwn::Channel, {19, 1, 53, 100});
+			own(ed::MmOwn::Channel, {19, 0, 50, 0});
+			own(ed::MmOwn::Channel, {19, 0, 53, 0});
+			rig.run(256);
+			rig.mm.pressRecord();
+			const auto& q = rig.mm.pattern(91);
+			check(q.more[1].notes[1][0] == 50 && q.more[1].chordNoteCount == 1 && q.amp == empty.amp && q.more[0] == empty.more[0], "STEP RECORDING on T14, a chord");
+			rig.mm.recordLive();
+			rig.run(step * 3 + step / 4);
+			own(ed::MmOwn::Param, {19, 2, 1, 33});
+			rig.run(256);
+			rig.mm.stop();
+			check(ed::mmLockParams(rig.mm.pattern(91).more[1]).size() == 1 && rig.mm.pattern(91).lockRowCount == 0, "LIVE RECORDING locks T14's value");
+		}
+
+		// the state
+		{
+			Bytes state;
+			own(ed::MmOwn::Param, {21, 8, 0, 1});
+			own(ed::MmOwn::Param, {15, 1, 1, 12});
+			rig.run(256);
+			rig.mm.getState(state);
+			Monomachine other;
+			check(other.setState(state.data(), state.size()), "the state is taken");
+			check(other.workingKit() == rig.mm.workingKit() && other.pattern(slot) == rig.mm.pattern(slot) && other.pattern(91) == rig.mm.pattern(91)
+				&& other.status().mutes == rig.mm.status().mutes, "T7-T16 come back with it");
+			Bytes again;
+			other.getState(again);
+			check(again == state, "and give the same state");
+
+			// a version from before T7-T16 passes over the small letters: it has T1-T6 of everything
+			Bytes old(state.begin(), state.begin() + 4);
+			size_t more = 0;
+			for(size_t at = 4; at + 5 <= state.size();)
+			{
+				const auto size = 5 + (size_t{state[at + 1]} | size_t{state[at + 2]} << 8 | size_t{state[at + 3]} << 16 | size_t{state[at + 4]} << 24);
+				if(state[at] >= 'a')
+					++more;
+				else
+				{
+					check(state[at + 5] != 0xf0 || state[at + 6] != 0x7d, "no message of our own where an older version reads");
+					old.insert(old.end(), state.begin() + static_cast<ptrdiff_t>(at), state.begin() + static_cast<ptrdiff_t>(at + size));
+				}
+				at += size;
+			}
+			Monomachine six;
+			check(more > 2 && six.setState(old.data(), old.size()), "the state without them is taken");
+			check(six.workingKit().levels == rig.mm.workingKit().levels && six.workingKit().machines == rig.mm.workingKit().machines
+				&& six.pattern(slot).amp == rig.mm.pattern(slot).amp && six.pattern(slot).more[0].amp == decltype(six.pattern(slot).amp){}, "and has T1-T6 alone");
+		}
+		// POLY on T7
+		own(ed::MmOwn::Param, {21, 8, 0, 0});
+		own(ed::MmOwn::Select, {12});
+		rig.send(ed::mmSetStatus(ed::MmStatus::Poly, 1));
+		for(const uint8_t n : {60, 64, 67})
+			own(ed::MmOwn::Channel, {12, 1, n, 100});
+		rig.run(8192);
+		check(tone(rig.left, 60, 2048, 6000) > 0.005 && tone(rig.left, 64, 2048, 6000) > 0.005 && tone(rig.left, 67, 2048, 6000) > 0.005, "POLY: a chord on T7");
+	}
+
 	void originalContent()
 	{
 		mdNative::setOriginalContentForTest(nullptr);
@@ -1456,7 +1681,7 @@ int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
-		{"perform", perform}, {"arps", arps},
+		{"perform", perform}, {"moreTracks", moreTracks}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, part] : parts)

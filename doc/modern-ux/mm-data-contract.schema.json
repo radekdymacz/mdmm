@@ -280,6 +280,15 @@
         "schema": {
           "const": "mm-desk/pattern"
         },
+        "more": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pattern"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "tracks 7-16 of our own engine, six and four (the last two of the second not used); not there: six tracks (mmLayers.h)"
+        },
         "version": {
           "const": 2
         },
@@ -507,7 +516,10 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/track"
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15,
+              "description": "tracks 7-16 (more) may name any of the 16 tracks, tracks 1-6 one of the six"
             }
           ]
         }
@@ -519,6 +531,15 @@
       "properties": {
         "schema": {
           "const": "mm-desk/kit"
+        },
+        "more": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/kit"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "tracks 7-16 of our own engine, six and four (the last two of the second not used); not there: six tracks (mmLayers.h)"
         },
         "version": {
           "const": 2
@@ -701,6 +722,15 @@
       "properties": {
         "schema": {
           "const": "mm-desk/song"
+        },
+        "more": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/song"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "tracks 7-16 of our own engine, six and four (the last two of the second not used); not there: six tracks (mmLayers.h)"
         },
         "version": {
           "const": 2
@@ -972,6 +1002,10 @@
           "properties": {
             "dumps": {
               "enum": ["recv", "manual"]
+            },
+            "tracks": {
+              "enum": ["6", "16"],
+              "description": "the synth tracks the engine plays: 16 on our own (track numbers 12-21 are T7-T16)"
             }
           }
         }
@@ -1083,7 +1117,7 @@
               "track": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 5,
+                "maximum": 21,
                 "description": "A synth track."
               },
               "param": {
@@ -1294,6 +1328,12 @@
                 }
               ]
             },
+            "more": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1023,
+              "description": "bit n = track 12 + n (T7-T16), our own engine only"
+            },
             "midi": {
               "oneOf": [
                 {
@@ -1327,7 +1367,7 @@
             {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           ],
           "description": "0.6 wave 9: the synth track in focus, its TRACK key (status 0x22): the track POLY plays. The track the editor pressed (poly with t) until the machine shows it; null until it answers."
@@ -1391,7 +1431,7 @@
                     "track": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 5
+                      "maximum": 21
                     },
                     "param": {
                       "type": "integer",
@@ -2893,7 +2933,7 @@
         },
         {
           "type": "object",
-          "description": "A button or a pad of a MIDI controller pressed a track's SELECT (MIDI Learn's actions): the page selects that track (0-5 synth, 6-11 MIDI).",
+          "description": "A button or a pad of a MIDI controller pressed a track's SELECT (MIDI Learn's actions): the page selects that track (0-5 synth, 6-11 MIDI, 12-21 T7-T16 of our own engine).",
           "required": ["type", "t"],
           "properties": {
             "type": {
@@ -2902,7 +2942,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             }
           }
         },
@@ -3237,7 +3277,7 @@
               "items": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 11
+                "maximum": 21
               }
             },
             "mutes": {
@@ -3246,7 +3286,7 @@
               "items": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 11
+                "maximum": 21
               }
             }
           }
@@ -3383,7 +3423,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "v": {
               "type": "integer",
@@ -3419,7 +3459,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "out": {
               "type": "integer",
@@ -3455,7 +3495,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "v": {
               "type": "integer",
@@ -3491,7 +3531,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "page": {
               "type": "integer",
@@ -3537,7 +3577,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "v": {
               "oneOf": [
@@ -3547,7 +3587,7 @@
                 {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 5
+                  "maximum": 21
                 }
               ]
             }
@@ -3580,7 +3620,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "env": {
               "type": "string",
@@ -3618,7 +3658,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "v": {
               "type": "string",
@@ -3863,7 +3903,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "s": {
               "type": "integer",
@@ -3900,7 +3940,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "s": {
               "type": "integer",
@@ -3939,7 +3979,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "s": {
               "type": "integer",
@@ -3978,7 +4018,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "page": {
               "type": "integer",
@@ -4036,7 +4076,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "page": {
               "type": "integer",
@@ -4077,7 +4117,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -4173,7 +4213,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "by": {
               "type": "integer",
@@ -4358,7 +4398,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "v": {
               "type": "integer",
@@ -4404,7 +4444,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "field": {
               "type": "string",
@@ -4449,12 +4489,12 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "n": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 12
+              "maximum": 22
             },
             "from": {
               "type": "integer",
@@ -4495,12 +4535,12 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "n": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 12
+              "maximum": 22
             },
             "from": {
               "type": "integer",
@@ -4541,12 +4581,12 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "n": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 12
+              "maximum": 22
             },
             "from": {
               "type": "integer",
@@ -4587,7 +4627,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "from": {
               "type": "integer",
@@ -4628,12 +4668,12 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "n": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 12
+              "maximum": 22
             },
             "from": {
               "type": "integer",
@@ -4653,7 +4693,7 @@
             "dt": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -4689,7 +4729,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "what": {
               "type": "array"
@@ -4699,7 +4739,7 @@
         },
         {
           "type": "object",
-          "description": "core: PASTE what: the clipboard's named parts onto every track of to (0-11, tracks of the copied track's kind), one undo step",
+          "description": "core: PASTE what: the clipboard's named parts onto every track of to (tracks of the copied track's kind), one undo step",
           "required": ["op", "to", "what"],
           "properties": {
             "op": {
@@ -4765,7 +4805,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "what": {
               "type": "array"
@@ -4799,7 +4839,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "model": {
               "type": "integer",
@@ -4838,7 +4878,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -4869,7 +4909,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -4900,7 +4940,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -4931,14 +4971,14 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             }
           },
           "additionalProperties": false
         },
         {
           "type": "object",
-          "description": "core: many kit values at once (MUTATE, a screen's handle, Control All): values [[t 0-11, page, i 0-7, v 0-127]...], page as param's",
+          "description": "core: many kit values at once (MUTATE, a screen's handle, Control All): values [[t, page, i 0-7, v 0-127]...], page as param's",
           "required": ["op", "k", "values"],
           "properties": {
             "op": {
@@ -4991,7 +5031,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "src": {
               "type": "integer",
@@ -6397,7 +6437,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "on": {
               "type": ["boolean", "integer"]
@@ -6458,7 +6498,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -6488,7 +6528,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -6514,7 +6554,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "on": {
               "type": ["boolean", "integer"]
@@ -6692,7 +6732,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "vel": {
               "type": "integer",
@@ -6728,7 +6768,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "pitch": {
               "type": "integer",
@@ -7171,7 +7211,7 @@
         },
         {
           "type": "object",
-          "description": "host: a channel message from the page: [status 0x80-0xef, data, data]",
+          "description": "host: a channel message from the page: [status 0x80-0xef, data, data]; t: it is for that track of our own Monomachine (T7-T16, which have no channel: the status's is not used)",
           "required": ["op", "b"],
           "properties": {
             "op": {
@@ -7196,6 +7236,11 @@
                 "minimum": 0,
                 "maximum": 239
               }
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 12,
+              "maximum": 21
             }
           },
           "additionalProperties": false

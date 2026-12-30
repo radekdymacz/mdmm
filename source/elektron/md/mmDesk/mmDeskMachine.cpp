@@ -6,6 +6,7 @@
 
 #include "elektronData/mmMachines.h"
 #include "elektronData/mmCommands.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/syxImport.h"
 
 #include "deskCore/deskPacer.h"
@@ -45,6 +46,7 @@ namespace mmDesk
 			Profile e{"own", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
 				"Monomachine's machines and needs no ROM. With a ROM loaded, this menu also runs the real Monomachine OS 1.32B instead.", false, true, true, true};
 			e.noUndoKit = "The native engine keeps no UNDO KIT.";
+			e.tracks = static_cast<int>(ed::g_mmAllTracks);
 			return e;
 		}();
 		return p;
@@ -60,7 +62,7 @@ namespace mmDesk
 
 	bool reflects(const ed::MmKit& _image, const ed::MmKit& _before, const ed::MmKit& _after)
 	{
-		const auto image = ed::mmKitRaw(_image), from = ed::mmKitRaw(_before), to = ed::mmKitRaw(_after);
+		const auto image = ed::mmKitRawAll(_image), from = ed::mmKitRawAll(_before), to = ed::mmKitRawAll(_after);
 		if(image.size() != to.size() || from.size() != to.size())
 			return true;
 		for(size_t i = 0; i < to.size(); ++i)
@@ -78,7 +80,8 @@ namespace mmDesk
 		// B-014: everything to the machine through the one stream, in order: SysEx (a machine change, then its values),
 		// values on the budget (the newest of a parameter wins), notes first. Panel keys stay the RECV session's.
 		// B-031: a request already waiting is not queued twice (the status polls behind a long backlog).
-		if(m_port.sendSysex)
+		const auto own = m_port.sendSysex;	// T7-T16 have no channel: their messages are SysEx of our own (elektronData/mmLayers.h)
+		if(own)
 			m_port.sendSysex = [this](const Bytes& _b)
 			{
 				if(ed::mmIsRequest(_b))
@@ -87,19 +90,37 @@ namespace mmDesk
 					m_stream.send(_b, false, clock());
 			};
 		if(m_port.sendParam)
-			m_port.sendParam = [this, send = std::move(m_port.sendParam)](const uint8_t _t, const uint8_t _p, const uint8_t _i, const uint8_t _v)
+			m_port.sendParam = [this, own, send = std::move(m_port.sendParam)](const uint8_t _t, const uint8_t _p, const uint8_t _i, const uint8_t _v)
 			{
-				m_stream.value((_t << 12) | (_p << 8) | _i, 3, [send, _t, _p, _i, _v] { send(_t, _p, _i, _v); }, clock());
+				m_stream.value((_t << 12) | (_p << 8) | _i, 3, [own, send, _t, _p, _i, _v]
+				{
+					if(ed::mmIsMore(_t))
+						own(ed::mmOwn(ed::MmOwn::Param, {_t, _p, _i, _v}));
+					else
+						send(_t, _p, _i, _v);
+				}, clock());
 			};
 		if(m_port.sendNrpn)
-			m_port.sendNrpn = [this, send = std::move(m_port.sendNrpn)](const uint8_t _t, const uint8_t _p, const uint8_t _v)
+			m_port.sendNrpn = [this, own, send = std::move(m_port.sendNrpn)](const uint8_t _t, const uint8_t _p, const uint8_t _v)
 			{
-				m_stream.value(0x100000 | (_t << 8) | _p, 12, [send, _t, _p, _v] { send(_t, _p, _v); }, clock());
+				m_stream.value(0x100000 | (_t << 8) | _p, 12, [own, send, _t, _p, _v]
+				{
+					if(ed::mmIsMore(_t))
+						own(ed::mmOwn(ed::MmOwn::Nrpn, {_t, _p, _v}));
+					else
+						send(_t, _p, _v);
+				}, clock());
 			};
 		if(m_port.sendNote)
-			m_port.sendNote = [this, send = std::move(m_port.sendNote)](const uint8_t _c, const uint8_t _n, const uint8_t _v)
+			m_port.sendNote = [this, own, send = std::move(m_port.sendNote)](const uint8_t _c, const uint8_t _n, const uint8_t _v)
 			{
-				m_stream.priority([send, _c, _n, _v] { send(_c, _n, _v); }, clock());
+				m_stream.priority([own, send, _c, _n, _v]
+				{
+					if(_c & g_ownChannel)
+						own(ed::mmOwn(ed::MmOwn::Channel, {static_cast<uint8_t>(_c & 0x7f), static_cast<uint8_t>(_v ? 1 : 0), _n, _v}));
+					else
+						send(_c, _n, _v);
+				}, clock());
 			};
 	}
 
@@ -206,6 +227,7 @@ namespace mmDesk
 		c.set("multiMap", true);
 		c.set("portamento", true);
 		c.values.emplace_back("dumps", manualDumps() ? "manual" : "recv");
+		c.values.emplace_back("tracks", std::to_string(m_profile.tracks));
 		return c;
 	}
 
@@ -224,6 +246,11 @@ namespace mmDesk
 	{
 		if(!m_stream.open())
 			return "This engine cannot send SysEx to the machine.";
+		if(ed::mmOwnKind(_message))
+		{
+			afterDumps(_message);
+			return {};
+		}
 		if(_message.size() > 9 && _message[0] == 0xf0 && _message[6] == 0x67)
 			m_mirror.forget(_message[9]);
 		if(importTracks(_message))
@@ -263,7 +290,7 @@ namespace mmDesk
 		const auto stored = m_curKit >= 0 ? _view.kits.find(static_cast<uint8_t>(m_curKit)) : _view.kits.end();
 		// the stored slot as LOAD KIT plays it (a never-written slot plays as NEW KIT): loaded and untouched is clean
 		return deskCore::kitStateOf(_view.workingKitOf(m_curKit), stored == _view.kits.end() ? nullptr : &stored->second,
-			[](const ed::MmKit& _working, const ed::MmKit& _stored) { return ed::mmKitRaw(_working) == ed::mmKitRaw(ed::mmKitAsLoaded(_stored)); });
+			[](const ed::MmKit& _working, const ed::MmKit& _stored) { return ed::mmKitRawAll(_working) == ed::mmKitRawAll(ed::mmKitAsLoaded(_stored)); });
 	}
 
 	std::string MmMachine::kitChanges(const Documents& _view) const
@@ -284,18 +311,25 @@ namespace mmDesk
 			return n.rfind("DPRO-", 0) == 0 ? "DP-" + n.substr(5) : n;
 		};
 		auto rest = stored;
-		for(size_t t = 0; t < ed::MmKit::g_tracks; ++t)
+		const auto tracks = [&](const ed::MmKit& _now, const ed::MmKit& _was, ed::MmKit& _rest, const size_t _first)
 		{
-			c.track(t, machine(working->machines[t]), machine(stored.machines[t]), !(working->tracks[t] == stored.tracks[t]),
-				working->levels[t] != stored.levels[t]);
-			rest.machines[t] = working->machines[t];
-			rest.tracks[t] = working->tracks[t];
-			rest.levels[t] = working->levels[t];
-		}
+			for(size_t t = 0; t < ed::MmKit::g_tracks; ++t)
+			{
+				c.track(_first + t, machine(_now.machines[t]), machine(_was.machines[t]), !(_now.tracks[t] == _was.tracks[t]),
+					_now.levels[t] != _was.levels[t]);
+				_rest.machines[t] = _now.machines[t];
+				_rest.tracks[t] = _now.tracks[t];
+				_rest.levels[t] = _now.levels[t];
+			}
+		};
+		tracks(*working, stored, rest, 0);
+		for(size_t l = 0; l < std::min(working->more.size(), stored.more.size()); ++l)
+			tracks(working->more[l], stored.more[l], rest.more[l], 6 * (l + 1));
 		if(kitNameText(*working) != kitNameText(stored))
 			c.add("the name");
 		rest.name = working->name;
-		if(ed::mmKitRaw(rest) != ed::mmKitRaw(*working))
+		ed::mmSyncLayers(rest);
+		if(ed::mmKitRawAll(rest) != ed::mmKitRawAll(*working))
 			c.add("the routing, trig or assign settings");
 		return c.sentence();
 	}
@@ -461,6 +495,8 @@ namespace mmDesk
 			bits |= m_expectMute[i].shown(muteInMemory(static_cast<int>(i)), t, m_profile.settleMs).value_or(false) ? 1 << i : 0;
 		mutes.set("synth", m_tel.mutes < 0 ? Value() : Value(bits & 0x3f));
 		mutes.set("midi", m_tel.mutes < 0 ? Value() : Value((bits >> 6) & 0x3f));
+		if(m_profile.tracks > 6)
+			mutes.set("more", m_tel.mutes < 0 ? Value() : Value(bits >> ed::g_mmMoreFirst));	// bit n: track 12 + n (T7-T16)
 		d.set("mutes", std::move(mutes));
 		const auto poly = m_expectPoly.shown(polyInMemory(), t, m_profile.settleMs);
 		d.set("poly", poly ? Value(*poly) : Value());

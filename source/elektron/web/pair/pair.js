@@ -268,7 +268,8 @@ window.Pair = (() => {
 		for (const g of have) { all.set(g.bytes, at); at += g.bytes.length; }
 		const file = `${have.length > 1 ? "MD + MM" : NAMES[got.findIndex(Boolean)]} ${what}.syx`;
 		s.api.saveAs(file, all);
-		return have.length > 1 ? `${file}: both machines in one file.` : `${file}: the ${NAMES[got.findIndex(g => !g)]} had nothing to export.`;
+		const left = have.map(g => g.leftOut).filter(Boolean).map(x => " " + x).join("");
+		return (have.length > 1 ? `${file}: both machines in one file.` : `${file}: the ${NAMES[got.findIndex(g => !g)]} had nothing to export.`) + left;
 	}
 	/* the messages of each machine; those of neither (a sample dump) are the Machinedrum's */
 	function split(b) {

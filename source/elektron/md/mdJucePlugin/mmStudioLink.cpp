@@ -10,6 +10,7 @@
 
 #include "mmDesk/mmRecv.h"
 
+#include "elektronData/mmLayers.h"
 #include "elektronData/syxImport.h"
 
 #include "mdLib/mdhardware.h"
@@ -443,7 +444,10 @@ namespace mdJucePlugin
 
 	void MmStudioLink::onDeviceSysex(const synthLib::SysexBuffer& _message)
 	{
-		if(_message.size() < 9 || _message[0] != 0xf0 || _message[4] != 0x03)
+		if(_message.size() < 9 || _message[0] != 0xf0)
+			return;
+		// the Monomachine's own, or a document with T7-T16 (elektronData/mmLayers.h)
+		if(_message[4] != 0x03 && !elektronData::mmOwnKind({_message.begin(), _message.end()}))
 			return;
 		juce::MessageManager::callAsync([alive = std::weak_ptr<MmStudioLink*>(m_alive), m = Bytes(_message.begin(), _message.end())]
 		{

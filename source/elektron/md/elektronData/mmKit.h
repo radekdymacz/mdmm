@@ -83,6 +83,9 @@ namespace elektronData
 		uint8_t legatoAmp = 0xff, legatoFilter = 0xff, legatoLfo = 0xff;
 		uint8_t multiTrigMode = 0, multiTrigTiming = 0, splitKey = 60, splitTrack = 3;
 
+		// T7-T16 of our own engine's Monomachine (mmLayers.h); empty: the machine's six tracks
+		std::vector<MmKit> more;
+
 		bool operator==(const MmKit& _o) const;
 		bool operator!=(const MmKit& _o) const { return !(*this == _o); }
 	};

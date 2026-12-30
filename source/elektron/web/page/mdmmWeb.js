@@ -31,7 +31,7 @@
 		for (let n; (n = desk._mdmm_next());) {
 			const at = desk._mdmm_packet(), p = desk.HEAPU8.slice(at, at + n);
 			if (p[0] === OUT.machine) packets.push(p.slice(1));
-			else if (p[0] === OUT.page) { const m = JSON.parse(dec.decode(p.subarray(1))); window.gm.recv(P ? P.hear(m) : m); if (written) for (const x of m) if (x.type === "syxExport" && x.ok === false) written(null); }
+			else if (p[0] === OUT.page) { const m = JSON.parse(dec.decode(p.subarray(1))); window.gm.recv(P ? P.hear(m) : m); if (written) for (const x of m) if (x.type === "syxExport" && !x.running && written) written(null, null, x); }
 			else if (p[0] === OUT.script) fromDesk(JSON.parse(dec.decode(p.subarray(1))));
 			else if (p[0] === OUT.file) {
 				const size = new DataView(p.buffer).getUint32(1, true);
@@ -465,10 +465,12 @@
 		}
 		if (e && e.shown !== html) { e.shown = html; e.innerHTML = html; }
 	}
-	/* the file the desk writes for this export, instead of a download: {name, bytes}, or null when it has nothing to write */
+	/* the file the desk writes for this export, instead of a download: {name, bytes, leftOut: what the file has no place for},
+	   or null when it has nothing to write. The desk's word follows its file */
 	const exportSyx = req => new Promise(ok => {
 		const end = r => { clearTimeout(t); written = null; ok(r); }, t = setTimeout(() => end(null), 60000);
-		written = (name, bytes) => end(name == null ? null : { name, bytes });
+		let file = null;
+		written = (name, bytes, said) => { if (!said) file = { name, bytes }; else end(file && said.ok ? { ...file, leftOut: said.leftOut || "" } : null); };
 		toTheDesk([{ op: "syxExport", ...req }]);
 	});
 	const api = {

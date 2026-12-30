@@ -1,0 +1,256 @@
+// The Monomachine editor's desk and our own engine together, as the browser version connects them (webDesk, webMachine), but
+// compiled for this computer: what the page says on one side, what the page is told and what is heard on the other. For T7-T16
+// (elektronData/mmLayers.h), which only this pair has.
+#include "webDesk.h"
+#include "webMachine.h"
+
+#include "elektronData/json.h"
+#include "elektronData/mmJson.h"
+#include "elektronData/mmLayers.h"
+
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <map>
+
+using namespace mdmmWeb;
+namespace ed = elektronData;
+using ed::json::Value;
+
+namespace
+{
+	int g_failures = 0;
+	void check(const bool _ok, const std::string& _what)
+	{
+		std::printf("  %s %s\n", _ok ? "ok  " : "FAIL", _what.c_str());
+		g_failures += !_ok;
+	}
+
+	class Rig
+	{
+	public:
+		Rig() { page(R"([{"op":"ready"}])"); }
+
+		void page(const std::string& _batch) { m_desk->fromPage(_batch); }
+		// One command, then the time it needs; its errors, empty when it was taken.
+		std::string say(const std::string& _command, const double _ms = 400)
+		{
+			m_errors.clear();
+			page("[" + _command + "]");
+			run(_ms);
+			return m_errors;
+		}
+		void run(const double _ms)
+		{
+			for(double t = 0; t < _ms; t += 128 * 1000.0 / 44100)
+			{
+				std::array<std::array<float, 128>, Machine::g_outputs> out{};
+				std::array<float*, Machine::g_outputs> o{};
+				for(size_t i = 0; i < out.size(); ++i)
+					o[i] = out[i].data();
+				const std::array<const float*, 2> in{};
+				m_machine->render(in.data(), o.data(), 128);
+				for(const auto& c : out)
+					for(const float s : c)
+						m_peak = std::max(m_peak, std::fabs(s));
+				m_now += 128 * 1000.0 / 44100;
+				if(++m_block % 4)
+					continue;
+				for(const auto& p : m_machine->take(true))
+					m_desk->fromMachine(p.data(), p.size());
+				m_desk->step(m_now);
+				for(const auto& m : m_desk->take())
+				{
+					if(m[0] == DeskHost::g_machine)
+						m_machine->receive(m.data() + 1, m.size() - 1);
+					else if(m[0] == DeskHost::g_page)
+						hear(std::string(m.begin() + 1, m.end()));
+					else if(m[0] == DeskHost::g_file)
+						m_file = m;
+				}
+			}
+		}
+		void fromElsewhere(Bytes _message)
+		{
+			_message.insert(_message.begin(), toMachine::Midi);
+			m_machine->receive(_message.data(), _message.size());
+		}
+		float peak(const double _ms)
+		{
+			m_peak = 0;
+			run(_ms);
+			return m_peak;
+		}
+		const Value* doc(const std::string& _type, const int _slot = -1) const
+		{
+			const auto it = m_docs.find({_type, _slot});
+			return it == m_docs.end() ? nullptr : &it->second;
+		}
+		std::string types() const
+		{
+			std::string t;
+			for(const auto& [k, v] : m_docs)
+				t += k.first + " " + std::to_string(k.second) + ", ";
+			return t;
+		}
+		Bytes m_file;
+
+	private:
+		void hear(const std::string& _text)
+		{
+			const auto list = ed::json::parse(_text);
+			if(!list)
+				return;
+			for(const auto& m : list->asArray())
+			{
+				const auto* type = m.find("type");
+				const auto* slot = m.find("slot");
+				if(!type || !type->isString())
+					continue;
+				if(const auto* e = m.find("errors"); e && e->isArray())
+					for(const auto& x : e->asArray())
+						m_errors += x.asString() + "; ";
+				const auto* kind = m.find("kind");
+				m_docs[{kind && kind->isString() ? kind->asString() : type->asString(), slot && slot->isNumber() ? static_cast<int>(slot->asNumber()) : -1}] = m;
+			}
+		}
+
+		std::unique_ptr<Machine> m_machine = Machine::create(true);
+		std::unique_ptr<DeskHost> m_desk = DeskHost::create(true);
+		std::map<std::pair<std::string, int>, Value> m_docs;
+		std::string m_errors;
+		double m_now = 0;
+		uint32_t m_block = 0;
+		float m_peak = 0;
+	};
+}
+
+namespace
+{
+	// The documents the page holds, read back as documents
+	template<typename Doc, typename Read> Doc held(const Rig& _rig, const char* _kind, const int _slot, const Read& _read)
+	{
+		const auto* m = _rig.doc(_kind, _slot);
+		const auto* d = m ? m->find("doc") : nullptr;
+		std::vector<std::string> errors;
+		auto doc = d ? _read(*d, errors) : std::nullopt;
+		return doc ? *doc : Doc{};
+	}
+	ed::MmPattern pattern(const Rig& _rig) { return held<ed::MmPattern>(_rig, "pattern", 0, [](const Value& _v, auto& _e) { return ed::mmPatternFromJson(_v, _e); }); }
+	ed::MmSong song(const Rig& _rig) { return held<ed::MmSong>(_rig, "song", 0, [](const Value& _v, auto& _e) { return ed::mmSongFromJson(_v, _e); }); }
+	ed::MmKit working(const Rig& _rig) { return held<ed::MmKit>(_rig, "workingKit", 0, [](const Value& _v, auto& _e) { return ed::mmKitFromJson(_v, _e); }); }
+	ed::MmKit kit(const Rig& _rig, const int _slot) { return held<ed::MmKit>(_rig, "kit", _slot, [](const Value& _v, auto& _e) { return ed::mmKitFromJson(_v, _e); }); }
+
+	const Value* member(const Value* _v, std::initializer_list<const char*> _path)
+	{
+		for(const auto* k : _path)
+			_v = _v ? _v->find(k) : nullptr;
+		return _v;
+	}
+	int number(const Value* _v) { return _v && _v->isNumber() ? static_cast<int>(_v->asNumber()) : -1; }
+
+	void moreTracks(Rig& _r)
+	{
+		const auto took = [&](const std::string& _command, const std::string& _what, const double _ms = 400)
+		{
+			const auto e = _r.say(_command, _ms);
+			check(e.empty(), _what + (e.empty() ? "" : ": " + e));
+		};
+		check(pattern(_r).more.size() == ed::g_mmLayers && working(_r).more.size() == ed::g_mmLayers && kit(_r, 0).more.size() == ed::g_mmLayers,
+			"the page's documents have T7-T16");
+		took(R"({"op":"clearPattern","p":0})", "the pattern is cleared");
+		took(R"({"op":"length","p":0,"v":16})", "16 steps");
+		took(R"({"op":"step","p":0,"t":12,"s":0,"v":{"n":[60],"a":true,"f":true,"l":true}})", "a step on T7");
+		took(R"({"op":"step","p":0,"t":21,"s":4,"v":{"n":[48,52,55],"a":true,"f":true,"l":true}})", "a chord on T16", 1500);
+		auto p = pattern(_r);
+		check(p.more[0].notes[0][0] == 60 && p.more[1].notes[3][4] == 48 && p.more[1].chordNoteCount == 2, "the machine read both back");
+		took(R"({"op":"machine","k":0,"t":21,"model":4,"keepFx":false})", "T16 gets a machine");
+		took(R"({"op":"param","k":0,"t":21,"page":1,"i":6,"v":101})", "a value of T16");
+		took(R"({"op":"level","k":0,"t":12,"v":77})", "T7's level");
+		took(R"({"op":"route","k":0,"t":12,"out":2})", "T7's outputs");
+		took(R"({"op":"assign","k":0,"t":12,"src":4,"row":0,"page":1,"dest":2,"add":5})", "an ASSIGN row of T7 (by a dump)", 1500);
+		_r.run(1500);
+		const auto k = working(_r);
+		check(k.more[1].machines[3] == 4 && k.more[1].tracks[3].pages[1][6] == 101 && k.more[0].levels[0] == 77
+			&& ed::mmRoutingOutputs(k.more[0].routing[0]) == 2 && k.more[0].assignAdd[0][8] == 5, "the kit that plays has them all, from the machine");
+		took(R"({"op":"play"})", "PLAY", 100);
+		check(_r.peak(1500) > 0.01f, "T7 and T16 are heard");
+		for(const char* t : {"12", "21"})
+			took(std::string(R"({"op":"mute","t":)") + t + R"(,"on":true})", std::string("mute ") + t);
+		_r.run(2500);
+		check(number(member(_r.doc("machine"), {"doc", "mutes", "more"})) == 0x201, "the page is told both mutes");
+		check(_r.peak(1000) < 0.01f, "muted, the pattern is silent: " + std::to_string(_r.peak(500)));
+		took(R"({"op":"mute","t":21,"on":false})", "T16 back");
+		check(_r.peak(1500) > 0.01f, "and heard");
+		took(R"({"op":"stop"})", "STOP");
+		took(R"({"op":"stop"})", "STOP");
+		_r.run(1500);
+		took(R"({"op":"noteOn","t":14,"vel":100,"pitch":0})", "a key of T9", 0);
+		check(_r.peak(400) > 0.001f, "T9 sounds");
+		took(R"({"op":"noteOff","t":14})", "let go", 1500);
+		took(R"({"op":"lock","p":0,"t":21,"page":2,"i":0,"s":4,"v":33})", "a lock on T16");
+		took(R"({"op":"copySteps","p":0,"t":21,"from":0,"to":8})", "copy T16's steps");
+		took(R"({"op":"pasteSteps","p":0,"t":13,"from":8})", "paste them on T8", 1500);
+		p = pattern(_r);
+		check(p.more[0].notes[1][12] == 48 && ed::mmLockParams(p.more[0]).size() == 1, "with the chord's first note and the lock");
+		took(R"({"op":"trackCopy","p":0,"k":0,"t":21,"what":["notes","locks","sound"]})", "copy the track T16");
+		took(R"({"op":"trackPaste","p":0,"k":0,"to":[0,12],"what":["notes","locks","sound"]})", "paste it on T1 and T7", 1500);
+		check(working(_r).machines[0] == 4 && working(_r).more[0].machines[0] == 4 && pattern(_r).notes[0][4] == 48, "both have its sound and steps");
+		took(R"({"op":"undo"})", "undo", 1500);
+		check(working(_r).more[0].machines[0] != 4 && pattern(_r).notes[0][4] != 48, "undone");
+		took(R"({"op":"rotate","p":0,"t":12,"by":2})", "rotate T7", 1500);
+		check(pattern(_r).more[0].notes[0][2] == 60, "rotated");
+		took(R"({"op":"doublePattern","p":0})", "double the pattern", 1500);
+		p = pattern(_r);
+		check(p.length == 32 && p.more[0].notes[0][18] == 60, "T7's steps doubled too");
+		auto row = ed::json::write(member(_r.doc("song", 0), {"doc", "rows"})->asArray()[0]);
+		const std::string end = R"("kind":"end","pattern":255)";
+		row.replace(row.find(end), end.size(), R"("kind":"pattern","pattern":0)");
+		row.replace(row.find(R"("length":0)"), 10, R"("length":16)");
+		took(R"({"op":"rowInsert","s":0,"i":0,"row":)" + row + "}", "a song row", 2000);
+		row.back() = ',';
+		took(R"({"op":"rowSet","s":0,"i":0,"row":)" + row + R"("more":[{"mutes":1,"trackTranspose":[3,0,0,0,0,0]},{"mutes":8,"trackTranspose":[0,0,0,-5,0,0]}]}})",
+			"its mutes and transposes of T7-T16", 2000);
+		row.back() = '}';
+		took(R"({"op":"rowSet","s":0,"i":0,"row":)" + row + "}", "the row again, without a word about them", 2000);
+		const auto sg = song(_r);
+		check(sg.more.size() == 2 && sg.more[0].rows[0].bytes[ed::mmSongRow::g_mutes] == 1 && static_cast<int8_t>(sg.more[1].rows[0].bytes[ed::mmSongRow::g_trackTranspose + 3]) == -5,
+			"the machine has the row");
+		took(R"({"op":"saveKit"})", "SAVE KIT", 1500);
+		check(kit(_r, 0).more[1].machines[3] == 4 && kit(_r, 0).more[0].levels[0] == 77, "the stored kit has T7-T16");
+		took(R"({"op":"kitCopy","k":0})", "copy the kit");
+		took(R"({"op":"kitPaste","k":90,"force":true})", "paste it", 1500);
+		check(kit(_r, 90).more.size() == 2 && kit(_r, 90).more[1].machines[3] == 4, "the other slot has them");
+		// the machine's own dumps, asked for by an import or the plug-in's parameters, don't make the page forget T7-T16
+		_r.fromElsewhere({0xf0, 0, 0x20, 0x3c, 3, 0, 0x53, 0, 0xf7});
+		_r.run(500);
+		check(kit(_r, 0).more[1].machines[3] == 4, "a dump of the six tracks for somebody else changes nothing");
+		auto six = kit(_r, 91);
+		six.levels[2] = 99;
+		_r.fromElsewhere(ed::encodeMmKit(six));
+		_r.fromElsewhere({0xf0, 0, 0x20, 0x3c, 3, 0, 0x53, 91, 0xf7});
+		_r.run(1500);
+		check(kit(_r, 91).levels[2] == 99, "an import's kit, read back as the machine has it: the page shows what the slot holds now");
+		took(R"({"op":"syxExport"})", "export a .syx");
+		const auto* left = member(_r.doc("syxExport"), {"leftOut"});
+		check(left && left->asString().find("7-16") != std::string::npos, "the page is told what it leaves out: " + (left ? left->asString() : ""));
+		took(R"({"op":"patClear","p":0,"force":true})", "clear the pattern slot", 1500);
+		check(!ed::mmUsesLayers(pattern(_r)), "nothing is left on T7-T16");
+		check(!_r.say(R"({"op":"level","k":0,"t":7,"v":1})").empty(), "a MIDI track has no level");
+	}
+}
+
+int main(const int _argc, char** _argv)
+{
+	Rig rig;
+	rig.run(12000);
+	if(_argc > 2)
+	{
+		const auto* d = rig.doc(_argv[1], std::atoi(_argv[2]));
+		std::printf("%s\n%s\n", rig.types().c_str(), d ? ed::json::write(*d).substr(0, 6000).c_str() : "none");
+		return 0;
+	}
+	moreTracks(rig);
+	std::printf(g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);
+	return g_failures ? 1 : 0;
+}

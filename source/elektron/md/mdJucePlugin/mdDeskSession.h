@@ -1081,7 +1081,7 @@ namespace mdJucePlugin
 		{
 			using Work = SyxWork<DeskT>;
 			const auto r = Work::exportRequest(_request);
-			const auto write = [this, _file, all = r.all](const std::vector<uint8_t>& _bytes, const std::string& _words)
+			const auto write = [this, _file, r, all = r.all](const std::vector<uint8_t>& _bytes, const std::string& _words)
 			{
 				Value m = Value::object();
 				m.set("type", "syxExport");
@@ -1091,6 +1091,11 @@ namespace mdJucePlugin
 				m.set("text", ok ? "Wrote " + _file.getFileName().toStdString() + " (" + std::to_string(_bytes.size()) + " bytes): "
 					+ (all ? "every document the editor holds (" + _words + ")." : _words + ".")
 					: _bytes.empty() ? "Nothing to write: the editor holds none of what was chosen." : "The .syx could not be written.");
+				if(const auto left = Work::exportLeftOut(*m_desk, r); ok && !left.empty())
+				{
+					m.set("leftOut", left);
+					m.set("text", m.find("text")->asString() + " " + left);
+				}
 				toPage(m);
 			};
 			if(r.waves)

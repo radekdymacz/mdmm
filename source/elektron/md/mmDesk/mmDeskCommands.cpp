@@ -533,6 +533,8 @@ namespace mmDesk
 	Outcome MmMachine::cmdMute(const Value& _m, const Documents& _view)
 	{
 		const auto t = num(_m, "t");
+		if(!isTrack(t))
+			return refuse(g_noSuchTrack);
 		// B-026: a mute is the track's CC on the machine's channels: none when the base channel is OFF, and then the
 		// page must not show a mute the machine never took
 		// measured with a 2008 backup's global (CHANNEL SPAN 0): T3's mute CC muted T1 (elektronData::mmTrackChannel)
@@ -599,6 +601,14 @@ namespace mmDesk
 		}
 	}
 
+	bool MmMachine::selectTrack(const int _t)
+	{
+		if(!ed::mmIsMore(_t))
+			return pressKeys({static_cast<Key>(static_cast<int>(Key::Track1) + _t)});
+		m_port.sendSysex(ed::mmOwn(ed::MmOwn::Select, {static_cast<uint8_t>(_t)}));	// T7-T16 have no TRACK key
+		return true;
+	}
+
 	// MM-P4: POLY is the machine's audio mode, SET STATUS 0x20 (0 mono, 1 POLY), read back by status.
 	// 0.6 wave 9 (B-064): POLY plays the track in focus (the TRACK keys) with six voices and silences the other five,
 	// notes on their channels too (measured, gapProbesFirmwareTest p10). t: TRACK t first, so the track the page shows is
@@ -611,9 +621,11 @@ namespace mmDesk
 		std::string note;
 		if(const auto t = num(_m, "t"); poly && t >= 0)
 		{
+			if(!isTrack(t))
+				return refuse(g_noSuchTrack);
 			if(!m_port.pressKeys)
 				note = "POLY plays the track selected on the machine: press TRACK " + std::to_string(t + 1) + " there.";
-			else if(!pressKeys({static_cast<Key>(static_cast<int>(Key::Track1) + t)}))
+			else if(!selectTrack(t))
 				return refuse(g_panelBusy);
 			else
 				m_expectFocus = deskCore::FieldExpectation<int>::sent(t, clock());

@@ -45,7 +45,7 @@ namespace elektronData
 
 	bool MmKit::operator==(const MmKit& _o) const
 	{
-		return mmKitRaw(*this) == mmKitRaw(_o) && version == _o.version && revision == _o.revision && position == _o.position;
+		return mmKitRaw(*this) == mmKitRaw(_o) && version == _o.version && revision == _o.revision && position == _o.position && more == _o.more;
 	}
 
 	std::optional<MmKit> mmKitFromRaw(const std::vector<uint8_t>& _raw, const uint8_t _position)
@@ -66,6 +66,8 @@ namespace elektronData
 		static constexpr char g_new[8] = {'N', 'E', 'W', ' ', 'K', 'I', 'T', 0};
 		for(size_t i = 0; i < sizeof(g_new); ++i)
 			_kit.name[i] = static_cast<uint8_t>(g_new[i]);
+		for(auto& l : _kit.more)
+			l.name = _kit.name;
 		return _kit;
 	}
 
