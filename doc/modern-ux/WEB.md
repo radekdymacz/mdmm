@@ -58,6 +58,10 @@ right-click menu. With it:
   shorter one gets its command late, and both show the choice at once. Of equal length, or stopped: together.
 - One question for unsaved kit edits, whichever machine has them, before anything changes.
 - A chain goes to both only when each of its patterns is as long on one as on the other. A machine in song mode takes no patterns from the other.
+- One song for both: a row added, copied, changed, moved or taken out goes into the same song of the other machine as long as the two songs have the
+  same rows (kind, pattern, target). Repeats, tempo and the part of the pattern go along, so that a row lasts equally long on both: the shorter
+  pattern repeats. Mutes and transposes stay the machine's own. One Undo takes the row back on both. Two songs that differ are edited alone, and
+  the page says so once. Song mode, choosing a song (1 to 24) and PLAY from a row go to both too, but not where one of the two songs is empty.
 
 **Files with both machines.** EXPORT SYSEX has "Both in one file", chosen at first while the two are in sync: each desk writes its part with
 the same choice (kinds and ranges, cut to the slots it has) and the page joins them. Every message names its machine (`F0 00 20 3C 02` or

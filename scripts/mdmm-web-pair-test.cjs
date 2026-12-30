@@ -226,9 +226,39 @@ function inPage() {
 	await send(0, { op: "select", p: 0 }); await pat(0); await extended(true); await wait(600); await send(0, { op: "saveKit" }); await wait(600);
 	ck("the File key is there on both", (await Promise.all(F.map(f => f.evaluate(() => Files.on && !!document.getElementById("filekey"))))).every(Boolean));
 	/* song mode and sync off: each on its own */
-	await send(1, { op: "seqMode", song: true }); await until(() => Pair.state.sides[1].song, 4000);
+	const sync = on => p.evaluate(on => Pair.setSync(on), on);
+	await sync(false); await send(1, { op: "seqMode", song: true }); await until(() => Pair.state.sides[1].song, 4000); await sync(true);
 	await send(0, { op: "select", p: 2 }); await wait(700); ck("one in song mode: a pattern changes on its own", (await st()).sides[0].pat === 2 && (await st()).sides[1].pat !== 2);
 	await send(1, { op: "seqMode", song: false }); await until(() => !Pair.state.sides[1].song, 4000);
+	/* one song for both: song 6, empty on both, gets the same rows; the Monomachine's A02 is four times as long */
+	const S = 5, mdRow = (pattern, more) => ({ kind: "pattern", pattern, repeats: 0, start: 0, end: 16, tempo: null, mutes: [], ...more });
+	const mmRow = (pattern, more) => ({ kind: "pattern", pattern, target: 0, repeats: 0, mutes: 0, midiMutes: 0, offset: 0, length: 16, transpose: 0, trackTranspose: Array(6).fill(0), midiTranspose: Array(6).fill(0), tempo: null, x3: 0, x21: 0, ...more });
+	const rows = n => p.evaluate(n => Pair.rows(n).map(l => l && l.map(r => r.kind === "pattern" ? [r.pattern, r.repeats, r.length || r.end, r.tempo, Array.isArray(r.mutes) ? r.mutes.length : r.mutes].join(" ") : r.kind + " " + r.target).join(", ")), n);
+	const has = async (n, md, mm = md) => { let l; for (let i = 0; i < 30; i++) { l = await rows(n); if (l[0] === md && l[1] === mm) return [true, l]; await wait(100); } return [false, l]; };
+	const row = async (n, i, m, md, mm) => { const r = await send(i, m), [ok, l] = await has(m.s ?? S, md, mm); ck("one song: " + n, r.ok && ok, [r.errors, l]); };
+	for (const q of [0, 1]) { await send(0, { op: "length", p: q, v: 16 }); await send(1, { op: "length", p: q, v: q ? 64 : 16 }); } await wait(1200);
+	await row("a row added on the MD goes into both", 0, { op: "rowInsert", s: S, i: 0, row: mdRow(0) }, "0 0 16  0");
+	await row("a longer pattern on the MM: the MD's plays four times", 1, { op: "rowInsert", s: S, i: 1, row: mmRow(1, { length: 64 }) }, "0 0 16  0, 1 3 16  0", "0 0 16  0, 1 0 64  0");
+	await row("repeats and tempo in both", 0, { op: "rowSet", s: S, i: 0, row: mdRow(0, { repeats: 1, tempo: 100 }) }, "0 1 16 100 0, 1 3 16  0", "0 1 16 100 0, 1 0 64  0");
+	await row("mutes stay the machine's own", 0, { op: "rowSet", s: S, i: 0, row: mdRow(0, { repeats: 1, tempo: 100, mutes: [2] }) }, "0 1 16 100 1, 1 3 16  0", "0 1 16 100 0, 1 0 64  0");
+	await row("  one Undo for them", 0, { op: "undo" }, "0 1 16 100 0, 1 3 16  0", "0 1 16 100 0, 1 0 64  0");
+	await row("moved in both", 1, { op: "rowMove", s: S, from: 0, to: 1 }, "1 3 16  0, 0 1 16 100 0", "1 0 64  0, 0 1 16 100 0");
+	await row("  Undo on the other one takes both back", 0, { op: "undo" }, "0 1 16 100 0, 1 3 16  0", "0 1 16 100 0, 1 0 64  0");
+	await row("  and Redo", 1, { op: "redo" }, "1 3 16  0, 0 1 16 100 0", "1 0 64  0, 0 1 16 100 0");
+	await row("  Undo once more", 1, { op: "undo" }, "0 1 16 100 0, 1 3 16  0", "0 1 16 100 0, 1 0 64  0");
+	/* played: loaded, song mode and rows on both */
+	await send(0, { op: "selectSong", s: S }); await wait(1500); await send(1, { op: "seqMode", song: true });
+	ck("one song: song mode on both", await until(() => Pair.state.sides.every(s => s.song), 5000)); await wait(2500);
+	const listen = async (i, m) => { await send(i, m); await both(true); const seen = []; for (let n = 0; n < 320; n++) { const x = (await st()).sides; if (!x.some(y => y.playing)) break; const k = x.map(y => y.pat).join(); if (seen[seen.length - 1] !== k) seen.push(k); await wait(60); } return seen; };
+	const played1 = await listen(0, { op: "play" }); ck("  its rows play on both, and both end", played1.filter(x => x === "0,0" || x === "1,1").join(" ").endsWith("0,0 1,1") && (await st()).sides.every(x => !x.playing), played1);
+	await send(0, { op: "stop" }); await both(false); await wait(500);
+	await send(0, { op: "playFrom", i: 1 }); await wait(700); await both(true);
+	ck("  from row 2 on both", (await st()).sides.every(x => x.pat === 1), (await st()).sides); await send(0, { op: "stop" }); await both(false);
+	await send(1, { op: "seqMode", song: false }); ck("  pattern mode on both", await until(() => Pair.state.sides.every(s => !s.song), 5000));
+	/* songs that differ are edited alone */
+	await sync(false); await send(1, { op: "rowDelete", s: S, i: 1 }); await sync(true); await wait(300);
+	await row("two that differ stay as they are", 0, { op: "rowInsert", s: S, i: 2, row: mdRow(4) }, "0 1 16 100 0, 1 3 16  0, 4 0 16  0", "0 1 16 100 0");
+	await sync(false); for (const i of [0, 1]) await send(i, { op: "songClear", s: S, force: true }); await send(0, { op: "selectSong", s: 0 }); await send(1, { op: "loadSong", s: 0 }); await wait(1500); for (const i of [0, 1]) await send(i, { op: "tempo", bpm: 160 }); await wait(500); await sync(true); await send(0, { op: "select", p: 0, force: true }); await pat(0); await wait(600);
 	const alone = await send(0, { op: "chain", patterns: [0, 1] }); await wait(500);
 	await p.keyboard.press("Space"); await both(true); await wait(400); let own = false; for (let i = 0; i < 40 && !own; i++) { await wait(100); const x = (await st()).sides; own = x[0].pat === 1 && x[1].pat !== 1; } ck("a chain of unequal lengths stays on its machine", own, [(await st()).sides.map(s => s.pat), alone]); await p.keyboard.press("Space"); await both(false); await send(0, { op: "chainClear" }); await wait(300);
 	/* of equal lengths, from stop, and played again while it plays: both follow it (a stop before the start would end the Monomachine's) */
