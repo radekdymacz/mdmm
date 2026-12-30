@@ -3179,7 +3179,7 @@
 			],
 			"mod": "alt",
 			"group": "Pattern",
-			"does": "Click: delete a note, the earlier note runs on to the next trig or NOTE OFF, as on the machine; no NOTE OFF is written or taken away (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step",
+			"does": "Click: delete a note and the NOTE OFF that ends it, the earlier note runs on to the next trig or NOTE OFF, as on the machine (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step",
 			"area": "Roll"
 		},
 		{

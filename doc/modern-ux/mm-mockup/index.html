@@ -5437,8 +5437,8 @@ Keys.bind({id:"zoom-reset",short:"Zoom 100 %",scope:"any",keys:["0"],mod:"cmd",g
      (LEN 1-126, at every tempo); LEN 127 lasts until a NOTE OFF trig. The track's next trig ends a note before its
      LEN does, as on a synth track.
    So a note can only be drawn up to the track's next trig; a NOTE OFF the drawn length no longer needs is taken away,
-   and a removed note leaves a gap the note before it runs on through, as on the machine (I-037, 0.8: no NOTE OFF is
-   written where the removed one began, and none is taken away: a NOTE OFF goes only when its own step is cleared). */
+   and a removed note takes the NOTE OFF that ends it along and puts back the ones it was drawn over: a click adds a note,
+   a click on it leaves the track as it was. The note before it runs on to the next trig or NOTE OFF (I-037). */
 const MmRoll=(()=>{
  const TICKS=6,LEN_MAX=126,LEN_HOLD=127;
  const trig=st=>!!st&&!st.off;
@@ -5464,10 +5464,14 @@ const MmRoll=(()=>{
   const off=(!midi||lock===LEN_HOLD||(lock==null&&midi.kitLen===LEN_HOLD))&&L<r?(s+L)%len:-1;
   for(const i of offs)if(i!==off)out.push([i,null]);if(off>=0&&!steps[off]?.off)out.push([off,{off:1}]);
   return midi?{steps:out,len:lock,L}:{steps:out,L}}
- /* a removed note (I-037): its own step goes and nothing else is written or taken away, as on the machine: a NOTE OFF
-    is a step of its own and stays, wherever it is. The note before it runs on to the next trig or NOTE OFF (a MIDI
-    note keeps its LEN) */
- function remove(steps,len,s){return[[s,null]]}
+ /* a removed note: its step goes, and the NOTE OFF that ends it. own, what the page knows of the note: off, the NOTE OFF
+    its drawing left (when it is not there: the one that ends it), over, the steps whose NOTE OFF was there before the
+    drawing (they are put back, up to the next trig), keep(step), a NOTE OFF set by hand (it stays), held: false for a MIDI
+    note that ends by its LEN (no NOTE OFF is its own). A note before it runs on to the next trig or NOTE OFF (I-037) */
+ function remove(steps,len,s,own={}){const near=k=>nextTrig(steps,len,s)>(k>s?k:k+len),over=(own.over||[]).filter(k=>k===s||!trig(steps[k])&&near(k));
+  const off=own.off>=0&&steps[own.off]?.off&&near(own.off)?own.off:own.held===false?-1:closer(steps,len,s),out=[[s,over.includes(s)?{off:1}:null]];
+  if(off>=0&&!over.includes(off)&&!own.keep?.(off))out.push([off,null]);
+  for(const k of over)if(k!==s&&!steps[k])out.push([k,{off:1}]);return out}
  /* the steps a selection of the note on s takes: from its trig to its end, its closing NOTE OFF too (so a copy carries
     where it ends); not past the pattern's end */
  function span(steps,len,s,midi){const c=closer(steps,len,s);const e=c>s?c+1:Math.min(len,Math.ceil(end(steps,len,s,midi)));return{from:s,to:Math.max(s+1,e)}}
@@ -7519,7 +7523,7 @@ function syncScroll(){const a=$("#seqscroll"),b=$("#lanescroll");if(!a||!b)retur
 function refreshRow(t){redraw();return;const gate={},am=ampSteps(t);noteSpans(t).forEach(sp=>{for(let k=sp.s;k<sp.e;k++)gate[k]=(k===sp.s?(sp.e-sp.s>1?"gs":"g1"):k===sp.e-1?"ge":"gm")+(k-sp.s>=am?" gd":"")});$$(`.mst[data-t="${t}"]`).forEach(b=>{const s=+b.dataset.s,st=trk(t).steps[s];b.className=stepCls(t,s);b.setAttribute("aria-pressed",!!st);b.title=stepTitle(t,s,st);b.innerHTML=`<span class="nt">${stepText(t,s,st)}</span>${gate[s]?`<span class="gt ${gate[s]}"></span>`:""}`})}
 function rerenderSeq(){const sl=$("#seqscroll")?.scrollLeft||0;renderRail();renderSeq();const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));movePH(false)}
 function clickStep(t,s,e){const tr=trk(t),st=tr.steps[s];
- if(e.shiftKey){tr.steps[s]=st?.off?null:{off:1};if(!st?.off)clearStepLocks(t,s)}
+ if(e.shiftKey){tr.steps[s]=st?.off?null:{off:1};handOff(t,s);if(!st?.off)clearStepLocks(t,s)}
  else if(e.altKey&&!isMidiT(t)){if(!st||st.off)tr.steps[s]={n:[lastNote(t,s)],a:0,f:0,l:0};else{const k=stepKind(st);Object.assign(st,k==="full"?{a:0,f:0,l:0}:{a:1,f:1,l:1})}}
  else{if(st&&!st.off){tr.steps[s]=null;clearStepLocks(t,s)}else tr.steps[s]=note(lastNote(t,s))}
  editStep(t,s);renderTop();if(t!==S.sel){S.sel=t;stepFocus();autoRange(t);render()}else rerenderSeq()}
@@ -7702,13 +7706,24 @@ Keys.bind({id:"roll-length",scope:"seq",area:"Roll",keys:["drag a note's end"],g
 const midiOf=t=>isMidiT(t)?{kitLen:trk(t).v.MID[0]}:null;
 /* changes ([step, value]) into the view; the steps changed */
 function rollPut(t,changes){const tr=trk(t);for(const[k,v] of changes){tr.steps[k]=v;if(!v||v.off){tr.slide.delete(k);clearStepLocks(t,k)}}return changes.map(([k])=>k)}
+/* which NOTE OFFs are a note's own (the machine does not say): rollOwn, by a note drawn or lengthened here, the one that ends it
+   and the steps that had one before (MmRoll.remove); handOffs, the ones set by hand (alt-click, shift-click, the step menu):
+   they stay when the note before them goes. By pattern, track and step; gone with the page: then the NOTE OFF that ends a
+   note is its own */
+const rollOwn=new Map(),handOffs=new Set(),offKey=(t,s)=>S.pat+"|"+t+"|"+s;
+function handOff(t,s){trk(t).steps[s]?.off?handOffs.add(offKey(t,s)):handOffs.delete(offKey(t,s))}
+/* the NOTE OFF that ends the note on s, or -1 (a MIDI note ends by its LEN, unless that is 127) */
+function rollCloser(t,s){return isMidiT(t)&&midiLenOf(t,s)<MmRoll.LEN_HOLD?-1:MmRoll.closer(trk(t).steps,S.len,s)}
 /* the note on s lasts L steps (MmRoll.setLen): its NOTE OFFs and, on a MIDI track, its LEN lock. The steps changed,
    whether a lock did, the length it got (at most to the next trig) and the NOTE OFF it put down (-1: none) */
-function rollLen(t,s,L){const r=MmRoll.setLen(trk(t).steps,S.len,s,L,midiOf(t)),off=(r.steps.find(([,v])=>v&&v.off)||[-1])[0],touched=rollPut(t,r.steps);let lock=false;
+function rollLen(t,s,L){const st=trk(t).steps,at=offKey(t,s),own=rollOwn.get(at)||{off:rollCloser(t,s),over:[]},was=st.map(x=>!!x?.off);
+ const r=MmRoll.setLen(st,S.len,s,L,midiOf(t)),off=(r.steps.find(([,v])=>v&&v.off)||[-1])[0],touched=rollPut(t,r.steps);let lock=false;
+ for(const[k,v] of r.steps)if(v)handOffs.delete(offKey(t,k));else if(k!==own.off)own.over.push(k);
+ {const o=MmRoll.closer(st,S.len,s);if(o>=0&&was[o]&&o!==own.off)own.over.push(o);own.off=o;rollOwn.set(at,own)}
  if(isMidiT(t)){const key=lkKey(t,"MID.0"),m=S.locks.get(key),had=m?.get(s);if(r.len==null){if(had!=null){m.delete(s);if(!m.size)S.locks.delete(key);lock=true}}else if(had!==r.len&&setLock(t,"MID.0",s,r.len))lock=true}
  return{touched,lock,L:r.L,off}}
-/* a note removed as a person means it (a click on it, Alt-click, the erase drag): the machine's way (MmRoll.remove, I-037): no NOTE OFF is written, the earlier note runs on to the next trig or NOTE OFF */
-function rollRemove(t,s){return rollPut(t,MmRoll.remove(trk(t).steps,S.len,s))}
+/* a note removed as a person means it (a click on it, Alt-click, the erase drag): its own NOTE OFF goes too, one it was drawn over is back, one set by hand stays (MmRoll.remove); the earlier note runs on to the next trig or NOTE OFF */
+function rollRemove(t,s){return rollPut(t,MmRoll.remove(trk(t).steps,S.len,s,{...rollOwn.get(offKey(t,s)),keep:k=>handOffs.has(offKey(t,k)),held:!isMidiT(t)||midiLenOf(t,s)>=MmRoll.LEN_HOLD}))}
 /* the note under the pointer deleted (one chord note of several: just that pitch); the steps changed */
 function rollDelNote(t,h){const st=trk(t).steps[h.s];if(h.k>0||(st.n&&st.n.length>1)){st.n.splice(h.k,1);return[h.s]}return rollRemove(t,h.s)}
 /* B-179: the length a new note on track t gets. With the arpeggiator on (KEY, SID, ADD) a synth track's note is drawn as
@@ -7717,13 +7732,13 @@ function rollDelNote(t,h){const st=trk(t).steps[h.s];if(h.k>0||(st.n&&st.n.lengt
    arp does not repeat a single note". Dragging the note's end still gives it a NOTE OFF. */
 function drawLen(t){return !isMidiT(t)&&trk(t).arp.MODE>0?S.len:S.rollLen}
 /* a new note on step s at pitch n that lasts the draw length */
-function rollAdd(t,s,n){trk(t).steps[s]=note(n);const r=rollLen(t,s,drawLen(t));return{touched:new Set([s,...r.touched]),lock:r.lock,off:r.off}}
+function rollAdd(t,s,n){const st=trk(t).steps;rollOwn.set(offKey(t,s),{off:-1,over:st[s]?.off?[s]:[]});st[s]=note(n);const r=rollLen(t,s,drawLen(t));return{touched:new Set([s,...r.touched]),lock:r.lock,off:r.off}}
 function rollDown(c,e){if(e.button!==0)return;const t=+c.dataset.t;if(t!==S.sel){select(t);return}
  {const G=laneGeom(c);if(e.button===0&&onKeys(c,G,e)){const n=rollRow(c,G,e);if(n==null)return;if(isMidiT(t)){kbTell("midi","The keys play the synth tracks: a MIDI track's notes go to the MIDI OUT only.");return}rollDrag={mode:"key",t,c};rollKey(t,n);drawEd(c);return}}
  const h=laneHit(c,e);if(!h)return;const tr=trk(t);
  if(e.metaKey||e.ctrlKey)return;	/* ⌘ selects (77-select.js), Ctrl on a Mac is the step menu's; the fill is in the step menu (K7) */
  if(h.k>=0&&e.altKey){const st=tr.steps[h.s];let touched;touched=rollDelNote(t,h);rollDrag={mode:"erase",s:h.s,c,last:h.s,touched:new Set(touched)};redraw();return}
- if(h.k<0&&e.altKey){const st=tr.steps[h.cell];if(!st||st.off){tr.steps[h.cell]=st?.off?null:{off:1};editStep(t,h.cell);rerenderSeq()}return}
+ if(h.k<0&&e.altKey){const st=tr.steps[h.cell];if(!st||st.off){tr.steps[h.cell]=st?.off?null:{off:1};handOff(t,h.cell);editStep(t,h.cell);rerenderSeq()}return}
  if(h.k>=0&&h.edge){rollDrag={mode:"len",s:h.s,k:h.k,c,wrap:!!h.wrap,touched:new Set([h.s]),lock:false,L:null};return}
  if(h.k>=0){rollSelectDown(c,e,h);return}	/* a note: its end lengthens it (above), its body moves it, across the steps or its pitch up or down; an empty place draws */
  const st=tr.steps[h.cell];
@@ -8408,7 +8423,7 @@ function selTrigs(){const x=selShown();if(!x)return false;let on=false;
    every selected step, off when each has it (the machine keeps both per step, trig or not: they do something on a trig) */
 function selMark(kind){const x=selShown();if(!x)return false;const cells=[];
  for(const t of selT(x))for(let s=x.from;s<x.to;s++)cells.push([t,s,trk(t).steps[s]]);
- if(kind==="noteoff"){const on=cells.some(([,,st])=>!st?.off);selSteps(x,(t,tr)=>{for(let s=x.from;s<x.to;s++){tr.steps[s]=on?{off:1}:tr.steps[s]?.off?null:tr.steps[s];if(on){tr.slide.delete(s);clearStepLocks(t,s)}}});return true}
+ if(kind==="noteoff"){const on=cells.some(([,,st])=>!st?.off);selSteps(x,(t,tr)=>{for(let s=x.from;s<x.to;s++){tr.steps[s]=on?{off:1}:tr.steps[s]?.off?null:tr.steps[s];handOff(t,s);if(on){tr.slide.delete(s);clearStepLocks(t,s)}}});return true}
  if(kind==="trigless"){const syn=cells.filter(([t])=>!isMidiT(t));if(!syn.length){toast("A MIDI track has no trigless trigs (no envelopes).");return true}
   const on=syn.some(([,,st])=>stepKind(st)!=="trigless");
   selSteps(x,(t,tr)=>{if(isMidiT(t))return;for(let s=x.from;s<x.to;s++){const st=tr.steps[s];
@@ -10939,7 +10954,7 @@ Keys.bind({id:"mkey-prepare",scope:"any",area:"Tracks",keys:["M key"],mod:"shift
 Keys.bind({id:"ms-paint",scope:"any",area:"Tracks",keys:["drag M / S keys"],group:"Anywhere",does:"Mute (solo) or unmute every track the drag crosses, as the first key became"});
 Keys.bind({id:"roll-chord",scope:"seq",area:"Roll",keys:["roll"],mod:"shift",group:"Pattern",does:"Click: a chord note on the step"});
 Keys.bind({id:"roll-paint",scope:"seq",area:"Roll",keys:["roll"],group:"Pattern",does:"Click an empty step: a note there, as long as the Len key says; drag it up or down for its pitch, sideways to paint that note on every empty step crossed (the last one as long as the Len key says; one undo step)."});
-Keys.bind({id:"roll-erase",scope:"seq",area:"Roll",keys:["roll"],mod:"alt",group:"Pattern",does:"Click: delete a note, the earlier note runs on to the next trig or NOTE OFF, as on the machine; no NOTE OFF is written or taken away (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step"});
+Keys.bind({id:"roll-erase",scope:"seq",area:"Roll",keys:["roll"],mod:"alt",group:"Pattern",does:"Click: delete a note and the NOTE OFF that ends it, the earlier note runs on to the next trig or NOTE OFF, as on the machine (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step"});
 Keys.bind({id:"roll-delete-note",scope:"seq",area:"Roll",keys:["note"],group:"Pattern",does:"Click a note: delete it (one undo step). Drag it: move it. To select it: ⌘-click (then ↑ / ↓ its pitch, ⇧ an octave)"});
 Keys.bind({id:"lane-draw",scope:"seq",area:"Lock lane",keys:["lock lane"],group:"Pattern",does:"Drag over the bars: lock the lane's parameter on each step with a trig"});
 Keys.bind({id:"lane-erase",scope:"seq",area:"Lock lane",keys:["lock lane"],mod:"alt",group:"Pattern",does:"Drag: erase locks"});

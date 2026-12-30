@@ -2147,7 +2147,6 @@ const MmJourneys = (() => {
 	/* ---------- 0.8: a note deleted leaves a gap (I-037); a click on a note deletes it, a ⌘-click selects it and the arrows move it (Radek, 2026-12-30) ---------- */
 	const noteOf = (t, s) => S().tracks[t].steps[s]?.n?.[0];
 	/* the NOTE OFFs after the first note alone (c.o1), the second drawn over its NOTE OFF and then deleted: its own NOTE OFF (run[4]) stays, the first note's (run[2]) was overwritten */
-	const after1 = c => [...c.o1.filter(x => x !== c.run[2]), c.run[4]].sort((a, b) => a - b);
 	const deleteGap = {
 		name: "mm-roll-delete-gap", proves: [],
 		steps: [
@@ -2158,13 +2157,19 @@ const MmJourneys = (() => {
 				machine: c => ok(arpIsOff(c) && trigsOf(c.t).includes(c.run[0]) && offsOf(c.t).includes(c.run[2]), `arp OFF ${arpIsOff(c)} (B-179), trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
 			{ say: "click the step where it ends: a second note of two steps, the first now runs into it", act: (u, c) => { c.o1 = offsOf(c.t); clickAt(u, c.t, c.run[2], c.n); },
 				machine: c => ok(trigsOf(c.t).includes(c.run[2]) && !offsOf(c.t).includes(c.run[2]) && offsOf(c.t).includes(c.run[4]), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
-			{ say: "click the second note: it is deleted: no NOTE OFF is written where it began and its own NOTE OFF stays (the first note keeps sounding, now to that NOTE OFF, as on the machine)", act: async (u, c) => { if (S().stepSel) clearSel(); await sleep(100); clickAt(u, c.t, c.run[2], c.n); },
-				screen: c => ok(!S().tracks[c.t].steps[c.run[2]] && !!S().tracks[c.t].steps[c.run[4]]?.off && !S().stepSel, `steps ${JSON.stringify(S().tracks[c.t].steps.slice(c.run[0], c.run[4] + 1))}, selection ${JSON.stringify(S().stepSel)}`),
-				machine: c => ok(!trigsOf(c.t).includes(c.run[2]) && trigsOf(c.t).includes(c.run[0]) && same(offsOf(c.t), after1(c)), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")} (with the first note alone: ${c.o1.join(",")}), run ${c.run.join(",")}`), within: 15000 },
+			{ say: "click the second note: it is deleted, its own NOTE OFF too, and the first note's NOTE OFF is back", act: async (u, c) => { if (S().stepSel) clearSel(); await sleep(100); clickAt(u, c.t, c.run[2], c.n); },
+				screen: c => ok(!!S().tracks[c.t].steps[c.run[2]]?.off && !S().tracks[c.t].steps[c.run[4]] && !S().stepSel, `steps ${JSON.stringify(S().tracks[c.t].steps.slice(c.run[0], c.run[4] + 1))}, selection ${JSON.stringify(S().stepSel)}`),
+				machine: c => ok(!trigsOf(c.t).includes(c.run[2]) && trigsOf(c.t).includes(c.run[0]) && same(offsOf(c.t), c.o1), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")} (with the first note alone: ${c.o1.join(",")}), run ${c.run.join(",")}`), within: 15000 },
 			{ say: "Cmd+Z: the second note and its NOTE OFF are back, one undo step", act: u => { blur(); u.key("z", { cmd: true }); },
 				machine: c => ok(trigsOf(c.t).includes(c.run[2]) && offsOf(c.t).includes(c.run[4]) && !offsOf(c.t).includes(c.run[2]), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
-			{ say: "Alt-click the second note: the same, no NOTE OFF written or taken away", act: (u, c) => { if (S().stepSel) clearSel(); const p = rollAt(c.t, c.run[2], c.n); u.click(p.c, { alt: true }, p.fx, p.fy); },
-				machine: c => ok(!trigsOf(c.t).includes(c.run[2]) && same(offsOf(c.t), after1(c)), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
+			{ say: "Alt-click the second note: the same", act: (u, c) => { if (S().stepSel) clearSel(); const p = rollAt(c.t, c.run[2], c.n); u.click(p.c, { alt: true }, p.fx, p.fy); },
+				machine: c => ok(!trigsOf(c.t).includes(c.run[2]) && same(offsOf(c.t), c.o1), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
+			{ say: "click the first note: the track is as it was before the first click", act: (u, c) => { if (S().stepSel) clearSel(); clickAt(u, c.t, c.run[0], c.n); },
+				machine: c => ok(same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}, before ${c.o0.join(",")}`), within: 15000 },
+			{ say: "Alt-click an empty step: a NOTE OFF set by hand", act: (u, c) => { const p = rollAt(c.t, c.run[3], c.n); u.click(p.c, { alt: true }, p.fx, p.fy); },
+				machine: c => ok(offsOf(c.t).includes(c.run[3]), `NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
+			{ say: "click a note before it, then click it away: the NOTE OFF set by hand is there, no other", act: async (u, c) => { clickAt(u, c.t, c.run[1], c.n); await sleep(1500); c.mid = trigsOf(c.t).includes(c.run[1]); clickAt(u, c.t, c.run[1], c.n); },
+				machine: c => ok(c.mid && same(trigsOf(c.t), c.t0) && same(offsOf(c.t), [...c.o0, c.run[3]].sort((a, b) => a - b)), `note ${c.mid}, trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 },
 			{ say: "Cmd+Z until the track is as before", act: async (u, c) => { await undoUntil(u, () => same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0), 9); },
 				machine: c => ok(same(trigsOf(c.t), c.t0) && same(offsOf(c.t), c.o0), `trigs ${trigsOf(c.t).join(",")}, NOTE OFFs ${offsOf(c.t).join(",")}`), within: 15000 }
 		],

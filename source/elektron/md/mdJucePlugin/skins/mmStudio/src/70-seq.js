@@ -115,7 +115,7 @@ function syncScroll(){const a=$("#seqscroll"),b=$("#lanescroll");if(!a||!b)retur
 function refreshRow(t){redraw();return;const gate={},am=ampSteps(t);noteSpans(t).forEach(sp=>{for(let k=sp.s;k<sp.e;k++)gate[k]=(k===sp.s?(sp.e-sp.s>1?"gs":"g1"):k===sp.e-1?"ge":"gm")+(k-sp.s>=am?" gd":"")});$$(`.mst[data-t="${t}"]`).forEach(b=>{const s=+b.dataset.s,st=trk(t).steps[s];b.className=stepCls(t,s);b.setAttribute("aria-pressed",!!st);b.title=stepTitle(t,s,st);b.innerHTML=`<span class="nt">${stepText(t,s,st)}</span>${gate[s]?`<span class="gt ${gate[s]}"></span>`:""}`})}
 function rerenderSeq(){const sl=$("#seqscroll")?.scrollLeft||0;renderRail();renderSeq();const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));movePH(false)}
 function clickStep(t,s,e){const tr=trk(t),st=tr.steps[s];
- if(e.shiftKey){tr.steps[s]=st?.off?null:{off:1};if(!st?.off)clearStepLocks(t,s)}
+ if(e.shiftKey){tr.steps[s]=st?.off?null:{off:1};handOff(t,s);if(!st?.off)clearStepLocks(t,s)}
  else if(e.altKey&&!isMidiT(t)){if(!st||st.off)tr.steps[s]={n:[lastNote(t,s)],a:0,f:0,l:0};else{const k=stepKind(st);Object.assign(st,k==="full"?{a:0,f:0,l:0}:{a:1,f:1,l:1})}}
  else{if(st&&!st.off){tr.steps[s]=null;clearStepLocks(t,s)}else tr.steps[s]=note(lastNote(t,s))}
  editStep(t,s);renderTop();if(t!==S.sel){S.sel=t;stepFocus();autoRange(t);render()}else rerenderSeq()}
@@ -298,13 +298,24 @@ Keys.bind({id:"roll-length",scope:"seq",area:"Roll",keys:["drag a note's end"],g
 const midiOf=t=>isMidiT(t)?{kitLen:trk(t).v.MID[0]}:null;
 /* changes ([step, value]) into the view; the steps changed */
 function rollPut(t,changes){const tr=trk(t);for(const[k,v] of changes){tr.steps[k]=v;if(!v||v.off){tr.slide.delete(k);clearStepLocks(t,k)}}return changes.map(([k])=>k)}
+/* which NOTE OFFs are a note's own (the machine does not say): rollOwn, by a note drawn or lengthened here, the one that ends it
+   and the steps that had one before (MmRoll.remove); handOffs, the ones set by hand (alt-click, shift-click, the step menu):
+   they stay when the note before them goes. By pattern, track and step; gone with the page: then the NOTE OFF that ends a
+   note is its own */
+const rollOwn=new Map(),handOffs=new Set(),offKey=(t,s)=>S.pat+"|"+t+"|"+s;
+function handOff(t,s){trk(t).steps[s]?.off?handOffs.add(offKey(t,s)):handOffs.delete(offKey(t,s))}
+/* the NOTE OFF that ends the note on s, or -1 (a MIDI note ends by its LEN, unless that is 127) */
+function rollCloser(t,s){return isMidiT(t)&&midiLenOf(t,s)<MmRoll.LEN_HOLD?-1:MmRoll.closer(trk(t).steps,S.len,s)}
 /* the note on s lasts L steps (MmRoll.setLen): its NOTE OFFs and, on a MIDI track, its LEN lock. The steps changed,
    whether a lock did, the length it got (at most to the next trig) and the NOTE OFF it put down (-1: none) */
-function rollLen(t,s,L){const r=MmRoll.setLen(trk(t).steps,S.len,s,L,midiOf(t)),off=(r.steps.find(([,v])=>v&&v.off)||[-1])[0],touched=rollPut(t,r.steps);let lock=false;
+function rollLen(t,s,L){const st=trk(t).steps,at=offKey(t,s),own=rollOwn.get(at)||{off:rollCloser(t,s),over:[]},was=st.map(x=>!!x?.off);
+ const r=MmRoll.setLen(st,S.len,s,L,midiOf(t)),off=(r.steps.find(([,v])=>v&&v.off)||[-1])[0],touched=rollPut(t,r.steps);let lock=false;
+ for(const[k,v] of r.steps)if(v)handOffs.delete(offKey(t,k));else if(k!==own.off)own.over.push(k);
+ {const o=MmRoll.closer(st,S.len,s);if(o>=0&&was[o]&&o!==own.off)own.over.push(o);own.off=o;rollOwn.set(at,own)}
  if(isMidiT(t)){const key=lkKey(t,"MID.0"),m=S.locks.get(key),had=m?.get(s);if(r.len==null){if(had!=null){m.delete(s);if(!m.size)S.locks.delete(key);lock=true}}else if(had!==r.len&&setLock(t,"MID.0",s,r.len))lock=true}
  return{touched,lock,L:r.L,off}}
-/* a note removed as a person means it (a click on it, Alt-click, the erase drag): the machine's way (MmRoll.remove, I-037): no NOTE OFF is written, the earlier note runs on to the next trig or NOTE OFF */
-function rollRemove(t,s){return rollPut(t,MmRoll.remove(trk(t).steps,S.len,s))}
+/* a note removed as a person means it (a click on it, Alt-click, the erase drag): its own NOTE OFF goes too, one it was drawn over is back, one set by hand stays (MmRoll.remove); the earlier note runs on to the next trig or NOTE OFF */
+function rollRemove(t,s){return rollPut(t,MmRoll.remove(trk(t).steps,S.len,s,{...rollOwn.get(offKey(t,s)),keep:k=>handOffs.has(offKey(t,k)),held:!isMidiT(t)||midiLenOf(t,s)>=MmRoll.LEN_HOLD}))}
 /* the note under the pointer deleted (one chord note of several: just that pitch); the steps changed */
 function rollDelNote(t,h){const st=trk(t).steps[h.s];if(h.k>0||(st.n&&st.n.length>1)){st.n.splice(h.k,1);return[h.s]}return rollRemove(t,h.s)}
 /* B-179: the length a new note on track t gets. With the arpeggiator on (KEY, SID, ADD) a synth track's note is drawn as
@@ -313,13 +324,13 @@ function rollDelNote(t,h){const st=trk(t).steps[h.s];if(h.k>0||(st.n&&st.n.lengt
    arp does not repeat a single note". Dragging the note's end still gives it a NOTE OFF. */
 function drawLen(t){return !isMidiT(t)&&trk(t).arp.MODE>0?S.len:S.rollLen}
 /* a new note on step s at pitch n that lasts the draw length */
-function rollAdd(t,s,n){trk(t).steps[s]=note(n);const r=rollLen(t,s,drawLen(t));return{touched:new Set([s,...r.touched]),lock:r.lock,off:r.off}}
+function rollAdd(t,s,n){const st=trk(t).steps;rollOwn.set(offKey(t,s),{off:-1,over:st[s]?.off?[s]:[]});st[s]=note(n);const r=rollLen(t,s,drawLen(t));return{touched:new Set([s,...r.touched]),lock:r.lock,off:r.off}}
 function rollDown(c,e){if(e.button!==0)return;const t=+c.dataset.t;if(t!==S.sel){select(t);return}
  {const G=laneGeom(c);if(e.button===0&&onKeys(c,G,e)){const n=rollRow(c,G,e);if(n==null)return;if(isMidiT(t)){kbTell("midi","The keys play the synth tracks: a MIDI track's notes go to the MIDI OUT only.");return}rollDrag={mode:"key",t,c};rollKey(t,n);drawEd(c);return}}
  const h=laneHit(c,e);if(!h)return;const tr=trk(t);
  if(e.metaKey||e.ctrlKey)return;	/* ⌘ selects (77-select.js), Ctrl on a Mac is the step menu's; the fill is in the step menu (K7) */
  if(h.k>=0&&e.altKey){const st=tr.steps[h.s];let touched;touched=rollDelNote(t,h);rollDrag={mode:"erase",s:h.s,c,last:h.s,touched:new Set(touched)};redraw();return}
- if(h.k<0&&e.altKey){const st=tr.steps[h.cell];if(!st||st.off){tr.steps[h.cell]=st?.off?null:{off:1};editStep(t,h.cell);rerenderSeq()}return}
+ if(h.k<0&&e.altKey){const st=tr.steps[h.cell];if(!st||st.off){tr.steps[h.cell]=st?.off?null:{off:1};handOff(t,h.cell);editStep(t,h.cell);rerenderSeq()}return}
  if(h.k>=0&&h.edge){rollDrag={mode:"len",s:h.s,k:h.k,c,wrap:!!h.wrap,touched:new Set([h.s]),lock:false,L:null};return}
  if(h.k>=0){rollSelectDown(c,e,h);return}	/* a note: its end lengthens it (above), its body moves it, across the steps or its pitch up or down; an empty place draws */
  const st=tr.steps[h.cell];

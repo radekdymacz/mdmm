@@ -71,7 +71,7 @@ In grid recording you place notes on the steps of a pattern one by one. The mach
 3. Click an empty step in the roll. A note goes on it, as long as the note length key says. That is the key with a note on it, at the left of the row over the roll.
 4. Drag the end of the note to make it longer or shorter, drag it up or down to change its pitch, or sideways to move it.
 
-Click a note to delete it. Drag a note to move it. Hold [⌘] and click a note to select it. With one note selected, [↑] and [↓] change its pitch by a semitone. Deleting a note writes no NOTE OFF: the note before it runs on to the next trig or NOTE OFF, as on the machine.
+Click a note to delete it. Drag a note to move it. Hold [⌘] and click a note to select it. With one note selected, [↑] and [↓] change its pitch by a semitone. The NOTE OFF that ends the note goes too. The note before it runs on to the next trig or NOTE OFF, as on the machine.
 
 To paint the same note on several steps, drag sideways. The steps you cross get the note. A drag is one undo step. Hold [⌥] and drag over the notes to erase them, which is also one undo step.
 

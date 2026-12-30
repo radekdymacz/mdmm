@@ -548,11 +548,11 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 		"a removed note the note on 5 ran into (I-037): gone, and no NOTE OFF in its place: " + o.map(args).join("; "));
 	const sp = M.noteSpans(0).find(x => x.s === 4);
 	check(sp && (sp.e > 8 || sp.wrap > 0), "the note before runs on through the gap, as the machine plays it: " + JSON.stringify(sp && { s: sp.s, e: sp.e, wrap: sp.wrap }));
-	/* a NOTE OFF is a step of its own: removing the note it closed leaves it (the machine's way) */
+	/* the NOTE OFF that ends a removed note goes with it */
 	put(0, { 4: N(50), 8: N(52), 10: { off: 1 } });
 	const ch2 = M.rollRemove(0, 8); M.editSpan(0, new Set(ch2), true);
 	o = take();
-	check(!T().steps[8] && T().steps[10]?.off && o.length === 1, "removing a note keeps the NOTE OFF on 11 (nothing else changes): " + o.map(args).join("; "));
+	check(!T().steps[8] && !T().steps[10] && o.length === 1, "removing a note takes its NOTE OFF on 11 along: " + o.map(args).join("; "));
 	/* a chord: deleting one pitch of the step keeps the step; the last one takes the step */
 	put(0, { 4: { n: [50, 54], a: 1, f: 1, l: 1 }, 10: null });
 	M.rollDelNote(0, { s: 4, k: 1 });
