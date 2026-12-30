@@ -109,7 +109,7 @@ const TopFit = (() => {
 })();
 
 /* A message stands on the display's lower line, never over the controls: #toast is laid on that line when it shows; one
-   longer than the line grows upwards over the display. With no display to see (the header scrolled away) it stays at
+   longer than the line takes the whole height of the display. With no display to see (the header scrolled away) it stays at
    the window's lower edge (the stylesheet's place). */
 function toastAt(e) {
 	const line = document.querySelector(".lcdpanel .row2"), r = line && line.getBoundingClientRect();
@@ -118,4 +118,7 @@ function toastAt(e) {
 	/* the page's own zoom: px asked for against px drawn */
 	e.style.cssText = "left:0;width:100px"; const k = e.getBoundingClientRect().width / 100 || 1, px = v => (v / k).toFixed(2) + "px";
 	e.style.cssText = `left:${px(r.left)};width:${px(r.width)};min-height:${px(r.height)};bottom:${px(innerHeight - r.bottom)}`;
+	/* longer than the line: the whole height of the display, or it cuts the numbers over it in half */
+	const top = line.closest(".lcdpanel").getBoundingClientRect().top + 3 * k;
+	if (e.getBoundingClientRect().height > r.height + 1) e.style.minHeight = px(r.bottom - top);
 }
