@@ -29,9 +29,10 @@ function secLabels() {
 	const sel = S.ws === "seq" && !!S.stepSel, say = sel ? selSay(S.stepSel) : "";
 	const cp = $('[data-sec="copy"]'), pa = $('[data-sec="paste"]'), c = $('[data-sec="clear"]');
 	for (const b of [cp, pa, c]) if (b) b.classList.toggle("onsel", sel && !(b === c && S.alt));
-	if (cp) cp.title = sel ? `Copy the selected steps, ${say} (⌘C)` : "Copy (⌘C): Pattern, the selected track's page shown; Kit, the sound; Song, the row";
-	if (pa) pa.title = sel ? `Paste at the selected step, ${say} (⌘V)` : "Paste (⌘V)";
-	if (c && !S.alt) c.title = sel ? `Clear the selected steps, ${say} (Delete). ⌥: the whole pattern` : "Clear: Pattern, the selected track's page shown (⌥: the whole pattern); Kit, the sound; Song, the row";
+	const what = { seq: "the selected track, on the page shown", sound: "the selected track's sound", song: "the selected row" }[S.ws] || "";
+	if (cp) cp.title = sel ? `Copy the selected steps, ${say} (⌘C)` : `Copy (⌘C): ${what}`;
+	if (pa) pa.title = sel ? `Paste at the selected step, ${say} (⌘V)` : `Paste (⌘V): over ${what}`;
+	if (c && !S.alt) c.title = sel ? `Clear the selected steps, ${say} (Delete). ⌥: the whole pattern` : `Clear: ${what}${S.ws === "seq" ? ". With ⌥ the whole pattern" : ""}`;
 }
 S.alt = false;
 /* Alt seen up (any key or pointer event without it) also ends a rotate run: its keyup may never reach the page

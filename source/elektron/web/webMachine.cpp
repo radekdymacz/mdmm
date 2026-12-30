@@ -5,7 +5,7 @@
 
 #include "elektronData/mdAudition.h"
 #include "elektronData/mdWorkingKit.h"
-#include "elektronData/mmKit.h"
+#include "elektronData/mmLayers.h"
 
 #include <algorithm>
 #include <cmath>
@@ -215,7 +215,7 @@ namespace mdmmWeb
 
 			void key(const MonoKey _key)
 			{
-				constexpr auto tracks = static_cast<int>(mdNative::Monomachine::g_tracks);
+				constexpr int tracks = 6;	// the panel's keys; T7-T16 are reached with SysEx of our own
 				switch(_key)
 				{
 				case MonoKey::Play: m_machine.play(); return;
@@ -265,10 +265,10 @@ namespace mdmmWeb
 				m_facts.menuOpen = m_recv || m_waves;
 			}
 
-			// [0] the kit's slot, [5..] the raw kit (md::MmTelemetry)
+			// [0] the kit's slot, [5..] the raw kit and its layers (md::MmTelemetry)
 			void writeKit(Writer& _w) override
 			{
-				const auto image = elektronData::mmKitRaw(m_machine.workingKit());
+				const auto image = elektronData::mmKitRawAll(m_machine.workingKit());
 				_w.put(static_cast<uint8_t>(m_facts.kit)).put(uint32_t{0}).bytes(image.data(), image.size());
 			}
 

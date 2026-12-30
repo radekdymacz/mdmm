@@ -242,6 +242,9 @@ Overlay.clear();
 	const standalone = deriveView(withHost(G("external"), { type: "host", bpm: 72, follows: false }), S);
 	check(standalone.bpm === 120 && !standalone.hostTempo, "a host that is not followed (the standalone): the machine's tempo");
 	check(deriveView(docs(G("external")), S).bpm === 120 && !deriveView(docs(G("external")), S).hostTempo, "no host message: the machine's tempo");
+	const linked = deriveView(Object.assign(docs(G("external")), { link: { type: "link", on: true, bpm: 126.4 } }), S);
+	check(linked.bpm === 126.4 && !linked.hostTempo, "Ableton Link on: the session's tempo, and it can be set here (" + linked.bpm + ")");
+	check(deriveView(Object.assign(docs(G("internal")), { link: { type: "link", on: false, bpm: 0 } }), S).bpm === 120, "LINK off: the machine's tempo");
 	check(deriveView(docs({ machine: Object.assign({}, docs().machine, { songMode: true }) }), S).songMode === true && deriveView(docs(), S).songMode !== true,
 		"songMode is the machine document's (the view re-renders on it)");
 }

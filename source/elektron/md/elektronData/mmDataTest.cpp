@@ -6,6 +6,7 @@
 #include "mmGlobal.h"
 #include "mmJson.h"
 #include "mmKit.h"
+#include "mmLayers.h"
 #include "mmMachines.h"
 #include "mmPattern.h"
 #include "mmSong.h"
@@ -348,6 +349,75 @@ namespace
 	}
 }
 
+namespace
+{
+	// T7-T16 (mmLayers.h)
+	template<typename Doc, typename Encode, typename Decode, typename ToJson, typename FromJson>
+	void layersOf(Doc _doc, const char* _what, const Encode& _encode, const Decode& _decode, const ToJson& _toJson, const FromJson& _fromJson, void (*_change)(Doc&))
+	{
+		const auto plain = _encode(_doc);
+		ed::mmAddLayers(_doc);
+		check(_doc.more.size() == ed::g_mmLayers && !ed::mmUsesLayers(_doc), _what);
+		check(ed::validate(_doc).empty(), "blank layers are valid");
+		check(_encode(_doc) == plain, "blank layers: the message is the machine's own dump");
+		const auto read = _decode(plain);
+		check(read && *read == _doc, "the machine's own dump is read with blank layers");
+		_change(_doc);
+		check(ed::mmUsesLayers(_doc) && ed::validate(_doc).empty(), "T8 is used");
+		const auto all = _encode(_doc);
+		check(ed::mmOwnKind(all) == ed::MmOwn::Document && ed::mmFirstDump(all) == plain, "a Document's first dump is the machine's own, byte for byte");
+		const auto back = _decode(all);
+		check(back && *back == _doc, "document -> message -> document");
+		check(ed::mmSameDocument(all, all) && !ed::mmSameDocument(all, plain), "another T8 is another document");
+		check(std::all_of(all.begin() + 1, all.end() - 1, [](const uint8_t _b) { return _b < 0x80; }), "7-bit");
+		auto cut = all;
+		cut.erase(cut.end() - 20, cut.end() - 1);
+		check(!_decode(cut), "a cut message is refused");
+		std::vector<std::string> errors;
+		const auto json = _fromJson(_toJson(_doc), errors);
+		check(json && *json == _doc && errors.empty(), "document -> JSON -> document");
+		check(ed::mmMachinePart(_doc).more.empty() && _encode(ed::mmMachinePart(_doc)) == plain, "the machine's part is T1-T6");
+	}
+
+	void layers()
+	{
+		check(ed::mmPlaceOf(12) == 6 && ed::mmTrackAt(15) == 21 && ed::mmLayerOf(17) == 0 && ed::mmLayerOf(18) == 1 && ed::mmLayerTrack(21) == 3
+			&& !ed::mmIsSynth(6) && ed::mmIsSynth(12) && !ed::mmIsSynth(22), "track numbers: 0-5, MIDI 6-11, T7-T16 12-21");
+		auto p = ed::mmBlankLayer(ed::MmPattern{});
+		p.position = 9;
+		p.kit = 4;
+		p.length = 32;
+		layersOf<ed::MmPattern>(p, "a pattern's layers", ed::encodeMmPatternAll, ed::decodeMmPatternAll, ed::mmPatternToJson, ed::mmPatternFromJson, +[](ed::MmPattern& _p)
+		{
+			_p.more[0].pitch[1] = _p.more[0].amp[1] = 0x11;
+			_p.more[0].notes[1][0] = 64;
+		});
+		auto k = ed::mmBlankLayer(ed::MmKit{});
+		k.name = {'A', 'B'};
+		layersOf<ed::MmKit>(k, "a kit's layers", ed::encodeMmKitAll, ed::decodeMmKitAll, ed::mmKitToJson, ed::mmKitFromJson, +[](ed::MmKit& _k)
+		{
+			_k.more[0].machines[1] = 4;
+			_k.more[1].trigPos[3] = 15;
+		});
+		k.trigPos[0] = 6;
+		check(!ed::validate(k).empty(), "T1-T6 send their notes to T1-T6 only");
+		k.trigPos[0] = 5;
+		ed::mmAddLayers(k);
+		k.more[1].levels[2] = 3;
+		const auto raw = ed::mmKitRawAll(k);
+		const auto fromRaw = ed::mmKitFromRawAll(raw, k.position);
+		check(raw.size() == 3 * ed::MmKit::g_rawSize && fromRaw && ed::mmKitRawAll(*fromRaw) == raw, "a kit's bytes with its layers");
+		ed::MmSong s;
+		s.rows[0].bytes = {3, 0, 1, 0, 5, 1, 0, 16, 0, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff};
+		s.rows[1].bytes[0] = ed::MmSong::g_end;
+		layersOf<ed::MmSong>(s, "a song's layers", ed::encodeMmSongAll, ed::decodeMmSongAll, ed::mmSongToJson, ed::mmSongFromJson, +[](ed::MmSong& _s)
+		{
+			_s.more[0].rows[0].bytes[ed::mmSongRow::g_mutes] = 2;
+			_s.more[1].rows[0].bytes[ed::mmSongRow::g_trackTranspose + 3] = 12;
+		});
+	}
+}
+
 int main()
 {
 	wire();
@@ -356,6 +426,7 @@ int main()
 	bounds();
 	machines();
 	waves();
+	layers();
 	std::printf("%s (%d failures)\n", g_failures ? "FAIL" : "PASS", g_failures);
 	return g_failures ? 1 : 0;
 }

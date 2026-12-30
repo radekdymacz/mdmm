@@ -12,6 +12,13 @@ const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "ok   " : "FAI
 
 /* in every frame: each machine's own sound can be looked at, and a MIDI keyboard that is not there */
 function inPage() {
+	/* Chrome's rule, also where a test's browser lets the page through: no sound before the first click or key */
+	const Real = AudioContext, top = window.top; const used = () => top.__used;
+	for (const t of ["pointerdown", "keydown"]) addEventListener(t, e => { if (e.isTrusted) top.__used = true; }, true);
+	window.AudioContext = class extends Real {
+		constructor(...a) { super(...a); if (!used()) super.suspend(); }
+		resume() { return used() ? super.resume() : new Promise(() => { }); }
+	};
 	const k = AudioNode.prototype.connect, all = window.top.__taps = window.top.__taps || [];
 	AudioNode.prototype.connect = function (d, ...a) {
 		if (this instanceof AudioWorkletNode && d !== this.context.destination && !this.__tap) {	// not the limiter at the end
@@ -33,7 +40,7 @@ function inPage() {
 	let p, F;
 	const open = async (hash = "") => {
 		p = await c.newPage();
-		p.on("console", m => { if (m.type() !== "log" && !/ScriptProcessorNode/.test(m.text())) log.push(m.type() + ": " + m.text().slice(0, 400)); });
+		p.on("console", m => { if ((m.type() !== "log" || /page error/.test(m.text())) && !/ScriptProcessorNode|AudioContext was not allowed/.test(m.text())) log.push(m.type() + ": " + m.text().slice(0, 400)); });
 		p.on("pageerror", e => log.push("PAGEERROR " + String(e.stack || e).slice(0, 500)));
 		await p.goto(url + hash); await p.waitForFunction(() => window.Pair && Pair.state.sides.length === 2 && Pair.state.sides.every(Boolean)); await wait(2500);
 		const f = p.frames().filter(x => x !== p.mainFrame()); F = [];
@@ -46,10 +53,40 @@ function inPage() {
 	const both = on => until(on => Pair.state.sides.every(s => s.playing === on), 5000, on);
 	const pat = (v, ms) => until(v => Pair.state.sides.every(s => s.pat === v), ms, v);
 	const front = i => p.evaluate(i => Pair.show(i), i);
+	const keyboard = () => p.evaluate(() => document.activeElement === document.querySelector("#editor-" + Pair.state.front));
+	const steal = () => F[1 - F.front].evaluate(() => { const b = document.createElement("button"); document.body.appendChild(b); b.focus(); window.focus(); b.focus(); b.remove(); });
+
+	/* the keyboard is the front editor's: after loading, whichever is in front, with the start-up pictures of both */
+	/* which editors a pressed key arrives in: the browser's own focus can be elsewhere than document.activeElement says */
+	const reaches = async q => {
+		const l = []; for (const f of q.frames()) { const i = await f.evaluate(() => { if (!window.MDMM_WEB || !MDMM_WEB.pair) return -1; window.__got = 0; addEventListener("keydown", () => { __got++; }, true); return MDMM_WEB.mono ? 1 : 0; }).catch(() => -1); if (i >= 0) l[i] = f; }
+		await q.keyboard.press("F8"); await q.waitForTimeout(100);
+		const g = []; for (const i of [0, 1]) if (await l[i].evaluate(() => window.__got)) g.push(i); return g.join();
+	};
+	for (const hash of ["", "#mm"]) for (let n = 0; n < 2; n++) {
+		const c2 = await b.newContext({ viewport: { width: 1440, height: 860 } }), q = await c2.newPage(); await q.goto(url + hash);
+		await q.waitForFunction(() => window.Pair && Pair.state.sides.length === 2 && Pair.state.sides.every(s => s && s.up), null, { timeout: 60000 }); await q.waitForTimeout(3000);
+		const at = () => q.evaluate(() => [Pair.state.front, document.activeElement.id]), one = await at(), want = hash ? 1 : 0;
+		const got = await reaches(q); ck("  a real key reaches that one alone", got === String(want), got);
+		await q.keyboard.press("Backquote"); await q.waitForTimeout(200); const two = await at();
+		ck(`opened on the ${want ? "MM" : "MD"}: it has the keyboard, and the first \` switches`, one.join() === `${want},editor-${want}` && two.join() === `${1 - want},editor-${1 - want}`, [one, two]); await c2.close();
+	}
+
+	{	/* in a site's frame: the site gives the keyboard to the page as a whole, and changes the editor from its own bar */
+		const site = D + "pair-site.html"; fs.writeFileSync(site, `<iframe id="f" src="${url}" style="width:1400px;height:800px" allow="autoplay"></iframe>`);
+		const c2 = await b.newContext({ viewport: { width: 1440, height: 860 } }), q = await c2.newPage(); await q.goto("file://" + encodeURI(site));
+		const f = q.frames().find(x => x.parentFrame() === q.mainFrame()), at = () => f.evaluate(() => Pair.state.front + document.activeElement.id);
+		await f.waitForFunction(() => window.Pair && Pair.state.sides.length === 2 && Pair.state.sides.every(s => s && s.up), null, { timeout: 60000 }); await q.waitForTimeout(3000);
+		await q.evaluate(() => document.querySelector("#f").focus()); await q.waitForTimeout(200); const got = [await at()];
+		for (const side of [1, 0]) { await q.evaluate(side => { const f = document.querySelector("#f"); f.contentWindow.postMessage({ mdmm: "show", side }, "*"); f.focus(); }, side); await q.waitForTimeout(200); got.push(await at()); }
+		await q.keyboard.press("Backquote"); await q.waitForTimeout(200); got.push(await at());
+		ck("in a site's frame: the front editor has the keyboard, also changed by the site", got.join() === "0editor-0,1editor-1,0editor-0,1editor-1", got); await c2.close();
+	}
 
 	/* the start and the switch */
-	await open(); await p.screenshot({ path: D + "pair-waits.png" });
-	await p.mouse.click(300, 700); ck("one click starts both", await up()); await wait(3000);
+	await open(); ck("both open without a click, no sound yet", await up() && (await st()).audio === "suspended" && !(await st()).sides.some(s => s.playing)); await wait(3000);
+	ck("  nothing asks for one", !await F[0].evaluate(() => mdmmWeb.state.waiting) && !await F[1].evaluate(() => mdmmWeb.state.waiting)); await p.screenshot({ path: D + "pair-waits.png" });
+	await p.mouse.click(1250, 170); ck("the first click starts the sound", await until(() => Pair.state.audio === "running", 3000)); await wait(500);
 	ck("one sound for both, and it runs", (await st()).audio === "running");
 	ck("one tempo from the start", (await st()).sides[0].bpm === (await st()).sides[1].bpm, (await st()).bpm);
 	await p.screenshot({ path: D + "pair-md.png" });
@@ -58,8 +95,22 @@ function inPage() {
 	await p.keyboard.press("2"); await wait(500);
 	ck("keys go to the editor in front only", await F[1].evaluate(() => S.ws) !== await F[0].evaluate(() => S.ws));
 	await p.keyboard.press("1"); await wait(300);
-	await F[1].click('.brand [data-side="0"]'); ck("a click on MD switches back", (await st()).front === 0);
-	ck("both names on the switch", (await F[0].innerText(".brand")).replace(/\s+/g, " ") === "MD MM");
+	await p.click("#tab-0"); ck("a click on its tab brings the Machinedrum", (await st()).front === 0 && await p.getAttribute("#tab-0", "aria-selected") === "true");
+	ck("  the keys are the editor's again", await p.evaluate(() => document.activeElement.id) === "editor-0");
+	await p.focus("#tab-0"); await p.keyboard.press("ArrowRight"); ck("the arrow keys change tabs", (await st()).front === 1); await p.keyboard.press("ArrowLeft"); await front(0);
+	for (const how of ["key", "tab"]) for (let n = 0; n < 2; n++) {
+		const to = 1 - (await st()).front;
+		if (how === "key") await p.keyboard.press("Backquote"); else await p.click("#tab-" + to);
+		await wait(150); const has = (await st()).front === to && await keyboard(); F.front = to; await steal(); await wait(50);
+		ck(`switched by ${how} to the ${to ? "MM" : "MD"}: it has the keyboard, the hidden one can't take it`, has && await keyboard());
+	}
+	await front(0); await p.focus("#tab-0"); await p.mouse.click(300, 700); await wait(100); ck("a press in the editor brings the keyboard from the tabs", await keyboard()); await p.keyboard.press("Escape");
+	ck("the tabs have the editor's letters", await p.evaluate(() => document.fonts.check('600 14px "Barlow Condensed"')));
+
+	/* the dark Monomachine: its tab is dark too */
+	const paper = i => p.evaluate(i => getComputedStyle(document.querySelector("#tab-" + i)).backgroundColor, i);
+	await p.mouse.move(700, 20); await front(1); await F[1].evaluate(() => { setPlate("mk2d"); }); await wait(300); await p.screenshot({ path: D + "pair-dark.png" });
+	const dark = await paper(1); await F[1].evaluate(() => { setPlate("mk2"); }); await wait(300); ck("the tab has its editor's plate, dark or light", dark !== await paper(1) && +dark.match(/\d+/)[0] < 80, [dark, await paper(1)]); await front(0);
 
 	/* one start, one stop */
 	const start = async (i, how) => {
@@ -69,7 +120,7 @@ function inPage() {
 	};
 	for (const i of [0, 1]) {
 		const r = await start(i, () => p.keyboard.press("Space"));
-		ck(`play on the ${i ? "MM" : "MD"} plays both`, r.on, r.s.map(x => x.step));
+		ck(`play on the ${i ? "MM" : "MD"} plays both`, r.on, r.s.map(x => x.step)); ck("  both tabs show it", await p.evaluate(() => document.querySelectorAll("#tabs .plays").length) === 2);
 		console.log("     first sound, ms apart", ((r.first[1] - r.first[0]) / 44.1).toFixed(1));
 		await wait(5000); const s = (await st()).sides; ck("in step after a while", Math.abs((s[1].step & 15) - s[0].step) <= 1 || Math.abs((s[1].step & 15) - s[0].step) === 15, s.map(x => x.step));
 		await p.keyboard.press("Space"); ck("and stops both", await both(false));
@@ -77,10 +128,21 @@ function inPage() {
 	await p.keyboard.press("Space"); await both(true); await wait(700); await p.keyboard.press("Shift+Space"); ck("pause holds both", await both(false));
 	await wait(300); await p.keyboard.press("Shift+Space"); ck("and both go on", await both(true)); await p.keyboard.press("Space"); await both(false);
 
+	/* play right after a Monomachine edit, which the machine takes first: both wait for it and start once */
+	for (const i of [0, 1]) for (const gap of [0, 200]) {
+		await front(i); const e = await send(1, { op: "step", p: (await st()).sides[1].pat, t: 0, s: 2, v: { n: [60 + i * 2 + gap / 200], a: true, f: true, l: true } }); await wait(gap);
+		await p.evaluate(() => { window.__runs = []; window.__watch = setInterval(() => { const v = Pair.state.sides.map(s => s.playing ? 1 : 0).join(""); if (v !== __runs[__runs.length - 1]) __runs.push(v); }, 4); });
+		await send(i, { op: "play" }); const on = await both(true); await wait(1200);
+		const runs = await p.evaluate(() => { clearInterval(__watch); return __runs; });
+		ck(`play on the ${i ? "MM" : "MD"} ${gap} ms after a Monomachine edit: one start`, e.ok && on && runs.filter(v => v === "00").length <= 1 && runs.filter(v => /1/.test(v) && v !== "11").length <= 1 && runs[runs.length - 1] === "11", runs);
+		await send(i, { op: "stop" }); await both(false); await wait(600);
+	}
+	await front(0);
+
 	/* a first visit that opens on the Monomachine: the tempo is the Machinedrum's content's there too */
 	{
 		const c2 = await b.newContext({ viewport: { width: 1440, height: 860 } }), q = await c2.newPage(), want = (await st()).bpm;
-		await q.goto(url + "#mm"); await q.waitForTimeout(2500); await q.mouse.click(700, 400); await q.waitForTimeout(9000);
+		await q.goto(url + "#mm"); await q.waitForTimeout(11000);
 		const t = await q.evaluate(() => [Pair.state.front, ...Pair.state.sides.map(s => s.bpm)]); ck("opened on the Monomachine: the content's tempo on both", t[0] === 1 && t[1] === want && t[2] === want && want !== 120, t); await c2.close();
 	}
 	/* one tempo */
@@ -112,10 +174,15 @@ function inPage() {
 	const edit = i => send(i, i ? { op: "level", k: 0, t: 0, v: 33 } : { op: "level", k: 0, t: 0, v: 33 });
 	const dialog = i => F[i].evaluate(() => { const d = document.querySelector("#dlg"); return d && !d.hidden && d.getBoundingClientRect().width ? d.innerText : ""; });
 	await front(0); await edit(1); await wait(1500);
-	F[0].evaluate(() => goPattern(1)); await wait(700); let q = await dialog(0);
+	F[0].evaluate(() => goPattern(1)); let q = ""; for (let i = 0; i < 40 && !(q = await dialog(0)); i++) await wait(100);
 	ck("a kit changed on the machine behind is asked about in front", /Monomachine/.test(q) && (await st()).sides.every(s => s.pat === 0), q.replace(/\s+/g, " ")); await p.screenshot({ path: D + "pair-ask.png" });
 	await F[0].click('#dlg button:has-text("Save them")'); ck("save, then change: both change", await pat(1, 5000));
 	await send(0, { op: "select", p: 0 }); await pat(0); await wait(800);
+	const level = i => F[i].evaluate(i => i ? trk(0).level ?? trk(0).lev : V.tracks[0].level, i);
+	ck("  the changed kit is the saved one", (await level(1)) === 33, await level(1));
+	/* the machine in front has the changed kit: its answer brings the change of pattern at once */
+	for (const i of [0, 1]) { await front(i); await send(i, { op: "level", k: 0, t: 0, v: 41 + i }); await wait(1000); F[i].evaluate(() => goPattern(1)); await F[i].click('#dlg button:has-text("Save them")'); await pat(1, 5000); await wait(500); await send(0, { op: "select", p: 0 }); await pat(0); await wait(1200); ck(`  and the ${i ? "MM" : "MD"}'s, while it is in front`, (await level(i)) === 41 + i, await level(i)); }
+	await front(0);
 	ck("no question once it is saved", !(await dialog(0)) && (await st()).sides[1].pat === 0);
 
 	/* song mode and sync off: each on its own */
@@ -124,6 +191,17 @@ function inPage() {
 	await send(1, { op: "seqMode", song: false }); await until(() => !Pair.state.sides[1].song, 4000);
 	await send(0, { op: "chain", patterns: [0, 1] }); await wait(500);
 	await p.keyboard.press("Space"); await both(true); await wait(400); let own = false; for (let i = 0; i < 40 && !own; i++) { await wait(100); const x = (await st()).sides; own = x[0].pat === 1 && x[1].pat !== 1; } ck("a chain of unequal lengths stays on its machine", own, (await st()).sides.map(s => s.pat)); await p.keyboard.press("Space"); await both(false); await send(0, { op: "chainClear" }); await wait(300);
+	/* of equal lengths, from stop, and played again while it plays: both follow it (a stop before the start would end the Monomachine's) */
+	for (const i of [0, 1]) for (const p of [4, 5]) await send(i, { op: "length", p, v: 16 });
+	await wait(1500);
+	for (const i of [0, 1]) {
+		await front(i); const r = await send(i, { op: "chain", patterns: [4, 5] }); await wait(i ? 0 : 900);
+		const follows = async () => { const seen = new Set(); for (let n = 0; n < 90 && !(seen.has("4,4") && seen.has("5,5")); n++) { const x = (await st()).sides; if (x.every(y => y.playing)) seen.add(x.map(y => y.pat).join()); await wait(100); } return [...seen]; };
+		await send(i, { op: "play" }); await both(true); const one = await follows(); await send(i, { op: "play" }); await wait(300); await both(true); await wait(1500); const two = await follows();
+		ck(`a chain from stop, on the ${i ? "MM" : "MD"}: both play it, also started again`, r.ok && [one, two].every(l => l.includes("4,4") && l.includes("5,5")), [r.note, r.errors, one, two]);
+		await send(i, { op: "stop" }); await both(false); await send(i, { op: "chainClear" }); await wait(500);
+	}
+	await front(0);
 	await send(0, { op: "select", p: 0 }); await pat(0);
 	await F[0].evaluate(() => { const s = document.querySelector("#engsel"); s.value = "pairSync"; s.dispatchEvent(new Event("change", { bubbles: true })); });
 	ck("the engine menu switches the sync off", !(await st()).sync && await F[1].evaluate(() => document.querySelector('#engsel option[value="pairSync"]').textContent) === "MD + MM SYNC: OFF");
@@ -135,6 +213,52 @@ function inPage() {
 	await p.screenshot({ path: D + "pair-menu.png" });
 	await F[0].click('#deskmenu [data-mid="pair-sync"]'); ck("the menu switches it on: both play, one tempo", await both(true) && await until(() => Pair.state.sides.every(s => s.bpm === 90), 3000));
 	await p.keyboard.press("Space"); await both(false);
+	/* the TEMPO window's line */
+	await F[0].evaluate(() => openTempo()); await F[0].waitForSelector(".pairsync"); await p.screenshot({ path: D + "pair-tempo.png" });
+	await F[0].click('.pairsync [data-sync="0"]'); ck("the TEMPO window switches the sync off", !(await st()).sync && await F[0].getAttribute('.pairsync [data-sync="0"]', "aria-pressed") === "true");
+	await F[0].click('.pairsync [data-sync="1"]'); ck("  and on", (await st()).sync); await p.keyboard.press("Escape"); await wait(500);
+
+	/* files with both machines: SysEx */
+	const bytes = async d => new Uint8Array(fs.readFileSync(await d.path())), count = b => { const n = [0, 0]; for (let i = 0; i < b.length; i++) if (b[i] === 0xf0 && b[i + 1] === 0 && b[i + 2] === 0x20 && b[i + 3] === 0x3c) n[b[i + 4] - 2]++; return n; };
+	await wait(12000);	/* the desks have read every slot */
+	const exported = async (i, press) => { await front(i); await F[i].evaluate(() => Syx.openExport()); await wait(500); const got = p.waitForEvent("download", { timeout: 20000 }); await press(F[i]); const d = await got; return { name: d.suggestedFilename(), b: await bytes(d) }; };
+	const save = f => f.click('#syxpop [data-syxgo="save"]');
+	await F[0].evaluate(() => Syx.openExport()); await wait(500); await p.screenshot({ path: D + "pair-export.png" });
+	ck("the export offers both, and has chosen it in sync", await F[0].getAttribute('#syxpop [data-both="1"]', "aria-pressed") === "true"); await F[0].click('#syxpop [data-syxgo="close"]');
+	await send(1, { op: "level", k: 0, t: 21, v: 77 }); await wait(400); await send(1, { op: "saveKit" }); await wait(1200);	/* T16: our own engine's */
+	const full = await exported(0, save), n = count(full.b); ck("one file with both machines", /^MD \+ MM .*\.syx$/.test(full.name) && n[0] > 100 && n[1] > 100, [full.name, n]);
+	const said = await F[0].evaluate(() => MDMM_WEB.pair.apis()[1].exportSyx({ kinds: ["kit"] }).then(g => g.leftOut)); ck("  it says that T7-T16 are left out", /Tracks 7-16 are left out \(1 kit\)/.test(said), said);
+	const one = await exported(1, async f => { await f.click('#syxpop [data-both="0"]'); await save(f); }), n1 = count(one.b); ck("or this machine alone", n1[0] === 0 && n1[1] === n[1], [one.name, n1]);
+	const now = await exported(1, async f => { await f.click('#syxpop [data-both="1"]'); await f.click('#syxpop [data-sxnow="both"]'); }), n2 = count(now.b); ck("what plays now, of both", n2[0] === 2 && n2[1] === 2, [now.name, n2]);
+	const few = await exported(0, async f => { await f.click('#syxpop [data-sxk="all"]'); await save(f); }), n3 = count(few.b); ck("kinds and ranges, of both", n3[0] > 0 && n3[1] > 0 && n3[0] < n[0], [few.name, n3]);
+
+	/* and in again: each part to its own editor */
+	const load = (i, name, b) => F[i].evaluate(([name, list]) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(list), c => c.charCodeAt(0))], name)); dispatchEvent(new DragEvent("dragenter", { dataTransfer: d })); dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true })); }, [name, Buffer.from(b).toString("base64")]);
+	const shows = (i, c) => F[i].waitForFunction(c => { const e = document.querySelector("#syxpop"); return !e.hidden && e.classList.contains("syx-" + c); }, c, { timeout: 60000 }).then(() => true, () => false);
+	/* the first kit as its desk writes it */
+	const kits = i => F[i].evaluate(async i => (await MDMM_WEB.pair.apis()[i].exportSyx({ kinds: ["kit"], ranges: { kit: [0, 0] } })).bytes.join(), i);
+	const was = [await kits(0), await kits(1)];
+	for (const i of [0, 1]) { await send(i, { op: "level", k: 0, t: 0, v: 11 + i }); await wait(400); await send(i, { op: "saveKit" }); await wait(1200); }
+	ck("  (both kits changed first)", (await kits(0)) !== was[0] && (await kits(1)) !== was[1]);
+	await front(0); await load(0, full.name, full.b); ck("a file with both: each editor has its part", await shows(0, "preview") && await shows(1, "preview")); await wait(300); await p.screenshot({ path: D + "pair-import.png" });
+	ck("  the window says so", /Also in this file.*Monomachine\s*:\s*\d+ kits/is.test(await F[0].innerText("#syxpop .webboth")), (await F[0].innerText("#syxpop .webboth")).replace(/\s+/g, " "));
+	await F[0].click('#syxpop [data-syxgo="close"]'); await wait(200); ck("  Cancel closes both", await F[1].evaluate(() => document.querySelector("#syxpop").hidden));
+	await load(0, full.name, full.b); await shows(0, "preview"); await shows(1, "preview"); await F[0].click('#syxpop [data-syxgo="start"]');
+	ck("  Import: both machines take theirs", await shows(0, "report") && await shows(1, "report")); await wait(500); await p.screenshot({ path: D + "pair-imported.png" });
+	ck("  the report of the other one too", /taken|sent|imported/i.test(await F[0].innerText("#syxpop .webboth")), (await F[0].innerText("#syxpop .webboth")).replace(/\s+/g, " "));
+	ck("  the kits are the file's again", (await kits(0)) === was[0] && (await kits(1)) === was[1]);
+	for (const i of [0, 1]) if (await F[i].evaluate(() => !document.querySelector("#syxpop").hidden)) { await front(i); await F[i].click('#syxpop .btnrow [data-syxgo="close"]'); }
+	await front(0); await load(0, one.name, one.b); ck("a file of the other machine opens in its tab", await shows(1, "preview") && (await st()).front === 1 && await F[0].evaluate(() => document.querySelector("#syxpop").hidden)); await F[1].click('#syxpop [data-syxgo="close"]');
+
+	/* a project of both */
+	await front(0); for (const i of [0, 1]) await send(i, { op: "tempo", bpm: 133 }); await wait(800);
+	const saved = async () => { const [d] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), F[0].evaluate(() => mdmmWeb.saveProject())]); return { name: d.suggestedFilename(), b: await bytes(d) }; };
+	const proj = await saved(), pj = JSON.parse(Buffer.from(proj.b).toString()); ck("a project has both machines", /^MD \+ MM .*mdmmweb$/.test(proj.name) && pj.machines.length === 2, [proj.name, pj.machines.map(x => x.machine)]);
+	for (const i of [0, 1]) { await send(i, { op: "level", k: 0, t: 0, v: 21 + i }); await send(i, { op: "saveKit" }); } await send(0, { op: "tempo", bpm: 99 }); await wait(1500);
+	const changed = [await kits(0), await kits(1)]; await load(0, proj.name, proj.b); await F[0].waitForSelector("#dlg .dlgbox"); ck("  opening it asks, for both", /Machinedrum and the Monomachine/.test(await F[0].innerText("#dlg"))); await F[0].click('#dlg button:has-text("Replace")'); await wait(9000);
+	ck("  opened: both are as saved", changed.every((k, i) => k !== was[i]) && (await kits(0)) === was[0] && (await kits(1)) === was[1] && (await st()).sides.every(s => s.bpm === 133), (await st()).sides.map(s => s.bpm));
+	const old = Buffer.from(JSON.stringify({ format: pj.format, version: 1, ...pj.machines[1] })); await load(0, "old.mdmmweb", old); await F[0].waitForSelector("#dlg .dlgbox"); const only = await F[0].innerText("#dlg"); await F[0].click('#dlg button:has-text("Replace")'); await wait(1500); ck("  one of a single machine names that one", /of the Monomachine\./.test(only), only.slice(0, 90)); ck("  one of a single machine goes to that one", (await st()).front === 1); await front(0); await wait(5000);
+	for (const i of [0, 1]) { await send(i, { op: "tempo", bpm: 90 }); await send(i, { op: "level", k: 0, t: 0, v: 110 }); } await wait(500);
 
 	/* a keyboard plays the machine in front */
 	for (const f of F) await f.evaluate(() => Bridge.send({ op: "audioMeter", on: true }));
@@ -154,8 +278,8 @@ function inPage() {
 
 	/* what is kept, and a start at #mm */
 	await front(1); await send(1, { op: "select", p: 0 }); await wait(300); await send(1, { op: "tempo", bpm: 111 }); await wait(7000); await p.close();
-	await open(); ck("the editor in front is kept", (await st()).front === 1); await p.keyboard.press("a"); ck("a key starts both", await up()); await wait(2500); ck("the tempo is kept on both", (await st()).sides.every(x => x.bpm === 111), (await st()).sides.map(x => x.bpm));
-	const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), F[1].evaluate(() => window.mdmmWeb.saveProject())]); ck("a project file from the editor in front", /^Monomachine .*mdmmweb$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+	await open(); ck("the editor in front is kept", (await st()).front === 1); ck("both are up again", await up()); await p.keyboard.press("Shift"); ck("a key starts the sound", await until(() => Pair.state.audio === "running", 3000)); await wait(2500); ck("the tempo is kept on both", (await st()).sides.every(x => x.bpm === 111), (await st()).sides.map(x => x.bpm));
+	const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), F[1].evaluate(() => window.mdmmWeb.saveProject())]); ck("a project file from the other tab", /^MD \+ MM .*mdmmweb$/.test(dl.suggestedFilename()), dl.suggestedFilename());
 	await p.close(); await open("#md"); ck("#md opens with the Machinedrum", (await st()).front === 0);
 	await p.setViewportSize({ width: 1000, height: 700 }); await p.mouse.click(300, 600); await up(); await wait(2500); await p.screenshot({ path: D + "pair-small.png" });
 	console.log("console:", log.join("\n") || "clean"); if (log.length) bad++;

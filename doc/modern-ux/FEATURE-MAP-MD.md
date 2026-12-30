@@ -25,7 +25,7 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p.4 | ENTER/YES, EXIT/NO, arrow keys | Menu navigation | ➖ | Not needed | Every menu is a native control. The firmware supports it; only a real machine's panel (HW MIDI engine) can do it today. | – | n/a |
 | p.5 | LEVEL knob (per-track overall gain) | LEV, cannot be locked or LFO'd | ✅ | Mix: the big LEVEL fader of each strip (drag, wheel, arrows; double-click 100) | The kit's level of the track (`level`), sent as the track's level CC. Not lockable, as on the machine. The level CC measured on OS 1.63 (P9: 0 silent, 64 about 0.4 of 100, 127 about 1.6). | 1 | pass (e2e-md-mix-lev) |
 | p.5 | TEMPO key | Open tempo screen | ✅ | LCD: Tempo (drag), T key to tap | See §9. | 5 | pass (e2e-md-top-tempo-drag) |
-| p.5 | DATA ENTRY knobs (A-H), pressed = coarse | Eight parameter knobs | ✅ | Value boxes on Kit and Mix; drag, wheel, Shift = fine; ⌘-click or Enter: type a value | Wheel notch 1, Shift 10. | 3 | pass (e2e-md-sound-shape-undo) |
+| p.5 | DATA ENTRY knobs (A-H), pressed = coarse | Eight parameter knobs | ✅ | Value boxes on Kit and Mix; drag, wheel, Shift = fine; ⌘-click or Enter: type a value | Wheel notch 1, Shift 10. | 4 | pass (e2e-md-sound-shape-undo) |
 | p.5 | SYNTHESIS/EFFECTS/ROUTING toggle | Switch knob page | ✅ | Kit page shows all three as groups | No page toggle; all pages in one view. | 1 | pass (md-sound-workspace) |
 | p.5 | RECORD key (grid record on/off) | Toggle grid edit | ➖ | Grid is always editable | The step grid needs no mode. | – | n/a |
 | p.5 | RECORD + PLAY (live recording) | Live record | ✅ | REC button, Alt+Space | LCD top bar. | 1 | fail (e2e-md-seq-live-record-fail) |
@@ -418,18 +418,19 @@ Method: manual read in full; claims checked against the page files (`source/elek
 | p. | Clear (was Revert track) | The machine has no key that puts one track's sound back as stored; LOAD KIT reloads the whole kit. | ✅ | Kit: the round arrow beside the MUTATE die |  | 1 | pass (e2e-md-sound-revert-track) |
 | p. | The selected track follows the last track played | No such function. With it on, the track you select changes to the last one you played from a MIDI keyboard. | ✅ | Engine menu: FOLLOW PLAYED TRACK (off at first) | I-003 | 1 | – |
 | p. | MIDI Learn | No such function. A controller's knob or fader moves a value of your choice; the machine's own CC map stays for the rest. | ✅ | CONTROL key in Setup (right of LEARN, key 6): the LEARN key (L), click a value, turn a knob both ways; the matrix and inspector list, invert and remove the mappings | CCs only (a 0/127 button is learned as an absolute value). 128 mappings at most, saved with the project, off in the HW MIDI engine. Values that belong to no track are learnable too (B-169): the master effects, tempo, swing and accent of the playing pattern and the LFO page of every track (target, shapes, UPDTE; a choice is learned over its entries); the matrix has an FX column for them. Page journeys: md-control-learn-*, mdLearnFirmwareTest. | 1 | – |
+| p. | Ableton Link | No such function: the machine follows MIDI clock. The app shares tempo, beat and start / stop with Live and other Link apps. | ✅ | TEMPO window (click the tempo) > Sync: INT, EXT, LINK; the standalone app only | I-033. Both engines in the editor; not a real machine over MIDI. mdLinkFollowerTest, mdLinkClockTest, mdLinkEngineTest. | – | – |
 
 ## Summary
 
 | Status | Rows |
 |---|---|
-| ✅ Yes | 294 |
+| ✅ Yes | 295 |
 | 🟡 Partial | 10 |
 | ❌ No | 2 |
 | ➖ Not applicable | 16 |
-| Total | 322 |
+| Total | 323 |
 
-Of the 306 applicable rows, 294 are fully covered, 10 partly, 2 not at all.
+Of the 307 applicable rows, 295 are fully covered, 10 partly, 2 not at all.
 
 ### Top gaps (our UI), most important first
 

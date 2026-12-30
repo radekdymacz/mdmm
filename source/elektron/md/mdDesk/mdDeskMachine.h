@@ -61,6 +61,7 @@ namespace mdDesk
 		AsIs asIs() const override;
 		void reread(const DocRef& _ref) override { m_loads.want(_ref, false); m_reread.insert(_ref); }
 		void importing(const bool _on) override { m_importing = _on; }
+		uint64_t takeOf(const Ref& _ref) const override;
 
 		// ---- MdAdapter: Machinedrum facts from the device ----
 		void setProbe(Probe _probe) override;
@@ -251,7 +252,8 @@ namespace mdDesk
 		deskCore::Outcome askLoadUndoKit(const Value&, const Documents&);
 		deskCore::Outcome cmdKitLoad(const Value&, const Documents&);
 		deskCore::Outcome cmdKitSaveAs(const Value&, const Documents&);
-		deskCore::Outcome kitSwitchedBy(uint8_t _slot, bool _load);
+		deskCore::Outcome kitSwitchedBy(uint8_t _slot, bool _load, const Documents&);
+		void relinkPattern(uint8_t _kit, const Documents&);
 		deskCore::Outcome cmdRecord(const Value&, const Documents&);
 		deskCore::Outcome cmdLiveErase(const Value&, const Documents&);
 		// liveErase: EXIT/NO and the TRIG key or knob switch let go if they are down.
@@ -298,6 +300,12 @@ namespace mdDesk
 		void runTransportAct(Act _act, int _arg);
 		// The tempo a nudge started from (BPM x 24), until it is let go.
 		std::optional<uint16_t> m_nudgeFrom;
+		// A song row with a tempo of its own sets the machine's, which plays on with it: the editor's GLOBAL follows, so the
+		// page shows what plays and a tempo set by hand differs from it and goes out. m_tempoRow: the row last seen playing;
+		// m_rowTempo: the GLOBAL's tempo before such a row, and the row's.
+		void pumpRowTempo(const Documents& _view);
+		int m_tempoRow = -1;
+		std::optional<std::pair<uint16_t, uint16_t>> m_rowTempo;
 
 		const Profile m_profile;
 		Port m_port;
@@ -340,6 +348,7 @@ namespace mdDesk
 		deskCore::Latest<deskCore::ChainRequest> m_chain;
 		double m_switchReportedMs = -1;
 		std::optional<uint8_t> m_lastKit;
+		bool m_kitSlotRead = true;		// the slot of the kit that plays was read since it came: only then a difference is an edit
 		std::optional<uint8_t> m_lastPattern;
 		Telemetry m_telemetry;
 		deskCore::SongRowHeard m_songRow;	// 0.3.5: the row heard (the RAM byte runs ahead by about two steps)
@@ -380,6 +389,7 @@ namespace mdDesk
 		};
 		std::optional<Erase> m_erasing;
 		double m_recordedMs = -1e18;		// B-101: telemetry last said live recording
+		uint64_t m_take = 0;				// live recordings so far (takeOf)
 		bool m_recordedSinceRec = false;	// B-127: live recording ran since REC was last pressed twice (sendChain)
 		double m_recordWaitMs = -1;			// B-101: REC pressed, waiting for the pattern's push (pumpRecordStart)
 		double m_eraseSeenMs = 0;			// liveErase: the page's last word that the key is still held

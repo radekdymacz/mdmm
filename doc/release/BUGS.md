@@ -260,6 +260,7 @@ where it came from, the setup, what happens, what should happen, status.*
 - **Cause:** the editor sent the kit's live name (SysEx 0x55) as a string of its non-NUL bytes. A stored kit name keeps bytes after its NUL (`ed::MmKit::name` is the 11 raw bytes; the page's hash calls them `nameTail`). The undo therefore sent a name that dropped the NULs and shifted the tail, the machine's memory held different bytes, and the working kit (memory) no longer equalled the stored slot byte for byte (`MmMachine::kitState`).
 - **Fix:** `mmSetKitNameBytes` sends the 11 bytes exactly (`MmMachine::sendKitLive`). Test: `mmDeskTest` kitRenameUndoSendsStoredNameBytes (the bytes the undo sends). The journey `mm-kit-parts` now asserts "clean" after its undo; its tidy is a plain undo. Not verified on the firmware; CI pending.
 - **Again:** main 5588a0e5c, firmware E2E run 41088452237: `mm-kit-parts` step 6 ended "kit state edited, working SUPERWAVES" for good (71 s) and `mm-lcd-boxes` then read "edited"; the run before (41068275632, same machine code) passed. A residual race, not the name bytes alone. The journey's failure now lists the fields of the working kit that differ from the stored slot (`kitVsStored`); fix when that names the field.
+- **Again (2026-12-30, full run on 8cf1deecb; then 5 of 5 repeats passed):** "kit.levels.0 99 vs stored 116; kit.tracks.0.outputs 1 vs stored 3". Likely cause, not proven: the undo of the legato key before them has no live message, so it goes as a kit dump and LOAD KIT (`deliverKitLive`); the undos of the output and the level go live at once, and the LOAD KIT, taken later, puts back the values of its dump. A pattern dump sends the later edits again (B-027, `restoreWorkingKit`); this LOAD KIT does not. Open.
 
 ## B-189 · Monomachine: OJMP reached the firmware as 2n+1 (fixed in 0.9)
 
@@ -431,12 +432,13 @@ where it came from, the setup, what happens, what should happen, status.*
 
 - **Local candidate (2026-10-21, CI pending):** missing-runtime and helper-launch failures now retain loader diagnostics; startup is bounded; browser/helper termination reaches the native failure view. Fixed a definite receiver EOF busy-loop and signal-death shutdown hang, and guarded IPC against SIGPIPE killing the host. Linux smoke tests now require visible rendering and visible fallback after killing a browser/helper process. These changes do not yet prove the CachyOS/Bitwig cause or fix.
 
-## B-171 · Machinedrum: a muted track's trig square flashed once in Mix (open, 0.8.1)
+## B-171 · Machinedrum: a muted track's trig square flashed once in Mix (fixed for 1.0)
 
 - **From:** the 0.8.0 release CI firmware E2E, 2026-10-19 (run 39307678496 attempt 2, md-mix-heads-trigs step 7: "track 0 counted 1"). It passed on the job's re-run and in five runs before.
 - **What happens:** a track muted (the machine confirmed the mute), PLAY for 2 s: its square flashed once. The sound is not affected.
 - **Guess:** for one telemetry frame at PLAY the page saw the track as audible (`audible(i)` in `onTelemetry`, mdDeskTop.js), e.g. a machine document with the mutes not yet in it.
-- **Status:** open; look at it in 0.8.1.
+- **Cause (2026-12-30, the full run on 8cf1deecb: "view mute false machine mutes []" at step 0, 27 ms after PLAY):** the page's mute goes through the plug-in's parameter, whose own change came back through `onHostMute` and closed the wait for the machine's answer (`observeMute`). The machine did not have the mute yet, and the telemetry of the PLAY right after undid it until the next one.
+- **Fix:** `MdMachine::onHostMute` does not take the parameter's echo of a mute on its way as the machine's answer. Test: `mdDeskTest` testMuteThenPlay.
 
 ## B-170 · Monomachine: PLAY right after an undo is dropped on a slow machine (fixed in 0.8.0)
 

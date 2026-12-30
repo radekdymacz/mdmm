@@ -1,5 +1,6 @@
 #include "nativeMonomachine.h"
 
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmMachines.h"
 
 #include "fnaEngine.h"
@@ -137,6 +138,7 @@ namespace mdNative
 			k.assignAdd[t][0] = 63;
 		}
 		k.trigPos.fill(Kit::g_noTrigPos);
+		ed::mmAddLayers(k);
 		return k;
 	}
 
@@ -161,6 +163,7 @@ namespace mdNative
 				s.fill(0x40);
 		}
 		p.arp.trigs.fill(7);
+		ed::mmAddLayers(p);
 		return p;
 	}
 
@@ -210,6 +213,8 @@ namespace mdNative
 					}
 				}
 			}
+			ed::mmSyncLayers(k);
+			ed::mmSyncLayers(p);
 		}
 	}
 }

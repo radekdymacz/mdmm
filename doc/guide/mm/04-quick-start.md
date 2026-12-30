@@ -38,6 +38,17 @@ Each pattern shows a mark for each of its first 16 steps that has a note, and th
 
 **All** opens the full window: the pattern chooser with all 128 patterns, or the kit library with all 128 kits. Copy, paste, clear and rename are there. [⌥]-click on the LCD field opens it too.
 
+### New beat and Duplicate
+
+Both keys are on the shelf. They take the next free pattern, that is the next one without a note.
+
+- **New beat**, or [N]: an empty pattern with a kit of its own. The new pattern plays at once. Then choose its sounds at the right of the shelf: **Same sounds** is a copy of the kit you had, **Surprise me** is a copy of another kit, and **Empty** has no sounds. **All kits** shows the kits again.
+- **Duplicate**, or [⌥] [N]: a copy of the pattern and of its kit. While the machine plays, the copy starts at the end of the pattern. The page shows the copy at once, so you can change it before it starts.
+
+A change of a sound in the new pattern does not change the old one, because each has its own kit. If no kit is free, the two patterns share one, and the editor says so.
+
+One **Undo** right after it takes the new pattern back and returns to the one before.
+
 ## PLAYING IN MULTI TRIG
 <!-- rows: MM-073 @e56ab4 -->
 
@@ -62,7 +73,7 @@ Play the pattern and listen to each track.
 The piano roll plays the pitch of a note when you click it.
 
 ## GRID RECORDING
-<!-- rows: MM-075 MM-076 MM-077 MM-078 @e03c31 -->
+<!-- rows: MM-075 MM-076 MM-077 MM-078 @d62239 -->
 
 In grid recording you place notes on the steps of a pattern one by one. The machine does this with the TRIG keys. In the editor you draw in the piano roll of the **Pattern** workspace.
 
@@ -71,7 +82,7 @@ In grid recording you place notes on the steps of a pattern one by one. The mach
 3. Click an empty step in the roll. A note goes on it, as long as the note length key says. That is the key with a note on it, at the left of the row over the roll.
 4. Drag the end of the note to make it longer or shorter, drag it up or down to change its pitch, or sideways to move it.
 
-Click a note to select it. It stays selected, and {key:delete} removes it. Double-click a note to remove it at once. With one note selected, [↑] and [↓] change its pitch by a semitone. Deleting a note writes no NOTE OFF: the note before it runs on to the next trig or NOTE OFF, as on the machine.
+Click a note to delete it. Drag a note to move it. Hold [⌘] and click a note to select it. With one note selected, [↑] and [↓] change its pitch by a semitone. The NOTE OFF that ends the note goes too. The note before it runs on to the next trig or NOTE OFF, as on the machine.
 
 To paint the same note on several steps, drag sideways. The steps you cross get the note. A drag is one undo step. Hold [⌥] and drag over the notes to erase them, which is also one undo step.
 

@@ -118,6 +118,8 @@ const BBOX={48:"BD1",49:"SD1",50:"TOM1",51:"TOM2",52:"BONG",53:"CLAP",54:"RIM",5
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
 function clamp(v,a=0,b=127){return Math.max(a,Math.min(b,v))}
 const newArp=()=>({MODE:0,PLAY:1,SPD:6,RNGE:1,OJMP:0,amp:1,flt:1,lfo:1,len:8,rhy:Array(16).fill(true),ofs:Array(16).fill(0)});
+/* the engine menu's PLATE key goes round these; only mk1 is another model (no user waveforms, no DPRO-DDRW or DENS) */
+const PLATES={mk1:"MKI",mk2:"MKII",mk2d:"MKII DARK"};
 const newAssign=()=>({mirr:true,hpf:true,lpf:true,tabs:{"JOY RL":[{pg:3,d:1,add:88},{pg:2,d:5,add:64}],"JOY U":[{pg:5,d:7,add:94},{pg:3,d:3,add:64}],"JOY D":[{pg:3,d:0,add:40},{pg:2,d:5,add:64}],VEL:[{pg:2,d:5,add:84},{pg:3,d:7,add:64}],KEY:[{pg:3,d:0,add:64},{pg:3,d:1,add:64}]}});
 const LEV_DEF=100;/* the level a new track has (newTrack, the cleared kit) */
 /* B-175, B-176: the firmware's own start values per machine (mmNewKitDefaultsFirmwareTest, 0x5B with init): raw bytes, an enumeration's index; unused slots 0 */
@@ -141,14 +143,28 @@ const S={ws:"seq",sel:0,side:"int",len:16,mult:"1X",swingAmt:50,playing:false,st
    pattern on kit 1. The machine's documents fill it (MMView.show); the browser mockup's example is its own
    (doc/modern-ux/mm-mockup/demo/126-example.js), never the plug-in's. */
 S.tracks=Array.from({length:6},()=>newTrack("GND-SIN",machName("GND-SIN")));
+/* Our own engine plays sixteen synth tracks (the view's tracks say it: setSynthTracks); a real machine and its OS six.
+   Track numbers, on the whole page: 0-5 T1-T6, 6-11 M1-M6, 12-21 T7-T16. S.tracks is kept by track number, so with
+   sixteen it has no entries 6-11 (map, forEach, some and filter pass over them). */
+function setSynthTracks(n){const now=S.tracks.length>6?16:6;if(n===now)return false;
+ if(n===6)S.tracks.length=6;else for(let t=12;t<22;t++)S.tracks[t]=newTrack("GND-SIN",machName("GND-SIN"));
+ for(const k of[...S.locks.keys()])if(+k.split("|")[0]>=12)S.locks.delete(k);S.stepSel=null;S.marks?.clear();
+ if(S.sel>=12&&n===6)S.sel=0;return true}
 S.midi=[1,2,3,4,5,6].map(k=>newMidi([10,3,4,5,6,7][k-1]));
 S.patKit=Array(128).fill(0);
 
 /* ===== Model helpers ===== */
-const trk=t=>t<6?S.tracks[t]:S.midi[t-6];
-const isMidiT=t=>t>=6;
-const tLabel=t=>t<6?"T"+(t+1):"M"+(t-5);
-function side(){return(S.ws==="seq"||S.ws==="sound")&&S.side==="midi"?[6,7,8,9,10,11]:[0,1,2,3,4,5]}
+const isMidiT=t=>t>=6&&t<12;
+const trk=t=>isMidiT(t)?S.midi[t-6]:S.tracks[t];
+const placeT=t=>t<6?t:t-6;	/* a synth track's place, 0-15 */
+const tLabel=t=>isMidiT(t)?"M"+(t-5):"T"+(placeT(t)+1);
+const more=()=>S.tracks.length>6;	/* are there T7-T16? */
+const synthT=()=>more()?[0,1,2,3,4,5,12,13,14,15,16,17,18,19,20,21]:[0,1,2,3,4,5],midiT=()=>[6,7,8,9,10,11];
+const allT=()=>[...Array(more()?22:12).keys()],allTr=()=>allT().map(trk);	/* by track number */
+const beforeT=t=>t===12?5:t-1;	/* the synth track before t (NEIBOR, PRCH) */
+/* the track a switch between the synth and the MIDI side selects: M1-M6 under T1-T6, T7-T12, T13-T16 */
+const sideT=(t,midi)=>midi===isMidiT(t)?t:midi?6+placeT(t)%6:t-6;
+function side(){return(S.ws==="seq"||S.ws==="sound")&&S.side==="midi"?midiT():synthT()}
 function pagesOf(t){return isMidiT(t)?["MID"]:PAGES}
 function pnames(t,pg){if(pg==="SYN")return MACH[trk(t).m].p;return FIXED[pg]}
 function pname(t,pid){const[pg,i]=pid.split(".");return pnames(t,pg)[+i]||null}
@@ -165,11 +181,14 @@ const maxOf=m=>m.en?m.en.length-1:m.max;
 function fmt(m,v){if(v==null)return"—";if(m.tab){const e=tabAt(m.tab,v);return e.n?e.t+" "+e.n:e.t}if(m.en)return m.en[clamp(v,0,m.en.length-1)];if(m.signed){const d=v-64;return(d>0?"+":"")+d}return String(v)}
 function getP(t,pid){const[pg,i]=pid.split(".");return trk(t).v[pg]?.[+i]}
 function lkKey(t,pid){return t+"|"+pid}
-function setLock(t,pid,s,v,quiet){const k=lkKey(t,pid);if(!S.locks.has(k)){if(S.locks.size>=62){if(!quiet)toast("All 62 locked parameters are in use. Clear one before you lock a new parameter.");return false}S.locks.set(k,new Map())}S.locks.get(k).set(s,v);return true}
+/* the lock rows a track shares: the machine's 62 for its twelve tracks, 62 more for T7-T12 and for T13-T16 */
+const lockPool=t=>t<12?0:t<18?1:2,LOCKPOOL=["over all twelve tracks","over T7 to T12","over T13 to T16"];
+function locksUsed(t){const p=lockPool(t);let n=0;for(const k of S.locks.keys())if(lockPool(+k.split("|")[0])===p)n++;return n}
+function setLock(t,pid,s,v,quiet){const k=lkKey(t,pid);if(!S.locks.has(k)){if(locksUsed(t)>=62){if(!quiet)toast("All 62 locked parameters are in use. Clear one before you lock a new parameter.");return false}S.locks.set(k,new Map())}S.locks.get(k).set(s,v);return true}
 function stepLocked(t,s){for(const[k,m] of S.locks)if(+k.split("|")[0]===t&&m.has(s))return true;return false}
 function trackLockPids(t){return[...S.locks.keys()].filter(k=>+k.split("|")[0]===t).map(k=>k.split("|")[1])}
 function clearStepLocks(t,s){for(const[k,m] of [...S.locks])if(+k.split("|")[0]===t){m.delete(s);if(!m.size)S.locks.delete(k)}}
-function audible(t){const all=[...S.tracks,...S.midi],any=all.some(x=>x.solo);return any?trk(t).solo:!trk(t).mute}
+function audible(t){const all=allTr(),any=all.some(x=>x.solo);return any?trk(t).solo:!trk(t).mute}
 function stepKind(st){if(!st)return null;if(st.off)return"off";if(st.a&&st.f&&st.l)return"full";if(!st.a&&!st.f&&!st.l)return"trigless";return"part"}
 /* LED colour the way the hardware shows it for the current TRIG SELECT */
 function lampOf(t,st){if(!st)return"";if(st.off)return"y";if(isMidiT(t))return"r";const k=S.trigSel;if(k==="ALL")return stepKind(st)==="full"?"r":"g";const b={AMP:"a",FLT:"f",LFO:"l"}[k];return st[b]?"r":"g"}
@@ -406,6 +425,8 @@ const ROW_ICONS = {
 	revert: `<path d="M3 8a5 5 0 1 0 1.8-3.8M4.5 1.8v2.7h2.7"/>`,
 	undo: `<path d="M5.5 3 2.5 6l3 3M2.5 6H9a4 4 0 0 1 0 8H6"/>`,
 	redo: `<path d="m10.5 3 3 3-3 3M13.5 6H7a4 4 0 0 0 0 8h3"/>`,
+	add: `<path d="M8 3v10M3 8h10"/>`,
+	page: `<path d="M4 2.5h5L12 5.5v8H4z"/>`,
 	close: `<path d="m4 4 8 8M12 4l-8 8"/>`,
 	help: `<path d="M5.5 6a2.5 2.5 0 1 1 3.6 2.2C8.3 8.6 8 9 8 10"/>${iconDot(8, 12.7)}`,
 	learn: `<circle cx="7" cy="9" r="4.5"/><path d="M7 9 4.7 6.7M12.5 2v4M10.5 4h4"/>`,
@@ -699,14 +720,14 @@ function mmPaint(steps,a,b,mode,n){const out=[];for(let s=Math.min(a,b);s<=Math.
    and MMView against it, both ways. Add a call or a member here first. */
 const MM_SEAM={
  "host":[
-  "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","togglePlay",
+  "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","playing","settled","kitMark","redraw","togglePlay",
   "selectPattern","kit","tempo","mutes","keyMode","record","chain","chainClear","seqMode","loadSong","saveSong","waiting",
   "sendNow","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
   "engine","chooseRom","removeRom","useRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
   "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","follow","autoReceive",
   "waveList","waveChoose","waveLoad","waveRename","waveCopy","waveErase","waveUndo","waveSendNow"],
  "view":[
-  "audible","soloed","engReady","asgT","noteName","pname","machName","kitName","gated","busy","sel","mode",
+  "audible","soloed","engReady","asgT","tLabel","noteName","pname","machName","kitName","gated","busy","sel","mode",
   "playing","step","tempo","engineState","kitState","learnTarget","learning","ctlSetup","show","startEmpty",
   "setPatternSlot","setKitSlot","setReading","setTempo","setSolo","setInput","setPlaying","setStep","setPausedStep","setSongRow","setSongSteps","setEng","dlgOpen",
   "setEngineLabel","setEngineTip","setEngines","setAudioEntry","setMemory","setFollow","setAutoReceive","selectTrack","clearLearnTarget","setMapping","setLearn","setModulation",
@@ -733,6 +754,8 @@ const MM_SEAM={
                                       patCopy, patPaste, patCopyTo, patClear): intents of the host's machine, which
                                       asks before one loses something; without it the example engine's library
      undo(), redo(), history()        undo lives with the host; history() = {undo, redo} counts
+     playing(), settled(kind, slot), kitMark(), redraw()   for New beat and Duplicate (deskBeat.js): the pattern the machine plays, whether a
+                                      slot's document is the machine's (not on its way), the kit as it sounds now (to compare), and the view shown again
      togglePlay(), ownsClock          the machine is the sequencer
      selectPattern(p, now)            LOAD PATTERN (now: STOP, LOAD PATTERN, PLAY)
      kit(op, k)                       "save" | "load" | "saveAs" | "reload" | "undo" (the machine's UNDO KIT, MM-102)
@@ -1497,6 +1520,251 @@ const What = (() => {
 	return { open, menu, html, read, ticked, remember, label, isOpen, VERBS };
 })();
 
+/* ---- shared/deskBeat.js ---- */
+"use strict";
+/* New beat and Duplicate (1.0, the journey review's proposals 1 and 3), both editors, by the phone version's rules:
+     The next free pattern after the current one (no trig in it), and the first kit with no machine on any track, not by its
+     name. New beat gets the kit as it sounds now, as a copy of its own; other sounds are chosen on the shelf (deskShelf.js).
+     Duplicate copies the steps too. Without a free kit it shares the kit, and says so. In CLASSIC (Machinedrum) patterns
+     recall no kit: only the pattern is taken.
+     Unsaved changes of the kit are saved first, so the beat it comes from keeps them.
+     New beat switches at once; Duplicate, while the machine plays, at the end of the pattern. Until then the page already
+     shows and edits the copy (at(), which the pages read the current pattern through), and a change of a sound goes into
+     the copy's kit.
+     One Undo right after it takes everything back and returns to the pattern before.
+   Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, kitRename, select), one undo step.
+     Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
+       now() -> {pat (the machine's), queued, playing, kit, edited, links (patterns recall kits), undo (steps), waiting}
+       pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
+       mark() -> the kit as it sounds now, as something to compare   settle() -> ms a dump takes to the machine after the page has its document
+     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone()}
+   Plain DOM, ES2020. */
+const Beat = (() => {
+	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
+	let host = null, busy = false, last = null, wait = null, partner = null, again = 0, next = null;
+	const patName = p => "ABCDEFGH"[p >> 4] + two((p & 15) + 1);
+
+	/* ----- pure: which pattern, which kit, which name ----- */
+	function nextFree(from, pattern, also) {
+		for (let i = 1; i < PATTERNS; i++) { const p = (from + i) % PATTERNS, d = pattern(p); if (d.loaded && !d.has && (!also || also(p))) return p; }
+		return null;
+	}
+	function freeKit(count, kit) { for (let k = 0; k < count; k++) { const d = kit(k); if (d.loaded && d.free) return k; } return null; }
+	/* "E06 CLUBBING": the pattern before the kit's own name, without the pattern of the beat it came from */
+	function kitNameFor(p, name, max) { return `${patName(p)} ${String(name || "").replace(/^[A-H](0[1-9]|1[0-6])( |$)/, "")}`.trim().slice(0, max).trimEnd(); }
+
+	/* ----- the machine ----- */
+	const send = (op, args) => new Promise(r => Bridge.send(Object.assign({ op }, args), { onResult: r }));
+	const until = async (test, ms) => { const end = Date.now() + ms; while (!test()) { if (Date.now() > end) return false; await sleep(20); } return true; };
+	async function all(list) { for (const [op, args] of list) { const r = await send(op, args); if (!r.ok) { host.say((r.errors || [])[0] || "The machine did not take it."); return false; } } return true; }
+	/* the first seconds after the start: what is free is known when every slot was read (a real machine takes minutes: then
+	   what is known so far decides) */
+	async function read() {
+		const done = () => Array.from({ length: PATTERNS }, (_, p) => p).every(p => host.pattern(p).loaded) && Array.from({ length: host.kits }, (_, k) => k).every(k => host.kit(k).loaded);
+		if (done()) return;
+		host.say("READING THE KITS"); await until(done, 15000);
+	}
+	/* the pattern the page shows and edits while p plays: the copy that waits for the pattern's end */
+	const at = p => wait && wait.from === p ? wait.to : p;
+
+	async function start(copy, to, alone) {
+		if (!host || busy) return null;
+		busy = true;
+		try { await read(); } finally { busy = false; }
+		const n = host.now();
+		if (to == null) to = nextFree(n.pat, host.pattern, !alone && partner ? partner.free : null);
+		if (to == null) { host.say("NO FREE PATTERN LEFT"); return null; }
+		busy = true;
+		const g = Bridge.gesture(), from = n.pat, k = n.links ? freeKit(host.kits, host.kit) : null, name = host.kit(n.kit).name;
+		if (!alone && partner) partner.start(copy, to);
+		try {
+			const list = [];
+			if (n.links && n.edited) list.push(["saveKit", { g }]);
+			if (k != null) list.push(["kitCopyTo", { from: n.kit, to: k, g }], ["kitRename", { k, name: kitNameFor(to, name, host.name), g, force: true }]);
+			if (copy) list.push(["patCopyTo", { from, to, g }]);
+			if (n.links) list.push(["patternKit", { p: to, v: k != null ? k : n.kit, g }]);
+			if (!await all(list)) return null;
+			/* a dump goes to the machine behind its command: not before it is there */
+			await until(() => host.settled("pattern", to) && (k == null || host.settled("kit", k)), 2000);
+			await sleep(host.settle());
+			if (list.some(([op]) => op !== "saveKit")) await until(() => host.now().undo > n.undo, 600);	/* the count comes a little later */
+			last = { from, to, k, source: n.kit, copy, name: kitNameFor(to, name, host.name), undo: host.now().undo, g };
+			if (host.now().waiting) { host.say(`${patName(to)} WAITS FOR SYSEX RECV`); return last; }
+			if (copy && n.playing) { wait = { from, to, k, since: Date.now() }; host.changed(); }
+			const r = await send("select", { p: to, now: !copy });
+			if (!r.ok) { wait = null; host.changed(); host.say((r.errors || [])[0] || "The machine did not switch."); return last; }
+			host.say(copy ? `${patName(to)} IS A COPY OF ${patName(from)}` : `NEW BEAT ${patName(to)}`);
+			if (n.links && k == null) setTimeout(() => host.say(`NO FREE KIT: ${patName(to)} SHARES K${two(n.kit + 1)}`), 1800);
+			if (copy && n.playing) landed(last);
+			if (k != null) arrive(last);
+			return last;
+		} finally { busy = false; }
+	}
+	/* a slow machine: the pattern was there before its kit */
+	async function arrive(b) {
+		if (!await until(() => host.now().pat === b.to || last !== b, 60000) || last !== b) return;
+		for (let i = 0; i < 3; i++) {
+			await sleep(400);
+			const n = host.now(); if (last !== b || b.chosen != null || n.pat !== b.to || n.kit === b.k && host.kit(b.k).name === b.name) return;
+			await send(host.loadOp, { k: b.k, force: true });
+		}
+	}
+	/* a switch asked for in the last moment before the pattern's end can fall back to the pattern before, with nothing queued: asked again */
+	async function landed(b) {
+		if (!await until(() => host.now().pat === b.to || last !== b, 60000) || last !== b) return;
+		if (!await until(() => host.now().pat === b.from || last !== b, 700) || last !== b || host.now().queued != null) return;
+		wait = { from: b.from, to: b.to, k: b.k, since: Date.now() }; host.changed();
+		await send("select", { p: b.to, now: false });
+	}
+	/* the page says that the machine's documents changed */
+	function follow() {
+		if (!wait) return;
+		const n = host.now();
+		if (n.pat !== wait.from || !n.playing && n.queued == null && Date.now() - wait.since > 500 || n.queued != null && n.queued !== wait.to) { wait = null; clearTimeout(again); again = 0; host.changed(); return; }
+		/* a sound turned while the copy waits: it is the copy's */
+		if (wait.k == null || !n.edited) return;
+		const mark = host.mark();
+		if (mark === wait.mark) return;	/* the copy has it */
+		wait.mark = mark; clearTimeout(again);
+		again = setTimeout(async () => {
+			again = 0; const w = wait; if (!w || !host.now().edited) return;
+			const g = Bridge.gesture(), name = kitNameFor(w.to, host.kit(host.now().kit).name, host.name);
+			await send("kitCopyTo", { from: host.now().kit, to: w.k, g, force: true });
+			if (wait === w) await send("kitRename", { k: w.k, name, g, force: true });
+		}, 120);
+	}
+
+	/* ----- its sounds, chosen on the shelf right after New beat ----- */
+	/* the beat whose sounds can be chosen: the last one made, while it is the one that plays */
+	const fresh = () => { const b = last; return host && b && !b.copy && b.k != null && host.now().pat === b.to ? b : null; };
+	/* from: a kit's slot; null: no machine on any track */
+	async function sounds(from) {
+		const b = fresh(); if (!b) return false;
+		b.chosen = from == null ? "empty" : from === b.source ? "same" : from; host.changed();
+		if (busy) { next = { b, from }; return true; }	/* the last one clicked, once the one before is there */
+		busy = true;
+		try {
+			const g = Bridge.gesture(), name = from == null ? "" : host.kit(from).name;
+			const ok = from == null ? await all([["kitClear", { k: b.k, g, force: true }]]) : await all([["kitCopyTo", { from, to: b.k, g, force: true }]]);
+			if (!ok) return false;
+			/* the machine loads the copy a moment later: a name given before that would be lost. Then saved, or the next switch asks */
+			const now = () => host.kit(b.k).name.trim(), own = kitNameFor(b.to, name, host.name);
+			if (!await until(() => now() === name.trim() && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === name.trim(), 2500); }
+			await sleep(60);
+			await send("kitName", { k: b.k, name: own, g });
+			for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
+			b.undo = -1;	/* sounds chosen: Undo takes the last choice back first */
+			host.changed();
+			return true;
+		} finally { busy = false; const n = next; next = null; if (n && n.b === fresh()) sounds(n.from); }
+	}
+	/* Surprise me: another kit of the machine */
+	function surprise(random = Math.random) {
+		const b = fresh(); if (!b) return false;
+		const list = Array.from({ length: host.kits }, (_, k) => k).filter(k => { const d = host.kit(k); return k !== b.k && k !== b.source && k !== b.chosen && d.loaded && !d.free; });
+		return list.length ? sounds(list[Math.floor(random() * list.length)]) : false;
+	}
+
+	/* ----- Undo: true when it was New beat's or Duplicate's (the page then sends no undo of its own) ----- */
+	function undo(alone) {
+		const b = last; if (!host || !b || busy || host.now().undo !== b.undo) return false;
+		last = null; busy = true;
+		if (!alone && partner) partner.undone();
+		(async () => {
+			try {
+				const n = host.now();
+				wait = null; host.changed();
+				if (n.pat === b.to || n.queued === b.to) {
+					await send("select", { p: b.from, now: n.pat === b.to, force: true });
+					await until(() => { const m = host.now(); return m.pat === b.from && m.queued !== b.to; }, 4000);
+				}
+				const r = await send("undo", {});
+				host.say(r.ok ? `${patName(b.to)} IS GONE. BACK IN ${patName(b.from)}` : (r.errors || [])[0] || "The machine did not take it.");
+			} finally { busy = false; host.changed(); }
+		})();
+		return true;
+	}
+
+	return { connect(h) { host = h; }, start, newBeat: () => start(false), duplicate: () => start(true), sounds, surprise, fresh, undo, at, follow,
+		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
+})();
+if (typeof module !== "undefined") module.exports = { Beat };
+
+/* ---- shared/deskFiles.js ---- */
+"use strict";
+/* The project's file on the page (1.0, the journey review's proposal 4), both editors. The host keeps the file: the standalone
+   apps (mdFileMenu.h, with the same entries in their File menu) and the web page (mdmmWeb.js). A plug-in offers none: there the
+   DAW's project holds the machine.
+     host -> page  {type: "files", name, saved, auto, say, n}   there are project files: the open one's name ("" for none), when it was
+                     saved and when the app last kept the work by itself ("15:42"), and a sentence to show, once for each n
+                   {type: "fileMenu", do: "reset" | "import" | "export"}   the app's menu asks for a dialog of the page
+     page -> host  {op: "file", do: "new" | "open" | "save" | "saveAs" | "forget"}   new: the app answers with the reset's
+                     question (deskSyx.js), the web page with its own; forget: the machine starts over, so the open project's
+                     file is not the one Save writes over
+   Here: the File key in the top bar (#filekey) and its menu, the same entries in the engine menu, and Cmd/Ctrl S, Shift S, O and N, which do nothing where there are no files (the DAW's
+   and the browser's own keys then).
+     Files.connect({say})   Files.message(m): true when it was one of these   Files.menu(value)   Files.forget()   Files.on */
+const Files = (() => {
+	const ENTRIES = { "file-open": ["open", "OPEN PROJECT…"], "file-save": ["save", "SAVE PROJECT"], "file-save-as": ["saveAs", "SAVE PROJECT AS…"] };
+	let state = null, host = { say() { } }, said = 0;
+	function run(what) {
+		if (!state) return false;
+		Bridge.send({ op: "file", do: what }, { onResult: r => { if (!r.ok) host.say((r.errors || [])[0] || "The project's file could not be used."); } });
+		return true;
+	}
+	/* the times and the name, as Save's tooltip */
+	function about(s) {
+		return [s.name ? `${s.name}${s.saved ? `, saved at ${s.saved}` : ""}` : "Not saved in a file yet", s.auto ? `The app kept your work at ${s.auto}` : ""].filter(Boolean).join(". ") + ".";
+	}
+	function entries() {
+		const sel = document.getElementById("engsel"); if (!sel) return;
+		const first = sel.querySelector('option[value="import"]');
+		for (const [value, [, label]] of Object.entries(ENTRIES)) {
+			let o = sel.querySelector(`option[value="${value}"]`);
+			if (!o) { o = document.createElement("option"); o.value = value; sel.insertBefore(o, first); }
+			o.hidden = !state; o.textContent = label; o.title = state ? about(state) : "";
+		}
+	}
+	/* the File key: at the left of Undo, only where there are files */
+	function fileKey() {
+		let b = document.getElementById("filekey");
+		if (!b) {
+			const undo = document.getElementById("undo"); if (!undo) return;
+			b = document.createElement("button");
+			b.type = "button"; b.className = "skey"; b.id = "filekey"; b.setAttribute("aria-haspopup", "menu");
+			b.innerHTML = `<i class="led" style="visibility:hidden"></i><span>File</span>`;	/* no light of its own: the word stands where GLOBAL does */
+			b.addEventListener("click", () => { const r = b.getBoundingClientRect(); DeskMenu.open(items(), r.left, r.bottom + 4, { title: "File" }); });
+			undo.parentNode.insertBefore(b, undo);
+		}
+		b.title = "File: " + about(state);
+	}
+	function items() {
+		const it = (label, key, what) => ({ id: "file-" + what, label, key: Keys.label(Keys.byId(key)), run: () => run(what) });
+		return [{ note: state.name || "Not saved in a file yet" }, "-", it("New…", "file-new", "new"), it("Open…", "file-open", "open"), "-",
+			it("Save", "file-save", "save"), it("Save as…", "file-save-as", "saveAs"), "-",
+			{ id: "file-import", label: "Import SysEx…", run: () => Syx.menu("import") }, { id: "file-export", label: "Export SysEx…", run: () => Syx.menu("export") }, "-",
+			{ note: state.auto ? `Your work was kept by itself at ${state.auto}` : "Your work is kept by itself" }];
+	}
+	function message(m) {
+		if (m.type === "fileMenu") { Syx.menu(m.do); return true; }
+		if (m.type !== "files") return false;
+		state = m; entries(); fileKey();
+		if (m.say && m.n !== said) host.say(m.say);
+		said = m.n;
+		return true;
+	}
+	function menu(value) { if (!ENTRIES[value]) return false; run(ENTRIES[value][0]); return true; }
+	return { connect(h) { host = h; }, message, menu, items, run, about, forget() { run("forget"); }, get on() { return !!state; }, get state() { return state; } };
+})();
+if (typeof Keys !== "undefined") {
+	const bind = (id, short, key, mod, what, does) => Keys.bind({ id, short, scope: "any", keys: [key], code: "Key" + key, mod, group: "Anywhere", does, field: true, when: () => Files.on, run: () => Files.run(what) });
+	bind("file-save", "Save", "S", "cmd", "save", "Save the project (the apps and the web page)");
+	bind("file-save-as", "Save as", "S", "cmd+shift", "saveAs", "Save the project under another name (the apps and the web page)");
+	bind("file-open", "Open", "O", "cmd", "open", "Open a project (the apps and the web page)");
+	bind("file-new", "New", "N", "cmd", "new", "New: start over, it asks first (the apps)");
+}
+if (typeof module !== "undefined") module.exports = { Files };
+
 /* ---- shared/deskShelf.js ---- */
 "use strict";
 /* The shelf (1.0, from Native Groovebox's Live tray), both editors: a strip that opens under the top bar with one bank of
@@ -1506,6 +1774,8 @@ const What = (() => {
      Alt+click on either, or the shelf's ALL key, opens the full window (every slot; copy, paste, rename, clear).
      A pattern pad shows its first 16 steps (a mark where any track has a trig) and the kit it plays. NEXT: while the machine
      plays, a click waits for the pattern end; NOW: it switches at once. Shift+click: at once in either.
+     NEW BEAT and DUPLICATE (deskBeat.js) take the next free pattern; after New beat the kits' side offers the sounds of the new
+     beat (the same as before, a surprise, none) until ALL KITS, a kit's bank or another pattern.
      The banks follow the pattern and the kit that play; a bank key shows another one until they change.
    The shelf owns no slot and asks no question: the page gives it its state and its commands, the ones the full windows use.
      Shelf.connect({ kits, ready(), now(), pattern(p), kit(k), goPattern(p, now), loadKit(k), saveKit(), all(kind), resized(), tips })
@@ -1515,7 +1785,7 @@ const What = (() => {
    Plain DOM, ES2020 (an older WebKit, deskCompat.js). */
 const Shelf = (() => {
 	const two = n => String(n).padStart(2, "0"), BANK = 16;
-	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null;
+	let host = null, open = null, mode = "next", bank = { pat: 0, kit: 0 }, seen = { pat: -1, kit: -1 }, el = null, choosing = null;
 	const pads = { pat: [], kit: [] };
 	const set = (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); };
 	const text = (e, v) => { if (e.textContent !== v) e.textContent = v; };
@@ -1533,12 +1803,16 @@ const Shelf = (() => {
 		const pad = kind => Array.from({ length: BANK }, (_, i) => `<button type="button" class="shpad sh${kind}" data-shpad="${kind}:${i}"><span class="shtop"><b></b><small></small></span>` +
 			(kind === "pat" ? `<svg viewBox="0 0 64 6" preserveAspectRatio="none" aria-hidden="true"><path class="off"/><path class="on"/></svg>` : `<span class="shname"></span>`) + "</button>").join("");
 		const T = host.tips || {};
-		el.innerHTML = `<section class="shgroup" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` +
+		el.innerHTML = `<section class="shgroup" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` + (Beat.on ?
+			`<button type="button" class="shall shdo" data-shbeat="new" title="${Modifiers.say("New beat: the next free pattern, with a kit of its own (N)")}">${rowIcon("add")}<span>New beat</span></button><button type="button" class="shall shdo" data-shbeat="copy" title="${Modifiers.say("Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end (⌥N)")}">${rowIcon("copy")}<span>Duplicate</span></button>` : "") +
 			`<div class="shbanks shmode" role="group" aria-label="When a pattern starts"><button type="button" data-shmode="next" aria-pressed="true" title="While the machine plays, a pattern starts when the one that plays ends">Next</button><button type="button" data-shmode="now" aria-pressed="false" title="${T.now || "A pattern starts at once"}">Now</button></div>` +
 			`<button type="button" class="shall" data-shall="pat" title="All 128 patterns in one window: copy, paste, clear (Alt+click on PATTERN)">All</button></header><div class="shpads">${pad("pat")}</div></section>` +
-			`<section class="shgroup" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
+			`<section class="shgroup" id="shkits" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
 			`<button type="button" class="shall" data-shsave title="${T.save || "Save the kit"}">Save</button>` +
-			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>`;
+			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>` +
+			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><div class="shpads">` +
+			[["same", "copy", "Same sounds", "The kit of the pattern before, as a copy"], ["surprise", "dice", "Surprise me", "Another of the machine's kits, as a copy. Again: another one"], ["empty", "page", "Empty", "No machine on any track: build the kit yourself"]].map(([id, icon, name, tip]) =>
+				`<button type="button" class="shpad shsound" data-shsound="${id}" aria-pressed="false" title="${tip}">${rowIcon(icon)}<span class="shname">${name}</span></button>`).join("") + "</div></section>";
 		for (const b of el.querySelectorAll("[data-shpad]")) { const kind = b.dataset.shpad.split(":")[0]; pads[kind].push({ b, id: b.querySelector("b"), sub: b.querySelector("small"), on: b.querySelector(".on"), off: b.querySelector(".off"), name: b.querySelector(".shname") }); }
 	}
 	/* the bank follows what plays (or waits) when that changes; a song goes through patterns by itself: the bank stays */
@@ -1549,7 +1823,15 @@ const Shelf = (() => {
 	}
 	function draw() {
 		if (!host || !open) return;
-		const n = host.now(), ready = host.ready(); follow(n);
+		const n = host.now(), ready = host.ready(), b = Beat.fresh(); follow(n);
+		if (choosing && choosing !== b) choosing = null;
+		el.querySelector("#shkits").hidden = !!choosing; el.querySelector("#shsounds").hidden = !choosing;
+		if (choosing) {
+			text(el.querySelector("#shbeat"), `${host.pattern(b.to).name}: choose its sounds`);
+			const c = b.chosen == null ? "same" : typeof b.chosen === "number" ? "surprise" : b.chosen;
+			for (const x of el.querySelectorAll(".shsound")) { const on = x.dataset.shsound === c; set(x, "aria-pressed", String(on)); x.classList.toggle("cur", on); }
+		}
+		for (const x of el.querySelectorAll("[data-shbeat]")) x.disabled = !ready;
 		for (const b of el.querySelectorAll("[data-shbank]")) { const [kind, i] = b.dataset.shbank.split(":"); set(b, "aria-pressed", String(+i === bank[kind])); b.classList.toggle("has", bankOf(kind, kind === "pat" ? n.pat : n.kit) === +i); }
 		for (const b of el.querySelectorAll("[data-shmode]")) set(b, "aria-pressed", String(b.dataset.shmode === mode));
 		const sv = el.querySelector("[data-shsave]"); sv.disabled = !ready || !n.edited; sv.classList.toggle("lit", !!n.edited);
@@ -1590,6 +1872,8 @@ const Shelf = (() => {
 	function click(e) {
 		const t = e.target.closest("button"); if (!t || t.disabled || !el.contains(t)) return;
 		if (t.dataset.shbank) { const [kind, b] = t.dataset.shbank.split(":"); bank[kind] = +b; draw(); }
+		else if (t.dataset.shbeat) beat(t.dataset.shbeat === "copy");
+		else if (t.dataset.shsound) sound(t.dataset.shsound);
 		else if (t.dataset.shmode) { mode = t.dataset.shmode; draw(); }
 		else if (t.dataset.shall) host.all(t.dataset.shall);
 		else if ("shsave" in t.dataset) host.saveKit();
@@ -1598,6 +1882,20 @@ const Shelf = (() => {
 			if (kind === "pat") { if (s !== n.pat || n.queued != null) host.goPattern(s, mode === "now" || e.shiftKey); }
 			else if (s !== n.kit) host.loadKit(s);
 		}
+	}
+	/* New beat (its sounds are offered here) or Duplicate; the shelf opens, so the new pattern shows */
+	async function beat(copy) {
+		if (!host || !Beat.on) return;
+		const b = await (copy ? Beat.duplicate() : Beat.newBeat()); if (!b) return;
+		if (!open) show("pat");
+		if (!copy) { for (let i = 0; i < 100 && Beat.fresh() !== b; i++) await new Promise(r => setTimeout(r, 40)); choosing = Beat.fresh(); }
+		draw();
+	}
+	async function sound(id) {
+		const b = choosing; if (!b) return;
+		if (id === "kits") { choosing = null; draw(); return; }
+		await (id === "surprise" ? Beat.surprise() : Beat.sounds(id === "same" ? b.source : null));
+		draw();
 	}
 	/* the arrows move over the pads (8 to a row), Esc closes: only while the focus is on the shelf */
 	function key(e) {
@@ -1615,7 +1913,7 @@ const Shelf = (() => {
 		close(false); e.preventDefault();
 	}
 	function connect(h) { host = h; document.addEventListener("keydown", pageKey); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); mark(); }
-	return { connect, draw, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
+	return { connect, draw, beat, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
 })();
 if (typeof module !== "undefined") module.exports = { Shelf };
 
@@ -1999,8 +2297,8 @@ Keys.bind({id:"zoom-reset",short:"Zoom 100 %",scope:"any",keys:["0"],mod:"cmd",g
      (LEN 1-126, at every tempo); LEN 127 lasts until a NOTE OFF trig. The track's next trig ends a note before its
      LEN does, as on a synth track.
    So a note can only be drawn up to the track's next trig; a NOTE OFF the drawn length no longer needs is taken away,
-   and a removed note leaves a gap the note before it runs on through, as on the machine (I-037, 0.8: no NOTE OFF is
-   written where the removed one began, and none is taken away: a NOTE OFF goes only when its own step is cleared). */
+   and a removed note takes the NOTE OFF that ends it along and puts back the ones it was drawn over: a click adds a note,
+   a click on it leaves the track as it was. The note before it runs on to the next trig or NOTE OFF (I-037). */
 const MmRoll=(()=>{
  const TICKS=6,LEN_MAX=126,LEN_HOLD=127;
  const trig=st=>!!st&&!st.off;
@@ -2026,10 +2324,14 @@ const MmRoll=(()=>{
   const off=(!midi||lock===LEN_HOLD||(lock==null&&midi.kitLen===LEN_HOLD))&&L<r?(s+L)%len:-1;
   for(const i of offs)if(i!==off)out.push([i,null]);if(off>=0&&!steps[off]?.off)out.push([off,{off:1}]);
   return midi?{steps:out,len:lock,L}:{steps:out,L}}
- /* a removed note (I-037): its own step goes and nothing else is written or taken away, as on the machine: a NOTE OFF
-    is a step of its own and stays, wherever it is. The note before it runs on to the next trig or NOTE OFF (a MIDI
-    note keeps its LEN) */
- function remove(steps,len,s){return[[s,null]]}
+ /* a removed note: its step goes, and the NOTE OFF that ends it. own, what the page knows of the note: off, the NOTE OFF
+    its drawing left (when it is not there: the one that ends it), over, the steps whose NOTE OFF was there before the
+    drawing (they are put back, up to the next trig), keep(step), a NOTE OFF set by hand (it stays), held: false for a MIDI
+    note that ends by its LEN (no NOTE OFF is its own). A note before it runs on to the next trig or NOTE OFF (I-037) */
+ function remove(steps,len,s,own={}){const near=k=>nextTrig(steps,len,s)>(k>s?k:k+len),over=(own.over||[]).filter(k=>k===s||!trig(steps[k])&&near(k));
+  const off=own.off>=0&&steps[own.off]?.off&&near(own.off)?own.off:own.held===false?-1:closer(steps,len,s),out=[[s,over.includes(s)?{off:1}:null]];
+  if(off>=0&&!over.includes(off)&&!own.keep?.(off))out.push([off,null]);
+  for(const k of over)if(k!==s&&!steps[k])out.push([k,{off:1}]);return out}
  /* the steps a selection of the note on s takes: from its trig to its end, its closing NOTE OFF too (so a copy carries
     where it ends); not past the pattern's end */
  function span(steps,len,s,midi){const c=closer(steps,len,s);const e=c>s?c+1:Math.min(len,Math.ceil(end(steps,len,s,midi)));return{from:s,to:Math.max(s+1,e)}}
@@ -2181,30 +2483,85 @@ const Modal = (() => {
 	/* focus that leaves the top dialog (a click on the page behind is stopped above) comes back */
 	document.addEventListener("focusin", e => { const d = top(); if (d && !d.el.contains(e.target) && e.target !== bg && !e.target.closest?.("#kpop,.vedit")) focusIn(d); });
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
-	/* Tips: the LCD's titles show under the display, never over it (a native tooltip covers the fields) */
-	const tip = document.createElement("div"); tip.className = "lcdtip"; tip.hidden = true; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip);
-	let tipT = 0;
-	document.addEventListener("mouseover", e => {
-		const el = e.target.closest?.(".lcdpanel [title],.lcdpanel [data-tip]"), lcd = el?.closest(".lcdpanel");
-		clearTimeout(tipT); tip.hidden = true;
-		if (!el || !lcd) return;
-		if (el.title) { el.dataset.tip = el.title; el.removeAttribute("title"); }
-		tipT = setTimeout(() => {
-			/* never over an open menu (its list opens where the tip would show) */
-			if (document.querySelector("#kpop:not([hidden])") || el.closest("[aria-expanded=true]")) return;
-			const r = el.getBoundingClientRect(), l = lcd.getBoundingClientRect();
-			tip.textContent = el.dataset.tip; tip.hidden = false;
-			tip.style.top = (l.bottom + 8) + "px";
-			tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + "px";
-		}, 450);
-	});
-	/* a press ends the tip at once: the press may open a menu */
-	document.addEventListener("pointerdown", () => { clearTimeout(tipT); tip.hidden = true; }, true);
-	document.addEventListener("mouseout", e => { if (e.target.closest?.(".lcdpanel")) { clearTimeout(tipT); tip.hidden = true; } });
-	/* a title set later (a state's new words) moves to the tip too */
-	new MutationObserver(ms => { for (const m of ms) { const el = m.target; if (el.title && el.closest?.(".lcdpanel")) { el.dataset.tip = el.title; el.removeAttribute("title"); } } })
-		.observe(document.body, { attributes: true, attributeFilter: ["title"], subtree: true });
 	return { place, open: () => stack.map(d => d.el.id), top: () => top()?.el.id || null, kind: () => top()?.kind || null };
+})();
+/* Tips: every title of the page is shown in the editor's own look, quickly, in place of the browser's slow grey one.
+   The pages keep writing plain titles. While the pointer is on an element its title (and those of the elements around it)
+   is held here, so the browser has none to show; `title` still reads and writes as before, and it goes back when the
+   pointer leaves. The first tip comes after WAIT ms, the next ones almost at once while the pointer goes from key to
+   key. A press, a key, the wheel and an open menu end it: it never covers what is being changed.
+   split(text) gives {name, key, rest}: "Copy (⌘C): the track's page" is a name, its key and a line under them. */
+const Tips = (() => {
+	const WAIT = 280, WARM = 60, WARM_FOR = 400, STEPS = 650;
+	const KEYS = /^(?:[⌘⌥⇧]|(?:Ctrl|Alt|Shift|Cmd)\+|(?:Delete|Enter|Space|Esc|Tab|F\d+|[A-Z0-9?])$)/;
+	let el = null, tip = null, held = [], timer = 0, watch = 0, shownAt = 0, x = 0, y = 0, ended = false;
+	function split(text) {
+		const t = String(text || "").trim();
+		let m = /^([^:.(\n]{1,40}?)(?: \(([^()]{1,18})\))?(?:: +([\s\S]+))?$/.exec(t);
+		if (m && m[2] && !KEYS.test(m[2])) m = null;
+		if (m && (m[2] || m[3])) return { name: m[1], key: m[2] || "", rest: m[3] ? m[3][0].toUpperCase() + m[3].slice(1) : "" };
+		m = /^([\s\S]+?) \(([^()]{1,18})\)$/.exec(t);
+		return m && KEYS.test(m[2]) ? { name: "", key: m[2], rest: m[1] } : { name: "", key: "", rest: t };
+	}
+	/* one way to write a key: the symbols on a Mac, the names elsewhere (Modifiers.say) */
+	const keyText = k => typeof Modifiers !== "undefined" && Modifiers.mac ? k.replace(/Cmd\+/g, "⌘").replace(/(?:Alt|Option)\+/g, "⌥").replace(/Shift\+/g, "⇧") : k;
+	const words = t => typeof Modifiers === "undefined" ? t : Modifiers.say(t);
+	/* an element's title is taken over: the property still answers, the attribute is gone */
+	function hold(n) {
+		const h = { n, text: n.getAttribute("title") }; n.removeAttribute("title"); held.push(h);
+		Object.defineProperty(n, "title", { configurable: true, enumerable: true, get: () => h.text, set: v => { h.text = words(String(v)); again(); } });
+	}
+	function release() { for (const h of held) { delete h.n.title; if (!h.n.hasAttribute("title")) h.n.setAttribute("title", h.text); } held = []; }
+	function hide() { clearTimeout(timer); clearInterval(watch); if (tip && !tip.hidden) { tip.hidden = true; shownAt = performance.now(); } }
+	function leave() { hide(); release(); el = null; }
+	const text = () => held.find(h => h.n === el)?.text || "";
+	function draw() {
+		const { name, key, rest } = split(text()); tip.textContent = "";
+		const add = (tag, words, to) => { const n = document.createElement(tag); n.textContent = words; to.appendChild(n); return n; };
+		if (name) { const h = add("header", "", tip); add("b", name, h); if (key) add("kbd", keyText(key), h); }
+		if (rest) { const p = add("p", rest, tip); if (!name && key) add("kbd", keyText(key), p); }
+	}
+	/* under the element, above it where there is no room; a large one (a canvas, a panel): beside the pointer; the LCD's: under the display, never over it */
+	function place() {
+		const M = 8, r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, lcd = el.closest(".lcdpanel")?.getBoundingClientRect();
+		const large = !lcd && (r.width > 320 || r.height > 90), top = large ? y - 6 : r.top, under = (large ? y + 12 : (lcd || r).bottom) + M;
+		tip.style.top = Math.round(under + h + M <= innerHeight ? under : Math.max(M, top - M - h)) + "px";
+		tip.style.left = Math.round(Math.max(M, Math.min(innerWidth - w - M, (large ? x : r.left + r.width / 2) - w / 2))) + "px";
+	}
+	const menuOpen = () => { const k = document.querySelector("#kpop:not([hidden])"); return (k && !k.contains(el)) || !!el.closest("[aria-expanded=true]"); };
+	function show() {
+		if (!el || !el.isConnected || ended || !text() || menuOpen()) return;
+		if (!tip) { tip = document.createElement("div"); tip.className = "lcdtip"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip); }
+		draw(); tip.hidden = false; place(); clearInterval(watch);
+		/* the page drew the element again under a still pointer: the tip goes on with the new one, or goes */
+		watch = setInterval(() => { if (!el || !el.isConnected) enter(document.elementFromPoint(x, y)); }, 200);
+	}
+	/* new words while the pointer stays (Alt held, a value stepped) */
+	function again() { if (tip && !tip.hidden) { if (text()) { draw(); place(); } else hide(); } }
+	function enter(to) {
+		const next = to?.closest?.("[title]") || null, inside = held.length && to ? held.find(h => h.n.contains(to)) : null;
+		if (el && el.isConnected && !next && inside && inside.n === el) return;
+		const warm = (tip && !tip.hidden) || performance.now() - shownAt < WARM_FOR;
+		leave(); ended = false;
+		el = to?.closest?.("[title]") || null; if (!el) return;
+		for (let n = el; n; n = n.parentElement) if (n.hasAttribute("title")) hold(n);
+		if (!text()) return;
+		/* the steps, the piano's keys, the faders and the screens are played and dragged: their tips wait longer, one by one */
+		const steps = !!el.closest(".r,.lane,.lb,.scell,.w,.b,.fader,.pc,.plot,canvas");
+		timer = setTimeout(show, steps ? STEPS : warm ? WARM : WAIT);
+	}
+	function end() { ended = true; hide(); }
+	if (typeof document !== "undefined" && document.addEventListener) {
+		document.addEventListener("mouseover", e => { x = e.clientX; y = e.clientY; if (!e.buttons) enter(e.target); });
+		document.addEventListener("mousemove", e => { x = e.clientX; y = e.clientY; }, { passive: true });
+		document.addEventListener("mouseout", e => { if (!e.relatedTarget) leave(); });
+		document.addEventListener("pointerdown", end, true);
+		document.addEventListener("wheel", end, { capture: true, passive: true });
+		document.addEventListener("scroll", end, true);
+		document.addEventListener("keydown", e => { if (!["Alt", "Shift", "Meta", "Control"].includes(e.key)) end(); }, true);
+		if (typeof addEventListener === "function") addEventListener("blur", leave);
+	}
+	return { split, get shown() { return !!tip && !tip.hidden; }, get text() { return tip && !tip.hidden ? tip.textContent : ""; } };
 })();
 /* The question dialog (#dlg) of both editors is one at a time, and what wants it next waits its turn: nothing
    replaces what it shows. A page shows a question as an item {draw, notice?, cancel?, key?}: draw() writes the
@@ -2476,7 +2833,7 @@ function closeDeskMenu() { DeskMenu.close(); }
 /* The engine menu's list: the engines, then the files, then the settings, the reset last on its own. An
    entry this table does not name is an engine. A switch ("KEEP MEMORY: ON") shows its state at the right.
    Each editor's openK draws it; the choices themselves stay the select's options. */
-const ENGINE_MENU = [["Engine", null], ["Files", ["rom", "import", "export", "plusDrive"]],
+const ENGINE_MENU = [["Engine", null], ["Files", ["file-open", "file-save", "file-save-as", "rom", "import", "export", "plusDrive"]],
 	["Settings", ["global", "audio", "memoryKeep", "followPlayed", "autoReceive", "padKeys", "plate"]], ["Reset", ["reset"]]];
 function engineMenuHtml(sel, optionHtml) {
 	const all = [...sel.options].filter(o => !o.hidden), named = ENGINE_MENU.flatMap(g => g[1] || []);
@@ -2504,6 +2861,10 @@ if (typeof module !== "undefined") module.exports = { DeskMenu, engineMenuHtml, 
      openTempo(anchor, host): host.bpm() the tempo shown, set(bpm), nudge(pct) (0 = let go), tap(), refused() the reason
      the tempo cannot be set here or "" (a DAW sets it), sync: {text: () => words, html?: () => markup, click?(action),
      global?: () => void}.
+     Ableton Link (the standalone app only; its "link" message, doc/modern-ux/data-contract.md): setLink(message, send) keeps
+     it, and the sync line becomes INT | EXT | LINK with the number of other apps and, while it is on, "Start and stop
+     together". The host adds sync.ext() (TEMPO IN is external) and sync.setExt(on). Without the message (a plug-in, the
+     web page) the sync line is the host's own. linkSlot() is the LCD's sync slot while it is on: {text, tip} or null.
      delayed() / setDelayed(on): "Change on release", remembered in this browser only (a convenience, nothing breaks
      without it). nudged(bpm, pct) and clampBpm(v) are the numbers. Plain DOM, ES2020. */
 const DeskTransport = (() => {
@@ -2537,6 +2898,31 @@ const DeskTransport = (() => {
 	function delayed() { try { return localStorage.getItem(KEY) === "1"; } catch (_) { return false; } }
 	function setDelayed(on) { try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (_) { } }
 
+	/* ---- Ableton Link ---- */
+	let link = null, linkSend = null;
+	function setLink(m, send) { link = m; linkSend = send; draw(); }
+	const linkOn = () => !!(link && link.on);
+	const others = n => n ? `${n} other app${n > 1 ? "s" : ""}` : "no other app yet";
+	function linkSlot() {
+		if (!linkOn()) return null;
+		return { text: link.waiting ? "Bar.." : link.peers ? "Link " + link.peers : "Link",
+			tip: `Ableton Link: ${others(link.peers)}. ` + (link.waiting ? "Starts at the next bar." : "Tempo and beat are shared; click the tempo to change it.") };
+	}
+	function linkHtml() {
+		const ext = !!host.sync?.ext?.(), at = linkOn() ? "link" : ext ? "ext" : "int", no = link.available === false;
+		const key = (id, label, tip, off) => `<button data-tp="link:${id}" aria-pressed="${at === id}"${off ? " disabled" : ""} title="${esc(tip)}">${label}</button>`;
+		return `<span class="seg">${key("int", "INT", "The machine's own tempo")}${key("ext", "EXT", "Follows MIDI clock (GLOBAL › Sync › Tempo in)")}`
+			+ `${key("link", "LINK", no ? link.reason : "Ableton Link: tempo, beat and start / stop shared with Live and other Link apps on this network", no)}</span>`;
+	}
+	function linkClick(a) {
+		const at = linkOn() ? "link" : host.sync?.ext?.() ? "ext" : "int";
+		if (a === at) return;
+		if (a === "link") linkSend({ op: "link", on: true, bpm: clampBpm(+host.bpm() || 120) });
+		else if (linkOn()) linkSend({ op: "link", on: false, ext: a === "ext" });
+		else host.sync?.setExt?.(a === "ext");
+		setTimeout(draw, 0);
+	}
+
 	/* ---- the TEMPO pop-up ---- */
 	let pop = null, host = null, anchorEl = null, held = 0;
 	const q = s => pop && pop.querySelector(s);
@@ -2545,11 +2931,14 @@ const DeskTransport = (() => {
 		const v = q("#tpv"); if (v) v.textContent = (+host.bpm() || 0).toFixed(1);
 		const why = host.refused ? host.refused() : "";
 		pop.querySelectorAll("[data-tp]").forEach(b => { if (b.dataset.tp !== "close" && b.dataset.tp !== "glob") { b.disabled = !!why; b.title = why || b.dataset.title || ""; } });
-		const s = q(".tsync"); if (s && host.sync) s.innerHTML = syncRow();
+		if (linkOn() && !why) pop.querySelectorAll('[data-tp^="n"]').forEach(b => { b.disabled = true; b.title = "Link shares the tempo with the others: no nudge while it is on"; });
+		/* only when it changed: a message between a press and its click must not replace the key */
+		const s = q(".tsync"), row = host.sync ? syncRow() : ""; if (s && row !== s.dataset.row) { s.innerHTML = row; s.dataset.row = row; }
+		const l = q(".tlink"); if (l) { l.hidden = !linkOn(); const c = l.querySelector("input"); if (c && link) c.checked = !!link.startStop; const n = l.querySelector(".hold"); if (n && link) n.textContent = others(link.peers); }
 	}
 	function syncRow() {
 		const s = host.sync || {};
-		return `<span class="ilab">Sync</span>${s.html ? s.html() : `<span class="note">${esc(s.text ? s.text() : "")}</span>`}`
+		return `<span class="ilab">Sync</span>${link ? linkHtml() : s.html ? s.html() : `<span class="note">${esc(s.text ? s.text() : "")}</span>`}`
 			+ (s.global ? `<button data-tp="glob" class="tglob" title="GLOBAL › Sync: where the tempo comes from">Sync in GLOBAL →</button>` : "");
 	}
 	function place() {
@@ -2571,6 +2960,7 @@ const DeskTransport = (() => {
 			<div class="tr"><span class="ilab">Nudge</span><button data-tp="n-" data-title="Hold: 10 % slower while held (key -)">◂ −10 %<kbd>-</kbd></button><button data-tp="n+" data-title="Hold: 10 % faster while held (key =)">+10 % ▸<kbd>=</kbd></button><span class="hold">hold; let go = back</span></div>
 			<label class="tr"><input type="checkbox" id="tpdelay"${delayed() ? " checked" : ""}> Change on release <span class="hold">⌥-drag the tempo: once</span></label>
 			<div class="tr tsync"></div>
+			<label class="tr tlink" hidden title="PLAY and STOP here start and stop the other apps, and theirs this machine, at the bar. In Live, switch on Start Stop Sync in its Link settings too"><span class="ilab"></span><input type="checkbox" id="tplinkss"> Start and stop together <span class="hold"></span></label>
 			<div class="tnote">The tempo is global on the machine: a pattern does not store it, a song row can.</div>`;
 		document.body.appendChild(pop);
 		anchor.closest(".f")?.classList.add("tempof");
@@ -2583,9 +2973,10 @@ const DeskTransport = (() => {
 			if (a === "glob") { closeTempo(); host.sync?.global?.(); return; }
 			if (a === "tap") { host.tap(); setTimeout(draw, 0); return; }
 			if (a === "-1" || a === "1") { host.set(clampBpm(+host.bpm() + (+a) * (e.shiftKey ? .1 : 1))); setTimeout(draw, 0); return; }
+			if (a.startsWith("link:")) { linkClick(a.slice(5)); return; }
 			if (a.startsWith("sync:")) host.sync?.click?.(a.slice(5));
 		});
-		pop.addEventListener("change", e => { if (e.target.id === "tpdelay") setDelayed(e.target.checked); });
+		pop.addEventListener("change", e => { if (e.target.id === "tpdelay") setDelayed(e.target.checked); if (e.target.id === "tplinkss") linkSend?.({ op: "link", startStop: e.target.checked }); });
 		pop.addEventListener("pointerdown", e => { const b = e.target.closest('[data-tp="n-"],[data-tp="n+"]'); if (b && !b.disabled) nudge(b.dataset.tp === "n+" ? NUDGE : -NUDGE, b); });
 		for (const ev of ["pointerup", "pointerleave", "pointercancel"]) pop.addEventListener(ev, () => { if (held && !keyHeld) nudge(0); });
 		setTimeout(() => pop && q('[data-tp="tap"]')?.focus({ preventScroll: true }), 0);
@@ -2602,7 +2993,7 @@ const DeskTransport = (() => {
 	/* a nudge held (pct, the button) or let go (0); the host sends it, the pop-up shows it */
 	let keyHeld = "", codeHeld = "";
 	function nudge(pct, btn) {
-		if (pct === held) return;
+		if (pct === held || (pct && linkOn())) return;
 		held = pct;
 		pop?.querySelectorAll(".nudging").forEach(x => x.classList.remove("nudging"));
 		if (btn) btn.classList.add("nudging");
@@ -2633,7 +3024,7 @@ const DeskTransport = (() => {
 		el.addEventListener("pointerup", e => { const was = d; d = null; if (was && !was.moved && Math.abs(e.clientY - was.y) < 3 && Math.abs(e.clientX - was.x) < 3) setTimeout(open, 0); }, true);
 	}
 
-	return { menuItems, openMenu, openTempo, closeTempo, tempoShown, refreshTempo: draw, nudgeKey, nudgeHeld: () => held, bindClick, delayed, setDelayed, nudged, clampBpm, NUDGE };
+	return { menuItems, openMenu, openTempo, closeTempo, tempoShown, refreshTempo: draw, nudgeKey, nudgeHeld: () => held, bindClick, delayed, setDelayed, nudged, clampBpm, NUDGE, setLink, linkOn, linkSlot };
 })();
 if (typeof module !== "undefined") module.exports = { DeskTransport };
 
@@ -3629,7 +4020,7 @@ const Syx = (() => {
 	function ownEngine() { return !!(hostHas("ownEngine") && Syx.host.ownEngine()); }
 	function startOver() {
 		Syx.host.ask(`<b>Start over:</b> replace everything the native engine holds with its own start kits and patterns now? What it holds is lost: there is no undo. Export SysEx… first keeps a way back.`,
-			[["Start over", "danger", () => Syx.host.reset("factory")], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			[["Start over", "danger", () => { Files.forget(); Syx.host.reset("factory"); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	/* I-024 (doc/modern-ux/DESIGN-machine-memory.md): starting from factory memory, where the host keeps a machine memory
 	   (its memory() says available) */
@@ -3637,14 +4028,14 @@ const Syx = (() => {
 	function memoryAgain() {
 		const name = esc(Syx.host.machine || "machine"), saved = !!(Syx.host.memory() || {}).saved;
 		Syx.host.ask(`<b>Start from factory memory:</b> restart the ${name} with its factory memory now${saved ? " and delete the saved machine memory" : ""}? New sessions start from factory memory until you save again. A DAW project keeps its own memory.<br><br>What the machine holds now is lost: there is no undo. Export SysEx… first keeps a way back.`,
-			[["Start from factory memory", "danger", () => Syx.host.factoryMemory()], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			[["Start from factory memory", "danger", () => { Files.forget(); Syx.host.factoryMemory(); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	function resetAgain(how) {
 		const name = esc(Syx.host.machine || "machine");
 		const what = how === "empty" ? `<b>Empty reset:</b> clear every kit, pattern and song on the ${name} now? Each slot is overwritten with an empty one and read back.`
 			: `<b>Factory reset:</b> replace every kit, pattern and song on the ${name} with the factory ones? A second ${name} starts from your ROM first (seconds), then each slot is overwritten and read back (a few minutes).`;
 		Syx.host.ask(`${what}<br><br>One Undo puts the kits, patterns and songs back (${Syx.host.samples ? "not the globals or the samples" : "not the globals"}). Export SysEx… first keeps a copy in a file.`,
-			[[how === "empty" ? "Clear everything" : "Factory reset", "danger", () => Syx.host.reset(how)], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			[[how === "empty" ? "Clear everything" : "Factory reset", "danger", () => { Files.forget(); Syx.host.reset(how); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	/* an import or a reset at work, its panel hidden (Hide): the engine menu's entries show it again rather than start
 	   another (review 1, B-094: a running job is never out of reach) */
@@ -3745,8 +4136,8 @@ function renderTop(){
  $$("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.ws===S.ws));
  {const ck=$("#controlkey");if(ck){ck.setAttribute("aria-pressed",S.ws==="control");ck.classList.toggle("on",S.ws==="control");const l=ck.querySelector(".led");if(l)l.classList.toggle("on",S.ws==="control")}}
  const lkk=$("#learnkey");if(lkk){lkk.setAttribute("aria-pressed",S.learn);lkk.classList.toggle("on",!!S.learn)}
- {const o=document.querySelector('#engsel option[value="plate"]');if(o)o.textContent="PLATE: "+(S.plate==="mk1"?"MKI":"MKII")}
- const n=S.locks.size,m=$("#meter");$("#lockn").textContent=String(n).padStart(2,"0")+"/62";m.title=`${n} of 62 locked parameters (the machine's limit). A parameter with any lock counts once.`;m.className="f meter"+(n>=62?" full":n>=52?" warn":"");
+ {const o=document.querySelector('#engsel option[value="plate"]');if(o)o.textContent="PLATE: "+PLATES[S.plate]}
+ const n=locksUsed(S.sel),m=$("#meter");$("#lockn").textContent=String(n).padStart(2,"0")+"/62";m.title=`${n} of 62 locked parameters ${more()?LOCKPOOL[lockPool(S.sel)]:"(the machine's limit)"}. A parameter with any lock counts once.`;m.className="f meter"+(n>=62?" full":n>=52?" warn":"");
  $("#bpm").textContent=(S.tempoDraft??S.bpm).toFixed(1);$("#pat").textContent=patName(S.queued??S.pat);$("#pat").parentElement.classList.toggle("queued",S.queued!=null);songLcd();
  /* B-030: the host's tempo (in a DAW the machine follows): marked, and not edited here */
  $("#bpm").parentElement.classList.toggle("hosttempo",!!S.hostTempo);$("#bpm").title=S.hostTempo?"The DAW's tempo: the machine follows the host. Change it in the DAW.":"Drag up or down";
@@ -3764,7 +4155,7 @@ function paceOf(k,v){const x=S.perTrack?.[k];return!x?v:x.every(y=>y===x[0])?x[0
 function paceTip(k){const x=S.perTrack?.[k];if(!x||paceOf(k)!=="MIX")return"";
  return`The tracks differ: ${x.map((y,t)=>tLabel(t)+" "+y).join(", ")}. A change here sets all of them; TRACK SETUP on the machine sets one. `}
 function renderSub(){const t=S.sel,tr=trk(t);let h="";
- if(S.ws==="seq")h=L2("side","SEQ",S.side==="midi"?"MIDI":"SYNTH","SYNTH or MIDI: which six tracks the rail and the roll show. Click to switch.",1,9)+L2("len","LEN",paceOf("lengths",S.len),paceTip("lengths")+"Pattern length 2-64 steps, "+(S.perTrack?"set for":"shared by")+" all tracks. Click = next page (16, 32, 48, 64, then 16 again), shift-click = back, scroll = one step.",1,6)+L2("dbl","","×2",`Double the pattern: ${S.len} to ${S.len*2} steps, the new half a copy of every track's steps and locks. One undo step.`,1,3)+L2("mult","SPD",paceOf("speeds",S.mult),paceTip("speeds")+"Tempo multiplier: 1X, 2X, 3/4X, 3/2X. Click to step.",1,7)+L2("swing","SWG",S.swingAmt+"%","Swing 50-80 %, one amount per pattern. Drag or scroll.",1,7);
+ if(S.ws==="seq")h=L2("side","SEQ",S.side==="midi"?"MIDI":"SYNTH","SYNTH or MIDI: which tracks the rail and the roll show. Click to switch.",1,9)+L2("len","LEN",paceOf("lengths",S.len),paceTip("lengths")+"Pattern length 2-64 steps, "+(S.perTrack?"set for":"shared by")+" all tracks. Click = next page (16, 32, 48, 64, then 16 again), shift-click = back, scroll = one step.",1,6)+L2("dbl","","×2",`Double the pattern: ${S.len} to ${S.len*2} steps, the new half a copy of every track's steps and locks. One undo step.`,1,3)+L2("mult","SPD",paceOf("speeds",S.mult),paceTip("speeds")+"Tempo multiplier: 1X, 2X, 3/4X, 3/2X. Click to step.",1,7)+L2("swing","SWG",S.swingAmt+"%","Swing 50-80 %, one amount per pattern. Drag or scroll.",1,7);
  else if(S.ws==="sound")h=L2("","TRK",tLabel(t),"",0,6)+L2("","",isMidiT(t)?"MIDI CH"+String(tr.ch).padStart(2,"0"):tr.m,isMidiT(t)?"LFOs are shared with T"+(t-5):machName(tr.m),0,11);
  else if(S.ws==="mix")h=L2("route","ROUTE",S.routing.replace("3xSTEREO+AB=MIX","3xST+AB=MIX"),"Global routing: 3xSTEREO, 3xSTEREO+AB=MIX or 6xMONO. Click to step.",1,17)+L2("","IN","A B","",0,6);
  else if(S.ws==="perform")h=L2("pmode","MODE",{normal:"AUTO",multi:"MULTI",map:"MAP",poly:"POLY"}[S.mode],"Keyboard mode: auto track, multi trig, multi map or poly. Click to step.",1,10)+L2("","",S.mode==="multi"?["ALL TRK","SPLIT","SEQ STRT","SEQ TRNS"][S.multi.mode]:"","",0,9)+L2("","CH",{normal:"09",multi:"07",map:"08",poly:"09"}[S.mode],"MIDI channel of this keyboard mode","",5);
@@ -3796,12 +4187,12 @@ const getV=el=>{const[o,n]=ref(el);return o[n]};
    value of every synth track by the same amount. A machine without that SYN parameter is left out, the
    MIDI tracks are never touched, a value that hits its end does not come back symmetrically. The host
    gets it as one kit edit per frame (edited "sound"): one undo step per gesture. */
-function controlAll(t0,g,i,d){for(let t=0;t<6;t++){if(t===t0)continue;const tr=trk(t);if(g==="SYN"&&!MACH[tr.m].p[i])continue;tr.v[g][i]=clamp(tr.v[g][i]+d,0,maxOf(meta(t,g,i)))}}
+function controlAll(t0,g,i,d){for(const t of synthT()){if(t===t0)continue;const tr=trk(t);if(g==="SYN"&&!MACH[tr.m].p[i])continue;tr.v[g][i]=clamp(tr.v[g][i]+d,0,maxOf(meta(t,g,i)))}}
 function pagesCopy(t){const v=trk(t).v,o={};PAGES.forEach(pg=>o[pg]=[...v[pg]]);return o}
 function controlAllFrom(t0,before){PAGES.forEach(pg=>trk(t0).v[pg].forEach((x,i)=>{if(x!==before[pg][i])controlAll(t0,pg,i,x-before[pg][i])}))}
 function setV(el,v){const[o,n,m,t,g]=ref(el);v=clamp(Math.round(v),g==="arp"&&n==="len"?1:0,maxOf(m));if(o[n]===v)return;const d=v-o[n];o[n]=v;
- if(PAGES.includes(g)||g==="MID"){const all=drag&&drag.all&&drag.el===el&&PAGES.includes(g),before={};if(all)for(let k=0;k<6;k++)if(k!==t)before[k]=pagesCopy(k);
-  edit("param",{t,page:g==="MID"?7:PAGES.indexOf(g),i:+n,v});if(all){controlAll(t,g,+n,d);editParams(before)}}
+ if(PAGES.includes(g)||g==="MID"){const all=drag&&drag.all&&drag.el===el&&PAGES.includes(g),before={};if(all)for(const k of synthT())if(k!==t)before[k]=pagesCopy(k);
+  edit("param",{t,page:g==="MID"?7:PAGES.indexOf(g),i:+n,v});if(all){controlAll(t,g,+n,d);editParams(before)}lfoFollow(t,g,+n)}
  else if(g==="lev")edit("level",{t,v});
  else if(g==="arp")edit("arp",n==="SPD"?{t,field:"speed",v:clamp(v-1,0,127)}:n==="RNGE"?{t,field:"range",v:clamp(v-1,0,8)}:n==="len"?{t,field:"length",v}:{t,field:"ojmp",v});
  else if(g==="trn")edit("transpose",{t,v:v-64});else if(g==="ptrn")edit("transpose",{v:v-64});else if(g==="key")edit("transpose",{t,key:v});
@@ -3868,14 +4259,18 @@ document.addEventListener("keydown",e=>{if($("#kpop").hidden)return;if(e.key==="
 const opt=(v,t,sel)=>`<option value="${v}" ${String(v)===String(sel)?"selected":""}>${t}</option>`;
 
 /* ===== Canvas screens (from the MD Editor): draw + drag handles ===== */
-const cssv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+/* a token as the element being drawn has it (drawEd sets cssEl: the dark plate's roll and lane have an ink of their own),
+   else the page's */
+let cssEl=null;
+const cssv=(v,el)=>getComputedStyle(el||cssEl||document.documentElement).getPropertyValue(v).trim();
 function inkA(a){const h=cssv("--ink").replace("#","");const n=parseInt(h.length===3?h.split("").map(c=>c+c).join(""):h,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
 function grid(g,W,H){g.strokeStyle=inkA(0.13);g.lineWidth=1;for(let i=1;i<4;i++){g.beginPath();g.moveTo(0,Math.round(H*i/4)+.5);g.lineTo(W,Math.round(H*i/4)+.5);g.stroke()}for(let i=1;i<8;i++){g.beginPath();g.moveTo(Math.round(W*i/8)+.5,0);g.lineTo(Math.round(W*i/8)+.5,H);g.stroke()}}
 function line(g,W,fy,c,w,dash){g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();for(let x=0;x<=W;x+=1){const y=fy(x);x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();g.setLineDash([])}
 function label(g,t,x=8,y=15){g.fillStyle=cssv("--ink");g.font="10px Silkscreen, monospace";g.fillText(String(t).toUpperCase(),x,y)}
 const ED={};let raf=0,active=null;
 function redraw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;$$("canvas.ed,canvas.roll").forEach(drawEd)})}
-function drawEd(c){const ed=ED[c.dataset.ed];if(!ed)return;const dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W)return;
+function drawEd(c){cssEl=c;try{drawEdIn(c)}finally{cssEl=null}}
+function drawEdIn(c){const ed=ED[c.dataset.ed];if(!ed)return;const dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W)return;
  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
  const g=c.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);ed.draw(g,W,H,c);
  (ed.handles?.(W,H,c)||[]).forEach(h=>{const on=active&&active.c===c&&active.k===h.k;const hr=on?7:5.5;g.beginPath();g.arc(clamp(h.x,hr+1,W-hr-1),clamp(h.y,6,H-6),hr,0,7);g.fillStyle=cssv("--scr");g.fill();g.lineWidth=2.5;g.strokeStyle=cssv("--ink");g.stroke();
@@ -3906,8 +4301,8 @@ const gapC=s=>s%16===0&&s!==vis()[0]?"gap":"";
    ONE piano roll for the selected track (the height of the MD's 16-row grid; a trig's marks on its note), a MIDI
    track's VEL row, lock lane. */
 const ROLL_H=16*28+15*3;
-function th(t){const tr=trk(t),pt=S.polyT??S.sel,polyOff=S.mode==="poly"&&t!==pt&&t<6;return`<div class="th ${t===S.sel?"sel":""} ${S.ws==="seq"&&S.marks?.has(t)?"marked":""} ${trackSel(t)} ${audible(t)?"":"off"} ${polyOff?"poly-off":""}" data-sel="${t}">
- <div class="threw"><div class="sw"></div><div class="n ${t<6?"":"fill"}">${t<6?t+1:"M"+(t-5)}</div><div class="nm" title="${polyOff?"Silent in POLY":S.mode==="poly"&&t===pt?"POLY: six voices":tr.name}"><b title="${t<6?tr.m:"MIDI channel "+tr.ch}">${t<6?tr.m.replace("SWAVE-","SW-"):"CH"+String(tr.ch).padStart(2,"0")}${S.mode==="poly"&&t===pt&&t<6?`<em class="x6">×6</em>`:""}</b></div>
+function th(t){const tr=trk(t),pt=S.polyT??S.sel,polyOff=S.mode==="poly"&&t!==pt&&!isMidiT(t);return`<div class="th ${t===S.sel?"sel":""} ${S.ws==="seq"&&S.marks?.has(t)?"marked":""} ${trackSel(t)} ${audible(t)?"":"off"} ${polyOff?"poly-off":""}" data-sel="${t}">
+ <div class="threw"><div class="sw"></div><div class="n ${isMidiT(t)?"fill":""}">${isMidiT(t)?tLabel(t):placeT(t)+1}</div><div class="nm" title="${polyOff?"Silent in POLY":S.mode==="poly"&&t===pt?"POLY: six voices":tr.name}"><b title="${isMidiT(t)?"MIDI channel "+tr.ch:tr.m}">${!isMidiT(t)?tr.m.replace("SWAVE-","SW-"):"CH"+String(tr.ch).padStart(2,"0")}${S.mode==="poly"&&t===pt&&!isMidiT(t)?`<em class="x6">×6</em>`:""}</b></div>
  <button class="ms m ${ARMED.has(t)?"prep":""}" ${ARMED.has(t)?`data-prep="${ARMED.get(t)?"X":"+"}"`:""} data-mute="${t}" aria-pressed="${tr.mute}" aria-label="Mute ${tLabel(t)}">M</button><button class="ms s" data-solo="${t}" aria-pressed="${tr.solo}" aria-label="Solo ${tLabel(t)}">S</button>${S.ws==="seq"?`<button class="ms g${genIsKept(t)?" kept":""}" data-genopen="${t}" aria-label="GEN, ${tLabel(t)}" title="GEN: generate this track · ⌘-click: keep on ⌥R all${genIsKept(t)?" (kept now)":""}"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><circle cx="5.6" cy="5.6" r=".9"/><circle cx="10.4" cy="5.6" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="5.6" cy="10.4" r=".9"/><circle cx="10.4" cy="10.4" r=".9"/></svg><svg class="lk" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="5.5" width="9" height="6" rx="1" fill="currentColor" stroke="none"/><path d="M3.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:""}</div></div>`}
 const pageKeys=()=>pageSeg(pages16(),S.page,!!S.viewAll,!!S.follow);
 function lockPicker(t){const midi=isMidiT(t),list=pagesOf(t),d=dockOf(t);if(!list.includes(S.lanePage))S.lanePage=list[0];
@@ -3916,11 +4311,11 @@ function lockPicker(t){const midi=isMidiT(t),list=pagesOf(t),d=dockOf(t);if(!lis
 /* B-120: a solo silences every other track, also those of the side the rail does not show; each side's key says when
    a solo holds on its tracks (S), so the M keys on the other side are not taken for dead */
 function sideSw(){const so=ts=>ts.some(x=>x.solo),sign=on=>on?`<b class="sosign" aria-label="a solo holds here">S</b>`:"",tip=on=>on?". S: a solo holds on one of them, so every other track is silent":"";
- return`<div class="sidesw" role="group" aria-label="Sequencer side"><button data-side="int" aria-pressed="${S.side!=="midi"}" title="The six synth tracks${tip(so(S.tracks))}"><i class="led"></i>Synth${sign(so(S.tracks))}</button><button data-side="midi" aria-pressed="${S.side==="midi"}" title="The six MIDI sequencer tracks (FUNCTION + TRIG SELECT on the machine)${tip(so(S.midi))}"><i class="led"></i>MIDI${sign(so(S.midi))}</button></div>`}
+ return`<div class="sidesw" role="group" aria-label="Sequencer side"><button data-side="int" aria-pressed="${S.side!=="midi"}" title="The ${more()?"sixteen":"six"} synth tracks${tip(so(S.tracks))}"><i class="led"></i>Synth${sign(so(S.tracks))}</button><button data-side="midi" aria-pressed="${S.side==="midi"}" title="The six MIDI sequencer tracks (FUNCTION + TRIG SELECT on the machine)${tip(so(S.midi))}"><i class="led"></i>MIDI${sign(so(S.midi))}</button></div>`}
 function renderRail(){const r=$("#rail"),withSide=S.ws==="seq"||S.ws==="sound";
- const anyMs=[...S.tracks,...S.midi].some(x=>x.mute||x.solo);
- r.innerHTML=`<div class="railhead">Track<button class="iconkey allon" id="allon" ${anyMs?"":"disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>`+side().map(th).join("")+(withSide?`<div style="margin-top:4px">${sideSw()}</div>`:"")+(S.ws==="seq"?lockPicker(S.sel):"");altLabels()}
-function rowStatus(t){const tr=trk(t),arp=tr.arp.MODE>0,trn=tr.tr.TRACK-64;return[arp?"ARP":"",t<6&&tr.tr.SCALE?["","FIX","MAJ","MIN"][tr.tr.SCALE]:(trn?(trn>0?"+":"")+trn:"")].filter(Boolean).join(" ")}
+ const anyMs=allTr().some(x=>x.mute||x.solo);
+ r.classList.toggle("sixteen",more()&&S.side!=="midi");document.body.classList.toggle("sixteen",more());r.innerHTML=`<div class="railhead">Track<button class="iconkey allon" id="allon" ${anyMs?"":"disabled"} title="Unmute and unsolo every track (0)">M/S off</button>${withSide&&more()?sideSw():""}</div>`+side().map(th).join("")+(withSide&&!more()?`<div style="margin-top:4px">${sideSw()}</div>`:"")+(S.ws==="seq"?lockPicker(S.sel):"");altLabels()}
+function rowStatus(t){const tr=trk(t),arp=tr.arp.MODE>0,trn=tr.tr.TRACK-64;return[arp?"ARP":"",!isMidiT(t)&&tr.tr.SCALE?["","FIX","MAJ","MIN"][tr.tr.SCALE]:(trn?(trn>0?"+":"")+trn:"")].filter(Boolean).join(" ")}
 const ROLL_TIP=t=>`${tLabel(t)} notes. Click an empty place: a note of ${drawLen(t)===S.rollLen?MmRoll.say(S.rollLen):"to the next trig (the arpeggiator is on: no NOTE OFF, as a TRIG key writes it)"} (drag sideways paints) · drag a note's end: its length (new notes get it too; a ${isMidiT(t)?"MIDI note's LEN, 6 a step":"NOTE OFF where it ends"}) · drag a note: up or down its pitch, sideways to move it · shift-click adds a chord note · alt-click deletes a note (the earlier note runs on to the next trig or NOTE OFF), or sets a NOTE OFF on an empty step · ⌘-click or ⌘-drag selects steps · right-click: the step menu · scroll = pitch${isMidiT(t)?"":" · the keys on the left play the note"}${(()=>{const a=trk(t).arp;return a.MODE&&a.SPD?` · light notes: what the arpeggiator plays${a.PLAY===4?" (random order: outlined, the pitches vary)":""}`:""})()}`;
 /* ===== Values while live recording (as the MD Editor's): the firmware locks the step that plays when a value arrives (CC; a
    step without a trig gets a trigless lock); the plug-in names it (machine.desk.recLock: track, page.value, step) and
@@ -3942,8 +4337,12 @@ function renderSeq(){const t=S.sel,tr=trk(t),midi=isMidiT(t);dockOf(t);
 /* as in the MD Editor: the rail's LOCK PARAMETER block starts on the line above the lock lane (the panel's top border) and ends
    at the lane's bottom; its title sits on the tabs' line, and its keys share the height from the tool row's top down */
 function alignLock(){const rp=$("#rail .railparams"),lt=$(".lanetop"),sf=$("#main>.lanewrap"),ls=$("#lanescroll")||$("#main>.lanewrap>.dockbody"),tb=rp?.querySelector(".pagetabs"),hd=rp?.querySelector(".rphead");if(!rp||!lt||!sf||!ls||!tb||!hd||S.ws!=="seq")return;
- rp.style.marginTop="0px";rp.style.height="auto";hd.style.marginTop="0px";
- const box=e=>e.getBoundingClientRect(),top=box(sf).top,bot=box(ls).bottom,l=box(lt),keys=box($("#lane")||ls).top,gapR=parseFloat(getComputedStyle(rp).rowGap)||0;
+ rp.style.marginTop="0px";rp.style.height="auto";hd.style.marginTop="0px";const z=pagePx(lt),box=e=>{const r=e.getBoundingClientRect();return{top:r.top*z,bottom:r.bottom*z,height:r.height*z}};
+ /* sixteen synth tracks: the rows share the height above the lock lane */
+ const rail=$("#rail"),r0=rail.querySelector(".th"),side=rail.querySelector(".sidesw");
+ if(more()&&r0&&side){rail.style.removeProperty("--row16");const n=rail.querySelectorAll(".th").length;
+  if(n>12)rail.style.setProperty("--row16",clamp((box(sf).top-box(r0).top-4)/n-2,16,28)+"px")}
+ const top=box(sf).top,bot=box(ls).bottom,l=box(lt),keys=box($("#lane")||ls).top,gapR=parseFloat(getComputedStyle(rp).rowGap)||0;
  rp.style.marginTop=Math.max(0,top-box(rp).top)+"px";rp.style.height=Math.max(0,bot-top)+"px";
  hd.style.height=l.height+"px";hd.style.marginTop=(l.top-box(hd).top)+"px";
  tb.style.setProperty("margin-top",Math.max(0,keys-l.bottom-gapR)+"px","important");
@@ -3987,20 +4386,20 @@ function renderLane(){const lane=$("#lane");if(!lane)return;const t=S.sel,tr=trk
  const kh=$("#lanekit");if(kh)kh.innerHTML=pidArgs(pid).page>=0?kitHandleHTML(m,base,mx):"";
  requestAnimationFrame(drawSlides)}
 function drawSlides(){const svg=$("#lanesvg"),lane=$("#lane");if(!svg||!lane)return;const t=S.sel,tr=trk(t),lm=S.locks.get(lkKey(t,S.lane));svg.innerHTML="";if(!lm)return;
- const[pg,i]=S.lane.split("."),mx=maxOf(meta(t,pg,+i)),box=lane.getBoundingClientRect(),ink=cssv("--ink");let d="";const real=x=>{const q=tr.steps[x];return !!q&&!q.off},locked=[...lm.keys()].sort((a,b)=>a-b);/* a slide starts on a lock on a step with a trig and ends on the parameter's next lock, on a step with a trig or without one (measured on OS 1.32B, mmDeskFirmwareTest/gapProbes w13mmslide: a lock on an empty step is the glide's target, and holds) */
+ const[pg,i]=S.lane.split("."),mx=maxOf(meta(t,pg,+i)),box=lane.getBoundingClientRect(),ink=cssv("--ink",lane);let d="";const real=x=>{const q=tr.steps[x];return !!q&&!q.off},locked=[...lm.keys()].sort((a,b)=>a-b);/* a slide starts on a lock on a step with a trig and ends on the parameter's next lock, on a step with a trig or without one (measured on OS 1.32B, mmDeskFirmwareTest/gapProbes w13mmslide: a lock on an empty step is the glide's target, and holds) */
  locked.forEach(s=>{const pv=laneDraw?.pv===s;if(!real(s)||!tr.slide.has(s)&&!pv)return;const nx=locked.find(x=>x>s);if(nx==null)return;const a=lane.querySelector(`.lb[data-s="${s}"]`),b=lane.querySelector(`.lb[data-s="${nx}"]`);if(!a)return;
   const ra=a.getBoundingClientRect(),y=v=>ra.bottom-box.top-6-v/mx*(ra.height-14),xa=ra.left-box.left+ra.width/2;
-  const xb=b?b.getBoundingClientRect().left-box.left+b.getBoundingClientRect().width/2:box.width;const ya=y(lm.get(s)),yb=y(lm.get(nx)),hl=cssv("--lcd")||"#fff";/* drawn after the lane, so above the bars; a light halo under the ink line reads on a solid bar and on an empty step */const fl=ra.bottom-box.top-6;/* automation ramp: a translucent fill down to the lane floor, a solid line bar top to bar top, a light halo under it; drawn after the lane so it sits above the bars and reads on solid bars, empty and hatched steps. The slide mark itself is the roll's top mark row (rollTopMarks) */d+=`<path d="M${xa} ${ya} L${xb} ${yb} L${xb} ${fl} L${xa} ${fl} Z" fill="${hl}" fill-opacity=".45"/><path d="M${xa} ${ya} L${xb} ${yb} L${xb} ${fl} L${xa} ${fl} Z" fill="${ink}" fill-opacity=".18"/><path d="M${xa} ${ya} L${xb} ${yb}" fill="none" stroke="${hl}" stroke-width="5" stroke-linecap="round"/><path d="M${xa} ${ya} L${xb} ${yb}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"${pv&&!tr.slide.has(s)?' stroke-dasharray="6 4"':""}/><circle cx="${xa}" cy="${ya}" r="4" fill="${ink}" stroke="${hl}" stroke-width="1.5"/><circle cx="${xb}" cy="${yb}" r="3" fill="${ink}" stroke="${hl}" stroke-width="1.5"/>`});
- const lv=bandLive();if(lv){/* the rubber band: from the lock to the cursor, a ring on the only target */const a=lane.querySelector(`.lb[data-s="${lv.s}"]`),ra=a&&a.getBoundingClientRect(),hl=cssv("--lcd")||"#fff";
+  const xb=b?b.getBoundingClientRect().left-box.left+b.getBoundingClientRect().width/2:box.width;const ya=y(lm.get(s)),yb=y(lm.get(nx)),hl=cssv("--lcd",lane)||"#fff";/* drawn after the lane, so above the bars; a light halo under the ink line reads on a solid bar and on an empty step */const fl=ra.bottom-box.top-6;/* automation ramp: a translucent fill down to the lane floor, a solid line bar top to bar top, a light halo under it; drawn after the lane so it sits above the bars and reads on solid bars, empty and hatched steps. The slide mark itself is the roll's top mark row (rollTopMarks) */d+=`<path d="M${xa} ${ya} L${xb} ${yb} L${xb} ${fl} L${xa} ${fl} Z" fill="${hl}" fill-opacity=".45"/><path d="M${xa} ${ya} L${xb} ${yb} L${xb} ${fl} L${xa} ${fl} Z" fill="${ink}" fill-opacity=".18"/><path d="M${xa} ${ya} L${xb} ${yb}" fill="none" stroke="${hl}" stroke-width="5" stroke-linecap="round"/><path d="M${xa} ${ya} L${xb} ${yb}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"${pv&&!tr.slide.has(s)?' stroke-dasharray="6 4"':""}/><circle cx="${xa}" cy="${ya}" r="4" fill="${ink}" stroke="${hl}" stroke-width="1.5"/><circle cx="${xb}" cy="${yb}" r="3" fill="${ink}" stroke="${hl}" stroke-width="1.5"/>`});
+ const lv=bandLive();if(lv){/* the rubber band: from the lock to the cursor, a ring on the only target */const a=lane.querySelector(`.lb[data-s="${lv.s}"]`),ra=a&&a.getBoundingClientRect(),hl=cssv("--lcd",lane)||"#fff";
   if(ra){const y=v=>ra.bottom-box.top-6-v/mx*(ra.height-14),xa=ra.left-box.left+ra.width/2,ya=y(lm.get(lv.s)),xc=lv.cur.x-box.left,yc=lv.cur.y-box.top;
    d+=`<path d="M${xa} ${ya} L${xc} ${yc}" fill="none" stroke="${hl}" stroke-width="5" stroke-linecap="round"/><path d="M${xa} ${ya} L${xc} ${yc}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/><circle cx="${xa}" cy="${ya}" r="4" fill="${ink}" stroke="${hl}" stroke-width="1.5"/>`;
    const b=lv.nx!=null&&lane.querySelector(`.lb[data-s="${lv.nx}"]`);if(b){const rb=b.getBoundingClientRect(),xb=rb.left-box.left+rb.width/2,yb=y(lm.get(lv.nx));d+=`<circle cx="${xb}" cy="${yb}" r="9" fill="${hl}" fill-opacity=".6" stroke="${ink}" stroke-width="2"/><circle cx="${xb}" cy="${yb}" r="3" fill="${ink}"/>`}}}
- svg.setAttribute("width",box.width);svg.setAttribute("height",box.height);svg.innerHTML=d}
+ svg.setAttribute("viewBox",`0 0 ${box.width||1} ${box.height||1}`);svg.setAttribute("width",lane.offsetWidth);svg.setAttribute("height",lane.offsetHeight);svg.innerHTML=d}
 function syncScroll(){const a=$("#seqscroll"),b=$("#lanescroll");if(!a||!b)return;a.onscroll=()=>{b.scrollLeft=a.scrollLeft};b.onscroll=()=>{a.scrollLeft=b.scrollLeft}}
 function refreshRow(t){redraw();return;const gate={},am=ampSteps(t);noteSpans(t).forEach(sp=>{for(let k=sp.s;k<sp.e;k++)gate[k]=(k===sp.s?(sp.e-sp.s>1?"gs":"g1"):k===sp.e-1?"ge":"gm")+(k-sp.s>=am?" gd":"")});$$(`.mst[data-t="${t}"]`).forEach(b=>{const s=+b.dataset.s,st=trk(t).steps[s];b.className=stepCls(t,s);b.setAttribute("aria-pressed",!!st);b.title=stepTitle(t,s,st);b.innerHTML=`<span class="nt">${stepText(t,s,st)}</span>${gate[s]?`<span class="gt ${gate[s]}"></span>`:""}`})}
 function rerenderSeq(){const sl=$("#seqscroll")?.scrollLeft||0;renderRail();renderSeq();const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));movePH(false)}
 function clickStep(t,s,e){const tr=trk(t),st=tr.steps[s];
- if(e.shiftKey){tr.steps[s]=st?.off?null:{off:1};if(!st?.off)clearStepLocks(t,s)}
+ if(e.shiftKey){tr.steps[s]=st?.off?null:{off:1};handOff(t,s);if(!st?.off)clearStepLocks(t,s)}
  else if(e.altKey&&!isMidiT(t)){if(!st||st.off)tr.steps[s]={n:[lastNote(t,s)],a:0,f:0,l:0};else{const k=stepKind(st);Object.assign(st,k==="full"?{a:0,f:0,l:0}:{a:1,f:1,l:1})}}
  else{if(st&&!st.off){tr.steps[s]=null;clearStepLocks(t,s)}else tr.steps[s]=note(lastNote(t,s))}
  editStep(t,s);renderTop();if(t!==S.sel){S.sel=t;stepFocus();autoRange(t);render()}else rerenderSeq()}
@@ -4093,11 +4492,14 @@ document.addEventListener("contextmenu",e=>{if(S.ws!=="seq")return;const el=e.ta
 /* ===== the note lane: the selected track's trigs by pitch, same columns as the overview ===== */
 const ROWS=24;
 S.rollLoT={};
-function laneGeom(c){const t=+c.dataset.t,big=!!c.dataset.big,tr=trk(t),cr=c.getBoundingClientRect(),arp=big&&tr.arp.MODE>0&&tr.arp.SPD>0,H=cr.height;const col={};
- document.querySelectorAll("#seq .ruler .rul[data-s]").forEach(b=>{const r=b.getBoundingClientRect();col[+b.dataset.s]={x0:r.left-cr.left,x1:r.right-cr.left}});const vs=steps();const lastX=vs.length&&col[vs[vs.length-1]]?col[vs[vs.length-1]].x1:0,firstX=vs.length&&col[vs[0]]?col[vs[0]].x0:0;
+/* window pixels to the page's own: another number where the page is zoomed by CSS (deskZoom.js; a browser's window under
+   1280 px), 1 everywhere else. The roll is drawn and hit in the page's pixels */
+const pagePx=el=>{const w=el.getBoundingClientRect().width;return w&&el.offsetWidth?el.offsetWidth/w:1};
+function laneGeom(c){const t=+c.dataset.t,big=!!c.dataset.big,tr=trk(t),cr=c.getBoundingClientRect(),z=pagePx(c),arp=big&&tr.arp.MODE>0&&tr.arp.SPD>0,H=cr.height*z;const col={};
+ document.querySelectorAll("#seq .ruler .rul[data-s]").forEach(b=>{const r=b.getBoundingClientRect();col[+b.dataset.s]={x0:(r.left-cr.left)*z,x1:(r.right-cr.left)*z}});const vs=steps();const lastX=vs.length&&col[vs[vs.length-1]]?col[vs[vs.length-1]].x1:0,firstX=vs.length&&col[vs[0]]?col[vs[0]].x0:0;
  let lo,rows;if(big){lo=S.rollLoT[t]??S.rollLo;rows=ROWS}else{const ns=tr.steps.slice(0,S.len).flatMap(x=>x?.n||[]);const mn=ns.length?Math.min(...ns):60,mx=ns.length?Math.max(...ns):60;rows=Math.max(6,Math.min(24,mx-mn+3));lo=Math.round((mn+mx)/2)-Math.floor(rows/2)}
  const top=big?4:2,rh=(H-top-(big?4:2))/rows;
- return{t,big,col,vs,a:vs[0],b:vs[vs.length-1]+1,top,rh,rows,firstX,lastX,kw:Math.max(0,firstX-3),arp,H,lo,hi:lo+rows-1,y:n=>top+(lo+rows-1-n)*rh}}
+ return{t,big,col,vs,at:e=>({x:(e.clientX-cr.left)*z,y:(e.clientY-cr.top)*z}),a:vs[0],b:vs[vs.length-1]+1,top,rh,rows,firstX,lastX,kw:Math.max(0,firstX-3),arp,H,lo,hi:lo+rows-1,y:n=>top+(lo+rows-1-n)*rh}}
 function inScale(tr,n){if(!tr.tr||tr.tr.SCALE<2)return true;const sc=tr.tr.SCALE===2?MAJ:MIN;return sc.includes(((n-tr.tr.KEY)%12+12)%12)}
 function velOf(t,s){return velOf2(t,s)}
 function velOf2(t,s){return S.locks.get(lkKey(t,"MID.1"))?.get(s)??trk(t).v.MID[1]}
@@ -4116,7 +4518,7 @@ ED.lane={draw(g,W,H,c){const G=laneGeom(c),t=G.t,tr=trk(t),ink=cssv("--ink");if(
   else{g.fillStyle=ink;g.font="10px Silkscreen, monospace";const ns=tr.steps.slice(0,S.len).flatMap(x=>x?.n||[]);if(ns.length){const mn=Math.min(...ns),mx=Math.max(...ns);g.fillText(mn===mx?noteName(mn).replace("-",""):noteName(mn).replace("-","")+"-"+noteName(mx).replace("-",""),G.lastX+4,11)}const st=rowStatus(t);if(st)g.fillText(st,G.lastX+4,H-5)}
   G.vs.forEach(s=>{const x=G.col[s];if(!x)return;if(s%4===0){g.fillStyle=inkA(G.big?.1:.07);g.fillRect(x.x0,0,x.x1-x.x0,G.H)}});
   if(G.big)drawSel(g,G,t);
-  if(G.big&&S.ghost)side().forEach(o=>{if(o===t||(o<6&&(isFx(trk(o).m)||trk(o).m==="DPRO-BBOX")))return;noteSpans(o).forEach(sp=>{const r=spanX(G,sp);if(!r||sp.n[0]<G.lo||sp.n[0]>G.hi)return;g.fillStyle=inkA(.14);g.fillRect(r[0]+2,G.y(sp.n[0])+3,r[1]-r[0]-4,G.rh-6)})});
+  if(G.big&&S.ghost)side().forEach(o=>{if(o===t||(!isMidiT(o)&&(isFx(trk(o).m)||trk(o).m==="DPRO-BBOX")))return;noteSpans(o).forEach(sp=>{const r=spanX(G,sp);if(!r||sp.n[0]<G.lo||sp.n[0]>G.hi)return;g.fillStyle=inkA(.14);g.fillRect(r[0]+2,G.y(sp.n[0])+3,r[1]-r[0]-4,G.rh-6)})});
   /* the arpeggiator's output as ghost notes at their real pitch, under the trigs: lighter and thinner, never hit-tested. PLAY RND is not predictable: outlined, hatched */
   if(G.arp){const rnd=tr.arp.PLAY===4,gh=Math.max(3,Math.round(G.rh*.5));noteSpans(t).forEach(sp=>arpTicks(t,sp).forEach(q=>{if(q.n<G.lo||q.n>G.hi||q.x<G.a||q.x>=G.b)return;const s0=Math.floor(q.x),c1=G.col[s0];if(!c1)return;const cw=c1.x1-c1.x0,xx=c1.x0+(q.x-s0)*cw+1,ww=Math.max(2,q.w*cw-2),yy=G.y(q.n)+(G.rh-gh)/2;
    if(rnd){g.strokeStyle=inkA(.45);g.lineWidth=1;g.strokeRect(xx+.5,yy+.5,ww-1,gh-1);g.fillStyle=inkA(.22);for(let k=2;k<ww-1;k+=4)g.fillRect(xx+k,yy+1,1,gh-2)}else{g.fillStyle=inkA(.3);g.fillRect(xx,yy,ww,gh)}}))}
@@ -4143,7 +4545,7 @@ function spanX(G,sp){const a=Math.max(sp.s,G.a),b=Math.min(sp.e,G.b);if(b<=a)ret
 let rollDrag=null;
 /* a bar's end that drags its length: 8 px, at most a third of the bar (a narrow 1/16 note keeps a body to press) */
 const endZone=(x0,x1)=>Math.min(8,(x1-x0)/3);
-function laneHit(c,e){const G=laneGeom(c),r=c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let s=null;for(const k of G.vs){const q=G.col[k];if(q&&x>=q.x0-1.5&&x<=q.x1+1.5){s=k;break}}if(s==null)return null;
+function laneHit(c,e){const G=laneGeom(c),{x,y}=G.at(e);let s=null;for(const k of G.vs){const q=G.col[k];if(q&&x>=q.x0-1.5&&x<=q.x1+1.5){s=k;break}}if(s==null)return null;
  const n=G.lo+G.rows-1-Math.floor((y-G.top)/G.rh),t=G.t;
  for(const sp of noteSpans(t)){const rr=spanX(G,sp);if(rr)for(let k=0;k<sp.n.length;k++){if(sp.n[k]!==n)continue;const c0=G.col[sp.s];const whole=(k===0||isMidiT(t))&&sp.kind!=="trigless",x1=whole?rr[1]:(c0?c0.x1:-1),x0=whole?rr[0]:(c0?c0.x0:-1);if(x>=x0&&x<=x1)return{s:sp.s,n,k:sp.kind==="trigless"?0:k,edge:whole&&k===0&&!sp.clipR&&x>x1-endZone(x0,x1),cell:s}}
   /* the part of a gate past the pattern's end, at its start: its end sets the length */
@@ -4151,18 +4553,22 @@ function laneHit(c,e){const G=laneGeom(c),r=c.getBoundingClientRect(),x=e.client
  return{s,n,k:-1,cell:s}}
 /* the row under the pointer (hover light) and a press on the keys: play that note on the track, as the home-row keys do */
 S.rollHov=null;
-const rollRow=(c,G,e)=>{const r=c.getBoundingClientRect(),n=G.lo+G.rows-1-Math.floor((e.clientY-r.top-G.top)/G.rh);return n>=G.lo&&n<=G.hi?n:null};
-const onKeys=(c,G,e)=>e.clientX-c.getBoundingClientRect().left<G.firstX-1.5;
+const rollRow=(c,G,e)=>{const n=G.lo+G.rows-1-Math.floor((G.at(e).y-G.top)/G.rh);return n>=G.lo&&n<=G.hi?n:null};
+const onKeys=(c,G,e)=>G.at(e).x<G.firstX-1.5;
 /* I-051: the roll's keys are lit as the Perform keyboard's: while held by the mouse, the computer keyboard or a MIDI keyboard */
 function rollLit(t){const l=new Set();if(rollDrag?.mode==="key"&&rollDrag.n!=null)l.add(rollDrag.n);for(const h of KB.held.values())if(h.t===t)l.add(h.n);KBLIT.midi.forEach(n=>l.add(n));return l}
+/* a note drawn, or dragged to another pitch or step, sounds while the machine stands (it plays the notes itself while it
+   runs); one at a time, until the button comes up */
+let rollTone=null;
+function rollSound(t,n){if(rollTone){if(rollTone.t===t&&rollTone.n===n)return;keyNote(rollTone.t,rollTone.n,0);rollTone=null}if(n==null||S.playing||S.rec||isMidiT(t))return;rollTone={t,n};keyNote(t,n,KB.vel)}
 function rollKey(t,n){rollDrag.n=n;if(n!=null)keyNote(t,n,KB.vel)}
 document.addEventListener("pointerout",e=>{const c=e.target.closest?.("canvas.roll");if(c&&!c.contains(e.relatedTarget)&&S.rollHov){S.rollHov=null;drawEd(c)}});
 /* ===== Draw or select, and note lengths (I-007, I-010; 58-roll.js has what the machine does with a length) =====
    Draw (B, or the Draw key over the steps): a press on an empty step adds a note that lasts the draw length (the Len
    key; a NOTE OFF where it ends, or a MIDI note's LEN), a drag sideways paints. Off (select): a drag in an empty place
    boxes notes (the selection both editors share, StepSel: the steps from the first note's trig to the last one's end,
-   its NOTE OFF too), a press on a note selects it, a drag of the selection moves it (⌘-drag: a copy, 77-select.js),
-   a double-click on a note deletes it (an empty place: the first click draws, the second is ignored). Both: a note's end drags its length (the draw length follows), up or down its pitch,
+   its NOTE OFF too), a click on a note deletes it, ⌘-click selects it, a drag of the selection moves it (⌘-drag: a copy, 77-select.js),
+   Both: a note's end drags its length (the draw length follows), up or down its pitch,
    alt-click deletes it (the earlier note runs on to the next trig or NOTE OFF). Prefs per viewer (localStorage); draw by default. */
 S.rollLen=1;
 (()=>{let v=null;try{v=JSON.parse(localStorage.getItem("mmeditor.roll")||"null")}catch(_){}if(v&&typeof v==="object"){if(v.len>=1&&v.len<=64)S.rollLen=Math.round(v.len)}})();
@@ -4176,40 +4582,44 @@ Keys.bind({id:"roll-length",scope:"seq",area:"Roll",keys:["drag a note's end"],g
 const midiOf=t=>isMidiT(t)?{kitLen:trk(t).v.MID[0]}:null;
 /* changes ([step, value]) into the view; the steps changed */
 function rollPut(t,changes){const tr=trk(t);for(const[k,v] of changes){tr.steps[k]=v;if(!v||v.off){tr.slide.delete(k);clearStepLocks(t,k)}}return changes.map(([k])=>k)}
+/* which NOTE OFFs are a note's own (the machine does not say): rollOwn, by a note drawn or lengthened here, the one that ends it
+   and the steps that had one before (MmRoll.remove); handOffs, the ones set by hand (alt-click, shift-click, the step menu):
+   they stay when the note before them goes. By pattern, track and step; gone with the page: then the NOTE OFF that ends a
+   note is its own */
+const rollOwn=new Map(),handOffs=new Set(),offKey=(t,s)=>S.pat+"|"+t+"|"+s;
+function handOff(t,s){trk(t).steps[s]?.off?handOffs.add(offKey(t,s)):handOffs.delete(offKey(t,s))}
+/* the NOTE OFF that ends the note on s, or -1 (a MIDI note ends by its LEN, unless that is 127) */
+function rollCloser(t,s){return isMidiT(t)&&midiLenOf(t,s)<MmRoll.LEN_HOLD?-1:MmRoll.closer(trk(t).steps,S.len,s)}
 /* the note on s lasts L steps (MmRoll.setLen): its NOTE OFFs and, on a MIDI track, its LEN lock. The steps changed,
    whether a lock did, the length it got (at most to the next trig) and the NOTE OFF it put down (-1: none) */
-function rollLen(t,s,L){const r=MmRoll.setLen(trk(t).steps,S.len,s,L,midiOf(t)),off=(r.steps.find(([,v])=>v&&v.off)||[-1])[0],touched=rollPut(t,r.steps);let lock=false;
+function rollLen(t,s,L){const st=trk(t).steps,at=offKey(t,s),own=rollOwn.get(at)||{off:rollCloser(t,s),over:[]},was=st.map(x=>!!x?.off);
+ const r=MmRoll.setLen(st,S.len,s,L,midiOf(t)),off=(r.steps.find(([,v])=>v&&v.off)||[-1])[0],touched=rollPut(t,r.steps);let lock=false;
+ for(const[k,v] of r.steps)if(v)handOffs.delete(offKey(t,k));else if(k!==own.off)own.over.push(k);
+ {const o=MmRoll.closer(st,S.len,s);if(o>=0&&was[o]&&o!==own.off)own.over.push(o);own.off=o;rollOwn.set(at,own)}
  if(isMidiT(t)){const key=lkKey(t,"MID.0"),m=S.locks.get(key),had=m?.get(s);if(r.len==null){if(had!=null){m.delete(s);if(!m.size)S.locks.delete(key);lock=true}}else if(had!==r.len&&setLock(t,"MID.0",s,r.len))lock=true}
  return{touched,lock,L:r.L,off}}
-/* a note removed as a person means it (Alt-click, the erase drag, a double-click): the machine's way (MmRoll.remove, I-037): no NOTE OFF is written, the earlier note runs on to the next trig or NOTE OFF */
-function rollRemove(t,s){return rollPut(t,MmRoll.remove(trk(t).steps,S.len,s))}
+/* a note removed as a person means it (a click on it, Alt-click, the erase drag): its own NOTE OFF goes too, one it was drawn over is back, one set by hand stays (MmRoll.remove); the earlier note runs on to the next trig or NOTE OFF */
+function rollRemove(t,s){return rollPut(t,MmRoll.remove(trk(t).steps,S.len,s,{...rollOwn.get(offKey(t,s)),keep:k=>handOffs.has(offKey(t,k)),held:!isMidiT(t)||midiLenOf(t,s)>=MmRoll.LEN_HOLD}))}
 /* the note under the pointer deleted (one chord note of several: just that pitch); the steps changed */
-/* the step the last press drew a note on, and when: the second click of a double-click on an empty cell must not delete what the first drew */
-let rollDrawn=null;
-const DBL_MS=400;
 function rollDelNote(t,h){const st=trk(t).steps[h.s];if(h.k>0||(st.n&&st.n.length>1)){st.n.splice(h.k,1);return[h.s]}return rollRemove(t,h.s)}
-/* I-036: a double-click on a note deletes it (the first click selected it; one undo step) */
-document.addEventListener("dblclick",e=>{const c=e.target.closest?.("canvas.roll[data-big]");if(!c||S.ws!=="seq"||+c.dataset.t!==S.sel||e.altKey||e.metaKey||e.ctrlKey||e.shiftKey)return;
- const G=laneGeom(c);if(onKeys(c,G,e))return;const h=laneHit(c,e);if(!h||h.k<0||h.edge||!trk(S.sel).steps[h.s])return;
- if(rollDrawn&&rollDrawn.t===S.sel&&rollDrawn.s===h.s&&Date.now()-rollDrawn.at<DBL_MS)return;
- const t=S.sel,touched=rollDelNote(t,h);S.stepSel=null;editSpan(t,new Set(touched),true);renderTop();rerenderSeq();syncSel();toast(`Deleted the note on ${tLabel(t)} step ${h.s+1} (⌘Z brings it back).`)});
 /* B-179: the length a new note on track t gets. With the arpeggiator on (KEY, SID, ADD) a synth track's note is drawn as
    the machine's TRIG key writes it: no NOTE OFF, held to the track's next trig. The firmware's arpeggiator runs while
    the note is held, and a NOTE OFF one step later (the 1/16 draw length) released it after one arpeggiated note: "the
    arp does not repeat a single note". Dragging the note's end still gives it a NOTE OFF. */
 function drawLen(t){return !isMidiT(t)&&trk(t).arp.MODE>0?S.len:S.rollLen}
 /* a new note on step s at pitch n that lasts the draw length */
-function rollAdd(t,s,n){trk(t).steps[s]=note(n);const r=rollLen(t,s,drawLen(t));return{touched:new Set([s,...r.touched]),lock:r.lock,off:r.off}}
+function rollAdd(t,s,n){const st=trk(t).steps;rollOwn.set(offKey(t,s),{off:-1,over:st[s]?.off?[s]:[]});st[s]=note(n);const r=rollLen(t,s,drawLen(t));return{touched:new Set([s,...r.touched]),lock:r.lock,off:r.off}}
 function rollDown(c,e){if(e.button!==0)return;const t=+c.dataset.t;if(t!==S.sel){select(t);return}
  {const G=laneGeom(c);if(e.button===0&&onKeys(c,G,e)){const n=rollRow(c,G,e);if(n==null)return;if(isMidiT(t)){kbTell("midi","The keys play the synth tracks: a MIDI track's notes go to the MIDI OUT only.");return}rollDrag={mode:"key",t,c};rollKey(t,n);drawEd(c);return}}
  const h=laneHit(c,e);if(!h)return;const tr=trk(t);
  if(e.metaKey||e.ctrlKey)return;	/* ⌘ selects (77-select.js), Ctrl on a Mac is the step menu's; the fill is in the step menu (K7) */
  if(h.k>=0&&e.altKey){const st=tr.steps[h.s];let touched;touched=rollDelNote(t,h);rollDrag={mode:"erase",s:h.s,c,last:h.s,touched:new Set(touched)};redraw();return}
- if(h.k<0&&e.altKey){const st=tr.steps[h.cell];if(!st||st.off){tr.steps[h.cell]=st?.off?null:{off:1};editStep(t,h.cell);rerenderSeq()}return}
- if(h.k>=0&&h.edge){rollDrag={mode:"len",s:h.s,c,wrap:!!h.wrap,touched:new Set([h.s]),lock:false,L:null};return}
+ if(h.k<0&&e.altKey){const st=tr.steps[h.cell];if(!st||st.off){tr.steps[h.cell]=st?.off?null:{off:1};handOff(t,h.cell);editStep(t,h.cell);rerenderSeq()}return}
+ if(h.k>=0&&h.edge){rollDrag={mode:"len",s:h.s,k:h.k,c,wrap:!!h.wrap,touched:new Set([h.s]),lock:false,L:null};return}
  if(h.k>=0){rollSelectDown(c,e,h);return}	/* a note: its end lengthens it (above), its body moves it, across the steps or its pitch up or down; an empty place draws */
  const st=tr.steps[h.cell];
- if(!st||st.off){rollDrawn={t,s:h.cell,at:Date.now()};const a=rollAdd(t,h.cell,h.n);rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true,paint:true,touched:a.touched,lock:a.lock,paintOff:a.off}}
+ S.rollLoT[t]??=S.rollLo;	/* the track's first note leaves the rows where they are (autoRange) */
+ if(!st||st.off){const a=rollAdd(t,h.cell,h.n);rollSound(t,h.n);rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true,paint:true,touched:a.touched,lock:a.lock,paintOff:a.off}}
  else if(e.shiftKey){if(!st.n)st.n=[h.n];else if(!st.n.includes(h.n))st.n.push(h.n);rollDrag={mode:"pitch",s:h.cell,k:st.n.length-1,c,moved:true}}
  else{if(!st.n)st.n=[h.n];else st.n[0]=h.n;rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true}}
  redraw()}
@@ -4218,8 +4628,8 @@ function rollDown(c,e){if(e.button!==0)return;const t=+c.dataset.t;if(t!==S.sel)
    down the note's pitch */
 function rollSelectDown(c,e,h){const t=S.sel,tr=trk(t);
  const sp=MmRoll.span(tr.steps,S.len,h.s,isMidiT(t)?{len:midiLenOf(t,h.s)}:null),x=S.stepSel;
- if(e.shiftKey&&x&&x.n===1&&x.t===t){setSel({t,n:1,from:Math.min(x.from,sp.from),to:Math.max(x.to,sp.to)});return}
- const inside=inSel(t,h.s);if(!inside)setSel({t,n:1,from:sp.from,to:sp.to});
+ if(e.shiftKey&&x&&x.n===1&&x.t===rowT(t)){setSel({t:x.t,n:1,from:Math.min(x.from,sp.from),to:Math.max(x.to,sp.to)});return}
+ const inside=inSel(t,h.s);if(!inside)setSel({t:rowT(t),n:1,from:sp.from,to:sp.to});
  rollDrag={mode:"note",c,s:h.s,k:h.k,cell0:h.cell,n0:h.n,moved:false,sel:true}}
 /* the length a drag of a note's end makes, in steps from its trig: the column the pointer is past the middle of; on
    the part of a gate at the pattern's start, a step there is a step past the end; past the last column shown, a
@@ -4236,13 +4646,13 @@ function rollMove(c,e){const t=+c.dataset.t;if(!rollDrag){if(t!==S.sel){c.style.
   if((S.rollHov?.n??null)!==n||S.rollHov?.t!==t){S.rollHov=n==null?null:{t,n};drawEd(c)}
   if(key){c.style.cursor=n==null?"default":"pointer";c.title=n==null?ROLL_TIP(t):noteName(n);return}const h=laneHit(c,e);c.style.cursor=h?.edge?"ew-resize":h?.k>=0?"move":"crosshair";c.title=h&&(h.k>=0||trk(t).steps[h.cell]?.off)?rollStepTip(t,h.k>=0?h.s:h.cell):ROLL_TIP(t);return}
  if(rollDrag.mode==="key"){const d=rollDrag,n=rollRow(d.c,laneGeom(d.c),e);if(n!==d.n){if(d.n!=null)keyNote(d.t,d.n,0);rollKey(d.t,n);S.rollHov=n==null?null:{t:d.t,n};drawEd(d.c)}return}
- c=rollDrag.c;const d=rollDrag,G=laneGeom(c),r=c.getBoundingClientRect();
- if(d.mode==="note"||d.mode==="move"){const h=laneHit(c,e),cell=h?h.cell:d.cell0,n=clamp(G.lo+G.rows-1-Math.floor((e.clientY-r.top-G.top)/G.rh),0,127);
-  if(d.mode==="note"){if(cell!==d.cell0){d.mode="move"}else if(n!==d.n0&&d.k>=0){Object.assign(d,{mode:"pitch"});rollMove(c,e);return}else return}
-  const x=S.stepSel;if(!x)return;const ghost=StepSel.dropAt(x,{from:{t:x.t,s:d.cell0},at:{t:x.t,s:cell}},S.len,SEL_TRACKS);d.ghost=ghost.from!==x.from?ghost:null;syncSel(d.ghost);return}
+ c=rollDrag.c;const d=rollDrag,G=laneGeom(c),p=G.at(e);
+ if(d.mode==="note"||d.mode==="move"){const h=laneHit(c,e),cell=h?h.cell:d.cell0,n=clamp(G.lo+G.rows-1-Math.floor((p.y-G.top)/G.rh),0,127);
+  if(d.mode==="note"){if(cell!==d.cell0){d.mode="move";const o=trk(S.sel).steps[d.s]?.n?.[Math.max(0,d.k)];if(o!=null)rollSound(S.sel,o)}else if(n!==d.n0&&d.k>=0){Object.assign(d,{mode:"pitch"});rollMove(c,e);return}else return}
+  const x=S.stepSel;if(!x)return;const ghost=StepSel.dropAt(x,{from:{t:x.t,s:d.cell0},at:{t:x.t,s:cell}},S.len,allT().length);d.ghost=ghost.from!==x.from?ghost:null;syncSel(d.ghost);return}
  if(rollPaintMove(c,e))return;const tr=trk(S.sel),st=tr.steps[d.s];if(!st)return;
- if(d.mode==="pitch"){const n=clamp(G.lo+G.rows-1-Math.floor((e.clientY-r.top-G.top)/G.rh),0,127);if(st.n&&st.n[d.k]!==n){st.n[d.k]=n;d.moved=true;redraw()}}
- else if(d.mode==="len"){const L=rollLenAt(G,d,e.clientX-r.left);if(L===d.want)return;d.want=L;const q=rollLen(S.sel,d.s,L);q.touched.forEach(k=>d.touched.add(k));d.lock=d.lock||q.lock;d.L=q.L;d.moved=true;redraw()}}
+ if(d.mode==="pitch"){const n=clamp(G.lo+G.rows-1-Math.floor((p.y-G.top)/G.rh),0,127);if(st.n&&st.n[d.k]!==n){st.n[d.k]=n;d.moved=true;rollSound(S.sel,n);redraw()}}
+ else if(d.mode==="len"){const L=rollLenAt(G,d,p.x);if(L===d.want)return;d.want=L;const q=rollLen(S.sel,d.s,L);q.touched.forEach(k=>d.touched.add(k));d.lock=d.lock||q.lock;d.L=q.L;d.moved=true;redraw()}}
 /* Paint (the Machinedrum Editor's drag across steps, MM-PORT-PLAN.md 2026-10-05): a new note dragged sideways out of its
    column paints a note at its pitch on every empty step the pointer crosses, the last one lasting the draw length
    (the NOTE OFF the drag put down moves with it); Alt-press on a note deletes it, and the drag goes on deleting every
@@ -4263,9 +4673,9 @@ function rollPaintMove(c,e){const d=rollDrag;if(d.mode==="pitch"&&!d.paint)retur
 function editSpan(t,touched,locks){const ss=[...touched];if(!ss.length)return;const a=Math.min(...ss),b=Math.max(...ss)+1;edit("steps",{from:a,to:b,rows:[rangeRow(t,a,b,locks)]})}
 /* the drag's edit, when it ends: the dragged step's notes, or its length (a synth track's NOTE OFFs, a MIDI track's
    LEN lock), or the steps a paint or an erase touched, or the box's selection, or the selection moved */
-function rollUp(){rollUp0()}	/* I-036: the note a click selected stays selected (arrows, Delete, double-click act on it) */
-function rollUp0(){const d=rollDrag;rollDrag=null;if(d?.mode==="key"){if(d.n!=null)keyNote(d.t,d.n,0);drawEd(d.c);return}const t=S.sel;
- if(d?.mode==="note")return;	/* a press on a note that went nowhere: nothing changed (the selection the press made stays) */
+function rollUp(){const d=rollDrag;rollDrag=null;rollSound(null,null);if(d?.mode==="key"){if(d.n!=null)keyNote(d.t,d.n,0);drawEd(d.c);return}const t=S.sel;
+ /* a press on a note that went nowhere is a click: the note is deleted (Radek, 2026-12-30: a click adds, a click again deletes); a drag moves it, ⌘-click selects it */
+ if(d?.mode==="note"||d?.mode==="len"&&!d.moved){if(trk(t).steps[d.s]){const touched=rollDelNote(t,d);S.stepSel=null;editSpan(t,new Set(touched),true);renderTop();rerenderSeq()}syncSel();return}
  if(d?.mode==="move"){syncSel();if(d.ghost)selMoveTo(d.ghost.from);return}
  if(d?.mode==="paint"||d?.mode==="erase"){editSpan(t,d.touched,true);const n=d.mode==="paint"?d.painted.size:d.touched.size;if(n>1)toast(`${d.mode==="paint"?"Painted":"Erased"} ${n} ${d.mode==="paint"?"notes":"steps"} of ${tLabel(t)}${d.mode==="paint"?" with "+noteName(d.n):""} (one undo step).`);renderTop();rerenderSeq();return}
  if(!d?.moved)return;
@@ -4321,13 +4731,13 @@ function altLabels(){const c=$('[data-sec="clear"]');if(c){SecKeys.clearFace(c,S
 function showAlt(on){if(S.alt===on)return;S.alt=on;if(!on)rotEnd();document.body.classList.toggle("althold",on);altLabels();if(S.gen&&S.ws==="seq")genDraw();if(S.gen&&S.ws==="sound")renderMutStrip()}
 addEventListener("keydown",e=>showAlt(e.altKey),true);addEventListener("keyup",e=>showAlt(e.altKey),true);addEventListener("blur",()=>showAlt(false));
 document.addEventListener("pointermove",e=>showAlt(e.altKey),{passive:true,capture:true});
-function clearPattern(){[...S.tracks,...S.midi].forEach(tr=>{tr.steps=tr.steps.map(()=>null);tr.slide=new Set()});S.locks.clear();edit("clearPattern",{});render();toast(`Cleared ${patName(S.pat)}: every track's notes, slides and locks.`)}
+function clearPattern(){allTr().forEach(tr=>{tr.steps=tr.steps.map(()=>null);tr.slide=new Set()});S.locks.clear();edit("clearPattern",{});render();toast(`Cleared ${patName(S.pat)}: every track's notes, slides and locks.`)}
 function clearTrackLocks(t){const n=trackLockPids(t).length;[...S.locks.keys()].forEach(k=>{if(+k.split("|")[0]===t)S.locks.delete(k)});if(!n){toast(tLabel(t)+" has no locks.");return}edit("clearLocks",{t});render();toast(`Cleared every lock of ${tLabel(t)} (${n} parameter${n>1?"s":""}).`)}
 
 /* ---- the lock budget over the lock lane: the machine's 62 locked parameters in a pattern, pooled over all
    twelve tracks (manual 1-58), as the LCD's meter (dark from 52, blinking at 62) ---- */
-function syncLockBudget(){const el=$("#lockbudget");if(!el)return;const n=S.locks.size;el.className="lockbudget"+(n>=62?" full":n>=52?" warn":"");el.innerHTML=`<b>${n}</b>/62`;
- el.title=`The Monomachine holds 62 locked parameters in a pattern, over all twelve tracks (a track and a parameter with any lock counts once). ${n} in use, ${62-n} left.${n>=62?" Clear a lane before you lock a new parameter.":""}`}
+function syncLockBudget(){const el=$("#lockbudget");if(!el)return;const n=locksUsed(S.sel);el.className="lockbudget"+(n>=62?" full":n>=52?" warn":"");el.innerHTML=`<b>${n}</b>/62`;
+ el.title=`The Monomachine holds 62 locked parameters in a pattern, ${LOCKPOOL[lockPool(S.sel)]} (a track and a parameter with any lock counts once). ${n} in use, ${62-n} left.${n>=62?" Clear a lane before you lock a new parameter.":""}`}
 
 /* ---- rotate: Alt + Left / Right (FUNCTION + arrows on the machine) moves the selected track's steps, slides
    and locks one step, wrapping at the length; swing stays on its steps (the groove, not the notes). The presses
@@ -4378,7 +4788,7 @@ function rampSend(){let n=0;for(const[s,v] of rampPoints()){if(!setLock(S.sel,S.
 /* ---- double the pattern (LEN ×2 on LCD line 2): length × 2, the new half a copy of every track's steps, slides,
    swing and locks (64 steps is the longest) ---- */
 function doublePattern(){const len=S.len;if(len*2>64){toast(`A pattern of ${len} steps cannot double: 64 steps is the longest.`);return}
- [...S.tracks,...S.midi].forEach(tr=>{for(let s=0;s<len;s++){tr.steps[s+len]=tr.steps[s]&&JSON.parse(JSON.stringify(tr.steps[s]));for(const set of[tr.slide,tr.swing])set.has(s)?set.add(s+len):set.delete(s+len)}});
+ allTr().forEach(tr=>{for(let s=0;s<len;s++){tr.steps[s+len]=tr.steps[s]&&JSON.parse(JSON.stringify(tr.steps[s]));for(const set of[tr.slide,tr.swing])set.has(s)?set.add(s+len):set.delete(s+len)}});
  for(const m of S.locks.values()){for(let s=len;s<2*len;s++)m.delete(s);for(const[s,v] of[...m])if(s<len)m.set(s+len,v)}
  S.len=len*2;edit("doublePattern",{});render();toast(`Doubled ${patName(S.pat)}: ${len} to ${len*2} steps, the new half a copy.`)}
 
@@ -4397,15 +4807,15 @@ function pasteToMany(){const[a,b]=vis();if(!CLIP?.rows){toast("Copy a track page
 
 /* ---- mutes from the keys: M the selected track, Alt+M every track (any audible: mute all; none: unmute all), 0
    unmutes and unsolos every track (also the rail's M/S OFF key). MIDI tracks only where the engine mutes them. ---- */
-const muteOk=t=>t<6||!NA.midiMutes;
-/* B-123: the solo (the soloed tracks, 0-11) and, while one holds, the mutes the person set: what the plug-in keeps with the
+const muteOk=t=>!isMidiT(t)||!NA.midiMutes;
+/* B-123: the solo (the soloed tracks' numbers) and, while one holds, the mutes the person set: what the plug-in keeps with the
    project (HOST.mutes(state) says it with every change; the plug-in says it back as MMView.setSolo) */
-function soloFacts(){const ts=[...S.tracks,...S.midi],solo=ts.flatMap((x,t)=>x.solo?[t]:[]);return{solo,mutes:solo.length?ts.flatMap((x,t)=>x.mute?[t]:[]):[]}}
-function setSolo(tracks,mutes){const ts=[...S.tracks,...S.midi],any=tracks.length>0;ts.forEach((x,t)=>{x.solo=tracks.includes(t);if(any)x.mute=mutes.includes(t)});render()}
+function soloFacts(){const ts=allTr(),solo=ts.flatMap((x,t)=>x.solo?[t]:[]);return{solo,mutes:solo.length?ts.flatMap((x,t)=>x.mute?[t]:[]):[]}}
+function setSolo(tracks,mutes){const ts=allTr(),any=tracks.length>0;ts.forEach((x,t)=>{x.solo=tracks.includes(t);if(any)x.mute=mutes.includes(t)});render()}
 function mutesChanged(say){tx();if(HOST.mutes)HOST.mutes(soloFacts());render();if(say&&!["seq","sound","mix","perform"].includes(S.ws))toast(say)}
 function muteSel(){const t=S.sel;if(!muteOk(t)){toast(NA.midiMutes);return}const tr=trk(t);tr.mute=!tr.mute;mutesChanged(`${tr.mute?"Muted":"Unmuted"} ${tLabel(t)}`)}
-function muteAllToggle(){const ts=[...Array(12).keys()].filter(muteOk),on=ts.some(t=>!trk(t).mute);ts.forEach(t=>trk(t).mute=on);mutesChanged();toast(on?"Every track muted (Alt+M again: unmute all)":"Every track unmuted")}
-function unmuteAll(){const ts=[...Array(12).keys()];if(!ts.some(t=>trk(t).solo||(trk(t).mute&&muteOk(t)))){toast("No track is muted or soloed.");return}ts.forEach(t=>{trk(t).solo=false;if(muteOk(t))trk(t).mute=false});mutesChanged();toast("Every track unmuted and unsoloed")}
+function muteAllToggle(){const ts=allT().filter(muteOk),on=ts.some(t=>!trk(t).mute);ts.forEach(t=>trk(t).mute=on);mutesChanged();toast(on?"Every track muted (Alt+M again: unmute all)":"Every track unmuted")}
+function unmuteAll(){const ts=allT();if(!ts.some(t=>trk(t).solo||(trk(t).mute&&muteOk(t)))){toast("No track is muted or soloed.");return}ts.forEach(t=>{trk(t).solo=false;if(muteOk(t))trk(t).mute=false});mutesChanged();toast("Every track unmuted and unsoloed")}
 document.addEventListener("click",e=>{if(e.target.closest("#allon"))unmuteAll()});
 
 /* ---- tap tempo (manual p.36's TAP): the average of the last taps; live recording: RECORD + PLAY ---- */
@@ -4453,8 +4863,8 @@ Keys.bind({id:"mute-track",short:"Mute",scope:"any",keys:["M"],code:"KeyM",group
 Keys.bind({id:"mute-all",short:"Mute all",scope:"any",keys:["M"],code:"KeyM",mod:"alt",group:"All",does:"Mute every track; when none is audible, unmute every track",when:kbOn,run:()=>muteAllToggle()});
 /* I-036: with exactly one note selected (a click on it selects it), ↑ / ↓ change its pitch a semitone, ⇧ an octave: the
    note's chord notes together, one undo step a press (the key's release commits). Without a note selected they stay the track move below. */
-function pitchSel(){const x=S.stepSel;if(!x||x.n!==1||S.ws!=="seq")return null;const tr=trk(x.t);let hit=-1,cnt=0;
- for(let s=x.from;s<Math.min(x.to,S.len);s++){const st=tr.steps[s];if(st&&!st.off&&st.n?.length){cnt++;hit=s}}return cnt===1?{t:x.t,s:hit}:null}
+function pitchSel(){const x=S.stepSel;if(!x||x.n!==1||S.ws!=="seq")return null;const t=trkOn(x.t),tr=trk(t);let hit=-1,cnt=0;
+ for(let s=x.from;s<Math.min(x.to,S.len);s++){const st=tr.steps[s];if(st&&!st.off&&st.n?.length){cnt++;hit=s}}return cnt===1?{t,s:hit}:null}
 function pitchSelMove(d){const h=pitchSel();if(!h)return;const st=trk(h.t).steps[h.s],ns=st.n.map(n=>n+d);
  if(ns.some(n=>n<0||n>127)){toast(`${tLabel(h.t)} step ${h.s+1}: ${noteName(d>0?127:0)} is as far as it goes.`);return}
  st.n=ns;editStep(h.t,h.s);autoRange(h.t);rerenderSeq();toast(`${tLabel(h.t)} step ${h.s+1}: ${ns.map(noteName).join(" ")}`)}
@@ -4463,7 +4873,7 @@ Keys.bind({id:"note-pitch",short:"Note ↑ / ↓",scope:"seq",keys:["ArrowUp","A
 Keys.bind({id:"note-octave",short:"Note ⇧↑ / ⇧↓",scope:"seq",keys:["ArrowUp","ArrowDown"],mod:"shift",group:"Pattern",does:"One note selected: its pitch an octave up / down",
  when:()=>selKeys()&&!!pitchSel(),run:e=>pitchSelMove(e.key==="ArrowUp"?12:-12)});
 Keys.bind({id:"track-prev-next",short:"Track − / Track +",scope:"any",keys:["ArrowUp","ArrowDown"],group:"Selected track",does:"Select the previous / next track of the side shown (a focused value keeps ↑ / ↓ for itself). Pattern with selected steps: move the selection a track",
- when:()=>kbOn()&&$("#kpop").hidden&&S.ws!=="song",run:e=>{if(selKeys()){selMove(e.key==="ArrowDown"?1:-1,0);return}const sd=side(),i=sd.indexOf(S.sel);select(sd[((i<0?0:i)+(e.key==="ArrowDown"?1:5))%6])}});
+ when:()=>kbOn()&&$("#kpop").hidden&&S.ws!=="song",run:e=>{if(selKeys()){selMove(e.key==="ArrowDown"?1:-1,0);return}const sd=side(),i=sd.indexOf(S.sel);select(sd[((i<0?0:i)+(e.key==="ArrowDown"?1:sd.length-1))%sd.length])}});
 Keys.bind({id:"tap-tempo",short:"Tap",scope:"any",keys:["B"],group:"Transport",does:"Tap tempo (the average of the last taps; T plays F♯ here).",when:kbOn,run:()=>tapTempo()});
 /* ⇧B taps on every workspace, Sequence included: the one tap chord of both editors (Radek, 2026-10-10) */
 Keys.bind({id:"tap-tempo-shift",short:"Tap",scope:"any",keys:["B"],mod:"shift",group:"Transport",does:"Tap tempo: ⇧B taps on every workspace of both editors",when:kbOn,run:()=>tapTempo()});
@@ -4499,7 +4909,7 @@ function genInfo(t){const tr=trk(t);return{m:tr.m,notes:tr.steps.slice(0,S.len).
 /* every track's spec: from its role the first time, again when its machine changed and the spec was never edited */
 function genSpecs(fill){const len=S.len||64;
  if(!S.gen.specs||fill){S.gen.specs=[];S.gen.last=[];S.gen.m=[]}
- for(let t=0;t<12;t++){const m=trk(t).m;if(!S.gen.specs[t]||(S.gen.m[t]!==m&&!S.gen.last[t]?.edited)){S.gen.specs[t]=mmGenDefault(genInfo(t),len,isMidiT(t));S.gen.m[t]=m;S.gen.last[t]={}}
+ for(const t of allT()){const m=trk(t).m;if(!S.gen.specs[t]||(S.gen.m[t]!==m&&!S.gen.last[t]?.edited)){S.gen.specs[t]=mmGenDefault(genInfo(t),len,isMidiT(t));S.gen.m[t]=m;S.gen.last[t]={}}
   S.gen.specs[t]=genFit(S.gen.specs[t],len)}	/* STEPS never longer than the pattern, also when it got shorter */
  return S.gen.specs}
 function genSpec(t=S.sel){return genSpecs()[t]}
@@ -4513,7 +4923,7 @@ function genEnd(){if(!S.gen)return;const r=S.gen.run,m=S.mut.trial,live=(r&&r.ap
  S.genEnding=true;try{if(HOST.commit)HOST.commit()}finally{S.genEnding=false}}
 function genStale(){if(S.gen&&((S.gen.run&&S.gen.run.key!==genKey())||(S.mut.trial&&S.mut.trial.key!==mutKey())))genEnd()}
 /* a run's base: every track's steps, slides and locks before the run */
-function genBase(){return[...Array(12).keys()].map(t=>{const tr=trk(t);return{steps:tr.steps.map(x=>x&&JSON.parse(JSON.stringify(x))),slide:new Set(tr.slide),
+function genBase(){return allT().map(t=>{const tr=trk(t);return{steps:tr.steps.map(x=>x&&JSON.parse(JSON.stringify(x))),slide:new Set(tr.slide),
  locks:[...S.locks].filter(([k])=>+k.split("|")[0]===t).map(([k,m])=>[k.split("|")[1],new Map(m)])}})}
 function genStart(key){if(S.gen.run&&S.gen.run.key===key)return;genEnd();commit()}
 /* one track over [from, to): back to the run's base there, then the generated steps; the trigs it turns off lose
@@ -4606,7 +5016,7 @@ function closeGen(done){const pop=$("#genpop");if(!pop||pop.hidden)return;
  for(let i=0;i<n;i++)undo();
  if(n)toast("GEN cancelled: the track is back as it was.")}
 /* another track's key, or ↑ / ↓: the dialog goes to that track, the session goes on */
-function genSwitch(t){if(t>=0&&t<12&&trk(t)&&t!==S.sel&&side().includes(t))openGen(t)}
+function genSwitch(t){if(t>=0&&trk(t)&&t!==S.sel&&side().includes(t))openGen(t)}
 /* the dialog's content again (only while it is open, or to fill it before it opens); the focus stays on the same control */
 function genDraw(fill){const pop=$("#genpop");if(!pop||(pop.hidden&&!fill))return;
  const act=pop.contains(document.activeElement)?document.activeElement:null,ref=act&&["data-gv","data-genkind","data-genmode","data-rand","data-gen","data-genclose","data-gencancel","data-genkeep"].find(a=>act.hasAttribute(a)),key=ref?`[${ref}="${act.getAttribute(ref)}"]`:null;
@@ -4689,7 +5099,7 @@ function mutApply(all){
  if(!S.mut.scope.size){toast("Pick what to move: SYN, AMP, FLT, EFX or LFO, or a group's title.");return}
  genStale();let tr=S.mut.trial;
  if(!tr||tr.key!==mutKey()){genStart(mutKey());S.mut.seed=genSeed();tr=S.mut.trial={key:mutKey(),base:S.tracks.map(x=>({m:x.m,v:JSON.parse(JSON.stringify(x.v))})),touched:new Set(),all:false,applied:0}}
- tr.all=all;const tracks=all?[0,1,2,3,4,5]:[S.sel];
+ tr.all=all;const tracks=all?synthT():[S.sel];
  const spec={tracks,pages:[...S.mut.scope].filter(x=>!x.includes(":")),extra:mutGroupKnobs(tracks,tr.base),amount:S.mut.amount,seed:S.mut.seed,protect:["VOL","TUNE"]};
  const values=mmMutate(spec,tr.base,mutInfo),now=new Set(values.map(([t,pg,i])=>t+":"+pg+":"+i));
  /* what an earlier apply moved and this one does not goes back to the base */
@@ -4795,7 +5205,8 @@ document.addEventListener("pointerout",e=>{if(e.target.closest?.(".xlane [data-x
 /* ---- 77-select.js ---- */
 
 /* ===== Selected steps (DESIGN-step-selection.md §7, DESIGN-keymap.md K7): as the Machinedrum Editor =====
-   The selection is one value, S.stepSel = {t, n, from, to} (tracks t to t + n - 1, steps [from, to)); what it is and
+   The selection is one value, S.stepSel = {t, n, from, to} (rows t to t + n - 1, steps [from, to); a row is a track in the
+   order T1-T16, M1-M6: rowT and trkOn, the core's rowOf and trackOnRow); what it is and
    what moves it, the press / drag / release decisions, its keys and the step menu's order are both editors' (StepSel,
    skins/shared/deskSelect.js). Here: where the Monomachine shows it (the piano roll's columns, the trig rows, the
    step ruler, the rail's tracks), its pointer (⌘-click or ⌘-drag in the roll or a trig row, the ruler without a
@@ -4804,15 +5215,16 @@ document.addEventListener("pointerout",e=>{if(e.target.closest?.(".xlane [data-x
    shows one track: ⌘⇧-click on another track's roll extends the selection to it; ⌘A takes every track of the side
    shown. A row of steps pastes onto a track of its kind only (synth or MIDI), as on the machine. */
 S.stepSel=null;
-const SEL_TRACKS=12;
-const selName=(t,n)=>n>1?`${tLabel(t)}–${tLabel(t+n-1)}`:tLabel(t);
+const rowsT=()=>[...synthT(),...midiT()],rowT=t=>isMidiT(t)?synthT().length+t-6:placeT(t),trkOn=r=>rowsT()[r];
+const selT=x=>rowsT().slice(x.t,x.t+x.n);	/* the selection's tracks */
+const selName=(r,n)=>n>1?`${tLabel(trkOn(r))}–${tLabel(trkOn(r+n-1))}`:tLabel(trkOn(r));
 const selSay=x=>StepSel.say(x,selName);
-function inSel(t,s,x=S.stepSel){return StepSel.inside(x,t,s)}
+function inSel(t,s,x=S.stepSel){return StepSel.inside(x,rowT(t),s)}
 function selShown(x=S.stepSel){return StepSel.shown(x,S.len)}
 /* the classes the rows' templates (70-seq.js) and syncSel give: the ruler's numbers, the selected track's trig cells, the rail's tracks */
 const rulSel=s=>S.stepSel&&s>=S.stepSel.from&&s<S.stepSel.to?"selx":"";
 const cellSel=s=>(inSel(S.sel,s)?"selx":"")+(inSel(S.sel,s,selGhost)?" selghost":"");
-const trackSel=t=>S.ws==="seq"&&S.stepSel&&t>=S.stepSel.t&&t<S.stepSel.t+S.stepSel.n?"selt":"";
+const trackSel=t=>S.ws==="seq"&&S.stepSel&&rowT(t)>=S.stepSel.t&&rowT(t)<S.stepSel.t+S.stepSel.n?"selt":"";
 let selGhost=null;	/* where a ⌘-drag of the selection would drop its copy (dashed) */
 function syncSel(ghost){selGhost=ghost||null;
  $$("#seq .ruler .rul[data-s]").forEach(r=>r.classList.toggle("selx",!!rulSel(+r.dataset.s)));
@@ -4823,47 +5235,48 @@ function syncSel(ghost){selGhost=ghost||null;
 function setSel(x){S.stepSel=x;syncSel()}
 function clearSel(){if(!S.stepSel&&!selGhost)return;S.stepSel=null;syncSel()}
 /* the roll draws the selection over the selected track's columns (ED.lane, 70-seq.js) */
-function drawSel(g,G,t){for(const[b,dash] of [[S.stepSel,false],[selGhost,true]]){if(!b||t<b.t||t>=b.t+b.n)continue;
+function drawSel(g,G,t){for(const[b,dash] of [[S.stepSel,false],[selGhost,true]]){if(!b||rowT(t)<b.t||rowT(t)>=b.t+b.n)continue;
  const a=Math.max(b.from,G.a),e=Math.min(b.to,G.b);if(e<=a)continue;const c0=G.col[a],c1=G.col[e-1];if(!c0||!c1)continue;
  g.save();if(!dash){g.fillStyle=inkA(.1);g.fillRect(c0.x0,0,c1.x1-c0.x0,G.H)}g.strokeStyle=cssv("--ink");g.lineWidth=2;if(dash)g.setLineDash([5,4]);g.strokeRect(c0.x0+1,1,c1.x1-c0.x0-2,G.H-2);g.restore()}}
 /* the LCD's COPY CLR PASTE say what they act on, marked while it is the selected steps */
 function secLabels(){const sel=S.ws==="seq"&&!!S.stepSel,say=sel?selSay(S.stepSel):"";
  const cp=$('[data-sec="copy"]'),pa=$('[data-sec="paste"]'),c=$('[data-sec="clear"]');
  for(const b of [cp,pa,c])if(b)b.classList.toggle("onsel",sel&&!(b===c&&S.alt));
- if(cp)cp.title=sel?Modifiers.say(`Copy the selected steps, ${say} (⌘C)`):Modifiers.say("Copy (⌘C): Pattern, the selected track's page shown; Kit, the machine; Perform, the assign; Song, the row");
- if(pa)pa.title=sel?Modifiers.say(`Paste at the selected step, ${say} (⌘V)`):Modifiers.say("Paste (⌘V)");
- if(c&&!S.alt)c.title=sel?`Clear the selected steps, ${say} (Delete). Alt: the whole pattern`:"Clear: Pattern, the selected track's page shown (Alt: the whole pattern); Kit, the machine; Song, the row"}
+ const what={seq:"the selected track, on the page shown",sound:"the selected track's machine",perform:"the assignment",song:"the selected row"}[S.ws]||"";
+ if(cp)cp.title=sel?Modifiers.say(`Copy the selected steps, ${say} (⌘C)`):Modifiers.say(`Copy (⌘C): ${what}`);
+ if(pa)pa.title=sel?Modifiers.say(`Paste at the selected step, ${say} (⌘V)`):Modifiers.say(`Paste (⌘V): over ${what}`);
+ if(c&&!S.alt)c.title=sel?`Clear the selected steps, ${say} (Delete). Alt: the whole pattern`:Modifiers.say(`Clear: ${what}${S.ws==="seq"?". With ⌥ the whole pattern":""}`)}
 
 /* ---- the page's copy of what it put on the core's clipboard (CLIP, 130-main.js): a block of rows, so a paste
    says at once where it lands and whether a row fits the track's kind; a block of one row is a page too ---- */
 function clipOf(x){const rows=[];
- for(let t=x.t;t<x.t+x.n;t++){const tr=trk(t);rows.push({midi:isMidiT(t),steps:tr.steps.slice(x.from,x.to).map(v=>v&&JSON.parse(JSON.stringify(v))),slide:[...tr.slide].filter(s=>s>=x.from&&s<x.to).map(s=>s-x.from),
+ for(const t of selT(x)){const tr=trk(t);rows.push({midi:isMidiT(t),steps:tr.steps.slice(x.from,x.to).map(v=>v&&JSON.parse(JSON.stringify(v))),slide:[...tr.slide].filter(s=>s>=x.from&&s<x.to).map(s=>s-x.from),
   locks:[...S.locks].filter(([k])=>+k.split("|")[0]===t).map(([k,m])=>[k.split("|")[1],[...m].filter(([s])=>s>=x.from&&s<x.to).map(([s,v])=>[s-x.from,v])])})}
  const r=rows[0];return x.n===1?{type:"page",midi:r.midi,steps:r.steps,slide:r.slide,locks:r.locks,length:x.to-x.from,rows}:{type:"block",length:x.to-x.from,rows}}
 const clipSize=()=>CLIP&&CLIP.rows?{tracks:CLIP.rows.length,length:CLIP.length}:null;
 
 /* ---- the operations (⌘C ⌘X ⌘V ⌘D Delete Enter, the drop, the step menu): each one undo step; the result's note says what was done ---- */
-const selArgs=x=>({t:x.t,n:x.n,from:x.from,to:x.to});
+const selArgs=x=>({t:trkOn(x.t),n:x.n,from:x.from,to:x.to});
 function selCopy(){const x=selShown();if(!x)return false;CLIP=clipOf(x);edit("copySteps",selArgs(x));toast(`Copied ${selSay(x)}.`);return true}
 function selCut(){const x=selShown();if(!x)return false;CLIP=clipOf(x);edit("copySteps",selArgs(x));edit("clearSteps",selArgs(x));toast(`Cut ${selSay(x)}.`);return true}
 /* ⌘V at the selection: the copied block's first step on its first step and track */
 function selPaste(){const x=S.stepSel;if(!x)return false;const size=clipSize();
  if(!size){toast(Modifiers.say("Copy some steps first: ⌘-click or ⌘-drag steps, then ⌘C."));return true}
  if(x.from>=S.len){toast(`Step ${x.from+1} is past the pattern's length (${S.len}).`);return true}
- const land=StepSel.landing(size,x.t,x.from,SEL_TRACKS,S.len);
- if(!CLIP.rows.slice(0,land.n).some((r,k)=>r.midi===isMidiT(x.t+k))){toast("Synth steps paste onto synth tracks, MIDI steps onto MIDI tracks.");return true}
- edit("pasteSteps",{t:x.t,from:x.from});setSel(land);return true}
+ const land=StepSel.landing(size,x.t,x.from,rowsT().length,S.len);
+ if(!CLIP.rows.slice(0,land.n).some((r,k)=>r.midi===isMidiT(trkOn(x.t+k)))){toast("Synth steps paste onto synth tracks, MIDI steps onto MIDI tracks.");return true}
+ edit("pasteSteps",{t:trkOn(x.t),from:x.from});setSel(land);return true}
 /* the block copied within the pattern: at its own end (⌘D), or where a ⌘-drag of it lets go */
 function selCopyTo(dt,at){const x=selShown();if(!x)return false;
  if(at>=S.len){toast(`No room: the pattern is ${S.len} steps.`);return true}
- edit("copyStepsTo",Object.assign(selArgs(x),{at,dt}));setSel(StepSel.landing({tracks:x.n,length:x.to-x.from},dt,at,SEL_TRACKS,S.len));return true}
+ edit("copyStepsTo",Object.assign(selArgs(x),{at,dt:trkOn(dt)}));setSel(StepSel.landing({tracks:x.n,length:x.to-x.from},dt,at,rowsT().length,S.len));return true}
 function selDuplicate(){const x=selShown();return x?selCopyTo(x.t,x.to):false}
 /* Delete / Clr / the step menu's Clear (I-037): the selected steps go (a NOTE OFF only when its own step is selected) and nothing is written; the earlier note runs on to the next trig or NOTE OFF, as on the machine */
 function selClear(){const x=selShown();if(!x)return false;edit("clearSteps",selArgs(x));return true}
 /* MM-201: the lane's parameter locked at its current value (the kit's) on every selected step of the lane's track that has a
    note (the machine: hold the TRIG key, click the knob, manual 1-57); one undo step */
 function lockCurrent(){const t=S.sel,x=S.stepSel,pid=S.lane;
- if(!x||t<x.t||t>=x.t+x.n){toast(`Select steps of ${tLabel(t)} first (⌘-click or drag on the ruler), then click the lock.`);return}
+ if(!x||!selT(x).includes(t)){toast(`Select steps of ${tLabel(t)} first (⌘-click or drag on the ruler), then click the lock.`);return}
  const v=getP(t,pid);if(v==null){toast(`${pidLabel(t,pid)} has no value on ${tLabel(t)}.`);return}
  const steps=[];for(let s=x.from;s<x.to&&s<S.len;s++){const st=trk(t).steps[s];if(st&&!st.off)steps.push(s)}
  if(!steps.length){toast("The selected steps have no notes: a step without a note cannot hold a lock.");return}
@@ -4875,16 +5288,16 @@ function selClearLocks(){const x=selShown();if(!x)return false;edit("clearStepLo
    (no NOTE OFF written where it was: the earlier note runs on to the next trig or NOTE OFF, I-037); one undo step (the intents of one gesture) */
 function selMoveTo(at){const x=selShown();if(!x)return false;const n=x.to-x.from;if(at===x.from)return true;
  if(at>=S.len){toast(`No room: the pattern is ${S.len} steps.`);return true}
- edit("copyStepsTo",Object.assign(selArgs(x),{at,dt:x.t}));
+ edit("copyStepsTo",Object.assign(selArgs(x),{at,dt:trkOn(x.t)}));
  const a=at>x.from?x.from:Math.max(x.from,at+n),b=at>x.from?Math.min(x.to,at):x.to;
- if(b>a){edit("clearSteps",{t:x.t,n:x.n,from:a,to:b})}
- setSel(StepSel.landing({tracks:x.n,length:n},x.t,at,SEL_TRACKS,S.len));toast(`Moved ${selSay(x)} to step ${at+1} (⌘Z undoes it).`);return true}
+ if(b>a){edit("clearSteps",{t:trkOn(x.t),n:x.n,from:a,to:b})}
+ setSel(StepSel.landing({tracks:x.n,length:n},x.t,at,rowsT().length,S.len));toast(`Moved ${selSay(x)} to step ${at+1} (⌘Z undoes it).`);return true}
 /* the selection's steps of each track as one steps intent (rows), after f changed the view's steps */
-function selSteps(x,f){const rows=[];for(let t=x.t;t<x.t+x.n;t++){f(t,trk(t));rows.push(rangeRow(t,x.from,x.to))}edit("steps",{from:x.from,to:x.to,rows});renderTop();rerenderSeq()}
+function selSteps(x,f){const rows=[];for(const t of selT(x)){f(t,trk(t));rows.push(rangeRow(t,x.from,x.to))}edit("steps",{from:x.from,to:x.to,rows});renderTop();rerenderSeq()}
 /* Enter, the step menu's Trig: a note on every empty selected step (the track's last pitch), or, when none is empty,
    every selected note off (a NOTE OFF stays) */
 function selTrigs(){const x=selShown();if(!x)return false;let on=false;
- for(let t=x.t;t<x.t+x.n;t++)for(let s=x.from;s<x.to;s++)if(!trk(t).steps[s])on=true;
+ for(const t of selT(x))for(let s=x.from;s<x.to;s++)if(!trk(t).steps[s])on=true;
  selSteps(x,(t,tr)=>{for(let s=x.from;s<x.to;s++){const st=tr.steps[s];if(on){if(!st)tr.steps[s]=note(lastNote(t,s))}else if(st&&!st.off){tr.steps[s]=null;tr.slide.delete(s);clearStepLocks(t,s)}}});
  return true}
 /* the step menu's marks (since 2026-10-12 the only place they are set; the roll shows them on the notes, 70-seq.js):
@@ -4893,8 +5306,8 @@ function selTrigs(){const x=selShown();if(!x)return false;let on=false;
    an envelope (AMP, FILTER, LFO: the trig tracks) on for every selected trig, off when each has it; a slide or swing on
    every selected step, off when each has it (the machine keeps both per step, trig or not: they do something on a trig) */
 function selMark(kind){const x=selShown();if(!x)return false;const cells=[];
- for(let t=x.t;t<x.t+x.n;t++)for(let s=x.from;s<x.to;s++)cells.push([t,s,trk(t).steps[s]]);
- if(kind==="noteoff"){const on=cells.some(([,,st])=>!st?.off);selSteps(x,(t,tr)=>{for(let s=x.from;s<x.to;s++){tr.steps[s]=on?{off:1}:tr.steps[s]?.off?null:tr.steps[s];if(on){tr.slide.delete(s);clearStepLocks(t,s)}}});return true}
+ for(const t of selT(x))for(let s=x.from;s<x.to;s++)cells.push([t,s,trk(t).steps[s]]);
+ if(kind==="noteoff"){const on=cells.some(([,,st])=>!st?.off);selSteps(x,(t,tr)=>{for(let s=x.from;s<x.to;s++){tr.steps[s]=on?{off:1}:tr.steps[s]?.off?null:tr.steps[s];handOff(t,s);if(on){tr.slide.delete(s);clearStepLocks(t,s)}}});return true}
  if(kind==="trigless"){const syn=cells.filter(([t])=>!isMidiT(t));if(!syn.length){toast("A MIDI track has no trigless trigs (no envelopes).");return true}
   const on=syn.some(([,,st])=>stepKind(st)!=="trigless");
   selSteps(x,(t,tr)=>{if(isMidiT(t))return;for(let s=x.from;s<x.to;s++){const st=tr.steps[s];
@@ -4917,14 +5330,14 @@ function selMark(kind){const x=selShown();if(!x)return false;const cells=[];
  return false}
 /* what the step menu ticks: true when every selected step (of those it applies to) has the mark */
 const hasTrig=st=>!!st&&!st.off&&!st.notrig,isPitchless=st=>hasTrig(st)&&!st.n;
-function selHas(kind){const x=selShown();if(!x)return false;const c=[];for(let t=x.t;t<x.t+x.n;t++)for(let s=x.from;s<x.to;s++)c.push([t,s,trk(t).steps[s]]);
+function selHas(kind){const x=selShown();if(!x)return false;const c=[];for(const t of selT(x))for(let s=x.from;s<x.to;s++)c.push([t,s,trk(t).steps[s]]);
  if(kind==="noteoff")return c.every(([,,st])=>st?.off);
  if(kind==="trigless"){const y=c.filter(([t])=>!isMidiT(t));return y.length>0&&y.every(([,,st])=>stepKind(st)==="trigless")}
  if(kind==="pitchless"){const y=c.filter(([t,,st])=>!isMidiT(t)&&hasTrig(st));return y.length>0&&y.every(([,,st])=>isPitchless(st))}
  if(kind==="slide")return c.every(([t,s])=>trk(t).slide.has(s));
  if(kind==="swing")return c.every(([t,s])=>trk(t).swing.has(s));
  const y=c.filter(([t,,st])=>st&&!st.off&&!isMidiT(t));return y.length>0&&y.every(([,,st])=>!!st[kind])}
-const selHasTrig=()=>{const x=selShown();if(!x)return false;for(let t=x.t;t<x.t+x.n;t++)for(let s=x.from;s<x.to;s++){const st=trk(t).steps[s];if(st&&!st.off&&!isMidiT(t))return true}return false};
+const selHasTrig=()=>{const x=selShown();if(!x)return false;for(const t of selT(x))for(let s=x.from;s<x.to;s++){const st=trk(t).steps[s];if(st&&!st.off&&!isMidiT(t))return true}return false};
 /* the step menu's chord note: the pitch right-clicked in the roll joins the step's notes */
 function selChord(t,s,pitch){const st=trk(t).steps[s];if(!st?.n||st.n.includes(pitch))return;st.n.push(pitch);editStep(t,s);rerenderSeq()}
 
@@ -4939,7 +5352,7 @@ document.addEventListener("pointerdown",e=>{if(e.button!==0||S.ws!=="seq")return
  const inSeq=!!e.target.closest?.("#seq"),c=inSeq?selCellOf(e):null;
  /* a press in the workspace outside the steps (the lock lane, a dock) ends the selection; the top bar, the rail and the keys that work on it (SEL_KEYS, deskGenBar.js) keep it */
  if(!c){if(!inSeq&&e.target.closest?.("#main")&&!e.target.closest(SEL_KEYS))clearSel();return}
- const d=StepSel.start({cmd:Modifiers.cmd(e),shift:e.shiftKey,alt:e.altKey,ctrl:e.ctrlKey},{t:c.t,s:c.s},!!c.ruler,S.stepSel,S.sel);
+ const d=StepSel.start({cmd:Modifiers.cmd(e),shift:e.shiftKey,alt:e.altKey,ctrl:e.ctrlKey},{t:rowT(c.t),s:c.s},!!c.ruler,S.stepSel,rowT(S.sel));
  /* a press that edits (a note, a chord note, an erase, a trig row's paint) ends the selection; Ctrl on a Mac is the step menu's */
   if(!d){if(!e.metaKey&&!e.ctrlKey)clearSel();return}
  if(S.rec){toast("Wait until live recording stops.");return}
@@ -4947,18 +5360,18 @@ document.addEventListener("pointerdown",e=>{if(e.button!==0||S.ws!=="seq")return
 document.addEventListener("pointermove",e=>{const d=selDrag;if(!d)return;if(e.buttons===0&&e.pointerType==="mouse"){endSelect();return}
  const c=selCellOf(e);if(!c||c.s===d.at.s)return;
  selDrag=Object.assign({},d,{at:{t:d.at.t,s:c.s},moved:true});
- const w=StepSel.during(selDrag,S.stepSel,S.len,SEL_TRACKS);if(w.ghost)syncSel(w.ghost);else{S.stepSel=w.sel;syncSel()}});
+ const w=StepSel.during(selDrag,S.stepSel,S.len,rowsT().length);if(w.ghost)syncSel(w.ghost);else{S.stepSel=w.sel;syncSel()}});
 function endSelect(){const d=selDrag;if(!d)return;selDrag=null;
  if(d.moved){const eat=e=>{e.stopPropagation();e.preventDefault()};addEventListener("click",eat,{capture:true,once:true});setTimeout(()=>removeEventListener("click",eat,true),0)}
- const r=StepSel.end(d,S.stepSel,S.len,SEL_TRACKS);
+ const r=StepSel.end(d,S.stepSel,S.len,rowsT().length);
  if(r.drop){syncSel();selCopyTo(r.drop.t,r.drop.from);return}
  setSel(r.sel);toast(Modifiers.say(`Selected ${selSay(r.sel)} · ⌘C copy · ⌘X cut · ⌘V paste here · ⌘D duplicate · Delete (or Copy, Clr, Paste above) · right-click: more`))}
 document.addEventListener("pointerup",endSelect);document.addEventListener("pointercancel",endSelect);addEventListener("blur",endSelect);
 
 /* ---- moving it: ← → a step, ↑ ↓ a track of the side (the selected track follows a one-track selection), ⇧← ⇧→ longer ---- */
 function selToPage(){const x=S.stepSel;if(!x||S.viewAll)return;const p=Math.floor(x.from/16);if(p!==S.page&&p<pages16()){S.page=p;render()}}
-function selMove(dt,ds){const x=S.stepSel;if(!x)return;const base=x.t<6?0:6,y=StepSel.moved(Object.assign({},x,{t:x.t-base}),dt,ds,S.len,6);y.t+=base;
- setSel(y);if(x.n===1&&y.t!==S.sel)select(y.t);selToPage()}
+function selMove(dt,ds){const x=S.stepSel;if(!x)return;const n=synthT().length,midi=x.t>=n,base=midi?n:0,y=StepSel.moved(Object.assign({},x,{t:x.t-base}),dt,ds,S.len,midi?6:n);y.t+=base;
+ setSel(y);if(x.n===1&&trkOn(y.t)!==S.sel)select(trkOn(y.t));selToPage()}
 function selGrow(ds){const x=S.stepSel;if(!x)return;setSel(StepSel.grown(x,ds,S.len))}
 
 /* ===== the step menu (right-click a step in the roll; Ctrl-click on a Mac; the ⋯ key; the Menu key): every step and
@@ -4981,20 +5394,20 @@ function stepMenuItems(t,s,pitch){const x=S.stepSel,st=trk(t).steps[s],one=StepS
  /* MM-083: right after Clear, the locks alone */
  const at=items.findIndex(x=>x&&x.id==="delete");items.splice(at+1,0,{id:"clear-step-locks",label:"Clear locks (keep the notes)",key:"",run:()=>selClearLocks()});
  return items}
-function stepMenu(t,s,pitch,x,y){if(!inSel(t,s))setSel({t,n:1,from:s,to:s+1});
- DeskMenu.open(stepMenuItems(t,s,pitch),x,y,{title:StepSel.menuTitle(S.stepSel,t,s,selName)})}
+function stepMenu(t,s,pitch,x,y){if(!inSel(t,s))setSel({t:rowT(t),n:1,from:s,to:s+1});
+ DeskMenu.open(stepMenuItems(t,s,pitch),x,y,{title:StepSel.menuTitle(S.stepSel,rowT(t),s,selName)})}
 /* the step menu's visible key: ⋯ on the selection's last step shown, over the ruler (shared/deskSelect.js moreKey) */
 StepSel.moreKey({active:()=>S.ws==="seq"&&!!S.stepSel&&!S.rec,cells:()=>document.querySelectorAll("#seq .ruler .rul.selx"),clip:()=>document.getElementById("seqscroll"),
- open:(x,y)=>{if(S.stepSel)stepMenu(S.stepSel.t,S.stepSel.from,undefined,x,y)}});
+ open:(x,y)=>{if(S.stepSel)stepMenu(trkOn(S.stepSel.t),S.stepSel.from,undefined,x,y)}});
 document.addEventListener("contextmenu",e=>{if(S.ws!=="seq"||!e.target.closest?.("#seq"))return;const c=selCellOf(e);if(!c||c.ruler)return;
  e.preventDefault();if(S.rec){toast("Wait until live recording stops.");return}stepMenu(c.t,c.s,c.pitch,e.clientX,e.clientY)});
 
 /* ---- the keys: both editors' (StepSel.bind); on Sequence while there is a selection, no dialog, and no other control has the focus ---- */
 const selKeys=()=>seqKeys()&&!!S.stepSel&&!stepOn()&&!document.activeElement?.closest?.("button:not(.tc),[role=button],[role=tab],[data-g],[data-gv],[role=slider],input,select,textarea");
 StepSel.bind(Keys,{seqKeys:()=>seqKeys(),has:()=>!!S.stepSel,selKeys,cut:selCut,duplicate:selDuplicate,trigs:selTrigs,deselect:clearSel,deselectWhen:()=>!S.marks.size&&!stepOn(),
- selectAll:()=>{const t=side()[0];setSel({t,n:6,from:0,to:S.len});toast(Modifiers.say(`Selected ${selSay(S.stepSel)} · ⌘C copy · Delete clear · Esc`))},
+ selectAll:()=>{const sd=side();setSel({t:rowT(sd[0]),n:sd.length,from:0,to:S.len});toast(Modifiers.say(`Selected ${selSay(S.stepSel)} · ⌘C copy · Delete clear · Esc`))},
  move:ds=>selMove(0,ds),grow:selGrow,area:"Roll",
- does:{"select-all":"Select every step of the six tracks shown (synth or MIDI) up to the length (then ⌘C copies them as a block)",
+ does:{"select-all":"Select every step of the tracks shown (synth or MIDI) up to the length (then ⌘C copies them as a block)",
   "sel-trigs":"A note on each empty selected step, or, when none is empty, the selected notes off (one undo step)",
   "step-select":"Click (roll or trig rows): select the step (⌘V pastes there). Drag: select steps. Drag the selection: a copy where you let go",
   "step-extend":"Click: extend the selection to the step (on another track's roll: the tracks between too)",
@@ -5025,7 +5438,7 @@ function whatOpen(verb){
  const marked=S.marks&&S.marks.size?[...S.marks]:[t];
  What.open({verb,editor:"mm",groups,src:whatName(verb==="paste"?clip.t:t),
   srcNote:verb==="paste"?"copied from "+tLabel(clip.t):"pattern "+patName(S.pat)+" · all steps",
-  to:verb==="paste"?Array.from({length:12},(_,i)=>({t:i,label:tLabel(i),name:whatName(i),on:marked.includes(i),
+  to:verb==="paste"?rowsT().map(i=>({t:i,label:tLabel(i),name:whatName(i),on:marked.includes(i),
    why:isMidiT(i)!==clip.midi?(clip.midi?"A MIDI track's parts paste onto MIDI tracks":"A synth track's parts paste onto synth tracks"):""})):null,
   defaults:verb==="copy"?["notes","slide","swing","locks"]:verb==="paste"?clip.what:["locks"],
   done:(what,to)=>{
@@ -5088,7 +5501,7 @@ function dockKeys(t,d){const tr=trk(t),midi=isMidiT(t);
   +dkGroup("Trig",midi?`<span class="dkna" title="MIDI arpeggiators have no envelope switches">none on MIDI</span>`:["amp","flt","lfo"].map(k=>dkk(`data-arptrig="${k}"`,a[k],k.toUpperCase(),`The arpeggiator's notes retrigger the ${k.toUpperCase()} envelope`)).join(""),3,midi?"":lgAttr(`${tLabel(t)} ARP TRIGS`))}
  if(d==="trn"){const sc=tr.tr.SCALE;return dkGroup("Scale",SCALES.map((m,i)=>dkk(`data-v="${i}"`,sc===i,m)).join(""),4,`data-set="scale"${lgAttr(`${tLabel(t)} SCALE`)}`)
   +`<div class="dkg"${lgAttr(`${tLabel(t)} KEY`)}><span class="dkl">Key</span><span class="dkna" title="${sc>1?"Click a key on the keyboard to set the root":"KEY only matters for MAJ and MIN"}">${sc>1?KEYS[tr.tr.KEY]+" · click the keyboard":"only for MAJ and MIN"}</span></div>`}
- if(d==="trig"){const tp=tr.trigpos??"";return dkGroup("Trig position",[dkk(`data-v=""`,tp==="","—","No forwarding")].concat([0,1,2,3,4,5].filter(k=>k!==t).map(k=>dkk(`data-v="${k}"`,tp===k,"T"+(k+1),"Also play "+tLabel(k)+" "+S.tracks[k].m))).join(""),6,`data-set="trigpos"`)
+ if(d==="trig"){const tp=tr.trigpos??"";return dkGroup("Trig position",[dkk(`data-v=""`,tp==="","—","No forwarding")].concat(synthT().filter(k=>k!==t&&(t>=12||k<6)).map(k=>dkk(`data-v="${k}"`,tp===k,tLabel(k),"Also play "+tLabel(k)+" "+S.tracks[k].m))).join(""),t>=12?8:6,`data-set="trigpos"`)
   +dkGroup("Port",["ALWAYS","LEGATO"].map((m,i)=>dkk(`data-v="${i}"`,tr.port===i,m,i?"ONLY LEGATO: glide only between overlapping notes":"Glide on every note")).join(""),2,`data-set="port"`)
   +dkGroup("Legato",["amp","flt","lfo"].map(k=>dkk(`data-leg="${k}"`,tr.leg[k],k.toUpperCase(),`On: the ${k.toUpperCase()} envelope still fires when notes overlap`)).join(""),3)}
  return dkGroup("Channel",Array.from({length:16},(_,k)=>dkk(`data-v="${k+1}"`,tr.ch===k+1,k+1,"MIDI channel "+(k+1))).join(""),8,`data-set="mch"${lgAttr(`${tLabel(t)} CHANNEL`)}`)
@@ -5461,7 +5874,7 @@ ED.amp={geo(W,H,c){const e=ampTimes(V("AMP"))||{at:0,ho:0,de:Infinity,re:Infinit
    {x:G.rinf?W-5:G.X(G.off+e.re),y:G.Y(G.rinf?1:.1),k:"REL",drag:x=>set(3,x>=W-3?127:Math.min(126,ampValue("fall",G.S(x)-G.off)))}]}};
 /* the dashed curve: the envelope at its peak, BASE and WDTH moved by the signed BOFS and WOFS (B-148: 64 = no sweep) */
 ED.flt={resp(u,env){const f=V("FLT"),b=clamp((f[0]+(env?f[6]-64:0))/127,0,1),w=Math.max(0,(f[1]+(env?f[7]-64:0))/127),lp=Math.min(1,b+w);let d=0;if(u<b)d-=Math.pow((b-u)*7,2);if(u>lp)d-=Math.pow((u-lp)*7,2);d+=f[2]/127*1.6*Math.exp(-Math.pow((u-b)*26,2))+f[3]/127*1.6*Math.exp(-Math.pow((u-lp)*26,2));return d},
- draw(g,W,H){grid(g,W,H);const f=V("FLT"),A=S.sel<6?trk(S.sel).assign:null;if(f[6]!==64||f[7]!==64)line(g,W,x=>clamp(H/2+8-this.resp(x/W,1)*(H/4),6,H-6),inkA(.55),1.5,[5,4]);line(g,W,x=>clamp(H/2+8-this.resp(x/W)*(H/4),6,H-6),cssv("--ink"),2.2);
+ draw(g,W,H){grid(g,W,H);const f=V("FLT"),A=!isMidiT(S.sel)?trk(S.sel).assign:null;if(f[6]!==64||f[7]!==64)line(g,W,x=>clamp(H/2+8-this.resp(x/W,1)*(H/4),6,H-6),inkA(.55),1.5,[5,4]);line(g,W,x=>clamp(H/2+8-this.resp(x/W)*(H/4),6,H-6),cssv("--ink"),2.2);
   const fixed=!A||A.hpf&&A.lpf?"":!A.hpf&&!A.lpf?" · fixed: no key tracking":!A.hpf?" · HPF fixed":" · LPF fixed";label(g,"base + width"+(fixed||(f[6]!==64||f[7]!==64?" · dashed = env peak":"")))},
  handles(W,H){const f=V("FLT"),b=f[0]/127,lp=Math.min(1,b+f[1]/127),yy=u=>clamp(H/2+8-this.resp(u)*(H/4),6,H-6);
   return[{x:Math.max(6,b*W),y:yy(b),k:"BASE · HPQ",drag:(x,y)=>{f[0]=clamp(Math.round(x/W*127));f[2]=clamp(Math.round((H/2+8-y)/(H/2)*127))}},{x:Math.min(W-6,lp*W),y:yy(lp),k:"WDTH · LPQ",drag:(x,y)=>{f[1]=clamp(Math.round((x/W-f[0]/127)*127));f[3]=clamp(Math.round((H/2+8-y)/(H/2)*127))}}]}};
@@ -5487,7 +5900,7 @@ ED.lfo={draw(g,W,H,c){const l=c.dataset.l,v=V(l),t=S.sel,tr=trk(t),ink=cssv("--i
   line(g,W,x=>H/2+4-o[Math.min(o.length-1,Math.round(x))]*(H/2-16),ink,2);
   for(let s=0;s<N;s++)if(tg(s%S.len)){const x=Math.round(s*sw);g.fillStyle=ink;const lk=LK.steps.has(s%S.len);g.fillRect(x,H-(lk?13:7),2,lk?12:6)}
   label(g,`${LTRIG[v[2]]} · ${cyc===Infinity?"stopped":"cycle "+(cyc>=1?Math.round(cyc*10)/10+" steps":Math.round(cyc*16)/16+" step")}${LK.idx.length?" · locks "+LK.idx.map(i=>FIXED[l][i]).join(" "):""}`)}};
-function inputLabel(t){const tr=trk(t);if(!isFx(tr.m))return"—";if(tr.inp==null)return"none";if(tr.inp==="NEIBOR")return t===0?"NEIBOR (none)":"T"+t+" "+S.tracks[t-1].m;return tr.inp}
+function inputLabel(t){const tr=trk(t);if(!isFx(tr.m))return"—";if(tr.inp==null)return"none";if(tr.inp==="NEIBOR")return t===0?"NEIBOR (none)":tLabel(beforeT(t))+" "+S.tracks[beforeT(t)].m;return tr.inp}
 /* each screen's help: its tooltip */
 const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW how far (sideways), UNIL how loud (up); dashed, the extended pair at twice the width (UNIX, never above UNIL). Drag the dot.",
  sub:"The subs below the base (faint): SUB1 a sine one octave down, SUB2 two, SUBX a square one octave down. Drag a bar's top.",
@@ -5527,7 +5940,7 @@ const MM_PG_TIP={SYN:"the machine's SYNTHESIS page",AMP:"the AMPLIFICATION page"
    or what its knobs do, its boxes; each part is a cell of the row's grid */
 function sgHtml(x,cols,tag,note){const t=S.sel;
  const body=x.body||`<div class="ctl" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${x.idx.map((i,k)=>pc(x.pg,i,{t,label:x.labels?.[k]||x.knobs[k]})).join("")}</div>`;
- return`<section class="sg" data-sg="${x.pg}:${x.key}"><header title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}"><h3>${sgTitle(x)}</h3>${tag==="off"?"<span>off</span>":""}${x.pg==="FLT"&&x.key==="filter"&&t<6?keyTrackKey(t):""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
+ return`<section class="sg" data-sg="${x.pg}:${x.key}"><header title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}"><h3>${sgTitle(x)}</h3>${tag==="off"?"<span>off</span>":""}${x.pg==="FLT"&&x.key==="filter"&&!isMidiT(t)?keyTrackKey(t):""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
 /* 0.6 wave 9 (B-064): the filter's key tracking, shown where the filter is; the switches stay in Perform › Assign › KEY
    (KIT › ASSIGN › KEY on the machine), where this key leads */
 function keyTrackKey(t){const A=trk(t).assign;return`<button class="keytrk" data-keytrk="${t}" title="The filter follows the note unless switched off: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Click: Perform › Assign › KEY, where they are switched (KIT › ASSIGN › KEY on the machine)" aria-label="Key tracking: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Opens Perform, Assign, KEY">KEY <i class="led ${A.hpf?"on":""}"></i>HPF <i class="led ${A.lpf?"on":""}"></i>LPF ›</button>`}
@@ -5555,14 +5968,14 @@ function sndDockKeys(t){const midi=isMidiT(t);return`<span class="snddock" title
    differs from the slot (the page's own units, as the library keeps the slot: S.kits[k].data). The library's Reload does the whole kit. */
 function revertFacts(t){const st=S.kits[S.kit]?.data,J=JSON.stringify;
  if(!st)return{can:false,why:`${kitName(S.kit)} is not read from its slot yet.`};
- const a=trk(t),b=t<6?st.tracks?.[t]:st.midi?.[t-6];
+ const a=trk(t),b=!isMidiT(t)?st.tracks?.[t]:st.midi?.[t-6];
  if(!b)return{can:false,why:"This track is not in the stored kit."};
- const keys=t<6?["m","v","lev","out","inp","trigpos","port","leg","assign"]:["v"];
+ const keys=!isMidiT(t)?["m","v","lev","out","inp","trigpos","port","leg","assign"]:["v"];
  return keys.some(k=>J(a[k])!==J(b[k]))
-  ?{can:true,why:`Put ${tLabel(t)} back as ${kitName(S.kit)} stores it: ${t<6?"its machine, pages, level, routing, assign rows and forward":"its MIDI page"}. One undo step. The kit library's Reload does the whole kit.`}
+  ?{can:true,why:`Put ${tLabel(t)} back as ${kitName(S.kit)} stores it: ${!isMidiT(t)?"its machine, pages, level, routing, assign rows and forward":"its MIDI page"}. One undo step. The kit library's Reload does the whole kit.`}
   :{can:false,why:`${tLabel(t)} is as ${kitName(S.kit)} stores it.`}}
-function revertTip(f,t){return"Clear: back to the kit's saved sound (one undo)"+(f.can?"":`. Track ${t+1} is as saved.`)}
-function revertKey(t){const f=revertFacts(t);return clearKey(f.can,attrS(revertTip(f,t)),`Clear track ${t+1} to the kit's saved sound`)}
+function revertTip(f,t){return"Clear: back to the kit's saved sound (one undo)"+(f.can?"":`. ${tLabel(t)} is as saved.`)}
+function revertKey(t){const f=revertFacts(t);return clearKey(f.can,attrS(revertTip(f,t)),`Clear ${tLabel(t)} to the kit's saved sound`)}
 function syncRevert(){const b=$("#revert");if(!b)return;const f=revertFacts(S.sel);b.disabled=!f.can;b.title=revertTip(f,S.sel)}
 document.addEventListener("click",e=>{const b=e.target.closest("#revert");if(!b||b.disabled)return;edit("revertTrack",{t:S.sel})});
 function renderSound(){const t=S.sel,tr=trk(t);let rows,head;
@@ -5607,6 +6020,27 @@ document.addEventListener("click",e=>{
 document.addEventListener("mouseover",e=>{const m=e.target.closest("#machpop .mk");if(m)$("#mpprev").innerHTML=prevText(m.dataset.mach)});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#machpop").hidden){closePicker();$("#machbtn")?.focus()}});
 
+/* The value moved last is the target of the first free LFO, so raising that LFO's DPTH is the next and only step.
+   Free: nothing uses it. Its DPTH is 0 and no lock, ASSIGN row or MIDI mapping moves its DPTH, and its target was not
+   picked by hand (lfoPick). A value that an LFO moves already asks for no other one. Only on the Kit page, where the
+   change is seen; it belongs to the undo step of the move. A screen's handle that moves two values offers the first. */
+const lfoPicked=new Set(),lfoKey=(t,l)=>S.kit+"|"+t+"|"+l;
+function lfoPick(l){lfoPicked.add(lfoKey(S.sel,l))}
+function lfoFree(t,l){const tr=trk(t),pg=LPAGES.indexOf(l),r=pidRef(l+".7");
+ return!tr.v[l][7]&&!lfoPicked.has(lfoKey(t,l))&&!S.locks.get(lkKey(t,l+".7"))?.size
+  &&!Object.values(tr.assign.tabs).some(rows=>rows.some(a=>a.pg===pg&&a.d===7&&a.add!==64))
+  &&!LD().mappings.some(m=>m.t===t&&m.pg===r.pg&&m.i===r.i)}
+function lfoFollow(t,pg,i){if(S.ws!=="sound"||t!==S.sel||isMidiT(t)||!["SYN","AMP","FLT","EFX"].includes(pg)||modBy(t,pg,i).length)return;
+ const k=[1,2,3].find(k=>lfoFree(t,"LF"+k));if(!k)return;const v=trk(t).v["LF"+k],p=LPAGES.indexOf(pg);if(v[0]===p&&v[1]===i)return;
+ editTrack(t,()=>{v[0]=p;v[1]=i});lfoShow(t,k)}
+function lfoFollowDrag(was){const t=S.sel;if(!active||active.lfo||!was[t])return;
+ for(const pg of["SYN","AMP","FLT","EFX"]){const i=trk(t).v[pg].findIndex((x,n)=>x!==was[t][pg][n]);if(i>=0){active.lfo=true;lfoFollow(t,pg,i);return}}}
+/* the two lists of LFO k in place (a render would end the drag), lit for a moment */
+function lfoShow(t,k){const v=trk(t).v["LF"+k],row=$("#lp"+k)?.parentElement;if(!row)return;
+ const fill=(sel,names,at)=>{sel.innerHTML=names.map((n,i)=>`<option value="${i}"${i===at?" selected":""}>${n}</option>`).join("");
+  if(sel.nextElementSibling?.classList.contains("kselbtn"))sel.nextElementSibling.remove();delete sel.dataset.k};
+ fill($("#lp"+k),LPAGES.map(p=>p==="MID"?"MIDI":p),v[0]);fill($("#ld"+k),destNames(t,v[0]),v[1]);enhanceSelects(row);
+ row.querySelectorAll(".kselbtn").forEach(b=>b.classList.add("took"))}
 /* visual LFO routing: drag the LFO's name onto a value; a press that does not move is the name's click (Mutate) */
 let cord=null;
 function cordStart(e,h){const r=h.getBoundingClientRect();cord={l:h.dataset.cord,x0:r.left+r.width/2,y0:r.top+r.height/2,x:e.clientX,y:e.clientY,on:false};h.setPointerCapture(e.pointerId);e.preventDefault()}
@@ -5624,7 +6058,7 @@ function cordEnd(e){if(!cord)return;if(!cord.on){cord=null;return}document.body.
 const BUSES=["AB","CD","EF"],ROUTES=["3xSTEREO","3xSTEREO+AB=MIX","6xMONO"],INPUTS=["NEIBOR","INP A","INP B","INP AB","BUS AB","BUS CD","BUS EF"];
 const shortM=m=>m.replace("SWAVE-","SW-").replace("DPRO-","DP-");
 function busFlow(b){const T=S.tracks;let items=[];const notes=[];
- T.forEach((tr,t)=>{const lab=(tr.inp==="NEIBOR"&&isFx(tr.m)&&t>0?`T${t}›`:"")+`T${t+1} ${shortM(tr.m)}`;
+ T.forEach((tr,t)=>{const lab=(tr.inp==="NEIBOR"&&isFx(tr.m)&&t>0?`${tLabel(beforeT(t))}›`:"")+`${tLabel(t)} ${shortM(tr.m)}`;
   if(isFx(tr.m)&&tr.inp==="BUS "+b){if(tr.out[b]){items=[`(${items.join(" + ")||"silence"}) › ${lab} INSERT`]}else notes.push(`${lab} takes a copy`);return}
   if(tr.out[b]&&!tr.mute)items.push(lab)});
  return{items,notes}}
@@ -5675,22 +6109,22 @@ document.addEventListener("visibilitychange",mixMetersSync);
 const mixMeterState=()=>({want:MIXM.want,running:!!MIXM.raf,drawn:!!(MIXM.els&&MIXM.els.root.isConnected),pairs:MIXM.pairs.map(P=>({on:P.on}))});
 /* what a bus holds, in words: the tooltip of the bus's line in the picture */
 function busWords(b){const f=busFlow(b);return`${b}: ${f.items.join(" + ")||"empty"} › ${outOf(b)}${f.notes.length?" · "+f.notes.join(", "):""}`}
-function routeSvg(){const T=S.tracks,W=1200,NW=140,nx=i=>118+172*i,NY=30,NH=44,by={AB:94,CD:110,EF:126},H=146,BX=110,mono=S.routing==="6xMONO";let h="";
+function routeSvg(){const T=S.tracks,W=1200,many=more(),gap=many?9:32,NW=(many?MX0-120:1032)/synthT().length-gap,nx=t=>118+(NW+gap)*placeT(t),NY=30,NH=44,by={AB:94,CD:110,EF:126},H=146,BX=110,mono=S.routing==="6xMONO";let h="";
  const IX=6,IY=by.AB-10,IW=78,IH=by.EF-by.AB+20;h+=`<g><rect x="${IX}" y="${IY}" width="${IW}" height="${IH}" rx="3" class="jack"/><text x="${IX+8}" y="${IY+15}" font-size="10">INPUT</text><text x="${IX+8}" y="${IY+IH-9}" font-size="12">A  B</text></g>`;
  BUSES.forEach(b=>{h+=`<rect x="${BX-18}" y="${by[b]-8}" width="1080" height="16" fill="none" pointer-events="all" data-flow="${b}"><title>${attrText(busWords(b))}</title></rect><line x1="${BX}" y1="${by[b]}" x2="1146" y2="${by[b]}" class="bus ${mono?"dim":""}"/><text x="${BX-4}" y="${by[b]+3}" font-size="10" text-anchor="end">${b}</text>`});
  h+=`<text x="1194" y="${H-3}" font-size="10" text-anchor="end">${mono?"6 X MONO":S.routing==="3xSTEREO"?"3 X STEREO":"3 X STEREO · AB = MIX"}</text>`;
  if(!mono)BUSES.forEach(b=>{h+=`<circle cx="1158" cy="${by[b]}" r="6" class="jack ${busFlow(b).items.length?"live":""}"/><text x="1169" y="${by[b]+4}" font-size="10">${b}</text>`;
   if(S.routing==="3xSTEREO+AB=MIX"&&b!=="AB")h+=`<path d="M1146 ${by[b]} C1130 ${by[b]-8},1130 ${by.AB+6},1146 ${by.AB}" class="cord dash"/>`});
  T.forEach((tr,i)=>{const x=nx(i),fx=isFx(tr.m),sel=i===S.sel;
-  if(mono)h+=`<path d="M${x+NW/2} ${NY+NH} L${x+NW/2} ${H-12}" class="cord ${tr.mute?"dash":""}" opacity=".5"/><text x="${x+NW/2+4}" y="${H-3}" font-size="10">OUT ${"ABCDEF"[i]}</text>`;
-  BUSES.forEach((b,k)=>{if(!tr.out[b])return;const dx=x+24+k*18;h+=`<line x1="${dx}" y1="${NY+NH}" x2="${dx}" y2="${by[b]}" class="cord ${mono?"dash":""}"/><circle cx="${dx}" cy="${by[b]}" r="4" class="tap"/>`});
-  if(fx&&tr.inp?.startsWith("BUS")){const b=tr.inp.slice(4),dx=x+NW-20;h+=`<path d="M${dx} ${by[b]} L${dx} ${NY+NH+6}" class="cord dash"/><path d="M${dx-4} ${NY+NH+8} L${dx} ${NY+NH+2} L${dx+4} ${NY+NH+8}" class="cord"/><circle cx="${dx}" cy="${by[b]}" r="3.5" class="jack"/><text x="${dx-7}" y="${NY+NH+13}" font-size="10" text-anchor="end">IN ${b}</text>`}
-  if(fx&&tr.inp==="NEIBOR"&&i>0)h+=`<path d="M${nx(i-1)+NW} ${NY+NH/2} L${x-3} ${NY+NH/2}" class="cord"/><path d="M${x-9} ${NY+NH/2-5} L${x-2} ${NY+NH/2} L${x-9} ${NY+NH/2+5}" class="cord"/><text x="${x-16}" y="${NY-5}" font-size="10" text-anchor="middle">NEIBOR</text>`;
+  if(mono)h+=`<path d="M${x+NW/2} ${NY+NH} L${x+NW/2} ${H-12}" class="cord ${tr.mute?"dash":""}" opacity=".5"/><text x="${x+NW/2+4}" y="${H-3}" font-size="10">${many?"":"OUT "}${"ABCDEF"[placeT(i)%6]}</text>`;
+  BUSES.forEach((b,k)=>{if(!tr.out[b])return;const dx=many?x+10+k*12:x+24+k*18;h+=`<line x1="${dx}" y1="${NY+NH}" x2="${dx}" y2="${by[b]}" class="cord ${mono?"dash":""}"/><circle cx="${dx}" cy="${by[b]}" r="4" class="tap"/>`});
+  if(fx&&tr.inp?.startsWith("BUS")){const b=tr.inp.slice(4),dx=x+NW-(many?8:20);h+=`<path d="M${dx} ${by[b]} L${dx} ${NY+NH+6}" class="cord dash"/><path d="M${dx-4} ${NY+NH+8} L${dx} ${NY+NH+2} L${dx+4} ${NY+NH+8}" class="cord"/><circle cx="${dx}" cy="${by[b]}" r="3.5" class="jack"/><text x="${dx-7}" y="${NY+NH+13}" font-size="10" text-anchor="end">${many?"":"IN "+b}</text>`}
+  if(fx&&tr.inp==="NEIBOR"&&i>0)h+=`<path d="M${nx(beforeT(i))+NW} ${NY+NH/2} L${x-3} ${NY+NH/2}" class="cord"/><path d="M${x-9} ${NY+NH/2-5} L${x-2} ${NY+NH/2} L${x-9} ${NY+NH/2+5}" class="cord"/><text x="${x-16}" y="${NY-5}" font-size="10" text-anchor="middle">${many?"":"NEIBOR"}</text>`;
   if(fx&&tr.inp?.startsWith("INP"))h+=`<path d="M${IX+IW} ${by.EF+6} L${x+NW/2-8} ${by.EF+9} Q${x+NW/2} ${by.EF+9},${x+NW/2} ${by.EF}L${x+NW/2} ${NY+NH}" class="cord dash"/><text x="${x+NW/2+6}" y="${NY+NH+13}" font-size="10">${tr.inp}</text>`;
-  if(tr.m==="SID-6581"&&i>0&&sv2(tr,"MOD")&&sv2(tr,"MSRC")===1)h+=`<path d="M${nx(i-1)+NW-10} ${NY} C${nx(i-1)+NW} ${NY-18},${x+10} ${NY-18},${x+18} ${NY}" class="cord dot"/><text x="${x-10}" y="${NY-17}" font-size="10">PRCH</text>`;
-  if(tr.trigpos!=null){const j=tr.trigpos;h+=`<path d="M${x+NW/2} ${NY} C${x+NW/2} ${NY-24},${nx(j)+NW/2} ${NY-24},${nx(j)+NW/2} ${NY}" class="cord dot"/><text x="${(x+nx(j))/2+NW/2-18}" y="${NY-20}" font-size="10">TRIG ›T${j+1}</text>`}
+  if(tr.m==="SID-6581"&&i>0&&sv2(tr,"MOD")&&sv2(tr,"MSRC")===1)h+=`<path d="M${nx(beforeT(i))+NW-10} ${NY} C${nx(beforeT(i))+NW} ${NY-18},${x+10} ${NY-18},${x+18} ${NY}" class="cord dot"/><text x="${x-10}" y="${NY-17}" font-size="10">PRCH</text>`;
+  if(tr.trigpos!=null){const j=tr.trigpos;h+=`<path d="M${x+NW/2} ${NY} C${x+NW/2} ${NY-24},${nx(j)+NW/2} ${NY-24},${nx(j)+NW/2} ${NY}" class="cord dot"/><text x="${(x+nx(j))/2+NW/2-18}" y="${NY-20}" font-size="10">${many?"":"TRIG "}›${tLabel(j)}</text>`}
   h+=`<g class="node ${fx?"fx":""} ${sel?"sel":""} ${audible(i)?"":"muted"}" data-node="${i}"><rect class="body" x="${x}" y="${NY}" width="${NW}" height="${NH}" rx="3"/>${sel?`<rect class="frame" x="${x-4}" y="${NY-4}" width="${NW+8}" height="${NH+8}" rx="5"/>`:""}
-   <text x="${x+8}" y="${NY+13}" font-size="10">T${i+1}${fx?" · FX":""}</text><text x="${x+8}" y="${NY+28}" font-size="11">${shortM(tr.m)}</text><text x="${x+8}" y="${NY+39}" font-size="10" opacity=".8">${tr.name.toUpperCase().slice(0,18)}</text></g>`});
+   <text x="${x+(many?6:8)}" y="${NY+13}" font-size="10">${tLabel(i)}${fx?many?" FX":" · FX":""}</text>${many?`<title>${attrText(tLabel(i)+" "+tr.m+" · "+tr.name)}</title><text x="${x+(NW>58?6:4)}" y="${NY+31}" font-size="9">${tr.m.split("-").pop().slice(0,7)}</text>`:`<text x="${x+8}" y="${NY+28}" font-size="11">${shortM(tr.m)}</text><text x="${x+8}" y="${NY+39}" font-size="10" opacity=".8">${tr.name.toUpperCase().slice(0,18)}</text>`}</g>`});
  BUSES.forEach((b,k)=>{h+=meterSvg(k,by[b])});
  return`<svg class="route" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Routing: tracks, mix buses, outputs">${h}</svg>`}
 function sv2(tr,n){const i=MACH[tr.m].p.indexOf(n);return i<0?0:tr.v.SYN[i]}
@@ -5698,7 +6132,7 @@ function sv2(tr,n){const i=MACH[tr.m].p.indexOf(n);return i<0?0:tr.v.SYN[i]}
    then the LEVEL fader at the end of the track's path, then where it goes (OUT buses, IN for an FX machine) and
    M / S. AMP VOL is part of the sound (lockable, LFO-able), so it sits with DIST and DSND as the strip's trim;
    the fader is LEVEL (the LEVEL knob, CC 7), the track's mix level, which can be neither locked nor modulated.
-   Every row is the same height on every strip, so the six line up. */
+   Every row is the same height on every strip, so they line up. */
 const MIXTIP={
  VOL:"AMP VOL: the voice's volume, part of the sound (AMP page). It comes before LEVEL, can be locked per step and moved by an LFO. Balance tracks with the LEVEL fader; use AMP VOL for movement inside the sound.",
  DIST:"DIST: overload distortion and headroom (AMP page). Below 0 adds headroom: quieter and cleaner.",
@@ -5708,18 +6142,18 @@ const MIXTIP={
 const mixBox=(g,n,i,label,tip)=>pc(g,n,{t:i,label,cls:"mini",extra:`title="${tip}"`});
 function mixStrip(tr,i){const fx=isFx(tr.m);
  return`<div class="strip6 ${i===S.sel?"sel":""}" data-sel="${i}" style="${audible(i)?"":"opacity:.5"}">
-   <div class="shead"><span class="tn">${i+1}</span><b class="mc" title="${tr.name}">${shortM(tr.m)}</b><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when T${i+1} trigs"></i></div>
-   <div class="trim">${mixBox("AMP",5,i,"AMP VOL",MIXTIP.VOL)}${mixBox("AMP",4,i,"DIST",MIXTIP.DIST)}${mixBox("EFX",4,i,"DSND",MIXTIP.DSND)}</div>
-   <div class="pc pan hz" role="slider" tabindex="0" data-g="AMP" data-n="6" data-t="${i}" aria-label="T${i+1} PAN" title="${MIXTIP.PAN}"><span>PAN</span><i class="pt"></i><b></b></div>
+   <div class="shead"><span class="tn">${placeT(i)+1}</span><b class="mc" title="${tr.name}">${shortM(tr.m)}</b><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when ${tLabel(i)} trigs"></i></div>
+   <div class="trim">${mixBox("AMP",5,i,more()?"AMP":"AMP VOL",MIXTIP.VOL)}${mixBox("AMP",4,i,"DIST",MIXTIP.DIST)}${mixBox("EFX",4,i,"DSND",MIXTIP.DSND)}</div>
+   <div class="pc pan hz" role="slider" tabindex="0" data-g="AMP" data-n="6" data-t="${i}" aria-label="${tLabel(i)} PAN" title="${MIXTIP.PAN}"><span>PAN</span><i class="pt"></i><b></b></div>
    <div class="lvl"><div class="scale" aria-hidden="true">${[127,96,64,32,0].map(v=>`<i style="bottom:${v/127*100}%">${v}</i>`).join("")}</div>
-    <div class="fader" role="slider" tabindex="0" aria-label="T${i+1} LEVEL" data-g="lev" data-t="${i}" title="${MIXTIP.LEV}"><div class="tr"><i></i></div><div class="cap2"></div><b class="lread" data-show="${i}"></b></div>
+    <div class="fader" role="slider" tabindex="0" aria-label="${tLabel(i)} LEVEL" data-g="lev" data-t="${i}" title="${MIXTIP.LEV}"><div class="tr"><i></i></div><div class="cap2"></div><b class="lread" data-show="${i}"></b></div>
     <small class="lcap" title="${MIXTIP.LEV}">LEVEL</small></div>
    <div class="busrow"><span class="inlab" title="Out: the mix buses this track goes to">${rowIcon("out")}</span><div class="busk">${BUSES.map(b=>`<button data-bus="${b}" data-t="${i}" aria-pressed="${tr.out[b]}" title="${tr.out[b]?"Sends to":"Not sent to"} mix bus ${b}">${b}</button>`).join("")}</div></div>
-   <div class="busrow"><span class="inlab" title="In: what an FX machine hears">${rowIcon("in")}</span>${fx?`<select id="inp${i}" data-inp="${i}" aria-label="T${i+1} input">${tr.inp==null?`<option value="" selected disabled>none</option>`:""}${INPUTS.filter(x=>!(x==="NEIBOR"&&i===0)).map(x=>opt(x,x,tr.inp)).join("")}</select>`:`<button class="kselbtn" disabled title="Only FX machines take an input"><span>synth · none</span></button>`}</div>
-   <div class="mrow"><button class="ms m ${ARMED.has(i)?"prep":""}" ${ARMED.has(i)?`data-prep="${ARMED.get(i)?"X":"+"}"`:""} data-mute="${i}" aria-pressed="${tr.mute}" aria-label="Mute T${i+1}">M</button><button class="ms s" data-solo="${i}" aria-pressed="${tr.solo}" aria-label="Solo T${i+1}">S</button></div></div>`}
+   <div class="busrow"><span class="inlab" title="In: what an FX machine hears">${rowIcon("in")}</span>${fx?`<select id="inp${i}" data-inp="${i}" aria-label="${tLabel(i)} input">${tr.inp==null?`<option value="" selected disabled>none</option>`:""}${INPUTS.filter(x=>!(x==="NEIBOR"&&i===0)).map(x=>opt(x,x,tr.inp)).join("")}</select>`:`<button class="kselbtn" disabled title="Only FX machines take an input"><span>${more()?"none":"synth · none"}</span></button>`}</div>
+   <div class="mrow"><button class="ms m ${ARMED.has(i)?"prep":""}" ${ARMED.has(i)?`data-prep="${ARMED.get(i)?"X":"+"}"`:""} data-mute="${i}" aria-pressed="${tr.mute}" aria-label="Mute ${tLabel(i)}">M</button><button class="ms s" data-solo="${i}" aria-pressed="${tr.solo}" aria-label="Solo ${tLabel(i)}">S</button></div></div>`}
 function renderMix(){const T=S.tracks;
  $("#main").innerHTML=`<div class="routewrap">
-  <div class="strips6 mixrow">${T.map((tr,i)=>mixStrip(tr,i)).join("")}</div>
+  <div class="strips6 mixrow${more()?" sixteen":""}">${T.map((tr,i)=>mixStrip(tr,i)).join("")}</div>
   <div class="routebar"><span class="cap">Routing</span><span class="seg" data-set="routing">${ROUTES.map(r=>`<button data-v="${r}" aria-pressed="${S.routing===r}">${r.replace("+"," + ")}</button>`).join("")}</span>
    ${helpDot("Tracks sum into a bus in track order, so an FX on a bus only hears the tracks before it. Click a node to pick its strip. Point at a bus to read what is in it.")}</div>
   ${routeSvg()}</div>`;
@@ -5728,11 +6162,11 @@ function renderMix(){const T=S.tracks;
 /* ---- 110-perform.js ---- */
 
 /* ===== Perform: keyboard modes, multi trig, multi map, multi env, assign, mutes ===== */
-const PMODES=[["normal","Auto track","Keys play the track in focus (AUTO TRACK channel 9)."],["multi","Multi trig","One source plays all six tracks as one big mono synth (channel 7)."],["map","Multi map","Key ranges start patterns, with offset, length and transpose (channel 8)."],["poly","Poly","All six engines play the track in focus with six voices. Other tracks go quiet."]];
+const PMODES=[["normal","Auto track","Keys play the track in focus (AUTO TRACK channel 9)."],["multi","Multi trig","One source plays all tracks as one big mono synth (channel 7)."],["map","Multi map","Key ranges start patterns, with offset, length and transpose (channel 8)."],["poly","Poly","Six voices of the track in focus with six voices. Other tracks go quiet."]];
 /* 0.6 wave 9 (B-064), measured (PROBES-manual-gaps.md P10): POLY plays the machine's track in focus, the one selected
    here (HOST.keyMode presses its TRACK key); the MULTI ENV per MULTI TRIG mode */
-function polyHint(t){return`POLY: T${t+1} plays six voices (TRACK ${t+1} on the machine); the other five tracks are silent, notes on their channels too. The sequencer plays T${t+1}'s chord notes. Select another track to move POLY there (its first chord can sound as one note).`}
-const MENV_SAY=["shapes the notes of the MULTI TRIG channel, which play all six tracks. After such a note, with REL under 127, every track stays silent until the next one or STOP.",
+function polyHint(t){return`POLY: ${tLabel(t)} plays six voices${t<6?` (TRACK ${t+1} on the machine)`:""}; the other tracks are silent, notes on their channels too. The sequencer plays ${tLabel(t)}'s chord notes. Select another track to move POLY there (its first chord can sound as one note).`}
+const MENV_SAY=["shapes the notes of the MULTI TRIG channel, which play all tracks. After such a note, with REL under 127, every track stays silent until the next one or STOP.",
  "no effect in this mode. The envelope works in ALL TRK, SEQ START and SEQ TRNSP (Multi trig under Keyboard).",
  "shapes the pattern a MULTI TRIG note starts. After that note, with REL under 127, every track stays silent until the next one or STOP.",
  "shapes the pattern a MULTI TRIG note starts and transposes. After that note, with REL under 127, every track stays silent until the next one or STOP."];
@@ -5750,7 +6184,7 @@ function renderKb(){const[lo,hi]=kbRange(),whites=[];for(let n=lo;n<=hi;n++)if(!
  for(let n=lo;n<=hi;n++){if(isBlack(n)){h+=`<div class="b${kbLit(n)}" data-key="${n}" style="left:${wi*ww-ww*.3}%;width:${ww*.6}%" aria-label="${noteName(n)}" title="${noteName(n)}"></div>`;continue}
   h+=`<div class="w${kbLit(n)}" data-key="${n}" style="left:${wi*ww}%;width:${ww}%" aria-label="${noteName(n)}" title="${noteName(n)}">${n%12===0?`<small>${noteName(n)}</small>`:""}</div>`;wi++}
  if(S.mode==="multi"&&S.multi.mode===1){const sk=S.multi.splitKey;let idx=whites.findIndex(w=>w>=sk);if(idx<0)idx=whites.length;const x=idx*ww;
-  h+=`<div class="zone" style="left:0;width:${x}%;background:var(--ledg)"></div><div class="zone" style="left:${x}%;width:${whites.length*ww-x}%;background:var(--led)"></div><div class="splitm" id="splitm" style="left:${x}%" title="Drag the split point"><span>SPLIT ${noteName(sk)} · T${S.multi.splitTrack}-6 above</span></div>`}
+  h+=`<div class="zone" style="left:0;width:${x}%;background:var(--ledg)"></div><div class="zone" style="left:${x}%;width:${whites.length*ww-x}%;background:var(--led)"></div><div class="splitm" id="splitm" style="left:${x}%" title="Drag the split point"><span>SPLIT ${noteName(sk)} · T${S.multi.splitTrack}-${synthT().length} above</span></div>`}
  return h}
 function mapBands(){const[lo,hi]=kbRange(),whites=[];for(let n=lo;n<=hi;n++)if(!isBlack(n))whites.push(n);const ww=100/KB_WHITE_COUNT,xOf=n=>{let i=whites.findIndex(w=>w>=n);if(i<0)i=whites.length;return i*ww};let from=0;
  return S.mmap.map((r,i)=>{const a=Math.max(from,lo),b=Math.min(r.hi,hi);from=r.hi+1;if(b<lo||a>hi)return"";const x0=xOf(a),x1=xOf(b+1);return`<div class="band ${i===S.mmapSel?"sel":""}" data-band="${i}" style="left:${x0}%;width:${Math.max(2,x1-x0)}%">${r.pat<0?"CUR":patName(r.pat)}${r.trn!==0&&r.trn!==64?"":""}</div>`}).join("")}
@@ -5772,20 +6206,20 @@ ED.menv={draw(g,W,H){const G=menvGeo(W,H),ink=cssv("--ink");grid(g,W,H);
   {x:G.dx,y:G.y(G.s),k:"DEC · SUS",drag:(x,yy)=>{e.DEC=clamp(Math.round((x-G.ax)/G.M.d*127));e.SUS=clamp(Math.round((G.B-yy)/(G.B-G.T)*127))}},
   {x:G.rx,y:G.inf?G.y(G.s):G.y(0),k:G.inf?"REL ∞":"REL",drag:x=>{const v=(x-G.hx)/G.M.r*126;e.REL=v>=126.5?127:clamp(Math.round(v),0,126)}}]}};
 const ASG_SAY={"JOY RL":"Tabletop: pitch bend. MIRR off = right only.","JOY U":"Tabletop: mod wheel (CC 1).","JOY D":"Tabletop: breath controller (CC 2).",VEL:"Velocity from the keys. The sequencer always plays velocity 100.",KEY:"Follows the last key: low for C-1, near max for C-8."};
-function asgT(){return S.sel<6?S.sel:S.sel-6}
+function asgT(){return sideT(S.sel,false)}
 function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tracks[t],A=tr.assign,rows=A.tabs[S.asTab];
  const mtCtl=S.mode==="multi"?`<span class="seg" data-set="mtmode">${MTM.map((m,i)=>`<button data-v="${i}" aria-pressed="${S.multi.mode===i}">${m}</button>`).join("")}</span>
    ${S.multi.mode===1?`<span class="stepper"><span class="ilab">Upper from</span><button data-strk="-1">−</button><b class="mono">T${S.multi.splitTrack}</b><button data-strk="1">+</button></span>`:""}
    ${S.multi.mode>=2?`<span class="stepper"><span class="ilab">Timing</span><button data-tim="-1">−</button><b class="mono">${TIMS[S.multi.timing]}</b><button data-tim="1">+</button></span>`:""}`:"";
- const asRow=(r,k)=>`<div class="asrow"><b>${k+1}</b><span class="lgw"${lgAttr(`T${t+1} ASSIGN ${ASN[S.asTab]} ${k+1} PAGE`)}><select id="asp${k}" aria-label="Assign ${k+1} page">${[...PAGES,"PTCH"].map(p=>opt(LPAGES.indexOf(p),p,r.pg)).join("")}</select></span><span class="lgw"${lgAttr(`T${t+1} ASSIGN ${ASN[S.asTab]} ${k+1} DEST`)}><select id="asd${k}" aria-label="Assign ${k+1} destination">${destNames(t,r.pg).map((d,i)=>opt(i,d,r.d)).join("")}</select></span>${pc("asg",k,{t,label:"ADD"})}</div>`;
+ const asRow=(r,k)=>`<div class="asrow"><b>${k+1}</b><span class="lgw"${lgAttr(`${tLabel(t)} ASSIGN ${ASN[S.asTab]} ${k+1} PAGE`)}><select id="asp${k}" aria-label="Assign ${k+1} page">${[...PAGES,"PTCH"].map(p=>opt(LPAGES.indexOf(p),p,r.pg)).join("")}</select></span><span class="lgw"${lgAttr(`${tLabel(t)} ASSIGN ${ASN[S.asTab]} ${k+1} DEST`)}><select id="asd${k}" aria-label="Assign ${k+1} destination">${destNames(t,r.pg).map((d,i)=>opt(i,d,r.d)).join("")}</select></span>${pc("asg",k,{t,label:"ADD"})}</div>`;
  const joy=S.asTab.startsWith("JOY");
- const selTrack=`<span class="seg trksel" data-set="astrk">${[0,1,2,3,4,5].map(k=>{const p=S.mode==="poly";return`<button data-v="${k}" aria-pressed="${k===t}"${p?` class="${k===t?"polyt":"polyoff"}" title="${k===t?`T${k+1} plays POLY: six voices`:`Silent in POLY. Click: T${k+1} plays POLY instead`}"`:""}><b>T${k+1}</b><small>${shortM(S.tracks[k].m)}</small>${p&&k===t?`<em class="x6">×6</em>`:""}</button>`}).join("")}</span>`;
+ const selTrack=`<span class="seg trksel${more()?" sixteen":""}" data-set="astrk">${synthT().map(k=>{const p=S.mode==="poly";return`<button data-v="${k}" aria-pressed="${k===t}"${p?` class="${k===t?"polyt":"polyoff"}" title="${k===t?`${tLabel(k)} plays POLY: six voices`:`Silent in POLY. Click: ${tLabel(k)} plays POLY instead`}"`:""}><b>${tLabel(k)}</b><small>${shortM(S.tracks[k].m)}</small>${p&&k===t?`<em class="x6">×6</em>`:""}</button>`}).join("")}</span>`;
  /* the stick's directions as arrows; the words are the tooltips (ASG_SAY) */
  const TABF={"JOY RL":["leftright","Stick left and right"],"JOY U":["up","Stick up"],"JOY D":["down","Stick down"]};
  const tabsH=`<span class="seg" data-set="astab">${Object.keys(A.tabs).map(k=>`<button data-v="${k}" aria-pressed="${S.asTab===k}" aria-label="${TABF[k]?.[1]??k}" title="${TABF[k]?.[1]??k}: ${ASG_SAY[k]} ADD −64…+63.">${TABF[k]?rowIcon(TABF[k][0]):k}</button>`).join("")}</span>`;
- const mirH=S.asTab==="JOY RL"?`<button class="lkey" data-mirr="1"${lgAttr(`T${t+1} ASSIGN MIRROR`)} aria-pressed="${A.mirr}" aria-label="Mirror" title="Mirror: left is the opposite of right (MIRR)"><i class="led"></i>${rowIcon("mirror")}</button>`:"";
+ const mirH=S.asTab==="JOY RL"?`<button class="lkey" data-mirr="1"${lgAttr(`${tLabel(t)} ASSIGN MIRROR`)} aria-pressed="${A.mirr}" aria-label="Mirror" title="Mirror: left is the opposite of right (MIRR)"><i class="led"></i>${rowIcon("mirror")}</button>`:"";
  const extrasH=`${joy?jxRowH(mirH):""}
-    ${S.asTab==="KEY"?`<span class="keyrow"><button class="lkey" data-ktrk="hpf"${lgAttr(`T${t+1} ASSIGN HPF`)} aria-pressed="${A.hpf}"><i class="led"></i>HPF tracks keys</button><button class="lkey" data-ktrk="lpf"${lgAttr(`T${t+1} ASSIGN LPF`)} aria-pressed="${A.lpf}"><i class="led"></i>LPF tracks keys</button></span>`:""}`;
+    ${S.asTab==="KEY"?`<span class="keyrow"><button class="lkey" data-ktrk="hpf"${lgAttr(`${tLabel(t)} ASSIGN HPF`)} aria-pressed="${A.hpf}"><i class="led"></i>HPF tracks keys</button><button class="lkey" data-ktrk="lpf"${lgAttr(`${tLabel(t)} ASSIGN LPF`)} aria-pressed="${A.lpf}"><i class="led"></i>LPF tracks keys</button></span>`:""}`;
  const padH=`${joy?`<div class="joy" id="joy" title="${S.jx.edit?"Drag a rectangle: the region RANDOM moves in.":S.jx.hold?"Held: drag to move it, HOLD again lets it go.":"Drag the stick. It springs back (unless HOLD or RANDOM is on)."}"><span class="cross"></span><span class="cross2"></span><small class="jl">L</small><small class="jr">R</small><small class="ju">U</small><small class="jd">D</small>${jxRegH()}<span class="knobj" id="knobj" style="left:${50+S.joy.x*42}%;top:${50-S.joy.y*42}%"></span></div>`
      :`<div class="joy padinfo"><b>${S.asTab}</b><span>${ASG_SAY[S.asTab]}</span></div>`}`;
  const rowsH=`<div class="asrows">${rows.map(asRow).join("")}</div>`;
@@ -5793,15 +6227,15 @@ function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tr
     <div class="ctl" style="grid-template-columns:repeat(5,minmax(0,1fr))">${["ATK","DEC","SUS","REL","PORT"].map(n=>pc("menv",n,{})).join("")}</div>
     </section>`;
  const mutesH=`<section class="card mutecard"><header><h3>Mutes</h3><span title="FUNCTION + BANK GROUP on the machine. Mutes work on notes: a sound already playing rings out.">global</span></header>
-    <div class="muterow"><div class="mutelab">Synth</div><div class="mutes12">${S.tracks.map((x,i)=>`<button class="${x.mute?"":"on"}" data-gmute="${i}" aria-pressed="${!x.mute}" title="T${i+1} ${x.m}"><i class="led"></i>T${i+1}</button>`).join("")}</div>
+    <div class="muterow"><div class="mutelab">Synth</div><div class="mutes12${more()?" sixteen":""}">${S.tracks.map((x,i)=>`<button class="${x.mute?"":"on"}" data-gmute="${i}" aria-pressed="${!x.mute}" title="${tLabel(i)} ${x.m}"><i class="led"></i>${tLabel(i)}</button>`).join("")}</div>
     <div class="mutelab">MIDI</div><div class="mutes12">${S.midi.map((x,i)=>`<button class="${x.mute?"":"on"}" data-gmute="${i+6}" aria-pressed="${!x.mute}" title="M${i+1} CH${x.ch}"><i class="led"></i>M${i+1}</button>`).join("")}</div></div>
 </section>`;
  const scope=(w,tip)=>`<span class="scope" title="${tip}">${w}</span>`;
- const kbSay=(S.mode==="poly"?polyHint(t):pm[2])+(S.mode==="multi"?" "+{0:"Notes go to all six tracks; each keeps its own arpeggiator.",1:`Keys from ${noteName(S.multi.splitKey)} play T${S.multi.splitTrack}-T6, keys below play T1-T${S.multi.splitTrack-1}. The multi envelope is not used here.`,2:"Each note restarts the pattern, transposed from C-4.",3:"The first note starts the pattern; later notes only transpose it, so the loop never breaks."}[S.multi.mode]:"");
+ const kbSay=(S.mode==="poly"?polyHint(t):pm[2])+(S.mode==="multi"?" "+{0:"Notes go to all tracks; each keeps its own arpeggiator.",1:`Keys from ${noteName(S.multi.splitKey)} play T${S.multi.splitTrack}-T${synthT().length}, keys below play T1-T${S.multi.splitTrack-1}. The multi envelope is not used here.`,2:"Each note restarts the pattern, transposed from C-4.",3:"The first note starts the pattern; later notes only transpose it, so the loop never breaks."}[S.multi.mode]:"");
  /* the page by what the hands do: the stick (big, at the left) with its track and assign rows beside it; then what belongs
     to all tracks, the mutes over a small multi envelope; the keyboard's own keys in one bar on top of the keyboard */
  const upper=`<div class="perf3">
-   <section class="card trkcard"><div class="padcol">${padH}</div><div class="asgcol"><header><h3>${joy?"Joystick · assign":"Assign"}</h3>${scope(`T${t+1} · ${shortM(tr.m)}`,"These settings belong to the selected track")}${SecKeys.some("copy", "clear", "paste")}</header>${selTrack}${tabsH}${rowsH}${extrasH}</div></section>
+   <section class="card trkcard"><div class="padcol">${padH}</div><div class="asgcol"><header><h3>${joy?"Joystick · assign":"Assign"}</h3>${scope(`${tLabel(t)} · ${shortM(tr.m)}`,"These settings belong to the selected track")}${SecKeys.some("copy", "clear", "paste")}</header>${selTrack}${tabsH}${rowsH}${extrasH}</div></section>
    <div class="perfside">${mutesH}${menvH}</div></div>`;
  const kbBar=`<div class="kbcard kbtitle${S.mode==="map"?" mapsum":""}"><h3>Keyboard</h3>${helpDot(kbSay,"kbhint")}<span class="keyrow">${PMODES.map(([k,n])=>`<button class="lkey" data-pmode="${k}" aria-pressed="${S.mode===k}"><i class="led"></i>${n}</button>`).join("")}</span>${mtCtl}${S.mode==="map"?`<button data-mapopen="1" id="mapopen" title="GLOBAL › CONTROL › MULTIMAP EDIT, stored in the global slot: ${S.mmap.length} ranges, shown as bands above the keys. The table opens in its own window.">Edit Multi map…</button>`:""}
    <button class="lkey kbfollow" data-kbfollow="1" aria-pressed="${S.kbFollow}" aria-label="Follow" title="Follow: the keyboard moves to the octave of a note you play outside it: from a MIDI keyboard or the computer keys, never from a click on the keys, and not while another key is held."><i class="led"></i>${rowIcon("follow")}</button><span class="stepper"><span class="ilab">Octave</span><button data-kboct="-1" aria-label="Octave down"${S.kbOct<=KBOCT[0]?" disabled":""}>−</button><b class="mono">${noteName(kbRange()[0])}</b><button data-kboct="1" aria-label="Octave up"${S.kbOct>=KBOCT[1]?" disabled":""}>+</button></span></div>`;
@@ -5809,7 +6243,7 @@ function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tr
   ${upper}
   <div class="kbsec">${kbBar}
   <div class="kbwrap">${S.mode==="map"?`<div class="mapbands">${mapBands()}</div>`:""}<div class="kb" id="kb">${renderKb()}</div>
-   <div class="trklamps" id="trklamps">${S.tracks.map((x,i)=>{const p=S.mode==="poly";return`<span${p?` class="${i===t?"polyt":"polyoff"}" title="${i===t?"Six voices in POLY":"Silent in POLY"}"`:""}><i class="led" data-lamp="${i}"></i>T${i+1} ${shortM(x.m)}${p&&i===t?`<em class="x6">×6</em>`:""}</span>`}).join("")}<span class="hint" id="kbinfo" style="margin-left:auto"></span></div></div>
+   <div class="trklamps${more()?" sixteen":""}" id="trklamps">${S.tracks.map((x,i)=>{const p=S.mode==="poly";return`<span${p?` class="${i===t?"polyt":"polyoff"}" title="${i===t?"Six voices in POLY":"Silent in POLY"}"`:""}><i class="led" data-lamp="${i}"></i>${tLabel(i)}${more()?"":" "+shortM(x.m)}${p&&i===t?`<em class="x6">×6</em>`:""}</span>`}).join("")}<span class="hint" id="kbinfo" style="margin-left:auto"></span></div></div>
   </div></div>`;
  /* the cards keep their hints in view (tipify went with the Sound page's groups) */
  drawMapDlg();syncControls();redraw()}
@@ -5849,9 +6283,9 @@ function setMidiHeld(notes){const was=kbAnyHeld();KBLIT.midi=new Set(notes||[]);
 /* a key shown held by the mouse (null: none) and the keyboard's info line (null: unchanged) */
 function setKeyDown(n,info){KBLIT.mouse=n;paintKb();const el=$("#kbinfo");if(el&&info!=null)el.textContent=info}
 function playKey(n){if(HOST.playKey)return HOST.playKey(n);setKeyDown(n,null);let ts=[],msg="";
- if(S.mode==="normal"||S.mode==="poly"){const t=asgT();ts=[t];msg=`${S.mode==="poly"?"POLY ":""}T${t+1} ${noteName(n)}`}
- else if(S.mode==="multi"){const m=S.multi.mode;if(m===0){ts=[0,1,2,3,4,5];msg=`All tracks ${noteName(n)}`}else if(m===1){const up=n>=S.multi.splitKey,a=S.multi.splitTrack-1;ts=up?[0,1,2,3,4,5].filter(i=>i>=a):[0,1,2,3,4,5].filter(i=>i<a);msg=`${up?"Upper":"Lower"} zone ${noteName(n)}`}
-  else{S.mtTrn=n-60;msg=`${m===2?"Restart":"Transpose"} pattern ${S.mtTrn>=0?"+":""}${S.mtTrn}${S.multi.timing?" at the next "+TIMS[S.multi.timing]:""}`;if(!S.playing)togglePlay();else if(m===2){S.step=-1}ts=[0,1,2,3,4,5]}}
+ if(S.mode==="normal"||S.mode==="poly"){const t=asgT();ts=[t];msg=`${S.mode==="poly"?"POLY ":""}${tLabel(t)} ${noteName(n)}`}
+ else if(S.mode==="multi"){const m=S.multi.mode;if(m===0){ts=synthT();msg=`All tracks ${noteName(n)}`}else if(m===1){const up=n>=S.multi.splitKey,a=S.multi.splitTrack-1;ts=synthT().filter(i=>up===(i>=a));msg=`${up?"Upper":"Lower"} zone ${noteName(n)}`}
+  else{S.mtTrn=n-60;msg=`${m===2?"Restart":"Transpose"} pattern ${S.mtTrn>=0?"+":""}${S.mtTrn}${S.multi.timing?" at the next "+TIMS[S.multi.timing]:""}`;if(!S.playing)togglePlay();else if(m===2){S.step=-1}ts=synthT()}}
  else{const i=mapRow(n);if(i>=0){const r=S.mmap[i];S.mmapSel=i;msg=`${noteName(n)} › ${r.pat<0?"current":patName(r.pat)} from step ${r.ofs+1}${r.len?", "+r.len+" steps":""}${r.trn!==64&&r.trn?"":""}`;$$(".band").forEach(b=>b.classList.toggle("sel",+b.dataset.band===i))}}
  flashTracks(ts);setKeyDown(n,msg)}
 
@@ -5937,7 +6371,7 @@ function globalIdOf(el){if(!el)return-1;if(el.dataset.lgn)return globalByName(el
 const ARPF={SPD:"SPEED",RNGE:"RANGE",OJMP:"OJMP",len:"LENGTH"},ASN={"JOY RL":"JOY R","JOY U":"JOY U","JOY D":"JOY D",VEL:"VEL",KEY:"KEY"};
 function lgFor(g,n,t){const x=t!=null?+t:S.sel;
  switch(g){case"arp":return ARPF[n]?`${tLabel(x)} ARP ${ARPF[n]}`:"";case"trn":return`${tLabel(x)} TRANSPOSE`;case"ptrn":return"PATTERN TRANSPOSE";case"key":return`${tLabel(x)} KEY`;
-  case"asg":return`T${asgT()+1} ASSIGN ${ASN[S.asTab]} ${+n+1} ADD`;case"cc":return`${tLabel(x)} CC${+n+1} NUMBER`;case"MID":return x>=6?`${tLabel(x)} MIDI ${FIXED.MID[n]}`:""}
+  case"asg":return`${tLabel(asgT())} ASSIGN ${ASN[S.asTab]} ${+n+1} ADD`;case"cc":return`${tLabel(x)} CC${+n+1} NUMBER`;case"MID":return isMidiT(x)?`${tLabel(x)} MIDI ${FIXED.MID[n]}`:""}
  return""}
 const lgAttr=name=>name?` data-lgn="${name}"`:"";
 let LG={list:null,map:new Map()};
@@ -6021,7 +6455,7 @@ function setLearn(doc){const prev=S.ctl.doc;S.ctl.doc=doc;const ms=doc.mappings|
  const lf=(doc.left||[]).join("\n");if(lf&&lf!==S.ctl.left)toast(`${doc.left.length} saved mapping${doc.left.length===1?"":"s"} could not be loaded (see the log).`);S.ctl.left=lf;
  if(typeof GP!=="undefined"&&GP.open&&typeof drawGlobal==="function")drawGlobal();
  if(S.ws==="control")render();else syncControls()}
-const ALLT=[0,1,2,3,4,5,6,7,8,9,10,11];
+const ALLT=()=>rowsT();
 function targetOpts(t){return pagesOf(t).flatMap(pg=>pnames(t,pg).map((n,i)=>n?opt(pg+"."+i,pg+" "+n,""):"")).join("")}
 /* the values a CC row can take: only what the plug-in's learn takes (limits), the level last */
 function learnOpts(t){if(t>=learnTracks())return"";const o=[];PAGES.forEach((pg,p)=>pnames(t,pg).forEach((n,i)=>{if(n&&canLearn(t,p,i))o.push(opt(pg+"."+i,pg+" "+n,""))}));if(canLearn(t,LEVELPG,0))o.push(opt("LVL.0","LEVEL",""));return o.join("")}
@@ -6031,9 +6465,9 @@ function renderControl(){const C=S.ctl,rows=ccRows();
  if(!isCc&&!C.sources.some(x=>x.id===C.sel&&x.kind!=="cc"))C.sel=rows[0].id;
  const selRow=rows.find(r=>r.id===C.sel),sel=selRow?{...selRow,kind:"cc"}:srcById(C.sel);
  const cs=rows.map(r=>({...r,kind:"cc",val:srcById(r.id).val})),srcs=[...cs,...C.sources.filter(x=>x.kind!=="cc")];
- const mx=`<div class="mx"><span></span>${ALLT.map(i=>`<span class="mxh" title="${trk(i).name}"><b>${tLabel(i)}</b><small>${i<6?shortM(trk(i).m):"CH"+String(trk(i).ch).padStart(2,"0")}</small></span>`).join("")}<span class="mxh" title="Values that belong to no track: the tempo, the master tune, the multi envelope, the pattern's swing"><b>FX</b><small>GLOBAL</small></span>
+ const mx=`<div class="mx${more()?" sixteen":""}"><span></span>${ALLT().map(i=>`<span class="mxh" title="${trk(i).name}"><b>${tLabel(i)}</b><small>${!isMidiT(i)?shortM(trk(i).m):"CH"+String(trk(i).ch).padStart(2,"0")}</small></span>`).join("")}<span class="mxh" title="Values that belong to no track: the tempo, the master tune, the multi envelope, the pattern's swing"><b>FX</b><small>GLOBAL</small></span>
   ${srcs.map(sr=>{const cc=sr.kind==="cc",ms=cc?mapsOf(sr.id):[];return`<button class="srch ${sr.id===C.sel?"sel":""} k-${sr.kind}" data-src="${sr.id}" style="--f:${sr.val/127*100}%"${HOST.notes?` title="${cc?HOST.notes.ccSource:HOST.notes.appSource}"`:""}><span class="sk">${cc?(sr.note?"NOTE ":"CC ")+sr.cc:"APP"}</span><b>${sr.label}</b><span class="sv mono">${sr.val}</span></button>
-   ${[...ALLT,"g"].map(i=>{const sl=sr.id===C.sel&&C.selT===i?"sel":"";
+   ${[...ALLT(),"g"].map(i=>{const sl=sr.id===C.sel&&C.selT===i?"sel":"";
     if(i==="g"&&!cc)return"<span></span>";
     if(cc){const ls=ms.filter(m=>inColumn(m,i));return`<button class="mxc ${ls.length?"on":""} ${sl}" data-mxsrc="${sr.id}" data-mxt="${i}" title="${ls.map(tgtLabel).join(", ")||"no mapping"}">${ls.slice(0,2).map(m=>`<i>${tgtName(m)}</i>`).join("")}${ls.length>2?`<i>+${ls.length-2}</i>`:""}</button>`}
     const ls=C.links.filter(l=>l.src===sr.id&&l.t===i);return`<button class="mxc ${ls.length?"on":""} ${sl}" data-mxsrc="${sr.id}" data-mxt="${i}" title="${ls.map(l=>pidLabel(i,l.pid)).join(", ")||"no link"}">${ls.slice(0,2).map(l=>`<i>${pname(i,l.pid)}</i>`).join("")}${ls.length>2?`<i>+${ls.length-2}</i>`:""}</button>`}).join("")}`}).join("")}</div>`;
@@ -6050,7 +6484,7 @@ function renderControl(){const C=S.ctl,rows=ccRows();
   <div class="lnks">${ms.map(m=>`<div class="lnk"><span class="lcdchip" title="${tgtLabel(m)}">${tgtLabel(m)}</span><span class="note" style="grid-column:span 2">${isAction(m)?"Press":m.mode==="RelativeSigned"?"Relative (signed)":m.mode==="RelativeOffset"?"Relative (offset)":"Absolute"}</span><span></span>
    ${m.note?"<span></span>":`<button class="ptog ${m.invert?"on":""}" data-minv="${m.index}"><i class="led"></i>Inv</button>`}<button class="iconkey" data-mdel="${m.index}" aria-label="Remove mapping" title="Remove">×</button></div>${m.overrides&&m.overrides.length?`<div class="note" style="font-size:12px" data-ovr="${m.index}">${overrideLine(m)}</div>`:""}`).join("")||`<div class="note">Not mapped: this row does nothing yet.</div>`}</div>
   ${full?`<div class="note" data-learnnote="full">${limitMax()} mappings at most: remove one to add another.</div>`:""}
-  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${sel.note?"":ALLT.filter(i=>i<learnTracks()).map(i=>opt(i,tLabel(i)+" · "+trk(i).m,addG?-1:addT)).join("")}${opt("g","Global values (tempo, tune, transpose, arp, assign, MIDI tracks, keys)",addG?"g":-1)}</select>
+  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${sel.note?"":ALLT().filter(i=>i<learnTracks()).map(i=>opt(i,tLabel(i)+" · "+trk(i).m,addG?-1:addT)).join("")}${opt("g","Global values (tempo, tune, transpose, arp, assign, MIDI tracks, keys)",addG?"g":-1)}</select>
    <select id="lp" aria-label="Target value">${addG?globalOptions(sel.note):learnOpts(addT)}</select><button class="cream" id="laddl"${full?" disabled":""}>Add target</button></div>
   <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div></section>`;
  }else{
@@ -6068,7 +6502,7 @@ function renderControl(){const C=S.ctl,rows=ccRows();
    <div class="pc" role="slider" tabindex="0" aria-label="Min" data-g="link" data-n="min" data-li="${li}"><span>MIN</span><b></b></div><div class="pc" role="slider" tabindex="0" aria-label="Max" data-g="link" data-n="max" data-li="${li}"><span>MAX</span><b></b></div>
    <span class="seg" data-set="lcurve" data-li="${li}">${["lin","exp","log"].map(c=>`<button data-v="${c}" aria-pressed="${l.curve===c}">${c.toUpperCase()}</button>`).join("")}</span>
    <button class="ptog ${l.inv?"on":""}" data-linv="${li}"><i class="led"></i>Inv</button><button class="iconkey" data-ldel="${li}" aria-label="Remove target" title="Remove">×</button></div>`).join("")||`<div class="note">No targets yet. Add one below.</div>`}</div>
-  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${ALLT.map(i=>opt(i,tLabel(i)+" · "+(i<6?trk(i).m:"MIDI CH"+trk(i).ch),C.addT)).join("")}</select>
+  <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${ALLT().map(i=>opt(i,tLabel(i)+" · "+(!isMidiT(i)?trk(i).m:"MIDI CH"+trk(i).ch),C.addT)).join("")}</select>
    <select id="lp" aria-label="Target value">${targetOpts(C.addT)}</select><button class="cream" id="laddl">Add target</button></div>
   <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div></section>`}
  $("#main").innerHTML=`<div class="ctlui"><section class="card"><header><h3>Mapping matrix</h3><span>rows = sources · columns = tracks · drag a knob row to turn it</span></header>${mx}</section>${insp}</div>`;
@@ -6077,7 +6511,7 @@ let knobDrag=null;
 document.addEventListener("pointerdown",e=>{const h=e.target.closest(".srch.k-cc");if(h){knobDrag={h,src:srcById(h.dataset.src),y:e.clientY,x:e.clientX,v:srcById(h.dataset.src).val,moved:false};h.setPointerCapture(e.pointerId)}},true);
 document.addEventListener("pointermove",e=>{if(!knobDrag)return;if(e.buttons===0&&e.pointerType==="mouse"){knobDrag=null;return}const d=((e.clientX-knobDrag.x)+(knobDrag.y-e.clientY))/2;if(Math.abs(d)>2)knobDrag.moved=true;knobDrag.src.val=clamp(Math.round(knobDrag.v+d));
  /* the knob row drives its targets through the editor: the kit values it moved, as param intents */
- const was={};for(let t=0;t<6;t++)was[t]=pagesCopy(t);applyMaps(knobDrag.src.id);editParams(was);
+ const was={};for(const t of synthT())was[t]=pagesCopy(t);applyMaps(knobDrag.src.id);editParams(was);
  /* B-205: the plug-in's host parameter Knob 1-8 follows the row (a DAW maps or records it) */
  const kn=knobRows().indexOf(knobDrag.src);if(kn>=0&&HOST.knobTurn)HOST.knobTurn(kn,knobDrag.src.val);ctlRefresh()});
 document.addEventListener("pointerup",()=>{if(knobDrag){const k=knobDrag;knobDrag=null;if(k.moved)k.h.dataset.moved="1"}},true);
@@ -6372,11 +6806,13 @@ document.addEventListener("input",e=>{if(e.target.id!=="dpin")return;const i=e.t
 /* ---- 120-song.js ---- */
 
 /* ===== Song (from the MD Editor, with the MM's per-row transpose, 6 + 6 mutes, 200 rows) ===== */
-const T64=()=>Array(12).fill(64);
+const T64=()=>allT().map(()=>64);	/* by track number */
 S.song=[{type:"end"}];
 S.songSel=0;S.bank=0;
 /* the row's rarer settings (per-track transpose, part, mutes) behind MORE, as the Machinedrum Editor's Song (2026-10) */
 S.songMore=false;
+/* the row's tracks as its settings show them: T1-T6 (T7-T12, T13-T16), M1-M6 */
+const ROW_GROUPS=()=>[["INT",[0,1,2,3,4,5]],...(more()?[["",[12,13,14,15,16,17]],["",[18,19,20,21]]]:[]),["MIDI",midiT()]];
 function patLen(p){return p===S.pat?S.len:S.patInfo[p].len}
 const hasPat=p=>p===S.pat?curHas():S.patInfo[p].has;
 const rowLen=r=>r.len??(patLen(r.pat)-(r.ofs||0));
@@ -6500,11 +6936,11 @@ function renderSong(){songModeSync();S.songSel=Math.max(0,Math.min(S.songSel,S.s
     <span class="ilab" style="margin-left:18px">Tempo</span><button class="ptog ${sel.bpm?"":"on"}" data-bpmkeep="1" title="Keep: the row uses the tempo before it"><i class="led"></i>Keep</button>${sel.bpm?`<span class="stepper"><button data-step="bpm" data-d="-1">−</button><b class="mono">${sel.bpm}</b><button data-step="bpm" data-d="1">+</button></span>` : ""}</div>
    <div class="irow"><span class="ilab" title="The whole pattern, all tracks. FIX tracks ignore it">Transpose</span><span class="stepper"><button data-step="trn" data-d="-1">−</button><b class="mono">${trn>0?"+":""}${trn}</b><button data-step="trn" data-d="1">+</button></span></div>
    <div class="irow"><span class="ilab"></span><button class="ptog morebtn ${S.songMore?"on":""}" data-rowmore="1" aria-expanded="${S.songMore}" title="Transpose single tracks, play part of the pattern, or mute tracks for this row"><i class="led"></i>More<small>${[hasTtr(sel)?"tracks transposed":"",sel.ofs||sel.len?`part ${o+1}–${o+ln}`:"",(sel.mutes||[]).length?`${sel.mutes.length} muted`:""].filter(Boolean).map(x=>" · "+x).join("")||" · per track, part, mutes"}</small></button></div>
-   ${S.songMore?`<div class="irow"><span class="ilab">Per track</span><div class="ttrs">${[0,6].map(off=>`<div class="ttr"><span class="ilab">${off?"MIDI":"INT"}</span>${[0,1,2,3,4,5].map(k=>{const v=tt[off+k]-64;return`<span class="tt ${v?"on":""}" title="${off?"M":"T"}${k+1}"><button data-ttr="${off+k}" data-d="-1" aria-label="${off?"M":"T"}${k+1} down">−</button><b>${v?(v>0?"+":"")+v:(off?"M":"T")+(k+1)}</b><button data-ttr="${off+k}" data-d="1" aria-label="${off?"M":"T"}${k+1} up">+</button></span>`}).join("")}</div>`).join("")}</div></div>
+   ${S.songMore?`<div class="irow"><span class="ilab">Per track</span><div class="ttrs">${ROW_GROUPS().map(([lab,ts])=>`<div class="ttr"><span class="ilab">${lab}</span>${ts.map(k=>{const v=(tt[k]??64)-64,n=tLabel(k);return`<span class="tt ${v?"on":""}" title="${n}"><button data-ttr="${k}" data-d="-1" aria-label="${n} down">−</button><b>${v?(v>0?"+":"")+v:n}</b><button data-ttr="${k}" data-d="1" aria-label="${n} up">+</button></span>`}).join("")}</div>`).join("")}</div></div>
    <div class="irow"><span class="ilab">Part</span><div class="partbar" style="grid-template-columns:repeat(${L},1fr)">${Array.from({length:L},(_,k)=>`<i class="${k>=o&&k<o+ln?"on":""} ${k%16===0&&k?"pg":""}"></i>`).join("")}</div></div>
    <div class="irow"><span class="ilab"></span><span class="stepper"><span class="ilab">Offset</span><button data-step="ofs" data-d="-1">−</button><b class="mono">${o+1}</b><button data-step="ofs" data-d="1">+</button></span>
     <span class="stepper"><span class="ilab">Length</span><button data-step="len" data-d="-1">−</button><b class="mono">${ln}</b><button data-step="len" data-d="1">+</button></span><button class="ptog ${sel.ofs||sel.len?"":"on"}" data-fullpat="1"><i class="led"></i>Whole pattern</button></div>
-   <div class="irow"><span class="ilab">Mutes</span><div style="display:grid;gap:3px;flex:1"><div class="mkeys m12">${[0,1,2,3,4,5].map(k=>`<button class="mkey ${(sel.mutes||[]).includes(k)?"off":""}" data-rowmute="${k}" title="T${k+1} ${S.tracks[k].m}">T${k+1}</button>`).join("")}</div><div class="mkeys m12">${[6,7,8,9,10,11].map(k=>`<button class="mkey ${(sel.mutes||[]).includes(k)?"off":""}" data-rowmute="${k}" title="MIDI ${k-5}">M${k-5}</button>`).join("")}</div></div></div>`:""}`}
+   <div class="irow"><span class="ilab">Mutes</span><div style="display:grid;gap:3px;flex:1">${ROW_GROUPS().map(([,ts])=>`<div class="mkeys m12">${ts.map(k=>`<button class="mkey ${(sel.mutes||[]).includes(k)?"off":""}" data-rowmute="${k}" title="${isMidiT(k)?"MIDI "+(k-5):tLabel(k)+" "+S.tracks[k].m}">${tLabel(k)}</button>`).join("")}</div>`).join("")}</div></div>`:""}`}
  else if(sel.type==="end")insp=`<div class="irow"><span class="ilab">Row</span><span class="lcdchip" title="The song stops here. Add patterns before it from the pads.">${String(S.songSel + 1).padStart(3, "0")} · END</span></div>`;
  else insp=`<div class="irow"><span class="ilab">Command${helpDot(sel.type==="loop"?"Loops nest. Loops also stretch a part past the 64-step pattern limit.":sel.type==="jump"?"Jumps the song pointer forward.":"Pauses until you pick a row to go on from.")}</span><span class="seg" data-set="loopkind">${["loop","jump","halt"].map(k=>`<button data-v="${k}" aria-pressed="${sel.type===k}">${k.toUpperCase()}</button>`).join("")}</span></div>
    ${sel.type!=="halt"?`<div class="irow"><span class="ilab">${sel.type==="loop"?"Back to":"Jump to"}</span><span class="stepper"><button data-step="to" data-d="-1">−</button><b class="mono">${String(sel.to+1).padStart(3,"0")}</b><button data-step="to" data-d="1">+</button></span></div>`:""}
@@ -6600,7 +7036,7 @@ document.addEventListener("contextmenu", e => {
    the slots come back as its documents (MMView.setKitSlot, setPatternSlot). On its own the example engine's library
    below plays them, with its own questions. */
 var LIB={open:null,sel:0,renaming:null,drag:null,sig:""};
-const clone=o=>JSON.parse(JSON.stringify(o));
+const clone=o=>structuredClone(o);	/* keeps S.tracks' gap (50-state.js) */
 const nn=k=>String(k+1).padStart(2,"0");
 const escH=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const KNAME=11;
@@ -6613,18 +7049,18 @@ let FACTORY=captureKit();
 const FKM=[["SWAVE-PULS","FM+STAT","SID-6581","DPRO-WAVE","GND-NOIS","FX-CHORUS"],["VO-6","SWAVE-ENS","FM+DYN","DPRO-BBOX","SID-6581","FX-REVERB"]];
 function setMach(d,i,m){const t=d.tracks[i];t.m=m;t.v.SYN=synDefaults(m);t.name=machName(m);t.inp=isFx(m)?(i?"NEIBOR":"INP AB"):t.inp}
 function factoryKit(k){const d=clone(FACTORY);if(!k)return d;const set=FKM[k%2];d.tracks.forEach((t,i)=>{if((k+i)%3===0)setMach(d,i,set[i]);Object.values(t.v).forEach(a=>a.forEach((x,j)=>a[j]=clamp(x+(k*37+i*11+j*5)%21-10)))});return d}
-function clearedKit(){const d=clone(FACTORY);d.tracks.forEach((t,i)=>{t.m="GND-SIN";t.name="Sine";t.v={SYN:synDefaults("GND-SIN"),AMP:[...DEFV.AMP],FLT:[...DEFV.FLT],EFX:[...DEFV.EFX],LF1:[...DEFV.LFO],LF2:[...DEFV.LFO],LF3:[...DEFV.LFO]};t.lev=100;t.out={AB:true,CD:false,EF:false};t.inp="NEIBOR";t.trigpos=null});return d}
+function clearedKit(){const d=clone(FACTORY),now=captureKit();d.tracks.length=now.tracks.length;now.tracks.forEach((t,i)=>{if(!d.tracks[i])d.tracks[i]=t});d.tracks.forEach((t,i)=>{t.m="GND-SIN";t.name="Sine";t.v={SYN:synDefaults("GND-SIN"),AMP:[...DEFV.AMP],FLT:[...DEFV.FLT],EFX:[...DEFV.EFX],LF1:[...DEFV.LFO],LF2:[...DEFV.LFO],LF3:[...DEFV.LFO]};t.lev=100;t.out={AB:true,CD:false,EF:false};t.inp="NEIBOR";t.trigpos=null});return d}
 S.kits=Array.from({length:128},()=>({name:"",empty:true,data:null}));S.workName="";
 function kitData(k){const s=S.kits[k];return s.data?clone(s.data):s.empty?clearedKit():factoryKit(k)}
 function pruneLocks(){for(const k of [...S.locks.keys()]){const[t,p]=k.split("|");if(!pname(+t,p))S.locks.delete(k)}if(!pname(S.sel,S.lane)){S.lane=isMidiT(S.sel)?"MID.1":"FLT.1";S.lanePage=S.lane.split(".")[0]}}
-function applyKit(d){d=clone(d);S.tracks.forEach((t,i)=>Object.assign(t,d.tracks[i]));S.midi.forEach((t,i)=>Object.assign(t,d.midi[i]));S.multi=d.multi;S.menv=d.menv;pruneLocks()}
+function applyKit(d){d=clone(d);S.tracks.forEach((t,i)=>{if(d.tracks[i])Object.assign(t,d.tracks[i])});S.midi.forEach((t,i)=>Object.assign(t,d.midi[i]));S.multi=d.multi;S.menv=d.menv;pruneLocks()}
 /* pattern content (1-53): notes, locks, kit link, MIDI notes, arp / transpose / swing / slide per track; plus scale setup */
 const packSeq=t=>({steps:t.steps,slide:[...t.slide],swing:[...t.swing],arp:t.arp,tr:t.tr});
-function capturePat(){return clone({len:S.len,mult:S.mult,swingAmt:S.swingAmt,patTrn:S.patTrn,tr:[...S.tracks,...S.midi].map(packSeq),locks:[...S.locks].map(([k,m])=>[k,[...m]])})}
-function emptyPat(len){return{len,mult:"1X",swingAmt:50,patTrn:64,tr:[...S.tracks,...S.midi].map(()=>({steps:Array(64).fill(null),slide:[],swing:[1,3,5,7,9,11,13,15].flatMap(x=>[x,x+16,x+32,x+48]),arp:newArp(),tr:{TRACK:64,SCALE:0,KEY:0}})),locks:[]}}
-function applyPat(d){d=clone(d);S.len=d.len;S.mult=d.mult;S.swingAmt=d.swingAmt;S.patTrn=d.patTrn;[...S.tracks,...S.midi].forEach((t,i)=>{const x=d.tr[i];t.steps=x.steps;t.slide=new Set(x.slide);t.swing=new Set(x.swing);t.arp=x.arp;t.tr=x.tr});S.locks=new Map(d.locks.map(([k,m])=>[k,new Map(m)]));pruneLocks()}
+function capturePat(){return clone({len:S.len,mult:S.mult,swingAmt:S.swingAmt,patTrn:S.patTrn,tr:allTr().map(packSeq),locks:[...S.locks].map(([k,m])=>[k,[...m]])})}
+function emptyPat(len){return{len,mult:"1X",swingAmt:50,patTrn:64,tr:allT().map(()=>({steps:Array(64).fill(null),slide:[],swing:[1,3,5,7,9,11,13,15].flatMap(x=>[x,x+16,x+32,x+48]),arp:newArp(),tr:{TRACK:64,SCALE:0,KEY:0}})),locks:[]}}
+function applyPat(d){d=clone(d);S.len=d.len;S.mult=d.mult;S.swingAmt=d.swingAmt;S.patTrn=d.patTrn;allTr().forEach((t,i)=>{const x=d.tr[i];if(!x)return;t.steps=x.steps;t.slide=new Set(x.slide);t.swing=new Set(x.swing);t.arp=x.arp;t.tr=x.tr});S.locks=new Map(d.locks.map(([k,m])=>[k,new Map(m)]));pruneLocks()}
 S.patInfo=Array.from({length:128},()=>({has:false,len:16}));S.patData={};
-const curHas=()=>[...S.tracks,...S.midi].some(t=>t.steps.slice(0,S.len).some(Boolean));
+const curHas=()=>allTr().some(t=>t.steps.slice(0,S.len).some(Boolean));
 const linked=k=>Array.from({length:128},(_,p)=>p).filter(p=>S.patKit[p]===k&&hasPat(p));
 const kDisp=k=>k===S.kit?S.workName:S.kits[k].name;
 
@@ -6713,7 +7149,7 @@ function kitPaste(k){if(LCLIP?.type!=="kit"){toast("Copy a kit first.");return}k
 function kitClear(k){if(S.kits[k].empty&&k!==S.kit){toast(kitName(k)+" is already empty.");return}
  if(READING.kit.has(k)){toast(READ_NOTE);return}
  if(HOST.library){HOST.library("kitClear",{k});return}
- ask(`Clear <b>${kitName(k)}</b>?${k===S.kit?" It is the current kit: all six tracks go back to GND-SIN"+(S.kitState==="edited"?" and the unsaved edits are lost.":"."):""}${linked(k).length?" "+linked(k).length+" pattern(s) link to it.":""}`,[["Clear kit","danger",()=>{S.kits[k]={name:"",empty:true,data:null};if(k===S.kit){applyKit(clearedKit());S.workName="";setKitState("clean")}exampleDump();demoRebase(true);render();drawLib(true);toast("Cleared K"+nn(k)+".")}],["Cancel","",()=>drawLib(true)]])}
+ ask(`Clear <b>${kitName(k)}</b>?${k===S.kit?" It is the current kit: all tracks go back to GND-SIN"+(S.kitState==="edited"?" and the unsaved edits are lost.":"."):""}${linked(k).length?" "+linked(k).length+" pattern(s) link to it.":""}`,[["Clear kit","danger",()=>{S.kits[k]={name:"",empty:true,data:null};if(k===S.kit){applyKit(clearedKit());S.workName="";setKitState("clean")}exampleDump();demoRebase(true);render();drawLib(true);toast("Cleared K"+nn(k)+".")}],["Cancel","",()=>drawLib(true)]])}
 function kitUndo(){if(HOST.kit)return HOST.kit("undo",S.kit);toast("The UNDO KIT is the machine's: this example has none.")}
 function kitReload(){if(HOST.kit)return HOST.kit("reload",S.kit);if(S.kitState!=="edited"){toast(kitName(S.kit)+" matches its saved slot. Nothing to reload.");return}
  ask(`Reload <b>${kitName(S.kit)}</b> from the machine? Your edits go to its UNDO KIT.`,[["Reload (discard edits)","danger",()=>{applyKit(kitData(S.kit));S.workName=S.kits[S.kit].name;setKitState("clean");demoRebase(true);tx();render();drawLib(true);toast("Reloaded "+kitName(S.kit)+" from the machine.")}],["Cancel","",()=>drawLib(true)]])}
@@ -6745,9 +7181,20 @@ function libAct(a){const k=LIB.sel,kit=LIB.open==="kit";
  ({close:()=>closeLib(true),load:()=>kitLoad(k),save:kitSave,saveas:()=>kitSaveAs(k),reload:kitReload,undokit:kitUndo,rename:()=>startRename(k),
    copy:()=>kit?kitCopy(k):patCopy(k),paste:()=>kit?kitPaste(k):patPaste(k),clear:()=>kit?kitClear(k):patClear(k),go:()=>patGo(k,false),now:()=>patGo(k,true)})[a]?.()}
 
+Files.connect({say:t=>toast(t)});
+/* ----- New beat and Duplicate (shared/deskBeat.js): the machine's commands, so only with a host ----- */
+/* a kit that can be taken: no machine on any track (an unused slot, or every track silent or the plain sine of a cleared one), and no pattern with trigs plays it */
+const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data.tracks.every(t=>!t||t.m==="GND-SIN"||t.m==="GND-GND"))&&!S.patKit.some((q,p)=>q===k&&hasPat(p))};
+if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
+ now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,waiting:HOST.waiting()}),
+ pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
+ settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
+ Keys.bind({id:"new-beat",short:"New beat",scope:"any",keys:["N"],code:"KeyN",group:"Anywhere",does:"New beat: the next free pattern, with a kit of its own",when:engReady,run:()=>Shelf.beat(false)});
+ Keys.bind({id:"duplicate-pattern",short:"Duplicate pattern",scope:"any",keys:["N"],code:"KeyN",mod:"alt",group:"Anywhere",does:"Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end",when:engReady,run:()=>Shelf.beat(true)})}
+
 /* ----- the shelf under the top bar (shared/deskShelf.js): the same slots and the same commands, 16 patterns and 16 kits at a time ----- */
-Shelf.connect({kits:128,ready:engReady,now:()=>({pat:S.pat,queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited"}),
- pattern(p){const cur=p===S.pat,d=S.patData[p],tr=cur?[...S.tracks,...S.midi]:d?d.tr:[];
+Shelf.connect({kits:128,ready:engReady,now:()=>({pat:HOST.playing?.()??S.pat,queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited"}),
+ pattern(p){const cur=p===S.pat,d=S.patData[p],tr=cur?allTr():d?d.tr:[];
   return{name:patName(p),loaded:!READING.pattern.has(p),has:hasPat(p),len:patLen(p),kit:S.patKit[p],steps:Array.from({length:16},(_,s)=>tr.some(t=>!!t.steps[s]))}},
  kit:k=>({name:kDisp(k),loaded:!READING.kit.has(k),empty:S.kits[k].empty}),
  goPattern:(p,now)=>goPattern(p,now),loadKit:k=>kitLoad(k),saveKit:()=>saveKit(),all:kind=>toggleLib(kind),resized:()=>{redraw();movePH(false)},
@@ -6778,12 +7225,12 @@ document.addEventListener("drop",e=>{if(!LIB.drag)return;const t=libTarget(e.tar
  if(d.kit)kitPut(to,kitSrc(d.v),"Copy");else patPut(to,patSrc(d.v),"Copy");drawLib(true)});
 document.addEventListener("dragend",()=>{if(!LIB.drag&&!$$("#libpop .dragging").length)return;LIB.drag=null;drawLib(true)});
 /* ----- keyboard (capture, so the panel owns its keys while it is open) ----- */
-[["Enter / Space on KIT or the pattern","","Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"],["Arrows","","Move (kits: without loading)"],["Enter","","Kits: load (a click loads too; Alt+click only selects). Patterns: queue (⇧-click or Now: at once)"],
+[["Enter on KIT or the pattern","","Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"],["Arrows","","Move (kits: without loading)"],["Enter","","Kits: load (a click loads too; Alt+click only selects). Patterns: queue (⇧-click or Now: at once)"],
  ["A–H","","Patterns: jump to a bank"],["F2","","Kits: rename (or click the selected kit's name)"],["Delete","","Clear the slot"],
  ["C / V","cmd","Copy / paste the slot"],["Z","cmd","Undo a paste, clear or rename"],["Escape","","Close"]]
  .forEach(([k,m,d],i)=>Keys.bind({id:["lib-open","lib-move","lib-load","lib-bank","lib-rename","lib-clear","lib-copy-paste","lib-undo","lib-close"][i],scope:"library",keys:[k],mod:m,group:"Kit library, pattern chooser",does:d}));
 document.addEventListener("keydown",e=>{
- if(!LIB.open){if((e.key==="Enter"||e.key===" ")&&(e.target.id==="kitf"||e.target.id==="pat")){e.preventDefault();e.stopImmediatePropagation();Shelf.press(e.target.id==="kitf"?"kit":"pat",e,true)}return}
+ if(!LIB.open){if(e.key==="Enter"&&(e.target.id==="kitf"||e.target.id==="pat")){e.preventDefault();e.stopImmediatePropagation();Shelf.press(e.target.id==="kitf"?"kit":"pat",e,true)}return}
  if(!$("#dlg").hidden||!$("#kpop").hidden)return; /* a question, or the Kit list open over the panel: its keys */
  if(e.target.id==="lsin"){if(e.key==="Enter"||e.key==="Escape"){e.preventDefault();finishRename(e.key==="Enter")}e.stopImmediatePropagation();return}
  if(e.key==="Enter"&&e.target.closest?.("#libpop button:not(.ls)")){e.stopImmediatePropagation();return} /* a button's own: Enter presses it */
@@ -6980,10 +7427,11 @@ function nudgeTempo(pct){if(pct&&tempoLocked())return;
  if(HOST.transport){transportCmd("nudge",{pct});return}
  if(pct&&S.nudgeFrom==null)S.nudgeFrom=S.bpm;if(S.nudgeFrom!=null)S.bpm=pct?DeskTransport.nudged(S.nudgeFrom,pct):S.nudgeFrom;if(!pct)S.nudgeFrom=null;renderTop();if(S.playing)restartClock()}
 function setTempo(bpm){if(tempoLocked())return;S.bpm=bpm;if(HOST.tempo)HOST.tempo(S.bpm);renderTop();if(S.playing)restartClock()}
+function setClockIn(ext){if(!S.glob||!!S.glob.clockIn===ext)return;S.glob.clockIn=ext;edit("globalMidi",{clockIn:ext});DeskTransport.refreshTempo()}
 const TEMPO_HOST={bpm:()=>S.tempoDraft??S.bpm,set:bpm=>setTempo(bpm),nudge:pct=>nudgeTempo(pct),tap:()=>tapTempo(),
  refused:()=>S.hostTempo?"The DAW sets the tempo. Change it there.":"",
  sync:{html:()=>{const ext=!!S.glob?.clockIn;return`<span class="seg" title="GLOBAL › Sync › Tempo in: the machine's own tempo (INT) or MIDI clock (EXT)"><button data-tp="sync:int" aria-pressed="${!ext}">INT</button><button data-tp="sync:ext" aria-pressed="${ext}">EXT</button></span>`},
-  click:a=>{if(!S.glob||!!S.glob.clockIn===(a==="ext"))return;S.glob.clockIn=a==="ext";edit("globalMidi",{clockIn:a==="ext"});DeskTransport.refreshTempo()},
+  click:a=>setClockIn(a==="ext"),ext:()=>!!S.glob?.clockIn,setExt:on=>setClockIn(on),
   global:()=>openGlobal()}};
 function openTempo(){const b=$("#bpm");if(b)DeskTransport.openTempo(b,TEMPO_HOST)}
 (()=>{const b=$("#bpm");if(b){b.setAttribute("aria-haspopup","dialog");DeskTransport.bindClick(b,openTempo)}})();
@@ -7059,7 +7507,7 @@ Keys.bind({id:"song-play-from",short:"From here",scope:"song",keys:["Enter"],gro
 /* ===== Undo / redo: the host's, one step per gesture (the plug-in's core; in the browser mockup the demo host's snapshots,
    mm-mockup/demo/54-demo.js). A gesture ends on the events below, unless a drag, a hold or a GEN run or MUTATE trial holds it. ===== */
 function commit(){if(laneDraw||rollDrag||selDrag||drag||active||arpDrag||rotHold)return;genStale();if(genHeld())return;if(HOST.commit)HOST.commit()}
-function undo(){genEnd();if(HOST.undo)HOST.undo()}
+function undo(){genEnd();if(Beat.undo())return;if(HOST.undo)HOST.undo()}
 function redo(){genEnd();if(HOST.redo)HOST.redo()}
 ["pointerup","keyup","click","change"].forEach(ev=>document.addEventListener(ev,()=>setTimeout(commit,0)));
 
@@ -7073,8 +7521,8 @@ function pastePage(t,a,b){const tr=trk(t);for(let i=a;i<b;i++){tr.steps[i]=CLIP.
 /* copied steps (a selection: one track's or a block's, not COPY PAGE) pasted with no step selected: their first step on
    step a of track t, only the copied steps, as the Machinedrum pastes; the rest of the page stays (no "to": the core
    puts the block down, its own length). False (and why) when no row lands on a track of its kind. */
-function pasteCopied(t,a){const land=StepSel.landing(clipSize(),t,a,SEL_TRACKS,S.len);
- if(!CLIP.rows.slice(0,land.n).some((r,k)=>r.midi===isMidiT(t+k))){toast("Synth steps paste onto synth tracks, MIDI steps onto MIDI tracks.");return false}
+function pasteCopied(t,a){const land=StepSel.landing(clipSize(),rowT(t),a,rowsT().length,S.len);
+ if(!CLIP.rows.slice(0,land.n).some((r,k)=>r.midi===isMidiT(trkOn(rowT(t)+k)))){toast("Synth steps paste onto synth tracks, MIDI steps onto MIDI tracks.");return false}
  edit("pasteSteps",{t,from:a});toast(`Pasted ${CLIP.rows.length>1?CLIP.rows.length+" tracks, ":""}${land.to-land.from} step(s) at step ${a+1} of ${tLabel(t)}.`);return true}
 /* ASSIGN's rows of a track as intents: page, dest and add of each tab's two rows, and its switches */
 function editAssign(t,A){Object.entries(A.tabs).forEach(([tab,rows])=>rows.forEach((r,row)=>edit("assign",{t,src:ASRC[tab],row,page:r.pg,dest:r.d,add:r.add-64})));
@@ -7084,14 +7532,14 @@ function secAction(kind){const t=S.sel,tr=trk(t);
   /* a selection of steps (77-select.js) is what copy and clear take, and where paste puts the copied block (the marked tracks take a paste first) */
   if(S.stepSel&&(kind!=="paste"||!S.marks.size)&&(kind==="copy"?selCopy():kind==="clear"?selClear():selPaste()))return;
   const[a,b]=vis(),where=`${tLabel(t)}, steps ${a+1}–${b}`;
-  if(kind==="copy"){CLIP=Object.assign(clipOf({t,n:1,from:a,to:b}),{whole:true});edit("copySteps",{t,from:a,to:b});toast("COPY PAGE: "+where+".");return}
+  if(kind==="copy"){CLIP=Object.assign(clipOf({t:rowT(t),n:1,from:a,to:b}),{whole:true});edit("copySteps",{t,from:a,to:b});toast("COPY PAGE: "+where+".");return}
   if(kind==="clear"){for(let i=a;i<b;i++){tr.steps[i]=null;tr.slide.delete(i);clearStepLocks(t,i)}edit("clearSteps",{t,from:a,to:b});render();toast("CLEAR PAGE: "+where+".");return}
   if(kind==="paste"){if(S.marks.size){pasteToMany();return}if(CLIP?.rows&&!CLIP.whole){pasteCopied(t,a);return}if(CLIP?.type!=="page"){toast("Copy a track page first.");return}if(CLIP.midi!==isMidiT(t)){toast("Track pages paste between synth tracks or between MIDI tracks.");return}
    const skip=pastePage(t,a,b);edit("pasteSteps",{t,from:a,to:b});render();toast("PASTE PAGE into "+where+"."+(skip?" "+skip+" lock(s) skipped: this machine has no such parameter.":""));return}}
  if(S.ws==="sound"&&!isMidiT(t)){if(kind==="copy"){CLIP={type:"machine",m:tr.m,v:JSON.parse(JSON.stringify(tr.v))};edit("copySound",{t});toast("COPY MACHINE: "+tr.m+" and all seven DATA pages.");return}
   if(kind==="clear"){tr.m="GND-SIN";tr.name=machName("GND-SIN");tr.v={SYN:synDefaults("GND-SIN"),AMP:[...DEFV.AMP],FLT:[...DEFV.FLT],EFX:[...DEFV.EFX],LF1:[...DEFV.LFO],LF2:[...DEFV.LFO],LF3:[...DEFV.LFO]};edit("clearSound",{t});render();toast("CLEAR MACHINE: "+tLabel(t)+" is GND-SIN again.");return}
   if(kind==="paste"){if(CLIP?.type!=="machine"){toast("Copy a machine first.");return}tr.m=CLIP.m;tr.name=machName(CLIP.m);tr.v=JSON.parse(JSON.stringify(CLIP.v));edit("pasteSound",{t});render();toast("PASTE MACHINE: "+CLIP.m+" onto "+tLabel(t)+".");return}}
- if(S.ws==="perform"){const A=S.tracks[asgT()];if(kind==="copy"){CLIP={type:"assign",a:JSON.parse(JSON.stringify(A.assign))};toast("Copied the assign tabs of T"+(asgT()+1)+".");return}
+ if(S.ws==="perform"){const A=S.tracks[asgT()];if(kind==="copy"){CLIP={type:"assign",a:JSON.parse(JSON.stringify(A.assign))};toast("Copied the assign tabs of "+tLabel(asgT())+".");return}
   if(kind==="clear"){A.assign=newAssign();editAssign(asgT(),A.assign);render();return}if(kind==="paste"){if(CLIP?.type!=="assign"){toast("Copy an assign first.");return}A.assign=JSON.parse(JSON.stringify(CLIP.a));editAssign(asgT(),A.assign);render();toast("Pasted the assign tabs.");return}}
  if(S.ws==="song"){const i=S.songSel,r=S.song[i];if(kind==="copy"){if(r.type==="end"){toast("END cannot be copied.");return}CLIP={type:"row",row:JSON.parse(JSON.stringify(r))};edit("copyRow",{i});toast("Copied row "+String(i+1).padStart(3,"0")+".");return}
   if(kind==="clear"){songAction("del");return}if(kind==="paste"){if(CLIP?.type!=="row"){toast("Copy a song row first.");return}if(S.song.length>=200){toast("A song holds 200 rows.");return}const at=r.type==="end"?i:i+1;S.song.splice(at,0,JSON.parse(JSON.stringify(CLIP.row)));S.songSel=at;edit("pasteRow",{i:at});render();return}}
@@ -7132,14 +7580,14 @@ document.addEventListener("keyup",e=>{if(e.key!=="Shift"||!ARMED.size)return;ARM
 addEventListener("blur",()=>{ARMED.clear();showArmed()});
 /* As the MD Editor: a drag across the M (or S) keys paints them (shared/deskTogglePaint.js), rail, Mix and the
    Perform page's mutes alike: the pressed key toggles where the pointer goes down and its new state is the paint;
-   every other key of its kind on the same side (synth T1-T6, MIDI M1-M6) the pointer crosses becomes that, once.
+   every other key of its kind on the same side (synth or MIDI) the pointer crosses becomes that, once.
    Every point between two pointer events is looked at (no key skipped on a fast drag); the page's mutes go out
    once per event through HOST.mutes, which sends only the tracks that differ from the machine's (FieldExpectation).
    A click is a one-key paint and the click after the press is the gesture's; the keyboard's click and Shift-click
    (prepare) stay the click's. msPaint: {group, value, seen, at} or null. */
 let msPaint=null,msClickEaten=false;
 function msKeyAt(el){const b=el?.closest?.("[data-mute],[data-solo],[data-gmute]");if(!b||b.disabled||b.closest("[data-na]"))return null;
- const kind=b.dataset.mute!=null?"mute":b.dataset.solo!=null?"solo":"gmute",i=+b.dataset[kind];if(!trk(i))return null;return{group:kind+(i<6?":synth":":midi"),kind,i}}
+ const kind=b.dataset.mute!=null?"mute":b.dataset.solo!=null?"solo":"gmute",i=+b.dataset[kind];if(!trk(i))return null;return{group:kind+(isMidiT(i)?":midi":":synth"),kind,i}}
 const msOn=k=>!!trk(k.i)[k.kind==="solo"?"solo":"mute"];
 function msSet(k,on){trk(k.i)[k.kind==="solo"?"solo":"mute"]=on}
 function msSend(){tx();if(HOST.mutes)HOST.mutes(soloFacts());render()}
@@ -7167,7 +7615,7 @@ onMain("pointerdown",e=>{
  const roll=e.target.closest("canvas.roll");if(roll){roll.setPointerCapture(e.pointerId);rollDown(roll,e);e.preventDefault();return}
  const c=e.target.closest("canvas.ed");if(c){const hh=nearest(c,e);if(!hh)return;active={c,k:hh.k,all:e.altKey&&!isMidiT(S.sel)};if(active.all)allTip();c.setPointerCapture(e.pointerId);e.preventDefault();redraw();return}
  const el=e.target.closest(".pc[data-g],.fader[data-g]");if(el&&ValueEdit.isOpenClick(e)){e.preventDefault();ValueEdit.open(el,ValueBox);return}
- if(el){const t=el.dataset.t!=null?+el.dataset.t:S.sel;drag={el,x:e.clientX,y:e.clientY,v:getV(el),vert:el.classList.contains("fader"),hz:el.classList.contains("hz")&&el.getBoundingClientRect().width,mx:maxOf(ref(el)[2]),all:e.altKey&&!isMidiT(t)&&PAGES.includes(el.dataset.g)};if(drag.all)allTip();el.setPointerCapture(e.pointerId);el.classList.add("act");e.preventDefault();return}
+ if(el){const t=el.dataset.t!=null?+el.dataset.t:S.sel;drag={el,x:e.clientX,y:e.clientY,v:getV(el),vert:el.classList.contains("fader")&&(el.querySelector(".tr")?.getBoundingClientRect().height||150),hz:el.classList.contains("hz")&&el.getBoundingClientRect().width,mx:maxOf(ref(el)[2]),all:e.altKey&&!isMidiT(t)&&PAGES.includes(el.dataset.g)};if(drag.all)allTip();el.setPointerCapture(e.pointerId);el.classList.add("act");e.preventDefault();return}
  if(laneDown(e))return;
  const ac=e.target.closest(".ac");if(ac){if(e.button!==0||e.ctrlKey||e.metaKey)return;const k=+ac.dataset.ac,a=trk(S.sel).arp;if(k>=a.len){a.len=k+1;edit("arp",{t:S.sel,field:"length",v:a.len});renderArp();return}arpDrag={k,y:e.clientY,moved:false};$("#arptrack").setPointerCapture(e.pointerId);e.preventDefault();return}
  if(e.target.closest("#joy")){joyDrag=S.jx.edit?"reg":true;$("#joy").setPointerCapture(e.pointerId);if(joyDrag==="reg")jxRegStart(e);else joyAt(e);e.preventDefault();return}
@@ -7177,11 +7625,11 @@ onMain("pointermove",e=>{
  if(e.buttons===0&&e.pointerType==="mouse"&&dragging()){endDrag(e);return}
  if(cord){cordMove(e);return}
  const roll=e.target.closest?.("canvas.roll")||(rollDrag&&$("#roll"));if(roll&&(rollDrag||e.target===roll)){rollMove(roll,e);if(rollDrag)return}
- if(active){const r=active.c.getBoundingClientRect(),hh=ED[active.c.dataset.ed].handles(r.width,r.height,active.c).find(h=>h.k===active.k);if(hh){const before=active.all?pagesCopy(S.sel):null,was={},menvWas={...S.menv};if(!isMidiT(S.sel))for(let k=0;k<6;k++)was[k]=pagesCopy(k);hh.drag(clamp(e.clientX-r.left,0,r.width),clamp(e.clientY-r.top,0,r.height));if(before)controlAllFrom(S.sel,before);
+ if(active){const r=active.c.getBoundingClientRect(),hh=ED[active.c.dataset.ed].handles(r.width,r.height,active.c).find(h=>h.k===active.k);if(hh){const before=active.all?pagesCopy(S.sel):null,was={},menvWas={...S.menv};if(!isMidiT(S.sel))for(const k of synthT())was[k]=pagesCopy(k);hh.drag(clamp(e.clientX-r.left,0,r.width),clamp(e.clientY-r.top,0,r.height));if(before)controlAllFrom(S.sel,before);
   /* a screen's handle moves kit values: their param intents; MULTI ENV's its own */
-  if(!editParams(was))editMenv(menvWas);syncControls();redraw()}return}
+  if(!editParams(was))editMenv(menvWas);else lfoFollowDrag(was);syncControls();redraw()}return}
  if(drag){const fine=e.shiftKey?.25:1,scale=drag.mx<16?drag.mx/127*1.6:1;/* a horizontal bar (the Mix PAN): its width is the whole range */
-  const d=drag.vert?(drag.y-e.clientY)*127/150:drag.hz?(e.clientX-drag.x)*drag.mx/drag.hz:((e.clientX-drag.x)+(drag.y-e.clientY))/2;setV(drag.el,drag.v+d*fine*scale);return}
+  const d=drag.vert?(drag.y-e.clientY)*drag.mx/drag.vert:/* a fader: its track is the whole range, so the cap stays under the pointer */drag.hz?(e.clientX-drag.x)*drag.mx/drag.hz:((e.clientX-drag.x)+(drag.y-e.clientY))/2;setV(drag.el,drag.v+d*fine*scale);return}
  if(laneDraw){laneAt(e);return}
  if(arpDrag){const a=trk(S.sel).arp,dd=Math.round((arpDrag.y-e.clientY)/4);if(Math.abs(dd)>0||arpDrag.moved){arpDrag.moved=true;a.ofs[arpDrag.k]=clamp((arpDrag.v0??(arpDrag.v0=a.ofs[arpDrag.k]))+dd,-24,24);renderArp()}return}
  if(joyDrag){if(joyDrag==="reg")jxRegMove(e);else joyAt(e);return}
@@ -7190,7 +7638,7 @@ onMain("pointermove",e=>{
  const c=e.target.closest?.("canvas.ed");if(c)c.style.cursor=ED[c.dataset.ed]?.cursor?.(c,e)||(nearest(c,e)?"grab":"default");
  /* the kit line is grabbed with a vertical arrow */
  const ln=$("#lane");if(ln)ln.classList.toggle("kithot",!e.altKey&&!e.shiftKey&&!!kitHit(e))});
-function allTip(){if(S.allTold)return;S.allTold=1;toast("Control All: this value moves on all six synth tracks by the same amount (MIDI tracks stay).")}
+function allTip(){if(S.allTold)return;S.allTold=1;toast("Control All: this value moves on every synth track by the same amount (MIDI tracks stay).")}
 function endDrag(e){trnUp();if(cord){cordEnd(e);return}if(rollDrag)rollUp();if(active){active=null;redraw()}if(drag){drag.el.classList.remove("act");drag=null}endLaneDraw();
  if(kbDown&&HOST.keyUp)HOST.keyUp();
  if(arpDrag){const a=trk(S.sel).arp,k=arpDrag.k;if(!arpDrag.moved){a.rhy[k]=!a.rhy[k];renderArp()}edit("arp",{t:S.sel,field:"step",i:k,v:a.rhy[k]?clamp(64+a.ofs[k]):255});arpDrag=null}
@@ -7232,10 +7680,10 @@ function autoRange(t){const ns=trk(t).steps.flatMap(x=>x?.n||[]);if(!ns.length)r
    "enabled", mmAdapter.js); the mockup on its own shows it. */
 function setMapping(on){S.mapping=!!on;{const t=$("#controlkey"),k=$("#learnkey");if(t)t.hidden=!on;if(k)k.hidden=!on}if(!on){S.learn=false;S.learnT=null;document.body.classList.remove("learn");if(S.ws==="control")S.ws="seq"}}
 function toggleControlPage(){if(!S.mapping)return;if(S.ws==="control")goWs(S.wsBeforeControl&&S.wsBeforeControl!=="control"?S.wsBeforeControl:"seq");else{S.wsBeforeControl=S.ws;goWs("control")}}
-function goWs(ws){if(ws==="control"&&!S.mapping)return;S.ws=ws;const t=S.sel%6+((ws==="seq"||ws==="sound")&&S.side==="midi"?6:0);select(t)}
-/* Midi -> Synth in POLY selects the machine's own POLY track, not S.sel%6 (the M2 would pick T2): only a person's own
+function goWs(ws){if(ws==="control"&&!S.mapping)return;S.ws=ws;select(sideT(S.sel,(ws==="seq"||ws==="sound")&&S.side==="midi"))}
+/* Midi -> Synth in POLY selects the machine's own POLY track, not the one beside it (the M2 would pick T2): only a person's own
    track pick moves POLY (polyFollows), and a rail switch is no pick */
-function setSide(sd){S.side=sd;select(sd==="int"&&S.mode==="poly"&&S.polyT!=null?S.polyT:S.sel%6+(sd==="midi"?6:0))}
+function setSide(sd){S.side=sd;select(sd==="int"&&S.mode==="poly"&&S.polyT!=null?S.polyT:sideT(S.sel,sd==="midi"))}
 function select(t){S.sel=t;stepFocus();autoRange(t);const pg=S.lane.split(".")[0];if(isMidiT(t)){if(pg!=="MID"){S.lane="MID.1";S.lanePage="MID"}}else if(pg==="MID"||!pname(t,S.lane)){S.lane="FLT.1";S.lanePage="FLT"}render()}
 document.addEventListener("click",e=>{
  const mu=e.target.closest("[data-mute]"),so=e.target.closest("[data-solo]");
@@ -7267,7 +7715,7 @@ document.addEventListener("click",e=>{
  const lw=e.target.closest("[data-lwave]");if(lw){editTrack(S.sel,()=>{V(lw.dataset.lwave)[3]=+lw.dataset.w});render();return}
  const gt=e.target.closest("[data-goto]");if(gt){S.ws="sound";S.side="int";select(+gt.dataset.goto);return}
  const bs=e.target.closest("[data-bus]");if(bs){const t=+bs.dataset.t,tr=S.tracks[t];tr.out[bs.dataset.bus]=!tr.out[bs.dataset.bus];edit("route",{t,out:(tr.out.AB?1:0)|(tr.out.CD?2:0)|(tr.out.EF?4:0)});render();return}
- const pmk=e.target.closest("[data-pmode]");if(pmk){S.mode=pmk.dataset.pmode;S.polyT=S.mode==="poly"?asgT():null;if(HOST.keyMode)HOST.keyMode(S.mode,asgT());if(S.mode==="poly")toast("POLY: T"+(asgT()+1)+" now plays six voices. The other five tracks are silent until you leave POLY.");render();return}
+ const pmk=e.target.closest("[data-pmode]");if(pmk){S.mode=pmk.dataset.pmode;S.polyT=S.mode==="poly"?asgT():null;if(HOST.keyMode)HOST.keyMode(S.mode,asgT());if(S.mode==="poly")toast("POLY: "+tLabel(asgT())+" now plays six voices. The other tracks are silent until you leave POLY.");render();return}
  const so2=e.target.closest("[data-strk]");if(so2){S.multi.splitTrack=clamp(S.multi.splitTrack+ +so2.dataset.strk,2,6);edit("multiTrig",{splitTrack:S.multi.splitTrack-1});render();return}
  const tm=e.target.closest("[data-tim]");if(tm){S.multi.timing=clamp(S.multi.timing+ +tm.dataset.tim,0,6);edit("multiTrig",{timing:S.multi.timing});render();return}
  const kf=e.target.closest("[data-kbfollow]");if(kf){S.kbFollow=!S.kbFollow;perfPrefs();render();return}
@@ -7294,7 +7742,7 @@ document.addEventListener("click",e=>{
   const rw=e.target.closest(".scell:not(.empty),.db[data-row]");if(rw){S.songSel=+rw.dataset.row;render();return}
   const ra=e.target.closest("[data-rowact]");if(ra){songAction(ra.dataset.rowact);return}
   const stp=e.target.closest("[data-step]");if(stp){songStep(stp.dataset.step,+stp.dataset.d*(e.shiftKey?10:1));return}
-  const tt=e.target.closest("[data-ttr]");if(tt){const r=S.song[S.songSel];r.ttr=r.ttr||T64();const k=+tt.dataset.ttr;r.ttr[k]=clamp(r.ttr[k]+ +tt.dataset.d,0,127);editRow();render();return}
+  const tt=e.target.closest("[data-ttr]");if(tt){const r=S.song[S.songSel];r.ttr=r.ttr||T64();const k=+tt.dataset.ttr;while(r.ttr.length<=k)r.ttr.push(64);r.ttr[k]=clamp(r.ttr[k]+ +tt.dataset.d,0,127);editRow();render();return}
   const mk=e.target.closest("[data-rowmute]");if(mk){const r=S.song[S.songSel],k=+mk.dataset.rowmute;r.mutes=r.mutes||[];r.mutes=r.mutes.includes(k)?r.mutes.filter(x=>x!==k):[...r.mutes,k];editRow();render();return}
   if(e.target.closest("[data-bpmkeep]")){const r=S.song[S.songSel];r.bpm=r.bpm?undefined:Math.round(S.bpm);editRow();render();return}
   if(e.target.closest("[data-rowmore]")){S.songMore=!S.songMore;render();return}
@@ -7319,15 +7767,15 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",e=>{const id=e.target.id,v=e.target.value,tr=trk(S.sel);
  if(id==="romfile"){checkRom(e.target.files[0]);return}
  if(id==="engsel"){const btn=document.querySelector(".lcdeng");if(v==="global"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;openGlobal();return}if(v==="audio"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;openAudio();return}if(v==="rom"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.romManage)HOST.romManage();else firstRun();return}
-  if(v==="import"||v==="export"||v==="reset"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;Syx.menu(v);return}
+  if(v==="import"||v==="export"||v==="reset"||v.startsWith("file-")){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(!Files.menu(v))Syx.menu(v);return}
   if(v==="memoryKeep"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.memory)HOST.memory("keep");return}
-  if(v==="plate"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;setPlate(S.plate==="mk1"?"mk2":"mk1");return}
+  if(v==="plate"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;{const k=Object.keys(PLATES);setPlate(k[(k.indexOf(S.plate)+1)%k.length])}return}
   if(v==="followPlayed"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.follow)HOST.follow();return}
   if(v==="autoReceive"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.autoReceive)HOST.autoReceive();return}
   S.engine=v;S.pend=0;renderPst();if(HOST.engine)HOST.engine(v);else startEngine(v);return}
- let m=id.match(/^lp(\d)$/);if(m){editTrack(S.sel,()=>{const l=V("LF"+m[1]);l[0]=+v;l[1]=0});render();return}
- m=id.match(/^ld(\d)$/);if(m){editTrack(S.sel,()=>{V("LF"+m[1])[1]=+v});render();return}
- m=id.match(/^inp(\d)$/);if(m){S.tracks[+m[1]].inp=v;edit("input",{t:+m[1],v:Math.max(0,INPUTS.indexOf(v))});render();return}
+ let m=id.match(/^lp(\d)$/);if(m){lfoPick("LF"+m[1]);editTrack(S.sel,()=>{const l=V("LF"+m[1]);l[0]=+v;l[1]=0});render();return}
+ m=id.match(/^ld(\d)$/);if(m){lfoPick("LF"+m[1]);editTrack(S.sel,()=>{V("LF"+m[1])[1]=+v});render();return}
+ m=id.match(/^inp(\d+)$/);if(m){S.tracks[+m[1]].inp=v;edit("input",{t:+m[1],v:Math.max(0,INPUTS.indexOf(v))});render();return}
  m=id.match(/^asp(\d)$/);if(m){const r=S.tracks[asgT()].assign.tabs[S.asTab][+m[1]];r.pg=+v;r.d=0;edit("assign",{t:asgT(),src:ASRC[S.asTab],row:+m[1],page:r.pg,dest:0});render();return}
  m=id.match(/^asd(\d)$/);if(m){S.tracks[asgT()].assign.tabs[S.asTab][+m[1]].d=+v;edit("assign",{t:asgT(),src:ASRC[S.asTab],row:+m[1],dest:+v});return}
  m=id.match(/^mpat(\d+)$/);if(m){S.mmap[+m[1]].pat=+v;edit("multiMap",{i:+m[1],pat:mmapFw("pat",+v)});render();return}
@@ -7365,8 +7813,8 @@ Keys.bind({id:"mkey-prepare",scope:"any",area:"Tracks",keys:["M key"],mod:"shift
 Keys.bind({id:"ms-paint",scope:"any",area:"Tracks",keys:["drag M / S keys"],group:"Anywhere",does:"Mute (solo) or unmute every track the drag crosses, as the first key became"});
 Keys.bind({id:"roll-chord",scope:"seq",area:"Roll",keys:["roll"],mod:"shift",group:"Pattern",does:"Click: a chord note on the step"});
 Keys.bind({id:"roll-paint",scope:"seq",area:"Roll",keys:["roll"],group:"Pattern",does:"Click an empty step: a note there, as long as the Len key says; drag it up or down for its pitch, sideways to paint that note on every empty step crossed (the last one as long as the Len key says; one undo step)."});
-Keys.bind({id:"roll-erase",scope:"seq",area:"Roll",keys:["roll"],mod:"alt",group:"Pattern",does:"Click: delete a note, the earlier note runs on to the next trig or NOTE OFF, as on the machine; no NOTE OFF is written or taken away (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step"});
-Keys.bind({id:"roll-select-note",scope:"seq",area:"Roll",keys:["note"],group:"Pattern",does:"Click a note: select it (it stays selected: ↑ / ↓ its pitch, ⇧ an octave, Delete removes it). Double-click: delete it (one undo step)"});
+Keys.bind({id:"roll-erase",scope:"seq",area:"Roll",keys:["roll"],mod:"alt",group:"Pattern",does:"Click: delete a note and the NOTE OFF that ends it, the earlier note runs on to the next trig or NOTE OFF, as on the machine (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step"});
+Keys.bind({id:"roll-delete-note",scope:"seq",area:"Roll",keys:["note"],group:"Pattern",does:"Click a note: delete it (one undo step). Drag it: move it. To select it: ⌘-click (then ↑ / ↓ its pitch, ⇧ an octave)"});
 Keys.bind({id:"lane-draw",scope:"seq",area:"Lock lane",keys:["lock lane"],group:"Pattern",does:"Drag over the bars: lock the lane's parameter on each step with a trig"});
 Keys.bind({id:"lane-erase",scope:"seq",area:"Lock lane",keys:["lock lane"],mod:"alt",group:"Pattern",does:"Drag: erase locks"});
 Keys.bind({id:"lane-clear-all",scope:"seq",area:"Lock lane",keys:["lock lane clear"],mod:"alt",group:"Pattern",does:"Click: clear every lock of the track (all its parameters)"});
@@ -7436,8 +7884,8 @@ function stepShown(prev){if(S.step===prev)return;const pp=Math.floor(S.step/16);
  if(pp!==stepPage){stepPage=pp;$$(".pl").forEach(b=>b.classList.toggle("plnow",+b.dataset.plp===pp&&S.playing))}
  if(S.follow&&S.ws==="seq"&&!S.viewAll&&pp!==S.page&&!laneDraw&&!menuOpen()){S.page=pp;followPage()}
  $("#tempoled").classList.toggle("on",S.step%4===0);setPos();queueMicrotask(movePH);
- if(S.ws==="perform"){const act=[0,1,2,3,4,5].filter(i=>{const st=S.tracks[i].steps[S.step];return st&&!st.off&&st.a&&audible(i)&&(S.mode!=="poly"||i===asgT())});flashTracks(act)}
- if(S.ws==="mix"&&S.playing&&S.step>=0)DeskTrig.light([0,1,2,3,4,5].filter(i=>{const st=S.tracks[i].steps[S.step];return st&&!st.off&&st.a&&audible(i)}));
+ if(S.ws==="perform"){const act=synthT().filter(i=>{const st=S.tracks[i].steps[S.step];return st&&!st.off&&st.a&&audible(i)&&(S.mode!=="poly"||i===asgT())});flashTracks(act)}
+ if(S.ws==="mix"&&S.playing&&S.step>=0)DeskTrig.light(synthT().filter(i=>{const st=S.tracks[i].steps[S.step];return st&&!st.off&&st.a&&audible(i)}));
  if((S.ws==="seq"||S.ws==="sound")&&S.playing&&S.step>=0){const own=side().filter(i=>{const st=trk(i).steps[S.step];return st&&!st.off&&(isMidiT(i)||st.a)&&audible(i)});railLamps(own);railLamps(fwdTargets(own).filter(i=>side().includes(i)),"trig2")}}
 /* I-028 (Discord 2026-10-12): on Sequence and Sound a rail track's number lights while its trig plays (the step
    telemetry and the pattern, no audio), as the Perform page's lamps; every lamp of a step in one frame */
@@ -7446,7 +7894,7 @@ const RailLamps={due:null,off:new Map()};
    Trig position, trigpos: the source's own trig makes the target play, and on to that track's own target) */
 function railLamps(ts,cls="trig"){if(!ts.length)return;const first=!RailLamps.due;RailLamps.due=RailLamps.due||new Map();for(const i of ts)RailLamps.due.set(i+cls,[i,cls]);if(!first)return;
  requestAnimationFrame(()=>{const due=RailLamps.due;RailLamps.due=null;for(const[k,[i,c]]of due){const l=$(`#rail .th[data-sel="${i}"]`);if(!l)continue;l.classList.add(c);clearTimeout(RailLamps.off.get(k));RailLamps.off.set(k,setTimeout(()=>$(`#rail .th[data-sel="${i}"]`)?.classList.remove(c),110))}})}
-function fwdTargets(own){const out=new Set();for(const i of own){let c=i;for(let h=0;h<6;h++){const j=isMidiT(c)?null:trk(c).trigpos;if(j==null||j===i||out.has(j))break;out.add(j);c=j}}return[...out].filter(j=>!own.includes(j)&&audible(j))}
+function fwdTargets(own){const out=new Set();for(const i of own){let c=i;for(let h=0;h<16;h++){const j=isMidiT(c)?null:trk(c).trigpos;if(j==null||j===i||out.has(j))break;out.add(j);c=j}}return[...out].filter(j=>!own.includes(j)&&audible(j))}
 /* the playhead's page while following: the sequencer only (renderPage's work for it), not the whole page */
 function followPage(){const sl=$("#seqscroll")?.scrollLeft||0;renderSeq();const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));movePH(false)}
 function stepMs(){const m={"1X":1,"2X":2,"3/4X":.75,"3/2X":1.5}[S.mult];return 60000/S.bpm/4/m}
@@ -7491,7 +7939,7 @@ function togglePlay(){if(HOST.togglePlay)return HOST.togglePlay();if(!S.playing&
 const FOCUS_KEYS=["g","n","t","i","l","gv"];
 function focusedValue(){const el=document.activeElement,d=el&&el.dataset;if(!d||(d.g==null&&d.gv==null)||!$("#main")?.contains(el))return null;return FOCUS_KEYS.filter(k=>d[k]!=null).map(k=>`[data-${k}="${d[k]}"]`).join("")}
 function render(){const f=focusedValue();renderPage();if(f){const el=document.querySelector("#main "+f);if(el&&document.activeElement!==el)el.focus({preventScroll:true})}}
-function renderPage(){closePicker();closeK();const sl=$("#seqscroll")?.scrollLeft||0;renderTop();{const m=(S.ws==="seq"||S.ws==="sound")&&S.side==="midi";if(!m&&S.sel>5)S.sel-=6;if(m&&S.sel<6)S.sel+=6}const full=["mix","perform","song","control"].includes(S.ws);
+function renderPage(){closePicker();closeK();const sl=$("#seqscroll")?.scrollLeft||0;renderTop();{const m=(S.ws==="seq"||S.ws==="sound")&&S.side==="midi";S.sel=sideT(S.sel,m)}const full=["mix","perform","song","control"].includes(S.ws);
  $("#body").className="body "+(full?"full ":"")+"ws-"+S.ws;document.documentElement.classList.toggle("songpage",S.ws==="song");$("#rail").hidden=full;if(!full)renderRail();renderSub();
  ({control:renderControl,seq:renderSeq,sound:renderSound,mix:renderMix,perform:renderPerform,song:renderSong})[S.ws]();if(S.ws!=="perform")closeMap();
  const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));if(S.learn)document.body.classList.add("learn");movePH(false);polyFollows();mixMetersSync()}
@@ -7506,14 +7954,16 @@ function polyFollows(){if(S.mode!=="poly"){S.polyT=null;return}
 function setPlate(v){S.plate=v;document.documentElement.dataset.plate=v;try{localStorage.setItem("mmeditor.plate",v)}catch(_){}
  if(v==="mk1"){const bad=S.tracks.filter(t=>MACH[t.m].mk2);if(bad.length)toast(`MKI: ${bad.map(t=>t.m).join(", ")} needs a MKII. It would load as nothing on a MKI.`);else toast("MKI: the light-blue LCD; no user waveforms, no DPRO-DDRW or DPRO-DENS.")}
  if(v==="mk2")toast("MKII: the bluish-white LCD, plus user waveforms and the DigiPRO draw machines.");
+ if(v==="mk2d")toast("MKII DARK: the MKII on a black plate, as the Machinedrum Editor's.");
  render();redraw()}
-(()=>{let v=null;try{v=localStorage.getItem("mmeditor.plate")}catch(_){}if(!["mk1","mk2"].includes(v))v="mk2";S.plate=v;document.documentElement.dataset.plate=v})();
+/* the first time: dark where the computer is, as the Machinedrum Editor */
+(()=>{let v=null;try{v=localStorage.getItem("mmeditor.plate")}catch(_){}if(!PLATES[v])v=matchMedia("(prefers-color-scheme: dark)").matches?"mk2d":"mk2";S.plate=v;document.documentElement.dataset.plate=v})();
 document.fonts&&document.fonts.ready.then(()=>{if(S.ws==="seq"){fitLane();drawSlides()}redraw();alignLock()});
 if(window.ResizeObserver)new ResizeObserver(()=>{if(S.ws==="seq"){fitLane();alignLock()}}).observe(document.getElementById("main"));
 addEventListener("resize",()=>{if(S.ws==="seq"){fitLane();drawSlides();alignLock()}redraw()});
 
 /* deep links: #ws=sound&t=3&dock=arp&plate=mk1&mode=multi */
-(()=>{const q=new URLSearchParams(location.hash.slice(1));if(q.get("plate")){S.plate=q.get("plate");document.documentElement.dataset.plate=S.plate}if(q.get("ws"))S.ws=q.get("ws");if(q.get("side")==="midi")S.side="midi";{const t=(q.get("t")?+q.get("t")-1:0)+((S.ws==="seq"||S.ws==="sound")&&S.side==="midi"?6:0);S.sel=t;select(t)}if(q.get("dock"))S.dock=q.get("dock");if(q.get("mode"))S.mode=q.get("mode");if(q.get("mt"))S.multi.mode=+q.get("mt");if(q.get("all"))S.viewAll=true;autoRange(S.sel)})();
+(()=>{const q=new URLSearchParams(location.hash.slice(1));if(PLATES[q.get("plate")]){S.plate=q.get("plate");document.documentElement.dataset.plate=S.plate}if(q.get("ws"))S.ws=q.get("ws");if(q.get("side")==="midi")S.side="midi";{const k=sideT(q.get("t")?+q.get("t")-1:0,(S.ws==="seq"||S.ws==="sound")&&S.side==="midi"),t=trk(k)?k:0;S.sel=t;select(t)}if(q.get("dock"))S.dock=q.get("dock");if(q.get("mode"))S.mode=q.get("mode");if(q.get("mt"))S.multi.mode=+q.get("mt");if(q.get("all"))S.viewAll=true;autoRange(S.sel)})();
 /* ===== The view's side for a host (P6) =====
    A host reads the view through values (never its state) and sets it through named setters; what
    its engine cannot do it says with disable(capability, reason). */
@@ -7569,6 +8019,7 @@ function show(v,all){
  let doc=false,top=false,seq=false;
  if(v){const was=SHOWN;SHOWN=v;
   /* o[k] = a copy of x, unless the view has none or showed the same last time */
+  if(v.tracks&&setSynthTracks(v.tracks.length>6?16:6)){SHOWN=was;show(v,true);return}
   const put=(o,k,x,y)=>{if(x===undefined||sameV(x,y))return false;o[k]=copyV(x);return true};
   for(const[k,f] of [["tracks",[...KIT_F,...SEQ_F]],["midi",[...MIDI_KIT_F,...SEQ_F]]])if(v[k])v[k].forEach((x,t)=>{const y=was[k]?.[t]||{};for(const n of f)if(put(S[k][t],n,x[n],y[n])){doc=true;if(SEQ_F.includes(n))seq=true}});
   for(const k of["len","mult","swingAmt","patTrn","locks"])if(put(S,k,v[k],was[k])){doc=true;seq=true}
@@ -7581,14 +8032,15 @@ function show(v,all){
   if(put(S,"song",v.song,was.song)||v.song!==undefined&&v.songSlot!==was.songSlot){S.songSlot=v.songSlot;S.songSel=Math.min(S.songSel||0,S.song.length-1);doc=true}
   if(put(S,"songs",v.songs,was.songs)&&S.ws==="song")doc=true;	/* the song slots' names are on the Song page only: the 24 songs read at the start redraw no other */
   if(put(S,"mmap",v.mmap,was.mmap)){S.mmapSel=Math.min(S.mmapSel||0,S.mmap.length-1);doc=true}
-  /* the machine's own mutes (T1-T6, M1-M6; null: not known) */
-  const solo=[...S.tracks,...S.midi].some(x=>x.solo);
-  if(v.mutes&&!solo)v.mutes.forEach((m,i)=>{if(m!=null&&m!==was.mutes?.[i]&&!!trk(i).mute!==m){trk(i).mute=m;doc=true}});
+  /* the machine's own mutes (by track number; null: not known). The machine can come before the kit: T7-T16 are not there
+     yet then, and get theirs when they are, since setSynthTracks shows the whole view again */
+  const solo=allTr().some(x=>x.solo);
+  if(v.mutes&&!solo)v.mutes.forEach((m,i)=>{if(m!=null&&trk(i)&&m!==was.mutes?.[i]&&!!trk(i).mute!==m){trk(i).mute=m;doc=true}});
   /* POLY is the machine's audio mode; the keyboard's other modes are the page's */
   if(v.poly!=null&&v.poly!==was.poly){const m=v.poly?"poly":S.mode==="poly"?"normal":S.mode;if(m!==S.mode){S.mode=m;doc=true}}
   /* 0.6 wave 9: POLY's track is the machine's track in focus. The page follows it (a reload, POLY or TRACK pressed on
      the machine, a refused move): its track is selected, and nothing is pressed for it (polyFollows) */
-  if(S.mode==="poly"&&v.focus!=null&&v.focus!==S.polyT){S.polyT=v.focus;if(asgT()!==v.focus)S.sel=isMidiT(S.sel)&&(S.ws==="seq"||S.ws==="sound")?v.focus+6:v.focus;doc=true}
+  if(S.mode==="poly"&&v.focus!=null&&trk(v.focus)&&v.focus!==S.polyT){S.polyT=v.focus;if(asgT()!==v.focus)S.sel=isMidiT(S.sel)&&(S.ws==="seq"||S.ws==="sound")?sideT(v.focus,true):v.focus;doc=true}
   if(doc)pruneLocks();
   if(seq)autoRange(S.sel)}
  if(top)renderTop();
@@ -7610,7 +8062,7 @@ function setRecord(mode,at=-1){const was=S.recMode;S.recMode=mode;S.rec=mode==="
 /* an engine state's LCD label: [text, led "on" | "blink" | "off", tooltip] */
 function setEngineLabel(st,label){ENG[st]=label;if(S.eng===st)setEng(st)}
 /* a host's engine map ([{id, label, available, reason}]) in the engine menu, before the menu's own entries */
-function setEngines(list,current){const sel=$("#engsel");if(!sel)return;const own=["audio","global","rom","import","export","reset","memoryKeep","followPlayed","autoReceive","plate"];
+function setEngines(list,current){const sel=$("#engsel");if(!sel)return;const own=["audio","global","rom","file-open","file-save","file-save-as","import","export","reset","memoryKeep","followPlayed","autoReceive","plate"];
  for(const o of [...sel.options])if(!own.includes(o.value)&&!list.some(e=>e.id===o.value))o.remove();
  const first=[...sel.options].find(o=>own.includes(o.value))||null;
  for(const e of list){let o=sel.querySelector(`option[value="${e.id}"]`);if(!o){o=document.createElement("option");o.value=e.id}sel.insertBefore(o,first);o.textContent=e.label;o.disabled=!e.available;o.title=e.available?"":e.reason||""}
@@ -7687,7 +8139,7 @@ Boot.host={chooseRom:()=>{if(HOST.chooseRom)return HOST.chooseRom();Boot.rom({ok
 document.addEventListener("contextmenu",e=>{if(!HOST.menu||!DeskMenu.wantsEditor(e))return;e.preventDefault();HOST.menu(e.clientX,e.clientY)});
 window.MMView={
  /* values */
- audible,soloed:()=>[...S.tracks,...S.midi].some(x=>x.solo),engReady,asgT,noteName,pname,machName,kitName,
+ audible,soloed:()=>allTr().some(x=>x.solo),engReady,asgT,tLabel,noteName,pname,machName,kitName,
  gated:()=>Object.keys(NA_SEL),
  busy:busyNow,
  sel:()=>S.sel,mode:()=>S.mode,playing:()=>S.playing,step:()=>S.step,tempo:()=>S.bpm,engineState:()=>S.eng,kitState:()=>S.kitState,

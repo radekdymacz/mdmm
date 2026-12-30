@@ -3,7 +3,7 @@
    what a note of a length is on the machine, measured on the firmware (mmDeskFirmwareTest notelength, lenprobe): a
    synth note sounds to the track's next NOTE OFF or trig, round the pattern's end; a MIDI note LEN ticks (6 a step),
    cut there too, LEN 127 until a NOTE OFF. Checked: where a note ends, the steps a length writes (the same rows the
-   firmware test stores and plays), a removed note leaving a gap the one before it runs on through (no NOTE OFF), the steps a selection of a
+   firmware test stores and plays), a removed note taking its own NOTE OFF along, the steps a selection of a
    note takes, and the words of a length.
      node mmRollTest.js */
 const fs = require("fs"), path = require("path"), vm = require("vm");
@@ -70,24 +70,30 @@ const show = (a, len) => a.slice(0, len).map((x, i) => x ? i + (x.off ? ":OFF" :
 	check(same(R.setLen(m, 64, 0, 24, { kitLen: 127 }), { steps: [[24, OFF]], len: null, L: 24 }), "MIDI, 24 steps on a kit LEN of 127: the NOTE OFF only");
 }
 
-/* ---- removing a note (I-037, 0.8: as the machine: its own step goes and nothing else is written or taken away) ---- */
+/* ---- removing a note: its step and the NOTE OFF that ends it; the ones it was drawn over are back, one set by hand stays ---- */
 {
 	const a = steps(16, { 0: N(48), 3: N(50), 5: OFF, 9: N(52) });
 	let r = R.remove(a, 16, 3);
-	check(same(r, [[3, null]]), "the review's case {0 3 5:OFF 9}, remove 3: only step 3; the NOTE OFF on 5 stays (no new one, none taken away)");
+	check(same(r, [[3, null], [5, null]]), "{0 3 5:OFF 9}, remove 3: the note and its NOTE OFF on 5");
 	const after = apply(a, r);
-	check(after[5]?.off && R.end(after, 16, 0) === 5, "the earlier note now sounds on to the NOTE OFF on step 6");
+	check(R.end(after, 16, 0) === 9, "the earlier note now sounds on to the next trig");
+	check(same(R.remove(a, 16, 3, { keep: k => k === 5 }), [[3, null]]), "a NOTE OFF set by hand stays");
+	check(same(R.remove(a, 16, 3, { off: 5, over: [3, 7] }), [[3, OFF], [5, null], [7, OFF]]), "drawn over NOTE OFFs on 3 and 7: they are back, its own goes");
+	check(same(R.remove(a, 16, 3, { off: 5, over: [5] }), [[3, null]]), "its end was a NOTE OFF already: it stays");
+	check(same(R.remove(a, 16, 3, { off: 5, over: [12] }), [[3, null], [5, null]]), "one past the next trig is not put back: it would end another note");
+	check(same(R.remove(a, 16, 3, { off: 7, over: [] }), [[3, null], [5, null]]), "the NOTE OFF its drawing left is no longer there: the one that ends it goes");
+	check(same(R.remove(a, 16, 3, { held: false }), [[3, null]]), "a MIDI note that ends by its LEN: no NOTE OFF is its own");
 	check(same(R.remove(a, 16, 9), [[9, null]]), "after a NOTE OFF: just gone");
 	const b = steps(16, { 0: N(48), 4: N(50) });
 	check(same(R.remove(b, 16, 0), [[0, null]]), "the first note when the last one runs round into it: just gone, no NOTE OFF");
 	check(same(R.remove(steps(16, { 4: N(50) }), 16, 4), [[4, null]]), "a track's only note: gone");
 	const w = steps(16, { 12: N(48), 14: N(50), 2: OFF });
 	r = R.remove(w, 16, 14);
-	check(same(r, [[14, null]]) && R.end(apply(w, r), 16, 12) === 18, "wrap-around: {12, 14, OFF on 3}: removing 14 keeps the NOTE OFF on 3, the note on 13 sounds round the end to it (18)");
+	check(same(r, [[14, null], [2, null]]), "wrap-around: {12, 14, OFF on 3}: removing 14 takes its NOTE OFF on 3");
 	r = R.remove(steps(16, { 12: N(48), 2: OFF, 5: N(50) }), 16, 12);
-	check(same(r, [[12, null]]), "wrap-around: the removed note's own NOTE OFF (round the end) stays too");
+	check(same(r, [[12, null], [2, null]]), "wrap-around: the removed note's own NOTE OFF, round the end, goes too");
 	const c = steps(16, { 4: { n: [60, 64, 67], a: 1, f: 1, l: 1 }, 8: OFF });
-	check(same(R.remove(c, 16, 4), [[4, null]]), "a chord step: the whole step goes, its NOTE OFF stays");
+	check(same(R.remove(c, 16, 4), [[4, null], [8, null]]), "a chord step: the whole step goes, and its NOTE OFF");
 	const m = steps(16, { 0: N(60), 8: N(62) });
 	check(same(R.remove(m, 16, 8), [[8, null]]), "MIDI: gone, no NOTE OFF whatever the LEN of the note before");
 }

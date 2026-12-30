@@ -48,6 +48,11 @@ namespace deskCore
 		// know (the plug-in's own table has it, or nobody does): the caller answers it.
 		bool onPageMessage(const Value& _message)
 		{
+			if(m_filter && m_filter(_message))
+			{
+				flush();
+				return true;
+			}
 			const auto* spec = Model::commands().find(opOf(_message));
 			if(!spec)
 				return false;
@@ -119,6 +124,11 @@ namespace deskCore
 
 		// B-019: every SysEx the machine sends, after the adapter had it (a .syx import's read-back). Unset: none.
 		void setSysexTap(std::function<void(const Bytes&)> _tap) { m_sysexTap = std::move(_tap); }
+
+		// Before the model's commands: a command the plug-in answers itself (true), the page's or a learned pad's (the
+		// transport and tempo with Ableton Link on, mdLinkSession.h). Unset: none.
+		void setFilter(std::function<bool(const Value&)> _filter) { m_filter = std::move(_filter); }
+		bool isPlaying() const { return learnPlaying(); }
 
 		void tick()
 		{
@@ -276,6 +286,7 @@ namespace deskCore
 		std::function<double()> m_nowMs;
 		std::function<void()> m_ready;
 		std::function<void(const Bytes&)> m_sysexTap;
+		std::function<bool(const Value&)> m_filter;
 		Core<Model> m_core;
 		std::unique_ptr<Adapter> m_machine;
 		LearnGestures m_learnGestures;

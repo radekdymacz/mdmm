@@ -141,19 +141,30 @@ function libAct(a) {
 
 /* what the library shows is the documents' and the machine's */
 Bridge.onMessage(m => {
+	if (m.type === "doc" || m.type === "machine" || m.type === "telemetry") Beat.follow();
 	if ((LIB.open || Shelf.open) && (m.type === "doc" || m.type === "machine")) setTimeout(() => { drawLib(); Shelf.draw(); }, 30);
 });
 
+/* ----- New beat and Duplicate (deskBeat.js) ----- */
+/* a kit that can be taken: no machine on any track, and no pattern with trigs plays it */
+const kitFree = k => { const d = Docs.kits[k]; return !!d && k !== currentKitSlot() && d.tracks.every(t => t.machine === "GND-EMPTY") && !Object.keys(Docs.patterns).some(p => Docs.patterns[p].kit === k && hasPat(+p)); };
+Beat.connect({ kits: 64, name: 16, loadOp: "kitLoad",
+	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, kit: currentKitSlot(), edited: V.kitState === "edited", links: V.mode === "EXTENDED", undo: V.undoCount, waiting: 0 }),
+	pattern: p => ({ loaded: !!Docs.patterns[p], has: hasPat(p) }), kit: k => ({ loaded: kitLoaded(k), free: kitFree(k), name: kDisp(k) }),
+	settled: (kind, slot) => !["pending", "tracked"].includes(Docs.sources[kind + ":" + slot]), settle: () => 40, mark: () => JSON.stringify(workingKitOf(Docs)?.doc), say: toast, changed: () => { V = view(); redraw(); Shelf.draw(); } });
+Keys.bind({ id: "new-beat", short: "New beat", scope: "any", keys: ["N"], code: "KeyN", group: "Anywhere", does: "New beat: the next free pattern, with a kit of its own", when: () => !!V.loaded, run: () => Shelf.beat(false) });
+Keys.bind({ id: "duplicate-pattern", short: "Duplicate pattern", scope: "any", keys: ["N"], code: "KeyN", mod: "alt", group: "Anywhere", does: "Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end", when: () => !!V.loaded, run: () => Shelf.beat(true) });
+
 /* ----- the shelf under the top bar (deskShelf.js): the same slots and the same commands, 16 patterns and 16 kits at a time ----- */
 Shelf.connect({ kits: 64, ready: () => !!V.loaded,
-	now: () => ({ pat: V.pat, queued: V.queued, playing: V.playing, song: V.songMode === true, kit: V.kit, edited: V.kitState === "edited" }),
+	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, song: V.songMode === true, kit: V.kit, edited: V.kitState === "edited" }),
 	pattern(p) {
 		const d = Docs.patterns[p], steps = Array(16).fill(false); if (d) for (const t of d.tracks) for (const s of t.trigs) if (s < 16) steps[s] = true;
 		return { name: patName(p), loaded: !!d, has: hasPat(p), len: d ? patLen(p) : 16, kit: d && V.mode === "EXTENDED" ? d.kit : null, steps };
 	},
 	kit: k => ({ name: kDisp(k), loaded: kitLoaded(k), empty: kitEmpty(k) }),
 	goPattern: (p, now) => { if (now) cmd("select", { p, now: true }); else goPattern(p); },
-	loadKit: k => kitLoad(k), saveKit: () => saveKit(), all: kind => toggleLib(kind), resized: () => redraw(),
+	loadKit: k => kitLoad(k), saveKit: () => saveKit(), all: kind => toggleLib(kind), resized: () => { redraw(); alignLock(); },
 	tips: { now: escH(PTIP.now), save: escH(KTIP.save), kit: "Over unsaved edits the editor asks first" } });
 
 /* ----- mouse ----- */
@@ -193,12 +204,12 @@ document.addEventListener("drop", e => {
 document.addEventListener("dragend", () => { if (!LIB.drag && !$$("#libpop .dragging").length) return; LIB.drag = null; drawLib(true); });
 
 /* ----- keyboard (capture, so the panel owns its keys while it is open) ----- */
-[["Enter / Space on KIT or the pattern", "", "Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"], ["Arrows", "", "Move (kits: without loading)"], ["Enter", "", "Kits: load (a click loads too). Patterns: queue"],
+[["Enter on KIT or the pattern", "", "Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)"], ["Arrows", "", "Move (kits: without loading)"], ["Enter", "", "Kits: load (a click loads too). Patterns: queue"],
  ["A–H", "", "Patterns: jump to a bank"], ["F2", "", "Kits: rename (or click the selected kit's name)"], ["Delete", "", "Clear the slot"],
  ["C / V", "cmd", "Copy / paste the slot"], ["Z", "cmd", "Undo a paste, clear or rename"], ["Escape", "", "Close"]]
 	.forEach(([k, m, d], i) => Keys.bind({ id: ["lib-open", "lib-move", "lib-load", "lib-bank", "lib-rename", "lib-clear", "lib-copy-paste", "lib-undo", "lib-close"][i], scope: "library", keys: [k], mod: m, group: "Kit library, pattern chooser", does: d }));
 document.addEventListener("keydown", e => {
-	if (!LIB.open) { if ((e.key === "Enter" || e.key === " ") && (e.target.id === "kitf" || e.target.id === "pat")) { e.preventDefault(); e.stopImmediatePropagation(); Shelf.press(e.target.id === "kitf" ? "kit" : "pat", e, true); } return; }
+	if (!LIB.open) { if (e.key === "Enter" && (e.target.id === "kitf" || e.target.id === "pat")) { e.preventDefault(); e.stopImmediatePropagation(); Shelf.press(e.target.id === "kitf" ? "kit" : "pat", e, true); } return; }
 	if (!$("#dlg").hidden) return;
 	if (e.target.id === "lsin") { if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); finishRename(e.key === "Enter"); } e.stopImmediatePropagation(); return; }
 	if (e.key === "Enter" && e.target.closest?.("#libpop button:not(.ls)")) { e.stopImmediatePropagation(); return; }	/* a button's own: Enter presses it */
@@ -210,7 +221,7 @@ document.addEventListener("keydown", e => {
 	else if (key === "Delete" || key === "Backspace") (kit ? kitClear : patClear)(LIB.sel);
 	else if (mod && (key === "c" || key === "C")) (kit ? kitCopy : patCopy)(LIB.sel);
 	else if (mod && (key === "v" || key === "V")) (kit ? kitPaste : patPaste)(LIB.sel);
-	else if (mod && (key === "z" || key === "Z")) { cmd(e.shiftKey ? "redo" : "undo"); }
+	else if (mod && (key === "z" || key === "Z")) { if (e.shiftKey) cmd("redo"); else undoLast(); }
 	else if (!kit && !mod && !e.altKey && /^[a-h]$/i.test(key)) { LIB.sel = "abcdefgh".indexOf(key.toLowerCase()) * 16 + (LIB.sel & 15); drawLib(true); }
 	else h = false;
 	if (h) { e.preventDefault(); e.stopImmediatePropagation(); }

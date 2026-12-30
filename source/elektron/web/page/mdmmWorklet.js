@@ -35,6 +35,7 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 	receive(d) {
 		const m = this.m;
 		if (d.seen) { this.unseen = false; return; }
+		if (d.tick != null) { this.idle(d.tick); return; }	/* also one of 0 frames */
 		if (d.gain != null) { m._mdmm_machine_gain(d.gain); return; }
 		if (this.wait) { this.wait.after.push(d); return; }	/* what comes later stays later */
 		if (d.together != null) {
@@ -47,16 +48,26 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 			m._mdmm_machine_receive(p.length);
 		}
 	}
+	/* the sound has not started (a browser waits for the first click or key): the page's ticks keep the machine going, unheard */
+	idle(frames) {
+		if (Date.now() - (this.heard || 0) < 200) return;
+		this.meet();
+		for (let left = Math.min(frames, 4096); left > 0; left -= 128) this.m._mdmm_machine_render(0, 128);
+		this.take();
+	}
+	/* packets for both machines, once both have their part */
+	meet() {
+		const w = this.wait;
+		if (!w || !(together.get(w.id) >= w.of || !--w.left)) return;	/* 0.3 s without the other: alone */
+		this.wait = null;
+		this.receive(w.packets);
+		for (const d of w.after) this.receive(d);
+	}
 	process(inputs, outputs) {
 		const m = this.m, out = outputs[0], n = out[0].length;
 		if (!m) return true;
-		const w = this.wait;
-		if (w && (together.get(w.id) >= w.of || !--w.left)) {	/* 0.3 s without the other: alone */
-			this.wait = null;
-			this.receive(w.packets);
-			for (const d of w.after) this.receive(d);
-		}
-		const t0 = Date.now(), input = inputs[0];
+		this.meet();
+		const t0 = this.heard = Date.now(), input = inputs[0];
 		if (input && input.length) {
 			const at = m._mdmm_machine_input() >> 2;
 			m.HEAPF32.set(input[0], at);
@@ -67,15 +78,18 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 		for (let c = 0; c < out.length; c++) out[c].set(m.HEAPF32.subarray(at + c * n, at + (c + 1) * n));
 		if (++this.quanta >= QUANTA_PER_TAKE) {
 			this.quanta = 0;
-			const facts = !this.unseen;	/* a slow page gets fewer of them, not a queue that grows */
-			m._mdmm_machine_take(facts ? 1 : 0);
-			this.unseen = true;
-			const packets = [];
-			for (let s; (s = m._mdmm_next());) { const p = m._mdmm_packet(); packets.push(m.HEAPU8.slice(p, p + s)); }
-			if (packets.length) this.port.postMessage({ packets, facts }, packets.map(p => p.buffer));
+			this.take();
 		}
 		this.measure(t0);
 		return true;
+	}
+	take() {
+		const m = this.m, facts = !this.unseen;	/* a slow page gets fewer of them, not a queue that grows */
+		m._mdmm_machine_take(facts ? 1 : 0);
+		this.unseen = true;
+		const packets = [];
+		for (let s; (s = m._mdmm_next());) { const p = m._mdmm_packet(); packets.push(m.HEAPU8.slice(p, p + s)); }
+		if (packets.length) this.port.postMessage({ packets, facts }, packets.map(p => p.buffer));
 	}
 	/* The scope has only the clock in whole milliseconds: over a second its rounding averages out. */
 	measure(t0) {

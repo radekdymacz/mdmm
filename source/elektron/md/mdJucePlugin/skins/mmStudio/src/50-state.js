@@ -3,6 +3,8 @@
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
 function clamp(v,a=0,b=127){return Math.max(a,Math.min(b,v))}
 const newArp=()=>({MODE:0,PLAY:1,SPD:6,RNGE:1,OJMP:0,amp:1,flt:1,lfo:1,len:8,rhy:Array(16).fill(true),ofs:Array(16).fill(0)});
+/* the engine menu's PLATE key goes round these; only mk1 is another model (no user waveforms, no DPRO-DDRW or DENS) */
+const PLATES={mk1:"MKI",mk2:"MKII",mk2d:"MKII DARK"};
 const newAssign=()=>({mirr:true,hpf:true,lpf:true,tabs:{"JOY RL":[{pg:3,d:1,add:88},{pg:2,d:5,add:64}],"JOY U":[{pg:5,d:7,add:94},{pg:3,d:3,add:64}],"JOY D":[{pg:3,d:0,add:40},{pg:2,d:5,add:64}],VEL:[{pg:2,d:5,add:84},{pg:3,d:7,add:64}],KEY:[{pg:3,d:0,add:64},{pg:3,d:1,add:64}]}});
 const LEV_DEF=100;/* the level a new track has (newTrack, the cleared kit) */
 /* B-175, B-176: the firmware's own start values per machine (mmNewKitDefaultsFirmwareTest, 0x5B with init): raw bytes, an enumeration's index; unused slots 0 */
@@ -26,14 +28,28 @@ const S={ws:"seq",sel:0,side:"int",len:16,mult:"1X",swingAmt:50,playing:false,st
    pattern on kit 1. The machine's documents fill it (MMView.show); the browser mockup's example is its own
    (doc/modern-ux/mm-mockup/demo/126-example.js), never the plug-in's. */
 S.tracks=Array.from({length:6},()=>newTrack("GND-SIN",machName("GND-SIN")));
+/* Our own engine plays sixteen synth tracks (the view's tracks say it: setSynthTracks); a real machine and its OS six.
+   Track numbers, on the whole page: 0-5 T1-T6, 6-11 M1-M6, 12-21 T7-T16. S.tracks is kept by track number, so with
+   sixteen it has no entries 6-11 (map, forEach, some and filter pass over them). */
+function setSynthTracks(n){const now=S.tracks.length>6?16:6;if(n===now)return false;
+ if(n===6)S.tracks.length=6;else for(let t=12;t<22;t++)S.tracks[t]=newTrack("GND-SIN",machName("GND-SIN"));
+ for(const k of[...S.locks.keys()])if(+k.split("|")[0]>=12)S.locks.delete(k);S.stepSel=null;S.marks?.clear();
+ if(S.sel>=12&&n===6)S.sel=0;return true}
 S.midi=[1,2,3,4,5,6].map(k=>newMidi([10,3,4,5,6,7][k-1]));
 S.patKit=Array(128).fill(0);
 
 /* ===== Model helpers ===== */
-const trk=t=>t<6?S.tracks[t]:S.midi[t-6];
-const isMidiT=t=>t>=6;
-const tLabel=t=>t<6?"T"+(t+1):"M"+(t-5);
-function side(){return(S.ws==="seq"||S.ws==="sound")&&S.side==="midi"?[6,7,8,9,10,11]:[0,1,2,3,4,5]}
+const isMidiT=t=>t>=6&&t<12;
+const trk=t=>isMidiT(t)?S.midi[t-6]:S.tracks[t];
+const placeT=t=>t<6?t:t-6;	/* a synth track's place, 0-15 */
+const tLabel=t=>isMidiT(t)?"M"+(t-5):"T"+(placeT(t)+1);
+const more=()=>S.tracks.length>6;	/* are there T7-T16? */
+const synthT=()=>more()?[0,1,2,3,4,5,12,13,14,15,16,17,18,19,20,21]:[0,1,2,3,4,5],midiT=()=>[6,7,8,9,10,11];
+const allT=()=>[...Array(more()?22:12).keys()],allTr=()=>allT().map(trk);	/* by track number */
+const beforeT=t=>t===12?5:t-1;	/* the synth track before t (NEIBOR, PRCH) */
+/* the track a switch between the synth and the MIDI side selects: M1-M6 under T1-T6, T7-T12, T13-T16 */
+const sideT=(t,midi)=>midi===isMidiT(t)?t:midi?6+placeT(t)%6:t-6;
+function side(){return(S.ws==="seq"||S.ws==="sound")&&S.side==="midi"?midiT():synthT()}
 function pagesOf(t){return isMidiT(t)?["MID"]:PAGES}
 function pnames(t,pg){if(pg==="SYN")return MACH[trk(t).m].p;return FIXED[pg]}
 function pname(t,pid){const[pg,i]=pid.split(".");return pnames(t,pg)[+i]||null}
@@ -50,11 +66,14 @@ const maxOf=m=>m.en?m.en.length-1:m.max;
 function fmt(m,v){if(v==null)return"—";if(m.tab){const e=tabAt(m.tab,v);return e.n?e.t+" "+e.n:e.t}if(m.en)return m.en[clamp(v,0,m.en.length-1)];if(m.signed){const d=v-64;return(d>0?"+":"")+d}return String(v)}
 function getP(t,pid){const[pg,i]=pid.split(".");return trk(t).v[pg]?.[+i]}
 function lkKey(t,pid){return t+"|"+pid}
-function setLock(t,pid,s,v,quiet){const k=lkKey(t,pid);if(!S.locks.has(k)){if(S.locks.size>=62){if(!quiet)toast("All 62 locked parameters are in use. Clear one before you lock a new parameter.");return false}S.locks.set(k,new Map())}S.locks.get(k).set(s,v);return true}
+/* the lock rows a track shares: the machine's 62 for its twelve tracks, 62 more for T7-T12 and for T13-T16 */
+const lockPool=t=>t<12?0:t<18?1:2,LOCKPOOL=["over all twelve tracks","over T7 to T12","over T13 to T16"];
+function locksUsed(t){const p=lockPool(t);let n=0;for(const k of S.locks.keys())if(lockPool(+k.split("|")[0])===p)n++;return n}
+function setLock(t,pid,s,v,quiet){const k=lkKey(t,pid);if(!S.locks.has(k)){if(locksUsed(t)>=62){if(!quiet)toast("All 62 locked parameters are in use. Clear one before you lock a new parameter.");return false}S.locks.set(k,new Map())}S.locks.get(k).set(s,v);return true}
 function stepLocked(t,s){for(const[k,m] of S.locks)if(+k.split("|")[0]===t&&m.has(s))return true;return false}
 function trackLockPids(t){return[...S.locks.keys()].filter(k=>+k.split("|")[0]===t).map(k=>k.split("|")[1])}
 function clearStepLocks(t,s){for(const[k,m] of [...S.locks])if(+k.split("|")[0]===t){m.delete(s);if(!m.size)S.locks.delete(k)}}
-function audible(t){const all=[...S.tracks,...S.midi],any=all.some(x=>x.solo);return any?trk(t).solo:!trk(t).mute}
+function audible(t){const all=allTr(),any=all.some(x=>x.solo);return any?trk(t).solo:!trk(t).mute}
 function stepKind(st){if(!st)return null;if(st.off)return"off";if(st.a&&st.f&&st.l)return"full";if(!st.a&&!st.f&&!st.l)return"trigless";return"part"}
 /* LED colour the way the hardware shows it for the current TRIG SELECT */
 function lampOf(t,st){if(!st)return"";if(st.off)return"y";if(isMidiT(t))return"r";const k=S.trigSel;if(k==="ALL")return stepKind(st)==="full"?"r":"g";const b={AMP:"a",FLT:"f",LFO:"l"}[k];return st[b]?"r":"g"}

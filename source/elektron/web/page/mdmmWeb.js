@@ -26,22 +26,29 @@
 
 	/* ---------- the desk ---------- */
 	const put = bytes => { desk.HEAPU8.set(bytes, desk._mdmm_in(bytes.length)); return bytes.length; };
+	/* the machine's packets leave before the page hears anything: an answer ("saved") can bring the next command ("change the
+	   pattern") at once, from inside this loop, and that one may not overtake what it waited for */
+	const words = [];
 	function drain() {
 		const packets = [];
 		for (let n; (n = desk._mdmm_next());) {
 			const at = desk._mdmm_packet(), p = desk.HEAPU8.slice(at, at + n);
-			if (p[0] === OUT.machine) packets.push(p.slice(1));
-			else if (p[0] === OUT.page) { const m = JSON.parse(dec.decode(p.subarray(1))); window.gm.recv(P ? P.hear(m) : m); }
+			if (p[0] === OUT.machine) packets.push(p.slice(1)); else words.push(p);
+		}
+		if (packets.length) toMachine(packets);
+		while (words.length) {
+			const p = words.shift();
+			if (p[0] === OUT.page) { const m = JSON.parse(dec.decode(p.subarray(1))); window.gm.recv(P ? P.hear(m) : m); if (written) for (const x of m) if (x.type === "syxExport" && !x.running && written) written(null, null, x); }
 			else if (p[0] === OUT.script) fromDesk(JSON.parse(dec.decode(p.subarray(1))));
 			else if (p[0] === OUT.file) {
 				const size = new DataView(p.buffer).getUint32(1, true);
-				saveAs(dec.decode(p.subarray(5, 5 + size)), p.slice(5 + size));
+				(written || saveAs)(dec.decode(p.subarray(5, 5 + size)), p.slice(5 + size));
 			}
 		}
-		if (packets.length) toMachine(packets);
 	}
 	function step() {
 		if (!desk || !window.gm) return;
+		tick();
 		desk._mdmm_desk_step(performance.now());
 		drain();
 	}
@@ -90,6 +97,7 @@
 		const d = e.data;
 		if (d.error) { fail(d.error); return; }
 		if (d.up) return;
+		told = true;
 		if (d.load != null) { desk._mdmm_desk_load(d.load, d.worst); return; }
 		for (const p of d.packets) {
 			if (p[0] === KIND.state) { Keep.machine(p.slice(1)); continue; }
@@ -99,11 +107,17 @@
 		step();
 		if (d.facts) node.port.postMessage({ seen: true });
 	}
+	/* The machine starts with the page. A browser gives no sound before the first click or key: until then the context stands
+	   still and the machine goes by the page's clock (ticks), unheard; the editor is there and works */
 	async function start() {
 		const shared = P && P.sound(RATE);
 		ctx = shared ? shared.ctx : new AudioContext({ sampleRate: RATE, latencyHint: "interactive" });
-		const resumed = ctx.resume();	/* inside the click */
 		if (!ctx.audioWorklet) throw new Error("This browser gives a page no audio worklet here. Chrome, Edge, Firefox or Safari 14.1 and later have it, on a page opened from a file or over https.");
+		ctx.addEventListener("statechange", () => {
+			if (ctx.state === "running") { heard = true; if (waiting) begin(); } else if (heard) ctx.resume().catch(() => { });
+			audioChanged();
+		});
+		heard = ctx.state === "running";
 		await (shared ? shared.ready : addWorklet(W.worklet()));
 		const wasm = await wasmBytes, original = await originalBytes;
 		const options = { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm, original, mono: W.mono } };
@@ -113,11 +127,25 @@
 		if (Keep.state) toMachine([withKind(KIND.setState, Keep.state)]);
 		setGain();
 		node.connect(shared ? shared.out : ctx.destination);
-		await resumed;
-		started = true;
-		ctx.onstatechange = () => { if (ctx.state !== "running") ctx.resume().catch(() => { }); };
+		started = true; tickAt = performance.now();
 		page({ type: "audio", doc: audioDoc() });
 	}
+	let heard = false, waking = { until: 0 }, tickAt = 0, told = false;	/* told: the machine has said something */
+	if (P) waking = P.waking;
+	function tick() {
+		if (!node || ctx.state === "running") return;
+		const now = Date.now(), frames = Math.min(4096, Math.round((performance.now() - tickAt) * RATE / 1000));
+		tickAt = performance.now();
+		if (frames > 0 && now > waking.until) node.port.postMessage({ tick: frames });
+	}
+	/* any click or key starts the sound; for a moment no ticks then, or what it plays would begin unheard */
+	function wake() {
+		if (!ctx || ctx.state === "running") return;
+		waking.until = Date.now() + 500;
+		ctx.resume().catch(() => { });
+	}
+	for (const type of ["pointerdown", "mousedown", "keydown", "pointerup", "touchend", "click"]) addEventListener(type, wake, true);
+	const begin = () => dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));	/* closes the start-up screen that waits (gate) */
 	/* Chrome takes no blob: script in a page opened from a file, but a data: one; a page's rules (CSP) may allow only blob: */
 	async function addWorklet(code) {
 		try { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
@@ -133,7 +161,7 @@
 		return { schema: "gm-audio/devices", version: 1, standalone: true, driver: { id: "Browser", list: ["Browser"] },
 			output: { id: "System output", list: ["System output"] }, input: { id: input.id, list: ["Computer input"], muted: input.muted }, inputNote: input.note,
 			outputChannels: [{ name: "Main left (A)", on: true }, { name: "Main right (B)", on: true }],
-			sampleRate: { value: RATE, list: [RATE] }, bufferSize: { value: 128, list: [128] }, latencyMs: latency, running: started,
+			sampleRate: { value: RATE, list: [RATE] }, bufferSize: { value: 128, list: [128] }, latencyMs: latency, running: started && ctx.state === "running",
 			midiInputs: [...midi.ins.values()].map(p => ({ id: p.id, name: p.name || "MIDI input", on: !midi.off.has(p.name) })),
 			midiOutput: { id: midi.out ? midi.out.id : "", list: [...midi.outs.values()].map(p => ({ id: p.id, name: p.name || "MIDI output" })) },
 			bluetooth: false, setupError: midi.note };
@@ -219,7 +247,11 @@
 
 	/* ---------- files ---------- */
 	const openFile = async (use, slot, file) => {
-		const u = enc.encode(use), n = enc.encode(file.name), b = new Uint8Array(await file.arrayBuffer());
+		const b = new Uint8Array(await file.arrayBuffer());
+		if (P && use === "syx") P.openSyx(file.name, b); else fileToDesk(use, slot, file.name, b);
+	};
+	const fileToDesk = (use, slot, name, b) => {
+		const u = enc.encode(use), n = enc.encode(name);
 		const all = new Uint8Array(u.length + n.length + b.length);
 		all.set(u); all.set(n, u.length); all.set(b, u.length + n.length);
 		put(all);
@@ -233,6 +265,7 @@
 		document.body.appendChild(i); i.click();
 	}
 	const choose = m => pick(m.accept, f => openFile(m.use, m.slot, f));
+	let written = null;		/* who takes the file the desk writes next, instead of a download */
 	function saveAs(name, bytes) {
 		const a = document.createElement("a");
 		a.href = URL.createObjectURL(new Blob([bytes])); a.download = name;
@@ -299,22 +332,32 @@
 	};
 	const b64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 	const from64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-	function saveProject() {
-		Keep.wanted = () => {
-			const d = new Date(), two = n => String(n).padStart(2, "0");
-			saveAs(`${W.name} ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}${EXT}`,
-				enc.encode(JSON.stringify({ format: FORMAT, version: 1, machine: W.name, setup: Keep.setup, state: b64(Keep.state) })));
-		};
-		Keep.ask();
+	const stamp = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}`; };
+	const project = () => new Promise(ok => { Keep.wanted = () => ok({ machine: W.name, setup: Keep.setup, state: b64(Keep.state) }); Keep.ask(); });
+	/* with both editors in one page a project has both machines: {machines: [each as in a project of one]} */
+	async function saveProject() {
+		const all = P ? await Promise.all(P.apis().map(a => a.project())) : [await project()];
+		saveAs(`${P ? "MD + MM" : W.name} ${stamp()}${EXT}`, enc.encode(JSON.stringify({ format: FORMAT, ...(P ? { version: 2, machines: all } : { version: 1, ...all[0] }) })));
 	}
-	async function openProject(file) {
+	/* a project takes the place of everything the machine holds, and Undo doesn't bring that back: asked first */
+	function replaces(file, names, open) {
+		const text = document.createElement("i"); text.textContent = file.name;
+		ask(`<b>${text.innerHTML}</b> replaces all patterns, kits and songs of the ${names.join(" and the ")}. Undo can't bring them back.`, [
+			["Save them first", "cream", async () => { await saveProject(); open(); }], ["Replace", "danger", open], ["Cancel", "", () => { }]]);
+	}
+	async function openProject(file, sure) {
 		let p = null;
 		try { p = JSON.parse(await file.text()); if (p.format !== FORMAT) p = null; } catch (_) { p = null; }
 		if (!p) { alertCard(`${file.name} is not a project of this browser version.`); return; }
-		if (p.machine !== W.name) { alertCard(`${file.name} is a ${p.machine} project. Open it in the ${p.machine} page.`); return; }
-		load(from64(p.state), p.setup);
+		const all = p.machines || [p];
+		const go = (names, open) => { if (sure === true) open(); else replaces(file, names, open); };
+		if (P) { const names = P.names.filter(n => all.some(x => x.machine === n)); if (names.length) go(names, () => P.load(all)); else P.load(all); return; }
+		const own = all.find(x => x.machine === W.name);
+		if (!own) { alertCard(`${file.name} is a ${p.machine} project. Open it in the ${p.machine} page.`); return; }
+		go([W.name], () => load(own));
 	}
-	function load(state, setup) {
+	function load({ state: packed, setup }) {
+		const state = from64(packed);
 		if (setup) { desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(setup)))); Keep.setup = setup; }
 		toMachine([withKind(KIND.setState, state)]);
 		step();
@@ -323,10 +366,17 @@
 
 	/* ---------- zoom and the right-click menu ---------- */
 	const ZOOMS = [0.5, 0.6, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-	const WIDTH = 1280;		/* the narrowest window the page is laid out for */
+	const WIDTH = 1280, HEIGHT = 720;	/* the smallest window the page is laid out for */
 	let zoom = 0, zoomSet = false;
-	const showZoom = () => page({ type: "zoom", zoom });
-	function fit() { if (!zoomSet) { zoom = Math.max(0.5, Math.min(1, innerWidth / WIDTH)); showZoom(); } }
+	/* in the page with both editors the frame is made larger and scaled down as a whole: the page sees a window of its
+	   own size, so what it measures, places and draws needs to know nothing of the zoom. A page alone zooms itself (CSS) */
+	const frame = (() => { try { return window.frameElement?.dataset.zooms === "1" ? window.frameElement : null; } catch { return null; } })();
+	const room = () => frame ? [frame.parentElement.clientWidth, frame.parentElement.clientHeight - frame.offsetTop] : [innerWidth, innerHeight];
+	const showZoom = () => {
+		if (!frame) page({ type: "zoom", zoom });
+		else if (frame.style.getPropertyValue("--zoom") !== String(zoom)) frame.style.setProperty("--zoom", String(zoom));
+	};
+	function fit() { if (!zoomSet) { const [w, h] = room(); zoom = Math.max(0.5, Math.min(1, w / WIDTH, frame ? h / HEIGHT : 1)); showZoom(); } }
 	function zoomBy(n) {
 		if (!n) { zoomSet = false; fit(); }
 		else {
@@ -346,7 +396,7 @@
 		add("project-open", "Open project file…", () => pick(EXT, openProject));
 		line();
 		if (P) {
-			add("pair-other", `Go to the ${W.mono ? "Machinedrum" : "Monomachine"}`, () => P.other(), "`");
+			add("pair-other", `Go to the ${P.names[1 - P.i]}`, () => P.other(), "`");
 			add("pair-sync", "Machinedrum and Monomachine in sync", () => P.setSync(!synced));
 			items[items.length - 1].checked = synced;
 			line();
@@ -360,27 +410,23 @@
 		page({ type: "editorMenu", menu: 1, title: `${W.name} Editor, browser version ${W.edition || W.version}`, items });
 	}
 
-	/* ---------- the start: a browser gives sound only after a click or a key, so the start-up screen waits for the first one ---------- */
-	const NOTE = "Your work is kept in this browser. Right-click the page to save or open a project.";
+	/* ---------- a browser in which the machine does not run before the first click or key: the start-up screen waits for one ---------- */
+	const NOTE = "Your work is kept in this browser. Right-click the page to save or open a project.", GATE_MS = 5000;
 	let waiting = false;
 	function gate() {
 		waiting = true;
-		Boot.gate({ machine: W.name, note: NOTE, start: async () => {
-			waiting = false;
-			if (card && !card.hidden) { location.reload(); return; }	/* it failed before the click */
-			try { await start(); if (Keep.midi) askMidi(); }
-			catch (e) { fail(e && e.message || String(e)); }	/* its card has the button then: the gate is done */
-		} });
+		Boot.gate({ machine: W.name, note: NOTE, start: async () => { waiting = false; await ctx.resume(); } });
 	}
 
-	/* ---------- both editors in one page (pair/pair.js): the switch in the name's place, the sync in the menus ---------- */
-	let synced = false, switcher = null, option = null;
-	function drawSwitch() {
-		const brand = $(".top .brand"), names = ["Machinedrum", "Monomachine"];
-		brand.classList.add("pair"); brand.removeAttribute("title"); brand.setAttribute("role", "group"); brand.setAttribute("aria-label", "Editor");
-		brand.innerHTML = P.names.map((n, i) => `<button type="button" data-side="${i}" aria-pressed="${i === P.i}" aria-label="${names[i]}" title="${names[i]} Editor${i === P.i ? "" : " (key `)"}"><i class="led"></i><b>${n}</b></button>`).join("");
-		brand.addEventListener("click", e => { const b = e.target.closest("[data-side]"); if (b && +b.dataset.side !== P.i) P.show(+b.dataset.side); });
-		switcher = brand;
+	/* ---------- both editors in one page (pair/pair.js): the sync's settings, the key to the other tab, files with both machines ---------- */
+	let synced = false, option = null;
+	function inPair() {
+		/* the hidden editor may not take the keyboard. inert alone does not hold it: focus() on a page that cannot have it still
+		   moves the browser's own focus into this frame, and no event tells of it */
+		const focus = HTMLElement.prototype.focus;
+		HTMLElement.prototype.focus = function (o) { P.inFront ? focus.call(this, o) : P.back(); };
+		const all = window.focus;
+		window.focus = () => { P.inFront ? all.call(window) : P.back(); };
 		/* the engine menu's setting */
 		const sel = $("#engsel"), o = option = document.createElement("option");
 		o.value = "pairSync"; ENGINE_MENU.find(g => g[0] === "Settings")[1].push("pairSync");
@@ -395,19 +441,79 @@
 			if (e.key !== "`" || e.metaKey || e.ctrlKey || e.altKey || e.repeat || e.target.closest("input,textarea,select") || waiting) return;
 			e.preventDefault(); e.stopImmediatePropagation(); P.other();
 		}, true);
+		new MutationObserver(drawSync).observe(document.body, { childList: true });	/* the TEMPO window comes and goes */
+		const host = Syx.host, save = host.exportSave, go = host.start;
+		host.exportSave = async req => {
+			if (!bothOut()) { save(req); return; }
+			const note = await P.exportBoth(req);
+			if (typeof toast === "function") toast(note);
+		};
+		host.start = (kinds, skip, o = {}) => { P.importBoth(!!o.checkOnly); go(kinds, skip, o); };
+		new MutationObserver(drawFiles).observe($("#syxpop"), { childList: true, attributes: true, attributeFilter: ["hidden", "class"] });
+		document.addEventListener("click", e => {
+			const b = e.target.closest && e.target.closest("#syxpop [data-both],#syxpop [data-part],#syxpop [data-syxgo=close]"); if (!b) return;
+			if (b.dataset.both) { outBoth = b.dataset.both === "1"; drawFiles(); }
+			else if (b.dataset.part) P.show(1 - P.i);
+			else if ($("#syxpop").classList.contains("syx-preview")) P.dropFiles();	/* Cancel is for both parts */
+		}, true);
+		document.addEventListener("change", e => { if (e.target.id === "bothparts") P.files.both = e.target.checked; }, true);
 	}
+	/* the TEMPO window's line, under where the tempo comes from */
+	function drawSync() {
+		const pop = $("#tempopop"); if (!pop) return;
+		let e = pop.querySelector(".pairsync");
+		if (!e) {
+			e = document.createElement("div"); e.className = "tr pairsync";
+			e.innerHTML = `<span class="ilab">MD + MM</span><span class="seg" role="group" aria-label="Machinedrum and Monomachine in sync"><button type="button" data-sync="1">In sync</button><button type="button" data-sync="0">Apart</button></span><span class="note"></span>`;
+			e.addEventListener("click", x => { const b = x.target.closest("[data-sync]"); if (b && (b.dataset.sync === "1") !== synced) P.setSync(b.dataset.sync === "1"); });
+			pop.querySelector(".tsync").after(e);
+		}
+		for (const b of e.querySelectorAll("[data-sync]")) b.setAttribute("aria-pressed", String((b.dataset.sync === "1") === synced));
+		e.querySelector(".note").textContent = synced ? "one tempo, start, pattern" : "each on its own";
+	}
+	/* EXPORT SYSEX: this machine or both, both at first while they are in sync. IMPORT SYSEX of a file with both: what the other tab does with its part */
+	let outBoth = null;
+	const bothOut = () => outBoth == null ? synced : outBoth;
+	function drawFiles() {
+		const pop = $("#syxpop"); if (!pop || pop.hidden) return;
+		let e = pop.querySelector(".webboth"), html = "";
+		if (pop.classList.contains("syx-export")) {
+			html = `<b>Machines</b><span class="btnrow" role="group" aria-label="Machines">${[[1, "Both in one file"], [0, W.name]].map(([v, t]) => `<button type="button" data-both="${v}" aria-pressed="${bothOut() === !!v}"><i class="led${bothOut() === !!v ? " on" : ""}"></i>${t}</button>`).join("")}</span>`
+				+ (bothOut() ? `<span class="note">The same choice from the ${P.names[1 - P.i]}. Each real machine takes its own part.</span>` : "");
+			if (!e) { e = document.createElement("div"); e.className = "sxnow webboth"; pop.querySelector(".syxhead").after(e); }
+		} else {
+			const text = P.files && P.files.text(1 - P.i);
+			if (text) {
+				const before = pop.classList.contains("syx-preview");
+				html = `<b>Also in this file</b><label>${before ? `<input type="checkbox" id="bothparts"${P.files.both ? " checked" : ""}> ` : ""}<strong>${P.names[1 - P.i]}:</strong><span>${text}</span></label><button type="button" data-part="1">Show</button>`;
+				if (!e) { e = document.createElement("div"); e.className = "sxnow webboth"; pop.querySelector(".syxfoot").before(e); }
+			} else if (e) { e.remove(); return; }
+		}
+		if (e && e.shown !== html) { e.shown = html; e.innerHTML = html; }
+	}
+	/* the file the desk writes for this export, instead of a download: {name, bytes, leftOut: what the file has no place for},
+	   or null when it has nothing to write. The desk's word follows its file */
+	const exportSyx = req => new Promise(ok => {
+		const end = r => { clearTimeout(t); written = null; ok(r); }, t = setTimeout(() => end(null), 60000);
+		let file = null;
+		written = (name, bytes, said) => { if (!said) file = { name, bytes }; else end(file && said.ok ? { ...file, leftOut: said.leftOut || "" } : null); };
+		toTheDesk([{ op: "syxExport", ...req }]);
+	});
 	const api = {
 		post: m => toTheDesk([m]),
 		page: m => window.gm.recv(m),
 		hold() { held = []; },
 		held() { const h = held; held = null; return h; },
 		packets(d) { if (node) node.port.postMessage(d, (d.packets || d).map(p => p.buffer)); },
-		/* the other editor had the first click */
-		begin() { if (waiting) dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); },
 		midi() { if (midi.state === "new") askMidi(); },
-		shown(on) { if (on) page({ type: "zoom", zoom: zoom || 1 }); },
-		synced(on) { synced = on; if (option) option.textContent = "MD + MM SYNC: " + (on ? "ON" : "OFF"); },
-		lights(on) { if (switcher) switcher.querySelectorAll(".led").forEach((l, i) => l.classList.toggle("on", !!on[i])); }
+		shown(on) { if (on && zoom) showZoom(); },
+		synced(on) { synced = on; if (option) option.textContent = "MD + MM SYNC: " + (on ? "ON" : "OFF"); drawSync(); drawFiles(); },
+		/* files of both machines */
+		openSyx: (name, bytes) => fileToDesk("syx", 0, name, bytes), alert: text => alertCard(text),
+		exportSyx, project, load, saveAs,
+		filesChanged: () => drawFiles(),
+		startImport(check) { const b = $(`#syxpop [data-syxgo="${check ? "verify" : "start"}"]`); if (b && !b.disabled) b.click(); },
+		closeImport() { const b = $('#syxpop:not([hidden]) .btnrow [data-syxgo="close"]'); if (b) b.click(); }
 	};
 
 	/* ---------- the card for what went wrong ---------- */
@@ -441,6 +547,8 @@
 		zoomSet = zoom > 0;
 		const module = await (P ? P.module() : wasmBytes.then(b => WebAssembly.compile(b)));
 		const m = await (W.create || createMdmm)({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(module, imports).then(i => done(i, module)); return {}; } });
+		const data = await originalBytes.catch(() => null);
+		if (data) { const d = new Uint8Array(data); m.HEAPU8.set(d, m._mdmm_in(d.length)); m._mdmm_original(d.length); }	/* the sound sets of a new beat */
 		m._mdmm_desk_start(W.mono ? 1 : 0);
 		desk = m;
 		if (Keep.setup) desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(Keep.setup))));
@@ -448,12 +556,19 @@
 		zoomSet ? showZoom() : fit();
 		setInterval(step, STEP_MS);
 		setInterval(() => Keep.tick(), 1000);
+		if (Keep.midi) askMidi();
+		const patient = setTimeout(() => { if (!told && ctx && ctx.state !== "running" && !(card && !card.hidden)) gate(); }, GATE_MS);
+		start().catch(e => { clearTimeout(patient); fail(e && e.message || String(e)); });
 	}
 	addEventListener("DOMContentLoaded", () => {
 		for (const o of document.querySelectorAll('#engsel option[value="rom"], #engsel option[value="hw"], #engsel option[value="plusDrive"]')) o.remove();
-		if (P) drawSwitch();
-		gate();
-		if (P) P.join(api);
+		/* no ROM here: the words for the start, and the start-up picture of our own engine from the first moment */
+		if (typeof LIFE !== "undefined") { LIFE.loading.label = "LOADING"; LIFE.booting.label = LIFE.animating.label = "STARTING"; }
+		if (typeof ENG !== "undefined") { ENG.loading[0] = "LOADING"; ENG.boot[0] = "STARTING"; }
+		const update = Boot.update;
+		Boot.update = o => update({ ...o, own: true });
+		Boot.update({ state: "loading", machine: W.name });
+		if (P) { inPair(); P.join(api); }
 		boot().catch(e => fail(e && e.message || String(e)));
 		window.gm && watch();
 	});
@@ -465,6 +580,47 @@
 			recv(messages, seq);
 		};
 	}
+	/* a finger held still on a step (a tablet) opens the step's menu, as the right button does. So a finger's press on the
+	   steps waits until it moves (paints from where it began), lifts (a tap) or has been held; Safari on an iPad sends no
+	   contextmenu, and without the wait the press has already taken the step away. */
+	(() => {
+		const HOLD_MS = 450, HOLD_MOVE = 8;
+		let held = null, eatClick = false;
+		const again = (type, e, more) => new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: e.pointerId, pointerType: e.pointerType,
+			isPrimary: e.isPrimary, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, button: 0, buttons: 1, ...more });
+		/* the step there now: a row drawn again meanwhile has new ones */
+		const under = e => document.elementFromPoint(e.clientX, e.clientY) || document.body;
+		const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+		function press() { const h = held; held = null; if (h && !h.menu) { clearTimeout(h.timer); under(h.e).dispatchEvent(again("pointerdown", h.e)); } }
+		function menu() {
+			if (!held || held.menu) return;
+			clearTimeout(held.timer); held.menu = eatClick = true;
+			under(held.e).dispatchEvent(again("contextmenu", held.e, { button: 2, buttons: 2 }));
+		}
+		addEventListener("pointerdown", e => {
+			if (!e.isTrusted || e.pointerType !== "touch") return;
+			eatClick = false;
+			if (held) { if (held.menu) held = null; else press(); return; }
+			if (!e.isPrimary || !e.target.closest?.("#seq .st, #seq canvas.roll, #seq .tlane [data-s]")) return;
+			stop(e);
+			held = { e, timer: setTimeout(menu, HOLD_MS) };
+		}, true);
+		addEventListener("pointermove", e => {
+			if (!held || !e.isTrusted || e.pointerId !== held.e.pointerId) return;
+			if (held.menu || Math.hypot(e.clientX - held.e.clientX, e.clientY - held.e.clientY) < HOLD_MOVE) { stop(e); return; }
+			press();
+		}, true);
+		addEventListener("pointerup", e => {
+			if (!held || !e.isTrusted || e.pointerId !== held.e.pointerId) return;
+			if (held.menu) { stop(e); held = null; } else press();
+		}, true);
+		addEventListener("pointercancel", e => {
+			if (held && e.pointerId === held.e.pointerId) { clearTimeout(held.timer); held = null; }
+		}, true);
+		/* Chrome's own long press: the same menu, once */
+		addEventListener("contextmenu", e => { if (e.isTrusted && (held || eatClick)) { stop(e); menu(); } }, true);
+		addEventListener("click", e => { if (e.isTrusted && eatClick) { eatClick = false; stop(e); } }, true);
+	})();
 	addEventListener("visibilitychange", () => { if (document.hidden && started && Keep.on) Keep.ask(); });
 	window.mdmmWeb = { get state() { return { waiting, started, playing: Keep.playing, kept: Keep.state ? Keep.state.length : 0, zoom, audio: ctx && ctx.state }; }, saveProject, openProject };
 })();

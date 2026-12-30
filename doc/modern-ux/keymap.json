@@ -77,6 +77,62 @@
 			"area": "Song"
 		},
 		{
+			"id": "file-save",
+			"scope": "any",
+			"keys": [
+				"S"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "Save the project (the apps and the web page)",
+			"code": "KeyS",
+			"short": "Save",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-save-as",
+			"scope": "any",
+			"keys": [
+				"S"
+			],
+			"mod": "cmd+shift",
+			"group": "Anywhere",
+			"does": "Save the project under another name (the apps and the web page)",
+			"code": "KeyS",
+			"short": "Save as",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-open",
+			"scope": "any",
+			"keys": [
+				"O"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "Open a project (the apps and the web page)",
+			"code": "KeyO",
+			"short": "Open",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-new",
+			"scope": "any",
+			"keys": [
+				"N"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "New: start over, it asks first (the apps)",
+			"code": "KeyN",
+			"short": "New",
+			"field": true,
+			"dispatched": true
+		},
+		{
 			"id": "keys-help",
 			"scope": "any",
 			"keys": [
@@ -205,18 +261,7 @@
 			],
 			"mod": "",
 			"group": "Pattern",
-			"does": "Click an empty step: a trig there. Drag: every step crossed becomes what the first became (one undo step)",
-			"area": "Steps"
-		},
-		{
-			"id": "step-select-trig",
-			"scope": "seq",
-			"keys": [
-				"trig"
-			],
-			"mod": "",
-			"group": "Pattern",
-			"does": "Click a trig: select it (it stays selected: Delete removes it, ← → move it). Double-click: remove it (one undo step)",
+			"does": "Click: add a trig, click it again: remove it. Drag: every step crossed becomes what the first became (one undo step)",
 			"area": "Steps"
 		},
 		{
@@ -469,7 +514,7 @@
 			],
 			"mod": "",
 			"group": "Pattern",
-			"does": "Back to Trig after Accent, Swing or Slide: a click on a step paints trigs again",
+			"does": "Back to Trig after Accent, Swing or Slide: a click on a step adds or removes a trig again",
 			"short": "Trig",
 			"dispatched": true
 		},
@@ -1141,7 +1186,18 @@
 			],
 			"mod": "shift",
 			"group": "Pattern",
-			"does": "Click: accent",
+			"does": "Click: accent (on an empty step: a trig with it)",
+			"area": "Steps"
+		},
+		{
+			"id": "step-swing",
+			"scope": "seq",
+			"keys": [
+				"step"
+			],
+			"mod": "alt",
+			"group": "Pattern",
+			"does": "Click: swing (on an empty step: a trig with it)",
 			"area": "Steps"
 		},
 		{
@@ -1152,7 +1208,7 @@
 			],
 			"mod": "alt+shift",
 			"group": "Pattern",
-			"does": "Click: slide",
+			"does": "Click: slide (on an empty step: a trig with it)",
 			"area": "Steps"
 		},
 		{
@@ -1460,10 +1516,36 @@
 			"short": "Vel − / Vel +"
 		},
 		{
+			"id": "new-beat",
+			"scope": "any",
+			"keys": [
+				"N"
+			],
+			"mod": "",
+			"group": "Anywhere",
+			"does": "New beat: the next free pattern, with a kit of its own",
+			"code": "KeyN",
+			"short": "New beat",
+			"dispatched": true
+		},
+		{
+			"id": "duplicate-pattern",
+			"scope": "any",
+			"keys": [
+				"N"
+			],
+			"mod": "alt",
+			"group": "Anywhere",
+			"does": "Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end",
+			"code": "KeyN",
+			"short": "Duplicate pattern",
+			"dispatched": true
+		},
+		{
 			"id": "lib-open",
 			"scope": "library",
 			"keys": [
-				"Enter / Space on KIT or the pattern"
+				"Enter on KIT or the pattern"
 			],
 			"mod": "",
 			"group": "Kit library, pattern chooser",
@@ -1695,6 +1777,62 @@
 			"group": "Song",
 			"does": "Copies the song into that slot",
 			"area": "Song"
+		},
+		{
+			"id": "file-save",
+			"scope": "any",
+			"keys": [
+				"S"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "Save the project (the apps and the web page)",
+			"code": "KeyS",
+			"short": "Save",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-save-as",
+			"scope": "any",
+			"keys": [
+				"S"
+			],
+			"mod": "cmd+shift",
+			"group": "Anywhere",
+			"does": "Save the project under another name (the apps and the web page)",
+			"code": "KeyS",
+			"short": "Save as",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-open",
+			"scope": "any",
+			"keys": [
+				"O"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "Open a project (the apps and the web page)",
+			"code": "KeyO",
+			"short": "Open",
+			"field": true,
+			"dispatched": true
+		},
+		{
+			"id": "file-new",
+			"scope": "any",
+			"keys": [
+				"N"
+			],
+			"mod": "cmd",
+			"group": "Anywhere",
+			"does": "New: start over, it asks first (the apps)",
+			"code": "KeyN",
+			"short": "New",
+			"field": true,
+			"dispatched": true
 		},
 		{
 			"id": "keys-help",
@@ -2421,7 +2559,7 @@
 			],
 			"mod": "cmd",
 			"group": "Pattern",
-			"does": "Select every step of the six tracks shown (synth or MIDI) up to the length (then ⌘C copies them as a block)",
+			"does": "Select every step of the tracks shown (synth or MIDI) up to the length (then ⌘C copies them as a block)",
 			"short": "Select all",
 			"dispatched": true
 		},
@@ -2579,10 +2717,36 @@
 			"dispatched": true
 		},
 		{
+			"id": "new-beat",
+			"scope": "any",
+			"keys": [
+				"N"
+			],
+			"mod": "",
+			"group": "Anywhere",
+			"does": "New beat: the next free pattern, with a kit of its own",
+			"code": "KeyN",
+			"short": "New beat",
+			"dispatched": true
+		},
+		{
+			"id": "duplicate-pattern",
+			"scope": "any",
+			"keys": [
+				"N"
+			],
+			"mod": "alt",
+			"group": "Anywhere",
+			"does": "Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end",
+			"code": "KeyN",
+			"short": "Duplicate pattern",
+			"dispatched": true
+		},
+		{
 			"id": "lib-open",
 			"scope": "library",
 			"keys": [
-				"Enter / Space on KIT or the pattern"
+				"Enter on KIT or the pattern"
 			],
 			"mod": "",
 			"group": "Kit library, pattern chooser",
@@ -3179,18 +3343,18 @@
 			],
 			"mod": "alt",
 			"group": "Pattern",
-			"does": "Click: delete a note, the earlier note runs on to the next trig or NOTE OFF, as on the machine; no NOTE OFF is written or taken away (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step",
+			"does": "Click: delete a note and the NOTE OFF that ends it, the earlier note runs on to the next trig or NOTE OFF, as on the machine (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step",
 			"area": "Roll"
 		},
 		{
-			"id": "roll-select-note",
+			"id": "roll-delete-note",
 			"scope": "seq",
 			"keys": [
 				"note"
 			],
 			"mod": "",
 			"group": "Pattern",
-			"does": "Click a note: select it (it stays selected: ↑ / ↓ its pitch, ⇧ an octave, Delete removes it). Double-click: delete it (one undo step)",
+			"does": "Click a note: delete it (one undo step). Drag it: move it. To select it: ⌘-click (then ↑ / ↓ its pitch, ⇧ an octave)",
 			"area": "Roll"
 		},
 		{

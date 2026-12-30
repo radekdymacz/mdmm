@@ -25,6 +25,33 @@ To use the ROM for the first time, choose **LOAD ROM** in the engine menu. See t
 - A MIDI track does not hear a step lock on a value of its LFOs.
 - The machine's own LCD screens and menus do not exist, so a control that would press the machine's keys for you is off. It says why.
 
+## SIXTEEN TRACKS
+<!-- rows: MM-X30 @331d5a -->
+
+The Monomachine has six synth tracks. The built-in engine has sixteen, because it has none of the machine's limits. Tracks 1 to 6 are the machine's own and work as they always did. Tracks 7 to 16 are extra synth tracks. The ROM and the **HW MIDI** engine keep six.
+
+1. Choose **NATIVE ENGINE (BUILT-IN)** in the engine menu. The rail shows sixteen tracks.
+2. Click track 7 on the rail. It is empty until you use it.
+3. Click the **Kit** tab and choose a machine for it. The extra tracks have the same machines, pages, LFOs and assigns as tracks 1 to 6.
+4. Click the **Pattern** tab and draw notes. Press {key:play-stop}. The track plays with the others.
+
+**Mix**, **Perform**, **Song** and **Mapping** show all sixteen as well: levels, mutes, solo, song mutes and transposes. Tracks 7 to 12 have their own 62 rows of parameter locks, and so do tracks 13 to 16. They take none from tracks 1 to 6.
+
+The kits, patterns and songs you have do not change. Their extra tracks are empty, and they sound as before.
+
+### What the machine cannot take
+
+A real Monomachine has no place for tracks 7 to 16. When you export SysEx or send to the machine, tracks 1 to 6 go and the editor says that the others stay behind. Save the project to keep them. A SysEx kit you import has six tracks, so it empties tracks 7 to 16 of the slot it goes to.
+
+An editor from before 1.0 RC5 opens such a project with tracks 1 to 6. When you save there, the extra tracks are lost.
+
+### Differences from tracks 1 to 6
+
+- Tracks 7 to 16 have no MIDI channel of their own. To play one from a keyboard, select it and play on the AUTO channel.
+- **MIDI Learn** and the automation of a DAW reach tracks 1 to 6 only.
+- The six separate outputs of the plug-in are shared: tracks 7 and 13 go with track 1, 8 and 14 with track 2, and so on.
+- The phone version shows them in its own layout.
+
 ## MACHINE MEMORY
 <!-- rows: MM-X01 @77a95b -->
 
@@ -346,6 +373,23 @@ With this firmware each track of a pattern can have a length and a speed of its 
 - The firmware keeps a machine memory of its own.
 - Open a project on the firmware that saved it. On OS 1.32B its songs 13 to 24 would hold data of this firmware.
 
+## ABLETON LINK
+<!-- rows: MM-X29 @672bad -->
+
+The Monomachine has no such function. With Ableton Link the editor, the Machinedrum Editor, Live and other Link apps on your network share one tempo and one beat, and start and stop together. The function is in the standalone apps. A plug-in follows its host.
+
+1. Click <TEMPO> in the LCD. The **TEMPO** window opens.
+2. In the **Sync** row click **LINK**. The LCD shows LINK and the number of other apps it has found. On a narrow window it shows a light only.
+3. Do the same in the other editor. In Live, switch on Link and **Start Stop Sync** in the settings.
+4. Press {key:play-stop} in one of them. The others start with it. The machine starts at the next bar.
+5. To leave, click **INT** or **EXT** in the **Sync** row. The machine gets its own clock settings back.
+
+LINK stays on until you switch it off. macOS asks once for access to the local network. Allow it, or the apps cannot find each other.
+
+While LINK is on there is no pause and no tempo nudge, and you cannot play from a row of a song. The tempo changes of a song are ignored. The patterns and songs of the two editors do not follow each other.
+
+NOTE: LINK does not work with the **HW MIDI** engine. The key is off there and says why.
+
 ## TAP TEMPO
 <!-- rows: MM-X20 @01c5fb -->
 
@@ -411,7 +455,7 @@ The roll on **Pattern** draws notes with a length and moves them. There is no mo
 5. Drag the end of a note over more steps to make it longer. It then lasts up to the next note.
 6. To paint, press an empty cell and drag sideways. Every step you cross gets a note at that pitch. Hold [⌥] and drag over them to erase them. Each paint or erase is one undo step.
 7. Drag the body of a note four steps right. It moves, with its NOTE OFF. Drag it up or down to change its pitch.
-8. Click a note to select it. It stays selected. Press {key:delete}, or double-click the note, to remove it. The editor writes no NOTE OFF for the removed note, so the note before it runs on.
+8. Click the note to delete it. Its NOTE OFF goes too, and the note before it runs on.
 9. Hold [⌘] and drag over steps to select them, then press {key:delete} to remove what is selected.
 10. Press {key:undo} for each step you took.
 

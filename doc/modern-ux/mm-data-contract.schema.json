@@ -280,6 +280,15 @@
         "schema": {
           "const": "mm-desk/pattern"
         },
+        "more": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pattern"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "tracks 7-16 of our own engine, six and four (the last two of the second not used); not there: six tracks (mmLayers.h)"
+        },
         "version": {
           "const": 2
         },
@@ -507,7 +516,10 @@
               "type": "null"
             },
             {
-              "$ref": "#/$defs/track"
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15,
+              "description": "tracks 7-16 (more) may name any of the 16 tracks, tracks 1-6 one of the six"
             }
           ]
         }
@@ -519,6 +531,15 @@
       "properties": {
         "schema": {
           "const": "mm-desk/kit"
+        },
+        "more": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/kit"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "tracks 7-16 of our own engine, six and four (the last two of the second not used); not there: six tracks (mmLayers.h)"
         },
         "version": {
           "const": 2
@@ -701,6 +722,15 @@
       "properties": {
         "schema": {
           "const": "mm-desk/song"
+        },
+        "more": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/song"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "tracks 7-16 of our own engine, six and four (the last two of the second not used); not there: six tracks (mmLayers.h)"
         },
         "version": {
           "const": 2
@@ -972,6 +1002,10 @@
           "properties": {
             "dumps": {
               "enum": ["recv", "manual"]
+            },
+            "tracks": {
+              "enum": ["6", "16"],
+              "description": "the synth tracks the engine plays: 16 on our own (track numbers 12-21 are T7-T16)"
             }
           }
         }
@@ -1083,7 +1117,7 @@
               "track": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 5,
+                "maximum": 21,
                 "description": "A synth track."
               },
               "param": {
@@ -1294,6 +1328,12 @@
                 }
               ]
             },
+            "more": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1023,
+              "description": "bit n = track 12 + n (T7-T16), our own engine only"
+            },
             "midi": {
               "oneOf": [
                 {
@@ -1327,7 +1367,7 @@
             {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           ],
           "description": "0.6 wave 9: the synth track in focus, its TRACK key (status 0x22): the track POLY plays. The track the editor pressed (poly with t) until the machine shows it; null until it answers."
@@ -1391,7 +1431,7 @@
                     "track": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 5
+                      "maximum": 21
                     },
                     "param": {
                       "type": "integer",
@@ -1514,6 +1554,22 @@
         },
         "version": {
           "const": 1
+        },
+        "starters": {
+          "type": "array",
+          "description": "The sound sets a new beat can start with (command kitStarter): the set's name and this machine's kit in it; set n goes with set n of the other machine. Missing when the host has none.",
+          "items": {
+            "type": "object",
+            "required": ["name", "kit"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kit": {
+                "type": "string"
+              }
+            }
+          }
         },
         "machines": {
           "type": "array"
@@ -1791,6 +1847,39 @@
               "exclusiveMinimum": 0
             },
             "follows": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "Ableton Link in the standalone app (doc/modern-ux/DESIGN-P7-sync.md, section 3; the page's op link sets it): when it changed and for a new page; a plug-in and the web page send none. available, reason: a real machine over MIDI has no LINK; on: the machine follows the session; bpm: the session's tempo (0 while off); peers: the other apps in it; startStop: start and stop shared with them; waiting: the session plays and the machine starts at its next bar.",
+          "required": ["type", "available", "reason", "on", "bpm", "peers", "startStop", "waiting"],
+          "properties": {
+            "type": {
+              "const": "link"
+            },
+            "available": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "on": {
+              "type": "boolean"
+            },
+            "bpm": {
+              "type": "number",
+              "minimum": 0
+            },
+            "peers": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "startStop": {
+              "type": "boolean"
+            },
+            "waiting": {
               "type": "boolean"
             }
           }
@@ -2860,7 +2949,7 @@
         },
         {
           "type": "object",
-          "description": "A button or a pad of a MIDI controller pressed a track's SELECT (MIDI Learn's actions): the page selects that track (0-5 synth, 6-11 MIDI).",
+          "description": "A button or a pad of a MIDI controller pressed a track's SELECT (MIDI Learn's actions): the page selects that track (0-5 synth, 6-11 MIDI, 12-21 T7-T16 of our own engine).",
           "required": ["type", "t"],
           "properties": {
             "type": {
@@ -2869,7 +2958,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             }
           }
         },
@@ -3204,7 +3293,7 @@
               "items": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 11
+                "maximum": 21
               }
             },
             "mutes": {
@@ -3213,8 +3302,46 @@
               "items": {
                 "type": "integer",
                 "minimum": 0,
-                "maximum": 11
+                "maximum": 21
               }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "1.0: the standalone's (or the web page's) project file (deskFiles.js): the open one's name (empty: none), when it was saved and when the app last kept the work by itself (hh:mm, empty: not yet), and a sentence to show once for each n. Never in a plug-in.",
+          "required": ["type", "name", "saved", "auto", "say", "n"],
+          "properties": {
+            "type": {
+              "const": "files"
+            },
+            "name": {
+              "type": "string"
+            },
+            "saved": {
+              "type": "string"
+            },
+            "auto": {
+              "type": "string"
+            },
+            "say": {
+              "type": "string"
+            },
+            "n": {
+              "type": "integer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "description": "1.0: the app's File menu asks the page for one of its dialogs: reset (New), import or export (SysEx).",
+          "required": ["type", "do"],
+          "properties": {
+            "type": {
+              "const": "fileMenu"
+            },
+            "do": {
+              "enum": ["reset", "import", "export"]
             }
           }
         },
@@ -3350,7 +3477,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "v": {
               "type": "integer",
@@ -3386,7 +3513,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "out": {
               "type": "integer",
@@ -3422,7 +3549,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "v": {
               "type": "integer",
@@ -3458,7 +3585,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "page": {
               "type": "integer",
@@ -3504,7 +3631,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "v": {
               "oneOf": [
@@ -3514,7 +3641,7 @@
                 {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 5
+                  "maximum": 21
                 }
               ]
             }
@@ -3547,7 +3674,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "env": {
               "type": "string",
@@ -3585,7 +3712,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "v": {
               "type": "string",
@@ -3830,7 +3957,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "s": {
               "type": "integer",
@@ -3867,7 +3994,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "s": {
               "type": "integer",
@@ -3906,7 +4033,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "s": {
               "type": "integer",
@@ -3945,7 +4072,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "page": {
               "type": "integer",
@@ -4003,7 +4130,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "page": {
               "type": "integer",
@@ -4044,7 +4171,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -4140,7 +4267,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "by": {
               "type": "integer",
@@ -4325,7 +4452,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "v": {
               "type": "integer",
@@ -4371,7 +4498,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "field": {
               "type": "string",
@@ -4416,12 +4543,12 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "n": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 12
+              "maximum": 22
             },
             "from": {
               "type": "integer",
@@ -4462,12 +4589,12 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "n": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 12
+              "maximum": 22
             },
             "from": {
               "type": "integer",
@@ -4508,12 +4635,12 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "n": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 12
+              "maximum": 22
             },
             "from": {
               "type": "integer",
@@ -4554,7 +4681,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "from": {
               "type": "integer",
@@ -4595,12 +4722,12 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "n": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 12
+              "maximum": 22
             },
             "from": {
               "type": "integer",
@@ -4620,7 +4747,7 @@
             "dt": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -4656,7 +4783,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "what": {
               "type": "array"
@@ -4666,7 +4793,7 @@
         },
         {
           "type": "object",
-          "description": "core: PASTE what: the clipboard's named parts onto every track of to (0-11, tracks of the copied track's kind), one undo step",
+          "description": "core: PASTE what: the clipboard's named parts onto every track of to (tracks of the copied track's kind), one undo step",
           "required": ["op", "to", "what"],
           "properties": {
             "op": {
@@ -4732,7 +4859,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             },
             "what": {
               "type": "array"
@@ -4766,7 +4893,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "model": {
               "type": "integer",
@@ -4805,7 +4932,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -4836,7 +4963,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -4867,7 +4994,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -4898,14 +5025,14 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 11
+              "maximum": 21
             }
           },
           "additionalProperties": false
         },
         {
           "type": "object",
-          "description": "core: many kit values at once (MUTATE, a screen's handle, Control All): values [[t 0-11, page, i 0-7, v 0-127]...], page as param's",
+          "description": "core: many kit values at once (MUTATE, a screen's handle, Control All): values [[t, page, i 0-7, v 0-127]...], page as param's",
           "required": ["op", "k", "values"],
           "properties": {
             "op": {
@@ -4958,7 +5085,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "src": {
               "type": "integer",
@@ -5576,7 +5703,7 @@
         },
         {
           "type": "object",
-          "description": "core",
+          "description": "core: with a name: the copy's own",
           "required": ["op", "from", "to"],
           "properties": {
             "op": {
@@ -5601,6 +5728,9 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 127
+            },
+            "name": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -5653,6 +5783,40 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 127
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "core: a sound set's kit (catalogue.starters) into a slot; name: the slot's name, else the set's",
+          "required": ["op", "k", "set"],
+          "properties": {
+            "op": {
+              "const": "kitStarter"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "k": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 127
+            },
+            "set": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
             },
             "name": {
               "type": "string"
@@ -6364,7 +6528,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "on": {
               "type": ["boolean", "integer"]
@@ -6425,7 +6589,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -6455,7 +6619,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -6481,7 +6645,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "on": {
               "type": ["boolean", "integer"]
@@ -6537,7 +6701,7 @@
         },
         {
           "type": "object",
-          "description": "machine: in a DAW: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is",
+          "description": "machine: in a DAW, or with Ableton Link on: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is; start (Link): from now on, whatever it said before; sync (Link off): its clock settings back, +1 tempo external, +2 transport taken",
           "required": ["op"],
           "properties": {
             "op": {
@@ -6555,6 +6719,14 @@
             },
             "project": {
               "type": ["boolean", "integer"]
+            },
+            "start": {
+              "type": ["boolean", "integer"]
+            },
+            "sync": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
             }
           },
           "additionalProperties": false
@@ -6651,7 +6823,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "vel": {
               "type": "integer",
@@ -6687,7 +6859,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 5
+              "maximum": 21
             },
             "pitch": {
               "type": "integer",
@@ -7130,7 +7302,7 @@
         },
         {
           "type": "object",
-          "description": "host: a channel message from the page: [status 0x80-0xef, data, data]",
+          "description": "host: a channel message from the page: [status 0x80-0xef, data, data]; t: it is for that track of our own Monomachine (T7-T16, which have no channel: the status's is not used)",
           "required": ["op", "b"],
           "properties": {
             "op": {
@@ -7155,6 +7327,11 @@
                 "minimum": 0,
                 "maximum": 239
               }
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 12,
+              "maximum": 21
             }
           },
           "additionalProperties": false
@@ -7207,6 +7384,31 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 65535
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the standalone's project file (the page has the entries once a files message came): new asks to start over, open and saveAs ask with the native chooser, save writes the open project's file or asks as saveAs, forget: the machine starts over, so save asks again; refused in a plug-in",
+          "required": ["op", "do"],
+          "properties": {
+            "op": {
+              "const": "file"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "do": {
+              "type": "string",
+              "enum": ["new", "open", "save", "saveAs", "forget"]
             }
           },
           "additionalProperties": false
@@ -7661,6 +7863,41 @@
               "type": ["boolean", "integer"]
             },
             "on": {
+              "type": ["boolean", "integer"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: Ableton Link, the standalone app's: on joins the session on the network (bpm: the tempo when there is none) and the machine follows it; off gives the machine its own clock settings back (ext: TEMPO IN external or internal instead); startStop: start and stop shared with the others; kept in the editor's settings; a link message follows",
+          "required": ["op"],
+          "properties": {
+            "op": {
+              "const": "link"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "on": {
+              "type": ["boolean", "integer"]
+            },
+            "bpm": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 300
+            },
+            "ext": {
+              "type": ["boolean", "integer"]
+            },
+            "startStop": {
               "type": ["boolean", "integer"]
             }
           },

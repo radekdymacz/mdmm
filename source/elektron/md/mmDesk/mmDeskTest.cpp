@@ -123,6 +123,20 @@ namespace
 		for(double t = 4700; t < 40000 && r.state() != mmDesk::RecvSession::State::Failed; t += 100)
 			r.tick(t, screen(mmDesk::Screen::Main));
 		check(r.state() == mmDesk::RecvSession::State::Failed, "a screen that never comes fails after three tries");
+		{
+			// a global that is applied only off this screen (Ableton Link's): left soon, but not before it is taken
+			mmDesk::RecvSession link;
+			link.want({0xf0, 1, 0xf7});
+			link.tick(0, screen(mmDesk::Screen::Main));
+			link.tick(850, screen(mmDesk::Screen::GlobalEdit));
+			auto on = screen(mmDesk::Screen::GlobalEdit);
+			check(link.tick(860, on).sends.size() == 1, "a global goes out");
+			link.leaveSoon = true;
+			check(link.tick(1400, on).keys.empty() && link.parked(), "leaveSoon: stays until the machine has taken it");
+			on.recvCount = 1;
+			check(link.tick(1410, on).keys.empty() && link.parked(), "and a moment more");
+			check(link.tick(1600, on).keys == mmDesk::RecvSession::exitKeys(), "then EXIT, not after the idle time");
+		}
 		check(mmDesk::RecvSession::enterMacro().size() == 36, "the macro is 36 keys with GLOBAL 1 active (GLOBAL counts as one)");
 		{
 			// A loaded CI runner advances much less emulator time than wall time. The entry macro must
@@ -749,6 +763,34 @@ namespace
 			run(3500);
 		}
 
+		// a take is an undo step of its own (deskCore, Machine::takeOf)
+		{
+			const auto count = [&] { return d.coreState().history().size(); };
+			m.recording = 0;
+			run(5000);
+			const auto start = *d.pattern(3);
+			const auto before = count();
+			m.recording = 2;
+			run(1200);
+			check(count() == before, "a take without a note yet: no undo step");
+			auto hit = start;
+			hit.swingAmount = static_cast<uint8_t>(start.swingAmount == 10 ? 11 : 10);
+			m.slots[{0x67, 3}] = ed::encodeMmPattern(hit);
+			run(1200);
+			auto more = hit;
+			more.swingAmount = 20;
+			m.slots[{0x67, 3}] = ed::encodeMmPattern(more);
+			m.recording = 0;
+			run(500);
+			check(count() == before + 1 && *d.pattern(3) == more, "what the machine recorded, the last of it read after REC is off: one step");
+			msg(R"({"op":"undo"})");
+			check(lastResult().find("ok")->asBool() && count() == before && *d.pattern(3) == start, "undo takes the take back, and only that");
+			run(6000);
+			check(*d.pattern(3) == start, "and the machine has it");
+			m.recording = -1;
+			run(3500);
+		}
+
 		// 0.6 wave 7: STEP RECORDING (STOP held + RECORD) with TRACK t in focus, its keys, and LIVE RECORDING's erase
 		// (EXIT held), as the machine's keys from the mode it is in (mmEditorProbeFirmwareTest recording).
 		{
@@ -1230,6 +1272,40 @@ void kitAfterPatternDump(const uint8_t _link3 = 5)
 	run(2000);
 	check(ed::decodeMmPattern(m.slots[{0x67, 4}])->notes[2][7] == 60 && machines.size() == sent,
 		"a dump of another pattern: nothing again");
+}
+
+// The Monomachine of our own engine: sixteen tracks, T7-T16 as the numbers 12-21 (elektronData/mmLayers.h)
+void sixteenTracks()
+{
+	std::puts("our own engine: the machine document says sixteen tracks and T7-T16's mutes");
+	double now = 0;
+	Value machine;
+	mmDesk::Desk::Port port;
+	port.device.nowMs = [&] { return now; };
+	port.device.sendSysex = [](const Bytes&) {};
+	port.toPage = [&](const Value& v)
+	{
+		g_published.push_back(v);
+		if(const auto* const doc = v.find("doc"); doc && doc->find("capabilities"))
+			machine = *doc;
+	};
+	auto profile = mmDesk::emulatorProfile();
+	profile.tracks = 16;
+	mmDesk::Desk d(port, profile);
+	auto tel = screen(mmDesk::Screen::Main);
+	tel.running = true;
+	tel.mutes = 1 << 14;	// T9
+	d.onTelemetry(tel);
+	d.setProbe(mmDesk::Desk::Probe::Running);
+	d.onPageMessage(*ed::json::parse(R"({"op":"ready"})"));
+	for(; now < 2000; now += 10)
+	{
+		d.onTelemetry(tel);
+		d.tick();
+	}
+	const auto* const mutes = machine.find("mutes");
+	const auto* const more = mutes ? mutes->find("more") : nullptr;
+	check(more && more->asNumber() == 4, "T9 muted on the machine: bit 2 of mutes.more");
 }
 
 // B-027: a value budget or a preceding dump can keep a live edit in the stream longer than the
@@ -2315,6 +2391,7 @@ void songEditsBackToBack()
 	bool playing = false;	// what the sequencer telemetry says
 	int step = 0;
 	int loads = 0;			// LOAD SONG taken
+	std::string order;		// L: LOAD SONG taken, P: PLAY pressed
 	int unanswered = 0;		// song requests not answered
 	std::vector<Value> page;
 	mmDesk::Desk::Port port;
@@ -2323,6 +2400,7 @@ void songEditsBackToBack()
 		if(_b.size() > 7 && _b[6] == 0x6c)
 		{
 			++loads;
+			order += 'L';
 			deafUntil = now + 10000;
 		}
 		if(_b.size() > 7 && _b[6] == 0x6a && now < deafUntil)
@@ -2340,6 +2418,8 @@ void songEditsBackToBack()
 			m.screenWord = mmDesk::Screen::GlobalEdit;
 		else if(_k == mmDesk::RecvSession::exitKeys())
 			m.screenWord = mmDesk::Screen::Main;
+		else if(_k == std::vector<mmDesk::Key>{mmDesk::Key::Play})
+			order += 'P';
 		return true;
 	};
 	port.toPage = [&](const Value& _v) { page.push_back(_v); g_published.push_back(_v); };
@@ -2447,6 +2527,17 @@ void songEditsBackToBack()
 		check(ask && ask->find("ask")->asString() == "overwriteSlot", "paused, SAVE SONG over edits not loaded yet asks");
 		check(ask && !ask->find("alternatives"), "and offers no load, which waits for STOP");
 	}
+	// started, the playhead stands (a machine that follows a standing DAW): LOAD SONG presses STOP first, so none is offered
+	page.clear();
+	msg(R"({"op":"play","id":96})");
+	msg(R"({"op":"saveSong","id":97})");
+	{
+		const Value* ask = nullptr;
+		for(const auto& v : page)
+			if(v.find("type")->asString() == "ask")
+				ask = &v;
+		check(ask && !ask->find("alternatives"), "started but standing, SAVE SONG over edits offers no load either");
+	}
 	msg(R"({"op":"stop","id":92})");
 	run(9000);
 	check(loads == 2, "stopped: the desk loads the edited song");
@@ -2494,6 +2585,57 @@ void songEditsBackToBack()
 		settled();
 		run(9000);
 		check(!taken(95) && loads == 4 && held() == before + 2 && !reloadNeeded(), "in SONG mode the desk loads the edited song itself");
+		run(11000);
+	}
+
+	// PLAY 0.2 s after an edit of the song played the song before the edit, up to 7 s long. It waits for the edit, loads the
+	// song and plays then, once, however often it is asked for; STOP takes it back.
+	{
+		order.clear();
+		plus();
+		run(200);
+		msg(R"({"op":"play","id":101})");
+		double ms = 0;
+		for(; ms < 10000 && order.find('P') == std::string::npos; ms += 10)
+		{
+			run(10);
+			if(static_cast<int>(ms) % 500 == 490)
+				msg(R"({"op":"play","id":102})");
+		}
+		check(order == "LP" && held() == shown(), ("PLAY right after an edit: LOAD SONG, then PLAY: " + order).c_str());
+		check(ms < 3500, ("without the wait of a song nobody plays: " + std::to_string(static_cast<int>(ms)) + " ms").c_str());
+		playing = true;
+		run(2000);
+		check(order == "LP", ("nothing is pressed again: " + order).c_str());
+		msg(R"({"op":"stop","id":103})");
+		playing = false;
+		run(12000);
+		order.clear();
+		plus();
+		run(200);
+		msg(R"({"op":"play","id":104})");
+		run(300);
+		msg(R"({"op":"stop","id":105})");
+		run(12000);
+		check(order == "L", ("STOP while PLAY waits: the song is loaded, nothing plays: " + order).c_str());
+		run(11000);
+	}
+
+	// PLAY went out and the playhead stands (a machine that follows a standing DAW): the firmware keeps its song, as when
+	// paused. The desk's own LOAD SONG waits; the song is loaded at the next stop, a stop by the DAW too.
+	{
+		const int before = loads;
+		msg(R"({"op":"play","id":98})");
+		run(500);
+		plus();
+		settled();
+		run(9000);
+		check(loads == before, ("started, the playhead stands: the desk sends no LOAD SONG (" + std::to_string(loads - before) + " sent)").c_str());
+		playing = true;		// the DAW's clock comes
+		run(2000);
+		playing = false;	// and its MIDI Stop: no STOP from the editor
+		run(9000);
+		check(loads == before + 1, ("it played and the DAW stopped it: the desk loads the edited song (" + std::to_string(loads - before) + " sent)").c_str());
 		run(11000);
 	}
 
@@ -2692,7 +2834,7 @@ void modulators()
 	page.clear();
 	auto errors = d.loadSetup(*ed::json::parse(R"({"schema":"mm-desk/setup","version":1.1,"engine":"x",
 		"modulators":{"schema":"mm-desk/modulators","version":1,"sources":[{"id":"l1","kind":"lfo"},{"id":"w1","kind":"wave"}],
-			"links":[{"source":"l1","track":5,"param":63},{"source":"l1","track":6,"param":1},{"source":"w1","track":0,"param":0}]},
+			"links":[{"source":"l1","track":5,"param":63},{"source":"l1","track":22,"param":1},{"source":"w1","track":0,"param":0}]},
 		"solo":{"tracks":[0,11]}})"));
 	const auto* mod = last("mod");
 	check(errors.size() == 3 && mod && mod->find("doc")->find("sources")->asArray().size() == 1 && mod->find("doc")->find("links")->asArray().size() == 1
@@ -2886,6 +3028,11 @@ void unreadSlotsAsk()
 		"the question names the kit up to its NUL");
 	check(last("ask")->find("message")->asString().find("Changed since it was saved: the sound of track 1.") != std::string::npos,
 		"and says what was changed");
+	{
+		const auto* alts = last("ask")->find("alternatives");
+		const auto* first = alts && !alts->asArray().empty() ? alts->asArray()[0].find("first") : nullptr;
+		check(first && first->asArray().size() == 1 && first->asArray()[0].find("op")->asString() == "saveKit", "and offers to save the kit first");
+	}
 	edited = stored;
 	edited.machines[0] = stored.machines[0] == 3 ? 14 : 3;
 	send(R"({"op":"set","id":52,"kind":"workingKit","doc":)" + ed::json::write(ed::mmKitToJson(edited)) + "}");
@@ -3739,8 +3886,8 @@ void checkContract(const bool _write)
 	for(const auto& gap : contract::docKindGaps(*root, kinds))
 		check(false, gap.c_str());
 	// The plug-in's host sends these; this test has no host.
-	const auto r = contract::checkMessages(*root, g_published, {"learn", "audio", "audioLevel", "openAudio",
-		"romInstall", "romInfo", "notice", "syxPreview", "syxProgress", "syxExport", "syxExportInfo", "syxReset", "host", "audioRun", "cpuLoad", "outputLevel", "machineMemory", "midiIn", "midiHeld", "midiStats", "mixLevels", "editorMenu",
+	const auto r = contract::checkMessages(*root, g_published, {"learn", "audio", "audioLevel", "openAudio", "files", "fileMenu",
+		"romInstall", "romInfo", "notice", "syxPreview", "syxProgress", "syxExport", "syxExportInfo", "syxReset", "host", "link", "audioRun", "cpuLoad", "outputLevel", "machineMemory", "midiIn", "midiHeld", "midiStats", "mixLevels", "editorMenu",
 		"zoom", "drop", "dragFiles", "waveList", "waveFile", "hostDump"});
 	for(const auto& p : r.off)
 		std::printf("    %s\n", p.c_str());
@@ -3766,11 +3913,11 @@ namespace intentCases
 {
 	using namespace mmDesk::intentCases;
 
-	void run()
+	void run(const bool _sixteen = false)
 	{
-		std::puts("edit intents (doc/modern-ux/intent-cases.json)");
+		std::puts(_sixteen ? "edit intents on T7-T12 (doc/modern-ux/intent-cases.json, mm16)" : "edit intents (doc/modern-ux/intent-cases.json)");
 		std::string problem;
-		const auto cases = load(MMDESK_INTENT_CASES, problem);
+		const auto cases = load(MMDESK_INTENT_CASES, problem, _sixteen);
 		check(cases.has_value(), problem.empty() ? "the intent cases load" : problem.c_str());
 		if(!cases)
 			return;
@@ -4038,6 +4185,7 @@ int main(const int _argc, char** _argv)
 	kitAfterPatternDump();
 	kitAfterPatternDump(9);
 	workingKitWaitsForStream();
+	sixteenTracks();
 	workingKitWaitsForParameterLayer();
 	kitRenameUndoSendsStoredNameBytes();
 	kitPickRules();
@@ -4057,6 +4205,7 @@ int main(const int _argc, char** _argv)
 	transport();
 	memoryFields();
 	intentCases::run();
+	intentCases::run(true);
 	checkContract(false);
 	std::printf("%s (%d failures)\n", g_failures ? "FAIL" : "PASS", g_failures);
 	return g_failures ? 1 : 0;

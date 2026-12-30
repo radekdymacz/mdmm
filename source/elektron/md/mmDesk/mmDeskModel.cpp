@@ -3,8 +3,10 @@
 #include <cmath>
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskStarters.h"
 
 #include "elektronData/mmJson.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmMachines.h"
 #include "elektronData/mmValidate.h"
 
@@ -156,7 +158,25 @@ namespace mmDesk
 
 	EditResult setDocument(const Documents& _docs, const Value& _command, const EditContext& _context)
 	{
-		return deskCore::setDocument<MmModel>(_docs, _command, _context);
+		auto r = deskCore::setDocument<MmModel>(_docs, _command, _context);
+		// T7-T16 are there or not as the document's own engine has them (a backup of the machine has none)
+		for(auto& c : r.changes)
+			std::visit([&](auto& _after)
+			{
+				using Doc = std::decay_t<decltype(_after)>;
+				const auto fit = [](auto& _a, const auto& _b)
+				{
+					if(_b.more.empty())
+						_a.more.clear();
+					else
+						ed::mmAddLayers(_a);
+				};
+				if constexpr(std::is_same_v<Doc, WorkingKit>)
+					fit(_after.kit, std::get<WorkingKit>(c.before).kit);
+				else if constexpr(!std::is_same_v<Doc, ed::MmGlobal>)
+					fit(_after, std::get<Doc>(c.before));
+			}, c.after);
+		return r;
 	}
 
 	Value MmModel::docMessage(const Ref& _ref, const Document& _doc, const bool _pending, const deskCore::Source _source)
@@ -245,6 +265,8 @@ namespace mmDesk
 		c.set("ampEnvelope", std::move(env));
 		c.set("slots", deskCore::slotCounts<MmModel>());
 		c.set("tracks", static_cast<int>(ed::MmKit::g_tracks));	// the synth tracks
+		if(auto starters = deskCore::Starters<ed::MmKit>::list(); !starters.asArray().empty())
+			c.set("starters", std::move(starters));
 		return c;
 	}
 
@@ -279,11 +301,13 @@ namespace mmDesk
 		const Arg p = deskCore::slotArg<MmModel>("p", Kind::Pattern);
 		const Arg kOpt = deskCore::slotArg<MmModel>("k", Kind::Kit, true);
 		const Arg sOpt = deskCore::slotArg<MmModel>("s", Kind::Song, true);
-		const Arg t6{"t", ArgType::Integer, 0, 5};
+		constexpr int last = ed::g_mmTrackEnd - 1;	// T16 (12-21: T7-T16 of our own engine, elektronData/mmLayers.h)
+		const Arg t6{"t", ArgType::Integer, 0, last};	// a synth track
+		const Arg m6{"t", ArgType::Integer, 0, 5};		// a MIDI track by itself
 		// DESIGN-UNIFY.md 4.1: the edit intents. Pattern edits name the pattern (p); the live kit edits the kit that
 		// plays (k, its working kit); the song edits a song (s); the global edits the active global; the library's ops
 		// (group g_library) their slots. A track t 0-11: the six synth tracks, then the six MIDI sequencer tracks
-		// (6-11), as the page counts them.
+		// (6-11), then T7-T16 (12-21), as the page counts them. A block of tracks (n) runs T1-T16, M1-M6.
 		constexpr auto P = static_cast<int>(Kind::Pattern);
 		constexpr auto W = static_cast<int>(Kind::WorkingKit);
 		constexpr auto G = static_cast<int>(Kind::Global);
@@ -295,13 +319,13 @@ namespace mmDesk
 		const auto slotK = [](const char* _name) { return deskCore::slotArg<MmModel>(_name, Kind::Kit); };
 		const auto slotS = [](const char* _name) { return deskCore::slotArg<MmModel>(_name, Kind::Song); };
 		const Arg k = deskCore::slotArg<MmModel>("k", Kind::Kit);
-		const Arg t12{"t", ArgType::Integer, 0, 11};
+		const Arg t12{"t", ArgType::Integer, 0, last};
 		const Arg step{"s", ArgType::Integer, 0, 63};
 		const Arg on{"on", ArgType::Bool};
 		const Arg page{"page", ArgType::Integer, 0, 7, true};
 		const Arg i8{"i", ArgType::Integer, 0, 7};
 		const Arg from{"from", ArgType::Integer, 0, 63}, to{"to", ArgType::Integer, 1, 64};
-		const Arg rows{"n", ArgType::Integer, 1, 12, true};	// a block's tracks from t (a selection, steps x tracks)
+		const Arg rows{"n", ArgType::Integer, 1, last + 1, true};	// a block's tracks from t (a selection, steps x tracks)
 		const Arg pOpt = deskCore::slotArg<MmModel>("p", Kind::Pattern, true);
 		const Arg what{"what", ArgType::Array};	// a track's parts by name (mmDesk::trackParts)
 		static const CommandTable table({
@@ -318,12 +342,12 @@ namespace mmDesk
 				"an FX machine's input: 0 NEIGHBOR, 1 INP A, 2 INP B, 3 INP A+B, 4-6 BUS AB CD EF"},
 			{"param", Owner::Core, Gate::Input, W, {k, t12, page, i8, {"v", ArgType::Integer, 0, 127}},
 				"a kit value: a synth track's page 0-6 (SYN AMP FLT EFX LF1 LF2 LF3), a MIDI track's MIDI page (7)"},
-			{"trigPos", Owner::Core, Gate::Input, W, {k, t6, {"v", ArgType::IntegerOrNull, 0, 5}}, "TRIG POS: the track that also plays this one's notes, null none"},
+			{"trigPos", Owner::Core, Gate::Input, W, {k, t6, {"v", ArgType::IntegerOrNull, 0, last}}, "TRIG POS: the track that also plays this one's notes, null none"},
 			{"legato", Owner::Core, Gate::Input, W, {k, t6, {"env", ArgType::Text, 0, 0, false, {"amp", "filter", "lfo"}}, on},
 				"LEGATO: whether that envelope fires again when notes overlap"},
 			{"portamento", Owner::Core, Gate::Input, W, {k, t6, {"v", ArgType::Text, 0, 0, false, {"always", "legato"}}}, "PORTAMENTO: ALWAYS or ONLY LEGATO"},
 			{"routing", Owner::Core, Gate::Input, G, {{"v", ArgType::Text, 0, 0, false, {"3xSTEREO+AB=MIX", "3xSTEREO", "6xMONO"}}}, "the routing mode"},
-			{"midiTrack", Owner::Core, Gate::Input, G, {t6, {"ch", ArgType::Integer, 0, 15, true}, {"cc", ArgType::Array, 0, 0, true}},
+			{"midiTrack", Owner::Core, Gate::Input, G, {m6, {"ch", ArgType::Integer, 0, 15, true}, {"cc", ArgType::Array, 0, 0, true}},
 				"a MIDI sequencer track's channel and its CL1-4 CC numbers (four of 0-127, 128 = AFT)"},
 			// B-051, F3: the GLOBAL page's MIDI part (manual 1-89, 1-91): the active global's MIDI CHANNELS and CONTROL IN
 			{"globalMidi", Owner::Core, Gate::Input, G, {{"base", ArgType::IntegerOrNull, 0, 15, true}, {"span", ArgType::Integer, 0, 16, true},
@@ -357,7 +381,7 @@ namespace mmDesk
 				"the kit a pattern plays (its link, MM-095): over the pattern that plays the machine loads that kit at once (measured)"},
 			{"speed", Owner::Core, Gate::Input, P, {p, {"v", ArgType::Text, 0, 0, false, {"1X", "2X", "3/4X", "3/2X"}}}, "the tempo multiplier"},
 			{"swing", Owner::Core, Gate::Input, P, {p, {"v", ArgType::Integer, 50, 80}}, "percent"},
-			{"transpose", Owner::Core, Gate::Input, P, {p, {"t", ArgType::Integer, 0, 11, true}, {"v", ArgType::Integer, -64, 63, true},
+			{"transpose", Owner::Core, Gate::Input, P, {p, {"t", ArgType::Integer, 0, last, true}, {"v", ArgType::Integer, -64, 63, true},
 				{"scale", ArgType::Integer, 0, 3, true}, {"key", ArgType::Integer, 0, 11, true}},
 				"TRANSPOSE: the pattern's (no t: v) or a track's (v semitones, scale 0 --- 1 FIX 2 MAJ 3 MIN, key)"},
 			{"arp", Owner::Core, Gate::Input, P, {p, t12, {"field", ArgType::Text, 0, 0, false, {"play", "ojmp", "mode", "range", "speed", "trigs", "length", "step"}},
@@ -371,13 +395,13 @@ namespace mmDesk
 			{"pasteSteps", Owner::Core, Gate::Input, P, {p, t12, from, {"to", ArgType::Integer, 1, 64, true}},
 				"the clipboard's block with its first step at from on track t; it stops at the pattern's length and M6, a row lands on a track"
 				" of its kind (synth or MIDI); to (a page): [from, to) is cleared past the block"},
-			{"copyStepsTo", Owner::Core, Gate::Input, P, {p, t12, rows, from, to, {"at", ArgType::Integer, 0, 63}, {"dt", ArgType::Integer, 0, 11, true}},
+			{"copyStepsTo", Owner::Core, Gate::Input, P, {p, t12, rows, from, to, {"at", ArgType::Integer, 0, 63}, {"dt", ArgType::Integer, 0, last, true}},
 				"a block of steps copied within the pattern to step at of track dt (its own track without dt), the clipboard untouched: duplicate, the ⌘-drag"},
 			{"trackCopy", Owner::Core, Gate::Input, P, {pOpt, kOpt, t12, what},
 				"COPY what (the machine's SUPER COPY): the named parts of track t into the clipboard, over the whole track: notes, melody, slide,"
 				" swing, locks, arp, transpose (pattern p) and sound (the kit that plays, k; a synth track's)", CoreOp::Edit, g_track},
 			{"trackPaste", Owner::Core, Gate::Input, P, {pOpt, kOpt, {"to", ArgType::Array}, what},
-				"PASTE what: the clipboard's named parts onto every track of to (0-11, tracks of the copied track's kind), one undo step", CoreOp::Edit, g_track},
+				"PASTE what: the clipboard's named parts onto every track of to (tracks of the copied track's kind), one undo step", CoreOp::Edit, g_track},
 			{"trackClear", Owner::Core, Gate::Input, P, {pOpt, kOpt, t12, what},
 				"CLEAR what (the machine's SUPER CLEAR): the named parts of track t: notes (and their locks), melody (the trigs pitchless), slide,"
 				" swing (every second 16th), locks, arp (OFF), transpose (0), sound (GND-SIN)", CoreOp::Edit, g_track},
@@ -391,7 +415,7 @@ namespace mmDesk
 				"the Sound page's Revert track: the track as the kit's slot stores it (a synth track: machine, pages, level, routing, assign rows,"
 				" its mask bits and where it forwards its notes; a MIDI track: its MIDI page)"},
 			{"params", Owner::Core, Gate::Input, W, {k, {"values", ArgType::Array}},
-				"many kit values at once (MUTATE, a screen's handle, Control All): values [[t 0-11, page, i 0-7, v 0-127]...], page as param's"},
+				"many kit values at once (MUTATE, a screen's handle, Control All): values [[t, page, i 0-7, v 0-127]...], page as param's"},
 			{"assign", Owner::Core, Gate::Input, W, {k, t6, {"src", ArgType::Integer, 0, 5, true}, {"row", ArgType::Integer, 0, 1, true},
 				{"page", ArgType::Integer, 0, 8, true}, {"dest", ArgType::Integer, 0, 7, true}, {"add", ArgType::Integer, -64, 63, true},
 				{"mirror", ArgType::Bool, 0, 0, true}, {"hpf", ArgType::Bool, 0, 0, true}, {"lpf", ArgType::Bool, 0, 0, true}},
@@ -423,9 +447,11 @@ namespace mmDesk
 			{"patClear", Owner::Core, Gate::Input, P, {p}, "", CoreOp::Edit, g_library},
 			{"kitCopy", Owner::Core, Gate::Input, K, {k}, "the kit library", CoreOp::Edit, g_library},
 			{"kitPaste", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
-			{"kitCopyTo", Owner::Core, Gate::Input, K, {slotK("from"), slotK("to")}, "", CoreOp::Edit, g_library},
+			{"kitCopyTo", Owner::Core, Gate::Input, K, {slotK("from"), slotK("to"), {"name", ArgType::Text, 0, 0, true}}, "with a name: the copy's own", CoreOp::Edit, g_library},
 			{"kitClear", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
 			{"kitRename", Owner::Core, Gate::Input, K, {k, {"name", ArgType::Text}}, "a stored kit's name (kitName renames the kit that plays)", CoreOp::Edit, g_library},
+			{"kitStarter", Owner::Core, Gate::Input, K, {k, {"set", ArgType::Integer, 0, 63}, {"name", ArgType::Text, 0, 0, true}},
+				"a sound set's kit (catalogue.starters) into a slot; name: the slot's name, else the set's", CoreOp::Edit, g_library},
 			{"songCopy", Owner::Core, Gate::Input, S, {s}, "the song slots", CoreOp::Edit, g_library},
 			{"songPaste", Owner::Core, Gate::Input, S, {s}, "", CoreOp::Edit, g_library},
 			{"songCopyTo", Owner::Core, Gate::Input, S, {slotS("from"), slotS("to"), {"name", ArgType::Text, 0, 0, true}},
@@ -465,12 +491,12 @@ namespace mmDesk
 			{"nudge", Owner::Machine, Gate::Input, -1, {{"pct", ArgType::Integer, -10, 10}}, "the tempo pct % off while held, 0 = back (TEMPO, LEFT / RIGHT held); not stored"},
 			{"mute", Owner::Machine, Gate::Input, -1, {t6, {"on", ArgType::Bool, 0, 0, true}}, "a synth track's mute"},
 			// MM-P4
-			{"muteMidi", Owner::Machine, Gate::Input, -1, {t6, {"on", ArgType::Bool, 0, 0, true}},
+			{"muteMidi", Owner::Machine, Gate::Input, -1, {m6, {"on", ArgType::Bool, 0, 0, true}},
 				"a MIDI sequencer track's mute (the MUTE window: FUNCTION + BANK GROUP, TRIG 9-14)"},
-			{"poly", Owner::Machine, Gate::Input, -1, {{"on", ArgType::Bool}, {"t", ArgType::Integer, 0, 5, true}},
+			{"poly", Owner::Machine, Gate::Input, -1, {{"on", ArgType::Bool}, {"t", ArgType::Integer, 0, last, true}},
 				"POLY, the machine's audio mode (SET STATUS 0x20); t: TRACK t first, the track POLY plays with six voices (again while on: it moves there)"},
 			{"record", Owner::Machine, Gate::Input, -1, {{"mode", ArgType::Text, 0, 0, false, {"off", "grid", "live", "step"}},
-				{"t", ArgType::Integer, 0, 5, true}},
+				{"t", ArgType::Integer, 0, last, true}},
 				"GRID RECORDING (RECORD), LIVE RECORDING (RECORD + PLAY), STEP RECORDING (STOP + RECORD) or off; t: the track in"
 				" focus first (TRACK t), the one STEP RECORDING writes (again while in it: only the focus)"},
 			// 0.6 wave 7 (manual 1-49, 1-50; mmEditorProbeFirmwareTest recording)
@@ -479,7 +505,8 @@ namespace mmDesk
 			{"stepKey", Owner::Machine, Gate::Input, -1, {{"key", ArgType::Text, 0, 0, false, {"left", "right", "clear"}}},
 				"STEP RECORDING: LEFT (a step back), RIGHT (on, a rest) or ENTER (clear the step, on)"},
 			{"hwSend", Owner::Machine, Gate::Input, -1, {}, "HW MIDI: the machine is on SYSEX RECV; send the dumps that wait for it"},
-			{"followHost", Owner::Machine, Gate::Input, -1, {{"project", ArgType::Bool, 0, 0, true}}, "in a DAW: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is"},
+			{"followHost", Owner::Machine, Gate::Input, -1, {{"project", ArgType::Bool, 0, 0, true}, {"start", ArgType::Bool, 0, 0, true}, {"sync", ArgType::Integer, 0, 3, true}},
+				"in a DAW, or with Ableton Link on: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is; start (Link): from now on, whatever it said before; sync (Link off): its clock settings back, +1 tempo external, +2 transport taken"},
 			{"globalSlot", Owner::Machine, Gate::Input, -1, {deskCore::slotArg<MmModel>("slot", Kind::Global)}, "the active GLOBAL slot (SET ACTIVE GLOBAL 0x56)"},
 			// MM-P8
 			{"chain", Owner::Machine, Gate::Input, -1, {{"patterns", ArgType::Array}}, "BANK held + TRIG keys: the machine's pattern chain"},
@@ -490,6 +517,18 @@ namespace mmDesk
 			{"noteOff", Owner::Machine, Gate::Input, -1, {t6, {"pitch", ArgType::Integer, -48, 79, true}}, "the key let go: track t's note of that pitch (none: all of them)"},
 		});
 		return table;
+	}
+
+	int MmModel::syncIn(const ed::MmGlobal& _global)
+	{
+		return (_global.tempoSync == 1 ? 1 : 0) | (_global.transportIn == 1 ? 2 : 0);
+	}
+
+	ed::MmGlobal MmModel::withSyncIn(ed::MmGlobal _global, const int _sync)
+	{
+		_global.tempoSync = _sync & 1 ? 1 : 0;
+		_global.transportIn = _sync & 2 ? 1 : 0;
+		return _global;
 	}
 
 	std::optional<ed::MmGlobal> MmModel::hostFollowing(const ed::MmGlobal& _global)

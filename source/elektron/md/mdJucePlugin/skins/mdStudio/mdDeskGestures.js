@@ -329,7 +329,7 @@ const DRAGS = ["value", "editor", "lane"], dragging = () => DRAGS.some(k => Held
 main.addEventListener("pointerdown", e => {
 	const c = e.target.closest("canvas.ed"); if (c) { const h = nearest(c, e); if (!h) return; Held.begin("editor", { c, k: h.k }); Gesture.begin(); grabPointer(c, e); e.preventDefault(); redraw(); return; }
 	const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (el && ValueEdit.isOpenClick(e)) { e.preventDefault(); ValueEdit.open(el, ValueBox); return; }
-	if (el) { Held.begin("value", { el, x: e.clientX, y: e.clientY, v: getV(el), vert: el.classList.contains("fader") }); Gesture.begin(); grabPointer(el, e); el.classList.add("act"); e.preventDefault(); return; }
+	if (el) { Held.begin("value", { el, x: e.clientX, y: e.clientY, v: getV(el), vert: el.classList.contains("fader") && (el.querySelector(".tr")?.getBoundingClientRect().height || 132) }); Gesture.begin(); grabPointer(el, e); el.classList.add("act"); e.preventDefault(); return; }
 	const lb = e.target.closest(".lb"); if ((lb || e.target.id === "lane") && slideGrab(e)) return;
 	if (kitGrab(e)) return;
 	if (lb) { Held.begin("lane", { erase: e.altKey, ramp: e.shiftKey && !e.altKey, touched: new Set() }); Gesture.begin(); grabPointer($("#lane"), e); laneAt(e); e.preventDefault(); }
@@ -340,7 +340,7 @@ main.addEventListener("pointermove", e => {
 	if (a) { const r = a.c.getBoundingClientRect(), h = ED[a.c.dataset.ed].handles(r.width, r.height, a.c).find(h => h.k === a.k); if (h) { sendEditor(a.c, h.drag(clamp(e.clientX - r.left, 0, r.width), clamp(e.clientY - r.top, 0, r.height))); syncControls(); redraw(); } return; }
 	/* Mockup v60: a value box follows the axis that moved more (sideways or up/down), one value a pixel. */
 	const drag = Held.as("value");
-	if (drag) { const fine = e.shiftKey ? .25 : 1, dx = e.clientX - drag.x, dy = drag.y - e.clientY; const d = drag.vert ? dy * 127 / 132 : (Math.abs(dx) >= Math.abs(dy) ? dx : dy); setV(drag.el, drag.v + d * fine); return; }
+	if (drag) { const fine = e.shiftKey ? .25 : 1, dx = e.clientX - drag.x, dy = drag.y - e.clientY; /* a fader's track is its whole range: the cap stays under the pointer */ const d = drag.vert ? dy * 127 / drag.vert : (Math.abs(dx) >= Math.abs(dy) ? dx : dy); setV(drag.el, drag.v + d * fine); return; }
 	if (Held.as("lane")) { laneAt(e); return; }
 	const c = e.target.closest("canvas.ed"); if (c && ED[c.dataset.ed]) c.style.cursor = nearest(c, e) ? "grab" : "default";
 	/* the KIT handle is grabbed with a vertical arrow */
@@ -376,30 +376,16 @@ function paintStep(el) {
 	refreshRow(i);
 	if (!p.on) Held.with("paint", { locks: true });
 }
-/* the step the last press on the grid was on, and when: the second click of a double-click on an empty step must not remove the trig the first drew */
-let lastPaint = null;
-const DBL_MS = 400;
 main.addEventListener("pointerdown", e => {
 	const st = e.target.closest("#seq .st"); if (!st || e.button !== 0 || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey || V.rec) return;
 	if (!V.loaded) { toast("The pattern is not loaded yet."); return; }
 	const i = +st.dataset.t, s = +st.dataset.s, mark = TT_MARK[S.tt];
-	/* I-036: a plain press on a step that has a trig selects it and keeps the selection (Delete clears it, a double-click removes it, ←/→ move it); no paint starts from it */
-	if (!mark && V.tracks[i].trigs[s]) { setSel({ t: i, n: 1, from: s, to: s + 1 }); if (i !== S.sel) select(i); e.preventDefault(); return; }
-	lastPaint = { t: i, s, at: Date.now() };
-	clearSel();	/* a press on an empty step paints, and ends the selection (DESIGN-step-selection.md §3) */
+	clearSel();	/* a plain press adds or removes, and ends the selection (DESIGN-step-selection.md §3); ⌘-click selects */
 	if (mark && !V.tracks[i].trigs[s]) { toast(`A ${mark.name.toLowerCase()} needs a trig: step ${s + 1} of track ${i + 1} has none.`); e.preventDefault(); return; }
 	Held.begin("paint", { on: mark ? !V.tracks[i][mark.set].has(s) : !V.tracks[i].trigs[s], mark, done: new Set(), first: i });
 	Gesture.begin(); grabPointer(main, e); e.preventDefault();
 	paintStep(st);
 }, true);
-/* I-036: a double-click on a trig removes it (the first click selected it): the steps cleared as the selection's Delete does, one undo step */
-main.addEventListener("dblclick", e => {
-	const st = e.target.closest("#seq .st"); if (!st || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey || V.rec || !V.loaded || TT_MARK[S.tt]) return;
-	const i = +st.dataset.t, s = +st.dataset.s; if (!V.tracks[i].trigs[s]) return;
-	if (lastPaint && lastPaint.t === i && lastPaint.s === s && Date.now() - lastPaint.at < DBL_MS) return;
-	setSel({ t: i, n: 1, from: s, to: s + 1 }); selClear(); clearSel();
-	toast(`Removed the trig on track ${i + 1}, step ${s + 1} (⌘Z brings it back).`);
-});
 main.addEventListener("pointermove", e => {
 	if (!Held.as("paint")) return;
 	if (e.buttons === 0 && e.pointerType === "mouse") { endPaint(); return; }

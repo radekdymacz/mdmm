@@ -97,6 +97,10 @@ namespace mmDesk
 		o.ask->details.set("p", p);
 		o.ask->details.set("kit", m_curKit);
 		o.ask->details.set("target", static_cast<int>(it->second.kit));
+		// SAVE KIT to its own slot, then the pattern (the wire keeps their order)
+		Value save = Value::object();
+		save.set("op", "saveKit");
+		o.ask->alternatives.push_back({"Save it, then change", {std::move(save)}});
 		return deskCore::withAsk(std::move(chain), o);
 	}
 
@@ -129,7 +133,7 @@ namespace mmDesk
 			return ok();
 		auto o = ask("overwriteSlot", "<b>S" + std::string(s < 9 ? "0" : "") + std::to_string(s + 1) + "</b> was edited here and the machine has not loaded the edits yet:"
 			" saving now stores the song the machine holds, without them.", "Save the machine's song");
-		if(!m_playing && !m_paused)
+		if(!m_playing && !m_paused && !waitsForClock())	// started: that load waits for its STOP, the save would go before it
 		{
 			Value load = Value::object();
 			load.set("op", "loadSong");
@@ -180,7 +184,7 @@ namespace mmDesk
 		bool pressed = false;
 		switch(_w)
 		{
-		case TransportWait::Play: pressed = pressTransportKeys({Key::Play}); break;
+		case TransportWait::Play: pressed = songIsIn() && pressTransportKeys({Key::Play}); break;
 		case TransportWait::Stop: pressed = pressTransportKeys({Key::Stop}); break;
 		case TransportWait::Panic: pressed = pressKeys({Key::Stop, Key::Stop}); break;
 		case TransportWait::Pause:
@@ -217,7 +221,11 @@ namespace mmDesk
 			return false;
 		size_t states = 0;
 		for(const auto k : _keys)
+		{
 			states += static_cast<size_t>(keyStates(k));
+			if(k == Key::Play || k == Key::Stop)
+				m_started = k == Key::Play;
+		}
 		m_keysUntilMs = std::max(m_keysUntilMs, now()) + static_cast<double>(states) * g_keyStateMs + g_keysMarginMs;
 		return true;
 	}
@@ -231,7 +239,12 @@ namespace mmDesk
 	// match keeps a push busy until it times out, which a key need not wait for).
 	bool MmMachine::pressTransportKeys(const std::vector<Key>& _keys)
 	{
-		if(!m_profile.wire && m_pushes.anyBusyWithin(now(), g_transportSettleMs))
+		if(m_profile.freeDumps)
+		{
+			if(m_recv.queued() > 0 || m_pushes.anyUnsent() || !taken())
+				return false;
+		}
+		else if(!m_profile.wire && m_pushes.anyBusyWithin(now(), g_transportSettleMs))
 			return false;
 		if(!pressKeys(_keys))
 			return false;
@@ -326,9 +339,9 @@ namespace mmDesk
 		const auto k = num(_m, "k", m_curKit);
 		if(k == m_curKit && kitState(_view) == deskCore::KitState::Clean)
 			return refuse("The kit that plays matches its saved slot. Nothing to reload.");
-		return kitAction(k, false);
+		return kitAction(k, false, _view);
 	}
-	Outcome MmMachine::cmdSaveKit(const Value& _m, const Documents&) { return kitAction(num(_m, "k", m_curKit), true); }
+	Outcome MmMachine::cmdSaveKit(const Value& _m, const Documents& _view) { return kitAction(num(_m, "k", m_curKit), true, _view); }
 
 	// MM-102: the UNDO KIT, the first entry of the machine's kit list, through the panel's keys (no SysEx reaches it;
 	// LOAD KIT 64-127 loads those slots). Measured (gapProbesFirmwareTest w12undo): the kit last lost to a LOAD KIT or an
@@ -356,7 +369,41 @@ namespace mmDesk
 		return ok("UNDO KIT loaded: the kit it came from is current again, unsaved. Save it to keep it");
 	}
 
-	Outcome MmMachine::kitAction(const int _k, const bool _save)
+	// The kit that plays, also between LOAD KIT and the machine's word on it
+	int MmMachine::kitThatPlays() const
+	{
+		return m_kitAsked >= 0 && now() - m_kitAskedMs < 1000 ? m_kitAsked : m_curKit;
+	}
+
+	// The editor's copy of the pattern that plays follows the machine's new link at once: an edit is a dump of the
+	// whole pattern, and one with the link from before would bring the old kit back. An edit still on its way has that
+	// link too: it goes again.
+	void MmMachine::relinkPattern(const uint8_t _kit, const Documents& _view)
+	{
+		if(m_curPattern < 0 || m_songMode == 1 || m_queuedPattern >= 0 || m_tel.recording > 0)
+			return;
+		const auto it = _view.patterns.find(static_cast<uint8_t>(m_curPattern));
+		if(it == _view.patterns.end() || it->second.kit == _kit)
+			return;
+		auto p = it->second;
+		p.kit = _kit;
+		ed::mmSyncLayers(p);
+		const Ref ref{Kind::Pattern, static_cast<uint8_t>(m_curPattern)};
+		auto* push = m_pushes.find(ref);
+		if(!push || !push->slot.busy())
+		{
+			observe(p, deskCore::Source::Tracked);
+			return;
+		}
+		if(push->parked)
+			m_relinked = m_curPattern;
+		else
+			push->slot.abandon();
+		pushDump(ref, ed::encodeMmPatternAll(p));
+		settle(p, deskCore::Source::Tracked);
+	}
+
+	Outcome MmMachine::kitAction(const int _k, const bool _save, const Documents& _view)
 	{
 		if(_k < 0 || _k > 127)
 			return refuse("kit 0-127");
@@ -381,6 +428,9 @@ namespace mmDesk
 		// the answer already shows the relink.
 		requestStatus();
 		m_lastStatusMs = now();
+		m_kitAsked = _k;
+		m_kitAskedMs = now();
+		relinkPattern(static_cast<uint8_t>(_k), _view);
 		if(m_curPattern >= 0)
 			request({Kind::Pattern, static_cast<uint8_t>(m_curPattern)}, true);
 		return ok();
@@ -400,6 +450,14 @@ namespace mmDesk
 		// save" would store that one. The mark stays, so the desk loads the edited song itself (pumpSongReload).
 		if(s == m_curSong && m_songReloadNeeded && (m_pushes.busy({Kind::Song, static_cast<uint8_t>(s)}) || !songDelivered()))
 			return refuse("The machine is still taking your edit of this song. Try again in a moment.");
+		if(waitsForClock())
+		{
+			if(!pressTransportKeys({Key::Stop}))
+				return refuse(g_panelBusy);
+			m_sequence.start({{Act::Wait, 0, deskCore::Wait::KeysThrough, 0, 1000}, {Act::LoadSong, s}});
+			pumpSequence(now());
+			return ok();
+		}
 		m_port.sendSysex(ed::mmLoadSong(static_cast<uint8_t>(s)));
 		if(s == m_curSong)
 			m_songReloadNeeded = false;
@@ -448,7 +506,7 @@ namespace mmDesk
 			sendActiveGlobal(activeSlot() & 7);
 			m_reactivateGlobal = false;
 		}
-		if(!pressTransportKeys({Key::Play}))
+		if(!songIsIn() || !pressTransportKeys({Key::Play}))
 		{
 			// 0.3.4: the panel is busy taking an edit (SYSEX RECV): PLAY goes once it is free
 			waitTransport(TransportWait::Play);
@@ -483,10 +541,25 @@ namespace mmDesk
 		const auto it = _view.globals.find(ref.slot);
 		if(it == _view.globals.end() || m_pushes.busy(ref))
 			return ok();
+		if(const auto* s = _m.find("sync"); s && s->isNumber())
+		{
+			// Ableton Link went off: the clock settings the person had (mdLinkSession.h)
+			m_hostClock = {};
+			const int sync = static_cast<int>(s->asNumber());
+			if(MmModel::syncIn(it->second) != sync)
+			{
+				m_clockGlobal = true;
+				pushDump(ref, ed::encodeMmGlobal(MmModel::withSyncIn(it->second, sync)));
+			}
+			return ok();
+		}
+		if(flag(_m, "start"))
+			m_hostClock = {};
 		const auto g = MmModel::hostFollowing(it->second);
 		// review 1 (I-026): MIDI SYNC CLOCK IN (with TRANSPORT IN) is the switch; the machine's own clock the person chose stays
 		if(!m_hostClock.wants(!g, flag(_m, "project")))
 			return ok(m_hostClock.on ? "" : "The machine runs on its own clock (GLOBAL " + std::to_string(ref.slot + 1) + ": CLOCK IN off)");
+		m_clockGlobal = flag(_m, "start");	// Ableton Link goes on
 		pushDump(ref, ed::encodeMmGlobal(*g));
 		return ok("The machine follows the host's tempo and transport (GLOBAL " + std::to_string(ref.slot + 1) + ": MIDI SYNC CLOCK IN, TRANSPORT IN)");
 	}
@@ -496,6 +569,7 @@ namespace mmDesk
 	Outcome MmMachine::cmdSeqMode(const Value& _m, const Documents&)
 	{
 		const bool song = flag(_m, "song");
+		m_songModeAskedMs = song ? now() : -1;
 		m_port.sendSysex(ed::mmSetStatus(ed::MmStatus::SongMode, song ? 1 : 0));
 		m_port.sendSysex(ed::mmStatusRequest(ed::MmStatus::SongMode));
 		return ok(song ? "SONG mode: the machine plays the song." : "PATTERN mode: the machine plays the pattern.");
@@ -522,6 +596,8 @@ namespace mmDesk
 	Outcome MmMachine::cmdMute(const Value& _m, const Documents& _view)
 	{
 		const auto t = num(_m, "t");
+		if(!isTrack(t))
+			return refuse(g_noSuchTrack);
 		// B-026: a mute is the track's CC on the machine's channels: none when the base channel is OFF, and then the
 		// page must not show a mute the machine never took
 		// measured with a 2008 backup's global (CHANNEL SPAN 0): T3's mute CC muted T1 (elektronData::mmTrackChannel)
@@ -588,6 +664,14 @@ namespace mmDesk
 		}
 	}
 
+	bool MmMachine::selectTrack(const int _t)
+	{
+		if(!ed::mmIsMore(_t))
+			return pressKeys({static_cast<Key>(static_cast<int>(Key::Track1) + _t)});
+		m_port.sendSysex(ed::mmOwn(ed::MmOwn::Select, {static_cast<uint8_t>(_t)}));	// T7-T16 have no TRACK key
+		return true;
+	}
+
 	// MM-P4: POLY is the machine's audio mode, SET STATUS 0x20 (0 mono, 1 POLY), read back by status.
 	// 0.6 wave 9 (B-064): POLY plays the track in focus (the TRACK keys) with six voices and silences the other five,
 	// notes on their channels too (measured, gapProbesFirmwareTest p10). t: TRACK t first, so the track the page shows is
@@ -600,9 +684,11 @@ namespace mmDesk
 		std::string note;
 		if(const auto t = num(_m, "t"); poly && t >= 0)
 		{
+			if(!isTrack(t))
+				return refuse(g_noSuchTrack);
 			if(!m_port.pressKeys)
 				note = "POLY plays the track selected on the machine: press TRACK " + std::to_string(t + 1) + " there.";
-			else if(!pressKeys({static_cast<Key>(static_cast<int>(Key::Track1) + t)}))
+			else if(!selectTrack(t))
 				return refuse(g_panelBusy);
 			else
 				m_expectFocus = deskCore::FieldExpectation<int>::sent(t, clock());
@@ -623,6 +709,7 @@ namespace mmDesk
 		f.pattern = m_curPattern;
 		f.songMode = m_songMode;
 		f.delivered = songDelivered();
+		f.keysThrough = _now >= m_keysUntilMs;
 		for(const auto& d : m_sequence.due(_now, f))
 		{
 			switch(d.action)

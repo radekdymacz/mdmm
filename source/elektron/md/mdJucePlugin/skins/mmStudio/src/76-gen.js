@@ -17,7 +17,7 @@ function genInfo(t){const tr=trk(t);return{m:tr.m,notes:tr.steps.slice(0,S.len).
 /* every track's spec: from its role the first time, again when its machine changed and the spec was never edited */
 function genSpecs(fill){const len=S.len||64;
  if(!S.gen.specs||fill){S.gen.specs=[];S.gen.last=[];S.gen.m=[]}
- for(let t=0;t<12;t++){const m=trk(t).m;if(!S.gen.specs[t]||(S.gen.m[t]!==m&&!S.gen.last[t]?.edited)){S.gen.specs[t]=mmGenDefault(genInfo(t),len,isMidiT(t));S.gen.m[t]=m;S.gen.last[t]={}}
+ for(const t of allT()){const m=trk(t).m;if(!S.gen.specs[t]||(S.gen.m[t]!==m&&!S.gen.last[t]?.edited)){S.gen.specs[t]=mmGenDefault(genInfo(t),len,isMidiT(t));S.gen.m[t]=m;S.gen.last[t]={}}
   S.gen.specs[t]=genFit(S.gen.specs[t],len)}	/* STEPS never longer than the pattern, also when it got shorter */
  return S.gen.specs}
 function genSpec(t=S.sel){return genSpecs()[t]}
@@ -31,7 +31,7 @@ function genEnd(){if(!S.gen)return;const r=S.gen.run,m=S.mut.trial,live=(r&&r.ap
  S.genEnding=true;try{if(HOST.commit)HOST.commit()}finally{S.genEnding=false}}
 function genStale(){if(S.gen&&((S.gen.run&&S.gen.run.key!==genKey())||(S.mut.trial&&S.mut.trial.key!==mutKey())))genEnd()}
 /* a run's base: every track's steps, slides and locks before the run */
-function genBase(){return[...Array(12).keys()].map(t=>{const tr=trk(t);return{steps:tr.steps.map(x=>x&&JSON.parse(JSON.stringify(x))),slide:new Set(tr.slide),
+function genBase(){return allT().map(t=>{const tr=trk(t);return{steps:tr.steps.map(x=>x&&JSON.parse(JSON.stringify(x))),slide:new Set(tr.slide),
  locks:[...S.locks].filter(([k])=>+k.split("|")[0]===t).map(([k,m])=>[k.split("|")[1],new Map(m)])}})}
 function genStart(key){if(S.gen.run&&S.gen.run.key===key)return;genEnd();commit()}
 /* one track over [from, to): back to the run's base there, then the generated steps; the trigs it turns off lose
@@ -124,7 +124,7 @@ function closeGen(done){const pop=$("#genpop");if(!pop||pop.hidden)return;
  for(let i=0;i<n;i++)undo();
  if(n)toast("GEN cancelled: the track is back as it was.")}
 /* another track's key, or ↑ / ↓: the dialog goes to that track, the session goes on */
-function genSwitch(t){if(t>=0&&t<12&&trk(t)&&t!==S.sel&&side().includes(t))openGen(t)}
+function genSwitch(t){if(t>=0&&trk(t)&&t!==S.sel&&side().includes(t))openGen(t)}
 /* the dialog's content again (only while it is open, or to fill it before it opens); the focus stays on the same control */
 function genDraw(fill){const pop=$("#genpop");if(!pop||(pop.hidden&&!fill))return;
  const act=pop.contains(document.activeElement)?document.activeElement:null,ref=act&&["data-gv","data-genkind","data-genmode","data-rand","data-gen","data-genclose","data-gencancel","data-genkeep"].find(a=>act.hasAttribute(a)),key=ref?`[${ref}="${act.getAttribute(ref)}"]`:null;
@@ -207,7 +207,7 @@ function mutApply(all){
  if(!S.mut.scope.size){toast("Pick what to move: SYN, AMP, FLT, EFX or LFO, or a group's title.");return}
  genStale();let tr=S.mut.trial;
  if(!tr||tr.key!==mutKey()){genStart(mutKey());S.mut.seed=genSeed();tr=S.mut.trial={key:mutKey(),base:S.tracks.map(x=>({m:x.m,v:JSON.parse(JSON.stringify(x.v))})),touched:new Set(),all:false,applied:0}}
- tr.all=all;const tracks=all?[0,1,2,3,4,5]:[S.sel];
+ tr.all=all;const tracks=all?synthT():[S.sel];
  const spec={tracks,pages:[...S.mut.scope].filter(x=>!x.includes(":")),extra:mutGroupKnobs(tracks,tr.base),amount:S.mut.amount,seed:S.mut.seed,protect:["VOL","TUNE"]};
  const values=mmMutate(spec,tr.base,mutInfo),now=new Set(values.map(([t,pg,i])=>t+":"+pg+":"+i));
  /* what an earlier apply moved and this one does not goes back to the base */

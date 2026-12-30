@@ -1,4 +1,5 @@
 #include "nativeMachinedrum.h"
+#include "nativeSongEdit.h"
 
 #include "nativeMachines.h"
 #include "nativeOriginalContent.h"
@@ -6,6 +7,7 @@
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdMachines.h"
+#include "elektronData/mdMachineStart.h"
 #include "mdLib/mdautomation.h"
 
 #include "fnaOriginalSamples.h"
@@ -381,12 +383,15 @@ namespace mdNative
 					m_queued = m_cued = -1;
 					m_chain = {};
 					m_session->cancelStagedPattern();
-					if(m_songMode && !m_playing)
+					if(m_playing)
+						songModeWhilePlaying();
+					else if(m_songMode)
 						m_row = 0;
 					if(!m_songMode)
+					{
+						m_shownStart = m_shownLength = 0;
 						playingPatternChanged();
-					else if(m_playing)
-						start();
+					}
 				}
 				break;
 			case ed::MdStatus::LockMode: m_globals[m_global].extendedMode = arg(1) ? 1 : 0; break;
@@ -416,7 +421,12 @@ namespace mdNative
 			break;
 		case 0x58:
 			if(need(1) && arg(0) < Kit::g_slots)
+			{
 				loadKit(arg(0));
+				linkKit();
+				playingPatternChanged();	// a lock means the new machines' parameters
+				restage();
+			}
 			break;
 		case 0x59:
 			if(need(1) && arg(0) < Kit::g_slots)
@@ -425,6 +435,8 @@ namespace mdNative
 				m_kit.position = m_kitSlot;
 				m_kits[m_kitSlot] = m_kit;
 				m_session->setCurrentKit(m_kitSlot);
+				linkKit();
+				restage();
 				kitChanged();
 			}
 			break;
@@ -433,15 +445,8 @@ namespace mdNative
 			{
 				const auto model = static_cast<uint32_t>(arg(1) | (arg(2) ? ed::g_mdUwFlag : 0u));
 				m_kit.models[track] = model;
-				const auto page = [&](const size_t _page, const std::array<uint8_t, 8>& _values)
-				{
-					std::copy(_values.begin(), _values.end(), m_kit.params[track].begin() + static_cast<std::ptrdiff_t>(_page * 8));
-				};
-				page(0, startSynthesis(model));
-				if(arg(3) >= 1)
-					page(1, startEffects(model));
-				if(arg(3) >= 2)
-					page(2, startRouting(model));
+				const auto start = ed::mdMachineStart(model);
+				std::copy_n(start.begin(), std::min<size_t>(arg(3) + 1u, 3) * 8, m_kit.params[track].begin());
 				applyTrack(track);
 				playingPatternChanged();	// a lock means the new machine's parameter
 				kitChanged();
@@ -553,14 +558,23 @@ namespace mdNative
 			{
 				m_patterns[p->position] = *p;
 				if(p->position == m_pattern)
+				{
+					// as the machine: the pattern that plays brings the kit it links
+					if(global().extendedMode && p->kit % Kit::g_slots != m_kitSlot)
+						loadKit(p->kit);
 					playingPatternChanged();
+				}
 				if(p->position == m_queued)
 					cuePattern(p->position);
 			}
 			break;
 		case ed::g_mdSongDump:
 			if(const auto s = ed::decodeMdSong(_m); s && s->position < Song::g_slots)
+			{
 				m_songs[s->position] = *s;
+				if(s->position == m_songSlot)
+					takeSong(*s);
+			}
 			break;
 		default:
 			break;
@@ -587,6 +601,7 @@ namespace mdNative
 			m_transfer.bits = _m[6];
 			m_transfer.rate = static_cast<uint32_t>(std::lround(1e9 / period));
 			m_transfer.length = get21(10);
+			m_transfer.packet = 0;
 			m_transfer.samples.clear();
 			m_transfer.samples.reserve(m_transfer.length);
 			reply(0x7f, 0);
@@ -606,6 +621,15 @@ namespace mdNative
 				reply(0x7e, _m[4]);
 				return;
 			}
+			// Several packets are on their way at once: one sent again is not taken twice, one past a gap waits for the
+			// sender to send the missing one again.
+			if(_m[4] != m_transfer.packet)
+			{
+				if(((m_transfer.packet - _m[4]) & 0x7f) <= 64)
+					reply(0x7f, _m[4]);
+				return;
+			}
+			m_transfer.packet = (m_transfer.packet + 1) & 0x7f;
 			const size_t bytes = (m_transfer.bits + 6u) / 7u;
 			for(size_t i = 5; i + bytes <= 125 && m_transfer.samples.size() < m_transfer.length; i += bytes)
 			{
@@ -700,6 +724,22 @@ namespace mdNative
 		m_session->setCurrentKit(m_kitSlot);
 		applyKit();
 		kitChanged();
+	}
+
+	// LOAD KIT and SAVE KIT: in EXTENDED the pattern plays that kit from now on, in CLASSIC a pattern recalls none.
+	void Machinedrum::linkKit()
+	{
+		if(global().extendedMode)
+			m_patterns[m_pattern].kit = m_kitSlot;
+	}
+
+	// Another kit plays: the pattern that waits says again if it brings its own.
+	void Machinedrum::restage()
+	{
+		if(m_songMode && m_cued >= 0)
+			cueRow(m_cued);
+		else if(m_queued >= 0)
+			cuePattern(static_cast<uint8_t>(m_queued));
 	}
 
 	void Machinedrum::applyKit()
@@ -901,13 +941,8 @@ namespace mdNative
 	void Machinedrum::playingPatternChanged()
 	{
 		const auto& p = m_patterns[m_pattern];
-		size_t start = 0, end = p.length;
-		if(m_songMode && m_playing && static_cast<size_t>(m_row) < m_song.rows.size())
-		{
-			start = m_song.rows[static_cast<size_t>(m_row)].start;
-			end = m_song.rows[static_cast<size_t>(m_row)].end;
-		}
-		writePattern(p, start, end, false);
+		const bool row = m_songMode && m_playing && m_shownLength;
+		writePattern(p, row ? m_shownStart : 0, row ? m_shownStart + m_shownLength : p.length, false);
 	}
 
 	// One step of a track as the pattern has it, into the pattern that plays.
@@ -933,7 +968,21 @@ namespace mdNative
 	void Machinedrum::selectPattern(const uint8_t _slot)
 	{
 		m_chain = {};
+		carryKit(_slot);
 		cuePattern(_slot);
+	}
+
+	// A new beat: an empty pattern whose kit has no machine on any track would be silent whatever is put in it. It gets the
+	// kit that plays, as a copy in its own slot. (The machine has factory kits in every slot; ours start empty after the first.)
+	void Machinedrum::carryKit(const uint8_t _slot)
+	{
+		const auto& p = m_patterns[_slot];
+		const auto kit = static_cast<uint8_t>(p.kit % Kit::g_slots);
+		const auto none = [](const auto& _values) { return std::all_of(_values.begin(), _values.end(), [](const auto _v) { return !_v; }); };
+		if(m_songMode || !global().extendedMode || kit == m_kitSlot || !none(p.trigs) || !none(m_kits[kit].models) || none(m_kit.models))
+			return;
+		m_kits[kit] = m_kit;
+		m_kits[kit].position = kit;
 	}
 
 	void Machinedrum::cuePattern(const uint8_t _slot)
@@ -1030,6 +1079,80 @@ namespace mdNative
 		}
 		const auto& r = m_song.rows[static_cast<size_t>(_row)];
 		stage(r.pattern & 0x7f, r.start, r.end);
+		m_session->stageMutes(fna::TrackMask(r.mutes), true);	// from the row's first step
+	}
+
+	// The next row behind the one that plays (in SONG mode the first one behind the pattern that plays); none: the song ends.
+	void Machinedrum::cueNext()
+	{
+		m_loopsBefore = m_loops;
+		const int next = nextRow();
+		m_ending = next < 0;
+		cueRow(next);
+		m_staged = next >= 0;
+	}
+
+	void Machinedrum::uncue()
+	{
+		m_cued = -1;
+		m_staged = m_ending = false;
+		m_session->cancelStagedPattern();
+		m_session->stopAtPatternEnd(false);
+	}
+
+	// Song mode on or off while it plays: the song begins when the pattern ends; off, the pattern plays on.
+	void Machinedrum::songModeWhilePlaying()
+	{
+		uncue();
+		if(!m_songMode)
+			return;
+		clearLoops();
+		m_row = -1;
+		cueNext();
+	}
+
+	// The song that is loaded was edited: at once, also while it plays, where the rows to come follow the new song.
+	void Machinedrum::takeSong(const Song& _song)
+	{
+		if(!m_songMode || !(m_playing || m_paused))
+		{
+			m_song = _song;
+			return;
+		}
+		const auto same = [this](const Song& _old, const size_t _a, const size_t _b) { return _old.rows[_a] == m_song.rows[_b]; };
+		const auto rows = [](const Song& _s) { return _s.rows.size(); };
+		const SongEdit edit(rows(m_song), rows(_song), [&](const size_t _a, const size_t _b)
+		{
+			auto a = m_song.rows[_a];
+			a.target = _song.rows[_b].target;	// a row put in moves the targets of the loops
+			return a == _song.rows[_b];
+		});
+		const auto old = m_song;
+		m_song = _song;
+		edit.move(m_loops);
+		edit.move(m_loopsBefore);
+		if(m_row >= 0)
+		{
+			const int row = m_row;
+			m_row = edit.place(row);
+			if(m_row == row && static_cast<size_t>(row) < rows(m_song))
+				m_rowRepeats += m_song.rows[static_cast<size_t>(row)].repeats - old.rows[static_cast<size_t>(row)].repeats;
+		}
+		if(m_cued < 0 && !m_ending)
+			return;
+		// the row that waits: the same one still comes next, or it is chosen again
+		m_loops = m_loopsBefore;
+		const int next = nextRow();
+		const bool due = m_row < 0 || static_cast<int>(m_session->patternPasses() - m_rowPasses) >= m_rowRepeats;
+		if(due && (next < 0 ? m_ending : m_cued >= 0 && same(old, static_cast<size_t>(m_cued), static_cast<size_t>(next))))
+		{
+			m_cued = next;
+			return;
+		}
+		m_loops = m_loopsBefore;
+		uncue();
+		if(due)
+			cueNext();
 	}
 
 	// Stopped: the song stands at _row.
@@ -1051,10 +1174,14 @@ namespace mdNative
 		const auto& r = m_song.rows[static_cast<size_t>(m_row)];
 		m_rowRepeats = r.repeats;
 		m_shownStart = r.start;
+		m_shownLength = static_cast<size_t>(std::max(1, r.end - r.start));
 		m_mutes = r.mutes;
 		applyMutes();
 		if(r.tempo != ed::MdSongRow::g_noTempo)
+		{
 			setTempo(r.tempo);
+			m_globals[m_global].tempo = m_tempo;	// it plays on with it, and the GLOBAL's dump says so
+		}
 	}
 
 	// The staged pattern began to play.
@@ -1103,10 +1230,7 @@ namespace mdNative
 		}
 		if(m_songMode && m_cued < 0 && !m_ending && static_cast<int>(m_session->patternPasses() - m_rowPasses) >= m_rowRepeats)
 		{
-			const int next = nextRow();
-			m_ending = next < 0;
-			cueRow(next);
-			m_staged = next >= 0;
+			cueNext();
 		}
 		else if(!m_songMode && m_queued < 0 && m_chain.length)
 		{
@@ -1153,7 +1277,7 @@ namespace mdNative
 		m_staged = false;
 		m_session->stopAtPatternEnd(false);
 		if(!m_songMode)
-			m_shownStart = 0;
+			m_shownStart = m_shownLength = 0;
 		if(m_songMode)
 		{
 			if(m_position < 0)
@@ -1275,7 +1399,7 @@ namespace mdNative
 			m_recording = false;
 		else if(m_playing)
 			pause();
-		else if(m_paused && !m_songMode && m_position < 0)
+		else if(m_paused && (!m_songMode || m_row < 0) && m_position < 0)
 			resume();
 		else if(m_paused && m_songMode && m_position < 0)
 		{
@@ -1296,7 +1420,7 @@ namespace mdNative
 		m_staged = m_ending = false;
 		m_position = -1;
 		m_queued = m_cued = -1;
-		m_shownStart = 0;
+		m_shownStart = m_shownLength = 0;
 		m_session->cancelStagedPattern();
 		m_session->setTransport(false, bpm());
 		if(!was)
@@ -1432,10 +1556,9 @@ namespace mdNative
 		const auto& q = m_session->sequencer();
 		const auto& p = m_patterns[m_pattern];
 		size_t length = std::max<size_t>(1, p.length);
-		if(m_songMode && m_playing && static_cast<size_t>(m_row) < m_song.rows.size())
+		if(m_songMode && m_playing && m_row >= 0 && m_shownLength)
 		{
-			const auto& r = m_song.rows[static_cast<size_t>(m_row)];
-			length = static_cast<size_t>(std::max(1, r.end - r.start));
+			length = m_shownLength;
 			s.songRepeats = std::max(0, m_rowRepeats - static_cast<int>(m_session->patternPasses() - m_rowPasses));
 		}
 		if(m_playing || m_paused)
@@ -1444,7 +1567,7 @@ namespace mdNative
 			const auto next = q.playheadStep(0);
 			const auto step = q.stepCounter() == 0 && next == 0 ? 0 : (next + length - 1) % length;
 			s.step = static_cast<int>(step + m_shownStart);
-			if(step + 2 >= length && q.patternQueued())
+			if(step + 2 >= length && q.switchesAtEnd())
 			{
 				if(m_songMode && m_cued >= 0)
 					s.pattern = m_song.rows[static_cast<size_t>(m_cued)].pattern & 0x7f;

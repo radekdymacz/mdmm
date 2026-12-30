@@ -1,0 +1,168 @@
+"use strict";
+/* New beat and Duplicate (1.0, the journey review's proposals 1 and 3), both editors, by the phone version's rules:
+     The next free pattern after the current one (no trig in it), and the first kit with no machine on any track, not by its
+     name. New beat gets the kit as it sounds now, as a copy of its own; other sounds are chosen on the shelf (deskShelf.js).
+     Duplicate copies the steps too. Without a free kit it shares the kit, and says so. In CLASSIC (Machinedrum) patterns
+     recall no kit: only the pattern is taken.
+     Unsaved changes of the kit are saved first, so the beat it comes from keeps them.
+     New beat switches at once; Duplicate, while the machine plays, at the end of the pattern. Until then the page already
+     shows and edits the copy (at(), which the pages read the current pattern through), and a change of a sound goes into
+     the copy's kit.
+     One Undo right after it takes everything back and returns to the pattern before.
+   Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, kitRename, select), one undo step.
+     Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
+       now() -> {pat (the machine's), queued, playing, kit, edited, links (patterns recall kits), undo (steps), waiting}
+       pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
+       mark() -> the kit as it sounds now, as something to compare   settle() -> ms a dump takes to the machine after the page has its document
+     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone()}
+   Plain DOM, ES2020. */
+const Beat = (() => {
+	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
+	let host = null, busy = false, last = null, wait = null, partner = null, again = 0, next = null;
+	const patName = p => "ABCDEFGH"[p >> 4] + two((p & 15) + 1);
+
+	/* ----- pure: which pattern, which kit, which name ----- */
+	function nextFree(from, pattern, also) {
+		for (let i = 1; i < PATTERNS; i++) { const p = (from + i) % PATTERNS, d = pattern(p); if (d.loaded && !d.has && (!also || also(p))) return p; }
+		return null;
+	}
+	function freeKit(count, kit) { for (let k = 0; k < count; k++) { const d = kit(k); if (d.loaded && d.free) return k; } return null; }
+	/* "E06 CLUBBING": the pattern before the kit's own name, without the pattern of the beat it came from */
+	function kitNameFor(p, name, max) { return `${patName(p)} ${String(name || "").replace(/^[A-H](0[1-9]|1[0-6])( |$)/, "")}`.trim().slice(0, max).trimEnd(); }
+
+	/* ----- the machine ----- */
+	const send = (op, args) => new Promise(r => Bridge.send(Object.assign({ op }, args), { onResult: r }));
+	const until = async (test, ms) => { const end = Date.now() + ms; while (!test()) { if (Date.now() > end) return false; await sleep(20); } return true; };
+	async function all(list) { for (const [op, args] of list) { const r = await send(op, args); if (!r.ok) { host.say((r.errors || [])[0] || "The machine did not take it."); return false; } } return true; }
+	/* the first seconds after the start: what is free is known when every slot was read (a real machine takes minutes: then
+	   what is known so far decides) */
+	async function read() {
+		const done = () => Array.from({ length: PATTERNS }, (_, p) => p).every(p => host.pattern(p).loaded) && Array.from({ length: host.kits }, (_, k) => k).every(k => host.kit(k).loaded);
+		if (done()) return;
+		host.say("READING THE KITS"); await until(done, 15000);
+	}
+	/* the pattern the page shows and edits while p plays: the copy that waits for the pattern's end */
+	const at = p => wait && wait.from === p ? wait.to : p;
+
+	async function start(copy, to, alone) {
+		if (!host || busy) return null;
+		busy = true;
+		try { await read(); } finally { busy = false; }
+		const n = host.now();
+		if (to == null) to = nextFree(n.pat, host.pattern, !alone && partner ? partner.free : null);
+		if (to == null) { host.say("NO FREE PATTERN LEFT"); return null; }
+		busy = true;
+		const g = Bridge.gesture(), from = n.pat, k = n.links ? freeKit(host.kits, host.kit) : null, name = host.kit(n.kit).name;
+		if (!alone && partner) partner.start(copy, to);
+		try {
+			const list = [];
+			if (n.links && n.edited) list.push(["saveKit", { g }]);
+			if (k != null) list.push(["kitCopyTo", { from: n.kit, to: k, g }], ["kitRename", { k, name: kitNameFor(to, name, host.name), g, force: true }]);
+			if (copy) list.push(["patCopyTo", { from, to, g }]);
+			if (n.links) list.push(["patternKit", { p: to, v: k != null ? k : n.kit, g }]);
+			if (!await all(list)) return null;
+			/* a dump goes to the machine behind its command: not before it is there */
+			await until(() => host.settled("pattern", to) && (k == null || host.settled("kit", k)), 2000);
+			await sleep(host.settle());
+			if (list.some(([op]) => op !== "saveKit")) await until(() => host.now().undo > n.undo, 600);	/* the count comes a little later */
+			last = { from, to, k, source: n.kit, copy, name: kitNameFor(to, name, host.name), undo: host.now().undo, g };
+			if (host.now().waiting) { host.say(`${patName(to)} WAITS FOR SYSEX RECV`); return last; }
+			if (copy && n.playing) { wait = { from, to, k, since: Date.now() }; host.changed(); }
+			const r = await send("select", { p: to, now: !copy });
+			if (!r.ok) { wait = null; host.changed(); host.say((r.errors || [])[0] || "The machine did not switch."); return last; }
+			host.say(copy ? `${patName(to)} IS A COPY OF ${patName(from)}` : `NEW BEAT ${patName(to)}`);
+			if (n.links && k == null) setTimeout(() => host.say(`NO FREE KIT: ${patName(to)} SHARES K${two(n.kit + 1)}`), 1800);
+			if (copy && n.playing) landed(last);
+			if (k != null) arrive(last);
+			return last;
+		} finally { busy = false; }
+	}
+	/* a slow machine: the pattern was there before its kit */
+	async function arrive(b) {
+		if (!await until(() => host.now().pat === b.to || last !== b, 60000) || last !== b) return;
+		for (let i = 0; i < 3; i++) {
+			await sleep(400);
+			const n = host.now(); if (last !== b || b.chosen != null || n.pat !== b.to || n.kit === b.k && host.kit(b.k).name === b.name) return;
+			await send(host.loadOp, { k: b.k, force: true });
+		}
+	}
+	/* a switch asked for in the last moment before the pattern's end can fall back to the pattern before, with nothing queued: asked again */
+	async function landed(b) {
+		if (!await until(() => host.now().pat === b.to || last !== b, 60000) || last !== b) return;
+		if (!await until(() => host.now().pat === b.from || last !== b, 700) || last !== b || host.now().queued != null) return;
+		wait = { from: b.from, to: b.to, k: b.k, since: Date.now() }; host.changed();
+		await send("select", { p: b.to, now: false });
+	}
+	/* the page says that the machine's documents changed */
+	function follow() {
+		if (!wait) return;
+		const n = host.now();
+		if (n.pat !== wait.from || !n.playing && n.queued == null && Date.now() - wait.since > 500 || n.queued != null && n.queued !== wait.to) { wait = null; clearTimeout(again); again = 0; host.changed(); return; }
+		/* a sound turned while the copy waits: it is the copy's */
+		if (wait.k == null || !n.edited) return;
+		const mark = host.mark();
+		if (mark === wait.mark) return;	/* the copy has it */
+		wait.mark = mark; clearTimeout(again);
+		again = setTimeout(async () => {
+			again = 0; const w = wait; if (!w || !host.now().edited) return;
+			const g = Bridge.gesture(), name = kitNameFor(w.to, host.kit(host.now().kit).name, host.name);
+			await send("kitCopyTo", { from: host.now().kit, to: w.k, g, force: true });
+			if (wait === w) await send("kitRename", { k: w.k, name, g, force: true });
+		}, 120);
+	}
+
+	/* ----- its sounds, chosen on the shelf right after New beat ----- */
+	/* the beat whose sounds can be chosen: the last one made, while it is the one that plays */
+	const fresh = () => { const b = last; return host && b && !b.copy && b.k != null && host.now().pat === b.to ? b : null; };
+	/* from: a kit's slot; null: no machine on any track */
+	async function sounds(from) {
+		const b = fresh(); if (!b) return false;
+		b.chosen = from == null ? "empty" : from === b.source ? "same" : from; host.changed();
+		if (busy) { next = { b, from }; return true; }	/* the last one clicked, once the one before is there */
+		busy = true;
+		try {
+			const g = Bridge.gesture(), name = from == null ? "" : host.kit(from).name;
+			const ok = from == null ? await all([["kitClear", { k: b.k, g, force: true }]]) : await all([["kitCopyTo", { from, to: b.k, g, force: true }]]);
+			if (!ok) return false;
+			/* the machine loads the copy a moment later: a name given before that would be lost. Then saved, or the next switch asks */
+			const now = () => host.kit(b.k).name.trim(), own = kitNameFor(b.to, name, host.name);
+			if (!await until(() => now() === name.trim() && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === name.trim(), 2500); }
+			await sleep(60);
+			await send("kitName", { k: b.k, name: own, g });
+			for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
+			b.undo = -1;	/* sounds chosen: Undo takes the last choice back first */
+			host.changed();
+			return true;
+		} finally { busy = false; const n = next; next = null; if (n && n.b === fresh()) sounds(n.from); }
+	}
+	/* Surprise me: another kit of the machine */
+	function surprise(random = Math.random) {
+		const b = fresh(); if (!b) return false;
+		const list = Array.from({ length: host.kits }, (_, k) => k).filter(k => { const d = host.kit(k); return k !== b.k && k !== b.source && k !== b.chosen && d.loaded && !d.free; });
+		return list.length ? sounds(list[Math.floor(random() * list.length)]) : false;
+	}
+
+	/* ----- Undo: true when it was New beat's or Duplicate's (the page then sends no undo of its own) ----- */
+	function undo(alone) {
+		const b = last; if (!host || !b || busy || host.now().undo !== b.undo) return false;
+		last = null; busy = true;
+		if (!alone && partner) partner.undone();
+		(async () => {
+			try {
+				const n = host.now();
+				wait = null; host.changed();
+				if (n.pat === b.to || n.queued === b.to) {
+					await send("select", { p: b.from, now: n.pat === b.to, force: true });
+					await until(() => { const m = host.now(); return m.pat === b.from && m.queued !== b.to; }, 4000);
+				}
+				const r = await send("undo", {});
+				host.say(r.ok ? `${patName(b.to)} IS GONE. BACK IN ${patName(b.from)}` : (r.errors || [])[0] || "The machine did not take it.");
+			} finally { busy = false; host.changed(); }
+		})();
+		return true;
+	}
+
+	return { connect(h) { host = h; }, start, newBeat: () => start(false), duplicate: () => start(true), sounds, surprise, fresh, undo, at, follow,
+		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
+})();
+if (typeof module !== "undefined") module.exports = { Beat };

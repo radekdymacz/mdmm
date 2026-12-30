@@ -393,13 +393,14 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await pat(4);
     await w(1500);
     ck(
-      "a new beat: empty, with the same sounds",
+      "a new beat: empty, with a kit of its own from the first sound set, and the sheet to choose another",
       await ev(
         (kn) =>
           D().empty(D().pat) &&
-          D().kitName === kn &&
+          D().kitName !== kn &&
+          D().kitName === Beats.kitName(0, D().pat, Beats.names[0].name) &&
           U.top === "seq" &&
-          !U.sheet,
+          U.sheet === "beat",
         kn,
       ),
       await ev(() => patName(D().pat) + " " + D().kitName),
@@ -487,6 +488,17 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await w(900);
     await tap('[data-a="track"][data-t="1"]');
     ck("a tap chooses a track", (await ev(() => S().tr)) === 1);
+    ck(
+      "all tracks are in reach, without scrolling",
+      await ev(
+        () =>
+          [...document.querySelectorAll(".trk .tk")].length === D().tracks &&
+          [...document.querySelectorAll(".trk .tk")].every((e) => {
+            const r = e.getBoundingClientRect();
+            return r.left >= 0 && r.right <= innerWidth && r.height >= 30;
+          }),
+      ),
+    );
     await tap('[data-a="track"][data-t="0"]');
     await tap('[data-a="top"][data-v="seq"]');
     const r = await mid("[data-roll]"),
@@ -696,6 +708,59 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await tap('[data-a="play"]');
     await w(400);
     ck("both stop", await ev(() => models.every((m) => !m.playing)));
+    // the Monomachine's track 9: one of the ten our own engine adds; and play right after an edit
+    const nine = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        out = {},
+        was = U.mach,
+        mm = models[1],
+        m = machines[1],
+        t = 8;
+      Acts.mach("1");
+      await z(500);
+      const first = JSON.stringify(mm.P.tracks[2]),
+        model = mm.d.catalogue.machines.find((x) => x.name === "SWAVE-SAW").id;
+      out["there are 16"] = mm.tracks === 16;
+      await m.send({ op: "machine", k: mm.kit, t, model });
+      mm.setStep(t, 0, { n: [48, 55], a: true, f: true, l: true });
+      mm.lock(t, 17, 0, 90);
+      mm.setLevel(t, 101);
+      await z(700);
+      out["another machine"] = mm.machine(t) === "SWAVE-SAW";
+      out["a chord"] =
+        mm
+          .notes(t)
+          .map((q) => q.n)
+          .join() === "48,55";
+      out["a lock"] = mm.lockAt(t, 17, 0) === 90;
+      out["its level"] = mm.level(t) === 101;
+      out["track 3 as it was"] = JSON.stringify(mm.P.tracks[2]) === first;
+      await mm.mute(t, true);
+      await z(300);
+      out["muted"] = mm.muted(t) && !mm.muted(2);
+      await mm.mute(t, false);
+      mm.setStep(t, 1, { n: [50], a: true, f: true, l: true });
+      const seen = [[], []],
+        iv = setInterval(
+          () =>
+            models.forEach(
+              (d, i) => d.playing !== seen[i].at(-1) && seen[i].push(d.playing),
+            ),
+          5,
+        );
+      await Acts.play();
+      await z(1500);
+      clearInterval(iv);
+      out["play right after an edit starts both once"] = seen.every(
+        (l) => l.join() === "false,true",
+      );
+      await Acts.play();
+      await z(500);
+      Acts.mach(String(was));
+      await z(400);
+      return out;
+    });
+    for (const [n, good] of Object.entries(nine)) ck("track 9: " + n, good);
     // the tools of phoneTools.js: steps, a sound and an LFO's shape, on the machine that is shown
     const tools = await p.evaluate(async () => {
       const z = (t) => new Promise((r) => setTimeout(r, t)),
@@ -731,6 +796,474 @@ fs.mkdirSync(SHOTS, { recursive: true });
       return out;
     });
     for (const [n, good] of Object.entries(tools)) ck("tools: " + n, good);
+    // the Song page with a song of 64 rows
+    const song = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        back = [U.page, U.top],
+        d = D();
+      const row = { ...Pages.newRow(0), kind: "pattern", repeats: 3 };
+      Object.defineProperty(d, "rows", {
+        configurable: true,
+        value: Array.from({ length: 64 }, (_, i) => ({ ...row, pattern: i })),
+      });
+      U.top = "song";
+      go("");
+      await z(600);
+      const r = ["newBeat", "chain", "page"].map((n) =>
+        document.querySelector(`#page [data-a="${n}"]`).getBoundingClientRect(),
+      );
+      delete d.rows;
+      [U.page, U.top] = back;
+      go(U.page);
+      await z(400);
+      return r.map((q) => [Math.round(q.left), Math.round(q.right)]);
+    });
+    ck(
+      "a long song: New, Chain and Song beside each other, on the screen",
+      song[0][1] - song[0][0] === 52 &&
+        song[1][1] - song[1][0] === 52 &&
+        song[0][1] <= song[1][0] &&
+        song[1][1] <= song[2][0] &&
+        song[2][1] <= 390,
+      JSON.stringify(song),
+    );
+    // while the pattern plays: a pattern tapped, but not reached yet, is the one that Paste means; a new beat starts at once
+    for (const i of [0, 1]) {
+      const r = await p.evaluate(async (i) => {
+        const z = (t) => new Promise((r) => setTimeout(r, t)),
+          until = async (f, ms) => {
+            const t = performance.now();
+            while (!f() && performance.now() - t < ms) await z(20);
+            return f();
+          };
+        const back = [U.page, U.top, U.mach, models.map((m) => m.pat)],
+          out = {};
+        U.mach = i;
+        const d = D(),
+          steps = (q) => JSON.stringify(d.pattern(q).tracks[0]);
+        await until(
+          () => models.every((x) => Object.keys(x.d.patterns).length >= 128),
+          20000,
+        );
+        const free = Array.from({ length: 100 }, (_, q) => q + 20).filter((q) =>
+          models.every((x) => x.empty(q)),
+        );
+        for (const m of machines) await m.send({ op: "saveKit" });
+        await until(() => !models.some((x) => x.edited), 5000);
+        await transport(true);
+        await until(() => models.every((x) => x.playing), 5000);
+        await until(() => d.step >= 0 && d.step < d.len / 4, 9000);
+        const old = d.pat,
+          was = steps(old),
+          to = free[0];
+        await d.mark("trig", 0, 0, true);
+        await z(1200);
+        const from = steps(old);
+        Acts.copyPat();
+        await z(300);
+        await until(() => d.step >= 0 && d.step < d.len / 4, 9000);
+        await Sync.pattern(to);
+        out.waits = d.pat === old;
+        out.chosen = d.chosen === to;
+        Acts.pastePat();
+        await until(() => !d.empty(to), 4000);
+        out.pasted = !d.empty(to);
+        out.untouched = steps(old) === from;
+        await until(() => d.pat === to, 15000);
+        out.arrives = d.pat === to && d.chosen === to;
+        await z(500);
+        await until(() => d.step >= 0 && d.step < d.len / 4, 9000);
+        // tapped as a finger does it, and pasted at once: its kit is still being made
+        const cur = d.pat,
+          kept = steps(cur),
+          quick = free[1];
+        Acts.pat(quick);
+        await z(60);
+        out.quickChosen = d.chosen === quick && d.pat === cur;
+        Acts.pastePat();
+        await until(() => !d.empty(quick), 4000);
+        out.quickPasted = !d.empty(quick) && steps(cur) === kept;
+        await until(() => d.pat === quick, 15000);
+        out.quickArrives = d.pat === quick;
+        await z(500);
+        await until(() => d.step >= 0 && d.step < d.len / 4, 9000);
+        const t = performance.now();
+        await Acts.newBeat();
+        out.newBeat = d.pat !== to && d.empty(d.pat) && d.playing;
+        out.fast = performance.now() - t < 5000;
+        out.both = models.every((x) => x.pat === d.pat && x.playing);
+        out.took = Math.round(performance.now() - t);
+        await transport(false);
+        await z(600);
+        await d.m.send({ op: "patClear", p: to });
+        await z(600);
+        await d.m.send({ op: "patClear", p: quick });
+        await z(600);
+        await Sync.pattern(back[3][0], true);
+        await z(1500);
+        [U.page, U.top, U.mach] = back;
+        go(U.page);
+        return out;
+      }, i);
+      const { took, ...good } = r;
+      ck(
+        `${i ? "Monomachine" : "Machinedrum"}, playing: Paste goes into the tapped pattern, a new beat starts at once`,
+        Object.values(good).every(Boolean),
+        JSON.stringify(r),
+      );
+    }
+    // chains, a song's tempo, the note roll's place, a track without the output that is heard
+    const more = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        until = async (f, ms) => {
+          const t = performance.now();
+          while (!f() && performance.now() - t < ms) await z(20);
+          return !!f();
+        };
+      const back = [U.page, U.top, U.mach, S().tr],
+        out = {},
+        md = models[0],
+        chained = (d) => !!(d.M.desk && d.M.desk.chain && d.M.desk.chain.active);
+      const free = Array.from({ length: 100 }, (_, q) => q + 20).filter((q) =>
+        models.every((x) => x.empty(q)),
+      );
+      for (const m of machines) await m.send({ op: "saveKit" });
+      await z(800);
+      // two empty patterns of the same length on both
+      U.mach = 0;
+      S().chain = free.slice(0, 2);
+      Acts.chain();
+      out["a chain from stop runs on both"] = await until(
+        () => models.every((d) => d.playing && chained(d)),
+        8000,
+      );
+      const seen = [new Set(), new Set()];
+      await until(() => {
+        models.forEach((d, i) => seen[i].add(d.pat));
+        return seen.every((x) => x.size > 1);
+      }, 12000);
+      out["and both go on to its next pattern"] = seen.every((x) => x.size > 1);
+      await transport(false);
+      await z(600);
+      for (const m of machines) await m.send({ op: "chainClear" });
+      await z(600);
+      await Sync.pattern(back[2] ? 0 : 0, true);
+      await z(1500);
+      const v = md.val(0, 0);
+      await md.setMany([[0, 0, v ^ 1]]);
+      await until(() => md.edited, 3000);
+      S().chain = free.slice(0, 2);
+      Acts.chain();
+      out["a chain asks before it drops unsaved sounds"] = await until(
+        () => U.sheet === "ask" && !models.some((d) => d.playing),
+        2000,
+      );
+      Acts.close();
+      await z(300);
+      await md.setMany([[0, 0, v]]);
+      await z(300);
+      await machines[0].send({ op: "saveKit" });
+      await z(500);
+      // a row with its own tempo
+      const bpm = md.bpm,
+        song = md.songMode;
+      await machines[0].send({
+        op: "rowInsert",
+        s: md.songSlot,
+        i: 0,
+        row: { ...Pages.newRow(0), tempo: 101 },
+      });
+      await z(400);
+      await machines[0].send({ op: "seqMode", song: true });
+      await z(400);
+      await transport(true);
+      out["a song's tempo is on both and on the display"] = await until(
+        () =>
+          models.every((d) => d.playing && Math.round(d.bpm) === 101) &&
+          /101 BPM/.test(document.querySelector("#lcd").textContent),
+        5000,
+      );
+      await transport(false);
+      await z(300);
+      await machines[0].send({ op: "seqMode", song: false });
+      await z(500);
+      out["also after the song"] = models.every(
+        (d) => Math.round(d.bpm) === 101,
+      );
+      await machines[0].send({ op: "rowDelete", s: md.songSlot, i: 0 });
+      await z(300);
+      if (song) await machines[0].send({ op: "seqMode", song: true });
+      Sync.bpm = bpm;
+      for (const m of machines) await m.send({ op: "tempo", bpm });
+      await z(800);
+      out["the tempo set by hand counts again"] = models.every(
+        (d) => Math.round(d.bpm) === Math.round(bpm),
+      );
+      // the roll keeps its place when its page is left
+      U.mach = 1;
+      S().tr = 0;
+      U.top = "seq";
+      go("", { view: "steps" });
+      await z(500);
+      const roll = document.querySelector("#page [data-roll]"),
+        at = (roll.scrollTop = 400);
+      await z(200);
+      U.top = "mix";
+      go("");
+      await z(300);
+      roll.dispatchEvent(new Event("scroll"));
+      U.top = "seq";
+      go("");
+      await z(500);
+      out["the note roll keeps its place"] =
+        document.querySelector("#page [data-roll]").scrollTop === at;
+      S().roll0 = null;
+      go("master");
+      await z(300);
+      Acts.route("0.2");
+      await z(300);
+      Acts.route("0.1");
+      out["a track that can't be heard says so"] = await until(
+        () =>
+          /Not heard on the phone/.test(
+            document.querySelector("#page").textContent,
+          ) && /NOT HEARD/.test(Lcd.text),
+        2000,
+      );
+      Acts.route("0.1");
+      await z(300);
+      Acts.route("0.2");
+      await z(300);
+      [U.page, U.top, U.mach, S().tr] = back;
+      go(U.page);
+      await z(500);
+      return out;
+    });
+    for (const [n, good] of Object.entries(more)) ck(n, good);
+    // a new beat with copied sounds, then one Undo: both machines are back, with their sounds
+    const undone = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        out = {},
+        back = [U.page, U.top, U.mach];
+      for (const m of machines) await m.send({ op: "saveKit" });
+      await z(800);
+      U.mach = 0;
+      const from = models.map((d) => d.pat),
+        kits = models.map((d) => d.kitName);
+      // an empty pattern whose own kits are empty too
+      await startBeat(
+        Array.from({ length: 128 }, (_, q) => q).find((q) =>
+          models.every((d) => d.empty(q) && d.kitEmpty(d.kitOf(q))),
+        ),
+        true,
+      );
+      await z(1500);
+      const p = D().pat,
+        made = models.map((d) => d.kitName);
+      out["a new beat has the sounds that played"] =
+        p !== from[0] && made.every((n, i) => n === Beats.kitName(i, p, kits[i])) && models.every((d) => !d.kitEmpty(d.kit));
+      out.info = [from, p, kits, made, models.map((d) => d.kit), Sync.both].join(" | ");
+      out["copied"] = Beats.steps.length > 0 && Beats.steps[Beats.steps.length - 1].who.length === 2;
+      Acts.undo();
+      await z(2500);
+      out["one Undo goes back on both, with the sounds"] =
+        models.every((d, i) => d.pat === from[i] && d.kitName === kits[i]) &&
+        models.every((d) => !d.kitEmpty(d.kit));
+      [U.page, U.top, U.mach] = back;
+      go(U.page);
+      await z(500);
+      return out;
+    });
+    const { info, ...undoing } = undone;
+    for (const [n, good] of Object.entries(undoing)) ck(n, good, good ? "" : info);
+    // a project of the computer's page: one file with both machines
+    {
+      const text = await p.evaluate(async () => {
+        const l = [];
+        for (const m of machines)
+          l.push(await m.project());
+        return JSON.stringify({
+          format: Files.FORMAT,
+          version: 2,
+          machines: l.map(({ machine, setup, state }) => ({
+            machine,
+            setup,
+            state,
+          })),
+        });
+      });
+      const levels = () => ev(() => models.map((d) => d.level(0)).join()),
+        openIt = async (body, name = "both.mdmmweb") => {
+          await p.evaluate(
+            ([body, name]) => Acts.openFile(new File([body], name)),
+            [body, name],
+          );
+          await w(300);
+        };
+      const was = await levels();
+      await p.evaluate(async () => {
+        for (const m of machines) {
+          await m.send({ op: "level", k: models[machines.indexOf(m)].kit, t: 0, v: 13 });
+          await m.send({ op: "saveKit" });
+        }
+      });
+      await w(1500);
+      const other = await levels();
+      await openIt("no project");
+      ck(
+        "a file that is no project: it says so and asks nothing",
+        await ev(() => /NOT A PROJECT/.test(Lcd.text) && U.sheet !== "ask"),
+      );
+      await openIt(text);
+      const asked = await ev(() => U.sheet === "ask" && document.querySelector("#app, body").textContent.includes("Replace your work?"));
+      await p.screenshot({ path: SHOTS + "phone-open.png" });
+      await ev(() => Acts.close());
+      await w(1500);
+      ck(
+        "opening a file asks, and Cancel changes nothing",
+        asked && other === "13,13" && (await levels()) === other,
+        other,
+      );
+      await openIt(text);
+      const got = [];
+      p.on("download", (d) => got.push(d.suggestedFilename()));
+      await ev(() => Acts.answer(0));
+      await w(9000);
+      ck(
+        "a file with both machines: saves both first, then opens both",
+        got.length === 1 && /^MD \+ MM .*\.mdmmweb$/.test(got[0]) && (await levels()) === was,
+        [got.join(), was, await levels()].join(" | "),
+      );
+      // of one machine, while the other one is on the screen
+      const one = JSON.parse(text);
+      await p.evaluate(async () => {
+        window.__was = U.mach;
+        U.mach = 0;
+        paint();
+        for (const m of machines) await m.send({ op: "level", k: models[machines.indexOf(m)].kit, t: 0, v: 14 });
+      });
+      await w(800);
+      await openIt(
+        JSON.stringify({ format: one.format, version: 1, ...one.machines[1] }),
+      );
+      await ev(() => Acts.answer(-1));
+      await w(6000);
+      ck(
+        "a file of one machine goes into that one alone",
+        (await levels()) === "14," + was.split(",")[1],
+        await levels(),
+      );
+      await openIt(text);
+      await ev(() => Acts.answer(-1));
+      await w(6000);
+      await ev(() => {
+        U.mach = __was;
+        go(U.page);
+      });
+    }
+    // new beats and copies: a kit of their own, one Undo for both machines, Files, and what an Undo says
+    {
+      await ev(() => { window.__back = [U.page, U.top, U.mach]; });
+      const beats = await p.evaluate(async () => {
+        const z = (t) => new Promise((r) => setTimeout(r, t)),
+          until = async (f, ms) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await z(20); return !!f(); },
+          out = {}, md = models[0], all = (f) => models.every(f), sound = (d, k) => JSON.stringify(d.d.kits[k].tracks), steps = (d, q) => JSON.stringify(d.pattern(q).tracks.map((t) => (d.mm ? t.trig : t.trigs)));
+        for (const m of machines) await m.send({ op: "saveKit" });
+        await transport(false); await z(500);
+        U.mach = 0; await Sync.pattern(1, true); await until(() => all((d) => d.now === 1), 4000); await Beats.read([0, 1]); await z(800);
+        const from = 1, kits = models.map((d) => JSON.stringify(d.d.kits)), undos = models.map((_, i) => Undos(i)), back = () => until(() => all((d, i) => d.now === from && Undos(i) === undos[i]), 5000);
+        await Beats.fresh();
+        out["a new beat: the same free pattern and a free kit on both"] = all((d) => d.now === md.now && d.empty(d.now) && d.kitOf(d.now) === d.kit) && all((d, i) => /[!-~]/.test(d.kitName) && Undos(i) === undos[i] + 1);
+        Beats.choose("2"); await z(900);
+        out["another sound set: still one step"] = all((d, i) => d.kitName === Beats.kitName(i, d.now, Beats.names[2].name) && Undos(i) === undos[i] + 1);
+        Beats.choose("same"); await z(900);
+        out["the same sounds"] = all((d) => sound(d, d.kit) === sound(d, d.kitOf(from)));
+        Acts.undo(); out["one Undo takes it back on both, kits too"] = (await back()) && (await until(() => all((d, i) => JSON.stringify(d.d.kits) === kits[i]), 3000));
+        await z(500); await Beats.fresh(); Acts.close(); Acts.undo(); out["and once more"] = await back(); await z(500);
+        await transport(true); await z(800);
+        const p0 = models.map((d) => steps(d, from)), s0 = md.val(0, 0);
+        await Beats.copy();
+        const to = md.pat;
+        out["a copy waits for the end, and is on the screen"] = to !== from && all((d) => d.now === from && d.pat === to && d.queued === to);
+        md.mark("trig", 15, 1, !md.marks(15).trig.has(1), machines[0].gesture()); md.set(0, 0, s0 ^ 9, machines[0].gesture()); machines[0].flush();
+        await until(() => all((d) => d.now === to), 12000); await z(700);
+        out["steps and sounds changed meanwhile are in the copy, not in the beat it came from"] = steps(md, from) === p0[0] && steps(md, to) !== p0[0] && md.val(0, 0) === (s0 ^ 9) && md.d.kits[md.kitOf(from)].tracks[0].synth[0] === s0 && all((d) => d.playing);
+        for (let i = 0; i < 8 && md.now !== from; i++) { Acts.undo(); await z(900); }
+        out["Undo, step by step, ends at the beat it came from"] = await back();
+        out["it says so"] = /BACK TO/.test(Lcd.text);
+        await transport(false); await z(400);
+        await Sync.pattern(0, true); await z(900);
+        md.mark("trig", 2, 5, !md.marks(2).trig.has(5), machines[0].gesture()); await z(300);
+        Acts.undo(); await z(200); out["Undo says what it takes back"] = Lcd.text === "UNDONE: TRIG, TRACK 3 STEP 6";
+        // changed while the state is not asked for: it is in the journal
+        await z(300); machines[0].journal.clear(); md.mark("trig", 2, 5, !md.marks(2).trig.has(5), machines[0].gesture()); await z(300);
+        out["a change is kept by itself"] = machines[0].journal.has("pattern:0");
+        Acts.undo(); await z(300);
+        Acts.sheet("files"); await z(200);
+        out["Files: New, Open, Save"] = ["newProject", "open", "save"].every((a) => document.querySelector(`.sheet [data-a="${a}"]`));
+        Acts.newProject(); await z(200);
+        out["New asks, without a tick"] = U.sheet === "ask" && !document.querySelector(".sheet header button");
+        Acts.close();
+        return out;
+      });
+      for (const [n, good] of Object.entries(beats)) ck(n, good);
+      await ev(() => { [U.page, U.top, U.mach] = __back; go(U.page); });
+      await w(500);
+    }
+    // a held roll stays on the steps
+    {
+      await ev(() => {
+        window.__back = [U.page, U.top, U.mach, S().way];
+        U.mach = 0;
+        U.top = "play";
+        S().way = "pads";
+        S().roll = true;
+        go("");
+        window.__hits = [];
+        const d = D(),
+          k = d.noteOn;
+        d.noteOn = function (...a) {
+          __hits.push(performance.now());
+          return k.apply(this, a);
+        };
+        return transport(true);
+      });
+      await w(1500);
+      const [x, y] = await mid('.pad[data-t="0"]');
+      await T("touchStart", [[x, y]]);
+      await w(6000);
+      await T("touchEnd", []);
+      const r = await ev(() => {
+        const ms = stepMs(D()),
+          h = __hits.slice(1),
+          n = h.length - 1;
+        delete D().noteOn;
+        S().roll = false;
+        transport(false);
+        return {
+          ms,
+          n,
+          mean: (h[n] - h[0]) / n,
+          off: Math.max(...h.map((t, i) => Math.abs(t - h[0] - i * ms))),
+          grid: Math.max(
+            ...h.map((t) => {
+              const e = (t - machines[0].beat) / ms;
+              return Math.abs(e - Math.round(e));
+            }),
+          ),
+        };
+      });
+      ck(
+        "a held roll stays on the steps",
+        r.n > 40 && Math.abs(r.mean - r.ms) < 1 && r.off < r.ms / 3,
+        JSON.stringify(r),
+      );
+      await ev(() => {
+        [U.page, U.top, U.mach, S().way] = __back;
+        go(U.page);
+      });
+      await w(500);
+    }
     const was = await ev(() =>
       JSON.stringify([
         models[0].d.patterns[0].tracks[0],

@@ -41,7 +41,7 @@ namespace fna
 	}
 
 	// The sequencer suppresses the trigs of silenced tracks (a muted trig has no service, no lock and no slide) with the
-	// original's timing: mute at once, unmute from the second step boundary (docs/SEQUENCER.md (Machinedrum sequencer in the live engine)).
+	// frame of the change: a mute at once, an unmute from the next step (Sequencer::setTrackMuted).
 	void Session::syncSequencerMutes()
 	{
 		bool anySolo = false;
@@ -71,9 +71,9 @@ namespace fna
 		}
 	}
 
-	void Session::stageMutes(const TrackMask& _mask)
+	void Session::stageMutes(const TrackMask& _mask, const bool _withPattern)
 	{
-		if(m_sequencer.mdMode() && m_sequencer.playing()) { m_sequencer.stageMutes(_mask); return; }
+		if(m_sequencer.mdMode() && m_sequencer.playing()) { m_sequencer.stageMutes(_mask, _withPattern); return; }
 		m_sequencer.cancelStagedMutes();
 		applyMuteMask(_mask);
 		if(m_sequencer.mdMode()) syncSequencerMutes();
@@ -794,6 +794,7 @@ namespace fna
 	void Session::setTransport(const bool _playing, const float _tempo)
 	{
 		m_sequencer.setTransport(_playing, _tempo, transportFrame());
+		m_passes.store(m_sequencer.passes(), std::memory_order_relaxed);	// a start counts anew, before the first block is rendered
         if(_playing) m_engine.resetMultiRoundRobin();
         m_tempoBpm = clockBpm(_tempo);
 		m_engine.setMixerTempo(m_tempoBpm);
@@ -804,6 +805,7 @@ namespace fna
 	void Session::setTransportAt(const float _tempo, const double _positionSteps)
 	{
 		m_sequencer.setTransportAt(_tempo, transportFrame(), _positionSteps);
+		m_passes.store(m_sequencer.passes(), std::memory_order_relaxed);	// a start counts anew, before the first block is rendered
         m_engine.resetMultiRoundRobin();
         m_tempoBpm = clockBpm(_tempo);
 		m_engine.setMixerTempo(m_tempoBpm);

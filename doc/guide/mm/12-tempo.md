@@ -24,7 +24,7 @@ Click the field without dragging to open the **TEMPO** window, the machine's tem
 - **TAP** taps the tempo.
 - **NUDGE** shifts the tempo for a moment, as [LEFT] and [RIGHT] on the machine. Press and hold **−10 %** or **+10 %**. The tempo is 10 % slower or faster while you hold it, and goes back when you let go. The keys {key:tempo-nudge} do the same while held.
 - **Change on release** holds a dragged tempo back until you let go of the field, as [FUNCTION] held does on the machine. The field shows the new tempo while you drag and the machine takes it at the release.
-- **Sync** **INT** and **EXT** choose the machine's own tempo or MIDI clock, as <TEMPO IN> in GLOBAL. **Sync in GLOBAL** opens the GLOBAL panel.
+- **Sync** **INT** and **EXT** choose the machine's own tempo or MIDI clock, as <TEMPO IN> in GLOBAL. **Sync in GLOBAL** opens the GLOBAL panel. The standalone app has a third key, **LINK**: see "ABLETON LINK" in chapter 24.
 
 Press [Esc] or click outside the window to close it.
 

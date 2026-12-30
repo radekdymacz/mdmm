@@ -4,6 +4,7 @@
 
 #include "elektronData/mmCommands.h"
 #include "elektronData/mmDump.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmMachines.h"
 #include "elektronData/syxImport.h"
 
@@ -50,8 +51,11 @@ namespace mmDesk
 		const auto& r = *step.send;
 		if(const auto t = m_readBackTrace.find(r); t != m_readBackTrace.end())
 			++t->second.requests;
-		m_port.sendSysex(r.kind == Kind::Pattern ? ed::mmPatternRequest(r.slot) : r.kind == Kind::Kit ? ed::mmKitRequest(r.slot)
-			: r.kind == Kind::Song ? ed::mmSongRequest(r.slot) : ed::mmGlobalRequest(r.slot));
+		auto ask = r.kind == Kind::Pattern ? ed::mmPatternRequest(r.slot) : r.kind == Kind::Kit ? ed::mmKitRequest(r.slot)
+			: r.kind == Kind::Song ? ed::mmSongRequest(r.slot) : ed::mmGlobalRequest(r.slot);
+		if(m_profile.tracks > 6 && r.kind != Kind::Global)
+			ask = ed::mmOwn(ed::MmOwn::Request, {ask[6], r.slot});	// with T7-T16
+		m_port.sendSysex(ask);
 	}
 
 	void MmMachine::noteReadsHeld(const double _now, const std::string& _why, const double _moreMs)
@@ -94,6 +98,16 @@ namespace mmDesk
 
 	void MmMachine::onSysex(const Bytes& _m)
 	{
+		if(ed::mmOwnKind(_m) == ed::MmOwn::Document)
+		{
+			const auto first = ed::mmFirstDump(_m);
+			m_wire.heard(now());
+			if(first.size() < 15)
+				return;
+			const auto kind = first[6] == ed::g_mmPatternDump ? Kind::Pattern : first[6] == ed::g_mmKitDump ? Kind::Kit : Kind::Song;
+			onDump({kind, deskCore::slotIn<MmModel>(kind, first[9])}, _m);
+			return;
+		}
 		if(_m.size() < 8 || _m[0] != 0xf0 || _m[4] != ed::g_mmProductId)
 			return;
 		m_wire.heard(now());
@@ -116,6 +130,15 @@ namespace mmDesk
 		}
 		if(_m.size() < 15)
 			return;
+		// Our own engine answers the desk with whole documents (above). A dump as the machine has them went to somebody
+		// else who asked (an import that reads back what it sent, the plug-in's parameters): it says nothing of T7-T16, so
+		// the desk asks for the whole document.
+		if(m_profile.tracks > 6 && cmd != ed::g_mmGlobalDump)
+		{
+			if(cmd == ed::g_mmPatternDump || cmd == ed::g_mmKitDump || cmd == ed::g_mmSongDump)
+				m_port.sendSysex(ed::mmOwn(ed::MmOwn::Request, {static_cast<uint8_t>(cmd + 1), _m[9]}));	// a dump's request is its number + 1
+			return;
+		}
 		const auto slot = _m[9];
 		switch(cmd)
 		{
@@ -132,9 +155,9 @@ namespace mmDesk
 		std::optional<Document> doc;
 		switch(_r.kind)
 		{
-		case Kind::Pattern: if(auto v = ed::decodeMmPattern(_sysex)) doc = *v; break;
-		case Kind::Kit: if(auto v = ed::decodeMmKit(_sysex)) doc = *v; break;
-		case Kind::Song: if(auto v = ed::decodeMmSong(_sysex)) doc = *v; break;
+		case Kind::Pattern: if(auto v = patternOf(_sysex)) doc = *v; break;
+		case Kind::Kit: if(auto v = fitted(ed::decodeMmKitAll(_sysex))) doc = *v; break;
+		case Kind::Song: if(auto v = fitted(ed::decodeMmSongAll(_sysex))) doc = *v; break;
 		case Kind::Global: if(auto v = ed::decodeMmGlobal(_sysex)) doc = *v; break;
 		case Kind::WorkingKit: break;
 		}
@@ -153,6 +176,13 @@ namespace mmDesk
 			noteReply(_r, !doc ? "undecodable" : "while its dump waits for SYSEX RECV", _sysex.size());
 		if(!doc)
 			return;
+		// The editor's copy is ahead of the machine's until the edit is there: this reply is the pattern without it
+		if(_r.kind == Kind::Pattern && static_cast<int>(_r.slot) == m_relinked)
+		{
+			if(found && found->slot.busy() && found->parked)
+				return;
+			m_relinked = -1;
+		}
 		if(_r.kind == Kind::Global && static_cast<int>(_r.slot) == (m_curGlobal & 7))
 			setBaseChannel(std::get<ed::MmGlobal>(*doc));
 		auto action = deskCore::ReadBackAction::Observe;
@@ -166,8 +196,8 @@ namespace mmDesk
 			// Edits made in the machine's memory leave the lock rows not in use as the firmware does, a dump as the editor does.
 			const auto* pattern = std::get_if<ed::MmPattern>(&*doc);
 			const bool direct = sent && pattern && m_mirror.sentDirect(_r.slot);
-			const auto sentPattern = direct ? ed::decodeMmPattern(*sent) : std::nullopt;
-			const bool same = sent && (sameDocument(*sent, _sysex) || (sentPattern && ed::samePattern(*sentPattern, *pattern)));
+			const auto sentPattern = direct ? patternOf(*sent) : std::nullopt;
+			const bool same = sent && (ed::mmSameDocument(*sent, _sysex) || (sentPattern && ed::samePattern(*sentPattern, *pattern)));
 			action = deskCore::readBack(push.slot, same ? *sent : _sysex);
 			noteReply(_r, action == deskCore::ReadBackAction::Wait ? "older" : "confirmed", _sysex.size());
 			if(action == deskCore::ReadBackAction::Wait)
@@ -223,17 +253,6 @@ namespace mmDesk
 		}
 	}
 
-	// B-202: two dumps hold the same document (command, slot, version, the bytes after the run-length decode), however
-	// each was encoded
-	bool MmMachine::sameDocument(const Bytes& _a, const Bytes& _b)
-	{
-		if(_a == _b)
-			return true;
-		const auto a = ed::unpackMmDump(_a);
-		const auto b = ed::unpackMmDump(_b);
-		return a && b && *a == *b;
-	}
-
 	namespace
 	{
 		// The kit field at a raw offset (mmKit.cpp's layout), for the log
@@ -273,8 +292,8 @@ namespace mmDesk
 	// firmware keeps its own way (and, for a kit, names its field).
 	void MmMachine::noteOlderReply(const Ref& _r, const Bytes& _sent, const Bytes& _got)
 	{
-		const auto sent = ed::unpackMmDump(_sent);
-		const auto got = ed::unpackMmDump(_got);
+		const auto sent = ed::unpackMmDump(ed::mmFirstDump(_sent));
+		const auto got = ed::unpackMmDump(ed::mmFirstDump(_got));
 		std::string what;
 		if(!sent || !got)
 			what = !got ? "the reply does not decode" : "the dump sent does not decode";
@@ -348,6 +367,8 @@ namespace mmDesk
 			{
 				const auto from = m_curKit;
 				m_curKit = _value;
+				if(_value == m_kitAsked)
+					m_kitAsked = -1;
 				kitSwitched(from, _value);
 			}
 			else if(mayAskAgain({Kind::Kit, _value}, now()) && !m_loads.contains({Kind::Kit, _value}))
@@ -422,6 +443,10 @@ namespace mmDesk
 		const auto seen = watchStep(m_steps, _t, t);
 		m_steps = seen.next;
 		const bool stepped = seen.stepped;
+		// it played and stands now, by the DAW's or the panel's STOP: no longer started (not the tail of a STOP before a
+		// PLAY still on its way, whose keys are not through)
+		if(m_playing && !seen.playing && t >= m_keysUntilMs)
+			m_started = false;
 		m_playing = seen.playing;
 		if(m_playing)
 			m_paused = false;	// B-210: it plays on (the host's Continue, a key)
@@ -439,16 +464,21 @@ namespace mmDesk
 	void MmMachine::sendModulation(const uint8_t _track, const uint8_t _param, const uint8_t _value, const Documents& _view)
 	{
 		const auto page = static_cast<uint8_t>(_param / 8), index = static_cast<uint8_t>(_param % 8);
-		if(m_curKit < 0 || _track > 5 || page > 7 || (page == 7 && index != 0) || !m_port.sendParam)
+		const bool more = ed::mmIsMore(_track) && m_profile.tracks > 6;
+		if(m_curKit < 0 || (_track > 5 && !more) || page > 7 || (page == 7 && index != 0) || !m_port.sendParam)
 			return;
-		if(!reach(_view).track[_track])
+		if(!more && !reach(_view).track[_track])
 			return;	// B-051: no channel of its own; an app modulator is too fast for kit dumps
 		m_port.sendParam(_track, page, index, _value);
 		const auto* w = _view.workingKitOf(m_curKit);
 		if(!w)
 			return;
 		auto k = *w;
-		(page == 7 ? k.levels[_track] : k.tracks[_track].pages[page][index]) = _value;
+		if(more && k.more.empty())
+			return;
+		auto& at = more ? k.more[ed::mmLayerOf(_track)] : k;
+		const auto t = more ? ed::mmLayerTrack(_track) : _track;
+		(page == 7 ? at.levels[t] : at.tracks[t].pages[page][index]) = _value;
 		if(!(k == *w))
 			observe(WorkingKit{k}, Source::Tracked);
 	}
@@ -463,8 +493,8 @@ namespace mmDesk
 		if(!region || region->size() < 5 + ed::MmKit::g_rawSize)
 			return;
 		const auto kitNumber = static_cast<int>((*region)[0] & 127);
-		const std::vector<uint8_t> raw(region->begin() + 5, region->begin() + 5 + ed::MmKit::g_rawSize);
-		const auto k = ed::mmKitFromRaw(raw, static_cast<uint8_t>(kitNumber));
+		const std::vector<uint8_t> raw(region->begin() + 5, m_profile.tracks > 6 ? region->end() : region->begin() + 5 + ed::MmKit::g_rawSize);
+		const auto k = ed::mmKitFromRawAll(raw, static_cast<uint8_t>(kitNumber));
 		if(!k)
 		{
 			m_working.region.reset();

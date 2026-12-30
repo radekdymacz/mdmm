@@ -27,6 +27,7 @@ namespace mmDesk::parts
 	constexpr double g_wireReadBackTimeoutMs = 15000;	// DIN speed, behind the library's background read
 	constexpr int g_readBackAgain = 3;					// B-202: a read-back answered with an older document, asked again
 	constexpr double g_recLockMs = 3000;				// how long the desk names the step a live-recorded value locks
+	constexpr double g_lastTakeReadMs = 4000;			// after a recording its last notes are read back within this
 	constexpr double g_recordReadMs = 1000;				// while recording: the current pattern read back this often
 	constexpr deskCore::LoadQueue<Ref>::Policy g_loadPolicy{25, 2};
 	constexpr double g_loadTimeoutMs = 400;
@@ -38,6 +39,9 @@ namespace mmDesk::parts
 	constexpr double g_keysMarginMs = 60;
 	// The keyboard's pitch 0: MIDI note 48 (C3, the home row's A at octave 0).
 	constexpr int g_noteC = 48;
+	// A sounding note's channel with this bit: no channel, a track of our own engine (T7-T16, elektronData/mmLayers.h)
+	constexpr uint8_t g_ownChannel = 0x80;
+	constexpr const char* g_noSuchTrack = "This engine has no such synth track: T7-T16 are there on our own engine only.";
 	constexpr const char* g_noChains = "A chain is made with the Monomachine's keys (hold BANK, press the TRIG keys; manual 1-46), and over"
 		" MIDI no message reaches them: Appendix C has no SysEx for chaining or for the keys. Chain on the machine's panel.";
 	constexpr const char* g_panelBusy = "The panel is busy (SYSEX RECV); try again.";

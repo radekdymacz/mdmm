@@ -16,6 +16,7 @@
 
 #include "elektronData/mmJson.h"
 #include "elektronData/mmKit.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmValidate.h"
 
 #include <deque>
@@ -39,6 +40,7 @@ namespace mdJucePlugin
 	{
 	public:
 		virtual bool sendMidi(uint8_t _status, uint8_t _data1, uint8_t _data2) = 0;
+		virtual bool sendOwn(const std::vector<uint8_t>&) { return false; }	// a message only our own engine takes
 	};
 
 	// The emulated MM OS 1.32B (MmStudioLink): SysEx into the device, kit values through the parameter
@@ -81,6 +83,7 @@ namespace mdJucePlugin
 		deskCore::LifeFacts::Probe probe() override { return m_link.probe(); }
 		int baseChannel() const override { return m_channel; }
 		bool sendMidi(const uint8_t _s, const uint8_t _d1, const uint8_t _d2) override { return m_link.sendMidi(_s, _d1, _d2); }
+		bool sendOwn(const std::vector<uint8_t>& _m) override { m_link.sendSysex(_m); return true; }
 
 		void step(mmDesk::Desk& _desk, const uint64_t _tick, const uint64_t _span) override
 		{
@@ -192,8 +195,11 @@ namespace mdJucePlugin
 			const auto& b = _message.find("b")->asArray();
 			const auto v = [&](const size_t _i) { return static_cast<int>(b[_i].asNumber()); };
 			auto& engine = currentEngine();
-			const bool ok = v(0) >= 0x80 && v(1) < 0x80 && v(2) < 0x80
-				&& engine.sendMidi(static_cast<uint8_t>(v(0)), static_cast<uint8_t>(v(1)), static_cast<uint8_t>(v(2)));
+			const auto status = static_cast<uint8_t>(v(0)), d1 = static_cast<uint8_t>(v(1)), d2 = static_cast<uint8_t>(v(2));
+			const auto* const t = _message.find("t");
+			const bool ok = v(0) >= 0x80 && v(1) < 0x80 && v(2) < 0x80 && (t
+				? engine.sendOwn(elektronData::mmChannelFor(static_cast<uint8_t>(t->asNumber()), status, d1, d2))
+				: engine.sendMidi(status, d1, d2));
 			if(!ok)
 				reply(_message, false, "midi: a channel message, [status 0x80-0xef, data, data]");
 		}
@@ -237,6 +243,17 @@ namespace mdJucePlugin
 		}
 
 		bool modelBusy() const override { return m_factory.preparing(); }
+
+		void activeSync(const mmDesk::Desk::Documents& _docs, LinkSession::Facts& _f) const override
+		{
+			const auto st = desk().status();
+			const auto* g = st.find("global");
+			const auto it = _docs.globals.find(static_cast<uint8_t>(g && g->isNumber() && g->asNumber() >= 0 ? g->asNumber() : 255));
+			if(it == _docs.globals.end())
+				return;
+			_f.slot = it->first;
+			_f.sync = mmDesk::MmModel::syncIn(it->second);
+		}
 
 		void stepModel() override
 		{

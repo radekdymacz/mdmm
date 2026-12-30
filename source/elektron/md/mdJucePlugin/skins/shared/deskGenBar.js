@@ -78,6 +78,8 @@ const ROW_ICONS = {
 	revert: `<path d="M3 8a5 5 0 1 0 1.8-3.8M4.5 1.8v2.7h2.7"/>`,
 	undo: `<path d="M5.5 3 2.5 6l3 3M2.5 6H9a4 4 0 0 1 0 8H6"/>`,
 	redo: `<path d="m10.5 3 3 3-3 3M13.5 6H7a4 4 0 0 0 0 8h3"/>`,
+	add: `<path d="M8 3v10M3 8h10"/>`,
+	page: `<path d="M4 2.5h5L12 5.5v8H4z"/>`,
 	close: `<path d="m4 4 8 8M12 4l-8 8"/>`,
 	help: `<path d="M5.5 6a2.5 2.5 0 1 1 3.6 2.2C8.3 8.6 8 9 8 10"/>${iconDot(8, 12.7)}`,
 	learn: `<circle cx="7" cy="9" r="4.5"/><path d="M7 9 4.7 6.7M12.5 2v4M10.5 4h4"/>`,

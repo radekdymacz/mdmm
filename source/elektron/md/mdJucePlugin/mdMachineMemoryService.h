@@ -157,6 +157,8 @@ namespace mdJucePlugin
 		void setLoadedMark(std::optional<machineMemory::Mark> _mark);
 		// Review 1 (I-026): in a DAW the machine follows the host's clock (the global's host bytes are never saved) or not
 		void setHostClock(bool _on);
+		// The same for the standalone app with Ableton Link on (mdLinkClock.h)
+		void setLinkFollows(bool _on);
 		// A restore of generation _generation failed (_error). True: it was this memory's own (the file's slots: the
 		// notice said why); false: the processor reports it as a project's.
 		bool restoreFailed(uint64_t _generation, const std::string& _error);

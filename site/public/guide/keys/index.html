@@ -113,11 +113,11 @@
 
     <h3>Pattern</h3>
     <div class="tablewrap"><table><tbody>
-      <tr><th scope="row"><kbd>Esc</kbd></th><td>MD: Back to Trig after Accent, Swing or Slide: a click on a step paints trigs again</td></tr>
+      <tr><th scope="row"><kbd>Esc</kbd></th><td>MD: Back to Trig after Accent, Swing or Slide: a click on a step adds or removes a trig again</td></tr>
       <tr><th scope="row"><kbd>Esc</kbd></th><td>Unmark the tracks marked for paste</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>X</kbd></th><td>Cut the selected steps (copy, then clear; one undo step)</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>D</kbd></th><td>Duplicate the selected steps right after themselves (the clipboard stays); again: once more</td></tr>
-      <tr><th scope="row"><kbd>⌘</kbd> <kbd>A</kbd></th><td>MD: Select every step of every track up to the length (then ⌘C copies the pattern as a block)<br>MM: Select every step of the six tracks shown (synth or MIDI) up to the length (then ⌘C copies them as a block)</td></tr>
+      <tr><th scope="row"><kbd>⌘</kbd> <kbd>A</kbd></th><td>MD: Select every step of every track up to the length (then ⌘C copies the pattern as a block)<br>MM: Select every step of the tracks shown (synth or MIDI) up to the length (then ⌘C copies them as a block)</td></tr>
       <tr><th scope="row"><kbd>←</kbd> / <kbd>→</kbd></th><td>Move the selection a step earlier / later (one step selected: a cursor)</td></tr>
       <tr><th scope="row"><kbd>⇧</kbd> <kbd>←</kbd> / <kbd>→</kbd></th><td>Extend the selection a step earlier / later</td></tr>
       <tr><th scope="row"><kbd>Enter</kbd></th><td>MD: The selected steps' trigs on, or off when each has one (one undo step)<br>MM: A note on each empty selected step, or, when none is empty, the selected notes off (one undo step)</td></tr>
@@ -148,6 +148,10 @@
 
     <h3>Anywhere</h3>
     <div class="tablewrap"><table><tbody>
+      <tr><th scope="row"><kbd>⌘</kbd> <kbd>S</kbd></th><td>Save the project (the apps and the web page)</td></tr>
+      <tr><th scope="row"><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>S</kbd></th><td>Save the project under another name (the apps and the web page)</td></tr>
+      <tr><th scope="row"><kbd>⌘</kbd> <kbd>O</kbd></th><td>Open a project (the apps and the web page)</td></tr>
+      <tr><th scope="row"><kbd>⌘</kbd> <kbd>N</kbd></th><td>New: start over, it asks first (the apps)</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>-</kbd></th><td>Page zoom: smaller (also in the editor's menu)</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>=</kbd></th><td>Page zoom: larger (⌘+ too)</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>0</kbd></th><td>Page zoom: back to 100 %</td></tr>
@@ -157,6 +161,8 @@
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>Y</kbd></th><td>Redo</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>C</kbd></th><td>MD: Copy (Pattern: the selected steps, or the track page shown; Kit: the sound; Song: the row)<br>MM: Copy (Pattern: the selected steps, or the page shown of the track; Kit: the machine; Perform: the assign; Song: the row)</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>V</kbd></th><td>MD: Paste (Pattern: at the selected step, the block from its first step and track)<br>MM: Paste (Pattern: at the selected step, the block from its first step and track; into every track marked for paste)</td></tr>
+      <tr><th scope="row"><kbd>N</kbd></th><td>New beat: the next free pattern, with a kit of its own</td></tr>
+      <tr><th scope="row"><kbd>⌥</kbd> <kbd>N</kbd></th><td>Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>C</kbd></th><td>Copy what: choose which parts of the selected track to copy (the machine's SUPER COPY)</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>V</kbd></th><td>Paste what: choose which copied parts go into which tracks</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>Backspace</kbd></th><td>Clear what: choose which parts of the selected track to clear (the machine's SUPER CLEAR)</td></tr>
@@ -166,7 +172,7 @@
 
     <h3>Kit library, pattern chooser</h3>
     <div class="tablewrap"><table><tbody>
-      <tr><th scope="row"><kbd>Enter / Space on KIT or the pattern</kbd></th><td>Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)</td></tr>
+      <tr><th scope="row"><kbd>Enter on KIT or the pattern</kbd></th><td>Open the shelf: 16 patterns and 16 kits under the top bar (Alt: the kit library / pattern chooser)</td></tr>
       <tr><th scope="row"><kbd>Arrows</kbd></th><td>Move (kits: without loading)</td></tr>
       <tr><th scope="row"><kbd>Enter</kbd></th><td>MD: Kits: load (a click loads too). Patterns: queue<br>MM: Kits: load (a click loads too; Alt+click only selects). Patterns: queue (⇧-click or Now: at once)</td></tr>
       <tr><th scope="row"><kbd>A–H</kbd></th><td>Patterns: jump to a bank</td></tr>
@@ -190,16 +196,16 @@
 
     <h3>Mouse: Steps</h3>
     <div class="tablewrap"><table><tbody>
-      <tr><th scope="row">step</th><td>MD: Click an empty step: a trig there. Drag: every step crossed becomes what the first became (one undo step)</td></tr>
-      <tr><th scope="row">trig</th><td>MD: Click a trig: select it (it stays selected: Delete removes it, ← → move it). Double-click: remove it (one undo step)</td></tr>
+      <tr><th scope="row">step</th><td>MD: Click: add a trig, click it again: remove it. Drag: every step crossed becomes what the first became (one undo step)</td></tr>
       <tr><th scope="row"><kbd>⇧</kbd> Page key</th><td>MD: Click: the previous page (a plain click: the next)</td></tr>
       <tr><th scope="row">wheel on a step</th><td>MD: Move its lock in the lane's parameter, 4 a notch (⇧: 1)</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> step</th><td>MD: Click: select the step (⌘V pastes there). Drag: select steps × tracks. Drag the selection: a copy where you let go</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>⇧</kbd> step</th><td>MD: Click: extend the selection to the step</td></tr>
       <tr><th scope="row">step ruler</th><td>MD: Click or drag: select steps of the selected track (down over the grid: more tracks); ⇧-click extends</td></tr>
       <tr><th scope="row">right-click a step</th><td>MD: The step menu: trig, accent, slide, copy, cut, paste here, duplicate, clear, fill every 2nd / 4th from it; on a selected step for the whole selection (the ⋯ on the selection; Ctrl-click on a Mac; the Menu key on a focused step)</td></tr>
-      <tr><th scope="row"><kbd>⇧</kbd> step</th><td>MD: Click: accent</td></tr>
-      <tr><th scope="row"><kbd>⌥</kbd> <kbd>⇧</kbd> step</th><td>MD: Click: slide</td></tr>
+      <tr><th scope="row"><kbd>⇧</kbd> step</th><td>MD: Click: accent (on an empty step: a trig with it)</td></tr>
+      <tr><th scope="row"><kbd>⌥</kbd> step</th><td>MD: Click: swing (on an empty step: a trig with it)</td></tr>
+      <tr><th scope="row"><kbd>⌥</kbd> <kbd>⇧</kbd> step</th><td>MD: Click: slide (on an empty step: a trig with it)</td></tr>
     </tbody></table></div>
 
     <h3>Mouse: Roll</h3>
@@ -211,8 +217,8 @@
       <tr><th scope="row">right-click a step</th><td>MM: The step menu: note on / off, NOTE OFF, a trigless trig, the envelopes a trig fires (Amp, Filter, LFO), slide, swing, a chord note (roll), copy, cut, paste here, duplicate, clear, fill every 2nd / 4th from it; on a selected step for the whole selection (Ctrl-click on a Mac)</td></tr>
       <tr><th scope="row"><kbd>⇧</kbd> roll</th><td>MM: Click: a chord note on the step</td></tr>
       <tr><th scope="row">roll</th><td>MM: Click an empty step: a note there, as long as the Len key says; drag it up or down for its pitch, sideways to paint that note on every empty step crossed (the last one as long as the Len key says; one undo step).</td></tr>
-      <tr><th scope="row"><kbd>⌥</kbd> roll</th><td>MM: Click: delete a note, the earlier note runs on to the next trig or NOTE OFF, as on the machine; no NOTE OFF is written or taken away (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step</td></tr>
-      <tr><th scope="row">note</th><td>MM: Click a note: select it (it stays selected: ↑ / ↓ its pitch, ⇧ an octave, Delete removes it). Double-click: delete it (one undo step)</td></tr>
+      <tr><th scope="row"><kbd>⌥</kbd> roll</th><td>MM: Click: delete a note and the NOTE OFF that ends it, the earlier note runs on to the next trig or NOTE OFF, as on the machine (drag on: every step crossed loses its notes, one undo step), or a NOTE OFF on an empty step</td></tr>
+      <tr><th scope="row">note</th><td>MM: Click a note: delete it (one undo step). Drag it: move it. To select it: ⌘-click (then ↑ / ↓ its pitch, ⇧ an octave)</td></tr>
     </tbody></table></div>
 
     <h3>Mouse: Lock lane</h3>

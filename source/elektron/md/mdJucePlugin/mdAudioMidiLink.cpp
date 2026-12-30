@@ -121,6 +121,20 @@ namespace mdJucePlugin
 			m_listening->removeChangeListener(this);
 	}
 
+	double AudioMidiLink::outputLatencySeconds(const juce::AudioProcessor& _processor)
+	{
+		auto* const h = juce::StandalonePluginHolder::getInstance();
+		auto* const device = h && h->processor.get() == &_processor ? h->deviceManager.getCurrentAudioDevice() : nullptr;
+		const double rate = device ? device->getCurrentSampleRate() : 0.0;
+		if(!(rate > 0))
+			return 0.0;
+		int latency = device->getOutputLatencyInSamples();
+#if JUCE_MAC
+		latency -= device->getCurrentBufferSizeSamples();	// CoreAudio's time stamp is the block's output: the buffer is in it
+#endif
+		return std::max(latency, 0) / rate;
+	}
+
 	juce::StandalonePluginHolder* AudioMidiLink::holder() const
 	{
 		auto* const h = juce::StandalonePluginHolder::getInstance();

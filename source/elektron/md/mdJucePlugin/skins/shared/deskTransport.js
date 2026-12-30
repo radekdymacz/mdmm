@@ -12,6 +12,10 @@
      openTempo(anchor, host): host.bpm() the tempo shown, set(bpm), nudge(pct) (0 = let go), tap(), refused() the reason
      the tempo cannot be set here or "" (a DAW sets it), sync: {text: () => words, html?: () => markup, click?(action),
      global?: () => void}.
+     Ableton Link (the standalone app only; its "link" message, doc/modern-ux/data-contract.md): setLink(message, send) keeps
+     it, and the sync line becomes INT | EXT | LINK with the number of other apps and, while it is on, "Start and stop
+     together". The host adds sync.ext() (TEMPO IN is external) and sync.setExt(on). Without the message (a plug-in, the
+     web page) the sync line is the host's own. linkSlot() is the LCD's sync slot while it is on: {text, tip} or null.
      delayed() / setDelayed(on): "Change on release", remembered in this browser only (a convenience, nothing breaks
      without it). nudged(bpm, pct) and clampBpm(v) are the numbers. Plain DOM, ES2020. */
 const DeskTransport = (() => {
@@ -45,6 +49,31 @@ const DeskTransport = (() => {
 	function delayed() { try { return localStorage.getItem(KEY) === "1"; } catch (_) { return false; } }
 	function setDelayed(on) { try { localStorage.setItem(KEY, on ? "1" : "0"); } catch (_) { } }
 
+	/* ---- Ableton Link ---- */
+	let link = null, linkSend = null;
+	function setLink(m, send) { link = m; linkSend = send; draw(); }
+	const linkOn = () => !!(link && link.on);
+	const others = n => n ? `${n} other app${n > 1 ? "s" : ""}` : "no other app yet";
+	function linkSlot() {
+		if (!linkOn()) return null;
+		return { text: link.waiting ? "Bar.." : link.peers ? "Link " + link.peers : "Link",
+			tip: `Ableton Link: ${others(link.peers)}. ` + (link.waiting ? "Starts at the next bar." : "Tempo and beat are shared; click the tempo to change it.") };
+	}
+	function linkHtml() {
+		const ext = !!host.sync?.ext?.(), at = linkOn() ? "link" : ext ? "ext" : "int", no = link.available === false;
+		const key = (id, label, tip, off) => `<button data-tp="link:${id}" aria-pressed="${at === id}"${off ? " disabled" : ""} title="${esc(tip)}">${label}</button>`;
+		return `<span class="seg">${key("int", "INT", "The machine's own tempo")}${key("ext", "EXT", "Follows MIDI clock (GLOBAL › Sync › Tempo in)")}`
+			+ `${key("link", "LINK", no ? link.reason : "Ableton Link: tempo, beat and start / stop shared with Live and other Link apps on this network", no)}</span>`;
+	}
+	function linkClick(a) {
+		const at = linkOn() ? "link" : host.sync?.ext?.() ? "ext" : "int";
+		if (a === at) return;
+		if (a === "link") linkSend({ op: "link", on: true, bpm: clampBpm(+host.bpm() || 120) });
+		else if (linkOn()) linkSend({ op: "link", on: false, ext: a === "ext" });
+		else host.sync?.setExt?.(a === "ext");
+		setTimeout(draw, 0);
+	}
+
 	/* ---- the TEMPO pop-up ---- */
 	let pop = null, host = null, anchorEl = null, held = 0;
 	const q = s => pop && pop.querySelector(s);
@@ -53,11 +82,14 @@ const DeskTransport = (() => {
 		const v = q("#tpv"); if (v) v.textContent = (+host.bpm() || 0).toFixed(1);
 		const why = host.refused ? host.refused() : "";
 		pop.querySelectorAll("[data-tp]").forEach(b => { if (b.dataset.tp !== "close" && b.dataset.tp !== "glob") { b.disabled = !!why; b.title = why || b.dataset.title || ""; } });
-		const s = q(".tsync"); if (s && host.sync) s.innerHTML = syncRow();
+		if (linkOn() && !why) pop.querySelectorAll('[data-tp^="n"]').forEach(b => { b.disabled = true; b.title = "Link shares the tempo with the others: no nudge while it is on"; });
+		/* only when it changed: a message between a press and its click must not replace the key */
+		const s = q(".tsync"), row = host.sync ? syncRow() : ""; if (s && row !== s.dataset.row) { s.innerHTML = row; s.dataset.row = row; }
+		const l = q(".tlink"); if (l) { l.hidden = !linkOn(); const c = l.querySelector("input"); if (c && link) c.checked = !!link.startStop; const n = l.querySelector(".hold"); if (n && link) n.textContent = others(link.peers); }
 	}
 	function syncRow() {
 		const s = host.sync || {};
-		return `<span class="ilab">Sync</span>${s.html ? s.html() : `<span class="note">${esc(s.text ? s.text() : "")}</span>`}`
+		return `<span class="ilab">Sync</span>${link ? linkHtml() : s.html ? s.html() : `<span class="note">${esc(s.text ? s.text() : "")}</span>`}`
 			+ (s.global ? `<button data-tp="glob" class="tglob" title="GLOBAL › Sync: where the tempo comes from">Sync in GLOBAL →</button>` : "");
 	}
 	function place() {
@@ -79,6 +111,7 @@ const DeskTransport = (() => {
 			<div class="tr"><span class="ilab">Nudge</span><button data-tp="n-" data-title="Hold: 10 % slower while held (key -)">◂ −10 %<kbd>-</kbd></button><button data-tp="n+" data-title="Hold: 10 % faster while held (key =)">+10 % ▸<kbd>=</kbd></button><span class="hold">hold; let go = back</span></div>
 			<label class="tr"><input type="checkbox" id="tpdelay"${delayed() ? " checked" : ""}> Change on release <span class="hold">⌥-drag the tempo: once</span></label>
 			<div class="tr tsync"></div>
+			<label class="tr tlink" hidden title="PLAY and STOP here start and stop the other apps, and theirs this machine, at the bar. In Live, switch on Start Stop Sync in its Link settings too"><span class="ilab"></span><input type="checkbox" id="tplinkss"> Start and stop together <span class="hold"></span></label>
 			<div class="tnote">The tempo is global on the machine: a pattern does not store it, a song row can.</div>`;
 		document.body.appendChild(pop);
 		anchor.closest(".f")?.classList.add("tempof");
@@ -91,9 +124,10 @@ const DeskTransport = (() => {
 			if (a === "glob") { closeTempo(); host.sync?.global?.(); return; }
 			if (a === "tap") { host.tap(); setTimeout(draw, 0); return; }
 			if (a === "-1" || a === "1") { host.set(clampBpm(+host.bpm() + (+a) * (e.shiftKey ? .1 : 1))); setTimeout(draw, 0); return; }
+			if (a.startsWith("link:")) { linkClick(a.slice(5)); return; }
 			if (a.startsWith("sync:")) host.sync?.click?.(a.slice(5));
 		});
-		pop.addEventListener("change", e => { if (e.target.id === "tpdelay") setDelayed(e.target.checked); });
+		pop.addEventListener("change", e => { if (e.target.id === "tpdelay") setDelayed(e.target.checked); if (e.target.id === "tplinkss") linkSend?.({ op: "link", startStop: e.target.checked }); });
 		pop.addEventListener("pointerdown", e => { const b = e.target.closest('[data-tp="n-"],[data-tp="n+"]'); if (b && !b.disabled) nudge(b.dataset.tp === "n+" ? NUDGE : -NUDGE, b); });
 		for (const ev of ["pointerup", "pointerleave", "pointercancel"]) pop.addEventListener(ev, () => { if (held && !keyHeld) nudge(0); });
 		setTimeout(() => pop && q('[data-tp="tap"]')?.focus({ preventScroll: true }), 0);
@@ -110,7 +144,7 @@ const DeskTransport = (() => {
 	/* a nudge held (pct, the button) or let go (0); the host sends it, the pop-up shows it */
 	let keyHeld = "", codeHeld = "";
 	function nudge(pct, btn) {
-		if (pct === held) return;
+		if (pct === held || (pct && linkOn())) return;
 		held = pct;
 		pop?.querySelectorAll(".nudging").forEach(x => x.classList.remove("nudging"));
 		if (btn) btn.classList.add("nudging");
@@ -141,6 +175,6 @@ const DeskTransport = (() => {
 		el.addEventListener("pointerup", e => { const was = d; d = null; if (was && !was.moved && Math.abs(e.clientY - was.y) < 3 && Math.abs(e.clientX - was.x) < 3) setTimeout(open, 0); }, true);
 	}
 
-	return { menuItems, openMenu, openTempo, closeTempo, tempoShown, refreshTempo: draw, nudgeKey, nudgeHeld: () => held, bindClick, delayed, setDelayed, nudged, clampBpm, NUDGE };
+	return { menuItems, openMenu, openTempo, closeTempo, tempoShown, refreshTempo: draw, nudgeKey, nudgeHeld: () => held, bindClick, delayed, setDelayed, nudged, clampBpm, NUDGE, setLink, linkOn, linkSlot };
 })();
 if (typeof module !== "undefined") module.exports = { DeskTransport };

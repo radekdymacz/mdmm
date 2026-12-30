@@ -21,7 +21,7 @@ function whatOpen(verb){
  const marked=S.marks&&S.marks.size?[...S.marks]:[t];
  What.open({verb,editor:"mm",groups,src:whatName(verb==="paste"?clip.t:t),
   srcNote:verb==="paste"?"copied from "+tLabel(clip.t):"pattern "+patName(S.pat)+" · all steps",
-  to:verb==="paste"?Array.from({length:12},(_,i)=>({t:i,label:tLabel(i),name:whatName(i),on:marked.includes(i),
+  to:verb==="paste"?rowsT().map(i=>({t:i,label:tLabel(i),name:whatName(i),on:marked.includes(i),
    why:isMidiT(i)!==clip.midi?(clip.midi?"A MIDI track's parts paste onto MIDI tracks":"A synth track's parts paste onto synth tracks"):""})):null,
   defaults:verb==="copy"?["notes","slide","swing","locks"]:verb==="paste"?clip.what:["locks"],
   done:(what,to)=>{

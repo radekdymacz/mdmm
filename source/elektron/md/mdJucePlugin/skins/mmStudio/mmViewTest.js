@@ -152,6 +152,8 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 		const daw = p.MmView.derive(follow, { host });
 		check(daw.bpm === 72 && daw.hostTempo === true, "the machine follows the DAW: TEMPO is the host's 72 (" + daw.bpm + "), marked");
 		check(p.MmView.derive(own, { host }).bpm === 121.5 && !p.MmView.derive(own, { host }).hostTempo, "TEMPO SYNC internal: the machine's own tempo");
+		const linked = p.MmView.derive(own, { link: { type: "link", on: true, bpm: 126.4 } });
+		check(linked.bpm === 126.4 && !linked.hostTempo, "Ableton Link on: the session's tempo, and it can be set here (" + linked.bpm + ")");
 		check(p.MmView.derive(follow, { host: Object.assign({}, host, { follows: false }) }).bpm === 121.5, "a host that is not followed (the standalone): the machine's tempo");
 		check(p.MmView.derive(follow).bpm === 121.5, "no host message: the machine's tempo");
 	} else check(false, "the fixture has the active global 2");
@@ -546,11 +548,11 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 		"a removed note the note on 5 ran into (I-037): gone, and no NOTE OFF in its place: " + o.map(args).join("; "));
 	const sp = M.noteSpans(0).find(x => x.s === 4);
 	check(sp && (sp.e > 8 || sp.wrap > 0), "the note before runs on through the gap, as the machine plays it: " + JSON.stringify(sp && { s: sp.s, e: sp.e, wrap: sp.wrap }));
-	/* a NOTE OFF is a step of its own: removing the note it closed leaves it (the machine's way) */
+	/* the NOTE OFF that ends a removed note goes with it */
 	put(0, { 4: N(50), 8: N(52), 10: { off: 1 } });
 	const ch2 = M.rollRemove(0, 8); M.editSpan(0, new Set(ch2), true);
 	o = take();
-	check(!T().steps[8] && T().steps[10]?.off && o.length === 1, "removing a note keeps the NOTE OFF on 11 (nothing else changes): " + o.map(args).join("; "));
+	check(!T().steps[8] && !T().steps[10] && o.length === 1, "removing a note takes its NOTE OFF on 11 along: " + o.map(args).join("; "));
 	/* a chord: deleting one pitch of the step keeps the step; the last one takes the step */
 	put(0, { 4: { n: [50, 54], a: 1, f: 1, l: 1 }, 10: null });
 	M.rollDelNote(0, { s: 4, k: 1 });
@@ -729,9 +731,12 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 	check(!S.stepSel, "Esc: no selection");
 }
 
-/* ---- the intent cases: the page's optimistic writes are the core's edit (DESIGN-UNIFY.md 4.2) ---- */
-{
-	const cases = JSON.parse(fs.readFileSync(path.join(R, "doc/modern-ux/intent-cases.json"), "utf8")).mm;
+/* ---- the intent cases: the page's optimistic writes are the core's edit (DESIGN-UNIFY.md 4.2); sixteen: the ones on
+   T7-T12 of our own engine (mm16), on the same documents with their layers ---- */
+for (const sixteen of [false, true]) {
+	const file = JSON.parse(fs.readFileSync(path.join(R, "doc/modern-ux/intent-cases.json"), "utf8"));
+	const cases = sixteen ? { docs: file.mm.docs, given: [...file.mm.given, ...file.mm16.given], cases: file.mm16.cases } : file.mm;
+	const host = sixteen ? machine({ capabilities: Object.assign({}, fixture.machine.capabilities, { values: { ...(fixture.machine.capabilities || {}).values, tracks: "16" } }) }) : fixture.machine;
 	const p = loaded();
 	const setIn = (o, at, v) => { let x = o; at.slice(0, -1).forEach(k => { x = x[k]; }); x[at[at.length - 1]] = v; };
 	const patched = (docs, entries) => { const d = copy(docs); for (const [name, at, v] of entries) if (at.length) setIn(d[name], at, copy(v)); else d[name] = copy(v); return d; };
@@ -739,7 +744,7 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 	/* the cases' documents by name, as the page stores them (the schema says the kind) */
 	const AT = { "mm-desk/pattern": "patterns", "mm-desk/kit": "kits", "mm-desk/song": "songs", "mm-desk/global": "globals" };
 	const docsOf = j => {
-		const d = { patterns: {}, kits: {}, songs: {}, globals: {}, workingKit: { slot: j.workingKit.slot, doc: j.workingKit }, sources: {}, machine: fixture.machine };
+		const d = { patterns: {}, kits: {}, songs: {}, globals: {}, workingKit: { slot: j.workingKit.slot, doc: j.workingKit }, sources: {}, machine: host };
 		for (const [name, doc] of Object.entries(j)) if (name !== "workingKit") d[AT[doc.schema]][doc.slot] = doc;
 		return d;
 	};
@@ -768,7 +773,7 @@ const result = (m, ok = true, errors = []) => ({ type: "result", id: m.id, op: m
 		const d = firstDiff(JSON.parse(JSON.stringify(shown(v))), JSON.parse(JSON.stringify(shown(want))));
 		check(!d && any === (c.after.length > 0), "writes: " + c.name + (d ? " (" + d + ")" : any ? "" : " (no writes)"));
 	}
-	check(ran >= 75 && optimistic >= 70, `every intent case the view can show was checked (${ran}, ${optimistic} with writes)`);
+	check(ran >= (sixteen ? 45 : 75) && optimistic >= (sixteen ? 45 : 70), `every intent case the view can show was checked (${ran}, ${optimistic} with writes)`);
 	check(p.MmView.derive(docsOf(base)).ready, "the derive of the cases' documents is the machine's view (ready)");
 }
 

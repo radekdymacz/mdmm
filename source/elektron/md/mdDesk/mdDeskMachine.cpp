@@ -140,6 +140,8 @@ namespace mdDesk
 		bool anyTrig(const ed::MdPattern& _p) { return std::any_of(_p.trigs.begin(), _p.trigs.end(), [](const uint64_t _t) { return _t != 0; }); }
 
 		// Why the panel-key features are not here (the capabilities' reasons and the refusals).
+		constexpr const char* g_recordingOwns = "Live recording owns this pattern: play the tracks, turn the knobs. Press REC to stop recording, then edit the grid.";
+		constexpr double g_lastTakeReadMs = 4000;	// after a recording its last hits are read back within this
 		constexpr const char* g_noLiveRecordKeys = "Live recording needs the machine's panel keys; this engine has none.";
 		constexpr const char* g_noUndoKitKeys = "The UNDO KIT has no MIDI message: on the machine, KIT > LOAD KIT, the first entry (00 UNDO KIT).";
 		constexpr const char* g_noLiveRecordTelemetry = "Live recording needs the machine's sequencer telemetry (MD OS 1.63).";
@@ -189,7 +191,7 @@ namespace mdDesk
 	{
 		static const Profile p{"own", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
 			"Machinedrum's machines and needs no ROM. With a ROM loaded, this menu also runs the real Machinedrum OS 1.63 instead.", false, false, true, true,
-			{200, 750}, {}, false};
+			{200, 750}, {}, false, false, 64};
 		return p;
 	}
 
@@ -296,7 +298,7 @@ namespace mdDesk
 		auto dump = ed::mdSdsDump(_slot, _upload.samples, _upload.rate, _upload.name);
 		if(!dump)
 			return "The sample could not be made into SDS (ROM slot 1-48, 1 to 2 million samples).";
-		m_sds.start(_slot, std::move(*dump), now(), [this](const Bytes& _b) { m_out.sample(_b); });
+		m_sds.start(_slot, std::move(*dump), now(), [this](const Bytes& _b) { m_out.sample(_b); }, m_profile.samplePackets);
 		return {};
 	}
 
@@ -340,7 +342,7 @@ namespace mdDesk
 			return m_wire.facts(now());
 		deskCore::LifeFacts f;
 		f.probe = m_probe;
-		f.replied = m_wire.replied;
+		f.replied = m_wire.replied || (!m_profile.boots && m_telemetrySeen && m_telemetry.valid);
 		// Without telemetry (another firmware) the first status reply is all there is.
 		f.animation = !m_telemetrySeen ? A::Unseen : !m_telemetry.valid ? A::Absent
 			: m_telemetry.bootAnimation == 0 ? A::Over : A::Running;
@@ -374,6 +376,7 @@ namespace mdDesk
 		m_keys = {};
 		m_chain.drop();
 		m_lastKit.reset();
+		m_kitSlotRead = true;
 		m_lastPattern.reset();
 		m_audibleQueue.reset();
 		m_knobs.reset();
@@ -502,8 +505,7 @@ namespace mdDesk
 		if(m_telemetry.recording)
 			for(const auto& c : _changes)
 				if(c.ref().kind == DocKind::Pattern && m_session.state().pattern == c.ref().slot)
-					return refuse("Live recording owns this pattern: play the tracks, turn the knobs. Press REC to stop"
-						" recording, then edit the grid.");
+					return refuse(g_recordingOwns);
 		// Slot writes that lose something ask first (the page sends them again with force): the
 		// library clearing or writing over a slot that holds something, a kit written into the kit
 		// that plays while it holds unsaved edits, a pattern dump into the current pattern that links
@@ -676,6 +678,10 @@ namespace mdDesk
 		switch(ref.kind)
 		{
 		case DocKind::Pattern:
+			// undo and redo come here without a review
+			if(m_telemetry.recording && m_session.state().pattern == ref.slot)
+				return refuse(g_recordingOwns);
+			return pushDump(_change.after, _view);
 		case DocKind::Song:
 			return pushDump(_change.after, _view);
 		case DocKind::Kit:
@@ -771,6 +777,8 @@ namespace mdDesk
 			const auto& before = std::get<ed::MdGlobal>(_change.before);
 			const auto& after = std::get<ed::MdGlobal>(_change.after);
 			const auto delivery = globalDelivery(before, after);
+			if(before.tempo != after.tempo)
+				m_rowTempo.reset();		// set by hand: it counts, also when it is the one from before the song row's
 			for(const auto& e : delivery.edits)
 				if(const auto sysex = liveEditSysex(e); !sysex.empty() && canSendSysex())
 					sendLiveSysex(e, sysex);
@@ -889,9 +897,14 @@ namespace mdDesk
 			d.set("p", slot);
 			d.set("kit", static_cast<int>(kit));
 			d.set("target", static_cast<int>(target));
-			o = deskCore::withAsk(std::move(o), ask("discardKit", "<b>" + ed::mdPatternName(slot) + "</b> uses kit <b>" + kitLabel(_view, target)
+			auto lost = ask("discardKit", "<b>" + ed::mdPatternName(slot) + "</b> uses kit <b>" + kitLabel(_view, target)
 				+ "</b>. Your edits to <b>" + kitLabel(_view, kit) + "</b> are not saved on the machine and will be lost." + kitChanges(_view), "Switch and lose edits",
-				std::move(d)));
+				std::move(d));
+			// SAVE KIT to its own slot, then the pattern (the wire keeps their order)
+			Value save = Value::object();
+			save.set("op", "saveKit");
+			lost.ask->alternatives.push_back({"Save it, then change", {std::move(save)}});
+			o = deskCore::withAsk(std::move(o), lost);
 		}
 		return o;
 	}
@@ -1029,11 +1042,11 @@ namespace mdDesk
 	// LOAD KIT and SAVE KIT n from the kit library. Measured (mdP4ProbeFirmwareTest library):
 	// both make the slot the current kit and, in EXTENDED mode, relink the current pattern to
 	// it; LOAD KIT replaces unsaved edits (the machine keeps them in its UNDO KIT; askFor asks).
-	Outcome MdMachine::cmdKitLoad(const Value& _m, const Documents&)
+	Outcome MdMachine::cmdKitLoad(const Value& _m, const Documents& _view)
 	{
 		const auto slot = static_cast<uint8_t>(*intOf(_m, "k"));
 		m_session.loadKit(slot);
-		return kitSwitchedBy(slot, true);
+		return kitSwitchedBy(slot, true, _view);
 	}
 
 	// MD-043: the UNDO KIT, the first entry of the machine's kit list, through the panel's keys (there is no SysEx for
@@ -1099,14 +1112,45 @@ namespace mdDesk
 			saved.position = slot;
 			observe(saved, Source::Tracked);
 		}
-		return kitSwitchedBy(slot, false);
+		return kitSwitchedBy(slot, false, _view);
+	}
+
+	// LOAD KIT and SAVE KIT relinked the pattern that plays on the machine (EXTENDED). The editor's copy follows at
+	// once: an edit is a dump of the whole pattern, and one with the link from before would bring the old kit back.
+	// An edit still on its way has that link too: it goes again.
+	void MdMachine::relinkPattern(const uint8_t _kit, const Documents& _view)
+	{
+		const auto& st = m_session.state();
+		if(!st.pattern || st.extendedMode != true || st.songMode != false || st.queuedPattern || m_audibleQueue || m_telemetry.recording)
+			return;
+		const auto it = _view.patterns.find(*st.pattern);
+		if(it == _view.patterns.end() || it->second.kit == _kit)
+			return;
+		auto p = it->second;
+		p.kit = _kit;
+		const DocRef ref{DocKind::Pattern, p.position};
+		auto* push = m_pushes.find(ref);
+		if(!push || !push->slot.busy())
+		{
+			observe(p, Source::Tracked);
+			return;
+		}
+		push->slot.abandon();
+		push->slot.want(p, now(), pushPolicy(ref));
+		if(!sendDirect(p))
+		{
+			m_mirror.sent(p, false);
+			m_session.pushPattern(p, false);	// the kit was loaded or saved before it: nothing unsaved to bring back
+		}
+		settle(p, Source::Tracked);
 	}
 
 	// The machine switched kits and relinked the pattern: read them back.
-	Outcome MdMachine::kitSwitchedBy(const uint8_t _slot, const bool _load)
+	Outcome MdMachine::kitSwitchedBy(const uint8_t _slot, const bool _load, const Documents& _view)
 	{
 		m_session.requestStatus();
 		load({DocKind::Kit, _slot}, true);
+		relinkPattern(_slot, _view);
 		if(const auto p = m_session.state().pattern)
 			load({DocKind::Pattern, *p}, true);
 		return ok(_load ? "Loaded kit " + std::to_string(_slot + 1) : "Saved as kit " + std::to_string(_slot + 1)
@@ -1561,6 +1605,23 @@ namespace mdDesk
 		const auto slot = m_session.state().globalSlot;
 		if(!slot || !_view.global || _view.global->position != *slot)
 			return ok();
+		if(const auto sync = intOf(_m, "sync"))
+		{
+			// Ableton Link went off: the clock settings the person had (mdLinkSession.h)
+			m_hostClock = {};
+			if(MdModel::syncIn(*_view.global) == *sync)
+				return ok();
+			if(auto problems = m_session.pushGlobal(MdModel::withSyncIn(*_view.global, *sync)); !problems.empty())
+				return {problems, {}, {}};
+			if(canSendSysex())
+				sendSysex(ed::mdSetActiveGlobal(*slot));
+			return ok();
+		}
+		if(flagOf(_m, "start"))
+			m_hostClock = {};
+		// B-098: SONG mode after the machine started holds no song until one is loaded; a Start from outside would play nothing
+		if(flagOf(_m, "start") && m_session.state().songMode == true && songNotLoaded())
+			m_session.loadSong(*m_session.state().song);
 		const auto g = MdModel::hostFollowing(*_view.global);
 		// review 1 (I-026): TEMPO IN is the switch; INT the person chose stays
 		if(!m_hostClock.wants(!g, flagOf(_m, "project")))
@@ -1697,6 +1758,8 @@ namespace mdDesk
 	void MdMachine::gaveUpLoad(const DocRef& _ref)
 	{
 		gaveUpReading(_ref, now());
+		if(_ref.kind == DocKind::Kit)
+			m_kitSlotRead = true;
 		if(!current(_ref) || !tellUnread(_ref))
 			return;
 		fail(_ref, std::string("The machine did not answer the request for ") + kindName(_ref.kind) + " "
@@ -1864,6 +1927,7 @@ namespace mdDesk
 		observe(_k, Source::Dump);
 		if(currentKit() != _k.position)
 			return;
+		m_kitSlotRead = true;
 		// Until memory shows it (or on a device without memory), the kit that plays starts as its slot.
 		auto [next, seed] = deskCore::fromDump(std::move(m_working), _k);
 		m_working = std::move(next);
@@ -1882,6 +1946,11 @@ namespace mdDesk
 		ed::MdGlobal g = _dumped;
 		if(m_nudgeFrom)
 			g.tempo = *m_nudgeFrom;
+		// The same where the machine's dump keeps the tempo from before a song row's own; any other tempo is newer than both.
+		if(m_rowTempo && g.tempo == m_rowTempo->first)
+			g.tempo = m_rowTempo->second;
+		else
+			m_rowTempo.reset();
 		const ed::MdGlobal& _g = g;
 		// B-200: a tempo sent and not yet read back, and a dump with another tempo: the reply to a read asked before the
 		// tempo went (measured on CI: the nudge's read at its release answered 3.4 s later, after the next drag's tempo,
@@ -1912,6 +1981,7 @@ namespace mdDesk
 				forget({DocKind::WorkingKit, 0});
 			load({DocKind::Kit, *_s.kit}, true);
 			m_lastKit = _s.kit;
+			m_kitSlotRead = false;
 			m_working = deskCore::switched(m_working);
 		}
 		if(_s.pattern && _s.pattern != m_lastPattern)
@@ -1987,8 +2057,13 @@ namespace mdDesk
 
 	void MdMachine::onHostMute(const uint8_t _track, const bool _muted)
 	{
-		if(_track < 16)
-			observeMute(_track, _muted);
+		if(_track >= 16)
+			return;
+		// B-171: the parameter says the page's own mute back before the machine has it. Not the machine's answer: with the
+		// wait closed here, the telemetry of a PLAY right after still had the old mutes and undid it for a moment.
+		if(m_muteWrites[_track].open && _muted == m_muteWrites[_track].on && m_telemetry.mutes >= 0)
+			return;
+		observeMute(_track, _muted);
 	}
 
 	void MdMachine::observeMute(const size_t _t, const bool _muted)
@@ -2075,7 +2150,7 @@ namespace mdDesk
 	{
 		const auto kit = currentKit();
 		const auto stored = kit ? _view.kits.find(*kit) : _view.kits.end();
-		return deskCore::kitStateOf(kit ? _view.workingKitOf(*kit) : nullptr, stored == _view.kits.end() ? nullptr : &stored->second,
+		const auto state = deskCore::kitStateOf(kit ? _view.workingKitOf(*kit) : nullptr, stored == _view.kits.end() ? nullptr : &stored->second,
 			[](const ed::MdKit& _a, const ed::MdKit& _b)
 		{
 			// Names as text. LOAD KIT of a slot whose name bytes are no text (never written) names the
@@ -2087,6 +2162,7 @@ namespace mdDesk
 			b.name = _a.name;
 			return ed::mdSameKitSound(_a, b);
 		});
+		return state == deskCore::KitState::Edited && !m_kitSlotRead ? deskCore::KitState::Unknown : state;
 	}
 
 	std::string MdMachine::kitChanges(const Documents& _view) const
@@ -2133,6 +2209,8 @@ namespace mdDesk
 		// picked or playing gives way to it (a queued LOAD PATTERN, SONG mode; Session::noteChained).
 		const bool chained = _t.chainKnown && _t.chain.active
 			&& (!m_telemetry.chainKnown || !m_telemetry.chain.active || m_telemetry.chain.patterns != _t.chain.patterns);
+		if(_t.recording && !m_telemetry.recording)
+			++m_take;
 		m_telemetry = _t;
 		if(_t.recording)
 		{
@@ -2197,6 +2275,13 @@ namespace mdDesk
 		t.set("songRepeats", m_songRowHeard >= 0 && m_songRepeatsHeard >= 0 ? Value(m_songRepeatsHeard) : Value());
 		publishTelemetry(std::move(t));
 		return e;
+	}
+
+	// The pattern that plays while live recording writes it, and until its last read-back is in.
+	uint64_t MdMachine::takeOf(const Ref& _ref) const
+	{
+		const bool writes = m_telemetry.recording || now() - m_recordedMs < g_lastTakeReadMs;
+		return m_take && writes && _ref.kind == DocKind::Pattern && m_session.state().pattern == _ref.slot ? g_takes + m_take : 0;
 	}
 
 	void MdMachine::pumpRecording(const double _now, const Documents& _view)
@@ -2318,12 +2403,34 @@ namespace mdDesk
 		if(m_wire.replied)
 			pumpLoads(_now);
 		takeWorkingKit(&_view);
+		pumpRowTempo(_view);
 		pumpRecording(_now, _view);
 		pumpTweak(_now);
 		pumpCoalesced(_now);
 		pumpPushes(_now, _view);
 		pumpRecordStart(_now);
 		pumpSongReload(_now);
+	}
+
+	void MdMachine::pumpRowTempo(const Documents& _view)
+	{
+		const auto& st = m_session.state();
+		const int row = m_telemetry.playing && st.songMode == true ? m_songRowHeard : -1;
+		if(row == m_tempoRow)
+			return;
+		const auto song = st.song ? _view.songs.find(*st.song) : _view.songs.end();
+		if(row >= 0 && (song == _view.songs.end() || !_view.global))
+			return;		// not read yet
+		m_tempoRow = row;
+		if(row < 0 || row >= static_cast<int>(song->second.rows.size()) || (_view.global->syncFlags & ed::mdGlobalBits::g_tempoInExternal))
+			return;
+		const auto tempo = song->second.rows[static_cast<size_t>(row)].tempo;
+		if(tempo == ed::MdSongRow::g_noTempo || tempo == _view.global->tempo)
+			return;
+		auto g = *_view.global;
+		m_rowTempo.emplace(m_rowTempo ? m_rowTempo->first : g.tempo, tempo);
+		g.tempo = tempo;
+		observe(g, Source::Tracked);
 	}
 
 	// 0.3.5: the firmware plays the song it loaded; a dump into the current song's slot is heard only after LOAD SONG,

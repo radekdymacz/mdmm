@@ -22,6 +22,8 @@ namespace mdDesk
 	// handshake (open loop, the SDS rule), one every g_openLoopMs. MD OS 1.63 answers every packet
 	// (measured, mdDeskFirmwareTest samples) and, when an ACK was lost, answers the packet sent again
 	// with a NAK for the next one: that counts as the ACK.
+	// _ahead: how many packets may be on their way at once (at most 64, their numbers go round at 128); 1 for a real
+	// machine and the ROM. A packet sent again takes the ones after it along.
 	class SdsSender
 	{
 	public:
@@ -46,7 +48,7 @@ namespace mdDesk
 			std::string text;			// what happened, in plain words (Done, Failed, Cancelled)
 		};
 
-		void start(uint8_t _slot, elektronData::MdSdsDump _dump, double _nowMs, const Send& _send);
+		void start(uint8_t _slot, elektronData::MdSdsDump _dump, double _nowMs, const Send& _send, size_t _ahead = 1);
 		// A message from the machine: true when it was this transfer's reply.
 		bool onReply(const Bytes& _message, double _nowMs, const Send& _send);
 		// Timeouts and the open-loop pace.
@@ -61,6 +63,7 @@ namespace mdDesk
 		enum class Waiting : uint8_t { Header, Packet };
 
 		void sendCurrent(double _nowMs, const Send& _send);
+		void sendAhead(double _nowMs, const Send& _send);
 		void next(double _nowMs, const Send& _send);
 		void finish(State _state, std::string _text);
 		uint8_t packetNumber() const { return static_cast<uint8_t>(m_packet & 0x7f); }
@@ -68,7 +71,9 @@ namespace mdDesk
 		elektronData::MdSdsDump m_dump;
 		Progress m_progress;
 		Waiting m_waiting = Waiting::Header;
-		size_t m_packet = 0;			// the packet on its way (Waiting::Packet)
+		size_t m_packet = 0;			// the packet the machine answers next (Waiting::Packet)
+		size_t m_next = 0;				// the first one not sent yet
+		size_t m_ahead = 1;
 		uint32_t m_packetRetries = 0;
 		bool m_held = false;			// WAIT
 		double m_sentMs = 0;

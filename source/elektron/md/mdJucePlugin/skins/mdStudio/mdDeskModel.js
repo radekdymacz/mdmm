@@ -144,7 +144,9 @@ const paramOf = (kt, i) => i < 8 ? kt.synth[i] : i < 16 ? kt.effects[i - 8] : kt
 
 /* ---- document accessors: pure, of a set of documents; the page's are of Docs ---- */
 function machineOf(docs) { return docs.machine || { pattern: {}, kit: {}, song: {}, desk: {} }; }
-function patternSlotOf(docs) { const m = machineOf(docs); return m.pattern && m.pattern.current != null ? m.pattern.current : 0; }
+function playingPatternOf(docs) { const m = machineOf(docs); return m.pattern && m.pattern.current != null ? m.pattern.current : 0; }
+/* the pattern shown and edited: the one that plays, or its Duplicate that waits for the pattern's end (deskBeat.js) */
+function patternSlotOf(docs) { const p = playingPatternOf(docs); return typeof Beat === "undefined" ? p : Beat.at(p); }
 function kitSlotOf(docs) {
 	const m = machineOf(docs);
 	if (m.kit && m.kit.current != null) return m.kit.current;
@@ -258,6 +260,8 @@ function deriveView(docs, ui) {
 	const H = docs.host;
 	v.hostTempo = !!(H && H.follows && H.bpm > 0 && G && G.control && G.control.tempoIn === "external");
 	if (v.hostTempo) v.bpm = H.bpm;
+	/* Ableton Link (the standalone app): the session's tempo, set from here too */
+	if (docs.link && docs.link.on && docs.link.bpm > 0) v.bpm = docs.link.bpm;
 	for (const k in docs.kits) v.kitNames[k] = kitNameText(docs.kits[k].name);
 	if (K) v.kitNames[kit] = kitNameText(K.name);
 	const mutes = new Set(desk.mutes || []), soloing = !!(ui.soloSet && ui.soloSet.size);

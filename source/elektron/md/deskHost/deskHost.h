@@ -24,6 +24,7 @@ namespace deskHost
 		RevealRomFolder,
 		Midi,				// a channel message from the page (keys, joystick), to the engine
 		Menu,				// the editor's menu
+		File,				// the standalone's project file: open, save, save as
 		LearnStart,			// MIDI learn (mdMidiLearnCommands)
 		LearnAdd,
 		LearnCancel,
@@ -64,7 +65,8 @@ namespace deskHost
 		PlusDriveSlot,		// one snapshot or sample bank of it: load, save, rename, lock, copy, clear
 		PanelScreen,		// the machine's own LCD while it runs (the +Drive panel is open), or no longer
 		PanelKey,			// a key of the machine's panel (the +Drive panel's)
-		PlusDriveFile		// the native file dialog to load or save the +Drive as a file
+		PlusDriveFile,		// the native file dialog to load or save the +Drive as a file
+		Link				// Ableton Link in the standalone app: on, off, start and stop shared (mdLinkSession.h)
 	};
 
 	// Who acts on a row: the session (it outlives the window) or the window (the menu and the

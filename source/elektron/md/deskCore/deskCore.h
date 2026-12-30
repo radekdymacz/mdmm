@@ -333,6 +333,10 @@ namespace deskCore
 		// B-174: a document the person's import sent as it is and did not read back: what the editor holds of it may not
 		// be the machine's any more. Read it again in the background, as a slot not known yet is read.
 		virtual void reread(const Ref& _ref) { (void)_ref; }
+		// The machine writes _ref by itself while it records: the take's number (never 0, a new one for each recording, not
+		// one of the page's gestures), else 0. What it writes is read back, not submitted: the core makes one undo step of it.
+		virtual uint64_t takeOf(const Ref& _ref) const { (void)_ref; return 0; }
+		static constexpr uint64_t g_takes = uint64_t{1} << 62;	// where the takes' numbers begin
 		// B-045: a SysEx import is at work, or its slots are not read again yet: what the editor holds of a slot may not
 		// be what the machine holds, so the adapter asks no question about edits it cannot tell from that.
 		virtual void importing(const bool _on) { (void)_on; }
@@ -511,6 +515,7 @@ namespace deskCore
 				case Ev::Kind::Observed:
 				{
 					const auto ref = Model::refOf(*e.doc);
+					const Taken taken(*this, ref);
 					auto& s = m_docs[ref];
 					if(s.pending && *s.pending == *e.doc)
 						s.pending.reset();
@@ -526,6 +531,7 @@ namespace deskCore
 				case Ev::Kind::Settled:
 					if(e.doc)
 					{
+						const Taken taken(*this, e.ref);
 						auto& s = m_docs[e.ref];
 						s.observed = std::move(e.doc);
 						s.source = e.source;
@@ -721,6 +727,36 @@ namespace deskCore
 		}
 
 	private:
+		// What the machine recorded into _ref (Machine::takeOf): the difference between what the page showed before a
+		// read-back and after it, recorded when the read-back is in.
+		class Taken
+		{
+		public:
+			Taken(Core& _core, const Ref& _ref) : m_core(_core), m_ref(_ref), m_take(_core.m_machine->takeOf(_ref))
+			{
+				if(m_take)
+					m_before = Model::get(_core.m_view, _ref);
+			}
+			~Taken()
+			{
+				if(!m_before)
+					return;
+				auto after = Model::get(m_core.m_view, m_ref);
+				if(!after || *after == *m_before)
+					return;
+				m_core.m_trial = 0;
+				m_core.m_history.recordTake(Change{std::move(*m_before), std::move(*after)}, m_take);
+			}
+			Taken(const Taken&) = delete;
+			Taken& operator=(const Taken&) = delete;
+
+		private:
+			Core& m_core;
+			Ref m_ref;
+			uint64_t m_take;
+			std::optional<Doc> m_before;
+		};
+
 		std::vector<Change> deliver(const std::vector<Change>& _changes, const typename Adapter::Intent& _intent,
 			std::vector<std::string>& _errors, std::string& _note)
 		{
@@ -782,7 +818,19 @@ namespace deskCore
 					c.before = *now;
 			std::vector<std::string> errors;
 			std::string note = _redo ? "Redo" : "Undo";
-			m_history.done(d, deliver(*changes, typename Adapter::Intent{}, errors, note));
+			// refused while the machine still records it: the step stays for when it has stopped
+			const bool recording = std::any_of(changes->begin(), changes->end(), [&](const Change& _c) { return m_machine->takeOf(_c.ref()) != 0; });
+			const auto delivered = deliver(*changes, typename Adapter::Intent{}, errors, note);
+			if(!recording || !delivered.empty() || errors.empty())
+				m_history.done(d, delivered);
+			// a part of the step that can't go back any more (a live edit of a kit that plays no longer) is no failure when
+			// the rest went: the note says it
+			if(!delivered.empty())
+			{
+				for(const auto& e : errors)
+					note += ". " + e;
+				errors.clear();
+			}
 			result(_message, errors, note);
 		}
 

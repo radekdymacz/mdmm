@@ -4,6 +4,7 @@
 
 #include "elektronData/mmCommands.h"
 #include "elektronData/mmDump.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmMachines.h"
 #include "elektronData/mmPattern.h"
 
@@ -55,6 +56,9 @@ namespace mmDesk
 					_k.tracks[t].multiEnv = {};
 				}
 			}
+			// T7-T16 are always reached: our own messages need no channel
+			for(size_t l = 0; l < _k.more.size() && l < _to.more.size(); ++l)
+				_k.more[l] = liveFields(_k.more[l], _to.more[l], {});
 			return _k;
 		}
 	}
@@ -143,6 +147,8 @@ namespace mmDesk
 
 	std::string MmMachine::noChannelReason(const Documents& _view, const int _t) const
 	{
+		if(ed::mmIsMore(_t))
+			return m_profile.tracks > 6 ? "" : "T7-T16 are there on our own engine only.";
 		const auto* g = activeGlobal(_view, m_curGlobal);
 		if(!g)
 			return {};
@@ -171,14 +177,17 @@ namespace mmDesk
 			// B-053: a dump of the pattern that plays keeps the kit that plays (dumpKeepsKit)
 			auto pattern = std::get<ed::MmPattern>(_change.after);
 			const auto* before = std::get_if<ed::MmPattern>(&_change.before);
-			const auto keep = dumpKeepsKit(static_cast<int>(ref.slot) == m_curPattern, m_curKit, before ? before->kit : pattern.kit, pattern.kit);
+			const auto keep = dumpKeepsKit(static_cast<int>(ref.slot) == m_curPattern, kitThatPlays(), before ? before->kit : pattern.kit, pattern.kit);
 			if(keep)
+			{
 				pattern.kit = *keep;
+				ed::mmSyncLayers(pattern);
+			}
 			// B-060: the machine plays a dumped transpose from its next start; the TRANSPOSE knob applies it at once
 			const bool moved = before && static_cast<int>(ref.slot) == m_curPattern && transposesMoved(*before, pattern);
 			if(moved && machineState())
 				m_trnWanted = static_cast<uint8_t>(m_trnWanted | transposesMoved(*before, pattern));
-			pushDump(ref, ed::encodeMmPattern(pattern));
+			pushDump(ref, ed::encodeMmPatternAll(pattern));
 			const bool atNextStart = before && wantTracks(*before, pattern, _intent);
 			std::string note = keep ? "The pattern now links " + kitLabel(_view, *keep) + ", the kit that plays (the machine loaded no kit when it was picked)." : "";
 			if(moved && m_playing && !machineState())
@@ -189,8 +198,8 @@ namespace mmDesk
 			return ok(note);
 		}
 		case Kind::Song:
-			pushDump(ref, ed::encodeMmSong(std::get<ed::MmSong>(_change.after)));
-			if(static_cast<int>(ref.slot) != m_curSong)
+			pushDump(ref, ed::encodeMmSongAll(std::get<ed::MmSong>(_change.after)));
+			if(static_cast<int>(ref.slot) != m_curSong || m_profile.freeDumps)	// our own engine plays the new one by itself
 				return ok();
 			// 0.3.5: the machine's song: loaded again by the desk once it is stopped in SONG mode (pumpSongReload)
 			m_songReloadNeeded = true;
@@ -203,7 +212,7 @@ namespace mmDesk
 			// A stored slot: its dump on SYSEX RECV; into the kit that plays it is loaded too (LOAD KIT, as the
 			// Machinedrum's library does), so what plays is what the slot holds.
 		{
-			const bool sent = pushDump(ref, ed::encodeMmKit(std::get<ed::MmKit>(_change.after)));
+			const bool sent = pushDump(ref, ed::encodeMmKitAll(std::get<ed::MmKit>(_change.after)));
 			if(static_cast<int>(ref.slot) == m_curKit)
 			{
 				loadKitAfter(ref, sent);
@@ -239,13 +248,13 @@ namespace mmDesk
 	{
 		sendKitLive(_from, _to, _reach);
 		// What no live message reaches: a kit dump to the current slot, then LOAD KIT. Paced as every dump (latest wins).
-		if(ed::mmKitRaw(liveFields(_from, _to, _reach)) != ed::mmKitRaw(liveFields(_to, _to, _reach)))
+		if(ed::mmKitRawAll(liveFields(_from, _to, _reach)) != ed::mmKitRawAll(liveFields(_to, _to, _reach)))
 		{
 			auto k = _to;
 			k.position = static_cast<uint8_t>(m_curKit);
 			const Ref slot{Kind::Kit, k.position};
-			loadKitAfter(slot, pushDump(slot, ed::encodeMmKit(k)));
-			const bool channel = ed::mmKitRaw(liveFields(_from, _to, {})) == ed::mmKitRaw(liveFields(_to, _to, {}));
+			loadKitAfter(slot, pushDump(slot, ed::encodeMmKitAll(k)));
+			const bool channel = ed::mmKitRawAll(liveFields(_from, _to, {})) == ed::mmKitRawAll(liveFields(_to, _to, {}));
 			_notes.push_back(channel ? "Written to the kit slot and loaded (the track has no MIDI channel of its own in the active global)."
 				: "Written to the kit slot and loaded (no live SysEx for this setting).");
 		}
@@ -255,33 +264,44 @@ namespace mmDesk
 	{
 		if(_from.name != _to.name)
 			m_port.sendSysex(ed::mmSetKitNameBytes(_to.name));	// B-190: all 11 bytes, as the stored kit has them
-		for(uint8_t t = 0; t < 6; ++t)
+		// six tracks, the first of them track _first
+		const auto tracks = [this](const ed::MmKit& _was, const ed::MmKit& _is, const int _first, const ChannelReach& _r)
 		{
-			const bool machine = _from.machines[t] != _to.machines[t];
-			if(machine)
-				m_port.sendSysex(ed::mmAssignMachine(t, _to.machines[t], 0));
-			const auto input = ed::mmKitInput(_to, t);
-			const bool outputs = ed::mmRoutingOutputs(_from.routing[t]) != ed::mmRoutingOutputs(_to.routing[t]);
-			if(routingLive(_to, t) && (outputs || ed::mmKitInput(_from, t) != input))
-				m_port.sendSysex(ed::mmSetRouting(t, ed::mmRoutingOutputs(_to.routing[t]), input.value_or(0)));
-			if(_reach.track[t])
+			for(uint8_t t = 0; t < 6; ++t)
 			{
-				if(_from.levels[t] != _to.levels[t])
-					m_port.sendParam(t, 7, 0, _to.levels[t]);
-				for(uint8_t pg = 0; pg < 7; ++pg)
-					for(uint8_t i = 0; i < 8; ++i)
-						if(_from.tracks[t].pages[pg][i] != _to.tracks[t].pages[pg][i] || (machine && pg == 0))
-							m_port.sendParam(t, pg, i, _to.tracks[t].pages[pg][i]);
+				const auto at = static_cast<uint8_t>(_first + t);	// its number in the editor
+				const bool machine = _was.machines[t] != _is.machines[t];
+				if(machine)
+					m_port.sendSysex(_first ? ed::mmOwn(ed::MmOwn::Machine, {at, _is.machines[t], 0}) : ed::mmAssignMachine(t, _is.machines[t], 0));
+				const auto input = ed::mmKitInput(_is, t);
+				const bool outputs = ed::mmRoutingOutputs(_was.routing[t]) != ed::mmRoutingOutputs(_is.routing[t]);
+				if(routingLive(_is, t) && (outputs || ed::mmKitInput(_was, t) != input))
+				{
+					const auto outs = ed::mmRoutingOutputs(_is.routing[t]);
+					m_port.sendSysex(_first ? ed::mmOwn(ed::MmOwn::Routing, {at, outs, input.value_or(0)}) : ed::mmSetRouting(t, outs, input.value_or(0)));
+				}
+				if(_r.track[t])
+				{
+					if(_was.levels[t] != _is.levels[t])
+						m_port.sendParam(at, 7, 0, _is.levels[t]);
+					for(uint8_t pg = 0; pg < 7; ++pg)
+						for(uint8_t i = 0; i < 8; ++i)
+							if(_was.tracks[t].pages[pg][i] != _is.tracks[t].pages[pg][i] || (machine && pg == 0))
+								m_port.sendParam(at, pg, i, _is.tracks[t].pages[pg][i]);
+				}
+				if(!_r.nrpn)
+					continue;
+				for(uint8_t i = 0; i < 8; ++i)
+					if(_was.tracks[t].midi[i] != _is.tracks[t].midi[i])
+						m_port.sendNrpn(at, static_cast<uint8_t>(0x38 + i), _is.tracks[t].midi[i]);
+				for(uint8_t i = 0; i < 6; ++i)
+					if(_was.tracks[t].multiEnv[i] != _is.tracks[t].multiEnv[i])
+						m_port.sendNrpn(at, static_cast<uint8_t>(0x40 + i), _is.tracks[t].multiEnv[i]);
 			}
-			if(!_reach.nrpn)
-				continue;
-			for(uint8_t i = 0; i < 8; ++i)
-				if(_from.tracks[t].midi[i] != _to.tracks[t].midi[i])
-					m_port.sendNrpn(t, static_cast<uint8_t>(0x38 + i), _to.tracks[t].midi[i]);
-			for(uint8_t i = 0; i < 6; ++i)
-				if(_from.tracks[t].multiEnv[i] != _to.tracks[t].multiEnv[i])
-					m_port.sendNrpn(t, static_cast<uint8_t>(0x40 + i), _to.tracks[t].multiEnv[i]);
-		}
+		};
+		tracks(_from, _to, 0, _reach);
+		for(size_t l = 0; l < std::min(_from.more.size(), _to.more.size()); ++l)
+			tracks(_from.more[l], _to.more[l], ed::g_mmMoreFirst + 6 * static_cast<int>(l), {});
 	}
 
 	// B-027: the OS 1.32B takes a dump of the pattern that plays and loads the kit the pattern links from its slot,
@@ -291,7 +311,7 @@ namespace mmDesk
 	// go again (restoreWorkingKit); until then no memory image of the kit is taken, it shows the stored slot.
 	void MmMachine::reloadFollows(const Bytes& _patternDump)
 	{
-		const auto pattern = ed::decodeMmPattern(_patternDump);
+		const auto pattern = patternOf(_patternDump);
 		if(!pattern || m_curKit < 0 || static_cast<int>(pattern->kit) != m_curKit)
 			return;	// another kit loads: the edits of the kit that played are lost, as on the machine
 		++m_reloadsPending;
@@ -356,7 +376,7 @@ namespace mmDesk
 		if(!working || stored == _view.kits.end())
 			return;
 		const auto loaded = ed::mmKitAsLoaded(stored->second);
-		if(ed::mmKitRaw(loaded) == ed::mmKitRaw(*working))
+		if(ed::mmKitRawAll(loaded) == ed::mmKitRawAll(*working))
 			return;	// clean: the reload changed nothing
 		// Live edits; what no live message reaches is in the slot already (deliverKitLive wrote it there), or, when the
 		// MIDI channels changed since, goes there now.
@@ -381,7 +401,7 @@ namespace mmDesk
 	{
 		if(!directOpen(_ref))
 			return false;
-		const auto pattern = ed::decodeMmPattern(_dump);
+		const auto pattern = patternOf(_dump);
 		const auto edits = pattern ? m_mirror.editsTo(*pattern) : std::nullopt;
 		if(!edits || (!edits->empty() && !m_port.editPattern(_ref.slot, *edits)))
 			return false;
@@ -451,7 +471,7 @@ namespace mmDesk
 		if(sendDirect(_ref, _dump))
 			return;
 		if(_ref.kind == Kind::Pattern)
-			if(const auto pattern = ed::decodeMmPattern(_dump))
+			if(const auto pattern = patternOf(_dump))
 				m_mirror.sent(*pattern, false);
 		m_pushes[_ref].parked = true;
 		if(manualDumps())
@@ -580,6 +600,10 @@ namespace mmDesk
 		// B-067: the macro's cursor goes to the active global (ENTER on another slot would make it active)
 		if(activeSlot() >= 0)
 			m_recv.activeGlobal = activeSlot() & 7;
+		// PLAY waits for the song's edit, which is loaded off this screen: once every dump was read back, nothing keeps it here
+		m_recv.leaveSoon = (m_clockGlobal && m_activateGlobal >= 0)
+			|| (m_pendingTransport == TransportWait::Play && songWaitsForLoad() && !m_pushes.anyBusy());
+		m_recv.direct = m_profile.freeDumps;
 		auto out = m_recv.tick(_now, m_tel);
 		if(!out.keys.empty() && m_port.pressKeys)
 			m_port.pressKeys(out.keys);
@@ -601,6 +625,8 @@ namespace mmDesk
 				transposeFollows();
 			}
 		}
+		if(m_recv.direct && !out.sends.empty())
+			askTaken(_now);
 		// The machine never showed SYSEX RECV: the session dropped what it held. Those pushes fail (the
 		// page shows the error, the edit is no longer pending) and the document is read again.
 		std::set<Ref> failedRefs;

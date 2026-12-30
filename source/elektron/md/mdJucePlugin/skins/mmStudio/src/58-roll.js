@@ -10,8 +10,8 @@
      (LEN 1-126, at every tempo); LEN 127 lasts until a NOTE OFF trig. The track's next trig ends a note before its
      LEN does, as on a synth track.
    So a note can only be drawn up to the track's next trig; a NOTE OFF the drawn length no longer needs is taken away,
-   and a removed note leaves a gap the note before it runs on through, as on the machine (I-037, 0.8: no NOTE OFF is
-   written where the removed one began, and none is taken away: a NOTE OFF goes only when its own step is cleared). */
+   and a removed note takes the NOTE OFF that ends it along and puts back the ones it was drawn over: a click adds a note,
+   a click on it leaves the track as it was. The note before it runs on to the next trig or NOTE OFF (I-037). */
 const MmRoll=(()=>{
  const TICKS=6,LEN_MAX=126,LEN_HOLD=127;
  const trig=st=>!!st&&!st.off;
@@ -37,10 +37,14 @@ const MmRoll=(()=>{
   const off=(!midi||lock===LEN_HOLD||(lock==null&&midi.kitLen===LEN_HOLD))&&L<r?(s+L)%len:-1;
   for(const i of offs)if(i!==off)out.push([i,null]);if(off>=0&&!steps[off]?.off)out.push([off,{off:1}]);
   return midi?{steps:out,len:lock,L}:{steps:out,L}}
- /* a removed note (I-037): its own step goes and nothing else is written or taken away, as on the machine: a NOTE OFF
-    is a step of its own and stays, wherever it is. The note before it runs on to the next trig or NOTE OFF (a MIDI
-    note keeps its LEN) */
- function remove(steps,len,s){return[[s,null]]}
+ /* a removed note: its step goes, and the NOTE OFF that ends it. own, what the page knows of the note: off, the NOTE OFF
+    its drawing left (when it is not there: the one that ends it), over, the steps whose NOTE OFF was there before the
+    drawing (they are put back, up to the next trig), keep(step), a NOTE OFF set by hand (it stays), held: false for a MIDI
+    note that ends by its LEN (no NOTE OFF is its own). A note before it runs on to the next trig or NOTE OFF (I-037) */
+ function remove(steps,len,s,own={}){const near=k=>nextTrig(steps,len,s)>(k>s?k:k+len),over=(own.over||[]).filter(k=>k===s||!trig(steps[k])&&near(k));
+  const off=own.off>=0&&steps[own.off]?.off&&near(own.off)?own.off:own.held===false?-1:closer(steps,len,s),out=[[s,over.includes(s)?{off:1}:null]];
+  if(off>=0&&!over.includes(off)&&!own.keep?.(off))out.push([off,null]);
+  for(const k of over)if(k!==s&&!steps[k])out.push([k,{off:1}]);return out}
  /* the steps a selection of the note on s takes: from its trig to its end, its closing NOTE OFF too (so a copy carries
     where it ends); not past the pattern's end */
  function span(steps,len,s,midi){const c=closer(steps,len,s);const e=c>s?c+1:Math.min(len,Math.ceil(end(steps,len,s,midi)));return{from:s,to:Math.max(s+1,e)}}

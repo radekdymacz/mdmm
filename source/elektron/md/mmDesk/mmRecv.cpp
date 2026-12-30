@@ -101,6 +101,12 @@ namespace mmDesk
 			giveUp(out, now);
 		if(!_t.valid)
 			return out;
+		if(direct)
+		{
+			for(; !m_queue.empty(); m_queue.pop_front())
+				out.sends.push_back(std::move(m_queue.front()));
+			return out;
+		}
 		const uint32_t takenBefore = m_taken;
 		m_taken = _t.recvCount + _t.recvErrors;
 		// B-099 (measured, mmDeskFirmwareTest undoplay): the machine clears its RECV count as it opens SYSEX RECV, and
@@ -195,7 +201,7 @@ namespace mmDesk
 				m_lastActivity = now;
 				++m_sentParked;
 			}
-			if(now - m_lastActivity > idleMs)
+			if(now - m_lastActivity > idleMs || (leaveSoon && !taking() && now - m_lastActivity > soonMs))
 			{
 				out.keys = exitKeys();
 				go(State::Leaving, now);

@@ -17,8 +17,8 @@ body.althold #clearLane{color:var(--led);box-shadow:inset 0 0 0 1px var(--led)}
 /* the tracks marked for a paste to many, the rail's M/S off key, a ramp while it is drawn */
 .th.marked{box-shadow:inset 0 0 0 2px var(--led)}
 /* the track list's title stands on the action bar's line, its first track on the roll's first line */
-.ws-seq #rail .railhead{height:calc(var(--actbar) + 24px)!important;align-items:flex-start!important;line-height:28px;box-sizing:border-box}
-.ws-seq #rail .railhead .allon{height:28px}
+.ws-seq #rail .railhead,.ws-sound #rail .railhead{height:calc(var(--actbar) + 24px)!important;align-items:flex-start!important;line-height:28px;box-sizing:border-box}
+.ws-seq #rail .railhead .allon,.ws-sound #rail .railhead .allon{height:28px}
 .railhead .allon{width:auto;height:18px;padding:0 6px;margin-left:auto;font:600 10px var(--sans);letter-spacing:.08em}
 .railhead .allon:disabled{opacity:.35;cursor:default}
 .railhead .allon:disabled:hover{background:none;color:inherit}

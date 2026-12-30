@@ -247,7 +247,7 @@ const MdJourneys = (() => {
 			{ ...undoKey, say: "press Cmd+Z once: all four go", screen: c => ok(c.run.every(s => !pressed(cell(c.t, s))), "still lit"), machine: c => ok(c.run.every(s => !trigsOf(c.t).includes(s)), "pattern " + trigsOf(c.t).join(",")) }
 		]
 	};
-	/* I-036 (0.8): a click on a trig selects it and keeps the selection; an empty step still draws; ← → move the selection, Delete clears it, a double-click removes the trig */
+	/* Radek, 2026-12-30: a click adds a trig, a click on a trig removes it, whatever was used last; ⌘-click selects (then ← → and Delete) */
 	const stepClickSelect = {
 		name: "md-step-click-select", proves: [],
 		steps: [
@@ -256,23 +256,21 @@ const MdJourneys = (() => {
 				c.L = Math.min(V.length, V.len); c.t0 = trigsOf(c.t); c.s = [...Array(c.L - 2).keys()].find(s => !c.t0.includes(s) && !c.t0.includes(s + 1));
 				if (c.s == null) throw new Error("no two free steps in a row"); if (S.stepSel) clearSel(); document.activeElement?.blur?.(); u.click(cell(c.t, c.s)); },
 				screen: c => ok(pressed(cell(c.t, c.s)) && !S.stepSel, "lit " + pressed(cell(c.t, c.s)) + ", selection " + JSON.stringify(S.stepSel)), machine: c => ok(trigsOf(c.t).includes(c.s), "no trig") },
-			{ say: "click the trig: it stays, and it is selected (its step is marked, the selection is one step)", act: (u, c) => { c.u1 = V.undoCount; u.click(cell(c.t, c.s)); },
+			{ say: "click it again: removed, nothing selected, one undo step", act: async (u, c) => { await until(idle, 3000); c.u1 = V.undoCount; u.click(cell(c.t, c.s)); },
+				screen: c => ok(!pressed(cell(c.t, c.s)) && !S.stepSel, "lit " + pressed(cell(c.t, c.s)) + ", selection " + JSON.stringify(S.stepSel)),
+				machine: c => ok(!trigsOf(c.t).includes(c.s) && V.undoCount === c.u1 + 1, "trigs " + trigsOf(c.t).join(",") + ", undo steps " + c.u1 + " -> " + V.undoCount), within: 8000 },
+			{ ...undoKey, say: "press Cmd+Z: the trig is back", act: u => { document.activeElement?.blur?.(); u.key("z", { cmd: true }); }, machine: c => ok(trigsOf(c.t).includes(c.s), "trigs " + trigsOf(c.t).join(",")), within: 8000 },
+			{ say: "Cmd-click the trig: it stays, and it is selected", act: async (u, c) => { await until(idle, 3000); c.u1 = V.undoCount; u.click(cell(c.t, c.s), { cmd: true }); await sleep(300); },
 				screen: c => ok(same(S.stepSel, { t: c.t, n: 1, from: c.s, to: c.s + 1 }) && $1(cell(c.t, c.s)).classList.contains("selx") && pressed(cell(c.t, c.s)), "selection " + JSON.stringify(S.stepSel)),
 				machine: c => ok(trigsOf(c.t).includes(c.s) && V.undoCount === c.u1, "trigs " + trigsOf(c.t).join(",") + ", undo steps " + c.u1 + " -> " + V.undoCount) },
-			{ say: "after a moment it is still selected (the release does not drop it)", act: () => sleep(300), screen: c => ok(same(S.stepSel, { t: c.t, n: 1, from: c.s, to: c.s + 1 }), "selection " + JSON.stringify(S.stepSel)) },
 			{ say: "press →: the selection moves one step, the trig stays", act: u => { document.activeElement?.blur?.(); u.key("ArrowRight"); },
 				screen: c => ok(S.stepSel?.from === c.s + 1 && S.stepSel?.n === 1, "selection " + JSON.stringify(S.stepSel)), machine: c => ok(trigsOf(c.t).includes(c.s), "trigs " + trigsOf(c.t).join(",")) },
-			{ say: "press ←, then double-click the trig: it is removed, nothing stays selected, one undo step", act: async (u, c) => { document.activeElement?.blur?.(); u.key("ArrowLeft"); await sleep(150); c.u2 = V.undoCount; u.dblclick(cell(c.t, c.s)); },
-				screen: c => ok(!pressed(cell(c.t, c.s)) && !S.stepSel, "lit " + pressed(cell(c.t, c.s)) + ", selection " + JSON.stringify(S.stepSel)),
-				machine: c => ok(!trigsOf(c.t).includes(c.s) && V.undoCount === c.u2 + 1, "trigs " + trigsOf(c.t).join(",") + ", undo steps " + c.u2 + " -> " + V.undoCount), within: 8000 },
-			{ ...undoKey, say: "press Cmd+Z: the trig is back", act: u => { document.activeElement?.blur?.(); u.key("z", { cmd: true }); }, machine: c => ok(trigsOf(c.t).includes(c.s), "trigs " + trigsOf(c.t).join(",")), within: 8000 },
-			{ say: "click the trig, press Delete: it is cleared (the selection's Delete)", act: async (u, c) => { await until(idle, 3000); u.click(cell(c.t, c.s)); await sleep(150); document.activeElement?.blur?.(); u.key("Delete"); },
+			{ say: "press ←, then Delete: it is cleared (the selection's Delete)", act: async u => { document.activeElement?.blur?.(); u.key("ArrowLeft"); await sleep(150); u.key("Delete"); },
 				machine: c => ok(!trigsOf(c.t).includes(c.s), "trigs " + trigsOf(c.t).join(",")), within: 8000 },
-			{ say: "double-click another empty step: one trig is drawn and stays (the second click does not remove it), no message says it was removed", act: async (u, c) => { await until(idle, 3000); c.s2 = [...Array(c.L).keys()].find(s => s !== c.s && !trigsOf(c.t).includes(s)); await sleep(500); u.dblclick(cell(c.t, c.s2)); await sleep(300); },
-				screen: c => ok(pressed(cell(c.t, c.s2)) && !/Removed/.test($1("#toast")?.textContent || ""), "lit " + pressed(cell(c.t, c.s2)) + ", toast \"" + $1("#toast")?.textContent + "\""), machine: c => ok(trigsOf(c.t).includes(c.s2), "trigs " + trigsOf(c.t).join(",")), within: 8000 },
-			{ say: "after a moment double-click that trig: now it is removed", act: async (u, c) => { await sleep(500); u.dblclick(cell(c.t, c.s2)); },
-				screen: c => ok(!pressed(cell(c.t, c.s2)), "still lit"), machine: c => ok(!trigsOf(c.t).includes(c.s2), "trigs " + trigsOf(c.t).join(",")), within: 8000 },
-			{ say: "press Cmd+Z, then Cmd+Z again: the track is as it was", act: async (u, c) => { document.activeElement?.blur?.(); await undoUntil(u, () => same(trigsOf(c.t), c.t0), 8); },
+			{ say: "Shift-click the empty step: a trig with its accent, one undo step", act: async (u, c) => { await until(idle, 3000); clearSel(); c.u2 = V.undoCount; u.click(cell(c.t, c.s), { shift: true }); },
+				screen: c => ok(pressed(cell(c.t, c.s)) && $1(cell(c.t, c.s)).classList.contains("acc"), "class " + $1(cell(c.t, c.s)).className),
+				machine: c => ok(trigsOf(c.t).includes(c.s) && V.undoCount === c.u2 + 1, "trigs " + trigsOf(c.t).join(",") + ", undo steps " + c.u2 + " -> " + V.undoCount), within: 8000 },
+			{ say: "press Cmd+Z until the track is as it was", act: async (u, c) => { document.activeElement?.blur?.(); await undoUntil(u, () => same(trigsOf(c.t), c.t0), 8); },
 				machine: c => ok(same(trigsOf(c.t), c.t0), "trigs " + trigsOf(c.t).join(",")), within: 8000 }
 		],
 		async tidy(u, c) { if (S.stepSel) clearSel(); if (c.t0 && !same(trigsOf(c.t), c.t0)) await undoUntil(u, () => same(trigsOf(c.t), c.t0), 4); }
@@ -284,7 +282,9 @@ const MdJourneys = (() => {
 			{ say: "click an empty step", act: (u, c) => { c.s = freeSteps(c.t, 1, 9)[0]; u.click(cell(c.t, c.s)); }, machine: c => ok(trigsOf(c.t).includes(c.s), "no trig") },
 			{ say: "shift-click it: accent", act: async (u, c) => { u.click(cell(c.t, c.s), { shift: true }); await sleep(250); Journey.snapshot("md-accent"); }, screen: c => ok($1(cell(c.t, c.s)).classList.contains("acc"), "no accent shown"), machine: c => ok(flagsOf(c.t, "accent").includes(c.s) || (V.accAll && (pat().accent?.steps || []).includes(c.s)), `accent ${flagsOf(c.t, "accent").join(",")}, pattern-wide ${V.accAll ? (pat().accent?.steps || []).join(",") : "off"}`) },
 			{ say: "alt-shift-click it: slide", act: (u, c) => u.click(cell(c.t, c.s), { alt: true, shift: true }), screen: c => ok($1(cell(c.t, c.s)).classList.contains("sl"), "no slide shown"), machine: c => ok(flagsOf(c.t, "slide").includes(c.s) || (V.slideAll && (pat().slide?.steps || []).includes(c.s)), `slide ${flagsOf(c.t, "slide").join(",")}, pattern-wide ${V.slideAll ? (pat().slide?.steps || []).join(",") : "off"}`) },
-			{ say: "Cmd+Z three times: back to an empty step", act: async u => { for (let i = 0; i < 3; i++) { u.key("z", { cmd: true }); await sleep(500); } }, machine: c => ok(!trigsOf(c.t).includes(c.s), "trig still there"), screen: c => ok(!pressed(cell(c.t, c.s)), "still lit") }
+			{ say: "alt-click it: swing", act: (u, c) => { c.w0 = $1(cell(c.t, c.s)).classList.contains("sw"); u.click(cell(c.t, c.s), { alt: true }); }, screen: c => ok($1(cell(c.t, c.s)).classList.contains("sw") !== c.w0, "swing mark unchanged"),
+				machine: c => ok((V.swingAll ? (pat().swing.steps || []).includes(c.s) : flagsOf(c.t, "swing").includes(c.s)) !== c.w0, "swing " + flagsOf(c.t, "swing").join(",")) },
+			{ say: "Cmd+Z four times: back to an empty step", act: async u => { for (let i = 0; i < 4; i++) { u.key("z", { cmd: true }); await sleep(500); } }, machine: c => ok(!trigsOf(c.t).includes(c.s), "trig still there"), screen: c => ok(!pressed(cell(c.t, c.s)), "still lit") }
 		]
 	};
 	/* B-100: the factory patterns hold EDIT ALL on for accent, slide and swing (one pattern-wide row every track takes; the
@@ -310,11 +310,14 @@ const MdJourneys = (() => {
 				/* a drag sets or clears as its first step was (the track's own row may hold swing on these steps: B-088) */
 				screen: c => ok([c.s, c.s2].every(s => $1(cell(c.t, s)).classList.contains("sw") !== c.w0.includes(c.s)), `swing marks ${[c.s, c.s2].map(s => $1(cell(c.t, s)).classList.contains("sw"))}, before ${c.w0.includes(c.s)}`),
 				machine: c => ok([c.s, c.s2].every(s => flagsOf(c.t, "swing").includes(s) !== c.w0.includes(c.s)), "swing " + flagsOf(c.t, "swing").join(",")) },
-			{ say: "click All tracks: EDIT ALL on", act: u => u.click('#ttlegend [data-ttall="1"]'), screen: () => ok($1('#ttlegend [data-ttall="1"]').getAttribute("aria-pressed") === "true", "not pressed"), machine: () => ok(pat().swing.editAll === 1, "swing editAll " + pat().swing.editAll) },
+			{ say: "the Swing key stays lit: a click on the first trig takes its swing, and the trig stays", act: async (u, c) => { c.x0 = $1('#ttlegend [data-tt="trig"]').getBoundingClientRect().left; u.click(cell(c.t, c.s)); await sleep(300); },
+				screen: c => ok(S.tt === "swg" && $1(cell(c.t, c.s)).classList.contains("sw") === c.w0.includes(c.s), `type ${S.tt}, swing ${$1(cell(c.t, c.s)).classList.contains("sw")}`), machine: c => ok(trigsOf(c.t).includes(c.s) && trigsOf(c.t).includes(c.s2), "pattern " + trigsOf(c.t).join(",")) },
+			{ say: "click Swing again: Trig, and no key has moved", act: u => u.click('#ttlegend [data-tt="swg"]'), screen: c => ok(S.tt === "trig" && !$1('#ttlegend [data-ttall]') && Math.abs($1('#ttlegend [data-tt="trig"]').getBoundingClientRect().left - c.x0) < 1, `type ${S.tt}, Trig at ${$1('#ttlegend [data-tt="trig"]').getBoundingClientRect().left}, before ${c.x0}`) },
+			{ say: "click Swing, then All tracks: EDIT ALL on", act: async u => { u.click('#ttlegend [data-tt="swg"]'); await sleep(150); u.click('#ttlegend [data-ttall="1"]'); }, screen: () => ok($1('#ttlegend [data-ttall="1"]').getAttribute("aria-pressed") === "true", "not pressed"), machine: () => ok(pat().swing.editAll === 1, "swing editAll " + pat().swing.editAll) },
 			{ say: "click Slide, then click the first trig: a slide", act: async (u, c) => { u.click('#ttlegend [data-tt="sld"]'); await sleep(300); c.l0 = V.slideAll ? (pat().slide.steps || []).includes(c.s) : flagsOf(c.t, "slide").includes(c.s); u.click(cell(c.t, c.s)); },
 				screen: c => ok($1(cell(c.t, c.s)).classList.contains("sl") !== c.l0, "slide mark unchanged"),
 				machine: c => ok((V.slideAll ? (pat().slide.steps || []).includes(c.s) : flagsOf(c.t, "slide").includes(c.s)) !== c.l0, "slide " + flagsOf(c.t, "slide").join(",")) },
-			{ say: "press Escape: back to Trig", act: u => u.key("Escape"), screen: () => ok(S.tt === "trig" && $1('#ttlegend [data-tt="trig"]').getAttribute("aria-checked") === "true" && !$1('#ttlegend [data-ttall]'), "type " + S.tt) }
+			{ say: "click Accent, press Escape: back to Trig", act: async u => { u.click('#ttlegend [data-tt="acc"]'); await sleep(150); u.key("Escape"); }, screen: () => ok(S.tt === "trig" && $1('#ttlegend [data-tt="trig"]').getAttribute("aria-checked") === "true" && !$1('#ttlegend [data-ttall]'), "type " + S.tt) }
 		],
 		async tidy(u, c) { if (S.tt !== "trig") setTrigType("trig"); for (let i = 0; i < 12 && c.u0 != null && V.undoCount > c.u0; i++) { u.key("z", { cmd: true }); await sleep(500); } }
 	};
@@ -856,6 +859,23 @@ const MdJourneys = (() => {
 			{ say: "click Undo until it is back", act: async (u, c) => { for (let k = 0; k < 3 && kitVals(c.t)[c.i] !== c.v0; k++) { u.click("#undo"); await sleep(700); } }, machine: c => ok(kitVals(c.t)[c.i] === c.v0, "kit " + kitVals(c.t)[c.i]) }
 		]
 	};
+	/* the value moved last is the target of the track's LFO while its DEPTH is 0; the move and the target are one undo step */
+	const kitLfo = t => kit().tracks[t].lfo, lfoText = () => $1("#lfoP")?.nextElementSibling?.textContent.trim();
+	const lfoFollows = {
+		name: "md-sound-lfo-follows", proves: ["MD-010"],
+		steps: [
+			go("sound"), sel(() => soundTrack()),
+			{ say: "type DEPTH 0: the LFO is free", act: (u, c) => { lfoPicked.clear(); c.p0 = JSON.stringify(kit().tracks[c.t]); c.i = Enums().lfoParams.DEPTH; c.d0 = kitVals(c.t)[c.i]; if (c.d0) { u.click('#main .pc[data-g="lfo"][data-n="DEPTH"]', { cmd: true }); typeIn(u, "0"); } },
+				machine: c => ok(kitVals(c.t)[c.i] === 0, "kit DEPTH " + kitVals(c.t)[c.i]), within: 6000 },
+			{ say: "press an arrow on two effects values: the LFO's target is the last one, on this track", act: async (u, c) => { const els = $all('#main .pc[data-g="fx"]').slice(0, 2); c.l0 = JSON.stringify(kitLfo(c.t)); for (const e of els) { const q = `#main .pc[data-g="fx"][data-n="${e.dataset.n}"]`; c.n = e.dataset.n; c.v0 = kitVals(c.t)[pidx(c.t, c.n, "fx")]; $1(q).focus(); u.key(c.v0 > 120 ? "ArrowDown" : "ArrowUp"); await sleep(400); } },
+				screen: c => ok(lfoText() === c.n, `shows ${lfoText()}, moved ${c.n}`),
+				machine: c => ok(kitLfo(c.t).track === c.t && kitLfo(c.t).param === pidx(c.t, c.n, "fx"), "kit " + JSON.stringify(kitLfo(c.t))), within: 6000 },
+			{ ...undoKey, say: "Cmd+Z once: the value and the target are back together", machine: c => ok(kitVals(c.t)[pidx(c.t, c.n, "fx")] === c.v0 && kitLfo(c.t).param !== pidx(c.t, c.n, "fx"), `kit ${c.n} ${kitVals(c.t)[pidx(c.t, c.n, "fx")]}, was ${c.v0}; LFO ${JSON.stringify(kitLfo(c.t))}`), within: 6000 },
+			{ say: "type DEPTH 20, then move a value: the target stays", act: async (u, c) => { u.click('#main .pc[data-g="lfo"][data-n="DEPTH"]', { cmd: true }); typeIn(u, "20"); await sleep(400); c.l1 = JSON.stringify(kitLfo(c.t)); $1(`#main .pc[data-g="fx"][data-n="${c.n}"]`).focus(); u.key("ArrowUp"); await sleep(500); },
+				machine: c => ok(JSON.stringify(kitLfo(c.t)) === c.l1, "kit " + JSON.stringify(kitLfo(c.t)) + ", was " + c.l1), within: 6000 }
+		],
+		async tidy(u, c) { if (field()) ValueEdit.close(); if (c.p0) await undoUntil(u, () => JSON.stringify(kit().tracks[c.t]) === c.p0, 8); }
+	};
 	const machinePick = {
 		name: "md-sound-machine-pick-undo", proves: ["MD-047", "MD-285"],
 		steps: [
@@ -1017,8 +1037,8 @@ const MdJourneys = (() => {
 		name: "md-mix-fader-undo", proves: ["MD-065"],
 		steps: [
 			go("mix"),
-			{ say: "drag a track's fader: its LEVEL moves, the number over it too, VOL stays", act: async (u, c) => { c.t = soundTrack(); c.i = pidx(c.t, "VOL", "rt"); c.vol = kitVals(c.t)[c.i]; c.v0 = kit().tracks[c.t].level; const d = c.v0 > 64 ? 1 : -1; await u.drag(`.strip[data-sel="${c.t}"] .fader[data-g]`, [[0, d * 8], [0, d * 16], [0, d * 24]]); await sleep(200); Journey.snapshot("md-mix-strip"); },
-				screen: c => ok($1(`.strip[data-sel="${c.t}"] .pc.lev b`)?.textContent === String(V.tracks[c.t].level) && V.tracks[c.t].level !== c.v0, "shows " + $1(`.strip[data-sel="${c.t}"] .pc.lev b`)?.textContent), machine: c => ok(kit().tracks[c.t].level !== c.v0 && kitVals(c.t)[c.i] === c.vol, `kit level ${kit().tracks[c.t].level}, VOL ${kitVals(c.t)[c.i]}`) },
+			{ say: "drag a track's fader: its LEVEL moves, the number over it too, VOL stays; the cap went as far as the mouse", act: async (u, c) => { c.t = soundTrack(); c.i = pidx(c.t, "VOL", "rt"); c.vol = kitVals(c.t)[c.i]; c.v0 = kit().tracks[c.t].level; const d = c.v0 > 64 ? 1 : -1; c.y0 = $1(`.strip[data-sel="${c.t}"] .cap2`).getBoundingClientRect().top; await u.drag(`.strip[data-sel="${c.t}"] .fader[data-g]`, [[0, d * 8], [0, d * 16], [0, d * 24]]); await sleep(200); c.y1 = $1(`.strip[data-sel="${c.t}"] .cap2`).getBoundingClientRect().top; Journey.snapshot("md-mix-strip"); },
+				screen: c => ok(Math.abs(Math.abs(c.y1 - c.y0) - 24) < 2.5, `the mouse went 24 px, the cap ${c.y1 - c.y0}`) && ok($1(`.strip[data-sel="${c.t}"] .pc.lev b`)?.textContent === String(V.tracks[c.t].level) && V.tracks[c.t].level !== c.v0, "shows " + $1(`.strip[data-sel="${c.t}"] .pc.lev b`)?.textContent), machine: c => ok(kit().tracks[c.t].level !== c.v0 && kitVals(c.t)[c.i] === c.vol, `kit level ${kit().tracks[c.t].level}, VOL ${kitVals(c.t)[c.i]}`) },
 			{ ...undoKey, machine: c => ok(kit().tracks[c.t].level === c.v0, "kit level " + kit().tracks[c.t].level), screen: c => ok($1(`.strip[data-sel="${c.t}"] .pc.lev b`)?.textContent === String(c.v0), "shows " + $1(`.strip[data-sel="${c.t}"] .pc.lev b`)?.textContent) },
 			{ say: "drag its VOL value under the fader", act: async (u, c) => { await nudge(u, `.strip[data-sel="${c.t}"] .pc[data-n="VOL"]`, c.vol); }, machine: c => ok(kitVals(c.t)[c.i] !== c.vol, "kit VOL " + kitVals(c.t)[c.i]) },
 			{ ...undoKey, machine: c => ok(kitVals(c.t)[c.i] === c.vol, "kit VOL " + kitVals(c.t)[c.i]) },
@@ -1294,6 +1314,46 @@ const MdJourneys = (() => {
 			{ say: "Alt-click KIT: the full window of 64 kits", act: u => u.click("#kitf", { alt: true }), screen: () => ok(!$1("#libpop").hidden && $all("#libpop .ks").length === 64 && !shelfOpen(), $all("#libpop .ks").length + " slots") }
 		],
 		async tidy(u, c) { await shelfTidy(u); if (c.p0 == null || currentPatternSlot() === c.p0) return; u.click("#pat"); await sleep(200); u.click(pad("pat:" + c.p0 % 16)); await confirmIfAsked(u); await until(() => currentPatternSlot() === c.p0, 8000); await shelfTidy(u); }
+	};
+	/* New beat and Duplicate (deskBeat.js): the next free pattern with a kit of its own, its sounds chosen on the shelf; one Undo each */
+	/* the test's machine is full: a free pattern and a free kit first */
+	const beatRoom = async c => {
+		const send = (op, args) => new Promise(r => Bridge.send(Object.assign({ op, force: true }, args), { onResult: r })), kitAt = q => Docs.patterns[q]?.kit;
+		const uses = k => Array.from({ length: 128 }, (_, q) => q).filter(q => kitAt(q) === k);
+		c.room = 0; if (Beat.nextFree(currentPatternSlot(), p => ({ loaded: true, has: hasPat(p) })) != null) return;
+		for (let i = 1; i < 128; i++) { const p = (currentPatternSlot() + i) % 128, k = kitAt(p); if (k == null || uses(k).includes(currentPatternSlot())) continue;
+			for (const q of uses(k)) { await send("patClear", { p: q }); c.room++; }
+			await send("kitClear", { k }); c.room++; await until(() => kitFree(k) && !hasPat(p), 6000); return; }
+	};
+	const beatEmptied = async c => { for (; c.room > 0; c.room--) await new Promise(r => Bridge.send({ op: "undo" }, { onResult: r })); };
+	/* the project's file (deskFiles.js): the standalone has the key and its menu, a plug-in has neither */
+	const standalone = () => { const o = $1('#engsel option[value="audio"]'); return !!o && !o.hidden; };
+	const fileMenu = {
+		name: "md-file-menu", proves: [],
+		steps: [
+			{ say: "the top bar has FILE in the standalone, and not in a plug-in", act: () => until(() => Files.on || !standalone(), 3000), screen: () => ok(!!$1("#filekey") === standalone() && Files.on === standalone(), `standalone ${standalone()}, files ${Files.on}`) },
+			{ say: "click FILE: New, Open, Save, Save as, Import and Export SysEx", act: u => { if (Files.on) u.click("#filekey"); }, screen: () => ok(!Files.on || DeskMenu.items().filter(i => i.label).length === 6, DeskMenu.items().map(i => i.label || i.note).join()) },
+			{ say: "press Escape: it closes", act: u => { if (Files.on) u.key("Escape"); }, screen: () => ok(!DeskMenu.shown, "still open") }
+		]
+	};
+	const beatNew = {
+		name: "md-beat-new", proves: [],
+		steps: [
+			{ say: "open the shelf and click New beat: an empty pattern plays, with a kit of its own, and the shelf offers its sounds", act: async (u, c) => { await beatRoom(c); c.p0 = currentPatternSlot(); c.k0 = currentKitSlot(); c.n0 = kDisp(c.k0); u.click("#pat"); await sleep(200); u.click('#shelf [data-shbeat="new"]'); },
+				screen: c => ok(!$1("#shsounds").hidden && $1("#shkits").hidden && $1("#shbeat").textContent.startsWith(patName(currentPatternSlot())), `"${$1("#shbeat").textContent}"`), machine: c => ok(currentPatternSlot() !== c.p0 && currentKitSlot() !== c.k0 && !hasPat(currentPatternSlot()) && kDisp(currentKitSlot()).startsWith(patName(currentPatternSlot())), `pattern ${currentPatternSlot()}, kit ${currentKitSlot()} "${kDisp(currentKitSlot())}"`), within: 25000 },
+			{ say: "click Empty: no sounds, saved", act: async (u, c) => { await until(() => !Beat.busy, 8000); c.p = currentPatternSlot(); c.k = currentKitSlot(); u.click('#shelf [data-shsound="empty"]'); await sleep(100); await until(() => !Beat.busy, 12000); }, screen: () => ok($1('#shelf [data-shsound="empty"]').getAttribute("aria-pressed") === "true", "not marked"), machine: c => ok(currentKitSlot() === c.k && kDisp(c.k).trim() === patName(c.p), `kit ${currentKitSlot()} "${kDisp(currentKitSlot())}"`), within: 15000 },
+			{ say: "click Same sounds: the first kit's again, as a copy", act: async u => { u.click('#shelf [data-shsound="same"]'); await sleep(100); await until(() => !Beat.busy, 12000); }, machine: c => ok(currentKitSlot() === c.k && kDisp(c.k).length > 4, `kit "${kDisp(currentKitSlot())}"`), within: 15000 },
+			{ say: "click All kits: the kits are back", act: u => u.click('#shelf [data-shsound="kits"]'), screen: () => ok($1("#shsounds").hidden && !$1("#shkits").hidden, "still the sounds") }
+		],
+		async tidy(u, c) { await until(() => !Beat.busy, 8000); for (let i = 0; i < 4 && c.k != null; i++) { u.click("#undo"); await sleep(900); } if (dlgShown()) u.key("Escape"); if (c.p0 != null && currentPatternSlot() !== c.p0) { if (!Shelf.open) u.click("#pat"); await sleep(200); u.click(pad("pat:" + c.p0 % 16)); await confirmIfAsked(u); await until(() => currentPatternSlot() === c.p0, 8000); } await shelfTidy(u); await beatEmptied(c); }
+	};
+	const beatCopy = {
+		name: "md-beat-duplicate-undo", proves: [],
+		steps: [
+			{ say: "press Alt+N: the pattern and its kit are copied, the copy plays", act: async (u, c) => { await beatRoom(c); c.p0 = currentPatternSlot(); c.k0 = currentKitSlot(); c.h0 = hasPat(c.p0); u.key("n", { alt: true }); }, screen: c => ok(shelfOpen() && padCur("pat:" + currentPatternSlot() % 16), "the shelf does not show it"), machine: c => ok(currentPatternSlot() !== c.p0 && currentKitSlot() !== c.k0 && hasPat(currentPatternSlot()) === c.h0, `pattern ${currentPatternSlot()}, kit ${currentKitSlot()}`), within: 25000 },
+			{ say: "click Undo once: back in the pattern before, the copy is gone", act: async (u, c) => { await until(() => !Beat.busy, 8000); c.p = currentPatternSlot(); c.k = currentKitSlot(); u.click("#undo"); }, machine: c => ok(currentPatternSlot() === c.p0 && currentKitSlot() === c.k0 && !hasPat(c.p), `pattern ${currentPatternSlot()}, kit ${currentKitSlot()}, the copy ${hasPat(c.p)}`), within: 12000 }
+		],
+		async tidy(u, c) { if (dlgShown()) u.key("Escape"); await shelfTidy(u); await beatEmptied(c); }
 	};
 	const shelfAsk = {
 		name: "md-shelf-edited-kit-asks", proves: [],
@@ -1832,6 +1892,10 @@ const MdJourneys = (() => {
 	const syxValue = (k, end) => `#syxpop [data-sxv="${end}"][data-k="${k}"]`;
 	const syxKinds = on => async u => { for (const b of $all("#syxpop [data-syxkind]")) if (b.checked !== on.includes(b.dataset.syxkind)) u.click(b); await sleep(100); };
 	const syxCell = id => `#syxpop button[data-syxitem="${id}"]`;
+	/* B-146: the grid shows the last place's preview (first slot K05), no earlier one (K04 on the way holds K05 too), and the panel is
+	   no longer placing: until then Import and Verify only are off */
+	const syxAtK05 = () => $1(syxValue("kit", "place"))?.textContent === "K05" && !!$1(syxCell("kit:4")) && !!$1(syxCell("kit:5")) && !$1(syxCell("kit:3")) && !$1(syxCell("kit:0"))
+		&& !/Placing/.test($1('#syxpop [data-syxgo="start"]')?.textContent || "");
 	const openImport = { say: "choose IMPORT SYSEX… in the engine menu: the file's preview", act: u => u.pick("engsel", "import"),
 		screen: () => ok(!$1("#syxpop").hidden && !$1("#syxpop").classList.contains("syx-export") && $all('#syxpop button[data-syxitem^="kit:"]').length > 0, "no preview with kits"), within: 8000 };
 	const syxExportKinds = {
@@ -1913,8 +1977,8 @@ const MdJourneys = (() => {
 			{ say: "click Specific place: the kits start at the file's first (K01)", act: u => u.click('#syxpop [data-sxp="specific"]'),
 				screen: () => ok(!!$1(syxValue("kit", "place")) && $1(syxValue("kit", "place")).textContent === "K01", "first " + $1(syxValue("kit", "place"))?.textContent) },
 			{ say: "click the first slot four times: K05; the grid shows the kits landing in K05 and K06", act: async u => { for (let i = 0; i < 4; i++) { u.click(syxValue("kit", "place")); await sleep(60); } },
-				screen: () => ok($1(syxValue("kit", "place"))?.textContent === "K05" && !!$1(syxCell("kit:4")) && !!$1(syxCell("kit:5")) && !$1(syxCell("kit:0")) && /from K0[12]/.test($1(syxCell("kit:4"))?.dataset.syxtip || ""),
-					"cells " + $all('#syxpop button[data-syxitem^="kit:"]').map(b => b.dataset.syxitem).join(" ")), within: 4000 },
+				screen: () => ok(syxAtK05() && /from K0[12]/.test($1(syxCell("kit:4"))?.dataset.syxtip || ""),
+					"cells " + $all('#syxpop button[data-syxitem^="kit:"]').map(b => b.dataset.syxitem).join(" ")), within: 12000 },
 			{ say: "leave Kits ticked only, click Import: it asks first (the file's kits land on K05 and on, which hold kits)", act: async (u, c) => { await syxKinds(["kit"])(u); c.names = $all('#syxpop button[data-syxitem^="kit:"]').map(b => [+b.dataset.syxitem.split(":")[1], (b.dataset.syxname || "").trim()]); c.k0 = kitName(0);
 					/* an import has no undo: the kits it overwrites are kept first (keepMany) and back() in the tidy puts them back */
 					await keepMany(c, "kit", c.names.map(([k]) => k)); u.click('#syxpop [data-syxgo="start"]'); },
@@ -1926,7 +1990,7 @@ const MdJourneys = (() => {
 				u.click('#syxpop [data-syxgo="close"]'); await sleep(200); await u.pick("engsel", "import"); await until(() => !!$1('#syxpop [data-sxp="specific"]'), 6000);
 				await syxKinds(["kit"])(u); u.click('#syxpop [data-syxtab="kit"]'); await sleep(100); u.click('#syxpop [data-sxp="specific"]'); await sleep(200);
 				for (let i = 0; i < 4; i++) { u.click(syxValue("kit", "place")); await sleep(60); }
-				await until(() => !!$1(syxCell("kit:4")), 3000); u.click('#syxpop [data-syxgo="verify"]'); },
+				await until(syxAtK05, 12000); u.click('#syxpop [data-syxgo="verify"]'); },
 				screen: c => ok(new RegExp(`^Verify only: ${c.names.length} of ${c.names.length} the same`).test($1("#syxpop .syxsum")?.textContent || ""), "report " + ($1("#syxpop .syxsum, #syxpop .syxbar span")?.textContent || "")), within: 60000 },
 			{ say: "click Done: the panel closes", act: u => u.click('#syxpop [data-syxgo="close"]'), screen: () => ok($1("#syxpop").hidden, "still open") }
 		],
@@ -3932,10 +3996,10 @@ const MdJourneys = (() => {
 	const all = [screensFit, ...slice5, ...wave12, ...e2eReal, bootCard, bootOwn, firstBeat, spaceTransport, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, tapTempo, tapTempoB, tapTempoShift, patStep, kitStep, queuePattern, plate, wsKeys, helpKeys, osHelp, undoRedo,
 		paintUndo, stepClickSelect, accentSlide, trigTypesJ, lockLane, laneKitDrag, laneDrawSlide, pagesJ, copyPaste, copyWhat, clearWhat, lfoMenuJ, selectCopyPaste, stepMenuJ, osCopyPaste, buttonsCopyPaste, clearPatternJ, fillEveryJ, rotateJ, rotateUndo, trackKeys, muteKeys, liveRec, liveErase, liveUnlock,
 		genJourney("md-gen-mutate-undo", false, { proves: ["MD-X04", "MD-X05"] }), genJourney("md-gen-defaults-mutate-undo", true, { proves: ["MD-X04"] }), genKeys, genModal, laneTools, gridFits,
-		shapeSound, typeValue, arrows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
+		shapeSound, typeValue, arrows, lfoFollows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, shelfAsk, shelfQueue, playMarks,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,
@@ -4233,7 +4297,7 @@ const MdJourneys = (() => {
 	     1-2   the groove plays; Sampler › RAM 1 shows the Set up sampling card            "Sample your own groove."
 	     3     Set up sampling (recorder 13, player 14, once on step 1); source Main mix; LEN one bar; the player's PTCH
 	           to 64 (no transpose), HOLD and DEC to the top, so each chop plays out at pitch until the next one: the
-	           RAM-P machine keeps the values the track's machine had (here PTCH 52, DEC 64, STRT 25); STRT to 0 too, so a chop's slice n starts at 8n
+	           RAM-P machine had the values of the track's old machine until 1.0 (here PTCH 52, DEC 64, STRT 25); STRT to 0 too, so a chop's slice n starts at 8n
 	                                                                                      "Recorder and player in one click."
 	     4-7   Capture next loop: the full groove (nothing muted) into RAM 1; the take    "Capture one bar of the groove."
 	     8     sixteen chops, every 2nd step, all slice 1: a stutter                       "Chop it."

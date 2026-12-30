@@ -1,0 +1,41 @@
+/* Sixteen synth tracks (our own engine, 50-state.js: more()). With six, nothing here applies. */
+/* the rail: its rows share the height above the lock lane (alignLock sets --row16); SYNTH / MIDI stands over them, on the
+   steps' ruler, so a low window has room for the lock parameters */
+.railhead{position:relative}
+.railhead .sidesw{position:absolute;left:0;right:0;bottom:4px;margin:0;line-height:1}
+#rail.sixteen{gap:2px!important}
+.ws-seq #rail.sixteen .th,.ws-sound #rail.sixteen .th{height:var(--row16,var(--row))!important}
+#rail.sixteen .ms{height:calc(var(--row16,var(--row)) - 3px);min-height:0;max-height:24px;line-height:1}
+#rail.sixteen .th .n{line-height:12px;padding:0}
+body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh) - 456px),720px)!important}
+/* Mix: sixteen narrow strips in one row, as the Machinedrum's */
+.strips6.sixteen{grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
+.sixteen .strip6{padding:4px 3px 6px!important}
+.sixteen .strip6 .shead{gap:4px}
+.sixteen .strip6 .shead b.mc{font-size:11px;letter-spacing:-.02em}
+.sixteen .strip6 .shead .trigsq{display:none}
+.sixteen .strip6 .trim{grid-template-columns:minmax(0,1fr);gap:2px}
+.sixteen .strip6 .pc.mini{height:22px;padding:0 5px;display:flex;align-items:center;justify-content:space-between;gap:3px}
+.sixteen .strip6 .pc.mini b{font-size:12px}
+.sixteen .strip6 .pc.pan{height:22px;padding:0 5px;gap:3px;justify-content:space-between}
+.sixteen .strip6 .pc.pan .pt{position:absolute;left:5px;right:5px;bottom:2px;height:2px}
+.sixteen .strip6 .pc.pan .pt::before{top:-2px;bottom:0}
+.sixteen .strip6 .lvl{grid-template-columns:0 34px minmax(0,1fr)}
+.sixteen .strip6 .lvl .scale,.sixteen .strip6 .lcap{display:none}
+.sixteen .strip6 .lvl .fader{grid-column:2}
+.sixteen .strip6 .lvl .fader .lread{left:calc(50% + 18px);font-size:12px;padding:2px 3px}
+.sixteen .strip6 .busrow{grid-template-columns:minmax(0,1fr)}
+.sixteen .strip6 .busrow .inlab{display:none}
+.sixteen .strip6 .busk button{padding:0;min-width:0;font-size:10px;letter-spacing:0}
+.sixteen .strip6 .busrow .kselbtn{padding:0 5px;font-size:10px;min-width:0}
+/* Perform */
+.perf .trksel.sixteen{grid-template-columns:repeat(8,minmax(0,1fr))}
+.perf .trksel.sixteen button{height:38px}
+.perf .trksel.sixteen button small{max-width:100%}
+.perf3 .mutes12.sixteen{grid-template-columns:repeat(8,minmax(0,1fr))}
+.trklamps.sixteen{gap:9px}
+/* the mapping matrix */
+.mx.sixteen{grid-template-columns:118px repeat(22,minmax(0,1fr)) minmax(34px,1.2fr)!important;gap:2px}
+.mx.sixteen .mxh small{display:none}
+.mx.sixteen .mxc{padding:0 1px;min-width:0;overflow:hidden}
+.mx.sixteen .mxc i{font-size:9px;letter-spacing:0}

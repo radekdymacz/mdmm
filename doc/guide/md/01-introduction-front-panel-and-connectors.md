@@ -8,7 +8,7 @@ Two engines can play underneath. With your ROM, the editor runs the machine's ow
 This chapter maps the machine's front panel and rear connectors to the page. Later chapters follow the manual's order and say how to do each job.
 
 ## FRONT PANEL
-<!-- rows: MD-001 MD-002 MD-003 MD-004 MD-005 MD-006 MD-007 MD-008 MD-009 MD-010 MD-011 MD-012 MD-013 MD-014 MD-015 MD-016 MD-017 MD-018 MD-019 MD-020 MD-021 @55735e -->
+<!-- rows: MD-001 MD-002 MD-003 MD-004 MD-005 MD-006 MD-007 MD-008 MD-009 MD-010 MD-011 MD-012 MD-013 MD-014 MD-015 MD-016 MD-017 MD-018 MD-019 MD-020 MD-021 @bc73fc -->
 
 The page has three parts. The top bar holds the workspace tabs, the LCD, the **Undo** and **Redo** arrows and the **GLOBAL** key. The track rail runs down the left side. The workspace fills the rest.
 
@@ -201,7 +201,7 @@ The machine's song menu is the **Songs** column of the Song workspace: load, sav
 
 ### TRIG keys
 
-The steps of the grid are the TRIG keys. Click an empty step to draw a trig. Click a trig to select it, and it stays selected: {key:delete} removes it and the arrows move the selection. Double-click a trig to remove it. Select more steps with ⌘-click, then click the small ⋯ on a selected step for its menu, or right-click the step.
+The steps of the grid are the TRIG keys. Click an empty step to draw a trig. Click it again to remove it. Select steps with ⌘-click: {key:delete} clears them and the arrows move the selection. Then then click the small ⋯ on a selected step for its menu, or right-click the step.
 
 To play a first beat:
 

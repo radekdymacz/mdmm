@@ -3,6 +3,7 @@
 #include "dumpIo.h"
 #include "mdCommands.h"
 #include "mdJson.h"
+#include "mmLayers.h"
 #include "mmJson.h"
 #include "mmDump.h"
 #include "sysex7bit.h"
@@ -512,7 +513,7 @@ namespace elektronData
 
 	bool isEmpty(const MmKit& _kit)
 	{
-		return (_kit.name[0] == 0 || _kit.name[0] == 0xff)
+		return (_kit.name[0] == 0 || _kit.name[0] == 0xff) && !mmUsesLayers(_kit)
 			&& std::all_of(_kit.machines.begin(), _kit.machines.end(), [](const uint8_t _m) { return _m == 0; });
 	}
 
@@ -523,7 +524,7 @@ namespace elektronData
 			for(const auto m : *masks)
 				if(m)
 					return false;
-		return _pattern.lockRowCount == 0;
+		return _pattern.lockRowCount == 0 && !mmUsesLayers(_pattern);
 	}
 
 	bool isEmpty(const MmSong& _song)

@@ -8,6 +8,8 @@
 #include "mmWaveRecv.h"
 #include "mmDeskWatch.h"
 
+#include "elektronData/mmLayers.h"
+
 #include "deskCore/deskAdapter.h"
 #include "deskCore/deskChain.h"
 #include "deskCore/deskHostClock.h"
@@ -82,6 +84,7 @@ namespace mmDesk
 		bool busy() const override;
 		std::string sendAsIs(const Bytes& _message, bool _dump) override;
 		AsIs asIs() const override;
+		uint64_t takeOf(const Ref& _ref) const override;
 		void reread(const Ref& _ref) override { request(_ref, false); }
 
 		// ---- MmAdapter: Monomachine facts from the device ----
@@ -139,11 +142,23 @@ namespace mmDesk
 		// status shows it, else the machine's. A dump of this slot is what is made active again after RECV.
 		int activeSlot() const { return m_chosenGlobal >= 0 ? m_chosenGlobal : m_curGlobal; }
 		void sendActiveGlobal(int _slot);
-		// memory's mute of track t (0-5 synth, 6-11 MIDI), POLY and tempo (BPM x 24); nullopt: not known
+		// Is t a synth track of this engine?
+		bool isTrack(const int _t) const { return elektronData::mmIsSynth(_t) && elektronData::mmPlaceOf(_t) < m_profile.tracks; }
+		// TRACK t: the track in focus. False: the panel is busy.
+		bool selectTrack(int _t);
+		// A document as this engine has it: T7-T16 with our own engine only
+		template<typename Doc> std::optional<Doc> fitted(std::optional<Doc> _d) const
+		{
+			if(_d && m_profile.tracks <= 6)
+				_d->more.clear();
+			return _d;
+		}
+		std::optional<elektronData::MmPattern> patternOf(const Bytes& _dump) const { return fitted(elektronData::decodeMmPatternAll(_dump)); }
+		// memory's mute of track t (0-5 synth, 6-11 MIDI, 12-21 T7-T16), POLY and tempo (BPM x 24); nullopt: not known
 		std::optional<bool> muteInMemory(const int _t) const { if(m_tel.mutes < 0) return std::nullopt; return ((m_tel.mutes >> _t) & 1) != 0; }
 		std::optional<bool> polyInMemory() const { if(m_poly < 0) return std::nullopt; return m_poly == 1; }
 		// the track in focus (status 0x22, its TRACK keys: the track POLY plays); nullopt: not known
-		std::optional<int> focusInMemory() const { if(m_focus < 0 || m_focus > 5) return std::nullopt; return m_focus; }
+		std::optional<int> focusInMemory() const { if(!elektronData::mmIsSynth(m_focus)) return std::nullopt; return m_focus; }
 		std::optional<int> tempoInMemory() const { if(m_tel.tempo < 720 || m_tel.tempo > 7200) return std::nullopt; return m_tel.tempo; }
 		void request(const Ref& _ref, bool _urgent);
 		void requestStatus();
@@ -221,7 +236,9 @@ namespace mmDesk
 		deskCore::Outcome cmdSelect(const Value&, const Documents&);
 		deskCore::Outcome cmdLoadKit(const Value&, const Documents&);
 		deskCore::Outcome cmdSaveKit(const Value&, const Documents&);
-		deskCore::Outcome kitAction(int _kit, bool _save);
+		deskCore::Outcome kitAction(int _kit, bool _save, const Documents&);
+		void relinkPattern(uint8_t _kit, const Documents&);
+		int kitThatPlays() const;
 		std::string noSong(int _s) const;
 		// em's OS: the length and the speed its tracks play (mmDeskTracks.cpp)
 		using Tracks = elektronData::MmTracks;
@@ -285,6 +302,15 @@ namespace mmDesk
 		void pumpChain();
 		// 0.3.5: an edited current song is heard without LOAD SONG by hand (pumpSongReload)
 		void pumpSongReload(double _now);
+		void loadEditedSong(double _now);
+		bool songWaitsForLoad() const;		// the machine stands in SONG mode with an edit of its song not loaded
+		bool songIsIn();
+		void askTaken(double _now);
+		bool taken();
+		uint32_t m_statusAsked = 0;			// status requests sent, against m_wire.statusReplies
+		std::optional<uint32_t> m_takenAt;	// answered up to this one, the machine has taken what was sent before
+		double m_takenAskedMs = 0;
+		double m_songModeAskedMs = -1;		// SONG mode was set by the page, the machine's answer may still be on its way
 		bool songDelivered() const;		// no edit of the current song waits for SYSEX RECV or its read-back
 		bool m_songReloadNeeded = false;
 		double m_songEditedMs = -1;
@@ -380,7 +406,6 @@ namespace mmDesk
 		elektronData::PatternMirror<elektronData::MmPattern> m_mirror;
 		void noteOlderReply(const Ref& _r, const Bytes& _sent, const Bytes& _got);
 		void noteReply(const Ref& _r, const char* _outcome, size_t _bytes);
-		static bool sameDocument(const Bytes& _a, const Bytes& _b);
 		std::string m_lastReply;				// B-202: what became of the last reply while its push waited
 		double m_lastReplyMs = -1;
 		std::string m_olderReply;				// B-202: the last older reply to a read-back, for the status line
@@ -420,6 +445,7 @@ namespace mmDesk
 		deskCore::WireFacts m_wire;
 		int m_curPattern = -1, m_curKit = -1, m_curSong = -1, m_curGlobal = -1, m_songMode = -1;
 		int m_activateGlobal = -1;	// the active global's slot to make active again (0x56) once RECV is left
+		bool m_clockGlobal = false;	// that global was written for Ableton Link (cmdFollowHost): a PLAY may wait for it, RECV is left soon
 		int m_chooseGlobal = -1;	// the slot chosen while RECV was busy: 0x56 before the next macro (B-067, B-071)
 		// The slot the editor made active (globalSlot) until the status shows it: a dump of the old active global read
 		// back meanwhile must not make that one active again over the choice (the 0.5.0 gate's mm-global-slot).
@@ -433,7 +459,7 @@ namespace mmDesk
 		int m_poly = -1;			// the audio mode (SET STATUS 0x20): 0 mono, 1 POLY; -1 unknown
 		// DESIGN-UNIFY.md 4.4: what the editor set and memory has not shown yet: the twelve mutes (bit t of
 		// Telemetry::mutes), POLY and the tempo (BPM x 24). The machine document says these until then.
-		std::array<deskCore::FieldExpectation<bool>, 12> m_expectMute{};
+		std::array<deskCore::FieldExpectation<bool>, elektronData::g_mmTrackEnd> m_expectMute{};
 		deskCore::FieldExpectation<bool> m_expectPoly;
 		deskCore::FieldExpectation<int> m_expectFocus;	// 0.6 wave 9: the TRACK the editor pressed for POLY
 		deskCore::FieldExpectation<int> m_expectTempo;
@@ -446,8 +472,13 @@ namespace mmDesk
 		static constexpr double g_eraseQuietMs = 1000;
 		int m_stepCursorSent = -1;		// STEP RECORDING: the cursor the last transport message said
 		struct RecLock { int track = 0, param = 0, step = 0; double atMs = 0; };
+		uint64_t m_take = 0;			// recordings so far, a change of the mode is a new one (takeOf)
+		double m_takeMs = -1e18;		// the machine last recorded
 		std::optional<RecLock> m_recLock;	// the step the last value sent while LIVE RECORDING locks (noteRecLock)
 		int m_queuedPattern = -1;
+		int m_relinked = -1;			// the pattern whose edit waits for SYSEX RECV with a new kit link (relinkPattern)
+		int m_kitAsked = -1;			// LOAD KIT or SAVE KIT sent, and the machine has not said yet that this kit plays
+		double m_kitAskedMs = -1e9;
 		TelemetryOut m_telemetryOut;	// the transport message last published (telemetryDue)
 		double m_lastStatusMs = -1e9;
 		// B-195: the machine may be sending a waveform's dump (0x5D, about 7 KB, 2.3 s on a cable), the answer to a 0x5E the
@@ -479,6 +510,10 @@ namespace mmDesk
 		// B-210: the editor paused the emulated machine (its panel's PLAY), until it plays again or a STOP, PLAY or panic is
 		// pressed: the firmware keeps its song while paused, so LOAD SONG is refused (the RAM flag reads 0 paused or stopped)
 		bool m_paused = false;
+		// PLAY or MIDI Continue went out and no STOP since: a machine that follows a standing DAW waits for its clock then and,
+		// as when paused, keeps its song, while the playhead says stopped. LOAD SONG presses STOP first (cmdLoadSong)
+		bool m_started = false;
+		bool waitsForClock() const { return m_started && !m_playing && panelTransport(); }
 		void waitTransport(TransportWait _w);
 		bool pressWaiting(TransportWait _w);
 		std::optional<Value> m_pendingRecord;	// review 1 (B-092): RECORD waiting for the panel (pumpRecord)

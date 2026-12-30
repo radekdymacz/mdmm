@@ -4,7 +4,8 @@ namespace mdDesk
 {
 	namespace ed = elektronData;
 
-	void SdsSender::start(const uint8_t _slot, ed::MdSdsDump _dump, const double _nowMs, const Send& _send)
+	void SdsSender::start(const uint8_t _slot, ed::MdSdsDump _dump, const double _nowMs, const Send& _send,
+		const size_t _ahead)
 	{
 		m_dump = std::move(_dump);
 		m_progress = {};
@@ -12,7 +13,8 @@ namespace mdDesk
 		m_progress.slot = _slot;
 		m_progress.total = m_dump.packets.size();
 		m_waiting = Waiting::Header;
-		m_packet = 0;
+		m_packet = m_next = 0;
+		m_ahead = _ahead;
 		m_packetRetries = 0;
 		m_held = false;
 		sendCurrent(_nowMs, _send);
@@ -21,10 +23,19 @@ namespace mdDesk
 	void SdsSender::sendCurrent(const double _nowMs, const Send& _send)
 	{
 		m_sentMs = _nowMs;
+		m_next = m_packet;
 		if(m_waiting == Waiting::Header)
 			_send(m_dump.header);
 		else
-			_send(m_dump.packets[m_packet]);
+			sendAhead(_nowMs, _send);
+	}
+
+	void SdsSender::sendAhead(const double _nowMs, const Send& _send)
+	{
+		m_sentMs = _nowMs;
+		const auto ahead = m_progress.handshake ? m_ahead : 1;
+		while(m_next < m_dump.packets.size() && m_next < m_packet + ahead)
+			_send(m_dump.packets[m_next++]);
 	}
 
 	// The current message is through: the next one, or done.
@@ -46,7 +57,7 @@ namespace mdDesk
 			finish(State::Done, "");
 			return;
 		}
-		sendCurrent(_nowMs, _send);
+		sendAhead(_nowMs, _send);
 	}
 
 	void SdsSender::finish(const State _state, std::string _text)

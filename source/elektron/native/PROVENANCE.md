@@ -22,6 +22,10 @@ leaves them empty unless the build has the data, and `engine/fnaPlaitsWaveStub.c
 (`setMmDproWave`); those come from the user's own files and live in the project, none are in this folder.
 `fnaMmMachine.h`, `fnaMachineAdapters.cpp` and `fnaEngineRender.cpp` run a Monomachine effect track's machine while the track is
 silent (`idleFx`), as the original does, and `setVelocityToLevel(false)` leaves a note's velocity to the kit's ASSIGN page.
+`fnaSequencer.h`, `fnaSequencerMd.cpp` and `fnaSession.{h,cpp}` differ from the original in two moments on purpose: an unmuted
+Machinedrum track is heard from the next step (the original: one step later), and a pattern change is taken until the last tick
+of the pattern on both machines (the original Machinedrum: until its last step). `stageMutes(mask, true)` holds a song row's
+mutes until its pattern begins.
 
 ## The original machines' data: three folders of their own
 

@@ -146,6 +146,8 @@ namespace mdNative
 
 		// the working kit into the engine
 		void loadKit(uint8_t _slot);
+		void linkKit();
+		void restage();
 		void kitChanged() { ++m_kitVersion; }
 		void applyKit();
 		void applyTrack(size_t _track);
@@ -160,10 +162,15 @@ namespace mdNative
 		void writePattern(const Pattern& _pattern, size_t _start, size_t _end, bool _blank);
 		void writeStep(size_t _track, size_t _step);
 		void selectPattern(uint8_t _slot);
+		void carryKit(uint8_t _slot);
 		void cuePattern(uint8_t _slot);
 		void stage(uint8_t _slot, size_t _start, size_t _end);
 		void playingPatternChanged();
 		void cueRow(int _row);
+		void cueNext();
+		void uncue();
+		void songModeWhilePlaying();
+		void takeSong(const Song& _song);
 		int nextRow();
 		void startRow(int _row);
 		void rowBegins();
@@ -240,7 +247,7 @@ namespace mdNative
 		bool m_playing = false;
 		bool m_paused = false;
 		int m_position = -1;	// a song position received while stopped
-		int m_row = 0;
+		int m_row = 0;				// -1: the song begins when the pattern that plays ends
 		int m_cued = -1;		// the row that comes next, -1 none yet
 		uint32_t m_rowPasses = 0;	// the sequencer's passes when the row began
 		int m_rowRepeats = 0;
@@ -248,7 +255,9 @@ namespace mdNative
 		bool m_ending = false;		// the song ends with this pass
 		uint32_t m_kitLoads = 0;
 		std::array<int16_t, 256> m_loops{};
+		std::array<int16_t, 256> m_loopsBefore{};	// before the row that waits was chosen
 		size_t m_shownStart = 0;	// the first step of the pattern that the row plays
+		size_t m_shownLength = 0;	// and how many, 0 outside a song
 
 		bool m_recording = false;
 		uint8_t m_knobPage = 0;
@@ -282,6 +291,7 @@ namespace mdNative
 			uint32_t rate = 0;
 			uint8_t bits = 16;
 			uint32_t length = 0;
+			uint8_t packet = 0;		// the number of the one to come
 			std::vector<int16_t> samples;
 		} m_transfer;
 

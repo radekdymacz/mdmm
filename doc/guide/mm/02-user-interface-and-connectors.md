@@ -36,7 +36,7 @@ The LCD of the machine is the **LCD** in the top bar. It holds the fields <TEMPO
 {gap:MM-013}The machine's own screen is not shown after start-up. What it would show is spread over the page.{/gap}
 
 ## LEVEL AND DATA ENTRY
-<!-- rows: MM-014 MM-015 MM-016 @8c8e55 -->
+<!-- rows: MM-014 MM-015 MM-016 @1dfae8 -->
 
 On the machine the LEVEL knob sets the level of the selected track and the eight DATA ENTRY knobs set the parameters of the page shown. In the editor every parameter is a value box.
 

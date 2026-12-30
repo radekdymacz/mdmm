@@ -188,6 +188,32 @@ namespace mdJucePlugin
 		if(!m_desk->heldState(_dest)) Processor::getStateInformation(_dest);	// no ROM: the project as it was (mdDeskHost.h)
 	}
 
+	void AudioPluginAudioProcessor::getProjectFile(juce::MemoryBlock& _dest)
+	{
+		getStateInformation(_dest);
+		if(_dest.isEmpty())
+			Processor::getStateInformation(_dest);
+	}
+
+	bool AudioPluginAudioProcessor::ownTransport(const int _frames, const uint64_t _hostTimeNs, double& _bpm, double& _ppq, bool& _playing)
+	{
+		if(!m_link)
+			return false;
+#if JUCE_MAC
+		const auto stamp = _hostTimeNs;	// Core Audio's, on the clock Link uses
+#else
+		const uint64_t stamp = 0;
+		juce::ignoreUnused(_hostTimeNs);
+#endif
+		const auto t = m_link->process(static_cast<size_t>(std::max(0, _frames)), getPlugin().getHostSamplerate(), stamp, getLatencySamples());
+		if(!t)
+			return false;
+		_bpm = t->bpm;
+		_ppq = t->ppq;
+		_playing = t->playing;
+		return true;
+	}
+
 	void AudioPluginAudioProcessor::setHostClock(const bool _on)
 	{
 		getPlugin().setHostClock(_on);
@@ -655,6 +681,8 @@ namespace mdJucePlugin
 				m_startupDiagnosticsEnabled = false;
 		}
 		startTimer(250);	// B-035: the start-up log's line every second, in the plug-in too (recordBoot)
+		if(_standaloneState || wrapperType == wrapperType_Standalone)
+			m_link = std::make_unique<LinkClock>();	// before the session, which asks for it
 		m_desk = std::make_unique<DeskHost>(*this);
 		m_desk->startSession();
 		// I-024: the machine memory's folder: the test's, or the data folder's for a plug-in or the standalone (a
@@ -1199,6 +1227,11 @@ namespace mdJucePlugin
 
 	bool AudioPluginAudioProcessor::consumeMidiIn(const synthLib::SMidiEvent& _ev)
 	{
+		// With Link on the session is the machine's one clock: a clock or transport from a MIDI input would run over it
+		if(m_link && m_link->enabled() && _ev.sysex.empty() && _ev.source != synthLib::MidiEventSource::Editor
+			&& (_ev.a == synthLib::M_TIMINGCLOCK || _ev.a == synthLib::M_START || _ev.a == synthLib::M_CONTINUE
+				|| _ev.a == synthLib::M_STOP || _ev.a == synthLib::M_SONGPOSITION))
+			return true;
 		// B-210: the host's MIDI Stop still goes to the firmware (below); the session reads the count
 		if(_ev.source == synthLib::MidiEventSource::Host && _ev.sysex.empty() && _ev.a == synthLib::M_STOP)
 			m_hostMidiStops.fetch_add(1, std::memory_order_acq_rel);

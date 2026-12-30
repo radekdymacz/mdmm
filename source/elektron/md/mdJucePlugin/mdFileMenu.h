@@ -1,0 +1,349 @@
+#pragma once
+
+// The standalone apps' File menu: New, Open, Save, Save As, Import and Export SysEx, and when the app last kept the work by
+// itself. A project is the plug-in's whole state in a file (what "Save current state..." wrote before, which it still
+// opens), named for its machine: <name>.machinedrum or <name>.monomachine. New, Import and Export are the page's own dialogs
+// (PageEditor::showFileDialog). The page has the same entries and keys (mdFileActions.h, skins/shared/deskFiles.js): it
+// needs them where its web view keeps the keyboard from the menu bar (Windows, Linux). On macOS the menu bar gets a key
+// only when the page did not take it, so one press is one save.
+//
+// Header only: mdStandaloneApp.cpp alone includes it, after jucePluginEditorLib/standaloneApp.h.
+
+#include "mdFileActions.h"
+#include "mdPageEditor.h"
+#include "mdPluginProcessor.h"
+
+#include "jucePluginLib/projectState.h"
+#include "juceUiLib/messageRoute.h"
+
+#include <algorithm>
+#include <cstring>
+#include <memory>
+
+namespace mdJucePlugin
+{
+	class FileMenu : juce::ApplicationCommandTarget
+	{
+	public:
+		// _noticeOwner: the plug-in instance whose window shows the questions (RecordMenu).
+		FileMenu(jucePluginEditorLib::StandaloneWindow& _window, const bool _monomachine, const void* _noticeOwner)
+			: m_window(_window)
+			, m_machine(_monomachine ? "Monomachine" : "Machinedrum")
+			, m_suffix(_monomachine ? ".monomachine" : ".machinedrum")
+			, m_otherSuffix(_monomachine ? ".machinedrum" : ".monomachine")
+			, m_noticeOwner(_noticeOwner)
+		{
+			if(auto* s = settings())
+				m_file = juce::File::isAbsolutePath(s->getValue(g_fileKey)) ? juce::File(s->getValue(g_fileKey)) : juce::File();
+			m_commands.registerAllCommandsForTarget(this);
+			m_commands.setFirstCommandTarget(this);
+#if !JUCE_MAC
+			m_window.addKeyListener(m_commands.getKeyMappings());
+#endif
+			auto& h = fileActions::handler();
+			h.run = [this](const std::string& _what) { run(_what); };
+			h.state = [this] { return state(); };
+		}
+
+		~FileMenu() override
+		{
+			fileActions::handler() = {};
+#if !JUCE_MAC
+			m_window.removeKeyListener(m_commands.getKeyMappings());
+#endif
+			m_commands.setFirstCommandTarget(nullptr);
+		}
+
+		// The menu, as it is now.
+		juce::PopupMenu menu()
+		{
+			juce::PopupMenu m;
+			m.addCommandItem(&m_commands, New);
+			m.addCommandItem(&m_commands, Open);
+			m.addSeparator();
+			m.addCommandItem(&m_commands, Save, m_file == juce::File() ? juce::String("Save") : "Save \"" + m_file.getFileNameWithoutExtension() + "\"");
+			m.addCommandItem(&m_commands, SaveAs);
+			m.addSeparator();
+			m.addCommandItem(&m_commands, Import);
+			m.addCommandItem(&m_commands, Export);
+			m.addSeparator();
+			const auto kept = m_window.lastAutosave();
+			m.addItem(kept == juce::Time() ? juce::String("The app keeps your work by itself") : "Your work was kept by itself at " + clock(kept), false, false, [] {});
+			return m;
+		}
+
+	private:
+		enum Command : juce::CommandID
+		{
+			New = 0x4d4d4601,
+			Open,
+			Save,
+			SaveAs,
+			Import,
+			Export
+		};
+
+		static constexpr const char* g_fileKey = "projectFile";
+		static constexpr size_t g_magicWithin = 64;	// PluginStream writes the state's magic first (Processor::setState)
+
+		ApplicationCommandTarget* getNextCommandTarget() override { return nullptr; }
+
+		void getAllCommands(juce::Array<juce::CommandID>& _commands) override
+		{
+			_commands.addArray({New, Open, Save, SaveAs, Import, Export});
+		}
+
+		void getCommandInfo(const juce::CommandID _id, juce::ApplicationCommandInfo& _info) override
+		{
+			constexpr auto cmd = juce::ModifierKeys::commandModifier;
+			switch(_id)
+			{
+			case New:
+				_info.setInfo("New...", "Starts over; it asks first", "File", 0);
+				_info.addDefaultKeypress('n', cmd);
+				break;
+			case Open:
+				_info.setInfo("Open...", "Opens a project", "File", 0);
+				_info.addDefaultKeypress('o', cmd);
+				break;
+			case Save:
+				_info.setInfo("Save", "Saves the project", "File", 0);
+				_info.addDefaultKeypress('s', cmd);
+				break;
+			case SaveAs:
+				_info.setInfo("Save As...", "Saves the project under another name", "File", 0);
+				_info.addDefaultKeypress('s', cmd | juce::ModifierKeys::shiftModifier);
+				break;
+			case Import:
+				_info.setInfo("Import SysEx...", "Kits, patterns and songs from a .syx file", "File", 0);
+				break;
+			case Export:
+				_info.setInfo("Export SysEx...", "Kits, patterns and songs into a .syx file", "File", 0);
+				break;
+			default:
+				break;
+			}
+		}
+
+		bool perform(const InvocationInfo& _info) override
+		{
+			switch(_info.commandID)
+			{
+			case New:		showPageDialog("reset"); return true;
+			case Open:		open(); return true;
+			case Save:		save({}); return true;
+			case SaveAs:	saveAs({}); return true;
+			case Import:	showPageDialog("import"); return true;
+			case Export:	showPageDialog("export"); return true;
+			default:		return false;
+			}
+		}
+
+		void run(const std::string& _what)
+		{
+			if(_what == "new")
+				showPageDialog("reset");
+			else if(_what == "open")
+				open();
+			else if(_what == "save")
+				save({});
+			else if(_what == "saveAs")
+				saveAs({});
+			else if(_what == "forget")
+				setFile({});
+		}
+
+		fileActions::State state() const
+		{
+			fileActions::State s;
+			s.name = m_file.getFileNameWithoutExtension().toStdString();
+			s.saved = m_saved == juce::Time() ? std::string() : clock(m_saved).toStdString();
+			const auto kept = m_window.lastAutosave();
+			s.autosaved = kept == juce::Time() ? std::string() : clock(kept).toStdString();
+			s.say = m_say;
+			s.number = m_sayNumber;
+			return s;
+		}
+
+		void open()
+		{
+			m_chooser = std::make_unique<juce::FileChooser>("Open a " + m_machine + " project", folder(), "*");
+			m_chooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+				[this, alive = std::weak_ptr<int>(m_alive)](const juce::FileChooser& _c)
+			{
+				if(alive.expired() || _c.getResult() == juce::File())
+					return;
+				const auto file = _c.getResult();
+				if(file.hasFileExtension(m_otherSuffix))
+				{
+					notify("Cannot open " + file.getFileName(), "It is a project of the other machine's editor.", {"OK"});
+					return;
+				}
+				juce::MemoryBlock data;
+				if(!file.loadFileAsData(data) || !isState(data))
+				{
+					notify("Cannot open " + file.getFileName(), "It is not a project of this editor. A .syx file opens with File > Import SysEx.", {"OK"});
+					return;
+				}
+				notify("Open " + file.getFileNameWithoutExtension() + "?",
+					"The kits, patterns, songs and settings you have now are replaced. There is no undo.",
+					{"Open", "Save mine first", "Cancel"}, [this, alive, file, data](const int _button)
+				{
+					if(alive.expired() || (_button != 0 && _button != 1))
+						return;
+					const auto load = [this, file, data] { this->load(file, data); };
+					if(_button == 0)
+						load();
+					else
+						save(load);
+				});
+			});
+		}
+
+		void load(const juce::File& _file, const juce::MemoryBlock& _data)
+		{
+			auto* p = m_window.getAudioProcessor();
+			if(!p)
+				return;
+			p->setStateInformation(_data.getData(), static_cast<int>(_data.getSize()));
+			setFile(_file);
+			m_saved = {};
+			say("Opened " + _file.getFileNameWithoutExtension());
+		}
+
+		// _then: what follows once it is saved (not when the user cancels, or it fails).
+		void save(std::function<void()> _then)
+		{
+			// a project moved or on a disk that is gone: ask where, rather than write a file where nobody looks
+			if(m_file == juce::File() || !m_file.getParentDirectory().isDirectory())
+				saveAs(std::move(_then));
+			else if(write(m_file) && _then)
+				_then();
+		}
+
+		void saveAs(std::function<void()> _then)
+		{
+			const auto start = m_file != juce::File() ? m_file : folder().getChildFile("My " + m_machine + m_suffix);
+			m_chooser = std::make_unique<juce::FileChooser>("Save the project", start, "*" + m_suffix);
+			m_chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+				| juce::FileBrowserComponent::warnAboutOverwriting,
+				[this, alive = std::weak_ptr<int>(m_alive), then = std::move(_then)](const juce::FileChooser& _c)
+			{
+				if(alive.expired() || _c.getResult() == juce::File())
+					return;
+				const auto chosen = _c.getResult();
+				const auto file = chosen.hasFileExtension(m_suffix) ? chosen : chosen.getSiblingFile(chosen.getFileName() + m_suffix);
+				// the chooser asked about the name it saw, not about the one with our suffix
+				if(file != chosen && file.exists())
+				{
+					notify("Replace " + file.getFileName() + "?", "A project with this name is there already.", {"Replace", "Cancel"},
+						[this, alive, file, then](const int _button)
+					{
+						if(!alive.expired() && _button == 0 && write(file) && then)
+							then();
+					});
+					return;
+				}
+				if(write(file) && then)
+					then();
+			});
+		}
+
+		bool write(const juce::File& _file)
+		{
+			juce::MemoryBlock data;
+			if(auto* p = dynamic_cast<AudioPluginAudioProcessor*>(m_window.getAudioProcessor()))
+				p->getProjectFile(data);
+			// through a temporary file: a full disk leaves the project that was there
+			if(!isState(data) || !_file.replaceWithData(data.getData(), data.getSize()))
+			{
+				notify("Not saved", "Could not write " + _file.getFullPathName() + ".", {"OK"});
+				return false;
+			}
+			setFile(_file);
+			m_saved = juce::Time::getCurrentTime();
+			say("Saved " + _file.getFileNameWithoutExtension());
+			return true;
+		}
+
+		static bool isState(const juce::MemoryBlock& _data)
+		{
+			const std::string magic = pluginLib::g_projectMagic;
+			const auto* b = static_cast<const char*>(_data.getData());
+			const auto* e = b + std::min(_data.getSize(), g_magicWithin);
+			return std::search(b, e, magic.begin(), magic.end()) != e;
+		}
+
+		juce::File folder() const
+		{
+			return m_file != juce::File() && m_file.getParentDirectory().isDirectory() ? m_file.getParentDirectory()
+				: juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+		}
+
+		void setFile(const juce::File& _file)
+		{
+			m_file = _file;
+			if(_file == juce::File())
+				m_saved = {};
+			if(auto* s = settings())
+				s->setValue(g_fileKey, _file.getFullPathName());
+		}
+
+		juce::PropertySet* settings() const
+		{
+			return m_window.pluginHolder ? m_window.pluginHolder->settings.get() : nullptr;
+		}
+
+		void say(const juce::String& _text)
+		{
+			m_say = _text.toStdString();
+			++m_sayNumber;
+		}
+
+		void showPageDialog(const std::string& _which) const
+		{
+			if(auto* p = dynamic_cast<jucePluginEditorLib::Processor*>(m_window.getAudioProcessor()))
+				if(auto* state = p->getEditorState())
+					if(auto* editor = dynamic_cast<PageEditor*>(state->getEditor()))
+						editor->showFileDialog(_which);
+		}
+
+		static juce::String clock(const juce::Time& _t) { return _t.formatted("%H:%M"); }
+
+		// The page's own dialog in this window, else the system's alert (RecordMenu::notify). The last button is the safe answer.
+		void notify(const juce::String& _title, const juce::String& _text, const std::vector<juce::String>& _buttons,
+			std::function<void(int)> _answered = {}) const
+		{
+			genericUI::messageRoute::Notice n;
+			n.title = _title.toStdString();
+			n.text = _text.toStdString();
+			for(const auto& b : _buttons)
+				n.buttons.push_back(b.toStdString());
+			n.answered = _answered;
+			const genericUI::messageRoute::OwnerScope owner(m_noticeOwner);
+			if(genericUI::messageRoute::offer(std::move(n)))
+				return;
+			auto options = juce::MessageBoxOptions().withIconType(juce::MessageBoxIconType::QuestionIcon).withTitle(_title).withMessage(_text);
+			for(const auto& b : _buttons)
+				options = options.withButton(b);
+			juce::NativeMessageBox::showAsync(options, [_answered](const int _button)
+			{
+				if(_answered)
+					_answered(_button);
+			});
+		}
+
+		jucePluginEditorLib::StandaloneWindow& m_window;
+		const juce::String m_machine;
+		const juce::String m_suffix;
+		const juce::String m_otherSuffix;
+		const void* const m_noticeOwner;
+		juce::ApplicationCommandManager m_commands;
+		std::unique_ptr<juce::FileChooser> m_chooser;
+		juce::File m_file;
+		juce::Time m_saved;
+		std::string m_say;
+		int m_sayNumber = 0;
+		std::shared_ptr<int> m_alive = std::make_shared<int>(0);
+	};
+}

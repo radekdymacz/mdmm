@@ -22,29 +22,51 @@ internet. Nothing here is published by a script; putting it on a site is a separ
 - **The machine** (`webMachine.cpp`) is `mdNative::Machinedrum` or `Monomachine`. It runs in the audio worklet.
 - Both are one WebAssembly module in two instances. They share no memory (that would need special headers from a server): they
   send each other packets (`webWire.h`) over the worklet's port.
-- **`page/mdmmWeb.js`** does what the window does in the desktop editor: the start (the start-up screen waits for the first click or key: a browser gives sound only after one),
+- **`page/mdmmWeb.js`** does what the window does in the desktop editor: the start,
   the AUDIO / MIDI panel, Web MIDI, file choosers, downloads, dropped files, zoom, the right-click menu, and what is kept.
 
 A new command of the page that the window handles needs its answer in `webDesk.cpp` (`act`) or `mdmmWeb.js` (`own`). Without one
 it is refused with a reason, never lost silently.
 
+## The start
+
+The page opens by itself. A browser gives no sound before the first click or key, so until then the audio context stands still and the
+page's clock drives the machine (`tick` to the worklet), unheard: the editor loads, shows and edits as always. The first click or key,
+whatever it is for, starts the sound. In a browser that does not run the worklet at all before a click, the start-up picture asks for one
+after five seconds.
+
 ## Both editors in one page
 
-`source/elektron/web/pair`: the two editors as they are, each in its own frame of one page, with **MD / MM** at the top left (or the
-key **`**; `#md` and `#mm` in the address open one). The page around them, `pair.js`, owns what they share: the module, one audio
-context with a limiter, the switch, and what they do together. An editor asks it through `MDMM_WEB.pair`, which a page with one editor
-does not have. Both machines are always on; a MIDI keyboard plays the one in front.
+`source/elektron/web/pair`: the two editors as they are, each in its own frame of one page, with a tab each along the top (or the
+key **`**; `#md` and `#mm` in the address open one). A tab's light is on while its machine plays. The page around them, `pair.js`, owns
+what they share: the module, one audio context with a limiter, the tabs, and what they do together. An editor asks it through
+`MDMM_WEB.pair`, which a page with one editor does not have. Both machines are always on; a MIDI keyboard plays the one in front.
 
-**In sync** is on at first. Its setting is in the engine menu under Settings (MD + MM SYNC) and in the right-click menu. With it:
+The keyboard is always the front editor's, from the start: the hidden frame is `inert`, and `keyboard()` in `pair.js` gives back what it takes all the same.
+
+On a tablet a finger paints steps; held still on a step it opens the step's menu (`mdmmWeb.js`: the press waits until it moves, lifts or is held).
+
+A site that shows the page in a frame can draw the tabs in a bar of its own, with `postMessage`: `{mdmm:"bar", on:false}` hides these,
+`{mdmm:"show", side:0|1}` changes; the page sends `{mdmm:"tabs", names, front, playing:[MD, MM], looks:[{paper, ink}, …]}` on every change and as an answer to `bar`.
+
+**In sync** is on at first. Its setting is in the TEMPO window under SYNC (MD + MM), in the engine menu under Settings and in the
+right-click menu. With it:
 
 - One tempo, one start, stop and pause. The commands for both machines go to the worklet as one, so they start in the same block.
+  The Monomachine takes an edit for up to a second and plays only after it (`free()` in `pair.js`): both wait, then start once.
 - A pattern chosen on one is chosen on both. While they play, both change where the longer pattern (length by speed) ends: the machine with the
   shorter one gets its command late, and both show the choice at once. Of equal length, or stopped: together.
 - One question for unsaved kit edits, whichever machine has them, before anything changes.
 - A chain goes to both only when each of its patterns is as long on one as on the other. A machine in song mode takes no patterns from the other.
 
+**Files with both machines.** EXPORT SYSEX has "Both in one file", chosen at first while the two are in sync: each desk writes its part with
+the same choice (kinds and ranges, cut to the slots it has) and the page joins them. Every message names its machine (`F0 00 20 3C 02` or
+`03`), so a real machine passes over the other's part. A `.syx` that comes in is split the same way: each editor gets its messages, in its own
+import window, and one Import sends both; a file of one machine opens in that machine's tab. A project file has both machines
+(`version: 2`, `machines`); one of a single machine still opens, on its machine. The pages with one editor take their own machine out of either.
+
 The store has the same names as in the pages with one editor, so work from those is there. Don't keep both kinds open at once: the last
-one to save wins. A project file holds one machine.
+one to save wins.
 
 ## The phone version
 
@@ -57,6 +79,8 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - `phoneModel.js`: one way to read both machines (tracks, sounds, locks, notes), on the desktop editors' tables (`MDX`, `MMX`:
   their files, each set in a function by `scripts/mdmm-web.mjs`). `phoneGraphs.js`: the curves and icons.
 - `phoneUi.js`: state, painting, gestures, playing and recording. `phonePages.js`: what each page shows, what its keys do, the start.
+- The Monomachine's 16 tracks: the phone counts tracks 0-15. `Sixteen` (`phoneModel.js`) makes one document of the first six and the
+  ten in `more`; `Machine.wire` (`phoneHost.js`) turns 6-15 into the desk's 12-21 in every command.
 - `phoneTools.js`: the desktop editors' tools as sheets: copy, paste and clear for steps, sounds, kits, songs and rows; rotate, transpose,
   spread evenly, accent amount, arpeggiator, glide, song rows, samples. Left out: MIDI and SysEx (Safari on iPhone has no Web MIDI),
   the Monomachine's MIDI tracks and multi trig, separate outputs, the app's own modulators.
@@ -74,6 +98,15 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   in the Sequencer to open it in Sound. A tap on the display opens the drawer: patterns, kits, tempo.
 - **Both machines play together** (on by default, switched in Settings): one tempo, one start. Their packets carry a meeting's
   number, and the worklets take them in the same block (`together` in `page/mdmmWorklet.js`).
+- New beats and copies (`phoneBeats.js`): New beat takes the next pattern that is empty on both machines and the first kit without a
+  machine on each (its name doesn't count), writes a sound set's kit there (`kitStarter`, `catalogue.starters`), links the pattern to
+  it and goes there at once. Duplicate copies the pattern and its kit as it sounds; the copy takes over when the pattern ends. Until
+  then it is on the screen already (`Model.pat`; `Model.now` is the one that plays): steps go into it, and a changed sound is copied
+  into its kit. No free kit: both share one, and the display says so. Each is one undo step on each machine, and one Undo takes it
+  back on both, after leaving the pattern.
+- The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is
+  asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
+  (`Machine.noteChange`), and back in with `set` after a forced end. It belongs to one kept state (`base`) and is dropped with another.
 - As an app: Safari on an iPhone gives a page the whole screen only from the home screen (Share, Add to Home Screen), where it keeps
   its own work, apart from Safari's. The icon and the tags are in the page; no manifest is needed. To start **without a network** a site
   serves `phone-sw.js` beside the page, puts `<meta name="mdmm-offline" content="1">` in its head, and allows it in its policy
@@ -85,7 +118,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 
 The machine's state and the editor's setup, in the browser's IndexedDB, per editor: every 5 s while stopped when something
 changed, every 2 minutes while it plays, and when the page is hidden. KEEP MEMORY: OFF starts from factory memory each time.
-"Save project to a file" writes a `.mdmmweb` file (JSON: the same state and setup). The desktop app does not read it yet.
+"Save project to a file" writes a `.mdmmweb` file (JSON: the same state and setup). Opening one asks first (Save them first / Replace / Cancel). The desktop app does not read it yet.
 
 ## Good to know
 

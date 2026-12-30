@@ -216,14 +216,16 @@ namespace fna
 		void setPatternSlide(size_t _step, bool _on);
 		void setPatternSwing(size_t _step, bool _on);
 		// Track mute for the trigs (docs/SEQUENCER.md (Machinedrum sequencer in the live engine) "Mute"): a mute takes effect for every step whose tick is at or after
-		// _frame; an unmute from the second step boundary after _frame. Safe at any time; the frame is an internal frame.
+		// _frame; an unmute from the first step that starts at or after it. (The original plays an unmuted track one step later still, so an unmute just
+		// before the one loses it; here it is heard.) Safe at any time; the frame is an internal frame.
 		void setTrackMuted(size_t _track, bool _muted, uint64_t _frame);
 		// Quantised (Prep) mutes, E1: stageMutes holds a mask of muted tracks (bit n = track n) that is applied, track by track through setTrackMuted
 		// with the frame of the tick, at the first step start that begins a bar (absolute step a multiple of barSteps). Sample-accurate and
 		// allocation-free. A later stageMutes replaces the held one; cancelStagedMutes drops it. takeAppliedMutes returns (once) the mask that
 		// was applied, so the owner can mirror it into its own state.
 		static constexpr uint64_t barSteps = 16;
-		void stageMutes(const TrackMask& _mask) { m_stagedMutes = _mask; m_mutesStaged = true; }
+		// _withPattern: at the switch to the queued pattern instead of a bar line (a song row's mutes).
+		void stageMutes(const TrackMask& _mask, bool _withPattern = false) { m_stagedMutes = _mask; m_mutesStaged = true; m_mutesWithPattern = _withPattern; }
 		void cancelStagedMutes() { m_mutesStaged = false; }
 		[[nodiscard]] bool mutesStaged() const { return m_mutesStaged; }
 		[[nodiscard]] const TrackMask& stagedMutes() const { return m_stagedMutes; }
@@ -240,7 +242,8 @@ namespace fna
 		void continueTransport(float _tempo, uint64_t _currentFrame);
 		// Pattern queue. stagePattern starts editing a second pattern (blank, or a copy of the playing one); every pattern
 		// setter then writes it. queueStaged ends the staging: the staged pattern replaces the playing one at the pattern end
-		// when it was queued (at _frame) before the tick that precedes the last step's first tick, otherwise one loop later.
+		// when it was queued (at _frame) before the last tick of the pattern, otherwise one loop later. (The original Machinedrum
+		// closes one step earlier, the Monomachine as here: with one rule both change together.)
 		// _kit >= 0 links a kit: a KitLoad event is emitted one tick before the new pattern when the kit differs from the
 		// current one. Stopped: the switch happens at once. cancelStaged drops the staged pattern and the queue.
 		void stagePattern(bool _copyPlaying);
@@ -248,6 +251,8 @@ namespace fna
 		void cancelStaged();
 		[[nodiscard]] bool stagingPattern() const { return m_editing != m_active; }
 		[[nodiscard]] bool patternQueued() const { return m_queued; }
+		// It was queued in time for the end of this pass.
+		[[nodiscard]] bool switchesAtEnd() const { return m_queued && (!m_cutoffSeen || m_queuedFrame < m_cutoffFrame); }
 		// The kit number of the playing pattern (-1 none). Set by a switch with a linked kit or by setCurrentKit.
 		void setCurrentKit(int32_t _kit) { m_currentKit = _kit; }
 		[[nodiscard]] int32_t currentKit() const { return m_currentKit; }
@@ -423,7 +428,6 @@ namespace fna
 		void expandRecord(const Record& _record, Event* _events, size_t& _count) const;
 		[[nodiscard]] uint64_t tickFrame() const;
 		[[nodiscard]] bool isMmTrack(size_t _track) const { return _track < m_trackCount && m_sets[m_active].patterns[_track].mm; }
-		[[nodiscard]] bool allTracksMm() const;
 		[[nodiscard]] uint64_t slotFor(size_t _track, uint64_t _frame, uint64_t _wait = serviceWaitBase) const { return isMmTrack(_track) ? mmServiceSlot(_track, _frame, mmArpService10) : ((_frame + _wait) / serviceLattice + 1) * serviceLattice; }
 		[[nodiscard]] uint64_t eventFrameOfSlot(size_t _track, uint64_t _slot) const { return isMmTrack(_track) ? _slot : _slot - 1; }
 		[[nodiscard]] bool recordMuted(const Record& _record) const;
@@ -491,7 +495,8 @@ namespace fna
 		uint32_t m_passes = 0;
 		bool m_stopAtEnd = false, m_chainEnded = false;
 		TrackMask m_stagedMutes, m_appliedMutes;
-		bool m_mutesStaged = false, m_mutesApplied = false;
+		bool m_mutesStaged = false, m_mutesApplied = false, m_mutesWithPattern = false;
+		void applyStagedMutes(uint64_t _tickFrame);
 		std::array<uint64_t, maxTrackCount> m_muteFrom{}, m_allowFromStep{};
 		// Queue.
 		bool m_queued = false, m_cutoffSeen = false;

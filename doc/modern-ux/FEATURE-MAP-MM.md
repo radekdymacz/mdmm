@@ -44,7 +44,7 @@ Manual page numbers are the manual's own (1-xx, A-x, B-x, C-x).
 | Front panel 1-4 | 1 Master volume | Main and headphone level | ➖ | – | The app or DAW sets the level | – | n/a |
 | Front panel 1-4 | 2 LCD graphical display | Shows tempo, level, 8 parameters, positions, kit, pattern, machine | 🟡 | Header LCD: tempo, position, pattern, kit, locks, line 2 | The firmware screen itself is not shown after start-up. Its content is spread over the page | – | n/a |
 | Front panel 1-4 | 3 LEVEL knob | Track level (CC 7) | ✅ | Mix > LEVEL fader per track |  | 2 | pass (e2e-mm-mix-level-mute) |
-| Front panel 1-4 | 4 DATA ENTRY knobs A-H | Eight parameters of the page | ✅ | Every value box (drag, wheel, arrows, double click resets; ⌘-click or Enter: type a value) |  | 3 | pass (e2e-mm-sound-shape-undo) |
+| Front panel 1-4 | 4 DATA ENTRY knobs A-H | Eight parameters of the page | ✅ | Every value box (drag, wheel, arrows, double click resets; ⌘-click or Enter: type a value) |  | 4 | pass (e2e-mm-sound-shape-undo) |
 | Front panel 1-4 | 4 Accelerated edit (press and turn) | Bigger steps | 🟡 | Shift = fine, Page Up / Down = x10 | Different gesture | – | n/a |
 | Front panel 1-4 | 5 DATA PAGE keys, seven pages | SYN, AMP, FLT, EFX, LFO 1-3 | ✅ | Kit shows every page at once; lock lane page tabs |  | 1 | pass (e2e-mm-seq-locks) |
 | Front panel 1-4 | 5 Both DATA PAGE keys open MULTI ENV | Multi envelope window | ✅ | Perform > Multi envelope |  | 1 | pass (mm-perform-menv) |
@@ -115,7 +115,7 @@ Manual page numbers are the manual's own (1-xx, A-x, B-x, C-x).
 | Playing in multi trig 1-12 | Play MULTI TRIG from a keyboard | Multi trig | ✅ | Perform > Multi trig; MIDI channel 7 |  | 1 | pass (e2e-mm-perform-keys-channels) |
 | Exploring a pattern 1-12 | Try each track, tweak SYNTHESIS | Auditioning | ✅ | Kit; roll keys play the track |  | 1 | pass (e2e-mm-seq-pitch-keys) |
 | Grid recording 1-12 | Load kit for the pattern | LOAD KIT | ✅ | Kit library |  | 1 | pass (e2e-mm-lib-kit-load) |
-| Grid recording 1-12 | Add a note trig | Trig on | ✅ | Roll click |  | 5 | pass (e2e-mm-seq-first-beat) |
+| Grid recording 1-12 | Add a note trig | Trig on | ✅ | Roll click |  | 6 | pass (e2e-mm-seq-first-beat) |
 | Grid recording 1-13 | Hold a trig, set pitch on the mini keyboard | Pitch of a trig | ✅ | Roll: click or drag for pitch |  | 1 | pass (e2e-mm-seq-pitch-keys) |
 | Grid recording 1-13 | NOTE OFF (FUNCTION + TRIG) | Note off trig | ✅ | Alt-click an empty step; drag a bar's end |  | 2 | pass (e2e-mm-roll-draw-length) |
 | Live recording 1-13 | Record notes in real time, quantised | Live record | ✅ | Alt + Space, record key | Quantising done by firmware | 1 | pass (e2e-mm-seq-live-record) |
@@ -357,7 +357,7 @@ Manual page numbers are the manual's own (1-xx, A-x, B-x, C-x).
 |---|---|---|---|---|---|---|---|
 | Song mode 1-73 | Enter song mode | Mode switch | ✅ | Song > SONG key; LCD PLAY |  | 2 | pass (e2e-mm-song-playhead) |
 | Song mode 1-73 | 24 songs, 200 rows | Capacity | ✅ | Songs column (24 slots), 200 cells |  | 1 | pass (e2e-mm-song-picker-load) |
-| Load song 1-73 | Load a song slot | LOAD SONG | ✅ | Songs column: select a slot, Load (Enter) | Only while stopped | 4 | pass (e2e-mm-song-playhead) |
+| Load song 1-73 | Load a song slot | LOAD SONG | ✅ | Songs column: select a slot, Load (Enter) | Only while stopped | 6 | pass (e2e-mm-song-playhead) |
 | Save song 1-74 | Save and name a song | SAVE SONG | ✅ | Songs column: Save (SAVE SONG 0x6D), Save to… with a name, Rename (F2) | Edits still go into the slot as dumps (SYSEX RECV); a name has 14 characters. | 1 | pass (e2e-mm-song-slots) |
 | Save song 1-74 | Copy, paste, clear, undo a song slot | Song slots | ✅ | Songs column: Copy, Paste, Clear, drag a slot onto another; Cmd+Z | Library slot ops songCopy, songPaste, songCopyTo, songClear, songRename; asks before writing over a song. | 1 | pass (e2e-mm-song-slots) |
 | Song play 1-75 | Play, pause, stop | Transport | ✅ | Play key: play, pause (⇧-click, ⇧Space), stop; in SONG mode as in pattern mode |  | 2 | stub-only (e2e-mm-top-pause-fail) |
@@ -553,6 +553,8 @@ Manual page numbers are the manual's own (1-xx, A-x, B-x, C-x).
 |  | The selected track follows the last track played | No such function. With it on, the track you select changes to the last one you played from a MIDI keyboard. | ✅ | Engine menu: FOLLOW PLAYED TRACK (off at first) | I-003 | 1 | – |
 |  | MIDI Learn | No such function. A controller's knob or fader moves a value of your choice; the machine's own CC map stays for the rest. | ✅ | CONTROL key in Setup (right of LEARN, key 6): the LEARN key (L), click a value, turn a knob both ways; the matrix and inspector list, invert and remove the mappings | CCs only (a 0/127 button is learned as an absolute value). 128 mappings at most, saved with the project, off in the HW MIDI engine. Values that belong to no track are learnable too (B-169): tempo, master tune, multi envelope and swing of the playing pattern, the pattern and track transpose, the arpeggiator, ASSIGN and the MIDI tracks (a choice is learned over its entries); the matrix has an FX column for them. Page journeys: mm-control-learn-*, mdLearnFirmwareTest. | 1 | – |
 |  | AUTO RECEIVE: a dump from the DAW lands without SYSEX RECV | The machine takes a kit, pattern, song or global dump only on GLOBAL > FILE > SYSEX RECV. With AUTO RECEIVE on, the editor opens SYSEX RECV itself when such a dump arrives on its MIDI in, sends it as IMPORT SYSEX does, and goes back to the main screen. | ✅ | Engine menu: AUTO RECEIVE (on at first, kept with the project) | I-070. The emulator only (HW MIDI: open SYSEX RECV on the machine). One undo step per burst. mmAutoReceiveFirmwareTest. | 1 | – |
+|  | Ableton Link | No such function: the machine follows MIDI clock. The app shares tempo, beat and start / stop with Live and other Link apps. | ✅ | TEMPO window (click the tempo) > Sync: INT, EXT, LINK; the standalone app only | I-033. Both engines in the editor; not a real machine over MIDI. mdLinkFollowerTest, mdLinkClockTest, mdLinkEngineTest. | – | – |
+|  | Sixteen synth tracks | Six synth tracks. The built-in engine adds tracks 7 to 16; the ROM and HW MIDI engines keep six. | ✅ | NATIVE ENGINE: the rail, Kit, Mix, Perform, Song and Mapping show 16 tracks | T7-T16 have no MIDI channel, no MIDI Learn and no automation; SysEx export takes T1-T6 and says what stays. mmDeskTest and mmViewTest.js run the edit cases on T7-T12 too (scripts/mm16-cases.mjs). | – | – |
 
 ## 24. Editor features with no manual counterpart (for orientation)
 
@@ -564,11 +566,11 @@ Counts are rows of sections 1 to 23 by the Our UI column. (Computed from this fi
 
 | Our UI | Rows |
 |---|---|
-| ✅ | 368 |
+| ✅ | 370 |
 | 🟡 | 11 |
 | ❌ | 0 |
 | ➖ | 34 |
-| Total | 413 |
+| Total | 415 |
 
 ### Top gaps, ranked (our UI)
 

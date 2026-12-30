@@ -219,3 +219,32 @@ header>.hlp{margin-right:auto}
 .engmenu .kopt b{font:600 11px var(--mono);opacity:.75}
 .engmenu .kgrp{padding:8px 2px 1px}
 .engmenu .kgrp:first-child{padding-top:0}
+
+/* Text in three steps, one rule on every page. What you look for (a slot's number, a value, the chosen thing): strong, full
+   colour. What it is called (a kit's, a song's, a parameter's name): thin and a little softer. What is only good to know
+   (counts, scales, lengths): thin and dim. The mono face has two cuts, 400 and 500. */
+:root{--keysoft:#d0d0d0}
+.shtop b,.lsh b{font-weight:600!important}
+.shname,.ls .lsn,.ks .lsn,.ps .lsn{font-weight:400!important;color:var(--keysoft)}
+.shname{font-size:11px;letter-spacing:.01em}
+.shpad.empty .shname{color:var(--print3)}
+.shpad.cur .shname,.ls[aria-selected=true] .lsn{color:var(--creamtext)}
+.shtop small,.padd small,.ls .lsl,.mixscale i,.lvl .scale i{font-weight:400!important}
+/* the track list: the machine's name is read, its number and the M and S keys are found by their place */
+.rail .th .n:not(.fill){font-weight:400}
+.rail .ms:not(.prep),.mrow .ms{font-weight:500;color:var(--keysoft)}
+.rail .railhead{font-size:12px;letter-spacing:.14em;color:var(--print)}
+.rail .railhead .allon{text-transform:uppercase}
+/* the lock parameters: thin until one is chosen or has locks */
+#rail .pk .pkn{font-weight:400;color:var(--keysoft)}
+#rail .pk.has .pkn{font-weight:500;color:var(--keytext)}
+#rail .pk[aria-pressed=true] .pkn{font-weight:500;color:var(--creamtext)}
+.banks .bank:not(.on){font-weight:400}
+.strip .outk{font-weight:400;color:var(--keysoft)}
+.slotk.ram>span{font-weight:500}
+/* one size for a song's name in both editors; a low row keeps its M and S keys inside it */
+.ls.ss .lsn{font-size:12px}
+.rail .th>.ms{height:100%!important;min-height:0;max-height:22px;align-self:center;line-height:1}
+/* an LFO's target that followed the value just moved: lit for a moment */
+@keyframes took{from{box-shadow:inset 0 0 0 2px var(--led)}to{box-shadow:inset 0 0 0 2px transparent}}
+.kselbtn.took,.sgsel.took .kselbtn{animation:took 1.1s ease-out}

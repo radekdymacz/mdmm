@@ -121,6 +121,9 @@ namespace elektronData
 		std::array<uint16_t, g_midiNoteCapacity> midiNotes{};
 		std::array<uint16_t, g_chordNoteCapacity> chordNotes{};
 
+		// T7-T16 of our own engine's Monomachine (mmLayers.h); empty: the machine's six tracks
+		std::vector<MmPattern> more;
+
 		bool operator==(const MmPattern& _o) const;
 		bool operator!=(const MmPattern& _o) const { return !(*this == _o); }
 	};

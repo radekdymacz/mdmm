@@ -173,12 +173,13 @@ function syncTx() {
 	/* the machine follows an external clock (in a DAW: the host's tempo and transport, set by the plug-in) */
 	const host = Docs.global?.control?.tempoIn === "external";
 	/* the slot by priority: the background read of the library (READ n/m and its bar), then SEND, HOST, SYNC */
+	const link = DeskTransport.linkSlot();
 	const left = (machineState().desk || {}).loading || 0, done = Object.keys(Docs.patterns).length + Object.keys(Docs.kits).length + Object.keys(Docs.songs).length;
 	const reading = left > 0 && V.input;
 	if (f) { f.classList.toggle("read", reading); f.style.setProperty("--rf", reading ? (done / (done + left)).toFixed(3) : 0); }
-	l.classList.toggle("on", V.tx); if (t) t.textContent = reading ? `${done}/${done + left}` : V.tx ? "Send" : host ? "Host" : "Sync";
+	l.classList.toggle("on", V.tx); if (t) t.textContent = reading ? `${done}/${done + left}` : V.tx ? "Send" : link ? link.text : host ? "Host" : "Sync";
 	if (f && reading) f.title = "Reading the machine's patterns, kits and songs in the background: edit away, the library fills in";
-	else if (f) f.title = V.tx ? "Sending edits to the machine" : (host ? "Follows the host's tempo and transport (GLOBAL: TEMPO IN external). " : "") + "In step with the machine" + (V.roundTrip >= 0 ? " · last round trip " + Math.round(V.roundTrip) + " ms" : "");
+	else if (f) f.title = V.tx ? "Sending edits to the machine" : (link ? link.tip + " " : host ? "Follows the host's tempo and transport (GLOBAL: TEMPO IN external). " : "") + "In step with the machine" + (V.roundTrip >= 0 ? " · last round trip " + Math.round(V.roundTrip) + " ms" : "");
 }
 function setKitState(st) {
 	const s = $("#save"); if (!s) return;
@@ -218,12 +219,19 @@ function sendEditor(c, vals) {
 		return;
 	}
 	if (tweakEditor(to, vals)) return;	/* Alt held: Control All (mdDeskLive.js) */
+	const a = Held.as("editor"), moved = to.f || !a || a.lfo ? null : Object.keys(vals).find(n => V.tracks[to.t][to.g][n] !== vals[n]);
 	for (const [n, v] of Object.entries(vals)) to.f ? sendMfx(to.f, n, v) : sendParam(to.t, to.g, n, v);
+	if (moved) { Held.with("editor", { lfo: true }); lfoFollow(to.t, to.g, moved); }	/* a handle that moves two values offers the first */
 }
 /* A control (data-g, data-n, data-t, data-f) set to v, sent. */
 function sendControl(el, v) {
 	const d = el.dataset, t = d.t != null ? +d.t : S.sel;
-	if (d.g === "syn" || d.g === "fx" || d.g === "rt") sendParam(t, d.g, d.n, v);
+	if (d.g === "syn" || d.g === "fx" || d.g === "rt") {
+		const one = lfoWants(t, d.g, d.n) && !Gesture.id;	/* a wheel notch or a key: the value and the target are one undo step */
+		if (one) Gesture.begin();
+		sendParam(t, d.g, d.n, v); lfoFollow(t, d.g, d.n);
+		if (one) Gesture.end();
+	}
 	else if (d.g === "lfo") sendLfo(t, d.n, v);
 	else if (d.g === "mfx") sendMfx(d.f, d.n, v);
 	else if (d.g === "lev") sendLevel(t, v);
@@ -236,6 +244,8 @@ function goPattern(p) {
 	cmd("select", { p });
 }
 function saveKit() { cmd("saveKit"); }
+/* Undo: right after New beat or Duplicate it also goes back to the pattern before (deskBeat.js) */
+function undoLast() { if (!Beat.undo()) cmd("undo"); }
 /* The plug-in asks before a command would lose something (P6: one protocol, the plug-in's): its
    message, its alternatives, its confirm button, Cancel. Confirm sends the command again with force; an
    alternative ("Save and load") sends its first commands, each when the one before was taken, then the same;

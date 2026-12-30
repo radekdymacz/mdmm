@@ -1,6 +1,7 @@
 #include "mdDeskModel.h"
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskStarters.h"
 
 #include "elektronData/mdJson.h"
 #include "elektronData/mdMachines.h"
@@ -223,6 +224,8 @@ namespace mdDesk
 		doc.set("enums", std::move(enums));
 		doc.set("slots", deskCore::slotCounts<MdModel>());
 		doc.set("tracks", static_cast<int>(ed::MdKit::g_tracks));
+		if(auto starters = deskCore::Starters<ed::MdKit>::list(); !starters.asArray().empty())
+			doc.set("starters", std::move(starters));
 		return doc;
 	}
 
@@ -341,9 +344,11 @@ namespace mdDesk
 				{"d", ArgType::Integer, -127, 127}, opt(t)}, "Control All (FUNCTION + a DATA ENTRY knob): that knob on every track, moved by d; t: the gesture's track"},
 			{"kitCopy", Owner::Core, Gate::Input, K, {k}, "the kit library", CoreOp::Edit, g_library},
 			{"kitPaste", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
-			{"kitCopyTo", Owner::Core, Gate::Input, K, {slot("from", DocKind::Kit), slot("to", DocKind::Kit)}, "", CoreOp::Edit, g_library},
+			{"kitCopyTo", Owner::Core, Gate::Input, K, {slot("from", DocKind::Kit), slot("to", DocKind::Kit), opt({"name", ArgType::Text})}, "with a name: the copy's own", CoreOp::Edit, g_library},
 			{"kitClear", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
 			{"kitRename", Owner::Core, Gate::Input, K, {k, {"name", ArgType::Text}}, "", CoreOp::Edit, g_library},
+			{"kitStarter", Owner::Core, Gate::Input, K, {k, {"set", ArgType::Integer, 0, 63}, opt({"name", ArgType::Text})},
+				"a sound set's kit (catalogue.starters) into a slot; name: the slot's name, else the set's", CoreOp::Edit, g_library},
 			{"songCopy", Owner::Core, Gate::Input, S, {s}, "the song slots", CoreOp::Edit, g_library},
 			{"songPaste", Owner::Core, Gate::Input, S, {s}, "", CoreOp::Edit, g_library},
 			{"songCopyTo", Owner::Core, Gate::Input, S, {slot("from", DocKind::Song), slot("to", DocKind::Song), opt({"name", ArgType::Text})},
@@ -401,7 +406,8 @@ namespace mdDesk
 			{"panic", Owner::Machine, Gate::Input, -1, {}, "every voice off: the panel's STOP twice (no MIDI message silences the Machinedrum)"},
 			{"nudge", Owner::Machine, Gate::Input, -1, {{"pct", ArgType::Integer, -10, 10}}, "the tempo pct % off while held, 0 = back (TEMPO, LEFT / RIGHT held); not stored, no undo step"},
 			{"mute", Owner::Machine, Gate::Input, -1, {t, on}, ""},
-			{"followHost", Owner::Machine, Gate::Input, -1, {{"project", ArgType::Bool, 0, 0, true}}, "in a DAW: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is"},
+			{"followHost", Owner::Machine, Gate::Input, -1, {{"project", ArgType::Bool, 0, 0, true}, {"start", ArgType::Bool, 0, 0, true}, {"sync", ArgType::Integer, 0, 3, true}},
+				"in a DAW, or with Ableton Link on: the active GLOBAL follows the host's clock and transport, until the person sets the machine's own clock there (review 1, I-026); project: the plug-in's state came from a DAW project, whose global is kept as it is; start (Link): from now on, whatever it said before; sync (Link off): its clock settings back, +1 tempo external, +2 transport taken"},
 			// ---- the editor's setup ----
 			{"modSet", Owner::Setup, Gate::None, -1, {{"doc", ArgType::Object}}, "the app modulators (md-desk/modulators)"},
 			{"knobs", Owner::Setup, Gate::None, -1, {{"ccs", ArgType::Array}}, "the eight knob rows' CCs"},
@@ -432,10 +438,22 @@ namespace mdDesk
 		return table;
 	}
 
+	int MdModel::syncIn(const ed::MdGlobal& _global)
+	{
+		return (_global.syncFlags & ed::mdGlobalBits::g_tempoInExternal ? 1 : 0) | (_global.syncFlags & ed::mdGlobalBits::g_ctrlInOff ? 0 : 2);
+	}
+
+	ed::MdGlobal MdModel::withSyncIn(ed::MdGlobal _global, const int _sync)
+	{
+		using namespace ed::mdGlobalBits;
+		_global.syncFlags = static_cast<uint8_t>((_global.syncFlags & ~(g_tempoInExternal | g_ctrlInOff))
+			| (_sync & 1 ? g_tempoInExternal : 0) | (_sync & 2 ? 0 : g_ctrlInOff));
+		return _global;
+	}
+
 	std::optional<ed::MdGlobal> MdModel::hostFollowing(const ed::MdGlobal& _global)
 	{
-		auto g = _global;
-		g.syncFlags = static_cast<uint8_t>((g.syncFlags | ed::mdGlobalBits::g_tempoInExternal) & ~ed::mdGlobalBits::g_ctrlInOff);
+		const auto g = withSyncIn(_global, 3);
 		if(g.syncFlags == _global.syncFlags)
 			return std::nullopt;
 		return g;

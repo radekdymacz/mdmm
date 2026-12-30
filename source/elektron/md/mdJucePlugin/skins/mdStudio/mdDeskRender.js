@@ -77,6 +77,11 @@ Bridge.onMessage(m => {
 		Docs.host = m;
 		if (!Base || !sameValue(Base, deriveView(Docs, S))) scheduleRender();
 		break;
+	case "link":
+		Docs.link = m; DeskTransport.setLink(m, ({ op, ...args }) => cmd(op, args));
+		if (!Base || !sameValue(Base, deriveView(Docs, S))) scheduleRender();
+		syncTx();
+		break;
 	case "audioRun": Boot.audio(m); break;
 	case "cpuLoad": CpuMeter.update(m); break;
 	case "outputLevel": DeskVolume.update(m); break;
@@ -208,7 +213,7 @@ document.addEventListener("click", e => { for (const f of CLICKS) if (f(e)) retu
 /* The editor's keys (mdDeskKeys.js: dispatched from this map, and listed by ?). */
 const dlgOpen = () => !$("#dlg").hidden && $("#dlg").dataset.first !== "1";
 Keys.bind({ id: "close-dialog", short: "Close", scope: "any", keys: ["Escape"], group: "Anywhere", does: "Close the dialog", when: dlgOpen, field: true, run: () => { $("#dlg").hidden = true; $("#dlg").dataset.first = ""; } });
-Keys.bind({ id: "undo", short: "Undo", scope: "any", keys: ["Z"], mod: "cmd", group: "Anywhere", does: "Undo", modal: "panel", run: () => cmd("undo") });
+Keys.bind({ id: "undo", short: "Undo", scope: "any", keys: ["Z"], mod: "cmd", group: "Anywhere", does: "Undo", modal: "panel", run: () => undoLast() });
 Keys.bind({ id: "redo", short: "Redo", scope: "any", keys: ["Z"], mod: "cmd+shift", group: "Anywhere", does: "Redo", modal: "panel", run: () => cmd("redo") });
 Keys.bind({ id: "redo-y", short: "Redo", scope: "any", keys: ["Y"], mod: "cmd", group: "Anywhere", does: "Redo", modal: "panel", run: () => cmd("redo") });
 Keys.bind({ id: "copy", short: "Copy", scope: "any", keys: ["C"], mod: "cmd", group: "Anywhere", does: "Copy (Pattern: the selected steps, or the track page shown; Kit: the sound; Song: the row)", run: () => secAction("copy") });
@@ -224,8 +229,9 @@ Keys.bind({ id: "delete", short: "Clear selected / Clear selected", scope: "seq 
 Keys.bind({ id: "clear-pattern", short: "Clear pattern / Clear pattern", scope: "seq", keys: ["Delete", "Backspace"], mod: "alt", group: "All", does: "Pattern: clear the whole pattern: every track's trigs and locks", when: () => S.ws === "seq", run: () => clearPattern() });
 Keys.bind({ id: "clr-key-all", scope: "seq", area: "Tracks", keys: ["Clear key"], mod: "alt", group: "All", does: "Click: clear the whole pattern, every track's trigs and locks (one undo step)" });
 Keys.bind({ id: "song-row", short: "Row − / Row +", scope: "song", keys: ["ArrowLeft", "ArrowRight"], group: "Song", does: "Previous / next row", when: () => S.ws === "song", run: e => { S.songSel = Math.max(0, Math.min(V.song.length - 1, S.songSel + (e.key === "ArrowRight" ? 1 : -1))); render(); } });
-Keys.bind({ id: "step-accent", scope: "seq", area: "Steps", keys: ["step"], mod: "shift", group: "Pattern", does: "Click: accent" });
-Keys.bind({ id: "step-slide", scope: "seq", area: "Steps", keys: ["step"], mod: "alt+shift", group: "Pattern", does: "Click: slide" });
+Keys.bind({ id: "step-accent", scope: "seq", area: "Steps", keys: ["step"], mod: "shift", group: "Pattern", does: "Click: accent (on an empty step: a trig with it)" });
+Keys.bind({ id: "step-swing", scope: "seq", area: "Steps", keys: ["step"], mod: "alt", group: "Pattern", does: "Click: swing (on an empty step: a trig with it)" });
+Keys.bind({ id: "step-slide", scope: "seq", area: "Steps", keys: ["step"], mod: "alt+shift", group: "Pattern", does: "Click: slide (on an empty step: a trig with it)" });
 Keys.bind({ id: "lane-erase", scope: "seq", area: "Lock lane", keys: ["lock lane"], mod: "alt", group: "Pattern", does: "Drag: erase locks" });
 Keys.bind({ id: "lane-clear-all", scope: "seq", area: "Lock lane", keys: ["lock lane clear"], mod: "alt", group: "Pattern", does: "Click: clear every lock of the track (all its parameters)" });
 Keys.bind({ id: "value-up-down", short: "Value + / Value −", scope: "any", keys: ["ArrowUp", "ArrowDown"], group: "Values", does: "A focused value, tempo or bar: one step (⇧: fine or ×10)" });

@@ -885,11 +885,13 @@ namespace pluginLib
 		double bpm = 0.0;
 		double ppqPos = 0.0;
 		bool ppqKnown = false;
+		uint64_t hostTimeNs = 0;
 
 	    if(const auto* playHead = getPlayHead())
 		{
 			if(auto pos = playHead->getPosition())
 			{
+				hostTimeNs = pos->getHostTimeNs().orFallback(0);
 				isPlaying = pos->getIsPlaying();
 				transportKnown = true;
 
@@ -905,6 +907,9 @@ namespace pluginLib
 				}
 			}
 		}
+
+		if(ownTransport(numSamples, hostTimeNs, bpm, ppqPos, isPlaying))
+			ppqKnown = transportKnown = true;
 
 		instrumentation.setHostState(isPlaying, isNonRealtime(), transportKnown);
 		instrumentation.setMidiInputSummary(diagnosticMidiEvents, diagnosticMidiBytes);

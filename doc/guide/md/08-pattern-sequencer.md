@@ -45,7 +45,7 @@ Click the field without dragging to open the **TEMPO** window. It holds what the
 - **TAP** taps the tempo, as {key:tap-tempo-shift} does.
 - **NUDGE** shifts the tempo for a moment, as [LEFT] and [RIGHT] on the machine. Press and hold **−10 %** or **+10 %**. The tempo is 10 % slower or faster while you hold it, and goes back when you let go. The keys {key:tempo-nudge} do the same while held.
 - **Change on release** holds a dragged tempo back until you let go of the field, as [FUNCTION] held does on the machine. The field shows the new tempo while you drag and the machine takes it at the release.
-- **Sync** says whether the tempo comes from the machine or from MIDI clock. **Sync in GLOBAL** opens the GLOBAL page.
+- **Sync** says whether the tempo comes from the machine or from MIDI clock. **Sync in GLOBAL** opens the GLOBAL page. The standalone app has a third key, **LINK**: see "ABLETON LINK" in chapter 17.
 
 Press [Esc] or click outside the window to close it.
 
@@ -94,6 +94,17 @@ The shelf is the quick way to change the pattern or the kit. It opens under the 
 Each pattern shows a mark for each of its first 16 steps that has a trig, and the kit it links to. Click **Now** to make each click change the pattern at once, or hold [⇧] for one click. **Save** saves the current kit.
 
 **All** opens the full window: the pattern chooser with all 128 patterns, or the kit library with all 64 kits. Copy, paste, clear and rename are there. [⌥]-click on the LCD field opens it too.
+
+### New beat and Duplicate
+
+Both keys are on the shelf. They take the next free pattern, that is the next one without a trig.
+
+- **New beat**, or [N]: an empty pattern with a kit of its own. The new pattern plays at once. Then choose its sounds at the right of the shelf: **Same sounds** is a copy of the kit you had, **Surprise me** is a copy of another kit, and **Empty** has no sounds. **All kits** shows the kits again.
+- **Duplicate**, or [⌥] [N]: a copy of the pattern and of its kit. While the machine plays, the copy starts at the end of the pattern. The page shows the copy at once, so you can change it before it starts.
+
+A change of a sound in the new pattern does not change the old one, because each has its own kit. If no kit is free, the two patterns share one, and the editor says so. In CLASSIC mode a pattern has no kit of its own, so only the pattern is new or copied.
+
+One **Undo** right after it takes the new pattern back and returns to the one before.
 
 ### The pattern chooser
 
@@ -368,21 +379,22 @@ An accent makes a step louder. The accent amount sets how much louder.
 
 ### The trig types
 
-The keys **Trig**, **Accent**, **Swing** and **Slide** over the grid say what a click on a step paints. They are the machine's accent, swing and slide windows (FUNCTION + B/F, C/G and D/H). The lit key is the one in use.
+A click on a step adds a trig, and a click on a trig removes it. Hold a key and click to set a mark: [⇧] for accent, [⌥] for swing, [⇧] and [⌥] for slide. On an empty step the trig comes with the mark.
+
+The keys **Accent**, **Swing** and **Slide** over the grid do the same without the keyboard. The lit key stays on until you change it. They are the machine's accent, swing and slide windows (FUNCTION + B/F, C/G and D/H).
 
 1. Click **Accent**. The key lights.
-2. Click a step with a trig. It gets an accent. Click it again to take the accent off.
+2. Click a step with a trig. It gets an accent. Do the same again to take the accent off.
 3. Drag across steps to paint accents on every step with a trig that you cross. The first step decides: on or off. The drag is one undo step.
-4. Press {key:trig-type}, or click **Trig**, to paint trigs again.
 
-A step without a trig takes no accent. The editor says so.
+While **Accent** is lit, a click never removes a trig. Click **Trig**, click **Accent** again or press {key:trig-type} to add and remove trigs again. With the **Accent** key a step without a trig takes no accent. The editor says so.
 
 ### All tracks or this track
 
-A pattern holds one accent row for all tracks and one for each track. With **Accent** lit, **All tracks** and **This track** show beside the keys.
+A pattern holds one accent row for all tracks and one for each track. With **Accent** lit, **All tracks** and **This track** show before the keys.
 
 - **All tracks**: an accent on a step accents that step on every track.
-- **This track**: each track has its own accents. Click the steps of the track you want.
+- **This track**: each track has its own accents.
 
 The pattern keeps both rows. Switch back and the other row is there again. This is the machine's [RIGHT] key in the accent window. Each of accent, swing and slide has its own setting.
 
@@ -400,9 +412,10 @@ Swing delays the steps of the swing row. Click <SWG> on the LCD, or drag or scro
 To choose which steps swing:
 
 1. Click **Swing** over the grid.
-2. Click a step with a trig. A teal mark shows on it: the step swings. Click it again to take the swing off.
-3. Drag across steps to paint swing on every step with a trig that you cross.
-4. Press {key:trig-type} to paint trigs again.
+2. Click a step with a trig. A teal mark shows on it: the step swings. Do the same again to take the swing off.
+3. Or drag across steps to paint swing on every step with a trig that you cross.
+
+Or hold [⌥] and click the step.
 
 With **All tracks** the swing row is shared: a mark on a step swings that step on every track. With **This track** each track has its own swing steps. Every track uses the same <SWG> amount.
 
@@ -493,7 +506,7 @@ To set a slide on the grid:
 1. Click a step with a trig, with [⇧] and [⌥] held. The step shows a slide mark.
 2. Do the same again to take it off.
 
-You can also click **Slide** over the grid. Then a click or a drag on steps with a trig paints slides. Press {key:trig-type} to paint trigs again.
+You can also click **Slide** over the grid. Then a click or a drag on steps with a trig paints slides. Press {key:trig-type} to go back to trigs.
 
 With **Slide** lit, choose **All tracks** or **This track**. With **All tracks** the slide goes on the step of every track. With **This track** each track has its own slides.
 

@@ -123,11 +123,18 @@ namespace deskHost
 				"from the user's own ROM (globals stay); both read back and reported as an import (syxPreview with reset, then "
 				"syxProgress); one undo step puts them back; the page asks first",
 				Action::MachineReset),
-			row("midi", {bytes}, "a channel message from the page: [status 0x80-0xef, data, data]", Action::Midi),
+			row("midi", {bytes, {"t", ArgType::Integer, 12, 21, true}},
+				"a channel message from the page: [status 0x80-0xef, data, data]; t: it is for that track of our own Monomachine (T7-T16, "
+				"which have no channel: the status's is not used)", Action::Midi),
 			row("openMenu", {}, "the editor's menu: the window answers with an editorMenu message (its entries as data), the page draws it (I-008)",
 				Action::Menu, Actor::Window),
 			row("menuPick", {{"menu", ArgType::Integer, 0, 1e9}, {"n", ArgType::Integer, 0, 65535}},
 				"the entry n the user chose in the editor's menu numbered menu (the editorMenu message): the window runs it", Action::MenuPick, Actor::Window),
+			row("file", {{"do", ArgType::Text, 0, 0, false, {"new", "open", "save", "saveAs", "forget"}}},
+				"the standalone's project file (the page has the entries once a files message came): new asks to start over, open and saveAs ask with the native "
+				"chooser, save writes the open project's file or asks as saveAs, forget: the machine starts over, so save asks again; "
+				"refused in a plug-in",
+				Action::File, Actor::Window),
 			row("pageZoom", {{"step", ArgType::Integer, -1, 1}},
 				"the page's zoom one step smaller (-1), larger (1) or back to 100 % (0); the window remembers it", Action::PageZoom, Actor::Window),
 			// Files dropped on the window (macOS; mdDroppedFiles.h): the window keeps them and sends the drop message;
@@ -171,6 +178,12 @@ namespace deskHost
 				"I-032: the Mix page's output meters: on while the page shows Mix, off when it leaves; the plug-in then sends mixLevels "
 				"messages (about 25 a second) and the audio thread measures the outputs, or neither",
 				Action::MixMeters),
+			row("link", {{"on", ArgType::Bool, 0, 0, true}, {"bpm", ArgType::Number, 30, 300, true}, {"ext", ArgType::Bool, 0, 0, true},
+					{"startStop", ArgType::Bool, 0, 0, true}},
+				"Ableton Link, the standalone app's: on joins the session on the network (bpm: the tempo when there is none) and the "
+				"machine follows it; off gives the machine its own clock settings back (ext: TEMPO IN external or internal instead); "
+				"startStop: start and stop shared with the others; kept in the editor's settings; a link message follows",
+				Action::Link),
 			// I-024 (doc/modern-ux/DESIGN-machine-memory.md): the machine memory that stays for new sessions
 			row("memoryKeep", {{"on", ArgType::Bool}},
 				"KEEP MEMORY: on, a session without a project state starts from the machine memory file and every save on the "

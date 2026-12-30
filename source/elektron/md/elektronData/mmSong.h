@@ -49,10 +49,13 @@ namespace elektronData
 		std::array<uint8_t, 2> x0e{};
 		std::array<MmSongRow, g_rows> rows{};
 
+		// T7-T16 of our own engine's Monomachine (mmLayers.h); empty: the machine's six tracks
+		std::vector<MmSong> more;
+
 		bool operator==(const MmSong& _o) const
 		{
 			return version == _o.version && revision == _o.revision && position == _o.position && name == _o.name
-				&& x0e == _o.x0e && rows == _o.rows;
+				&& x0e == _o.x0e && rows == _o.rows && more == _o.more;
 		}
 		bool operator!=(const MmSong& _o) const { return !(*this == _o); }
 	};

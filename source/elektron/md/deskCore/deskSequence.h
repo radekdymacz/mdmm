@@ -19,7 +19,8 @@ namespace deskCore
 		StatusReply,	// a status reply came after the action (MIDI is taken in order)
 		PatternIs,		// the machine reports pattern `waitArg` as current
 		SongModeIs,		// the machine reports SONG mode (`waitArg` 1) or PATTERN mode (0)
-		Delivered		// the edits on their way to the machine have landed
+		Delivered,		// the edits on their way to the machine have landed
+		KeysThrough		// the panel keys pressed last are through (MIDI overtakes them)
 	};
 
 	struct SeqFacts
@@ -29,6 +30,7 @@ namespace deskCore
 		int pattern = -1;
 		int songMode = -1;				// 1 SONG, 0 PATTERN, -1 not known
 		bool delivered = true;			// no edit is on its way to the machine
+		bool keysThrough = true;		// no panel key is on its way
 	};
 
 	template<typename Action>
@@ -75,7 +77,8 @@ namespace deskCore
 						|| (s.until == Wait::StatusReply && _facts.statusReplies != m_repliesAtAction)
 						|| (s.until == Wait::PatternIs && _facts.pattern == s.waitArg)
 						|| (s.until == Wait::SongModeIs && _facts.songMode == s.waitArg)
-						|| (s.until == Wait::Delivered && _facts.delivered);
+						|| (s.until == Wait::Delivered && _facts.delivered)
+						|| (s.until == Wait::KeysThrough && _facts.keysThrough);
 					timedOut = !holds && _nowMs - m_actionMs >= s.timeoutMs;
 					if(!holds && !timedOut)
 						break;

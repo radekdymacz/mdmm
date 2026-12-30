@@ -5,6 +5,7 @@
 // mdLibTest/mdDeskFirmwareTest.cpp (manual, needs the ROM).
 
 #include "mdDesk.h"
+#include "deskCore/deskStarters.h"
 #include "elektronData/mdNames.h"
 #include "mdDeskLibrary.h"
 #include "mdDeskKeys.h"
@@ -21,6 +22,7 @@
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdJson.h"
 #include "elektronData/mdMachines.h"
+#include "elektronData/mdMachineStart.h"
 #include "elektronData/mdSamples.h"
 #include "elektronData/mdValidate.h"
 #include "elektronData/mdWorkingKit.h"
@@ -399,6 +401,18 @@ namespace
 		for(const auto& e : d.edits)
 			synthResent += e.kind == LiveEdit::Kind::Param && e.track == 2 && e.index < 8;
 		check(synthResent == 8, "all eight synthesis values follow a machine change");
+		{
+			const auto start = ed::mdMachineStart(sd);
+			const auto& after = std::get<WorkingKit>(r.changes[0].after).kit.params[2];
+			check(std::equal(after.begin(), after.begin() + 8, start.begin()) && std::equal(after.begin() + 8, after.end(), k.params[2].begin() + 8),
+				"a new machine starts with its own synthesis values and keeps the track's effects and routing");
+			auto midi = docs;
+			midi.working->kit.models[2] = *ed::mdMachineModel("MID-01");
+			midi.working->kit.params[2].fill(0);
+			const auto back = run(midi, cmd("{\"op\":\"machine\",\"k\":0,\"t\":2,\"model\":" + std::to_string(sd) + "}"), clip, plays);
+			check(back.errors.empty() && std::get<WorkingKit>(back.changes.at(0).after).kit.params[2] == start,
+				"after a MIDI machine the effects and routing start afresh too");
+		}
 		const auto bytes = liveEditSysex(d.edits[0]);
 		check(bytes.size() == 12 && bytes[6] == 0x5b && bytes[7] == 2 && bytes[8] == (sd & 0x7f) && bytes[9] == 0
 			&& bytes[10] == 0 && bytes[11] == 0xf7, "assign machine message (manual Appendix C)");
@@ -1611,6 +1625,71 @@ namespace
 		desk.tick();
 		check(keys.size() == 2 && keys[1] == "recordPlay", "then starts live recording once stopped");
 
+		// A take is an undo step of its own: what the machine recorded, read back while it records and once after it, also
+		// with a knob turned in between; undo gives back the pattern before it, and leaves the edit before the take alone.
+		{
+			const auto slot = std::to_string(pattern.position);
+			const auto count = [&] { return desk.coreState().history().size(); };
+			const auto shown = [&] { return *desk.coreState().state({DocKind::Pattern, pattern.position})->view(); };
+			const auto readBack = [&](const ed::MdPattern& _p) { desk.onDeviceSysex(ed::encodeMdPattern(_p)); desk.tick(); };
+			const auto before = count();
+			t.playing = t.recording = true;
+			desk.onTelemetry(t);
+			readBack(pattern);
+			check(count() == before, "a take without a hit yet: no undo step");
+			auto hit = pattern;
+			hit.trigs[4] ^= 1u << 3;
+			readBack(hit);
+			check(count() == before + 1, "the first recorded hit: an undo step");
+			desk.onPageMessage(cmd("{\"op\":\"param\",\"k\":" + std::to_string(kit.position) + R"(,"t":3,"i":3,"v":7,"g":77,"id":70})"));
+			check(count() == before + 2, "a knob turned meanwhile: its own step");
+			hit.trigs[4] ^= 1u << 7;
+			readBack(hit);
+			check(count() == before + 2, "more hits of the same take: no more steps");
+			t.recording = false;
+			desk.onTelemetry(t);
+			hit.trigs[5] ^= 1u << 9;
+			readBack(hit);
+			check(count() == before + 2, "the last hits, read after REC is off: still the same step");
+			desk.onPageMessage(cmd(R"({"op":"undo","id":71})"));
+			check(count() == before + 1 && std::get<ed::MdPattern>(shown()) == hit, "undo: the knob, the take stays");
+			desk.onPageMessage(cmd(R"({"op":"undo","id":72})"));
+			check(ok() && count() == before && std::get<ed::MdPattern>(shown()) == pattern, "undo again: the whole take, and nothing before it");
+			desk.onPageMessage(cmd(R"({"op":"redo","id":73})"));
+			check(ok() && std::get<ed::MdPattern>(shown()) == hit, "redo: the take is back");
+			readBack(hit);
+			// undo is refused while the machine records the pattern: the step is not lost
+			now += 5000;
+			t.recording = true;
+			desk.onTelemetry(t);
+			auto second = hit;
+			second.trigs[6] ^= 1u << 1;
+			readBack(second);
+			check(count() == before + 2, "the next recording is another step");
+			desk.onPageMessage(cmd(R"({"op":"undo","id":74})"));
+			check(!ok() && count() == before + 2, "undo while recording: refused, the step stays");
+			t.recording = false;
+			desk.onTelemetry(t);
+			readBack(second);
+			desk.onPageMessage(cmd(R"({"op":"undo","id":75})"));
+			check(ok() && std::get<ed::MdPattern>(shown()) == hit, "and works once REC is off");
+			readBack(hit);
+			now += 5000;
+			auto panel = hit;
+			panel.trigs[7] ^= 1u;
+			readBack(panel);
+			check(count() == before + 1, "a pattern changed on the machine without recording: no step, as before");
+			readBack(pattern);
+			t.playing = false;
+			desk.onTelemetry(t);
+			for(int i = 0; i < 100; ++i)
+			{
+				now += 100;
+				desk.tick();
+			}
+			readBack(pattern);
+		}
+
 		// Song selection: LOAD SONG when stopped, refused while playing.
 		t.playing = true;
 		desk.onTelemetry(t);
@@ -1721,6 +1800,11 @@ namespace
 		check(asked("discardKit") && !sent(ed::mdLoadPattern(20)), "read, it links another kit: the question about the edits");
 		check(lastOf("ask")->find("message")->asString().find("Changed since it was saved: the sound of track 2.") != std::string::npos,
 			"and says what was changed");
+		{
+			const auto* alts = lastOf("ask")->find("alternatives");
+			const auto* first = alts && !alts->asArray().empty() ? alts->asArray()[0].find("first") : nullptr;
+			check(first && first->asArray().size() == 1 && first->asArray()[0].find("op")->asString() == "saveKit", "and offers to save the kit first");
+		}
 
 		// CLASSIC: a pattern loads no kit
 		desk.onDeviceSysex(status(ed::MdStatus::LockMode, 0));
@@ -2574,6 +2658,29 @@ namespace
 		r = run(docs, cmd(R"({"op":"kitRename","k":9,"name":"new kit"})"), clip);
 		check(r.changes.size() == 1 && std::get<ed::MdKit>(r.changes[0].after).name[0] == 'N', "rename: upper case, 16 characters");
 		check(!run(docs, cmd(R"({"op":"kitCopyTo","from":9,"to":9})"), clip).errors.empty(), "same slot refused");
+		r = run(docs, cmd("{\"op\":\"kitCopyTo\",\"from\":" + std::to_string(kit.position) + ",\"to\":9,\"name\":\"e02 club\"}"), clip);
+		check(r.changes.size() == 1 && kitNameText(std::get<ed::MdKit>(r.changes[0].after)) == "E02 CLUB", "a copy with a name of its own");
+		{
+			// the sound sets of a new beat: the host's kits, by number
+			using Starters = deskCore::Starters<ed::MdKit>;
+			check(!run(docs, cmd(R"({"op":"kitStarter","k":9,"set":0})"), clip).errors.empty(), "no sound set without a host that gives them");
+			check(!MdModel::catalogue().find("starters"), "and none in the catalogue");
+			auto club = kit;
+			club.position = 0;
+			club.levels[3] = 77;
+			Starters::provide([club] { return Starters::Sets{{"Warm", club}, {"Club", club}}; });
+			const auto list = Starters::list();
+			check(MdModel::catalogue().find("starters") && list.asArray().at(1).find("name")->asString() == "Club" && list.asArray().at(1).find("kit")->asString() == kitNameText(kit),
+				"the catalogue names the sets and their kits");
+			r = run(docs, cmd(R"({"op":"kitStarter","k":9,"set":1})"), clip);
+			const auto* put = r.changes.size() == 1 ? &std::get<ed::MdKit>(r.changes[0].after) : nullptr;
+			check(put && put->position == 9 && put->levels[3] == 77 && kitNameText(*put) == "CLUB" && r.note == "Put CLUB into K10",
+				"a sound set's kit goes into the slot under the set's name");
+			r = run(docs, cmd(R"({"op":"kitStarter","k":9,"set":1,"name":"E01 Club"})"), clip);
+			check(r.changes.size() == 1 && kitNameText(std::get<ed::MdKit>(r.changes[0].after)) == "E01 CLUB", "or under the name given");
+			check(!run(docs, cmd(R"({"op":"kitStarter","k":9,"set":2})"), clip).errors.empty(), "a set that is not there is refused");
+			Starters::provide({});
+		}
 		r = run(docs, cmd(R"({"op":"patClear","p":20})"), clip);
 		const auto& cleared = std::get<ed::MdPattern>(r.changes.at(0).after);
 		check(cleared.length == pat.length && cleared.kit == pat.kit
@@ -2627,6 +2734,53 @@ namespace
 
 	// P4: HW MIDI link states.
 	// Wave 2: pause, resume, play from a song row, panic, the tempo nudge (doc/modern-ux/PROBES-manual-gaps.md P1, P5).
+	// B-171 (md-mix-heads-trigs step 7): a mute, then PLAY at once. The plug-in's parameter says the mute back before the
+	// machine has it; the telemetry of PLAY still has the old mutes and must not undo it.
+	void testMuteThenPlay()
+	{
+		double now = 0;
+		int sent = 0;
+		Desk::Port port;
+		port.device.sendSysex = [](const std::vector<uint8_t>&) {};
+		port.device.sendMute = [&](uint8_t, bool) { ++sent; };
+		Value machine;
+		std::string said;
+		port.toPage = [&](const Value& _m) { if(_m.find("type")->asString() == "machine") machine = _m; if(_m.find("type")->asString() == "result") said = ed::json::write(_m); g_published.push_back(_m); };
+		port.device.nowMs = [&] { return now; };
+		Desk d(port);
+		mdDesk::Telemetry t;
+		t.valid = true;
+		t.mutes = 0;
+		t.bootAnimation = 0;
+		const auto tell = [&](const bool _playing, const int _step, const int _mutes)
+		{
+			now += 20;
+			t.playing = _playing;
+			t.step = _step;
+			t.mutes = _mutes;
+			d.onTelemetry(t);
+			d.tick();
+		};
+		const auto muted = [&] { return machine.find("doc")->find("desk")->find("mutes")->asArray().size(); };
+		d.onPageMessage(*ed::json::parse(R"({"op":"ready"})"));
+		d.setProbe(Desk::Probe::Running);
+		d.onDeviceSysex({0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x72, 0x04, 0, 0xf7});
+		d.onDeviceSysex({0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x72, 0x02, 0, 0xf7});
+		for(int i = 0; i < 50; ++i)
+			tell(false, 0, 0);
+		d.onPageMessage(*ed::json::parse(R"({"op":"mute","id":1,"t":0,"on":true})"));
+		for(int i = 0; i < 5 && !sent; ++i)
+			tell(false, 0, 0);
+		check(sent == 1 && muted() == 1, "a mute: sent, and the page shows it " + std::to_string(sent) + " " + std::to_string(muted()) + " " + said);
+		d.onHostMute(0, true);	// the plug-in's own parameter, not the machine
+		tell(true, 0, 0);
+		check(muted() == 1, "PLAY before the machine has the mute: it stays shown");
+		tell(true, 1, 1);
+		check(muted() == 1, "the machine has it");
+		tell(true, 2, 0);
+		check(muted() == 0, "and what the machine changes after that is shown");
+	}
+
 	void testTransport()
 	{
 		const auto row = [](const uint8_t _pattern, const uint8_t _repeats, const uint8_t _start, const uint8_t _end, const uint8_t _target = 0)
@@ -4085,8 +4239,8 @@ namespace
 	for(const auto& gap : contract::docKindGaps(*root, kinds))
 		check(false, gap.c_str());
 		// The plug-in's host sends these; this test has no host.
-		const auto r = contract::checkMessages(*root, g_published, {"learn", "audio", "audioLevel", "openAudio",
-			"romInstall", "romInfo", "notice", "syxPreview", "syxProgress", "syxExport", "syxExportInfo", "syxReset", "host", "audioRun", "cpuLoad", "outputLevel", "machineMemory", "plusDrive", "midiIn", "midiHeld", "midiStats", "mixLevels",
+		const auto r = contract::checkMessages(*root, g_published, {"learn", "audio", "audioLevel", "openAudio", "files", "fileMenu",
+			"romInstall", "romInfo", "notice", "syxPreview", "syxProgress", "syxExport", "syxExportInfo", "syxReset", "host", "link", "audioRun", "cpuLoad", "outputLevel", "machineMemory", "plusDrive", "midiIn", "midiHeld", "midiStats", "mixLevels",
 			"editorMenu", "zoom", "drop", "dragFiles", "sampleExport"});
 		for(const auto& p : r.off)
 			std::printf("    %s\n", p.c_str());
@@ -4451,6 +4605,7 @@ int main(const int _argc, char** _argv)
 	testLibrary();
 	testHardwareLink();
 	testTransport();
+	testMuteThenPlay();
 	testGlobalSet();
 	testWorkingKitMemory();
 	testKnobRecorder();

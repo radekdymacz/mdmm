@@ -24,7 +24,10 @@ body{background-color:var(--plate);background-image:var(--look-plate)}
 .top .tabs>button[aria-selected=true] .led,.top .tabs>button[aria-pressed=true] .led,.top .tabs>button .led.on{box-shadow:0 0 0 1px rgba(100,15,8,.35),inset 0 1px 0 rgba(255,255,255,.45),0 0 4px var(--led)}
 
 /* the LCD: a dark frame, full-strength lettering, a fainter dot matrix */
-.top .lcdpanel{border-radius:4px;background-image:radial-gradient(circle at 1px 1px,rgba(0,0,0,.03) .5px,transparent .75px)!important;box-shadow:0 0 0 3px var(--look-frame),0 4px 0 var(--look-under),inset 0 0 0 1px rgba(0,0,0,.23),inset 0 2px 0 rgba(0,0,0,.055)!important}
+/* the LCD: on a light plate it sits in the plate with no frame (Radek, 2026-12-30: the dark frame is too heavy there); a
+   dark plate gives it its black frame (--look-lcd beside --look-frame) */
+:root{--look-lcd:inset 0 0 0 1px rgba(0,0,0,.2),inset 0 2px 3px rgba(0,0,0,.2),inset 0 -1px 0 rgba(255,255,255,.35),0 1px 0 rgba(255,255,255,.75)}
+.top .lcdpanel{border-radius:4px;background-image:radial-gradient(circle at 1px 1px,rgba(0,0,0,.03) .5px,transparent .75px)!important;box-shadow:var(--look-lcd)!important}
 .top .lcdpanel small,.top .lcdpanel .save,.top .lcdpanel .lcdsec button{opacity:1}
 .top .lcdpanel .lcdsec button{padding:5px 3px!important;box-sizing:border-box;min-height:18px}
 .top .lcdpanel .lcdt .lt{border-radius:2px}

@@ -4,3 +4,6 @@
 [submodule "source/3rdparty/lunasvg"]
 	path = source/3rdparty/lunasvg
 	url = https://github.com/sammycage/lunasvg.git
+[submodule "source/3rdparty/link"]
+	path = source/3rdparty/link
+	url = https://github.com/Ableton/link.git

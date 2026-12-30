@@ -424,7 +424,7 @@ namespace fna
 		// Quantised (Prep) mutes (E1): _mask bit n = track n muted. Playing in Machinedrum mode: held and applied sample-accurately at the next
 		// bar line (every Sequencer::barSteps steps); stopped or otherwise: applied at once. takeAppliedMutes returns, once, the mask a bar
 		// line applied (the owner mirrors it into its own mute state). Safe on the audio thread.
-		void stageMutes(const TrackMask& _mask);
+		void stageMutes(const TrackMask& _mask, bool _withPattern = false);
 		void cancelStagedMutes() { m_sequencer.cancelStagedMutes(); }
 		[[nodiscard]] bool mutesStaged() const { return m_sequencer.mutesStaged(); }
 		bool takeAppliedMutes(TrackMask& _mask)

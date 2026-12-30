@@ -50,7 +50,8 @@ as a standalone app, VST3 and AU on macOS (Windows x64 and Linux x64 builds exis
 ## Building
 
 CMake 3.22 or newer, a C++17 compiler; on macOS Xcode (the release build is universal), on Windows Visual
-Studio 2022 with WebView2, on Linux GCC 13 and webkit2gtk. Only two submodules remain (freetype and lunasvg):
+Studio 2022 with WebView2, on Linux GCC 13 and webkit2gtk. Three submodules remain (freetype, lunasvg and Ableton Link, which
+has one of its own):
 
 ```bash
 git clone --recurse-submodules https://github.com/radekdymacz/mdmm.git

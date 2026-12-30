@@ -62,7 +62,7 @@ namespace elektronData
 	bool MmPattern::operator==(const MmPattern& _o) const
 	{
 		return mmPatternRaw(*this) == mmPatternRaw(_o) && version == _o.version && revision == _o.revision
-			&& position == _o.position;
+			&& position == _o.position && more == _o.more;
 	}
 
 	std::optional<MmPattern> mmPatternFromRaw(const std::vector<uint8_t>& _raw, const uint8_t _position)

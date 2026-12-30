@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mdLinkSession.h"
 #include "mdKitTrace.h"
 #include "mdMidiIn.h"
 #include "mdMidiLearnCommands.h"
@@ -88,6 +89,12 @@ namespace mdJucePlugin
 
 	bool followsHost(AudioPluginAudioProcessor& _processor);
 	double hostBpmOf(AudioPluginAudioProcessor& _processor);
+	// Ableton Link: the standalone app's clock (null in a plug-in), its session logic on it, the sound card's latency
+	std::unique_ptr<LinkSession> makeLinkSession(AudioPluginAudioProcessor& _processor, std::function<void(const LinkSession::Value&)> _toDesk,
+		std::function<void(const LinkSession::Value&)> _toPage, std::function<void(const std::string&)> _log);
+	void setLinkLatency(AudioPluginAudioProcessor& _processor);
+	constexpr double g_linkMs = 64;
+	constexpr double g_linkLatencyMs = 1000;
 	// B-035: how the host runs the plug-in's audio, for the start-up card ({"type":"audioRun", ...}), once the
 	// processor has a second's sample; nothing before.
 	std::optional<elektronData::json::Value> audioRunOf(AudioPluginAudioProcessor& _processor);
@@ -427,6 +434,7 @@ namespace mdJucePlugin
 			m_choices = choices();
 			m_desk->setEngines(m_choices);
 			restoreSetup();
+			startLink();
 		}
 
 		void onPageMessage(const Value& _message) override
@@ -488,6 +496,12 @@ namespace mdJucePlugin
 				processor().setMixMeterWanted(m_mixMeters);
 				reply(_message, true, "");
 				break;
+			case Action::Link:
+			{
+				const auto why = m_link ? m_link->command(_message, linkFacts()) : std::string("LINK is the standalone app's: a plug-in follows its host.");
+				reply(_message, why.empty(), why);
+				break;
+			}
 			case Action::MemoryKeep:
 				processor().setKeepMachineMemory(_message.find("on")->asBool());
 				reply(_message, true, "");
@@ -573,6 +587,11 @@ namespace mdJucePlugin
 				}
 			}
 			m_followReady = ready;
+			// Ableton Link (the standalone app, mdLinkSession.h)
+			if(m_link && due(g_linkMs))
+				m_link->step(linkFacts(), sessionNowMs());
+			if(m_link && due(g_linkLatencyMs))
+				setLinkLatency(processor());
 			// B-035: while the machine starts (and for the first minute): the host's audio calls and the machine's
 			// speed, for the start-up card
 			if(m_desk->pageSeen() && due(g_audioRunMs) && (static_cast<double>(t) * g_stepMs < 60000 || !ready))
@@ -736,6 +755,45 @@ namespace mdJucePlugin
 			return nullptr;
 		}
 
+		// ---- Ableton Link (mdLinkSession.h) ----
+
+		void startLink()
+		{
+			m_link = makeLinkSession(processor(), [this](const Value& _m) { m_desk->onPageMessage(_m); }, [this](const Value& _m)
+			{
+				if(m_desk && m_desk->pageSeen())
+					toPage(_m);
+			}, [this](const std::string& _l) { log(_l); });
+			if(m_link)
+				m_desk->setFilter([this](const Value& _m)
+				{
+					m_link->passed(_m);
+					if(!m_link->on())
+						return false;
+					const auto a = m_link->take(_m, linkFacts());
+					if(a)
+						reply(_m, a->ok, a->note);
+					return a.has_value();
+				});
+		}
+
+		LinkSession::Facts linkFacts() const
+		{
+			LinkSession::Facts f;
+			f.ready = m_desk->lifecycle() == deskCore::Lifecycle::Ready;
+			f.wire = m_record->profile.wire;
+			f.plays = m_desk->isPlaying();
+			const auto st = m_desk->status();
+			if(const auto* c = st.find("hostClock"))
+				f.ownClock = c->isBool() && !c->asBool();
+			if(const auto* a = st.find("globalApplied"))
+				f.applied = !a->isBool() || a->asBool();
+			activeSync(m_desk->documents(), f);
+			return f;
+		}
+		// The active global's slot and clock settings: the model's
+		virtual void activeSync(const typename DeskT::Documents& _docs, LinkSession::Facts& _f) const = 0;
+
 		// The desk's edges that are the session's: the page and the project's setup (the device
 		// edge is the engine's adapter).
 		typename DeskT::Port port()
@@ -755,6 +813,8 @@ namespace mdJucePlugin
 			{
 				m_learn.publish();
 				m_hostTempo = {};
+				if(m_link)
+					m_link->pageOpened();
 				m_midiHeld = {};
 				m_memorySeen = 0;
 				m_plusDriveSeen = {};
@@ -1024,7 +1084,7 @@ namespace mdJucePlugin
 		{
 			using Work = SyxWork<DeskT>;
 			const auto r = Work::exportRequest(_request);
-			const auto write = [this, _file, all = r.all](const std::vector<uint8_t>& _bytes, const std::string& _words)
+			const auto write = [this, _file, r, all = r.all](const std::vector<uint8_t>& _bytes, const std::string& _words)
 			{
 				Value m = Value::object();
 				m.set("type", "syxExport");
@@ -1034,6 +1094,11 @@ namespace mdJucePlugin
 				m.set("text", ok ? "Wrote " + _file.getFileName().toStdString() + " (" + std::to_string(_bytes.size()) + " bytes): "
 					+ (all ? "every document the editor holds (" + _words + ")." : _words + ".")
 					: _bytes.empty() ? "Nothing to write: the editor holds none of what was chosen." : "The .syx could not be written.");
+				if(const auto left = Work::exportLeftOut(*m_desk, r); ok && !left.empty())
+				{
+					m.set("leftOut", left);
+					m.set("text", m.find("text")->asString() + " " + left);
+				}
 				toPage(m);
 			};
 			if(r.waves)
@@ -1097,6 +1162,7 @@ namespace mdJucePlugin
 		bool m_hostClockOn = true;	// review 1 (I-026): the machine follows the host's clock (its global's TEMPO IN EXT)
 		bool m_followReady = false;
 		HostTempo m_hostTempo;
+		std::unique_ptr<LinkSession> m_link;	// null: not the standalone app
 		bool m_mixMeters = false;	// I-032: the page shows Mix (its mixMeters command): mixLevels flow, the audio thread measures
 		// The +Drive panel opens or closes. A snapshot it loaded is another memory: after an ENTER there, the documents start over.
 		bool m_panelUsed = false;

@@ -295,6 +295,9 @@ namespace mmDesk
 		// clock, Start, Stop): GLOBAL › MIDI SYNC CLOCK IN and TRANSPORT IN on (raw 0x05 and 0x06, tempoSync and transportIn;
 		// as booted both are off). Nothing when it already does. Pure (measured: mmDeskFirmwareTest hostclock).
 		static std::optional<elektronData::MmGlobal> hostFollowing(const elektronData::MmGlobal& _global);
+		// Its clock settings as one number: +1 CLOCK IN, +2 TRANSPORT IN (3: it follows), and the global with them
+		static int syncIn(const elektronData::MmGlobal& _global);
+		static elektronData::MmGlobal withSyncIn(elektronData::MmGlobal _global, int _sync);
 		// The OS 1.32B machine table and enumerations as "mm-desk/catalogue".
 		static elektronData::json::Value catalogue();
 		// What a lifecycle state means for the user (machine.lifecycleText; also why a gated command waits).

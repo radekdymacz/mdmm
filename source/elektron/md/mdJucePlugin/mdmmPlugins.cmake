@@ -47,6 +47,7 @@ list(APPEND SOURCES
 	mdDeskSession.cpp mdDeskSession.h
 	mdMidiLearnCommands.cpp mdMidiLearnCommands.h
 	mdLearnRouter.cpp mdLearnRouter.h mdLearnTable.h
+	mdLinkClock.h mdLinkFollower.h mdLinkSession.h
 	mdControlKnobs.cpp mdControlKnobs.h
 	mdPageEditor.cpp mdPageEditor.h mdPageZoom.h mdEditorMenu.h mdNoticeBook.h mdDroppedFiles.h
 	mdRomInstall.cpp mdRomInstall.h
@@ -65,6 +66,7 @@ list(APPEND SOURCES
 	mdAudioMidiLink.cpp mdAudioMidiLink.h mdMidiPortRefusal.h mdMachineMidiOut.h mdMidiLoop.h mdMidiHotplug.h
 	mdMicPermission.h $<IF:$<PLATFORM_ID:Darwin>,mdMicPermission.mm,mdMicPermissionOther.cpp>
 	mdUpdater.cpp mdUpdater.h
+	mdFileActions.h mdFileMenu.h
 
 	skins/mdStudio/mdStudio.rml
 	skins/mdStudio/mdStudio.html
@@ -120,7 +122,7 @@ list(APPEND SOURCES
 	skins/shared/deskDocs.js
 	skins/shared/deskOverlay.js skins/shared/deskOverlayTest.js
 	skins/shared/deskGen.js skins/shared/deskGenTest.js skins/shared/deskGenBar.js skins/shared/deskGenBar.css skins/shared/deskGenDialog.css skins/shared/deskLaneShapes.js skins/shared/deskLaneShapesTest.js skins/shared/deskSoundLayout.js skins/shared/deskSoundLayoutTest.js skins/shared/deskSound.css
-	skins/shared/deskKeys.js skins/shared/deskKeysTest.js skins/shared/deskKeymapTest.js skins/shared/deskKeyView.js skins/shared/deskKeyView.css skins/shared/deskKeyViewTest.js skins/shared/deskSongSlots.js skins/shared/deskSongMarksTest.js skins/shared/deskSongSlots.css skins/shared/deskWhat.js skins/shared/deskWhat.css skins/shared/deskWhatTest.js skins/shared/deskShelf.js skins/shared/deskShelf.css skins/shared/deskShelfTest.js
+	skins/shared/deskKeys.js skins/shared/deskKeysTest.js skins/shared/deskKeymapTest.js skins/shared/deskKeyView.js skins/shared/deskKeyView.css skins/shared/deskKeyViewTest.js skins/shared/deskSongSlots.js skins/shared/deskSongMarksTest.js skins/shared/deskSongSlots.css skins/shared/deskWhat.js skins/shared/deskWhat.css skins/shared/deskWhatTest.js skins/shared/deskBeat.js skins/shared/deskBeatTest.js skins/shared/deskFiles.js skins/shared/deskFilesTest.js skins/shared/deskShelf.js skins/shared/deskShelf.css skins/shared/deskShelfTest.js
 	skins/shared/deskTogglePaint.js skins/shared/deskTogglePaintTest.js
 	skins/shared/deskSelect.js skins/shared/deskSelectTest.js
 	skins/shared/deskValueEdit.js skins/shared/deskValueEdit.css skins/shared/deskValueEditTest.js
@@ -160,7 +162,7 @@ option(MDMM_INSTALL_DEV_PLUGINS "Copy the built editors to ~/Library/Audio/Plug-
 set(MD_SHARED_PAGE_FILES
 	"skins/shared/deskModal.js" "skins/shared/deskMenu.js" "skins/shared/deskTransport.js" "skins/shared/deskCaps.js" "skins/shared/deskBoot.js" "skins/shared/deskSyx.js" "skins/shared/deskBridge.js"
 	"skins/shared/deskDrop.js" "skins/shared/deskDocs.js" "skins/shared/deskOverlay.js" "skins/shared/deskGen.js" "skins/shared/deskGenBar.js" "skins/shared/deskLaneShapes.js" "skins/shared/deskSoundLayout.js"
-	"skins/shared/deskKeys.js" "skins/shared/deskKeyView.js" "skins/shared/deskSongSlots.js" "skins/shared/deskWhat.js" "skins/shared/deskShelf.js" "skins/shared/deskTogglePaint.js" "skins/shared/deskSelect.js" "skins/shared/deskValueEdit.js"
+	"skins/shared/deskKeys.js" "skins/shared/deskKeyView.js" "skins/shared/deskSongSlots.js" "skins/shared/deskWhat.js" "skins/shared/deskBeat.js" "skins/shared/deskFiles.js" "skins/shared/deskShelf.js" "skins/shared/deskTogglePaint.js" "skins/shared/deskSelect.js" "skins/shared/deskValueEdit.js"
 	"skins/shared/deskAudio.js" "skins/shared/deskGlobal.js" "skins/shared/deskCompat.js" "skins/shared/deskZoom.js" "skins/shared/deskAbout.js" "skins/shared/deskCpu.js" "skins/shared/deskVolume.js" "skins/shared/deskTopFit.js" "skins/shared/deskTrig.js")
 file(GLOB MD_SKIN_ASSETS CONFIGURE_DEPENDS
 	"skins/mdStudio/*.rml" "skins/mdStudio/*.html" "skins/mdStudio/mdDesk.css" "skins/mdStudio/*.js"
@@ -194,7 +196,7 @@ set(MM_NODE_TESTS "skins/mmStudio/mmConvertTest.js" "skins/mmStudio/mmKeysTest.j
 set(SHARED_NODE_TESTS "skins/shared/deskGenTest.js" "skins/shared/deskOverlayTest.js" "skins/shared/deskBridgeTest.js"
 	"skins/shared/deskTogglePaintTest.js" "skins/shared/deskSongMarksTest.js" "skins/shared/deskSelectTest.js" "skins/shared/deskKeysTest.js" "skins/shared/deskModalTest.js" "skins/shared/deskMenuTest.js" "skins/shared/deskTransportTest.js" "skins/shared/deskCompatTest.js"
 	"skins/shared/deskKeymapTest.js" "skins/shared/deskKeyViewTest.js" "skins/shared/deskAboutTest.js" "skins/shared/deskCpuTest.js" "skins/shared/deskVolumeTest.js"
-	"skins/shared/deskSyxTest.js" "skins/shared/deskDropTest.js" "skins/shared/deskSoundLayoutTest.js" "skins/shared/deskWhatTest.js" "skins/shared/deskShelfTest.js" "skins/shared/deskBootTest.js"
+	"skins/shared/deskSyxTest.js" "skins/shared/deskDropTest.js" "skins/shared/deskSoundLayoutTest.js" "skins/shared/deskWhatTest.js" "skins/shared/deskBeatTest.js" "skins/shared/deskFilesTest.js" "skins/shared/deskShelfTest.js" "skins/shared/deskBootTest.js"
 	"skins/shared/deskJourneyTiersTest.js" "skins/shared/deskValueEditTest.js")
 foreach(test ${MD_NODE_TESTS} ${MD_SELF_TESTS} ${MM_SELF_TESTS} ${MM_NODE_TESTS} ${SHARED_NODE_TESTS} ${MD_SHARED_PAGE_FILES})
 	if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${test}")
@@ -256,6 +258,7 @@ unset(_mdmmKey)
 #   g_dataFolderVendor), and the VST3 class IDs and AU codes come from the codes below, not from names;
 # - the microphone prompt's text and the Bluetooth one (B-155: CoreMIDI's Bluetooth pairing window takes the app down on
 #   macOS without NSBluetoothAlwaysUsageDescription in the Info.plist);
+# - the local network prompt's text (Ableton Link in the standalone apps finds the others on the network, macOS 15 asks);
 # - the LV2 URI as it was with the old product name (it would otherwise follow the name).
 foreach(_mdmmTarget md mm)
 	string(TOUPPER "${_mdmmTarget}" _mdmmUpper)
@@ -268,6 +271,7 @@ foreach(_mdmmTarget md mm)
 		MICROPHONE_PERMISSION_TEXT "${MDMM_PRODUCT_NAME_${_mdmmUpper}} uses audio input to process external instruments."
 		BLUETOOTH_PERMISSION_ENABLED TRUE
 		BLUETOOTH_PERMISSION_TEXT "${MDMM_PRODUCT_NAME_${_mdmmUpper}} connects to Bluetooth MIDI devices (keyboards, controllers)."
+		PLIST_TO_MERGE "<plist><dict><key>NSLocalNetworkUsageDescription</key><string>${MDMM_PRODUCT_NAME_${_mdmmUpper}} finds Ableton Live and other Link apps on your network.</string></dict></plist>"
 		LV2URI "http://theusualsuspects.lv2/Gearmulator${_mdmmUpper}")
 endforeach()
 unset(_mdmmTarget)
@@ -288,9 +292,24 @@ set(GEARMULATOR_PLUGIN_BUNDLE_ID_mmJucePlugin "com.nativekloud.monomachine-edito
 set(GEARMULATOR_PLUGIN_MANUFACTURER_CODE_mdJucePlugin "${MDMM_AU_MANUFACTURER}")
 set(GEARMULATOR_PLUGIN_MANUFACTURER_CODE_mmJucePlugin "${MDMM_AU_MANUFACTURER}")
 
+# Ableton Link (source/3rdparty/link, GPL-2.0-or-later) for the standalone apps' SYNC (mdLinkClock.h): header only, and
+# only mdLinkClock.cpp sees it and its asio.
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../3rdparty/link/modules/asio-standalone/include/asio.hpp")
+	message(FATAL_ERROR "source/3rdparty/link is not there: git submodule update --init --recursive")
+endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/../../../3rdparty/link/AbletonLinkConfig.cmake")
+add_library(mdLink STATIC mdLinkClock.cpp mdLinkClock.h mdLinkFollower.h)
+target_link_libraries(mdLink PRIVATE Ableton::Link)
+target_include_directories(mdLink PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+set_target_properties(mdLink PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "Elektron")
+if(WIN32)
+	target_compile_definitions(mdLink PRIVATE _WIN32_WINNT=0x0A00 NOMINMAX)
+	target_link_libraries(mdLink PRIVATE avrt iphlpapi ws2_32)	# avrt: Link asks for its thread's priority and names no library
+endif()
+
 function(mdmm_plugin_targets)
 	foreach(plugin_target mdJucePlugin mmJucePlugin)
-		target_link_libraries(${plugin_target} PRIVATE elektronData mdDataLink mdDesk mmDesk deskHost deskWire mdNative)
+		target_link_libraries(${plugin_target} PRIVATE elektronData mdDataLink mdDesk mmDesk deskHost deskWire mdNative mdLink)
 		if(APPLE)
 			target_link_libraries(${plugin_target} PRIVATE "-framework AVFoundation")	# mdMicPermission.mm
 		endif()
@@ -603,6 +622,23 @@ function(mdmm_plugin_targets)
 	set_tests_properties(mdMidiHotplugTest PROPERTIES LABELS "UnitTest")
 	set_property(TARGET mdMidiHotplugTest PROPERTY FOLDER "Elektron/test")
 
+	# Ableton Link: when the machine starts, stops and how it holds the session's beat (pure; no ROM, no network)
+	add_executable(mdLinkFollowerTest mdLinkFollowerTest.cpp mdLinkFollower.h)
+	add_test(NAME mdLinkFollowerTest COMMAND mdLinkFollowerTest)
+	set_tests_properties(mdLinkFollowerTest PROPERTIES LABELS "UnitTest")
+	set_property(TARGET mdLinkFollowerTest PROPERTY FOLDER "Elektron/test")
+
+	# Ableton Link: LINK on and off, the global set and set back, the page's transport (mdLinkSession.h), and two clocks on
+	# this computer's own network (skipped where there is none)
+	add_executable(mdLinkClockTest mdLinkClockTest.cpp mdLinkSession.h)
+	target_link_libraries(mdLinkClockTest PRIVATE mdLink deskCore elektronData juce_plugin_modules)
+	target_include_directories(mdLinkClockTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdLinkClockTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mdLinkClockTest COMMAND mdLinkClockTest)
+	set_tests_properties(mdLinkClockTest PROPERTIES LABELS "UnitTest" SKIP_RETURN_CODE 77 TIMEOUT 120
+		RESOURCE_LOCK AbletonLink)
+	set_property(TARGET mdLinkClockTest PROPERTY FOLDER "Elektron/test")
+
 	# 0.8 (I-053): the link's hot-plug callback republishes the document and logs the plugs (fake port lists; no ROM)
 	add_executable(mdAudioMidiLinkTest mdAudioMidiLinkTest.cpp)
 	target_link_libraries(mdAudioMidiLinkTest PRIVATE
@@ -777,6 +813,8 @@ function(mdmm_plugin_targets)
 		set_tests_properties(deskVolumePageTest PROPERTIES LABELS "UnitTest;Page" TIMEOUT 60)
 		# 0.6 wave 4: COPY / PASTE / CLEAR what (the dialog, the remembered ticks, the go key's words, both pages load it)
 		add_test(NAME deskWhatPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskWhatTest.js)
+		add_test(NAME deskBeatPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskBeatTest.js)
+		add_test(NAME deskFilesPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskFilesTest.js)
 		add_test(NAME deskShelfPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskShelfTest.js)
 		add_test(NAME deskBootPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskBootTest.js)
 		set_tests_properties(deskWhatPageTest PROPERTIES LABELS "UnitTest;Page" TIMEOUT 60)
@@ -923,6 +961,8 @@ function(mdmm_plugin_targets)
 	foreach(m md mm)
 		add_test(NAME mdSessionNoRomTest_${m} COMMAND mdSessionNoRomTest ${m})
 		set_tests_properties(mdSessionNoRomTest_${m} PROPERTIES LABELS "Integration" TIMEOUT 120)
+		add_test(NAME mdSessionNoRomSilentTest_${m} COMMAND mdSessionNoRomTest ${m} silent)
+		set_tests_properties(mdSessionNoRomSilentTest_${m} PROPERTIES LABELS "Integration" TIMEOUT 120)
 		add_test(NAME mdSessionNoRomManageFirmwareTest_${m} COMMAND mdSessionNoRomTest ${m} manage)
 		set_tests_properties(mdSessionNoRomManageFirmwareTest_${m} PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 400)
 		add_test(NAME mdSessionNoRomChoiceFirmwareTest_${m} COMMAND mdSessionNoRomTest ${m} choice)
@@ -930,6 +970,46 @@ function(mdmm_plugin_targets)
 		add_test(NAME mdSessionNoRomInstallFirmwareTest_${m} COMMAND mdSessionNoRomTest ${m} install)
 		set_tests_properties(mdSessionNoRomInstallFirmwareTest_${m} PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 300)
 	endforeach()
+
+	# Ableton Link through both whole editors on our own engine, in one session on this computer (no ROM; skipped where
+	# they do not find each other)
+	add_executable(mdLinkEngineTest mdLinkEngineTest.cpp)
+	target_link_libraries(mdLinkEngineTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdLinkEngineTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdLinkEngineTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mdLinkEngineTest COMMAND mdLinkEngineTest)
+	set_tests_properties(mdLinkEngineTest PROPERTIES LABELS "Integration" SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE
+		RESOURCE_LOCK AbletonLink)
+	add_test(NAME mdLinkEngineFirmwareTest COMMAND mdLinkEngineTest firmware)
+	set_tests_properties(mdLinkEngineFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 600 RUN_SERIAL TRUE
+		RESOURCE_LOCK AbletonLink)
+	set_property(TARGET mdLinkEngineTest PROPERTY FOLDER "Elektron/test")
+
+	# T7-T16 of our own engine through the whole Monomachine app: a note on track 12, saved, opened again (no ROM)
+	add_executable(mmMoreTracksSessionTest mmMoreTracksSessionTest.cpp)
+	target_link_libraries(mmMoreTracksSessionTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mmMoreTracksSessionTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mmMoreTracksSessionTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mmMoreTracksSessionTest COMMAND mmMoreTracksSessionTest)
+	set_tests_properties(mmMoreTracksSessionTest PROPERTIES LABELS "Integration" TIMEOUT 180)
+	set_property(TARGET mmMoreTracksSessionTest PROPERTY FOLDER "Elektron/test")
+
+	# Ableton Link and the ROM's Monomachine: PLAY at any time after LINK on (its new GLOBAL is stored seconds before the machine
+	# runs on it). Skips (77) without GEARMULATOR_MM_FIRMWARE_BIN, and with another Link app on the network.
+	add_executable(mdLinkFirmwareTest mdLinkFirmwareTest.cpp)
+	target_link_libraries(mdLinkFirmwareTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdLinkFirmwareTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdLinkFirmwareTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mdLinkFirmwareTest COMMAND mdLinkFirmwareTest)
+	set_tests_properties(mdLinkFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1200 RUN_SERIAL TRUE
+		RESOURCE_LOCK AbletonLink)
+	set_property(TARGET mdLinkFirmwareTest PROPERTY FOLDER "Elektron/test")
 
 	# What a DAW can map (Ableton Configure, a Rack macro, Push): the host parameter list and a page edit as
 	# begin / value / end on the message thread. No ROM.

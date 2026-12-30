@@ -1,15 +1,17 @@
 // The MD and MM standalones use the shared native-window application
-// (jucePluginEditorLib/standaloneApp.h): native title bar, menu bar menus. On macOS they add
+// (jucePluginEditorLib/standaloneApp.h): native title bar, menu bar menus, and the File menu (mdFileMenu.h). On macOS they add
 // the Record menu (mdRecordMenu.h), which only the _Standalone targets build and link: this
 // file's object is pulled into the app alone (nothing in a plug-in names juce_CreateApplication).
 #if JucePlugin_Build_Standalone && JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP
 #ifdef __APPLE__
 #include "mdBackgroundRun.h"	// first: the JUCE plug-in headers define Component as a macro
 #endif
+#include "mdPageEditor.h"	// before standaloneApp.h too: juceUiLib/messageBox.h names juce::Component
 #include "jucePluginEditorLib/standaloneApp.h"
 
 #include "mdAbout.h"
 #include "mdAudioMidiLink.h"
+#include "mdFileMenu.h"
 #include "mdPluginProcessor.h"
 #include "mdSettingsMigration.h"
 #include "mdUpdater.h"
@@ -72,6 +74,8 @@ namespace mdJucePlugin
 					juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::NoIcon,
 						juce::String::fromUTF8(about::title(mm).c_str()), juce::String::fromUTF8(about::text().c_str()));
 				});
+				m_files = std::make_unique<FileMenu>(_window, mm, static_cast<const void*>(dynamic_cast<const AudioPluginAudioProcessor*>(p)));
+				_window.setFileMenu([this] { return m_files ? m_files->menu() : juce::PopupMenu(); });
 			}
 #if JUCE_MAC
 			// the journeys on a person's Mac: out of their way (mdBackgroundRun.h)
@@ -91,16 +95,18 @@ namespace mdJucePlugin
 			mdJucePlugin::AudioMidiLink::patchSavedSettings(_settings);
 		}
 
-#if JUCE_MAC
 		void windowClosing(jucePluginEditorLib::StandaloneWindow&) override
 		{
+			m_files.reset();
+#if JUCE_MAC
 			if(m_record)
 				m_record->close();
 			m_record.reset();
-		}
 #endif
+		}
 
 	private:
+		std::unique_ptr<FileMenu> m_files;
 #if JUCE_MAC
 		std::unique_ptr<RecordMenu> m_record;
 #endif

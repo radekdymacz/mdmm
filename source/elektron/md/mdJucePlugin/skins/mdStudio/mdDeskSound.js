@@ -82,7 +82,7 @@ function renderSound() {
 			plot: sndPlot(`<canvas class="ed" data-ed="lmotion" aria-label="The LFO across one bar. Drag the dot for SPD and DEPTH."></canvas>`, SND_TIP.lmotion),
 			body: `<div class="sgline">${pc("lfo", "SPD", { color: SND_COL.lfo })}${clipGap("lfo", "SPD", "DEPTH")}${pc("lfo", "DEPTH", { color: SND_COL.lfo })}<span class="seg" data-set="upd" data-lgf="UPDTE" title="UPDTE: FREE runs on, TRIG restarts it on every trig, HOLD keeps the value a trig takes">${["FREE", "TRIG", "HOLD"].map(u => `<button data-v="${u}" aria-pressed="${l.UPDTE === u}">${u}</button>`).join("")}</span></div>` },
 		{ key: "ltarget", title: "LFO target", g: "lfo", knobs: [], w: 2, tagTip: lfoTip,
-			body: `<div class="sgsel" title="The parameter this LFO moves: a track, then one of its parameters"><span class="lgw" data-lgf="TRCK"><select id="lfoT">${V.tracks.map((x, i) => `<option value="${i}" ${i === l.TRCK ? "selected" : ""}>T${i + 1} ${x.name}</option>`).join("")}</select></span><span class="lgw" data-lgf="PARAM"><select id="lfoP">${params(l.TRCK).map(p => `<option ${p === l.PARAM ? "selected" : ""}>${p}</option>`).join("")}</select></span></div>` },
+			body: `<div class="sgsel${performance.now() - lfoTook < 900 ? " took" : ""}" title="The parameter this LFO moves: a track, then one of its parameters. While DEPTH is 0 it follows the value you move"><span class="lgw" data-lgf="TRCK"><select id="lfoT">${V.tracks.map((x, i) => `<option value="${i}" ${i === l.TRCK ? "selected" : ""}>T${i + 1} ${x.name}</option>`).join("")}</select></span><span class="lgw" data-lgf="PARAM"><select id="lfoP">${params(l.TRCK).map(p => `<option ${p === l.PARAM ? "selected" : ""}>${p}</option>`).join("")}</select></span></div>` },
 		{ key: "rel", title: "Relations", g: "kit", knobs: [], w: 2, tagTip: "Kit relations: EDIT KIT → RELATE",
 			body: `<div class="sgsel pair"><label title="Mute group: this track's trig mutes the chosen track, as open and closed hihats.">Mute${relSel("mg", "muteGroup", "mutes")}</label>
 			<label title="Trig group: this track's trig also trigs the chosen track. Trig relations do not chain.">Trig${relSel("tg", "trigGroup", "trigs")}</label></div>` }];
@@ -117,10 +117,34 @@ function clickShape(e) {
 	const sh = e.target.closest("[data-shape]"); if (!sh) return false;
 	sendLfo(S.sel, sh.dataset.slot, +sh.dataset.shape); $$(`[data-slot="${sh.dataset.slot}"]`).forEach(b => b.setAttribute("aria-pressed", b === sh)); redraw(); return true;
 }
+/* The value moved last is the target of the track's LFO while that LFO is free, so raising its DEPTH is the next and
+   only step. Free: DEPTH is 0, no lock and no MIDI mapping moves DEPTH, and the target was not picked by hand. Only on
+   the Kit page, where the change is seen; it belongs to the undo step of the move. */
+let lfoTook = -1e9;	/* when the target last followed: a render meanwhile keeps the lists lit */
+const lfoPicked = new Set(), lfoKey = t => V.kit + ":" + t;
+function lfoWants(t, g, n) {
+	const tr = V.tracks[t], l = tr && tr.lfo;
+	if (S.ws !== "sound" || t !== S.sel || !l || (g === "rt" && LFO_RT.includes(n)) || !params(t).includes(n)) return false;
+	if (l.DEPTH || lfoPicked.has(lfoKey(t)) || (l.TRCK === t && l.PARAM === n)) return false;
+	const pi = Enums().lfoParams.DEPTH, at = V.locks.get(lk(t, lfoRtName("DEPTH", t)));
+	return !(at && at.size) && !(Docs.learn?.mappings || []).some(m => m.t === t && m.i === pi);
+}
+function lfoFollow(t, g, n) {
+	if (!lfoWants(t, g, n)) return;
+	if (V.tracks[t].lfo.TRCK !== t) sendLfo(t, "TRCK", t);
+	sendLfo(t, "PARAM", n);
+	lfoTook = performance.now();
+	/* the two lists in place (a render would end the drag), lit for a moment */
+	const T = $("#lfoT"), P = $("#lfoP"); if (!T || !P) return;
+	T.value = t; P.innerHTML = params(t).map(p => `<option ${p === n ? "selected" : ""}>${p}</option>`).join("");
+	for (const s of [T, P]) { if (s.nextElementSibling?.classList.contains("kselbtn")) s.nextElementSibling.remove(); delete s.dataset.k; }
+	const box = T.closest(".sgsel"); enhanceSelects(box); box.classList.add("took");
+}
 /* the LFO's target and the track's relations */
 document.addEventListener("change", e => {
 	const id = e.target.id, v = e.target.value; if (id !== "lfoT" && id !== "lfoP" && id !== "mg" && id !== "tg") return;
 	const l = V.tracks[S.sel].lfo;
+	if (id === "lfoT" || id === "lfoP") lfoPicked.add(lfoKey(S.sel));
 	if (id === "lfoT") { const p = params(+v).includes(l.PARAM) ? l.PARAM : params(+v)[0]; sendLfo(S.sel, "TRCK", +v); sendLfo(S.sel, "PARAM", p); renderSound(); enhanceSelects($("#main")); }
 	if (id === "lfoP") sendLfo(S.sel, "PARAM", v);
 	if (id === "mg") sendGroup(S.sel, "mute", v === "" ? null : +v);

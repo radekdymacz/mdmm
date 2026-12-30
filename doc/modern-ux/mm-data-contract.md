@@ -165,7 +165,7 @@ read back, `working` = the current kit's working copy, `doc`), `telemetry` (`ste
 `playing`, at most every 25 ms, `record`: `off`, `grid`, `live` or `null`, and `songRow`: the song
 row the sequencer plays, 0-based, RAM 0x2bdba1, or `null` where the engine cannot read it; the
 transport is only here, never in the machine document), `host` (`bpm`, `follows`: in a DAW the host's
-tempo, also while it is stopped; see the Machinedrum's data-contract.md, B-030), `audioRun` (B-035: the host's
+tempo, also while it is stopped; see the Machinedrum's data-contract.md, B-030), `link` (Ableton Link in the standalone app; the same file), `audioRun` (B-035: the host's
 audio calls and the machine's speed while it starts; see data-contract.md), `cpuLoad` (I-018: the top bar's CPU meter and its popover, every 250 ms; see data-contract.md), `outputLevel` (I-021: the LCD's output meter and volume, every 250 ms; set with `outputGain`; see data-contract.md), `midiIn` (0.6: a note on from outside; the MM page does not read it; see data-contract.md), `mixLevels` (0.8, I-032: the output pair meters on the Mix page, every 40 ms between `mixMeters` on and off; see data-contract.md), `midiStats` (0.8: the MIDI monitor's counts once a second; the page does not read it yet; see data-contract.md), `midiHeld` (0.6, B-062, I-002: the notes held from outside, lit on the Perform keyboard; see data-contract.md), `lcd` (the firmware's 128 x 64 LCD as 2048 hex
 digits, row by row, MSB = left pixel, while the engine is not ready),
 `catalogue` (the machines, the fixed pages, the enumerations, and since B-049 `ampEnvelope`: the AMPLIFICATION
@@ -202,7 +202,8 @@ the six MIDI sequencer tracks. Values in firmware units.
   `pasteRow`, as the Machinedrum's (`deskCore/deskEdits.h`): loop, jump and halt targets follow their rows, END stays
   last, 200 rows; the bytes after END stay where they are.
 - The library (stored slots): `kitCopy`, `kitPaste`, `kitCopyTo` (`from`, `to`), `kitClear`, `kitRename` (a stored
-  kit; `kitName` renames the kit that plays), `patCopy`, `patPaste`, `patCopyTo`, `patClear`, as the Machinedrum's.
+  kit; `kitName` renames the kit that plays), `patCopy`, `patPaste`, `patCopyTo`, `patClear`, `kitStarter` (`k`, `set`,
+  `name`: a sound set's kit, `catalogue.starters`), as the Machinedrum's.
   A copy of the kit that plays copies what it sounds like; a kit written into its slot is loaded too (LOAD KIT). A
   cleared kit is six GND-SIN tracks at their start without a name; a cleared pattern has no notes, slides or locks
   (length, speed, swing, arpeggiator, transposes and its kit link stay). The machine asks first (`clearSlot`;
@@ -229,6 +230,20 @@ went; a second `noteOn` of a sounding pitch ends it first; other pitches sound t
 change no document. The on-screen keyboard's MULTI TRIG / MULTI MAP keys and the joystick still go as
 the plug-in's `midi` messages. Over HW MIDI `play` asks first (`transportIgnore`) while the active global's CONTROL IN TRANSPORT
 is IGNORE; confirmed, it writes TRANSPORT ACCEPT (a global dump, so it waits for SYSEX RECV).
+
+### 4.6 Tracks 7-16 (our own engine only)
+
+`capabilities.values.tracks` is 16 on our engine and 6 on the ROM and HW MIDI. The document's six-track part never changes;
+the rest is in `more`, absent while nothing is on it: `more[0]` is T7-T12 and `more[1]` T13-T16 (its last two tracks are not used).
+
+- Pattern and kit: a layer has the members of a document's tracks, with 62 lock rows and 192 chord notes of its own.
+- Song row: `more: [{mutes, trackTranspose[6]}, ...]`.
+- Machine document: `mutes.more`, bit n = track 12 + n; `focus` can be 12-21.
+- A track number in an edit, a command and the page: 0-5 synth, 6-11 MIDI, **12-21 = T7-T16** (`mmLayers.h`).
+- SysEx: a plain dump is T1-T6. All of a document is our own message `F0 7D 4D 4D <kind> ... F7`; a machine ignores it, and an
+  export for the machine leaves it out and says so (`leftOut`).
+- The engine's state keeps the plain dump in its chunk (`D`, `K`, `G`) and the full one after it in the small letter, so a
+  version from before the layers plays T1-T6.
 
 ## 5. Hardware limits (`validate`)
 

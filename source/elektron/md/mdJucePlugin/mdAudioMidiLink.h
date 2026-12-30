@@ -76,6 +76,9 @@ namespace mdJucePlugin
 		using PortList = std::function<std::vector<midiHotplug::Port>()>;
 		void setPortLists(PortList _inputs, PortList _outputs);
 
+		// The standalone's sound card: from the block's time to its sound, as the driver reports it. 0 in a plug-in.
+		static double outputLatencySeconds(const juce::AudioProcessor& _processor);
+
 		bool standalone() const { return holder() != nullptr; }
 		// The standalone's audio and MIDI devices in one line: the driver, the device, its rate and buffer, running or
 		// not, the MIDI inputs (on or off) and the output. Empty in a plug-in (the host owns them).

@@ -15,6 +15,11 @@
    rowToFw(rowToPage(row), row) == row for every factory and programmed song
    (mmConvertTest.js).
 
+   Track numbers, everywhere: 0-5 the synth tracks, 6-11 the MIDI sequencer tracks, 12-21 T7-T16, which only our
+   own engine plays (elektronData/mmLayers.h). The documents keep T7-T16 in `more`, two documents of six tracks
+   (the last two not used; not there: nothing on T7-T16 yet). `tracks` of the page's kit is kept by track number,
+   so with sixteen tracks it has no entries 6-11.
+
    Depends on the mockup's tables: MACH, PAGES, EN, INPUTS, machName, clamp. The enumeration
    counts (which values are list indices, and how many) are the catalogue's (useCatalogue): the
    plug-in's one table (MmModel::catalogue), given before any document is converted.
@@ -92,27 +97,37 @@ const MmConvert = (() => {
 	const machineName = id => ID2M[id] ?? null;
 	const bit = (mask, t) => (mask >> t) & 1;
 
+	/* ---------------- T7-T16 ---------------- */
+	const FIRST = 12, END = 22;	// T7 and the end
+	const isSynth = t => t < 6 || t >= FIRST;
+	/* a document's part with track t, and t's place there: the document itself, or a layer of its `more` */
+	const partOf = (d, t) => t < FIRST ? d : d.more?.[Math.floor((t - FIRST) / 6)];
+	const placeIn = t => t < FIRST ? t : (t - FIRST) % 6;
+	/* the layers with the number of their first track: [part, first] (`all`: the engine plays sixteen tracks) */
+	const partsOf = (d, all, blank) => all ? [[d, 0], [d.more?.[0] ?? blank(), FIRST], [d.more?.[1] ?? blank(), FIRST + 6]] : [[d, 0]];
+	/* what T7-T16 are without a `more` (mmBlankLayer): a Ground sine each, no steps */
+	const LFO0 = [0, 64, 0, 0, 0, 64, 0, 0];	// DEST 4 of 8: 2OCT
+	const blankTrack = () => ({
+		machine: MACH["GND-SIN"].id, input: null, outputs: 1, trigPos: null,
+		pages: [[...synDefaults("GND-SIN")], [0, 0, 64, 64, 64, 64, 64, 0], [0, 127, 0, 0, 0, 32, 64, 64], [64, 64, 0, 64, 64, 28, 0, 127], LFO0, LFO0, LFO0, [6, 100, 64, 0, 0, 0, 0, 0]],
+		assign: { page: Array(12).fill(0), dest: [1, ...Array(11).fill(0)], add: [63, ...Array(11).fill(0)] }
+	});
+	const blankKit = () => ({
+		levels: Array(6).fill(100), tracks: Array.from({ length: 6 }, blankTrack),
+		trackMasks: { mirror: 0, hpf: 0, lpf: 0, portamento: 0, legatoAmp: 0, legatoFilter: 0, legatoLfo: 0 }
+	});
+	const ODD = Array.from({ length: 32 }, (_, k) => k * 2 + 1);
+	const blankPattern = () => ({
+		tracks: Array.from({ length: 6 }, () => ({ trig: [], amp: [], filter: [], lfo: [], noteOff: [], notes: [], chord: [], slide: [], swing: ODD, transpose: 0, scale: 0, key: 0,
+			arp: { mode: 0, play: 0, speed: 5, range: 0, ojmp: 0, trigs: 7, length: 8, steps: Array(16).fill(64) } })),
+		chordNotes: [], locks: []
+	});
+
 	/* ---------------- kit ---------------- */
-	/* -> the page's kit (captureKit() shape). `global` gives the MIDI tracks' channel and CCs. */
-	function kitToPage(d, global) {
-		const M = d.trackMasks;
-		const tracks = d.tracks.map((x, t) => {
-			const m = machineName(x.machine) ?? "GND-GND";
-			const v = {};
-			PAGES.forEach((pg, p) => v[pg] = x.pages[p].map((r, i) => valueToPage(m, pg, i, r)));
-			const tabs = {};
-			TABS.forEach(([tab, src]) => tabs[tab] = [0, 1].map(r => {
-				const k = src * 2 + r;
-				return { pg: x.assign.page[k], d: x.assign.dest[k], add: cl(x.assign.add[k] + 64) };
-			}));
-			return {
-				m, name: machName(m), v, lev: d.levels[t],
-				out: { AB: !!(x.outputs & 1), CD: !!(x.outputs & 2), EF: !!(x.outputs & 4) },
-				inp: x.input == null ? null : INPUTS[x.input] ?? INPUTS[0], trigpos: x.trigPos ?? null, port: bit(M.portamento, t) ? 0 : 1,
-				leg: { amp: bit(M.legatoAmp, t), flt: bit(M.legatoFilter, t), lfo: bit(M.legatoLfo, t) },
-				assign: { mirr: !!bit(M.mirror, t), hpf: !!bit(M.hpf, t), lpf: !!bit(M.lpf, t), tabs }
-			};
-		});
+	/* -> the page's kit (captureKit() shape). `global` gives the MIDI tracks' channel and CCs; `all`: with T7-T16. */
+	function kitToPage(d, global, all) {
+		const tracks = [];
+		for (const [part, first] of partsOf(d, all, blankKit)) part.tracks.forEach((x, t) => { if (first + t < END) tracks[first + t] = kitTrack(part, x, t, first); });
 		const midi = d.tracks.map((x, t) => ({
 			v: { MID: [...x.pages[7]] },
 			cc: global ? [...global.midiSeq.ccs[t]] : [1, 2, 7, 10],
@@ -125,10 +140,29 @@ const MmConvert = (() => {
 		const multi = mt ? { mode: mt.mode, splitKey: mt.splitKey, splitTrack: mt.splitTrack + 1, timing: mt.timing } : undefined;
 		return { tracks, midi, multi, menv: { ATK: e[0], DEC: e[1], SUS: e[2], REL: e[3], PORT: e[4] } };
 	}
+	/* track t of a part of the kit. T7-T16's trig position is a place among the sixteen (0-15): here its track number */
+	function kitTrack(d, x, t, first) {
+		const M = d.trackMasks, to = x.trigPos ?? null;
+		const m = machineName(x.machine) ?? "GND-GND";
+		const v = {};
+		PAGES.forEach((pg, p) => v[pg] = x.pages[p].map((r, i) => valueToPage(m, pg, i, r)));
+		const tabs = {};
+		TABS.forEach(([tab, src]) => tabs[tab] = [0, 1].map(r => {
+			const k = src * 2 + r;
+			return { pg: x.assign.page[k], d: x.assign.dest[k], add: cl(x.assign.add[k] + 64) };
+		}));
+		return {
+			m, name: machName(m), v, lev: d.levels[t],
+			out: { AB: !!(x.outputs & 1), CD: !!(x.outputs & 2), EF: !!(x.outputs & 4) },
+			inp: x.input == null ? null : INPUTS[x.input] ?? INPUTS[0], trigpos: first && to > 5 ? to + 6 : to, port: bit(M.portamento, t) ? 0 : 1,
+			leg: { amp: bit(M.legatoAmp, t), flt: bit(M.legatoFilter, t), lfo: bit(M.legatoLfo, t) },
+			assign: { mirr: !!bit(M.mirror, t), hpf: !!bit(M.hpf, t), lpf: !!bit(M.lpf, t), tabs }
+		};
+	}
 	const kitName = d => d.nameBytes && /^ff/i.test(d.nameBytes) ? "" : d.name;
 	/* An unused slot: the firmware marks it with a first name byte of 0xff. A cleared kit is empty too (no name, six
-	   GND-SIN tracks); any other kit without a name is a kit. */
-	const kitEmpty = d => !!(d.nameBytes && /^ff/i.test(d.nameBytes)) || (!d.name.trim() && (d.tracks || []).every(t => machineName(t.machine) === "GND-SIN"));
+	   GND-SIN tracks, or sixteen); any other kit without a name is a kit. */
+	const kitEmpty = d => !!(d.nameBytes && /^ff/i.test(d.nameBytes)) || (!d.name.trim() && [d, ...(d.more || [])].every(p => (p.tracks || []).every(t => machineName(t.machine) === "GND-SIN")));
 
 	/* ---------------- pattern ---------------- */
 	function arpToPage(a, synth) {
@@ -145,16 +179,18 @@ const MmConvert = (() => {
 		const [t, pid] = k.split("|"), [pg, i] = pid.split(".");
 		return pg === "MID" ? { track: +t - 6, page: 7, param: +i } : { track: +t, page: PAGES.indexOf(pg), param: +i };
 	}
-	const hasTrigs = d => d.tracks.some(x => x.trig.length || x.amp.length || x.filter.length || x.lfo.length)
+	const hasTrigs = d => [d, ...(d.more || [])].some(p => p.tracks.some(x => x.trig.length || x.amp.length || x.filter.length || x.lfo.length))
 		|| d.midiTracks.some(x => x.trig.length);
 
-	/* -> the page's pattern (capturePat() shape). `kit` (a page kit) names the machines for the locks. */
-	function patternToPage(d, kit) {
-		const tr = [];
-		d.tracks.forEach((x, t) => {
+	/* -> the page's pattern (capturePat() shape; `tr` by track number). `kit` (a page kit) names the machines for the
+	   locks; `all`: with T7-T16. */
+	function patternToPage(d, kit, all) {
+		const tr = [], parts = partsOf(d, all, blankPattern);
+		for (const [part, first] of parts) part.tracks.forEach((x, t) => {
+			if (first + t >= END) return;
 			const T = new Set(x.trig), A = new Set(x.amp), F = new Set(x.filter), L = new Set(x.lfo), O = new Set(x.noteOff);
 			const N = new Map(x.notes), C = new Set(x.chord), chord = {};
-			d.chordNotes.forEach(([ct, s, n]) => { if (ct === t) (chord[s] = chord[s] || []).push(n); });
+			part.chordNotes.forEach(([ct, s, n]) => { if (ct === t) (chord[s] = chord[s] || []).push(n); });
 			const steps = Array(64).fill(null);
 			for (let s = 0; s < 64; s++) {
 				if (O.has(s)) { steps[s] = { off: 1 }; continue; }
@@ -164,7 +200,7 @@ const MmConvert = (() => {
 				if (!T.has(s)) st.notrig = 1;	// envelope bits without the trig bit (TRIG SELECT)
 				steps[s] = st;
 			}
-			tr.push({ steps, slide: [...x.slide], swing: [...x.swing], arp: arpToPage(x.arp, true), tr: trnToPage(x) });
+			tr[first + t] = { steps, slide: [...x.slide], swing: [...x.swing], arp: arpToPage(x.arp, true), tr: trnToPage(x) };
 		});
 		d.midiTracks.forEach((x, t) => {
 			const T = new Set(x.trig), N = new Set(x.note), O = new Set(x.noteOff), notes = {};
@@ -179,16 +215,18 @@ const MmConvert = (() => {
 				if (N.has(s) && notes[s]) st.n = notes[s];
 				steps[s] = st;
 			}
-			tr.push({ steps, slide: [...x.slide], swing: [...x.swing], arp: arpToPage(x.arp, false), tr: trnToPage(x) });
+			tr[6 + t] = { steps, slide: [...x.slide], swing: [...x.swing], arp: arpToPage(x.arp, false), tr: trnToPage(x) };
 		});
-		const locks = d.locks.map(l => {
-			const m = kit?.tracks[l.track]?.m, pg = l.page === 7 ? "MID" : PAGES[l.page];
-			return [lockKey(l.track, l.page, l.param), l.steps.map(([s, v]) => [s, l.page === 7 ? v : valueToPage(m, pg, l.param, v)])];
-		});
+		const locks = parts.flatMap(([part, first]) => part.locks.filter(l => first + l.track < END).map(l => {
+			const t = first + l.track, m = kit?.tracks[t]?.m, pg = l.page === 7 ? "MID" : PAGES[l.page];
+			return [lockKey(t, l.page, l.param), l.steps.map(([s, v]) => [s, l.page === 7 ? v : valueToPage(m, pg, l.param, v)])];
+		}));
 		return { len: d.length, mult: d.multiplier, swingAmt: d.swingAmount + 50, patTrn: d.patternTranspose + 64, tr, locks };
 	}
 
 	/* ---------------- song ---------------- */
+	/* the rows with T7-T16's transposes and mutes beside each (`more`), as the row commands carry them */
+	const songRows = d => d.more ? d.rows.map((r, i) => r.more ? r : Object.assign({}, r, { more: d.more.map(l => ({ mutes: l.rows[i]?.mutes ?? 0, trackTranspose: l.rows[i]?.trackTranspose ?? Array(6).fill(0) })) })) : d.rows;
 	/* a song row -> the page's (`i` its place: a HALT row's target; `lenOf(pattern)`: that pattern's length, for
 	   "full pattern" rows) */
 	function rowToPage(r, i, lenOf) {
@@ -198,7 +236,7 @@ const MmConvert = (() => {
 		if (r.kind === "halt") return { type: "halt", to: i };
 		const o = { pat: r.pattern, rep: r.repeats + 1 };
 		if (r.transpose) o.trn = r.transpose + 64;
-		const tt = [...r.trackTranspose, ...r.midiTranspose];
+		const tt = [...r.trackTranspose, ...r.midiTranspose, ...(r.more || []).flatMap(l => l.trackTranspose)].slice(0, END);
 		if (tt.some(Boolean)) o.ttr = tt.map(v => v + 64);
 		if (r.offset) o.ofs = r.offset;
 		if (r.length !== lenOf(r.pattern) - r.offset) o.len = r.length;
@@ -206,15 +244,16 @@ const MmConvert = (() => {
 		const mu = [];
 		for (let k = 0; k < 6; k++) if (bit(r.mutes, k)) mu.push(k);
 		for (let k = 0; k < 6; k++) if (bit(r.midiMutes, k)) mu.push(k + 6);
+		(r.more || []).forEach((l, n) => { for (let k = 0; k < 6; k++) if (bit(l.mutes, k) && FIRST + 6 * n + k < END) mu.push(FIRST + 6 * n + k); });
 		if (mu.length) o.mutes = mu;
 		return o;
 	}
-	const songToPage = (d, lenOf) => d.rows.map((r, i) => rowToPage(r, i, lenOf));
+	const songToPage = (d, lenOf) => songRows(d).map((r, i) => rowToPage(r, i, lenOf));
 	/* the page's row -> a song row for the row intents (rowSet, rowInsert), at place `i`, on top of `b` (the row it
-	   replaces: what the page does not show rides along) */
+	   replaces: what the page does not show rides along); `all`: the engine plays sixteen tracks */
 	const ROW0 = { kind: "pattern", pattern: 0, target: 0, repeats: 0, mutes: 0, midiMutes: 0, offset: 0, length: 16, transpose: 0,
 		trackTranspose: [0, 0, 0, 0, 0, 0], midiTranspose: [0, 0, 0, 0, 0, 0], tempo: null, x3: 0, x21: 0 };
-	function rowToFw(r, b, i, lenOf) {
+	function rowToFw(r, b, i, lenOf, all) {
 		const o = clone(b || ROW0);
 		const kind = r.type || "pattern";
 		o.kind = kind;
@@ -230,13 +269,18 @@ const MmConvert = (() => {
 		o.transpose = r.trn != null ? cl(r.trn) - 64 : 0;
 		const tt = r.ttr || Array(12).fill(64);
 		o.trackTranspose = tt.slice(0, 6).map(v => cl(v) - 64);
+		const more = all || b?.more;
+		if (more) o.more = [0, 1].map(n => ({
+			mutes: (r.mutes || []).filter(k => k >= FIRST + 6 * n && k < FIRST + 6 * (n + 1)).reduce((m, k) => m | 1 << (k - FIRST - 6 * n), 0),
+			trackTranspose: Array.from({ length: 6 }, (_, k) => cl(tt[FIRST + 6 * n + k] ?? 64) - 64)
+		}));
 		o.midiTranspose = tt.slice(6, 12).map(v => cl(v) - 64);
 		o.offset = cl(r.ofs || 0, 0, 63);
 		o.length = cl(r.len ?? (lenOf(o.pattern) - o.offset), 1, 64);
 		o.tempo = r.bpm != null ? r.bpm : null;
 		const mu = r.mutes || [];
 		o.mutes = mu.filter(k => k < 6).reduce((m, k) => m | 1 << k, 0);
-		o.midiMutes = mu.filter(k => k >= 6).reduce((m, k) => m | 1 << (k - 6), 0);
+		o.midiMutes = mu.filter(k => k >= 6 && k < FIRST).reduce((m, k) => m | 1 << (k - 6), 0);
 		return o;
 	}
 
@@ -272,7 +316,7 @@ const MmConvert = (() => {
 		}));
 		const links = setup.links.map(l => {
 			const [pg, i] = l.pid.split("."), p = PAGES.indexOf(pg);
-			if (l.t < 0 || l.t > 5 || p < 0) return null;
+			if (!(l.t >= 0 && l.t < END && isSynth(l.t)) || p < 0) return null;
 			return { source: l.src, track: l.t, param: p * 8 + +i, min: cl(l.min), max: cl(l.max), curve: l.curve, invert: !!l.inv };
 		}).filter(Boolean);
 		return { schema: "mm-desk/modulators", version: 1, sources, links };
@@ -290,7 +334,7 @@ const MmConvert = (() => {
 	}
 
 	return {
-		kitToPage, kitName, kitEmpty, patternToPage, songToPage, rowToPage, rowToFw, mapToPage,
+		kitToPage, kitName, kitEmpty, patternToPage, songToPage, rowToPage, rowToFw, songRows, isSynth, partOf, placeIn, mapToPage,
 		modToFw, modToPage, hasTrigs, machineName, useCatalogue, ampEnv, enumN, valueToPage, valueToFw, lockKey, parseLockKey, TABS
 	};
 })();

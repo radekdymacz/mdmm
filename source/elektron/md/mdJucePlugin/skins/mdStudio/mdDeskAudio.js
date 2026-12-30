@@ -18,7 +18,9 @@ Bridge.onMessage(m => {
 	if (m.type === "audio") { audioDocument = m.doc; showAudioEntry(); if (AP.open) drawAudio(); }
 	else if (m.type === "audioLevel") audioLevel(m.in);
 	else if (m.type === "openAudio") openAudio();
+	else if (m.type === "files" || m.type === "fileMenu") Files.message(m);
 });
 Keys.bind({ id: "audio-settings", short: "Audio / MIDI", scope: "any", keys: [","], group: "Anywhere", does: "AUDIO / MIDI settings (also in the engine menu)" });
+Files.connect({ say: t => toast(t) });
 showAudioEntry();
 Bridge.send({ op: "audio" });

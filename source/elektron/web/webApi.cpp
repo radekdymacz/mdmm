@@ -43,7 +43,7 @@ extern "C"
 	}
 	EMSCRIPTEN_KEEPALIVE const uint8_t* mdmm_packet() { return g_packet.data(); }
 
-	// The originals' data (webOriginal.h), before the machine starts. What is wrong with it, or an empty text.
+	// The originals' data (webOriginal.h), before the machine or the desk starts (the desk takes its sound sets from it). What is wrong with it, or an empty text.
 	EMSCRIPTEN_KEEPALIVE const char* mdmm_original(const size_t _size)
 	{
 		static std::string error;

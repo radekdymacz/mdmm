@@ -567,7 +567,7 @@ const Syx = (() => {
 	function ownEngine() { return !!(hostHas("ownEngine") && Syx.host.ownEngine()); }
 	function startOver() {
 		Syx.host.ask(`<b>Start over:</b> replace everything the native engine holds with its own start kits and patterns now? What it holds is lost: there is no undo. Export SysEx… first keeps a way back.`,
-			[["Start over", "danger", () => Syx.host.reset("factory")], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			[["Start over", "danger", () => { Files.forget(); Syx.host.reset("factory"); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	/* I-024 (doc/modern-ux/DESIGN-machine-memory.md): starting from factory memory, where the host keeps a machine memory
 	   (its memory() says available) */
@@ -575,14 +575,14 @@ const Syx = (() => {
 	function memoryAgain() {
 		const name = esc(Syx.host.machine || "machine"), saved = !!(Syx.host.memory() || {}).saved;
 		Syx.host.ask(`<b>Start from factory memory:</b> restart the ${name} with its factory memory now${saved ? " and delete the saved machine memory" : ""}? New sessions start from factory memory until you save again. A DAW project keeps its own memory.<br><br>What the machine holds now is lost: there is no undo. Export SysEx… first keeps a way back.`,
-			[["Start from factory memory", "danger", () => Syx.host.factoryMemory()], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			[["Start from factory memory", "danger", () => { Files.forget(); Syx.host.factoryMemory(); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	function resetAgain(how) {
 		const name = esc(Syx.host.machine || "machine");
 		const what = how === "empty" ? `<b>Empty reset:</b> clear every kit, pattern and song on the ${name} now? Each slot is overwritten with an empty one and read back.`
 			: `<b>Factory reset:</b> replace every kit, pattern and song on the ${name} with the factory ones? A second ${name} starts from your ROM first (seconds), then each slot is overwritten and read back (a few minutes).`;
 		Syx.host.ask(`${what}<br><br>One Undo puts the kits, patterns and songs back (${Syx.host.samples ? "not the globals or the samples" : "not the globals"}). Export SysEx… first keeps a copy in a file.`,
-			[[how === "empty" ? "Clear everything" : "Factory reset", "danger", () => Syx.host.reset(how)], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
+			[[how === "empty" ? "Clear everything" : "Factory reset", "danger", () => { Files.forget(); Syx.host.reset(how); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
 	}
 	/* an import or a reset at work, its panel hidden (Hide): the engine menu's entries show it again rather than start
 	   another (review 1, B-094: a running job is never out of reach) */

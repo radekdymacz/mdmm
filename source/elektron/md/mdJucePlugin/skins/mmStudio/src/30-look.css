@@ -15,3 +15,9 @@
 .strip6 .lcap{align-self:end;margin:0 0 -3px}
 /* POLY's x6 stands in the key's corner, clear of its two lines */
 .perf .trksel .x6{position:absolute;right:2px;top:2px;margin:0}
+/* MKII DARK: the Machinedrum's black plate cues; the roll, the lock lane, the arp and the song's grounds are dark, their ink light */
+:root[data-plate="mk2d"]{--look-lcd:0 0 0 3px var(--look-frame),0 4px 0 var(--look-under),inset 0 0 0 1px rgba(0,0,0,.23),inset 0 2px 0 rgba(0,0,0,.055);--look-frame:#060606;--look-under:rgba(255,255,255,.09);--look-plate:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 40%)}
+:root[data-plate="mk2d"] canvas.roll,:root[data-plate="mk2d"] #lanescroll,:root[data-plate="mk2d"] .lane,:root[data-plate="mk2d"] .arptrack,:root[data-plate="mk2d"] .joy,:root[data-plate="mk2d"] .timeline,:root[data-plate="mk2d"] .timeline2,:root[data-plate="mk2d"] .slotgrid{--scr:#1f2122;--lcd:#2a2d2f;--ink:#b4cfe0}
+:root[data-plate="mk2d"] .rul.gap,:root[data-plate="mk2d"] .card header .playschip{color:var(--print)}
+:root[data-plate="mk2d"] #phcol{--ink:#cfe2ee;mix-blend-mode:screen}
+:root[data-plate="mk2d"] .strips .fader .cap2::after{background:#232323}

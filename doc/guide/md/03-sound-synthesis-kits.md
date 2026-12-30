@@ -124,7 +124,7 @@ The picker has a **Keep effects + routing** key, lit when it is on. It is on at 
 - With it on, the new machine keeps the track's effects and routing values.
 - With it off, the effects and routing values of the track go back to neutral.
 
-The synthesis values stay as they are in both cases and go to the new machine.
+The synthesis values start afresh with every new machine, as on the machine itself: the old ones would mean something else there. A sample machine starts with the whole sample at its own pitch.
 
 1. Open the picker. **Keep effects + routing** is lit.
 2. Pick another machine. The track keeps its effects and routing values.

@@ -58,6 +58,8 @@ namespace md
 		// (the kit dump's raw payload, 698 bytes, unsaved edits included).
 		static constexpr uint32_t g_workingKitAddress = 0x700023;
 		static constexpr size_t g_workingKitSize = 5 + 698;
+		// Our own engine's kit of sixteen tracks: three such payloads (elektronData::mmKitRawAll)
+		static constexpr size_t g_ownWorkingKitSize = 5 + 3 * 698;
 
 		// Screen words (the handler addresses the screen word holds).
 		static constexpr uint32_t g_screenBoot = 0x002c27f8;		// the start-up animation
@@ -83,7 +85,7 @@ namespace md
 		std::atomic<uint32_t> recvErrors{0};
 		std::atomic<int> recvActive{0};
 		std::atomic<int> tempo{0};			// BPM x 24, 0 = unknown
-		std::atomic<int> mutes{-1};			// bit t: synth track t (0-5), MIDI track t - 6 (6-11); -1 = unknown
+		std::atomic<int> mutes{-1};			// bit t: synth track t (0-5), MIDI track t - 6 (6-11), T7-T16 of our own engine (12-21); -1 = unknown
 		std::atomic<int> recording{-1};		// 0 off, 1 grid, 2 live, 3 step; -1 = unknown
 		std::atomic<int> stepCursor{-1};	// STEP RECORDING: the step the next note writes
 		std::atomic<int> bankGroup{-1};		// 0 A-D, 1 E-H; -1 = unknown
@@ -96,7 +98,8 @@ namespace md
 		std::atomic<uint64_t> blocks{0};
 
 		std::atomic<uint32_t> workingKitSequence{0};		// odd while written, 0 = never
-		std::array<std::atomic<uint8_t>, g_workingKitSize> workingKit{};
+		std::array<std::atomic<uint8_t>, g_ownWorkingKitSize> workingKit{};
+		std::atomic<size_t> workingKitSize{g_workingKitSize};	// the bytes in use; set before the first publication
 
 		// A consistent copy of the working-kit region: kit number at [0], the raw
 		// kit from [5]. False while it is written or before the first publication.
@@ -105,8 +108,8 @@ namespace md
 			const auto before = workingKitSequence.load(std::memory_order_acquire);
 			if(before == 0 || (before & 1))
 				return false;
-			_region.resize(g_workingKitSize);
-			for(size_t i = 0; i < g_workingKitSize; ++i)
+			_region.resize(workingKitSize.load(std::memory_order_relaxed));
+			for(size_t i = 0; i < _region.size(); ++i)
 				_region[i] = workingKit[i].load(std::memory_order_relaxed);
 			std::atomic_thread_fence(std::memory_order_acquire);
 			if(workingKitSequence.load(std::memory_order_relaxed) != before)

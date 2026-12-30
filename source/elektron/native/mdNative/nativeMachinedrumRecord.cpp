@@ -140,11 +140,8 @@ namespace mdNative
 	// The steps of the pattern (the song: of its row) that play.
 	size_t Machinedrum::playedSteps() const
 	{
-		if(m_songMode && m_playing && m_row >= 0 && static_cast<size_t>(m_row) < m_song.rows.size())
-		{
-			const auto& r = m_song.rows[static_cast<size_t>(m_row)];
-			return static_cast<size_t>(std::max(1, r.end - r.start));
-		}
+		if(m_songMode && m_playing && m_shownLength)
+			return m_shownLength;
 		return std::max<size_t>(1, m_patterns[m_pattern].length);
 	}
 
@@ -157,7 +154,7 @@ namespace mdNative
 		Place p;
 		p.at = _at;
 		p.pattern = m_pattern;
-		if(_at >= count && next == 0 && q.patternQueued())
+		if(_at >= count && next == 0 && q.switchesAtEnd())
 		{
 			if(m_songMode && m_cued >= 0)
 			{

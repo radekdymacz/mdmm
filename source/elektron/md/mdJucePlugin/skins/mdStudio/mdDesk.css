@@ -1350,8 +1350,14 @@ body{box-sizing:border-box;overflow:hidden}
 .syncf{flex:none;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;width:calc(8ch + 29px);padding:0 9px;border-left:var(--lrule);align-self:stretch;font:12px/12px var(--pix);letter-spacing:normal;text-transform:uppercase;color:var(--ink);white-space:nowrap;overflow:hidden}
 .lcdpanel .syncf b{font:12px/12px var(--pix)!important;letter-spacing:normal;font-weight:400}
 .lcdpanel .syncf .led{flex:none}
-/* the LCD's own tips: under the display, never over it (see Tips in deskModal.js) */
-.lcdtip{position:fixed;z-index:130;max-width:360px;padding:6px 9px;border-radius:4px;background:var(--plate);color:var(--body);border:1px solid var(--print2);font:500 12px/1.35 var(--sans);box-shadow:0 8px 20px rgba(0,0,0,.3);pointer-events:none}
+/* the tips of both editors (Tips in deskModal.js): the name strong, its key beside it, the details thin under them */
+.lcdtip{position:fixed;z-index:9500;box-sizing:border-box;width:max-content;max-width:min(300px,calc(100vw - 16px));padding:7px 10px;border-radius:4px;background:#1b1b1b;color:#d2d2d2;border:1px solid #4a4a4a;font:500 12px/1.4 var(--sans);letter-spacing:.01em;text-transform:none;text-align:left;white-space:pre-line;box-shadow:0 6px 16px rgba(0,0,0,.35);pointer-events:none}
+.lcdtip header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:0;border:0}
+.lcdtip b{font:600 13px/1.3 var(--sans);letter-spacing:.02em;color:#fff}
+.lcdtip p{margin:0}
+.lcdtip header+p{margin-top:2px}
+.lcdtip kbd{flex:none;padding:1px 5px;border-radius:3px;background:#3a3a3a;color:#fff;font:400 11px/1.4 var(--mono);letter-spacing:0;white-space:nowrap}
+.lcdtip p kbd{margin-left:6px}
 .lcdtip[hidden]{display:none}
 /* warn: edits wait for the person (the MM's SEND n on HW MIDI): a lit key in the slot, the LCD's ink with a blinking
    red LED, so it never reads as the plain SYNC word */
@@ -1717,7 +1723,10 @@ body{background-color:var(--plate);background-image:var(--look-plate)}
 .top .tabs>button[aria-selected=true] .led,.top .tabs>button[aria-pressed=true] .led,.top .tabs>button .led.on{box-shadow:0 0 0 1px rgba(100,15,8,.35),inset 0 1px 0 rgba(255,255,255,.45),0 0 4px var(--led)}
 
 /* the LCD: a dark frame, full-strength lettering, a fainter dot matrix */
-.top .lcdpanel{border-radius:4px;background-image:radial-gradient(circle at 1px 1px,rgba(0,0,0,.03) .5px,transparent .75px)!important;box-shadow:0 0 0 3px var(--look-frame),0 4px 0 var(--look-under),inset 0 0 0 1px rgba(0,0,0,.23),inset 0 2px 0 rgba(0,0,0,.055)!important}
+/* the LCD: on a light plate it sits in the plate with no frame (Radek, 2026-12-30: the dark frame is too heavy there); a
+   dark plate gives it its black frame (--look-lcd beside --look-frame) */
+:root{--look-lcd:inset 0 0 0 1px rgba(0,0,0,.2),inset 0 2px 3px rgba(0,0,0,.2),inset 0 -1px 0 rgba(255,255,255,.35),0 1px 0 rgba(255,255,255,.75)}
+.top .lcdpanel{border-radius:4px;background-image:radial-gradient(circle at 1px 1px,rgba(0,0,0,.03) .5px,transparent .75px)!important;box-shadow:var(--look-lcd)!important}
 .top .lcdpanel small,.top .lcdpanel .save,.top .lcdpanel .lcdsec button{opacity:1}
 .top .lcdpanel .lcdsec button{padding:5px 3px!important;box-sizing:border-box;min-height:18px}
 .top .lcdpanel .lcdt .lt{border-radius:2px}
@@ -1762,7 +1771,7 @@ button.nameedit[disabled],button.nameedit[data-capna]{cursor:default;text-decora
 .app .pc:focus-visible,.app .ms:focus-visible,.app .pk:focus-visible,.app .tabs button:focus-visible,.app .shapes button:focus-visible{outline-offset:0!important}
 /* The look of 1.0 (look B), what only the Machinedrum has: after shared/deskLook.css. */
 /* the dark plate: less light from above, a black frame, a dark index on its light fader caps */
-:root[data-plate="mk2"]{--look-frame:#060606;--look-under:rgba(255,255,255,.09);--look-plate:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 40%)}
+:root[data-plate="mk2"]{--look-lcd:0 0 0 3px var(--look-frame),0 4px 0 var(--look-under),inset 0 0 0 1px rgba(0,0,0,.23),inset 0 2px 0 rgba(0,0,0,.055);--look-frame:#060606;--look-under:rgba(255,255,255,.09);--look-plate:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 40%)}
 :root[data-plate="mk2"] .strips .fader .cap2::after{background:#232323}
 :root[data-plate="mk1"] #rail .th .n.fill{color:#111}
 /* Pattern: a lit step has a flat red tint and edge (no blurred glow), the same on both sides of a page boundary */
@@ -2257,6 +2266,35 @@ header>.hlp{margin-right:auto}
 .engmenu .kopt b{font:600 11px var(--mono);opacity:.75}
 .engmenu .kgrp{padding:8px 2px 1px}
 .engmenu .kgrp:first-child{padding-top:0}
+
+/* Text in three steps, one rule on every page. What you look for (a slot's number, a value, the chosen thing): strong, full
+   colour. What it is called (a kit's, a song's, a parameter's name): thin and a little softer. What is only good to know
+   (counts, scales, lengths): thin and dim. The mono face has two cuts, 400 and 500. */
+:root{--keysoft:#d0d0d0}
+.shtop b,.lsh b{font-weight:600!important}
+.shname,.ls .lsn,.ks .lsn,.ps .lsn{font-weight:400!important;color:var(--keysoft)}
+.shname{font-size:11px;letter-spacing:.01em}
+.shpad.empty .shname{color:var(--print3)}
+.shpad.cur .shname,.ls[aria-selected=true] .lsn{color:var(--creamtext)}
+.shtop small,.padd small,.ls .lsl,.mixscale i,.lvl .scale i{font-weight:400!important}
+/* the track list: the machine's name is read, its number and the M and S keys are found by their place */
+.rail .th .n:not(.fill){font-weight:400}
+.rail .ms:not(.prep),.mrow .ms{font-weight:500;color:var(--keysoft)}
+.rail .railhead{font-size:12px;letter-spacing:.14em;color:var(--print)}
+.rail .railhead .allon{text-transform:uppercase}
+/* the lock parameters: thin until one is chosen or has locks */
+#rail .pk .pkn{font-weight:400;color:var(--keysoft)}
+#rail .pk.has .pkn{font-weight:500;color:var(--keytext)}
+#rail .pk[aria-pressed=true] .pkn{font-weight:500;color:var(--creamtext)}
+.banks .bank:not(.on){font-weight:400}
+.strip .outk{font-weight:400;color:var(--keysoft)}
+.slotk.ram>span{font-weight:500}
+/* one size for a song's name in both editors; a low row keeps its M and S keys inside it */
+.ls.ss .lsn{font-size:12px}
+.rail .th>.ms{height:100%!important;min-height:0;max-height:22px;align-self:center;line-height:1}
+/* an LFO's target that followed the value just moved: lit for a moment */
+@keyframes took{from{box-shadow:inset 0 0 0 2px var(--led)}to{box-shadow:inset 0 0 0 2px transparent}}
+.kselbtn.took,.sgsel.took .kselbtn{animation:took 1.1s ease-out}
 /* The GEN dialog, the lane toolbox and the track list's dice key, both editors (mdDeskGenUi.js / mmMockup's 76-gen.js build the dialog;
    mdDeskLaneTools.js / 79-lane.js the toolbox). Each page's stylesheet takes this file in at its marker. The MM page's dialog holds its
    Notes group in a second row of the values area, so the area's height is a variable (--gdvals). */
@@ -2480,6 +2518,10 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shelf .shbanks button[aria-pressed=true]{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
 .shelf .shall:disabled{opacity:.4;cursor:default}
 .shelf .shall.lit::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--led);vertical-align:1px}
+.shelf .shdo{display:inline-flex;align-items:center;gap:6px}
+.shelf .shdo .rowicon{width:14px;height:14px;flex:none}
+.shelf .shsound .rowicon{width:16px;height:16px}
+.shelf .shgroup[hidden]{display:none}
 .shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}
 .shtop{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
@@ -2499,8 +2541,11 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shelf .shpad.q{box-shadow:inset 0 0 0 2px var(--led)}
 .shpad.q b{animation:blink .5s steps(2) infinite}
 .shelf .shpad:disabled{opacity:.45;cursor:default}
+@media (max-width:1420px){.shelf .shdo span{display:none}.shelf .shdo{padding:0 7px}}
 @media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
 @media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
+/* the File key (deskFiles.js) */
+#filekey{min-width:36px}
 /* 0.3.5, the Song page's left column by hierarchy (mdDeskSong.js): (a) What plays: the PATTERN | SONG switch, big,
    and one live line from the machine; (b) the song; (c) the palette; (d) the selected row. The mode is lit by what
    the machine reports; the arrangement is framed in red while the song plays, and looks as ever otherwise */
@@ -2628,6 +2673,8 @@ header.top.tf5 .lcdpanel .syncf b{display:none}
 .tempopop .tr .hold{font:11px var(--mono,monospace);color:var(--print3,inherit);margin-left:auto}
 .tempopop .tsync .tglob{margin-left:auto}
 .tempopop .tsync .seg{display:inline-flex;gap:2px}
+.tempopop .tsync .seg button{padding:0 9px}
+.tempopop .tlink[hidden]{display:none}
 .tempopop .tsync .seg button[aria-pressed=true]{background:var(--print);color:var(--plate)}
 .tempopop label.tr{cursor:pointer}
 .tempopop label.tr input{accent-color:var(--led)}

@@ -162,6 +162,11 @@ namespace mdJucePlugin
 		changeSession([&](Session& _s) { _s.followsHost = !_s.standaloneState && _s.plugIn && _on; });
 	}
 
+	void MachineMemoryService::setLinkFollows(const bool _on)
+	{
+		changeSession([&](Session& _s) { _s.followsHost = _s.standaloneState && _on; });
+	}
+
 	void MachineMemoryService::stateComes()
 	{
 		changeSession([](Session& _s)

@@ -43,9 +43,11 @@ const STD_CMD = new Set(["cmd KeyZ", "cmd+shift KeyZ", "cmd KeyY", "cmd KeyC", "
 	/* wave 2 (DESIGN-machine-menus.md §3, approved 2026-10-11): ⇧Space pauses, ⌘. is panic */
 	"shift Space", "cmd .",
 	/* wave 4: the copy / paste / clear what windows (DESIGN-machine-menus.md §3) */
-	"cmd+shift KeyC", "cmd+shift KeyV", "cmd+shift Backspace"]);
+	"cmd+shift KeyC", "cmd+shift KeyV", "cmd+shift Backspace",
+	/* 1.0: the project's file (deskFiles.js), only where the host keeps one */
+	"cmd KeyS", "cmd+shift KeyS", "cmd KeyO", "cmd KeyN"]);
 const badMod = run.filter(b => ids(b).some(id => { const m = b.mod || ""; return m.includes("shift") && !STD_CMD.has(m + " " + id) || m.includes("cmd") && !STD_CMD.has(m + " " + id); }));
-check(!badMod.length, "no ⇧ or ⌘ commands but ⇧B (tap tempo), ⌘Z ⌘⇧Z ⌘Y ⌘C ⌘V ⌘⇧C ⌘⇧V ⌘⇧⌫ ⌘X ⌘D ⌘A and ⇧← ⇧→ (the selection)" + (badMod.length ? ": " + badMod.map(name).join(", ") : ""));
+check(!badMod.length, "no ⇧ or ⌘ commands but ⇧B (tap tempo), ⌘S ⌘⇧S ⌘O ⌘N (the file), ⌘Z ⌘⇧Z ⌘Y ⌘C ⌘V ⌘⇧C ⌘⇧V ⌘⇧⌫ ⌘X ⌘D ⌘A and ⇧← ⇧→ (the selection)" + (badMod.length ? ": " + badMod.map(name).join(", ") : ""));
 
 /* ---- rule: no two dispatched entries on one key and modifiers, unless both are conditional and known exclusive ---- */
 /* Escape: each closes what is open (the help, a dialog, LEARN, the paste marks, GLOBAL), one at a time */
@@ -80,8 +82,8 @@ check(!missing.length, "the approved keys are bound" + (missing.length ? ": miss
 /* K2 (DESIGN-keymap.md): ⇧← ⇧→ are the selection's, never rotate again (rotate is ⌥← ⌥→); steps select on ⌘, ⌥ selects nothing */
 const byIdOf = id => list.find(b => b.id === id);
 check(run.filter(b => b.mod === "shift" && ids(b).includes("ArrowLeft")).every(b => b.id === "sel-extend"), "⇧← is the selection's extend, not rotate");
-check(byIdOf("step-select")?.mod === "cmd" && byIdOf("step-extend")?.mod === "cmd+shift" && !list.some(b => b.area === "Steps" && b.mod === "alt"),
-	"a step is selected with ⌘ (⌘⇧ extends); no ⌥ gesture on a step");
+check(byIdOf("step-select")?.mod === "cmd" && byIdOf("step-extend")?.mod === "cmd+shift" && list.filter(b => b.area === "Steps" && b.mod === "alt").every(b => b.id === "step-swing"),
+	"a step is selected with ⌘ (⌘⇧ extends); ⌥ on a step is its swing");
 check(!list.some(b => b.area === "Steps" && /fill/i.test(does(b)) && b.mod), "the fill is no ⌘-click any more (the step menu has it)");
 const GONE = [["", "KeyW", "Walk"], ["cmd", "KeyR", "⌘R"], ["shift", "KeyR", "⇧R"], ["shift", "KeyD", "⇧D"], ["shift", "KeyF", "⇧F"], ["shift", "KeyG", "⇧G"], ["shift", "KeyL", "⇧L"]];
 const still = GONE.filter(([m, id]) => run.some(b => b !== padRun && (b.mod || "") === m && ids(b).includes(id)));	/* W is a pad while the keys are pads */

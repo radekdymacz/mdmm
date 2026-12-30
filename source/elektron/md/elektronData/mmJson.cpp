@@ -4,6 +4,7 @@
 
 #include "mmGlobal.h"
 #include "mmKit.h"
+#include "mmLayers.h"
 #include "mmMachines.h"
 #include "mmPattern.h"
 #include "mmSong.h"
@@ -753,7 +754,7 @@ namespace elektronData
 		return v;
 	}
 
-	std::optional<MmKit> mmKitFromJsonV1(const Value& _json, std::vector<std::string>& _errors)
+	std::optional<MmKit> mmKitFromJsonV1(const Value& _json, std::vector<std::string>& _errors, const bool _layer = false)
 	{
 		const auto before = _errors.size();
 		const In in(_json, "$", _errors);
@@ -841,7 +842,7 @@ namespace elektronData
 		}
 		if(_errors.size() != before)
 			return std::nullopt;
-		for(const auto& e : validate(k))
+		for(const auto& e : _layer ? validateMmLayer(k) : validate(k))
 			_errors.push_back("$: " + e);
 		return _errors.size() == before ? std::optional<MmKit>(k) : std::nullopt;
 	}
@@ -1128,24 +1129,81 @@ namespace elektronData
 	namespace
 	{
 		const json::FirmwareLayout g_mmFw{{"format"}, {}, "hidden"};
+
+		// "more": T7-T16 of our own engine (mmLayers.h), each layer a document of the same kind
+		template<typename Doc>
+		Value withLayers(Value _v, const Doc& _doc, Value (*const _toJson)(const Doc&))
+		{
+			if(_doc.more.empty())
+				return _v;
+			Value more = Value::array();
+			for(const auto& l : _doc.more)
+				more.push(_toJson(l));
+			_v.set("more", std::move(more));
+			return _v;
+		}
+
+		template<typename Doc>
+		std::optional<Doc> layersFrom(const Value& _json, std::optional<Doc> _doc, std::optional<Doc> (*const _fromJson)(const Value&, std::vector<std::string>&),
+			std::vector<std::string>& _errors)
+		{
+			const auto* const more = _json.find("more");
+			if(!more || !_doc)
+				return _doc;
+			if(!more->isArray() || more->asArray().size() != g_mmLayers)
+			{
+				_errors.push_back("$.more: expected " + std::to_string(g_mmLayers) + " layers");
+				return std::nullopt;
+			}
+			for(size_t i = 0; i < g_mmLayers; ++i)
+			{
+				const auto before = _errors.size();
+				auto layer = _fromJson(more->asArray()[i], _errors);
+				for(auto e = before; e < _errors.size(); ++e)
+					_errors[e] = "$.more[" + std::to_string(i) + "]" + _errors[e].substr(_errors[e].rfind('$', 0) == 0 ? 1 : 0);
+				if(!layer)
+					return std::nullopt;
+				if(!layer->more.empty())
+				{
+					_errors.push_back("$.more[" + std::to_string(i) + "]: a layer has no layers");
+					return std::nullopt;
+				}
+				_doc->more.push_back(std::move(*layer));
+			}
+			mmSyncLayers(*_doc);
+			return _doc;
+		}
 	}
 
-	Value mmPatternToJson(const MmPattern& _p) { return json::groupFirmware(mmPatternToJsonV1(_p), g_mmFw, g_mmContractVersion); }
-	Value mmKitToJson(const MmKit& _k) { return json::groupFirmware(mmKitToJsonV1(_k), g_mmFw, g_mmContractVersion); }
-	Value mmSongToJson(const MmSong& _s) { return json::groupFirmware(mmSongToJsonV1(_s), g_mmFw, g_mmContractVersion); }
+	Value mmPatternToJson(const MmPattern& _p)
+	{
+		return withLayers(json::groupFirmware(mmPatternToJsonV1(_p), g_mmFw, g_mmContractVersion), _p, mmPatternToJson);
+	}
+	Value mmKitToJson(const MmKit& _k)
+	{
+		return withLayers(json::groupFirmware(mmKitToJsonV1(_k), g_mmFw, g_mmContractVersion), _k, mmKitToJson);
+	}
+	Value mmSongToJson(const MmSong& _s)
+	{
+		return withLayers(json::groupFirmware(mmSongToJsonV1(_s), g_mmFw, g_mmContractVersion), _s, mmSongToJson);
+	}
 	Value mmGlobalToJson(const MmGlobal& _g) { return json::groupFirmware(mmGlobalToJsonV1(_g), g_mmFw, g_mmContractVersion); }
 
 	std::optional<MmPattern> mmPatternFromJson(const Value& _json, std::vector<std::string>& _errors)
 	{
-		return mmPatternFromJsonV1(json::ungroupFirmware(_json, g_mmFw, g_mmContractVersion, g_layoutVersion), _errors);
+		return layersFrom(_json, mmPatternFromJsonV1(json::ungroupFirmware(_json, g_mmFw, g_mmContractVersion, g_layoutVersion), _errors), mmPatternFromJson, _errors);
 	}
 	std::optional<MmKit> mmKitFromJson(const Value& _json, std::vector<std::string>& _errors)
 	{
-		return mmKitFromJsonV1(json::ungroupFirmware(_json, g_mmFw, g_mmContractVersion, g_layoutVersion), _errors);
+		const auto layer = +[](const Value& _l, std::vector<std::string>& _e)
+		{
+			return mmKitFromJsonV1(json::ungroupFirmware(_l, g_mmFw, g_mmContractVersion, g_layoutVersion), _e, true);
+		};
+		return layersFrom(_json, mmKitFromJsonV1(json::ungroupFirmware(_json, g_mmFw, g_mmContractVersion, g_layoutVersion), _errors), layer, _errors);
 	}
 	std::optional<MmSong> mmSongFromJson(const Value& _json, std::vector<std::string>& _errors)
 	{
-		return mmSongFromJsonV1(json::ungroupFirmware(_json, g_mmFw, g_mmContractVersion, g_layoutVersion), _errors);
+		return layersFrom(_json, mmSongFromJsonV1(json::ungroupFirmware(_json, g_mmFw, g_mmContractVersion, g_layoutVersion), _errors), mmSongFromJson, _errors);
 	}
 	std::optional<MmGlobal> mmGlobalFromJson(const Value& _json, std::vector<std::string>& _errors)
 	{
