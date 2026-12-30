@@ -1465,6 +1465,23 @@ namespace mdNative
 		return m_session->songPosition().latencyHostFrames;
 	}
 
+	uint32_t Machinedrum::trigDelay(const int _ahead) const
+	{
+		// measured on this engine: a trig is raised 9 frames after its tick, and the voice is heard 102 after the block that takes it
+		constexpr uint64_t raised = 9, voice = 102;
+		const uint64_t at = m_session->currentFrame() + static_cast<int64_t>(_ahead);
+		return static_cast<uint32_t>(m_session->engine().trigStartFrame(at + raised) + voice - at) + m_session->liveLatencyHostFrames();
+	}
+
+	int Machinedrum::stepAge() const
+	{
+		const auto p = m_session->songPosition();
+		if(!p.valid || p.bpm <= 0)
+			return 0;
+		const double steps = p.quarters * 4.0, past = steps - std::floor(steps);
+		return static_cast<int>(std::lround((past > 0.5 ? past - 1.0 : past) * g_sampleRate * 15.0 / p.bpm));
+	}
+
 	void Machinedrum::render(const float* const* _in, float* const* _out, const size_t _frames)
 	{
 		size_t done = 0, next = 0;

@@ -82,10 +82,12 @@ namespace fna
 
 	// The block boundary a note raised now starts at: the DSP2 pass that reads the command word belongs to the service pass (next lattice pass at least
 	// `lead` frames away), delivered writerLatency frames later (plus the CPU's burst offset of the track) and consumed at the track's DSP2 pass.
-	uint64_t Engine::noteLatchFrame(const size_t track, const uint32_t lead) const
+	uint64_t Engine::noteLatchFrame(const size_t track, const uint32_t lead) const { return noteLatchFrameAt(m_frame, track, lead); }
+
+	uint64_t Engine::noteLatchFrameAt(const uint64_t frame, const size_t track, const uint32_t lead) const
 	{
 		// The clock's lattice is pinned against the sequencer; the DSP block grid sits dspGridPhase frames later than its passes.
-		const uint64_t period = MdControlClock::publicationPeriod, wanted = m_frame + lead;
+		const uint64_t period = MdControlClock::publicationPeriod, wanted = frame + lead;
 		const uint64_t residue = (m_liveClock.nextPassFrame() + MdControlClock::dspGridPhase) % period;
 		const uint64_t pass = wanted <= residue ? residue : residue + period * ((wanted - residue + period - 1) / period);
 		const uint64_t delivered = pass + MdControlClock::writerLatency + MdControlClock::landingOffset(unsigned(track));

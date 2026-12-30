@@ -118,7 +118,8 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - Tempo and recording (`phoneTime.js`): Tap (the average of up to five taps, new after 2 s), a click, a count-in of one bar and "first
   hit starts" are in the drawer's Tempo tab. Click and count-in are made inside the machine's worklet (`elektronData/mdClick.h`,
   packets Click, CountIn and Later in `webWire.h`), so they are on the machine's own clock and never in a recording or a resample; only
-  the machine in front clicks. While it records, the display has Erase: held, the chosen track's hits go as they pass.
+  the machine in front clicks. A step is heard 2 to 8 ms after it begins, as on the original, so a click strikes where the step's trigs
+  are heard (`trigDelay`), and after a count-in each machine starts that much earlier. While it records, the display has Erase: held, the chosen track's hits go as they pass.
 - Mutes (`phoneMutes.js`, Mix > Mutes): the 32 keys of both machines, several fingers at once; hold one to hear it alone. On the bar:
   what is tapped waits and goes to both machines half a step before the bar of the longer pattern.
 - Sounds (`phoneSounds.js`, the machine's name on Sound): the tracks of the kits the machine starts with, by kind (`catalogue.sounds`,

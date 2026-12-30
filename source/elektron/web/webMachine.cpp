@@ -9,6 +9,7 @@
 #include "elektronData/mmLayers.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <optional>
 
@@ -63,11 +64,13 @@ namespace mdmmWeb
 					const int beats = r.get<uint8_t>();
 					const bool heard = r.get<uint8_t>() != 0;
 					m_click.countIn(beats, r.get<uint32_t>(), heard);
-					release();
+					m_click.aim([this](const uint32_t _ahead) { return m_machine.trigDelay(static_cast<int>(_ahead)); });
+					if(!m_click.waiting())
+						release();
 					break;
 				}
 				case toMachine::Later:
-					if(m_click.counting())
+					if(m_click.waiting())
 						m_later.emplace_back(data, data + size);
 					else
 						receive(data, size);
@@ -82,8 +85,23 @@ namespace mdmmWeb
 
 			void render(const float* const* _in, float* const* _out, const size_t _frames) override
 			{
-				release();
-				m_machine.render(_in, _out, _frames);
+				size_t done = 0;
+				if(m_click.waiting() && m_click.startsIn() < _frames)
+				{
+					// up to the very frame the start is due, then what waited for it: keys and MIDI alike
+					done = static_cast<size_t>(m_click.startsIn());
+					if(done)
+						m_machine.render(_in, _out, done);
+					m_click.started();
+					release();
+				}
+				std::array<const float*, 2> in{};
+				std::array<float*, g_outputs> out{};
+				for(size_t c = 0; _in && c < in.size(); ++c)
+					in[c] = _in[c] ? _in[c] + done : nullptr;
+				for(size_t c = 0; c < g_outputs; ++c)
+					out[c] = _out[c] ? _out[c] + done : nullptr;
+				m_machine.render(_in ? in.data() : nullptr, out.data(), _frames - done);
 				m_audition.mix(_out[0], _out[1], _frames, M::g_sampleRate);
 				for(size_t c = 0; c < g_outputs; ++c)
 				{
@@ -100,7 +118,7 @@ namespace mdmmWeb
 				}
 				m_gainNow = m_gain;
 				const auto s = m_machine.status();
-				m_click.mix(_out[0], _out[1], _frames, s.playing ? s.step : -1, M::g_sampleRate);
+				m_click.mix(_out[0], _out[1], _frames, s.playing ? s.step : -1, M::g_sampleRate, stepSound(_frames));
 				m_facts.meterFrames += static_cast<uint32_t>(_frames);
 				m_facts.frames += static_cast<double>(_frames);
 			}
@@ -180,12 +198,18 @@ namespace mdmmWeb
 			// what waited for the count-in
 			void release()
 			{
-				if(m_click.counting() || m_later.empty())
-					return;
 				const auto later = std::move(m_later);
 				m_later.clear();
 				for(const auto& p : later)
 					receive(p.data(), p.size());
+			}
+
+			// Where the step that plays is heard, in frames from the start of the block of _frames just rendered.
+			size_t stepSound(const size_t _frames) const
+			{
+				const int ago = m_machine.stepAge();
+				const int at = static_cast<int>(_frames) - ago + static_cast<int>(m_machine.trigDelay(-ago));
+				return static_cast<size_t>(std::max(0, at));
 			}
 
 			elektronData::AuditionMixer m_audition;

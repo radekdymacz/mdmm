@@ -2060,6 +2060,23 @@ namespace mdNative
 		return m_session->songPosition().latencyHostFrames;
 	}
 
+	uint32_t Monomachine::trigDelay(const int _ahead) const
+	{
+		// measured on this engine: a trig is raised 9 frames after its tick, the control takes it every 16, and it is heard 56 later
+		constexpr uint64_t raised = 9, grid = 16, voice = 56;
+		const uint64_t at = m_session->currentFrame() + static_cast<int64_t>(_ahead);
+		return static_cast<uint32_t>((at + raised) / grid * grid + voice - at) + m_session->liveLatencyHostFrames();
+	}
+
+	int Monomachine::stepAge() const
+	{
+		const auto p = m_session->songPosition();
+		if(!p.valid || p.bpm <= 0)
+			return 0;
+		const double steps = p.quarters * 4.0, past = steps - std::floor(steps);
+		return static_cast<int>(std::lround((past > 0.5 ? past - 1.0 : past) * g_sampleRate * 15.0 / p.bpm));
+	}
+
 	void Monomachine::render(const float* const* _in, float* const* _out, const size_t _frames)
 	{
 		size_t done = 0, next = 0;

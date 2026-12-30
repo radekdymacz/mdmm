@@ -547,6 +547,61 @@ namespace
 		rig.run(700);
 		check(playingNow(), "and after four beats it plays");
 	}
+
+	// What a count-in is for: the first step is heard where the fifth click would be. The machines take different times from a
+	// step to its sound, the Machinedrum up to 8 ms, so each is asked (trigDelay) and starts that much earlier.
+	void countInMeetsTheSound()
+	{
+		std::printf("count-in and sound\n");
+		for(const bool mono : {false, true})
+			for(const uint32_t beat : {21168u, 20000u, 14595u})	// 125, 132.3 and 181.3 BPM: on and off the block's edge
+			{
+				// once the clicks alone, once the machine alone
+				const auto heard = [&](const bool _clicks)
+				{
+					auto m = Machine::create(mono);
+					m->setGain(_clicks ? 0.0f : 1.0f);
+					std::vector<float> all;
+					const auto run = [&](const size_t _blocks, const bool _keep)
+					{
+						for(size_t b = 0; b < _blocks; ++b)
+						{
+							std::array<std::array<float, 128>, Machine::g_outputs> out{};
+							std::array<float*, Machine::g_outputs> o{};
+							for(size_t i = 0; i < out.size(); ++i)
+								o[i] = out[i].data();
+							m->render(nullptr, o.data(), 128);
+							m->take(false);
+							if(_keep)
+								all.insert(all.end(), out[0].begin(), out[0].end());
+						}
+					};
+					const auto packet = [&](const Bytes& _p) { m->receive(_p.data(), _p.size()); };
+					run(200, false);
+					if(_clicks)
+						packet({toMachine::Click, 1, 6});
+					packet(Writer(toMachine::CountIn).put(uint8_t{4}).put(static_cast<uint8_t>(_clicks)).put(beat).take());
+					packet(mono ? Bytes{toMachine::Later, toMachine::MonoKeys, static_cast<uint8_t>(MonoKey::Play)} : Bytes{toMachine::Later, toMachine::Midi, 0xfa});
+					run(beat * 4 / 128 + 20, true);
+					return all;
+				};
+				std::vector<int> clicks;
+				const auto c = heard(true), s = heard(false);
+				for(size_t i = 0, last = 0; i < c.size(); ++i)
+					if(std::fabs(c[i]) > 1e-3f)
+					{
+						if(clicks.empty() || i - last > 4000)
+							clicks.push_back(static_cast<int>(i));
+						last = i;
+					}
+				const auto sound = static_cast<int>(std::find_if(s.begin(), s.end(), [](const float _s) { return std::fabs(_s) > 1e-3f; }) - s.begin());
+				const std::string at = std::string(mono ? "Monomachine" : "Machinedrum") + ", " + std::to_string(beat) + " frames a beat";
+				check(clicks.size() == 5 && clicks[4] - clicks[3] >= static_cast<int>(beat) - 1 && clicks[4] - clicks[3] <= static_cast<int>(beat) + 16, at + ": five even clicks");
+				// the Monomachine's tracks are up to 15 frames apart, and its envelope takes a few to rise
+				check(!clicks.empty() && std::abs(sound - clicks[0] - static_cast<int>(4 * beat)) <= (mono ? 24 : 1), at + ": the first step is on the beat, "
+					+ std::to_string(clicks.empty() ? 0 : sound - clicks[0] - static_cast<int>(4 * beat)));
+			}
+	}
 }
 
 int main(const int _argc, char** _argv)
@@ -567,6 +622,7 @@ int main(const int _argc, char** _argv)
 	chords(rig);
 	machinedrum();
 	click();
+	countInMeetsTheSound();
 	std::printf(g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);
 	return g_failures ? 1 : 0;
 }

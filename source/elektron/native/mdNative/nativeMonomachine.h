@@ -104,6 +104,11 @@ namespace mdNative
 		};
 		Status status() const;
 		uint32_t latency() const;	// frames from an event to its sound
+		// Frames from a step that begins _ahead frames from now (below 0: ago) to the sound of its trig: the machine's own control cycle and the output,
+		// as on the original. What must meet the beat (a click) counts from here, not from the step.
+		uint32_t trigDelay(int _ahead = 0) const;
+		// Frames since the step that plays began, by the clock without swing; a few below 0 when it is just ahead of the audio.
+		int stepAge() const;
 
 		struct Chain
 		{

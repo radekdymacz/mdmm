@@ -20,7 +20,7 @@ namespace elektronData
 			m_on = _on;
 			m_ticksPerStep = std::clamp(_ticksPerStep, 1, g_ticksPerBeat);
 		}
-		// Beats before the start; the host holds the start back while counting(). _heard: false on the second of two machines, which
+		// Beats before the start; the host holds the start back while waiting(). _heard: false on the second of two machines, which
 		// waits just as long. 0 beats: over at once.
 		void countIn(const int _beats, const uint32_t _framesPerBeat, const bool _heard)
 		{
@@ -28,11 +28,45 @@ namespace elektronData
 			m_countFrames = static_cast<uint64_t>(std::max(0, _beats)) * m_countPerBeat;
 			m_countDone = 0;
 			m_countHeard = _heard;
+			m_countStart = m_countFrames;
+			m_countShift = 0;
+			m_countGoes = m_countFrames > 0;
 		}
-		bool counting() const { return m_countDone < m_countFrames; }
+		// A machine is heard some time after it starts, and only on the grid of its own control cycle. So it starts that much before
+		// the count ends, and the clicks move by a part of that grid: the first step sounds on the sample the next click would have.
+		// Right after countIn(). _delay(n): frames from a start n frames from now to its sound.
+		template<typename Delay> void aim(const Delay& _delay)
+		{
+			constexpr uint64_t reach = 640, halfGrid = 48;
+			if(m_countFrames < reach || m_countDone)
+				return;
+			const uint64_t want = m_countFrames + halfGrid;	// never before the count's end: the first click is due now
+			uint64_t best = ~uint64_t{0}, first = 0, last = 0, sound = 0;
+			for(uint64_t at = want - reach; at <= want; ++at)
+			{
+				const uint64_t heard = at + _delay(static_cast<uint32_t>(at));
+				const uint64_t off = heard > want ? heard - want : want - heard;
+				if(heard < m_countFrames || off > best)
+					continue;
+				if(off < best || heard != sound)
+					first = at;
+				last = at;
+				best = off;
+				sound = heard;
+			}
+			if(best > 2 * halfGrid)
+				return;
+			m_countStart = first + (last - first) / 2;	// the middle: the steps after it spread evenly around their beats
+			m_countShift = sound - m_countFrames;
+		}
+		bool counting() const { return m_countDone < m_countFrames + m_countShift; }
+		// The start is still held back; startsIn() frames from now it has to go, then the host calls started().
+		bool waiting() const { return m_countGoes; }
+		uint64_t startsIn() const { return m_countStart > m_countDone ? m_countStart - m_countDone : 0; }
+		void started() { m_countGoes = false; }
 
-		// _step: the one that plays, -1 while the sequencer stands
-		void mix(float* _left, float* _right, const size_t _frames, const int _step, const double _rate)
+		// _step: the one that plays, -1 while the sequencer stands. _at: where its trigs are heard, in frames from this block's start.
+		void mix(float* _left, float* _right, const size_t _frames, const int _step, const double _rate, const size_t _at = 0)
 		{
 			if(_step != m_step)
 			{
@@ -40,17 +74,28 @@ namespace elektronData
 				{
 					m_ticks = m_step < 0 ? _step * m_ticksPerStep : m_ticks + m_ticksPerStep;
 					if(m_on && m_ticks % g_ticksPerBeat == 0)
-						strike(m_ticks % (4 * g_ticksPerBeat) == 0, _rate);
+					{
+						m_wait = _at;
+						m_waits = true;
+						m_waitFirst = m_ticks % (4 * g_ticksPerBeat) == 0;
+					}
 				}
+				else
+					m_waits = false;
 				m_step = _step;
 			}
 			for(size_t i = 0; i < _frames; ++i)
 			{
 				if(counting())
 				{
-					if(m_countHeard && m_countDone % m_countPerBeat == 0)
-						strike(m_countDone == 0, _rate);
+					if(const auto n = m_countDone - m_countShift; m_countHeard && m_countDone >= m_countShift && n < m_countFrames && n % m_countPerBeat == 0)
+						strike(n == 0, _rate);
 					++m_countDone;
+				}
+				if(m_waits && !m_wait--)
+				{
+					m_waits = false;
+					strike(m_waitFirst, _rate);
 				}
 				if(m_level < 1.0e-4f)
 					continue;
@@ -73,10 +118,11 @@ namespace elektronData
 			m_decay = static_cast<float>(std::exp(-1.0 / (0.012 * _rate)));
 		}
 
-		bool m_on = false, m_countHeard = false;
+		bool m_on = false, m_countHeard = false, m_countGoes = false, m_waits = false, m_waitFirst = false;
 		int m_ticksPerStep = 6, m_ticks = 0, m_step = -1;
 		uint32_t m_countPerBeat = 1;
-		uint64_t m_countFrames = 0, m_countDone = 0;
+		uint64_t m_countFrames = 0, m_countDone = 0, m_countStart = 0, m_countShift = 0;
+		size_t m_wait = 0;
 		double m_phase = 0, m_turn = 0;
 		float m_level = 0, m_decay = 0;
 	};
