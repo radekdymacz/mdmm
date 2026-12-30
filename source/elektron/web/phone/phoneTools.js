@@ -89,8 +89,8 @@ const Tools = (() => {
 		},
 		pattern() {
 			const d = D();
-			return `<p>${patName(d.pat)}, ${d.len} steps</p>` + keys(op("double", "", K.copy, "Double the length", "", d.len > 32 ? "disabled" : ""), op("clearPat2", "", K.bin, "Clear"))
-				+ keys(op("copyPat", "", K.copy, "Copy"), op("pastePat", "", K.paste, "Paste")) + (d.mm ? pads(pad("z.allNotes", { n: "Transpose" }), pad("w", { n: "Swing" })) : pads(pad("z.accent", { n: "Accent" }), pad("w", { n: "Swing" })));
+			return `<p>${patName(d.pat)}, ${d.len} steps</p>` + keys(op("double", "", K.copy, "Double the length", "", d.len > 32 ? "disabled" : ""), op("clearPat2", d.pat, K.bin, "Clear"))
+				+ keys(op("copyPat", d.pat, K.copy, "Copy"), op("pastePat", d.pat, K.paste, "Paste")) + (d.mm ? pads(pad("z.allNotes", { n: "Transpose" }), pad("w", { n: "Swing" })) : pads(pad("z.accent", { n: "Accent" }), pad("w", { n: "Swing" })));
 		}
 	};
 	const sheets = {
@@ -133,7 +133,7 @@ const Tools = (() => {
 		rotate(v) { send({ op: "rotate", p: D().pat, t: S().tr, by: +v }, v > 0 ? "LATER" : "EARLIER"); },
 		trScale(v) { send({ op: "transpose", p: D().pat, t: S().tr, scale: +v }); }, trKey(v) { send({ op: "transpose", p: D().pat, t: S().tr, key: +v }); },
 		clearLocks() { send({ op: "clearLocks", p: D().pat, t: S().tr }, "LOCKS CLEARED. " + again); },
-		clearTrack2() { Acts.clearTrack(); U.menu = false; }, clearPat2() { Acts.clearPat(); U.menu = false; },
+		clearTrack2() { Acts.clearTrack(); U.menu = false; }, clearPat2(v) { Acts.clearPat(v); U.menu = false; },
 		double() { send({ op: "doublePattern", p: D().pat }).then(r => { if (r.ok) say(`${D().len} STEPS`); }); },
 		sndCopy() { send({ op: "copySound", k: D().kit, t: S().tr }, "SOUND COPIED"); }, sndPaste() { send({ op: "pasteSound", k: D().kit, t: S().tr }, "SOUND PASTED").then(r => { if (r.ok) hear(S().tr); }); },
 		sndClear() { send({ op: "clearSound", k: D().kit, t: S().tr }, "SOUND CLEARED. " + again); }, sndBack() { send({ op: "revertTrack", k: D().kit, t: S().tr }, "AS THE KIT HAS IT").then(r => { if (r.ok) hear(S().tr); }); },

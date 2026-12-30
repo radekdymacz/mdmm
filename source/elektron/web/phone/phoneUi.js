@@ -142,7 +142,28 @@ function live(again) {
 		for (const e of $$("#page .cell")) { const n = +e.dataset.n, on = held.has(n); e.classList.toggle("on", on); e.classList.toggle("echo", !on && now.has(n)); }
 	}
 	for (const e of $$('#page [data-a="bar"]')) e.classList.toggle("runs", st >= 0 && +e.dataset.v === st >> 4);
+	const strip = d.songMode && d.playing && d.d.telemetry && $("#page .strip"); if (strip && +strip.dataset.row !== d.d.telemetry.songRow) paint();
 	if (d.songMode) for (const e of $$("#page [data-row-now]")) e.classList.toggle("now", !!d.d.telemetry && d.playing && +e.dataset.rowNow === d.d.telemetry.songRow);
+}
+/* m.beat: when a step began, as a clock that runs evenly. The news of a step comes some ms late, never early: an early one counts more */
+function beat(m, d, st) {
+	const ms = stepMs(d), n = performance.now();
+	if (st < 0) { m.beat = null; return; }
+	if (m.beat == null) { m.beat = n; return; }
+	const k = Math.round((n - m.beat) / ms), off = n - m.beat - k * ms;
+	m.beat = Math.abs(off) > .35 * ms ? n : m.beat + k * ms + off * (off < 0 ? .5 : .05);
+}
+/* the steps of a roll, on the pattern's own while it plays, else even from the first hit; answers with what ends it */
+function rolling(run) {
+	let at = performance.now(), timer = 0;
+	const next = () => {
+		const d = D(), m = mc(), ms = stepMs(d), now = performance.now();
+		at = d.playing && m.beat != null ? m.beat + (Math.floor((at - m.beat) / ms + .5) + 1) * ms : at + ms;
+		if (at < now - ms) at = now;	/* the page slept */
+		timer = setTimeout(() => { run(); next(); }, Math.max(0, at - now));
+	};
+	next();
+	return () => clearTimeout(timer);
 }
 /* a new step: the tracks that play on it light up */
 function onStep(m, t) {
@@ -150,7 +171,7 @@ function onStep(m, t) {
 	const st = t.playing ? t.step : -1;
 	if (m.wasStep === st && m.wasOn === t.playing) return;
 	if (m.wasOn !== t.playing) paint();
-	m.wasStep = st; m.wasOn = t.playing; m.stepAt = performance.now();
+	m.wasStep = st; m.wasOn = t.playing; m.stepAt = performance.now(); beat(m, d, st);
 	Sync.step();
 	if (i !== U.mach) return;
 	live();
@@ -234,18 +255,19 @@ const Sync = {
 	/* the same pattern on both. While they play, a pattern changes at its end: the machine with the longer one gets the command now,
 	   the other one when both ends are the same moment */
 	wait: null,
-	async pattern(p, sure) {
-		/* the pattern that waits, tapped again: now */
-		const now = D().playing && D().queued === p, cmd = { op: "select", p, ...(sure ? { force: true } : {}) };
-		if (!this.both) return (await mc().send(now ? { ...cmd, now: true } : cmd)).ok;
+	async pattern(p, sure, at1) {
+		/* the pattern that waits, tapped again: now (at1: now in any case) */
+		const now = D().playing && (at1 || D().queued === p), cmd = { op: "select", p, ...(sure ? { force: true } : {}) };
+		const pick = l => { for (const d of l) d.picked = { p, at: performance.now() }; };
+		if (!this.both) { pick([D()]); return (await mc().send(now ? { ...cmd, now: true } : cmd)).ok; }
 		const lose = [0, 1].filter(i => models[i].edited && models[i].kitOf(p) !== models[i].kit);
 		if (lose.length && !sure) {
 			const names = lose.map(i => `${NAMES[i]}: ${esc(models[i].kitName || "kit " + (models[i].kit + 1))}`).join("<br>");
 			askFirst(mc(), { message: `You changed these sounds, and ${patName(p)} brings its own kit:<br><b>${names}</b>`, alternatives: [{ label: "Save them, then change" }], confirm: "Change without saving",
-				run: async v => { if (v >= 0) for (const i of lose) await machines[i].send({ op: "saveKit" }); selectPattern2(p); } });
+				run: async v => { if (v >= 0) for (const i of lose) await machines[i].send({ op: "saveKit" }); selectPattern2(p, at1); } });
 			return false;
 		}
-		this.drop();
+		this.drop(); pick(models);
 		const t = models.map(d => d.len * stepMs(d));
 		if (now) {
 			await Machine.together(machines.map(m => [m, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 60));
@@ -274,7 +296,7 @@ const Sync = {
 		paint(); say(on ? "BOTH MACHINES IN SYNC" : "EACH MACHINE ON ITS OWN");
 	}
 };
-const selectPattern2 = p => Sync.pattern(p, true).then(ok => { if (ok && D().playing && D().pat !== p) say(`NEXT ${patName(p)}. AGAIN: NOW`); });
+const selectPattern2 = (p, now) => Sync.pattern(p, true, now).then(ok => { if (ok && D().playing && D().pat !== p) say(`NEXT ${patName(p)}. AGAIN: NOW`); });
 const askFirst = (m, q) => { Object.assign(U, { before: U.sheet === "pattern" ? U.sheet : "", ask: q, asker: m, sheet: "ask", menu: false }); Lcd.clear(); paint(); };
 const transport = on => Sync.run({ op: on ? "play" : "stop" });
 /* EDIT ALL off: each track gets its own accents, slides or swing, with what sounded before kept */
@@ -403,10 +425,10 @@ const G = {
 		},
 		down(e, box) {
 			const q = this.find(e, box); if (!q) return null;
-			const p = { t: q.t, el: q.el, v: q.v, x: e.clientX, y: e.clientY, timer: 0 };
+			const p = { t: q.t, el: q.el, v: q.v, x: e.clientX, y: e.clientY };
 			Touch.pads.set(e.pointerId, p);
 			this.strike(p);
-			if (S().roll && !isMM()) { const every = () => { p.timer = setTimeout(() => { hit(p.t, p.v); flash(p.el); every(); }, stepMs(D())); }; every(); p.stop = () => clearTimeout(p.timer); }
+			if (S().roll && !isMM()) p.stop = rolling(() => { hit(p.t, p.v); flash(p.el); });
 			return p;
 		},
 		strike(p) {
@@ -636,12 +658,12 @@ function nextTrack(dir) {
 	const d = D(), s = S();
 	go(U.page, { tr: (s.tr + dir + d.tracks) % d.tracks, sel: -1, lane: -1, at: -1, note: null, trail: [] }, dir > 0 ? "left" : "right");
 }
-function selectPattern(p) { return Sync.pattern(p).then(ok => { if (ok && D().playing && D().pat !== p) say(`NEXT ${patName(p)}. AGAIN: NOW`); }); }
+function selectPattern(p, now) { return Sync.pattern(p, false, now).then(ok => { if (ok && !now && D().playing && D().pat !== p) say(`NEXT ${patName(p)}. AGAIN: NOW`); return ok; }); }
 /* a pattern for each machine that changes with it. Where it is empty and its own kit is empty too, it gets the sounds that play
    now (the machine would go silent) */
-async function startBeat(p) {
+async function startBeat(p, now) {
 	const who = Sync.both ? [0, 1] : [U.mach], got = await Promise.all(who.map(i => carryKit(i, p)));
-	await selectPattern(p);
+	const ok = await selectPattern(p, now);
 	/* a slow phone: the pattern was there before its kit */
 	who.forEach(async (i, j) => {
 		const k = got[j], d = models[i];
@@ -652,6 +674,7 @@ async function startBeat(p) {
 			machines[i].send(d.mm ? { op: "loadKit", k } : { op: "kitLoad", k });
 		}
 	});
+	return ok;
 }
 async function carryKit(i, p) {
 	const m = machines[i], d = models[i], k = d.kitOf(p);

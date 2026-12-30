@@ -795,6 +795,160 @@ fs.mkdirSync(SHOTS, { recursive: true });
       return out;
     });
     for (const [n, good] of Object.entries(tools)) ck("tools: " + n, good);
+    // the Song page with a song of 64 rows
+    const song = await p.evaluate(async () => {
+      const z = (t) => new Promise((r) => setTimeout(r, t)),
+        back = [U.page, U.top],
+        d = D();
+      const row = { ...Pages.newRow(0), kind: "pattern", repeats: 3 };
+      Object.defineProperty(d, "rows", {
+        configurable: true,
+        value: Array.from({ length: 64 }, (_, i) => ({ ...row, pattern: i })),
+      });
+      U.top = "song";
+      go("");
+      await z(600);
+      const r = ["newBeat", "chain", "page"].map((n) =>
+        document.querySelector(`#page [data-a="${n}"]`).getBoundingClientRect(),
+      );
+      delete d.rows;
+      [U.page, U.top] = back;
+      go(U.page);
+      await z(400);
+      return r.map((q) => [Math.round(q.left), Math.round(q.right)]);
+    });
+    ck(
+      "a long song: New, Chain and Song beside each other, on the screen",
+      song[0][1] - song[0][0] === 52 &&
+        song[1][1] - song[1][0] === 52 &&
+        song[0][1] <= song[1][0] &&
+        song[1][1] <= song[2][0] &&
+        song[2][1] <= 390,
+      JSON.stringify(song),
+    );
+    // while the pattern plays: a pattern tapped, but not reached yet, is the one that Paste means; a new beat starts at once
+    for (const i of [0, 1]) {
+      const r = await p.evaluate(async (i) => {
+        const z = (t) => new Promise((r) => setTimeout(r, t)),
+          until = async (f, ms) => {
+            const t = performance.now();
+            while (!f() && performance.now() - t < ms) await z(20);
+            return f();
+          };
+        const back = [U.page, U.top, U.mach, models.map((m) => m.pat)],
+          out = {};
+        U.mach = i;
+        const d = D(),
+          steps = (q) => JSON.stringify(d.pattern(q).tracks[0]);
+        await until(
+          () => models.every((x) => Object.keys(x.d.patterns).length >= 128),
+          20000,
+        );
+        const free = Array.from({ length: 100 }, (_, q) => q + 20).filter((q) =>
+          models.every((x) => x.empty(q)),
+        );
+        for (const m of machines) await m.send({ op: "saveKit" });
+        await until(() => !models.some((x) => x.edited), 5000);
+        await transport(true);
+        await until(() => models.every((x) => x.playing), 5000);
+        await until(() => d.step >= 0 && d.step < d.len / 4, 9000);
+        const old = d.pat,
+          was = steps(old),
+          to = free[0];
+        await d.mark("trig", 0, 0, true);
+        await z(1200);
+        const from = steps(old);
+        Acts.copyPat();
+        await z(300);
+        await until(() => d.step >= 0 && d.step < d.len / 4, 9000);
+        await Sync.pattern(to);
+        out.waits = d.pat === old;
+        out.chosen = d.chosen === to;
+        Acts.pastePat();
+        await until(() => !d.empty(to), 4000);
+        out.pasted = !d.empty(to);
+        out.untouched = steps(old) === from;
+        await until(() => d.pat === to, 15000);
+        out.arrives = d.pat === to && d.chosen === to;
+        await z(500);
+        await until(() => d.step >= 0 && d.step < d.len / 4, 9000);
+        const t = performance.now();
+        await Acts.newBeat();
+        out.newBeat = d.pat !== to && d.empty(d.pat) && d.playing;
+        out.fast = performance.now() - t < 5000;
+        out.both = models.every((x) => x.pat === d.pat && x.playing);
+        out.took = Math.round(performance.now() - t);
+        await transport(false);
+        await z(600);
+        await d.m.send({ op: "patClear", p: to });
+        await z(600);
+        await Sync.pattern(back[3][0], true);
+        await z(1500);
+        [U.page, U.top, U.mach] = back;
+        go(U.page);
+        return out;
+      }, i);
+      const { took, ...good } = r;
+      ck(
+        `${i ? "Monomachine" : "Machinedrum"}, playing: Paste goes into the tapped pattern, a new beat starts at once`,
+        Object.values(good).every(Boolean),
+        JSON.stringify(r),
+      );
+    }
+    // a held roll stays on the steps
+    {
+      await ev(() => {
+        window.__back = [U.page, U.top, U.mach, S().way];
+        U.mach = 0;
+        U.top = "play";
+        S().way = "pads";
+        S().roll = true;
+        go("");
+        window.__hits = [];
+        const d = D(),
+          k = d.noteOn;
+        d.noteOn = function (...a) {
+          __hits.push(performance.now());
+          return k.apply(this, a);
+        };
+        return transport(true);
+      });
+      await w(1500);
+      const [x, y] = await mid('.pad[data-t="0"]');
+      await T("touchStart", [[x, y]]);
+      await w(6000);
+      await T("touchEnd", []);
+      const r = await ev(() => {
+        const ms = stepMs(D()),
+          h = __hits.slice(1),
+          n = h.length - 1;
+        delete D().noteOn;
+        S().roll = false;
+        transport(false);
+        return {
+          ms,
+          n,
+          mean: (h[n] - h[0]) / n,
+          off: Math.max(...h.map((t, i) => Math.abs(t - h[0] - i * ms))),
+          grid: Math.max(
+            ...h.map((t) => {
+              const e = (t - machines[0].beat) / ms;
+              return Math.abs(e - Math.round(e));
+            }),
+          ),
+        };
+      });
+      ck(
+        "a held roll stays on the steps",
+        r.n > 40 && Math.abs(r.mean - r.ms) < 1 && r.off < r.ms / 3,
+        JSON.stringify(r),
+      );
+      await ev(() => {
+        [U.page, U.top, U.mach, S().way] = __back;
+        go(U.page);
+      });
+      await w(500);
+    }
     const was = await ev(() =>
       JSON.stringify([
         models[0].d.patterns[0].tracks[0],

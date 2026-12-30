@@ -172,10 +172,15 @@ const Pages = {
 	},
 	/* ---- Song ---- */
 	bank() { const s = S(); return s.bank < 0 ? D().pat >> 4 : s.bank; },
-	strip() { const d = D(), r = d.rows.filter(x => x.kind === "pattern").slice(0, 12), now = d.d.telemetry && d.playing && d.songMode ? d.d.telemetry.songRow : -1; return `<span class="strip">${r.length ? r.map((x, i) => `<i style="flex:${x.repeats + 1} 1 0" data-row-now="${d.rows.indexOf(x)}">${patName(x.pattern)}</i>`).join("") : `<i style="flex:1;background:none;color:var(--dm);font-family:var(--sans)">Empty. Tap to arrange</i>`}</span>`; },
+	/* the song in small: all of a short one, of a longer one the row that plays with the next two, and the number of rows */
+	strip() {
+		const d = D(), all = d.rows.filter(x => x.kind === "pattern"), now = d.d.telemetry && d.playing && d.songMode ? d.d.telemetry.songRow : -1, few = all.length > 4;
+		const at = few ? clamp(all.findIndex(x => d.rows.indexOf(x) >= now), 0, all.length - 3) : 0, r = few ? all.slice(at, at + 3) : all;
+		return `<span class="strip" data-row="${now}">${r.length ? r.map(x => `<i style="flex:${few ? 1 : x.repeats + 1} 1 0" data-row-now="${d.rows.indexOf(x)}">${patName(x.pattern)}</i>`).join("") + (few ? `<b>${all.length}</b>` : "") : `<i style="flex:1;background:none;color:var(--dm);font-family:var(--sans)">Empty. Tap to arrange</i>`}</span>`;
+	},
 	song() {
 		const chain = S().chain;
-		return `${this.patKeys()}<div class="row fix" style="gap:6px">${btn("newBeat", "", ico(K.plus, 18) + "New", "key", "New beat in the next empty pattern", 'style="width:52px;height:46px"')}${btn("chain", "", ico(K.chain, 18) + (chain ? "Play" : "Chain"), "key" + (chain ? " on" : ""), chain ? "Play the chain" : "Chain patterns", 'style="width:52px;height:46px"')}${btn("page", "arr", `<span class="row" style="gap:6px;font:600 17px var(--sans)">${ico(K.song, 18)}Song</span>${this.strip()}${ico(K.right, 18)}`, "fill row", "Arrange the song", 'style="gap:8px"')}</div>`;
+		return `${this.patKeys()}<div class="row fix" style="gap:6px">${btn("newBeat", "", ico(K.plus, 18) + "New", "key", "New beat in the next empty pattern", 'style="flex:none;width:52px;height:46px"')}${btn("chain", "", ico(K.chain, 18) + (chain ? "Play" : "Chain"), "key" + (chain ? " on" : ""), chain ? "Play the chain" : "Chain patterns", 'style="flex:none;width:52px;height:46px"')}${btn("page", "arr", `<span class="row" style="gap:6px;font:600 17px var(--sans)">${ico(K.song, 18)}Song</span>${this.strip()}${ico(K.right, 18)}`, "fill row", "Arrange the song", 'style="gap:8px;min-width:0"')}</div>`;
 	},
 	arr() {
 		const d = D(), rows = d.rows, now = d.playing && d.songMode && d.d.telemetry ? d.d.telemetry.songRow : -1;
@@ -203,7 +208,7 @@ const Pages = {
 	},
 	menu() {
 		const d = D(), s = S(), it = (a, v, ic, n, x = "", more = "") => btn(a, v, ico(ic) + `<span>${n}</span>${x ? `<em>${esc(x)}</em>` : ""}`, "", "", more), song = !U.page && U.top === "song", clip = d.M.clipboard || {};
-		return `<div class="menu scroll" role="menu">${song ? it("sheet", "songs", K.song, "Songs", String(d.songSlot + 1)) + it("edit", "pattern", K.edit, "Edit pattern", patName(d.pat)) + it("copyPat", "", K.copy, "Copy pattern", patName(d.pat)) + it("pastePat", "", K.paste, "Paste pattern") : it("edit", U.top === "sound" ? "sound" : "steps", K.edit, U.top === "sound" ? "Edit sound" : "Edit steps, track", String(s.tr + 1)) + it("copyTrack", "", K.copy, "Copy track", String(s.tr + 1)) + it("pasteTrack", "", K.paste, "Paste track") + it("sheet", "machine", K.machine, "Change machine", d.short(s.tr)) + it("random", "", K.dice, "Randomise sound")}${it("sheet", "pattern", K.squares, "Pattern, kit, tempo")}${it("redo", "", K.redo, "Redo", "", d.canRedo ? "" : "disabled")}${d.mm ? "" : it("page", "sampler", K.smp, "Sampler")}${it("sheet", "global", K.gear, "Settings")}<hr>${song ? it("clearPat", "", K.bin, "Clear pattern", patName(d.pat)).replace('class=""', 'class="bad"') : it("clearTrack", "", K.bin, "Clear track", String(s.tr + 1)).replace('class=""', 'class="bad"')}</div>`;
+		return `<div class="menu scroll" role="menu">${song ? it("sheet", "songs", K.song, "Songs", String(d.songSlot + 1)) + it("edit", "pattern", K.edit, "Edit pattern", patName(d.pat)) + it("copyPat", "", K.copy, "Copy pattern", patName(d.chosen)) + it("pastePat", "", K.paste, "Paste pattern", patName(d.chosen)) : it("edit", U.top === "sound" ? "sound" : "steps", K.edit, U.top === "sound" ? "Edit sound" : "Edit steps, track", String(s.tr + 1)) + it("copyTrack", "", K.copy, "Copy track", String(s.tr + 1)) + it("pasteTrack", "", K.paste, "Paste track") + it("sheet", "machine", K.machine, "Change machine", d.short(s.tr)) + it("random", "", K.dice, "Randomise sound")}${it("sheet", "pattern", K.squares, "Pattern, kit, tempo")}${it("redo", "", K.redo, "Redo", "", d.canRedo ? "" : "disabled")}${d.mm ? "" : it("page", "sampler", K.smp, "Sampler")}${it("sheet", "global", K.gear, "Settings")}<hr>${song ? it("clearPat", "", K.bin, "Clear pattern", patName(d.chosen)).replace('class=""', 'class="bad"') : it("clearTrack", "", K.bin, "Clear track", String(s.tr + 1)).replace('class=""', 'class="bad"')}</div>`;
 	},
 	/* the drawer over the display: patterns and kits to tap, one after the other; it stays until it is closed */
 	patKeys() {
@@ -315,7 +320,11 @@ const Acts = {
 		for (let i = 0; i < 150 && all.some(x => Object.keys(x.d.patterns).length < 128); i++) { if (!i) say("READING THE PATTERNS", true); await new Promise(r => setTimeout(r, 100)); }
 		const d = D(), p = Array.from({ length: 127 }, (_, i) => (d.pat + 1 + i) % 128).find(q => all.every(x => x.empty(q)));
 		if (p == null) { say("NO EMPTY PATTERN LEFT"); return; }
-		await startBeat(p); U.top = "seq"; go("", { view: "steps", at: -1, note: null, bank: p >> 4 }); say(`NEW BEAT IN ${patName(p)}`);
+		/* while something plays it starts now: steps tapped before the old pattern ends would go into that one */
+		if (!await startBeat(p, true)) return;
+		for (let i = 0; i < 60 && !all.every(x => x.pat === p); i++) await new Promise(r => setTimeout(r, 50));
+		if (D().pat !== p) return;
+		U.top = "seq"; go("", { view: "steps", at: -1, note: null, bank: p >> 4 }); say(`NEW BEAT IN ${patName(p)}`);
 	},
 	cell(v) { const [t, s] = v.split(".").map(Number), d = D(), on = !d.marks(t).trig.has(s); d.mark("trig", t, s, on, mc().gesture()); S().tr = t; if (on) hear(t); },
 	route(v) { const [t, bit] = v.split(".").map(Number), d = D(); mc().send({ op: "route", k: d.kit, t, out: d.K.tracks[t].outputs ^ bit }); },
@@ -338,7 +347,8 @@ const Acts = {
 	copyTrack() { const d = D(); mc().send({ op: "trackCopy", p: d.pat, k: d.kit, t: S().tr, what: Pages.parts(d) }).then(r => { if (r.ok) say(`TRACK ${S().tr + 1} COPIED`); }); Acts.menu(); },
 	pasteTrack() { const d = D(); mc().send({ op: "trackPaste", p: d.pat, k: d.kit, to: [S().tr], what: Pages.parts(d) }).then(r => { if (r.ok && r.note) say("PASTED"); }); Acts.menu(); },
 	clearTrack() { const d = D(); mc().send({ op: "trackClear", p: d.pat, k: d.kit, t: S().tr, what: [d.mm ? "notes" : "trigs", "slide", "locks"].concat(d.mm ? [] : ["accent"]) }).then(r => { if (r.ok && r.note) say("CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
-	copyPat() { mc().send({ op: "patCopy", p: D().pat }).then(r => { if (r.ok) say(patName(D().pat) + " COPIED"); }); U.menu = false; paint(); }, pastePat() { mc().send({ op: "patPaste", p: D().pat }).then(r => { if (r.ok && r.note) say("PASTED"); }); U.menu = false; paint(); }, clearPat() { mc().send({ op: "patClear", p: D().pat }).then(r => { if (r.ok && r.note) say("CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
+	/* the pattern that was tapped, also while it still waits; v: this one */
+	copyPat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patCopy", p }).then(r => { if (r.ok) say(patName(p) + " COPIED"); }); U.menu = false; paint(); }, pastePat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patPaste", p }).then(r => { if (r.ok && r.note) say("PASTED IN " + patName(p)); }); U.menu = false; paint(); }, clearPat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patClear", p }).then(r => { if (r.ok && r.note) say(patName(p) + " CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
 	random() { const d = D(), t = S().tr, sec = Pages.stepSec(S()); d.setMany(d.places(t, sec).filter(p => p >= 0 && !["VOL", "PAN", "LEV"].includes(d.name(t, p))).map(p => [t, p, Math.floor(Math.random() * 128)]), mc().gesture()).then(() => { hear(t); say("RANDOMISED"); }); Acts.menu(); },
 	/* one machine alone: the other plays on, silent */
 	quiet(v) { const i = +v; U.quiet[i] = !U.quiet[i]; if (U.quiet[i] && U.quiet[1 - i]) U.quiet[1 - i] = false; machines.forEach((m, j) => m.hush(U.quiet[j])); Choices.save(); paint(); say(U.quiet[i] ? `ONLY THE ${NAMES[1 - i].toUpperCase()}` : "BOTH MACHINES HEARD"); },
