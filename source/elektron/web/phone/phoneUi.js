@@ -32,8 +32,8 @@ const landscape = () => innerWidth > innerHeight && innerHeight <= 560;
 /* choices that stay between visits (the music itself: phoneHost.js) */
 const Choices = {
 	keys: ["tr", "sec", "view", "way", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "arpWay", "rate", "oct"],
-	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
-	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
+	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; if (k.wav) U.wav = { ...Wav.first, ...k.wav }; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
+	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, wav: U.wav, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
 };
 
 /* ---------- the screen ---------- */
@@ -150,7 +150,7 @@ const Apart = {
 	since: 0,
 	get text() {
 		const [a, b] = models;
-		if (!U.sync || !a.ready || !b.ready || a.now === b.now || models.some(d => d.ahead || d.picked && d.picked.p !== d.now)) { this.since = 0; return ""; }
+		if (!U.sync || !a.ready || !b.ready || a.now === b.now || models.some(d => d.ahead || d.chosen !== d.now)) { this.since = 0; return ""; }
 		if (!this.since) { this.since = performance.now(); setTimeout(paint, 1200); }
 		return performance.now() - this.since < 1000 ? "" : `MD ${patName(a.now)}  MM ${patName(b.now)}`;
 	}
@@ -401,7 +401,7 @@ const Sync = {
 	}
 };
 const selectPattern2 = (p, now) => Sync.pattern(p, true, now).then(ok => { if (ok && D().playing && D().pat !== p) say(`NEXT ${patName(p)}. AGAIN: NOW`); });
-const askFirst = (m, q) => { Object.assign(U, { before: U.sheet === "pattern" ? U.sheet : "", ask: q, asker: m, sheet: "ask", menu: false }); Lcd.clear(); paint(); };
+const askFirst = (m, q) => { if (q.message) q = { ...q, message: q.message.replace(/^Reload (<b>.*?<\/b>) from the machine\?/, "Go back to $1 as it was saved?") }; Object.assign(U, { before: U.sheet === "pattern" ? U.sheet : "", ask: q, asker: m, sheet: "ask", menu: false }); Lcd.clear(); paint(); };
 const transport = (on, now) => Sync.run({ op: on ? "play" : "stop" }, null, now);
 /* EDIT ALL off: each track gets its own accents, slides or swing, with what sounded before kept */
 function ownMarks(kind, g) {

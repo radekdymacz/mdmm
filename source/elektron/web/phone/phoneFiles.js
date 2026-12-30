@@ -35,6 +35,46 @@ Object.assign(Acts, {
 });
 Tools.sheets.files = () => {
 	const kept = Math.min(...machines.map(m => m.keptAt || Infinity)), key = (a, ic, n, t) => btn(a, "", `${ico(ic, 22)}<span><b>${n}</b><i>${t}</i></span>`, "op fl");
-	return ["Files", `${U.noFile ? `<p class="bad" role="alert">${esc(U.noFile)} is not an mdmm project.</p>` : ""}${key("newProject", K.empty, "New", "Both machines back to their first content")}${key("open", K.open, "Open", "A project from the phone or the computer")}${key("save", K.save, "Save", "Both machines in one file")}<p>${!Store.works ? "This page can't keep your work here. Save it to a file before you leave." : `Your work stays in this browser too${kept < Infinity ? `, kept ${Project.ago(kept)}` : ""}. A file is safer, and opens on the computer.`}</p>`];
+	return ["Files", `${U.noFile ? `<p class="bad" role="alert">${esc(U.noFile)} is not an mdmm project.</p>` : ""}${key("newProject", K.empty, "New", "Both machines back to their first content")}${key("open", K.open, "Open", "A project from the phone or the computer")}${key("save", K.save, "Save", "Both machines in one file")}${btn("sheet", "wav", `${ico(K.vol, 22)}<span><b>Export as WAV</b><i>${Wav.at ? `Making it: ${Math.floor(Wav.part * 100)} %` : Wav.made ? "Ready to " + (Wav.share ? "share" : "save") : "The pattern or the song as sound"}</i></span>`, "op fl")}<p>${!Store.works ? "This page can't keep your work here. Save it to a file before you leave." : `Your work stays in this browser too${kept < Infinity ? `, kept ${Project.ago(kept)}` : ""}. A file is safer, and opens on the computer.`}</p>`];
+};
+/* Export as WAV: the sheet, and the work of page/mdmmRender.js under way. It goes on while the sheet is closed and the beat plays.
+   An iPhone opens its share sheet only on a fresh tap, so the ready file waits for one */
+const Wav = {
+	first: { times: 4, apart: false, ends: { pattern: "loop", song: "ring" } },
+	what: null, at: null, part: 0, made: null, bad: "",
+	get o() { return U.wav || this.first; },
+	get share() { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], "a.wav", { type: "audio/wav" })] }); } catch (_) { return false; } },
+	get kind() { return this.what || (D().songMode && D().rows.length ? "song" : "pattern"); },
+	job() {
+		const o = this.o, what = this.kind;
+		return { machines: models.map((d, i) => ({ name: ["MD", "MM"][i], mono: d.mm, bpm: d.bpm, gain: U.quiet[i] || machines[i].kept.gain <= -60 ? 0 : Math.pow(10, machines[i].kept.gain / 20),
+			pattern: d.now, song: d.songSlot, rows: (d.d.songs[d.songSlot] || { rows: [] }).rows, patterns: p => d.d.patterns[p] })), lead: U.mach, what, times: o.times, apart: o.apart, end: o.ends[what] };
+	},
+	set(x) { if (this.at) return; U.wav = { ...this.o, ...x }; this.made = null; this.bad = ""; Choices.save(); paint(); },
+	async make() {
+		const at = this.at = new AbortController(), job = this.job(); let shown = -1;
+		Object.assign(this, { part: 0, made: null, bad: "" }); paint();
+		try {
+			for (const [i, m] of machines.entries()) job.machines[i].state = await m.state();
+			const made = await Render.wav({ ...job, create: createMdmm, wasm: await Wasm.module(), original: machines[0].original }, x => { const n = Math.floor(x * 100); if (this.at !== at || n === shown) return; shown = n; this.part = x; if (U.sheet === "wav" || U.sheet === "files") paint(); }, at.signal);
+			if (this.at !== at) return;
+			this.made = made; if (U.sheet !== "wav") say(`${Render.title(job)} IS READY. OPEN FILES`);
+		} catch (e) { if (this.at === at && (!e || e.name !== "AbortError")) this.bad = "The file could not be made. " + (e && e.message || ""); }
+		if (this.at === at) this.at = null;
+		paint();
+	},
+	stop() { if (this.at) this.at.abort(); this.at = null; paint(); }
+};
+Object.assign(Acts, {
+	wavWhat(v) { if (!Wav.at) Wav.what = v; Wav.set({}); }, wavTimes(v) { Wav.set({ times: +v }); }, wavApart(v) { Wav.set({ apart: v === "1" }); }, wavEnd(v) { Wav.set({ ends: { ...Wav.o.ends, [Wav.kind]: v } }); },
+	wavMake() { Wav.make(); }, wavStop() { Wav.stop(); say("GIVEN UP"); },
+	async wavShare() { if (Wav.made && await Files.saveAll(Wav.made.map(f => [f.name, f.bytes]))) say(Wav.share ? "SHARED" : "SAVED IN YOUR DOWNLOADS"); }
+});
+Tools.sheets.wav = () => {
+	const o = Wav.o, what = Wav.kind, job = Wav.job(), len = Render.length(job), row = (n, a, l, on) => `<div class="wv"><span>${n}</span>${seg(a, l, on, "sm")}</div>`, sec = Math.round(len / 44100), each = job.machines.filter(m => m.gain).length > 1;
+	return ["Export as WAV", `<div class="wvs${Wav.at ? " busy" : ""}">${row("What", "wavWhat", [["pattern", Render.title({ ...job, what: "pattern" }).split(" ")[0]], ["song", "The song"]], what)}${what === "pattern" ? row("Times", "wavTimes", [1, 2, 4, 8].map(n => [n, "× " + n]), o.times) : ""}${each ? row("Files", "wavApart", [["0", "Both in one"], ["1", "Each alone"]], o.apart ? "1" : "0") : ""}${row("End", "wavEnd", [["loop", "Loop"], ["ring", "Ring out"]], o.ends[what])}</div>`
+		+ (Wav.bad ? `<p class="bad" role="alert">${esc(Wav.bad)}</p>` : `<p>${!len ? "The song has no rows yet." : Wav.made ? Wav.made.map(f => esc(f.name)).join("<br>") : `${esc(Render.title(job))}, ${sec > 59 ? Math.floor(sec / 60) + " min " : ""}${sec % 60} s. What you hear now, 44.1 kHz, 24 bit.`}</p>`)
+		+ (Wav.at ? `<div class="keys"><span class="op wp" role="progressbar" aria-valuenow="${Math.floor(Wav.part * 100)}"><i style="width:${(Wav.part * 100).toFixed(0)}%"></i><b>${Math.floor(Wav.part * 100)} %</b></span>${btn("wavStop", "", "Cancel", "op")}</div>`
+			: `<div class="keys">${Wav.made ? btn("wavMake", "", "Make again", "op") + btn("wavShare", "", ico(K.save, 20) + (Wav.share ? "Share" : "Save"), "op on") : btn("wavMake", "", "Export", "op on", "", len ? "" : "disabled")}</div>`)];
 };
 addEventListener("keydown", e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); Acts.save(); } });

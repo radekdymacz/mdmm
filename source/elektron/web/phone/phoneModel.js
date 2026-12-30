@@ -251,7 +251,7 @@ class Model {
 		if (q.off >= 0) this.setStep(t, q.off, null, g);
 	}
 	/* ---- playing ---- */
-	noteOn(t, vel, n) { const v = clamp(Math.round(vel * 127), 1, 127), o = this.mm && this.offs.get(t + "." + n); if (o) { clearTimeout(o.timer); o.go(); } if (this.mm) this.began.set(t + "." + n, performance.now()); return this.mm ? this.m.send({ op: "noteOn", t, vel: v, pitch: (n ?? 48) - 48 }) : this.m.send({ op: "noteOn", t, vel: v, pitch: 0 }); }
+	noteOn(t, vel, n) { const none = this.machine(t); if (/EMPTY$/.test(none) || none === "GND-GND") { say(`NO SOUND ON TRACK ${t + 1}. TAP SOUND`); if (!this.mm) return; } const v = clamp(Math.round(vel * 127), 1, 127), o = this.mm && this.offs.get(t + "." + n); if (o) { clearTimeout(o.timer); o.go(); } if (this.mm) this.began.set(t + "." + n, performance.now()); return this.mm ? this.m.send({ op: "noteOn", t, vel: v, pitch: (n ?? 48) - 48 }) : this.m.send({ op: "noteOn", t, vel: v, pitch: 0 }); }
 	/* the quickest tap still sounds: a Monomachine note that ends in the block it began in would never be heard */
 	began = new Map(); offs = new Map();
 	noteOff(t, n) {

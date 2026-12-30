@@ -1488,7 +1488,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
         out["a kit whose pattern has steps on the other machine only is not free"] = Beats.freeKit(0) !== k0; delete models[1].empty; models[0].d.patterns[p].kit = kept;
       }
       out["a mark on many steps is said"] = StepWords.many("accent", 8, true) === "ACCENT ON 8 STEPS" && StepWords.many("accent", 8, false) === "ACCENT OFF 8 STEPS" && StepWords.many("trig", 8, true) === "8 STEPS ON" && StepWords.one("slide", 5, true) === "SLIDE 6 ON";
-      Acts.tool("swing"); await z(60); out["Swing shows its amount beside it"] = !!document.querySelector('#page [data-a="openVal"][data-v="w"]'); Acts.tool("trig");
+      Acts.tool("swing"); await z(60); out["Swing shows its amount in its key"] = / %/.test(document.querySelector('#page [data-a="tool"][data-v="swing"]').innerText); Acts.tool("trig");
       Acts.openStep(0); await z(60); Acts.at("-1"); await z(60); out["Done on a step goes back to the steps"] = U.top === "seq";
       Acts.edit("pattern"); await z(60); say("COPIED"); out["an open sheet shows what the display says"] = document.querySelector("#over .msg").innerText === "COPIED"; Acts.close();
       Acts.top("song"); await z(60); S().chain = null;
@@ -1501,6 +1501,20 @@ fs.mkdirSync(SHOTS, { recursive: true });
       out["the roll shows notes of the track, and counts the steps"] = shown;
       Acts.sheet("machine"); Acts.soundTab("machines"); await z(100);
       out["the Monomachine's machines say what they are"] = /Noise/.test(document.querySelector("#over").innerText); Acts.close();
+      // levels in Mix, what stands apart, a track without a sound, sound as a file
+      Acts.mach("0"); Acts.top("mix"); Acts.mixTab("levels"); await Sync.run({ op: "play", force: true });
+      out["Mix shows how loud a track is"] = await until(() => [...document.querySelectorAll("#page [data-mt]")].some((e) => +e.style.getPropertyValue("--l") > .3), 6000);
+      Acts.top("play"); await z(300);
+      out["and asks for nothing once it is left"] = Meters.who === -1;
+      out["value names in full"] = /[a-z] /.test(models[1].full(0, 8 + 4) + " ") && models[1].full(0, 9) === "Hold time" || models[1].full(0, 9);
+      { const o = { ...Wav.o }; Acts.sheet("wav"); Acts.wavWhat("pattern"); Acts.wavTimes("1"); Acts.wavApart("0"); await Acts.wavMake() ; await until(() => !Wav.at, 60000); await z(50);
+        const f = Wav.made && Wav.made[0]; out["the pattern as a WAV while it plays"] = !!f && /BPM\.wav$/.test(f.name) && f.bytes.length > 1e5 && D().playing && !!document.querySelector('#over [data-a="wavShare"]') || Wav.bad || "none";
+        Wav.make(); await z(200); Acts.wavStop(); await z(300); out["given up, no file"] = !Wav.at && !Wav.made && !Wav.bad; U.wav = o; Acts.close(); }
+      await Sync.run({ op: "stop" });
+      { const l = D().machine; D().machine = () => "GND-EMPTY"; D().noteOn(6, 1, 48); out["a track without a sound says so"] = Lcd.text === "NO SOUND ON TRACK 7. TAP SOUND" || Lcd.text; delete D().machine; }
+      { U.sync = false; const p = D().now === 2 ? 1 : 2; D().picked = { p: D().now, at: 0 }; const t = models[1].now; await mc().send({ op: "selectPattern", p, force: true }).catch(() => 0); await until(() => D().now === p, 3000); U.sync = true; paint(); await z(2600);
+        out["machines on different patterns are named"] = models[0].now === models[1].now || /^MD \w\d\d {2}MM/.test(Apart.text) || JSON.stringify([Apart.text, models.map((d) => [d.now, d.chosen, d.ahead])]); D().picked = null; }
+      Acts.top("seq"); Acts.tool("trig"); await z(700); { const at = () => [...document.querySelectorAll('#page [data-a="tool"]')].map((e) => Math.round(e.getBoundingClientRect().left)).join(); const a = at(); Acts.tool("swing"); await z(200); out["Swing leaves the other tools where they are"] = a === at(); Acts.tool("swing"); await z(60); out["tapped again it opens its amount"] = U.sheet === "value" && U.val === "w"; Acts.close(); Acts.tool("trig"); }
       Acts.mach("0"); Acts.top("play");
       return out;
     });

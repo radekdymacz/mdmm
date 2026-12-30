@@ -9,7 +9,7 @@ const Sounds = {
 		[["saw", "Saw and pulse", "SWAVE-SAW"], ["fm", "FM", "FM+STAT"], ["digital", "Digital", "DPRO-WAVE"], ["chip", "Chip", "SID-6581"], ["voice", "Voice", "VO-6"], ["sine", "Sine and noise", "GND-SIN"], ["drums", "Drums", "DPRO-BBOX"]]
 	],
 	/* a Monomachine machine: its letters, and what they stand for under them */
-	words(n) { const s = n.replace(/^(GND|SWAVE|DPRO|FX)[-+]/, ""), w = MMX.machName(n).replace(/^(SuperWave|DigiPRO|FM\+|SID|VO-6) /, ""); return `<span>${esc(s)}${w && !s.includes(w) ? `<i>${esc(w[0].toUpperCase() + w.slice(1))}</i>` : ""}</span>`; },
+	words(n) { const s = n.replace(/^(GND|SWAVE|DPRO|FX)[-+]/, ""), w = { "GND-GND": "No sound", "SID-6581": "SID chip" }[n] || MMX.machName(n).replace(/^(SuperWave|DigiPRO|FM\+|SID|VO-6) /, ""); return `<span>${esc(s)}${w && !s.includes(w) ? `<i>${esc(w[0].toUpperCase() + w.slice(1))}</i>` : ""}</span>`; },
 	FAMILIES: { GND: "Basics", TRX: "TRX, analogue drums", EFM: "EFM, FM drums", E12: "E12, sampled drums", "P-I": "P-I, physical models", INP: "Audio input", MID: "MIDI", CTR: "Control", ROM: "Samples", RAM: "Recorder", NFX: "Neighbour effects", SID: "SID", SWAVE: "SuperWave", DPRO: "DigiPRO", FM: "FM+", VO: "VO-6", FX: "Effects" },
 	get list() { return D().d.catalogue.sounds || []; },
 	/* what is tried on this track, from here on; another track, kit or machine starts anew */

@@ -72,13 +72,13 @@ const Pages = {
 	/* the bars of the pattern, marked where the track has something */
 	barKeys(n, L) { const s = S(), m = D().marks(s.tr).trig; return `<div class="seg fix sm" role="group">${Array.from({ length: n }, (_, i) => btn("bar", i, `<span>${i * 16 + 1}–${Math.min(L, i * 16 + 16)}</span>${[...m].some(x => x >> 4 === i) ? '<i class="has"></i>' : ""}`, s.bar === i ? "on" : "", "", `aria-pressed="${s.bar === i}"`)).join("")}</div>`; },
 	steps() {
-		const d = D(), s = S(), m = d.marks(s.tr), lk = d.locks(s.tr), tools = [["trig", "Trig", K.trig], ["accent", "Accent", K.accent], ["swing", "Swing", K.swing], ["slide", "Slide", K.slide]];
+		const d = D(), s = S(), m = d.marks(s.tr), lk = d.locks(s.tr), tools = [["trig", "Trig", K.trig], ["accent", "Accent", K.accent], ["swing", s.tool === "swing" ? `Swing ${value("w").get()} %` : "Swing", K.swing], ["slide", "Slide", K.slide]];
 		const bars = this.bars();
 		const cells = Array.from({ length: 16 }, (_, j) => {
 			const i = s.bar * 16 + j, on = m.trig.has(i), n = [...lk.values()].filter(x => x.has(i)).length, fl = on ? ["accent", "swing", "slide"].filter(k => m[k].has(i)) : [];
 			return `<button type="button" class="stp${on ? " on" : i % 4 === 0 ? " q" : ""}${i >= d.len ? " out" : ""}" data-g="step" data-s="${i}" aria-label="Step ${i + 1}${on ? ", on" : ", off"}${n ? `, ${n} locks` : ""}">${on ? '<span class="tr"></span>' : ""}<span class="fl">${fl.map(k => ico(K[k], 16, 2)).join("")}</span><span class="no">${i + 1}</span><span class="dt">${"<i></i>".repeat(Math.min(4, n))}</span></button>`;
 		}).join("");
-		return `${bars}<div class="fill g4 g4x4">${cells}</div><div class="row fix" style="gap:6px"><div class="fill">${seg("tool", tools, s.tool, "ic")}</div>${s.tool === "swing" ? btn("openVal", "w", `<b style="font:600 15px var(--mono)">${value("w").get()} %</b>${value("w").get() === 50 ? "None" : "Amount"}`, "key", "How much it swings", 'style="width:58px;height:54px"') : ""}</div>`;
+		return `${bars}<div class="fill g4 g4x4">${cells}</div><div class="row fix" style="gap:6px"><div class="fill">${seg("tool", tools, s.tool, "ic")}</div></div>`;
 	},
 	/* the eight values of a part. make(pid) -> the pad's id and options */
 	eight(t, sec, make) { const d = D(); return `<div class="fill g4 g4x2">${d.places(t, sec).map((p, i) => p < 0 ? `<span class="val none" data-k="e${i}"></span>` : make(p)).join("")}</div>`; },
@@ -335,7 +335,7 @@ const Acts = {
 	chord() { const s = S(); s.chord = !s.chord; if (!s.chord && D().hasChords()) { Choices.save(); paint(); say("SINGLE NOTES. WRITTEN CHORDS STAY"); return; } mc().send({ op: "poly", on: s.chord, t: s.tr }).then(r => { if (r.ok) say(!s.chord ? "CHORDS OFF" : (n => n && n < 6 ? `CHORDS OF ${n} ${n === 1 ? "NOTE" : "NOTES"}, THE REST PLAYS ON` : `CHORDS ON TRACK ${s.tr + 1}`)(D().M.polyVoices)); }); Choices.save(); paint(); },
 	rate() { const s = S(); s.rate = (s.rate + 1) % RATES.length; Choices.save(); paint(); say(`${isMM() ? "ARP" : "ROLL"} ${RATES[s.rate][0]}`); },
 	oct(v) { const s = S(); s.oct = clamp(s.oct + +v, 0, 7); Choices.save(); paint(); }, root(v) { S().root = +v; Choices.save(); paint(); }, scale(v) { S().scale = v; Pages.size = {}; Choices.save(); paint(); },
-	bar(v) { S().bar = +v; const el = $("#page [data-roll]"); if (el) el.scrollLeft = v * 480; paint(); }, tool(v) { S().tool = v; paint(); if (v === "swing") say(value("w").get() === 50 ? "SWING 50 % IS NONE" : `SWING ${value("w").get()} %`); }, sec(v) { const s = S(); s.sec = v; s.sel = -1; Choices.save(); paint(); }, fx(v) { S().fx = +v; paint(); },
+	bar(v) { S().bar = +v; const el = $("#page [data-roll]"); if (el) el.scrollLeft = v * 480; paint(); }, tool(v) { if (v === "swing" && S().tool === v) { Acts.openVal("w"); return; } S().tool = v; paint(); if (v === "swing") say(`SWING ${value("w").get()} %${value("w").get() === 50 ? " IS NONE" : ""}. TAP AGAIN TO SET IT`); }, sec(v) { const s = S(); s.sec = v; s.sel = -1; Choices.save(); paint(); }, fx(v) { S().fx = +v; paint(); },
 	mark(v) { const d = D(), s = S(), g = mc().gesture(); if (v === "off") { const on = d.marks(s.tr).off.has(s.at); d.setStep(s.tr, s.at, on ? null : { off: true }, g); return; } if (d.mm && v === "trig") { const on = d.marks(s.tr).trig.has(s.at); if (on) d.setStep(s.tr, s.at, null, g); else d.setStep(s.tr, s.at, { n: [12 * (s.oct + 1) + s.root], a: true, f: true, l: true }, g); return; } toggleMark(v, s.tr, s.at, g); },
 	lane(v) { S().lane = +v; paint(); }, pickLane(v) { go("", { lane: +v, view: "locks" }); say("NOW DRAG A STEP"); },
 	shape(v) {

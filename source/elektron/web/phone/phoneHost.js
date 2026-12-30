@@ -355,10 +355,11 @@ class Machine {
 		if (!same) this.write(gone); else if (gone) this.writeJournal();
 		if (this.wanted) { this.wanted(); this.wanted = null; }
 	}
+	/* what the machine holds now, unsaved work too */
+	async state() { await this.sound(); return new Promise(ok => { this.wanted = () => ok(this.kept.state); this.ask(); }); }
 	/* the machine's part of a project file */
 	async project() {
-		await this.sound();
-		const b = await new Promise(ok => { this.wanted = () => ok(this.kept.state); this.ask(); });
+		const b = await this.state();
 		let s = "";
 		for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
 		return { machine: this.name, setup: this.kept.setup, state: btoa(s) };
@@ -387,7 +388,7 @@ const Files = {
 	/* the phone's share sheet where there is one ("Save to Files"), else a download; false: the person closed the sheet */
 	save(name, bytes) { return this.saveAll([[name, bytes]]); },
 	async saveAll(list) {
-		const files = list.map(([name, bytes]) => new File([bytes], name, { type: "application/octet-stream" }));
+		const files = list.map(([name, bytes]) => new File([bytes], name, { type: /\.wav$/.test(name) ? "audio/wav" : "application/octet-stream" }));
 		try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); return true; } } catch (e) { if (e && e.name === "AbortError") return false; }
 		for (const f of files) {
 			const a = document.createElement("a");

@@ -235,4 +235,7 @@ svg.g { width: 100%; height: 100%; } svg.g path { fill: none; stroke-linejoin: r
 .op i { font: 500 12px/13px var(--sans); opacity: .75; display: block; } .op > span:has(i) { line-height: 17px; text-align: left; }
 /* Mix: how loud the track is now, a thin line at the pad's right edge */
 .val .mt { position: absolute; right: 5px; bottom: 8px; top: 36px; width: 4px; border-radius: 2px; background: rgba(0,0,0,.28); overflow: hidden; } .val .mt::after { content: ""; position: absolute; inset: 0; background: #fff; transform-origin: bottom; transform: scaleY(var(--l, 0)); }
-@media (max-height: 700px) { .val .mt { top: 8px; right: 3px; width: 3px; } }
+@media (max-height: 700px) { .val .mt { top: 8px; right: 5px; width: 3px; } }
+.wv { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 8px; margin-bottom: 8px; font: 600 15px var(--sans); } .busy { opacity: .4; pointer-events: none; }
+.wp { position: relative; overflow: hidden; display: grid; place-items: center; } .wp i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--fill); opacity: .8; } .wp b { position: relative; font: 600 16px var(--mono); } .op[disabled] { opacity: .4; }
+@media (orientation: landscape) and (max-height: 560px) { .wvs { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; } }
