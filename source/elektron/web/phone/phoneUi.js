@@ -235,6 +235,10 @@ const Sync = {
 	/* op: the command for the machine on the screen; the other one plays or stops with it, from the top.
 	   first: commands for both that a stop would undo (a chain), sent right before each start */
 	async run(op, first) {
+		if (["play", "playFrom"].includes(op.op) && !op.force) {	/* a song brings the kits of its rows */
+			const who = [0, 1].filter(i => (U.sync || i === U.mach) && (models[i].songMode || (i === U.mach && op.op === "playFrom")) && models[i].edited && models[i].rows.some(r => r.kind === "pattern" && models[i].kitOf(r.pattern) !== models[i].kit));
+			if (who.length) { const { id, ...c } = op; this.asks(who, "the song brings other kits", "play", () => this.run({ ...c, force: true }, first)); return { ok: false, errors: [] }; }
+		}
 		const m = mc(), o = this.other, on = op.op !== "stop", turn = ++this.turn;
 		if (!U.sync) { if (first) await m.send(first[0][1]); return m.send(op); }
 		await o.sound();
@@ -246,7 +250,7 @@ const Sync = {
 		let late = false;	/* a machine took the command but plays only once an edit is in */
 		const go = async () => {
 			if (first) { await Machine.together(first); for (let i = 0; i < 120 && !first.every(([x]) => { const k = x.docs.machine.desk; return k && k.chain && k.chain.active; }); i++) await new Promise(ok => setTimeout(ok, 25)); }
-			const l = await Machine.together([[m, op], [o, { op: on ? "play" : "stop" }]]);
+			const l = await Machine.together([[m, op], [o, on ? { op: "play", force: true } : { op: "stop" }]]);
 			late = l.some(x => /taking an edit/.test(x.note || ""));
 			return l;
 		}, r = (await go())[0];
@@ -275,14 +279,17 @@ const Sync = {
 	loses(who, list, run) {
 		const lose = who.filter(i => models[i].edited && list.some(p => models[i].kitOf(p) !== models[i].kit));
 		if (!lose.length) return false;
-		const names = lose.map(i => `${NAMES[i]}: ${esc(models[i].kitName || "kit " + (models[i].kit + 1))}`).join("<br>");
-		askFirst(mc(), { message: `You changed these sounds, and ${list.length > 1 ? "the chain" : patName(list[0])} brings ${list.length > 1 ? "other kits" : "its own kit"}:<br><b>${names}</b>`, alternatives: [{ label: "Save them, then change" }], confirm: "Change without saving",
-			run: async v => { if (v >= 0) for (const i of lose) await machines[i].send({ op: "saveKit" }); run(); } });
+		this.asks(lose, list.length > 1 ? "the chain brings other kits" : `${patName(list[0])} brings its own kit`, "change", run);
 		return true;
+	},
+	asks(lose, why, then, run) {
+		const names = lose.map(i => `${NAMES[i]}: ${esc(models[i].kitName || "kit " + (models[i].kit + 1))}`).join("<br>");
+		askFirst(mc(), { message: `You changed these sounds, and ${why}:<br><b>${names}</b>`, alternatives: [{ label: `Save them, then ${then}` }], confirm: `${then[0].toUpperCase()}${then.slice(1)} without saving`,
+			run: async v => { if (v >= 0) for (const i of lose) await machines[i].send({ op: "saveKit" }); run(); } });
 	},
 	/* patterns one after the other: on both machines where their lengths are the same */
 	async chain(l, sure) {
-		const c = { op: "chain", patterns: l.slice(0, 16) }, long = d => c.patterns.map(p => d.d.patterns[p] ? d.d.patterns[p].length : 0).join(), both = this.both && long(models[0]) === long(models[1]);
+		const c = { op: "chain", patterns: l.slice(0, 16), ...(sure ? { force: true } : {}) }, long = d => c.patterns.map(p => d.d.patterns[p] ? d.d.patterns[p].length : 0).join(), both = this.both && long(models[0]) === long(models[1]);
 		if (!sure && this.loses(both ? [0, 1] : [U.mach], c.patterns, () => this.chain(l, true))) return;
 		const all = machines.map(m => [m, c]), on = D().playing;
 		const r = !on ? await this.run({ op: "play" }, both ? all : [[mc(), c]]) : both ? (await Machine.together(all))[U.mach] : await mc().send(c);

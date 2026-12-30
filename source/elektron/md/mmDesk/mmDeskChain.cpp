@@ -49,7 +49,7 @@ namespace mmDesk
 			errors.emplace_back(g_noChains);
 		if(!errors.empty())
 			return {errors, {}, {}};
-		if(!m_chain.offer(deskCore::ChainOf{patterns}, keysOnTheirWay()))
+		if(!m_chain.offer(deskCore::ChainOf{patterns}, chainWaits()))
 			return ok(now() >= m_keysUntilMs ? "Chain next: the machine is on its way to or from SYSEX RECV"
 				: "Chain next: the machine is still taking the keys before it");
 		return sendChain(patterns);
@@ -81,7 +81,7 @@ namespace mmDesk
 	// The chain (or CLEAR) the page asked for while keys were on their way.
 	void MmMachine::pumpChain()
 	{
-		const auto next = m_chain.takeWhen(!keysOnTheirWay());
+		const auto next = m_chain.takeWhen(!chainWaits());
 		if(!next || !canChain())
 			return;
 		if(std::holds_alternative<deskCore::ChainClear>(*next))
@@ -100,7 +100,7 @@ namespace mmDesk
 		if(m_curPattern < 0)
 			return refuse("The current pattern is not known yet");
 		const auto name = ed::mmPatternName(static_cast<uint8_t>(m_curPattern));
-		if(!m_chain.offer(deskCore::ChainClear{}, keysOnTheirWay()))
+		if(!m_chain.offer(deskCore::ChainClear{}, chainWaits()))
 			return ok("Chain cleared once the machine has taken the keys before it: " + name + " plays on");
 		if(!clearChain())
 			return refuse(m_tel.bankGroup < 0 ? "The machine's BANK GROUP (A-D / E-H) is not known yet" : "The panel did not take the keys");

@@ -4973,7 +4973,7 @@ const What = (() => {
        now() -> {pat (the machine's), queued, playing, kit, edited, links (patterns recall kits), undo (steps), waiting}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
        mark() -> the kit as it sounds now, as something to compare   settle() -> ms a dump takes to the machine after the page has its document
-     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone()}
+     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone(), busy()}
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -5024,7 +5024,7 @@ const Beat = (() => {
 			await until(() => host.settled("pattern", to) && (k == null || host.settled("kit", k)), 2000);
 			await sleep(host.settle());
 			if (list.some(([op]) => op !== "saveKit")) await until(() => host.now().undo > n.undo, 600);	/* the count comes a little later */
-			last = { from, to, k, source: n.kit, copy, name: kitNameFor(to, name, host.name), undo: host.now().undo, g };
+			last = { from, to, k, links: n.links, source: n.kit, copy, name: kitNameFor(to, name, host.name), undo: host.now().undo, g };
 			if (host.now().waiting) { host.say(`${patName(to)} WAITS FOR SYSEX RECV`); return last; }
 			if (copy && n.playing) { wait = { from, to, k, since: Date.now() }; host.changed(); }
 			const r = await send("select", { p: to, now: !copy });
@@ -5103,7 +5103,8 @@ const Beat = (() => {
 
 	/* ----- Undo: true when it was New beat's or Duplicate's (the page then sends no undo of its own) ----- */
 	function undo(alone) {
-		const b = last; if (!host || !b || busy || host.now().undo !== b.undo) return false;
+		if (busy || !alone && partner?.busy?.()) { if (!alone) host.say("ONE MOMENT: THE BEAT IS STILL BEING MADE"); return true; }	/* the machine's own undo would take back half of it */
+		const b = last; if (!host || !b || host.now().undo !== b.undo) return false;
 		last = null; busy = true;
 		if (!alone && partner) partner.undone();
 		(async () => {
@@ -5121,7 +5122,10 @@ const Beat = (() => {
 		return true;
 	}
 
-	return { connect(h) { host = h; }, start, newBeat: () => start(false), duplicate: () => start(true), sounds, surprise, fresh, undo, at, follow,
+	/* for a partner: is the pattern free here, and a word on this page */
+	const free = p => { const d = host && host.pattern(p); return !!d && d.loaded && !d.has; };
+
+	return { connect(h) { host = h; }, free, say: t => host.say(t), start, newBeat: () => start(false), duplicate: () => start(true), sounds, surprise, fresh, undo, at, follow,
 		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
 })();
 if (typeof module !== "undefined") module.exports = { Beat };

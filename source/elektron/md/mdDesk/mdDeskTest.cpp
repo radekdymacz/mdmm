@@ -1806,6 +1806,44 @@ namespace
 			check(first && first->asArray().size() == 1 && first->asArray()[0].find("op")->asString() == "saveKit", "and offers to save the kit first");
 		}
 
+		send(R"({"op":"chain","patterns":[20,20],"id":61})");
+		check(asked("discardKit") && lastOf("ask")->find("command")->find("op")->asString() == "chain", "a chain with a pattern of another kit asks as well");
+
+		// a song that starts brings the kits of its rows
+		{
+			ed::MdSong song;
+			song.position = 3;
+			song.rows.assign(3, {});
+			song.rows[0].pattern = pattern.position;
+			song.rows[1].pattern = 20;
+			desk.onDeviceSysex(status(ed::MdStatus::Song, 3));
+			desk.onDeviceSysex(ed::encodeMdSong(song));
+			send(R"({"op":"play","id":62})");
+			check(!asked("discardKit"), "PLAY in PATTERN mode asks nothing");
+			send(R"({"op":"seqMode","song":true,"id":63})");
+			check(!asked("discardKit"), "SONG mode while stopped asks nothing");
+			desk.onDeviceSysex(status(ed::MdStatus::SequencerMode, 1));
+			send(R"({"op":"play","id":64})");
+			check(asked("discardKit") && lastOf("ask")->find("command")->find("op")->asString() == "play", "PLAY in SONG mode with a row of another kit asks");
+			send(R"({"op":"playFrom","i":0,"id":65})");
+			check(asked("discardKit"), "play from a row asks");
+			desk.onDeviceSysex(status(ed::MdStatus::SequencerMode, 0));
+			t.playing = true;
+			desk.onTelemetry(t);
+			send(R"({"op":"seqMode","song":true,"id":66})");
+			check(asked("discardKit"), "SONG mode while the pattern plays asks");
+			send(R"({"op":"seqMode","song":false,"id":67})");
+			check(!asked("discardKit"), "PATTERN mode asks nothing");
+			t.playing = false;
+			desk.onTelemetry(t);
+			song.rows[1].pattern = pattern.position;
+			desk.onDeviceSysex(ed::encodeMdSong(song));
+			desk.onDeviceSysex(status(ed::MdStatus::SequencerMode, 1));
+			send(R"({"op":"play","id":68})");
+			check(!asked("discardKit"), "a song of the same kit asks nothing");
+			desk.onDeviceSysex(status(ed::MdStatus::SequencerMode, 0));
+		}
+
 		// CLASSIC: a pattern loads no kit
 		desk.onDeviceSysex(status(ed::MdStatus::LockMode, 0));
 		send(R"({"op":"select","p":21,"id":7})");
@@ -2429,6 +2467,33 @@ namespace
 		desk.onPageMessage(cmd(R"({"op":"select","p":5,"force":true,"id":13})"));
 		workOff(1);
 		check(keys.size() == 4, "a pick drops a chain still waiting for its keys");
+
+		// a SAVE KIT just before: the keys could pass it, and the chain's first kit would be saved over the changed one
+		now += 5000;
+		workOff(1);
+		keys.clear();
+		desk.onPageMessage(cmd(R"({"op":"saveKit","id":14})"));
+		desk.onPageMessage(cmd(R"({"op":"chain","patterns":[65,64],"id":15})"));
+		check(ok() && keys.empty(), "a chain right after SAVE KIT waits for the save");
+		now += 600;
+		for(int round = 0; round < 20; ++round)
+		{
+			auto sent = std::move(wire);
+			wire.clear();
+			for(const auto& m : sent)
+			{
+				if(m.size() != 9)
+					continue;
+				const auto s = m[7];
+				if(m == ed::mdKitRequest(s)) { ed::MdKit k; k.position = s; desk.onDeviceSysex(ed::encodeMdKit(k)); }
+				else if(m == ed::mdPatternRequest(s)) { ed::MdPattern p; p.position = s; desk.onDeviceSysex(ed::encodeMdPattern(p)); }
+				else if(m == ed::mdSongRequest(s)) { ed::MdSong g; g.position = s; desk.onDeviceSysex(ed::encodeMdSong(g)); }
+				else if(m == ed::mdGlobalRequest(s)) { ed::MdGlobal g; g.position = s; desk.onDeviceSysex(ed::encodeMdGlobal(g)); }
+			}
+			now += 50;
+			workOff(1);
+		}
+		check(!keys.empty() && keys.back() == "chain:0:1,0", "then it goes out");
 	}
 
 	// P4: the editor's setup (modulators, knob CCs) is saved with the project.

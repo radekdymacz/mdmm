@@ -23,20 +23,46 @@ const Beats = {
 	},
 	/* ---- one Undo for what was done on both: steps = {name, from, who, marks: [undo steps each machine had right after it]} ---- */
 	steps: [],
-	done(name, from, p, who, gs) { this.steps.push({ name, from, p, who, gs, marks: who.map(Undos) }); if (this.steps.length > 30) this.steps.shift(); },
+	/* kits: the ones that played before */
+	done(name, from, p, who, gs, kits) { this.steps.push({ name, from, p, who, gs, kits, marks: who.map(Undos) }); if (this.steps.length > 30) this.steps.shift(); },
 	/* the same step grew (another sound set for the new beat) */
 	grew() { const s = this.steps[this.steps.length - 1]; if (s) s.marks = s.who.map(Undos); },
 	/* true: Undo was one of these and is taken care of */
 	undo() {
+		if (this.backing) { this.more++; return true; }	/* the one before is still at work: this one comes after it */
 		while (this.steps.length && this.steps[this.steps.length - 1].who.some((i, j) => Undos(i) < this.steps[this.steps.length - 1].marks[j])) this.steps.pop();	/* undone in another way */
 		const s = this.steps[this.steps.length - 1], at = s ? s.who.indexOf(U.mach) : -1;
 		if (at < 0 || Undos(U.mach) !== s.marks[at]) return false;
 		const late = s.who.find((i, j) => Undos(i) > s.marks[j]);
 		if (late != null) { say(`UNDO THE ${NAMES[late].toUpperCase()}'S CHANGES FIRST`); return true; }
 		this.steps.pop();
-		this.back(s);
+		this.backing = true; this.more = 0;
+		this.back(s).finally(() => { this.backing = false; const n = this.more; this.more = 0; for (let i = 0; i < n; i++) Acts.undo(); });
 		return true;
 	},
+	/* the step that Undo took back last, once more on both */
+	gone: [],
+	redo() {
+		const s = this.gone[this.gone.length - 1];
+		if (this.backing) return true;
+		if (!s || !s.who.includes(U.mach)) return false;
+		if (!s.who.every((i, j) => Undos(i) === s.marks[j] - 1 && models[i].canRedo)) { if (Undos(U.mach) === s.marks[s.who.indexOf(U.mach)] - 1) this.gone.pop(); return false; }
+		this.gone.pop(); this.backing = true; this.more = 0;
+		(async () => {
+			const r = await Promise.all(s.who.map(i => machines[i].send({ op: "redo" })));
+			if (!r.every(x => x.ok)) return;
+			this.steps.push(s); await this.counted(s, 0);
+			const k = s.who.map(i => models[i].kitOf(s.p));
+			await this.landed(s.who, s.p, k);
+			this.bank(-1);
+			if (await Sync.pattern(s.p, true, s.name === "NEW BEAT")) await this.arrive(s.who, s.p, k);
+			paint(); say(`${s.name} AGAIN: ${patName(s.p)}`);
+		})().finally(() => { this.backing = false; });
+		return true;
+	},
+	/* the machines say how many steps they have a moment after they took one back */
+	async counted(s, less) { for (let n = 0; n < 40 && !s.who.every((i, j) => Undos(i) === s.marks[j] - less); n++) await new Promise(r => setTimeout(r, 25)); },
+	bank(b) { for (const s of U.ms) s.bank = b; },
 	async back(s) {
 		const ds = s.who.map(i => models[i]);
 		if (U.sheet === "beat") Acts.close();
@@ -46,8 +72,12 @@ const Beats = {
 			await Sync.pattern(s.from, true, ds.some(d => d.now !== s.from));
 			for (let n = 0; n < 60 && !ds.every(d => d.now === s.from && d.queued < 0); n++) await new Promise(r => setTimeout(r, 50));
 		}
+		/* with extended patterns off a pattern brings no kit: the one from before again, the new beat's is empty in a moment */
+		await Promise.all(s.who.map((i, j) => s.kits && s.kits[j] !== models[i].kit && models[i].kitOf(s.p) === models[i].kit ? machines[i].send(i ? { op: "loadKit", k: s.kits[j], force: true } : { op: "kitLoad", k: s.kits[j], force: true }) : null));
 		const r = await Promise.all(s.who.map(i => machines[i].send({ op: "undo" })));
-		paint();
+		await this.counted(s, 1);
+		this.bank(-1); paint();
+		if (r.every(x => x.ok)) this.gone.push(s);
 		if (r.every(x => x.ok)) say(`${s.name} UNDONE. BACK TO ${patName(s.from)}`);
 	},
 	/* ---- a new beat ---- */
@@ -55,10 +85,20 @@ const Beats = {
 	last: 0,	/* the set the next one starts with */
 	sets(i) { const c = models[i].d.catalogue; return c && c.starters || []; },
 	get names() { return this.sets(U.mach).map((s, n) => ({ ...s, both: [0, 1].map(i => this.sets(i)[n]) })); },
+	/* a song that is on picks the patterns itself: off, on both, as tapping a pattern needs it */
+	async noSong() {
+		const l = (U.sync ? [0, 1] : [U.mach]).filter(i => models[i].songMode);
+		if (!l.length) return true;
+		await Promise.all(l.map(i => machines[i].send({ op: "seqMode", song: false })));
+		for (let n = 0; n < 60 && l.some(i => models[i].songMode); n++) await new Promise(r => setTimeout(r, 50));
+		if (!l.some(i => models[i].songMode)) return true;
+		say("SONG MODE IS ON. TURN IT OFF FIRST"); return false;
+	},
 	async fresh() {
 		if (this.busy) return;
 		this.busy = true;
 		try {
+			if (!await this.noSong()) return;
 			const who = this.who, from = D().now;
 			if (!await this.read(who)) { say("STILL READING. TRY AGAIN"); return; }
 			const p = this.freePattern(who, from);
@@ -79,7 +119,7 @@ const Beats = {
 			}));
 			this.now.set = set;
 			if (!ok.every(Boolean)) { ds.forEach(d => { d.picked = null; }); this.now = null; return; }
-			this.done("NEW BEAT", from, p, who, g);
+			this.done("NEW BEAT", from, p, who, g, fromKit);
 			await this.landed(who, p, k);
 			/* while something plays it starts now: steps tapped before the old pattern ends would go into that one */
 			const there = await Sync.pattern(p, true, true);
@@ -133,17 +173,22 @@ const Beats = {
 		if (grows) this.grew();
 		if (!r.every(x => x.ok)) return;
 		say(v === "same" ? `THE SOUNDS OF ${patName(b.from)}` : v === "empty" ? "EMPTY KITS. TAP SOUND TO CHOOSE" : v === "mix" ? what.map((w, j) => this.sets(b.who[j])[w].name.toUpperCase()).join(" + ") : this.names[+v].name.toUpperCase());
-		if (v !== "empty") this.hear();
+		await this.landed(b.who, b.p, b.k);	/* the preview's first notes would still have the old sounds */
+		if (turn === this.turn && v !== "empty") this.hear();
 	},
-	/* a bar of the sounds, when nothing plays: kick, snare and hats, and a line on the Monomachine's first track */
+	/* a bar of the sounds, at once when nothing plays, from the next beat on while the new beat plays and is still empty: kick, snare and hats, and a line on the Monomachine's first track */
 	timers: [],
 	quiet() { this.timers.splice(0).forEach(clearTimeout); if (this.note != null) { models[1].noteOff(0, this.note); this.note = null; } },
 	hear() {
 		const b = this.now; this.quiet();
-		if (!b || models.some(d => d.playing)) return;
-		const st = stepMs(models[b.who[0]]), late = 220, at = (n, f) => this.timers.push(setTimeout(f, late + n * st));
-		if (b.who.includes(0)) for (const [t, vel, l] of [[0, 1, [0, 6, 10]], [1, .9, [4, 12]], [8, .6, [2, 6, 10, 14]]]) for (const n of l) at(n, () => { if (!models[0].playing) models[0].noteOn(t, vel); });
-		if (b.who.includes(1)) [[0, 36, 2], [3, 48, 1], [6, 36, 2], [10, 43, 1], [12, 39, 3]].forEach(([n, note, l]) => { at(n, () => { if (!models[1].playing) { models[1].noteOn(0, .8, note); this.note = note; } }); at(n + l * .9, () => { models[1].noteOff(0, note); if (this.note === note) this.note = null; }); });
+		const runs = models.some(d => d.playing), i0 = b && b.who.includes(U.mach) ? U.mach : 0, d0 = models[i0];
+		if (!b || runs && !b.who.every(i => models[i].now === b.p && models[i].empty(b.p))) return;
+		const st = stepMs(models[b.who[0]]), ok = i => models[i].playing === runs && (!runs || models[i].empty(b.p));
+		let late = 220;
+		if (runs && d0.playing) { const ms = stepMs(d0); late = (4 - d0.step % 4) * ms - (performance.now() - machines[i0].stepAt); while (late < 60) late += 4 * ms; }
+		const at = (n, f) => this.timers.push(setTimeout(f, late + n * st));
+		if (b.who.includes(0)) for (const [t, vel, l] of [[0, 1, [0, 6, 10]], [1, .9, [4, 12]], [8, .6, [2, 6, 10, 14]]]) for (const n of l) at(n, () => { if (ok(0)) models[0].noteOn(t, vel); });
+		if (b.who.includes(1)) [[0, 36, 2], [3, 48, 1], [6, 36, 2], [10, 43, 1], [12, 39, 3]].forEach(([n, note, l]) => { at(n, () => { if (ok(1)) { models[1].noteOn(0, .8, note); this.note = note; } }); at(n + l * .9, () => { models[1].noteOff(0, note); if (this.note === note) this.note = null; }); });
 	},
 	/* ---- a copy of the beat, with a copy of its sounds, that takes over when this one ends ---- */
 	/* ahead: the copy waits for the end of the pattern it came from. The screen shows it already, and steps go into it; a sound
@@ -157,6 +202,7 @@ const Beats = {
 		if (this.busy) return;
 		this.busy = true;
 		try {
+			if (!await this.noSong()) return;
 			const who = this.who, ds = who.map(i => models[i]), from = D().chosen;
 			if (who.every(i => models[i].empty(from))) { say(`${patName(from)} IS EMPTY`); return; }
 			if (!await this.read(who)) { say("STILL READING. TRY AGAIN"); return; }
@@ -171,8 +217,9 @@ const Beats = {
 				return k[j] == null || (await m.send({ op: "patternKit", p, v: k[j], ...c })).ok;
 			}));
 			if (!ok.every(Boolean)) return;
-			this.done("COPY", D().now, p, who, g);
+			this.done("COPY", D().now, p, who, g, ds.map(d => d.kit));
 			S().bank = p >> 4;
+			await this.landed(who, p, k);	/* else the copy would start with the kit that its place had before */
 			const text = k.some(x => x == null) ? `${patName(p)} SHARES ${patName(from)}'S SOUNDS: NO FREE KIT` : `${patName(p)} IS A COPY OF ${patName(from)}`;
 			if (!ds.some(d => d.songMode)) {
 				const waits = ds.some(d => d.playing) && from === D().now;

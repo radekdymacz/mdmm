@@ -127,6 +127,9 @@ namespace mdNative
 		// Everything the machine keeps, as one block (documents as their own SysEx dumps). setState changes nothing when
 		// the block is not one.
 		void getState(Bytes& _state) const;
+		// the same in parts, one document each: a beat that plays has no time for all of them at once
+		size_t stateParts() const;
+		void getStatePart(size_t _part, Bytes& _state) const;
 		bool setState(const uint8_t* _data, size_t _size);
 
 		// Back to the start content: the original's (nativeOriginalContent.h) when the build has it, or monomachineStarter.

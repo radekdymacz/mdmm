@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace mdmmWeb
 {
@@ -46,18 +47,13 @@ namespace mdmmWeb
 				case toMachine::SetState:
 					if(!size || !m_machine.setState(data, size))
 						m_machine.reset();
+					if(m_statePart)
+						beginState();	// asked for before: of the new content
 					m_kitVersion = 0;
 					m_out.push_back({toDesk::Started});
 					break;
 				case toMachine::Mark: m_facts.mark = Reader(data, size).get<uint32_t>(); break;
-				case toMachine::GetState:
-				{
-					Bytes state;
-					m_machine.getState(state);
-					state.insert(state.begin(), toDesk::State);
-					m_out.push_back(std::move(state));
-					break;
-				}
+				case toMachine::GetState: beginState(); break;
 				default:
 					press(_packet[0], data, size);
 					break;
@@ -96,6 +92,19 @@ namespace mdmmWeb
 						m.data.insert(m.data.begin(), toDesk::Midi);
 						m_out.push_back(std::move(m.data));
 					}
+				// a beat that plays gives the state a little of each round's time; asked again meanwhile, it starts over
+				if(m_statePart)
+				{
+					const auto parts = m_machine.stateParts();
+					for(size_t n = m_machine.status().playing ? g_statePartsPlaying : parts; n && *m_statePart < parts; --n)
+						m_machine.getStatePart((*m_statePart)++, m_state);
+					if(*m_statePart >= parts)
+					{
+						m_out.push_back(std::move(m_state));
+						m_state = {};
+						m_statePart.reset();
+					}
+				}
 				if(_facts)
 				{
 					fill();
@@ -133,6 +142,17 @@ namespace mdmmWeb
 			std::vector<Bytes> m_out;
 
 		private:
+			static constexpr size_t g_statePartsPlaying = 8;	// a round is about every 9 ms: the whole state in half a second
+
+			void beginState()
+			{
+				m_state.assign(1, toDesk::State);
+				m_state.reserve(512 * 1024);
+				m_statePart = 0;
+			}
+
+			Bytes m_state;
+			std::optional<size_t> m_statePart;
 			elektronData::AuditionMixer m_audition;
 			uint32_t m_kitVersion = 0;
 			int m_kit = -1;

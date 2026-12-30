@@ -455,7 +455,7 @@ namespace mmDesk
 	// seconds later), once it has landed. True when PLAY may go: nothing to load, or the machine answered after LOAD SONG.
 	bool MmMachine::songIsIn()
 	{
-		if(!taken())
+		if(!taken() || (m_songMode == 1 && kitBeingSaved()))
 			return false;
 		if(!songWaitsForLoad())
 			return true;

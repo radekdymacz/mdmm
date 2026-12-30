@@ -116,9 +116,14 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 
 ## What is kept
 
-The machine's state and the editor's setup, in the browser's IndexedDB, per editor: every 5 s while stopped when something
-changed, every 2 minutes while it plays, and when the page is hidden. KEEP MEMORY: OFF starts from factory memory each time.
-"Save project to a file" writes a `.mdmmweb` file (JSON: the same state and setup). Opening one asks first (Save them first / Replace / Cancel). The desktop app does not read it yet.
+The machine's state and the editor's setup, in the browser's IndexedDB, per editor: every 5 s when something changed, also
+while it plays, and when the page is hidden. The machine writes its state in parts, a few per audio block, so the sound goes on.
+KEEP MEMORY: OFF starts from factory memory each time.
+
+New project…, Open project…, Save and Save as… work on a `.mdmmweb` file (JSON: `format`, `version`, `machines`: the same states and
+setups; the page with both editors keeps both machines in one file). Chrome and Edge write into the same file again (Cmd/Ctrl+S;
+Shift: Save as; Cmd/Ctrl+O: Open); a browser without that file access downloads a new one. New and Open ask first when there is work
+that no file holds. The desktop app does not read these files yet.
 
 ## Good to know
 

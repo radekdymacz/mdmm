@@ -63,6 +63,7 @@ function wav() {
 	const c = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
 	const log = [];
 	await c.addInitScript(inPage);
+	await c.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });	/* as in Safari and Firefox: every Save is a download */
 	let visits = 0;
 	const open = async () => {
 		const p = await c.newPage();
@@ -202,12 +203,14 @@ function wav() {
 	await p.keyboard.press("5"); await p.waitForTimeout(600); await p.click('[data-set="songpick"] button[data-v="song"]'); await p.waitForTimeout(1000);
 	for (const i of [0, 1, 2]) { await p.click(`[data-addpat="${i}"]`); await p.waitForTimeout(250); }
 	const heard = [];
+	const asked = [];
 	for (const row of [1, 2, 0]) {
 		await p.evaluate(i => playFromRow(i), row); await p.waitForTimeout(400);
+		const save = await p.$('#dlg button:has-text("Save it, then play")'); if (save && await save.isVisible()) { asked.push(await p.evaluate(() => V.kitState ?? S.kitState).catch(() => p.evaluate(() => S.kitState))); await save.click(); await p.waitForTimeout(300); }	/* the project's kit is changed, and the rows bring others */
 		const accept = await p.$('#dlg button:has-text("ACCEPT")'); if (accept && await accept.isVisible()) await accept.click();	/* TRANSPORT is IGNORE at first, as on the machine */
 		await p.waitForFunction(i => window.__tel.playing && window.__tel.songRow === i, row, { timeout: 8000 }).then(() => heard.push(row), () => heard.push("not " + row));
 	}
-	ck("plays from a song row", heard.join() === "1,2,0", heard.join()); await p.keyboard.press("Space");
+	ck("plays from a song row", heard.join() === "1,2,0", heard.join()); ck("  a changed kit is asked about, once", asked.join() === "edited", asked.join()); await p.keyboard.press("Space");
 	await p.setViewportSize({ width: 1000, height: 700 }); await p.waitForTimeout(400); await p.screenshot({ path: D + which + "-small.png" });
 	/* a tablet: a finger's drag paints steps, a tap sets one, holding one opens its menu and keeps it */
 	{
@@ -231,6 +234,28 @@ function wav() {
 		await finger("touchStart", ...await at(mm ? was.indexOf("1") : 5)); await t.waitForTimeout(900); await finger("touchEnd"); await t.waitForTimeout(400);
 		const menu = await t.evaluate(() => [...document.querySelectorAll("[role=menu]")].filter(e => e.getClientRects().length).map(e => e.innerText).join()); ck("tablet: a step held opens its menu and stays", /step \d+/i.test(menu) && (await on()) === b1, menu.slice(0, 40).replace(/\n/g, " "));
 		await t.screenshot({ path: D + which + "-tablet.png" }); await tc.close();
+	}
+	/* one project file: Save writes into it again, New starts over, and the work is kept while a beat plays */
+	{
+		const fc = await b.newContext({ viewport: { width: 1440, height: 900 } }), t = await fc.newPage(); t.on("pageerror", e => log.push("files: " + e.message));
+		await t.addInitScript(() => {
+			window.__disk = {}; window.__asked = 0;
+			const file = n => ({ name: n, requestPermission: async () => "granted", getFile: async () => new File([__disk[n]], n), createWritable: async () => { let d; return { write: async x => { d = x; }, close: async () => { __disk[n] = d; } }; } });
+			window.showSaveFilePicker = async () => { __asked++; if (window.__closed) throw Object.assign(new Error(""), { name: "AbortError" }); return file("song.mdmmweb"); };
+			window.showOpenFilePicker = async () => [file("song.mdmmweb")];
+		});
+		await t.goto(url); await t.waitForSelector(mm ? "#seq canvas.roll" : "#seq .st", { timeout: 40000 }); await t.waitForTimeout(4000);
+		await t.evaluate(() => { const r = window.gm.recv.bind(window.gm); window.gm.recv = (ms, q) => { for (const m of ms) if (m.type === "files") window.__files = m; r(ms, q); }; });
+		const send = m => t.evaluate(m => new Promise(ok => Bridge.send(m, { onResult: ok })), m), level = () => t.evaluate(mm => mm ? trk(0).level ?? trk(0).lev : V.tracks[0].level, mm), said = () => t.evaluate(() => window.__files);
+		const set = async v => { await send({ op: "level", k: 0, t: 0, v }); await send({ op: "saveKit" }); }, first = await level(), press = n => t.click(`#dlg button:has-text("${n}")`);
+		await set(55); await send({ op: "file", do: "save" }); await set(66); await send({ op: "file", do: "save" }); const one = await said();
+		ck("Save asks for a place once, then writes into the same file", await t.evaluate(() => __asked) === 1 && one.name === "song.mdmmweb" && /^\d\d:\d\d$/.test(one.saved), JSON.stringify(one));
+		await t.evaluate(() => { window.__closed = true; }); await send({ op: "file", do: "saveAs" }); ck("  the window closed: nothing is saved, the file stays", (await said()).n === one.n && (await said()).name === one.name);
+		await send({ op: "file", do: "new" }); await press("Start new"); await t.waitForTimeout(3500); ck("New starts over, and forgets the file", (await level()) === first && !(await said()).name, [await level(), first]);
+		await send({ op: "file", do: "open" }); await press("Replace"); await t.waitForTimeout(3500); ck("Open brings back what was saved last", (await level()) === 66 && (await said()).name === "song.mdmmweb", await level());
+		await t.mouse.click(1250, 170); await send({ op: "play" }); await t.waitForTimeout(1500); await set(77); await t.waitForTimeout(7000); const on = await t.evaluate(() => mdmmWeb.state.playing);
+		await t.reload(); await t.waitForSelector(mm ? "#seq canvas.roll" : "#seq .st", { timeout: 40000 }); await t.waitForTimeout(4000); ck("closed while a beat plays: what was changed 7 s before is kept", on && (await level()) === 77, [on, await level()]);
+		await fc.close();
 	}
 	console.log("console:", log.join("\n") || "clean"); if (log.length) bad++; console.log(bad ? bad + " FAILED" : "ALL OK");
 	await b.close(); process.exit(bad ? 1 : 0);

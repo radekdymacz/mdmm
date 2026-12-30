@@ -180,6 +180,12 @@ namespace mdDesk
 		void startOver();
 		double now() const { return m_port.nowMs(); }
 		bool keysOnTheirWay() const;
+		// The panel's keys can pass a SAVE KIT (a MIDI message) that went out just before: the chain's first pattern would
+		// load its kit, and the machine save that one into the slot. So a chain, and a song that starts, waits for a save.
+		bool chainWaits() const { return keysOnTheirWay() || kitBeingSaved(); }
+		bool kitBeingSaved() const { return now() - m_kitSavedMs < 500.0; }
+		bool m_playWaits = false;
+		double m_kitSavedMs = -1e9;
 		bool pressKey(const std::string& _key);
 		void releaseKeys();
 		deskCore::Outcome sendChain(const std::vector<int>& _patterns);
@@ -240,6 +246,9 @@ namespace mdDesk
 		static const std::map<std::string, Handler>& askers();
 		static Value kitDetails(std::optional<uint8_t> _kit);
 		deskCore::Outcome askSelect(const Value&, const Documents&);
+		deskCore::Outcome askChain(const Value&, const Documents&);
+		deskCore::Outcome askSong(const Value&, const Documents&);
+		deskCore::Outcome askKitsOf(const std::vector<int>& _patterns, const Documents& _view, const std::string& _what, const std::string& _confirm, const std::string& _save);
 		deskCore::Outcome askKitLoad(const Value&, const Documents&);
 		deskCore::Outcome askReloadKit(const Value&, const Documents&);
 		deskCore::Outcome askKitSaveAs(const Value&, const Documents&);

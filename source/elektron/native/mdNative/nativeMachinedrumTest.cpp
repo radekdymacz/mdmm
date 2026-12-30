@@ -835,6 +835,12 @@ namespace
 		std::vector<uint8_t> state{1, 2, 3};
 		a.md.getState(state);
 		std::printf("  the state is %zu bytes\n", state.size());
+		{
+			std::vector<uint8_t> parts{1, 2, 3};
+			for(size_t i = 0; i < a.md.stateParts(); ++i)
+				a.md.getStatePart(i, parts);
+			check(parts == state, "the state in parts is the whole");
+		}
 		Rig b;
 		check(!b.md.setState(state.data(), state.size()), "another block is refused");
 		check(!b.md.setState(state.data() + 3, state.size() - 4), "a cut block is refused");
