@@ -118,7 +118,7 @@ function lcdHtml() {
 	const d = D(), s = S(), on = d.playing, q = d.queued;
 	const kit = d.kitName ? "K" + String(d.kit + 1).padStart(2, "0") + " " + d.kitName : "KIT " + (d.kit + 1);
 	const mid = Lcd.text ? `<span class="ms${Lcd.text.length > 19 ? " two" : ""}">${esc(Lcd.text)}</span>`
-		: `<span class="l1"><span>${patName(d.pat)}${d.songMode ? " S" : ""}</span><span class="bt"><i></i><i></i><i></i><i></i><span class="ps">--.--</span></span></span><span class="l2"><span>${q >= 0 && q !== d.pat ? "NEXT " + patName(q) : esc(kit)}</span><span>${Math.round(d.bpm * 10) / 10} BPM</span></span>`;
+		: `<span class="l1"><span>${patName(d.pat)}${d.songMode ? " S" : ""}</span><span class="bt"><i></i><i></i><i></i><i></i><span class="ps">--.--</span></span></span><span class="l2"><span>${d.pat !== d.now ? patName(d.now) + " STILL PLAYS" : q >= 0 && q !== d.pat ? "NEXT " + patName(q) : esc(kit)}</span><span>${Math.round(d.bpm * 10) / 10} BPM</span></span>`;
 	return `<button class="pl c" type="button" data-a="play" aria-label="${on ? "Stop" : "Play"}"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${on ? "M3 3h14v14H3z" : "M4 2 18 10 4 18z"}" fill="currentColor"/></svg></button>
 <button class="rc c${s.rec ? " on" : ""}" type="button" data-a="rec" aria-label="Record" aria-pressed="${s.rec}"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="currentColor"/></svg></button>
 <button class="tx" type="button" data-a="sheet" data-v="pattern" aria-label="Pattern, kit and tempo">${mid}</button>`;
@@ -686,29 +686,18 @@ function nextTrack(dir) {
 	go(U.page, { tr: (s.tr + dir + d.tracks) % d.tracks, sel: -1, lane: -1, at: -1, note: null, trail: [] }, dir > 0 ? "left" : "right");
 }
 function selectPattern(p, now) { return Sync.pattern(p, false, now).then(ok => { if (ok && !now && D().playing && D().pat !== p) say(`NEXT ${patName(p)}. AGAIN: NOW`); return ok; }); }
-/* a pattern for each machine that changes with it. Where it is empty and its own kit is empty too, it gets the sounds that play
-   now (the machine would go silent) */
 const Undos = i => models[i].M.history ? models[i].M.history.undoCount : 0;
+/* a tapped pattern. Where it is empty and its own kit is empty too, it gets the sounds that play now (the machine would go silent) */
 async function startBeat(p, now) {
-	const from = D().pat, who = Sync.both ? [0, 1] : [U.mach], pick = { p, at: performance.now(), hold: true };
+	const from = D().now, who = Beats.who, pick = { p, at: performance.now(), hold: true };
 	for (const i of who) models[i].picked = pick;
-	paint();
+	Beats.lead(null); paint();
 	let got = [], ok = false;
-	try { got = await Promise.all(who.map(i => carryKit(i, p))); if (models[who[0]].picked === pick) ok = await selectPattern(p, now); }	/* another one tapped meanwhile: that one */
+	try { got = await Promise.all(who.map(i => carryKit(i, p))); await Beats.landed(who, p, got); if (models[who[0]].picked === pick) ok = await selectPattern(p, now); }	/* another one tapped meanwhile: that one */
 	finally { for (const i of who) if (models[i].picked === pick) models[i].picked = null; }
-	if (!ok) return ok;
-	/* copied: how many undo steps a machine has right after its sounds were copied (Acts.undo) */
-	U.began = got.some(k => k != null) ? { p, from, who, copied: [0, 1].map(i => got[who.indexOf(i)] != null ? Undos(i) : 0) } : null;
-	/* a slow phone: the pattern was there before its kit */
-	who.forEach(async (i, j) => {
-		const k = got[j], d = models[i];
-		for (let n = 0; k != null && n < 8; n++) {
-			await new Promise(r => setTimeout(r, 400));
-			if (d.pat !== p) continue;
-			if (d.kit !== k || /[!-~]/.test(d.kitName || "")) break;
-			machines[i].send(d.mm ? { op: "loadKit", k } : { op: "kitLoad", k });
-		}
-	});
+	const copied = who.filter((_, j) => got[j] != null);
+	if (copied.length) Beats.done("SOUNDS", from, p, copied);
+	if (ok && copied.length) Beats.arrive(who, p, got);
 	return ok;
 }
 async function carryKit(i, p) {
@@ -717,9 +706,8 @@ async function carryKit(i, p) {
 	if (!d.d.kits[k] && i === U.mach) { say("READING THE KITS", true); for (let n = 0; n < 150 && !d.d.kits[k]; n++) await new Promise(r => setTimeout(r, 100)); }	/* the first seconds after the start */
 	if (!d.kitEmpty(k)) return null;
 	const g = m.gesture();
-	if (d.edited) await m.send({ op: "saveKit", g });	/* the beat it comes from keeps its sounds as well */
-	await m.send({ op: "kitCopyTo", from: d.kit, to: k, g });
-	await new Promise(r => setTimeout(r, m.mm ? 1000 : 60));	/* the kit goes to the machine as a dump, behind the command */
+	if (d.edited) await m.send({ op: "saveKit" });	/* the beat it comes from keeps its sounds as well */
+	await m.send({ op: "kitCopyTo", from: d.kit, to: k, g, force: true, name: Beats.kitName(i, p, d.kitName) });
 	return k;
 }
 let blocked = 0, mine = false;	/* mine: the last touch was a gesture, so the click it leaves behind is not for what it opened */

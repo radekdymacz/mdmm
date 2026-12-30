@@ -175,3 +175,14 @@ svg.g { width: 100%; height: 100%; } svg.g path { fill: none; stroke-linejoin: r
 @media (orientation: landscape) and (max-height: 560px) { .trk { grid-template-columns: repeat(16, minmax(0,1fr)); margin-bottom: 6px; } .tk { height: 32px; grid-template: "n t" 1fr / auto auto; justify-content: center; column-gap: 3px; } .tk svg { display: none; } .tk b { font-size: 12px; } .tk span { font-size: 10.5px; } }
 /* a pad's track number */
 .pad .tn { position: absolute; top: 9px; right: 10px; font: 600 14px/18px var(--mono); opacity: .7; } @media (max-height: 700px) and (orientation: portrait) { .pad .tn { top: auto; bottom: 24px; } }
+/* a new beat: its sound sets, between the tracks and the display */
+.sheet.drw.bt { top: calc(max(8px, var(--st)) + var(--hh) + 102px); height: auto; max-height: 620px; margin-top: 0; }
+#app.mm .sheet.drw.bt, #app.md .sheet.drw.bt { display: flex; flex-direction: column; gap: 8px; } .bt header { flex: none; } .bt h2 em { font: 500 18px var(--mono); color: var(--dm); margin-left: 6px; }
+.sets { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); grid-auto-rows: minmax(0,1fr); gap: 6px; min-height: 0; } .set { border-radius: 12px; background: var(--key); color: var(--kt); padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; overflow: hidden; min-height: 0; }
+.set .row { justify-content: space-between; } .set b { font: 600 19px/22px var(--sans); } .set > i { font: 500 13px/16px var(--sans); opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } .set.on { background: var(--sel); color: var(--si); } .bt .keys .op { font-size: 15px; padding: 0 4px; }
+.pk4 { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1.25fr) 52px 52px; }
+@media (max-height: 700px) and (orientation: portrait) { .sheet.drw.bt { top: calc(max(8px, var(--st)) + var(--hh) + 74px); } .set { padding: 6px 10px; } .set b { font-size: 17px; line-height: 19px; } .set > i { font-size: 12px; line-height: 14px; } .bt header { height: 34px; } }
+@media (orientation: landscape) and (max-height: 560px) { .sheet.drw.bt { top: 60px; } .sets { grid-template-columns: repeat(4, minmax(0,1fr)); } }
+.sheet.drw.bt:has(.few) { top: auto; } .sets.few { flex: none; } .few { grid-auto-rows: 104px; } @media (max-height: 700px) { .few { grid-auto-rows: 64px; } }
+@media (max-width: 350px) { .bt .keys .op { font-size: 13px; gap: 3px; } .pk4 { grid-template-columns: minmax(0,1.25fr) minmax(0,1.25fr) 38px 38px; } .pk4 .op { font-size: 14px; } }
+.op.fl { height: 60px; justify-content: flex-start; gap: 14px; padding: 0 16px; text-align: left; } .fl b, .fl i { display: block; } .fl b { font: 600 18px/21px var(--sans); } .fl i { font: 400 14px/18px var(--sans); opacity: .75; }

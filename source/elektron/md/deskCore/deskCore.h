@@ -823,6 +823,14 @@ namespace deskCore
 			const auto delivered = deliver(*changes, typename Adapter::Intent{}, errors, note);
 			if(!recording || !delivered.empty() || errors.empty())
 				m_history.done(d, delivered);
+			// a part of the step that can't go back any more (a live edit of a kit that plays no longer) is no failure when
+			// the rest went: the note says it
+			if(!delivered.empty())
+			{
+				for(const auto& e : errors)
+					note += ". " + e;
+				errors.clear();
+			}
 			result(_message, errors, note);
 		}
 

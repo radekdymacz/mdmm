@@ -393,13 +393,14 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await pat(4);
     await w(1500);
     ck(
-      "a new beat: empty, with the same sounds",
+      "a new beat: empty, with a kit of its own from the first sound set, and the sheet to choose another",
       await ev(
         (kn) =>
           D().empty(D().pat) &&
-          D().kitName === kn &&
+          D().kitName !== kn &&
+          D().kitName === Beats.kitName(0, D().pat, Beats.names[0].name) &&
           U.top === "seq" &&
-          !U.sheet,
+          U.sheet === "beat",
         kn,
       ),
       await ev(() => patName(D().pat) + " " + D().kitName),
@@ -1060,9 +1061,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
       const p = D().pat,
         made = models.map((d) => d.kitName);
       out["a new beat has the sounds that played"] =
-        p !== from[0] && made.join() === kits.join();
+        p !== from[0] && made.every((n, i) => n === Beats.kitName(i, p, kits[i])) && models.every((d) => !d.kitEmpty(d.kit));
       out.info = [from, p, kits, made, models.map((d) => d.kit), Sync.both].join(" | ");
-      out["copied"] = !!(U.began && U.began.copied[0]);
+      out["copied"] = Beats.steps.length > 0 && Beats.steps[Beats.steps.length - 1].who.length === 2;
       Acts.undo();
       await z(2500);
       out["one Undo goes back on both, with the sounds"] =
@@ -1080,7 +1081,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       const text = await p.evaluate(async () => {
         const l = [];
         for (const m of machines)
-          l.push(JSON.parse(m.dec.decode((await m.project())[1])));
+          l.push(await m.project());
         return JSON.stringify({
           format: Files.FORMAT,
           version: 2,
@@ -1130,7 +1131,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await w(9000);
       ck(
         "a file with both machines: saves both first, then opens both",
-        got.length === 2 && (await levels()) === was,
+        got.length === 1 && /^MD \+ MM .*\.mdmmweb$/.test(got[0]) && (await levels()) === was,
         [got.join(), was, await levels()].join(" | "),
       );
       // of one machine, while the other one is on the screen
@@ -1159,6 +1160,55 @@ fs.mkdirSync(SHOTS, { recursive: true });
         U.mach = __was;
         go(U.page);
       });
+    }
+    // new beats and copies: a kit of their own, one Undo for both machines, Files, and what an Undo says
+    {
+      await ev(() => { window.__back = [U.page, U.top, U.mach]; });
+      const beats = await p.evaluate(async () => {
+        const z = (t) => new Promise((r) => setTimeout(r, t)),
+          until = async (f, ms) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await z(20); return !!f(); },
+          out = {}, md = models[0], all = (f) => models.every(f), sound = (d, k) => JSON.stringify(d.d.kits[k].tracks), steps = (d, q) => JSON.stringify(d.pattern(q).tracks.map((t) => (d.mm ? t.trig : t.trigs)));
+        for (const m of machines) await m.send({ op: "saveKit" });
+        await transport(false); await z(500);
+        U.mach = 0; await Sync.pattern(1, true); await until(() => all((d) => d.now === 1), 4000); await Beats.read([0, 1]); await z(800);
+        const from = 1, kits = models.map((d) => JSON.stringify(d.d.kits)), undos = models.map((_, i) => Undos(i)), back = () => until(() => all((d, i) => d.now === from && Undos(i) === undos[i]), 5000);
+        await Beats.fresh();
+        out["a new beat: the same free pattern and a free kit on both"] = all((d) => d.now === md.now && d.empty(d.now) && d.kitOf(d.now) === d.kit) && all((d, i) => /[!-~]/.test(d.kitName) && Undos(i) === undos[i] + 1);
+        Beats.choose("2"); await z(900);
+        out["another sound set: still one step"] = all((d, i) => d.kitName === Beats.kitName(i, d.now, Beats.names[2].name) && Undos(i) === undos[i] + 1);
+        Beats.choose("same"); await z(900);
+        out["the same sounds"] = all((d) => sound(d, d.kit) === sound(d, d.kitOf(from)));
+        Acts.undo(); out["one Undo takes it back on both, kits too"] = (await back()) && (await until(() => all((d, i) => JSON.stringify(d.d.kits) === kits[i]), 3000));
+        await z(500); await Beats.fresh(); Acts.close(); Acts.undo(); out["and once more"] = await back(); await z(500);
+        await transport(true); await z(800);
+        const p0 = models.map((d) => steps(d, from)), s0 = md.val(0, 0);
+        await Beats.copy();
+        const to = md.pat;
+        out["a copy waits for the end, and is on the screen"] = to !== from && all((d) => d.now === from && d.pat === to && d.queued === to);
+        md.mark("trig", 15, 1, !md.marks(15).trig.has(1), machines[0].gesture()); md.set(0, 0, s0 ^ 9, machines[0].gesture()); machines[0].flush();
+        await until(() => all((d) => d.now === to), 12000); await z(700);
+        out["steps and sounds changed meanwhile are in the copy, not in the beat it came from"] = steps(md, from) === p0[0] && steps(md, to) !== p0[0] && md.val(0, 0) === (s0 ^ 9) && md.d.kits[md.kitOf(from)].tracks[0].synth[0] === s0 && all((d) => d.playing);
+        for (let i = 0; i < 8 && md.now !== from; i++) { Acts.undo(); await z(900); }
+        out["Undo, step by step, ends at the beat it came from"] = await back();
+        out["it says so"] = /BACK TO/.test(Lcd.text);
+        await transport(false); await z(400);
+        await Sync.pattern(0, true); await z(900);
+        md.mark("trig", 2, 5, !md.marks(2).trig.has(5), machines[0].gesture()); await z(300);
+        Acts.undo(); await z(200); out["Undo says what it takes back"] = Lcd.text === "UNDONE: TRIG, TRACK 3 STEP 6";
+        // changed while the state is not asked for: it is in the journal
+        await z(300); machines[0].journal.clear(); md.mark("trig", 2, 5, !md.marks(2).trig.has(5), machines[0].gesture()); await z(300);
+        out["a change is kept by itself"] = machines[0].journal.has("pattern:0");
+        Acts.undo(); await z(300);
+        Acts.sheet("files"); await z(200);
+        out["Files: New, Open, Save"] = ["newProject", "open", "save"].every((a) => document.querySelector(`.sheet [data-a="${a}"]`));
+        Acts.newProject(); await z(200);
+        out["New asks, without a tick"] = U.sheet === "ask" && !document.querySelector(".sheet header button");
+        Acts.close();
+        return out;
+      });
+      for (const [n, good] of Object.entries(beats)) ck(n, good);
+      await ev(() => { [U.page, U.top, U.mach] = __back; go(U.page); });
+      await w(500);
     }
     // a held roll stays on the steps
     {

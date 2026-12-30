@@ -98,6 +98,15 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   in the Sequencer to open it in Sound. A tap on the display opens the drawer: patterns, kits, tempo.
 - **Both machines play together** (on by default, switched in Settings): one tempo, one start. Their packets carry a meeting's
   number, and the worklets take them in the same block (`together` in `page/mdmmWorklet.js`).
+- New beats and copies (`phoneBeats.js`): New beat takes the next pattern that is empty on both machines and the first kit without a
+  machine on each (its name doesn't count), writes a sound set's kit there (`kitStarter`, `catalogue.starters`), links the pattern to
+  it and goes there at once. Duplicate copies the pattern and its kit as it sounds; the copy takes over when the pattern ends. Until
+  then it is on the screen already (`Model.pat`; `Model.now` is the one that plays): steps go into it, and a changed sound is copied
+  into its kit. No free kit: both share one, and the display says so. Each is one undo step on each machine, and one Undo takes it
+  back on both, after leaving the pattern.
+- The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is
+  asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
+  (`Machine.noteChange`), and back in with `set` after a forced end. It belongs to one kept state (`base`) and is dropped with another.
 - As an app: Safari on an iPhone gives a page the whole screen only from the home screen (Share, Add to Home Screen), where it keeps
   its own work, apart from Safari's. The icon and the tags are in the page; no manifest is needed. To start **without a network** a site
   serves `phone-sw.js` beside the page, puts `<meta name="mdmm-offline" content="1">` in its head, and allows it in its policy

@@ -48,13 +48,17 @@ class Model {
 	get ready() { return !!(this.P && this.K && this.d.catalogue); }
 	get M() { return this.d.machine || {}; }
 	get edited() { return !!this.M.kit && this.M.kit.working === "edited"; }
-	get pat() { return this.M.pattern ? this.M.pattern.current : 0; }
+	/* now: the pattern that plays. pat: the one on the screen, which edits go to: the same, but for a copy that waits for the end
+	   of the pattern it was made from (Beats.copy) */
+	get now() { return this.M.pattern ? this.M.pattern.current : 0; }
+	get pat() { const a = this.ahead; if (!a) return this.now; if (this.now === a.from && (this.waits === a.p || performance.now() - a.at < 1000)) return a.p; Beats.lead(null); return this.now; }
 	/* next: what this machine gets when the other one's pattern ends with its own (Sync) */
-	get queued() { if (this.next != null && this.next !== this.pat) return this.next; const q = this.M.desk && this.M.desk.queued != null ? this.M.desk.queued : this.M.pattern && this.M.pattern.queued; return q == null ? -1 : q; }
+	get queued() { return this.waits; }
+	get waits() { if (this.next != null && this.next !== this.now) return this.next; const q = this.M.desk && this.M.desk.queued != null ? this.M.desk.queued : this.M.pattern && this.M.pattern.queued; return q == null ? -1 : q; }
 	/* the pattern that was tapped last, while it still waits for the end of the one that plays: copy, paste and clear mean it.
 	   A chain's or a song's next pattern is not one that was tapped. picked: {p, at, hold}, set by startBeat (hold: its kit is
 	   made first) and Sync.pattern */
-	get chosen() { const c = this.picked; return c && c.p !== this.pat && (c.hold || this.queued === c.p || this.playing && performance.now() - c.at < 1000) ? c.p : this.pat; }
+	get chosen() { const c = this.picked; return c && c.p !== this.now && (c.hold || this.queued === c.p || this.playing && performance.now() - c.at < 1000) ? c.p : this.pat; }
 	get kit() { return this.M.kit && this.M.kit.current != null ? this.M.kit.current : 0; }
 	get P() { return this.pattern(this.pat); }
 	get K() { const w = this.d.workingKit; return w && w.slot === this.kit ? this.wide ? Sixteen.kit(w.doc) : w.doc : this.kitAt(this.kit); }
@@ -69,8 +73,8 @@ class Model {
 	/* nothing to hear in it */
 	empty(p) { const x = this.pattern(p); return !!x && !x.tracks.some(t => (this.mm ? t.trig : t.trigs).length); }
 	kitOf(p) { const x = this.d.patterns[p]; return x ? x.kit : null; }
-	/* never made: no name to read, and every track as the machine leaves it */
-	kitEmpty(k) { const x = this.kitAt(k); return !!x && !/[!-~]/.test(x.name || "") && x.tracks.every(t => this.mm ? t.machine === 1 : !t.model); }
+	/* nothing in it: every track as the machine leaves it. Some free kits have a name */
+	kitEmpty(k) { const x = this.kitAt(k); return !!x && x.tracks.every(t => this.mm ? t.machine === 1 : !t.model); }
 	get tempo() { return (this.mm ? this.M.tempo : this.m.rowTempo || this.d.global && this.d.global.tempo) || 0; }	/* 0: not read yet */
 	get bpm() { return this.tempo || 120; }
 	get poly() { return !!this.M.poly; }
