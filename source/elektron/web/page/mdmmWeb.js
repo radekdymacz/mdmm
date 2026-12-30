@@ -130,7 +130,7 @@
 		if (!node || ctx.state === "running") return;
 		const now = Date.now(), frames = Math.min(4096, Math.round((performance.now() - tickAt) * RATE / 1000));
 		tickAt = performance.now();
-		if (now > waking.until) node.port.postMessage({ tick: frames });
+		if (frames > 0 && now > waking.until) node.port.postMessage({ tick: frames });
 	}
 	/* any click or key starts the sound; for a moment no ticks then, or what it plays would begin unheard */
 	function wake() {

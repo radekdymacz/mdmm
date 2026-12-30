@@ -35,8 +35,7 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 	receive(d) {
 		const m = this.m;
 		if (d.seen) { this.unseen = false; return; }
-		if (d.tick) { this.idle(d.tick); return; }
-		if (d.tick) { this.idle(d.tick); return; }
+		if (d.tick != null) { this.idle(d.tick); return; }	/* also one of 0 frames */
 		if (d.gain != null) { m._mdmm_machine_gain(d.gain); return; }
 		if (this.wait) { this.wait.after.push(d); return; }	/* what comes later stays later */
 		if (d.together != null) {
@@ -48,21 +47,6 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 			m.HEAPU8.set(p, m._mdmm_in(p.length));
 			m._mdmm_machine_receive(p.length);
 		}
-	}
-	/* the sound has not started (a browser waits for the first click or key): the page's ticks keep the machine going, unheard */
-	idle(frames) {
-		if (Date.now() - (this.heard || 0) < 200) return;
-		this.meet();
-		for (let left = Math.min(frames, 4096); left > 0; left -= 128) this.m._mdmm_machine_render(0, 128);
-		this.take();
-	}
-	/* the packets for both machines, once both are here */
-	meet() {
-		const w = this.wait;
-		if (!w || !(together.get(w.id) >= w.of || !--w.left)) return;	/* 0.3 s without the other: alone */
-		this.wait = null;
-		this.receive(w.packets);
-		for (const d of w.after) this.receive(d);
 	}
 	/* the sound has not started (a browser waits for the first click or key): the page's ticks keep the machine going, unheard */
 	idle(frames) {
