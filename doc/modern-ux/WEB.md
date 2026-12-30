@@ -8,6 +8,7 @@ internet. Nothing here is published by a script; putting it on a site is a separ
     node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html,
                                                  # Machinedrum and Monomachine Editor.html, Phone Editor.html
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
+    node scripts/mdmm-web-wav-test.mjs           # Export as WAV, in node: under a minute
     node scripts/mdmm-web-page-test.cjs md       # the page in Chromium (Playwright): about a minute; also mm
     node scripts/mdmm-web-pair-test.cjs          # the page with both editors: about two minutes
     node scripts/mdmm-web-phone-test.cjs         # the phone page, with touches
@@ -165,6 +166,22 @@ New project…, Open project…, Save and Save as… work on a `.mdmmweb` file (
 setups; the page with both editors keeps both machines in one file). Chrome and Edge write into the same file again (Cmd/Ctrl+S;
 Shift: Save as; Cmd/Ctrl+O: Open); a browser without that file access downloads a new one. New and Open ask first when there is work
 that no file holds. The desktop app does not read these files yet.
+
+## Export as WAV
+
+File menu, "Export as WAV…": the pattern (1, 2, 4 or 8 times) or the song, both machines in one file or each alone, as a loop or
+with the last sounds. Stereo, 44.1 kHz, 24 bit, with unsaved sounds, mutes, levels and master effects; without the click and the
+count-in. The sheet is `skins/shared/deskFiles.js` (it shows where the host says `wav: true`), the sound `page/mdmmRender.js`.
+
+- It makes an instance of the module of its own, gives it the state a project would keep, and renders on the page's thread in parts
+  of 24 ms. The machines that play are not asked for anything but that state. The phone page carries the same file.
+- The length comes from the documents (pattern lengths, speeds, the song's rows and tempos), to the sample.
+- Loop: a pattern plays once more than asked, the first time is left out, and the first 10 ms go over from what follows the end. In a
+  song, and where two patterns don't end together, the ring-out is laid over the start. A song that goes round for ever is there once.
+- Ring out: until it is quiet (-80 dB), 20 s at most, then faded.
+- The delay between a step and its sound is left out (`HEARD`). A change in the engine's voice start shows in the test.
+- The two machines keep the balance of their volumes; the file goes through the same limiter as the page's sound.
+- The limits: one file for each track is not there; the desktop apps don't have it yet.
 
 ## Good to know
 

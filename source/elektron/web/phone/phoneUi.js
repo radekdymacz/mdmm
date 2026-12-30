@@ -217,6 +217,7 @@ function nearStep() {
 const later = (ms, run) => ms > 0 ? setTimeout(run, ms) : run();
 /* one take is one undo step, until nothing was recorded for a while */
 const Take = { g: 0, last: 0, id() { const n = performance.now(); if (n - this.last > 2500) this.g = mc().gesture(); this.last = n; return this.g; } };
+Words.take = () => Take.g;
 const recording = () => S().rec && (D().playing || Time.going || Time.near);
 
 /* ---------- transport ---------- */

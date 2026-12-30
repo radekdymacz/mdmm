@@ -142,6 +142,7 @@ const Bridge = (() => {
 	   the request's, given here: a value of the caller's there is lost, so it is
 	   logged (a notice's number went that way until the codex review of 2026-10:
 	   it travels as noticeAnswer's "notice"). */
+	const senders = [];	/* what hears of every command that goes out (deskWords.js) */
 	let before = null;	/* DeskClick (deskTransport.js): a command that starts or stops the machine passes it */
 	function send(msg, opt = {}) {
 		if (before) msg = before(msg);
@@ -149,6 +150,7 @@ const Bridge = (() => {
 		if (i >= 0 && opt.merge) msg = opt.merge(queue[i].msg, msg);
 		if (i < 0 && msg.id != null) log("send " + msg.op + ": its own id " + msg.id + " is replaced by the request's");
 		msg.id = i >= 0 ? queue[i].msg.id : nextId++;
+		for (const f of senders) f(msg);
 		if (opt.onResult) pending.set(msg.id, { op: msg.op, onResult: opt.onResult });
 		if (i >= 0) { queue[i] = { key: opt.key, msg }; return msg.id; }
 		queue.push({ key: opt.key, msg });
@@ -174,7 +176,7 @@ const Bridge = (() => {
 	if (T.up() && typeof requestAnimationFrame === "function") requestAnimationFrame(() => log("painted"));
 	window.addEventListener("error", e => log("page error: " + e.message + " @" + e.lineno + " " + (e.error && e.error.stack || "")));
 	return {
-		send, log, setBefore: f => { before = f; }, onMessage: h => handlers.push(h),
+		send, log, setBefore: f => { before = f; }, onSend: f => senders.push(f), onMessage: h => handlers.push(h),
 		gesture: () => nextGesture++,
 		ready: () => { queue.push({ msg: { op: "ready" } }); flush(); }
 	};

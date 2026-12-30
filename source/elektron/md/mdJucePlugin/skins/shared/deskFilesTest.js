@@ -45,6 +45,9 @@ row[0].click();
 check(opened.y === 24 && opened.items.filter(i => i.label).map(i => i.label).join() === "New…,Open…,Save,Save as…,Import SysEx…,Export SysEx…" && opened.items.find(i => i.label === "Save").key === "cmd S"
 	&& opened.items[opened.items.length - 1].note === "Your work was kept by itself at 15:43", "its menu: six entries with their keys, and when the work was kept");
 opened.items.find(i => i.label === "Save").run(); check(sent[5].do === "save", "its Save saves");
+check(!opened.items.some(i => i.id === "file-wav"), "a host that can't has no Export as WAV");
+Files.message({ type: "files", name: "Night", saved: "", auto: "", say: "", n: 1, wav: true }); row[0].click();
+opened.items.find(i => i.id === "file-wav").run(); check(sent.pop().do === "wav", "one that can: the entry asks for the sheet");
 answer = { ok: false, errors: ["No."] }; Files.run("save"); check(said[1] === "No.", "a refusal is said");
 
 const pages = { md: ["mdStudio/mdStudio.html", "mdStudio/mdDeskAudio.js", "mdStudio/mdDeskTop.js"], mm: ["mmStudio/mmStudio.html", "mmStudio/mmAdapter.js", "mmStudio/mmMockup.js"] };

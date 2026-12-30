@@ -4,9 +4,11 @@
    on top (mdDeskGenUi.js). pc() and the LFO shapes are the value box and the shape icons every page uses. */
 
 /* ===== Sound ===== */
+/* a value's full name (shared/deskValueNames.js) */
+function valueName(g, n, t, f) { return ValueNames.of(false, f ? { echo: "CTR-RE", gate: "CTR-GB", eq: "CTR-EQ", dyn: "CTR-DX" }[f] : V.tracks[t ?? S.sel]?.m, n, { syn: 0, fx: 8, rt: 16 }[g] ?? 0); }
 function pc(g, n, { t, f, color, unit } = {}) {
 	if (!n) return `<div class="pc empty" aria-hidden="true"></div>`;
-	const partner = t == null && S.ws === "sound" ? CLIP[g + ":" + n] : null, tip = partner ? ` data-clip="${partner}" title="Works with ${partner}: the Machinedrum joins the two with a clip"` : "";
+	const partner = t == null && S.ws === "sound" ? CLIP[g + ":" + n] : null, full = valueName(g, n, t, f), tips = [full, partner && `Works with ${partner}: the Machinedrum joins the two with a clip`].filter(Boolean), tip = (partner ? ` data-clip="${partner}"` : "") + (tips.length ? ` title="${tips.join("\n")}"` : "");
 	return `<div class="pc"${tip} role="slider" tabindex="0" aria-label="${n}" aria-valuemin="0" aria-valuemax="127" data-g="${g}" data-n="${n}"${t != null ? ` data-t="${t}"` : ""}${f ? ` data-f="${f}"` : ""}${color ? ` style="--pc:${color}"` : ""}><span>${n}</span>${unit ? `<i class="pu" data-unit="${unit}"></i>` : ""}<b></b></div>`;
 }
 function shapeIcon(i, inv) { const pts = Array.from({ length: 25 }, (_, k) => { const x = k / 24; return [(x * 26 + 1).toFixed(1), (11 - 7 * shape(i, x, inv)).toFixed(1)]; }); return `<svg width="28" height="22" viewBox="0 0 28 22" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${pts.map(p => p.join(",")).join(" ")}"/></svg>`; }

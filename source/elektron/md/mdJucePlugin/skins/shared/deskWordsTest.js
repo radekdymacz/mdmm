@@ -10,7 +10,7 @@ const list = dir => fs.readdirSync(path.join(SKINS, dir)).filter(f => /\.(js|htm
 /* the texts of a file: its comments go, the line numbers stay */
 const plain = s => s.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, " ")).replace(/(^|[\s;{}])\/\/[^\n]*/gm, "$1");
 /* the lines that may say plug-in: Audio in a plug-in, a host that stopped, the CPU card (it names both), a mode's name in the code */
-const PLUGIN = [/!D\.standalone/, /The host is not running audio/, /the standalone app: quit/, /Mods\.runs === "plug-in"/];
+const PLUGIN = [/!D\.standalone/, /The host is not running audio/, /the standalone app: quit/, /Mods\.runs === "plug-in"/, /bthe plug-in.b.gi/];
 const words = [[/SysEx 0x[0-9A-F]{2}|\(0x[0-9A-F]{2}\)/, "a message number"], [/not verified/i, "not verified"], [/\((?:not )?measured/i, "(measured)"]];
 for (const dir of ["shared", "mdStudio", "mmStudio", "mmStudio/src"]) {
 	const bad = [];

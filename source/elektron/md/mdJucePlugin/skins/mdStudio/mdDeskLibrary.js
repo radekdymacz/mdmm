@@ -101,7 +101,12 @@ addEventListener("resize", () => { if (LIB.open) placeLib(); });
 /* ----- kit actions: machine commands (load, save) and slot writes (the rest, undoable) ----- */
 /* Enter on the current kit reloads it (the plug-in says when there is nothing to reload) */
 function kitLoad(k) { if (k === V.kit) kitReload(); else cmd("kitLoad", { k }); }
-function kitSaveAs(k) { if (k === V.kit) saveKit(); else cmd("kitSaveAs", { k }); }
+function kitSaveAs(k) {
+	if (k === V.kit) { saveKit(); return; }
+	const go = () => { if (!Beat.saveAs(k)) cmd("kitSaveAs", { k, force: true }); };
+	if (kitEmpty(k) || !ownEngine()) { if (kitEmpty(k)) go(); else cmd("kitSaveAs", { k }); return; }
+	ask(`Write over <b>${escH(kitName(k))}</b>? What it holds is replaced.`, [["Write over", "danger", go], ["Cancel", "", () => { }]]);
+}
 function kitCopy(k) { cmd("kitCopy", { k }); }
 function kitPut(k, from, verb) {
 	if (from === k) { toast("That is the same slot."); return; }
@@ -146,13 +151,15 @@ Bridge.onMessage(m => {
 	if ((LIB.open || Shelf.open) && (m.type === "doc" || m.type === "machine")) setTimeout(() => { drawLib(); Shelf.draw(); }, 30);
 });
 
+/* what an Undo takes back (deskWords.js) */
+UndoWords.connect({ d: { mm: false, name: (t, i) => { const m = V.tracks[t]?.m, n = m ? slots(m, Cat)[i] : ""; return ValueNames.of(false, m, n, i) || n; } }, counts: () => ({ undo: V.undoCount || 0, redo: V.redoCount || 0 }), recording: () => !!V.rec });
 /* ----- New beat and Duplicate (deskBeat.js) ----- */
-/* a kit that can be taken: no machine on any track, and no pattern with trigs plays it */
-const kitFree = k => { const d = Docs.kits[k]; return !!d && k !== currentKitSlot() && d.tracks.every(t => t.machine === "GND-EMPTY") && !Object.keys(Docs.patterns).some(p => Docs.patterns[p].kit === k && hasPat(+p)); };
+/* a kit that can be taken: no machine on any track, and no pattern with trigs plays it (here or on the other machine) */
+const kitFree = k => { const d = Docs.kits[k]; return !!d && k !== currentKitSlot() && d.tracks.every(t => t.machine === "GND-EMPTY") && !Object.keys(Docs.patterns).some(p => Docs.patterns[p].kit === k && (hasPat(+p) || Beat.elsewhere(+p))); };
 Beat.connect({ kits: 64, name: 16, loadOp: "kitLoad",
-	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, song: V.songMode === true, kit: currentKitSlot(), edited: V.kitState === "edited", links: V.mode === "EXTENDED", undo: V.undoCount, waiting: 0 }),
+	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, song: V.songMode === true, kit: currentKitSlot(), edited: V.kitState === "edited", links: V.mode === "EXTENDED", undo: V.undoCount, waiting: 0, own: ownEngine() }),
 	pattern: p => ({ loaded: !!Docs.patterns[p], has: hasPat(p) }), kit: k => ({ loaded: kitLoaded(k), free: kitFree(k), name: kDisp(k) }),
-	settled: (kind, slot) => !["pending", "tracked"].includes(Docs.sources[kind + ":" + slot]), settle: () => 40, mark: () => JSON.stringify(workingKitOf(Docs)?.doc), sets: () => Docs.catalogue?.starters, clock: () => ({ playing: !!V.playing, rec: !!V.rec, step: S.step, ms: stepMs() }),
+	settled: (kind, slot) => !["pending", "tracked"].includes(Docs.sources[kind + ":" + slot]), settle: () => 40, mark: () => JSON.stringify(workingKitOf(Docs)?.doc), working: () => workingKitOf(Docs)?.doc, bare: () => !!workingKitOf(Docs)?.doc?.tracks.every(t => t.machine === "GND-EMPTY"), sets: () => Docs.catalogue?.starters, clock: () => ({ playing: !!V.playing, rec: !!V.rec, step: S.step, ms: stepMs() }),
 	line: [[0, 127, [0, 6, 10]], [1, 114, [4, 12]], [8, 76, [2, 6, 10, 14]]].flatMap(([t, vel, at]) => at.map(n => [n + t / 100, 1, () => Bridge.send({ op: "noteOn", t, vel, pitch: 0 }), () => Bridge.send({ op: "noteOff", t, pitch: 0 })])), say: toast, changed: () => { V = view(); redraw(); Shelf.draw(); } });
 Keys.bind({ id: "mute-pads", short: "Mute pads", scope: "any", keys: ["M"], code: "KeyM", mod: "shift", group: "All", does: "Mute pads: every track under your fingers. Tap: mute, hold: solo", when: kbOn, run: () => Shelf.press("mutes") });
 Keys.bind({ id: "new-beat", short: "New beat", scope: "any", keys: ["N"], code: "KeyN", group: "Anywhere", does: "New beat: the next free pattern, with a kit of its own", when: () => !!V.loaded, run: () => Shelf.beat(false) });
@@ -170,7 +177,7 @@ Shelf.connect({ kits: 64, ready: () => !!V.loaded,
 	},
 	kit: k => ({ name: kDisp(k), loaded: kitLoaded(k), empty: kitEmpty(k) }),
 	goPattern: (p, now) => { if (now) cmd("select", { p, now: true }); else goPattern(p); },
-	loadKit: k => kitLoad(k), saveKit: () => saveKit(), all: kind => toggleLib(kind), resized: () => { redraw(); alignLock(); },
+	loadKit: k => kitLoad(k), extend: done => cmd("extended", { on: true }, undefined, [[["mode"], "EXTENDED"]], done), saveKit: () => saveKit(), all: kind => toggleLib(kind), resized: () => { redraw(); alignLock(); },
 	clip: kind => kind === "pat" ? V.clipboard.pattern : V.clipboard.kit,
 	slot: (op, kind, i, from) => (kind === "pat" ? { copy: patCopy, paste: patPaste, clear: patClear, put: p => patPut(p, from, "Copy") }
 		: { copy: kitCopy, paste: kitPaste, clear: kitClear, saveAs: kitSaveAs, put: k => kitPut(k, from, "Copy"), rename: k => kitRename(k, from) })[op](i),

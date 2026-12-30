@@ -3095,6 +3095,8 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shelf .shsound .rowicon{width:16px;height:16px}
 .shsound .shtop small{overflow:hidden;text-overflow:ellipsis}
 .shelf .shgroup[hidden]{display:none}
+#shclassic{display:flex;align-items:center;gap:12px;margin:0;min-height:var(--shpad);font:500 13px/1.4 var(--sans)}
+#shclassic[hidden],.shpads[hidden]{display:none!important}
 .shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}
 .shtop{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
@@ -3123,6 +3125,24 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 @media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
 /* the File key (deskFiles.js) */
 #filekey{min-width:36px}
+/* its small sheet, Export as WAV */
+.wavpop{width:min(440px,calc(100vw - 32px));gap:12px}
+.wavpop[hidden]{display:none}
+.wavpop .libhead{display:flex;align-items:center;justify-content:space-between}
+.wavrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center}
+.wavrow b{font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print2)}
+.wavrow .seg{display:flex;gap:4px}
+.wavrow .seg button{flex:1 1 0;height:30px;padding:0 8px;font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.wavrow .seg button[aria-pressed=true]{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}
+.wavnote{margin:0;font:500 13px/1.4 var(--sans);color:var(--print2)}
+.wavbar{position:relative;height:30px;border-radius:3px;background:var(--ledoff);overflow:hidden}
+.wavbar i{position:absolute;left:0;top:0;bottom:0;background:var(--led);transition:width .2s}
+.wavbar span{position:relative;display:block;text-align:center;font:600 13px/30px var(--mono);color:#fff}
+.wavfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--rule);padding-top:12px}
+.wavfoot>span:first-child{font:500 12px var(--mono);color:var(--print2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wavfoot button{height:32px;padding:0 18px;font:600 12px var(--sans);letter-spacing:.14em;text-transform:uppercase}
+.wavfoot button.go{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}
+@media (prefers-reduced-motion:reduce){.wavbar i{transition:none}}
 /* the mute pads (deskMutes.js): the same strip and height; a machine alone gets one row of tall pads */
 #shmutes{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;min-width:0}
 #shmutes[hidden]{display:none}

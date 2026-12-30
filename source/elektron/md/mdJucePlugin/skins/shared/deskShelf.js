@@ -14,7 +14,7 @@
    The strip has a second page, the mute pads (deskMutes.js, #shmutes): Shelf.press("mutes") shows them in the same place.
    The shelf owns no slot and asks no question: the page gives it its state and its commands, the ones the full windows use.
      Shelf.connect({ kits, ready(), now(), pattern(p), kit(k), goPattern(p, now), loadKit(k), saveKit(), all(kind), resized(), tips,
-                     slot(op, kind, i, from), clip(kind), mutes (MutePads.connect) })
+                     slot(op, kind, i, from), clip(kind), extend(done) (the Machinedrum's EXTENDED mode), mutes (MutePads.connect) })
        now() -> {pat, queued, playing, song, kit, edited}   pattern(p) -> {name, loaded, has, len, kit (or null), steps: [16 bools]}
        kit(k) -> {name, loaded, empty}   slot: copy, paste, put (from another slot), clear, saveAs, rename (from: the name)   clip -> a slot or null
      Shelf.draw() after anything changed (it writes only what differs, so a pad is never replaced under the pointer).
@@ -47,7 +47,7 @@ const Shelf = (() => {
 			`<section class="shgroup" id="shkits" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
 			`<button type="button" class="shall" data-shsave title="${T.save || "Save the kit"}">Save</button>` +
 			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>` +
-			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><div class="shpads"><span id="shsets" hidden></span>` +
+			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><p id="shclassic" hidden><span>Classic mode: a pattern has no kit of its own, so the new beat plays the kit that is loaded.</span><button type="button" class="shall" data-shextend title="In Extended mode each pattern brings its kit: the new beat gets one, with sounds to choose">Extended</button></p><div class="shpads"><span id="shsets" hidden></span>` +
 			[["same", "copy", "Same sounds", "The kit of the pattern before, as a copy"], ["surprise", "dice", "Surprise me", "Another of the machine's kits, as a copy. Again: another one"], ["empty", "page", "Empty", "No machine on any track: build the kit yourself"]].map(([id, icon, name, tip]) =>
 				`<button type="button" class="shpad shsound" data-shsound="${id}" aria-pressed="false" title="${tip}">${rowIcon(icon)}<span class="shname">${name}</span></button>`).join("") + "</div></section>";
 		for (const b of el.querySelectorAll("[data-shpad]")) { const kind = b.dataset.shpad.split(":")[0]; pads[kind].push({ b, id: b.querySelector("b"), sub: b.querySelector("small"), on: b.querySelector(".on"), off: b.querySelector(".off"), name: b.querySelector(".shname") }); }
@@ -63,9 +63,11 @@ const Shelf = (() => {
 		const mutes = open === "mutes"; el.classList.toggle("mutes", mutes); el.querySelector("#shmutes").hidden = !mutes; el.querySelector("#shpats").hidden = mutes;
 		if (mutes) { el.querySelector("#shkits").hidden = el.querySelector("#shsounds").hidden = true; MutePads.draw(); return; }
 		const n = host.now(), ready = host.ready(), b = Beat.fresh(); follow(n);
-		if (choosing && choosing !== b) choosing = null;
+		if (choosing && choosing !== b && !(choosing.links === false && n.pat === choosing.to)) choosing = null;
 		el.querySelector("#shkits").hidden = !!choosing; el.querySelector("#shsounds").hidden = !choosing;
-		if (choosing) {
+		const classic = !!choosing && choosing.links === false; el.querySelector("#shclassic").hidden = !classic; el.querySelector("#shsounds .shpads").hidden = classic;
+		if (classic) text(el.querySelector("#shbeat"), host.pattern(choosing.to).name);
+		else if (choosing) {
 			text(el.querySelector("#shbeat"), `${host.pattern(b.to).name}: choose its sounds`);
 			const c = b.chosen == null ? "same" : String(b.chosen), sets = Beat.sets(), both = Beat.partner?.sets?.(), kits = i => both ? both.map(l => l[i]?.kit || "").join(" + ") : sets[i].kit, names = sets.map((s, i) => s.name + kits(i)).join();
 			if (names !== offered) {	/* the engine's sound sets, once the machine has said them */
@@ -91,7 +93,7 @@ const Shelf = (() => {
 			text(o.id, "K" + two(k + 1)); text(o.sub, cur && n.edited ? "edited" : ""); text(o.name, !d.loaded ? "…" : d.empty && !cur ? "empty" : d.name || "(no name)");
 			o.b.className = "shpad shkit" + (cur ? " cur" : "") + (d.loaded && d.empty && !cur ? " empty" : ""); o.b.disabled = !ready; set(o.b, "draggable", String(!!host.slot && d.loaded && (!d.empty || cur)));
 			set(o.b, "aria-pressed", String(cur));
-			set(o.b, "title", `K${two(k + 1)} ${!d.loaded ? "still being read" : d.name || (d.empty ? "empty" : "(no name)")}${cur ? " · current kit" + (n.edited ? ", edited" : "") : ". Click loads it. " + ((host.tips || {}).kit || "")}`);
+			set(o.b, "title", `K${two(k + 1)} ${!d.loaded ? "still being read" : d.name || (d.empty ? "empty" : "(no name)")}${cur ? " · current kit" + (n.edited ? ", edited" : "") : d.loaded && d.empty ? ". Click: what to do with it" : ". Click loads it. " + ((host.tips || {}).kit || "")}`);
 		});
 	}
 	/* what a right-click on a pad offers; the machine's own questions (over a used slot, unsaved edits) come after it */
@@ -100,6 +102,7 @@ const Shelf = (() => {
 		const it = (id, label, enabled, run) => ({ id: "shelf-" + id, label, enabled: host.ready() && enabled, run: run || (() => host.slot(id, kind, i)) });
 		const out = pat ? [it("go", n.playing ? "Play at the pattern's end" : "Open", !cur || n.queued != null, () => host.goPattern(i, false)), it("now", "Play now", n.playing && !cur, () => host.goPattern(i, true))]
 			: [it("go", "Load", !cur, () => host.loadKit(i)), it("saveAs", cur ? "Save" : "Save the current kit here", cur ? !!n.edited : d.loaded)];
+		if (!pat && d.loaded && !used) out.reverse();	/* an empty place: saving is what it is for */
 		out.push("-"); if (!pat) out.push(it("rename", "Rename", used, () => rename(i)));
 		out.push(it("copy", "Copy", used), it("paste", clip == null ? "Paste" : `Paste ${pat ? host.pattern(clip).name : "K" + two(clip + 1)}`, clip != null && clip !== i && d.loaded));
 		if (pat && cur && Beat.on) out.push(it("duplicate", "Duplicate", true, () => beat(true)));
@@ -167,6 +170,7 @@ const Shelf = (() => {
 		const t = e.target.closest("button"); if (!t || t.disabled || !el.contains(t) || open === "mutes") return;
 		if (t.dataset.shbank) { const [kind, b] = t.dataset.shbank.split(":"); bank[kind] = +b; draw(); }
 		else if (t.dataset.shbeat) beat(t.dataset.shbeat === "copy");
+		else if ("shextend" in t.dataset) extend();
 		else if (t.dataset.shsound) sound(t.dataset.shsound);
 		else if (t.dataset.shmode) { mode = t.dataset.shmode; draw(); }
 		else if (t.dataset.shall) host.all(t.dataset.shall);
@@ -174,7 +178,7 @@ const Shelf = (() => {
 		else if (t.dataset.shpad) {
 			const [kind, i] = t.dataset.shpad.split(":"), s = bank[kind] * BANK + +i, n = host.now();
 			if (kind === "pat") { if (s !== n.pat || n.queued != null) host.goPattern(s, mode === "now" || e.shiftKey); }
-			else if (s !== n.kit) host.loadKit(s);
+			else if (s !== n.kit) { const d = host.kit(s); if (d.loaded && d.empty && host.slot) slotMenu(e, t, "kit", s); else host.loadKit(s); }	/* an empty kit would replace 16 sounds with silence: it asks what to do */
 		}
 	}
 	/* New beat (its sounds are offered here) or Duplicate; the shelf opens, so the new pattern shows */
@@ -183,8 +187,16 @@ const Shelf = (() => {
 		const b = await (copy ? Beat.duplicate() : Beat.newBeat()); if (!b) return;
 		if (!open || open === "mutes") show("pat");
 		if (!copy && document.querySelector('#tabs [data-ws="song"][aria-selected="true"]')) document.querySelector('#tabs [data-ws="seq"]').click();	/* to its steps */
-		if (!copy) { for (let i = 0; i < 100 && Beat.fresh() !== b; i++) await new Promise(r => setTimeout(r, 40)); choosing = Beat.fresh(); }
+		if (!copy) { for (let i = 0; i < 100 && (b.links ? Beat.fresh() !== b : host.now().pat !== b.to); i++) await new Promise(r => setTimeout(r, 40)); choosing = b.links || !host.extend ? Beat.fresh() : b; }
 		draw();
+	}
+	/* Extended: the new beat once more, now with a kit of its own. With steps in it already it stays, and the next one has its kit */
+	async function extend() {
+		const b = choosing, wait = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 40)); }; if (!b) return;
+		const again = !host.pattern(b.to).has && Beat.undo(); choosing = null;
+		if (again) await wait(() => !Beat.busy && host.now().pat === b.from);
+		await new Promise(r => host.extend(r)); draw();
+		if (again) { await new Promise(r => setTimeout(r, 300)); await beat(false); } else Beat.say("EXTENDED: THE NEXT NEW BEAT HAS A KIT OF ITS OWN");
 	}
 	async function sound(id) {
 		const b = choosing; if (!b) return;

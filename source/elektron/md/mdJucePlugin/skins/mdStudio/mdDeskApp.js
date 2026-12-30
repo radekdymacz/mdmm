@@ -114,7 +114,7 @@ function onResult(r) {
 	/* B-051: refused because the machine's MIDI base channel is OFF: the notice offers the fix (base channel 1-4) */
 	if (!r.ok && r.errors && r.errors.length && /MIDI base channel is OFF/.test(r.errors[0])) noChannel(r.errors[0]);
 	else if (!r.ok && r.errors && r.errors.length) showLastError(r.errors);	/* once: the error line, not a toast too */
-	else if (r.note) toast(r.note);
+	else if (r.note) toast(UndoWords.note(r));
 }
 /* The kit parameter index 0-23. With the group (syn, fx, rt) it is looked up in that page only: some
    machines have a synthesis parameter with a routing parameter's name (DIST), and the Mix DIST box must
@@ -190,7 +190,7 @@ function setKitState(st) {
 	s.title = (st === "edited" ? "Kit edits are not saved on the machine. They are kept in the DAW project." : st === "clean" ? "The kit matches its saved slot on the machine." : "Not known yet")
 		+ (V.kitSource === "memory" ? " Read from the machine's memory." : "");
 }
-function syncUndoCounts() { const u = $("#undon"), r = $("#redon"); if (u) u.textContent = V.undoCount || ""; if (r) r.textContent = V.redoCount || ""; }
+function syncUndoCounts() { const u = $("#undon"), r = $("#redon"); if (u) u.textContent = V.undoCount || ""; if (r) r.textContent = V.redoCount || ""; UndoWords.tips($("#undo"), $("#redo")); }
 /* Commands at the gesture (P6): a control that changed a kit value sends that value; nothing is
    compared with an earlier copy. */
 function sendParam(t, g, n, v) {

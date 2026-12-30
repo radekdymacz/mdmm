@@ -363,11 +363,14 @@ window.Pair = (() => {
 	let chosenAt = null;
 	const partner = i => ({
 		free: p => !joined() || sides[1 - i].api.beat.free(p),
-		start(copy, p) {
+		/* steps on the other machine: its beat takes this one's kit too, with the sync off as well */
+		has: p => both() && !!sides[1 - i].api.beat.has(p),
+		bare: () => !joined() || sides[1 - i].api.beat.bare(),
+		start(copy, p, set) {
 			if (!joined()) return;
 			const s = sides[i], o = sides[1 - i], mine = s.api.beat;
 			meeting();
-			o.api.beat.start(copy, p, true).then(b => {
+			o.api.beat.start(copy, p, true, set).then(b => {
 				if (!b) { leave(o); return; }
 				if (b.links && b.k == null) setTimeout(() => mine.say(`${NAMES[o.i]}: NO FREE KIT, ${name(p)} SHARES K${String(b.source + 1).padStart(2, "0")}`), 3600);
 			}, () => leave(o));

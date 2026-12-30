@@ -255,6 +255,10 @@ function wav() {
 		await send({ op: "file", do: "open" }); await press("Replace"); await t.waitForTimeout(3500); ck("Open brings back what was saved last", (await level()) === 66 && (await said()).name === "song.mdmmweb", await level());
 		await t.mouse.click(1250, 170); await send({ op: "play" }); await t.waitForTimeout(1500); await set(77); await t.waitForTimeout(7000); const on = await t.evaluate(() => mdmmWeb.state.playing);
 		await t.reload(); await t.waitForSelector(mm ? "#seq canvas.roll" : "#seq .st", { timeout: 40000 }); await t.waitForTimeout(4000); ck("closed while a beat plays: what was changed 7 s before is kept", on && (await level()) === 77, [on, await level()]);
+		await t.click("#filekey"); await t.click('#deskmenu button:has-text("Export as WAV")'); await t.waitForSelector("#wavpop:not([hidden])");
+		const rows = await t.$$eval("#wavpop .wavrow b", l => l.map(b => b.textContent).join()); await t.click('#wavpop [data-wavset="times:1"]');
+		const [w] = await Promise.all([t.waitForEvent("download", { timeout: 60000 }), t.click('#wavpop [data-wavgo="make"]')]);
+		ck("Export as WAV: one machine has no choice of files", rows === "What,Times,End" && /^A01 \d+ BPM\.wav$/.test(w.suggestedFilename()), [rows, w.suggestedFilename()]);
 		await fc.close();
 	}
 	console.log("console:", log.join("\n") || "clean"); if (log.length) bad++; console.log(bad ? bad + " FAILED" : "ALL OK");

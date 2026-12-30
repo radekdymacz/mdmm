@@ -3095,6 +3095,8 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shelf .shsound .rowicon{width:16px;height:16px}
 .shsound .shtop small{overflow:hidden;text-overflow:ellipsis}
 .shelf .shgroup[hidden]{display:none}
+#shclassic{display:flex;align-items:center;gap:12px;margin:0;min-height:var(--shpad);font:500 13px/1.4 var(--sans)}
+#shclassic[hidden],.shpads[hidden]{display:none!important}
 .shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}
 .shtop{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
@@ -3123,6 +3125,24 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 @media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
 /* the File key (deskFiles.js) */
 #filekey{min-width:36px}
+/* its small sheet, Export as WAV */
+.wavpop{width:min(440px,calc(100vw - 32px));gap:12px}
+.wavpop[hidden]{display:none}
+.wavpop .libhead{display:flex;align-items:center;justify-content:space-between}
+.wavrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center}
+.wavrow b{font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print2)}
+.wavrow .seg{display:flex;gap:4px}
+.wavrow .seg button{flex:1 1 0;height:30px;padding:0 8px;font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.wavrow .seg button[aria-pressed=true]{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}
+.wavnote{margin:0;font:500 13px/1.4 var(--sans);color:var(--print2)}
+.wavbar{position:relative;height:30px;border-radius:3px;background:var(--ledoff);overflow:hidden}
+.wavbar i{position:absolute;left:0;top:0;bottom:0;background:var(--led);transition:width .2s}
+.wavbar span{position:relative;display:block;text-align:center;font:600 13px/30px var(--mono);color:#fff}
+.wavfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--rule);padding-top:12px}
+.wavfoot>span:first-child{font:500 12px var(--mono);color:var(--print2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wavfoot button{height:32px;padding:0 18px;font:600 12px var(--sans);letter-spacing:.14em;text-transform:uppercase}
+.wavfoot button.go{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}
+@media (prefers-reduced-motion:reduce){.wavbar i{transition:none}}
 /* the mute pads (deskMutes.js): the same strip and height; a machine alone gets one row of tall pads */
 #shmutes{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;min-width:0}
 #shmutes[hidden]{display:none}
@@ -4222,7 +4242,7 @@ function mmPaint(steps,a,b,mode,n){const out=[];for(let s=Math.min(a,b);s<=Math.
    and MMView against it, both ways. Add a call or a member here first. */
 const MM_SEAM={
  "host":[
-  "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","playing","settled","kitMark","starters","hear","redraw","togglePlay",
+  "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","playing","settled","kitMark","working","starters","hear","redraw","togglePlay",
   "selectPattern","kit","tempo","mutes","keyMode","record","chain","chainClear","seqMode","loadSong","saveSong","waiting",
   "sendNow","sounds","soundValues","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
   "engine","chooseRom","removeRom","useRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
@@ -4298,8 +4318,8 @@ window.MMDemoHost=window.MMHost?null:(()=>{
                                       patCopy, patPaste, patCopyTo, patClear): intents of the host's machine, which
                                       asks before one loses something; without it the example engine's library
      undo(), redo(), history()        undo lives with the host; history() = {undo, redo} counts
-     playing(), settled(kind, slot), kitMark(), starters(), hear(pitch, on), redraw()   for New beat and Duplicate (deskBeat.js): the pattern the machine plays, whether a
-                                      slot's document is the machine's (not on its way), the kit as it sounds now (to compare), and the view shown again
+     playing(), settled(kind, slot), kitMark(), working(), starters(), hear(pitch, on), redraw()   for New beat and Duplicate (deskBeat.js): the pattern the machine plays, whether a
+                                      slot's document is the machine's (not on its way), the kit as it sounds now (to compare, and its document), and the view shown again
      togglePlay(), ownsClock          the machine is the sequencer
      selectPattern(p, now)            LOAD PATTERN (now: STOP, LOAD PATTERN, PLAY)
      kit(op, k)                       "save" | "load" | "saveAs" | "reload" | "undo" (the machine's UNDO KIT, MM-102)
@@ -5088,11 +5108,133 @@ const What = (() => {
 	return { open, menu, html, read, ticked, remember, label, isOpen, VERBS };
 })();
 "use strict";
+/* The full names of the values, for the tooltips and the phone's display: the machines and their manuals write four letters
+   (FLTF), a person wants "Filter frequency". From the two manuals; the OS X.14 machines (S2, P-I-ML ...) from the editor's own
+   descriptions.
+     ValueNames.of(mm, machine, short, pid)   mm: the Monomachine; machine: "TRX-BD", "SID-6581"; short: "FLTF"; pid: the value's
+                                              place, 0-23 on the Machinedrum, page * 8 + place on the Monomachine (SYN AMP FLT EFX LF1 LF2 LF3 MIDI)
+                                              -> "Filter frequency", or "" when there is none
+   Pure, no page; ES2020. */
+const ValueNames = (() => {
+	/* "PTCH Pitch|DEC Decay" -> {PTCH: "Pitch", DEC: "Decay"} */
+	const list = t => Object.fromEntries(t.split("|").filter(Boolean).map(x => { const [k, ...v] = x.trim().split(" "); return [k, v.join(" ")]; }));
+	/* ---- the Machinedrum: a machine's own list, then its family's, then the common one ---- */
+	const MD = list("PTCH Pitch|DEC Decay|RAMP Pitch ramp depth|RDEC Pitch ramp decay|STRT Start point|NOIS Noise|NDEC Noise decay|HARM Harmonics|CLIP Clipping|HOLD Hold time|TICK Start tick|DIRT Bit reduction|DIST Distortion|DTYP Distortion hardness"
+		+ "|TUNE Tuning|BUMP Pitch bump|BENV Bump envelope|SNAP Snap|TONE Tone|DAMP Damping|CLPY Clap density|HARD Hardness|RICH Richness|RATE Clap rate|ROOM Room|RSIZ Room size|RTUN Room tone|ENH Body|GAP Hi-hat gap|HPF High-pass filter|LPF Low-pass filter"
+		+ "|MTAL Metal|TOP High harmonics|TTUN Top tuning|SIZE Size|PEAK Edge|ATT Attack|SUS Sustain|REV Reverse|RATL Rattle|RTYP Rattle type|DUAL Dual attack|CLIC Start click|MOD Modulation depth|MFRQ Modulation frequency|MDEC Modulation decay|MFB Modulation feedback"
+		+ "|CLPS Number of claps|CDEC Clap decay|SNAR Snare|SPTC Snare pitch|SDEC Snare decay|SMOD Snare modulation|FB Feedback|TREM Tremolo depth|TFRQ Tremolo frequency|SPLN Snap length|RTRG Retrigs|RTIM Retrig time|BEND Pitch bend|HP High-pass filter|HPQ High-pass filter Q"
+		+ "|RING Ringing|STOP Stop time|BELL Bell|REAL Brush|SLEW Shake|BC Bongo to conga|HAMR Mallet softness|TENS Skin tension|RVOL Rattle volume|POS Striking point|GRNS Number of grains|GLEN Grain decay|CLSN Cymbal contact|AG High frequencies|AU High frequency cut|BR Low frequencies"
+		+ "|CLOS Closing time|GRAB Grabbing time|PTC1 Pitch|PTC2 Pitch 2|PTC3 Pitch 3|PTC4 Pitch 4|UNIS Unison|SKEW Skew|WIDT Pulse width|UP Positive time|UVAL Positive value|DOWN Negative time|DVAL Negative value|VOL Volume|GATE Gate sensitivity|ATCK Attack|HLD Hold time"
+		+ "|ALEV Input level|AHLD Input hold time|ADEC Input decay|FATK Filter attack|FHLD Filter hold time|FDEC Filter decay|FDPH Filter depth|FFRQ Filter frequency|FQ Filter Q|ATK Attack|REL Release|THRE Threshold|TRHD Threshold|RTIO Ratio|KNEE Knee|SIDE Side chain|MKUP Make-up gain"
+		+ "|IVOL Input volume|NBAL Neighbour balance|DEL Delay|TIM1 Time 1|TIM2 Time 2|TD Time spread|TI Time change|FF Feed-forward|DMIX Dry mix"
+		+ "|BRR Bit rate reduction|END End point|MLEV Internal level|MBAL Internal balance|ILEV Input level|IBAL Input balance|CUE1 Cue 1 level|CUE2 Cue 2 level|LEN Length|NOTE Note|N2 Second note|N3 Third note|VEL Velocity|PB Pitch bend|MW Modulation wheel|AT Aftertouch|PCHG Program change"
+		+ "|TIME Delay time|MONO Feedback panning|LEV Output level|DVOL Delay to reverb|PRED Pre-delay|LP Low-pass filter|LF Low shelf frequency|LG Low shelf gain|HF High shelf frequency|HG High shelf gain|PF Peak frequency|PG Peak gain|PQ Peak Q|GAIN Gain|OUTG Output gain|MIX Dry and wet mix"
+		+ "|FLTF Filter frequency|FLTW Filter width|FLTQ Filter Q|FILTF Filter frequency|FILTW Filter width|LFOS LFO speed|LFOD LFO depth|LFOM LFO shape mix|SPD LFO speed|DEPTH LFO depth|SHMIX LFO shape mix");
+	/* the track's effects and routing (pid 8-23) */
+	const TRACK = list("AMD Amplitude modulation depth|AMF Amplitude modulation frequency|EQF EQ frequency|EQG EQ gain|FLTF Filter frequency|FLTW Filter width|FLTQ Filter Q|SRR Sample rate reduction|DIST Distortion|VOL Volume|PAN Pan|DEL Delay send|REV Reverb send|LFOS LFO speed|LFOD LFO depth|LFOM LFO shape mix");
+	const MDS = {
+		"TRX-S2": list("POWR Power|NTUN Noise tuning|NTYP Noise type"), "TRX-CP": list("RICH Richness|HARD Hard claps|TONE Tone"), "TRX-CL": list("ENH Tone enhancement|TUNE Detune"), "TRX-SD": list("TUNE Detune"),
+		"TRX-MA": list("ATT Attack length|SUS Sustain length|HARD Hardness"), "TRX-CY": list("DEC Decay|SIZE Cymbal size"), "TRX-CB": list("BUMP Pitch bump"), "P-I-SD": list("RDEC Rattle decay"), "P-I-RS": list("RDEC Rattle decay"),
+		"P-I-MT": list("SIZE Drum size|TUNE Skin tuning"), "P-I-MA": list("SIZE Maraca size|HARD Grain hardness"), "EFM-RS": list("HPF High-pass filter"), "NFX-EV": list("RING Ring modulation|DEL Delay before the attack"), "NFX-CO": list("SIDE Side chain"),
+		"CTR-RE": list("MOD Delay time modulation depth|MFRQ Delay time modulation frequency|FB Delay feedback"), "CTR-GB": list("DEC Reverb decay|DAMP High damping|GATE Gate time"), "INP-GA": list("VOL Input volume|HLD Gate hold time|DEC Gate decay|ATCK Gate attack"), "INP-GB": list("VOL Input volume|HLD Gate hold time|DEC Gate decay|ATCK Gate attack")
+	};
+	/* ---- the Monomachine: the pages all machines have, then a machine's SYN page ---- */
+	const LFO = list("PAGE Target page|DEST Target|TRIG Trig mode|WAVE Waveform|MULT Speed multiplier|SPD Speed|INTL Interlace|DPTH Depth");
+	const PAGES = [null, list("ATK Attack|HOLD Hold time|DEC Decay|REL Release|DIST Distortion|VOL Volume|PAN Pan|PORT Portamento"),
+		list("BASE Filter base|WDTH Filter width|HPQ High-pass filter Q|LPQ Low-pass filter Q|ATK Filter attack|DEC Filter decay|BOFS Envelope to filter base|WOFS Envelope to filter width"),
+		list("EQF EQ frequency|EQG EQ gain|SRR Sample rate reduction|DTIM Delay time|DSND Delay send|DFB Delay feedback|DBAS Delay filter base|DWID Delay filter width"),
+		LFO, LFO, LFO, list("LEN Note length|VEL Velocity|PB Pitch bend|PCHG Program change|CC1 Controller 1|CC2 Controller 2|CC3 Controller 3|CC4 Controller 4")];
+	const MM = list("TUNE Tuning|ST Stereo|RED Noise colour|STON Stereo on|PW Pulse width|PWAD Pulse width sweep|PWRS Pulse width restart|WAVE Waveform|MOD Modulation type|MSRC Modulation source|MFRQ Modulation frequency|UNIL Unison level|UNIW Unison width|UNIX Extended unison level"
+		+ "|SUBX Extra sub level|SUB1 Sub 1 level|SUB2 Sub 2 level|WP Wave phase|WPM Wave phase sweep|WPRS Wave phase restart|SYNC Hard sync|SFRQ Sync frequency|PTCH Pitch|STRT Start point|RTRG Retrigs|RTIM Retrig time|TONE Tone"
+		+ "|VOC1 Vowel 1|VOC2 Vowel 2|V-SW Vowel switch|VOIC Voice type|CONS Consonant|CLEN Consonant length|CVOL Consonant volume|PCH2 Pitch 2|PCH3 Pitch 3|PCH4 Pitch 4|CHRL Chorus level|CHRW Chorus width|WAV1 Waveform 1|WAV2 Waveform 2|MIX Mix|TIME Glide time|BR1 Bit reduction 1|BR2 Bit reduction 2|WID Pitch distance");
+	const op = "1FRQ Modulator 1 frequency|2FRQ Modulator 2 frequency|3FRQ Modulator 3 frequency|1FIN Modulator 1 fine tuning|1FB Modulator 1 feedback|2FB Modulator 2 feedback|1ENV Modulator 1 volume and envelope|2ENV Modulator 2 volume and envelope|3ENV Modulator 3 volume and envelope"
+		+ "|1VOL Modulator 1 volume and feedback|2VOL Modulator 2 volume and feedback|1FEN Modulator 1 frequency envelope|1VEN Modulator 1 volume envelope";
+	const FM = list(op), FX = list("INP Input level|MIX Dry and wet mix|DEC Decay|DAMP Damping|GATE Gate time|HP High-pass filter|LP Low-pass filter|DEL Delay time|DEP Depth|SPD Speed|FB Feedback|WID Stereo width|ATK Attack|REL Release|THRS Threshold|RAT Ratio|GAIN Make-up gain|RMS Level measuring speed|WAVE Waveform|EXT External signal|CNTR Centre phase");
+	function md(machine, name, pid) {
+		const own = MDS[machine];
+		if (/^CTR-(AL|8P)$/.test(machine)) { const m = /^(?:SYN|P)(\d)$/.exec(name); if (m) return `Control ${m[1]}`; const p = /^P(\d)(TR|PA)$/.exec(name); if (p) return `Control ${p[1]}: ${p[2] === "TR" ? "track" : "parameter"}`; }
+		if (machine === "MID" || /^MID-/.test(machine)) { const m = /^CC(\d)([DV])$/.exec(name); if (m) return `Controller ${m[1]}: ${m[2] === "D" ? "number" : "value"}`; }
+		return pid >= 8 && TRACK[name] || own && own[name] || MD[name] || "";
+	}
+	function mm(machine, name, pid) {
+		const page = PAGES[pid >> 3]; if (page) return page[name] || "";
+		return /^FX-/.test(machine) ? FX[name] || "" : /^FM\+/.test(machine) && FM[name] || MM[name] || "";
+	}
+	return { of: (isMm, machine, name, pid = 0) => !name ? "" : (isMm ? mm : md)(String(machine || ""), String(name).split("·").pop(), pid) };
+})();
+if (typeof module !== "undefined") module.exports = { ValueNames };
+"use strict";
+/* What an Undo takes back, in words. All pages (the phone's too).
+     Words.of(d, command)  a command of the contract as a few words, "TRIG, TRACK 5", or null. d: {mm, name(t, pid) (a value's name), track(t) (its number; without: t + 1)}
+     Words.short(text)     what a desk says, for a display of two short lines
+     UndoWords             the computer's pages: remembers the words of each undo step by its number, as the machine counts them.
+       connect({d, counts() -> {undo, redo}, recording()})
+       name(words)         the newest step is known by these words
+       note(result)        the answer to an undo or redo as one line: "Undone: trig, track 5", "Done again: ..."
+       tips(undo, redo)    the two keys' tooltips name the step they would take
+   Plain DOM, ES2020. */
+const Words = {
+	/* what a desk says, for a display of two short lines: its first sentence, without the computer's words */
+	short(t) { t = t.replace(/<[^>]+>/g, "").replace(/\s*\([^)]*\)/g, "").replace(/\bthe plug-in\b/gi, "mdmm").replace(/\bSysEx 0x[0-9A-F]+\s*/gi, ""); const s = t.split(/[.:;] |\.$/)[0].trim(); return s.length <= 46 ? s : s.slice(0, 45).replace(/\s+\S*$/, "") + "…"; },
+	list: {
+		trig: "TRIG", accent: "ACCENT", slide: "SLIDE", swingStep: "SWING", step: "NOTE", steps: "STEPS", lock: "LOCK", clearLane: "LOCKS CLEARED", clearLocks: "LOCKS CLEARED", clearSteps: "STEPS CLEARED", clearPattern: "PATTERN CLEARED", patClear: "PATTERN CLEARED",
+		pasteSteps: "STEPS PASTED", copyStepsTo: "STEPS COPIED", rotate: "STEPS MOVED", doublePattern: "DOUBLE LENGTH", length: "LENGTH", totalLength: "LENGTH", speed: "SPEED", swing: "SWING", accentAmount: "ACCENT AMOUNT", transpose: "TRANSPOSE", arp: "ARP",
+		param: "VALUE", params: "VALUES", level: "LEVEL", tweak: "ALL TRACKS", machine: "MACHINE", soundPut: "SOUND", clearSound: "SOUND CLEARED", lfo: "LFO", route: "OUTPUT", masterFx: "MASTER", kitName: "KIT NAME", trackPaste: "TRACK PASTED", trackClear: "TRACK CLEARED", revertTrack: "SOUND BACK",
+		patPaste: "PATTERN PASTED", patCopyTo: "PATTERN COPIED", patternKit: "KIT OF THE PATTERN", kitPaste: "KIT PASTED", kitClear: "KIT CLEARED", kitCopyTo: "KIT COPIED", kitStarter: "SOUNDS", kitRename: "KIT NAME", saveKit: "KIT SAVED", kitSaveAs: "KIT SAVED",
+		rowSet: "SONG ROW", rowInsert: "SONG ROW ADDED", rowDelete: "SONG ROW DELETED", rowMove: "SONG ROW MOVED", pasteRow: "SONG ROW PASTED", songPaste: "SONG PASTED", songClear: "SONG CLEARED", songRename: "SONG NAME", songCopyTo: "SONG COPIED", tempo: "TEMPO", set: "WORK FROM BEFORE THE RESTART",
+		/* the computer's pages only */
+		assign: "ASSIGN", clearStepLocks: "LOCKS CLEARED", group: "GROUP", input: "INPUT", legato: "LEGATO", markMode: "ALL TRACKS", masterTune: "TUNING", midiTrack: "MIDI TRACK", multiEnv: "MULTI ENVELOPE", multiMap: "MULTI MAP",
+		multiMapDelete: "MULTI MAP", multiMapSplit: "MULTI MAP", multiTrig: "MULTI TRIG", pasteSound: "SOUND PASTED", portamento: "PORTAMENTO", routing: "OUTPUT", tonal: "TONAL", extended: "KIT MODE", trigPos: "TRIG POSITION", globalSet: "GLOBAL", globalPaste: "GLOBAL PASTED"
+	},
+	take: () => null,	/* the gesture of the take being recorded; the phone's */
+	of(d, c) {
+		const w = this.list[c.op]; if (!w) return null;
+		if (c.g && c.g === this.take()) return "RECORDING";	/* a take is one step */
+		const t = typeof c.t === "number" ? ` TRACK ${d.track ? d.track(c.t) : c.t + 1}` : "", s = typeof c.s === "number" && t ? ` STEP ${c.s + 1}` : "";
+		if ((c.op === "param" || c.op === "lock") && t) { const n = d.name(c.t, d.mm ? (c.page || 0) * 8 + c.i : c.i); return `${c.op === "lock" ? "LOCK " : ""}${n || "VALUE"},${s || t}`; }
+		return w + (t ? "," + t : "") + s;
+	}
+};
+const UndoWords = (() => {
+	let host = null, labels = [], word = null, at = 0, count = 0, redos = 0, again = false;
+	const asked = new Map(), low = t => t.toLowerCase().replace(/\b[a-km]\d+\b/g, x => x.toUpperCase()),	/* E04, K12, M1 stay */ LATE = 3000;
+	/* every command on its way out (Bridge.onSend) */
+	function sent(m) {
+		if (!host) return;
+		if (m.op === "undo" || m.op === "redo") { const n = host.counts().undo; asked.set(m.id, labels[m.op === "undo" ? n : n + 1] || null); if (asked.size > 20) asked.delete(asked.keys().next().value); again = m.op === "redo"; return; }
+		const w = Words.of(host.d, m); if (w) { word = m.op === "set" ? null : w; at = Date.now(); again = false; }
+	}
+	/* the machine's news: a step more is the last command's; without one it is what the machine recorded */
+	function hear(m) {
+		if (!host || m.type !== "machine" && m.type !== "reset") return;
+		if (m.type === "reset") { labels = []; word = null; count = redos = 0; again = false; return; }
+		const h = m.doc.history || {}, n = h.undoCount || 0;
+		const r = h.redoCount || 0, now = word && Date.now() - at < LATE ? word : null;
+		if (n > count && !r && !(again || !now && n + r === count + redos)) { for (let i = count + 1; i <= n; i++) labels[i] = now || (host.recording() ? "RECORDING" : null); labels.length = n + 1; word = null; }
+		if (n > count) again = false;
+		count = n; redos = r;
+	}
+	/* the newest step by another name: a new beat is several commands */
+	function name(w) { if (host) labels[host.counts().undo] = w; }
+	function note(r) {
+		if (!asked.has(r.id)) return r.note;
+		const w = asked.get(r.id), u = r.op ? r.op === "undo" : /^Undo/.test(r.note || "");
+		return w ? (r.note || (u ? "Undo" : "Redo")).replace(/^(Undo|Redo)/, `${u ? "Undone" : "Done again"}: ${low(w)}`) : r.note;
+	}
+	function tips(undo, redo) {
+		if (!host) return;
+		const { undo: n } = host.counts(), set = (e, name, w, keys) => { const t = `${name}${w ? ": " + low(w) : ""} (${keys})`; if (e && e.title !== t && e.dataset.undoTip !== t) { e.title = e.dataset.undoTip = t; } };
+		set(undo, "Undo", labels[n], Modifiers.say("Cmd+Z")); set(redo, "Redo", labels[n + 1], Modifiers.say("Shift+Cmd+Z"));
+	}
+	return { connect(h) { host = h; Bridge.onSend(sent); Bridge.onMessage(hear); }, sent, hear, note, name, tips, label: i => labels[i] || null };
+})();
+if (typeof module !== "undefined") module.exports = { Words, UndoWords };
+"use strict";
 /* New beat and Duplicate (1.0, the journey review's proposals 1 and 3), both editors, by the phone version's rules:
      The next free pattern after the current one (no trig in it), and the first kit with no machine on any track, not by its
      name. New beat gets the kit as it sounds now, as a copy of its own; other sounds are chosen on the shelf (deskShelf.js):
      one of the engine's sound sets (command kitStarter; set n is the same pair on both machines), the kit of the pattern before,
-     another kit of the machine, or none.
+     another kit of the machine, or none. Out of a kit without any machine it starts with the first sound set, not in silence.
      Duplicate copies the steps too. Without a free kit it shares the kit, and says so. In CLASSIC (Machinedrum) patterns
      recall no kit: only the pattern is taken.
      Unsaved changes of the kit are saved first, so the beat it comes from keeps them.
@@ -5100,19 +5242,23 @@ const What = (() => {
      shows and edits the copy (at(), which the pages read the current pattern through), and a change of a sound goes into
      the copy's kit.
      One Undo right after it takes everything back and returns to the pattern before; so does the next one with the beat before that.
+     None of it asks: the slots are free ones, by both machines (elsewhere).
+   Save as (saveAs(k), the kit as it sounds now into another slot, which the pattern plays from then on) is one undo step too:
+     its Undo empties the slot (or brings back what it held), and the pattern plays its old kit, with the changes it had.
    Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, select), one undo step.
      Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
        now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo (steps), waiting}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
        sets() -> [{name, kit}], the engine's sound sets (the catalogue's starters); not there: none
        clock() -> {playing, rec, step, ms}, line -> [[step, steps long, start(), end()]]: what is played to hear the chosen sounds; not there: nothing
-       mark() -> the kit as it sounds now, as something to compare   settle() -> ms a dump takes to the machine after the page has its document
-     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone(), busy(), patternMode(),
+       mark() -> the kit as it sounds now, as something to compare   bare() -> no machine on any of its tracks   working() -> its document   settle() -> ms a dump takes to the machine after the page has its document
+     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), has(p) (steps in it), bare(), start(copy, p, set), undone(), busy(), patternMode(),
      sounds(what), chosen(), hear(late), sets()}: what is chosen for the new beat (as in pick) is chosen for the other machine's too, and chosen() says that both have it
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
-	let host = null, busy = false, last = null, before = [], wait = null, partner = null, again = 0, next = null;
+	let host = null, busy = false, last = null, before = [], saved = null, mend = null, wait = null, partner = null, again = 0, next = null;
+	const named = w => { if (typeof UndoWords !== "undefined") UndoWords.name(w); };
 	const patName = p => "ABCDEFGH"[p >> 4] + two((p & 15) + 1);
 
 	/* ----- pure: which pattern, which kit, which name ----- */
@@ -5147,7 +5293,7 @@ const Beat = (() => {
 		host.say("SONG MODE IS ON: NO NEW PATTERN"); return false;
 	}
 
-	async function start(copy, to, alone) {
+	async function start(copy, to, alone, set) {
 		if (!host || busy) return null;
 		busy = true;
 		try { await read(); if (!await patternMode(alone)) return null; } finally { busy = false; }
@@ -5156,20 +5302,23 @@ const Beat = (() => {
 		if (to == null) { host.say("NO FREE PATTERN LEFT"); return null; }
 		busy = true;
 		const g = Bridge.gesture(), from = n.pat, k = n.links ? freeKit(host.kits, host.kit) : null, name = host.kit(n.kit).name;
-		if (!alone && partner) partner.start(copy, to);
+		if (!alone) set = !copy && k != null && sets().length && host.bare?.() && partner?.bare?.() !== false ? 0 : null;	/* nothing to take over: the first sound set, on both */
+		if (!alone && partner) partner.start(copy, to, set);
 		try {
 			const list = [];
 			if (n.links && n.edited) list.push(["saveKit", { g }]);
-			if (k != null) list.push(["kitCopyTo", { from: n.kit, to: k, g, name: kitNameFor(to, name, host.name) }]);
-			if (copy) list.push(["patCopyTo", { from, to, g }]);
-			if (n.links) list.push(["patternKit", { p: to, v: k != null ? k : n.kit, g }]);
+			const own = kitNameFor(to, set != null ? sets()[set].name.toUpperCase() : name, host.name);
+			if (k != null) list.push(set != null ? ["kitStarter", { k, set, g, force: true, name: own }] : ["kitCopyTo", { from: n.kit, to: k, g, force: true, name: own }]);
+			if (copy) list.push(["patCopyTo", { from, to, g, force: true }]);
+			if (n.links) list.push(["patternKit", { p: to, v: k != null ? k : n.kit, g, force: true }]);
 			if (!await all(list)) return null;
 			/* a dump goes to the machine behind its command: not before it is there */
 			await until(() => host.settled("pattern", to) && (k == null || host.settled("kit", k)), 2000);
 			await sleep(host.settle());
 			if (list.some(([op]) => op !== "saveKit")) await until(() => host.now().undo > n.undo, 600);	/* the count comes a little later */
 			if (last) before.push(last);
-			last = { from, to, k, links: n.links, source: n.kit, copy, name: kitNameFor(to, name, host.name), undo: host.now().undo, g };
+			last = { from, to, k, links: n.links, source: n.kit, copy, chosen: set, name: own, undo: host.now().undo, g };
+			named(`${copy ? "DUPLICATE" : "NEW BEAT"} ${patName(to)}`);
 			if (host.now().waiting) { host.say(`${patName(to)} WAITS FOR SYSEX RECV`); return last; }
 			if (copy && n.playing) { wait = { from, to, k, since: Date.now() }; host.changed(); }
 			const r = await send("select", { p: to, now: !copy });
@@ -5182,11 +5331,11 @@ const Beat = (() => {
 		} finally { busy = false; }
 	}
 	/* a slow machine: the pattern was there before its kit */
-	async function arrive(b) {
+	async function arrive(b, set = b.chosen) {
 		if (!await until(() => host.now().pat === b.to || last !== b, 60000) || last !== b) return;
 		for (let i = 0; i < 3; i++) {
 			await sleep(400);
-			const n = host.now(); if (last !== b || b.chosen != null || n.pat !== b.to || n.kit === b.k && host.kit(b.k).name === b.name) return;
+			const n = host.now(); if (last !== b || b.chosen !== set || n.pat !== b.to || n.kit === b.k && host.kit(b.k).name === b.name) return;
 			await send(host.loadOp, { k: b.k, force: true });
 		}
 	}
@@ -5277,6 +5426,7 @@ const Beat = (() => {
 	function undo(alone) {
 		if (busy || !alone && partner?.busy?.()) { if (!alone) host.say("ONE MOMENT: THE BEAT IS STILL BEING MADE"); return true; }	/* the machine's own undo would take back half of it */
 		if (!host) return false;
+		if (unsaved(alone)) return true;
 		while (last && last.undo > host.now().undo) last = before.pop() || null;	/* taken back in another way */
 		const b = last; if (!b || host.now().undo !== b.undo) return false;
 		last = before.pop() || null; busy = true;	/* the beat before it can be taken back too */
@@ -5296,10 +5446,51 @@ const Beat = (() => {
 		return true;
 	}
 
-	/* for a partner: is the pattern free here, and a word on this page */
-	const free = p => { const d = host && host.pattern(p); return !!d && d.loaded && !d.has; };
+	/* ----- Save as: the kit as it sounds now into slot k, one undo step. False: the page's own command does it (CLASSIC, a song, a pattern
+	   that waits, a slot not read yet, an engine other than our own: there the desk's SAVE KIT does it, and its Undo was not tried) ----- */
+	function saveAs(k) {
+		const n = host && host.now(); if (!n || busy || !n.own || !n.links || n.song || n.queued != null || n.waiting || k === n.kit || !host.kit(k).loaded) return false;
+		busy = true;
+		(async () => {
+			try {
+				const g = Bridge.gesture(), held = n.edited ? JSON.parse(JSON.stringify(host.working())) : null;
+				if (!await all([["kitCopyTo", { from: n.kit, to: k, g, force: true }], ["patternKit", { p: n.pat, v: k, g, force: true }]])) return;
+				if (!await until(() => host.now().kit === k, 2500)) { await send(host.loadOp, { k, force: true }); await until(() => host.now().kit === k, 2500); }
+				await until(() => host.now().undo > n.undo, 600);
+				saved = { k, from: n.kit, pat: n.pat, held, undo: host.now().undo };
+				named(`KIT SAVED AS K${two(k + 1)}`);
+				host.say(`SAVED AS K${two(k + 1)}`);
+			} finally { busy = false; host.changed(); }
+		})();
+		return true;
+	}
+	/* the old kit first, then the undo: over a kit that plays the machine would load what the slot held. The changes the old kit had
+	   were never saved: they go back as one more step (mend), which the next Undo takes along */
+	async function unsave(b) {
+		const r0 = await send(host.loadOp, { k: b.from, force: true }); await until(() => host.now().kit === b.from, 4000);
+		const r = r0.ok ? await send("undo", {}) : r0;
+		if (r.ok && b.held) {
+			await until(() => host.settled("kit", b.from), 1000); await sleep(host.settle() > 100 ? 200 : 40);
+			const u = host.now().undo; if ((await send("set", { kind: "workingKit", doc: b.held, force: true, g: Bridge.gesture() })).ok && await until(() => host.now().undo > u, 600)) { mend = { undo: host.now().undo }; if (typeof UndoWords !== "undefined") named(UndoWords.label(mend.undo - 1)); }
+		}
+		host.say(r.ok ? `K${two(b.k + 1)} AS BEFORE. BACK TO K${two(b.from + 1)}` : (r.errors || [])[0] || "The machine did not take it.");
+	}
+	function unsaved(alone) {
+		const n = host.now(); if (saved && saved.undo > n.undo) saved = null; if (mend && mend.undo > n.undo) mend = null;
+		if (alone) return false;
+		if (mend && mend.undo === n.undo) { mend = null; send("undo", {}); return false; }	/* and then the page's own */
+		if (!saved || saved.undo !== n.undo || n.playing && n.pat !== saved.pat) return false;
+		const b = saved; saved = null; busy = true; unsave(b).finally(() => { busy = false; host.changed(); });
+		return true;
+	}
 
-	return { connect(h) { host = h; }, free, say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, at, follow,
+	/* for a partner: is the pattern free here, has it steps, and a word on this page */
+	const free = p => { const d = host && host.pattern(p); return !!d && d.loaded && !d.has; };
+	const has = p => !!(host && host.pattern(p).has);
+	/* the same pattern on the other machine has steps: its beat uses the kit here too, also when this machine is silent in it */
+	const elsewhere = p => !!partner?.has?.(p);
+
+	return { connect(h) { host = h; }, free, has, elsewhere, saveAs, bare: () => !!(host && host.bare?.()), say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, at, follow,
 		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
 })();
 if (typeof module !== "undefined") module.exports = { Beat };
@@ -5310,7 +5501,13 @@ if (typeof module !== "undefined") module.exports = { Beat };
      host -> page  {type: "files", name, saved, auto, say, n}   there are project files: the open one's name ("" for none), when it was
                      saved and when the app last kept the work by itself ("15:42"), and a sentence to show, once for each n
                    {type: "fileMenu", do: "reset" | "import" | "export"}   the app's menu asks for a dialog of the page
-     page -> host  {op: "file", do: "new" | "open" | "save" | "saveAs" | "forget"}   new: the app answers with the reset's
+                   {type: "fileMenu", do: "wav", names, pattern, song, first, last}   the sheet of Export as WAV (files.wav: the host can):
+                     the machines in it (["MD", "MM"], one: no choice of files), what each choice is called ("E02 125 BPM", "Song 01"),
+                     "pattern" or "song", what Play would play now, and the last choice, as below
+                   {type: "fileMenu", do: "wavPart", part, end, note}   how far it is, 0 to 1; end: it is over, and what to say
+     page -> host  {op: "file", do: "wav"}   asks for the sheet; {do: "wavMake", what: "pattern" | "song", times, apart, ends:
+                     {pattern, song: "loop" | "ring"}} makes the file; {do: "wavStop"} gives it up
+                   {op: "file", do: "new" | "open" | "save" | "saveAs" | "forget"}   new: the app answers with the reset's
                      question (deskSyx.js), the web page with its own; forget: the machine starts over, so the open project's
                      file is not the one Save writes over
    Here: the File key in the top bar (#filekey) and its menu, the same entries in the engine menu, and Cmd/Ctrl S, Shift S, O and N, which do nothing where there are no files (the DAW's
@@ -5319,9 +5516,9 @@ if (typeof module !== "undefined") module.exports = { Beat };
 const Files = (() => {
 	const ENTRIES = { "file-open": ["open", "OPEN PROJECT…"], "file-save": ["save", "SAVE PROJECT"], "file-save-as": ["saveAs", "SAVE PROJECT AS…"] };
 	let state = null, host = { say() { } }, said = 0;
-	function run(what) {
+	function run(what, more) {
 		if (!state) return false;
-		Bridge.send({ op: "file", do: what }, { onResult: r => { if (!r.ok) host.say((r.errors || [])[0] || "The project's file could not be used."); } });
+		Bridge.send({ op: "file", do: what, ...more }, { onResult: r => { if (!r.ok) host.say((r.errors || [])[0] || "The project's file could not be used."); } });
 		return true;
 	}
 	/* the times and the name, as Save's tooltip */
@@ -5353,11 +5550,60 @@ const Files = (() => {
 	function items() {
 		const it = (label, key, what) => ({ id: "file-" + what, label, key: Keys.label(Keys.byId(key)), run: () => run(what) });
 		return [{ note: state.name || "Not saved in a file yet" }, "-", it("New…", "file-new", "new"), it("Open…", "file-open", "open"), "-",
-			it("Save", "file-save", "save"), it("Save as…", "file-save-as", "saveAs"), "-",
+			it("Save", "file-save", "save"), it("Save as…", "file-save-as", "saveAs"),
+			...(state.wav ? [{ id: "file-wav", label: "Export as WAV…", run: () => run("wav") }] : []), "-",
 			{ id: "file-import", label: "Import SysEx…", run: () => Syx.menu("import") }, { id: "file-export", label: "Export SysEx…", run: () => Syx.menu("export") }, "-",
 			{ note: state.auto ? `Your work was kept by itself at ${state.auto}` : "Your work is kept by itself" }];
 	}
+	/* ---- Export as WAV: one small sheet (#wavpop) ---- */
+	let pop = null, wav = null;	/* wav: {names, pattern, song, what, times, apart, ends, part: null or 0 to 1} */
+	const sheet = () => {
+		if (pop || typeof document === "undefined" || !document.body) return pop;
+		pop = document.createElement("div"); pop.id = "wavpop"; pop.className = "libpop wavpop"; pop.hidden = true;
+		pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Export as WAV"); document.body.appendChild(pop);
+		pop.addEventListener("click", e => {
+			const b = e.target.closest("button"), d = b && b.dataset; if (!d) return;
+			if (d.wavgo === "close") closeWav();
+			else if (d.wavgo === "make") { wav.part = 0; draw(); run("wavMake", { what: wav.what, times: wav.times, apart: wav.apart, ends: wav.ends }); }
+			else if (d.wavset) {
+				const [k, v] = d.wavset.split(":");
+				if (k === "end") wav.ends[wav.what] = v; else wav[k] = k === "times" ? +v : k === "apart" ? v === "1" : v;
+				draw(d.wavset);
+			}
+		});
+		return pop;
+	};
+	const wavKeys = (label, key, now, list) => `<div class="wavrow"><b>${label}</b><span class="seg" role="group" aria-label="${label}">${list.map(([v, t]) => `<button type="button" data-wavset="${key}:${v}" aria-pressed="${String(now) === String(v)}">${t}</button>`).join("")}</span></div>`;
+	function draw(focus) {
+		const w = wav, end = w.ends[w.what], busy = w.part != null, pct = Math.round((w.part || 0) * 100);
+		const about = end === "loop" ? "The end runs into the start: it can go round without a gap." : "The last sounds end by themselves.";
+		pop.innerHTML = `<div class="libhead"><span class="cap">Export as WAV</span><button type="button" class="libx" data-wavgo="close" aria-label="${busy ? "Cancel" : "Close"}" title="${busy ? "Cancel" : "Close"} (Esc)">${typeof rowIcon === "function" ? rowIcon("close") : "Close"}</button></div>
+			${busy ? `<div class="wavbar" role="progressbar" aria-label="Export as WAV" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i><span>${pct} %</span></div>` : `
+			${wavKeys("What", "what", w.what, [["pattern", "This pattern"], ["song", "The song"]])}
+			${w.what === "pattern" ? wavKeys("Times", "times", w.times, [1, 2, 4, 8].map(n => [n, n])) : ""}
+			${w.names.length > 1 ? wavKeys("Files", "apart", w.apart ? 1 : 0, [[0, "Both in one"], [1, "Each machine alone"]]) : ""}
+			${wavKeys("End", "end", end, [["loop", "Loop"], ["ring", "Ring out"]])}
+			<p class="wavnote">${about} Stereo, 44.1 kHz, 24 bit, as it sounds now.</p>`}
+			<div class="wavfoot"><span></span><span class="btnrow">${busy ? "" : `<button type="button" class="go" data-wavgo="make">Export</button>`}<button type="button" data-wavgo="close">${busy ? "Cancel" : "Close"}</button></span></div>`;
+		const name = String(w[w.what] || "") + (w.apart && w.names.length > 1 ? " " + w.names.join(" / ") : "") + ".wav"; pop.querySelector(".wavfoot>span").textContent = name;
+		const f = pop.querySelector(focus ? `[data-wavset="${focus}"]` : busy ? ".wavfoot button" : ".go"); if (f && !pop.hidden) f.focus();
+	}
+	function closeWav() { if (!pop) return; if (wav && wav.part != null) run("wavStop"); pop.hidden = true; wav = null; }
+	function wavMessage(m) {
+		if (!sheet()) return;
+		if (m.do === "wav") {
+			const l = m.last || {};
+			wav = { names: m.names, pattern: m.pattern, song: m.song, what: m.first, times: l.times || 4, apart: !!l.apart, ends: { pattern: "loop", song: "ring", ...l.ends }, part: null };
+			draw(); pop.hidden = false;
+		} else if (m.end) { if (wav) { pop.hidden = true; wav = null; } if (m.note) host.say(m.note); }
+		else if (wav && wav.part != null) {
+			wav.part = m.part; const pct = Math.round(m.part * 100), bar = pop.querySelector(".wavbar"); if (!bar) return;
+			bar.setAttribute("aria-valuenow", pct); bar.querySelector("i").style.width = pct + "%"; bar.querySelector("span").textContent = pct + " %";
+		}
+	}
+	if (typeof window !== "undefined") { window.closeWav = closeWav; sheet(); }
 	function message(m) {
+		if (m.type === "fileMenu" && (m.do === "wav" || m.do === "wavPart")) { wavMessage(m); return true; }
 		if (m.type === "fileMenu") { Syx.menu(m.do); return true; }
 		if (m.type !== "files") return false;
 		state = m; entries(); fileKey();
@@ -5551,7 +5797,7 @@ if (typeof module !== "undefined") module.exports = { Scales };
    The strip has a second page, the mute pads (deskMutes.js, #shmutes): Shelf.press("mutes") shows them in the same place.
    The shelf owns no slot and asks no question: the page gives it its state and its commands, the ones the full windows use.
      Shelf.connect({ kits, ready(), now(), pattern(p), kit(k), goPattern(p, now), loadKit(k), saveKit(), all(kind), resized(), tips,
-                     slot(op, kind, i, from), clip(kind), mutes (MutePads.connect) })
+                     slot(op, kind, i, from), clip(kind), extend(done) (the Machinedrum's EXTENDED mode), mutes (MutePads.connect) })
        now() -> {pat, queued, playing, song, kit, edited}   pattern(p) -> {name, loaded, has, len, kit (or null), steps: [16 bools]}
        kit(k) -> {name, loaded, empty}   slot: copy, paste, put (from another slot), clear, saveAs, rename (from: the name)   clip -> a slot or null
      Shelf.draw() after anything changed (it writes only what differs, so a pad is never replaced under the pointer).
@@ -5584,7 +5830,7 @@ const Shelf = (() => {
 			`<section class="shgroup" id="shkits" aria-label="Kits"><header><span class="cap">Kits</span>${banks("kit", Math.ceil(host.kits / BANK))}<span class="shgap"></span>` +
 			`<button type="button" class="shall" data-shsave title="${T.save || "Save the kit"}">Save</button>` +
 			`<button type="button" class="shall" data-shall="kit" title="All ${host.kits} kits in one window: save as, copy, paste, rename, clear (Alt+click on KIT)">All</button></header><div class="shpads">${pad("kit")}</div></section>` +
-			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><div class="shpads"><span id="shsets" hidden></span>` +
+			`<section class="shgroup" id="shsounds" aria-label="The new beat's sounds" hidden><header><span class="cap" id="shbeat"></span><span class="shgap"></span><button type="button" class="shall" data-shsound="kits" title="Back to the kits">All kits</button></header><p id="shclassic" hidden><span>Classic mode: a pattern has no kit of its own, so the new beat plays the kit that is loaded.</span><button type="button" class="shall" data-shextend title="In Extended mode each pattern brings its kit: the new beat gets one, with sounds to choose">Extended</button></p><div class="shpads"><span id="shsets" hidden></span>` +
 			[["same", "copy", "Same sounds", "The kit of the pattern before, as a copy"], ["surprise", "dice", "Surprise me", "Another of the machine's kits, as a copy. Again: another one"], ["empty", "page", "Empty", "No machine on any track: build the kit yourself"]].map(([id, icon, name, tip]) =>
 				`<button type="button" class="shpad shsound" data-shsound="${id}" aria-pressed="false" title="${tip}">${rowIcon(icon)}<span class="shname">${name}</span></button>`).join("") + "</div></section>";
 		for (const b of el.querySelectorAll("[data-shpad]")) { const kind = b.dataset.shpad.split(":")[0]; pads[kind].push({ b, id: b.querySelector("b"), sub: b.querySelector("small"), on: b.querySelector(".on"), off: b.querySelector(".off"), name: b.querySelector(".shname") }); }
@@ -5600,9 +5846,11 @@ const Shelf = (() => {
 		const mutes = open === "mutes"; el.classList.toggle("mutes", mutes); el.querySelector("#shmutes").hidden = !mutes; el.querySelector("#shpats").hidden = mutes;
 		if (mutes) { el.querySelector("#shkits").hidden = el.querySelector("#shsounds").hidden = true; MutePads.draw(); return; }
 		const n = host.now(), ready = host.ready(), b = Beat.fresh(); follow(n);
-		if (choosing && choosing !== b) choosing = null;
+		if (choosing && choosing !== b && !(choosing.links === false && n.pat === choosing.to)) choosing = null;
 		el.querySelector("#shkits").hidden = !!choosing; el.querySelector("#shsounds").hidden = !choosing;
-		if (choosing) {
+		const classic = !!choosing && choosing.links === false; el.querySelector("#shclassic").hidden = !classic; el.querySelector("#shsounds .shpads").hidden = classic;
+		if (classic) text(el.querySelector("#shbeat"), host.pattern(choosing.to).name);
+		else if (choosing) {
 			text(el.querySelector("#shbeat"), `${host.pattern(b.to).name}: choose its sounds`);
 			const c = b.chosen == null ? "same" : String(b.chosen), sets = Beat.sets(), both = Beat.partner?.sets?.(), kits = i => both ? both.map(l => l[i]?.kit || "").join(" + ") : sets[i].kit, names = sets.map((s, i) => s.name + kits(i)).join();
 			if (names !== offered) {	/* the engine's sound sets, once the machine has said them */
@@ -5628,7 +5876,7 @@ const Shelf = (() => {
 			text(o.id, "K" + two(k + 1)); text(o.sub, cur && n.edited ? "edited" : ""); text(o.name, !d.loaded ? "…" : d.empty && !cur ? "empty" : d.name || "(no name)");
 			o.b.className = "shpad shkit" + (cur ? " cur" : "") + (d.loaded && d.empty && !cur ? " empty" : ""); o.b.disabled = !ready; set(o.b, "draggable", String(!!host.slot && d.loaded && (!d.empty || cur)));
 			set(o.b, "aria-pressed", String(cur));
-			set(o.b, "title", `K${two(k + 1)} ${!d.loaded ? "still being read" : d.name || (d.empty ? "empty" : "(no name)")}${cur ? " · current kit" + (n.edited ? ", edited" : "") : ". Click loads it. " + ((host.tips || {}).kit || "")}`);
+			set(o.b, "title", `K${two(k + 1)} ${!d.loaded ? "still being read" : d.name || (d.empty ? "empty" : "(no name)")}${cur ? " · current kit" + (n.edited ? ", edited" : "") : d.loaded && d.empty ? ". Click: what to do with it" : ". Click loads it. " + ((host.tips || {}).kit || "")}`);
 		});
 	}
 	/* what a right-click on a pad offers; the machine's own questions (over a used slot, unsaved edits) come after it */
@@ -5637,6 +5885,7 @@ const Shelf = (() => {
 		const it = (id, label, enabled, run) => ({ id: "shelf-" + id, label, enabled: host.ready() && enabled, run: run || (() => host.slot(id, kind, i)) });
 		const out = pat ? [it("go", n.playing ? "Play at the pattern's end" : "Open", !cur || n.queued != null, () => host.goPattern(i, false)), it("now", "Play now", n.playing && !cur, () => host.goPattern(i, true))]
 			: [it("go", "Load", !cur, () => host.loadKit(i)), it("saveAs", cur ? "Save" : "Save the current kit here", cur ? !!n.edited : d.loaded)];
+		if (!pat && d.loaded && !used) out.reverse();	/* an empty place: saving is what it is for */
 		out.push("-"); if (!pat) out.push(it("rename", "Rename", used, () => rename(i)));
 		out.push(it("copy", "Copy", used), it("paste", clip == null ? "Paste" : `Paste ${pat ? host.pattern(clip).name : "K" + two(clip + 1)}`, clip != null && clip !== i && d.loaded));
 		if (pat && cur && Beat.on) out.push(it("duplicate", "Duplicate", true, () => beat(true)));
@@ -5704,6 +5953,7 @@ const Shelf = (() => {
 		const t = e.target.closest("button"); if (!t || t.disabled || !el.contains(t) || open === "mutes") return;
 		if (t.dataset.shbank) { const [kind, b] = t.dataset.shbank.split(":"); bank[kind] = +b; draw(); }
 		else if (t.dataset.shbeat) beat(t.dataset.shbeat === "copy");
+		else if ("shextend" in t.dataset) extend();
 		else if (t.dataset.shsound) sound(t.dataset.shsound);
 		else if (t.dataset.shmode) { mode = t.dataset.shmode; draw(); }
 		else if (t.dataset.shall) host.all(t.dataset.shall);
@@ -5711,7 +5961,7 @@ const Shelf = (() => {
 		else if (t.dataset.shpad) {
 			const [kind, i] = t.dataset.shpad.split(":"), s = bank[kind] * BANK + +i, n = host.now();
 			if (kind === "pat") { if (s !== n.pat || n.queued != null) host.goPattern(s, mode === "now" || e.shiftKey); }
-			else if (s !== n.kit) host.loadKit(s);
+			else if (s !== n.kit) { const d = host.kit(s); if (d.loaded && d.empty && host.slot) slotMenu(e, t, "kit", s); else host.loadKit(s); }	/* an empty kit would replace 16 sounds with silence: it asks what to do */
 		}
 	}
 	/* New beat (its sounds are offered here) or Duplicate; the shelf opens, so the new pattern shows */
@@ -5720,8 +5970,16 @@ const Shelf = (() => {
 		const b = await (copy ? Beat.duplicate() : Beat.newBeat()); if (!b) return;
 		if (!open || open === "mutes") show("pat");
 		if (!copy && document.querySelector('#tabs [data-ws="song"][aria-selected="true"]')) document.querySelector('#tabs [data-ws="seq"]').click();	/* to its steps */
-		if (!copy) { for (let i = 0; i < 100 && Beat.fresh() !== b; i++) await new Promise(r => setTimeout(r, 40)); choosing = Beat.fresh(); }
+		if (!copy) { for (let i = 0; i < 100 && (b.links ? Beat.fresh() !== b : host.now().pat !== b.to); i++) await new Promise(r => setTimeout(r, 40)); choosing = b.links || !host.extend ? Beat.fresh() : b; }
 		draw();
+	}
+	/* Extended: the new beat once more, now with a kit of its own. With steps in it already it stays, and the next one has its kit */
+	async function extend() {
+		const b = choosing, wait = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 40)); }; if (!b) return;
+		const again = !host.pattern(b.to).has && Beat.undo(); choosing = null;
+		if (again) await wait(() => !Beat.busy && host.now().pat === b.from);
+		await new Promise(r => host.extend(r)); draw();
+		if (again) { await new Promise(r => setTimeout(r, 300)); await beat(false); } else Beat.say("EXTENDED: THE NEXT NEW BEAT HAS A KIT OF ITS OWN");
 	}
 	async function sound(id) {
 		const b = choosing; if (!b) return;
@@ -6187,7 +6445,7 @@ const Modal = (() => {
 		boot: { outside: false, focusLast: false, esc: false }, menu: { outside: true, focusLast: false, esc: true } };
 	const DIALOGS = [["#dlg", "confirm", null], ["#libpop", "panel", "closeLib"], ["#globpop", "panel", "closeGlobal"], ["#mappop", "panel", "closeMap"],
 		["#drivepop", "panel", "closeDrive"], ["#keyspop", "panel", "toggleKeys"], ["#audiopop", "panel", "closeAudio"], ["#machpop", "panel", "closePicker"], ["#bootcard", "boot", null],
-		["#syxpop", "panel", null], ["#genpop", "panel", "closeGen", { drag: ".gdhead", place: "placeGen", clear: true, through: "[data-genopen],.th[data-sel] .n,.th[data-sel] .nm,.th[data-sel] .sw" }], ["#deskmenu", "menu", "closeDeskMenu"]];
+		["#syxpop", "panel", null], ["#wavpop", "panel", "closeWav"], ["#genpop", "panel", "closeGen", { drag: ".gdhead", place: "placeGen", clear: true, through: "[data-genopen],.th[data-sel] .n,.th[data-sel] .nm,.th[data-sel] .sw" }], ["#deskmenu", "menu", "closeDeskMenu"]];
 	/* A row's 4th item is its options, all opt-in: drag (a selector: the handle that moves the dialog; the place is kept for the
 	   session, a double-click on the handle puts it back; dragging is no click outside, the dialog stays locked), place (the name
 	   of a function (el) -> {left, top} for where it opens when nobody moved it), clear (no dimmed backdrop), through (a selector:
@@ -8157,7 +8415,7 @@ function renderTop(){
  $("#bpm").textContent=(S.tempoDraft??S.bpm).toFixed(1);$("#pat").textContent=patName(S.queued??S.pat);$("#pat").parentElement.classList.toggle("queued",S.queued!=null);songLcd();
  /* B-030: the host's tempo (in a DAW the machine follows): marked, and not edited here */
  $("#bpm").parentElement.classList.toggle("hosttempo",!!S.hostTempo);$("#bpm").title=S.hostTempo?"The DAW's tempo: the machine follows the host. Change it in the DAW.":"Drag up or down";
- $("#kitname").textContent=S.eng==="hwwait"?"—":kitName(S.kit);const hc=HOST.history?HOST.history():{undo:0,redo:0};$("#undo").disabled=!hc.undo;$("#redo").disabled=!hc.redo;$("#undon").textContent=hc.undo||"";$("#redon").textContent=hc.redo||"";
+ $("#kitname").textContent=S.eng==="hwwait"?"—":kitName(S.kit);const hc=HOST.history?HOST.history():{undo:0,redo:0};$("#undo").disabled=!hc.undo;$("#redo").disabled=!hc.redo;$("#undon").textContent=hc.undo||"";$("#redon").textContent=hc.redo||"";UndoWords.tips($("#undo"),$("#redo"));
  $("#play").setAttribute("aria-pressed",S.playing);$("#playico").textContent=S.playing?"■":"▶";$("#play").setAttribute("aria-label",S.playing?"Stop":S.paused?"Continue":"Play");
  /* wave 2: paused, ▶ blinks and goes on from the step it holds (128-transport.js) */
  $("#play").classList.toggle("paused",!!S.paused);$("#play").title=S.paused?"Paused: ▶ goes on from the step (⇧Space); STOP in the menu ends it":"Play / stop (Space). ⇧-click: pause. Right-click or ▾: Pause, Live record, Panic";
@@ -8221,7 +8479,10 @@ function setV(el,v){const[o,n,m,t,g]=ref(el);v=clamp(Math.round(v),g==="arp"&&n=
  syncControls();redraw()}
 /* a step of a value box (wheel, arrows): d values, or on a list the machine shows (B-149) d entries */
 function stepV(el,d){const m=ref(el)[2],v=getV(el);setV(el,m.tab?tabStep(m.tab,v,d):v+d)}
+/* a value's full name (shared/deskValueNames.js): the first line of its tooltip */
+const valueName=(g,n,t)=>{const pg=[...PAGES,"MID"].indexOf(g);if(pg<0||typeof n!=="number")return"";const m=trk(t??S.sel).m;return ValueNames.of(true,m,pg?FIXED[g][n]:MACH[m]?.p[n],pg*8+n)};
 function pc(g,n,{t,label,cls="",extra=""}={}){if(n==null)return`<div class="pc empty" aria-hidden="true"></div>`;
+ const full=valueName(g,n,t);if(full)extra=/title="/.test(extra)?extra.replace('title="',`title="${full}\n`):extra+` title="${full}"`;
  return`<div class="pc ${cls}" role="slider" tabindex="0" data-g="${g}" data-n="${n}"${t!=null?` data-t="${t}"`:""}${lgAttr(lgFor(g,n,t))} ${extra} aria-label="${label||n}"><span>${label||n}</span><b></b></div>`}
 function page8(t,pg){const names=pnames(t,pg);return Array.from({length:8},(_,i)=>names[i]?pc(pg,i,{t,label:names[i]}):pc(0,null)).join("")}
 function modBy(t,pg,i){const out=[];if(isMidiT(t))return out;const tr=trk(t);["LF1","LF2","LF3"].forEach((l,k)=>{const v=tr.v[l];if(v[7]>0&&LPAGES[v[0]]===pg&&v[1]===i)out.push(k+1)});return out}
@@ -11176,7 +11437,9 @@ function kitLoad(k){if(HOST.kit)return HOST.kit("load",k);if(k===S.kit){if(S.kit
 /* ‹ › on the KIT field (I-041): the previous / next of the 128 kits, loaded as a click in the kit chooser loads it (over unsaved edits the machine asks first) */
 function kitStep(d){if(!engReady())return;kitLoad((S.kit+d+128)%128)}
 function kitSave(){saveKit();drawLib(true)}
-function kitSaveAs(k){if(HOST.kit)return HOST.kit("saveAs",k);if(k===S.kit){kitSave();return}
+function kitSaveAs(k){if(HOST.kit&&k!==S.kit&&S.engine==="own"&&!READING.kit.has(k)){const go=()=>{if(!Beat.saveAs(k))HOST.kit("saveAs",k)};
+  if(S.kits[k].empty)go();else ask(`Write over <b>${escH(kitName(k))}</b>? What it holds is replaced.`,[["Write over","danger",go],["Cancel","",()=>{}]]);return}
+ if(HOST.kit)return HOST.kit("saveAs",k);if(k===S.kit){kitSave();return}
  const go=()=>{const from=S.kit;S.kits[k]={name:S.workName,empty:false,data:captureKit()};S.kit=k;relinkCur(k);setKitState("clean");demoRebase(true);tx();render();drawLib(true);toast("Saved as "+kitName(k)+". It is now the current kit; K"+nn(from)+" keeps its saved version.")};
  if(!S.kits[k].empty){ask(`Overwrite <b>${kitName(k)}</b> with the current kit <b>${kitName(S.kit)}</b>? The machine keeps the overwritten kit in its UNDO KIT.`,[["Overwrite","danger",go],["Cancel","",()=>drawLib(true)]]);return}go()}
 function kitSrc(k){return k===S.kit?{from:k,name:S.workName,empty:false,data:captureKit()}:{from:k,name:S.kits[k].name,empty:S.kits[k].empty,data:S.kits[k].data?clone(S.kits[k].data):null}}
@@ -11227,11 +11490,14 @@ function libAct(a){const k=LIB.sel,kit=LIB.open==="kit";
 Files.connect({say:t=>toast(t)});
 /* ----- New beat and Duplicate (shared/deskBeat.js): the machine's commands, so only with a host ----- */
 /* a kit that can be taken: no machine on any track (an unused slot, or every track silent or the plain sine of a cleared one), and no pattern with trigs plays it */
-const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data.tracks.every(t=>!t||t.m==="GND-SIN"||t.m==="GND-GND"))&&!S.patKit.some((q,p)=>q===k&&hasPat(p))};
+const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data.tracks.every(t=>!t||t.m==="GND-SIN"||t.m==="GND-GND"))&&!S.patKit.some((q,p)=>q===k&&(hasPat(p)||Beat.elsewhere(p)))};
+/* what an Undo takes back (shared/deskWords.js); a command has the desk's track number and a value's place on its page */
+if(HOST.history)UndoWords.connect({d:{mm:true,track:t=>tLabel(t).replace(/^T/,""),name:(t,pid)=>{const m=S.tracks[t]?.m,g=PAGES[pid>>3],n=g&&m?g==="SYN"?MACH[m]?.p[pid&7]:FIXED[g][pid&7]:"";return ValueNames.of(true,m,n,pid)||n}},
+ counts:()=>HOST.history(),recording:()=>!!S.rec});
 if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
- now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,waiting:HOST.waiting()}),
+ now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,waiting:HOST.waiting(),own:S.engine==="own"}),
  pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
- settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),sets:()=>HOST.starters(),clock:()=>({playing:!!S.playing,rec:!!S.rec,step:S.step,ms:stepMs()}),
+ settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),working:()=>HOST.working(),bare:()=>S.tracks.filter((t,i)=>!isMidiT(i)).every(t=>t.m==="GND-SIN"||t.m==="GND-GND"),sets:()=>HOST.starters(),clock:()=>({playing:!!S.playing,rec:!!S.rec,step:S.step,ms:stepMs()}),
  line:[[0,36,2],[3,48,1],[6,36,2],[10,43,1],[12,39,3]].map(([n,note,l])=>[n,l*.9,()=>HOST.hear(note-48,true),()=>HOST.hear(note-48,false)]),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
  Keys.bind({id:"mute-pads",short:"Mute pads",scope:"any",keys:["M"],code:"KeyM",mod:"shift",group:"All",does:"Mute pads: every track under your fingers. Tap: mute, hold: solo",when:kbOn,run:()=>Shelf.press("mutes")});
  Keys.bind({id:"new-beat",short:"New beat",scope:"any",keys:["N"],code:"KeyN",group:"Anywhere",does:"New beat: the next free pattern, with a kit of its own",when:engReady,run:()=>Shelf.beat(false)});

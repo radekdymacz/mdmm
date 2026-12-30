@@ -497,8 +497,8 @@
 		/* the library's slot ops (kitCopy ... patClear, kitRename): intents too; what they would lose the machine
 		   asks first (the "ask" message), and the result brings the slots */
 		library(op, args, done) { intent(op, args, done); },
-		undo() { send({ op: "undo" }, { onResult: r => r.ok ? V().toast(r.note || "Undo") : V().toast(r.errors[0]) }); },
-		redo() { send({ op: "redo" }, { onResult: r => r.ok ? V().toast(r.note || "Redo") : V().toast(r.errors[0]) }); },
+		undo() { send({ op: "undo" }, { onResult: r => r.ok ? V().toast(UndoWords.note(r) || "Undo") : V().toast(r.errors[0]) }); },
+		redo() { send({ op: "redo" }, { onResult: r => r.ok ? V().toast(UndoWords.note(r) || "Redo") : V().toast(r.errors[0]) }); },
 		/* New beat and Duplicate (deskBeat.js): the pattern that plays, whether a slot's documents are on their way, and the view again */
 		playing() { return slotIn(machine, "pattern"); },
 		settled(kind, slot) { return docs().sources[kind + ":" + slot] !== "pending"; },
@@ -506,6 +506,7 @@
 		starters() { return catalogue?.starters || []; },
 		sounds() { return catalogue?.sounds || []; },
 		soundValues(t) { return MmConvert.partOf(kitNow() || {}, t)?.tracks?.[MmConvert.placeIn(t)]?.pages.slice(0, 7).flat(); },
+		working() { return docs().workingKit?.doc; },
 		kitMark() { return JSON.stringify(docs().workingKit?.doc); },
 		redraw() { refresh(); },
 		history() { const h = machine?.history; return { undo: h?.undoCount || 0, redo: h?.redoCount || 0 }; },

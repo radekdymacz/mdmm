@@ -238,6 +238,81 @@ function inPage() {
 		for (const n of [0, 1]) { await F[0].evaluate(() => { undoLast(); }); await wait(300); await still(); await wait(1200); seen.push(await pats()); }
 		const l = [await made(0), await made(1)]; ck("New beat twice, Undo twice: back step by step on both", seen[0] === seen[4] && seen[1] === seen[3] && seen[1] !== seen[2] && l.every((x, n) => x.kit === zero[n].kit && x.name === zero[n].name && x.undo === zero[n].undo), [seen, zero, l]);
 	}
+	/* the rest of the journey review: what Undo says, a beat silent on one machine keeps its kit there, a kit saved into a free place, an empty place's menu */
+	{
+		await front(0); const said = i => F[i].evaluate(() => (document.querySelector("#toast") || {}).textContent || ""), tip = (i, id) => F[i].evaluate(id => { const e = document.querySelector(id); return e.title || e.getAttribute("data-tip") || ""; }, id);
+		const zero = [await made(0), await made(1)];
+		const beat = async () => { const was = (await st()).sides[0].pat; await F[0].evaluate(() => { Shelf.beat(false); }); await until(x => { const l = Pair.state.sides; return l[0].pat !== x && l[0].pat === l[1].pat; }, 15000, was); await still(); await wait(900); return (await st()).sides[0].pat; };
+		const kitOf = (i, q) => F[i].evaluate(([i, q]) => i ? S.patKit[q] : Docs.patterns[q].kit, [i, q]);
+		const p1 = await beat(); ck("the Undo key names the new beat", /^Undo: new beat A05/.test(await tip(0, "#undo")) && /^Undo: new beat A05/.test(await tip(1, "#undo")), await tip(0, "#undo"));
+		await F[0].click('[data-shsound="empty"]'); await still(); await wait(700);
+		await send(0, { op: "machine", k: await kitOf(0, p1), t: 0, machine: 16 }); await send(0, { op: "trig", p: p1, t: 4, s: 0, on: true }); await wait(500);
+		const t1 = await tip(0, "#undo"); await F[0].evaluate(() => { undoLast(); }); await wait(500); const t2 = await said(0), t3 = await tip(0, "#redo");
+		await F[0].evaluate(() => { cmd("redo"); }); await wait(500);
+		ck("Undo and Redo say the step, before and after", /^Undo: trig, track 5 step 1 /.test(t1) && t2 === "Undone: trig, track 5 step 1" && /^Redo: trig, track 5 step 1 /.test(t3) && await said(0) === "Done again: trig, track 5 step 1", [t1, t2, t3, await said(0)]);
+		const kits = [await kitOf(0, p1), await kitOf(1, p1)], p2 = await beat(), next = [await kitOf(0, p2), await kitOf(1, p2)], asks = await Promise.all(F.map(f => f.evaluate(() => !!document.querySelector("#dlg:not([hidden])"))));
+		ck("a beat with drums only keeps its Monomachine kit, and New beat asks nothing", !asks.some(Boolean) && kits[1] !== next[1] && kits[0] !== next[0], [p1, kits, p2, next, asks]);
+		await F[0].evaluate(() => { undoLast(); }); await wait(300); await still(); await wait(1200);
+		/* back to the first pattern with everything as it was */
+		for (let n = 0; n < 12 && (await made(0)).undo > zero[0].undo; n++) { await F[0].evaluate(() => { undoLast(); }); await wait(300); await still(); await wait(900); }
+		const l = [await made(0), await made(1)]; ck("  all of it goes back, step by step", l.every((x, n) => x.kit === zero[n].kit && x.undo === zero[n].undo), [zero, l]);
+		/* Save the current kit here */
+		for (const i of [0, 1]) {
+			await front(i); const k0 = (await made(i)).kit, level = () => F[i].evaluate(i => i ? mmAdapterLevel() : V.tracks[2].level, i).catch(() => null);
+			await F[i].evaluate(i => { window.mmAdapterLevel = () => S.tracks[2].level ?? S.tracks[2].lev; i || 0; }, i);
+			await send(i, { op: "level", k: k0, t: 2, v: 31 }); await wait(700); const u0 = (await made(i)).undo, mark = () => F[i].evaluate(i => i ? JSON.stringify(HOST.working().levels) : JSON.stringify(workingKitOf(Docs).doc.tracks.map(t => t.level)), i), was = await mark();
+			const free = await F[i].evaluate(i => { for (let k = 0; k < 64; k++) if (i ? S.kits[k].empty : kitEmpty(k)) return k; }, i);
+			await F[i].evaluate(k => kitSaveAs(k), free); await still(); await wait(1500);
+			const a = await made(i), b1 = await mark(), link = await F[i].evaluate(i => i ? S.patKit[S.pat] : Docs.patterns[V.pat].kit, i);
+			ck(`${i ? "MM" : "MD"}: Save the current kit here: one step, and it plays on`, a.kit === free && a.undo === u0 + 1 && b1 === was && link === free, [k0, free, a, u0, b1 === was]);
+			await F[i].evaluate(i => { i ? undo() : undoLast(); }, i); await wait(600); await still(); await wait(1500);
+			const c1 = await made(i), empty = await F[i].evaluate(([i, k]) => i ? S.kits[k].empty : kitEmpty(k), [i, free]), b2 = await mark(), red = await said(i);
+			ck("  Undo: the place is empty again, the pattern has its old kit with its change", c1.kit === k0 && empty && b2 === was, [c1, empty, b2 === was, red]);
+			await F[i].evaluate(i => { i ? undo() : undoLast(); }, i); await wait(1200); const d1 = await made(i), b3 = await mark();
+			ck("  and then the change before", d1.undo === u0 - 1 && b3 !== was && await said(i) === "Undone: level, track 3", [d1, u0, b3, await said(i)]);
+			/* an empty place's click */
+			await F[i].evaluate(() => { if (Shelf.open !== "kit") Shelf.press("kit"); }); await wait(300); const bank = Math.floor(free / 16);
+			await F[i].click(`[data-shbank="kit:${bank}"]`); await F[i].click(`[data-shpad="kit:${free % 16}"]`); await wait(400);
+			const menu = await F[i].evaluate(() => [...document.querySelectorAll('[role="menuitem"]')].filter(x => x.offsetParent).map(x => x.textContent.trim())), e1 = await made(i);
+			ck("  a click on an empty kit place asks what to do", e1.kit === k0 && menu.some(x => /Save the current kit here/.test(x)) && menu.some(x => /^Load/.test(x)), menu);
+			if (!i) await p.screenshot({ path: D + "pair-empty-place.png" });
+			await F[i].press("body", "Escape"); await F[i].evaluate(() => { DeskMenu.close?.(); Shelf.close(); }); await wait(200);
+		}
+		/* full names */
+		await front(0); await F[0].evaluate(() => document.querySelector('#tabs [data-ws="sound"]').click()); await front(1); await F[1].evaluate(() => document.querySelector('#tabs [data-ws="sound"]').click()); await wait(500);
+		const n0 = await F[0].evaluate(() => (e => e.title || e.getAttribute("data-tip"))(document.querySelector('.pc[data-g="fx"][data-n="FLTF"]'))), n1 = await F[1].evaluate(() => (e => e.title || e.getAttribute("data-tip"))(document.querySelector('.pc[data-g="FLT"][data-n="0"]')));
+		ck("a value's tooltip begins with its full name", /^Filter frequency/.test(n0) && /^Filter base/.test(n1), [n0, n1]);
+		for (const i of [1, 0]) { await front(i); await F[i].evaluate(() => document.querySelector('#tabs [data-ws="seq"]').click()); }
+		/* CLASSIC: why there are no sounds to choose, and the way out */
+		await send(0, { op: "extended", on: false }); await wait(800); const p3 = await beat();
+		const why = await F[0].evaluate(() => { const e = document.querySelector("#shclassic"); return !e.hidden && !!e.offsetParent && document.querySelector("#shsounds .shpads").offsetParent === null && e.textContent; }); await p.screenshot({ path: D + "pair-classic.png" });
+		await F[0].click("[data-shextend]"); await wait(2500); await still(); await wait(2500);
+		const ext = await F[0].evaluate(() => [V.mode, !!Beat.fresh(), V.pat, document.querySelector("#shclassic").hidden]); ck("CLASSIC: New beat says why it has no sounds; Extended gives the beat its kit", /^Classic mode/.test(why) && ext.join() === `EXTENDED,true,${p3},true`, [p3, why, ext, await st()]);
+		for (let n = 0; n < 6 && (await st()).sides[0].pat; n++) { await F[0].evaluate(() => { undoLast(); }); await wait(300); await still(); await wait(1200); }
+		await F[0].evaluate(() => Shelf.close());
+	}
+	/* Export as WAV: from the File menu, while the beat plays; one file, one for each machine, given up, the song */
+	{
+		await front(0); await still(); const zero = [await made(0), await made(1)].map(x => x.undo);
+		const sheet = async (i, ...sets) => { await front(i); await F[i].click("#filekey"); await F[i].click('#deskmenu button:has-text("Export as WAV")'); await F[i].waitForSelector("#wavpop:not([hidden])", { timeout: 3000 }); for (const s of sets) await F[i].click(`#wavpop [data-wavset="${s}"]`); return F[i].evaluate(() => ({ on: [...document.querySelectorAll("#wavpop [aria-pressed=true]")].map(b => b.dataset.wavset).join(), name: document.querySelector("#wavpop .wavfoot>span").textContent })); };
+		const heard = d => d.createReadStream().then(async s => { const c = []; for await (const x of s) c.push(x); const b = Buffer.concat(c); return { name: d.suggestedFilename(), size: (b.length - 44) / 6, ...await p.evaluate(async t => { const a = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer), l = a.getChannelData(0); let peak = 0; for (const v of l) peak = Math.max(peak, Math.abs(v)); return { n: a.length, ch: a.numberOfChannels, rate: a.sampleRate, peak }; }, b.toString("base64")) }; });
+		const go = async (i, count) => { const l = [], take = d => l.push(d); p.on("download", take); await F[i].click('#wavpop [data-wavgo="make"]'); for (let n = 0; n < 1200 && l.length < count; n++) await wait(50); p.off("download", take); await F[i].waitForSelector("#wavpop", { state: "hidden", timeout: 5000 }); return Promise.all(l.map(heard)); };
+		await F[0].evaluate(() => { cmd("play"); }); await until(() => Pair.state.sides.every(s => s.playing), 8000);
+		const first = await sheet(0);
+		ck("the sheet: this pattern, 4 times, both in one, a loop", first.on === "what:pattern,times:4,apart:0,end:loop" && /^A\d\d \d+ BPM\.wav$/.test(first.name), first);
+		const t = Date.now(), [one] = await go(0, 1), took = Date.now() - t, bpm = +one.name.split(" ")[1], step = 44100 * 15 / bpm;
+		ck("one file that a player reads, whole steps long, with sound, none over the top", one.name === first.name && one.n === one.size && one.ch === 2 && one.rate === 44100 && Math.abs(one.n / step / 64 - Math.round(one.n / step / 64)) < 1e-3 && one.peak > .02 && one.peak < 1, { ...one, took });
+		ck("the beat plays on, nothing to undo is new", (await st()).sides.every(s => s.playing) && [await made(0), await made(1)].every((x, i) => x.undo === zero[i]), [zero, (await st()).sides.map(s => s.playing)]);
+		const last = await sheet(1, "times:1", "apart:1", "end:ring");
+		const two = await go(1, 2); ck("each machine alone, with the last sounds", two.map(f => f.name.slice(-7)).sort().join() === " MD.wav, MM.wav" && two.every(f => f.n >= one.n / 4), two);
+		ck("the last choice is there again, on the other tab too", (await sheet(0)).on === "what:pattern,times:1,apart:1,end:ring", last);
+		await F[0].click('#wavpop [data-wavset="times:8"]'); let files = 0; const more = () => files++; p.on("download", more);
+		await F[0].click('#wavpop [data-wavgo="make"]'); await F[0].waitForSelector("#wavpop .wavbar", { timeout: 3000 }); await F[0].click('#wavpop .wavfoot [data-wavgo="close"]'); await wait(2500); p.off("download", more);
+		ck("Cancel: closed, no file", !files && await F[0].evaluate(() => document.querySelector("#wavpop").hidden), files);
+		await F[0].evaluate(() => { cmd("stop"); }); await still();
+		const empty = await sheet(0, "what:song"); ck("the song's own end", /what:song,apart:1,end:ring/.test(empty.on) && /^Song \d\d MD \/ MM\.wav$/.test(empty.name), empty); await p.keyboard.press("Escape"); await wait(200);
+		ck("Esc closes it", await F[0].evaluate(() => document.querySelector("#wavpop").hidden));
+	}
 	/* in SONG mode: PATTERN mode first, on both */
 	await front(0); for (const i of [0, 1]) await send(i, { op: "seqMode", song: true }); await until(() => Pair.state.sides.every(s => s.song), 4000);
 	await F[0].evaluate(() => { document.querySelector('#tabs [data-ws="song"]').click(); Shelf.beat(false); }); const fromSong = await until(() => Pair.state.sides.every(s => !s.song && s.pat === 4), 15000); await still(); await wait(600);
