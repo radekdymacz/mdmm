@@ -1,13 +1,14 @@
 /* A phone gets its own page with both machines (/play/app/phone), from every /play/ address. */
 (function () {
   "use strict";
+  window.mdmmPhonePage = function () { return "/play/app/phone" + (/^#m[dm]$/.test(location.hash) ? location.hash : /monomachine/.test(location.pathname) ? "#mm" : /machinedrum/.test(location.pathname) ? "#md" : ""); };
   if (!window.matchMedia || !matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) >= 600) return;
   window.mdmmPhone = true;
-  location.replace("/play/app/phone" + (/^#m[dm]$/.test(location.hash) ? location.hash : /monomachine/.test(location.pathname) ? "#mm" : /machinedrum/.test(location.pathname) ? "#md" : ""));
+  location.replace(mdmmPhonePage());
 })();
 
 /* The page around the editors (/play/; /play/machinedrum/ and /play/monomachine/ open that one, as do #md and #mm). Both are
-   one large file with its own MD / MM switch, so it goes into a frame, with a loading line until it is there. A window too small for it says so first and loads nothing. */
+   one large file with its own MD / MM switch, so it goes into a frame, with a loading line until it is there. A window too small for it loads nothing and offers the phone version first. */
 (function () {
   "use strict";
   var MIN = 900;	/* the editor's own layout is 1280 wide and shrinks to fit: under this its text is too small to use */
@@ -81,6 +82,7 @@
     again.href = location.pathname; again.textContent = "Try again";
     document.getElementById("waitnote").replaceChildren(again);
   }
+  document.getElementById("phonepage").href = mdmmPhonePage();
   function fit() {
     var tooSmall = !frame && !anyway && window.innerWidth < MIN;	/* an open editor stays open */
     small.hidden = !tooSmall;

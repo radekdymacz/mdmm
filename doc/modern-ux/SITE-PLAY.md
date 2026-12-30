@@ -2,7 +2,7 @@
 
 | Address | What |
 |---|---|
-| `/play/` | A thin bar with both editors in a frame. They have their own MD / MM switch. Under 900 px wide: a message first |
+| `/play/` | A thin bar with both editors in a frame. They have their own MD / MM switch. Under 900 px wide: a message first, which offers the phone version |
 | `/play/machinedrum/`, `/play/monomachine/` | The same, with that editor in front. `#md` and `#mm` on `/play/` do that too |
 | `/play/app/phone` | Both machines, made for a phone. Every `/play/` address sends a phone there (touch, and the short side of the screen under 600 px); `#md` or `#mm` opens that machine |
 | `/play/app/*.html` | The two editor files. Not in git: `site/play.json` holds their SHA-256 |

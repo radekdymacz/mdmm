@@ -418,7 +418,7 @@ body > main { flex: 1 0 auto; }
 .playbar.dark button[aria-selected="true"] { box-shadow: inset 0 2px #ff4a30; }
 .playtabs i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .3; }
 .playtabs .plays i { background: var(--led); opacity: 1; }
-@media (max-width: 760px) { .playnote { display: none; } .playtabs { margin-left: auto; } }
+@media (max-width: 760px) { .playnote { display: none; } .playtabs, .playtabs[hidden] ~ .playlinks { margin-left: auto; } }
 .playnote { margin-left: auto; font-size: 12px; white-space: nowrap; }
 .playnote .short { display: none; }
 @media (max-width: 1180px) { .playnote .long { display: none; } .playnote .short { display: inline; } }
@@ -433,7 +433,8 @@ body > main { flex: 1 0 auto; }
 .playwait.bad .playrun { display: none; }
 @keyframes playrun { to { background-position: 100% 0; } }
 @media (prefers-reduced-motion: reduce) { .playrun { animation: none; } }
-.playsmall { max-width: 420px; margin: 0 auto; padding: 48px 20px; color: var(--hw-muted); }
+.playsmall { max-width: 460px; margin: 0 auto; padding: 48px 20px; color: var(--hw-muted); }
+.playsmall .small { margin-top: 20px; color: var(--hw-muted); }
 .playsmall h1 { font-size: 26px; color: var(--hw-text); }
 .playsmall .btn-ghost { color: var(--hw-text); border-color: #55554e; }
 .playsmall .btn-ghost:hover { background: var(--hw-key); color: #fff; }
