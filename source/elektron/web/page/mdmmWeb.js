@@ -333,15 +333,22 @@
 		const all = P ? await Promise.all(P.apis().map(a => a.project())) : [await project()];
 		saveAs(`${P ? "MD + MM" : W.name} ${stamp()}${EXT}`, enc.encode(JSON.stringify({ format: FORMAT, ...(P ? { version: 2, machines: all } : { version: 1, ...all[0] }) })));
 	}
-	async function openProject(file) {
+	/* a project takes the place of everything the machine holds, and Undo doesn't bring that back: asked first */
+	function replaces(file, names, open) {
+		const text = document.createElement("i"); text.textContent = file.name;
+		ask(`<b>${text.innerHTML}</b> replaces all patterns, kits and songs of the ${names.join(" and the ")}. Undo can't bring them back.`, [
+			["Save them first", "cream", async () => { await saveProject(); open(); }], ["Replace", "danger", open], ["Cancel", "", () => { }]]);
+	}
+	async function openProject(file, sure) {
 		let p = null;
 		try { p = JSON.parse(await file.text()); if (p.format !== FORMAT) p = null; } catch (_) { p = null; }
 		if (!p) { alertCard(`${file.name} is not a project of this browser version.`); return; }
 		const all = p.machines || [p];
-		if (P) { P.load(all); return; }
+		const go = (names, open) => { if (sure === true) open(); else replaces(file, names, open); };
+		if (P) { const names = P.names.filter(n => all.some(x => x.machine === n)); if (names.length) go(names, () => P.load(all)); else P.load(all); return; }
 		const own = all.find(x => x.machine === W.name);
 		if (!own) { alertCard(`${file.name} is a ${p.machine} project. Open it in the ${p.machine} page.`); return; }
-		load(own);
+		go([W.name], () => load(own));
 	}
 	function load({ state: packed, setup }) {
 		const state = from64(packed);

@@ -167,7 +167,7 @@ function inPage() {
 	const edit = i => send(i, i ? { op: "level", k: 0, t: 0, v: 33 } : { op: "level", k: 0, t: 0, v: 33 });
 	const dialog = i => F[i].evaluate(() => { const d = document.querySelector("#dlg"); return d && !d.hidden && d.getBoundingClientRect().width ? d.innerText : ""; });
 	await front(0); await edit(1); await wait(1500);
-	F[0].evaluate(() => goPattern(1)); await wait(700); let q = await dialog(0);
+	F[0].evaluate(() => goPattern(1)); let q = ""; for (let i = 0; i < 40 && !(q = await dialog(0)); i++) await wait(100);
 	ck("a kit changed on the machine behind is asked about in front", /Monomachine/.test(q) && (await st()).sides.every(s => s.pat === 0), q.replace(/\s+/g, " ")); await p.screenshot({ path: D + "pair-ask.png" });
 	await F[0].click('#dlg button:has-text("Save them")'); ck("save, then change: both change", await pat(1, 5000));
 	await send(0, { op: "select", p: 0 }); await pat(0); await wait(800);
@@ -243,9 +243,9 @@ function inPage() {
 	const saved = async () => { const [d] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), F[0].evaluate(() => mdmmWeb.saveProject())]); return { name: d.suggestedFilename(), b: await bytes(d) }; };
 	const proj = await saved(), pj = JSON.parse(Buffer.from(proj.b).toString()); ck("a project has both machines", /^MD \+ MM .*mdmmweb$/.test(proj.name) && pj.machines.length === 2, [proj.name, pj.machines.map(x => x.machine)]);
 	for (const i of [0, 1]) { await send(i, { op: "level", k: 0, t: 0, v: 21 + i }); await send(i, { op: "saveKit" }); } await send(0, { op: "tempo", bpm: 99 }); await wait(1500);
-	const changed = [await kits(0), await kits(1)]; await load(0, proj.name, proj.b); await wait(9000);
+	const changed = [await kits(0), await kits(1)]; await load(0, proj.name, proj.b); await F[0].waitForSelector("#dlg .dlgbox"); ck("  opening it asks, for both", /Machinedrum and the Monomachine/.test(await F[0].innerText("#dlg"))); await F[0].click('#dlg button:has-text("Replace")'); await wait(9000);
 	ck("  opened: both are as saved", changed.every((k, i) => k !== was[i]) && (await kits(0)) === was[0] && (await kits(1)) === was[1] && (await st()).sides.every(s => s.bpm === 133), (await st()).sides.map(s => s.bpm));
-	const old = Buffer.from(JSON.stringify({ format: pj.format, version: 1, ...pj.machines[1] })); await load(0, "old.mdmmweb", old); await wait(1500); ck("  one of a single machine goes to that one", (await st()).front === 1); await front(0); await wait(5000);
+	const old = Buffer.from(JSON.stringify({ format: pj.format, version: 1, ...pj.machines[1] })); await load(0, "old.mdmmweb", old); await F[0].waitForSelector("#dlg .dlgbox"); const only = await F[0].innerText("#dlg"); await F[0].click('#dlg button:has-text("Replace")'); await wait(1500); ck("  one of a single machine names that one", /of the Monomachine\./.test(only), only.slice(0, 90)); ck("  one of a single machine goes to that one", (await st()).front === 1); await front(0); await wait(5000);
 	for (const i of [0, 1]) { await send(i, { op: "tempo", bpm: 90 }); await send(i, { op: "level", k: 0, t: 0, v: 110 }); } await wait(500);
 
 	/* a keyboard plays the machine in front */

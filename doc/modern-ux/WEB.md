@@ -109,7 +109,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 
 The machine's state and the editor's setup, in the browser's IndexedDB, per editor: every 5 s while stopped when something
 changed, every 2 minutes while it plays, and when the page is hidden. KEEP MEMORY: OFF starts from factory memory each time.
-"Save project to a file" writes a `.mdmmweb` file (JSON: the same state and setup). The desktop app does not read it yet.
+"Save project to a file" writes a `.mdmmweb` file (JSON: the same state and setup). Opening one asks first (Save them first / Replace / Cancel). The desktop app does not read it yet.
 
 ## Good to know
 

@@ -186,7 +186,11 @@ function wav() {
 	ck("the pattern is there after a new visit", (await key()) === kept);
 	if (sample) ck("so is the sample", JSON.stringify(await slot()) === JSON.stringify(sample));
 	ck("factory reset", (await p.evaluate(() => window.__cmd({ op: "memoryFactory" }))).ok); await p.waitForTimeout(3000); ck("factory pattern is back", (await key()) === before);
-	await p.evaluate(async t => { await window.mdmmWeb.openProject(new File([t], "x.mdmmweb")); }, fs.readFileSync(project, "utf8"));
+	const openIt = () => p.evaluate(async t => { await window.mdmmWeb.openProject(new File([t], "x <b>.mdmmweb")); }, fs.readFileSync(project, "utf8")), press = t => p.click(`#dlg button:has-text("${t}")`);
+	await openIt(); ck("a project asks before it replaces the work", /x <b>\.mdmmweb replaces all patterns/.test(await p.innerText("#dlg"))); await p.screenshot({ path: D + which + "-replace.png" });
+	await press("Cancel"); await p.waitForTimeout(1500); ck("  Cancel keeps it", (await key()) === before);
+	await openIt(); const [keep] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), press("Save them first")]); ck("  Save them first writes a project", /\.mdmmweb$/.test(keep.suggestedFilename())); await p.waitForTimeout(3000); ck("  and opens the new one", (await key()) === after);
+	await p.evaluate(() => window.__cmd({ op: "memoryFactory" })); await p.waitForTimeout(3000); await openIt(); await press("Replace");
 	await p.waitForTimeout(3000); ck("the project opens", (await key()) === after);
 	/* three rows, then play from one: right after the edit, and while it plays */
 	await p.keyboard.press("5"); await p.waitForTimeout(600); await p.click('[data-set="songpick"] button[data-v="song"]'); await p.waitForTimeout(1000);
