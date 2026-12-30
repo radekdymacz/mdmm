@@ -299,6 +299,12 @@ namespace mdDesk
 		void runTransportAct(Act _act, int _arg);
 		// The tempo a nudge started from (BPM x 24), until it is let go.
 		std::optional<uint16_t> m_nudgeFrom;
+		// A song row with a tempo of its own sets the machine's, which plays on with it: the editor's GLOBAL follows, so the
+		// page shows what plays and a tempo set by hand differs from it and goes out. m_tempoRow: the row last seen playing;
+		// m_rowTempo: the GLOBAL's tempo before such a row, and the row's.
+		void pumpRowTempo(const Documents& _view);
+		int m_tempoRow = -1;
+		std::optional<std::pair<uint16_t, uint16_t>> m_rowTempo;
 
 		const Profile m_profile;
 		Port m_port;

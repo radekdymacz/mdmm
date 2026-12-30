@@ -1086,7 +1086,10 @@ namespace mdNative
 		m_mutes = r.mutes;
 		applyMutes();
 		if(r.tempo != ed::MdSongRow::g_noTempo)
+		{
 			setTempo(r.tempo);
+			m_globals[m_global].tempo = m_tempo;	// it plays on with it, and the GLOBAL's dump says so
+		}
 	}
 
 	// The staged pattern began to play.

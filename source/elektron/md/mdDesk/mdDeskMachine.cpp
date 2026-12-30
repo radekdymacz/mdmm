@@ -771,6 +771,8 @@ namespace mdDesk
 			const auto& before = std::get<ed::MdGlobal>(_change.before);
 			const auto& after = std::get<ed::MdGlobal>(_change.after);
 			const auto delivery = globalDelivery(before, after);
+			if(before.tempo != after.tempo)
+				m_rowTempo.reset();		// set by hand: it counts, also when it is the one from before the song row's
 			for(const auto& e : delivery.edits)
 				if(const auto sysex = liveEditSysex(e); !sysex.empty() && canSendSysex())
 					sendLiveSysex(e, sysex);
@@ -1930,6 +1932,11 @@ namespace mdDesk
 		ed::MdGlobal g = _dumped;
 		if(m_nudgeFrom)
 			g.tempo = *m_nudgeFrom;
+		// The same where the machine's dump keeps the tempo from before a song row's own; any other tempo is newer than both.
+		if(m_rowTempo && g.tempo == m_rowTempo->first)
+			g.tempo = m_rowTempo->second;
+		else
+			m_rowTempo.reset();
 		const ed::MdGlobal& _g = g;
 		// B-200: a tempo sent and not yet read back, and a dump with another tempo: the reply to a read asked before the
 		// tempo went (measured on CI: the nudge's read at its release answered 3.4 s later, after the next drag's tempo,
@@ -2371,12 +2378,34 @@ namespace mdDesk
 		if(m_wire.replied)
 			pumpLoads(_now);
 		takeWorkingKit(&_view);
+		pumpRowTempo(_view);
 		pumpRecording(_now, _view);
 		pumpTweak(_now);
 		pumpCoalesced(_now);
 		pumpPushes(_now, _view);
 		pumpRecordStart(_now);
 		pumpSongReload(_now);
+	}
+
+	void MdMachine::pumpRowTempo(const Documents& _view)
+	{
+		const auto& st = m_session.state();
+		const int row = m_telemetry.playing && st.songMode == true ? m_songRowHeard : -1;
+		if(row == m_tempoRow)
+			return;
+		const auto song = st.song ? _view.songs.find(*st.song) : _view.songs.end();
+		if(row >= 0 && (song == _view.songs.end() || !_view.global))
+			return;		// not read yet
+		m_tempoRow = row;
+		if(row < 0 || row >= static_cast<int>(song->second.rows.size()) || (_view.global->syncFlags & ed::mdGlobalBits::g_tempoInExternal))
+			return;
+		const auto tempo = song->second.rows[static_cast<size_t>(row)].tempo;
+		if(tempo == ed::MdSongRow::g_noTempo || tempo == _view.global->tempo)
+			return;
+		auto g = *_view.global;
+		m_rowTempo.emplace(m_rowTempo ? m_rowTempo->first : g.tempo, tempo);
+		g.tempo = tempo;
+		observe(g, Source::Tracked);
 	}
 
 	// 0.3.5: the firmware plays the song it loaded; a dump into the current song's slot is heard only after LOAD SONG,

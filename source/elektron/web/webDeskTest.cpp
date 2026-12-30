@@ -5,6 +5,7 @@
 #include "webMachine.h"
 
 #include "elektronData/json.h"
+#include "elektronData/mdMachines.h"
 #include "elektronData/mmJson.h"
 #include "elektronData/mmLayers.h"
 
@@ -29,7 +30,7 @@ namespace
 	class Rig
 	{
 	public:
-		Rig() { page(R"([{"op":"ready"}])"); }
+		explicit Rig(const bool _mono = true) : m_machine(Machine::create(_mono)), m_desk(DeskHost::create(_mono)) { page(R"([{"op":"ready"}])"); }
 
 		void page(const std::string& _batch) { m_desk->fromPage(_batch); }
 		// One command, then the time it needs; its errors, empty when it was taken.
@@ -93,6 +94,7 @@ namespace
 				t += k.first + " " + std::to_string(k.second) + ", ";
 			return t;
 		}
+		void sample(const int _slot, const std::string& _name, const Bytes& _wav) { m_desk->openFile("sample", _slot, _name, _wav); }
 		Bytes m_file;
 
 	private:
@@ -115,8 +117,8 @@ namespace
 			}
 		}
 
-		std::unique_ptr<Machine> m_machine = Machine::create(true);
-		std::unique_ptr<DeskHost> m_desk = DeskHost::create(true);
+		std::unique_ptr<Machine> m_machine;
+		std::unique_ptr<DeskHost> m_desk;
 		std::map<std::pair<std::string, int>, Value> m_docs;
 		std::string m_errors;
 		double m_now = 0;
@@ -284,6 +286,67 @@ namespace
 	}
 }
 
+namespace
+{
+	Bytes wav(const size_t _frames)
+	{
+		const auto put = [](Bytes& _b, const uint32_t _v, const size_t _n) { for(size_t i = 0; i < _n; ++i) _b.push_back(static_cast<uint8_t>(_v >> (8 * i))); };
+		const auto text = [](Bytes& _b, const char* _t) { _b.insert(_b.end(), _t, _t + 4); };
+		Bytes b;
+		text(b, "RIFF"); put(b, static_cast<uint32_t>(36 + _frames * 2), 4); text(b, "WAVE");
+		text(b, "fmt "); put(b, 16, 4); put(b, 1, 2); put(b, 1, 2); put(b, 44100, 4); put(b, 88200, 4); put(b, 2, 2); put(b, 16, 2);
+		text(b, "data"); put(b, static_cast<uint32_t>(_frames * 2), 4);
+		for(size_t i = 0; i < _frames; ++i)
+			put(b, static_cast<uint16_t>(static_cast<int16_t>(12000 * std::sin(static_cast<double>(i) * 0.06))), 2);
+		return b;
+	}
+
+	// The Machinedrum: an own sample loads soon and plays in full on a track that had another machine; a song's tempo
+	// is on the page while and after it plays, and a tempo set by hand goes out also when it is the one from before.
+	void machinedrum()
+	{
+		Rig r(false);
+		r.run(14000);
+		const auto took = [&](const std::string& _command, const double _ms = 400)
+		{
+			const auto e = r.say(_command, _ms);
+			check(e.empty(), "taken: " + _command.substr(0, 50) + " " + e);
+		};
+		const auto current = [&](const char* _what) { return std::to_string(number(member(r.doc("machine"), {"doc", _what, "current"}))); };
+		const auto kit = current("kit");
+		r.sample(47, "own.wav", wav(44100));
+		double ms = 0;
+		const auto empty = [&]
+		{
+			const auto* rom = member(r.doc("samples"), {"doc", "rom"});
+			const auto* e = rom && rom->isArray() && rom->asArray().size() > 47 ? rom->asArray()[47].find("empty") : nullptr;
+			return !e || e->asBool();
+		};
+		for(; ms < 20000 && empty(); ms += 50)
+			r.run(50);
+		check(ms < 1500, "a sample of one second is in its slot after " + std::to_string(static_cast<int>(ms)) + " ms");
+		took(R"({"op":"param","k":)" + kit + R"(,"t":10,"i":1,"v":3})");
+		took(R"({"op":"machine","k":)" + kit + R"(,"t":10,"model":)" + std::to_string(*ed::mdMachineModel("ROM-48")) + "}", 1000);
+		took(R"({"op":"noteOn","t":10,"pitch":0,"vel":127})", 100);
+		r.run(500);
+		check(r.peak(200) > 0.01f, "the sample still sounds after 0.6 s");
+		r.run(1500);
+
+		const auto tempo = [&] { const auto* v = member(r.doc("global", 0), {"doc", "tempo"}); return v && v->isNumber() ? v->asNumber() : 0.0; };
+		took(R"({"op":"tempo","bpm":125})", 1500);
+		const auto s = current("song");
+		took(R"({"op":"rowInsert","s":)" + s + R"(,"i":0,"row":{"kind":"pattern","pattern":0,"repeats":0,"start":0,"end":16,"tempo":100,"mutes":[]}})", 1500);
+		took(R"({"op":"seqMode","song":true})", 1000);
+		took(R"({"op":"play"})", 1000);
+		check(tempo() == 100, "the song's tempo is on the page, " + std::to_string(tempo()));
+		took(R"({"op":"stop"})", 500);
+		took(R"({"op":"seqMode","song":false})", 1500);
+		check(tempo() == 100, "and still in pattern mode, as the machine plays it, " + std::to_string(tempo()));
+		took(R"({"op":"tempo","bpm":125})", 3000);
+		check(tempo() == 125, "a tempo set by hand counts again, " + std::to_string(tempo()));
+	}
+}
+
 int main(const int _argc, char** _argv)
 {
 	Rig rig;
@@ -296,6 +359,7 @@ int main(const int _argc, char** _argv)
 	}
 	moreTracks(rig);
 	kitAndEdits(rig);
+	machinedrum();
 	std::printf(g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);
 	return g_failures ? 1 : 0;
 }
