@@ -403,12 +403,20 @@ body > main { flex: 1 0 auto; }
 /* ---------- play in the browser ---------- */
 /* a thin bar, then the editors in the whole window */
 .player { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; background: #111; }
-.playbar { display: flex; align-items: center; gap: 18px; flex: none; height: 40px; padding: 0 14px; background: var(--hw); color: var(--hw-text); border-bottom: 1px solid var(--hw-line); font-size: 14px; }
+.playbar { display: flex; align-items: center; gap: 18px; flex: none; height: 40px; padding: 0 14px; background: #171716; color: var(--hw-text); border-bottom: 1px solid var(--hw-line); font-size: 14px; }
 .playbar .brand, .playbar .brand b { color: var(--hw-text); font-size: 14px; }
 .playbar .brand svg { width: 16px; height: 16px; margin-right: -4px; }
 .playbar a { color: var(--hw-muted); text-decoration: none; }
 .playbar a:hover { color: var(--hw-text); }
 .playlinks { display: flex; gap: 18px; white-space: nowrap; }
+/* the editors' two tabs: the one in front has the colour of the editor under it */
+.playtabs { display: flex; align-self: flex-end; gap: 3px; }
+.playtabs button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border: 0; border-radius: 5px 5px 0 0; background: #2b2b29; color: #b4b4ac; font: inherit; cursor: pointer; }
+.playtabs button:hover { color: #fff; }
+.playtabs button[aria-selected="true"] { background: #d9dad5; color: #1b1b1b; }
+.playtabs i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .3; }
+.playtabs .plays i { background: var(--led); opacity: 1; }
+@media (max-width: 760px) { .playnote { display: none; } .playtabs { margin-left: auto; } }
 .playnote { margin-left: auto; font-size: 12px; white-space: nowrap; }
 .playnote .short { display: none; }
 @media (max-width: 1180px) { .playnote .long { display: none; } .playnote .short { display: inline; } }
