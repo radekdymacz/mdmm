@@ -62,12 +62,14 @@
 </li>
 <li><b>It is close to the machine, not the same.</b> Its recorded drum sounds are our own, so those differ most. For the machine's exact sound, use your ROM.
 </li>
+<li><b>Monomachine: sixteen tracks on our engine.</b> The machine has six synth tracks; ours has sixteen, in the apps, the plug-ins and the browser. Tracks 1 to 6 are the machine's, and your kits and patterns sound as before. The ROM keeps six.
+</li>
 <li><b>In the apps and plug-ins it starts with a few patterns of its own:</b> four on the Machinedrum, three on the Monomachine. The other slots are empty, for yours. The machines' factory patterns and songs come only with your ROM.
 </li>
 </ul>
 <h2>In the browser and on the phone</h2>
 <ul>
-<li><b>Play both editors at <a href="https://mdmm.dev/play/">https://mdmm.dev/play/</a></b>, with nothing to install. One switch goes from the Machinedrum to the Monomachine, and both can play in sync. They run on our own engine; a ROM works only in the apps and plug-ins.
+<li><b>Play both editors at <a href="https://mdmm.dev/play/">https://mdmm.dev/play/</a></b>, with nothing to install. Both machines are in one page, a tab for each, and they can play in sync. SysEx and project files work there with both. They run on our own engine; a ROM works only in the apps and plug-ins.
 </li>
 <li><b>A phone gets its own version</b>, made for touch: sequencer, sound and mixer each have a page, a drawer picks patterns and kits, and the notes are a grid in scale. It has no MIDI, because Safari on the iPhone gives web pages none.
 </li>
@@ -101,6 +103,10 @@
 </li>
 <li><b>Machinedrum: the letter keys play 16 pads</b> (key P).
 </li>
+<li><b>Ableton Link in the apps.</b> Click the tempo and choose LINK: the Machinedrum, the Monomachine, Live and other Link apps on your network share tempo and beat, and start and stop together. In Live, switch on Start Stop Sync too. The plug-ins follow their host as before.
+</li>
+<li><b>The apps keep your work while you play.</b> They save the session every half minute, not only when you close them, so a crash or a power cut costs you half a minute at most.
+</li>
 <li><b>SysEx export can take what plays now</b>, not only a saved slot.
 </li>
 </ul>
@@ -129,6 +135,12 @@
 </li>
 <li><b>Easier to use:</b> question dialogs have a name for screen readers, the map editor's track names have more contrast, its LEARN dots are easier to hit, and nothing blinks when the system asks for reduced motion.
 </li>
+<li><b>Monomachine: a song loads while the machine waits for a stopped DAW.</b> After PLAY in SONG mode the load was refused until you pressed STOP.
+</li>
+<li><b>Machinedrum: a new machine starts with its own values</b>, as on the machine. It used to keep the old machine's numbers, which mean something else there; a sample could be cut to a click.
+</li>
+<li><b>Machinedrum: the tempo of a song row is on the screen</b>, also after the song. The screen kept the old one.
+</li>
 <li><b>Machinedrum: every knob has the name the machine shows.</b> On P-I-SD and P-I-MA some names stood over the wrong knob (RING, TENS, RVOL, RDEC; GRNS, DEC, SIZE, HARD). Seven more machines have names spelled as on the machine. Your kits do not change.
 </li>
 <li><b>Linux:</b> a page with nothing to do asks for messages less often.
@@ -139,6 +151,8 @@
 <li>Projects, settings, ROM images and machine memory from 0.9.1 are used as they are.
 </li>
 <li><b>Going back to 0.9.1:</b> it cannot read a Machinedrum project with a +Drive, and saving there loses it. Remove the +Drive and save first. It also cannot run projects made with X.14 or with our own engine.
+</li>
+<li><b>Tracks 7 to 16 are for our engine only.</b> A SysEx export for the machine takes tracks 1 to 6 and says so. An earlier release candidate opens such a project with tracks 1 to 6, and saving there loses the others. These tracks have no MIDI channel, MIDI Learn or automation yet.
 </li>
 </ul>
 <h2>Known</h2>
