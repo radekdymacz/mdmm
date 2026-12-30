@@ -150,7 +150,7 @@ Bridge.onMessage(m => {
 /* a kit that can be taken: no machine on any track, and no pattern with trigs plays it */
 const kitFree = k => { const d = Docs.kits[k]; return !!d && k !== currentKitSlot() && d.tracks.every(t => t.machine === "GND-EMPTY") && !Object.keys(Docs.patterns).some(p => Docs.patterns[p].kit === k && hasPat(+p)); };
 Beat.connect({ kits: 64, name: 16, loadOp: "kitLoad",
-	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, kit: currentKitSlot(), edited: V.kitState === "edited", links: V.mode === "EXTENDED", undo: V.undoCount, waiting: 0 }),
+	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, song: V.songMode === true, kit: currentKitSlot(), edited: V.kitState === "edited", links: V.mode === "EXTENDED", undo: V.undoCount, waiting: 0 }),
 	pattern: p => ({ loaded: !!Docs.patterns[p], has: hasPat(p) }), kit: k => ({ loaded: kitLoaded(k), free: kitFree(k), name: kDisp(k) }),
 	settled: (kind, slot) => !["pending", "tracked"].includes(Docs.sources[kind + ":" + slot]), settle: () => 40, mark: () => JSON.stringify(workingKitOf(Docs)?.doc), say: toast, changed: () => { V = view(); redraw(); Shelf.draw(); } });
 Keys.bind({ id: "mute-pads", short: "Mute pads", scope: "any", keys: ["M"], code: "KeyM", mod: "shift", group: "All", does: "Mute pads: every track under your fingers. Tap: mute, hold: solo", when: kbOn, run: () => Shelf.press("mutes") });

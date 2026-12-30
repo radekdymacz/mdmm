@@ -11,10 +11,10 @@
      One Undo right after it takes everything back and returns to the pattern before.
    Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, select), one undo step.
      Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
-       now() -> {pat (the machine's), queued, playing, kit, edited, links (patterns recall kits), undo (steps), waiting}
+       now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo (steps), waiting}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
        mark() -> the kit as it sounds now, as something to compare   settle() -> ms a dump takes to the machine after the page has its document
-     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone(), busy()}
+     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone(), busy(), patternMode()}
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -44,10 +44,19 @@ const Beat = (() => {
 	/* the pattern the page shows and edits while p plays: the copy that waits for the pattern's end */
 	const at = p => wait && wait.from === p ? wait.to : p;
 
+	/* a song that is on picks the patterns itself: off first, on both machines */
+	async function patternMode(alone) {
+		if (!alone && partner?.patternMode && !await partner.patternMode()) return false;
+		if (!host.now().song) return true;
+		const r = await send("seqMode", { song: false });
+		if (r.ok && await until(() => !host.now().song, 3000)) return true;
+		host.say("SONG MODE IS ON: NO NEW PATTERN"); return false;
+	}
+
 	async function start(copy, to, alone) {
 		if (!host || busy) return null;
 		busy = true;
-		try { await read(); } finally { busy = false; }
+		try { await read(); if (!await patternMode(alone)) return null; } finally { busy = false; }
 		const n = host.now();
 		if (to == null) to = nextFree(n.pat, host.pattern, !alone && partner ? partner.free : null);
 		if (to == null) { host.say("NO FREE PATTERN LEFT"); return null; }
@@ -165,7 +174,7 @@ const Beat = (() => {
 	/* for a partner: is the pattern free here, and a word on this page */
 	const free = p => { const d = host && host.pattern(p); return !!d && d.loaded && !d.has; };
 
-	return { connect(h) { host = h; }, free, say: t => host.say(t), start, newBeat: () => start(false), duplicate: () => start(true), sounds, surprise, fresh, undo, at, follow,
+	return { connect(h) { host = h; }, free, say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sounds, surprise, fresh, undo, at, follow,
 		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
 })();
 if (typeof module !== "undefined") module.exports = { Beat };

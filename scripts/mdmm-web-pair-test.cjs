@@ -208,7 +208,18 @@ function inPage() {
 		const then = [await made(0), await made(1)]; ck("  one Undo: both are back, and the copies are gone", back && then.every((x, n) => x.kit === before[n].kit && x.undo === before[n].undo), [before, then]);
 		if (copy) { await both(true); await wait(400); await p.keyboard.press("Space"); ck("  it plays on after the Undo, and stops", await both(false)); }
 	}
-	await front(0); ck("the File key is there on both", (await Promise.all(F.map(f => f.evaluate(() => Files.on && !!document.getElementById("filekey"))))).every(Boolean));
+	/* in SONG mode: PATTERN mode first, on both */
+	await front(0); for (const i of [0, 1]) await send(i, { op: "seqMode", song: true }); await until(() => Pair.state.sides.every(s => s.song), 4000);
+	await F[0].evaluate(() => { Beat.newBeat(); }); const fromSong = await until(() => Pair.state.sides.every(s => !s.song && s.pat === 4), 15000); await still(); await wait(600);
+	ck("New beat in SONG mode: PATTERN mode and the new beat, on both", fromSong && (await made(1)).name.startsWith("A05"), await st());
+	await F[0].evaluate(() => { undoLast(); }); await until(() => Pair.state.sides.every(s => s.pat === 0), 8000); await still(); await wait(600);
+	/* CLASSIC: a pattern brings no kit, so nothing is asked */
+	const extended = on => send(0, { op: "extended", on });
+	const set = await extended(false); await until(() => Pair.state.sides[0].up, 4000); await wait(800);
+	await send(0, { op: "level", k: 0, t: 0, v: 47 }); await wait(1000); await F[0].evaluate(() => { goPattern(1); });
+	ck("CLASSIC: a pattern brings no kit, nothing is asked", set.ok && await pat(1, 5000) && !(await dialog(0)) && (await level(0)) === 47, [set.errors, await level(0)]);
+	await send(0, { op: "select", p: 0 }); await pat(0); await extended(true); await wait(600); await send(0, { op: "saveKit" }); await wait(600);
+	ck("the File key is there on both", (await Promise.all(F.map(f => f.evaluate(() => Files.on && !!document.getElementById("filekey"))))).every(Boolean));
 	/* song mode and sync off: each on its own */
 	await send(1, { op: "seqMode", song: true }); await until(() => Pair.state.sides[1].song, 4000);
 	await send(0, { op: "select", p: 2 }); await wait(700); ck("one in song mode: a pattern changes on its own", (await st()).sides[0].pat === 2 && (await st()).sides[1].pat !== 2);

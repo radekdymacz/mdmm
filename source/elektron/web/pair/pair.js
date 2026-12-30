@@ -172,11 +172,13 @@ window.Pair = (() => {
 	const stepMs = s => { const p = s.docs.patterns[s.pat] || {}; return 15000 / (s.bpm || 120) / ({ "2X": 2, "3/4X": .75, "3/2X": 1.5 }[p.tempoMultiplier || p.multiplier] || 1); };
 	const len = s => (s.docs.patterns[s.pat] || {}).length || 16;
 	const songOf = s => { const g = s.machine && s.machine.song, d = s.docs.songs[g && g.current != null ? g.current : 0], l = d ? d.rows : [], e = l.findIndex(r => r.kind === "end"); return (e < 0 ? l : l.slice(0, e)).filter(r => r.kind === "pattern").map(r => r.pattern); };
-	const kitOf = (s, p) => (s.docs.patterns[p] || {}).kit;
+	/* the kit a pattern brings; in CLASSIC mode (Machinedrum) it brings none */
+	const kitOf = (s, p) => !s.i && s.docs.global && s.docs.global.extendedMode === false ? s.kit : (s.docs.patterns[p] || {}).kit;
 	const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 	/* ---------- New beat and Duplicate (shared/deskBeat.js) on both: each editor makes its own copy, and the switch to it, or back
 	   by Undo, waits here until both have asked for it. Their kits are saved by then ---------- */
 	let joint = null;
+	const joinable = () => sync && both() && sides.every(s => s.api.beat.on);
 	const joined = () => sync && both() && !sides.some(s => s.song) && sides.every(s => s.api.beat.on);
 	function meeting() { if (joint) clearTimeout(joint.timer); joint = { got: [null, null], left: [false, false], timer: setTimeout(switchBoth, 8000) }; }
 	function meet(s, m) { if (joint.got[s.i]) say(s, joint.got[s.i]); joint.got[s.i] = m; if (joint.got.every((g, i) => g || joint.left[i])) switchBoth(); }
@@ -201,6 +203,7 @@ window.Pair = (() => {
 				if (b.links && b.k == null) setTimeout(() => mine.say(`${NAMES[o.i]}: NO FREE KIT, ${name(p)} SHARES K${String(b.source + 1).padStart(2, "0")}`), 3600);
 			}, () => leave(o));
 		},
+		patternMode: () => !joinable() || sides[1 - i].api.beat.patternMode(),
 		busy: () => !!joint || joined() && sides[1 - i].api.beat.busy,
 		undone() { if (!joined()) return; meeting(); if (!sides[1 - i].api.beat.undo(true)) joint.left[1 - i] = true; }
 	});

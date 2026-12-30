@@ -36,7 +36,7 @@ function machine(o = {}) {
 		if (!["undo", "select", "saveKit", "kitLoad"].includes(a.op)) { if (a.g == null || a.g !== m.last) { m.steps.push({ kits: [...m.kits], pats: JSON.parse(JSON.stringify(m.pats)) }); m.undo++; } m.last = a.g; }
 		m.ops[a.op](a); setTimeout(() => opt.onResult({ ok: true, errors: [] }), 0);
 	} };
-	Beat.connect({ kits: 8, name: 16, loadOp: "kitLoad", now: () => ({ pat: m.pat, queued: m.queued, playing: m.playing, kit: m.kit, edited: m.edited, links: m.links, undo: m.undo, waiting: 0 }),
+	Beat.connect({ kits: 8, name: 16, loadOp: "kitLoad", now: () => ({ pat: m.pat, queued: m.queued, playing: m.playing, song: m.song, kit: m.kit, edited: m.edited, links: m.links, undo: m.undo, waiting: 0 }),
 		pattern: p => ({ loaded: true, has: !!m.pats[p]?.n }), kit: k => ({ loaded: true, free: k !== m.kit && !m.kits[k], name: k === m.kit ? m.work : m.kits[k]?.[0] || "" }),
 		settled: () => true, settle: () => 0, mark: () => m.work, say: t => m.said.push(t), changed() {} });
 	return m;
@@ -81,6 +81,9 @@ const ops = m => m.sent.map(a => a.op).join(" ");
 	check(ops(m) === "select", "CLASSIC, where patterns recall no kit: only the pattern");
 
 	m = machine(); const heard = [];
+	m = machine({ song: true }); m.ops.seqMode = a => { m.song = a.song; };
+	await Beat.newBeat(); check(m.sent[0].op === "seqMode" && m.sent[0].song === false && m.pat === 1, "SONG mode: PATTERN mode first, then the new beat");
+
 	Beat.partner = { free: p => p !== 1, start: (c, p) => heard.push([c, p]), undone: () => heard.push("undo") };
 	await Beat.duplicate(); check(m.pat === 2 && heard[0]?.[0] === true && heard[0]?.[1] === 2, "with a partner: free on both, and the partner takes the same pattern");
 	Beat.undo(); check(heard[1] === "undo", "its Undo as well"); await sleep(200); Beat.partner = null;
