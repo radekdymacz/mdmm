@@ -55,6 +55,8 @@ On the **Perform** workspace the <MODE> field in the second line of the LCD read
 
 NOTE: Over a MIDI cable the editor cannot press [TRACK]. Press it on the machine: poly mode plays the track in focus there.
 
+On the built-in engine, which has 16 tracks, the other tracks play on. A chord uses the tracks that have no notes in the pattern, 7 to 16 first, with the sound of the poly track; the sounds of those tracks in the kit stay as they are. A chord has up to six notes, fewer when fewer tracks are free. The × number on the poly track says how many.
+
 ## MULTI TRIG MODE
 <!-- rows: MM-088 @64cd90 -->
 

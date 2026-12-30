@@ -7,6 +7,7 @@
 #include "elektronData/mmMachines.h"
 #include "elektronData/mmCommands.h"
 #include "elektronData/mmLayers.h"
+#include "elektronData/mmVoices.h"
 #include "elektronData/syxImport.h"
 
 #include "deskCore/deskPacer.h"
@@ -513,6 +514,21 @@ namespace mmDesk
 
 	// ---- the machine document ----
 
+	// How many notes a chord of track _t can have: the machine's six, on our own engine as many as tracks are free.
+	int MmMachine::polyVoices(const Documents& _view, const int _t) const
+	{
+		constexpr auto six = static_cast<int>(ed::g_mmChordVoices);
+		if(m_profile.tracks <= 6)
+			return six;
+		const auto playing = _view.patterns.find(static_cast<uint8_t>(m_curPattern));
+		const auto* const kit = _view.workingKitOf(m_curKit);
+		if(m_curPattern < 0 || playing == _view.patterns.end() || !kit || !ed::mmIsSynth(_t))
+			return six;
+		const auto next = m_queuedPattern < 0 ? _view.patterns.end() : _view.patterns.find(static_cast<uint8_t>(m_queuedPattern));
+		return static_cast<int>(ed::mmChordVoices(*kit, playing->second, next == _view.patterns.end() ? nullptr : &next->second,
+			static_cast<size_t>(ed::mmPlaceOf(_t))).size());
+	}
+
 	Value MmMachine::state(const Documents& _view) const
 	{
 		Value d = Value::object();
@@ -557,6 +573,7 @@ namespace mmDesk
 		// 0.6 wave 9: the track in focus, the one POLY plays (status 0x22); the TRACK the editor pressed until it shows
 		const auto focus = m_expectFocus.shown(focusInMemory(), t, m_profile.settleMs);
 		d.set("focus", focus ? Value(*focus) : Value());
+		d.set("polyVoices", polyVoices(_view, focus.value_or(-1)));
 		// MM-P8: the machine's own chain and BANK GROUP (RAM), as the Machinedrum's machine.desk
 		Value desk = Value::object();
 		if(m_tel.chainKnown)

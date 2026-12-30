@@ -9,6 +9,7 @@
 #include "fnaRomTablesGate.h"
 
 #include "elektronData/mmCommands.h"
+#include "elektronData/mmVoices.h"
 #include "elektronData/mmDump.h"
 #include "elektronData/mmLayers.h"
 #include "elektronData/mmMachines.h"
@@ -1741,6 +1742,94 @@ namespace
 		check(tone(rig.left, 60, 2048, 6000) > 0.005 && tone(rig.left, 64, 2048, 6000) > 0.005 && tone(rig.left, 67, 2048, 6000) > 0.005, "POLY: a chord on T7");
 	}
 
+	// POLY: free tracks play the chord with the sound of the track in focus, the others play on, the kit keeps its sounds.
+	void chords()
+	{
+		constexpr size_t step = 5512;
+		Rig rig;
+		rig.send(ed::mmSetTempo(120));
+		auto k = rig.sine(20);
+		for(size_t t = 0; t < 6; ++t)
+			k.trigPos[t] = 0xff;
+		rig.send(ed::encodeMmKit(k));
+		auto p = blankMonoPattern(20);
+		p.length = 16;
+		p.kit = 20;
+		for(const size_t s : {0, 4, 8, 12})		// T2 plays C3
+		{
+			p.amp[1] |= ed::mmStepBit(s);
+			p.filter[1] |= ed::mmStepBit(s);
+			p.lfo[1] |= ed::mmStepBit(s);
+			p.pitch[1] |= ed::mmStepBit(s);
+			p.notes[1][s] = 48;
+		}
+		rig.send(ed::encodeMmPattern(p));
+		rig.send(ed::mmLoadPattern(20));
+		rig.run(256);
+		const auto kit = rig.mm.workingKit();
+		const auto level = [&](const int _note) { return tone(rig.left, _note, 2 * step, 3 * step); };
+		const auto keys = [&](const std::initializer_list<uint8_t> _notes, const uint8_t _velocity)
+		{
+			for(const auto n : _notes)
+				rig.send({0x92, n, _velocity});		// T3
+		};
+		const auto held = [&](const std::initializer_list<uint8_t> _notes)
+		{
+			keys(_notes, 100);
+			rig.run(16 * step);
+			std::vector<double> l;
+			for(const auto n : _notes)
+				l.push_back(level(n));
+			l.push_back(level(48));
+			keys(_notes, 0);
+			rig.run(16 * step);
+			return l;
+		};
+		rig.mm.play();
+		rig.run(16 * step);
+		const auto mono = held({72});
+		check(mono[0] > 0.01 && mono[1] > 0.01, "T3's key and T2's notes");
+		rig.send(ed::mmOwn(ed::MmOwn::Select, {2}));
+		rig.send(ed::mmSetStatus(ed::MmStatus::Poly, 1));
+		rig.run(16 * step);
+		const auto one = held({72});
+		check(std::abs(db(one[0]) - db(mono[0])) < 0.5, "one key is as loud, " + std::to_string(db(one[0]) - db(mono[0])) + " dB");
+		check(std::abs(db(one[1]) - db(mono[1])) < 0.5, "T2 plays on");
+		const auto three = held({72, 76, 79});
+		for(size_t i = 0; i < 3; ++i)
+		{
+			const auto less = db(three[i]) - db(mono[0]);
+			std::printf("  key %zu of 3: %.1f dB\n", i + 1, less);
+			check(less < -2 && less > -5, "three keys sound, each quieter: " + std::to_string(less));
+		}
+		check(std::abs(db(three[3]) - db(mono[1])) < 0.5, "and T2 plays on");
+		const auto again = held({72});
+		check(std::abs(db(again[0]) - db(mono[0])) < 0.5, "one key again: its level is back");
+		check(rig.mm.workingKit() == kit, "the kit is as it was");
+		keys({72, 76}, 100);
+		rig.run(4 * step);
+		rig.send(ed::mmSetStatus(ed::MmStatus::Poly, 0));
+		rig.run(16 * step);
+		check(level(72) < 0.05 * mono[0] && level(76) < 0.05 * mono[0] && level(48) > 0.01, "POLY off lets the chord go");
+
+		// a track with notes lends itself to nobody, also when only the pattern that waits has them
+		const auto voices = [&](const ed::MmPattern& _p, const ed::MmPattern* _next = nullptr)
+		{
+			std::string s;
+			for(const auto v : ed::mmChordVoices(rig.mm.workingKit(), _p, _next, 2))
+				s += std::to_string(v + 1) + " ";
+			return s;
+		};
+		check(voices(p) == "3 7 8 9 10 11 ", "T7 to T11 first: " + voices(p));
+		auto full = p;
+		ed::mmAddLayers(full);
+		for(size_t t = 6; t < 16; ++t)
+			if(t != 14)
+				full.more[t / 6 - 1].amp[t % 6] = 1;
+		check(voices(full) == "3 15 1 4 5 6 ", "then the others that are free: " + voices(full));
+		check(voices(p, &full) == voices(full), "and the pattern that waits counts");
+	}
+
 	void originalContent()
 	{
 		mdNative::setOriginalContentForTest(nullptr);
@@ -1812,7 +1901,7 @@ int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"songChanges", songChanges}, {"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
-		{"perform", perform}, {"moreTracks", moreTracks}, {"arps", arps},
+		{"perform", perform}, {"moreTracks", moreTracks}, {"chords", chords}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, part] : parts)

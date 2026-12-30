@@ -295,6 +295,46 @@ namespace
 		took(R"({"op":"seqMode","song":false})", 1000);
 	}
 
+	// Chords on the tracks that are free (mmVoices.h): the count before POLY, and the others play on
+	void chords(Rig& _r)
+	{
+		const auto took = [&](const std::string& _command, const double _ms = 400)
+		{
+			const auto e = _r.say(_command, _ms);
+			check(e.empty(), "taken: " + _command.substr(0, 60) + " " + e);
+		};
+		const auto field = [&](const char* _what) { return number(member(_r.doc("machine"), {"doc", _what})); };
+		const auto step = [&](const int _t) { took(R"({"op":"step","p":44,"t":)" + std::to_string(_t) + R"(,"s":0,"v":{"n":[60],"a":true,"f":true,"l":true}})"); };
+		took(R"({"op":"clearPattern","p":44})");
+		took(R"({"op":"length","p":44,"v":16})", 1500);
+		took(R"({"op":"select","p":44})", 2000);
+		step(1);
+		took(R"({"op":"poly","on":true,"t":0})", 1500);
+		check(field("polyVoices") == 6, "six notes on an empty pattern, " + std::to_string(field("polyVoices")));
+		const auto before = ed::json::write(ed::mmKitToJson(working(_r)));
+		took(R"({"op":"play"})", 500);
+		check(_r.peak(2500) > 0.01f, "with chords on, T2 plays on");
+		took(R"({"op":"stop"})");
+		took(R"({"op":"stop"})", 1500);
+		took(R"({"op":"noteOn","t":0,"vel":100,"pitch":0})", 0);
+		took(R"({"op":"noteOn","t":0,"vel":100,"pitch":4})", 0);
+		took(R"({"op":"noteOn","t":0,"vel":100,"pitch":7})", 0);
+		check(_r.peak(400) > 0.001f, "a chord sounds");
+		for(const char* n : {"0", "4", "7"})
+			took(std::string(R"({"op":"noteOff","t":0,"pitch":)") + n + "}", 0);
+		_r.run(2000);
+		check(ed::json::write(ed::mmKitToJson(working(_r))) == before, "the borrowed tracks keep their sounds in the kit");
+		for(const int t : {2, 3, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19})
+			step(t);
+		_r.run(1500);
+		check(field("polyVoices") == 3, "three notes with two free tracks, " + std::to_string(field("polyVoices")));
+		step(20);
+		step(21);
+		_r.run(1500);
+		check(field("polyVoices") == 1, "one with none, " + std::to_string(field("polyVoices")));
+		took(R"({"op":"poly","on":false})", 1000);
+	}
+
 	void kitAndEdits(Rig& _r)
 	{
 		const auto at = [&](const uint8_t _p) { return held<ed::MmPattern>(_r, "pattern", _p, [](const Value& _v, auto& _e) { return ed::mmPatternFromJson(_v, _e); }); };
@@ -466,6 +506,7 @@ int main(const int _argc, char** _argv)
 	moreTracks(rig);
 	kitAndEdits(rig);
 	songs(rig);
+	chords(rig);
 	machinedrum();
 	std::printf(g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);
 	return g_failures ? 1 : 0;

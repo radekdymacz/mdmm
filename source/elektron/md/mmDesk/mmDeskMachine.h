@@ -306,6 +306,7 @@ namespace mmDesk
 		// 0.3.5: an edited current song is heard without LOAD SONG by hand (pumpSongReload)
 		void pumpSongReload(double _now);
 		void loadEditedSong(double _now);
+		int polyVoices(const Documents& _view, int _track) const;
 		bool songWaitsForLoad() const;		// the machine stands in SONG mode with an edit of its song not loaded
 		bool songIsIn();
 		void askTaken(double _now);

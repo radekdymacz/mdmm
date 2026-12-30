@@ -37,6 +37,7 @@ target_sources(elektronData PRIVATE
 	mmJson.cpp mmJson.h
 	mmKit.cpp mmKit.h
 	mmLayers.cpp mmLayers.h
+	mmVoices.cpp mmVoices.h
 	mmLayout.h
 	mmScreen.h
 	mmMachines.cpp mmMachines.h

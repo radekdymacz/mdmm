@@ -1372,6 +1372,12 @@
           ],
           "description": "0.6 wave 9: the synth track in focus, its TRACK key (status 0x22): the track POLY plays. The track the editor pressed (poly with t) until the machine shows it; null until it answers."
         },
+        "polyVoices": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "How many notes a chord of the track in focus can have, before POLY is pressed: 6 on the machine; on our own engine as many as tracks are free (elektronData/mmVoices.h)."
+        },
         "desk": {
           "type": "object",
           "additionalProperties": true,

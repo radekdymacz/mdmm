@@ -180,4 +180,4 @@ In poly mode all six engines play the track in focus, with six voices. The seque
 
 ![Poly mode on track 3](shot:mm-perform-poly)
 
-The other five tracks are silent until you leave poly mode. The line under the keyboard modes says so, and on **Pattern** the rail dims those tracks and marks the poly track ×6. Chapter 5 describes poly mode.
+On the machine and its ROM engine, the other five tracks are silent until you leave poly mode; on the built-in engine they play on. The line under the keyboard modes says so, and on **Pattern** the rail dims those tracks and marks the poly track ×6. Chapter 5 describes poly mode.

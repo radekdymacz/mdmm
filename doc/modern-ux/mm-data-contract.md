@@ -149,6 +149,7 @@ The machine state the page shows, published by `mmDesk::Desk` whenever it change
 | `mutes` | MM-P4: `synth` and `midi`, bit t = track t muted, from RAM (the MUTE window and CC 3; made on the machine's panel too); `null` where the engine cannot read them (HW MIDI) |
 | `poly` | MM-P4: POLY, the machine's audio mode (status 0x20); `null` until it answers |
 | `focus` | 0.6 wave 9: the synth track in focus, its TRACK key (status 0x22, asked with the other statuses), the track POLY plays; the track a `poly` with `t` pressed until the machine shows it; `null` until it answers |
+| `polyVoices` | how many notes a chord of the track in focus can have, before POLY is pressed: 6 on the machine. Our own engine plays a chord on the tracks that have no notes in the pattern (7 to 16 first, elektronData/mmVoices.h) while the others play on, so fewer when fewer are free |
 | `tempo` | BPM from RAM; `null` while it is not a tempo yet (boot) |
 
 `mutes`, `poly` and `tempo` are memory's, but a value the page set (`mute`, `muteMidi`, `poly`, `tempo`) is

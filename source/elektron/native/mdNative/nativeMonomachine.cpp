@@ -1,6 +1,8 @@
 #include "nativeMonomachine.h"
 #include "nativeSongEdit.h"
 
+#include "elektronData/mmVoices.h"
+
 #include "nativeOriginalContent.h"
 
 #include "elektronData/factoryGlobals.h"
@@ -26,7 +28,6 @@ namespace mdNative
 		// The engine's level against the machine's outputs: set with mdEngineCompareTool, on the factory kits and patterns.
 		constexpr float g_outputGain = 1.157f;
 		constexpr size_t g_block = 64;
-		constexpr uint8_t g_polyVoices = 6;
 		constexpr float g_trigVelocity = 100.0f / 127.0f;	// what ASSIGN VEL gets from the sequencer's trigs
 		constexpr size_t g_engineTracks = Monomachine::g_tracks;
 		constexpr size_t g_pages = 7, g_lfoPage = 4;
@@ -143,6 +144,8 @@ namespace mdNative
 		for(auto& t : m_tap)
 			t.assign(g_block, 0.0f);
 		m_midiLfos = std::make_unique<MidiLfos>();
+		for(size_t t = 0; t < g_tracks; ++t)
+			m_source[t] = static_cast<uint8_t>(t);
 		m_in.reserve(1024);
 		m_out.reserve(256);
 		m_recorded.reserve(256);
@@ -333,13 +336,13 @@ namespace mdNative
 			// the joystick's right and left: the kit's ASSIGN rows say what they move
 			m_joystick[_t][0] = static_cast<uint8_t>(_b > 64 ? (_b - 64) * 127 / 63 : 0);
 			m_joystick[_t][1] = static_cast<uint8_t>(_b < 64 ? (64 - _b) * 127 / 64 : 0);
-			m_session->setMmJoystick(_t, m_joystick[_t]);
+			joystickMoved(_t);
 			break;
 		case 0xb0:
 			if(_a == 1 || _a == 2)	// up and down
 			{
 				m_joystick[_t][_a + 1u] = _b & 127;
-				m_session->setMmJoystick(_t, m_joystick[_t]);
+				joystickMoved(_t);
 				break;
 			}
 			if(_a == 123)
@@ -365,7 +368,9 @@ namespace mdNative
 		else if(_param >= g_nrpnMultiEnv && _param < g_nrpnMultiEnv + t.multiEnv.size())
 		{
 			t.multiEnv[_param - g_nrpnMultiEnv] = _value;
-			m_session->setMmMulti(_track, {double(t.multiEnv[0]), double(t.multiEnv[1]), double(t.multiEnv[2]), double(t.multiEnv[3])});
+			for(size_t to = 0; to < g_tracks; ++to)
+				if(m_source[to] == _track)
+					m_session->setMmMulti(to, {double(t.multiEnv[0]), double(t.multiEnv[1]), double(t.multiEnv[2]), double(t.multiEnv[3])});
 		}
 		else
 			return;
@@ -374,12 +379,94 @@ namespace mdNative
 
 	// ---- notes ----
 
+	// The voices for the pattern that plays and the one that waits. False: they are the ones there were.
+	bool Monomachine::chooseVoices()
+	{
+		std::vector<uint8_t> voices;
+		if(m_poly)
+		{
+			const int next = m_songMode ? m_cued < 0 ? -1 : m_song.rows[static_cast<size_t>(m_cued)].pattern() : m_queued;
+			voices = ed::mmChordVoices(m_kit, m_patterns[m_pattern], next < 0 || next >= static_cast<int>(g_patterns) ? nullptr : &m_patterns[static_cast<size_t>(next)], m_track);
+		}
+		if(voices == m_voices)
+			return false;
+		for(const auto t : m_voices)
+			if(auto& v = m_voice[t]; v.note >= 0 && std::find(voices.begin(), voices.end(), t) == voices.end())
+			{
+				m_session->playNote(m_session->currentFrame(), t, v.note, 1.0f, false);
+				v.note = -1;
+			}
+		m_voices = std::move(voices);
+		for(size_t t = 0; t < g_tracks; ++t)
+			m_source[t] = static_cast<uint8_t>(t);
+		for(const auto t : m_voices)
+			m_source[t] = m_track;
+		return true;
+	}
+
+	// A key of a chord: the voice that rested longest plays it, or the one that began first gives way. The track in focus
+	// joins in unless the pattern plays it.
+	void Monomachine::chordNote(const uint8_t _note, const uint8_t _velocity)
+	{
+		const auto at = m_session->currentFrame();
+		const auto plays = [&](const uint8_t _t) { return m_voice[_t].note == _note; };
+		auto voice = std::find_if(m_voices.begin(), m_voices.end(), plays);
+		if(!_velocity)
+		{
+			if(voice == m_voices.end())
+				return;
+			m_voice[*voice] = {-1, ++m_voiceUses};
+			m_session->playNote(at, *voice, _note, 1.0f, false);
+			return;
+		}
+		if(voice == m_voices.end())
+		{
+			const auto& p = part(m_patterns[m_pattern], m_track);
+			const auto t = m_track % 6;
+			const bool sequenced = m_playing && (p.amp[t] | p.filter[t] | p.lfo[t] | p.pitch[t]);
+			voice = std::min_element(m_voices.begin() + (sequenced && m_voices.size() > 1 ? 1 : 0), m_voices.end(), [&](const uint8_t _a, const uint8_t _b)
+			{
+				const auto& a = m_voice[_a];
+				const auto& b = m_voice[_b];
+				return (a.note >= 0) != (b.note >= 0) ? a.note < 0 : a.used < b.used;
+			});
+		}
+		m_voice[*voice] = {_note, ++m_voiceUses};
+		chordLevel();
+		m_session->playNote(at, *voice, _note, static_cast<float>(_velocity) / 127.0f, true);
+	}
+
+	// One key is as loud as without POLY; the more are held, the quieter each. Letting go changes nothing until all are up.
+	void Monomachine::chordLevel()
+	{
+		const auto held = std::min(m_held[m_track].count(), m_voices.size());
+		const auto chord = held > 1 ? std::max(held, m_chord) : held;
+		if(chord == m_chord)
+			return;
+		m_chord = chord;
+		applyPage(m_track, g_levelPage);
+	}
+
+	double Monomachine::levelOf(const size_t _t) const
+	{
+		const auto level = part(m_kit, m_source[_t]).levels[m_source[_t] % 6];
+		return m_voices.empty() || m_source[_t] != m_track || m_chord < 2 ? level : level * std::pow(static_cast<double>(m_chord), -0.175);
+	}
+
+	void Monomachine::joystickMoved(const size_t _t)
+	{
+		for(size_t t = 0; t < g_tracks; ++t)
+			if(m_source[t] == _t)
+				m_session->setMmJoystick(t, m_joystick[_t]);
+	}
+
 	void Monomachine::note(const size_t _t, const uint8_t _note, const uint8_t _velocity)
 	{
-		if(m_poly && _t != m_track)
-			return;		// the other tracks are the voices of the one that plays
+		if(m_source[_t] != _t)
+			return;		// it is a voice of the chords
+		const bool chords = m_poly && _t == m_track;
 		const auto arp = arpOf(_t);
-		const bool plays = arp.mode && !m_poly;
+		const bool plays = arp.mode && !chords;
 		if(m_arps[_t].count && (!plays || (_velocity && m_held[_t].none())))
 			release(_t);	// it was switched off, or a new chord comes after the one that stayed
 		if(m_recording == Recording::Step || recordsLive())
@@ -388,6 +475,11 @@ namespace mdNative
 		if(plays)
 		{
 			arpNote(_t, _note, _velocity, arp);
+			return;
+		}
+		if(chords)
+		{
+			chordNote(_note, _velocity);
 			return;
 		}
 		m_session->playNote(m_session->currentFrame(), _t, _note, static_cast<float>(_velocity ? _velocity : 127) / 127.0f, _velocity != 0);
@@ -474,6 +566,13 @@ namespace mdNative
 		m_arps[_t].count = 0;
 		m_arps[_t].running = false;
 		const auto at = m_session->currentFrame();
+		if(m_poly && _t == m_track)
+			for(const auto v : m_voices)
+				if(m_voice[v].note >= 0)
+				{
+					m_session->playNote(at, v, m_voice[v].note, 1.0f, false);
+					m_voice[v].note = -1;
+				}
 		for(int n = 0; n < 128 && m_held[_t].any(); ++n)
 			if(m_held[_t].test(static_cast<size_t>(n)))
 			{
@@ -510,7 +609,7 @@ namespace mdNative
 		{
 		case 0:		// ALL TRK, with the multi envelope
 			for(size_t t = 0; t < g_tracks; ++t)
-				m_session->setTrackMultiTrig(t, m_poly ? t == m_track : !untouched(t));
+				m_session->setTrackMultiTrig(t, m_source[t] == t && !untouched(t));
 			m_session->multiTrigNote(m_session->currentFrame(), _note, _velocity ? static_cast<float>(_velocity) / 127.0f : 1.0f, _velocity != 0);
 			break;
 		case 1:		// SPLIT KEY
@@ -925,12 +1024,21 @@ namespace mdNative
 
 	void Monomachine::applyKit()
 	{
+		if(chooseVoices())
+			playingVoicesChanged();
+		else
+			applyTracks();
+	}
+
+	void Monomachine::applyTracks()
+	{
 		for(size_t t = 0; t < g_tracks; ++t)
 			applyTrack(t);
 		applyRouting();
 		applyMutes();
 	}
 
+	// The track's sound, on its voices too; a track that lends itself to a chord gets its own back later.
 	void Monomachine::applyTrack(const size_t _t)
 	{
 		const auto& k = part(m_kit, _t);
@@ -943,8 +1051,7 @@ namespace mdNative
 		p.mdMixer.level = k.levels[t];
 		p.mdMixer.delaySend = p.mdMixer.reverbSend = 0;
 		p.mdLfo.enabled = false;
-		p.triggerTarget = static_cast<int8_t>(k.trigPos[t] < g_tracks && k.trigPos[t] != _t && !m_poly ? k.trigPos[t] : -1);
-		p.polyphony.voices = m_poly && _t == m_track ? g_polyVoices : uint8_t{1};
+		p.triggerTarget = static_cast<int8_t>(k.trigPos[t] < g_tracks && k.trigPos[t] != _t && !(m_poly && _t == m_track) ? k.trigPos[t] : -1);
 
 		auto& mm = p.mdGndFamily.mm;
 		for(size_t i = 0; i < 8; ++i)
@@ -976,7 +1083,12 @@ namespace mdNative
 		mm.joystick = m_joystick[_t];
 		mm.outputs = ed::mmRoutingOutputs(k.routing[t]);
 		mm.input = machine && machine->fx ? ed::mmKitInput(k, t).value_or(fna::MmMachineCandidate::noInput) : 0;
-		m_session->setTrackParameters(_t, p);
+		for(size_t to = 0; to < g_tracks; ++to)
+			if(m_source[to] == _t)
+			{
+				p.mdMixer.level = static_cast<float>(levelOf(to));
+				m_session->setTrackParameters(to, p);
+			}
 	}
 
 	// One DATA page (or 7, the level) of the working kit into the engine.
@@ -988,16 +1100,21 @@ namespace mdNative
 		if(_page < g_pages)
 			for(size_t i = 0; i < 8; ++i)
 				v[i] = _page >= g_lfoPage ? lfoValue(i, k.tracks[t].pages[_page][i] & 127) : k.tracks[t].pages[_page][i] & 127;
-		if(_page == 0)
-			m_session->setMmKnobs(_t, v);
-		else if(_page < g_lfoPage)
-			m_session->setMmPage(_t, _page - 1, v);
-		else if(_page < g_pages)
-			m_session->setMmLfo(_t, _page - g_lfoPage, v);
-		else
+		for(size_t to = 0; to < g_tracks; ++to)
 		{
-			const auto& mixer = m_blank->mdMixer;
-			m_session->setTrackMixer(_t, mixer.volume, k.levels[t], mixer.pan, 0, 0);
+			if(m_source[to] != _t)
+				continue;
+			if(_page == 0)
+				m_session->setMmKnobs(to, v);
+			else if(_page < g_lfoPage)
+				m_session->setMmPage(to, _page - 1, v);
+			else if(_page < g_pages)
+				m_session->setMmLfo(to, _page - g_lfoPage, v);
+			else
+			{
+				const auto& mixer = m_blank->mdMixer;
+				m_session->setTrackMixer(to, mixer.volume, static_cast<float>(levelOf(to)), mixer.pan, 0, 0);
+			}
 		}
 	}
 
@@ -1028,9 +1145,10 @@ namespace mdNative
 	{
 		for(size_t t = 0; t < g_tracks; ++t)
 		{
-			const auto outputs = ed::mmRoutingOutputs(part(m_kit, t).routing[t % 6]);
+			const size_t from = m_source[t];
+			const auto outputs = ed::mmRoutingOutputs(part(m_kit, from).routing[from % 6]);
 			if(global().routingMode == 2)
-				m_session->setTrackRoute(t, t % 6 / 2 + 1, false);
+				m_session->setTrackRoute(t, from % 6 / 2 + 1, false);
 			else
 			{
 				const size_t bus = outputs & 2 ? 2 : outputs & 4 ? 3 : 0;
@@ -1092,8 +1210,9 @@ namespace mdNative
 		s.setMmPatternTranspose(_pattern.patternTranspose + _part.transpose + m_multiTranspose);
 		for(size_t n = 0; n < g_tracks; ++n)
 		{
-			const auto& pattern = part(_pattern, n);
-			const auto t = n % 6;
+			const size_t from = m_source[n];
+			const auto& pattern = part(_pattern, from);
+			const auto t = from % 6;
 			if(!_blank)
 			{
 				s.clearStepTrigs(n);
@@ -1101,10 +1220,10 @@ namespace mdNative
 			}
 			s.setPatternLength(n, length);
 			s.setTrackSwingOwn(n, true);
-			s.setMmTranspose(n, pattern.transpose.track[t] + _part.tracks[n], pattern.transpose.scale[t], pattern.transpose.key[t]);
+			s.setMmTranspose(n, pattern.transpose.track[t] + _part.tracks[from], pattern.transpose.scale[t], pattern.transpose.key[t]);
 			const auto& a = pattern.arp;
 			fna::MmArp arp;
-			arp.mode = a.mode[t];
+			arp.mode = from == n ? a.mode[t] : 0;
 			arp.play = a.playOjmp[t] & 7;
 			arp.ojmp = (a.playOjmp[t] >> 3) & 15;
 			arp.range = a.range[t];
@@ -1121,8 +1240,8 @@ namespace mdNative
 	// The locks of one track. The rows follow the set bits of the masks, track by track.
 	void Monomachine::writeLocks(const Pattern& _all, const size_t _track, const size_t _start, const size_t _length)
 	{
-		const auto& pattern = part(_all, _track);
-		const auto last = _track % 6;
+		const auto& pattern = part(_all, m_source[_track]);
+		const auto last = m_source[_track] % 6u;
 		size_t row = 0;
 		for(size_t t = 0; t <= last; ++t)
 			for(uint8_t page = 0; page < Pattern::g_pages; ++page)
@@ -1147,16 +1266,26 @@ namespace mdNative
 	void Monomachine::writeTrack(const Pattern& _all, const size_t _track, const size_t _start, const size_t _length)
 	{
 		using L = fna::LockParameter;
-		const auto& pattern = part(_all, _track);
-		const auto t = _track % 6;
+		const auto& pattern = part(_all, m_source[_track]);
+		const auto t = m_source[_track] % 6u;
 		auto& s = *m_session;
 		const auto at = [&](const size_t _n) { return _start + _n % _length; };
 		const auto lock = [&](const size_t _n, const L _id, const size_t _value) { s.setStepLock(_track, _n, _id, static_cast<float>(_value), true); };
 		// a step with an envelope or with none (a trigless trig: its note and its locks); what it does not start runs on
 		const auto trigs = pattern.amp[t] | pattern.filter[t] | pattern.lfo[t] | pattern.pitch[t];
+		// a chord's voice k plays the chords' notes k; the arpeggiator plays a chord on the track itself
+		const auto voice = m_source[_track] == _track ? size_t{0} : static_cast<size_t>(std::find(m_voices.begin(), m_voices.end(), _track) - m_voices.begin());
+		const auto chordNote = [&](const size_t _step)
+		{
+			size_t left = pattern.arp.mode[t] || !ed::mmStepSet(pattern.chord[t], _step) ? 0 : voice;
+			for(size_t i = 0; left && i < std::min<size_t>(pattern.chordNoteCount, Pattern::g_chordNoteCapacity); ++i)
+				if(const auto e = ed::mmNoteEntry(pattern.chordNotes[i]); e.track == t && e.step == _step && !--left)
+					return e.note;
+			return Pattern::g_noNote;
+		};
 		for(size_t n = 0; n < _length; ++n)
 		{
-			const bool trig = ed::mmStepSet(trigs, at(n));
+			const bool trig = ed::mmStepSet(trigs, at(n)) && (!voice || chordNote(at(n)) <= 127);
 			s.setPatternStep(_track, n, trig);
 			s.setStepVelocity(_track, n, g_trigVelocity);
 			s.setStepSlide(_track, n, ed::mmStepSet(pattern.slide[t], at(n)));
@@ -1165,7 +1294,7 @@ namespace mdNative
 				continue;
 			s.setStepTrigMask(_track, n, static_cast<uint8_t>((ed::mmStepSet(pattern.amp[t], at(n)) ? 1 : 0) | (ed::mmStepSet(pattern.filter[t], at(n)) ? 2 : 0)
 				| (ed::mmStepSet(pattern.lfo[t], at(n)) ? 4 : 0)));
-			uint8_t note = Pattern::g_noNote;
+			uint8_t note = voice ? chordNote(at(n)) : Pattern::g_noNote;
 			for(size_t back = 0; back < _length && note > 127; ++back)
 				note = pattern.notes[t][at(n + _length - back)];
 			lock(n, L::MmNote, note > 127 ? 60 : note);
@@ -1180,20 +1309,32 @@ namespace mdNative
 						break;
 					}
 					if(ed::mmStepSet(trigs, at(n + k)))
+					{
+						if(voice)
+							lock(n, L::MmNoteLength, k);	// the next note ends the whole chord
 						break;
+					}
 				}
-			if(!ed::mmStepSet(pattern.chord[t], at(n)))
+			if(voice || !ed::mmStepSet(pattern.chord[t], at(n)))
 				continue;
-			size_t voice = 0;
-			for(size_t i = 0; i < std::min<size_t>(pattern.chordNoteCount, Pattern::g_chordNoteCapacity) && voice < 5; ++i)
+			size_t others = 0;
+			for(size_t i = 0; i < std::min<size_t>(pattern.chordNoteCount, Pattern::g_chordNoteCapacity) && others < 5; ++i)
 				if(const auto e = ed::mmNoteEntry(pattern.chordNotes[i]); e.track == t && e.step == at(n))
-					lock(n, static_cast<L>(static_cast<unsigned>(L::MmChord1) + voice++), e.note);
+					lock(n, static_cast<L>(static_cast<unsigned>(L::MmChord1) + others++), e.note);
 		}
+	}
+
+	void Monomachine::playingVoicesChanged()
+	{
+		applyTracks();
+		writePattern(m_patterns[m_pattern], playingPart(), false);
 	}
 
 	// The pattern that plays was edited: it plays on with the new steps.
 	void Monomachine::playingPatternChanged()
 	{
+		if(chooseVoices())
+			applyTracks();
 		writePattern(m_patterns[m_pattern], playingPart(), false);
 	}
 
@@ -1223,6 +1364,8 @@ namespace mdNative
 	// A pattern behind the one that plays, with its kit.
 	void Monomachine::stage(const uint8_t _slot, const Part& _part)
 	{
+		if(chooseVoices())
+			playingVoicesChanged();
 		const auto& p = m_patterns[_slot];
 		const auto kit = static_cast<uint8_t>(p.kit & 0x7f);
 		m_session->stagePattern(false);
@@ -1413,6 +1556,8 @@ namespace mdNative
 		m_pattern = m_song.rows[static_cast<size_t>(_row)].pattern();
 		if((m_patterns[m_pattern].kit & 0x7f) != m_kitSlot)
 			loadKit(m_patterns[m_pattern].kit & 0x7f);
+		if(chooseVoices())
+			applyTracks();
 		writePattern(m_patterns[m_pattern], partOf(_row), false);
 		rowBegins();
 	}
@@ -1456,6 +1601,8 @@ namespace mdNative
 			m_pattern = static_cast<uint8_t>(m_queued);
 			m_queued = -1;
 		}
+		if(chooseVoices())
+			playingVoicesChanged();
 		m_clock.restart();	// another speed counts other clocks
 	}
 
@@ -1734,7 +1881,7 @@ namespace mdNative
 		if(!m_songMode)
 		{
 			m_part = {};
-			writePattern(m_patterns[m_pattern], m_part, false);
+			playingPatternChanged();
 		}
 		else if(m_position < 0)
 		{
@@ -2154,7 +2301,7 @@ namespace mdNative
 			kitChanged();
 		}
 		applyTune();
-		writePattern(m_patterns[m_pattern], {}, false);
+		playingPatternChanged();
 		setTempo(m_tempo);
 		settle();
 		return true;

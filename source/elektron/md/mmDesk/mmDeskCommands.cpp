@@ -3,6 +3,7 @@
 #include "mmDeskMachineParts.h"
 
 #include "elektronData/mmCommands.h"
+#include "elektronData/mmVoices.h"
 
 #include <cmath>
 
@@ -736,7 +737,7 @@ namespace mmDesk
 	// the one that plays; sent again while POLY is on, the TRACK key moves POLY there (measured; the first chord on the
 	// new track can come out as one note, the next ones are chords: the firmware's, CC 123 or POLY off and on first do
 	// not change it).
-	Outcome MmMachine::cmdPoly(const Value& _m, const Documents&)
+	Outcome MmMachine::cmdPoly(const Value& _m, const Documents& _view)
 	{
 		const bool poly = flag(_m, "on");
 		std::string note;
@@ -754,6 +755,9 @@ namespace mmDesk
 		m_port.sendSysex(ed::mmSetStatus(ed::MmStatus::Poly, poly ? 1 : 0));
 		m_port.sendSysex(ed::mmStatusRequest(ed::MmStatus::Poly));
 		m_expectPoly = deskCore::FieldExpectation<bool>::sent(poly, clock());
+		if(poly && note.empty() && m_profile.tracks > 6)
+			if(const auto voices = polyVoices(_view, num(_m, "t", focusInMemory().value_or(-1))); voices < static_cast<int>(ed::g_mmChordVoices))
+				note = voices > 1 ? std::to_string(voices) + " notes at once: the other tracks are in use." : "One note at a time: every other track is in use.";
 		return note.empty() ? ok() : ok(note);
 	}
 

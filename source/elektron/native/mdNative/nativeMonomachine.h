@@ -197,7 +197,13 @@ namespace mdNative
 		void applyTrack(size_t _track);
 		void applyPage(size_t _track, size_t _page);
 		void applyRouting();
-		bool silent(const size_t _track, const uint32_t _mutes) const { return (_mutes & muteBit(_track)) || (m_poly && _track != m_track); }
+		void applyTracks();
+		// Chords (elektronData/mmVoices.h): free tracks play the notes of the track in focus with its sound.
+		bool chooseVoices();
+		void chordNote(uint8_t _note, uint8_t _velocity);
+		void chordLevel();
+		double levelOf(size_t _track) const;
+		bool silent(const size_t _track, const uint32_t _mutes) const { return (_mutes & muteBit(m_source[_track])) != 0; }
 		void applyMutes();
 		void applyTune();
 		void setParam(size_t _track, uint8_t _page, uint8_t _index, uint8_t _value);
@@ -209,6 +215,8 @@ namespace mdNative
 		void selectPattern(uint8_t _slot);
 		void stage(uint8_t _slot, const Part& _part);
 		void playingPatternChanged();
+		void playingVoicesChanged();
+		void joystickMoved(size_t _track);
 		Part partOf(int _row) const;
 		Part playingPart() const;
 		void cueRow(int _row);
@@ -310,6 +318,16 @@ namespace mdNative
 		std::vector<Recorded> m_recorded;	// notes played ahead of their step: the engine gets them once it has passed
 
 		std::array<std::bitset<128>, g_tracks> m_held;	// the notes MIDI holds
+		std::array<uint8_t, g_tracks> m_source{};	// whose sound and notes a track plays: its own, or as a voice of a chord
+		std::vector<uint8_t> m_voices;				// the tracks that play chords, the one in focus first; empty without POLY
+		struct Voice
+		{
+			int note = -1;			// that a key holds
+			uint32_t used = 0;		// the higher, the later
+		};
+		std::array<Voice, g_tracks> m_voice{};		// by track
+		uint32_t m_voiceUses = 0;
+		size_t m_chord = 0;			// the most keys held since the last pause, for the level
 		// The notes a track's arpeggiator turns into a run.
 		struct Held
 		{

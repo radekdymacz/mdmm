@@ -455,6 +455,7 @@
 <p>The editor follows the machine: press <kbd class="gd-key">[TRACK]</kbd> on the machine in poly mode, or switch poly mode on there, and that track is selected and shown as the poly track. If the machine is busy taking a dump, the editor cannot press <kbd class="gd-key">[TRACK]</kbd>: the page says so and keeps the track the machine plays.</p>
 <p>On the <b class="gd-ui">Perform</b> workspace the <b class="gd-light">&lt;MODE&gt;</b> field in the second line of the LCD reads POLY while the mode is on. Click <b class="gd-ui">Auto track</b> to leave it.</p>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>Over a MIDI cable the editor cannot press <kbd class="gd-key">[TRACK]</kbd>. Press it on the machine: poly mode plays the track in focus there.</p></aside>
+<p>On the built-in engine, which has 16 tracks, the other tracks play on. A chord uses the tracks that have no notes in the pattern, 7 to 16 first, with the sound of the poly track; the sounds of those tracks in the kit stay as they are. A chord has up to six notes, fewer when fewer tracks are free. The × number on the poly track says how many.</p>
 </div></section>
 <section class="gd-sec" id="multi-trig-mode">
 <aside class="gd-margin"><span class="gd-ref"><span>MM manual p.1-15</span></span></aside>
@@ -1205,7 +1206,7 @@
 <p>In poly mode all six engines play the track in focus, with six voices. The sequencer then plays the chord notes of that track's trigs as chords. Out of poly mode a trig plays only its first note.</p>
 <ol class="gd-steps"><li>Press <kbd class="gd-key">[4]</kbd>.</li><li>Select the track with the keys T1 to T6.</li><li>In the <b class="gd-ui">Keyboard</b> bar, click <b class="gd-ui">Poly</b>. The machine's poly mode is on, on that track.</li><li>Click another numbered key. Poly mode moves to that track.</li><li>Click <b class="gd-ui">Pattern</b>. The rail marks the poly track ×6 and dims the others.</li><li>On <b class="gd-ui">Perform</b>, click <b class="gd-ui">Auto track</b> to switch poly mode off.</li></ol>
 <figure class="gd-shot"><img src="/guide/shots/mm-perform-poly.webp" width="1440" height="924" alt="Poly mode on track 3"><figcaption>Poly mode on track 3</figcaption></figure>
-<p>The other five tracks are silent until you leave poly mode. The line under the keyboard modes says so, and on <b class="gd-ui">Pattern</b> the rail dims those tracks and marks the poly track ×6. Chapter 5 describes poly mode.</p>
+<p>On the machine and its ROM engine, the other five tracks are silent until you leave poly mode; on the built-in engine they play on. The line under the keyboard modes says so, and on <b class="gd-ui">Pattern</b> the rail dims those tracks and marks the poly track ×6. Chapter 5 describes poly mode.</p>
 </div></section>
 </article>
 <article class="gd-chapter" id="c16" style="page: c16">
