@@ -13,6 +13,13 @@ let bad = 0;
 const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + n, x); };
 
 function inPage() {
+	/* Chrome's rule, also where a test's browser lets the page through: no sound before the first click or key */
+	const Real = AudioContext; let used = false;
+	for (const t of ["pointerdown", "keydown"]) addEventListener(t, e => { if (e.isTrusted) used = true; }, true);
+	window.AudioContext = class extends Real {
+		constructor(...a) { super(...a); if (!used) super.suspend(); }
+		resume() { return used ? super.resume() : new Promise(() => { }); }
+	};
 	const k = AudioNode.prototype.connect;
 	AudioNode.prototype.connect = function (d, ...a) {
 		if (d === this.context.destination && !(this instanceof GainNode)) { const an = this.context.createAnalyser(); an.fftSize = 8192; k.call(this, an); window.__an = an; }
@@ -59,17 +66,20 @@ function wav() {
 	let visits = 0;
 	const open = async () => {
 		const p = await c.newPage();
-		p.on("console", m => { if (m.type() !== "log") log.push(m.type() + ": " + m.text().slice(0, 400)); });
+		p.on("console", m => { if (m.type() !== "log" && !/AudioContext was not allowed/.test(m.text())) log.push(m.type() + ": " + m.text().slice(0, 400)); });
 		p.on("pageerror", e => log.push("PAGEERROR " + String(e.stack || e).slice(0, 500)));
-		await p.goto(url); await p.waitForFunction(() => window.mdmmWeb && window.mdmmWeb.state.waiting); await p.waitForTimeout(800);
+		await p.goto(url); await p.waitForFunction(() => window.mdmmWeb && window.gm);
 		await p.evaluate(listen);
-		await p.screenshot({ path: D + which + "-waits.png" });
-		if (visits++) await p.keyboard.press("Space"); else await p.mouse.click(300, 700);	/* the first click or key starts it, and does nothing else */
+		/* it opens by itself; the first click or key starts the sound */
 		await p.waitForFunction(() => window.__mach && window.__mach.lifecycle === "ready", null, { timeout: 15000 });
+		ck("opens without a click, no sound yet", await p.evaluate(() => mdmmWeb.state.audio === "suspended" && !mdmmWeb.state.waiting));
+		await p.screenshot({ path: D + which + "-opens.png" });
+		if (visits++) await p.keyboard.press("Shift"); else await p.mouse.click(1230, 170);
+		await p.waitForFunction(() => mdmmWeb.state.audio === "running", null, { timeout: 5000 });
 		await p.waitForTimeout(5000);
 		return p;
 	};
-	let p = await open(); ck("a click starts it", true);
+	let p = await open();
 	const key = () => p.evaluate(() => JSON.stringify(Object.values(window.__docs).filter(x => x.kind === "pattern" && JSON.stringify(x).includes('"slot":0,')).map(x => x.doc)));
 	const before = await key();
 	console.log("     docs", await p.evaluate(() => Object.keys(window.__docs).slice(0, 3).join(" ")), before.length);
@@ -121,7 +131,7 @@ function wav() {
 		ck("a dropped sample is in its slot", w[0] === false && /^BEEP/i.test(w[1]) && w[2] === 8000, JSON.stringify(w) + " " + await p.evaluate(() => document.querySelector("#toast").innerText));
 		sample = w;
 	}
-	await p.waitForTimeout(6000); const kept = await key(); await p.close(); p = await open(); ck("a key starts it, and only that", !(await p.evaluate(() => window.mdmmWeb.state.playing)));
+	await p.waitForTimeout(6000); const kept = await key(); await p.close(); p = await open();
 	ck("the pattern is there after a new visit", (await key()) === kept);
 	if (sample) ck("so is the sample", JSON.stringify(await slot()) === JSON.stringify(sample));
 	ck("factory reset", (await p.evaluate(() => window.__cmd({ op: "memoryFactory" }))).ok); await p.waitForTimeout(3000); ck("factory pattern is back", (await key()) === before);

@@ -2,8 +2,9 @@
 /* Both desktop editors in one page (doc/modern-ux/WEB.md). Each editor is the single page as it is, in a frame: the pages
    use the same names for different things. This page has what they share:
      the module and the audio context (one worklet scope, so both machines can take packets at the same instant)
-     the switch: which editor is in front. It stands where the page's name is (page/mdmmWeb.js draws it)
-     the sync, on by default: one tempo, one start and stop, one pattern number. A setting in each editor's menus.
+     the two tabs along the top: which editor is in front
+     the sync, on by default: one tempo, one start and stop, one pattern number. Its setting is in the TEMPO window and the menus.
+     files with both machines: SysEx and projects
    A frame's page/mdmmWeb.js has a side of it as MDMM_WEB.pair, and gives its own commands in join(). */
 window.Pair = (() => {
 	const W = window.MDMM_WEB, NAMES = ["Machinedrum", "Monomachine"], KEY = "mdmm-pair", QUIET_MS = 250, OWN = 1e9;
@@ -16,16 +17,40 @@ window.Pair = (() => {
 	const blank = () => ({ patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} });
 	const both = () => sides[0] && sides[1] && sides[0].up && sides[1].up;
 
-	/* ---------- the switch ---------- */
+	/* ---------- the tabs ---------- */
+	const bar = document.querySelector("#tabs"), keys = [...bar.querySelectorAll("button")], waking = { until: 0 };
+	keys.forEach((b, i) => {
+		b.addEventListener("click", () => show(i));
+		b.addEventListener("keydown", e => { if (["ArrowLeft", "ArrowRight", "`"].includes(e.key)) { e.preventDefault(); show(1 - front, false); keys[front].focus(); } });
+	});
+	/* the first click may be on a tab; no ticks for a moment then, as in page/mdmmWeb.js */
+	for (const type of ["pointerdown", "mousedown", "keydown", "pointerup", "touchend", "click"]) addEventListener(type, () => { if (ctx && ctx.state !== "running") { waking.until = Date.now() + 500; ctx.resume().catch(() => { }); } }, true);
+	/* A site that has this page in a frame can draw the tabs itself, in a bar of its own: {mdmm: "bar", on: false} takes these away,
+	   {mdmm: "show", side: 0 or 1} changes, and it hears {mdmm: "tabs", front, playing: [MD, MM]} */
+	const tell = () => { if (parent !== window) parent.postMessage({ mdmm: "tabs", names: NAMES, front, playing: sides.map(s => !!(s && s.playing)) }, "*"); };
+	addEventListener("message", e => {
+		const m = e.data;
+		if (parent === window || e.source !== parent || !m) return;
+		if (m.mdmm === "bar") { document.body.classList.toggle("nobar", m.on === false); tell(); }
+		else if (m.mdmm === "show" && (m.side === 0 || m.side === 1)) show(m.side);
+	});
+	/* the editors' letters and paper, from their own page: the tab in front is one with it */
+	function dress(f) {
+		const d = f.contentDocument, look = document.createElement("style");
+		look.textContent = [...d.styleSheets].flatMap(s => [...s.cssRules]).filter(x => x.type === CSSRule.FONT_FACE_RULE && /Barlow/.test(x.style.fontFamily)).slice(0, 2).map(x => x.cssText).join("\n");
+		document.head.appendChild(look);
+	}
 	function show(i, focus = true) {
 		front = i; keep();
+		keys.forEach((b, n) => { b.setAttribute("aria-selected", String(n === i)); b.tabIndex = n === i ? 0 : -1; });
+		tell();
 		frames.forEach((f, n) => f.classList.toggle("on", n === i));
 		document.title = NAMES[i] + " Editor";
 		if (focus) frames[i].contentWindow.focus();
 		for (const s of sides) if (s) s.api.shown(s.i === i);
 	}
 
-	/* ---------- the sound: one context, opened inside the first click ---------- */
+	/* ---------- the sound: one context for both, made with the page; the first click or key starts it ---------- */
 	async function add(code) {	/* as in page/mdmmWeb.js: a page from a file takes only data:, a site's rules may take only blob: */
 		try { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
 		catch (_) { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); }
@@ -33,15 +58,13 @@ window.Pair = (() => {
 	function sound(rate) {
 		if (!ctx) {
 			ctx = new AudioContext({ sampleRate: rate, latencyHint: "interactive" });
-			const resumed = ctx.resume();
 			/* two machines together can go over full scale: caught at the end by mdmm-limit (mdmmWorklet.js), below that nothing changes */
 			out = ctx.createGain();
 			const end = node => { out.connect(node); node.connect(ctx.destination); }, press = () => {
 				const c = ctx.createDynamicsCompressor();
 				c.threshold.value = -1; c.knee.value = 0; c.ratio.value = 20; c.attack.value = .001; c.release.value = .08; end(c);
 			};
-			added = ctx.audioWorklet ? add(W.worklet()).then(() => { end(new AudioWorkletNode(ctx, "mdmm-limit", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] })); return resumed; }) : Promise.resolve(press());
-			for (const s of sides) if (s) s.api.begin();	/* the other editor starts with the same click */
+			added = ctx.audioWorklet ? add(W.worklet()).then(() => { end(new AudioWorkletNode(ctx, "mdmm-limit", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] })); }) : Promise.resolve(press());
 		}
 		return { ctx, out, ready: added };
 	}
@@ -176,6 +199,7 @@ window.Pair = (() => {
 	function hear(s, messages) {
 		return messages.filter(m => {
 			switch (m.type) {
+			case "syxPreview": case "syxProgress": part(s, m); break;
 			case "result": case "ask": {
 				const id = m.id, r = m.type === "result" && s.waits.get(id);
 				if (m.type === "ask") { s.asked = 1; if (s.i !== front) show(s.i); }	/* a question of the machine behind has to be seen */
@@ -197,7 +221,7 @@ window.Pair = (() => {
 				const now = performance.now(), same = s.playing === !!m.playing;
 				s.playing = !!m.playing; s.step = m.playing ? m.step : -1;
 				step();
-				if (!same) for (const x of sides) if (x) x.api.lights(sides.map(y => !!(y && y.playing)));
+				if (!same) { keys[s.i].classList.toggle("plays", s.playing); tell(); }
 				/* the editor behind draws its playhead a few times a second only: the one in front has the time */
 				if (s.i === front || !same || now - s.shownAt > QUIET_MS) { s.shownAt = now; return true; }
 				return false;
@@ -209,16 +233,88 @@ window.Pair = (() => {
 	}
 	function tempo(s, v) { v = Math.round(v * 10) / 10; if (v !== s.bpm) { s.bpm = v; evenLater(); } }
 
+	/* ---------- files with both machines ---------- */
+	/* A .syx holds messages one after another, each with its machine in its head: F0 00 20 3C 02 the Machinedrum's, 03 the
+	   Monomachine's. A machine passes over the other's, so one file can have both */
+	const SLOTS = [{ kit: 64, pattern: 128, song: 32, global: 8 }, { kit: 128, pattern: 128, song: 24, global: 8, wave: 64 }];
+	const stamp = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}`; };
+	/* the same choice for a machine: only its own kinds, the ranges within its slots; null: nothing of it is there */
+	function askFor(i, req) {
+		if (!req.kinds) return req;
+		const kinds = req.kinds.filter(k => SLOTS[i][k] && (!req.ranges[k] || req.ranges[k][0] < SLOTS[i][k]));
+		return kinds.length ? { kinds, ranges: Object.fromEntries(kinds.filter(k => req.ranges[k]).map(k => [k, [req.ranges[k][0], Math.min(req.ranges[k][1], SLOTS[i][k] - 1)]])) } : null;
+	}
+	async function exportBoth(s, req) {
+		const got = [];
+		for (const x of sides) { const r = askFor(x.i, req); got.push(r && await x.api.exportSyx(r)); }
+		const have = got.filter(Boolean);
+		if (!have.length) return "There was nothing to export.";
+		const what = req.playing ? sides.every(x => x.pat === s.pat) && req.playing.includes("pattern") ? name(s.pat) : "playing " + stamp() : stamp();
+		const all = new Uint8Array(have.reduce((n, g) => n + g.bytes.length, 0)); let at = 0;
+		for (const g of have) { all.set(g.bytes, at); at += g.bytes.length; }
+		const file = `${have.length > 1 ? "MD + MM" : NAMES[got.findIndex(Boolean)]} ${what}.syx`;
+		s.api.saveAs(file, all);
+		return have.length > 1 ? `${file}: both machines in one file.` : `${file}: the ${NAMES[got.findIndex(g => !g)]} had nothing to export.`;
+	}
+	/* the messages of each machine; those of neither (a sample dump) are the Machinedrum's */
+	function split(b) {
+		const parts = [[], []], seen = [false, false];
+		for (let at = 0; at < b.length;) {
+			const from = b.indexOf(0xf0, at); if (from < 0) break;
+			let to = b.indexOf(0xf7, from); to = to < 0 ? b.length : to + 1;
+			const own = b[from + 1] === 0 && b[from + 2] === 0x20 && b[from + 3] === 0x3c && (b[from + 4] === 2 || b[from + 4] === 3), i = own ? b[from + 4] - 2 : 0;
+			if (own) seen[i] = true;
+			parts[i].push(b.subarray(from, to)); at = to;
+		}
+		return parts.map((p, i) => { if (!seen[i]) return null; const all = new Uint8Array(p.reduce((n, x) => n + x.length, 0)); let at = 0; for (const x of p) { all.set(x, at); at += x.length; } return all; });
+	}
+	/* a file that is being imported on both: each editor has its part in its own window */
+	let files = null;
+	function openSyx(s, file, bytes) {
+		files = null;
+		const [md, mm] = split(bytes);
+		if (md && mm) {
+			files = { both: true, going: false, parts: [null, null], text: i => files.parts[i] };
+			sides[0].api.openSyx(file, md); sides[1].api.openSyx(file, mm);
+			return;
+		}
+		const to = md ? sides[0] : mm ? sides[1] : s;
+		if (to !== s) show(to.i);	/* the other machine's file */
+		to.api.openSyx(file, bytes);
+	}
+	/* what an editor says about its part, for the line in the other's window */
+	function part(s, m) {
+		if (!files) return;
+		if (m.type === "syxPreview") files.parts[s.i] = m.ok ? ["kit", "pattern", "song", "global"].filter(k => (m.items[k] || []).length).map(k => `${m.items[k].length} ${k}${m.items[k].length > 1 ? "s" : ""}`).join(", ") || "settings" : m.text;
+		else files.parts[s.i] = m.text || files.parts[s.i];
+		for (const x of sides) setTimeout(() => x.api.filesChanged(), 0);
+	}
+	function importBoth(s, check) {
+		if (!files || files.going || !files.both) return;
+		files.going = true;
+		sides[1 - s.i].api.startImport(check);
+	}
+	function dropFiles(s) { if (!files || files.going) return; files = null; sides[1 - s.i].api.closeImport(); }
+	/* a project of both, or of one machine */
+	function load(s, all) {
+		const mine = all.filter(p => NAMES.includes(p.machine));
+		if (!mine.length) { s.api.alert("This project is for another machine."); return; }
+		for (const p of mine) sides[NAMES.indexOf(p.machine)].api.load(p);
+		if (mine.length === 1) show(NAMES.indexOf(mine[0].machine));
+	}
+
 	const side = i => ({
-		i, names: ["MD", "MM"],
+		i, names: NAMES, waking,
 		module: () => compiled = compiled || W.wasm().then(b => WebAssembly.compile(b)),
 		sound, node: o => new AudioWorkletNode(ctx, "mdmm-machine", o),
 		join(api) {
 			sides[i] = { i, api, waits: new Map(), docs: blank(), machine: null, up: false, playing: false, step: -1, pat: 0, next: null, kit: 0, edited: false, song: false, bpm: 0, asked: 0, shownAt: 0 };
 			api.synced(sync); api.shown(front === i);
-			if (ctx) api.begin();
 		},
 		takes: m => takes(sides[i], m), take: m => take(sides[i], m), hear: m => hear(sides[i], m),
+		apis: () => sides.map(s => s.api), load: all => load(sides[i], all),
+		exportBoth: req => exportBoth(sides[i], req), openSyx: (file, bytes) => openSyx(sides[i], file, bytes), get files() { return files; },
+		importBoth: check => importBoth(sides[i], check), dropFiles: () => dropFiles(sides[i]),
 		show, other: () => show(1 - i), setSync, get inFront() { return front === i; },
 		midi() { for (const s of sides) if (s && s.i !== i) s.api.midi(); }
 	});
@@ -227,7 +323,9 @@ window.Pair = (() => {
 		pages.forEach((html, i) => {
 			const f = document.createElement("iframe");
 			f.title = NAMES[i] + " Editor"; f.allow = "autoplay; midi; microphone";
+			f.id = "editor-" + i; f.setAttribute("role", "tabpanel"); f.setAttribute("aria-labelledby", keys[i].id);
 			f.srcdoc = html;
+			if (!i) f.addEventListener("load", () => dress(f));
 			frames.push(f); document.body.appendChild(f);
 		});
 		show(front, false);

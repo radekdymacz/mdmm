@@ -7,10 +7,24 @@
      its own, as it is; this page has the sound, the switch and the sync. scripts/mdmm-web.mjs puts it together. -->
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#d9dad5}
-iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}
+iframe{position:absolute;top:36px;left:0;width:100%;height:calc(100% - 36px);border:0;visibility:hidden}
 iframe.on{visibility:visible}
+#tabs{position:absolute;inset:0 0 auto;height:36px;box-sizing:border-box;display:flex;align-items:flex-end;gap:4px;padding:0 14px;background:#171716}
+#tabs button{position:relative;display:flex;align-items:center;gap:10px;height:28px;min-width:176px;padding:0 18px 0 14px;border:0;border-radius:6px 6px 0 0;background:#2b2b29;color:#b4b4ac;font:600 14px/1 "Barlow Condensed",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+#tabs button:hover{background:#3a3a37;color:#efefea}
+#tabs button[aria-selected=true]{height:31px;background:#d9dad5;color:#1b1b1b;cursor:default}
+/* the tab in front runs out into the editor below */
+#tabs button[aria-selected=true]::before,#tabs button[aria-selected=true]::after{content:"";position:absolute;bottom:0;width:6px;height:6px;background:radial-gradient(circle at 0 0,transparent 5.5px,#d9dad5 6px)}
+#tabs button[aria-selected=true]::before{left:-6px}
+#tabs button[aria-selected=true]::after{right:-6px;transform:scaleX(-1)}
+#tabs button:focus-visible{outline:2px solid #ff5a36;outline-offset:-4px}
+#tabs i{width:7px;height:7px;border-radius:50%;background:#7a2a20}
+#tabs .plays i{background:#ff4a30;box-shadow:0 0 6px 1px #ff4a30}
+.nobar #tabs{display:none}
+.nobar iframe{top:0;height:100%}
 </style>
 </head>
 <body>
+<div id="tabs" role="tablist" aria-label="Editor"><button type="button" role="tab" id="tab-0" aria-controls="editor-0" title="Machinedrum Editor (key `)"><i></i>Machinedrum</button><button type="button" role="tab" id="tab-1" aria-controls="editor-1" title="Monomachine Editor (key `)"><i></i>Monomachine</button></div>
 </body>
 </html>
