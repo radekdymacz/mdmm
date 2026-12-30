@@ -480,6 +480,205 @@ namespace
 		check(rig.md.chain().length == 0 && rig.md.status().pattern == 2, "one key is a pattern, banks A-D again");
 	}
 
+	// Asked for at any moment, a pattern change comes: at this end, or one pass later when the pattern's last tick has begun.
+	// Until then the status names the pattern that plays, not the one that waits. Mutes meet the bar line too.
+	void lastMoment()
+	{
+		constexpr double step = 44100.0 / 8;
+		const auto kick = [](const uint8_t _slot, const std::vector<int>& _steps)
+		{
+			auto p = blankPattern(_slot);
+			p.length = 16;
+			for(const int s : _steps)
+				p.trigs[0] |= 1ull << s;
+			return ed::encodeMdPattern(p);
+		};
+		// plays pattern 3 until _before frames ahead of its second pass
+		const auto played = [&](Rig& _rig, const std::vector<int>& _steps, const double _before)
+		{
+			_rig.send(kick(3, _steps));
+			_rig.send(kick(4, _steps));
+			_rig.send(ed::mdSetTempo(120 * 24));
+			_rig.send(ed::mdLoadPattern(3));
+			_rig.run(256);
+			_rig.md.pressKey("play");
+			for(size_t steps = 0; steps < 16; steps += _rig.md.status().step == 15 ? 16 : 0)
+				_rig.run(64, {}, 64);
+			_rig.run(static_cast<size_t>((step - _before) / 64) * 64, {}, 64);
+		};
+		for(const double before : {5000.0, 2500.0, 1300.0, 440.0, 200.0, 70.0})
+		{
+			Rig rig;
+			played(rig, {}, before);
+			rig.send(ed::mdLoadPattern(4));
+			std::vector<int> shown;
+			size_t frames = 0, changed = 0;
+			rig.run(static_cast<size_t>(step * 40), [&]
+			{
+				frames += 64;
+				if(const auto s = rig.md.status(); shown.empty() || shown.back() != s.pattern)
+				{
+					shown.push_back(s.pattern);
+					changed = frames;
+				}
+			}, 64);
+			const bool soon = changed < static_cast<size_t>(step * 2);
+			check(shown.back() == 4 && shown.size() <= 2, "the change comes and is shown once, " + std::to_string(before));
+			check(soon == (before > 1200), "in time for this end until its last tick, " + std::to_string(before));
+		}
+		for(const double before : {5000.0, 2500.0, 500.0})
+		{
+			Rig rig;
+			played(rig, {0}, step);
+			rig.send({0xb0, 12, 1});
+			rig.run(static_cast<size_t>((step - before) / 64) * 64, {}, 64);
+			rig.send({0xb0, 12, 0});
+			rig.run(static_cast<size_t>(before), {}, 64);
+			check(db(rig.run(4096)) > -50, "a track unmuted in the last step is heard on the one, " + std::to_string(before));
+		}
+		// a song row's mutes hold for its first step, and end before the next row's
+		Rig rig;
+		rig.send(ed::mdSetTempo(120 * 24));
+		rig.send(kick(3, {0}));
+		ed::MdSong s;
+		s.position = 2;
+		s.rows.clear();
+		for(const int mutes : {0, 1, 0, -1})
+		{
+			ed::MdSongRow r;
+			r.pattern = mutes < 0 ? ed::MdSongRow::g_endRow : uint8_t(3);
+			r.end = mutes < 0 ? 0 : 16;
+			r.mutes = static_cast<uint16_t>(std::max(mutes, 0));
+			s.rows.push_back(r);
+		}
+		rig.send(ed::encodeMdSong(s));
+		rig.send(ed::mdLoadSong(2));
+		rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 1));
+		rig.run(4096);
+		rig.md.pressKey("play");
+		std::string heard;
+		size_t frames = 0;
+		const auto until = [&](const double _step)
+		{
+			const auto count = static_cast<size_t>(_step * step / 64) * 64 - frames;
+			frames += count;
+			return db(rig.run(count, {}, 64));
+		};
+		for(int row = 0; row < 3; ++row)
+		{
+			until(row * 16 - (row ? 0.5 : 0));
+			heard += until(row * 16 + 1.5) > -50 ? '1' : '0';
+		}
+		check(heard == "101", "a row's mutes are its own, from its first step: " + heard);
+	}
+
+	// While it plays: a song that is edited plays on as it is now, and SONG mode begins at the pattern's end.
+	void songChanges()
+	{
+		constexpr size_t step = 44100 / 8;
+		Rig rig;
+		rig.send(ed::mdSetTempo(120 * 24));
+		for(uint8_t i = 0; i < 6; ++i)
+			rig.send(ed::encodeMdPattern(blankPattern(static_cast<uint8_t>(60 + i))));
+		const auto send = [&](const std::vector<std::vector<int>>& _rows)	// pattern, repeats, target
+		{
+			ed::MdSong s;
+			s.position = 2;
+			s.rows.clear();
+			for(const auto& v : _rows)
+			{
+				ed::MdSongRow r;
+				r.pattern = static_cast<uint8_t>(v[0]);
+				r.repeats = static_cast<uint8_t>(v[1]);
+				r.target = static_cast<uint8_t>(v[2]);
+				r.end = 4;
+				s.rows.push_back(r);
+			}
+			s.rows.push_back({});
+			rig.send(ed::encodeMdSong(s));
+		};
+		std::string order;
+		int last = -1, lastStep = -1;
+		const auto play = [&](const double _steps)		// the patterns from their first step, a pass each
+		{
+			rig.run(static_cast<size_t>(_steps * step), [&]
+			{
+				const auto s = rig.md.status();
+				if(!s.playing || (s.step == lastStep && s.pattern == last))
+					return;
+				if(s.step == 0)
+					order += std::to_string(s.pattern - 60);
+				last = s.pattern;
+				lastStep = s.step;
+			}, 64);
+		};
+		const auto start = [&](const std::vector<std::vector<int>>& _rows)
+		{
+			rig.md.pressKey("stop");
+			rig.md.pressKey("stop");
+			send(_rows);
+			rig.send(ed::mdLoadSong(2));
+			rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 1));
+			rig.run(256);
+			order.clear();
+			last = lastStep = -1;
+			rig.md.pressKey("play");
+		};
+		const auto is = [&](const std::string& _order, const std::string& _what) { check(order == _order, _what + ": " + order); };
+		constexpr int loop = ed::MdSongRow::g_loopRow;
+		start({{60, 0, 0}, {61, 0, 0}});
+		play(6);
+		send({{60, 0, 0}, {61, 0, 0}, {62, 0, 0}});
+		play(10);
+		is("012", "a row added behind the last one while that plays");
+		check(!rig.md.status().playing, "then the song ends");
+		start({{60, 0, 0}, {61, 0, 0}, {62, 0, 0}});
+		play(6);
+		send({{63, 0, 0}, {60, 0, 0}, {61, 0, 0}, {62, 0, 0}});
+		play(10);
+		is("012", "a row put in before the one that plays");
+		start({{60, 0, 0}, {61, 0, 0}, {62, 0, 0}});
+		play(2);
+		send({{60, 0, 0}, {62, 0, 0}});
+		play(10);
+		is("02", "the next row taken out");
+		start({{60, 0, 0}, {61, 0, 0}, {62, 0, 0}});
+		play(6);
+		send({{60, 0, 0}, {62, 0, 0}});
+		play(8);
+		is("012", "the row that plays taken out: it ends, the next one follows");
+		start({{60, 0, 0}, {61, 0, 0}});
+		play(2);
+		send({{60, 2, 0}, {61, 0, 0}});
+		play(16);
+		is("0001", "more passes of the row that plays");
+		start({{60, 0, 0}, {61, 0, 0}, {loop, 1, 1}, {62, 0, 0}});
+		play(6);
+		send({{63, 0, 0}, {60, 0, 0}, {61, 0, 0}, {loop, 1, 2}, {62, 0, 0}});
+		play(16);
+		is("0112", "a loop keeps its count");
+
+		// SONG mode while a pattern plays
+		rig.md.pressKey("stop");
+		rig.md.pressKey("stop");
+		send({{61, 0, 0}, {62, 0, 0}});
+		rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 0));
+		rig.send(ed::mdLoadPattern(65));
+		rig.run(256);
+		order.clear();
+		last = lastStep = -1;
+		rig.md.pressKey("play");
+		play(10);
+		rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 1));
+		play(3);
+		check(rig.md.status().pattern == 65 && rig.md.status().step > 10 && rig.statusOf(ed::MdStatus::SequencerMode) == 1, "the pattern plays to its end");
+		play(4);
+		is("51", "then the first row");
+		rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 0));
+		play(18);
+		check(rig.md.status().playing && order.back() == '1', "off again: the pattern of the row plays on, " + order);
+	}
+
 	void song()
 	{
 		Rig rig;
@@ -869,7 +1068,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
-	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"song", song},
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
 		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}};
 	mdNative::setOriginalContentForTest(&g_noContent);

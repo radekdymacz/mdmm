@@ -852,6 +852,115 @@ namespace
 		check(ask(rig, 5).empty(), "a broken dump is refused");
 	}
 
+	// While it plays: a song that is edited plays on as it is now, SONG mode begins at the pattern's end, and a row's mutes
+	// are its own from its first step on, on T1 and on T16.
+	void songChanges()
+	{
+		namespace r = ed::mmSongRow;
+		constexpr size_t step = 44100 / 8;
+		Rig rig;
+		rig.send(ed::mmSetTempo(120));
+		rig.send(ed::encodeMmKit(rig.sine(20)));
+		for(uint8_t i = 0; i < 6; ++i)
+		{
+			auto p = blankMonoPattern(static_cast<uint8_t>(30 + i));
+			p.length = 16;
+			p.kit = 20;
+			p.amp[0] = p.pitch[0] = p.filter[0] = p.lfo[0] = ed::mmStepBit(0);
+			p.notes[0][0] = 72;
+			p.noteOff[0] = ed::mmStepBit(1);
+			rig.send(ed::encodeMmPattern(p));
+		}
+		const auto send = [&](const std::vector<std::vector<int>>& _rows)	// pattern, repeats, target, mutes
+		{
+			ed::MmSong s;
+			s.position = 3;
+			for(auto& row : s.rows)
+				row.bytes[r::g_pattern] = ed::MmSong::g_end;
+			for(size_t i = 0; i < _rows.size(); ++i)
+			{
+				auto& b = s.rows[i].bytes;
+				b = {};
+				b[r::g_pattern] = static_cast<uint8_t>(_rows[i][0]);
+				b[r::g_repeats] = static_cast<uint8_t>(_rows[i][1]);
+				b[r::g_target] = static_cast<uint8_t>(_rows[i][2]);
+				b[r::g_mutes] = static_cast<uint8_t>(_rows[i][3]);
+				b[r::g_length] = 4;
+				b[r::g_tempo] = b[r::g_tempo + 1] = 0xff;
+			}
+			rig.send(ed::encodeMmSong(s));
+		};
+		std::string order;
+		int last = -1, lastStep = -1;
+		const auto play = [&](const double _steps)
+		{
+			return db(rig.run(static_cast<size_t>(_steps * step / 64) * 64, [&]
+			{
+				const auto s = rig.mm.status();
+				if(!s.playing || (s.step == lastStep && s.pattern == last))
+					return;
+				if(s.step == 0)
+					order += std::to_string(s.pattern - 30);
+				last = s.pattern;
+				lastStep = s.step;
+			}, 64));
+		};
+		const auto start = [&](const std::vector<std::vector<int>>& _rows)
+		{
+			rig.mm.stop();
+			rig.mm.stop();
+			send(_rows);
+			rig.send(ed::mmLoadSong(3));
+			rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 1));
+			rig.run(256);
+			order.clear();
+			last = lastStep = -1;
+			rig.mm.play();
+		};
+		const auto is = [&](const std::string& _order, const std::string& _what) { check(order == _order, _what + ": " + order); };
+		start({{30, 0, 0, 0}, {31, 0, 0, 0}});
+		play(6);
+		send({{30, 0, 0, 0}, {31, 0, 0, 0}, {32, 0, 0, 0}});
+		play(10);
+		is("012", "a row added behind the last one while that plays");
+		check(!rig.mm.status().playing, "then the song ends");
+		start({{30, 0, 0, 0}, {31, 0, 0, 0}, {ed::MmSong::g_loop, 1, 1, 0}, {32, 0, 0, 0}});
+		play(6);
+		send({{33, 0, 0, 0}, {30, 0, 0, 0}, {31, 0, 0, 0}, {ed::MmSong::g_loop, 1, 2, 0}, {32, 0, 0, 0}});
+		play(12);
+		is("0112", "a row put in before the one that plays, a loop keeps its count");
+		start({{30, 0, 0, 0}, {31, 0, 0, 0}});
+		play(2);
+		send({{30, 0, 0, 0}});
+		play(8);
+		is("0", "the last row taken out");
+
+		start({{30, 0, 0, 0}, {31, 0, 0, 1}, {32, 0, 0, 0}});
+		std::string heard;
+		for(int row = 0; row < 3; ++row)
+		{
+			heard += play(row ? 2 : 1.5) > -60 ? '1' : '0';		// from half a step before the row
+			play(2);
+		}
+		check(heard == "101", "a row's mutes are its own, from its first step: " + heard);
+
+		rig.mm.stop();
+		rig.mm.stop();
+		send({{31, 0, 0, 0}, {32, 0, 0, 0}});
+		rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 0));
+		rig.send(ed::mmLoadPattern(35));
+		rig.run(256);
+		order.clear();
+		last = lastStep = -1;
+		rig.mm.play();
+		play(10);
+		rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 1));
+		play(3);
+		check(rig.mm.status().pattern == 35 && rig.mm.status().step > 10 && rig.statusOf(ed::MmStatus::SongMode) == 1, "the pattern plays to its end");
+		play(5);
+		is("51", "then the first row");
+	}
+
 	void song()
 	{
 		namespace r = ed::mmSongRow;
@@ -1701,7 +1810,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
-		{"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
+		{"songChanges", songChanges}, {"song", song}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
 		{"perform", perform}, {"moreTracks", moreTracks}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);

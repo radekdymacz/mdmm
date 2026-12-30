@@ -81,7 +81,8 @@ namespace elektronData
 		Nrpn,			// track, parameter, value
 		Machine,		// track, machine, init, as 0x5B
 		Routing,		// track, outputs, input, as 0x5C
-		Select			// track: the one in focus
+		Select,			// track: the one in focus
+		PlayFrom		// song position (sixteenths, 2 x 7 bits, low first): plays from there, whatever TRANSPORT says about MIDI
 	};
 	// Tracks are the editor's numbers.
 	std::vector<uint8_t> mmOwn(MmOwn _kind, const std::vector<uint8_t>& _data);

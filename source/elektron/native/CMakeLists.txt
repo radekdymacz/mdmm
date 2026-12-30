@@ -114,7 +114,7 @@ add_library(mdNative STATIC
 	mdNative/nativeOriginalContent.cpp mdNative/nativeOriginalContent.h
 	mdNative/nativeMonomachine.cpp mdNative/nativeMonomachine.h mdNative/nativeMonomachineRecord.cpp
 	mdNative/nativeMonoStarter.cpp
-	mdNative/nativeArp.h mdNative/nativeClock.h)
+	mdNative/nativeArp.h mdNative/nativeClock.h mdNative/nativeSongEdit.h)
 # The original machines' factory kits, patterns and songs: a folder of its own with its own licence
 # (scripts/mdmm-original-content.py makes it from the user's ROM), compiled in when it is there. Without it the machines
 # start with this project's own.
@@ -140,14 +140,14 @@ if(BUILD_TESTING)
 	add_executable(nativeMachinedrumTest mdNative/nativeMachinedrumTest.cpp)
 	target_link_libraries(nativeMachinedrumTest PRIVATE mdNative fnaEngine)
 	set_property(TARGET nativeMachinedrumTest PROPERTY FOLDER "Elektron/test")
-	foreach(part machines protocol trigs plays recording recordedOnce chains song clock state blocks resampling samples content sets)
+	foreach(part machines protocol trigs plays recording recordedOnce chains lastMoment songChanges song clock state blocks resampling samples content sets)
 		add_test(NAME nativeMachinedrumTest-${part} COMMAND nativeMachinedrumTest ${part})
 		set_tests_properties(nativeMachinedrumTest-${part} PROPERTIES LABELS "UnitTest" TIMEOUT 120)
 	endforeach()
 	add_executable(nativeMonomachineTest mdNative/nativeMonomachineTest.cpp)
 	target_link_libraries(nativeMonomachineTest PRIVATE mdNative fnaEngine)
 	set_property(TARGET nativeMonomachineTest PROPERTY FOLDER "Elektron/test")
-	foreach(part machines protocol plays linkedArps lfosOverKits originalBehaviour notes recording waves song midi clock state starter blocks perform arps samples content moreTracks)
+	foreach(part machines protocol plays linkedArps lfosOverKits originalBehaviour notes recording waves songChanges song midi clock state starter blocks perform arps samples content moreTracks)
 		add_test(NAME nativeMonomachineTest-${part} COMMAND nativeMonomachineTest ${part})
 		set_tests_properties(nativeMonomachineTest-${part} PROPERTIES LABELS "UnitTest" TIMEOUT 120)
 	endforeach()

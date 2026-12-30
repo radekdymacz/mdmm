@@ -261,7 +261,7 @@ namespace elektronData
 	std::optional<MmOwn> mmOwnKind(const std::vector<uint8_t>& _m)
 	{
 		if(_m.size() < g_mmOwnData + 1 || _m[0] != 0xf0 || _m[1] != g_id || _m[2] != 'M' || _m[3] != 'M' || _m.back() != 0xf7
-			|| _m[4] < static_cast<uint8_t>(MmOwn::Document) || _m[4] > static_cast<uint8_t>(MmOwn::Select))
+			|| _m[4] < static_cast<uint8_t>(MmOwn::Document) || _m[4] > static_cast<uint8_t>(MmOwn::PlayFrom))
 			return std::nullopt;
 		return static_cast<MmOwn>(_m[4]);
 	}

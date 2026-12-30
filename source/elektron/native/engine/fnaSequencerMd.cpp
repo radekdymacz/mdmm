@@ -16,12 +16,6 @@ namespace fna
 		return uint32_t(std::clamp<long long>(word, minimumTempoWord, maximumTempoWord));
 	}
 
-	bool Sequencer::allTracksMm() const
-	{
-		if(m_trackCount == 0) return false;
-		for(size_t t = 0; t < m_trackCount; ++t) if(!m_sets[m_active].patterns[t].mm) return false;
-		return true;
-	}
 
 	// A Monomachine track's mute is decided at the service of the record: a CC that reached the sequencer before it suppresses it
 	// (trig, NOTE OFF, arp note, slide), whatever the step's tick was (docs/MACHINES.md (Monomachine sequencer timing (review record, audit gap 4))).
@@ -319,7 +313,7 @@ namespace fna
 		if(!m_muted[_track]) return;
 		m_muted[_track] = false;
 		if(!m_playing || !m_mdMode || isMmTrack(_track)) { m_allowFromStep[_track] = 0; return; }   // a Monomachine track plays again from the next service
-		// The first step boundary at or after the CC is the first, the second is where the track plays again.
+		// The first step that starts at or after the CC
 		const uint64_t first = nextStepStartFrame();
 		uint64_t boundary = m_stepAbs;
 		if(first < _frame)
@@ -327,7 +321,19 @@ namespace fna
 			const double stepFrames = double(m_stepTicks) * double(tickNumerator) / double(m_tempoWord);
 			boundary += uint64_t(std::ceil(double(_frame - first) / stepFrames));
 		}
-		m_allowFromStep[_track] = boundary + 1;
+		m_allowFromStep[_track] = boundary;
+	}
+
+	void Sequencer::applyStagedMutes(const uint64_t _tickFrame)
+	{
+		for(size_t track = 0; track < m_trackCount; ++track)
+		{
+			setTrackMuted(track, m_stagedMutes.test(track), _tickFrame);
+			m_allowFromStep[track] = 0;		// the step that starts now is heard
+		}
+		m_appliedMutes = m_stagedMutes;
+		m_mutesApplied = true;
+		m_mutesStaged = false;
 	}
 
 	// ---- queue ----
@@ -356,6 +362,7 @@ namespace fna
 	{
 		m_editing = m_active;
 		m_queued = false;
+		if(m_mutesWithPattern) m_mutesStaged = false;
 	}
 
 	void Sequencer::applyQueuedSwitch()
@@ -960,18 +967,15 @@ namespace fna
 		const bool boundary = m_stepAbs > 0 && pat(0).position == 0;
 		if(boundary)
 		{
-			// A request switches when it reached the sequencer before the cutoff tick (the tick that precedes the last step's
-			// first tick). A pattern too short to have such a tick takes every request made before its start.
-			if(m_queued && (!m_cutoffSeen || m_queuedFrame < m_cutoffFrame)) applyQueuedSwitch();
+			// A request switches when it reached the sequencer before the cutoff tick (the pattern's last).
+			if(switchesAtEnd())
+			{
+				applyQueuedSwitch();
+				if(m_mutesStaged && m_mutesWithPattern) applyStagedMutes(_tickFrame);
+			}
 			m_cutoffSeen = false;
 		}
-		if(m_mutesStaged && m_stepAbs % barSteps == 0)
-		{
-			for(size_t track = 0; track < m_trackCount; ++track) setTrackMuted(track, m_stagedMutes.test(track), _tickFrame);
-			m_appliedMutes = m_stagedMutes;
-			m_mutesApplied = true;
-			m_mutesStaged = false;
-		}
+		if(m_mutesStaged && !m_mutesWithPattern && m_stepAbs % barSteps == 0) applyStagedMutes(_tickFrame);
 		m_stepTicks = ticksPerStep(activeSet().multiplier);
 		m_currentStep = pat(0).position;
 		m_stepMasks[m_stepAbs & 255] = {m_stepAbs, TrackMask{}};
@@ -1076,14 +1080,12 @@ namespace fna
 		// Where this tick sits in the pattern: ticks until the next pattern start (1 = the next tick starts it).
 		const size_t length = pat(0).length;
 		const uint64_t remaining = uint64_t(m_stepTicks - m_tickInStep) + uint64_t(length - 1 - std::min(m_currentStep, length - 1)) * m_stepTicks;
-		// MD: the tick before the last step's first tick. MM (a session of Monomachine tracks only): the last tick of the pattern.
-		if(remaining == (allTracksMm() ? uint64_t(1) : uint64_t(m_stepTicks) + 1))
+		if(remaining == 1)
 		{
 			m_cutoffSeen = true;
 			m_cutoffFrame = _frame;
 		}
-		if(m_queued && remaining == 1 && m_queuedKit >= 0 && m_queuedKit != m_currentKit &&
-		   (!m_cutoffSeen || m_queuedFrame < m_cutoffFrame))
+		if(remaining == 1 && m_queuedKit >= 0 && m_queuedKit != m_currentKit && switchesAtEnd())
 		{
 			if(_deferred)
 			{

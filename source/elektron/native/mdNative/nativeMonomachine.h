@@ -194,6 +194,7 @@ namespace mdNative
 		void applyTrack(size_t _track);
 		void applyPage(size_t _track, size_t _page);
 		void applyRouting();
+		bool silent(const size_t _track, const uint32_t _mutes) const { return (_mutes & muteBit(_track)) || (m_poly && _track != m_track); }
 		void applyMutes();
 		void applyTune();
 		void setParam(size_t _track, uint8_t _page, uint8_t _index, uint8_t _value);
@@ -208,8 +209,13 @@ namespace mdNative
 		Part partOf(int _row) const;
 		Part playingPart() const;
 		void cueRow(int _row);
+		void cueNext();
+		void uncue();
+		void songModeWhilePlaying();
+		void takeSong(const Song& _song);
 		int nextRow();
 		void startRow(int _row);
+		uint32_t rowMutes(int _row) const;
 		void rowBegins();
 		void clearLoops() { m_loops.fill(-1); }
 		void afterBlock();
@@ -318,7 +324,7 @@ namespace mdNative
 		bool m_playing = false;
 		bool m_paused = false;
 		int m_position = -1;	// a song position received while stopped
-		int m_row = 0;
+		int m_row = 0;				// -1: the song begins when the pattern that plays ends
 		int m_cued = -1;		// the row that comes next, -1 none yet
 		uint32_t m_rowPasses = 0;	// the sequencer's passes when the row began
 		int m_rowRepeats = 0;
@@ -326,6 +332,7 @@ namespace mdNative
 		bool m_ending = false;		// the song ends with this pass
 		uint32_t m_kitLoads = 0;
 		std::array<int16_t, Song::g_rows> m_loops{};
+		std::array<int16_t, Song::g_rows> m_loopsBefore{};	// before the row that waits was chosen
 		Part m_part;				// what plays
 		uint64_t m_steps = 0;		// the sequencer's steps handled
 		int m_songSteps = 0;

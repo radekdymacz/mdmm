@@ -126,7 +126,7 @@ namespace mdNative
 			return p;
 		}
 		const auto step = (next == 0 && count ? length : next) + static_cast<size_t>(_at - count);
-		if(step >= length && q.patternQueued() && (m_songMode ? m_cued : m_queued) >= 0)
+		if(step >= length && q.switchesAtEnd() && (m_songMode ? m_cued : m_queued) >= 0)
 		{
 			const auto part = m_songMode ? partOf(m_cued) : Part{};
 			p.pattern = m_songMode ? m_song.rows[static_cast<size_t>(m_cued)].bytes[ed::mmSongRow::g_pattern] & 0x7f : static_cast<uint8_t>(m_queued);

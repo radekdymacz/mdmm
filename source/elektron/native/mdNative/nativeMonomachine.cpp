@@ -1,4 +1,5 @@
 #include "nativeMonomachine.h"
+#include "nativeSongEdit.h"
 
 #include "nativeOriginalContent.h"
 
@@ -598,6 +599,13 @@ namespace mdNative
 				send(ed::mmDocument(ed::encodeMmSongAll(m_songs[slot])));
 			return;
 		}
+		if(_kind == ed::MmOwn::PlayFrom)
+		{
+			stop();
+			m_position = arg(0) | (arg(1) << 7);
+			resume();
+			return;
+		}
 		if(!ed::mmIsSynth(arg(0)))
 			return;
 		const auto t = static_cast<size_t>(ed::mmPlaceOf(arg(0)));
@@ -740,15 +748,15 @@ namespace mdNative
 					m_songMode = arg(1) != 0;
 					m_queued = m_cued = -1;
 					m_session->cancelStagedPattern();
-					if(m_songMode && !m_playing)
+					if(m_playing)
+						songModeWhilePlaying();
+					else if(m_songMode)
 						m_row = 0;
 					if(!m_songMode)
 					{
 						m_part = {};
 						playingPatternChanged();
 					}
-					else if(m_playing)
-						start();
 				}
 				break;
 			case ed::MmStatus::Poly:
@@ -873,6 +881,8 @@ namespace mdNative
 			if(const auto s = ed::decodeMmSongAll(_m); s && s->position < Song::g_slots)
 			{
 				m_songs[s->position] = *s;
+				if(s->position == m_songSlot)
+					takeSong(*s);
 				taken = true;
 			}
 			break;
@@ -1032,7 +1042,7 @@ namespace mdNative
 	void Monomachine::applyMutes()
 	{
 		for(size_t t = 0; t < g_tracks; ++t)
-			m_session->setTrackMuteSolo(t, (m_mutes & muteBit(t)) || (m_poly && t != m_track), false);
+			m_session->setTrackMuteSolo(t, silent(t, m_mutes), false);
 	}
 
 	void Monomachine::applyTune()
@@ -1065,7 +1075,7 @@ namespace mdNative
 
 	Monomachine::Part Monomachine::playingPart() const
 	{
-		return m_songMode && m_playing ? partOf(m_row) : Part{};
+		return m_songMode && m_playing ? m_part : Part{};
 	}
 
 	// _part of _pattern into the pattern the engine edits. _blank: that one is empty (a staged pattern).
@@ -1295,9 +1305,103 @@ namespace mdNative
 	{
 		m_cued = _row;
 		if(_row < 0)
+		{
 			m_session->stopAtPatternEnd(true);
-		else
-			stage(m_song.rows[static_cast<size_t>(_row)].pattern(), partOf(_row));
+			return;
+		}
+		stage(m_song.rows[static_cast<size_t>(_row)].pattern(), partOf(_row));
+		fna::TrackMask silentTracks;
+		for(size_t t = 0; t < g_tracks; ++t)
+			if(silent(t, rowMutes(_row)))
+				silentTracks.set(t);
+		m_session->stageMutes(silentTracks, true);	// from the row's first step
+	}
+
+	// The next row behind the one that plays (in SONG mode the first one behind the pattern that plays); none: the song ends.
+	void Monomachine::cueNext()
+	{
+		m_loopsBefore = m_loops;
+		const int next = nextRow();
+		m_ending = next < 0;
+		cueRow(next);
+		m_staged = next >= 0;
+	}
+
+	void Monomachine::uncue()
+	{
+		m_cued = -1;
+		m_staged = m_ending = false;
+		m_session->cancelStagedPattern();
+		m_session->stopAtPatternEnd(false);
+	}
+
+	// Song mode on or off while it plays: the song begins when the pattern ends; off, the pattern plays on.
+	void Monomachine::songModeWhilePlaying()
+	{
+		uncue();
+		if(!m_songMode)
+			return;
+		clearLoops();
+		m_row = -1;
+		cueNext();
+	}
+
+	// The song that is loaded was edited: at once, also while it plays, where the rows to come follow the new song.
+	void Monomachine::takeSong(const Song& _song)
+	{
+		if(!m_songMode || !(m_playing || m_paused))
+		{
+			m_song = _song;
+			return;
+		}
+		// up to its END; what lies behind it is not played
+		const auto rows = [](const Song& _s)
+		{
+			size_t n = 0;
+			while(n < Song::g_rows && _s.rows[n].pattern() != Song::g_end)
+				++n;
+			return n;
+		};
+		const auto alike = [](const Song& _a, const size_t _i, const Song& _b, const size_t _j, const bool _target)
+		{
+			bool all = true;
+			for(size_t t = 0; t < g_tracks; t += 6)
+			{
+				auto row = part(_a, t).rows[_i];
+				if(!_target && row.pattern() == Song::g_loop)	// a row put in moves the targets of the loops
+					row.bytes[ed::mmSongRow::g_target] = part(_b, t).rows[_j].bytes[ed::mmSongRow::g_target];
+				all = all && row == part(_b, t).rows[_j];
+			}
+			return all;
+		};
+		const auto same = [&](const Song& _old, const size_t _a, const size_t _b) { return alike(_old, _a, m_song, _b, true); };
+		const SongEdit edit(rows(m_song), rows(_song), [&](const size_t _a, const size_t _b) { return alike(m_song, _a, _song, _b, false); });
+		const auto old = m_song;
+		m_song = _song;
+		edit.move(m_loops);
+		edit.move(m_loopsBefore);
+		if(m_row >= 0)
+		{
+			const int row = m_row;
+			m_row = edit.place(row);
+			if(m_row == row && static_cast<size_t>(row) < rows(m_song))
+				m_rowRepeats += m_song.rows[static_cast<size_t>(row)].bytes[ed::mmSongRow::g_repeats] - old.rows[static_cast<size_t>(row)].bytes[ed::mmSongRow::g_repeats];
+		}
+		if(m_cued < 0 && !m_ending)
+			return;
+		// the row that waits: the same one still comes next, or it is chosen again
+		m_loops = m_loopsBefore;
+		const int next = nextRow();
+		const bool due = m_row < 0 || static_cast<int>(m_session->patternPasses() - m_rowPasses) >= m_rowRepeats;
+		if(due && (next < 0 ? m_ending : m_cued >= 0 && same(old, static_cast<size_t>(m_cued), static_cast<size_t>(next))))
+		{
+			m_cued = next;
+			return;
+		}
+		m_loops = m_loopsBefore;
+		uncue();
+		if(due)
+			cueNext();
 	}
 
 	// Stopped: the song stands at _row.
@@ -1313,15 +1417,22 @@ namespace mdNative
 		rowBegins();
 	}
 
+	uint32_t Monomachine::rowMutes(const int _row) const
+	{
+		const auto& r = m_song.rows[static_cast<size_t>(_row)];
+		uint32_t mutes = (r.bytes[ed::mmSongRow::g_mutes] & 0x3fu) | ((r.bytes[ed::mmSongRow::g_midiMutes] & 0x3fu) << 6);
+		for(size_t t = 6; t < g_tracks; ++t)
+			if((part(m_song, t).rows[static_cast<size_t>(_row)].bytes[ed::mmSongRow::g_mutes] >> (t % 6)) & 1)
+				mutes |= muteBit(t);
+		return mutes;
+	}
+
 	void Monomachine::rowBegins()
 	{
 		const auto& r = m_song.rows[static_cast<size_t>(m_row)];
 		m_rowRepeats = r.bytes[ed::mmSongRow::g_repeats];
 		m_part = partOf(m_row);
-		m_mutes = (r.bytes[ed::mmSongRow::g_mutes] & 0x3fu) | ((r.bytes[ed::mmSongRow::g_midiMutes] & 0x3fu) << 6);
-		for(size_t t = 6; t < g_tracks; ++t)
-			if((part(m_song, t).rows[static_cast<size_t>(m_row)].bytes[ed::mmSongRow::g_mutes] >> (t % 6)) & 1)
-				m_mutes |= muteBit(t);
+		m_mutes = rowMutes(m_row);
 		applyMutes();
 		if(r.tempo() != Song::g_keepTempo)
 			setTempo(ClockFollower::clamped(r.tempo() * 24.0));
@@ -1333,6 +1444,8 @@ namespace mdNative
 		m_rowPasses = m_session->patternPasses();
 		if(m_songMode && m_cued >= 0)
 		{
+			if(m_row < 0)
+				m_songSteps = -1;
 			m_row = m_cued;
 			m_cued = -1;
 			m_pattern = m_song.rows[static_cast<size_t>(m_row)].pattern();
@@ -1380,10 +1493,7 @@ namespace mdNative
 		}
 		if(m_songMode && m_cued < 0 && !m_ending && static_cast<int>(m_session->patternPasses() - m_rowPasses) >= m_rowRepeats)
 		{
-			const int next = nextRow();
-			m_ending = next < 0;
-			cueRow(next);
-			m_staged = next >= 0;
+			cueNext();
 		}
 		else if(!m_songMode && m_queued < 0 && m_chain.length)
 		{
@@ -1746,7 +1856,7 @@ namespace mdNative
 			return;		// it plays on
 		if(m_playing)
 			pause();
-		else if(m_paused && m_songMode && m_position < 0)
+		else if(m_paused && m_songMode && m_row >= 0 && m_position < 0)
 		{
 			startRow(m_row);
 			m_position = 0;		// keeps the row
