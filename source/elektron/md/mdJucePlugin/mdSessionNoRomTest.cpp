@@ -490,8 +490,10 @@ namespace
 			"POLY on track 4");
 		op(R"({"op":"record","id":716,"mode":"grid"})");
 		check(accepted(716), "GRID RECORDING");
+		pump(500);
 		op(R"({"op":"record","id":717,"mode":"step","t":1})");
 		check(until([&] { return mmTelemetry->recording == 3 && mmTelemetry->stepCursor == 0; }), "STEP RECORDING on track 2");
+		pump(500);	// the desk sees the mode a step after the engine has it; the page's next key comes after that (run 52823970479)
 		op(R"({"op":"stepKey","id":718,"key":"right"})");
 		check(until([&] { return mmTelemetry->stepCursor == 1; }), "a rest");
 		const auto silent = desk.nativeContent();
@@ -500,6 +502,7 @@ namespace
 		check(until([&] { return mmTelemetry->stepCursor == 2; }) && desk.nativeContent() != silent, "a note is written to its step");
 		op(R"({"op":"record","id":719,"mode":"live"})");
 		check(until([&] { return mmTelemetry->recording == 2 && mmTelemetry->running == 1; }), "LIVE RECORDING plays");
+		pump(500);
 		op(R"({"op":"record","id":720,"mode":"off"})");
 		check(until([&] { return mmTelemetry->recording == 0; }) && mmTelemetry->running == 1, "off: it plays on");
 		op(R"({"op":"stop","id":721})");

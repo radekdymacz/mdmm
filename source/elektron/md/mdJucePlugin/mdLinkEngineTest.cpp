@@ -73,6 +73,35 @@ namespace
 		return _done();
 	}
 
+	struct Step
+	{
+		double first;	// when (ms), by the wall clock
+		int second;		// which
+		double played;	// when (ms), by the audio played: a busy computer plays late and catches up
+	};
+
+	// The mean length of a step: the line through all of them. A counter is seen some 10 ms early or late; the first and the
+	// last step alone put that on the whole length (GitHub run 52823970479: 0.4 ms).
+	double stepLength(const std::vector<Step>& _s, double Step::* _time)
+	{
+		double x = 0, y = 0, xy = 0, xx = 0;
+		const auto n = static_cast<double>(_s.size());
+		if(n < 2)
+			return 0;
+		for(size_t i = 0; i < _s.size(); ++i)
+		{
+			x += static_cast<double>(i) / n;
+			y += _s[i].*_time / n;
+		}
+		for(size_t i = 0; i < _s.size(); ++i)
+		{
+			const auto dx = static_cast<double>(i) - x;
+			xy += dx * (_s[i].*_time - y);
+			xx += dx * dx;
+		}
+		return xy / xx;
+	}
+
 	struct Editor
 	{
 		static constexpr int g_block = 128;
@@ -88,7 +117,7 @@ namespace
 		std::atomic<bool> firmware{false};
 		std::atomic<double> heardAt{0};	// ms; the first sound since it was set to 0
 		std::mutex lock;
-		std::vector<std::pair<double, int>> steps;	// when (ms), which
+		std::vector<Step> steps;
 		std::thread audio;
 
 		Editor(const md::MachineModel _model, const juce::File& _root, std::string _name) : name(std::move(_name))
@@ -122,6 +151,7 @@ namespace
 			const auto period = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(g_block / g_rate));
 			auto next = Clock::now();
 			int last = -1;
+			double played = 0;
 			while(run)
 			{
 				midi.clear();
@@ -173,10 +203,11 @@ namespace
 				if(on && step != last)
 				{
 					const std::lock_guard l(lock);
-					steps.emplace_back(at, step);
+					steps.push_back({at, step, played});
 				}
 				last = on ? step : -1;
 				next += period;
+				played += 1000 * g_block / g_rate;
 				std::this_thread::sleep_until(next);
 			}
 		}
@@ -221,7 +252,7 @@ namespace
 						}
 			return g;
 		}
-		std::vector<std::pair<double, int>> takeSteps()
+		std::vector<Step> takeSteps()
 		{
 			const std::lock_guard l(lock);
 			auto s = std::move(steps);
@@ -353,16 +384,13 @@ int main(const int _argc, char** _argv)
 				std::printf("\n");
 			}
 			const double stepMs = 60000 / 132.5 / 4;
-			const auto report = [&](const std::vector<std::pair<double, int>>& _s, const std::string& _who)
+			const auto report = [&](const std::vector<Step>& _s, const std::string& _who)
 			{
-				std::vector<double> lengths;
-				for(size_t i = 1; i < _s.size(); ++i)
-					lengths.push_back((_s[i].first - _s.front().first) / static_cast<double>(i));
-				const double length = lengths.empty() ? 0 : lengths.back();
+				const double length = stepLength(_s, &Step::first);
 				check(_s.size() > 40 && std::abs(length - stepMs) < 0.3, _who + ": " + std::to_string(_s.size()) + " steps, " + std::to_string(length) + " ms each (" + std::to_string(stepMs) + ")");
 			};
 			// the firmware's counters: the Monomachine shows its first step before the Machinedrum does
-			const auto settled = [&](const std::vector<std::pair<double, int>>& _s) { return firmware && _s.size() > 8 ? std::vector(_s.begin() + 8, _s.end()) : _s; };
+			const auto settled = [&](const std::vector<Step>& _s) { return firmware && _s.size() > 8 ? std::vector(_s.begin() + 8, _s.end()) : _s; };
 			report(settled(a), "Machinedrum");
 			report(settled(b), "Monomachine");
 			std::vector<double> apart;
@@ -436,13 +464,9 @@ int main(const int _argc, char** _argv)
 				e->takeSteps();
 				e->op(R"({"op":"play","id":31})");
 				check(until([&] { return e->playing.load(); }, 5000), e->name + " plays on its own clock again (" + e->answer(31) + ")");
-				pump(2000);
+				pump(4000);
 				const auto s = e->takeSteps();
-				std::vector<double> gaps;	// their median: one late step on a busy computer is no other tempo
-				for(size_t i = 1; i < s.size(); ++i)
-					gaps.push_back(s[i].first - s[i - 1].first);
-				std::sort(gaps.begin(), gaps.end());
-				const double length = gaps.empty() ? 0 : gaps[gaps.size() / 2];
+				const double length = s.size() > 12 ? stepLength(s, &Step::played) : 0;	// its own clock: by its own audio
 				if(!(length > 0))	// said when it fails
 					for(auto it = e->published.rbegin(); it != e->published.rend(); ++it)
 						if(const auto* k = it->find("kind"); k && k->isString() && k->asString() == "global")
