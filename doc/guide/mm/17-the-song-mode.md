@@ -325,6 +325,6 @@ On the machine you set the mutes with the [TRIG] keys 1 to 6 and 9 to 14.
 
 1. Select the row. Beside **Tempo**, **Keep** is lit: the row plays at the tempo before it.
 2. Click **Keep**. The row takes the current tempo as its own, and **Keep** goes out.
-3. Click **−** or **+** to set the tempo, 30 to 300 BPM. The cell shows the tempo as a number.
+3. Click **−** or **+**, or type the number, 30 to 300 BPM. The cell shows the tempo as a number.
 
 To take the row's tempo off, click **Keep** again.

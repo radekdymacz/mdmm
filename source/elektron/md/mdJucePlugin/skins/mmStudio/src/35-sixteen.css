@@ -10,7 +10,7 @@
 body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh) - 456px),720px)!important}
 /* Mix: sixteen narrow strips in one row, as the Machinedrum's */
 .strips6.sixteen{grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
-.sixteen .strip6{padding:4px 3px 6px!important}
+.sixteen .strip6{padding:4px 3px 6px!important;grid-template-rows:auto auto minmax(0,1fr) auto auto auto!important}
 .sixteen .strip6 .shead{gap:4px}
 .sixteen .strip6 .shead b.mc{font-size:11px;letter-spacing:-.02em}
 .sixteen .strip6 .shead .trigsq{display:none}

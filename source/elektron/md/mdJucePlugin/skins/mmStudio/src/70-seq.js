@@ -336,8 +336,8 @@ function rollDown(c,e){if(e.button!==0)return;const t=+c.dataset.t;if(t!==S.sel)
  const st=tr.steps[h.cell];
  S.rollLoT[t]??=S.rollLo;	/* the track's first note leaves the rows where they are (autoRange) */
  if(!st||st.off){const a=rollAdd(t,h.cell,h.n);rollSound(t,h.n);rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true,paint:true,touched:a.touched,lock:a.lock,paintOff:a.off}}
- else if(e.shiftKey){if(!st.n)st.n=[h.n];else if(!st.n.includes(h.n))st.n.push(h.n);rollDrag={mode:"pitch",s:h.cell,k:st.n.length-1,c,moved:true}}
- else{if(!st.n)st.n=[h.n];else st.n[0]=h.n;rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true}}
+ else if(e.shiftKey){if(!st.n)st.n=[h.n];else if(!st.n.includes(h.n))st.n.push(h.n);rollSound(t,h.n);rollDrag={mode:"pitch",s:h.cell,k:st.n.length-1,c,moved:true}}
+ else{if(!st.n)st.n=[h.n];else st.n[0]=h.n;rollSound(t,h.n);rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true}}
  redraw()}
 /* select mode: a press in an empty place starts a box; on a note it selects the note (shift:
    the selection grows to it), and what the drag does next decides: across the steps it moves the selection, up or

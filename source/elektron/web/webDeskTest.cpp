@@ -283,7 +283,7 @@ namespace
 		took(R"({"op":"play"})", 60);
 		_r.run(300);
 		check(field({"doc", "pattern", "current"}) == 40, "the changed row plays 0.2 s after the change");
-		took(R"({"op":"rowInsert","s":7,"i":1,"row":)" + row(41) + "}", 2000);
+		took(R"({"op":"rowInsert","s":7,"i":1,"row":)" + row(41) + "}", 3000);	// the desk hears of the pattern up to 1 s after the row began
 		check(field({"doc", "pattern", "current"}) == 41, "a row added while it plays follows");
 		took(R"({"op":"playFrom","i":0})", 600);
 		check(!_r.doc("ask") && field({"doc", "pattern", "current"}) == 40, "play from the first row, while it plays, without a question");

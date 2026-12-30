@@ -359,7 +359,7 @@
 <p>Press <kbd class="gd-key">[SPACE]</kbd> again to stop.</p>
 <h4 class="gd-h3">The shelf</h4>
 <p>The shelf is the quick way to change the pattern or the kit. It opens under the top bar and stays open. You can work on the page under it.</p>
-<ol class="gd-steps"><li>Click the <b class="gd-light">&lt;PATTERN&gt;</b> or the <b class="gd-light">&lt;KIT&gt;</b> field of the LCD. The shelf opens with 16 patterns on the left and 16 kits on the right.</li><li>Click a bank key, A to H, or a range of kits, 1 to 16 and up, to see others.</li><li>Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.</li><li>Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.</li><li>Click the same field again to close the shelf.</li></ol>
+<ol class="gd-steps"><li>Click the <b class="gd-light">&lt;PATTERN&gt;</b> or the <b class="gd-light">&lt;KIT&gt;</b> field of the LCD. The shelf opens with 16 patterns on the left and 16 kits on the right.</li><li>Click a bank key, A to H, or a range of kits, 1 to 16 and up, to see others.</li><li>Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.</li><li>Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.</li><li>Right-click a pattern or a kit to copy, paste, clear or rename it. The new name is typed on the pad.</li><li>Drag a pattern or a kit onto another place to copy it there.</li><li>Click the same field again to close the shelf.</li></ol>
 <figure class="gd-shot"><img src="/guide/shots/mm-shelf.webp" width="1440" height="924" alt="The shelf: patterns on the left, kits on the right"><figcaption>The shelf: patterns on the left, kits on the right</figcaption></figure>
 <p>Each pattern shows a mark for each of its first 16 steps that has a note, and the kit it links to. Click <b class="gd-ui">Now</b> to make each click change the pattern at once, or hold <kbd class="gd-key">[⇧]</kbd> for one click. <b class="gd-ui">Save</b> saves the current kit.</p>
 <p><b class="gd-ui">All</b> opens the full window: the pattern chooser with all 128 patterns, or the kit library with all 128 kits. Copy, paste, clear and rename are there. <kbd class="gd-key">[⌥]</kbd>-click on the LCD field opens it too.</p>
@@ -622,7 +622,7 @@
 <section class="gd-sec" id="track-volume">
 <aside class="gd-margin"><span class="gd-ref"><span>MM manual p.1-28</span></span></aside>
 <div class="gd-body gd-prose"><h2>TRACK VOLUME</h2>
-<p>VOL is the volume of the voice. It is in the <b class="gd-ui">Level · pan</b> group of the amp page, and it is the trim at the top of each strip in the <b class="gd-ui">Mix</b> workspace, as AMP VOL. VOL comes before LEVEL in the path. Unlike LEVEL you can lock it on a step and an LFO can move it.</p>
+<p>VOL is the volume of the voice. It is in the <b class="gd-ui">Level · pan</b> group of the amp page, and it is the trim at the top of each strip in the <b class="gd-ui">Mix</b> workspace. VOL comes before LEVEL in the path. Unlike LEVEL you can lock it on a step and an LFO can move it.</p>
 </div></section>
 <section class="gd-sec" id="pan">
 <aside class="gd-margin"><span class="gd-ref"><span>MM manual p.1-29</span></span></aside>
@@ -1406,7 +1406,7 @@
 <figure class="gd-shot"><img src="/guide/shots/e2e-mm-song-row-inspector.webp" width="1440" height="924" alt="The selected row with its settings"><figcaption>The selected row with its settings</figcaption></figure>
 <p>On the machine you set the mutes with the <kbd class="gd-key">[TRIG]</kbd> keys 1 to 6 and 9 to 14.</p>
 <h4 class="gd-h3">Set a tempo for a row</h4>
-<ol class="gd-steps"><li>Select the row. Beside <b class="gd-ui">Tempo</b>, <b class="gd-ui">Keep</b> is lit: the row plays at the tempo before it.</li><li>Click <b class="gd-ui">Keep</b>. The row takes the current tempo as its own, and <b class="gd-ui">Keep</b> goes out.</li><li>Click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> to set the tempo, 30 to 300 BPM. The cell shows the tempo as a number.</li></ol>
+<ol class="gd-steps"><li>Select the row. Beside <b class="gd-ui">Tempo</b>, <b class="gd-ui">Keep</b> is lit: the row plays at the tempo before it.</li><li>Click <b class="gd-ui">Keep</b>. The row takes the current tempo as its own, and <b class="gd-ui">Keep</b> goes out.</li><li>Click <b class="gd-ui">−</b> or <b class="gd-ui">+</b>, or type the number, 30 to 300 BPM. The cell shows the tempo as a number.</li></ol>
 <p>To take the row's tempo off, click <b class="gd-ui">Keep</b> again.</p>
 </div></section>
 </article>
@@ -1421,7 +1421,7 @@
 <section class="gd-sec" id="the-mixer">
 <aside class="gd-margin"><span class="gd-ref"><span>MM manual p.1-81</span></span></aside>
 <div class="gd-body gd-prose"><h2>THE MIXER</h2>
-<p>Each strip holds, from the top: the sound's trim values (AMP VOL, DIST, DSND), PAN, the big LEVEL fader with its number, the buses the track sends to, the input, and the <b class="gd-ui">M</b> and <b class="gd-ui">S</b> keys. Double-click the LEVEL fader to set it to 100, the level a new track starts at. That is one undo step.</p>
+<p>Each strip holds, from the top: <b class="gd-ui">VOL</b>, <b class="gd-ui">PAN</b>, <b class="gd-ui">DRIVE</b> (the machine's DIST) and <b class="gd-ui">DELAY</b> (its DSND), the big LEVEL fader with its number, the buses the track sends to, the input, and the <b class="gd-ui">M</b> and <b class="gd-ui">S</b> keys. Double-click the LEVEL fader to set it to 100, the level a new track starts at. That is one undo step.</p>
 <p>The output keys <b class="gd-ui">AB</b>, <b class="gd-ui">CD</b> and <b class="gd-ui">EF</b> on a strip choose the buses the track feeds. A lit key means the track sends to that bus. A track can feed more than one bus.</p>
 <p>Tracks add into a bus in track order. An effect on a bus therefore hears only the tracks before it.</p>
 </div></section>

@@ -40,6 +40,7 @@ namespace
 		std::vector<float> l, r;
 		std::vector<std::vector<uint8_t>> out;
 
+		Rig() { send(ed::mdSetTempo(120 * 24)); }	// the tests count at 120 BPM; the machine starts at 125
 		void send(const std::vector<uint8_t>& _m) { md.receive(_m.data(), _m.size(), 0); }
 		// renders _frames in blocks of _block; _each after each block
 		double run(const size_t _frames, const std::function<void()>& _each = {}, const size_t _block = 256)

@@ -38,3 +38,5 @@
 .gmbanner[hidden]{display:none}
 .gmbanner b{font-size:15px}
 .gmbanner p{margin:0;font-size:13px;line-height:1.4}
+/* a touch screen has no keys: the menu does not name them */
+@media (hover:none) and (pointer:coarse){.deskmenu kbd{display:none}}

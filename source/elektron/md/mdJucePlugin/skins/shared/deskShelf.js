@@ -9,10 +9,13 @@
      NEW BEAT and DUPLICATE (deskBeat.js) take the next free pattern; after New beat the kits' side offers the sounds of the new
      beat (the same as before, a surprise, none) until ALL KITS, a kit's bank or another pattern.
      The banks follow the pattern and the kit that play; a bank key shows another one until they change.
+     A right-click on a pad (or the Menu key) offers what the full window has for that slot: copy, paste, save as, rename,
+     clear. A pad dragged onto another of its kind is copied there, as in the full window.
    The shelf owns no slot and asks no question: the page gives it its state and its commands, the ones the full windows use.
-     Shelf.connect({ kits, ready(), now(), pattern(p), kit(k), goPattern(p, now), loadKit(k), saveKit(), all(kind), resized(), tips })
+     Shelf.connect({ kits, ready(), now(), pattern(p), kit(k), goPattern(p, now), loadKit(k), saveKit(), all(kind), resized(), tips,
+                     slot(op, kind, i, from), clip(kind) })
        now() -> {pat, queued, playing, song, kit, edited}   pattern(p) -> {name, loaded, has, len, kit (or null), steps: [16 bools]}
-       kit(k) -> {name, loaded, empty}
+       kit(k) -> {name, loaded, empty}   slot: copy, paste, put (from another slot), clear, saveAs, rename (from: the name)   clip -> a slot or null
      Shelf.draw() after anything changed (it writes only what differs, so a pad is never replaced under the pointer).
    Plain DOM, ES2020 (an older WebKit, deskCompat.js). */
 const Shelf = (() => {
@@ -71,17 +74,56 @@ const Shelf = (() => {
 			const p = bank.pat * BANK + i, d = host.pattern(p), cur = p === n.pat, q = n.queued != null && p === n.queued && !cur, m = marks(d.loaded ? d.steps : null);
 			text(o.id, d.name); text(o.sub, !d.loaded ? "…" : d.has || cur ? (d.kit != null ? "K" + two(d.kit + 1) : String(d.len)) : "");
 			set(o.on, "d", m.on); set(o.off, "d", m.off);
-			o.b.className = "shpad shpat" + (cur ? " cur" : "") + (q ? " q" : "") + (d.loaded && !d.has && !cur ? " empty" : ""); o.b.disabled = !ready;
+			o.b.className = "shpad shpat" + (cur ? " cur" : "") + (q ? " q" : "") + (d.loaded && !d.has && !cur ? " empty" : ""); o.b.disabled = !ready; set(o.b, "draggable", String(!!host.slot && d.loaded && (d.has || cur)));
 			set(o.b, "aria-pressed", String(cur));
 			set(o.b, "title", `${d.name} · ${!d.loaded ? "still being read" : d.has ? d.len + " steps" + (d.kit != null ? " · plays kit K" + two(d.kit + 1) + (host.kit(d.kit).name ? " " + host.kit(d.kit).name : "") : "") : "empty"}${cur ? " · current" : ""}${q ? " · waits for the pattern end" : ""}. ${n.playing && mode === "next" ? "Click: starts at the pattern end. Shift+click: now" : "Click switches"}`);
 		});
 		pads.kit.forEach((o, i) => {
 			const k = bank.kit * BANK + i, d = host.kit(k), cur = k === n.kit;
 			text(o.id, "K" + two(k + 1)); text(o.sub, cur && n.edited ? "edited" : ""); text(o.name, !d.loaded ? "…" : d.empty && !cur ? "empty" : d.name || "(no name)");
-			o.b.className = "shpad shkit" + (cur ? " cur" : "") + (d.loaded && d.empty && !cur ? " empty" : ""); o.b.disabled = !ready;
+			o.b.className = "shpad shkit" + (cur ? " cur" : "") + (d.loaded && d.empty && !cur ? " empty" : ""); o.b.disabled = !ready; set(o.b, "draggable", String(!!host.slot && d.loaded && (!d.empty || cur)));
 			set(o.b, "aria-pressed", String(cur));
 			set(o.b, "title", `K${two(k + 1)} ${!d.loaded ? "still being read" : d.name || (d.empty ? "empty" : "(no name)")}${cur ? " · current kit" + (n.edited ? ", edited" : "") : ". Click loads it. " + ((host.tips || {}).kit || "")}`);
 		});
+	}
+	/* what a right-click on a pad offers; the machine's own questions (over a used slot, unsaved edits) come after it */
+	function padMenu(kind, i) {
+		const pat = kind === "pat", d = pat ? host.pattern(i) : host.kit(i), n = host.now(), cur = i === (pat ? n.pat : n.kit), clip = host.clip(kind), used = d.loaded && (cur || (pat ? d.has : !d.empty));
+		const it = (id, label, enabled, run) => ({ id: "shelf-" + id, label, enabled: host.ready() && enabled, run: run || (() => host.slot(id, kind, i)) });
+		const out = pat ? [it("go", n.playing ? "Play at the pattern's end" : "Open", !cur || n.queued != null, () => host.goPattern(i, false)), it("now", "Play now", n.playing && !cur, () => host.goPattern(i, true))]
+			: [it("go", "Load", !cur, () => host.loadKit(i)), it("saveAs", cur ? "Save" : "Save the current kit here", cur ? !!n.edited : d.loaded)];
+		out.push("-"); if (!pat) out.push(it("rename", "Rename", used, () => rename(i)));
+		out.push(it("copy", "Copy", used), it("paste", clip == null ? "Paste" : `Paste ${pat ? host.pattern(clip).name : "K" + two(clip + 1)}`, clip != null && clip !== i && d.loaded));
+		if (pat && cur && Beat.on) out.push(it("duplicate", "Duplicate", true, () => beat(true)));
+		out.push("-", it("clear", "Clear", used)); return out;
+	}
+	function menu(e) {
+		const p = e.target.closest("[data-shpad]"); if (!p || !host.slot) return;
+		const [kind, j] = p.dataset.shpad.split(":"), i = bank[kind] * BANK + +j; e.preventDefault(); e.stopPropagation();
+		const r = p.getBoundingClientRect(), at = e.clientX || e.clientY ? [e.clientX, e.clientY] : [r.left + 8, r.bottom - 8];
+		DeskMenu.open(padMenu(kind, i), at[0], at[1], { title: kind === "pat" ? host.pattern(i).name : `K${two(i + 1)} ${host.kit(i).name}`.trim() });
+	}
+	/* a kit's name typed on its pad: Enter or a click elsewhere keeps it, Esc leaves the old one */
+	function rename(i) {
+		const o = pads.kit[i - bank.kit * BANK]; if (!o) return;
+		const x = document.createElement("input"), was = host.kit(i).name; let done = false;
+		x.id = "shname"; x.type = "text"; x.maxLength = host.nameLength || 16; x.value = was; x.spellcheck = false; x.autocomplete = "off"; x.setAttribute("aria-label", `Name of kit K${two(i + 1)}`);
+		o.b.parentNode.append(x); Object.assign(x.style, { left: o.b.offsetLeft + "px", top: o.b.offsetTop + "px", width: o.b.offsetWidth + "px", height: o.b.offsetHeight + "px" });
+		const end = ok => { if (done) return; done = true; const v = x.value; x.remove(); if (ok && v !== was) host.slot("rename", "kit", i, v); };
+		x.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); end(e.key === "Enter"); o.b.focus({ preventScroll: true }); } });
+		x.addEventListener("blur", () => end(true)); x.focus({ preventScroll: true }); x.select();
+	}
+	let drag = null;
+	const over = t => { for (const x of el.querySelectorAll(".over")) if (x !== t) x.classList.remove("over"); if (t) t.classList.add("over"); };
+	const slotOf = p => { const [kind, j] = p.dataset.shpad.split(":"); return { kind, i: bank[kind] * BANK + +j }; };
+	function dragging(e) {
+		const p = e.target.closest && e.target.closest("[data-shpad]");
+		if (e.type === "dragstart") { if (!p) return; drag = slotOf(p); e.dataTransfer.effectAllowed = "copy"; try { e.dataTransfer.setData("text/plain", String(drag.i)); } catch (_) { } p.classList.add("dragging"); return; }
+		if (e.type === "dragend") { drag = null; over(null); for (const x of el.querySelectorAll(".dragging")) x.classList.remove("dragging"); return; }
+		if (!drag) return;
+		const to = p && slotOf(p), ok = to && to.kind === drag.kind; over(ok ? p : null); if (!ok) return;
+		e.preventDefault(); e.dataTransfer.dropEffect = "copy";
+		if (e.type === "drop") { const from = drag.i; drag = null; over(null); if (from !== to.i) host.slot("put", to.kind, to.i, from); }
 	}
 	const field = kind => document.querySelector(kind === "kit" ? "#kitf" : "#pat");
 	function mark() { for (const k of ["pat", "kit"]) { const f = field(k); if (f) set(f, "aria-expanded", String(open === k)); } }
@@ -144,7 +186,9 @@ const Shelf = (() => {
 		if (!open || e.key !== "Escape" || e.defaultPrevented || e.target.closest?.("input,textarea,select,[contenteditable]")) return;
 		close(false); e.preventDefault();
 	}
-	function connect(h) { host = h; document.addEventListener("keydown", pageKey); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); mark(); }
-	return { connect, draw, beat, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
+	function connect(h) { host = h; document.addEventListener("keydown", pageKey); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); el.addEventListener("contextmenu", menu);
+		if (h.slot) for (const t of ["dragstart", "dragover", "drop", "dragend"]) el.addEventListener(t, dragging);
+		mark(); }
+	return { connect, draw, beat, padMenu, get dragging() { return drag; }, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
 })();
 if (typeof module !== "undefined") module.exports = { Shelf };

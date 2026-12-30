@@ -37,6 +37,10 @@
 .shpad.cur svg .on,.shpad.cur svg .off{fill:var(--creamtext)}
 .shelf .shpad.q{box-shadow:inset 0 0 0 2px var(--led)}
 .shpad.q b{animation:blink .5s steps(2) infinite}
+.shelf .shpad.over{box-shadow:inset 0 0 0 2px var(--cream)}
+.shelf .shpad.dragging{opacity:.5}
+#shkits .shpads{position:relative}
+#shname{position:absolute;z-index:2;box-sizing:border-box;min-width:0;padding:4px 5px;font:inherit;text-transform:uppercase}
 .shelf .shpad:disabled{opacity:.45;cursor:default}
 @media (max-width:1420px){.shelf .shdo span{display:none}.shelf .shdo{padding:0 7px}}
 @media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}

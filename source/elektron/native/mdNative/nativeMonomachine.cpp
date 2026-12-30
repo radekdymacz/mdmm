@@ -167,7 +167,7 @@ namespace mdNative
 		m_songSlot = m_global = m_track = m_midiSeq = m_midiTrack = m_bankGroup = 0;
 		m_mutes = 0;
 		m_pattern = 0;
-		m_tempo = 120 * 24;
+		m_tempo = 125 * 24;
 		m_chain = {};
 		m_recording = Recording::Off;
 		eraseWave(-1);

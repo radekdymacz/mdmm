@@ -291,7 +291,7 @@ namespace mdNative
 		uint8_t m_midiTrack = 0;
 		uint8_t m_bankGroup = 0;
 		uint32_t m_mutes = 0;
-		uint16_t m_tempo = 120 * 24;
+		uint16_t m_tempo = 125 * 24;
 		int m_multiTranspose = 0;	// what a MULTI TRIG or MULTI MAP key added
 		bool m_songMode = false;
 		bool m_poly = false;

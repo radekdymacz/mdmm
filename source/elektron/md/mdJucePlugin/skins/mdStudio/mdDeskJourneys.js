@@ -209,7 +209,7 @@ const MdJourneys = (() => {
 		name: "md-keys-help", proves: ["MD-X18"],
 		steps: [
 			/* K-view (DESIGN-keymap.md): ? is a drawn keyboard from the key map, with the mouse's tricks, tips and the list */
-			{ say: "press ? on Pattern: the keyboard view", act: u => { if (S.ws !== "seq") u.click(tab("seq")); document.activeElement?.blur?.(); u.key("?", { shift: true }); },
+			{ say: "press ? on Pattern: the keyboard view", act: u => { if (KB.pads) setPadKeys(false); if (S.ws !== "seq") u.click(tab("seq")); document.activeElement?.blur?.(); u.key("?", { shift: true }); },
 				screen: () => ok(!$1("#keyspop").hidden && $all("#keyspop .kv-cap").length > 60 && $1('#keyspop .kv-cap[data-code="KeyR"]')?.dataset.ids === "randomise-track"
 					&& $1('#keyspop .kv-cap.piano.white[data-code="KeyA"] .kv-note')?.textContent === "C" && $all("#keyspop .kv-mouse .kv-row").length > 5 && $all("#keyspop .keyrow").length > 20,
 					`${$all("#keyspop .kv-cap").length} keys, R ${$1('#keyspop .kv-cap[data-code="KeyR"]')?.dataset.ids}, ${$all("#keyspop .keyrow").length} rows`) },
@@ -726,7 +726,7 @@ const MdJourneys = (() => {
 		steps: [
 			go("seq"),
 			{ say: "pick a drum track and click Defaults", act: async (u, c) => { c.t = [...Array(16).keys()].find(t => genRole(V.tracks[t].m) === "kick") ?? soundTrack(); c.p0 = trigsOf(c.t); u.click(rail(c.t)); await sleep(200); await genAt(u, c.t); u.click('#genpop [data-gen="fill"]'); }, machine: c => ok(genSpec(c.t).kind !== "keep" && idle(), "keep") },
-			{ say: "press R until the rhythm changes", act: async (u, c) => { c.p1 = trigsOf(c.t); for (let i = 0; i < 5; i++) { u.key("r"); if (await until(() => !same(trigsOf(c.t), c.p1) && idle(), 2500)) break; } }, machine: c => ok(!same(trigsOf(c.t), c.p1), "unchanged"), screen: c => ok(gridShows(c.t), "grid differs") },
+			{ say: "press R until the rhythm changes", act: async (u, c) => { if (KB.pads) setPadKeys(false); c.p1 = trigsOf(c.t); for (let i = 0; i < 5; i++) { u.key("r"); if (await until(() => !same(trigsOf(c.t), c.p1) && idle(), 2500)) break; } }, machine: c => ok(!same(trigsOf(c.t), c.p1), "unchanged"), screen: c => ok(gridShows(c.t), "grid differs") },
 			/* one more hit, or one fewer when R rolled every step a hit (Hits stops at Steps: a click changes nothing; the
 			   page tier's one failure in three runs) */
 			{ say: "click GEN's Hits value: one more hit (Shift-click: one fewer, when every step is a hit)", act: (u, c) => { c.p2 = trigsOf(c.t); const g = $1('#genpop .gv[data-gv="k"]'); if (!g) throw new Error("not a Euclid spec: " + JSON.stringify(genSpec(c.t)));
@@ -1315,6 +1315,20 @@ const MdJourneys = (() => {
 		],
 		async tidy(u, c) { await shelfTidy(u); if (c.p0 == null || currentPatternSlot() === c.p0) return; u.click("#pat"); await sleep(200); u.click(pad("pat:" + c.p0 % 16)); await confirmIfAsked(u); await until(() => currentPatternSlot() === c.p0, 8000); await shelfTidy(u); }
 	};
+	/* the small menus: a right-click on a pad of the shelf and on a track's name; the name is typed on the pad; a click on a track plays it */
+	const padMenus = {
+		name: "md-right-click-menus", proves: [],
+		steps: [
+			go("seq"),
+			{ say: "open the shelf and right-click the kit that plays: its menu", act: async (u, c) => { c.k = currentKitSlot(); if (!shelfOpen()) u.click("#kitf"); await sleep(200); u.rightClick(pad("kit:" + c.k % 16)); },
+				screen: () => ok(["copy", "paste", "rename", "clear"].every(q => $1(`#deskmenu:not([hidden]) [data-mid="shelf-${q}"]`)), "menu " + $1("#deskmenu")?.textContent) },
+			{ say: "choose Rename: the name is a field on the pad; Escape leaves it as it was", act: async (u, c) => { c.n = $1(pad("kit:" + c.k % 16)).textContent; u.click('#deskmenu [data-mid="shelf-rename"]'); await until(() => $1("#shname"), 1500); c.field = !!$1("#shelf #shname"); u.key("Escape"); },
+				screen: c => ok(c.field && !$1("#shname") && $1(pad("kit:" + c.k % 16)).textContent === c.n, "field " + c.field) },
+			{ say: "right-click a track's name and choose Mute, then once more", act: async (u, c) => { c.m = () => $1('#rail [data-mute="1"]').getAttribute("aria-pressed"); c.m0 = c.m(); u.rightClick('#rail .th[data-sel="1"] .nm'); await sleep(100); u.click('#deskmenu [data-mid="track-mute"]'); await sleep(400); c.m1 = c.m(); u.rightClick('#rail .th[data-sel="1"] .nm'); await sleep(100); u.click('#deskmenu [data-mid="track-mute"]'); },
+				screen: c => ok(c.m1 !== c.m0 && c.m() === c.m0, `mute ${c.m0} ${c.m1} ${c.m()}`) }
+		],
+		async tidy(u) { if (!$1("#deskmenu").hidden) u.key("Escape"); await shelfTidy(u); }
+	};
 	/* New beat and Duplicate (deskBeat.js): the next free pattern with a kit of its own, its sounds chosen on the shelf; one Undo each */
 	/* the test's machine is full: a free pattern and a free kit first */
 	const beatRoom = async c => {
@@ -1622,7 +1636,7 @@ const MdJourneys = (() => {
 		name: "md-keys-pads", proves: [],
 		steps: [
 			go("seq"), sel(() => soundTrack()),
-			{ say: "press P: the toast and the engine menu say 16 pads", act: async (u, c) => { document.activeElement?.blur?.(); if (KB.pads) setPadKeys(false); c.sel = S.sel; c.sent = []; c.send = Bridge.send; Bridge.send = (m, ...a) => { c.sent.push(m); return c.send.call(Bridge, m, ...a); }; u.key("p"); await sleep(200); },
+			{ say: "press P: the toast and the engine menu say 16 pads", act: async (u, c) => { await sleep(400); /* the click on the track plays it */ document.activeElement?.blur?.(); if (KB.pads) setPadKeys(false); c.sel = S.sel; c.sent = []; c.send = Bridge.send; Bridge.send = (m, ...a) => { c.sent.push(m); return c.send.call(Bridge, m, ...a); }; u.key("p"); await sleep(200); },
 				screen: () => ok(KB.pads && /16 pads/.test(toastText()) && /16 PADS/.test($1('#engsel option[value="padKeys"]').textContent), "toast " + toastText()) },
 			{ say: "press Q, R, T, A and K: tracks 1, 4, 5, 9 and 16 play and stop, R randomises nothing, T taps nothing", act: async (u, c) => { c.sent.length = 0; for (const k of "qrtak") { u.key(k); await sleep(60); } },
 				screen: c => ok(S.sel === c.sel, "selected " + S.sel),
@@ -3999,7 +4013,7 @@ const MdJourneys = (() => {
 		shapeSound, typeValue, arrows, lfoFollows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,
@@ -4147,7 +4161,7 @@ const MdJourneys = (() => {
 			{ section: "intro", say: "hats: GEN from bar 4, R again for bar 5", caption: "Roll the hats until they groove.", act: async (u, c) => {
 				await genAt(u, c.T.hat); await sleep(100); await look(u, '#genpop [data-gen="fill"]');
 				await u.glide("#genpop [data-rand]"); await atBar(4, 200); await genRoll(u, c.T.hat);
-				await atBar(5, 200); const h0 = trigsOf(c.T.hat); u.key("r"); await until(() => !same(trigsOf(c.T.hat), h0), 2000); await genDone(u);
+				await atBar(5, 200); const h0 = trigsOf(c.T.hat); if (KB.pads) setPadKeys(false); u.key("r"); await until(() => !same(trigsOf(c.T.hat), h0), 2000); await genDone(u);
 			}, machine: c => ok(trigsOf(c.T.hat).length >= 2, "hat " + trigsOf(c.T.hat)) },
 			/* ---- build ---- */
 			{ section: "build", say: "bar 6: rim clicks by hand, the open hat every 4th, an accent and a slide", caption: "Then play it by hand.", act: async (u, c) => {
@@ -4177,7 +4191,7 @@ const MdJourneys = (() => {
 				machine: c => ok(!same(trigsOf(c.T.hat), c.h0), "hats unchanged") },
 			{ section: "build", say: "bar 12: swing to 58 %, tap T on the beat", caption: "Swing it. Tap the tempo.", act: async (u, c) => {
 				const q = '.l2.ed[data-l2="swing"]'; await u.glide(q); await atBar(12, 300); await u.drag(q, [[0, -6], [0, -12], [0, -18], [0, -24]], {}, { stepMs: 60 });
-				await atBar(13, 120); document.activeElement?.blur?.(); for (let k = 0; k < 4; k++) { u.key("t"); await sleep(500); }
+				await atBar(13, 120); document.activeElement?.blur?.(); if (KB.pads) setPadKeys(false); for (let k = 0; k < 4; k++) { u.key("t"); await sleep(500); }
 			}, machine: () => ok(V.swing >= 56 && Math.abs(Docs.global.tempo - 120) <= 2, `swing ${V.swing}, tempo ${Docs.global.tempo}`), within: 6000 },
 			{ section: "build", say: "bar 14: Kit, the snare's filter screen dragged; the machine picker opened on the rim", caption: "Every sound, grouped by what it does.", act: async (u, c) => {
 				await look(u, tab("sound")); await look(u, rail(c.T.snare)); c.k0 = kitVals(c.T.snare);
@@ -4425,7 +4439,7 @@ const MdJourneys = (() => {
 			{ section: "intro", say: "bar 6: hats, GEN; R again for bar 7", act: async (u, c) => {
 				await genAt(u, c.T.hat); await sleep(100); await look(u, '#genpop [data-gen="fill"]');
 				await u.glide("#genpop [data-rand]"); await atBar(6, 200); await genUntil(u, c.T.hat, hits(4, 11));
-				await atBar(7, 200); const h0 = trigsOf(c.T.hat); u.key("r"); await until(() => !same(trigsOf(c.T.hat), h0), 2000); await genDone(u);
+				await atBar(7, 200); const h0 = trigsOf(c.T.hat); if (KB.pads) setPadKeys(false); u.key("r"); await until(() => !same(trigsOf(c.T.hat), h0), 2000); await genDone(u);
 			}, machine: c => ok(trigsOf(c.T.hat).length >= 2, "hat " + trigsOf(c.T.hat)) },
 			/* ---- 5-18 build ---- */
 			{ section: "build", say: "bar 8: rim and cowbell by hand, an accent, a slide", caption: "Accent and slide by hand.", act: async (u, c) => {

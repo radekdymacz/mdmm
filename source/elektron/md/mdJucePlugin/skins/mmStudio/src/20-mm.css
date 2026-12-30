@@ -37,7 +37,7 @@
   --lcd:#a9c3d4;--scr:#a9c3d4;--ink:#0c1620;--bezel:#060606;--labfill:#84434d;--labtext:var(--ui-white);--knob:#9c9c9c;--rust:#ff6a5e;
   --trig:var(--led);--oxblood:var(--rust);--fwd:#5a9dff;
 }
-html{scrollbar-gutter:stable}
+html{scrollbar-gutter:auto}
 html,body{min-width:0!important}
 .app{min-width:1240px!important}
 body{overflow-x:hidden}

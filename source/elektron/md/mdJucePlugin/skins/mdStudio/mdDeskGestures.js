@@ -178,7 +178,7 @@ function kitNudge(e) {
 document.addEventListener("dragstart", e => {
 	const b = e.target.closest(".scell:not(.empty)"), pk = e.target.closest(".padd");
 	let d;
-	if (b) { d = Held.begin("song", { item: "row", v: +b.dataset.row }); b.classList.add("dragging"); } else if (pk) { d = Held.begin("song", { item: "pat", v: +pk.dataset.addpat }); pk.classList.add("dragging"); } else return;
+	if (b) { d = Held.begin("song", { item: "row", v: +b.dataset.row }); b.classList.add("dragging"); } else if (pk) { d = Held.begin("song", { item: "pat", v: +(pk.dataset.addpat ?? pk.dataset.patgo ?? pk.dataset.chainpad) }); pk.classList.add("dragging"); } else if (Shelf.dragging?.kind === "pat") { Held.begin("song", { item: "pat", v: Shelf.dragging.i }); return; } else return;
 	e.dataTransfer.effectAllowed = d.item === "row" ? "move" : "copy"; try { e.dataTransfer.setData("text/plain", String(d.v)); } catch (_) { }
 });
 document.addEventListener("dragover", e => { if (!Held.as("song")) return; const t = dropTarget(e.target); if (!t) return; e.preventDefault(); showTarget(t); });

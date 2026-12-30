@@ -1423,7 +1423,7 @@
 			],
 			"mod": "",
 			"group": "Playing",
-			"does": "The letter keys as 16 track pads or as the piano of the selected track (now the piano); also in the engine menu",
+			"does": "The letter keys as 16 track pads or as the piano of the selected track (now pads); also in the engine menu",
 			"short": "Pads / piano",
 			"dispatched": true
 		},

@@ -1518,8 +1518,8 @@ namespace mdDesk
 		m_audibleQueue.reset();
 		if(!pressed)
 			return refuse("The panel did not take the keys");
-		return ok(m_telemetry.playing ? "Chained: the machine plays them in this order from the pattern end, and loops"
-			: "Chained: PLAY starts at " + ed::mdPatternName(static_cast<uint8_t>(_patterns.front())) + ", then loops");
+		return ok(m_telemetry.playing ? "Chained: plays on from the pattern end"
+			: "Chained: PLAY starts at " + ed::mdPatternName(static_cast<uint8_t>(_patterns.front())));
 	}
 
 	bool MdMachine::clearChain()

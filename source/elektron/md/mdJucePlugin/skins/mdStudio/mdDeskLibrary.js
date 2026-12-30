@@ -17,22 +17,22 @@ const KBAD = /[^A-Z0-9 \-.\/+&!?'#*():]/g;
 
 /* ----- the machine's facts, as tooltips ----- */
 const KTIP = {
-	load: "LOAD KIT (SysEx 0x58). Unsaved edits are lost; the machine keeps them in its UNDO KIT. EXTENDED: the current pattern is relinked to this kit (measured)",
-	save: "SAVE KIT to the current slot (SysEx 0x59). The overwritten slot goes to the machine's UNDO KIT",
-	saveas: "SAVE KIT n (SysEx 0x59): n becomes the current kit and, in EXTENDED, the current pattern links to it (measured). The old slot keeps what it had",
-	copy: "Copies the kit the editor holds: a stored slot, or for the current kit its working copy read from the machine's memory, unsaved edits included",
-	paste: "A kit dump (0x52) into the slot. Into the current kit it is also LOAD KIT, because a dump alone only writes the slot (measured): heard at once, unsaved edits lost",
-	clear: "There is no CLEAR KIT over SysEx: the editor writes the kit the machine's own CLEAR KIT leaves (measured): every track GND-EMPTY at the same values, the master effects at their start, no name",
-	rename: "The current kit: SysEx 0x55 renames the working kit; SAVE stores it. Other slots: their dump is written back with the new name",
-	reload: "LOAD KIT on the current slot (0x58): the edits are lost. The machine keeps them in its UNDO KIT",
-	undo: "The machine's UNDO KIT, the first entry of its kit list: the kit lost to the last LOAD KIT or overwrite. The editor opens KIT > LOAD KIT > UNDO KIT with the machine's keys: that kit plays again, unsaved, and the slot it came from becomes the current kit (measured). Unsaved edits of the kit that plays are lost",
-	drag: "Drag onto another slot to copy it (a kit dump into the target)" };
+	load: "Load this kit: it plays now. Changes you did not save are lost; UNDO KIT brings them back. In EXTENDED mode the pattern uses this kit from now on",
+	save: "Save the kit in its own slot. UNDO KIT holds what was there before",
+	saveas: "Save the kit in this slot and go on with it. In EXTENDED mode the pattern uses it from now on. The old slot keeps what it had",
+	copy: "Copy the kit. For the kit that plays: as it sounds now, with changes you did not save",
+	paste: "Put the copied kit in this slot. In the slot of the kit that plays you hear it at once, and changes you did not save are lost",
+	clear: "Empty this kit: no machine on any track, the master effects at their start, no name",
+	rename: "Give the kit a new name. For the kit that plays, SAVE keeps the name",
+	reload: "Load the kit again as it was saved. Your changes are lost; UNDO KIT brings them back",
+	undo: "Bring back the kit that the last load or save replaced. It plays again, not saved yet. Changes you did not save in the kit that plays are lost",
+	drag: "Drag onto another slot to copy it" };
 const PTIP = {
-	go: "LOAD PATTERN (SysEx 0x57). While playing the machine switches at the pattern end, or at STOP (measured). A chain ends here",
-	now: "Switch now: stopped, the same as Go. Playing: STOP, LOAD PATTERN, PLAY (measured: plays the new pattern after about 370 ms)",
-	copy: "Copies the pattern: notes, locks and the kit link, like the machine's COPY PATTERN",
-	paste: "A pattern dump (0x67) into the slot; pattern dumps are live. Over the current pattern with another kit link the machine loads that kit (measured): the editor asks first when the kit has unsaved edits",
-	clear: "There is no CLEAR PATTERN over SysEx: the editor writes the pattern without trigs or locks, keeping its length, speed, swing, accent and kit link. The machine's own CLEAR PATTERN may reset more" };
+	go: "Play this pattern. While another one plays, it starts at the end of that pattern, or at STOP. A chain ends here",
+	now: "Play this pattern now, without waiting for the end. While playing there is a short gap",
+	copy: "Copy the pattern: notes, locks and the kit it uses",
+	paste: "Put the copied pattern in this slot. Over the pattern that plays it also loads the kit of the copy; the editor asks first when you have changes that are not saved",
+	clear: "Remove all notes and locks. Length, speed, swing, accent and the kit stay" };
 
 /* ----- kits and patterns from the documents ----- */
 /* the kit that plays shows as it sounds (the working kit), the others as stored */
@@ -115,10 +115,11 @@ function kitClear(k) {
 function kitReload() { cmd("reloadKit"); }
 function startRename(k) { if (LIB.open !== "kit" || !kitLoaded(k)) return; LIB.sel = k; LIB.renaming = k; drawLib(true); }
 /* the kit that plays is renamed in the working kit (kitName); a stored slot's dump is written back (kitRename) */
+function kitRename(k, name) { const v = name.toUpperCase().replace(KBAD, "").slice(0, 16).trimEnd(); if (v !== kDisp(k)) cmd(k === V.kit ? "kitName" : "kitRename", { k, name: v }); }
 function finishRename(ok) {
 	const k = LIB.renaming; if (k == null) return;
-	const v = ($("#lsin")?.value || "").toUpperCase().replace(KBAD, "").slice(0, 16).trimEnd(); LIB.renaming = null;
-	if (ok && v !== kDisp(k)) cmd(k === V.kit ? "kitName" : "kitRename", { k, name: v });
+	const v = $("#lsin")?.value || ""; LIB.renaming = null;
+	if (ok) kitRename(k, v);
 	drawLib(true);
 }
 /* ----- pattern actions ----- */
@@ -165,6 +166,9 @@ Shelf.connect({ kits: 64, ready: () => !!V.loaded,
 	kit: k => ({ name: kDisp(k), loaded: kitLoaded(k), empty: kitEmpty(k) }),
 	goPattern: (p, now) => { if (now) cmd("select", { p, now: true }); else goPattern(p); },
 	loadKit: k => kitLoad(k), saveKit: () => saveKit(), all: kind => toggleLib(kind), resized: () => { redraw(); alignLock(); },
+	clip: kind => kind === "pat" ? V.clipboard.pattern : V.clipboard.kit,
+	slot: (op, kind, i, from) => (kind === "pat" ? { copy: patCopy, paste: patPaste, clear: patClear, put: p => patPut(p, from, "Copy") }
+		: { copy: kitCopy, paste: kitPaste, clear: kitClear, saveAs: kitSaveAs, put: k => kitPut(k, from, "Copy"), rename: k => kitRename(k, from) })[op](i),
 	tips: { now: escH(PTIP.now), save: escH(KTIP.save), kit: "Over unsaved edits the editor asks first" } });
 
 /* ----- mouse ----- */

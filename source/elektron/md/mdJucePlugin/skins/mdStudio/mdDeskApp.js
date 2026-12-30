@@ -375,5 +375,5 @@ function clickSelect(e) {
 	const sel = e.target.closest("[data-sel]"); if (!sel || e.target.closest("button,select,.pc,.fader")) return false;
 	if (e.shiftKey && S.ws === "seq" && sel.classList.contains("th")) { multiToggle(+sel.dataset.sel); return true; }
 	if (S.multi.size) S.multi = new Set();
-	select(+sel.dataset.sel); return true;
+	const t = +sel.dataset.sel, rail = !!sel.closest("#rail"); select(t); if (rail) hearTrack(t); return true;
 }

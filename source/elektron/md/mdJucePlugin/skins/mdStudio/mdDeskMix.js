@@ -6,12 +6,14 @@
 
 /* ===== Mix ===== */
 const MIXROWS = { VOL: "VOL: the volume on the routing page. Part of the sound: it can be locked per step and moved by an LFO. Double-click: 100.",
-	PAN: "PAN: the place between left and right. Double-click: the middle.", DIST: "DIST: overdrive", DEL: "DEL: send to Rhythm Echo", REV: "REV: send to Gate Box" };
+	PAN: "PAN: the place between left and right. Double-click: the middle.", DIST: "DRIVE: overdrive. The machine calls it DIST.", DEL: "DELAY: the send to Rhythm Echo. The machine calls it DEL.", REV: "REVERB: the send to Gate Box. The machine calls it REV." };
+/* the mixers of both editors use the same names in the same order; the locks and the Kit page keep the machine's own */
+const MIXNAMES = { DIST: "DRIVE", DEL: "DELAY", REV: "REVERB" };
 /* the names of the rows and the fader's scale, once for the sixteen strips */
 function mixLabels() {
 	return `<div class="mixlab"><i></i><b title="LEVEL: the track's level in the kit, the machine's LEVEL knob. The fader moves it.">LEVEL</b>
   <div class="mixscale" aria-hidden="true">${[127, 96, 64, 32, 0].map(v => `<i style="bottom:${v / 127 * 100}%">${v}</i>`).join("")}</div>
-  ${Object.entries(MIXROWS).map(([n, tip]) => `<b title="${tip}">${n}</b>`).join("")}<b title="OUT: the main outputs through the master effects, or an output of its own (A to F)">OUT</b></div>`;
+  ${Object.entries(MIXROWS).map(([n, tip]) => `<b title="${tip}">${MIXNAMES[n] || n}</b>`).join("")}<b title="OUT: the main outputs through the master effects, or an output of its own (A to F)">OUT</b></div>`;
 }
 function renderMix() {
 	$("#main").innerHTML = `<div class="panel pad mixpanel">
@@ -25,7 +27,7 @@ function renderMix() {
   <div class="mrow"><button class="ms m" data-mute="${i}" aria-pressed="${t.mute}" aria-label="Mute track ${i + 1}">M</button><button class="ms s" data-solo="${i}" aria-pressed="${t.solo}" aria-label="Solo track ${i + 1}">S</button></div></div>`;
 	}).join("")}</div></div></div>
  <div class="flow" aria-label="Signal path">SENDS <i>→</i> RHYTHM ECHO <i>→</i> GATE BOX <i>→</i> MASTER EQ <i>→</i> DYNAMIX <i>→</i> MAIN OUT <span>tracks on A–F skip this chain</span></div>
- <div class="fx4">${Object.entries(V.mfx).map(([id, f]) => `<section class="card"><header><h3>${f.name}</h3><span>${{ echo: "DEL send", gate: "REV send + DVOL", eq: "main out", dyn: "main out" }[id]}</span></header>
+ <div class="fx4">${Object.entries(V.mfx).map(([id, f]) => `<section class="card"><header><h3>${f.name}</h3><span>${{ echo: "DELAY send", gate: "REVERB send + DVOL", eq: "main out", dyn: "main out" }[id]}</span></header>
   <canvas class="ed sm" data-ed="${id}" aria-label="${f.name} screen. Drag the dots."></canvas>
   <div class="ctl four">${f.k.map(n => pc("mfx", n, { f: id })).join("")}</div></section>`).join("")}</div>`;
 	syncControls(); redraw();
@@ -34,7 +36,7 @@ function renderMix() {
 function mixValue(t, i, n, direct, out) {
 	if (!(n in t.rt)) return `<div class="pc empty" aria-hidden="true"></div>`;
 	const main = direct && (n === "DEL" || n === "REV");
-	return pc("rt", n, { t: i }).replace(`aria-label="${n}"`, `aria-label="Track ${i + 1} ${n}" title="${main ? `${n === "DEL" ? "Delay" : "Reverb"} sends only reach the main outputs; this track goes to OUT ${out}. The value is kept.` : MIXROWS[n]}"`).replace('class="pc"', `class="pc${main ? " mainonly" : ""}"`);
+	return pc("rt", n, { t: i }).replace(`aria-label="${n}"`, `aria-label="Track ${i + 1} ${MIXNAMES[n] || n}" title="${main ? `${n === "DEL" ? "Delay" : "Reverb"} sends only reach the main outputs; this track goes to OUT ${out}. The value is kept.` : MIXROWS[n]}"`).replace('class="pc"', `class="pc${main ? " mainonly" : ""}"`);
 }
 const LEVTIP = i => `LEVEL: track ${i + 1}'s level in the kit, the machine's LEVEL knob. Not lockable. Double-click: 100.`;
 /* the level's number over the fader: a value box like the others (drag, wheel, arrows, typing; double-click 100, the

@@ -97,7 +97,7 @@ Select the row. The **Selected** card shows its values. It is there in **PATTERN
 
 - **Row** shows the row number and the pattern. Click **‹** or **›** to choose another pattern.
 - **Repeat** sets how many times the row plays, 1 to 64.
-- **Tempo** reads **Keep** while the row plays at the tempo before it. Click **Keep** to give the row a tempo of its own, then click **−** or **+**, 30 to 300 beats per minute. Click **Keep** again to take it off.
+- **Tempo** reads **Keep** while the row plays at the tempo before it. Click **Keep** to give the row a tempo of its own, then click **−** or **+**, or type the number, 30 to 300 beats per minute. Click **Keep** again to take it off.
 
 Hold [⇧] and click **−** or **+** to change a value ten at a time.
 

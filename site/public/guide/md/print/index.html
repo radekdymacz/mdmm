@@ -407,7 +407,7 @@
 </header>
 <div class="gd-intro gd-prose"><p>The routing parameters set how a track's sound goes through the distortion, the volume and pan, and on to the effect buses. They are part of the kit.</p>
 <p>There are two places to set them:</p>
-<ul class="gd-list"><li>On the Kit workspace they are groups of the second row, after the track effects: <b class="gd-ui">Drive</b>, <b class="gd-ui">Level · pan</b> and <b class="gd-ui">Sends</b>.</li><li>On the Mix workspace each track has a strip. Under its level fader are the boxes <b class="gd-ui">VOL</b>, <b class="gd-ui">PAN</b>, <b class="gd-ui">DIST</b>, <b class="gd-ui">DEL</b> and <b class="gd-ui">REV</b>, then <b class="gd-ui">OUT</b>, <b class="gd-ui">M</b> and <b class="gd-ui">S</b>.</li></ul>
+<ul class="gd-list"><li>On the Kit workspace they are groups of the second row, after the track effects: <b class="gd-ui">Drive</b>, <b class="gd-ui">Level · pan</b> and <b class="gd-ui">Sends</b>.</li><li>On the Mix workspace each track has a strip. Under its level fader are the boxes <b class="gd-ui">VOL</b>, <b class="gd-ui">PAN</b>, <b class="gd-ui">DRIVE</b> (the machine's DIST), <b class="gd-ui">DELAY</b> (DEL) and <b class="gd-ui">REVERB</b> (REV), then <b class="gd-ui">OUT</b>, <b class="gd-ui">M</b> and <b class="gd-ui">S</b>.</li></ul>
 <figure class="gd-shot"><img src="/guide/shots/md-mix-strip.webp" width="1440" height="924" alt="A strip on the Mix workspace"><figcaption>A strip on the Mix workspace</figcaption></figure>
 <p>To lock a routing parameter to a step, open the Pattern workspace and click its key in the lock lane, in the row of keys labelled <b class="gd-ui">Routing</b>.</p></div>
 <section class="gd-sec" id="distortion">
@@ -417,7 +417,7 @@
 <p>The group <b class="gd-ui">Drive</b> shows input against output. The dashed line is a clean signal.</p>
 <p>To set it:</p>
 <ol class="gd-steps"><li>Click the <b class="gd-ui">Kit</b> tab.</li><li>Select the track on the rail. The page shows the synthesis, effects and routing groups together.</li><li>Drag the dot in <b class="gd-ui">Drive</b>, or click the <b class="gd-ui">DIST</b> box and press the up or down arrow key. The value changes in the kit.</li></ol>
-<p>On the Mix workspace use the <b class="gd-ui">DIST</b> box of the strip.</p>
+<p>On the Mix workspace use the <b class="gd-ui">DRIVE</b> box of the strip.</p>
 <figure class="gd-shot"><img src="/guide/shots/md-sound-groups.webp" width="1440" height="924" alt="The Kit workspace with the routing groups in the second row"><figcaption>The Kit workspace with the routing groups in the second row</figcaption></figure>
 </div></section>
 <section class="gd-sec" id="volume">
@@ -630,7 +630,7 @@
 <figure class="gd-shot"><img src="/guide/shots/md-pattern-chooser.webp" width="1440" height="924" alt="The pattern chooser"><figcaption>The pattern chooser</figcaption></figure>
 <h4 class="gd-h3">The shelf</h4>
 <p>The shelf is the quick way to change the pattern or the kit. It opens under the top bar and stays open. You can work on the page under it.</p>
-<ol class="gd-steps"><li>Click the <b class="gd-light">&lt;PATTERN&gt;</b> or the <b class="gd-light">&lt;KIT&gt;</b> field of the LCD. The shelf opens with 16 patterns on the left and 16 kits on the right.</li><li>Click a bank key, A to H, or a range of kits, 1 to 16 and up, to see others.</li><li>Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.</li><li>Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.</li><li>Click the same field again to close the shelf.</li></ol>
+<ol class="gd-steps"><li>Click the <b class="gd-light">&lt;PATTERN&gt;</b> or the <b class="gd-light">&lt;KIT&gt;</b> field of the LCD. The shelf opens with 16 patterns on the left and 16 kits on the right.</li><li>Click a bank key, A to H, or a range of kits, 1 to 16 and up, to see others.</li><li>Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.</li><li>Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.</li><li>Right-click a pattern or a kit to copy, paste, clear or rename it. The new name is typed on the pad.</li><li>Drag a pattern or a kit onto another place to copy it there.</li><li>Click the same field again to close the shelf.</li></ol>
 <figure class="gd-shot"><img src="/guide/shots/md-shelf.webp" width="1440" height="924" alt="The shelf: patterns on the left, kits on the right"><figcaption>The shelf: patterns on the left, kits on the right</figcaption></figure>
 <p>Each pattern shows a mark for each of its first 16 steps that has a trig, and the kit it links to. Click <b class="gd-ui">Now</b> to make each click change the pattern at once, or hold <kbd class="gd-key">[⇧]</kbd> for one click. <b class="gd-ui">Save</b> saves the current kit.</p>
 <p><b class="gd-ui">All</b> opens the full window: the pattern chooser with all 128 patterns, or the kit library with all 64 kits. Copy, paste, clear and rename are there. <kbd class="gd-key">[⌥]</kbd>-click on the LCD field opens it too.</p>
@@ -917,7 +917,7 @@
 <p>You can also drag a pad onto the arrangement. It lands on the cell you drop it on. Drop it on the empty end of the arrangement and the row is added at the end. The <b class="gd-light">&lt;BARS&gt;</b> count on the LCD goes up with each row.</p>
 <h4 class="gd-h3">Set how a row plays</h4>
 <p>Select the row. The <b class="gd-ui">Selected</b> card shows its values. It is there in <b class="gd-ui">PATTERN</b> and <b class="gd-ui">SONG</b>, not in <b class="gd-ui">CHAIN</b>.</p>
-<ul class="gd-list"><li><b class="gd-ui">Row</b> shows the row number and the pattern. Click <b class="gd-ui">‹</b> or <b class="gd-ui">›</b> to choose another pattern.</li><li><b class="gd-ui">Repeat</b> sets how many times the row plays, 1 to 64.</li><li><b class="gd-ui">Tempo</b> reads <b class="gd-ui">Keep</b> while the row plays at the tempo before it. Click <b class="gd-ui">Keep</b> to give the row a tempo of its own, then click <b class="gd-ui">−</b> or <b class="gd-ui">+</b>, 30 to 300 beats per minute. Click <b class="gd-ui">Keep</b> again to take it off.</li></ul>
+<ul class="gd-list"><li><b class="gd-ui">Row</b> shows the row number and the pattern. Click <b class="gd-ui">‹</b> or <b class="gd-ui">›</b> to choose another pattern.</li><li><b class="gd-ui">Repeat</b> sets how many times the row plays, 1 to 64.</li><li><b class="gd-ui">Tempo</b> reads <b class="gd-ui">Keep</b> while the row plays at the tempo before it. Click <b class="gd-ui">Keep</b> to give the row a tempo of its own, then click <b class="gd-ui">−</b> or <b class="gd-ui">+</b>, or type the number, 30 to 300 beats per minute. Click <b class="gd-ui">Keep</b> again to take it off.</li></ul>
 <p>Hold <kbd class="gd-key">[⇧]</kbd> and click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> to change a value ten at a time.</p>
 <h4 class="gd-h3">Change the rows</h4>
 <p>The keys in the header of the <b class="gd-ui">Selected</b> card are icons. From the left:</p>
@@ -1724,11 +1724,11 @@
 <section class="gd-sec" id="the-computer-keyboard-plays">
 <aside class="gd-margin"></aside>
 <div class="gd-body gd-prose"><h2>THE COMPUTER KEYBOARD PLAYS</h2>
-<p>The two rows of letter keys play the selected track, on any workspace.</p>
-<ol class="gd-steps"><li>Pick a track on the rail.</li><li>Press <kbd class="gd-key">[A]</kbd>. The track plays.</li></ol>
+<p>The two rows of letter keys play the machine, on any workspace. They start as 16 pads. Press <kbd class="gd-key">[P]</kbd> for a piano that plays the selected track.</p>
+<p>A click on a track on the rail selects it and plays it once.</p>
 <h4 class="gd-h3">16 pads, one per track</h4>
-<p>The letter keys can play all 16 tracks instead of the selected one.</p>
-<ol class="gd-steps"><li>Press <kbd class="gd-key">[P]</kbd>, or open the engine menu and choose <b class="gd-ui">COMPUTER KEYS</b>. The state at its right changes from PIANO to 16 PADS.</li><li>Press the keys Q, W, E, R, T, Y, U and I for tracks 1 to 8. Press the row below, A, S, D, F, G, H, J and K, for tracks 9 to 16.</li><li>While you record, each key writes a trig on its track.</li><li>Press <kbd class="gd-key">[P]</kbd> again for the piano.</li></ol>
+<p>Each letter key plays its own track.</p>
+<ol class="gd-steps"><li>Press the keys Q, W, E, R, T, Y, U and I for tracks 1 to 8. Press the row below, A, S, D, F, G, H, J and K, for tracks 9 to 16.</li><li>While you record, each key writes a trig on its track.</li><li>Press <kbd class="gd-key">[P]</kbd> for the piano, or open the engine menu and choose <b class="gd-ui">COMPUTER KEYS</b>. Press <kbd class="gd-key">[P]</kbd> again for the pads.</li></ol>
 <p>The pads go by the place of the keys, so they lie the same on every keyboard layout. While they are on, <kbd class="gd-key">[R]</kbd> and <kbd class="gd-key">[T]</kbd> are pads: tap the tempo with <kbd class="gd-key">[B]</kbd>. The selection stays where it is. The choice is kept on this computer, not in the project.</p>
 </div></section>
 <section class="gd-sec" id="drive">

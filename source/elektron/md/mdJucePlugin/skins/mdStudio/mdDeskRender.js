@@ -166,7 +166,7 @@ function alignLock() {
 	/* 3. writes: the block on the line, the lane's title on the block's title's line, the keys share the rows */
 	rp.style.setProperty("margin-top", (rpMargin + shift) + "px", "important");
 	if (a && b) lt.style.marginTop = title + "px";
-	ch.style.setProperty("grid-template-rows", `${lh}px repeat(${Math.max(1, rows - 1)}, minmax(0, 1fr))`, "important");
+	ch.style.setProperty("grid-template-rows", `${lh}px repeat(${Math.max(1, rows - 1)}, minmax(17px, 1fr))`, "important");	/* a low window: the keys keep a height that can be read, and the block scrolls */
 	keys.forEach(k => k.style.setProperty("height", "auto", "important"));
 	/* 4. reads, then writes: the first key on the bars' top, the chips down to the bars' bottom */
 	let lane = { top: top(lb), bottom: lb.getBoundingClientRect().bottom }, chTop = top(ch), dy = keys[0] ? lane.top - top(keys[0]) : 0;

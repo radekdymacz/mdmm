@@ -385,19 +385,17 @@ The keyboard view draws the computer keyboard with the words of each key and a s
 ## THE COMPUTER KEYBOARD PLAYS
 <!-- rows: MD-X19 @7969ed -->
 
-The two rows of letter keys play the selected track, on any workspace.
+The two rows of letter keys play the machine, on any workspace. They start as 16 pads. Press [P] for a piano that plays the selected track.
 
-1. Pick a track on the rail.
-2. Press [A]. The track plays.
+A click on a track on the rail selects it and plays it once.
 
 ### 16 pads, one per track
 
-The letter keys can play all 16 tracks instead of the selected one.
+Each letter key plays its own track.
 
-1. Press [P], or open the engine menu and choose **COMPUTER KEYS**. The state at its right changes from PIANO to 16 PADS.
-2. Press the keys Q, W, E, R, T, Y, U and I for tracks 1 to 8. Press the row below, A, S, D, F, G, H, J and K, for tracks 9 to 16.
-3. While you record, each key writes a trig on its track.
-4. Press [P] again for the piano.
+1. Press the keys Q, W, E, R, T, Y, U and I for tracks 1 to 8. Press the row below, A, S, D, F, G, H, J and K, for tracks 9 to 16.
+2. While you record, each key writes a trig on its track.
+3. Press [P] for the piano, or open the engine menu and choose **COMPUTER KEYS**. Press [P] again for the pads.
 
 The pads go by the place of the keys, so they lie the same on every keyboard layout. While they are on, [R] and [T] are pads: tap the tempo with [B]. The selection stays where it is. The choice is kept on this computer, not in the project.
 

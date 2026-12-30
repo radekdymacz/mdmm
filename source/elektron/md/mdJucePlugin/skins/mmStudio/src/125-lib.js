@@ -36,25 +36,25 @@ const curHas=()=>allTr().some(t=>t.steps.slice(0,S.len).some(Boolean));
 const linked=k=>Array.from({length:128},(_,p)=>p).filter(p=>S.patKit[p]===k&&hasPat(p));
 const kDisp=k=>k===S.kit?S.workName:S.kits[k].name;
 
-/* firmware honesty: what each action is on the real machine */
+/* what each action does, in plain words */
 const KTIP={
- load:"LOAD KIT (SysEx 0x58). Unsaved edits are discarded; the machine keeps them in its UNDO KIT (the first entry of its kit list). A kit loaded from the KIT menu becomes the current pattern's kit (1-12); whether a SysEx LOAD KIT relinks the pattern too is not tested",
- save:"SAVE KIT to the current slot (SysEx 0x59). The overwritten slot goes to the machine's UNDO KIT (1-20)",
- saveas:"SAVE KIT n to the selected slot (SysEx 0x59). On the MD, SAVE KIT n also makes n the current kit (P1); the editor assumes the same on the MM (not measured). The old slot keeps what it had",
- copy:"Reads the slot with a kit dump request (0x53). A request returns the stored slot, so the current kit's unsaved edits come from the editor's own copy",
- paste:"Kit dump (0x52) into the slot. The MM only takes a dump on GLOBAL › FILE › SYSEX RECV, so it goes through RECV (emulator) or SEND n (hardware). The emulator crosses two receive passes per kit dump. Pasting into the current kit then needs LOAD KIT (0x58) to be heard",
- clear:"There is no SysEx CLEAR KIT. The editor sends a kit dump with the empty kit: six GND-SIN machines and default pages, as the machine's own empty kit (1-19). Goes through SYSEX RECV",
- rename:"Current kit: SysEx 0x55 sets the working kit's name (11 ASCII bytes); SAVE stores it. Other slots: dump request, new name, dump back through SYSEX RECV. Which characters the MM font draws is not checked",
- reload:"LOAD KIT on the current slot (0x58): the edits are discarded. The machine keeps them in its UNDO KIT",
- undo:"The machine's UNDO KIT, the first entry of its kit list: the kit lost to the last LOAD KIT or overwrite (1-20). The editor opens KIT > LOAD KIT > UNDO KIT with the machine's keys: that kit plays again, unsaved, and the slot it came from becomes the current kit (measured). Unsaved edits of the kit that plays are lost",
- drag:"Drag onto another slot to copy it: dump request, then a dump into the target (through SYSEX RECV)"};
+ load:"Load this kit: it plays now. Changes you did not save are lost; UNDO KIT brings them back",
+ save:"Save the kit in its own slot. UNDO KIT holds what was there before",
+ saveas:"Save the kit in this slot and go on with it. The old slot keeps what it had",
+ copy:"Copy the kit. For the kit that plays: as it sounds now, with changes you did not save",
+ paste:"Put the copied kit in this slot. In the slot of the kit that plays, load it to hear it",
+ clear:"Empty this kit: a plain sine on every track, all pages at their start",
+ rename:"Give the kit a new name. For the kit that plays, SAVE keeps the name",
+ reload:"Load the kit again as it was saved. Your changes are lost; UNDO KIT brings them back",
+ undo:"Bring back the kit that the last load or save replaced. It plays again, not saved yet. Changes you did not save in the kit that plays are lost",
+ drag:"Drag onto another slot to copy it"};
 const PTIP={
- kit:"The kit this pattern plays (its link, 1-18). A pattern dump carries it; over the pattern that plays the machine loads that kit at once (measured), and asks first when the kit that plays has unsaved edits",
- go:"LOAD PATTERN (SysEx 0x57). While playing, the machine switches at the pattern end (1-45); the editor keeps the queue itself. The pattern also loads its kit (1-18)",
- now:"Switch now (Shift+click). Stopped: the same as a click. Playing: the machine only switches at the pattern end, so the editor would send STOP, LOAD PATTERN, PLAY (not tested)",
- copy:"Pattern dump request (0x68). Copies notes, locks, MIDI notes, arp / transpose / swing / slide and the kit link, like the machine's COPY PATTERN (1-53)",
- paste:"Pattern dump (0x67) into the slot. The MM only takes it on SYSEX RECV, so it goes through RECV (emulator) or SEND n (hardware). Unlike the MD, a pattern dump is not live",
- clear:"There is no SysEx CLEAR PATTERN. The editor sends an empty pattern dump through SYSEX RECV. The machine's CLEAR PATTERN keeps the kit link (1-54); so does this"};
+ kit:"The kit this pattern uses. For the pattern that plays, the new kit loads at once; the editor asks first when you have changes that are not saved",
+ go:"Play this pattern with its kit. While another one plays, it starts at the end of that pattern",
+ now:"Play this pattern now, without waiting for the end (Shift+click). While playing there is a short gap",
+ copy:"Copy the pattern: notes, locks, MIDI notes, arp, transpose, swing, slide and the kit it uses",
+ paste:"Put the copied pattern in this slot",
+ clear:"Remove all notes and locks. The kit stays"};
 
 function kitSlot(k){const cur=k===S.kit,st=S.kits[k],empty=st.empty&&!cur,name=kDisp(k),lp=linked(k),ed=cur&&S.kitState==="edited";
  const links=lp.length?lp.slice(0,3).map(patName).join(" ")+(lp.length>3?" +"+(lp.length-3):""):empty?"":"no pattern";
@@ -126,12 +126,12 @@ function kitUndo(){if(HOST.kit)return HOST.kit("undo",S.kit);toast("The UNDO KIT
 function kitReload(){if(HOST.kit)return HOST.kit("reload",S.kit);if(S.kitState!=="edited"){toast(kitName(S.kit)+" matches its saved slot. Nothing to reload.");return}
  ask(`Reload <b>${kitName(S.kit)}</b> from the machine? Your edits go to its UNDO KIT.`,[["Reload (discard edits)","danger",()=>{applyKit(kitData(S.kit));S.workName=S.kits[S.kit].name;setKitState("clean");demoRebase(true);tx();render();drawLib(true);toast("Reloaded "+kitName(S.kit)+" from the machine.")}],["Cancel","",()=>drawLib(true)]])}
 function startRename(k){if(LIB.open!=="kit")return;LIB.sel=k;LIB.renaming=k;drawLib(true)}
-function finishRename(ok){const k=LIB.renaming;if(k==null)return;const v=($("#lsin")?.value||"").toUpperCase().replace(KBAD,"").slice(0,KNAME).trimEnd();LIB.renaming=null;
- if(ok&&v!==kDisp(k)){if(k===S.kit){S.workName=v;setKitState("edited");edit("kitName",{name:v});toast("Renamed the working kit (SysEx 0x55). SAVE stores the name on the machine.")}
+function finishRename(ok){const k=LIB.renaming;if(k==null)return;const v=$("#lsin")?.value||"";LIB.renaming=null;if(ok)kitRename(k,v);drawLib(true)}
+function kitRename(k,name){const v=name.toUpperCase().replace(KBAD,"").slice(0,KNAME).trimEnd();if(v===kDisp(k))return;
+ if(k===S.kit){S.workName=v;setKitState("edited");edit("kitName",{name:v});toast("The kit has a new name. SAVE keeps it.")}
   else if(READING.kit.has(k)){toast(READ_NOTE)}
   else if(HOST.library)HOST.library("kitRename",{k,name:v});
   else{const s=S.kits[k];if(s.empty&&!s.data)s.data=clearedKit();s.empty=false;s.name=v;exampleDump();demoRebase(true);toast("Renamed K"+nn(k)+" (kit dump through SYSEX RECV).")}renderTop()}
- drawLib(true)}
 /* ----- pattern actions ----- */
 function patSrc(p){return{from:p,has:hasPat(p),kit:S.patKit[p],data:p===S.pat?capturePat():clone(S.patData[p]||emptyPat(S.patInfo[p].len))}}
 function patCopy(p){if(libCopied("patCopy",{p},{type:"pat",...patSrc(p)}))return;drawLib(true);toast("Copied "+patName(p)+": notes, locks, arp, transpose, swing, slide and its kit link.")}
@@ -165,11 +165,14 @@ if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
  Keys.bind({id:"duplicate-pattern",short:"Duplicate pattern",scope:"any",keys:["N"],code:"KeyN",mod:"alt",group:"Anywhere",does:"Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end",when:engReady,run:()=>Shelf.beat(true)})}
 
 /* ----- the shelf under the top bar (shared/deskShelf.js): the same slots and the same commands, 16 patterns and 16 kits at a time ----- */
-Shelf.connect({kits:128,ready:engReady,now:()=>({pat:HOST.playing?.()??S.pat,queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited"}),
+Shelf.connect({kits:128,nameLength:KNAME,ready:engReady,now:()=>({pat:HOST.playing?.()??S.pat,queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited"}),
  pattern(p){const cur=p===S.pat,d=S.patData[p],tr=cur?allTr():d?d.tr:[];
   return{name:patName(p),loaded:!READING.pattern.has(p),has:hasPat(p),len:patLen(p),kit:S.patKit[p],steps:Array.from({length:16},(_,s)=>tr.some(t=>!!t.steps[s]))}},
  kit:k=>({name:kDisp(k),loaded:!READING.kit.has(k),empty:S.kits[k].empty}),
  goPattern:(p,now)=>goPattern(p,now),loadKit:k=>kitLoad(k),saveKit:()=>saveKit(),all:kind=>toggleLib(kind),resized:()=>{redraw();movePH(false)},
+ clip:kind=>LCLIP?.type===kind?LCLIP.from:null,
+ slot:(op,kind,i,from)=>(kind==="pat"?{copy:patCopy,paste:patPaste,clear:patClear,put:p=>patPut(p,patSrc(from),"Copy")}
+  :{copy:kitCopy,paste:kitPaste,clear:kitClear,saveAs:kitSaveAs,put:k=>kitPut(k,kitSrc(from),"Copy"),rename:k=>kitRename(k,from)})[op](i),
  tips:{now:escH(PTIP.now),save:escH(KTIP.save),kit:"Over unsaved edits the editor asks first"}});
 
 /* ----- mouse ----- */

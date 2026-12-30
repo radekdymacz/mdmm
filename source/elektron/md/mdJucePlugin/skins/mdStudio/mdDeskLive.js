@@ -278,7 +278,7 @@ function setPadKeys(on) {
 	renderPadMenu();
 	toast(on ? "Computer keys: 16 pads. Q to I play tracks 1 to 8, A to K tracks 9 to 16." : "Computer keys: piano. A to L play the selected track.");
 }
-try { KB.pads = localStorage.getItem(PAD_STORE) === "1"; } catch (_) { }
+try { KB.pads = localStorage.getItem(PAD_STORE) !== "0"; } catch (_) { }
 renderPadMenu();
 /* the letter keys are pads now (no dialog or text field has them) */
 function padKeys() { return KB.pads && kbOn(); }
@@ -291,6 +291,21 @@ function kbSaid(r) { const say = r.ok ? r.note : (r.errors || [])[0]; if (say) k
 function kbDown(e) {
 	kbPlay(e, S.sel, keyPitch(e.code.replace(/^Key/, ""), KB.oct));
 }
+/* a click on a track's name plays it once, while the machine stands */
+function hearTrack(t) {
+	if (V.playing || V.rec || !V.tracks[t] || !kbOn()) return;
+	if (S.ws === "mix" && audible(t)) DeskTrig.light([t]);
+	Bridge.send({ op: "noteOn", t, vel: KB.vel, pitch: 0 }, { onResult: r => { if (!r.ok) kbSaid(r); } }); tx();
+	setTimeout(() => Bridge.send({ op: "noteOff", t, pitch: 0 }), 300);
+}
+document.addEventListener("contextmenu", e => {
+	const h = e.target.closest?.("#rail .th[data-sel]"); if (!h || S.ws === "sampler") return;
+	const t = +h.dataset.sel, tr = V.tracks[t], page = S.ws === "seq" || S.ws === "sound"; if (t !== S.sel) select(t); if (S.ws === "seq") clearSel();
+	trackMenu(e, `${t + 1} ${tr.name}`, { what: S.ws === "sound" ? "Sound" : "Steps", mute: !!tr.mute, solo: S.soloSet.has(t), rKey: !KB.pads,
+		can: id => !!V.loaded && ({ hear: !V.playing && !V.rec, copy: page, paste: page, clear: page, random: page })[id] !== false,
+		run: id => ({ hear: () => hearTrack(t), mute: () => { userMute(t, !tr.mute); refreshAudible(); }, solo: () => document.querySelector(`#rail [data-solo="${t}"]`)?.click(),
+			machine: () => { if (S.ws !== "sound") { S.ws = "sound"; render(); } openPicker(); }, random: () => randomise(false) }[id] || (() => secAction(id)))() });
+}, true);
 /* key e.code plays track t until it is let go */
 function kbPlay(e, t, pitch) {
 	if (e.repeat || KB.held.has(e.code) || !V.tracks[t] || pitch == null) return;

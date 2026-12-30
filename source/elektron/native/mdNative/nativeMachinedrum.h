@@ -244,7 +244,7 @@ namespace mdNative
 		uint8_t m_global = 0;
 		uint8_t m_track = 0;
 		uint16_t m_mutes = 0;
-		uint16_t m_tempo = 120 * 24;
+		uint16_t m_tempo = 125 * 24;
 		bool m_songMode = false;
 
 		bool m_playing = false;

@@ -274,11 +274,11 @@
 	/* the page's setup as the plug-in has it: a MIDI track target is not modulated there */
 	function sendMods(setup) {
 		const doc = C().modToFw(setup);
-		if (setup.links.some(l => !isSynth(l.t)) && !sameValue(doc, last.modSent)) V().toast("Targets on MIDI tracks are not moved by the plug-in's modulators.");
+		if (setup.links.some(l => !isSynth(l.t)) && !sameValue(doc, last.modSent)) V().toast("Targets on MIDI tracks cannot be moved by the modulators.");
 		last.modSent = doc;
 		modInFlight = send({ op: "modSet", doc }, { key: "modSet", onResult: r => {
 			if (r.id === modInFlight) modInFlight = 0;
-			if (!r.ok) V().toast(r.errors[0] || "The plug-in did not take the modulators.");
+			if (!r.ok) V().toast(r.errors[0] || "The modulators were not accepted.");
 		} });
 	}
 	/* B-123: the solo and, while one holds, the mutes the person set are kept with the project by the plug-in ("soloSet");
@@ -396,7 +396,7 @@
 	/* a key of the page (play, a mute): the plug-in says which globals are pressed */
 	const isKey = lt => lt.g != null && !!learn?.limits?.globals?.find(q => q.g === lt.g)?.action;
 	const learnRef = lt => { if (lt.g != null) return { g: lt.g }; const [pg, i] = lt.pid.split("."); return { t: lt.t, pg: PAGES.indexOf(pg), i: +i }; };
-	const notLearnable = "The plug-in's MIDI learn cannot map this value (MIDI page values are NRPN on the machine).";
+	const notLearnable = "MIDI learn cannot map this value (MIDI page values are NRPN on the machine).";
 	let leftLogged = "";
 	function onLearn(doc) {
 		learn = doc;
@@ -469,8 +469,8 @@
 		ownsClock: true,	// the firmware is the sequencer: no local clock
 		engineLabels: { sync: ["READING MACHINE", "blink"], unsupported: ["NOT OS 1.32B", "off"] },
 		notes: {
-			ccSource: "On-screen knob: it drives its targets through the editor. Your controller's knobs reach the machine through LEARN (the plug-in's MIDI learn).",
-			appSource: "Runs in the plug-in on the machine's own steps and sends CCs, at most 300 a second, also with the editor closed. A lock wins on its step. Targets on MIDI tracks are not moved."
+			ccSource: "On-screen knob: it drives its targets through the editor. Your controller's knobs reach the machine through LEARN (MIDI learn).",
+			appSource: "Runs on the machine's own steps and sends CCs, at most 300 a second, also with the editor closed. A lock wins on its step. Targets on MIDI tracks are not moved."
 		},
 		/* the mockup calls it at the end of its script: its markup and view are there, MmConvert not
 		   yet (mmConvert.js loads after the mockup: it reads the mockup's tables). init() says ready,
@@ -678,7 +678,7 @@
 			noRomShown = !own;
 			log("NO ROM dialog shown (lifecycle " + machine?.lifecycle + ")");
 			V().ask(`<div class="lcdbig">${own ? "RUN THE REAL MONOMACHINE" : "MONOMACHINE FIRMWARE NEEDED"}</div>
- <p>${own ? "The native engine is playing. With the firmware from your own machine the editor runs the real Monomachine operating system instead; what you made on the native engine is kept with the project." : "Monomachine Editor runs the real Monomachine operating system. Elektron's firmware cannot ship with the plug-in, so you add the one from your own machine."}</p>
+ <p>${own ? "The native engine is playing. With the firmware from your own machine the editor runs the real Monomachine operating system instead; what you made on the native engine is kept with the project." : "Monomachine Editor runs the real Monomachine operating system. Elektron's firmware cannot come with mdmm, so you add the one from your own machine."}</p>
  <ol class="recvsteps"><li>Dump the <b>OS 1.32B</b> flash image from your Monomachine (<span class="mono">.bin</span>).</li><li>Choose it here: the editor checks it and copies it into its ROM folder.</li><li>The machine starts with it at once. It stays on this computer only.</li></ol>`,
 				[["Choose ROM file…", "cream", () => send({ op: "chooseRom" })], ["Show ROM folder", "", () => send({ op: "revealRomFolder" })],
 					["Check again", "", () => send({ op: "recheckFirmware" }, { onResult: r => { V().toast(r.ok ? r.note : r.errors[0]); if (!r.ok) { noRomShown = false; showEngine(); } } })], ["Close", "", () => {}]], "first", { key: "firstRun" });

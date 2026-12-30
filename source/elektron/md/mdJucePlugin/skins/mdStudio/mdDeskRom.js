@@ -18,7 +18,7 @@ function drawFirstRun(mode) {
  <div class="lcdbig">${own ? "RUN THE REAL MACHINEDRUM" : "MACHINEDRUM FIRMWARE NEEDED"}</div>
  <p>${own ? "The native engine is playing. With the firmware from your own machine the editor runs the real Machinedrum operating system instead; what you made on the native engine is kept with the project." : "Machinedrum Editor runs the real Machinedrum operating system. Elektron's firmware cannot be shipped with the app, so you add the one from your own machine."}</p>
  <ol><li>Dump the <b>OS 1.63</b> flash image from your Machinedrum (8 MiB, <span class="mono">.bin</span>).</li><li>Put it in the ROM folder${m.romFolder ? `: <span class="mono">${m.romFolder}</span>` : ""}.</li><li>Press <b>Check again</b>. Machinedrum Editor checks its size and version and keeps it on this computer only.</li></ol>
- <div class="btnrow"><button class="cream" data-choose-rom="1">Choose ROM file…</button><button data-romfolder="1">Show the ROM folder</button><button data-recheck="1">Check again</button><span class="note">UW, MKII and MKI units all use the same OS 1.63 image.${V.midi && !own ? " OS 1.63 runs now. A new ROM is used after you reopen the plug-in." : ""}</span></div></div>`;
+ <div class="btnrow"><button class="cream" data-choose-rom="1">Choose ROM file…</button><button data-romfolder="1">Show the ROM folder</button><button data-recheck="1">Check again</button><span class="note">UW, MKII and MKI units all use the same OS 1.63 image.${V.midi && !own ? " OS 1.63 runs now. A new ROM is used after you close and open mdmm again." : ""}</span></div></div>`;
 	if (mode === "manual") d.querySelector(".btnrow").insertAdjacentHTML("beforeend", `<button data-firstclose="1">Close</button>`);
 	d.hidden = false; d.dataset.first = mode;
 }

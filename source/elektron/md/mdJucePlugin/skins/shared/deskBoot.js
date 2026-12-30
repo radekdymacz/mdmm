@@ -311,7 +311,7 @@ const Boot = (() => {
 		if (!files(e)) return;
 		e.preventDefault();
 		const f = e.dataTransfer.files && e.dataTransfer.files[0], open = !card.hidden && !$b("bootrom").hidden;
-		const text = f && /\.syx$/i.test(f.name || "") ? "Use Import SysEx… in the menu to open a .syx." : open ? "Click here to choose the ROM." : "Use LOAD ROM in the engine menu to choose a ROM.";
+		const text = f && /\.syx$/i.test(f.name || "") ? "Use Import SysEx… in the menu to open a .syx." : open ? "Click here to choose the ROM." : /\.(bin|rom)$/i.test(f && f.name || "") ? "Use LOAD ROM in the engine menu to choose a ROM." : /\.(machinedrum|monomachine|mdmmweb)$/i.test(f && f.name || "") ? "Use File, Open to open a project." : "The editor takes no dropped files here.";
 		if (!open) { if (Boot.host && Boot.host.say) Boot.host.say(text); } else rom({ ok: false, text });
 	}, true);
 	/* HW MIDI with no machine answering (yet): not the start-up card (the header, its engine menu and AUDIO / MIDI stay

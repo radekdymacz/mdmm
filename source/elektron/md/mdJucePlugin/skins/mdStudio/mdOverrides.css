@@ -458,3 +458,8 @@ body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.l
 .mixpanel .strip .mrow .ms{flex:1 1 0;min-width:0}
 /* LEARN takes the routing values, not the level (the plug-in's learn has no target for it) */
 body.learn .fader[data-g="lev"]{outline:0;cursor:ns-resize}
+/* the shelf open: the step rows give the height, the lock parameters' keys and their lane keep theirs */
+:root.shelfopen{--row:clamp(14px,calc((var(--pvh,100vh) - 470px) / 16 - 3px),40px)!important}
+/* a low window: the lock parameters' keys keep 17 px (alignLock) and their block scrolls */
+#rail #chips{overflow-y:auto;scrollbar-width:none}
+#rail #chips .pk{min-height:17px;line-height:1}

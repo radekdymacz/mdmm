@@ -47,6 +47,7 @@ namespace
 		std::vector<std::pair<size_t, Bytes>> out;
 		size_t frame = 0;
 
+		Rig() { send(ed::mmSetTempo(120)); }	// the tests count at 120 BPM; the machine starts at 125
 		void send(const Bytes& _m, const uint32_t _offset = 0) { mm.receive(_m.data(), _m.size(), _offset); }
 		double run(const size_t _frames, const std::function<void()>& _each = {}, const size_t _block = 256)
 		{

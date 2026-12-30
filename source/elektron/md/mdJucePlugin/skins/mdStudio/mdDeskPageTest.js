@@ -354,6 +354,7 @@ run(); { const before = P.renders; P.Held.begin("gv", {}); P.Held.end("gv"); run
 		const ran = [], all = P.Keys.byId("randomise-all"), one = P.Keys.byId("randomise-track"), runs = [all.run, one.run];
 		all.run = () => ran.push("all"); one.run = () => ran.push("track");
 		P.S.ws = "seq"; P.Overlay.clear(); P.setV(P.view()); run();
+		press(keyEv("p", "KeyP"));	/* the letter keys start as 16 pads: R is a pad until P turns them into the piano */
 		press(keyEv("r", "KeyR"));
 		check(ran.join() === "track", "R randomises the selected track");
 		ran.length = 0; press(keyEv("r", "KeyR", true));

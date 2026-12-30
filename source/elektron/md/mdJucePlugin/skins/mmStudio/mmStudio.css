@@ -1044,7 +1044,7 @@ html,body{min-width:1280px}
   --lcd:#a9c3d4;--scr:#a9c3d4;--ink:#0c1620;--bezel:#060606;--labfill:#84434d;--labtext:var(--ui-white);--knob:#9c9c9c;--rust:#ff6a5e;
   --trig:var(--led);--oxblood:var(--rust);--fwd:#5a9dff;
 }
-html{scrollbar-gutter:stable}
+html{scrollbar-gutter:auto}
 html,body{min-width:0!important}
 .app{min-width:1240px!important}
 body{overflow-x:hidden}
@@ -1799,6 +1799,8 @@ svg.route .mtr.off{opacity:.3}
 .gmbanner[hidden]{display:none}
 .gmbanner b{font-size:15px}
 .gmbanner p{margin:0;font-size:13px;line-height:1.4}
+/* a touch screen has no keys: the menu does not name them */
+@media (hover:none) and (pointer:coarse){.deskmenu kbd{display:none}}
 /* The start-up and first-run card (P7, deskBoot.js) */
 .bootcard{position:fixed;inset:0;z-index:var(--mz,60);display:grid;place-items:center;padding:24px;background:transparent;transition:opacity .35s}
 .bootcard[hidden]{display:none}
@@ -3010,6 +3012,8 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .arrcard .durbar{height:auto}
 }
 @media (max-width:1900px){.arrcard header .note .gopt{display:none}}
+/* a stepper's number that can be typed (the tempo of a song's row) */
+.stepper .stepnum{box-sizing:border-box;width:4.2ch;height:26px;padding:0 2px;text-align:center;font-size:14px}
 /* 0.6 wave 4: COPY / PASTE / CLEAR what (skins/shared/deskWhat.js) */
 /* COPY / PASTE / CLEAR what (deskWhat.js, both editors): the ▾ beside the LCD's COPY CLR PASTE, the dialog's ticks
    grouped PATTERN and KIT, the target tracks, and the Sound page's LFO ⋯ (Machinedrum). The page's tokens (light and
@@ -3079,6 +3083,10 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shpad.cur svg .on,.shpad.cur svg .off{fill:var(--creamtext)}
 .shelf .shpad.q{box-shadow:inset 0 0 0 2px var(--led)}
 .shpad.q b{animation:blink .5s steps(2) infinite}
+.shelf .shpad.over{box-shadow:inset 0 0 0 2px var(--cream)}
+.shelf .shpad.dragging{opacity:.5}
+#shkits .shpads{position:relative}
+#shname{position:absolute;z-index:2;box-sizing:border-box;min-width:0;padding:4px 5px;font:inherit;text-transform:uppercase}
 .shelf .shpad:disabled{opacity:.45;cursor:default}
 @media (max-width:1420px){.shelf .shdo span{display:none}.shelf .shdo{padding:0 7px}}
 @media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
@@ -3330,7 +3338,7 @@ button.nameedit[disabled],button.nameedit[data-capna]{cursor:default;text-decora
 body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh) - 456px),720px)!important}
 /* Mix: sixteen narrow strips in one row, as the Machinedrum's */
 .strips6.sixteen{grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
-.sixteen .strip6{padding:4px 3px 6px!important}
+.sixteen .strip6{padding:4px 3px 6px!important;grid-template-rows:auto auto minmax(0,1fr) auto auto auto!important}
 .sixteen .strip6 .shead{gap:4px}
 .sixteen .strip6 .shead b.mc{font-size:11px;letter-spacing:-.02em}
 .sixteen .strip6 .shead .trigsq{display:none}
