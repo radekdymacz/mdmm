@@ -689,8 +689,13 @@ function selectPattern(p, now) { return Sync.pattern(p, false, now).then(ok => {
 /* a pattern for each machine that changes with it. Where it is empty and its own kit is empty too, it gets the sounds that play
    now (the machine would go silent) */
 async function startBeat(p, now) {
-	const who = Sync.both ? [0, 1] : [U.mach], got = await Promise.all(who.map(i => carryKit(i, p)));
-	const ok = await selectPattern(p, now);
+	const who = Sync.both ? [0, 1] : [U.mach], pick = { p, at: performance.now(), hold: true };
+	for (const i of who) models[i].picked = pick;
+	paint();
+	let got = [], ok = false;
+	try { got = await Promise.all(who.map(i => carryKit(i, p))); if (models[who[0]].picked === pick) ok = await selectPattern(p, now); }	/* another one tapped meanwhile: that one */
+	finally { for (const i of who) if (models[i].picked === pick) models[i].picked = null; }
+	if (!ok) return ok;
 	/* a slow phone: the pattern was there before its kit */
 	who.forEach(async (i, j) => {
 		const k = got[j], d = models[i];

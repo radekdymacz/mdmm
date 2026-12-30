@@ -872,6 +872,20 @@ fs.mkdirSync(SHOTS, { recursive: true });
         out.arrives = d.pat === to && d.chosen === to;
         await z(500);
         await until(() => d.step >= 0 && d.step < d.len / 4, 9000);
+        // tapped as a finger does it, and pasted at once: its kit is still being made
+        const cur = d.pat,
+          kept = steps(cur),
+          quick = free[1];
+        Acts.pat(quick);
+        await z(60);
+        out.quickChosen = d.chosen === quick && d.pat === cur;
+        Acts.pastePat();
+        await until(() => !d.empty(quick), 4000);
+        out.quickPasted = !d.empty(quick) && steps(cur) === kept;
+        await until(() => d.pat === quick, 15000);
+        out.quickArrives = d.pat === quick;
+        await z(500);
+        await until(() => d.step >= 0 && d.step < d.len / 4, 9000);
         const t = performance.now();
         await Acts.newBeat();
         out.newBeat = d.pat !== to && d.empty(d.pat) && d.playing;
@@ -881,6 +895,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
         await transport(false);
         await z(600);
         await d.m.send({ op: "patClear", p: to });
+        await z(600);
+        await d.m.send({ op: "patClear", p: quick });
         await z(600);
         await Sync.pattern(back[3][0], true);
         await z(1500);

@@ -52,8 +52,9 @@ class Model {
 	/* next: what this machine gets when the other one's pattern ends with its own (Sync) */
 	get queued() { if (this.next != null && this.next !== this.pat) return this.next; const q = this.M.desk && this.M.desk.queued != null ? this.M.desk.queued : this.M.pattern && this.M.pattern.queued; return q == null ? -1 : q; }
 	/* the pattern that was tapped last, while it still waits for the end of the one that plays: copy, paste and clear mean it.
-	   A chain's or a song's next pattern is not one that was tapped. picked: {p, at}, set by Sync.pattern */
-	get chosen() { const c = this.picked; return c && c.p !== this.pat && (this.queued === c.p || this.playing && performance.now() - c.at < 1000) ? c.p : this.pat; }
+	   A chain's or a song's next pattern is not one that was tapped. picked: {p, at, hold}, set by startBeat (hold: its kit is
+	   made first) and Sync.pattern */
+	get chosen() { const c = this.picked; return c && c.p !== this.pat && (c.hold || this.queued === c.p || this.playing && performance.now() - c.at < 1000) ? c.p : this.pat; }
 	get kit() { return this.M.kit && this.M.kit.current != null ? this.M.kit.current : 0; }
 	get P() { return this.pattern(this.pat); }
 	get K() { const w = this.d.workingKit; return w && w.slot === this.kit ? this.wide ? Sixteen.kit(w.doc) : w.doc : this.kitAt(this.kit); }

@@ -214,7 +214,7 @@ const Pages = {
 	patKeys() {
 		const d = D(), s = S(), b = this.bank(), chain = s.chain;
 		return `<div class="keys fix" style="gap:4px">${[..."ABCDEFGH"].map((n, i) => btn("bank", i, n, "op" + (b === i ? " on" : ""), "Bank " + n, `aria-pressed="${b === i}" style="height:44px;font-family:var(--mono)"`)).join("")}</div><div class="fill g4 g4x4" data-bank="1">${Array.from({ length: 16 }, (_, i) => {
-			const p = b * 16 + i, x = d.pattern(p), h = Array(8).fill(0), on = p === d.pat, nx = d.queued === p && !on;
+			const p = b * 16 + i, x = d.pattern(p), h = Array(8).fill(0), on = p === d.pat, nx = !on && (d.queued === p || d.chosen === p);
 			if (x) for (const t of x.tracks) for (const q of (d.mm ? t.trig : t.trigs)) if (q < x.length) h[Math.floor(q / x.length * 8)]++;
 			const top = Math.max(6, ...h), or = chain ? chain.map((c, j) => c === p ? j + 1 : 0).filter(Boolean).join(" ") : "";
 			return btn("pat", p, `${patName(p)}<span class="bars">${h.map(v => `<i style="height:${v ? 15 + v / top * 85 : 6}%"></i>`).join("")}</span>${or ? `<span class="or">${or}</span>` : ""}`, "pt16" + (on ? " on" : nx ? " next" : ""), `Pattern ${patName(p)}${on ? ", playing" : nx ? ", next" : ""}`);
