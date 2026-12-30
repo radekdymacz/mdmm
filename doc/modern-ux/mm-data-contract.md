@@ -203,7 +203,7 @@ the six MIDI sequencer tracks. Values in firmware units.
   `pasteRow`, as the Machinedrum's (`deskCore/deskEdits.h`): loop, jump and halt targets follow their rows, END stays
   last, 200 rows; the bytes after END stay where they are.
 - The library (stored slots): `kitCopy`, `kitPaste`, `kitCopyTo` (`from`, `to`), `kitClear`, `kitRename` (a stored
-  kit; `kitName` renames the kit that plays), `patCopy`, `patPaste`, `patCopyTo`, `patClear`, `kitStarter` (`k`, `set`,
+  kit; `kitName` renames the kit that plays; `soundPut` {k, t, n} puts finished sound n of `catalogue.sounds` onto a track, T7-T16 too), `patCopy`, `patPaste`, `patCopyTo`, `patClear`, `kitStarter` (`k`, `set`,
   `name`: a sound set's kit, `catalogue.starters`), as the Machinedrum's.
   A copy of the kit that plays copies what it sounds like; a kit written into its slot is loaded too (LOAD KIT). A
   cleared kit is six GND-SIN tracks at their start without a name; a cleared pattern has no notes, slides or locks

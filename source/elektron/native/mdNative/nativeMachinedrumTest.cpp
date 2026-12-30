@@ -5,6 +5,7 @@
 #include "nativeMachines.h"
 
 #include "nativeOriginalContent.h"
+#include "nativeSounds.h"
 #include "nativeStarterSets.h"
 
 #include "fnaOriginalSamples.h"
@@ -14,6 +15,7 @@
 #include "elektronData/mdMachines.h"
 
 #include <algorithm>
+#include <map>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1003,6 +1005,59 @@ namespace
 		mdNative::setOriginalContentForTest(nullptr);
 	}
 
+	// The finished sounds a track can take (nativeSounds.h)
+	void sounds()
+	{
+		const auto kinds = [](const auto& _l) { std::map<std::string, int> n; for(const auto& s : _l.sounds) ++n[s.kind]; return n; };
+		mdNative::setOriginalContentForTest(nullptr);
+		{
+			const auto md = mdNative::machinedrumSounds();
+			const auto mm = mdNative::monomachineSounds();
+			check(md.sounds.size() >= 40 && mm.sounds.size() >= 10, "sounds of both machines");
+			auto n = kinds(md);
+			check(n["kick"] >= 3 && n["snare"] >= 3 && n["hat"] >= 3 && n["clap"] >= 3 && n["tom"] && n["cymbal"] && n["perc"], "every kind of drum");
+			check(kinds(mm).size() >= 2, "and kinds of synth");
+			for(const auto& s : md.sounds)
+				check(!s.name.empty() && !s.from.empty() && s.volume && s.machine.rfind("GND-EMPTY", 0) && md.kits[s.kit].models[s.track], "each with its name and its kit");
+		}
+		// the original's: K02 has two tracks that differ, one twice, an empty one, an input; K12's track 13 makes no sound by itself
+		const auto put = [](ed::MdKit& _k, const size_t _t, const char* _machine, const uint8_t _level)
+		{
+			_k.models[_t] = ed::mdMachineModel(_machine).value_or(0);
+			_k.levels[_t] = _level;
+			_k.params[_t][17] = 100;
+			_k.lfos[_t].track = static_cast<uint8_t>(_t);
+		};
+		auto a = mdNative::blankKit(1), b = mdNative::blankKit(11);
+		put(a, 0, "EFM-BD", 100);
+		put(a, 1, "TRX-CP", 100);
+		put(a, 2, "TRX-CP", 100);
+		put(a, 3, "INP-GA", 100);
+		put(a, 4, "ROM-01", 100);
+		a.lfos[1].track = 9;
+		a.params[1][22] = 50;
+		a.params[2][22] = 0;
+		put(b, 12, "TRX-SD", 100);
+		put(b, 0, "TRX-SD", 1);
+		std::vector<uint8_t> all;
+		for(const auto& k : {a, b})
+		{
+			const auto dump = ed::encodeMdKit(k);
+			all.insert(all.end(), dump.begin(), dump.end());
+		}
+		mdNative::OriginalContent content;
+		content.machinedrum = all.data();
+		content.machinedrumSize = all.size();
+		mdNative::setOriginalContentForTest(&content);
+		const auto md = mdNative::machinedrumSounds();
+		auto n = kinds(md);
+		check(md.sounds.size() == 4 && n["kick"] == 1 && n["clap"] == 1 && n["snare"] == 1, "one of each sound; no empty track, no input, no silent one");
+		check(md.sounds.size() == 4 && md.sounds[0].name == "FM bass drum" && md.sounds[0].volume == 100, "a usual one keeps its VOL");
+		check(md.sounds.size() == 4 && md.sounds[3].volume < 100, "a track that was only quiet by its LEVEL is brought down to the others");
+		check(md.sounds.size() == 4 && !md.kits[md.sounds[1].kit].params[1][22], "an LFO that moved another track stays behind");
+		mdNative::setOriginalContentForTest(nullptr);
+	}
+
 	// The original's kits, patterns and songs in place of the starter's (nativeOriginalContent.h)
 	void originalContent()
 	{
@@ -1077,7 +1132,7 @@ int main(const int _argc, char** _argv)
 	const std::string only = _argc > 1 ? _argv[1] : "";
 	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
-		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}};
+		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, test] : tests)
 	{

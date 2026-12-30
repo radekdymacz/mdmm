@@ -7,6 +7,7 @@
 #include "mdDesk/mdDeskSetup.h"
 #include "mdJucePlugin/mdSyxWork.h"
 #include "mmDesk/mmDesk.h"
+#include "nativeSounds.h"
 #include "nativeStarterSets.h"
 
 #include "deskCore/deskSetup.h"
@@ -801,6 +802,7 @@ namespace mdmmWeb
 	std::unique_ptr<DeskHost> DeskHost::create(const bool _mono)
 	{
 		mdNative::provideStarterSets();
+		mdNative::provideSounds();
 		if(_mono)
 			return std::make_unique<MmHost>();
 		return std::make_unique<MdHost>();

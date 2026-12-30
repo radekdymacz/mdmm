@@ -5,6 +5,7 @@
 // mdLibTest/mdDeskFirmwareTest.cpp (manual, needs the ROM).
 
 #include "mdDesk.h"
+#include "deskCore/deskSounds.h"
 #include "deskCore/deskStarters.h"
 #include "elektronData/mdNames.h"
 #include "mdDeskLibrary.h"
@@ -454,6 +455,30 @@ namespace
 		const auto& pasted = std::get<WorkingKit>(r.changes.at(0).after).kit;
 		check(pasted.models[9] == k.models[0] && pasted.params[9] == k.params[0] && pasted.lfos[9].track == 9,
 			"paste sound copies machine and values, the LFO targets its new track");
+
+		// A finished sound of the host's onto a track (deskSounds.h).
+		using Sounds = deskCore::Sounds<ed::MdKit>;
+		check(!MdModel::catalogue().find("sounds") && !run(docs, cmd(R"({"op":"soundPut","k":0,"t":9,"n":0})"), clip, plays).errors.empty(), "no sounds without a host that gives them");
+		auto from = k;
+		from.models[4] = k.models[1];
+		for(size_t i = 0; i < 24; ++i)
+			from.params[4][i] = uint8_t(100 - i);
+		from.levels[4] = uint8_t(k.levels[9] ^ 1);
+		from.lfos[4].track = 4;
+		Sounds::provide([from] { Sounds::List l; l.kits = {from}; l.sounds = {{"FM snare drum", "snare", "EFM UW", "EFM-SD", 0, 4, 70}}; return l; });
+		const auto catalogue = MdModel::catalogue();
+		const auto* sounds = catalogue.find("sounds");
+		check(sounds && sounds->asArray().size() == 1 && sounds->asArray()[0].find("name")->asString() == "FM snare drum" && sounds->asArray()[0].find("kind")->asString() == "snare",
+			"the catalogue names the sounds and their kinds");
+		r = run(docs, cmd(R"({"op":"soundPut","k":0,"t":9,"n":0})"), clip, plays);
+		check(r.changes.size() == 1 && r.note.rfind("Put FM snare drum (EFM UW) onto ", 0) == 0, "a sound goes onto a track in one change");
+		const auto& put = std::get<WorkingKit>(r.changes.at(0).after).kit;
+		check(put.models[9] == from.models[4] && put.params[9][0] == 100 && put.params[9][23] == 77 && put.params[9][17] == 70 && put.lfos[9].track == 9,
+			"with its machine and every value, the VOL from the list, the LFO on its own track");
+		check(put.levels[9] == k.levels[9] && put.muteGroups == k.muteGroups && put.models[8] == k.models[8] && put.params[8] == k.params[8],
+			"the track keeps its LEVEL and its groups, the others stay");
+		check(!run(docs, cmd(R"({"op":"soundPut","k":0,"t":9,"n":1})"), clip, plays).errors.empty(), "a sound that is not there is refused");
+		Sounds::provide({});
 	}
 
 	// revertTrack: a track of the kit that plays goes back to how the kit's slot stores it, in one change.

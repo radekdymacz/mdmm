@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskSounds.h"
 #include "deskCore/deskStarters.h"
 
 #include "elektronData/mmJson.h"
@@ -265,6 +266,8 @@ namespace mmDesk
 		c.set("ampEnvelope", std::move(env));
 		c.set("slots", deskCore::slotCounts<MmModel>());
 		c.set("tracks", static_cast<int>(ed::MmKit::g_tracks));	// the synth tracks
+		if(auto sounds = deskCore::Sounds<ed::MmKit>::list(); !sounds.asArray().empty())
+			c.set("sounds", std::move(sounds));
 		if(auto starters = deskCore::Starters<ed::MmKit>::list(); !starters.asArray().empty())
 			c.set("starters", std::move(starters));
 		return c;
@@ -411,6 +414,8 @@ namespace mmDesk
 			{"clearSound", Owner::Core, Gate::Input, W, {k, t6}, "CLEAR MACHINE: GND-SIN, every page at its start"},
 			{"copySound", Owner::Core, Gate::Input, W, {k, t6}, "a track's machine and its seven pages to the clipboard"},
 			{"pasteSound", Owner::Core, Gate::Input, W, {k, t6}, "the clipboard's machine and pages onto a track"},
+			{"soundPut", Owner::Core, Gate::Input, W, {k, t6, {"n", ArgType::Integer, 0, 1023}},
+				"a finished sound (catalogue.sounds, n: its place there) onto a track: machine and values in one edit; the track keeps its LEVEL"},
 			{"revertTrack", Owner::Core, Gate::Input, W, {k, t12},
 				"the Sound page's Revert track: the track as the kit's slot stores it (a synth track: machine, pages, level, routing, assign rows,"
 				" its mask bits and where it forwards its notes; a MIDI track: its MIDI page)"},

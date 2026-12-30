@@ -432,7 +432,8 @@ track's trigs, marks and locks and the pattern-wide marks (no new lock rows); re
 **Kit library and pattern chooser (P4).** The desk loads all 64 kits (stored
 slots) in the background too. Commands (`mdDesk/mdDeskLibrary.h`, pure):
 `kitCopy`/`patCopy` {k|p}, `kitPaste`/`patPaste` {k|p}, `kitCopyTo` (`name`: the copy's)/`patCopyTo`
-{from, to} (drag-copy), `kitClear`/`patClear` {k|p}, `kitRename` {k, name}, `kitStarter`
+{from, to} (drag-copy), `kitClear`/`patClear` {k|p}, `kitRename` {k, name}, `soundPut` {k, t, n} (finished sound n of
+`catalogue.sounds` onto a track, its LEVEL kept), `kitStarter`
 {k, set, name?} (a sound set's kit into a slot: the sets are `catalogue.starters`, the same pairs on both
 machines, from the content our own engine starts with; `name` in place of the set's); and the
 machine actions `kitLoad` {k} (LOAD KIT), `kitSaveAs` {k} (SAVE KIT n), `select`

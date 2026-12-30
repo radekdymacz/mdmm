@@ -9,6 +9,7 @@
 
 #include "deskCore/deskContract.h"
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskSounds.h"
 #include "deskHost/deskHost.h"
 
 #include "elektronData/mmCommands.h"
@@ -16,6 +17,7 @@
 #include "elektronData/sysex7bit.h"
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mmJson.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmValidate.h"
 #include "elektronData/mmWave.h"
 #include "elektronData/syxImport.h"
@@ -2738,6 +2740,61 @@ void revertTrack()
 	check(!run(R"({"op":"revertTrack","k":7,"t":2})").errors.empty(), "a slot not read yet is refused");
 }
 
+// soundPut: a finished sound of the host's (deskSounds.h) onto a track, T7-T16 of our own engine too
+void soundPut()
+{
+	std::printf("soundPut: a finished sound onto a track\n");
+	using Sounds = deskCore::Sounds<ed::MmKit>;
+	check(!mmDesk::MmModel::catalogue().find("sounds"), "no sounds without a host that gives them");
+	ed::MmKit from;
+	from.machines[3] = 8;
+	for(size_t pg = 0; pg < 7; ++pg)
+		for(size_t i = 0; i < 8; ++i)
+			from.tracks[3].pages[pg][i] = static_cast<uint8_t>(40 + pg + i);
+	Sounds::provide([from] { Sounds::List l; l.kits = {from}; l.sounds = {{"DEEP 4", "fm", "FM static", "FM+STAT", 0, 3, 99}}; return l; });
+	const auto catalogue = mmDesk::MmModel::catalogue();
+	const auto* list = catalogue.find("sounds");
+	check(list && list->asArray().size() == 1 && list->asArray()[0].find("kind")->asString() == "fm", "the catalogue names them");
+	ed::MmKit k;
+	k.position = 7;
+	k.name = {'K', 0};
+	for(size_t t = 0; t < 6; ++t)
+	{
+		k.machines[t] = 1;
+		k.levels[t] = static_cast<uint8_t>(90 + t);
+		k.trigPos[t] = ed::MmKit::g_noTrigPos;
+	}
+	ed::mmAddLayers(k);
+	mmDesk::Documents docs;
+	docs.working = mmDesk::WorkingKit{k};
+	mmDesk::EditContext plays;
+	plays.currentKit = 7;
+	const auto run = [&](const char* _json)
+	{
+		mmDesk::Clipboard clip;
+		return mmDesk::apply(docs, *ed::json::parse(_json), clip, plays);
+	};
+	auto pages = from.tracks[3].pages;
+	pages[1][5] = 99;
+	for(const auto t : {2, 13, 21})
+	{
+		const auto r = run((R"({"op":"soundPut","k":7,"t":)" + std::to_string(t) + R"(,"n":0})").c_str());
+		check(r.errors.empty() && r.changes.size() == 1 && r.note.find("DEEP 4 (FM static)") != std::string::npos, "one change of the kit that plays");
+		if(r.changes.empty())
+			continue;
+		const auto& after = std::get<mmDesk::WorkingKit>(r.changes[0].after).kit;
+		const auto& part = t < 6 ? after : after.more[ed::mmLayerOf(t)];
+		const auto& was = t < 6 ? k : k.more[ed::mmLayerOf(t)];
+		const auto at = t < 6 ? static_cast<size_t>(t) : ed::mmLayerTrack(t);
+		check(part.machines[at] == 8 && part.tracks[at].pages == pages, "its machine and seven pages, the VOL from the list");
+		check(part.levels == was.levels && part.routing == was.routing && part.assignPage == was.assignPage, "the track keeps its LEVEL, outputs and assign rows");
+		check((t < 6) == (after.more == k.more), "only that track's layer changes");
+	}
+	check(!run(R"({"op":"soundPut","k":7,"t":2,"n":1})").errors.empty(), "a sound that is not there is refused");
+	check(!run(R"({"op":"soundPut","k":7,"t":8,"n":0})").errors.empty(), "a MIDI track is refused");
+	Sounds::provide({});
+}
+
 // P6: the Control workspace's LFOs run in the plug-in on the machine's steps (deskCore's ModEngine,
 // as the Machinedrum's): a link moves a kit value by CC, the page gets the source values, and
 // nothing of it is an edit or an undo step.
@@ -4224,6 +4281,7 @@ int main(const int _argc, char** _argv)
 	watchSteps();
 	kitAsLoaded();
 	revertTrack();
+	soundPut();
 	kitAfterPatternDump();
 	kitAfterPatternDump(9);
 	workingKitWaitsForStream();

@@ -1,6 +1,7 @@
 #include "mdDeskModel.h"
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskSounds.h"
 #include "deskCore/deskStarters.h"
 
 #include "elektronData/mdJson.h"
@@ -224,6 +225,8 @@ namespace mdDesk
 		doc.set("enums", std::move(enums));
 		doc.set("slots", deskCore::slotCounts<MdModel>());
 		doc.set("tracks", static_cast<int>(ed::MdKit::g_tracks));
+		if(auto sounds = deskCore::Sounds<ed::MdKit>::list(); !sounds.asArray().empty())
+			doc.set("sounds", std::move(sounds));
 		if(auto starters = deskCore::Starters<ed::MdKit>::list(); !starters.asArray().empty())
 			doc.set("starters", std::move(starters));
 		return doc;
@@ -338,6 +341,8 @@ namespace mdDesk
 			{"kitName", Owner::Core, Gate::Input, W, {k, {"name", ArgType::Text}}, "the kit that plays, live (0x55)"},
 			{"copySound", Owner::Core, Gate::Input, W, {k, t}, ""},
 			{"pasteSound", Owner::Core, Gate::Input, W, {k, t}, ""},
+			{"soundPut", Owner::Core, Gate::Input, W, {k, t, {"n", ArgType::Integer, 0, 1023}},
+				"a finished sound (catalogue.sounds, n: its place there) onto a track: machine and values in one edit; the track keeps its LEVEL"},
 			{"clearSound", Owner::Core, Gate::Input, W, {k, t}, ""},
 			{"revertTrack", Owner::Core, Gate::Input, W, {k, t}, "the Sound page's Revert track: the track's machine, values, level, LFO and relations as the kit's slot stores them"},
 			{"tweak", Owner::Core, Gate::Input, W, {k, {"group", ArgType::Text, 0, 0, false, {"syn", "fx", "rt"}}, {"knob", ArgType::Integer, 0, 7},

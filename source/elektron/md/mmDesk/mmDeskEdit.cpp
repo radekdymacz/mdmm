@@ -9,6 +9,7 @@
 
 #include "deskCore/deskBlocks.h"
 #include "deskCore/deskEdits.h"
+#include "deskCore/deskSounds.h"
 #include "deskCore/deskStarters.h"
 
 #include "elektronData/factoryGlobals.h"
@@ -1369,6 +1370,25 @@ namespace mmDesk
 			return _k;
 		}
 
+		// soundPut {k, t, n}: a finished sound (deskSounds.h) onto a track, T7-T16 too: its machine and seven pages. The
+		// track keeps its own LEVEL, outputs, assign rows and mask bits; the sound's VOL is the list's.
+		std::optional<MmKit> soundPut(MmKit _k, const In& _in)
+		{
+			const auto [sound, from] = deskCore::Sounds<MmKit>::at(_in.a.integer("n"));
+			if(!sound)
+			{
+				_in.a.error("There is no such sound");
+				return {};
+			}
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
+			k.machines[tr.t] = from->machines[sound->track];
+			k.tracks[tr.t].pages = from->tracks[sound->track].pages;
+			k.tracks[tr.t].pages[1][5] = sound->volume;
+			_in.note = "Put " + sound->name + " (" + sound->from + ") onto " + trackName(_in.a.integer("t"));
+			return _k;
+		}
+
 		// revertTrack {k, t}: track t (0-11) of the kit that plays goes back to how the kit's slot stores it (the Sound
 		// page's Revert track), one change of the working kit. A synth track: its machine and seven pages, level, outputs
 		// and input, its assign rows and its bits of the kit's masks (JOY mirror, key tracking, portamento, legato), and
@@ -1551,7 +1571,7 @@ namespace mmDesk
 		{
 			static const Edits<MmKit> edits{{"level", level}, {"route", route}, {"input", input}, {"param", param},
 				{"trigPos", trigPos}, {"legato", legato}, {"portamento", portamento}, {"machine", machine}, {"clearSound", clearSound},
-				{"copySound", copySound}, {"pasteSound", pasteSound}, {"revertTrack", revertTrack}, {"params", params}, {"assign", assign}, {"multiEnv", multiEnv},
+				{"copySound", copySound}, {"pasteSound", pasteSound}, {"soundPut", soundPut}, {"revertTrack", revertTrack}, {"params", params}, {"assign", assign}, {"multiEnv", multiEnv},
 				{"multiTrig", multiTrig}, {"kitName", kitName}};
 			return edits;
 		}

@@ -1561,6 +1561,28 @@
         "version": {
           "const": 1
         },
+        "sounds": {
+          "type": "array",
+          "description": "The finished sounds a track can take (command soundPut, n: the place in this list), from the kits a machine starts with: name and from are the two lines to show, kind is what they are browsed by. Missing when the host has none.",
+          "items": {
+            "type": "object",
+            "required": ["name", "kind", "from", "machine"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": ["saw", "digital", "fm", "chip", "voice", "sine", "drums"]
+              },
+              "from": {
+                "type": "string"
+              },
+              "machine": {
+                "type": "string"
+              }
+            }
+          }
+        },
         "starters": {
           "type": "array",
           "description": "The sound sets a new beat can start with (command kitStarter): the set's name and this machine's kit in it; set n goes with set n of the other machine. Missing when the host has none.",
@@ -5001,6 +5023,42 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 21
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "core: a finished sound (catalogue.sounds, n: its place there) onto a track: machine and values in one edit; the track keeps its LEVEL",
+          "required": ["op", "k", "t", "n"],
+          "properties": {
+            "op": {
+              "const": "soundPut"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "k": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 127
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 21
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1023
             }
           },
           "additionalProperties": false

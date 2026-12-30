@@ -4,6 +4,7 @@
 #include "mdDeskSession.h"
 #include "mdNativeDevice.h"
 #include "mdPluginProcessor.h"
+#include "nativeSounds.h"
 #include "nativeStarterSets.h"
 #if MDMM_EDITFLOW_DRIVER
 #include "mdEditFlowDriver.h"
@@ -27,6 +28,7 @@ namespace mdJucePlugin
 	DeskHost::DeskHost(AudioPluginAudioProcessor& _processor) : m_processor(_processor)
 	{
 		mdNative::provideStarterSets();		// a new beat's sounds, whichever engine plays
+		mdNative::provideSounds();			// and finished sounds for a track
 		genericUI::messageRoute::enable();	// no native alerts: the page shows what the plug-in has to say
 	}
 
