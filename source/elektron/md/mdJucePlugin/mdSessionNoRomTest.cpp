@@ -3,6 +3,8 @@
 // the user's ROM starts the machine without reopening the plug-in. The data root is an empty temp folder; the ROM (the user's own, from the environment) is
 // only read, and its copy lives in that folder until the test ends.
 //   mdSessionNoRomTest <md|mm>            no ROM: the state the page sees
+//   mdSessionNoRomTest <md|mm> silent     no ROM and no sound device: no audio block comes, the page still gets "ready";
+//                                         then the audio starts and the machine's documents are read
 //   mdSessionNoRomTest <md|mm> choice     the same, then the engine menu: our own engine and the ROM's machine in turn, each
 //                                         with its own content, and projects that open on the engine they were saved with
 //   mdSessionNoRomTest <md|mm> manage     the same, then LOAD ROM: romInfo, ADD another copy, USE one, REMOVE (nothing
@@ -553,6 +555,7 @@ int main(const int _argc, char** const _argv)
 	const bool mm = _argc > 1 && std::strcmp(_argv[1], "mm") == 0;
 	const bool manage = _argc > 2 && std::strcmp(_argv[2], "manage") == 0;
 	const bool choice = _argc > 2 && std::strcmp(_argv[2], "choice") == 0;
+	const bool silent = _argc > 2 && std::strcmp(_argv[2], "silent") == 0;
 	const bool install = manage || choice || (_argc > 2 && std::strcmp(_argv[2], "install") == 0);
 	const auto model = mm ? md::MachineModel::Monomachine : md::MachineModel::Machinedrum;
 	const char* rom = std::getenv(mm ? "GEARMULATOR_MM_FIRMWARE_BIN" : "GEARMULATOR_MD_FIRMWARE_BIN");
@@ -590,6 +593,7 @@ int main(const int _argc, char** const _argv)
 	} host;
 	ap.setPlayHead(&host);
 	std::atomic<bool> run{true};
+	std::atomic<bool> sounding{!silent};
 	std::atomic<float> peak{0};	// the main output's, since it was last read
 	std::thread audio([&]
 	{
@@ -602,6 +606,12 @@ int main(const int _argc, char** const _argv)
 		auto next = std::chrono::steady_clock::now();
 		while(run)
 		{
+			if(!sounding)
+			{
+				std::this_thread::sleep_for(std::chrono::milliseconds(5));
+				next = std::chrono::steady_clock::now();
+				continue;
+			}
 			midi.clear();
 			buf.clear();
 			ap.processBlock(buf, midi);
@@ -647,6 +657,22 @@ int main(const int _argc, char** const _argv)
 		pump(100);
 	check(stand(), "no ROM: the processor runs our own engine (no exception, so no alert)");
 	check(lifecycleOf(published) == without, "without a ROM the page's lifecycle is '" + lifecycleOf(published) + "', not left loading");
+	if(silent)
+	{
+		check(!hasDoc(published, "pattern"), "no audio block came: nothing was read from the machine yet");
+		sounding = true;
+		for(int i = 0; i < 100 && !(hasDoc(published, "pattern") && hasDoc(published, "kit")); ++i)
+			pump(100);
+		check(hasDoc(published, "pattern") && hasDoc(published, "kit") && lifecycleOf(published) == without, "the audio starts: the pattern and the kit are read, the page stays '" + lifecycleOf(published) + "'");
+		run = false;
+		audio.join();
+		session->detach();
+		ap.releaseResources();
+		processor.reset();
+		root.deleteRecursively();
+		std::printf("mdSessionNoRomTest %s silent: %s\n", mm ? "mm" : "md", g_failures ? "FAIL" : "PASS");
+		return g_failures ? 1 : 0;
+	}
 	nativePlays(*processor, *session, published, peak);
 	enginesWithoutRom(*processor, *session, published);
 	if(mm)

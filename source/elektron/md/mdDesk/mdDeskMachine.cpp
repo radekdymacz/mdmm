@@ -189,7 +189,7 @@ namespace mdDesk
 	{
 		static const Profile p{"own", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
 			"Machinedrum's machines and needs no ROM. With a ROM loaded, this menu also runs the real Machinedrum OS 1.63 instead.", false, false, true, true,
-			{200, 750}, {}, false};
+			{200, 750}, {}, false, false};
 		return p;
 	}
 
@@ -340,7 +340,7 @@ namespace mdDesk
 			return m_wire.facts(now());
 		deskCore::LifeFacts f;
 		f.probe = m_probe;
-		f.replied = m_wire.replied;
+		f.replied = m_wire.replied || (!m_profile.boots && m_telemetrySeen && m_telemetry.valid);
 		// Without telemetry (another firmware) the first status reply is all there is.
 		f.animation = !m_telemetrySeen ? A::Unseen : !m_telemetry.valid ? A::Absent
 			: m_telemetry.bootAnimation == 0 ? A::Over : A::Running;

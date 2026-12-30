@@ -43,6 +43,9 @@ namespace mdDesk
 		// The panel is the whole machine's: its menus (UNDO KIT) and FUNCTION with a knob (Control All) answer too. Without
 		// them Control All goes as kit values.
 		bool menus = true;
+		// The machine starts up: it takes input after its first status reply. Our own engine has no start-up and publishes its
+		// state from the first moment; its replies come only with the audio, so without a sound device it would never be ready.
+		bool boots = true;
 	};
 
 	const Profile& emulatorProfile();	// "emu"
