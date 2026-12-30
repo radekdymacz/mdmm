@@ -2554,6 +2554,30 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 @media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
 /* the File key (deskFiles.js) */
 #filekey{min-width:36px}
+/* the mute pads (deskMutes.js): the same strip and height; a machine alone gets one row of tall pads */
+#shmutes{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;min-width:0}
+#shmutes[hidden]{display:none}
+#shmutes.one{grid-template-columns:minmax(0,1fr)}
+#shmutes.one .shpads{grid-template-columns:repeat(16,minmax(0,1fr))}
+#shmutes.one .shpad{height:calc(var(--shpad)*2 + 4px)}
+.shnote{font:500 11px var(--sans);color:var(--print3);white-space:nowrap}
+.shelf .shmute{touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:inset 0 -3px 0 var(--led)}
+.shelf .shmute.mt{background:transparent;color:var(--print3);box-shadow:inset 0 0 0 1px var(--rule)}
+.shmute.mt .shtop small{color:var(--print3)}
+.shmute .shname{color:inherit}
+#shmutes.one .shtop b{font-size:15px}
+#shmutes.one .shname{font-size:11px}
+.shelf .shmute.under{opacity:.55}
+.shelf .shmute.so{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -3px 0 var(--led)}
+.shmute.so .shtop small{color:var(--creamtext)}
+.shelf .shmute.down{transform:translateY(1px)}
+.shelf .shmute.q{box-shadow:inset 0 0 0 2px var(--led)}
+.shmute.q small{color:var(--led)!important}
+@media (max-width:1380px){#shmutes{gap:18px}}
+#rail .railhead .mutekey{box-sizing:border-box;width:28px;height:18px;padding:0;margin-left:auto;display:inline-flex;align-items:center;justify-content:center}
+.ws-seq #rail .railhead .mutekey,.ws-sound #rail .railhead .mutekey,#rail .railhead.tall .mutekey{height:28px}
+#rail .railhead .mutekey+.allon{margin-left:4px}
+#rail .railhead .mutekey[aria-expanded=true]{background:var(--cream);color:var(--creamtext)}
 /* 0.3.5, the Song page's left column by hierarchy (mdDeskSong.js): (a) What plays: the PATTERN | SONG switch, big,
    and one live line from the machine; (b) the song; (c) the palette; (d) the selected row. The mode is lit by what
    the machine reports; the arrangement is framed in red while the song plays, and looks as ever otherwise */

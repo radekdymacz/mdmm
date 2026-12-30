@@ -6,7 +6,7 @@
 /* ===== Top bar ===== */
 let lastQueued = null;
 function renderTop() {
-	if (typeof Shelf !== "undefined") Shelf.draw();
+	if (typeof Shelf !== "undefined") { Shelf.draw(); MutePads.changed(); }
 	$$("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.ws === S.ws));
 	const ckk = $("#controlkey"); if (ckk) { ckk.setAttribute("aria-pressed", S.ws === "control"); ckk.classList.toggle("on", S.ws === "control"); const l = ckk.querySelector(".led"); if (l) l.classList.toggle("on", S.ws === "control"); }
 	const lkk = $("#learnkey"); if (lkk) { lkk.setAttribute("aria-pressed", S.ctl.learn); lkk.classList.toggle("on", S.ctl.learn); }
@@ -245,7 +245,7 @@ function th(i, extra = "") {
 }
 function renderRail() {
 	if (S.ws === "sampler") { renderSlots(); return; }
-	$("#rail").innerHTML = `<div class="railhead ${S.ws === "seq" || S.ws === "sound" ? "tall" : ""}">Track<button class="iconkey allon" id="allon" ${V.tracks.some(t => t.mute || t.solo) ? "" : "disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>` + V.tracks.map((_, i) => th(i)).join("") + (S.ws === "seq" ? `<div class="railparams"><div class="rphead"><span class="cap">Lock parameter</span></div><div class="pgrid vert" id="chips"></div></div>` : "");
+	$("#rail").innerHTML = `<div class="railhead ${S.ws === "seq" || S.ws === "sound" ? "tall" : ""}">Track${muteKey()}<button class="iconkey allon" id="allon" ${V.tracks.some(t => t.mute || t.solo) ? "" : "disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>` + V.tracks.map((_, i) => th(i)).join("") + (S.ws === "seq" ? `<div class="railparams"><div class="rphead"><span class="cap">Lock parameter</span></div><div class="pgrid vert" id="chips"></div></div>` : "");
 }
 /* ===== LCD line 2: the workspace's own values ===== */
 const L2 = (k, label, val, title, edit) => `<span class="l2 ${edit ? "ed" : ""} ${edit && (k === "swing" || k === "accAmt") && globalMaps(k === "swing" ? 33 : 34).length ? "mapped" : ""} ${edit && S.ctl.learnT && S.ctl.learnT.g === (k === "swing" ? 33 : k === "accAmt" ? 34 : -1) ? "learnt" : ""}" ${edit ? `data-l2="${k}" role="button" tabindex="0"` : ""} title="${title || ""}"><small>${label}</small><b>${val}</b></span>`;
@@ -363,6 +363,7 @@ function onTelemetry(m) {
 		if (S.capture[n] === "armed") { S.capture[n] = "rec"; if (r >= 0) userMute(r, false); }
 		else { delete S.capture[n]; if (r >= 0) userMute(r, true); toast("RAM " + n + " captured and frozen."); if (S.ws === "sampler") render(); }
 	}
+	MutePads.step();
 	const pp = Math.floor(Math.max(0, S.step) / 16);
 	if (S.ws === "mix" && V.playing && S.step >= 0) DeskTrig.light(V.tracks.map((t, i) => t.trigs[S.step] && audible(i) ? i : -1).filter(i => i >= 0));
 	if ((S.ws === "seq" || S.ws === "sound") && V.playing && S.step >= 0) railLamps(V.tracks.map((t, i) => t.trigs[S.step] && audible(i) ? i : -1).filter(i => i >= 0));

@@ -359,6 +359,7 @@ function select(i) { S.sel = i; if (!params(i).includes(S.lane)) S.lane = params
 function refreshAudible() {
 	$$(".th").forEach(h => { const i = +h.dataset.sel; h.classList.toggle("off", !audible(i)); h.querySelector(".m").setAttribute("aria-pressed", V.tracks[i].mute); h.querySelector(".s").setAttribute("aria-pressed", V.tracks[i].solo); });
 	$$(".r[data-row],.mr[data-row]").forEach(r => r.classList.toggle("off", !audible(+r.dataset.row)));
+	MutePads.changed();
 	const allOn = $("#allon"); if (allOn) allOn.disabled = !V.tracks.some(t => t.mute || t.solo);
 	$$(".strip").forEach(s => { const i = +s.dataset.sel; s.style.opacity = audible(i) ? "" : ".5"; s.querySelector(".m").setAttribute("aria-pressed", V.tracks[i].mute); s.querySelector(".s").setAttribute("aria-pressed", V.tracks[i].solo); });
 }

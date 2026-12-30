@@ -59,6 +59,7 @@ const gvDragStep = k => k === "dens" || k === "amt" || k === "racc" ? 2 : 1;
    where the machines have them: trig types, pages, parameters. */
 const iconDot = (x, y) => `<circle cx="${x}" cy="${y}" r="1.1" fill="currentColor" stroke="none"/>`;
 const ROW_ICONS = {
+	pads: `<rect x="2.5" y="2.5" width="4.5" height="4.5" rx=".8"/><rect x="9" y="2.5" width="4.5" height="4.5" rx=".8" fill="currentColor"/><rect x="2.5" y="9" width="4.5" height="4.5" rx=".8" fill="currentColor"/><rect x="9" y="9" width="4.5" height="4.5" rx=".8"/>`,
 	copy: `<rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 2.5h-7a1 1 0 0 0-1 1v7"/>`,
 	paste: `<path d="M5.5 3.5H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1.5"/><rect x="5.5" y="2" width="5" height="3" rx=".8"/><path d="M8 7.5v3.5M6.3 9.5 8 11.2l1.7-1.7"/>`,
 	clear: `<path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.7 9h6.6l.7-9M6.7 7.5v3.5M9.3 7.5v3.5"/>`,
@@ -100,6 +101,8 @@ const ROW_ICONS = {
 	rec: `<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>`
 };
 const rowIcon = name => `<svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true">${ROW_ICONS[name]}</svg>`;
+/* the key over the rail that opens the mute pads (deskMutes.js) */
+const muteKey = () => `<button class="iconkey mutekey" id="mutekey" aria-label="Mute pads" aria-expanded="${Shelf.open === "mutes"}" title="${attrText(Modifiers.say("Mute pads: every track under your fingers. Tap: mute, hold: solo (⇧M)"))}">${rowIcon("pads")}</button>`;
 const attrText = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 /* an action's key: the icon alone; the name (and its key) is the tooltip's first words, the name is what a screen reader says */
 const iconKey = (icon, name, tip, attrs, cls = "") => `<button class="ikey${cls ? " " + cls : ""}" ${attrs} aria-label="${attrText(name)}" title="${attrText(tip ? name + ": " + tip : name)}">${rowIcon(icon)}</button>`;

@@ -1310,6 +1310,21 @@ const MmJourneys = (() => {
 		],
 		async tidy(u) { if (!$1("#deskmenu").hidden) u.key("Escape"); await shelfTidy(u); }
 	};
+	/* the mute pads (deskMutes.js): a tap mutes, a held pad is a solo for as long as it is held, On the bar waits for the pattern's end */
+	const mutePads = {
+		name: "mm-mute-pads", proves: [],
+		steps: [
+			go("seq"),
+			{ say: "click the pads key over the rail: a pad for every track", act: async u => { u.click("#mutekey"); await sleep(200); }, screen: () => ok(shelfOpen() && $all("#shmutes [data-mtpad]").length === $all("#rail .th[data-sel]").length, $all("#shmutes [data-mtpad]").length + " pads") },
+			{ say: "tap pad 3, then hold pad 1: muted, then a solo that ends with the finger", act: async (u, c) => {
+				const p = n => $1(`[data-mtpad="0:${n}"]`), ev = (n, t) => p(n).dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 40 + n, button: 0 }));
+				c.was = p(2).getAttribute("aria-pressed"); ev(2, "pointerdown"); ev(2, "pointerup"); await sleep(400); c.tapped = p(2).getAttribute("aria-pressed");
+				ev(0, "pointerdown"); await sleep(450); c.solo = p(0).classList.contains("so"); ev(0, "pointerup"); await sleep(400); c.after = p(0).classList.contains("so"); },
+				screen: c => ok(c.tapped !== c.was && c.solo && !c.after, JSON.stringify([c.was, c.tapped, c.solo, c.after])) },
+			{ say: "All on: nothing is muted; the key closes the pads", act: async (u, c) => { if (!$1("[data-mton]").disabled) u.click("[data-mton]"); await sleep(500); c.left = $all('#shmutes [data-mtpad][aria-pressed="true"]').length; u.click("#mutekey"); }, screen: c => ok(!c.left && !shelfOpen(), c.left + " muted") }
+		],
+		async tidy(u) { if (shelfOpen()) u.click("#mutekey"); if (!$1("#allon").disabled) u.click("#allon"); }
+	};
 	/* New beat and Duplicate (deskBeat.js): the next free pattern with a kit of its own, its sounds chosen on the shelf; one Undo each */
 	/* the test's machine is full: a free pattern and a free kit first */
 	const beatRoom = async c => {
@@ -5028,7 +5043,7 @@ const MmJourneys = (() => {
 	};
 	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
-		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
 		valueKeys, lfoFollows, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,

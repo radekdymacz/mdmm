@@ -11,9 +11,10 @@
      The banks follow the pattern and the kit that play; a bank key shows another one until they change.
      A right-click on a pad (or the Menu key) offers what the full window has for that slot: copy, paste, save as, rename,
      clear. A pad dragged onto another of its kind is copied there, as in the full window.
+   The strip has a second page, the mute pads (deskMutes.js, #shmutes): Shelf.press("mutes") shows them in the same place.
    The shelf owns no slot and asks no question: the page gives it its state and its commands, the ones the full windows use.
      Shelf.connect({ kits, ready(), now(), pattern(p), kit(k), goPattern(p, now), loadKit(k), saveKit(), all(kind), resized(), tips,
-                     slot(op, kind, i, from), clip(kind) })
+                     slot(op, kind, i, from), clip(kind), mutes (MutePads.connect) })
        now() -> {pat, queued, playing, song, kit, edited}   pattern(p) -> {name, loaded, has, len, kit (or null), steps: [16 bools]}
        kit(k) -> {name, loaded, empty}   slot: copy, paste, put (from another slot), clear, saveAs, rename (from: the name)   clip -> a slot or null
      Shelf.draw() after anything changed (it writes only what differs, so a pad is never replaced under the pointer).
@@ -38,7 +39,7 @@ const Shelf = (() => {
 		const pad = kind => Array.from({ length: BANK }, (_, i) => `<button type="button" class="shpad sh${kind}" data-shpad="${kind}:${i}"><span class="shtop"><b></b><small></small></span>` +
 			(kind === "pat" ? `<svg viewBox="0 0 64 6" preserveAspectRatio="none" aria-hidden="true"><path class="off"/><path class="on"/></svg>` : `<span class="shname"></span>`) + "</button>").join("");
 		const T = host.tips || {};
-		el.innerHTML = `<section class="shgroup" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` + (Beat.on ?
+		el.innerHTML = `<div id="shmutes" hidden></div><section class="shgroup" id="shpats" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` + (Beat.on ?
 			`<button type="button" class="shall shdo" data-shbeat="new" title="${Modifiers.say("New beat: the next free pattern, with a kit of its own (N)")}">${rowIcon("add")}<span>New beat</span></button><button type="button" class="shall shdo" data-shbeat="copy" title="${Modifiers.say("Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end (⌥N)")}">${rowIcon("copy")}<span>Duplicate</span></button>` : "") +
 			`<div class="shbanks shmode" role="group" aria-label="When a pattern starts"><button type="button" data-shmode="next" aria-pressed="true" title="While the machine plays, a pattern starts when the one that plays ends">Next</button><button type="button" data-shmode="now" aria-pressed="false" title="${T.now || "A pattern starts at once"}">Now</button></div>` +
 			`<button type="button" class="shall" data-shall="pat" title="All 128 patterns in one window: copy, paste, clear (Alt+click on PATTERN)">All</button></header><div class="shpads">${pad("pat")}</div></section>` +
@@ -58,6 +59,8 @@ const Shelf = (() => {
 	}
 	function draw() {
 		if (!host || !open) return;
+		const mutes = open === "mutes"; el.classList.toggle("mutes", mutes); el.querySelector("#shmutes").hidden = !mutes; el.querySelector("#shpats").hidden = mutes;
+		if (mutes) { el.querySelector("#shkits").hidden = el.querySelector("#shsounds").hidden = true; MutePads.draw(); return; }
 		const n = host.now(), ready = host.ready(), b = Beat.fresh(); follow(n);
 		if (choosing && choosing !== b) choosing = null;
 		el.querySelector("#shkits").hidden = !!choosing; el.querySelector("#shsounds").hidden = !choosing;
@@ -125,26 +128,26 @@ const Shelf = (() => {
 		e.preventDefault(); e.dataTransfer.dropEffect = "copy";
 		if (e.type === "drop") { const from = drag.i; drag = null; over(null); if (from !== to.i) host.slot("put", to.kind, to.i, from); }
 	}
-	const field = kind => document.querySelector(kind === "kit" ? "#kitf" : "#pat");
-	function mark() { for (const k of ["pat", "kit"]) { const f = field(k); if (f) set(f, "aria-expanded", String(open === k)); } }
-	function focusPad(kind) { const c = pads[kind].find(o => o.b.classList.contains("cur")) || pads[kind][0]; if (c) c.b.focus({ preventScroll: true }); }
+	const field = kind => document.querySelector({ kit: "#kitf", mutes: "#mutekey" }[kind] || "#pat");
+	function mark() { for (const k of ["pat", "kit", "mutes"]) { const f = field(k); if (f) set(f, "aria-expanded", String(open === k)); } }
+	function focusPad(kind) { if (kind === "mutes") { el.querySelector("[data-mtpad]")?.focus({ preventScroll: true }); return; } const c = pads[kind].find(o => o.b.classList.contains("cur")) || pads[kind][0]; if (c) c.b.focus({ preventScroll: true }); }
 	function show(kind) {
-		if (!host) return; const was = open; open = kind;
+		if (!host) return; const was = open; if (was === "mutes" && kind !== was) MutePads.release(); open = kind;
 		if (!was) { seen = { pat: -1, kit: -1 }; el.hidden = false; document.documentElement.classList.add("shelfopen"); }
 		draw(); mark(); if (!was && host.resized) host.resized();
 	}
 	function close(back) {
-		if (!open) return; const k = open; open = null; el.hidden = true; document.documentElement.classList.remove("shelfopen"); mark();
-		if (back) field(k).focus(); if (host.resized) host.resized();
+		if (!open) return; const k = open; if (k === "mutes") MutePads.release(); open = null; el.hidden = true; document.documentElement.classList.remove("shelfopen"); mark();
+		if (back) field(k)?.focus(); if (host.resized) host.resized();
 	}
 	/* a click on an LCD field: true when the shelf took it (with Alt the full window opens) */
 	function press(kind, e, keyboard) {
-		if (!host) return false; if (e && e.altKey) { host.all(kind); return true; }
+		if (!host) return false; if (e && e.altKey && kind !== "mutes") { host.all(kind); return true; }
 		if (open === kind) close(false); else { show(kind); if (keyboard) focusPad(kind); }
 		return true;
 	}
 	function click(e) {
-		const t = e.target.closest("button"); if (!t || t.disabled || !el.contains(t)) return;
+		const t = e.target.closest("button"); if (!t || t.disabled || !el.contains(t) || open === "mutes") return;
 		if (t.dataset.shbank) { const [kind, b] = t.dataset.shbank.split(":"); bank[kind] = +b; draw(); }
 		else if (t.dataset.shbeat) beat(t.dataset.shbeat === "copy");
 		else if (t.dataset.shsound) sound(t.dataset.shsound);
@@ -161,7 +164,7 @@ const Shelf = (() => {
 	async function beat(copy) {
 		if (!host || !Beat.on) return;
 		const b = await (copy ? Beat.duplicate() : Beat.newBeat()); if (!b) return;
-		if (!open) show("pat");
+		if (!open || open === "mutes") show("pat");
 		if (!copy) { for (let i = 0; i < 100 && Beat.fresh() !== b; i++) await new Promise(r => setTimeout(r, 40)); choosing = Beat.fresh(); }
 		draw();
 	}
@@ -176,6 +179,7 @@ const Shelf = (() => {
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
 		if (e.key === "Escape") { close(true); e.preventDefault(); e.stopPropagation(); return; }
 		if (e.key === "Enter") { e.stopPropagation(); return; }	/* a button's own */
+		if (open === "mutes") { const all = [...el.querySelectorAll("[data-mtpad]")], at = all.indexOf(e.target), go = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key]; if (at >= 0 && go) { e.preventDefault(); e.stopPropagation(); all[at + go]?.focus({ preventScroll: true }); } return; }
 		const p = e.target.closest("[data-shpad]"), d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key]; if (!p || !d) return;
 		const [kind, i] = p.dataset.shpad.split(":"); let to = +i + d, k = kind; e.preventDefault(); e.stopPropagation();
 		if (d === 1 && +i % 8 === 7 && kind === "pat") { k = "kit"; to = +i - 7; } else if (d === -1 && +i % 8 === 0 && kind === "kit") { k = "pat"; to = +i + 7; }
@@ -188,7 +192,7 @@ const Shelf = (() => {
 	}
 	function connect(h) { host = h; document.addEventListener("keydown", pageKey); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); el.addEventListener("contextmenu", menu);
 		if (h.slot) for (const t of ["dragstart", "dragover", "drop", "dragend"]) el.addEventListener(t, dragging);
-		mark(); }
+		mark(); MutePads.connect(host.mutes); }
 	return { connect, draw, beat, padMenu, get dragging() { return drag; }, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
 })();
 if (typeof module !== "undefined") module.exports = { Shelf };

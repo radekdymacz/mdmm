@@ -38,6 +38,7 @@ js    shared/deskSongSlots.js
 js    shared/deskWhat.js
 js    shared/deskBeat.js
 js    shared/deskFiles.js
+js    shared/deskMutes.js
 js    shared/deskShelf.js
 js    shared/deskTogglePaint.js
 js    shared/deskSelect.js

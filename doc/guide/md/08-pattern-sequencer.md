@@ -79,6 +79,18 @@ The pattern chooser shows all 128 patterns as eight banks of 16 slots. Each slot
 
 ![The pattern chooser](shot:md-pattern-chooser)
 
+### The mute pads
+
+The mute pads bring every track under your fingers. They open under the top bar, in the place of the shelf.
+
+1. Click the pads key at the left of **M/S OFF**, over the track list, or press [⇧] [M].
+2. Tap a pad to mute the track. Tap it again to bring the track in.
+3. Hold a pad for a solo. The solo ends when you let go, and the mutes are as they were.
+4. Click **On the bar** to change several tracks together. While the machine plays, your taps wait. All of them act when the pattern starts again.
+5. Click **All on** to take off every mute and every solo.
+
+A mute is no undo step. [⌘] [Z] takes back your last edit, not a mute.
+
 ### The shelf
 
 The shelf is the quick way to change the pattern or the kit. It opens under the top bar and stays open. You can work on the page under it.

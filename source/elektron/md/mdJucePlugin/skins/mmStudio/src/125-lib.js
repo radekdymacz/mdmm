@@ -161,6 +161,7 @@ if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
  now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,waiting:HOST.waiting()}),
  pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
  settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
+ Keys.bind({id:"mute-pads",short:"Mute pads",scope:"any",keys:["M"],code:"KeyM",mod:"shift",group:"All",does:"Mute pads: every track under your fingers. Tap: mute, hold: solo",when:kbOn,run:()=>Shelf.press("mutes")});
  Keys.bind({id:"new-beat",short:"New beat",scope:"any",keys:["N"],code:"KeyN",group:"Anywhere",does:"New beat: the next free pattern, with a kit of its own",when:engReady,run:()=>Shelf.beat(false)});
  Keys.bind({id:"duplicate-pattern",short:"Duplicate pattern",scope:"any",keys:["N"],code:"KeyN",mod:"alt",group:"Anywhere",does:"Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end",when:engReady,run:()=>Shelf.beat(true)})}
 
@@ -173,6 +174,10 @@ Shelf.connect({kits:128,nameLength:KNAME,ready:engReady,now:()=>({pat:HOST.playi
  clip:kind=>LCLIP?.type===kind?LCLIP.from:null,
  slot:(op,kind,i,from)=>(kind==="pat"?{copy:patCopy,paste:patPaste,clear:patClear,put:p=>patPut(p,patSrc(from),"Copy")}
   :{copy:kitCopy,paste:kitPaste,clear:kitClear,saveAs:kitSaveAs,put:k=>kitPut(k,kitSrc(from),"Copy"),rename:k=>kitRename(k,from)})[op](i),
+ /* the mute pads: the user's mutes and solos of the synth tracks, as the M and S keys of the rail make them; a solo lets go of the MIDI side's */
+ mutes:{name:"Monomachine",ready:engReady,tracks:()=>synthT().map(i=>[trk(i),i]).map(([t,i])=>({name:t.m.replace("SWAVE-","SW-"),tip:`${tLabel(i)} ${t.m} · ${t.name}`,muted:!!t.mute,solo:!!t.solo,can:true})),
+  mute:list=>{list.forEach(([t,on])=>{trk(synthT()[t]).mute=on});mutesChanged()},solo:ts=>{synthT().forEach((n,t)=>{trk(n).solo=ts.includes(t)});mutesChanged()},allOn:()=>unmuteAll(),
+  clock:()=>({playing:!!S.playing,step:S.step,len:S.len,ms:stepMs()})},
  tips:{now:escH(PTIP.now),save:escH(KTIP.save),kit:"Over unsaved edits the editor asks first"}});
 
 /* ----- mouse ----- */

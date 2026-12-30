@@ -69,9 +69,11 @@ const STD_CMD = new Set(["cmd KeyZ", "cmd+shift KeyZ", "cmd KeyY", "cmd KeyC", "
 	/* wave 4: the copy / paste / clear what windows (DESIGN-machine-menus.md §3) */
 	"cmd+shift KeyC", "cmd+shift KeyV", "cmd+shift Backspace",
 	/* 1.0: the project's file (deskFiles.js), only where the host keeps one */
-	"cmd KeyS", "cmd+shift KeyS", "cmd KeyO", "cmd KeyN"]);
+	"cmd KeyS", "cmd+shift KeyS", "cmd KeyO", "cmd KeyN",
+	/* 1.0: the mute pads (deskMutes.js), beside M and ⌥M */
+	"shift KeyM"]);
 const badMod = run.filter(b => ids(b).some(id => { const m = b.mod || ""; return m.includes("shift") && !STD_CMD.has(m + " " + id) || m.includes("cmd") && !STD_CMD.has(m + " " + id); }));
-check(!badMod.length, "no ⇧ or ⌘ commands but ⇧B (tap tempo), ⌘S ⌘⇧S ⌘O ⌘N (the file), ⌘Z ⌘⇧Z ⌘Y ⌘C ⌘V ⌘⇧C ⌘⇧V ⌘⇧⌫, the selection's ⌘X ⌘D ⌘A ⇧← ⇧→" + (badMod.length ? ": " + badMod.map(name).join(", ") : ""));
+check(!badMod.length, "no ⇧ or ⌘ commands but ⇧B (tap tempo), ⇧M (the mute pads), ⌘S ⌘⇧S ⌘O ⌘N (the file), ⌘Z ⌘⇧Z ⌘Y ⌘C ⌘V ⌘⇧C ⌘⇧V ⌘⇧⌫, the selection's ⌘X ⌘D ⌘A ⇧← ⇧→" + (badMod.length ? ": " + badMod.map(name).join(", ") : ""));
 
 /* ---- rule: no two dispatched entries on one key and modifiers, unless both are conditional and known exclusive ---- */
 /* Escape: each closes what is open (the help, a dialog, LEARN, the paste marks, the selection, GLOBAL), one at a time;

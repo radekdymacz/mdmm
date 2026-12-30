@@ -1516,6 +1516,19 @@
 			"short": "Vel − / Vel +"
 		},
 		{
+			"id": "mute-pads",
+			"scope": "any",
+			"keys": [
+				"M"
+			],
+			"mod": "shift",
+			"group": "All",
+			"does": "Mute pads: every track under your fingers. Tap: mute, hold: solo",
+			"code": "KeyM",
+			"short": "Mute pads",
+			"dispatched": true
+		},
+		{
 			"id": "new-beat",
 			"scope": "any",
 			"keys": [
@@ -2714,6 +2727,19 @@
 			"group": "Anywhere",
 			"does": "Back from the GLOBAL page to the workspace",
 			"short": "Close",
+			"dispatched": true
+		},
+		{
+			"id": "mute-pads",
+			"scope": "any",
+			"keys": [
+				"M"
+			],
+			"mod": "shift",
+			"group": "All",
+			"does": "Mute pads: every track under your fingers. Tap: mute, hold: solo",
+			"code": "KeyM",
+			"short": "Mute pads",
 			"dispatched": true
 		},
 		{

@@ -1329,6 +1329,21 @@ const MdJourneys = (() => {
 		],
 		async tidy(u) { if (!$1("#deskmenu").hidden) u.key("Escape"); await shelfTidy(u); }
 	};
+	/* the mute pads (deskMutes.js): a tap mutes, a held pad is a solo for as long as it is held, On the bar waits for the pattern's end */
+	const mutePads = {
+		name: "md-mute-pads", proves: [],
+		steps: [
+			go("seq"),
+			{ say: "click the pads key over the rail: a pad for every track", act: async u => { u.click("#mutekey"); await sleep(200); }, screen: () => ok(shelfOpen() && $all("#shmutes [data-mtpad]").length === $all("#rail .th[data-sel]").length, $all("#shmutes [data-mtpad]").length + " pads") },
+			{ say: "tap pad 3, then hold pad 1: muted, then a solo that ends with the finger", act: async (u, c) => {
+				const p = n => $1(`[data-mtpad="0:${n}"]`), ev = (n, t) => p(n).dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 40 + n, button: 0 }));
+				c.was = p(2).getAttribute("aria-pressed"); ev(2, "pointerdown"); ev(2, "pointerup"); await sleep(400); c.tapped = p(2).getAttribute("aria-pressed");
+				ev(0, "pointerdown"); await sleep(450); c.solo = p(0).classList.contains("so"); ev(0, "pointerup"); await sleep(400); c.after = p(0).classList.contains("so"); },
+				screen: c => ok(c.tapped !== c.was && c.solo && !c.after, JSON.stringify([c.was, c.tapped, c.solo, c.after])) },
+			{ say: "All on: nothing is muted; the key closes the pads", act: async (u, c) => { if (!$1("[data-mton]").disabled) u.click("[data-mton]"); await sleep(500); c.left = $all('#shmutes [data-mtpad][aria-pressed="true"]').length; u.click("#mutekey"); }, screen: c => ok(!c.left && !shelfOpen(), c.left + " muted") }
+		],
+		async tidy(u) { if (shelfOpen()) u.click("#mutekey"); if (!$1("#allon").disabled) u.click("#allon"); }
+	};
 	/* New beat and Duplicate (deskBeat.js): the next free pattern with a kit of its own, its sounds chosen on the shelf; one Undo each */
 	/* the test's machine is full: a free pattern and a free kit first */
 	const beatRoom = async c => {
@@ -4013,7 +4028,7 @@ const MdJourneys = (() => {
 		shapeSound, typeValue, arrows, lfoFollows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,

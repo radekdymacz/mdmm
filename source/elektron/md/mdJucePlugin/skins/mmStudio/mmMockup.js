@@ -406,6 +406,7 @@ const gvDragStep = k => k === "dens" || k === "amt" || k === "racc" ? 2 : 1;
    where the machines have them: trig types, pages, parameters. */
 const iconDot = (x, y) => `<circle cx="${x}" cy="${y}" r="1.1" fill="currentColor" stroke="none"/>`;
 const ROW_ICONS = {
+	pads: `<rect x="2.5" y="2.5" width="4.5" height="4.5" rx=".8"/><rect x="9" y="2.5" width="4.5" height="4.5" rx=".8" fill="currentColor"/><rect x="2.5" y="9" width="4.5" height="4.5" rx=".8" fill="currentColor"/><rect x="9" y="9" width="4.5" height="4.5" rx=".8"/>`,
 	copy: `<rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 2.5h-7a1 1 0 0 0-1 1v7"/>`,
 	paste: `<path d="M5.5 3.5H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1.5"/><rect x="5.5" y="2" width="5" height="3" rx=".8"/><path d="M8 7.5v3.5M6.3 9.5 8 11.2l1.7-1.7"/>`,
 	clear: `<path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.7 9h6.6l.7-9M6.7 7.5v3.5M9.3 7.5v3.5"/>`,
@@ -447,6 +448,8 @@ const ROW_ICONS = {
 	rec: `<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>`
 };
 const rowIcon = name => `<svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true">${ROW_ICONS[name]}</svg>`;
+/* the key over the rail that opens the mute pads (deskMutes.js) */
+const muteKey = () => `<button class="iconkey mutekey" id="mutekey" aria-label="Mute pads" aria-expanded="${Shelf.open === "mutes"}" title="${attrText(Modifiers.say("Mute pads: every track under your fingers. Tap: mute, hold: solo (⇧M)"))}">${rowIcon("pads")}</button>`;
 const attrText = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 /* an action's key: the icon alone; the name (and its key) is the tooltip's first words, the name is what a screen reader says */
 const iconKey = (icon, name, tip, attrs, cls = "") => `<button class="ikey${cls ? " " + cls : ""}" ${attrs} aria-label="${attrText(name)}" title="${attrText(tip ? name + ": " + tip : name)}">${rowIcon(icon)}</button>`;
@@ -736,7 +739,7 @@ const MM_SEAM={
   "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","follow","autoReceive",
   "waveList","waveChoose","waveLoad","waveRename","waveCopy","waveErase","waveUndo","waveSendNow"],
  "view":[
-  "audible","soloed","engReady","asgT","tLabel","noteName","pname","machName","kitName","gated","busy","sel","mode",
+  "audible","more","soloed","engReady","asgT","tLabel","noteName","pname","machName","kitName","gated","busy","sel","mode",
   "playing","step","tempo","engineState","kitState","learnTarget","learning","ctlSetup","show","startEmpty",
   "setPatternSlot","setKitSlot","setReading","setTempo","setSolo","setInput","setPlaying","setStep","setPausedStep","setSongRow","setSongSteps","setEng","dlgOpen",
   "setEngineLabel","setEngineTip","setEngines","setAudioEntry","setMemory","setFollow","setAutoReceive","selectTrack","clearLearnTarget","setMapping","setLearn","setModulation",
@@ -1778,6 +1781,131 @@ if (typeof Keys !== "undefined") {
 }
 if (typeof module !== "undefined") module.exports = { Files };
 
+/* ---- shared/deskMutes.js ---- */
+"use strict";
+/* The mute pads (1.0), both editors: one big pad a track in the strip under the top bar, where the shelf's patterns and kits
+   stand (deskShelf.js shows this page of it for the MUTES key over the rail and for Shift+M). Made for fingers: every
+   pointer has its own pad, so four fingers change four tracks.
+     A tap mutes or unmutes. Holding a pad (HOLD ms) is a solo for as long as it is held; two held pads are two solos. What
+     was muted before is muted after it.
+     AT ONCE: a tap acts at once. ON THE BAR: while the machine plays, taps wait (the pads blink) and go out together just
+     before the pattern starts over, so all of them are heard from step 1; a second tap takes one back. With two machines
+     the longer pattern's end counts.
+     ALL ON takes off every mute and every solo.
+   The page gives its machine as a face:
+     MutePads.connect({ name, tracks(), ready(), mute([[t, on], ...]), solo(tracks), allOn(), clock() })
+       tracks() -> [{name, tip, muted, solo, can}]   muted, solo: as the person set them   solo: the soloed tracks, [] ends it
+       clock() -> {playing, step, len, ms}   the step that plays, the pattern's length and one step's time
+     MutePads.step()   the page says every step
+     MutePads.join(other, first)   a page with both machines gives each editor the other one's face (MutePads.face): the strip
+       then holds both, first says that the other one stands at the left. MutePads.changed() on the other's page draws this one.
+   Plain DOM, ES2020. The part without a page (Mute logic below) is tested by deskMutesTest.js. */
+const MutePads = (() => {
+	const HOLD = 250, LEAD = [45, 90];
+	/* When this pass of the pattern began (ms), from the steps the page reports. A page in the background reports late and only
+	   every few steps, never early: so the earliest answer of one pass is the true one (an answer
+	   4 steps off is another start). was: {step, ms, start} or null */
+	function began(was, step, ms, now) {
+		const start = now - step * ms;
+		return { step, ms, start: was && step > was.step && ms === was.ms && start - was.start < 4 * ms ? Math.min(was.start, start) : start };
+	}
+	/* how long to wait until the change goes out: a little before the pattern starts over; null: nothing plays */
+	function wait(c, now) {
+		if (!c || !c.playing || !(c.len > 0) || !(c.ms > 0) || c.start == null) return null;
+		const pass = c.len * c.ms, left = pass - ((now - c.start) % pass + pass) % pass, lead = Math.min(LEAD[1], Math.max(LEAD[0], c.ms * 0.6));
+		return Math.max(0, left - lead);
+	}
+	/* the clock that counts: the longest pattern of the machines that play */
+	const longest = clocks => clocks.filter(c => c && c.playing && c.len > 0).sort((a, b) => b.len * b.ms - a.len * a.ms)[0] || null;
+	let faces = [], own = null, raw = null, el = null, onBar = false, timer = 0, others = () => { };
+	const waiting = new Map(), held = new Map(), pads = new Map();	/* "face:track" -> on; pointer -> what it holds; pads by key */
+	const set = (e, k, v) => { if (e.getAttribute(k) !== v) e.setAttribute(k, v); };
+	const text = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+	const clocks = () => faces.map(f => f.clock());
+	const playing = () => clocks().some(c => c.playing);
+	const split = key => key.split(":").map(Number);
+	/* the changes, a machine at a time in one go */
+	function send(changes) {
+		faces.forEach((f, m) => { const list = changes.filter(([key]) => split(key)[0] === m).map(([key, on]) => [split(key)[1], on]); if (list.length) f.mute(list); });
+		draw();
+	}
+	function flush() { clearTimeout(timer); timer = 0; const w = [...waiting]; waiting.clear(); if (w.length) send(w); else draw(); }
+	function tap(key) {
+		const [m, t] = split(key), tr = faces[m].tracks()[t]; if (!tr || !tr.can || !faces[m].ready()) return;
+		if (onBar && playing()) { if (waiting.has(key)) waiting.delete(key); else waiting.set(key, !tr.muted); draw(); step(); return; }
+		send([[key, !tr.muted]]);
+	}
+	/* the held pads are the solo of their machine, over the one that was there before the first finger */
+	const base = new Map();
+	function hold(m) {
+		const mine = [...held.values()].filter(h => h.solo && split(h.key)[0] === m).map(h => split(h.key)[1]);
+		if (mine.length) { if (!base.has(m)) base.set(m, faces[m].tracks().flatMap((x, t) => x.solo ? [t] : [])); faces[m].solo([...new Set(mine)]); }
+		else if (base.has(m)) { faces[m].solo(base.get(m)); base.delete(m); }
+		draw();
+	}
+	function down(e) {
+		const p = e.target.closest("[data-mtpad]"); if (!p || p.disabled || e.button > 0 || e.ctrlKey) return;
+		const key = p.dataset.mtpad, h = { key, solo: false }; try { p.setPointerCapture(e.pointerId); } catch (_) { /* a pointer made by a test */ }
+		held.set(e.pointerId, h); p.classList.add("down"); h.t = setTimeout(() => { h.solo = true; hold(split(key)[0]); }, HOLD);
+	}
+	function up(e) {
+		const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId); clearTimeout(h.t); const p = pads.get(h.key); if (p) p.b.classList.remove("down");
+		if (h.solo) hold(split(h.key)[0]); else if (e.type === "pointerup") tap(h.key);
+	}
+	/* a window that loses the pointer or the focus: no solo stays behind */
+	function release() { const ms = new Set(); for (const h of held.values()) { clearTimeout(h.t); if (h.solo) ms.add(split(h.key)[0]); const p = pads.get(h.key); if (p) p.b.classList.remove("down"); } held.clear(); ms.forEach(hold); }
+	function click(e) {
+		const t = e.target.closest("button"); if (!t || t.disabled) return;
+		if (t.dataset.mtwhen) { onBar = t.dataset.mtwhen === "bar"; if (!onBar) flush(); else draw(); }
+		else if ("mton" in t.dataset) { waiting.clear(); clearTimeout(timer); timer = 0; faces.forEach(f => { if (f.tracks().some(x => x.muted || x.solo)) f.allOn(); }); draw(); }
+		else if (t.dataset.mtpad && !e.detail) tap(t.dataset.mtpad);	/* the keyboard's click; a pointer's is up() */
+	}
+	const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+	let shape = "";
+	function build() {
+		const keys = `<div class="shbanks shmode" role="group" aria-label="When a mute acts"><button type="button" data-mtwhen="once" aria-pressed="true" title="A tap acts at once">At once</button><button type="button" data-mtwhen="bar" aria-pressed="false" title="While the machine plays, taps wait and act together when the pattern starts over">On the bar</button></div>`
+			+ `<button type="button" class="shall" data-mton title="Take off every mute and every solo">All on</button>`;
+		el.innerHTML = faces.map((f, m) => `<section class="shgroup" aria-label="${esc(f.name)} mutes"><header><span class="cap">${esc(f.name)}</span>${m ? "" : `<span class="shnote">Tap: mute · Hold: solo</span>`}<span class="shgap"></span>${m === faces.length - 1 ? keys : ""}</header><div class="shpads">`
+			+ f.tracks().map((_, t) => `<button type="button" class="shpad shmute" data-mtpad="${m}:${t}"><span class="shtop"><b>${t + 1}</b><small></small></span><span class="shname"></span></button>`).join("") + "</div></section>").join("");
+		el.classList.toggle("one", faces.length === 1); pads.clear();
+		for (const b of el.querySelectorAll("[data-mtpad]")) pads.set(b.dataset.mtpad, { b, sub: b.querySelector("small"), name: b.querySelector(".shname") });
+	}
+	function draw() {
+		if (!el || el.hidden || !own) return;
+		const now = faces.map(f => f.tracks().length).join(); if (now !== shape) { release(); waiting.clear(); shape = now; build(); }
+		const soloing = faces.map(f => f.tracks().some(x => x.solo));
+		faces.forEach((f, m) => { const ready = f.ready(); f.tracks().forEach((x, t) => {
+			const o = pads.get(m + ":" + t); if (!o) return; const w = waiting.get(m + ":" + t);
+			text(o.name, x.name); text(o.sub, w != null ? (w ? "mutes" : "comes in") : x.solo ? "solo" : x.muted ? "muted" : "");
+			const c = "shpad shmute" + (x.muted ? " mt" : "") + (x.solo ? " so" : "") + (soloing[m] && !x.solo ? " under" : "") + (w != null ? " q" : "") + (o.b.classList.contains("down") ? " down" : "");
+			if (o.b.className !== c) o.b.className = c; o.b.disabled = !ready || !x.can;
+			set(o.b, "aria-pressed", String(x.muted)); set(o.b, "aria-label", `Track ${t + 1} ${x.name}: ${x.muted ? "muted" : "on"}`); set(o.b, "title", x.tip || x.name);
+		}); });
+		for (const b of el.querySelectorAll("[data-mtwhen]")) set(b, "aria-pressed", String((b.dataset.mtwhen === "bar") === onBar));
+		const all = el.querySelector("[data-mton]"); if (all) all.disabled = !waiting.size && !faces.some(f => f.tracks().some(x => x.muted || x.solo));
+	}
+	/* every step of a page: where its pattern is; the waiting changes get their time again (a tempo change moves it). A machine that
+	   stopped lets them go at once */
+	let run = null;
+	function step() {
+		const c = own && raw(); run = c && c.playing && c.step >= 0 ? (run && run.step === c.step && run.ms === c.ms ? run : began(run, c.step, c.ms, Date.now())) : null;
+		if (!waiting.size) return;
+		const l = longest(clocks()); if (!l) { flush(); return; }
+		const ms = wait(l, Date.now()); if (ms != null) { clearTimeout(timer); timer = setTimeout(flush, ms); }
+	}
+	function connect(face) {
+		raw = face.clock; own = Object.assign({}, face, { clock: () => Object.assign(raw(), { start: run ? run.start : null }) }); faces = [own]; el = document.querySelector("#shmutes"); if (!el) return;
+		el.addEventListener("pointerdown", down); for (const t of ["pointerup", "pointercancel"]) el.addEventListener(t, up);
+		el.addEventListener("click", click); el.addEventListener("contextmenu", e => e.preventDefault()); addEventListener("blur", release);
+		document.addEventListener("click", e => { if (e.target.closest("#mutekey")) Shelf.press("mutes", null, !e.detail); });	/* the key over the rail */
+	}
+	function join(other, first, tell) { faces = other ? (first ? [other, own] : [own, other]) : [own]; others = tell || (() => { }); shape = ""; draw(); }
+	/* the page's own mutes changed: this strip, and the other editor's when there are two */
+	function changed() { if (raw && !raw().playing) run = null; if (waiting.size && !playing()) flush(); draw(); others(); }
+	return { connect, join, draw, changed, step, release, wait, began, longest, get face() { return own; }, get waiting() { return waiting.size; } };
+})();
+if (typeof module !== "undefined") module.exports = { MutePads }; else window.MutePads = MutePads;
+
 /* ---- shared/deskShelf.js ---- */
 "use strict";
 /* The shelf (1.0, from Native Groovebox's Live tray), both editors: a strip that opens under the top bar with one bank of
@@ -1792,9 +1920,10 @@ if (typeof module !== "undefined") module.exports = { Files };
      The banks follow the pattern and the kit that play; a bank key shows another one until they change.
      A right-click on a pad (or the Menu key) offers what the full window has for that slot: copy, paste, save as, rename,
      clear. A pad dragged onto another of its kind is copied there, as in the full window.
+   The strip has a second page, the mute pads (deskMutes.js, #shmutes): Shelf.press("mutes") shows them in the same place.
    The shelf owns no slot and asks no question: the page gives it its state and its commands, the ones the full windows use.
      Shelf.connect({ kits, ready(), now(), pattern(p), kit(k), goPattern(p, now), loadKit(k), saveKit(), all(kind), resized(), tips,
-                     slot(op, kind, i, from), clip(kind) })
+                     slot(op, kind, i, from), clip(kind), mutes (MutePads.connect) })
        now() -> {pat, queued, playing, song, kit, edited}   pattern(p) -> {name, loaded, has, len, kit (or null), steps: [16 bools]}
        kit(k) -> {name, loaded, empty}   slot: copy, paste, put (from another slot), clear, saveAs, rename (from: the name)   clip -> a slot or null
      Shelf.draw() after anything changed (it writes only what differs, so a pad is never replaced under the pointer).
@@ -1819,7 +1948,7 @@ const Shelf = (() => {
 		const pad = kind => Array.from({ length: BANK }, (_, i) => `<button type="button" class="shpad sh${kind}" data-shpad="${kind}:${i}"><span class="shtop"><b></b><small></small></span>` +
 			(kind === "pat" ? `<svg viewBox="0 0 64 6" preserveAspectRatio="none" aria-hidden="true"><path class="off"/><path class="on"/></svg>` : `<span class="shname"></span>`) + "</button>").join("");
 		const T = host.tips || {};
-		el.innerHTML = `<section class="shgroup" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` + (Beat.on ?
+		el.innerHTML = `<div id="shmutes" hidden></div><section class="shgroup" id="shpats" aria-label="Patterns"><header><span class="cap">Patterns</span>${banks("pat", 8)}<span class="shgap"></span>` + (Beat.on ?
 			`<button type="button" class="shall shdo" data-shbeat="new" title="${Modifiers.say("New beat: the next free pattern, with a kit of its own (N)")}">${rowIcon("add")}<span>New beat</span></button><button type="button" class="shall shdo" data-shbeat="copy" title="${Modifiers.say("Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end (⌥N)")}">${rowIcon("copy")}<span>Duplicate</span></button>` : "") +
 			`<div class="shbanks shmode" role="group" aria-label="When a pattern starts"><button type="button" data-shmode="next" aria-pressed="true" title="While the machine plays, a pattern starts when the one that plays ends">Next</button><button type="button" data-shmode="now" aria-pressed="false" title="${T.now || "A pattern starts at once"}">Now</button></div>` +
 			`<button type="button" class="shall" data-shall="pat" title="All 128 patterns in one window: copy, paste, clear (Alt+click on PATTERN)">All</button></header><div class="shpads">${pad("pat")}</div></section>` +
@@ -1839,6 +1968,8 @@ const Shelf = (() => {
 	}
 	function draw() {
 		if (!host || !open) return;
+		const mutes = open === "mutes"; el.classList.toggle("mutes", mutes); el.querySelector("#shmutes").hidden = !mutes; el.querySelector("#shpats").hidden = mutes;
+		if (mutes) { el.querySelector("#shkits").hidden = el.querySelector("#shsounds").hidden = true; MutePads.draw(); return; }
 		const n = host.now(), ready = host.ready(), b = Beat.fresh(); follow(n);
 		if (choosing && choosing !== b) choosing = null;
 		el.querySelector("#shkits").hidden = !!choosing; el.querySelector("#shsounds").hidden = !choosing;
@@ -1906,26 +2037,26 @@ const Shelf = (() => {
 		e.preventDefault(); e.dataTransfer.dropEffect = "copy";
 		if (e.type === "drop") { const from = drag.i; drag = null; over(null); if (from !== to.i) host.slot("put", to.kind, to.i, from); }
 	}
-	const field = kind => document.querySelector(kind === "kit" ? "#kitf" : "#pat");
-	function mark() { for (const k of ["pat", "kit"]) { const f = field(k); if (f) set(f, "aria-expanded", String(open === k)); } }
-	function focusPad(kind) { const c = pads[kind].find(o => o.b.classList.contains("cur")) || pads[kind][0]; if (c) c.b.focus({ preventScroll: true }); }
+	const field = kind => document.querySelector({ kit: "#kitf", mutes: "#mutekey" }[kind] || "#pat");
+	function mark() { for (const k of ["pat", "kit", "mutes"]) { const f = field(k); if (f) set(f, "aria-expanded", String(open === k)); } }
+	function focusPad(kind) { if (kind === "mutes") { el.querySelector("[data-mtpad]")?.focus({ preventScroll: true }); return; } const c = pads[kind].find(o => o.b.classList.contains("cur")) || pads[kind][0]; if (c) c.b.focus({ preventScroll: true }); }
 	function show(kind) {
-		if (!host) return; const was = open; open = kind;
+		if (!host) return; const was = open; if (was === "mutes" && kind !== was) MutePads.release(); open = kind;
 		if (!was) { seen = { pat: -1, kit: -1 }; el.hidden = false; document.documentElement.classList.add("shelfopen"); }
 		draw(); mark(); if (!was && host.resized) host.resized();
 	}
 	function close(back) {
-		if (!open) return; const k = open; open = null; el.hidden = true; document.documentElement.classList.remove("shelfopen"); mark();
-		if (back) field(k).focus(); if (host.resized) host.resized();
+		if (!open) return; const k = open; if (k === "mutes") MutePads.release(); open = null; el.hidden = true; document.documentElement.classList.remove("shelfopen"); mark();
+		if (back) field(k)?.focus(); if (host.resized) host.resized();
 	}
 	/* a click on an LCD field: true when the shelf took it (with Alt the full window opens) */
 	function press(kind, e, keyboard) {
-		if (!host) return false; if (e && e.altKey) { host.all(kind); return true; }
+		if (!host) return false; if (e && e.altKey && kind !== "mutes") { host.all(kind); return true; }
 		if (open === kind) close(false); else { show(kind); if (keyboard) focusPad(kind); }
 		return true;
 	}
 	function click(e) {
-		const t = e.target.closest("button"); if (!t || t.disabled || !el.contains(t)) return;
+		const t = e.target.closest("button"); if (!t || t.disabled || !el.contains(t) || open === "mutes") return;
 		if (t.dataset.shbank) { const [kind, b] = t.dataset.shbank.split(":"); bank[kind] = +b; draw(); }
 		else if (t.dataset.shbeat) beat(t.dataset.shbeat === "copy");
 		else if (t.dataset.shsound) sound(t.dataset.shsound);
@@ -1942,7 +2073,7 @@ const Shelf = (() => {
 	async function beat(copy) {
 		if (!host || !Beat.on) return;
 		const b = await (copy ? Beat.duplicate() : Beat.newBeat()); if (!b) return;
-		if (!open) show("pat");
+		if (!open || open === "mutes") show("pat");
 		if (!copy) { for (let i = 0; i < 100 && Beat.fresh() !== b; i++) await new Promise(r => setTimeout(r, 40)); choosing = Beat.fresh(); }
 		draw();
 	}
@@ -1957,6 +2088,7 @@ const Shelf = (() => {
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
 		if (e.key === "Escape") { close(true); e.preventDefault(); e.stopPropagation(); return; }
 		if (e.key === "Enter") { e.stopPropagation(); return; }	/* a button's own */
+		if (open === "mutes") { const all = [...el.querySelectorAll("[data-mtpad]")], at = all.indexOf(e.target), go = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key]; if (at >= 0 && go) { e.preventDefault(); e.stopPropagation(); all[at + go]?.focus({ preventScroll: true }); } return; }
 		const p = e.target.closest("[data-shpad]"), d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -8, ArrowDown: 8 }[e.key]; if (!p || !d) return;
 		const [kind, i] = p.dataset.shpad.split(":"); let to = +i + d, k = kind; e.preventDefault(); e.stopPropagation();
 		if (d === 1 && +i % 8 === 7 && kind === "pat") { k = "kit"; to = +i - 7; } else if (d === -1 && +i % 8 === 0 && kind === "kit") { k = "pat"; to = +i + 7; }
@@ -1969,7 +2101,7 @@ const Shelf = (() => {
 	}
 	function connect(h) { host = h; document.addEventListener("keydown", pageKey); el = document.querySelector("#shelf"); build(); el.addEventListener("click", click); el.addEventListener("keydown", key); el.addEventListener("contextmenu", menu);
 		if (h.slot) for (const t of ["dragstart", "dragover", "drop", "dragend"]) el.addEventListener(t, dragging);
-		mark(); }
+		mark(); MutePads.connect(host.mutes); }
 	return { connect, draw, beat, padMenu, get dragging() { return drag; }, press, close, mark, marks, get open() { return open; }, get bank() { return Object.assign({}, bank); } };
 })();
 if (typeof module !== "undefined") module.exports = { Shelf };
@@ -4189,7 +4321,7 @@ function applyPattern(p){const kc=S.patKit[p]!==S.kit;
 
 /* ===== Top bar ===== */
 function renderTop(){
- Shelf.draw();SecKeys.place(S.ws);
+ Shelf.draw();MutePads.changed();SecKeys.place(S.ws);
  $$("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.ws===S.ws));
  {const ck=$("#controlkey");if(ck){ck.setAttribute("aria-pressed",S.ws==="control");ck.classList.toggle("on",S.ws==="control");const l=ck.querySelector(".led");if(l)l.classList.toggle("on",S.ws==="control")}}
  const lkk=$("#learnkey");if(lkk){lkk.setAttribute("aria-pressed",S.learn);lkk.classList.toggle("on",!!S.learn)}
@@ -4371,7 +4503,7 @@ function sideSw(){const so=ts=>ts.some(x=>x.solo),sign=on=>on?`<b class="sosign"
  return`<div class="sidesw" role="group" aria-label="Sequencer side"><button data-side="int" aria-pressed="${S.side!=="midi"}" title="The ${more()?"sixteen":"six"} synth tracks${tip(so(S.tracks))}"><i class="led"></i>Synth${sign(so(S.tracks))}</button><button data-side="midi" aria-pressed="${S.side==="midi"}" title="The six MIDI sequencer tracks (FUNCTION + TRIG SELECT on the machine)${tip(so(S.midi))}"><i class="led"></i>MIDI${sign(so(S.midi))}</button></div>`}
 function renderRail(){const r=$("#rail"),withSide=S.ws==="seq"||S.ws==="sound";
  const anyMs=allTr().some(x=>x.mute||x.solo);
- r.classList.toggle("sixteen",more()&&S.side!=="midi");document.body.classList.toggle("sixteen",more());r.innerHTML=`<div class="railhead">Track<button class="iconkey allon" id="allon" ${anyMs?"":"disabled"} title="Unmute and unsolo every track (0)">M/S off</button>${withSide&&more()?sideSw():""}</div>`+side().map(th).join("")+(withSide&&!more()?`<div style="margin-top:4px">${sideSw()}</div>`:"")+(S.ws==="seq"?lockPicker(S.sel):"");altLabels()}
+ r.classList.toggle("sixteen",more()&&S.side!=="midi");document.body.classList.toggle("sixteen",more());r.innerHTML=`<div class="railhead">Track${muteKey()}<button class="iconkey allon" id="allon" ${anyMs?"":"disabled"} title="Unmute and unsolo every track (0)">M/S off</button>${withSide&&more()?sideSw():""}</div>`+side().map(th).join("")+(withSide&&!more()?`<div style="margin-top:4px">${sideSw()}</div>`:"")+(S.ws==="seq"?lockPicker(S.sel):"");altLabels()}
 function rowStatus(t){const tr=trk(t),arp=tr.arp.MODE>0,trn=tr.tr.TRACK-64;return[arp?"ARP":"",!isMidiT(t)&&tr.tr.SCALE?["","FIX","MAJ","MIN"][tr.tr.SCALE]:(trn?(trn>0?"+":"")+trn:"")].filter(Boolean).join(" ")}
 const ROLL_TIP=t=>`${tLabel(t)} notes. Click an empty place: a note of ${drawLen(t)===S.rollLen?MmRoll.say(S.rollLen):"to the next trig (the arpeggiator is on: no NOTE OFF, as a TRIG key writes it)"} (drag sideways paints) · drag a note's end: its length (new notes get it too; a ${isMidiT(t)?"MIDI note's LEN, 6 a step":"NOTE OFF where it ends"}) · drag a note: up or down its pitch, sideways to move it · shift-click adds a chord note · alt-click deletes a note (the earlier note runs on to the next trig or NOTE OFF), or sets a NOTE OFF on an empty step · ⌘-click or ⌘-drag selects steps · right-click: the step menu · scroll = pitch${isMidiT(t)?"":" · the keys on the left play the note"}${(()=>{const a=trk(t).arp;return a.MODE&&a.SPD?` · light notes: what the arpeggiator plays${a.PLAY===4?" (random order: outlined, the pitches vary)":""}`:""})()}`;
 /* ===== Values while live recording (as the MD Editor's): the firmware locks the step that plays when a value arrives (CC; a
@@ -7258,6 +7390,7 @@ if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
  now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,waiting:HOST.waiting()}),
  pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
  settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
+ Keys.bind({id:"mute-pads",short:"Mute pads",scope:"any",keys:["M"],code:"KeyM",mod:"shift",group:"All",does:"Mute pads: every track under your fingers. Tap: mute, hold: solo",when:kbOn,run:()=>Shelf.press("mutes")});
  Keys.bind({id:"new-beat",short:"New beat",scope:"any",keys:["N"],code:"KeyN",group:"Anywhere",does:"New beat: the next free pattern, with a kit of its own",when:engReady,run:()=>Shelf.beat(false)});
  Keys.bind({id:"duplicate-pattern",short:"Duplicate pattern",scope:"any",keys:["N"],code:"KeyN",mod:"alt",group:"Anywhere",does:"Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end",when:engReady,run:()=>Shelf.beat(true)})}
 
@@ -7270,6 +7403,10 @@ Shelf.connect({kits:128,nameLength:KNAME,ready:engReady,now:()=>({pat:HOST.playi
  clip:kind=>LCLIP?.type===kind?LCLIP.from:null,
  slot:(op,kind,i,from)=>(kind==="pat"?{copy:patCopy,paste:patPaste,clear:patClear,put:p=>patPut(p,patSrc(from),"Copy")}
   :{copy:kitCopy,paste:kitPaste,clear:kitClear,saveAs:kitSaveAs,put:k=>kitPut(k,kitSrc(from),"Copy"),rename:k=>kitRename(k,from)})[op](i),
+ /* the mute pads: the user's mutes and solos of the synth tracks, as the M and S keys of the rail make them; a solo lets go of the MIDI side's */
+ mutes:{name:"Monomachine",ready:engReady,tracks:()=>synthT().map(i=>[trk(i),i]).map(([t,i])=>({name:t.m.replace("SWAVE-","SW-"),tip:`${tLabel(i)} ${t.m} · ${t.name}`,muted:!!t.mute,solo:!!t.solo,can:true})),
+  mute:list=>{list.forEach(([t,on])=>{trk(synthT()[t]).mute=on});mutesChanged()},solo:ts=>{synthT().forEach((n,t)=>{trk(n).solo=ts.includes(t)});mutesChanged()},allOn:()=>unmuteAll(),
+  clock:()=>({playing:!!S.playing,step:S.step,len:S.len,ms:stepMs()})},
  tips:{now:escH(PTIP.now),save:escH(KTIP.save),kit:"Over unsaved edits the editor asks first"}});
 
 /* ----- mouse ----- */
@@ -7952,7 +8089,7 @@ function tick(){const prev=S.step;S.step=(S.step+1)%S.len;ctlTick();if(S.step===
    the tempo LED change; no step cell is marked (their glows repainted a column of cells every step), no canvas is
    redrawn (they draw no playhead), and following the playhead to another page rebuilds the sequencer only */
 let stepPage=-1;
-function stepShown(prev){if(S.step===prev)return;const pp=Math.floor(S.step/16);
+function stepShown(prev){if(S.step===prev)return;MutePads.step();const pp=Math.floor(S.step/16);
  if(pp!==stepPage){stepPage=pp;$$(".pl").forEach(b=>b.classList.toggle("plnow",+b.dataset.plp===pp&&S.playing))}
  if(S.follow&&S.ws==="seq"&&!S.viewAll&&pp!==S.page&&!laneDraw&&!menuOpen()){S.page=pp;followPage()}
  $("#tempoled").classList.toggle("on",S.step%4===0);setPos();queueMicrotask(movePH);
@@ -8211,7 +8348,7 @@ Boot.host={chooseRom:()=>{if(HOST.chooseRom)return HOST.chooseRom();Boot.rom({ok
 document.addEventListener("contextmenu",e=>{if(!HOST.menu||!DeskMenu.wantsEditor(e))return;e.preventDefault();HOST.menu(e.clientX,e.clientY)});
 window.MMView={
  /* values */
- audible,soloed:()=>allTr().some(x=>x.solo),engReady,asgT,tLabel,noteName,pname,machName,kitName,
+ audible,more,soloed:()=>allTr().some(x=>x.solo),engReady,asgT,tLabel,noteName,pname,machName,kitName,
  gated:()=>Object.keys(NA_SEL),
  busy:busyNow,
  sel:()=>S.sel,mode:()=>S.mode,playing:()=>S.playing,step:()=>S.step,tempo:()=>S.bpm,engineState:()=>S.eng,kitState:()=>S.kitState,

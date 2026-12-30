@@ -289,8 +289,12 @@
 		last.solo = doc;
 		send({ op: "soloSet", tracks: state.solo, mutes: state.mutes });
 	}
+	let soloWaits = null;
 	function onSolo(m) {
 		last.solo = JSON.stringify({ tracks: m.tracks || [], mutes: m.mutes || [] });
+		/* our engine's T7-T16 have no rows yet when the window has just opened: the solo waits for them */
+		soloWaits = MmView.sixteen(machine) && !V().more() ? m : null;
+		if (soloWaits) { setTimeout(() => { if (soloWaits === m) onSolo(m); }, 100); return; }
 		V().setSolo(m.tracks || [], m.mutes || []);
 		if (V().engReady()) window.MMHost.mutes();
 	}
