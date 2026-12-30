@@ -230,6 +230,18 @@ function inPage() {
 	await sync(false); await send(1, { op: "seqMode", song: true }); await until(() => Pair.state.sides[1].song, 4000); await sync(true);
 	await send(0, { op: "select", p: 2 }); await wait(700); ck("one in song mode: a pattern changes on its own", (await st()).sides[0].pat === 2 && (await st()).sides[1].pat !== 2);
 	await send(1, { op: "seqMode", song: false }); await until(() => !Pair.state.sides[1].song, 4000);
+	/* the mute pads hold both machines, in both editors */
+	const muted = () => Promise.all(F.map(f => f.evaluate(() => MutePads.face.tracks().flatMap((t, i) => t.muted ? [i + 1] : []).join())));
+	const lit = i => F[i].evaluate(() => [...document.querySelectorAll("[data-mtpad].mt")].map(x => x.dataset.mtpad).join());
+	await front(0); await F[0].click("#mutekey"); await F[0].click('[data-mtpad="0:1"]'); await F[0].click('[data-mtpad="1:0"]'); await wait(400);
+	ck("mute pads: the MD's page mutes tracks of both", (await muted()).join("|") === "2|1", await muted());
+	await front(1); await F[1].evaluate(() => { if (document.querySelector("#shmutes").hidden) document.querySelector("#mutekey").click(); }); await wait(400);
+	ck("  the MM's page shows the same pads", await lit(1) === "0:1,1:0", await lit(1));
+	await F[1].click("[data-mton]"); await wait(400); ck("  All on: both", (await muted()).join("|") === "|", await muted());
+	await F[1].click('[data-mtwhen="bar"]'); await p.keyboard.press("Space"); await both(true); await wait(900); await F[1].click('[data-mtpad="0:0"]'); await F[1].click('[data-mtpad="1:1"]');
+	const held0 = await muted(), at = [0, 0]; for (let i = 0; i < 600 && !at.every(Boolean); i++) { (await muted()).forEach((x, k) => { if (x && !at[k]) at[k] = Date.now(); }); await wait(20); }
+	ck("  On the bar: they wait, then both at once", held0.join("") === "" && at.every(Boolean) && Math.abs(at[0] - at[1]) < 100, [held0, at[0] - at[1]]);
+	await p.keyboard.press("Space"); await both(false); await F[1].click('[data-mtwhen="once"]'); await F[1].click("[data-mton]"); await F[1].click("#mutekey"); await front(0); await F[0].evaluate(() => { if (!document.querySelector("#shmutes").closest("[hidden]")) document.querySelector("#mutekey").click(); }); await wait(300);
 	/* one song for both: song 6, empty on both, gets the same rows; the Monomachine's A02 is four times as long */
 	const S = 5, mdRow = (pattern, more) => ({ kind: "pattern", pattern, repeats: 0, start: 0, end: 16, tempo: null, mutes: [], ...more });
 	const mmRow = (pattern, more) => ({ kind: "pattern", pattern, target: 0, repeats: 0, mutes: 0, midiMutes: 0, offset: 0, length: 16, transpose: 0, trackTranspose: Array(6).fill(0), midiTranspose: Array(6).fill(0), tempo: null, x3: 0, x21: 0, ...more });

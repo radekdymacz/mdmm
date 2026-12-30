@@ -575,7 +575,7 @@
 		synced(on) { synced = on; if (option) option.textContent = "MD + MM SYNC: " + (on ? "ON" : "OFF"); drawSync(); drawFiles(); },
 		/* files of both machines */
 		openSyx: (name, bytes) => fileToDesk("syx", 0, name, bytes), alert: text => alertCard(text),
-		exportSyx, project, load, saveAs, files, tellFiles, get beat() { return Beat; },
+		exportSyx, project, load, saveAs, files, tellFiles, get beat() { return Beat; }, get mutes() { return MutePads; },
 		filesChanged: () => drawFiles(),
 		startImport(check) { const b = $(`#syxpop [data-syxgo="${check ? "verify" : "start"}"]`); if (b && !b.disabled) b.click(); },
 		closeImport() { const b = $('#syxpop:not([hidden]) .btnrow [data-syxgo="close"]'); if (b) b.click(); }

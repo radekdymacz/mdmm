@@ -409,6 +409,13 @@ window.Pair = (() => {
 			await go(() => post(s, again));
 		}
 	}
+	/* the mute pads (shared/deskMutes.js): each editor's strip has the pads of both machines, the Machinedrum's first */
+	let padded = false;
+	function mutes() {
+		if (padded || !both()) return;
+		const [a, b] = sides.map(s => s.api.mutes); if (!a.face || !b.face) return;
+		padded = true; a.join(b.face, false, () => b.draw()); b.join(a.face, true, () => a.draw());
+	}
 	/* one tempo: the one that changed goes to the other (a song row, undo, a project). New is a tempo only when that machine's own
 	   number moved, not while it is on its way to the shared one. The first shared one is the Machinedrum's: the Monomachine
 	   says 120 at the start whatever its content */
@@ -446,7 +453,7 @@ window.Pair = (() => {
 			}
 			case "machine": {
 				const d = s.machine = m.doc;
-				s.up = d.lifecycle === "ready" && !!d.input;
+				s.up = d.lifecycle === "ready" && !!d.input; mutes();
 				s.pat = d.pattern && d.pattern.current != null ? d.pattern.current : 0; s.kit = d.kit && d.kit.current != null ? d.kit.current : 0;
 				s.undo = d.history ? d.history.undoCount : 0; s.redo = d.history ? d.history.redoCount : 0;
 				s.edited = !!d.kit && d.kit.working === "edited"; s.song = !!(s.i ? d.song && d.song.songMode : d.songMode);
