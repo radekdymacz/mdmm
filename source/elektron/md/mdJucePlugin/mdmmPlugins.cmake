@@ -979,6 +979,9 @@ function(mdmm_plugin_targets)
 	add_test(NAME mdLinkEngineTest COMMAND mdLinkEngineTest)
 	set_tests_properties(mdLinkEngineTest PROPERTIES LABELS "Integration" SKIP_RETURN_CODE 77 TIMEOUT 180 RUN_SERIAL TRUE
 		RESOURCE_LOCK AbletonLink)
+	add_test(NAME mdLinkEngineFirmwareTest COMMAND mdLinkEngineTest firmware)
+	set_tests_properties(mdLinkEngineFirmwareTest PROPERTIES LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 600 RUN_SERIAL TRUE
+		RESOURCE_LOCK AbletonLink)
 	set_property(TARGET mdLinkEngineTest PROPERTY FOLDER "Elektron/test")
 
 	# What a DAW can map (Ableton Configure, a Rack macro, Push): the host parameter list and a page edit as

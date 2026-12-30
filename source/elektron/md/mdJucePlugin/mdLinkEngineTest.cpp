@@ -2,6 +2,8 @@
 // engine, each with its page's commands and its audio in real time, in one Link session on this computer. LINK on, tempo
 // and PLAY on one, STOP on the other; the steps both play are timed. Uses a temporary data folder. 77 (skipped) where the
 // two do not find each other.
+// "firmware": the same with the real firmware in both (GEARMULATOR_MD_FIRMWARE_BIN, GEARMULATOR_MM_FIRMWARE_BIN), and
+// every GLOBAL is after LINK off as it was before LINK on.
 
 #include "mdPluginProcessor.h"
 #include "mdDeskHost.h"
@@ -9,6 +11,8 @@
 #include "mdNativeDevice.h"
 
 #include "elektronData/json.h"
+#include "mdLib/mddeskdevice.h"
+#include "synthLib/romLoader.h"
 #include "synthLib/plugin.h"
 
 #include "juce_audio_utils/juce_audio_utils.h"
@@ -19,6 +23,7 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -79,6 +84,8 @@ namespace
 		std::atomic<bool> run{true};
 		std::atomic<bool> playing{false};
 		std::atomic<float> peak{0};
+		std::atomic<bool> firmware{false};
+		std::atomic<double> heardAt{0};	// ms; the first sound since it was set to 0
 		std::mutex lock;
 		std::vector<std::pair<double, int>> steps;	// when (ms), which
 		std::thread audio;
@@ -121,13 +128,33 @@ namespace
 				const auto at = std::chrono::duration<double, std::milli>(Clock::now().time_since_epoch()).count();
 				host().processBlock(buf, midi);
 				peak = std::max(peak.load(), buf.getMagnitude(0, 0, g_block));
+				if(!heardAt && buf.getMagnitude(0, 0, g_block) > 0.01f)
+					heardAt = at;
 				int step = -1;
 				bool on = false;
 				processor->getPlugin().withDeviceLocked([&](synthLib::Device* _d)
 				{
 					auto* const d = dynamic_cast<mdJucePlugin::NativeDevice*>(_d);
 					if(!d)
+					{
+						auto* const m = dynamic_cast<md::DeskDevice*>(_d);	// the firmware
+						if(!m)
+							return;
+						if(_mm)
+						{
+							const auto t = m->getMmTelemetry();
+							step = t->step;
+							on = t->running == 1;
+						}
+						else
+						{
+							const auto t = m->getSequencerTelemetry();
+							step = t->step;
+							on = t->playing == 1;
+						}
+						firmware = true;
 						return;
+					}
 					if(_mm)
 					{
 						const auto t = d->mmTelemetry();
@@ -178,6 +205,21 @@ namespace
 						return m.find("ok")->asBool() ? "ok" : elektronData::json::write(m);
 			return "none";
 		}
+		// every GLOBAL the page was told last, by slot, without its tempo
+		std::map<int, std::string> globals() const
+		{
+			std::map<int, std::string> g;
+			for(const auto& m : published)
+				if(const auto* k = m.find("kind"); k && k->isString() && k->asString() == "global")
+					if(const auto* d = m.find("doc"); d && d->isObject())
+						if(const auto* p = m.find("slot"); p && p->isNumber())
+						{
+							auto doc = *d;
+							doc.set("tempo", 0);	// the session's last tempo stays, on purpose
+							g[static_cast<int>(p->asNumber())] = elektronData::json::write(doc);
+						}
+			return g;
+		}
 		std::vector<std::pair<double, int>> takeSteps()
 		{
 			const std::lock_guard l(lock);
@@ -208,8 +250,15 @@ namespace
 	}
 }
 
-int main()
+int main(const int _argc, char** _argv)
 {
+	const bool firmware = _argc > 1 && std::string(_argv[1]) == "firmware";
+	const char* const roms[] = {std::getenv("GEARMULATOR_MD_FIRMWARE_BIN"), std::getenv("GEARMULATOR_MM_FIRMWARE_BIN")};
+	if(firmware && (!roms[0] || !juce::File(roms[0]).existsAsFile() || !roms[1] || !juce::File(roms[1]).existsAsFile()))
+	{
+		std::puts("skip: the firmware variables are not set");
+		return 77;
+	}
 	if(othersOnTheNetwork())
 		return 77;
 	const auto root = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("mdLinkEngine-" + juce::Uuid().toDashedString());
@@ -219,12 +268,19 @@ int main()
 #else
 	setenv("GEARMULATOR_DATA_ROOT", root.getFullPathName().toRawUTF8(), 1);
 #endif
+	if(firmware)
+		for(const auto* rom : roms)
+			synthLib::RomLoader::addSearchPath(juce::File(rom).getParentDirectory().getFullPathName().toStdString());
 	bool ran = true;
 	{
 		juce::ScopedJuceInitialiser_GUI juce;
 		Editor md(md::MachineModel::Machinedrum, root, "md");
 		Editor mm(md::MachineModel::Monomachine, root, "mm");
-		check(until([&] { return md.ready() && mm.ready(); }, 20000), "both editors play our own engine");
+		check(until([&] { return md.ready() && mm.ready(); }, firmware ? 240000 : 20000) && md.firmware == firmware && mm.firmware == firmware,
+			firmware ? "both editors play the real firmware" : "both editors play our own engine");
+		if(firmware)	// the active one of each at least
+			until([&] { return md.globals().count(0) && mm.globals().count(0); }, 60000);
+		const std::map<int, std::string> before[] = {md.globals(), mm.globals()};
 		check(until([&] { return md.last("link") && mm.last("link"); }) && !md.link("on") && md.link("available"), "both pages are told LINK is there, and off");
 
 		// on its own clock, as before
@@ -248,10 +304,13 @@ int main()
 			check(until([&] { return mm.linkNumber("bpm") == 126; }), "the Monomachine takes the session's 126 BPM");
 			mm.op(R"({"op":"tempo","id":21,"bpm":132.5})");
 			check(until([&] { return md.linkNumber("bpm") == 132.5; }), "a tempo set on the Monomachine is the Machinedrum's");
-			pump(2500);	// followHost went out, and the globals say so
+			// followHost went out, and the globals say so. The Monomachine's firmware takes the changed GLOBAL as a dump and
+			// loses a Start that comes within about 2 s after it (measured, 2026-12-30): the test waits longer.
+			pump(firmware ? 8000 : 2500);
 
 			md.takeSteps();
 			mm.takeSteps();
+			md.heardAt = mm.heardAt = 0;
 			mm.op(R"({"op":"play","id":22})");
 			check(until([&] { return md.playing && mm.playing; }, 5000), "PLAY on the Monomachine starts both");
 			for(auto* e : {&md, &mm})	// said when it fails
@@ -260,6 +319,7 @@ int main()
 			md.peak = mm.peak = 0;
 			pump(6000);
 			check(md.peak > 0.01f && mm.peak > 0.01f, "and both are heard");
+			std::printf("     first sound: the Monomachine %.2f ms after the Machinedrum\n", mm.heardAt - md.heardAt);
 			const auto a = md.takeSteps(), b = mm.takeSteps();
 			const double stepMs = 60000 / 132.5 / 4;
 			const auto report = [&](const std::vector<std::pair<double, int>>& _s, const std::string& _who)
@@ -270,13 +330,18 @@ int main()
 				const double length = lengths.empty() ? 0 : lengths.back();
 				check(_s.size() > 40 && std::abs(length - stepMs) < 0.3, _who + ": " + std::to_string(_s.size()) + " steps, " + std::to_string(length) + " ms each (" + std::to_string(stepMs) + ")");
 			};
-			report(a, "Machinedrum");
-			report(b, "Monomachine");
+			// the firmware's counters: the Monomachine shows its first step before the Machinedrum does
+			const auto settled = [&](const std::vector<std::pair<double, int>>& _s) { return firmware && _s.size() > 8 ? std::vector(_s.begin() + 8, _s.end()) : _s; };
+			report(settled(a), "Machinedrum");
+			report(settled(b), "Monomachine");
 			std::vector<double> apart;
 			for(size_t i = 0; i < std::min(a.size(), b.size()); ++i)
 				apart.push_back(b[i].first - a[i].first);
 			std::printf("     first steps %.2f ms apart, median %.2f ms (blocks of %.2f ms)\n", apart.empty() ? 1e9 : apart.front(), median(apart), 1000 * Editor::g_block / Editor::g_rate);
-			check(std::abs(median(apart)) < 6, "the same step at the same time");
+			if(firmware)	// by ear: its counters are not the sound's
+				check(md.heardAt > 0 && mm.heardAt > 0 && std::abs(mm.heardAt - md.heardAt) < 8, "both start to sound at the same time");
+			else
+				check(std::abs(median(apart)) < 6, "the same step at the same time");
 
 			md.op(R"({"op":"tempo","id":23,"bpm":100})");
 			bool stopped = false;
@@ -305,6 +370,19 @@ int main()
 			mm.op(R"({"op":"link","id":30,"on":false})");
 			pump(5000);
 			check(!md.link("on") && !mm.link("on"), "LINK off");
+			if(firmware)
+			{
+				for(const auto* e : {&md, &mm})
+				{
+					const auto& was = before[e == &mm];
+					const auto same = [&]
+					{
+						const auto now = e->globals();
+						return std::all_of(was.begin(), was.end(), [&](const auto& _g) { const auto it = now.find(_g.first); return it != now.end() && it->second == _g.second; });
+					};
+					check(was.count(0) && until(same), e->name + ": its GLOBALs are as they were before LINK (" + std::to_string(was.size()) + " read)");
+				}
+			}
 			for(auto* e : {&md, &mm})
 			{
 				e->takeSteps();
