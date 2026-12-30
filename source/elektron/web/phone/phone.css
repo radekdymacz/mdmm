@@ -130,11 +130,17 @@ svg.g { width: 100%; height: 100%; } svg.g path { fill: none; stroke-linejoin: r
 @media (max-width: 350px) { #top h1 { font-size: 24px; } .mach button { width: 46px; } #lcd .bt i { display: none; } }
 #kitname { height: 52px; border: 0; border-radius: 10px; padding: 0 12px; background: var(--card); color: var(--tx); font: 600 22px var(--mono); width: 100%; box-sizing: border-box; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
 /* the link between the machines, the four tabs, the sequencer's tracks */
-#top h1.long { font-size: 22px; letter-spacing: 0; } .mach button { width: 54px; }
+.mach button { width: 54px; }
+/* the switch in the bar: both names in full, from the edge to undo and the menu; the tab below says which page it is. In Sound the
+   machine's name needs the room: short names then */
+#top .vh { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); } .mach .lg { display: none; }
+#top.home:has(.vh) { grid-template-columns: minmax(0,1fr) 92px; gap: 8px; } #top:has(.vh) .mach { justify-self: stretch; } #top:has(.vh) .mach button { flex: 1 1 0; width: auto; min-width: 0; letter-spacing: .01em; } #top:has(.vh) .lg { display: inline; } #top:has(.vh) .sm { display: none; }
+.mach button { color: var(--dm); } .mach .on { color: var(--si); box-shadow: 0 1px 4px rgba(0,0,0,.28); }
+.top2 .wm { font-family: var(--sans); } .top2 .wm + .wm:not(:last-child) { margin-right: 6px; } @media (max-width: 800px) { .top2 .wm.on { display: none; } }
 .trk { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 4px; } .trk.six { grid-template-columns: repeat(6, minmax(0,1fr)); }
 .tk { position: relative; height: 40px; border-radius: 9px; background: var(--key); color: var(--kt); opacity: .8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; overflow: hidden; } .tk b { font: 600 12px/13px var(--sans); white-space: nowrap; } .tk.has { opacity: 1; } .tk.mute b { text-decoration: line-through; } .tk.sel { background: var(--sel); color: var(--si); opacity: 1; box-shadow: inset 0 0 0 1px var(--ln); }
 @media (max-height: 700px) and (orientation: portrait) { .tk { height: 30px; } .tk svg { display: none; } #page .seg.sm button { height: 30px; } }
-@media (max-width: 350px) { .mach button { width: 40px; } #top h1.long { font-size: 18px; } }
+@media (max-width: 350px) { .mach button { width: 40px; } #top:has(.vh) .mach button { font-size: 15px; } .pad .lab { gap: 3px; } .pad .lab span { font-size: 13px; } .pad .lab svg { width: 16px; height: 16px; } }
 /* Sound: the machine's name is the title; the bar's steps; the chosen step's row */
 #top .nm2 { text-align: left; white-space: nowrap; padding-left: 2px; } .nm2 b { display: block; font: 700 18px/21px var(--sans); } .nm2 span { display: flex; align-items: center; gap: 4px; font: 500 14px/17px var(--sans); opacity: .8; }
 .stk { display: grid; grid-template-columns: repeat(8, minmax(0,1fr)); gap: 4px; } .stk button { position: relative; height: 34px; border-radius: 8px; background: var(--card); color: var(--dm); box-shadow: inset 0 0 0 1px var(--ln); font: 600 14px var(--mono); } .stk .on { background: var(--key); color: var(--kt); box-shadow: inset 0 3px 0 var(--led); } .stk .sel { background: var(--sel); color: var(--si); } .stk .out { opacity: .25; } .stk i { position: absolute; right: 5px; top: 6px; width: 6px; height: 6px; border-radius: 3px; background: var(--hot); } .stk .sel i { background: var(--led); }
