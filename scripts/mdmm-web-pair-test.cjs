@@ -92,6 +92,17 @@ function inPage() {
 	await p.keyboard.press("Space"); await both(true); await wait(700); await p.keyboard.press("Shift+Space"); ck("pause holds both", await both(false));
 	await wait(300); await p.keyboard.press("Shift+Space"); ck("and both go on", await both(true)); await p.keyboard.press("Space"); await both(false);
 
+	/* play right after a Monomachine edit, which the machine takes first: both wait for it and start once */
+	for (const i of [0, 1]) for (const gap of [0, 200]) {
+		await front(i); const e = await send(1, { op: "step", p: (await st()).sides[1].pat, t: 0, s: 2, v: { n: [60 + i * 2 + gap / 200], a: true, f: true, l: true } }); await wait(gap);
+		await p.evaluate(() => { window.__runs = []; window.__watch = setInterval(() => { const v = Pair.state.sides.map(s => s.playing ? 1 : 0).join(""); if (v !== __runs[__runs.length - 1]) __runs.push(v); }, 4); });
+		await send(i, { op: "play" }); const on = await both(true); await wait(1200);
+		const runs = await p.evaluate(() => { clearInterval(__watch); return __runs; });
+		ck(`play on the ${i ? "MM" : "MD"} ${gap} ms after a Monomachine edit: one start`, e.ok && on && runs.filter(v => v === "00").length <= 1 && runs.filter(v => /1/.test(v) && v !== "11").length <= 1 && runs[runs.length - 1] === "11", runs);
+		await send(i, { op: "stop" }); await both(false); await wait(600);
+	}
+	await front(0);
+
 	/* a first visit that opens on the Monomachine: the tempo is the Machinedrum's content's there too */
 	{
 		const c2 = await b.newContext({ viewport: { width: 1440, height: 860 } }), q = await c2.newPage(), want = (await st()).bpm;

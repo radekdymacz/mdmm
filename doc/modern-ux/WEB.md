@@ -49,6 +49,7 @@ A site that shows the page in a frame can draw the tabs in a bar of its own, wit
 right-click menu. With it:
 
 - One tempo, one start, stop and pause. The commands for both machines go to the worklet as one, so they start in the same block.
+  The Monomachine takes an edit for up to a second and plays only after it (`free()` in `pair.js`): both wait, then start once.
 - A pattern chosen on one is chosen on both. While they play, both change where the longer pattern (length by speed) ends: the machine with the
   shorter one gets its command late, and both show the choice at once. Of equal length, or stopped: together.
 - One question for unsaved kit edits, whichever machine has them, before anything changes.

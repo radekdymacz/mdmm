@@ -97,6 +97,10 @@ window.Pair = (() => {
 
 	/* ---------- the sync ---------- */
 	const stopBoth = () => together(() => Promise.all(sides.map(s => post(s, { op: "stop" }))));
+	/* the Monomachine takes an edit for up to a second and plays only after it: both wait for that, or the Machinedrum starts alone */
+	async function free() {
+		for (let i = 0; i < 60; i++) { const r = await post(sides[1], { op: "stop" }); if (!r.ok || !/taking an edit/.test(r.note || "")) return; await pause(25); }
+	}
 	const TRANSPORT = ["play", "stop", "pause", "resume", "playFrom", "record"], SHARED = [...TRANSPORT, "select", "chain", "chainClear", "tempo", "nudge"];
 	/* does the sync take this command? record: only the one that starts the machine; it writes on its own machine alone */
 	function takes(s, m) {
@@ -171,6 +175,7 @@ window.Pair = (() => {
 		if (!on) { together(() => { pass(s, m); post(o, { op: m.op }); }); return; }
 		even();
 		if (s.playing || o.playing) { await stopBoth(); await pause(40); if (mine !== turn) return; }
+		await free(); if (mine !== turn) return;
 		const go = c => together(() => { const r = c(); post(o, { op: "play" }); return r; });
 		s.asked = 0;
 		const r = await go(() => pass(s, m));
@@ -206,7 +211,7 @@ window.Pair = (() => {
 		for (const s of sides) if (s) s.api.synced(on);
 		if (!on || !both()) return;
 		even();
-		if (sides.some(s => s.playing)) { const s = sides[front], o = sides[1 - front]; (async () => { await stopBoth(); await pause(40); together(() => { post(s, { op: "play" }); post(o, { op: "play" }); }); })(); }
+		if (sides.some(s => s.playing)) { const s = sides[front], o = sides[1 - front]; (async () => { await stopBoth(); await pause(40); await free(); together(() => { post(s, { op: "play" }); post(o, { op: "play" }); }); })(); }
 	}
 
 	/* ---------- what an editor's desk says, on its way to the page: gives back what the page gets ---------- */
