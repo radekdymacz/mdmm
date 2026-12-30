@@ -984,6 +984,17 @@ function(mdmm_plugin_targets)
 		RESOURCE_LOCK AbletonLink)
 	set_property(TARGET mdLinkEngineTest PROPERTY FOLDER "Elektron/test")
 
+	# T7-T16 of our own engine through the whole Monomachine app: a note on track 12, saved, opened again (no ROM)
+	add_executable(mmMoreTracksSessionTest mmMoreTracksSessionTest.cpp)
+	target_link_libraries(mmMoreTracksSessionTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mmMoreTracksSessionTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mmMoreTracksSessionTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	add_test(NAME mmMoreTracksSessionTest COMMAND mmMoreTracksSessionTest)
+	set_tests_properties(mmMoreTracksSessionTest PROPERTIES LABELS "Integration" TIMEOUT 180)
+	set_property(TARGET mmMoreTracksSessionTest PROPERTY FOLDER "Elektron/test")
+
 	# What a DAW can map (Ableton Configure, a Rack macro, Push): the host parameter list and a page edit as
 	# begin / value / end on the message thread. No ROM.
 	add_executable(mdAutomationHostGestureTest mdAutomationHostGestureTest.cpp)
