@@ -127,6 +127,10 @@ namespace mdNative
 		uint8_t kitSlot() const { return m_kitSlot; }
 		const elektronData::MmPattern& pattern(const uint8_t _slot) const { return m_patterns[_slot & 127]; }
 		const elektronData::MmGlobal& global() const { return m_globals[m_global]; }
+		// What a file made of it needs to know (mdJucePlugin/mdWavRender.h): the song that plays, its slot, BPM x 24.
+		const elektronData::MmSong& song() const { return m_song; }
+		uint8_t songSlot() const { return m_songSlot; }
+		uint16_t tempo() const { return m_tempo; }
 
 		// The user waveforms (0-63) come as dumps (0x5d) and are asked for with 0x5e; erased (-1: all), the engine's own plays.
 		void eraseWave(int _wave);

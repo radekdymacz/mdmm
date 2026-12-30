@@ -306,7 +306,7 @@ namespace mdJucePlugin
 				m_page->send(deskCore::resultMessage(_message, run ? std::vector<std::string>{}
 					: std::vector<std::string>{"The project is the host's: save it there."}, {}));
 				if(run)
-					run(_message.find("do")->asString());
+					run(_message.find("do")->asString(), _message);
 			}
 			else if(row->handler.action == deskHost::Action::PageZoom)
 			{
@@ -580,12 +580,17 @@ namespace mdJucePlugin
 
 	void PageEditor::showFileDialog(const std::string& _which)
 	{
-		if(!m_page || !m_page->pageReady())
-			return;
 		json::Value m = json::Value::object();
 		m.set("type", "fileMenu");
 		m.set("do", _which);
-		m_page->send(std::move(m));
+		sendToPage(std::move(m));
+	}
+
+	void PageEditor::sendToPage(json::Value _message)
+	{
+		if(!m_page || !m_page->pageReady())
+			return;
+		m_page->send(std::move(_message));
 		m_page->flush();
 	}
 
@@ -595,7 +600,7 @@ namespace mdJucePlugin
 		if(!handler.state)
 			return;
 		const auto s = handler.state();
-		const auto shown = s.name + "\n" + s.saved + "\n" + s.autosaved + "\n" + std::to_string(s.number);
+		const auto shown = s.name + "\n" + s.saved + "\n" + s.autosaved + "\n" + std::to_string(s.number) + (s.wav ? "w" : "");
 		if(shown == m_filesShown)
 			return;
 		m_filesShown = shown;
@@ -606,6 +611,7 @@ namespace mdJucePlugin
 		m.set("auto", s.autosaved);
 		m.set("say", s.say);
 		m.set("n", s.number);
+		m.set("wav", s.wav);
 		m_page->send(std::move(m));
 	}
 

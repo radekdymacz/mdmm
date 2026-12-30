@@ -3448,19 +3448,46 @@
             },
             "n": {
               "type": "integer"
+            },
+            "wav": {
+              "type": "boolean"
             }
           }
         },
         {
           "type": "object",
-          "description": "1.0: the app's File menu asks the page for one of its dialogs: reset (New), import or export (SysEx).",
+          "description": "1.0: the app's File menu asks the page for one of its dialogs: new (New), fresh (start the new project now), reset, import or export (SysEx), wav (Export as WAV, with what each choice is called and the last one); wavPart: how far the file is, 0 to 1, or its end with a note.",
           "required": ["type", "do"],
           "properties": {
             "type": {
               "const": "fileMenu"
             },
             "do": {
-              "enum": ["new", "fresh", "reset", "import", "export"]
+              "enum": ["new", "fresh", "reset", "import", "export", "wav", "wavPart"]
+            },
+            "names": {
+              "type": "array"
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "song": {
+              "type": "string"
+            },
+            "first": {
+              "enum": ["pattern", "song"]
+            },
+            "last": {
+              "type": "object"
+            },
+            "part": {
+              "type": "number"
+            },
+            "end": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string"
             }
           }
         },
@@ -7839,7 +7866,7 @@
         },
         {
           "type": "object",
-          "description": "host: the standalone's project file (the page has the entries once a files message came): new asks to start over, open and saveAs ask with the native chooser, save writes the open project's file or asks as saveAs, forget: the machine starts over, so save asks again; refused in a plug-in",
+          "description": "host: the standalone's project file (the page has the entries once a files message came): new asks to start over, open and saveAs ask with the native chooser, save writes the open project's file or asks as saveAs, forget: the machine starts over, so save asks again; wav: asks for the sheet of Export as WAV (a fileMenu message), wavMake: makes the file from the sheet's choice, wavStop: gives it up; refused in a plug-in",
           "required": ["op", "do"],
           "properties": {
             "op": {
@@ -7857,7 +7884,22 @@
             },
             "do": {
               "type": "string",
-              "enum": ["new", "saveFirst", "open", "save", "saveAs", "forget"]
+              "enum": ["new", "saveFirst", "open", "save", "saveAs", "forget", "wav", "wavMake", "wavStop"]
+            },
+            "what": {
+              "type": "string",
+              "enum": ["pattern", "song"]
+            },
+            "times": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "apart": {
+              "type": ["boolean", "integer"]
+            },
+            "ends": {
+              "type": "object"
             }
           },
           "additionalProperties": false

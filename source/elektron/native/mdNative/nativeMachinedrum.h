@@ -115,6 +115,10 @@ namespace mdNative
 		uint32_t workingKitVersion() const { return m_kitVersion; }
 		const elektronData::MdPattern& pattern(const uint8_t _slot) const { return m_patterns[_slot & 127]; }
 		const elektronData::MdGlobal& global() const { return m_globals[m_global]; }
+		// What a file made of it needs to know (mdJucePlugin/mdWavRender.h): the song that plays, its slot, BPM x 24.
+		const elektronData::MdSong& song() const { return m_song; }
+		uint8_t songSlot() const { return m_songSlot; }
+		uint16_t tempo() const { return m_tempo; }
 
 		// The sample slots; the pointer changes with the content.
 		std::shared_ptr<const elektronData::MdSampleBank> samples() const { return m_samples; }

@@ -1507,11 +1507,19 @@ const MdJourneys = (() => {
 		name: "md-file-menu", proves: [],
 		steps: [
 			{ say: "the top bar has FILE in the standalone, and not in a plug-in", act: () => until(() => Files.on || !standalone(), 3000), screen: () => ok(!!$1("#filekey") === standalone() && Files.on === standalone(), `standalone ${standalone()}, files ${Files.on}`) },
-			{ say: "click FILE: New, Open, Save, Save as, Import and Export SysEx", act: u => { if (Files.on) u.click("#filekey"); }, screen: () => ok(!Files.on || DeskMenu.items().filter(i => i.label).length === 6, DeskMenu.items().map(i => i.label || i.note).join()) },
+			{ say: "click FILE: New, Open, Save, Save as, Import and Export SysEx, with our own engine Export as WAV", act: u => { if (Files.on) u.click("#filekey"); }, screen: () => ok(!Files.on || DeskMenu.items().filter(i => i.label).length === (Files.state.wav ? 7 : 6), DeskMenu.items().map(i => i.label || i.note).join()) },
 			{ say: "press Escape: it closes", act: u => { if (Files.on) u.key("Escape"); }, screen: () => ok(!DeskMenu.shown, "still open") },
 			{ say: "New, asked by the app: with our own engine the same three answers as the web page", act: async (u, c) => { window.gm.recv([{ type: "fileMenu", do: "new" }]); await sleep(300); c.said = $1("#dlg").textContent; c.b = $all("#dlg .btnrow button").map(b => b.textContent.trim()); c.own = Syx.host.ownEngine(); }, screen: c => ok(c.own ? c.b.join() === "Save them first,Start new,Cancel" && /Undo can't bring them back/.test(c.said) : c.b.includes("Cancel"), `own ${c.own}: ${c.b.join()}`) },
 			{ say: "Cancel: nothing happens", act: async u => { u.click($all("#dlg .btnrow button").find(b => b.textContent.trim() === "Cancel")); await sleep(300); }, screen: () => ok(!dlgShown(), "still asks") },
 			{ say: "the message of a live recording is one line: tempo, pattern and kit stay readable", act: async (u, c) => { toast("Live recording"); await sleep(150); c.t = $1("#toast").getBoundingClientRect(); c.n = $1("#bpm").getBoundingClientRect(); }, screen: c => ok(c.t.top >= c.n.bottom - 2, `message from ${Math.round(c.t.top)}, tempo to ${Math.round(c.n.bottom)}`) }
+		]
+	};
+	/* the file itself: GEARMULATOR_MDMM_WAV_EXPORT says where, no dialog in front of anything (mdFileMenu.h) */
+	const fileWav = {
+		name: "md-file-wav", proves: [],
+		steps: [
+			{ say: "click FILE, then Export as WAV: the sheet names the pattern", act: async (u, c) => { await until(() => Files.on || !standalone(), 3000); c.on = Files.on && !!Files.state.wav; if (!c.on) return; u.click("#filekey"); await sleep(150); u.click($all('[role="menuitem"]').find(b => /Export as WAV/.test(b.textContent))); await until(() => !$1("#wavpop").hidden, 5000); }, screen: c => ok(!c.on || !$1("#wavpop").hidden && /^[A-H]\d\d [\d.]+ BPM\.wav$/.test($1("#wavpop .wavfoot>span").textContent), `"${$1("#wavpop .wavfoot>span")?.textContent}"`), within: 8000 },
+			{ say: "once, looped, and Export: the sheet goes and the display says the file is saved", act: async (u, c) => { if (!c.on) return; u.click('#wavpop [data-wavset="times:1"]'); u.click('#wavpop [data-wavset="end:loop"]'); u.click('#wavpop [data-wavgo="make"]'); await until(() => $1("#wavpop").hidden, 20000); }, screen: c => ok(!c.on || $1("#wavpop").hidden && /is saved/i.test($1("#toast").textContent), `"${$1("#toast").textContent}"`), within: 22000 }
 		]
 	};
 	const beatNew = {
@@ -4194,7 +4202,7 @@ const MdJourneys = (() => {
 		shapeSound, typeValue, arrows, lfoFollows, machinePick, machAudition, soundCopy, editorDrag, controlAll, globalKey, globalClickOut, songModeJ,
 		mixSolo, soloSaved, shiftMutes, allOff, fader, lev, outKey, masterFx,
 		songArrange, songChain, modeCycle, songPlayhead, songSlots, songKeys, shotsSongSlots, samplerSlots, samplerSetup, audition,
-		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, firstHit, firstHitStep, reviewRest, trackMeters, soundPick, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		libDialog, kitCopy, kitRename, kitClear, patGo, patClear, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, firstHit, firstHitStep, reviewRest, trackMeters, soundPick, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, fileWav, shelfAsk, shelfQueue, playMarks,
 		globalJ, globalRouting, globalMapNote, globalPage, globalCopyPaste, globalTrigIn, globalLearn, controlLearn, controlLearnOverrides, controlLearnPaused, controlLearnLeft, controlLearnLfo, controlLearnKeys, controlLearnLimit, controlLearnKnob, controlLearnEsc, controlLearnGlobals, fitMapping, noteLights, followPlayed, audioPanel, romCard, notePlay, notePads, drivePanel,
 		lockRamp, pasteMany, mutScope, songInspector, songRowMarks, songDrag, ramView, setupChop, panBox, hwNoMachine, syxImportJ, syxImportUndoJ,
 		syxImportMute, globalReset, shotsGlobal, shotsSound, shotsReview, shots, shotsSong, shotsImport, editorMenuJ, memoryJ, shotsMenu, ...cpuJs, ...volJs,

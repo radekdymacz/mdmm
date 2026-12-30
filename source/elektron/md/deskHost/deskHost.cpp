@@ -130,9 +130,12 @@ namespace deskHost
 				Action::Menu, Actor::Window),
 			row("menuPick", {{"menu", ArgType::Integer, 0, 1e9}, {"n", ArgType::Integer, 0, 65535}},
 				"the entry n the user chose in the editor's menu numbered menu (the editorMenu message): the window runs it", Action::MenuPick, Actor::Window),
-			row("file", {{"do", ArgType::Text, 0, 0, false, {"new", "saveFirst", "open", "save", "saveAs", "forget"}}},
+			row("file", {{"do", ArgType::Text, 0, 0, false, {"new", "saveFirst", "open", "save", "saveAs", "forget", "wav", "wavMake", "wavStop"}},
+					{"what", ArgType::Text, 0, 0, true, {"pattern", "song"}}, {"times", ArgType::Integer, 1, 8, true}, {"apart", ArgType::Bool, 0, 0, true},
+					{"ends", ArgType::Object, 0, 0, true}},
 				"the standalone's project file (the page has the entries once a files message came): new asks to start over, open and saveAs ask with the native "
 				"chooser, save writes the open project's file or asks as saveAs, forget: the machine starts over, so save asks again; "
+				"wav: asks for the sheet of Export as WAV (a fileMenu message), wavMake: makes the file from the sheet's choice, wavStop: gives it up; "
 				"refused in a plug-in",
 				Action::File, Actor::Window),
 			row("pageZoom", {{"step", ArgType::Integer, -1, 1}},
