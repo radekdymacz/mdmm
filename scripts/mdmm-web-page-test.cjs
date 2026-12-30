@@ -203,12 +203,14 @@ function wav() {
 	await p.keyboard.press("5"); await p.waitForTimeout(600); await p.click('[data-set="songpick"] button[data-v="song"]'); await p.waitForTimeout(1000);
 	for (const i of [0, 1, 2]) { await p.click(`[data-addpat="${i}"]`); await p.waitForTimeout(250); }
 	const heard = [];
+	const asked = [];
 	for (const row of [1, 2, 0]) {
 		await p.evaluate(i => playFromRow(i), row); await p.waitForTimeout(400);
+		const save = await p.$('#dlg button:has-text("Save it, then play")'); if (save && await save.isVisible()) { asked.push(await p.evaluate(() => V.kitState ?? S.kitState).catch(() => p.evaluate(() => S.kitState))); await save.click(); await p.waitForTimeout(300); }	/* the project's kit is changed, and the rows bring others */
 		const accept = await p.$('#dlg button:has-text("ACCEPT")'); if (accept && await accept.isVisible()) await accept.click();	/* TRANSPORT is IGNORE at first, as on the machine */
 		await p.waitForFunction(i => window.__tel.playing && window.__tel.songRow === i, row, { timeout: 8000 }).then(() => heard.push(row), () => heard.push("not " + row));
 	}
-	ck("plays from a song row", heard.join() === "1,2,0", heard.join()); await p.keyboard.press("Space");
+	ck("plays from a song row", heard.join() === "1,2,0", heard.join()); ck("  a changed kit is asked about, once", asked.join() === "edited", asked.join()); await p.keyboard.press("Space");
 	await p.setViewportSize({ width: 1000, height: 700 }); await p.waitForTimeout(400); await p.screenshot({ path: D + which + "-small.png" });
 	/* a tablet: a finger's drag paints steps, a tap sets one, holding one opens its menu and keeps it */
 	{
