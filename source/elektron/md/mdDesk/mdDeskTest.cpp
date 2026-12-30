@@ -2733,6 +2733,8 @@ namespace
 			"kit paste: a slot write into K10");
 		r = run(docs, cmd(R"({"op":"kitClear","k":9})"), clip);
 		check(r.changes.size() == 1 && isEmptyKit(std::get<ed::MdKit>(r.changes[0].after)), "kit clear: an empty kit");
+		r = run(docs, cmd(R"({"op":"kitClear","k":9,"name":"A05"})"), clip);
+		check(r.changes.size() == 1 && std::get<ed::MdKit>(r.changes[0].after).name[0] == 'A' && std::get<ed::MdKit>(r.changes[0].after).name[2] == '5', "kit clear with a name: the empty kit has it");
 		{
 			// A slot never written (OS 1.63, a fresh machine's K41): DEL bytes, every track GND-EMPTY.
 			ed::MdKit unused;

@@ -5543,7 +5543,7 @@
         },
         {
           "type": "object",
-          "description": "core",
+          "description": "core: name: the emptied slot's own",
           "required": ["op", "k"],
           "properties": {
             "op": {
@@ -5563,6 +5563,9 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 63
+            },
+            "name": {
+              "type": "string"
             }
           },
           "additionalProperties": false

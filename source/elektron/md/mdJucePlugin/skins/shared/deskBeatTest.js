@@ -27,7 +27,7 @@ function machine(o = {}) {
 	m.end = () => { if (m.queued != null) go(m.queued); Beat.follow(); };
 	m.ops = {
 		saveKit: () => { m.kits[m.kit] = [m.work]; m.edited = false; }, kitCopyTo: a => { m.kits[a.to] = [a.name ?? (a.from === m.kit ? m.work : m.kits[a.from][0])]; if (a.to === m.kit) load(a.to); }, kitRename: a => { m.kits[a.k] = [a.name]; },
-		kitStarter: a => { m.kits[a.k] = [a.name]; if (a.k === m.kit) load(a.k); }, kitClear: a => { m.kits[a.k] = null; if (a.k === m.kit) load(a.k); }, kitName: a => { m.work = a.name; m.edited = true; }, patCopyTo: a => { m.pats[a.to] = { ...m.pats[a.from] }; },
+		kitStarter: a => { m.kits[a.k] = [a.name]; if (a.k === m.kit) load(a.k); }, kitClear: a => { m.kits[a.k] = a.name ? [a.name] : null; if (a.k === m.kit) load(a.k); }, kitName: a => { m.work = a.name; m.edited = true; }, patCopyTo: a => { m.pats[a.to] = { ...m.pats[a.from] }; },
 		patternKit: a => { m.pats[a.p] = { n: 0, ...m.pats[a.p], kit: a.v }; }, select: a => { if (a.now || !m.playing) go(a.p); else m.queued = a.p; }, kitLoad: a => load(a.k),
 		undo: () => { const s = m.steps.pop(); if (s) { m.kits = s.kits; m.pats = s.pats; m.undo--; } }
 	};

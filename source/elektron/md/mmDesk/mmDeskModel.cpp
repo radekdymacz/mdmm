@@ -453,7 +453,7 @@ namespace mmDesk
 			{"kitCopy", Owner::Core, Gate::Input, K, {k}, "the kit library", CoreOp::Edit, g_library},
 			{"kitPaste", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
 			{"kitCopyTo", Owner::Core, Gate::Input, K, {slotK("from"), slotK("to"), {"name", ArgType::Text, 0, 0, true}}, "with a name: the copy's own", CoreOp::Edit, g_library},
-			{"kitClear", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
+			{"kitClear", Owner::Core, Gate::Input, K, {k, {"name", ArgType::Text, 0, 0, true}}, "name: the emptied slot's own", CoreOp::Edit, g_library},
 			{"kitRename", Owner::Core, Gate::Input, K, {k, {"name", ArgType::Text}}, "a stored kit's name (kitName renames the kit that plays)", CoreOp::Edit, g_library},
 			{"kitStarter", Owner::Core, Gate::Input, K, {k, {"set", ArgType::Integer, 0, 63}, {"name", ArgType::Text, 0, 0, true}},
 				"a sound set's kit (catalogue.starters) into a slot; name: the slot's name, else the set's", CoreOp::Edit, g_library},

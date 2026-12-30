@@ -5165,17 +5165,15 @@ const Beat = (() => {
 		busy = true;
 		const other = !alone && partner?.sounds ? partner.sounds(what) : null;
 		try {
-			/* no sounds: the copy of an empty kit, which can take a name at once (the kit that plays takes none later) */
-			const g = Bridge.gesture(), name = from == null ? "" : set != null ? sets()[set].name.toUpperCase() : host.kit(from).name, own = kitNameFor(b.to, name, host.name);
-			const src = from == null ? freeKit(host.kits, k => k === b.k ? { loaded: true, free: false } : host.kit(k)) : from, to = { g, force: true, name: own };
-			const ok = await all([set != null ? ["kitStarter", { k: b.k, set, ...to }] : src != null ? ["kitCopyTo", { from: src, to: b.k, ...to }] : ["kitClear", { k: b.k, g, force: true }]]);
+			const g = Bridge.gesture(), name = from == null ? "" : set != null ? sets()[set].name.toUpperCase() : host.kit(from).name, own = kitNameFor(b.to, name, host.name), to = { g, force: true, name: own };
+			const ok = await all([set != null ? ["kitStarter", { k: b.k, set, ...to }] : from == null ? ["kitClear", { k: b.k, ...to }] : ["kitCopyTo", { from, to: b.k, ...to }]]);
 			if (!ok) return false;
 			/* the machine loads the copy, with its own name, a moment later. All of it is done to the stored kit: a change of the one that
 			   plays would stay after an Undo */
-			const now = () => host.kit(b.k).name.trim(), named = src == null ? "" : own;
-			if (!await until(() => now() === named && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === named, 2500); }
+			const now = () => host.kit(b.k).name.trim();
+			if (!await until(() => now() === own && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === own, 2500); }
 			await sleep(60);
-			if (host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === named, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === named, 1000)) break; }
+			if (host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
 			host.changed();
 			return true;
 		} finally { if (other) { await other; await partner?.chosen?.(); } busy = false; const n = next; next = null; if (n && n.b === fresh()) sounds(n.from, n.alone); }
