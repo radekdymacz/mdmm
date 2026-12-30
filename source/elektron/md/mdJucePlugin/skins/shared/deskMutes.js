@@ -2,7 +2,7 @@
 /* The mute pads (1.0), both editors: one big pad a track in the strip under the top bar, where the shelf's patterns and kits
    stand (deskShelf.js shows this page of it for the MUTES key over the rail and for Shift+M). Made for fingers: every
    pointer has its own pad, so four fingers change four tracks.
-     A tap mutes or unmutes. Holding a pad (HOLD ms) is a solo for as long as it is held; two held pads are two solos. What
+     A tap mutes or unmutes. Holding a pad (HOLD ms) is a solo for as long as it is held, over both machines; two held pads are two solos. What
      was muted before is muted after it.
      AT ONCE: a tap acts at once. ON THE BAR: while the machine plays, taps wait (the pads blink) and go out together just
      before the pattern starts over, so all of them are heard from step 1; a second tap takes one back. With two machines
@@ -14,7 +14,8 @@
        clock() -> {playing, step, len, ms}   the step that plays, the pattern's length and one step's time
      MutePads.step()   the page says every step
      MutePads.join(other, first)   a page with both machines gives each editor the other one's face (MutePads.face): the strip
-       then holds both, first says that the other one stands at the left. MutePads.changed() on the other's page draws this one.
+       then holds both, first says that the other one stands at the left. MutePads.changed() on the
+       other's page draws this one, and follow(on) takes its choice of when.
    Plain DOM, ES2020. The part without a page (Mute logic below) is tested by deskMutesTest.js. */
 const MutePads = (() => {
 	const HOLD = 250, LEAD = [45, 90];
@@ -51,31 +52,39 @@ const MutePads = (() => {
 		if (onBar && playing()) { if (waiting.has(key)) waiting.delete(key); else waiting.set(key, !tr.muted); draw(); step(); return; }
 		send([[key, !tr.muted]]);
 	}
-	/* the held pads are the solo of their machine, over the one that was there before the first finger */
-	const base = new Map();
-	function hold(m) {
-		const mine = [...held.values()].filter(h => h.solo && split(h.key)[0] === m).map(h => split(h.key)[1]);
-		if (mine.length) { if (!base.has(m)) base.set(m, faces[m].tracks().flatMap((x, t) => x.solo ? [t] : [])); faces[m].solo([...new Set(mine)]); }
-		else if (base.has(m)) { faces[m].solo(base.get(m)); base.delete(m); }
+	/* the held pads are the solo of their machine, over the one that was there before the first finger. The other machine is
+	   silent meanwhile: a held track plays alone */
+	const base = new Map(), hushed = new Map();
+	function hold() {
+		const solo = [...held.values()].filter(h => h.solo).map(h => split(h.key));
+		faces.forEach((f, m) => {
+			const mine = solo.filter(k => k[0] === m).map(k => k[1]), quiet = solo.length && !mine.length;
+			if (!quiet && hushed.has(m)) { const list = hushed.get(m); hushed.delete(m); f.mute(list.map(t => [t, false])); }
+			if (mine.length) { if (!base.has(m)) base.set(m, f.tracks().flatMap((x, t) => x.solo ? [t] : [])); f.solo([...new Set(mine)]); }
+			else if (base.has(m)) { f.solo(base.get(m)); base.delete(m); }
+			if (quiet && !hushed.has(m)) { const list = f.tracks().flatMap((x, t) => x.can && !x.muted ? [t] : []); hushed.set(m, list); f.mute(list.map(t => [t, true])); }
+		});
 		draw();
 	}
 	function down(e) {
 		const p = e.target.closest("[data-mtpad]"); if (!p || p.disabled || e.button > 0 || e.ctrlKey) return;
 		const key = p.dataset.mtpad, h = { key, solo: false }; try { p.setPointerCapture(e.pointerId); } catch (_) { /* a pointer made by a test */ }
-		held.set(e.pointerId, h); p.classList.add("down"); h.t = setTimeout(() => { h.solo = true; hold(split(key)[0]); }, HOLD);
+		held.set(e.pointerId, h); p.classList.add("down"); h.t = setTimeout(() => { h.solo = true; hold(); }, HOLD);
 	}
 	function up(e) {
 		const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId); clearTimeout(h.t); const p = pads.get(h.key); if (p) p.b.classList.remove("down");
-		if (h.solo) hold(split(h.key)[0]); else if (e.type === "pointerup") tap(h.key);
+		if (h.solo) hold(); else if (e.type === "pointerup") tap(h.key);
 	}
 	/* a window that loses the pointer or the focus: no solo stays behind */
-	function release() { const ms = new Set(); for (const h of held.values()) { clearTimeout(h.t); if (h.solo) ms.add(split(h.key)[0]); const p = pads.get(h.key); if (p) p.b.classList.remove("down"); } held.clear(); ms.forEach(hold); }
+	function release() { let any = false; for (const h of held.values()) { clearTimeout(h.t); any = any || h.solo; const p = pads.get(h.key); if (p) p.b.classList.remove("down"); } held.clear(); if (any) hold(); }
 	function click(e) {
 		const t = e.target.closest("button"); if (!t || t.disabled) return;
-		if (t.dataset.mtwhen) { onBar = t.dataset.mtwhen === "bar"; if (!onBar) flush(); else draw(); }
+		if (t.dataset.mtwhen) { follow(t.dataset.mtwhen === "bar"); others(onBar); }
 		else if ("mton" in t.dataset) { waiting.clear(); clearTimeout(timer); timer = 0; faces.forEach(f => { if (f.tracks().some(x => x.muted || x.solo)) f.allOn(); }); draw(); }
 		else if (t.dataset.mtpad && !e.detail) tap(t.dataset.mtpad);	/* the keyboard's click; a pointer's is up() */
 	}
+	/* at once or on the bar: one choice, also for the other editor */
+	function follow(on) { if (on != null) onBar = on; if (!onBar && waiting.size) flush(); else draw(); }
 	const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 	let shape = "";
 	function build() {
@@ -117,7 +126,7 @@ const MutePads = (() => {
 	}
 	function join(other, first, tell) { faces = other ? (first ? [other, own] : [own, other]) : [own]; others = tell || (() => { }); shape = ""; draw(); }
 	/* the page's own mutes changed: this strip, and the other editor's when there are two */
-	function changed() { if (raw && !raw().playing) run = null; if (waiting.size && !playing()) flush(); draw(); others(); }
-	return { connect, join, draw, changed, step, release, wait, began, longest, get face() { return own; }, get waiting() { return waiting.size; } };
+	function changed() { if (raw && !raw().playing) run = null; if (waiting.size && !playing()) flush(); draw(); others(onBar); }
+	return { connect, join, draw, follow, changed, step, release, wait, began, longest, get face() { return own; }, get waiting() { return waiting.size; } };
 })();
 if (typeof module !== "undefined") module.exports = { MutePads }; else window.MutePads = MutePads;

@@ -67,10 +67,10 @@ const Shelf = (() => {
 		el.querySelector("#shkits").hidden = !!choosing; el.querySelector("#shsounds").hidden = !choosing;
 		if (choosing) {
 			text(el.querySelector("#shbeat"), `${host.pattern(b.to).name}: choose its sounds`);
-			const c = b.chosen == null ? "same" : String(b.chosen), sets = Beat.sets(), names = sets.map(s => s.name + s.kit).join();
+			const c = b.chosen == null ? "same" : String(b.chosen), sets = Beat.sets(), both = Beat.partner?.sets?.(), kits = i => both ? both.map(l => l[i]?.kit || "").join(" + ") : sets[i].kit, names = sets.map((s, i) => s.name + kits(i)).join();
 			if (names !== offered) {	/* the engine's sound sets, once the machine has said them */
 				offered = names; for (const x of el.querySelectorAll("[data-shset]")) x.remove();
-				el.querySelector("#shsets").insertAdjacentHTML("afterend", sets.map((s, i) => `<button type="button" class="shpad shsound" data-shset data-shsound="${i}" aria-pressed="false" title="${esc(s.name)}: a set of sounds, ${esc(s.kit)} here"><span class="shtop"><small>${esc(s.kit)}</small></span><span class="shname">${esc(s.name)}</span></button>`).join(""));
+				el.querySelector("#shsets").insertAdjacentHTML("afterend", sets.map((s, i) => `<button type="button" class="shpad shsound" data-shset data-shsound="${i}" aria-pressed="false" title="${esc(s.name)}: ${esc(kits(i))}"><span class="shtop"><small>${esc(s.kit)}</small></span><span class="shname">${esc(s.name)}</span></button>`).join(""));
 			}
 			for (const x of el.querySelectorAll(".shsound")) { const on = x.dataset.shsound === c; set(x, "aria-pressed", String(on)); x.classList.toggle("cur", on); }
 		}
@@ -170,6 +170,7 @@ const Shelf = (() => {
 		if (!host || !Beat.on) return;
 		const b = await (copy ? Beat.duplicate() : Beat.newBeat()); if (!b) return;
 		if (!open || open === "mutes") show("pat");
+		if (!copy && document.querySelector('#tabs [data-ws="song"][aria-selected="true"]')) document.querySelector('#tabs [data-ws="seq"]').click();	/* to its steps */
 		if (!copy) { for (let i = 0; i < 100 && Beat.fresh() !== b; i++) await new Promise(r => setTimeout(r, 40)); choosing = Beat.fresh(); }
 		draw();
 	}

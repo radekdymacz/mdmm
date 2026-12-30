@@ -368,8 +368,10 @@ namespace mmDesk
 			noteReadsHeld(_now, m_loads.idle() ? "" : "machine not ready", 0);
 			return;
 		}
-		// Status: once a second, four times while a pattern is queued; not while a waveform's dump may be coming (B-195).
-		if(_now - m_lastStatusMs > (m_queuedPattern >= 0 ? 250 : 1000) && !waveDumpComing(_now))
+		// Status: once a second, four times while a pattern is queued, ten while our own engine plays a song (its rows
+		// change the pattern); not while a waveform's dump may be coming (B-195).
+		const bool ownSong = m_profile.freeDumps && m_playing && m_songMode == 1;
+		if(_now - m_lastStatusMs > (ownSong ? 100 : m_queuedPattern >= 0 ? 250 : 1000) && !waveDumpComing(_now))
 		{
 			m_lastStatusMs = _now;
 			requestStatus();

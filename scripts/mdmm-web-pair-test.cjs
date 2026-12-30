@@ -211,8 +211,14 @@ function inPage() {
 	/* a sound set for the new beat: the same one on both, taken back on both */
 	await front(0); const plain = [await made(0), await made(1)], names = async () => { const l = [await made(0), await made(1)].map(x => x.name); return l.join("|"); };
 	await F[0].evaluate(() => { Shelf.beat(false); }); await until(() => Pair.state.sides.every(s => s.pat === 4), 15000); await still(); await wait(600);
+	const tips = await Promise.all(F.map(f => f.evaluate(() => { const b = document.querySelector('[data-shset][data-shsound="1"]'); return b ? b.title || b.getAttribute("data-tip") || "" : ""; })));
+	ck("a set names the kits of both", / \+ /.test(tips[0]), tips);
+	for (const f of F) await f.evaluate(() => { window.tried = []; const send = Bridge.send; Bridge.send = function (m, ...a) { if (/^note/.test(m.op)) tried.push([m.op, Date.now()]); return send.call(this, m, ...a); }; });
 	const copies = await names(); await F[0].click('[data-shset][data-shsound="1"]'); await still(); await wait(600);
-	const fm = await names(); await F[0].click('[data-shsound="empty"]'); await still(); await wait(600); const none = await names();
+	const fm = await names(); await wait(2400);
+	const tried = await Promise.all(F.map(f => f.evaluate(() => tried.splice(0)))), ons = tried.map(l => l.filter(x => x[0] === "noteOn"));
+	ck("  it is heard at once, on both together", ons[0].length === 9 && ons[1].length === 5 && tried.every(l => l.length === 2 * l.filter(x => x[0] === "noteOn").length) && Math.abs(ons[0][0][1] - ons[1][0][1]) < 40, [ons.map(l => l.length), ons[0][0]?.[1] - ons[1][0]?.[1]]);
+	await F[0].click('[data-shsound="empty"]'); await still(); await wait(600); const none = await names();
 	ck("a sound set for a new beat: the same one on both", fm === "A05 FM|A05 FM" && none === "A05|A05", [copies, fm, none]);
 	const undid = []; for (let i = 0; i < 3; i++) { await F[0].evaluate(() => { undoLast(); }); await wait(300); await still(); await wait(1200); undid.push(await names()); }
 	const were = [await made(0), await made(1)]; ck("  three Undos: the set, the copies, no beat", undid[0] === fm && undid[1] === copies && were.every((x, n) => x.kit === plain[n].kit && x.name === plain[n].name && x.undo === plain[n].undo), [undid, were]);
@@ -224,8 +230,9 @@ function inPage() {
 	const again = [await made(0), await made(1)]; ck("sounds chosen, then Undo: the sounds first, then the beat on both", undos === 2 && again.every((x, n) => x.kit === first[n].kit && x.undo === first[n].undo) && (await st()).sides.every(s => s.pat === 0), [undos, first, again]);
 	/* in SONG mode: PATTERN mode first, on both */
 	await front(0); for (const i of [0, 1]) await send(i, { op: "seqMode", song: true }); await until(() => Pair.state.sides.every(s => s.song), 4000);
-	await F[0].evaluate(() => { Beat.newBeat(); }); const fromSong = await until(() => Pair.state.sides.every(s => !s.song && s.pat === 4), 15000); await still(); await wait(600);
+	await F[0].evaluate(() => { document.querySelector('#tabs [data-ws="song"]').click(); Shelf.beat(false); }); const fromSong = await until(() => Pair.state.sides.every(s => !s.song && s.pat === 4), 15000); await still(); await wait(600);
 	ck("New beat in SONG mode: PATTERN mode and the new beat, on both", fromSong && (await made(1)).name.startsWith("A05"), await st());
+	ck("  from the Song page to its steps", await F[0].evaluate(() => document.querySelector('#tabs [data-ws="seq"]').getAttribute("aria-selected") === "true")); await F[0].evaluate(() => Shelf.close());
 	await F[0].evaluate(() => { undoLast(); }); await until(() => Pair.state.sides.every(s => s.pat === 0), 8000); await still(); await wait(600);
 	/* CLASSIC: a pattern brings no kit, so nothing is asked */
 	const extended = on => send(0, { op: "extended", on });
@@ -246,11 +253,16 @@ function inPage() {
 	ck("mute pads: the MD's page mutes tracks of both", (await muted()).join("|") === "2|1", await muted());
 	await front(1); await F[1].evaluate(() => { if (document.querySelector("#shmutes").hidden) document.querySelector("#mutekey").click(); }); await wait(400);
 	ck("  the MM's page shows the same pads", await lit(1) === "0:1,1:0", await lit(1));
+	const hold = await (await F[1].$('[data-mtpad="1:2"]')).boundingBox(); await p.mouse.move(hold.x + 8, hold.y + 8); await p.mouse.down(); await wait(800);
+	const heard = await Promise.all(F.map(f => f.evaluate(() => MutePads.face.tracks().flatMap((t, i) => t.can !== false && !t.muted ? [i + 1 + (t.solo ? "S" : "")] : []).join()))); await p.mouse.up(); await wait(500);
+	ck("  a held pad plays its track alone, over both", heard[0] === "" && /(^|,)3S/.test(heard[1]) && (await muted()).join("|") === "2|1", [heard, await muted()]);
 	await F[1].click("[data-mton]"); await wait(400); ck("  All on: both", (await muted()).join("|") === "|", await muted());
-	await F[1].click('[data-mtwhen="bar"]'); await p.keyboard.press("Space"); await both(true); await wait(900); await F[1].click('[data-mtpad="0:0"]'); await F[1].click('[data-mtpad="1:1"]');
+	await F[1].click('[data-mtwhen="bar"]'); await wait(100); const when = () => F[0].evaluate(() => document.querySelector('[data-mtwhen="bar"]').getAttribute("aria-pressed")); ck("  On the bar: one choice for both", await when() === "true", await when());
+	await p.keyboard.press("Space"); await both(true); await wait(900); await F[1].click('[data-mtpad="0:0"]'); await F[1].click('[data-mtpad="1:1"]');
 	const held0 = await muted(), at = [0, 0]; for (let i = 0; i < 600 && !at.every(Boolean); i++) { (await muted()).forEach((x, k) => { if (x && !at[k]) at[k] = Date.now(); }); await wait(20); }
 	ck("  On the bar: they wait, then both at once", held0.join("") === "" && at.every(Boolean) && Math.abs(at[0] - at[1]) < 100, [held0, at[0] - at[1]]);
-	await p.keyboard.press("Space"); await both(false); await F[1].click('[data-mtwhen="once"]'); await F[1].click("[data-mton]"); await F[1].click("#mutekey"); await front(0); await F[0].evaluate(() => { if (!document.querySelector("#shmutes").closest("[hidden]")) document.querySelector("#mutekey").click(); }); await wait(300);
+	await p.keyboard.press("Space"); await both(false); await F[1].click('[data-mtwhen="once"]'); await F[1].click("[data-mton]"); await F[1].click("#mutekey"); await front(0); await wait(300);
+	ck("  closed on one, closed on both", !(await F[0].evaluate(() => Shelf.open === "mutes"))); await F[0].click("#mutekey"); await front(1); await wait(200); ck("  open on one, open on both", await F[1].evaluate(() => Shelf.open === "mutes")); await F[1].click("#mutekey"); await front(0); await wait(300);
 	/* one song for both: song 6, empty on both, gets the same rows; the Monomachine's A02 is four times as long */
 	const S = 5, mdRow = (pattern, more) => ({ kind: "pattern", pattern, repeats: 0, start: 0, end: 16, tempo: null, mutes: [], ...more });
 	const mmRow = (pattern, more) => ({ kind: "pattern", pattern, target: 0, repeats: 0, mutes: 0, midiMutes: 0, offset: 0, length: 16, transpose: 0, trackTranspose: Array(6).fill(0), midiTranspose: Array(6).fill(0), tempo: null, x3: 0, x21: 0, ...more });
@@ -267,6 +279,14 @@ function inPage() {
 	await row("  Undo on the other one takes both back", 0, { op: "undo" }, "0 1 16 100 0, 1 3 16  0", "0 1 16 100 0, 1 0 64  0");
 	await row("  and Redo", 1, { op: "redo" }, "1 3 16  0, 0 1 16 100 0", "1 0 64  0, 0 1 16 100 0");
 	await row("  Undo once more", 1, { op: "undo" }, "0 1 16 100 0, 1 3 16  0", "0 1 16 100 0, 1 0 64  0");
+	/* lengths that don't meet: 32 against 48 steps end together after three and two */
+	const T = 6; await send(0, { op: "totalLength", p: 2, v: 32 }); await wait(400); await send(0, { op: "length", p: 2, v: 32 }); await send(1, { op: "length", p: 2, v: 48 }); await wait(1200);
+	const odd = more => ({ s: T, i: 0, row: mdRow(2, { end: 32, ...more }) });
+	await row("32 and 48 steps end together", 0, { op: "rowInsert", ...odd() }, "2 2 32  0", "2 1 48  0");
+	await row("  once more", 0, { op: "rowSet", ...odd({ repeats: 3 }) }, "2 5 32  0", "2 3 48  0");
+	await row("  once less", 0, { op: "rowSet", ...odd({ repeats: 4 }) }, "2 2 32  0", "2 1 48  0");
+	await row("  a part: the same one of both", 0, { op: "rowSet", ...odd({ repeats: 2, end: 16 }) }, "2 2 16  0", "2 2 16  0");
+	for (const i of [0, 1]) await send(i, { op: "songClear", s: T, force: true });
 	/* played: loaded, song mode and rows on both */
 	await send(0, { op: "selectSong", s: S }); await wait(1500); await send(1, { op: "seqMode", song: true });
 	ck("one song: song mode on both", await until(() => Pair.state.sides.every(s => s.song), 5000)); await wait(2500);
@@ -276,6 +296,10 @@ function inPage() {
 	await send(0, { op: "playFrom", i: 1 }); await wait(700); await both(true);
 	ck("  from row 2 on both", (await st()).sides.every(x => x.pat === 1), (await st()).sides); await send(0, { op: "stop" }); await both(false);
 	await send(1, { op: "seqMode", song: false }); ck("  pattern mode on both", await until(() => Pair.state.sides.every(s => !s.song), 5000));
+	const mmSong = () => p.evaluate(() => Pair.state.sides[1].songNow ?? null), saying = []; await F[0].evaluate(() => { window.said = []; new MutationObserver(l => l.forEach(m => said.push(m.target.textContent))).observe(document.body, { subtree: true, childList: true, characterData: true }); });
+	const far = await send(0, { op: "selectSong", s: 26 }); await wait(700); saying.push(...await F[0].evaluate(() => said));
+	ck("song 27 is the MD's: said, and the MM stays", far.ok && saying.some(x => /MONOMACHINE HAS SONGS 1 TO 24: IT STAYS ON 06/.test(x)), [far.errors, await mmSong(), saying.filter(x => /MONOM/.test(x)).map(x => x.slice(0, 90))]);
+	await send(0, { op: "selectSong", s: S }); await wait(900);
 	/* songs that differ are edited alone */
 	await sync(false); await send(1, { op: "rowDelete", s: S, i: 1 }); await sync(true); await wait(300);
 	await row("two that differ stay as they are", 0, { op: "rowInsert", s: S, i: 2, row: mdRow(4) }, "0 1 16 100 0, 1 3 16  0, 4 0 16  0", "0 1 16 100 0");
@@ -300,7 +324,9 @@ function inPage() {
 	}
 	await until(() => Pair.state.sides.every(s => s.song), 4000); await wait(1200);
 	await p.keyboard.press("Space"); await F[0].waitForSelector("#dlg .dlgbox"); const songAsks = await F[0].innerText("#dlg"); ck("PLAY in song mode asks about changed kits", /song brings other ones[^]*Machinedrum[^]*Monomachine/.test(songAsks), songAsks.replace(/\s+/g, " "));
-	await F[0].click('#dlg button:has-text("Save them, then play")'); const songOn = await both(true) && await until(() => Pair.state.sides.every(s => s.pat === 1), 5000); await send(0, { op: "stop" }); await both(false);
+	await F[0].click('#dlg button:has-text("Save them, then play")'); const starts = [0, 0]; { let was = [false, false]; for (let n = 0; n < 130; n++) { (await st()).sides.forEach((x, k) => { if (x.playing && !was[k]) starts[k]++; was[k] = x.playing; }); await wait(20); } }
+	ck("  saved, then one start on both", starts.join() === "1,1", starts);
+	const songOn = await both(true) && await until(() => Pair.state.sides.every(s => s.pat === 1), 5000); await send(0, { op: "stop" }); await both(false);
 	for (const i of [0, 1]) { await send(i, { op: "seqMode", song: false }); await send(i, { op: "rowDelete", s: 0, i: 0 }); }
 	await until(() => Pair.state.sides.every(s => !s.song), 4000); await send(0, { op: "select", p: 0, force: true }); await pat(0);
 	kitsNow = []; for (let i = 0; i < 25 && kitsNow.join() !== "71,72"; i++) { await wait(200); kitsNow = [await level(0), await level(1)]; }

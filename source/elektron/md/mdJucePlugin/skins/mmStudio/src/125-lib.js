@@ -160,7 +160,8 @@ const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data
 if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
  now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,waiting:HOST.waiting()}),
  pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
- settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),sets:()=>HOST.starters(),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
+ settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),sets:()=>HOST.starters(),clock:()=>({playing:!!S.playing,step:S.step,ms:stepMs()}),
+ line:[[0,36,2],[3,48,1],[6,36,2],[10,43,1],[12,39,3]].map(([n,note,l])=>[n,l*.9,()=>HOST.hear(note-48,true),()=>HOST.hear(note-48,false)]),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
  Keys.bind({id:"mute-pads",short:"Mute pads",scope:"any",keys:["M"],code:"KeyM",mod:"shift",group:"All",does:"Mute pads: every track under your fingers. Tap: mute, hold: solo",when:kbOn,run:()=>Shelf.press("mutes")});
  Keys.bind({id:"new-beat",short:"New beat",scope:"any",keys:["N"],code:"KeyN",group:"Anywhere",does:"New beat: the next free pattern, with a kit of its own",when:engReady,run:()=>Shelf.beat(false)});
  Keys.bind({id:"duplicate-pattern",short:"Duplicate pattern",scope:"any",keys:["N"],code:"KeyN",mod:"alt",group:"Anywhere",does:"Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end",when:engReady,run:()=>Shelf.beat(true)})}

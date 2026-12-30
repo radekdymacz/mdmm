@@ -16,9 +16,10 @@
        now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo (steps), waiting}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
        sets() -> [{name, kit}], the engine's sound sets (the catalogue's starters); not there: none
+       clock() -> {playing, step, ms}, line -> [[step, steps long, start(), end()]]: what is played to hear the chosen sounds; not there: nothing
        mark() -> the kit as it sounds now, as something to compare   settle() -> ms a dump takes to the machine after the page has its document
      Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), start(copy, p), undone(), busy(), patternMode(),
-     sounds(what), chosen()}: what is chosen for the new beat (as in pick) is chosen for the other machine's too, and chosen() says that both have it
+     sounds(what), chosen(), hear(late), sets()}: what is chosen for the new beat (as in pick) is chosen for the other machine's too, and chosen() says that both have it
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -135,7 +136,7 @@ const Beat = (() => {
 		const what = from == null ? "empty" : set != null ? set : from === b.source ? "same" : "surprise";
 		b.chosen = what; b.kit = what === "surprise" ? from : null; host.changed();
 		if (busy) { next = { b, from, alone }; return true; }	/* the last one clicked, once the one before is there */
-		busy = true;
+		busy = true; quiet(); let done = false;
 		const other = !alone && partner?.sounds ? partner.sounds(what) : null;
 		try {
 			const g = Bridge.gesture(), name = from == null ? "" : set != null ? sets()[set].name.toUpperCase() : host.kit(from).name, own = kitNameFor(b.to, name, host.name), to = { g, force: true, name: own };
@@ -148,8 +149,32 @@ const Beat = (() => {
 			await sleep(60);
 			if (host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
 			host.changed();
+			done = true;
 			return true;
-		} finally { if (other) { await other; await partner?.chosen?.(); } busy = false; const n = next; next = null; if (n && n.b === fresh()) sounds(n.from, n.alone); }
+		} finally {
+			if (other) { await other; await partner?.chosen?.(); }
+			busy = false; const n = next; next = null;
+			if (n && n.b === fresh()) sounds(n.from, n.alone); else if (done && !alone && what !== "empty") hear();
+		}
+	}
+	/* a bar of the chosen sounds: at once when nothing plays, from the next beat on while the new beat plays and is still empty.
+	   With a partner both machines start in the same moment (late: ms from now, given by the other one) */
+	const timers = [], on = new Map();
+	function quiet() { for (const t of timers.splice(0)) clearTimeout(t); for (const off of [...on.values()]) off(); }
+	function hear(late) {
+		quiet();
+		const b = fresh(), c = b && host.clock && host.clock(); if (!c || c.playing && host.pattern(b.to).has) return;
+		const ok = () => { const x = host.clock(); return fresh() === b && x.playing === c.playing && !(x.playing && host.pattern(b.to).has); };
+		const go = late => { for (const [n, len, start, end] of host.line) timers.push(setTimeout(() => {
+			if (!ok()) return;
+			const off = () => { if (on.get(n) !== off) return; on.delete(n); end(); };
+			start(); on.set(n, off); timers.push(setTimeout(off, len * c.ms));
+		}, late + n * c.ms)); };
+		if (late != null) { go(late); return; }
+		const first = late => { partner?.hear?.(late); go(late); };
+		if (!c.playing) { first(60); return; }
+		const beat = was => { const s = host.clock().step; if (!ok()) return; if (s !== was && s % 4 === 0) first(0); else timers.push(setTimeout(beat, 8, s)); };
+		beat(c.step);
 	}
 	/* Surprise me: another kit of the machine */
 	function surprise(random = Math.random, alone = false) {
@@ -182,7 +207,7 @@ const Beat = (() => {
 	/* for a partner: is the pattern free here, and a word on this page */
 	const free = p => { const d = host && host.pattern(p); return !!d && d.loaded && !d.has; };
 
-	return { connect(h) { host = h; }, free, say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, sounds, surprise, fresh, undo, at, follow,
+	return { connect(h) { host = h; }, free, say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, at, follow,
 		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
 })();
 if (typeof module !== "undefined") module.exports = { Beat };

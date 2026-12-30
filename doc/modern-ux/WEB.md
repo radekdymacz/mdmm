@@ -59,11 +59,16 @@ right-click menu. With it:
 - One question for unsaved kit edits, whichever machine has them, before anything changes.
 - A chain goes to both only when each of its patterns is as long on one as on the other. A machine in song mode takes no patterns from the other.
 - The sounds chosen for a new beat (a sound set, Same sounds, Surprise me, Empty) are chosen for both machines, and one Undo takes them back on both.
+  A set is heard at once: a bar on both together when stopped, from the next beat on while the new, empty beat plays.
 - The mute pads (MUTES) hold both machines' tracks in both editors, the Machinedrum's first; on the bar waits for the end of the longer pattern.
+  A held pad plays its track alone, over both machines. "On the bar" and the open pads are one choice for both editors.
 - One song for both: a row added, copied, changed, moved or taken out goes into the same song of the other machine as long as the two songs have the
   same rows (kind, pattern, target). Repeats, tempo and the part of the pattern go along, so that a row lasts equally long on both: the shorter
-  pattern repeats. Mutes and transposes stay the machine's own. One Undo takes the row back on both. Two songs that differ are edited alone, and
+  pattern repeats. Where the lengths don't meet, each gets the smallest count with which both end together (32 and 48 steps: three and two), and
+  the count goes in those steps. Mutes and transposes stay the machine's own. One Undo takes the row back on both. Two songs that differ are edited alone, and
   the page says so once. Song mode, choosing a song (1 to 24) and PLAY from a row go to both too, but not where one of the two songs is empty.
+  Songs 25 to 32 are the Machinedrum's: the page says that the Monomachine stays on its song. After "Save them, then play" both start once, when both kits are saved.
+- Paste and Clear in a pattern's menu stay on their own machine: the other one's steps are out of sight.
 
 **Files with both machines.** EXPORT SYSEX has "Both in one file", chosen at first while the two are in sync: each desk writes its part with
 the same choice (kinds and ranges, cut to the slots it has) and the page joins them. Every message names its machine (`F0 00 20 3C 02` or

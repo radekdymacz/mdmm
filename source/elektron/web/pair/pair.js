@@ -68,6 +68,8 @@ window.Pair = (() => {
 		f.contentWindow.addEventListener("pointerdown", () => { if (i === front && document.activeElement !== f) f.contentWindow.focus(); }, true);
 	}
 	function show(i, focus = true) {
+		const left = sides[front], to = sides[i];
+		if (i !== front && left && to && (left.api.shelf.open === "mutes") !== (to.api.shelf.open === "mutes")) to.api.shelf.press("mutes");	/* the mute pads are open on both or on none */
 		front = i; keep();
 		keys.forEach((b, n) => { b.setAttribute("aria-selected", String(n === i)); b.tabIndex = n === i ? 0 : -1; });
 		tell();
@@ -142,8 +144,10 @@ window.Pair = (() => {
 		return m.op !== "chain" || m.patterns.every(p => { const l = sides.map(x => (x.docs.patterns[p] || {})); return l[0].length && l[0].length === l[1].length; });
 	}
 	/* the answer to s's page sends the change of pattern at once: it comes when every kit is saved, the own one last */
+	let saved = 0;	/* a machine that saves a kit plays only after it: up to 0.7 s, and each its own time */
 	async function saveKits(s, m) {
 		const r = await Promise.all(sides.filter(x => x !== s && m.kitsOf.includes(x.i)).map(x => post(x, { op: "saveKit" }))), bad = r.find(x => !x.ok);
+		saved = Date.now();
 		if (bad) s.api.page([{ ...bad, op: m.op, id: m.id }]);
 		else if (m.kitsOf.includes(s.i)) pass(s, { op: "saveKit", id: m.id });
 		else say(s, m);
@@ -198,6 +202,10 @@ window.Pair = (() => {
 		if (m.op === "undo" || m.op === "redo") return !!songs || !!marked(s, m.op);
 		if (m.op === "seqMode") return true;
 		const n = slotOf(s, m.s);
+		if (n >= SONGS) {
+			if (LOAD.includes(m.op)) s.api.beat.say(`THE MONOMACHINE HAS SONGS 1 TO ${SONGS}: IT STAYS ON ${String(songNow(sides[1]) + 1).padStart(2, "0")}`);
+			else if (!apart.has(n)) { apart.add(n); s.api.beat.say(`THE MONOMACHINE HAS SONGS 1 TO ${SONGS}: THIS ONE IS THE MACHINEDRUM'S`); }
+		}
 		return n < SONGS && !(m.op === "rowSet" && list(s, n) && !shares(rowAt(s, n, m.i), m.row)) && !(m.op === "pasteRow" && !s.row);
 	}
 	const known = async (x, n) => {
@@ -229,7 +237,7 @@ window.Pair = (() => {
 	const patAt = (s, p) => s.docs.patterns[p] || {}, unit = (s, p) => 1 / ({ "2X": 2, "3/4X": .75, "3/2X": 1.5 }[patAt(s, p).tempoMultiplier || patAt(s, p).multiplier] || 1);
 	const full = (s, p) => patAt(s, p).length || 16;
 	const span = (s, r) => s.i ? [r.offset || 0, r.length || full(s, r.pattern) - (r.offset || 0)] : [r.start || 0, (r.end || full(s, r.pattern)) - (r.start || 0)];
-	const time = (s, r) => span(s, r)[1] * unit(s, r.pattern) * (r.repeats + 1);
+	const sixths = (s, p) => Math.round(unit(s, p) * 6), gcd = (a, b) => b ? gcd(b, a % b) : a;	/* a step of each speed is a whole number of sixths */
 	const measure = (s, r) => [r.kind, r.target || 0, r.repeats, ...isRow(r) ? [r.pattern, ...span(s, r)] : []].join();
 	const pace = r => isRow(r) && r.tempo != null ? r.tempo : null;
 	const shares = (was, r) => !was || !r || was.kind !== r.kind || pace(was) !== pace(r) || ["pattern", "target", "repeats", "start", "end", "offset", "length"].some(k => was[k] !== r[k]);
@@ -237,21 +245,24 @@ window.Pair = (() => {
 		{ kind: "pattern", pattern: 0, target: 0, repeats: 0, mutes: 0, midiMutes: 0, offset: 0, length: 16, transpose: 0, trackTranspose: Array(6).fill(0), midiTranspose: Array(6).fill(0), tempo: null, x3: 0, x21: 0 }];
 	const piece = (s, from, n) => s.i ? { offset: from, length: n } : { start: from, end: from + n };
 	/* s's row, and the same one for o on top of its own old one: both last equally long. The machine with the shorter pattern
-	   repeats it. A pattern just put in (fresh) plays in whole on both: the longer one counts */
-	function pairOf(s, o, row, was, base, fresh) {
+	   repeats it, and the count goes in steps with which both end together */
+	function pairOf(s, o, row, was, base) {
 		const other = { ...(base || EMPTY[o.i]), kind: row.kind };
 		if (!isRow(row)) { if (o.i) other.pattern = 254; other.target = row.target || 0; other.repeats = row.repeats || 0; return [row, o.i ? other : { kind: row.kind, ...(goes(row) ? { target: row.target } : {}), ...(row.kind === "loop" ? { repeats: row.repeats } : {}) }]; }
 		const mine = { ...row, tempo: pace(row) == null ? null : Math.round(row.tempo) }, p = row.pattern;	/* the Monomachine's rows have whole tempos */
 		other.tempo = mine.tempo;
 		if (was && base && isRow(was) && measure(s, was) === measure(s, row)) return [mine, other];
 		other.pattern = p;
-		const whole = full(o, p) * unit(o, p), [from, n] = span(s, row), once = n * unit(s, p);
-		if (fresh && !row.repeats && n === full(s, p) && whole > once && Number.isInteger(whole / once) && whole / once <= 64) mine.repeats = whole / once - 1;
-		const all = time(s, mine), times = all / whole, steps = all / unit(o, p);
-		if (n < full(s, p) && from + n <= full(o, p) && unit(s, p) === unit(o, p)) Object.assign(other, piece(o, from, n), { repeats: mine.repeats });	/* the same part of both */
-		else if (Number.isInteger(times) && times <= 64) Object.assign(other, piece(o, 0, full(o, p)), { repeats: times - 1 });
-		else if (times < 1 && Number.isInteger(steps)) Object.assign(other, piece(o, 0, steps), { repeats: 0 });
-		else { Object.assign(other, piece(o, 0, full(o, p)), { repeats: mine.repeats }); s.api.beat.say(`${name(p)} HAS LENGTHS THAT DON'T MEET: SET THE ROW ON EACH`); }
+		const [from, n] = span(s, row), whole = full(o, p), a = n * sixths(s, p), b = whole * sixths(o, p);
+		if (n < full(s, p) && from + n <= whole && unit(s, p) === unit(o, p)) Object.assign(other, piece(o, from, n), { repeats: mine.repeats });	/* the same part of both */
+		else if (n < full(s, p) && a <= b && a % sixths(o, p) === 0) Object.assign(other, piece(o, 0, a / sixths(o, p)), { repeats: mine.repeats });
+		else {	/* step: how often each one plays until both end together. More and fewer go in those steps */
+			const g = gcd(a, b), step = b / g, theirs = a / g, most = Math.floor(64 / Math.max(step, theirs)), count = row.repeats + 1;
+			const less = was && isRow(was) && was.pattern === p && span(s, was).join() === span(s, row).join() && count <= was.repeats;
+			const times = Math.min(most, Math.max(1, less ? Math.floor(count / step) : Math.ceil(count / step)));
+			if (most) { mine.repeats = times * step - 1; Object.assign(other, piece(o, 0, whole), { repeats: times * theirs - 1 }); }
+			else { Object.assign(other, piece(o, 0, whole), { repeats: mine.repeats }); s.api.beat.say(`${name(p)} HAS LENGTHS THAT DON'T MEET: SET THE ROW ON EACH`); }
+		}
 		return [mine, other];
 	}
 	function rows(s, o, m) {
@@ -259,10 +270,10 @@ window.Pair = (() => {
 		let mine = { ...m, s: n }, theirs = { op: m.op, s: n, ...g };
 		if (m.op === "rowInsert" || m.op === "pasteRow") {
 			const row = m.op === "pasteRow" ? s.row : m.row, above = m.i ? at(m.i - 1) : [], twin = above[0] && !shares(above[0], row);
-			const [a, b] = twin ? [row, above[1]] : pairOf(s, o, row, null, null, m.op === "rowInsert");	/* the row above once more: the other one's too */
+			const [a, b] = twin ? [row, above[1]] : pairOf(s, o, row, null, null);	/* the row above once more: the other one's too */
 			mine = { op: "rowInsert", id: m.id, s: n, i: m.i, row: a, ...(m.g ? { g: m.g } : {}) }; theirs = { ...theirs, op: "rowInsert", i: m.i, row: b };
 		} else if (m.op === "rowSet") {
-			const [was, base] = at(m.i), [a, b] = pairOf(s, o, m.row, was, base, was && isRow(was) && isRow(m.row) && was.pattern !== m.row.pattern);
+			const [was, base] = at(m.i), [a, b] = pairOf(s, o, m.row, was, base);
 			mine.row = a; Object.assign(theirs, { i: m.i, row: b });
 		} else for (const k of ["i", "from", "to"]) if (m[k] != null) theirs[k] = m[k];
 		const before = sides.map(x => x.undo), both1 = together(() => Promise.all([pass(s, mine), post(o, theirs)]));
@@ -337,6 +348,9 @@ window.Pair = (() => {
 		patternMode: () => !joinable() || sides[1 - i].api.beat.patternMode(),
 		/* the same choice of sounds for the other machine's new beat; one Undo then takes both back */
 		sounds(what) { if (!joined()) return null; chosenAt = sides.map(s => s.undo); return Promise.resolve(sides[1 - i].api.beat.pick(what, true)).catch(() => false); },
+		/* a set's kits on both machines, the Machinedrum's first */
+		sets: () => joined() ? sides.map(s => s.api.beat.sets()) : null,
+		hear(late) { if (joined()) sides[1 - i].api.beat.hear(late); },
 		async chosen() { if (chosenAt) { const was = chosenAt; chosenAt = null; await pairSteps(was); } },
 		busy: () => !!joint || joined() && sides[1 - i].api.beat.busy,
 		undone() { if (!joined()) return; meeting(); if (!sides[1 - i].api.beat.undo(true)) joint.left[1 - i] = true; }
@@ -392,6 +406,7 @@ window.Pair = (() => {
 		even();
 		const chains = sides.map(wanted);
 		if (s.playing || o.playing) { await stopBoth(); await pause(40); if (mine !== turn) return; }
+		if (Date.now() - saved < 850) { await pause(850 - (Date.now() - saved)); if (mine !== turn) return; }
 		await free(); if (mine !== turn) return;
 		const same = m.op === "playFrom" && songNow(s) === songNow(o) && alike(songNow(s));	/* one song: from the same row on both */
 		const theirs = same ? { op: "playFrom", i: m.i, ...(m.force ? { force: true } : {}) } : { op: "play", force: true };
@@ -421,7 +436,7 @@ window.Pair = (() => {
 	function mutes() {
 		if (padded || !both()) return;
 		const [a, b] = sides.map(s => s.api.mutes); if (!a.face || !b.face) return;
-		padded = true; a.join(b.face, false, () => b.draw()); b.join(a.face, true, () => a.draw());
+		padded = true; a.join(b.face, false, on => b.follow(on)); b.join(a.face, true, on => a.follow(on));
 	}
 	/* one tempo: the one that changed goes to the other (a song row, undo, a project). New is a tempo only when that machine's own
 	   number moved, not while it is on its way to the shared one. The first shared one is the Machinedrum's: the Monomachine
