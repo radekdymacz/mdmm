@@ -26,7 +26,7 @@ To use the ROM for the first time, choose **LOAD ROM** in the engine menu. See t
 - The machine's own LCD screens and menus do not exist, so a control that would press the machine's keys for you is off. It says why.
 
 ## SIXTEEN TRACKS
-<!-- rows: MM-X30 @331d5a -->
+<!-- rows: MM-X30 @c232f7 -->
 
 The Monomachine has six synth tracks. The built-in engine has sixteen, because it has none of the machine's limits. Tracks 1 to 6 are the machine's own and work as they always did. Tracks 7 to 16 are extra synth tracks. The ROM and the **HW MIDI** engine keep six.
 
@@ -374,7 +374,7 @@ With this firmware each track of a pattern can have a length and a speed of its 
 - Open a project on the firmware that saved it. On OS 1.32B its songs 13 to 24 would hold data of this firmware.
 
 ## ABLETON LINK
-<!-- rows: MM-X29 @672bad -->
+<!-- rows: MM-X29 @730939 -->
 
 The Monomachine has no such function. With Ableton Link the editor, the Machinedrum Editor, Live and other Link apps on your network share one tempo and one beat, and start and stop together. The function is in the standalone apps. A plug-in follows its host.
 
