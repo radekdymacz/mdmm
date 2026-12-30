@@ -1654,7 +1654,7 @@
           "description": "The finished sounds a track can take (command soundPut, n: the place in this list), from the kits a machine starts with: name and from are the two lines to show, kind is what they are browsed by. Missing when the host has none.",
           "items": {
             "type": "object",
-            "required": ["name", "kind", "from", "machine"],
+            "required": ["name", "kind", "from", "machine", "values"],
             "properties": {
               "name": {
                 "type": "string"
@@ -1667,6 +1667,11 @@
               },
               "machine": {
                 "type": "string"
+              },
+              "values": {
+                "type": "string",
+                "description": "What soundPut writes, in the kit document's order, two hex digits each",
+                "pattern": "^[0-9a-f]{48}$"
               }
             }
           }

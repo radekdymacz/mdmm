@@ -29,23 +29,34 @@ const SoundPick = (() => {
 	/* the kind the window opens on: that of the track's own machine, else the first there is */
 	const kindOf = (list, machine) => (list.find(s => s.machine === machine) || list[0] || {}).kind;
 
+	/* the sound a track has now, by its values: {machine, values: a number each}; a changed one is none, -1. own: the places
+	   that need not fit (VOL, which the list levels; the depth of an LFO that moved another track); the one that fits there
+	   too goes first */
+	function present(list, tr, own = []) {
+		if (!tr.values) return -1;
+		const fits = (s, loose) => s.machine === tr.machine && s.values?.length === tr.values.length * 2 && tr.values.every((v, i) => (loose && own.includes(i)) || parseInt(s.values.substr(i * 2, 2), 16) === v);
+		const n = list.findIndex(s => fits(s, false)); return n >= 0 ? n : list.findIndex(s => fits(s, true));
+	}
+
 	let page = null, pop = null, anchor = null, now = null, kind = "", words = "", off = 0;
 	const q = s => pop && pop.querySelector(s);
 	const there = () => !!page && page.list().length > 0;
 	const key = () => there() ? `<button class="akey sndkey" id="sndbtn" aria-haspopup="dialog" aria-expanded="${!!pop}" title="Finished sounds, by kind and by name: a click puts one on the track and plays it">${icon(ICON.sample)}Sounds</button>` : "";
-	const start = tr => ({ t: tr.t, k: tr.k, was: tr.machine, g: 0, n: -1, ok: -1 });
+	/* n: the sound on the track, ok: the one the machine has; g: something was tried */
+	const start = tr => { const n = present(page.list(), tr, page.own); return { t: tr.t, k: tr.k, was: page.list()[n]?.name || tr.machine, g: 0, n, ok: n }; };
 
 	function open(a) {
 		const no = page.refused(); if (no) { page.toast(no); return; }
 		close(true);
-		const tr = page.track(); now = start(tr); words = ""; kind = kindOf(page.list(), tr.machine); anchor = a;
+		const tr = page.track(); now = start(tr); words = ""; kind = page.list()[now.n]?.kind || kindOf(page.list(), tr.machine); anchor = a;
 		pop = document.createElement("div");
 		pop.className = "machpop sndpop"; pop.id = "sndpop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Sounds");
 		pop.innerHTML = `<div class="mp-fams"></div><div class="mp-right"><div class="mp-head"><input id="sndfind" type="search" placeholder="Find a name" aria-label="Find a sound by name" autocomplete="off" spellcheck="false"><span class="note"></span></div><div class="mp-grid sndgrid" role="listbox" aria-label="Sounds"></div></div>
 			<div class="mp-foot"><div class="mp-prev" role="status"></div><div class="sndend"><button data-snd="back"><kbd>Esc</kbd>Put back</button><button data-snd="keep"><kbd>Enter</kbd>Keep</button></div></div>`;
 		document.body.appendChild(pop); a?.setAttribute("aria-expanded", "true");
 		draw(); place();
-		(q('.mk[aria-selected="true"]') || q(".mk"))?.focus({ preventScroll: true });
+		const on = q('.mk[aria-selected="true"]'), grid = q(".sndgrid"); if (on) grid.scrollTop += on.getBoundingClientRect().top - grid.getBoundingClientRect().top - (grid.clientHeight - on.offsetHeight) / 2;
+		(on || q(".mk"))?.focus({ preventScroll: true });
 	}
 	function place() {
 		if (!pop || !anchor) return;
@@ -65,8 +76,8 @@ const SoundPick = (() => {
 	}
 	function line() {
 		const s = page.list()[now.n], tr = page.track();
-		q(".mp-prev").innerHTML = s ? `<b>${text(tr.label)}</b> ${text(s.name)} · ${text(s.machine)}<br>was ${text(now.was)}` : `<b>${text(tr.label)}</b> ${text(now.was)}<br>click a sound to hear it`;
-		q('[data-snd="back"]').disabled = q('[data-snd="keep"]').disabled = now.n < 0;
+		q(".mp-prev").innerHTML = s ? `<b>${text(tr.label)}</b> ${text(s.name)} · ${text(s.machine)}<br>${now.g ? "was " + text(now.was) : "on the track now"}` : `<b>${text(tr.label)}</b> ${text(now.was)}<br>click a sound to hear it`;
+		q('[data-snd="back"]').disabled = q('[data-snd="keep"]').disabled = !now.g;
 	}
 	/* sound n onto the track, then its note: never before the machine took it */
 	function hear(n) {
@@ -118,7 +129,7 @@ const SoundPick = (() => {
 			if (!pop || e.metaKey || e.ctrlKey || e.altKey) return;
 			const typing = e.target.id === "sndfind", inside = !!e.target.closest?.("#sndpop"), d = { ArrowDown: 3, ArrowUp: -3, ArrowRight: 1, ArrowLeft: -1 }[e.key];
 			if (e.key === "Escape" || (e.key === "Enter" && (typing || !e.target.closest?.("#sndpop .mf,#sndpop [data-snd]")))) {
-				if (e.key === "Enter" && typing && now.n < 0) step(0); else { close(e.key === "Enter"); document.getElementById("sndbtn")?.focus(); }
+				if (e.key === "Enter" && typing && !now.g) step(0); else { close(e.key === "Enter"); document.getElementById("sndbtn")?.focus(); }
 			} else if (d && inside && !(typing && Math.abs(d) === 1)) step(typing ? 0 : d);
 			else return;
 			e.preventDefault(); e.stopImmediatePropagation();
@@ -127,6 +138,6 @@ const SoundPick = (() => {
 		document.addEventListener("keyup", e => { if (pop && e.key === " " && e.target.closest?.("#sndpop .mk")) e.preventDefault(); }, true);
 		addEventListener("resize", place);
 	}
-	return { connect(p) { page = p; }, key, open: () => { const a = document.getElementById("sndbtn"); if (a) open(a); }, close, follow, there, find, kindOf, get shown() { return !!pop; } };
+	return { connect(p) { page = p; }, key, open: () => { const a = document.getElementById("sndbtn"); if (a) open(a); }, close, follow, there, find, kindOf, present, get shown() { return !!pop; } };
 })();
 if (typeof module !== "undefined") module.exports = { SoundPick };

@@ -14,6 +14,9 @@ check(["hihat", "hi hat", "hi-hat", "HiHat closed", "trxch"].every(w => h(w) ===
 check(h("hatown") === "", "a word does not run from the name into the kit");
 check(f("kick", "nothing") === "", "no such sound");
 check(SoundPick.kindOf(list, "EFM-SD") === "snare" && SoundPick.kindOf(list, "GND-SIN") === "kick" && SoundPick.kindOf([], "X") === undefined, "it opens on the kind of the track's machine");
+const on = [{ machine: "A", values: "010203" }, { machine: "A", values: "010903" }, { machine: "B", values: "010203" }], pr = (machine, values, own) => SoundPick.present(on, { machine, values }, own);
+check(pr("A", [1, 2, 3]) === 0 && pr("B", [1, 2, 3]) === 2 && pr("A", [1, 9, 3], [1]) === 1, "the track's sound is known by its machine and its values");
+check(pr("A", [1, 5, 3], [1]) === 0 && pr("A", [1, 5, 3]) === -1 && pr("A", [1, 2, 4], [1]) === -1 && pr("A") === -1, "VOL need not fit, another value must");
 check(SoundPick.key() === "" && !SoundPick.there(), "no list, no key");
 SoundPick.connect({ list: () => list });
 check(/id="sndbtn"/.test(SoundPick.key()), "a list: the key");

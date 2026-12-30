@@ -2755,6 +2755,8 @@ void soundPut()
 	const auto catalogue = mmDesk::MmModel::catalogue();
 	const auto* list = catalogue.find("sounds");
 	check(list && list->asArray().size() == 1 && list->asArray()[0].find("kind")->asString() == "fm", "the catalogue names them");
+	const auto hex = list->asArray()[0].find("values")->asString();
+	check(hex.size() == 112 && hex.substr(0, 4) == "2829" && hex.substr(26, 2) == "63" && hex.substr(110) == "35", "and their values, with the list's VOL");
 	ed::MmKit k;
 	k.position = 7;
 	k.name = {'K', 0};

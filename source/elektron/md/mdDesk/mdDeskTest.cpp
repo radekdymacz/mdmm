@@ -516,6 +516,8 @@ namespace
 		const auto* sounds = catalogue.find("sounds");
 		check(sounds && sounds->asArray().size() == 1 && sounds->asArray()[0].find("name")->asString() == "FM snare drum" && sounds->asArray()[0].find("kind")->asString() == "snare",
 			"the catalogue names the sounds and their kinds");
+		const auto hex = sounds->asArray()[0].find("values")->asString();
+		check(hex.size() == 48 && hex.substr(0, 4) == "6463" && hex.substr(34, 2) == "46" && hex.substr(46) == "4d", "and their values, with the list's VOL: " + hex);
 		r = run(docs, cmd(R"({"op":"soundPut","k":0,"t":9,"n":0})"), clip, plays);
 		check(r.changes.size() == 1 && r.note.rfind("Put FM snare drum (EFM UW) onto ", 0) == 0, "a sound goes onto a track in one change");
 		const auto& put = std::get<WorkingKit>(r.changes.at(0).after).kit;

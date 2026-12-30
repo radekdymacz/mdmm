@@ -266,7 +266,16 @@ namespace mmDesk
 		c.set("ampEnvelope", std::move(env));
 		c.set("slots", deskCore::slotCounts<MmModel>());
 		c.set("tracks", static_cast<int>(ed::MmKit::g_tracks));	// the synth tracks
-		if(auto sounds = deskCore::Sounds<ed::MmKit>::list(); !sounds.asArray().empty())
+		const auto soundValues = [](const deskCore::Sounds<ed::MmKit>::Sound& _s, const ed::MmKit& _k)
+		{
+			auto pages = _k.tracks[_s.track].pages;
+			pages[1][5] = _s.volume;
+			std::vector<uint8_t> v;
+			for(const auto& p : pages)
+				v.insert(v.end(), p.begin(), p.end());
+			return v;
+		};
+		if(auto sounds = deskCore::Sounds<ed::MmKit>::list(soundValues); !sounds.asArray().empty())
 			c.set("sounds", std::move(sounds));
 		if(auto starters = deskCore::Starters<ed::MmKit>::list(); !starters.asArray().empty())
 			c.set("starters", std::move(starters));

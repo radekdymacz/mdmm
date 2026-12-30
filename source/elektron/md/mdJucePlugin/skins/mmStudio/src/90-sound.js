@@ -329,7 +329,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#machpop").hidd
 
 /* Finished sounds (deskSounds.js): the key beside the machine's */
 if(typeof Bridge!=="undefined")SoundPick.connect({send:(m,o)=>Bridge.send(m,o),gesture:()=>Bridge.gesture(),list:()=>HOST.sounds?HOST.sounds():[],toast:x=>toast(x),vel:()=>100,
- track:()=>({t:S.sel,k:S.kit,machine:trk(S.sel).m,label:tLabel(S.sel)}),refused:()=>!engReady()?"The machine is not ready.":isMidiT(S.sel)?"A MIDI track has no sound.":"",
+ track:()=>({t:S.sel,k:S.kit,machine:trk(S.sel).m,label:tLabel(S.sel),values:HOST.soundValues?.(S.sel)}),own:[13],refused:()=>!engReady()?"The machine is not ready.":isMidiT(S.sel)?"A MIDI track has no sound.":"",
  recording:()=>!!S.rec,heard:t=>S.playing&&audible(t)&&trk(t).steps.some(Boolean)});
 
 Keys.bind({ id: "sounds-window", scope: "sound", area: "Sounds window", keys: ["arrow keys"], group: "Sound", does: "In the Sounds window: the next sound, on the track and heard; Enter keeps it, Esc puts the old one back. Type in the field to find a name" });

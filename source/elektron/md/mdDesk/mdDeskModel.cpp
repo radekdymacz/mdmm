@@ -225,7 +225,13 @@ namespace mdDesk
 		doc.set("enums", std::move(enums));
 		doc.set("slots", deskCore::slotCounts<MdModel>());
 		doc.set("tracks", static_cast<int>(ed::MdKit::g_tracks));
-		if(auto sounds = deskCore::Sounds<ed::MdKit>::list(); !sounds.asArray().empty())
+		const auto soundValues = [](const deskCore::Sounds<ed::MdKit>::Sound& _s, const ed::MdKit& _k)
+		{
+			std::vector<uint8_t> v(_k.params[_s.track].begin(), _k.params[_s.track].end());
+			v[17] = _s.volume;
+			return v;
+		};
+		if(auto sounds = deskCore::Sounds<ed::MdKit>::list(soundValues); !sounds.asArray().empty())
 			doc.set("sounds", std::move(sounds));
 		if(auto starters = deskCore::Starters<ed::MdKit>::list(); !starters.asArray().empty())
 			doc.set("starters", std::move(starters));

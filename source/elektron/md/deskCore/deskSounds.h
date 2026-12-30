@@ -47,8 +47,9 @@ namespace deskCore
 			ready() = true;
 			return made();
 		}
-		// the catalogue's "sounds": soundPut's n is the place in this list
-		static elektronData::json::Value list()
+		// the catalogue's "sounds": soundPut's n is the place in this list. _values: the values that soundPut writes, in the
+		// order of the kit document; they go as hex, two digits each, so that a page can say which sound a track has
+		static elektronData::json::Value list(const std::function<std::vector<uint8_t>(const Sound&, const Kit&)>& _values)
 		{
 			auto a = elektronData::json::Value::array();
 			for(const auto& s : all().sounds)
@@ -58,6 +59,13 @@ namespace deskCore
 				v.set("kind", s.kind);
 				v.set("from", s.from);
 				v.set("machine", s.machine);
+				std::string hex;
+				for(const auto b : _values(s, all().kits[s.kit]))
+				{
+					hex += "0123456789abcdef"[b >> 4];
+					hex += "0123456789abcdef"[b & 15];
+				}
+				v.set("values", std::move(hex));
 				a.push(std::move(v));
 			}
 			return a;
