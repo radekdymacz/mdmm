@@ -17,6 +17,18 @@ namespace mdJucePlugin
 		{
 			return link.clock().micros() + microseconds(static_cast<int64_t>((_latency + 0.03) * 1e6));
 		}
+
+		// Link keeps the later of two starts and stops by its microsecond clock, and of two in the same microsecond the
+		// first: a start right after a stop was lost for good. So each waits until it is later than the one before (2 us
+		// more, for the rounding between the session's time and ours).
+		void commitTransport(const ableton::Link::SessionState& _s)
+		{
+			while(link.clock().micros() <= m_lastTransport + microseconds(2))
+				;
+			link.commitAppSessionState(_s);
+			m_lastTransport = link.clock().micros();
+		}
+		microseconds m_lastTransport{};
 	};
 
 	LinkClock::LinkClock() : m_peer(std::make_unique<Peer>()) {}
@@ -35,7 +47,7 @@ namespace mdJucePlugin
 			auto s = link.captureAppSessionState();
 			s.setTempo(std::clamp(_bpm, g_minBpm, g_maxBpm), link.clock().micros());
 			s.setIsPlaying(false, link.clock().micros());
-			link.commitAppSessionState(s);
+			m_peer->commitTransport(s);
 		}
 		link.enable(_on);
 		m_enabled.store(_on, std::memory_order_release);
@@ -60,7 +72,7 @@ namespace mdJucePlugin
 		if(m_setTempo.stands())
 			s.setTempo(m_setTempo.value, link.clock().micros());
 		s.setIsPlayingAndRequestBeatAtTime(true, m_peer->soon(m_latency.load(std::memory_order_relaxed)), 0.0, g_quantum);
-		link.commitAppSessionState(s);
+		m_peer->commitTransport(s);
 		m_setPlaying = true;
 	}
 
@@ -69,7 +81,7 @@ namespace mdJucePlugin
 		auto& link = m_peer->link;
 		auto s = link.captureAppSessionState();
 		s.setIsPlaying(false, link.clock().micros());
-		link.commitAppSessionState(s);
+		m_peer->commitTransport(s);
 		m_setPlaying = false;
 	}
 

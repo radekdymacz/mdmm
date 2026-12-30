@@ -252,7 +252,7 @@ namespace
 		LinkClock c;
 		c.enable(true, 120);
 		std::this_thread::sleep_for(std::chrono::milliseconds(700));	// Link has reset its state (its fallback is 500 ms)
-		int said = 0, stayed = 0, transport = 0;
+		int said = 0, stayedTempo = 0, stayedStart = 0, transport = 0;
 		constexpr int rounds = 300;
 		for(int i = 0; i < rounds; ++i)
 		{
@@ -260,18 +260,21 @@ namespace
 			c.stop();
 			c.setTempo(bpm + 5);
 			c.setTempo(bpm);
-			std::this_thread::sleep_for(std::chrono::microseconds(i % 40 * 5));
+			if(i % 20)	// else with nothing between: a stop and a start in the same microsecond, on a fast computer
+				std::this_thread::sleep_for(std::chrono::microseconds(i % 40 * 5));
 			said += std::abs(c.tempo() - bpm) < 0.01;
 			c.play();
 			transport += c.playing();
 			if(i % 10)
 				continue;
 			std::this_thread::sleep_for(std::chrono::milliseconds(120));	// what Link itself holds now
-			stayed += std::abs(c.tempo() - bpm) < 0.01 && c.playing();
+			stayedTempo += std::abs(c.tempo() - bpm) < 0.01;
+			stayedStart += c.playing();
 		}
-		std::printf("     said %d, playing %d of %d; stayed %d of %d\n", said, transport, rounds, stayed, rounds / 10);
+		std::printf("     said %d, playing %d of %d; stayed: tempo %d, start %d of %d\n", said, transport, rounds, stayedTempo, stayedStart, rounds / 10);
 		check(said == rounds && transport == rounds, "a tempo and a start are said at once, also with older changes on their way");
-		check(stayed == rounds / 10, "and are what stays");
+		check(stayedTempo == rounds / 10, "the tempo is what stays");
+		check(stayedStart == rounds / 10, "and so is the start");
 	}
 
 	// The Monomachine stores a changed global and runs on it only seconds later (SYSEX RECV left, SET ACTIVE GLOBAL): a
