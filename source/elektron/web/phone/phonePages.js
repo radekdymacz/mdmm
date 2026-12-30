@@ -18,7 +18,7 @@ const Pages = {
 		return `${back}<div class="glass cap row" style="min-width:0;overflow:hidden">${btn("prev", "", ico(K.left, 18), "ar c", "Previous track")}<button type="button" class="who c" data-g="pads1" data-t="${s.tr}" aria-label="Play ${esc(d.machine(s.tr))}">${ico(d.icon(s.tr), 24, 1.6, 24)}<span><b role="heading" aria-level="1">${title}</b><span>${s.tr + 1} ${esc(d.machine(s.tr))}</span></span></button>${btn("next", "", ico(K.right, 18), "ar c", "Next track")}</div>${cap}`;
 	},
 	wideMach() { return ["MD", "MM"].map((n, i) => btn("mach", i, n, "wm" + (U.mach === i ? " on" : ""), NAMES[i], `aria-pressed="${U.mach === i}"`)).join(""); },
-	tabs() { return [["play", "Play"], ["seq", "Sequencer"], ["sound", "Sound"], ["mix", "Mix"], ["song", "Song"]].map(([id, n]) => btn("top", id, `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${TABICON[id]}" fill="currentColor"/></svg><span>${n}</span>`, U.top === id ? "on" : "", "", U.top === id ? 'aria-current="page"' : "")).join(""); },
+	tabs() { return [["play", "Play"], ["seq", "Sequencer"], ["sound", "Sound"], ["mix", "Mix"], ["song", "Song"]].map(([id, n]) => btn("top", id, `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${TABICON[id]}" fill="currentColor"/></svg><span>${n}</span>${id === "mix" && Mutes.base && U.soloKey ? '<i class="so" aria-label="Solo is on">S</i>' : ""}`, U.top === id ? "on" : "", "", U.top === id ? 'aria-current="page"' : "")).join(""); },
 
 	/* ---- Play ---- */
 	padKeys() {
@@ -309,7 +309,7 @@ const Acts = {
 		if (on && s.rec && !U.count) say("RECORDING"); else if (on && D().chain && !D().songMode) say("CHAIN " + D().chain.map(patName).slice(0, 4).join(" "));
 		transport(on); if (!on) Arp.stop();
 	},
-	openVal(v) { U.under = U.sheet; U.sheet = "value"; U.val = v; U.valG = 0; paint(); },
+	openVal(v) { Lcd.clear(); U.under = U.sheet; U.sheet = "value"; U.val = v; U.valG = 0; paint(); },
 	gridBank(v) { U.gridBank = +v; paint(); },
 	/* a song row's pattern from the grid of all of them */
 	rowGrid() { const r = Pages.rowPattern(); U.gridBank = r >> 4; U.sheet = "rowpat"; paint(); },
@@ -355,7 +355,7 @@ const Acts = {
 	moveRec() { const s = S(), on = recording(); s.rec = !on; if (!on && !D().playing) transport(true); Take.last = 0; paint(); say(on ? "RECORDING OFF" : "MOVE TO RECORD"); },
 	addNote(v, el, e) { const r = el.getBoundingClientRect(), d = D(), s = S(), st = clamp(Math.floor((e.clientX - r.left) / 30), 0, d.len - 1), n = Pages.TOP - Math.floor((e.clientY - r.top) / 28), old = d.stepAt(s.tr, st), g = mc().gesture(); const chord = s.chord && old && old.n ? [...old.n, n] : [n]; const q = d.notes(s.tr).find(x => x.s === st); if (q && q.off >= 0 && !s.chord) d.setStep(s.tr, q.off, null, g); d.putNote(s.tr, st, chord, q && s.chord ? q.len : 2, g); s.note = { s: st, i: chord.length - 1 }; hearNote(s.tr, n); say(`${noteName(n)} STEP ${st + 1}`); },
 	dropNote() { const d = D(), s = S(), q = s.note && d.notes(s.tr).find(x => x.s === s.note.s && x.i === s.note.i); if (q) d.dropNote(s.tr, q, mc().gesture()); s.note = null; paint(); }, openStep(v) { U.from = U.top; U.top = "sound"; const n = +v; go("", { at: n, bar: n >> 4, sec: Pages.stepSec(S()) }); say(`STEP ${n + 1}: DRAG TO LOCK`); },
-	mute() { const s = S(), d = D(); d.mute(s.tr, !d.muted(s.tr)); }, muteT(v) { const d = D(); d.mute(+v, !d.muted(+v)); }, track(v) { const s = S(); U.from = ""; s.tr = +v; s.lane = s.sel = -1; s.at = -1; s.note = null; s.trail = []; if (!D().playing) hear(+v); paint(); },
+	mute() { const s = S(), d = D(); Wav.muted++; d.mute(s.tr, !d.muted(s.tr)); }, muteT(v) { const d = D(); d.mute(+v, !d.muted(+v)); }, track(v) { const s = S(); U.from = ""; s.tr = +v; s.lane = s.sel = -1; s.at = -1; s.note = null; s.trail = []; if (!D().playing) hear(+v); paint(); },
 	view(v) { S().view = v; Choices.save(); paint(); }, way(v) { quiet(); S().way = v; Choices.save(); paint(); }, drawer(v) { U.drawer = v; U.saveAs = false; paint(); }, kits(v) { S().kits = +v; paint(); },
 	/* Sound: a step to lock, the same one again (or Done) for the whole sound */
 	at(v) { const s = S(), n = +v; if (n < 0 && U.from === "seq") { s.at = -1; U.from = ""; U.top = "seq"; go("", null, "right"); return; } s.at = n === s.at ? -1 : n; paint(); say(s.at < 0 ? "THE WHOLE SOUND" : D().mm || D().marks(s.tr).trig.has(n) ? `STEP ${n + 1}: DRAG TO LOCK` : `STEP ${n + 1} HAS NO TRIG. TAP TRIG`); },

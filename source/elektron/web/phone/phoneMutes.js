@@ -12,6 +12,7 @@ const Mutes = {
 	/* the tracks that count: with a machine on them */
 	all() { return models.flatMap((d, i) => d.ready ? Array.from({ length: d.tracks }, (_, t) => [i, t]).filter(([, t]) => !d.unused(t)) : []); },
 	send(list) {
+		Wav.muted++;
 		list = list.filter(([i, t, on]) => this.muted(i, t) !== on);
 		if (!list.length) return;
 		for (const [i, t, on] of list) this.said.set(this.key(i, t), { on, at: performance.now() });
@@ -37,9 +38,12 @@ const Mutes = {
 		if (!this.solo.size) { this.end(); return; }
 		/* a track that records the others keeps its mute: that is its recording */
 		this.send(this.all().filter(([i, t]) => i || !/^RAM-R/.test(models[i].machine(t))).map(([i, t]) => [i, t, !this.solo.has(this.key(i, t))]));
-		say([...this.solo].map(k => { const [i, t] = k.split(".").map(Number); return `${models[i].short(t)} ${t + 1}`; }).slice(0, 3).join(" + ") + " ALONE", true); paint();
+		say([...this.solo].map(k => { const [i, t] = k.split(".").map(Number); return `${models[i].short(t)} ${t + 1}`; }).slice(0, 3).join(" + ") + " ALONE", true); Choices.save(); paint();
 	},
-	end() { const b = this.base; this.solo.clear(); this.base = null; if (!b) return; this.send([...b].map(([k, on]) => [...k.split(".").map(Number), on])); Lcd.clear(); },
+	/* the page was closed while a track was alone: the own mutes again */
+	back() { if (!models.every(d => d.ready)) return; const l = U.soloWas; U.soloWas = null; this.send(l.map(([k, on]) => [...k.split(".").map(Number), on])); Choices.save(); },
+	forget() { this.solo.clear(); this.base = null; U.soloKey = false; Choices.save(); },
+	end() { setTimeout(() => Choices.save()); const b = this.base; this.solo.clear(); this.base = null; if (!b) return; this.send([...b].map(([k, on]) => [...k.split(".").map(Number), on])); Lcd.clear(); },
 	/* ---- the bar: every 16 steps of the longer pattern, and its end ---- */
 	step(i, st) {
 		if (!this.wait.size || this.timer) return;

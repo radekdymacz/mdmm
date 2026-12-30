@@ -32,8 +32,8 @@ const landscape = () => innerWidth > innerHeight && innerHeight <= 560;
 /* choices that stay between visits (the music itself: phoneHost.js) */
 const Choices = {
 	keys: ["tr", "sec", "view", "way", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "arpWay", "rate", "oct"],
-	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; if (k.wav) U.wav = { ...Wav.first, ...k.wav }; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
-	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, wav: U.wav, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
+	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; if (k.wav) U.wav = k.wav; if (k.solo) U.soloWas = k.solo; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
+	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, wav: U.wav, solo: Mutes.base ? [...Mutes.base] : U.soloWas, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
 };
 
 /* ---------- the screen ---------- */
@@ -170,7 +170,7 @@ ${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="E
 /* ---------- what moves with the music ---------- */
 let lastStep = -1, stepAt = 0;
 function live(again) {
-	Meters.want();
+	Meters.want(); if (U.soloWas) Mutes.back();
 	const d = D(), st = d.step, s = S();
 	if (!Lcd.text) {
 		const ps = $("#lcd .ps"), t = st < 0 ? "--.--" : String((st >> 4) + 1).padStart(2, "0") + "." + String((st & 15) + 1).padStart(2, "0");
@@ -478,7 +478,8 @@ function quiet() {
 	for (const p of Touch.grid.values()) for (const n of p.notes) D().noteOff(p.t, n);
 	Arp.stop(); Bend.end(); clearInterval(Touch.xyTimer); clearTimeout(Touch.stepTimer);
 	Touch.pads.clear(); Touch.grid.clear();
-	if (Mutes.base) { U.soloKey = false; Mutes.end(); }
+	/* a key held alone ends; what the Solo key chose stays until that key is tapped again */
+	if (!Mutes.base) U.soloKey = false; else if (U.soloKey) Lcd.letGo(); else Mutes.end();
 }
 /* a held pad pushed sideways turns the two values chosen on Move, for as long as the finger is there */
 const Bend = {
@@ -548,7 +549,7 @@ const G = {
 			if (Time.pad(p.t)) { p.rub = true; return; }
 			if (d.mm) { p.n = 12 * (s.oct + 1) + s.root; d.noteOn(p.t, .4 + .6 * p.v, p.n); } else hit(p.t, p.v);
 			if (s.tr !== p.t) { s.tr = p.t; s.sel = s.lane = s.at = -1; s.note = null; paint(); Choices.save(); }
-			say(d.machine(p.t) + (d.muted(p.t) ? "  MUTED" : ""));
+			if (!d.silent(p.t)) say(d.machine(p.t) + (d.muted(p.t) ? "  MUTED" : ""));
 		},
 		move(e, p, box) {
 			const q = this.find(e, box);
@@ -577,7 +578,7 @@ const G = {
 			const first = !Touch.grid.size;
 			Touch.grid.set(e.pointerId, p);
 			if (s.arp) { if (first) Arp.start(); } else for (const n of notes) d.noteOn(p.t, .45 + .55 * q.v, n);
-			say(notes.map(noteName).join(" "), true); live();
+			if (!d.silent(p.t)) say(notes.map(noteName).join(" "), true); live();
 			return p;
 		},
 		move(e, p, box) {
@@ -590,7 +591,7 @@ const G = {
 			const was = p.notes; this.write(p);
 			p.d = q.d; p.notes = Pages.notesOf(q.d); p.at = performance.now(); p.from = d.playing ? nearStep().s : -1; p.y = p.lit ? p.y : e.clientY;
 			if (!s.arp) { for (const n of p.notes) d.noteOn(p.t, .45 + .55 * q.v, n); for (const n of was) if (!p.notes.includes(n)) d.noteOff(p.t, n); }
-			say(p.notes.map(noteName).join(" "), true); live();
+			if (!d.silent(p.t)) say(p.notes.map(noteName).join(" "), true); live();
 		},
 		write(p) { if (!S().arp) recNote(p.t, p.notes, p.from, performance.now() - p.at); },
 		up(e, p) {
