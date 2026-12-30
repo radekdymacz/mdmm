@@ -120,10 +120,10 @@ function keyVel(v,d){const up=KEYS_VELS.find(x=>x>v),down=[...KEYS_VELS].reverse
 /* the keys that play and act on tracks: no dialog or panel open, no text field focused (the one rule of both editors, deskKeys.js) */
 function kbOn(){return Keys.free()}
 function kbTell(k,t){if(KB.told.has(k))return;KB.told.add(k);toast(t)}
-function homeDown(e){if(e.repeat||KB.held.has(e.code))return;const t=S.sel,k=KEYS_PIANO[e.code.replace(/^Key/,"")];if(k==null)return;
+function homeDown(e){if(e.repeat||KB.held.has(e.code))return;const t=S.sel,L=e.code.replace(/^Key/,""),d=gridOn()?Scales.letter(GRID.scale,L):null,k=KEYS_PIANO[L];if(k==null)return;
  if(isMidiT(t)){kbTell("midi","The keys play the synth tracks: a MIDI track's notes go to the MIDI OUT only.");return}
- const n=clamp(KEYS_BASE+12*KB.oct+k);if(!kbAnyHeld())kbFollow(n);KB.held.set(e.code,{t,n});paintKb();keyNote(t,n,KB.vel)}
-function homeUp(code){const h=KB.held.get(code);if(!h)return;KB.held.delete(code);paintKb();keyNote(h.t,h.n,0)}
+ const ns=d!=null?gridNotes(KEYS_BASE+12*KB.oct,d):[clamp(KEYS_BASE+12*KB.oct+k)],n=ns[0];if(n==null)return;if(!kbAnyHeld())kbFollow(n);KB.held.set(e.code,{t,n,ns});paintKb();ns.forEach(x=>keyNote(t,x,KB.vel))}
+function homeUp(code){const h=KB.held.get(code);if(!h)return;KB.held.delete(code);paintKb();const on=new Set([...KB.held.values()].flatMap(x=>x.t===h.t?x.ns:[]));h.ns.forEach(n=>{if(!on.has(n))keyNote(h.t,n,0)})}
 /* a host plays the machine (the note intent: pitch in semitones from KEYS_BASE, C3); the example only shows the track's lamp */
 /* a click on a track's name plays it once, while the machine stands */
 function hearTrack(t){if(S.playing||S.rec||!trk(t)||isMidiT(t)||!Keys.free())return;const n=clamp(KEYS_BASE+12*KB.oct);keyNote(t,n,KB.vel);setTimeout(()=>keyNote(t,n,0),350)}
@@ -142,7 +142,7 @@ Keys.bind({id:"octave-down",scope:"any",keys:["Z"],group:"Playing",hidden:true,f
 Keys.bind({id:"octave-up",scope:"any",keys:["X"],group:"Playing",hidden:true,field:true,when:kbOn,run:()=>kbOct(1),does:""});
 Keys.bind({id:"velocity-down",scope:"any",keys:["C"],group:"Playing",hidden:true,field:true,when:kbOn,run:()=>kbVel(-1),does:""});
 Keys.bind({id:"velocity-up",scope:"any",keys:["V"],group:"Playing",hidden:true,field:true,when:kbOn,run:()=>kbVel(1),does:""});
-Keys.bind({id:"piano-white",short:"Play",scope:"any",notes:"C D E F G A B C D",keys:["A S D F G H J K L"],group:"Playing",does:"Play the selected synth track: white keys C D E F G A B C D, real notes on its MIDI channel, from any workspace. While live recording the machine records them"});
+Keys.bind({id:"piano-white",short:"Play",scope:"any",notes:"C D E F G A B C D",keys:["A S D F G H J K L"],group:"Playing",does:"Play the selected synth track: white keys C D E F G A B C D (with the scale grid on Perform: the notes of its scale), real notes on its MIDI channel, from any workspace. While live recording the machine records them"});
 Keys.bind({id:"piano-black",short:"Play",scope:"any",notes:"C♯ D♯ F♯ G♯ A♯ C♯ D♯",keys:["W E T Y U O P"],group:"Playing",does:"The black keys above them: C♯ D♯ F♯ G♯ A♯ C♯ D♯, so the two rows play every semitone"});
 Keys.bind({id:"octave",short:"Oct − / Oct +",scope:"any",keys:["Z","X"],group:"Playing",does:()=>`Octave down / up, −4 to +6: every note 0-127 (now ${KB.oct>0?"+":""}${KB.oct}: A is ${noteName(KEYS_BASE+12*KB.oct)}, MIDI ${KEYS_BASE+12*KB.oct}). Perform: the Octave stepper moves the on-screen keyboard over the same notes`});
 Keys.bind({id:"velocity",short:"Vel − / Vel +",scope:"any",keys:["C","V"],group:"Playing",does:()=>`Velocity down / up: 20 40 60 80 100 127 (now ${KB.vel})`});

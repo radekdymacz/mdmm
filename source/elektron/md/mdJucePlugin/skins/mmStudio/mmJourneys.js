@@ -1326,6 +1326,22 @@ const MmJourneys = (() => {
 		],
 		async tidy(u) { u.click('[data-set="songpick"] button[data-v="pattern"]'); await sleep(400); }
 	};
+	/* the scale grid (deskScales.js): the pads play the scale on the track in focus, the letter keys follow, Chord is POLY */
+	const scaleGrid = {
+		name: "mm-scale-grid", proves: [],
+		steps: [
+			go("perform"),
+			{ say: "Scale: pads in the keyboard's place, every one a note of the scale", act: async u => { u.click('[data-pmode="normal"]'); await sleep(500); if (!GRID.on) u.click('[data-kbgrid="on"]'); await sleep(300); gridPick("kgroot", "0"); gridPick("kgscale", "Minor"); },
+				screen: () => { const n = $all("#kbgrid [data-key]"); return ok(!$1("#kb") && n.length >= 36 && n.every(b => [0, 2, 3, 5, 7, 8, 10].includes(+b.dataset.key % 12)), n.length + " pads"); }, within: 4000 },
+			{ say: "hold the third pad: it is lit and sounds until it is let go", act: async (u, c) => {
+				const b = $1('#kbgrid [data-d="2"]'), ev = (el, t) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 61, button: 0, buttons: 1 }));
+				ev(b, "pointerdown"); await sleep(150); c.held = [...GRID.held.values()].map(h => h.ns.join()).join(); c.key = b.dataset.key; ev(document, "pointerup"); await sleep(150); c.left = GRID.held.size; },
+				screen: c => ok(c.held === c.key && !c.left, JSON.stringify([c.held, c.key, c.left])) },
+			{ say: "Chord: POLY, a pad is three notes; Scale again: the keyboard is back", act: async (u, c) => { u.click('[data-kbgrid="chord"]'); await sleep(900); c.mode = S().mode; c.n = gridNotes(48, 0).length; c.max = polyN(); u.click('[data-kbgrid="on"]'); await sleep(700); c.after = S().mode; },
+				screen: c => ok(c.mode === "poly" && c.n === Math.min(3, c.max) && c.after === "normal" && !!$1("#kb"), JSON.stringify(c)), within: 4000 }
+		],
+		async tidy(u) { if (GRID.on) u.click('[data-kbgrid="on"]'); await sleep(200); if (S().mode !== "normal") u.click('[data-pmode="normal"]'); }
+	};
 	/* the mute pads (deskMutes.js): a tap mutes, a held pad is a solo for as long as it is held, On the bar waits for the pattern's end */
 	const mutePads = {
 		name: "mm-mute-pads", proves: [],
@@ -5059,7 +5075,7 @@ const MmJourneys = (() => {
 	};
 	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
-		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, scaleGrid, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
 		valueKeys, lfoFollows, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,

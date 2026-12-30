@@ -1916,6 +1916,35 @@ const MutePads = (() => {
 })();
 if (typeof module !== "undefined") module.exports = { MutePads }; else window.MutePads = MutePads;
 
+/* ---- shared/deskScales.js ---- */
+"use strict";
+/* The scale grid (1.0): every pad is a note of the chosen scale, a row up is a fourth higher. The scales, the key and the
+   places are the phone version's (web/phone/phoneModel.js SCALES, phonePages.js deg / notesOf), so what the fingers learn on
+   one works on the other; deskScalesTest.js holds the two together. d: a pad's place in the scale, 0 the key note at the
+   lower left. The letter keys follow: A S D F G H J K L are the places from the key note up, W E T Y U O P the same places an
+   octave higher. Pure, no page. ES2020. */
+const Scales = (() => {
+	const ALL = { Minor: [0, 2, 3, 5, 7, 8, 10], Major: [0, 2, 4, 5, 7, 9, 11], Dorian: [0, 2, 3, 5, 7, 9, 10], Phrygian: [0, 1, 3, 5, 7, 8, 10], Lydian: [0, 2, 4, 6, 7, 9, 11], Harmonic: [0, 2, 3, 5, 7, 8, 11],
+		"Minor 5": [0, 3, 5, 7, 10], "Major 5": [0, 2, 4, 7, 9], Blues: [0, 3, 5, 6, 7, 10], "All notes": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] };
+	const SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"], FLAT = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+	const flat = (root, scale) => [5, 10, 3, 8, 1].includes((root + ({ Major: 0, Lydian: 7, Dorian: 10, Phrygian: 8, "Major 5": 0 }[scale] ?? 3)) % 12);
+	const names = (root, scale) => flat(root, scale) ? FLAT : SHARP;
+	const mod = (d, L) => ((d % L) + L) % L;
+	const note = (g, base, d) => { const a = ALL[g.scale], L = a.length; return base + g.root + 12 * Math.floor(d / L) + a[mod(d, L)]; };
+	/* the notes a pad plays: one, or a chord of three in the scale; those over the top of MIDI are left out */
+	const notes = (g, base, d) => { const L = ALL[g.scale].length; return (g.chord ? L === 12 ? [0, 4, 7] : L < 7 ? [0, 2, 3] : [0, 2, 4] : [0]).map(i => note(g, base, d + i)).filter(n => n >= 0 && n <= 127); };
+	const rowUp = scale => { const L = ALL[scale].length; return L === 12 ? 5 : L >= 7 ? 3 : 2; };
+	/* the pads, top row first: {d, n, kind} kind "root", "fifth" or "" */
+	const cells = (g, base, cols, rows) => { const a = ALL[g.scale], up = rowUp(g.scale), out = [];
+		for (let y = rows - 1; y >= 0; y--) for (let x = 0; x < cols; x++) { const d = y * up + x, i = a[d % a.length]; out.push({ d, n: note(g, base, d), kind: i === 0 ? "root" : i === 7 ? "fifth" : "" }); }
+		return out; };
+	const LOW = ["A", "S", "D", "F", "G", "H", "J", "K", "L"], HIGH = ["W", "E", "T", "Y", "U", "O", "P"];
+	const letter = (scale, k) => { const i = LOW.indexOf(k), j = HIGH.indexOf(k); return i >= 0 ? i : j >= 0 ? ALL[scale].length + j : null; };
+	const valid = g => ({ on: !!(g && g.on), root: g && Number.isInteger(g.root) && g.root >= 0 && g.root < 12 ? g.root : 0, scale: g && ALL[g.scale] ? g.scale : "Minor", chord: false });
+	return { ALL, names, note, notes, rowUp, cells, letter, valid };
+})();
+if (typeof module !== "undefined") module.exports = { Scales };
+
 /* ---- shared/deskShelf.js ---- */
 "use strict";
 /* The shelf (1.0, from Native Groovebox's Live tray), both editors: a strip that opens under the top bar with one bank of
@@ -4755,7 +4784,7 @@ S.rollHov=null;
 const rollRow=(c,G,e)=>{const n=G.lo+G.rows-1-Math.floor((G.at(e).y-G.top)/G.rh);return n>=G.lo&&n<=G.hi?n:null};
 const onKeys=(c,G,e)=>G.at(e).x<G.firstX-1.5;
 /* I-051: the roll's keys are lit as the Perform keyboard's: while held by the mouse, the computer keyboard or a MIDI keyboard */
-function rollLit(t){const l=new Set();if(rollDrag?.mode==="key"&&rollDrag.n!=null)l.add(rollDrag.n);for(const h of KB.held.values())if(h.t===t)l.add(h.n);KBLIT.midi.forEach(n=>l.add(n));return l}
+function rollLit(t){const l=new Set();if(rollDrag?.mode==="key"&&rollDrag.n!=null)l.add(rollDrag.n);for(const h of KB.held.values())if(h.t===t)h.ns.forEach(n=>l.add(n));KBLIT.midi.forEach(n=>l.add(n));return l}
 /* a note drawn, or dragged to another pitch or step, sounds while the machine stands (it plays the notes itself while it
    runs); one at a time, until the button comes up */
 let rollTone=null;
@@ -5038,10 +5067,10 @@ function keyVel(v,d){const up=KEYS_VELS.find(x=>x>v),down=[...KEYS_VELS].reverse
 /* the keys that play and act on tracks: no dialog or panel open, no text field focused (the one rule of both editors, deskKeys.js) */
 function kbOn(){return Keys.free()}
 function kbTell(k,t){if(KB.told.has(k))return;KB.told.add(k);toast(t)}
-function homeDown(e){if(e.repeat||KB.held.has(e.code))return;const t=S.sel,k=KEYS_PIANO[e.code.replace(/^Key/,"")];if(k==null)return;
+function homeDown(e){if(e.repeat||KB.held.has(e.code))return;const t=S.sel,L=e.code.replace(/^Key/,""),d=gridOn()?Scales.letter(GRID.scale,L):null,k=KEYS_PIANO[L];if(k==null)return;
  if(isMidiT(t)){kbTell("midi","The keys play the synth tracks: a MIDI track's notes go to the MIDI OUT only.");return}
- const n=clamp(KEYS_BASE+12*KB.oct+k);if(!kbAnyHeld())kbFollow(n);KB.held.set(e.code,{t,n});paintKb();keyNote(t,n,KB.vel)}
-function homeUp(code){const h=KB.held.get(code);if(!h)return;KB.held.delete(code);paintKb();keyNote(h.t,h.n,0)}
+ const ns=d!=null?gridNotes(KEYS_BASE+12*KB.oct,d):[clamp(KEYS_BASE+12*KB.oct+k)],n=ns[0];if(n==null)return;if(!kbAnyHeld())kbFollow(n);KB.held.set(e.code,{t,n,ns});paintKb();ns.forEach(x=>keyNote(t,x,KB.vel))}
+function homeUp(code){const h=KB.held.get(code);if(!h)return;KB.held.delete(code);paintKb();const on=new Set([...KB.held.values()].flatMap(x=>x.t===h.t?x.ns:[]));h.ns.forEach(n=>{if(!on.has(n))keyNote(h.t,n,0)})}
 /* a host plays the machine (the note intent: pitch in semitones from KEYS_BASE, C3); the example only shows the track's lamp */
 /* a click on a track's name plays it once, while the machine stands */
 function hearTrack(t){if(S.playing||S.rec||!trk(t)||isMidiT(t)||!Keys.free())return;const n=clamp(KEYS_BASE+12*KB.oct);keyNote(t,n,KB.vel);setTimeout(()=>keyNote(t,n,0),350)}
@@ -5060,7 +5089,7 @@ Keys.bind({id:"octave-down",scope:"any",keys:["Z"],group:"Playing",hidden:true,f
 Keys.bind({id:"octave-up",scope:"any",keys:["X"],group:"Playing",hidden:true,field:true,when:kbOn,run:()=>kbOct(1),does:""});
 Keys.bind({id:"velocity-down",scope:"any",keys:["C"],group:"Playing",hidden:true,field:true,when:kbOn,run:()=>kbVel(-1),does:""});
 Keys.bind({id:"velocity-up",scope:"any",keys:["V"],group:"Playing",hidden:true,field:true,when:kbOn,run:()=>kbVel(1),does:""});
-Keys.bind({id:"piano-white",short:"Play",scope:"any",notes:"C D E F G A B C D",keys:["A S D F G H J K L"],group:"Playing",does:"Play the selected synth track: white keys C D E F G A B C D, real notes on its MIDI channel, from any workspace. While live recording the machine records them"});
+Keys.bind({id:"piano-white",short:"Play",scope:"any",notes:"C D E F G A B C D",keys:["A S D F G H J K L"],group:"Playing",does:"Play the selected synth track: white keys C D E F G A B C D (with the scale grid on Perform: the notes of its scale), real notes on its MIDI channel, from any workspace. While live recording the machine records them"});
 Keys.bind({id:"piano-black",short:"Play",scope:"any",notes:"C♯ D♯ F♯ G♯ A♯ C♯ D♯",keys:["W E T Y U O P"],group:"Playing",does:"The black keys above them: C♯ D♯ F♯ G♯ A♯ C♯ D♯, so the two rows play every semitone"});
 Keys.bind({id:"octave",short:"Oct − / Oct +",scope:"any",keys:["Z","X"],group:"Playing",does:()=>`Octave down / up, −4 to +6: every note 0-127 (now ${KB.oct>0?"+":""}${KB.oct}: A is ${noteName(KEYS_BASE+12*KB.oct)}, MIDI ${KEYS_BASE+12*KB.oct}). Perform: the Octave stepper moves the on-screen keyboard over the same notes`});
 Keys.bind({id:"velocity",short:"Vel − / Vel +",scope:"any",keys:["C","V"],group:"Playing",does:()=>`Velocity down / up: 20 40 60 80 100 127 (now ${KB.vel})`});
@@ -6419,6 +6448,8 @@ ED.menv={draw(g,W,H){const G=menvGeo(W,H),ink=cssv("--ink");grid(g,W,H);
   {x:G.rx,y:G.inf?G.y(G.s):G.y(0),k:G.inf?"REL ∞":"REL",drag:x=>{const v=(x-G.hx)/G.M.r*126;e.REL=v>=126.5?127:clamp(Math.round(v),0,126)}}]}};
 const ASG_SAY={"JOY RL":"Tabletop: pitch bend. MIRR off = right only.","JOY U":"Tabletop: mod wheel (CC 1).","JOY D":"Tabletop: breath controller (CC 2).",VEL:"Velocity from the keys. The sequencer always plays velocity 100.",KEY:"Follows the last key: low for C-1, near max for C-8."};
 function asgT(){return sideT(S.sel,false)}
+function gridKeys(){const on=gridOn(),ch=GRID.chord&&S.mode==="poly";
+ return`<span class="keyrow gridkeys"><button class="lkey" data-kbgrid="on" aria-pressed="${on}" title="Scale grid: every pad is a note of the scale, a row up is a fourth higher. The letter keys play the same scale: A to L from the key note, W to P an octave higher."><i class="led"></i>${rowIcon("pads")}Scale</button>${on?`<select id="kgroot" aria-label="Key">${Scales.names(GRID.root,GRID.scale).map((n,i)=>opt(i,n,GRID.root)).join("")}</select><select id="kgscale" aria-label="Scale">${Object.keys(Scales.ALL).map(n=>opt(n,n,GRID.scale)).join("")}</select><button class="lkey" data-kbgrid="chord" aria-pressed="${ch}" title="Chord: a pad plays three notes of the scale. ${more()?`They sound on tracks that are free in this pattern (${polyN()} now); the other tracks play on.`:"This is POLY: the other tracks are silent."}"><i class="led"></i>Chord</button>`:""}</span>`}
 function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tracks[t],A=tr.assign,rows=A.tabs[S.asTab];
  const mtCtl=S.mode==="multi"?`<span class="seg" data-set="mtmode">${MTM.map((m,i)=>`<button data-v="${i}" aria-pressed="${S.multi.mode===i}">${m}</button>`).join("")}</span>
    ${S.multi.mode===1?`<span class="stepper"><span class="ilab">Upper from</span><button data-strk="-1">−</button><b class="mono">T${S.multi.splitTrack}</b><button data-strk="1">+</button></span>`:""}
@@ -6450,11 +6481,12 @@ function renderPerform(){const pm=PMODES.find(p=>p[0]===S.mode),t=asgT(),tr=S.tr
    <section class="card trkcard"><div class="padcol">${padH}</div><div class="asgcol"><header><h3>${joy?"Joystick · assign":"Assign"}</h3>${scope(`${tLabel(t)} · ${shortM(tr.m)}`,"These settings belong to the selected track")}${SecKeys.some("copy", "clear", "paste")}</header>${selTrack}${tabsH}${rowsH}${extrasH}</div></section>
    <div class="perfside">${mutesH}${menvH}</div></div>`;
  const kbBar=`<div class="kbcard kbtitle${S.mode==="map"?" mapsum":""}"><h3>Keyboard</h3>${helpDot(kbSay,"kbhint")}<span class="keyrow">${PMODES.map(([k,n])=>`<button class="lkey" data-pmode="${k}" aria-pressed="${S.mode===k}"><i class="led"></i>${n}</button>`).join("")}</span>${mtCtl}${S.mode==="map"?`<button data-mapopen="1" id="mapopen" title="GLOBAL › CONTROL › MULTIMAP EDIT, stored in the global slot: ${S.mmap.length} ranges, shown as bands above the keys. The table opens in its own window.">Edit Multi map…</button>`:""}
+   ${S.mode==="normal"||S.mode==="poly"?gridKeys():""}
    <button class="lkey kbfollow" data-kbfollow="1" aria-pressed="${S.kbFollow}" aria-label="Follow" title="Follow: the keyboard moves to the octave of a note you play outside it: from a MIDI keyboard or the computer keys, never from a click on the keys, and not while another key is held."><i class="led"></i>${rowIcon("follow")}</button><span class="stepper"><span class="ilab">Octave</span><button data-kboct="-1" aria-label="Octave down"${S.kbOct<=KBOCT[0]?" disabled":""}>−</button><b class="mono">${noteName(kbRange()[0])}</b><button data-kboct="1" aria-label="Octave up"${S.kbOct>=KBOCT[1]?" disabled":""}>+</button></span></div>`;
  $("#main").innerHTML=`<div class="perf ${S.mode==="map"?"map":""}">
   ${upper}
   <div class="kbsec">${kbBar}
-  <div class="kbwrap">${S.mode==="map"?`<div class="mapbands">${mapBands()}</div>`:""}<div class="kb" id="kb">${renderKb()}</div>
+  <div class="kbwrap">${S.mode==="map"?`<div class="mapbands">${mapBands()}</div>`:""}${gridOn()?gridHtml():`<div class="kb" id="kb">${renderKb()}</div>`}
    <div class="trklamps${more()?" sixteen":""}" id="trklamps">${S.tracks.map((x,i)=>{const p=S.mode==="poly";return`<span${p?` class="${i===t?"polyt":more()?"":"polyoff"}" title="${i===t?polyN()+" voices in POLY":more()?"Plays on":"Silent in POLY"}"`:""}><i class="led" data-lamp="${i}"></i>${tLabel(i)}${more()?"":" "+shortM(x.m)}${p&&i===t?`<em class="x6">×${polyN()}</em>`:""}</span>`}).join("")}<span class="hint" id="kbinfo" style="margin-left:auto"></span></div></div>
   </div></div>`;
  /* the cards keep their hints in view (tipify went with the Sound page's groups) */
@@ -6478,18 +6510,41 @@ function openMap(){if(S.mode!=="map")return;MAPOPEN=true;drawMapDlg()}
 function closeMap(){MAPOPEN=false;const pop=$("#mappop");if(pop){pop.hidden=true;pop.innerHTML=""}}
 document.addEventListener("click",e=>{if(e.target.closest?.("[data-mapopen]")){openMap();return}if(e.target.closest?.("[data-mapclose]"))closeMap()});
 let kbDown=null,lampT={};
+/* The scale grid in the keyboard's place (shared/deskScales.js), in AUTO TRACK and POLY, where the keys play one track.
+   Every pointer holds its own pad. Chord is POLY: a track alone plays one note at a time. The letter keys follow it. */
+const GRID={on:false,root:0,scale:"Minor",chord:false,held:new Map()},GRID_COLS=12;
+const gridOn=()=>GRID.on&&(S.mode==="normal"||S.mode==="poly");
+const gridNotes=(base,d)=>Scales.notes({...GRID,chord:GRID.chord&&S.mode==="poly"},base,d).slice(0,S.mode==="poly"?polyN():1);
+function gridHtml(){const rows=innerHeight<820?3:4;
+ return`<div class="kbgrid" id="kbgrid" role="group" aria-label="Scale grid" style="grid-template-columns:repeat(${GRID_COLS},minmax(0,1fr));grid-template-rows:repeat(${rows},minmax(0,1fr))">${Scales.cells(GRID,kbRange()[0],GRID_COLS,rows).filter(c=>c.n<=127).map(c=>`<button type="button" class="${c.kind+kbLit(c.n)}" data-d="${c.d}" data-key="${c.n}" aria-label="${gridName(c.n)}">${gridName(c.n)}</button>`).join("")}</div>`}
+const gridName=n=>Scales.names(GRID.root,GRID.scale)[n%12]+(n%12===GRID.root?Math.floor(n/12)-1:"");
+function gridPlay(id,d){const h=GRID.held.get(id);if(h&&h.d===d)return;gridStop(id);const t=asgT(),ns=gridNotes(kbRange()[0],d);if(!ns.length)return;
+ GRID.held.set(id,{d,t,ns});ns.forEach(n=>keyNote(t,n,100));paintKb();const el=$("#kbinfo");if(el)el.textContent=`${tLabel(t)} ${ns.map(gridName).join(" ")}`}
+function gridStop(id){const h=GRID.held.get(id);if(!h)return;GRID.held.delete(id);const on=new Set([...GRID.held.values()].flatMap(x=>x.t===h.t?x.ns:[]));h.ns.forEach(n=>{if(!on.has(n))keyNote(h.t,n,0)});paintKb()}
+const gridStopAll=()=>[...GRID.held.keys()].forEach(gridStop);
+document.addEventListener("pointerdown",e=>{const b=e.target.closest?.("#kbgrid [data-d]");if(!b||e.button>0||e.ctrlKey)return;e.preventDefault();gridPlay(e.pointerId,+b.dataset.d);b.releasePointerCapture?.(e.pointerId)});
+document.addEventListener("pointermove",e=>{if(!GRID.held.has(e.pointerId))return;if(e.pointerType==="mouse"&&!e.buttons){gridStop(e.pointerId);return}
+ const b=document.elementFromPoint(e.clientX,e.clientY)?.closest("#kbgrid [data-d]");if(b)gridPlay(e.pointerId,+b.dataset.d)});
+for(const ev of ["pointerup","pointercancel"])document.addEventListener(ev,e=>gridStop(e.pointerId));
+addEventListener("blur",gridStopAll);
+/* the grid's own keys: on, the chord (POLY and back) */
+document.addEventListener("click",e=>{const b=e.target.closest?.("[data-kbgrid]");if(!b)return;[...KB.held.keys()].forEach(homeUp);gridStopAll();
+ if(b.dataset.kbgrid==="on"){GRID.on=!GRID.on;if(!GRID.on&&GRID.chord&&S.mode==="poly")gridChord(false);perfPrefs();render();return}
+ gridChord(!(GRID.chord&&S.mode==="poly"))});
+function gridChord(on){GRID.chord=on;if((S.mode==="poly")!==on)document.querySelector(`[data-pmode="${on?"poly":"normal"}"]`)?.click();else render()}
+function gridPick(id,v){gridStopAll();if(id==="kgroot")GRID.root=+v;else GRID.scale=v;perfPrefs();render()}
 function flashTracks(ts){ts.forEach(i=>{const l=$(`[data-lamp="${i}"]`);if(!l)return;l.classList.add("on");clearTimeout(lampT[i]);lampT[i]=setTimeout(()=>l.classList.remove("on"),160)})}
 /* B-062, I-002: the keys lit, one state the keyboard is drawn from (so a render during a hold keeps it): dn the key the
    mouse holds and those the computer keyboard holds (KB.held), mi those a MIDI keyboard holds (the plug-in's midiHeld) */
 const KBLIT={mouse:null,midi:new Set()};
-function kbLit(n){return(KBLIT.mouse===n||[...KB.held.values()].some(h=>h.n===n)?" dn":"")+(KBLIT.midi.has(n)?" mi":"")}
-function paintKb(){$$("canvas.roll[data-big]").forEach(drawEd);$$(".kb [data-key]").forEach(k=>{const c=kbLit(+k.dataset.key);k.classList.toggle("dn",c.includes("dn"));k.classList.toggle("mi",c.includes("mi"))})}
+function kbLit(n){return(KBLIT.mouse===n||[...KB.held.values()].some(h=>h.n===n||h.ns?.includes(n))||[...GRID.held.values()].some(h=>h.ns.includes(n))?" dn":"")+(KBLIT.midi.has(n)?" mi":"")}
+function paintKb(){$$("canvas.roll[data-big]").forEach(drawEd);$$(".kb [data-key],.kbgrid [data-key]").forEach(k=>{const c=kbLit(+k.dataset.key);k.classList.toggle("dn",c.includes("dn"));k.classList.toggle("mi",c.includes("mi"))})}
 /* I-062: the keyboard follows the octave of a played note. Rules: only a note outside the four octaves shown moves it
    (the new range has the note's octave second, so the neighbours stay in view; a manual + / - works as before), only
    when no other key is held (mouse, computer keys, MIDI), so the keys under the fingers never jump, and a click on
    the keys never moves it. kbFollowOct is the pure rule. */
 function kbFollowOct(n,cur){const lo=12*(cur+1);if(n>=lo&&n<=Math.min(lo+47,KB_HI))return cur;return clamp(Math.floor(n/12)-2,KBOCT[0],KBOCT[1])}
-const kbAnyHeld=()=>KBLIT.mouse!=null||KB.held.size>0||KBLIT.midi.size>0;
+const kbAnyHeld=()=>KBLIT.mouse!=null||GRID.held.size>0||KB.held.size>0||KBLIT.midi.size>0;
 function kbFollow(n){if(!S.kbFollow)return false;const o=kbFollowOct(n,S.kbOct);if(o===S.kbOct)return false;S.kbOct=o;if(S.ws==="perform")render();return true}
 function setMidiHeld(notes){const was=kbAnyHeld();KBLIT.midi=new Set(notes||[]);if(!was&&KBLIT.midi.size)kbFollow(Math.min(...KBLIT.midi));paintKb()}
 /* a key shown held by the mouse (null: none) and the keyboard's info line (null: unchanged) */
@@ -6511,8 +6566,8 @@ function playKey(n){if(HOST.playKey)return HOST.playKey(n);setKeyDown(n,null);le
 const JX_TICK=33;
 let jxTimer=null,jxTarget=null,jxTrack=null;
 (()=>{let v=null;try{v=JSON.parse(localStorage.getItem("mmeditor.perform")||"null")}catch(_){}
- if(v&&typeof v==="object"){if(typeof v.follow==="boolean")S.kbFollow=v.follow;if(v.speed>=1&&v.speed<=10)S.jx.speed=Math.round(v.speed);if(v.reg)S.jx.reg=jxNormReg(v.reg)}})();
-function perfPrefs(){try{localStorage.setItem("mmeditor.perform",JSON.stringify({follow:S.kbFollow,speed:S.jx.speed,reg:S.jx.reg}))}catch(_){}}
+ if(v&&typeof v==="object"){Object.assign(GRID,Scales.valid(v.grid));if(typeof v.follow==="boolean")S.kbFollow=v.follow;if(v.speed>=1&&v.speed<=10)S.jx.speed=Math.round(v.speed);if(v.reg)S.jx.reg=jxNormReg(v.reg)}})();
+function perfPrefs(){try{localStorage.setItem("mmeditor.perform",JSON.stringify({grid:{on:GRID.on,root:GRID.root,scale:GRID.scale},follow:S.kbFollow,speed:S.jx.speed,reg:S.jx.reg}))}catch(_){}}
 /* a region: ordered corners, inside the field, at least 0.1 wide and high (a point is a stick that never moves: HOLD does that) */
 function jxNormReg(r){const c=v=>clamp(+v||0,-1,1);let x0=c(r.x0),x1=c(r.x1),y0=c(r.y0),y1=c(r.y1);if(x0>x1)[x0,x1]=[x1,x0];if(y0>y1)[y0,y1]=[y1,y0];
  if(x1-x0<.1){const m=clamp((x0+x1)/2,-.95,.95);x0=m-.05;x1=m+.05}if(y1-y0<.1){const m=clamp((y0+y1)/2,-.95,.95);y0=m-.05;y1=m+.05}return{x0,y0,x1,y1}}
@@ -7993,7 +8048,7 @@ document.addEventListener("click",e=>{
  if(e.target.closest("#rec")){if(e.shiftKey||stepOn()){stepRecord();return}if(HOST.record)return HOST.record();S.rec=!S.rec;renderTop();if(S.rec)toast("GRID RECORD on. On the machine: hold a trig to see its note, turn a knob to lock it. Here: just click and draw.");return}
  if(e.target.closest("#patPrev")){goPattern((S.queued??S.pat)-1);return}
  if(e.target.closest("#patNext")){goPattern((S.queued??S.pat)+1);return}});
-document.addEventListener("change",e=>{const id=e.target.id,v=e.target.value,tr=trk(S.sel);
+document.addEventListener("change",e=>{if(["kgroot","kgscale"].includes(e.target.id)){gridPick(e.target.id,e.target.value);return}const id=e.target.id,v=e.target.value,tr=trk(S.sel);
  if(id==="romfile"){checkRom(e.target.files[0]);return}
  if(id==="engsel"){const btn=document.querySelector(".lcdeng");if(v==="global"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;openGlobal();return}if(v==="audio"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;openAudio();return}if(v==="rom"){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(HOST.romManage)HOST.romManage();else firstRun();return}
   if(v==="import"||v==="export"||v==="reset"||v.startsWith("file-")){e.target.value=S.engine;btn.querySelector("span").textContent=e.target.selectedOptions[0].text;if(!Files.menu(v))Syx.menu(v);return}

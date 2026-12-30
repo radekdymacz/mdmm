@@ -2234,7 +2234,7 @@
 			],
 			"mod": "",
 			"group": "Playing",
-			"does": "Play the selected synth track: white keys C D E F G A B C D, real notes on its MIDI channel, from any workspace. While live recording the machine records them",
+			"does": "Play the selected synth track: white keys C D E F G A B C D (with the scale grid on Perform: the notes of its scale), real notes on its MIDI channel, from any workspace. While live recording the machine records them",
 			"short": "Play",
 			"notes": "C D E F G A B C D"
 		},

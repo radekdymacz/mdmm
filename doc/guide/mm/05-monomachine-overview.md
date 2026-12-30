@@ -57,6 +57,18 @@ NOTE: Over a MIDI cable the editor cannot press [TRACK]. Press it on the machine
 
 On the built-in engine, which has 16 tracks, the other tracks play on. A chord uses the tracks that have no notes in the pattern, 7 to 16 first, with the sound of the poly track; the sounds of those tracks in the kit stay as they are. A chord has up to six notes, fewer when fewer tracks are free. The × number on the poly track says how many.
 
+### The scale grid
+
+The scale grid puts pads in the place of the keyboard. Every pad is a note of one scale, so no pad sounds wrong.
+
+1. Click **Perform**. In the **Keyboard** bar, click **Scale**.
+2. Choose the key and the scale beside it. The key note has a red line. A pad one row up is a fourth higher.
+3. Play the pads. Drag over them to go from note to note.
+4. Play the letter keys. [A] to [L] are the notes of the scale from the key note up. [W] to [P] are the same notes an octave higher.
+5. Click **Chord**. A pad now plays three notes of the scale. This is poly mode, so on our own engine the chord sounds on tracks that are free in the pattern, and the other tracks play on. With the machine's ROM the other tracks are silent.
+
+Click **Scale** again to bring the keyboard back. The grid is there in **Auto track** and **Poly**.
+
 ## MULTI TRIG MODE
 <!-- rows: MM-088 @64cd90 -->
 
