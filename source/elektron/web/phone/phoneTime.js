@@ -26,7 +26,7 @@ const Time = {
 	start(bpm) {
 		const ms = 60000 / bpm, now = performance.now(); this.from = now; this.until = now + 4 * ms + 30;
 		this.beats.forEach(clearTimeout); this.beats = [4, 3, 2, 1].map((n, i) => setTimeout(() => { say(`RECORDING IN ${n}`, true); }, i * ms));
-		this.beats.push(setTimeout(() => { Lcd.clear(); }, 4 * ms));
+		this.beats.push(setTimeout(() => { say("RECORDING"); }, 4 * ms));
 		paint();
 	},
 	/* the wait is given up: what was held goes in, and the stop right after it */

@@ -1480,6 +1480,27 @@ fs.mkdirSync(SHOTS, { recursive: true });
       const odd = words.join("\n").match(/0x[0-9A-F]{2}|NOT VERIFIED|plug-in/i);
       out["no page speaks of plug-ins, codes or what is not verified"] = !odd || odd[0];
       out["a desk's long note fits the display"] = Words.short("Chained: the machine plays them in this order from the pattern end, and loops").length <= 46 && Words.short("Bank A (SysEx 0x59). The plug-in waits") === "Bank A" || Words.short("Bank A (SysEx 0x59). The plug-in waits");
+      // the small points of the journey review
+      Acts.close(); Acts.mach("0"); Acts.top("seq"); await z(150);
+      {
+        const p = Array.from({ length: 128 }, (_, n) => n).find((n) => all((d) => d.pattern(n) && d.empty(n))), k0 = Beats.freeKit(0), kept = models[0].kitOf(p), empty = models[1].empty;
+        models[0].d.patterns[p].kit = k0; models[1].empty = function (n) { return n === p ? false : empty.call(this, n); };
+        out["a kit whose pattern has steps on the other machine only is not free"] = Beats.freeKit(0) !== k0; delete models[1].empty; models[0].d.patterns[p].kit = kept;
+      }
+      out["a mark on many steps is said"] = StepWords.many("accent", 8, true) === "ACCENT ON 8 STEPS" && StepWords.many("accent", 8, false) === "ACCENT OFF 8 STEPS" && StepWords.many("trig", 8, true) === "8 STEPS ON" && StepWords.one("slide", 5, true) === "SLIDE 6 ON";
+      Acts.tool("swing"); await z(60); out["Swing shows its amount beside it"] = !!document.querySelector('#page [data-a="openVal"][data-v="w"]'); Acts.tool("trig");
+      Acts.openStep(0); await z(60); Acts.at("-1"); await z(60); out["Done on a step goes back to the steps"] = U.top === "seq";
+      Acts.edit("pattern"); await z(60); say("COPIED"); out["an open sheet shows what the display says"] = document.querySelector("#over .msg").innerText === "COPIED"; Acts.close();
+      Acts.top("song"); await z(60); S().chain = null;
+      { Acts.chain(); Acts.pat("0"); Acts.pat("0"); const l = [...S().chain]; Acts.pat("16"); out["a chain takes each pattern once and one bank"] = l.join() === "0" && S().chain.join() === "0"; S().chain = null; }
+      Acts.page("arr"); S().row = 0; U.sheet = "row"; paint(); Acts.rowGrid(); await z(60);
+      { const was = Pages.rowPattern(), to = was === 1 ? 0 : 1; document.querySelector(`#over [data-a="rowTo"][data-v="${to}"]`).click(); out["a song row's pattern is chosen in the grid"] = await until(() => Pages.rowPattern() === to, 2000) && U.sheet === "row" && Song.one; }
+      Acts.close(); Acts.mach("1"); Acts.top("seq"); await z(200);
+      let shown = !!document.querySelector(".roll .rn");
+      for (const t of [0, 1]) { Acts.track(t); await z(200); const r = document.querySelector("#page [data-roll]"), b = r.getBoundingClientRect(), l = D().notes(t); if (l.length && !l.some((q) => { const x = 46 + q.s * 30 - r.scrollLeft, y = (Pages.TOP - q.n) * 28 - r.scrollTop; return x >= 0 && x < b.width && y > -28 && y < b.height; })) shown = false; }
+      out["the roll shows notes of the track, and counts the steps"] = shown;
+      Acts.sheet("machine"); Acts.soundTab("machines"); await z(100);
+      out["the Monomachine's machines say what they are"] = /Noise/.test(document.querySelector("#over").innerText); Acts.close();
       Acts.mach("0"); Acts.top("play");
       return out;
     });

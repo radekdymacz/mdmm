@@ -14,10 +14,11 @@ const Beats = {
 		return who.every(all);
 	},
 	freePattern(who, from) { return Array.from({ length: 127 }, (_, i) => (from + 1 + i) % 128).find(p => who.every(i => models[i].empty(p) && models[i].queued !== p)) ?? null; },
-	/* the first kit with no machine in it that no beat uses; its name doesn't count (free kits have odd ones) */
+	/* the first kit with no machine in it that no beat uses; its name doesn't count (free kits have odd ones). A beat is one on both
+	   machines: steps on the other one alone keep this one's kit too */
 	freeKit(i) {
 		const d = models[i], used = new Set([d.kit]);
-		for (let p = 0; p < 128; p++) if (!d.empty(p)) used.add(d.kitOf(p));
+		for (let p = 0; p < 128; p++) if (models.some(x => (x === d || x.pattern(p)) && !x.empty(p))) used.add(d.kitOf(p));
 		for (let k = 0; k < (d.mm ? 128 : 64); k++) if (!used.has(k) && d.kitEmpty(k)) return k;
 		return null;
 	},
@@ -153,7 +154,7 @@ const Beats = {
 	sound(j, what) {
 		const b = this.now, i = b.who[j], m = machines[i], c = { k: b.k[j], g: b.g[j], force: true };
 		if (what === "same" || what === -1) return m.send({ op: "kitCopyTo", from: b.fromKit[j], to: b.k[j], g: b.g[j], force: true, name: this.kitName(i, b.p, this.title(i, b.fromKit[j])) });
-		if (what === "empty") return m.send({ op: "kitClear", ...c });
+		if (what === "empty") return m.send({ op: "kitClear", ...c, name: patName(b.p) });
 		return m.send({ op: "kitStarter", ...c, set: what, name: this.kitName(i, b.p, this.sets(i)[what].name) });
 	},
 	title(i, k) { const x = models[i].d.kits[k]; return x ? x.name : ""; },

@@ -11,7 +11,7 @@ const NAMES = ["Machinedrum", "Monomachine"], calm = () => matchMedia("(prefers-
 
 /* the desktop editors' tables name knobs as they are; each machine's own choices on the screen live here */
 const fresh = mm => ({ tr: 0, sec: mm ? "flt" : "syn", sel: -1, lane: -1, at: -1, bar: 0, view: "steps", way: "pads", tool: "trig", roll: false, bend: false, lfo: 0, fx: 0, mx: -1, my: -1, trail: [], note: null, bank: -1, kits: -1, chain: null, rec: false,
-	root: 0, scale: "Minor", hex: false, chord: false, arp: false, rate: 1, oct: mm ? 3 : 0, roll0: null, row: 0 });
+	root: 0, scale: "Minor", hex: false, chord: false, arp: false, arpWay: 0, rate: 1, oct: mm ? 3 : 0, roll0: null, row: 0 });
 const U = { mach: 0, top: "play", page: "", sheet: "", drawer: "pats", menu: false, tabs: false, sync: true, click: false, count: false, first: false, onBar: false, soloKey: false, mix: "levels", quiet: [false, false], swiped: "", ms: [fresh(false), fresh(true)] };
 const machines = [], models = [];
 const S = () => U.ms[U.mach], D = () => models[U.mach], mc = () => machines[U.mach], isMM = () => U.mach === 1;
@@ -31,7 +31,7 @@ const landscape = () => innerWidth > innerHeight && innerHeight <= 560;
 
 /* choices that stay between visits (the music itself: phoneHost.js) */
 const Choices = {
-	keys: ["tr", "sec", "view", "way", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "rate", "oct"],
+	keys: ["tr", "sec", "view", "way", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "arpWay", "rate", "oct"],
 	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
 	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
 };
@@ -68,7 +68,7 @@ let queued = 0;
 function paint() { if (!queued) queued = requestAnimationFrame(() => { queued = 0; paintNow(); }); }
 function paintNow() {
 	const app = $("#app"), land = landscape();
-	const cls = [isMM() ? "mm" : "md", U.page && !land ? "inner" : "home", U.tabs ? "tabs" : "", land ? "land" : ""].filter(Boolean).join(" ");
+	const cls = [isMM() ? "mm" : "md", U.page && !land ? "inner" : "home", U.tabs ? "tabs" : "", land ? "land" : "", Keep.on && !recording() ? "keeping" : ""].filter(Boolean).join(" ");
 	if (app.className !== cls) { app.className = cls; Screen.colour(); }
 	const top = $("#top"), tc = U.page ? "in" : "home";
 	if (top.className !== tc) top.className = tc;
@@ -76,7 +76,7 @@ function paintNow() {
 	s.tr = clamp(s.tr, 0, d.tracks - 1);
 	put("#top", Pages.header());
 	put("#page", d.ready ? land ? Pages.wide() : Pages[U.page || U.top]() : `<p class="fill c" style="font:500 18px var(--sans)">Starting the ${NAMES[U.mach]}…</p>`);
-	put("#lcd", lcdHtml());
+	if (put("#lcd", lcdHtml())) Lcd.fit();
 	put("#tabs", Pages.tabs());
 	put("#round", `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${TABICON[U.top]}" fill="currentColor"/></svg>`);
 	put("#over", Pages.over());
@@ -109,19 +109,31 @@ const at = { x: null, y: null };	/* the last touch */
 const Lcd = {
 	text: "", timer: 0, held: false,
 	/* hold: while the finger is down; else it goes after two seconds */
-	say(t, hold) { this.text = t; clearTimeout(this.timer); this.held = !!hold; this.wide = 0; if (!hold) this.timer = setTimeout(() => this.clear(), 2000); put("#lcd", lcdHtml()); this.fit(); live(true); },
+	say(t, hold) { this.text = t; clearTimeout(this.timer); this.held = !!hold; this.wide = 0; if (!hold) this.timer = setTimeout(() => this.clear(), 2000); put("#lcd", lcdHtml()); this.fit(); if (U.sheet) put("#over", Pages.over()); live(true); },
 	/* one line if it fits beside the keys, else two small ones, else as small as it takes */
 	wide: 0,
-	fit() { const e = $("#lcd .ms"); if (!e || !this.text) return; const over = () => e.scrollWidth > e.clientWidth || e.scrollHeight > 34; for (let n = 1; n < 4 && over(); n++) { this.wide = n; put("#lcd", lcdHtml()); } },
+	fit() { const e = $("#lcd .ms"), k = $("#lcd [data-d=kits]"); if (k) { k.style.fontSize = ""; for (let n = 11; n > 8 && k.scrollWidth > k.clientWidth; n--) k.style.fontSize = n + "px"; } if (!e || !this.text) return; const over = () => e.scrollWidth > e.clientWidth || e.scrollHeight > 34; for (let n = this.wide + 1; n < 4 && over(); n++) { this.wide = n; put("#lcd", lcdHtml()); } },
 	letGo() { if (this.held) this.say(this.text); },
 	clear() { clearTimeout(this.timer); if (this.text) { this.text = ""; this.held = false; paint(); } }
 };
 const say = (t, hold) => Lcd.say(t, hold);
+/* the two machines on different patterns: said once it lasts, not while one of them is a moment later */
+const Apart = {
+	since: 0,
+	get text() {
+		const [a, b] = models;
+		if (!U.sync || !a.ready || !b.ready || a.now === b.now || models.some(d => d.ahead || d.picked && d.picked.p !== d.now)) { this.since = 0; return ""; }
+		if (!this.since) { this.since = performance.now(); setTimeout(paint, 1200); }
+		return performance.now() - this.since < 1000 ? "" : `MD ${patName(a.now)}  MM ${patName(b.now)}`;
+	}
+};
+/* a mark at what has changes that are not saved */
+const unsaved = d => d.edited ? '<i class="ud" role="img" aria-label="changed, not saved"></i>' : "";
 function lcdHtml() {
 	const d = D(), s = S(), on = d.playing || Time.counting, q = d.queued;
 	const kit = d.kitName ? "K" + String(d.kit + 1).padStart(2, "0") + " " + d.kitName : "KIT " + (d.kit + 1);
 	const mid = Lcd.text ? `<span class="ms${["", " two", " two s", " two xs"][Lcd.wide || 0]}">${esc(Lcd.text)}</span>`
-		: `<span class="l1"><span data-d="pats">${patName(d.pat)}${d.songMode ? " S" : ""}</span><span class="bt"><i></i><i></i><i></i><i></i><span class="ps">--.--</span></span></span><span class="l2"><span data-d="kits">${d.pat !== d.now ? patName(d.now) + " STILL PLAYS" : q >= 0 && q !== d.pat ? "NEXT " + patName(q) : esc(kit)}</span><span data-d="time">${Math.round(d.bpm * 10) / 10} BPM</span></span>`;
+		: `<span class="l1"><span data-d="pats">${patName(d.pat)}${d.songMode ? " S" : ""}</span><span class="bt"><i></i><i></i><i></i><i></i><span class="ps">--.--</span></span></span><span class="l2"><span data-d="kits">${d.pat !== d.now ? patName(d.now) + " STILL PLAYS" : q >= 0 && q !== d.pat ? "NEXT " + patName(q) : Apart.text || unsaved(d) + esc(kit)}</span><span data-d="time">${Math.round(d.bpm * 10) / 10} BPM</span></span>`;
 	return `<button class="pl c" type="button" data-a="play" aria-label="${on ? "Stop" : "Play"}"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${on ? "M3 3h14v14H3z" : "M4 2 18 10 4 18z"}" fill="currentColor"/></svg></button>
 <button class="rc c${s.rec ? " on" : ""}" type="button" data-a="rec" aria-label="Record" aria-pressed="${s.rec}"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="currentColor"/></svg></button>
 ${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="Erase: hold it, and the track's hits go as they pass">${ico(K.erase, 20)}</button>` : ""}<button class="tx" type="button" data-a="display" aria-label="Pattern, kit and tempo">${mid}</button>`;
@@ -307,6 +319,13 @@ const Sync = {
 	},
 	/* patterns one after the other: on both machines where their lengths are the same: a chain holds each pattern once (the machines' rule), so the shorter one
 	   can't be repeated. A song's rows can do it */
+	/* the chain ends: a tapped pattern, or its key */
+	get chained() { return (this.both ? models : [D()]).some(d => d.chain); },
+	async unchain() {
+		const l = (this.both ? [0, 1] : [U.mach]).filter(i => models[i].chain);
+		await Promise.all(l.map(i => machines[i].send({ op: "chainClear" })));
+		for (let n = 0; n < 40 && l.some(i => models[i].chain); n++) await new Promise(ok => setTimeout(ok, 25));
+	},
 	async chain(l, sure) {
 		const c = { op: "chain", patterns: l.slice(0, 16), ...(sure ? { force: true } : {}) }, long = d => c.patterns.map(p => d.d.patterns[p] ? d.d.patterns[p].length : 0).join(), both = this.both && long(models[0]) === long(models[1]);
 		if (!sure && this.loses(both ? [0, 1] : [U.mach], c.patterns, () => this.chain(l, true))) return;
@@ -316,6 +335,7 @@ const Sync = {
 		say(this.both && !both ? `CHAIN ON THE ${NAMES[U.mach].toUpperCase()} ONLY: THE LENGTHS DIFFER. A SONG FITS THEM` : "CHAIN " + l.map(patName).slice(0, 4).join(" "));
 	},
 	async pattern(p, sure, at1) {
+		if (this.chained) await this.unchain();
 		/* the pattern that waits, tapped again: now (at1: now in any case) */
 		const now = D().playing && (at1 || D().queued === p), cmd = { op: "select", p, ...(sure ? { force: true } : {}) };
 		const pick = l => { for (const d of l) d.picked = { p, at: performance.now() }; };
@@ -404,6 +424,7 @@ function recNote(t, notes, from, ms) {
 	if (recording()) { const g = Take.id(); Time.after(() => d.putNote(t, Math.max(0, from), notes, len, g)); }
 	else for (const n of notes) Keep.add({ t, n, len, at: performance.now() - ms, ...(d.playing ? { s: from } : {}) });
 }
+const ARPS = ["Up", "Down", "Random"];
 const Arp = {
 	end: null, n: 0,
 	/* while the pattern plays it follows its steps; else it has its own clock */
@@ -416,7 +437,7 @@ const Arp = {
 		this.last = null;
 		if (!l.length) return;
 		if (l.length === 1) l.push(l[0] + 12);
-		const n = l[this.n++ % l.length];
+		const way = ARPS[s.arpWay || 0], i = this.n++, n = way === "Up" ? l[i % l.length] : way === "Down" ? l[l.length - 1 - i % l.length] : l[Math.floor(Math.random() * l.length)];
 		this.tr = s.tr; this.last = n; d.noteOn(s.tr, .85, n);
 		if (recording()) { const q = nearStep(), g = Take.id(); later(q.wait, () => d.putNote(s.tr, q.s, [n], Math.max(1, Math.round(rate())), g)); } else Keep.add({ t: s.tr, n });
 	}
@@ -450,8 +471,8 @@ function value(id) {
 	if (id[0] === "z") return Tools.value(id);	/* phoneTools.js */
 	const [kind, a, b, c] = id.split("."), d = D(), t = +a, pid = +b, s = +c, m = mc();
 	switch (kind) {
-	case "p": return { name: d.name(t, pid), get: () => d.val(t, pid), set: (v, g) => d.set(t, pid, v, g), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), sel: () => { if (S().sel !== pid) { S().sel = pid; paint(); } } };
-	case "k": return { name: `STEP ${s + 1} ${d.name(t, pid)}`, title: `${d.name(t, pid)}, step ${s + 1}`, get: () => d.lockAt(t, pid, s) ?? d.val(t, pid), set: (v, g) => d.lock(t, pid, s, v, g, true), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), locked: d.lockAt(t, pid, s) != null, off: () => d.lock(t, pid, s, null) };
+	case "p": return { name: d.name(t, pid), full: d.full(t, pid), title: d.full(t, pid), get: () => d.val(t, pid), set: (v, g) => d.set(t, pid, v, g), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), sel: () => { if (S().sel !== pid) { S().sel = pid; paint(); } } };
+	case "k": return { name: `STEP ${s + 1} ${d.name(t, pid)}`, full: `STEP ${s + 1} ${d.full(t, pid)}`, title: `${d.full(t, pid)}, step ${s + 1}`, get: () => d.lockAt(t, pid, s) ?? d.val(t, pid), set: (v, g) => d.lock(t, pid, s, v, g, true), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), locked: d.lockAt(t, pid, s) != null, off: () => d.lock(t, pid, s, null) };
 	case "l": return { name: `${t + 1} ${d.machine(t)} LEVEL`, title: d.machine(t) + " level", get: () => d.level(t), set: (v, g) => d.setLevel(t, v, g), fmt: String, sel: () => { if (S().tr !== t) { S().tr = t; paint(); } } };
 	case "x": { const f = MASTER[t]; return { name: f[1].toUpperCase() + " " + f[4][pid], title: f[2] + " " + f[4][pid], get: () => d.K.masterFx[f[0]][pid], set: (v, g) => m.turn(id, { op: "masterFx", k: d.kit, fx: f[0], i: pid, v, g }), fmt: v => f[0] === "eq" && [1, 3, 5].includes(pid) ? (v > 64 ? "+" : "") + (v - 64) : String(v), signed: f[0] === "eq" && [1, 3, 5].includes(pid) }; }
 	case "t": return { name: "TEMPO", get: () => Math.round(d.bpm), set: (v, g) => { m.turn(id, { op: "tempo", bpm: v, g }); const o = machines[1 - U.mach]; if (U.sync && o.node) { Sync.bpm = v; Sync.hold = performance.now() + 700; Sync.changed(); o.turn(id, { op: "tempo", bpm: v, g }); } }, fmt: v => v + " BPM", min: 30, max: 300 };
@@ -471,6 +492,10 @@ function pad(id, o = {}) {
 const Touch = {
 	pads: new Map(), grid: new Map(), by: new Map(), xyTimer: 0, stepTimer: 0,
 	held() { return S().arp ? Arp.last != null ? [Arp.last] : [] : [...this.grid.values()].flatMap(p => p.notes); }
+};
+const StepWords = {
+	one: (kind, s, on) => `${kind === "trig" ? "STEP" : kind.toUpperCase()} ${s + 1} ${on ? "ON" : "OFF"}${kind === "swing" && on && value("w").get() === 50 ? ". 50 % IS NO SWING" : ""}`,
+	many: (kind, n, on) => `${kind === "trig" ? "" : kind.toUpperCase() + " ON "}${n} STEPS${kind === "trig" ? on ? " ON" : " OFF" : on ? "" : " OFF"}`.replace(/^(\w+) ON (.*) OFF$/, "$1 OFF $2")
 };
 const G = {
 	/* the sixteen pads, or the track keys: several fingers, sliding from one to the next, louder near a pad's top */
@@ -547,24 +572,27 @@ const G = {
 	},
 	/* a value: drag up or down, tap for the exact number. In Locks a tap switches the lock */
 	val: {
+		get fingers() { return [...Touch.by.values()].filter(q => q.kind === "val").map(q => q.p); },
+		says: v => (v.full || v.name).toUpperCase(),
 		down(e, el) {
 			const id = el.dataset.v, v = value(id); if (!v) return null;
 			if (el.classList.contains("no")) { say(`STEP ${+id.split(".")[3] + 1} HAS NO TRIG`); return null; }
 			if (v.sel) v.sel();
 			el.classList.add("hold2");
-			say(`${v.name} ${v.fmt(v.get())}`, true);
+			say(`${this.says(v, id)} ${v.fmt(v.get())}`, true);
 			const p = { el, id, v, from: v.start ? v.start(v.get()) : v.get(), y: e.clientY, k: v.k || Math.min(1.4, ((v.max ?? 127) - (v.min ?? 0)) / el.clientHeight), g: 0, last: null };
 			if (id[0] === "p") p.every = setInterval(() => { if (p.rec && recording()) this.write(p, p.last); }, 20);	/* a finger that rests still writes */
 			return p;
 		},
 		move(e, p) {
 			const dy = p.y - e.clientY;
-			if (!p.g) { if (Math.abs(dy) < 5) return; p.g = mc().gesture(); p.y = e.clientY; return; }
+			if (!p.g) { if (Math.abs(dy) < 5) return; p.g = (this.fingers.find(q => q.g) || {}).g || mc().gesture(); p.y = e.clientY; return; }
 			const x = clamp(Math.round(p.from + (p.y - e.clientY) * p.k), p.v.min ?? 0, p.v.max ?? 127);
 			if (p.id[0] === "p" && recording()) { this.write(p, x); return; }
 			if (x === p.last) return;
 			p.last = x; p.v.set(x, p.g);
-			say(`${p.v.name} ${p.v.fmt(x)}`, true);
+			const two = this.fingers.filter(q => q !== p && q.last != null);	/* another finger on another value */
+			say(two.length ? [...two, p].slice(-2).map(q => `${q.v.name} ${q.v.fmt(q.last)}`).join("  ") : `${this.says(p.v, p.id)} ${p.v.fmt(x)}`, true);
 			if (p.id[0] === "k" && U.top === "seq") hear(+p.id.split(".")[1]);
 		},
 		/* recording: the drag is heard at once and becomes a lock on every step that passes; the sound itself stays */
@@ -580,7 +608,7 @@ const G = {
 			if (p.g) { Lcd.letGo(); return; }
 			if (p.el.dataset.tap === "lock") { const [, t, pid, s] = p.id.split(".").map(Number), d = D(); if (p.v.locked) { d.lock(t, pid, s, null); say(`STEP ${s + 1} LOCK OFF`); } else { d.lock(t, pid, s, p.v.get()); say(`${p.v.name} ${p.v.fmt(p.v.get())}`); hear(t); } return; }
 			if (p.el.dataset.tap === "none") { Lcd.letGo(); return; }
-			Lcd.letGo(); U.under = U.sheet; U.sheet = "value"; U.val = p.id; U.valG = 0; paint();
+			Lcd.letGo(); if (this.fingers.length) return; Acts.openVal(p.id);
 		}
 	},
 	/* the picture of a group: its handles */
@@ -643,10 +671,27 @@ const G = {
 			if (p.done.has(s) || s >= D().len) return;
 			p.done.add(s);
 			const t = S().tr, kind = S().tool, d = D();
-			if (p.on == null) { p.g = p.g || mc().gesture(); p.on = toggleMark(kind, t, s, p.g); if (p.on && kind === "trig") hear(t); say(`STEP ${s + 1} ${p.on ? "ON" : "OFF"}`); }
-			else if (d.marks(t)[kind].has(s) !== p.on) d.mark(kind, t, s, p.on, p.g);
+			if (p.on == null) { p.g = p.g || mc().gesture(); p.on = toggleMark(kind, t, s, p.g); if (p.on && kind === "trig") hear(t); say(StepWords.one(kind, s, p.on)); }
+			else { if (d.marks(t)[kind].has(s) !== p.on) d.mark(kind, t, s, p.on, p.g); say(StepWords.many(kind, p.done.size, p.on), true); }
 		},
-		up(e, p) { clearTimeout(Touch.stepTimer); if (p.held) return; if (!p.g) this.apply(p, p.s); }
+		up(e, p) { clearTimeout(Touch.stepTimer); if (p.held) return; if (!p.g) this.apply(p, p.s); Lcd.letGo(); }
+	},
+	/* the Machinedrum's whole pattern, held sideways: a tap or a drag along a track; up and down the list moves */
+	cell: {
+		down(e, el) { const [t, s] = el.dataset.v.split(".").map(Number); return { t, s, x: e.clientX, el, done: new Set() }; },
+		move(e, p) {
+			if (!p.g && Math.abs(e.clientX - p.x) < 8) return;
+			const row = p.el.parentElement.getBoundingClientRect(), n = Math.min(15, Math.max(0, Math.floor((e.clientX - row.left) / row.width * 16)));
+			if (!p.g) this.apply(p, p.s);
+			const to = (p.s & ~15) + n, last = p.at ?? p.s; for (let i = Math.min(last, to); i <= Math.max(last, to); i++) this.apply(p, i); p.at = to;
+		},
+		apply(p, s) {
+			const d = D(); if (p.done.has(s) || s >= d.len) return; p.done.add(s);
+			if (!p.g) { p.g = mc().gesture(); p.on = !d.marks(p.t).trig.has(s); if (S().tr !== p.t) { S().tr = p.t; S().sel = S().lane = S().at = -1; } if (p.on) hear(p.t); }
+			if (d.marks(p.t).trig.has(s) !== p.on) d.mark("trig", p.t, s, p.on, p.g);
+			say(`${d.machine(p.t)}  ${p.done.size > 1 ? StepWords.many("trig", p.done.size, p.on) : StepWords.one("trig", s, p.on)}`, true);
+		},
+		up(e, p) { if (!p.g) this.apply(p, p.s); Lcd.letGo(); paint(); }
 	},
 	/* a note of the roll: drag it, drag its end; the change goes when the finger does */
 	note: {
@@ -662,7 +707,8 @@ const G = {
 			p.moved = p.moved || dx || dy;
 			if (p.to.n !== was) hearNote(S().tr, p.to.n);
 			S().drag = p.moved ? { from: q, to: p.to } : null;
-			say(`${noteName(p.to.n)} STEP ${p.to.s + 1} LENGTH ${p.to.len}`, true); paint();
+			const next = d.notes(S().tr).filter(x => x.s !== q.s && x.s > p.to.s).map(x => x.s), len = Math.min(p.to.len, d.len - p.to.s, ...next.map(x => x - p.to.s));	/* the next note ends it */
+			say(`${noteName(p.to.n)} STEP ${p.to.s + 1} LENGTH ${len}${len < p.to.len ? ". THEN THE NEXT NOTE" : ""}`, true); paint();
 		},
 		up(e, p) {
 			const s = S(), d = D(), a = p.q, b = p.to; s.drag = null; Lcd.letGo();
@@ -782,7 +828,7 @@ function pointers() {
 		Swipe.down(e);
 		if (!el || (e.pointerType === "mouse" && e.button)) return;
 		const kind = el.dataset.g, g = G[kind];
-		if (!pads.has(kind) && [...by.values()].some(q => !pads.has(q.kind))) return;	/* one value at a time */
+		if (!pads.has(kind) && [...by.values()].some(q => !pads.has(q.kind) && !(kind === "val" && q.kind === "val"))) return;	/* several values, else one thing at a time */
 		const p = g.down(e, el);
 		if (!p) return;
 		by.set(e.pointerId, { kind, g, p, el });

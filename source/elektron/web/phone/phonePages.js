@@ -54,7 +54,7 @@ const Pages = {
 	},
 	gridKeys() {
 		const s = S(), n = isFlat(s.root, s.scale) ? NOTE_FLAT : NOTE;
-		return `<div class="row fix" style="gap:5px">${btn("sheet", "scale", esc(n[s.root] + " " + s.scale), "key soft fill", "Key and scale", 'style="font-size:17px;height:52px"')}${s.arp ? btn("rate", "", `<span style="font:600 15px var(--mono)">${RATES[s.rate][0]}</span>Speed`, "key", "Speed of the arpeggio", 'style="width:48px"') : btn("flag", "hex", ico(s.hex ? K.hex : K.squares, 18) + "Shape", "key", "Squares or hexagons", 'style="width:48px"')}${btn("chord", "", ico(K.chord, 18) + "Chord", "key" + (s.chord ? " on" : ""), "Chords", `style="width:48px" aria-pressed="${s.chord}"`)}${btn("flag", "arp", ico(K.arp, 18) + "Arp", "key" + (s.arp ? " on" : ""), "Arpeggio", `style="width:48px" aria-pressed="${s.arp}"`)}<div class="key" style="flex-direction:row;gap:0">${btn("oct", -1, ico(K.minus, 18), "c", "Octave down", 'style="width:34px;height:52px"')}<span style="font-size:16px;width:26px;text-align:center">C${s.oct}</span>${btn("oct", 1, ico(K.plus, 18), "c", "Octave up", 'style="width:34px;height:52px"')}</div></div>`;
+		return `<div class="row fix" style="gap:5px">${btn("sheet", "scale", s.arp ? `<span>${esc(n[s.root])}</span>${esc(s.scale)}` : esc(n[s.root] + " " + s.scale), "key soft fill", "Key and scale", `style="font-size:${s.arp ? 14 : 17}px;height:52px"`)}${s.arp ? btn("arpWay", "", ico(K.arp, 18) + ARPS[s.arpWay || 0], "key", "Order of the notes", 'style="width:48px"') : ""}${s.arp ? btn("rate", "", `<span style="font:600 15px var(--mono)">${RATES[s.rate][0]}</span>Speed`, "key", "Speed of the arpeggio", 'style="width:48px"') : btn("flag", "hex", ico(s.hex ? K.hex : K.squares, 18) + "Shape", "key", "Squares or hexagons", 'style="width:48px"')}${btn("chord", "", ico(K.chord, 18) + "Chord", "key" + (s.chord ? " on" : ""), "Chords", `style="width:48px" aria-pressed="${s.chord}"`)}${btn("flag", "arp", ico(K.arp, 18) + "Arp", "key" + (s.arp ? " on" : ""), "Arpeggio", `style="width:48px" aria-pressed="${s.arp}"`)}<div class="key" style="flex-direction:row;gap:0">${btn("oct", -1, ico(K.minus, 18), "c", "Octave down", 'style="width:34px;height:52px"')}<span style="font-size:16px;width:26px;text-align:center">C${s.oct}</span>${btn("oct", 1, ico(K.plus, 18), "c", "Octave up", 'style="width:34px;height:52px"')}</div></div>`;
 	},
 
 	/* ---- the sequencer: the tracks, then the steps (the Monomachine: notes) or the locks of the chosen one ---- */
@@ -68,7 +68,9 @@ const Pages = {
 		return `${this.trackKeys()}${lk ? this.locks() : d.mm ? this.notes() : this.steps()}${seg("view", [["steps", d.mm ? "Notes" : "Steps"], ["locks", "Locks"]], lk ? "locks" : "steps", "sm")}`.replace(/<div class="seg fix sm"(?![\s\S]*<div class="seg fix sm")[\s\S]*$/, m => `<div class="row fix" style="gap:6px"><div class="fill">${m}</div>${btn("edit", lk ? "track" : "steps", ico(K.edit, 18) + "Edit", "key ed")}</div>`);
 	},
 	/* ---- Steps ---- */
-	bars() { const L = D().len, n = Math.ceil(L / 16), s = S(); if (s.bar >= n) s.bar = 0; return n > 1 ? seg("bar", Array.from({ length: n }, (_, i) => [i, `${i * 16 + 1}–${Math.min(L, i * 16 + 16)}`]), s.bar, "sm") : ""; },
+	bars() { const L = D().len, n = Math.ceil(L / 16), s = S(); if (s.bar >= n) s.bar = 0; return n > 1 ? this.barKeys(n, L) : ""; },
+	/* the bars of the pattern, marked where the track has something */
+	barKeys(n, L) { const s = S(), m = D().marks(s.tr).trig; return `<div class="seg fix sm" role="group">${Array.from({ length: n }, (_, i) => btn("bar", i, `<span>${i * 16 + 1}–${Math.min(L, i * 16 + 16)}</span>${[...m].some(x => x >> 4 === i) ? '<i class="has"></i>' : ""}`, s.bar === i ? "on" : "", "", `aria-pressed="${s.bar === i}"`)).join("")}</div>`; },
 	steps() {
 		const d = D(), s = S(), m = d.marks(s.tr), lk = d.locks(s.tr), tools = [["trig", "Trig", K.trig], ["accent", "Accent", K.accent], ["swing", "Swing", K.swing], ["slide", "Slide", K.slide]];
 		const bars = this.bars();
@@ -76,7 +78,7 @@ const Pages = {
 			const i = s.bar * 16 + j, on = m.trig.has(i), n = [...lk.values()].filter(x => x.has(i)).length, fl = on ? ["accent", "swing", "slide"].filter(k => m[k].has(i)) : [];
 			return `<button type="button" class="stp${on ? " on" : i % 4 === 0 ? " q" : ""}${i >= d.len ? " out" : ""}" data-g="step" data-s="${i}" aria-label="Step ${i + 1}${on ? ", on" : ", off"}${n ? `, ${n} locks` : ""}">${on ? '<span class="tr"></span>' : ""}<span class="fl">${fl.map(k => ico(K[k], 16, 2)).join("")}</span><span class="no">${i + 1}</span><span class="dt">${"<i></i>".repeat(Math.min(4, n))}</span></button>`;
 		}).join("");
-		return `${bars}<div class="fill g4 g4x4">${cells}</div><div class="row fix" style="gap:6px"><div class="fill">${seg("tool", tools, s.tool, "ic")}</div></div>`;
+		return `${bars}<div class="fill g4 g4x4">${cells}</div><div class="row fix" style="gap:6px"><div class="fill">${seg("tool", tools, s.tool, "ic")}</div>${s.tool === "swing" ? btn("openVal", "w", `<b style="font:600 15px var(--mono)">${value("w").get()} %</b>${value("w").get() === 50 ? "None" : "Amount"}`, "key", "How much it swings", 'style="width:58px;height:54px"') : ""}</div>`;
 	},
 	/* the eight values of a part. make(pid) -> the pad's id and options */
 	eight(t, sec, make) { const d = D(); return `<div class="fill g4 g4x2">${d.places(t, sec).map((p, i) => p < 0 ? `<span class="val none" data-k="e${i}"></span>` : make(p)).join("")}</div>`; },
@@ -88,7 +90,7 @@ const Pages = {
 	},
 	/* the chosen step's marks, and the way back to the whole sound */
 	stepBar() {
-		const d = D(), s = S(), m = d.marks(s.tr), on = m.trig.has(s.at), kinds = d.mm ? [["trig", "Trig", K.trig], ["off", "Off", K.len], ["swing", "Swing", K.swing], ["slide", "Slide", K.slide]] : [["trig", "Trig", K.trig], ["accent", "Accent", K.accent], ["swing", "Swing", K.swing], ["slide", "Slide", K.slide]];
+		const d = D(), s = S(), m = d.marks(s.tr), on = m.trig.has(s.at), kinds = d.mm ? [["trig", "Trig", K.trig], ["off", "Note off", K.len], ["swing", "Swing", K.swing], ["slide", "Slide", K.slide]] : [["trig", "Trig", K.trig], ["accent", "Accent", K.accent], ["swing", "Swing", K.swing], ["slide", "Slide", K.slide]];
 		return `<div class="keys fix sb">${kinds.map(([k, n, ic]) => { const o = m[k].has(s.at) && (k === "trig" || k === "off" || on); return btn("mark", k, ico(ic, 18) + n, "key" + (o ? " on" : ""), n, `aria-pressed="${o}"`); }).join("")}${btn("at", -1, `<b>Step ${s.at + 1}</b>Done`, "key done", "Back to the whole sound")}</div>`;
 	},
 	/* ---- Locks ---- */
@@ -149,7 +151,7 @@ const Pages = {
 		for (let i = 0; i < rows; i++) { const n = this.TOP - i, k = (n - s.root + 120) % 12, out = !sc.includes(k); keys += `<i style="background:${k === 0 ? "#232323" : out ? "#bcbdb8" : "#f1f1ed"};color:${k === 0 ? "#fff" : out ? "#5c5d59" : "#1c1c1c"}">${noteName(n)}</i>`; if (out) bg += `M0 ${i * RH}h${L * SW}v${RH}h-${L * SW}z`; }
 		let grid = ""; for (let i = 0; i <= L; i++) grid += `<path d="M${i * SW} 0V${H}" stroke="${i % 16 === 0 ? "#6f706c" : i % 4 === 0 ? "#a3a49f" : "#c2c3be"}"/>`;
 		const show = s.drag ? list.map(q => q.s === s.drag.from.s ? { ...q, s: s.drag.to.s, len: s.drag.to.len, n: q.i === s.drag.from.i ? s.drag.to.n : q.n } : q) : list, cur = s.note && list.findIndex(q => q.s === s.note.s && q.i === s.note.i), sel = cur >= 0 ? show[cur] : null;
-		const roll = `<div class="roll fill" data-roll="1"><div style="position:relative;width:${46 + L * SW}px;height:${H}px"><div class="kn">${keys}</div><div class="t" data-a="addNote" style="position:absolute;left:46px;top:0;width:${L * SW}px;height:${H}px"><svg width="${L * SW}" height="${H}" aria-hidden="true"><path d="${bg}" fill="rgba(0,0,0,.09)"/>${grid}</svg></div><div class="ph" style="display:none"></div>${show.map((q, i) => `<button type="button" class="nt${sel === q ? " sel" : ""}" data-g="note" data-i="${i}" data-k="${q.i}.${i}" aria-label="${noteName(q.n)} at step ${q.s + 1}, length ${q.len}" style="left:${46 + q.s * SW + 1}px;top:${(this.TOP - q.n) * RH + 1}px;width:${Math.min(q.len, L - q.s) * SW - 2}px;height:26px">${noteName(q.n)}</button>`).join("")}</div></div>`;
+		const roll = this.bars() + `<div class="roll fill" data-roll="1"><div style="position:relative;width:${46 + L * SW}px;height:${H}px"><div class="rn" aria-hidden="true">${Array.from({ length: Math.ceil(L / 4) }, (_, i) => `<i style="left:${46 + i * 4 * SW}px">${i * 4 + 1}</i>`).join("")}</div><div class="kn">${keys}</div><div class="t" data-a="addNote" style="position:absolute;left:46px;top:0;width:${L * SW}px;height:${H}px"><svg width="${L * SW}" height="${H}" aria-hidden="true"><path d="${bg}" fill="rgba(0,0,0,.09)"/>${grid}</svg></div><div class="ph" style="display:none"></div>${show.map((q, i) => `<button type="button" class="nt${sel === q ? " sel" : ""}" data-g="note" data-i="${i}" data-k="${q.i}.${i}" aria-label="${noteName(q.n)} at step ${q.s + 1}, length ${q.len}" style="left:${46 + q.s * SW + 1}px;top:${(this.TOP - q.n) * RH + 1}px;width:${Math.min(q.len, L - q.s) * SW - 2}px;height:26px">${noteName(q.n)}</button>`).join("")}</div></div>`;
 		const foot = sel ? `<div class="row fix" style="gap:14px;height:52px;font:600 18px var(--mono)"><span class="row" style="gap:6px">${ico(K.v)}${noteName(sel.n)}</span><span class="row" style="gap:6px">${ico(K.h)}${sel.s + 1}</span><span class="row" style="gap:6px">${ico(K.len)}${sel.len}</span><span class="fill"></span>${btn("openStep", sel.s, ico(K.edit), "key", "This step's values", 'style="width:52px;height:46px"')}${btn("dropNote", "", ico(K.bin), "key", "Delete note", 'style="width:52px;height:46px"')}</div>`
 			: `<p class="fix row" style="margin:0;height:52px;font:400 16px/20px var(--sans);color:var(--dm)">Tap the grid to add a note. Drag a note, or its end.</p>`;
 		return roll + foot;
@@ -158,7 +160,7 @@ const Pages = {
 	mix() { return seg("mixTab", [["levels", "Levels"], ["mutes", "Mutes"]], U.mix, "sm") + (U.mix === "mutes" ? Mutes.html() : this.levels()); },
 	levels() {
 		const d = D(), s = S(), mute = d.muted(s.tr);
-		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), tap: "none", attr: `data-lev="${t}"`, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)"><span class="no"><b>${t + 1}</b>${d.unused(t) ? "" : ico(d.icon(t), 22, 1.5, 24)}</span>${esc(d.unused(t) ? "" : innerHeight <= 700 ? d.short(t) : d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
+		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), cls: d.unused(t) ? "idle" : "", tap: "none", attr: `data-lev="${t}"`, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)"><span class="no"><b>${t + 1}</b>${d.unused(t) ? "" : ico(d.icon(t), 22, 1.5, 24)}</span>${esc(d.unused(t) ? "" : innerHeight <= 700 ? d.short(t) : d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
 		return `<div class="fill" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pads}</div><div class="keys fix">${btn("mute", "", ico(K.mute) + (mute ? "Unmute" : "Mute"), "key big soft" + (mute ? " on" : ""), "", `aria-pressed="${mute}"`)}${btn("page", "chan", ico(K.edit) + "Channel", "key big soft")}${btn("page", "master", ico(d.mm ? K.h : K.verb) + (d.mm ? "Routing" : "Master"), "key big soft")}</div><div class="keys fix">${NAMES.map((n, i) => btn("quiet", i, ico(U.quiet[i] ? K.mute : K.vol, 18) + n, "op both" + (U.quiet[i] ? " off" : ""), U.quiet[i] ? `${n} is silent, tap to hear it` : `${n} is heard, tap to silence it`, `aria-pressed="${!U.quiet[i]}"`)).join("")}</div>`;
 	},
 	chan() {
@@ -180,8 +182,8 @@ const Pages = {
 		return `<span class="strip" data-row="${now}">${r.length ? r.map(x => `<i style="flex:${few ? 1 : x.repeats + 1} 1 0" data-row-now="${d.rows.indexOf(x)}">${patName(x.pattern)}</i>`).join("") + (few ? `<b>${all.length}</b>` : "") : `<i style="flex:1;background:none;color:var(--dm);font-family:var(--sans)">Empty. Tap to arrange</i>`}</span>`;
 	},
 	song() {
-		const chain = S().chain;
-		return `${this.patKeys()}<div class="row fix" style="gap:6px">${btn("newBeat", "", ico(K.plus, 18) + "New", "key", "New beat in the next empty pattern", 'style="flex:none;width:52px;height:46px"')}${btn("chain", "", ico(K.chain, 18) + (chain ? "Play" : "Chain"), "key" + (chain ? " on" : ""), chain ? "Play the chain" : "Chain patterns", 'style="flex:none;width:52px;height:46px"')}${btn("page", "arr", `<span class="row" style="gap:6px;font:600 17px var(--sans)">${ico(K.song, 18)}Song</span>${this.strip()}${ico(K.right, 18)}`, "fill row", "Arrange the song", 'style="gap:8px;min-width:0"')}</div>`;
+		const chain = S().chain, runs = !chain && D().chain;
+		return `${this.patKeys()}<div class="row fix" style="gap:6px">${btn("newBeat", "", ico(K.plus, 18) + "New", "key", "New beat in the next empty pattern", 'style="flex:none;width:52px;height:46px"')}${btn("chain", "", ico(K.chain, 18) + (chain ? "Play" : "Chain"), "key" + (chain || runs ? " on" : ""), chain ? "Play the chain" : runs ? "The chain is on: end it" : "Chain patterns", 'style="flex:none;width:52px;height:46px"')}${btn("page", "arr", `<span class="row" style="gap:6px;font:600 17px var(--sans)">${ico(K.song, 18)}Song</span>${this.strip()}${ico(K.right, 18)}`, "fill row", "Arrange the song", 'style="gap:8px;min-width:0"')}</div>`;
 	},
 	/* ---- Sampler ---- */
 	sampler() {
@@ -193,7 +195,7 @@ const Pages = {
 		const d = D(), s = S();
 		if (!d.mm) {
 			const b = Math.min(s.bar, Math.ceil(d.len / 16) - 1) * 16;
-			return `<div class="top2">${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}${d.len > 16 ? Array.from({ length: Math.ceil(d.len / 16) }, (_, i) => btn("bar", i, i + 1, s.bar === i ? "on" : "", `Steps ${i * 16 + 1} to ${i * 16 + 16}`)).join("") : ""}</div><div class="fill scroll">${Array.from({ length: 16 }, (_, t) => { const m = d.marks(t); return `<div class="wide">${btn("track", t, `${t + 1} ${esc(d.machine(t))}`, "nm" + (s.tr === t ? " on" : ""))}<div class="cs">${Array.from({ length: 16 }, (_, j) => { const i = b + j; return btn("cell", t + "." + i, "", m.trig.has(i) ? "on" : j % 4 === 0 ? "q" : "", `${d.machine(t)} step ${i + 1}`, `data-s="${i}" aria-pressed="${m.trig.has(i)}"`); }).join("")}</div>${btn("muteT", t, "M", "mu" + (d.muted(t) ? " on" : ""), "Mute " + d.machine(t), `aria-pressed="${d.muted(t)}"`)}</div>`; }).join("")}</div>`;
+			return `<div class="top2">${d.len > 16 ? Array.from({ length: Math.ceil(d.len / 16) }, (_, i) => btn("bar", i, i + 1, s.bar === i ? "on" : "", `Steps ${i * 16 + 1} to ${i * 16 + 16}`)).join("") : ""}${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div><div class="fill scroll">${Array.from({ length: 16 }, (_, t) => { const m = d.marks(t); return `<div class="wide">${btn("track", t, `${t + 1} ${esc(d.machine(t))}`, "nm" + (s.tr === t ? " on" : ""))}<div class="cs">${Array.from({ length: 16 }, (_, j) => { const i = b + j; return btn("cell", t + "." + i, "", m.trig.has(i) ? "on" : j % 4 === 0 ? "q" : "", `${d.machine(t)} step ${i + 1}`, `data-g="cell" data-s="${i}" aria-pressed="${m.trig.has(i)}"`); }).join("")}</div>${btn("muteT", t, "M", "mu" + (d.muted(t) ? " on" : ""), "Mute " + d.machine(t), `aria-pressed="${d.muted(t)}"`)}</div>`; }).join("")}</div>`;
 		}
 		return `<div class="top2">${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div>${this.trackKeys()}<div class="fill row" style="align-items:stretch;gap:10px"><div class="xy" data-g="xy" data-stick="1" style="width:min(34%,280px)"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0V100M0 50H200" stroke="currentColor" stroke-opacity=".25" stroke-width="1"/></svg><span class="dot" style="left:${50 + Stick.x * 42}%;top:${50 - Stick.y * 42}%"></span></div><div class="fill" style="display:flex;flex-direction:column;gap:6px;min-width:0">${this.gridHtml("land")}${this.gridKeys()}</div></div>`;
 	},
@@ -207,20 +209,20 @@ const Pages = {
 		return `<div class="menu scroll" role="menu">${song ? it("sheet", "songs", K.song, "Songs", String(d.songSlot + 1)) + it("edit", "pattern", K.edit, "Edit pattern", patName(d.pat)) + it("copyPat", "", K.copy, "Copy pattern", patName(d.chosen)) + it("pastePat", "", K.paste, "Paste pattern", patName(d.chosen)) : it("edit", U.top === "sound" ? "sound" : "steps", K.edit, U.top === "sound" ? "Edit sound" : "Edit steps, track", String(s.tr + 1)) + it("copyTrack", "", K.copy, "Copy track", String(s.tr + 1)) + it("pasteTrack", "", K.paste, "Paste track") + it("sheet", "machine", K.machine, "Change machine", d.short(s.tr)) + it("random", "", K.dice, "Randomise sound")}${it("sheet", "pattern", K.squares, "Pattern, kit, tempo")}${it("redo", "", K.redo, "Redo", "", d.canRedo ? "" : "disabled")}${d.mm ? "" : it("page", "sampler", K.smp, "Sampler")}${it("sheet", "files", K.save, "Files")}${it("sheet", "global", K.gear, "Settings")}<hr>${song ? it("clearPat", "", K.bin, "Clear pattern", patName(d.chosen)).replace('class=""', 'class="bad"') : it("clearTrack", "", K.bin, "Clear track", String(s.tr + 1)).replace('class=""', 'class="bad"')}</div>`;
 	},
 	/* the drawer over the display: patterns and kits to tap, one after the other; it stays until it is closed */
-	patKeys() {
-		const d = D(), s = S(), b = this.bank(), chain = s.chain;
-		return `<div class="keys fix" style="gap:4px">${[..."ABCDEFGH"].map((n, i) => btn("bank", i, n, "op" + (b === i ? " on" : ""), "Bank " + n, `aria-pressed="${b === i}" style="height:44px;font-family:var(--mono)"`)).join("")}</div><div class="fill g4 g4x4" data-bank="1">${Array.from({ length: 16 }, (_, i) => {
-			const p = b * 16 + i, x = d.pattern(p), h = Array(8).fill(0), on = p === d.now, nx = !on && (d.queued === p || d.chosen === p);
+	patKeys(row) {	/* row: the pattern that a song's row has, to choose another one */
+		const d = D(), s = S(), pick = row != null, b = pick ? U.gridBank : this.bank(), chain = pick ? null : s.chain || d.chain;
+		return `<div class="keys fix" style="gap:4px">${[..."ABCDEFGH"].map((n, i) => btn(pick ? "gridBank" : "bank", i, n, "op" + (b === i ? " on" : ""), "Bank " + n, `aria-pressed="${b === i}" style="height:44px;font-family:var(--mono)"`)).join("")}</div><div class="fill g4 g4x4" data-bank="1">${Array.from({ length: 16 }, (_, i) => {
+			const p = b * 16 + i, x = d.pattern(p), h = Array(8).fill(0), on = p === (pick ? row : d.now), nx = !pick && !on && (d.queued === p || d.chosen === p), kit = x && !d.empty(p) ? d.kitLabel(x.kit) : "";
 			if (x) for (const t of x.tracks) for (const q of (d.mm ? t.trig : t.trigs)) if (q < x.length) h[Math.floor(q / x.length * 8)]++;
 			const top = Math.max(6, ...h), or = chain ? chain.map((c, j) => c === p ? j + 1 : 0).filter(Boolean).join(" ") : "";
-			return btn("pat", p, `${patName(p)}<span class="bars">${h.map(v => `<i style="height:${v ? 15 + v / top * 85 : 6}%"></i>`).join("")}</span>${or ? `<span class="or">${or}</span>` : ""}`, "pt16" + (on ? " on" : nx ? " next" : ""), `Pattern ${patName(p)}${on ? ", playing" : nx ? ", next" : ""}`);
+			return btn(pick ? "rowTo" : "pat", p, `${patName(p)}${kit ? `<small>${esc(kit)}</small>` : ""}<span class="bars">${h.map(v => `<i style="height:${v ? 15 + v / top * 85 : 6}%"></i>`).join("")}</span>${or ? `<span class="or">${or}</span>` : ""}`, "pt16" + (on ? " on" : nx ? " next" : ""), `Pattern ${patName(p)}${on ? ", playing" : nx ? ", next" : ""}`);
 		}).join("")}</div>`;
 	},
 	drawer() {
 		const d = D(), s = S(), n = d.mm ? 128 : 64, k0 = s.kits < 0 ? d.kit >> 4 : s.kits;
 		const tabs = seg("drawer", [["pats", "Patterns"], ["kits", "Kits"], ["time", "Tempo"]], U.drawer);
 		const body = U.drawer === "pats" ? this.patKeys() + `<div class="keys fix pk4">${btn("newBeat", "", ico(K.plus, 18) + "New beat", "op")}${btn("copyBeat", "", ico(K.twice, 18) + "Duplicate", "op", "Duplicate the beat, with its sounds")}${btn("copyPat", "", ico(K.copy, 18), "op", "Copy the pattern")}${btn("pastePat", "", ico(K.paste, 18), "op", "Paste the pattern")}</div>`
-			: U.drawer === "kits" ? `<div class="keys fix" style="gap:4px">${Array.from({ length: n / 16 }, (_, i) => btn("kits", i, i * 16 + 1, "op" + (k0 === i ? " on" : ""), `Kits ${i * 16 + 1} to ${i * 16 + 16}`, `aria-pressed="${k0 === i}" style="height:44px;font-family:var(--mono)"`)).join("")}</div><div class="fill g4 g4x4">${Array.from({ length: 16 }, (_, i) => { const k = k0 * 16 + i, x = d.d.kits[k], on = k === d.kit, name = ((on ? d.kitName : x && x.name) || "").replace(/[^ -~]/g, "").trim(); return btn("kitTo", k, `${String(k + 1).padStart(2, "0")}<b>${esc(name || "Empty")}</b>`, "pt16 kt" + (on ? " on" : "") + (name || on ? "" : " none"), `Kit ${k + 1} ${name}`); }).join("")}</div><div class="keys fix ka">${[["saveKit", K.save, "Save"], ["saveAs", K.plus, U.saveAs ? "Tap" : "Save as"], ["kitName", K.pen, "Name"], ["kitCopy", K.copy, "Copy"], ["kitPaste", K.paste, "Paste"], ["kitClear", K.bin, "Clear"], ["kitBack", K.undo, "Reload"]].map(([a, ic, n]) => btn(a, "", ico(ic, 18) + n, "key" + (a === "saveAs" && U.saveAs ? " on" : ""))).join("")}</div>`
+			: U.drawer === "kits" ? `<div class="keys fix" style="gap:4px">${Array.from({ length: n / 16 }, (_, i) => btn("kits", i, i * 16 + 1, "op" + (k0 === i ? " on" : ""), `Kits ${i * 16 + 1} to ${i * 16 + 16}`, `aria-pressed="${k0 === i}" style="height:44px;font-family:var(--mono)"`)).join("")}</div><div class="fill g4 g4x4">${Array.from({ length: 16 }, (_, i) => { const k = k0 * 16 + i, on = k === d.kit, name = d.kitLabel(k); return btn("kitTo", k, `${String(k + 1).padStart(2, "0")}${on ? unsaved(d) : ""}<b>${esc(name || "Empty")}</b>`, "pt16 kt" + (on ? " on" : "") + (name || on ? "" : " none"), `Kit ${k + 1} ${name}`); }).join("")}</div><div class="keys fix ka">${[["saveKit", K.save, "Save"], ["saveAs", K.plus, U.saveAs ? "Tap" : "Save as"], ["kitName", K.pen, "Name"], ["kitCopy", K.copy, "Copy"], ["kitPaste", K.paste, "Paste"], ["kitClear", K.bin, "Clear"], ["kitBack", K.undo, "Reload"]].map(([a, ic, n]) => btn(a, "", ico(ic, 18) + n + (a === "saveKit" ? unsaved(d) : ""), "key" + (a === "saveAs" && U.saveAs ? " on" : ""))).join("")}</div>`
 			: `<div class="fill g4">${pad("t", { n: "Tempo", v: String(Math.round(d.bpm * 10) / 10) })}${pad("n", { n: "Steps", v: String(d.len) })}${pad("w", { n: "Swing" })}${btn("speed", "", `<span style="font:600 16px var(--sans)">Speed</span><span style="font:600 22px var(--mono)">${esc(d.P.tempoMultiplier || d.P.multiplier)}</span>`, "key", "Speed", 'style="height:auto;gap:14px"')}</div>${Time.keys()}`;
 		return `<div class="sheet drw" role="dialog" aria-label="Patterns and kits" data-k="pattern"><div class="row fix" style="gap:8px"><div class="fill">${tabs}</div>${btn("close", "", ico(K.drop, 22, 2), "x c", "Close")}</div>${body}</div>`;
 	},
@@ -249,15 +251,33 @@ const Pages = {
 		} else if (U.sheet === "lfoTarget") {
 			const b = 32 + s.lfo * 8, L = d.d.catalogue.lfo, pg = d.ix(d.val(t, b), L.pages.length), ds = d.dests(t, 4 + s.lfo); title = `LFO ${s.lfo + 1} moves`;
 			h = `<h3>Page</h3><div class="g4">${L.pages.slice(0, 8).map((n, i) => btn("lfoPage", i, n, "op" + (i === pg ? " on" : ""))).join("")}</div><h3>Value</h3><div class="g4">${ds.map((n, i) => btn("lfoDest", i, esc(n), "op" + (i === d.ix(d.val(t, b + 1), ds.length) ? " on" : ""), "", /^—/.test(n) ? "disabled style='opacity:.3'" : "")).join("")}</div>`;
+		} else if (U.sheet === "rowpat") {
+			title = `Row ${s.row + 1}`; h = `<div class="rowpat">${this.patKeys(this.rowPattern())}</div>`;
 		} else if (Tools.sheets[U.sheet]) {
 			[title, h] = Tools.sheets[U.sheet]();
 		} else if (U.sheet === "global") {
 			title = "Settings"; const g = Math.round(mc().kept.gain || 0), site = /^https?:/.test(location.protocol) && /\/play\//.test(location.pathname);
 			h = `<div class="keys">${[-3, 3].map(n => btn("gain", n, n > 0 ? "Louder" : "Quieter", "op")).join("")}<span class="op" style="font-family:var(--mono)">${g > 0 ? "+" : ""}${g} dB</span></div>${btn("sync", "", `<span>Play both machines in sync</span><span class="sw"></span>`, "op opw" + (U.sync ? " on" : ""), "", `aria-pressed="${U.sync}" style="background:none;color:inherit;box-shadow:inset 0 0 0 1px var(--ln);height:52px"`)}${d.mm ? `<div class="g4 tools" style="grid-template-columns:1fr">${pad("z.tune", { n: "Master tune" })}</div>` : btn("extended", "", `<span>Extended patterns, a kit for each</span><span class="sw"></span>`, "op opw" + (d.d.global && d.d.global.extendedMode ? " on" : ""), "", `aria-pressed="${!!(d.d.global && d.d.global.extendedMode)}" style="background:none;color:inherit;box-shadow:inset 0 0 0 1px var(--ln);height:52px"`)}${btn("factory", "", U.sure ? "Tap again to replace everything" : `Bring back the ${NAMES[U.mach]}'s first content`, "op", "", U.sure ? 'style="background:#c62a20;color:#fff"' : "")}${Sound.delay ? `<p>Sound comes about ${Sound.delay} ms after a tap here.${Sound.delay > 80 ? " Wireless headphones and speakers cause most of that: use the phone's speaker or a cable to play." : ""}</p>` : ""}<p>mdmm ${esc(window.MDMM_WEB.edition || window.MDMM_WEB.version)}, on its own sound engine.${mc().original ? " The original kits, patterns and sounds belong to Elektron. They are not under the GPL and are included with permission, according to the project's owner." : ""}${site ? ' <a href="/" style="color:inherit">mdmm.dev</a>' : ""}</p>`;
 		}
-		return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-k="${U.sheet}"><header><h2>${esc(title)}</h2>${U.sheet === "ask" ? "" : btn("close", "", ico(K.ok, 24, 2), "x c", "Done")}</header>${h}</div>`;
+		return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}" data-k="${U.sheet}"><header><h2>${esc(title)}</h2>${Lcd.text && U.sheet !== "ask" ? `<em class="msg" role="status">${esc(Lcd.text)}</em>` : ""}${U.sheet === "ask" ? "" : btn("close", "", ico(K.ok, 24, 2), "x c", "Done")}</header>${h}</div>`;
 	},
 	/* after a page is on the screen: sizes, and where the roll stands */
+	/* the roll stands where it was left; another track or pattern without a note in view: at its notes, all of them or where most are */
+	roll(el) {
+		const s = S(), d = D(), n = d.notes(s.tr), key = `${s.tr}.${d.pat}`, SW = 30, RH = 28, w = el.clientWidth - 46, h = el.clientHeight;
+		if (el._at === key || !h) return;
+		const again = el._at == null && s.roll0, at0 = again ? s.roll0 : [el.scrollLeft, el.scrollTop];
+		const seen = q => { const x = q.s * SW, y = (this.TOP - q.n) * RH; return x >= at0[0] - SW && x < at0[0] + w && y >= at0[1] - RH / 2 && y < at0[1] + h - RH / 2; };
+		if ((again || el._at != null) && (!n.length || n.some(seen))) { el.scrollLeft = at0[0]; el.scrollTop = at0[1]; }
+		else {
+			const bar = n.some(q => q.s >> 4 === s.bar) ? s.bar : n.length ? n[0].s >> 4 : 0, v = (n.length ? n.filter(q => q.s >> 4 === bar) : []).map(q => q.n).sort((a, b) => a - b);
+			const all = v.length ? v[v.length - 1] - v[0] + 2 <= h / RH : false, mid = !v.length ? 60 : all ? (v[0] + v[v.length - 1]) / 2 : v[v.length >> 1];
+			el.scrollLeft = bar * 16 * SW; el.scrollTop = Math.max(0, (this.TOP - mid + .5) * RH - h / 2);
+		}
+		const first = el._at == null; el._at = key;
+		const stand = () => { if (!el.isConnected || !el.clientHeight) return; const u = S(); u.roll0 = [el.scrollLeft, el.scrollTop]; const last = Math.ceil(D().len / 16) - 1, bar = clamp(el.scrollLeft + 2 >= el.scrollWidth - el.clientWidth && el.scrollLeft > 0 ? last : Math.floor((el.scrollLeft + el.clientWidth / 3) / (16 * SW)), 0, last); if (bar !== u.bar) { u.bar = bar; paint(); } };
+		if (first) el.addEventListener("scroll", stand); stand();
+	},
 	after() {
 		for (const g of $$("#page .grid")) { const r = g.getBoundingClientRect(), k = g.dataset.grid, z = this.size[k]; if (r.height && (!z || Math.abs(z.h - r.height) > 2 || Math.abs(z.w - r.width) > 2)) { this.size[k] = { w: r.width, h: r.height }; paint(); } }
 		const roll = $("#page [data-roll]"), s = S();
@@ -266,7 +286,8 @@ const Pages = {
 			l._at = l.dataset.k; const o = l.querySelector(".on"); if (!o) continue;
 			const a = l.getBoundingClientRect(), b = o.getBoundingClientRect(); l.scrollLeft += b.left - a.left - (a.width - b.width) / 2; l.scrollTop += b.top - a.top - (a.height - b.height) / 2;
 		}
-		if (roll && !roll._at) { roll._at = 1; const n = D().notes(s.tr), near = n.filter(q => q.s < 16), v = (near.length ? near : n).map(q => q.n).sort((a, b) => a - b), all = v.length ? v[v.length - 1] - v[0] + 2 <= roll.clientHeight / 28 : false, mid = !v.length ? 60 : all ? (v[0] + v[v.length - 1]) / 2 : v[v.length >> 1];	/* all of them, else where most are */ roll.scrollTop = s.roll0 ? s.roll0[1] : Math.max(0, (this.TOP - mid + .5) * 28 - roll.clientHeight / 2); roll.scrollLeft = s.roll0 ? s.roll0[0] : 0; roll.addEventListener("scroll", () => { if (roll.isConnected && roll.clientHeight) s.roll0 = [roll.scrollLeft, roll.scrollTop]; }); }
+		if (roll) this.roll(roll);
+		if (Keep.was !== Keep.on) { Keep.was = Keep.on; Lcd.fit(); }
 	}
 };
 /* the title of an inner page plays the track */
@@ -281,7 +302,19 @@ const Acts = {
 		Choices.save(); Time.even(); paint();
 		say({ click: U.click ? "CLICK ON" : "CLICK OFF", count: U.count ? "A BAR BEFORE EACH RECORDING" : "NO COUNT-IN", first: U.first ? "HIT A PAD TO RECORD" : "PLAY STARTS" }[v]);
 	},
-	play() { const on = !(D().playing || Time.counting); transport(on); if (!on) Arp.stop(); },
+	play() {
+		const on = !(D().playing || Time.counting), s = S(), l = s.chain;
+		if (on && l && l.length > 1) { Acts.chain(); return; }
+		if (on && l) { s.chain = null; if (l.length) { startBeat(l[0]).then(ok => { if (ok) transport(true); }); return; } }
+		if (on && s.rec && !U.count) say("RECORDING"); else if (on && D().chain && !D().songMode) say("CHAIN " + D().chain.map(patName).slice(0, 4).join(" "));
+		transport(on); if (!on) Arp.stop();
+	},
+	openVal(v) { U.under = U.sheet; U.sheet = "value"; U.val = v; U.valG = 0; paint(); },
+	gridBank(v) { U.gridBank = +v; paint(); },
+	/* a song row's pattern from the grid of all of them */
+	rowGrid() { const r = Pages.rowPattern(); U.gridBank = r >> 4; U.sheet = "rowpat"; paint(); },
+	rowTo(v) { const was = Pages.rowPattern(); U.sheet = "row"; if (+v !== was) Acts.rowPat(+v - was); paint(); say(`ROW ${S().row + 1}: ${patName(+v)}`); },
+	arpWay() { const s = S(); s.arpWay = ((s.arpWay || 0) + 1) % ARPS.length; Choices.save(); paint(); say("ARP " + ARPS[s.arpWay].toUpperCase()); },
 	rec() { const s = S(); s.rec = !s.rec; Take.last = 0; Keep.drop(); paint(); say(s.rec ? D().playing ? "RECORDING" : U.first ? "HIT A PAD TO RECORD" : "RECORDING. PRESS PLAY" : "RECORDING OFF"); },
 	undo() {
 		if (Beats.undo()) return;
@@ -289,12 +322,12 @@ const Acts = {
 		const w = mc().labels[Undos(U.mach)]; mc().send({ op: "undo" }).then(r => { if (r.ok) say(w ? "UNDONE: " + w : "UNDONE"); });
 	},
 	redo() { U.menu = false; if (Beats.redo()) { paint(); return; } const w = mc().labels[Undos(U.mach) + 1]; mc().send({ op: "redo" }).then(r => { if (r.ok) say(w ? "AGAIN: " + w : "REDO"); }); },
-	menu() { U.menu = !U.menu; paint(); }, tabs() { U.tabs = !U.tabs; paint(); }, close() { U.sheet = U.sheet === "value" && U.under || (U.sheet === "name" && U.naming ? U.naming.back : ""); U.under = ""; U.naming = null; U.sure = false; paint(); },
+	menu() { U.menu = !U.menu; paint(); }, tabs() { U.tabs = !U.tabs; paint(); }, close() { U.sheet = U.sheet === "value" && U.under || U.sheet === "rowpat" && "row" || (U.sheet === "name" && U.naming ? U.naming.back : ""); U.under = ""; U.naming = null; U.sure = false; paint(); },
 	sheet(v) { U.menu = false; U.noFile = ""; if (v === "machine") Sounds.now = null; U.sheet = v; U.sure = false; paint(); },
 	/* the display: its tempo opens Tempo, its pattern Patterns, its kit Kits */
 	display(v, el, e) { const q = e && e.clientX && [...el.querySelectorAll("[data-d]")].find(x => { const r = x.getBoundingClientRect(); return e.clientX > r.left - 6 && e.clientX < r.right + 6 && e.clientY > r.top - 4 && e.clientY < r.bottom + 4; }); if (q) { U.drawer = q.dataset.d; U.saveAs = false; } Acts.sheet("pattern"); },
-	top(v) { const T = TOPS, a = T.indexOf(U.top), b = T.indexOf(v), was = U.page; U.top = v; go("", null, was ? "out" : a === b ? null : b > a ? "left" : "right"); },
-	mach(v) { if (+v === U.mach) return; quiet(); Keep.drop(); U.mach = +v; const beat = U.sheet === "beat"; go("", null, +v ? "left" : "right"); mc().sound(); if (beat) { U.sheet = "beat"; paint(); } if (U.quiet[U.mach]) say(`${NAMES[U.mach].toUpperCase()} IS SILENT, SEE MIX`); },
+	top(v) { U.from = ""; const T = TOPS, a = T.indexOf(U.top), b = T.indexOf(v), was = U.page; U.top = v; go("", null, was ? "out" : a === b ? null : b > a ? "left" : "right"); },
+	mach(v) { if (+v === U.mach) return; U.from = ""; quiet(); Keep.drop(); U.mach = +v; const beat = U.sheet === "beat"; go("", null, +v ? "left" : "right"); mc().sound(); if (beat) { U.sheet = "beat"; paint(); } if (U.quiet[U.mach]) say(`${NAMES[U.mach].toUpperCase()} IS SILENT, SEE MIX`); },
 	back() { go(UP[U.page]); }, prev() { nextTrack(-1); }, next() { nextTrack(1); },
 	page(v) { go(v, v === "sound" && S().sec === "lfo" ? {} : null); },
 	flag(v) { const s = S(); s[v] = !s[v]; if (v === "hex") Pages.size = {}; if (v === "arp" && !s.arp) Arp.stop(); Choices.save(); paint(); say({ roll: s.roll ? "HOLD A PAD TO ROLL" : "ROLL OFF", bend: s.bend ? "PUSH A HELD PAD SIDEWAYS" : "BEND OFF", hex: s.hex ? "HEXAGONS" : "SQUARES", arp: s.arp ? "ARP ON" : "ARP OFF" }[v]); },
@@ -302,7 +335,7 @@ const Acts = {
 	chord() { const s = S(); s.chord = !s.chord; if (!s.chord && D().hasChords()) { Choices.save(); paint(); say("SINGLE NOTES. WRITTEN CHORDS STAY"); return; } mc().send({ op: "poly", on: s.chord, t: s.tr }).then(r => { if (r.ok) say(!s.chord ? "CHORDS OFF" : (n => n && n < 6 ? `CHORDS OF ${n} ${n === 1 ? "NOTE" : "NOTES"}, THE REST PLAYS ON` : `CHORDS ON TRACK ${s.tr + 1}`)(D().M.polyVoices)); }); Choices.save(); paint(); },
 	rate() { const s = S(); s.rate = (s.rate + 1) % RATES.length; Choices.save(); paint(); say(`${isMM() ? "ARP" : "ROLL"} ${RATES[s.rate][0]}`); },
 	oct(v) { const s = S(); s.oct = clamp(s.oct + +v, 0, 7); Choices.save(); paint(); }, root(v) { S().root = +v; Choices.save(); paint(); }, scale(v) { S().scale = v; Pages.size = {}; Choices.save(); paint(); },
-	bar(v) { S().bar = +v; paint(); }, tool(v) { S().tool = v; paint(); }, sec(v) { const s = S(); s.sec = v; s.sel = -1; Choices.save(); paint(); }, fx(v) { S().fx = +v; paint(); },
+	bar(v) { S().bar = +v; const el = $("#page [data-roll]"); if (el) el.scrollLeft = v * 480; paint(); }, tool(v) { S().tool = v; paint(); if (v === "swing") say(value("w").get() === 50 ? "SWING 50 % IS NONE" : `SWING ${value("w").get()} %`); }, sec(v) { const s = S(); s.sec = v; s.sel = -1; Choices.save(); paint(); }, fx(v) { S().fx = +v; paint(); },
 	mark(v) { const d = D(), s = S(), g = mc().gesture(); if (v === "off") { const on = d.marks(s.tr).off.has(s.at); d.setStep(s.tr, s.at, on ? null : { off: true }, g); return; } if (d.mm && v === "trig") { const on = d.marks(s.tr).trig.has(s.at); if (on) d.setStep(s.tr, s.at, null, g); else d.setStep(s.tr, s.at, { n: [12 * (s.oct + 1) + s.root], a: true, f: true, l: true }, g); return; } toggleMark(v, s.tr, s.at, g); },
 	lane(v) { S().lane = +v; paint(); }, pickLane(v) { go("", { lane: +v, view: "locks" }); say("NOW DRAG A STEP"); },
 	shape(v) {
@@ -321,17 +354,17 @@ const Acts = {
 	axis(v) { const s = S(); s[U.sheet] = +v; s.trail = []; Choices.save(); Acts.close(); },
 	moveRec() { const s = S(), on = recording(); s.rec = !on; if (!on && !D().playing) transport(true); Take.last = 0; paint(); say(on ? "RECORDING OFF" : "MOVE TO RECORD"); },
 	addNote(v, el, e) { const r = el.getBoundingClientRect(), d = D(), s = S(), st = clamp(Math.floor((e.clientX - r.left) / 30), 0, d.len - 1), n = Pages.TOP - Math.floor((e.clientY - r.top) / 28), old = d.stepAt(s.tr, st), g = mc().gesture(); const chord = s.chord && old && old.n ? [...old.n, n] : [n]; const q = d.notes(s.tr).find(x => x.s === st); if (q && q.off >= 0 && !s.chord) d.setStep(s.tr, q.off, null, g); d.putNote(s.tr, st, chord, q && s.chord ? q.len : 2, g); s.note = { s: st, i: chord.length - 1 }; hearNote(s.tr, n); say(`${noteName(n)} STEP ${st + 1}`); },
-	dropNote() { const d = D(), s = S(), q = s.note && d.notes(s.tr).find(x => x.s === s.note.s && x.i === s.note.i); if (q) d.dropNote(s.tr, q, mc().gesture()); s.note = null; paint(); }, openStep(v) { U.top = "sound"; const n = +v; go("", { at: n, bar: n >> 4, sec: Pages.stepSec(S()) }); say(`STEP ${n + 1}: DRAG TO LOCK`); },
-	mute() { const s = S(), d = D(); d.mute(s.tr, !d.muted(s.tr)); }, muteT(v) { const d = D(); d.mute(+v, !d.muted(+v)); }, track(v) { const s = S(); s.tr = +v; s.lane = s.sel = -1; s.at = -1; s.note = null; s.trail = []; if (!D().playing) hear(+v); paint(); },
+	dropNote() { const d = D(), s = S(), q = s.note && d.notes(s.tr).find(x => x.s === s.note.s && x.i === s.note.i); if (q) d.dropNote(s.tr, q, mc().gesture()); s.note = null; paint(); }, openStep(v) { U.from = U.top; U.top = "sound"; const n = +v; go("", { at: n, bar: n >> 4, sec: Pages.stepSec(S()) }); say(`STEP ${n + 1}: DRAG TO LOCK`); },
+	mute() { const s = S(), d = D(); d.mute(s.tr, !d.muted(s.tr)); }, muteT(v) { const d = D(); d.mute(+v, !d.muted(+v)); }, track(v) { const s = S(); U.from = ""; s.tr = +v; s.lane = s.sel = -1; s.at = -1; s.note = null; s.trail = []; if (!D().playing) hear(+v); paint(); },
 	view(v) { S().view = v; Choices.save(); paint(); }, way(v) { quiet(); S().way = v; Choices.save(); paint(); }, drawer(v) { U.drawer = v; U.saveAs = false; paint(); }, kits(v) { S().kits = +v; paint(); },
 	/* Sound: a step to lock, the same one again (or Done) for the whole sound */
-	at(v) { const s = S(), n = +v; s.at = n === s.at ? -1 : n; paint(); say(s.at < 0 ? "THE WHOLE SOUND" : D().mm || D().marks(s.tr).trig.has(n) ? `STEP ${n + 1}: DRAG TO LOCK` : `STEP ${n + 1} HAS NO TRIG. TAP TRIG`); },
+	at(v) { const s = S(), n = +v; if (n < 0 && U.from === "seq") { s.at = -1; U.from = ""; U.top = "seq"; go("", null, "right"); return; } s.at = n === s.at ? -1 : n; paint(); say(s.at < 0 ? "THE WHOLE SOUND" : D().mm || D().marks(s.tr).trig.has(n) ? `STEP ${n + 1}: DRAG TO LOCK` : `STEP ${n + 1} HAS NO TRIG. TAP TRIG`); },
 	kitTo(v) { const k = +v; if (D().pat !== D().now) { const p = D().pat; mc().follow = null; mc().send({ op: "patternKit", p, v: k }).then(r => { if (r.ok) say(`${patName(p)} STARTS WITH KIT ${k + 1}`); }); return; } if (k !== D().kit) mc().send(D().mm ? { op: "loadKit", k } : { op: "kitLoad", k }); },
 	cell(v) { const [t, s] = v.split(".").map(Number), d = D(), on = !d.marks(t).trig.has(s); d.mark("trig", t, s, on, mc().gesture()); S().tr = t; if (on) hear(t); },
 	route(v) { const [t, bit] = v.split(".").map(Number), d = D(); const out = d.K.tracks[t].outputs ^ bit; mc().send({ op: "route", k: d.kit, t, out }).then(r => { if (r.ok && !(out & 1)) say(`TRACK ${t + 1} IS NOT HEARD WITHOUT AB`); }); },
 	bank(v) { S().bank = +v; paint(); },
-	pat(v) { const s = S(); if (s.chain) { s.chain.push(+v); say("CHAIN " + s.chain.map(patName).slice(-4).join(" ")); paint(); return; } startBeat(+v); },
-	chain() { const s = S(); if (!s.chain) { s.chain = []; say("TAP PATTERNS, THEN PLAY"); paint(); return; } const l = s.chain; s.chain = null; paint(); if (l.length < 2) { for (const m of Sync.both ? machines : [mc()]) m.send({ op: "chainClear" }); say("CHAIN OFF"); return; } Sync.chain(l); },
+	pat(v) { const s = S(); if (s.chain) { const l = s.chain; if (l.includes(+v)) { say("EACH PATTERN ONCE. A SONG CAN REPEAT"); return; } if (l.length && l[0] >> 4 !== +v >> 4) { say("ONE BANK ONLY. A SONG TAKES ALL"); return; } l.push(+v); say("CHAIN " + s.chain.map(patName).slice(-4).join(" ")); paint(); return; } startBeat(+v); },
+	chain() { const s = S(); if (!s.chain && Sync.chained) { Sync.unchain().then(() => { say("CHAIN OFF"); paint(); }); return; } if (!s.chain) { s.chain = []; say("TAP PATTERNS, THEN PLAY"); paint(); return; } const l = s.chain; s.chain = null; paint(); if (l.length < 2) { for (const m of Sync.both ? machines : [mc()]) m.send({ op: "chainClear" }); say("CHAIN OFF"); return; } Sync.chain(l); },
 	row(v) { if (U.swiped !== "") { U.swiped = ""; shown.delete("#page"); paint(); return; } S().row = +v; U.sheet = "row"; paint(); },
 	rowPlay(v) { Sync.run({ op: "playFrom", i: +v }); },
 	rowUp(v) { if (+v > 0) mc().send({ op: "rowMove", s: D().songSlot, from: +v, to: +v - 1 }); },
@@ -371,6 +404,7 @@ const Acts = {
 	async useSample(v) { const t = S().tr, n = "ROM-" + String(+v + 1).padStart(2, "0"); if (await Acts.plain(t, n, [64, 127, 127, 0, 0, 127, 0, 0], mc().gesture())) { say(`${n} ON TRACK ${t + 1}`); hear(t); } },
 	async resample() { const g = mc().gesture(); if (!await Acts.plain(12, "RAM-R1", [127, 64, 0, 64, 0, 0, 127, 127], g) || !await Acts.plain(13, "RAM-P1", [64, 127, 127, 0, 0, 127, 0, 0], g)) return; D().mark("trig", 12, 0, true, g); say("TRACK 13 RECORDS, 14 PLAYS"); }
 };
+Pages.rowPattern = () => { const k = S().row; if (!Song.one) return D().rows[k].pattern; const u = Song.at(k), who = U.rowWho ?? 2; return who === 2 ? u.p[U.mach] : u.p[who]; };
 Pages.parts = d => d.mm ? ["notes", "slide", "swing", "locks", "arp", "sound"] : ["trigs", "accent", "swing", "slide", "locks", "sound"];
 Pages.newRow = (p, d = D()) => { const x = d.d.patterns[p], len = x ? x.length : 16; return d.mm ? { kind: "pattern", pattern: p, target: 0, repeats: 0, mutes: 0, midiMutes: 0, offset: 0, length: len, transpose: 0, trackTranspose: [0, 0, 0, 0, 0, 0], midiTranspose: [0, 0, 0, 0, 0, 0], ...(d.wide ? { more: Sixteen.blankRow() } : {}), tempo: null, x3: 0, x21: 0 } : { kind: "pattern", pattern: p, repeats: 0, start: 0, end: len, tempo: null, mutes: [] }; };
 
@@ -386,7 +420,7 @@ Pages.newRow = (p, d = D()) => { const x = d.d.patterns[p], len = x ? x.length :
 	};
 	NAMES.forEach((n, i) => { const m = new Machine(i === 1, n, on); machines.push(m); models.push(new Model(m)); m.quiet = U.quiet[i]; });
 	pointers();
-	addEventListener("resize", () => { Screen.fit(); Pages.size = {}; paint(); }); Screen.fit();
+	addEventListener("resize", () => { Screen.fit(); Pages.size = {}; paint(); }); Screen.fit(); new ResizeObserver(() => Lcd.fit()).observe($("#lcd"));
 	/* an app: iPhones give a page the whole screen only from the home screen, where it also has its own store */
 	const alone = navigator.standalone || matchMedia("(display-mode: standalone)").matches, own = window.top === window;
 	if (own && !alone && /iPhone/.test(navigator.userAgent)) $("#boot p").innerHTML = "For full screen: Share, then Add to Home Screen.<br>Work made here stays here, so add it first.";

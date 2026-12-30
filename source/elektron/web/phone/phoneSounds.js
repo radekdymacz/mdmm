@@ -8,6 +8,8 @@ const Sounds = {
 		[["kick", "Kick", "TRX-BD"], ["snare", "Snare", "TRX-SD"], ["clap", "Clap", "TRX-CP"], ["hat", "Hat", "TRX-CH"], ["cymbal", "Cymbal", "TRX-CY"], ["tom", "Tom", "TRX-XT"], ["perc", "Percussion", "TRX-MA"], ["tone", "Tone", "GND-SIN"], ["sample", "Samples", "ROM-01"]],
 		[["saw", "Saw and pulse", "SWAVE-SAW"], ["fm", "FM", "FM+STAT"], ["digital", "Digital", "DPRO-WAVE"], ["chip", "Chip", "SID-6581"], ["voice", "Voice", "VO-6"], ["sine", "Sine and noise", "GND-SIN"], ["drums", "Drums", "DPRO-BBOX"]]
 	],
+	/* a Monomachine machine: its letters, and what they stand for under them */
+	words(n) { const s = n.replace(/^(GND|SWAVE|DPRO|FX)[-+]/, ""), w = MMX.machName(n).replace(/^(SuperWave|DigiPRO|FM\+|SID|VO-6) /, ""); return `<span>${esc(s)}${w && !s.includes(w) ? `<i>${esc(w[0].toUpperCase() + w.slice(1))}</i>` : ""}</span>`; },
 	FAMILIES: { GND: "Basics", TRX: "TRX, analogue drums", EFM: "EFM, FM drums", E12: "E12, sampled drums", "P-I": "P-I, physical models", INP: "Audio input", MID: "MIDI", CTR: "Control", ROM: "Samples", RAM: "Recorder", NFX: "Neighbour effects", SID: "SID", SWAVE: "SuperWave", DPRO: "DigiPRO", FM: "FM+", VO: "VO-6", FX: "Effects" },
 	get list() { return D().d.catalogue.sounds || []; },
 	/* what is tried on this track, from here on; another track, kit or machine starts anew */
@@ -60,18 +62,23 @@ const Sounds = {
 		let body;
 		if (sounds) {
 			const kinds = this.KINDS[i].filter(([k]) => all.some(x => x.kind === k));
-			body = `<div class="hs row fix" style="gap:6px" data-at="on" data-k="kinds${i}.${w.t}">${kinds.map(([k, n, m]) => btn("soundKind", k, ico(ICONS[d.mm ? "mm" : "md"](m), 22, 1.5, 24) + n, "chip" + (this.kind[i] === k ? " on" : ""), "", `aria-pressed="${this.kind[i] === k}"`)).join("")}</div><div class="fill scroll snds" data-at="on" data-k="s${i}${this.kind[i]}">${all.map((x, n) => x.kind !== this.kind[i] ? "" : btn("sound", n, `<span><b>${esc(x.name)}</b><i>${esc(x.from)}</i></span>${w.n === n ? ico(K.vol, 22) : ""}`, "snd" + (w.n === n ? " on" : ""), "", `aria-pressed="${w.n === n}"`)).join("")}</div>`;
+			body = `<div class="hs row fix" style="gap:6px" data-at="on" data-k="kinds${i}.${w.t}">${kinds.map(([k, n, m]) => btn("soundKind", k, ico(ICONS[d.mm ? "mm" : "md"](m), 22, 1.5, 24) + n, "chip" + (this.kind[i] === k ? " on" : ""), "", `aria-pressed="${this.kind[i] === k}"`)).join("")}</div><div class="fill scroll snds" data-at="on" data-k="s${i}${this.kind[i]}.${w.t}">${all.map((x, n) => x.kind !== this.kind[i] ? "" : btn("sound", n, `<span><b>${esc(x.name)}</b><i>${esc(x.from)}</i></span>${w.n === n ? ico(K.vol, 22) : ""}`, "snd" + (w.n === n ? " on" : ""), "", `aria-pressed="${w.n === n}"`)).join("")}</div>`;
 		} else {
 			const fam = new Map();
 			for (const m of d.d.catalogue.machines) if ((d.mm || !m.os || m.os === "1.63" || d.K.firmware.format.version >= 64) && !["INP", "MID"].includes(m.family)) { if (!fam.has(m.family)) fam.set(m.family, []); fam.get(m.family).push(m); }
-			body = `<div class="fill scroll" data-at="on" data-k="m${i}">${[...fam].map(([f, l]) => `<h3 style="margin:10px 0 6px">${this.FAMILIES[f] || this.FAMILIES[f.replace("+", "")] || f}</h3><div class="g4" style="grid-template-columns:repeat(3,minmax(0,1fr))">${l.map(m => { const n = m.machine || m.name; return btn("setMachine", (d.mm ? m.id : m.model) + "/" + n, ico(ICONS[d.mm ? "mm" : "md"](n), 20, 1.6, 24) + esc(n.replace(/^(TRX|EFM|E12|GND|CTR|P-I|SWAVE|DPRO|FX|NFX)[-+]/, "")), "op" + (n === cur ? " on" : ""), n); }).join("")}</div>`).join("")}</div>`;
+			body = `<div class="fill scroll" data-at="on" data-k="m${i}">${[...fam].map(([f, l]) => `<h3 style="margin:10px 0 6px">${this.FAMILIES[f] || this.FAMILIES[f.replace("+", "")] || f}</h3><div class="g4" style="grid-template-columns:repeat(3,minmax(0,1fr))">${l.map(m => { const n = m.machine || m.name; return btn("setMachine", (d.mm ? m.id : m.model) + "/" + n, ico(ICONS[d.mm ? "mm" : "md"](n), 20, 1.6, 24) + (d.mm ? this.words(n) : esc(n.replace(/^(TRX|EFM|E12|GND|CTR|P-I|NFX)[-+]/, ""))), "op" + (n === cur ? " on" : ""), n); }).join("")}</div>`).join("")}</div>`;
 		}
 		return `<div class="sheet drw bt sn" role="dialog" aria-label="Sounds for track ${w.t + 1}" data-k="machine"><div class="row fix" style="gap:8px"><div class="fill">${all.length ? seg("soundTab", [["sounds", "Sounds"], ["machines", "Machines"]], sounds ? "sounds" : "machines") : `<h2>Machines</h2>`}</div>${btn("close", "", ico(K.drop, 22, 2), "x c", "Close")}</div>${body}<div class="keys fix">${btn("soundBack", "", ico(K.undo, 18) + "Put back", "op", "", w.tried ? "" : "disabled")}${btn("soundMix", "", ico(K.dice, 18) + "Randomise", "op")}${btn("close", "", ico(K.ok, 18, 2) + "Keep", "op on")}</div></div>`;
 	}
 };
 Object.assign(Acts, {
 	soundTab(v) { Sounds.tab = v; paint(); }, soundKind(v) { Sounds.kind[U.mach] = v; paint(); }, soundBack() { return Sounds.back(); },
-	sound(v) { const x = Sounds.list[+v]; if (x) return Sounds.put({ op: "soundPut", n: +v }, +v, Sounds.was(x.machine)); },
+	sound(v) { const x = Sounds.list[+v]; if (x) return Sounds.put({ op: "soundPut", n: +v }, +v, x.name.toUpperCase()); },
 	setMachine(v) { const [id, n] = v.split("/"); return Sounds.put({ op: "machine", model: +id }, -1, Sounds.was(n)); },
 	soundMix() { const d = D(), t = S().tr; return Sounds.put({ op: "params", values: d.places(t, "syn").filter(p => p >= 0 && !["VOL", "PAN", "LEV"].includes(d.name(t, p))).map(p => { const v = Math.floor(Math.random() * 128); return d.mm ? [t, p >> 3, p & 7, v] : [t, p, v]; }) }, 0, "RANDOMISED"); }
 });
+{
+	/* away from the sheet with another machine on the track: its own values are the new ones */
+	const close = Acts.close;
+	Acts.close = v => { const w = U.sheet === "machine" && Sounds.now; close(v); if (w && w.tried && w.mach === U.mach && w.t === S().tr && D().machine(w.t) !== w.name) { S().sec = "syn"; S().sel = -1; Sounds.now = null; paint(); } };
+}

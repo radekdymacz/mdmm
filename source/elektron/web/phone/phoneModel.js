@@ -62,6 +62,10 @@ class Model {
 	get kit() { return this.M.kit && this.M.kit.current != null ? this.M.kit.current : 0; }
 	get P() { return this.pattern(this.pat); }
 	get K() { const w = this.d.workingKit; return w && w.slot === this.kit ? this.wide ? Sixteen.kit(w.doc) : w.doc : this.kitAt(this.kit); }
+	/* the patterns the machine plays one after the other; null: none */
+	get chain() { const c = this.M.desk && this.M.desk.chain; return c && c.active && c.patterns.length ? c.patterns : null; }
+	/* a kit's name for a tile; places nobody used hold what is left of deleted names */
+	kitLabel(k) { const x = this.d.kits[k], n = k === this.kit ? this.kitName : x && x.name || ""; return /^[?\0]/.test(n) ? "" : n.replace(/[^ -~]/g, "").trim(); }
 	get kitName() { return this.K ? (this.K.name || "").trim() : ""; }
 	get len() { const p = this.P; return p ? (this.mm ? p.length : p.length) : 16; }
 	get playing() { const t = this.d.telemetry; return !!(t && t.playing); }
@@ -104,6 +108,8 @@ class Model {
 		return [...(c ? c.synth : Array(8).fill("")), ...f.slice(0, 6).flat()];
 	}
 	name(t, pid) { return (this.names(t)[pid] || "").split("·").pop(); }
+	/* in full, from the list that all pages share; the short one where it has none */
+	full(t, pid) { return typeof ValueNames !== "undefined" && ValueNames.of(this.mm, this.machine(t), this.name(t, pid), pid) || this.name(t, pid); }
 	val(t, pid) {
 		const k = this.K && this.K.tracks[t];
 		if (!k) return 0;

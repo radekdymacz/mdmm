@@ -70,7 +70,16 @@ const Song = {
 	   second round on. Rows after it that keep the tempo keep theirs, as before */
 	first(k, g) {
 		const d = D(), n = d.rows.findIndex(r => r.kind === "pattern"); if (n < 0 || n === k || d.rows[n].tempo) return;
-		const tempo = Math.round(Sync.bpm && U.sync ? Sync.bpm : d.tempo);
+		const tempo = Math.round(Sync.bpm && U.sync ? Sync.bpm : d.tempo); this.gave = { s: d.songSlot, d, n, k, tempo };
+		this.lead(n, tempo, g);
+	},
+	/* that row keeps the tempo again: so does the first row, if its tempo only came from there */
+	back(k, g) {
+		const w = this.gave, d = D(), r = w && w.d === d && w.s === d.songSlot && w.k === k && d.rows[w.n]; if (!w) return; this.gave = null;
+		if (r && Math.round(r.tempo || 0) === w.tempo && !d.rows.some((x, i) => i !== w.n && i !== k && x.tempo)) this.lead(w.n, null, g);
+	},
+	lead(n, tempo, g) {
+		const d = D();
 		if (this.one) this.write("SONG ROW", i => ({ op: "rowSet", i: n, row: { ...models[i].rows[n], tempo } }), g);
 		else mc().send({ op: "rowSet", s: d.songSlot, i: n, row: { ...d.rows[n], tempo }, g });
 	},
@@ -162,12 +171,12 @@ const Song = {
 	sheet(k) {
 		const u = this.at(k), who = U.rowWho ?? 2, p = who === 1 ? u.p[1] : u.p[who === 0 ? 0 : U.mach];
 		const mutes = i => `<div class="g4" style="grid-template-columns:repeat(8,minmax(0,1fr))">${Array.from({ length: models[i].tracks }, (_, t) => { const on = i ? Sixteen.muted(u.r[1], t) : (u.r[0].mutes || []).includes(t); return btn("rowMute2", i + "." + t, String(t + 1), "op" + (on ? " on" : ""), `${NAMES[i]} track ${t + 1} silent`, `aria-pressed="${on}" style="height:38px"`); }).join("")}</div>`;
-		return seg("rowWho", [[2, "Both"], [0, "Machinedrum"], [1, "Monomachine"]], who, "sm") + `<div class="keys">${[-16, -1].map(n => btn("rowPat", n, n === -16 ? "− bank" : "−1", "op")).join("")}<span class="big" style="font-size:34px;line-height:46px">${who === 2 && u.p[0] !== u.p[1] ? u.p.map(patName).join(" ") : patName(p)}</span>${[1, 16].map(n => btn("rowPat", n, n === 16 ? "+ bank" : "+1", "op")).join("")}</div><div class="g4 tp" style="grid-template-columns:repeat(3,minmax(0,1fr))">${pad("z.stimes", { n: "Times" })}${pad("z.ssteps", { n: "Steps" })}${pad("z.stempo", { n: "Tempo" })}</div><h3>Silent on the Machinedrum</h3>${mutes(0)}<h3>Silent on the Monomachine</h3>${mutes(1)}`;
+		return seg("rowWho", [[2, "Both"], [0, "Machinedrum"], [1, "Monomachine"]], who, "sm") + `<div class="keys">${[-16, -1].map(n => btn("rowPat", n, n === -16 ? "− bank" : "−1", "op")).join("")}${btn("rowGrid", "", who === 2 && u.p[0] !== u.p[1] ? u.p.map(patName).join(" ") : patName(p), "op gridk", "Choose the pattern")}${[1, 16].map(n => btn("rowPat", n, n === 16 ? "+ bank" : "+1", "op")).join("")}</div><div class="g4 tp" style="grid-template-columns:repeat(3,minmax(0,1fr))">${pad("z.stimes", { n: "Times" })}${pad("z.ssteps", { n: "Steps" })}${pad("z.stempo", { n: "Tempo" })}</div><h3>Silent on the Machinedrum</h3>${mutes(0)}<h3>Silent on the Monomachine</h3>${mutes(1)}`;
 	},
 	field: {
 		stimes: () => { const k = S().row, u = Song.at(k); return { name: "TIMES", get: () => (Song.at(k) || u).times, set: (v, g) => Song.turn(k, { ...Song.at(k), times: v }, g), fmt: v => "× " + v, min: 1, max: Song.most(u), k: .12, quick: [1, 2, 4, 8, 16] }; },
 		ssteps: () => { const k = S().row, u = Song.at(k), t = Song.tps(U.mach, u.p[U.mach]), top = Math.max(u.unit, ...u.p.map((p, i) => Song.full(i, p))) / t; return { name: "STEPS", get: () => Math.round((Song.at(k) || u).unit / t), set: (v, g) => Song.turn(k, { ...Song.at(k), unit: v * t }, g), fmt: String, min: 1, max: Math.max(2, Math.round(top)) }; },
-		stempo: () => { const k = S().row, u = Song.at(k); return { name: "TEMPO", get: () => { const x = (Song.at(k) || u).tempo; return x ? Math.round(x) : 29; }, set: (v, g) => { g = g || mc().gesture(); if (v >= 30) Song.first(k, g); return Song.turn(k, { ...Song.at(k), tempo: v < 30 ? null : v }, g); }, start: Song.start, keep: 29, fmt: v => v < 30 ? "KEEP" : v + " BPM", min: 29, max: 300 }; }
+		stempo: () => { const k = S().row, u = Song.at(k); return { name: "TEMPO", get: () => { const x = (Song.at(k) || u).tempo; return x ? Math.round(x) : 29; }, set: (v, g) => { g = g || mc().gesture(); if (v >= 30) Song.first(k, g); else Song.back(k, g); return Song.turn(k, { ...Song.at(k), tempo: v < 30 ? null : v }, g); }, start: Song.start, keep: 29, fmt: v => v < 30 ? "KEEP" : v + " BPM", min: 29, max: 300 }; }
 	}
 };
 Pages.arr = () => Song.html();

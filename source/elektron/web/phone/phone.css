@@ -218,3 +218,18 @@ svg.g { width: 100%; height: 100%; } svg.g path { fill: none; stroke-linejoin: r
 .sheet .big { overflow: visible; line-height: 1.3; }
 @media (max-height: 600px) { .drw .pt16.kt { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; line-height: 15px; } .drw .kt b { max-width: 100%; line-height: 13px; } }
 #app.mm .mk.off { background: var(--track); color: var(--dm); box-shadow: inset 0 0 0 1px var(--ln); } #app.mm .mk.off.wait { box-shadow: inset 0 0 0 3px var(--led); }
+/* what the display says, in the head of a sheet that stands over it */
+.sheet header { gap: 10px; } .sheet header:has(.msg) h2 { flex: none; max-width: 46%; } .msg { flex: 1; min-width: 0; text-align: right; font: 400 11px/14px var(--pix); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.sheet[data-k="edit"] .scroll.tools { height: min(58vh, 310px); }
+.ud { display: inline-block; flex: none; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: currentColor; vertical-align: middle; } .kt .ud { position: absolute; right: 7px; top: 9px; margin: 0; background: var(--led); } .key .ud { position: absolute; right: 7px; top: 7px; margin: 0; background: var(--led); } .ka .key { position: relative; }
+/* where the track has steps */
+.seg .has { position: absolute; left: 50%; bottom: 3px; width: 14px; height: 3px; margin-left: -7px; border-radius: 2px; background: var(--led); }
+.tk.has::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 2px; height: 2px; border-radius: 1px; background: var(--led); }
+.roll .rn { position: sticky; top: 0; z-index: 3; height: 0; pointer-events: none; } .roll .rn i { position: absolute; top: 0; padding: 0 4px; border-radius: 0 0 5px 0; background: rgba(28,28,28,.82); color: #fff; font: 600 11px/15px var(--mono); }
+.val.idle { opacity: .42; } .val.flash .lab svg { color: #fff; }
+/* Keep stands on the display's end: what it says ends before it */
+#app.keeping #lcd .tx { padding-right: 104px; } #app.keeping #lcd .bt i { display: none; }
+.pt16 small { display: block; font: 600 11px/12px var(--sans); opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; } @media (max-height: 700px) { .pt16 small { display: none; } }
+.op.gridk { font: 600 24px var(--mono); padding: 0 4px; box-shadow: inset 0 0 0 2px var(--sel); } #app.mm .op.gridk { box-shadow: inset 0 0 0 2px var(--dm); }
+.rowpat { display: flex; flex-direction: column; gap: 8px; height: min(400px, 56vh); }
+.op i { font: 500 12px/13px var(--sans); opacity: .75; display: block; } .op > span:has(i) { line-height: 17px; text-align: left; }

@@ -107,7 +107,7 @@ if (["all", "phone"].includes(which)) {
 	/* the phone page: its own files, and the desktop editors' tables (the same names stand in both, so each set in a function) */
 	const P = path.join(ROOT, "source/elektron/web/phone"), skin = f => read(path.join(SKINS, f)), font = (family, weight, f) => `@font-face{font-family:"${family}";font-weight:${weight};src:url("data:font/ttf;base64,${fs.readFileSync(path.join(SKINS, "mdStudio/fonts", f)).toString("base64")}") format("truetype")}\n`;
 	const tables = `const MDX = (() => {\n${skin("shared/deskDocs.js")}\n${skin("mdStudio/mdDeskModel.js")}\n${skin("mdStudio/mdDeskSoundGroups.js")}\nreturn { storeDoc, slots, catalogueIndex, synTable, nameOf, fxrtKey, machineFacts };\n})();
-const MMX = (() => {\n${skin("mmStudio/src/40-data.js")}\n${skin("mmStudio/src/85-sound-groups.js")}\nreturn { MACH, FIXED, EN, TAB, tabAt, tabStep, SIGNED, BBOX, CCBASE, mmSoundGroups, PAGES };\n})();
+const MMX = (() => {\n${skin("mmStudio/src/40-data.js")}\n${skin("mmStudio/src/85-sound-groups.js")}\nreturn { MACH, FIXED, EN, TAB, tabAt, tabStep, SIGNED, BBOX, CCBASE, mmSoundGroups, PAGES, machName };\n})();
 const storeDoc = MDX.storeDoc;\n`;
 	const boot = skin("shared/deskBoot.js"), art = boot.slice(boot.indexOf("const BootArt ="), boot.indexOf("const Boot ="));
 	const css = font("Barlow Condensed", 500, "BarlowCondensed-Medium.ttf") + font("Barlow Condensed", 600, "BarlowCondensed-SemiBold.ttf") + font("IBM Plex Mono", "400 600", "IBMPlexMono-Medium.ttf") + font("Silkscreen", 400, "Silkscreen-Regular.ttf") + read(path.join(P, "phone.css"));
