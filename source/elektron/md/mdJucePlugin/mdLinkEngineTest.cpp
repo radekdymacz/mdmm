@@ -27,6 +27,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 #if JUCE_MAC
@@ -289,6 +290,23 @@ int main(const int _argc, char** _argv)
 		md.op(R"({"op":"stop","id":11})");
 		until([&] { return !md.playing; });
 
+		bool began = false, plays[2] = {};
+		const auto linkOn = Clock::now();
+		const auto watch = [&]
+		{
+			for(auto* e : {&md, &mm})
+				if(const bool on = e->playing; on != plays[e == &mm])
+				{
+					plays[e == &mm] = on;
+					began |= on;
+					std::printf("     %s %s %d ms after the Machinedrum's LINK on; its page: %s\n", e->name.c_str(), on ? "plays" : "stands",
+						static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - linkOn).count()), elektronData::json::write(*e->last("link")).c_str());
+				}
+		};
+		{
+			const auto* t = md.last("telemetry");
+			std::printf("     at LINK on: the Machinedrum's counter says %s, its page %s\n", md.playing ? "plays" : "stands", t ? elektronData::json::write(*t).substr(0, 200).c_str() : "-");
+		}
 		md.op(R"({"op":"link","id":20,"on":true,"bpm":126})");
 		check(md.answer(20) == "ok" && until([&] { return md.link("on"); }), "LINK on, the Machinedrum: " + md.answer(20));
 		pump(600);
@@ -306,7 +324,13 @@ int main(const int _argc, char** _argv)
 			check(until([&] { return md.linkNumber("bpm") == 132.5; }), "a tempo set on the Monomachine is the Machinedrum's");
 			// followHost went out, and the globals say so. The Monomachine's firmware takes the changed GLOBAL as a dump and
 			// loses a Start that comes within about 2 s after it (measured, 2026-12-30): the test waits longer.
-			pump(firmware ? 8000 : 2500);
+			// Nobody pressed PLAY since LINK on: both stand until then.
+			for(int i = 0; i < (firmware ? 400 : 125); ++i)
+			{
+				pump(20);
+				watch();
+			}
+			check(!began, "nothing plays before PLAY");
 
 			md.takeSteps();
 			mm.takeSteps();
@@ -321,6 +345,13 @@ int main(const int _argc, char** _argv)
 			check(md.peak > 0.01f && mm.peak > 0.01f, "and both are heard");
 			std::printf("     first sound: the Monomachine %.2f ms after the Machinedrum\n", mm.heardAt - md.heardAt);
 			const auto a = md.takeSteps(), b = mm.takeSteps();
+			for(const auto& [who, steps, heard] : {std::tuple{"Machinedrum", &a, md.heardAt.load()}, {"Monomachine", &b, mm.heardAt.load()}})
+			{	// the step each counter shows, by the time after the Machinedrum's first sound
+				std::printf("     %s: sound at %.0f ms; steps", who, heard - md.heardAt);
+				for(size_t i = 0; i < std::min<size_t>(steps->size(), 12); ++i)
+					std::printf(" %d@%.0f", (*steps)[i].second, (*steps)[i].first - md.heardAt);
+				std::printf("\n");
+			}
 			const double stepMs = 60000 / 132.5 / 4;
 			const auto report = [&](const std::vector<std::pair<double, int>>& _s, const std::string& _who)
 			{
