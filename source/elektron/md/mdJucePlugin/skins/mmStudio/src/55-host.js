@@ -25,8 +25,8 @@
      keyMode(mode, t)                 the keyboard mode changed ("normal" | "multi" | "map" | "poly"): POLY
                                       is the machine's audio mode, on track t (0-5: its TRACK key; again with
                                       another t while in POLY: POLY moves there)
-     record(live)                     the RECORD key: the host picks GRID or LIVE RECORDING, or off; live
-                                      (Alt+Space): LIVE RECORDING, also when stopped
+     record(live)                     true (the RECORD key, Alt+Space): LIVE RECORDING, also when stopped; "grid"
+                                      (the ▶ menu): GRID RECORDING; while one runs: off
      loadSong(slot)                   LOAD SONG: the song slots' Load makes slot the machine's song, the one
                                       the Song workspace edits
      saveSong()                       SAVE SONG: the machine's song into its slot (the song slots' Save)

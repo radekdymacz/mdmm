@@ -135,9 +135,10 @@ Bridge.onMessage(m => {
 const TAP = [];
 function tapTempo() {
 	const now = performance.now(); if (TAP.length && now - TAP[TAP.length - 1] > 2000) TAP.length = 0;
+	if (!TAP.length) TAP.g = Bridge.gesture();	/* one run of taps is one undo step */
 	TAP.push(now); if (TAP.length > 5) TAP.shift();
 	if (hostTempoRefused()) { TAP.length = 0; return; }
-	if (TAP.length >= 2) { const bpm = clamp(Math.round(60000 / ((TAP[TAP.length - 1] - TAP[0]) / (TAP.length - 1)) * 10) / 10, 30, 300); cmd("tempo", { bpm }, "tempo", [[["bpm"], bpm]]); renderTop(); toast("Tap tempo: " + bpm.toFixed(1) + " BPM"); }
+	if (TAP.length >= 2) { const bpm = clamp(Math.round(60000 / ((TAP[TAP.length - 1] - TAP[0]) / (TAP.length - 1)) * 10) / 10, 30, 300); cmd("tempo", { bpm, g: TAP.g }, "tempo", [[["bpm"], bpm]]); renderTop(); toast("Tap tempo: " + bpm.toFixed(1) + " BPM"); }
 	else toast("Tap tempo: keep tapping T");
 }
 /* before the keys they stand in for (T taps, A to L are the piano: the first entry that matches runs); R has its own word (mdDeskGenUi.js) */

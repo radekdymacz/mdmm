@@ -226,8 +226,7 @@ The keys that open the secondary windows, ARP, TRANSPOSE, SWING and SLIDE, are a
 The record and play keys are at the left of the LCD.
 
 - Press {key:play-stop} or click the play key. The machine plays. Press it again to stop. After clicking in the piano roll, wait for the pattern to reach the machine. If the editor says the panel is busy, press the key again.
-- Click the record key while the machine is stopped to switch grid recording on. Editing steps on the page does not need it.
-- Press {key:record} to start live recording, the machine's [REC] + [PLAY]. Press it again to stop recording.
+- Click the record key, or press {key:record}, to start live recording, the machine's [REC] + [PLAY]. Press it again to stop recording.
 
 To record live:
 
@@ -236,7 +235,7 @@ To record live:
 3. Play [A], [S] and [D]. The machine records the notes.
 4. Click the record key to switch recording off, then stop the machine.
 
-Grid recording is not needed to edit steps with the mouse. Hold [⇧] and click the record key while the machine is stopped to start step recording, the machine's [STOP] + [REC]. The key shows STEP. See "Step recording" in chapter 11.
+With the machine's own operating system, choose **Grid record** in the play key's menu to switch grid recording on. It is not needed to edit steps with the mouse. Hold [⇧] and click the record key while the machine is stopped to start step recording, the machine's [STOP] + [REC]. The key shows STEP. See "Step recording" in chapter 11.
 
 1. Click **Pattern** and pick a synth track whose first step is empty.
 2. Hold [⇧] and click the record key while the machine is stopped. The cursor sits on step 1.

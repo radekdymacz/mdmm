@@ -558,11 +558,11 @@
 			expect(send(Object.assign({ op: "poly", on: poly }, on != null ? { t: on } : {}), { onResult: r => { answered(r); if (r.ok) noteOf(r); else V().toast(r.errors[0] || "POLY did not change."); } }), writes);
 			refresh();
 		},
-		/* the RECORD key: stopped = GRID RECORDING, playing = LIVE RECORDING, recording = off; live (Alt+Space,
-		   RECORD + PLAY): LIVE RECORDING also when stopped (the machine starts playing) */
+		/* the RECORD key and Alt+Space: LIVE RECORDING, also when stopped (the machine starts playing), as on the
+		   Machinedrum; "grid" (the ▶ menu): GRID RECORDING; while one runs: off */
 		record(live) {
 			if (!V().engReady()) return;
-			const mode = last.record && last.record !== "off" ? "off" : live || V().playing() ? "live" : "grid";
+			const mode = last.record && last.record !== "off" ? "off" : live === "grid" ? "grid" : "live";
 			send({ op: "record", mode }, { onResult: r => V().toast(!r.ok ? r.errors[0] : mode === "off" ? "Recording off."
 				: mode === "live" ? "LIVE RECORDING: play the keyboard; the notes are recorded to the nearest step."
 				: "GRID RECORDING on the machine: its TRIG keys write steps; the editor reads them back.") });

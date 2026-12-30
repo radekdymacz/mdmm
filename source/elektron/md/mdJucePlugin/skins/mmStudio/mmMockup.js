@@ -777,8 +777,8 @@ const MM_SEAM={
      keyMode(mode, t)                 the keyboard mode changed ("normal" | "multi" | "map" | "poly"): POLY
                                       is the machine's audio mode, on track t (0-5: its TRACK key; again with
                                       another t while in POLY: POLY moves there)
-     record(live)                     the RECORD key: the host picks GRID or LIVE RECORDING, or off; live
-                                      (Alt+Space): LIVE RECORDING, also when stopped
+     record(live)                     true (the RECORD key, Alt+Space): LIVE RECORDING, also when stopped; "grid"
+                                      (the ▶ menu): GRID RECORDING; while one runs: off
      loadSong(slot)                   LOAD SONG: the song slots' Load makes slot the machine's song, the one
                                       the Song workspace edits
      saveSong()                       SAVE SONG: the machine's song into its slot (the song slots' Save)
@@ -3207,9 +3207,11 @@ const DeskTransport = (() => {
 			{ id: "record", label: h.recordLabel || "Record", key: "⌥Space", enabled: can.record !== false, run: () => h.record() },
 			/* wave 7, the Monomachine only (a host with stepRecord): STEP RECORDING, while stopped */
 			...(h.stepRecord ? [{ id: "steprecord", label: st.step ? "Step record: done" : "Step record", key: "⇧-click ●", enabled: can.stepRecord !== false && (!!st.step || !(st.playing || st.paused)), run: () => h.stepRecord() }] : []),
+			/* a machine with TRIG keys to press (the MM's own OS): GRID RECORDING, while stopped */
+			...(h.gridRecord ? [{ id: "gridrecord", label: "Grid record", enabled: can.stepRecord !== false && !(st.playing || st.paused || st.rec || st.step), run: () => h.gridRecord() }] : []),
 			"-",
-			{ id: "click", label: DeskClick.click ? "Click: off" : "Click: on", key: "⇧C", run: () => DeskClick.set("click", !DeskClick.click) },
-			{ id: "countin", label: DeskClick.count ? "Count-in: off" : "Count-in: on", enabled: !DeskClick.refused(), run: () => DeskClick.set("count", !DeskClick.count) },
+			{ id: "click", label: "Click", checked: !!DeskClick.click, key: "⇧C", run: () => DeskClick.set("click", !DeskClick.click) },
+			{ id: "countin", label: "Count-in", checked: !!DeskClick.count, enabled: !DeskClick.refused(), run: () => DeskClick.set("count", !DeskClick.count) },
 			"-",
 			{ id: "panic", label: "Panic: all voices off", key: "⌘.", enabled: can.panic !== false, run: () => h.panic() }
 		];
@@ -5339,6 +5341,8 @@ document.addEventListener("click",e=>{if(e.target.closest("#allon"))unmuteAll()}
 const TAP=[];
 function tapTempo(){if(tempoLocked()){TAP.length=0;return}const now=performance.now();if(TAP.length&&now-TAP[TAP.length-1]>2000)TAP.length=0;TAP.push(now);if(TAP.length>5)TAP.shift();
  if(TAP.length<2){toast("Tap tempo: keep tapping B");return}S.bpm=clamp(Math.round(60000/((TAP[TAP.length-1]-TAP[0])/(TAP.length-1))*10)/10,30,300);if(HOST.tempo)HOST.tempo(S.bpm);renderTop();if(S.playing)restartClock();toast("Tap tempo: "+S.bpm.toFixed(1)+" BPM")}
+/* GRID RECORDING (the ▶ menu, a machine with TRIG keys): those keys write steps, the editor reads them back */
+function gridRecord(){if(HOST.record)return HOST.record("grid");setRecord("grid")}
 function liveRecord(){if(HOST.record)return HOST.record(true);S.rec=!S.rec;if(S.rec&&!S.playing)togglePlay();renderTop();if(S.rec)toast("LIVE RECORDING: the notes you play are recorded.")}
 
 /* ---- the keyboard: two rows play the selected synth track chromatically, from any workspace, as a DAW's typing
@@ -8002,7 +8006,7 @@ function stopNow(){const was=S.paused;S.paused=null;jxStopRandom();
 function panicNow(){if(NA.panic){toast(NA.panic);return}S.paused=null;jxRelease();
  if(HOST.transport)transportCmd("panic",{},()=>{});else{if(S.playing)togglePlay();toast("Panic: every note off.")}
  renderTop();setPos()}
-const TRANSPORT_HOST={recordLabel:"Live record",stepRecord:()=>stepRecord(),play:()=>playButton(),stop:()=>stopNow(),pauseToggle:()=>pauseToggle(),record:()=>liveRecord(),panic:()=>panicNow()};
+const TRANSPORT_HOST={recordLabel:"Live record",stepRecord:()=>stepRecord(),get gridRecord(){return NA.panelKeys?undefined:gridRecord},play:()=>playButton(),stop:()=>stopNow(),pauseToggle:()=>pauseToggle(),record:()=>liveRecord(),panic:()=>panicNow()};
 function transportMenu(x,y){DeskTransport.openMenu(x,y,{playing:S.playing,paused:!!S.paused,rec:!!S.rec,step:stepOn(),can:{transport:!NA.transport,record:true,stepRecord:!NA.gridRecord,panic:!NA.panic},reasons:{panic:NA.panic,stepRecord:NA.gridRecord}},TRANSPORT_HOST)}
 document.addEventListener("contextmenu",e=>{if(!e.target.closest?.("#play"))return;e.preventDefault();e.stopImmediatePropagation();transportMenu(e.clientX,e.clientY)},true);
 
@@ -8351,7 +8355,7 @@ document.addEventListener("click",e=>{
  if(e.target.closest("#controlkey")){toggleControlPage();return}
  const tb=e.target.closest("#tabs button");if(tb){goWs(tb.dataset.ws);return}
  if(e.target.closest("#play")){if(e.shiftKey)pauseToggle();else playButton();return}
- if(e.target.closest("#rec")){if(e.shiftKey||stepOn()){stepRecord();return}if(HOST.record)return HOST.record();S.rec=!S.rec;renderTop();if(S.rec)toast("GRID RECORD on. On the machine: hold a trig to see its note, turn a knob to lock it. Here: just click and draw.");return}
+ if(e.target.closest("#rec")){if(e.shiftKey||stepOn()){stepRecord();return}liveRecord();return}
  if(e.target.closest("#patPrev")){goPattern((S.queued??S.pat)-1);return}
  if(e.target.closest("#patNext")){goPattern((S.queued??S.pat)+1);return}});
 document.addEventListener("change",e=>{if(["kgroot","kgscale"].includes(e.target.id)){gridPick(e.target.id,e.target.value);return}const id=e.target.id,v=e.target.value,tr=trk(S.sel);
@@ -8649,7 +8653,7 @@ function showHeld(){if(showLater&&!busyNow()){showLater=false;render();drawLib()
    writes, -1 unknown). S.rec: the notes played are recorded (LIVE RECORDING), what the edits that must wait ask. */
 function setRecord(mode,at=-1){const was=S.recMode;S.recMode=mode;S.rec=mode==="live";S.stepAt=mode==="step"?at:-1;if(mode!=="step")S.stepT=null;if(mode!=="live")eraseUp();
  if(was!==mode)renderTop();else if(mode==="step")stepDraw();
- const b=$("#rec");if(b)b.title=mode==="step"?"STEP RECORDING: play a note to write the step under the cursor. → a rest, ← back, Delete clears the step. Click (or Esc): done.":mode==="live"?"LIVE RECORDING: notes you play are recorded; hold Delete to erase the selected track's notes as they play. Click to stop recording.":mode==="grid"?"GRID RECORDING: the machine's TRIG keys write steps. Click to leave.":"RECORD: stopped = GRID RECORDING, playing = LIVE RECORDING (the keyboard's notes are recorded). ⇧-click (stopped): STEP RECORDING."}
+ const b=$("#rec");if(b)b.title=mode==="step"?"STEP RECORDING: play a note to write the step under the cursor. → a rest, ← back, Delete clears the step. Click (or Esc): done.":mode==="live"?"LIVE RECORDING: notes you play are recorded; hold Delete to erase the selected track's notes as they play. Click to stop recording.":mode==="grid"?"GRID RECORDING: the machine's TRIG keys write steps. Click to leave.":"Live recording: the notes you play are recorded; stopped, the pattern starts too (Alt+Space). ⇧-click (stopped): step recording."}
 /* an engine state's LCD label: [text, led "on" | "blink" | "off", tooltip] */
 function setEngineLabel(st,label){ENG[st]=label;if(S.eng===st)setEng(st)}
 /* a host's engine map ([{id, label, available, reason}]) in the engine menu, before the menu's own entries */

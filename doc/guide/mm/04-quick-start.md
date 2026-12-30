@@ -108,7 +108,7 @@ For a chord note on a step, hold [⇧] and click the roll there. Right-click a s
 In live recording you play the keys while the pattern runs, and the machine writes the notes to the steps that play. The firmware quantises them.
 
 1. Select the track to record.
-2. Press {key:record}. The machine starts if it was stopped, and the record light comes on. Clicking the record key while the machine plays does the same.
+2. Press {key:record}. The machine starts if it was stopped, and the record light comes on. Clicking the record key does the same.
 3. Play with {key:piano-white} or the on-screen keyboard.
 4. Press {key:record} again to stop recording. If the editor says the panel is busy, wait a moment and press it again.
 

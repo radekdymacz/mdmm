@@ -29,6 +29,7 @@ check(byId(m, "play").label === "Stop" && byId(m, "pause").label === "Continue" 
 byId(m, "play").run();
 check(ran.pop() === "stop", "paused: the first entry stops");
 check(byId(m, "pause").key === "⇧Space" && byId(m, "panic").key === "⌘." && byId(m, "record").key === "⌥Space", "each entry says its key");
+check(!byId(entries({}), "gridrecord"), "no TRIG keys: no Grid record");
 m = DeskTransport.menuItems({ playing: true, can: { transport: true, record: true, panic: false }, reasons: { panic: "Press STOP twice on the machine." } }, host);
 check(byId(m, "panic").enabled === false && m.some(x => x && x.note === "Press STOP twice on the machine."), "panic off: the entry is off and the reason is a line under it");
 m = DeskTransport.menuItems({ playing: true, can: { transport: false } }, host);
@@ -44,6 +45,7 @@ check(byId(m, "play").enabled === false && byId(m, "pause").enabled === false, "
 	check(out.length === 1 && out[0].on === true && out.splice(0)[0].ticks === 6, "the click on: told at once");
 	f.mult = "2X"; check(go({ op: "play" }) === "click:true:3 play" && go({ op: "play" }) === "play", "another speed: told before the next play, once");
 	DeskClick.set("count", true); out.length = 0;
+	{ const t = entries({}); check(byId(t, "countin").label === "Count-in" && byId(t, "countin").checked === true && byId(t, "click").checked === DeskClick.click, "the click and the count-in in the menu: a tick says that they are on"); }
 	check(go({ op: "play" }) === "play" && go({ op: "record", mode: "grid" }) === "record", "a count-in only before a live recording");
 	check(go({ op: "record", mode: "live" }) === "click:4 record" && DeskClick.counting(), "four beats, then the recording waits behind them");
 	check(go({ op: "param" }) === "param" && go({ op: "record" }) === "click:0 stop" && !DeskClick.counting(), "RECORD again while it counts: given up, nothing starts");

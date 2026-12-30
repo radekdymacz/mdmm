@@ -223,10 +223,10 @@ const MmJourneys = (() => {
 		]
 	};
 	const gridRecord = {
-		name: "mm-seq-grid-record", proves: ["MM-039"],
+		name: "mm-seq-grid-record", proves: ["MM-039"], needs: () => NA.panelKeys ? "grid recording: a machine with TRIG keys only" : null,
 		steps: [
-			{ say: "click RECORD (stopped): GRID RECORDING (pressed again when the plug-in says the panel is busy)", act: async (u, c) => { results.length = 0; c.seen = []; c.recv0 = machine().recv?.state; c.t0 = performance.now(); u.click("#rec");
-				for (let i = 0; i < 5 && await until(() => results.some(r => r.op === "record" && r.ok === false), 1000); i++) { c.note = `the plug-in said the panel was busy (SYSEX RECV, recv ${machine().recv?.state}); pressed again after ${Math.round(performance.now() - c.t0)} ms`; results.length = 0; await sleep(500); u.click("#rec"); } },
+			{ say: "stopped: Grid record in the menu beside play: GRID RECORDING (pressed again when the plug-in says the panel is busy)", act: async (u, c) => { results.length = 0; c.seen = []; c.recv0 = machine().recv?.state; c.t0 = performance.now(); c.pick = async () => { u.rightClick("#play"); await sleep(150); u.click('#deskmenu [data-mid="gridrecord"]'); }; await c.pick();
+				for (let i = 0; i < 5 && await until(() => results.some(r => r.op === "record" && r.ok === false), 1000); i++) { c.note = `the plug-in said the panel was busy (SYSEX RECV, recv ${machine().recv?.state}); pressed again after ${Math.round(performance.now() - c.t0)} ms`; results.length = 0; await sleep(500); await c.pick(); } },
 				machine: c => { const r = tele.last?.record; if (c.seen[c.seen.length - 1] !== r) c.seen.push(r); return ok(r === "grid", `record ${r} (seen ${c.seen.join(">")}); results ${results.map(x => x.op + ":" + x.ok + (x.errors ? " " + x.errors.join(";") : "") + (x.note ? " " + x.note : "")).join(", ")}; recv ${c.recv0} -> ${machine().recv?.state}`); }, within: 6000 },
 			{ say: "click RECORD again: off (pressed again when the plug-in says the panel is busy)", act: async (u, c) => { results.length = 0; u.click("#rec");
 				for (let i = 0; i < 5 && await until(() => results.some(r => r.op === "record" && r.ok === false), 1500); i++) { c.note = "the plug-in said the panel was busy; pressed again"; results.length = 0; await sleep(1500); u.click("#rec"); } },
@@ -1371,6 +1371,8 @@ const MmJourneys = (() => {
 			{ say: "Escape, then Alt+Space: four beats on the REC key before the recording", act: async (u, c) => { u.key("Escape"); await sleep(150); c.out.length = 0; document.activeElement?.blur?.(); u.key(" ", { code: "Space", alt: true }); await sleep(150); c.n = $1("#rec").dataset.count; c.sent = c.out.join(" "); Journey.snapshot("mm-count-in"); },
 				screen: c => ok(c.n === "4" && /click:4/.test(c.sent), `count ${c.n}, sent ${c.sent}`) },
 			{ say: "Alt+Space again while it counts: given up", act: async (u, c) => { c.out.length = 0; u.key(" ", { code: "Space", alt: true }); await sleep(200); }, screen: c => ok($1("#rec").dataset.count == null && c.out.includes("click:0"), "sent " + c.out.join(" ")) },
+			{ say: "a click on the REC key counts in too, a second one gives it up", act: async (u, c) => { c.out.length = 0; u.click("#rec"); await sleep(150); c.n = $1("#rec").dataset.count; u.click("#rec"); await sleep(200); }, screen: c => ok(c.n === "4" && $1("#rec").dataset.count == null, `count ${c.n}, then ${$1("#rec").dataset.count}`) },
+			{ say: "the menu beside play: a tick at Click and at Count-in", act: async (u, c) => { u.rightClick("#play"); await sleep(150); c.t = ["click", "countin"].map(k => $1(`#deskmenu [data-mid="${k}"]`)?.getAttribute("aria-checked")).join(); Journey.snapshot("mm-play-menu"); u.key("Escape"); await sleep(100); }, screen: c => ok(c.t === "true,true", c.t) },
 			{ say: "Shift+C: the click is off", act: async (u, c) => { c.out.length = 0; u.key("C", { shift: true }); await sleep(200); }, screen: c => ok(!DeskClick.click && /^click:false\d$/.test(c.out.join()), "sent " + c.out.join()) }
 		],
 		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("click", false); DeskClick.set("count", false); if ($1("#tempopop")) u.key("Escape"); await sleep(300); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } }

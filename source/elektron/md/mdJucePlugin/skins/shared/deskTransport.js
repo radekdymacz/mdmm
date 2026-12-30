@@ -35,9 +35,11 @@ const DeskTransport = (() => {
 			{ id: "record", label: h.recordLabel || "Record", key: "⌥Space", enabled: can.record !== false, run: () => h.record() },
 			/* wave 7, the Monomachine only (a host with stepRecord): STEP RECORDING, while stopped */
 			...(h.stepRecord ? [{ id: "steprecord", label: st.step ? "Step record: done" : "Step record", key: "⇧-click ●", enabled: can.stepRecord !== false && (!!st.step || !(st.playing || st.paused)), run: () => h.stepRecord() }] : []),
+			/* a machine with TRIG keys to press (the MM's own OS): GRID RECORDING, while stopped */
+			...(h.gridRecord ? [{ id: "gridrecord", label: "Grid record", enabled: can.stepRecord !== false && !(st.playing || st.paused || st.rec || st.step), run: () => h.gridRecord() }] : []),
 			"-",
-			{ id: "click", label: DeskClick.click ? "Click: off" : "Click: on", key: "⇧C", run: () => DeskClick.set("click", !DeskClick.click) },
-			{ id: "countin", label: DeskClick.count ? "Count-in: off" : "Count-in: on", enabled: !DeskClick.refused(), run: () => DeskClick.set("count", !DeskClick.count) },
+			{ id: "click", label: "Click", checked: !!DeskClick.click, key: "⇧C", run: () => DeskClick.set("click", !DeskClick.click) },
+			{ id: "countin", label: "Count-in", checked: !!DeskClick.count, enabled: !DeskClick.refused(), run: () => DeskClick.set("count", !DeskClick.count) },
 			"-",
 			{ id: "panic", label: "Panic: all voices off", key: "⌘.", enabled: can.panic !== false, run: () => h.panic() }
 		];

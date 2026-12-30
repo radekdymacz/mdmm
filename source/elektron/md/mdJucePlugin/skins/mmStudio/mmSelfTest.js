@@ -238,9 +238,9 @@ window.MMDiagnostics = {};
 				return `stick ${joy ? Math.round(joy.width) + " px" : "hidden"}, card top ${Math.round(tbl.top)}`;
 			} finally { $('[data-pmode="normal"]').click(); V().goWs("seq"); }
 		});
-		await check("GRID RECORDING on and off (the RECORD key)", async () => {
+		await check("GRID RECORDING on (the ▶ menu's Grid record) and off (the RECORD key)", async () => {
 			{ const w = waitFor(m => m.type === "telemetry" && m.record === "grid", 6000);
-			$("#rec").click();
+			gridRecord();
 			await w; }
 			await sleep(300);
 			{ const w = waitFor(m => m.type === "telemetry" && m.record === "off", 6000);
