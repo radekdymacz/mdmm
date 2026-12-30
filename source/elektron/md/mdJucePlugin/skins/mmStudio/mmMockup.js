@@ -1555,7 +1555,7 @@ const What = (() => {
      shows and edits the copy (at(), which the pages read the current pattern through), and a change of a sound goes into
      the copy's kit.
      One Undo right after it takes everything back and returns to the pattern before.
-   Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, kitRename, select), one undo step.
+   Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, select), one undo step.
      Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
        now() -> {pat (the machine's), queued, playing, kit, edited, links (patterns recall kits), undo (steps), waiting}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
@@ -1603,7 +1603,7 @@ const Beat = (() => {
 		try {
 			const list = [];
 			if (n.links && n.edited) list.push(["saveKit", { g }]);
-			if (k != null) list.push(["kitCopyTo", { from: n.kit, to: k, g }], ["kitRename", { k, name: kitNameFor(to, name, host.name), g, force: true }]);
+			if (k != null) list.push(["kitCopyTo", { from: n.kit, to: k, g, name: kitNameFor(to, name, host.name) }]);
 			if (copy) list.push(["patCopyTo", { from, to, g }]);
 			if (n.links) list.push(["patternKit", { p: to, v: k != null ? k : n.kit, g }]);
 			if (!await all(list)) return null;
@@ -1652,8 +1652,7 @@ const Beat = (() => {
 		again = setTimeout(async () => {
 			again = 0; const w = wait; if (!w || !host.now().edited) return;
 			const g = Bridge.gesture(), name = kitNameFor(w.to, host.kit(host.now().kit).name, host.name);
-			await send("kitCopyTo", { from: host.now().kit, to: w.k, g, force: true });
-			if (wait === w) await send("kitRename", { k: w.k, name, g, force: true });
+			await send("kitCopyTo", { from: host.now().kit, to: w.k, g, force: true, name });
 		}, 120);
 	}
 
@@ -1668,14 +1667,14 @@ const Beat = (() => {
 		busy = true;
 		try {
 			const g = Bridge.gesture(), name = from == null ? "" : host.kit(from).name;
-			const ok = from == null ? await all([["kitClear", { k: b.k, g, force: true }]]) : await all([["kitCopyTo", { from, to: b.k, g, force: true }]]);
+			const ok = from == null ? await all([["kitClear", { k: b.k, g, force: true }]]) : await all([["kitCopyTo", { from, to: b.k, g, force: true, name: kitNameFor(b.to, name, host.name) }]]);
 			if (!ok) return false;
-			/* the machine loads the copy a moment later: a name given before that would be lost. Then saved, or the next switch asks */
-			const now = () => host.kit(b.k).name.trim(), own = kitNameFor(b.to, name, host.name);
-			if (!await until(() => now() === name.trim() && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === name.trim(), 2500); }
+			/* the machine loads the copy, with its own name, a moment later. An emptied kit is named after that, then saved, or the next switch asks */
+			const now = () => host.kit(b.k).name.trim(), own = kitNameFor(b.to, name, host.name), there = from == null ? "" : own;
+			if (!await until(() => now() === there && !host.now().edited, 2500)) { await send(host.loadOp, { k: b.k, force: true }); await until(() => now() === there, 2500); }
 			await sleep(60);
-			await send("kitName", { k: b.k, name: own, g });
-			for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
+			if (from == null) await send("kitName", { k: b.k, name: own, g });
+			if (from == null || host.now().edited) for (let i = 0; i < 3; i++) { await until(() => now() === own, 800); await sleep(80); await send("saveKit", {}); if (await until(() => !host.now().edited && now() === own, 1000)) break; }
 			b.undo = -1;	/* sounds chosen: Undo takes the last choice back first */
 			host.changed();
 			return true;

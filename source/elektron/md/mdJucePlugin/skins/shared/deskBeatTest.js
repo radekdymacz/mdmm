@@ -26,7 +26,7 @@ function machine(o = {}) {
 	const load = k => { m.kit = k; m.work = m.kits[k] ? m.kits[k][0] : ""; m.edited = false; }, go = p => { m.pat = p; m.queued = null; if (m.links && m.pats[p]) load(m.pats[p].kit); };
 	m.end = () => { if (m.queued != null) go(m.queued); Beat.follow(); };
 	m.ops = {
-		saveKit: () => { m.kits[m.kit] = [m.work]; m.edited = false; }, kitCopyTo: a => { m.kits[a.to] = [a.from === m.kit ? m.work : m.kits[a.from][0]]; if (a.to === m.kit) load(a.to); }, kitRename: a => { m.kits[a.k] = [a.name]; },
+		saveKit: () => { m.kits[m.kit] = [m.work]; m.edited = false; }, kitCopyTo: a => { m.kits[a.to] = [a.name ?? (a.from === m.kit ? m.work : m.kits[a.from][0])]; if (a.to === m.kit) load(a.to); }, kitRename: a => { m.kits[a.k] = [a.name]; },
 		kitClear: a => { m.kits[a.k] = null; if (a.k === m.kit) load(a.k); }, kitName: a => { m.work = a.name; m.edited = true; }, patCopyTo: a => { m.pats[a.to] = { ...m.pats[a.from] }; },
 		patternKit: a => { m.pats[a.p] = { n: 0, ...m.pats[a.p], kit: a.v }; }, select: a => { if (a.now || !m.playing) go(a.p); else m.queued = a.p; }, kitLoad: a => load(a.k),
 		undo: () => { const s = m.steps.pop(); if (s) { m.kits = s.kits; m.pats = s.pats; m.undo--; } }
@@ -45,11 +45,12 @@ const ops = m => m.sent.map(a => a.op).join(" ");
 
 (async () => {
 	let m = machine(), b = await Beat.newBeat();
-	check(ops(m) === "kitCopyTo kitRename patternKit select" && m.undo === 1, "New beat: " + ops(m) + ", one undo step");
+	check(ops(m) === "kitCopyTo patternKit select" && m.undo === 1, "New beat: " + ops(m) + ", one undo step");
 	check(m.pat === 1 && m.kit === 2 && m.work === "A02 CLUB" && !m.pats[1].n, "it plays the empty A02 with a copy of the kit");
 	check(Beat.fresh() === b, "its sounds can be chosen");
 	await Beat.sounds(1);
 	check(m.kit === 2 && m.work === "A02 TWO" && !m.edited && m.kits[1][0] === "TWO", "other sounds: a copy as well, saved");
+	check(!/kitName|kitRename|saveKit/.test(ops(m)), "the copy brings its name: a name sent after it could land late and leave the kit edited");
 	await Beat.sounds(null);
 	check(m.work === "A02" && !m.edited, "no sounds: an empty kit");
 	const one = Beat.sounds(0), two = Beat.sounds(1); await one; await two; for (let i = 0; i < 100 && Beat.busy; i++) await sleep(20);
@@ -62,7 +63,7 @@ const ops = m => m.sent.map(a => a.op).join(" ");
 	check(Beat.undo() === false, "the next Undo is the page's");
 
 	m = machine({ playing: true }); await Beat.duplicate();
-	check(ops(m) === "kitCopyTo kitRename patCopyTo patternKit select" && m.undo === 1 && m.sent[4].now === false, "Duplicate while it plays: " + ops(m) + ", at the pattern's end");
+	check(ops(m) === "kitCopyTo patCopyTo patternKit select" && m.undo === 1 && m.sent[3].now === false, "Duplicate while it plays: " + ops(m) + ", at the pattern's end");
 	check(m.pat === 0 && Beat.at(0) === 1 && Beat.waiting === 1 && Beat.at(7) === 7, "until then the page shows the copy");
 	m.work = "TURNED"; m.edited = true; Beat.follow(); await sleep(200); const n = m.sent.length; Beat.follow(); await sleep(200);
 	check(m.kits[2][0] === "A02 TURNED" && m.sent.length === n, "a sound turned meanwhile goes into the copy's kit, once");
