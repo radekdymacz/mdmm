@@ -134,12 +134,12 @@ function render() {
 	if (focused && document.activeElement !== document.querySelector("#main " + focused)) document.querySelector("#main " + focused)?.focus({ preventScroll: true });
 }
 function renderPage() {
+	if (S.ws !== "sampler") S.smpLeft = true; else if (Base && (!S.smpSlot || S.smpLeft)) { smpOpen(); S.smpLeft = false; }	/* opened again it goes to the selected track's sample: before the display and the list are drawn */
 	endStaleRuns(); closePicker(); closeK(); const sl = $("#seqscroll")?.scrollLeft || 0; renderTop();
 	const full = S.ws === "mix" || S.ws === "song" || S.ws === "control"; $("#body").classList.toggle("full", full); document.documentElement.classList.toggle("songpage", S.ws === "song"); $("#rail").hidden = full;
 	if (!Base) { $("#main").innerHTML = ""; renderSub(); return; }	/* no document yet */
 	if (S.ws === "seq") genEnsure();	/* the GEN specs, the first time they show */
 	if (!full) renderRail(); renderSub();
-	if (S.ws !== "sampler") S.smpLeft = true;	/* opened again it goes to the selected track's sample */
 	({ seq: renderSeq, sound: renderSound, mix: renderMix, song: renderSong, sampler: renderSampler, control: renderControl })[S.ws]();
 	const sc = $("#seqscroll"); if (sc) { sc.scrollLeft = sl; $("#lanescroll").scrollLeft = sl; } enhanceSelects(document.getElementById("main"));
 	if (SecKeys.inPage(S.ws)) altLabels();	/* the clipboard keys are the page's own there: say again what they act on */

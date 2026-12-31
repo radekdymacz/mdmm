@@ -166,7 +166,8 @@ function inPage() {
 			window.__c = []; clearInterval(window.__t); let was = Pair.state.sides; window.__t = setInterval(() => { const now = Pair.state.sides; now.forEach((s, n) => { if (s.playing && s.step < was[n].step && s.next == null && was[n].next == null && !__c.some(x => x[0] === n)) __c.push([n, performance.now()]); }); was = now; }, 4); });
 		const r = await send(i, { op: "select", p: to, ...m }); await wait(150); const mid = await st();
 		const shows = await Promise.all(F.map(f => f.evaluate(() => (document.querySelector("#pat") || {}).innerText)));
-		const ok = await pat(to, 25000), at = await p.evaluate(() => { clearInterval(__t); return __c; });
+		const ok = await pat(to, 25000); await until(() => __c.length === 2, 1500);	/* a machine can name it a moment before its first step */
+		const at = await p.evaluate(() => { clearInterval(__t); return __c; });
 		return { ok, r, mid, shows, apart: at.length === 2 ? Math.round(Math.abs(at[0][1] - at[1][1])) : -1 };
 	};
 	await p.keyboard.press("Space"); await both(true); await wait(400);
@@ -698,9 +699,21 @@ function inPage() {
 	ck("MAIN is where it was, after opening again, and in the project file", g === -9 && inFile[0] === -9, [g, inFile]);
 	await F[0].evaluate(() => Bridge.send({ op: "outputGain", db: 0 }));
 	/* the Sampler goes to the selected track's sample each time it is opened; Escape gives "First hit starts" up */
-	await front(0); const slots = []; { const models = await F[0].evaluate(() => ["ROM-03", "ROM-07"].map(n => Cat.byName[n]?.model)); for (const t of [2, 3]) await send(0, { op: "machine", k: await F[0].evaluate(() => V.kit), t, model: models[t - 2] }); await wait(900);
-		for (const t of [2, 3, 2]) { await F[0].evaluate(t => { select(t); S.ws = "seq"; render(); S.ws = "sampler"; render(); }, t); await wait(200); slots.push(await F[0].evaluate(() => S.smpSlot)); }
-		await F[0].evaluate(() => { S.ws = "seq"; render(); }); ck("the Sampler opens on the selected track's sample every time", slots.join() === "ROM3,ROM7,ROM3", [slots, models]); }
+	await front(0); const slots = [], shown = []; { const models = await F[0].evaluate(() => ["ROM-03", "ROM-07"].map(n => Cat.byName[n]?.model)); for (const t of [2, 3]) await send(0, { op: "machine", k: await F[0].evaluate(() => V.kit), t, model: models[t - 2] }); await wait(900);
+		for (const t of [2, 3, 2]) { await F[0].evaluate(t => { select(t); S.ws = "seq"; render(); S.ws = "sampler"; render(); }, t); await wait(200); slots.push(await F[0].evaluate(() => S.smpSlot)); shown.push(await F[0].evaluate(() => [document.querySelector("#lcd2").innerText.replace(/\s+/g, " ").match(/SLOT ?R[OA]M ?0*(\d+)/)?.[1], document.querySelector("#rail .slotk[aria-pressed=true]")?.dataset.slot].join())); }
+		await F[0].evaluate(() => { S.ws = "seq"; render(); }); ck("the Sampler opens on the selected track's sample every time", slots.join() === "ROM3,ROM7,ROM3" && shown.join(" ") === "3,ROM3 7,ROM7 3,ROM3", [slots, shown, models]); }
+	/* a held nudge is no new tempo for both, a chain only one machine can play says so, and the Sampler's list follows too */
+	await front(0); await send(0, { op: "tempo", bpm: 125 }); await until(() => Pair.state.sides.every(s => s.bpm === 125), 3000); await wait(1500);
+	{	const lcd = () => Promise.all(F.map(f => f.evaluate(() => parseFloat(document.querySelector("#bpm").textContent)))), got = [];
+		for (const i of [0, 1]) { await front(i); await p.keyboard.down("="); await wait(1800); got.push((await lcd()).join()); await p.keyboard.up("="); await wait(3200); got.push((await lcd()).join()); }
+		ck("+10 % held, on either editor: shown once, and back after it", got[0].startsWith("137.5") && got[1] === "125,125" && got[2].endsWith("137.5") && got[3] === "125,125", got); }
+	for (const i of [0, 1]) for (const q of [94, 95]) await send(i, { op: "length", p: q, v: 16 });
+	await send(1, { op: "length", p: 95, v: 12 }); await wait(700);
+	{	const l = await F[0].evaluate(() => V.tracks[5].level ?? 100); await send(0, { op: "level", k: await F[0].evaluate(() => V.kit), t: 5, v: l > 60 ? 50 : 70 }); await wait(700); const r = await send(0, { op: "chain", patterns: [94, 95] }); await wait(400);
+		ck("  one that asks about a changed kit first doesn't say that it is chained", !/^Chained/.test(r.note) && await F[0].$("#dlg .dlgbox") !== null, r.note); await p.keyboard.press("Escape"); await wait(300); }
+	for (const i of [0, 1]) { await front(i); const r = await send(i, { op: "chain", patterns: [94, 95], force: true }), w = new RegExp(`^Chained on the ${i ? "Monomachine" : "Machinedrum"} only: F16 has another length on the ${i ? "Machinedrum" : "Monomachine"}`); await wait(300);
+		ck(`a chain of different lengths says where it plays, on the ${i ? "MM" : "MD"}`, w.test(r.note), r.note); await send(i, { op: "chainClear" }); await wait(500); }
+	await send(1, { op: "length", p: 95, v: 16 }); await send(1, { op: "speed", p: 95, v: "2X" }); await wait(700); await front(0); { const r = await send(0, { op: "chain", patterns: [94, 95], force: true }); ck("  and of different speed", /another speed/.test(r.note), r.note); await send(0, { op: "chainClear" }); await wait(500); }
 	for (const i of [0, 1]) { await front(i); await F[i].evaluate(() => { DeskClick.set("first", true); document.activeElement?.blur?.(); document.querySelector("#rec").click(); }); await wait(200); const on = await F[i].evaluate(() => DeskClick.armed); await p.keyboard.press("Escape"); await wait(200);
 		ck(`Escape gives First hit starts up, on the ${i ? "MM" : "MD"}`, on && !await F[i].evaluate(() => { const a = DeskClick.armed; DeskClick.set("first", false); return a; })); }
 	await front(0);

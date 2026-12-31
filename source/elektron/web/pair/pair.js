@@ -172,7 +172,12 @@ window.Pair = (() => {
 		if (!SHARED.includes(m.op)) return false;
 		if (m.op === "record") return !s.playing && (!s.i || m.mode === "live");
 		if (["select", "chain", "chainClear"].includes(m.op) && sides.some(x => x.song)) return false;	/* a song has its own patterns */
-		return m.op !== "chain" || m.patterns.every(p => { const l = sides.map(x => (x.docs.patterns[p] || {})); return l[0].length && l[0].length === l[1].length && Math.abs(lasts(l[0]) - lasts(l[1])) < .001; });
+		if (m.op !== "chain") return true;
+		const of = p => sides.map(x => x.docs.patterns[p] || {}), odd = m.patterns.find(p => { const [a, b] = of(p); return !(a.length && a.length === b.length && Math.abs(lasts(a) - lasts(b)) < .001); });
+		if (odd == null) return true;
+		const [a, b] = of(odd);
+		if (a.length && b.length) s.alone = { id: m.id, note: `Chained on the ${NAMES[s.i]} only: ${name(odd)} has another ${a.length === b.length ? "speed" : "length"} on the ${NAMES[1 - s.i]}.` };
+		return false;
 	}
 	/* the answer to s's page sends the change of pattern at once: it comes when every kit is saved, the own one last */
 	let saved = 0;	/* a machine that saves a kit plays only after it: up to 0.7 s, and each its own time */
@@ -198,7 +203,7 @@ window.Pair = (() => {
 		if (m.op === "undo" || m.op === "redo") { back(s, o, m); return; }
 		if (SONG.includes(m.op)) { song(s, o, m); return; }
 		if (m.op === "tempo") { bpm = m.bpm; pass(s, m); post(o, { op: "tempo", bpm }); return; }
-		if (m.op === "nudge") { pass(s, m); post(o, { op: "nudge", pct: m.pct }); return; }
+		if (m.op === "nudge") { nudged = m.pct ? { pct: m.pct, end: Infinity } : { ...nudged, end: performance.now() + 2500 }; pass(s, m); post(o, { op: "nudge", pct: m.pct }); return; }
 		ordered(o, m);
 		if (m.op === "select") { if (joint) meet(s, m); else pattern(s, o, m); return; }
 		if (m.op === "chain") {
@@ -543,6 +548,7 @@ window.Pair = (() => {
 				const id = m.id, r = m.type === "result" && s.waits.get(id);
 				if (m.type === "ask") { s.asked = 1; if (s.i !== front) show(s.i); }	/* a question of the machine behind has to be seen */
 				if (s.tell && s.tell.id === id) { if (m.ok) m.note = (m.note || "Song loaded") + s.tell.text; s.tell = null; }
+				if (s.alone && s.alone.id === id) { if (m.ok && /^Chained/.test(m.note)) m.note = s.alone.note; if (m.type === "result") s.alone = null; }
 				if (r) { s.waits.delete(id); r(m); }
 				return m.type === "ask" || !(id > OWN);
 			}
@@ -573,7 +579,13 @@ window.Pair = (() => {
 			return true;
 		});
 	}
-	function tempo(s, v) { v = Math.round(v * 10) / 10; if (v !== s.bpm) { s.bpm = v; evenLater(); } }
+	/* the Monomachine tells its nudged tempo as its own: that one is no new tempo for both */
+	let nudged = null;	/* {pct, end}: held until end */
+	function tempo(s, v) {
+		v = Math.round(v * 10) / 10;
+		if (nudged && s.bpm && performance.now() < nudged.end && Math.abs(v - Math.max(30, Math.min(300, s.bpm * (1 + nudged.pct / 100)))) < .2) return;
+		 if (v !== s.bpm) { s.bpm = v; evenLater(); }
+	}
 
 	/* ---------- files with both machines ---------- */
 	/* A .syx holds messages one after another, each with its machine in its head: F0 00 20 3C 02 the Machinedrum's, 03 the
