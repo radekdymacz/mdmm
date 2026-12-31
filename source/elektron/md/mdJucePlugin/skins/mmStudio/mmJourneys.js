@@ -1885,8 +1885,9 @@ const MmJourneys = (() => {
 			{ say: "click GEN's Hits value (a Euclid spec) or Density (Shift-click when it is at its top)", act: async (u, c) => { c.p1 = pat0();
 				const num = q => parseInt($1(q)?.getAttribute("aria-valuenow") || "0", 10), euclid = !!$1('#genpop .gv[data-gv="k"]');
 				const q = euclid ? '#genpop .gv[data-gv="k"]' : '#genpop .gv[data-gv="dens"]', top = euclid ? num('#genpop .gv[data-gv="n"]') : 100;
-				/* one density more can roll the same notes again: up to five */
-				for (let i = 0; i < (euclid ? 1 : 5); i++) { u.click(q, { shift: num(q) >= top }); if (await until(() => pat0() !== c.p1, 2500)) break; } }, machine: c => ok(pat0() !== c.p1, "unchanged"), within: 15000 },
+				/* one per cent more moves a 16-step pattern in one click of six: on in the same direction until it does */
+				const down = num(q) >= (euclid ? top : 70);
+				for (let i = 0; i < (euclid ? 1 : 30); i++) { u.click(q, { shift: down }); if (await until(() => pat0() !== c.p1, 400)) break; } }, machine: c => ok(pat0() !== c.p1, "unchanged"), within: 15000 },
 			{ say: "press Enter: Done keeps the run", act: u => u.key("Enter"), screen: () => ok($1("#genpop").hidden, "the dialog is open") },
 			{ ...undoKey, say: "press Cmd+Z: the whole run in one step", act: u => { blur(); u.key("z", { cmd: true }); }, machine: c => ok(pat0() === c.p0, "pattern not back"), within: 15000 }
 		],
