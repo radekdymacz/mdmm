@@ -1157,6 +1157,26 @@ namespace
 		check(chain.rfind("30 31 16 30 31 ", 0) == 0, "the chain: " + chain);
 		rig.mm.stop();
 		check(rig.mm.chain().length == 3, "STOP keeps the chain");
+		// PLAY after a STOP goes on with the pattern behind the one that played
+		for(const double seconds : {0.3, 0.9, 1.7})
+		{
+			const auto stopped = rig.mm.status().pattern;
+			chain.clear();
+			pattern = -1;
+			rig.mm.play();
+			rig.run(44032 * 5, [&]
+			{
+				if(const auto now = rig.mm.status().pattern; now != pattern)
+					chain += std::to_string(pattern = now) + " ";
+			});
+			const std::string round = "30 31 16 30 31 16 ";
+			const auto want = round.substr(round.find(std::to_string(stopped)), 9);
+			check(chain.rfind(want, 0) == 0, "PLAY goes on in the chain from " + std::to_string(stopped) + ": " + chain);
+			rig.mm.stop();
+			rig.mm.play();
+			rig.run(static_cast<size_t>(seconds * 44100));
+			rig.mm.stop();
+		}
 		rig.mm.stop();
 		check(rig.mm.chain().length == 0, "STOP twice ends it");
 

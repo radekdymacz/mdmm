@@ -1833,6 +1833,12 @@
               "type": "integer",
               "minimum": -1
             },
+            "pattern": {
+              "type": ["integer", "null"],
+              "minimum": 0,
+              "maximum": 127,
+              "description": "The pattern that plays, told with the change (our own engine); null where the engine cannot say it: the machine document's pattern.current, asked for once a second."
+            },
             "playing": {
               "type": "boolean"
             },

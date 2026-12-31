@@ -163,7 +163,7 @@ disagrees after the engine's `settleMs` (1.5 s) wins, so a change on the machine
 
 Other messages to the page: `doc` (`kind`, `slot`, `pending` = sent but not yet
 read back, `working` = the current kit's working copy, `doc`), `telemetry` (`step`,
-`playing`, at most every 25 ms, `record`: `off`, `grid`, `live` or `null`, and `songRow`: the song
+`playing`, `pattern`: the pattern that plays, on our own engine, else `null`, at most every 25 ms, `record`: `off`, `grid`, `live` or `null`, and `songRow`: the song
 row the sequencer plays, 0-based, RAM 0x2bdba1, or `null` where the engine cannot read it; the
 transport is only here, never in the machine document), `host` (`bpm`, `follows`: in a DAW the host's
 tempo, also while it is stopped; see the Machinedrum's data-contract.md, B-030), `link` (Ableton Link in the standalone app; the same file), `audioRun` (B-035: the host's

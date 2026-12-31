@@ -333,6 +333,7 @@ namespace mdJucePlugin
 		t.machineMs = static_cast<double>(facts.cycles) * 1000.0 / md::g_ucClockHz;
 		t.blocks = m_telemetry->blocks.load(std::memory_order_acquire);
 		t.step = m_telemetry->step.load(std::memory_order_relaxed);
+		t.pattern = m_telemetry->pattern.load(std::memory_order_relaxed);
 		const int running = m_telemetry->running.load(std::memory_order_relaxed);
 		t.valid = t.step >= 0 && running >= 0;
 		t.patternEdits = t.valid && m_ramBridge && m_ramBridge->isAvailable();

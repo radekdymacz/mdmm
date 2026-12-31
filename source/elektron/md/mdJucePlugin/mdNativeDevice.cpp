@@ -362,6 +362,7 @@ namespace mdJucePlugin
 				const auto s = m_machine.status();
 				auto& t = *m_telemetry;
 				t.step.store(s.step, relaxed);
+				t.pattern.store(s.pattern, relaxed);
 				t.running.store(s.playing ? 1 : 0, relaxed);
 				t.screen.store(m_recv || m_wavesOpen ? T::g_screenGlobalEdit : T::g_screenMain, relaxed);
 				t.recvActive.store(m_recv ? 1 : 0, relaxed);

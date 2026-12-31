@@ -537,6 +537,40 @@ namespace
 	}
 
 	// the metronome's beats, and a start that waits for the count-in
+	// A chain goes on: the page is told the pattern that plays with the change, not up to a second later
+	void chainOnTime(const bool _mono)
+	{
+		std::printf("a chain's patterns on time, %s\n", _mono ? "MM" : "MD");
+		Rig r(_mono);
+		r.run(20000);
+		check(r.say(R"({"op":"chain","id":1,"patterns":[0,1,2]})", 1500).empty() && r.say(R"({"op":"play","id":2})").empty(), "a chain plays");
+		const auto shown = [&]
+		{
+			const auto* d = r.doc("machine");
+			const auto* m = d ? d->find("doc") : nullptr;
+			const auto* p = m ? m->find("pattern") : nullptr;
+			return p && p->isNumber() ? number(p) : p ? number(p->find("current")) : -1;
+		};
+		int last = -1, changes = 0;
+		double changed = 0, latest = 0;
+		for(double t = 0; t < 20000; t += 12)
+		{
+			r.run(12);
+			const auto* m = r.doc("telemetry");
+			const int plays = m ? number(m->find("pattern")) : -1;
+			if(plays != last)
+			{
+				++changes;
+				changed = t;
+				last = plays;
+			}
+			if(shown() != plays && changes > 1)
+				latest = std::max(latest, t - changed + 12);
+		}
+		check(changes > 3 && latest <= 60, "the page has the new pattern within 60 ms: " + std::to_string(changes) + " changes, at most "
+			+ std::to_string(static_cast<int>(latest)) + " ms");
+	}
+
 	void click()
 	{
 		std::printf("click\n");
@@ -679,6 +713,8 @@ int main(const int _argc, char** _argv)
 	machinedrum();
 	solos(false);
 	solos(true);
+	chainOnTime(false);
+	chainOnTime(true);
 	click();
 	countInMeetsTheSound();
 	std::printf(g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);

@@ -369,6 +369,9 @@ namespace
 		op(R"({"op":"soloSet","id":704,"tracks":[]})");
 		_peak = 0;
 		check(silent && until([&] { return _peak > 0.01f; }), "a solo elsewhere: silent, and heard again without it");
+		// the page and the desk hear the pattern that plays from the telemetry, not from a poll
+		const auto told = std::find_if(_published.rbegin(), _published.rend(), [](const Value& _m) { return str(_m, "type") == "telemetry"; });
+		check(told != _published.rend() && told->find("pattern") && told->find("pattern")->isNumber(), "the telemetry has the pattern that plays");
 		op(R"({"op":"stop","id":702})");
 		pump(2500);
 		// the last sounds ring out on the machine's own time: wait for a silent 300 ms, up to 20 s on a slow runner

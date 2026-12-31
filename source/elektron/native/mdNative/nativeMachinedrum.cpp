@@ -1496,6 +1496,9 @@ namespace mdNative
 		m_playing = m_paused = m_armed = m_recording = false;
 		m_staged = m_ending = false;
 		m_position = -1;
+		// the chain's next pattern was behind the one that played: PLAY goes on with it
+		if(m_queued >= 0 && m_chain.length)
+			m_chain.next = (m_chain.next + m_chain.length - 1) % m_chain.length;
 		m_queued = m_cued = -1;
 		m_shownStart = m_shownLength = 0;
 		m_session->cancelStagedPattern();

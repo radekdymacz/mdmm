@@ -585,6 +585,22 @@ namespace
 		check(order == "3 65 67 64 65 67 64 ", "the chain plays from the pattern's end and loops: " + order);
 		rig.md.pressKey("stop");
 		check(rig.md.chain().length == 3, "STOP keeps the chain");
+		// PLAY after a STOP goes on with the pattern behind the one that played
+		for(const double seconds : {0.3, 0.7, 1.2, 0.1})
+		{
+			const auto stopped = rig.md.status().pattern;
+			order.clear();
+			last = -1;
+			rig.md.pressKey("play");
+			watch(1.4);
+			const std::string round = "65 67 64 65 67 64 ";
+			const auto want = round.substr(round.find(std::to_string(stopped)), 9);
+			check(order.rfind(want, 0) == 0, "PLAY goes on in the chain from " + std::to_string(stopped) + ": " + order);
+			rig.md.pressKey("stop");
+			rig.md.pressKey("play");
+			watch(seconds);
+			rig.md.pressKey("stop");
+		}
 		rig.send(ed::mdLoadPattern(3));
 		rig.run(256);
 		check(rig.md.chain().length == 0 && rig.md.status().pattern == 3, "LOAD PATTERN ends it");

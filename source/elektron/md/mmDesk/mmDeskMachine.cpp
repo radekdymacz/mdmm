@@ -513,6 +513,7 @@ namespace mmDesk
 		static const char* modes[] = {"off", "grid", "live", "step"};
 		Value t = Value::object();
 		t.set("step", m_tel.step);
+		t.set("pattern", m_tel.pattern >= 0 ? Value(m_tel.pattern) : Value());
 		t.set("playing", m_playing);
 		t.set("record", m_tel.recording < 0 || m_tel.recording > 3 ? Value() : Value(modes[m_tel.recording]));
 		t.set("stepAt", cursor >= 0 ? Value(cursor) : Value());
