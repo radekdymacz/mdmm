@@ -1535,6 +1535,12 @@ fs.mkdirSync(SHOTS, { recursive: true });
       { U.sync = false; const p = D().now === 2 ? 1 : 2; D().picked = { p: D().now, at: 0 }; const t = models[1].now; await mc().send({ op: "selectPattern", p, force: true }).catch(() => 0); await until(() => D().now === p, 3000); U.sync = true; paint(); await z(2600);
         out["machines on different patterns are named"] = models[0].now === models[1].now || /^MD \w\d\d {2}MM/.test(Apart.text) || JSON.stringify([Apart.text, models.map((d) => [d.now, d.chosen, d.ahead])]); D().picked = null; }
       Acts.top("seq"); Acts.tool("trig"); await z(700); { const at = () => [...document.querySelectorAll('#page [data-a="tool"]')].map((e) => Math.round(e.getBoundingClientRect().left)).join(); const a = at(); Acts.tool("swing"); await z(200); out["Swing leaves the other tools where they are"] = a === at(); Acts.tool("swing"); await z(60); out["tapped again it opens its amount"] = U.sheet === "value" && U.val === "w"; Acts.close(); Acts.tool("trig"); }
+      { await transport(false); const was = models.map((d) => d.d.patterns[0].length); await machines[0].send({ op: "length", p: 0, v: 16 }); await machines[1].send({ op: "length", p: 0, v: 64 });
+        for (const m of machines) for (const p of [20, 21]) await m.send({ op: "length", p, v: 16 });
+        await Sync.pattern(0, true); await z(1800); const j = await Promise.all(machines.map((m) => Store.get(m.key + " journal"))); out["the chosen pattern is kept within two seconds"] = j.every((x) => x && x.pat === 0) || JSON.stringify(j.map((x) => x && x.pat));
+        await Sync.run({ op: "play", force: true }); await z(2600); S().chain = [20, 21]; Acts.chain(); let alone = 0; const t0 = performance.now(), iv = setInterval(() => { if (models[0].now >= 20 && models[1].now < 20) alone ||= performance.now(); else if (alone > 1) { alone = performance.now() - alone; alone = alone < 1200 ? 1 : 0.5; } }, 5);
+        const met = await until(() => all((d) => d.now === 20), 12000); await z(50); clearInterval(iv); out["a chain chosen while patterns of different length play starts on both at once"] = met && alone !== 0.5 && performance.now() - t0 > 2500 || JSON.stringify([met, alone]);
+        await transport(false); await Sync.unchain(); for (const [i, m] of machines.entries()) await m.send({ op: "length", p: 0, v: was[i] }); await Sync.pattern(0, true); await z(500); }
       Acts.mach("0"); Acts.top("play");
       return out;
     });

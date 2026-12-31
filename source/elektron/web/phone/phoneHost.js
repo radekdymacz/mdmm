@@ -228,7 +228,7 @@ class Machine {
 				const was = D.machine && D.machine.history ? D.machine.history.undoCount : 0, is = m.doc.history ? m.doc.history.undoCount : 0;
 				if (is > was && this.word) { this.labels[is] = this.word; this.word = null; }	/* a step more: that command's */
 			}
-				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current) this.journalSoon();
+				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current && this.kept.on) { this.journal.set("pat", { kind: "pat", asked: false }); this.journalSoon(); }	/* the chosen pattern is kept too, on its own */
 				D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
 			case "catalogue": D.catalogue = m.doc; break;
 			case "samples": D.samples = m.doc; break;
@@ -331,7 +331,7 @@ class Machine {
 	writeJournal() {
 		clearTimeout(this.journalTimer); this.journalTimer = 0;
 		const p = this.docs.machine && this.docs.machine.pattern;
-		Store.put(this.key + " journal", this.journal.size ? { docs: [...this.journal.values()].map(({ kind, slot, doc }) => ({ kind, slot, doc })), pat: p ? p.current : null, base: this.kept.at || 0 } : null);
+		Store.put(this.key + " journal", this.journal.size ? { docs: [...this.journal.values()].filter(e => e.kind !== "pat").map(({ kind, slot, doc }) => ({ kind, slot, doc })), pat: p ? p.current : null, base: this.kept.at || 0 } : null);
 		if (this.journal.size) this.keptAt = Date.now();
 	}
 	dropJournal() { this.journal.clear(); this.back = null; if (this.key) this.writeJournal(); }

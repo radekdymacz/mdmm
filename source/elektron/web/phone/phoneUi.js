@@ -353,6 +353,7 @@ const Sync = {
 	/* the chain ends: a tapped pattern, or its key */
 	get chained() { return (this.both ? models : [D()]).some(d => d.chain); },
 	async unchain() {
+		this.drop();
 		const l = (this.both ? [0, 1] : [U.mach]).filter(i => models[i].chain);
 		await Promise.all(l.map(i => machines[i].send({ op: "chainClear" })));
 		for (let n = 0; n < 40 && l.some(i => models[i].chain); n++) await new Promise(ok => setTimeout(ok, 25));
@@ -360,11 +361,16 @@ const Sync = {
 	/* what a tap on a pattern did, for the display */
 	news(p) { const off = this.songOff ? "SONG OFF. " : "", d = D(); this.songOff = false; if (d.playing && d.pat !== p) say(`${off}NEXT ${patName(p)}${off ? "" : ". AGAIN: NOW"}`); else if (off) say(off + patName(p)); },
 	async chain(l, sure) {
-		const c = { op: "chain", patterns: l.slice(0, 16), ...(sure ? { force: true } : {}) }, long = d => c.patterns.map(p => d.d.patterns[p] ? d.d.patterns[p].length : 0).join(), both = (this.both || Song.both) && long(models[0]) === long(models[1]);
+		const c = { op: "chain", patterns: l.slice(0, 16), ...(sure ? { force: true } : {}) }, long = d => c.patterns.map(p => { const x = d.d.patterns[p]; return x ? Math.round(x.length * stepMs({ bpm: 120, P: x })) : 0; }).join(), both = (this.both || Song.both) && long(models[0]) === long(models[1]);
 		if (!sure && this.loses(both ? [0, 1] : [U.mach], c.patterns, () => this.chain(l, true))) return;
 		if (!await Beats.noSong()) return;
 		const all = machines.map(m => [m, c]), on = D().playing;
-		const r = !on ? await this.run({ op: "play" }, both ? all : [[mc(), c]]) : both ? (await Machine.together(all))[U.mach] : await mc().send(c);
+		this.drop();
+		/* a chain starts where the pattern that plays ends: the longer one hears of it first, as in pattern() */
+		const t = models.map(d => d.len * stepMs(d)), apart = on && both && models.every(d => d.playing) && Math.abs(t[0] - t[1]) >= 5, lead = t[0] > t[1] ? 0 : 1;
+		if (apart) { models[1 - lead].next = l[0]; this.wait = { lead, cmd: c }; }
+		const r = !on ? await this.run({ op: "play" }, both ? all : [[mc(), c]]) : apart ? await machines[lead].send(c) : both ? (await Machine.together(all))[U.mach] : await mc().send(c);
+		if (apart) { if (r.ok) this.step(); else this.drop(); paint(); }
 		if (!r.ok) return;
 		say(this.both && !both ? `CHAIN ON THE ${NAMES[U.mach].toUpperCase()} ONLY: THE LENGTHS DIFFER. A SONG FITS THEM` : "CHAIN " + l.map(patName).slice(0, 4).join(" "));
 	},

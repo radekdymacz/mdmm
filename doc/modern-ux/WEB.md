@@ -58,7 +58,8 @@ right-click menu. With it:
 - A pattern chosen on one is chosen on both. While they play, both change where the longer pattern (length by speed) ends: the machine with the
   shorter one gets its command late, and both show the choice at once. Of equal length, or stopped: together.
 - One question for unsaved kit edits, whichever machine has them, before anything changes.
-- A chain goes to both only when each of its patterns is as long on one as on the other. A machine in song mode takes no patterns from the other.
+- A chain goes to both only when each of its patterns is as long on one as on the other. While they play patterns of different length
+  the longer one gets it first and the other when their ends meet (`Sync.wait`), as with a tapped pattern. A machine in song mode takes no patterns from the other.
 - The sounds chosen for a new beat (a sound set, Same sounds, Surprise me, Empty) are chosen for both machines, and one Undo takes them back on both.
   A set is heard at once: a bar on both together when stopped, from the next beat on while the new, empty beat plays.
 - The mute pads (MUTES) hold both machines' tracks in both editors, the Machinedrum's first; on the bar waits for the end of the longer pattern.
@@ -143,6 +144,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is
   asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
   (`Machine.noteChange`), and back in with `set` after a forced end. It belongs to one kept state (`base`) and is dropped with another.
+  A change of the chosen pattern goes in too (`pat`), also when no document changed.
 - What the pages say and mark: a sheet over the display repeats the display's line in its head; a dot means a kit that is not
   saved; red lines mark tracks and bars with steps; "MD A03  MM A01" stands in the display while the machines differ. Full
   value names come from `ValueNames` (shared with the desktop pages) where it is loaded, else the short ones.
