@@ -38,7 +38,7 @@ const SHAPES_X14 = [...SHAPES, "Reversed linear decay", "Reversed exp decay", "S
 
 /* ===== State (P6): the UI's own store here; the machine's data is the view V (mdDeskModel.js,
    deriveView), a value replaced on every document ===== */
-const S = { ws: "seq", sel: 0, lane: "FLTF", page: 0, viewAll: true, follow: false, step: -1, soloSet: new Set(), userMutes: new Set(),
+const S = { ws: "seq", sel: 0, lane: "FLTF", page: 0, viewAll: true, follow: false, step: -1, soloSet: new Set(), userMutes: new Set(), soloByEngine: false,
 	songSel: 0, bank: 0, songZoom: "fit", smpSlot: "", chopTrack: null, capture: {}, keepFx: true, plate: "mk1", tt: "trig" };
 S.ctl = { learn: false, learnT: null, sel: null, selT: null, addT: 1 };
 /* MIDI mapping (the CONTROL key in Setup and LEARN) is hidden until the plug-in's learn document says
@@ -336,21 +336,21 @@ function secAction(kind) {
 
 /* ===== The track keys (rail and Mix): mute, solo, select ===== */
 /* the machine's mute of track i (shown at once: the machine's mutes, and the track's while no solo holds) */
-function setMute(i, on) { const w = [[["mutes", i], on]]; if (!S.soloSet.size) w.push([["tracks", i, "mute"], on]); cmd("mute", { t: i, on }, undefined, w); }
+function setMute(i, on) { const w = [[["mutes", i], on]]; if (!S.soloSet.size || S.soloByEngine) w.push([["tracks", i, "mute"], on]); cmd("mute", { t: i, on }, undefined, w); }
 /* Solo is the page's idea (mdDeskModel.js, soloTo / muteTo / soloWrites, as the MM page): it mutes every other
    track on the machine; the user's mutes are the machine's when the first solo begins, M edits only them
    during a solo, and the last solo let go gives them back to the machine. */
 function applySolo() { for (const [i, on] of soloWrites(S, V.mutes, soloKeep())) setMute(i, on); }
 /* a playing song's row brings its own mutes: they become the user's (soloRow), and the solo goes on as soon as the machine says
-   them (soloHold) */
+   them (soloHold). Our own engine keeps the solo beside the mutes and needs neither (S.soloByEngine) */
 let soloRowAt = -1, soloSaid = "", soloLater = 0;
 function soloRow(row) {
 	if (row === soloRowAt) return;
-	soloRowAt = row; const r = row >= 0 && S.soloSet.size ? V.song[row] : null; if (!r || r.type) return;
+	soloRowAt = row; const r = row >= 0 && S.soloSet.size && !S.soloByEngine ? V.song[row] : null; if (!r || r.type) return;
 	S.userMutes = new Set(r.mutes || []); V = view(); applySolo(); sendSolo();
 }
 function soloHold() {
-	const k = S.soloSet.size && songRowNow() >= 0 ? V.mutes.map(Number).join("") : "", was = soloSaid; soloSaid = k;
+	const k = S.soloSet.size && !S.soloByEngine && songRowNow() >= 0 ? V.mutes.map(Number).join("") : "", was = soloSaid; soloSaid = k;
 	if (k && k !== was) { clearTimeout(soloLater); soloLater = setTimeout(() => { if (S.soloSet.size && songRowNow() >= 0) applySolo(); }, 0); }
 }
 /* the tracks a solo leaves alone: the RAM recorders (their mute is the sampler's capture and freeze) */
@@ -361,10 +361,10 @@ function setSolo(next) { Object.assign(S, soloTo(S, V.mutes, next)); V = view();
    soloSet says in the editor's setup and says it again ({type: "solo"}) when a project is opened, the machine starts
    over or the window is made again. sendSolo says it when it changed; takeSolo is the plug-in's word. */
 let soloSent = "";
-const soloFacts = () => ({ tracks: [...S.soloSet].sort((a, b) => a - b), mutes: S.soloSet.size ? [...S.userMutes].sort((a, b) => a - b) : [] });
+const soloFacts = () => ({ tracks: [...S.soloSet].sort((a, b) => a - b), mutes: S.soloSet.size ? [...(S.soloByEngine ? mutedSet(V.mutes) : S.userMutes)].sort((a, b) => a - b) : [] });
 function sendSolo() { const f = soloFacts(), key = JSON.stringify(f); if (key === soloSent) return; soloSent = key; cmd("soloSet", f); }
 function takeSolo(m) {
-	S.soloSet = new Set(m.tracks || []); S.userMutes = new Set(m.mutes || []); soloSent = JSON.stringify(soloFacts());
+	S.soloByEngine = m.byEngine === true; S.soloSet = new Set(m.tracks || []); S.userMutes = new Set(m.mutes || []); soloSent = JSON.stringify(soloFacts());
 	V = view(); if (V.loaded) applySolo();
 	scheduleRender();
 }

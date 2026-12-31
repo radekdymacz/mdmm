@@ -2789,6 +2789,10 @@
                 "minimum": 0,
                 "maximum": 15
               }
+            },
+            "byEngine": {
+              "type": "boolean",
+              "description": "Our own engine keeps the solo beside its mutes: the page mutes nothing for it, and the machine's mutes stay the person's or the song row's."
             }
           }
         },
@@ -7047,6 +7051,9 @@
             },
             "mutes": {
               "type": "array"
+            },
+            "elsewhere": {
+              "type": ["boolean", "integer"]
             }
           },
           "additionalProperties": false

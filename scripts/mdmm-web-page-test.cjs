@@ -235,6 +235,16 @@ function wav() {
 		const menu = await t.evaluate(() => [...document.querySelectorAll("[role=menu]")].filter(e => e.getClientRects().length).map(e => e.innerText).join()); ck("tablet: a step held opens its menu and stays", /step \d+/i.test(menu) && (await on()) === b1, menu.slice(0, 40).replace(/\n/g, " "));
 		await t.screenshot({ path: D + which + "-tablet.png" }); await tc.close();
 	}
+	/* our own engine keeps a solo beside its mutes: the page mutes no other track for it, on the desk and in a song's rows */
+	{
+		const sc = await b.newContext({ viewport: { width: 1440, height: 900 } }), t = await sc.newPage(); t.on("pageerror", e => log.push("solo: " + e.message));
+		await t.goto(url); await t.waitForSelector(mm ? "#seq canvas.roll" : "#seq .st", { timeout: 40000 }); await t.waitForTimeout(4000); await t.evaluate(listen);
+		const key = async (n, k) => { const r = await t.locator(`#rail .th[data-sel="${n}"] .ms.${k}`).boundingBox(); await t.mouse.click(r.x + r.width / 2, r.y + r.height / 2); }, at = () => t.evaluate(mm => { const m = __mach?.mutes ?? __mach?.desk?.mutes, lit = k => [...document.querySelectorAll("#rail .th .ms." + k)].flatMap((e, i) => e.getAttribute("aria-pressed") === "true" ? [i] : []).join();
+			return { own: S.soloByEngine, mutes: JSON.stringify(m), m: lit("m"), s: lit("s") }; }, mm);
+		await key(1, "m"); await t.waitForTimeout(1200); const a = await at(); await key(2, "s"); await t.waitForTimeout(1200); const c = await at(); await key(0, "m"); await t.waitForTimeout(1200); const d = await at();
+		ck("solo: the engine keeps it, the machine's mutes stay the person's", a.own === true && a.m === "1" && c.s === "2" && c.m === "1" && c.mutes === a.mutes && d.m === "0,1" && d.mutes !== c.mutes, JSON.stringify([a, c, d]));
+		await t.click("#allon"); await t.waitForTimeout(1200); const e = await at(); ck("  all on ends the solo and the mutes", e.m === "" && e.s === "", JSON.stringify(e)); await sc.close();
+	}
 	/* one project file: Save writes into it again, New starts over, and the work is kept while a beat plays */
 	{
 		const fc = await b.newContext({ viewport: { width: 1440, height: 900 } }), t = await fc.newPage(); t.on("pageerror", e => log.push("files: " + e.message));

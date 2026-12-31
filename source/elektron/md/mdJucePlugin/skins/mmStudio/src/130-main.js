@@ -500,7 +500,7 @@ function setKitSlot(k,{name,empty,data}){S.kits[k]={name,empty,data}}
    view never is. all: write every member again (a reset, an edit that was not taken). The drawing waits while
    a gesture or a menu is open (a render would close a menu under the person) and comes with the next show
    once they are closed; the state itself is always current. The mutes are the machine's unless a solo holds
-   (the solo drives them). */
+   that the page mutes for (S.soloByEngine: our own engine keeps it beside them). */
 let SHOWN={},showLater=false;
 const KIT_F=["m","name","v","lev","out","inp","trigpos","port","leg","assign"],MIDI_KIT_F=["v","cc","ch","name"],SEQ_F=["steps","slide","swing","arp","tr"];
 const isSet=x=>x instanceof Set,isMap=x=>x instanceof Map;
@@ -531,8 +531,8 @@ function show(v,all){
   /* the machine's own mutes (by track number; null: not known). The machine can come before the kit: T7-T16 are not there
      yet then, and get theirs when they are, since setSynthTracks shows the whole view again */
   const solo=allTr().some(x=>x.solo);
-  if(v.mutes&&solo&&songRowNow()>=0&&String(v.mutes)!==String(was.mutes))soloHold();
-  if(v.mutes&&!solo)v.mutes.forEach((m,i)=>{if(m!=null&&trk(i)&&m!==was.mutes?.[i]&&!!trk(i).mute!==m){trk(i).mute=m;doc=true}});
+  if(v.mutes&&solo&&!S.soloByEngine&&songRowNow()>=0&&String(v.mutes)!==String(was.mutes))soloHold();
+  if(v.mutes&&(!solo||S.soloByEngine))v.mutes.forEach((m,i)=>{if(m!=null&&trk(i)&&m!==was.mutes?.[i]&&!!trk(i).mute!==m){trk(i).mute=m;doc=true}});
   /* POLY is the machine's audio mode; the keyboard's other modes are the page's */
   if(v.poly!=null&&v.poly!==was.poly){const m=v.poly?"poly":S.mode==="poly"?"normal":S.mode;if(m!==S.mode){S.mode=m;doc=true}}
   if(v.polyVoices!=null&&v.polyVoices!==S.polyVoices){S.polyVoices=v.polyVoices;if(S.mode==="poly")doc=true}
@@ -637,7 +637,7 @@ Boot.host={chooseRom:()=>{if(HOST.chooseRom)return HOST.chooseRom();Boot.rom({ok
 document.addEventListener("contextmenu",e=>{if(!HOST.menu||!DeskMenu.wantsEditor(e))return;e.preventDefault();HOST.menu(e.clientX,e.clientY)});
 window.MMView={
  /* values */
- audible,more,soloed:()=>allTr().some(x=>x.solo),engReady,asgT,tLabel,noteName,pname,machName,kitName,
+ audible,mutedFor,more,soloed:()=>allTr().some(x=>x.solo),engReady,asgT,tLabel,noteName,pname,machName,kitName,
  gated:()=>Object.keys(NA_SEL),
  busy:busyNow,
  sel:()=>S.sel,mode:()=>S.mode,playing:()=>S.playing,step:()=>S.step,tempo:()=>S.bpm,engineState:()=>S.eng,kitState:()=>S.kitState,

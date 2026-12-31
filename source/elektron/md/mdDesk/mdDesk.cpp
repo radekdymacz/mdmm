@@ -134,6 +134,7 @@ namespace mdDesk
 				m_setup.solo = *solo;
 				saveSetup();
 			}
+			deskCore::solo::hand(machine(), m_setup.solo, _message);
 		}
 		result(_message, errors, {});
 	}
@@ -153,7 +154,9 @@ namespace mdDesk
 
 	void Desk::publishSolo()
 	{
-		publish(deskCore::solo::message(m_setup.solo));
+		if(!m_setup.solo.empty())
+			deskCore::solo::hand(machine(), m_setup.solo, Value::object());	// a machine that started again, or a project from an editor that muted for it
+		publish(deskCore::solo::message(m_setup.solo, machine().solos()));
 	}
 
 	void Desk::onReadyExtra()

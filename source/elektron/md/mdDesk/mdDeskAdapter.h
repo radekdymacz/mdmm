@@ -51,6 +51,7 @@ namespace mdDesk
 		size_t samplePackets = 1;
 		// Our own engine answers at once: documents are read a few at a time, without a pause between two (LoadQueue::ahead)
 		bool fastReads = false;
+		bool solos = false;		// it keeps a solo beside its mutes (deskCore::Machine::solo)
 	};
 
 	const Profile& emulatorProfile();	// "emu"

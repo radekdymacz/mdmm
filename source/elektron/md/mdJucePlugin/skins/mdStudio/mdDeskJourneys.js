@@ -33,6 +33,12 @@ const MdJourneys = (() => {
 	const lit = t => V.tracks[t].trigs.map((on, s) => on ? s : -1).filter(s => s >= 0 && s < V.len);
 	const gridShows = t => lit(t).every(s => pressed(cell(t, s))) && $all(`#seq .st[data-t="${t}"][aria-pressed="true"]`).length === lit(t).length;
 	const mutes = () => sorted(desk().mutes || []);
+	/* a solo of track b on the machine: the other tracks muted, or on our own engine the person's mutes as they were */
+	const soloOnMachine = (b, person) => {
+		if (S.soloByEngine) return ok(same(mutes(), sorted([...new Set(person)])), "the person's mutes " + mutes());
+		const keep = soloKeep();
+		return ok([...Array(16).keys()].every(i => i === b ? !mutes().includes(i) : keep.has(i) || mutes().includes(i)), "machine mutes " + mutes());
+	};
 	/* the machine's mutes read back and still: the desk idle and the same mutes for 400 ms (at most 6 s) */
 	const settledMutes = async () => { const end = performance.now() + 6000; let last = "", since = performance.now();
 		while (performance.now() < end) { const m = JSON.stringify(mutes()); if (m !== last || !idle()) { last = m; since = performance.now(); } else if (performance.now() - since >= 400) return true; await sleep(50); }
@@ -981,7 +987,7 @@ const MdJourneys = (() => {
 				c.note = `tracks ${c.a + 1}-${c.a + 4}`;
 			}, screen: c => ok(c.run.every(i => pressed(`.strip[data-sel="${i}"] .ms.m`)), "M keys not lit"), machine: c => ok(c.run.every(i => mutes().includes(i)), "machine mutes " + mutes()) },
 			{ say: "click S on another track (solo)", act: (u, c) => u.click(`.strip[data-sel="${c.b}"] .ms.s`), screen: c => ok(pressed(`.strip[data-sel="${c.b}"] .ms.s`), "S not lit"),
-				machine: c => { const keep = soloKeep(), want = [...Array(16).keys()].filter(i => i !== c.b && !keep.has(i)); return ok(want.every(i => mutes().includes(i)) && !mutes().includes(c.b), "machine mutes " + mutes()); } },
+				machine: c => { return soloOnMachine(c.b, [...c.m0, ...c.run ?? [c.m]]); } },
 			{ say: "click S again (un-solo): the four mutes are kept", act: (u, c) => u.click(`.strip[data-sel="${c.b}"] .ms.s`),
 				screen: c => { const l = $all(".strip .ms.m").filter(b => b.getAttribute("aria-pressed") === "true").map(b => +b.dataset.mute); return ok(same(l, sorted([...new Set([...c.m0, ...c.run])])), "M keys lit " + l.join(",")); },
 				machine: c => ok(same(mutes(), sorted([...new Set([...c.m0, ...c.run])])), "machine mutes " + mutes()), within: 8000 }
@@ -1000,12 +1006,12 @@ const MdJourneys = (() => {
 				if (free.length < 2) throw new Error("no two unmuted tracks"); c.m = free[0]; c.b = free[1];
 				u.click(`.strip[data-sel="${c.m}"] .ms.m`); await settledMutes(); u.click(`.strip[data-sel="${c.b}"] .ms.s`); await settledMutes(); },
 				screen: c => ok(pressed(`.strip[data-sel="${c.b}"] .ms.s`) && pressed(`.strip[data-sel="${c.m}"] .ms.m`), "keys not lit"),
-				machine: c => { const keep = soloKeep(), want = [...Array(16).keys()].filter(i => i !== c.b && !keep.has(i)); return ok(want.every(i => mutes().includes(i)) && !mutes().includes(c.b), "machine mutes " + mutes()); }, within: 8000 },
+				machine: c => { return soloOnMachine(c.b, [...c.m0, ...c.run ?? [c.m]]); }, within: 8000 },
 			{ say: "the machine starts over (the page drops its solo) and the page is made again: the solo comes back", act: async (u, c) => {
 				window.gm.recv([{ type: "reset" }]); await until(() => !S.soloSet.size, 2000); c.dropped = !S.soloSet.size; Bridge.ready(); await until(() => S.soloSet.has(c.b), 6000); await settledMutes(); },
 				/* Restored solo state can arrive before the start-up card has finished fading out. The next click needs the page uncovered. */
 				screen: c => ok(c.dropped && $1("#bootcard").hidden && S.soloSet.has(c.b) && S.soloSet.size === 1 && pressed(`.strip[data-sel="${c.b}"] .ms.s`) && pressed(`.strip[data-sel="${c.m}"] .ms.m`), `solo ${[...S.soloSet]}, dropped ${c.dropped}, startup card hidden ${$1("#bootcard").hidden}`),
-				machine: c => { const keep = soloKeep(), want = [...Array(16).keys()].filter(i => i !== c.b && !keep.has(i)); return ok(want.every(i => mutes().includes(i)) && !mutes().includes(c.b), "machine mutes " + mutes()); }, within: 10000 },
+				machine: c => { return soloOnMachine(c.b, [...c.m0, ...c.run ?? [c.m]]); }, within: 10000 },
 			{ say: "click S again: the solo ends and the mute you had stays", act: async (u, c) => { u.click(`.strip[data-sel="${c.b}"] .ms.s`); await settledMutes(); },
 				screen: c => ok(!S.soloSet.size && pressed(`.strip[data-sel="${c.m}"] .ms.m`) && !pressed(`.strip[data-sel="${c.b}"] .ms.m`), `solo ${[...S.soloSet]}`),
 				machine: c => ok(same(mutes(), sorted([...new Set([...c.m0, c.m])])), "machine mutes " + mutes()), within: 8000 }

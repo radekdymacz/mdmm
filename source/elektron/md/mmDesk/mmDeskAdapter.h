@@ -46,6 +46,7 @@ namespace mmDesk
 		// It takes dumps at any time, whatever its panel shows, and has each message done before the next (our own engine):
 		// no SYSEX RECV, PLAY waits only for what was not sent yet, and a dump of the loaded song is in at once.
 		bool freeDumps = false;
+		bool solos = false;		// it keeps a solo beside its mutes (deskCore::Machine::solo)
 	};
 
 	const Profile& emulatorProfile();	// "emu"

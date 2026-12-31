@@ -83,6 +83,8 @@ namespace mmDesk
 		Context context() const override { return {m_curKit, m_curGlobal}; }
 		bool busy() const override;
 		std::string sendAsIs(const Bytes& _message, bool _dump) override;
+		bool solos() const override { return m_profile.solos; }
+		void solo(bool _on, const std::vector<int>& _tracks, const std::vector<int>& _mutes) override;
 		AsIs asIs() const override;
 		uint64_t takeOf(const Ref& _ref) const override;
 		void reread(const Ref& _ref) override { request(_ref, false); }

@@ -215,7 +215,11 @@ namespace mdNative
 		void chordNote(uint8_t _note, uint8_t _velocity);
 		void chordLevel();
 		double levelOf(size_t _track) const;
-		bool silent(const size_t _track, const uint32_t _mutes) const { return (_mutes & muteBit(m_source[_track])) != 0; }
+		bool silent(const size_t _track, const uint32_t _mutes) const { return (heardMutes(_mutes) & muteBit(m_source[_track])) != 0; }
+		// The tracks not heard with _mutes: while a solo holds, every other one
+		uint32_t heardMutes(const uint32_t _mutes) const { return m_soloing ? ~m_solo : _mutes; }
+		void setSolo(bool _on, uint32_t _tracks, uint32_t _mutes);
+		void stageRowMutes(int _row);
 		void applyMutes();
 		void applyTune();
 		void setParam(size_t _track, uint8_t _page, uint8_t _index, uint8_t _value);
@@ -310,7 +314,9 @@ namespace mdNative
 		uint8_t m_midiSeq = 0;		// SET STATUS 0x21, kept
 		uint8_t m_midiTrack = 0;
 		uint8_t m_bankGroup = 0;
-		uint32_t m_mutes = 0;
+		uint32_t m_mutes = 0;		// the person's or the song row's, also while a solo holds
+		bool m_soloing = false;
+		uint32_t m_solo = 0;		// heard alone; none while m_soloing: the solo is on the other machine
 		uint16_t m_tempo = 125 * 24;
 		int m_multiTranspose = 0;	// what a MULTI TRIG or MULTI MAP key added
 		bool m_songMode = false;

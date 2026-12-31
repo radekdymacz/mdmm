@@ -25,6 +25,8 @@ const MmJourneys = (() => {
 	const onTab = ws => ok(S().ws === ws, "workspace " + S().ws);
 	const synthMuted = i => ((machine().mutes?.synth ?? 0) >> i & 1) === 1;
 	const synthMutes = () => [0, 1, 2, 3, 4, 5].filter(synthMuted);
+	/* the machine's mutes while track t is soloed: the other tracks, or on our own engine the person's as they were */
+	const soloMutes = (t, person) => S().soloByEngine ? person : [0, 1, 2, 3, 4, 5].filter(i => i !== t);
 	const pressed = q => $1(q)?.getAttribute("aria-pressed") === "true";
 	const dlgShown = () => !$1("#dlg").hidden;
 	const dlgButton = text => [...$1("#dlg").querySelectorAll("[data-dlg]")].find(b => b.textContent.trim() === text);
@@ -730,7 +732,7 @@ const MmJourneys = (() => {
 		name: "mm-mix-solo", proves: ["MM-020", "MM-X06"],
 		steps: [
 			go("mix"),
-			{ say: "click S on track 3: the other synth tracks are muted", act: (u, c) => { c.m0 = synthMutes(); u.click(strip(2, ".ms.s")); }, machine: () => ok(same(synthMutes(), [0, 1, 3, 4, 5]), "machine mutes " + synthMutes()), screen: () => ok(pressed(strip(2, ".ms.s")), "S not lit") },
+			{ say: "click S on track 3: the other synth tracks are muted", act: (u, c) => { c.m0 = synthMutes(); u.click(strip(2, ".ms.s")); }, machine: c => ok(same(synthMutes(), soloMutes(2, c.m0)), "machine mutes " + synthMutes()), screen: () => ok(pressed(strip(2, ".ms.s")), "S not lit") },
 			{ say: "click S again: the mutes are as before", act: u => u.click(strip(2, ".ms.s")), machine: c => ok(same(synthMutes(), c.m0), "machine mutes " + synthMutes()) }
 		]
 	};
@@ -741,11 +743,11 @@ const MmJourneys = (() => {
 		steps: [
 			go("mix"),
 			{ say: "mute track 1 with its M key, solo track 3 with its S key", act: async (u, c) => { c.m0 = synthMutes(); if (c.m0.length) throw new Error("a track is muted already: " + c.m0); u.click(strip(0, ".ms.m")); await sleep(400); u.click(strip(2, ".ms.s")); },
-				screen: () => ok(pressed(strip(2, ".ms.s")) && pressed(strip(0, ".ms.m")), "keys not lit"), machine: () => ok(same(synthMutes(), [0, 1, 3, 4, 5]), "machine mutes " + synthMutes()), within: 8000 },
+				screen: () => ok(pressed(strip(2, ".ms.s")) && pressed(strip(0, ".ms.m")), "keys not lit"), machine: () => ok(same(synthMutes(), soloMutes(2, [0])), "machine mutes " + synthMutes()), within: 8000 },
 			{ say: "the page is made again with nothing soloed on it: the plug-in says its solo and the solo is back", act: async (u, c) => {
 				window.MMView.setSolo([], []); S().tracks[1].mute = true; c.dropped = !S().tracks[2].solo && S().tracks[1].mute; Bridge.ready(); await until(() => S().tracks[2].solo, 6000); await sleep(600); },
 				screen: c => ok(c.dropped && S().tracks[2].solo && S().tracks[0].mute && !S().tracks[1].mute && pressed(strip(2, ".ms.s")) && pressed(strip(0, ".ms.m")), `dropped ${c.dropped}, solo ${S().tracks[2].solo}, mutes ${S().tracks.map(t => +t.mute)}`),
-				machine: () => ok(same(synthMutes(), [0, 1, 3, 4, 5]), "machine mutes " + synthMutes()), within: 10000 },
+				machine: () => ok(same(synthMutes(), soloMutes(2, [0])), "machine mutes " + synthMutes()), within: 10000 },
 			{ say: "click S again: the solo ends and track 1 is still muted", act: u => u.click(strip(2, ".ms.s")),
 				screen: () => ok(!S().tracks[2].solo && pressed(strip(0, ".ms.m")), "solo " + S().tracks[2].solo), machine: () => ok(same(synthMutes(), [0]), "machine mutes " + synthMutes()), within: 8000 }
 		],
@@ -838,7 +840,7 @@ const MmJourneys = (() => {
 		steps: [
 			go("seq"),
 			{ say: "click S on track 3 on the rail: the other synth tracks are muted", act: (u, c) => { c.m0 = synthMutes(); u.click('#rail .th[data-sel="2"] .ms.s'); },
-				machine: () => ok(same(synthMutes(), [0, 1, 3, 4, 5]), "machine mutes " + synthMutes()), screen: () => ok(pressed('#rail .th[data-sel="2"] .ms.s'), "rail S not lit") },
+				machine: c => ok(same(synthMutes(), soloMutes(2, c.m0)), "machine mutes " + synthMutes()), screen: () => ok(pressed('#rail .th[data-sel="2"] .ms.s'), "rail S not lit") },
 			go("mix"),
 			{ say: "Mix shows track 3's S lit", act: () => {}, screen: () => ok(pressed(strip(2, ".ms.s")), "Mix S not lit") },
 			{ say: "click S on track 3 in Mix: solo off", act: u => u.click(strip(2, ".ms.s")), machine: c => ok(same(synthMutes(), c.m0), "machine mutes " + synthMutes()), screen: () => ok(!pressed(strip(2, ".ms.s")), "Mix S still lit") },
@@ -847,7 +849,7 @@ const MmJourneys = (() => {
 			{ say: "click M on track 1 on the rail", act: (u, c) => { c.a = synthMuted(0); u.click('#rail .th[data-sel="0"] .ms.m'); }, machine: c => ok(synthMuted(0) === !c.a, "machine mute " + synthMuted(0)), screen: c => ok(pressed('#rail .th[data-sel="0"] .ms.m') === !c.a, "rail M " + pressed('#rail .th[data-sel="0"] .ms.m')) },
 			go("mix"),
 			{ say: "Mix shows track 1's M; click it", act: (u, c) => { c.lit = pressed(strip(0, ".ms.m")); u.click(strip(0, ".ms.m")); }, machine: c => ok(synthMuted(0) === c.a, "machine mute " + synthMuted(0)), screen: c => ok(c.lit === !c.a && pressed(strip(0, ".ms.m")) === c.a, `Mix M was ${c.lit}, now ${pressed(strip(0, ".ms.m"))}`) },
-			{ say: "click S on track 2 in Mix", act: u => u.click(strip(1, ".ms.s")), machine: () => ok(same(synthMutes(), [0, 2, 3, 4, 5]), "machine mutes " + synthMutes()) },
+			{ say: "click S on track 2 in Mix", act: u => u.click(strip(1, ".ms.s")), machine: c => ok(same(synthMutes(), soloMutes(1, c.m0)), "machine mutes " + synthMutes()) },
 			go("seq"),
 			{ say: "click MIDI on the rail: the MIDI tracks, and the Synth key says a solo holds there", act: u => u.click('[data-side="midi"]'),
 				screen: () => ok(S().side === "midi" && !!$1('[data-side="int"] .sosign') && !$1('[data-side="midi"] .sosign'), `side ${S().side}; Synth mark ${!!$1('[data-side="int"] .sosign')}, MIDI mark ${!!$1('[data-side="midi"] .sosign')}`) },

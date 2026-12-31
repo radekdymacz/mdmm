@@ -58,6 +58,8 @@ namespace mdDesk
 		Context context() const override { return {m_session.state().kit}; }
 		bool busy() const override;
 		std::string sendAsIs(const Bytes& _message, bool _dump) override;
+		bool solos() const override { return m_profile.solos; }
+		void solo(bool _on, const std::vector<int>& _tracks, const std::vector<int>& _mutes) override;
 		AsIs asIs() const override;
 		void reread(const DocRef& _ref) override { m_loads.want(_ref, false); m_reread.insert(_ref); }
 		void importing(const bool _on) override { m_importing = _on; }

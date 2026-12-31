@@ -6,6 +6,7 @@
 #include "mdDeskTransport.h"
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskSolo.h"
 #include "deskCore/kitChanges.h"
 
 #include "elektronData/mdCommands.h"
@@ -192,7 +193,7 @@ namespace mdDesk
 	{
 		static const Profile p{"own", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
 			"Machinedrum's machines and needs no ROM. With a ROM loaded, this menu also runs the real Machinedrum OS 1.63 instead.", false, false, true, true,
-			{200, 750}, {}, false, false, 64, true};
+			{200, 750}, {}, false, false, 64, true, true};
 		return p;
 	}
 
@@ -249,6 +250,12 @@ namespace mdDesk
 
 	// B-019: an imported file's message as it is, in the stream like the editor's own (a dump at the machine's read
 	// speed while it stands, at cable speed while it plays; a request after the dumps before it are applied).
+	void MdMachine::solo(const bool _on, const std::vector<int>& _tracks, const std::vector<int>& _mutes)
+	{
+		if(canSendSysex())
+			sendSysex(ed::mdOwnSolo({_on, static_cast<uint16_t>(deskCore::solo::maskOf(_tracks)), static_cast<uint16_t>(deskCore::solo::maskOf(_mutes))}));
+	}
+
 	std::string MdMachine::sendAsIs(const Bytes& _message, const bool)
 	{
 		if(!canSendSysex())

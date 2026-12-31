@@ -55,6 +55,16 @@ namespace elektronData
 	// LFO block order). Speed, depth and mix are the track's routing 5-7 (CC).
 	std::vector<uint8_t> mdSetLfo(uint8_t _lfo, uint8_t _param, uint8_t _value);
 	std::vector<uint8_t> mdSetTrigGroup(uint8_t _track, uint8_t _target);
+	// Only our own engine takes it: F0 7D 'M' 'D' 1 ... F7, a solo (1 while it holds, else 0; the tracks heard alone, none: the solo
+	// is on the other machine; the person's mutes, which the engine takes when a solo
+	// of its own tracks begins).
+	struct MdOwnSolo
+	{
+		bool on = false;
+		uint16_t tracks = 0, mutes = 0;
+	};
+	std::vector<uint8_t> mdOwnSolo(const MdOwnSolo& _solo);
+	std::optional<MdOwnSolo> mdOwnSoloFrom(const std::vector<uint8_t>& _sysex);
 	std::vector<uint8_t> mdSetMuteGroup(uint8_t _track, uint8_t _target);
 	// Up to 16 characters, 7-bit; shorter names are NUL padded.
 	std::vector<uint8_t> mdSetKitName(const std::string& _name);

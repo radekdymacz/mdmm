@@ -117,6 +117,8 @@ namespace mdNative
 		m_global = 0;
 		m_track = m_knobPage = 0;
 		m_mutes = 0;
+		m_soloing = false;
+		m_solo = 0;
 		m_pattern = 0;
 		m_queued = -1;
 		m_chain = {};
@@ -315,6 +317,11 @@ namespace mdNative
 		if(_m[1] == 0x7e)
 		{
 			onSampleDump(_m);
+			return;
+		}
+		if(const auto solo = ed::mdOwnSoloFrom(_m))
+		{
+			setSolo(*solo);
 			return;
 		}
 		if(_m.size() < 8 || _m[1] != 0x00 || _m[2] != 0x20 || _m[3] != 0x3c || _m[4] != 0x02)
@@ -801,7 +808,7 @@ namespace mdNative
 		p.mdLfo.mix = v[23];
 		p.triggerTarget = static_cast<int8_t>(m_kit.trigGroups[_t] < g_tracks ? m_kit.trigGroups[_t] : -1);
 		p.chokeTarget = static_cast<int8_t>(m_kit.muteGroups[_t] < g_tracks ? m_kit.muteGroups[_t] : -1);
-		p.muted = (m_mutes >> _t) & 1;
+		p.muted = (silent(m_mutes) >> _t) & 1;
 
 		m_session->setTrackParameters(_t, p);
 		const auto role = machine.role == Role::Midi ? ControlRole::Midi : machine.role == Role::Control ? static_cast<ControlRole>(machine.source) : ControlRole::None;
@@ -891,7 +898,30 @@ namespace mdNative
 	void Machinedrum::applyMutes()
 	{
 		for(size_t t = 0; t < g_tracks; ++t)
-			m_session->setTrackMuteSolo(t, (m_mutes >> t) & 1, false);
+			m_session->setTrackMuteSolo(t, (silent(m_mutes) >> t) & 1, false);
+	}
+
+	// The tracks not heard with _mutes: while a solo holds, every other one. A RAM recorder keeps its own mute, which is its
+	// capture and freeze.
+	uint16_t Machinedrum::silent(const uint16_t _mutes) const
+	{
+		if(!m_soloing)
+			return _mutes;
+		uint16_t s = 0;
+		for(size_t t = 0; t < g_tracks; ++t)
+			s = static_cast<uint16_t>(s | ((ed::mdMachineFacts(m_kit.models[t]).recorder ? _mutes >> t & 1 : ~m_solo >> t & 1) << t));
+		return s;
+	}
+
+	void Machinedrum::setSolo(const ed::MdOwnSolo& _solo)
+	{
+		if(_solo.on && !m_soloing && _solo.tracks)
+			m_mutes = _solo.mutes;
+		m_soloing = _solo.on;
+		m_solo = _solo.on ? _solo.tracks : uint16_t{0};
+		applyMutes();
+		if(m_cued >= 0)
+			m_session->stageMutes(fna::TrackMask(silent(m_song.rows[static_cast<size_t>(m_cued)].mutes)), true);
 	}
 
 	// ---- patterns ----
@@ -1125,7 +1155,7 @@ namespace mdNative
 		}
 		const auto& r = m_song.rows[static_cast<size_t>(_row)];
 		stage(r.pattern & 0x7f, r.start, r.end);
-		m_session->stageMutes(fna::TrackMask(r.mutes), true);	// from the row's first step
+		m_session->stageMutes(fna::TrackMask(silent(r.mutes)), true);	// from the row's first step
 	}
 
 	// The next row behind the one that plays (in SONG mode the first one behind the pattern that plays); none: the song ends.
@@ -1725,6 +1755,8 @@ namespace mdNative
 		chunk(_state, 'G', ed::encodeMdSong(m_song));
 		chunk(_state, 'S', {m_global, m_pattern, m_kitSlot, m_songSlot, static_cast<uint8_t>(m_songMode ? 1 : 0), m_track, static_cast<uint8_t>(m_mutes & 0xff),
 			static_cast<uint8_t>(m_mutes >> 8), static_cast<uint8_t>(m_tempo & 0xff), static_cast<uint8_t>(m_tempo >> 8)});
+		if(m_solo)
+			chunk(_state, 'O', {static_cast<uint8_t>(m_solo & 0xff), static_cast<uint8_t>(m_solo >> 8)});
 		if(untouched(m_kitSlot))
 			chunk(_state, 'L', {m_kitSlot});	// the kit that plays is lent
 	}
@@ -1754,6 +1786,7 @@ namespace mdNative
 		stop();
 		m_chain = {};
 		m_lent.clear();
+		m_solo = 0;
 		for(uint8_t i = 0; i < g_patterns; ++i)
 			m_patterns[i] = blankPattern(i);
 		for(uint8_t i = 0; i < Song::g_slots; ++i)
@@ -1806,6 +1839,10 @@ namespace mdNative
 			case 'S':
 				selection = p.data;
 				break;
+			case 'O':
+				if(p.data.size() >= 2)
+					m_solo = static_cast<uint16_t>(p.data[0] | (p.data[1] << 8));
+				break;
 			case 'L':
 				isLent = true;
 				break;
@@ -1824,6 +1861,7 @@ namespace mdNative
 			m_mutes = static_cast<uint16_t>(selection[6] | (selection[7] << 8));
 			m_tempo = std::clamp(static_cast<uint16_t>(selection[8] | (selection[9] << 8)), ClockFollower::g_minTempo, ClockFollower::g_maxTempo);
 		}
+		m_soloing = m_solo != 0;
 		m_row = 0;
 		loadKit(m_kitSlot);
 		if(hasKit)

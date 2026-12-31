@@ -617,8 +617,9 @@ function inPage() {
 			l.forEach((x, i) => { const k = x.join("|"); if (k !== since[i][0]) since[i] = [k, Date.now()]; else if (Date.now() - since[i][1] > 250) seen[i].add(k); }); await wait(50);
 		}
 		for (const l of seen) for (const k of l) if (k.startsWith("-1")) l.delete(k);	/* the song is over */
-		const md = "1011111111111111", mm = '{"synth":62,"midi":63,"more":1023}';
-		ck("a solo holds through a song's rows, whose mutes become the user's, on both", [...seen[0]].sort().join() === `0|${md}||1,1|${md}|2,4|1` && [...seen[1]].sort().join() === `0|${mm}||0,1|${mm}|3|0`, seen.map(s => [...s]));
+		/* our own engine keeps the solo beside the mutes (the solo message's byEngine): the machine's mutes are the row's own */
+		const md = ["0000000000000000", "0010100000000000"], mm = [0, 8].map(n => `{"synth":${n},"midi":0,"more":0}`);
+		ck("a solo holds through a song's rows, whose mutes are the machine's, on both", [...seen[0]].sort().join() === `0|${md[0]}||1,1|${md[1]}||1` && [...seen[1]].sort().join() === `0|${mm[0]}||0,1|${mm[1]}|3|0`, seen.map(s => [...s]));
 		await send(0, { op: "stop" }); await both(false); await wait(500);
 		for (const i of [0, 1]) await F[i].evaluate(async i => { const a = MDMM_WEB.pair.apis()[i], p = await a.project(); a.load({ state: p.state, setup: null }); }, i);
 		await wait(3000); await up(); await still(); const left = await Promise.all(F.map((f, i) => f.evaluate(i => i ? S.tracks.filter(t => t.solo).length : S.soloSet.size, i)));

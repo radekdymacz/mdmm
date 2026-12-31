@@ -544,6 +544,13 @@ What was left out is logged and shown on the page as an `error` message. It is n
 is restored, after a `reset` and when a page is made (`ready`), and the page takes it as
 its solo and mutes, then makes the machine's mutes match.
 
+Our own engine keeps a solo beside its mutes, so a song row's mutes stay under it. The `solo` message says so with
+`byEngine: true` (false: the ROM or a real machine): the page then sends `soloSet` only, writes no mute for the solo, and
+the machine's mutes stay the person's or the song row's. The desk hands `soloSet` to the engine (`MmOwn::Solo`,
+`mdOwnSolo`); `mutes` counts there only when a solo begins. For one solo over both machines, the machine without a soloed
+track gets `{"op":"soloSet","tracks":[],"elsewhere":true}` and is silent until `elsewhere` is gone; this isn't kept with the
+project.
+
 FOLLOW PLAYED TRACK (I-003) is the setup's `followPlayed` boolean, both editors: the page says
 `{"op":"followSet","on":true|false}` (the engine menu's entry), the desk keeps it beside `solo` (written only when on,
 so a setup without it is off; anything but a boolean is off, said as an error) and does not echo it. The Machinedrum's

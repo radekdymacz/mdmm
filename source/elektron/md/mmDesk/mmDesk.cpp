@@ -136,13 +136,16 @@ namespace mmDesk
 				if(m_saveSetup)
 					m_saveSetup(setupDoc());
 			}
+			deskCore::solo::hand(machine(), m_solo, _message);
 		}
 		result(_message, errors, {});
 	}
 
 	void Desk::publishSolo()
 	{
-		publish(deskCore::solo::message(m_solo));
+		if(!m_solo.empty())
+			deskCore::solo::hand(machine(), m_solo, Value::object());	// a machine that started again, or a project from an editor that muted for it
+		publish(deskCore::solo::message(m_solo, machine().solos()));
 		Value f = Value::object();
 		f.set("type", "follow");
 		f.set("on", m_follow);

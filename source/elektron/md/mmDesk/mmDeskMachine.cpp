@@ -11,6 +11,7 @@
 #include "elektronData/syxImport.h"
 
 #include "deskCore/deskPacer.h"
+#include "deskCore/deskSolo.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -49,6 +50,7 @@ namespace mmDesk
 			e.noUndoKit = "The native engine keeps no UNDO KIT.";
 			e.tracks = static_cast<int>(ed::g_mmAllTracks);
 			e.freeDumps = true;
+			e.solos = true;
 			return e;
 		}();
 		return p;
@@ -251,6 +253,12 @@ namespace mmDesk
 	// B-019: an imported file's message as it is. A dump goes as the editor's own do: on SYSEX RECV, which the
 	// adapter opens on the emulator and the person opens over HW MIDI (it waits for SEND meanwhile), in order after
 	// what waits there; anything else (a read-back's request) into the stream.
+	void MmMachine::solo(const bool _on, const std::vector<int>& _tracks, const std::vector<int>& _mutes)
+	{
+		if(m_port.sendSysex)
+			m_port.sendSysex(ed::mmOwnSolo(_on, deskCore::solo::maskOf(_tracks), deskCore::solo::maskOf(_mutes)));
+	}
+
 	std::string MmMachine::sendAsIs(const Bytes& _message, const bool _dump)
 	{
 		if(!m_stream.open())

@@ -130,6 +130,7 @@ function pasteToMany(from) {
 function unmuteAll() {
 	if (!V.tracks.some(t => t.mute || t.solo)) { toast("No track is muted or soloed."); return; }
 	S.soloSet = new Set(); S.userMutes = new Set(); V = view();
+	if (S.soloByEngine) { const keep = soloKeep(); for (const i of mutedSet(V.mutes)) if (!keep.has(i)) setMute(i, false); }
 	applySolo(); sendSolo();
 	refreshAudible();
 }

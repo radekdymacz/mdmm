@@ -358,6 +358,17 @@ namespace
 			if(str(m, "type") == "result")
 				if(const auto* ok = m.find("ok"); ok && ok->isBool() && !ok->asBool())
 					std::printf("  refused: %s\n", elektronData::json::write(m).c_str());
+		// a solo goes through the plug-in to the engine: on the other machine, it silences this one
+		op(R"({"op":"soloSet","id":703,"tracks":[],"elsewhere":true})");
+		const bool silent = until([&]
+		{
+			_peak = 0;
+			pump(1500);
+			return _peak < 0.003f;
+		});
+		op(R"({"op":"soloSet","id":704,"tracks":[]})");
+		_peak = 0;
+		check(silent && until([&] { return _peak > 0.01f; }), "a solo elsewhere: silent, and heard again without it");
 		op(R"({"op":"stop","id":702})");
 		pump(2500);
 		// the last sounds ring out on the machine's own time: wait for a silent 300 ms, up to 20 s on a slow runner

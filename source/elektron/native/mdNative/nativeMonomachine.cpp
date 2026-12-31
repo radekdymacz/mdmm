@@ -169,6 +169,8 @@ namespace mdNative
 		m_song = m_songs[0];
 		m_songSlot = m_global = m_track = m_midiSeq = m_midiTrack = m_bankGroup = 0;
 		m_mutes = 0;
+		m_soloing = false;
+		m_solo = 0;
 		m_pattern = 0;
 		m_tempo = 125 * 24;
 		m_chain = {};
@@ -705,6 +707,12 @@ namespace mdNative
 			resume();
 			return;
 		}
+		if(_kind == ed::MmOwn::Solo)
+		{
+			const auto mask = [&](const size_t _i) { return arg(_i) | (uint32_t{arg(_i + 1)} << 7) | (uint32_t{arg(_i + 2)} << 14) | (uint32_t{arg(_i + 3)} << 21); };
+			setSolo(arg(0) != 0, mask(1), mask(5));
+			return;
+		}
 		if(!ed::mmIsSynth(arg(0)))
 			return;
 		const auto t = static_cast<size_t>(ed::mmPlaceOf(arg(0)));
@@ -1163,6 +1171,26 @@ namespace mdNative
 			m_session->setTrackMuteSolo(t, silent(t, m_mutes), false);
 	}
 
+	void Monomachine::setSolo(const bool _on, const uint32_t _tracks, const uint32_t _mutes)
+	{
+		if(_on && !m_soloing && _tracks)
+			m_mutes = _mutes;
+		m_soloing = _on;
+		m_solo = _on ? _tracks : 0;
+		applyMutes();
+		if(m_cued >= 0)
+			stageRowMutes(m_cued);
+	}
+
+	void Monomachine::stageRowMutes(const int _row)
+	{
+		fna::TrackMask silentTracks;
+		for(size_t t = 0; t < g_tracks; ++t)
+			if(silent(t, rowMutes(_row)))
+				silentTracks.set(t);
+		m_session->stageMutes(silentTracks, true);	// from the row's first step
+	}
+
 	void Monomachine::applyTune()
 	{
 		const auto tune = std::clamp<int>(global().masterTune, 4000, 4800);
@@ -1453,11 +1481,7 @@ namespace mdNative
 			return;
 		}
 		stage(m_song.rows[static_cast<size_t>(_row)].pattern(), partOf(_row));
-		fna::TrackMask silentTracks;
-		for(size_t t = 0; t < g_tracks; ++t)
-			if(silent(t, rowMutes(_row)))
-				silentTracks.set(t);
-		m_session->stageMutes(silentTracks, true);	// from the row's first step
+		stageRowMutes(_row);
 	}
 
 	// The next row behind the one that plays (in SONG mode the first one behind the pattern that plays); none: the song ends.
@@ -1749,7 +1773,7 @@ namespace mdNative
 	void Monomachine::midiValues(const size_t _t)
 	{
 		auto& v = m_midi[_t];
-		if(v.channel > 15 || ((m_mutes >> (6 + _t)) & 1) || v.sent[0] == 0xff)
+		if(v.channel > 15 || ((heardMutes(m_mutes) >> (6 + _t)) & 1) || v.sent[0] == 0xff)
 			return;			// no trig yet
 		const auto page = moved(_t, v.page);
 		if(v.sent[0] != page[g_midiBend])
@@ -1797,7 +1821,7 @@ namespace mdNative
 			if(ed::mmStepSet(p.midiNoteOff[t], _step))
 				midiStop(t);
 			const auto channel = global().midiSeqChannels[t];
-			if(!ed::mmStepSet(p.midiTrig[t], _step) || ((m_mutes >> (6 + t)) & 1) || channel > 15)
+			if(!ed::mmStepSet(p.midiTrig[t], _step) || ((heardMutes(m_mutes) >> (6 + t)) & 1) || channel > 15)
 				continue;
 			midiStop(t);
 			auto& v = m_midi[t];
@@ -2243,6 +2267,8 @@ namespace mdNative
 			chunk(_state, 'S', {m_global, m_pattern, m_kitSlot, m_songSlot, static_cast<uint8_t>(m_songMode ? 1 : 0), m_track, static_cast<uint8_t>(m_mutes & 0xff),
 				static_cast<uint8_t>((m_mutes >> 8) & 0xff), static_cast<uint8_t>(m_tempo & 0xff), static_cast<uint8_t>(m_tempo >> 8), static_cast<uint8_t>(m_poly ? 1 : 0),
 				m_midiSeq, m_bankGroup, static_cast<uint8_t>(m_mutes >> 16)});
+			if(m_solo)
+				chunk(_state, 'O', {static_cast<uint8_t>(m_solo & 0xff), static_cast<uint8_t>((m_solo >> 8) & 0xff), static_cast<uint8_t>((m_solo >> 16) & 0xff)});
 		}
 	}
 
@@ -2278,6 +2304,7 @@ namespace mdNative
 			m_songs[i] = emptySong(i);
 		m_song = m_songs[0];
 		m_chain = {};
+		m_solo = 0;
 		eraseWave(-1);
 		std::optional<Kit> working;
 		Bytes selection;
@@ -2296,6 +2323,10 @@ namespace mdNative
 				break;
 			case 'S': selection = p.data; break;
 			case 'W': onWave(p.data); break;
+			case 'O':
+				if(p.data.size() >= 3)
+					m_solo = p.data[0] | (uint32_t{p.data[1]} << 8) | (uint32_t{p.data[2]} << 16);
+				break;
 			default: break;		// a later version's
 			}
 		}
@@ -2316,6 +2347,7 @@ namespace mdNative
 			m_midiSeq = selection[11] & 1;
 			m_bankGroup = selection[12] & 1;
 		}
+		m_soloing = m_solo != 0;
 		m_row = 0;
 		loadKit(m_kitSlot);
 		if(working)

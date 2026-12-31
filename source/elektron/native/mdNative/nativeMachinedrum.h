@@ -2,6 +2,7 @@
 
 #include "nativeClock.h"
 
+#include "elektronData/mdCommands.h"
 #include "elektronData/mdGlobal.h"
 #include "elektronData/mdKit.h"
 #include "elektronData/mdPattern.h"
@@ -171,6 +172,8 @@ namespace mdNative
 		void applyMasterFx();
 		void applyRouting();
 		void applyMutes();
+		uint16_t silent(uint16_t _mutes) const;
+		void setSolo(const elektronData::MdOwnSolo& _solo);
 		void setParam(size_t _track, uint8_t _param, uint8_t _value);
 		void applySamples();
 
@@ -265,7 +268,9 @@ namespace mdNative
 		uint8_t m_songSlot = 0;
 		uint8_t m_global = 0;
 		uint8_t m_track = 0;
-		uint16_t m_mutes = 0;
+		uint16_t m_mutes = 0;		// the person's or the song row's, also while a solo holds
+		bool m_soloing = false;
+		uint16_t m_solo = 0;		// heard alone; none while m_soloing: the solo is on the other machine
 		uint16_t m_tempo = 125 * 24;
 		bool m_songMode = false;
 

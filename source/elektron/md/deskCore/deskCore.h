@@ -286,6 +286,11 @@ namespace deskCore
 		virtual Outcome command(const Value& _command, const Documents& _view) = 0;
 		// Before a machine command runs: a question for the user (ask), or nothing. The core asks
 		// unless the command carries force (the user's answer); the adapter never reads force.
+		// The machine keeps a solo beside its mutes (our own engine): solo() hands it over, and a song row's mutes stay under it.
+		// Else a solo is the page's, which mutes the other tracks.
+		virtual bool solos() const { return false; }
+		// _on: a solo holds; without _tracks it is on the other machine, and this one is silent. _mutes: the person's.
+		virtual void solo(bool _on, const std::vector<int>& _tracks, const std::vector<int>& _mutes) { (void)_on; (void)_tracks; (void)_mutes; }
 		virtual Outcome askFor(const Value& _command, const Documents& _view) { (void)_command; (void)_view; return {}; }
 		// A command put something on the core's clipboard: an adapter whose machine keeps more of it than the document says
 		// remembers that part here.

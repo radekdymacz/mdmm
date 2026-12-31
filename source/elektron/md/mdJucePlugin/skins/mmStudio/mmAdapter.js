@@ -299,7 +299,7 @@
 		/* our engine's T7-T16 have no rows yet when the window has just opened: the solo waits for them */
 		soloWaits = MmView.sixteen(machine) && !V().more() ? m : null;
 		if (soloWaits) { setTimeout(() => { if (soloWaits === m) onSolo(m); }, 100); return; }
-		V().setSolo(m.tracks || [], m.mutes || []);
+		V().setSolo(m.tracks || [], m.mutes || [], m.byEngine === true);
 		if (V().engReady()) window.MMHost.mutes();
 	}
 	/* {type:"mod", doc, values, ccPerSecond, ccLimit, runs}: the setup as taken and its sources' values */
@@ -542,12 +542,12 @@
 			   machine's (the view's: memory, or what the core expects; not known: sent) */
 			const machineMutes = view().mutes || [];
 			for (const i of synthTracks()) {
-				const off = !V().audible(i);
+				const off = V().mutedFor(i);
 				if (off !== machineMutes[i]) expect(send({ op: "mute", t: i, on: off }, { onResult: answered }), [[["mutes", i], off]]);
 			}
 			if (machine?.capabilities?.can?.midiMutes === true)
 				for (let i = 0; i < 6; i++) {
-					const t = SYNTH_TRACKS + i, off = !V().audible(t);
+					const t = SYNTH_TRACKS + i, off = V().mutedFor(t);
 					if (off !== machineMutes[t]) expect(send({ op: "muteMidi", t: i, on: off }, { onResult: r => { answered(r); if (!r.ok) V().toast(r.errors[0]); } }), [[["mutes", t], off]]);
 				}
 			refresh();

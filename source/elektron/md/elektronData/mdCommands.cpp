@@ -155,6 +155,24 @@ namespace elektronData
 		return command(g_trigGroupId, {static_cast<uint8_t>(_track & 0x0f), _target});
 	}
 
+	std::vector<uint8_t> mdOwnSolo(const MdOwnSolo& _s)
+	{
+		std::vector<uint8_t> m{0xf0, 0x7d, 'M', 'D', 1, static_cast<uint8_t>(_s.on ? 1 : 0)};
+		for(const auto mask : {_s.tracks, _s.mutes})
+			for(int i = 0; i < 3; ++i)
+				m.push_back(static_cast<uint8_t>((mask >> (7 * i)) & 127));
+		m.push_back(0xf7);
+		return m;
+	}
+
+	std::optional<MdOwnSolo> mdOwnSoloFrom(const std::vector<uint8_t>& _m)
+	{
+		if(_m.size() != 13 || _m[0] != 0xf0 || _m[1] != 0x7d || _m[2] != 'M' || _m[3] != 'D' || _m[4] != 1 || _m.back() != 0xf7)
+			return std::nullopt;
+		const auto mask = [&](const size_t _i) { return static_cast<uint16_t>(_m[_i] | (_m[_i + 1] << 7) | (_m[_i + 2] << 14)); };
+		return MdOwnSolo{_m[5] != 0, mask(6), mask(9)};
+	}
+
 	std::vector<uint8_t> mdSetMuteGroup(const uint8_t _track, const uint8_t _target)
 	{
 		return command(g_muteGroupId, {static_cast<uint8_t>(_track & 0x0f), _target});

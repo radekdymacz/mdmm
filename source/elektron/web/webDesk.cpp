@@ -266,7 +266,7 @@ namespace mdmmWeb
 				send(Writer(toMachine::Midi).bytes(_m.data(), _m.size()));
 				// a dump on its way holds the edits by itself (deskCore::fromImage); a value of T7-T16 is a message of our own
 				const auto own = ed::mmOwnKind(_m);
-				m_edited |= _m[0] != 0xf0 || (own && *own != ed::MmOwn::Document && *own != ed::MmOwn::Request);
+				m_edited |= _m[0] != 0xf0 || (own && *own != ed::MmOwn::Document && *own != ed::MmOwn::Request && *own != ed::MmOwn::Solo);
 			}
 			void toMachineMidi(const std::optional<Bytes>& _m)
 			{

@@ -11,6 +11,7 @@
 #include "fnaOriginalSamples.h"
 #include "fnaRomTablesGate.h"
 
+#include "elektronData/mdMachineStart.h"
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdMachines.h"
 
@@ -790,6 +791,117 @@ namespace
 		check(rig.md.status().playing && order.back() == '1', "off again: the pattern of the row plays on, " + order);
 	}
 
+	// A solo beside the mutes: a song row's mutes don't bring the other tracks back, not even for its first step
+	void solos()
+	{
+		const auto prepare = [](Rig& _rig)
+		{
+			auto k = blankKit(9);
+			for(const size_t t : {0, 1})
+			{
+				const auto start = ed::mdMachineStart(16);	// TRX-BD
+				k.models[t] = 16;
+				std::copy(start.begin(), start.end(), k.params[t].begin());
+			}
+			_rig.send(ed::encodeMdKit(k));
+			ed::MdSong s;
+			s.position = 2;
+			s.rows.clear();
+			for(uint8_t i = 0; i < 3; ++i)
+			{
+				auto p = blankPattern(static_cast<uint8_t>(60 + i));
+				p.length = 16;
+				p.kit = 9;
+				p.trigs[0] = p.trigs[1] = 3;
+				_rig.send(ed::encodeMdPattern(p));
+				ed::MdSongRow r;
+				r.pattern = static_cast<uint8_t>(60 + i);
+				r.mutes = i == 1 ? 1 : i == 2 ? 4 : 0;	// the second row mutes the track that is soloed
+				s.rows.push_back(r);
+			}
+			s.rows.emplace_back();	// END
+			_rig.send(ed::encodeMdSong(s));
+			_rig.send(ed::mdLoadKit(9));
+			_rig.send(ed::mdLoadSong(2));
+			_rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 1));
+			_rig.run(44100);
+		};
+		using Heard = std::array<std::array<bool, 2>, 3>;	// in each row: T1, T2
+		const auto play = [&](Rig& _rig, const std::function<void(int _row)>& _each = {})
+		{
+			Heard heard{};
+			_rig.md.pressKey("play");
+			_rig.run(64, {}, 64);
+			_rig.md.takeTrackPeaks();
+			_rig.run(44100 * 7, [&]
+			{
+				const auto s = _rig.md.status();
+				const auto peaks = _rig.md.takeTrackPeaks();
+				if(!s.playing || s.songRow < 0 || s.songRow > 2)
+					return;
+				if(s.step < 12)		// a block's peaks come one later, and the sounds of the row before are over by then
+					for(size_t t = 0; t < 2; ++t)
+						heard[static_cast<size_t>(s.songRow)][t] = heard[static_cast<size_t>(s.songRow)][t] || peaks[t] > 0.001f;
+				if(_each)
+					_each(s.songRow);
+			}, 64);
+			return heard;
+		};
+		{
+			Rig rig;
+			prepare(rig);
+			check(play(rig) == Heard{{{true, true}, {false, true}, {true, true}}}, "without a solo each row has its own mutes");
+			rig.send(ed::mdOwnSolo({true, 1, 0}));
+			bool own = true;
+			check(play(rig, [&](const int _row) { own = own && rig.md.status().mutes == (_row == 1 ? 1u : _row == 2 ? 4u : 0u); })
+				== Heard{{{true, false}, {true, false}, {true, false}}}, "a solo of T1 stays from row to row");
+			check(own, "the mutes stay the rows'");
+			// let go while the next row is ready: that row has its own mutes
+			bool letGo = false;
+			check(play(rig, [&](const int _row)
+			{
+				if(_row != 0 || letGo || rig.md.status().step != 14)
+					return;
+				rig.send(ed::mdOwnSolo({false, 0, 0}));
+				letGo = true;
+			}) == Heard{{{true, false}, {false, true}, {true, true}}}, "let go, the next row has its own mutes");
+			// and one that begins there
+			bool begun = false;
+			check(play(rig, [&](const int _row)
+			{
+				if(_row != 0 || begun || rig.md.status().step != 14)
+					return;
+				rig.send(ed::mdOwnSolo({true, 1, 0}));
+				begun = true;
+			}) == Heard{{{true, true}, {true, false}, {true, false}}}, "a solo that begins on a row's last steps");
+			rig.send(ed::mdOwnSolo({true, 0, 0}));
+			check(play(rig) == Heard{}, "a solo on the other machine: silent");
+			rig.md.pressKey("stop");
+			rig.md.pressKey("stop");
+			// a project of an editor that muted for its solo: the person's mutes come back, then only the solo counts
+			rig.send(ed::mdOwnSolo({false, 0, 0}));
+			rig.send(ed::mdOwnSolo({true, 2, 8}));
+			rig.run(256);
+			check(rig.md.status().mutes == 8, "the mutes a solo begins with");
+			rig.send(ed::mdOwnSolo({true, 3, 16}));
+			rig.run(256);
+			check(rig.md.status().mutes == 8, "and no others while it holds");
+			std::vector<uint8_t> state;
+			rig.md.getState(state);
+			Rig opened;
+			opened.md.setState(state.data(), state.size());
+			opened.run(44100);
+			check(play(opened)[1] == std::array<bool, 2>{true, true}, "a project keeps the solo");
+			rig.send(ed::mdOwnSolo({false, 0, 0}));
+			rig.run(256);
+			state.clear();
+			rig.md.getState(state);
+			opened.md.setState(state.data(), state.size());
+			opened.run(44100);
+			check(play(opened)[1] == std::array<bool, 2>{false, true}, "one without a solo ends it");
+		}
+	}
+
 	void song()
 	{
 		Rig rig;
@@ -1238,7 +1350,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
-	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song},
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
 		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);

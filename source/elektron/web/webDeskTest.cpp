@@ -504,6 +504,38 @@ namespace
 		check(!missing && ms < 2000, std::string(_mono ? "Monomachine" : "Machinedrum") + ": all patterns and kits after " + std::to_string(static_cast<int>(ms)) + " ms");
 	}
 
+	// A solo is the engine's: the page says it once, the machine's mutes stay the person's
+	void solos(const bool _mono)
+	{
+		std::printf("solo\n");
+		Rig r(_mono);
+		r.run(_mono ? 12000 : 14000);
+		const auto took = [&](const std::string& _command)
+		{
+			const auto e = r.say(_command, 600);
+			check(e.empty(), "taken: " + _command + " " + e);
+		};
+		const auto mutes = [&] { const auto* m = _mono ? member(r.doc("machine"), {"doc", "mutes"}) : member(r.doc("machine"), {"doc", "desk", "mutes"}); return m ? ed::json::write(*m) : std::string(); };
+		const auto* byEngine = member(r.doc("solo"), {"byEngine"});
+		check(byEngine && byEngine->isBool() && byEngine->asBool(), "the page is told that the engine keeps the solo");
+		took(R"({"op":"mute","t":1,"on":true})");
+		const auto before = mutes();
+		took(R"({"op":"play"})");
+		check(r.peak(2000) > 0.01f, "it plays");
+		took(R"({"op":"soloSet","tracks":[],"elsewhere":true})");
+		r.run(3000);	// what still sounds
+		check(r.peak(2000) < 0.01f, "a solo on the other machine: silent");
+		check(mutes() == before, "the mutes stay the person's");
+		took(R"({"op":"soloSet","tracks":[]})");
+		check(r.peak(2000) > 0.01f, "let go, it is heard");
+		if(_mono)
+			took(R"({"op":"soloSet","tracks":[13],"mutes":[1]})");	// T8
+		else
+			took(R"({"op":"soloSet","tracks":[2],"mutes":[1]})");
+		check(mutes() == before, "a track alone: the mutes stay too, " + mutes());
+		took(R"({"op":"stop"})");
+	}
+
 	// the metronome's beats, and a start that waits for the count-in
 	void click()
 	{
@@ -645,6 +677,8 @@ int main(const int _argc, char** _argv)
 	songs(rig);
 	chords(rig);
 	machinedrum();
+	solos(false);
+	solos(true);
 	click();
 	countInMeetsTheSound();
 	std::printf(g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);
