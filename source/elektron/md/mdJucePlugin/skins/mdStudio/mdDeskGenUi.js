@@ -211,7 +211,7 @@ document.addEventListener("pointerdown", e => {
 	const el = e.target.closest("#genpop .gv[data-gv]"); if (el && ValueEdit.isOpenClick(e)) { e.preventDefault(); e.stopPropagation(); ValueEdit.open(el, GenBox); }
 }, true);
 document.addEventListener("dblclick", e => {
-	const el = e.target.closest("#genpop .gv[data-gv]"); if (!el || ValueEdit.isOpenClick(e)) return;
+	const el = e.target.closest("#genpop .gv[data-gv]"); if (!el || ValueEdit.isOpenClick(e) || !DoubleClick.still()) return;
 	const v = GenBox.def(el.dataset.gv), r = GenBox.range(el); if (v == null || !r) return;
 	GenBox.set(el, Math.max(r[0], Math.min(r[1], v)));
 });

@@ -282,7 +282,7 @@ function l2set(k, v) {
 	cmd(k === "swing" ? "swing" : "accentAmount", { p: V.pat, v }, k, [[[k], v]]);
 }
 document.addEventListener("click", e => { const el = e.target.closest(".l2.ed"); if (!el) return; const k = el.dataset.l2; if (k !== "swing" && k !== "accAmt") l2step(k, e.shiftKey ? -1 : 1, e.altKey); });
-document.addEventListener("wheel", e => { const el = e.target.closest(".l2.ed"); if (!el) return; e.preventDefault(); if (el.dataset.l2 === "seqmode") return; l2step(el.dataset.l2, (e.deltaY || e.deltaX) < 0 ? 1 : -1, e.altKey); }, { passive: false });
+document.addEventListener("wheel", e => { const el = e.target.closest(".l2.ed"); if (!el) return; e.preventDefault(); if (el.dataset.l2 === "seqmode") return; turned("l2 " + el.dataset.l2, () => l2step(el.dataset.l2, (e.deltaY || e.deltaX) < 0 ? 1 : -1, e.altKey)); }, { passive: false });
 /* B-030: an edit of the tempo while the DAW sets it is refused with a word (drag, arrows, tap) */
 function hostTempoRefused() { if (!V.hostTempo) return false; toast("The DAW sets the tempo. Change it there."); return true; }
 /* a refused followHost (the machine's global could not be set to follow the host): said once per reason, and logged */
@@ -402,7 +402,8 @@ function setPos() {
 	const at = V.playing && S.step >= 0 ? S.step : S.paused && S.paused.step >= 0 ? S.paused.step : -1;
 	const p = $("#pos"); if (p) p.textContent = at >= 0 ? String(Math.floor(at / 16) + 1).padStart(2, "0") + "." + String(at % 16 + 1).padStart(2, "0") : "--.--";
 }
-function setPlate(v) { S.plate = v; document.documentElement.dataset.plate = v; try { localStorage.setItem("mddesk.plate", v); } catch (_) { } toast(v === "mk1" ? "MKI: the silver plate, the red-orange LCD with black pixels." : "MKII: the black plate and the orange LCD."); renderTop(); redraw(); }
+/* quiet: the page around both editors changed it (web/pair) */
+function setPlate(v, quiet) { S.plate = v; document.documentElement.dataset.plate = v; try { localStorage.setItem("mddesk.plate", v); } catch (_) { } if (!quiet) toast(v === "mk1" ? "MKI: the silver plate, the red-orange LCD with black pixels." : "MKII: the black plate and the orange LCD."); renderTop(); redraw(); }
 (() => { let v = null; try { v = localStorage.getItem("mddesk.plate"); } catch (_) { } if (!v) v = matchMedia("(prefers-color-scheme: dark)").matches ? "mk2" : "mk1"; S.plate = v; document.documentElement.dataset.plate = v; })();
 
 /* the top bar's clicks (the router's, mdDeskRender.js CLICKS): true when the click was theirs */

@@ -89,4 +89,41 @@ const ValueEdit = (() => {
 	const isOpenClick = e => e.button === 0 && typeof Modifiers !== "undefined" && Modifiers.cmd(e) && !e.altKey && !e.shiftKey;
 	return { parse, open, commit, close, isOpenClick, get editing() { return cur ? cur.el : null; } };
 })();
-if (typeof module !== "undefined") module.exports = { ValueEdit };
+/* Values turned by the wheel, a trackpad or the arrow keys: a run on one control, with pauses under 0.7 s, is one undo step (both
+   editors). The editor says how a step begins and ends: connect({begin() (what it gives back is run.g), end()}). turn(key): the run of
+   the control named key, a new one when the last was another's or is over. stop(): something else begins. */
+const ValueRun = (() => {
+	const MS = 700, now = () => performance.now();
+	let host = null, run = null, timer = 0;
+	const live = () => run && now() - run.at <= MS ? run : null;
+	function stop() { if (!run) return; clearTimeout(timer); run = null; host.end?.(); }
+	function turn(key) {
+		if (!live() || run.key !== key) { stop(); run = { key, at: now(), g: null }; run.g = host.begin?.(); }
+		run.at = now(); clearTimeout(timer); timer = setTimeout(stop, MS + 10);
+		return run;
+	}
+	/* a click ends it, and any key that turns no value */
+	if (typeof document !== "undefined" && document.addEventListener) {
+		document.addEventListener("pointerdown", stop, true);
+		document.addEventListener("keydown", e => { if (run && (e.ctrlKey || e.metaKey || e.altKey || !/^(Arrow|Page|Shift$)/.test(e.key))) stop(); }, true);
+	}
+	/* a value box or fader by what it is, as it can be drawn again meanwhile */
+	const keyOf = el => Object.entries(el.dataset).filter(([k]) => ["g", "n", "t", "i", "src", "li", "l2"].includes(k)).map(x => x.join("=")).join(" ");
+	return { connect(h) { host = h; }, turn, stop, keyOf, get on() { return !!live(); }, MS };
+})();
+/* A double-click puts a value to its default, a second quick drag doesn't. The browser calls two presses near each other a
+   double-click also when each was a drag, so small quick drags on one box threw the value back to its default at the second release.
+   still(): neither of the last two presses moved the pointer (a drag's first value is 2 px away). */
+const DoubleClick = (() => {
+	const FAR = 2;
+	let last = [];	/* the two last presses: where, and how far the pointer went from there */
+	const down = e => { last = [...last.slice(-1), { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0 }]; };
+	const move = e => { const p = last[last.length - 1]; if (p && !p.up && p.id === e.pointerId) p.far = Math.max(p.far, Math.abs(e.clientX - p.x), Math.abs(e.clientY - p.y)); };
+	const up = e => { move(e); const p = last[last.length - 1]; if (p) p.up = true; };
+	if (typeof window !== "undefined" && window.addEventListener) {
+		window.addEventListener("pointerdown", down, true); window.addEventListener("pointermove", move, true);
+		window.addEventListener("pointerup", up, true); window.addEventListener("pointercancel", up, true);
+	}
+	return { down, move, up, still: () => last.every(p => p.far < FAR) };
+})();
+if (typeof module !== "undefined") module.exports = { ValueEdit, ValueRun, DoubleClick };

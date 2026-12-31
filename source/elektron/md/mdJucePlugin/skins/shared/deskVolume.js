@@ -23,6 +23,8 @@
    Older WebKit (macOS 12): ES2020; its stylesheet (deskVolume.css) has no color-mix and no :has(). */
 const DeskVolume = (() => {
 	const MIN = -60, MAX = 6, RELEASE_MS = 300, HOLD_MS = 1500, PX_PER_DB = 2, FINE = 0.2;
+	/* a double-click, not two quick drags (deskValueEdit.js) */
+	const still = () => typeof DoubleClick === "undefined" || DoubleClick.still();
 	const clampDb = db => Math.max(MIN, Math.min(MAX, db));
 	const round1 = x => Math.round(x * 10) / 10;
 	const dbOfLevel = v => (v > 0 ? 20 * Math.log10(v) : -Infinity);
@@ -92,7 +94,7 @@ const DeskVolume = (() => {
 		el.addEventListener("pointermove", move);
 		el.addEventListener("pointerup", up);
 		el.addEventListener("pointercancel", up);
-		el.addEventListener("dblclick", e => { e.preventDefault(); set(0); });
+		el.addEventListener("dblclick", e => { e.preventDefault(); if (still()) set(0); });
 		el.addEventListener("wheel", wheel, { passive: false });
 		el.addEventListener("keydown", key);
 		return el;
@@ -191,7 +193,7 @@ const DeskVolume = (() => {
 			f.addEventListener("pointerdown", e => { if (e.button) return; e.preventDefault(); e.stopPropagation(); f.setPointerCapture?.(e.pointerId); d = { y: e.clientY, p: pos(gain), h: f.querySelector(".tr").getBoundingClientRect().height || 150 }; });
 			f.addEventListener("pointermove", e => { if (!d) return; const at = Math.max(0, Math.min(1, d.p + (d.y - e.clientY) / d.h * (e.shiftKey ? FINE : 1))); set(at <= 0 ? null : round1(MIN + at * (MAX - MIN))); });
 			for (const ev of ["pointerup", "pointercancel"]) f.addEventListener(ev, () => { d = null; });
-			f.addEventListener("dblclick", e => { e.preventDefault(); e.stopPropagation(); set(0); });
+			f.addEventListener("dblclick", e => { e.preventDefault(); e.stopPropagation(); if (still()) set(0); });
 			f.addEventListener("wheel", e => { e.stopPropagation(); wheel(e); }, { passive: false });
 			f.addEventListener("keydown", key);
 		}

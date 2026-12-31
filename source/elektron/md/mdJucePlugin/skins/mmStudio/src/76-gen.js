@@ -163,7 +163,7 @@ const GenBox={
  find:el=>$(`#genpop [data-gv="${el.dataset.gv}"]`),say:t=>toast(t),
  def(k){const t=S.sel,d=mmGenDefault(genInfo(t),S.len||64,isMidiT(t));return{k:d.k,n:d.n,rot:d.rot||0,dens:25,seed:genSeed(),nroot:d.notes&&d.notes.root,nrange:d.notes&&d.notes.range}[k]}};
 document.addEventListener("pointerdown",e=>{const el=e.target.closest("#genpop .gv[data-gv]");if(el&&ValueEdit.isOpenClick(e)){e.preventDefault();e.stopPropagation();ValueEdit.open(el,GenBox)}},true);
-document.addEventListener("dblclick",e=>{const el=e.target.closest("#genpop .gv[data-gv]");if(!el||ValueEdit.isOpenClick(e))return;
+document.addEventListener("dblclick",e=>{const el=e.target.closest("#genpop .gv[data-gv]");if(!el||ValueEdit.isOpenClick(e)||!DoubleClick.still())return;
  const v=GenBox.def(el.dataset.gv),r=GenBox.range(el);if(v==null||!r)return;GenBox.set(el,Math.max(r[0],Math.min(r[1],v)))});
 /* The dialog (compact, one size in every mode): the head (the drag handle), MODE, the mode's values in an area of fixed height (the rhythm's groups, then NOTES
    on a synth track), the KEEP switch, then the footer: the summary at the left, R and Defaults, Cancel and Done at the right. */

@@ -48,7 +48,8 @@ The keyboard is always the front editor's, from the start: the hidden frame is `
 On a tablet a finger paints steps; held still on a step it opens the step's menu (`mdmmWeb.js`: the press waits until it moves, lifts or is held).
 
 A site that shows the page in a frame can draw the tabs in a bar of its own, with `postMessage`: `{mdmm:"bar", on:false}` hides these,
-`{mdmm:"show", side:0|1}` changes; the page sends `{mdmm:"tabs", names, front, playing:[MD, MM], looks:[{paper, ink}, …]}` on every change and as an answer to `bar`.
+`{mdmm:"show", side:0|1}` changes, `{mdmm:"look", dark:true|false}` sets the light or dark look of both editors (each keeps it); the page sends
+`{mdmm:"tabs", names, front, playing:[MD, MM], looks:[{paper, ink}, …], dark}` (`dark`: the editor in front) on every change and as an answer to `bar`.
 
 **In sync** is on at first. Its setting is in the TEMPO window under SYNC (MD + MM), in the engine menu under Settings and in the
 right-click menu. With it:

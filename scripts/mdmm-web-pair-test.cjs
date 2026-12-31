@@ -809,6 +809,40 @@ function inPage() {
 		await front(0); await send(0, { op: "record" }); await both(true); await middle(); await hit(0); await wait(900); const kept = await hits(0); await F[0].evaluate(() => { document.querySelector("#undo").click(); }); await wait(150);
 		await p.close(); await open(""); await up(); await wait(1500); ck("the page closed right after an Undo: it stays taken back", kept === 1 && await hits(0) === 0 && (await st()).sides.every(s => s.pat === pat0), [kept, await hits(0), (await st()).sides.map(s => s.pat)]);
 	}
+	/* the tabs' names; a value moved by quick drags stays (no double-click), a run of the wheel or the arrow keys is one Undo step */
+	{
+		ck("the tabs: MD Editor and MM Editor", (await p.evaluate(() => [...document.querySelectorAll("[role=tab]")].map(b => b.textContent.trim()).join())) === "MD Editor,MM Editor", await p.title());
+		for (const i of [0, 1]) {
+			await front(i); await F[i].evaluate(() => document.querySelector('[data-ws="sound"]').click()); await wait(500);
+			const who = i ? "Monomachine" : "Machinedrum", q = i ? '#main .pc[data-g="FLT"][data-n="0"][data-t="0"]' : '#main .pc[data-g="fx"][data-n="SRR"]', q2 = i ? '#main .pc[data-g="EFX"][data-n="6"][data-t="0"]' : '#main .pc[data-g="syn"][data-n="DEC"]';
+			const off = await p.evaluate(i => { const r = document.querySelectorAll("iframe")[i].getBoundingClientRect(); return [r.x, r.y]; }, i);
+			const at = async q => { const r = await F[i].evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, q); return [r[0] + off[0], r[1] + off[1]]; };
+			const v = q => F[i].evaluate(q => getV(document.querySelector(q)), q), undos = () => F[i].evaluate(i => i ? HOST.history().undo : V.undoCount, i);
+			const drag = async (x, y, d, n) => { await p.mouse.move(x, y); await p.mouse.down({ clickCount: n }); for (let k = 1; k < 5; k++) await p.mouse.move(x, y - d * k / 4); await p.mouse.up({ clickCount: n }); await wait(60); };
+			await F[i].evaluate(q => setV(document.querySelector(q), 20), q); await F[i].evaluate(i => i && commit(), i); await wait(300);
+			let [x, y] = await at(q); await drag(x, y, 12, 1); const a = await v(q); await drag(x, y, 12, 2); await wait(400); const b = await v(q); await drag(x, y, 4, 1); await drag(x, y, 4, 2); await wait(400); const c = await v(q);
+			ck(who + ": quick drags on one value add up, none is a double-click", a > 20 && b - a === a - 20 && c > b && c < 64 + 20 && c !== 64, [a, b, c]);
+			await p.mouse.dblclick(x, y); await wait(400); ck("  a double-click still brings the default", await v(q) === 64, await v(q));
+			[x, y] = await at(q2); await p.mouse.move(x, y); await wait(800);
+			const n0 = await undos(), v0 = await v(q2), up1 = v0 > 100 ? 40 : -40; for (let k = 0; k < 8; k++) { await p.mouse.wheel(0, up1); await wait(k === 4 ? 450 : 40); } await wait(1000);
+			const n1 = await undos(), v1 = await v(q2); for (let k = 0; k < 3; k++) { await p.mouse.wheel(0, up1); await wait(40); } await wait(1000); const n2 = await undos(), v2 = await v(q2);
+			ck(who + ": a run of the wheel is one Undo step, the next run another", n1 === n0 + 1 && n2 === n0 + 2 && Math.abs(v1 - v0) === 8 && Math.abs(v2 - v1) === 3, [n0, n1, n2, v0, v1, v2]);
+			await F[i].evaluate(q => document.querySelector(q).focus(), q2); for (let k = 0; k < 5; k++) { await p.keyboard.press(up1 < 0 ? "ArrowUp" : "ArrowDown"); await wait(60); } await wait(1000); const n3 = await undos(), v3 = await v(q2);
+			ck("  the arrow keys too", n3 === n2 + 1 && Math.abs(v3 - v2) === 5, [n3, v3]);
+			await F[i].click("#undo"); await wait(400); const u1 = await v(q2); await F[i].click("#undo"); await wait(400); const u2 = await v(q2); await F[i].click("#undo"); await wait(400); ck("  Undo takes back run after run", u1 === v2 && u2 === v1 && await v(q2) === v0, [u1, u2, await v(q2)]);
+		}
+	}
+	/* light and dark: one small switch for both, kept for the next visit; a site sets it from its own bar */
+	{
+		const plates = () => Promise.all(F.map(f => f.evaluate(() => document.documentElement.dataset.plate + S.plate))), dark = () => p.evaluate(() => document.querySelector("#look").classList.contains("dark"));
+		await front(0); const l0 = [await plates(), await dark()]; await p.click("#look"); await wait(300); const l1 = [await plates(), await dark(), await p.evaluate(() => document.querySelector("#look").title)];
+		await p.screenshot({ path: D + "pair-look-1.png" }); await p.click("#look"); await wait(300); const l2 = [await plates(), await dark()]; await p.screenshot({ path: D + "pair-look-2.png" });
+		const DK = "mk2mk2,mk2dmk2d", LT = "mk1mk1,mk2mk2"; ck("one switch for the look of both editors", l0[1] === (l0[0].join() === DK) && [l0, l1, l2].map(x => x[0].join() === (x[1] ? DK : LT)).every(Boolean) && l1[1] !== l0[1] && l2[1] === l0[1], [l0, l1, l2]);
+		/* one changed alone, in its own menu: the switch follows the editor in front */
+		await F[1].evaluate(() => setPlate("mk1")); await F[0].evaluate(() => setPlate("mk2")); await wait(300); const a = await dark(); await front(1); await wait(200); const c1 = await dark(); await p.click("#look"); await wait(200); const l3 = await plates(); await p.click("#look"); await wait(200); const l4 = await plates();
+		ck("  it shows the editor in front; an MKI comes back as one", a && !c1 && l3.join() === DK && l4.join() === "mk1mk1,mk1mk1", [a, c1, l3, l4]);
+		await F[1].evaluate(() => setPlate("mk2")); await p.click("#look"); await wait(200); await p.close(); await open(""); await up(); await wait(500); ck("  kept for the next visit", (await plates()).join() === DK && await dark(), await plates());
+	}
 	for (const i of [0, 1]) { await front(i); await F[i].evaluate(() => { DeskClick.set("first", true); document.activeElement?.blur?.(); document.querySelector("#rec").click(); }); await wait(200); const on = await F[i].evaluate(() => DeskClick.armed); await p.keyboard.press("Escape"); await wait(200);
 		ck(`Escape gives First hit starts up, on the ${i ? "MM" : "MD"}`, on && !await F[i].evaluate(() => { const a = DeskClick.armed; DeskClick.set("first", false); return a; })); }
 	await front(0);

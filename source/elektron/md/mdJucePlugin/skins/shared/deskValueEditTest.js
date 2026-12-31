@@ -25,7 +25,7 @@ function node(tag) {
 const body = { kids: [], appendChild(c) { this.kids.push(c); return c; } };
 global.document = { createElement: tag => node(tag), body };
 global.Modifiers = { cmd: e => !!e.metaKey };
-const { ValueEdit } = require("./deskValueEdit.js");
+const { ValueEdit, ValueRun, DoubleClick } = require("./deskValueEdit.js");
 const P = (t, lo, hi, shown) => ValueEdit.parse(t, lo, hi, shown);
 
 /* ---- what a typed text becomes ---- */
@@ -90,6 +90,30 @@ check(!ValueEdit.open(box, Object.assign({}, host, { get: () => null })) && /not
 check(ValueEdit.isOpenClick({ button: 0, metaKey: true }) && !ValueEdit.isOpenClick({ button: 0 }) && !ValueEdit.isOpenClick({ button: 0, metaKey: true, altKey: true })
 	&& !ValueEdit.isOpenClick({ button: 0, metaKey: true, shiftKey: true }) && !ValueEdit.isOpenClick({ button: 2, metaKey: true }), "the gesture: ⌘-click (Ctrl off a Mac), no Alt or Shift, the first button");
 
+/* ---- a double-click, or two quick drags ---- */
+{
+	const press = (x, y, ...to) => { DoubleClick.down({ pointerId: 1, clientX: x, clientY: y }); for (const [a, b] of to) DoubleClick.move({ pointerId: 1, clientX: a, clientY: b });
+		const [a, b] = to[to.length - 1] || [x, y]; DoubleClick.up({ pointerId: 1, clientX: a, clientY: b }); };
+	press(10, 10); press(10, 10); check(DoubleClick.still(), "two presses that don't move: a double-click");
+	press(10, 10, [10, 9]); press(10, 10, [11, 10]); check(DoubleClick.still(), "an unsteady hand (1 px): a double-click still");
+	press(10, 10, [10, 6]); press(10, 10, [10, 8]); check(!DoubleClick.still(), "two small quick drags: no double-click, the value stays");
+	press(10, 10); press(10, 10, [10, 5], [10, 10]); check(!DoubleClick.still(), "a click, then a drag that ends where it began: none either");
+	press(10, 10); check(!DoubleClick.still(), "a drag, then a click: none");
+	press(10, 10); DoubleClick.move({ pointerId: 1, clientX: 90, clientY: 90 }); check(DoubleClick.still(), "the pointer going away afterwards does not count");
+}
+/* ---- a run of the wheel or the arrow keys ---- */
+{
+	const real = performance.now; let t = 1000; performance.now = () => t;
+	const seen = []; let n = 0;
+	ValueRun.connect({ begin: () => { seen.push("begin"); return ++n; }, end: () => seen.push("end") });
+	const a = ValueRun.turn("a").g; t += 600; const b = ValueRun.turn("a").g; t += 600; ValueRun.turn("a");
+	check(a === 1 && b === 1 && seen.join() === "begin" && ValueRun.on, "turns on one control with short rests: one step");
+	t += 800; check(!ValueRun.on, "0.7 s of rest ends it"); ValueRun.turn("a"); check(n === 2, "the next turn is a new step");
+	ValueRun.turn("b"); check(n === 3 && seen.slice(-2).join() === "end,begin", "another control: a new step");
+	ValueRun.stop(); check(!ValueRun.on && seen[seen.length - 1] === "end", "something else begins: the step is over");
+	performance.now = real;
+}
+
 /* ---- the wiring ---- */
 const md = fs.readFileSync(path.join(SKINS, "mdStudio/mdDeskGestures.js"), "utf8"), mmSrc = fs.readFileSync(path.join(SKINS, "mmStudio/mmMockup.js"), "utf8");
 check(/<script src="deskValueEdit\.js"><\/script>/.test(fs.readFileSync(path.join(SKINS, "mdStudio/mdStudio.html"), "utf8")), "the Machinedrum page loads it");
@@ -100,6 +124,8 @@ check(/e\.key === "Enter"[^\n]*ValueEdit\.open/.test(md) && /e\.key==="Enter"[^\
 check(/addEventListener\("dblclick"[^\n]*setV\(el/.test(md) && /(addEventListener|onMain)\("dblclick"[^\n]*setV\(el/.test(mmSrc), "double-click is still the default value on both");
 const css = fs.readFileSync(path.join(HERE, "deskValueEdit.css"), "utf8");
 check(!/inset:|gap:|aspect-ratio|:has\(/.test(css), "its stylesheet suits an older WebKit (no inset, gap, aspect-ratio, :has)");
+
+check(/"dblclick"[^\n]*DoubleClick\.still\(\)[^\n]*setV\(el/.test(md) && /"dblclick"[^\n]*DoubleClick\.still\(\)[^\n]*setV\(el/.test(mmSrc), "two quick drags are none, on both");
 
 console.log(failures ? `${failures} failure(s)` : "deskValueEditTest: all passed");
 process.exit(failures ? 1 : 0);

@@ -7,7 +7,7 @@
      files with both machines: SysEx and projects
    A frame's page/mdmmWeb.js has a side of it as MDMM_WEB.pair, and gives its own commands in join(). */
 window.Pair = (() => {
-	const W = window.MDMM_WEB, NAMES = ["Machinedrum", "Monomachine"], KEY = "mdmm-pair", QUIET_MS = 250, OWN = 1e9;
+	const W = window.MDMM_WEB, NAMES = ["Machinedrum", "Monomachine"], TABS = ["MD Editor", "MM Editor"], KEY = "mdmm-pair", QUIET_MS = 250, OWN = 1e9;
 	const frames = [], sides = [];		/* sides[i]: what the frame gave in join(), and what is known of its machine */
 	let front = 0, sync = true, ctx = null, out = null, added = null, compiled = null, meetings = 0, turn = 0, ids = OWN, bpm = 0, evenT = 0;
 	try { const k = JSON.parse(localStorage.getItem(KEY) || "{}"); front = k.front === 1 ? 1 : 0; sync = k.sync !== false; } catch (_) { /* a page without storage */ }
@@ -26,16 +26,33 @@ window.Pair = (() => {
 	/* the first click may be on a tab; no ticks for a moment then, as in page/mdmmWeb.js */
 	for (const type of ["pointerdown", "mousedown", "keydown", "pointerup", "touchend", "click"]) addEventListener(type, () => { if (ctx && ctx.state !== "running") { waking.until = Date.now() + 500; ctx.resume().catch(() => { }); } }, true);
 	/* A site that has this page in a frame can draw the tabs itself, in a bar of its own: {mdmm: "bar", on: false} takes these away,
-	   {mdmm: "show", side: 0 or 1} changes, and it hears {mdmm: "tabs", front, playing: [MD, MM]} */
-	const tell = () => { if (parent !== window) parent.postMessage({ mdmm: "tabs", names: NAMES, front, playing: sides.map(s => !!(s && s.playing)), looks }, "*"); };
+	   {mdmm: "show", side: 0 or 1} changes, {mdmm: "look", dark: true or false} sets the look of both, and it hears
+	   {mdmm: "tabs", front, playing: [MD, MM], dark (the one in front)} */
+	const tell = () => { if (parent !== window) parent.postMessage({ mdmm: "tabs", names: TABS, front, playing: sides.map(s => !!(s && s.playing)), looks, dark: isDark() }, "*"); };
 	addEventListener("message", e => {
 		const m = e.data;
 		if (parent === window || e.source !== parent || !m) return;
 		if (m.mdmm === "bar") { document.body.classList.toggle("nobar", m.on === false); tell(); }
 		else if (m.mdmm === "show" && (m.side === 0 || m.side === 1)) show(m.side);
+		else if (m.mdmm === "look" && typeof m.dark === "boolean") setLook(m.dark);
 	});
 	/* the editors' plates (the Monomachine has a dark one too): the tab in front is one with its page */
-	const looks = [null, null];
+	const looks = [null, null], lamp = document.querySelector("#look"), DARK = ["mk2", "mk2d"], light = ["mk1", "mk2"];
+	const plateOf = i => frames[i]?.contentDocument?.documentElement.dataset.plate;
+	const isDark = () => plateOf(front) ? plateOf(front) === DARK[front] : null;
+	/* light or dark, for both; each editor keeps its own (the engine menu's PLATE changes one). A Monomachine that was an MKI is one again */
+	function setLook(dark) {
+		frames.forEach((f, i) => {
+			const now = plateOf(i), set = f.contentWindow.setPlate; if (!now || typeof set !== "function" || dark === (now === DARK[i])) return;
+			if (dark) light[i] = now;
+			set(dark ? DARK[i] : light[i], true);
+		});
+	}
+	function lookKey() {
+		const dark = isDark(); lamp.hidden = dark == null; if (dark == null) return;
+		lamp.classList.toggle("dark", dark); lamp.title = dark ? "Light look, both editors" : "Dark look, both editors"; lamp.setAttribute("aria-label", lamp.title);
+	}
+	lamp.addEventListener("click", () => { setLook(!isDark()); toFront(); });
 	function plate(f, i) {
 		const d = f.contentDocument, read = () => {
 			const e = d.createElement("i"); e.style.cssText = "display:none;background:var(--plate)"; d.body.appendChild(e);
@@ -44,7 +61,7 @@ window.Pair = (() => {
 			if (looks[i] && looks[i].paper === paper) return;
 			looks[i] = { paper, ink };
 			f.style.background = paper;	/* where a scroll bar would stand */
-			keys[i].style.setProperty("--paper", paper); keys[i].style.setProperty("--ink", ink); keys[i].classList.toggle("dark", ink !== "#1b1b1b"); tell();
+			keys[i].style.setProperty("--paper", paper); keys[i].style.setProperty("--ink", ink); keys[i].classList.toggle("dark", ink !== "#1b1b1b"); lookKey(); tell();
 		};
 		read(); new MutationObserver(read).observe(d.documentElement, { attributes: true });
 	}
@@ -76,9 +93,9 @@ window.Pair = (() => {
 		}
 		front = i; keep(); clicks();
 		keys.forEach((b, n) => { b.setAttribute("aria-selected", String(n === i)); b.tabIndex = n === i ? 0 : -1; });
-		tell();
+		tell(); lookKey();
 		frames.forEach((f, n) => { f.classList.toggle("on", n === i); f.inert = n !== i; });	/* inert: nothing in the hidden one takes the keyboard */
-		document.title = NAMES[i] + " Editor";
+		document.title = TABS[i];
 		if (focus) toFront();
 		for (const s of sides) if (s) s.api.shown(s.i === i);
 		if (to && left !== to && to.away) far(to);
@@ -712,7 +729,7 @@ window.Pair = (() => {
 		const pages = await Promise.all(["md", "mm"].map(id => W.unpack("mdmm-page-" + id).then(b => new TextDecoder().decode(b))));
 		pages.forEach((html, i) => {
 			const f = document.createElement("iframe");
-			f.title = NAMES[i] + " Editor"; f.allow = "autoplay; midi; microphone";
+			f.title = TABS[i]; f.allow = "autoplay; midi; microphone";
 			f.id = "editor-" + i; f.dataset.zooms = "1"; f.setAttribute("role", "tabpanel"); f.setAttribute("aria-labelledby", keys[i].id);
 			f.srcdoc = html;
 			f.addEventListener("load", () => { if (!i) dress(f); plate(f, i); keyboard(f, i); if (i === front) toFront(); });

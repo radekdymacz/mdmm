@@ -170,7 +170,7 @@ function kitNudge(e) {
 	const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!d) return false;
 	e.preventDefault(); e.stopPropagation(); const t = S.sel, g = grp(t, S.lane), v = clamp((g[S.lane] ?? 0) + d);
 	if (v === g[S.lane]) return true;
-	Gesture.begin(); sendParam(t, g === V.tracks[t].syn ? "syn" : g === V.tracks[t].fx ? "fx" : "rt", S.lane, v); Gesture.end();
+	turned(`kit ${t}:${S.lane}`, () => sendParam(t, g === V.tracks[t].syn ? "syn" : g === V.tracks[t].fx ? "fx" : "rt", S.lane, v));
 	renderLane(); $("[data-kitvalue]")?.focus(); syncControls(); redraw(); return true;
 }
 
@@ -227,18 +227,17 @@ addEventListener("blur", () => { Held.end("rotate"); });
    none): 4 a notch, Shift 1. A run of notches on one step is one undo step (the slot's "wheel": its step and
    the time of its last notch). Only the vertical wheel (and Shift's sideways one), so a sideways scroll of the
    grid still scrolls. ===== */
-const WHEEL_RUN_MS = 700;
-let wheelEndT = 0;
+ValueRun.connect({ begin: () => Bridge.gesture(), end: () => Held.end("wheel") });
+/* a value turned by the wheel or the arrows: el names the control, or a key does */
+const turned = (what, f) => Gesture.within(ValueRun.turn(typeof what === "string" ? what : S.sel + ":" + ValueRun.keyOf(what)).g, f);
 $("#main").addEventListener("wheel", e => {
 	const st = e.target.closest("#seq .st"); if (!st || S.ws !== "seq") return;
 	const t = +st.dataset.t, s = +st.dataset.s, d = e.deltaY || (e.shiftKey ? e.deltaX : 0);
 	if (!d || !V.tracks[t].trigs[s] || V.rec || !V.loaded || !params(t).includes(S.lane)) return;
 	e.preventDefault();
 	if (t !== S.sel) select(t);
-	const now = performance.now(), key = t + ":" + s + ":" + S.lane, run = Held.as("wheel");
-	const w = !run || run.key !== key || now - run.at > WHEEL_RUN_MS ? Held.begin("wheel", { key, g: Bridge.gesture(), at: now }) : Held.with("wheel", { at: now });
-	/* the run ends when the notches stop (it holds the page's renders meanwhile, mdDeskRender.js) */
-	clearTimeout(wheelEndT); wheelEndT = setTimeout(() => Held.end("wheel"), WHEEL_RUN_MS);
+	const w = ValueRun.turn(`lock ${t}:${s}:${S.lane}`);
+	if (!Held.as("wheel")) Held.begin("wheel");	/* it holds the page's renders until the notches stop (mdDeskRender.js) */
 	const had = V.locks.get(lk(t, S.lane))?.get(s), cur = had ?? grp(t, S.lane)[S.lane] ?? 0, v = clamp(cur + (d < 0 ? 1 : -1) * (e.shiftKey ? 1 : 4));
 	if (had != null && v === had) return;
 	const ok = setLock(t, S.lane, s, v, false, w.g);
@@ -358,10 +357,10 @@ document.addEventListener("pointerup", endDrag); document.addEventListener("poin
 window.addEventListener("blur", () => { if (dragging()) endDrag(); });
 /* A gesture ends with any pointer release, wherever it lands. */
 document.addEventListener("pointerup", () => setTimeout(() => { if (!interacting()) Gesture.end(); }), true);
-main.addEventListener("wheel", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (!el) return; e.preventDefault(); const d = (e.deltaY || e.deltaX) < 0 ? 1 : -1; setV(el, getV(el) + d * (e.shiftKey ? 10 : 1)); }, { passive: false });
+main.addEventListener("wheel", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (!el) return; e.preventDefault(); const d = (e.deltaY || e.deltaX) < 0 ? 1 : -1; turned(el, () => setV(el, getV(el) + d * (e.shiftKey ? 10 : 1))); }, { passive: false });
 main.addEventListener("keydown", e => { kitNudge(e); });
-main.addEventListener("dblclick", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (el && !ValueEdit.isOpenClick(e)) setV(el, el.dataset.n === "VOL" || el.dataset.g === "lev" ? 100 : 64); });
-main.addEventListener("keydown", e => { const el = e.target.closest("[data-g]"); if (!el) return; if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey && el.matches(".pc,.fader")) { e.preventDefault(); ValueEdit.open(el, ValueBox); return; } const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d == null) return; e.preventDefault(); setV(el, getV(el) + d * (e.shiftKey ? 10 : 1)); });
+main.addEventListener("dblclick", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (el && !ValueEdit.isOpenClick(e) && DoubleClick.still()) setV(el, el.dataset.n === "VOL" || el.dataset.g === "lev" ? 100 : 64); });
+main.addEventListener("keydown", e => { const el = e.target.closest("[data-g]"); if (!el) return; if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey && el.matches(".pc,.fader")) { e.preventDefault(); ValueEdit.open(el, ValueBox); return; } const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d == null) return; e.preventDefault(); turned(el, () => setV(el, getV(el) + d * (e.shiftKey ? 10 : 1))); });
 
 /* ===== Steps: a drag across them paints them (P7): the first step decides (on or off) and every step the pointer
    crosses becomes that, one undo step for the whole drag. A click is a one-step paint. With a trig type other than

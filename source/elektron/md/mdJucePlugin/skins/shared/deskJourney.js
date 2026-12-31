@@ -169,7 +169,11 @@ const Journey = (() => {
 			t.dispatchEvent(new PointerEvent("pointerup", Object.assign(o("pointerup", 0), { pointerId: 1, pointerType: "mouse", isPrimary: true })));
 			t.dispatchEvent(new MouseEvent("mouseup", o("mouseup", 0)));
 		},
-		dblclick(q, m = {}) { u.click(q, m); const e = el(q), { x, y } = pointIn(e); me("dblclick", document.elementFromPoint(x, y), x, y, m, 0, 2); },
+		dblclick(q, m = {}) {
+			u.click(q, m); const e = el(q), { x, y } = pointIn(e), t = document.elementFromPoint(x, y);
+			pe("pointerdown", t, x, y, m, 1); pe("pointerup", t, x, y, m, 0);	/* the second press: a double-click is two that don't move */
+			me("dblclick", document.elementFromPoint(x, y), x, y, m, 0, 2);
+		},
 		/* a press and drag: from the element's point through each [dx, dy] offset (or element), released at the last */
 		async drag(q, path, m = {}, o = {}) {
 			const e = el(q), a = pointIn(e, o.fx, o.fy), down = document.elementFromPoint(a.x, a.y);

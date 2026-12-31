@@ -64,7 +64,7 @@ function grabPointer(el, e) { try { el.setPointerCapture(e.pointerId); } catch (
    and ended where it comes up; every edit sent meanwhile belongs to it. What the pointer holds is Held, below. */
 const Gesture = (() => {
 	let id = 0;
-	return { begin() { id = Bridge.gesture(); return id; }, end() { id = 0; }, get id() { return id; } };
+	return { begin() { id = Bridge.gesture(); return id; }, end() { id = 0; }, within(g, f) { const was = id; id = was || g; try { return f(); } finally { id = was; } }, get id() { return id; } };
 })();
 /* What the pointer (or a run of keys) holds: one value {kind, ...} in one slot, or null. A handler begins its
    own kind (replacing whatever was held), replaces it as it moves (with) and ends only its own (end). The
