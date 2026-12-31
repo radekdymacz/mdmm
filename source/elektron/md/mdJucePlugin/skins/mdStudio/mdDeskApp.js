@@ -39,7 +39,7 @@ const SHAPES_X14 = [...SHAPES, "Reversed linear decay", "Reversed exp decay", "S
 /* ===== State (P6): the UI's own store here; the machine's data is the view V (mdDeskModel.js,
    deriveView), a value replaced on every document ===== */
 const S = { ws: "seq", sel: 0, lane: "FLTF", page: 0, viewAll: true, follow: false, step: -1, soloSet: new Set(), userMutes: new Set(),
-	songSel: 0, bank: 0, songZoom: "fit", smpSlot: "RAM1", chopTrack: null, capture: {}, keepFx: true, plate: "mk1", tt: "trig" };
+	songSel: 0, bank: 0, songZoom: "fit", smpSlot: "", chopTrack: null, capture: {}, keepFx: true, plate: "mk1", tt: "trig" };
 S.ctl = { learn: false, learnT: null, sel: null, selT: null, addT: 1 };
 /* MIDI mapping (the CONTROL key in Setup and LEARN) is hidden until the plug-in's learn document says
    "enabled" (mdmm::midiMappingEnabled, deskHost.h). Off: no CONTROL key, no LEARN key, the keys do nothing. */
@@ -341,6 +341,18 @@ function setMute(i, on) { const w = [[["mutes", i], on]]; if (!S.soloSet.size) w
    track on the machine; the user's mutes are the machine's when the first solo begins, M edits only them
    during a solo, and the last solo let go gives them back to the machine. */
 function applySolo() { for (const [i, on] of soloWrites(S, V.mutes, soloKeep())) setMute(i, on); }
+/* a playing song's row brings its own mutes: they become the user's (soloRow), and the solo goes on as soon as the machine says
+   them (soloHold) */
+let soloRowAt = -1, soloSaid = "", soloLater = 0;
+function soloRow(row) {
+	if (row === soloRowAt) return;
+	soloRowAt = row; const r = row >= 0 && S.soloSet.size ? V.song[row] : null; if (!r || r.type) return;
+	S.userMutes = new Set(r.mutes || []); V = view(); applySolo(); sendSolo();
+}
+function soloHold() {
+	const k = S.soloSet.size && songRowNow() >= 0 ? V.mutes.map(Number).join("") : "", was = soloSaid; soloSaid = k;
+	if (k && k !== was) { clearTimeout(soloLater); soloLater = setTimeout(() => { if (S.soloSet.size && songRowNow() >= 0) applySolo(); }, 0); }
+}
 /* the tracks a solo leaves alone: the RAM recorders (their mute is the sampler's capture and freeze) */
 function soloKeep() { return new Set(V.tracks.map((t, i) => machineFacts(t.m, Cat).recorder ? i : -1).filter(i => i >= 0)); }
 /* the solo set becomes next (a new Set: solo is UI state the view reads, never mutated in place) */

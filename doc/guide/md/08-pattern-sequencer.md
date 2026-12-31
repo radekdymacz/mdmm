@@ -74,9 +74,13 @@ The click is a metronome in the editor. The machine has none. You hear it on eve
 
 Press the record key or play again while it counts to give it up.
 
-The right-click menu of the play key has both switches too. The editor remembers them.
+Click **First hit** to start a recording with your first hit. The record key then blinks and waits. The first letter key or pad you play starts the recording, on step 1.
 
-NOTE: The machine starts at the bar of a DAW, of Ableton Link or of a MIDI clock when it follows one. **Count-in** is off then.
+While a live recording plays, an eraser key stands beside the play key. Hold it to take out the notes of the selected track as they pass. [DELETE] does the same.
+
+The right-click menu of the play key has the three switches too. The editor remembers them.
+
+NOTE: The machine starts at the bar of a DAW, of Ableton Link or of a MIDI clock when it follows one. **Count-in** and **First hit** are off then.
 
 ## EXTERNAL SYNCHRONIZATION
 <!-- rows: MD-093 @4cad67 -->
@@ -404,7 +408,7 @@ On the machine you can minimise the mute window. In the editor the keys are alwa
 An accent makes a step louder. The accent amount sets how much louder.
 
 - Click <ACC> on the LCD, or drag or scroll on it, to set the amount from 0 to 15. Click with [⇧] to go down.
-- Click a step with [⇧] held to put an accent on it. The step needs a trig. Do the same again to take it off.
+- Click a step with [⇧] held to put an accent on it. On an empty step the trig comes with the accent. Do the same again to take the accent off.
 
 ### The trig types
 

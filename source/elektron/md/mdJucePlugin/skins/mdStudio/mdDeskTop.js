@@ -324,6 +324,7 @@ function markSongRow(force) {
 	if (st && st.textContent !== arrState()) st.textContent = arrState();
 	document.querySelector(".songui")?.classList.toggle("songplaying", V.songMode === true && V.playing);
 	const row = songRowNow(), left = songLeftNow(), key = row + ":" + left;
+	soloRow(row);
 	if (key === songRowShown && !force) return;
 	songRowShown = key;
 	songLcd();
@@ -351,7 +352,7 @@ function onTelemetry(m) {
 	/* a late frame moved on before the pause reached the machine: the machine holds that step, so the pause shows it
 	   (▶ goes on from where the machine stopped, not from the step under the click) */
 	else if (V.playing && S.paused && m.step >= 0 && m.step !== S.paused.step) { S.paused.step = m.step; setPos(); }
-	if (V.rec !== wasRec) { renderTop(); if (V.rec) toast("Live recording: click a track's steps to play it, move a value to lock it."); }
+	if (V.rec !== wasRec) { renderTop(); if (V.rec) toast("Live recording"); }
 	S.step = V.playing ? m.step : -1;
 	markSongRow();
 	/* the song row's mark is markSongRow's (just above): PLAY must not take it away until the row changes */
@@ -418,7 +419,7 @@ function clickEdit(e) {
 function clickTop(e) {
 	const tb = e.target.closest("#tabs button"); if (tb) { S.ws = tb.dataset.ws; render(); return true; }
 	if (e.target.closest("#play")) { if (e.shiftKey) pauseToggle(); else playButton(); return true; }
-	if (e.target.closest("#rec")) { cmd("record"); return true; }
+	if (e.target.closest("#rec")) { recButton(); return true; }
 	if (e.target.closest("#patPrev")) { goPattern((V.queued ?? V.pat) - 1); return true; }
 	if (e.target.closest("#patNext")) { goPattern((V.queued ?? V.pat) + 1); return true; }
 	return false;

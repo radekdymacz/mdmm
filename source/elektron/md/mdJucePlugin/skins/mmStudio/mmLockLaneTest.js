@@ -124,8 +124,8 @@ p.run();check(!S.locks.get(TRK + "|AMP.2")?.has(3) && S.locks.get(TRK + "|AMP.2"
 /* 5. the tooltips' units */
 lane("AMP.2", { 3: 90, 11: 90, 19: 90, 27: 90 });
 const picker = p.mockup.lockPicker(TRK);
-check(/data-lane="AMP\.2"[^>]*title="4 locked steps \(4 on steps without a trig\)"/.test(picker), "the parameter's tooltip counts the locks without a trig: \"4 locked steps (4 on steps without a trig)\"");
-check(/data-lane="AMP\.5"[^>]*title="4 locked steps"/.test(picker), "a parameter with no ghost locks has no such note");
+check(/data-lane="AMP\.2"[^>]*title="[A-Z][^":]*: 4 locked steps \(4 on steps without a trig\)"/.test(picker), "the parameter's tooltip counts the locks without a trig: \"4 locked steps (4 on steps without a trig)\"");
+check(/data-lane="AMP\.5"[^>]*title="[A-Z][^":]*: 4 locked steps"/.test(picker), "a parameter with no ghost locks has no such note");
 p.mockup.renderTop();
 check(/of 62 locked parameters/.test(meterEl.title), "the lock meter's tooltip counts \"of 62 locked parameters\" (" + meterEl.title.slice(0, 40) + ")");
 

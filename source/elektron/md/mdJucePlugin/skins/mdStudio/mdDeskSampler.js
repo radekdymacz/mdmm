@@ -364,14 +364,23 @@ function drawTile(c) {
 	const n = Math.max(1, Math.round(W / WAVE_CSS_PX)), col = waveColumns(s.peaks, 127, n), mid = c.height / 2, half = c.height / 2 - Math.round(2 * dpr);
 	for (let x = 0; x < c.width; x++) { const j = Math.min(n - 1, Math.floor(x * n / c.width)), y0 = Math.round(mid - col[2 * j + 1] * half), y1 = Math.round(mid - col[2 * j] * half); g.fillRect(x, y0, 1, Math.max(1, y1 - y0)); }
 }
+/* the tab opens on the sample of the selected track, else (the first time) on the kit's first one */
+function smpOpen() {
+	const slot = t => { const m = V.tracks[t]?.m || "", rom = /^ROM-(\d+)$/.exec(m), ram = /^RAM-[RP](\d)$/.exec(m); return rom ? "ROM" + +rom[1] : ram ? "RAM" + ram[1] : ""; };
+	const own = slot(S.sel), first = S.smpSlot ? "" : V.tracks.map((_, t) => slot(t)).find(Boolean);
+	S.smpSlot = own || S.smpSlot || first || "RAM1";
+	S.chopTrack = null;
+}
 function renderSampler() {
+	if (!S.smpSlot || S.smpWs !== S.ws) smpOpen();
+	S.smpWs = S.ws;
 	document.documentElement.classList.toggle("viewall", !!S.viewAll); const id = S.smpSlot; let h = "", ram = false;
 	if (id.startsWith("RAM")) {
 		const n = +id.slice(3), r = recTrack(n), ps = players(n), st = slotState(n);
 		if (!V.midi) { h = `<div class="smpempty"><div class="edblank big">${V.lifecycle === "unsupported" ? "This firmware is not MD OS 1.63 UW: the Sampler needs the UW's ROM and RAM machines." : "The machine is not running yet. The Sampler works with the UW machine once it is ready."}</div></div>`; }
 		else if (r < 0) h = setupCard(n);
 		else {
-			if (S.chopTrack == null || !ps.includes(S.chopTrack)) S.chopTrack = ps[0] ?? null; const p = S.chopTrack, at = ["ram", n - 1], take = smpSlotOf("ram", n - 1);
+			if (S.chopTrack == null || !ps.includes(S.chopTrack)) S.chopTrack = ps.includes(S.sel) ? S.sel : ps[0] ?? null; const p = S.chopTrack, at = ["ram", n - 1], take = smpSlotOf("ram", n - 1);
 			const plays = ps.length ? ps.map(i => i + 1).join(", ") : "none";
 			const pTrigs = p != null ? V.tracks[p].trigs.slice(0, V.len).filter(Boolean).length : 0; const tk = `${take ? (take.empty ? "empty: nothing recorded yet" : smpInfo(take)) : smpWhy(at) || "not read"} · ${pTrigs} trig${pTrigs === 1 ? "" : "s"}`.replace(/"/g, "&quot;");
 			/* the slot (its state, its take and audition key on one bar above the take), the steps (where the recorder
@@ -394,7 +403,7 @@ function renderSampler() {
 		}
 	}
 	else {
-		const k = +id.slice(3), code = romCode(k), users = V.tracks.map((t, i) => t.m === code ? i : -1).filter(i => i >= 0), u = users[0];
+		const k = +id.slice(3), code = romCode(k), users = V.tracks.map((t, i) => t.m === code ? i : -1).filter(i => i >= 0), u = users.includes(S.sel) ? S.sel : users[0];
 		const s = smpSlotOf("rom", k - 1), sending = smpLoad && smpLoad.state === "sending";
 		/* The selected slot on top (its waveform, its actions, the playback of the track that plays it),
 		   every ROM slot under it (romTiles). */

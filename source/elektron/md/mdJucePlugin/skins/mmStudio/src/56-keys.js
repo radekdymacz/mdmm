@@ -48,7 +48,7 @@ Keys.bind({id:"zoom-reset",short:"Zoom 100 %",scope:"any",keys:["0"],mod:"cmd",g
  ["value-type","sound mix perform control","Values",["value"],"cmd","Values","Click: type a value, then Enter (Esc: leave it as it was). Enter on a focused value does the same"],
  ["tempo-drag","any","Top bar",["tempo"],"","Transport","Drag up or down: the tempo, half a BPM a pixel (⇧: a tenth)"],
  ["lcd-value","any","LCD",["LCD value"],"","Anywhere","Click: its next value; ⇧-click the previous one; the wheel steps through them. SWING and PTRN: drag up or down"],
- ["header-menu","any","Anywhere",["right-click"],"","Anywhere","The editor's menu: zoom and window size, updates, the log folder, Developer"],
+ ["header-menu","any","Anywhere",["right-click"],"","Anywhere","The editor's menu: zoom and window size, updates, Help"],
  ["gen-value","seq","GEN bar",["GEN value"],"","Pattern","Click: +1; ⇧-click: −1; drag up or down, or the wheel (⇧: 10)"],
  ["rkey","any","GEN bar",["R key"],"","Selected track","Click: randomise the selected track, as R (⌥-click: every track)"],
  ["ms-click","any","Tracks",["M / S key"],"","Selected track","Click: mute / solo that track"],

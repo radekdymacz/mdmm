@@ -326,13 +326,13 @@ With the HW MIDI engine the plug-in's MIDI in is the machine's own MIDI out, so 
 ## THE CPU METER AND THE SPEED-UPS
 <!-- rows: MD-X15 @ca9b71 -->
 
-The machine has no such function. A meter after the version in the top bar shows how much of the audio time the emulation takes. Click the meter for its details: the average, the worst block, the machine's speed and the speed-ups. The speed-ups are switched in the Developer menu.
+The machine has no such function. A meter after the version in the top bar shows how much of the audio time the emulation takes. Click the meter for its details: the average, the worst block, the machine's speed and the speed-ups. The speed-ups are switched in the Developer menu, under Help.
 
 1. Look at the meter after the version in the top bar. It reads a share of the audio time.
 2. Press {key:play-stop}. While the machine plays, the meter moves.
 3. Click the meter. Its details open under it: the average, the worst block, the machine's speed, the rate and block size, and the speed-ups.
 4. The details follow the meter while they are open. Press [ESC] to close them.
-5. Open the editor's menu (see below), then **Developer**, and choose **Speed-ups**. The tick turns, and the machine runs with the speed-ups off. Choose it again to turn them on. One part of them changes at the next start of the editor.
+5. Open the editor's menu (see below), then **Help**, then **Developer**, and choose **Speed-ups**. The tick turns, and the machine runs with the speed-ups off. Choose it again to turn them on. One part of them changes at the next start of the editor.
 6. In the details of the meter, **Speed-ups (each)…** lists every lever. Switch one off and on again.
 
 The speed-ups make the emulation use less time. The sound stays nearly the same: they do not aim at the same signal to the last bit. They are on by default.
@@ -367,7 +367,7 @@ A right-click menu holds the zoom, the updates and the developer switches.
 
 ### Save Diagnostics
 
-**Save Diagnostics…** in the same menu writes one zip to send with a bug report. The editor asks where to save it. The zip holds the editor's log, its version and your system, your audio and MIDI setup, the editor's settings and the last performance capture. It never holds a ROM, the machine's memory, a project or a sample.
+**Save Diagnostics…** in the **Help** part of the same menu writes one zip to send with a bug report. The editor asks where to save it. The zip holds the editor's log, its version and your system, your audio and MIDI setup, the editor's settings and the last performance capture. It never holds a ROM, the machine's memory, a project or a sample.
 
 It also works when the page does not start: right-click the empty window.
 

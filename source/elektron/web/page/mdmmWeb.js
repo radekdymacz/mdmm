@@ -459,7 +459,7 @@
 	}
 	function load({ state: packed, setup }) {
 		const state = from64(packed);
-		if (setup) { desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(setup)))); Keep.setup = setup; }
+		desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(setup || {})))); Keep.setup = setup || {};	/* a file without one: none, as New */
 		toMachine([withKind(KIND.setState, state)]);
 		step();
 		Keep.askedAt = performance.now();

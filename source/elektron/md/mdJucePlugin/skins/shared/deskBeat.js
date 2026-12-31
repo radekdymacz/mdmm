@@ -16,17 +16,17 @@
      its Undo empties the slot (or brings back what it held), and the pattern plays its old kit, with the changes it had.
    Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, select), one undo step.
      Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
-       now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo (steps), waiting}
+       now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo, redo (steps), waiting}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
        sets() -> [{name, kit}], the engine's sound sets (the catalogue's starters); not there: none
        clock() -> {playing, rec, step, ms}, line -> [[step, steps long, start(), end()]]: what is played to hear the chosen sounds; not there: nothing
        mark() -> the kit as it sounds now, as something to compare   bare() -> no machine on any of its tracks   working() -> its document   settle() -> ms a dump takes to the machine after the page has its document
-     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), has(p) (steps in it), bare(), start(copy, p, set), undone(), busy(), patternMode(),
+     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), has(p) (steps in it), bare(), start(copy, p, set), undone(), redone(), busy(), patternMode(),
      sounds(what), chosen(), hear(late), sets()}: what is chosen for the new beat (as in pick) is chosen for the other machine's too, and chosen() says that both have it
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
-	let host = null, busy = false, last = null, before = [], saved = null, back = null, mend = null, wait = null, partner = null, again = 0, next = null;
+	let host = null, busy = false, last = null, before = [], saved = null, gone = [], mend = null, wait = null, partner = null, again = 0, next = null;
 	const named = w => { if (typeof UndoWords !== "undefined") UndoWords.name(w); };
 	const patName = p => "ABCDEFGH"[p >> 4] + two((p & 15) + 1);
 
@@ -124,7 +124,6 @@ const Beat = (() => {
 	}
 	/* the page says that the machine's documents changed */
 	function follow() {
-		if (!busy && back && host.now().undo > back.undo) back = null;	/* something new: there is no redo of it any more */
 		if (sounding()) host.changed();
 		if (!wait) return;
 		const n = host.now();
@@ -220,6 +219,7 @@ const Beat = (() => {
 					await until(() => { const m = host.now(); return m.pat === b.from && m.queued !== b.to; }, 4000);
 				}
 				const r = await send("undo", {});
+				if (r.ok && await until(() => host.now().undo < b.undo, 600)) gone.push({ undo: host.now().undo, b });
 				host.say(r.ok ? `${patName(b.to)} IS GONE. BACK IN ${patName(b.from)}` : (r.errors || [])[0] || "The machine did not take it.");
 			} finally { busy = false; host.changed(); }
 		})();
@@ -253,7 +253,7 @@ const Beat = (() => {
 			await until(() => host.settled("kit", b.from), 1000); await sleep(host.settle() > 100 ? 200 : 40);
 			const u = host.now().undo; if ((await send("set", { kind: "workingKit", doc: b.held, force: true, g: Bridge.gesture() })).ok && await until(() => host.now().undo > u, 600)) { mend = { undo: host.now().undo }; if (typeof UndoWords !== "undefined") named(UndoWords.label(mend.undo - 1)); }
 		}
-		else if (r.ok) { await until(() => host.now().undo < b.undo, 600); back = { undo: host.now().undo, b }; }
+		else if (r.ok) { await until(() => host.now().undo < b.undo, 600); gone.push({ undo: host.now().undo, save: b }); }
 		host.say(r.ok ? `K${two(b.k + 1)} AS BEFORE. BACK TO K${two(b.from + 1)}` : (r.errors || [])[0] || "The machine did not take it.");
 	}
 	function unsaved(alone) {
@@ -265,21 +265,38 @@ const Beat = (() => {
 		return true;
 	}
 
-	/* ----- Redo: true when it was Save as's. The machine keeps the pattern on the old kit then: loading the new one links them again ----- */
-	function redo() {
-		const x = back, n = host && host.now(); if (!x || busy || n.undo !== x.undo || n.pat !== x.b.pat) return false;
-		back = null; busy = true;
+	/* ----- Redo: true when it was New beat's, Duplicate's or Save as's (gone: what Undo took back here, each with the steps left then).
+	   After Save as the machine keeps the pattern on the old kit: loading the new one links them again ----- */
+	function redo(alone) {
+		if (busy || !alone && partner?.busy?.()) { if (!alone && gone.length) host.say("ONE MOMENT: THE BEAT IS STILL BEING MADE"); return gone.length > 0; }
+		const n = host && host.now(); if (!n) return false;
+		if (!n.redo) gone = [];	/* something new was done since */
+		const x = gone[gone.length - 1]; if (!x || n.undo !== x.undo || n.song || x.save && n.pat !== x.save.pat) return false;
+		gone.pop(); busy = true;
+		if (x.b && !alone && partner) partner.redone?.();
 		(async () => {
 			try {
 				const r = await send("redo", {});
 				if (!r.ok) { host.say((r.errors || [])[0] || "The machine did not take it."); return; }
-				await until(() => host.now().undo > n.undo && !host.kit(x.b.k).free, 1500); await until(() => host.settled("kit", x.b.k), 1000); await sleep(host.settle() > 100 ? 200 : 40);
-				await send(host.loadOp, { k: x.b.k, force: true }); await until(() => host.now().kit === x.b.k, 4000);
-				saved = { ...x.b, undo: host.now().undo };
+				await until(() => host.now().undo > n.undo, 1500);
+				if (x.save) await linked(x.save); else await returned(x.b);
 				host.say(typeof UndoWords !== "undefined" ? UndoWords.note({ ...r, op: "redo" }) : "Redo");
 			} finally { busy = false; host.changed(); }
 		})();
 		return true;
+	}
+	async function linked(b) {
+		await until(() => !host.kit(b.k).free, 1500); await until(() => host.settled("kit", b.k), 1000); await sleep(host.settle() > 100 ? 200 : 40);
+		await send(host.loadOp, { k: b.k, force: true }); await until(() => host.now().kit === b.k, 4000);
+		saved = { ...b, undo: host.now().undo };
+	}
+	/* back to the beat that is there again; at once, as the Undo went */
+	async function returned(b) {
+		await until(() => host.settled("pattern", b.to) && (b.k == null || host.settled("kit", b.k)), 2000); await sleep(host.settle());
+		if (last) before.push(last);
+		last = b; if (b.picks) { b.chosen = b.picks[0].chosen; b.kit = null; }
+		await send("select", { p: b.to, now: true, force: true });
+		await until(() => host.now().pat === b.to, 4000); if (b.k != null) arrive(b);
 	}
 
 	/* for a partner: is the pattern free here, has it steps, and a word on this page */

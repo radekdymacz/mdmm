@@ -513,9 +513,9 @@ namespace mmDesk
 			{"poly", Owner::Machine, Gate::Input, -1, {{"on", ArgType::Bool}, {"t", ArgType::Integer, 0, last, true}},
 				"POLY, the machine's audio mode (SET STATUS 0x20); t: TRACK t first, the track POLY plays with six voices (again while on: it moves there)"},
 			{"record", Owner::Machine, Gate::Input, -1, {{"mode", ArgType::Text, 0, 0, false, {"off", "grid", "live", "step"}},
-				{"t", ArgType::Integer, 0, last, true}},
+				{"t", ArgType::Integer, 0, last, true}, {"vel", ArgType::Integer, 1, 127, true}, {"pitch", ArgType::Integer, -48, 79, true}},
 				"GRID RECORDING (RECORD), LIVE RECORDING (RECORD + PLAY), STEP RECORDING (STOP + RECORD) or off; t: the track in"
-				" focus first (TRACK t), the one STEP RECORDING writes (again while in it: only the focus)"},
+				" focus first (TRACK t), the one STEP RECORDING writes (again while in it: only the focus). live with t, vel and pitch, from off: that note right behind it, the recording's first"},
 			// 0.6 wave 7 (manual 1-49, 1-50; mmEditorProbeFirmwareTest recording)
 			{"liveErase", Owner::Machine, Gate::Input, -1, {t6, {"on", ArgType::Bool}},
 				"LIVE RECORDING: EXIT held (on) or let go: track t's notes go as they play (TRACK t first)"},

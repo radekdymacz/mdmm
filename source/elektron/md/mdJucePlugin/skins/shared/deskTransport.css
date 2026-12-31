@@ -33,3 +33,10 @@
 .tempopop label.tr{cursor:pointer}
 .tempopop label.tr input{accent-color:var(--led)}
 .tempopop .tnote{font-size:12px;color:var(--print3,inherit);line-height:1.35;border-top:1px solid var(--rule,color-mix(in srgb,var(--print) 25%,transparent));padding-top:7px}
+/* ● waits for the first hit; the Erase key takes the free place beside ▶ */
+.lcdt .lt.rec.armed{animation:blink 1s steps(2) infinite}
+.top .lcdpanel .lcdt #erasekey{visibility:hidden;display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 21px!important;width:21px!important;min-width:0!important;padding:0!important;margin:0!important;aspect-ratio:auto!important}
+.lcdt #erasekey svg{width:15px;height:15px}
+/* its place is kept, so the display does not move when it comes */
+body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
+.lcdt #erasekey.held{background:var(--ink)!important;color:var(--lcd)}

@@ -306,7 +306,7 @@ namespace mdJucePlugin
 				m_page->send(deskCore::resultMessage(_message, run ? std::vector<std::string>{}
 					: std::vector<std::string>{"The project is the host's: save it there."}, {}));
 				if(run)
-					run(_message.find("do")->asString());
+					run(_message.find("do")->asString(), _message);
 			}
 			else if(row->handler.action == deskHost::Action::PageZoom)
 			{
@@ -435,7 +435,7 @@ namespace mdJucePlugin
 	// The Machinedrum's +Drive as a file: the session reads or writes it, the page hears a plusDrive message.
 	void PageEditor::choosePlusDrive(const bool _save)
 	{
-		const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+		const auto dir = fileActions::userFolder();
 		m_chooser = std::make_unique<juce::FileChooser>(_save ? "Save the +Drive" : "Load a +Drive (.mdpd)",
 			_save ? dir.getChildFile("Machinedrum.mdpd") : dir, "*.mdpd");
 		const auto flags = _save ? juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting
@@ -501,7 +501,7 @@ namespace mdJucePlugin
 			return;
 		}
 #endif
-		const auto dir = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+		const auto dir = fileActions::userFolder();
 		const auto* given = _save ? _request.find("name") : nullptr;
 		auto name = juce::File::createLegalFileName(given && given->isString() ? juce::String::fromUTF8(given->asString().c_str()) : juce::String()).trim();
 		if(name.isEmpty())
@@ -580,12 +580,17 @@ namespace mdJucePlugin
 
 	void PageEditor::showFileDialog(const std::string& _which)
 	{
-		if(!m_page || !m_page->pageReady())
-			return;
 		json::Value m = json::Value::object();
 		m.set("type", "fileMenu");
 		m.set("do", _which);
-		m_page->send(std::move(m));
+		sendToPage(std::move(m));
+	}
+
+	void PageEditor::sendToPage(json::Value _message)
+	{
+		if(!m_page || !m_page->pageReady())
+			return;
+		m_page->send(std::move(_message));
 		m_page->flush();
 	}
 
@@ -595,7 +600,7 @@ namespace mdJucePlugin
 		if(!handler.state)
 			return;
 		const auto s = handler.state();
-		const auto shown = s.name + "\n" + s.saved + "\n" + s.autosaved + "\n" + std::to_string(s.number);
+		const auto shown = s.name + "\n" + s.saved + "\n" + s.autosaved + "\n" + std::to_string(s.number) + (s.wav ? "w" : "");
 		if(shown == m_filesShown)
 			return;
 		m_filesShown = shown;
@@ -606,6 +611,7 @@ namespace mdJucePlugin
 		m.set("auto", s.autosaved);
 		m.set("say", s.say);
 		m.set("n", s.number);
+		m.set("wav", s.wav);
 		m_page->send(std::move(m));
 	}
 

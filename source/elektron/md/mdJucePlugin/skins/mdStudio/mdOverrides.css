@@ -440,7 +440,7 @@ body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.l
 
 /* Machinedrum Mix: the row names and the fader's scale stand once, at the left; a strip shows its numbers alone. The
    column has the strip's own rows and gaps, so a name is always beside its row */
-.mixpanel .strips{grid-template-columns:46px repeat(16,minmax(0,1fr))}
+.mixpanel .strips{grid-template-columns:46px repeat(16,minmax(0,1fr)) 80px}
 .mixpanel .strip,.mixpanel .mixlab{display:grid;gap:4px;min-height:0;grid-template-rows:16px 24px minmax(64px,1fr) repeat(5,22px) 22px 24px;padding:4px 3px;align-content:stretch}
 .mixlab b{align-self:center;font:600 11px/1 var(--sans);letter-spacing:.08em;color:var(--print2);cursor:default}
 .mixpanel .strip .top2{gap:3px}
@@ -464,3 +464,5 @@ body.learn .fader[data-g="lev"]{outline:0;cursor:ns-resize}
 /* a low window: the lock parameters' keys keep 17 px (alignLock) and their block scrolls */
 #rail #chips{overflow-y:auto;scrollbar-width:none}
 #rail #chips .pk{min-height:17px;line-height:1}
+.mp-aud.idle{opacity:.6}
+.sg>div.sgabout{display:flex;align-items:center;gap:12px}

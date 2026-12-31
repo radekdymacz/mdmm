@@ -67,6 +67,7 @@ list(APPEND SOURCES
 	mdMicPermission.h $<IF:$<PLATFORM_ID:Darwin>,mdMicPermission.mm,mdMicPermissionOther.cpp>
 	mdUpdater.cpp mdUpdater.h
 	mdFileActions.h mdFileMenu.h
+	mdWavRender.cpp mdWavRender.h
 
 	skins/mdStudio/mdStudio.rml
 	skins/mdStudio/mdStudio.html
@@ -957,6 +958,13 @@ function(mdmm_plugin_targets)
 
 	# A machine without its ROM is not an error: the session says "missing", the page's card takes the ROM,
 	# and the machine starts in place. The plain runs need no ROM; "install" needs the user's own (skips, 77, without).
+	# Export as WAV by our own engine (mdWavRender.h)
+	add_executable(mdWavRenderTest mdWavRenderTest.cpp mdWavRender.cpp mdWavRender.h)
+	target_link_libraries(mdWavRenderTest PRIVATE mdNative elektronData)
+	set_property(TARGET mdWavRenderTest PROPERTY FOLDER "Elektron/test")
+	add_test(NAME mdWavRenderTest COMMAND mdWavRenderTest)
+	set_tests_properties(mdWavRenderTest PROPERTIES LABELS "UnitTest" TIMEOUT 240)
+
 	add_executable(mdSessionNoRomTest mdSessionNoRomTest.cpp)
 	target_link_libraries(mdSessionNoRomTest PRIVATE
 		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules

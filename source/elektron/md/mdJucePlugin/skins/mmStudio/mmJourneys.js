@@ -1378,6 +1378,64 @@ const MmJourneys = (() => {
 		],
 		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("click", false); DeskClick.set("count", false); if ($1("#tempopop")) u.key("Escape"); await sleep(300); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } }
 	};
+	/* Record then Play, First hit starts, the Erase key (deskTransport.js) */
+	const firstHit = {
+		name: "mm-first-hit", proves: [],
+		steps: [
+			go("seq"),
+			{ say: "stop; Record, then Play at once: the recording goes on", act: async (u, c) => { if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } DeskClick.set("click", false); DeskClick.set("count", false); DeskClick.set("first", false);
+				c.out = []; c.send0 = Bridge.send; Bridge.send = (m, o) => { if (["record", "stop", "play", "noteOn", "liveErase"].includes(m.op)) c.out.push(m); return c.send0.call(Bridge, m, o); };
+				c.x0 = $1("#bpm").getBoundingClientRect().left; u.click("#rec"); await until(() => S().rec, 4000); u.click("#play"); await sleep(700); }, screen: c => ok(S().playing && S().rec && !c.out.some(m => m.op === "stop"), `playing ${S().playing}, recording ${S().rec}, sent ${c.out.map(m => m.op)}`), within: 5000 },
+			{ say: "the Erase key shows beside Play and moves nothing; held, it erases", act: async (u, c) => { const e = $1("#erasekey"), r = e.getBoundingClientRect(), p = $1("#play").getBoundingClientRect(); c.shift = Math.abs($1("#bpm").getBoundingClientRect().left - c.x0); c.w = r.width; c.inside = r.left >= p.right - 1 && r.right <= e.closest(".lcdt").getBoundingClientRect().right + 1;
+				Journey.snapshot("mm-erase-key"); const ev = t => e.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, button: 0, pointerId: 1, isPrimary: true })); ev("pointerdown"); await sleep(400); c.held = e.classList.contains("held"); ev("pointerup"); await sleep(200); },
+				screen: c => { const l = c.out.filter(m => m.op === "liveErase").map(m => m.on); return ok(c.w > 20 && c.shift < 1 && c.inside && c.held && l[0] === true && l[l.length - 1] === false, `width ${c.w}, moved ${c.shift}, inside ${c.inside}, held ${c.held}, sent ${l}`); } },
+			{ say: "stop; First hit in the tempo window, then Record: it only waits", act: async (u, c) => { await sleep(1500); u.click("#play"); await until(() => !S().playing, 4000); c.gone = await until(() => getComputedStyle($1("#erasekey")).visibility === "hidden", 2000); u.click("#bpm"); await until(() => $1("#tempopop"), 1500); u.click('[data-ck="first"]'); await sleep(150); c.lit = $1('[data-ck="first"]').getAttribute("aria-pressed"); Journey.snapshot("mm-first-hit-window"); u.key("Escape"); await sleep(150); c.out.length = 0; u.click("#rec"); await sleep(400); },
+				screen: c => ok(c.gone && c.lit === "true" && DeskClick.armed && !S().playing && !c.out.length && $1("#rec").classList.contains("armed"), `gone ${c.gone}, lit ${c.lit}, armed ${DeskClick.armed}, sent ${c.out.map(m => m.op)}`) },
+			{ say: "the first letter key starts the recording", act: async (u, c) => { document.activeElement?.blur?.(); u.key("a", { code: "KeyA" }); },
+				machine: c => ok(S().playing && S().rec && !c.out.some(m => m.op === "record"), `playing ${S().playing}, sent ${JSON.stringify(c.out[0])}`), within: 6000 }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); if ($1("#tempopop")) u.key("Escape"); await sleep(2200); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } await sleep(400); u.click("#undo"); }
+	};
+	/* the same with a machine that records: the first hit is a trig on step 1 of the track it played, once */
+	const firstHitStep = {
+		name: "mm-first-hit-step", proves: [],
+		steps: [
+			go("seq"),
+			{ say: "First hit on, Record, then a letter key: its track gets step 1", act: async (u, c) => { if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } c.was = S().tracks.map(t => t.steps.map((x, i) => x && !x.off ? (i + 1) + ":" + x.n : 0).filter(Boolean).join(" ")); DeskClick.set("count", false); DeskClick.set("first", true);
+				c.send0 = Bridge.send; Bridge.send = (m, o) => { if (m.op === "noteOn" && c.t == null) c.t = m.t; return c.send0.call(Bridge, m, o); }; u.click("#rec"); await sleep(300); document.activeElement?.blur?.(); u.key("s", { code: "KeyS" }); await until(() => S().playing, 3000); },
+				machine: c => ok(S().playing && S().tracks.map(t => t.steps.map((x, i) => x && !x.off ? (i + 1) + ":" + x.n : 0).filter(Boolean).join(" "))[c.t] && (S().tracks.map(t => t.steps.map((x, i) => x && !x.off ? (i + 1) + ":" + x.n : 0).filter(Boolean).join(" "))[c.t] !== c.was[c.t] || c.was[c.t].startsWith("1")) && S().tracks.map(t => t.steps.map((x, i) => x && !x.off ? (i + 1) + ":" + x.n : 0).filter(Boolean).join(" "))[c.t].startsWith("1"), `track ${c.t}: ${c.was[c.t]} then ${S().tracks.map(t => t.steps.map((x, i) => x && !x.off ? (i + 1) + ":" + x.n : 0).filter(Boolean).join(" "))[c.t]}`), within: 8000 }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); await sleep(1500); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } await sleep(400); u.click("#undo"); }
+	};
+	/* the tracks' level bars on Mix: asked for with Mix, drawn from the message, by place; none without tracks */
+	const trackMeters = {
+		name: "mm-track-meters", proves: [],
+		steps: [
+			{ say: "open Mix: the page asks for levels", act: async (u, c) => { c.out = []; c.send0 = Bridge.send; Bridge.send = (m, o) => { c.out.push(m); return c.send0.call(Bridge, m, o); }; u.click(tab("seq")); await sleep(200); u.click(tab("mix")); await sleep(200); }, screen: c => ok(c.out.some(m => m.op === "mixMeters" && m.on === true) && $all("[data-tm]").length === $all(".strip6").length, `asked ${JSON.stringify(c.out.filter(m => m.op === "mixMeters"))}, bars ${$all("[data-tm]").length}`) },
+			{ say: "a message with track levels: track 2 at -6 dB is a tall bar, a silent track has none", act: async (u, c) => { const L = Array(16).fill(-96); L[1] = -6; window.gm.recv([{ type: "mixLevels", pairs: [0, 1, 2].map(() => ({ on: true, clip: false, peak: [-96, -96], rms: [-96, -96] })), tracks: L }]); const h = n => $1(`[data-tm="${n}"] s`).style.height; c.h = [h(0), h(1)]; c.w = $1('[data-tm="1"]').getBoundingClientRect().width; Journey.snapshot("mm-track-meters"); },
+				screen: c => ok(parseFloat(c.h[1]) > 75 && parseFloat(c.h[0]) === 0 && c.w > 2, `heights ${c.h.join()}, width ${c.w}`) },
+			{ say: "a message without tracks (a ROM): no bars", act: async (u, c) => { window.gm.recv([{ type: "mixLevels", pairs: [0, 1, 2].map(() => ({ on: true, clip: false, peak: [-96, -96], rms: [-96, -96] })) }]); c.w = $1('[data-tm="1"]').getBoundingClientRect().width; }, screen: c => ok(c.w === 0, "width " + c.w) },
+			{ say: "leave Mix: the levels are switched off", act: async (u, c) => { c.out.length = 0; u.click(tab("seq")); await sleep(300); }, screen: c => ok(c.out.some(m => m.op === "mixMeters" && m.on === false), JSON.stringify(c.out.slice(0, 3))) }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; }
+	};
+	/* the last points of the second review: what changes is heard, MAIN on Mix, a mark on an empty step */
+	const reviewRest = {
+		name: "mm-review-rest", proves: [],
+		steps: [
+			go("sound"),
+			{ say: "stop; move a value on the Kit page: the track plays once, when the mouse lets go", act: async (u, c) => { if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } u.click('#rail [data-sel="0"] .nm'); await sleep(300); c.on = []; c.send0 = Bridge.send; Bridge.send = (m, o) => { if (m.op === "noteOn") c.on.push(m.t); return c.send0.call(Bridge, m, o); };
+				const e = $all("#main .pc[aria-valuenow]").find(x => x.getBoundingClientRect().width > 20 && +x.getAttribute("aria-valuenow") < 100); e.dataset.rest = "1"; await u.drag('[data-rest="1"]', [[0, -6], [0, -12], [0, -18]]); await sleep(500); }, screen: c => ok(c.on.join() === "0", "notes " + c.on.join()) },
+			{ say: "a click on it that changes nothing is silent; Mutate plays the track", act: async (u, c) => { c.on.length = 0; const e = $all("#main .pc[aria-valuenow]").find(x => x.getBoundingClientRect().width > 20); e.dataset.rest2 = "1"; await u.drag('[data-rest2="1"]', []); await sleep(400); c.quiet = c.on.length; u.click("#mutband .gkeys button"); await sleep(600); }, screen: c => ok(!c.quiet && c.on.join() === "0", `quiet ${c.quiet}, notes ${c.on.join()}`) },
+			{ say: "undo both", act: async u => { u.click("#undo"); await sleep(300); u.click("#undo"); await sleep(300); }, screen: () => true },
+			go("mix"),
+			{ say: "drag MAIN down: the output volume follows, on the display too; double-click: 0 dB", act: async (u, c) => { c.g0 = $1(".mainread").textContent; await u.drag(".mainfader", [[0, 20], [0, 40]]); await sleep(300); c.g1 = $1(".mainread").textContent; c.lcd = DeskVolume.last?.gainDb; Journey.snapshot("mm-mix-main"); u.dblclick(".mainfader"); await sleep(300); },
+				screen: c => ok(parseFloat(c.g1) < parseFloat(c.g0) && Math.abs(c.lcd - parseFloat(c.g1)) < 0.11 && parseFloat($1(".mainread").textContent) === 0, `from ${c.g0} to ${c.g1}, plug-in ${c.lcd}, now ${$1(".mainread").textContent}`) },
+			{ say: "drag a PAN box up: it moves too; the empty tracks are dim", act: async (u, c) => { const q = '.strip6[data-sel="1"] .pc[data-k="AMP.5"]', e = $1(q) || $all('.strip6[data-sel="1"] .pc').find(x => /PAN/.test(x.textContent)); e.dataset.rest3 = "1"; c.v0 = e.getAttribute("aria-valuenow"); await u.drag('[data-rest3="1"]', [[0, -6], [0, -12], [0, -18]]); c.v1 = $all('.strip6[data-sel="1"] .pc').find(x => /PAN/.test(x.textContent)).getAttribute("aria-valuenow"); c.dim = $all(".strip6.unused").length; await sleep(300); u.click("#undo"); },
+				screen: c => ok(+c.v1 > +c.v0 && c.dim === $all(".strip6").length - 6, `pan ${c.v0} to ${c.v1}, dim ${c.dim}`) }
+		],
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; }
+	};
 	/* Loop song (deskSongSlots.js SongLoop): an endless loop to row 1 before END, a pattern added at the end goes before it */
 	const songLoopKey = {
 		name: "mm-song-loop-key", proves: [],
@@ -1442,8 +1500,19 @@ const MmJourneys = (() => {
 		name: "mm-file-menu", proves: [],
 		steps: [
 			{ say: "the top bar has FILE in the standalone, and not in a plug-in", act: () => until(() => Files.on || !standalone(), 3000), screen: () => ok(!!$1("#filekey") === standalone() && Files.on === standalone(), `standalone ${standalone()}, files ${Files.on}`) },
-			{ say: "click FILE: New, Open, Save, Save as, Import and Export SysEx", act: u => { if (Files.on) u.click("#filekey"); }, screen: () => ok(!Files.on || DeskMenu.items().filter(i => i.label).length === 6, DeskMenu.items().map(i => i.label || i.note).join()) },
-			{ say: "press Escape: it closes", act: u => { if (Files.on) u.key("Escape"); }, screen: () => ok(!DeskMenu.shown, "still open") }
+			{ say: "click FILE: New, Open, Save, Save as, Import and Export SysEx, with our own engine Export as WAV", act: u => { if (Files.on) u.click("#filekey"); }, screen: () => ok(!Files.on || DeskMenu.items().filter(i => i.label).length === (Files.state.wav ? 7 : 6), DeskMenu.items().map(i => i.label || i.note).join()) },
+			{ say: "press Escape: it closes", act: u => { if (Files.on) u.key("Escape"); }, screen: () => ok(!DeskMenu.shown, "still open") },
+			{ say: "New, asked by the app: with our own engine the same three answers as the web page", act: async (u, c) => { window.gm.recv([{ type: "fileMenu", do: "new" }]); await sleep(300); c.said = $1("#dlg").textContent; c.b = $all("#dlg .btnrow button").map(b => b.textContent.trim()); c.own = Syx.host.ownEngine(); }, screen: c => ok(c.own ? c.b.join() === "Save them first,Start new,Cancel" && /Undo can't bring them back/.test(c.said) : c.b.includes("Cancel"), `own ${c.own}: ${c.b.join()}`) },
+			{ say: "Cancel: nothing happens", act: async u => { u.click($all("#dlg .btnrow button").find(b => b.textContent.trim() === "Cancel")); await sleep(300); }, screen: () => ok(!dlgShown(), "still asks") },
+			{ say: "the message of a live recording is one line: tempo, pattern and kit stay readable", act: async (u, c) => { window.MMView.toast("LIVE RECORDING"); await sleep(150); c.t = $1("#toast").getBoundingClientRect(); c.n = $1("#bpm").getBoundingClientRect(); }, screen: c => ok(c.t.top >= c.n.bottom - 2, `message from ${Math.round(c.t.top)}, tempo to ${Math.round(c.n.bottom)}`) }
+		]
+	};
+	/* the file itself: GEARMULATOR_MDMM_WAV_EXPORT says where, no dialog in front of anything (mdFileMenu.h) */
+	const fileWav = {
+		name: "mm-file-wav", proves: [],
+		steps: [
+			{ say: "click FILE, then Export as WAV: the sheet names the pattern", act: async (u, c) => { await until(() => Files.on || !standalone(), 3000); c.on = Files.on && !!Files.state.wav; if (!c.on) return; u.click("#filekey"); await sleep(150); u.click($all('[role="menuitem"]').find(b => /Export as WAV/.test(b.textContent))); await until(() => !$1("#wavpop").hidden, 5000); }, screen: c => ok(!c.on || !$1("#wavpop").hidden && /^[A-H]\d\d [\d.]+ BPM\.wav$/.test($1("#wavpop .wavfoot>span").textContent), `"${$1("#wavpop .wavfoot>span")?.textContent}"`), within: 8000 },
+			{ say: "once, looped, and Export: the sheet goes and the display says the file is saved", act: async (u, c) => { if (!c.on) return; u.click('#wavpop [data-wavset="times:1"]'); u.click('#wavpop [data-wavset="end:loop"]'); u.click('#wavpop [data-wavgo="make"]'); await until(() => $1("#wavpop").hidden, 20000); }, screen: c => ok(!c.on || $1("#wavpop").hidden && /is saved/i.test($1("#toast").textContent), `"${$1("#toast").textContent}"`), within: 22000 }
 		]
 	};
 	const beatNew = {
@@ -5176,7 +5245,7 @@ const MmJourneys = (() => {
 	};
 	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoLinkJ, sixteenJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
-		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, soundPick, scaleGrid, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, shelfAsk, shelfQueue, playMarks,
+		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, firstHit, firstHitStep, reviewRest, trackMeters, soundPick, scaleGrid, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, fileWav, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,
 		tapTempo, queue, dialogKeys, trackKeys, muteKeys, lockRamp, laneKitDrag, laneDrawSlide, pages, copyPaste, clearAll, fill, rotate, pasteMany, pasteKeeps, liveRec, liveErase, stepRec, genKeys, genModal, laneTools, gridFits, mutScope,
 		valueKeys, lfoFollows, soundCopy, screenDrag, filterEnv, lfoLocksJ, dragM, midiMutes, joyAssign, menvPort, menvLayout, performLayout, menvCurve, uniSubFine, plateGreys, osHelp, songInspector, songDrag, kitSaveAs, kitRename, kitClear, patClear, hwNoMachine,

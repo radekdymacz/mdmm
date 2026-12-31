@@ -213,8 +213,8 @@ namespace mmDesk
 		void pumpWaves(double _now);
 		void pumpTransport();
 		void pumpMidiMutes();
-		void pumpRecord(double _now);
-		deskCore::Outcome record(const Value& _m, bool _first);
+		void pumpRecord(double _now, const Documents& _view);
+		deskCore::Outcome record(const Value& _m, bool _first, const Documents& _view);
 		void pumpSequence(double _now);
 		// RECORD: the current pattern read back while the machine records (true: the mode changed).
 		bool readWhileRecording(double _now);

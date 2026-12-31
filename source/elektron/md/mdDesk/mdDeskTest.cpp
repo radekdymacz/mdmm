@@ -763,7 +763,7 @@ namespace
 			const auto before = d2.patterns[1].accentPattern;
 			r = run(d2, cmd(R"({"op":"steps","p":1,"from":0,"to":16,"rows":[{"t":2,"on":[0,4,8,12],"acc":[4,12]}]})"), clip);
 			check(r.errors.empty() && r.changes.size() == 1 && pat(r).accentPattern == before && pat(r).trackAccent[2] == 0
-				&& (pat(r).trigs[2] & 0xffff) == 0x1111 && r.note.find("EDIT ALL") != std::string::npos, "steps: with EDIT ALL on, acc is refused with a note (accent is pattern-wide)");
+				&& (pat(r).trigs[2] & 0xffff) == 0x1111 && r.note.find("All tracks") != std::string::npos, "steps: with EDIT ALL on, acc is refused with a note (accent is pattern-wide)");
 		}
 		check(!run(docs, cmd(R"({"op":"steps","p":1,"from":0,"to":16,"rows":[{"t":2,"on":[16]}]})"), clip).errors.empty(), "steps: a step outside the range is refused");
 		check(!run(docs, cmd(R"({"op":"steps","p":1,"rows":[{"t":2,"on":[1]},{"t":2,"on":[2]}]})"), clip).errors.empty(), "steps: a track in two rows is refused");
@@ -793,7 +793,7 @@ namespace
 			check(r.errors.empty() && pat(r).swingEditAll == 1 && pat(r).accentEditAll == 0 && pat(r).trackSwing == q.trackSwing, "markMode: swing EDIT ALL on, the tracks' own rows kept");
 			q.swingEditAll = 1;
 			r = run(d3, cmd(R"({"op":"swingStep","p":1,"t":2,"s":4,"on":true})"), clip);
-			check(r.errors.empty() && pat(r).swingPattern == (1u << 4) && pat(r).trackSwing[2] == 0 && r.note.find("EDIT ALL") != std::string::npos,
+			check(r.errors.empty() && pat(r).swingPattern == (1u << 4) && pat(r).trackSwing[2] == 0 && r.note.find("All tracks") != std::string::npos,
 				"swingStep with EDIT ALL: the pattern-wide row, said in the note");
 			r = run(d3, cmd(R"({"op":"markMode","p":1,"mark":"slide","all":true})"), clip);
 			check(r.errors.empty() && pat(r).slideEditAll == 1 && pat(r).accentEditAll == 0, "markMode: slide for all tracks, accent untouched");
@@ -1544,6 +1544,9 @@ namespace
 
 		desk.onPageMessage(cmd(R"({"op":"record","id":1})"));
 		check(ok() && keys == std::vector<std::string>{"recordPlay"}, "REC from STOP holds RECORD and presses PLAY");
+		keys.clear();
+		desk.onPageMessage(cmd(R"({"op":"record","t":3,"vel":100,"pitch":0,"id":1})"));
+		check(ok() && keys == std::vector<std::string>{"recordPlay", "trig4"}, "First hit starts: the played track's TRIG key right behind REC");
 		t.playing = t.recording = true;
 		t.knobPage = 0;
 		desk.onTelemetry(t);

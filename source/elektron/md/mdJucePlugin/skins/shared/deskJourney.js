@@ -271,7 +271,7 @@ const Journey = (() => {
 	const TIERS = {
 		host: ["boot-card", "keys-space-play", "seq-os-copy-paste", "keys-os-help", "dev-speedups", "top-cpu-meter", "lcd-volume",
 			"top-editor-menu", "file-menu", "engine-rom-card", "song-playhead"],
-		machine: ["seq-first-beat", "seq-queue-while-playing", "seq-live-record", "seq-grid-record", "sampler-setup-undo", "sampler-audition", "sampler-rename", "sampler-manager", "sampler-erase", "sampler-erase-all", "sampler-export", "sampler-ram-rom",
+		machine: ["seq-first-beat", "seq-queue-while-playing", "seq-live-record", "first-hit-step", "seq-grid-record", "sampler-setup-undo", "sampler-audition", "sampler-rename", "sampler-manager", "sampler-erase", "sampler-erase-all", "sampler-export", "sampler-ram-rom",
 			"sampler-ram-view", "sampler-setup-chop", "lib-syx-import", "lib-syx-import-mute", "auto-receive", "song-mode", "song-mode-cycle", "keys-play-notes", "keys-black-keys",
 			"perform-keyboard", "engine-hw-no-machine", "global-tempo-out", "audio-panel", "drop-syx", "drop-sample", "drop-samples", "old-webkit",
 			"sound-machine-stays", "engine-reset-factory", "real-factory-songs", "real-factory-patterns", "real-sequence-plays",
@@ -550,7 +550,7 @@ const Journey = (() => {
 			if (!await until(() => menu.on() && !!$q(menu.id("zoom")), 4000)) throw new Error("the editor's menu did not open");
 			for (const id of path) { await until(() => !!$q(menu.id(id)), 1000); hands.click(menu.id(id)); await sleep(120); }
 		},
-		titled: product => ok(menu.on() && new RegExp(product + " \\d").test($q("#deskmenu .mtitle")?.textContent || "") && !!$q(menu.id("developer")),
+		titled: product => ok(menu.on() && new RegExp(product + " \\d").test($q("#deskmenu .mtitle")?.textContent || "") && !!$q(menu.id("help")),
 			"no editor menu: " + ($q("#deskmenu .mtitle")?.textContent || "(none)"))
 	};
 	const editorMenuJourney = (name, product, o = {}) => ({
@@ -629,7 +629,7 @@ const Journey = (() => {
 			if (!await until(() => !!speed.cpuItem("Speed-ups"), 3000)) throw new Error("no Speed-ups entry in the CPU details"); },
 		keys: () => [...document.querySelectorAll('#deskmenu [data-mid^="speedup-"]')].map(b => b.dataset.mid).filter(x => x !== "speedup-levers"),
 		/* the Developer submenu (and the levers' one) as the plug-in sends it now */
-		open: async (hands, levers) => { await speed.shut(); await menu.via(hands, levers ? ["developer", "speedup-levers"] : ["developer"]);
+		open: async (hands, levers) => { await speed.shut(); await menu.via(hands, levers ? ["help", "developer", "speedup-levers"] : ["help", "developer"]);
 			if (!await until(() => !!$q(menu.id(levers ? "speedup-L1" : "speed-ups")), 2000)) throw new Error("no speed-ups entry in Developer"); },
 		pick: async (hands, id, levers) => { await speed.open(hands, levers); hands.click(menu.id(id)); await until(() => !menu.on(), 2000); }
 	};

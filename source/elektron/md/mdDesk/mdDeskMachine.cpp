@@ -1221,12 +1221,17 @@ namespace mdDesk
 	// REC works as on the machine: hold RECORD and press PLAY to live record (from STOP; while
 	// playing the firmware does not enter it, so the adapter stops first), PLAY again to leave
 	// recording and keep playing.
-	Outcome MdMachine::cmdRecord(const Value&, const Documents&)
+	// With t it is "First hit starts": the hand played track t while REC waited for it, so the track's TRIG key goes right
+	// behind it, before the first step is over.
+	Outcome MdMachine::cmdRecord(const Value& _m, const Documents&)
 	{
+		m_firstHit = -1;
 		if(!canLiveRecord())
 			return refuse(panelKeys() ? g_noLiveRecordTelemetry : g_noLiveRecordKeys);
 		if(m_telemetry.recording)
 			return pressKey("play") ? ok("Recording off, the pattern keeps playing") : refuse("No panel here");
+		if(!m_telemetry.playing)
+			m_firstHit = intOf(_m, "t").value_or(-1);
 		// B-101: an edit of the playing pattern still on its way would be dumped over what the recording writes: REC
 		// waits until the machine holds it (pumpRecordStart)
 		if(const auto p = m_session.state().pattern; p && m_pushes.busy({DocKind::Pattern, *p}))
@@ -1245,7 +1250,12 @@ namespace mdDesk
 			runSequence({{Act::Stop, 0, deskCore::Wait::Stopped, 0, 1500}, {Act::RecordPlay}});
 			return ok("Live recording from step 1 (the Machinedrum starts it from STOP)");
 		}
-		return pressKey("recordPlay") ? ok("Live recording: play the tracks, turn the knobs") : refuse("No panel here");
+		const auto hit = std::exchange(m_firstHit, -1);
+		if(!pressKey("recordPlay"))
+			return refuse("No panel here");
+		if(hit >= 0)
+			pressKey("trig" + std::to_string(hit + 1));
+		return ok("Live recording: play the tracks, turn the knobs");
 	}
 
 	// Erase while live recording (manual p.40): hold EXIT/NO and the track's TRIG key; the firmware removes the

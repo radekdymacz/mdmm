@@ -392,7 +392,8 @@ namespace mdDesk
 			{"loadUndoKit", Owner::Machine, Gate::Input, -1, {}, "KIT > LOAD KIT > UNDO KIT with the panel's keys: the kit last lost to a LOAD KIT"
 				" or an overwrite plays again, its own slot current, unsaved (MD-043, measured: gapProbesFirmwareTest w12undo)"},
 			{"kitSaveAs", Owner::Machine, Gate::Input, -1, {k}, "SAVE KIT n"},
-			{"record", Owner::Machine, Gate::Input, -1, {}, "REC as on the machine"},
+			{"record", Owner::Machine, Gate::Input, -1, {{"t", ArgType::Integer, 0, 15, true}, {"vel", ArgType::Integer, 1, 127, true}, {"pitch", ArgType::Integer, -48, 48, true}},
+				"REC as on the machine; with t (and vel, pitch): from STOP, track t's TRIG key right behind it, the recording's first hit"},
 			{"recTrig", Owner::Machine, Gate::Input, -1, {t}, "a TRIG key while recording"},
 			{"liveErase", Owner::Machine, Gate::Input, -1, {t, {"on", ArgType::Bool}, opt({"i", ArgType::Integer, 0, 23})},
 				"live recording: EXIT/NO and track t's TRIG key held (on) or let go; its trigs go as they play (manual p.40). With i: "

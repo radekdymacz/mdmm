@@ -565,6 +565,13 @@ const Syx = (() => {
 	}
 	/* no ROM, our own engine plays: it has no factory data, and starting over is at once (machineReset, mdSessionMd/Mm.cpp) */
 	function ownEngine() { return !!(hostHas("ownEngine") && Syx.host.ownEngine()); }
+	/* File, New in an app: the web page's own question. A ROM's machine starts over in more than one way: the reset's question */
+	function fresh() { Files.forget(); Syx.host.reset("factory"); }
+	function newProject() {
+		if (!ownEngine()) { reset(); return; }
+		if (hostHas("ask")) Syx.host.ask(`A new project starts the ${esc(Syx.host.machine || "machine")} as on the first day, with the songs that come with it. Your patterns, kits, songs${Syx.host.samples ? " and samples" : ""} are gone then, and Undo can't bring them back.`,
+			[["Save them first", "cream", () => Files.run("saveFirst")], ["Start new", "danger", fresh], ["Cancel", "", () => { }]]);
+	}
 	function startOver() {
 		Syx.host.ask(`<b>Start over:</b> replace everything the native engine holds with its own start kits and patterns now? What it holds is lost: there is no undo. Export SysEx… first keeps a way back.`,
 			[["Start over", "danger", () => { Files.forget(); Syx.host.reset("factory"); }], ["Export SysEx…", "", openExport], ["Cancel", "cream", () => { }]]);
@@ -594,6 +601,8 @@ const Syx = (() => {
 		if (v === "import") { if (Syx.host) Syx.host.choose(); return true; }
 		if (v === "export") { openExport(); return true; }
 		if (v === "reset") { reset(); return true; }
+		if (v === "new") { newProject(); return true; }
+		if (v === "fresh") { fresh(); return true; }
 		return false;
 	}
 	/* an export's news (written, or the waveforms read so far) */

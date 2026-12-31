@@ -58,13 +58,15 @@ A project holds the whole machine: its kits, patterns, songs, globals and sample
 
 The standalone editor has a **File** menu in the menu bar and the same menu on the **FILE** key in its header. The three project entries are also in the engine menu, under **Files**.
 
-- **New...** [⌘N] starts over. It opens the questions of **RESET MACHINE…** first. After it, **Save** asks for a new name.
+- **New...** [⌘N] starts over. It asks first: **Save them first**, **Start new** or **Cancel**. With your own ROM it opens the questions of **RESET MACHINE…** instead. After it, **Save** asks for a new name.
 - **Open...** [⌘O] opens a project. It replaces what the machine holds, so it asks first and offers to save yours.
 - **Save** [⌘S] writes the open project. The first time it asks for a name. After that it asks nothing.
 - **Save As...** [⇧⌘S] writes the project under another name. **Save** uses the new name from then on.
 - **Import SysEx...** and **Export SysEx...** open the same windows as in the engine menu.
 
 The files end in `.machinedrum` or `.monomachine`. A state saved with an earlier version opens with **Open...** too.
+
+**Export as WAV…** in the same menu makes a sound file of the pattern or the song: 44.1 kHz, 24 bit, stereo. Choose how often the pattern plays, and how the file ends. **Loop** joins its own start without a gap. **Ring out** lets the last sounds end by themselves. The beat you hear plays on meanwhile. The entry is there while our own engine plays; with your own ROM, record the output instead.
 
 The app also keeps your work by itself, every 30 seconds and when you quit. The last line of the **File** menu says when it did so last. The next start goes on from there. It does not change your project files: only **Save** and **Save As...** write those.
 
@@ -193,6 +195,6 @@ Delete the three bundles of each editor. Your ROM and your settings are not touc
 
 ## Report a fault
 
-Right-click an empty part of the header and choose **Save Diagnostics…**. It writes one zip with the editor's log, its version and your system, your audio and MIDI setup, the settings and the last performance capture. It never holds a ROM, a project, a sample or the machine's memory. Send it with a line on what you did. It works from an empty window too.
+Right-click an empty part of the header and choose **Help**, then **Save Diagnostics…**. It writes one zip with the editor's log, its version and your system, your audio and MIDI setup, the settings and the last performance capture. It never holds a ROM, a project, a sample or the machine's memory. Send it with a line on what you did. It works from an empty window too.
 
 Questions or bugs: [contact](/contact/). Release notes: [every version](/releases/).

@@ -124,7 +124,9 @@
 		showEngine();
 	}
 	/* a command's answer: its entries leave; a refused one shows the documents again */
+	const early = new Set();	/* a host may answer at once, inside send: then there is nothing left to expect */
 	function answered(r) {
+		early.add(r.id); if (early.size > 200) early.delete(early.values().next().value);
 		const had = Overlay.answered(r.id);
 		refresh(!r.ok && had);
 	}
@@ -207,6 +209,7 @@
 
 	/* the plug-in's engine changed (HW MIDI or the emulator): its documents start over */
 	function onReset() {
+		V().mixMetersAgain();
 		DOCS = noDocs();
 		machine = null;
 		songEdit = null;
@@ -235,7 +238,7 @@
 		V().toast(t);
 	}
 	/* a command whose value the view shows at once (the mutes, POLY, the tempo): [path, value] writes owned by its id */
-	function expect(id, writes) { Overlay.add(id, writes); }
+	function expect(id, writes, doc) { if (!early.has(id)) Overlay.add(id, writes, doc); }
 
 	/* ---------------- edit intents (DESIGN-UNIFY.md 4.1) ---------------- */
 	/* a drag's latest value replaces its waiting one (per what it moves); a click is its own command */
@@ -267,7 +270,7 @@
 			if (done) done(!!r.ok);
 		} });
 		clip = MmView.copied(v, c) || clip;
-		Overlay.add(id, MmView.writes(v, c, clip), docOf(op, c));
+		expect(id, MmView.writes(v, c, clip), docOf(op, c));
 		refresh();
 	}
 
@@ -379,6 +382,7 @@
 	/* t: one of T7-T16, which have no channel (`ch` null): the message is for that track */
 	const midi = (b, key, t) => send(Object.assign({ op: "midi", b }, t != null ? { t } : {}), key ? { key } : {});
 	const more = t => t >= 12 ? t : null;
+	let first = null;	/* the on-screen key that started a recording (First hit starts) */
 	let held = null;
 	function noteOff() { if (held) { midi([0x80 | held.ch, held.n, 0], undefined, held.t); held = null; } }
 	function joySend(x, y, t) {
@@ -566,7 +570,7 @@
 			if (!V().engReady()) return;
 			const mode = last.record && last.record !== "off" ? "off" : live === "grid" ? "grid" : "live";
 			send({ op: "record", mode }, { onResult: r => V().toast(!r.ok ? r.errors[0] : mode === "off" ? "Recording off."
-				: mode === "live" ? "LIVE RECORDING: play the keyboard; the notes are recorded to the nearest step."
+				: mode === "live" ? "LIVE RECORDING"
 				: "GRID RECORDING on the machine: its TRIG keys write steps; the editor reads them back.") });
 		},
 		/* MM-P8: the machine's pattern chain (the Song palette's CHAIN), and its end */
@@ -604,12 +608,13 @@
 			if (ch == null) { V().setKeyDown(n, "No MIDI channel for this in the active global: GLOBAL › MIDI (the GLOBAL key)."); return; }
 			if (held && held.n === n && held.ch === ch && held.t === own) return;
 			noteOff();
+			if (DeskClick.armed) { first = { t: V().asgT(), p: n - 48 }; DeskClick.hit(); send({ op: "noteOn", t: first.t, vel: 100, pitch: first.p }); V().setKeyDown(n, `${V().tLabel(first.t)} · ${V().noteName(n)}`); return; }
 			midi([0x90 | ch, n, 100], undefined, own);
 			held = { ch, n, t: own };
 			const what = V().mode() === "multi" ? "MULTI TRIG" : V().mode() === "map" ? "MULTI MAP" : V().tLabel(V().asgT());
 			V().setKeyDown(n, `${what} · ${V().noteName(n)}${own != null ? "" : ` · MIDI channel ${ch + 1}`}`);
 		},
-		keyUp() { noteOff(); },
+		keyUp() { noteOff(); if (first) { send({ op: "noteOff", t: first.t, pitch: first.p }); first = null; } },
 		/* the home row, the piano roll's and the transpose keyboard's keys: the note intent, as on the MD
 		   (noteOn / noteOff, mm-data-contract.md). The core plays synth track t's note on its own MIDI channel
 		   (GLOBAL › MIDI › CHANNELS: base + t, while t < span) and says why not when it cannot */

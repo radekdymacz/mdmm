@@ -88,7 +88,7 @@ Bridge.onMessage(m => {
 	case "midiIn": noteLight(m); followNote(m); break;
 	case "selectTrack": learnedSelect(m.t); break;
 	case "midiHeld": break;	/* the notes held: the Monomachine's Perform keyboard lights them; the Machinedrum has no keyboard (its notes are trigs: midiIn) */
-	case "mixLevels": break;	/* 0.8 (I-032): the output pair meters; only the Monomachine page draws them (its Mix graph), this page never asks (no mixMeters), so none comes */
+	case "mixLevels": mixLevels(m); break;	/* the tracks' levels, while Mix shows (mdDeskMix.js) */
 	case "midiStats": audioStats(m); break;	/* 0.8: the MIDI monitor's counts: the AUDIO / MIDI panel's Monitor row (WP4) */
 	case "result": if (m.op === "followHost" && !m.ok) hostRefused(m); break;
 	case "setup": { const before = knobCcs().join(); Docs.setup = m.doc; takeFollowSetup(m.doc); if (knobCcs().join() !== before && S.ws === "control") scheduleRender(); break; }
@@ -142,7 +142,7 @@ function renderPage() {
 	({ seq: renderSeq, sound: renderSound, mix: renderMix, song: renderSong, sampler: renderSampler, control: renderControl })[S.ws]();
 	const sc = $("#seqscroll"); if (sc) { sc.scrollLeft = sl; $("#lanescroll").scrollLeft = sl; } enhanceSelects(document.getElementById("main"));
 	if (SecKeys.inPage(S.ws)) altLabels();	/* the clipboard keys are the page's own there: say again what they act on */
-	if (S.ws === "seq") genDraw(); markCapabilities(); audKeep(); phLast = -1; movePH(); logFirstRender(); alignLock();
+	if (S.ws === "seq") genDraw(); markCapabilities(); audKeep(); phLast = -1; movePH(); logFirstRender(); alignLock(); mixMetersSync();
 }
 /* The rail's LOCK PARAMETER block lines up with the lock lane: its top border with the line above the lane, its first key with the
    top of the bars and its last key with the bars' bottom (the keys' rows share that height). It runs after every
@@ -220,7 +220,7 @@ Keys.bind({ id: "copy", short: "Copy", scope: "any", keys: ["C"], mod: "cmd", gr
 Keys.bind({ id: "paste", short: "Paste", scope: "any", keys: ["V"], mod: "cmd", group: "Anywhere", does: "Paste (Pattern: at the selected step, the block from its first step and track)", run: () => secAction("paste") });
 Keys.bind({ id: "leave-learn", short: "Leave LEARN", scope: "control", keys: ["Escape"], group: "Anywhere", does: "Leave LEARN", mapping: true, when: () => S.mapping && S.ctl.learn, run: () => toggleLearn() });
 Keys.bind({ id: "play-stop", short: "Play / stop", scope: "any", keys: ["Space"], group: "Transport", does: "Play / stop (paused: go on from the step)", run: () => playButton() });
-Keys.bind({ id: "record", short: "Record", scope: "any", keys: ["Space"], code: "Space", mod: "alt", group: "Transport", does: "Live recording (RECORD + PLAY): Alt + play, the other Alt that is not \"all\"", run: () => cmd("record") });
+Keys.bind({ id: "record", short: "Record", scope: "any", keys: ["Space"], code: "Space", mod: "alt", group: "Transport", does: "Live recording (RECORD + PLAY): Alt + play, the other Alt that is not \"all\"", run: () => recButton() });
 ["seq", "sound", "mix", "sampler", "song"].forEach((ws, i) => Keys.bind({ id: "workspace-" + (i + 1), scope: "any", keys: [String(i + 1)], group: "Workspaces", does: ["Pattern", "Kit", "Mix", "Sampler", "Song"][i], run: () => { S.ws = ws; render(); } }));
 Keys.bind({ id: "workspace-6", scope: "any", keys: ["6"], group: "Workspaces", does: "Control (the CONTROL key in Setup: the MIDI mapping page; again leaves it)", mapping: true, when: () => S.mapping, run: () => toggleControlPage() });
 Keys.bind({ id: "page-prev-next", short: "Page − / Page +", scope: "seq sampler", keys: ["[", "]"], group: "Pattern", does: "Previous / next page", when: () => (S.ws === "seq" || S.ws === "sampler") && pages16() > 1, run: e => { const n = pages16(); S.viewAll = false; S.page = (S.page + (e.key === "]" ? 1 : -1) + n) % n; render(); } });

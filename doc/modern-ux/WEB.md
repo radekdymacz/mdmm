@@ -67,6 +67,8 @@ right-click menu. With it:
 - The click is one switch for both, and one machine clicks: the one in front, or the other where that one is silent. With the count-in on, a live
   recording lets both machines count its four beats, heard from the recording one, and both start on the next (`click` in pair.js, elektronData/mdClick.h).
   Any transport key in either editor gives it up. A sound that is being tried (the Sounds window) is kept when the other tab comes to the front.
+  First hit starts is one switch too: the first key played in the editor whose record key waits starts both, and `record` carries it (t, vel, pitch).
+  Its noteOff waits until the machine has begun (`hitOn` in pair.js).
 - One song for both: a row added, copied, changed, moved or taken out goes into the same song of the other machine as long as the two songs have the
   same rows (kind, pattern, target). Repeats, tempo and the part of the pattern go along, so that a row lasts equally long on both: the shorter
   pattern repeats. Where the lengths don't meet, each gets the smallest count with which both end together (32 and 48 steps: three and two), and

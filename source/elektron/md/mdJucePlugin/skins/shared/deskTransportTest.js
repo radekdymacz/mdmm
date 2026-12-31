@@ -51,6 +51,20 @@ check(byId(m, "play").enabled === false && byId(m, "pause").enabled === false, "
 	check(go({ op: "param" }) === "param" && go({ op: "record" }) === "click:0 stop" && !DeskClick.counting(), "RECORD again while it counts: given up, nothing starts");
 	f.playing = true; check(go({ op: "record" }) === "record", "while it plays: at once"); f.playing = false;
 	f.daw = true; check(go({ op: "record" }) === "record" && /DAW/.test(DeskClick.refused()), "in a DAW: none, and the reason"); f.daw = false;
+	/* First hit starts */
+	DeskClick.set("click", false); DeskClick.set("count", false); DeskClick.set("first", true); out.length = 0;
+	check(byId(entries({}), "firsthit").checked === true, "First hit starts in the menu, with its tick");
+	check(DeskClick.key() && DeskClick.armed && !out.length, "RECORD only waits: nothing is sent");
+	check(go({ op: "noteOn", t: 2, vel: 90, pitch: 5 }) === "noteOn" && DeskClick.armed, "a note that is no hit of the hand starts nothing");
+	DeskClick.hit(); { const m = DeskClick.before({ op: "noteOn", t: 2, vel: 90, pitch: 5, id: 9 });
+		check(m.op === "record" && m.t === 2 && m.vel === 90 && m.pitch === 5 && m.id === 9 && !DeskClick.armed, "the first hit: the recording, with the hit in it"); }
+	check(DeskClick.justRec(), "PLAY right after it leaves the recording alone");
+	check(go({ op: "noteOff", t: 2, pitch: 5 }) === "click:0", "its key up at once: the note ends a little later");
+	check(DeskClick.key() && DeskClick.key() && !DeskClick.armed, "RECORD twice: given up");
+	DeskClick.key(); check(go({ op: "stop" }) === "stop" && !DeskClick.armed, "STOP: given up");
+	DeskClick.key(); check(go({ op: "play" }) === "record", "PLAY while it waits: the recording starts without a hit");
+	f.playing = true; check(!DeskClick.key(), "while it plays RECORD records at once"); f.playing = false;
+	DeskClick.set("first", false); DeskClick.set("click", true); out.length = 0;
 	f.ready = false; DeskClick.even(); f.ready = true; DeskClick.even();
 	check(out.splice(0).length === 1, "a machine that starts again is told again");
 	DeskClick.set("click", false); DeskClick.set("count", false);
