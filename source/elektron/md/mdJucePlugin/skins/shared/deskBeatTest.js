@@ -97,6 +97,10 @@ const ops = m => m.sent.map(a => a.op).join(" ");
 	await Beat.newBeat(); await Beat.pick(0); await Beat.pick("empty"); await Beat.pick("same"); await Beat.pick("surprise"); await Beat.sounds(null, true);
 	check(said.join() === "0,both,empty,both,same,both,surprise,both", "the partner gets the same choice of sounds: " + said); heard.length = 1;
 	Beat.undo(); await sleep(150); while (m.undo && !Beat.undo()) m.ops.undo(); check(heard[1] === "undo", "its Undo as well"); await sleep(200); Beat.partner = null;
+	/* another project starts: a step in it with the same number is not the beat's */
+	const news = (undoCount, redoCount) => Beat.counted({ type: "machine", doc: { history: { undoCount, redoCount } } });
+	m = machine(); await Beat.newBeat(); news(1, 0); const mine = Beat.fresh(); news(0, 0); check(mine && !Beat.fresh() && !Beat.undo(), "a new project: Undo there knows nothing of the beat before it");
+	m = machine(); await Beat.newBeat(); news(1, 0); news(0, 1); news(1, 0); check(!!Beat.fresh(), "undone and done again: it still does");
 	if (failures) { console.log(`${failures} FAILED`); process.exit(1); }
 	console.log("deskBeatTest: all passed");
 })();

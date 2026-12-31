@@ -57,6 +57,7 @@ function inPage() {
 	const up = () => until(() => Pair.state.sides.every(s => s.up), 15000);
 	const send = (i, m) => F[i].evaluate(m => new Promise(ok => Bridge.send(m, { onResult: ok })), m);
 	const both = on => until(on => Pair.state.sides.every(s => s.playing === on), 5000, on);
+	const still = async () => { for (let n = 0; n < 60 && await F[0].evaluate(() => Beat.busy || Beat.partner.busy()); n++) await wait(100); };
 	const pat = (v, ms) => until(v => Pair.state.sides.every(s => s.pat === v), ms, v);
 	const front = i => p.evaluate(i => Pair.show(i), i);
 	const keyboard = () => p.evaluate(() => document.activeElement === document.querySelector("#editor-" + Pair.state.front));
@@ -200,7 +201,6 @@ function inPage() {
 
 	/* New beat and Duplicate: the same free pattern on both, each with a kit of its own, one Undo for both */
 	const made = i => F[i].evaluate(i => i ? { kit: S.kit, name: kDisp(S.kit), undo: HOST.history().undo } : { kit: currentKitSlot(), name: kDisp(currentKitSlot()), undo: V.undoCount }, i);
-	const still = async () => { for (let n = 0; n < 60 && await F[0].evaluate(() => Beat.busy || Beat.partner.busy()); n++) await wait(100); };
 	await still();
 	for (const [i, copy] of [[0, false], [1, true]]) {
 		await front(i); const from = (await st()).sides.map(s => s.pat), before = [await made(0), await made(1)];
@@ -662,6 +662,14 @@ function inPage() {
 	await send(1, { op: "select", p: 2, force: true }); await until(() => Pair.state.sides.every(s => s.pat === 2), 4000); await wait(300);
 	await p.close(); await open(""); await up(); ck("a pattern chosen just before the page closes is there again, on both", await until(() => Pair.state.sides.every(s => s.pat === 2), 6000), (await st()).sides.map(x => x.pat));
 	await wait(1500); ck("  and stays", (await st()).sides.every(x => x.pat === 2), (await st()).sides.map(x => x.pat));
+	/* Undo in a new project does not go to the old one's beat */
+	await front(0); await send(0, { op: "stop" }); await both(false);
+	{	for (const f of F) await f.evaluate(() => { window.__h = { undoCount: -1, redoCount: 0 }; Bridge.onMessage(m => { if (m.type === "machine" && m.doc.history) window.__h = m.doc.history; }); });
+		const undos = i => F[i].evaluate(() => __h.undoCount), forget = async () => (await Promise.all(F.map(f => f.evaluate(() => __h.undoCount + (__h.redoCount || 0))))).join(), fresh = async () => { await F[0].evaluate(() => { for (const a of MDMM_WEB.pair.apis()) a.load({ state: "", setup: {} }); });	/* New project */ await wait(1000); await until(() => Pair.state.sides.every(s => s.up && s.pat === 0), 8000); await wait(1500); };
+		await fresh(); await F[0].evaluate(() => Beat.newBeat()); await still(); await wait(1200); const at = (await st()).sides.map(s => s.pat), was = await forget(); await p.keyboard.press("Escape"); await wait(300);
+		await fresh(); const none = await forget(); await send(0, { op: "select", p: at[0], force: true }); await until(v => Pair.state.sides.every(s => s.pat === v), 4000, at[0]); await wait(900);
+		const got = []; for (const i of [0, 1]) { await front(i); const u = await undos(i); await send(i, i ? { op: "length", p: at[1], v: 24 } : { op: "trig", p: at[0], t: 5, s: 3, on: true }); await wait(1500); const n = await undos(i); await p.keyboard.press("Control+z"); await wait(1200); got.push([n - u, await undos(i) - u]); }
+		const end = (await st()).sides.map(s => s.pat); ck("Undo in a new project stays in its pattern", none === "0,0" && at[0] > 0 && end.join() === at.join() && got.every(g => g.join() === "1,0"), { at, was, none, got, end }); await front(0); }
 	/* the third walk of the review: a chain after Stop, the Monomachine's name of it, Undo beside a free LFO, MAIN */
 	await front(0); await send(0, { op: "stop" }); await both(false); await up();
 	for (const i of [0, 1]) for (const q of [84, 85, 86]) await send(i, { op: "length", p: q, v: 16 });

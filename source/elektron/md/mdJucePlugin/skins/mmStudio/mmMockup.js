@@ -2039,7 +2039,15 @@ const Beat = (() => {
 	/* the same pattern on the other machine has steps: its beat uses the kit here too, also when this machine is silent in it */
 	const elsewhere = p => !!partner?.has?.(p);
 
-	return { connect(h) { host = h; }, free, has, elsewhere, saveAs, bare: () => !!(host && host.bare?.()), say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, redo, at, follow,
+	/* another project (New, Open): its steps are counted from none, so what Undo and Redo knew of the beats before is over */
+	let total = 0;
+	function counted(m) {
+		if (m.type !== "machine" || !m.doc.history) return;
+		const n = (m.doc.history.undoCount || 0) + (m.doc.history.redoCount || 0);
+		if (!n && total && !busy) { last = saved = mend = next = null; before = []; gone = []; }
+		total = n;
+	}
+	return { connect(h) { host = h; if (typeof Bridge !== "undefined") Bridge.onMessage?.(counted); }, counted, free, has, elsewhere, saveAs, bare: () => !!(host && host.bare?.()), say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, redo, at, follow,
 		get waiting() { return wait ? wait.to : null; }, get busy() { return busy; }, get on() { return !!host; }, set partner(p) { partner = p; }, get partner() { return partner; }, nextFree, freeKit, kitNameFor, patName };
 })();
 if (typeof module !== "undefined") module.exports = { Beat };
