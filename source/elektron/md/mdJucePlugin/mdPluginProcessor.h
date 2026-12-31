@@ -233,6 +233,7 @@ namespace mdJucePlugin
 	    pluginLib::Controller* createController() override;
 		// Always false: the pluginLib translator is never made (MIDI Learn is the session's and the LearnRouter's)
 		bool usesMidiLearn() const override;
+		bool machineStateExpected() const override { return machineFacts().kind != MachineFacts::Kind::Native; }	// ours is in the editor's chunks
 		void saveChunkData(baseLib::BinaryStream& _stream) override;
 		void loadChunkData(baseLib::ChunkReader& _reader) override;
 		bool loadCustomData(const std::vector<uint8_t>& _sourceBuffer) override;

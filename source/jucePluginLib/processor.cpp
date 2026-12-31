@@ -366,14 +366,17 @@ namespace pluginLib
 					std::lock_guard lock(m_lastGoodMutex);
 					buffer = m_lastGoodMachineState;
 				}
-				const char* const what = buffer.empty()
-					? "no earlier state to keep, the machine chunk is left out"
-					: "the last good state is saved instead";
-				// stderr is the boot/page log (and the log file of a debug host); not LOGF: its logger thread is never
-				// joined and ends a process that exits while it runs
-				const std::string text = std::string("SAVE FAILED: the machine state could not be captured; ") + what;
-				std::fprintf(stderr, "[plugin] %s\n", text.c_str());
-				juce::Logger::writeToLog(text);
+				if(machineStateExpected())
+				{
+					const char* const what = buffer.empty()
+						? "no earlier state to keep, the machine chunk is left out"
+						: "the last good state is saved instead";
+					// stderr is the boot/page log (and the log file of a debug host); not LOGF: its logger thread is never
+					// joined and ends a process that exits while it runs
+					const std::string text = std::string("SAVE FAILED: the machine state could not be captured; ") + what;
+					std::fprintf(stderr, "[plugin] %s\n", text.c_str());
+					juce::Logger::writeToLog(text);
+				}
 			}
 			if(!buffer.empty())
 			{

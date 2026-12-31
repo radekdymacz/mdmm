@@ -62,7 +62,7 @@ namespace mdJucePlugin
 		mmDesk::Telemetry readTelemetry();
 		bool readWorkingKit(Bytes& _region);
 		// What the device says about the firmware (the start screen is the adapter's fact, from telemetry).
-		deskCore::LifeFacts::Probe probe() const;
+		deskCore::LifeFacts::Probe probe();
 		// The firmware's LCD, 128 x 64, one bit a pixel, rows of 16 bytes (MSB left).
 		bool readLcd(std::vector<uint8_t>& _bits) const;
 
@@ -73,6 +73,7 @@ namespace mdJucePlugin
 		void drainParameterChanges(const std::function<void(uint8_t, uint8_t, uint8_t, uint8_t)>& _visit);
 
 	private:
+		deskCore::LifeFacts::Probe look() const;
 		void onDeviceSysex(const synthLib::SysexBuffer& _message);
 		bool pressNativeKeys(const std::vector<mmDesk::Key>& _keys) const;
 		pluginLib::Parameter* parameter(uint8_t _track, uint8_t _page, uint8_t _index) const;
@@ -92,6 +93,7 @@ namespace mdJucePlugin
 		bool m_handlesKnown = false;
 		uint32_t m_workingKitSequence = 0;
 		const void* m_workingKitSource = nullptr;
+		deskCore::LifeFacts::Probe m_probed = deskCore::LifeFacts::Probe::Loading;
 		mutable uint64_t m_nativeSeen = 0;		// our own engine's device and epoch (mdNativeDevice.h), as the desk last read it
 		mutable uint64_t m_nativeEpoch = 0;
 		std::shared_ptr<MmStudioLink*> m_alive;

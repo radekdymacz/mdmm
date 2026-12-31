@@ -208,7 +208,7 @@ int main(const int _argc, char** _argv)
 		juce::ScopedJuceInitialiser_GUI juce;
 		juce::MemoryBlock saved;
 		int p = -1, k = -1;
-		std::string pattern, kit;
+		std::string pattern, kit, working;
 		{
 			App a(root, nullptr);
 			check(until([&] { return a.ready() && a.number("pattern") >= 0 && a.number("kit") >= 0
@@ -264,6 +264,10 @@ int main(const int _argc, char** _argv)
 				pattern = elektronData::json::write(*a.doc("pattern", p));
 				kit = elektronData::json::write(*a.doc("kit", k));
 				check(a.doc("pattern", p)->find("more") != nullptr, "the pattern has track 12");
+				check(a.done("{\"op\":\"param\",\"id\":6,\"t\":0,\"page\":0,\"i\":0,\"v\":77" + slot("k", k) + "}"), "a value changed after it, not saved in the kit");
+				pump(1500);
+				working = elektronData::json::write(*a.doc("workingKit", 0));
+				check(working != kit, "the kit that plays has it");
 				a.host().getStateInformation(saved);	// what the app writes when it closes
 			}
 		}
@@ -273,6 +277,7 @@ int main(const int _argc, char** _argv)
 			check(until([&] { return b.ready() && b.number("pattern") == p && b.doc("pattern", p) && b.doc("kit", k); }, 30000), "opened again: the same pattern");
 			check(elektronData::json::write(*b.doc("pattern", p)) == pattern, "with the same content, track 12 too");
 			check(elektronData::json::write(*b.doc("kit", k)) == kit, "and the same kit");
+			check(until([&] { const auto* w = b.doc("workingKit", 0); return w && elektronData::json::write(*w) == working; }, 5000), "the page shows the kit that plays, with the value that was not saved");
 			const auto loud = b.heard({g_t12});
 			check(loud > 0.01f, "track 12 alone is heard again: " + std::to_string(loud));
 			check(b.heard({}) < 0.001f, "all muted: silence");
