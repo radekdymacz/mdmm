@@ -14,6 +14,7 @@ const thread = { busy: 0, from: 0, share: 0, n: 0 };
 registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 	constructor({ processorOptions: o }) {
 		super();
+		this.reserve = o.reserve || 1;	/* the phone's blocks are shorter: voices are given up earlier there */
 		this.queue = [];	/* what came before the module was ready */
 		this.quanta = 0;
 		this.unseen = false;	/* the page still works on the last facts */
@@ -101,7 +102,7 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 		l.busy += now - t0; l.part += now - t0;
 		thread.busy += now - t0;
 		if (now - thread.from >= GUARD_MS) { thread.share = now - thread.from < 4 * GUARD_MS ? thread.busy / (now - thread.from) : 0; thread.busy = 0; thread.from = now; thread.n++; }
-		if (this.guarded !== thread.n) { this.guarded = thread.n; this.m._mdmm_machine_load(thread.share); }
+		if (this.guarded !== thread.n) { this.guarded = thread.n; this.m._mdmm_machine_load(Math.min(1, thread.share * this.reserve)); }
 		if (now - l.partFrom >= LOAD_PART_MS) { l.worst = Math.max(l.worst, l.part / (now - l.partFrom)); l.part = 0; l.partFrom = now; }
 		if (now - l.from < LOAD_MS) return;
 		this.port.postMessage({ load: l.busy / (now - l.from), worst: Math.min(1, l.worst) });
