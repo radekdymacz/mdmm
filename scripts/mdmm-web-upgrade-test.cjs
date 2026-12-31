@@ -42,8 +42,9 @@ const watch = (p, w) => { p.on("console", m => { if ((m.type() === "error" || /p
 			ck("old page again: the work is still there", !e0.length && !e1.length, [e0.slice(0, 4), e1.slice(0, 4)]);
 			await p.close(); dir = NEW; await open("new pair, sounds"); await p.mouse.click(700, 5); await p.evaluate(() => Pair.show(1)); await p.waitForTimeout(400);
 			const kk = (await read())[1].kit, made = []; for (const group of ["pads", "brass", "plucks", "keys", "organs", "leads", "bass"]) {
-				const a = await send(1, { op: "soundMake", k: kk, t: 0, group, seed: 11 }); await p.waitForTimeout(500); await F[1].evaluate(() => Bridge.send({ op: "noteOn", vel: 100, t: 0, pitch: 60 })); await p.waitForTimeout(350);
-				made.push([group, a.ok, +(await p.evaluate(() => __level())).toFixed(3)]); await F[1].evaluate(() => Bridge.send({ op: "noteOff", t: 0, pitch: 60 })); await p.waitForTimeout(300); }
+				const a = await send(1, { op: "soundMake", k: kk, t: 0, group, seed: 11 }); await p.waitForTimeout(500); await F[1].evaluate(() => Bridge.send({ op: "noteOn", vel: 100, t: 0, pitch: 60 })); let top = 0;	/* plucks are over soon, others come slowly */
+				for (let n = 0; n < 5; n++) { await p.waitForTimeout(280); top = Math.max(top, await p.evaluate(() => __level())); }
+				made.push([group, a.ok, +top.toFixed(3)]); await F[1].evaluate(() => Bridge.send({ op: "noteOff", t: 0, pitch: 60 })); await p.waitForTimeout(300); }
 			ck("a new sound of each group is taken and heard", made.every(x => x[1] && x[2] > 0.01 && x[2] <= 1), made); await p.waitForTimeout(1500); await p.screenshot({ path: D + "/pair-sounds.png" }); await c.close();
 		}
 		{	/* phone */
