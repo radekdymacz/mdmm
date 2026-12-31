@@ -152,8 +152,10 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - Meters (`Meters` in `phoneUi.js`): Mix asks the machine in view for `mixLevels` and draws `tracks`; the ROM sends none, so none show.
 - Export as WAV (`Wav` in `phoneFiles.js`): a sheet in Files on `page/mdmmRender.js`. It goes on while the sheet is closed. The ready
   file waits for a tap, because an iPhone opens its share sheet only on one. `Wav.old`: the beat is another one than in
-  the ready file; the sheet says so. The Solo key's solo stays on other pages (an S on the Mix tab), and the own mutes come back
-  if the page is closed meanwhile (`Mutes.back`).
+  the ready file; the sheet says so. The Solo key's solo stays on other pages (an S on
+  the Mix tab) and in the project, as the computer's page keeps it (`soloSet`, `setup.solo`). A machine without a solo track is
+  silenced at its output (`hush`), so its own mutes stay. A song's row brings its mutes: they become the own ones, and the solo is
+  laid over them a moment after the row's first step (`Mutes.row`).
 - As an app: Safari on an iPhone gives a page the whole screen only from the home screen (Share, Add to Home Screen), where it keeps
   its own work, apart from Safari's. The icon and the tags are in the page; no manifest is needed. To start **without a network** a site
   serves `phone-sw.js` beside the page, puts `<meta name="mdmm-offline" content="1">` in its head, and allows it in its policy

@@ -2877,7 +2877,10 @@ void modulators()
 	msg(R"({"op":"soloSet","id":2,"tracks":[4,1],"mutes":[0,7]})");
 	check(last("result")->find("ok")->asBool() && saved.find("solo") && list(saved.find("solo"), "tracks") == std::vector<int>{1, 4}
 		&& list(saved.find("solo"), "mutes") == std::vector<int>{0, 7} && sources(saved) == 1, "soloSet: kept with the project, sorted, the modulators beside it");
-	msg(R"({"op":"soloSet","id":3,"tracks":[1,12]})");
+	msg(R"({"op":"soloSet","id":3,"tracks":[4,12,21],"mutes":[13]})");
+	check(last("result")->find("ok")->asBool() && list(saved.find("solo"), "tracks") == std::vector<int>{4, 12, 21}, "T7 to T16 are kept with the solo too");
+	msg(R"({"op":"soloSet","id":3,"tracks":[4,1],"mutes":[0,7]})");
+	msg(R"({"op":"soloSet","id":3,"tracks":[1,22]})");
 	check(!last("result")->find("ok")->asBool() && list(saved.find("solo"), "tracks") == std::vector<int>{1, 4}, "a track out of range changes nothing");
 	msg(R"({"op":"modSet","id":4,"doc":{"schema":"mm-desk/modulators","version":1,"sources":[],"links":[]}})");
 	check(sources(saved) == 0 && list(saved.find("solo"), "tracks") == std::vector<int>{1, 4}, "a modulator change keeps the solo in the setup");

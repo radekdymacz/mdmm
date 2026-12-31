@@ -234,6 +234,7 @@ class Machine {
 			case "samples": D.samples = m.doc; break;
 			case "reset": Object.assign(D, { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} }); break;
 			case "telemetry": { D.telemetry = m; this.on.tick(this, m); break; }
+			case "solo": this.on.solo(this, m); break;
 			case "mixLevels": this.on.levels(this, m.tracks); break;
 			case "result": {
 				const r = this.results.get(m.id);
@@ -260,6 +261,7 @@ class Machine {
 		const n = t => typeof t === "number" && t > 5 ? t + 6 : t, o = { ...m };
 		if ("t" in o) o.t = n(o.t);
 		if (Array.isArray(o.to)) o.to = o.to.map(n);
+		if (o.op === "soloSet") { o.tracks = o.tracks.map(n); o.mutes = o.mutes.map(n); }
 		if (o.op === "params") o.values = o.values.map(([t, ...r]) => [n(t), ...r]);
 		if (o.op === "trigPos") o.v = n(o.v);
 		return o;

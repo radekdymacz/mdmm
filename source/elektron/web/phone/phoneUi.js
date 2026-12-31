@@ -32,8 +32,8 @@ const landscape = () => innerWidth > innerHeight && innerHeight <= 560;
 /* choices that stay between visits (the music itself: phoneHost.js) */
 const Choices = {
 	keys: ["tr", "sec", "view", "way", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "arpWay", "rate", "oct"],
-	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; if (k.wav) U.wav = k.wav; if (k.solo) U.soloWas = k.solo; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
-	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, wav: U.wav, solo: Mutes.base ? [...Mutes.base] : U.soloWas, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
+	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; if (k.wav) U.wav = k.wav; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
+	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, wav: U.wav, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
 };
 
 /* ---------- the screen ---------- */
@@ -129,6 +129,7 @@ const Meters = {
 	},
 	hear(m, tracks) {
 		if (this.who < 0 || machines[this.who] !== m || !tracks) return;
+		if (m.quiet) tracks = tracks.map(() => -96);
 		this.at = performance.now(); this.to = tracks; tracks.forEach((x, t) => { if (!(this.db[t] >= x)) this.db[t] = x; });
 		if (!this.frame) { this.last = this.at; this.frame = requestAnimationFrame(() => this.draw()); }
 	},
@@ -170,7 +171,7 @@ ${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="E
 /* ---------- what moves with the music ---------- */
 let lastStep = -1, stepAt = 0;
 function live(again) {
-	Meters.want(); if (U.soloWas) Mutes.back();
+	Meters.want(); Mutes.watch();
 	const d = D(), st = d.step, s = S();
 	if (!Lcd.text) {
 		const ps = $("#lcd .ps"), t = st < 0 ? "--.--" : String((st >> 4) + 1).padStart(2, "0") + "." + String((st & 15) + 1).padStart(2, "0");
@@ -214,7 +215,7 @@ function rolling(run) {
 /* a new step: the tracks that play on it light up */
 function onStep(m, t) {
 	const i = machines.indexOf(m), d = models[i];
-	Sync.row(d, t.playing && d.songMode ? t.songRow : -1);
+	Sync.row(d, t.playing && d.songMode ? t.songRow : -1); Mutes.row(i, t.playing && d.songMode ? t.songRow : -1);
 	const st = t.playing ? t.step : -1;
 	if (m.wasStep === st && m.wasOn === t.playing) return;
 	if (m.wasOn !== t.playing) paint();
@@ -479,7 +480,7 @@ function quiet() {
 	Arp.stop(); Bend.end(); clearInterval(Touch.xyTimer); clearTimeout(Touch.stepTimer);
 	Touch.pads.clear(); Touch.grid.clear();
 	/* a key held alone ends; what the Solo key chose stays until that key is tapped again */
-	if (!Mutes.base) U.soloKey = false; else if (U.soloKey) Lcd.letGo(); else Mutes.end();
+	if (!Mutes.solo.size) U.soloKey = false; else if (U.soloKey) Lcd.letGo(); else Mutes.end();
 }
 /* a held pad pushed sideways turns the two values chosen on Move, for as long as the finger is there */
 const Bend = {

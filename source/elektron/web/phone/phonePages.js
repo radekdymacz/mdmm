@@ -18,7 +18,7 @@ const Pages = {
 		return `${back}<div class="glass cap row" style="min-width:0;overflow:hidden">${btn("prev", "", ico(K.left, 18), "ar c", "Previous track")}<button type="button" class="who c" data-g="pads1" data-t="${s.tr}" aria-label="Play ${esc(d.machine(s.tr))}">${ico(d.icon(s.tr), 24, 1.6, 24)}<span><b role="heading" aria-level="1">${title}</b><span>${s.tr + 1} ${esc(d.machine(s.tr))}</span></span></button>${btn("next", "", ico(K.right, 18), "ar c", "Next track")}</div>${cap}`;
 	},
 	wideMach() { return ["MD", "MM"].map((n, i) => btn("mach", i, n, "wm" + (U.mach === i ? " on" : ""), NAMES[i], `aria-pressed="${U.mach === i}"`)).join(""); },
-	tabs() { return [["play", "Play"], ["seq", "Sequencer"], ["sound", "Sound"], ["mix", "Mix"], ["song", "Song"]].map(([id, n]) => btn("top", id, `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${TABICON[id]}" fill="currentColor"/></svg><span>${n}</span>${id === "mix" && Mutes.base && U.soloKey ? '<i class="so" aria-label="Solo is on">S</i>' : ""}`, U.top === id ? "on" : "", "", U.top === id ? 'aria-current="page"' : "")).join(""); },
+	tabs() { return [["play", "Play"], ["seq", "Sequencer"], ["sound", "Sound"], ["mix", "Mix"], ["song", "Song"]].map(([id, n]) => btn("top", id, `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${TABICON[id]}" fill="currentColor"/></svg><span>${n}</span>${id === "mix" && Mutes.solo.size && U.soloKey ? '<i class="so" aria-label="Solo is on">S</i>' : ""}`, U.top === id ? "on" : "", "", U.top === id ? 'aria-current="page"' : "")).join(""); },
 
 	/* ---- Play ---- */
 	padKeys() {
@@ -159,12 +159,12 @@ const Pages = {
 	/* ---- Mix ---- */
 	mix() { return seg("mixTab", [["levels", "Levels"], ["mutes", "Mutes"]], U.mix, "sm") + (U.mix === "mutes" ? Mutes.html() : this.levels()); },
 	levels() {
-		const d = D(), s = S(), mute = d.muted(s.tr);
+		const d = D(), s = S(), mute = Mutes.mine(U.mach, s.tr);
 		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), cls: d.unused(t) ? "idle" : "", tap: "none", attr: `data-lev="${t}"`, mt: d.unused(t) ? null : t, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)"><span class="no"><b>${t + 1}</b>${d.unused(t) ? "" : ico(d.icon(t), 22, 1.5, 24)}</span>${esc(d.unused(t) ? "" : innerHeight <= 700 ? d.short(t) : d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
 		return `<div class="fill" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pads}</div><div class="keys fix">${btn("mute", "", ico(K.mute) + (mute ? "Unmute" : "Mute"), "key big soft" + (mute ? " on" : ""), "", `aria-pressed="${mute}"`)}${btn("page", "chan", ico(K.edit) + "Channel", "key big soft")}${btn("page", "master", ico(d.mm ? K.h : K.verb) + (d.mm ? "Routing" : "Master"), "key big soft")}</div><div class="keys fix">${NAMES.map((n, i) => btn("quiet", i, ico(U.quiet[i] ? K.mute : K.vol, 18) + n, "op both" + (U.quiet[i] ? " off" : ""), U.quiet[i] ? `${n} is silent, tap to hear it` : `${n} is heard, tap to silence it`, `aria-pressed="${!U.quiet[i]}"`)).join("")}</div>`;
 	},
 	chan() {
-		const d = D(), s = S(), t = s.tr, /* one name and one order for these values in every version */ list = d.mm ? [[13, "Volume", K.vol], [14, "Pan", K.h], [12, "Drive", K.drive], [28, "Delay", K.echo]] : [[17, "Volume", K.vol], [18, "Pan", K.h], [16, "Drive", K.drive], [19, "Delay", K.echo], [20, "Reverb", K.verb]], mute = d.muted(t);
+		const d = D(), s = S(), t = s.tr, /* one name and one order for these values in every version */ list = d.mm ? [[13, "Volume", K.vol], [14, "Pan", K.h], [12, "Drive", K.drive], [28, "Delay", K.echo]] : [[17, "Volume", K.vol], [18, "Pan", K.h], [16, "Drive", K.drive], [19, "Delay", K.echo], [20, "Reverb", K.verb]], mute = Mutes.mine(U.mach, t);
 		return `<div class="fill" style="display:grid;grid-template-columns:repeat(${d.mm ? 2 : 3},minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pad(`l.${t}`, { n: "Level", html: `<span style="display:flex;flex-direction:column;gap:5px">${ico(K.trig, 24)}Level</span>` })}${list.filter(([p]) => d.name(t, p)).map(([p, n, ic]) => pad(`p.${t}.${p}`, { n, html: `<span style="display:flex;flex-direction:column;gap:5px">${ico(ic, 24)}${n}</span>` })).join("")}${btn("mute", "", ico(K.mute, 24) + (mute ? "Unmute" : "Mute"), "key soft" + (mute ? " on" : ""), "", `style="height:auto;font-size:17px${d.mm ? "" : ";grid-column:span 3"}" aria-pressed="${mute}"`)}</div>`;
 	},
 	master() {
@@ -327,7 +327,7 @@ const Acts = {
 	/* the display: its tempo opens Tempo, its pattern Patterns, its kit Kits */
 	display(v, el, e) { const q = e && e.clientX && [...el.querySelectorAll("[data-d]")].find(x => { const r = x.getBoundingClientRect(); return e.clientX > r.left - 6 && e.clientX < r.right + 6 && e.clientY > r.top - 4 && e.clientY < r.bottom + 4; }); if (q) { U.drawer = q.dataset.d; U.saveAs = false; } Acts.sheet("pattern"); },
 	top(v) { U.from = ""; const T = TOPS, a = T.indexOf(U.top), b = T.indexOf(v), was = U.page; U.top = v; go("", null, was ? "out" : a === b ? null : b > a ? "left" : "right"); },
-	mach(v) { if (+v === U.mach) return; U.from = ""; quiet(); Keep.drop(); U.mach = +v; const beat = U.sheet === "beat"; go("", null, +v ? "left" : "right"); mc().sound(); if (beat) { U.sheet = "beat"; paint(); } if (U.quiet[U.mach]) say(`${NAMES[U.mach].toUpperCase()} IS SILENT, SEE MIX`); },
+	mach(v) { if (+v === U.mach) return; U.from = ""; quiet(); Keep.drop(); U.mach = +v; const beat = U.sheet === "beat"; go("", null, +v ? "left" : "right"); mc().sound(); if (beat) { U.sheet = "beat"; paint(); } if (Mutes.out(U.mach)) Mutes.say(); else if (U.quiet[U.mach]) say(`${NAMES[U.mach].toUpperCase()} IS SILENT, SEE MIX`); },
 	back() { go(UP[U.page]); }, prev() { nextTrack(-1); }, next() { nextTrack(1); },
 	page(v) { go(v, v === "sound" && S().sec === "lfo" ? {} : null); },
 	flag(v) { const s = S(); s[v] = !s[v]; if (v === "hex") Pages.size = {}; if (v === "arp" && !s.arp) Arp.stop(); Choices.save(); paint(); say({ roll: s.roll ? "HOLD A PAD TO ROLL" : "ROLL OFF", bend: s.bend ? "PUSH A HELD PAD SIDEWAYS" : "BEND OFF", hex: s.hex ? "HEXAGONS" : "SQUARES", arp: s.arp ? "ARP ON" : "ARP OFF" }[v]); },
@@ -355,7 +355,7 @@ const Acts = {
 	moveRec() { const s = S(), on = recording(); s.rec = !on; if (!on && !D().playing) transport(true); Take.last = 0; paint(); say(on ? "RECORDING OFF" : "MOVE TO RECORD"); },
 	addNote(v, el, e) { const r = el.getBoundingClientRect(), d = D(), s = S(), st = clamp(Math.floor((e.clientX - r.left) / 30), 0, d.len - 1), n = Pages.TOP - Math.floor((e.clientY - r.top) / 28), old = d.stepAt(s.tr, st), g = mc().gesture(); const chord = s.chord && old && old.n ? [...old.n, n] : [n]; const q = d.notes(s.tr).find(x => x.s === st); if (q && q.off >= 0 && !s.chord) d.setStep(s.tr, q.off, null, g); d.putNote(s.tr, st, chord, q && s.chord ? q.len : 2, g); s.note = { s: st, i: chord.length - 1 }; hearNote(s.tr, n); say(`${noteName(n)} STEP ${st + 1}`); },
 	dropNote() { const d = D(), s = S(), q = s.note && d.notes(s.tr).find(x => x.s === s.note.s && x.i === s.note.i); if (q) d.dropNote(s.tr, q, mc().gesture()); s.note = null; paint(); }, openStep(v) { U.from = U.top; U.top = "sound"; const n = +v; go("", { at: n, bar: n >> 4, sec: Pages.stepSec(S()) }); say(`STEP ${n + 1}: DRAG TO LOCK`); },
-	mute() { const s = S(), d = D(); Wav.muted++; d.mute(s.tr, !d.muted(s.tr)); }, muteT(v) { const d = D(); d.mute(+v, !d.muted(+v)); }, track(v) { const s = S(); U.from = ""; s.tr = +v; s.lane = s.sel = -1; s.at = -1; s.note = null; s.trail = []; if (!D().playing) hear(+v); paint(); },
+	mute() { Mutes.mark(U.mach, S().tr); }, muteT(v) { Mutes.mark(U.mach, +v); }, track(v) { const s = S(); U.from = ""; s.tr = +v; s.lane = s.sel = -1; s.at = -1; s.note = null; s.trail = []; if (!D().playing) hear(+v); paint(); },
 	view(v) { S().view = v; Choices.save(); paint(); }, way(v) { quiet(); S().way = v; Choices.save(); paint(); }, drawer(v) { U.drawer = v; U.saveAs = false; paint(); }, kits(v) { S().kits = +v; paint(); },
 	/* Sound: a step to lock, the same one again (or Done) for the whole sound */
 	at(v) { const s = S(), n = +v; if (n < 0 && U.from === "seq") { s.at = -1; U.from = ""; U.top = "seq"; go("", null, "right"); return; } s.at = n === s.at ? -1 : n; paint(); say(s.at < 0 ? "THE WHOLE SOUND" : D().mm || D().marks(s.tr).trig.has(n) ? `STEP ${n + 1}: DRAG TO LOCK` : `STEP ${n + 1} HAS NO TRIG. TAP TRIG`); },
@@ -386,7 +386,7 @@ const Acts = {
 	copyPat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patCopy", p }).then(r => { if (r.ok) say(patName(p) + " COPIED"); }); U.menu = false; paint(); }, pastePat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patPaste", p }).then(r => { if (r.ok && r.note) say(`PASTED IN ${patName(p)}${U.sync ? `, ${NAMES[U.mach].toUpperCase()}` : ""}`); }); U.menu = false; paint(); }, clearPat(v) { const p = v ? +v : D().chosen; mc().send({ op: "patClear", p }).then(r => { if (r.ok && r.note) say(patName(p) + " CLEARED. UNDO BRINGS IT BACK"); }); Acts.menu(); },
 	random() { const d = D(), t = S().tr, sec = Pages.stepSec(S()); d.setMany(d.places(t, sec).filter(p => p >= 0 && !["VOL", "PAN", "LEV"].includes(d.name(t, p))).map(p => [t, p, Math.floor(Math.random() * 128)]), mc().gesture()).then(() => { hear(t); say("RANDOMISED"); }); Acts.menu(); },
 	/* one machine alone: the other plays on, silent */
-	quiet(v) { const i = +v; U.quiet[i] = !U.quiet[i]; if (U.quiet[i] && U.quiet[1 - i]) U.quiet[1 - i] = false; machines.forEach((m, j) => m.hush(U.quiet[j])); Choices.save(); paint(); say(U.quiet[i] ? `ONLY THE ${NAMES[1 - i].toUpperCase()}` : "BOTH MACHINES HEARD"); },
+	quiet(v) { const i = +v; U.quiet[i] = !U.quiet[i]; if (U.quiet[i] && U.quiet[1 - i]) U.quiet[1 - i] = false; Mutes.hush(); Choices.save(); paint(); say(U.quiet[i] ? `ONLY THE ${NAMES[1 - i].toUpperCase()}` : "BOTH MACHINES HEARD"); },
 	sync() { U.menu = false; Sync.set(!U.sync); },
 	keep() { Keep.take(); },
 	/* an answer to what the machine asked: the alternative's own commands first, then the command again, forced */
@@ -413,7 +413,7 @@ Pages.newRow = (p, d = D()) => { const x = d.d.patterns[p], len = x ? x.length :
 	Choices.load();
 	if (/#mm/i.test(location.hash)) U.mach = 1; else if (/#md/i.test(location.hash)) U.mach = 0;
 	const on = {
-		tick: onStep, levels: (m, l) => Meters.hear(m, l), say: (t, m) => { if (!m || m === mc()) say(Words.short(String(t)).toUpperCase()); },
+		tick: onStep, levels: (m, l) => Meters.hear(m, l), solo: (m, x) => Mutes.take(m, x), say: (t, m) => { if (!m || m === mc()) say(Words.short(String(t)).toUpperCase()); },
 		ask: (m, q) => { if (m !== mc() && U.sheet === "ask") return; askFirst(m, q); },
 		fail: t => { const b = $("#boot"); b.classList.remove("gone"); b.innerHTML = `<p></p><button type="button">Load again</button>`; b.querySelector("p").textContent = t; b.onclick = () => location.reload(); },
 		change: m => { Sync.changed(); if (m === mc()) paint(); }

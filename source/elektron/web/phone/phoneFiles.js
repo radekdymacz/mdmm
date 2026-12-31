@@ -59,7 +59,7 @@ const Wav = {
 	get kind() { return this.what || (D().songMode && D().rows.length ? "song" : "pattern"); },
 	job() {
 		const o = this.o, what = this.kind;
-		return { machines: models.map((d, i) => ({ name: ["MD", "MM"][i], mono: d.mm, bpm: d.bpm, gain: U.quiet[i] || machines[i].kept.gain <= -60 ? 0 : Math.pow(10, machines[i].kept.gain / 20),
+		return { machines: models.map((d, i) => ({ name: ["MD", "MM"][i], mono: d.mm, bpm: d.bpm, gain: machines[i].quiet || machines[i].kept.gain <= -60 ? 0 : Math.pow(10, machines[i].kept.gain / 20),
 			pattern: d.now, song: d.songSlot, rows: (d.d.songs[d.songSlot] || { rows: [] }).rows, patterns: p => d.d.patterns[p] })), lead: U.mach, what, times: o.times, apart: o.apart, end: o.ends[what] };
 	},
 	set(x) { if (this.at) return; U.wav = { ...this.o, ...x }; this.made = null; this.bad = ""; Choices.save(); paint(); },
@@ -85,7 +85,7 @@ Object.assign(Acts, {
 Tools.sheets.wav = () => {
 	const o = Wav.o, what = Wav.kind, job = Wav.job(), len = Render.length(job), row = (n, a, l, on) => `<div class="wv"><span>${n}</span>${seg(a, l, on, "sm")}</div>`, sec = Math.round(len / 44100), old = Wav.old, each = job.machines.filter(m => m.gain).length > 1;
 	return ["Export as WAV", `<div class="wvs${Wav.at ? " busy" : ""}">${row("What", "wavWhat", [["pattern", Render.title({ ...job, what: "pattern" }).split(" ")[0]], ["song", "The song"]], what)}${what === "pattern" ? row("Times", "wavTimes", [1, 2, 4, 8].map(n => [n, "× " + n]), o.times) : ""}${each ? row("Files", "wavApart", [["0", "Both in one"], ["1", "Each alone"]], o.apart ? "1" : "0") : ""}${row("End", "wavEnd", [["loop", "Loop"], ["ring", "Ring out"]], o.ends[what])}</div>`
-		+ (Wav.bad ? `<p class="bad" role="alert">${esc(Wav.bad)}</p>` : `<p>${!len ? "The song has no rows yet." : Wav.made ? Wav.made.map(f => esc(f.name)).join("<br>") + (old ? "<br>Made before your last change." : "") : `${esc(Render.title(job))}, ${sec > 59 ? Math.floor(sec / 60) + " min " : ""}${sec % 60} s. What you hear now, 44.1 kHz, 24 bit.`}</p>`)
+		+ (Wav.bad ? `<p class="bad" role="alert">${esc(Wav.bad)}</p>` : `<p>${!len ? "The song has no rows yet." : Wav.made ? Wav.made.map(f => esc(f.name)).join("<br>") + (old ? "<br>Made before your last change." : "") : `${esc(Render.title(job))}, ${sec > 59 ? Math.floor(sec / 60) + " min " : ""}${sec % 60} s. What you hear now, 44.1 kHz, 24 bit.${what === "song" && Mutes.solo.size ? " A song has its rows' mutes, not the solo." : ""}`}</p>`)
 		+ (Wav.at ? `<div class="keys"><span class="op wp" role="progressbar" aria-valuenow="${Math.floor(Wav.part * 100)}"><i style="width:${(Wav.part * 100).toFixed(0)}%"></i><b>${Math.floor(Wav.part * 100)} %</b></span>${btn("wavStop", "", "Cancel", "op")}</div>`
 			: `<div class="keys">${Wav.made ? btn("wavShare", "", ico(K.save, 20) + (Wav.share ? "Share" : "Save") + (old ? " the old one" : ""), old ? "op" : "op on") + btn("wavMake", "", old ? "Export" : "Make again", old ? "op on" : "op") : btn("wavMake", "", "Export", "op on", "", len ? "" : "disabled")}</div>`)];
 };

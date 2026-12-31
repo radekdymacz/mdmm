@@ -6424,7 +6424,7 @@
         },
         {
           "type": "object",
-          "description": "setup: the page's solo (the tracks soloed, 0-11) and the mutes the person had before it, kept with the project; the plug-in says them again as {\"type\":\"solo\"}",
+          "description": "setup: the page's solo (the tracks soloed: 0-11, and 12-21 for T7-T16) and the mutes the person had before it, kept with the project; the plug-in says them again as {\"type\":\"solo\"}",
           "required": ["op", "tracks"],
           "properties": {
             "op": {

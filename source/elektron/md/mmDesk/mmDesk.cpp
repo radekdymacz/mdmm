@@ -128,7 +128,7 @@ namespace mmDesk
 	void Desk::setSolo(const Value& _message)
 	{
 		std::vector<std::string> errors;
-		if(const auto solo = deskCore::solo::fromJson(_message.find("tracks"), _message.find("mutes"), 12, errors, "$"))
+		if(const auto solo = deskCore::solo::fromJson(_message.find("tracks"), _message.find("mutes"), g_mmSetupSpec.tracks, errors, "$"))
 		{
 			if(m_solo != *solo)
 			{
