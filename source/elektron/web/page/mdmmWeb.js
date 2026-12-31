@@ -303,6 +303,21 @@
 	const Keep = {
 		on: true, setup: null, state: null, gain: 0, midi: false, midiOut: "", wav: null, timer: 0, askedAt: 0, playing: false, wanted: [],
 		db: null,
+		/* the chosen pattern on its own, kept at once: the state with it comes seconds later. at: what the last visit left, until the
+		   machine has its state back; then the pattern is chosen again if it is not the state's */
+		at: null, pattern: null, back: false,
+		follow(d) {
+			const p = d.pattern && d.pattern.current;
+			if (p == null || !started || d.lifecycle !== "ready" || !d.input) return;
+			if (!this.back) {
+				this.back = true; const want = this.at; this.at = null;
+				const moving = (W.mono ? d.song && d.song.songMode : d.songMode) || d.desk && d.desk.chain && d.desk.chain.active;
+				if (this.on && this.state && want != null && want !== p && !moving) { this.pattern = want; toTheDesk([{ op: "select", p: want, force: true }]); return; }
+			}
+			if (p === this.pattern) return;
+			this.pattern = p;
+			if (this.db && this.on) try { this.db.transaction("kept", "readwrite").objectStore("kept").put(p, this.name + " pattern"); } catch (e) { console.warn("[desk] not kept:", e); }
+		},
 		name: W.name,	/* a page with the originals' data keeps its own work: pages opened from files share one store, and another page's work would hide its songs */
 		async open() {
 			try {
@@ -311,7 +326,8 @@
 					r.onupgradeneeded = () => r.result.createObjectStore("kept");
 					r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 				});
-				const k = await new Promise((ok, no) => { const r = this.db.transaction("kept").objectStore("kept").get(this.name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+				const get = key => new Promise((ok, no) => { const r = this.db.transaction("kept").objectStore("kept").get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+				const k = await get(this.name); this.at = await get(this.name + " pattern");
 				if (!k) return;
 				this.on = k.on !== false; this.gain = k.gain || 0; this.midi = !!k.midi; this.midiOut = k.midiOut || ""; this.wav = k.wav || null; midi.off = new Set(k.midiOff || []); zoom = k.zoom || 0;
 				if (this.on) { this.setup = k.setup || null; this.state = k.state || null; }
@@ -378,7 +394,7 @@
 	const Now = { docs: { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} }, machine: null };	/* what the desk published */
 	const hears = m => {
 		if (m.type === "reset") Now.docs = { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} };
-		else if (m.type === "machine") Now.machine = m.doc;
+		else if (m.type === "machine") { Now.machine = m.doc; Keep.follow(m.doc); }
 		else if (m.type === "doc" && typeof storeDoc === "function") storeDoc(Now.docs, m);
 	};
 	const songOf = () => { const g = Now.machine && Now.machine.song; return g && g.current != null ? g.current : 0; };

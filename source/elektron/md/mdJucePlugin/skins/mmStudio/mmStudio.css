@@ -2862,7 +2862,9 @@ header.top.tf6 #tabs button{min-width:0!important}
 .tempopop .th1 .cap{margin-right:auto;font:600 11px var(--sans,system-ui,sans-serif);letter-spacing:.14em;text-transform:uppercase}
 .tempopop .note{color:var(--print2,inherit);font-size:12px}
 .tempopop .bpmrow{display:flex;align-items:center;gap:8px}
-.tempopop .bpmbig{font:26px var(--pix,monospace);background:var(--lcd);color:var(--ink);padding:6px 10px;border-radius:3px;min-width:6ch;text-align:right}
+.tempopop .bpmbig{font:26px var(--pix,monospace);background:var(--lcd);color:var(--ink);padding:6px 10px;border-radius:3px;width:6ch;box-sizing:content-box;border:0;margin:0;text-align:right}
+.tempopop .bpmbig:focus{outline:1px solid var(--ink);outline-offset:-3px}
+.tempopop .bpmbig:disabled{opacity:.6}
 .tempopop .bpmrow small{font:600 11px var(--sans,system-ui,sans-serif);letter-spacing:.14em;color:var(--print2,inherit)}
 .tempopop button{white-space:nowrap;height:30px;padding:0 10px;font:600 11px var(--sans,system-ui,sans-serif);letter-spacing:.12em;text-transform:uppercase}
 .tempopop button:disabled{opacity:.45;cursor:not-allowed}

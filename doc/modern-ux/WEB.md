@@ -58,7 +58,7 @@ right-click menu. With it:
 - A pattern chosen on one is chosen on both. While they play, both change where the longer pattern (length by speed) ends: the machine with the
   shorter one gets its command late, and both show the choice at once. Of equal length, or stopped: together.
 - One question for unsaved kit edits, whichever machine has them, before anything changes.
-- A chain goes to both only when each of its patterns is as long on one as on the other. While they play patterns of different length
+- A chain goes to both only when each of its patterns lasts as long on one as on the other (length and speed). While they play patterns of different length
   the longer one gets it first and the other when their ends meet (`Sync.wait`), as with a tapped pattern. A machine in song mode takes no patterns from the other.
 - The sounds chosen for a new beat (a sound set, Same sounds, Surprise me, Empty) are chosen for both machines, and one Undo takes them back on both.
   A set is heard at once: a bar on both together when stopped, from the next beat on while the new, empty beat plays.
@@ -174,6 +174,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 
 The machine's state and the editor's setup, in the browser's IndexedDB, per editor: every 5 s when something changed, also
 while it plays, and when the page is hidden. The machine writes its state in parts, a few per audio block, so the sound goes on.
+The chosen pattern is kept on its own at once (`Keep.follow`), and chosen again at the start when the state is older.
 KEEP MEMORY: OFF starts from factory memory each time.
 
 New project…, Open project…, Save and Save as… work on a `.mdmmweb` file (JSON: `format`, `version`, `machines`: the same states and

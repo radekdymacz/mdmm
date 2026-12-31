@@ -620,6 +620,39 @@ function inPage() {
 		await wait(3000); await up(); await still(); const left = await Promise.all(F.map((f, i) => f.evaluate(i => i ? S.tracks.filter(t => t.solo).length : S.soloSet.size, i)));
 		ck("a file without a setup opens without the solo before it", left.join() === "0,0", left);
 	}
+	/* the tempo typed, a chain while they play, and the chosen pattern after a quick close */
+	await front(0); await send(0, { op: "stop" }); await both(false); await up();
+	for (const i of [0, 1]) {
+		await front(i); const said = () => F[i].evaluate(() => window.sentOps.filter(o => o !== "tempo").join());
+		await F[i].evaluate(() => { window.sentOps = []; const send = Bridge.send; Bridge.send = function (m, ...a) { sentOps.push(m.op); return send.call(this, m, ...a); }; openTempo(); }); await wait(200);
+		const picked = await F[i].evaluate(() => { const v = document.activeElement; return v.id === "tpv" && v.selectionStart === 0 && v.selectionEnd === v.value.length; });
+		await p.keyboard.type("1x33.5"); const before = (await st()).sides[i].bpm; await wait(300); const kept = await F[i].inputValue("#tpv"); await p.keyboard.press("Enter");
+		ck(`the tempo is typed, on the ${i ? "MM" : "MD"}: selected on opening, Enter sets it on both`, picked && kept === "133.5" && before !== 133.5 && await until(() => Pair.state.sides.every(s => Math.abs(s.bpm - 133.5) < .06), 3000), [picked, kept, before, (await st()).sides.map(x => x.bpm)]);
+		await p.keyboard.type("999"); await p.keyboard.press("Enter"); await wait(300); const top = await F[i].inputValue("#tpv"); await p.keyboard.type("88"); await p.keyboard.press("Escape"); await wait(300);
+		ck("  300 at most; Escape closes and sets nothing; no key reaches the page behind", top === "300.0" && !await F[i].$("#tempopop") && Math.abs((await st()).sides[i].bpm - 300) < .1 && !await said(), [top, (await st()).sides[i].bpm, await said()]);
+	}
+	await front(0); await send(0, { op: "tempo", bpm: 120 }); await until(() => Pair.state.sides.every(s => s.bpm === 120), 3000);
+	{	const long = (i, q, v) => send(i, { op: "length", p: q, v });
+		for (const i of [0, 1]) for (const q of [90, 91]) await long(i, q, 16);
+		await long(0, 89, 16); await long(1, 89, 64); /* the shorter one is held back until both ends meet */ await send(0, { op: "select", p: 89, force: true }); await until(() => Pair.state.sides.every(s => s.pat === 89), 4000); await wait(800);
+		for (const i of [0, 1]) {
+			await front(i); await send(0, { op: "chainClear" }); await wait(400); if (i) { await send(0, { op: "totalLength", p: 89, v: 64 }); await wait(400); await long(0, 89, 64); await long(1, 89, 16); } await send(0, { op: "select", p: 89, force: true }); await until(() => Pair.state.sides.every(s => s.pat === 89), 4000); await wait(600);
+			await send(0, { op: "play" }); await both(true); await wait(600); await send(i, { op: "chain", patterns: [90, 91], force: true });
+			const seen = await p.evaluate(() => new Promise(ok => { const l = [], t0 = performance.now(), iv = setInterval(() => { const k = Pair.state.sides.map(s => s.pat).join(); if (!l.length || l[l.length - 1][0] !== k) l.push([k, Math.round(performance.now() - t0)]); if (performance.now() - t0 > 14000) { clearInterval(iv); ok(l); } }, 5); }));
+			const apart = seen.map((x, n) => { const [a, b] = x[0].split(","); return a === b ? 0 : (seen[n + 1] || [0, 14000])[1] - x[1]; });
+			ck(`a chain chosen on the ${i ? "MM" : "MD"} while patterns of different length play: both enter it together`, Math.max(...apart) < 1700 && /* a pattern lasts 2000; the Monomachine's name of it comes up to a second late */ seen.some(x => x[0] === "90,90") && seen.some(x => x[0] === "91,91") && seen[1] && seen[1][1] > 3000, seen);
+			await send(0, { op: "stop" }); await both(false);
+		}
+		/* stopped before the chain came: both have it at the next start */
+		await send(0, { op: "chainClear" }); await wait(400); await send(0, { op: "select", p: 89, force: true }); await until(() => Pair.state.sides.every(s => s.pat === 89), 4000); await wait(600);
+		await send(0, { op: "play" }); await both(true); await wait(500); await send(0, { op: "chain", patterns: [90, 91], force: true }); await wait(200); await send(0, { op: "stop" }); await both(false); await wait(2500);
+		await send(0, { op: "play" }); await both(true); ck("  stopped before it came: both play it at the next start", await until(() => Pair.state.sides.every(s => s.pat === 91), 9000), (await st()).sides.map(x => x.pat));
+		await send(0, { op: "stop" }); await both(false); await send(0, { op: "chainClear" }); await wait(600);
+	}
+	await send(0, { op: "select", p: 5, force: true }); await until(() => Pair.state.sides.every(s => s.pat === 5), 4000); await wait(8000);
+	await send(1, { op: "select", p: 2, force: true }); await until(() => Pair.state.sides.every(s => s.pat === 2), 4000); await wait(300);
+	await p.close(); await open(""); await up(); ck("a pattern chosen just before the page closes is there again, on both", await until(() => Pair.state.sides.every(s => s.pat === 2), 6000), (await st()).sides.map(x => x.pat));
+	await wait(1500); ck("  and stays", (await st()).sides.every(x => x.pat === 2), (await st()).sides.map(x => x.pat));
 	await p.close(); await open("#md"); ck("#md opens with the Machinedrum", (await st()).front === 0);
 	await p.setViewportSize({ width: 1000, height: 700 }); await p.mouse.click(300, 600); await up(); await wait(2500); await p.screenshot({ path: D + "pair-small.png" });
 	console.log("console:", log.join("\n") || "clean"); if (log.length) bad++;

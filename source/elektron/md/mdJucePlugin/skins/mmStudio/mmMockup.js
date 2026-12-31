@@ -3578,12 +3578,12 @@ const DeskTransport = (() => {
 	}
 
 	/* ---- the TEMPO pop-up ---- */
-	let pop = null, host = null, anchorEl = null, held = 0;
+	let pop = null, host = null, anchorEl = null, held = 0, typed = false;
 	const q = s => pop && pop.querySelector(s);
 	function draw() {
 		if (!pop || !host) return;
-		const v = q("#tpv"); if (v) v.textContent = (+host.bpm() || 0).toFixed(1);
-		const why = host.refused ? host.refused() : "";
+		const why = host.refused ? host.refused() : "", v = q("#tpv"), now = (+host.bpm() || 0).toFixed(1);
+		if (v) { v.disabled = !!why; if (!typed && v.value !== now) { const all = document.activeElement === v; v.value = now; if (all) v.select(); } }	/* a number being typed stays */
 		pop.querySelectorAll("[data-tp]").forEach(b => { if (b.dataset.tp !== "close" && b.dataset.tp !== "glob") { b.disabled = !!why; b.title = why || b.dataset.title || ""; } });
 		pop.querySelectorAll("[data-ck]").forEach(b => { const c = b.dataset.ck === "count"; b.setAttribute("aria-pressed", String(DeskClick[b.dataset.ck]));
 			if (b.dataset.ck === "first") { b.disabled = !!DeskClick.follows(); b.title = DeskClick.follows() || "First hit starts: ● waits, and the first key or pad you play starts the recording, on step 1"; }
@@ -3611,7 +3611,7 @@ const DeskTransport = (() => {
 		pop = document.createElement("div");
 		pop.className = "tempopop"; pop.id = "tempopop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Tempo");
 		pop.innerHTML = `<div class="th1"><span class="cap">Tempo</span><span class="note">the machine's TEMPO menu</span><button class="libx" data-tp="close" aria-label="Close" title="Close (Esc)">${rowIcon("close")}</button></div>
-			<div class="bpmrow"><span class="bpmbig" id="tpv">0.0</span><small>BPM</small>
+			<div class="bpmrow"><input class="bpmbig" id="tpv" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="6" aria-label="Tempo in BPM" title="Type a tempo from 30 to 300, then Enter"><small>BPM</small>
 				<button class="sq" data-tp="-1" data-title="−1 BPM (⇧: −0.1)" aria-label="Slower">−</button><button class="sq" data-tp="1" data-title="+1 BPM (⇧: +0.1)" aria-label="Faster">+</button>
 				<button class="tap" data-tp="tap" data-title="Tap the tempo (also ⇧B): four taps or more set it">TAP</button></div>
 			<div class="tr"><span class="ilab">Nudge</span><button data-tp="n-" data-title="Hold: 10 % slower while held (key -)">◂ −10 %<kbd>-</kbd></button><button data-tp="n+" data-title="Hold: 10 % faster while held (key =)">+10 % ▸<kbd>=</kbd></button><span class="hold">hold; let go = back</span></div>
@@ -3621,6 +3621,7 @@ const DeskTransport = (() => {
 			<label class="tr tlink" hidden title="PLAY and STOP here start and stop the other apps, and theirs this machine, at the bar. In Live, switch on Start Stop Sync in its Link settings too"><span class="ilab"></span><input type="checkbox" id="tplinkss"> Start and stop together <span class="hold"></span></label>
 			<div class="tnote">The tempo is global on the machine: a pattern does not store it, a song row can.</div>`;
 		document.body.appendChild(pop);
+		typed = false; field(q("#tpv"));
 		anchor.closest(".f")?.classList.add("tempof");
 		anchor.setAttribute("aria-expanded", "true");
 		draw(); place();
@@ -3638,9 +3639,29 @@ const DeskTransport = (() => {
 		pop.addEventListener("change", e => { if (e.target.id === "tpdelay") setDelayed(e.target.checked); if (e.target.id === "tplinkss") linkSend?.({ op: "link", startStop: e.target.checked }); });
 		pop.addEventListener("pointerdown", e => { const b = e.target.closest('[data-tp="n-"],[data-tp="n+"]'); if (b && !b.disabled) nudge(b.dataset.tp === "n+" ? NUDGE : -NUDGE, b); });
 		for (const ev of ["pointerup", "pointerleave", "pointercancel"]) pop.addEventListener(ev, () => { if (held && !keyHeld) nudge(0); });
-		setTimeout(() => pop && q('[data-tp="tap"]')?.focus({ preventScroll: true }), 0);
+		/* the number is ready to be typed over; on a touch screen it waits for its tap, or the keyboard would cover the page */
+		setTimeout(() => { const v = pop && q("#tpv"); if (!v) return; if (v.disabled || matchMedia("(pointer: coarse)").matches) q('[data-tp="tap"]')?.focus({ preventScroll: true }); else { v.focus({ preventScroll: true }); v.select(); } }, 0);
 		return pop;
 	}
+	/* the number as a field: digits go in, Enter sets it, ↑ ↓ one BPM (⇧: 0.1). The window's own keys work from it too: Space taps, - and = nudge.
+	   No other key reaches the page behind */
+	function field(v) {
+		const set = bpm => { typed = false; host.set(clampBpm(bpm)); setTimeout(() => { draw(); if (pop && document.activeElement === v) v.select(); }, 0); };
+		v.addEventListener("keydown", e => {
+			const mod = e.metaKey || e.ctrlKey || e.altKey;
+			if (e.key === "Tab" || mod) { if (e.key !== "Tab") e.stopPropagation(); return; }
+			e.stopPropagation();
+			if (e.key === "Enter") { e.preventDefault(); const x = readBpm(v.value); if (typed && x != null) set(x); else { typed = false; draw(); v.select(); } }
+			else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); set(+host.bpm() + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? .1 : 1)); }
+			else if (e.key === " ") { e.preventDefault(); if (!e.repeat) { typed = false; host.tap(); setTimeout(draw, 0); } }
+			else if (e.key === "-" || e.key === "=") { e.preventDefault(); if (!e.repeat) { typed = false; nudgeKey(e.key, host, e.code); } }
+			else if (e.key.length === 1 && !/[\d.,]/.test(e.key)) e.preventDefault();
+		});
+		v.addEventListener("input", () => { typed = true; });
+		v.addEventListener("blur", () => { typed = false; draw(); });	/* left without Enter: as it was */
+	}
+	/* a typed tempo as a number, "120,5" too; null: none */
+	const readBpm = s => { const m = /^\s*(\d+(?:[.,]\d*)?|[.,]\d+)\s*$/.exec(String(s)); return m ? +m[1].replace(",", ".") : null; };
 	function closeTempo() {
 		if (held) nudge(0);
 		if (!pop) return;
@@ -3683,7 +3704,7 @@ const DeskTransport = (() => {
 		el.addEventListener("pointerup", e => { const was = d; d = null; if (was && !was.moved && Math.abs(e.clientY - was.y) < 3 && Math.abs(e.clientX - was.x) < 3) setTimeout(open, 0); }, true);
 	}
 
-	return { menuItems, openMenu, openTempo, closeTempo, tempoShown, refreshTempo: draw, nudgeKey, nudgeHeld: () => held, bindClick, delayed, setDelayed, nudged, clampBpm, NUDGE, setLink, linkOn, linkSlot };
+	return { menuItems, openMenu, openTempo, closeTempo, tempoShown, refreshTempo: draw, nudgeKey, nudgeHeld: () => held, bindClick, delayed, setDelayed, nudged, clampBpm, readBpm, NUDGE, setLink, linkOn, linkSlot };
 })();
 /* The click and the count-in, both editors (the TEMPO pop-up's row, the ▶ menu, ⇧C). The click is the machine's own
    (elektronData/mdClick.h: mixed in after it, so nothing records it); here it is told what to do with one message,

@@ -168,7 +168,7 @@ window.Pair = (() => {
 		if (!SHARED.includes(m.op)) return false;
 		if (m.op === "record") return !s.playing && (!s.i || m.mode === "live");
 		if (["select", "chain", "chainClear"].includes(m.op) && sides.some(x => x.song)) return false;	/* a song has its own patterns */
-		return m.op !== "chain" || m.patterns.every(p => { const l = sides.map(x => (x.docs.patterns[p] || {})); return l[0].length && l[0].length === l[1].length; });
+		return m.op !== "chain" || m.patterns.every(p => { const l = sides.map(x => (x.docs.patterns[p] || {})); return l[0].length && l[0].length === l[1].length && Math.abs(lasts(l[0]) - lasts(l[1])) < .001; });
 	}
 	/* the answer to s's page sends the change of pattern at once: it comes when every kit is saved, the own one last */
 	let saved = 0;	/* a machine that saves a kit plays only after it: up to 0.7 s, and each its own time */
@@ -203,11 +203,13 @@ window.Pair = (() => {
 			m = { ...m, force: true };
 		}
 		drop();
-		together(() => { pass(s, m); post(o, m.op === "chain" ? { op: m.op, patterns: m.patterns, force: true } : { op: m.op }); });
+		if (m.op === "chain") { meetAt(s, o, m, { op: "chain", patterns: m.patterns, force: true }, m.patterns[0]); return; }
+		together(() => { pass(s, m); post(o, { op: m.op }); });
 	}
-	/* the same pattern on both. While they play, a pattern changes at its end: the machine with the longer one gets the command
+	/* the same pattern, or chain, on both. While they play, a pattern changes at its end: the machine with the longer one gets the command
 	   now, the other one when both ends are the same moment (as in phone/phoneUi.js) */
-	const stepMs = s => { const p = s.docs.patterns[s.pat] || {}; return 15000 / (s.bpm || 120) / ({ "2X": 2, "3/4X": .75, "3/2X": 1.5 }[p.tempoMultiplier || p.multiplier] || 1); };
+	const speed = p => ({ "2X": 2, "3/4X": .75, "3/2X": 1.5 }[p.tempoMultiplier || p.multiplier] || 1), lasts = p => p.length / speed(p);
+	const stepMs = s => 15000 / (s.bpm || 120) / speed(s.docs.patterns[s.pat] || {});
 	const len = s => (s.docs.patterns[s.pat] || {}).length || 16;
 	const songOf = s => { const g = s.machine && s.machine.song, d = s.docs.songs[g && g.current != null ? g.current : 0], l = d ? d.rows : [], e = l.findIndex(r => r.kind === "end"); return (e < 0 ? l : l.slice(0, e)).filter(r => r.kind === "pattern").map(r => r.pattern); };
 	/* the kit a pattern brings; in CLASSIC mode (Machinedrum) it brings none */
@@ -410,10 +412,14 @@ window.Pair = (() => {
 			if (mine === turn) transport(s, o, { op: "play" });
 			return;
 		}
+		meetAt(s, o, m, cmd, m.p);
+	}
+	/* cmd to both, p: the pattern it brings; m: s's own command, which wants the answer */
+	function meetAt(s, o, m, cmd, p) {
 		const t = sides.map(x => len(x) * stepMs(x)), send = x => x === s ? pass(s, { ...cmd, id: m.id }) : post(x, cmd);
 		if (!s.playing || !o.playing || Math.abs(t[0] - t[1]) < 5) { together(() => { send(s); send(o); }); return; }
 		const lead = sides[t[0] > t[1] ? 0 : 1], held = sides[1 - lead.i];
-		held.next = m.p; wait = { lead, held, cmd };
+		held.next = p; wait = { lead, held, cmd };
 		held.api.page([{ type: "machine", doc: shown(held) }]);
 		if (held === s) say(s, m);
 		send(lead);
@@ -451,9 +457,11 @@ window.Pair = (() => {
 			const lose = sides.filter(x => (x.song || (x === s && m.op === "playFrom")) && x.edited && songOf(x).some(p => kitOf(x, p) !== x.kit));
 			if (lose.length) { const { id, ...c } = m; question(s, lose, c, "You changed these kits, and the song brings other ones:", "Play without saving", "Save them, then play"); say(s, m); return; }
 		}
+		const owed = wait && wait.cmd.op === "chain" ? wait : null;	/* a chain one machine still waits for */
 		drop();
 		const mine = ++turn, on = ["play", "playFrom", "record"].includes(m.op);
-		if (!on) { together(() => { pass(s, m); post(o, { op: m.op }); }); return; }
+		if (!on) { together(() => { pass(s, m); post(o, { op: m.op }); if (owed) post(owed.held, owed.cmd); }); return; }
+		if (owed) ordered(owed.held, owed.cmd);
 		even();
 		const chains = sides.map(wanted);
 		if (s.playing || o.playing) { await stopBoth(); await pause(40); if (mine !== turn) return; }

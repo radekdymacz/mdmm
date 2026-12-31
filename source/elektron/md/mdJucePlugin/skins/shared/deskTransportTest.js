@@ -74,6 +74,7 @@ check(byId(m, "play").enabled === false && byId(m, "pause").enabled === false, "
 check(DeskTransport.nudged(120, 10) === 132 && DeskTransport.nudged(120, -10) === 108, "nudge: 10 % of 120 BPM is 132 and 108");
 check(DeskTransport.nudged(125.5, 10) === 138.1, "to a tenth of a BPM");
 check(DeskTransport.nudged(290, 10) === 300 && DeskTransport.nudged(31, -10) === 30, "kept to 30-300 BPM");
+check(DeskTransport.readBpm(" 120,5 ") === 120.5 && DeskTransport.readBpm("99.") === 99 && DeskTransport.readBpm("1.2.3") === null && DeskTransport.readBpm("") === null, "a typed tempo: comma or point");
 check(DeskTransport.clampBpm(120.04) === 120 && DeskTransport.NUDGE === 10, "the tempo to a tenth; the nudge 10 %");
 
 /* the nudge ends at the key's release, also when Shift changed the key's name meanwhile (= comes up as +) */
@@ -96,17 +97,25 @@ check(DeskTransport.clampBpm(120.04) === 120 && DeskTransport.NUDGE === 10, "the
 	check(DeskTransport.linkSlot().text === "Link 2" && /2 other apps/.test(DeskTransport.linkSlot().tip), "LINK on: the slot counts the other apps");
 	DeskTransport.setLink(m({ waiting: true }));
 	check(DeskTransport.linkSlot().text === "Bar..", "waiting for the bar: the slot says so");
-	const on = {}, row = { dataset: {} }, box = {}, count = {}, line = { querySelector: s => s === "input" ? box : count }, sent = [], ext = [];
+	const on = {}, row = { dataset: {} }, box = {}, count = {}, keys = {}, num = { addEventListener: (t, f) => { keys[t] = f; }, select() { } }, line = { querySelector: s => s === "input" ? box : count }, sent = [], ext = [];
 	const pop = { style: { setProperty() { } }, setAttribute() { }, remove() { }, offsetWidth: 390, contains: () => false,
-		querySelector: s => s === ".tsync" ? row : s === ".tlink" ? line : null, querySelectorAll: () => [], addEventListener: (t, f) => { on[t] = f; } };
+		querySelector: s => s === ".tsync" ? row : s === ".tlink" ? line : s === "#tpv" ? num : null, querySelectorAll: () => [], addEventListener: (t, f) => { on[t] = f; } };
 	const doc = { createElement: () => pop, body: { appendChild() { } }, documentElement: { clientWidth: 1200 }, addEventListener() { } };
 	const T = new Function("document", "addEventListener", "setTimeout", "rowIcon", "module", read("deskTransport.js") + "\n;return DeskTransport;")(doc, () => { }, () => 0, () => "", undefined);
 	const anchor = { getBoundingClientRect: () => ({ left: 0, width: 50, bottom: 40 }), closest: () => null, setAttribute() { } };
-	let external = false;
-	const host = { bpm: () => 118.2, sync: { text: () => "tempo in: INTERNAL", ext: () => external, setExt: v => ext.push(v) } };
+	let external = false, stopped = 0;
+	const set = [], key = (k, o = {}) => keys.keydown({ key: k, stopPropagation: () => stopped++, preventDefault() { }, ...o });
+	const host = { bpm: () => 118.2, set: v => set.push(v), tap: () => set.push("tap"), nudge: v => set.push(v + "%"), sync: { text: () => "tempo in: INTERNAL", ext: () => external, setExt: v => ext.push(v) } };
 	const click = tp => on.click({ target: { closest: () => ({ dataset: { tp }, disabled: false }) } });
 	T.openTempo(anchor, host);
 	check(row.innerHTML.includes("tempo in: INTERNAL") && !row.innerHTML.includes("LINK"), "no link message (a plug-in, the web page): the sync line as it was");
+	check(num.value === "118.2", "the tempo is a field with the number");
+	key("Enter"); check(!set.length, "  Enter with nothing typed sets nothing");
+	num.value = "9"; keys.input(); T.refreshTempo(); check(num.value === "9", "  news from the machine leaves a number that is being typed");
+	num.value = "96,5"; key("6"); key("Enter"); check(set.pop() === 96.5 && stopped === 3, "  digits stay in it, Enter sets it; no key reaches the page");
+	num.value = "abc"; keys.input(); key("Enter"); check(!set.length && num.value === "118.2", "  no number: as it was");
+	num.value = "77"; keys.input(); keys.blur(); check(!set.length && num.value === "118.2", "  left without Enter: as it was");
+	key("ArrowUp"); key("ArrowDown", { shiftKey: true }); key(" "); key("="); check(set.splice(0).join() === "119.2,118.1,tap,10%", "  arrows, Space (tap) and the nudge keys work from it");
 	T.setLink(m({ on: false }), c => sent.push(c));
 	check(/data-tp="link:int" aria-pressed="true"/.test(row.innerHTML) && row.innerHTML.includes(">LINK<"), "the app: INT | EXT | LINK, INT lit");
 	click("link:link");
