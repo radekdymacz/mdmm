@@ -7,9 +7,8 @@
 //   node scripts/mdmm-site-play.mjs fetch        take them from the GitHub release play.json names, unless they are there already
 //   node scripts/mdmm-site-play.mjs check        exit 1 unless all are there and are the pages play.json names
 //   accept ... --with-original                  the pages in DIR may hold the original machines' kits, patterns and sounds
-// play.json pins each page's SHA-256, so no other page gets out by mistake. A page with the original machines' data (Elektron's,
-// not under the GPL) is refused unless play.json marks that very file with "original": true: the owner's decision for the two web
-// pages of 1.0. Such a page is never in git. site/wrangler.jsonc runs `fetch` before a deploy,
+// play.json pins each page's SHA-256, so no other page gets out by mistake. A page with the original machines' data is
+// refused unless play.json marks that very file with "original": true: the owner's decision for the two web pages of 1.0. Such a page is never in git. site/wrangler.jsonc runs `fetch` before a deploy,
 // which ends in the same check.
 import crypto from "node:crypto";
 import fs from "node:fs";
