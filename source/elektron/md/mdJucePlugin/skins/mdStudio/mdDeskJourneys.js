@@ -1090,6 +1090,9 @@ const MdJourneys = (() => {
 
 	/* ---------- Song ---------- */
 	const songRows = () => Docs.songs[currentSongSlot()]?.rows || [];
+	/* the SONG key: on the ROM's machine the song is loaded and read again with it, and a row added meanwhile shows a moment
+	   without it (two runs of 31 December: a click lost, a row set on the old song and refused): wait until that is over */
+	const songKey = async u => { u.click('[data-set="songpick"] button[data-v="song"]'); await until(() => V.songMode === true && !!$1('[data-addpat="0"]'), 8000); await sleep(300); await until(idle, 4000); await sleep(400); };
 	const songArrange = {
 		name: "md-song-arrange-rows", proves: ["MD-150", "MD-151"],
 		steps: [
@@ -1914,7 +1917,7 @@ const MdJourneys = (() => {
 		name: "md-song-row-inspector", proves: ["MD-149", "MD-154", "MD-157"],
 		steps: [
 			go("song"),
-			{ say: "add a row (Arrange, pad A01): it is selected", act: async (u, c) => { u.click('[data-set="songpick"] button[data-v="song"]'); await sleep(200); c.r0 = JSON.stringify(songRows()); c.n0 = songRows().length; u.click('[data-addpat="0"]'); await until(() => songRows().length === c.n0 + 1, 4000); c.i = S.songSel; },
+			{ say: "add a row (Arrange, pad A01): it is selected", act: async (u, c) => { await songKey(u); c.r0 = JSON.stringify(songRows()); c.n0 = songRows().length; u.click('[data-addpat="0"]'); await until(() => songRows().length === c.n0 + 1, 4000); c.i = S.songSel; },
 				machine: c => ok(songRows().length === c.n0 + 1 && songRows()[c.i]?.kind === "pattern", "rows " + songRows().length) },
 			{ say: "click Repeat +", act: (u, c) => { c.rep = songRows()[c.i].repeats; u.click('[data-step="rep"][data-d="1"]'); }, machine: c => ok(songRows()[c.i].repeats === c.rep + 1, "repeats " + songRows()[c.i].repeats), screen: c => ok($1('[data-step="rep"][data-d="1"]')?.previousElementSibling?.textContent === String(c.rep + 2), "shows " + $1('[data-step="rep"][data-d="1"]')?.previousElementSibling?.textContent) },
 			{ say: "open More (it stays open from an earlier row: then no click) and mute track 1 for the row", act: async u => { if (!S.songMore) { u.click("[data-rowmore]"); await sleep(250); } u.click('[data-rowmute="0"]'); }, machine: c => ok((songRows()[c.i].mutes || []).includes(0), "mutes " + JSON.stringify(songRows()[c.i].mutes)), screen: () => ok($1('[data-rowmute="0"]')?.classList.contains("off"), "key not off") },
@@ -1952,7 +1955,7 @@ const MdJourneys = (() => {
 		name: "md-song-row-marks", proves: ["MD-149", "MD-157"],
 		steps: [
 			go("song"),
-			{ say: "add a row (Arrange, pad A01): its cell has no marks; remember its height", act: async (u, c) => { u.click('[data-set="songpick"] button[data-v="song"]'); await sleep(200); c.r0 = JSON.stringify(songRows()); c.n0 = songRows().length; u.click('[data-addpat="0"]'); await until(() => songRows().length === c.n0 + 1, 4000); c.i = S.songSel; if (S.songMore && $1("[data-rowmore]")) { u.click("[data-rowmore]"); await sleep(250); } c.cell = () => $1(`#tl .scell[data-i="${c.i}"]`); c.h0 = c.cell().getBoundingClientRect().height; },
+			{ say: "add a row (Arrange, pad A01): its cell has no marks; remember its height", act: async (u, c) => { await songKey(u); c.r0 = JSON.stringify(songRows()); c.n0 = songRows().length; u.click('[data-addpat="0"]'); await until(() => songRows().length === c.n0 + 1, 4000); c.i = S.songSel; if (S.songMore && $1("[data-rowmore]")) { u.click("[data-rowmore]"); await sleep(250); } c.cell = () => $1(`#tl .scell[data-i="${c.i}"]`); c.h0 = c.cell().getBoundingClientRect().height; },
 				screen: c => ok(!c.cell().querySelector(".rmk") && !/\n/.test(c.cell().title), "marks " + c.cell().querySelector(".rmk .rt")?.textContent) },
 			{ say: "Tempo: Keep off gives the row a tempo: its cell shows the number", act: async (u, c) => { u.click("[data-bpmkeep]"); await until(() => songRows()[c.i]?.tempo != null, 4000); await sleep(200); c.t = songRows()[c.i].tempo; },
 				screen: c => ok(c.cell().querySelector(".rmk .rt")?.textContent === String(c.t), "marks " + c.cell().querySelector(".rmk .rt")?.textContent + " for tempo " + c.t) },
@@ -1970,7 +1973,7 @@ const MdJourneys = (() => {
 		name: "md-song-drag-drop", proves: ["MD-150"],
 		steps: [
 			go("song"),
-			{ say: "drag pad A02 onto the empty end of the grid: a row is appended", act: async (u, c) => { u.click('[data-set="songpick"] button[data-v="song"]'); await sleep(200); c.r0 = JSON.stringify(songRows()); c.n0 = songRows().length; await u.dragDrop('[data-addpat="1"]', `#tl .scell[data-i="${c.n0 + 1}"]`); },
+			{ say: "drag pad A02 onto the empty end of the grid: a row is appended", act: async (u, c) => { await songKey(u); c.r0 = JSON.stringify(songRows()); c.n0 = songRows().length; await u.dragDrop('[data-addpat="1"]', `#tl .scell[data-i="${c.n0 + 1}"]`); },
 				machine: c => ok(songRows().length === c.n0 + 1 && songRows()[c.n0 - 1]?.pattern === 1, "rows " + songRows().map(r => r.kind === "pattern" ? r.pattern : r.kind).join(",")), within: 6000 },
 			{ say: "drag that row onto the first cell: it moves there", act: async (u, c) => { await u.dragDrop(`#tl .scell[data-i="${c.n0 - 1}"]`, '#tl .scell[data-i="0"]'); },
 				machine: () => ok(songRows()[0]?.pattern === 1, "rows " + songRows().map(r => r.kind === "pattern" ? r.pattern : r.kind).join(",")), within: 6000 }
@@ -2310,11 +2313,11 @@ const MdJourneys = (() => {
 				await until(() => V.songMode === true && !!$1('[data-addpat="0"]'), 8000); await sleep(300);
 				u.click('[data-addpat="0"]'); await until(() => songRows().length === 2, 6000); await sleep(300); u.click('[data-addpat="1"]'); },
 			machine: () => ok(songRows().length === 3 && songRows()[0].pattern === 0 && songRows()[1].pattern === 1, "rows " + songRows().map(r => r.kind === "pattern" ? r.pattern : r.kind).join(",")), within: 8000 },
-		{ say: "click PATTERN: the header says pattern mode, the grid looks as ever, no reload asked", act: async u => { u.click('[data-set="songpick"] button[data-v="pattern"]'); await until(() => V.songMode === false, 4000); await sleep(400); shot("song-1-pattern-mode"); },
-			screen: c => ok(!!$1(".songui.patmode") && pressed('[data-set="songpick"] button[data-v="pattern"]') && /^PATTERN /.test($1("#songPlays")?.textContent || "") && /pattern mode/i.test($1("#arrstate")?.textContent || "")
+		{ say: "click PATTERN: the header says that the song does not play, the grid looks as ever, no reload asked", act: async u => { u.click('[data-set="songpick"] button[data-v="pattern"]'); await until(() => V.songMode === false, 4000); await sleep(400); shot("song-1-pattern-mode"); },
+			screen: c => ok(!!$1(".songui.patmode") && pressed('[data-set="songpick"] button[data-v="pattern"]') && /^PATTERN /.test($1("#songPlays")?.textContent || "") && /^Not playing$/.test($1("#arrstate")?.textContent || "")
 				&& !$1("[data-reloadsong]") && (c.geo = lcdGeo()), `plays ${$1("#songPlays")?.textContent}; header ${$1("#arrstate")?.textContent}; reload ${!!$1("[data-reloadsong]")}`), machine: () => ok(V.songMode === false, "songMode " + V.songMode), within: 8000 },
 		{ say: "click SONG: the LCD keeps its size and every field its place; the desk loads the edited song by itself", act: async u => { u.click('[data-set="songpick"] button[data-v="song"]'); await until(() => V.songMode === true, 4000); await sleep(400); shot("song-2-song-mode-stopped"); },
-			screen: c => ok(!!$1(".songui.songmode") && pressed('[data-set="songpick"] button[data-v="song"]') && $1("#lcd2 [data-l2=seqmode] b")?.textContent === "SONG" && lcdGeo() === c.geo && /song mode/i.test($1("#arrstate")?.textContent || "") && !$1("[data-reloadsong]"),
+			screen: c => ok(!!$1(".songui.songmode") && pressed('[data-set="songpick"] button[data-v="song"]') && $1("#lcd2 [data-l2=seqmode] b")?.textContent === "SONG" && lcdGeo() === c.geo && /^(Playing|Stopped)/.test($1("#arrstate")?.textContent || "") && !$1("[data-reloadsong]"),
 				`LCD ${lcdGeo()} (was ${c.geo}); ${$1("#lcd2 [data-l2=seqmode]")?.textContent}; header ${$1("#arrstate")?.textContent}`),
 			machine: () => ok(V.songMode === true && !V.songReload, "songMode " + V.songMode + ", reload needed " + V.songReload), within: 8000 },
 		{ say: "press PLAY (no Reload song): row 001 is marked, the edited song plays", act: (u, c) => { c.seen = new Set(); u.click("#play"); },
@@ -2378,7 +2381,7 @@ const MdJourneys = (() => {
 				machine: c => ok(songSlotOf(Docs) === c.s0, "machine song " + (songSlotOf(Docs) + 1)), within: 20000 },
 			{ say: "Load: the machine's song is A", act: (u, c) => u.click('[data-sa="load"]'),
 				machine: c => ok(songSlotOf(Docs) === c.slots[0], "machine song " + (songSlotOf(Docs) + 1)), screen: c => ok($1(slotEl(c.slots[0]))?.classList.contains("cur"), "not lit"), within: 8000 },
-			{ say: "click the SONG key and pads A01, A02: A gets two rows", act: async (u, c) => { u.click('[data-set="songpick"] button[data-v="song"]'); await sleep(300); u.click('[data-addpat="0"]'); await until(() => songRows().length === 2, 4000); u.click('[data-addpat="1"]'); },
+			{ say: "click the SONG key and pads A01, A02: A gets two rows", act: async (u, c) => { await songKey(u); u.click('[data-addpat="0"]'); await until(() => songRows().length === 2, 6000); await until(idle, 4000); await sleep(300); u.click('[data-addpat="1"]'); },
 				machine: () => ok(songRows().length === 3, "rows " + songRows().length), screen: c => ok(/2 rows/.test($1(slotEl(c.slots[0]))?.textContent || ""), $1(slotEl(c.slots[0]))?.textContent), within: 8000 },
 			{ say: "press F2, type JOURNEY A, press Enter: A is named", act: async (u, c) => { u.click(slotEl(c.slots[0])); await sleep(250); u.key("F2"); await sleep(250); c.field = $1("#slin")?.value ?? "no field"; u.type("#slin", "journey a"); await sleep(100); u.key("Enter"); },
 				machine: c => ok(Docs.songs[c.slots[0]]?.name === "JOURNEY A", `name "${Docs.songs[c.slots[0]]?.name}" (field was "${c.field}")`), screen: c => ok(/JOURNEY A/.test($1(slotEl(c.slots[0]))?.textContent || "") && !$1("#slin"), $1(slotEl(c.slots[0]))?.textContent), within: 8000 },
@@ -3224,15 +3227,17 @@ const MdJourneys = (() => {
 			{ say: "the Mix page has the Rhythm Echo, Gate Box, Master EQ and Dynamix cards", act: async () => { await sleep(400); Journey.snapshot("md-master-effects"); }, screen: () => ok(["Rhythm Echo", "Gate Box", "Master EQ", "Dynamix"].every(n => $all("#main .card").some(c => c.textContent.includes(n))) || $all('#main .pc[data-g="mfx"]').length === 32, `${$all('#main .pc[data-g="mfx"]').length} knobs`) },
 			{ say: "drag each of the 32 knobs sideways: each moves its own value of its own master effect and no other", act: async (u, c) => {
 				c.n0 = V.undoCount; c.bad = []; const keys = { echo: "rhythmEcho", gate: "gateBox", eq: "eq", dyn: "dynamix" };
+				/* nothing on its way and the values the same for 300 ms: between two answers "idle" is true for a moment */
+				const still = async () => { let was = "", since = 0; await until(() => { const now = JSON.stringify(kit().masterFx); if (now !== was || !idle()) { was = now; since = performance.now(); } return performance.now() - since > 300; }, 5000); };
 				for (const el0 of $all('#main .pc[data-g="mfx"]')) {
 					/* the machine's answer to the last knob in before this one is measured (under load it arrived mid-drag: "another value moved"); the knob is looked up after it:
 					   the page draws the card again when the answer comes (the element looked up before was gone: "not shown") */
-					await until(idle, 4000); await sleep(150);
+					await still();
 					const q = `#main .pc[data-g="mfx"][data-f="${el0.dataset.f}"][data-n="${el0.dataset.n}"]`, el = $1(q);
 					const f = keys[el.dataset.f], names = $all(`#main .pc[data-g="mfx"][data-f="${el.dataset.f}"]`).map(e => e.dataset.n), i = names.indexOf(el.dataset.n);
 					const before = JSON.stringify(kit().masterFx), v0 = kit().masterFx[f][i]; try { await nudge(u, el, v0, 24); } catch (e) { const r = el.getBoundingClientRect(); throw new Error(`${f} ${el.dataset.n}: ${e.message} (box ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}, shown ${el.isConnected}, workspace ${S.ws}, window ${innerWidth}x${innerHeight})`); }
 					if (!await until(() => kit().masterFx[f][i] !== v0, 3000)) { c.bad.push(`${f} ${el.dataset.n}: stayed ${v0}`); continue; }
-					await until(idle, 4000); await sleep(100);
+					await still();
 					const now = JSON.parse(JSON.stringify(kit().masterFx)), was = JSON.parse(before); now[f][i] = was[f][i];
 					if (JSON.stringify(now) !== before) c.bad.push(`${f} ${el.dataset.n}: another value moved`);
 					await until(idle, 3000);
