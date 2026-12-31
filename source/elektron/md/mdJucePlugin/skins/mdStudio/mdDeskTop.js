@@ -247,7 +247,7 @@ function th(i, extra = "") {
 }
 function renderRail() {
 	if (S.ws === "sampler") { renderSlots(); return; }
-	$("#rail").innerHTML = `<div class="railhead ${S.ws === "seq" || S.ws === "sound" ? "tall" : ""}">Track${muteKey()}<button class="iconkey allon" id="allon" ${V.tracks.some(t => t.mute || t.solo) ? "" : "disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>` + V.tracks.map((_, i) => th(i)).join("") + (S.ws === "seq" ? `<div class="railparams"><div class="rphead"><span class="cap">Lock parameter</span></div><div class="pgrid vert" id="chips"></div></div>` : "");
+	$("#rail").innerHTML = `<div class="railhead ${S.ws === "seq" || S.ws === "sound" ? "tall" : ""}">Track${muteKey()}<button class="iconkey allon" id="allon" ${S.soloAway || V.tracks.some(t => t.mute || t.solo) ? "" : "disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>` + V.tracks.map((_, i) => th(i)).join("") + (S.ws === "seq" ? `<div class="railparams"><div class="rphead"><span class="cap">Lock parameter</span></div><div class="pgrid vert" id="chips"></div></div>` : "");
 }
 /* ===== LCD line 2: the workspace's own values ===== */
 const L2 = (k, label, val, title, edit) => `<span class="l2 ${edit ? "ed" : ""} ${edit && (k === "swing" || k === "accAmt") && globalMaps(k === "swing" ? 33 : 34).length ? "mapped" : ""} ${edit && S.ctl.learnT && S.ctl.learnT.g === (k === "swing" ? 33 : k === "accAmt" ? 34 : -1) ? "learnt" : ""}" ${edit ? `data-l2="${k}" role="button" tabindex="0"` : ""} title="${title || ""}"><small>${label}</small><b>${val}</b></span>`;

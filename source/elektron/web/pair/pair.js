@@ -81,6 +81,7 @@ window.Pair = (() => {
 		document.title = NAMES[i] + " Editor";
 		if (focus) toFront();
 		for (const s of sides) if (s) s.api.shown(s.i === i);
+		if (to && left !== to && to.away) far(to);
 	}
 
 	/* ---------- the sound: one context for both, made with the page; the first click or key starts it ---------- */
@@ -163,6 +164,7 @@ window.Pair = (() => {
 	/* does the sync take this command? record: only the one that starts the machine; it writes on its own machine alone */
 	function takes(s, m) {
 		if (m.kitsOf) return true;
+		if (m.op === "soloSet") { soloed(s, m); return false; }
 		if (m.op === "click" && sides[1 - s.i] && (m.on != null || (sync && both()) || !m.count && counts)) return true;
 		if (m.op === "noteOff" && s.hit && m.t === s.hit.t && m.pitch === s.hit.pitch) return true;
 		ordered(s, m);
@@ -517,6 +519,18 @@ window.Pair = (() => {
 		const [a, b] = sides.map(s => s.api.mutes); if (!a.face || !b.face) return;
 		padded = true; a.join(b.face, false, on => b.follow(on)); b.join(a.face, true, on => a.follow(on));
 	}
+	/* one solo for both, with the sync off too: a machine without one is silent while the other has one, also in a WAV file. The engines
+	   keep it beside the mutes; `elsewhere` is not in a project, so it is said again to a machine that starts over */
+	const alone = s => !s.solo.length && !!sides[1 - s.i]?.solo.length;
+	const away = s => { s.away = alone(s); s.api.away(s.away); if (s.away && s.i === front) far(s); };
+	const far = s => s.api.beat.say(`SOLO ON THE ${NAMES[1 - s.i].toUpperCase()}`);
+	function soloed(s, m) {		/* m goes on to s's desk */
+		s.solo = m.tracks || []; if (alone(s)) m.elsewhere = true;
+		if (alone(s) !== s.away) away(s);
+		solos();
+	}
+	function solos(again) { for (const s of sides) if (s && (alone(s) !== s.away || s === again && s.away)) { away(s); post(s, { op: "soloSet", tracks: [], elsewhere: s.away }); } }
+
 	/* one tempo: the one that changed goes to the other (a song row, undo, a project). New is a tempo only when that machine's own
 	   number moved, not while it is on its way to the shared one. The first shared one is the Machinedrum's: the Monomachine
 	   says 120 at the start whatever its content */
@@ -556,7 +570,7 @@ window.Pair = (() => {
 			}
 			case "machine": {
 				const d = s.machine = m.doc;
-				s.up = d.lifecycle === "ready" && !!d.input; mutes();
+				const was = s.up; s.up = d.lifecycle === "ready" && !!d.input; mutes(); if (s.up && !was) solos(s);
 				s.pat = d.pattern && d.pattern.current != null ? d.pattern.current : 0; s.kit = d.kit && d.kit.current != null ? d.kit.current : 0;
 				s.undo = d.history ? d.history.undoCount : 0; s.redo = d.history ? d.history.redoCount : 0;
 				while (marks.length && s.undo < marks[marks.length - 1][s.i]) marks.pop();	/* taken back: the next step there is another one */
@@ -565,6 +579,7 @@ window.Pair = (() => {
 				m.doc = shown(s);
 				break;
 			}
+			case "solo": s.solo = m.tracks || []; setTimeout(() => solos(s)); break;	/* a project's, after the page has it */
 			case "reset": s.docs = blank(); s.up = false; break;
 			case "doc": storeDoc(s.docs, m); if (m.kind === "global" && m.doc && m.doc.tempo && s.i === 0) tempo(s, m.doc.tempo); break;
 			case "telemetry": {
@@ -675,7 +690,7 @@ window.Pair = (() => {
 		module: () => compiled = compiled || W.wasm().then(b => WebAssembly.compile(b)),
 		sound, node: o => new AudioWorkletNode(ctx, "mdmm-machine", o),
 		join(api) {
-			sides[i] = { i, api, waits: new Map(), docs: blank(), machine: null, up: false, playing: false, step: -1, pat: 0, next: null, kit: 0, edited: false, song: false, bpm: 0, asked: 0, shownAt: 0, undo: 0, redo: 0, row: null };
+			sides[i] = { i, api, waits: new Map(), docs: blank(), machine: null, up: false, playing: false, step: -1, pat: 0, next: null, kit: 0, edited: false, song: false, bpm: 0, asked: 0, shownAt: 0, undo: 0, redo: 0, row: null, solo: [], away: false };
 			api.beat.partner = partner(i);
 			api.synced(sync); api.shown(front === i);
 		},

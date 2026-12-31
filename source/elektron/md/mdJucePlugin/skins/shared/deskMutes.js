@@ -13,6 +13,8 @@
        tracks() -> [{name, tip, muted, solo, can, empty}]   muted, solo: as the person set them; empty: nothing on it (its pad is dim)   solo: the soloed tracks, [] ends it
        clock() -> {playing, step, len, ms}   the step that plays, the pattern's length and one step's time
      MutePads.step()   the page says every step
+       quiet() -> true while the solo is on the other machine: nothing here is heard; away(on, name) says so (a page with both)
+     MutePads.others()   lets go of the other machine's solo
      MutePads.join(other, first)   a page with both machines gives each editor the other one's face (MutePads.face): the strip
        then holds both, first says that the other one stands at the left. MutePads.changed() on the
        other's page draws this one, and follow(on) takes its choice of when.
@@ -52,17 +54,15 @@ const MutePads = (() => {
 		if (onBar && playing()) { if (waiting.has(key)) waiting.delete(key); else waiting.set(key, !tr.muted); draw(); step(); return; }
 		send([[key, !tr.muted]]);
 	}
-	/* the held pads are the solo of their machine, over the one that was there before the first finger. The other machine is
-	   silent meanwhile: a held track plays alone */
-	const base = new Map(), hushed = new Map();
+	/* the held pads are the solo of all machines, over the ones that were there before the first finger. A page with both machines
+	   keeps the one without a solo silent (web/pair/pair.js): a held track plays alone */
+	const base = new Map();
 	function hold() {
 		const solo = [...held.values()].filter(h => h.solo).map(h => split(h.key));
 		faces.forEach((f, m) => {
-			const mine = solo.filter(k => k[0] === m).map(k => k[1]), quiet = solo.length && !mine.length;
-			if (!quiet && hushed.has(m)) { const list = hushed.get(m); hushed.delete(m); f.mute(list.map(t => [t, false])); }
-			if (mine.length) { if (!base.has(m)) base.set(m, f.tracks().flatMap((x, t) => x.solo ? [t] : [])); f.solo([...new Set(mine)]); }
-			else if (base.has(m)) { f.solo(base.get(m)); base.delete(m); }
-			if (quiet && !hushed.has(m)) { const list = f.tracks().flatMap((x, t) => x.can && !x.muted ? [t] : []); hushed.set(m, list); f.mute(list.map(t => [t, true])); }
+			const mine = solo.filter(k => k[0] === m).map(k => k[1]), now = f.tracks().flatMap((x, t) => x.solo ? [t] : []);
+			if (mine.length || solo.length && now.length) { if (!base.has(m)) base.set(m, now); f.solo([...new Set(mine)]); }
+			else if (!solo.length && base.has(m)) { f.solo(base.get(m)); base.delete(m); }
 		});
 		draw();
 	}
@@ -98,7 +98,7 @@ const MutePads = (() => {
 	function draw() {
 		if (!el || el.hidden || !own) return;
 		const now = faces.map(f => f.tracks().length).join(); if (now !== shape) { release(); waiting.clear(); shape = now; build(); }
-		const soloing = faces.map(f => f.tracks().some(x => x.solo));
+		const soloing = faces.map(f => !!f.quiet?.() || f.tracks().some(x => x.solo));
 		faces.forEach((f, m) => { const ready = f.ready(); f.tracks().forEach((x, t) => {
 			const o = pads.get(m + ":" + t); if (!o) return; const w = waiting.get(m + ":" + t);
 			text(o.name, x.name); text(o.sub, w != null ? (w ? "mutes" : "comes in") : x.solo ? "solo" : x.muted ? "muted" : "");
@@ -127,6 +127,7 @@ const MutePads = (() => {
 	function join(other, first, tell) { faces = other ? (first ? [other, own] : [own, other]) : [own]; others = tell || (() => { }); shape = ""; draw(); }
 	/* the page's own mutes changed: this strip, and the other editor's when there are two */
 	function changed() { if (raw && !raw().playing) run = null; if (waiting.size && !playing()) flush(); draw(); others(); }
-	return { connect, join, draw, follow, changed, step, release, wait, began, longest, get face() { return own; }, get waiting() { return waiting.size; } };
+	const letGo = () => { for (const f of faces) if (f !== own && f.tracks().some(x => x.solo)) f.solo([]); };
+	return { connect, join, others: letGo, draw, follow, changed, step, release, wait, began, longest, get face() { return own; }, get waiting() { return waiting.size; } };
 })();
 if (typeof module !== "undefined") module.exports = { MutePads }; else window.MutePads = MutePads;

@@ -38,7 +38,7 @@ const SHAPES_X14 = [...SHAPES, "Reversed linear decay", "Reversed exp decay", "S
 
 /* ===== State (P6): the UI's own store here; the machine's data is the view V (mdDeskModel.js,
    deriveView), a value replaced on every document ===== */
-const S = { ws: "seq", sel: 0, lane: "FLTF", page: 0, viewAll: true, follow: false, step: -1, soloSet: new Set(), userMutes: new Set(), soloByEngine: false,
+const S = { ws: "seq", sel: 0, lane: "FLTF", page: 0, viewAll: true, follow: false, step: -1, soloSet: new Set(), userMutes: new Set(), soloByEngine: false, soloAway: false /* the solo is on the other machine (a page with both) */,
 	songSel: 0, bank: 0, songZoom: "fit", smpSlot: "", chopTrack: null, capture: {}, keepFx: true, plate: "mk1", tt: "trig" };
 S.ctl = { learn: false, learnT: null, sel: null, selT: null, addT: 1 };
 /* MIDI mapping (the CONTROL key in Setup and LEARN) is hidden until the plug-in's learn document says
@@ -147,7 +147,7 @@ function clearStep(t, s) { return [...V.locks].filter(([k, m]) => +k.split(":")[
 function trigOffWrites(t, s) { return [[["tracks", t, "acc", s], false], [["tracks", t, "slide", s], false], [["tracks", t, "swing", s], false], ...clearStep(t, s)]; }
 function params(t) { const p = pages(V.tracks[t].m, Cat); return [...names(p.s), ...names(p.e), ...names(p.r)]; }
 function grp(t, p) { const x = V.tracks[t]; return p in x.syn ? x.syn : p in x.fx ? x.fx : x.rt; }
-function audible(t) { const any = V.tracks.some(x => x.solo); return any ? V.tracks[t].solo : !V.tracks[t].mute; }
+function audible(t) { if (S.soloAway) return false; const any = V.tracks.some(x => x.solo); return any ? V.tracks[t].solo : !V.tracks[t].mute; }
 function clamp(v, a = 0, b = 127) { return Math.max(a, Math.min(b, v)); }
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 let toastT; function toast(m) { const e = $("#toast"); e.textContent = m; toastAt(e); e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2800); }
@@ -375,7 +375,7 @@ function refreshAudible() {
 	$$(".th").forEach(h => { const i = +h.dataset.sel; h.classList.toggle("off", !audible(i)); h.querySelector(".m").setAttribute("aria-pressed", V.tracks[i].mute); h.querySelector(".s").setAttribute("aria-pressed", V.tracks[i].solo); });
 	$$(".r[data-row],.mr[data-row]").forEach(r => r.classList.toggle("off", !audible(+r.dataset.row)));
 	MutePads.changed();
-	const allOn = $("#allon"); if (allOn) allOn.disabled = !V.tracks.some(t => t.mute || t.solo);
+	const allOn = $("#allon"); if (allOn) allOn.disabled = !S.soloAway && !V.tracks.some(t => t.mute || t.solo);
 	$$(".strip").forEach(s => { const i = +s.dataset.sel; s.style.opacity = audible(i) ? "" : ".5"; s.querySelector(".m").setAttribute("aria-pressed", V.tracks[i].mute); s.querySelector(".s").setAttribute("aria-pressed", V.tracks[i].solo); });
 }
 /* the clicks on them (the router's first and third, mdDeskRender.js CLICKS): true when the click was theirs */

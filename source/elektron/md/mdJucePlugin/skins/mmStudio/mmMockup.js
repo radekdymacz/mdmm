@@ -190,7 +190,7 @@ function trackLockPids(t){return[...S.locks.keys()].filter(k=>+k.split("|")[0]==
 function clearStepLocks(t,s){for(const[k,m] of [...S.locks])if(+k.split("|")[0]===t){m.delete(s);if(!m.size)S.locks.delete(k)}}
 /* the machine's mute of track t. S.soloByEngine: our own engine keeps the solo beside its mutes; else the page mutes for it */
 function mutedFor(t){return S.soloByEngine?!!trk(t).mute:!audible(t)}
-function audible(t){const all=allTr(),any=all.some(x=>x.solo);return any?trk(t).solo:!trk(t).mute}
+function audible(t){if(S.soloAway/* the solo is on the other machine (a page with both) */)return false;const all=allTr(),any=all.some(x=>x.solo);return any?trk(t).solo:!trk(t).mute}
 function stepKind(st){if(!st)return null;if(st.off)return"off";if(st.a&&st.f&&st.l)return"full";if(!st.a&&!st.f&&!st.l)return"trigless";return"part"}
 /* LED colour the way the hardware shows it for the current TRIG SELECT */
 function lampOf(t,st){if(!st)return"";if(st.off)return"y";if(isMidiT(t))return"r";const k=S.trigSel;if(k==="ALL")return stepKind(st)==="full"?"r":"g";const b={AMP:"a",FLT:"f",LFO:"l"}[k];return st[b]?"r":"g"}
@@ -2201,6 +2201,8 @@ if (typeof module !== "undefined") module.exports = { Files };
        tracks() -> [{name, tip, muted, solo, can, empty}]   muted, solo: as the person set them; empty: nothing on it (its pad is dim)   solo: the soloed tracks, [] ends it
        clock() -> {playing, step, len, ms}   the step that plays, the pattern's length and one step's time
      MutePads.step()   the page says every step
+       quiet() -> true while the solo is on the other machine: nothing here is heard; away(on, name) says so (a page with both)
+     MutePads.others()   lets go of the other machine's solo
      MutePads.join(other, first)   a page with both machines gives each editor the other one's face (MutePads.face): the strip
        then holds both, first says that the other one stands at the left. MutePads.changed() on the
        other's page draws this one, and follow(on) takes its choice of when.
@@ -2240,17 +2242,15 @@ const MutePads = (() => {
 		if (onBar && playing()) { if (waiting.has(key)) waiting.delete(key); else waiting.set(key, !tr.muted); draw(); step(); return; }
 		send([[key, !tr.muted]]);
 	}
-	/* the held pads are the solo of their machine, over the one that was there before the first finger. The other machine is
-	   silent meanwhile: a held track plays alone */
-	const base = new Map(), hushed = new Map();
+	/* the held pads are the solo of all machines, over the ones that were there before the first finger. A page with both machines
+	   keeps the one without a solo silent (web/pair/pair.js): a held track plays alone */
+	const base = new Map();
 	function hold() {
 		const solo = [...held.values()].filter(h => h.solo).map(h => split(h.key));
 		faces.forEach((f, m) => {
-			const mine = solo.filter(k => k[0] === m).map(k => k[1]), quiet = solo.length && !mine.length;
-			if (!quiet && hushed.has(m)) { const list = hushed.get(m); hushed.delete(m); f.mute(list.map(t => [t, false])); }
-			if (mine.length) { if (!base.has(m)) base.set(m, f.tracks().flatMap((x, t) => x.solo ? [t] : [])); f.solo([...new Set(mine)]); }
-			else if (base.has(m)) { f.solo(base.get(m)); base.delete(m); }
-			if (quiet && !hushed.has(m)) { const list = f.tracks().flatMap((x, t) => x.can && !x.muted ? [t] : []); hushed.set(m, list); f.mute(list.map(t => [t, true])); }
+			const mine = solo.filter(k => k[0] === m).map(k => k[1]), now = f.tracks().flatMap((x, t) => x.solo ? [t] : []);
+			if (mine.length || solo.length && now.length) { if (!base.has(m)) base.set(m, now); f.solo([...new Set(mine)]); }
+			else if (!solo.length && base.has(m)) { f.solo(base.get(m)); base.delete(m); }
 		});
 		draw();
 	}
@@ -2286,7 +2286,7 @@ const MutePads = (() => {
 	function draw() {
 		if (!el || el.hidden || !own) return;
 		const now = faces.map(f => f.tracks().length).join(); if (now !== shape) { release(); waiting.clear(); shape = now; build(); }
-		const soloing = faces.map(f => f.tracks().some(x => x.solo));
+		const soloing = faces.map(f => !!f.quiet?.() || f.tracks().some(x => x.solo));
 		faces.forEach((f, m) => { const ready = f.ready(); f.tracks().forEach((x, t) => {
 			const o = pads.get(m + ":" + t); if (!o) return; const w = waiting.get(m + ":" + t);
 			text(o.name, x.name); text(o.sub, w != null ? (w ? "mutes" : "comes in") : x.solo ? "solo" : x.muted ? "muted" : "");
@@ -2315,7 +2315,8 @@ const MutePads = (() => {
 	function join(other, first, tell) { faces = other ? (first ? [other, own] : [own, other]) : [own]; others = tell || (() => { }); shape = ""; draw(); }
 	/* the page's own mutes changed: this strip, and the other editor's when there are two */
 	function changed() { if (raw && !raw().playing) run = null; if (waiting.size && !playing()) flush(); draw(); others(); }
-	return { connect, join, draw, follow, changed, step, release, wait, began, longest, get face() { return own; }, get waiting() { return waiting.size; } };
+	const letGo = () => { for (const f of faces) if (f !== own && f.tracks().some(x => x.solo)) f.solo([]); };
+	return { connect, join, others: letGo, draw, follow, changed, step, release, wait, began, longest, get face() { return own; }, get waiting() { return waiting.size; } };
 })();
 if (typeof module !== "undefined") module.exports = { MutePads }; else window.MutePads = MutePads;
 
@@ -2528,7 +2529,7 @@ const Shelf = (() => {
 		else if ("shsave" in t.dataset) host.saveKit();
 		else if (t.dataset.shpad) {
 			const [kind, i] = t.dataset.shpad.split(":"), s = bank[kind] * BANK + +i, n = host.now();
-			if (kind === "pat") { if (s !== n.pat || n.queued != null) host.goPattern(s, mode === "now" || e.shiftKey); }
+			if (kind === "pat") host.goPattern(s, (s !== n.pat || n.queued != null) && (mode === "now" || e.shiftKey));	/* the one that plays: ends a chain */
 			else if (s !== n.kit) { const d = host.kit(s); if (d.loaded && d.empty && host.slot) slotMenu(e, t, "kit", s); else host.loadKit(s); }	/* an empty kit would replace 16 sounds with silence: it asks what to do */
 		}
 	}
@@ -5266,7 +5267,7 @@ function lockPicker(t){const midi=isMidiT(t),list=pagesOf(t),d=dockOf(t);if(!lis
 function sideSw(){const so=ts=>ts.some(x=>x.solo),sign=on=>on?`<b class="sosign" aria-label="a solo holds here">S</b>`:"",tip=on=>on?". S: a solo holds on one of them, so every other track is silent":"";
  return`<div class="sidesw" role="group" aria-label="Sequencer side"><button data-side="int" aria-pressed="${S.side!=="midi"}" title="The ${more()?"sixteen":"six"} synth tracks${tip(so(S.tracks))}"><i class="led"></i>Synth${sign(so(S.tracks))}</button><button data-side="midi" aria-pressed="${S.side==="midi"}" title="The six MIDI sequencer tracks (FUNCTION + TRIG SELECT on the machine)${tip(so(S.midi))}"><i class="led"></i>MIDI${sign(so(S.midi))}</button></div>`}
 function renderRail(){const r=$("#rail"),withSide=S.ws==="seq"||S.ws==="sound";
- const anyMs=allTr().some(x=>x.mute||x.solo);
+ const anyMs=S.soloAway||allTr().some(x=>x.mute||x.solo);
  r.classList.toggle("sixteen",more()&&S.side!=="midi");document.body.classList.toggle("sixteen",more());r.innerHTML=`<div class="railhead">Track${muteKey()}<button class="iconkey allon" id="allon" ${anyMs?"":"disabled"} title="Unmute and unsolo every track (0)">M/S off</button>${withSide&&more()?sideSw():""}</div>`+side().map(th).join("")+(withSide&&!more()?`<div style="margin-top:4px">${sideSw()}</div>`:"")+(S.ws==="seq"?lockPicker(S.sel):"");altLabels()}
 function rowStatus(t){const tr=trk(t),arp=tr.arp.MODE>0,trn=tr.tr.TRACK-64;return[arp?"ARP":"",!isMidiT(t)&&tr.tr.SCALE?["","FIX","MAJ","MIN"][tr.tr.SCALE]:(trn?(trn>0?"+":"")+trn:"")].filter(Boolean).join(" ")}
 const ROLL_TIP=t=>`${tLabel(t)}: click adds a note, a drag moves it, alt-click deletes it. More under ?`;
@@ -5769,7 +5770,7 @@ function setSolo(tracks,mutes,byEngine){const ts=allTr(),any=tracks.length>0;S.s
 function mutesChanged(say){tx();if(HOST.mutes)HOST.mutes(soloFacts());render();if(say&&!["seq","sound","mix","perform"].includes(S.ws))toast(say)}
 function muteSel(){const t=S.sel;if(!muteOk(t)){toast(NA.midiMutes);return}const tr=trk(t);tr.mute=!tr.mute;mutesChanged(`${tr.mute?"Muted":"Unmuted"} ${tLabel(t)}`)}
 function muteAllToggle(){const ts=allT().filter(muteOk),on=ts.some(t=>!trk(t).mute);ts.forEach(t=>trk(t).mute=on);mutesChanged();toast(on?"Every track muted (Alt+M again: unmute all)":"Every track unmuted")}
-function unmuteAll(){const ts=allT();if(!ts.some(t=>trk(t).solo||(trk(t).mute&&muteOk(t)))){toast("No track is muted or soloed.");return}ts.forEach(t=>{trk(t).solo=false;if(muteOk(t))trk(t).mute=false});mutesChanged();toast("Every track unmuted and unsoloed")}
+function unmuteAll(){const ts=allT();if(S.soloAway)MutePads.others();else if(!ts.some(t=>trk(t).solo||(trk(t).mute&&muteOk(t)))){toast("No track is muted or soloed.");return}ts.forEach(t=>{trk(t).solo=false;if(muteOk(t))trk(t).mute=false});mutesChanged();toast("Every track unmuted and unsoloed")}
 document.addEventListener("click",e=>{if(e.target.closest("#allon"))unmuteAll()});
 
 /* ---- tap tempo (manual p.36's TAP): the average of the last taps; live recording: RECORD + PLAY ---- */
@@ -7844,7 +7845,7 @@ const SONG_PICKS=[["pattern","Pattern"],["chain","Chain"],["song","Song"]];
 function chainSync(){const c=S.plays.chain,act=!!(c&&c.active),p=S.chainPending;
  /* a send waits for the machine to show it (8 s at most: a slow host) */
  if(p&&(act&&p.patterns?JSON.stringify(c.patterns)===JSON.stringify(p.patterns):!p.patterns&&!act))S.chainPending=null;else if(p&&performance.now()>p.until)S.chainPending=null;
- if(act&&!S.chainWas)S.chainOwnEnd=false;
+ if(act&&!S.chainWas){S.chainOwnEnd=false;if(S.songPick==="pattern"&&!p)S.songPick="chain"/* PATTERN ends a chain: one that is there now was made elsewhere */}
  if(S.chainWas&&!act&&!S.chainTimer&&!S.chainPending){S.chainDraft=[];S.chainSent=false;if(!S.chainOwnEnd&&S.songPick==="chain")S.songPick="pattern";S.chainOwnEnd=false}
  /* a chain the machine plays that the pads do not show: the pads show it */
  else if(act&&!S.chainTimer&&!S.chainPending){/* only a chain of the bank the page shows (renderSong filters the draft to it; a refill would render every tick) */
@@ -8243,6 +8244,7 @@ Shelf.connect({kits:128,nameLength:KNAME,ready:engReady,now:()=>({pat:HOST.playi
  /* the mute pads: the user's mutes and solos of the synth tracks, as the M and S keys of the rail make them; a solo lets go of the MIDI side's */
  mutes:{name:"Monomachine",ready:engReady,tracks:()=>synthT().map(i=>[trk(i),i]).map(([t,i])=>({name:t.name||machName(t.m),empty:i>5&&t.m==="GND-SIN"&&!t.steps.slice(0,S.len).some(Boolean),tip:`${tLabel(i)} ${t.m} · ${t.name}`,muted:!!t.mute,solo:!!t.solo,can:true})),
   mute:list=>{list.forEach(([t,on])=>{trk(synthT()[t]).mute=on});mutesChanged()},solo:ts=>{synthT().forEach((n,t)=>{trk(n).solo=ts.includes(t)});mutesChanged()},allOn:()=>unmuteAll(),
+  quiet:()=>!!S.soloAway,away(on){S.soloAway=on;render()},
   clock:()=>({playing:!!S.playing,step:S.step,len:S.len,ms:stepMs()})},
  tips:{now:escH(PTIP.now),save:escH(KTIP.save),kit:"Over unsaved edits the editor asks first"}});
 

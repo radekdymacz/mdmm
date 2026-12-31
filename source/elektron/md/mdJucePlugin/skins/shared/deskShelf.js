@@ -177,7 +177,7 @@ const Shelf = (() => {
 		else if ("shsave" in t.dataset) host.saveKit();
 		else if (t.dataset.shpad) {
 			const [kind, i] = t.dataset.shpad.split(":"), s = bank[kind] * BANK + +i, n = host.now();
-			if (kind === "pat") { if (s !== n.pat || n.queued != null) host.goPattern(s, mode === "now" || e.shiftKey); }
+			if (kind === "pat") host.goPattern(s, (s !== n.pat || n.queued != null) && (mode === "now" || e.shiftKey));	/* the one that plays: ends a chain */
 			else if (s !== n.kit) { const d = host.kit(s); if (d.loaded && d.empty && host.slot) slotMenu(e, t, "kit", s); else host.loadKit(s); }	/* an empty kit would replace 16 sounds with silence: it asks what to do */
 		}
 	}

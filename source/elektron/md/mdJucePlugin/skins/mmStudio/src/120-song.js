@@ -30,7 +30,7 @@ const SONG_PICKS=[["pattern","Pattern"],["chain","Chain"],["song","Song"]];
 function chainSync(){const c=S.plays.chain,act=!!(c&&c.active),p=S.chainPending;
  /* a send waits for the machine to show it (8 s at most: a slow host) */
  if(p&&(act&&p.patterns?JSON.stringify(c.patterns)===JSON.stringify(p.patterns):!p.patterns&&!act))S.chainPending=null;else if(p&&performance.now()>p.until)S.chainPending=null;
- if(act&&!S.chainWas)S.chainOwnEnd=false;
+ if(act&&!S.chainWas){S.chainOwnEnd=false;if(S.songPick==="pattern"&&!p)S.songPick="chain"/* PATTERN ends a chain: one that is there now was made elsewhere */}
  if(S.chainWas&&!act&&!S.chainTimer&&!S.chainPending){S.chainDraft=[];S.chainSent=false;if(!S.chainOwnEnd&&S.songPick==="chain")S.songPick="pattern";S.chainOwnEnd=false}
  /* a chain the machine plays that the pads do not show: the pads show it */
  else if(act&&!S.chainTimer&&!S.chainPending){/* only a chain of the bank the page shows (renderSong filters the draft to it; a refill would render every tick) */

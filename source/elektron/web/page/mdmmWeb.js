@@ -399,7 +399,7 @@
 		else if (m.type === "doc" && typeof storeDoc === "function") storeDoc(Now.docs, m);
 	};
 	const songOf = () => { const g = Now.machine && Now.machine.song; return g && g.current != null ? g.current : 0; };
-	const wavFacts = () => { const d = Now.machine || {}; return { name: W.mono ? "MM" : "MD", mono: W.mono, bpm: (W.mono ? d.tempo : (Now.docs.global || {}).tempo) || 120, gain: Keep.gain <= -60 ? 0 : Math.pow(10, Keep.gain / 20),
+	const wavFacts = () => { const d = Now.machine || {}; return { name: W.mono ? "MM" : "MD", mono: W.mono, bpm: (W.mono ? d.tempo : (Now.docs.global || {}).tempo) || 120, gain: Keep.gain <= -60 || MutePads.face?.quiet() ? 0 : Math.pow(10, Keep.gain / 20),
 		pattern: d.pattern && d.pattern.current != null ? d.pattern.current : 0, song: songOf(), inSong: !!(W.mono ? d.song && d.song.songMode : d.songMode) }; };
 	/* with what the machine holds now, unsaved work too */
 	async function wavPart(song) {
@@ -633,7 +633,7 @@
 		synced(on) { synced = on; if (option) option.textContent = "MD + MM SYNC: " + (on ? "ON" : "OFF"); drawSync(); drawFiles(); },
 		/* files of both machines */
 		openSyx: (name, bytes) => fileToDesk("syx", 0, name, bytes), alert: text => alertCard(text),
-		exportSyx, project, load, saveAs, wavFacts, wavPart, wavChoice(c) { Keep.wav = c; Keep.later(); }, files, tellFiles, get beat() { return Beat; }, get mutes() { return MutePads; }, get click() { return DeskClick; }, get sounds() { return SoundPick; }, get shelf() { return Shelf; },
+		exportSyx, project, load, saveAs, wavFacts, wavPart, wavChoice(c) { Keep.wav = c; Keep.later(); }, files, tellFiles, get beat() { return Beat; }, get mutes() { return MutePads; }, away(on) { MutePads.face?.away(on); }, get click() { return DeskClick; }, get sounds() { return SoundPick; }, get shelf() { return Shelf; },
 		filesChanged: () => drawFiles(),
 		startImport(check) { const b = $(`#syxpop [data-syxgo="${check ? "verify" : "start"}"]`); if (b && !b.disabled) b.click(); },
 		closeImport() { const b = $('#syxpop:not([hidden]) .btnrow [data-syxgo="close"]'); if (b) b.click(); }

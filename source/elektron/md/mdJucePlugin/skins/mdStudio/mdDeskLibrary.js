@@ -184,6 +184,7 @@ Shelf.connect({ kits: 64, ready: () => !!V.loaded,
 	/* the mute pads: the user's mutes and solos, as the M and S keys of the rail make them */
 	mutes: { name: "Machinedrum", ready: () => !!V.loaded, tracks: () => V.tracks.map((t, i) => ({ name: padName(t), empty: /EMPTY$/.test(t.m), tip: `${i + 1} ${t.m} · ${t.name}`, muted: !!t.mute, solo: !!t.solo, can: true })),
 		mute: list => { for (const [t, on] of list) userMute(t, on); refreshAudible(); }, solo: ts => { setSolo(new Set(ts)); refreshAudible(); }, allOn: () => unmuteAll(),
+		quiet: () => S.soloAway, away(on) { S.soloAway = on; if (V.loaded) refreshAudible(); },
 		clock: () => ({ playing: !!V.playing, step: S.step, len: V.len, ms: stepMs() }) },
 	tips: { now: escH(PTIP.now), save: escH(KTIP.save), kit: "Over unsaved edits the editor asks first" } });
 

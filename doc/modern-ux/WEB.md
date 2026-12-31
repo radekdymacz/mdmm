@@ -66,6 +66,8 @@ right-click menu. With it:
 - The sounds chosen for a new beat (a sound set, Same sounds, Surprise me, Empty) are chosen for both machines, and one Undo takes them back on both.
   A set is heard at once: a bar on both together when stopped, from the next beat on while the new, empty beat plays.
 - The mute pads (MUTES) hold both machines' tracks in both editors, the Machinedrum's first; on the bar waits for the end of the longer pattern.
+- One solo for both, with the sync off too (`solos`): a machine without an S is silent while the other one has one (`soloSet` with `elsewhere`), its tracks
+  are dim (`S.soloAway`) and the display says SOLO ON THE MACHINEDRUM. An S there adds a track, M/S off there ends it. A WAV file has the same.
   A held pad plays its track alone, over both machines. "On the bar" and the open pads are one choice for both editors.
 - The click is one switch for both, and one machine clicks: the one in front, or the other where that one is silent. With the count-in on, a live
   recording lets both machines count its four beats, heard from the recording one, and both start on the next (`click` in pair.js, elektronData/mdClick.h).

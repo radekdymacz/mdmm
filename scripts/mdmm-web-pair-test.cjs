@@ -369,8 +369,8 @@ function inPage() {
 	await front(1); await F[1].evaluate(() => { if (document.querySelector("#shmutes").hidden) document.querySelector("#mutekey").click(); }); await wait(400);
 	ck("  the MM's page shows the same pads", await lit(1) === "0:1,1:0", await lit(1));
 	const hold = await (await F[1].$('[data-mtpad="1:2"]')).boundingBox(); await p.mouse.move(hold.x + 8, hold.y + 8); await p.mouse.down(); await wait(800);
-	const heard = await Promise.all(F.map(f => f.evaluate(() => MutePads.face.tracks().flatMap((t, i) => t.can !== false && !t.muted ? [i + 1 + (t.solo ? "S" : "")] : []).join()))); await p.mouse.up(); await wait(500);
-	ck("  a held pad plays its track alone, over both", heard[0] === "" && /(^|,)3S/.test(heard[1]) && (await muted()).join("|") === "2|1", [heard, await muted()]);
+	const heard = await Promise.all(F.map(f => f.evaluate(() => { const l = MutePads.face.tracks(), any = l.some(t => t.solo); return MutePads.face.quiet() ? "" : l.flatMap((t, i) => (any ? t.solo : !t.muted) ? [i + 1] : []).join(); }))); const kept = (await muted()).join("|"); await p.mouse.up(); await wait(500);
+	ck("  a held pad plays its track alone, over both", heard.join("|") === "|3" && kept === "2|1" && !(await Promise.all(F.map(f => f.evaluate(() => MutePads.face.quiet() || MutePads.face.tracks().some(t => t.solo))))).some(Boolean) && (await muted()).join("|") === "2|1", [heard, await muted()]);
 	await F[1].click("[data-mton]"); await wait(400); ck("  All on: both", (await muted()).join("|") === "|", await muted());
 	await F[1].click('[data-mtwhen="bar"]'); await wait(100); const when = () => F[0].evaluate(() => document.querySelector('[data-mtwhen="bar"]').getAttribute("aria-pressed")); ck("  On the bar: one choice for both", await when() === "true", await when());
 	await p.keyboard.press("Space"); await both(true); await wait(900); await F[1].click('[data-mtpad="0:0"]'); await F[1].click('[data-mtpad="1:1"]');
@@ -735,18 +735,37 @@ function inPage() {
 			ck(`the ${i ? "MM" : "MD"}'s page says that only it is chained, also after "${asked}"`, only.test(plain) && /save/i.test(asked) && on && only.test(saved), { plain, asked, on, saved, k, edit: edit.ok || edit.errors }); await send(i, { op: "chainClear" }); await is("false,false"); await wait(500);
 		}
 		const got = [];
-		for (const i of [0, 1]) for (const how of ["PATTERN", "the pattern that plays", "playing", "a song"]) {
+		for (const i of [0, 1]) for (const how of ["PATTERN", "the pattern that plays", "the shelf", "playing", "a song"]) {
 			await front(i); await F[i].evaluate(() => document.querySelector('[data-ws="song"]').click()); await wait(200);
 			await send(i, { op: "chain", patterns: [84, 85], force: true }); const on = await is("true,true"); await wait(900);
 			if (how === "playing") { await send(i, { op: "play" }); await both(true); await wait(500); }
 			if (how === "a song") { await key(i, "song"); await until(() => Pair.state.sides.every(s => s.song), 5000); await wait(600); }
-			if (how === "the pattern that plays") await F[i].evaluate(i => goPattern(i ? S.pat : V.pat), i); else await key(i, "pattern");
+			if (how === "the pattern that plays") await F[i].evaluate(i => goPattern(i ? S.pat : V.pat), i); else if (how === "the shelf") await F[i].evaluate(i => { const n = i ? S.pat : V.pat; if (!Shelf.open) Shelf.press("pat"); document.querySelector(`[data-shbank="pat:${n >> 4}"]`).click(); document.querySelector(`[data-shpad="pat:${n & 15}"]`).click(); }, i); else await key(i, "pattern");
 			const off = await is("false,false"); await wait(700); const lit = await F[i].evaluate(() => S.songPick), song = (await st()).sides.some(s => s.song);
 			got.push([i ? "MM" : "MD", how, on, off, lit, song]); if (how === "playing") { await send(i, { op: "stop" }); await both(false); } await wait(500);
 		}
 		ck("PATTERN, or a pick of the pattern that plays, ends the chain on both, also playing and after a song", got.every(g => g[2] && g[3] && g[4] === "pattern" && !g[5]), got.filter(g => !(g[2] && g[3] && g[4] === "pattern" && !g[5])));
 		/* CHAIN keeps it */
-		await front(0); await send(0, { op: "chain", patterns: [84, 85], force: true }); await is("true,true"); await wait(900); await key(0, "chain"); await wait(1200); ck("  CHAIN keeps it", await chains() === "true,true"); await key(0, "pattern"); await is("false,false"); await F[0].evaluate(() => document.querySelector('[data-ws="seq"]').click()); await wait(300); }
+		await front(0); await send(0, { op: "chain", patterns: [84, 85], force: true }); await is("true,true"); await wait(900); await key(0, "chain"); await wait(1200); const both1 = await Promise.all(F.map(f => f.evaluate(() => S.songPick))); ck("  CHAIN keeps it, and is lit on both", await chains() === "true,true" && both1.join() === "chain,chain", both1); await key(0, "pattern"); await is("false,false"); await F[0].evaluate(() => document.querySelector('[data-ws="seq"]').click()); await wait(300); }
+	/* one solo for both: a machine without one is silent while the other has one */
+	{	for (const i of [0, 1]) await F[i].evaluate(() => { window.__solo = null; Bridge.onSend(m => { if (m.op === "soloSet") __solo = m; }); });
+		const s = () => Promise.all(F.map((f, i) => f.evaluate(i => { const l = MutePads.face.tracks(); return [l.flatMap((t, n) => t.solo ? [n + 1] : []).join(), !!S.soloAway, l.filter((_, n) => audible(n)).length, document.querySelectorAll("#rail .th.off").length > 0, MDMM_WEB.pair.apis()[i].wavFacts().gain > 0].join(" "); }, i)));
+		const peak = async i => { await p.evaluate(() => __taps.forEach(t => t.peak = 0)); await wait(1200); return p.evaluate(() => __taps.map(t => t.peak || 0)); };
+		const key = (i, t) => F[i].evaluate(t => document.querySelector(`#rail [data-solo="${t}"]`).click(), t), line = i => F[i].evaluate(() => document.querySelector("#toast").textContent);
+		for (const i of [0, 1]) await F[i].evaluate(() => document.querySelector('[data-ws="seq"]').click()); await front(0); await send(0, { op: "select", p: 0, force: true }); await until(() => Pair.state.sides.every(x => x.pat === 0), 4000); await wait(800);
+		const all = await s(); await send(0, { op: "play" }); await both(true); await wait(600); const loud = await peak();
+		await key(0, 0); await wait(500); const one = await s(), p1 = await peak(); await front(1); await wait(300); const said = await line(1);
+		await key(1, 2); await wait(500); const two = await s(); await key(1, 2); await wait(500); const back = await s();
+		await F[1].evaluate(() => document.querySelector("#allon").click()); await wait(500); const none = await s(), p2 = await peak();
+		ck("S on the MD silences the MM, S there adds a track, M/S off there ends it", all.every(x => /^ false 1[06] false true$/.test(x) || /^ false 6 false true$/.test(x)) && one[0] === "1 false 1 true true" && one[1] === " true 0 true false" && two.join("|") === "1 false 1 true true|3 false 1 true true" && back.join() === one.join() && none.join() === all.join() && said === "SOLO ON THE MACHINEDRUM", { all, one, two, back, none, said });
+		await key(1, 0); await wait(500); const three = await s(), p3 = await peak(); ck("  and the other way round, in the sound too", three[0].startsWith(" true 0") && three[1].startsWith("1 false 1") && loud.every(x => x > .01) && p1.filter(x => x > .003).length === 1 && p3.filter(x => x > .003).length === 1 && p2.every(x => x > .01) && p1.findIndex(x => x > .003) !== p3.findIndex(x => x > .003), { three, loud, p1, p2, p3 });
+		/* kept in the project of both, and New has none */
+		const file = await F[0].evaluate(async () => { const l = await Promise.all(MDMM_WEB.pair.apis().map(a => a.project())); window.__file = l; return l.length; });
+		await F[0].evaluate(() => { for (const a of MDMM_WEB.pair.apis()) a.load({ state: "", setup: {} }); }); await wait(1500); await until(() => Pair.state.sides.every(x => x.up), 8000); await wait(1200); const fresh = await s();
+		await F[0].evaluate(() => { MDMM_WEB.pair.apis().forEach((a, i) => a.load(__file[i])); }); await wait(1500); await until(() => Pair.state.sides.every(x => x.up), 8000); await wait(1200); const again = await s();
+		await send(0, { op: "play" }); await both(true); await wait(600); const p4 = await peak(); await send(0, { op: "stop" }); await both(false);
+		ck("  a project opens with it, New without", file === 2 && fresh.join() === all.join() && again.join() === three.join() && p4.filter(x => x > .003).length === 1, { fresh, again, p4 });
+		await front(0); await F[0].evaluate(() => document.querySelector("#allon").click()); await wait(500); ck("  M/S off on the silent machine takes it off", (await s()).join() === all.join(), await s()); }
 	for (const i of [0, 1]) { await front(i); await F[i].evaluate(() => { DeskClick.set("first", true); document.activeElement?.blur?.(); document.querySelector("#rec").click(); }); await wait(200); const on = await F[i].evaluate(() => DeskClick.armed); await p.keyboard.press("Escape"); await wait(200);
 		ck(`Escape gives First hit starts up, on the ${i ? "MM" : "MD"}`, on && !await F[i].evaluate(() => { const a = DeskClick.armed; DeskClick.set("first", false); return a; })); }
 	await front(0);
