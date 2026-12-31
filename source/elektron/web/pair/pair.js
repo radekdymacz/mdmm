@@ -525,11 +525,11 @@ window.Pair = (() => {
 	const away = s => { s.away = alone(s); s.api.away(s.away); if (s.away && s.i === front) far(s); };
 	const far = s => s.api.beat.say(`SOLO ON THE ${NAMES[1 - s.i].toUpperCase()}`);
 	function soloed(s, m) {		/* m goes on to s's desk */
-		s.solo = m.tracks || []; if (alone(s)) m.elsewhere = true;
+		s.solo = m.tracks || []; s.solos = { tracks: s.solo, mutes: m.mutes || [] }; if (alone(s)) m.elsewhere = true;
 		if (alone(s) !== s.away) away(s);
 		solos();
 	}
-	function solos(again) { for (const s of sides) if (s && (alone(s) !== s.away || s === again && s.away)) { away(s); post(s, { op: "soloSet", tracks: [], elsewhere: s.away }); } }
+	function solos(again) { for (const s of sides) if (s && (alone(s) !== s.away || s === again && s.away)) { away(s); post(s, { op: "soloSet", ...s.solos, elsewhere: s.away });	/* the solo a file has just brought stays */ } }
 
 	/* one tempo: the one that changed goes to the other (a song row, undo, a project). New is a tempo only when that machine's own
 	   number moved, not while it is on its way to the shared one. The first shared one is the Machinedrum's: the Monomachine
@@ -579,13 +579,14 @@ window.Pair = (() => {
 				m.doc = shown(s);
 				break;
 			}
-			case "solo": s.solo = m.tracks || []; setTimeout(() => solos(s)); break;	/* a project's, after the page has it */
+			case "solo": s.solo = m.tracks || []; s.solos = { tracks: s.solo, mutes: m.mutes || [] }; setTimeout(() => solos(s)); break;	/* a project's, after the page has it */
 			case "reset": s.docs = blank(); s.up = false; break;
 			case "doc": storeDoc(s.docs, m); if (m.kind === "global" && m.doc && m.doc.tempo && s.i === 0) tempo(s, m.doc.tempo); break;
 			case "telemetry": {
 				const now = performance.now(), same = s.playing === !!m.playing;
 				s.playing = !!m.playing; if (s.playing && chained(s)) s.ran = true; s.step = m.playing ? m.step : -1;
 				step();
+				if (!same && s.playing && s.i === front && s.away && !sync && !sides[1 - s.i].playing) far(s);	/* it plays and nothing is heard */
 				if (!same) { clicks(); keys[s.i].classList.toggle("plays", s.playing); tell(); }
 				/* the editor behind draws its playhead a few times a second only: the one in front has the time */
 				if (s.i === front || !same || now - s.shownAt > QUIET_MS) { s.shownAt = now; return true; }
@@ -690,7 +691,7 @@ window.Pair = (() => {
 		module: () => compiled = compiled || W.wasm().then(b => WebAssembly.compile(b)),
 		sound, node: o => new AudioWorkletNode(ctx, "mdmm-machine", o),
 		join(api) {
-			sides[i] = { i, api, waits: new Map(), docs: blank(), machine: null, up: false, playing: false, step: -1, pat: 0, next: null, kit: 0, edited: false, song: false, bpm: 0, asked: 0, shownAt: 0, undo: 0, redo: 0, row: null, solo: [], away: false };
+			sides[i] = { i, api, waits: new Map(), docs: blank(), machine: null, up: false, playing: false, step: -1, pat: 0, next: null, kit: 0, edited: false, song: false, bpm: 0, asked: 0, shownAt: 0, undo: 0, redo: 0, row: null, solo: [], solos: { tracks: [], mutes: [] }, away: false };
 			api.beat.partner = partner(i);
 			api.synced(sync); api.shown(front === i);
 		},
