@@ -1573,6 +1573,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
         const left = d.marks(t).trig.size, n = Undos(0) - u0; Acts.undo(); await z(500); out["one press of Erase is one Undo, over the end of a round too"] = left === 0 && n === 1 && d.marks(t).trig.size === 4 || JSON.stringify([left, n, d.marks(t).trig.size]);
         await transport(false); S().rec = false; Take.watch(); await Sync.pattern(1, true); await until(() => all((x) => x.now === 1), 3000); await z(300); Acts.undo(); await z(400); const far = Lcd.text; Acts.redo(); await z(400); out["Undo names a pattern that isn't on the screen"] = /^UNDONE IN A01: /.test(far) && /^AGAIN IN A01: /.test(Lcd.text) || JSON.stringify([far, Lcd.text]);
         await Sync.pattern(0, true); for (const m of machines) await m.send({ op: "length", p: 0, v: was }); await z(300); }
+      { const look = async (i) => { Acts.mach(String(i)); await z(80); return [document.querySelector("#app").classList.contains("lt"), getComputedStyle(document.querySelector("#app")).backgroundColor].join(); };
+        const DK = "false,rgb(25, 26, 25)", LT = "true,rgb(217, 218, 214)", had = Look.names.map(([k]) => localStorage.getItem(k)); Look.names.forEach(([k]) => localStorage.removeItem(k)); Look.load(); paint();
+        const first = [await look(0), await look(1)].join("|"); document.querySelector('#top [data-a="look"]').click(); const dark = [await look(0), await look(1), localStorage.getItem("mddesk.plate"), localStorage.getItem("mmeditor.plate")].join("|"); document.querySelector('#top [data-a="look"]').click(); Look.now = [null, null]; Look.load(); const light = [await look(0), await look(1), localStorage.getItem("mddesk.plate"), localStorage.getItem("mmeditor.plate")].join("|");
+        out["one key makes both machines dark or light, and it is remembered"] = first === DK + "|" + LT && dark === [DK, DK, "mk2", "mk2d"].join("|") && light === [LT, LT, "mk1", "mk2"].join("|") || JSON.stringify([first, dark, light]);
+        Look.names.forEach(([k], i) => had[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, had[i])); Look.load(); paint(); }
       Acts.mach("0"); Acts.top("play");
       return out;
     });

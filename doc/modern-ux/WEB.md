@@ -166,6 +166,9 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - Chains: play starts what was chosen, a lit Chain key or one tapped pattern ends it; each pattern once, one bank, as the desks want.
 - The roll opens at the notes of the track (`Pages.roll`); the bar keys above it follow its place. Two values can be turned with
   two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).
+- Light and dark (`Look`): the sun or moon key at the top right sets both machines. The choice is the computer pages' own (`mddesk.plate`,
+  `mmeditor.plate`), so pages of one site share it. Until someone chooses, the Machinedrum is dark and the Monomachine light. In
+  phone.css `.dk` and `.lt` are the look, `.md` and `.mm` the machine (display, fill, accent).
 - Undo while recording (`Take`): one step for each round of the pattern (of 16 steps at least); a hit played early for step 1 is the next
   round's, and 2.5 s of rest or Erase end a step too. Until Stop or Record off, Undo stays inside the take, or after a new beat made in it.
   One press of Erase is one step. Undo names the pattern when it is not the one on the screen (`places`).

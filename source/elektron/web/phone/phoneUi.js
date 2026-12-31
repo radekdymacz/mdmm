@@ -36,6 +36,15 @@ const Choices = {
 	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, wav: U.wav, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
 };
 
+/* light or dark: one key sets both machines, and the computer's pages of the same site have the same choice (their names for it). Until
+   it is pressed the Machinedrum is dark and the Monomachine light */
+const Look = {
+	names: [["mddesk.plate", "mk1", "mk2"], ["mmeditor.plate", "mk2", "mk2d"]], now: [null, null],
+	load() { this.now = this.names.map(([k, light, dark]) => { try { const v = localStorage.getItem(k); return v === light ? true : v === dark ? false : null; } catch (_) { return null; } }); },
+	light(i) { return this.now[i] ?? i === 1; },
+	set(on) { this.now = [on, on]; this.names.forEach(([k, light, dark]) => { try { localStorage.setItem(k, on ? light : dark); } catch (_) { /* a page without storage */ } }); paint(); }
+};
+
 /* ---------- the screen ---------- */
 function same(el, to) {
 	for (const a of [...el.attributes]) if (!to.hasAttribute(a.name)) el.removeAttribute(a.name);
@@ -68,7 +77,7 @@ let queued = 0;
 function paint() { if (!queued) queued = requestAnimationFrame(() => { queued = 0; paintNow(); }); }
 function paintNow() {
 	const app = $("#app"), land = landscape();
-	const cls = [isMM() ? "mm" : "md", U.page && !land ? "inner" : "home", U.tabs ? "tabs" : "", land ? "land" : "", Keep.on && !recording() ? "keeping" : ""].filter(Boolean).join(" ");
+	const cls = [isMM() ? "mm" : "md", Look.light(U.mach) ? "lt" : "dk", U.page && !land ? "inner" : "home", U.tabs ? "tabs" : "", land ? "land" : "", Keep.on && !recording() ? "keeping" : ""].filter(Boolean).join(" ");
 	if (app.className !== cls) { app.className = cls; Screen.colour(); }
 	const top = $("#top"), tc = U.page ? "in" : "home";
 	if (top.className !== tc) top.className = tc;

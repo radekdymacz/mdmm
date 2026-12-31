@@ -9,7 +9,7 @@ const Pages = {
 	steps1: p => !["master", "arr", "sampler"].includes(p),
 	/* ---- frame ---- */
 	header() {
-		const d = D(), s = S(), cap = `<div class="glass cap row">${btn("undo", "", ico(K.undo), "b c", "Undo")}${btn("menu", "", ico(K.more, 20, 2.4), "b c", "More", `aria-expanded="${U.menu}"`)}</div>`;
+		const d = D(), s = S(), cap = `<div class="glass cap row">${U.page ? "" : this.lookKey("b c")}${btn("undo", "", ico(K.undo), "b c", "Undo")}${btn("menu", "", ico(K.more, 20, 2.4), "b c", "More", `aria-expanded="${U.menu}"`)}</div>`;
 		const name = d.ready && U.top === "sound" ? `<button type="button" class="nm2" data-a="sheet" data-v="machine" aria-label="Change the machine, ${esc(d.machine(s.tr))}"><b>${esc(d.machine(s.tr))}</b><span>Change ${ico(K.drop, 13, 2.4)}</span></button>` : `<h1 class="vh">${{ play: "Play", seq: "Sequencer", sound: "Sound", mix: "Mix", song: "Song" }[U.top]}</h1>`;
 		if (!U.page) return `${name}<div class="glass cap mach row" role="group" aria-label="Instrument">${["MD", "MM"].map((n, i) => btn("mach", i, `<span class="lg">${NAMES[i]}</span><span class="sm">${n}</span>`, (U.mach === i ? "on" : "") + (U.mach !== i && !U.sync && models[i].playing ? " runs" : ""), NAMES[i], `aria-pressed="${U.mach === i}"`)).join("")}</div>${cap}`;
 		const title = { pick: "New lock", chan: "Channel", master: d.mm ? "Routing" : "Master effects", arr: "Arrange", sampler: "Sampler" }[U.page];
@@ -17,6 +17,7 @@ const Pages = {
 		if (!this.steps1(U.page)) return `${back}<h1 class="c" style="font-size:20px;padding:0">${title}</h1>${cap}`;
 		return `${back}<div class="glass cap row" style="min-width:0;overflow:hidden">${btn("prev", "", ico(K.left, 18), "ar c", "Previous track")}<button type="button" class="who c" data-g="pads1" data-t="${s.tr}" aria-label="Play ${esc(d.machine(s.tr))}">${ico(d.icon(s.tr), 24, 1.6, 24)}<span><b role="heading" aria-level="1">${title}</b><span>${s.tr + 1} ${esc(d.machine(s.tr))}</span></span></button>${btn("next", "", ico(K.right, 18), "ar c", "Next track")}</div>${cap}`;
 	},
+	lookKey(c) { const on = Look.light(U.mach); return btn("look", "", ico(on ? K.moon : K.sun, 20), c, on ? "Dark look" : "Light look"); },
 	wideMach() { return ["MD", "MM"].map((n, i) => btn("mach", i, n, "wm" + (U.mach === i ? " on" : ""), NAMES[i], `aria-pressed="${U.mach === i}"`)).join(""); },
 	tabs() { return [["play", "Play"], ["seq", "Sequencer"], ["sound", "Sound"], ["mix", "Mix"], ["song", "Song"]].map(([id, n]) => btn("top", id, `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${TABICON[id]}" fill="currentColor"/></svg><span>${n}</span>${id === "mix" && Mutes.solo.size && U.soloKey ? '<i class="so" aria-label="Solo is on">S</i>' : ""}`, U.top === id ? "on" : "", "", U.top === id ? 'aria-current="page"' : "")).join(""); },
 
@@ -148,10 +149,10 @@ const Pages = {
 	notes() {
 		const d = D(), s = S(), t = s.tr, SW = 30, RH = 28, L = d.len, sc = SCALES[s.scale], rows = this.TOP - this.LOW + 1, H = rows * RH, list = d.notes(t);
 		let keys = "", bg = "";
-		for (let i = 0; i < rows; i++) { const n = this.TOP - i, k = (n - s.root + 120) % 12, out = !sc.includes(k); keys += `<i style="background:${k === 0 ? "#232323" : out ? "#bcbdb8" : "#f1f1ed"};color:${k === 0 ? "#fff" : out ? "#5c5d59" : "#1c1c1c"}">${noteName(n)}</i>`; if (out) bg += `M0 ${i * RH}h${L * SW}v${RH}h-${L * SW}z`; }
-		let grid = ""; for (let i = 0; i <= L; i++) grid += `<path d="M${i * SW} 0V${H}" stroke="${i % 16 === 0 ? "#6f706c" : i % 4 === 0 ? "#a3a49f" : "#c2c3be"}"/>`;
+		for (let i = 0; i < rows; i++) { const n = this.TOP - i, k = (n - s.root + 120) % 12, out = !sc.includes(k); keys += `<i class="${k === 0 ? "ro" : out ? "ou" : ""}">${noteName(n)}</i>`; if (out) bg += `M0 ${i * RH}h${L * SW}v${RH}h-${L * SW}z`; }
+		let grid = ""; for (let i = 0; i <= L; i++) grid += `<path d="M${i * SW} 0V${H}" class="${i % 16 === 0 ? "l16" : i % 4 === 0 ? "l4" : "l1"}"/>`;
 		const show = s.drag ? list.map(q => q.s === s.drag.from.s ? { ...q, s: s.drag.to.s, len: s.drag.to.len, n: q.i === s.drag.from.i ? s.drag.to.n : q.n } : q) : list, cur = s.note && list.findIndex(q => q.s === s.note.s && q.i === s.note.i), sel = cur >= 0 ? show[cur] : null;
-		const roll = this.bars() + `<div class="roll fill" data-roll="1"><div style="position:relative;width:${46 + L * SW}px;height:${H}px"><div class="rn" aria-hidden="true">${Array.from({ length: Math.ceil(L / 4) }, (_, i) => `<i style="left:${46 + i * 4 * SW}px">${i * 4 + 1}</i>`).join("")}</div><div class="kn">${keys}</div><div class="t" data-a="addNote" style="position:absolute;left:46px;top:0;width:${L * SW}px;height:${H}px"><svg width="${L * SW}" height="${H}" aria-hidden="true"><path d="${bg}" fill="rgba(0,0,0,.09)"/>${grid}</svg></div><div class="ph" style="display:none"></div>${show.map((q, i) => `<button type="button" class="nt${sel === q ? " sel" : ""}" data-g="note" data-i="${i}" data-k="${q.i}.${i}" aria-label="${noteName(q.n)} at step ${q.s + 1}, length ${q.len}" style="left:${46 + q.s * SW + 1}px;top:${(this.TOP - q.n) * RH + 1}px;width:${Math.min(q.len, L - q.s) * SW - 2}px;height:26px">${noteName(q.n)}</button>`).join("")}</div></div>`;
+		const roll = this.bars() + `<div class="roll fill" data-roll="1"><div style="position:relative;width:${46 + L * SW}px;height:${H}px"><div class="rn" aria-hidden="true">${Array.from({ length: Math.ceil(L / 4) }, (_, i) => `<i style="left:${46 + i * 4 * SW}px">${i * 4 + 1}</i>`).join("")}</div><div class="kn">${keys}</div><div class="t" data-a="addNote" style="position:absolute;left:46px;top:0;width:${L * SW}px;height:${H}px"><svg width="${L * SW}" height="${H}" aria-hidden="true"><path d="${bg}" class="ou"/>${grid}</svg></div><div class="ph" style="display:none"></div>${show.map((q, i) => `<button type="button" class="nt${sel === q ? " sel" : ""}" data-g="note" data-i="${i}" data-k="${q.i}.${i}" aria-label="${noteName(q.n)} at step ${q.s + 1}, length ${q.len}" style="left:${46 + q.s * SW + 1}px;top:${(this.TOP - q.n) * RH + 1}px;width:${Math.min(q.len, L - q.s) * SW - 2}px;height:26px">${noteName(q.n)}</button>`).join("")}</div></div>`;
 		const foot = sel ? `<div class="row fix" style="gap:14px;height:52px;font:600 18px var(--mono)"><span class="row" style="gap:6px">${ico(K.v)}${noteName(sel.n)}</span><span class="row" style="gap:6px">${ico(K.h)}${sel.s + 1}</span><span class="row" style="gap:6px">${ico(K.len)}${sel.len}</span><span class="fill"></span>${btn("openStep", sel.s, ico(K.edit), "key", "This step's values", 'style="width:52px;height:46px"')}${btn("dropNote", "", ico(K.bin), "key", "Delete note", 'style="width:52px;height:46px"')}</div>`
 			: `<p class="fix row" style="margin:0;height:52px;font:400 16px/20px var(--sans);color:var(--dm)">Tap the grid to add a note. Drag a note, or its end.</p>`;
 		return roll + foot;
@@ -169,7 +170,7 @@ const Pages = {
 	},
 	master() {
 		const d = D(), s = S();
-		if (d.mm) return `<div class="list fill scroll">${Array.from({ length: d.tracks }, (_, t) => `<div class="li${s.tr === t ? " on" : ""}" style="gap:6px;min-height:62px"><span class="num c">${t + 1}</span><span class="fill" style="font:600 18px var(--sans)">${esc(d.machine(t))}${d.K.tracks[t].outputs & 1 ? "" : `<span style="display:block;font:500 14px/18px var(--sans);color:#c62a20">Not heard on the phone</span>`}</span>${[["AB", 1], ["CD", 2], ["EF", 4]].map(([n, bit]) => { const on = !!(d.K.tracks[t].outputs & bit); return btn("route", t + "." + bit, n, "op" + (on ? " on" : ""), `${d.machine(t)} to ${n}`, `style="width:54px;font-family:var(--mono)" aria-pressed="${on}"`); }).join("")}</div>`).join("")}<p style="font:400 16px/22px var(--sans);color:var(--dm);padding:0 4px">AB is what you hear. CD and EF are the machine's other outputs, which FX machines can take as their input.</p></div>`;
+		if (d.mm) return `<div class="list fill scroll">${Array.from({ length: d.tracks }, (_, t) => `<div class="li${s.tr === t ? " on" : ""}" style="gap:6px;min-height:62px"><span class="num c">${t + 1}</span><span class="fill" style="font:600 18px var(--sans)">${esc(d.machine(t))}${d.K.tracks[t].outputs & 1 ? "" : `<span style="display:block;font:500 14px/18px var(--sans);color:var(--warn)">Not heard on the phone</span>`}</span>${[["AB", 1], ["CD", 2], ["EF", 4]].map(([n, bit]) => { const on = !!(d.K.tracks[t].outputs & bit); return btn("route", t + "." + bit, n, "op" + (on ? " on" : ""), `${d.machine(t)} to ${n}`, `style="width:54px;font-family:var(--mono)" aria-pressed="${on}"`); }).join("")}</div>`).join("")}<p style="font:400 16px/22px var(--sans);color:var(--dm);padding:0 4px">AB is what you hear. CD and EF are the machine's other outputs, which FX machines can take as their input.</p></div>`;
 		const f = MASTER[s.fx];
 		return `${this.curve(f[2], f[3], f[4].map((_, i) => `x.${s.fx}.${i}`))}<div class="fill g4 g4x2">${f[4].map((n, i) => pad(`x.${s.fx}.${i}`, { n })).join("")}</div>${seg("fx", MASTER.map((x, i) => [i, x[1]]), s.fx)}`;
 	},
@@ -195,9 +196,9 @@ const Pages = {
 		const d = D(), s = S();
 		if (!d.mm) {
 			const b = Math.min(s.bar, Math.ceil(d.len / 16) - 1) * 16;
-			return `<div class="top2">${d.len > 16 ? Array.from({ length: Math.ceil(d.len / 16) }, (_, i) => btn("bar", i, i + 1, s.bar === i ? "on" : "", `Steps ${i * 16 + 1} to ${i * 16 + 16}`)).join("") : ""}${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div><div class="fill scroll">${Array.from({ length: 16 }, (_, t) => { const m = d.marks(t); return `<div class="wide">${btn("track", t, `${t + 1} ${esc(d.machine(t))}`, "nm" + (s.tr === t ? " on" : "") + (Mutes.silent(0, t) ? " mute" : ""))}<div class="cs">${Array.from({ length: 16 }, (_, j) => { const i = b + j; return btn("cell", t + "." + i, "", m.trig.has(i) ? "on" : j % 4 === 0 ? "q" : "", `${d.machine(t)} step ${i + 1}`, `data-g="cell" data-s="${i}" aria-pressed="${m.trig.has(i)}"`); }).join("")}</div>${btn("muteT", t, "M", "mu" + (d.muted(t) ? " on" : ""), "Mute " + d.machine(t), `aria-pressed="${d.muted(t)}"`)}</div>`; }).join("")}</div>`;
+			return `<div class="top2">${d.len > 16 ? Array.from({ length: Math.ceil(d.len / 16) }, (_, i) => btn("bar", i, i + 1, s.bar === i ? "on" : "", `Steps ${i * 16 + 1} to ${i * 16 + 16}`)).join("") : ""}${this.lookKey("c")}${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div><div class="fill scroll">${Array.from({ length: 16 }, (_, t) => { const m = d.marks(t); return `<div class="wide">${btn("track", t, `${t + 1} ${esc(d.machine(t))}`, "nm" + (s.tr === t ? " on" : "") + (Mutes.silent(0, t) ? " mute" : ""))}<div class="cs">${Array.from({ length: 16 }, (_, j) => { const i = b + j; return btn("cell", t + "." + i, "", m.trig.has(i) ? "on" : j % 4 === 0 ? "q" : "", `${d.machine(t)} step ${i + 1}`, `data-g="cell" data-s="${i}" aria-pressed="${m.trig.has(i)}"`); }).join("")}</div>${btn("muteT", t, "M", "mu" + (d.muted(t) ? " on" : ""), "Mute " + d.machine(t), `aria-pressed="${d.muted(t)}"`)}</div>`; }).join("")}</div>`;
 		}
-		return `<div class="top2">${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div>${this.trackKeys()}<div class="fill row" style="align-items:stretch;gap:10px"><div class="xy" data-g="xy" data-stick="1" style="width:min(34%,280px)"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0V100M0 50H200" stroke="currentColor" stroke-opacity=".25" stroke-width="1"/></svg><span class="dot" style="left:${50 + Stick.x * 42}%;top:${50 - Stick.y * 42}%"></span></div><div class="fill" style="display:flex;flex-direction:column;gap:6px;min-width:0">${this.gridHtml("land")}${this.gridKeys()}</div></div>`;
+		return `<div class="top2">${this.lookKey("c")}${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div>${this.trackKeys()}<div class="fill row" style="align-items:stretch;gap:10px"><div class="xy" data-g="xy" data-stick="1" style="width:min(34%,280px)"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0V100M0 50H200" stroke="currentColor" stroke-opacity=".25" stroke-width="1"/></svg><span class="dot" style="left:${50 + Stick.x * 42}%;top:${50 - Stick.y * 42}%"></span></div><div class="fill" style="display:flex;flex-direction:column;gap:6px;min-width:0">${this.gridHtml("land")}${this.gridKeys()}</div></div>`;
 	},
 	/* ---- what lies over a page ---- */
 	over() {
@@ -316,6 +317,7 @@ const Acts = {
 	rowTo(v) { const was = Pages.rowPattern(); U.sheet = "row"; if (+v !== was) Acts.rowPat(+v - was); paint(); say(`ROW ${S().row + 1}: ${patName(+v)}`); },
 	arpWay() { const s = S(); s.arpWay = ((s.arpWay || 0) + 1) % ARPS.length; Choices.save(); paint(); say("ARP " + ARPS[s.arpWay].toUpperCase()); },
 	rec() { const s = S(); s.rec = !s.rec; Take.last = 0; Take.watch(); Keep.drop(); paint(); say(s.rec ? D().playing ? "RECORDING" : U.first ? "HIT A PAD TO RECORD" : "RECORDING. PRESS PLAY" : "RECORDING OFF"); },
+	look() { Look.set(!Look.light(U.mach)); },
 	/* what an undo step was, and where, when that is not the pattern on the screen */
 	undone(n) { const w = mc().labels[n], p = mc().places[n], far = p != null && p !== D().pat && !(w || "").includes(patName(p)); return (far ? " IN " + patName(p) : "") + (w ? ": " + w : ""); },
 	undo(v) {
@@ -419,7 +421,7 @@ Pages.newRow = (p, d = D()) => { const x = d.d.patterns[p], len = x ? x.length :
 
 /* ---------- the start ---------- */
 (() => {
-	Choices.load();
+	Choices.load(); Look.load();
 	if (/#mm/i.test(location.hash)) U.mach = 1; else if (/#md/i.test(location.hash)) U.mach = 0;
 	const on = {
 		tick: onStep, levels: (m, l) => Meters.hear(m, l), solo: (m, x) => Mutes.take(m, x), say: (t, m) => { if (!m || m === mc()) say(Words.short(String(t)).toUpperCase()); },
