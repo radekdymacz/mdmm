@@ -125,6 +125,10 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   both at the end of the one that lasts longer; tapped again, now. Mix > Master plays the drums or the synths only (`hush`).
 - Delay: a pad plays on touch, nothing is held back, and the end of the mix (`mdmm-limit` in `mdmmWorklet.js`) looks ahead by
   nothing; the browser's own compressor would add 6 ms. Settings shows what the browser says it adds after that.
+  Keys that lose nothing (`QUICK`: tracks, Play, record, tabs) act when the finger lands, a step lights and sounds then and is written when
+  the finger goes. The sound's clock stands still until both machines are made (`Sound.begin`): Safari adds each buffer that comes late to
+  the delay of all that follows (WebKit's RemoteAudioDestination).
+- Home Screen: `Home` (phoneStart.js) tells the steps, in the menu and in Settings, and is gone once the page runs from there.
 - The page stands still (`still()`): Safari ignores `user-scalable=no`, so a touch only scrolls what can scroll that way.
 - Kept work: under the same names as the desktop pages, so on the same site a phone and a desktop window of **one browser** share it.
 - Every value is a line (`ln`): drag it sideways or up and down, tap for the exact number; locks, steps and the arpeggio's notes are pads
@@ -132,7 +136,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   a chord's notes play on tracks that have none in the pattern, up to `polyVoices` of them, and the others play on.
 - Four places at the bottom: **Sequencer** (the start: steps, or notes of a synth; Locks; Pads, which are the note grid of a synth),
   **Sound** (its name opens the sounds; with record on, a drag while playing writes locks), **Mix** (levels and mutes of all tracks;
-  a line's picture mutes, its name opens the channel) and **Song** (patterns, or the song's rows). A tap on the display opens the
+  a line's picture mutes, its name opens the channel) and **Song** (the song's rows, or patterns). A tap on the display opens the
   drawer: patterns, kits, tempo. What is rare is in sheets: the dots at the top right, the dots in Pads.
 - What is held has its tools in the row under the grid, until Done: a step (accent, swing, slide, delete, its values; tap more steps to
   add them), and with `data-hold` (`Grip`) a track, a bar or a pattern.
@@ -161,6 +165,8 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   `soundPut`; `mdNative/nativeSounds.h`), beside the list of machines. The sheet stays open, all that is tried on a track is one undo step,
   Put back takes it back. The track keeps its LEVEL; sounds more than 9 dB from the middle one get a nearer VOL,
   and seven that stay nearly silent at any VOL are left out.
+- The Song page has New song (the next number that is empty on both; it stops first), Open, Name, a key for how often a row plays, and
+  Play song; a row's sheet shows the pattern and the times, the rest is under More, "Start again at the end" in the menu.
 - One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is
   needed. Each pattern of a row repeats until both end together, as on the computer (32 and 48 steps: three and two). A row that gets a
   tempo gives the song's first row the one that plays, or the second round would start in the last row's. Two songs
@@ -178,7 +184,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - A tapped pattern or a chain ends a song that is on (`Beats.noSong`), as New beat does.
 - PLAY with a chain on starts it from its first pattern on both (`Sync.run`): the stop before a start ends the Monomachine's, so the old
   chain is cleared and PLAY waits until the new one is in.
-- "Loop the pattern" ends a chain on both too (`Song.loop`), after the song is off: the Monomachine keeps a chain behind a song that never played.
+- Ending the song (the lit "Song is on") ends a chain on both too (`Song.loop`), after the song is off: the Monomachine keeps a chain behind a song that never played.
 - Chains: play starts what was chosen, a lit Chain key or one tapped pattern ends it; each pattern once, one bank, as the desks want.
 - The roll opens at the notes of the track (`Pages.roll`); the bar keys under it follow its place. Two values can be turned with
   two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).

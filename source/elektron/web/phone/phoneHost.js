@@ -24,9 +24,14 @@ const Sound = (() => {
 				if (main) { out = ctx.createDynamicsCompressor(); out.threshold.value = -1; out.knee.value = 0; out.ratio.value = 20; out.attack.value = .001; out.release.value = .08; }
 				else out = new AudioWorkletNode(ctx, "mdmm-limit", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
 				out.connect(ctx.destination);
+				/* The machines are made on the sound's thread, and that takes a while. Safari adds every buffer that comes late to the delay
+				   of all that follows, for as long as the page is open (WebKit, RemoteAudioDestination::render), so the clock stands still
+				   until both are there (begin) */
+				return main ? 0 : Promise.race([ctx.suspend().catch(() => { }), new Promise(ok => setTimeout(ok, 500))]);
 			});
 		},
-		wake() { if (ctx && ctx.state !== "running") ctx.resume().catch(() => { }); },
+		begin() { this.on = true; return this.wake(); },
+		wake() { if (ctx && this.on && ctx.state !== "running") ctx.resume().catch(() => { }); },
 		get state() { return ctx ? ctx.state : "none"; },
 		get inPage() { return main; },
 		/* what the browser and the phone need after the machine made a sound, in ms; 0: the browser does not say */
@@ -158,14 +163,16 @@ class Machine {
 	sound() { return this.sounding = this.sounding || this.soundNow(); }
 	async soundNow() {
 		await this.load();
-		const n = await Sound.node(this.mm, await Wasm.bytes(), this.original);
+		const n = await Sound.node(this.mm, await Wasm.bytes(), this.original), made = Sound.inPage ? 0 : new Promise(ok => { this.made = ok; setTimeout(ok, 6000); });
 		n.on(d => this.fromMachine(d));
 		this.node = n; this.hush(this.quiet);
 		if (this.kept.state) n.post([this.packet(Machine.KIND.setState, this.kept.state)]);
 		this.gain(this.kept.gain);
 		for (const p of this.waiting.splice(0)) n.post([p]);
 		if (this.back) this.bringBack();
+		await made;
 	}
+	made() { }
 	/* ---- packets ---- */
 	text(o) { return this.enc.encode(JSON.stringify(o)); }
 	put(bytes) { this.desk.HEAPU8.set(bytes, this.desk._mdmm_in(bytes.length)); return bytes.length; }
@@ -186,7 +193,7 @@ class Machine {
 	}
 	fromMachine(d) {
 		if (d.error) { this.on.fail(d.error); return; }
-		if (d.up) return;
+		if (d.up) { this.made(); return; }
 		if (d.load != null) { this.load1 = d.load; this.desk._mdmm_desk_load(d.load, d.worst); return; }
 		const K = Machine.KIND;
 		for (const p of d.packets) {

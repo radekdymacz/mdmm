@@ -107,7 +107,7 @@ const Tools = (() => {
 		},
 		songs() {
 			const d = D(), n = d.mm ? 24 : 32, now = d.songSlot, name = x => x ? (x.name || "").replace(/[^ -~]/g, "").trim() : "";
-			return ["Songs", `<div class="scroll tools">${grid(4, Array.from({ length: n }, (_, i) => { const x = d.d.songs[i], has = x && x.rows.some(r => r.kind !== "end") || Song.both && i < 24 && !!(Song.rows(1 - U.mach, i) || []).length; return btn("songTo", i, `${String(i + 1).padStart(2, "0")}<b>${esc(has ? /^[?\0]/.test(x.name || "") ? "Song" : name(x) || "Song" : name(x) && !/^[?\0]/.test(x.name) ? name(x) : "Empty")}</b>`, "pt16 kt sg" + (i === now ? " on" : has ? "" : " none"), `Song ${i + 1}`); }))}</div>`
+			return ["Songs", btn("songNew", "", ico(K.plus, 18) + "New song", "op on") + `<div class="scroll tools">${grid(4, Array.from({ length: n }, (_, i) => { const x = d.d.songs[i], has = x && x.rows.some(r => r.kind !== "end") || Song.both && i < 24 && !!(Song.rows(1 - U.mach, i) || []).length; if (!has && i !== now && !U.allSongs) return ""; return btn("songTo", i, `${String(i + 1).padStart(2, "0")}<b>${esc(has ? /^[?\0]/.test(x.name || "") ? "Song" : name(x) || "Song" : name(x) && !/^[?\0]/.test(x.name) ? name(x) : "Empty")}</b>`, "pt16 kt sg" + (i === now ? " on" : has ? "" : " none"), `Song ${i + 1}`); }))}</div>` + op("allSongs", "", "", U.allSongs ? "Only the songs in use" : `All ${n} numbers`)
 				+ keys(op("songName", "", K.pen, "Rename"), op("songCopy", "", K.copy, "Copy")) + keys(op("songPaste", "", K.paste, "Paste"), op("songClear", "", K.bin, "Clear"))];
 		},
 		row() {
@@ -115,9 +115,10 @@ const Tools = (() => {
 			const mute = i => d.mm ? Sixteen.muted(r, i) : (r.mutes || []).includes(i), last = s.row === 0;
 			const kind = seg("rowKind", [["pattern", "Pattern"], ...(last ? [] : [["loop", "Loop"]]), ["jump", "Jump"], ["halt", "Halt"]], r.kind, "sm");
 			const both = Song.one, body = r.kind === "pattern" ? both ? Song.sheet(s.row) : `<div class="keys">${[-16, -1].map(n => op("rowPat", n, "", n === -16 ? "− bank" : "−1")).join("")}${btn("rowGrid", "", patName(r.pattern), "op gridk", "Choose the pattern")}${[1, 16].map(n => op("rowPat", n, "", n === 16 ? "+ bank" : "+1")).join("")}</div>`
-				+ pads(pad("z.rtimes", { n: "Times" }), pad("z.rfrom", { n: "From" }), pad("z.rlen", { n: "Steps" }), pad("z.rtempo", { n: "Tempo" }), ...(d.mm ? [pad("z.rtr", { n: "Notes" })] : [])) + h3("Silent tracks") + grid(8, Array.from({ length: d.tracks }, (_, i) => op("rowMute", i, "", String(i + 1), mute(i) ? "on" : "", `aria-pressed="${mute(i)}"`)))
+				+ (!U.rowMore ? pads(pad("z.rtimes", { n: "Times" })) : pads(pad("z.rtimes", { n: "Times" }), pad("z.rfrom", { n: "From" }), pad("z.rlen", { n: "Steps" }), pad("z.rtempo", { n: "Tempo" }), ...(d.mm ? [pad("z.rtr", { n: "Notes" })] : [])) + h3("Silent tracks") + grid(8, Array.from({ length: d.tracks }, (_, i) => op("rowMute", i, "", String(i + 1), mute(i) ? "on" : "", `aria-pressed="${mute(i)}"`))))
 				: r.kind === "halt" ? "<p>The song stops here.</p>" : pads(pad("z.rgo", { n: "Go to row" }), ...(r.kind === "loop" ? [pad("z.rtimes", { n: "Times" })] : []));
-			return ["Row " + (s.row + 1), `<div class="scroll tools">${kind}${body}</div>` + keys(...(s.row ? [op("rowUp", s.row, K.up, "Move up")] : []), op("rowCopy", "", K.copy, "Copy"), op("rowPaste", "", K.paste, "Paste"), op("rowDel", s.row, K.bin, "Delete"))];
+			const more = !!U.rowMore, plain = r.kind === "pattern" && !more;
+			return ["Row " + (s.row + 1), `<div class="scroll tools">${plain ? "" : kind}${body}</div>` + (more ? keys(op("rowCopy", "", K.copy, "Copy"), op("rowPaste", "", K.paste, "Paste")) : "") + keys(...(s.row ? [op("rowUp", s.row, K.up, "Move up")] : []), op("rowDel", s.row, K.bin, "Delete"), op("rowMore", "", "", more ? "Less" : "More", more ? "on" : "", `aria-pressed="${more}"`))];
 		},
 		sample() {
 			const d = D(), i = U.slot, x = d.d.samples && d.d.samples.rom[i]; if (!x) return ["Sample", ""];
@@ -152,7 +153,8 @@ const Tools = (() => {
 		arpTrig(v) { const d = D(), t = S().tr; send({ op: "arp", p: d.pat, t, field: "trigs", v: d.P.tracks[t].arp.trigs ^ 1 << +v }); },
 		/* songs. One is chosen while the machine stands still */
 		async songTo(v) { const i = +v, d = D(); if (i === d.songSlot) return; if (d.playing) { say("STOP FIRST"); return; } const r = await send(d.mm ? { op: "loadSong", s: i } : { op: "selectSong", s: i }); if (r.ok) { S().row = -1; say("SONG " + (i + 1)); } },
-		songName() { const d = D(), s = d.songSlot; askName("Name of the song", (d.song && d.song.name || "").trim(), d.mm ? 14 : 16, "songs", name => send({ op: "songRename", s, name }, "SONG " + name)); },
+		allSongs() { U.allSongs = !U.allSongs; paint(); },
+		songName() { const d = D(), s = d.songSlot; askName("Name of the song", (d.song && d.song.name || "").trim(), d.mm ? 14 : 16, U.sheet, name => send({ op: "songRename", s, name }, "SONG " + name)); },
 		songCopy() { send({ op: "songCopy", s: D().songSlot }, "SONG COPIED"); }, songPaste() { send({ op: "songPaste", s: D().songSlot }).then(r => { if (r.ok && r.note) say("SONG PASTED"); }); },
 		songClear() { send({ op: "songClear", s: D().songSlot }).then(r => { if (r.ok && r.note) say("SONG CLEARED"); }); },
 		rowKind(v) { const r = row(), i = S().row; if (r.kind === v) return; setRow(v === "pattern" ? Pages.newRow(D().pat) : { ...blank(v), ...(v !== "halt" ? { target: v === "loop" ? Math.max(0, i - 1) : i + 1 } : D().mm ? { target: i } : {}), ...(v === "loop" ? { repeats: 1 } : {}) }); },

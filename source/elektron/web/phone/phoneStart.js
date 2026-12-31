@@ -1,5 +1,21 @@
 "use strict";
 /* The phone version: the start, after every other file. */
+/* on the home screen the page is an app: the whole screen, and a start without Safari's bars. An iPhone lets no page ask for it, so
+   the steps are told; Chrome may give the question itself (beforeinstallprompt) */
+const Home = {
+	ask: null, own: window.top === window, alone: !!navigator.standalone || matchMedia("(display-mode: standalone)").matches,
+	ios: /iPhone|iPad|iPod/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1,
+	get can() { return this.own && !this.alone; },
+	html() {
+		const share = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline;vertical-align:-4px"><path d="M12 15V3M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg>`;
+		const l = this.ios ? [`Tap Share ${share} in the browser's bar. If it is not there, tap the three dots first.`, "Scroll down and tap Add to Home Screen.", "Leave Open as Web App on and tap Add."] : ["Tap the three dots of the browser.", "Tap Add to Home screen, or Install app.", "Tap Add or Install."];
+		return (this.ask ? btn("homeAsk", "", ico(K.plus, 18) + "Add it now", "op on") : `<ol class="how">${l.map(x => `<li>${x}</li>`).join("")}</ol>`) + (this.ios ? `<p>The app on the Home Screen keeps its own work. To take yours along, save the project in Files here and open it there.</p>${btn("sheet", "files", ico(K.save, 18) + "Files", "op")}` : "");
+	}
+};
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); Home.ask = e; });
+addEventListener("appinstalled", () => { Home.ask = null; Home.alone = true; paint(); });
+Tools.sheets.home = () => ["Add to Home Screen", Home.html()];
+Acts.homeAsk = () => { const e = Home.ask; Home.ask = null; U.sheet = ""; paint(); if (e) e.prompt(); };
 (() => {
 	Choices.load(); Look.load();
 	const wish = /#mm/i.test(location.hash) ? 1 : /#md/i.test(location.hash) ? 0 : -1; if (wish >= 0) U.mach = wish;
@@ -13,8 +29,8 @@
 	pointers();
 	addEventListener("resize", () => { Screen.fit(); Pages.size = {}; paint(); }); Screen.fit(); new ResizeObserver(() => Lcd.fit()).observe($("#lcd"));
 	/* an app: iPhones give a page the whole screen only from the home screen, where it also has its own store */
-	const alone = navigator.standalone || matchMedia("(display-mode: standalone)").matches, own = window.top === window;
-	if (own && !alone && /iPhone/.test(navigator.userAgent)) $("#boot p").innerHTML = "For full screen: Share, then Add to Home Screen.<br>Work made here stays here, so add it first.";
+	const { alone, own } = Home;
+	if (own && !alone && /iPhone/.test(navigator.userAgent)) $("#boot p").innerHTML = "For full screen: Share, then Add to Home Screen.<br>Work made here stays here, so add it first. The steps are under the three dots too.";
 	if (own && document.querySelector("meta[name=mdmm-offline]") && navigator.serviceWorker) navigator.serviceWorker.register("phone-sw.js").catch(() => {});	/* starts without a network: a site that serves this file puts that tag in the page */
 	const boot = $("#boot"), pre = boot.querySelector("pre"), t0 = performance.now();
 	/* the start-up picture of the editors. Upright, the four words stand under each other at twice the size: [row, from, to] in the picture */
@@ -32,10 +48,12 @@
 		boot.querySelector("b").textContent = "STARTING";
 		const mc0 = U.mach;
 		try {
-			await mc().sound();
+			const other = machines[1 - mc0].sound().catch(e => console.error("[phone]", e));
+			await mc().sound(); await other;
+			Sound.begin();
 			boot.classList.add("gone"); setTimeout(() => boot.remove(), 500);
 			paint();
-			setTimeout(() => machines[1 - mc0].sound().then(() => { Sync.even(); paint(); }).catch(e => console.error("[phone]", e)), 100);	/* the other machine: ready before it is asked for */
+			Sync.even();
 		} catch (e) { on.fail(String(e && e.message || e)); }
 	};
 	boot.addEventListener("click", start); boot.addEventListener("keydown", start);

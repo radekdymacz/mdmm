@@ -13,7 +13,7 @@ const NAMES = ["Machinedrum", "Monomachine"], calm = () => matchMedia("(prefers-
    tracks (phoneTracks.js): what is about the place in the pattern or the song is the same for both */
 const fresh = mm => ({ tr: 0, sec: mm ? "flt" : "syn", sel: -1, lane: -1, at: -1, hold: -1, also: [], over: 0, bar: 0, view: "steps", way: "pads", tool: "trig", roll: false, bend: false, lfo: 0, fx: 0, mx: -1, my: -1, trail: [], note: null, bank: -1, kits: -1, chain: null, rec: false,
 	root: 0, scale: "Minor", hex: false, chord: false, arp: false, arpWay: 0, rate: 1, oct: mm ? 3 : 0, roll0: null, row: 0 });
-const U = { mach: 0, top: "seq", song: "pats", grip: null, page: "", sheet: "", drawer: "pats", menu: false, sync: true, click: false, count: false, first: false, onBar: false, soloKey: false, mix: "levels", quiet: [false, false], swiped: "", ms: [fresh(false), fresh(true)] };
+const U = { mach: 0, top: "seq", song: "rows", grip: null, page: "", sheet: "", drawer: "pats", menu: false, sync: true, click: false, count: false, first: false, onBar: false, soloKey: false, mix: "levels", quiet: [false, false], swiped: "", ms: [fresh(false), fresh(true)] };
 for (const k of ["view", "bar", "bank", "row", "chain", "rec"]) Object.defineProperty(U.ms[1], k, { enumerable: true, get: () => U.ms[0][k], set: v => { U.ms[0][k] = v; } });
 const machines = [], models = [];
 const S = () => U.ms[U.mach], D = () => models[U.mach], mc = () => machines[U.mach], isMM = () => U.mach === 1;
@@ -747,8 +747,11 @@ const G = {
 	   another step there, or gives it the mark that was chosen */
 	step: {
 		down(e, el) {
-			const s = +el.dataset.s, p = { s, el, done: new Set(), y: e.clientY, x: e.clientX };
-			Touch.stepTimer = setTimeout(() => { p.held = true; if (s < D().len) { const q = S(); q.hold = s; q.also = []; q.told = true; U.grip = null; paint(); say(`STEP ${s + 1}. TAP MORE STEPS TO ADD THEM`); } }, 380);
+			const s = +el.dataset.s, p = { s, el, done: new Set(), y: e.clientY, x: e.clientX }, d = D();
+			/* seen and heard when the finger lands; the pattern gets it when it goes, for a held step only opens its tools */
+			el.classList.add("pr");
+			if (S().hold < 0 && s < d.len && !d.marks(S().tr).trig.has(s)) { p.lit = true; el.classList.add("on"); hear(S().tr, true); }
+			Touch.stepTimer = setTimeout(() => { p.held = true; this.dark(p); if (s < D().len) { const q = S(); q.hold = s; q.also = []; q.told = true; U.grip = null; paint(); say(`STEP ${s + 1}. TAP MORE STEPS TO ADD THEM`); } }, 380);
 			return p;
 		},
 		move(e, p) {
@@ -759,15 +762,16 @@ const G = {
 			if (!p.g) { p.g = mc().gesture(); this.apply(p, p.s); }
 			this.apply(p, +b.dataset.s);
 		},
+		dark(p) { p.el.classList.remove("pr"); if (p.lit) p.el.classList.remove("on"); },
 		apply(p, s) {
 			if (p.done.has(s) || s >= D().len) return;
 			p.done.add(s);
 			const t = S().tr, kind = "trig", d = D();
 			if (S().hold >= 0) { this.choose(p, s); return; }
-			if (p.on == null) { p.g = p.g || mc().gesture(); p.on = toggleMark(kind, t, s, p.g); if (p.on && kind === "trig") hear(t); say(StepWords.one(kind, s, p.on)); }
+			if (p.on == null) { p.g = p.g || mc().gesture(); p.on = toggleMark(kind, t, s, p.g); if (p.on && !p.lit) hear(t); say(StepWords.one(kind, s, p.on)); }
 			else { if (d.marks(t)[kind].has(s) !== p.on) d.mark(kind, t, s, p.on, p.g); say(StepWords.many(kind, p.done.size, p.on), true); }
 		},
-		up(e, p) { const s = S(); clearTimeout(Touch.stepTimer); if (p.held) return; if (!p.g) this.apply(p, p.s); if (s.hold >= 0) return; Lcd.letGo(); if (p.on && !s.told && D().marks(s.tr).trig.size >= 3) { s.told = true; setTimeout(() => say("HOLD A STEP: ACCENT, VALUES"), 700); } },
+		up(e, p) { const s = S(); clearTimeout(Touch.stepTimer); p.el.classList.remove("pr"); if (p.held) return; if (!p.g) this.apply(p, p.s); if (s.hold >= 0) return; Lcd.letGo(); if (p.on && !s.told && D().marks(s.tr).trig.size >= 3) { s.told = true; setTimeout(() => say("HOLD A STEP: ACCENT, VALUES"), 700); } },
 		/* while a step is held in the row below, a tap on another one adds it to the choice, or takes it out */
 		choose(p, s) {
 			const q = S(), d = D(), l = [q.hold, ...q.also], in1 = l.includes(s); if (p.on == null) p.on = !in1; if (p.on === in1) return;
@@ -828,7 +832,12 @@ const Stick = {
 };
 /* the track once, to hear a change while nothing plays */
 let heardAt = 0;
-function hear(t) { const d = D(); if (d.playing || performance.now() - heardAt < 90) return; heardAt = performance.now(); const n = 12 * (S().oct + 1) + S().root; setTimeout(() => { d.noteOn(t, .85, n); if (d.mm) setTimeout(() => d.noteOff(t, n), 180); }, 25); }
+/* now: nothing is on its way to the machine that this note should have */
+function hear(t, now) {
+	const d = D(); if (d.playing || performance.now() - heardAt < 90) return;
+	heardAt = performance.now(); const n = 12 * (S().oct + 1) + S().root, go = () => { d.noteOn(t, .85, n); if (d.mm) setTimeout(() => d.noteOff(t, n), 180); };
+	if (now) go(); else setTimeout(go, 25);
+}
 function hearNote(t, n) { const d = D(); if (d.playing) return; d.noteOn(t, .85, n); setTimeout(() => d.noteOff(t, n), 180); }
 const noteName = n => (isFlat(S().root, S().scale) ? NOTE_FLAT : NOTE)[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
 
@@ -939,7 +948,16 @@ function still() {
 	document.addEventListener("focusout", () => setTimeout(() => scrollTo(0, 0), 60));
 }
 
+/* keys that act when the finger lands, as an instrument's do. The others wait for the finger to go: what loses something, what opens a
+   sheet, what has another meaning when it is held, and everything in a list that can be scrolled from there */
+const QUICK = new Set(["track", "play", "rec", "top", "view", "songTab", "mixTab", "bar", "sec", "soundTab"]);
+function quickKey(e) {
+	const el = e.target.closest && e.target.closest("[data-a]"); if (!el || !QUICK.has(el.dataset.a) || el.disabled || e.button) return null;
+	for (let b = el.closest(".hs,.scroll"); b; b = b.parentElement && b.parentElement.closest(".hs,.scroll")) if (b.classList.contains("hs") ? b.scrollWidth > b.clientWidth + 1 : b.scrollHeight > b.clientHeight + 1) return null;
+	return el;
+}
 function pointers() {
+	let acted = false;	/* the click that this touch leaves behind has been answered */
 	const app = $("#app"), by = Touch.by;
 	const pads = new Set(["pads", "grid", "mute"]);
 	app.addEventListener("pointerdown", e => {
@@ -948,6 +966,8 @@ function pointers() {
 		const el = e.target.closest && e.target.closest("[data-g]");
 		mine = !!el;
 		Swipe.down(e); Grip.down(e);
+		const key = el ? null : quickKey(e); acted = !!key;
+		if (key) { Acts[key.dataset.a](key.dataset.v, key, e); return; }
 		if (!el || (e.pointerType === "mouse" && e.button)) return;
 		const kind = el.dataset.g, g = G[kind];
 		if (!pads.has(kind) && [...by.values()].some(q => !pads.has(q.kind) && !(kind === "val" && q.kind === "val"))) return;	/* several values, else one thing at a time */
@@ -964,13 +984,14 @@ function pointers() {
 	});
 	const end = cancelled => e => {
 		const q = by.get(e.pointerId);
-		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy" && q.kind !== "erase" && q.kind !== "mute") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); clearInterval(q.p.every); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
+		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy" && q.kind !== "erase" && q.kind !== "mute") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); if (q.kind === "step") q.g.dark(q.p); clearInterval(q.p.every); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
 		Grip.up(); Swipe.up(e, cancelled);
 	};
 	app.addEventListener("pointerup", end(false));
 	app.addEventListener("pointercancel", end(true));
 	app.addEventListener("click", e => {
 		const el = e.target.closest("[data-a]");
+		if (e.detail && acted) { acted = false; return; }
 		if (el && e.detail && (mine || performance.now() < blocked)) return;
 		if (el) { Acts[el.dataset.a](el.dataset.v, el, e); return; }
 		/* a keyboard or VoiceOver press on something that is dragged */

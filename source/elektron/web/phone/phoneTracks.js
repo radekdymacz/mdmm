@@ -105,7 +105,7 @@ Object.assign(Acts, {
 	track(v) {
 		const [i, t] = v.split(".").map(Number); U.from = "";
 		const s = Tracks.choose(i, t); s.at = -1; s.lane = s.sel = -1; s.hold = -1; s.also = []; s.note = null; s.trail = []; U.grip = null;
-		if (!D().playing) hear(t); paint(); Choices.save();
+		if (!D().playing) hear(t, true); paint(); Choices.save();
 		if (Mutes.out(i)) Mutes.say(); else if (U.quiet[i]) say(`THE ${KINDS[i].toUpperCase()} ARE SILENT, SEE MIX`);
 	},
 	addTrack(v) { return Tracks.put(v); }, dropTrack() { return Tracks.remove(); },
