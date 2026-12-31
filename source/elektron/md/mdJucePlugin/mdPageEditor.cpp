@@ -370,9 +370,9 @@ namespace mdJucePlugin
 		};
 		const auto percent = [](const double _z) { return std::to_string(static_cast<int>(_z * 100 + 0.5)); };
 		std::vector<Item> zoom;
-		zoom.push_back(action("zoom-in", "Zoom In", act(1, 0), cmd + "+", false, now < pageZoom::g_steps.back() - 0.001));
-		zoom.push_back(action("zoom-out", "Zoom Out", act(-1, 0), cmd + "\xe2\x88\x92", false, now > pageZoom::g_steps.front() + 0.001));
-		zoom.push_back(action("zoom-actual", "Actual Size", act(0, 0), cmd + "0"));
+		zoom.push_back(action("zoom-in", "Zoom in", act(1, 0), cmd + "+", false, now < pageZoom::g_steps.back() - 0.001));
+		zoom.push_back(action("zoom-out", "Zoom out", act(-1, 0), cmd + "\xe2\x88\x92", false, now > pageZoom::g_steps.front() + 0.001));
+		zoom.push_back(action("zoom-actual", "Actual size", act(0, 0), cmd + "0"));
 		zoom.push_back(separator());
 		for(const double s : pageZoom::g_steps)
 			zoom.push_back(action("zoom-" + percent(s), percent(s) + " %", act(2, s), {}, std::abs(s - now) < 0.001));

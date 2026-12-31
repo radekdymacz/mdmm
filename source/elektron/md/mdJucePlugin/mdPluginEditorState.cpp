@@ -225,7 +225,8 @@ namespace mdJucePlugin
 				}
 				break;
 			case Kind::Action:
-				_menu.addEntry(label, i.enabled && i.action != nullptr, i.checked, i.action);
+				// a tab: the key goes in a column of its own (jucePluginEditorLib::toPopupMenu)
+				_menu.addEntry(i.key.empty() ? i.label : i.label + "\t" + i.key, i.enabled && i.action != nullptr, i.checked, i.action);
 				break;
 			}
 		}

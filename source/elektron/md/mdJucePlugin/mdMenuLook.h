@@ -46,7 +46,12 @@ namespace mdJucePlugin
 			m_dark = _dark;
 			m_plate = juce::Colour(_dark ? 0xff161716u : 0xffd9dad6u);
 			m_ink = juce::Colour(_dark ? 0xffeeeeeeu : 0xff1c1c1cu);
-			setColour(juce::ResizableWindow::backgroundColourId, m_plate);
+			// everything JUCE draws starts from the plate and its ink: the app's own file windows too, their title, path, list and name
+			// (a Linux without zenity and kdialog shows them)
+			const auto field = juce::Colour(_dark ? 0xff232422u : 0xffe9eae6u), line = m_plate.interpolatedWith(m_ink, .4f);
+			setColourScheme({m_plate, field, field, line, m_ink, line, m_plate, m_ink, m_ink});
+			setColour(juce::CaretComponent::caretColourId, m_ink);
+			setColour(juce::TextEditor::highlightColourId, m_ink);
 			// not opaque: PopupMenu then asks for a window with an alpha channel, for the round corners
 			setColour(juce::PopupMenu::backgroundColourId, m_plate.withAlpha(.99f));
 			setColour(juce::PopupMenu::textColourId, m_ink);
@@ -58,7 +63,7 @@ namespace mdJucePlugin
 			setColour(juce::TextButton::buttonColourId, juce::Colour(_dark ? 0xff3a3b38u : 0xff252623u));
 			setColour(juce::TextButton::textColourOffId, juce::Colour(0xffe7e6dfu));
 			setColour(juce::TextButton::textColourOnId, juce::Colour(0xffe7e6dfu));
-			setColour(juce::ComboBox::outlineColourId, juce::Colours::transparentBlack);
+			setColour(juce::ComboBox::outlineColourId, line);
 		}
 
 		bool dark() const { return m_dark; }
@@ -140,7 +145,7 @@ namespace mdJucePlugin
 		void getIdealPopupMenuItemSizeWithOptions(const juce::String& _text, const bool _separator, int, int& _width, int& _height,
 			const juce::PopupMenu::Options& _options) override
 		{
-			_width = 200;
+			_width = 210;
 			_height = _separator ? 9 : 28;
 			if(_separator)
 				return;
@@ -151,28 +156,29 @@ namespace mdJucePlugin
 			if(key >= 0)
 				w += width(font(m_fonts.mono, 11), keyText(_text.substring(key + 3)));
 			w = std::max(w, width(font(m_fonts.mono, 11), words));	// a note
-			_width = std::max(_width, juce::roundToInt(w + 1) + left(_options, false) + 10);
+			_width = std::max(_width, juce::roundToInt(w + 1) + left(_options, false) + 10 + 2 * g_side);
 		}
 
 		void drawPopupMenuItemWithOptions(juce::Graphics& _g, const juce::Rectangle<int>& _area, const bool _over, const juce::PopupMenu::Item& _item,
 			const juce::PopupMenu::Options& _options) override
 		{
+			const auto row = _area.reduced(g_side, 0);
 			if(_item.isSeparator)
 			{
 				_g.setColour(juce::Colour(m_dark ? 0xff4b4b4bu : 0xffa6a6a2u));
-				_g.fillRect(_area.getX() + 6, _area.getCentreY(), _area.getWidth() - 12, 1);
+				_g.fillRect(row.getX() + 6, row.getCentreY(), row.getWidth() - 12, 1);
 				return;
 			}
 			const bool lit = _over && _item.isEnabled;
 			if(lit)
 			{
 				_g.setColour(m_ink);
-				_g.fillRoundedRectangle(_area.toFloat(), 4.0f);
+				_g.fillRoundedRectangle(row.toFloat(), 4.0f);
 			}
 			// a line that only tells something: nothing to press, not even at another time
 			const bool note = !_item.isEnabled && !_item.action && !_item.subMenu && !_item.commandManager;
 			const auto ink = (lit ? m_plate : m_ink).withAlpha(note ? .65f : _item.isEnabled ? 1.0f : .4f);
-			auto r = _area.withTrimmedRight(10);
+			auto r = row.withTrimmedRight(10);
 			const auto tickArea = r.removeFromLeft(left(_options, _item.isTicked));
 			_g.setColour(ink);
 			if(_item.isTicked)
@@ -208,22 +214,31 @@ namespace mdJucePlugin
 		{
 			_g.setColour(m_ink.withAlpha(.6f));
 			_g.setFont(font(m_fonts.mono, 10).withExtraKerningFactor(.06f));
-			_g.drawText(_name.toUpperCase(), _area.withTrimmedLeft(10).withTrimmedBottom(3), juce::Justification::bottomLeft, true);
+			_g.drawText(_name.toUpperCase(), _area.withTrimmedLeft(g_side + 10).withTrimmedBottom(3), juce::Justification::bottomLeft, true);
 		}
 
-		// "ctrl + shift + S" as the page writes it: "Ctrl+Shift+S"
+		// JUCE's "ctrl + shift + S" as the page writes it: "Ctrl+Shift+S". The editor's own keys ("Ctrl +") stay as they are.
 		static juce::String keyText(const juce::String& _key)
 		{
 			juce::StringArray parts;
-			parts.addTokens(_key, "+", {});
-			parts.trim();
-			parts.removeEmptyStrings();
-			for(auto& p : parts)
-				p = p.substring(0, 1).toUpperCase() + p.substring(1);
-			return parts.isEmpty() ? _key.trim() : parts.joinIntoString("+");
+			for(auto rest = _key.trim(); rest.isNotEmpty(); rest = rest.fromFirstOccurrenceOf(" + ", false, false))
+			{
+				const auto p = rest.upToFirstOccurrenceOf(" + ", false, false);
+				parts.add(p.substring(0, 1).toUpperCase() + p.substring(1));
+			}
+			return parts.joinIntoString("+");
 		}
 
-		// ---- the app's own message boxes ----
+		// ---- the app's own message boxes and file windows ----
+
+		// a window with a frame of its own (the file window): the same line as a menu's, its plate is the page's
+		void drawResizableWindowBorder(juce::Graphics& _g, const int _width, const int _height, const juce::BorderSize<int>& _border, juce::ResizableWindow&) override
+		{
+			if(_border.isEmpty())
+				return;
+			_g.setColour(m_ink);
+			_g.drawRect(0, 0, _width, _height, 1);
+		}
 
 		juce::Font getAlertWindowTitleFont() override { return font(m_fonts.strong, 18); }
 		juce::Font getAlertWindowMessageFont() override { return font(m_fonts.text, 15); }
@@ -239,7 +254,34 @@ namespace mdJucePlugin
 			_g.fillRect(r.getX() + 2, r.getBottom() - 2, r.getWidth() - 4, 2.0f);
 		}
 
+		// JUCE's own writes the size and the date in dark grey on any ground
+		void drawFileBrowserRow(juce::Graphics& _g, const int _width, const int _height, const juce::File&, const juce::String& _name, juce::Image*,
+			const juce::String& _size, const juce::String& _time, const bool _directory, const bool _selected, int, juce::DirectoryContentsDisplayComponent&) override
+		{
+			if(_selected)
+				_g.fillAll(m_ink);
+			const auto ink = _selected ? m_plate : m_ink;
+			auto r = juce::Rectangle<int>(_width, _height).reduced(6, 0);
+			if(const auto* icon = _directory ? getDefaultFolderImage() : getDefaultDocumentFileImage())
+				icon->drawWithin(_g, r.removeFromLeft(20).toFloat().reduced(1.0f, 3.0f), juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize, 1.0f);
+			r.removeFromLeft(6);
+			if(_width > 450 && !_directory)
+			{
+				_g.setColour(ink.withAlpha(.75f));
+				_g.setFont(font(m_fonts.mono, 11));
+				_g.drawText(_time, r.removeFromRight(130), juce::Justification::centredRight, true);
+				_g.drawText(_size, r.removeFromRight(80), juce::Justification::centredRight, true);
+				r.removeFromRight(8);
+			}
+			_g.setColour(ink);
+			_g.setFont(font(m_fonts.text, 14));
+			_g.drawText(_name, r, juce::Justification::centredLeft, true);
+		}
+
 	private:
+		// JUCE keeps the menu's border only above and below its rows: they get the whole width and keep it free themselves.
+		static constexpr int g_side = 5;
+
 		// Where the words start. A submenu (it has no target component) keeps a column for its ticks, so its rows stay in line.
 		static int left(const juce::PopupMenu::Options& _options, const bool _ticked) { return _ticked || !_options.getTargetComponent() ? 26 : 10; }
 
