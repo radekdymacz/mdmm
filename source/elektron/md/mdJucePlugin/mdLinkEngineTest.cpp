@@ -483,6 +483,32 @@ int main(const int _argc, char** _argv)
 					check(was.count(0) && until(same), e->name + ": its GLOBALs are as they were before LINK (" + std::to_string(was.size()) + " read)");
 				}
 			}
+			// LINK on and off before the machine has written the global LINK asked for: that one arrives after LINK off, and is
+			// set back too (GitHub run 52866089199: the Monomachine stayed on the outside clock)
+			for(auto* e : {&md, &mm})
+			{
+				const auto syncs = [&]
+				{
+					std::vector<std::string> s;
+					for(const auto& m : e->published)
+						if(const auto* k = m.find("kind"); k && k->isString() && k->asString() == "global")
+							if(const auto* d = m.find("doc"); d && d->isObject())
+								if(auto g = *d; m.find("slot"))
+								{
+									g.set("tempo", 0);
+									if(auto j = elektronData::json::write(g); s.empty() || s.back() != j)
+										s.push_back(std::move(j));
+								}
+					return s;
+				};
+				const auto was = syncs();
+				e->op(R"({"op":"link","id":50,"on":true})");
+				pump(150);
+				e->op(R"({"op":"link","id":51,"on":false})");
+				pump(firmware ? 15000 : 5000);
+				const auto now = syncs();
+				check(!was.empty() && now.back() == was.back() && !e->link("on"), e->name + ": LINK on and off at once leaves its GLOBAL as it was (" + std::to_string(now.size() - was.size()) + " changes on the way)");
+			}
 			for(auto* e : {&md, &mm})
 			{
 				e->takeSteps();

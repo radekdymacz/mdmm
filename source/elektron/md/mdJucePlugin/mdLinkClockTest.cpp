@@ -41,6 +41,8 @@ namespace
 		bool memoryFollows = false;
 		double tempo = 0;
 		double now = 0;
+		bool slow = false;		// a global takes a while to be written: the desk knows the old one until written()
+		int writing = -1;		// and takes no other meanwhile
 		std::unique_ptr<LinkSession> session;
 
 		Machine()
@@ -63,6 +65,14 @@ namespace
 					tempo = _m.find("bpm")->asNumber();
 				if(op != "followHost")
 					return;
+				if(slow)
+				{
+					if(writing >= 0)
+						return;
+					const auto* s = _m.find("sync");
+					writing = s ? static_cast<int>(s->asNumber()) : 3;
+					return;
+				}
 				if(const auto* s = _m.find("sync"))
 				{
 					facts.sync = static_cast<int>(s->asNumber());
@@ -81,6 +91,12 @@ namespace
 			p.toPage = [this](const Value& _m) { link = _m; };
 			p.memoryFollows = [this](const bool _on) { memoryFollows = _on; };
 			session = std::make_unique<LinkSession>(clock, settings, std::move(p));
+		}
+		void written()
+		{
+			if(writing >= 0)
+				facts.sync = writing;
+			writing = -1;
 		}
 		void step(const double _ms = 100) { now += _ms; session->step(facts, now); }
 		std::string link_(const char* _key, const bool _v)
@@ -173,6 +189,30 @@ namespace
 		m.step(2500);	// asks again, the machine says no
 		m.step(2500);
 		check(!m.said("on") && m.facts.sync == 2, "TEMPO IN set to INT in GLOBAL: LINK goes off and leaves it");
+
+		// LINK off before the machine has LINK's global
+		m.slow = true;
+		m.link_("on", true);
+		m.step();
+		check(m.writing == 3 && m.facts.sync == 2, "LINK on: the global is on its way");
+		m.link_("on", false);
+		m.step();
+		m.step();
+		check(m.settings.getValue("linkBefore").startsWith("2") && m.memoryFollows, "LINK off at once: what the global said is still kept");
+		m.written();
+		m.step();
+		check(m.facts.sync == 3 && m.writing == 2, "it arrives, and is set back");
+		m.written();
+		m.step();
+		check(m.facts.sync == 2 && !m.settings.getValue("linkBefore").containsAnyOf("0123") && !m.memoryFollows, "as it was before LINK");
+		m.link_("on", true);
+		m.step();
+		m.writing = -1;		// the desk took nothing
+		m.link_("on", false);
+		m.step();
+		m.step(LinkSession::g_writeMs);
+		check(!m.settings.getValue("linkBefore").containsAnyOf("0123") && !m.memoryFollows, "one that never arrives is not waited for");
+		m.slow = false;
 
 		// EXT from LINK
 		m.link_("on", true);

@@ -30,6 +30,7 @@ namespace mdJucePlugin
 
 		static constexpr int g_follows = 3;			// tempo external, transport taken
 		static constexpr double g_repeatMs = 2000;	// the machine is asked again (as a DAW's plug-in does)
+		static constexpr double g_writeMs = 10000;	// at most this long from asking the machine to follow until its global says so
 		static constexpr double g_settleMs = 300;	// from the global made active (0x56) to a Start the machine takes
 		static constexpr double g_startMs = 1500;	// a Start the machine has not played on after this long was lost
 		static constexpr int g_starts = 3;			// and is given again at the next bar, so many times
@@ -187,6 +188,8 @@ namespace mdJucePlugin
 		{
 			m_stopped &= _f.plays;
 			sayMemory();	// not when it is made: the session is made before the machine memory
+			if(_f.slot == m_slot && _f.sync == g_follows)
+				m_askedMs = -1;		// what was asked has arrived
 			if(on())
 				stepOn(_f, _nowMs);
 			else
@@ -267,6 +270,8 @@ namespace mdJucePlugin
 				m_slot = _f.slot;
 				m_set = true;
 				m_sentMs = _nowMs;
+				if(_f.sync != g_follows)
+					m_askedMs = _nowMs;
 				m_port.toDesk(m);
 			}
 			// A global just written is only stored at first, and a Start before the machine runs on it is lost: the start
@@ -339,6 +344,11 @@ namespace mdJucePlugin
 				m_port.toDesk(m);
 				return;
 			}
+			// LINK on and off at once: the global LINK asked for is still on its way, and the one the desk knows says what it
+			// said before. Taken for set back, the machine kept LINK's (GitHub run 52866089199: it stayed on the outside clock).
+			if(!_f.applied || (_f.slot == m_slot && m_askedMs >= 0 && _nowMs - m_askedMs < g_writeMs))
+				return;
+			m_askedMs = -1;
 			setBefore(_f.slot, -1);
 			m_memory = m_settings.getValue("linkBefore").containsAnyOf("0123");	// another slot still says LINK's
 			if(m_bpm > 0 && !(want & 1))	// its own clock again: at the tempo the session had
@@ -396,6 +406,7 @@ namespace mdJucePlugin
 		bool m_memorySaid = false;
 		int m_slot = -1;
 		double m_sentMs = -g_repeatMs;
+		double m_askedMs = -1;		// when the machine was asked to follow and its global does not say so yet, -1: it does
 		double m_bpm = 0;			// the session's tempo when LINK went off, for the machine's own clock
 		double m_keptBpm = 0;
 		std::optional<Value> m_said;
