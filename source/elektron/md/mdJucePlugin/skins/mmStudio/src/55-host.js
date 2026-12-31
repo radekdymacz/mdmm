@@ -16,8 +16,8 @@
                                       patCopy, patPaste, patCopyTo, patClear): intents of the host's machine, which
                                       asks before one loses something; without it the example engine's library
      undo(), redo(), history()        undo lives with the host; history() = {undo, redo} counts
-     playing(), settled(kind, slot), kitMark(), redraw()   for New beat and Duplicate (deskBeat.js): the pattern the machine plays, whether a
-                                      slot's document is the machine's (not on its way), the kit as it sounds now (to compare), and the view shown again
+     playing(), settled(kind, slot), kitMark(), working(), starters(), hear(pitch, on), redraw()   for New beat and Duplicate (deskBeat.js): the pattern the machine plays, whether a
+                                      slot's document is the machine's (not on its way), the kit as it sounds now (to compare, and its document), and the view shown again
      togglePlay(), ownsClock          the machine is the sequencer
      selectPattern(p, now)            LOAD PATTERN (now: STOP, LOAD PATTERN, PLAY)
      kit(op, k)                       "save" | "load" | "saveAs" | "reload" | "undo" (the machine's UNDO KIT, MM-102)
@@ -25,8 +25,8 @@
      keyMode(mode, t)                 the keyboard mode changed ("normal" | "multi" | "map" | "poly"): POLY
                                       is the machine's audio mode, on track t (0-5: its TRACK key; again with
                                       another t while in POLY: POLY moves there)
-     record(live)                     the RECORD key: the host picks GRID or LIVE RECORDING, or off; live
-                                      (Alt+Space): LIVE RECORDING, also when stopped
+     record(live)                     true (the RECORD key, Alt+Space): LIVE RECORDING, also when stopped; "grid"
+                                      (the ▶ menu): GRID RECORDING; while one runs: off
      loadSong(slot)                   LOAD SONG: the song slots' Load makes slot the machine's song, the one
                                       the Song workspace edits
      saveSong()                       SAVE SONG: the machine's song into its slot (the song slots' Save)
@@ -35,6 +35,8 @@
                                       the machine then plays comes back through MMView.show
      waiting(), sendNow()             HW MIDI: how many messages wait for the machine's SYSEX RECV, and the
                                       person says it is there (the pattern field's SEND n dialog)
+     sounds()                         the machine's finished sounds: {name, kind, from, machine} each (deskSounds.js)
+     soundValues(t)                   track t's 56 values as the kit document has them, page by page
      playKey(note), keyUp(), joy(xy)  the keyboard (a key pressed, the keys let go) and the joystick
      noteOn(t, pitch, vel),           the home row, the piano roll's and the transpose keyboard's keys: the
      noteOff(t, pitch)                note intent, as on the MD (synth track t, pitch semitones from C3; the

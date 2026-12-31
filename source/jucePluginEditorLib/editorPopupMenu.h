@@ -17,6 +17,7 @@ namespace jucePluginEditorLib
 	// Each entry gets an item ID of its own, 1 and up across the submenus: JUCE's popup menu never triggers an item
 	// whose ID is 0 (canBeTriggered), so with ID 0 a click on an entry closed the menu and ran nothing (I-018: the
 	// Machinedrum's Developer > Speed-ups off did nothing in the native menu). The menu bar runs actions either way.
+	// A tab in an entry's name: its key follows.
 	inline juce::PopupMenu toPopupMenu(const juceRmlUi::Menu& _menu, int& _nextId)
 	{
 		juce::PopupMenu menu;
@@ -33,7 +34,15 @@ namespace jucePluginEditorLib
 			}
 			else
 			{
-				juce::PopupMenu::Item item(juce::String::fromUTF8(_name.c_str()));
+				const auto name = juce::String::fromUTF8(_name.c_str());
+				const auto key = name.fromFirstOccurrenceOf("\t", false, false);
+				juce::PopupMenu::Item item(name.upToFirstOccurrenceOf("\t", false, false));
+#if JUCE_MAC
+				if(key.isNotEmpty())	// the system's menu bar shows no key that is only a text
+					item.text += "  (" + key + ")";
+#else
+				item.shortcutKeyDescription = key;
+#endif
 				item.setID(_nextId++);
 				item.setEnabled(_enabled && _action != nullptr);
 				item.setTicked(_checked);

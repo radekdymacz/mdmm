@@ -15,7 +15,7 @@ const AMTIP={
  input:"The device the external inputs come from. NONE: no input",
  mute:"The input starts muted so a microphone and speakers cannot feed back. LIVE passes the input to the machine",
  chans:"The outputs the editor plays on. At least one stays on",
- rate:"The device's sample rate. The machine's own rate is fixed; the plug-in resamples",
+ rate:"The device's sample rate. The machine's own rate is fixed; mdmm converts between the two",
  buffer:"Smaller: less latency, more CPU. Larger: safer on a busy computer",
  midiIn:"MIDI inputs that play and control the machine",
  midiOut:"Where the machine's own MIDI goes: its notes, CCs, program changes, clock and transport (never its SysEx)",

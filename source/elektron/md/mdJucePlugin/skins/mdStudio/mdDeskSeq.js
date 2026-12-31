@@ -79,7 +79,7 @@ function renderLane() {
 			/* review 1 (B-097): the key says the parameter's name alone (its column says SYNTH, EFFECTS or ROUTING; the
 			   full name, SYN·DIST or RTG·DIST, in its tip); the count beside the name, never over it */
 			const full = laneLabel(tr.m, p, Cat), plain = full.replace(/^(SYN|RTG|FX)·/, "");
-			return `<button class="pk ${n ? "has" : ""}" data-lane="${p}" aria-pressed="${p === S.lane}" aria-label="${full}${n ? ", " + n + " locked" : ""}" title="${full}: ${n ? n + " locked step" + (n > 1 ? "s" : "") : "no locks yet"}"><span class="pkn">${plain}</span>${n ? `<i>${n}</i>` : ""}</button>`;
+			return `<button class="pk ${n ? "has" : ""}" data-lane="${p}" aria-pressed="${p === S.lane}" aria-label="${full}${n ? ", " + n + " locked" : ""}" title="${ValueNames.of(false, tr.m, p, slots(tr.m, Cat).indexOf(p)) || full}: ${n ? n + " locked step" + (n > 1 ? "s" : "") : "no locks yet"}"><span class="pkn">${plain}</span>${n ? `<i>${n}</i>` : ""}</button>`;
 		}).join("");
 	}).join("");
 	const ons = steps().filter(s => tr.trigs[s]), last = ons.length ? ons[ons.length - 1] : -1;
@@ -165,12 +165,13 @@ function clickSteps(e) {
 		if (t.trigs[s]) setMark(m, i, s, !t[m.set].has(s));
 		else {
 			Gesture.begin();
-			cmd("trig", { p: V.pat, t: i, s, on: true }, undefined, [[["tracks", i, "trigs", s], true]]);
+			trigUnder(i, s);
 			if (!V.tracks[i][m.set].has(s)) setMark(m, i, s, true);
 			Gesture.end();
 		}
 	} else if (m) {
-		if (!setMark(m, i, s, !t[m.set].has(s))) toast(`A ${m.name.toLowerCase()} needs a trig: step ${s + 1} of track ${i + 1} has none.`);
+		if (t.trigs[s]) setMark(m, i, s, !t[m.set].has(s));
+		else { Gesture.begin(); trigUnder(i, s); if (!V.tracks[i][m.set].has(s)) setMark(m, i, s, true); Gesture.end(); }
 		if (i !== S.sel) select(i); return true;
 	}
 	else {

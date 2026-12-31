@@ -21,13 +21,20 @@ iframe.on{visibility:visible}
 #tabs:has(.dark[aria-selected=true]){background:#090909}
 #tabs .dark[aria-selected=true]{box-shadow:inset 0 2px 0 #ff4a30}
 #tabs button:focus-visible{outline:2px solid #ff5a36;outline-offset:-4px}
+#look{position:absolute;top:4px;right:10px;width:28px;height:28px;padding:0;border:0;border-radius:5px;background:none;color:#b4b4ac;cursor:pointer;display:grid;place-items:center}
+#look[hidden]{display:none}
+#look:hover{background:#3a3a37;color:#efefea}
+#look:focus-visible{outline:2px solid #ff5a36;outline-offset:-3px}
+#look svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#look.dark .moon,#look:not(.dark) .sun{display:none}
 #tabs i{width:7px;height:7px;border-radius:50%;background:#7a2a20}
 #tabs .plays i{background:#ff4a30;box-shadow:0 0 6px 1px #ff4a30}
-.nobar #tabs{display:none}
+.nobar :is(#tabs,#look){display:none}
 .nobar iframe{top:0;height:calc(100% / var(--zoom,1))}
 </style>
 </head>
 <body>
-<div id="tabs" role="tablist" aria-label="Editor"><button type="button" role="tab" id="tab-0" aria-controls="editor-0" title="Machinedrum Editor (key `)"><i></i>Machinedrum</button><button type="button" role="tab" id="tab-1" aria-controls="editor-1" title="Monomachine Editor (key `)"><i></i>Monomachine</button></div>
+<div id="tabs" role="tablist" aria-label="Editor"><button type="button" role="tab" id="tab-0" aria-controls="editor-0" title="MD Editor, the Machinedrum (key `)"><i></i>MD Editor</button><button type="button" role="tab" id="tab-1" aria-controls="editor-1" title="MM Editor, the Monomachine (key `)"><i></i>MM Editor</button></div>
+<button type="button" id="look" hidden><svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.800"/><path d="M8 1.500v1.500M8 13v1.500M1.500 8H3M13 8h1.500M3.400 3.400l1.100 1.100M11.500 11.500l1.100 1.100M3.400 12.600l1.100-1.100M11.500 4.500l1.100-1.100"/></svg><svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.500 9.700A6 6 0 0 1 6.300 2.500a6 6 0 1 0 7.200 7.200z"/></svg></button>
 </body>
 </html>

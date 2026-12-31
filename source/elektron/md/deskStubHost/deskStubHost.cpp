@@ -18,6 +18,7 @@
 #include "mdDesk/mdDesk.h"
 #include "mdDesk/mdDeskSetup.h"
 #include "mmDesk/mmDesk.h"
+#include "deskCore/deskSounds.h"
 #include "deskHost/deskHost.h"
 #include "mdJucePlugin/mdSyxWork.h"
 
@@ -1701,8 +1702,51 @@ namespace
 	}
 }
 
+// A few finished sounds (deskCore/deskSounds.h), as our own engine gives them: enough for the Sounds window.
+struct StubSound { const char* name; const char* kind; const char* machine; };
+
+void provideSounds()
+{
+	namespace ed = elektronData;
+	deskCore::Sounds<ed::MdKit>::provide([]
+	{
+		deskCore::Sounds<ed::MdKit>::List l;
+		l.kits.resize(1);
+		for(const auto& s : {StubSound{"Low kick", "kick", "TRX-BD"}, StubSound{"FM kick", "kick", "EFM-BD"}, StubSound{"Tin snare", "snare", "EFM-SD"}, StubSound{"Old snare", "snare", "E12-SD"},
+			StubSound{"Tin hat", "hat", "EFM-HH"}, StubSound{"Wood hat", "hat", "P-I-HH"}})
+			for(uint32_t m = 0; m < 256; ++m)
+				if(ed::mdMachineName(m) == s.machine)
+				{
+					const auto t = l.sounds.size();
+					l.kits[0].models[t] = m;
+					l.kits[0].params[t].fill(static_cast<uint8_t>(40 + t));
+					l.sounds.push_back({s.name, s.kind, "STUB KIT", s.machine, 0, t, 100});
+					break;
+				}
+		return l;
+	});
+	deskCore::Sounds<ed::MmKit>::provide([]
+	{
+		deskCore::Sounds<ed::MmKit>::List l;
+		l.kits.resize(1);
+		for(const auto& s : {StubSound{"Warm saw", "saw", "SWAVE-SAW"}, StubSound{"Wide saw", "saw", "SWAVE-ENS"}, StubSound{"Glass bell", "fm", "FM+STAT"}, StubSound{"Glass pad", "fm", "FM+DYN"}})
+			for(int m = 0; m < 256; ++m)
+				if(const auto* i = ed::mmMachine(static_cast<uint8_t>(m)); i && std::string(i->name) == s.machine)
+				{
+					const auto t = l.sounds.size();
+					l.kits[0].machines[t] = i->id;
+					for(auto& page : l.kits[0].tracks[t].pages)
+						page.fill(static_cast<uint8_t>(40 + t));
+					l.sounds.push_back({s.name, s.kind, "STUB KIT", s.machine, 0, t, 100});
+					break;
+				}
+		return l;
+	});
+}
+
 int main(const int _argc, char** _argv)
 {
+	provideSounds();
 	const std::string model = _argc > 1 ? _argv[1] : "";
 	const bool real = _argc > 2 && std::strcmp(_argv[2], "--real-timing") == 0;
 	if(real)

@@ -60,6 +60,7 @@
 		else if (m.do === "keep") { Keep.on = m.on; Keep.later(); }
 		else if (m.do === "gain") { Keep.gain = m.db; setGain(); Keep.later(); }
 	}
+	const volume = db => toTheDesk([{ op: "outputGain", db }]);	/* MAIN: the desk shows it and says it back (fromDesk) */
 	const setGain = () => { if (node) node.port.postMessage({ gain: Keep.gain <= -60 ? 0 : Math.pow(10, Keep.gain / 20) }); };
 
 	window.gmDev = batch => {
@@ -80,7 +81,7 @@
 		case "audioSet": audioSet(m); return true;
 		case "audioMeter": meter = m.on; if (m.on && midi.state === "new") askMidi(); result(m, true); return true;
 		case "pageZoom": zoomBy(m.step); result(m, true); return true;
-		case "file": files(m.do).then(() => result(m, true), e => result(m, false, e && e.message || String(e))); return true;
+		case "file": files(m.do, m).then(() => result(m, true), e => result(m, false, e && e.message || String(e))); return true;
 		case "openMenu": openMenu(); result(m, true); return true;
 		case "menuPick": { const run = picks[m.n]; result(m, true); if (run) run(); return true; }
 		case "dropSyx": case "dropSample": {
@@ -301,8 +302,23 @@
 	const EXT = ".mdmmweb", FORMAT = "mdmm-browser-project";
 	const KEEP_MS = 5000;	/* while it plays the machine writes its state a little at a time (webMachine.cpp), so this costs the sound nothing */
 	const Keep = {
-		on: true, setup: null, state: null, gain: 0, midi: false, midiOut: "", timer: 0, askedAt: 0, playing: false, wanted: [],
+		on: true, setup: null, state: null, gain: 0, midi: false, midiOut: "", wav: null, timer: 0, askedAt: 0, playing: false, wanted: [],
 		db: null,
+		/* the chosen pattern on its own, kept at once: the state with it comes seconds later. at: what the last visit left, until the
+		   machine has its state back; then the pattern is chosen again if it is not the state's */
+		at: null, pattern: null, back: false,
+		follow(d) {
+			const p = d.pattern && d.pattern.current;
+			if (p == null || !started || d.lifecycle !== "ready" || !d.input) return;
+			if (!this.back) {
+				this.back = true; const want = this.at; this.at = null;
+				const moving = (W.mono ? d.song && d.song.songMode : d.songMode) || d.desk && d.desk.chain && d.desk.chain.active;
+				if (this.on && this.state && want != null && want !== p && !moving) { this.pattern = want; toTheDesk([{ op: "select", p: want, force: true }]); return; }
+			}
+			if (p === this.pattern) return;
+			this.pattern = p;
+			if (this.db && this.on) try { this.db.transaction("kept", "readwrite").objectStore("kept").put(p, this.name + " pattern"); } catch (e) { console.warn("[desk] not kept:", e); }
+		},
 		name: W.name,	/* a page with the originals' data keeps its own work: pages opened from files share one store, and another page's work would hide its songs */
 		async open() {
 			try {
@@ -311,9 +327,10 @@
 					r.onupgradeneeded = () => r.result.createObjectStore("kept");
 					r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 				});
-				const k = await new Promise((ok, no) => { const r = this.db.transaction("kept").objectStore("kept").get(this.name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+				const get = key => new Promise((ok, no) => { const r = this.db.transaction("kept").objectStore("kept").get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+				const k = await get(this.name); this.at = await get(this.name + " pattern");
 				if (!k) return;
-				this.on = k.on !== false; this.gain = k.gain || 0; this.midi = !!k.midi; this.midiOut = k.midiOut || ""; midi.off = new Set(k.midiOff || []); zoom = k.zoom || 0;
+				this.on = k.on !== false; this.gain = k.gain || 0; this.midi = !!k.midi; this.midiOut = k.midiOut || ""; this.wav = k.wav || null; midi.off = new Set(k.midiOff || []); zoom = k.zoom || 0;
 				if (this.on) { this.setup = k.setup || null; this.state = k.state || null; }
 			} catch (e) { console.warn("[desk] nothing is kept between visits here:", e); }
 		},
@@ -322,7 +339,7 @@
 			if (!this.db) return;
 			try {
 				this.db.transaction("kept", "readwrite").objectStore("kept").put({ on: this.on, setup: this.on ? this.setup : null, state: this.on ? this.state : null,
-					gain: this.gain, midi: this.midi, midiOut: this.midiOut, midiOff: [...midi.off], zoom: zoomSet ? zoom : 0 }, this.name);
+					gain: this.gain, midi: this.midi, midiOut: this.midiOut, midiOff: [...midi.off], wav: this.wav, zoom: zoomSet ? zoom : 0 }, this.name);
 			} catch (e) { console.warn("[desk] not kept:", e); }
 		},
 		ask() { this.askedAt = performance.now(); toMachine([Uint8Array.of(KIND.getState)]); },
@@ -341,7 +358,7 @@
 	const b64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 	const from64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 	const stamp = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}`; };
-	const project = () => new Promise(ok => { Keep.wanted.push(() => ok({ machine: W.name, setup: Keep.setup, state: b64(Keep.state) })); Keep.ask(); });
+	const project = () => new Promise(ok => { Keep.wanted.push(() => ok({ machine: W.name, setup: Keep.setup, gain: Keep.gain, state: b64(Keep.state) })); Keep.ask(); });
 	/* with both editors in one page a project has both machines: {machines: [each as in a project of one]} */
 	async function projectBytes() {
 		const all = P ? await Promise.all(P.apis().map(a => a.project())) : [await project()];
@@ -352,7 +369,7 @@
 	   Save is a download */
 	const clock = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
 	const Doc = P ? P.doc : { name: "", handle: null, saved: "", auto: "", say: "", n: 0, tell: () => tellFiles() };
-	const tellFiles = () => page({ type: "files", name: Doc.name, saved: Doc.saved, auto: Doc.auto, say: Doc.say, n: Doc.n });
+	const tellFiles = () => page({ type: "files", name: Doc.name, saved: Doc.saved, auto: Doc.auto, say: Doc.say, n: Doc.n, wav: true });
 	const KIND_OF_FILE = [{ description: "mdmm project", accept: { "application/x-mdmm-project": [EXT] } }];
 	/* a file of the person's choice; undefined: they closed the window; null: this browser has no such window here */
 	async function chosen(how, options) {
@@ -374,8 +391,47 @@
 		Object.assign(Doc, { name, handle: h, saved: clock(), say: h ? `Saved ${name}` : `Saved ${name} in your downloads`, n: Doc.n + 1 }); Doc.tell();
 		return true;
 	}
-	async function files(what) {
+	/* ---------- Export as WAV: the sheet is the page's (skins/shared/deskFiles.js), the sound mdmmRender.js makes ---------- */
+	const Now = { docs: { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} }, machine: null };	/* what the desk published */
+	const hears = m => {
+		if (m.type === "reset") Now.docs = { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} };
+		else if (m.type === "machine") { Now.machine = m.doc; Keep.follow(m.doc); }
+		else if (m.type === "doc" && typeof storeDoc === "function") storeDoc(Now.docs, m);
+	};
+	const songOf = () => { const g = Now.machine && Now.machine.song; return g && g.current != null ? g.current : 0; };
+	const wavFacts = () => { const d = Now.machine || {}; return { name: W.mono ? "MM" : "MD", mono: W.mono, bpm: (W.mono ? d.tempo : (Now.docs.global || {}).tempo) || 120, gain: Keep.gain <= -60 || MutePads.face?.quiet() ? 0 : Math.pow(10, Keep.gain / 20),
+		pattern: d.pattern && d.pattern.current != null ? d.pattern.current : 0, song: songOf(), inSong: !!(W.mono ? d.song && d.song.songMode : d.songMode) }; };
+	/* with what the machine holds now, unsaved work too */
+	async function wavPart(song) {
+		const n = songOf();
+		if (song && !Now.docs.songs[n]) { toTheDesk([{ op: "load", kind: "song", slot: n }]); for (let i = 0; i < 80 && !Now.docs.songs[n]; i++) await new Promise(ok => setTimeout(ok, 25)); }
+		await new Promise(ok => { Keep.wanted.push(ok); Keep.ask(); });
+		const docs = Now.docs; return { ...wavFacts(), state: Keep.state, rows: (docs.songs[n] || { rows: [] }).rows, patterns: p => docs.patterns[p] };
+	}
+	const sides = () => P ? P.apis() : [api];
+	let making = null;	/* the export under way: its way to give it up */
+	function wavSheet() {
+		const all = sides().map(a => a.wavFacts()), me = P ? P.i : 0, title = what => Render.title({ what, lead: me, machines: all });
+		page({ type: "fileMenu", do: "wav", names: all.map(m => m.name), pattern: title("pattern"), song: title("song"), first: all[me].inSong ? "song" : "pattern", last: Keep.wav });
+	}
+	async function wavMake(m) {
+		if (making) making.abort();
+		const mine = making = new AbortController(), said = x => { if (making === mine) page({ type: "fileMenu", do: "wavPart", ...x }); };
+		for (const a of sides()) a.wavChoice({ times: m.times, apart: m.apart, ends: m.ends });
+		try {
+			const machines = await Promise.all(sides().map(a => a.wavPart(m.what === "song"))), original = await originalBytes.catch(() => null);
+			const wasm = await (P ? P.module() : wasmBytes.then(b => WebAssembly.compile(b)));
+			const made = await Render.wav({ create: W.create || createMdmm, wasm, original, machines, lead: P ? P.i : 0, what: m.what, times: m.times, apart: m.apart && machines.length > 1, end: m.ends[m.what] }, part => said({ part }), mine.signal);
+			for (const f of made) saveAs(f.name, f.bytes);
+			said({ end: true, note: `${made.map(f => f.name).join(" and ")} in your downloads` });
+		} catch (e) { if (!e || e.name !== "AbortError") said({ end: true, note: e && e.message || String(e) }); }
+		if (making === mine) making = null;
+	}
+	async function files(what, m) {
 		switch (what) {
+		case "wav": wavSheet(); return true;
+		case "wavMake": wavMake(m); return true;
+		case "wavStop": if (making) making.abort(); making = null; return true;
 		case "save": return saveProject();
 		case "saveAs": return saveProject(true);
 		case "open": {
@@ -418,9 +474,10 @@
 		if (!own) { alertCard(`${file.name} is a ${p.machine} project. Open it in the ${p.machine} page.`); return; }
 		go([W.name], () => load(own));
 	}
-	function load({ state: packed, setup }) {
+	function load({ state: packed, setup, gain }) {
 		const state = from64(packed);
-		if (setup) { desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(setup)))); Keep.setup = setup; }
+		if (typeof gain === "number") volume(gain);	/* a file from before has none: MAIN stays */
+		desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(setup || {})))); Keep.setup = setup || {};	/* a file without one: none, as New */
 		toMachine([withKind(KIND.setState, state)]);
 		step();
 		Keep.askedAt = performance.now();
@@ -459,6 +516,7 @@
 		add("project-open", "Open project…", run("open"));
 		add("project-save", "Save", run("save"));
 		add("project-save-as", "Save as…", run("saveAs"));
+		add("project-wav", "Export as WAV…", run("wav"));
 		line();
 		if (P) {
 			add("pair-other", `Go to the ${P.names[1 - P.i]}`, () => P.other(), "`");
@@ -471,7 +529,6 @@
 		add("zoom-in", "Larger", () => zoomBy(1));
 		add("zoom-out", "Smaller", () => zoomBy(-1));
 		add("zoom-fit", "Fit the window", () => zoomBy(0));
-		if (original && W.notice) { line(); items.push({ kind: "note", label: W.notice }); }
 		page({ type: "editorMenu", menu: 1, title: `${W.name} Editor, browser version ${W.edition || W.version}`, items });
 	}
 
@@ -575,7 +632,7 @@
 		synced(on) { synced = on; if (option) option.textContent = "MD + MM SYNC: " + (on ? "ON" : "OFF"); drawSync(); drawFiles(); },
 		/* files of both machines */
 		openSyx: (name, bytes) => fileToDesk("syx", 0, name, bytes), alert: text => alertCard(text),
-		exportSyx, project, load, saveAs, files, tellFiles, get beat() { return Beat; },
+		exportSyx, project, load, saveAs, wavFacts, wavPart, wavChoice(c) { Keep.wav = c; Keep.later(); }, files, tellFiles, get beat() { return Beat; }, get mutes() { return MutePads; }, away(on) { MutePads.face?.away(on); }, get click() { return DeskClick; }, get sounds() { return SoundPick; }, get shelf() { return Shelf; },
 		filesChanged: () => drawFiles(),
 		startImport(check) { const b = $(`#syxpop [data-syxgo="${check ? "verify" : "start"}"]`); if (b && !b.disabled) b.click(); },
 		closeImport() { const b = $('#syxpop:not([hidden]) .btnrow [data-syxgo="close"]'); if (b) b.click(); }
@@ -617,6 +674,7 @@
 		m._mdmm_desk_start(W.mono ? 1 : 0);
 		desk = m;
 		if (Keep.setup) desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(Keep.setup))));
+		if (Keep.gain) volume(Keep.gain);
 		for (const batch of toDesk.splice(0)) window.gmDev(batch);
 		zoomSet ? showZoom() : fit();
 		setInterval(step, STEP_MS);
@@ -641,7 +699,7 @@
 	function watch() {
 		const recv = window.gm.recv.bind(window.gm);
 		window.gm.recv = (messages, seq) => {
-			for (const m of messages) if (m.type === "telemetry") Keep.playing = !!m.playing;
+			for (const m of messages) { if (m.type === "telemetry") Keep.playing = !!m.playing; hears(m); }
 			recv(messages, seq);
 		};
 	}

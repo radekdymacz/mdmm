@@ -317,6 +317,11 @@
 <ol class="gd-steps"><li>Open the Kit workspace and select a track.</li><li>Click the machine key at the left of the header. It shows the machine and its family. The picker opens.</li><li>Click a family at the left: TRX, EFM, E12, P-I, GND, INP, MID, CTR, ROM or RAM.</li><li>Click a machine. The track takes it at once.</li><li>Press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd> to put the old machine back.</li></ol>
 <p>Hover over a machine to see its name and the names of its knobs in the line under the grid.</p>
 <table class="gd-table"><thead><tr><th>Family</th><th>Machines</th></tr></thead><tbody><tr><td>TRX</td><td>analogue models</td></tr><tr><td>EFM</td><td>FM drums</td></tr><tr><td>E12</td><td>12-bit samples</td></tr><tr><td>P-I</td><td>physical models</td></tr><tr><td>GND</td><td>tone and noise</td></tr><tr><td>INP</td><td>external input</td></tr><tr><td>MID</td><td>MIDI out</td></tr><tr><td>CTR</td><td>control</td></tr><tr><td>ROM</td><td>ROM samples, on the UW models</td></tr><tr><td>RAM</td><td>RAM record and play, on the UW models</td></tr></tbody></table>
+<h4 class="gd-h3">Finished sounds</h4>
+<p>The built-in engine brings finished sounds: a machine with its values set. You find them by kind, by name and by ear.</p>
+<ol class="gd-steps"><li>In the Kit workspace, click <b class="gd-ui">Sounds</b> beside the machine key. A window opens.</li><li>Click a kind at the left, or type a part of a name in the field at the top.</li><li>Click a sound. It goes onto the track and plays. While the pattern plays, you hear it with the track's next trig.</li><li>Press the arrow keys to go to the next sound and hear it.</li><li>Click <b class="gd-ui">Keep</b> or press <kbd class="gd-key">[ENTER]</kbd> to keep the sound. A click outside the window keeps it too.</li></ol>
+<p><b class="gd-ui">Put back</b> or <kbd class="gd-key">[Esc]</kbd> brings the old sound back. All the sounds you tried are one undo step. The track keeps its level.</p>
+<p>The right-click menu of a track has <b class="gd-ui">Sounds</b> too.</p>
 <h4 class="gd-h3">Keep effects and routing</h4>
 <p>The picker has a <b class="gd-ui">Keep effects + routing</b> key, lit when it is on. It is on at start.</p>
 <ul class="gd-list"><li>With it on, the new machine keeps the track's effects and routing values.</li><li>With it off, the effects and routing values of the track go back to neutral.</li></ul>
@@ -412,7 +417,7 @@
 </header>
 <div class="gd-intro gd-prose"><p>The routing parameters set how a track's sound goes through the distortion, the volume and pan, and on to the effect buses. They are part of the kit.</p>
 <p>There are two places to set them:</p>
-<ul class="gd-list"><li>On the Kit workspace they are groups of the second row, after the track effects: <b class="gd-ui">Drive</b>, <b class="gd-ui">Level · pan</b> and <b class="gd-ui">Sends</b>.</li><li>On the Mix workspace each track has a strip. Under its level fader are the boxes <b class="gd-ui">VOL</b>, <b class="gd-ui">PAN</b>, <b class="gd-ui">DIST</b>, <b class="gd-ui">DEL</b> and <b class="gd-ui">REV</b>, then <b class="gd-ui">OUT</b>, <b class="gd-ui">M</b> and <b class="gd-ui">S</b>.</li></ul>
+<ul class="gd-list"><li>On the Kit workspace they are groups of the second row, after the track effects: <b class="gd-ui">Drive</b>, <b class="gd-ui">Level · pan</b> and <b class="gd-ui">Sends</b>.</li><li>On the Mix workspace each track has a strip. Under its level fader are the boxes <b class="gd-ui">VOL</b>, <b class="gd-ui">PAN</b>, <b class="gd-ui">DRIVE</b> (the machine's DIST), <b class="gd-ui">DELAY</b> (DEL) and <b class="gd-ui">REVERB</b> (REV), then <b class="gd-ui">OUT</b>, <b class="gd-ui">M</b> and <b class="gd-ui">S</b>.</li></ul>
 <figure class="gd-shot"><img src="/guide/shots/md-mix-strip.webp" width="1440" height="924" alt="A strip on the Mix workspace"><figcaption>A strip on the Mix workspace</figcaption></figure>
 <p>To lock a routing parameter to a step, open the Pattern workspace and click its key in the lock lane, in the row of keys labelled <b class="gd-ui">Routing</b>.</p></div>
 <section class="gd-sec" id="distortion">
@@ -422,7 +427,7 @@
 <p>The group <b class="gd-ui">Drive</b> shows input against output. The dashed line is a clean signal.</p>
 <p>To set it:</p>
 <ol class="gd-steps"><li>Click the <b class="gd-ui">Kit</b> tab.</li><li>Select the track on the rail. The page shows the synthesis, effects and routing groups together.</li><li>Drag the dot in <b class="gd-ui">Drive</b>, or click the <b class="gd-ui">DIST</b> box and press the up or down arrow key. The value changes in the kit.</li></ol>
-<p>On the Mix workspace use the <b class="gd-ui">DIST</b> box of the strip.</p>
+<p>On the Mix workspace use the <b class="gd-ui">DRIVE</b> box of the strip.</p>
 <figure class="gd-shot"><img src="/guide/shots/md-sound-groups.webp" width="1440" height="924" alt="The Kit workspace with the routing groups in the second row"><figcaption>The Kit workspace with the routing groups in the second row</figcaption></figure>
 </div></section>
 <section class="gd-sec" id="volume">
@@ -431,6 +436,8 @@
 <p><b class="gd-ui">VOL</b> is the volume of the track. It is separate from the level of the track (chapter 1) and, unlike it, can be locked and moved by an LFO.</p>
 <p>On the Mix workspace <b class="gd-ui">VOL</b> is the first box under the fader. Drag the box, or press <kbd class="gd-key">[↑]</kbd> or <kbd class="gd-key">[↓]</kbd> while it has focus. Double-click it to set 100. On the Kit workspace <b class="gd-ui">VOL</b> is in the group <b class="gd-ui">Level · pan</b>.</p>
 <p>To take a change back, press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd>. The box goes back to its old value.</p>
+<p>With our own engine a thin bar beside each fader shows the level of that track. It is measured before the master effects. With a ROM there is no such bar.</p>
+<p>The last strip, <b class="gd-ui">MAIN</b>, is the output volume of the editor, with its meter. Double-click its fader for 0 dB. It is not a value of the machine.</p>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>The big fader of a strip is the level of the track, not <b class="gd-ui">VOL</b>. Up to version 0.9.1 the fader was <b class="gd-ui">VOL</b>.</p></aside>
 </div></section>
 <section class="gd-sec" id="pan">
@@ -621,6 +628,17 @@
 <ol class="gd-steps"><li>Press <kbd class="gd-key">[T]</kbd> or <kbd class="gd-key">[B]</kbd> twice or more in time. <kbd class="gd-key">[⇧]</kbd> + <kbd class="gd-key">[B]</kbd> taps on every workspace of both editors.</li><li>A message reads &quot;Tap tempo&quot; and the new tempo.</li></ol>
 <p>The tempo is the average of your last taps, up to five. A pause of over two seconds starts the count again.</p>
 </div></section>
+<section class="gd-sec" id="click-and-count-in">
+<aside class="gd-margin"></aside>
+<div class="gd-body gd-prose"><h2>CLICK AND COUNT-IN</h2>
+<p>The click is a metronome in the editor. The machine has none. You hear it on every beat while the machine plays, higher on the first beat of a bar. No recording and no sample has it.</p>
+<ol class="gd-steps"><li>Click the tempo field to open the <b class="gd-ui">TEMPO</b> window.</li><li>Click <b class="gd-ui">Click</b>. <kbd class="gd-key">[⇧]</kbd> + <kbd class="gd-key">[C]</kbd> does the same on every page.</li><li>Click <b class="gd-ui">Count-in</b> to hear four beats before a live recording.</li><li>Start a live recording while the machine stands. The record key counts 4, 3, 2, 1, then the recording starts.</li></ol>
+<p>Press the record key or play again while it counts to give it up.</p>
+<p>Click <b class="gd-ui">First hit</b> to start a recording with your first hit. The record key then blinks and waits. The first letter key or pad you play starts the recording, on step 1.</p>
+<p>While a live recording plays, an eraser key stands beside the play key. Hold it to take out the notes of the selected track as they pass. <kbd class="gd-key">[DELETE]</kbd> does the same.</p>
+<p>The right-click menu of the play key has the three switches too. The editor remembers them.</p>
+<aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>The machine starts at the bar of a DAW, of Ableton Link or of a MIDI clock when it follows one. <b class="gd-ui">Count-in</b> and <b class="gd-ui">First hit</b> are off then.</p></aside>
+</div></section>
 <section class="gd-sec" id="external-synchronization">
 <aside class="gd-margin"><span class="gd-ref"><span>MD manual p.36</span></span></aside>
 <div class="gd-body gd-prose"><h2>EXTERNAL SYNCHRONIZATION</h2>
@@ -633,9 +651,13 @@
 <div class="gd-body gd-prose"><h2>PATTERN SELECTION</h2>
 <p>The pattern chooser shows all 128 patterns as eight banks of 16 slots. Each slot gives the pattern's name, its length in steps and, in EXTENDED, its kit. A slot with no pattern reads EMPTY.</p>
 <figure class="gd-shot"><img src="/guide/shots/md-pattern-chooser.webp" width="1440" height="924" alt="The pattern chooser"><figcaption>The pattern chooser</figcaption></figure>
+<h4 class="gd-h3">The mute pads</h4>
+<p>The mute pads bring every track under your fingers. They open under the top bar, in the place of the shelf.</p>
+<ol class="gd-steps"><li>Click the pads key at the left of <b class="gd-ui">M/S OFF</b>, over the track list, or press <kbd class="gd-key">[⇧]</kbd> <kbd class="gd-key">[M]</kbd>.</li><li>Tap a pad to mute the track. Tap it again to bring the track in.</li><li>Hold a pad for a solo. The solo ends when you let go, and the mutes are as they were.</li><li>Click <b class="gd-ui">On the bar</b> to change several tracks together. While the machine plays, your taps wait. All of them act when the pattern starts again.</li><li>Click <b class="gd-ui">All on</b> to take off every mute and every solo.</li></ol>
+<p>A mute is no undo step. <kbd class="gd-key">[⌘]</kbd> <kbd class="gd-key">[Z]</kbd> takes back your last edit, not a mute.</p>
 <h4 class="gd-h3">The shelf</h4>
 <p>The shelf is the quick way to change the pattern or the kit. It opens under the top bar and stays open. You can work on the page under it.</p>
-<ol class="gd-steps"><li>Click the <b class="gd-light">&lt;PATTERN&gt;</b> or the <b class="gd-light">&lt;KIT&gt;</b> field of the LCD. The shelf opens with 16 patterns on the left and 16 kits on the right.</li><li>Click a bank key, A to H, or a range of kits, 1 to 16 and up, to see others.</li><li>Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.</li><li>Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.</li><li>Click the same field again to close the shelf.</li></ol>
+<ol class="gd-steps"><li>Click the <b class="gd-light">&lt;PATTERN&gt;</b> or the <b class="gd-light">&lt;KIT&gt;</b> field of the LCD. The shelf opens with 16 patterns on the left and 16 kits on the right.</li><li>Click a bank key, A to H, or a range of kits, 1 to 16 and up, to see others.</li><li>Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.</li><li>Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.</li><li>Right-click a pattern or a kit to copy, paste, clear or rename it. The new name is typed on the pad.</li><li>Drag a pattern or a kit onto another place to copy it there.</li><li>Click the same field again to close the shelf.</li></ol>
 <figure class="gd-shot"><img src="/guide/shots/md-shelf.webp" width="1440" height="924" alt="The shelf: patterns on the left, kits on the right"><figcaption>The shelf: patterns on the left, kits on the right</figcaption></figure>
 <p>Each pattern shows a mark for each of its first 16 steps that has a trig, and the kit it links to. Click <b class="gd-ui">Now</b> to make each click change the pattern at once, or hold <kbd class="gd-key">[⇧]</kbd> for one click. <b class="gd-ui">Save</b> saves the current kit.</p>
 <p><b class="gd-ui">All</b> opens the full window: the pattern chooser with all 128 patterns, or the kit library with all 64 kits. Copy, paste, clear and rename are there. <kbd class="gd-key">[⌥]</kbd>-click on the LCD field opens it too.</p>
@@ -794,7 +816,7 @@
 <aside class="gd-margin"><span class="gd-ref"><span>MD manual pp.45,</span> <span>46</span></span></aside>
 <div class="gd-body gd-prose"><h2>ACCENT TRACK</h2>
 <p>An accent makes a step louder. The accent amount sets how much louder.</p>
-<ul class="gd-list"><li>Click <b class="gd-light">&lt;ACC&gt;</b> on the LCD, or drag or scroll on it, to set the amount from 0 to 15. Click with <kbd class="gd-key">[⇧]</kbd> to go down.</li><li>Click a step with <kbd class="gd-key">[⇧]</kbd> held to put an accent on it. The step needs a trig. Do the same again to take it off.</li></ul>
+<ul class="gd-list"><li>Click <b class="gd-light">&lt;ACC&gt;</b> on the LCD, or drag or scroll on it, to set the amount from 0 to 15. Click with <kbd class="gd-key">[⇧]</kbd> to go down.</li><li>Click a step with <kbd class="gd-key">[⇧]</kbd> held to put an accent on it. On an empty step the trig comes with the accent. Do the same again to take the accent off.</li></ul>
 <h4 class="gd-h3">The trig types</h4>
 <p>A click on a step adds a trig, and a click on a trig removes it. Hold a key and click to set a mark: <kbd class="gd-key">[⇧]</kbd> for accent, <kbd class="gd-key">[⌥]</kbd> for swing, <kbd class="gd-key">[⇧]</kbd> and <kbd class="gd-key">[⌥]</kbd> for slide. On an empty step the trig comes with the mark.</p>
 <p>The keys <b class="gd-ui">Accent</b>, <b class="gd-ui">Swing</b> and <b class="gd-ui">Slide</b> over the grid do the same without the keyboard. The lit key stays on until you change it. They are the machine's accent, swing and slide windows (FUNCTION + B/F, C/G and D/H).</p>
@@ -922,7 +944,7 @@
 <p>You can also drag a pad onto the arrangement. It lands on the cell you drop it on. Drop it on the empty end of the arrangement and the row is added at the end. The <b class="gd-light">&lt;BARS&gt;</b> count on the LCD goes up with each row.</p>
 <h4 class="gd-h3">Set how a row plays</h4>
 <p>Select the row. The <b class="gd-ui">Selected</b> card shows its values. It is there in <b class="gd-ui">PATTERN</b> and <b class="gd-ui">SONG</b>, not in <b class="gd-ui">CHAIN</b>.</p>
-<ul class="gd-list"><li><b class="gd-ui">Row</b> shows the row number and the pattern. Click <b class="gd-ui">‹</b> or <b class="gd-ui">›</b> to choose another pattern.</li><li><b class="gd-ui">Repeat</b> sets how many times the row plays, 1 to 64.</li><li><b class="gd-ui">Tempo</b> reads <b class="gd-ui">Keep</b> while the row plays at the tempo before it. Click <b class="gd-ui">Keep</b> to give the row a tempo of its own, then click <b class="gd-ui">−</b> or <b class="gd-ui">+</b>, 30 to 300 beats per minute. Click <b class="gd-ui">Keep</b> again to take it off.</li></ul>
+<ul class="gd-list"><li><b class="gd-ui">Row</b> shows the row number and the pattern. Click <b class="gd-ui">‹</b> or <b class="gd-ui">›</b> to choose another pattern.</li><li><b class="gd-ui">Repeat</b> sets how many times the row plays, 1 to 64.</li><li><b class="gd-ui">Tempo</b> reads <b class="gd-ui">Keep</b> while the row plays at the tempo before it. Click <b class="gd-ui">Keep</b> to give the row a tempo of its own, then click <b class="gd-ui">−</b> or <b class="gd-ui">+</b>, or type the number, 30 to 300 beats per minute. Click <b class="gd-ui">Keep</b> again to take it off.</li></ul>
 <p>Hold <kbd class="gd-key">[⇧]</kbd> and click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> to change a value ten at a time.</p>
 <h4 class="gd-h3">Change the rows</h4>
 <p>The keys in the header of the <b class="gd-ui">Selected</b> card are icons. From the left:</p>
@@ -941,7 +963,7 @@
 <table class="gd-table"><thead><tr><th>Mark</th><th>Meaning</th></tr></thead><tbody><tr><td>×4</td><td>the row plays four times</td></tr><tr><td>~</td><td>the row plays part of its pattern</td></tr><tr><td>↺ and a row number</td><td>a loop back to that row</td></tr><tr><td>×3 or ∞</td><td>the loop plays three times, or for ever</td></tr><tr><td>→ and a row number</td><td>a jump to that row</td></tr><tr><td>HALT</td><td>the song halts</td></tr><tr><td>END</td><td>the song ends</td></tr></tbody></table>
 <p>A row that has a tempo of its own or muted tracks shows it in its cell as well. A tempo shows as a number, muted tracks as M and how many, for example 120 M3. When the cells are too narrow for words, letters stand for them: B for the tempo and M for the mutes. Hold the pointer over the cell to read them in full. Click the marks to open <b class="gd-ui">More</b> for that row. A row with neither looks as before.</p>
 <h4 class="gd-h3">When the machine hears an edit</h4>
-<p>The editor writes each edit into the song on the machine. An edit is heard from the next start of the song. The editor loads the song into the machine again when the machine is stopped.</p>
+<p>The editor writes each edit into the song on the machine. With our own engine, an edit is heard at once: add a pattern while the last row plays, and it plays next. With a machine's ROM, an edit is heard from the next start of the song. The editor loads the song into the machine again when the machine is stopped.</p>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>With a real Machinedrum over MIDI the editor cannot see the transport. The <b class="gd-ui">Songs</b> column then reads &quot;Edits heard after STOP + reload&quot; and offers <b class="gd-ui">Reload song</b>. Click it: the machine stops, loads the song and plays again.</p></aside>
 </div></section>
 <section class="gd-sec" id="song-row-offsets-and-lengths">
@@ -964,6 +986,8 @@
 <p>A loop row sends the song back to an earlier row, a set number of times. Loops keep a song short and its shape clear.</p>
 <ol class="gd-steps"><li>Select the last row of the part to repeat.</li><li>Click <b class="gd-ui">Add loop</b> in the header of the <b class="gd-ui">Selected</b> card. A loop row goes in after it. Its cell reads ↺ and the row it goes back to.</li><li>Click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> beside <b class="gd-ui">Back to</b> to set the first row of the part.</li><li>Click <b class="gd-ui">−</b> or <b class="gd-ui">+</b> beside <b class="gd-ui">Times</b> to set how many times the part plays, 2 to 64. Click <b class="gd-ui">Forever</b> for a loop that never ends. The cell shows ∞.</li></ol>
 <figure class="gd-shot"><img src="/guide/shots/md-song-loop.webp" width="1440" height="924" alt="A loop row"><figcaption>A loop row</figcaption></figure>
+<h4 class="gd-h3">A song that starts over</h4>
+<p>Click <b class="gd-ui">Loop song</b> beside <b class="gd-ui">Arrangement</b>. The song starts over at its end until you press <kbd class="gd-key">[SPACE]</kbd>. The editor puts a loop row for this before END, back to row 001 for ever. A pattern you add at the end goes in before it. Click <b class="gd-ui">Loop song</b> again to take the loop out: the song stops at its end.</p>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>Loops can sit inside other loops.</p></aside>
 <aside class="gd-note gd-tip"><span class="gd-notelab">Tip</span><p>A loop that runs for ever is good live. Select the row you want next while it plays.</p></aside>
 </div></section>
@@ -1698,8 +1722,8 @@
 <section class="gd-sec" id="the-cpu-meter-and-the-speed-ups">
 <aside class="gd-margin"></aside>
 <div class="gd-body gd-prose"><h2>THE CPU METER AND THE SPEED-UPS</h2>
-<p>The machine has no such function. A meter after the version in the top bar shows how much of the audio time the emulation takes. Click the meter for its details: the average, the worst block, the machine's speed and the speed-ups. The speed-ups are switched in the Developer menu.</p>
-<ol class="gd-steps"><li>Look at the meter after the version in the top bar. It reads a share of the audio time.</li><li>Press <kbd class="gd-key">[SPACE]</kbd>. While the machine plays, the meter moves.</li><li>Click the meter. Its details open under it: the average, the worst block, the machine's speed, the rate and block size, and the speed-ups.</li><li>The details follow the meter while they are open. Press <kbd class="gd-key">[ESC]</kbd> to close them.</li><li>Open the editor's menu (see below), then <b class="gd-ui">Developer</b>, and choose <b class="gd-ui">Speed-ups</b>. The tick turns, and the machine runs with the speed-ups off. Choose it again to turn them on. One part of them changes at the next start of the editor.</li><li>In the details of the meter, <b class="gd-ui">Speed-ups (each)…</b> lists every lever. Switch one off and on again.</li></ol>
+<p>The machine has no such function. A meter after the version in the top bar shows how much of the audio time the emulation takes. Click the meter for its details: the average, the worst block, the machine's speed and the speed-ups. The speed-ups are switched in the Developer menu, under Help.</p>
+<ol class="gd-steps"><li>Look at the meter after the version in the top bar. It reads a share of the audio time.</li><li>Press <kbd class="gd-key">[SPACE]</kbd>. While the machine plays, the meter moves.</li><li>Click the meter. Its details open under it: the average, the worst block, the machine's speed, the rate and block size, and the speed-ups.</li><li>The details follow the meter while they are open. Press <kbd class="gd-key">[ESC]</kbd> to close them.</li><li>Open the editor's menu (see below), then <b class="gd-ui">Help</b>, then <b class="gd-ui">Developer</b>, and choose <b class="gd-ui">Speed-ups</b>. The tick turns, and the machine runs with the speed-ups off. Choose it again to turn them on. One part of them changes at the next start of the editor.</li><li>In the details of the meter, <b class="gd-ui">Speed-ups (each)…</b> lists every lever. Switch one off and on again.</li></ol>
 <p>The speed-ups make the emulation use less time. The sound stays nearly the same: they do not aim at the same signal to the last bit. They are on by default.</p>
 <h4 class="gd-h3">What to expect</h4>
 <p>On one Mac with Apple silicon, the ROM engine took about 20 % of the audio time while a pattern played, and the built-in engine about 2 %. Other computers differ. Intel Macs, Windows and Linux are not measured yet. If the sound breaks up, use a larger block size or the built-in engine.</p>
@@ -1717,7 +1741,7 @@
 <p>A right-click menu holds the zoom, the updates and the developer switches.</p>
 <ol class="gd-steps"><li>Right-click an empty part of the header, or the track rail. The menu opens with the editor's name and version.</li><li>Focus <b class="gd-ui">Zoom</b> and press the right arrow key. Its steps open.</li><li>Click a step. The menu closes and the page zooms. Open the menu again: <b class="gd-ui">Zoom</b> names the new step.</li><li>Click <b class="gd-ui">Updates</b>, then <b class="gd-ui">Check Daily</b>. Open <b class="gd-ui">Updates</b> again: the tick has turned.</li><li>Press <kbd class="gd-key">[ESC]</kbd> to close a submenu, and <kbd class="gd-key">[ESC]</kbd> again to close the menu.</li></ol>
 <h4 class="gd-h3">Save Diagnostics</h4>
-<p><b class="gd-ui">Save Diagnostics…</b> in the same menu writes one zip to send with a bug report. The editor asks where to save it. The zip holds the editor's log, its version and your system, your audio and MIDI setup, the editor's settings and the last performance capture. It never holds a ROM, the machine's memory, a project or a sample.</p>
+<p><b class="gd-ui">Save Diagnostics…</b> in the <b class="gd-ui">Help</b> part of the same menu writes one zip to send with a bug report. The editor asks where to save it. The zip holds the editor's log, its version and your system, your audio and MIDI setup, the editor's settings and the last performance capture. It never holds a ROM, the machine's memory, a project or a sample.</p>
 <p>It also works when the page does not start: right-click the empty window.</p>
 </div></section>
 <section class="gd-sec" id="the-keyboard-view">
@@ -1729,11 +1753,11 @@
 <section class="gd-sec" id="the-computer-keyboard-plays">
 <aside class="gd-margin"></aside>
 <div class="gd-body gd-prose"><h2>THE COMPUTER KEYBOARD PLAYS</h2>
-<p>The two rows of letter keys play the selected track, on any workspace.</p>
-<ol class="gd-steps"><li>Pick a track on the rail.</li><li>Press <kbd class="gd-key">[A]</kbd>. The track plays.</li></ol>
+<p>The two rows of letter keys play the machine, on any workspace. They start as 16 pads. Press <kbd class="gd-key">[P]</kbd> for a piano that plays the selected track.</p>
+<p>A click on a track on the rail selects it and plays it once.</p>
 <h4 class="gd-h3">16 pads, one per track</h4>
-<p>The letter keys can play all 16 tracks instead of the selected one.</p>
-<ol class="gd-steps"><li>Press <kbd class="gd-key">[P]</kbd>, or open the engine menu and choose <b class="gd-ui">COMPUTER KEYS</b>. The state at its right changes from PIANO to 16 PADS.</li><li>Press the keys Q, W, E, R, T, Y, U and I for tracks 1 to 8. Press the row below, A, S, D, F, G, H, J and K, for tracks 9 to 16.</li><li>While you record, each key writes a trig on its track.</li><li>Press <kbd class="gd-key">[P]</kbd> again for the piano.</li></ol>
+<p>Each letter key plays its own track.</p>
+<ol class="gd-steps"><li>Press the keys Q, W, E, R, T, Y, U and I for tracks 1 to 8. Press the row below, A, S, D, F, G, H, J and K, for tracks 9 to 16.</li><li>While you record, each key writes a trig on its track.</li><li>Press <kbd class="gd-key">[P]</kbd> for the piano, or open the engine menu and choose <b class="gd-ui">COMPUTER KEYS</b>. Press <kbd class="gd-key">[P]</kbd> again for the pads.</li></ol>
 <p>The pads go by the place of the keys, so they lie the same on every keyboard layout. While they are on, <kbd class="gd-key">[R]</kbd> and <kbd class="gd-key">[T]</kbd> are pads: tap the tempo with <kbd class="gd-key">[B]</kbd>. The selection stays where it is. The choice is kept on this computer, not in the project.</p>
 </div></section>
 <section class="gd-sec" id="drive">

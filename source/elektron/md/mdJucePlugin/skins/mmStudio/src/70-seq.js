@@ -17,22 +17,22 @@ const gapC=s=>s%16===0&&s!==vis()[0]?"gap":"";
    ONE piano roll for the selected track (the height of the MD's 16-row grid; a trig's marks on its note), a MIDI
    track's VEL row, lock lane. */
 const ROLL_H=16*28+15*3;
-function th(t){const tr=trk(t),pt=S.polyT??S.sel,polyOff=S.mode==="poly"&&t!==pt&&!isMidiT(t);return`<div class="th ${t===S.sel?"sel":""} ${S.ws==="seq"&&S.marks?.has(t)?"marked":""} ${trackSel(t)} ${audible(t)?"":"off"} ${polyOff?"poly-off":""}" data-sel="${t}">
- <div class="threw"><div class="sw"></div><div class="n ${isMidiT(t)?"fill":""}">${isMidiT(t)?tLabel(t):placeT(t)+1}</div><div class="nm" title="${polyOff?"Silent in POLY":S.mode==="poly"&&t===pt?"POLY: six voices":tr.name}"><b title="${isMidiT(t)?"MIDI channel "+tr.ch:tr.m}">${!isMidiT(t)?tr.m.replace("SWAVE-","SW-"):"CH"+String(tr.ch).padStart(2,"0")}${S.mode==="poly"&&t===pt&&!isMidiT(t)?`<em class="x6">×6</em>`:""}</b></div>
+function th(t){const tr=trk(t),pt=S.polyT??S.sel,polyOff=S.mode==="poly"&&!more()&&t!==pt&&!isMidiT(t),chord=S.mode==="poly"&&t===pt&&!isMidiT(t);/* the chord badge is never cut: on the narrow rail the machine gives up its family name */return`<div class="th ${t===S.sel?"sel":""} ${S.ws==="seq"&&S.marks?.has(t)?"marked":""} ${trackSel(t)} ${audible(t)?"":"off"} ${polyOff?"poly-off":""} ${unusedT(t)?"unused":""}" data-sel="${t}">
+ <div class="threw"><div class="sw"></div><div class="n ${isMidiT(t)?"fill":""}">${isMidiT(t)?tLabel(t):placeT(t)+1}</div><div class="nm" title="${polyOff?"Silent in POLY":S.mode==="poly"&&t===pt?`POLY: ${polyN()} voices`:tr.name}"><b title="${isMidiT(t)?"MIDI channel "+tr.ch:tr.m}">${isMidiT(t)?"CH"+String(tr.ch).padStart(2,"0"):chord&&S.ws==="seq"?tr.m.split(/[-+]/).pop():tr.m.replace("SWAVE-","SW-")}</b>${chord?`<em class="x6">×${polyN()}</em>`:""}</div>
  <button class="ms m ${ARMED.has(t)?"prep":""}" ${ARMED.has(t)?`data-prep="${ARMED.get(t)?"X":"+"}"`:""} data-mute="${t}" aria-pressed="${tr.mute}" aria-label="Mute ${tLabel(t)}">M</button><button class="ms s" data-solo="${t}" aria-pressed="${tr.solo}" aria-label="Solo ${tLabel(t)}">S</button>${S.ws==="seq"?`<button class="ms g${genIsKept(t)?" kept":""}" data-genopen="${t}" aria-label="GEN, ${tLabel(t)}" title="GEN: generate this track · ⌘-click: keep on ⌥R all${genIsKept(t)?" (kept now)":""}"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><circle cx="5.6" cy="5.6" r=".9"/><circle cx="10.4" cy="5.6" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="5.6" cy="10.4" r=".9"/><circle cx="10.4" cy="10.4" r=".9"/></svg><svg class="lk" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="5.5" width="9" height="6" rx="1" fill="currentColor" stroke="none"/><path d="M3.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>`:""}</div></div>`}
 const pageKeys=()=>pageSeg(pages16(),S.page,!!S.viewAll,!!S.follow);
 function lockPicker(t){const midi=isMidiT(t),list=pagesOf(t),d=dockOf(t);if(!list.includes(S.lanePage))S.lanePage=list[0];
  return`<div class="railparams ${d==="locks"?"":"dockrail"}"><div class="rphead"><span class="cap">${DOCKN[d]}</span></div><div class="pagetabs" role="group" aria-label="DATA page">${midi?`<button data-lpage="MID" aria-pressed="true" style="grid-column:1/-1"><i class="led"></i>MIDI PAGE</button>`:PAGES.map(p=>{const n=trackLockPids(t).filter(x=>x.startsWith(p+".")).length;return`<button data-lpage="${p}" aria-pressed="${S.lanePage===p}" aria-label="${PAGEN[p]}${n?", "+n+" locked":""}"><i class="led ${n&&S.lanePage!==p?"g on":""}"></i>${p}</button>`}).join("")}</div>
-  <div class="pkcol">${pnames(t,S.lanePage).map((nm,i)=>{if(!nm)return`<span class="pk empty"></span>`;const pid=S.lanePage+"."+i,lm=S.locks.get(lkKey(t,pid)),n=lm?.size||0,gh=lm?[...lm.keys()].filter(x=>{const q=trk(t).steps[x];return !q||q.off}).length:0;return`<button class="pk ${n?"has":""}" data-lane="${pid}" aria-pressed="${pid===S.lane}" title="${n?n+" locked step"+(n>1?"s":"")+(gh?` (${gh} on steps without a trig)`:""):"No locks yet"}"><span class="pkn">${nm}</span>${n?`<i>${n}</i>`:""}</button>`}).join("")}${Array.from({length:8-pnames(t,S.lanePage).length},()=>`<span class="pk empty"></span>`).join("")}</div>${d==="locks"?"":`<div class="dockkeys" id="dockkeys">${dockKeys(t,d)}</div>`}</div>`}
+  <div class="pkcol">${pnames(t,S.lanePage).map((nm,i)=>{if(!nm)return`<span class="pk empty"></span>`;const pid=S.lanePage+"."+i,lm=S.locks.get(lkKey(t,pid)),n=lm?.size||0,gh=lm?[...lm.keys()].filter(x=>{const q=trk(t).steps[x];return !q||q.off}).length:0;return`<button class="pk ${n?"has":""}" data-lane="${pid}" aria-pressed="${pid===S.lane}" title="${valueName(S.lanePage,i,t)||nm}: ${n?n+" locked step"+(n>1?"s":"")+(gh?` (${gh} on steps without a trig)`:""):"no locks yet"}"><span class="pkn">${nm}</span>${n?`<i>${n}</i>`:""}</button>`}).join("")}${Array.from({length:8-pnames(t,S.lanePage).length},()=>`<span class="pk empty"></span>`).join("")}</div>${d==="locks"?"":`<div class="dockkeys" id="dockkeys">${dockKeys(t,d)}</div>`}</div>`}
 /* B-120: a solo silences every other track, also those of the side the rail does not show; each side's key says when
    a solo holds on its tracks (S), so the M keys on the other side are not taken for dead */
 function sideSw(){const so=ts=>ts.some(x=>x.solo),sign=on=>on?`<b class="sosign" aria-label="a solo holds here">S</b>`:"",tip=on=>on?". S: a solo holds on one of them, so every other track is silent":"";
  return`<div class="sidesw" role="group" aria-label="Sequencer side"><button data-side="int" aria-pressed="${S.side!=="midi"}" title="The ${more()?"sixteen":"six"} synth tracks${tip(so(S.tracks))}"><i class="led"></i>Synth${sign(so(S.tracks))}</button><button data-side="midi" aria-pressed="${S.side==="midi"}" title="The six MIDI sequencer tracks (FUNCTION + TRIG SELECT on the machine)${tip(so(S.midi))}"><i class="led"></i>MIDI${sign(so(S.midi))}</button></div>`}
 function renderRail(){const r=$("#rail"),withSide=S.ws==="seq"||S.ws==="sound";
- const anyMs=allTr().some(x=>x.mute||x.solo);
- r.classList.toggle("sixteen",more()&&S.side!=="midi");document.body.classList.toggle("sixteen",more());r.innerHTML=`<div class="railhead">Track<button class="iconkey allon" id="allon" ${anyMs?"":"disabled"} title="Unmute and unsolo every track (0)">M/S off</button>${withSide&&more()?sideSw():""}</div>`+side().map(th).join("")+(withSide&&!more()?`<div style="margin-top:4px">${sideSw()}</div>`:"")+(S.ws==="seq"?lockPicker(S.sel):"");altLabels()}
+ const anyMs=S.soloAway||allTr().some(x=>x.mute||x.solo);
+ r.classList.toggle("sixteen",more()&&S.side!=="midi");document.body.classList.toggle("sixteen",more());r.innerHTML=`<div class="railhead">Track${muteKey()}<button class="iconkey allon" id="allon" ${anyMs?"":"disabled"} title="Unmute and unsolo every track (0)">M/S off</button>${withSide&&more()?sideSw():""}</div>`+side().map(th).join("")+(withSide&&!more()?`<div style="margin-top:4px">${sideSw()}</div>`:"")+(S.ws==="seq"?lockPicker(S.sel):"");altLabels()}
 function rowStatus(t){const tr=trk(t),arp=tr.arp.MODE>0,trn=tr.tr.TRACK-64;return[arp?"ARP":"",!isMidiT(t)&&tr.tr.SCALE?["","FIX","MAJ","MIN"][tr.tr.SCALE]:(trn?(trn>0?"+":"")+trn:"")].filter(Boolean).join(" ")}
-const ROLL_TIP=t=>`${tLabel(t)} notes. Click an empty place: a note of ${drawLen(t)===S.rollLen?MmRoll.say(S.rollLen):"to the next trig (the arpeggiator is on: no NOTE OFF, as a TRIG key writes it)"} (drag sideways paints) · drag a note's end: its length (new notes get it too; a ${isMidiT(t)?"MIDI note's LEN, 6 a step":"NOTE OFF where it ends"}) · drag a note: up or down its pitch, sideways to move it · shift-click adds a chord note · alt-click deletes a note (the earlier note runs on to the next trig or NOTE OFF), or sets a NOTE OFF on an empty step · ⌘-click or ⌘-drag selects steps · right-click: the step menu · scroll = pitch${isMidiT(t)?"":" · the keys on the left play the note"}${(()=>{const a=trk(t).arp;return a.MODE&&a.SPD?` · light notes: what the arpeggiator plays${a.PLAY===4?" (random order: outlined, the pitches vary)":""}`:""})()}`;
+const ROLL_TIP=t=>`${tLabel(t)}: click adds a note, a drag moves it, alt-click deletes it. More under ?`;
 /* ===== Values while live recording (as the MD Editor's): the firmware locks the step that plays when a value arrives (CC; a
    step without a trig gets a trigless lock); the plug-in names it (machine.desk.recLock: track, page.value, step) and
    the trig row's cell and the lock lane's bar show it until the read-back brings the real lock. ===== */
@@ -198,7 +198,7 @@ function kitAt(e){const el=$("#lane .lb");if(!el)return;const t=S.sel,{m,mx}=lan
  const h=$("[data-kitvalue]");if(h){const b=h.querySelector?.("b");if(b)b.textContent=fmt(m,v);h.setAttribute("aria-label","Kit value "+fmt(m,v));h.title=`Kit value ${fmt(m,v)}: drag up or down to change the sound; the step columns edit locks`}
  syncControls();redraw()}
 function endLaneDraw(){if(!laneDraw)return;if(slideEnd())return;const d=laneDraw;$("#lane")?.classList.remove("kitdrag");if(d.kit){laneDraw=null;rerenderSeq();return}if(d.ramp){rampSend();laneDraw=null;renderTop();rerenderSeq();return}laneDraw=null;if(d.touched)rerenderSeq()}
-function kitNudge(e){if(!e.target.closest?.("[data-kitvalue]")||e.ctrlKey||e.metaKey||e.altKey)return false;const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(!d)return false;e.preventDefault();e.stopPropagation();const t=S.sel,{m,mx}=laneMeta(),[pg,i]=S.lane.split("."),v0=getP(t,S.lane),v=clamp(m.tab?tabStep(m.tab,v0,d):v0+d,0,mx);if(v===v0)return true;commit();trk(t).v[pg][+i]=v;edit("param",{t,...pidArgs(S.lane),v});commit();renderLane();$("[data-kitvalue]")?.focus();syncControls();redraw();return true}
+function kitNudge(e){if(!e.target.closest?.("[data-kitvalue]")||e.ctrlKey||e.metaKey||e.altKey)return false;const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(!d)return false;e.preventDefault();e.stopPropagation();const t=S.sel,{m,mx}=laneMeta(),[pg,i]=S.lane.split("."),v0=getP(t,S.lane),v=clamp(m.tab?tabStep(m.tab,v0,d):v0+d,0,mx);if(v===v0)return true;turned("kit "+t+"|"+S.lane);trk(t).v[pg][+i]=v;edit("param",{t,...pidArgs(S.lane),v});renderLane();$("[data-kitvalue]")?.focus();syncControls();redraw();return true}
 /* Erase is also available without a modifier, including locks whose step has no note. */
 function laneMenuItems(t,pid,s){const has=()=>S.locks.get(lkKey(t,pid))?.has(s);return[
  {id:"lane-clear-lock",label:`Clear ${pidLabel(t,pid)} lock on step ${s+1}`,enabled:!!has(),run:()=>{const lm=S.locks.get(lkKey(t,pid));if(!lm?.has(s))return;commit();lm.delete(s);if(!lm.size)S.locks.delete(lkKey(t,pid));edit("lock",{t,...pidArgs(pid),s,v:null});commit();renderTop();rerenderSeq()}},
@@ -230,7 +230,8 @@ ED.lane={draw(g,W,H,c){const G=laneGeom(c),t=G.t,tr=trk(t),ink=cssv("--ink");if(
    if(n===hov||lit.has(n)){g.fillStyle=inkA(lit.has(n)?.16:.09);g.fillRect(X0,y,G.lastX-X0,G.rh)}
    g.fillStyle=inkA(.12);g.fillRect(0,y+.5,KW,G.rh-1);if(blk){g.fillStyle=ink;g.fillRect(0,y+.5,BW,G.rh-1)}
    if(n===hov||lit.has(n)){g.save();g.globalAlpha=lit.has(n)?.85:.45;g.fillStyle=led;g.fillRect(0,y+.5,blk?BW:KW,G.rh-1);g.restore()}
-   if(n%12===0||n===G.hi){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.textAlign="right";g.fillText(noteName(n),KW-3,y+G.rh/2+3.5);g.textAlign="left"}}}
+   /* the top row says its note too; a black one leaves that to the white key under it, whose name fits beside the keys */
+   if(n%12===0||n===G.hi-([1,3,6,8,10].includes(G.hi%12)?1:0)){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.textAlign="right";g.fillText(noteName(n),KW-3,y+G.rh/2+3.5);g.textAlign="left"}}}
   else{g.fillStyle=ink;g.font="10px Silkscreen, monospace";const ns=tr.steps.slice(0,S.len).flatMap(x=>x?.n||[]);if(ns.length){const mn=Math.min(...ns),mx=Math.max(...ns);g.fillText(mn===mx?noteName(mn).replace("-",""):noteName(mn).replace("-","")+"-"+noteName(mx).replace("-",""),G.lastX+4,11)}const st=rowStatus(t);if(st)g.fillText(st,G.lastX+4,H-5)}
   G.vs.forEach(s=>{const x=G.col[s];if(!x)return;if(s%4===0){g.fillStyle=inkA(G.big?.1:.07);g.fillRect(x.x0,0,x.x1-x.x0,G.H)}});
   if(G.big)drawSel(g,G,t);
@@ -272,7 +273,7 @@ S.rollHov=null;
 const rollRow=(c,G,e)=>{const n=G.lo+G.rows-1-Math.floor((G.at(e).y-G.top)/G.rh);return n>=G.lo&&n<=G.hi?n:null};
 const onKeys=(c,G,e)=>G.at(e).x<G.firstX-1.5;
 /* I-051: the roll's keys are lit as the Perform keyboard's: while held by the mouse, the computer keyboard or a MIDI keyboard */
-function rollLit(t){const l=new Set();if(rollDrag?.mode==="key"&&rollDrag.n!=null)l.add(rollDrag.n);for(const h of KB.held.values())if(h.t===t)l.add(h.n);KBLIT.midi.forEach(n=>l.add(n));return l}
+function rollLit(t){const l=new Set();if(rollDrag?.mode==="key"&&rollDrag.n!=null)l.add(rollDrag.n);for(const h of KB.held.values())if(h.t===t)h.ns.forEach(n=>l.add(n));KBLIT.midi.forEach(n=>l.add(n));return l}
 /* a note drawn, or dragged to another pitch or step, sounds while the machine stands (it plays the notes itself while it
    runs); one at a time, until the button comes up */
 let rollTone=null;
@@ -336,8 +337,8 @@ function rollDown(c,e){if(e.button!==0)return;const t=+c.dataset.t;if(t!==S.sel)
  const st=tr.steps[h.cell];
  S.rollLoT[t]??=S.rollLo;	/* the track's first note leaves the rows where they are (autoRange) */
  if(!st||st.off){const a=rollAdd(t,h.cell,h.n);rollSound(t,h.n);rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true,paint:true,touched:a.touched,lock:a.lock,paintOff:a.off}}
- else if(e.shiftKey){if(!st.n)st.n=[h.n];else if(!st.n.includes(h.n))st.n.push(h.n);rollDrag={mode:"pitch",s:h.cell,k:st.n.length-1,c,moved:true}}
- else{if(!st.n)st.n=[h.n];else st.n[0]=h.n;rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true}}
+ else if(e.shiftKey){if(!st.n)st.n=[h.n];else if(!st.n.includes(h.n))st.n.push(h.n);rollSound(t,h.n);rollDrag={mode:"pitch",s:h.cell,k:st.n.length-1,c,moved:true}}
+ else{if(!st.n)st.n=[h.n];else st.n[0]=h.n;rollSound(t,h.n);rollDrag={mode:"pitch",s:h.cell,k:0,c,moved:true}}
  redraw()}
 /* select mode: a press in an empty place starts a box; on a note it selects the note (shift:
    the selection grows to it), and what the drag does next decides: across the steps it moves the selection, up or
@@ -386,17 +387,17 @@ function rollPaintMove(c,e){const d=rollDrag;if(d.mode==="pitch"&&!d.paint)retur
 /* the steps a drag changed, as one steps intent over their span (one per step would not do: each intent shows the
    view again from the documents and its own writes, so the later steps' changes were gone before they were sent);
    locks: the span's locks too (a MIDI note's LEN, the locks of the steps a note left) */
-function editSpan(t,touched,locks){const ss=[...touched];if(!ss.length)return;const a=Math.min(...ss),b=Math.max(...ss)+1;edit("steps",{from:a,to:b,rows:[rangeRow(t,a,b,locks)]})}
+function editSpan(t,touched,locks,note){const ss=[...touched];if(!ss.length)return;if(note!=null)UndoWords.next(`NOTE, TRACK ${tLabel(t).replace(/^T/,"")} STEP ${note+1}`);const a=Math.min(...ss),b=Math.max(...ss)+1;edit("steps",{from:a,to:b,rows:[rangeRow(t,a,b,locks)]})}
 /* the drag's edit, when it ends: the dragged step's notes, or its length (a synth track's NOTE OFFs, a MIDI track's
    LEN lock), or the steps a paint or an erase touched, or the box's selection, or the selection moved */
 function rollUp(){const d=rollDrag;rollDrag=null;rollSound(null,null);if(d?.mode==="key"){if(d.n!=null)keyNote(d.t,d.n,0);drawEd(d.c);return}const t=S.sel;
  /* a press on a note that went nowhere is a click: the note is deleted (Radek, 2026-12-30: a click adds, a click again deletes); a drag moves it, ⌘-click selects it */
- if(d?.mode==="note"||d?.mode==="len"&&!d.moved){if(trk(t).steps[d.s]){const touched=rollDelNote(t,d);S.stepSel=null;editSpan(t,new Set(touched),true);renderTop();rerenderSeq()}syncSel();return}
+ if(d?.mode==="note"||d?.mode==="len"&&!d.moved){if(trk(t).steps[d.s]){const touched=rollDelNote(t,d);S.stepSel=null;editSpan(t,new Set(touched),true,d.s);renderTop();rerenderSeq()}syncSel();return}
  if(d?.mode==="move"){syncSel();if(d.ghost)selMoveTo(d.ghost.from);return}
- if(d?.mode==="paint"||d?.mode==="erase"){editSpan(t,d.touched,true);const n=d.mode==="paint"?d.painted.size:d.touched.size;if(n>1)toast(`${d.mode==="paint"?"Painted":"Erased"} ${n} ${d.mode==="paint"?"notes":"steps"} of ${tLabel(t)}${d.mode==="paint"?" with "+noteName(d.n):""} (one undo step).`);renderTop();rerenderSeq();return}
+ if(d?.mode==="paint"||d?.mode==="erase"){editSpan(t,d.touched,true,d.mode==="paint"&&d.painted.size===1?Math.min(...d.painted):null);const n=d.mode==="paint"?d.painted.size:d.touched.size;if(n>1)toast(`${d.mode==="paint"?"Painted":"Erased"} ${n} ${d.mode==="paint"?"notes":"steps"} of ${tLabel(t)}${d.mode==="paint"?" with "+noteName(d.n):""} (one undo step).`);renderTop();rerenderSeq();return}
  if(!d?.moved)return;
- if(d.mode==="len"){editSpan(t,d.touched,d.lock);if(d.L){setRollLen(d.L);toast(`${tLabel(t)} step ${d.s+1}: ${MmRoll.say(d.L)}${d.L<d.want?" (the next trig ends it)":""}; new notes get it too.`)}rerenderSeq();return}
- if(d.touched)editSpan(t,d.touched,d.lock);else editStep(t,d.s);
+ if(d.mode==="len"){editSpan(t,d.touched,d.lock,d.s);if(d.L){setRollLen(d.L);toast(`${tLabel(t)} step ${d.s+1}: ${MmRoll.say(d.L)}${d.L<d.want?" (the next trig ends it)":""}; new notes get it too.`)}rerenderSeq();return}
+ if(d.touched)editSpan(t,d.touched,d.lock,d.s);else editStep(t,d.s);
  rerenderSeq()}
 
 /* ===== A trig's marks in the roll (2026-10-12, Radek: "needs to be simple to use"; temp/review-1/foot-design): no trig

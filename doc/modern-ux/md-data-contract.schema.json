@@ -1027,6 +1027,11 @@
         "redoCount": {
           "type": "integer",
           "minimum": 0
+        },
+        "take": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Only while our own engine records live: how many of the undo steps belong to this take. Undo and redo stay inside it."
         }
       }
     },
@@ -1648,6 +1653,33 @@
         },
         "version": {
           "const": 1
+        },
+        "sounds": {
+          "type": "array",
+          "description": "The finished sounds a track can take (command soundPut, n: the place in this list), from the kits a machine starts with: name and from are the two lines to show, kind is what they are browsed by. Missing when the host has none.",
+          "items": {
+            "type": "object",
+            "required": ["name", "kind", "from", "machine", "values"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": ["kick", "snare", "clap", "hat", "cymbal", "tom", "perc", "tone", "sample"]
+              },
+              "from": {
+                "type": "string"
+              },
+              "machine": {
+                "type": "string"
+              },
+              "values": {
+                "type": "string",
+                "description": "What soundPut writes, in the kit document's order, two hex digits each",
+                "pattern": "^[0-9a-f]{48}$"
+              }
+            }
+          }
         },
         "starters": {
           "type": "array",
@@ -2653,6 +2685,16 @@
                   }
                 }
               }
+            },
+            "tracks": {
+              "type": "array",
+              "description": "Only with our own engine: the largest sample of T1-T16 since the previous message, after the track's level and before the volume, in dBFS. Not there with a ROM or a real machine: no meters then.",
+              "minItems": 16,
+              "maxItems": 16,
+              "items": {
+                "type": "number",
+                "minimum": -96
+              }
             }
           }
         },
@@ -2752,6 +2794,10 @@
                 "minimum": 0,
                 "maximum": 15
               }
+            },
+            "byEngine": {
+              "type": "boolean",
+              "description": "Our own engine keeps the solo beside its mutes: the page mutes nothing for it, and the machine's mutes stay the person's or the song row's."
             }
           }
         },
@@ -3411,19 +3457,49 @@
             },
             "n": {
               "type": "integer"
+            },
+            "wav": {
+              "type": "boolean"
+            },
+            "look": {
+              "type": "boolean"
             }
           }
         },
         {
           "type": "object",
-          "description": "1.0: the app's File menu asks the page for one of its dialogs: reset (New), import or export (SysEx).",
+          "description": "1.0: the app's File menu asks the page for one of its dialogs: new (New), fresh (start the new project now), reset, import or export (SysEx), wav (Export as WAV, with what each choice is called and the last one); wavPart: how far the file is, 0 to 1, or its end with a note.",
           "required": ["type", "do"],
           "properties": {
             "type": {
               "const": "fileMenu"
             },
             "do": {
-              "enum": ["reset", "import", "export"]
+              "enum": ["new", "fresh", "reset", "import", "export", "wav", "wavPart"]
+            },
+            "names": {
+              "type": "array"
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "song": {
+              "type": "string"
+            },
+            "first": {
+              "enum": ["pattern", "song"]
+            },
+            "last": {
+              "type": "object"
+            },
+            "part": {
+              "type": "number"
+            },
+            "end": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string"
             }
           }
         },
@@ -5303,6 +5379,42 @@
         },
         {
           "type": "object",
+          "description": "core: a finished sound (catalogue.sounds, n: its place there) onto a track: machine and values in one edit; the track keeps its LEVEL",
+          "required": ["op", "k", "t", "n"],
+          "properties": {
+            "op": {
+              "const": "soundPut"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "k": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1023
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
           "description": "core",
           "required": ["op", "k", "t"],
           "properties": {
@@ -5496,7 +5608,7 @@
         },
         {
           "type": "object",
-          "description": "core",
+          "description": "core: name: the emptied slot's own",
           "required": ["op", "k"],
           "properties": {
             "op": {
@@ -5516,6 +5628,9 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 63
+            },
+            "name": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -6305,7 +6420,7 @@
         },
         {
           "type": "object",
-          "description": "machine: REC as on the machine",
+          "description": "machine: REC as on the machine; with t (and vel, pitch): from STOP, track t's TRIG key right behind it, the recording's first hit",
           "required": ["op"],
           "properties": {
             "op": {
@@ -6320,6 +6435,21 @@
             },
             "force": {
               "type": ["boolean", "integer"]
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "vel": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 127
+            },
+            "pitch": {
+              "type": "integer",
+              "minimum": -48,
+              "maximum": 48
             }
           },
           "additionalProperties": false
@@ -6929,6 +7059,9 @@
             },
             "mutes": {
               "type": "array"
+            },
+            "elsewhere": {
+              "type": ["boolean", "integer"]
             }
           },
           "additionalProperties": false
@@ -7748,7 +7881,7 @@
         },
         {
           "type": "object",
-          "description": "host: the standalone's project file (the page has the entries once a files message came): new asks to start over, open and saveAs ask with the native chooser, save writes the open project's file or asks as saveAs, forget: the machine starts over, so save asks again; refused in a plug-in",
+          "description": "host: the standalone's project file (the page has the entries once a files message came): new asks to start over, open and saveAs ask with the native chooser, save writes the open project's file or asks as saveAs, forget: the machine starts over, so save asks again; wav: asks for the sheet of Export as WAV (a fileMenu message), wavMake: makes the file from the sheet's choice, wavStop: gives it up; refused in a plug-in",
           "required": ["op", "do"],
           "properties": {
             "op": {
@@ -7766,7 +7899,46 @@
             },
             "do": {
               "type": "string",
-              "enum": ["new", "open", "save", "saveAs", "forget"]
+              "enum": ["new", "saveFirst", "open", "save", "saveAs", "forget", "wav", "wavMake", "wavStop"]
+            },
+            "what": {
+              "type": "string",
+              "enum": ["pattern", "song"]
+            },
+            "times": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "apart": {
+              "type": ["boolean", "integer"]
+            },
+            "ends": {
+              "type": "object"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the page's plate is a dark one: the standalone's own menus follow it. Sent where a files message has look: true, and when the plate changes",
+          "required": ["op", "dark"],
+          "properties": {
+            "op": {
+              "const": "look"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "dark": {
+              "type": ["boolean", "integer"]
             }
           },
           "additionalProperties": false
@@ -8198,6 +8370,48 @@
               "type": "number",
               "minimum": -60,
               "maximum": 6
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the metronome, mixed in after the machine, so nothing records it: on with ticks, the 24ths of a beat a step lasts (6 at 1X, 3 at 2X, 4 at 3/2X, 8 at 3/4X); count: a count-in of so many beats at bpm, and the play or record sent next waits for its end (heard false: it waits in silence); count 0 gives it up and drops what waits",
+          "required": ["op"],
+          "properties": {
+            "op": {
+              "const": "click"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "on": {
+              "type": ["boolean", "integer"]
+            },
+            "ticks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16
+            },
+            "bpm": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 300
+            },
+            "heard": {
+              "type": ["boolean", "integer"]
             }
           },
           "additionalProperties": false

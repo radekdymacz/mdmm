@@ -22,8 +22,10 @@ function resumeNow() {
 	renderTop();
 }
 function pauseToggle() { if (S.paused) resumeNow(); else pauseNow(); }
-/* the ▶ key: PLAY, STOP, or (paused) CONTINUE */
-function playButton() { if (S.paused) { resumeNow(); return; } cmd(V.playing ? "stop" : "play"); }
+/* ●: live recording (it starts the machine), or with First hit starts only the wait for that hit (DeskClick) */
+function recButton() { if (!DeskClick.key()) cmd("record"); }
+/* the ▶ key: PLAY, STOP, or (paused) CONTINUE; right after ● it leaves the recording alone */
+function playButton() { if (DeskClick.justRec()) return; if (S.paused) { resumeNow(); return; } cmd(V.playing ? "stop" : "play"); }
 function stopNow() { S.paused = null; cmd("stop"); renderTop(); setPos(); }
 function panicNow() {
 	if (!canDo(V, "panic")) { toast(V.caps.reasons.panic || "Not available with this engine."); return; }
@@ -37,7 +39,7 @@ function transportState() {
 	return { playing: V.playing, paused: !!S.paused, rec: !!V.rec,
 		can: { transport: canDo(V, "transport"), record: canDo(V, "liveRecord"), panic: canDo(V, "panic") }, reasons: V.caps.reasons };
 }
-const TRANSPORT_HOST = { recordLabel: "Record", play: () => playButton(), stop: () => stopNow(), pauseToggle: () => pauseToggle(), record: () => cmd("record"), panic: () => panicNow() };
+const TRANSPORT_HOST = { recordLabel: "Record", play: () => playButton(), stop: () => stopNow(), pauseToggle: () => pauseToggle(), record: () => recButton(), panic: () => panicNow() };
 function transportMenu(x, y) { DeskTransport.openMenu(x, y, transportState(), TRANSPORT_HOST); }
 document.addEventListener("contextmenu", e => {
 	if (!e.target.closest?.("#play")) return;
@@ -67,6 +69,10 @@ const TEMPO_HOST = {
 		ext: () => Docs.global?.control?.tempoIn === "external", setExt: on => globSend("tempoIn", on),
 		global: () => document.getElementById("globkey")?.click() }
 };
+DeskClick.connect({ say: x => toast(x), send: m => Bridge.send(m), playing: () => V.playing, recording: () => !!V.rec, ready: () => V.loaded && V.lifecycle === "ready" && canDo(V, "liveRecord"), mult: () => V.mult, bpm: () => V.bpm,
+	hostTempo: () => !!V.hostTempo, ext: () => Docs.global?.control?.tempoIn === "external", changed: () => DeskTransport.refreshTempo() });
+Bridge.setBefore(m => DeskClick.before(m));
+Keys.bind({ id: "click", short: "Click", scope: "any", keys: ["C"], mod: "shift", group: "Transport", does: "The click on every beat, on or off (also in the TEMPO window, with the count-in)", when: () => kbOn(), run: () => { DeskClick.set("click", !DeskClick.click); toast(DeskClick.click ? "Click on: every beat while it plays." : "Click off."); } });
 function openTempo() { const b = $("#bpm"); if (b) DeskTransport.openTempo(b, TEMPO_HOST); }
 
 /* ===== play from a song row ===== */
@@ -166,6 +172,7 @@ document.addEventListener("pointercancel", eraseValueUp, true);
 const erasing = () => !!V.rec && kbOn();
 document.addEventListener("keyup", e => { if (e.key === "Delete" || e.key === "Backspace") eraseUp(); });
 addEventListener("blur", () => { eraseUp(); eraseValue = null; eraseHeldEl = null; });
+eraseKey(eraseDown, eraseUp);
 /* the core could not show the knob's page (desk.liveErase gaveUp): say so once, nothing more is sent */
 Bridge.onMessage(m => {
 	if (m.type !== "machine" || !m.doc.desk) return;

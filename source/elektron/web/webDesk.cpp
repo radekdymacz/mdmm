@@ -7,6 +7,7 @@
 #include "mdDesk/mdDeskSetup.h"
 #include "mdJucePlugin/mdSyxWork.h"
 #include "mmDesk/mmDesk.h"
+#include "nativeSounds.h"
 #include "nativeStarterSets.h"
 
 #include "deskCore/deskSetup.h"
@@ -128,6 +129,8 @@ namespace mdmmWeb
 						m_mixPeak[c] = std::max(m_mixPeak[c], m_facts.peak[c]);
 						m_mixEnergy[c] += m_facts.energy[c];
 					}
+					for(size_t t = 0; t < m_trackPeak.size(); ++t)
+						m_trackPeak[t] = std::max(m_trackPeak[t], m_facts.trackPeak[t]);
 					m_mixFrames += m_facts.meterFrames;
 					m_heard = true;
 				}
@@ -263,7 +266,7 @@ namespace mdmmWeb
 				send(Writer(toMachine::Midi).bytes(_m.data(), _m.size()));
 				// a dump on its way holds the edits by itself (deskCore::fromImage); a value of T7-T16 is a message of our own
 				const auto own = ed::mmOwnKind(_m);
-				m_edited |= _m[0] != 0xf0 || (own && *own != ed::MmOwn::Document && *own != ed::MmOwn::Request);
+				m_edited |= _m[0] != 0xf0 || (own && *own != ed::MmOwn::Document && *own != ed::MmOwn::Request && *own != ed::MmOwn::Solo);
 			}
 			void toMachineMidi(const std::optional<Bytes>& _m)
 			{
@@ -277,6 +280,15 @@ namespace mdmmWeb
 				m_out.push_back(std::move(packet));
 				return true;
 			}
+			// a key of the machine: while a count-in runs it waits in the machine for its end (webWire.h, Later)
+			bool sendKey(Writer _w)
+			{
+				if(m_facts.frames >= m_countUntil)
+					return send(std::move(_w));
+				const auto packet = _w.take();
+				return send(Writer(toMachine::Later).bytes(packet.data(), packet.size()));
+			}
+			virtual void stopMachine() = 0;
 			void toPage(const Value& _m) { m_toPage.push(_m); }
 			void toScript(const Value& _m)
 			{
@@ -292,6 +304,7 @@ namespace mdmmWeb
 			std::unique_ptr<DeskT> m_desk;
 			Facts m_facts;
 			uint8_t m_channel = 0;		// the machine's base channel
+			double m_countUntil = 0;	// machine frames: a count-in is over by then
 			double m_now = 0;
 
 		private:
@@ -377,6 +390,24 @@ namespace mdmmWeb
 					toScript(m);
 					reply(_message, true, "");
 					publishMemory();
+					break;
+				}
+				case Action::Click:
+				{
+					if(_message.find("on"))
+						send(Writer(toMachine::Click).put<uint8_t>(flagOf(_message, "on")).put(static_cast<uint8_t>(std::max(1, numberOf(_message, "ticks")))));
+					if(_message.find("count"))
+					{
+						const auto beats = numberOf(_message, "count");
+						const auto* bpm = _message.find("bpm");
+						const auto frames = static_cast<uint32_t>(44100.0 * 60.0 / (bpm ? bpm->asNumber() : 120.0) + 0.5);
+						send(Writer(toMachine::CountIn).put(static_cast<uint8_t>(beats)).put<uint8_t>(!_message.find("heard") || flagOf(_message, "heard")).put(frames));
+						// half a second more: a packet that waits for a count-in that is over goes in at once
+						m_countUntil = beats ? m_facts.frames + static_cast<double>(frames) * beats + 22050 : 0;
+						if(!beats)
+							stopMachine();	// what waited went in: nothing starts
+					}
+					reply(_message, true, "");
 					break;
 				}
 				case Action::OutputGain:
@@ -531,8 +562,13 @@ namespace mdmmWeb
 				}
 				Value m = message("mixLevels");
 				m.set("pairs", std::move(pairs));
+				auto tracks = Value::array();
+				for(const auto p : m_trackPeak)
+					tracks.push(decibels(p));
+				m.set("tracks", std::move(tracks));
 				toPage(m);
 				m_mixPeak = m_mixEnergy = {};
+				m_trackPeak = {};
 				m_mixFrames = 0;
 			}
 
@@ -549,6 +585,7 @@ namespace mdmmWeb
 			double m_gainDb = 0, m_load = -1, m_worst = -1;
 			double m_tickAt = -1000, m_loadAt = 0, m_levelAt = 0, m_mixAt = 0;
 			std::array<float, 6> m_peak{}, m_mixPeak{}, m_mixEnergy{};
+			std::array<float, 16> m_trackPeak{};
 			uint64_t m_mixFrames = 0;
 		};
 
@@ -561,7 +598,7 @@ namespace mdmmWeb
 				d.sendKitParam = [this](const uint8_t _t, const uint8_t _i, const uint8_t _v) { toMachineMidi(deskWire::md::kitParam(m_channel, _t, _i, _v)); };
 				d.sendHeldParam = d.sendKitParam;
 				d.sendMute = [this](const uint8_t _t, const bool _on) { toMachineMidi(deskWire::md::mute(m_channel, _t, _on)); };
-				d.pressKey = [this](const std::string& _key) { return known(_key) && send(Writer(toMachine::Key).bytes(_key.data(), _key.size())); };
+				d.pressKey = [this](const std::string& _key) { return known(_key) && sendKey(Writer(toMachine::Key).bytes(_key.data(), _key.size())); };
 				d.turnKnob = [this](const uint8_t _e, const int _s)
 				{
 					return _e < 8 && _s && send(Writer(toMachine::Knob).put(_e).put(static_cast<int8_t>(std::clamp(_s, -127, 127))));
@@ -589,6 +626,7 @@ namespace mdmmWeb
 			}
 
 		private:
+			void stopMachine() override { send(Writer(toMachine::Key).bytes("stop", 4)); }
 			// the keys our own machine has (NativeDevice::keyCommand)
 			static bool known(const std::string& _key)
 			{
@@ -764,8 +802,9 @@ namespace mdmmWeb
 					else
 						return false;
 				}
-				return send(std::move(w));
+				return sendKey(std::move(w));
 			}
+			void stopMachine() override { send(Writer(toMachine::MonoKeys).put(MonoKey::Stop)); }
 
 			void telemetry() override
 			{
@@ -774,6 +813,7 @@ namespace mdmmWeb
 				t.machineMs = m_facts.frames * 1000.0 / 44100.0;
 				t.blocks = static_cast<uint64_t>(m_facts.frames / 64) + 1;
 				t.step = m_facts.step;
+				t.pattern = m_facts.pattern;
 				t.running = m_facts.playing;
 				t.screen = m_facts.menuOpen ? mmDesk::Screen::GlobalEdit : mmDesk::Screen::Main;
 				t.recvCount = m_facts.dumps;
@@ -801,6 +841,7 @@ namespace mdmmWeb
 	std::unique_ptr<DeskHost> DeskHost::create(const bool _mono)
 	{
 		mdNative::provideStarterSets();
+		mdNative::provideSounds();
 		if(_mono)
 			return std::make_unique<MmHost>();
 		return std::make_unique<MdHost>();

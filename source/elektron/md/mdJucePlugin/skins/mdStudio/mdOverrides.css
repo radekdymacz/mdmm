@@ -23,13 +23,6 @@ body.erasing .pc.erasing,body.erasing .fader.erasing{box-shadow:inset 0 0 0 2px 
 /* Control side panel: the title on one line, the description under it. */
 .ctlui .card>header{flex-direction:column!important;align-items:flex-start!important;gap:2px!important}
 .ctlui .card>header h3{white-space:nowrap}
-/* LCD transport keys: an explicit square tied to the LCD height. The mockup's
-   aspect-ratio on a stretched height collapsed to slivers in the plug-in's
-   WebKit, so no aspect-ratio and no stretch here. */
-.top{--ltk:calc(var(--lcdh) - 28px)}
-.lcdpanel .trf{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;align-items:flex-start!important;gap:3px!important}
-.lcdt{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;align-self:flex-start!important;gap:5px!important}
-.lcdt .lt{flex:0 0 var(--ltk)!important;width:var(--ltk)!important;height:var(--ltk)!important;min-width:var(--ltk)!important;min-height:var(--ltk)!important;aspect-ratio:auto!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important}
 /* P9: a slot's waveform with its audition key (the LCD keys' look) and playhead. The box takes the
    canvas' place, so the Sound screen's stretch rules apply to it. */
 .wavebox{position:relative;min-width:0}
@@ -298,6 +291,7 @@ img,svg,canvas{-webkit-user-drag:none}
 /* @include shared/deskCpu.css */
 /* @include shared/deskTopFit.css */
 /* @include shared/deskTransport.css */
+/* @include shared/deskSounds.css */
 /* I-021: the output meter and volume at the LCD's right end (skins/shared/deskVolume.js) */
 /* @include shared/deskVolume.css */
 /* @include shared/deskValueEdit.css */
@@ -375,12 +369,12 @@ html[data-tt=acc] #seq .st:not(.on),html[data-tt=swg] #seq .st:not(.on),html[dat
 .lb:hover .vl~.kvl,.lb.vsel .vl~.kvl{visibility:hidden}
 
 /* I-039: the marks on an arrangement cell (tempo, mutes, transpose): the words in the small line when every cell has room for them
-   (SongMarks.fit puts .rmkwide on the grid), else short letter codes (B M ± T) in the same line; the cell keeps its height either way */
+   (SongMarks.fit puts .wide on the cell's line), else short letter codes (B M ± T) in the same line; the cell keeps its height either way */
 .scell .rmk{font-style:normal;cursor:pointer}
 .scell .rmk .rt{display:none}
 .scell .rmk .rg{letter-spacing:-.6px}
-.slotgrid.rmkwide .rmk .rt{display:inline}
-.slotgrid.rmkwide .rmk .rg{display:none}
+.scell small.wide .rmk .rt{display:inline}
+.scell small.wide .rmk .rg{display:none}
 .scell small{white-space:nowrap}
 
 /* 0.8 (L4): the Control page's learn lines. The mapping count and the engine's pause sit under the matrix header, what a mapping
@@ -439,7 +433,7 @@ body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.l
 
 /* Machinedrum Mix: the row names and the fader's scale stand once, at the left; a strip shows its numbers alone. The
    column has the strip's own rows and gaps, so a name is always beside its row */
-.mixpanel .strips{grid-template-columns:46px repeat(16,minmax(0,1fr))}
+.mixpanel .strips{grid-template-columns:46px repeat(16,minmax(0,1fr)) 80px}
 .mixpanel .strip,.mixpanel .mixlab{display:grid;gap:4px;min-height:0;grid-template-rows:16px 24px minmax(64px,1fr) repeat(5,22px) 22px 24px;padding:4px 3px;align-content:stretch}
 .mixlab b{align-self:center;font:600 11px/1 var(--sans);letter-spacing:.08em;color:var(--print2);cursor:default}
 .mixpanel .strip .top2{gap:3px}
@@ -458,3 +452,10 @@ body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.l
 .mixpanel .strip .mrow .ms{flex:1 1 0;min-width:0}
 /* LEARN takes the routing values, not the level (the plug-in's learn has no target for it) */
 body.learn .fader[data-g="lev"]{outline:0;cursor:ns-resize}
+/* the shelf open: the step rows give the height, the lock parameters' keys and their lane keep theirs */
+:root.shelfopen{--row:clamp(14px,calc((var(--pvh,100vh) - 470px) / 16 - 3px),40px)!important}
+/* a low window: the lock parameters' keys keep 17 px (alignLock) and their block scrolls */
+#rail #chips{overflow-y:auto;scrollbar-width:none}
+#rail #chips .pk{min-height:17px;line-height:1}
+.mp-aud.idle{opacity:.6}
+.sg>div.sgabout{display:flex;align-items:center;gap:12px}

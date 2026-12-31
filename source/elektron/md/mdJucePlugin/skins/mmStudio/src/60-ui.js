@@ -60,7 +60,7 @@ function setKitState(st){S.kitState=st;const s=$("#save");if(!s)return;
  s.lastElementChild.textContent=st==="edited"?"edited":st==="unknown"?"…":"saved";
  s.title=st==="edited"?"Kit edits are not saved on the machine. They are kept in the DAW project.":st==="unknown"?"Not yet known: still reading this kit from the machine.":"The kit matches its saved slot on the machine."}
 function saveKit(){if(HOST.kit)return HOST.kit("save",S.kit);S.kits[S.kit]={name:S.workName,empty:false,data:captureKit()};setKitState("clean");demoRebase(true);tx();toast("Saved "+kitName(S.kit)+" on the machine (SAVE KIT). The overwritten kit went to the UNDO KIT slot.")}
-function goPattern(p,now){p=(p+128)%128;if(p===S.pat&&S.queued==null)return;const kitChange=S.patKit[p]!==S.kit,go=now?()=>switchNow(p):()=>queuePattern(p);
+function goPattern(p,now){p=(p+128)%128;if(p===S.pat&&S.queued==null)return chainEnd();const kitChange=S.patKit[p]!==S.kit,go=now?()=>switchNow(p):()=>queuePattern(p);
  /* a host's machine asks itself (its ask protocol); the mockup's example engine asks here */
  if(kitChange&&S.kitState==="edited"&&!HOST.selectPattern){ask(`<b>${patName(p)}</b> uses kit <b>${kitName(S.patKit[p])}</b>. Your edits to <b>${kitName(S.kit)}</b> are not saved. The Monomachine keeps them in its UNDO KIT slot, but only until the next unsaved switch.`,
   [["Save kit, then switch","cream",()=>{saveKit();go()}],["Switch (edits to UNDO KIT)","danger",go],["Cancel","",()=>{}]]);return}go()}
@@ -73,7 +73,7 @@ function applyPattern(p){const kc=S.patKit[p]!==S.kit;
 
 /* ===== Top bar ===== */
 function renderTop(){
- Shelf.draw();SecKeys.place(S.ws);
+ Shelf.draw();MutePads.changed();SecKeys.place(S.ws);
  $$("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.ws===S.ws));
  {const ck=$("#controlkey");if(ck){ck.setAttribute("aria-pressed",S.ws==="control");ck.classList.toggle("on",S.ws==="control");const l=ck.querySelector(".led");if(l)l.classList.toggle("on",S.ws==="control")}}
  const lkk=$("#learnkey");if(lkk){lkk.setAttribute("aria-pressed",S.learn);lkk.classList.toggle("on",!!S.learn)}
@@ -82,11 +82,11 @@ function renderTop(){
  $("#bpm").textContent=(S.tempoDraft??S.bpm).toFixed(1);$("#pat").textContent=patName(S.queued??S.pat);$("#pat").parentElement.classList.toggle("queued",S.queued!=null);songLcd();
  /* B-030: the host's tempo (in a DAW the machine follows): marked, and not edited here */
  $("#bpm").parentElement.classList.toggle("hosttempo",!!S.hostTempo);$("#bpm").title=S.hostTempo?"The DAW's tempo: the machine follows the host. Change it in the DAW.":"Drag up or down";
- $("#kitname").textContent=S.eng==="hwwait"?"—":kitName(S.kit);const hc=HOST.history?HOST.history():{undo:0,redo:0};$("#undo").disabled=!hc.undo;$("#redo").disabled=!hc.redo;$("#undon").textContent=hc.undo||"";$("#redon").textContent=hc.redo||"";
+ $("#kitname").textContent=S.eng==="hwwait"?"—":kitName(S.kit);const hc=HOST.history?HOST.history():{undo:0,redo:0};$("#undo").disabled=!hc.undo;$("#redo").disabled=!hc.redo;$("#undon").textContent=hc.undo||"";$("#redon").textContent=hc.redo||"";UndoWords.tips($("#undo"),$("#redo"));
  $("#play").setAttribute("aria-pressed",S.playing);$("#playico").textContent=S.playing?"■":"▶";$("#play").setAttribute("aria-label",S.playing?"Stop":S.paused?"Continue":"Play");
  /* wave 2: paused, ▶ blinks and goes on from the step it holds (128-transport.js) */
  $("#play").classList.toggle("paused",!!S.paused);$("#play").title=S.paused?"Paused: ▶ goes on from the step (⇧Space); STOP in the menu ends it":"Play / stop (Space). ⇧-click: pause. Right-click or ▾: Pause, Live record, Panic";
- if(typeof DeskTransport!=="undefined"&&DeskTransport.tempoShown())DeskTransport.refreshTempo();{const st=S.recMode==="step",lit=!!S.rec||st||S.recMode==="grid",rk=$("#rec");rk.setAttribute("aria-pressed",lit);$("#recled").classList.toggle("on",lit);rk.classList.toggle("step",st);
+ if(typeof DeskClick!=="undefined")DeskClick.even();if(typeof SoundPick!=="undefined")SoundPick.follow(); if(typeof DeskTransport!=="undefined"&&DeskTransport.tempoShown())DeskTransport.refreshTempo();{const st=S.recMode==="step",lit=!!S.rec||st||S.recMode==="grid",rk=$("#rec");rk.setAttribute("aria-pressed",lit);$("#recled").classList.toggle("on",lit);rk.classList.toggle("step",st);
  let m=rk.querySelector(".stepm");if(st&&!m)rk.insertAdjacentHTML("beforeend",'<span class="stepm">STEP</span>');else if(!st&&m)m.remove();if(S.ws==="seq"&&$("#seqscroll"))stepDraw()}
  renderPst();syncLockBudget()}
 /* line 2: fixed-width slots (as in the MD Editor v46), so values never push into COPY / CLR / PASTE */
@@ -146,7 +146,10 @@ function setV(el,v){const[o,n,m,t,g]=ref(el);v=clamp(Math.round(v),g==="arp"&&n=
  syncControls();redraw()}
 /* a step of a value box (wheel, arrows): d values, or on a list the machine shows (B-149) d entries */
 function stepV(el,d){const m=ref(el)[2],v=getV(el);setV(el,m.tab?tabStep(m.tab,v,d):v+d)}
+/* a value's full name (shared/deskValueNames.js): the first line of its tooltip */
+const valueName=(g,n,t)=>{const pg=[...PAGES,"MID"].indexOf(g);if(pg<0||typeof n!=="number")return"";const m=trk(t??S.sel).m;return ValueNames.of(true,m,pg?FIXED[g][n]:MACH[m]?.p[n],pg*8+n)};
 function pc(g,n,{t,label,cls="",extra=""}={}){if(n==null)return`<div class="pc empty" aria-hidden="true"></div>`;
+ const full=valueName(g,n,t);if(full)extra=/title="/.test(extra)?extra.replace('title="',`title="${full}\n`):extra+` title="${full}"`;
  return`<div class="pc ${cls}" role="slider" tabindex="0" data-g="${g}" data-n="${n}"${t!=null?` data-t="${t}"`:""}${lgAttr(lgFor(g,n,t))} ${extra} aria-label="${label||n}"><span>${label||n}</span><b></b></div>`}
 function page8(t,pg){const names=pnames(t,pg);return Array.from({length:8},(_,i)=>names[i]?pc(pg,i,{t,label:names[i]}):pc(0,null)).join("")}
 function modBy(t,pg,i){const out=[];if(isMidiT(t))return out;const tr=trk(t);["LF1","LF2","LF3"].forEach((l,k)=>{const v=tr.v[l];if(v[7]>0&&LPAGES[v[0]]===pg&&v[1]===i)out.push(k+1)});return out}
@@ -158,7 +161,7 @@ function syncControls(){
   const txt=el.classList.contains("pan")&&m.signed?(v===64?"C":(v<64?"L":"R")+Math.abs(v-64)):fmt(m,v);
   const b=el.querySelector("b");const dw=!el.classList.contains("pan")&&m.tab&&v!=null?tabAt(m.tab,v):null,wn=dw&&dw.n;/* B-150: a D wave box shows the wave's name (the number is in the tip and the screen) */if(b){b.textContent=wn||txt;b.classList.toggle("long",!!wn)}if(wn)el.title=txt;el.setAttribute("aria-valuetext",txt);
   if(PAGES.includes(g)||g==="MID"){const pid=g+"."+n;el.classList.toggle("lk",S.locks.has(lkKey(t,pid)));const mb=modBy(t,g,+n);/* a value an LFO moves: its name in the display's colour, and which LFO in the tip */
-   if(mb.length)el.title=`${wn?txt+" · ":""}Moved by LFO ${mb.join(" + ")}`;else if(el.classList.contains("hasmod")&&!wn)el.title="";el.classList.toggle("hasmod",mb.length>0);
+   const nm=mb.length||el.classList.contains("hasmod")?valueName(g,+n,t):"";if(mb.length)el.title=`${nm?nm+"\n":""}${wn?txt+" · ":""}Moved by LFO ${mb.join(" + ")}`;else if(el.classList.contains("hasmod")&&!wn)el.title=nm;el.classList.toggle("hasmod",mb.length>0);
    const mp=S.ctl.links.some(l=>l.t===t&&l.pid===pid)||LD().mappings.some(m=>m.t===t&&m.pg!==LEVELPG&&PAGES[m.pg]===g&&m.i===+n);el.classList.toggle("mapped",mp)}});
  markGlobalAll();markLearnChoices();
  $$("#main [data-show]").forEach(el=>{const t=+el.dataset.show;el.textContent=trk(t).lev});
@@ -193,7 +196,7 @@ function menuOpen(){return!$("#kpop")?.hidden||!$("#machpop")?.hidden}
 function kopt(o,sel){if(o.hidden)return"";return`<button class="kopt" role="option" data-v="${o.value}" aria-selected="${o.value===sel.value}" ${o.disabled?"disabled":""}>${sel.id==="engsel"?engineMenuText(o.text):o.text}</button>`}
 function closeK(){const pop=$("#kpop");if(pop.hidden)return;pop.hidden=true;kFor?.setAttribute("aria-expanded","false")}
 document.addEventListener("click",e=>{const b=e.target.closest(".kselbtn");if(b){if(S.learn&&b.dataset.lpid)return;const same=kFor===b&&!$("#kpop").hidden;closeK();if(!same)openK(b);return}
- const o=e.target.closest("#kpop .kopt");if(o&&kFor){const sel=document.getElementById(kFor.dataset.for);sel.value=o.dataset.v;kFor.querySelector("span").textContent=sel.selectedOptions[0].text;closeK();kFor.focus();sel.dispatchEvent(new Event("change",{bubbles:true}));return}
+ const o=e.target.closest("#kpop .kopt");if(o&&kFor){const sel=document.getElementById(kFor.dataset.for);sel.value=o.dataset.v;if(sel.id!=="engsel")/* its label is the engine's state (setEng) */kFor.querySelector("span").textContent=sel.selectedOptions[0].text;closeK();kFor.focus();sel.dispatchEvent(new Event("change",{bubbles:true}));return}
  if(!e.target.closest("#kpop"))closeK()},true);
 document.addEventListener("keydown",e=>{if($("#kpop").hidden)return;if(e.key==="Escape"){closeK();kFor?.focus();return}
  const opts=[...document.querySelectorAll("#kpop .kopt")],i=opts.indexOf(document.activeElement),d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d&&opts.length){e.preventDefault();opts[(i+d+opts.length)%opts.length].focus()}});

@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskSounds.h"
 #include "deskCore/deskStarters.h"
 
 #include "elektronData/mmJson.h"
@@ -265,6 +266,17 @@ namespace mmDesk
 		c.set("ampEnvelope", std::move(env));
 		c.set("slots", deskCore::slotCounts<MmModel>());
 		c.set("tracks", static_cast<int>(ed::MmKit::g_tracks));	// the synth tracks
+		const auto soundValues = [](const deskCore::Sounds<ed::MmKit>::Sound& _s, const ed::MmKit& _k)
+		{
+			auto pages = _k.tracks[_s.track].pages;
+			pages[1][5] = _s.volume;
+			std::vector<uint8_t> v;
+			for(const auto& p : pages)
+				v.insert(v.end(), p.begin(), p.end());
+			return v;
+		};
+		if(auto sounds = deskCore::Sounds<ed::MmKit>::list(soundValues); !sounds.asArray().empty())
+			c.set("sounds", std::move(sounds));
 		if(auto starters = deskCore::Starters<ed::MmKit>::list(); !starters.asArray().empty())
 			c.set("starters", std::move(starters));
 		return c;
@@ -411,6 +423,11 @@ namespace mmDesk
 			{"clearSound", Owner::Core, Gate::Input, W, {k, t6}, "CLEAR MACHINE: GND-SIN, every page at its start"},
 			{"copySound", Owner::Core, Gate::Input, W, {k, t6}, "a track's machine and its seven pages to the clipboard"},
 			{"pasteSound", Owner::Core, Gate::Input, W, {k, t6}, "the clipboard's machine and pages onto a track"},
+			{"soundPut", Owner::Core, Gate::Input, W, {k, t6, {"n", ArgType::Integer, 0, 1023}},
+				"a finished sound (catalogue.sounds, n: its place there) onto a track: machine and values in one edit; the track keeps its LEVEL"},
+			{"trialBegin", Owner::Core, Gate::None, -1, {{"g", ArgType::Integer, 1, 9007199254740991.0}}, "a trial of edits under the gesture g (the sounds' window)", CoreOp::Trial},
+			{"trialEnd", Owner::Core, Gate::None, -1, {{"g", ArgType::Integer, 1, 9007199254740991.0}, {"keep", ArgType::Bool, 0, 0, true}},
+				"the trial g ends: kept, or its step taken back while it is the newest one", CoreOp::Trial},
 			{"revertTrack", Owner::Core, Gate::Input, W, {k, t12},
 				"the Sound page's Revert track: the track as the kit's slot stores it (a synth track: machine, pages, level, routing, assign rows,"
 				" its mask bits and where it forwards its notes; a MIDI track: its MIDI page)"},
@@ -448,7 +465,7 @@ namespace mmDesk
 			{"kitCopy", Owner::Core, Gate::Input, K, {k}, "the kit library", CoreOp::Edit, g_library},
 			{"kitPaste", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
 			{"kitCopyTo", Owner::Core, Gate::Input, K, {slotK("from"), slotK("to"), {"name", ArgType::Text, 0, 0, true}}, "with a name: the copy's own", CoreOp::Edit, g_library},
-			{"kitClear", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
+			{"kitClear", Owner::Core, Gate::Input, K, {k, {"name", ArgType::Text, 0, 0, true}}, "name: the emptied slot's own", CoreOp::Edit, g_library},
 			{"kitRename", Owner::Core, Gate::Input, K, {k, {"name", ArgType::Text}}, "a stored kit's name (kitName renames the kit that plays)", CoreOp::Edit, g_library},
 			{"kitStarter", Owner::Core, Gate::Input, K, {k, {"set", ArgType::Integer, 0, 63}, {"name", ArgType::Text, 0, 0, true}},
 				"a sound set's kit (catalogue.starters) into a slot; name: the slot's name, else the set's", CoreOp::Edit, g_library},
@@ -475,8 +492,8 @@ namespace mmDesk
 			{"stop", Owner::Machine, Gate::Input, -1, {}, ""},
 			// ---- the editor's setup ----
 			{"modSet", Owner::Setup, Gate::None, -1, {{"doc", ArgType::Object}}, "the app modulators (mm-desk/modulators)"},
-			{"soloSet", Owner::Setup, Gate::None, -1, {{"tracks", ArgType::Array}, {"mutes", ArgType::Array, 0, 0, true}},
-				"the page's solo (the tracks soloed, 0-11) and the mutes the person had before it, kept with the project; the plug-in says them again as {\"type\":\"solo\"}"},
+			{"soloSet", Owner::Setup, Gate::None, -1, {{"tracks", ArgType::Array}, {"mutes", ArgType::Array, 0, 0, true}, {"elsewhere", ArgType::Bool, 0, 0, true}},
+				"the page's solo (the tracks soloed: 0-11, and 12-21 for T7-T16) and the mutes the person had before it, kept with the project; the plug-in says them again as {\"type\":\"solo\"}"},
 			{"followSet", Owner::Setup, Gate::None, -1, {{"on", ArgType::Bool}},
 				"I-003: the selected track follows the last track played from a MIDI controller, kept with the project; the plug-in says it again as {\"type\":\"follow\"}"},
 			{"autoReceiveSet", Owner::Setup, Gate::None, -1, {{"on", ArgType::Bool}},
@@ -496,9 +513,9 @@ namespace mmDesk
 			{"poly", Owner::Machine, Gate::Input, -1, {{"on", ArgType::Bool}, {"t", ArgType::Integer, 0, last, true}},
 				"POLY, the machine's audio mode (SET STATUS 0x20); t: TRACK t first, the track POLY plays with six voices (again while on: it moves there)"},
 			{"record", Owner::Machine, Gate::Input, -1, {{"mode", ArgType::Text, 0, 0, false, {"off", "grid", "live", "step"}},
-				{"t", ArgType::Integer, 0, last, true}},
+				{"t", ArgType::Integer, 0, last, true}, {"vel", ArgType::Integer, 1, 127, true}, {"pitch", ArgType::Integer, -48, 79, true}},
 				"GRID RECORDING (RECORD), LIVE RECORDING (RECORD + PLAY), STEP RECORDING (STOP + RECORD) or off; t: the track in"
-				" focus first (TRACK t), the one STEP RECORDING writes (again while in it: only the focus)"},
+				" focus first (TRACK t), the one STEP RECORDING writes (again while in it: only the focus). live with t, vel and pitch, from off: that note right behind it, the recording's first"},
 			// 0.6 wave 7 (manual 1-49, 1-50; mmEditorProbeFirmwareTest recording)
 			{"liveErase", Owner::Machine, Gate::Input, -1, {t6, {"on", ArgType::Bool}},
 				"LIVE RECORDING: EXIT held (on) or let go: track t's notes go as they play (TRACK t first)"},

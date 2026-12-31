@@ -124,7 +124,7 @@ function wav() {
 	await p.keyboard.press("1"); await p.waitForTimeout(500);
 	await p.waitForTimeout(6500); const st = await p.evaluate(() => window.mdmmWeb.state); ck("state kept while stopped", st.kept > 1000, JSON.stringify(st));
 
-	await p.mouse.click(30, mm ? 500 : 610, { button: "right" }); await p.waitForTimeout(200); await p.screenshot({ path: D + which + "-menu.png" });
+	await p.mouse.click(400, 140, { button: "right" });	/* beside the keys: a track has a menu of its own */ await p.waitForTimeout(200); await p.screenshot({ path: D + which + "-menu.png" });
 	ck("menu", await p.evaluate(() => document.querySelectorAll("#deskmenu [data-mid]").length) >= 6);
 	const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }), p.click('#deskmenu [data-mid="project-save"]')]);
 	const project = D + which + ".mdmmweb"; await dl.saveAs(project); ck("project file", fs.statSync(project).size > 1000, dl.suggestedFilename() + " " + fs.statSync(project).size);
@@ -170,7 +170,7 @@ function wav() {
 		await p.focus(id); await p.keyboard.press("Enter"); await p.waitForTimeout(200); const again = await shelf(); await p.keyboard.press("Escape"); await p.waitForTimeout(200);
 		ck(`${id}: opened with Enter, closed with Esc, then Space plays`, again && await plays());
 	}
-	/* a live recording is one undo step, and undo leaves the edit before it alone */
+	/* a live recording: an undo step for each round of the pattern, and undo leaves the edit before it alone */
 	{
 		const steps = () => p.evaluate(() => window.__mach.history.undoCount), base = await key(), n0 = await steps();
 		ck("  (an edit before the take)", (await p.evaluate(which => window.__cmd(which === "md" ? { op: "param", k: window.__mach.kit.current, t: 0, i: 3, v: 33 } : { op: "level", k: window.__mach.kit.current, t: 0, v: 33 }), which)).ok);
@@ -178,10 +178,11 @@ function wav() {
 		await p.evaluate(which => window.__cmd(which === "md" ? { op: "record" } : { op: "record", mode: "live" }), which); await p.waitForFunction(() => window.__tel && window.__tel.playing, null, { timeout: 5000 });
 		for (let i = 0; i < 5; i++) { await p.waitForTimeout(430); await p.evaluate(which => window.__cmd(which === "md" ? { op: "recTrig", t: 6 } : { op: "noteOn", t: 2, vel: 100, pitch: 7 }), which); await p.waitForTimeout(90); if (which === "mm") await p.evaluate(() => window.__cmd({ op: "noteOff", t: 2, pitch: 7 })); }
 		await p.waitForTimeout(300); await p.evaluate(() => window.__cmd({ op: "stop" })); await p.waitForTimeout(2500);
-		const took = await key(), n2 = await steps(); ck("live recording: a take is one undo step", took !== base && n1 === n0 + 1 && n2 === n1 + 1, [n0, n1, n2]);
-		await p.evaluate(() => window.__cmd({ op: "undo" })); await p.waitForTimeout(2500); ck("  undo takes the whole take back, and only that", (await key()) === base && (await steps()) === n1, await steps());
-		await p.evaluate(() => window.__cmd({ op: "redo" })); await p.waitForTimeout(2500); ck("  redo brings it back", (await key()) === took);
-		for (let i = 0; i < 2; i++) { await p.evaluate(() => window.__cmd({ op: "undo" })); await p.waitForTimeout(1500); }
+		const took = await key(), n2 = await steps(); ck("live recording: an undo step for each round", took !== base && n1 === n0 + 1 && n2 > n1 && n2 <= n1 + 3, [n0, n1, n2]);
+		const go = async op => { for (let i = n1; i < n2; i++) { await p.evaluate(op => window.__cmd({ op }), op); await p.waitForTimeout(700); } await p.waitForTimeout(1800); };
+		await go("undo"); ck("  so many undos take the take back, and only that", (await key()) === base && (await steps()) === n1, await steps());
+		await go("redo"); ck("  redo brings it back", (await key()) === took);
+		for (let i = n0; i < n2; i++) { await p.evaluate(() => window.__cmd({ op: "undo" })); await p.waitForTimeout(1500); }
 	}
 	await p.waitForTimeout(6000); const kept = await key(); await p.close(); p = await open();
 	ck("the pattern is there after a new visit", (await key()) === kept);
@@ -235,6 +236,16 @@ function wav() {
 		const menu = await t.evaluate(() => [...document.querySelectorAll("[role=menu]")].filter(e => e.getClientRects().length).map(e => e.innerText).join()); ck("tablet: a step held opens its menu and stays", /step \d+/i.test(menu) && (await on()) === b1, menu.slice(0, 40).replace(/\n/g, " "));
 		await t.screenshot({ path: D + which + "-tablet.png" }); await tc.close();
 	}
+	/* our own engine keeps a solo beside its mutes: the page mutes no other track for it, on the desk and in a song's rows */
+	{
+		const sc = await b.newContext({ viewport: { width: 1440, height: 900 } }), t = await sc.newPage(); t.on("pageerror", e => log.push("solo: " + e.message));
+		await t.goto(url); await t.waitForSelector(mm ? "#seq canvas.roll" : "#seq .st", { timeout: 40000 }); await t.waitForTimeout(4000); await t.evaluate(listen);
+		const key = async (n, k) => { const r = await t.locator(`#rail .th[data-sel="${n}"] .ms.${k}`).boundingBox(); await t.mouse.click(r.x + r.width / 2, r.y + r.height / 2); }, at = () => t.evaluate(mm => { const m = __mach?.mutes ?? __mach?.desk?.mutes, lit = k => [...document.querySelectorAll("#rail .th .ms." + k)].flatMap((e, i) => e.getAttribute("aria-pressed") === "true" ? [i] : []).join();
+			return { own: S.soloByEngine, mutes: JSON.stringify(m), m: lit("m"), s: lit("s") }; }, mm);
+		await key(1, "m"); await t.waitForTimeout(1200); const a = await at(); await key(2, "s"); await t.waitForTimeout(1200); const c = await at(); await key(0, "m"); await t.waitForTimeout(1200); const d = await at();
+		ck("solo: the engine keeps it, the machine's mutes stay the person's", a.own === true && a.m === "1" && c.s === "2" && c.m === "1" && c.mutes === a.mutes && d.m === "0,1" && d.mutes !== c.mutes, JSON.stringify([a, c, d]));
+		await t.click("#allon"); await t.waitForTimeout(1200); const e = await at(); ck("  all on ends the solo and the mutes", e.m === "" && e.s === "", JSON.stringify(e)); await sc.close();
+	}
 	/* one project file: Save writes into it again, New starts over, and the work is kept while a beat plays */
 	{
 		const fc = await b.newContext({ viewport: { width: 1440, height: 900 } }), t = await fc.newPage(); t.on("pageerror", e => log.push("files: " + e.message));
@@ -255,6 +266,10 @@ function wav() {
 		await send({ op: "file", do: "open" }); await press("Replace"); await t.waitForTimeout(3500); ck("Open brings back what was saved last", (await level()) === 66 && (await said()).name === "song.mdmmweb", await level());
 		await t.mouse.click(1250, 170); await send({ op: "play" }); await t.waitForTimeout(1500); await set(77); await t.waitForTimeout(7000); const on = await t.evaluate(() => mdmmWeb.state.playing);
 		await t.reload(); await t.waitForSelector(mm ? "#seq canvas.roll" : "#seq .st", { timeout: 40000 }); await t.waitForTimeout(4000); ck("closed while a beat plays: what was changed 7 s before is kept", on && (await level()) === 77, [on, await level()]);
+		await t.click("#filekey"); await t.click('#deskmenu button:has-text("Export as WAV")'); await t.waitForSelector("#wavpop:not([hidden])");
+		const rows = await t.$$eval("#wavpop .wavrow b", l => l.map(b => b.textContent).join()); await t.click('#wavpop [data-wavset="times:1"]');
+		const [w] = await Promise.all([t.waitForEvent("download", { timeout: 60000 }), t.click('#wavpop [data-wavgo="make"]')]);
+		ck("Export as WAV: one machine has no choice of files", rows === "What,Times,End" && /^A01 \d+ BPM\.wav$/.test(w.suggestedFilename()), [rows, w.suggestedFilename()]);
 		await fc.close();
 	}
 	console.log("console:", log.join("\n") || "clean"); if (log.length) bad++; console.log(bad ? bad + " FAILED" : "ALL OK");

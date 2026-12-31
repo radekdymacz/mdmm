@@ -6,6 +6,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <vector>
 
 namespace deskCore
 {
@@ -14,7 +15,9 @@ namespace deskCore
 	// request without an answer is sent again (Policy::retries); after that it goes back to
 	// the front of the queue but waits Policy::backoffMs (a slow wire, a cable pulled for a
 	// while) while the others go, Policy::rounds times, and then it is given up: next() says
-	// so (Step::gaveUp), so the adapter can report it. Pure: the caller gives the time and sends what next()
+	// so (Step::gaveUp), so the adapter can report it. A machine that answers at once (our own engine) is
+	// asked for the next few as well (ahead()): they stay in the queue until they arrive, so one without an
+	// answer is asked for again as any other. Pure: the caller gives the time and sends what next()
 	// returns.
 	template<typename Ref>
 	class LoadQueue
@@ -26,6 +29,7 @@ namespace deskCore
 			int retries = 1;			// resends of one request in a row
 			int rounds = 2;				// times a request goes back into the queue once its resends ran out
 			double backoffMs = 2000;	// a request back in the queue waits this long before it goes again
+			size_t ahead = 0;			// requests on their way besides the one in flight (ahead())
 		};
 
 		// What next() asks of the caller: a request to send, and a request given up (no reply
@@ -70,6 +74,8 @@ namespace deskCore
 				return;
 			}
 			m_rounds.erase(_ref);
+			if(m_ahead.erase(_ref))
+				m_older.insert(_ref);
 			want(_ref, true);
 		}
 
@@ -83,10 +89,12 @@ namespace deskCore
 		// backoff too: it is not asked for again).
 		void arrived(const Ref& _ref)
 		{
+			if(m_older.erase(_ref))
+				return;		// asked ahead, before wantFresh: the fresh one's reply is still to come
 			const bool inFlight = m_loading == _ref;
 			if(inFlight)
 				m_loading.reset();
-			if(m_rounds.erase(_ref))
+			if(m_ahead.erase(_ref) + m_rounds.erase(_ref))
 				m_queue.erase(std::remove_if(m_queue.begin(), m_queue.end(), [&](const Entry& _e) { return _e.ref == _ref; }), m_queue.end());
 			// the reply to the request asked before wantFresh: now the fresh one
 			if(inFlight && m_again.erase(_ref))
@@ -133,7 +141,9 @@ namespace deskCore
 			}
 			if(!_mayStart || _nowMs - m_lastRequestMs < _policy.gapMs)
 				return step;
-			const auto it = std::find_if(m_queue.begin(), m_queue.end(), [&](const Entry& _e) { return _e.notBeforeMs <= _nowMs; });
+			for(auto a = m_ahead.begin(); a != m_ahead.end();)
+				a = _nowMs - a->second < _timeoutMs ? std::next(a) : m_ahead.erase(a);
+			const auto it = std::find_if(m_queue.begin(), m_queue.end(), [&](const Entry& _e) { return mayGo(_e, _nowMs); });
 			if(it == m_queue.end())
 				return step;
 			m_loading = it->ref;
@@ -142,6 +152,16 @@ namespace deskCore
 			m_sentMs = m_lastRequestMs = _nowMs;
 			step.send = m_loading;
 			return step;
+		}
+
+		// The next queued requests to send besides the one in flight, up to Policy::ahead on their way.
+		std::vector<Ref> ahead(const double _nowMs, const bool _mayStart, const Policy& _policy)
+		{
+			std::vector<Ref> refs;
+			for(auto it = m_queue.begin(); _mayStart && it != m_queue.end() && m_ahead.size() < _policy.ahead; ++it)
+				if(mayGo(*it, _nowMs) && m_ahead.emplace(it->ref, _nowMs).second)
+					refs.push_back(it->ref);
+			return refs;
 		}
 
 		// Why next() sends nothing at _nowMs (a status line's evidence, B-202): what holds the queue and for how much longer
@@ -187,10 +207,14 @@ namespace deskCore
 			double notBeforeMs = 0;
 		};
 
+		bool mayGo(const Entry& _e, const double _nowMs) const { return _e.notBeforeMs <= _nowMs && !m_ahead.count(_e.ref); }
+
 		std::deque<Entry> m_queue;
 		std::optional<Ref> m_loading;
 		std::map<Ref, int> m_rounds;	// rounds a request without a reply has had so far
 		std::set<Ref> m_again;			// in flight, wanted fresh: asked again once answered (wantFresh)
+		std::map<Ref, double> m_ahead;	// queued and asked for already (ahead()), since when
+		std::set<Ref> m_older;			// asked ahead, then wanted fresh: the next reply is the older one's
 		double m_sentMs = 0;
 		double m_lastRequestMs = -1e9;
 		int m_retries = 0;

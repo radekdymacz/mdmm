@@ -63,6 +63,25 @@ Tap a key to the beat and the machine takes the tempo you tap.
 
 The tempo is the average of your last taps, up to five. A pause of over two seconds starts the count again.
 
+## CLICK AND COUNT-IN
+
+The click is a metronome in the editor. The machine has none. You hear it on every beat while the machine plays, higher on the first beat of a bar. No recording and no sample has it.
+
+1. Click the tempo field to open the **TEMPO** window.
+2. Click **Click**. {key:click} does the same on every page.
+3. Click **Count-in** to hear four beats before a live recording.
+4. Start a live recording while the machine stands. The record key counts 4, 3, 2, 1, then the recording starts.
+
+Press the record key or play again while it counts to give it up.
+
+Click **First hit** to start a recording with your first hit. The record key then blinks and waits. The first letter key or pad you play starts the recording, on step 1.
+
+While a live recording plays, an eraser key stands beside the play key. Hold it to take out the notes of the selected track as they pass. [DELETE] does the same.
+
+The right-click menu of the play key has the three switches too. The editor remembers them.
+
+NOTE: The machine starts at the bar of a DAW, of Ableton Link or of a MIDI clock when it follows one. **Count-in** and **First hit** are off then.
+
 ## EXTERNAL SYNCHRONIZATION
 <!-- rows: MD-093 @4cad67 -->
 
@@ -79,6 +98,18 @@ The pattern chooser shows all 128 patterns as eight banks of 16 slots. Each slot
 
 ![The pattern chooser](shot:md-pattern-chooser)
 
+### The mute pads
+
+The mute pads bring every track under your fingers. They open under the top bar, in the place of the shelf.
+
+1. Click the pads key at the left of **M/S OFF**, over the track list, or press [⇧] [M].
+2. Tap a pad to mute the track. Tap it again to bring the track in.
+3. Hold a pad for a solo. The solo ends when you let go, and the mutes are as they were.
+4. Click **On the bar** to change several tracks together. While the machine plays, your taps wait. All of them act when the pattern starts again.
+5. Click **All on** to take off every mute and every solo.
+
+A mute is no undo step. [⌘] [Z] takes back your last edit, not a mute.
+
 ### The shelf
 
 The shelf is the quick way to change the pattern or the kit. It opens under the top bar and stays open. You can work on the page under it.
@@ -87,7 +118,9 @@ The shelf is the quick way to change the pattern or the kit. It opens under the 
 2. Click a bank key, A to H, or a range of kits, 1 to 16 and up, to see others.
 3. Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.
 4. Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.
-5. Click the same field again to close the shelf.
+5. Right-click a pattern or a kit to copy, paste, clear or rename it. The new name is typed on the pad.
+6. Drag a pattern or a kit onto another place to copy it there.
+7. Click the same field again to close the shelf.
 
 ![The shelf: patterns on the left, kits on the right](shot:md-shelf)
 
@@ -375,7 +408,7 @@ On the machine you can minimise the mute window. In the editor the keys are alwa
 An accent makes a step louder. The accent amount sets how much louder.
 
 - Click <ACC> on the LCD, or drag or scroll on it, to set the amount from 0 to 15. Click with [⇧] to go down.
-- Click a step with [⇧] held to put an accent on it. The step needs a trig. Do the same again to take it off.
+- Click a step with [⇧] held to put an accent on it. On an empty step the trig comes with the accent. Do the same again to take the accent off.
 
 ### The trig types
 

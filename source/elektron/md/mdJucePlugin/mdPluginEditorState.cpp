@@ -69,8 +69,9 @@ namespace mdJucePlugin
 
 		if(page)
 			m.items.push_back(page->updateMenu());	// I-005 (doc/modern-ux/DESIGN-updates.md)
+		std::vector<Item> help;	// what a report asks for, and the developer's entries behind it
 		// B-022: the folder of the start-up log (and the performance captures), for a report
-		m.items.push_back(action("open-log-folder", "Open Log Folder", [folder = processor.performanceDiagnosticsFolder()]
+		help.push_back(action("open-log-folder", "Open Log Folder", [folder = processor.performanceDiagnosticsFolder()]
 		{
 			juce::MessageManager::callAsync([folder]	// after the menu closed
 			{
@@ -80,7 +81,7 @@ namespace mdJucePlugin
 		}));
 		// 1.0 review M5: one zip to send with a report (the logs, versions, system, audio and MIDI setup, settings, the last
 		// performance capture; never a ROM or the machine's memory). Native, so it works when the page failed (B-201).
-		m.items.push_back(action("save-diagnostics", "Save Diagnostics...", [&processor]
+		help.push_back(action("save-diagnostics", "Save Diagnostics...", [&processor]
 		{
 			juce::MessageManager::callAsync([&processor]	// after the menu closed
 			{
@@ -164,7 +165,9 @@ namespace mdJucePlugin
 					processor.setExactEssiTiming(!processor.isExactEssiTiming());
 				}, {}, exactEssi, !legacyEmulation));
 		}
-		m.items.push_back(submenu("developer", "Developer", std::move(developer)));
+		help.push_back(separator());
+		help.push_back(submenu("developer", "Developer", std::move(developer)));
+		m.items.push_back(submenu("help", "Help", std::move(help)));
 		return m;
 	}
 
@@ -222,7 +225,8 @@ namespace mdJucePlugin
 				}
 				break;
 			case Kind::Action:
-				_menu.addEntry(label, i.enabled && i.action != nullptr, i.checked, i.action);
+				// a tab: the key goes in a column of its own (jucePluginEditorLib::toPopupMenu)
+				_menu.addEntry(i.key.empty() ? i.label : i.label + "\t" + i.key, i.enabled && i.action != nullptr, i.checked, i.action);
 				break;
 			}
 		}

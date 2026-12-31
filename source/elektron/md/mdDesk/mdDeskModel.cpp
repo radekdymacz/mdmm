@@ -1,6 +1,7 @@
 #include "mdDeskModel.h"
 
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskSounds.h"
 #include "deskCore/deskStarters.h"
 
 #include "elektronData/mdJson.h"
@@ -224,6 +225,14 @@ namespace mdDesk
 		doc.set("enums", std::move(enums));
 		doc.set("slots", deskCore::slotCounts<MdModel>());
 		doc.set("tracks", static_cast<int>(ed::MdKit::g_tracks));
+		const auto soundValues = [](const deskCore::Sounds<ed::MdKit>::Sound& _s, const ed::MdKit& _k)
+		{
+			std::vector<uint8_t> v(_k.params[_s.track].begin(), _k.params[_s.track].end());
+			v[17] = _s.volume;
+			return v;
+		};
+		if(auto sounds = deskCore::Sounds<ed::MdKit>::list(soundValues); !sounds.asArray().empty())
+			doc.set("sounds", std::move(sounds));
 		if(auto starters = deskCore::Starters<ed::MdKit>::list(); !starters.asArray().empty())
 			doc.set("starters", std::move(starters));
 		return doc;
@@ -338,6 +347,8 @@ namespace mdDesk
 			{"kitName", Owner::Core, Gate::Input, W, {k, {"name", ArgType::Text}}, "the kit that plays, live (0x55)"},
 			{"copySound", Owner::Core, Gate::Input, W, {k, t}, ""},
 			{"pasteSound", Owner::Core, Gate::Input, W, {k, t}, ""},
+			{"soundPut", Owner::Core, Gate::Input, W, {k, t, {"n", ArgType::Integer, 0, 1023}},
+				"a finished sound (catalogue.sounds, n: its place there) onto a track: machine and values in one edit; the track keeps its LEVEL"},
 			{"clearSound", Owner::Core, Gate::Input, W, {k, t}, ""},
 			{"revertTrack", Owner::Core, Gate::Input, W, {k, t}, "the Sound page's Revert track: the track's machine, values, level, LFO and relations as the kit's slot stores them"},
 			{"tweak", Owner::Core, Gate::Input, W, {k, {"group", ArgType::Text, 0, 0, false, {"syn", "fx", "rt"}}, {"knob", ArgType::Integer, 0, 7},
@@ -345,7 +356,7 @@ namespace mdDesk
 			{"kitCopy", Owner::Core, Gate::Input, K, {k}, "the kit library", CoreOp::Edit, g_library},
 			{"kitPaste", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
 			{"kitCopyTo", Owner::Core, Gate::Input, K, {slot("from", DocKind::Kit), slot("to", DocKind::Kit), opt({"name", ArgType::Text})}, "with a name: the copy's own", CoreOp::Edit, g_library},
-			{"kitClear", Owner::Core, Gate::Input, K, {k}, "", CoreOp::Edit, g_library},
+			{"kitClear", Owner::Core, Gate::Input, K, {k, opt({"name", ArgType::Text})}, "name: the emptied slot's own", CoreOp::Edit, g_library},
 			{"kitRename", Owner::Core, Gate::Input, K, {k, {"name", ArgType::Text}}, "", CoreOp::Edit, g_library},
 			{"kitStarter", Owner::Core, Gate::Input, K, {k, {"set", ArgType::Integer, 0, 63}, opt({"name", ArgType::Text})},
 				"a sound set's kit (catalogue.starters) into a slot; name: the slot's name, else the set's", CoreOp::Edit, g_library},
@@ -381,7 +392,8 @@ namespace mdDesk
 			{"loadUndoKit", Owner::Machine, Gate::Input, -1, {}, "KIT > LOAD KIT > UNDO KIT with the panel's keys: the kit last lost to a LOAD KIT"
 				" or an overwrite plays again, its own slot current, unsaved (MD-043, measured: gapProbesFirmwareTest w12undo)"},
 			{"kitSaveAs", Owner::Machine, Gate::Input, -1, {k}, "SAVE KIT n"},
-			{"record", Owner::Machine, Gate::Input, -1, {}, "REC as on the machine"},
+			{"record", Owner::Machine, Gate::Input, -1, {{"t", ArgType::Integer, 0, 15, true}, {"vel", ArgType::Integer, 1, 127, true}, {"pitch", ArgType::Integer, -48, 48, true}},
+				"REC as on the machine; with t (and vel, pitch): from STOP, track t's TRIG key right behind it, the recording's first hit"},
 			{"recTrig", Owner::Machine, Gate::Input, -1, {t}, "a TRIG key while recording"},
 			{"liveErase", Owner::Machine, Gate::Input, -1, {t, {"on", ArgType::Bool}, opt({"i", ArgType::Integer, 0, 23})},
 				"live recording: EXIT/NO and track t's TRIG key held (on) or let go; its trigs go as they play (manual p.40). With i: "
@@ -411,7 +423,7 @@ namespace mdDesk
 			// ---- the editor's setup ----
 			{"modSet", Owner::Setup, Gate::None, -1, {{"doc", ArgType::Object}}, "the app modulators (md-desk/modulators)"},
 			{"knobs", Owner::Setup, Gate::None, -1, {{"ccs", ArgType::Array}}, "the eight knob rows' CCs"},
-			{"soloSet", Owner::Setup, Gate::None, -1, {{"tracks", ArgType::Array}, {"mutes", ArgType::Array, 0, 0, true}},
+			{"soloSet", Owner::Setup, Gate::None, -1, {{"tracks", ArgType::Array}, {"mutes", ArgType::Array, 0, 0, true}, {"elsewhere", ArgType::Bool, 0, 0, true}},
 				"the page's solo (the tracks soloed) and the mutes the person had before it, kept with the project; the plug-in says them again as {\"type\":\"solo\"}"},
 			{"followSet", Owner::Setup, Gate::None, -1, {{"on", ArgType::Bool}},
 				"I-003: the selected track follows the last track played from a MIDI controller (kept with the project; the plug-in says it again in the setup document as followPlayed)"},

@@ -67,6 +67,8 @@ list(APPEND SOURCES
 	mdMicPermission.h $<IF:$<PLATFORM_ID:Darwin>,mdMicPermission.mm,mdMicPermissionOther.cpp>
 	mdUpdater.cpp mdUpdater.h
 	mdFileActions.h mdFileMenu.h
+	mdWavRender.cpp mdWavRender.h
+	mdMenuLook.h
 
 	skins/mdStudio/mdStudio.rml
 	skins/mdStudio/mdStudio.html
@@ -112,6 +114,7 @@ list(APPEND SOURCES
 	skins/mdStudio/mdDeskAudio.js
 	skins/shared/deskModal.js skins/shared/deskModal.css skins/shared/deskModalTest.js skins/shared/deskMenu.js skins/shared/deskMenuTest.js
 	skins/shared/deskTransport.js skins/shared/deskTransport.css skins/shared/deskTransportTest.js
+	skins/shared/deskSounds.js skins/shared/deskSounds.css skins/shared/deskSoundsTest.js
 	skins/shared/deskCaps.js
 	skins/shared/deskBoot.js skins/shared/deskBoot.css skins/shared/deskBootTest.js
 	skins/shared/deskSyx.js skins/shared/deskSyx.css skins/shared/deskSyxTest.js
@@ -122,7 +125,7 @@ list(APPEND SOURCES
 	skins/shared/deskDocs.js
 	skins/shared/deskOverlay.js skins/shared/deskOverlayTest.js
 	skins/shared/deskGen.js skins/shared/deskGenTest.js skins/shared/deskGenBar.js skins/shared/deskGenBar.css skins/shared/deskGenDialog.css skins/shared/deskLaneShapes.js skins/shared/deskLaneShapesTest.js skins/shared/deskSoundLayout.js skins/shared/deskSoundLayoutTest.js skins/shared/deskSound.css
-	skins/shared/deskKeys.js skins/shared/deskKeysTest.js skins/shared/deskKeymapTest.js skins/shared/deskKeyView.js skins/shared/deskKeyView.css skins/shared/deskKeyViewTest.js skins/shared/deskSongSlots.js skins/shared/deskSongMarksTest.js skins/shared/deskSongSlots.css skins/shared/deskWhat.js skins/shared/deskWhat.css skins/shared/deskWhatTest.js skins/shared/deskBeat.js skins/shared/deskBeatTest.js skins/shared/deskFiles.js skins/shared/deskFilesTest.js skins/shared/deskShelf.js skins/shared/deskShelf.css skins/shared/deskShelfTest.js
+	skins/shared/deskKeys.js skins/shared/deskKeysTest.js skins/shared/deskKeymapTest.js skins/shared/deskKeyView.js skins/shared/deskKeyView.css skins/shared/deskKeyViewTest.js skins/shared/deskSongSlots.js skins/shared/deskSongMarksTest.js skins/shared/deskSongSlots.css skins/shared/deskWhat.js skins/shared/deskWhat.css skins/shared/deskWhatTest.js skins/shared/deskValueNames.js skins/shared/deskWords.js skins/shared/deskUndoTest.js skins/shared/deskBeat.js skins/shared/deskBeatTest.js skins/shared/deskFiles.js skins/shared/deskFilesTest.js skins/shared/deskMutes.js skins/shared/deskMutesTest.js skins/shared/deskScales.js skins/shared/deskScalesTest.js skins/shared/deskShelf.js skins/shared/deskShelf.css skins/shared/deskShelfTest.js skins/shared/deskWordsTest.js
 	skins/shared/deskTogglePaint.js skins/shared/deskTogglePaintTest.js
 	skins/shared/deskSelect.js skins/shared/deskSelectTest.js
 	skins/shared/deskValueEdit.js skins/shared/deskValueEdit.css skins/shared/deskValueEditTest.js
@@ -160,9 +163,9 @@ option(MDMM_INSTALL_DEV_PLUGINS "Copy the built editors to ~/Library/Audio/Plug-
 # The Machinedrum page loads the shared scripts as files; the Monomachine page has them inside
 # mmMockup.js (sync-mmstudio-skin.py) but for the bridge.
 set(MD_SHARED_PAGE_FILES
-	"skins/shared/deskModal.js" "skins/shared/deskMenu.js" "skins/shared/deskTransport.js" "skins/shared/deskCaps.js" "skins/shared/deskBoot.js" "skins/shared/deskSyx.js" "skins/shared/deskBridge.js"
+	"skins/shared/deskModal.js" "skins/shared/deskMenu.js" "skins/shared/deskTransport.js" "skins/shared/deskSounds.js" "skins/shared/deskCaps.js" "skins/shared/deskBoot.js" "skins/shared/deskSyx.js" "skins/shared/deskBridge.js"
 	"skins/shared/deskDrop.js" "skins/shared/deskDocs.js" "skins/shared/deskOverlay.js" "skins/shared/deskGen.js" "skins/shared/deskGenBar.js" "skins/shared/deskLaneShapes.js" "skins/shared/deskSoundLayout.js"
-	"skins/shared/deskKeys.js" "skins/shared/deskKeyView.js" "skins/shared/deskSongSlots.js" "skins/shared/deskWhat.js" "skins/shared/deskBeat.js" "skins/shared/deskFiles.js" "skins/shared/deskShelf.js" "skins/shared/deskTogglePaint.js" "skins/shared/deskSelect.js" "skins/shared/deskValueEdit.js"
+	"skins/shared/deskKeys.js" "skins/shared/deskKeyView.js" "skins/shared/deskSongSlots.js" "skins/shared/deskWhat.js" "skins/shared/deskValueNames.js" "skins/shared/deskWords.js" "skins/shared/deskBeat.js" "skins/shared/deskFiles.js" "skins/shared/deskMutes.js" "skins/shared/deskShelf.js" "skins/shared/deskTogglePaint.js" "skins/shared/deskSelect.js" "skins/shared/deskValueEdit.js"
 	"skins/shared/deskAudio.js" "skins/shared/deskGlobal.js" "skins/shared/deskCompat.js" "skins/shared/deskZoom.js" "skins/shared/deskAbout.js" "skins/shared/deskCpu.js" "skins/shared/deskVolume.js" "skins/shared/deskTopFit.js" "skins/shared/deskTrig.js")
 file(GLOB MD_SKIN_ASSETS CONFIGURE_DEPENDS
 	"skins/mdStudio/*.rml" "skins/mdStudio/*.html" "skins/mdStudio/mdDesk.css" "skins/mdStudio/*.js"
@@ -194,9 +197,9 @@ set(MM_NODE_TESTS "skins/mmStudio/mmConvertTest.js" "skins/mmStudio/mmKeysTest.j
 	"skins/mmStudio/mmViewTest.js" "skins/mmStudio/mmViewFixture.json")
 # the shared page files' node tests (never in a glob, so never shipped); checked to be there
 set(SHARED_NODE_TESTS "skins/shared/deskGenTest.js" "skins/shared/deskOverlayTest.js" "skins/shared/deskBridgeTest.js"
-	"skins/shared/deskTogglePaintTest.js" "skins/shared/deskSongMarksTest.js" "skins/shared/deskSelectTest.js" "skins/shared/deskKeysTest.js" "skins/shared/deskModalTest.js" "skins/shared/deskMenuTest.js" "skins/shared/deskTransportTest.js" "skins/shared/deskCompatTest.js"
+	"skins/shared/deskTogglePaintTest.js" "skins/shared/deskSongMarksTest.js" "skins/shared/deskSelectTest.js" "skins/shared/deskKeysTest.js" "skins/shared/deskModalTest.js" "skins/shared/deskMenuTest.js" "skins/shared/deskTransportTest.js" "skins/shared/deskSoundsTest.js" "skins/shared/deskCompatTest.js"
 	"skins/shared/deskKeymapTest.js" "skins/shared/deskKeyViewTest.js" "skins/shared/deskAboutTest.js" "skins/shared/deskCpuTest.js" "skins/shared/deskVolumeTest.js"
-	"skins/shared/deskSyxTest.js" "skins/shared/deskDropTest.js" "skins/shared/deskSoundLayoutTest.js" "skins/shared/deskWhatTest.js" "skins/shared/deskBeatTest.js" "skins/shared/deskFilesTest.js" "skins/shared/deskShelfTest.js" "skins/shared/deskBootTest.js"
+	"skins/shared/deskSyxTest.js" "skins/shared/deskUndoTest.js" "skins/shared/deskDropTest.js" "skins/shared/deskSoundLayoutTest.js" "skins/shared/deskWhatTest.js" "skins/shared/deskBeatTest.js" "skins/shared/deskFilesTest.js" "skins/shared/deskShelfTest.js" "skins/shared/deskMutesTest.js" "skins/shared/deskScalesTest.js" "skins/shared/deskWordsTest.js" "skins/shared/deskBootTest.js"
 	"skins/shared/deskJourneyTiersTest.js" "skins/shared/deskValueEditTest.js")
 foreach(test ${MD_NODE_TESTS} ${MD_SELF_TESTS} ${MM_SELF_TESTS} ${MM_NODE_TESTS} ${SHARED_NODE_TESTS} ${MD_SHARED_PAGE_FILES})
 	if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${test}")
@@ -813,9 +816,15 @@ function(mdmm_plugin_targets)
 		set_tests_properties(deskVolumePageTest PROPERTIES LABELS "UnitTest;Page" TIMEOUT 60)
 		# 0.6 wave 4: COPY / PASTE / CLEAR what (the dialog, the remembered ticks, the go key's words, both pages load it)
 		add_test(NAME deskWhatPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskWhatTest.js)
+		add_test(NAME deskUndoPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskUndoTest.js)
 		add_test(NAME deskBeatPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskBeatTest.js)
 		add_test(NAME deskFilesPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskFilesTest.js)
 		add_test(NAME deskShelfPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskShelfTest.js)
+		add_test(NAME deskSoundsPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskSoundsTest.js)
+		set_tests_properties(deskSoundsPageTest PROPERTIES LABELS "UnitTest;Page" TIMEOUT 60)
+		add_test(NAME deskMutesPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskMutesTest.js)
+		add_test(NAME deskScalesPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskScalesTest.js)
+		add_test(NAME deskWordsPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskWordsTest.js)
 		add_test(NAME deskBootPageTest COMMAND ${GEARMULATOR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/skins/shared/deskBootTest.js)
 		set_tests_properties(deskWhatPageTest PROPERTIES LABELS "UnitTest;Page" TIMEOUT 60)
 		# the MD page's wiring on its own scripts: solo and the machine's mutes, renders held by a gesture, prepared mutes
@@ -950,6 +959,22 @@ function(mdmm_plugin_targets)
 
 	# A machine without its ROM is not an error: the session says "missing", the page's card takes the ROM,
 	# and the machine starts in place. The plain runs need no ROM; "install" needs the user's own (skips, 77, without).
+	# The apps' menu bar and menus as we draw them (mdMenuLook.h)
+	add_executable(mdMenuLookTest mdMenuLookTest.cpp mdMenuLook.h)
+	target_link_libraries(mdMenuLookTest PRIVATE juce_plugin_modules juce::juce_opengl)
+	target_include_directories(mdMenuLookTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdMenuLookTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	set_property(TARGET mdMenuLookTest PROPERTY FOLDER "Elektron/test")
+	add_test(NAME mdMenuLookTest COMMAND mdMenuLookTest ${CMAKE_CURRENT_SOURCE_DIR}/skins/mdStudio/fonts)
+	set_tests_properties(mdMenuLookTest PROPERTIES LABELS "UnitTest" TIMEOUT 60)
+
+	# Export as WAV by our own engine (mdWavRender.h)
+	add_executable(mdWavRenderTest mdWavRenderTest.cpp mdWavRender.cpp mdWavRender.h)
+	target_link_libraries(mdWavRenderTest PRIVATE mdNative elektronData)
+	set_property(TARGET mdWavRenderTest PROPERTY FOLDER "Elektron/test")
+	add_test(NAME mdWavRenderTest COMMAND mdWavRenderTest)
+	set_tests_properties(mdWavRenderTest PROPERTIES LABELS "UnitTest" TIMEOUT 240)
+
 	add_executable(mdSessionNoRomTest mdSessionNoRomTest.cpp)
 	target_link_libraries(mdSessionNoRomTest PRIVATE
 		mdJucePlugin jucePluginEditorLib mdLib juce_plugin_modules

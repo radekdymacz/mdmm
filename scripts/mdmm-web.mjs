@@ -58,9 +58,7 @@ const packed = facts => `<script type="text/plain" id="mdmm-wasm">${wasm}</scrip
 <script type="text/plain" id="mdmm-worklet">${script(glue + "\n" + read(path.join(PAGE, "mdmmWorklet.js")))}</script>
 ${slots ? '<script type="text/plain" id="mdmm-original"></script>\n' : ""}<script>
 window.MDMM_WEB = { ${facts}, version: "${version}", edition: "${edition}",
-${slots ? `	/* a page with the originals' data says whose it is */
-	notice: "The original kits, patterns and sounds belong to Elektron. They are not under the GPL and are included with permission, according to the project's owner.",
-` : ""}	/* the bytes packed in this page: the module, and the originals' data in a page made for it (null: another page) */
+	/* the bytes packed in this page: the module, and the originals' data in a page made for it (null: another page) */
 	unpack: async id => {
 		const packed = Uint8Array.from(atob(document.getElementById(id).textContent), c => c.charCodeAt(0));
 		return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
@@ -89,7 +87,7 @@ const editor = (e, own) => {
 	const find = name => { for (const d of e.dirs) { const f = path.join(SKINS, d, name); if (fs.existsSync(f)) return f; } throw new Error(`${e.name}: no ${name}`); };
 	const css = name => read(find(name)).replace(/url\("(fonts\/[^"]+)"\)/g, (_, f) => `url("data:font/ttf;base64,${fs.readFileSync(find(f)).toString("base64")}")`);
 	const head = `<style>${read(path.join(PAGE, "mdmmWeb.css"))}</style>
-${own ? packed(`mono: ${e.mono}, name: "${e.name}"`) : `<script>window.MDMM_WEB = { ...parent.MDMM_WEB, mono: ${e.mono}, name: "${e.name}", create: o => parent.createMdmm(o), pair: parent.Pair.side(${e.mono ? 1 : 0}) };</script>\n`}<script>${script(read(path.join(PAGE, "mdmmWeb.js")))}</script>
+${own ? packed(`mono: ${e.mono}, name: "${e.name}"`) : `<script>window.MDMM_WEB = { ...parent.MDMM_WEB, mono: ${e.mono}, name: "${e.name}", create: o => parent.createMdmm(o), pair: parent.Pair.side(${e.mono ? 1 : 0}) };</script>\n`}<script>${script('"use strict";\n' + read(path.join(PAGE, "mdmmRender.js")) + read(path.join(PAGE, "mdmmWeb.js")).replace('"use strict";\n', ""))}</script>
 `;
 	let html = read(path.join(SKINS, e.page));
 	html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, n) => `<style>${css(n)}</style>`);
@@ -107,11 +105,11 @@ if (["all", "phone"].includes(which)) {
 	/* the phone page: its own files, and the desktop editors' tables (the same names stand in both, so each set in a function) */
 	const P = path.join(ROOT, "source/elektron/web/phone"), skin = f => read(path.join(SKINS, f)), font = (family, weight, f) => `@font-face{font-family:"${family}";font-weight:${weight};src:url("data:font/ttf;base64,${fs.readFileSync(path.join(SKINS, "mdStudio/fonts", f)).toString("base64")}") format("truetype")}\n`;
 	const tables = `const MDX = (() => {\n${skin("shared/deskDocs.js")}\n${skin("mdStudio/mdDeskModel.js")}\n${skin("mdStudio/mdDeskSoundGroups.js")}\nreturn { storeDoc, slots, catalogueIndex, synTable, nameOf, fxrtKey, machineFacts };\n})();
-const MMX = (() => {\n${skin("mmStudio/src/40-data.js")}\n${skin("mmStudio/src/85-sound-groups.js")}\nreturn { MACH, FIXED, EN, TAB, tabAt, tabStep, SIGNED, BBOX, CCBASE, mmSoundGroups, PAGES };\n})();
-const storeDoc = MDX.storeDoc;\n`;
+const MMX = (() => {\n${skin("mmStudio/src/40-data.js")}\n${skin("mmStudio/src/85-sound-groups.js")}\nreturn { MACH, FIXED, EN, TAB, tabAt, tabStep, SIGNED, BBOX, CCBASE, mmSoundGroups, PAGES, machName };\n})();
+const storeDoc = MDX.storeDoc;\n${skin("shared/deskValueNames.js").replace('"use strict";\n', "")}\n${skin("shared/deskWords.js").replace('"use strict";\n', "")}\n`;
 	const boot = skin("shared/deskBoot.js"), art = boot.slice(boot.indexOf("const BootArt ="), boot.indexOf("const Boot ="));
 	const css = font("Barlow Condensed", 500, "BarlowCondensed-Medium.ttf") + font("Barlow Condensed", 600, "BarlowCondensed-SemiBold.ttf") + font("IBM Plex Mono", "400 600", "IBMPlexMono-Medium.ttf") + font("Silkscreen", 400, "Silkscreen-Regular.ttf") + read(path.join(P, "phone.css"));
 	write("Phone", read(path.join(P, "phone.html")).replace("</head>", () => `<link rel="apple-touch-icon" href="data:image/png;base64,${fs.readFileSync(path.join(P, "icon.png")).toString("base64")}">\n<style>${css}</style>\n</head>`)
-		.replace("</body>", () => packed(`name: "mdmm", edition: "${edition}"`) + [tables, art, ...["phoneHost.js", "phoneGraphs.js", "phoneModel.js", "phoneUi.js", "phonePages.js", "phoneTools.js", "phoneBeats.js", "phoneFiles.js"].map(f => `/* ${f} */\n` + read(path.join(P, f)))].map(s => `<script>${script(s)}</script>\n`).join("") + "</body>"));
+		.replace("</body>", () => packed(`name: "mdmm", edition: "${edition}"`) + [tables, art, `/* mdmmRender.js */\n` + read(path.join(PAGE, "mdmmRender.js")), ...["phoneHost.js", "phoneGraphs.js", "phoneModel.js", "phoneUi.js", "phoneTime.js", "phoneMutes.js", "phonePages.js", "phoneTools.js", "phoneSounds.js", "phoneBeats.js", "phoneSong.js", "phoneFiles.js"].map(f => `/* ${f} */\n` + read(path.join(P, f)))].map(s => `<script>${script(s)}</script>\n`).join("") + "</body>"));
 }
 console.log(ORIGINAL.length ? `With original Elektron data (${ORIGINAL.join(", ")}): for this computer only, do not publish or send these pages.` : slots ? "Without original Elektron data: scripts/mdmm-web-original.mjs puts it in." : "Without original Elektron data.");

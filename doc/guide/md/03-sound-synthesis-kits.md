@@ -117,6 +117,20 @@ Hover over a machine to see its name and the names of its knobs in the line unde
 | ROM | ROM samples, on the UW models |
 | RAM | RAM record and play, on the UW models |
 
+### Finished sounds
+
+The built-in engine brings finished sounds: a machine with its values set. You find them by kind, by name and by ear.
+
+1. In the Kit workspace, click **Sounds** beside the machine key. A window opens.
+2. Click a kind at the left, or type a part of a name in the field at the top.
+3. Click a sound. It goes onto the track and plays. While the pattern plays, you hear it with the track's next trig.
+4. Press the arrow keys to go to the next sound and hear it.
+5. Click **Keep** or press [ENTER] to keep the sound. A click outside the window keeps it too.
+
+**Put back** or [Esc] brings the old sound back. All the sounds you tried are one undo step. The track keeps its level.
+
+The right-click menu of a track has **Sounds** too.
+
 ### Keep effects and routing
 
 The picker has a **Keep effects + routing** key, lit when it is on. It is on at start.

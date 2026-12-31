@@ -37,7 +37,7 @@
   --lcd:#a9c3d4;--scr:#a9c3d4;--ink:#0c1620;--bezel:#060606;--labfill:#84434d;--labtext:var(--ui-white);--knob:#9c9c9c;--rust:#ff6a5e;
   --trig:var(--led);--oxblood:var(--rust);--fwd:#5a9dff;
 }
-html{scrollbar-gutter:stable}
+html{scrollbar-gutter:auto}
 html,body{min-width:0!important}
 .app{min-width:1240px!important}
 body{overflow-x:hidden}
@@ -205,7 +205,7 @@ svg.route .cord.dot{stroke-dasharray:1.5 4;stroke-linecap:round;stroke-width:2.5
 svg.route .tap{fill:var(--ink)}
 svg.route .jack{fill:transparent;stroke:var(--ink);stroke-width:2}
 svg.route .jack.live{fill:var(--ink)}
-.strips6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.strips6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) 80px;gap:14px}
 .strip6{display:grid;gap:5px;padding:6px 6px 8px;border-left:3px solid transparent;align-content:start}
 .strip6.sel{border-left-color:var(--led);background:var(--plate3)}
 .strip6 .shead{display:flex;justify-content:flex-start;align-items:center;gap:6px;min-width:0}

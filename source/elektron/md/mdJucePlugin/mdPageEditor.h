@@ -53,6 +53,7 @@ namespace mdJucePlugin
 		bool openAudioMidiSettings() override;
 		// The app's File menu asks for a dialog of the page: "reset" (New), "import", "export" (mdFileMenu.h).
 		void showFileDialog(const std::string& _which);
+		void sendToPage(elektronData::json::Value _message);	// nothing when it is not there yet
 
 		// B-001: the page's zoom in the editor's menu (mdEditorMenu.h, the page's right-click menu, the standalone's
 		// menu bar): smaller, larger, 100 % and the steps, then _windowSize (the window's size, upstream's GUI Scale).

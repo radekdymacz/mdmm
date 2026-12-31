@@ -228,7 +228,7 @@ header>.hlp{margin-right:auto}
 .shname,.ls .lsn,.ks .lsn,.ps .lsn{font-weight:400!important;color:var(--keysoft)}
 .shname{font-size:11px;letter-spacing:.01em}
 .shpad.empty .shname{color:var(--print3)}
-.shpad.cur .shname,.ls[aria-selected=true] .lsn{color:var(--creamtext)}
+.shpad.cur .shname,.ls.cur .lsn,.ps.cur .lsn{color:var(--creamtext)}
 .shtop small,.padd small,.ls .lsl,.mixscale i,.lvl .scale i{font-weight:400!important}
 /* the track list: the machine's name is read, its number and the M and S keys are found by their place */
 .rail .th .n:not(.fill){font-weight:400}

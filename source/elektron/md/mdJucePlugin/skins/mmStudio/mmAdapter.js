@@ -50,6 +50,7 @@
 	const isSynth = t => t < SYNTH_TRACKS || t >= 12;
 	const synthTracks = () => [...Array(SYNTH_TRACKS).keys(), ...(MmView.sixteen(machine) ? [12, 13, 14, 15, 16, 17, 18, 19, 20, 21] : [])];
 	let SLOTS = 128;
+	let readAt = 0;	// since when the background read runs (renderPst)
 
 	/* ---------------- what the core shows (DESIGN-UNIFY.md 4.3, 4.4) ---------------- */
 	/* The documents as the plug-in published them: one store (deskDocs.js), never written by a gesture, with
@@ -123,7 +124,9 @@
 		showEngine();
 	}
 	/* a command's answer: its entries leave; a refused one shows the documents again */
+	const early = new Set();	/* a host may answer at once, inside send: then there is nothing left to expect */
 	function answered(r) {
+		early.add(r.id); if (early.size > 200) early.delete(early.values().next().value);
 		const had = Overlay.answered(r.id);
 		refresh(!r.ok && had);
 	}
@@ -206,6 +209,7 @@
 
 	/* the plug-in's engine changed (HW MIDI or the emulator): its documents start over */
 	function onReset() {
+		V().mixMetersAgain();
 		DOCS = noDocs();
 		machine = null;
 		songEdit = null;
@@ -234,7 +238,7 @@
 		V().toast(t);
 	}
 	/* a command whose value the view shows at once (the mutes, POLY, the tempo): [path, value] writes owned by its id */
-	function expect(id, writes) { Overlay.add(id, writes); }
+	function expect(id, writes, doc) { if (!early.has(id)) Overlay.add(id, writes, doc); }
 
 	/* ---------------- edit intents (DESIGN-UNIFY.md 4.1) ---------------- */
 	/* a drag's latest value replaces its waiting one (per what it moves); a click is its own command */
@@ -266,7 +270,7 @@
 			if (done) done(!!r.ok);
 		} });
 		clip = MmView.copied(v, c) || clip;
-		Overlay.add(id, MmView.writes(v, c, clip), docOf(op, c));
+		expect(id, MmView.writes(v, c, clip), docOf(op, c));
 		refresh();
 	}
 
@@ -274,11 +278,11 @@
 	/* the page's setup as the plug-in has it: a MIDI track target is not modulated there */
 	function sendMods(setup) {
 		const doc = C().modToFw(setup);
-		if (setup.links.some(l => !isSynth(l.t)) && !sameValue(doc, last.modSent)) V().toast("Targets on MIDI tracks are not moved by the plug-in's modulators.");
+		if (setup.links.some(l => !isSynth(l.t)) && !sameValue(doc, last.modSent)) V().toast("Targets on MIDI tracks cannot be moved by the modulators.");
 		last.modSent = doc;
 		modInFlight = send({ op: "modSet", doc }, { key: "modSet", onResult: r => {
 			if (r.id === modInFlight) modInFlight = 0;
-			if (!r.ok) V().toast(r.errors[0] || "The plug-in did not take the modulators.");
+			if (!r.ok) V().toast(r.errors[0] || "The modulators were not accepted.");
 		} });
 	}
 	/* B-123: the solo and, while one holds, the mutes the person set are kept with the project by the plug-in ("soloSet");
@@ -289,9 +293,13 @@
 		last.solo = doc;
 		send({ op: "soloSet", tracks: state.solo, mutes: state.mutes });
 	}
+	let soloWaits = null;
 	function onSolo(m) {
 		last.solo = JSON.stringify({ tracks: m.tracks || [], mutes: m.mutes || [] });
-		V().setSolo(m.tracks || [], m.mutes || []);
+		/* our engine's T7-T16 have no rows yet when the window has just opened: the solo waits for them */
+		soloWaits = MmView.sixteen(machine) && !V().more() ? m : null;
+		if (soloWaits) { setTimeout(() => { if (soloWaits === m) onSolo(m); }, 100); return; }
+		V().setSolo(m.tracks || [], m.mutes || [], m.byEngine === true);
 		if (V().engReady()) window.MMHost.mutes();
 	}
 	/* {type:"mod", doc, values, ccPerSecond, ccLimit, runs}: the setup as taken and its sources' values */
@@ -374,6 +382,7 @@
 	/* t: one of T7-T16, which have no channel (`ch` null): the message is for that track */
 	const midi = (b, key, t) => send(Object.assign({ op: "midi", b }, t != null ? { t } : {}), key ? { key } : {});
 	const more = t => t >= 12 ? t : null;
+	let first = null;	/* the on-screen key that started a recording (First hit starts) */
 	let held = null;
 	function noteOff() { if (held) { midi([0x80 | held.ch, held.n, 0], undefined, held.t); held = null; } }
 	function joySend(x, y, t) {
@@ -396,7 +405,7 @@
 	/* a key of the page (play, a mute): the plug-in says which globals are pressed */
 	const isKey = lt => lt.g != null && !!learn?.limits?.globals?.find(q => q.g === lt.g)?.action;
 	const learnRef = lt => { if (lt.g != null) return { g: lt.g }; const [pg, i] = lt.pid.split("."); return { t: lt.t, pg: PAGES.indexOf(pg), i: +i }; };
-	const notLearnable = "The plug-in's MIDI learn cannot map this value (MIDI page values are NRPN on the machine).";
+	const notLearnable = "MIDI learn cannot map this value (MIDI page values are NRPN on the machine).";
 	let leftLogged = "";
 	function onLearn(doc) {
 		learn = doc;
@@ -428,7 +437,7 @@
 	   (as the Machinedrum Editor's onAsk) */
 	function onAsk(m) {
 		const strip = c => { const o = Object.assign({}, c); delete o.id; delete o.force; return o; };
-		const again = () => send(Object.assign(strip(m.command), { force: true }));
+		const again = () => send(Object.assign(strip(m.command), { force: true }), { onResult: noteOf });
 		const through = list => list.length ? send(strip(list[0]), { onResult: r => { if (r.ok) through(list.slice(1)); } }) : again();
 		const alts = m.command ? (m.alternatives || []).map(a => [a.label, "cream", () => through(a.first || [])]) : [];
 		V().ask(m.message || "The machine asks before it goes on.", m.command ? [...alts, [m.confirm || "Go on", "danger", again], ["Cancel", "", () => {}]] : [["OK", "", () => {}]]);
@@ -469,8 +478,8 @@
 		ownsClock: true,	// the firmware is the sequencer: no local clock
 		engineLabels: { sync: ["READING MACHINE", "blink"], unsupported: ["NOT OS 1.32B", "off"] },
 		notes: {
-			ccSource: "On-screen knob: it drives its targets through the editor. Your controller's knobs reach the machine through LEARN (the plug-in's MIDI learn).",
-			appSource: "Runs in the plug-in on the machine's own steps and sends CCs, at most 300 a second, also with the editor closed. A lock wins on its step. Targets on MIDI tracks are not moved."
+			ccSource: "On-screen knob: it drives its targets through the editor. Your controller's knobs reach the machine through LEARN (MIDI learn).",
+			appSource: "Runs on the machine's own steps and sends CCs, at most 300 a second, also with the editor closed. A lock wins on its step. Targets on MIDI tracks are not moved."
 		},
 		/* the mockup calls it at the end of its script: its markup and view are there, MmConvert not
 		   yet (mmConvert.js loads after the mockup: it reads the mockup's tables). init() says ready,
@@ -492,14 +501,19 @@
 		/* the library's slot ops (kitCopy ... patClear, kitRename): intents too; what they would lose the machine
 		   asks first (the "ask" message), and the result brings the slots */
 		library(op, args, done) { intent(op, args, done); },
-		undo() { send({ op: "undo" }, { onResult: r => r.ok ? V().toast(r.note || "Undo") : V().toast(r.errors[0]) }); },
-		redo() { send({ op: "redo" }, { onResult: r => r.ok ? V().toast(r.note || "Redo") : V().toast(r.errors[0]) }); },
+		undo() { send({ op: "undo" }, { onResult: r => r.ok ? V().toast(UndoWords.note(r) || "Undo") : V().toast(r.errors[0]) }); },
+		redo() { send({ op: "redo" }, { onResult: r => r.ok ? V().toast(UndoWords.note(r) || "Redo") : V().toast(r.errors[0]) }); },
 		/* New beat and Duplicate (deskBeat.js): the pattern that plays, whether a slot's documents are on their way, and the view again */
 		playing() { return slotIn(machine, "pattern"); },
 		settled(kind, slot) { return docs().sources[kind + ":" + slot] !== "pending"; },
+		hear(pitch, on) { send(on ? { op: "noteOn", t: 0, vel: 102, pitch } : { op: "noteOff", t: 0, pitch }); },
+		starters() { return catalogue?.starters || []; },
+		sounds() { return catalogue?.sounds || []; },
+		soundValues(t) { return MmConvert.partOf(kitNow() || {}, t)?.tracks?.[MmConvert.placeIn(t)]?.pages.slice(0, 7).flat(); },
+		working() { return docs().workingKit?.doc; },
 		kitMark() { return JSON.stringify(docs().workingKit?.doc); },
 		redraw() { refresh(); },
-		history() { const h = machine?.history; return { undo: h?.undoCount || 0, redo: h?.redoCount || 0 }; },
+		history() { const h = machine?.history; return { undo: h?.undoCount || 0, redo: h?.redoCount || 0, take: h?.take ?? null }; },
 		togglePlay() { if (V().engReady()) send({ op: V().playing() ? "stop" : "play" }); },
 		/* wave 2: pause, resume, stop, panic, playFrom {i}, nudge {pct}; what the machine says comes as a toast (a question,
 		   TRANSPORT ACCEPT, is the "ask" message) */
@@ -528,12 +542,12 @@
 			   machine's (the view's: memory, or what the core expects; not known: sent) */
 			const machineMutes = view().mutes || [];
 			for (const i of synthTracks()) {
-				const off = !V().audible(i);
+				const off = V().mutedFor(i);
 				if (off !== machineMutes[i]) expect(send({ op: "mute", t: i, on: off }, { onResult: answered }), [[["mutes", i], off]]);
 			}
 			if (machine?.capabilities?.can?.midiMutes === true)
 				for (let i = 0; i < 6; i++) {
-					const t = SYNTH_TRACKS + i, off = !V().audible(t);
+					const t = SYNTH_TRACKS + i, off = V().mutedFor(t);
 					if (off !== machineMutes[t]) expect(send({ op: "muteMidi", t: i, on: off }, { onResult: r => { answered(r); if (!r.ok) V().toast(r.errors[0]); } }), [[["mutes", t], off]]);
 				}
 			refresh();
@@ -550,25 +564,25 @@
 			expect(send(Object.assign({ op: "poly", on: poly }, on != null ? { t: on } : {}), { onResult: r => { answered(r); if (r.ok) noteOf(r); else V().toast(r.errors[0] || "POLY did not change."); } }), writes);
 			refresh();
 		},
-		/* the RECORD key: stopped = GRID RECORDING, playing = LIVE RECORDING, recording = off; live (Alt+Space,
-		   RECORD + PLAY): LIVE RECORDING also when stopped (the machine starts playing) */
+		/* the RECORD key and Alt+Space: LIVE RECORDING, also when stopped (the machine starts playing), as on the
+		   Machinedrum; "grid" (the ▶ menu): GRID RECORDING; while one runs: off */
 		record(live) {
 			if (!V().engReady()) return;
-			const mode = last.record && last.record !== "off" ? "off" : live || V().playing() ? "live" : "grid";
+			const mode = last.record && last.record !== "off" ? "off" : live === "grid" ? "grid" : "live";
 			send({ op: "record", mode }, { onResult: r => V().toast(!r.ok ? r.errors[0] : mode === "off" ? "Recording off."
-				: mode === "live" ? "LIVE RECORDING: play the keyboard; the notes are recorded to the nearest step."
+				: mode === "live" ? "LIVE RECORDING"
 				: "GRID RECORDING on the machine: its TRIG keys write steps; the editor reads them back.") });
 		},
 		/* MM-P8: the machine's pattern chain (the Song palette's CHAIN), and its end */
 		chain(patterns) {
-			send({ op: "chain", patterns }, { onResult: r => { if (!r.ok) V().toast(r.errors[0] || "The machine did not take the chain."); } });
+			send({ op: "chain", patterns }, { onResult: r => { if (!r.ok) V().toast(r.errors[0] || "The machine did not take the chain."); else noteOf(r); } });
 		},
 		/* 0.3.5: the Song page's PATTERN | SONG switch; the view shows the status the machine reports (song.songMode) */
 		seqMode(song) {
 			send({ op: "seqMode", song }, { onResult: r => { if (!r.ok) V().toast(r.errors[0] || "The machine did not change its mode."); } });
 		},
 		chainClear() {
-			send({ op: "chainClear" }, { onResult: r => { if (!r.ok) V().toast(r.errors[0] || "The chain did not end."); } });
+			send({ op: "chainClear" }, { onResult: r => { if (!r.ok) V().toast(r.errors[0] || "The chain did not end."); else noteOf(r); } });
 		},
 		loadSong(slot) {
 			songEdit = null;
@@ -594,12 +608,13 @@
 			if (ch == null) { V().setKeyDown(n, "No MIDI channel for this in the active global: GLOBAL › MIDI (the GLOBAL key)."); return; }
 			if (held && held.n === n && held.ch === ch && held.t === own) return;
 			noteOff();
+			if (DeskClick.armed) { first = { t: V().asgT(), p: n - 48 }; DeskClick.hit(); send({ op: "noteOn", t: first.t, vel: 100, pitch: first.p }); V().setKeyDown(n, `${V().tLabel(first.t)} · ${V().noteName(n)}`); return; }
 			midi([0x90 | ch, n, 100], undefined, own);
 			held = { ch, n, t: own };
 			const what = V().mode() === "multi" ? "MULTI TRIG" : V().mode() === "map" ? "MULTI MAP" : V().tLabel(V().asgT());
 			V().setKeyDown(n, `${what} · ${V().noteName(n)}${own != null ? "" : ` · MIDI channel ${ch + 1}`}`);
 		},
-		keyUp() { noteOff(); },
+		keyUp() { noteOff(); if (first) { send({ op: "noteOff", t: first.t, pitch: first.p }); first = null; } },
 		/* the home row, the piano roll's and the transpose keyboard's keys: the note intent, as on the MD
 		   (noteOn / noteOff, mm-data-contract.md). The core plays synth track t's note on its own MIDI channel
 		   (GLOBAL › MIDI › CHANNELS: base + t, while t < span) and says why not when it cannot */
@@ -678,7 +693,7 @@
 			noRomShown = !own;
 			log("NO ROM dialog shown (lifecycle " + machine?.lifecycle + ")");
 			V().ask(`<div class="lcdbig">${own ? "RUN THE REAL MONOMACHINE" : "MONOMACHINE FIRMWARE NEEDED"}</div>
- <p>${own ? "The native engine is playing. With the firmware from your own machine the editor runs the real Monomachine operating system instead; what you made on the native engine is kept with the project." : "Monomachine Editor runs the real Monomachine operating system. Elektron's firmware cannot ship with the plug-in, so you add the one from your own machine."}</p>
+ <p>${own ? "The native engine is playing. With the firmware from your own machine the editor runs the real Monomachine operating system instead; what you made on the native engine is kept with the project." : "Monomachine Editor runs the real Monomachine operating system. Elektron's firmware cannot come with mdmm, so you add the one from your own machine."}</p>
  <ol class="recvsteps"><li>Dump the <b>OS 1.32B</b> flash image from your Monomachine (<span class="mono">.bin</span>).</li><li>Choose it here: the editor checks it and copies it into its ROM folder.</li><li>The machine starts with it at once. It stays on this computer only.</li></ol>`,
 				[["Choose ROM file…", "cream", () => send({ op: "chooseRom" })], ["Show ROM folder", "", () => send({ op: "revealRomFolder" })],
 					["Check again", "", () => send({ op: "recheckFirmware" }, { onResult: r => { V().toast(r.ok ? r.note : r.errors[0]); if (!r.ok) { noRomShown = false; showEngine(); } } })], ["Close", "", () => {}]], "first", { key: "firstRun" });
@@ -691,9 +706,10 @@
 			if (!window.MMView) return;	// the mockup's first render, before its view is there
 			const r = machine?.recv, caps = machine?.capabilities, manual = caps?.values?.dumps === "manual";
 			const on = r && (r.sending > 0 || r.state === "entering" || r.state === "parked");
-			const l = machine?.loading;
+			const l = machine?.loading, reads = machine?.input && l && l.done < l.total;
+			readAt = reads ? readAt || Date.now() : 0;	/* a read of a few seconds is over before anyone needs its count: shown from the fifth second on */
 			if (manual && r?.waiting) V().setPst("SEND " + r.waiting, "Edits wait for the Monomachine's SYSEX RECV screen: click for how to send them. " + (caps.reasons?.recvSession || ""), true);
-			else if (machine?.input && l && l.done < l.total) V().setPst(`${l.done}/${l.total}`, "Reading the machine's patterns, kits and songs in the background: edit away, the library fills in.", false, l.done / l.total);
+			else if (reads && Date.now() - readAt > 5000) V().setPst(`${l.done}/${l.total}`, "Reading the machine's patterns, kits and songs in the background: edit away, the library fills in.", false, l.done / l.total);
 			else if (on) V().setPst(r.sending > 0 ? "RECV " + r.sending : "RECV", "The machine is on GLOBAL › SYSEX RECV and takes the edits (" + r.state + ", " + r.received + " received).", false);
 			else if (link?.on) { const s = DeskTransport.linkSlot(); V().setPst(s.text, s.tip, false); }
 			/* P7: the machine follows an external clock (in a DAW: the host's, set by the plug-in): CONTROL IN

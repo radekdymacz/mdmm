@@ -6,35 +6,43 @@
 
 /* ===== Mix ===== */
 const MIXROWS = { VOL: "VOL: the volume on the routing page. Part of the sound: it can be locked per step and moved by an LFO. Double-click: 100.",
-	PAN: "PAN: the place between left and right. Double-click: the middle.", DIST: "DIST: overdrive", DEL: "DEL: send to Rhythm Echo", REV: "REV: send to Gate Box" };
+	PAN: "PAN: the place between left and right. Double-click: the middle.", DIST: "DRIVE: overdrive. The machine calls it DIST.", DEL: "DELAY: the send to Rhythm Echo. The machine calls it DEL.", REV: "REVERB: the send to Gate Box. The machine calls it REV." };
+/* the mixers of both editors use the same names in the same order; the locks and the Kit page keep the machine's own */
+const MIXNAMES = { DIST: "DRIVE", DEL: "DELAY", REV: "REVERB" };
 /* the names of the rows and the fader's scale, once for the sixteen strips */
 function mixLabels() {
 	return `<div class="mixlab"><i></i><b title="LEVEL: the track's level in the kit, the machine's LEVEL knob. The fader moves it.">LEVEL</b>
   <div class="mixscale" aria-hidden="true">${[127, 96, 64, 32, 0].map(v => `<i style="bottom:${v / 127 * 100}%">${v}</i>`).join("")}</div>
-  ${Object.entries(MIXROWS).map(([n, tip]) => `<b title="${tip}">${n}</b>`).join("")}<b title="OUT: the main outputs through the master effects, or an output of its own (A to F)">OUT</b></div>`;
+  ${Object.entries(MIXROWS).map(([n, tip]) => `<b title="${tip}">${MIXNAMES[n] || n}</b>`).join("")}<b title="OUT: the main outputs through the master effects, or an output of its own (A to F)">OUT</b></div>`;
 }
+/* the tracks' levels come only while Mix is on screen (mixMeters on / off), about 25 a second; a message while it is not is
+   answered with off. Called after every render and when the window hides or shows */
+let mixWant = false;
+function mixMetersSync() { const want = S.ws === "mix" && !document.hidden; if (want === mixWant) return; mixWant = want; Bridge.send({ op: "mixMeters", on: want }); }
+function mixLevels(m) { if (!mixWant) { Bridge.send({ op: "mixMeters", on: false }); return; } DeskVolume.trackLevels(m.tracks); }
+document.addEventListener("visibilitychange", mixMetersSync);
 function renderMix() {
 	$("#main").innerHTML = `<div class="panel pad mixpanel">
  <div class="scroll"><div class="strips">${mixLabels()}${V.tracks.map((t, i) => {
 		const out = t.out || "MAIN", direct = out !== "MAIN"; return `<div class="strip ${i === S.sel ? "sel" : ""} ${direct ? "direct" : ""}" data-sel="${i}" style="${audible(i) ? "" : "opacity:.5"}">
-  <div class="top2"><span class="tn">${i + 1}</span><span class="tnm" title="${t.name}">${t.m}</span><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when track ${i + 1} trigs"></i></div>
+  <div class="top2"><span class="tn">${i + 1}</span><span class="tnm" title="${t.name}">${t.m.replace(/^\w+-/, "<em>$&</em>")}</span><i class="trigsq" data-trig="${i}" aria-hidden="true" title="Flashes when track ${i + 1} trigs"></i></div>
   ${levBox(i)}
-  <div class="fader" role="slider" tabindex="0" aria-label="Track ${i + 1} level" aria-valuemin="0" aria-valuemax="127" data-g="lev" data-n="LEV" data-t="${i}" title="${LEVTIP(i)}"><div class="tr"><i></i></div><div class="cap2"></div></div>
+  <div class="fader" role="slider" tabindex="0" aria-label="Track ${i + 1} level" aria-valuemin="0" aria-valuemax="127" data-g="lev" data-n="LEV" data-t="${i}" title="${LEVTIP(i)}"><div class="tr"><i></i></div><div class="cap2"></div>${DeskVolume.trackBar(i)}</div>
   ${Object.keys(MIXROWS).map(n => mixValue(t, i, n, direct, out)).join("")}
   <button class="outk ${direct ? "on" : ""}" data-out="${i}" title="${direct ? "Individual output " + out + ": skips the master effects" : "Main output, through the master effects"}. Click: the next output">${out}</button>
   <div class="mrow"><button class="ms m" data-mute="${i}" aria-pressed="${t.mute}" aria-label="Mute track ${i + 1}">M</button><button class="ms s" data-solo="${i}" aria-pressed="${t.solo}" aria-label="Solo track ${i + 1}">S</button></div></div>`;
-	}).join("")}</div></div></div>
+	}).join("")}${DeskVolume.strip()}</div></div></div>
  <div class="flow" aria-label="Signal path">SENDS <i>→</i> RHYTHM ECHO <i>→</i> GATE BOX <i>→</i> MASTER EQ <i>→</i> DYNAMIX <i>→</i> MAIN OUT <span>tracks on A–F skip this chain</span></div>
- <div class="fx4">${Object.entries(V.mfx).map(([id, f]) => `<section class="card"><header><h3>${f.name}</h3><span>${{ echo: "DEL send", gate: "REV send + DVOL", eq: "main out", dyn: "main out" }[id]}</span></header>
+ <div class="fx4">${Object.entries(V.mfx).map(([id, f]) => `<section class="card"><header><h3>${f.name}</h3><span>${{ echo: "DELAY send", gate: "REVERB send + DVOL", eq: "main out", dyn: "main out" }[id]}</span></header>
   <canvas class="ed sm" data-ed="${id}" aria-label="${f.name} screen. Drag the dots."></canvas>
   <div class="ctl four">${f.k.map(n => pc("mfx", n, { f: id })).join("")}</div></section>`).join("")}</div>`;
-	syncControls(); redraw();
+	syncControls(); DeskVolume.drawStrip(); redraw();
 }
 /* a routing value of a strip: the number alone (its name is in mixLabels), with the full words in the tooltip */
 function mixValue(t, i, n, direct, out) {
 	if (!(n in t.rt)) return `<div class="pc empty" aria-hidden="true"></div>`;
 	const main = direct && (n === "DEL" || n === "REV");
-	return pc("rt", n, { t: i }).replace(`aria-label="${n}"`, `aria-label="Track ${i + 1} ${n}" title="${main ? `${n === "DEL" ? "Delay" : "Reverb"} sends only reach the main outputs; this track goes to OUT ${out}. The value is kept.` : MIXROWS[n]}"`).replace('class="pc"', `class="pc${main ? " mainonly" : ""}"`);
+	return pc("rt", n, { t: i }).replace(`aria-label="${n}"`, `aria-label="Track ${i + 1} ${MIXNAMES[n] || n}" title="${main ? `${n === "DEL" ? "Delay" : "Reverb"} sends only reach the main outputs; this track goes to OUT ${out}. The value is kept.` : MIXROWS[n]}"`).replace('class="pc"', `class="pc${main ? " mainonly" : ""}"`);
 }
 const LEVTIP = i => `LEVEL: track ${i + 1}'s level in the kit, the machine's LEVEL knob. Not lockable. Double-click: 100.`;
 /* the level's number over the fader: a value box like the others (drag, wheel, arrows, typing; double-click 100, the

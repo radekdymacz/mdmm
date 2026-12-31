@@ -165,7 +165,7 @@ function selMark(kind) {
 	const x = selShown(); if (!x || !seqReady()) return false;
 	const key = kind === "accent" ? "acc" : "slide", cells = [];
 	for (let t = x.t; t < x.t + x.n; t++) for (let s = x.from; s < x.to; s++) if (V.tracks[t].trigs[s]) cells.push([t, s]);
-	if (!cells.length) { toast(`No trig to ${kind === "accent" ? "accent" : "slide"} there: a ${kind} needs a trig.`); return true; }
+	if (!cells.length) { toast(`No trig to ${kind === "accent" ? "accent" : "slide"} there: ${kind === "accent" ? "an" : "a"} ${kind} needs a trig.`); return true; }
 	const on = cells.some(([t, s]) => !V.tracks[t][key].has(s)), g = Bridge.gesture();
 	for (const [t, s] of cells) if (V.tracks[t][key].has(s) !== on) cmd(kind, { p: V.pat, t, s, on, g }, undefined, [[["tracks", t, key, s], on]]);
 	refreshAfter(x);

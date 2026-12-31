@@ -253,7 +253,7 @@ function deriveView(docs, ui) {
 		roundTrip: desk.roundTripMs, lifecycle: M.lifecycle || "booting", lifecycleText: M.lifecycleText || "",
 		input: !!M.input, midi: !!M.midi, caps,
 		clipboard: Object.assign({ steps: false, sound: false, songRow: false, kit: null, pattern: null, song: null, global: null }, M.clipboard || {}),
-		canUndo: !!hist.undo, canRedo: !!hist.redo, undoCount: hist.undoCount || 0, redoCount: hist.redoCount || 0,
+		canUndo: !!hist.undo, canRedo: !!hist.redo, undoCount: hist.undoCount || 0, redoCount: hist.redoCount || 0, take: hist.take ?? null,
 		songReload: !!(M.song && M.song.reloadNeeded), len: 16, length: 16, mult: "1X", swing: 50, accAmt: 0, accAll: false, slideAll: false, swingAll: false };
 	/* B-030: in a DAW whose clock the machine follows (its global: TEMPO IN external, set by the plug-in), the tempo
 	   is the host's: TEMPO shows it (also while the host is stopped) and is not edited here */
@@ -264,7 +264,7 @@ function deriveView(docs, ui) {
 	if (docs.link && docs.link.on && docs.link.bpm > 0) v.bpm = docs.link.bpm;
 	for (const k in docs.kits) v.kitNames[k] = kitNameText(docs.kits[k].name);
 	if (K) v.kitNames[kit] = kitNameText(K.name);
-	const mutes = new Set(desk.mutes || []), soloing = !!(ui.soloSet && ui.soloSet.size);
+	const mutes = new Set(desk.mutes || []), solo = !!(ui.soloSet && ui.soloSet.size), soloing = solo && !ui.soloByEngine;
 	/* the machine's own mutes (16 booleans); a track's mute is the user's (below, soloMutes) */
 	v.mutes = Array.from({ length: 16 }, (_, i) => mutes.has(i));
 	if (P) {
@@ -285,7 +285,7 @@ function deriveView(docs, ui) {
 		const m = kt ? kt.machine || "GND-EMPTY" : "GND-EMPTY";
 		const a = slots(m, cat);
 		const t = { name: nameOf(m, cat), m, tonal: !!(kt && kt.tonal && cat.byName[m] && cat.byName[m].tonal), model: kt ? kt.model : 0, fam: famOf(m, cat), syn: {}, fx: {}, rt: {}, level: kt ? kt.level : null,
-			mute: soloing ? !!(ui.userMutes && ui.userMutes.has(i)) : mutes.has(i), solo: soloing && ui.soloSet.has(i), out: G ? (G.routing[i] === "MAIN" ? "MAIN" : G.routing[i]) : "MAIN",
+			mute: soloing ? !!(ui.userMutes && ui.userMutes.has(i)) : mutes.has(i), solo: solo && ui.soloSet.has(i), out: G ? (G.routing[i] === "MAIN" ? "MAIN" : G.routing[i]) : "MAIN",
 			trigs: Array(64).fill(false), acc: new Set(), slide: new Set(), swing: new Set(), muteGroup: kt ? kt.muteGroup : null, trigGroup: kt ? kt.trigGroup : null };
 		if (kt) {
 			a.forEach((n, j) => {
@@ -328,15 +328,17 @@ function deriveView(docs, ui) {
    mutes are the user's (the view's track.mute is the machine's). A solo is the page's: it drives the machine's
    mutes (every other track muted); the user's mutes are taken from the machine when the first solo begins, M
    then edits only them (the M key shows them), and the last solo let go gives them back to the machine. Pure:
-   ui is {soloSet, userMutes}, mutes the machine's 16 booleans (view.mutes). ---- */
+   ui is {soloSet, userMutes, soloByEngine}, mutes the machine's 16 booleans (view.mutes). soloByEngine: our own engine keeps
+   the solo beside its mutes (soloSet says it), so its mutes stay the user's or the song row's and nothing is written. ---- */
 const mutedSet = mutes => new Set(mutes.map((m, i) => m ? i : -1).filter(i => i >= 0));
 /* the solo set becomes next: the UI's new {soloSet, userMutes} */
 function soloTo(ui, mutes, next) { return { soloSet: next, userMutes: ui.soloSet.size ? ui.userMutes : mutedSet(mutes) }; }
 /* M on track i (on: muted): during a solo the user's new mutes (nothing goes to the machine), else null (the machine's mute) */
-function muteTo(ui, i, on) { if (!ui.soloSet.size) return null; const u = new Set(ui.userMutes); on ? u.add(i) : u.delete(i); return u; }
+function muteTo(ui, i, on) { if (!ui.soloSet.size || ui.soloByEngine) return null; const u = new Set(ui.userMutes); on ? u.add(i) : u.delete(i); return u; }
 /* the machine mutes to send so the machine plays what ui says: [[t, on]] for every track that differs. keep: the
    tracks a solo leaves alone (a RAM recorder: its mute is its capture and freeze, not what is heard) */
 function soloWrites(ui, mutes, keep = new Set()) {
+	if (ui.soloByEngine) return [];
 	const any = ui.soloSet.size > 0;
 	return mutes.map((m, i) => [i, any ? !ui.soloSet.has(i) : ui.userMutes.has(i)]).filter(([i, want]) => !keep.has(i) && !!mutes[i] !== want);
 }

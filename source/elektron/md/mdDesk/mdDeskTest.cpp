@@ -5,6 +5,7 @@
 // mdLibTest/mdDeskFirmwareTest.cpp (manual, needs the ROM).
 
 #include "mdDesk.h"
+#include "deskCore/deskSounds.h"
 #include "deskCore/deskStarters.h"
 #include "elektronData/mdNames.h"
 #include "mdDeskLibrary.h"
@@ -500,6 +501,32 @@ namespace
 		const auto& pasted = std::get<WorkingKit>(r.changes.at(0).after).kit;
 		check(pasted.models[9] == k.models[0] && pasted.params[9] == k.params[0] && pasted.lfos[9].track == 9,
 			"paste sound copies machine and values, the LFO targets its new track");
+
+		// A finished sound of the host's onto a track (deskSounds.h).
+		using Sounds = deskCore::Sounds<ed::MdKit>;
+		check(!MdModel::catalogue().find("sounds") && !run(docs, cmd(R"({"op":"soundPut","k":0,"t":9,"n":0})"), clip, plays).errors.empty(), "no sounds without a host that gives them");
+		auto from = k;
+		from.models[4] = k.models[1];
+		for(size_t i = 0; i < 24; ++i)
+			from.params[4][i] = uint8_t(100 - i);
+		from.levels[4] = uint8_t(k.levels[9] ^ 1);
+		from.lfos[4].track = 4;
+		Sounds::provide([from] { Sounds::List l; l.kits = {from}; l.sounds = {{"FM snare drum", "snare", "EFM UW", "EFM-SD", 0, 4, 70}}; return l; });
+		const auto catalogue = MdModel::catalogue();
+		const auto* sounds = catalogue.find("sounds");
+		check(sounds && sounds->asArray().size() == 1 && sounds->asArray()[0].find("name")->asString() == "FM snare drum" && sounds->asArray()[0].find("kind")->asString() == "snare",
+			"the catalogue names the sounds and their kinds");
+		const auto hex = sounds->asArray()[0].find("values")->asString();
+		check(hex.size() == 48 && hex.substr(0, 4) == "6463" && hex.substr(34, 2) == "46" && hex.substr(46) == "4d", "and their values, with the list's VOL: " + hex);
+		r = run(docs, cmd(R"({"op":"soundPut","k":0,"t":9,"n":0})"), clip, plays);
+		check(r.changes.size() == 1 && r.note.rfind("Put FM snare drum (EFM UW) onto ", 0) == 0, "a sound goes onto a track in one change");
+		const auto& put = std::get<WorkingKit>(r.changes.at(0).after).kit;
+		check(put.models[9] == from.models[4] && put.params[9][0] == 100 && put.params[9][23] == 77 && put.params[9][17] == 70 && put.lfos[9].track == 9,
+			"with its machine and every value, the VOL from the list, the LFO on its own track");
+		check(put.levels[9] == k.levels[9] && put.muteGroups == k.muteGroups && put.models[8] == k.models[8] && put.params[8] == k.params[8],
+			"the track keeps its LEVEL and its groups, the others stay");
+		check(!run(docs, cmd(R"({"op":"soundPut","k":0,"t":9,"n":1})"), clip, plays).errors.empty(), "a sound that is not there is refused");
+		Sounds::provide({});
 	}
 
 	// revertTrack: a track of the kit that plays goes back to how the kit's slot stores it, in one change.
@@ -736,7 +763,7 @@ namespace
 			const auto before = d2.patterns[1].accentPattern;
 			r = run(d2, cmd(R"({"op":"steps","p":1,"from":0,"to":16,"rows":[{"t":2,"on":[0,4,8,12],"acc":[4,12]}]})"), clip);
 			check(r.errors.empty() && r.changes.size() == 1 && pat(r).accentPattern == before && pat(r).trackAccent[2] == 0
-				&& (pat(r).trigs[2] & 0xffff) == 0x1111 && r.note.find("EDIT ALL") != std::string::npos, "steps: with EDIT ALL on, acc is refused with a note (accent is pattern-wide)");
+				&& (pat(r).trigs[2] & 0xffff) == 0x1111 && r.note.find("All tracks") != std::string::npos, "steps: with EDIT ALL on, acc is refused with a note (accent is pattern-wide)");
 		}
 		check(!run(docs, cmd(R"({"op":"steps","p":1,"from":0,"to":16,"rows":[{"t":2,"on":[16]}]})"), clip).errors.empty(), "steps: a step outside the range is refused");
 		check(!run(docs, cmd(R"({"op":"steps","p":1,"rows":[{"t":2,"on":[1]},{"t":2,"on":[2]}]})"), clip).errors.empty(), "steps: a track in two rows is refused");
@@ -766,7 +793,7 @@ namespace
 			check(r.errors.empty() && pat(r).swingEditAll == 1 && pat(r).accentEditAll == 0 && pat(r).trackSwing == q.trackSwing, "markMode: swing EDIT ALL on, the tracks' own rows kept");
 			q.swingEditAll = 1;
 			r = run(d3, cmd(R"({"op":"swingStep","p":1,"t":2,"s":4,"on":true})"), clip);
-			check(r.errors.empty() && pat(r).swingPattern == (1u << 4) && pat(r).trackSwing[2] == 0 && r.note.find("EDIT ALL") != std::string::npos,
+			check(r.errors.empty() && pat(r).swingPattern == (1u << 4) && pat(r).trackSwing[2] == 0 && r.note.find("All tracks") != std::string::npos,
 				"swingStep with EDIT ALL: the pattern-wide row, said in the note");
 			r = run(d3, cmd(R"({"op":"markMode","p":1,"mark":"slide","all":true})"), clip);
 			check(r.errors.empty() && pat(r).slideEditAll == 1 && pat(r).accentEditAll == 0, "markMode: slide for all tracks, accent untouched");
@@ -1517,6 +1544,9 @@ namespace
 
 		desk.onPageMessage(cmd(R"({"op":"record","id":1})"));
 		check(ok() && keys == std::vector<std::string>{"recordPlay"}, "REC from STOP holds RECORD and presses PLAY");
+		keys.clear();
+		desk.onPageMessage(cmd(R"({"op":"record","t":3,"vel":100,"pitch":0,"id":1})"));
+		check(ok() && keys == std::vector<std::string>{"recordPlay", "trig4"}, "First hit starts: the played track's TRIG key right behind REC");
 		t.playing = t.recording = true;
 		t.knobPage = 0;
 		desk.onTelemetry(t);
@@ -1713,7 +1743,9 @@ namespace
 			readBack(second);
 			check(count() == before + 2, "the next recording is another step");
 			desk.onPageMessage(cmd(R"({"op":"undo","id":74})"));
-			check(!ok() && count() == before + 2, "undo while recording: refused, the step stays");
+			const auto note = std::find_if(page.rbegin(), page.rend(), [](const auto& _m) { return _m.find("type")->asString() == "result"; });
+			check(ok() && note != page.rend() && note->find("note")->asString() == "Stop recording, then Undo" && count() == before + 2 && std::get<ed::MdPattern>(shown()) == second,
+				"undo while recording: said in a few words, the step stays");
 			t.recording = false;
 			desk.onTelemetry(t);
 			readBack(second);
@@ -1827,6 +1859,8 @@ namespace
 		desk.onDeviceSysex(ed::encodeMdKit(other));
 		send(R"({"op":"kitSaveAs","k":9,"id":2})");
 		check(asked("overwriteSlot") && !sent(ed::mdSaveKit(9)), "read, it holds a kit: the overwrite question");
+		send(R"({"op":"kitRename","k":9,"name":"SIXTH","id":22})");
+		check(lastOf("result")->find("ok")->asBool() && !asked("overwriteSlot"), "a kit that does not play renamed: only its name changes, no question");
 
 		// no edits: nothing to lose, a pattern not read yet plays at once
 		send(R"({"op":"select","p":19,"id":3})");
@@ -2754,6 +2788,8 @@ namespace
 			"kit paste: a slot write into K10");
 		r = run(docs, cmd(R"({"op":"kitClear","k":9})"), clip);
 		check(r.changes.size() == 1 && isEmptyKit(std::get<ed::MdKit>(r.changes[0].after)), "kit clear: an empty kit");
+		r = run(docs, cmd(R"({"op":"kitClear","k":9,"name":"A05"})"), clip);
+		check(r.changes.size() == 1 && std::get<ed::MdKit>(r.changes[0].after).name[0] == 'A' && std::get<ed::MdKit>(r.changes[0].after).name[2] == '5', "kit clear with a name: the empty kit has it");
 		{
 			// A slot never written (OS 1.63, a fresh machine's K41): DEL bytes, every track GND-EMPTY.
 			ed::MdKit unused;

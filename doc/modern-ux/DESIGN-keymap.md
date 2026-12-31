@@ -106,7 +106,7 @@ meanings; delete it in the MM slice.
 
 | Item | Key | Where | Source |
 |---|---|---|---|
-| Editor › Page Zoom › Zoom In / Out / Actual Size | labels "Cmd +" etc. (the page's deskZoom does the keys; no menu key equivalent) | both, all builds (header right-click; standalone menu bar) | source/elektron/md/mdJucePlugin/mdPageEditor.cpp:195-217 |
+| Editor › Page Zoom › Zoom in / out / Actual size | labels "Cmd +" etc. (the page's deskZoom does the keys; no menu key equivalent) | both, all builds (header right-click; standalone menu bar) | source/elektron/md/mdJucePlugin/mdPageEditor.cpp:195-217 |
 | Editor › Updates › Check for Updates Now, Check Daily | none | both | mdPageEditor.cpp:361-375 |
 | Editor › GUI Scale, Settings… | none | both | source/jucePluginEditorLib/pluginEditorState.cpp:347-359,449 |
 | Audio › Audio/MIDI Settings…, Save / Load state | none (page has `,`) | standalone | source/jucePluginEditorLib/standaloneApp.h:120-123 |

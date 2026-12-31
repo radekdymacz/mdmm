@@ -1346,6 +1346,26 @@ body{box-sizing:border-box;overflow:hidden}
 .l2{gap:6px!important;align-items:center!important}
 .row2 .lcdsec{border-left:var(--lrule)!important;padding:0 7px!important;align-self:stretch;align-items:center}
 .lcdpanel .led{width:5px!important;height:5px!important;border-radius:50%}
+/* The display's left corner: the engine's name on the labels' line (TEMPO, POSITION ...), the record and play keys down to the
+   second line's foot, as much ground over the name as under the keys. The keys are an explicit square tied to the display's
+   height (an aspect-ratio on a stretched height collapsed to slivers in the plug-in's WebKit). Their signs are drawn, not
+   letters: a letter sits on its font's baseline, never in the key's middle. */
+.top{--ltk:calc(var(--lcdh) - 28px)}
+.lcdpanel .trf,.lcdpanel .f.trf{display:flex!important;flex-direction:column!important;justify-content:space-between!important;align-items:flex-start!important;gap:0!important}
+.lcdpanel .engf{display:flex;align-items:center;height:8px}
+.lcdeng .led{position:relative;top:-.5px}
+.lcdt{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;align-self:flex-start!important;gap:5px!important;margin-bottom:1px}
+.lcdt .lt{flex:0 0 var(--ltk)!important;width:var(--ltk)!important;height:var(--ltk)!important;min-width:var(--ltk)!important;min-height:var(--ltk)!important;aspect-ratio:auto!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:0!important;padding:0!important}
+#rec,#playico{font-size:0!important;line-height:0!important}
+/* step recording: the word under the dot */
+#rec.step{flex-direction:column!important;gap:5px!important}
+#rec.step .stepm{margin:0!important;line-height:10px;letter-spacing:0}
+#playico{display:flex}
+#rec::before,#playico::before{content:"";flex:none;width:12px;height:12px;background:currentColor}
+#rec::before{border-radius:50%}
+#playico::before{transform:translateX(1px);clip-path:polygon(0 0,100% 50%,0 100%)}
+#play[aria-pressed=true] #playico::before{width:10px;height:10px;transform:none;clip-path:none}
+#play[aria-pressed=true]:hover,#rec[aria-pressed=true]:hover{background:color-mix(in srgb,var(--ink) 82%,var(--lcd))}
 /* the sync slot: always there, one width, the LED and one word (SYNC, SEND, RECV n) */
 .syncf{flex:none;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;width:calc(8ch + 29px);padding:0 9px;border-left:var(--lrule);align-self:stretch;font:12px/12px var(--pix);letter-spacing:normal;text-transform:uppercase;color:var(--ink);white-space:nowrap;overflow:hidden}
 .lcdpanel .syncf b{font:12px/12px var(--pix)!important;letter-spacing:normal;font-weight:400}
@@ -1407,6 +1427,8 @@ body{box-sizing:border-box;overflow:hidden}
 .gmbanner[hidden]{display:none}
 .gmbanner b{font-size:15px}
 .gmbanner p{margin:0;font-size:13px;line-height:1.4}
+/* a touch screen has no keys: the menu does not name them */
+@media (hover:none) and (pointer:coarse){.deskmenu kbd{display:none}}
 /* The keyboard view (K-view, deskKeyView.js), both editors: the ? panel. The keys are flex cells sized in key units,
    so the board fits the panel at any width; a narrow window drops the words on the keys (a click on a key, or the
    list under it, says them). Plain colours and rgba only (no colour mixes: an older WebKit lacks them, deskCompat.js); the page's
@@ -1818,13 +1840,6 @@ body.erasing .pc.erasing,body.erasing .fader.erasing{box-shadow:inset 0 0 0 2px 
 /* Control side panel: the title on one line, the description under it. */
 .ctlui .card>header{flex-direction:column!important;align-items:flex-start!important;gap:2px!important}
 .ctlui .card>header h3{white-space:nowrap}
-/* LCD transport keys: an explicit square tied to the LCD height. The mockup's
-   aspect-ratio on a stretched height collapsed to slivers in the plug-in's
-   WebKit, so no aspect-ratio and no stretch here. */
-.top{--ltk:calc(var(--lcdh) - 28px)}
-.lcdpanel .trf{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;align-items:flex-start!important;gap:3px!important}
-.lcdt{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;align-self:flex-start!important;gap:5px!important}
-.lcdt .lt{flex:0 0 var(--ltk)!important;width:var(--ltk)!important;height:var(--ltk)!important;min-width:var(--ltk)!important;min-height:var(--ltk)!important;aspect-ratio:auto!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important}
 /* P9: a slot's waveform with its audition key (the LCD keys' look) and playhead. The box takes the
    canvas' place, so the Sound screen's stretch rules apply to it. */
 .wavebox{position:relative;min-width:0}
@@ -2275,7 +2290,7 @@ header>.hlp{margin-right:auto}
 .shname,.ls .lsn,.ks .lsn,.ps .lsn{font-weight:400!important;color:var(--keysoft)}
 .shname{font-size:11px;letter-spacing:.01em}
 .shpad.empty .shname{color:var(--print3)}
-.shpad.cur .shname,.ls[aria-selected=true] .lsn{color:var(--creamtext)}
+.shpad.cur .shname,.ls.cur .lsn,.ps.cur .lsn{color:var(--creamtext)}
 .shtop small,.padd small,.ls .lsl,.mixscale i,.lvl .scale i{font-weight:400!important}
 /* the track list: the machine's name is read, its number and the M and S keys are found by their place */
 .rail .th .n:not(.fill){font-weight:400}
@@ -2471,6 +2486,11 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .arrcard .durbar{height:auto}
 }
 @media (max-width:1900px){.arrcard header .note .gopt{display:none}}
+/* a stepper's number that can be typed (the tempo of a song's row) */
+.stepper .stepnum{box-sizing:border-box;width:4.2ch;height:26px;padding:0 2px;text-align:center;font-size:14px}
+/* the song that goes round: a key beside the arrangement's name, the header keeps its height */
+.songui.lay2.withlib .arrcard>header>.songloop{order:0;height:16px;min-height:16px;padding:0;background:none;box-shadow:none;white-space:nowrap;flex:none}
+.songloop:disabled{opacity:.4}
 /* 0.6 wave 4: COPY / PASTE / CLEAR what (skins/shared/deskWhat.js) */
 /* COPY / PASTE / CLEAR what (deskWhat.js, both editors): the ▾ beside the LCD's COPY CLR PASTE, the dialog's ticks
    grouped PATTERN and KIT, the target tracks, and the Sound page's LFO ⋯ (Machinedrum). The page's tokens (light and
@@ -2521,7 +2541,10 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shelf .shdo{display:inline-flex;align-items:center;gap:6px}
 .shelf .shdo .rowicon{width:14px;height:14px;flex:none}
 .shelf .shsound .rowicon{width:16px;height:16px}
+.shsound .shtop small{overflow:hidden;text-overflow:ellipsis}
 .shelf .shgroup[hidden]{display:none}
+#shclassic{display:flex;align-items:center;gap:12px;margin:0;min-height:var(--shpad);font:500 13px/1.4 var(--sans)}
+#shclassic[hidden],.shpads[hidden]{display:none!important}
 .shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}
 .shtop{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
@@ -2540,12 +2563,64 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shpad.cur svg .on,.shpad.cur svg .off{fill:var(--creamtext)}
 .shelf .shpad.q{box-shadow:inset 0 0 0 2px var(--led)}
 .shpad.q b{animation:blink .5s steps(2) infinite}
+.shelf .shpad.over{box-shadow:inset 0 0 0 2px var(--cream)}
+.shelf .shpad.dragging{opacity:.5}
+#shkits .shpads{position:relative}
+#shname{position:absolute;z-index:2;box-sizing:border-box;min-width:0;padding:4px 5px;font:inherit;text-transform:uppercase}
 .shelf .shpad:disabled{opacity:.45;cursor:default}
 @media (max-width:1420px){.shelf .shdo span{display:none}.shelf .shdo{padding:0 7px}}
 @media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
 @media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
 /* the File key (deskFiles.js) */
 #filekey{min-width:36px}
+/* its small sheet, Export as WAV */
+.wavpop{width:min(440px,calc(100vw - 32px));gap:12px}
+.wavpop[hidden]{display:none}
+.wavpop .libhead{display:flex;align-items:center;justify-content:space-between}
+.wavrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center}
+.wavrow b{font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print2)}
+.wavrow .seg{display:flex;gap:4px}
+.wavrow .seg button{flex:1 1 0;height:30px;padding:0 8px;font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.wavrow .seg button[aria-pressed=true]{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}
+.wavnote{margin:0;font:500 13px/1.4 var(--sans);color:var(--print2)}
+.wavbar{position:relative;height:30px;border-radius:3px;background:var(--ledoff);overflow:hidden}
+.wavbar i{position:absolute;left:0;top:0;bottom:0;background:var(--led);transition:width .2s}
+.wavbar span{position:relative;display:block;text-align:center;font:600 13px/30px var(--mono);color:#fff}
+.wavfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--rule);padding-top:12px}
+.wavfoot>span:first-child{font:500 12px var(--mono);color:var(--print2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wavfoot button{height:32px;padding:0 18px;font:600 12px var(--sans);letter-spacing:.14em;text-transform:uppercase}
+.wavfoot button.go{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}
+@media (prefers-reduced-motion:reduce){.wavbar i{transition:none}}
+/* the mute pads (deskMutes.js): the same strip and height; a machine alone gets one row of tall pads */
+#shmutes{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;min-width:0}
+#shmutes[hidden]{display:none}
+#shmutes.one{grid-template-columns:minmax(0,1fr)}
+#shmutes.one .shpads{grid-template-columns:repeat(16,minmax(0,1fr))}
+#shmutes.one .shpad{height:calc(var(--shpad)*2 + 4px)}
+.shnote{font:500 11px var(--sans);color:var(--print3);white-space:nowrap}
+.shelf .shmute{touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:inset 0 -3px 0 var(--led)}
+.shelf .shmute.mt{background:transparent;color:var(--print3);box-shadow:inset 0 0 0 1px var(--rule)}
+.shmute.mt .shtop small{color:var(--print3)}
+.shmute .shname{color:inherit}
+/* a long name takes two lines: the word that tells two tracks apart (SAW, PULSE) stays readable */
+.shelf #shmutes:not(.one) .shpad{padding:3px 6px 4px}
+#shmutes:not(.one) .shtop,#shmutes:not(.one) .shtop b,#shmutes:not(.one) .shtop small{line-height:12px}
+#shmutes:not(.one) .shname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:11px;white-space:normal;overflow-wrap:anywhere}
+#shmutes.one .shtop b{font-size:15px}
+#shmutes.one .shname{font-size:11px;line-height:13px;white-space:normal;overflow-wrap:break-word;text-overflow:clip}
+.shelf .shmute.under{opacity:.55}
+.shelf .shmute.none:not(.mt):not(.so){background:transparent;color:var(--print3);box-shadow:inset 0 0 0 1px var(--rule)}
+.shmute.none .shname{color:var(--print3)}
+.shelf .shmute.so{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -3px 0 var(--led)}
+.shmute.so .shtop small{color:var(--creamtext)}
+.shelf .shmute.down{transform:translateY(1px)}
+.shelf .shmute.q{box-shadow:inset 0 0 0 2px var(--led)}
+.shmute.q small{color:var(--led)!important}
+@media (max-width:1380px){#shmutes{gap:18px}}
+#rail .railhead .mutekey{box-sizing:border-box;width:28px;height:18px;padding:0;margin-left:auto;display:inline-flex;align-items:center;justify-content:center}
+.ws-seq #rail .railhead .mutekey,.ws-sound #rail .railhead .mutekey,#rail .railhead.tall .mutekey{height:28px}
+#rail .railhead .mutekey+.allon{margin-left:4px}
+#rail .railhead .mutekey[aria-expanded=true]{background:var(--cream);color:var(--creamtext)}
 /* 0.3.5, the Song page's left column by hierarchy (mdDeskSong.js): (a) What plays: the PATTERN | SONG switch, big,
    and one live line from the machine; (b) the song; (c) the palette; (d) the selected row. The mode is lit by what
    the machine reports; the arrangement is framed in red while the song plays, and looks as ever otherwise */
@@ -2662,7 +2737,9 @@ header.top.tf6 #tabs button{min-width:0!important}
 .tempopop .th1 .cap{margin-right:auto;font:600 11px var(--sans,system-ui,sans-serif);letter-spacing:.14em;text-transform:uppercase}
 .tempopop .note{color:var(--print2,inherit);font-size:12px}
 .tempopop .bpmrow{display:flex;align-items:center;gap:8px}
-.tempopop .bpmbig{font:26px var(--pix,monospace);background:var(--lcd);color:var(--ink);padding:6px 10px;border-radius:3px;min-width:6ch;text-align:right}
+.tempopop .bpmbig{font:26px var(--pix,monospace);background:var(--lcd);color:var(--ink);padding:6px 10px;border-radius:3px;width:6ch;box-sizing:content-box;border:0;margin:0;text-align:right}
+.tempopop .bpmbig:focus{outline:1px solid var(--ink);outline-offset:-3px}
+.tempopop .bpmbig:disabled{opacity:.6}
 .tempopop .bpmrow small{font:600 11px var(--sans,system-ui,sans-serif);letter-spacing:.14em;color:var(--print2,inherit)}
 .tempopop button{white-space:nowrap;height:30px;padding:0 10px;font:600 11px var(--sans,system-ui,sans-serif);letter-spacing:.12em;text-transform:uppercase}
 .tempopop button:disabled{opacity:.45;cursor:not-allowed}
@@ -2673,6 +2750,11 @@ header.top.tf6 #tabs button{min-width:0!important}
 .tempopop .tr{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--print2,inherit)}
 .tempopop .tr .ilab{min-width:58px}
 .tempopop .tr .hold{font:11px var(--mono,monospace);color:var(--print3,inherit);margin-left:auto}
+.tempopop .tclick button{display:inline-flex;align-items:center;gap:6px}
+.tempopop .tclick button[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+/* the beats left of a count-in, on the REC key */
+#rec[data-count]{position:relative;color:transparent!important}
+#rec[data-count]::after{content:attr(data-count);position:absolute;inset:0;display:grid;place-items:center;font:22px var(--pix,monospace);color:var(--ink)}
 .tempopop .tsync .tglob{margin-left:auto}
 .tempopop .tsync .seg{display:inline-flex;gap:2px}
 .tempopop .tsync .seg button{padding:0 9px}
@@ -2681,6 +2763,32 @@ header.top.tf6 #tabs button{min-width:0!important}
 .tempopop label.tr{cursor:pointer}
 .tempopop label.tr input{accent-color:var(--led)}
 .tempopop .tnote{font-size:12px;color:var(--print3,inherit);line-height:1.35;border-top:1px solid var(--rule,color-mix(in srgb,var(--print) 25%,transparent));padding-top:7px}
+/* ● waits for the first hit; the Erase key takes the free place beside ▶ */
+.lcdt .lt.rec.armed{animation:blink 1s steps(2) infinite}
+.top .lcdpanel .lcdt #erasekey{visibility:hidden;display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 21px!important;width:21px!important;min-width:0!important;padding:0!important;margin:0!important;aspect-ratio:auto!important}
+.lcdt #erasekey svg{width:15px;height:15px}
+/* its place is kept, so the display does not move when it comes */
+body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
+.lcdt #erasekey.held{background:var(--ink)!important;color:var(--lcd)}
+/* The sounds' window (deskSounds.js): the machine picker's frame, kinds on the left, names on the right */
+.sndicon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sndkey{display:inline-flex;align-items:center;gap:6px}
+.sndkey[aria-expanded=true]{background:var(--cream)!important;color:var(--creamtext)!important}
+.sndpop{grid-template-columns:170px minmax(0,1fr)}
+.sndpop .mf{grid-template-columns:20px 1fr}
+.sndpop .mf[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+.sndpop .mf[aria-pressed=true] span{color:inherit}
+.sndpop .mp-head{align-items:center;gap:12px}
+.sndpop #sndfind{flex:1;min-width:0;height:30px;box-sizing:border-box;padding:0 10px;border:1px solid var(--rule);border-radius:3px;background:var(--lcd);color:var(--ink);font:13px var(--mono)}
+.sndpop #sndfind::placeholder{color:var(--ink);opacity:.6}
+.sndpop .sndgrid{grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;height:min(270px,var(--room,270px));overflow-y:auto;padding:4px;margin:-4px}
+.sndpop .mk b{font:500 13px var(--sans);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sndpop .sndnone{grid-column:1/-1;margin:12px 4px;color:var(--print2)}
+.sndpop .mp-foot{grid-column:1/-1}
+.sndpop .sndend{display:flex;gap:6px}
+.sndpop .sndend button{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;font:600 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.sndpop .sndend button:disabled{opacity:.45}
+.sndpop .sndend kbd{font:400 10px var(--mono);opacity:.7}
 /* I-021: the output meter and volume at the LCD's right end (skins/shared/deskVolume.js) */
 /* I-021: the stereo output meter and volume at the LCD's right end (deskVolume.js), both editors: a column of about 30 px,
    both LCD rows tall, made at the plug-in's first outputLevel message (the panel gets .hasvol then, so the LCD's grid has
@@ -2719,6 +2827,25 @@ header.top.tf6 #tabs button{min-width:0!important}
 .lcdpanel .volf .volzero{left:-3px}
 }
 @media (prefers-reduced-motion:reduce){.lcdpanel .volf .volfill{transition:none}}
+/* MAIN, the last strip of Mix: name, value, the meter beside a fader on the same scale */
+.mainstrip{display:grid;grid-template-rows:16px 24px minmax(64px,1fr);gap:4px;min-height:0;min-width:0;padding:4px 0 4px 8px;box-shadow:inset 1px 0 0 rgba(128,128,128,.35)}
+.mainstrip .mainname{font:600 12px/16px var(--sans);letter-spacing:.08em;color:inherit}
+.mainstrip .mainread{display:grid;place-items:center;font:14px/1 var(--pix);font-weight:400;background:var(--lcd);color:var(--ink);border-radius:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.mainlvl{display:grid;grid-template-columns:11px 32px minmax(0,1fr);gap:4px;min-height:0;margin:9px 0}
+.mainmeter{display:flex;gap:1px}
+.mainmeter>i{position:relative;flex:1;background:var(--ink);border-radius:1px;overflow:hidden}
+.mainmeter s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd);transition:height .25s linear}
+.mainstrip.clip .mainmeter>i{box-shadow:inset 0 4px 0 var(--lcd)}
+.mainlvl .fader.mainfader{margin:0!important;height:auto!important;min-height:0;width:100%}
+.mainscale{position:relative}
+.mainscale i{position:absolute;left:0;transform:translateY(50%);font:500 10px/1 var(--mono);font-style:normal;color:inherit;opacity:.65}
+/* a track's own level, left of its fader's cap: MAIN's colours, the whole height of the fader */
+.tmtr{display:none;position:absolute;left:calc(50% - 17px);top:0;bottom:0;width:3px;background:var(--ink);border-radius:1px;overflow:hidden;pointer-events:none}
+body.tmeters .tmtr{display:block}
+.tmtr s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd)}
+/* a narrow window: a strip keeps the name of its machine and gives up the family */
+.strip .tnm em,.strip6 .mc em{font-style:normal}
+@media (max-width:1420px){.strip .tnm em,.strip6 .mc em{display:none}}
 /* I-022: the field over a value box while a value is typed (deskValueEdit.js): the LCD's ink on the LCD's ground, over the
    box it edits; refused input shows in the record colour until the next key */
 .vedit{position:fixed;z-index:9000;box-sizing:border-box;margin:0;padding:0 6px;border:1px solid var(--ink);border-radius:3px;background:var(--lcd);color:var(--ink);font:600 13px var(--mono);text-align:center;outline:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
@@ -2801,12 +2928,12 @@ html[data-tt=acc] #seq .st:not(.on),html[data-tt=swg] #seq .st:not(.on),html[dat
 .lb:hover .vl~.kvl,.lb.vsel .vl~.kvl{visibility:hidden}
 
 /* I-039: the marks on an arrangement cell (tempo, mutes, transpose): the words in the small line when every cell has room for them
-   (SongMarks.fit puts .rmkwide on the grid), else short letter codes (B M ± T) in the same line; the cell keeps its height either way */
+   (SongMarks.fit puts .wide on the cell's line), else short letter codes (B M ± T) in the same line; the cell keeps its height either way */
 .scell .rmk{font-style:normal;cursor:pointer}
 .scell .rmk .rt{display:none}
 .scell .rmk .rg{letter-spacing:-.6px}
-.slotgrid.rmkwide .rmk .rt{display:inline}
-.slotgrid.rmkwide .rmk .rg{display:none}
+.scell small.wide .rmk .rt{display:inline}
+.scell small.wide .rmk .rg{display:none}
 .scell small{white-space:nowrap}
 
 /* 0.8 (L4): the Control page's learn lines. The mapping count and the engine's pause sit under the matrix header, what a mapping
@@ -2865,7 +2992,7 @@ body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.l
 
 /* Machinedrum Mix: the row names and the fader's scale stand once, at the left; a strip shows its numbers alone. The
    column has the strip's own rows and gaps, so a name is always beside its row */
-.mixpanel .strips{grid-template-columns:46px repeat(16,minmax(0,1fr))}
+.mixpanel .strips{grid-template-columns:46px repeat(16,minmax(0,1fr)) 80px}
 .mixpanel .strip,.mixpanel .mixlab{display:grid;gap:4px;min-height:0;grid-template-rows:16px 24px minmax(64px,1fr) repeat(5,22px) 22px 24px;padding:4px 3px;align-content:stretch}
 .mixlab b{align-self:center;font:600 11px/1 var(--sans);letter-spacing:.08em;color:var(--print2);cursor:default}
 .mixpanel .strip .top2{gap:3px}
@@ -2884,3 +3011,10 @@ body.learn #play.learnt,body.learn #rec.learnt,body.learn #patPrev.learnt,body.l
 .mixpanel .strip .mrow .ms{flex:1 1 0;min-width:0}
 /* LEARN takes the routing values, not the level (the plug-in's learn has no target for it) */
 body.learn .fader[data-g="lev"]{outline:0;cursor:ns-resize}
+/* the shelf open: the step rows give the height, the lock parameters' keys and their lane keep theirs */
+:root.shelfopen{--row:clamp(14px,calc((var(--pvh,100vh) - 470px) / 16 - 3px),40px)!important}
+/* a low window: the lock parameters' keys keep 17 px (alignLock) and their block scrolls */
+#rail #chips{overflow-y:auto;scrollbar-width:none}
+#rail #chips .pk{min-height:17px;line-height:1}
+.mp-aud.idle{opacity:.6}
+.sg>div.sgabout{display:flex;align-items:center;gap:12px}

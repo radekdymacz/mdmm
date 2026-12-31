@@ -10,9 +10,13 @@ Click a track in the drawing to select its strip. The lines under the drawing sa
 ## THE MIXER
 <!-- rows: MM-276 @9c50c8 -->
 
-Each strip holds, from the top: the sound's trim values (AMP VOL, DIST, DSND), PAN, the big LEVEL fader with its number, the buses the track sends to, the input, and the **M** and **S** keys. Double-click the LEVEL fader to set it to 100, the level a new track starts at. That is one undo step.
+Each strip holds, from the top: **VOL**, **PAN**, **DRIVE** (the machine's DIST) and **DELAY** (its DSND), the big LEVEL fader with its number, the buses the track sends to, the input, and the **M** and **S** keys. Double-click the LEVEL fader to set it to 100, the level a new track starts at. That is one undo step.
 
 The output keys **AB**, **CD** and **EF** on a strip choose the buses the track feeds. A lit key means the track sends to that bus. A track can feed more than one bus.
+
+With our own engine a thin bar beside each fader shows the level of that track. With a ROM there is no such bar.
+
+The last strip, **MAIN**, is the output volume of the editor, with its meter. Double-click its fader for 0 dB. It is not a value of the machine.
 
 Tracks add into a bus in track order. An effect on a bus therefore hears only the tracks before it.
 

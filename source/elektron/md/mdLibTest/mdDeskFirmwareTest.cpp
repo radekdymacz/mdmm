@@ -3034,7 +3034,7 @@ namespace
 		rig.runUntil([&] { return m.playhead() == 1; }, 3000);
 		rig.page(R"({"op":"liveErase","t":13,"on":true,"i":9,"id":4})");
 		check(resultOk(rig), "liveErase with i on: track 14 selected, then EXIT/NO and knob B");
-		// the page's word every 250 ms while Delete is held, to step 9
+		// the page's word every 250 ms while the key is held, to step 9
 		while(m.playhead() != 9)
 		{
 			rig.run(100);

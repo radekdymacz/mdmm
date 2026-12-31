@@ -97,11 +97,31 @@ namespace deskCore
 			return fromJson(_doc.find("tracks"), _doc.find("mutes"), _count, _errors, _path);
 		}
 
-		// The message the page takes: {"type":"solo","tracks":[...],"mutes":[...]}
-		inline json::Value message(const SoloMemo& _s)
+		// Bit n: track n
+		inline uint32_t maskOf(const std::vector<int>& _tracks)
+		{
+			uint32_t m = 0;
+			for(const auto t : _tracks)
+				m |= 1u << t;
+			return m;
+		}
+
+		// soloSet to a machine that keeps the solo itself. "elsewhere": it is on the other machine, nothing here is heard.
+		template<typename Machine>
+		void hand(Machine& _machine, const SoloMemo& _s, const json::Value& _message)
+		{
+			const auto* elsewhere = _message.find("elsewhere");
+			if(_machine.solos())
+				_machine.solo(!_s.empty() || (elsewhere && elsewhere->isBool() && elsewhere->asBool()), _s.tracks, _s.mutes);
+		}
+
+		// The message the page takes: {"type":"solo","tracks":[...],"mutes":[...],"byEngine":true}. byEngine: the machine keeps
+		// the solo beside its mutes, so the page mutes nothing for it.
+		inline json::Value message(const SoloMemo& _s, const bool _byEngine)
 		{
 			auto v = toJson(_s);
 			v.set("type", "solo");
+			v.set("byEngine", _byEngine);
 			return v;
 		}
 	}

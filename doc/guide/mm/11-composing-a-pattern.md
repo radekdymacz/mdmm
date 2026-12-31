@@ -59,7 +59,7 @@ Rotates made while [⌥] stays down are one undo step. Let go of [⌥] and the n
 
 The icons **Copy**, **Clear** and **Paste** over the roll act on the selected track. With no steps selected they act on the page shown (see "Track page copy"). With steps selected they act on the selection (see "Note copy").
 
-NOTE: The machine also has a GRID RECORDING state. When the machine is stopped, **●** on the LCD turns it on, and the machine's own trig keys write steps. The editor reads the steps back. You do not need it to write notes. With the HW MIDI engine the editor cannot switch the recording modes, because the Monomachine has no MIDI message for RECORD. Press RECORD on the machine.
+NOTE: The machine also has a GRID RECORDING state. With the machine's own operating system, **Grid record** in the play key's menu turns it on while the machine is stopped, and the machine's own trig keys write steps. The editor reads the steps back. You do not need it to write notes. With the HW MIDI engine the editor cannot switch the recording modes, because the Monomachine has no MIDI message for RECORD. Press RECORD on the machine.
 
 ## LIVE RECORDING
 <!-- rows: MM-179 MM-180 MM-181 @ef0b73 -->
@@ -67,7 +67,7 @@ NOTE: The machine also has a GRID RECORDING state. When the machine is stopped, 
 Live recording records the notes you play while the pattern runs.
 
 1. Select a synth track.
-2. Press {key:record}. The machine starts to play and to record. While the machine already plays, you can also click **●** on the LCD.
+2. Press {key:record}. The machine starts to play and to record. You can also click **●** on the LCD.
 3. Play the computer keys: the white keys A to L and the black keys W E T Y U O P. Z and X move the octave, C and V the velocity.
 4. Press {key:record} again, or click **●**, to stop recording.
 

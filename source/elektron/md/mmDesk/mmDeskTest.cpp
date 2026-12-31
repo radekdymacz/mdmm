@@ -9,6 +9,7 @@
 
 #include "deskCore/deskContract.h"
 #include "deskCore/deskKinds.h"
+#include "deskCore/deskSounds.h"
 #include "deskHost/deskHost.h"
 
 #include "elektronData/mmCommands.h"
@@ -16,6 +17,7 @@
 #include "elektronData/sysex7bit.h"
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mmJson.h"
+#include "elektronData/mmLayers.h"
 #include "elektronData/mmValidate.h"
 #include "elektronData/mmWave.h"
 #include "elektronData/syxImport.h"
@@ -810,6 +812,11 @@ namespace
 			};
 			m.recording = 0;
 			run(50);
+			check(keysOf(R"({"op":"record","mode":"live","t":2,"vel":100,"pitch":12})") == std::vector<K>{K::LiveRecord} && lastResult().find("ok")->asBool(),
+				"First hit starts: RECORD + PLAY");
+			check(!notes.empty() && notes.back() == std::array<uint8_t, 3>{2, 60, 100}, "and right behind it the note that was played");
+			msg(R"({"op":"noteOff","t":2,"pitch":12})");
+			notes.clear();
 			check(keysOf(R"({"op":"record","mode":"step","t":2})") == std::vector<K>{K::Track3, K::StepRecord} && lastResult().find("ok")->asBool(),
 				"step from off: TRACK 3, then STOP held + RECORD");
 			check(keysOf(R"({"op":"stepKey","key":"right"})").empty() && !lastResult().find("ok")->asBool(), "a step key refused until the machine is in it");
@@ -1306,6 +1313,43 @@ void sixteenTracks()
 	const auto* const mutes = machine.find("mutes");
 	const auto* const more = mutes ? mutes->find("more") : nullptr;
 	check(more && more->asNumber() == 4, "T9 muted on the machine: bit 2 of mutes.more");
+}
+
+// A pattern that the machine changed to by itself is asked for when the telemetry shows it, not at the next look (a second).
+void patternOfTelemetry()
+{
+	std::puts("our own engine: the pattern in the telemetry is asked for at once");
+	double now = 0;
+	int asked = 0;
+	mmDesk::Desk::Port port;
+	port.device.nowMs = [&] { return now; };
+	port.device.sendSysex = [&](const Bytes& _b) { asked += _b == ed::mmStatusRequest(ed::MmStatus::Pattern); };
+	port.toPage = [&](const Value& v) { g_published.push_back(v); };
+	mmDesk::Desk d(port, mmDesk::emulatorProfile());
+	auto tel = screen(mmDesk::Screen::Main);
+	tel.running = true;
+	tel.pattern = 0;
+	d.onTelemetry(tel);
+	d.setProbe(mmDesk::Desk::Probe::Running);
+	for(const auto param : {0x01, 0x02, 0x04})
+		d.onDeviceSysex({0xf0, 0, 0x20, 0x3c, 3, 0, 0x72, static_cast<uint8_t>(param), 0, 0xf7});
+	const auto run = [&](const double _ms)
+	{
+		for(const double end = now + _ms; now < end; now += 10)
+		{
+			d.onTelemetry(tel);
+			d.tick();
+		}
+	};
+	run(2000);
+	const int before = asked;
+	d.onTelemetry(tel);
+	check(asked == before, "the same pattern: nothing asked");
+	tel.pattern = 3;
+	d.onTelemetry(tel);
+	check(asked == before + 1, "another pattern: asked in the same look");
+	d.onTelemetry(tel);
+	check(asked == before + 1, "and once");
 }
 
 // B-027: a value budget or a preceding dump can keep a live edit in the stream longer than the
@@ -2738,6 +2782,69 @@ void revertTrack()
 	check(!run(R"({"op":"revertTrack","k":7,"t":2})").errors.empty(), "a slot not read yet is refused");
 }
 
+// soundPut: a finished sound of the host's (deskSounds.h) onto a track, T7-T16 of our own engine too
+void soundPut()
+{
+	std::printf("soundPut: a finished sound onto a track\n");
+	using Sounds = deskCore::Sounds<ed::MmKit>;
+	check(!mmDesk::MmModel::catalogue().find("sounds"), "no sounds without a host that gives them");
+	ed::MmKit from;
+	from.machines[3] = 8;
+	for(size_t pg = 0; pg < 7; ++pg)
+		for(size_t i = 0; i < 8; ++i)
+			from.tracks[3].pages[pg][i] = static_cast<uint8_t>(40 + pg + i);
+	Sounds::provide([from] { Sounds::List l; l.kits = {from}; l.sounds = {{"DEEP 4", "fm", "FM static", "FM+STAT", 0, 3, 99}}; return l; });
+	const auto catalogue = mmDesk::MmModel::catalogue();
+	const auto* list = catalogue.find("sounds");
+	check(list && list->asArray().size() == 1 && list->asArray()[0].find("kind")->asString() == "fm", "the catalogue names them");
+	const auto hex = list->asArray()[0].find("values")->asString();
+	check(hex.size() == 112 && hex.substr(0, 4) == "2829" && hex.substr(26, 2) == "63" && hex.substr(110) == "35", "and their values, with the list's VOL");
+	ed::MmKit k;
+	k.position = 7;
+	k.name = {'K', 0};
+	for(size_t t = 0; t < 6; ++t)
+	{
+		k.machines[t] = 1;
+		k.levels[t] = static_cast<uint8_t>(90 + t);
+		k.trigPos[t] = ed::MmKit::g_noTrigPos;
+	}
+	ed::mmAddLayers(k);
+	mmDesk::Documents docs;
+	docs.working = mmDesk::WorkingKit{k};
+	mmDesk::EditContext plays;
+	plays.currentKit = 7;
+	const auto run = [&](const char* _json)
+	{
+		mmDesk::Clipboard clip;
+		return mmDesk::apply(docs, *ed::json::parse(_json), clip, plays);
+	};
+	auto pages = from.tracks[3].pages;
+	pages[1][5] = 99;
+	for(const auto t : {2, 13, 21})
+	{
+		const auto r = run((R"({"op":"soundPut","k":7,"t":)" + std::to_string(t) + R"(,"n":0})").c_str());
+		check(r.errors.empty() && r.changes.size() == 1 && r.note.find("DEEP 4 (FM static)") != std::string::npos, "one change of the kit that plays");
+		if(r.changes.empty())
+			continue;
+		const auto& after = std::get<mmDesk::WorkingKit>(r.changes[0].after).kit;
+		const auto& part = t < 6 ? after : after.more[ed::mmLayerOf(t)];
+		const auto& was = t < 6 ? k : k.more[ed::mmLayerOf(t)];
+		const auto at = t < 6 ? static_cast<size_t>(t) : ed::mmLayerTrack(t);
+		check(part.machines[at] == 8 && part.tracks[at].pages == pages, "its machine and seven pages, the VOL from the list");
+		check(part.levels == was.levels && part.routing == was.routing && part.assignPage == was.assignPage, "the track keeps its LEVEL, outputs and assign rows");
+		check((t < 6) == (after.more == k.more), "only that track's layer changes");
+	}
+	check(!run(R"({"op":"soundPut","k":7,"t":2,"n":1})").errors.empty(), "a sound that is not there is refused");
+	check(!run(R"({"op":"soundPut","k":7,"t":8,"n":0})").errors.empty(), "a MIDI track is refused");
+	const auto isTrial = [](const char* _op)
+	{
+		const auto* c = mmDesk::MmModel::commands().find(_op);
+		return c && c->core == deskCore::CoreOp::Trial;
+	};
+	check(isTrial("trialBegin") && isTrial("trialEnd"), "the sounds tried are a trial of the core, as the Machinedrum's machines");
+	Sounds::provide({});
+}
+
 // P6: the Control workspace's LFOs run in the plug-in on the machine's steps (deskCore's ModEngine,
 // as the Machinedrum's): a link moves a kit value by CC, the page gets the source values, and
 // nothing of it is an edit or an undo step.
@@ -2812,7 +2919,10 @@ void modulators()
 	msg(R"({"op":"soloSet","id":2,"tracks":[4,1],"mutes":[0,7]})");
 	check(last("result")->find("ok")->asBool() && saved.find("solo") && list(saved.find("solo"), "tracks") == std::vector<int>{1, 4}
 		&& list(saved.find("solo"), "mutes") == std::vector<int>{0, 7} && sources(saved) == 1, "soloSet: kept with the project, sorted, the modulators beside it");
-	msg(R"({"op":"soloSet","id":3,"tracks":[1,12]})");
+	msg(R"({"op":"soloSet","id":3,"tracks":[4,12,21],"mutes":[13]})");
+	check(last("result")->find("ok")->asBool() && list(saved.find("solo"), "tracks") == std::vector<int>{4, 12, 21}, "T7 to T16 are kept with the solo too");
+	msg(R"({"op":"soloSet","id":3,"tracks":[4,1],"mutes":[0,7]})");
+	msg(R"({"op":"soloSet","id":3,"tracks":[1,22]})");
 	check(!last("result")->find("ok")->asBool() && list(saved.find("solo"), "tracks") == std::vector<int>{1, 4}, "a track out of range changes nothing");
 	msg(R"({"op":"modSet","id":4,"doc":{"schema":"mm-desk/modulators","version":1,"sources":[],"links":[]}})");
 	check(sources(saved) == 0 && list(saved.find("solo"), "tracks") == std::vector<int>{1, 4}, "a modulator change keeps the solo in the setup");
@@ -4224,10 +4334,12 @@ int main(const int _argc, char** _argv)
 	watchSteps();
 	kitAsLoaded();
 	revertTrack();
+	soundPut();
 	kitAfterPatternDump();
 	kitAfterPatternDump(9);
 	workingKitWaitsForStream();
 	sixteenTracks();
+	patternOfTelemetry();
 	workingKitWaitsForParameterLayer();
 	kitRenameUndoSendsStoredNameBytes();
 	kitPickRules();

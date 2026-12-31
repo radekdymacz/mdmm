@@ -4,9 +4,11 @@
    on top (mdDeskGenUi.js). pc() and the LFO shapes are the value box and the shape icons every page uses. */
 
 /* ===== Sound ===== */
+/* a value's full name (shared/deskValueNames.js) */
+function valueName(g, n, t, f) { return ValueNames.of(false, f ? { echo: "CTR-RE", gate: "CTR-GB", eq: "CTR-EQ", dyn: "CTR-DX" }[f] : V.tracks[t ?? S.sel]?.m, n, { syn: 0, fx: 8, rt: 16 }[g] ?? 0); }
 function pc(g, n, { t, f, color, unit } = {}) {
 	if (!n) return `<div class="pc empty" aria-hidden="true"></div>`;
-	const partner = t == null && S.ws === "sound" ? CLIP[g + ":" + n] : null, tip = partner ? ` data-clip="${partner}" title="Works with ${partner}: the Machinedrum joins the two with a clip"` : "";
+	const partner = t == null && S.ws === "sound" ? CLIP[g + ":" + n] : null, full = valueName(g, n, t, f), tips = [full, partner && `Works with ${partner}: the Machinedrum joins the two with a clip`].filter(Boolean), tip = (partner ? ` data-clip="${partner}"` : "") + (tips.length ? ` title="${tips.join("\n")}"` : "");
 	return `<div class="pc"${tip} role="slider" tabindex="0" aria-label="${n}" aria-valuemin="0" aria-valuemax="127" data-g="${g}" data-n="${n}"${t != null ? ` data-t="${t}"` : ""}${f ? ` data-f="${f}"` : ""}${color ? ` style="--pc:${color}"` : ""}><span>${n}</span>${unit ? `<i class="pu" data-unit="${unit}"></i>` : ""}<b></b></div>`;
 }
 function shapeIcon(i, inv) { const pts = Array.from({ length: 25 }, (_, k) => { const x = k / 24; return [(x * 26 + 1).toFixed(1), (11 - 7 * shape(i, x, inv)).toFixed(1)]; }); return `<svg width="28" height="22" viewBox="0 0 28 22" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points="${pts.map(p => p.join(",")).join(" ")}"/></svg>`; }
@@ -68,7 +70,7 @@ function renderSound() {
 	setClips(tr);
 	const [syn, fxrt] = sndGroups(tr);
 	[...syn, ...fxrt].forEach(x => { x.plot = sndScreen(x.ed, tr, at, x.knobs.map(n => n.replace(/^SYN·/, ""))); });
-	if (!syn.length) syn.push({ key: "syn", title: "Synthesis", g: "syn", knobs: [], n: 0, w: 8, body: `<p class="sgabout">${about(tr.m, Cat) || "This machine has no synthesis knobs."}</p>` });
+	if (!syn.length) syn.push({ key: "syn", title: "Synthesis", g: "syn", knobs: [], n: 0, w: 8, body: `<div class="sgabout">${tr.m === "GND-EMPTY" ? SoundPick.emptyKey() : ""}<span>${about(tr.m, Cat) || "This machine has no synthesis knobs."}</span></div>` });
 	else if (!syn.some(x => x.plot)) syn.about = about(tr.m, Cat);
 	const lfoTip = "SPD DEPTH SHMIX are LFOS LFOD LFOM on the Machinedrum's ROUTING page; the shapes, the target and UPDTE are its LFO page";
 	const shapeRow = sl => `<div class="kv" data-lgf="${sl}"><span class="mono">${sl}</span><div class="shapes">${(V.os === "X.14" ? SHAPES_X14 : SHAPES).map((n, i) => `<button data-slot="${sl}" data-shape="${i}" aria-pressed="${l[sl] === i}" title="${n}${sl === "SHP2" ? ", inverted" : ""}" aria-label="${sl} ${n}">${shapeIcon(i, sl === "SHP2")}</button>`).join("")}</div></div>`;
@@ -87,7 +89,7 @@ function renderSound() {
 			body: `<div class="sgsel pair"><label title="Mute group: this track's trig mutes the chosen track, as open and closed hihats.">Mute${relSel("mg", "muteGroup", "mutes")}</label>
 			<label title="Trig group: this track's trig also trigs the chosen track. Trig relations do not chain.">Trig${relSel("tg", "trigGroup", "trigs")}</label></div>` }];
 	$("#main").innerHTML = `<div class="snd mutating">
-  <div class="sndhead">${machButton(tr)}${tonalSwitch(tr)}
+  <div class="sndhead">${machButton(tr)}${SoundPick.key()}${tonalSwitch(tr)}
    <div class="genband mutband" id="mutband" title="The groups follow the sound's path: synthesis, effects, routing, then the LFO and the track's relations. Drag a dot or a box; hold Alt to move the same knob on every track (Control All).">${mutStripHtml()}</div>${SecKeys.html()}</div>
   ${sgRow(syn, "synrow", color)}
   ${sgRow(fxrt, "fxrow", color)}

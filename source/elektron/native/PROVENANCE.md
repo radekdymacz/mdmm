@@ -27,6 +27,9 @@ Machinedrum track is heard from the next step (the original: one step later), an
 of the pattern on both machines (the original Machinedrum: until its last step). `stageMutes(mask, true)` holds a song row's
 mutes until its pattern begins.
 
+STOP with a pattern waiting behind the one that plays: our machines stay on the one that played, and a chain goes on from it with
+the next PLAY. The Machinedrum's own STOP key changes to the waiting pattern (`gapProbesFirmwareTest w12stop`); its MIDI Stop doesn't.
+
 ## The original machines' data: three folders of their own
 
 Each is made by a script, is **not under GPL-3.0**, has its own `LICENCE.md` that says under what terms it is here, goes

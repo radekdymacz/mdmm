@@ -85,10 +85,10 @@ for a, b in HONEST:
 APP = ['mdDeskApp.js', 'mdDeskSoundGroups.js', 'mdDeskTop.js', 'mdDeskSeq.js', 'mdDeskSound.js', 'mdDeskEditors.js', 'mdDeskMix.js',
        'mdDeskSampler.js', 'mdDeskSong.js', 'mdDeskPicker.js', 'mdDeskControl.js', 'mdDeskGenUi.js', 'mdDeskLaneTools.js', 'mdDeskComforts.js', 'mdDeskSelect.js', 'mdDeskRom.js', 'mdDeskDrive.js', 'mdDeskTransport.js',
        'mdDeskGestures.js', 'mdDeskRender.js']
-SCRIPTS = ['deskModal.js', 'deskMenu.js', 'deskTransport.js', 'deskCaps.js', 'deskBoot.js', 'deskSyx.js', 'deskBridge.js', 'deskDrop.js',
+SCRIPTS = ['deskModal.js', 'deskMenu.js', 'deskTransport.js', 'deskSounds.js', 'deskCaps.js', 'deskBoot.js', 'deskSyx.js', 'deskBridge.js', 'deskDrop.js',
            'deskZoom.js', 'deskAbout.js', 'deskCpu.js', 'deskVolume.js', 'deskTopFit.js', 'deskTrig.js', 'deskDocs.js', 'deskOverlay.js', 'mdDeskModel.js', 'deskGen.js',
            'mdDeskGen.js', 'deskGenBar.js', 'deskLaneShapes.js', 'deskSoundLayout.js',
-           'deskKeys.js', 'deskKeyView.js', 'deskSongSlots.js', 'deskWhat.js', 'deskBeat.js', 'deskFiles.js', 'deskShelf.js', 'mdDeskKeys.js', 'mdDeskMod.js', 'deskTogglePaint.js', 'deskSelect.js', 'deskValueEdit.js'] + APP + ['mdDeskLive.js', 'mdDeskLibrary.js', 'mdDeskWhat.js', 'deskGlobal.js', 'mdDeskGlobal.js', 'deskAudio.js', 'mdDeskAudio.js',
+           'deskKeys.js', 'deskKeyView.js', 'deskSongSlots.js', 'deskWhat.js', 'deskValueNames.js', 'deskWords.js', 'deskBeat.js', 'deskFiles.js', 'deskMutes.js', 'deskShelf.js', 'mdDeskKeys.js', 'mdDeskMod.js', 'deskTogglePaint.js', 'deskSelect.js', 'deskValueEdit.js'] + APP + ['mdDeskLive.js', 'mdDeskLibrary.js', 'mdDeskWhat.js', 'deskGlobal.js', 'mdDeskGlobal.js', 'deskAudio.js', 'mdDeskAudio.js',
            'deskAudioSelfTest.js', 'mdDeskSelfTest.js', 'deskJourney.js', 'mdDeskJourneys.js']
 for f in APP:
     assert os.path.exists(SK + f), 'APP lists %s, which is not in skins/mdStudio/' % f

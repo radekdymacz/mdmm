@@ -38,8 +38,8 @@ const SHAPES_X14 = [...SHAPES, "Reversed linear decay", "Reversed exp decay", "S
 
 /* ===== State (P6): the UI's own store here; the machine's data is the view V (mdDeskModel.js,
    deriveView), a value replaced on every document ===== */
-const S = { ws: "seq", sel: 0, lane: "FLTF", page: 0, viewAll: true, follow: false, step: -1, soloSet: new Set(), userMutes: new Set(),
-	songSel: 0, bank: 0, songZoom: "fit", smpSlot: "RAM1", chopTrack: null, capture: {}, keepFx: true, plate: "mk1", tt: "trig" };
+const S = { ws: "seq", sel: 0, lane: "FLTF", page: 0, viewAll: true, follow: false, step: -1, soloSet: new Set(), userMutes: new Set(), soloByEngine: false, soloAway: false /* the solo is on the other machine (a page with both) */,
+	songSel: 0, bank: 0, songZoom: "fit", smpSlot: "", chopTrack: null, capture: {}, keepFx: true, plate: "mk1", tt: "trig" };
 S.ctl = { learn: false, learnT: null, sel: null, selT: null, addT: 1 };
 /* MIDI mapping (the CONTROL key in Setup and LEARN) is hidden until the plug-in's learn document says
    "enabled" (mdmm::midiMappingEnabled, deskHost.h). Off: no CONTROL key, no LEARN key, the keys do nothing. */
@@ -64,7 +64,7 @@ function grabPointer(el, e) { try { el.setPointerCapture(e.pointerId); } catch (
    and ended where it comes up; every edit sent meanwhile belongs to it. What the pointer holds is Held, below. */
 const Gesture = (() => {
 	let id = 0;
-	return { begin() { id = Bridge.gesture(); return id; }, end() { id = 0; }, get id() { return id; } };
+	return { begin() { id = Bridge.gesture(); return id; }, end() { id = 0; }, within(g, f) { const was = id; id = was || g; try { return f(); } finally { id = was; } }, get id() { return id; } };
 })();
 /* What the pointer (or a run of keys) holds: one value {kind, ...} in one slot, or null. A handler begins its
    own kind (replacing whatever was held), replaces it as it moves (with) and ends only its own (end). The
@@ -114,7 +114,7 @@ function onResult(r) {
 	/* B-051: refused because the machine's MIDI base channel is OFF: the notice offers the fix (base channel 1-4) */
 	if (!r.ok && r.errors && r.errors.length && /MIDI base channel is OFF/.test(r.errors[0])) noChannel(r.errors[0]);
 	else if (!r.ok && r.errors && r.errors.length) showLastError(r.errors);	/* once: the error line, not a toast too */
-	else if (r.note) toast(r.note);
+	else if (r.note) toast(UndoWords.note(r));
 }
 /* The kit parameter index 0-23. With the group (syn, fx, rt) it is looked up in that page only: some
    machines have a synthesis parameter with a routing parameter's name (DIST), and the Mix DIST box must
@@ -147,7 +147,7 @@ function clearStep(t, s) { return [...V.locks].filter(([k, m]) => +k.split(":")[
 function trigOffWrites(t, s) { return [[["tracks", t, "acc", s], false], [["tracks", t, "slide", s], false], [["tracks", t, "swing", s], false], ...clearStep(t, s)]; }
 function params(t) { const p = pages(V.tracks[t].m, Cat); return [...names(p.s), ...names(p.e), ...names(p.r)]; }
 function grp(t, p) { const x = V.tracks[t]; return p in x.syn ? x.syn : p in x.fx ? x.fx : x.rt; }
-function audible(t) { const any = V.tracks.some(x => x.solo); return any ? V.tracks[t].solo : !V.tracks[t].mute; }
+function audible(t) { if (S.soloAway) return false; const any = V.tracks.some(x => x.solo); return any ? V.tracks[t].solo : !V.tracks[t].mute; }
 function clamp(v, a = 0, b = 127) { return Math.max(a, Math.min(b, v)); }
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 let toastT; function toast(m) { const e = $("#toast"); e.textContent = m; toastAt(e); e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 2800); }
@@ -168,6 +168,7 @@ const kitName = k => "K" + String(k + 1).padStart(2, "0") + " " + (V.kitNames[k]
 /* TX LED: lit while the desk has an edit on the wire (machine.desk.tx), and briefly for every command. */
 let txT; function tx() { const l = $("#txled"); if (!l) return; l.classList.add("on"); clearTimeout(txT); txT = setTimeout(syncTx, 90); }
 /* P7: the sync slot on LCD line 2 (fixed width): SEND while an edit is on its way, SYNC when the machine shows them all */
+let readAt = 0;	/* a read of a few seconds is over before anyone needs its count: shown from the fifth second on */
 function syncTx() {
 	const l = $("#txled"), t = $("#synct"), f = $("#syncf"); if (!l) return;
 	/* the machine follows an external clock (in a DAW: the host's tempo and transport, set by the plug-in) */
@@ -175,7 +176,8 @@ function syncTx() {
 	/* the slot by priority: the background read of the library (READ n/m and its bar), then SEND, HOST, SYNC */
 	const link = DeskTransport.linkSlot();
 	const left = (machineState().desk || {}).loading || 0, done = Object.keys(Docs.patterns).length + Object.keys(Docs.kits).length + Object.keys(Docs.songs).length;
-	const reading = left > 0 && V.input;
+	readAt = left > 0 && V.input ? readAt || Date.now() : 0;
+	const reading = readAt > 0 && Date.now() - readAt > 5000;
 	if (f) { f.classList.toggle("read", reading); f.style.setProperty("--rf", reading ? (done / (done + left)).toFixed(3) : 0); }
 	l.classList.toggle("on", V.tx); if (t) t.textContent = reading ? `${done}/${done + left}` : V.tx ? "Send" : link ? link.text : host ? "Host" : "Sync";
 	if (f && reading) f.title = "Reading the machine's patterns, kits and songs in the background: edit away, the library fills in";
@@ -188,7 +190,7 @@ function setKitState(st) {
 	s.title = (st === "edited" ? "Kit edits are not saved on the machine. They are kept in the DAW project." : st === "clean" ? "The kit matches its saved slot on the machine." : "Not known yet")
 		+ (V.kitSource === "memory" ? " Read from the machine's memory." : "");
 }
-function syncUndoCounts() { const u = $("#undon"), r = $("#redon"); if (u) u.textContent = V.undoCount || ""; if (r) r.textContent = V.redoCount || ""; }
+function syncUndoCounts() { const u = $("#undon"), r = $("#redon"); if (u) u.textContent = V.undoCount || ""; if (r) r.textContent = V.redoCount || ""; UndoWords.tips($("#undo"), $("#redo")); }
 /* Commands at the gesture (P6): a control that changed a kit value sends that value; nothing is
    compared with an earlier copy. */
 function sendParam(t, g, n, v) {
@@ -240,12 +242,13 @@ function sendControl(el, v) {
 function sendLevel(t, v) { cmd("level", { k: V.kit, t, v }, "lev:" + t, [[["tracks", t, "level"], v]]); }
 function goPattern(p) {
 	p = (p + 128) % 128;
-	if (p === V.pat && V.queued == null) return;
+	if (p === V.pat && V.queued == null) { chainEnd(); return; }
 	cmd("select", { p });
 }
 function saveKit() { cmd("saveKit"); }
 /* Undo: right after New beat or Duplicate it also goes back to the pattern before (deskBeat.js) */
 function undoLast() { if (!Beat.undo()) cmd("undo"); }
+function redoLast() { if (!Beat.redo()) cmd("redo"); }
 /* The plug-in asks before a command would lose something (P6: one protocol, the plug-in's): its
    message, its alternatives, its confirm button, Cancel. Confirm sends the command again with force; an
    alternative ("Save and load") sends its first commands, each when the one before was taken, then the same;
@@ -333,11 +336,23 @@ function secAction(kind) {
 
 /* ===== The track keys (rail and Mix): mute, solo, select ===== */
 /* the machine's mute of track i (shown at once: the machine's mutes, and the track's while no solo holds) */
-function setMute(i, on) { const w = [[["mutes", i], on]]; if (!S.soloSet.size) w.push([["tracks", i, "mute"], on]); cmd("mute", { t: i, on }, undefined, w); }
+function setMute(i, on) { const w = [[["mutes", i], on]]; if (!S.soloSet.size || S.soloByEngine) w.push([["tracks", i, "mute"], on]); cmd("mute", { t: i, on }, undefined, w); }
 /* Solo is the page's idea (mdDeskModel.js, soloTo / muteTo / soloWrites, as the MM page): it mutes every other
    track on the machine; the user's mutes are the machine's when the first solo begins, M edits only them
    during a solo, and the last solo let go gives them back to the machine. */
 function applySolo() { for (const [i, on] of soloWrites(S, V.mutes, soloKeep())) setMute(i, on); }
+/* a playing song's row brings its own mutes: they become the user's (soloRow), and the solo goes on as soon as the machine says
+   them (soloHold). Our own engine keeps the solo beside the mutes and needs neither (S.soloByEngine) */
+let soloRowAt = -1, soloSaid = "", soloLater = 0;
+function soloRow(row) {
+	if (row === soloRowAt) return;
+	soloRowAt = row; const r = row >= 0 && S.soloSet.size && !S.soloByEngine ? V.song[row] : null; if (!r || r.type) return;
+	S.userMutes = new Set(r.mutes || []); V = view(); applySolo(); sendSolo();
+}
+function soloHold() {
+	const k = S.soloSet.size && !S.soloByEngine && songRowNow() >= 0 ? V.mutes.map(Number).join("") : "", was = soloSaid; soloSaid = k;
+	if (k && k !== was) { clearTimeout(soloLater); soloLater = setTimeout(() => { if (S.soloSet.size && songRowNow() >= 0) applySolo(); }, 0); }
+}
 /* the tracks a solo leaves alone: the RAM recorders (their mute is the sampler's capture and freeze) */
 function soloKeep() { return new Set(V.tracks.map((t, i) => machineFacts(t.m, Cat).recorder ? i : -1).filter(i => i >= 0)); }
 /* the solo set becomes next (a new Set: solo is UI state the view reads, never mutated in place) */
@@ -346,10 +361,10 @@ function setSolo(next) { Object.assign(S, soloTo(S, V.mutes, next)); V = view();
    soloSet says in the editor's setup and says it again ({type: "solo"}) when a project is opened, the machine starts
    over or the window is made again. sendSolo says it when it changed; takeSolo is the plug-in's word. */
 let soloSent = "";
-const soloFacts = () => ({ tracks: [...S.soloSet].sort((a, b) => a - b), mutes: S.soloSet.size ? [...S.userMutes].sort((a, b) => a - b) : [] });
+const soloFacts = () => ({ tracks: [...S.soloSet].sort((a, b) => a - b), mutes: S.soloSet.size ? [...(S.soloByEngine ? mutedSet(V.mutes) : S.userMutes)].sort((a, b) => a - b) : [] });
 function sendSolo() { const f = soloFacts(), key = JSON.stringify(f); if (key === soloSent) return; soloSent = key; cmd("soloSet", f); }
 function takeSolo(m) {
-	S.soloSet = new Set(m.tracks || []); S.userMutes = new Set(m.mutes || []); soloSent = JSON.stringify(soloFacts());
+	S.soloByEngine = m.byEngine === true; S.soloSet = new Set(m.tracks || []); S.userMutes = new Set(m.mutes || []); soloSent = JSON.stringify(soloFacts());
 	V = view(); if (V.loaded) applySolo();
 	scheduleRender();
 }
@@ -359,7 +374,8 @@ function select(i) { S.sel = i; if (!params(i).includes(S.lane)) S.lane = params
 function refreshAudible() {
 	$$(".th").forEach(h => { const i = +h.dataset.sel; h.classList.toggle("off", !audible(i)); h.querySelector(".m").setAttribute("aria-pressed", V.tracks[i].mute); h.querySelector(".s").setAttribute("aria-pressed", V.tracks[i].solo); });
 	$$(".r[data-row],.mr[data-row]").forEach(r => r.classList.toggle("off", !audible(+r.dataset.row)));
-	const allOn = $("#allon"); if (allOn) allOn.disabled = !V.tracks.some(t => t.mute || t.solo);
+	MutePads.changed();
+	const allOn = $("#allon"); if (allOn) allOn.disabled = !S.soloAway && !V.tracks.some(t => t.mute || t.solo);
 	$$(".strip").forEach(s => { const i = +s.dataset.sel; s.style.opacity = audible(i) ? "" : ".5"; s.querySelector(".m").setAttribute("aria-pressed", V.tracks[i].mute); s.querySelector(".s").setAttribute("aria-pressed", V.tracks[i].solo); });
 }
 /* the clicks on them (the router's first and third, mdDeskRender.js CLICKS): true when the click was theirs */
@@ -375,5 +391,5 @@ function clickSelect(e) {
 	const sel = e.target.closest("[data-sel]"); if (!sel || e.target.closest("button,select,.pc,.fader")) return false;
 	if (e.shiftKey && S.ws === "seq" && sel.classList.contains("th")) { multiToggle(+sel.dataset.sel); return true; }
 	if (S.multi.size) S.multi = new Set();
-	select(+sel.dataset.sel); return true;
+	const t = +sel.dataset.sel, rail = !!sel.closest("#rail"); select(t); if (rail) hearTrack(t); return true;
 }

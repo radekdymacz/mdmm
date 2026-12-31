@@ -74,6 +74,7 @@ namespace mmDesk
 		bool patternEdits = false;	// the firmware takes pattern edits straight into its memory
 		uint64_t blocks = 0;		// audio blocks the emulator has run (it stands still while this does not move); 0 = unknown
 		int step = -1;
+		int pattern = -1;			// the pattern the sequencer plays (our own engine says it); -1 = unknown: status is asked for
 		bool running = false;
 		Screen screen = Screen::Unknown;
 		uint32_t recvCount = 0;

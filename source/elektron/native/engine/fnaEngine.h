@@ -1541,6 +1541,8 @@ namespace fna
         [[nodiscard]] uint64_t pendingNoteFrame(size_t i) const { return i < m_pendingNoteCount ? m_pendingNotes[i].frame : 0; }
         // The block boundary at which a note on `track` raised at the engine's current frame (after the clock reached it) would start (research and tests).
         [[nodiscard]] uint64_t noteStartFrame(size_t track, uint32_t lead = 0) const { return noteLatchFrame(track, lead); }
+        // The same for a sequencer trig raised at internal frame `frame`, also one that is still to come: the lattice repeats, so it is known beforehand.
+        [[nodiscard]] uint64_t trigStartFrame(uint64_t frame, size_t track = 0) const { return noteLatchFrameAt(frame, track, MdControlClock::sequencerServiceLead); }
         // Test seam: the 32 source frames (machine voice output) the chain block of the last renderLiveBlock took as input.
         [[nodiscard]] const float* liveChainIn(size_t track, size_t channel) const
         { return track < m_trackCount && channel < 2 ? m_liveIn[track][channel].data() : nullptr; }
@@ -2541,6 +2543,7 @@ namespace fna
         size_t m_pendingNoteCount = 0;
         bool m_liveApplyingNotes = false;
         uint64_t noteLatchFrame(size_t track, uint32_t lead) const;
+        uint64_t noteLatchFrameAt(uint64_t frame, size_t track, uint32_t lead) const;
         void applyDueNotes(uint64_t blockStart);
         void startNoteNow(const PendingNote& note);
         struct AwayMachine { bool valid = false; TrackParameters params{}; };

@@ -8,6 +8,7 @@ internet. Nothing here is published by a script; putting it on a site is a separ
     node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html,
                                                  # Machinedrum and Monomachine Editor.html, Phone Editor.html
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
+    node scripts/mdmm-web-wav-test.mjs           # Export as WAV, in node: under a minute
     node scripts/mdmm-web-page-test.cjs md       # the page in Chromium (Playwright): about a minute; also mm
     node scripts/mdmm-web-pair-test.cjs          # the page with both editors: about two minutes
     node scripts/mdmm-web-phone-test.cjs         # the phone page, with touches
@@ -47,7 +48,8 @@ The keyboard is always the front editor's, from the start: the hidden frame is `
 On a tablet a finger paints steps; held still on a step it opens the step's menu (`mdmmWeb.js`: the press waits until it moves, lifts or is held).
 
 A site that shows the page in a frame can draw the tabs in a bar of its own, with `postMessage`: `{mdmm:"bar", on:false}` hides these,
-`{mdmm:"show", side:0|1}` changes; the page sends `{mdmm:"tabs", names, front, playing:[MD, MM], looks:[{paper, ink}, …]}` on every change and as an answer to `bar`.
+`{mdmm:"show", side:0|1}` changes, `{mdmm:"look", dark:true|false}` sets the light or dark look of both editors (each keeps it); the page sends
+`{mdmm:"tabs", names, front, playing:[MD, MM], looks:[{paper, ink}, …], dark}` (`dark`: the editor in front) on every change and as an answer to `bar`.
 
 **In sync** is on at first. Its setting is in the TEMPO window under SYNC (MD + MM), in the engine menu under Settings and in the
 right-click menu. With it:
@@ -57,7 +59,32 @@ right-click menu. With it:
 - A pattern chosen on one is chosen on both. While they play, both change where the longer pattern (length by speed) ends: the machine with the
   shorter one gets its command late, and both show the choice at once. Of equal length, or stopped: together.
 - One question for unsaved kit edits, whichever machine has them, before anything changes.
-- A chain goes to both only when each of its patterns is as long on one as on the other. A machine in song mode takes no patterns from the other.
+- A chain goes to both only when each of its patterns lasts as long on one as on the other (length and speed). While they play patterns of different length
+  the longer one gets it first and the other when their ends meet (`Sync.wait`), as with a tapped pattern. A machine in song mode takes no patterns from the other.
+  PLAY after a stop starts a chain from its first pattern on both: the old chain is cleared and set again before (`rechain`).
+  PATTERN on the SONG page, and a pick of the pattern that already plays, end a chain on both. The Machinedrum forgets its chain in
+  a song, the Monomachine keeps it: when the song mode ends, one that only the other machine still has goes too (`songMode`).
+- The sounds chosen for a new beat (a sound set, Same sounds, Surprise me, Empty) are chosen for both machines, and one Undo takes them back on both.
+  A set is heard at once: a bar on both together when stopped, from the next beat on while the new, empty beat plays.
+- Undo while a machine records live (`deskCore/deskTake.h`, `LiveTake`): one step for each round of the pattern, on the machine in front only, and
+  never past the start of the take (`history.take`), also in the count-in. A step made on both waits while the other machine records. After Stop
+  the rounds are still steps of their own.
+- The mute pads (MUTES) hold both machines' tracks in both editors, the Machinedrum's first; on the bar waits for the end of the longer pattern.
+- One solo for both, with the sync off too (`solos`): a machine without an S is silent while the other one has one (`soloSet` with `elsewhere`), its tracks
+  are dim (`S.soloAway`) and the display says SOLO ON THE MACHINEDRUM. An S there adds a track, M/S off there ends it. A WAV file has the same.
+  A held pad plays its track alone, over both machines. "On the bar" and the open pads are one choice for both editors.
+- The click is one switch for both, and one machine clicks: the one in front, or the other where that one is silent. With the count-in on, a live
+  recording lets both machines count its four beats, heard from the recording one, and both start on the next (`click` in pair.js, elektronData/mdClick.h).
+  Any transport key in either editor gives it up. A sound that is being tried (the Sounds window) is kept when the other tab comes to the front.
+  First hit starts is one switch too: the first key played in the editor whose record key waits starts both, and `record` carries it (t, vel, pitch).
+  Its noteOff waits until the machine has begun (`hitOn` in pair.js).
+- One song for both: a row added, copied, changed, moved or taken out goes into the same song of the other machine as long as the two songs have the
+  same rows (kind, pattern, target). Repeats, tempo and the part of the pattern go along, so that a row lasts equally long on both: the shorter
+  pattern repeats. Where the lengths don't meet, each gets the smallest count with which both end together (32 and 48 steps: three and two), and
+  the count goes in those steps. Mutes and transposes stay the machine's own. One Undo takes the row back on both. Two songs that differ are edited alone, and
+  the page says so once. Song mode, choosing a song (1 to 24) and PLAY from a row go to both too, but not where one of the two songs is empty.
+  Songs 25 to 32 are the Machinedrum's: the answer to loading one says that the Monomachine stays on its song. After "Save them, then play" both start once, when both kits are saved.
+- Paste and Clear in a pattern's menu stay on their own machine: the other one's steps are out of sight.
 
 **Files with both machines.** EXPORT SYSEX has "Both in one file", chosen at first while the two are in sync: each desk writes its part with
 the same choice (kinds and ranges, cut to the slots it has) and the page joins them. Every message names its machine (`F0 00 20 3C 02` or
@@ -90,8 +117,8 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   nothing; the browser's own compressor would add 6 ms. Settings shows what the browser says it adds after that.
 - The page stands still (`still()`): Safari ignores `user-scalable=no`, so a touch only scrolls what can scroll that way.
 - Kept work: under the same names as the desktop pages, so on the same site a phone and a desktop window of **one browser** share it.
-- Every value is a pad that fills: drag up or down, tap for the exact number. The chord key uses the Monomachine's POLY mode, so
-  the chord's track plays alone, as on the machine.
+- Every value is a pad that fills: drag up or down, tap for the exact number. The chord key uses the Monomachine's POLY mode:
+  a chord's notes play on tracks that have none in the pattern, up to `polyVoices` of them, and the others play on.
 - Five places at the bottom, always the same track: **Play** (pads or note grid, Move or Joystick), **Sequencer** (steps or notes, locks),
   **Sound** (the machine's name changes it; tap a step and the values below are that step's locks; with record on, a drag while
   playing writes locks), **Mix** and **Song** (New makes a beat in the next empty pattern with the sounds that play now). Hold a step
@@ -104,9 +131,55 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   then it is on the screen already (`Model.pat`; `Model.now` is the one that plays): steps go into it, and a changed sound is copied
   into its kit. No free kit: both share one, and the display says so. Each is one undo step on each machine, and one Undo takes it
   back on both, after leaving the pattern.
+- Tempo and recording (`phoneTime.js`): Tap (the average of up to five taps, new after 2 s), a click, a count-in of one bar and "first
+  hit starts" are in the drawer's Tempo tab. Click and count-in are made inside the machine's worklet (`elektronData/mdClick.h`,
+  packets Click, CountIn and Later in `webWire.h`), so they are on the machine's own clock and never in a recording or a resample; only
+  the machine in front clicks. A step is heard 2 to 8 ms after it begins, as on the original, so a click strikes where the step's trigs
+  are heard (`trigDelay`), and after a count-in each machine starts that much earlier. While it records, the display has Erase: held, the chosen track's hits go as they pass.
+- Roll and the arpeggio have a speed (1/8, 1/16, 1/32, 1/16 triplet), on the playing pattern's beats. Chord is for the fingers: switched off,
+  POLY stays on while a chord is written in any pattern. A chain holds each pattern once, so patterns of different length chain on
+  the machine in front only.
+- One visit to a value's sheet, and one recording, is one undo step. A message is shrunk until it fits the display.
+- Mutes (`phoneMutes.js`, Mix > Mutes): the 32 keys of both machines, several fingers at once; hold one to hear it alone. On the bar:
+  what is tapped waits and goes to both machines half a step before the bar of the longer pattern.
+- Sounds (`phoneSounds.js`, the machine's name on Sound): the tracks of the kits the machine starts with, by kind (`catalogue.sounds`,
+  `soundPut`; `mdNative/nativeSounds.h`), beside the list of machines. The sheet stays open, all that is tried on a track is one undo step,
+  Put back takes it back. The track keeps its LEVEL; sounds more than 9 dB from the middle one get a nearer VOL,
+  and seven that stay nearly silent at any VOL are left out.
+- One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is
+  needed. Each pattern of a row repeats until both end together, as on the computer (32 and 48 steps: three and two). A row that gets a
+  tempo gives the song's first row the one that plays, or the second round would start in the last row's. Two songs
+  that differ are shown as the front machine's, with a line that says so; "Use it for both" writes it to the other machine: into the same
+  number when that is empty there, else it asks whether both go on in an empty number or the other song is replaced; one Undo either way, back to the songs before.
+  Choosing a song moves both machines, whatever the two songs hold (the Machinedrum's 25 to 32 are its own).
 - The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is
   asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
   (`Machine.noteChange`), and back in with `set` after a forced end. It belongs to one kept state (`base`) and is dropped with another.
+  A change of the chosen pattern goes in too (`pat`), also when no document changed. A page that is hidden writes it at once.
+  The pattern alone also goes to `localStorage` at once (`keepPattern`), for a tab that is closed; the newest of the two counts.
+- What the pages say and mark: a sheet over the display repeats the display's line in its head; a dot means a kit that is not
+  saved; red lines mark tracks and bars with steps; "MD A03  MM A01" stands in the display while the machines differ. Full
+  value names come from `ValueNames` (shared with the desktop pages) where it is loaded, else the short ones.
+- A tapped pattern or a chain ends a song that is on (`Beats.noSong`), as New beat does.
+- PLAY with a chain on starts it from its first pattern on both (`Sync.run`): the stop before a start ends the Monomachine's, so the old
+  chain is cleared and PLAY waits until the new one is in.
+- "Loop the pattern" ends a chain on both too (`Song.loop`), after the song is off: the Monomachine keeps a chain behind a song that never played.
+- Chains: play starts what was chosen, a lit Chain key or one tapped pattern ends it; each pattern once, one bank, as the desks want.
+- The roll opens at the notes of the track (`Pages.roll`); the bar keys above it follow its place. Two values can be turned with
+  two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).
+- Light and dark (`Look`): the sun or moon key at the top right sets both machines. The choice is the computer pages' own (`mddesk.plate`,
+  `mmeditor.plate`), so pages of one site share it. Until someone chooses, the Machinedrum is dark and the Monomachine light. In
+  phone.css `.dk` and `.lt` are the look, `.md` and `.mm` the machine (display, fill, accent).
+- Undo while recording (`Take`): one step for each round of the pattern (of 16 steps at least); a hit played early for step 1 is the next
+  round's, and 2.5 s of rest or Erase end a step too. Until Stop or Record off, Undo stays inside the take, or after a new beat made in it.
+  One press of Erase is one step. Undo names the pattern when it is not the one on the screen (`places`).
+- Meters (`Meters` in `phoneUi.js`): Mix asks the machine in view for `mixLevels` and draws `tracks`; the ROM sends none, so none show.
+- Export as WAV (`Wav` in `phoneFiles.js`): a sheet in Files on `page/mdmmRender.js`. It goes on while the sheet is closed. The ready
+  file waits for a tap, because an iPhone opens its share sheet only on one. `Wav.old`: the beat is another one than in
+  the ready file; the sheet says so. The Solo key's solo stays on other pages (an S on
+  the Mix tab) and in the project, as the computer's page keeps it (`soloSet`, `setup.solo`). Our
+  engine keeps the solo beside the mutes, so the page changes no mute for it and a song's row can't break it. A machine without a solo
+  track is silenced at its output (`hush`).
 - As an app: Safari on an iPhone gives a page the whole screen only from the home screen (Share, Add to Home Screen), where it keeps
   its own work, apart from Safari's. The icon and the tags are in the page; no manifest is needed. To start **without a network** a site
   serves `phone-sw.js` beside the page, puts `<meta name="mdmm-offline" content="1">` in its head, and allows it in its policy
@@ -118,12 +191,29 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 
 The machine's state and the editor's setup, in the browser's IndexedDB, per editor: every 5 s when something changed, also
 while it plays, and when the page is hidden. The machine writes its state in parts, a few per audio block, so the sound goes on.
+MAIN's level is kept too, and goes into a project file. The chosen pattern is kept on its own at once (`Keep.follow`), and chosen again at the start when the state is older.
 KEEP MEMORY: OFF starts from factory memory each time.
 
 New project…, Open project…, Save and Save as… work on a `.mdmmweb` file (JSON: `format`, `version`, `machines`: the same states and
 setups; the page with both editors keeps both machines in one file). Chrome and Edge write into the same file again (Cmd/Ctrl+S;
 Shift: Save as; Cmd/Ctrl+O: Open); a browser without that file access downloads a new one. New and Open ask first when there is work
 that no file holds. The desktop app does not read these files yet.
+
+## Export as WAV
+
+File menu, "Export as WAV…": the pattern (1, 2, 4 or 8 times) or the song, both machines in one file or each alone, as a loop or
+with the last sounds. Stereo, 44.1 kHz, 24 bit, with unsaved sounds, mutes, levels and master effects; without the click and the
+count-in. The sheet is `skins/shared/deskFiles.js` (it shows where the host says `wav: true`), the sound `page/mdmmRender.js`.
+
+- It makes an instance of the module of its own, gives it the state a project would keep, and renders on the page's thread in parts
+  of 24 ms. The machines that play are not asked for anything but that state. The phone page carries the same file.
+- The length comes from the documents (pattern lengths, speeds, the song's rows and tempos), to the sample.
+- Loop: a pattern plays once more than asked, the first time is left out, and the first 10 ms go over from what follows the end. In a
+  song, and where two patterns don't end together, the ring-out is laid over the start. A song that goes round for ever is there once.
+- Ring out: until it is quiet (-80 dB), 20 s at most, then faded.
+- The delay between a step and its sound is left out (`HEARD`). A change in the engine's voice start shows in the test.
+- The two machines keep the balance of their volumes; the file goes through the same limiter as the page's sound.
+- The limits: one file for each track is not there; the desktop apps don't have it yet.
 
 ## Good to know
 

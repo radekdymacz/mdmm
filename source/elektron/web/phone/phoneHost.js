@@ -129,7 +129,7 @@ class Machine {
 		this.desk = null; this.node = null; this.waiting = []; this.results = new Map(); this.id = 0; this.gestures = 0;
 		this.merged = new Map(); this.timer = 0;
 		this.journal = new Map(); this.journalTimer = 0; this.back = null;	/* the documents changed since the last kept state */
-		this.labels = []; this.word = null;	/* what each undo step was, by its number */
+		this.labels = []; this.places = []; this.word = this.place = null;	/* what each undo step was, by its number, and in which pattern */
 		this.kept = { on: true, setup: null, state: null, gain: 0 };
 		this.unsent = new Set();	/* documents with an edit still on its way into the machine, "kit:4" */
 		this.askedAt = 0; this.wanted = null; this.up = false;
@@ -144,7 +144,7 @@ class Machine {
 		const k = await Store.get(this.key);
 		if (k) Object.assign(this.kept, k);
 		if (!this.kept.on) this.kept.setup = this.kept.state = null;
-		else { const j = await Store.get(this.key + " journal"); if (j && j.base === (this.kept.at || 0)) this.back = j; }	/* another page (the computer's) may have kept its own work since */
+		else { const j = await Store.get(this.key + " journal"); if (j && j.base === (this.kept.at || 0)) this.back = j; const p = this.keptPattern(Math.max(this.kept.at || 0, this.back && this.back.at || 0)); if (p != null) this.back = { docs: [], ...this.back, pat: p }; }	/* another page (the computer's) may have kept its own work since */
 		const module = await Wasm.module();
 		const m = await createMdmm({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(module, imports).then(i => done(i, module)); return {}; } });
 		if (this.original) { const d = new Uint8Array(this.original); m.HEAPU8.set(d, m._mdmm_in(d.length)); m._mdmm_original(d.length); }	/* the sound sets of a new beat */
@@ -226,17 +226,19 @@ class Machine {
 				kinds.add(m.kind); break;
 			case "machine": {
 				const was = D.machine && D.machine.history ? D.machine.history.undoCount : 0, is = m.doc.history ? m.doc.history.undoCount : 0;
-				if (is > was && this.word) { this.labels[is] = this.word; this.word = null; }	/* a step more: that command's */
+				if (is > was && this.word) { this.labels[is] = this.word; this.places[is] = this.place; this.word = null; }	/* a step more: that command's */
 			}
-				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current) this.journalSoon();
+				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current && this.kept.on) { this.keepPattern(m.doc.pattern.current); this.journal.set("pat", { kind: "pat", asked: false }); this.journalSoon(); }	/* the chosen pattern is kept too, on its own */
 				D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
 			case "catalogue": D.catalogue = m.doc; break;
 			case "samples": D.samples = m.doc; break;
 			case "reset": Object.assign(D, { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} }); break;
 			case "telemetry": { D.telemetry = m; this.on.tick(this, m); break; }
+			case "solo": this.on.solo(this, m); break;
+			case "mixLevels": this.on.levels(this, m.tracks); break;
 			case "result": {
 				const r = this.results.get(m.id);
-				this.results.delete(m.id);
+				this.results.delete(m.id); this.said = m.note || "";
 				if (r) r(m);
 				if (!m.ok) this.on.say((m.errors && m.errors[0]) || m.note || "NOT DONE", this);
 				break;
@@ -250,7 +252,7 @@ class Machine {
 			}
 			}
 		}
-		kinds.delete("telemetry"); kinds.delete("outputLevel"); kinds.delete("cpuLoad"); kinds.delete("result");
+		kinds.delete("telemetry"); kinds.delete("outputLevel"); kinds.delete("mixLevels"); kinds.delete("cpuLoad"); kinds.delete("result");
 		if (kinds.size) this.on.change(this, kinds);
 	}
 	/* a command of the contract now; answers with its result */
@@ -259,6 +261,7 @@ class Machine {
 		const n = t => typeof t === "number" && t > 5 ? t + 6 : t, o = { ...m };
 		if ("t" in o) o.t = n(o.t);
 		if (Array.isArray(o.to)) o.to = o.to.map(n);
+		if (o.op === "soloSet") { o.tracks = o.tracks.map(n); o.mutes = o.mutes.map(n); }
 		if (o.op === "params") o.values = o.values.map(([t, ...r]) => [n(t), ...r]);
 		if (o.op === "trigPos") o.v = n(o.v);
 		return o;
@@ -274,16 +277,23 @@ class Machine {
 			this.midi(0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x61, v >> 7 & 127, v & 127, 0xf7);
 		}
 		if (this.follow && "k" in c && !/^kit(CopyTo|Load|Clear|Paste|Starter)$|^loadKit$/.test(c.op)) { if (!c.g) c = { ...c, g: this.gesture() }; this.follow.change(c.g); }	/* Beats.lead */
-		const w = Words.of(models[this.mm ? 1 : 0], c); if (w) this.word = w;
+		const w = Words.of(models[this.mm ? 1 : 0], c); if (w) { this.word = w; this.place = Number.isInteger(c.p) && !("k" in c) ? c.p : null; }
+		if (/^(saveKit|kitSaveAs)$/.test(c.op)) this.savedAt = performance.now();	/* Sync.free */
 		const id = ++this.id, m = this.mm ? Machine.wire(c) : c;
 		return new Promise(ok => { this.results.set(id, ok); this.toDesk([{ ...m, id }]); });
 	}
 	/* commands for two machines that both take at the same instant: [[machine, command], ...]. What the desks make of them
 	   at once goes together; what a desk makes later (it asks, or loads first) goes when it is there */
-	static together(list) {
+	static isPlay(p) { return p[0] === 75 && p.length === 5 && String.fromCharCode(...p.slice(1)) === "play" || p[0] === 67 && p.length === 2 && p[1] === 0; }	/* webWire.h: Key, MonoKeys */
+	static together(list, count) {	/* count: a bar of clicks at that tempo first */
 		const all = [...new Set(list.map(x => x[0]))], id = ++Machine.meetings;
 		for (const m of all) { m.flush(); m.held = []; }
-		const done = list.map(([m, c]) => m.post(c)), parts = all.map(m => { const p = m.held; m.held = null; return p; }), of = parts.filter(p => p.length).length, at = Sound.soon;
+		for (const m of all) m.said = "";
+		const done = list.map(([m, c]) => m.post(c));
+		/* a start that one desk holds back (it takes an edit) is none for the other one either: it would play alone until both are called back */
+		Machine.late = list.every(([, c]) => /^play/.test(c.op)) && all.some(m => /taking an edit/.test(m.said));
+		if (Machine.late) { count = 0; for (const m of all) m.held = m.held.filter(p => !Machine.isPlay(p)); }
+		const parts = all.map(m => { const p = m.held; m.held = null; return p; }).map((p, i) => count && p.length ? Time.hold(p, machines.indexOf(all[i]), count) : p), of = parts.filter(p => p.length).length, at = Sound.soon;
 		all.forEach((m, i) => { if (parts[i].length) m.node.post(of > 1 ? { together: id, of, at, packets: parts[i] } : parts[i]); });
 		return Promise.all(done);
 	}
@@ -321,13 +331,17 @@ class Machine {
 	writeJournal() {
 		clearTimeout(this.journalTimer); this.journalTimer = 0;
 		const p = this.docs.machine && this.docs.machine.pattern;
-		Store.put(this.key + " journal", this.journal.size ? { docs: [...this.journal.values()].map(({ kind, slot, doc }) => ({ kind, slot, doc })), pat: p ? p.current : null, base: this.kept.at || 0 } : null);
+		Store.put(this.key + " journal", this.journal.size ? { docs: [...this.journal.values()].filter(e => e.kind !== "pat").map(({ kind, slot, doc }) => ({ kind, slot, doc })), pat: p ? p.current : null, at: Date.now(), base: this.kept.at || 0 } : null);
 		if (this.journal.size) this.keptAt = Date.now();
 	}
-	dropJournal() { this.journal.clear(); this.back = null; if (this.key) this.writeJournal(); }
+	/* the chosen pattern by itself, at once: the store takes longer than a tab has that goes to another address */
+	keepPattern(p) { try { if (p == null) localStorage.removeItem(this.key + " pattern"); else localStorage.setItem(this.key + " pattern", JSON.stringify({ p, at: Date.now() })); } catch (_) { /* none here */ } }
+	keptPattern(after) { try { const q = JSON.parse(localStorage.getItem(this.key + " pattern")); return q && q.at > after ? q.p : null; } catch (_) { return null; } }
+	dropJournal() { this.journal.clear(); this.back = null; if (this.key) this.keepPattern(null); if (this.key) this.writeJournal(); }
 	async bringBack() {
 		const { docs, pat } = this.back, D = this.docs, wait = async ok => { for (let i = 0; i < 400 && !ok(); i++) await new Promise(r => setTimeout(r, 100)); return ok(); }; this.back = null;
 		if (!await wait(() => this.up && D.machine)) return;
+		Machine.opening = (Machine.opening || 0) + 1; say("OPENING YOUR LAST WORK", true);
 		const g = this.gesture(), order = ["kit", "pattern", "song"]; let n = 0;
 		for (const e of docs.filter(e => order.includes(e.kind)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)))
 			if (await wait(() => D[e.kind + "s"][e.slot]) && (await this.send({ op: "set", kind: e.kind, doc: e.doc, g, force: true })).ok) n++;
@@ -335,6 +349,7 @@ class Machine {
 		const w = docs.find(e => e.kind === "workingKit");
 		if (w && await wait(() => D.workingKit && D.workingKit.slot === w.slot && D.machine.pattern.current === (pat ?? D.machine.pattern.current)) && (await this.send({ op: "set", kind: "workingKit", doc: w.doc, g, force: true })).ok) n++;
 		if (n) this.ask();
+		if (!--Machine.opening && Lcd.text === "OPENING YOUR LAST WORK") Lcd.clear();
 	}
 	get playing() { return !!(this.docs.telemetry && this.docs.telemetry.playing); }
 	keepTick() { if (this.node && this.up && this.kept.on && performance.now() - this.askedAt >= (this.playing ? Machine.PLAYING_MS : Machine.IDLE_MS)) this.ask(); }
@@ -345,10 +360,11 @@ class Machine {
 		if (!same) this.write(gone); else if (gone) this.writeJournal();
 		if (this.wanted) { this.wanted(); this.wanted = null; }
 	}
+	/* what the machine holds now, unsaved work too */
+	async state() { await this.sound(); return new Promise(ok => { this.wanted = () => ok(this.kept.state); this.ask(); }); }
 	/* the machine's part of a project file */
 	async project() {
-		await this.sound();
-		const b = await new Promise(ok => { this.wanted = () => ok(this.kept.state); this.ask(); });
+		const b = await this.state();
 		let s = "";
 		for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
 		return { machine: this.name, setup: this.kept.setup, state: btoa(s) };
@@ -357,7 +373,7 @@ class Machine {
 	async replace({ setup, state }) {
 		await this.sound();
 		if (setup) { this.desk._mdmm_desk_setup(this.put(this.text(setup))); this.kept.setup = setup; }
-		this.rowTempo = 0; this.dropJournal(); this.labels = [];
+		this.rowTempo = 0; this.dropJournal(); this.labels = []; this.places = [];
 		this.toMachine([this.packet(Machine.KIND.setState, state)]);
 		this.step();
 		this.askedAt = performance.now();
@@ -377,7 +393,7 @@ const Files = {
 	/* the phone's share sheet where there is one ("Save to Files"), else a download; false: the person closed the sheet */
 	save(name, bytes) { return this.saveAll([[name, bytes]]); },
 	async saveAll(list) {
-		const files = list.map(([name, bytes]) => new File([bytes], name, { type: "application/octet-stream" }));
+		const files = list.map(([name, bytes]) => new File([bytes], name, { type: /\.wav$/.test(name) ? "audio/wav" : "application/octet-stream" }));
 		try { if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files }); return true; } } catch (e) { if (e && e.name === "AbortError") return false; }
 		for (const f of files) {
 			const a = document.createElement("a");

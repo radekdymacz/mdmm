@@ -149,6 +149,7 @@ The machine state the page shows, published by `mmDesk::Desk` whenever it change
 | `mutes` | MM-P4: `synth` and `midi`, bit t = track t muted, from RAM (the MUTE window and CC 3; made on the machine's panel too); `null` where the engine cannot read them (HW MIDI) |
 | `poly` | MM-P4: POLY, the machine's audio mode (status 0x20); `null` until it answers |
 | `focus` | 0.6 wave 9: the synth track in focus, its TRACK key (status 0x22, asked with the other statuses), the track POLY plays; the track a `poly` with `t` pressed until the machine shows it; `null` until it answers |
+| `polyVoices` | how many notes a chord of the track in focus can have, before POLY is pressed: 6 on the machine. Our own engine plays a chord on the tracks that have no notes in the pattern (7 to 16 first, elektronData/mmVoices.h) while the others play on, so fewer when fewer are free |
 | `tempo` | BPM from RAM; `null` while it is not a tempo yet (boot) |
 
 `mutes`, `poly` and `tempo` are memory's, but a value the page set (`mute`, `muteMidi`, `poly`, `tempo`) is
@@ -162,7 +163,7 @@ disagrees after the engine's `settleMs` (1.5 s) wins, so a change on the machine
 
 Other messages to the page: `doc` (`kind`, `slot`, `pending` = sent but not yet
 read back, `working` = the current kit's working copy, `doc`), `telemetry` (`step`,
-`playing`, at most every 25 ms, `record`: `off`, `grid`, `live` or `null`, and `songRow`: the song
+`playing`, `pattern`: the pattern that plays, on our own engine, else `null`, at most every 25 ms, `record`: `off`, `grid`, `live` or `null`, and `songRow`: the song
 row the sequencer plays, 0-based, RAM 0x2bdba1, or `null` where the engine cannot read it; the
 transport is only here, never in the machine document), `host` (`bpm`, `follows`: in a DAW the host's
 tempo, also while it is stopped; see the Machinedrum's data-contract.md, B-030), `link` (Ableton Link in the standalone app; the same file), `audioRun` (B-035: the host's
@@ -202,7 +203,7 @@ the six MIDI sequencer tracks. Values in firmware units.
   `pasteRow`, as the Machinedrum's (`deskCore/deskEdits.h`): loop, jump and halt targets follow their rows, END stays
   last, 200 rows; the bytes after END stay where they are.
 - The library (stored slots): `kitCopy`, `kitPaste`, `kitCopyTo` (`from`, `to`), `kitClear`, `kitRename` (a stored
-  kit; `kitName` renames the kit that plays), `patCopy`, `patPaste`, `patCopyTo`, `patClear`, `kitStarter` (`k`, `set`,
+  kit; `kitName` renames the kit that plays; `soundPut` {k, t, n} puts finished sound n of `catalogue.sounds` onto a track, T7-T16 too), `patCopy`, `patPaste`, `patCopyTo`, `patClear`, `kitStarter` (`k`, `set`,
   `name`: a sound set's kit, `catalogue.starters`), as the Machinedrum's.
   A copy of the kit that plays copies what it sounds like; a kit written into its slot is loaded too (LOAD KIT). A
   cleared kit is six GND-SIN tracks at their start without a name; a cleared pattern has no notes, slides or locks
@@ -277,6 +278,9 @@ RAM 0x2bff05, `mmEditorProbeFirmwareTest recording`), with `stepAt`, the step th
 moves the focus. `stepKey {key}` is LEFT, RIGHT (a rest) or ENTER (clear the step). `liveErase {t, on}` holds EXIT while
 LIVE RECORDING plays: the machine erases track t's notes as they pass (manual 1-49). All of them are the machine's keys:
 refused over HW MIDI (the `gridRecord` capability's reason).
+
+**The pattern that plays.** Our own engine tells the desk its pattern with every look (`mmDesk::Telemetry::pattern`), and the desk asks for the
+status when it changes, so `pattern.current` follows a chain or a song at once. The ROM gives none: the desk asks once a second.
 
 **Song playhead (0.3.5).** `songRow` (telemetry) is the song row the Monomachine plays, one byte at
 RAM 0x2bdba1 (`md::MmTelemetry::g_songRowAddress`; found with `mmEditorProbeFirmwareTest songrow`,

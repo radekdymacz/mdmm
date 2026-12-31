@@ -36,8 +36,12 @@ js    shared/deskKeys.js
 js    shared/deskKeyView.js
 js    shared/deskSongSlots.js
 js    shared/deskWhat.js
+js    shared/deskValueNames.js
+js    shared/deskWords.js
 js    shared/deskBeat.js
 js    shared/deskFiles.js
+js    shared/deskMutes.js
+js    shared/deskScales.js
 js    shared/deskShelf.js
 js    shared/deskTogglePaint.js
 js    shared/deskSelect.js
@@ -47,6 +51,7 @@ js    mmStudio/src/58-roll.js
 js    shared/deskModal.js
 js    shared/deskMenu.js
 js    shared/deskTransport.js
+js    shared/deskSounds.js
 js    shared/deskCaps.js
 js    shared/deskBoot.js
 js    shared/deskSyx.js

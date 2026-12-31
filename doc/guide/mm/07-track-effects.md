@@ -38,7 +38,7 @@ DIST is in the **Drive** group of the amp page. Drag the dot in its picture up o
 ## TRACK VOLUME
 <!-- rows: MM-119 @9353a7 -->
 
-VOL is the volume of the voice. It is in the **Level · pan** group of the amp page, and it is the trim at the top of each strip in the **Mix** workspace, as AMP VOL. VOL comes before LEVEL in the path. Unlike LEVEL you can lock it on a step and an LFO can move it.
+VOL is the volume of the voice. It is in the **Level · pan** group of the amp page, and it is the trim at the top of each strip in the **Mix** workspace. VOL comes before LEVEL in the path. Unlike LEVEL you can lock it on a step and an LFO can move it.
 
 ## PAN
 <!-- rows: MM-120 @234544 -->

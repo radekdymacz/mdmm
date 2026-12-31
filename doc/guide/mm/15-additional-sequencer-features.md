@@ -133,6 +133,18 @@ Mutes are global: they do not belong to the pattern. The machine holds them.
 
 The **Perform** workspace has a **Mutes** card with all twelve tracks, T1 to T6 and M1 to M6. A lit key means the track is audible.
 
+### The mute pads
+
+The mute pads bring every track under your fingers. They open under the top bar, in the place of the shelf.
+
+1. Click the pads key at the left of **M/S OFF**, over the track list, or press [⇧] [M].
+2. Tap a pad to mute the track. Tap it again to bring the track in.
+3. Hold a pad for a solo. The solo ends when you let go, and the mutes are as they were.
+4. Click **On the bar** to change several tracks together. While the machine plays, your taps wait. All of them act when the pattern starts again.
+5. Click **All on** to take off every mute and every solo.
+
+A mute is no undo step. [⌘] [Z] takes back your last edit, not a mute.
+
 ### Prepare mutes
 
 To change several mutes together:
@@ -168,4 +180,4 @@ In poly mode all six engines play the track in focus, with six voices. The seque
 
 ![Poly mode on track 3](shot:mm-perform-poly)
 
-The other five tracks are silent until you leave poly mode. The line under the keyboard modes says so, and on **Pattern** the rail dims those tracks and marks the poly track ×6. Chapter 5 describes poly mode.
+On the machine and its ROM engine, the other five tracks are silent until you leave poly mode; on the built-in engine they play on. The line under the keyboard modes says so, and on **Pattern** the rail dims those tracks and marks the poly track ×6. Chapter 5 describes poly mode.

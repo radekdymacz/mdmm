@@ -125,6 +125,8 @@ namespace mdJucePlugin
 		// I-032 (0.8, WP9): the Mix page's meters, one per output pair (mdMixMeters.h): peak and RMS of each channel
 		// since the last call (the page's mixLevels message, only while its Mix page is shown)
 		mixMeters::Levels takeMixLevels() { return m_mixMeter.take(); }
+		// each track's peak, before the volume: our own engine's only (MachineFacts::Kind::Native)
+		mixMeters::TrackMeter::Peaks takeTrackPeaks() { return m_trackMeter->take(); }
 		// the pass runs only while a page shows the Mix page (the page's mixMeters command): off, the audio thread skips it
 		void setMixMeterWanted(const bool _on) { m_mixMeterWanted.store(_on, std::memory_order_relaxed); }
 		bool mixMeterWanted() const { return m_mixMeterWanted.load(std::memory_order_relaxed); }
@@ -313,6 +315,7 @@ namespace mdJucePlugin
 		cpuLoad::Smoother m_cpuSmoother;	// message thread
 		outputLevel::Meter m_outputMeter;
 		std::atomic<bool> m_mixMeterWanted{false};
+		const std::shared_ptr<mixMeters::TrackMeter> m_trackMeter = std::make_shared<mixMeters::TrackMeter>();
 		mixMeters::Meter m_mixMeter;		// I-032: written on the audio thread once a block, read by the session
 		midiIn::Queue m_midiIn;
 		std::atomic<bool> m_hostDumpCapture{false};	// I-070

@@ -13,12 +13,12 @@ const Tools = (() => {
 	const block = () => { const d = D(), s = S(), from = Math.min(s.bar, Math.ceil(d.len / 16) - 1) * 16; return { p: d.pat, t: U.allTracks ? 0 : s.tr, n: U.allTracks ? d.tracks : 1, from, to: Math.min(d.len, from + 16) }; };
 	const range = b => `${b.from + 1}–${b.to}`;
 	const row = () => D().rows[S().row], blank = kind => { const d = D(); return d.mm ? { ...Pages.newRow(d.pat), kind, pattern: 254, length: 0 } : { kind }; };
-	const setRow = (r, g) => mc().turn("row", { op: "rowSet", s: D().songSlot, i: S().row, row: r, ...(g ? { g } : {}) });
+	const setRow = (r, g) => { if (!r.tempo && row().tempo) Song.back(S().row, g = g || mc().gesture()); if (r.tempo && r.tempo !== row().tempo) Song.first(S().row, g = g || mc().gesture()); return Song.one ? Song.turn(S().row, r, g) : mc().turn("row", { op: "rowSet", s: D().songSlot, i: S().row, row: r, ...(g ? { g } : {}) }); };
 	const signed = v => (v > 0 ? "+" : "") + v;
 
 	/* ---- values a pad can hold: "z.name[.more]" ---- */
 	const arp = (f, name, min, max, fmt) => () => { const d = D(), t = S().tr; return { name, get: () => d.P.tracks[t].arp[f], set: (v, g) => mc().turn("arp" + f, { op: "arp", p: d.pat, t, field: f, v, g }), fmt, min, max }; };
-	const inRow = (name, get, put, fmt, min, max, two) => () => ({ name, signed: two, get: () => get(row()), set: (v, g) => setRow(put(row(), v), g), fmt, min, max });
+	const inRow = (name, get, put, fmt, min, max, two, more = {}) => () => ({ ...more, name, signed: two, get: () => get(row()), set: (v, g) => setRow(put(row(), v), g), fmt, min, max });
 	const FIELD = {
 		accent: () => { const d = D(); return { name: "ACCENT AMOUNT", get: () => Math.round((d.P.accentAmount || 0) * 15 / 127), set: (v, g) => mc().turn("acc", { op: "accentAmount", p: d.pat, v, g }), fmt: String, min: 0, max: 15 }; },
 		/* so many hits, as far apart as they can be; a Monomachine track repeats the note it has there, or its key */
@@ -42,7 +42,7 @@ const Tools = (() => {
 		apage: (src, r) => assign(+src, +r, "page"), adest: (src, r) => assign(+src, +r, "dest"), aadd: (src, r) => assign(+src, +r, "add"),
 		rfrom: inRow("FROM STEP", r => D().mm ? r.offset : r.start, (r, v) => D().mm ? { ...r, offset: v } : { ...r, start: Math.min(v, r.end - 1) }, v => String(v + 1), 0, 63),
 		rlen: inRow("STEPS", r => D().mm ? r.length : r.end - r.start, (r, v) => D().mm ? { ...r, length: v } : { ...r, end: Math.min(64, r.start + v) }, String, 1, 64),
-		rtempo: inRow("TEMPO", r => r.tempo == null ? 29 : Math.round(r.tempo), (r, v) => ({ ...r, tempo: v < 30 ? null : v }), v => v < 30 ? "KEEP" : v + " BPM", 29, 300),
+		rtempo: inRow("TEMPO", r => r.tempo == null ? 29 : Math.round(r.tempo), (r, v) => ({ ...r, tempo: v < 30 ? null : v }), v => v < 30 ? "KEEP" : v + " BPM", 29, 300, false, { start: v => Song.start(v), keep: 29 }),
 		rtr: inRow("TRANSPOSE", r => r.transpose, (r, v) => ({ ...r, transpose: v }), signed, -24, 24, true),
 		rtimes: inRow("TIMES", r => r.repeats, (r, v) => ({ ...r, repeats: v }), v => row() && row().kind === "loop" ? v ? "× " + v : "ALWAYS" : "× " + (v + 1), 0, 63),
 /* a loop goes back, a jump forward; a loop on the first row and a jump past the end are not there */
@@ -100,17 +100,17 @@ const Tools = (() => {
 		},
 		songs() {
 			const d = D(), n = d.mm ? 24 : 32, now = d.songSlot, name = x => x ? (x.name || "").replace(/[^ -~]/g, "").trim() : "";
-			return ["Songs", `<div class="scroll tools">${grid(4, Array.from({ length: n }, (_, i) => { const x = d.d.songs[i], has = x && x.rows.some(r => r.kind !== "end"); return btn("songTo", i, `${String(i + 1).padStart(2, "0")}<b>${esc(name(x) || (has ? "Song" : "Empty"))}</b>`, "pt16 kt sg" + (i === now ? " on" : has ? "" : " none"), `Song ${i + 1}`); }))}</div>`
+			return ["Songs", `<div class="scroll tools">${grid(4, Array.from({ length: n }, (_, i) => { const x = d.d.songs[i], has = x && x.rows.some(r => r.kind !== "end") || Song.both && i < 24 && !!(Song.rows(1 - U.mach, i) || []).length; return btn("songTo", i, `${String(i + 1).padStart(2, "0")}<b>${esc(has ? /^[?\0]/.test(x.name || "") ? "Song" : name(x) || "Song" : name(x) && !/^[?\0]/.test(x.name) ? name(x) : "Empty")}</b>`, "pt16 kt sg" + (i === now ? " on" : has ? "" : " none"), `Song ${i + 1}`); }))}</div>`
 				+ keys(op("songName", "", K.pen, "Rename"), op("songCopy", "", K.copy, "Copy")) + keys(op("songPaste", "", K.paste, "Paste"), op("songClear", "", K.bin, "Clear"))];
 		},
 		row() {
 			const d = D(), s = S(), r = row(); if (!r) return ["Row", ""];
 			const mute = i => d.mm ? Sixteen.muted(r, i) : (r.mutes || []).includes(i), last = s.row === 0;
 			const kind = seg("rowKind", [["pattern", "Pattern"], ...(last ? [] : [["loop", "Loop"]]), ["jump", "Jump"], ["halt", "Halt"]], r.kind, "sm");
-			const body = r.kind === "pattern" ? `<div class="keys">${[-16, -1].map(n => op("rowPat", n, "", n === -16 ? "− bank" : "−1")).join("")}<span class="big" style="font-size:34px;line-height:46px">${patName(r.pattern)}</span>${[1, 16].map(n => op("rowPat", n, "", n === 16 ? "+ bank" : "+1")).join("")}</div>`
+			const both = Song.one, body = r.kind === "pattern" ? both ? Song.sheet(s.row) : `<div class="keys">${[-16, -1].map(n => op("rowPat", n, "", n === -16 ? "− bank" : "−1")).join("")}${btn("rowGrid", "", patName(r.pattern), "op gridk", "Choose the pattern")}${[1, 16].map(n => op("rowPat", n, "", n === 16 ? "+ bank" : "+1")).join("")}</div>`
 				+ pads(pad("z.rtimes", { n: "Times" }), pad("z.rfrom", { n: "From" }), pad("z.rlen", { n: "Steps" }), pad("z.rtempo", { n: "Tempo" }), ...(d.mm ? [pad("z.rtr", { n: "Notes" })] : [])) + h3("Silent tracks") + grid(d.tracks > 6 ? 8 : 6, Array.from({ length: d.tracks }, (_, i) => op("rowMute", i, "", String(i + 1), mute(i) ? "on" : "", `aria-pressed="${mute(i)}"`)))
 				: r.kind === "halt" ? "<p>The song stops here.</p>" : pads(pad("z.rgo", { n: "Go to row" }), ...(r.kind === "loop" ? [pad("z.rtimes", { n: "Times" })] : []));
-			return ["Row " + (s.row + 1), `<div class="scroll tools">${kind}${body}</div>` + keys(op("rowCopy", "", K.copy, "Copy"), op("rowPaste", "", K.paste, "Paste"), op("rowDel", s.row, K.bin, "Delete"))];
+			return ["Row " + (s.row + 1), `<div class="scroll tools">${kind}${body}</div>` + keys(...(s.row ? [op("rowUp", s.row, K.up, "Move up")] : []), op("rowCopy", "", K.copy, "Copy"), op("rowPaste", "", K.paste, "Paste"), op("rowDel", s.row, K.bin, "Delete"))];
 		},
 		sample() {
 			const d = D(), i = U.slot, x = d.d.samples && d.d.samples.rom[i]; if (!x) return ["Sample", ""];
@@ -165,5 +165,5 @@ const Tools = (() => {
 	Acts.kitTo = v => { if (!U.saveAs) { kitTo(v); return; } U.saveAs = false; const k = +v; send(D().mm ? { op: "saveKit", k } : { op: "kitSaveAs", k }).then(r => { if (r.ok && !U.ask) say("KIT SAVED IN " + (k + 1)); }); paint(); };
 	/* a name: the input is in the page, so that a frame without prompt() has it too */
 	function askName(title, value, max, back, run) { U.naming = { title, value, max, back, run }; U.sheet = "name"; paint(); setTimeout(() => { const i = $("#kitname"); if (i) { i.focus(); i.select(); } }, 60); }
-	return { sheets, value: id => { const [, f, ...x] = id.split("."); return FIELD[f] ? FIELD[f](...x) : null; }, askName, op, keys };
+	return { sheets, value: id => { const [, f, ...x] = id.split("."); const F = FIELD[f] || Song.field[f]; return F ? F(...x) : null; }, askName, op, keys };
 })();

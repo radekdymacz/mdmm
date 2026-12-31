@@ -11,7 +11,7 @@
      "-"                                a separator
    open(items, x, y, {title?}) shows it at the point: below and right of it where it fits, else above or left (kept
    inside the window); a submenu opens right of its entry, or left where the right has no room. A chosen item closes
-   the menu, then runs. Arrow keys, Home and End move between the items, → or Enter opens a submenu, ← or Esc closes
+   the menu, then runs, with the page's keys on again. Arrow keys, Home and End move between the items, → or Enter opens a submenu, ← or Esc closes
    it, Enter or Space chooses (the focused button's own key); the pointer focuses what it is over.
    I-008: the editor's menu (zoom, updates, the log folder, the developer's entries) is the plug-in's, as data: the
    page asks for it (openMenu), the window answers with an editorMenu message (mdEditorMenu.h), showEditor() draws
@@ -90,7 +90,8 @@ const DeskMenu = (() => {
 		if (!it || b.disabled) return;
 		if (it.items) { openSub(level, b, true); return; }
 		close();
-		if (it.run) it.run();
+		/* after the modal layer saw it close (its observer): Keys.free() is false until then, and "Play once" made no sound */
+		if (it.run) Promise.resolve().then(it.run);
 	}
 	function ensure() {
 		if (el) return el;

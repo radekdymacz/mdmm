@@ -1,7 +1,9 @@
 #pragma once
 
 #include "nativeClock.h"
+#include "nativeUnread.h"
 
+#include "elektronData/mdCommands.h"
 #include "elektronData/mdGlobal.h"
 #include "elektronData/mdKit.h"
 #include "elektronData/mdPattern.h"
@@ -11,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -99,13 +102,25 @@ namespace mdNative
 			size_t next = 0;		// the entry that comes next
 		};
 		const Chain& chain() const { return m_chain; }
+		// Each track's largest sample since the last call, after its level, before the master effects and the volume (1 = 0 dBFS).
+		// The thread that renders.
+		std::array<float, g_tracks> takeTrackPeaks();
 		uint32_t latency() const;	// frames from an event to its sound
+		// Frames from a step that begins _ahead frames from now (below 0: ago) to the sound of its trig: the machine's own control cycle and the output,
+		// as on the original. What must meet the beat (a click) counts from here, not from the step.
+		uint32_t trigDelay(int _ahead = 0) const;
+		// Frames since the step that plays began, by the clock without swing; a few below 0 when it is just ahead of the audio.
+		int stepAge() const;
 
 		// The kit that plays, unsaved edits included; its version counts the changes.
 		const elektronData::MdKit& workingKit() const { return m_kit; }
 		uint32_t workingKitVersion() const { return m_kitVersion; }
 		const elektronData::MdPattern& pattern(const uint8_t _slot) const { return m_patterns[_slot & 127]; }
 		const elektronData::MdGlobal& global() const { return m_globals[m_global]; }
+		// What a file made of it needs to know (mdJucePlugin/mdWavRender.h): the song that plays, its slot, BPM x 24.
+		const elektronData::MdSong& song() const { return m_song; }
+		uint8_t songSlot() const { return m_songSlot; }
+		uint16_t tempo() const { return m_tempo; }
 
 		// The sample slots; the pointer changes with the content.
 		std::shared_ptr<const elektronData::MdSampleBank> samples() const { return m_samples; }
@@ -158,6 +173,8 @@ namespace mdNative
 		void applyMasterFx();
 		void applyRouting();
 		void applyMutes();
+		uint16_t silent(uint16_t _mutes) const;
+		void setSolo(const elektronData::MdOwnSolo& _solo);
 		void setParam(size_t _track, uint8_t _param, uint8_t _value);
 		void applySamples();
 
@@ -166,6 +183,8 @@ namespace mdNative
 		void writeStep(size_t _track, size_t _step);
 		void selectPattern(uint8_t _slot);
 		void carryKit(uint8_t _slot);
+		void returnKits();
+		bool untouched(uint8_t _kit) const;
 		void cuePattern(uint8_t _slot);
 		void stage(uint8_t _slot, size_t _start, size_t _end);
 		void playingPatternChanged();
@@ -216,6 +235,13 @@ namespace mdNative
 		std::unique_ptr<fna::TrackParameters> m_build;
 
 		std::vector<Kit> m_kits;
+		// Kits a new pattern got from the one that played (carryKit): what the slot held, and the copy. Looking at a pattern
+		// changes nothing: until a step or a value is set the slot is given back when the pattern is left (returnKits).
+		struct Lent
+		{
+			Kit before, copy;
+		};
+		std::map<uint8_t, Lent> m_lent;
 		std::vector<Pattern> m_patterns;
 		std::vector<Song> m_songs;
 		std::vector<Global> m_globals;
@@ -243,8 +269,10 @@ namespace mdNative
 		uint8_t m_songSlot = 0;
 		uint8_t m_global = 0;
 		uint8_t m_track = 0;
-		uint16_t m_mutes = 0;
-		uint16_t m_tempo = 120 * 24;
+		uint16_t m_mutes = 0;		// the person's or the song row's, also while a solo holds
+		bool m_soloing = false;
+		uint16_t m_solo = 0;		// heard alone; none while m_soloing: the solo is on the other machine
+		uint16_t m_tempo = 125 * 24;
 		bool m_songMode = false;
 
 		bool m_playing = false;
@@ -274,6 +302,7 @@ namespace mdNative
 			Place place;
 			uint8_t track = 0;
 		};
+		Unread m_unread;
 		std::vector<Recorded> m_recorded;	// trigs played ahead of their step: the engine gets them once it has passed
 
 		// the MIDI clock followed

@@ -135,9 +135,10 @@ Bridge.onMessage(m => {
 const TAP = [];
 function tapTempo() {
 	const now = performance.now(); if (TAP.length && now - TAP[TAP.length - 1] > 2000) TAP.length = 0;
+	if (!TAP.length) TAP.g = Bridge.gesture();	/* one run of taps is one undo step */
 	TAP.push(now); if (TAP.length > 5) TAP.shift();
 	if (hostTempoRefused()) { TAP.length = 0; return; }
-	if (TAP.length >= 2) { const bpm = clamp(Math.round(60000 / ((TAP[TAP.length - 1] - TAP[0]) / (TAP.length - 1)) * 10) / 10, 30, 300); cmd("tempo", { bpm }, "tempo", [[["bpm"], bpm]]); renderTop(); toast("Tap tempo: " + bpm.toFixed(1) + " BPM"); }
+	if (TAP.length >= 2) { const bpm = clamp(Math.round(60000 / ((TAP[TAP.length - 1] - TAP[0]) / (TAP.length - 1)) * 10) / 10, 30, 300); cmd("tempo", { bpm, g: TAP.g }, "tempo", [[["bpm"], bpm]]); renderTop(); toast("Tap tempo: " + bpm.toFixed(1) + " BPM"); }
 	else toast("Tap tempo: keep tapping T");
 }
 /* before the keys they stand in for (T taps, A to L are the piano: the first entry that matches runs); R has its own word (mdDeskGenUi.js) */
@@ -235,7 +236,7 @@ let wasReady = false;
 Bridge.onMessage(m => {
 	/* The engine changed (emulator <-> HW MIDI) or the machine restarted (a project restored): the documents start
 	   over, and so do the page's solos; the plug-in then says the solo it keeps with the project again (takeSolo, mdDeskApp.js). */
-	if (m.type === "reset") { resetDocs(Docs); Overlay.clear(); modInFlight = 0; wasReady = false; S.soloSet = new Set(); S.userMutes = new Set(); soloSent = ""; scheduleRender(); return; }
+	if (m.type === "reset") { resetDocs(Docs); Overlay.clear(); modInFlight = 0; wasReady = false; S.soloSet = new Set(); S.userMutes = new Set(); soloSent = ""; mixWant = false; DeskVolume.trackLevels(null); scheduleRender(); return; }
 	/* The firmware's LCD shows while the machine takes no input (machine.input: the firmware starts);
 	   BOOTING OS lasts until keys work: the firmware answers MIDI early, but its start-up animation
 	   ignores panel keys until it is over (about 13 s; the lifecycle's "animating"). */
@@ -278,7 +279,7 @@ function setPadKeys(on) {
 	renderPadMenu();
 	toast(on ? "Computer keys: 16 pads. Q to I play tracks 1 to 8, A to K tracks 9 to 16." : "Computer keys: piano. A to L play the selected track.");
 }
-try { KB.pads = localStorage.getItem(PAD_STORE) === "1"; } catch (_) { }
+try { KB.pads = localStorage.getItem(PAD_STORE) !== "0"; } catch (_) { }
 renderPadMenu();
 /* the letter keys are pads now (no dialog or text field has them) */
 function padKeys() { return KB.pads && kbOn(); }
@@ -291,10 +292,33 @@ function kbSaid(r) { const say = r.ok ? r.note : (r.errors || [])[0]; if (say) k
 function kbDown(e) {
 	kbPlay(e, S.sel, keyPitch(e.code.replace(/^Key/, ""), KB.oct));
 }
+/* a click on a track's name plays it once, while the machine stands */
+function hearTrack(t) {
+	if (V.playing || V.rec || !V.tracks[t] || !kbOn()) return;
+	if (S.ws === "mix" && audible(t)) DeskTrig.light([t]);
+	Bridge.send({ op: "noteOn", t, vel: KB.vel, pitch: 0 }, { onResult: r => { if (!r.ok) kbSaid(r); } }); tx();
+	setTimeout(() => Bridge.send({ op: "noteOff", t, pitch: 0 }), 300);
+}
+document.addEventListener("contextmenu", e => {
+	const h = e.target.closest?.("#rail .th[data-sel],.strips .strip[data-sel]"); if (!h || S.ws === "sampler") return;
+	const t = +h.dataset.sel, tr = V.tracks[t], page = S.ws === "seq" || S.ws === "sound"; if (t !== S.sel) select(t); if (S.ws === "seq") clearSel();
+	trackMenu(e, `${t + 1} ${tr.name}`, { what: S.ws === "mix" ? "" : S.ws === "sound" ? "Sound" : "Steps", mute: !!tr.mute, solo: S.soloSet.has(t), rKey: !KB.pads,
+		can: id => !!V.loaded && ({ hear: !V.playing && !V.rec, copy: page, paste: page, clear: page, random: page })[id] !== false,
+		run: id => ({ hear: () => hearTrack(t), mute: () => { userMute(t, !tr.mute); refreshAudible(); }, solo: () => document.querySelector(`#rail [data-solo="${t}"],.strip [data-solo="${t}"]`)?.click(),
+			machine: () => { if (S.ws !== "sound") { S.ws = "sound"; render(); } openPicker(); }, sounds: () => { if (S.ws !== "sound") { S.ws = "sound"; render(); } SoundPick.open(); }, random: () => randomise(false) }[id] || (() => secAction(id)))() });
+}, true);
+/* on the Kit page, once a value was moved or MUTATE ran: the track plays once, while the machine stands. Nothing is said when it has no sound */
+function hearChange() {
+	const t = S.sel;
+	if (S.ws !== "sound" || V.playing || V.rec || DeskClick.counting() || /EMPTY$/.test(V.tracks[t]?.m || "EMPTY")) return;
+	clearTimeout(hearChange.t);
+	hearChange.t = setTimeout(() => { Bridge.send({ op: "noteOn", t, vel: KB.vel, pitch: 0 }, { onResult: () => { } }); setTimeout(() => Bridge.send({ op: "noteOff", t, pitch: 0 }), 300); }, 40);
+}
 /* key e.code plays track t until it is let go */
 function kbPlay(e, t, pitch) {
 	if (e.repeat || KB.held.has(e.code) || !V.tracks[t] || pitch == null) return;
 	if (S.ws === "mix" && audible(t)) DeskTrig.light([t]);
+	if (!/EMPTY$|^RAM-R/.test(V.tracks[t]?.m || "EMPTY")) DeskClick.hit();
 	Bridge.send({ op: "noteOn", t, vel: KB.vel, pitch }, { onResult: kbSaid }); tx();
 	KB.held.set(e.code, { t, pitch });
 }

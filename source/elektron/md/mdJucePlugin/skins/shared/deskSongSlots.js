@@ -41,7 +41,11 @@ const SongSlots = (() => {
 	}
 
 	/* the column; called right before the page puts it in (it notes whether the focus is in it now) */
+	/* what the page's columns were scrolled to: a render makes them anew, and a second click must find the same key there */
+	const SCROLLS = [".songleft", ".songlib .libgrid", "#tl", ".arrcard"];
+	let scrolled = [];
 	function html() {
+		scrolled = doc()?.querySelectorAll ? SCROLLS.map(q => [q, doc().querySelector(q)?.scrollTop || 0]) : [];
 		const m = host.model(), a = doc()?.activeElement;
 		if (a && a.closest && a.closest(".songlib")) refocus = true;
 		if (sel == null || m.cur !== lastCur) { sel = m.cur; lastCur = m.cur; }
@@ -61,6 +65,7 @@ const SongSlots = (() => {
  <div class="libgrid songs" role="listbox" aria-label="${m.count} song slots">${m.slots.map((x, i) => slotHtml(x, i, m)).join("")}</div></aside>`;
 	}
 	function afterRender() {
+		for (const [q, y] of scrolled) { const e = y && doc().querySelector(q); if (e) e.scrollTop = y; }
 		const c = column(); if (!c) return;
 		const inp = c.querySelector("#slin");
 		/* a page that renders while a name is typed (the MM's does not hold) keeps what was typed: naming.text */
@@ -104,6 +109,14 @@ const SongSlots = (() => {
 		else if (a === "clear") { if (loaded && !empty(s, sel, m)) host.clear(sel); }
 		else if (a === "rename") startNaming(sel, "rename");
 	}
+	/* a right-click on a song: the keys over the list, as a menu */
+	function songMenu(i) {
+		const m = host.model(), s = m.slots[i], loaded = !!s && s.loaded, cur = i === m.cur, emp = empty(s, i, m);
+		const it = (a, label, enabled, key) => ({ id: "song-" + a, label, key, enabled, run: () => act(a) });
+		return [it("load", "Load", !cur && loaded && !m.playing, "Enter"), cur ? it("save", "Save", true) : it("saveas", "Save the current song here", loaded), "-",
+			it("rename", "Rename", loaded, "F2"), it("copy", "Copy", loaded && !emp, "⌘C"), it("paste", m.clip == null ? "Paste" : "Paste song " + nn(m.clip), m.clip != null && m.clip !== i && loaded, "⌘V"), "-",
+			it("clear", "Clear", loaded && !emp, "Delete")];
+	}
 	const inColumn = () => { const a = doc()?.activeElement; return !naming && !!a && !!a.closest && !!a.closest(".songlib") && !a.closest("input"); };
 	function move(key) {
 		const m = host.model(), d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -COLS, ArrowDown: COLS }[key] || 0;
@@ -122,6 +135,11 @@ const SongSlots = (() => {
 			if (naming) finishNaming(true);
 			/* the name of the song that is selected already: typed in place */
 			if (was) startNaming(i, "rename"); else select(i);
+		});
+		dc.addEventListener("contextmenu", e => {
+			const s = host && e.target.closest?.(".songlib [data-ss]"); if (!s || e.target.closest("#slin")) return;
+			e.preventDefault(); const i = +s.dataset.ss, r = s.getBoundingClientRect(); if (naming) finishNaming(true); select(i, false);
+			DeskMenu.open(songMenu(i), e.clientX || r.left + 8, e.clientY || r.bottom - 4, { title: `Song ${nn(i)} ${label(host.model().slots[i], i, host.model())}`.trim() });
 		});
 		dc.addEventListener("dblclick", e => {
 			const s = host && e.target.closest?.(".songlib [data-ss]");
@@ -197,7 +215,7 @@ const SongSlots = (() => {
 		Keys.bind({ id: "song-slot-drag", scope: "song", area: "Song", keys: ["drag a song slot onto another"], mod: "", group: "Song", does: "Copies the song into that slot" });
 	}
 
-	return { init(h) { host = h; }, html, afterRender, busy, select, get sel() { return sel; }, get naming() { return naming; } };
+	return { init(h) { host = h; }, scrollOf: q => (scrolled.find(x => x[0] === q) || [0, 0])[1], html, afterRender, busy, select, get sel() { return sel; }, get naming() { return naming; } };
 })();
 
 /* I-039: the marks on an arrangement cell. A row that holds a tempo, mutes or a transpose says so in its cell, as
@@ -205,8 +223,8 @@ const SongSlots = (() => {
    transpose (MM) as "T±". A row with none gets nothing, so a plain song looks as it did. The full detail is for the
    cell's tooltip. A cell can be as narrow as 22 px (it is not wider than its pattern name), so the words cannot
    always fit: the same marks are also short letter codes in the same small line (B tempo, M mutes, ± the row's
-   transpose, T single tracks, in that order, e.g. "BM±"), and fit() shows the words when every cell has room for them
-   and the codes when one has not: nothing is ever cut and no cell changes its height. Pure apart from fit(): a row in (MD: bpm, mutes; MM: also trn, ttr,
+   transpose, T single tracks, in that order, e.g. "BM±"), and fit() shows a cell's words where it has room for them
+   (a little narrower, if that is enough) and its codes where it has not: nothing is ever cut and no cell changes its height. Pure apart from fit(): a row in (MD: bpm, mutes; MM: also trn, ttr,
    64 = no transpose), text out. Tested in node by deskSongMarksTest.js. */
 const SongMarks = (() => {
 	const sgn = n => (n > 0 ? "+" : "") + n;
@@ -229,16 +247,17 @@ const SongMarks = (() => {
 		const m = marks(r, kind);
 		return m.any ? `<i class="rmk" data-rowmarks="1"><span class="rt">${m.text}</span><span class="rg">${m.codes}</span></i>` : "";
 	}
-	/* the words when each cell's small line holds them, else the codes (re-run after a render and when the page resizes) */
+	/* the words where the cell's small line holds them (pressed to NARROW at most), else its codes: each cell for itself, so one
+	   full cell takes nobody's tempo away (re-run after a render and when the page resizes) */
+	const NARROW = 0.78;
 	function fit(grid) {
 		if (!grid) return;
 		const labels = [...grid.querySelectorAll(".scell>b,.scell>small")];
 		for (const el of labels) el.style.transform = "";
-		grid.classList.add("rmkwide");
-		for (const s of grid.querySelectorAll(".scell small")) {
-			const c = s.parentNode, cs = getComputedStyle(c), room = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-			if (s.getBoundingClientRect().width > room + 0.5) { grid.classList.remove("rmkwide"); break; }
-		}
+		const marked = [...grid.querySelectorAll(".scell small")].filter(s => s.querySelector(".rmk"));
+		for (const s of marked) s.classList.add("wide");
+		const tight = marked.filter(s => { const c = s.parentNode, cs = getComputedStyle(c), room = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); return s.getBoundingClientRect().width * NARROW > room + 0.5; });
+		for (const s of tight) s.classList.remove("wide");
 		/* WebKit's font floor can make even the short codes and pattern names wider than a cell at reduced zoom.
 		   Keep all sixteen steps and the text's height; compress only a line that still overflows after using codes. */
 		const sizes = labels.map(el => {
@@ -253,4 +272,46 @@ const SongMarks = (() => {
 		if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("resize", () => fit(gridOf()));
 	}
 	return { marks, html, fit, watch };
+})();
+
+/* The song that goes round (both editors): its last row before END is a loop to row 1, for ever. One key puts it there and
+   takes it away. A row added at the end goes before it, since what stands after an endless loop is never played. */
+/* how long a song is: its rows as the page has them, in the order they play. Each row's own tempo counts from it on; a loop or
+   jump back for ever ends it. steps(r): a row's steps once, long(r): how long one of them is (1: a 16th), again: how often a
+   loop of count n goes back -> {steps, seconds} */
+function songLength(rows, bpm, steps, long, again) {
+	const left = new Map(), sum = { steps: 0, seconds: 0 };
+	for (let i = 0, guard = 0; guard < 20000; guard++) {
+		const r = rows[i]; if (!r) break;
+		if (!r.type) { if (r.bpm) bpm = r.bpm; const n = steps(r) * r.rep; sum.steps += n; sum.seconds += n * long(r) * 15 / bpm; i++; }
+		else if (r.type === "jump" || r.type === "loop" && r.count === Infinity) { if (r.to <= i) break; i = r.to; }
+		else if (r.type === "loop") { const n = left.get(i) ?? again(r.count); if (n > 0) { left.set(i, n - 1); i = r.to; } else { left.delete(i); i++; } }
+		else break;
+	}
+	return sum;
+}
+/* a row gets a tempo of its own (or keeps again: now null): the song's first row gets the one that plays now (bpm), or from the second
+   round on it would start in the last row's tempo; and loses it again with that row. Rows that keep the tempo keep theirs, as before.
+   edit(rows, slot, k, now, bpm) -> [row, its tempo or undefined], what the first row gets in the same step, or null. Both editors */
+const FirstTempo = (() => {
+	let gave = null;
+	return { edit(rows, slot, k, now, bpm) {
+		const n = rows.findIndex(r => !r.type), own = rows[k]?.bpm; bpm = Math.round(bpm);
+		if (now && !own) {
+			if (n < 0 || n === k || rows[n].bpm) return null;
+			gave = { slot, n, k, bpm }; return [n, bpm];
+		}
+		if (now || !own || !gave) return null;
+		const w = gave; gave = null;
+		return w.slot === slot && w.k === k && w.n === n && rows[n].bpm === w.bpm && !rows.some((r, i) => i !== n && i !== k && r.bpm) ? [n, undefined] : null;
+	} };
+})();
+const stepLong = mult => ({ "2X": .5, "3/4X": 4 / 3, "3/2X": 2 / 3 })[mult] || 1, minutes = sec => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, "0")}`;
+const SongLoop = (() => {
+	const row = rows => { const i = rows.length - 2, r = rows[i]; return r && r.type === "loop" && r.to === 0 && r.count === Infinity ? i : -1; };
+	const on = rows => row(rows) >= 0, end = rows => on(rows) ? row(rows) : rows.length - 1;
+	/* where a pattern goes that is added after row `sel` */
+	const next = (rows, sel) => Math.min(sel + 1, end(rows));
+	const key = rows => `<button class="ptog songloop${on(rows) ? " on" : ""}" data-songloop="1" aria-pressed="${on(rows)}"${rows.some(r => !r.type) ? "" : " disabled"} title="${on(rows) ? "The song starts over at its end. Click: it stops there." : "The song stops at its end. Click: it starts over, until you stop it."}"><i class="led"></i>Loop song</button>`;
+	return { row, on, end, next, key };
 })();

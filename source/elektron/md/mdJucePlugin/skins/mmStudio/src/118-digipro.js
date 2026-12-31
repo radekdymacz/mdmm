@@ -47,10 +47,10 @@ function digiproClick(a){const f=a.dataset.ga,w=dgWave(DG.sel),shift=GP.shift;
  if(f!=="dprename"&&DG.renaming)dgRename(true);/* a click elsewhere keeps what was typed */
  if(f==="dpwave"){DG.sel=+a.dataset.v;drawGlobal();return}
  if(S.plate==="mk1")return;
- if(f==="dpread"){if(HOST.waveList)HOST.waveList(true);else toast("In the plug-in: the 64 positions are read from the machine again.");return}
- if(f==="dpload"){if(HOST.waveChoose)HOST.waveChoose(DG.sel);else toast("In the plug-in: a .syx or a WAV of one cycle goes to "+DGN(DG.sel)+".");return}
+ if(f==="dpread"){if(HOST.waveList)HOST.waveList(true);else toast("In the app: the 64 positions are read from the machine again.");return}
+ if(f==="dpload"){if(HOST.waveChoose)HOST.waveChoose(DG.sel);else toast("In the app: a .syx or a WAV of one cycle goes to "+DGN(DG.sel)+".");return}
  if(f==="dpsave"){const all=shift;if(!all&&!(w&&w.user)){toast(DGN(DG.sel)+" holds a factory waveform: the machine sends user waveforms only. Shift: every user waveform.");return}
-  const r={kinds:["wave"],ranges:{wave:all?[0,63]:[DG.sel,DG.sel]}};if(HOST.syxExport)HOST.syxExport(r);else toast("In the plug-in: the save dialog, then the .syx.");return}
+  const r={kinds:["wave"],ranges:{wave:all?[0,63]:[DG.sel,DG.sel]}};if(HOST.syxExport)HOST.syxExport(r);else toast("In the app: the save dialog, then the .syx.");return}
  if(f==="dprename"){if(!(w&&w.user))return;DG.renaming=true;drawGlobal();const i=document.getElementById("dpin");if(i){i.focus({preventScroll:true});i.select()}return}
  if(f==="dpcopy"){if(!(w&&w.user))return;DG.clip=DG.sel;toast("Copied "+DGN(DG.sel)+(w.name?" ("+w.name+")":"")+".");drawGlobal();return}
  if(f==="dppaste"){const from=DG.clip;if(from==null||from===DG.sel)return;const go=()=>{if(HOST.waveCopy)HOST.waveCopy(from,DG.sel);else{const s=dgWave(from);DG.list.waves[DG.sel]={...s,wave:DG.sel};drawGlobal()}};
@@ -60,7 +60,7 @@ function digiproClick(a){const f=a.dataset.ga,w=dgWave(DG.sel),shift=GP.shift;
    ask(`Erase every user waveform (<b>${n}</b>)? The factory waveforms of those positions come back (Undo on this card brings them back).`,[["Erase all","danger",()=>{if(HOST.waveErase)HOST.waveErase(-1);else{DG.list.waves.forEach((x,n)=>{if(x.user)DG.list.waves[n]={wave:n,known:true,user:false,name:"",points:[]}});drawGlobal()}}],["Cancel","",()=>{}]]);return}
   if(!(w&&w.user))return;
   ask(`Erase <b>${DGN(DG.sel)}</b> (<b>${escH(w.name||"no name")}</b>)? The factory waveform of that position comes back (Undo on this card brings it back).`,[["Erase","danger",()=>{if(HOST.waveErase)HOST.waveErase(DG.sel);else{DG.list.waves[DG.sel]={wave:DG.sel,known:true,user:false,name:"",points:[]};drawGlobal()}}],["Cancel","",()=>{}]]);return}
- if(f==="dpundo"){if(HOST.waveUndo)HOST.waveUndo();else toast("In the plug-in: the last change is taken back on the machine.");return}
+ if(f==="dpundo"){if(HOST.waveUndo)HOST.waveUndo();else toast("In the app: the last change is taken back on the machine.");return}
  if(f==="dpsend"){if(HOST.waveSendNow)HOST.waveSendNow();return}}
 /* the host's answers: the list (redrawn unless a name is being typed), a Load's file (asked before it goes) */
 function setWaves(m){DG.list=m;if(GP.open&&!DG.renaming)drawGlobal()}

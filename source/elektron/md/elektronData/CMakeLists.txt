@@ -16,7 +16,7 @@ add_library(elektronData STATIC)
 
 target_sources(elektronData PRIVATE
 	dumpIo.h
-	mdAudition.cpp mdAudition.h
+	mdAudition.cpp mdAudition.h mdClick.h
 	jsonFirmware.cpp jsonFirmware.h
 	mdCommands.cpp mdCommands.h
 	factoryGlobals.cpp factoryGlobals.h
@@ -37,6 +37,7 @@ target_sources(elektronData PRIVATE
 	mmJson.cpp mmJson.h
 	mmKit.cpp mmKit.h
 	mmLayers.cpp mmLayers.h
+	mmVoices.cpp mmVoices.h
 	mmLayout.h
 	mmScreen.h
 	mmMachines.cpp mmMachines.h

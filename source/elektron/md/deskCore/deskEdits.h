@@ -432,8 +432,20 @@ namespace deskCore
 			const auto s = _l.slot();
 			if(const auto d = _l.at(s))
 			{
+				auto cleared = _l.shelf.cleared(*d, s);
+				if(const auto* name = _l.command.find("name"); name && name->isString() && _l.shelf.renamed)
+				{
+					std::string error;
+					auto named = _l.shelf.renamed(cleared, name->asString(), error);
+					if(!named)
+					{
+						_l.r.errors.push_back(error);
+						return;
+					}
+					cleared = std::move(*named);
+				}
 				_l.r.note = "Cleared " + _l.shelf.label(s) + _l.shelf.clearedNote;
-				_l.put(*d, _l.shelf.cleared(*d, s));
+				_l.put(*d, std::move(cleared));
 			}
 		}
 

@@ -18,7 +18,10 @@
 .shelf .shdo{display:inline-flex;align-items:center;gap:6px}
 .shelf .shdo .rowicon{width:14px;height:14px;flex:none}
 .shelf .shsound .rowicon{width:16px;height:16px}
+.shsound .shtop small{overflow:hidden;text-overflow:ellipsis}
 .shelf .shgroup[hidden]{display:none}
+#shclassic{display:flex;align-items:center;gap:12px;margin:0;min-height:var(--shpad);font:500 13px/1.4 var(--sans)}
+#shclassic[hidden],.shpads[hidden]{display:none!important}
 .shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}
 .shtop{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
@@ -37,9 +40,61 @@
 .shpad.cur svg .on,.shpad.cur svg .off{fill:var(--creamtext)}
 .shelf .shpad.q{box-shadow:inset 0 0 0 2px var(--led)}
 .shpad.q b{animation:blink .5s steps(2) infinite}
+.shelf .shpad.over{box-shadow:inset 0 0 0 2px var(--cream)}
+.shelf .shpad.dragging{opacity:.5}
+#shkits .shpads{position:relative}
+#shname{position:absolute;z-index:2;box-sizing:border-box;min-width:0;padding:4px 5px;font:inherit;text-transform:uppercase}
 .shelf .shpad:disabled{opacity:.45;cursor:default}
 @media (max-width:1420px){.shelf .shdo span{display:none}.shelf .shdo{padding:0 7px}}
 @media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
 @media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
 /* the File key (deskFiles.js) */
 #filekey{min-width:36px}
+/* its small sheet, Export as WAV */
+.wavpop{width:min(440px,calc(100vw - 32px));gap:12px}
+.wavpop[hidden]{display:none}
+.wavpop .libhead{display:flex;align-items:center;justify-content:space-between}
+.wavrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center}
+.wavrow b{font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print2)}
+.wavrow .seg{display:flex;gap:4px}
+.wavrow .seg button{flex:1 1 0;height:30px;padding:0 8px;font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.wavrow .seg button[aria-pressed=true]{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}
+.wavnote{margin:0;font:500 13px/1.4 var(--sans);color:var(--print2)}
+.wavbar{position:relative;height:30px;border-radius:3px;background:var(--ledoff);overflow:hidden}
+.wavbar i{position:absolute;left:0;top:0;bottom:0;background:var(--led);transition:width .2s}
+.wavbar span{position:relative;display:block;text-align:center;font:600 13px/30px var(--mono);color:#fff}
+.wavfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--rule);padding-top:12px}
+.wavfoot>span:first-child{font:500 12px var(--mono);color:var(--print2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wavfoot button{height:32px;padding:0 18px;font:600 12px var(--sans);letter-spacing:.14em;text-transform:uppercase}
+.wavfoot button.go{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}
+@media (prefers-reduced-motion:reduce){.wavbar i{transition:none}}
+/* the mute pads (deskMutes.js): the same strip and height; a machine alone gets one row of tall pads */
+#shmutes{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;min-width:0}
+#shmutes[hidden]{display:none}
+#shmutes.one{grid-template-columns:minmax(0,1fr)}
+#shmutes.one .shpads{grid-template-columns:repeat(16,minmax(0,1fr))}
+#shmutes.one .shpad{height:calc(var(--shpad)*2 + 4px)}
+.shnote{font:500 11px var(--sans);color:var(--print3);white-space:nowrap}
+.shelf .shmute{touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:inset 0 -3px 0 var(--led)}
+.shelf .shmute.mt{background:transparent;color:var(--print3);box-shadow:inset 0 0 0 1px var(--rule)}
+.shmute.mt .shtop small{color:var(--print3)}
+.shmute .shname{color:inherit}
+/* a long name takes two lines: the word that tells two tracks apart (SAW, PULSE) stays readable */
+.shelf #shmutes:not(.one) .shpad{padding:3px 6px 4px}
+#shmutes:not(.one) .shtop,#shmutes:not(.one) .shtop b,#shmutes:not(.one) .shtop small{line-height:12px}
+#shmutes:not(.one) .shname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:11px;white-space:normal;overflow-wrap:anywhere}
+#shmutes.one .shtop b{font-size:15px}
+#shmutes.one .shname{font-size:11px;line-height:13px;white-space:normal;overflow-wrap:break-word;text-overflow:clip}
+.shelf .shmute.under{opacity:.55}
+.shelf .shmute.none:not(.mt):not(.so){background:transparent;color:var(--print3);box-shadow:inset 0 0 0 1px var(--rule)}
+.shmute.none .shname{color:var(--print3)}
+.shelf .shmute.so{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -3px 0 var(--led)}
+.shmute.so .shtop small{color:var(--creamtext)}
+.shelf .shmute.down{transform:translateY(1px)}
+.shelf .shmute.q{box-shadow:inset 0 0 0 2px var(--led)}
+.shmute.q small{color:var(--led)!important}
+@media (max-width:1380px){#shmutes{gap:18px}}
+#rail .railhead .mutekey{box-sizing:border-box;width:28px;height:18px;padding:0;margin-left:auto;display:inline-flex;align-items:center;justify-content:center}
+.ws-seq #rail .railhead .mutekey,.ws-sound #rail .railhead .mutekey,#rail .railhead.tall .mutekey{height:28px}
+#rail .railhead .mutekey+.allon{margin-left:4px}
+#rail .railhead .mutekey[aria-expanded=true]{background:var(--cream);color:var(--creamtext)}

@@ -18,6 +18,7 @@
 #include "deskCore/deskLoadQueue.h"
 #include "deskCore/deskPush.h"
 #include "deskCore/deskSequence.h"
+#include "deskCore/deskTake.h"
 
 #include <array>
 #include <functional>
@@ -83,8 +84,19 @@ namespace mmDesk
 		Context context() const override { return {m_curKit, m_curGlobal}; }
 		bool busy() const override;
 		std::string sendAsIs(const Bytes& _message, bool _dump) override;
+		bool solos() const override { return m_profile.solos; }
+		void solo(bool _on, const std::vector<int>& _tracks, const std::vector<int>& _mutes) override;
 		AsIs asIs() const override;
 		uint64_t takeOf(const Ref& _ref) const override;
+		std::vector<std::pair<uint64_t, Document>> takes(const Ref& _ref, const Document& _before, const Document& _after) override;
+		uint64_t recording() const override { return m_liveTake && m_tel.recording == 2 ? m_take : 0; }
+		std::string elsewhere(const std::vector<Change>& _changes) const override
+		{
+			return deskCore::otherPattern(_changes, Kind::Pattern, Kind::WorkingKit, m_curPattern);
+		}
+		uint64_t turnedTake(const std::vector<Change>& _changes, const Documents& _view) override;
+		bool readTake() override;
+		void takingBack(const bool _on) override { m_takingBack = _on; }
 		void reread(const Ref& _ref) override { request(_ref, false); }
 
 		// ---- MmAdapter: Monomachine facts from the device ----
@@ -182,6 +194,7 @@ namespace mmDesk
 		void afterDumps(Bytes _message);
 		// The dumps wait for the person to open SYSEX RECV (no panel keys: HW MIDI).
 		bool manualDumps() const { return !m_profile.panel; }
+		void leaveUnrecorded(const elektronData::MmKit& _from, const elektronData::MmKit& _to);
 		void deliverKitLive(const elektronData::MmKit& _from, const elektronData::MmKit& _to, const ChannelReach& _reach,
 			std::vector<std::string>& _notes);
 		// The live messages (0x55, 0x5B, 0x5C, CC, NRPN) that turn the working kit _from into _to; nothing else. CC and
@@ -203,6 +216,7 @@ namespace mmDesk
 		void transposeFollows();
 		void pumpTranspose(const Documents& _view);
 		void onDump(const Ref& _ref, const Bytes& _sysex);
+		void takeDump(const Ref& _r, const Bytes& _sysex, Document _doc);
 		void onStatus(uint8_t _param, uint8_t _value);
 		void kitSwitched(int _from, int _to);
 		void pumpLoads(double _now);
@@ -213,13 +227,16 @@ namespace mmDesk
 		void pumpWaves(double _now);
 		void pumpTransport();
 		void pumpMidiMutes();
-		void pumpRecord(double _now);
-		deskCore::Outcome record(const Value& _m, bool _first);
+		void pumpRecord(double _now, const Documents& _view);
+		deskCore::Outcome record(const Value& _m, bool _first, const Documents& _view);
 		void pumpSequence(double _now);
 		// RECORD: the current pattern read back while the machine records (true: the mode changed).
-		bool readWhileRecording(double _now);
+		bool readWhileRecording(double _now, const Documents& _view);
+		// a pattern LIVE RECORDING writes on our own engine, and until its last read-back is in
+		bool livePattern(const Ref& _ref) const { return m_liveTake && takeOf(_ref); }
 		// liveErase: EXIT let go if it is down (true then).
 		bool releaseExit();
+		void liveErase(bool _on);
 		// LIVE RECORDING: a kit value the editor sends (a CC) is recorded by the firmware as a lock on the step that plays
 		// when it arrives (measured, mmDeskFirmwareTest reclock); the desk names that step for about 3 s (machine.desk.recLock).
 		void noteRecLock(const elektronData::MmKit& _before, const elektronData::MmKit& _after, const ChannelReach& _reach);
@@ -306,6 +323,7 @@ namespace mmDesk
 		// 0.3.5: an edited current song is heard without LOAD SONG by hand (pumpSongReload)
 		void pumpSongReload(double _now);
 		void loadEditedSong(double _now);
+		int polyVoices(const Documents& _view, int _track) const;
 		bool songWaitsForLoad() const;		// the machine stands in SONG mode with an edit of its song not loaded
 		bool songIsIn();
 		void askTaken(double _now);
@@ -480,7 +498,10 @@ namespace mmDesk
 		static constexpr double g_eraseQuietMs = 1000;
 		int m_stepCursorSent = -1;		// STEP RECORDING: the cursor the last transport message said
 		struct RecLock { int track = 0, param = 0, step = 0; double atMs = 0; };
-		uint64_t m_take = 0;			// recordings so far, a change of the mode is a new one (takeOf)
+		uint64_t m_take = 0;			// the recording that runs or ran last, a change of the mode is a new one (takeOf)
+		bool m_liveTake = false;		// it is LIVE RECORDING on our own engine: m_live has its rounds
+		deskCore::LiveTake m_live;
+		bool m_takingBack = false;		// submit(): an Undo or a Redo
 		double m_takeMs = -1e18;		// the machine last recorded
 		std::optional<RecLock> m_recLock;	// the step the last value sent while LIVE RECORDING locks (noteRecLock)
 		int m_queuedPattern = -1;
@@ -489,6 +510,7 @@ namespace mmDesk
 		double m_kitAskedMs = -1e9;
 		TelemetryOut m_telemetryOut;	// the transport message last published (telemetryDue)
 		double m_lastStatusMs = -1e9;
+		int m_patternHeard = -1;	// the telemetry's pattern, as last seen
 		// B-195: the machine may be sending a waveform's dump (0x5D, about 7 KB, 2.3 s on a cable), the answer to a 0x5E the
 		// editor sent. Until it is in, or the time a whole dump takes is over, the desk asks the machine nothing (its status
 		// polls and its reads): the Monomachine that makes a status reply while it sends the dump can hang for good
@@ -500,6 +522,7 @@ namespace mmDesk
 		double m_readsHeldSinceMs = -1;
 		double m_readsHeldMoreMs = 0;
 		double m_loadsPumpedMs = -1;
+		void sendRequest(const Ref& _r);
 		void noteReadsHeld(double _now, const std::string& _why, double _moreMs);
 		static constexpr size_t g_waveDumpBytes = 7100;			// a 0x5D dump, as SyxWaves's read waits for one
 		static constexpr double g_waveDumpMarginMs = 500;

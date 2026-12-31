@@ -166,7 +166,7 @@ Messages, back end to page (a batch is a JSON array):
 
 The machine document's generic members: `schema`, `version`, `contract`, `profiles` (new), `lifecycle`,
 `lifecycleText`, `input`, `capabilities {engine, label, about, can, reasons, values}`, `engines[]`, `history {undo,
-redo, undoCount, redoCount}`, `clipboard`. Instruments add members (`kit`, `pattern`, `songMode`, ...).
+redo, undoCount, redoCount, take?}` (`take`: only while our own engine records live, the undo steps of that take; Undo stays inside it), `clipboard`. Instruments add members (`kit`, `pattern`, `songMode`, ...).
 
 Commands, page to back end: `{op, id?, g?, force?, ...args}`. The envelope owns these ops: `ready`, `undo`, `redo`,
 `set {kind, doc}`, `trialBegin`, `trialEnd {keep}`, `engine`, `noticeAnswer`.

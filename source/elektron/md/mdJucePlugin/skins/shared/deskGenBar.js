@@ -59,6 +59,7 @@ const gvDragStep = k => k === "dens" || k === "amt" || k === "racc" ? 2 : 1;
    where the machines have them: trig types, pages, parameters. */
 const iconDot = (x, y) => `<circle cx="${x}" cy="${y}" r="1.1" fill="currentColor" stroke="none"/>`;
 const ROW_ICONS = {
+	pads: `<rect x="2.5" y="2.5" width="4.5" height="4.5" rx=".8"/><rect x="9" y="2.5" width="4.5" height="4.5" rx=".8" fill="currentColor"/><rect x="2.5" y="9" width="4.5" height="4.5" rx=".8" fill="currentColor"/><rect x="9" y="9" width="4.5" height="4.5" rx=".8"/>`,
 	copy: `<rect x="5.5" y="5.5" width="8" height="8" rx="1"/><path d="M10.5 2.5h-7a1 1 0 0 0-1 1v7"/>`,
 	paste: `<path d="M5.5 3.5H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1.5"/><rect x="5.5" y="2" width="5" height="3" rx=".8"/><path d="M8 7.5v3.5M6.3 9.5 8 11.2l1.7-1.7"/>`,
 	clear: `<path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.7 9h6.6l.7-9M6.7 7.5v3.5M9.3 7.5v3.5"/>`,
@@ -97,9 +98,15 @@ const ROW_ICONS = {
 	mirror: `<path d="M8 2v12" stroke-dasharray="2 2"/><path d="M5.5 4.5 2 8l3.5 3.5zM10.5 4.5 14 8l-3.5 3.5z"/>`,
 	out: `<path d="M2 8h7.5M6.7 5.2 9.5 8l-2.8 2.8"/><circle cx="12.3" cy="8" r="1.9"/>`,
 	in: `<circle cx="3.7" cy="8" r="1.9"/><path d="M6.5 8H14M11.2 5.2 14 8l-2.8 2.8"/>`,
+	click: `<path d="M5.5 2.5h5l2.500 11H3zM4 10h8M8 10l3.500-6.500"/>`,
+	erase: `<path d="M2.5 9.500 8.500 3.500l4.500 4.500-5 5H5.500zM5.500 6.500l4.500 4.500M8 13h5.500"/>`,
+	trig: `<path d="M3 13V4M3 4l9 4-9 3"/>`,
+	countin: `<path d="M2 8h1.500M5.500 8H7M9 8h1.500M13.500 3v10"/>`,
 	rec: `<circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="2" fill="currentColor" stroke="none"/>`
 };
 const rowIcon = name => `<svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true">${ROW_ICONS[name]}</svg>`;
+/* the key over the rail that opens the mute pads (deskMutes.js) */
+const muteKey = () => `<button class="iconkey mutekey" id="mutekey" aria-label="Mute pads" aria-expanded="${Shelf.open === "mutes"}" title="${attrText(Modifiers.say("Mute pads: every track under your fingers. Tap: mute, hold: solo (⇧M)"))}">${rowIcon("pads")}</button>`;
 const attrText = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 /* an action's key: the icon alone; the name (and its key) is the tooltip's first words, the name is what a screen reader says */
 const iconKey = (icon, name, tip, attrs, cls = "") => `<button class="ikey${cls ? " " + cls : ""}" ${attrs} aria-label="${attrText(name)}" title="${attrText(tip ? name + ": " + tip : name)}">${rowIcon(icon)}</button>`;
@@ -142,6 +149,15 @@ function legendFit(box) {
 }
 for (const ev of ["mouseover", "focusin"]) document.addEventListener(ev, e => { const b = e.target.closest?.(".steplegend"); if (b) legendFit(b); });
 
+/* A right-click on a track's name: its actions, each the same as its key. page: {ready, mute, solo, playing, can(id), run(id)};
+   run gets the track selected already; no what (the mixer): without copy, paste, randomise and clear */
+function trackMenu(e, title, page) {
+	const it = (id, label, key, checked) => ({ id: "track-" + id, label, key, checked, enabled: page.can(id), run: () => page.run(id) });
+	e.preventDefault();
+	const at = e.target.getBoundingClientRect(), x = e.clientX || at.left + 8, y = e.clientY || at.bottom;
+	DeskMenu.open([it("hear", "Play once"), it("mute", "Mute", "M", page.mute), it("solo", "Solo", "", page.solo), "-", it("machine", "Change machine"), ...(SoundPick.there() ? [it("sounds", "Sounds")] : []),
+		...(page.what ? [it("copy", page.what + ": copy", "⌘C"), it("paste", page.what + ": paste", "⌘V"), it("random", page.what + ": randomise", page.rKey === false ? "" : "R"), "-", it("clear", page.what + ": clear", "Delete")] : [])], x, y, { title });
+}
 /* Song: a right-click on a row of the arrangement selects it and offers its actions, the same as the keys under Selected
    row. row: {end: the END row, cmd: a loop, jump or halt row, first, last: no row to move past}; act: the page's songAction */
 function songRowMenu(e, row, title, act) {

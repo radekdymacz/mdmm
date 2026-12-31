@@ -78,7 +78,7 @@ const CpuMeter = (() => {
 	/* the editor menu's speed-up entries (Developer: speed-ups, speedup-levers, exact-essi-timing) as items
 	   (pure): the switch ("Speed-ups", ticked when on), the levers as a submenu "Speed-ups (each)…" */
 	function speedItems(m, pick) {
-		const dev = ((m && m.items) || []).find(x => x.id === "developer");
+		const find = list => { for (const x of list || []) { const y = x.id === "developer" ? x : find(x.items); if (y) return y; } return null; }, dev = find(m && m.items);
 		const kids = (dev && dev.items) || [];
 		const want = ["speed-ups", "speedup-levers", "exact-essi-timing"];
 		const found = want.map(id => kids.find(x => x.id === id)).filter(Boolean);

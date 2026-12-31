@@ -97,7 +97,7 @@ Select the row. The **Selected** card shows its values. It is there in **PATTERN
 
 - **Row** shows the row number and the pattern. Click **‹** or **›** to choose another pattern.
 - **Repeat** sets how many times the row plays, 1 to 64.
-- **Tempo** reads **Keep** while the row plays at the tempo before it. Click **Keep** to give the row a tempo of its own, then click **−** or **+**, 30 to 300 beats per minute. Click **Keep** again to take it off.
+- **Tempo** reads **Keep** while the row plays at the tempo before it. Click **Keep** to give the row a tempo of its own, then click **−** or **+**, or type the number, 30 to 300 beats per minute. Click **Keep** again to take it off.
 
 Hold [⇧] and click **−** or **+** to change a value ten at a time.
 
@@ -148,7 +148,7 @@ A row that has a tempo of its own or muted tracks shows it in its cell as well. 
 
 ### When the machine hears an edit
 
-The editor writes each edit into the song on the machine. An edit is heard from the next start of the song. The editor loads the song into the machine again when the machine is stopped.
+The editor writes each edit into the song on the machine. With our own engine, an edit is heard at once: add a pattern while the last row plays, and it plays next. With a machine's ROM, an edit is heard from the next start of the song. The editor loads the song into the machine again when the machine is stopped.
 
 NOTE: With a real Machinedrum over MIDI the editor cannot see the transport. The **Songs** column then reads "Edits heard after STOP + reload" and offers **Reload song**. Click it: the machine stops, loads the song and plays again.
 
@@ -187,6 +187,10 @@ A loop row sends the song back to an earlier row, a set number of times. Loops k
 4. Click **−** or **+** beside **Times** to set how many times the part plays, 2 to 64. Click **Forever** for a loop that never ends. The cell shows ∞.
 
 ![A loop row](shot:md-song-loop)
+
+### A song that starts over
+
+Click **Loop song** beside **Arrangement**. The song starts over at its end until you press {key:play-stop}. The editor puts a loop row for this before END, back to row 001 for ever. A pattern you add at the end goes in before it. Click **Loop song** again to take the loop out: the song stops at its end.
 
 NOTE: Loops can sit inside other loops.
 

@@ -23,6 +23,8 @@
    Older WebKit (macOS 12): ES2020; its stylesheet (deskVolume.css) has no color-mix and no :has(). */
 const DeskVolume = (() => {
 	const MIN = -60, MAX = 6, RELEASE_MS = 300, HOLD_MS = 1500, PX_PER_DB = 2, FINE = 0.2;
+	/* a double-click, not two quick drags (deskValueEdit.js) */
+	const still = () => typeof DoubleClick === "undefined" || DoubleClick.still();
 	const clampDb = db => Math.max(MIN, Math.min(MAX, db));
 	const round1 = x => Math.round(x * 10) / 10;
 	const dbOfLevel = v => (v > 0 ? 20 * Math.log10(v) : -Infinity);
@@ -92,7 +94,7 @@ const DeskVolume = (() => {
 		el.addEventListener("pointermove", move);
 		el.addEventListener("pointerup", up);
 		el.addEventListener("pointercancel", up);
-		el.addEventListener("dblclick", e => { e.preventDefault(); set(0); });
+		el.addEventListener("dblclick", e => { e.preventDefault(); if (still()) set(0); });
 		el.addEventListener("wheel", wheel, { passive: false });
 		el.addEventListener("keydown", key);
 		return el;
@@ -144,6 +146,7 @@ const DeskVolume = (() => {
 		else if (e.key === "0") { e.preventDefault(); e.stopPropagation(); set(0); }
 	}
 	function draw() {
+		drawStrip();
 		const b = ensure();
 		if (!b) return;
 		const quiet = { level: 0, hold: 0 };
@@ -174,6 +177,46 @@ const DeskVolume = (() => {
 			tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 - tip.offsetWidth / 2)) + "px";
 		}
 	}
+	/* MAIN on Mix: the same volume and meter as a strip of its own, with a fader. strip(): its HTML; draw() keeps it */
+	const SCALE = [6, 0, -12, -24, -48];
+	function strip() {
+		return `<div class="mainstrip" title="MAIN: the editor's output volume, after the machine. Drag, scroll, double-click for 0 dB"><b class="mainname">MAIN</b><b class="mainread"></b>
+  <div class="mainlvl"><div class="mainmeter"><i class="mtl"><s></s></i><i class="mtr"><s></s></i></div><div class="fader mainfader" role="slider" tabindex="0" aria-label="Main volume" aria-valuemin="${MIN}" aria-valuemax="${MAX}"><div class="tr"><i></i></div><div class="cap2"></div></div>
+   <div class="mainscale" aria-hidden="true">${SCALE.map(v => `<i style="bottom:${(pos(v) * 100).toFixed(1)}%">${v > 0 ? "+" + v : v}</i>`).join("")}</div></div></div>`;
+	}
+	function drawStrip() {
+		const m = typeof document !== "undefined" && document.querySelector(".mainstrip"); if (!m) return;
+		const f = m.querySelector(".mainfader"), p = pos(gain), s = state || { l: { level: 0 }, r: { level: 0 } };
+		if (!f.dataset.on) {
+			f.dataset.on = "1";
+			let d = null;
+			f.addEventListener("pointerdown", e => { if (e.button) return; e.preventDefault(); e.stopPropagation(); f.setPointerCapture?.(e.pointerId); d = { y: e.clientY, p: pos(gain), h: f.querySelector(".tr").getBoundingClientRect().height || 150 }; });
+			f.addEventListener("pointermove", e => { if (!d) return; const at = Math.max(0, Math.min(1, d.p + (d.y - e.clientY) / d.h * (e.shiftKey ? FINE : 1))); set(at <= 0 ? null : round1(MIN + at * (MAX - MIN))); });
+			for (const ev of ["pointerup", "pointercancel"]) f.addEventListener(ev, () => { d = null; });
+			f.addEventListener("dblclick", e => { e.preventDefault(); e.stopPropagation(); if (still()) set(0); });
+			f.addEventListener("wheel", e => { e.stopPropagation(); wheel(e); }, { passive: false });
+			f.addEventListener("keydown", key);
+		}
+		f.style.setProperty("--f", (p * 100).toFixed(1) + "%");
+		f.setAttribute("aria-valuenow", String(gain == null ? MIN : gain)); f.setAttribute("aria-valuetext", text(gain));
+		m.querySelector(".mainread").textContent = text(gain).replace(" dB", "");
+		m.querySelector(".mtl s").style.height = (pos(dbOfLevel(s.l.level)) * 100).toFixed(1) + "%";
+		m.querySelector(".mtr s").style.height = (pos(dbOfLevel(s.r.level)) * 100).toFixed(1) + "%";
+		m.classList.toggle("clip", !!(state && state.clip));
+	}
+	/* the level of each track on Mix, only from our own engine (mixLevels' tracks: 16 peaks in dBFS, T1 to T16 by place):
+	   a thin bar beside the fader, on MAIN's scale, with the meter's own fall. No tracks (a ROM, a real machine): no bars.
+	   trackBar(i): the bar's HTML inside a fader; trackLevels(list): the bars after a message, or gone (null) */
+	let trackSt = [], trackAt = 0;
+	const trackBar = i => `<i class="tmtr" data-tm="${i}" aria-hidden="true"><s></s></i>`;
+	function trackLevels(list) {
+		const on = Array.isArray(list) && list.length > 0;
+		document.body.classList.toggle("tmeters", on);
+		if (!on) { trackSt = []; return; }
+		const t = now(), dt = Math.max(0, t - trackAt); trackAt = t;
+		trackSt = list.map((db, i) => side(trackSt[i] || { level: 0, hold: 0, holdAt: -1e9 }, db > -96 ? Math.pow(10, db / 20) : 0, dt, t));
+		for (const b of document.querySelectorAll("[data-tm]")) b.firstElementChild.style.height = (pos(dbOfLevel(trackSt[+b.dataset.tm]?.level || 0)) * 100).toFixed(1) + "%";
+	}
 	function update(m) {
 		last = m;
 		state = ballistics(state, m, now());
@@ -182,6 +225,6 @@ const DeskVolume = (() => {
 		draw();
 	}
 	function connect(f) { send = f; }
-	return { pos, text, ballistics, dragDb, wheelDb, update, connect, MIN, MAX, get state() { return state; }, get gain() { return gain; }, get last() { return last; } };
+	return { strip, drawStrip, trackBar, trackLevels, pos, text, ballistics, dragDb, wheelDb, update, connect, MIN, MAX, get state() { return state; }, get gain() { return gain; }, get last() { return last; } };
 })();
 if (typeof module !== "undefined") module.exports = DeskVolume;

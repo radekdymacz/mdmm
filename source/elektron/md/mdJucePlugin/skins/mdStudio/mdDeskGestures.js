@@ -170,7 +170,7 @@ function kitNudge(e) {
 	const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (!d) return false;
 	e.preventDefault(); e.stopPropagation(); const t = S.sel, g = grp(t, S.lane), v = clamp((g[S.lane] ?? 0) + d);
 	if (v === g[S.lane]) return true;
-	Gesture.begin(); sendParam(t, g === V.tracks[t].syn ? "syn" : g === V.tracks[t].fx ? "fx" : "rt", S.lane, v); Gesture.end();
+	turned(`kit ${t}:${S.lane}`, () => sendParam(t, g === V.tracks[t].syn ? "syn" : g === V.tracks[t].fx ? "fx" : "rt", S.lane, v));
 	renderLane(); $("[data-kitvalue]")?.focus(); syncControls(); redraw(); return true;
 }
 
@@ -178,7 +178,7 @@ function kitNudge(e) {
 document.addEventListener("dragstart", e => {
 	const b = e.target.closest(".scell:not(.empty)"), pk = e.target.closest(".padd");
 	let d;
-	if (b) { d = Held.begin("song", { item: "row", v: +b.dataset.row }); b.classList.add("dragging"); } else if (pk) { d = Held.begin("song", { item: "pat", v: +pk.dataset.addpat }); pk.classList.add("dragging"); } else return;
+	if (b) { d = Held.begin("song", { item: "row", v: +b.dataset.row }); b.classList.add("dragging"); } else if (pk) { d = Held.begin("song", { item: "pat", v: +(pk.dataset.addpat ?? pk.dataset.patgo ?? pk.dataset.chainpad) }); pk.classList.add("dragging"); } else if (Shelf.dragging?.kind === "pat") { Held.begin("song", { item: "pat", v: Shelf.dragging.i }); return; } else return;
 	e.dataTransfer.effectAllowed = d.item === "row" ? "move" : "copy"; try { e.dataTransfer.setData("text/plain", String(d.v)); } catch (_) { }
 });
 document.addEventListener("dragover", e => { if (!Held.as("song")) return; const t = dropTarget(e.target); if (!t) return; e.preventDefault(); showTarget(t); });
@@ -187,9 +187,9 @@ document.addEventListener("drop", e => {
 	if (d.item === "pat") {
 		if (V.song.length >= 256) { toast("A song holds 256 rows."); }
 		else if (t.mode === "onto" && !V.song[t.i].type) { rowSet(t.i, { ...V.song[t.i], pat: d.v }); S.songSel = t.i; }
-		else { const at = t.mode === "onto" ? t.i : V.song.length - 1; songCmd("rowInsert", { i: at, row: rowToContract({ pat: d.v, rep: 1 }, patLen) }); S.songSel = at; }
+		else { const at = t.mode === "onto" ? t.i : SongLoop.end(V.song); songCmd("rowInsert", { i: at, row: rowToContract({ pat: d.v, rep: 1 }, patLen) }); S.songSel = at; }
 	}
-	else { const from = d.v; let to = t.mode === "onto" ? t.i : V.song.length - 2; if (from !== to && V.song[from].type !== "end") { songCmd("rowMove", { from, to }); S.songSel = to; } }
+	else { const from = d.v; const to = t.mode === "onto" ? t.i : SongLoop.end(V.song) - 1; if (from !== to && V.song[from].type !== "end") { songMove(from, to); S.songSel = to; } }
 	Held.end("song"); render();
 });
 document.addEventListener("dragend", () => { Held.end("song"); showTarget(null); $$(".dragging").forEach(x => x.classList.remove("dragging")); });
@@ -207,7 +207,7 @@ document.addEventListener("pointerup", () => { const d = Held.end("chop"); if (d
 document.addEventListener("pointerdown", e => { const v = e.target.closest(".gv[data-gv]"); if (!v || e.button !== 0) return; Held.begin("gv", { v, y: e.clientY, k: v.dataset.gv, acc: 0 }); delete v.dataset.dragged; grabPointer(v, e); });
 /* it ends wherever the button comes up: the bar's redraw drops the pointer capture, so the release can land outside
    the window; a move with no button down, a cancelled pointer and leaving the window end it too (it holds renders) */
-function endGv() { const g = Held.end("gv"); if (!g) return; const k = g.k; setTimeout(() => { const n = document.querySelector(`.gv[data-gv="${k}"]`); if (n) delete n.dataset.dragged; }, 0); }
+function endGv() { const g = Held.end("gv"); if (!g) return; const k = g.k; if (k === "amt" && S.mut.trial?.applied) hearChange(); setTimeout(() => { const n = document.querySelector(`.gv[data-gv="${k}"]`); if (n) delete n.dataset.dragged; }, 0); }
 document.addEventListener("pointermove", e => {
 	const g = Held.as("gv"); if (!g) return; if (e.buttons === 0 && e.pointerType === "mouse") { endGv(); return; }
 	const d = Math.trunc((g.y - e.clientY) / 6) - g.acc; if (!d) return;
@@ -227,18 +227,17 @@ addEventListener("blur", () => { Held.end("rotate"); });
    none): 4 a notch, Shift 1. A run of notches on one step is one undo step (the slot's "wheel": its step and
    the time of its last notch). Only the vertical wheel (and Shift's sideways one), so a sideways scroll of the
    grid still scrolls. ===== */
-const WHEEL_RUN_MS = 700;
-let wheelEndT = 0;
+ValueRun.connect({ begin: () => Bridge.gesture(), end: () => Held.end("wheel") });
+/* a value turned by the wheel or the arrows: el names the control, or a key does */
+const turned = (what, f) => Gesture.within(ValueRun.turn(typeof what === "string" ? what : S.sel + ":" + ValueRun.keyOf(what)).g, f);
 $("#main").addEventListener("wheel", e => {
 	const st = e.target.closest("#seq .st"); if (!st || S.ws !== "seq") return;
 	const t = +st.dataset.t, s = +st.dataset.s, d = e.deltaY || (e.shiftKey ? e.deltaX : 0);
 	if (!d || !V.tracks[t].trigs[s] || V.rec || !V.loaded || !params(t).includes(S.lane)) return;
 	e.preventDefault();
 	if (t !== S.sel) select(t);
-	const now = performance.now(), key = t + ":" + s + ":" + S.lane, run = Held.as("wheel");
-	const w = !run || run.key !== key || now - run.at > WHEEL_RUN_MS ? Held.begin("wheel", { key, g: Bridge.gesture(), at: now }) : Held.with("wheel", { at: now });
-	/* the run ends when the notches stop (it holds the page's renders meanwhile, mdDeskRender.js) */
-	clearTimeout(wheelEndT); wheelEndT = setTimeout(() => Held.end("wheel"), WHEEL_RUN_MS);
+	const w = ValueRun.turn(`lock ${t}:${s}:${S.lane}`);
+	if (!Held.as("wheel")) Held.begin("wheel");	/* it holds the page's renders until the notches stop (mdDeskRender.js) */
 	const had = V.locks.get(lk(t, S.lane))?.get(s), cur = had ?? grp(t, S.lane)[S.lane] ?? 0, v = clamp(cur + (d < 0 ? 1 : -1) * (e.shiftKey ? 1 : 4));
 	if (had != null && v === had) return;
 	const ok = setLock(t, S.lane, s, v, false, w.g);
@@ -337,16 +336,20 @@ main.addEventListener("pointerdown", e => {
 main.addEventListener("pointermove", e => {
 	if (e.buttons === 0 && e.pointerType === "mouse" && dragging()) { endDrag(); return; }
 	const a = Held.as("editor");
-	if (a) { const r = a.c.getBoundingClientRect(), h = ED[a.c.dataset.ed].handles(r.width, r.height, a.c).find(h => h.k === a.k); if (h) { sendEditor(a.c, h.drag(clamp(e.clientX - r.left, 0, r.width), clamp(e.clientY - r.top, 0, r.height))); syncControls(); redraw(); } return; }
+	if (a) { const r = a.c.getBoundingClientRect(), h = ED[a.c.dataset.ed].handles(r.width, r.height, a.c).find(h => h.k === a.k); if (h) { Held.with("editor", { moved: true }); sendEditor(a.c, h.drag(clamp(e.clientX - r.left, 0, r.width), clamp(e.clientY - r.top, 0, r.height))); syncControls(); redraw(); } return; }
 	/* Mockup v60: a value box follows the axis that moved more (sideways or up/down), one value a pixel. */
 	const drag = Held.as("value");
-	if (drag) { const fine = e.shiftKey ? .25 : 1, dx = e.clientX - drag.x, dy = drag.y - e.clientY; /* a fader's track is its whole range: the cap stays under the pointer */ const d = drag.vert ? dy * 127 / drag.vert : (Math.abs(dx) >= Math.abs(dy) ? dx : dy); setV(drag.el, drag.v + d * fine); return; }
+	if (drag) { const fine = e.shiftKey ? .25 : 1, dx = e.clientX - drag.x, dy = drag.y - e.clientY; /* a fader's track is its whole range: the cap stays under the pointer */ const d = drag.vert ? dy * 127 / drag.vert : (Math.abs(dx) >= Math.abs(dy) ? dx : dy); if (d && !drag.moved) Held.with("value", { moved: true }); setV(drag.el, drag.v + d * fine); return; }
 	if (Held.as("lane")) { laneAt(e); return; }
 	const c = e.target.closest("canvas.ed"); if (c && ED[c.dataset.ed]) c.style.cursor = nearest(c, e) ? "grab" : "default";
 	/* the KIT handle is grabbed with a vertical arrow */
 	const ln = $("#lane"); if (ln) ln.classList.toggle("kithot", !e.altKey && !e.shiftKey && !!kitHit(e));
 });
-function endDrag() { if (Held.end("editor")) redraw(); const drag = Held.end("value"); if (drag) drag.el.classList.remove("act"); endLaneDraw(); Gesture.end(); }
+function endDrag() {
+	const ed = Held.end("editor"); if (ed) redraw();
+	const drag = Held.end("value"); if (drag) drag.el.classList.remove("act");
+	if (ed?.moved || drag?.moved) hearChange();
+	 endLaneDraw(); Gesture.end(); }
 /* P7: a gesture ends wherever the button comes up (a pointerup outside #main left the drag on: every later
    mouse move edited the value, and the page waited for the gesture to end before showing the machine again).
    A move with no button down ends it too, and so does leaving the window. */
@@ -354,14 +357,15 @@ document.addEventListener("pointerup", endDrag); document.addEventListener("poin
 window.addEventListener("blur", () => { if (dragging()) endDrag(); });
 /* A gesture ends with any pointer release, wherever it lands. */
 document.addEventListener("pointerup", () => setTimeout(() => { if (!interacting()) Gesture.end(); }), true);
-main.addEventListener("wheel", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (!el) return; e.preventDefault(); const d = (e.deltaY || e.deltaX) < 0 ? 1 : -1; setV(el, getV(el) + d * (e.shiftKey ? 10 : 1)); }, { passive: false });
+main.addEventListener("wheel", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (!el) return; e.preventDefault(); const d = (e.deltaY || e.deltaX) < 0 ? 1 : -1; turned(el, () => setV(el, getV(el) + d * (e.shiftKey ? 10 : 1))); }, { passive: false });
 main.addEventListener("keydown", e => { kitNudge(e); });
-main.addEventListener("dblclick", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (el && !ValueEdit.isOpenClick(e)) setV(el, el.dataset.n === "VOL" || el.dataset.g === "lev" ? 100 : 64); });
-main.addEventListener("keydown", e => { const el = e.target.closest("[data-g]"); if (!el) return; if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey && el.matches(".pc,.fader")) { e.preventDefault(); ValueEdit.open(el, ValueBox); return; } const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d == null) return; e.preventDefault(); setV(el, getV(el) + d * (e.shiftKey ? 10 : 1)); });
+main.addEventListener("dblclick", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (el && !ValueEdit.isOpenClick(e) && DoubleClick.still()) setV(el, el.dataset.n === "VOL" || el.dataset.g === "lev" ? 100 : 64); });
+main.addEventListener("keydown", e => { const el = e.target.closest("[data-g]"); if (!el) return; if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey && el.matches(".pc,.fader")) { e.preventDefault(); ValueEdit.open(el, ValueBox); return; } const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d == null) return; e.preventDefault(); turned(el, () => setV(el, getV(el) + d * (e.shiftKey ? 10 : 1))); });
 
 /* ===== Steps: a drag across them paints them (P7): the first step decides (on or off) and every step the pointer
    crosses becomes that, one undo step for the whole drag. A click is a one-step paint. With a trig type other than
    Trig (wave 3) the paint is that mark, on the steps with a trig. ===== */
+function trigUnder(i, s) { cmd("trig", { p: V.pat, t: i, s, on: true }, undefined, [[["tracks", i, "trigs", s], true]]); refreshRow(i); }
 function paintStep(el) {
 	const p = Held.as("paint"); if (!p) return;
 	const i = +el.dataset.t, s = +el.dataset.s, t = V.tracks[i], k = i + ":" + s;
@@ -381,9 +385,11 @@ main.addEventListener("pointerdown", e => {
 	if (!V.loaded) { toast("The pattern is not loaded yet."); return; }
 	const i = +st.dataset.t, s = +st.dataset.s, mark = TT_MARK[S.tt];
 	clearSel();	/* a plain press adds or removes, and ends the selection (DESIGN-step-selection.md §3); ⌘-click selects */
-	if (mark && !V.tracks[i].trigs[s]) { toast(`A ${mark.name.toLowerCase()} needs a trig: step ${s + 1} of track ${i + 1} has none.`); e.preventDefault(); return; }
-	Held.begin("paint", { on: mark ? !V.tracks[i][mark.set].has(s) : !V.tracks[i].trigs[s], mark, done: new Set(), first: i });
+	const bare = mark && !V.tracks[i].trigs[s];
+	Held.begin("paint", { on: mark ? bare || !V.tracks[i][mark.set].has(s) : !V.tracks[i].trigs[s], mark, done: new Set(), first: i });
 	Gesture.begin(); grabPointer(main, e); e.preventDefault();
+	/* a mark on an empty step sets its trig too, one undo step */
+	if (bare) trigUnder(i, s);
 	paintStep(st);
 }, true);
 main.addEventListener("pointermove", e => {

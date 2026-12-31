@@ -14,25 +14,28 @@ const Beats = {
 		return who.every(all);
 	},
 	freePattern(who, from) { return Array.from({ length: 127 }, (_, i) => (from + 1 + i) % 128).find(p => who.every(i => models[i].empty(p) && models[i].queued !== p)) ?? null; },
-	/* the first kit with no machine in it that no beat uses; its name doesn't count (free kits have odd ones) */
+	/* the first kit with no machine in it that no beat uses; its name doesn't count (free kits have odd ones). A beat is one on both
+	   machines: steps on the other one alone keep this one's kit too */
 	freeKit(i) {
 		const d = models[i], used = new Set([d.kit]);
-		for (let p = 0; p < 128; p++) if (!d.empty(p)) used.add(d.kitOf(p));
+		for (let p = 0; p < 128; p++) if (models.some(x => (x === d || x.pattern(p)) && !x.empty(p))) used.add(d.kitOf(p));
 		for (let k = 0; k < (d.mm ? 128 : 64); k++) if (!used.has(k) && d.kitEmpty(k)) return k;
 		return null;
 	},
 	/* ---- one Undo for what was done on both: steps = {name, from, who, marks: [undo steps each machine had right after it]} ---- */
 	steps: [],
 	/* kits: the ones that played before */
-	done(name, from, p, who, gs, kits) { this.steps.push({ name, from, p, who, gs, kits, marks: who.map(Undos) }); if (this.steps.length > 30) this.steps.shift(); },
+	done(name, from, p, who, gs, kits) { this.steps.push({ name, from, p, who, gs, kits, marks: who.map(Undos) }); if (p !== from) Take.anew(who); if (this.steps.length > 30) this.steps.shift(); },
 	/* the same step grew (another sound set for the new beat) */
-	grew() { const s = this.steps[this.steps.length - 1]; if (s) s.marks = s.who.map(Undos); },
+	grew() { const s = this.steps[this.steps.length - 1]; if (s) { s.marks = s.who.map(Undos); if (s.p !== s.from) Take.anew(s.who); } },
 	/* true: Undo was one of these and is taken care of */
 	undo() {
 		if (this.backing) { this.more++; return true; }	/* the one before is still at work: this one comes after it */
 		while (this.steps.length && this.steps[this.steps.length - 1].who.some((i, j) => Undos(i) < this.steps[this.steps.length - 1].marks[j])) this.steps.pop();	/* undone in another way */
 		const s = this.steps[this.steps.length - 1], at = s ? s.who.indexOf(U.mach) : -1;
-		if (at < 0 || Undos(U.mach) !== s.marks[at]) return false;
+		/* what went only into the other machine from here is this Undo's too, until something else is done here */
+		const there = s && at < 0 && s.here && Undos(U.mach) === s.here[U.mach];
+		if (!there && (at < 0 || Undos(U.mach) !== s.marks[at])) return false;
 		const late = s.who.find((i, j) => Undos(i) > s.marks[j]);
 		if (late != null) { say(`UNDO THE ${NAMES[late].toUpperCase()}'S CHANGES FIRST`); return true; }
 		this.steps.pop();
@@ -45,13 +48,15 @@ const Beats = {
 	redo() {
 		const s = this.gone[this.gone.length - 1];
 		if (this.backing) return true;
-		if (!s || !s.who.includes(U.mach)) return false;
+		if (!s || !s.who.includes(U.mach) && !(s.here && Undos(U.mach) === s.here[U.mach])) return false;
 		if (!s.who.every((i, j) => Undos(i) === s.marks[j] - 1 && models[i].canRedo)) { if (Undos(U.mach) === s.marks[s.who.indexOf(U.mach)] - 1) this.gone.pop(); return false; }
 		this.gone.pop(); this.backing = true; this.more = 0;
 		(async () => {
+			await Song.to(s, 1);
 			const r = await Promise.all(s.who.map(i => machines[i].send({ op: "redo" })));
 			if (!r.every(x => x.ok)) return;
 			this.steps.push(s); await this.counted(s, 0);
+			if (s.plain) { paint(); say(`AGAIN: ${s.name}`); return; }
 			const k = s.who.map(i => models[i].kitOf(s.p));
 			await this.landed(s.who, s.p, k);
 			this.bank(-1);
@@ -64,6 +69,7 @@ const Beats = {
 	async counted(s, less) { for (let n = 0; n < 40 && !s.who.every((i, j) => Undos(i) === s.marks[j] - less); n++) await new Promise(r => setTimeout(r, 25)); },
 	bank(b) { for (const s of U.ms) s.bank = b; },
 	async back(s) {
+		if (s.plain) { const r = await Promise.all(s.who.map(i => machines[i].send({ op: "undo" }))); await this.counted(s, 1); await Song.to(s, 0); paint(); if (r.every(x => x.ok)) { this.gone.push(s); say(`UNDONE: ${s.name}`); } return; }	/* a row of the song, on both */
 		const ds = s.who.map(i => models[i]);
 		if (U.sheet === "beat") Acts.close();
 		if (ds.some(d => d.now !== s.from || d.queued >= 0)) {
@@ -91,7 +97,7 @@ const Beats = {
 		if (!l.length) return true;
 		await Promise.all(l.map(i => machines[i].send({ op: "seqMode", song: false })));
 		for (let n = 0; n < 60 && l.some(i => models[i].songMode); n++) await new Promise(r => setTimeout(r, 50));
-		if (!l.some(i => models[i].songMode)) return true;
+		if (!l.some(i => models[i].songMode)) { await Sync.unchain(l); return true; }
 		say("SONG MODE IS ON. TURN IT OFF FIRST"); return false;
 	},
 	async fresh() {
@@ -148,7 +154,7 @@ const Beats = {
 	sound(j, what) {
 		const b = this.now, i = b.who[j], m = machines[i], c = { k: b.k[j], g: b.g[j], force: true };
 		if (what === "same" || what === -1) return m.send({ op: "kitCopyTo", from: b.fromKit[j], to: b.k[j], g: b.g[j], force: true, name: this.kitName(i, b.p, this.title(i, b.fromKit[j])) });
-		if (what === "empty") return m.send({ op: "kitClear", ...c });
+		if (what === "empty") return m.send({ op: "kitClear", ...c, name: patName(b.p) });
 		return m.send({ op: "kitStarter", ...c, set: what, name: this.kitName(i, b.p, this.sets(i)[what].name) });
 	},
 	title(i, k) { const x = models[i].d.kits[k]; return x ? x.name : ""; },

@@ -304,4 +304,237 @@ namespace elektronData
 		std::copy(_a.lockRows.begin() + static_cast<std::ptrdiff_t>(used), _a.lockRows.end(), b.lockRows.begin() + static_cast<std::ptrdiff_t>(used));
 		return _a == b;
 	}
+
+	namespace
+	{
+		uint64_t anyMask(const MmPattern& _a, const MmPattern& _b, const size_t _t)
+		{
+			using Masks = MmPattern::Masks;
+			uint64_t steps = 0;
+			for(const Masks MmPattern::* const m : {&MmPattern::amp, &MmPattern::filter, &MmPattern::lfo, &MmPattern::noteOff, &MmPattern::pitch,
+				&MmPattern::chord, &MmPattern::slide, &MmPattern::swing})
+				steps |= (_a.*m)[_t] ^ (_b.*m)[_t];
+			return steps;
+		}
+
+		uint64_t cells(const std::array<uint8_t, 64>* const _a, const std::array<uint8_t, 64>* const _b)
+		{
+			uint64_t steps = 0;
+			for(size_t s = 0; (_a || _b) && s < 64; ++s)
+				if((_a ? (*_a)[s] : g_unlocked) != (_b ? (*_b)[s] : g_unlocked))
+					steps |= bitOf(s);
+			return steps;
+		}
+
+		// A walk over the lock rows of a pattern, in their order: each parameter's row, or none.
+		template<typename Pattern, typename Has, typename Each>
+		void eachRow(const Pattern& _p, const size_t _params, const Has& _has, const Each& _each)
+		{
+			size_t n = 0;
+			for(size_t i = 0; i < _params; ++i)
+			{
+				const bool has = _has(_p, i) && n < _p.lockRows.size();
+				_each(i, has ? &_p.lockRows[n] : nullptr);
+				n += has;
+			}
+		}
+
+		bool mdLocked(const MdPattern& _p, const size_t _i) { return (_p.lockMasks[_i / 32] >> (_i % 32)) & 1; }
+		bool mmLocked(const MmPattern& _p, const size_t _i) { return (_p.lockMasks[_i / 64][_i / 8 % 8] >> (_i % 8)) & 1; }
+
+		template<typename Pattern, size_t Params, typename Has>
+		uint64_t lockSteps(const Pattern& _a, const Pattern& _b, const Has& _has)
+		{
+			std::array<const std::array<uint8_t, 64>*, Params> rows{};
+			eachRow(_a, Params, _has, [&](const size_t _i, const auto* _r) { rows[_i] = _r; });
+			uint64_t steps = 0;
+			eachRow(_b, Params, _has, [&](const size_t _i, const auto* _r) { steps |= cells(rows[_i], _r); });
+			return steps;
+		}
+
+		int mmRowOf(const MmPattern& _p, const size_t _i)
+		{
+			int row = -1;
+			if(mmLocked(_p, _i))
+				for(size_t i = 0; i <= _i; ++i)
+					row += mmLocked(_p, i);
+			return row < static_cast<int>(MmPattern::g_lockRows) ? row : -1;
+		}
+
+		void mmPutLock(MmPattern& _p, const size_t _i, const size_t _step, const uint8_t _value)
+		{
+			int row = mmRowOf(_p, _i);
+			if(row < 0)
+			{
+				if(_value == g_unlocked || _p.lockRowCount >= MmPattern::g_lockRows)
+					return;
+				_p.lockMasks[_i / 64][_i / 8 % 8] |= static_cast<uint8_t>(1u << (_i % 8));
+				row = mmRowOf(_p, _i);
+				std::move_backward(_p.lockRows.begin() + row, _p.lockRows.begin() + _p.lockRowCount, _p.lockRows.begin() + _p.lockRowCount + 1);
+				_p.lockRows[static_cast<size_t>(row)].fill(MmPattern::g_noLock);
+				++_p.lockRowCount;
+			}
+			auto& cells = _p.lockRows[static_cast<size_t>(row)];
+			cells[_step] = _value;
+			if(_value != g_unlocked || lockedWithin(cells, cells.size()))
+				return;
+			// the last lock of its row: the rows after it move up
+			std::move(_p.lockRows.begin() + row + 1, _p.lockRows.begin() + _p.lockRowCount, _p.lockRows.begin() + row);
+			--_p.lockRowCount;
+			_p.lockRows[_p.lockRowCount].fill(MmPattern::g_noLock);
+			_p.lockMasks[_i / 64][_i / 8 % 8] &= static_cast<uint8_t>(~(1u << (_i % 8)));
+		}
+
+		// The chord notes of the tracks and steps taken, in the order of the machine: by step, then track.
+		void takeChords(MmPattern& _p, const MmPattern& _from, const uint64_t _steps, const size_t _track)
+		{
+			const auto taken = [&](const uint16_t _w)
+			{
+				const auto e = mmNoteEntry(_w);
+				return (_track == g_everyTrack || e.track == _track) && (_steps & bitOf(e.step));
+			};
+			const auto order = [](const uint16_t _w) { const auto e = mmNoteEntry(_w); return e.step * 8 + e.track; };
+			std::array<uint16_t, MmPattern::g_chordNoteCapacity> notes;
+			notes.fill(0xffff);
+			size_t n = 0;
+			for(size_t i = 0; i < std::min<size_t>(_p.chordNoteCount, notes.size()); ++i)
+				if(!taken(_p.chordNotes[i]))
+					notes[n++] = _p.chordNotes[i];
+			for(size_t i = 0; i < std::min<size_t>(_from.chordNoteCount, notes.size()) && n < notes.size(); ++i)
+			{
+				const auto w = _from.chordNotes[i];
+				if(!taken(w))
+					continue;
+				const auto end = notes.begin() + static_cast<std::ptrdiff_t>(n);
+				const auto at = std::find_if(notes.begin(), end, [&](const uint16_t _w) { return order(_w) > order(w); });
+				std::move_backward(at, end, end + 1);
+				*at = w;
+				++n;
+			}
+			_p.chordNotes = notes;
+			_p.chordNoteCount = static_cast<uint8_t>(n);
+		}
+	}
+
+	uint64_t changedSteps(const MdPattern& _a, const MdPattern& _b)
+	{
+		uint64_t steps = (_a.accentPattern ^ _b.accentPattern) | (_a.slidePattern ^ _b.slidePattern) | (_a.swingPattern ^ _b.swingPattern);
+		for(size_t t = 0; t < MdPattern::g_tracks; ++t)
+			steps |= (_a.trigs[t] ^ _b.trigs[t]) | (_a.trackAccent[t] ^ _b.trackAccent[t]) | (_a.trackSlide[t] ^ _b.trackSlide[t])
+				| (_a.trackSwing[t] ^ _b.trackSwing[t]);
+		return steps | lockSteps<MdPattern, MdPattern::g_tracks * 32>(_a, _b, mdLocked);
+	}
+
+	uint64_t changedSteps(const MmPattern& _a, const MmPattern& _b)
+	{
+		uint64_t steps = lockSteps<MmPattern, MmPattern::g_tracks * 64>(_a, _b, mmLocked);
+		for(size_t t = 0; t < MmPattern::g_tracks; ++t)
+			steps |= anyMask(_a, _b, t) | cells(&_a.notes[t], &_b.notes[t]);
+		const auto chords = [&steps](const MmPattern& _p, const MmPattern& _o)
+		{
+			const auto end = _o.chordNotes.begin() + std::min<size_t>(_o.chordNoteCount, _o.chordNotes.size());
+			for(size_t i = 0; i < std::min<size_t>(_p.chordNoteCount, _p.chordNotes.size()); ++i)
+				if(std::find(_o.chordNotes.begin(), end, _p.chordNotes[i]) == end)
+					steps |= bitOf(mmNoteEntry(_p.chordNotes[i]).step);
+		};
+		chords(_a, _b);
+		chords(_b, _a);
+		for(size_t l = 0; l < std::min(_a.more.size(), _b.more.size()); ++l)
+			steps |= changedSteps(_a.more[l], _b.more[l]);
+		return steps;
+	}
+
+	NoteOffs newNoteOffs(const MmPattern& _a, const MmPattern& _b)
+	{
+		auto without = _b;
+		uint64_t off = 0, late = 0;
+		const auto look = [&](MmPattern& _p, const MmPattern& _was)
+		{
+			for(size_t t = 0; t < MmPattern::g_tracks; ++t)
+			{
+				for(MmPattern::Masks MmPattern::* const m : {&MmPattern::noteOff, &MmPattern::midiNoteOff})
+				{
+					const auto come = (_p.*m)[t] & ~(_was.*m)[t];
+					const bool midi = m == &MmPattern::midiNoteOff;
+					const auto notes = midi ? _p.midiNote[t] : _p.pitch[t] | _p.chord[t];
+					(_p.*m)[t] &= ~come;
+					off |= come;
+					// a note of the track before it in the pattern: that one ends there
+					if(notes)
+						late |= come & ~((notes & (~notes + 1)) - 1);
+				}
+			}
+		};
+		look(without, _a);
+		for(size_t l = 0; l < std::min(without.more.size(), _a.more.size()); ++l)
+			look(without.more[l], _a.more[l]);
+		const auto steps = off & ~changedSteps(_a, without);
+		return {steps, steps & ~late};
+	}
+
+	void takeSteps(MdPattern& _p, const MdPattern& _from, const uint64_t _steps, const size_t _track)
+	{
+		const auto take = [&](uint64_t& _to, const uint64_t _is) { _to = (_to & ~_steps) | (_is & _steps); };
+		if(_track == g_everyTrack)
+		{
+			take(_p.accentPattern, _from.accentPattern);
+			take(_p.slidePattern, _from.slidePattern);
+			take(_p.swingPattern, _from.swingPattern);
+		}
+		for(size_t t = 0; t < MdPattern::g_tracks; ++t)
+		{
+			if(_track != g_everyTrack && _track != t)
+				continue;
+			take(_p.trigs[t], _from.trigs[t]);
+			take(_p.trackAccent[t], _from.trackAccent[t]);
+			take(_p.trackSlide[t], _from.trackSlide[t]);
+			take(_p.trackSwing[t], _from.trackSwing[t]);
+			for(size_t i = 0; i < 32; ++i)
+			{
+				if(!mdLocked(_p, t * 32 + i) && !mdLocked(_from, t * 32 + i))
+					continue;
+				for(size_t s = 0; s < 64; ++s)
+				{
+					if(!(_steps & bitOf(s)))
+						continue;
+					const auto is = lockValue(_from, t, i, s);
+					if(is == lockValue(_p, t, i, s))
+						continue;
+					if(!is)
+						_p = withoutLock(_p, t, i, s);
+					else if(const auto locked = withLock(_p, t, i, s, *is))
+						_p = *locked;
+				}
+			}
+		}
+	}
+
+	void takeSteps(MmPattern& _p, const MmPattern& _from, const uint64_t _steps, const size_t _track)
+	{
+		for(size_t t = 0; t < MmPattern::g_tracks; ++t)
+		{
+			if(_track != g_everyTrack && _track != t)
+				continue;
+			for(MmPattern::Masks MmPattern::* const m : {&MmPattern::amp, &MmPattern::filter, &MmPattern::lfo, &MmPattern::noteOff, &MmPattern::pitch,
+				&MmPattern::chord, &MmPattern::slide, &MmPattern::swing})
+				(_p.*m)[t] = ((_p.*m)[t] & ~_steps) | ((_from.*m)[t] & _steps);
+			for(size_t s = 0; s < MmPattern::g_steps; ++s)
+				if(_steps & bitOf(s))
+					_p.notes[t][s] = _from.notes[t][s];
+			for(size_t i = t * 64; i < (t + 1) * 64; ++i)
+			{
+				const int row = mmRowOf(_from, i);
+				if(row < 0 && !mmLocked(_p, i))
+					continue;
+				for(size_t s = 0; s < MmPattern::g_steps; ++s)
+					if(_steps & bitOf(s))
+						mmPutLock(_p, i, s, row < 0 ? g_unlocked : _from.lockRows[static_cast<size_t>(row)][s]);
+			}
+		}
+		if(_track == g_everyTrack || _track < MmPattern::g_tracks)
+			takeChords(_p, _from, _steps, _track);
+		for(size_t l = 0; l < std::min(_p.more.size(), _from.more.size()); ++l)
+			if(_track == g_everyTrack || _track / MmPattern::g_tracks == l + 1)
+				takeSteps(_p.more[l], _from.more[l], _steps, _track == g_everyTrack ? _track : _track % MmPattern::g_tracks);
+	}
 }

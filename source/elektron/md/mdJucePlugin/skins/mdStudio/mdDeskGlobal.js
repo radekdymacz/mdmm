@@ -11,15 +11,15 @@ const NOTE=n=>["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][n%12]+(Math
 const KTGT=v=>v==null?"--":v<16?"TRACK "+(v+1):v<144?"ABCDEFGH"[(v-16)>>4]+String((v-16)%16+1).padStart(2,"0"):v===144?"START":v===145?"STOP":"#"+v;
 const GTIP={
  base:"The first of four MIDI channels the machine listens and sends on (channel n to n+3). OFF: the machine takes no notes, mutes or sound values over MIDI, so the editor cannot play it; + or − sets 1–4",
- tempoIn:"INTERNAL: its own BPM. EXTERNAL: follows MIDI clock (MIDI Start waits for the clock). In a DAW: EXT follows the DAW's tempo and transport (a new plug-in starts so); INT runs the machine on its own clock and tempo, kept with the project",
+ tempoIn:"INTERNAL: its own BPM. EXTERNAL: follows MIDI clock (MIDI Start waits for the clock). In a DAW: EXT follows the DAW's tempo and transport (the start setting there); INT runs the machine on its own clock and tempo, kept with the project",
  ctrlIn:"React to MIDI Start, Stop and Continue",tempoOut:"Send MIDI clock",ctrlOut:"Send MIDI Start, Stop and Continue",
  pcIn:"Program change selects a pattern",pcOut:"Selecting a pattern sends a program change",
  pcCh:"BASE: in on the four base channels, out on the first",
  trig:"How a note mapped to a pattern starts it. GATE: plays while the key is held. START: at once. QUE: at the end of the playing pattern",
- local:"OFF: the TRIG keys and the sequencer do not play the internal sounds. Stored in the global; its effect could not be verified in the emulator",
+ local:"OFF: the TRIG keys and the sequencer do not play the internal sounds.",
  map:"The note that plays each track. A key maps one function: choosing a used key frees it elsewhere",
  mapNote:"A note mapped to a pattern (A01-H16, GROUP PAT A-H on the machine) or to START / STOP (GROUP CTRL). Pick the note, then what it plays",
- inputs:"TRIG IN A and B: the external inputs as trig pads (GLOBAL > ROUTING on the machine). Gate, Sens, Vmin, Vmax 0-127; Dest: the track a pulse plays, or - for none. Click − or + (Shift: 10 at a time). The emulator has no trig inputs, so what they do is not verified here",
+ inputs:"TRIG IN A and B: the external inputs as trig pads (GLOBAL > ROUTING on the machine). Gate, Sens, Vmin, Vmax 0-127; Dest: the track a pulse plays, or - for none. Click − or + (Shift: 10 at a time). Only a real Machinedrum has these inputs",
  learn:"LEARN: click, then play a note on a MIDI keyboard: that note plays this track (any channel). Click again to stop",
  resetMap:"Back to Elektron's note map (the machine's own: tracks from C2, patterns from E4), asked first; Undo brings yours back" };
 /* the cards of the shared GLOBAL page (skins/shared/deskGlobal.js draws the frame: the head with the slots, Copy · Paste · Clear) */
@@ -35,13 +35,13 @@ function mdGlobalCards(G){
    <div class="grow2"><span class="ilab">Prg change in</span>${tog("pcIn",G.pcIn,GTIP.pcIn)}</div>
    <div class="grow2"><span class="ilab">Prg change out</span>${tog("pcOut",G.pcOut,GTIP.pcOut)}</div>
    <div class="grow2"><span class="ilab">Prg channel</span>${step("pcCh",G.pcChannel?G.pcChannel:"BASE",GTIP.pcCh)}</div>
-   <div class="grow2"><span class="ilab">Local ctrl</span>${tog("local",G.local,GTIP.local)}<span class="gnv" title="${GTIP.local}">not verified</span></div></section>
+   <div class="grow2"><span class="ilab">Local ctrl</span>${tog("local",G.local,GTIP.local)}</div></section>
   <section class="card"><header><h3>Sync</h3><span>clock and transport</span></header>
    <div class="grow2"><span class="ilab">Tempo in</span>${tog("tempoIn",G.tempoIn==="external",GTIP.tempoIn,"EXT","INT")}</div>
    <div class="grow2"><span class="ilab">Ctrl in</span>${tog("ctrlIn",G.ctrlIn,GTIP.ctrlIn)}</div>
    <div class="grow2"><span class="ilab">Tempo out</span>${tog("tempoOut",G.tempoOut,GTIP.tempoOut)}</div>
    <div class="grow2"><span class="ilab">Ctrl out</span>${tog("ctrlOut",G.ctrlOut,GTIP.ctrlOut)}</div></section>
-  <section class="card"><header><h3>Trig in A / B</h3><span>external pads<span class="gnv" title="${GTIP.inputs}">not verified</span></span></header>
+  <section class="card"><header><h3>Trig in A / B</h3><span>pads on a real machine</span></header>
    <div class="ginputs" title="${GTIP.inputs}"><span></span><span>Gate</span><span>Sens</span><span>Vmin</span><span>Vmax</span><span>Dest</span>
     ${["A","B"].map((x,i)=>`<span>${x}</span>`+[["gate",2],["sens",4],["vmin",6],["vmax",8],["dest",0]].map(([p,k])=>{const v=G.inputs[k+i];return`<span class="stepper"><button data-ga="trigin" data-i="${i}" data-p="${p}" data-d="-1" aria-label="${p} ${x} less">‹</button><b>${p==="dest"?(v<16?"T"+(v+1):"-"):v}</b><button data-ga="trigin" data-i="${i}" data-p="${p}" data-d="1" aria-label="${p} ${x} more">›</button></span>`}).join("")).join("")}</div></section>
   <section class="card wide"><header><h3>Map editor</h3><span><button class="mini" data-ga="resetmap" title="${GTIP.resetMap}">Reset map</button>${GP.learn!=null?`<b class="glearnhint">LEARN: play a note for TRACK ${GP.learn+1}</b>`:"notes to tracks and patterns"}</span></header>

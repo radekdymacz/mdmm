@@ -216,6 +216,13 @@ namespace mdNative
 	// A value of the track on its own channel: a lock on the step that plays, which gets a trigless trig when it has none.
 	void Monomachine::recordValue(const size_t _track, const uint8_t _page, const uint8_t _index, const uint8_t _value)
 	{
+		m_unrecorded.erase(std::remove_if(m_unrecorded.begin(), m_unrecorded.end(), [&](const Unrecorded& _u) { return _u.until < m_frame; }), m_unrecorded.end());
+		const std::array<uint8_t, 4> is{static_cast<uint8_t>(_track), _page, _index, _value};
+		if(const auto u = std::find_if(m_unrecorded.begin(), m_unrecorded.end(), [&](const Unrecorded& _u) { return _u.value == is; }); u != m_unrecorded.end())
+		{
+			m_unrecorded.erase(u);
+			return;
+		}
 		const auto count = m_session->sequencer().stepCounter();
 		const auto place = placeOf(count ? count - 1 : 0);
 		auto& p = part(m_patterns[place.pattern], _track);
@@ -247,6 +254,7 @@ namespace mdNative
 
 	void Monomachine::recorded(const size_t _track, const Place& _place)
 	{
+		m_unread.recorded(_place.pattern, _track, _place.step, m_frame);
 		if(_place.at >= m_session->sequencer().stepCounter() && m_recorded.size() < m_recorded.capacity())
 			m_recorded.push_back({_place, static_cast<uint8_t>(_track)});
 		if(_place.pattern == m_pattern)
@@ -279,12 +287,17 @@ namespace mdNative
 		const auto& p = m_patterns[m_pattern];
 		const auto start = std::min(m_part.start, Pattern::g_steps - 1);
 		const auto length = std::clamp<size_t>(m_part.length ? m_part.length : p.length, 1, Pattern::g_steps - start);
-		m_session->clearStepTrigs(_track);
-		m_session->clearStepLocks(_track);
-		writeTrack(p, _track, start, length);
-		writeLocks(p, _track, start, length);
-		for(const auto& r : m_recorded)
-			if(r.track == _track && r.place.pattern == m_pattern && r.place.step >= start && r.place.step < start + length)
-				m_session->setPatternStep(_track, r.place.step - start, false);
+		for(size_t t = 0; t < g_tracks; ++t)
+		{
+			if(m_source[t] != _track)
+				continue;
+			m_session->clearStepTrigs(t);
+			m_session->clearStepLocks(t);
+			writeTrack(p, t, start, length);
+			writeLocks(p, t, start, length);
+			for(const auto& r : m_recorded)
+				if(r.track == _track && r.place.pattern == m_pattern && r.place.step >= start && r.place.step < start + length)
+					m_session->setPatternStep(t, r.place.step - start, false);
+		}
 	}
 }

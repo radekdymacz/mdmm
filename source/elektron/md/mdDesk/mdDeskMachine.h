@@ -16,6 +16,7 @@
 #include "deskCore/deskLoadQueue.h"
 #include "deskCore/deskPacer.h"
 #include "deskCore/deskSequence.h"
+#include "deskCore/deskTake.h"
 
 #include "mdDataLink/mdDataLink.h"
 
@@ -58,10 +59,22 @@ namespace mdDesk
 		Context context() const override { return {m_session.state().kit}; }
 		bool busy() const override;
 		std::string sendAsIs(const Bytes& _message, bool _dump) override;
+		bool solos() const override { return m_profile.solos; }
+		void solo(bool _on, const std::vector<int>& _tracks, const std::vector<int>& _mutes) override;
 		AsIs asIs() const override;
 		void reread(const DocRef& _ref) override { m_loads.want(_ref, false); m_reread.insert(_ref); }
 		void importing(const bool _on) override { m_importing = _on; }
 		uint64_t takeOf(const Ref& _ref) const override;
+		std::vector<std::pair<uint64_t, Document>> takes(const Ref& _ref, const Document& _before, const Document& _after) override;
+		uint64_t recording() const override { return m_profile.solos && m_telemetry.recording ? m_take : 0; }
+		std::string elsewhere(const std::vector<Change>& _changes) const override
+		{
+			const auto p = m_session.state().pattern;
+			return deskCore::otherPattern(_changes, DocKind::Pattern, DocKind::WorkingKit, p ? static_cast<int>(*p) : -1);
+		}
+		uint64_t turnedTake(const std::vector<Change>& _changes, const Documents& _view) override;
+		bool readTake() override;
+		void takingBack(const bool _on) override { m_takingBack = _on; }
 
 		// ---- MdAdapter: Machinedrum facts from the device ----
 		void setProbe(Probe _probe) override;
@@ -267,6 +280,7 @@ namespace mdDesk
 		deskCore::Outcome cmdLiveErase(const Value&, const Documents&);
 		// liveErase: EXIT/NO and the TRIG key or knob switch let go if they are down.
 		void releaseErase();
+		void liveErase(bool _on);
 		// liveErase with a parameter: select the track, show its knob page, then hold EXIT/NO and the knob.
 		void pumpErase(double _now);
 		deskCore::Outcome cmdRecTrig(const Value&, const Documents&);
@@ -398,8 +412,11 @@ namespace mdDesk
 		};
 		std::optional<Erase> m_erasing;
 		double m_recordedMs = -1e18;		// B-101: telemetry last said live recording
-		uint64_t m_take = 0;				// live recordings so far (takeOf)
+		uint64_t m_take = 0;				// the live recording that runs or ran last (takeOf)
+		deskCore::LiveTake m_live;			// our own engine: its rounds, and what was read of them
+		bool m_takingBack = false;			// submit(): an Undo or a Redo
 		bool m_recordedSinceRec = false;	// B-127: live recording ran since REC was last pressed twice (sendChain)
+		int m_firstHit = -1;				// "First hit starts": the track whose TRIG key goes right behind REC
 		double m_recordWaitMs = -1;			// B-101: REC pressed, waiting for the pattern's push (pumpRecordStart)
 		double m_eraseSeenMs = 0;			// liveErase: the page's last word that the key is still held
 		static constexpr int g_eraseMaxPagePresses = 4;

@@ -2,6 +2,7 @@
 
 #include "nativeArp.h"
 #include "nativeClock.h"
+#include "nativeUnread.h"
 
 #include "elektronData/mmGlobal.h"
 #include "elektronData/mmKit.h"
@@ -104,6 +105,11 @@ namespace mdNative
 		};
 		Status status() const;
 		uint32_t latency() const;	// frames from an event to its sound
+		// Frames from a step that begins _ahead frames from now (below 0: ago) to the sound of its trig: the machine's own control cycle and the output,
+		// as on the original. What must meet the beat (a click) counts from here, not from the step.
+		uint32_t trigDelay(int _ahead = 0) const;
+		// Frames since the step that plays began, by the clock without swing; a few below 0 when it is just ahead of the audio.
+		int stepAge() const;
 
 		struct Chain
 		{
@@ -112,6 +118,9 @@ namespace mdNative
 			size_t next = 0;		// the entry that comes next
 		};
 		const Chain& chain() const { return m_chain; }
+		// Each track's largest sample since the last call, after its level, before the volume (1 = 0 dBFS). The
+		// voices of a chord count for the track whose sound they play. The thread that renders.
+		std::array<float, g_tracks> takeTrackPeaks();
 
 		// The kit that plays, unsaved edits included; its version counts the changes.
 		const elektronData::MmKit& workingKit() const { return m_kit; }
@@ -119,6 +128,10 @@ namespace mdNative
 		uint8_t kitSlot() const { return m_kitSlot; }
 		const elektronData::MmPattern& pattern(const uint8_t _slot) const { return m_patterns[_slot & 127]; }
 		const elektronData::MmGlobal& global() const { return m_globals[m_global]; }
+		// What a file made of it needs to know (mdJucePlugin/mdWavRender.h): the song that plays, its slot, BPM x 24.
+		const elektronData::MmSong& song() const { return m_song; }
+		uint8_t songSlot() const { return m_songSlot; }
+		uint16_t tempo() const { return m_tempo; }
 
 		// The user waveforms (0-63) come as dumps (0x5d) and are asked for with 0x5e; erased (-1: all), the engine's own plays.
 		void eraseWave(int _wave);
@@ -197,7 +210,17 @@ namespace mdNative
 		void applyTrack(size_t _track);
 		void applyPage(size_t _track, size_t _page);
 		void applyRouting();
-		bool silent(const size_t _track, const uint32_t _mutes) const { return (_mutes & muteBit(_track)) || (m_poly && _track != m_track); }
+		void applyTracks();
+		// Chords (elektronData/mmVoices.h): free tracks play the notes of the track in focus with its sound.
+		bool chooseVoices();
+		void chordNote(uint8_t _note, uint8_t _velocity);
+		void chordLevel();
+		double levelOf(size_t _track) const;
+		bool silent(const size_t _track, const uint32_t _mutes) const { return (heardMutes(_mutes) & muteBit(m_source[_track])) != 0; }
+		// The tracks not heard with _mutes: while a solo holds, every other one
+		uint32_t heardMutes(const uint32_t _mutes) const { return m_soloing ? ~m_solo : _mutes; }
+		void setSolo(bool _on, uint32_t _tracks, uint32_t _mutes);
+		void stageRowMutes(int _row);
 		void applyMutes();
 		void applyTune();
 		void setParam(size_t _track, uint8_t _page, uint8_t _index, uint8_t _value);
@@ -209,6 +232,8 @@ namespace mdNative
 		void selectPattern(uint8_t _slot);
 		void stage(uint8_t _slot, const Part& _part);
 		void playingPatternChanged();
+		void playingVoicesChanged();
+		void joystickMoved(size_t _track);
 		Part partOf(int _row) const;
 		Part playingPart() const;
 		void cueRow(int _row);
@@ -290,8 +315,10 @@ namespace mdNative
 		uint8_t m_midiSeq = 0;		// SET STATUS 0x21, kept
 		uint8_t m_midiTrack = 0;
 		uint8_t m_bankGroup = 0;
-		uint32_t m_mutes = 0;
-		uint16_t m_tempo = 120 * 24;
+		uint32_t m_mutes = 0;		// the person's or the song row's, also while a solo holds
+		bool m_soloing = false;
+		uint32_t m_solo = 0;		// heard alone; none while m_soloing: the solo is on the other machine
+		uint16_t m_tempo = 125 * 24;
 		int m_multiTranspose = 0;	// what a MULTI TRIG or MULTI MAP key added
 		bool m_songMode = false;
 		bool m_poly = false;
@@ -307,9 +334,26 @@ namespace mdNative
 			Place place;
 			uint8_t track = 0;
 		};
+		Unread m_unread;
+		struct Unrecorded
+		{
+			uint64_t until = 0;		// frame
+			std::array<uint8_t, 4> value{};	// as MmOwn::Unrecorded has them
+		};
+		std::vector<Unrecorded> m_unrecorded;
 		std::vector<Recorded> m_recorded;	// notes played ahead of their step: the engine gets them once it has passed
 
 		std::array<std::bitset<128>, g_tracks> m_held;	// the notes MIDI holds
+		std::array<uint8_t, g_tracks> m_source{};	// whose sound and notes a track plays: its own, or as a voice of a chord
+		std::vector<uint8_t> m_voices;				// the tracks that play chords, the one in focus first; empty without POLY
+		struct Voice
+		{
+			int note = -1;			// that a key holds
+			uint32_t used = 0;		// the higher, the later
+		};
+		std::array<Voice, g_tracks> m_voice{};		// by track
+		uint32_t m_voiceUses = 0;
+		size_t m_chord = 0;			// the most keys held since the last pause, for the level
 		// The notes a track's arpeggiator turns into a run.
 		struct Held
 		{

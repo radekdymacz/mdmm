@@ -7,22 +7,30 @@
 // needs them where its web view keeps the keyboard from the menu bar (Windows, Linux). On macOS the menu bar gets a key
 // only when the page did not take it, so one press is one save.
 //
+// Export as WAV is there while our own engine plays: the page's sheet asks what (deskFiles.js), the system's dialog where, and a
+// second machine makes the file on a thread of its own (mdWavRender.h).
+//
 // Header only: mdStandaloneApp.cpp alone includes it, after jucePluginEditorLib/standaloneApp.h.
 
+#include "mdDeskHost.h"
 #include "mdFileActions.h"
 #include "mdPageEditor.h"
 #include "mdPluginProcessor.h"
+#include "mdWavRender.h"
 
 #include "jucePluginLib/projectState.h"
 #include "juceUiLib/messageRoute.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
+#include <exception>
 #include <memory>
+#include <thread>
 
 namespace mdJucePlugin
 {
-	class FileMenu : juce::ApplicationCommandTarget
+	class FileMenu : juce::ApplicationCommandTarget, juce::Timer
 	{
 	public:
 		// _noticeOwner: the plug-in instance whose window shows the questions (RecordMenu).
@@ -41,13 +49,14 @@ namespace mdJucePlugin
 			m_window.addKeyListener(m_commands.getKeyMappings());
 #endif
 			auto& h = fileActions::handler();
-			h.run = [this](const std::string& _what) { run(_what); };
+			h.run = [this](const std::string& _what, const elektronData::json::Value& _message) { run(_what, _message); };
 			h.state = [this] { return state(); };
 		}
 
 		~FileMenu() override
 		{
 			fileActions::handler() = {};
+			stopWav();
 #if !JUCE_MAC
 			m_window.removeKeyListener(m_commands.getKeyMappings());
 #endif
@@ -63,12 +72,14 @@ namespace mdJucePlugin
 			m.addSeparator();
 			m.addCommandItem(&m_commands, Save, m_file == juce::File() ? juce::String("Save") : "Save \"" + m_file.getFileNameWithoutExtension() + "\"");
 			m.addCommandItem(&m_commands, SaveAs);
+			m.addCommandItem(&m_commands, ExportWav);
 			m.addSeparator();
 			m.addCommandItem(&m_commands, Import);
 			m.addCommandItem(&m_commands, Export);
 			m.addSeparator();
 			const auto kept = m_window.lastAutosave();
-			m.addItem(kept == juce::Time() ? juce::String("The app keeps your work by itself") : "Your work was kept by itself at " + clock(kept), false, false, [] {});
+			// no action: a note, not an entry that is off (mdMenuLook.h)
+			m.addItem(1, kept == juce::Time() ? juce::String("The app keeps your work by itself") : "Your work was kept by itself at " + clock(kept), false, false);
 			return m;
 		}
 
@@ -80,7 +91,8 @@ namespace mdJucePlugin
 			Save,
 			SaveAs,
 			Import,
-			Export
+			Export,
+			ExportWav
 		};
 
 		static constexpr const char* g_fileKey = "projectFile";
@@ -90,7 +102,7 @@ namespace mdJucePlugin
 
 		void getAllCommands(juce::Array<juce::CommandID>& _commands) override
 		{
-			_commands.addArray({New, Open, Save, SaveAs, Import, Export});
+			_commands.addArray({New, Open, Save, SaveAs, Import, Export, ExportWav});
 		}
 
 		void getCommandInfo(const juce::CommandID _id, juce::ApplicationCommandInfo& _info) override
@@ -111,7 +123,7 @@ namespace mdJucePlugin
 				_info.addDefaultKeypress('s', cmd);
 				break;
 			case SaveAs:
-				_info.setInfo("Save As...", "Saves the project under another name", "File", 0);
+				_info.setInfo("Save as...", "Saves the project under another name", "File", 0);
 				_info.addDefaultKeypress('s', cmd | juce::ModifierKeys::shiftModifier);
 				break;
 			case Import:
@@ -119,6 +131,10 @@ namespace mdJucePlugin
 				break;
 			case Export:
 				_info.setInfo("Export SysEx...", "Kits, patterns and songs into a .syx file", "File", 0);
+				break;
+			case ExportWav:
+				_info.setInfo("Export as WAV...", "The pattern or the song as a sound file, made by our own engine", "File", 0);
+				_info.setActive(ownEngine());
 				break;
 			default:
 				break;
@@ -129,20 +145,23 @@ namespace mdJucePlugin
 		{
 			switch(_info.commandID)
 			{
-			case New:		showPageDialog("reset"); return true;
+			case New:		showPageDialog("new"); return true;
 			case Open:		open(); return true;
 			case Save:		save({}); return true;
 			case SaveAs:	saveAs({}); return true;
 			case Import:	showPageDialog("import"); return true;
 			case Export:	showPageDialog("export"); return true;
+			case ExportWav:	wavSheet(); return true;
 			default:		return false;
 			}
 		}
 
-		void run(const std::string& _what)
+		void run(const std::string& _what, const elektronData::json::Value& _message)
 		{
 			if(_what == "new")
-				showPageDialog("reset");
+				showPageDialog("new");
+			else if(_what == "saveFirst")	// New's "Save them first": the new project starts once the old one is in its file
+				save([this] { showPageDialog("fresh"); });
 			else if(_what == "open")
 				open();
 			else if(_what == "save")
@@ -151,6 +170,12 @@ namespace mdJucePlugin
 				saveAs({});
 			else if(_what == "forget")
 				setFile({});
+			else if(_what == "wav")
+				wavSheet();
+			else if(_what == "wavMake")
+				wavMake(_message);
+			else if(_what == "wavStop")
+				stopWav();
 		}
 
 		fileActions::State state() const
@@ -162,6 +187,7 @@ namespace mdJucePlugin
 			s.autosaved = kept == juce::Time() ? std::string() : clock(kept).toStdString();
 			s.say = m_say;
 			s.number = m_sayNumber;
+			s.wav = ownEngine();
 			return s;
 		}
 
@@ -277,7 +303,7 @@ namespace mdJucePlugin
 		juce::File folder() const
 		{
 			return m_file != juce::File() && m_file.getParentDirectory().isDirectory() ? m_file.getParentDirectory()
-				: juce::File::getSpecialLocation(juce::File::userDocumentsDirectory);
+				: fileActions::userFolder();
 		}
 
 		void setFile(const juce::File& _file)
@@ -300,12 +326,179 @@ namespace mdJucePlugin
 			++m_sayNumber;
 		}
 
+		PageEditor* page() const
+		{
+			auto* const p = dynamic_cast<jucePluginEditorLib::Processor*>(m_window.getAudioProcessor());
+			auto* const state = p ? p->getEditorState() : nullptr;
+			return state ? dynamic_cast<PageEditor*>(state->getEditor()) : nullptr;
+		}
+
 		void showPageDialog(const std::string& _which) const
 		{
-			if(auto* p = dynamic_cast<jucePluginEditorLib::Processor*>(m_window.getAudioProcessor()))
-				if(auto* state = p->getEditorState())
-					if(auto* editor = dynamic_cast<PageEditor*>(state->getEditor()))
-						editor->showFileDialog(_which);
+			if(auto* editor = page())
+				editor->showFileDialog(_which);
+		}
+
+		// ---- Export as WAV ----
+
+		AudioPluginAudioProcessor* processor() const { return dynamic_cast<AudioPluginAudioProcessor*>(m_window.getAudioProcessor()); }
+
+		bool ownEngine() const
+		{
+			const auto* const p = processor();
+			return p && p->machineFacts().kind == MachineFacts::Kind::Native;
+		}
+
+		std::vector<uint8_t> content() const
+		{
+			const auto* const p = processor();
+			const auto* const desk = p ? p->getDeskHost() : nullptr;
+			return desk ? desk->nativeContent() : std::vector<uint8_t>{};
+		}
+
+		bool mono() const { return m_suffix == ".monomachine"; }
+
+		void wavSheet()
+		{
+			using elektronData::json::Value;
+			auto* const editor = page();
+			if(!editor || !ownEngine())
+				return;
+			const auto names = wavRender::names(mono(), content());
+			auto* const s = settings();
+			Value m = Value::object(), machines = Value::array(), last = Value::object(), ends = Value::object();
+			machines.push(mono() ? "MM" : "MD");
+			ends.set("pattern", s && s->getValue("wavEndPattern") == "ring" ? "ring" : "loop");
+			ends.set("song", s && s->getValue("wavEndSong") == "loop" ? "loop" : "ring");
+			last.set("times", s ? std::clamp(s->getIntValue("wavTimes", 4), 1, 8) : 4);
+			last.set("ends", std::move(ends));
+			m.set("type", "fileMenu");
+			m.set("do", "wav");
+			m.set("names", std::move(machines));
+			m.set("pattern", names.pattern);
+			m.set("song", names.song);
+			m.set("first", names.inSong ? "song" : "pattern");
+			m.set("last", std::move(last));
+			editor->sendToPage(std::move(m));
+		}
+
+		// _end: the sheet goes, with something to say or without.
+		void wavPart(const double _part, const bool _end = false, const juce::String& _note = {}) const
+		{
+			using elektronData::json::Value;
+			auto* const editor = page();
+			if(!editor)
+				return;
+			Value m = Value::object();
+			m.set("type", "fileMenu");
+			m.set("do", "wavPart");
+			m.set("part", _part);
+			if(_end)
+			{
+				m.set("end", true);
+				m.set("note", _note.toStdString());
+			}
+			editor->sendToPage(std::move(m));
+		}
+
+		void wavMake(const elektronData::json::Value& _message)
+		{
+			stopWav();
+			if(!ownEngine())
+			{
+				wavPart(0, true, "Export as WAV works with our own engine.");
+				return;
+			}
+			const auto text = [](const elektronData::json::Value* const _v) { return _v && _v->isString() ? _v->asString() : std::string(); };
+			const auto* const ends = _message.find("ends");
+			const auto endOf = [&](const char* const _what) { return text(ends && ends->isObject() ? ends->find(_what) : nullptr); };
+			wavRender::Job job;
+			job.mono = mono();
+			job.content = content();
+			job.song = text(_message.find("what")) == "song";
+			const auto* const times = _message.find("times");
+			job.times = times && times->isNumber() ? std::clamp(static_cast<int>(times->asNumber()), 1, 8) : 4;
+			job.loop = endOf(job.song ? "song" : "pattern") != "ring";
+			if(auto* s = settings())
+			{
+				s->setValue("wavTimes", job.times);
+				s->setValue("wavEndPattern", juce::String(endOf("pattern")));
+				s->setValue("wavEndSong", juce::String(endOf("song")));
+			}
+#if MDMM_DIAGNOSTICS
+			// the journeys: the file goes where the run says, no dialog in front of anything
+			if(const auto out = juce::SystemStats::getEnvironmentVariable("GEARMULATOR_MDMM_WAV_EXPORT", {}); out.isNotEmpty())
+			{
+				startWav(std::move(job), juce::File(out));
+				return;
+			}
+#endif
+			const auto names = wavRender::names(job.mono, job.content);
+			m_chooser = std::make_unique<juce::FileChooser>("Export as WAV", folder().getChildFile((job.song ? names.song : names.pattern) + ".wav"), "*.wav");
+			m_chooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+				| juce::FileBrowserComponent::warnAboutOverwriting,
+				[this, alive = std::weak_ptr<int>(m_alive), job = std::move(job)](const juce::FileChooser& _c) mutable
+			{
+				if(alive.expired())
+					return;
+				const auto chosen = _c.getResult();
+				if(chosen == juce::File())
+				{
+					wavPart(0, true);
+					return;
+				}
+				const auto file = chosen.hasFileExtension("wav") ? chosen : chosen.getSiblingFile(chosen.getFileName() + ".wav");
+				// the chooser asked about the name it saw, not about the one with our ending
+				startWav(std::move(job), file == chosen ? file : file.getNonexistentSibling());
+			});
+		}
+
+		void startWav(wavRender::Job _job, const juce::File& _file)
+		{
+			stopWav();
+			m_wavStop = false;
+			m_wavDone = false;
+			m_wavProgress = 0;
+			m_wavNote = {};
+			m_wav = std::thread([this, job = std::move(_job), _file]
+			{
+				juce::String note;
+				try
+				{
+					const auto made = wavRender::render(job, [this](const double _part) { m_wavProgress = _part; }, &m_wavStop);
+					if(!made.error.empty())
+						note = juce::String(made.error);
+					else if(!m_wavStop)
+						note = _file.replaceWithData(made.wav.data(), made.wav.size()) ? _file.getFileName() + " is saved"
+							: "Not saved. Could not write " + _file.getFileName();
+				}
+				catch(const std::exception&)
+				{
+					note = "Not saved. There is not enough memory.";
+				}
+				m_wavNote = note;
+				m_wavDone = true;
+			});
+			startTimer(100);
+		}
+
+		void stopWav()
+		{
+			stopTimer();
+			m_wavStop = true;
+			if(m_wav.joinable())
+				m_wav.join();
+		}
+
+		void timerCallback() override
+		{
+			if(!m_wavDone)
+			{
+				wavPart(m_wavProgress);
+				return;
+			}
+			stopWav();
+			wavPart(1, true, m_wavNote);
 		}
 
 		static juce::String clock(const juce::Time& _t) { return _t.formatted("%H:%M"); }
@@ -340,6 +533,10 @@ namespace mdJucePlugin
 		const void* const m_noticeOwner;
 		juce::ApplicationCommandManager m_commands;
 		std::unique_ptr<juce::FileChooser> m_chooser;
+		std::thread m_wav;
+		std::atomic<bool> m_wavStop{false}, m_wavDone{false};
+		std::atomic<double> m_wavProgress{0};
+		juce::String m_wavNote;		// the thread's, until m_wavDone
 		juce::File m_file;
 		juce::Time m_saved;
 		std::string m_say;

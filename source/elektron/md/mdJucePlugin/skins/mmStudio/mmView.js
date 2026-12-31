@@ -101,6 +101,7 @@ const MmView = (() => {
 			v.kitState = m.kit?.working || "unknown";
 			if (m.tempo != null) v.bpm = m.tempo;
 			v.poly = m.poly ?? null;
+			v.polyVoices = m.polyVoices ?? null;	/* how many notes a chord of it can have, before POLY is pressed */
 			v.focus = m.focus ?? null;	/* 0.6 wave 9: the synth track in focus, the one POLY plays */
 			v.mutes = mutesOf(m);
 			v.plays = { chain: m.desk?.chain ?? null, songMode: m.song?.songMode === true, song: m.song?.current ?? 0 };

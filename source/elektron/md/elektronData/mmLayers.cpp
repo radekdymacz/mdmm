@@ -258,10 +258,19 @@ namespace elektronData
 		return m;
 	}
 
+	std::vector<uint8_t> mmOwnSolo(const bool _on, const uint32_t _tracks, const uint32_t _mutes)
+	{
+		Bytes data{static_cast<uint8_t>(_on ? 1 : 0)};
+		for(const auto mask : {_tracks, _mutes})
+			for(int i = 0; i < 4; ++i)
+				data.push_back(static_cast<uint8_t>((mask >> (7 * i)) & 127));
+		return mmOwn(MmOwn::Solo, data);
+	}
+
 	std::optional<MmOwn> mmOwnKind(const std::vector<uint8_t>& _m)
 	{
 		if(_m.size() < g_mmOwnData + 1 || _m[0] != 0xf0 || _m[1] != g_id || _m[2] != 'M' || _m[3] != 'M' || _m.back() != 0xf7
-			|| _m[4] < static_cast<uint8_t>(MmOwn::Document) || _m[4] > static_cast<uint8_t>(MmOwn::PlayFrom))
+			|| _m[4] < static_cast<uint8_t>(MmOwn::Document) || _m[4] > static_cast<uint8_t>(MmOwn::Unrecorded))
 			return std::nullopt;
 		return static_cast<MmOwn>(_m[4]);
 	}

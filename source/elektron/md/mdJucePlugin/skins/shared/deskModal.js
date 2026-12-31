@@ -20,7 +20,7 @@ const Modal = (() => {
 		boot: { outside: false, focusLast: false, esc: false }, menu: { outside: true, focusLast: false, esc: true } };
 	const DIALOGS = [["#dlg", "confirm", null], ["#libpop", "panel", "closeLib"], ["#globpop", "panel", "closeGlobal"], ["#mappop", "panel", "closeMap"],
 		["#drivepop", "panel", "closeDrive"], ["#keyspop", "panel", "toggleKeys"], ["#audiopop", "panel", "closeAudio"], ["#machpop", "panel", "closePicker"], ["#bootcard", "boot", null],
-		["#syxpop", "panel", null], ["#genpop", "panel", "closeGen", { drag: ".gdhead", place: "placeGen", clear: true, through: "[data-genopen],.th[data-sel] .n,.th[data-sel] .nm,.th[data-sel] .sw" }], ["#deskmenu", "menu", "closeDeskMenu"]];
+		["#syxpop", "panel", null], ["#wavpop", "panel", "closeWav"], ["#genpop", "panel", "closeGen", { drag: ".gdhead", place: "placeGen", clear: true, through: "[data-genopen],.th[data-sel] .n,.th[data-sel] .nm,.th[data-sel] .sw" }], ["#deskmenu", "menu", "closeDeskMenu"]];
 	/* A row's 4th item is its options, all opt-in: drag (a selector: the handle that moves the dialog; the place is kept for the
 	   session, a double-click on the handle puts it back; dragging is no click outside, the dialog stays locked), place (the name
 	   of a function (el) -> {left, top} for where it opens when nobody moved it), clear (no dimmed backdrop), through (a selector:
@@ -146,10 +146,13 @@ const Modal = (() => {
    is held here, so the browser has none to show; `title` still reads and writes as before, and it goes back when the
    pointer leaves. The first tip comes after WAIT ms, the next ones almost at once while the pointer goes from key to
    key. A press, a key, the wheel and an open menu end it: it never covers what is being changed.
+   Over what is edited in the sequencer (EDITED: the notes, the steps, the lock lane, the velocities, the arp's steps and
+   the dock's pictures) no tip opens at all; what the mouse does there is under ? (the step help and the keyboard view).
    split(text) gives {name, key, rest}: "Copy (⌘C): the track's page" is a name, its key and a line under them. */
 const Tips = (() => {
 	const WAIT = 280, WARM = 60, WARM_FOR = 400, STEPS = 650;
 	const KEYS = /^(?:[⌘⌥⇧]|(?:Ctrl|Alt|Shift|Cmd)\+|(?:Delete|Enter|Space|Esc|Tab|F\d+|[A-Z0-9?])$)/;
+	const EDITED = "canvas.roll,.r[data-row],#lane,#tlanes,.arptrack,.dkvis canvas";
 	let el = null, tip = null, held = [], timer = 0, watch = 0, shownAt = 0, x = 0, y = 0, ended = false;
 	function split(text) {
 		const t = String(text || "").trim();
@@ -170,6 +173,7 @@ const Tips = (() => {
 	function release() { for (const h of held) { delete h.n.title; if (!h.n.hasAttribute("title")) h.n.setAttribute("title", h.text); } held = []; }
 	function hide() { clearTimeout(timer); clearInterval(watch); if (tip && !tip.hidden) { tip.hidden = true; shownAt = performance.now(); } }
 	function leave() { hide(); release(); el = null; }
+	const edited = n => !!n.closest(EDITED);
 	const text = () => held.find(h => h.n === el)?.text || "";
 	function draw() {
 		const { name, key, rest } = split(text()); tip.textContent = "";
@@ -186,7 +190,7 @@ const Tips = (() => {
 	}
 	const menuOpen = () => { const k = document.querySelector("#kpop:not([hidden])"); return (k && !k.contains(el)) || !!el.closest("[aria-expanded=true]"); };
 	function show() {
-		if (!el || !el.isConnected || ended || !text() || menuOpen()) return;
+		if (!el || !el.isConnected || ended || edited(el) || !text() || menuOpen()) return;
 		if (!tip) { tip = document.createElement("div"); tip.className = "lcdtip"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip); }
 		draw(); tip.hidden = false; place(); clearInterval(watch);
 		/* the page drew the element again under a still pointer: the tip goes on with the new one, or goes */
@@ -201,9 +205,9 @@ const Tips = (() => {
 		leave(); ended = false;
 		el = to?.closest?.("[title]") || null; if (!el) return;
 		for (let n = el; n; n = n.parentElement) if (n.hasAttribute("title")) hold(n);
-		if (!text()) return;
-		/* the steps, the piano's keys, the faders and the screens are played and dragged: their tips wait longer, one by one */
-		const steps = !!el.closest(".r,.lane,.lb,.scell,.w,.b,.fader,.pc,.plot,canvas");
+		if (!text() || edited(el)) return;	/* held all the same: the browser must not show its own */
+		/* the piano's keys, the faders and the screens are played and dragged: their tips wait longer, one by one */
+		const steps = !!el.closest(".scell,.w,.b,.fader,.pc,.plot,canvas");
 		timer = setTimeout(show, steps ? STEPS : warm ? WARM : WAIT);
 	}
 	function end() { ended = true; hide(); }

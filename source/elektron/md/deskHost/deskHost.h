@@ -24,6 +24,7 @@ namespace deskHost
 		RevealRomFolder,
 		Midi,				// a channel message from the page (keys, joystick), to the engine
 		Menu,				// the editor's menu
+		Look,				// the page's plate, light or dark, for the menus the standalone draws
 		File,				// the standalone's project file: open, save, save as
 		LearnStart,			// MIDI learn (mdMidiLearnCommands)
 		LearnAdd,
@@ -55,6 +56,7 @@ namespace deskHost
 		DropRom,
 		DropSyx,			// a .syx dropped on the window: its import preview, as a chosen one's
 		DropSample,			// a sample dropped on the window: into a UW ROM slot, as a chosen one
+		Click,				// the metronome and the count-in (elektronData::Click), mixed in after the machine
 		OutputGain,			// I-021: the editor's volume (the plug-in's output gain, after the emulation)
 		MemoryKeep,			// I-024: KEEP MEMORY on or off (the machine memory file for new sessions)
 		MemoryFactory,		// I-024: RESET MACHINE… > Start from factory memory (the file goes; the page asked the user first)

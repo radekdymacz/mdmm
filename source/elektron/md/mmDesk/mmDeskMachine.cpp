@@ -7,9 +7,11 @@
 #include "elektronData/mmMachines.h"
 #include "elektronData/mmCommands.h"
 #include "elektronData/mmLayers.h"
+#include "elektronData/mmVoices.h"
 #include "elektronData/syxImport.h"
 
 #include "deskCore/deskPacer.h"
+#include "deskCore/deskSolo.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -48,6 +50,7 @@ namespace mmDesk
 			e.noUndoKit = "The native engine keeps no UNDO KIT.";
 			e.tracks = static_cast<int>(ed::g_mmAllTracks);
 			e.freeDumps = true;
+			e.solos = true;
 			return e;
 		}();
 		return p;
@@ -166,6 +169,7 @@ namespace mmDesk
 		m_pushes.clear();
 		m_mirror.clear();
 		m_readBackTrace.clear();
+		m_live.startOver();
 		m_stream.clear();
 		m_reloadsPending = 0;
 		m_restoreKit = -1;
@@ -250,6 +254,12 @@ namespace mmDesk
 	// B-019: an imported file's message as it is. A dump goes as the editor's own do: on SYSEX RECV, which the
 	// adapter opens on the emulator and the person opens over HW MIDI (it waits for SEND meanwhile), in order after
 	// what waits there; anything else (a read-back's request) into the stream.
+	void MmMachine::solo(const bool _on, const std::vector<int>& _tracks, const std::vector<int>& _mutes)
+	{
+		if(m_port.sendSysex)
+			m_port.sendSysex(ed::mmOwnSolo(_on, deskCore::solo::maskOf(_tracks), deskCore::solo::maskOf(_mutes)));
+	}
+
 	std::string MmMachine::sendAsIs(const Bytes& _message, const bool _dump)
 	{
 		if(!m_stream.open())
@@ -367,8 +377,10 @@ namespace mmDesk
 			noteReadsHeld(_now, m_loads.idle() ? "" : "machine not ready", 0);
 			return;
 		}
-		// Status: once a second, four times while a pattern is queued; not while a waveform's dump may be coming (B-195).
-		if(_now - m_lastStatusMs > (m_queuedPattern >= 0 ? 250 : 1000) && !waveDumpComing(_now))
+		// Status: once a second, four times while a pattern is queued, ten while our own engine plays a song (its rows
+		// change the pattern); not while a waveform's dump may be coming (B-195).
+		const bool ownSong = m_profile.freeDumps && m_playing && m_songMode == 1;
+		if(_now - m_lastStatusMs > (ownSong ? 100 : m_queuedPattern >= 0 ? 250 : 1000) && !waveDumpComing(_now))
 		{
 			m_lastStatusMs = _now;
 			requestStatus();
@@ -395,7 +407,7 @@ namespace mmDesk
 		pumpTranspose(_view);
 		pumpTransport();
 		pumpMidiMutes();
-		pumpRecord(_now);
+		pumpRecord(_now, _view);
 		pumpAfterAccept(_now, _view);
 		pumpChain();
 		pumpTracks(_view);
@@ -408,7 +420,9 @@ namespace mmDesk
 			restoreWorkingKit(_view);
 		applyWorkingKit(_now, _view);
 		pumpPushes(_now);
-		publishTransport(_now, readWhileRecording(_now));
+		publishTransport(_now, readWhileRecording(_now, _view));
+		if(m_live.in(_now))
+			takeIsIn();
 	}
 
 	bool MmMachine::songDelivered() const
@@ -502,6 +516,7 @@ namespace mmDesk
 		static const char* modes[] = {"off", "grid", "live", "step"};
 		Value t = Value::object();
 		t.set("step", m_tel.step);
+		t.set("pattern", m_tel.pattern >= 0 ? Value(m_tel.pattern) : Value());
 		t.set("playing", m_playing);
 		t.set("record", m_tel.recording < 0 || m_tel.recording > 3 ? Value() : Value(modes[m_tel.recording]));
 		t.set("stepAt", cursor >= 0 ? Value(cursor) : Value());
@@ -512,6 +527,21 @@ namespace mmDesk
 	}
 
 	// ---- the machine document ----
+
+	// How many notes a chord of track _t can have: the machine's six, on our own engine as many as tracks are free.
+	int MmMachine::polyVoices(const Documents& _view, const int _t) const
+	{
+		constexpr auto six = static_cast<int>(ed::g_mmChordVoices);
+		if(m_profile.tracks <= 6)
+			return six;
+		const auto playing = _view.patterns.find(static_cast<uint8_t>(m_curPattern));
+		const auto* const kit = _view.workingKitOf(m_curKit);
+		if(m_curPattern < 0 || playing == _view.patterns.end() || !kit || !ed::mmIsSynth(_t))
+			return six;
+		const auto next = m_queuedPattern < 0 ? _view.patterns.end() : _view.patterns.find(static_cast<uint8_t>(m_queuedPattern));
+		return static_cast<int>(ed::mmChordVoices(*kit, playing->second, next == _view.patterns.end() ? nullptr : &next->second,
+			static_cast<size_t>(ed::mmPlaceOf(_t))).size());
+	}
 
 	Value MmMachine::state(const Documents& _view) const
 	{
@@ -557,6 +587,7 @@ namespace mmDesk
 		// 0.6 wave 9: the track in focus, the one POLY plays (status 0x22); the TRACK the editor pressed until it shows
 		const auto focus = m_expectFocus.shown(focusInMemory(), t, m_profile.settleMs);
 		d.set("focus", focus ? Value(*focus) : Value());
+		d.set("polyVoices", polyVoices(_view, focus.value_or(-1)));
 		// MM-P8: the machine's own chain and BANK GROUP (RAM), as the Machinedrum's machine.desk
 		Value desk = Value::object();
 		if(m_tel.chainKnown)

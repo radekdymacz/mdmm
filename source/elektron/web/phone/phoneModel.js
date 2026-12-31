@@ -62,6 +62,12 @@ class Model {
 	get kit() { return this.M.kit && this.M.kit.current != null ? this.M.kit.current : 0; }
 	get P() { return this.pattern(this.pat); }
 	get K() { const w = this.d.workingKit; return w && w.slot === this.kit ? this.wide ? Sixteen.kit(w.doc) : w.doc : this.kitAt(this.kit); }
+	/* the patterns the machine plays one after the other; null: none */
+	get chain() { const c = this.M.desk && this.M.desk.chain; return c && c.active && c.patterns.length ? c.patterns : null; }
+	/* the same, also while it waits for the end of the pattern that plays (Sync.wait) */
+	get chains() { const w = Sync.wait; return this.chain || (w && w.cmd.op === "chain" && models[1 - w.lead] === this ? w.cmd.patterns : null); }
+	/* a kit's name for a tile; places nobody used hold what is left of deleted names */
+	kitLabel(k) { const x = this.d.kits[k], n = k === this.kit ? this.kitName : x && x.name || ""; return /^[?\0]/.test(n) ? "" : n.replace(/[^ -~]/g, "").trim(); }
 	get kitName() { return this.K ? (this.K.name || "").trim() : ""; }
 	get len() { const p = this.P; return p ? (this.mm ? p.length : p.length) : 16; }
 	get playing() { const t = this.d.telemetry; return !!(t && t.playing); }
@@ -104,6 +110,8 @@ class Model {
 		return [...(c ? c.synth : Array(8).fill("")), ...f.slice(0, 6).flat()];
 	}
 	name(t, pid) { return (this.names(t)[pid] || "").split("·").pop(); }
+	/* in full, from the list that all pages share; the short one where it has none */
+	full(t, pid) { return typeof ValueNames !== "undefined" && ValueNames.of(this.mm, this.machine(t), this.name(t, pid), pid) || this.name(t, pid); }
 	val(t, pid) {
 		const k = this.K && this.K.tracks[t];
 		if (!k) return 0;
@@ -219,6 +227,8 @@ class Model {
 			return out;
 		});
 	}
+	/* a chord is written somewhere in the patterns */
+	hasChords() { return Object.values(this.d.patterns).some(p => p && (p.chordNotes || []).some(([t, s]) => t < 6 && new Set((p.tracks[t] || {}).chord || []).has(s))); }
 	stepAt(t, s) {
 		const x = this.P.tracks[t], m = this.marks(t);
 		if (m.off.has(s)) return { off: true };
@@ -243,8 +253,16 @@ class Model {
 		if (q.off >= 0) this.setStep(t, q.off, null, g);
 	}
 	/* ---- playing ---- */
-	noteOn(t, vel, n) { const v = clamp(Math.round(vel * 127), 1, 127); return this.mm ? this.m.send({ op: "noteOn", t, vel: v, pitch: (n ?? 48) - 48 }) : this.m.send({ op: "noteOn", t, vel: v, pitch: 0 }); }
-	noteOff(t, n) { return this.m.send(this.mm ? { op: "noteOff", t, ...(n == null ? {} : { pitch: n - 48 }) } : { op: "noteOff", t, pitch: 0 }); }
+	silent(t) { return /EMPTY$|^GND-GND$/.test(this.machine(t)); }
+	noteOn(t, vel, n) { if (this.silent(t)) { say(`NO SOUND ON TRACK ${t + 1}. TAP SOUND`); if (!this.mm) return; } const v = clamp(Math.round(vel * 127), 1, 127), o = this.mm && this.offs.get(t + "." + n); if (o) { clearTimeout(o.timer); o.go(); } if (this.mm) this.began.set(t + "." + n, performance.now()); return this.mm ? this.m.send({ op: "noteOn", t, vel: v, pitch: (n ?? 48) - 48 }) : this.m.send({ op: "noteOn", t, vel: v, pitch: 0 }); }
+	/* the quickest tap still sounds: a Monomachine note that ends in the block it began in would never be heard */
+	began = new Map(); offs = new Map();
+	noteOff(t, n) {
+		const k = t + "." + n, left = this.mm && n != null ? 40 - (performance.now() - (this.began.get(k) ?? -1e9)) : 0;
+		if (left <= 0) return this.off(t, n);
+		return new Promise(ok => { const o = { go: () => { this.offs.delete(k); ok(this.off(t, n)); } }; o.timer = setTimeout(o.go, left); this.offs.set(k, o); });
+	}
+	off(t, n) { return this.m.send(this.mm ? { op: "noteOff", t, ...(n == null ? {} : { pitch: n - 48 }) } : { op: "noteOff", t, pitch: 0 }); }
 }
 
 /* the Machinedrum's master effects as the phone shows them */

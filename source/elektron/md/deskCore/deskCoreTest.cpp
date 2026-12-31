@@ -5,6 +5,7 @@
 #include "deskChain.h"
 #include "deskHostClock.h"
 #include "deskCore.h"
+#include "deskTake.h"
 #include "deskDesk.h"
 #include "deskEdits.h"
 #include "deskLoadQueue.h"
@@ -216,6 +217,30 @@ namespace
 		check(n.send && n.send->slot == 7, "resent after its timeout: the resend is asked after the dump");
 		f.arrived({0, 7});
 		check(f.idle(), "so its reply is the fresh one: nothing asked again");
+
+		// a machine that answers at once is asked for a few more
+		LoadQueue<R> a;
+		LoadQueue<R>::Policy fast{0, 1, 2, 2000, 2};
+		for(int i = 1; i <= 5; ++i)
+			a.want({0, i}, false);
+		check(a.next(0, 800, true, fast).send->slot == 1, "the first is in flight");
+		auto more = a.ahead(0, true, fast);
+		check(more.size() == 2 && more[0].slot == 2 && more[1].slot == 3 && a.pending() == 5, "two more are asked for, and still to come");
+		check(a.ahead(1, true, fast).empty(), "no more than that");
+		a.arrived({0, 1});
+		a.arrived({0, 2});
+		check(a.pending() == 3 && a.next(2, 800, true, fast).send->slot == 4, "the one on its way is not asked twice");
+		more = a.ahead(2, true, fast);
+		check(more.size() == 1 && more[0].slot == 5, "and the next one goes");
+		a.wantFresh({0, 5});
+		a.arrived({0, 4});
+		check(a.next(3, 800, true, fast).send->slot == 5, "wanted fresh: asked again");
+		a.arrived({0, 5});
+		check(a.contains({0, 5}), "the older reply doesn't count");
+		a.arrived({0, 5});
+		check(a.pending() == 1 && !a.next(4, 800, true, fast).send, "the fresh one does");
+		n = a.next(900, 800, true, fast);
+		check(n.send && n.send->slot == 3, "one that never came is asked for again");
 	}
 
 	// A2: a request without a reply goes back into the queue with a backoff, a bounded number of
@@ -719,6 +744,116 @@ namespace
 		check(h.size() == 1, "the newest step stays, however large");
 	}
 
+	// A live recording as undo steps (deskTake.h, deskHistory.h): one per round; a long one pushes out nothing from before it.
+	void takes()
+	{
+		std::puts("core: a live recording, one undo step per round");
+		using Dir = History<ToyModel::Change>::Direction;
+		History<ToyModel::Change> h;
+		for(int i = 0; i < 200; ++i)
+			h.record({ToyModel::Change{{2, i}, {2, i + 1}}}, 0);
+		for(int i = 0; i < 300; ++i)
+			h.recordTake(ToyModel::Change{{1, i}, {1, i + 1}}, g_takes + 1 + i, 7);
+		check(h.size() == 300 && h.inSession(7) == 100, "ten minutes, 300 rounds: the 200 steps before them stay");
+		int value = 300;
+		bool whole = true;
+		size_t rounds = 0;
+		for(; h.session(Dir::Undo) == 7; ++rounds)
+		{
+			const auto c = *h.next(Dir::Undo);
+			whole = whole && c.size() == 1 && c[0].before.value == value && h.ofTake(Dir::Undo);
+			value = c[0].after.value;
+			h.done(Dir::Undo, c);
+		}
+		check(whole && rounds == 100 && value == 0 && h.size() == 200, "taken back round by round, the oldest together, down to before the take");
+		check(h.session(Dir::Redo) == 7 && h.redoSize() == 100, "and each can come again");
+		h.recordTake(ToyModel::Change{{1, 0}, {1, 5}}, g_takes + 900, 8);
+		check(!h.canRedo() && h.inSession(8) == 1 && h.inSession(7) == 0, "a new hit: nothing to redo");
+		h.recordTake(ToyModel::Change{{1, 5}, {1, 6}}, g_takes + 899, 8);
+		check(h.inSession(8) == 1 && h.next(Dir::Undo)->front().before.value == 6, "a hit of the round before, read later, goes with the newer step");
+
+		// a value of the new round comes before the last hits of the round before are read: they go under it, in their own step
+		h.recordTake(ToyModel::Change{{3, 0}, {3, 1}}, g_takes + 952, 9);
+		h.record({ToyModel::Change{{4, 0}, {4, 1}}}, g_takes + 953, 9);
+		h.recordTake(ToyModel::Change{{1, 6}, {1, 7}}, g_takes + 952, 9);
+		h.recordTake(ToyModel::Change{{5, 6}, {5, 7}}, g_takes + 951, 9);
+		h.record({ToyModel::Change{{4, 1}, {4, 2}}}, g_takes + 953, 9);
+		check(h.inSession(9) == 3 && h.next(Dir::Undo)->size() == 1 && h.next(Dir::Undo)->front().before.value == 2, "a value turned over the end of a round: each round one step");
+		h.done(Dir::Undo, *h.next(Dir::Undo));
+		check(h.next(Dir::Undo)->size() == 2, "the round before with all of its own");
+
+		LiveTake t;
+		double now = 0;
+		int64_t at = 0;
+		const auto go = [&](const int _steps, const int _length) { for(int i = 0; i < _steps; ++i, now += 125) t.playhead(0, static_cast<int>(at++ % _length), now); now -= 125; };
+		const auto one = [](const int _s) { return uint64_t{1} << _s; };
+		t.begin();
+		go(15, 16);		// on step 15 of 16
+		auto a = t.split(one(4) | one(14), 16, now);
+		check(a.size() == 1 && a[0].steps == (one(4) | one(14)), "hits of the round that plays: one step");
+		now += 125;
+		go(1, 16);		// on the last step
+		check(t.closing(16), "on the last step the pattern is not read");
+		auto b = t.split(one(15) | one(0), 16, now);
+		check(b.size() == 2 && b[0].take == a[0].take && b[0].steps == one(15) && b[1].steps == one(0) && b[1].take != a[0].take, "a hit a little early on step 1 is the next round's");
+		now += 125;
+		go(3, 16);
+		auto c = t.split(one(2) | one(14), 16, now);
+		check(c.size() == 2 && c[0].take == a[0].take && c[1].take == b[1].take, "read a round late, a hit is its own round's");
+		now += 125;
+		go(30, 16);
+		auto d = t.split(one(0), 16, now);
+		check(d.size() == 1 && d[0].take != c[1].take && t.now(16, now) == d[0].take, "a value turned belongs to the round it came in");
+
+		LiveTake held;
+		std::swap(t, held);
+		t.begin(); at = 0; now = 0;
+		go(14, 16);
+		a = t.split(one(12), 16, now);
+		now += 125; go(5, 16);
+		b = t.split(one(1), 16, now, {one(1), one(1)});
+		check(b.size() == 1 && b[0].take == a[0].take && b[0].steps == one(1), "a note held over the end of a round: its end is in its own round's step");
+		b = t.split(one(1) | one(2), 16, now, {one(1), one(1)});
+		check(b.size() == 2 && b[0].take == a[0].take && b[1].take != a[0].take && b[1].steps == one(2), "also when a hit of the new round comes with it");
+		c = t.split(one(3), 16, now, {one(3), 0});
+		check(c.size() == 1 && c[0].take == b[1].take, "a note's end in its own round stays there");
+
+		LiveTake rest;
+		rest.begin(); at = 0; now = 0;
+		std::swap(t, rest);
+		go(2, 64);
+		a = t.split(one(1), 64, now);
+		now += 125; go(8, 64);
+		b = t.split(one(9), 64, now);
+		now += 125; go(30, 64);
+		c = t.split(one(39), 64, now);
+		check(a[0].take == b[0].take && c[0].take != b[0].take, "64 steps: two and a half seconds without a hit end a step");
+
+		LiveTake four;
+		std::swap(t, four);
+		t.begin(); at = 0; now = 0;
+		go(2, 4);
+		a = t.split(one(1), 4, now);
+		now += 125; go(12, 4);
+		b = t.split(one(1), 4, now);
+		now += 125; go(4, 4);
+		c = t.split(one(1), 4, now);
+		check(a[0].take == b[0].take && c[0].take != b[0].take, "4 steps: four rounds of it are one step");
+
+		check(t.answered(0, now) && !t.holds(), "nothing waits");
+		t.asked(0);
+		t.hold(0, now);
+		check(!t.in(now + 10) && t.holds(), "an Undo waits for the last hits");
+		check(t.answered(0, now + 20) && t.in(now + 20) && !t.holds(), "they are in: it goes");
+		t.asked(0);
+		t.hold(0, now);
+		check(!t.in(now + 299) && t.in(now + 301), "and never longer than 300 ms");
+		t.asked(0);
+		t.dumped(0, now);
+		t.asked(0);
+		check(!t.answered(0, now + 5) && t.answered(0, now + 9), "a reply asked for before an Undo's pattern went out holds the old one");
+	}
+
 	// A trial (wave 8, the machine picker's audition): its edits under one gesture, kept or taken back as a whole; never
 	// an earlier step of the user's (a refused edit recorded nothing), and taken back when the page goes or comes again.
 	void trial()
@@ -998,6 +1133,7 @@ int main()
 	sequence();
 	commands();
 	core();
+	takes();
 	trial();
 	bulk();
 	desk();

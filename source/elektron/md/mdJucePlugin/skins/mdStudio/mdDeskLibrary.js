@@ -17,22 +17,22 @@ const KBAD = /[^A-Z0-9 \-.\/+&!?'#*():]/g;
 
 /* ----- the machine's facts, as tooltips ----- */
 const KTIP = {
-	load: "LOAD KIT (SysEx 0x58). Unsaved edits are lost; the machine keeps them in its UNDO KIT. EXTENDED: the current pattern is relinked to this kit (measured)",
-	save: "SAVE KIT to the current slot (SysEx 0x59). The overwritten slot goes to the machine's UNDO KIT",
-	saveas: "SAVE KIT n (SysEx 0x59): n becomes the current kit and, in EXTENDED, the current pattern links to it (measured). The old slot keeps what it had",
-	copy: "Copies the kit the editor holds: a stored slot, or for the current kit its working copy read from the machine's memory, unsaved edits included",
-	paste: "A kit dump (0x52) into the slot. Into the current kit it is also LOAD KIT, because a dump alone only writes the slot (measured): heard at once, unsaved edits lost",
-	clear: "There is no CLEAR KIT over SysEx: the editor writes the kit the machine's own CLEAR KIT leaves (measured): every track GND-EMPTY at the same values, the master effects at their start, no name",
-	rename: "The current kit: SysEx 0x55 renames the working kit; SAVE stores it. Other slots: their dump is written back with the new name",
-	reload: "LOAD KIT on the current slot (0x58): the edits are lost. The machine keeps them in its UNDO KIT",
-	undo: "The machine's UNDO KIT, the first entry of its kit list: the kit lost to the last LOAD KIT or overwrite. The editor opens KIT > LOAD KIT > UNDO KIT with the machine's keys: that kit plays again, unsaved, and the slot it came from becomes the current kit (measured). Unsaved edits of the kit that plays are lost",
-	drag: "Drag onto another slot to copy it (a kit dump into the target)" };
+	load: "Load this kit: it plays now. Changes you did not save are lost; UNDO KIT brings them back. In EXTENDED mode the pattern uses this kit from now on",
+	save: "Save the kit in its own slot. UNDO KIT holds what was there before",
+	saveas: "Save the kit in this slot and go on with it. In EXTENDED mode the pattern uses it from now on. The old slot keeps what it had",
+	copy: "Copy the kit. For the kit that plays: as it sounds now, with changes you did not save",
+	paste: "Put the copied kit in this slot. In the slot of the kit that plays you hear it at once, and changes you did not save are lost",
+	clear: "Empty this kit: no machine on any track, the master effects at their start, no name",
+	rename: "Give the kit a new name. For the kit that plays, SAVE keeps the name",
+	reload: "Load the kit again as it was saved. Your changes are lost; UNDO KIT brings them back",
+	undo: "Bring back the kit that the last load or save replaced. It plays again, not saved yet. Changes you did not save in the kit that plays are lost",
+	drag: "Drag onto another slot to copy it" };
 const PTIP = {
-	go: "LOAD PATTERN (SysEx 0x57). While playing the machine switches at the pattern end, or at STOP (measured). A chain ends here",
-	now: "Switch now: stopped, the same as Go. Playing: STOP, LOAD PATTERN, PLAY (measured: plays the new pattern after about 370 ms)",
-	copy: "Copies the pattern: notes, locks and the kit link, like the machine's COPY PATTERN",
-	paste: "A pattern dump (0x67) into the slot; pattern dumps are live. Over the current pattern with another kit link the machine loads that kit (measured): the editor asks first when the kit has unsaved edits",
-	clear: "There is no CLEAR PATTERN over SysEx: the editor writes the pattern without trigs or locks, keeping its length, speed, swing, accent and kit link. The machine's own CLEAR PATTERN may reset more" };
+	go: "Play this pattern. While another one plays, it starts at the end of that pattern, or at STOP. A chain ends here",
+	now: "Play this pattern now, without waiting for the end. While playing there is a short gap",
+	copy: "Copy the pattern: notes, locks and the kit it uses",
+	paste: "Put the copied pattern in this slot. Over the pattern that plays it also loads the kit of the copy; the editor asks first when you have changes that are not saved",
+	clear: "Remove all notes and locks. Length, speed, swing, accent and the kit stay" };
 
 /* ----- kits and patterns from the documents ----- */
 /* the kit that plays shows as it sounds (the working kit), the others as stored */
@@ -101,7 +101,12 @@ addEventListener("resize", () => { if (LIB.open) placeLib(); });
 /* ----- kit actions: machine commands (load, save) and slot writes (the rest, undoable) ----- */
 /* Enter on the current kit reloads it (the plug-in says when there is nothing to reload) */
 function kitLoad(k) { if (k === V.kit) kitReload(); else cmd("kitLoad", { k }); }
-function kitSaveAs(k) { if (k === V.kit) saveKit(); else cmd("kitSaveAs", { k }); }
+function kitSaveAs(k) {
+	if (k === V.kit) { saveKit(); return; }
+	const go = () => { if (!Beat.saveAs(k)) cmd("kitSaveAs", { k, force: true }); };
+	if (kitEmpty(k) || !ownEngine()) { if (kitEmpty(k)) go(); else cmd("kitSaveAs", { k }); return; }
+	ask(`Write over <b>${escH(kitName(k))}</b>? What it holds is replaced.`, [["Write over", "danger", go], ["Cancel", "", () => { }]]);
+}
 function kitCopy(k) { cmd("kitCopy", { k }); }
 function kitPut(k, from, verb) {
 	if (from === k) { toast("That is the same slot."); return; }
@@ -115,10 +120,11 @@ function kitClear(k) {
 function kitReload() { cmd("reloadKit"); }
 function startRename(k) { if (LIB.open !== "kit" || !kitLoaded(k)) return; LIB.sel = k; LIB.renaming = k; drawLib(true); }
 /* the kit that plays is renamed in the working kit (kitName); a stored slot's dump is written back (kitRename) */
+function kitRename(k, name) { const v = name.toUpperCase().replace(KBAD, "").slice(0, 16).trimEnd(); if (v !== kDisp(k)) cmd(k === V.kit ? "kitName" : "kitRename", { k, name: v }); }
 function finishRename(ok) {
 	const k = LIB.renaming; if (k == null) return;
-	const v = ($("#lsin")?.value || "").toUpperCase().replace(KBAD, "").slice(0, 16).trimEnd(); LIB.renaming = null;
-	if (ok && v !== kDisp(k)) cmd(k === V.kit ? "kitName" : "kitRename", { k, name: v });
+	const v = $("#lsin")?.value || ""; LIB.renaming = null;
+	if (ok) kitRename(k, v);
 	drawLib(true);
 }
 /* ----- pattern actions ----- */
@@ -132,7 +138,7 @@ function patClear(p) {
 	if (!hasPat(p)) { toast(patName(p) + " is already empty."); return; }
 	cmd("patClear", { p });
 }
-function patGo(p, now) { LIB.sel = p; if (p === V.pat && V.queued == null) { drawLib(true); return; } if (now) cmd("select", { p, now: true }); else goPattern(p); drawLib(true); }
+function patGo(p, now) { LIB.sel = p; if (p === V.pat && V.queued == null) { chainEnd(); drawLib(true); return; } if (now) cmd("select", { p, now: true }); else goPattern(p); drawLib(true); }
 function libAct(a) {
 	const k = LIB.sel, kit = LIB.open === "kit";
 	({ close: () => closeLib(true), save: () => saveKit(), saveas: () => kitSaveAs(k), reload: kitReload, undokit: () => cmd("loadUndoKit", {}), rename: () => startRename(k),
@@ -141,19 +147,26 @@ function libAct(a) {
 
 /* what the library shows is the documents' and the machine's */
 Bridge.onMessage(m => {
-	if (m.type === "doc" || m.type === "machine" || m.type === "telemetry") Beat.follow();
+	if (m.type === "doc" || m.type === "machine" || m.type === "telemetry") { Beat.follow(); if (m.type === "machine") soloHold(); }
 	if ((LIB.open || Shelf.open) && (m.type === "doc" || m.type === "machine")) setTimeout(() => { drawLib(); Shelf.draw(); }, 30);
 });
 
+/* what an Undo takes back (deskWords.js) */
+UndoWords.connect({ d: { mm: false, name: (t, i) => { const m = V.tracks[t]?.m, n = m ? slots(m, Cat)[i] : ""; return ValueNames.of(false, m, n, i) || n; } }, counts: () => ({ undo: V.undoCount || 0, redo: V.redoCount || 0 }), recording: () => !!V.rec, drawn: () => syncUndoCounts() });
 /* ----- New beat and Duplicate (deskBeat.js) ----- */
-/* a kit that can be taken: no machine on any track, and no pattern with trigs plays it */
-const kitFree = k => { const d = Docs.kits[k]; return !!d && k !== currentKitSlot() && d.tracks.every(t => t.machine === "GND-EMPTY") && !Object.keys(Docs.patterns).some(p => Docs.patterns[p].kit === k && hasPat(+p)); };
+/* a kit that can be taken: no machine on any track, and no pattern with trigs plays it (here or on the other machine) */
+const kitFree = k => { const d = Docs.kits[k]; return !!d && k !== currentKitSlot() && d.tracks.every(t => t.machine === "GND-EMPTY") && !Object.keys(Docs.patterns).some(p => Docs.patterns[p].kit === k && (hasPat(+p) || Beat.elsewhere(+p))); };
 Beat.connect({ kits: 64, name: 16, loadOp: "kitLoad",
-	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, kit: currentKitSlot(), edited: V.kitState === "edited", links: V.mode === "EXTENDED", undo: V.undoCount, waiting: 0 }),
+	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, song: V.songMode === true, kit: currentKitSlot(), edited: V.kitState === "edited", links: V.mode === "EXTENDED", undo: V.undoCount, redo: V.redoCount, take: V.take, waiting: 0, own: ownEngine() }),
 	pattern: p => ({ loaded: !!Docs.patterns[p], has: hasPat(p) }), kit: k => ({ loaded: kitLoaded(k), free: kitFree(k), name: kDisp(k) }),
-	settled: (kind, slot) => !["pending", "tracked"].includes(Docs.sources[kind + ":" + slot]), settle: () => 40, mark: () => JSON.stringify(workingKitOf(Docs)?.doc), say: toast, changed: () => { V = view(); redraw(); Shelf.draw(); } });
+	settled: (kind, slot) => !["pending", "tracked"].includes(Docs.sources[kind + ":" + slot]), settle: () => 40, mark: () => JSON.stringify(workingKitOf(Docs)?.doc), working: () => workingKitOf(Docs)?.doc, bare: () => !!workingKitOf(Docs)?.doc?.tracks.every(t => t.machine === "GND-EMPTY"), sets: () => Docs.catalogue?.starters, clock: () => ({ playing: !!V.playing, rec: !!V.rec, step: S.step, ms: stepMs() }),
+	line: [[0, 127, [0, 6, 10]], [1, 114, [4, 12]], [8, 76, [2, 6, 10, 14]]].flatMap(([t, vel, at]) => at.map(n => [n + t / 100, 1, () => Bridge.send({ op: "noteOn", t, vel, pitch: 0 }), () => Bridge.send({ op: "noteOff", t, pitch: 0 })])), say: toast, changed: () => { V = view(); redraw(); Shelf.draw(); } });
+Keys.bind({ id: "mute-pads", short: "Mute pads", scope: "any", keys: ["M"], code: "KeyM", mod: "shift", group: "All", does: "Mute pads: every track under your fingers. Tap: mute, hold: solo", when: kbOn, run: () => Shelf.press("mutes") });
 Keys.bind({ id: "new-beat", short: "New beat", scope: "any", keys: ["N"], code: "KeyN", group: "Anywhere", does: "New beat: the next free pattern, with a kit of its own", when: () => !!V.loaded, run: () => Shelf.beat(false) });
 Keys.bind({ id: "duplicate-pattern", short: "Duplicate pattern", scope: "any", keys: ["N"], code: "KeyN", mod: "alt", group: "Anywhere", does: "Duplicate: the pattern and its kit into the next free pattern, which plays on from the pattern's end", when: () => !!V.loaded, run: () => Shelf.beat(true) });
+
+/* a track's name on its mute pad, short: a sample by its own name */
+function padName(t) { const s = machineFacts(t.m, Cat).slot; return !s ? t.name || t.m : s[0] === "rom" ? romName(s[1] + 1).trim() || `ROM ${s[1] + 1}` : (t.m.includes("-R") ? "Record " : "Play ") + (s[1] + 1); }
 
 /* ----- the shelf under the top bar (deskShelf.js): the same slots and the same commands, 16 patterns and 16 kits at a time ----- */
 Shelf.connect({ kits: 64, ready: () => !!V.loaded,
@@ -164,7 +177,15 @@ Shelf.connect({ kits: 64, ready: () => !!V.loaded,
 	},
 	kit: k => ({ name: kDisp(k), loaded: kitLoaded(k), empty: kitEmpty(k) }),
 	goPattern: (p, now) => { if (now) cmd("select", { p, now: true }); else goPattern(p); },
-	loadKit: k => kitLoad(k), saveKit: () => saveKit(), all: kind => toggleLib(kind), resized: () => { redraw(); alignLock(); },
+	loadKit: k => kitLoad(k), extend: done => cmd("extended", { on: true }, undefined, [[["mode"], "EXTENDED"]], done), saveKit: () => saveKit(), all: kind => toggleLib(kind), resized: () => { redraw(); alignLock(); },
+	clip: kind => kind === "pat" ? V.clipboard.pattern : V.clipboard.kit,
+	slot: (op, kind, i, from) => (kind === "pat" ? { copy: patCopy, paste: patPaste, clear: patClear, put: p => patPut(p, from, "Copy") }
+		: { copy: kitCopy, paste: kitPaste, clear: kitClear, saveAs: kitSaveAs, put: k => kitPut(k, from, "Copy"), rename: k => kitRename(k, from) })[op](i),
+	/* the mute pads: the user's mutes and solos, as the M and S keys of the rail make them */
+	mutes: { name: "Machinedrum", ready: () => !!V.loaded, tracks: () => V.tracks.map((t, i) => ({ name: padName(t), empty: /EMPTY$/.test(t.m), tip: `${i + 1} ${t.m} · ${t.name}`, muted: !!t.mute, solo: !!t.solo, can: true })),
+		mute: list => { for (const [t, on] of list) userMute(t, on); refreshAudible(); }, solo: ts => { setSolo(new Set(ts)); refreshAudible(); }, allOn: () => unmuteAll(),
+		quiet: () => S.soloAway, away(on) { S.soloAway = on; if (V.loaded) refreshAudible(); },
+		clock: () => ({ playing: !!V.playing, step: S.step, len: V.len, ms: stepMs() }) },
 	tips: { now: escH(PTIP.now), save: escH(KTIP.save), kit: "Over unsaved edits the editor asks first" } });
 
 /* ----- mouse ----- */
@@ -221,7 +242,7 @@ document.addEventListener("keydown", e => {
 	else if (key === "Delete" || key === "Backspace") (kit ? kitClear : patClear)(LIB.sel);
 	else if (mod && (key === "c" || key === "C")) (kit ? kitCopy : patCopy)(LIB.sel);
 	else if (mod && (key === "v" || key === "V")) (kit ? kitPaste : patPaste)(LIB.sel);
-	else if (mod && (key === "z" || key === "Z")) { if (e.shiftKey) cmd("redo"); else undoLast(); }
+	else if (mod && (key === "z" || key === "Z")) { if (e.shiftKey) redoLast(); else undoLast(); }
 	else if (!kit && !mod && !e.altKey && /^[a-h]$/i.test(key)) { LIB.sel = "abcdefgh".indexOf(key.toLowerCase()) * 16 + (LIB.sel & 15); drawLib(true); }
 	else h = false;
 	if (h) { e.preventDefault(); e.stopImmediatePropagation(); }

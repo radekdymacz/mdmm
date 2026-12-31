@@ -169,7 +169,11 @@ const Journey = (() => {
 			t.dispatchEvent(new PointerEvent("pointerup", Object.assign(o("pointerup", 0), { pointerId: 1, pointerType: "mouse", isPrimary: true })));
 			t.dispatchEvent(new MouseEvent("mouseup", o("mouseup", 0)));
 		},
-		dblclick(q, m = {}) { u.click(q, m); const e = el(q), { x, y } = pointIn(e); me("dblclick", document.elementFromPoint(x, y), x, y, m, 0, 2); },
+		dblclick(q, m = {}) {
+			u.click(q, m); const e = el(q), { x, y } = pointIn(e), t = document.elementFromPoint(x, y);
+			pe("pointerdown", t, x, y, m, 1); pe("pointerup", t, x, y, m, 0);	/* the second press: a double-click is two that don't move */
+			me("dblclick", document.elementFromPoint(x, y), x, y, m, 0, 2);
+		},
 		/* a press and drag: from the element's point through each [dx, dy] offset (or element), released at the last */
 		async drag(q, path, m = {}, o = {}) {
 			const e = el(q), a = pointIn(e, o.fx, o.fy), down = document.elementFromPoint(a.x, a.y);
@@ -271,7 +275,7 @@ const Journey = (() => {
 	const TIERS = {
 		host: ["boot-card", "keys-space-play", "seq-os-copy-paste", "keys-os-help", "dev-speedups", "top-cpu-meter", "lcd-volume",
 			"top-editor-menu", "file-menu", "engine-rom-card", "song-playhead"],
-		machine: ["seq-first-beat", "seq-queue-while-playing", "seq-live-record", "seq-grid-record", "sampler-setup-undo", "sampler-audition", "sampler-rename", "sampler-manager", "sampler-erase", "sampler-erase-all", "sampler-export", "sampler-ram-rom",
+		machine: ["seq-first-beat", "seq-queue-while-playing", "seq-live-record", "first-hit-step", "seq-grid-record", "sampler-setup-undo", "sampler-audition", "sampler-rename", "sampler-manager", "sampler-erase", "sampler-erase-all", "sampler-export", "sampler-ram-rom",
 			"sampler-ram-view", "sampler-setup-chop", "lib-syx-import", "lib-syx-import-mute", "auto-receive", "song-mode", "song-mode-cycle", "keys-play-notes", "keys-black-keys",
 			"perform-keyboard", "engine-hw-no-machine", "global-tempo-out", "audio-panel", "drop-syx", "drop-sample", "drop-samples", "old-webkit",
 			"sound-machine-stays", "engine-reset-factory", "real-factory-songs", "real-factory-patterns", "real-sequence-plays",
@@ -550,7 +554,7 @@ const Journey = (() => {
 			if (!await until(() => menu.on() && !!$q(menu.id("zoom")), 4000)) throw new Error("the editor's menu did not open");
 			for (const id of path) { await until(() => !!$q(menu.id(id)), 1000); hands.click(menu.id(id)); await sleep(120); }
 		},
-		titled: product => ok(menu.on() && new RegExp(product + " \\d").test($q("#deskmenu .mtitle")?.textContent || "") && !!$q(menu.id("developer")),
+		titled: product => ok(menu.on() && new RegExp(product + " \\d").test($q("#deskmenu .mtitle")?.textContent || "") && !!$q(menu.id("help")),
 			"no editor menu: " + ($q("#deskmenu .mtitle")?.textContent || "(none)"))
 	};
 	const editorMenuJourney = (name, product, o = {}) => ({
@@ -629,7 +633,7 @@ const Journey = (() => {
 			if (!await until(() => !!speed.cpuItem("Speed-ups"), 3000)) throw new Error("no Speed-ups entry in the CPU details"); },
 		keys: () => [...document.querySelectorAll('#deskmenu [data-mid^="speedup-"]')].map(b => b.dataset.mid).filter(x => x !== "speedup-levers"),
 		/* the Developer submenu (and the levers' one) as the plug-in sends it now */
-		open: async (hands, levers) => { await speed.shut(); await menu.via(hands, levers ? ["developer", "speedup-levers"] : ["developer"]);
+		open: async (hands, levers) => { await speed.shut(); await menu.via(hands, levers ? ["help", "developer", "speedup-levers"] : ["help", "developer"]);
 			if (!await until(() => !!$q(menu.id(levers ? "speedup-L1" : "speed-ups")), 2000)) throw new Error("no speed-ups entry in Developer"); },
 		pick: async (hands, id, levers) => { await speed.open(hands, levers); hands.click(menu.id(id)); await until(() => !menu.on(), 2000); }
 	};

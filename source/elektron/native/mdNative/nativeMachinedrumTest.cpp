@@ -5,15 +5,18 @@
 #include "nativeMachines.h"
 
 #include "nativeOriginalContent.h"
+#include "nativeSounds.h"
 #include "nativeStarterSets.h"
 
 #include "fnaOriginalSamples.h"
 #include "fnaRomTablesGate.h"
 
+#include "elektronData/mdMachineStart.h"
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdMachines.h"
 
 #include <algorithm>
+#include <map>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -40,6 +43,7 @@ namespace
 		std::vector<float> l, r;
 		std::vector<std::vector<uint8_t>> out;
 
+		Rig() { send(ed::mdSetTempo(120 * 24)); }	// the tests count at 120 BPM; the machine starts at 125
 		void send(const std::vector<uint8_t>& _m) { md.receive(_m.data(), _m.size(), 0); }
 		// renders _frames in blocks of _block; _each after each block
 		double run(const size_t _frames, const std::function<void()>& _each = {}, const size_t _block = 256)
@@ -197,6 +201,114 @@ namespace
 		rig.send(ed::mdLoadKit(3));
 		rig.run(256);
 		check(rig.statusOf(ed::MdStatus::LockMode) == 0 && link(69) == 9 && rig.statusOf(ed::MdStatus::Kit) == 3, "CLASSIC: no link");
+	}
+
+	// Mix's meters: each track's own peak, after its level
+	void trackPeaks()
+	{
+		Rig rig;
+		rig.run(4096);
+		const auto hit = [&](const uint8_t _level)
+		{
+			rig.send({0xb0, 8, _level});	// T1's level
+			rig.run(4096);
+			rig.md.takeTrackPeaks();
+			rig.md.trig(0);
+			std::array<float, Machinedrum::g_tracks> most{};
+			float out = 0;
+			rig.run(22050, [&]
+			{
+				const auto now = rig.md.takeTrackPeaks();
+				for(size_t t = 0; t < most.size(); ++t)
+					most[t] = std::max(most[t], now[t]);
+				for(const auto* c : {&rig.l, &rig.r})
+					for(const float s : *c)
+						out = std::max(out, std::fabs(s));
+			});
+			std::printf("  level %d: out %.3f, T1 %.3f\n", _level, out, most[0]);
+			for(size_t t = 1; t < most.size(); ++t)
+				check(most[t] < 0.001f, "only T1 has a level");
+			return most[0];
+		};
+		const auto loud = hit(120), quiet = hit(40);
+		check(loud > 0.05f && quiet < 0.6f * loud, "the level counts");
+	}
+
+	// A new pattern plays the kit that played, as a copy in its own slot; looking at it leaves nothing behind.
+	void lentKits()
+	{
+		const auto empty = [](const ed::MdKit& _k) { return std::all_of(_k.models.begin(), _k.models.end(), [](const auto _m) { return !_m; }); };
+		const auto prepared = [&](Rig& _rig)
+		{
+			for(const uint8_t s : {40, 41, 42, 43})
+			{
+				ed::MdKit k;
+				k.position = s;
+				_rig.send(ed::encodeMdKit(k));
+				auto p = *ed::decodeMdPattern(_rig.ask(ed::mdPatternRequest(static_cast<uint8_t>(s + 40))));
+				p.kit = s;
+				p.trigs.fill(0);
+				_rig.send(ed::encodeMdPattern(p));
+			}
+			_rig.run(256);
+		};
+		const auto stored = [&](Rig& _rig, const uint8_t _slot) { return !empty(*ed::decodeMdKit(_rig.ask(ed::mdKitRequest(_slot)))); };
+		const auto go = [&](Rig& _rig, const uint8_t _pattern) { _rig.send(ed::mdLoadPattern(_pattern)); _rig.run(256); };
+		const auto withStep = [&](Rig& _rig, const uint8_t _pattern)
+		{
+			auto p = *ed::decodeMdPattern(_rig.ask(ed::mdPatternRequest(_pattern)));
+			p.trigs[0] = 1;
+			_rig.send(ed::encodeMdPattern(p));
+			_rig.run(256);
+		};
+
+		Rig rig;
+		prepared(rig);
+		go(rig, 80);
+		check(stored(rig, 40) && !empty(rig.md.workingKit()), "a new pattern has the kit that played");
+		go(rig, 81);
+		check(!stored(rig, 40) && stored(rig, 41), "only looked at: its slot is empty again, the next one has it");
+		withStep(rig, 81);
+		go(rig, 0);
+		check(stored(rig, 41), "a step: the kit stays");
+		go(rig, 82);
+		rig.send({0xb0, 16, 3});
+		rig.run(256);
+		go(rig, 0);
+		check(stored(rig, 42), "a value: the kit stays");
+		go(rig, 83);
+		rig.send(ed::mdSaveKit(43));
+		rig.run(256);
+		go(rig, 0);
+		check(stored(rig, 43), "SAVE KIT: the kit stays");
+		go(rig, 80);
+		go(rig, 0);
+		check(!stored(rig, 40), "looked at again");
+		withStep(rig, 80);
+		check(stored(rig, 40), "a step that comes after the pattern was left brings its kit back");
+
+		// a project saved while a new pattern is looked at
+		Rig saved;
+		prepared(saved);
+		go(saved, 80);
+		std::vector<uint8_t> state;
+		saved.md.getState(state);
+		Rig again;
+		check(again.md.setState(state.data(), state.size()) && !empty(again.md.workingKit()) && stored(again, 40), "a project opened there plays on");
+		go(again, 0);
+		check(!stored(again, 40), "and leaves nothing behind either");
+
+		// while it plays
+		Rig live;
+		prepared(live);
+		live.md.pressKey("play");
+		live.run(4096);
+		go(live, 80);
+		live.run(44100 * 9);
+		check(live.statusOf(ed::MdStatus::Pattern) == 80 && !empty(live.md.workingKit()), "while it plays: the new pattern has the kit");
+		go(live, 81);
+		live.run(44100 * 9);
+		check(live.statusOf(ed::MdStatus::Pattern) == 81 && !stored(live, 40) && !empty(live.md.workingKit()), "and gives it back when the next one plays");
 	}
 
 	void trigs()
@@ -473,6 +585,22 @@ namespace
 		check(order == "3 65 67 64 65 67 64 ", "the chain plays from the pattern's end and loops: " + order);
 		rig.md.pressKey("stop");
 		check(rig.md.chain().length == 3, "STOP keeps the chain");
+		// PLAY after a STOP goes on with the pattern behind the one that played
+		for(const double seconds : {0.3, 0.7, 1.2, 0.1})
+		{
+			const auto stopped = rig.md.status().pattern;
+			order.clear();
+			last = -1;
+			rig.md.pressKey("play");
+			watch(1.4);
+			const std::string round = "65 67 64 65 67 64 ";
+			const auto want = round.substr(round.find(std::to_string(stopped)), 9);
+			check(order.rfind(want, 0) == 0, "PLAY goes on in the chain from " + std::to_string(stopped) + ": " + order);
+			rig.md.pressKey("stop");
+			rig.md.pressKey("play");
+			watch(seconds);
+			rig.md.pressKey("stop");
+		}
 		rig.send(ed::mdLoadPattern(3));
 		rig.run(256);
 		check(rig.md.chain().length == 0 && rig.md.status().pattern == 3, "LOAD PATTERN ends it");
@@ -677,6 +805,117 @@ namespace
 		rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 0));
 		play(18);
 		check(rig.md.status().playing && order.back() == '1', "off again: the pattern of the row plays on, " + order);
+	}
+
+	// A solo beside the mutes: a song row's mutes don't bring the other tracks back, not even for its first step
+	void solos()
+	{
+		const auto prepare = [](Rig& _rig)
+		{
+			auto k = blankKit(9);
+			for(const size_t t : {0, 1})
+			{
+				const auto start = ed::mdMachineStart(16);	// TRX-BD
+				k.models[t] = 16;
+				std::copy(start.begin(), start.end(), k.params[t].begin());
+			}
+			_rig.send(ed::encodeMdKit(k));
+			ed::MdSong s;
+			s.position = 2;
+			s.rows.clear();
+			for(uint8_t i = 0; i < 3; ++i)
+			{
+				auto p = blankPattern(static_cast<uint8_t>(60 + i));
+				p.length = 16;
+				p.kit = 9;
+				p.trigs[0] = p.trigs[1] = 3;
+				_rig.send(ed::encodeMdPattern(p));
+				ed::MdSongRow r;
+				r.pattern = static_cast<uint8_t>(60 + i);
+				r.mutes = i == 1 ? 1 : i == 2 ? 4 : 0;	// the second row mutes the track that is soloed
+				s.rows.push_back(r);
+			}
+			s.rows.emplace_back();	// END
+			_rig.send(ed::encodeMdSong(s));
+			_rig.send(ed::mdLoadKit(9));
+			_rig.send(ed::mdLoadSong(2));
+			_rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 1));
+			_rig.run(44100);
+		};
+		using Heard = std::array<std::array<bool, 2>, 3>;	// in each row: T1, T2
+		const auto play = [&](Rig& _rig, const std::function<void(int _row)>& _each = {})
+		{
+			Heard heard{};
+			_rig.md.pressKey("play");
+			_rig.run(64, {}, 64);
+			_rig.md.takeTrackPeaks();
+			_rig.run(44100 * 7, [&]
+			{
+				const auto s = _rig.md.status();
+				const auto peaks = _rig.md.takeTrackPeaks();
+				if(!s.playing || s.songRow < 0 || s.songRow > 2)
+					return;
+				if(s.step < 12)		// a block's peaks come one later, and the sounds of the row before are over by then
+					for(size_t t = 0; t < 2; ++t)
+						heard[static_cast<size_t>(s.songRow)][t] = heard[static_cast<size_t>(s.songRow)][t] || peaks[t] > 0.001f;
+				if(_each)
+					_each(s.songRow);
+			}, 64);
+			return heard;
+		};
+		{
+			Rig rig;
+			prepare(rig);
+			check(play(rig) == Heard{{{true, true}, {false, true}, {true, true}}}, "without a solo each row has its own mutes");
+			rig.send(ed::mdOwnSolo({true, 1, 0}));
+			bool own = true;
+			check(play(rig, [&](const int _row) { own = own && rig.md.status().mutes == (_row == 1 ? 1u : _row == 2 ? 4u : 0u); })
+				== Heard{{{true, false}, {true, false}, {true, false}}}, "a solo of T1 stays from row to row");
+			check(own, "the mutes stay the rows'");
+			// let go while the next row is ready: that row has its own mutes
+			bool letGo = false;
+			check(play(rig, [&](const int _row)
+			{
+				if(_row != 0 || letGo || rig.md.status().step != 14)
+					return;
+				rig.send(ed::mdOwnSolo({false, 0, 0}));
+				letGo = true;
+			}) == Heard{{{true, false}, {false, true}, {true, true}}}, "let go, the next row has its own mutes");
+			// and one that begins there
+			bool begun = false;
+			check(play(rig, [&](const int _row)
+			{
+				if(_row != 0 || begun || rig.md.status().step != 14)
+					return;
+				rig.send(ed::mdOwnSolo({true, 1, 0}));
+				begun = true;
+			}) == Heard{{{true, true}, {true, false}, {true, false}}}, "a solo that begins on a row's last steps");
+			rig.send(ed::mdOwnSolo({true, 0, 0}));
+			check(play(rig) == Heard{}, "a solo on the other machine: silent");
+			rig.md.pressKey("stop");
+			rig.md.pressKey("stop");
+			// a project of an editor that muted for its solo: the person's mutes come back, then only the solo counts
+			rig.send(ed::mdOwnSolo({false, 0, 0}));
+			rig.send(ed::mdOwnSolo({true, 2, 8}));
+			rig.run(256);
+			check(rig.md.status().mutes == 8, "the mutes a solo begins with");
+			rig.send(ed::mdOwnSolo({true, 3, 16}));
+			rig.run(256);
+			check(rig.md.status().mutes == 8, "and no others while it holds");
+			std::vector<uint8_t> state;
+			rig.md.getState(state);
+			Rig opened;
+			opened.md.setState(state.data(), state.size());
+			opened.run(44100);
+			check(play(opened)[1] == std::array<bool, 2>{true, true}, "a project keeps the solo");
+			rig.send(ed::mdOwnSolo({false, 0, 0}));
+			rig.run(256);
+			state.clear();
+			rig.md.getState(state);
+			opened.md.setState(state.data(), state.size());
+			opened.run(44100);
+			check(play(opened)[1] == std::array<bool, 2>{false, true}, "one without a solo ends it");
+		}
 	}
 
 	void song()
@@ -1002,6 +1241,59 @@ namespace
 		mdNative::setOriginalContentForTest(nullptr);
 	}
 
+	// The finished sounds a track can take (nativeSounds.h)
+	void sounds()
+	{
+		const auto kinds = [](const auto& _l) { std::map<std::string, int> n; for(const auto& s : _l.sounds) ++n[s.kind]; return n; };
+		mdNative::setOriginalContentForTest(nullptr);
+		{
+			const auto md = mdNative::machinedrumSounds();
+			const auto mm = mdNative::monomachineSounds();
+			check(md.sounds.size() >= 40 && mm.sounds.size() >= 10, "sounds of both machines");
+			auto n = kinds(md);
+			check(n["kick"] >= 3 && n["snare"] >= 3 && n["hat"] >= 3 && n["clap"] >= 3 && n["tom"] && n["cymbal"] && n["perc"], "every kind of drum");
+			check(kinds(mm).size() >= 2, "and kinds of synth");
+			for(const auto& s : md.sounds)
+				check(!s.name.empty() && !s.from.empty() && s.volume && s.machine.rfind("GND-EMPTY", 0) && md.kits[s.kit].models[s.track], "each with its name and its kit");
+		}
+		// the original's: K02 has two tracks that differ, one twice, an empty one, an input; K12's track 13 makes no sound by itself
+		const auto put = [](ed::MdKit& _k, const size_t _t, const char* _machine, const uint8_t _level)
+		{
+			_k.models[_t] = ed::mdMachineModel(_machine).value_or(0);
+			_k.levels[_t] = _level;
+			_k.params[_t][17] = 100;
+			_k.lfos[_t].track = static_cast<uint8_t>(_t);
+		};
+		auto a = mdNative::blankKit(1), b = mdNative::blankKit(11);
+		put(a, 0, "EFM-BD", 100);
+		put(a, 1, "TRX-CP", 100);
+		put(a, 2, "TRX-CP", 100);
+		put(a, 3, "INP-GA", 100);
+		put(a, 4, "ROM-01", 100);
+		a.lfos[1].track = 9;
+		a.params[1][22] = 50;
+		a.params[2][22] = 0;
+		put(b, 12, "TRX-SD", 100);
+		put(b, 0, "TRX-SD", 1);
+		std::vector<uint8_t> all;
+		for(const auto& k : {a, b})
+		{
+			const auto dump = ed::encodeMdKit(k);
+			all.insert(all.end(), dump.begin(), dump.end());
+		}
+		mdNative::OriginalContent content;
+		content.machinedrum = all.data();
+		content.machinedrumSize = all.size();
+		mdNative::setOriginalContentForTest(&content);
+		const auto md = mdNative::machinedrumSounds();
+		auto n = kinds(md);
+		check(md.sounds.size() == 4 && n["kick"] == 1 && n["clap"] == 1 && n["snare"] == 1, "one of each sound; no empty track, no input, no silent one");
+		check(md.sounds.size() == 4 && md.sounds[0].name == "FM bass drum" && md.sounds[0].volume == 100, "a usual one keeps its VOL");
+		check(md.sounds.size() == 4 && md.sounds[3].volume < 100, "a track that was only quiet by its LEVEL is brought down to the others");
+		check(md.sounds.size() == 4 && !md.kits[md.sounds[1].kit].params[1][22], "an LFO that moved another track stays behind");
+		mdNative::setOriginalContentForTest(nullptr);
+	}
+
 	// The original's kits, patterns and songs in place of the starter's (nativeOriginalContent.h)
 	void originalContent()
 	{
@@ -1074,9 +1366,9 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
-	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song},
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
-		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}};
+		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, test] : tests)
 	{

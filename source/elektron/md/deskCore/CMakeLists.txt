@@ -23,6 +23,7 @@ target_sources(deskCore PRIVATE
 	deskLcd.h
 	deskLearn.cpp deskLearn.h
 	deskHistory.h
+	deskTake.h
 	deskLifecycle.cpp deskLifecycle.h
 	deskLoadQueue.h
 	deskMod.cpp deskMod.h
@@ -34,6 +35,7 @@ target_sources(deskCore PRIVATE
 	deskSequence.h
 	deskSolo.h
 	deskSongRow.h
+	deskSounds.h
 	deskStarters.h
 	deskStream.h
 )

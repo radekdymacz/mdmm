@@ -1044,7 +1044,7 @@ html,body{min-width:1280px}
   --lcd:#a9c3d4;--scr:#a9c3d4;--ink:#0c1620;--bezel:#060606;--labfill:#84434d;--labtext:var(--ui-white);--knob:#9c9c9c;--rust:#ff6a5e;
   --trig:var(--led);--oxblood:var(--rust);--fwd:#5a9dff;
 }
-html{scrollbar-gutter:stable}
+html{scrollbar-gutter:auto}
 html,body{min-width:0!important}
 .app{min-width:1240px!important}
 body{overflow-x:hidden}
@@ -1212,7 +1212,7 @@ svg.route .cord.dot{stroke-dasharray:1.5 4;stroke-linecap:round;stroke-width:2.5
 svg.route .tap{fill:var(--ink)}
 svg.route .jack{fill:transparent;stroke:var(--ink);stroke-width:2}
 svg.route .jack.live{fill:var(--ink)}
-.strips6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.strips6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) 80px;gap:14px}
 .strip6{display:grid;gap:5px;padding:6px 6px 8px;border-left:3px solid transparent;align-content:start}
 .strip6.sel{border-left-color:var(--led);background:var(--plate3)}
 .strip6 .shead{display:flex;justify-content:flex-start;align-items:center;gap:6px;min-width:0}
@@ -1738,6 +1738,26 @@ svg.route .mtr.off{opacity:.3}
 .l2{gap:6px!important;align-items:center!important}
 .row2 .lcdsec{border-left:var(--lrule)!important;padding:0 7px!important;align-self:stretch;align-items:center}
 .lcdpanel .led{width:5px!important;height:5px!important;border-radius:50%}
+/* The display's left corner: the engine's name on the labels' line (TEMPO, POSITION ...), the record and play keys down to the
+   second line's foot, as much ground over the name as under the keys. The keys are an explicit square tied to the display's
+   height (an aspect-ratio on a stretched height collapsed to slivers in the plug-in's WebKit). Their signs are drawn, not
+   letters: a letter sits on its font's baseline, never in the key's middle. */
+.top{--ltk:calc(var(--lcdh) - 28px)}
+.lcdpanel .trf,.lcdpanel .f.trf{display:flex!important;flex-direction:column!important;justify-content:space-between!important;align-items:flex-start!important;gap:0!important}
+.lcdpanel .engf{display:flex;align-items:center;height:8px}
+.lcdeng .led{position:relative;top:-.5px}
+.lcdt{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;align-self:flex-start!important;gap:5px!important;margin-bottom:1px}
+.lcdt .lt{flex:0 0 var(--ltk)!important;width:var(--ltk)!important;height:var(--ltk)!important;min-width:var(--ltk)!important;min-height:var(--ltk)!important;aspect-ratio:auto!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:0!important;padding:0!important}
+#rec,#playico{font-size:0!important;line-height:0!important}
+/* step recording: the word under the dot */
+#rec.step{flex-direction:column!important;gap:5px!important}
+#rec.step .stepm{margin:0!important;line-height:10px;letter-spacing:0}
+#playico{display:flex}
+#rec::before,#playico::before{content:"";flex:none;width:12px;height:12px;background:currentColor}
+#rec::before{border-radius:50%}
+#playico::before{transform:translateX(1px);clip-path:polygon(0 0,100% 50%,0 100%)}
+#play[aria-pressed=true] #playico::before{width:10px;height:10px;transform:none;clip-path:none}
+#play[aria-pressed=true]:hover,#rec[aria-pressed=true]:hover{background:color-mix(in srgb,var(--ink) 82%,var(--lcd))}
 /* the sync slot: always there, one width, the LED and one word (SYNC, SEND, RECV n) */
 .syncf{flex:none;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;width:calc(8ch + 29px);padding:0 9px;border-left:var(--lrule);align-self:stretch;font:12px/12px var(--pix);letter-spacing:normal;text-transform:uppercase;color:var(--ink);white-space:nowrap;overflow:hidden}
 .lcdpanel .syncf b{font:12px/12px var(--pix)!important;letter-spacing:normal;font-weight:400}
@@ -1799,6 +1819,8 @@ svg.route .mtr.off{opacity:.3}
 .gmbanner[hidden]{display:none}
 .gmbanner b{font-size:15px}
 .gmbanner p{margin:0;font-size:13px;line-height:1.4}
+/* a touch screen has no keys: the menu does not name them */
+@media (hover:none) and (pointer:coarse){.deskmenu kbd{display:none}}
 /* The start-up and first-run card (P7, deskBoot.js) */
 .bootcard{position:fixed;inset:0;z-index:var(--mz,60);display:grid;place-items:center;padding:24px;background:transparent;transition:opacity .35s}
 .bootcard[hidden]{display:none}
@@ -2461,7 +2483,7 @@ header>.hlp{margin-right:auto}
 .shname,.ls .lsn,.ks .lsn,.ps .lsn{font-weight:400!important;color:var(--keysoft)}
 .shname{font-size:11px;letter-spacing:.01em}
 .shpad.empty .shname{color:var(--print3)}
-.shpad.cur .shname,.ls[aria-selected=true] .lsn{color:var(--creamtext)}
+.shpad.cur .shname,.ls.cur .lsn,.ps.cur .lsn{color:var(--creamtext)}
 .shtop small,.padd small,.ls .lsl,.mixscale i,.lvl .scale i{font-weight:400!important}
 /* the track list: the machine's name is read, its number and the M and S keys are found by their place */
 .rail .th .n:not(.fill){font-weight:400}
@@ -2860,7 +2882,9 @@ header.top.tf6 #tabs button{min-width:0!important}
 .tempopop .th1 .cap{margin-right:auto;font:600 11px var(--sans,system-ui,sans-serif);letter-spacing:.14em;text-transform:uppercase}
 .tempopop .note{color:var(--print2,inherit);font-size:12px}
 .tempopop .bpmrow{display:flex;align-items:center;gap:8px}
-.tempopop .bpmbig{font:26px var(--pix,monospace);background:var(--lcd);color:var(--ink);padding:6px 10px;border-radius:3px;min-width:6ch;text-align:right}
+.tempopop .bpmbig{font:26px var(--pix,monospace);background:var(--lcd);color:var(--ink);padding:6px 10px;border-radius:3px;width:6ch;box-sizing:content-box;border:0;margin:0;text-align:right}
+.tempopop .bpmbig:focus{outline:1px solid var(--ink);outline-offset:-3px}
+.tempopop .bpmbig:disabled{opacity:.6}
 .tempopop .bpmrow small{font:600 11px var(--sans,system-ui,sans-serif);letter-spacing:.14em;color:var(--print2,inherit)}
 .tempopop button{white-space:nowrap;height:30px;padding:0 10px;font:600 11px var(--sans,system-ui,sans-serif);letter-spacing:.12em;text-transform:uppercase}
 .tempopop button:disabled{opacity:.45;cursor:not-allowed}
@@ -2871,6 +2895,11 @@ header.top.tf6 #tabs button{min-width:0!important}
 .tempopop .tr{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--print2,inherit)}
 .tempopop .tr .ilab{min-width:58px}
 .tempopop .tr .hold{font:11px var(--mono,monospace);color:var(--print3,inherit);margin-left:auto}
+.tempopop .tclick button{display:inline-flex;align-items:center;gap:6px}
+.tempopop .tclick button[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+/* the beats left of a count-in, on the REC key */
+#rec[data-count]{position:relative;color:transparent!important}
+#rec[data-count]::after{content:attr(data-count);position:absolute;inset:0;display:grid;place-items:center;font:22px var(--pix,monospace);color:var(--ink)}
 .tempopop .tsync .tglob{margin-left:auto}
 .tempopop .tsync .seg{display:inline-flex;gap:2px}
 .tempopop .tsync .seg button{padding:0 9px}
@@ -2879,6 +2908,32 @@ header.top.tf6 #tabs button{min-width:0!important}
 .tempopop label.tr{cursor:pointer}
 .tempopop label.tr input{accent-color:var(--led)}
 .tempopop .tnote{font-size:12px;color:var(--print3,inherit);line-height:1.35;border-top:1px solid var(--rule,color-mix(in srgb,var(--print) 25%,transparent));padding-top:7px}
+/* ● waits for the first hit; the Erase key takes the free place beside ▶ */
+.lcdt .lt.rec.armed{animation:blink 1s steps(2) infinite}
+.top .lcdpanel .lcdt #erasekey{visibility:hidden;display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 21px!important;width:21px!important;min-width:0!important;padding:0!important;margin:0!important;aspect-ratio:auto!important}
+.lcdt #erasekey svg{width:15px;height:15px}
+/* its place is kept, so the display does not move when it comes */
+body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
+.lcdt #erasekey.held{background:var(--ink)!important;color:var(--lcd)}
+/* The sounds' window (deskSounds.js): the machine picker's frame, kinds on the left, names on the right */
+.sndicon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sndkey{display:inline-flex;align-items:center;gap:6px}
+.sndkey[aria-expanded=true]{background:var(--cream)!important;color:var(--creamtext)!important}
+.sndpop{grid-template-columns:170px minmax(0,1fr)}
+.sndpop .mf{grid-template-columns:20px 1fr}
+.sndpop .mf[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+.sndpop .mf[aria-pressed=true] span{color:inherit}
+.sndpop .mp-head{align-items:center;gap:12px}
+.sndpop #sndfind{flex:1;min-width:0;height:30px;box-sizing:border-box;padding:0 10px;border:1px solid var(--rule);border-radius:3px;background:var(--lcd);color:var(--ink);font:13px var(--mono)}
+.sndpop #sndfind::placeholder{color:var(--ink);opacity:.6}
+.sndpop .sndgrid{grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;height:min(270px,var(--room,270px));overflow-y:auto;padding:4px;margin:-4px}
+.sndpop .mk b{font:500 13px var(--sans);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sndpop .sndnone{grid-column:1/-1;margin:12px 4px;color:var(--print2)}
+.sndpop .mp-foot{grid-column:1/-1}
+.sndpop .sndend{display:flex;gap:6px}
+.sndpop .sndend button{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;font:600 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.sndpop .sndend button:disabled{opacity:.45}
+.sndpop .sndend kbd{font:400 10px var(--mono);opacity:.7}
 /* I-021: the output meter and volume at the LCD's right end (skins/shared/deskVolume.js, loaded by the plug-in's page) */
 /* I-021: the stereo output meter and volume at the LCD's right end (deskVolume.js), both editors: a column of about 30 px,
    both LCD rows tall, made at the plug-in's first outputLevel message (the panel gets .hasvol then, so the LCD's grid has
@@ -2917,6 +2972,25 @@ header.top.tf6 #tabs button{min-width:0!important}
 .lcdpanel .volf .volzero{left:-3px}
 }
 @media (prefers-reduced-motion:reduce){.lcdpanel .volf .volfill{transition:none}}
+/* MAIN, the last strip of Mix: name, value, the meter beside a fader on the same scale */
+.mainstrip{display:grid;grid-template-rows:16px 24px minmax(64px,1fr);gap:4px;min-height:0;min-width:0;padding:4px 0 4px 8px;box-shadow:inset 1px 0 0 rgba(128,128,128,.35)}
+.mainstrip .mainname{font:600 12px/16px var(--sans);letter-spacing:.08em;color:inherit}
+.mainstrip .mainread{display:grid;place-items:center;font:14px/1 var(--pix);font-weight:400;background:var(--lcd);color:var(--ink);border-radius:2px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.mainlvl{display:grid;grid-template-columns:11px 32px minmax(0,1fr);gap:4px;min-height:0;margin:9px 0}
+.mainmeter{display:flex;gap:1px}
+.mainmeter>i{position:relative;flex:1;background:var(--ink);border-radius:1px;overflow:hidden}
+.mainmeter s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd);transition:height .25s linear}
+.mainstrip.clip .mainmeter>i{box-shadow:inset 0 4px 0 var(--lcd)}
+.mainlvl .fader.mainfader{margin:0!important;height:auto!important;min-height:0;width:100%}
+.mainscale{position:relative}
+.mainscale i{position:absolute;left:0;transform:translateY(50%);font:500 10px/1 var(--mono);font-style:normal;color:inherit;opacity:.65}
+/* a track's own level, left of its fader's cap: MAIN's colours, the whole height of the fader */
+.tmtr{display:none;position:absolute;left:calc(50% - 17px);top:0;bottom:0;width:3px;background:var(--ink);border-radius:1px;overflow:hidden;pointer-events:none}
+body.tmeters .tmtr{display:block}
+.tmtr s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd)}
+/* a narrow window: a strip keeps the name of its machine and gives up the family */
+.strip .tnm em,.strip6 .mc em{font-style:normal}
+@media (max-width:1420px){.strip .tnm em,.strip6 .mc em{display:none}}
 /* I-022: the field over a value box while a value is typed (deskValueEdit.js): the LCD's ink on the LCD's ground, over the
    box it edits; refused input shows in the record colour until the next key */
 .vedit{position:fixed;z-index:9000;box-sizing:border-box;margin:0;padding:0 6px;border:1px solid var(--ink);border-radius:3px;background:var(--lcd);color:var(--ink);font:600 13px var(--mono);text-align:center;outline:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
@@ -3012,6 +3086,11 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .arrcard .durbar{height:auto}
 }
 @media (max-width:1900px){.arrcard header .note .gopt{display:none}}
+/* a stepper's number that can be typed (the tempo of a song's row) */
+.stepper .stepnum{box-sizing:border-box;width:4.2ch;height:26px;padding:0 2px;text-align:center;font-size:14px}
+/* the song that goes round: a key beside the arrangement's name, the header keeps its height */
+.songui.lay2.withlib .arrcard>header>.songloop{order:0;height:16px;min-height:16px;padding:0;background:none;box-shadow:none;white-space:nowrap;flex:none}
+.songloop:disabled{opacity:.4}
 /* 0.6 wave 4: COPY / PASTE / CLEAR what (skins/shared/deskWhat.js) */
 /* COPY / PASTE / CLEAR what (deskWhat.js, both editors): the ▾ beside the LCD's COPY CLR PASTE, the dialog's ticks
    grouped PATTERN and KIT, the target tracks, and the Sound page's LFO ⋯ (Machinedrum). The page's tokens (light and
@@ -3062,7 +3141,10 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shelf .shdo{display:inline-flex;align-items:center;gap:6px}
 .shelf .shdo .rowicon{width:14px;height:14px;flex:none}
 .shelf .shsound .rowicon{width:16px;height:16px}
+.shsound .shtop small{overflow:hidden;text-overflow:ellipsis}
 .shelf .shgroup[hidden]{display:none}
+#shclassic{display:flex;align-items:center;gap:12px;margin:0;min-height:var(--shpad);font:500 13px/1.4 var(--sans)}
+#shclassic[hidden],.shpads[hidden]{display:none!important}
 .shpads{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
 .shelf .shpad{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:var(--shpad);min-width:0;padding:4px 6px 5px;text-align:left;letter-spacing:0;overflow:hidden}
 .shtop{display:flex;justify-content:space-between;align-items:baseline;gap:4px;min-width:0}
@@ -3081,12 +3163,64 @@ html.songpage,html.songpage body,html.songpage .app{min-width:0!important}
 .shpad.cur svg .on,.shpad.cur svg .off{fill:var(--creamtext)}
 .shelf .shpad.q{box-shadow:inset 0 0 0 2px var(--led)}
 .shpad.q b{animation:blink .5s steps(2) infinite}
+.shelf .shpad.over{box-shadow:inset 0 0 0 2px var(--cream)}
+.shelf .shpad.dragging{opacity:.5}
+#shkits .shpads{position:relative}
+#shname{position:absolute;z-index:2;box-sizing:border-box;min-width:0;padding:4px 5px;font:inherit;text-transform:uppercase}
 .shelf .shpad:disabled{opacity:.45;cursor:default}
 @media (max-width:1420px){.shelf .shdo span{display:none}.shelf .shdo{padding:0 7px}}
 @media (max-width:1380px){.shelf{gap:18px}.shelf .shbanks button{padding:0 5px;min-width:22px}.shgroup>header{gap:5px}}
 @media (prefers-reduced-motion:reduce){.shpad.q b{animation:none}}
 /* the File key (deskFiles.js) */
 #filekey{min-width:36px}
+/* its small sheet, Export as WAV */
+.wavpop{width:min(440px,calc(100vw - 32px));gap:12px}
+.wavpop[hidden]{display:none}
+.wavpop .libhead{display:flex;align-items:center;justify-content:space-between}
+.wavrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px;align-items:center}
+.wavrow b{font:600 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print2)}
+.wavrow .seg{display:flex;gap:4px}
+.wavrow .seg button{flex:1 1 0;height:30px;padding:0 8px;font:600 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.wavrow .seg button[aria-pressed=true]{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}
+.wavnote{margin:0;font:500 13px/1.4 var(--sans);color:var(--print2)}
+.wavbar{position:relative;height:30px;border-radius:3px;background:var(--ledoff);overflow:hidden}
+.wavbar i{position:absolute;left:0;top:0;bottom:0;background:var(--led);transition:width .2s}
+.wavbar span{position:relative;display:block;text-align:center;font:600 13px/30px var(--mono);color:#fff}
+.wavfoot{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--rule);padding-top:12px}
+.wavfoot>span:first-child{font:500 12px var(--mono);color:var(--print2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wavfoot button{height:32px;padding:0 18px;font:600 12px var(--sans);letter-spacing:.14em;text-transform:uppercase}
+.wavfoot button.go{background:var(--cream,var(--lcd));color:var(--creamtext,var(--ink))}
+@media (prefers-reduced-motion:reduce){.wavbar i{transition:none}}
+/* the mute pads (deskMutes.js): the same strip and height; a machine alone gets one row of tall pads */
+#shmutes{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;min-width:0}
+#shmutes[hidden]{display:none}
+#shmutes.one{grid-template-columns:minmax(0,1fr)}
+#shmutes.one .shpads{grid-template-columns:repeat(16,minmax(0,1fr))}
+#shmutes.one .shpad{height:calc(var(--shpad)*2 + 4px)}
+.shnote{font:500 11px var(--sans);color:var(--print3);white-space:nowrap}
+.shelf .shmute{touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:inset 0 -3px 0 var(--led)}
+.shelf .shmute.mt{background:transparent;color:var(--print3);box-shadow:inset 0 0 0 1px var(--rule)}
+.shmute.mt .shtop small{color:var(--print3)}
+.shmute .shname{color:inherit}
+/* a long name takes two lines: the word that tells two tracks apart (SAW, PULSE) stays readable */
+.shelf #shmutes:not(.one) .shpad{padding:3px 6px 4px}
+#shmutes:not(.one) .shtop,#shmutes:not(.one) .shtop b,#shmutes:not(.one) .shtop small{line-height:12px}
+#shmutes:not(.one) .shname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:11px;white-space:normal;overflow-wrap:anywhere}
+#shmutes.one .shtop b{font-size:15px}
+#shmutes.one .shname{font-size:11px;line-height:13px;white-space:normal;overflow-wrap:break-word;text-overflow:clip}
+.shelf .shmute.under{opacity:.55}
+.shelf .shmute.none:not(.mt):not(.so){background:transparent;color:var(--print3);box-shadow:inset 0 0 0 1px var(--rule)}
+.shmute.none .shname{color:var(--print3)}
+.shelf .shmute.so{background:var(--cream);color:var(--creamtext);box-shadow:inset 0 -3px 0 var(--led)}
+.shmute.so .shtop small{color:var(--creamtext)}
+.shelf .shmute.down{transform:translateY(1px)}
+.shelf .shmute.q{box-shadow:inset 0 0 0 2px var(--led)}
+.shmute.q small{color:var(--led)!important}
+@media (max-width:1380px){#shmutes{gap:18px}}
+#rail .railhead .mutekey{box-sizing:border-box;width:28px;height:18px;padding:0;margin-left:auto;display:inline-flex;align-items:center;justify-content:center}
+.ws-seq #rail .railhead .mutekey,.ws-sound #rail .railhead .mutekey,#rail .railhead.tall .mutekey{height:28px}
+#rail .railhead .mutekey+.allon{margin-left:4px}
+#rail .railhead .mutekey[aria-expanded=true]{background:var(--cream);color:var(--creamtext)}
 
 /* the swing mark's teal (a trig's marks in the roll, 70-seq.js) */
 :root{--swg:#15a39a}
@@ -3171,12 +3305,12 @@ canvas.ed,canvas.roll,#lanescroll,.lane,.lane .lh,.arptrack,svg.route,.joy,.chop
 .ws-seq .lbscale b:last-child{bottom:6px;transform:translateY(50%)}
 
 /* I-039: the marks on an arrangement cell (tempo, mutes, transpose): the words in the small line when every cell has room for them
-   (SongMarks.fit puts .rmkwide on the grid), else short letter codes (B M ± T) in the same line; the cell keeps its height either way */
+   (SongMarks.fit puts .wide on the cell's line), else short letter codes (B M ± T) in the same line; the cell keeps its height either way */
 .scell .rmk{font-style:normal;cursor:pointer}
 .scell .rmk .rt{display:none}
 .scell .rmk .rg{letter-spacing:-.6px}
-.slotgrid.rmkwide .rmk .rt{display:inline}
-.slotgrid.rmkwide .rmk .rg{display:none}
+.scell small.wide .rmk .rt{display:inline}
+.scell small.wide .rmk .rg{display:none}
 .scell small{white-space:nowrap}
 
 /* the scale takes the lane's stretched height (the keys stretch), so 127 and 0 land on the key ends */
@@ -3225,6 +3359,15 @@ canvas.ed,canvas.roll,#lanescroll,.lane,.lane .lh,.arptrack,svg.route,.joy,.chop
 .perf .asgcol .jxrow .lkey,.perf .kbtitle .kbfollow{display:inline-flex;align-items:center;gap:7px;padding:0 9px}
 .perf .seg[data-set=astab] svg.rowicon{vertical-align:middle}
 .strip6 .busrow .inlab svg.rowicon{display:block}
+/* the scale grid in the keyboard's place (deskScales.js) */
+.perf .kbgrid{display:grid;gap:4px;height:var(--kb);user-select:none;-webkit-user-select:none;touch-action:none}
+.kbgrid button{min-width:0;min-height:0;padding:0;border-radius:4px;background:var(--key);color:var(--keytext);font:500 12px var(--mono);cursor:pointer}
+.kbgrid button.fifth{box-shadow:inset 0 -2px 0 var(--print3)}
+.kbgrid button.root{font-weight:600;box-shadow:inset 0 -3px 0 var(--led)}
+.kbgrid button.dn,.kbgrid button.mi{background:var(--cream);color:var(--creamtext)}
+.perf .kbtitle .gridkeys{align-items:center}
+.perf .kbtitle .gridkeys .lkey{display:inline-flex;align-items:center;gap:7px}
+.perf .kbtitle .gridkeys .kselbtn{min-width:64px;width:auto}
 /* The look of 1.0 (look B, Radek, 2026-12-28): the theme polished, with a few hardware cues. One stylesheet for both editors,
    after every other part of the page's own; what only one editor has is in that editor's own block after it (the Machinedrum's in
    doc/modern-ux/mockup/index.html, the Monomachine's in skins/mmStudio/src/30-look.css).
@@ -3312,6 +3455,10 @@ button.nameedit[disabled],button.nameedit[data-capna]{cursor:default;text-decora
 .perf .trksel button small{font-size:10px;line-height:12px;letter-spacing:.02em}
 /* the caption stands at the foot of the fader: clear of the number when the level is high */
 .strip6 .lcap{align-self:end;margin:0 0 -3px}
+/* the chord badge of a track row keeps its width, the name beside it is cut first */
+.th .nm .x6{flex:none;margin-left:0}
+.ws-seq .rail .th .nm{gap:4px}
+.th .nm b{min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* POLY's x6 stands in the key's corner, clear of its two lines */
 .perf .trksel .x6{position:absolute;right:2px;top:2px;margin:0}
 /* MKII DARK: the Machinedrum's black plate cues; the roll, the lock lane, the arp and the song's grounds are dark, their ink light */
@@ -3331,8 +3478,10 @@ button.nameedit[disabled],button.nameedit[data-capna]{cursor:default;text-decora
 #rail.sixteen .th .n{line-height:12px;padding:0}
 body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh) - 456px),720px)!important}
 /* Mix: sixteen narrow strips in one row, as the Machinedrum's */
-.strips6.sixteen{grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
-.sixteen .strip6{padding:4px 3px 6px!important}
+.strips6.sixteen{grid-template-columns:repeat(16,minmax(0,1fr)) 80px;gap:3px}
+.unused>*{opacity:.42}
+.unused:hover>*,.unused.sel>*{opacity:1}
+.sixteen .strip6{padding:4px 3px 6px!important;grid-template-rows:auto auto minmax(0,1fr) auto auto auto!important}
 .sixteen .strip6 .shead{gap:4px}
 .sixteen .strip6 .shead b.mc{font-size:11px;letter-spacing:-.02em}
 .sixteen .strip6 .shead .trigsq{display:none}
@@ -3349,7 +3498,10 @@ body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh)
 .sixteen .strip6 .busrow{grid-template-columns:minmax(0,1fr)}
 .sixteen .strip6 .busrow .inlab{display:none}
 .sixteen .strip6 .busk button{padding:0;min-width:0;font-size:10px;letter-spacing:0}
-.sixteen .strip6 .busrow .kselbtn{padding:0 5px;font-size:10px;min-width:0}
+.sixteen .strip6 .busrow .kselbtn{padding:0 5px;gap:4px;font-size:10px;min-width:0}
+/* no room for the row's icon here: the key says IN itself, as VOL and PAN do */
+.sixteen .strip6 .busrow .kselbtn::before{content:"IN";flex:none;opacity:.7;letter-spacing:.04em}
+.sixteen .strip6 .busrow .kselbtn span{margin-left:auto}
 /* Perform */
 .perf .trksel.sixteen{grid-template-columns:repeat(8,minmax(0,1fr))}
 .perf .trksel.sixteen button{height:38px}
@@ -3361,6 +3513,10 @@ body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh)
 .mx.sixteen .mxh small{display:none}
 .mx.sixteen .mxc{padding:0 1px;min-width:0;overflow:hidden}
 .mx.sixteen .mxc i{font-size:9px;letter-spacing:0}
+/* the level bars of Mix (deskVolume.css): this display is pale, so the level is the ink and the ground is the display, as on the bus lines */
+.tmtr,.mainmeter>i{background:var(--lcd)!important;box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 55%,transparent)}
+.tmtr s,.mainmeter s{background:var(--ink)!important}
+.mainstrip.clip .mainmeter>i{box-shadow:inset 0 4px 0 var(--ink)!important}
 
 /* ===== The real machine's states (not in the mockup) ===== */
 .statusline,.errline{margin:6px 0 0;padding:6px 10px;border-radius:3px;font:12px var(--pix);text-transform:uppercase}
@@ -3370,13 +3526,6 @@ body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh)
 [data-na]{opacity:.42!important;cursor:not-allowed!important}
 [data-na] [data-na]{opacity:1!important}
 .lcdeng .led:not(.on){opacity:.35}
-/* LCD transport keys (as the MD skin, P3/P5): an explicit square tied to the LCD height. The
-   mockup's aspect-ratio on a stretched height collapsed to slivers in the plug-in's WebKit, so no
-   aspect-ratio and no stretch here. */
-.top{--ltk:calc(var(--lcdh) - 30px)}
-.lcdpanel .trf{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;align-items:flex-start!important;gap:3px!important}
-.lcdt{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;align-self:flex-start!important;gap:5px!important}
-.lcdt .lt{flex:0 0 var(--ltk)!important;width:var(--ltk)!important;height:var(--ltk)!important;min-width:var(--ltk)!important;min-height:var(--ltk)!important;aspect-ratio:auto!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important}
 /* 0.3.5, the Song page's left column by hierarchy (120-song.js, as the Machinedrum Editor's): (a) What plays: the
    PATTERN | SONG switch, big, and one live line from the machine; (b) the song; (c) the palette; (d) the selected
    row. The mode is lit by what the machine reports; the arrangement is framed in red while the song plays, and looks

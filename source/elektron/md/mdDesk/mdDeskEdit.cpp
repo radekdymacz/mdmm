@@ -6,6 +6,7 @@
 
 #include "deskCore/deskBlocks.h"
 #include "deskCore/deskEdits.h"
+#include "deskCore/deskSounds.h"
 
 #include "elektronData/mdJson.h"
 #include "elektronData/mdMachines.h"
@@ -276,7 +277,7 @@ namespace mdDesk
 			else
 				toggleBit(bits, size_t(*s));
 			if(_p.*_m.editAll)
-				_in.note = "Pattern-wide " + std::string(_m.name) + " (EDIT ALL is on)";
+				_in.note = "Pattern-wide " + std::string(_m.name) + " (All tracks is on)";
 			return _p;
 		}
 
@@ -465,7 +466,7 @@ namespace mdDesk
 			}
 			_in.note = parsed.size() == 1 ? "Set the steps of " + trackName(parsed[0].t) : "Set the steps of " + std::to_string(parsed.size()) + " tracks";
 			if(accentsLeft)
-				_in.note += ". Accents left as they are: EDIT ALL is on (accent is pattern-wide)";
+				_in.note += ". Accents left as they are: All tracks is on (accent is pattern-wide)";
 			return _p;
 		}
 
@@ -493,7 +494,7 @@ namespace mdDesk
 			_in.note = "Rotated " + trackName(t) + (by > 0 ? " later" : " earlier");
 			const bool shared = (_p.accentEditAll && _p.accentPattern) || (_p.slideEditAll && _p.slidePattern) || (_p.swingEditAll && _p.swingPattern);
 			if(shared)
-				_in.note += ". Pattern-wide accents, slides and swings stay (EDIT ALL)";
+				_in.note += ". Pattern-wide accents, slides and swings stay (All tracks)";
 			return _p;
 		}
 
@@ -974,6 +975,26 @@ namespace mdDesk
 			return _k;
 		}
 
+		// soundPut {k, t, n}: a finished sound (deskSounds.h) onto a track: its machine, values and LFO. The track keeps its
+		// own LEVEL and its groups; the sound's VOL is the list's.
+		std::optional<ed::MdKit> soundPut(ed::MdKit _k, const In& _in)
+		{
+			const auto t = size_t(*_in.a.integer("t"));
+			const auto [sound, from] = deskCore::Sounds<ed::MdKit>::at(int(*_in.a.integer("n")));
+			if(!sound)
+			{
+				_in.errors.push_back("There is no such sound");
+				return {};
+			}
+			_k.models[t] = from->models[sound->track];
+			_k.params[t] = from->params[sound->track];
+			_k.params[t][17] = sound->volume;
+			_k.lfos[t] = from->lfos[sound->track];
+			_k.lfos[t].track = uint8_t(t);
+			_in.note = "Put " + sound->name + " (" + sound->from + ") onto " + trackName(t);
+			return _k;
+		}
+
 		std::optional<ed::MdKit> clearSound(ed::MdKit _k, const In& _in)
 		{
 			const auto t = size_t(*_in.a.integer("t"));
@@ -1026,7 +1047,7 @@ namespace mdDesk
 		{
 			static const Edits<ed::MdKit> edits{
 				{"param", param}, {"params", params}, {"level", level}, {"machine", machine}, {"tonal", tonal}, {"lfo", lfo}, {"group", group},
-				{"masterFx", masterFx}, {"kitName", kitName}, {"copySound", copySound}, {"pasteSound", pasteSound},
+				{"masterFx", masterFx}, {"kitName", kitName}, {"copySound", copySound}, {"pasteSound", pasteSound}, {"soundPut", soundPut},
 				{"clearSound", clearSound}, {"tweak", tweak}};
 			return edits;
 		}

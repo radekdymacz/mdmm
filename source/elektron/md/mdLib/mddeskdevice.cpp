@@ -190,10 +190,47 @@ namespace md
 		}
 	}
 
+	synthLib::DeviceCommand DeskDevice::clickCommand(const bool _on, const int _ticksPerStep)
+	{
+		synthLib::DeviceCommand c;
+		c.kind = static_cast<uint32_t>(CommandKind::Click);
+		c.a = _on ? 1 : 0;
+		c.b = static_cast<uint32_t>(std::clamp(_ticksPerStep, 1, elektronData::Click::g_ticksPerBeat));
+		return c;
+	}
+
+	synthLib::DeviceCommand DeskDevice::countInCommand(const int _beats, const double _bpm, const bool _heard)
+	{
+		synthLib::DeviceCommand c;
+		c.kind = static_cast<uint32_t>(CommandKind::CountIn);
+		c.a = static_cast<uint32_t>(std::clamp(_beats, 0, 16));
+		c.b = static_cast<uint32_t>(std::clamp(_bpm, 30.0, 300.0) * 10.0 + 0.5);
+		c.size = 1;
+		c.data[0] = _heard ? 1 : 0;
+		return c;
+	}
+
+	bool DeskDevice::applyClick(elektronData::Click& _click, const synthLib::DeviceCommand& _command, const double _rate)
+	{
+		if(_command.kind == static_cast<uint32_t>(CommandKind::Click))
+			_click.set(_command.a != 0, static_cast<int>(_command.b));
+		else if(_command.kind == static_cast<uint32_t>(CommandKind::CountIn))
+			_click.countIn(static_cast<int>(_command.a), static_cast<uint32_t>(_rate * 600.0 / std::max<uint32_t>(1, _command.b) + 0.5), _command.size && _command.data[0]);
+		else
+			return false;
+		return true;
+	}
+
 	bool DeskDevice::applyCommand(const synthLib::DeviceCommand& _command)
 	{
 		if(static_cast<CommandKind>(_command.kind) == CommandKind::PatternEdits)
 			return queuePatternEdits(_command);
+		if(applyClick(m_click, _command, getSamplerate()))
+		{
+			if(static_cast<CommandKind>(_command.kind) == CommandKind::CountIn && !_command.a)
+				m_panelSequenceNext = m_panelSequenceSize;
+			return true;
+		}
 		std::array<PanelPacket, PacketsPerCommand> packets;
 		const auto count = std::min<size_t>(_command.size / 2, packets.size());
 		for(size_t i = 0; i < count; ++i)
@@ -214,6 +251,8 @@ namespace md
 			appendPanelSequence(packets.data(), count, _command.a);
 			return true;
 		case CommandKind::PatternEdits:
+		case CommandKind::Click:
+		case CommandKind::CountIn:
 			break;
 		}
 		return false;
@@ -225,6 +264,11 @@ namespace md
 		Device::processAudio(_inputs, _outputs, _samples);
 		// P9: the audition on the main output (Main A/B), from its rate to the machine's.
 		m_audition.mix(_outputs[0], _outputs[1], _samples, getSamplerate());
+		publishSequencerTelemetry(_samples);
+		const bool mm = getModel() == MachineModel::Monomachine;
+		const bool playing = (mm ? m_mmTelemetry->running : m_sequencerTelemetry->playing).load(std::memory_order_relaxed) == 1;
+		m_click.mix(_outputs[0], _outputs[1], _samples,
+			playing ? (mm ? m_mmTelemetry->step : m_sequencerTelemetry->step).load(std::memory_order_relaxed) : -1, getSamplerate());
 		if(m_silentOutput)
 		{
 			// A background run plays nothing to the speakers. With GEARMULATOR_MDMM_BACKGROUND_METER=1 (scripts/mdmm-e2e.sh)
@@ -242,7 +286,6 @@ namespace md
 						out[i] *= g_residue;
 			}
 		}
-		publishSequencerTelemetry(_samples);
 		scanSamples();
 		m_frames += _samples;
 		sendPanelPackets();
@@ -322,7 +365,9 @@ namespace md
 
 	void DeskDevice::sendPanelPackets()
 	{
-		if(m_panelSequenceNext < m_panelSequenceSize && m_frames >= m_panelSequenceAt)
+		// After a count-in: RECORD goes down one hold early, so PLAY falls on the beat.
+		const bool wait = m_click.counting() && m_panelSequenceNext < m_panelSequenceSize && m_click.left() > m_panelSequenceHolds[m_panelSequenceNext];
+		if(m_panelSequenceNext < m_panelSequenceSize && m_frames >= m_panelSequenceAt && !wait)
 		{
 			const auto hold = m_panelSequenceHolds[m_panelSequenceNext];
 			const auto& p = m_panelSequence[m_panelSequenceNext++];

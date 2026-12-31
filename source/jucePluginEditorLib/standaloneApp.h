@@ -147,6 +147,20 @@ namespace jucePluginEditorLib
 			menuItemsChanged();
 		}
 
+		// The look of the menu bar in the window and of its menus (macOS: the system draws them). On the bar itself, not on the
+		// window or as the default look: an RmlComponent anywhere in the window gives its top-level window a look of its own
+		// (juceRmlComponent.cpp, parentHierarchyChanged). It must live as long as the window.
+		void setMenuLook(juce::LookAndFeel& _look)
+		{
+#if JUCE_MAC
+			juce::ignoreUnused(_look);
+#else
+			setMenuBar(this, _look.getDefaultMenuBarHeight());
+			if(auto* bar = getMenuBarComponent())
+				bar->setLookAndFeel(&_look);
+#endif
+		}
+
 		// When the state last went into the settings file by itself; Time(): not yet.
 		juce::Time lastAutosave() const { return m_autosaved; }
 

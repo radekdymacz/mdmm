@@ -82,12 +82,17 @@ namespace elektronData
 		Machine,		// track, machine, init, as 0x5B
 		Routing,		// track, outputs, input, as 0x5C
 		Select,			// track: the one in focus
-		PlayFrom		// song position (sixteenths, 2 x 7 bits, low first): plays from there, whatever TRANSPORT says about MIDI
+		PlayFrom,		// song position (sixteenths, 2 x 7 bits, low first): plays from there, whatever TRANSPORT says about MIDI
+		Solo,			// 1 while a solo holds, else 0; the tracks heard alone, the person's mutes (each 4 x 7 bits, low first, bit n: track n)
+		Unrecorded		// (track, page, index, value) again and again: these values follow within half a second, as an Undo's: LIVE RECORDING makes no locks of them
 	};
 	// Tracks are the editor's numbers.
 	std::vector<uint8_t> mmOwn(MmOwn _kind, const std::vector<uint8_t>& _data);
 	// a channel message (its status with any channel) for T7-T16
 	std::vector<uint8_t> mmChannelFor(uint8_t _track, uint8_t _status, uint8_t _data1, uint8_t _data2);
+	// The solo of MmOwn::Solo and mdOwnSolo: the tracks heard alone (none: the solo is on the other machine) and the mutes the
+	// person had before it, which the engine takes when a solo of its own tracks begins.
+	std::vector<uint8_t> mmOwnSolo(bool _on, uint32_t _tracks, uint32_t _mutes);
 	std::optional<MmOwn> mmOwnKind(const std::vector<uint8_t>& _sysex);
 	constexpr size_t g_mmOwnData = 5;	// where a message's data begins
 

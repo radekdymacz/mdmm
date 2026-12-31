@@ -327,6 +327,16 @@ with the project (the GAIN chunk) and so with the standalone's state. Measured o
 the enabled outputs and three lock-free maxima a block (`mdJucePlugin/mdOutputLevel.h`); no lock, no allocation.
 Not a host-automatable parameter (see IDEAS.md I-021).
 
+**The click and the count-in.** `{"op":"click","on","ticks"}` puts the metronome on or off; `ticks` is how many 24ths of a
+beat a step lasts (6 at 1X, 3 at 2X, 4 at 3/2X, 8 at 3/4X), and the page says it again when the pattern's speed changes.
+`{"op":"click","count","bpm"}` counts so many beats; the `play` or `record` sent right after it waits in the machine for
+their end (`md::DeskDevice`, `NativeDevice`; `webMachine.cpp`'s `Later` in the browser). `count` 0 gives it up: what waited is
+dropped. With `heard` false the machine waits as long and is silent (the second of two). The click is mixed in after the
+machine (`elektronData/mdClick.h`), so no recording, resample or export has it; the plug-in's output does. With a DAW, Link or
+a MIDI clock in charge of the start, the page offers no count-in (`shared/deskTransport.js`, `DeskClick`).
+
+**First hit starts.** `record` can carry the hit that starts it: `t`, and optionally `vel` and `pitch` (the Monomachine: `mode: "live"`, `t`, `vel`, `pitch`). From STOP the core presses that track's TRIG key (the Monomachine: sends that note) right behind RECORD + PLAY, so it is step 1. While the pattern plays it is ignored.
+
 **Notes from outside (0.6: GLOBAL › Map editor › LEARN, I-002).** `{"type":"midiIn","ch","note","vel"}`: a note on that
 reached the plug-in from outside (the host's MIDI in or a MIDI input port), sent on the next step while the page is up
 (`mdMidiIn.h`, the processor's `midiInReceived` hook; at most 16 a step, a full queue drops the rest). The page's own
@@ -350,9 +360,12 @@ The pairs are the plug-in's three stereo outputs in order, A/B, C/D, E/F (the em
 0.1 dB (-96 for silence); `on` says the host enabled that output; `clip` is a sample above 0 dBFS in the window. The audio
 thread's part is `mdMixMeters.h` (one pass over six channels, relaxed atomics, no allocation, no lock; NaN and infinity
 are left out by their bits). Decay (30 dB a second), peak hold (1.5 s) and the clip mark's lifetime (4 s) are the page's.
+With our own engine the message also has `tracks`: the peak of each of the 16 tracks since the previous message, in dBFS to
+0.1 dB, T1 to T16 by place (on the Monomachine T7 to T16 are entries 6 to 15, not the desk's track numbers 12 to 21), after
+the track's level and before the Machinedrum's master effects and the volume. A chord's voices count for the track that is played. No `tracks`: no meters.
 A page that sends `ready` is not metered until it says `mixMeters` on again; a `mixLevels` that reaches a page not showing
-Mix is answered with off. Only the Monomachine page draws them (`100-mix.js`, on the routing graph's bus lines); the
-Machinedrum page does not send `mixMeters`, so its plug-in never measures.
+Mix is answered with off. Both pages draw `tracks` as a bar beside each fader (`deskVolume.js`, `trackLevels`); only the
+Monomachine page draws the pairs (`100-mix.js`, on the routing graph's bus lines).
 
 **The MIDI monitor (0.8, WP3).** `{"type":"midiStats","directions":{inHost, inFirmware, outMachine, outHost: {total, types:
 {note, cc, pc, clock, transport, sysex, other}, channels:[16]}},"dropped":{scheduled, external, allocation}}` once a second
@@ -432,7 +445,8 @@ track's trigs, marks and locks and the pattern-wide marks (no new lock rows); re
 **Kit library and pattern chooser (P4).** The desk loads all 64 kits (stored
 slots) in the background too. Commands (`mdDesk/mdDeskLibrary.h`, pure):
 `kitCopy`/`patCopy` {k|p}, `kitPaste`/`patPaste` {k|p}, `kitCopyTo` (`name`: the copy's)/`patCopyTo`
-{from, to} (drag-copy), `kitClear`/`patClear` {k|p}, `kitRename` {k, name}, `kitStarter`
+{from, to} (drag-copy), `kitClear`/`patClear` {k|p}, `kitRename` {k, name}, `soundPut` {k, t, n} (finished sound n of
+`catalogue.sounds` onto a track, its LEVEL kept), `kitStarter`
 {k, set, name?} (a sound set's kit into a slot: the sets are `catalogue.starters`, the same pairs on both
 machines, from the content our own engine starts with; `name` in place of the set's); and the
 machine actions `kitLoad` {k} (LOAD KIT), `kitSaveAs` {k} (SAVE KIT n), `select`
@@ -529,6 +543,13 @@ another schema or a newer major `version` is the default setup, never the previo
 What was left out is logged and shown on the page as an `error` message. It is not echoed: the desk says `{"type":"solo","tracks","mutes"}` when a project
 is restored, after a `reset` and when a page is made (`ready`), and the page takes it as
 its solo and mutes, then makes the machine's mutes match.
+
+Our own engine keeps a solo beside its mutes, so a song row's mutes stay under it. The `solo` message says so with
+`byEngine: true` (false: the ROM or a real machine): the page then sends `soloSet` only, writes no mute for the solo, and
+the machine's mutes stay the person's or the song row's. The desk hands `soloSet` to the engine (`MmOwn::Solo`,
+`mdOwnSolo`); `mutes` counts there only when a solo begins. For one solo over both machines, the machine without a soloed
+track gets `{"op":"soloSet","tracks":[],"elsewhere":true}` and is silent until `elsewhere` is gone; this isn't kept with the
+project.
 
 FOLLOW PLAYED TRACK (I-003) is the setup's `followPlayed` boolean, both editors: the page says
 `{"op":"followSet","on":true|false}` (the engine menu's entry), the desk keeps it beside `solo` (written only when on,

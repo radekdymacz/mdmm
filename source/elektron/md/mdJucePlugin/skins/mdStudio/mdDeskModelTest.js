@@ -12,8 +12,8 @@ const ctx = vm.createContext({ console });
 /* the page's model with the shared modules it is loaded after (sync-mdstudio-skin.py SCRIPTS) */
 vm.runInContext(["../shared/deskDocs.js", "../shared/deskOverlay.js", "mdDeskModel.js"].map(f => fs.readFileSync(path.join(__dirname, f), "utf8")).join("\n")
 	+ "\nconst S = { soloSet: new Set() };"
-	+ "\nthis.T = { deriveView, Overlay, view, Docs, S, EMPTY_DOCS, storeDoc, resetDocs, canDo, docOf, multFactor, mfxName, nameOf, machineFacts, tweakWrites, catalogueIndex, clipPairs, waveBins, waveWant, waveColumns, auditionAt, WAVE_MAX_BINS, playsOf, keyPitch, keyVel, KEYS_VEL, kitNameText, get V() { return V; } };", ctx);
-const { deriveView, Overlay, Docs, S, EMPTY_DOCS, storeDoc, resetDocs, canDo, docOf, multFactor, nameOf, machineFacts, tweakWrites, catalogueIndex, clipPairs, waveBins, waveWant, waveColumns, auditionAt, WAVE_MAX_BINS, playsOf, keyPitch, keyVel, KEYS_VEL, kitNameText } = ctx.T;
+	+ "\nthis.T = { deriveView, Overlay, view, Docs, S, soloTo, muteTo, soloWrites, EMPTY_DOCS, storeDoc, resetDocs, canDo, docOf, multFactor, mfxName, nameOf, machineFacts, tweakWrites, catalogueIndex, clipPairs, waveBins, waveWant, waveColumns, auditionAt, WAVE_MAX_BINS, playsOf, keyPitch, keyVel, KEYS_VEL, kitNameText, get V() { return V; } };", ctx);
+const { deriveView, Overlay, Docs, S, soloTo, muteTo, soloWrites, EMPTY_DOCS, storeDoc, resetDocs, canDo, docOf, multFactor, nameOf, machineFacts, tweakWrites, catalogueIndex, clipPairs, waveBins, waveWant, waveColumns, auditionAt, WAVE_MAX_BINS, playsOf, keyPitch, keyVel, KEYS_VEL, kitNameText } = ctx.T;
 const DELETE = Overlay.DELETE;
 let failures = 0;
 const check = (ok, what) => { console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failures++; };
@@ -256,6 +256,16 @@ Overlay.clear();
 	const got = JSON.stringify(clipPairs("TRX-BD", cat, { lfoParams: { SPD: 21, DEPTH: 22, SHMIX: 23 } }));
 	check(got === JSON.stringify([[["syn", "RAMP"], ["syn", "RDEC"]], [["fx", "AMD"], ["fx", "AMF"]], [["lfo", "SPD"], ["lfo", "DEPTH"]], [["lfo", "DEPTH"], ["lfo", "SHMIX"]]]), "clipPairs: the boxes the clips join " + got);
 	check(clipPairs("GND-EMPTY", cat, {}).length === 0, "clipPairs: a machine the catalogue does not hold has none");
+}
+
+{
+	/* a solo the machine keeps beside its mutes (our own engine): nothing is written for it, and M is the machine's mute */
+	const mutes = Array.from({ length: 16 }, (_, i) => i === 1), of = byEngine => Object.assign({ soloByEngine: byEngine }, soloTo({ soloSet: new Set() }, mutes, new Set([3])));
+	const page = of(false), own = of(true);
+	check(soloWrites(page, mutes).length === 14 && muteTo(page, 5, true).has(5), "a solo of the page's mutes the other tracks, and M is kept for its end");
+	check(soloWrites(own, mutes).length === 0 && muteTo(own, 5, true) === null, "a solo of the engine's writes no mutes");
+	const at = i => { const v = deriveView(docs({ machine: Object.assign({}, docs().machine, { desk: { mutes: [1] } }) }), i).tracks; return [v[1].mute, v[3].solo, v[4].mute, v[4].solo].join(); };
+	check(at(own) === "true,true,false,false", "the view: the machine's mutes and the solo " + at(own));
 }
 
 console.log("mdDeskModelTest: " + (failures ? "FAIL" : "PASS") + " (" + failures + " failures)");

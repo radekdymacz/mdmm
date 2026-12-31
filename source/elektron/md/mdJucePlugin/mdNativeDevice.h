@@ -4,10 +4,12 @@
 #include "mdLib/mmtelemetry.h"
 
 #include "elektronData/mdAudition.h"
+#include "elektronData/mdClick.h"
 #include "elektronData/mdSamples.h"
 
 #include "synthLib/device.h"
 
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -82,6 +84,10 @@ namespace mdJucePlugin
 		uint64_t audition(const elektronData::AuditionClip& _clip) { return m_audition.play(_clip); }
 		elektronData::AuditionStatus auditionStatus() const { return m_audition.status(); }
 
+		// Each track's largest sample since the last call (Machinedrum::takeTrackPeaks). The thread that renders, or the device lock.
+		static constexpr size_t g_tracks = 16;
+		virtual std::array<float, g_tracks> takeTrackPeaks() = 0;
+
 		// What the machine keeps, for the project's own chunk (DeskHost, "NATV"); empty: as a new machine starts.
 		virtual std::vector<uint8_t> content() const = 0;
 		// Empty or not readable: as a new machine starts.
@@ -114,6 +120,10 @@ namespace mdJucePlugin
 		uint32_t m_latency = 0;
 		std::atomic<uint64_t> m_frames{0};
 		elektronData::AuditionMixer m_audition;
+		elektronData::Click m_click;
+		// the keys that wait for the end of a count-in
+		std::array<synthLib::DeviceCommand, 8> m_later{};
+		size_t m_laterCount = 0;
 
 	private:
 		const uint64_t m_id;

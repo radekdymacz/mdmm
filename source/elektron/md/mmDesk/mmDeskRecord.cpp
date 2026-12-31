@@ -13,17 +13,17 @@ namespace mmDesk
 	// Review 1 (Radek, 2026-10-12, B-092): RECORD waits like PLAY. Refused while the panel takes a dump or leaves SYSEX
 	// RECV, it is pressed as soon as the panel is free (pumpRecord), given up after g_transportWaitMs; RECORD again while
 	// it waits cancels it.
-	Outcome MmMachine::cmdRecord(const Value& _m, const Documents&)
+	Outcome MmMachine::cmdRecord(const Value& _m, const Documents& _view)
 	{
 		if(m_pendingRecord)
 		{
 			m_pendingRecord.reset();
 			return ok("RECORD cancelled: it was waiting for the panel.");
 		}
-		return record(_m, true);
+		return record(_m, true, _view);
 	}
 
-	void MmMachine::pumpRecord(const double _now)
+	void MmMachine::pumpRecord(const double _now, const Documents& _view)
 	{
 		if(!m_pendingRecord)
 			return;
@@ -33,11 +33,11 @@ namespace mmDesk
 			return;
 		}
 		const auto m = *m_pendingRecord;
-		if(record(m, false).errors.empty() && !m_recordWaiting)
+		if(record(m, false, _view).errors.empty() && !m_recordWaiting)
 			m_pendingRecord.reset();
 	}
 
-	Outcome MmMachine::record(const Value& _m, const bool _first)
+	Outcome MmMachine::record(const Value& _m, const bool _first, const Documents& _view)
 	{
 		m_recordWaiting = false;
 		if(!canRecord())
@@ -83,6 +83,9 @@ namespace mmDesk
 			}
 			return ok(g_transportWaits);
 		}
+		// "First hit starts": the note the hand played while RECORD waited for it, right behind the keys
+		if(want == 2 && cur == 0 && _m.find("pitch") && _m.find("vel"))
+			return cmdNoteOn(_m, _view);
 		if(want == 3 && cur != 3)
 			return ok("STEP RECORDING: play a note to write it to the step, then the next. → a rest, ← back, Delete clears the step, Esc: done.");
 		return ok();
@@ -108,11 +111,13 @@ namespace mmDesk
 			return ok();
 		if(!isTrack(t))
 			return refuse(g_noSuchTrack);
+		if(!m_exitHeld)
+			liveErase(true);
 		if(!selectTrack(t) || (!m_exitHeld && !pressKeys({Key::ExitDown})))
 			return refuse(g_panelBusy);
 		m_exitHeld = true;
 		m_eraseTrack = t;
-		return ok("Erasing T" + std::to_string(ed::mmPlaceOf(t) + 1) + "'s notes as they play, while Delete is held.");
+		return ok("Erasing T" + std::to_string(ed::mmPlaceOf(t) + 1) + "'s notes as they play, while the key is held.");
 	}
 
 	// EXIT let go (liveErase off, recording left or changed). True when it was down.
@@ -121,7 +126,9 @@ namespace mmDesk
 		if(!m_exitHeld)
 			return false;
 		m_exitHeld = false;
-		return pressKeys({Key::ExitUp});
+		const bool up = pressKeys({Key::ExitUp});
+		liveErase(false);
+		return up;
 	}
 
 	// STEP RECORDING's keys (manual 1-50): LEFT and RIGHT move the cursor (RIGHT leaves a rest), ENTER clears the step
@@ -140,14 +147,24 @@ namespace mmDesk
 
 	// The machine writes the current pattern while it records: read it back while it records and once when it
 	// stops. True when the recording mode changed since the last step (the transport message says it).
-	bool MmMachine::readWhileRecording(const double _now)
+	bool MmMachine::readWhileRecording(const double _now, const Documents& _view)
 	{
-		const auto r = watchRecord(m_recordReads, m_tel.recording, m_curPattern >= 0, _now, g_recordReadMs);
+		const auto it = recording() && m_curPattern >= 0 ? _view.patterns.find(static_cast<uint8_t>(m_curPattern)) : _view.patterns.end();
+		const auto* live = it != _view.patterns.end() ? &it->second : nullptr;
+		const bool may = !live || (!m_live.holds() && !m_live.closing(live->length));
+		const auto r = watchRecord(m_recordReads, m_tel.recording, m_curPattern >= 0 && (may || m_tel.recording != 2), _now, live ? m_live.readMs(live->length) : g_recordReadMs);
 		m_recordReads = r.next;
 		if(m_tel.recording > 0)
 		{
-			m_take += r.changed;
+			if(r.changed)
+			{
+				m_take = m_live.next();
+				m_liveTake = m_profile.solos && m_tel.recording == 2;
+				m_live.begin();
+			}
 			m_takeMs = now();
+			if(m_liveTake)
+				m_live.playhead(m_curPattern, m_tel.step, now());
 		}
 		if(r.changed && m_tel.recording != 2)
 			releaseExit();
@@ -165,12 +182,50 @@ namespace mmDesk
 		return m_take && writes && _ref.kind == Kind::Pattern && m_curPattern == _ref.slot ? g_takes + m_take : 0;
 	}
 
+	std::vector<std::pair<uint64_t, Document>> MmMachine::takes(const Ref& _ref, const Document& _before, const Document& _after)
+	{
+		const auto* before = std::get_if<ed::MmPattern>(&_before);
+		const auto* after = std::get_if<ed::MmPattern>(&_after);
+		if(!m_liveTake || !before || !after)
+			return Machine::takes(_ref, _before, _after);
+		std::vector<std::pair<uint64_t, Document>> takes;
+		for(auto& [take, p] : deskCore::byRound(m_live, *before, *after, after->length, now()))
+			takes.push_back({take, std::move(p)});
+		return takes;
+	}
+
+	uint64_t MmMachine::turnedTake(const std::vector<Change>& _changes, const Documents& _view)
+	{
+		const auto p = m_curPattern >= 0 ? _view.patterns.find(static_cast<uint8_t>(m_curPattern)) : _view.patterns.end();
+		if(p == _view.patterns.end() || !deskCore::allOf(_changes, Kind::WorkingKit))
+			return 0;
+		return g_takes + m_live.now(p->second.length, now());
+	}
+
+	bool MmMachine::readTake()
+	{
+		if(m_curPattern < 0 || !livePattern({Kind::Pattern, static_cast<uint8_t>(m_curPattern)}))
+			return false;
+		sendRequest({Kind::Pattern, static_cast<uint8_t>(m_curPattern)});
+		m_live.hold(static_cast<uint8_t>(m_curPattern), now());
+		return true;
+	}
+
+	// What Erase takes away is an undo step of its own: the pattern is read before it begins and after it ended.
+	void MmMachine::liveErase(const bool _on)
+	{
+		if(!recording() || m_curPattern < 0)
+			return;
+		sendRequest({Kind::Pattern, static_cast<uint8_t>(m_curPattern)});
+		m_live.erase(static_cast<uint8_t>(m_curPattern), _on);
+	}
+
 	// Measured (mmDeskFirmwareTest reclock, OS 1.32B): while LIVE RECORDING plays, a synth track's value on its own MIDI
 	// channel (a CC, pages SYN to LF3) becomes a lock of that value on the step that plays when it arrives, a step
 	// without a trig included (it gets a trigless lock). The MIDI page's values go by NRPN, not measured: not named.
 	void MmMachine::noteRecLock(const ed::MmKit& _before, const ed::MmKit& _after, const ChannelReach& _reach)
 	{
-		if(m_tel.recording != 2 || !m_playing || m_tel.step < 0 || m_tel.step > 63)
+		if(m_takingBack || m_tel.recording != 2 || !m_playing || m_tel.step < 0 || m_tel.step > 63)
 			return;
 		const auto look = [this](const ed::MmKit& _was, const ed::MmKit& _is, const int _first, const ChannelReach& _r)
 		{
