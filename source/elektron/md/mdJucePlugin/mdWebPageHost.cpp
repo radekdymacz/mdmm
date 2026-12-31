@@ -308,7 +308,7 @@ namespace mdJucePlugin
 		// B-029: WebView2 made again in a new window (its window was destroyed) loads the page from its start
 		m_web->setOnReload([this]
 		{
-			note("a new web view: the window it was in was closed or made again");
+			note("the page loads again in a new web view (the window it was in was closed or made again)");	// smoke_mdmm.ps1 looks for it
 			pageLoadsAgain();
 		});
 #endif
@@ -721,7 +721,6 @@ namespace mdJucePlugin
 	// the update banner). The window says so if it does not start in time (checkStarted), as for the first page.
 	void WebPageHost::pageLoadsAgain()
 	{
-		note("the page starts again");
 		m_pageReady = false;
 		m_pagePainted = false;
 		m_shownSinceMs = 0;
