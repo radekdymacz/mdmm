@@ -1738,6 +1738,26 @@ svg.route .mtr.off{opacity:.3}
 .l2{gap:6px!important;align-items:center!important}
 .row2 .lcdsec{border-left:var(--lrule)!important;padding:0 7px!important;align-self:stretch;align-items:center}
 .lcdpanel .led{width:5px!important;height:5px!important;border-radius:50%}
+/* The display's left corner: the engine's name on the labels' line (TEMPO, POSITION ...), the record and play keys down to the
+   second line's foot, as much ground over the name as under the keys. The keys are an explicit square tied to the display's
+   height (an aspect-ratio on a stretched height collapsed to slivers in the plug-in's WebKit). Their signs are drawn, not
+   letters: a letter sits on its font's baseline, never in the key's middle. */
+.top{--ltk:calc(var(--lcdh) - 28px)}
+.lcdpanel .trf,.lcdpanel .f.trf{display:flex!important;flex-direction:column!important;justify-content:space-between!important;align-items:flex-start!important;gap:0!important}
+.lcdpanel .engf{display:flex;align-items:center;height:8px}
+.lcdeng .led{position:relative;top:-.5px}
+.lcdt{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;align-self:flex-start!important;gap:5px!important;margin-bottom:1px}
+.lcdt .lt{flex:0 0 var(--ltk)!important;width:var(--ltk)!important;height:var(--ltk)!important;min-width:var(--ltk)!important;min-height:var(--ltk)!important;aspect-ratio:auto!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:0!important;padding:0!important}
+#rec,#playico{font-size:0!important;line-height:0!important}
+/* step recording: the word under the dot */
+#rec.step{flex-direction:column!important;gap:5px!important}
+#rec.step .stepm{margin:0!important;line-height:10px;letter-spacing:0}
+#playico{display:flex}
+#rec::before,#playico::before{content:"";flex:none;width:12px;height:12px;background:currentColor}
+#rec::before{border-radius:50%}
+#playico::before{transform:translateX(1px);clip-path:polygon(0 0,100% 50%,0 100%)}
+#play[aria-pressed=true] #playico::before{width:10px;height:10px;transform:none;clip-path:none}
+#play[aria-pressed=true]:hover,#rec[aria-pressed=true]:hover{background:color-mix(in srgb,var(--ink) 82%,var(--lcd))}
 /* the sync slot: always there, one width, the LED and one word (SYNC, SEND, RECV n) */
 .syncf{flex:none;display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;width:calc(8ch + 29px);padding:0 9px;border-left:var(--lrule);align-self:stretch;font:12px/12px var(--pix);letter-spacing:normal;text-transform:uppercase;color:var(--ink);white-space:nowrap;overflow:hidden}
 .lcdpanel .syncf b{font:12px/12px var(--pix)!important;letter-spacing:normal;font-weight:400}
@@ -3506,13 +3526,6 @@ body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh)
 [data-na]{opacity:.42!important;cursor:not-allowed!important}
 [data-na] [data-na]{opacity:1!important}
 .lcdeng .led:not(.on){opacity:.35}
-/* LCD transport keys (as the MD skin, P3/P5): an explicit square tied to the LCD height. The
-   mockup's aspect-ratio on a stretched height collapsed to slivers in the plug-in's WebKit, so no
-   aspect-ratio and no stretch here. */
-.top{--ltk:calc(var(--lcdh) - 30px)}
-.lcdpanel .trf{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;align-items:flex-start!important;gap:3px!important}
-.lcdt{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;align-self:flex-start!important;gap:5px!important}
-.lcdt .lt{flex:0 0 var(--ltk)!important;width:var(--ltk)!important;height:var(--ltk)!important;min-width:var(--ltk)!important;min-height:var(--ltk)!important;aspect-ratio:auto!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important}
 /* 0.3.5, the Song page's left column by hierarchy (120-song.js, as the Machinedrum Editor's): (a) What plays: the
    PATTERN | SONG switch, big, and one live line from the machine; (b) the song; (c) the palette; (d) the selected
    row. The mode is lit by what the machine reports; the arrangement is framed in red while the song plays, and looks

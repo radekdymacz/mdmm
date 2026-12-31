@@ -4289,6 +4289,27 @@ const MmJourneys = (() => {
 	};
 	/* 0.8 I-039: a row that holds a tempo, mutes or transpose says so in its cell (the small line: the tempo as a number, M and the count, +2, T± for a track of its own);
 	   a plain row looks as ever, the cell keeps its height and the marks are not cut; clicking them opens Row > More. */
+	/* Radek 2026-12-31: no help opens over what is edited (the notes, the steps, the lock lane); a key still has its tip */
+	const quietEdit = {
+		name: "mm-seq-no-tip-editing", proves: [],
+		steps: [
+			go("seq"),
+			{ say: "rest the pointer on the notes and the lock lane: no help covers them", act: async (u, c) => {
+				c.shown = {}; const rest = async q => { const e = $1(q), r = e.getBoundingClientRect(), o = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; e.dispatchEvent(new MouseEvent("mouseover", o)); await sleep(850); c.shown[q] = `${Tips.shown ? "a tip" : "none"}${e.hasAttribute("title") ? ", the browser's" : ""}`; e.dispatchEvent(new MouseEvent("mouseout", o)); await sleep(50); };
+				for (const q of ["canvas.roll", "#lane .lb"]) await rest(q); await rest("#pgfollow");
+			}, screen: c => ok(Object.entries(c.shown).every(([q, v]) => v === (q === "#pgfollow" ? "a tip" : "none")), JSON.stringify(c.shown)) }
+		]
+	};
+	/* Radek 2026-12-31: the display's left corner: the name on the labels' line, clear of the keys, the signs in the keys' middle */
+	const lcdCorner = {
+		name: "mm-top-lcd-corner", proves: [],
+		steps: [
+			{ say: "the engine's name has air to the keys, as much ground over it as under them, its dot over the keys' left edge; the signs sit in the middle", act: () => {}, screen: () => {
+				const b = q => $1(q).getBoundingClientRect(), l = b(".lcdpanel"), n = b(".lcdeng"), d = b("#engled"), r = b("#rec"), p = b("#play"), i = b("#playico"), t = b(".lcdpanel .f:not(.trf) small");
+				return ok(r.top - n.bottom >= 6 && Math.abs((n.top - l.top) - (l.bottom - r.bottom)) <= 1 && Math.abs(d.left - r.left) < 1 && Math.abs(n.top - t.top) < 1 && Math.abs(i.top + i.bottom - p.top - p.bottom) < 1 && Math.abs(i.left + i.right - p.left - p.right) < 1, `air ${r.top - n.bottom}, over ${n.top - l.top}, under ${l.bottom - r.bottom}, dot ${d.left - r.left}, labels ${n.top - t.top}`);
+			} }
+		]
+	};
 	const songRowMarks = {
 		name: "mm-song-row-marks", proves: ["MM-199", "MM-263", "MM-264", "MM-266", "MM-267"],
 		steps: [
@@ -5252,7 +5273,7 @@ const MmJourneys = (() => {
 			if (c.in0) { Bridge.send({ op: "globalMidi", clockIn: !!c.in0.tempoSync, transportIn: !!c.in0.transport, force: true }); await sleep(2500); }
 		}
 	};
-	const all = [screensFit, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoLinkJ, sixteenJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
+	const all = [screensFit, quietEdit, lcdCorner, ...e2eReal, /* SLICE5-MM-LIST */ machineReference, trackEffects, lfoJ, mixBuses, wireCc, envJ, pitchKeys, locksJ, recLocks, arpSetup, lcdSetup, trigSetup, midiSeqJ, midiDocks, performKeys, performMulti, assignJ, joystickJ, joystickHold, menvNrpn, songRowSettings, songRowMarks, songRowsCopy, globalSync, spellWord, bboxDrums, chooserJ, sameKit, kitSlots, kitParts, copyPageNote, wireSysex, lcdBoxes, mutesGlobal, sixTracks, bankFunctions, ...wave12, bootCard, bootOwn, copyWhat, clearWhat, firstBeat, spaceKey, pauseJ, panicJ, tempoWindowJ, tempoLinkJ, sixteenJ, tempoReleaseJ, playFromJ, tempoDrag, patNext, wsKeys, helpKeys, plate, undoRedo, gridRecord, slidePaint, lenKey, lockLane, arpDock, arpRange, trnKeys, trnKeyBlur, trnPlaying, leaveStopped,
 		genMut, shapeSound, machinePick, revertTrackJ, machineStays, songModeJ, songPlayhead, midiSide, controlAll, mixStrip, mixHeads, mixSolo, soloSaved, shiftMutes, routing, mixMeters, panTrim, msOff, msViews, railLamps, railLampsFwd,
 		poly, polyTrack, keyTracking, menvModes, multiTrig, multiMap, kbPlay, kbLit, followPlayed, seqKbLit, mixLevelReset, typeValue, songRows, songPicker, songSlotsJ, hostStopSongJ, armedLoadJ, clockLoadJ, songKeysJ, songChain, modeCycle, kitLoad, kitCopy, patGo, dialogEsc, shelfSwitch, padMenus, reviewSix, clickCount, firstHit, firstHitStep, reviewRest, trackMeters, soundPick, scaleGrid, songLoopKey, mutePads, beatNew, beatCopy, fileMenu, fileWav, shelfAsk, shelfQueue, playMarks,
 		audioPanel, romCard, notePlay,

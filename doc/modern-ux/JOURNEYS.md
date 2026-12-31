@@ -61,6 +61,8 @@ no journey yet); **not testable** (why). "—": the editor has no such feature.
 | Pattern ‹ › on the LCD | md-top-pattern-next PASS | mm-top-pattern-next PASS |
 | A pattern picked while playing is queued, starts at the end | md-seq-queue-while-playing PASS | mm-seq-queue-while-playing PASS |
 | Plate MK1 / MK2 | md-top-plate PASS | mm-top-plate PASS |
+| The display's left corner: the engine's name level with TEMPO, clear of the centred record and play keys | md-top-lcd-corner PASS | mm-top-lcd-corner PASS |
+| No help opens over the notes, steps and locks while editing; keys keep their tips | md-seq-no-tip-editing PASS | mm-seq-no-tip-editing PASS |
 | Workspace keys 1-5 | md-keys-workspaces PASS | mm-keys-workspaces PASS |
 | ? keyboard view (K-view, 2026-10-08: the drawn keyboard, the ⌥ layer, a key's words, the search; MM: the list until K7) | md-keys-help PASS | mm-keys-help PASS |
 | Undo / Redo keys and Cmd+Z, Cmd+Shift+Z | md-top-undo-redo PASS | mm-top-undo-redo PASS |

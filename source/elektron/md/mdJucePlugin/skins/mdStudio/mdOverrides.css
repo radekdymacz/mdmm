@@ -23,13 +23,6 @@ body.erasing .pc.erasing,body.erasing .fader.erasing{box-shadow:inset 0 0 0 2px 
 /* Control side panel: the title on one line, the description under it. */
 .ctlui .card>header{flex-direction:column!important;align-items:flex-start!important;gap:2px!important}
 .ctlui .card>header h3{white-space:nowrap}
-/* LCD transport keys: an explicit square tied to the LCD height. The mockup's
-   aspect-ratio on a stretched height collapsed to slivers in the plug-in's
-   WebKit, so no aspect-ratio and no stretch here. */
-.top{--ltk:calc(var(--lcdh) - 28px)}
-.lcdpanel .trf{display:flex!important;flex-direction:column!important;justify-content:flex-start!important;align-items:flex-start!important;gap:3px!important}
-.lcdt{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start!important;align-self:flex-start!important;gap:5px!important}
-.lcdt .lt{flex:0 0 var(--ltk)!important;width:var(--ltk)!important;height:var(--ltk)!important;min-width:var(--ltk)!important;min-height:var(--ltk)!important;aspect-ratio:auto!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important}
 /* P9: a slot's waveform with its audition key (the LCD keys' look) and playhead. The box takes the
    canvas' place, so the Sound screen's stretch rules apply to it. */
 .wavebox{position:relative;min-width:0}
