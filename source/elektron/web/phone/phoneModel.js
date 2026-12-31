@@ -64,6 +64,8 @@ class Model {
 	get K() { const w = this.d.workingKit; return w && w.slot === this.kit ? this.wide ? Sixteen.kit(w.doc) : w.doc : this.kitAt(this.kit); }
 	/* the patterns the machine plays one after the other; null: none */
 	get chain() { const c = this.M.desk && this.M.desk.chain; return c && c.active && c.patterns.length ? c.patterns : null; }
+	/* the same, also while it waits for the end of the pattern that plays (Sync.wait) */
+	get chains() { const w = Sync.wait; return this.chain || (w && w.cmd.op === "chain" && models[1 - w.lead] === this ? w.cmd.patterns : null); }
 	/* a kit's name for a tile; places nobody used hold what is left of deleted names */
 	kitLabel(k) { const x = this.d.kits[k], n = k === this.kit ? this.kitName : x && x.name || ""; return /^[?\0]/.test(n) ? "" : n.replace(/[^ -~]/g, "").trim(); }
 	get kitName() { return this.K ? (this.K.name || "").trim() : ""; }

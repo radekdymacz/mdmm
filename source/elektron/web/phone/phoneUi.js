@@ -296,6 +296,12 @@ const Sync = {
 			const who = [0, 1].filter(i => (U.sync || i === U.mach) && (models[i].songMode || (op.op === "playFrom" && (i === U.mach || Song.one))) && models[i].edited && models[i].rows.some(r => r.kind === "pattern" && models[i].kitOf(r.pattern) !== models[i].kit));
 			if (who.length) { const { id, ...c } = op; this.asks(who, "the song brings other kits", "play", () => this.run({ ...c, force: true }, first, now)); return { ok: false, errors: [] }; }
 		}
+		/* PLAY with a chain on: from its first pattern, on each machine that has it (the stop before a start ends the Monomachine's) */
+		if (op.op === "play" && !first) {
+			const l = [U.mach, 1 - U.mach].filter(i => (U.sync || i === U.mach) && models[i].chains && !models[i].songMode).map(i => [i, models[i].chains]);
+			if (!op.force && l.length && this.loses(l.map(x => x[0]), l[0][1], () => this.run({ ...op, force: true }, first, now))) return { ok: false, errors: [] };
+			if (l.length) { first = l.map(([i, patterns]) => [machines[i], { op: "chain", patterns, force: true }]); this.drop(); }
+		}
 		const m = mc(), o = this.other, on = op.op !== "stop", turn = ++this.turn; let count = on && !now && U.count && S().rec ? 1 : 0;
 		const lead = async l => { const n = count, bpm = this.bpm || D().bpm, r = await Machine.together(l, n ? bpm : 0); if (n && !Machine.late) { count = 0; Time.start(bpm); } return r; };
 		if (!on) Time.cancel();
@@ -309,7 +315,11 @@ const Sync = {
 		let late = false;	/* a machine took the command but plays only once an edit is in */
 		const twin = op.op === "playFrom" && Song.one ? { op: "playFrom", i: op.i, force: true } : { op: "play", force: true };
 		const go = async () => {
-			if (first) { await Machine.together(first); for (let i = 0; i < 120 && !first.every(([x]) => { const k = x.docs.machine.desk; return k && k.chain && k.chain.active; }); i++) await new Promise(ok => setTimeout(ok, 25)); }
+			if (first) {	/* a chain that was on goes first: else PLAY would come before the new one, and start in the middle */
+				const of = first.map(([x, c]) => [models[machines.indexOf(x)], c.patterns]), until = async ok => { for (let i = 0; i < 120 && !of.every(ok); i++) await new Promise(ok => setTimeout(ok, 25)); };
+				if (of.some(([d]) => d.chain)) { await Machine.together(first.filter((x, i) => of[i][0].chain).map(([x]) => [x, { op: "chainClear" }])); await until(([d]) => !d.chain); }
+				await Machine.together(first); await until(([d, l]) => d.chain && d.now === l[0]);
+			}
 			const l = await lead([[m, op], [o, on ? twin : { op: "stop" }]]);
 			late = l.some(x => /taking an edit/.test(x.note || ""));
 			return l;
@@ -351,7 +361,7 @@ const Sync = {
 	/* patterns one after the other: on both machines where their lengths are the same: a chain holds each pattern once (the machines' rule), so the shorter one
 	   can't be repeated. A song's rows can do it */
 	/* the chain ends: a tapped pattern, or its key */
-	get chained() { return (this.both ? models : [D()]).some(d => d.chain); },
+	get chained() { return (this.both ? models : [D()]).some(d => d.chains); },
 	async unchain() {
 		this.drop();
 		const l = (this.both ? [0, 1] : [U.mach]).filter(i => models[i].chain);

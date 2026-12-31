@@ -447,6 +447,16 @@ namespace mmDesk
 				m_lastStatusMs = now();
 			}
 		}
+		// The sequencer went on to another pattern by itself (a chain, a song, a pick at the end): ask at once, not at the next look.
+		if(_t.valid && _t.pattern != m_patternHeard)
+		{
+			m_patternHeard = _t.pattern;
+			if(_t.pattern >= 0 && _t.pattern != m_curPattern && ready())
+			{
+				requestStatus();
+				m_lastStatusMs = now();
+			}
+		}
 		// Playing = the RAM flag, or the step byte advancing (watchStep). Derived; m_tel stays as read.
 		const double t = now();
 		const auto seen = watchStep(m_steps, _t, t);

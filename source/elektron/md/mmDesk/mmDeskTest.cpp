@@ -1315,6 +1315,43 @@ void sixteenTracks()
 	check(more && more->asNumber() == 4, "T9 muted on the machine: bit 2 of mutes.more");
 }
 
+// A pattern that the machine changed to by itself is asked for when the telemetry shows it, not at the next look (a second).
+void patternOfTelemetry()
+{
+	std::puts("our own engine: the pattern in the telemetry is asked for at once");
+	double now = 0;
+	int asked = 0;
+	mmDesk::Desk::Port port;
+	port.device.nowMs = [&] { return now; };
+	port.device.sendSysex = [&](const Bytes& _b) { asked += _b == ed::mmStatusRequest(ed::MmStatus::Pattern); };
+	port.toPage = [&](const Value& v) { g_published.push_back(v); };
+	mmDesk::Desk d(port, mmDesk::emulatorProfile());
+	auto tel = screen(mmDesk::Screen::Main);
+	tel.running = true;
+	tel.pattern = 0;
+	d.onTelemetry(tel);
+	d.setProbe(mmDesk::Desk::Probe::Running);
+	for(const auto param : {0x01, 0x02, 0x04})
+		d.onDeviceSysex({0xf0, 0, 0x20, 0x3c, 3, 0, 0x72, static_cast<uint8_t>(param), 0, 0xf7});
+	const auto run = [&](const double _ms)
+	{
+		for(const double end = now + _ms; now < end; now += 10)
+		{
+			d.onTelemetry(tel);
+			d.tick();
+		}
+	};
+	run(2000);
+	const int before = asked;
+	d.onTelemetry(tel);
+	check(asked == before, "the same pattern: nothing asked");
+	tel.pattern = 3;
+	d.onTelemetry(tel);
+	check(asked == before + 1, "another pattern: asked in the same look");
+	d.onTelemetry(tel);
+	check(asked == before + 1, "and once");
+}
+
 // B-027: a value budget or a preceding dump can keep a live edit in the stream longer than the
 // memory expectation's timeout. Old memory must not discard that edit before it is delivered.
 void workingKitWaitsForStream()
@@ -4302,6 +4339,7 @@ int main(const int _argc, char** _argv)
 	kitAfterPatternDump(9);
 	workingKitWaitsForStream();
 	sixteenTracks();
+	patternOfTelemetry();
 	workingKitWaitsForParameterLayer();
 	kitRenameUndoSendsStoredNameBytes();
 	kitPickRules();

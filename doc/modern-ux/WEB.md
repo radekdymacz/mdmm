@@ -146,11 +146,13 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is
   asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
   (`Machine.noteChange`), and back in with `set` after a forced end. It belongs to one kept state (`base`) and is dropped with another.
-  A change of the chosen pattern goes in too (`pat`), also when no document changed.
+  A change of the chosen pattern goes in too (`pat`), also when no document changed. A page that is hidden writes it at once.
 - What the pages say and mark: a sheet over the display repeats the display's line in its head; a dot means a kit that is not
   saved; red lines mark tracks and bars with steps; "MD A03  MM A01" stands in the display while the machines differ. Full
   value names come from `ValueNames` (shared with the desktop pages) where it is loaded, else the short ones.
 - A tapped pattern or a chain ends a song that is on (`Beats.noSong`), as New beat does.
+- PLAY with a chain on starts it from its first pattern on both (`Sync.run`): the stop before a start ends the Monomachine's, so the old
+  chain is cleared and PLAY waits until the new one is in.
 - Chains: play starts what was chosen, a lit Chain key or one tapped pattern ends it; each pattern once, one bank, as the desks want.
 - The roll opens at the notes of the track (`Pages.roll`); the bar keys above it follow its place. Two values can be turned with
   two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).

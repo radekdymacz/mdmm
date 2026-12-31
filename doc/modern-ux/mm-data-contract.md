@@ -279,6 +279,9 @@ moves the focus. `stepKey {key}` is LEFT, RIGHT (a rest) or ENTER (clear the ste
 LIVE RECORDING plays: the machine erases track t's notes as they pass (manual 1-49). All of them are the machine's keys:
 refused over HW MIDI (the `gridRecord` capability's reason).
 
+**The pattern that plays.** Our own engine tells the desk its pattern with every look (`mmDesk::Telemetry::pattern`), and the desk asks for the
+status when it changes, so `pattern.current` follows a chain or a song at once. The ROM gives none: the desk asks once a second.
+
 **Song playhead (0.3.5).** `songRow` (telemetry) is the song row the Monomachine plays, one byte at
 RAM 0x2bdba1 (`md::MmTelemetry::g_songRowAddress`; found with `mmEditorProbeFirmwareTest songrow`,
 checked by `mmDeskFirmwareTest songrow`: at every pass the row's pattern is the one the machine

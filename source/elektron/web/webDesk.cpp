@@ -813,6 +813,7 @@ namespace mdmmWeb
 				t.machineMs = m_facts.frames * 1000.0 / 44100.0;
 				t.blocks = static_cast<uint64_t>(m_facts.frames / 64) + 1;
 				t.step = m_facts.step;
+				t.pattern = m_facts.pattern;
 				t.running = m_facts.playing;
 				t.screen = m_facts.menuOpen ? mmDesk::Screen::GlobalEdit : mmDesk::Screen::Main;
 				t.recvCount = m_facts.dumps;

@@ -490,6 +490,7 @@ namespace mmDesk
 		double m_kitAskedMs = -1e9;
 		TelemetryOut m_telemetryOut;	// the transport message last published (telemetryDue)
 		double m_lastStatusMs = -1e9;
+		int m_patternHeard = -1;	// the telemetry's pattern, as last seen
 		// B-195: the machine may be sending a waveform's dump (0x5D, about 7 KB, 2.3 s on a cable), the answer to a 0x5E the
 		// editor sent. Until it is in, or the time a whole dump takes is over, the desk asks the machine nothing (its status
 		// polls and its reads): the Monomachine that makes a status reply while it sends the dump can hang for good

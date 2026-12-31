@@ -182,7 +182,7 @@ const Pages = {
 		return `<span class="strip" data-row="${now}">${r.length ? r.map(x => `<i style="flex:${few ? 1 : x.repeats + 1} 1 0" data-row-now="${d.rows.indexOf(x)}">${patName(x.pattern)}</i>`).join("") + (few ? `<b>${all.length}</b>` : "") : `<i style="flex:1;background:none;color:var(--dm);font-family:var(--sans)">Empty. Tap to arrange</i>`}</span>`;
 	},
 	song() {
-		const chain = S().chain, runs = !chain && D().chain;
+		const chain = S().chain, runs = !chain && D().chains;
 		return `${this.patKeys()}<div class="row fix" style="gap:6px">${btn("newBeat", "", ico(K.plus, 18) + "New", "key", "New beat in the next empty pattern", 'style="flex:none;width:52px;height:46px"')}${btn("chain", "", ico(K.chain, 18) + (chain ? "Play" : "Chain"), "key" + (chain || runs ? " on" : ""), chain ? "Play the chain" : runs ? "The chain is on: end it" : "Chain patterns", 'style="flex:none;width:52px;height:46px"')}${btn("page", "arr", `<span class="row" style="gap:6px;font:600 17px var(--sans)">${ico(K.song, 18)}Song</span>${this.strip()}${ico(K.right, 18)}`, "fill row", "Arrange the song", 'style="gap:8px;min-width:0"')}</div>`;
 	},
 	/* ---- Sampler ---- */
@@ -210,7 +210,7 @@ const Pages = {
 	},
 	/* the drawer over the display: patterns and kits to tap, one after the other; it stays until it is closed */
 	patKeys(row) {	/* row: the pattern that a song's row has, to choose another one */
-		const d = D(), s = S(), pick = row != null, b = pick ? U.gridBank : this.bank(), chain = pick ? null : s.chain || d.chain;
+		const d = D(), s = S(), pick = row != null, b = pick ? U.gridBank : this.bank(), chain = pick ? null : s.chain || d.chains;
 		return `<div class="keys fix" style="gap:4px">${[..."ABCDEFGH"].map((n, i) => btn(pick ? "gridBank" : "bank", i, n, "op" + (b === i ? " on" : ""), "Bank " + n, `aria-pressed="${b === i}" style="height:44px;font-family:var(--mono)"`)).join("")}</div><div class="fill g4 g4x4" data-bank="1">${Array.from({ length: 16 }, (_, i) => {
 			const p = b * 16 + i, x = d.pattern(p), h = Array(8).fill(0), on = p === (pick ? row : d.now), nx = !pick && !on && (d.queued === p || d.chosen === p), kit = x && !d.empty(p) ? d.kitLabel(x.kit) : "";
 			if (x) for (const t of x.tracks) for (const q of (d.mm ? t.trig : t.trigs)) if (q < x.length) h[Math.floor(q / x.length * 8)]++;
@@ -306,7 +306,7 @@ const Acts = {
 		const on = !(D().playing || Time.counting), s = S(), l = s.chain;
 		if (on && l && l.length > 1) { Acts.chain(); return; }
 		if (on && l) { s.chain = null; if (l.length) { startBeat(l[0]).then(ok => { if (ok) transport(true); }); return; } }
-		if (on && s.rec && !U.count) say("RECORDING"); else if (on && D().chain && !D().songMode) say("CHAIN " + D().chain.map(patName).slice(0, 4).join(" "));
+		if (on && s.rec && !U.count) say("RECORDING"); else if (on && D().chains && !D().songMode) say("CHAIN " + D().chains.map(patName).slice(0, 4).join(" "));
 		transport(on); if (!on) Arp.stop();
 	},
 	openVal(v) { Lcd.clear(); U.under = U.sheet; U.sheet = "value"; U.val = v; U.valG = 0; paint(); },
@@ -447,7 +447,7 @@ Pages.newRow = (p, d = D()) => { const x = d.d.patterns[p], len = x ? x.length :
 		} catch (e) { on.fail(String(e && e.message || e)); }
 	};
 	boot.addEventListener("click", start); boot.addEventListener("keydown", start);
-	document.addEventListener("visibilitychange", () => { Meters.want(); if (document.hidden) { quiet(); for (const m of machines) if (m.node && m.kept.on) m.ask(); } else Sound.wake(); });
+	document.addEventListener("visibilitychange", () => { Meters.want(); if (document.hidden) { quiet(); for (const m of machines) if (m.journalTimer) m.writeJournal(); for (const m of machines) if (m.node && m.kept.on) m.ask(); } else Sound.wake(); });
 	window.mdmmPhone = { U, machines, models, get audio() { return Sound.state; }, get inPage() { return Sound.inPage; } };
 	paint();
 })();
