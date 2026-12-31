@@ -372,8 +372,8 @@ function smpOpen() {
 	S.chopTrack = null;
 }
 function renderSampler() {
-	if (!S.smpSlot || S.smpWs !== S.ws) smpOpen();
-	S.smpWs = S.ws;
+	if (!S.smpSlot || S.smpLeft) smpOpen();
+	S.smpLeft = false;
 	document.documentElement.classList.toggle("viewall", !!S.viewAll); const id = S.smpSlot; let h = "", ram = false;
 	if (id.startsWith("RAM")) {
 		const n = +id.slice(3), r = recTrack(n), ps = players(n), st = slotState(n);

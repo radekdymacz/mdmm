@@ -1,12 +1,14 @@
 // Both desktop editors in one page (scripts/mdmm-web.mjs pair) in a real browser: the switch, the sync (one tempo, one start,
-// one pattern change), what is kept, and the page's own speed. About two minutes; exits 1 on a failure.
-//   node scripts/mdmm-web-pair-test.cjs [folder with the page] [folder for the screenshots]
+// one pattern change), what is kept, and the page's own speed. About ten minutes; exits 1 on a failure.
+//   node scripts/mdmm-web-pair-test.cjs [folder with the page] [folder for the screenshots] [part]
+// part 1 and 2 run alone too, side by side in two folders for the screenshots; without it both, one after the other.
 // Needs Playwright with its Chromium: installed for this folder, or MDMM_PLAYWRIGHT is the package's folder.
 const { chromium } = require(process.env.MDMM_PLAYWRIGHT || "playwright");
 const path = require("path"), fs = require("fs"), ROOT = path.resolve(__dirname, "..");
 const PAGES = path.resolve(process.argv[2] || path.join(ROOT, "temp/web-pages")), D = path.resolve(process.argv[3] || path.join(ROOT, "temp/web-shots")) + "/";
 fs.mkdirSync(D, { recursive: true });
 const url = "file://" + encodeURI(path.join(PAGES, "Machinedrum and Monomachine Editor.html"));
+const part = process.argv[4] || "";
 let bad = 0;
 const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + n, typeof x === "string" ? x : JSON.stringify(x)); };
 
@@ -116,6 +118,7 @@ function inPage() {
 	await p.mouse.move(700, 20); await front(1); await F[1].evaluate(() => { setPlate("mk2d"); }); await wait(300); await p.screenshot({ path: D + "pair-dark.png" });
 	const dark = await paper(1); await F[1].evaluate(() => { setPlate("mk2"); }); await wait(300); ck("the tab has its editor's plate, dark or light", dark !== await paper(1) && +dark.match(/\d+/)[0] < 80, [dark, await paper(1)]); await front(0);
 
+	if (part !== "2") {
 	/* one start, one stop */
 	const start = async (i, how) => {
 		await front(i); await p.evaluate(() => __taps.forEach(t => { t.first = 0; t.on = true; }));
@@ -620,6 +623,12 @@ function inPage() {
 		await wait(3000); await up(); await still(); const left = await Promise.all(F.map((f, i) => f.evaluate(i => i ? S.tracks.filter(t => t.solo).length : S.soloSet.size, i)));
 		ck("a file without a setup opens without the solo before it", left.join() === "0,0", left);
 	}
+	await p.close(); await open("#md"); ck("#md opens with the Machinedrum", (await st()).front === 0);
+	await p.setViewportSize({ width: 1000, height: 700 }); await p.mouse.click(300, 600); await up(); await wait(2500); await p.screenshot({ path: D + "pair-small.png" });
+	}
+	if (part !== "1") {	/* what the walks of the journey review found; on a page of its own */
+	if (part !== "2") { await p.close(); await open(""); }
+	await p.mouse.click(300, 600);
 	/* the tempo typed, a chain while they play, and the chosen pattern after a quick close */
 	await front(0); await send(0, { op: "stop" }); await both(false); await up();
 	for (const i of [0, 1]) {
@@ -653,8 +662,41 @@ function inPage() {
 	await send(1, { op: "select", p: 2, force: true }); await until(() => Pair.state.sides.every(s => s.pat === 2), 4000); await wait(300);
 	await p.close(); await open(""); await up(); ck("a pattern chosen just before the page closes is there again, on both", await until(() => Pair.state.sides.every(s => s.pat === 2), 6000), (await st()).sides.map(x => x.pat));
 	await wait(1500); ck("  and stays", (await st()).sides.every(x => x.pat === 2), (await st()).sides.map(x => x.pat));
-	await p.close(); await open("#md"); ck("#md opens with the Machinedrum", (await st()).front === 0);
-	await p.setViewportSize({ width: 1000, height: 700 }); await p.mouse.click(300, 600); await up(); await wait(2500); await p.screenshot({ path: D + "pair-small.png" });
+	/* the third walk of the review: a chain after Stop, the Monomachine's name of it, Undo beside a free LFO, MAIN */
+	await front(0); await send(0, { op: "stop" }); await both(false); await up();
+	for (const i of [0, 1]) for (const q of [84, 85, 86]) await send(i, { op: "length", p: q, v: 16 });
+	await send(0, { op: "tempo", bpm: 120 }); await send(0, { op: "chain", patterns: [84, 85, 86], force: true }); await wait(1200);
+	const passes = ms => p.evaluate(ms => new Promise(ok => { const l = [[], []], t0 = performance.now(), iv = setInterval(() => { Pair.state.sides.forEach((s, i) => { if (s.playing && l[i].at(-1)?.[0] !== s.pat) l[i].push([s.pat, Math.round(performance.now() - t0)]); }); if (performance.now() - t0 > ms) { clearInterval(iv); ok(l); } }, 5); }), ms);
+	await send(0, { op: "play" }); await both(true); await wait(800); await send(0, { op: "stop" }); await both(false); await wait(700);
+	const again = passes(8500); await send(0, { op: "play" }); const heard = await again, names = heard.map(l => l.map(x => x[0]).join()), late = heard[0].map((x, n) => Math.abs(x[1] - (heard[1][n] || [0, 1e6])[1]));
+	ck("a chain, Stop, Play: from its first pattern again, on both", names.every(n => /^84,85,86/.test(n)), heard);
+	ck("  and the Monomachine names each pattern as it comes", Math.max(...late.slice(1, 3)) < 350, late);
+	await send(0, { op: "stop" }); await both(false); await send(0, { op: "chainClear" }); await wait(500); await send(0, { op: "select", p: 0, force: true }); await wait(1500);
+	for (const i of [0, 1]) {
+		await front(i); await F[i].evaluate(i => { const S0 = typeof S !== "undefined" ? S : null; if (S0) S0.ws = "sound"; document.querySelector('[data-ws="sound"]')?.click(); }, i); await wait(700);
+		/* its LFOs free, and none of them on the value yet */
+		if (i) for (const g of [4, 5, 6]) { await send(1, { op: "param", t: 0, page: g, i: 7, v: 0 }); await send(1, { op: "param", t: 0, page: g, i: 1, v: 5 }); } else { const k = await F[0].evaluate(() => V.kit); await send(0, { op: "param", k, t: 0, i: 22, v: 0 }); await send(0, { op: "lfo", k, t: 0, field: "param", v: 9 }); }
+		await F[i].evaluate(() => { window.moved = []; Bridge.onSend(m => moved.push(m)); }); await wait(900);
+		const box = await F[i].evaluateHandle(() => document.querySelector('.pc[data-g="syn"], .pc[data-g="AMP"], .pc')); const r = await box.asElement().boundingBox(), name = await box.evaluate(e => e.dataset.n || e.getAttribute("aria-label") || e.textContent);
+		await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); for (let n = 1; n < 8; n++) { await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2 - 4 * n); await wait(40); } await p.mouse.up(); await wait(900);
+		const tip = await F[i].evaluate(() => { const u = document.querySelector("#undo"); return u.dataset.undoTip || u.title; }), took = await F[i].evaluate(() => moved.some(m => m.op === "lfo" || m.op === "param" && m.page >= 4 && m.i < 2));
+		ck(`Undo names the value, not the free LFO that took it as its target, on the ${i ? "MM" : "MD"}`, took && !/lfo|target|page/i.test(tip) && /track 1/i.test(tip), [name, tip, took]);
+		await send(i, { op: "undo" }); await wait(500);
+	}
+	await front(0); await F[0].evaluate(() => Bridge.send({ op: "outputGain", db: -9 })); await wait(1500);
+	const inFile = JSON.parse(await F[0].evaluate(() => MDMM_WEB.pair.apis()[0].project().then(a => JSON.stringify({ machines: [a] })))).machines.map(m => m.gain);
+	await p.close(); await open(""); await up(); await wait(1200);
+	const g = await F[0].evaluate(() => new Promise(ok => { Bridge.onMessage(m => { if (m.type === "outputLevel") ok(m.gainDb); }); setTimeout(() => ok(null), 4000); }));
+	ck("MAIN is where it was, after opening again, and in the project file", g === -9 && inFile[0] === -9, [g, inFile]);
+	await F[0].evaluate(() => Bridge.send({ op: "outputGain", db: 0 }));
+	/* the Sampler goes to the selected track's sample each time it is opened; Escape gives "First hit starts" up */
+	await front(0); const slots = []; { const models = await F[0].evaluate(() => ["ROM-03", "ROM-07"].map(n => Cat.byName[n]?.model)); for (const t of [2, 3]) await send(0, { op: "machine", k: await F[0].evaluate(() => V.kit), t, model: models[t - 2] }); await wait(900);
+		for (const t of [2, 3, 2]) { await F[0].evaluate(t => { select(t); S.ws = "seq"; render(); S.ws = "sampler"; render(); }, t); await wait(200); slots.push(await F[0].evaluate(() => S.smpSlot)); }
+		await F[0].evaluate(() => { S.ws = "seq"; render(); }); ck("the Sampler opens on the selected track's sample every time", slots.join() === "ROM3,ROM7,ROM3", [slots, models]); }
+	for (const i of [0, 1]) { await front(i); await F[i].evaluate(() => { DeskClick.set("first", true); document.activeElement?.blur?.(); document.querySelector("#rec").click(); }); await wait(200); const on = await F[i].evaluate(() => DeskClick.armed); await p.keyboard.press("Escape"); await wait(200);
+		ck(`Escape gives First hit starts up, on the ${i ? "MM" : "MD"}`, on && !await F[i].evaluate(() => { const a = DeskClick.armed; DeskClick.set("first", false); return a; })); }
+	await front(0);
+	}
 	console.log("console:", log.join("\n") || "clean"); if (log.length) bad++;
 	console.log(bad ? bad + " FAILED" : "ALL OK");
 	await b.close(); process.exit(bad ? 1 : 0);

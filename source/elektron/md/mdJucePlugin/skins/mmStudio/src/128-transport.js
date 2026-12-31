@@ -93,7 +93,7 @@ function stepDraw(){
 const ERASE={t:null,beat:0};
 eraseKey(e=>eraseDown(e),()=>eraseUp());
 function eraseDown(e){if(e.repeat||ERASE.t===S.sel||isMidiT(S.sel))return;ERASE.t=S.sel;document.body.classList.add("erasing");
- if(!HOST.transport){toast(`Erasing ${tLabel(S.sel)}'s notes as they play, while Delete is held.`);return}
+ if(!HOST.transport){toast(`Erasing ${tLabel(S.sel)}'s notes as they play, while the key is held.`);return}
  transportCmd("liveErase",{t:S.sel,on:true},ok=>{if(!ok)eraseUp()});
  clearInterval(ERASE.beat);ERASE.beat=setInterval(()=>{if(ERASE.t!=null)transportCmd("liveErase",{t:ERASE.t,on:true})},250)}
 function eraseUp(){if(ERASE.t==null)return;const t=ERASE.t;ERASE.t=null;clearInterval(ERASE.beat);document.body.classList.remove("erasing");if(HOST.transport)transportCmd("liveErase",{t,on:false})}

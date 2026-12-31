@@ -60,6 +60,7 @@
 		else if (m.do === "keep") { Keep.on = m.on; Keep.later(); }
 		else if (m.do === "gain") { Keep.gain = m.db; setGain(); Keep.later(); }
 	}
+	const volume = db => toTheDesk([{ op: "outputGain", db }]);	/* MAIN: the desk shows it and says it back (fromDesk) */
 	const setGain = () => { if (node) node.port.postMessage({ gain: Keep.gain <= -60 ? 0 : Math.pow(10, Keep.gain / 20) }); };
 
 	window.gmDev = batch => {
@@ -357,7 +358,7 @@
 	const b64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 	const from64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 	const stamp = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}`; };
-	const project = () => new Promise(ok => { Keep.wanted.push(() => ok({ machine: W.name, setup: Keep.setup, state: b64(Keep.state) })); Keep.ask(); });
+	const project = () => new Promise(ok => { Keep.wanted.push(() => ok({ machine: W.name, setup: Keep.setup, gain: Keep.gain, state: b64(Keep.state) })); Keep.ask(); });
 	/* with both editors in one page a project has both machines: {machines: [each as in a project of one]} */
 	async function projectBytes() {
 		const all = P ? await Promise.all(P.apis().map(a => a.project())) : [await project()];
@@ -473,8 +474,9 @@
 		if (!own) { alertCard(`${file.name} is a ${p.machine} project. Open it in the ${p.machine} page.`); return; }
 		go([W.name], () => load(own));
 	}
-	function load({ state: packed, setup }) {
+	function load({ state: packed, setup, gain }) {
 		const state = from64(packed);
+		if (typeof gain === "number") volume(gain);	/* a file from before has none: MAIN stays */
 		desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(setup || {})))); Keep.setup = setup || {};	/* a file without one: none, as New */
 		toMachine([withKind(KIND.setState, state)]);
 		step();
@@ -673,6 +675,7 @@
 		m._mdmm_desk_start(W.mono ? 1 : 0);
 		desk = m;
 		if (Keep.setup) desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(Keep.setup))));
+		if (Keep.gain) volume(Keep.gain);
 		for (const batch of toDesk.splice(0)) window.gmDev(batch);
 		zoomSet ? showZoom() : fit();
 		setInterval(step, STEP_MS);

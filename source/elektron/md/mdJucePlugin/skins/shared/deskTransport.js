@@ -196,6 +196,7 @@ const DeskTransport = (() => {
 		addEventListener("blur", () => { if (keyHeld) { keyHeld = ""; nudge(0); } });
 		document.addEventListener("keydown", e => { if (pop && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); closeTempo(); } }, true);
 		document.addEventListener("pointerdown", e => { if (pop && !pop.contains(e.target) && !(anchorEl && anchorEl.contains(e.target))) closeTempo(); }, true);
+		document.addEventListener("keydown", e => { if (e.key === "Escape" && !e.defaultPrevented && DeskClick.armed && !e.target.closest?.("input,textarea,select")) { e.preventDefault(); DeskClick.key(); } });	/* First hit starts, given up */
 		addEventListener("resize", () => place());
 	}
 

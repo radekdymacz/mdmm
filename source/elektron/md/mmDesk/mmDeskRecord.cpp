@@ -115,7 +115,7 @@ namespace mmDesk
 			return refuse(g_panelBusy);
 		m_exitHeld = true;
 		m_eraseTrack = t;
-		return ok("Erasing T" + std::to_string(ed::mmPlaceOf(t) + 1) + "'s notes as they play, while Delete is held.");
+		return ok("Erasing T" + std::to_string(ed::mmPlaceOf(t) + 1) + "'s notes as they play, while the key is held.");
 	}
 
 	// EXIT let go (liveErase off, recording left or changed). True when it was down.

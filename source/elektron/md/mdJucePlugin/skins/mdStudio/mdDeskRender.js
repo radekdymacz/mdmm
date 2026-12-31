@@ -139,6 +139,7 @@ function renderPage() {
 	if (!Base) { $("#main").innerHTML = ""; renderSub(); return; }	/* no document yet */
 	if (S.ws === "seq") genEnsure();	/* the GEN specs, the first time they show */
 	if (!full) renderRail(); renderSub();
+	if (S.ws !== "sampler") S.smpLeft = true;	/* opened again it goes to the selected track's sample */
 	({ seq: renderSeq, sound: renderSound, mix: renderMix, song: renderSong, sampler: renderSampler, control: renderControl })[S.ws]();
 	const sc = $("#seqscroll"); if (sc) { sc.scrollLeft = sl; $("#lanescroll").scrollLeft = sl; } enhanceSelects(document.getElementById("main"));
 	if (SecKeys.inPage(S.ws)) altLabels();	/* the clipboard keys are the page's own there: say again what they act on */

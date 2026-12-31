@@ -33,12 +33,16 @@ const Words = {
 	}
 };
 const UndoWords = (() => {
-	let host = null, labels = [], over = null, word = null, at = 0, count = 0, redos = 0, again = false;
+	let host = null, labels = [], over = null, word = null, at = 0, count = 0, redos = 0, again = false, step = 0;	/* step: the gesture of the last command */
 	const asked = new Map(), low = t => t.toLowerCase().replace(/\b([a-km]\d+|(lfo|eq|midi)\d*)\b/g, x => x.toUpperCase()),	/* E04, K12, M1, LFO stay */ LATE = 3000;
 	/* every command on its way out (Bridge.onSend) */
 	function sent(m) {
 		if (!host) return;
 		if (m.op === "undo" || m.op === "redo") { const n = host.counts().undo; asked.set(m.id, labels[m.op === "undo" ? n : n + 1] || null); if (asked.size > 20) asked.delete(asked.keys().next().value); again = m.op === "redo"; return; }
+		/* an unused LFO that takes the value just moved as its target: the step keeps the value's name */
+		const g = m.g || 0, target = host.d.mm ? m.op === "param" && m.page >= 4 && m.page <= 6 && m.i < 2 : m.op === "lfo";
+		if (target && g && g === step) return;
+		step = g;
 		const w = Words.of(host.d, m) && over || Words.of(host.d, m); if (w) { over = null; word = m.op === "set" ? null : w; at = Date.now(); again = false; }
 	}
 	/* the machine's news: a step more is the last command's; without one it is what the machine recorded */

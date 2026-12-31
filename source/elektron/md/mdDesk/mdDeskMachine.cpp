@@ -1292,7 +1292,7 @@ namespace mdDesk
 			releaseErase();
 			m_erasing = Erase{t, param};
 			pumpErase(now());
-			return ok("Removing track " + std::to_string(t + 1) + "'s locks of this parameter as they play, while Delete is held.");
+			return ok("Removing track " + std::to_string(t + 1) + "'s locks of this parameter as they play, while the key is held.");
 		}
 		// another track: both up (EXIT/NO first, B-101), then both down again
 		releaseErase();
@@ -1305,7 +1305,7 @@ namespace mdDesk
 			return refuse("TRIG keys need the local emulated machine");
 		}
 		m_erasing = Erase{t, std::nullopt, true};
-		return ok("Erasing track " + std::to_string(t + 1) + "'s trigs as they play, while Delete is held.");
+		return ok("Erasing track " + std::to_string(t + 1) + "'s trigs as they play, while the key is held.");
 	}
 
 	void MdMachine::pumpErase(const double _now)

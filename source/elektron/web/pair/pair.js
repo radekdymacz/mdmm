@@ -126,13 +126,17 @@ window.Pair = (() => {
 	/* STOP twice ends the Monomachine's chain: one that was there goes out again before the start, and is there before PLAY */
 	const chained = s => { const c = !s.song && s.machine && s.machine.desk && s.machine.desk.chain; return c && c.active && c.patterns.length > 1 ? c.patterns : null; };
 	/* a chain just made or ended is not in the machine's news yet: for a moment the order counts */
-	const ordered = (s, m) => { if (["chain", "chainClear", "select"].includes(m.op)) s.order = { chain: m.op === "chain" && m.patterns.length > 1 ? m.patterns : null, t: Date.now() }; };
+	const ordered = (s, m) => { if (["chain", "chainClear", "select"].includes(m.op)) { s.ran = false; s.order = { chain: m.op === "chain" && m.patterns.length > 1 ? m.patterns : null, t: Date.now() }; } };	/* ran: it has played its chain */
 	const wanted = s => s.order && Date.now() - s.order.t < 1500 && !s.song ? s.order.chain : chained(s);
 	async function rechain(chains) {
 		for (let i = 0; i < 12 && chains[1] && chained(sides[1]); i++) await pause(25);	/* what the stop did is told a moment later */
-		const lost = sides.filter((s, i) => chains[i] && !chained(s)); if (!lost.length) return;
-		together(() => { for (const s of lost) post(s, { op: "chain", patterns: chains[s.i], force: true }); });
-		for (let i = 0; i < 60 && !lost.every(chained); i++) await pause(25);
+		const lost = sides.filter((s, i) => chains[i] && (s.ran || !chained(s))); if (!lost.length) return;	/* one that has run starts from its first pattern again, on both */
+		/* the old chain goes first, and PLAY waits for the first pattern: else the Monomachine plays one pattern behind */
+		const old = lost.filter(chained), there = s => chained(s) && s.pat === chains[s.i][0];
+		if (old.length) { await together(() => Promise.all(old.map(s => post(s, { op: "chainClear" })))); for (let i = 0; i < 40 && old.some(chained); i++) await pause(25); }
+		await together(() => Promise.all(lost.map(s => post(s, { op: "chain", patterns: chains[s.i], force: true }))));
+		for (let i = 0; i < 60 && !lost.every(there); i++) await pause(25);
+		for (const s of lost) s.ran = false;
 	}
 	const TRANSPORT = ["play", "stop", "pause", "resume", "playFrom", "record"], SHARED = [...TRANSPORT, "select", "chain", "chainClear", "tempo", "nudge"];
 	/* the click (shared/deskTransport.js): one switch for both, and one machine clicks: the one in front, or the other where that
@@ -456,6 +460,8 @@ window.Pair = (() => {
 		if (["play", "playFrom"].includes(m.op) && !m.force) {	/* a song brings the kits of its rows */
 			const lose = sides.filter(x => (x.song || (x === s && m.op === "playFrom")) && x.edited && songOf(x).some(p => kitOf(x, p) !== x.kit));
 			if (lose.length) { const { id, ...c } = m; question(s, lose, c, "You changed these kits, and the song brings other ones:", "Play without saving", "Save them, then play"); say(s, m); return; }
+			const chain = sides.filter(x => x.ran && x.edited && chained(x) && kitOf(x, chained(x)[0]) !== x.kit);
+			if (chain.length) { const { id, ...c } = m; question(s, chain, c, "You changed these kits, and the chain starts with another one:", "Play without saving", "Save them, then play"); say(s, m); return; }
 		}
 		const owed = wait && wait.cmd.op === "chain" ? wait : null;	/* a chain one machine still waits for */
 		drop();
@@ -555,7 +561,7 @@ window.Pair = (() => {
 			case "doc": storeDoc(s.docs, m); if (m.kind === "global" && m.doc && m.doc.tempo && s.i === 0) tempo(s, m.doc.tempo); break;
 			case "telemetry": {
 				const now = performance.now(), same = s.playing === !!m.playing;
-				s.playing = !!m.playing; s.step = m.playing ? m.step : -1;
+				s.playing = !!m.playing; if (s.playing && chained(s)) s.ran = true; s.step = m.playing ? m.step : -1;
 				step();
 				if (!same) { clicks(); keys[s.i].classList.toggle("plays", s.playing); tell(); }
 				/* the editor behind draws its playhead a few times a second only: the one in front has the time */
