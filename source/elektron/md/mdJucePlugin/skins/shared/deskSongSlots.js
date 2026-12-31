@@ -290,6 +290,22 @@ function songLength(rows, bpm, steps, long, again) {
 	}
 	return sum;
 }
+/* a row gets a tempo of its own (or keeps again: now null): the song's first row gets the one that plays now (bpm), or from the second
+   round on it would start in the last row's tempo; and loses it again with that row. Rows that keep the tempo keep theirs, as before.
+   edit(rows, slot, k, now, bpm) -> [row, its tempo or undefined], what the first row gets in the same step, or null. Both editors */
+const FirstTempo = (() => {
+	let gave = null;
+	return { edit(rows, slot, k, now, bpm) {
+		const n = rows.findIndex(r => !r.type), own = rows[k]?.bpm; bpm = Math.round(bpm);
+		if (now && !own) {
+			if (n < 0 || n === k || rows[n].bpm) return null;
+			gave = { slot, n, k, bpm }; return [n, bpm];
+		}
+		if (now || !own || !gave) return null;
+		const w = gave; gave = null;
+		return w.slot === slot && w.k === k && w.n === n && rows[n].bpm === w.bpm && !rows.some((r, i) => i !== n && i !== k && r.bpm) ? [n, undefined] : null;
+	} };
+})();
 const stepLong = mult => ({ "2X": .5, "3/4X": 4 / 3, "3/2X": 2 / 3 })[mult] || 1, minutes = sec => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, "0")}`;
 const SongLoop = (() => {
 	const row = rows => { const i = rows.length - 2, r = rows[i]; return r && r.type === "loop" && r.to === 0 && r.count === Infinity ? i : -1; };

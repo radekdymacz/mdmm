@@ -72,7 +72,7 @@ window.Pair = (() => {
 		if (i !== front && left && to && (left.api.shelf.open === "mutes") !== (to.api.shelf.open === "mutes")) to.api.shelf.press("mutes");	/* the mute pads are open on both or on none */
 		if (i !== front && left && to) {
 			left.api.sounds.close(true);	/* a sound that is being tried stays, as after a click beside the window */
-			for (const w of ["click", "count"]) if (to.api.click[w] !== left.api.click[w]) to.api.click.set(w, left.api.click[w]);	/* one click and one count-in */
+			for (const w of ["click", "count", "first"]) if (to.api.click[w] !== left.api.click[w]) to.api.click.set(w, left.api.click[w]);	/* one click, one count-in and one First hit starts */
 		}
 		front = i; keep(); clicks();
 		keys.forEach((b, n) => { b.setAttribute("aria-selected", String(n === i)); b.tabIndex = n === i ? 0 : -1; });
@@ -160,6 +160,7 @@ window.Pair = (() => {
 	function takes(s, m) {
 		if (m.kitsOf) return true;
 		if (m.op === "click" && sides[1 - s.i] && (m.on != null || (sync && both()) || !m.count && counts)) return true;
+		if (m.op === "noteOff" && s.hit && m.t === s.hit.t && m.pitch === s.hit.pitch) return true;
 		ordered(s, m);
 		if (m.op === "copyRow") s.row = rowAt(s, m.s, m.i);
 		if (!sync || !both()) return false;
@@ -188,6 +189,7 @@ window.Pair = (() => {
 		const o = sides[1 - s.i];
 		if (m.kitsOf) { saveKits(s, m); return; }
 		if (m.op === "click") { click(s, m); return; }
+		if (m.op === "noteOff") { letGo(s, m); return; }
 		if (TRANSPORT.includes(m.op)) { transport(s, o, m); return; }
 		if (m.op === "undo" || m.op === "redo") { back(s, o, m); return; }
 		if (SONG.includes(m.op)) { song(s, o, m); return; }
@@ -316,11 +318,12 @@ window.Pair = (() => {
 		for (let k = 1; sides.every((x, i) => was[i] + k <= x.undo); k++) { marks.push(was.map(u => u + k)); undone.length = 0; }
 	}
 	/* one Undo for both: marks holds how many steps each machine had right after such an edit. Undo takes it back on both only
-	   while it is the newest step on both */
+	   while it is the newest step on both. undone, for Redo: how many each could do again, and all (its steps then, done and undone):
+	   another sum means that something new was done since */
 	const marks = [], undone = []; let marking = null;
 	function marked(s, op) {
 		const u = op === "undo", l = u ? marks : undone, k = u ? "undo" : "redo";
-		while (l.length && sides.some((x, i) => x[k] < l[l.length - 1][i])) l.pop();
+		while (l.length && sides.some((x, i) => x[k] < l[l.length - 1][i] || !u && x.undo + x.redo !== l[l.length - 1].all[i])) l.pop();
 		const top = l[l.length - 1];
 		return top && s[k] === top[s.i] ? top : null;
 	}
@@ -332,7 +335,7 @@ window.Pair = (() => {
 		const was = sides.map(x => x.undo);
 		await together(() => Promise.all([pass(s, m), post(o, { op: m.op })])).then(async r => {
 			for (let i = 0; i < 20 && !sides.every((x, i) => (u ? x.undo < was[i] : x.undo > was[i])); i++) await pause(25);
-			if (r.every(x => x.ok)) (u ? undone : marks).push(sides.map(x => u ? x.redo : x.undo));
+			if (r.every(x => x.ok)) (u ? undone : marks).push(Object.assign(sides.map(x => u ? x.redo : x.undo), { all: sides.map(x => x.undo + x.redo) }));
 		});
 	}
 	/* song mode on both; while they play it brings the kits of the rows at once */
@@ -383,7 +386,8 @@ window.Pair = (() => {
 		hear(late) { if (joined()) sides[1 - i].api.beat.hear(late); },
 		async chosen() { if (chosenAt) { const was = chosenAt; chosenAt = null; await pairSteps(was); } },
 		busy: () => !!joint || joined() && sides[1 - i].api.beat.busy,
-		undone() { if (!joined()) return; meeting(); if (!sides[1 - i].api.beat.undo(true)) joint.left[1 - i] = true; }
+		undone() { if (!joined()) return; meeting(); if (!sides[1 - i].api.beat.undo(true)) joint.left[1 - i] = true; },
+		redone() { if (!joined()) return; meeting(); if (!sides[1 - i].api.beat.redo(true)) joint.left[1 - i] = true; }
 	});
 	const name = p => "ABCDEFGH"[p >> 4] + String((p & 15) + 1).padStart(2, "0");
 	const say = (s, m, note = "") => s.api.page([{ type: "result", op: m.op, id: m.id, ok: true, errors: [], note }]);
@@ -424,7 +428,21 @@ window.Pair = (() => {
 	}
 	/* what the page gets as its machine document: the pattern the sync holds back is its next one already */
 	const shown = s => s.next == null || s.next === s.pat ? s.machine : { ...s.machine, pattern: { ...s.machine.pattern, queued: s.next }, desk: { ...s.machine.desk, queued: s.next } };
+	/* First hit starts: record carries the hit (t, vel, pitch), and here the machines may start a moment later, or once more. Its
+	   note lasts as long as the key was down, from the start that plays it, and never ends before it began */
+	const HIT = 120;
+	function hitOff(s, h) { h.up = setTimeout(() => post(s, { op: "noteOff", t: h.t, pitch: h.pitch }), Math.max(0, h.at + h.len - performance.now())); }
+	function letGo(s, m) {
+		const h = s.hit; say(s, m); if (h.len != null) return;
+		h.len = Math.max(HIT, performance.now() - h.from); if (h.at) hitOff(s, h);
+	}
+	function hitOn(s) { const h = s.hit; if (h) { clearTimeout(h.up); h.at = performance.now(); if (h.len != null) hitOff(s, h); } }
 	async function transport(s, o, m) {
+		if (m.op !== "record" || m.t == null) return run(s, o, m);
+		const h = s.hit = { t: m.t, pitch: m.pitch, from: performance.now(), at: 0, len: null };
+		try { await run(s, o, m); } finally { if (s.hit === h) s.hit = null; }
+	}
+	async function run(s, o, m) {
 		if (!m.id) m = { ...m, id: ++ids };
 		let count = m.op === "record" && s.count; s.count = null;
 		if (counts && counts.until > performance.now()) { uncount(); together(() => { pass(s, { op: "stop", id: m.id }); post(o, { op: "stop" }); }); return; }	/* any of these keys gives a count-in up, in either editor */
@@ -449,6 +467,7 @@ window.Pair = (() => {
 			if (count && mine !== turn) return { ok: true };	/* given up meanwhile */
 			const l = await together(() => {
 				if (count) { counts = { until: performance.now() + count.count * 60000 / count.bpm, s }; for (const x of sides) post(x, { op: "click", count: count.count, bpm: count.bpm, heard: x === s }); }
+				hitOn(s);
 				return Promise.all([c(), post(o, theirs)]);
 			});
 			late = l.some(x => /taking an edit/.test(x.note || ""));
@@ -518,6 +537,7 @@ window.Pair = (() => {
 				s.up = d.lifecycle === "ready" && !!d.input; mutes();
 				s.pat = d.pattern && d.pattern.current != null ? d.pattern.current : 0; s.kit = d.kit && d.kit.current != null ? d.kit.current : 0;
 				s.undo = d.history ? d.history.undoCount : 0; s.redo = d.history ? d.history.redoCount : 0;
+				while (marks.length && s.undo < marks[marks.length - 1][s.i]) marks.pop();	/* taken back: the next step there is another one */
 				s.edited = !!d.kit && d.kit.working === "edited"; s.song = !!(s.i ? d.song && d.song.songMode : d.songMode);
 				if (d.tempo && s.i === 1) tempo(s, d.tempo);
 				m.doc = shown(s);

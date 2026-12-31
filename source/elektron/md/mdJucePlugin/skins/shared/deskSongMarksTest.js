@@ -5,8 +5,8 @@
 const fs = require("fs"), path = require("path"), vm = require("vm");
 
 const ctx = vm.createContext({ console, document: undefined });
-vm.runInContext(fs.readFileSync(path.join(__dirname, "deskSongSlots.js"), "utf8") + "\nthis.T = { SongMarks, SongLoop, songLength, stepLong, minutes };", ctx);
-const { SongMarks, SongLoop, songLength, stepLong, minutes } = ctx.T;
+vm.runInContext(fs.readFileSync(path.join(__dirname, "deskSongSlots.js"), "utf8") + "\nthis.T = { SongMarks, SongLoop, songLength, stepLong, minutes, FirstTempo };", ctx);
+const { SongMarks, SongLoop, songLength, stepLong, minutes, FirstTempo } = ctx.T;
 let failures = 0;
 const check = (ok, what) => { console.log((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failures++; };
 const text = (r, k = "md") => SongMarks.marks(r, k).text;
@@ -55,6 +55,14 @@ check(SongMarks.marks({ rep: 1, bpm: 90 }, "md").any === true, "any is true when
 	check(sum(l) === "64,14", "a loop plays again, at the tempo it came back with: " + sum(l)); check(sum(l, n => n) === "96,22", "one that goes back twice: " + sum(l, n => n));
 	check(sum([{ pat: 0, rep: 1 }, { type: "loop", to: 0, count: Infinity }]) === "16,2" && sum([{ type: "jump", to: 2 }, { pat: 0, rep: 9 }, { pat: 0, rep: 1 }]) === "16,2" && sum([{ pat: 0, rep: 1 }], undefined, () => stepLong("2X")) === "16,1" && sum([]) === "0,0", "one round, a jump, a fast pattern, an empty song");
 	check(minutes(59.6) === "1:00" && minutes(18.35) === "0:18", "as minutes and seconds");
+}
+/* ---- a row's own tempo, and the song's first row ---- */
+{
+	const r = [{ pat: 0 }, { pat: 1 }, { type: "end" }], e = (...a) => JSON.stringify(FirstTempo.edit(r, ...a));
+	check(e(0, 1, 90, 125.2) === "[0,125]", "the first row gets the tempo that plays"); r[0].bpm = 125; r[1].bpm = 90;
+	check(e(0, 1, 91, 90) === "null" && e(0, 1, undefined, 90) === "[0,null]", "and loses it with that row");
+	r[1].bpm = 90; check(e(0, 1, undefined, 90) === "null", "a tempo it had on its own stays");
+	delete r[0].bpm; delete r[1].bpm; check(e(0, 0, 90, 125) === "null", "the first row itself: nothing more");
 }
 /* ---- the song that goes round (SongLoop) ---- */
 {

@@ -180,6 +180,8 @@ document.addEventListener("click",e=>{if(S.ws!=="song")return;
  const pg=e.target.closest?.("[data-patgo]");if(pg){goPattern(+pg.dataset.patgo,e.shiftKey)}});
 /* a row as the song's intent: rowSet of the selected row (the page's row; the host makes the song's) */
 function editRow(i=S.songSel){edit("rowSet",{i,row:S.song[i]})}
+/* its tempo (undefined: keep), with the song's first row in the same step where it needs one (FirstTempo) */
+function rowTempo(i,bpm){const f=FirstTempo.edit(S.song,S.songSlot,i,bpm,S.bpm);if(f){S.song[f[0]].bpm=f[1];editRow(f[0])}S.song[i].bpm=bpm;editRow(i)}
 /* the page's rows after a move or a removal: loop and jump targets follow their rows (map: old place -> new), a HALT
    row's target is its own place (as the core's song rows, deskCore/deskEdits.h) */
 function songRetarget(map){S.song.forEach((r,j)=>{if(r.type==="loop"||r.type==="jump")r.to=map(r.to);else if(r.type==="halt")r.to=j})}
@@ -199,7 +201,7 @@ function songAction(a){const i=S.songSel,r=S.song[i];
  if(a==="loop"){const at=r.type==="end"?i:i+1;S.song.splice(at,0,{type:"loop",to:Math.max(0,i-1),count:2});songRetarget(j=>j<at?j:j+1);S.songSel=at;edit("rowInsert",{i:at,row:S.song[at]})}
  render()}
 function songStep(k,d){const r=S.song[S.songSel];
- if(k==="pat")r.pat=(r.pat+d+128)%128;if(k==="rep")r.rep=Math.max(1,Math.min(64,r.rep+d));if(k==="bpm")r.bpm=Math.max(30,Math.min(300,(r.bpm||S.bpm)+d));
+ if(k==="pat")r.pat=(r.pat+d+128)%128;if(k==="rep")r.rep=Math.max(1,Math.min(64,r.rep+d));if(k==="bpm"){rowTempo(S.songSel,Math.max(30,Math.min(300,Math.round((r.bpm||S.bpm)+d))));render();return}
  if(k==="trn")r.trn=clamp((r.trn??64)+d,0,127)/* B-167: -64 to +63 as the pattern transpose, not the mockup's +-36 */;
  if(k==="ofs"){const L=patLen(r.pat);r.ofs=Math.max(0,Math.min(L-1,(r.ofs||0)+d));if(r.len&&r.ofs+r.len>L)r.len=L-r.ofs}
  if(k==="len"){const L=patLen(r.pat);r.len=Math.max(1,Math.min(L-(r.ofs||0),rowLen(r)+d))}
@@ -220,7 +222,7 @@ document.addEventListener("drop",e=>{if(!drag2)return;const t=dropTarget(e.targe
  else{const from=drag2.v;let to=t.mode==="onto"?t.i:S.song.length-1;if(t.mode==="onto"&&from<to)to--;if(t.mode==="append")to=SongLoop.end(S.song)-1;if(from!==to&&to>=0)songMove(from,to)}
  drag2=null;render()});
 document.addEventListener("dragend",()=>{drag2=null;showTarget(null);$$(".dragging").forEach(x=>x.classList.remove("dragging"))});
-document.addEventListener("change",e=>{if(e.target.id!=="rowbpm")return;const v=Math.round(+e.target.value),r=S.song[S.songSel];if(v&&v!==r.bpm){r.bpm=Math.max(30,Math.min(300,v));editRow()}render()});
+document.addEventListener("change",e=>{if(e.target.id!=="rowbpm")return;const v=Math.round(+e.target.value),r=S.song[S.songSel];if(v&&v!==r.bpm)rowTempo(S.songSel,Math.max(30,Math.min(300,v)));render()});
 /* a right-click on a row: its actions (songRowMenu, shared/deskGenBar.js); on the time bar above too; on a pattern's pad the shelf's menu (deskShelf.js) */
 document.addEventListener("contextmenu", e => {
 	const pd = e.target.closest?.(".songui .pgridp .padd"); if (pd && S.ws === "song") {

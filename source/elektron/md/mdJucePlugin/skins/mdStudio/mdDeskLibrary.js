@@ -152,12 +152,12 @@ Bridge.onMessage(m => {
 });
 
 /* what an Undo takes back (deskWords.js) */
-UndoWords.connect({ d: { mm: false, name: (t, i) => { const m = V.tracks[t]?.m, n = m ? slots(m, Cat)[i] : ""; return ValueNames.of(false, m, n, i) || n; } }, counts: () => ({ undo: V.undoCount || 0, redo: V.redoCount || 0 }), recording: () => !!V.rec });
+UndoWords.connect({ d: { mm: false, name: (t, i) => { const m = V.tracks[t]?.m, n = m ? slots(m, Cat)[i] : ""; return ValueNames.of(false, m, n, i) || n; } }, counts: () => ({ undo: V.undoCount || 0, redo: V.redoCount || 0 }), recording: () => !!V.rec, drawn: () => syncUndoCounts() });
 /* ----- New beat and Duplicate (deskBeat.js) ----- */
 /* a kit that can be taken: no machine on any track, and no pattern with trigs plays it (here or on the other machine) */
 const kitFree = k => { const d = Docs.kits[k]; return !!d && k !== currentKitSlot() && d.tracks.every(t => t.machine === "GND-EMPTY") && !Object.keys(Docs.patterns).some(p => Docs.patterns[p].kit === k && (hasPat(+p) || Beat.elsewhere(+p))); };
 Beat.connect({ kits: 64, name: 16, loadOp: "kitLoad",
-	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, song: V.songMode === true, kit: currentKitSlot(), edited: V.kitState === "edited", links: V.mode === "EXTENDED", undo: V.undoCount, waiting: 0, own: ownEngine() }),
+	now: () => ({ pat: playingPatternOf(Docs), queued: V.queued, playing: V.playing, song: V.songMode === true, kit: currentKitSlot(), edited: V.kitState === "edited", links: V.mode === "EXTENDED", undo: V.undoCount, redo: V.redoCount, waiting: 0, own: ownEngine() }),
 	pattern: p => ({ loaded: !!Docs.patterns[p], has: hasPat(p) }), kit: k => ({ loaded: kitLoaded(k), free: kitFree(k), name: kDisp(k) }),
 	settled: (kind, slot) => !["pending", "tracked"].includes(Docs.sources[kind + ":" + slot]), settle: () => 40, mark: () => JSON.stringify(workingKitOf(Docs)?.doc), working: () => workingKitOf(Docs)?.doc, bare: () => !!workingKitOf(Docs)?.doc?.tracks.every(t => t.machine === "GND-EMPTY"), sets: () => Docs.catalogue?.starters, clock: () => ({ playing: !!V.playing, rec: !!V.rec, step: S.step, ms: stepMs() }),
 	line: [[0, 127, [0, 6, 10]], [1, 114, [4, 12]], [8, 76, [2, 6, 10, 14]]].flatMap(([t, vel, at]) => at.map(n => [n + t / 100, 1, () => Bridge.send({ op: "noteOn", t, vel, pitch: 0 }), () => Bridge.send({ op: "noteOff", t, pitch: 0 })])), say: toast, changed: () => { V = view(); redraw(); Shelf.draw(); } });

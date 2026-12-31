@@ -431,6 +431,8 @@
 <p><b class="gd-ui">VOL</b> is the volume of the track. It is separate from the level of the track (chapter 1) and, unlike it, can be locked and moved by an LFO.</p>
 <p>On the Mix workspace <b class="gd-ui">VOL</b> is the first box under the fader. Drag the box, or press <kbd class="gd-key">[↑]</kbd> or <kbd class="gd-key">[↓]</kbd> while it has focus. Double-click it to set 100. On the Kit workspace <b class="gd-ui">VOL</b> is in the group <b class="gd-ui">Level · pan</b>.</p>
 <p>To take a change back, press <kbd class="gd-key">[⌘]</kbd> + <kbd class="gd-key">[Z]</kbd>. The box goes back to its old value.</p>
+<p>With our own engine a thin bar beside each fader shows the level of that track. It is measured before the master effects. With a ROM there is no such bar.</p>
+<p>The last strip, <b class="gd-ui">MAIN</b>, is the output volume of the editor, with its meter. Double-click its fader for 0 dB. It is not a value of the machine.</p>
 <aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>The big fader of a strip is the level of the track, not <b class="gd-ui">VOL</b>. Up to version 0.9.1 the fader was <b class="gd-ui">VOL</b>.</p></aside>
 </div></section>
 <section class="gd-sec" id="pan">
@@ -627,8 +629,10 @@
 <p>The click is a metronome in the editor. The machine has none. You hear it on every beat while the machine plays, higher on the first beat of a bar. No recording and no sample has it.</p>
 <ol class="gd-steps"><li>Click the tempo field to open the <b class="gd-ui">TEMPO</b> window.</li><li>Click <b class="gd-ui">Click</b>. <kbd class="gd-key">[⇧]</kbd> + <kbd class="gd-key">[C]</kbd> does the same on every page.</li><li>Click <b class="gd-ui">Count-in</b> to hear four beats before a live recording.</li><li>Start a live recording while the machine stands. The record key counts 4, 3, 2, 1, then the recording starts.</li></ol>
 <p>Press the record key or play again while it counts to give it up.</p>
-<p>The right-click menu of the play key has both switches too. The editor remembers them.</p>
-<aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>The machine starts at the bar of a DAW, of Ableton Link or of a MIDI clock when it follows one. <b class="gd-ui">Count-in</b> is off then.</p></aside>
+<p>Click <b class="gd-ui">First hit</b> to start a recording with your first hit. The record key then blinks and waits. The first letter key or pad you play starts the recording, on step 1.</p>
+<p>While a live recording plays, an eraser key stands beside the play key. Hold it to take out the notes of the selected track as they pass. <kbd class="gd-key">[DELETE]</kbd> does the same.</p>
+<p>The right-click menu of the play key has the three switches too. The editor remembers them.</p>
+<aside class="gd-note gd-note"><span class="gd-notelab">Note</span><p>The machine starts at the bar of a DAW, of Ableton Link or of a MIDI clock when it follows one. <b class="gd-ui">Count-in</b> and <b class="gd-ui">First hit</b> are off then.</p></aside>
 </div></section>
 <section class="gd-sec" id="external-synchronization">
 <aside class="gd-margin"><span class="gd-ref"><span>MD manual p.36</span></span></aside>
@@ -807,7 +811,7 @@
 <aside class="gd-margin"><span class="gd-ref"><span>MD manual pp.45,</span> <span>46</span></span></aside>
 <div class="gd-body gd-prose"><h2>ACCENT TRACK</h2>
 <p>An accent makes a step louder. The accent amount sets how much louder.</p>
-<ul class="gd-list"><li>Click <b class="gd-light">&lt;ACC&gt;</b> on the LCD, or drag or scroll on it, to set the amount from 0 to 15. Click with <kbd class="gd-key">[⇧]</kbd> to go down.</li><li>Click a step with <kbd class="gd-key">[⇧]</kbd> held to put an accent on it. The step needs a trig. Do the same again to take it off.</li></ul>
+<ul class="gd-list"><li>Click <b class="gd-light">&lt;ACC&gt;</b> on the LCD, or drag or scroll on it, to set the amount from 0 to 15. Click with <kbd class="gd-key">[⇧]</kbd> to go down.</li><li>Click a step with <kbd class="gd-key">[⇧]</kbd> held to put an accent on it. On an empty step the trig comes with the accent. Do the same again to take the accent off.</li></ul>
 <h4 class="gd-h3">The trig types</h4>
 <p>A click on a step adds a trig, and a click on a trig removes it. Hold a key and click to set a mark: <kbd class="gd-key">[⇧]</kbd> for accent, <kbd class="gd-key">[⌥]</kbd> for swing, <kbd class="gd-key">[⇧]</kbd> and <kbd class="gd-key">[⌥]</kbd> for slide. On an empty step the trig comes with the mark.</p>
 <p>The keys <b class="gd-ui">Accent</b>, <b class="gd-ui">Swing</b> and <b class="gd-ui">Slide</b> over the grid do the same without the keyboard. The lit key stays on until you change it. They are the machine's accent, swing and slide windows (FUNCTION + B/F, C/G and D/H).</p>
@@ -1713,8 +1717,8 @@
 <section class="gd-sec" id="the-cpu-meter-and-the-speed-ups">
 <aside class="gd-margin"></aside>
 <div class="gd-body gd-prose"><h2>THE CPU METER AND THE SPEED-UPS</h2>
-<p>The machine has no such function. A meter after the version in the top bar shows how much of the audio time the emulation takes. Click the meter for its details: the average, the worst block, the machine's speed and the speed-ups. The speed-ups are switched in the Developer menu.</p>
-<ol class="gd-steps"><li>Look at the meter after the version in the top bar. It reads a share of the audio time.</li><li>Press <kbd class="gd-key">[SPACE]</kbd>. While the machine plays, the meter moves.</li><li>Click the meter. Its details open under it: the average, the worst block, the machine's speed, the rate and block size, and the speed-ups.</li><li>The details follow the meter while they are open. Press <kbd class="gd-key">[ESC]</kbd> to close them.</li><li>Open the editor's menu (see below), then <b class="gd-ui">Developer</b>, and choose <b class="gd-ui">Speed-ups</b>. The tick turns, and the machine runs with the speed-ups off. Choose it again to turn them on. One part of them changes at the next start of the editor.</li><li>In the details of the meter, <b class="gd-ui">Speed-ups (each)…</b> lists every lever. Switch one off and on again.</li></ol>
+<p>The machine has no such function. A meter after the version in the top bar shows how much of the audio time the emulation takes. Click the meter for its details: the average, the worst block, the machine's speed and the speed-ups. The speed-ups are switched in the Developer menu, under Help.</p>
+<ol class="gd-steps"><li>Look at the meter after the version in the top bar. It reads a share of the audio time.</li><li>Press <kbd class="gd-key">[SPACE]</kbd>. While the machine plays, the meter moves.</li><li>Click the meter. Its details open under it: the average, the worst block, the machine's speed, the rate and block size, and the speed-ups.</li><li>The details follow the meter while they are open. Press <kbd class="gd-key">[ESC]</kbd> to close them.</li><li>Open the editor's menu (see below), then <b class="gd-ui">Help</b>, then <b class="gd-ui">Developer</b>, and choose <b class="gd-ui">Speed-ups</b>. The tick turns, and the machine runs with the speed-ups off. Choose it again to turn them on. One part of them changes at the next start of the editor.</li><li>In the details of the meter, <b class="gd-ui">Speed-ups (each)…</b> lists every lever. Switch one off and on again.</li></ol>
 <p>The speed-ups make the emulation use less time. The sound stays nearly the same: they do not aim at the same signal to the last bit. They are on by default.</p>
 <h4 class="gd-h3">What to expect</h4>
 <p>On one Mac with Apple silicon, the ROM engine took about 20 % of the audio time while a pattern played, and the built-in engine about 2 %. Other computers differ. Intel Macs, Windows and Linux are not measured yet. If the sound breaks up, use a larger block size or the built-in engine.</p>
@@ -1732,7 +1736,7 @@
 <p>A right-click menu holds the zoom, the updates and the developer switches.</p>
 <ol class="gd-steps"><li>Right-click an empty part of the header, or the track rail. The menu opens with the editor's name and version.</li><li>Focus <b class="gd-ui">Zoom</b> and press the right arrow key. Its steps open.</li><li>Click a step. The menu closes and the page zooms. Open the menu again: <b class="gd-ui">Zoom</b> names the new step.</li><li>Click <b class="gd-ui">Updates</b>, then <b class="gd-ui">Check Daily</b>. Open <b class="gd-ui">Updates</b> again: the tick has turned.</li><li>Press <kbd class="gd-key">[ESC]</kbd> to close a submenu, and <kbd class="gd-key">[ESC]</kbd> again to close the menu.</li></ol>
 <h4 class="gd-h3">Save Diagnostics</h4>
-<p><b class="gd-ui">Save Diagnostics…</b> in the same menu writes one zip to send with a bug report. The editor asks where to save it. The zip holds the editor's log, its version and your system, your audio and MIDI setup, the editor's settings and the last performance capture. It never holds a ROM, the machine's memory, a project or a sample.</p>
+<p><b class="gd-ui">Save Diagnostics…</b> in the <b class="gd-ui">Help</b> part of the same menu writes one zip to send with a bug report. The editor asks where to save it. The zip holds the editor's log, its version and your system, your audio and MIDI setup, the editor's settings and the last performance capture. It never holds a ROM, the machine's memory, a project or a sample.</p>
 <p>It also works when the page does not start: right-click the empty window.</p>
 </div></section>
 <section class="gd-sec" id="the-keyboard-view">

@@ -1483,6 +1483,22 @@ function songLength(rows, bpm, steps, long, again) {
 	}
 	return sum;
 }
+/* a row gets a tempo of its own (or keeps again: now null): the song's first row gets the one that plays now (bpm), or from the second
+   round on it would start in the last row's tempo; and loses it again with that row. Rows that keep the tempo keep theirs, as before.
+   edit(rows, slot, k, now, bpm) -> [row, its tempo or undefined], what the first row gets in the same step, or null. Both editors */
+const FirstTempo = (() => {
+	let gave = null;
+	return { edit(rows, slot, k, now, bpm) {
+		const n = rows.findIndex(r => !r.type), own = rows[k]?.bpm; bpm = Math.round(bpm);
+		if (now && !own) {
+			if (n < 0 || n === k || rows[n].bpm) return null;
+			gave = { slot, n, k, bpm }; return [n, bpm];
+		}
+		if (now || !own || !gave) return null;
+		const w = gave; gave = null;
+		return w.slot === slot && w.k === k && w.n === n && rows[n].bpm === w.bpm && !rows.some((r, i) => i !== n && i !== k && r.bpm) ? [n, undefined] : null;
+	} };
+})();
 const stepLong = mult => ({ "2X": .5, "3/4X": 4 / 3, "3/2X": 2 / 3 })[mult] || 1, minutes = sec => `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, "0")}`;
 const SongLoop = (() => {
 	const row = rows => { const i = rows.length - 2, r = rows[i]; return r && r.type === "loop" && r.to === 0 && r.count === Infinity ? i : -1; };
@@ -1647,7 +1663,7 @@ if (typeof module !== "undefined") module.exports = { ValueNames };
      Words.of(d, command)  a command of the contract as a few words, "TRIG, TRACK 5", or null. d: {mm, name(t, pid) (a value's name), track(t) (its number; without: t + 1)}
      Words.short(text)     what a desk says, for a display of two short lines
      UndoWords             the computer's pages: remembers the words of each undo step by its number, as the machine counts them.
-       connect({d, counts() -> {undo, redo}, recording()})
+       connect({d, counts() -> {undo, redo}, recording(), drawn() (draws the two keys' tooltips again)})
        next(words)         the next edit is known by these words: what the person did, where the command says less
        name(words)         the newest step is known by these words
        note(result)        the answer to an undo or redo as one line: "Undone: trig, track 5", "Done again: ..."
@@ -1678,7 +1694,7 @@ const Words = {
 };
 const UndoWords = (() => {
 	let host = null, labels = [], over = null, word = null, at = 0, count = 0, redos = 0, again = false;
-	const asked = new Map(), low = t => t.toLowerCase().replace(/\b[a-km]\d+\b/g, x => x.toUpperCase()),	/* E04, K12, M1 stay */ LATE = 3000;
+	const asked = new Map(), low = t => t.toLowerCase().replace(/\b([a-km]\d+|(lfo|eq|midi)\d*)\b/g, x => x.toUpperCase()),	/* E04, K12, M1, LFO stay */ LATE = 3000;
 	/* every command on its way out (Bridge.onSend) */
 	function sent(m) {
 		if (!host) return;
@@ -1696,7 +1712,7 @@ const UndoWords = (() => {
 		count = n; redos = r;
 	}
 	/* the newest step by another name: a new beat is several commands */
-	function name(w) { if (host) labels[host.counts().undo] = w; }
+	function name(w) { if (!host) return; labels[host.counts().undo] = w; host.drawn?.(); }
 	function note(r) {
 		if (!asked.has(r.id)) return r.note;
 		const w = asked.get(r.id), u = r.op ? r.op === "undo" : /^Undo/.test(r.note || "");
@@ -1730,17 +1746,17 @@ if (typeof module !== "undefined") module.exports = { Words, UndoWords };
      its Undo empties the slot (or brings back what it held), and the pattern plays its old kit, with the changes it had.
    Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, select), one undo step.
      Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
-       now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo (steps), waiting}
+       now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo, redo (steps), waiting}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
        sets() -> [{name, kit}], the engine's sound sets (the catalogue's starters); not there: none
        clock() -> {playing, rec, step, ms}, line -> [[step, steps long, start(), end()]]: what is played to hear the chosen sounds; not there: nothing
        mark() -> the kit as it sounds now, as something to compare   bare() -> no machine on any of its tracks   working() -> its document   settle() -> ms a dump takes to the machine after the page has its document
-     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), has(p) (steps in it), bare(), start(copy, p, set), undone(), busy(), patternMode(),
+     Beat.partner: the page with both editors sets it, so that both machines take the same pattern: {free(p), has(p) (steps in it), bare(), start(copy, p, set), undone(), redone(), busy(), patternMode(),
      sounds(what), chosen(), hear(late), sets()}: what is chosen for the new beat (as in pick) is chosen for the other machine's too, and chosen() says that both have it
    Plain DOM, ES2020. */
 const Beat = (() => {
 	const PATTERNS = 128, two = n => String(n).padStart(2, "0"), sleep = ms => new Promise(r => setTimeout(r, ms));
-	let host = null, busy = false, last = null, before = [], saved = null, back = null, mend = null, wait = null, partner = null, again = 0, next = null;
+	let host = null, busy = false, last = null, before = [], saved = null, gone = [], mend = null, wait = null, partner = null, again = 0, next = null;
 	const named = w => { if (typeof UndoWords !== "undefined") UndoWords.name(w); };
 	const patName = p => "ABCDEFGH"[p >> 4] + two((p & 15) + 1);
 
@@ -1838,7 +1854,6 @@ const Beat = (() => {
 	}
 	/* the page says that the machine's documents changed */
 	function follow() {
-		if (!busy && back && host.now().undo > back.undo) back = null;	/* something new: there is no redo of it any more */
 		if (sounding()) host.changed();
 		if (!wait) return;
 		const n = host.now();
@@ -1934,6 +1949,7 @@ const Beat = (() => {
 					await until(() => { const m = host.now(); return m.pat === b.from && m.queued !== b.to; }, 4000);
 				}
 				const r = await send("undo", {});
+				if (r.ok && await until(() => host.now().undo < b.undo, 600)) gone.push({ undo: host.now().undo, b });
 				host.say(r.ok ? `${patName(b.to)} IS GONE. BACK IN ${patName(b.from)}` : (r.errors || [])[0] || "The machine did not take it.");
 			} finally { busy = false; host.changed(); }
 		})();
@@ -1967,7 +1983,7 @@ const Beat = (() => {
 			await until(() => host.settled("kit", b.from), 1000); await sleep(host.settle() > 100 ? 200 : 40);
 			const u = host.now().undo; if ((await send("set", { kind: "workingKit", doc: b.held, force: true, g: Bridge.gesture() })).ok && await until(() => host.now().undo > u, 600)) { mend = { undo: host.now().undo }; if (typeof UndoWords !== "undefined") named(UndoWords.label(mend.undo - 1)); }
 		}
-		else if (r.ok) { await until(() => host.now().undo < b.undo, 600); back = { undo: host.now().undo, b }; }
+		else if (r.ok) { await until(() => host.now().undo < b.undo, 600); gone.push({ undo: host.now().undo, save: b }); }
 		host.say(r.ok ? `K${two(b.k + 1)} AS BEFORE. BACK TO K${two(b.from + 1)}` : (r.errors || [])[0] || "The machine did not take it.");
 	}
 	function unsaved(alone) {
@@ -1979,21 +1995,38 @@ const Beat = (() => {
 		return true;
 	}
 
-	/* ----- Redo: true when it was Save as's. The machine keeps the pattern on the old kit then: loading the new one links them again ----- */
-	function redo() {
-		const x = back, n = host && host.now(); if (!x || busy || n.undo !== x.undo || n.pat !== x.b.pat) return false;
-		back = null; busy = true;
+	/* ----- Redo: true when it was New beat's, Duplicate's or Save as's (gone: what Undo took back here, each with the steps left then).
+	   After Save as the machine keeps the pattern on the old kit: loading the new one links them again ----- */
+	function redo(alone) {
+		if (busy || !alone && partner?.busy?.()) { if (!alone && gone.length) host.say("ONE MOMENT: THE BEAT IS STILL BEING MADE"); return gone.length > 0; }
+		const n = host && host.now(); if (!n) return false;
+		if (!n.redo) gone = [];	/* something new was done since */
+		const x = gone[gone.length - 1]; if (!x || n.undo !== x.undo || n.song || x.save && n.pat !== x.save.pat) return false;
+		gone.pop(); busy = true;
+		if (x.b && !alone && partner) partner.redone?.();
 		(async () => {
 			try {
 				const r = await send("redo", {});
 				if (!r.ok) { host.say((r.errors || [])[0] || "The machine did not take it."); return; }
-				await until(() => host.now().undo > n.undo && !host.kit(x.b.k).free, 1500); await until(() => host.settled("kit", x.b.k), 1000); await sleep(host.settle() > 100 ? 200 : 40);
-				await send(host.loadOp, { k: x.b.k, force: true }); await until(() => host.now().kit === x.b.k, 4000);
-				saved = { ...x.b, undo: host.now().undo };
+				await until(() => host.now().undo > n.undo, 1500);
+				if (x.save) await linked(x.save); else await returned(x.b);
 				host.say(typeof UndoWords !== "undefined" ? UndoWords.note({ ...r, op: "redo" }) : "Redo");
 			} finally { busy = false; host.changed(); }
 		})();
 		return true;
+	}
+	async function linked(b) {
+		await until(() => !host.kit(b.k).free, 1500); await until(() => host.settled("kit", b.k), 1000); await sleep(host.settle() > 100 ? 200 : 40);
+		await send(host.loadOp, { k: b.k, force: true }); await until(() => host.now().kit === b.k, 4000);
+		saved = { ...b, undo: host.now().undo };
+	}
+	/* back to the beat that is there again; at once, as the Undo went */
+	async function returned(b) {
+		await until(() => host.settled("pattern", b.to) && (b.k == null || host.settled("kit", b.k)), 2000); await sleep(host.settle());
+		if (last) before.push(last);
+		last = b; if (b.picks) { b.chosen = b.picks[0].chosen; b.kit = null; }
+		await send("select", { p: b.to, now: true, force: true });
+		await until(() => host.now().pat === b.to, 4000); if (b.k != null) arrive(b);
 	}
 
 	/* for a partner: is the pattern free here, has it steps, and a word on this page */
@@ -7925,6 +7958,8 @@ document.addEventListener("click",e=>{if(S.ws!=="song")return;
  const pg=e.target.closest?.("[data-patgo]");if(pg){goPattern(+pg.dataset.patgo,e.shiftKey)}});
 /* a row as the song's intent: rowSet of the selected row (the page's row; the host makes the song's) */
 function editRow(i=S.songSel){edit("rowSet",{i,row:S.song[i]})}
+/* its tempo (undefined: keep), with the song's first row in the same step where it needs one (FirstTempo) */
+function rowTempo(i,bpm){const f=FirstTempo.edit(S.song,S.songSlot,i,bpm,S.bpm);if(f){S.song[f[0]].bpm=f[1];editRow(f[0])}S.song[i].bpm=bpm;editRow(i)}
 /* the page's rows after a move or a removal: loop and jump targets follow their rows (map: old place -> new), a HALT
    row's target is its own place (as the core's song rows, deskCore/deskEdits.h) */
 function songRetarget(map){S.song.forEach((r,j)=>{if(r.type==="loop"||r.type==="jump")r.to=map(r.to);else if(r.type==="halt")r.to=j})}
@@ -7944,7 +7979,7 @@ function songAction(a){const i=S.songSel,r=S.song[i];
  if(a==="loop"){const at=r.type==="end"?i:i+1;S.song.splice(at,0,{type:"loop",to:Math.max(0,i-1),count:2});songRetarget(j=>j<at?j:j+1);S.songSel=at;edit("rowInsert",{i:at,row:S.song[at]})}
  render()}
 function songStep(k,d){const r=S.song[S.songSel];
- if(k==="pat")r.pat=(r.pat+d+128)%128;if(k==="rep")r.rep=Math.max(1,Math.min(64,r.rep+d));if(k==="bpm")r.bpm=Math.max(30,Math.min(300,(r.bpm||S.bpm)+d));
+ if(k==="pat")r.pat=(r.pat+d+128)%128;if(k==="rep")r.rep=Math.max(1,Math.min(64,r.rep+d));if(k==="bpm"){rowTempo(S.songSel,Math.max(30,Math.min(300,Math.round((r.bpm||S.bpm)+d))));render();return}
  if(k==="trn")r.trn=clamp((r.trn??64)+d,0,127)/* B-167: -64 to +63 as the pattern transpose, not the mockup's +-36 */;
  if(k==="ofs"){const L=patLen(r.pat);r.ofs=Math.max(0,Math.min(L-1,(r.ofs||0)+d));if(r.len&&r.ofs+r.len>L)r.len=L-r.ofs}
  if(k==="len"){const L=patLen(r.pat);r.len=Math.max(1,Math.min(L-(r.ofs||0),rowLen(r)+d))}
@@ -7965,7 +8000,7 @@ document.addEventListener("drop",e=>{if(!drag2)return;const t=dropTarget(e.targe
  else{const from=drag2.v;let to=t.mode==="onto"?t.i:S.song.length-1;if(t.mode==="onto"&&from<to)to--;if(t.mode==="append")to=SongLoop.end(S.song)-1;if(from!==to&&to>=0)songMove(from,to)}
  drag2=null;render()});
 document.addEventListener("dragend",()=>{drag2=null;showTarget(null);$$(".dragging").forEach(x=>x.classList.remove("dragging"))});
-document.addEventListener("change",e=>{if(e.target.id!=="rowbpm")return;const v=Math.round(+e.target.value),r=S.song[S.songSel];if(v&&v!==r.bpm){r.bpm=Math.max(30,Math.min(300,v));editRow()}render()});
+document.addEventListener("change",e=>{if(e.target.id!=="rowbpm")return;const v=Math.round(+e.target.value),r=S.song[S.songSel];if(v&&v!==r.bpm)rowTempo(S.songSel,Math.max(30,Math.min(300,v)));render()});
 /* a right-click on a row: its actions (songRowMenu, shared/deskGenBar.js); on the time bar above too; on a pattern's pad the shelf's menu (deskShelf.js) */
 document.addEventListener("contextmenu", e => {
 	const pd = e.target.closest?.(".songui .pgridp .padd"); if (pd && S.ws === "song") {
@@ -8141,10 +8176,10 @@ Files.connect({say:t=>toast(t)});
 /* a kit that can be taken: no machine on any track (an unused slot, or every track silent or the plain sine of a cleared one), and no pattern with trigs plays it */
 const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data.tracks.every(t=>!t||t.m==="GND-SIN"||t.m==="GND-GND"))&&!S.patKit.some((q,p)=>q===k&&(hasPat(p)||Beat.elsewhere(p)))};
 /* what an Undo takes back (shared/deskWords.js); a command has the desk's track number and a value's place on its page */
-if(HOST.history)UndoWords.connect({d:{mm:true,track:t=>tLabel(t).replace(/^T/,""),name:(t,pid)=>{const m=S.tracks[t]?.m,g=PAGES[pid>>3],n=g&&m?g==="SYN"?MACH[m]?.p[pid&7]:FIXED[g][pid&7]:"";return ValueNames.of(true,m,n,pid)||n}},
+if(HOST.history)UndoWords.connect({drawn:()=>UndoWords.tips($("#undo"),$("#redo")),d:{mm:true,track:t=>tLabel(t).replace(/^T/,""),name:(t,pid)=>{const m=S.tracks[t]?.m,g=PAGES[pid>>3],n=g&&m?g==="SYN"?MACH[m]?.p[pid&7]:FIXED[g][pid&7]:"";return ValueNames.of(true,m,n,pid)||n}},
  counts:()=>HOST.history(),recording:()=>!!S.rec});
 if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
- now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,waiting:HOST.waiting(),own:S.engine==="own"}),
+ now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,redo:HOST.history().redo,waiting:HOST.waiting(),own:S.engine==="own"}),
  pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
  settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),working:()=>HOST.working(),bare:()=>S.tracks.filter((t,i)=>!isMidiT(i)).every(t=>t.m==="GND-SIN"||t.m==="GND-GND"),sets:()=>HOST.starters(),clock:()=>({playing:!!S.playing,rec:!!S.rec,step:S.step,ms:stepMs()}),
  line:[[0,36,2],[3,48,1],[6,36,2],[10,43,1],[12,39,3]].map(([n,note,l])=>[n,l*.9,()=>HOST.hear(note-48,true),()=>HOST.hear(note-48,false)]),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});
@@ -8718,7 +8753,7 @@ document.addEventListener("click",e=>{
   const stp=e.target.closest("[data-step]");if(stp){songStep(stp.dataset.step,+stp.dataset.d*(e.shiftKey?10:1));return}
   const tt=e.target.closest("[data-ttr]");if(tt){const r=S.song[S.songSel];r.ttr=r.ttr||T64();const k=+tt.dataset.ttr;while(r.ttr.length<=k)r.ttr.push(64);r.ttr[k]=clamp(r.ttr[k]+ +tt.dataset.d,0,127);editRow();render();return}
   const mk=e.target.closest("[data-rowmute]");if(mk){const r=S.song[S.songSel],k=+mk.dataset.rowmute;r.mutes=r.mutes||[];r.mutes=r.mutes.includes(k)?r.mutes.filter(x=>x!==k):[...r.mutes,k];editRow();render();return}
-  if(e.target.closest("[data-bpmkeep]")){const r=S.song[S.songSel];r.bpm=r.bpm?undefined:Math.round(S.bpm);editRow();render();return}
+  if(e.target.closest("[data-bpmkeep]")){const r=S.song[S.songSel];rowTempo(S.songSel,r.bpm?undefined:Math.round(S.bpm));render();return}
   if(e.target.closest("[data-rowmore]")){S.songMore=!S.songMore;render();return}
   if(e.target.closest("[data-fullpat]")){const r=S.song[S.songSel];delete r.ofs;delete r.len;editRow();render();return}
   if(e.target.closest("[data-inf]")){const r=S.song[S.songSel];r.count=r.count===Infinity?2:Infinity;editRow();render();return}}

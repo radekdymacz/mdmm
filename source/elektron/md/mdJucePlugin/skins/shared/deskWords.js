@@ -3,7 +3,7 @@
      Words.of(d, command)  a command of the contract as a few words, "TRIG, TRACK 5", or null. d: {mm, name(t, pid) (a value's name), track(t) (its number; without: t + 1)}
      Words.short(text)     what a desk says, for a display of two short lines
      UndoWords             the computer's pages: remembers the words of each undo step by its number, as the machine counts them.
-       connect({d, counts() -> {undo, redo}, recording()})
+       connect({d, counts() -> {undo, redo}, recording(), drawn() (draws the two keys' tooltips again)})
        next(words)         the next edit is known by these words: what the person did, where the command says less
        name(words)         the newest step is known by these words
        note(result)        the answer to an undo or redo as one line: "Undone: trig, track 5", "Done again: ..."
@@ -34,7 +34,7 @@ const Words = {
 };
 const UndoWords = (() => {
 	let host = null, labels = [], over = null, word = null, at = 0, count = 0, redos = 0, again = false;
-	const asked = new Map(), low = t => t.toLowerCase().replace(/\b[a-km]\d+\b/g, x => x.toUpperCase()),	/* E04, K12, M1 stay */ LATE = 3000;
+	const asked = new Map(), low = t => t.toLowerCase().replace(/\b([a-km]\d+|(lfo|eq|midi)\d*)\b/g, x => x.toUpperCase()),	/* E04, K12, M1, LFO stay */ LATE = 3000;
 	/* every command on its way out (Bridge.onSend) */
 	function sent(m) {
 		if (!host) return;
@@ -52,7 +52,7 @@ const UndoWords = (() => {
 		count = n; redos = r;
 	}
 	/* the newest step by another name: a new beat is several commands */
-	function name(w) { if (host) labels[host.counts().undo] = w; }
+	function name(w) { if (!host) return; labels[host.counts().undo] = w; host.drawn?.(); }
 	function note(r) {
 		if (!asked.has(r.id)) return r.note;
 		const w = asked.get(r.id), u = r.op ? r.op === "undo" : /^Undo/.test(r.note || "");

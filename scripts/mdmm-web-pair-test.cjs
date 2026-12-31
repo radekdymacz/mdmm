@@ -559,6 +559,47 @@ function inPage() {
 	await front(1); await send(1, { op: "select", p: 0 }); await wait(300); await send(1, { op: "tempo", bpm: 111 }); await wait(7000); await p.close();
 	await open(); ck("the editor in front is kept", (await st()).front === 1); ck("both are up again", await up()); await p.keyboard.press("Shift"); ck("a key starts the sound", await until(() => Pair.state.audio === "running", 3000)); await wait(2500); ck("the tempo is kept on both", (await st()).sides.every(x => x.bpm === 111), (await st()).sides.map(x => x.bpm));
 	const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), F[1].evaluate(() => window.mdmmWeb.saveProject())]); ck("a project file from the other tab", /^MD \+ MM .*mdmmweb$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+	/* First hit starts: the record key waits, the first key played starts both machines, and is step 1 of its own machine's recording */
+	{
+		await still(); const p0 = (await st()).sides[0].pat; await F[0].evaluate(() => { Shelf.beat(false); }); await until(x => { const l = Pair.state.sides; return l[0].pat !== x && l[0].pat === l[1].pat; }, 15000, p0); await still(); await wait(900);
+		await front(0); await F[0].evaluate(() => { DeskClick.set("first", true); }); await front(1); ck("First hit is one switch for both", await F[1].evaluate(() => DeskClick.first));
+		const first = i => F[i].evaluate(i => i ? S.tracks.map(t => (t.steps || [])[0]?.n?.join(".") || "").join() : Docs.patterns[machineState().pattern.current].tracks.map(t => +t.trigs.includes(0)).join(""), i);
+		for (const [i, key, held] of [[0, "d", 60], [1, "a", 60], [1, "g", 600]]) {
+			await front(i); await F[i].evaluate(() => { document.activeElement?.blur?.(); }); const was = [await first(0), await first(1)];
+			await F[i].click("#rec"); await wait(500); const armed = await F[i].evaluate(() => DeskClick.armed), quiet = !(await st()).sides.some(s => s.playing);
+			await p.keyboard.down(key); await wait(held); await p.keyboard.up(key); const on = await both(true), rec = await Promise.all(F.map((f, i) => f.evaluate(i => !!(i ? S.rec : V.rec), i)));
+			await wait(2400);	/* within two seconds PLAY goes on recording */
+			await p.keyboard.press("Space"); const off = await both(false); await wait(700);
+			const now = [await first(0), await first(1)], end = i ? await F[1].evaluate(() => trk(S.sel).steps.findLastIndex(s => s && s.off)) : 1;
+			ck(`First hit starts both, from the ${i ? "MM" : "MD"}; it is step 1 there`, armed && quiet && on && off && rec[i] && !rec[1 - i] && now[i] !== was[i] && now[1 - i] === was[1 - i] && (held > 99 ? end > 2 : end < 3), [armed, quiet, on, off, rec, was, now, end]);
+		}
+		await F[1].click("#rec"); await wait(300); await F[1].click("#rec"); await wait(300); ck("  the record key again lets go", !await F[1].evaluate(() => DeskClick.armed) && !(await st()).sides.some(s => s.playing));
+		await F[1].evaluate(() => { DeskClick.set("first", false); }); await front(0); ck("  off on both", !await F[0].evaluate(() => DeskClick.first));
+	}
+	/* the review's third walk: Redo of a new beat goes there again, the Undo key's tooltip after it, a song's first row and its tempo */
+	{
+		await still(); const at = async () => { const l = (await st()).sides; return [...l.map(s => s.pat), ...l.map(s => s.kit)].join(); }, said = i => F[i].evaluate(() => (document.querySelector("#toast") || {}).textContent || "");
+		await front(0); const was = await at();
+		for (const copy of [false, true]) {
+			await F[0].evaluate(c => { Shelf.beat(c); }, copy); await until(x => { const l = Pair.state.sides; return l[0].pat !== x && l[0].pat === l[1].pat; }, 15000, +was.split(",")[0]); await still(); await wait(1200);
+			const there = await at(), l = [];
+			for (let n = 0; n < 2; n++) { await F[n].evaluate(() => 0); await front(n); await F[n].click("#undo"); await wait(1800); l.push(await at()); await F[n].click("#redo"); await wait(2200); l.push(await at()); }
+			ck(`Redo of ${copy ? "Duplicate" : "New beat"} goes there again, on both, from either editor`, l.join(" ") === [was, there, was, there].join(" ") && /^Done again: (new beat|duplicate) [A-H]\d\d$/.test(await said(1)), [was, there, l, await said(1)]);
+			await F[1].click("#undo"); await wait(1800); ck("  and Undo takes it back once more", await at() === was, await at());
+		}
+		await front(1); await F[1].evaluate(() => { edit("param", { t: 0, page: 1, i: 0, v: 33 }); }); await wait(900); const held = await F[1].evaluate(() => S.kitState); await F[1].evaluate(() => { Beat.saveAs(17); }); await wait(2500); await F[1].click("#undo"); await wait(2500);
+		const tip = await F[1].evaluate(() => document.querySelector("#undo").title); ck("after Undo of a kit saved with changes the key names the step before", held === "edited" && /^Undo: [^(]+/.test(tip) && !/saved as/.test(tip), [held, tip]);
+		await F[1].click("#undo"); await wait(700);
+		for (const i of [0, 1]) {
+			await front(i); const tempi = async () => JSON.stringify(await Promise.all(F.map((f, i) => f.evaluate(i => (i ? S.song : V.song).filter(r => !r.type).slice(0, 3).map(r => r.bpm || 0), i))));
+			await F[i].click('[data-ws="song"]'); await wait(700); for (let n = await F[i].evaluate(i => (i ? S.song : V.song).filter(r => !r.type).length, i); n < 2; n++) { await F[i].evaluate(([i, n]) => { if (i) { S.song.splice(n, 0, { pat: n, rep: 1 }); edit("rowInsert", { i: n, row: S.song[n] }); } else songCmd("rowInsert", { i: n, row: rowToContract({ pat: n, rep: 1 }, patLen) }); }, [i, n]); await wait(900); } const k = await F[i].evaluate(i => (i ? S.song : V.song).findIndex((r, n) => n && !r.type), i), bpm = Math.round((await st()).sides[i].bpm), l = [];
+			await F[i].evaluate(k => { S.songSel = k; render(); }, k); await wait(300);
+			const t0 = await tempi(), keep = async () => { await F[i].click("[data-bpmkeep]"); await wait(900); l.push(await tempi()); };
+			await keep(); await F[i].click("#undo"); await wait(900); l.push(await tempi()); await keep(); await keep();
+			for (let n = 0; n < 2; n++) { await F[i].click("#undo"); await wait(700); }
+			ck(`a row's own tempo on the ${i ? "MM" : "MD"}: the first row keeps the one that plays, in one step, and loses it with that row`, l.join() === [2, 0, 2, 0].map(x => `[[${x && bpm},${x && bpm}],[${x && bpm},${x && bpm}]]`).join() && await tempi() === t0, [k, bpm, t0, l, await tempi()]); await F[i].click('[data-ws="seq"]');
+		}
+	}
 	await p.close(); await open("#md"); ck("#md opens with the Machinedrum", (await st()).front === 0);
 	await p.setViewportSize({ width: 1000, height: 700 }); await p.mouse.click(300, 600); await up(); await wait(2500); await p.screenshot({ path: D + "pair-small.png" });
 	console.log("console:", log.join("\n") || "clean"); if (log.length) bad++;

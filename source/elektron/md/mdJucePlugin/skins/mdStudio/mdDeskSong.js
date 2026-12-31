@@ -13,7 +13,13 @@ function songTime() { return minutes(songSum().seconds); }
 function loopOf(i) { return V.song.findIndex((r, k) => r.type === "loop" && k > i && r.to <= i); }
 function songCmd(op, args, optimistic) { cmd(op, Object.assign({ s: V.songSlot }, args), undefined, optimistic); }
 /* row i becomes r (a view row): sent, and shown at once */
-function rowSet(i, r) { songCmd("rowSet", { i, row: rowToContract(r, patLen) }, [[["song", i], r]]); }
+function rowSet(i, r, g) { songCmd("rowSet", { i, row: rowToContract(r, patLen), ...(g ? { g } : {}) }, [[["song", i], r]]); }
+/* its tempo (undefined: keep), with the song's first row in the same step where it needs one (FirstTempo) */
+function rowTempo(i, bpm) {
+	const f = FirstTempo.edit(V.song, V.songSlot, i, bpm, V.bpm), g = f && Bridge.gesture(), r = V.song[i];
+	if (f) rowSet(f[0], { ...V.song[f[0]], bpm: f[1] }, g);
+	rowSet(i, { ...r, bpm }, g);
+}
 /* One palette and one switch, PATTERN · CHAIN · SONG (S.songPick): what the machine plays and what a pad click does.
    PATTERN: the pad goes to that pattern (queued, ⇧: now; the machine is in PATTERN mode). CHAIN: the pad is numbered
    into the machine's own chain (live, one bank, loops; chainFooter). SONG: the pad is added after the selected row of
@@ -219,7 +225,7 @@ function songStep(k, d) {
 	const r = { ...V.song[S.songSel] };
 	if (k === "pat") r.pat = (r.pat + d + 128) % 128;
 	if (k === "rep") r.rep = Math.max(1, Math.min(64, r.rep + d));
-	if (k === "bpm") r.bpm = Math.max(30, Math.min(300, (r.bpm || Math.round(V.bpm)) + d));
+	if (k === "bpm") { rowTempo(S.songSel, Math.max(30, Math.min(300, (r.bpm || Math.round(V.bpm)) + d))); render(); return; }
 	if (k === "ofs") { const L = patLen(r.pat); r.ofs = Math.max(0, Math.min(L - 1, (r.ofs || 0) + d)); if (r.len == null) r.len = L - r.ofs; if (r.ofs + r.len > L) r.len = L - r.ofs; }
 	if (k === "len") { const L = patLen(r.pat); r.len = Math.max(1, Math.min(L - (r.ofs || 0), rowLen(r) + d)); }
 	if (k === "to") r.to = Math.max(r.type === "jump" ? S.songSel + 1 : 0, Math.min(r.type === "loop" ? S.songSel - 1 : V.song.length - 1, r.to + d));
@@ -255,12 +261,12 @@ function clickSong(e) {
 	const ra = e.target.closest("[data-rowact]"); if (ra) { songAction(ra.dataset.rowact); return true; }
 	const stp = e.target.closest("[data-step]"); if (stp) { songStep(stp.dataset.step, +stp.dataset.d * (e.shiftKey ? 10 : 1)); return true; }
 	const mk = e.target.closest("[data-rowmute]"); if (mk) { const r = V.song[S.songSel], k = +mk.dataset.rowmute, m = r.mutes || []; rowSet(S.songSel, { ...r, mutes: m.includes(k) ? m.filter(x => x !== k) : [...m, k] }); render(); return true; }
-	if (e.target.closest("[data-bpmkeep]")) { const r = V.song[S.songSel]; rowSet(S.songSel, { ...r, bpm: r.bpm ? undefined : Math.round(V.bpm) }); render(); return true; }
+	if (e.target.closest("[data-bpmkeep]")) { const r = V.song[S.songSel]; rowTempo(S.songSel, r.bpm ? undefined : Math.round(V.bpm)); render(); return true; }
 	if (e.target.closest("[data-fullpat]")) { const { ofs, len, ...r } = V.song[S.songSel]; rowSet(S.songSel, r); render(); return true; }
 	if (e.target.closest("[data-inf]")) { const r = V.song[S.songSel]; rowSet(S.songSel, { ...r, count: r.count === Infinity ? 2 : Infinity }); render(); return true; }
 	return false;
 }
-document.addEventListener("change", e => { if (e.target.id !== "rowbpm") return; const v = Math.round(+e.target.value), r = V.song[S.songSel]; if (v && v !== r.bpm) rowSet(S.songSel, { ...r, bpm: Math.max(30, Math.min(300, v)) }); render(); });
+document.addEventListener("change", e => { if (e.target.id !== "rowbpm") return; const v = Math.round(+e.target.value), r = V.song[S.songSel]; if (v && v !== r.bpm) rowTempo(S.songSel, Math.max(30, Math.min(300, v))); render(); });
 /* a right-click on a row: its actions (songRowMenu, shared/deskGenBar.js); on the time bar above too; on a pattern's pad the shelf's menu (deskShelf.js) */
 document.addEventListener("contextmenu", e => {
 	const pd = e.target.closest?.(".songui .pgridp .padd"); if (pd && S.ws === "song") {
