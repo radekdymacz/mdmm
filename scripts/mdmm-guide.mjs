@@ -258,28 +258,17 @@ function pageShell({ title, desc, canonical, head = '', body, mainClass = '' }) 
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="stylesheet" href="/design/tokens.css">
-<link rel="stylesheet" href="/assets/site.css?v=20261014b">
-<link rel="stylesheet" href="/guide/guide.css">
+<link rel="stylesheet" href="/assets/site.css?v=20261231x">
+<link rel="stylesheet" href="/guide/guide.css?v=20261231x">
 <script src="/assets/theme.js?v=20261008"></script>
 ${head}</head>
 <body class="gd">
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="/" aria-label="MD + MM Editor, home"><i class="dot" aria-hidden="true"></i><b>MD + MM Editor</b></a>
-    <nav class="nav" aria-label="Main">
-      <a class="keep" href="/guide/">Guide</a>
-      <button class="themebtn" type="button" data-theme-toggle aria-label="Switch to dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
-      <a class="btn btn-primary btn-sm" href="/get/">Download free</a>
-    </nav>
-  </div>
-</header>
+${SITE_HEADER}
 <main id="main" class="gd-main${mainClass ? ' ' + mainClass : ''}">
 ${body}
 </main>
-<footer class="gd-foot">
-  <p>Elektron, Machinedrum and Monomachine are trademarks of Elektron Music Machines. This guide is independent and in our own words. <a href="/guide/">Install and first start</a> · <a href="/releases/">Release notes</a> · <a href="/contact/">Contact</a></p>
-</footer>
+${SITE_FOOTER}
 <script src="/config.js"></script>
 <script src="/assets/main.js?v=20261008" defer></script>
 <script src="/guide/guide.js" defer></script>
@@ -304,8 +293,8 @@ function siteShell({ title, desc, canonical, body, mainClass = '' }) {
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 ${SITE_SOCIAL.replaceAll('https://mdmm.dev/guide/', `https://mdmm.dev${canonical}`)}<link rel="stylesheet" href="/design/tokens.css">
-<link rel="stylesheet" href="/assets/site.css?v=20261014b">
-<link rel="stylesheet" href="/guide/guide.css">
+<link rel="stylesheet" href="/assets/site.css?v=20261231x">
+<link rel="stylesheet" href="/guide/guide.css?v=20261231x">
 <script src="/assets/theme.js?v=20261008"></script>
 </head>
 <body class="gd">
@@ -432,6 +421,14 @@ const PDF = { md: 'machinedrum-editor-guide.pdf', mm: 'monomachine-editor-guide.
 const PICTURE = { md: 'md-workspaces', mm: 'mm-overview' };
 const COVERS = { md: 'The Machinedrum Editor, chapter by chapter in the order of the Machinedrum manual: the sequencer, sounds, kits, the sampler, songs and the rest.', mm: 'The Monomachine Editor, chapter by chapter in the order of the Monomachine manual: the sequencer, sounds, performance, songs and the rest.' };
 
+// the front page's picture of an editor, in the theme of the page
+function themePicture(m) {
+	return [['light', 'lt'], ['dark', 'dk']].map(([look, cls]) => {
+		const set = (ext) => [1440, 2880].map((n) => `/shots/1.0/${m}-seq-${look}-${n}.${ext} ${n}w`).join(', '), sizes = '(min-width: 900px) 600px, 100vw';
+		return `<picture class="${cls}"><source type="image/avif" srcset="${set('avif')}" sizes="${sizes}"><img src="/shots/1.0/${m}-seq-${look}-1440.webp" srcset="${set('webp')}" sizes="${sizes}" width="1440" height="900" alt="" decoding="async"></picture>`;
+	}).join('');
+}
+
 function pictureHtml(name, alt) {
 	const own = path.join(GUIDE, 'shots', `${name}.webp`);
 	if (fs.existsSync(own)) { const { w, h } = snapSize(own); return `<picture><img src="/guide/shots/${name}.webp" width="${w}" height="${h}" alt="${esc(alt)}" loading="lazy"></picture>`; }
@@ -455,9 +452,9 @@ function writeFront(counts) {
 	const write = (rel, html) => { const p = path.join(GUIDE, rel, 'index.html'); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, html); };
 	const card = (m) => {
 		const pdf = pdfLink(m), c = counts[m] || { written: 0, total: 0 };
-		const state = c.written ? `${c.written} of ${c.total} chapters written` : `${c.total} chapters, in preparation`;
+		const state = c.written ? (c.written === c.total ? `${c.total} chapters` : `${c.written} of ${c.total} chapters written`) : `${c.total} chapters, in preparation`;
 		return `<article class="gd-card">
-<a class="gd-card-pic" href="/guide/${m}/" tabindex="-1" aria-hidden="true">${pictureHtml(PICTURE[m], `${PRODUCT[m]}: the sequencer`)}</a>
+<a class="gd-card-pic" href="/guide/${m}/" tabindex="-1" aria-hidden="true">${themePicture(m)}</a>
 <div class="gd-card-body">
 <h2>${PRODUCT[m]}</h2>
 <p>${esc(COVERS[m])}</p>

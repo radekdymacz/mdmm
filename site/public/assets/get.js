@@ -40,6 +40,17 @@
     osBox.appendChild(b);
   });
 
+  /* on a phone: hand the page to the phone's own share sheet, or copy its address */
+  document.querySelectorAll("[data-share]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var url = "https://mdmm.dev/get/";
+      var say = function (t) { document.querySelector("[data-shared]").textContent = t; };
+      if (navigator.share) { navigator.share({ title: "MD + MM Editor", url: url }).catch(function () {}); return; }
+      var hand = function () { say("On your computer, open mdmm.dev/get"); };
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { say("Copied: mdmm.dev/get"); }, hand); else hand();
+    });
+  });
+
   if (step === "1") {
     var r = document.querySelector("input[name=ed][value=" + ed + "]");
     if (r && q.get("ed")) r.checked = true;

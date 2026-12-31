@@ -28,49 +28,17 @@
   if (C.edition) document.querySelectorAll("[data-candidate]").forEach(function (el) { el.hidden = false; });
   if (C.version) document.querySelectorAll("[data-version-notes]").forEach(function (el) { el.href = "/releases/" + C.version + "/"; });
 
-  /* hero: one window; editor tabs (tablist, arrow keys) and the MKI / MKII plate, one image at a time */
+  /* hero: two windows; a click on the one at the back brings it forward, and the phone and the tour follow */
   var hero = document.getElementById("hero-shot");
   if (hero) {
-    var names = { md: "Machinedrum Editor", mm: "Monomachine Editor" };
-    var state = { machine: "md", plate: "mk1" };
-    var tabs = Array.prototype.slice.call(document.querySelectorAll(".wstabs [role=tab]"));
-    var plates = hero.querySelectorAll("[data-plate]");
-    var show = function () {
-      var key = state.machine + "-" + state.plate;
-      hero.querySelectorAll("[data-shot]").forEach(function (el) {
-        var on = el.dataset.shot === key;
-        el.classList.toggle("on", on);
-        if (on) el.removeAttribute("aria-hidden"); else el.setAttribute("aria-hidden", "true");
-        if (on) el.querySelectorAll("img").forEach(function (i) { i.loading = "eager"; });
-      });
-      hero.querySelector("[data-wintitle]").textContent = names[state.machine];
-      hero.dataset.machine = state.machine;
-      document.querySelectorAll("[data-tourset]").forEach(function (el) { el.hidden = el.dataset.tourset !== state.machine; });
-      document.querySelectorAll("[data-tourm]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.tourm === state.machine)); });
-      tabs.forEach(function (t) {
-        var on = t.dataset.machine === state.machine;
-        t.setAttribute("aria-selected", String(on));
-        t.tabIndex = on ? 0 : -1;
-        if (on) hero.setAttribute("aria-labelledby", t.id);
-      });
-      plates.forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.plate === state.plate)); });
+    var show = function (m) {
+      hero.dataset.machine = m;
+      hero.querySelectorAll("[data-ed]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.ed === m)); });
+      document.querySelectorAll("[data-tourset]").forEach(function (el) { el.hidden = el.dataset.tourset !== m; });
+      document.querySelectorAll("[data-tourm]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.tourm === m)); });
     };
-    tabs.forEach(function (t, i) {
-      t.addEventListener("click", function () { state.machine = t.dataset.machine; show(); });
-      t.addEventListener("keydown", function (e) {
-        var j = null;
-        if (e.key === "ArrowRight" || e.key === "ArrowDown") j = (i + 1) % tabs.length;
-        else if (e.key === "ArrowLeft" || e.key === "ArrowUp") j = (i - 1 + tabs.length) % tabs.length;
-        else if (e.key === "Home") j = 0;
-        else if (e.key === "End") j = tabs.length - 1;
-        if (j === null) return;
-        e.preventDefault();
-        state.machine = tabs[j].dataset.machine; show(); tabs[j].focus();
-      });
-    });
-    document.querySelectorAll("[data-tourm]").forEach(function (b) { b.addEventListener("click", function () { state.machine = b.dataset.tourm; show(); }); });
-    document.querySelectorAll("[data-behind]").forEach(function (b) { b.addEventListener("click", function () { state.machine = b.dataset.behind; show(); }); });	/* the window behind comes to the front */
-    plates.forEach(function (b) { b.addEventListener("click", function () { state.plate = b.dataset.plate; show(); }); });
+    hero.querySelectorAll("[data-ed]").forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.ed); }); });
+    document.querySelectorAll("[data-tourm]").forEach(function (b) { b.addEventListener("click", function () { show(b.dataset.tourm); }); });
   }
 
   /* the editor's step keys: one 16-step row, LED bars, an accent and locks,

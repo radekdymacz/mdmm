@@ -51,13 +51,43 @@
     return c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11 < 100;
   }
 
+  /* Light or dark: one choice for the site and both editors, kept under the site's own name (mdmm.theme). The editors also have
+     plates of their own in their menus, so the site's choice goes to them only when it is new (mdmm.play: the last one they got). */
+  var look = document.createElement("button"), inDark = null;
+  look.type = "button"; look.className = "themebtn"; look.hidden = true;
+  look.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>';
+  tabs.parentNode.appendChild(look);
+  function kept(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }
+  function setLook(dark, m) {
+    if (m && typeof m.dark === "boolean") frame.contentWindow.postMessage({ mdmm: "look", dark: dark }, location.origin);
+    else {
+      var f = frame.contentWindow.document.querySelectorAll("iframe");
+      if (f.length < 2 || typeof f[0].contentWindow.setPlate !== "function" || typeof f[1].contentWindow.setPlate !== "function") return;
+      f[0].contentWindow.setPlate(dark ? "mk2" : "mk1");	/* MD */
+      f[1].contentWindow.setPlate(dark ? "mk2d" : "mk2");	/* MM */
+    }
+    kept("mdmm.play", dark ? "dark" : "light");
+  }
+  var last = null;
+  look.addEventListener("click", function () { var d = !inDark; kept("mdmm.theme", d ? "dark" : "light"); setLook(d, last); frame.focus(); });
+  function looks(m, dark) {
+    last = m;
+    if (!Array.isArray(m.looks) || !m.looks[0] || !m.looks[1]) return;	/* not up yet */
+    var first = look.hidden, want = kept("mdmm.theme");
+    inDark = dark; look.hidden = false;
+    look.title = "Switch to the " + (dark ? "light" : "dark") + " look"; look.setAttribute("aria-label", look.title);
+    if (first && want && want !== kept("mdmm.play")) setLook(want === "dark", m);
+  }
+
   /* The two tabs: the editors' page says their names, which is in front and which plays, and changes them when asked. */
   window.addEventListener("message", function (e) {
     var m = e.data;
     if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || !m || m.mdmm !== "tabs" || !Array.isArray(m.names)) return;
-    var look = Array.isArray(m.looks) && m.looks[m.front], dark = !!(look && look.paper && isDark(look.paper));
+    var paint = Array.isArray(m.looks) && m.looks[m.front], dark = typeof m.dark === "boolean" ? m.dark : !!(paint && paint.paper && isDark(paint.paper));
     tabs.parentNode.classList.toggle("dark", dark);
+    looks(m, dark);
     m.names.forEach(function (name, i) {
+      name = ["MD Editor", "MM Editor"][i] || name;
       var b = tabs.children[i];
       if (!b) {
         b = document.createElement("button");
@@ -70,8 +100,8 @@
       b.lastChild.textContent = name;
       b.setAttribute("aria-selected", String(i === m.front));
       b.classList.toggle("plays", plays);
-      b.style.background = look && i === m.front ? look.paper : "";	/* the tab in front has the colours of its editor */
-      b.style.color = look && i === m.front ? look.ink : "";
+      b.style.background = paint && i === m.front ? paint.paper : "";	/* the tab in front has the colours of its editor */
+      b.style.color = paint && i === m.front ? paint.ink : "";
       b.title = plays ? name + ", playing" : name;
     });
     tabs.hidden = false;

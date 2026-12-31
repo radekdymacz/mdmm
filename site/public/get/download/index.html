@@ -13,19 +13,19 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MD + MM Editor">
-<meta property="og:title" content="MD + MM Editor — free editors for Machinedrum and Monomachine">
-<meta property="og:description" content="Free desktop editors for the Elektron Machinedrum and Monomachine. The real firmware, emulated, or your own machine over MIDI. VST3, AU and app for macOS (Intel and Apple silicon). Windows build, not tested.">
+<meta property="og:title" content="MD and MM, on one big screen">
+<meta property="og:description" content="Free editors for the Elektron Machinedrum and Monomachine. Play both in your browser or on your phone, or as plug-ins and apps for macOS, with test builds for Windows and Linux. No ROM needed.">
 <meta property="og:url" content="https://mdmm.dev/get/download/">
-<meta property="og:image" content="https://mdmm.dev/og.png">
+<meta property="og:image" content="https://mdmm.dev/og.png?v=1.0-2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Free editors for Machinedrum and Monomachine, beside a screenshot of the Machinedrum Editor's step grid and GEN bar.">
+<meta property="og:image:alt" content="The MD Editor in front of the MM Editor, both dark, with the phone version beside them.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="MD + MM Editor — free editors for Machinedrum and Monomachine">
-<meta name="twitter:description" content="Free desktop editors for the Elektron Machinedrum and Monomachine. VST3, AU and app for macOS (Intel and Apple silicon). Windows build, not tested.">
-<meta name="twitter:image" content="https://mdmm.dev/og.png">
+<meta name="twitter:title" content="MD and MM, on one big screen">
+<meta name="twitter:description" content="Free editors for the Elektron Machinedrum and Monomachine. Play both in your browser or on your phone, or as plug-ins and apps for macOS, with test builds for Windows and Linux. No ROM needed.">
+<meta name="twitter:image" content="https://mdmm.dev/og.png?v=1.0-2">
 <link rel="stylesheet" href="/design/tokens.css">
-<link rel="stylesheet" href="/assets/site.css?v=20261014b">
+<link rel="stylesheet" href="/assets/site.css?v=20261231x">
 <script src="/assets/theme.js?v=20261008"></script>
 </head>
 <body data-step="2">
@@ -48,6 +48,12 @@
 
 <main id="main" class="checkout">
   <div class="wrap">
+    <div class="onphone fromphone">
+      <h2>On a phone? Play here, now.</h2>
+      <p>The files on this page are for a computer. Your phone has its own version, with both machines. There is nothing to install.</p>
+      <div class="btns"><a class="btn btn-primary" href="/play/">Play on your phone</a><button class="btn btn-ghost" type="button" data-share>Send this page to your computer</button></div>
+      <p class="small" data-shared role="status"></p>
+    </div>
     <ol class="progress" aria-label="Download steps"><li class="done" data-prog="1">1 · Machine</li><li aria-current="step" data-prog="2">2 · Download</li></ol>
     <div class="dlgrid">
       <div>
@@ -55,7 +61,7 @@
         <p class="small"><span data-version></span> · <span data-os-line>macOS · the app, VST3 and AU in one installer</span></p>
         <p class="small" data-candidate hidden>This is a <b>release candidate</b>: complete, and meant to become 1.0. It is not signed yet, so your system warns you when you first open it. The steps are on this page. Keep a copy of important projects.</p>
         <div class="osrow"><span class="small">Your system</span><div class="seg" id="os" role="group" aria-label="Operating system"></div></div>
-        <div class="btns"><a class="btn btn-key" data-download data-dl-label href="https://github.com/radekdymacz/mdmm/releases">Download</a></div>
+        <div class="btns"><a class="btn btn-primary" data-download data-dl-label href="https://github.com/radekdymacz/mdmm/releases">Download</a></div>
         <div class="support" id="support">
           <span class="eyebrow">Support the work</span>
           <p class="why">The editors are free and always will be. One person builds them in the evenings; if they are useful to you, you can sponsor the work on GitHub. Entirely optional.</p>
@@ -129,6 +135,6 @@
 
 <script src="/config.js"></script>
 <script src="/assets/main.js?v=20261008" defer></script>
-<script src="/assets/get.js?v=20261013" defer></script>
+<script src="/assets/get.js?v=20261231j" defer></script>
 </body>
 </html>
