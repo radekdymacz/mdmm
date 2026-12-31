@@ -39,6 +39,9 @@ const Sixteen = {
 	mute(r, t) { if (t < 6) return { ...r, mutes: r.mutes ^ 1 << t }; const more = (r.more || this.blankRow()).map(x => ({ ...x })); more[Math.floor(t / 6) - 1].mutes ^= 1 << t % 6; return { ...r, more }; }
 };
 
+/* the sounds' names are capitals; in a title they are words */
+const nice = n => n === n.toUpperCase() && !/[-+]/.test(n.replace(/ \+ /g, "")) ? n[0] + n.slice(1).toLowerCase().replace(/\b(fm|sid|vo|ii|iii|b)\b/g, x => x.toUpperCase()) : n;
+
 class Model {
 	constructor(machine) { this.m = machine; this.mm = machine.mm; this.cat = null; }
 	get d() { return this.m.docs; }
@@ -94,6 +97,8 @@ class Model {
 	unused(t) { const n = this.machine(t); return /EMPTY$/.test(n) || this.mm && t > 5 && n === "GND-SIN" && !this.marks(t).trig.size; }
 	icon(t) { return ICONS[this.mm ? "mm" : "md"](this.machine(t)); }
 	short(t) { const m = this.machine(t); const [a, ...b] = m.split(/[-+]/), n = b.join("-"); return !n ? m : this.mm && /^\d/.test(n) ? a : n; }
+	/* its name in words: a drum by what it is, a synth by the finished sound that is on it, else by its machine */
+	title(t) { return this.unused(t) && !this.mm ? "Empty" : this.memo("title" + t, () => { const n = this.machine(t); this.index(); if (!this.mm) return MDX.nameOf(n, this.cat) || n; if (Layers.there(this)) return nice(Layers.label("", t).name); return MMX.machName(n) || n; }); }
 	muted(t) { const u = this.M.mutes || {}; return this.mm ? !!((t < 6 ? u.synth : (u.more || 0) << 6) >> t & 1) : !!(this.M.desk && this.M.desk.mutes || []).includes(t); }
 	level(t) { return this.K ? this.mm ? this.K.levels[t] : this.K.tracks[t].level : 0; }
 	mute(t, on) { return this.m.send({ op: "mute", t, on }); }

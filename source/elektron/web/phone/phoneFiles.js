@@ -7,24 +7,24 @@ const Project = {
 		return [`MD + MM ${Files.stamp()}${Files.EXT}`, machines[0].text({ format: Files.FORMAT, version: 2, machines: machines2 })];
 	},
 	saved: 0,
-	async save() { say("SAVING", true); const ok = await Files.save(...await this.file()); if (ok) this.saved = Date.now(); say(ok ? "SAVED: BOTH MACHINES IN ONE FILE" : "NOT SAVED"); return ok; },
+	async save() { say("SAVING", true); const ok = await Files.save(...await this.file()); if (ok) this.saved = Date.now(); say(ok ? "SAVED: DRUMS AND SYNTHS IN ONE FILE" : "NOT SAVED"); return ok; },
 	/* what a file or a new project replaces is not brought back by Undo: asked first */
 	replace(title, message, confirm, run) {
 		askFirst(mc(), { title, message, alternatives: [{ label: "Save my work first" }], confirm, run: async v => {
 			if (v >= 0 && !await this.save()) { say("NOT SAVED. NOTHING IS REPLACED"); return; }
 			if (models.some(d => d.playing)) { await transport(false); await new Promise(r => setTimeout(r, 100)); }
-			Sync.drop(); Beats.lead(null); Mutes.forget(); Beats.steps = []; Beats.now = null;
+			Sync.drop(); Beats.lead(null); Mutes.forget(); Beats.steps = []; Beats.now = null; Tracks.clear();
 			await run();
 			models.forEach(d => { d.picked = null; });
-			U.ms.forEach(s => Object.assign(s, { sel: -1, lane: -1, at: -1, bar: 0, note: null, bank: -1, kits: -1, chain: null, roll0: null, row: 0 }));
-			Acts.close();
+			U.ms.forEach(s => Object.assign(s, { sel: -1, lane: -1, at: -1, bar: 0, note: null, hold: -1, bank: -1, kits: -1, chain: null, roll0: null, row: 0 }));
+			Order.clear(); Tracks.settle(); Acts.close();
 		} });
 	},
 	ago(t) { const s = Math.round((Date.now() - t) / 1000); return s < 5 ? "just now" : s < 60 ? `${s} seconds ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
 };
 Object.assign(Acts, {
 	save() { U.menu = false; U.sheet = ""; paint(); Project.save(); },
-	newProject() { U.menu = false; Project.replace("Start a new project?", "Every pattern, kit and song on <b>both machines</b> goes back to the first content. Undo does not bring your work back.", "Start new", async () => { await Promise.all(machines.map(m => m.send({ op: "machineReset", how: "factory" }))); say("NEW PROJECT"); }); },
+	newProject() { U.menu = false; Project.replace("Start a new project?", "Every pattern, kit and song of the drums and the synths goes back to the first content. Undo does not bring your work back.", "Start new", async () => { await Promise.all(machines.map(m => m.send({ op: "machineReset", how: "factory" }))); say("NEW PROJECT"); }); },
 	open() { U.menu = false; U.noFile = ""; Files.pick(Files.EXT, f => Acts.openFile(f)); },
 	/* each part of the file into its own machine, whichever is on the screen */
 	async openFile(f) {
@@ -35,7 +35,7 @@ Object.assign(Acts, {
 });
 Tools.sheets.files = () => {
 	const kept = Math.min(...machines.map(m => m.keptAt || Infinity)), key = (a, ic, n, t) => btn(a, "", `${ico(ic, 22)}<span><b>${n}</b><i>${t}</i></span>`, "op fl");
-	return ["Files", `${U.noFile ? `<p class="bad" role="alert">${esc(U.noFile)} is not an mdmm project.</p>` : ""}${key("newProject", K.empty, "New", "Both machines back to their first content")}${key("open", K.open, "Open", "A project from the phone or the computer")}${key("save", K.save, "Save", "Both machines in one file")}${btn("sheet", "wav", `${ico(K.vol, 22)}<span><b>Export as WAV</b><i>${Wav.at ? `Making it: ${Math.floor(Wav.part * 100)} %` : Wav.made && !Wav.old ? "Ready to " + (Wav.share ? "share" : "save") : "The pattern or the song as sound"}</i></span>`, "op fl")}<p>${!Store.works ? "This page can't keep your work here. Save it to a file before you leave." : `Your work stays in this browser too${kept < Infinity ? `, kept ${Project.ago(kept)}` : ""}. A file is safer, and opens on the computer.`}</p>`];
+	return ["Files", `${U.noFile ? `<p class="bad" role="alert">${esc(U.noFile)} is not an mdmm project.</p>` : ""}${key("newProject", K.empty, "New", "Drums and synths back to their first content")}${key("open", K.open, "Open", "A project from the phone or the computer")}${key("save", K.save, "Save", "Drums and synths in one file")}${btn("sheet", "wav", `${ico(K.vol, 22)}<span><b>Export as WAV</b><i>${Wav.at ? `Making it: ${Math.floor(Wav.part * 100)} %` : Wav.made && !Wav.old ? "Ready to " + (Wav.share ? "share" : "save") : "The pattern or the song as sound"}</i></span>`, "op fl")}<p>${!Store.works ? "This page can't keep your work here. Save it to a file before you leave." : `Your work stays in this browser too${kept < Infinity ? `, kept ${Project.ago(kept)}` : ""}. A file is safer, and opens on the computer.`}</p>`];
 };
 /* Export as WAV: the sheet, and the work of page/mdmmRender.js under way. It goes on while the sheet is closed and the beat plays.
    An iPhone opens its share sheet only on a fresh tap, so the ready file waits for one */

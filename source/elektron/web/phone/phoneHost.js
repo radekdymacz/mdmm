@@ -226,7 +226,9 @@ class Machine {
 				kinds.add(m.kind); break;
 			case "machine": {
 				const was = D.machine && D.machine.history ? D.machine.history.undoCount : 0, is = m.doc.history ? m.doc.history.undoCount : 0;
-				if (is > was && this.word) { this.labels[is] = this.word; this.places[is] = this.place; this.word = null; }	/* a step more: that command's */
+				const key = this.word ? this.wordG : 0, more = is > was || is === 200 && !(m.doc.history.redoCount > 0);	/* 200: the machine holds no more, a new step pushes out the oldest */
+				if (more && this.word) { this.labels[is] = this.word; this.places[is] = this.place; this.word = null; }	/* a step more: that command's */
+				if (is !== was || more && key) this.on.count(this, was, is, key);
 			}
 				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current && this.kept.on) { this.keepPattern(m.doc.pattern.current); this.journal.set("pat", { kind: "pat", asked: false }); this.journalSoon(); }	/* the chosen pattern is kept too, on its own */
 				D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
@@ -277,7 +279,7 @@ class Machine {
 			this.midi(0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x61, v >> 7 & 127, v & 127, 0xf7);
 		}
 		if (this.follow && "k" in c && !/^kit(CopyTo|Load|Clear|Paste|Starter)$|^loadKit$/.test(c.op)) { if (!c.g) c = { ...c, g: this.gesture() }; this.follow.change(c.g); }	/* Beats.lead */
-		const w = Words.of(models[this.mm ? 1 : 0], c); if (w) { this.word = w; this.place = Number.isInteger(c.p) && !("k" in c) ? c.p : null; }
+		const w = Words.of(models[this.mm ? 1 : 0], c); if (w) { this.word = w; this.wordG = c.g || 0; this.place = Number.isInteger(c.p) && !("k" in c) ? c.p : null; }
 		if (/^(saveKit|kitSaveAs)$/.test(c.op)) this.savedAt = performance.now();	/* Sync.free */
 		const id = ++this.id, m = this.mm ? Machine.wire(c) : c;
 		return new Promise(ok => { this.results.set(id, ok); this.toDesk([{ ...m, id }]); });

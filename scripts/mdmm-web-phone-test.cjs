@@ -1,7 +1,7 @@
 // The phone version (source/elektron/web/phone) in a real browser with real touches: pads with several fingers, steps, drags,
 // locks, recording, Keep, mix, song, the Monomachine's grid, notes, chords, joystick, both machines at once, a reload.
 //   node scripts/mdmm-web-phone-test.cjs [folder with the pages] [folder for the screenshots]
-// Needs what mdmm-web-page-test.cjs needs. About 45 seconds; exits 1 on a failure.
+// Needs what mdmm-web-page-test.cjs needs. About eight minutes; exits 1 on a failure.
 const { chromium } = require(process.env.MDMM_PLAYWRIGHT || "playwright");
 const path = require("path"),
   fs = require("fs"),
@@ -66,6 +66,13 @@ fs.mkdirSync(SHOTS, { recursive: true });
     });
     await p.waitForTimeout(1200);
     p.cdp = await c.newCDPSession(p);
+    /* the page has one list of tracks: a machine is chosen with one of its tracks */
+    await p.evaluate(() => {
+      window.machTo = (i) => { Tracks.choose(+i, U.ms[+i].tr); paint(); };
+      window.padsTo = () => { Acts.top("seq"); Acts.view("pads"); };
+      window.stepsTo = () => { Acts.top("seq"); Acts.view("steps"); };
+      window.rowsTo = () => { Acts.top("song"); Acts.songTab("rows"); };
+    });
     return p;
   };
   /* a first visit that opens on the Monomachine: the tempo is the Machinedrum's there too */
@@ -104,15 +111,54 @@ fs.mkdirSync(SHOTS, { recursive: true });
     return [r.x + r.width / 2, r.y + r.height / 2, r];
   };
   const tap = async (s) => {
+    await p.locator(s).first().scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
     const [x, y] = await mid(s);
     await p.touchscreen.tap(x, y);
     await w(450);
   };
+  /* a drag from the middle of something, dx and dy in all */
+  const drag = async (s, dx, dy, n = 8, ms = 16) => {
+    const [x, y] = Array.isArray(s) ? s : await mid(s);
+    await T("touchStart", [[x, y]]);
+    for (let i = 1; i <= n; i++) {
+      await T("touchMove", [[x + (dx * i) / n, y + (dy * i) / n]]);
+      await w(ms);
+    }
+    await T("touchEnd", []);
+    await w(400);
+  };
+  const hold = async (s, ms = 600) => {
+    const [x, y] = await mid(s);
+    await T("touchStart", [[x, y]]);
+    await w(ms);
+    await T("touchEnd", []);
+    await w(400);
+  };
   try {
+    ck(
+      "it opens on the Sequencer, with four tabs and no switch",
+      await ev(
+        () =>
+          U.top === "seq" &&
+          document.querySelectorAll(".stp").length === 16 &&
+          document.querySelectorAll("#tabs button").length === 4 &&
+          !document.querySelector('[data-a="mach"],[data-a="sync"]'),
+      ),
+    );
+    ck(
+      "the tracks of both machines are one list: those that play, and Add",
+      await ev(() => {
+        const l = [...document.querySelectorAll(".trk [data-a=track]")].map((e) => e.dataset.v);
+        return l.length < 32 && l.some((k) => k[0] === "0") && l.some((k) => k[0] === "1") && l.join() === Tracks.list.map((x) => x.join(".")).join() && Tracks.list.every(([i, t]) => models[i].marks(t).trig.size) && !!document.querySelector('.trk [data-v="add"]');
+      }),
+      await ev(() => Tracks.list.map((x) => x.join(".")).join()),
+    );
+    await tap('[data-a="view"][data-v="pads"]');
     let a = await mid('.pad[data-t="0"]'),
       k = await mid('.pad[data-t="5"]');
     await T("touchStart", [[a[0], a[1]]]);
-    await w(120);
+    /* the first sound of all: a busy computer's audio thread can still be starting */
+    for (let i = 0; i < 10 && (await ev(() => __level())) <= 0.01; i++) await w(100);
     ck(
       "a pad sounds",
       (await ev(() => __level())) > 0.01,
@@ -147,7 +193,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       S().tr = 0;
       paint();
     });
-    await tap('[data-a="top"][data-v="seq"]');
+    await tap('[data-a="view"][data-v="steps"]');
     const tr = () => ev(() => [...D().marks(S().tr).trig].join());
     const t0 = await tr();
     await tap('[data-g="step"][data-s="2"]');
@@ -171,17 +217,25 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await tap('[data-a="undo"]');
     ck("undo takes the stroke back", (await tr()) === t1, await tr());
     /* sound: drag */
-    const hs = await mid('[data-g="step"][data-s="4"]');
-    await T("touchStart", [[hs[0], hs[1]]]);
-    await w(600);
-    await T("touchEnd", []);
-    await w(400);
+    await hold('[data-g="step"][data-s="4"]');
     ck(
-      "a held step opens in Sound",
-      (await ev(() => U.top + S().at)) === "sound4" && (await tr()) === t1,
+      "a held step has its tools below, and stays as it was",
+      (await ev(() => S().hold === 4 && !!document.querySelector('[data-a="openStep"]'))) && (await tr()) === t1,
     );
+    await tap('[data-g="step"][data-s="8"]');
+    await tap('[data-a="tool"][data-v="accent"]');
+    ck(
+      "a tap adds a step to it, and Accent goes to both",
+      await ev(() => [4, 8].every((x) => D().marks(0).accent.has(x)) && S().also.join() === "8" && !document.querySelector('[data-a="openStep"]')),
+      await ev(() => [...D().marks(0).accent].join()),
+    );
+    await tap('[data-a="undo"]');
+    ck("one Undo takes both accents back", await ev(() => ![4, 8].some((x) => D().marks(0).accent.has(x))));
+    await tap('[data-g="step"][data-s="8"]');
+    await tap('[data-a="openStep"]');
+    ck("Values opens the step in Sound", (await ev(() => U.top + S().at)) === "sound4" && (await tr()) === t1);
     await tap('[data-a="sec"]');
-    const sl = await mid(".val[data-v='k.0.1.4']"),
+    const sl = await mid(".ln[data-v='k.0.1.4']"),
       lockOf = (t, k, i) => ev(([t, k, i]) => D().lockAt(t, k, i), [t, k, i]),
       b0 = await ev(() => D().val(0, 1));
     await T("touchStart", [[sl[0], sl[1]]]);
@@ -197,9 +251,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
       b0 + " > " + (await lockOf(0, 1, 4)),
     );
     await p.screenshot({ path: SHOTS + "phone-step-sound.png" });
-    await tap('[data-a="at"][data-v="4"]');
+    await tap('.stk [data-a="at"][data-v="4"]');
     ck("the same step again: the whole sound", (await ev(() => S().at)) === -1);
-    const v = await mid('.val[data-v="p.0.1"]'),
+    const v = await mid('.ln[data-v="p.0.1"]'),
       v0 = await ev(() => D().val(0, 1));
     await T("touchStart", [[v[0], v[1]]]);
     for (let i = 1; i <= 10; i++) {
@@ -215,7 +269,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       v1 < v0 - 10,
       v0 + " > " + v1 + " LCD: " + lcd.replace(/\n/g, " "),
     );
-    await tap('.val[data-v="p.0.1"]');
+    await tap('.ln[data-v="p.0.1"]');
     ck("a tap opens the exact value", (await ev(() => U.sheet)) === "value");
     await tap('[data-a="nudge"][data-v="10"]');
     ck("+10", (await ev(() => D().val(0, 1))) === Math.min(127, v1 + 10));
@@ -244,6 +298,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     );
     /* locks */
     await tap('[data-a="top"][data-v="seq"]');
+    ck("the held step is let go", await ev(() => S().hold < 0));
     await tap('[data-a="view"][data-v="locks"]');
     await ev(() => D().lock(0, 1, 4, null, mc().gesture()));
     await w(300);
@@ -263,14 +318,18 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await p.screenshot({ path: SHOTS + "phone-locks.png" });
     await tap('.val[data-s="2"]');
     ck("a tap takes the lock away", !(await L()), await L());
+    await tap("#top .hd");
+    ck("the name opens what to lock", (await ev(() => U.page)) === "pick");
+    await p.screenshot({ path: SHOTS + "phone-pick.png" });
     await tap('[data-a="shape"][data-v="up"]');
+    await tap('[data-a="back"]');
     ck(
       "a shape fills the trigs",
       (await L()).split(",").length >= 4,
       await L(),
     );
     /* play, record */
-    await tap('[data-a="top"][data-v="play"]');
+    await tap('[data-a="view"][data-v="pads"]');
     await tap('[data-a="rec"]');
     await tap('[data-a="play"]');
     await w(700);
@@ -278,8 +337,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
       "it plays, the other machine with it",
       await ev(() => models.every((m) => m.playing)),
     );
-    const m0 = await ev(() => [...D().marks(6).trig].length);
-    const pd = await mid('.pad[data-t="6"]');
+    const m0 = await ev(() => [...D().marks(5).trig].length);
+    const pd = await mid('.pad[data-t="5"]');
     for (let i = 0; i < 4; i++) {
       await p.touchscreen.tap(pd[0], pd[1]);
       await w(260);
@@ -287,12 +346,12 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await w(500);
     ck(
       "record writes pads",
-      (await ev(() => [...D().marks(6).trig].length)) > m0,
-      await ev(() => [...D().marks(6).trig].join()),
+      (await ev(() => [...D().marks(5).trig].length)) > m0,
+      await ev(() => [...D().marks(5).trig].join()),
     );
     await tap('[data-a="top"][data-v="sound"]');
-    await tap('[data-a="track"][data-t="0"]');
-    const lr = await mid(".val[data-v='p.0.4']"),
+    await tap('[data-a="track"][data-v="0.0"]');
+    const lr = await mid(".ln[data-v='p.0.4']"),
       r0 = await ev(() => D().val(0, 4));
     await T("touchStart", [[lr[0], lr[1]]]);
     for (let i = 1; i <= 24; i++) {
@@ -314,11 +373,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
             [...(D().locks(0).get(4) || [])].join(" "),
         )),
     );
-    await tap('[data-a="top"][data-v="play"]');
+    await tap('[data-a="top"][data-v="seq"]');
     ck("music sounds", (await ev(() => __level())) > 0.02);
     await tap('[data-a="rec"]');
-    const k0 = await ev(() => [...D().marks(12).trig].length),
-      pk = await mid('.pad[data-t="12"]');
+    const k0 = await ev(() => [...D().marks(1).trig].length),
+      pk = await mid('.pad[data-t="1"]');
     for (let i = 0; i < 3; i++) {
       await p.touchscreen.tap(pk[0], pk[1]);
       await w(300);
@@ -327,8 +386,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await tap(".keep");
     ck(
       "Keep writes them",
-      (await ev(() => [...D().marks(12).trig].length)) > k0,
-      await ev(() => [...D().marks(12).trig].join()),
+      (await ev(() => [...D().marks(1).trig].length)) > k0,
+      await ev(() => [...D().marks(1).trig].join()),
     );
     await tap('[data-a="flag"][data-v="roll"]');
     await T("touchStart", [[pd[0], pd[1]]]);
@@ -337,8 +396,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await tap('[data-a="flag"][data-v="roll"]');
     /* mix */
     await tap('[data-a="top"][data-v="mix"]');
-    const mx = await mid('.val[data-v="l.3"]'),
-      l0 = await ev(() => D().level(3));
+    const mx = await mid('.ln[data-v="0:l.8"]'),
+      l0 = await ev(() => models[0].level(8));
     await T("touchStart", [[mx[0], mx[1]]]);
     for (let i = 1; i <= 8; i++) {
       await T("touchMove", [[mx[0], mx[1] + i * 6]]);
@@ -348,12 +407,26 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await w(300);
     ck(
       "a level is dragged",
-      (await ev(() => D().level(3))) < l0,
-      l0 + " > " + (await ev(() => D().level(3))),
+      (await ev(() => models[0].level(8))) < l0,
+      l0 + " > " + (await ev(() => models[0].level(8))),
     );
+    ck("Mix has every track that is in use, of both machines", await ev(() => document.querySelectorAll("#page .lev .ln").length === Tracks.list.length && !!document.querySelector('[data-v="1:l.0"]')));
+    {
+      const [x, y, box] = await mid('.ln[data-v="1:l.1"]');
+      await p.touchscreen.tap(box.x + 14, y);
+      await w(500);
+      ck("the picture of a line mutes its track", await ev(() => models[1].muted(1) && !U.page));
+      await p.touchscreen.tap(box.x + 14, y);
+      await w(500);
+      await p.touchscreen.tap(x, y);
+      await w(500);
+      ck("its name opens the channel, with that machine's values", await ev(() => !models[1].muted(1) && U.page === "chan" && isMM() && S().tr === 1));
+    }
+    await tap('[data-a="track"][data-v="0.0"]');
     await tap('[data-a="mute"]');
     ck("mute", await ev(() => D().muted(S().tr)));
     await tap('[data-a="mute"]');
+    await tap('[data-a="back"]');
     /* song */
     await tap('[data-a="top"][data-v="song"]');
     await tap('[data-a="pat"][data-v="1"]');
@@ -400,20 +473,21 @@ fs.mkdirSync(SHOTS, { recursive: true });
           D().kitName !== kn &&
           D().kitName === Beats.kitName(0, D().pat, Beats.names[0].name) &&
           U.top === "seq" &&
-          U.sheet === "beat",
+          U.sheet === "beat" &&
+          Tracks.list.map((x) => x.join(".")).join() === "0.0,0.1,0.8,1.0",
         kn,
       ),
       await ev(() => patName(D().pat) + " " + D().kitName),
     );
     await tap('[data-a="top"][data-v="sound"]');
-    await tap(".nm2");
+    await tap("#top .hd");
     ck(
-      "the machine's name opens the machines",
+      "the sound's name opens the sounds",
       (await ev(() => U.sheet)) === "machine",
     );
     {
       const sound = () => ev(() => JSON.stringify(D().K.tracks[S().tr])), was = await sound(), u0 = await ev(() => Undos(U.mach));
-      for (const n of [1, 2]) { await tap(`.snd >> nth=${n}`); await w(300); }
+      for (const n of [1, 2]) { await tap(`#over .snd >> nth=${n}`); await w(300); }
       ck("the sounds of a kind: each tap puts one on the track, the list stays", (await ev(() => U.sheet)) === "machine" && (await sound()) !== was, await ev(() => Lcd.text));
       await tap('[data-a="soundTab"][data-v="machines"]');
       await tap('[data-a="setMachine"] >> nth=3');
@@ -425,7 +499,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       ck("Put back: every value as before", (await sound()) === was && !(await ev(() => U.sheet)) && (await ev(() => Undos(U.mach))) === u0);
     }
     await tap('[data-a="top"][data-v="song"]');
-    await tap('[data-a="page"][data-v="arr"]');
+    await tap('[data-a="songTab"][data-v="rows"]');
     await ev(async () => { if (Song.both && !Song.one) await Song.same(); });
     await w(300);
     await tap(".pats button");
@@ -433,7 +507,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     ck("a tapped pattern is a row, in both songs", await ev(() => Song.one && models.every((d) => d.rows.length > 0)), await ev(() => JSON.stringify(models.map((d) => d.rows.length))));
     const rowNo = await ev(() => S().row);
     await tap(`[data-a="row"][data-v="${rowNo}"]`);
-    const tm = await mid('.sheet .val[data-v="z.stimes"]');
+    const tm = await mid('.sheet .ln[data-v="z.stimes"]');
     await T("touchStart", [[tm[0], tm[1]]]);
     for (let i = 1; i <= 12 && (await ev(() => Song.at(S().row).times)) < 2; i++) {
       await T("touchMove", [[tm[0], tm[1] - i * 3]]);
@@ -499,13 +573,51 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await tap('[data-a="play"]');
     await w(300);
     ck("it stops", !(await ev(() => D().playing)));
+    /* add a track, take it off again */
+    await tap('[data-a="top"][data-v="seq"]');
+    {
+      const list = () => ev(() => Tracks.list.map((x) => x.join(".")).join()), l0 = await list();
+      await tap('.trk [data-v="add"]');
+      await p.screenshot({ path: SHOTS + "phone-add.png" });
+      await tap('#over .md [data-a="addTrack"]');
+      const l1 = await list();
+      ck("Add puts a drum on the list and chooses it", l1.split(",").length === l0.split(",").length + 1 && (await ev(() => U.mach === 0 && !U.sheet)), l0 + " > " + l1);
+      await tap('.trk [data-v="add"]');
+      await tap('#over .mm [data-a="addTrack"]');
+      const l2 = await list();
+      ck("and a synth: the controls are the synth's", l2.split(",").length === l1.split(",").length + 1 && (await ev(() => U.mach === 1 && !!document.querySelector("[data-roll]"))), l2);
+      for (const n of [1, 2]) { await tap('[data-a="menu"]'); await tap('#over [data-a="dropTrack"]'); if (n === 1) await ev((v) => Acts.track(v), l1.split(",").find((x) => !l0.split(",").includes(x))); await w(400); }
+      ck("Remove track takes them off again", (await list()) === l0, await list());
+    }
+    /* what is held has its tools in the row below */
+    await tap('[data-a="view"][data-v="steps"]');
+    await hold('[data-a="track"][data-v="0.1"]');
+    ck("a held track is chosen and has its tools", await ev(() => S().tr === 1 && U.grip && U.grip.kind === "track" && !!document.querySelector('[data-a="gripSolo"]')));
+    await tap('[data-a="gripSolo"]');
+    ck("Solo there plays it alone", await ev(() => Mutes.solo.has("0.1") && Mutes.silent(0, 0) && Mutes.silent(1, 0)));
+    await tap('[data-a="gripSolo"]');
+    await tap('[data-a="gripDone"]');
+    ck("and Done brings the row back", await ev(() => !Mutes.solo.size && !U.grip && !!document.querySelector(".dots")));
+    /* a second bar for both machines, one Undo */
+    {
+      const len = () => ev(() => models.map((d) => d.len).join()), n0 = await len(), k0 = await ev(() => D().marks(1).trig.size);
+      const u0 = await ev(() => Order.list.length);
+      if (await ev(() => !!document.querySelector('[data-a="barAdd"]'))) {
+        await tap('[data-a="barAdd"]');
+        await w(500);
+        ck("a bar more, on both, with what the last one has", (await len()) !== n0 && (await ev(() => D().marks(1).trig.size)) === k0 * 2, n0 + " > " + (await len()));
+        await hold('[data-a="bar"][data-v="1"]');
+        ck("a held bar has its tools", await ev(() => U.grip && U.grip.kind === "bar" && !!document.querySelector('[data-a="stNext"], [data-a="stCopy"]')));
+        await tap('[data-a="gripDone"]');
+        await tap('[data-a="undo"]');
+        await w(500);
+        ck("one Undo takes the bar back on both", (await len()) === n0 && (await ev(() => D().marks(1).trig.size)) === k0, await len());
+      } else ck("a bar can be added", false, n0);
+    }
     /* Monomachine */
-    await tap('[data-a="back"]');
-    await tap('[data-a="mach"][data-v="1"]');
-    await w(600);
-    await ev(() => Acts.top("play"));
-    await w(400);
-    ck("the other machine", await ev(() => isMM() && mc().up));
+    await tap('[data-a="track"][data-v="1.0"]');
+    await tap('[data-a="view"][data-v="pads"]');
+    ck("a synth's track brings the Monomachine's controls", await ev(() => isMM() && mc().up && !!document.querySelector(".grid .cell")));
     const g1 = await mid('.cell[data-d="3"]'),
       g2 = await mid('.cell[data-d="7"]');
     await T("touchStart", [[g1[0], g1[1]]]);
@@ -521,21 +633,19 @@ fs.mkdirSync(SHOTS, { recursive: true });
     );
     await T("touchEnd", []);
     await w(900);
-    await tap('[data-a="track"][data-t="1"]');
-    ck("a tap chooses a track", (await ev(() => S().tr)) === 1);
+    ck("a tap chooses a track", (await ev(() => S().tr)) === 0);
     ck(
       "all tracks are in reach, without scrolling",
       await ev(
         () =>
-          [...document.querySelectorAll(".trk .tk")].length === D().tracks &&
+          [...document.querySelectorAll(".trk .tk")].length === Tracks.list.length + 1 &&
           [...document.querySelectorAll(".trk .tk")].every((e) => {
             const r = e.getBoundingClientRect();
             return r.left >= 0 && r.right <= innerWidth && r.height >= 30;
           }),
       ),
     );
-    await tap('[data-a="track"][data-t="0"]');
-    await tap('[data-a="top"][data-v="seq"]');
+    await tap('[data-a="view"][data-v="steps"]');
     const r = await mid("[data-roll]"),
       nn = () => ev(() => D().notes(S().tr).length),
       q0 = await nn();
@@ -573,10 +683,12 @@ fs.mkdirSync(SHOTS, { recursive: true });
     );
     await tap('[data-a="dropNote"]');
     ck("and deleted", (await nn()) === q0, await nn());
-    await ev(() => Acts.top("play"));
-    await w(300);
+    await tap('[data-a="view"][data-v="pads"]');
+    await tap('[data-a="sheet"][data-v="more"]');
+    await p.screenshot({ path: SHOTS + "phone-more.png" });
     await tap('[data-a="chord"]');
     ck("chords on the track itself, without POLY", await ev(() => S().chord && !D().poly));
+    await tap(".sheet .x");
     const g3 = await mid('.cell[data-d="4"]');
     await T("touchStart", [[g3[0], g3[1]]]);
     await w(250);
@@ -586,16 +698,20 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await ev(() => __level()),
     );
     await T("touchEnd", []);
+    await tap('[data-a="sheet"][data-v="more"]');
     await tap('[data-a="chord"]');
     ck("chords off", !(await ev(() => S().chord)));
-    await tap('[data-a="flag"][data-v="arp"]');
+    await tap('[data-a="arpWay"][data-v="0"]');
+    await tap(".sheet .x");
     await T("touchStart", [
       [g3[0], g3[1]],
       [g1[0], g1[1]],
     ]);
     await w(700);
     await T("touchEnd", []);
-    await tap('[data-a="flag"][data-v="arp"]');
+    ck("the arpeggio is let go with the fingers", await ev(() => S().arp && !Touch.grid.size));
+    await tap('[data-a="sheet"][data-v="more"]');
+    await tap('[data-a="arpOff"]');
     await tap('[data-a="way"][data-v="move"]');
     const xy = await mid(".xy");
     await T("touchStart", [[xy[0], xy[1]]]);
@@ -680,14 +796,15 @@ fs.mkdirSync(SHOTS, { recursive: true });
     ck("swing reads as it was set", (await ev(() => value("w").get())) === 62);
     /* one machine alone */
     await ev(() => {
-      Acts.mach(0);
+      machTo(0);
       Acts.top("mix");
+      Acts.page("master");
       Acts.play();
     });
     await w(1500);
-    await tap('[data-a="quiet"][data-v="1"]');
+    await tap('[data-a="quiet"][data-v="0"]');
     ck(
-      "Mix silences the other machine, which plays on",
+      "Master plays the drums only, and the synths go on",
       await ev(
         () =>
           machines[1].quiet &&
@@ -695,27 +812,24 @@ fs.mkdirSync(SHOTS, { recursive: true });
           models.every((m) => m.playing),
       ),
     );
+    await tap('[data-a="quiet"][data-v="2"]');
+    ck("and both again", await ev(() => machines.every((m) => !m.quiet)));
+    await tap('[data-a="back"]');
     ck(
       "a hit colours the icon only",
       await ev(async () => {
         for (let i = 0; i < 40; i++) {
-          const e = document.querySelector(".val.flash");
-          if (e)
-            return (
-              getComputedStyle(e.querySelector(".f")).backgroundColor ===
-              getComputedStyle(document.querySelector(".val:not(.flash) .f"))
-                .backgroundColor
-            );
+          const e = document.querySelector("#page .ln.hit"),
+            o = document.querySelector("#page .ln:not(.hit):not(.sel)");
+          if (e && o && !e.classList.contains("sel")) return getComputedStyle(e).backgroundColor === getComputedStyle(o).backgroundColor && getComputedStyle(e.querySelector("svg")).color !== getComputedStyle(o.querySelector("svg")).color;
           await new Promise((r) => setTimeout(r, 25));
         }
         return false;
       }),
     );
-    await tap('[data-a="quiet"][data-v="1"]');
     await tap('[data-a="play"]');
     await w(400);
-    await ev(() => Acts.mach(1));
-    /* sync: in Settings, nowhere else */
+    await ev(() => machTo(1));
     ck(
       "no sync key on the page",
       !(await ev(() => document.querySelector('[data-a="sync"]'))),
@@ -723,10 +837,6 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await ev(() => Acts.sheet("global"));
     await w(400);
     await p.screenshot({ path: SHOTS + "phone-settings.png" });
-    await tap('.sheet [data-a="sync"]');
-    ck("Settings switches sync off", !(await ev(() => U.sync)));
-    await tap('.sheet [data-a="sync"]');
-    ck("and on", await ev(() => U.sync));
     await tap(".sheet .x");
     /* both, reload */
     await tap('[data-a="play"]');
@@ -743,6 +853,72 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await tap('[data-a="play"]');
     await w(400);
     ck("both stop", await ev(() => models.every((m) => !m.playing)));
+    /* swipes, one Undo for both machines, the kits of the other one, sideways */
+    {
+      await ev(() => { machTo(0); stepsTo(); Acts.track("0.0"); });
+      await w(500);
+      const at = () => ev(() => U.mach + "." + S().tr), l = await ev(() => Tracks.list.map((x) => x.join("."))), tl = await mid("#top .hd");
+      await drag([tl[0], tl[1]], -90, 0);
+      const second = await at();
+      await drag([tl[0], tl[1]], 90, 0);
+      await drag([tl[0], tl[1]], 90, 0);
+      ck("a swipe over the name goes to the next track, and round to the synths", second === l[1] && (await at()) === l[l.length - 1], second + " " + (await at()));
+      await ev(() => Acts.track("0.0"));
+      await w(300);
+      const p0 = await ev(() => D().pat), lc = await mid("#lcd [data-d=pats]");
+      await drag([lc[0], lc[1]], p0 > 0 ? 90 : -90, 0);
+      await pat(p0 > 0 ? p0 - 1 : 1);
+      ck("a swipe over the display goes to another pattern", await ev((p0) => models.every((d) => d.pat === (p0 > 0 ? p0 - 1 : 1)), p0), p0);
+      await ev((p0) => Sync.pattern(p0, true), p0);
+      await w(1500);
+      await tap('[data-a="top"][data-v="song"]');
+      await tap('[data-a="songTab"][data-v="pats"]');
+      const bk = await ev(() => Pages.bank()), bm = await mid("#page [data-bank]");
+      await drag([bm[0], bm[1] + 4], -120, 0);
+      ck("a swipe over the patterns goes to the next bank", (await ev(() => Pages.bank())) === (bk + 1) % 8);
+      await drag([bm[0], bm[1] + 4], 120, 0);
+      const cur = await ev(() => D().now);
+      await hold(`#page [data-a="pat"][data-v="${cur}"]`);
+      ck("a held pattern has Copy, Paste and Clear, and does not start", await ev((c) => U.grip && U.grip.kind === "pattern" && ["copyPat", "pastePat", "clearPat"].every((a) => document.querySelector(`#page [data-a="${a}"][data-v="${c}"]`)), cur));
+      await tap('[data-a="gripDone"]');
+      /* a step of the drums, a note of the synths, then two Undos and two Redos */
+      const n = () => ev(() => [models[0].marks(0).trig.size, models[1].marks(1).trig.size].join());
+      const n0 = await n();
+      await ev(() => { Acts.track("0.0"); D().mark("trig", 0, 7, !D().marks(0).trig.has(7), mc().gesture()); });
+      await w(500);
+      const n1 = await n();
+      await ev(() => { Acts.track("1.1"); D().setStep(1, 9, { n: [60], a: true, f: true, l: true }, mc().gesture()); });
+      await w(500);
+      const n2 = await n();
+      await tap('[data-a="undo"]'); await w(300);
+      const b1 = await n();
+      await tap('[data-a="undo"]'); await w(300);
+      const b2 = await n();
+      await ev(() => Acts.redo()); await w(500); await ev(() => Acts.redo()); await w(500);
+      const f2 = await n();
+      await tap('[data-a="undo"]'); await tap('[data-a="undo"]'); await w(300);
+      ck("Undo takes back the newest first, on whichever machine, and Redo brings both back", n2 !== n1 && n1 !== n0 && b1 === n1 && b2 === n0 && f2 === n2, [n0, n1, n2, b1, b2, f2].join(" | "));
+      /* kits of the synths while a drum is chosen */
+      await ev(() => { Acts.track("0.0"); U.drawer = "kits"; Acts.sheet("pattern"); });
+      await w(400);
+      await tap('[data-a="kitsOf"][data-v="1"]');
+      const other = await ev(() => document.querySelectorAll('#over [data-a="kitTo"]').length === 16 && U.mach === 1);
+      await tap('.drw [data-a="close"]');
+      ck("the drawer shows the synths' kits, and the drum is still the chosen track", other && (await at()) === "0.0");
+      /* sideways: the steps of all tracks */
+      await p.setViewportSize({ width: 760, height: 360 });
+      await w(700);
+      const c0 = await ev(() => D().marks(0).trig.has(3)), cl = await mid('[data-a="cell"][data-v="0.0.3"]');
+      await p.touchscreen.tap(cl[0], cl[1]);
+      await w(400);
+      ck("sideways: every track's steps, a tap sets one", (await ev(() => D().marks(0).trig.has(3))) === !c0 && (await ev(() => document.querySelectorAll("#page .wide").length === Tracks.list.length)));
+      await p.screenshot({ path: SHOTS + "phone-wide.png" });
+      await ev(() => Acts.undo());
+      await p.setViewportSize({ width: 390, height: 760 });
+      await w(700);
+      ck("and back upright", await ev(() => document.querySelectorAll(".stp, #page .pt16").length === 16));
+      await ev(() => machTo(1));
+    }
     // the Monomachine's track 9: one of the ten our own engine adds; and play right after an edit
     const nine = await p.evaluate(async () => {
       const z = (t) => new Promise((r) => setTimeout(r, t)),
@@ -751,7 +927,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
         mm = models[1],
         m = machines[1],
         t = 8;
-      Acts.mach("1");
+      machTo(1);
       await z(500);
       const first = JSON.stringify(mm.P.tracks[2]),
         model = mm.d.catalogue.machines.find((x) => x.name === "SWAVE-SAW").id;
@@ -792,7 +968,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       ) || JSON.stringify(seen);
       await Acts.play();
       await z(500);
-      Acts.mach(String(was));
+      machTo(String(was));
       await z(400);
       return out;
     });
@@ -835,7 +1011,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     // the Song page with a song of 64 rows
     const song = await p.evaluate(async () => {
       const z = (t) => new Promise((r) => setTimeout(r, t)),
-        back = [U.page, U.top],
+        back = [U.page, U.top, U.song],
         d = D();
       const row = { ...Pages.newRow(0), kind: "pattern", repeats: 3 };
       Object.defineProperty(d, "rows", {
@@ -843,21 +1019,21 @@ fs.mkdirSync(SHOTS, { recursive: true });
         value: Array.from({ length: 64 }, (_, i) => ({ ...row, pattern: i })),
       });
       U.top = "song";
+      U.song = "pats";
       go("");
       await z(600);
-      const r = ["newBeat", "chain", "page"].map((n) =>
+      const r = ["songTab", "newBeat", "chain"].map((n) =>
         document.querySelector(`#page [data-a="${n}"]`).getBoundingClientRect(),
       );
       delete d.rows;
-      [U.page, U.top] = back;
+      [U.page, U.top, U.song] = back;
       go(U.page);
       await z(400);
       return r.map((q) => [Math.round(q.left), Math.round(q.right)]);
     });
     ck(
-      "a long song: New, Chain and Song beside each other, on the screen",
-      song[0][1] - song[0][0] === 52 &&
-        song[1][1] - song[1][0] === 52 &&
+      "a long song: Patterns and Song, New and Chain beside each other, on the screen",
+      song.every(([l, r]) => r - l >= 48) &&
         song[0][1] <= song[1][0] &&
         song[1][1] <= song[2][0] &&
         song[2][1] <= 390,
@@ -1054,7 +1230,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       out["the note roll keeps its place"] =
         document.querySelector("#page [data-roll]").scrollTop === at;
       S().roll0 = null;
-      go("master");
+      Acts.page("master");
       await z(300);
       Acts.route("0.2");
       await z(300);
@@ -1276,7 +1452,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await ev(() => {
         window.__back = [U.page, U.top, U.mach, S().way];
         U.mach = 0;
-        U.top = "play";
+        U.top = "seq";
+        S().view = "pads";
         S().way = "pads";
         S().roll = true;
         go("");
@@ -1418,7 +1595,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await Sync.run({ op: "stop" });
       if (!U.sync) Sync.set(true);
       await Sync.other.sound(); await until(() => machines.every((m) => m.up) && all((d) => !d.playing), 8000);
-      Acts.close(); Acts.mach("0"); Acts.top("mix");
+      Acts.close(); machTo(0); Acts.top("mix");
       // the count-in: both wait a bar, then start together
       const start = [];
       S().rec = true; U.count = true;
@@ -1440,15 +1617,15 @@ fs.mkdirSync(SHOTS, { recursive: true });
       out["on the bar they wait"] = Mutes.wait.size === 2 && silent().every((x) => !x);
       out["and come with it, together"] = await until(() => silent().join("|") === "1|0", 9000) || silent().join("|");
       Acts.onBar(); Mutes.allOn();
-      out["All on"] = await until(() => silent().every((x) => !x), 1500) && document.querySelectorAll('.mk[data-g="mute"]').length > 8;
+      out["All on"] = await until(() => silent().every((x) => !x), 1500) && document.querySelectorAll('.mk[data-g="mute"]').length === Tracks.list.length;
       await Sync.run({ op: "stop" });
       // the channel: the same names in the same order on both
       const names = [];
-      for (const m of ["0", "1"]) { Acts.mach(m); Acts.page("chan"); await z(100); names.push([...document.querySelectorAll("#page .val .n")].map((e) => e.innerText.trim())); }
-      out["one name and one order for a channel's values"] = names[0].join() === "Level,Volume,Pan,Drive,Delay,Reverb" && names[1].join() === "Level,Volume,Pan,Drive,Delay,Reverb,Chorus" || JSON.stringify(names);
+      for (const m of ["0", "1"]) { machTo(m); Acts.page("chan"); await z(100); names.push([...document.querySelectorAll("#page .ln .n")].map((e) => e.innerText.trim())); }
+      out["one name and one order for a channel's values"] = names[0].join() === "Track level,Sound volume,Pan,Drive,Delay,Reverb" && names[1].filter((n) => n !== "Blend").join() === "Track level,Sound volume,Pan,Drive,Delay,Reverb,Chorus" || JSON.stringify(names);
       out["the joystick starts on the low-pass"] = Bend.pair().map((x) => D().name(S().tr, x)).join() === "WDTH,LPQ";
       // one song
-      Acts.mach("0"); Acts.top("song"); Acts.page("arr"); await z(100);
+      machTo(0); Acts.top("song"); Acts.songTab("rows"); await z(100);
       if (!Song.one) await Song.same(true);
       await Acts.songClear(); await until(() => all((d) => !d.rows.length), 1500);
       const u = [0, 1].map(Undos);
@@ -1477,36 +1654,36 @@ fs.mkdirSync(SHOTS, { recursive: true });
       await Acts.songTo(String(at1)); await Song.same(true);
       // the words
       const words = [];
-      for (const m of ["0", "1"]) for (const t of ["play", "seq", "sound", "mix", "song"]) { Acts.mach(m); Acts.top(t); await z(60); words.push(document.querySelector("#app").innerText, ...[...document.querySelectorAll("#app [aria-label]")].map((e) => e.getAttribute("aria-label"))); for (const x of ["pattern", "machine", "files", "global"]) { Acts.sheet(x); await z(60); words.push(document.querySelector("#app").innerText); Acts.close(); } }
+      for (const m of ["0", "1"]) for (const t of ["seq", "sound", "mix", "song"]) { machTo(m); Acts.top(t); await z(60); words.push(document.querySelector("#app").innerText, ...[...document.querySelectorAll("#app [aria-label]")].map((e) => e.getAttribute("aria-label"))); for (const x of ["pattern", "machine", "files", "global"]) { Acts.sheet(x); await z(60); words.push(document.querySelector("#app").innerText); Acts.close(); } }
       const odd = words.join("\n").match(/0x[0-9A-F]{2}|NOT VERIFIED|plug-in/i);
       out["no page speaks of plug-ins, codes or what is not verified"] = !odd || odd[0];
       out["a desk's long note fits the display"] = Words.short("Chained: the machine plays them in this order from the pattern end, and loops").length <= 46 && Words.short("Bank A (SysEx 0x59). The plug-in waits") === "Bank A" || Words.short("Bank A (SysEx 0x59). The plug-in waits");
       // the small points of the journey review
-      Acts.close(); Acts.mach("0"); Acts.top("seq"); await z(150);
+      Acts.close(); machTo(0); Acts.top("seq"); await z(150);
       {
         const p = Array.from({ length: 128 }, (_, n) => n).find((n) => all((d) => d.pattern(n) && d.empty(n))), k0 = Beats.freeKit(0), kept = models[0].kitOf(p), empty = models[1].empty;
         models[0].d.patterns[p].kit = k0; models[1].empty = function (n) { return n === p ? false : empty.call(this, n); };
         out["a kit whose pattern has steps on the other machine only is not free"] = Beats.freeKit(0) !== k0; delete models[1].empty; models[0].d.patterns[p].kit = kept;
       }
       out["a mark on many steps is said"] = StepWords.many("accent", 8, true) === "ACCENT ON 8 STEPS" && StepWords.many("accent", 8, false) === "ACCENT OFF 8 STEPS" && StepWords.many("trig", 8, true) === "8 STEPS ON" && StepWords.one("slide", 5, true) === "SLIDE 6 ON";
-      Acts.tool("swing"); await z(60); out["Swing shows its amount in its key"] = / %/.test(document.querySelector('#page [data-a="tool"][data-v="swing"]').innerText); Acts.tool("trig");
+      { S().hold = 0; S().also = []; const had = D().marks(S().tr).swing.has(0); Acts.tool("swing"); await z(60); const a = Lcd.text; Acts.tool("swing"); await z(300); out["Swing says its amount, and where to change it"] = /^SWING \d+ %. MORE OR LESS: TAP THE TEMPO$/.test(had ? Lcd.text : a) || JSON.stringify([a, Lcd.text]); Acts.toolDone(); await z(100); }
       Acts.openStep(0); await z(60); Acts.at("-1"); await z(60); out["Done on a step goes back to the steps"] = U.top === "seq";
       Acts.edit("pattern"); await z(60); say("COPIED"); out["an open sheet shows what the display says"] = document.querySelector("#over .msg").innerText === "COPIED"; Acts.close();
       Acts.top("song"); await z(60); S().chain = null;
       { Acts.chain(); Acts.pat("0"); Acts.pat("0"); const l = [...S().chain]; Acts.pat("16"); out["a chain takes each pattern once and one bank"] = l.join() === "0" && S().chain.join() === "0"; S().chain = null; }
-      Acts.page("arr"); S().row = 0; U.sheet = "row"; paint(); Acts.rowGrid(); await z(60);
+      Acts.songTab("rows"); S().row = 0; U.sheet = "row"; paint(); Acts.rowGrid(); await z(60);
       { const was = Pages.rowPattern(), to = was === 1 ? 0 : 1; document.querySelector(`#over [data-a="rowTo"][data-v="${to}"]`).click(); out["a song row's pattern is chosen in the grid"] = await until(() => Pages.rowPattern() === to, 2000) && U.sheet === "row" && Song.one; }
-      Acts.close(); Acts.mach("1"); Acts.top("seq"); await z(200);
+      Acts.close(); machTo(1); Acts.top("seq"); await z(200);
       let shown = !!document.querySelector(".roll .rn");
-      for (const t of [0, 1]) { Acts.track(t); await z(200); const r = document.querySelector("#page [data-roll]"), b = r.getBoundingClientRect(), l = D().notes(t); if (l.length && !l.some((q) => { const x = 46 + q.s * 30 - r.scrollLeft, y = (Pages.TOP - q.n) * 28 - r.scrollTop; return x >= 0 && x < b.width && y > -28 && y < b.height; })) shown = false; }
+      for (const t of [0, 1]) { Acts.track("1." + t); await z(200); const r = document.querySelector("#page [data-roll]"), b = r.getBoundingClientRect(), l = D().notes(t); if (l.length && !l.some((q) => { const x = Pages.KEYS + q.s * Pages.SW - r.scrollLeft, y = (Pages.TOP - q.n) * 28 - r.scrollTop; return x >= 0 && x < b.width && y > -28 && y < b.height; })) shown = false; }
       out["the roll shows notes of the track, and counts the steps"] = shown;
       Acts.sheet("machine"); Acts.soundTab("machines"); await z(100);
       out["the Monomachine's machines say what they are"] = /Noise/.test(document.querySelector("#over").innerText); Acts.close();
       // levels in Mix, what stands apart, a track without a sound, sound as a file
-      Acts.mach("0"); Acts.top("mix"); Acts.mixTab("levels"); await Sync.run({ op: "play", force: true });
+      machTo(0); Acts.top("mix"); Acts.mixTab("levels"); await Sync.run({ op: "play", force: true });
       out["Mix shows how loud a track is"] = await until(() => [...document.querySelectorAll("#page [data-mt]")].some((e) => +e.style.getPropertyValue("--l") > .3), 6000);
-      Acts.top("play"); await z(300);
-      out["and asks for nothing once it is left"] = Meters.who === -1;
+      padsTo(); await z(300);
+      out["and asks for nothing once it is left"] = !Meters.on;
       out["value names in full"] = /[a-z] /.test(models[1].full(0, 8 + 4) + " ") && models[1].full(0, 9) === "Hold time" || models[1].full(0, 9);
       { const o = { ...Wav.o }; Acts.sheet("wav"); Acts.wavWhat("pattern"); Acts.wavTimes("1"); Acts.wavApart("0"); await Acts.wavMake() ; await until(() => !Wav.at, 60000); await z(50);
         const f = Wav.made && Wav.made[0]; out["the pattern as a WAV while it plays"] = !!f && /BPM\.wav$/.test(f.name) && f.bytes.length > 1e5 && D().playing && !!document.querySelector('#over [data-a="wavShare"]') || Wav.bad || "none";
@@ -1518,12 +1695,12 @@ fs.mkdirSync(SHOTS, { recursive: true });
         const on = !!document.querySelector("#tabs .so") && machines[1].quiet && Mutes.silent(0, 1) && !models[0].muted(1) && !Mutes.silent(0, 0); Acts.top("mix"); Acts.soloKey(); await z(900);
         out["a solo stays while its sound is shaped, and ends with its key"] = on && !Mutes.solo.size && !machines[1].quiet && !models[0].muted(1) && !document.querySelector("#tabs .so") && !models[1].muted(0) || JSON.stringify([on, before]); Acts.mixTab("levels"); }
       { const list = (f) => Array.from({ length: 16 }, (_, t) => t).filter(f).join(), own = () => list((t) => models[0].muted(t)), dead = () => list((t) => Mutes.silent(0, t)), rest = list((t) => t > 0);
-        Acts.soloKey(); Mutes.alone("0.0", true); await z(800); Acts.muteT("2"); await z(900);
+        Acts.soloKey(); Mutes.alone("0.0", true); await z(800); Acts.muteT("0.2"); await z(900);
         out["M under a solo changes only the own mutes"] = own() === "2" && dead() === rest || JSON.stringify([own(), dead()]);
         const kept = machines[0].kept.setup.solo; out["the project has the solo as the computer's page writes it"] = !!kept && kept.tracks.join() === "0" || JSON.stringify(kept || null);
         await models[0].mute(5, true); await z(800); out["a mute that a song's row brings leaves the solo alone"] = own() === "2,5" && dead() === rest; await models[0].mute(5, false);
-        { const dim = [], dark = (q) => document.querySelectorAll("#page " + q).length, k = Mutes.solo.size; for (const m of ["0", "1"]) { Acts.mach(m); await z(200); Acts.top("play"); S().way = "pads"; paint(); await z(60); dim.push(m === "0" ? dark(".pad.mute") : 15); Acts.top("seq"); await z(60); dim.push(dark(".tk.mute")); Acts.top("mix"); Acts.mixTab("levels"); await z(60); dim.push(dark(".val.grey")); }
-          Acts.mach("0"); await z(200); out["what a solo silences looks silent on Play, in the Sequencer and in Mix"] = k === 1 && dim.join() === "15,15,15,15,16,16" || JSON.stringify([k, dim]); Acts.mixTab("mutes"); }
+        { const dim = [], dark = (q) => document.querySelectorAll("#page " + q).length, k = Mutes.solo.size; for (const m of ["0", "1"]) { machTo(m); await z(200); padsTo(); S().way = "pads"; paint(); await z(60); if (m === "0") dim.push(dark(".pad.mute")); Acts.top("seq"); await z(60); dim.push(dark(".tk.mute")); Acts.top("mix"); Acts.mixTab("levels"); await z(60); dim.push(dark(".lev .off")); }
+          machTo(0); await z(200); out["what a solo silences looks silent on Play, in the Sequencer and in Mix"] = (() => { const n = Tracks.list.length - 1; return k === 1 && dim.join() === [Tracks.of(0).length - 1, n, n, n, n].join(); })() || JSON.stringify([k, dim]); Acts.mixTab("mutes"); }
         Mutes.forget(); await z(300); Mutes.take(machines[0], { tracks: [0] }); await z(300); out["a project's solo is taken up"] = U.soloKey && machines[1].quiet && dead() === rest;
         Acts.soloKey(); await z(900); out["and leaves its own mutes"] = own() === "2" && dead() === "2" && !machines[1].quiet; await models[0].mute(2, false); await z(300); }
       { for (let t = 6; t < 16; t++) await models[1].mute(t, true); await z(800); Acts.allOn(); await z(900);
@@ -1535,7 +1712,6 @@ fs.mkdirSync(SHOTS, { recursive: true });
       { const l = D().machine; D().machine = () => "GND-EMPTY"; D().noteOn(6, 1, 48); out["a track without a sound says so"] = Lcd.text === "NO SOUND ON TRACK 7. TAP SOUND" || Lcd.text; delete D().machine; }
       { U.sync = false; const p = D().now === 2 ? 1 : 2; D().picked = { p: D().now, at: 0 }; const t = models[1].now; await mc().send({ op: "selectPattern", p, force: true }).catch(() => 0); await until(() => D().now === p, 3000); U.sync = true; paint(); await z(2600);
         out["machines on different patterns are named"] = models[0].now === models[1].now || /^MD \w\d\d {2}MM/.test(Apart.text) || JSON.stringify([Apart.text, models.map((d) => [d.now, d.chosen, d.ahead])]); D().picked = null; }
-      Acts.top("seq"); Acts.tool("trig"); await z(700); { const at = () => [...document.querySelectorAll('#page [data-a="tool"]')].map((e) => Math.round(e.getBoundingClientRect().left)).join(); const a = at(); Acts.tool("swing"); await z(200); out["Swing leaves the other tools where they are"] = a === at(); Acts.tool("swing"); await z(60); out["tapped again it opens its amount"] = U.sheet === "value" && U.val === "w"; Acts.close(); Acts.tool("trig"); }
       { await transport(false); const was = models.map((d) => d.d.patterns[0].length); await machines[0].send({ op: "length", p: 0, v: 16 }); await machines[1].send({ op: "length", p: 0, v: 64 });
         for (const m of machines) for (const p of [20, 21]) await m.send({ op: "length", p, v: 16 });
         await Sync.pattern(1, true); await until(() => all((d) => d.now === 1), 2000); await Sync.pattern(0, true); await until(() => all((d) => d.now === 0), 2000); const kept = machines.map((m) => m.keptPattern(0)).join(); out["the chosen pattern is kept at once"] = kept === "0,0" || kept;
@@ -1545,9 +1721,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
         const again = async () => { await transport(true); const from = models.map((d) => d.now).join(); return from === "20,20" && await until(() => all((d) => d.chain && d.playing && d.now === 21), 5000) && await until(() => all((d) => d.now === 20), 5000) || JSON.stringify([from, models.map((d) => [d.now, d.chain, d.playing])]); };
         await z(1900); await transport(false); await z(500); out["Play after Stop starts the chain again on both"] = await again();
         const at = []; for (let i = 0; i < 3; i++) { const p = 21 - (i & 1); await until(() => models[0].now === p, 4000); const t = performance.now(); await until(() => models[1].now === p, 4000); at.push(Math.round(performance.now() - t)); } out["the Monomachine's number comes with the pattern"] = at.every((t) => t < 700) || at.join();
-        await Sync.pattern(0, true); await until(() => all((d) => d.now === 0), 9000); await z(600); S().chain = [20, 21]; Acts.top("song"); Acts.chain(); await z(250);
-        const seen = []; for (const m of ["0", "1"]) { Acts.mach(m); S().bank = 1; paint(); await z(60); seen.push([...document.querySelectorAll("#page .or")].map((e) => e.textContent).join(""), !!document.querySelector('#page [data-a="chain"].on')); } out["a waiting chain shows on both sides"] = !!Sync.wait && seen.join() === "12,true,12,true" || JSON.stringify([!!Sync.wait, seen]);
-        await transport(false); await z(400); out["Play after a Stop while the chain waits starts it on both"] = await again(); Acts.mach("0");
+        await Sync.pattern(0, true); await until(() => all((d) => d.now === 0), 9000); await z(600); S().chain = [20, 21]; Acts.top("song"); Acts.songTab("pats"); Acts.chain(); await z(250);
+        const seen = []; for (const m of ["0", "1"]) { machTo(m); S().bank = 1; paint(); await z(60); seen.push([...document.querySelectorAll("#page .or")].map((e) => e.textContent).join(""), !!document.querySelector('#page [data-a="chain"].lit')); } out["a waiting chain shows on both sides"] = !!Sync.wait && seen.join() === "12,true,12,true" || JSON.stringify([!!Sync.wait, seen]);
+        await transport(false); await z(400); out["Play after a Stop while the chain waits starts it on both"] = await again(); machTo(0);
         await transport(false); await Song.mode(false); await z(300); const off = models.map((d) => !d.chain); if (!D().rows.length) await Song.add(0);
         S().chain = [20, 21]; Acts.chain(); await until(() => all((d) => d.chain && d.playing), 4000); await transport(false); await z(300); await Song.mode(true); await until(() => all((d) => d.songMode), 2000); await Song.mode(false); await z(500);
         off.push(...models.map((d) => !d.chain && !d.songMode)); out["Loop the pattern ends a chain on both, also behind a song"] = off.every(Boolean) || off.join();
@@ -1556,7 +1732,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
         await Sync.unchain(); for (const [i, m] of machines.entries()) await m.send({ op: "length", p: 0, v: was[i] }); await Sync.pattern(0, true); await z(500); }
       /* Undo while recording: a step for each round, and never out of the take */
       for (const i of [0, 1]) {
-        Acts.mach(String(i)); await z(300); await transport(false); const d = models[i], was = d.d.patterns[0].length; for (const m of machines) await m.send({ op: "length", p: 0, v: 16 }); await Sync.pattern(0, true); await z(300);
+        machTo(String(i)); await z(300); await transport(false); const d = models[i], was = d.d.patterns[0].length; for (const m of machines) await m.send({ op: "length", p: 0, v: 16 }); await Sync.pattern(0, true); await z(300);
         const T = Array.from({ length: 16 }, (_, t) => t).filter((t) => !d.marks(t).trig.size).slice(0, 3), has = () => T.map((t) => d.marks(t).trig.size).join(), start = has(); S().rec = true; U.count = U.first = false; const u0 = Undos(i);
         const put = (t) => i ? d.putNote(t, nearStep().s, [48], 1, Take.id()) : hit(t, .5), stepIs = (n) => until(() => d.playing && d.step === n, 4000);
         await transport(true, true); await stepIs(3); put(T[0]); await stepIs(6); put(T[0]);
@@ -1567,27 +1743,30 @@ fs.mkdirSync(SHOTS, { recursive: true });
         put(T[0]); await z(400); const one = Undos(i) - u0; S().rec = false; Take.watch(); Acts.undo(); await z(400); out[`after it Undo goes on, ${NAMES[i]}`] = one === 1 && has() === start && !machines[i].taking || JSON.stringify([one, has()]);
         await transport(false); for (const m of machines) await m.send({ op: "length", p: 0, v: was }); await z(200);
       }
-      { Acts.mach("0"); await z(300); const d = models[0], was = d.d.patterns[0].length; for (const m of machines) await m.send({ op: "length", p: 0, v: 16 }); await Sync.pattern(0, true); await z(300);
+      { machTo(0); await z(300); const d = models[0], was = d.d.patterns[0].length; for (const m of machines) await m.send({ op: "length", p: 0, v: 16 }); await Sync.pattern(0, true); await z(300);
         const t = Array.from({ length: 16 }, (_, x) => x).find((x) => !d.marks(x).trig.size), g = mc().gesture(); for (const s of [0, 4, 8, 12]) d.mark("trig", t, s, true, g); S().tr = t; S().rec = true; await z(300);
         const u0 = Undos(0), el = document.createElement("i"); await transport(true, true); await until(() => d.playing && d.step === 10, 4000); const p = G.erase.down({}, el); await z(2600); G.erase.up({}, p); await z(300);
         const left = d.marks(t).trig.size, n = Undos(0) - u0; Acts.undo(); await z(500); out["one press of Erase is one Undo, over the end of a round too"] = left === 0 && n === 1 && d.marks(t).trig.size === 4 || JSON.stringify([left, n, d.marks(t).trig.size]);
         await transport(false); S().rec = false; Take.watch(); await Sync.pattern(1, true); await until(() => all((x) => x.now === 1), 3000); await z(300); Acts.undo(); await z(400); const far = Lcd.text; Acts.redo(); await z(400); out["Undo names a pattern that isn't on the screen"] = /^UNDONE IN A01: /.test(far) && /^AGAIN IN A01: /.test(Lcd.text) || JSON.stringify([far, Lcd.text]);
         await Sync.pattern(0, true); for (const m of machines) await m.send({ op: "length", p: 0, v: was }); await z(300); }
-      { const look = async (i) => { Acts.mach(String(i)); await z(80); return [document.querySelector("#app").classList.contains("lt"), getComputedStyle(document.querySelector("#app")).backgroundColor].join(); };
-        const DK = "false,rgb(25, 26, 25)", LT = "true,rgb(217, 218, 214)", had = Look.names.map(([k]) => localStorage.getItem(k)); Look.names.forEach(([k]) => localStorage.removeItem(k)); Look.load(); paint();
+      { const look = async (i) => { machTo(String(i)); await z(80); return [document.querySelector("#app").classList.contains("lt"), getComputedStyle(document.querySelector("#app")).backgroundColor].join(); };
+        const DK = "false,rgb(25, 26, 25)", LT = "true,rgb(220, 221, 217)", had = Look.names.map(([k]) => localStorage.getItem(k)); Look.names.forEach(([k]) => localStorage.removeItem(k)); Look.load(); paint();
         const first = [await look(0), await look(1)].join("|"); document.querySelector('#top [data-a="look"]').click(); const dark = [await look(0), await look(1), localStorage.getItem("mddesk.plate"), localStorage.getItem("mmeditor.plate")].join("|"); document.querySelector('#top [data-a="look"]').click(); Look.now = [null, null]; Look.load(); const light = [await look(0), await look(1), localStorage.getItem("mddesk.plate"), localStorage.getItem("mmeditor.plate")].join("|");
-        out["one key makes both machines dark or light, and it is remembered"] = first === DK + "|" + LT && dark === [DK, DK, "mk2", "mk2d"].join("|") && light === [LT, LT, "mk1", "mk2"].join("|") || JSON.stringify([first, dark, light]);
+        out["one key makes both machines dark or light, and it is remembered"] = first === LT + "|" + LT && dark === [DK, DK, "mk2", "mk2d"].join("|") && light === [LT, LT, "mk1", "mk2"].join("|") || JSON.stringify([first, dark, light]);
         Look.names.forEach(([k], i) => had[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, had[i])); Look.load(); paint(); }
       /* the Monomachine's two sounds (phoneLayers.js) */
-      { Acts.mach("1"); Acts.close(); Acts.top("sound"); await z(100); const d = D(), t = S().tr, was = Layers.data(), u = Undos(1), find = (n) => Layers.list.find((s) => s.name === n), back = async () => { while (Undos(1) > u) { mc().send({ op: "undo" }); const n = Undos(1); for (let i = 0; i < 50 && Undos(1) === n; i++) await z(20); } };
+      { machTo(1); Acts.close(); Acts.top("sound"); await z(100); const d = D(), t = S().tr, was = Layers.data(), u = Undos(1), find = (n) => Layers.list.find((s) => s.name === n), back = async () => { while (Undos(1) > u) { mc().send({ op: "undo" }); const n = Undos(1); for (let i = 0; i < 50 && Undos(1) === n; i++) await z(20); } };
         await Layers.choose(find("SLOW HARBOUR")); await Layers.choose(find("TIDE CLOCK")); await z(200); const [now, u1] = [Layers.now(""), Undos(1)];
         out["a finished sound sets both sounds, is known by its values, and two tries are one step"] = now.same && now.x.name === "TIDE CLOCK" && Layers.on() && u1 === u + 1 || JSON.stringify([now, u1 - u]);
         d.set(16 + t, 57, 100, mc().gesture()); mc().flush(); await z(250); const a = Layers.data().slice(0, 114); Acts.side("b"); await Layers.step(1); await z(200);
         out["BLEND is kept, B changes alone and the name says it"] = d.val(16 + t, 57) === 100 && Layers.data().slice(0, 114) === a && Layers.t === 16 + t && Layers.label("").name !== "TIDE CLOCK" && !Layers.label("b").changed || JSON.stringify([d.val(16 + t, 57), Layers.t, Layers.label("")]);
         const v = d.val(16 + t, 63); Acts.side(""); await Acts.overRoll(); await z(200); out["the dice leaves the voices"] = d.val(16 + t, 63) === v; await back(); await z(200);
         out["and all of it can be undone"] = Layers.data() === was;
+        await Layers.choose(find("SLOW HARBOUR")); await z(200); const kept = Layers.data(), k = Undos(1); Acts.sheet("machine"); await Layers.choose(find("TIDE CLOCK")); await z(200); await Acts.soundBack(); await z(300);
+        out["Put back leaves no empty step"] = Layers.data() === kept && Undos(1) === k || JSON.stringify([Layers.data() === kept, Undos(1) - k]); Acts.close(); Acts.sheet("machine"); await Layers.choose(find("TIDE CLOCK")); d.set(16 + t, 57, 9, mc().gesture()); mc().flush(); await z(250); await Acts.soundBack(); await z(300);
+        out["also after another change it brings the sound back"] = Layers.data() === kept; Acts.close(); await back(); await z(200);
         const T = 11, n0 = Undos(1); d.putNote(T, 0, [48, 52, 55], 4, mc().gesture()); await z(400); out["a written chord gets its voices, in one step"] = d.val(16 + T, 63) === 2 && d.notes(T).length === 3 && Undos(1) === n0 + 1 || JSON.stringify([d.val(16 + T, 63), Undos(1) - n0]); await back(); }
-      Acts.mach("0"); Acts.top("play");
+      machTo(0); padsTo();
       return out;
     });
     for (const [n, ok] of Object.entries(news)) ck(n, ok === true, ok === true ? "" : ok);
