@@ -529,7 +529,6 @@
 		add("zoom-in", "Larger", () => zoomBy(1));
 		add("zoom-out", "Smaller", () => zoomBy(-1));
 		add("zoom-fit", "Fit the window", () => zoomBy(0));
-		if (original && W.notice) { line(); items.push({ kind: "note", label: W.notice }); }
 		page({ type: "editorMenu", menu: 1, title: `${W.name} Editor, browser version ${W.edition || W.version}`, items });
 	}
 
