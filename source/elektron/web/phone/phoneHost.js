@@ -144,7 +144,7 @@ class Machine {
 		const k = await Store.get(this.key);
 		if (k) Object.assign(this.kept, k);
 		if (!this.kept.on) this.kept.setup = this.kept.state = null;
-		else { const j = await Store.get(this.key + " journal"); if (j && j.base === (this.kept.at || 0)) this.back = j; }	/* another page (the computer's) may have kept its own work since */
+		else { const j = await Store.get(this.key + " journal"); if (j && j.base === (this.kept.at || 0)) this.back = j; const p = this.keptPattern(Math.max(this.kept.at || 0, this.back && this.back.at || 0)); if (p != null) this.back = { docs: [], ...this.back, pat: p }; }	/* another page (the computer's) may have kept its own work since */
 		const module = await Wasm.module();
 		const m = await createMdmm({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(module, imports).then(i => done(i, module)); return {}; } });
 		if (this.original) { const d = new Uint8Array(this.original); m.HEAPU8.set(d, m._mdmm_in(d.length)); m._mdmm_original(d.length); }	/* the sound sets of a new beat */
@@ -228,7 +228,7 @@ class Machine {
 				const was = D.machine && D.machine.history ? D.machine.history.undoCount : 0, is = m.doc.history ? m.doc.history.undoCount : 0;
 				if (is > was && this.word) { this.labels[is] = this.word; this.word = null; }	/* a step more: that command's */
 			}
-				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current && this.kept.on) { this.journal.set("pat", { kind: "pat", asked: false }); this.journalSoon(); }	/* the chosen pattern is kept too, on its own */
+				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current && this.kept.on) { this.keepPattern(m.doc.pattern.current); this.journal.set("pat", { kind: "pat", asked: false }); this.journalSoon(); }	/* the chosen pattern is kept too, on its own */
 				D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
 			case "catalogue": D.catalogue = m.doc; break;
 			case "samples": D.samples = m.doc; break;
@@ -331,10 +331,13 @@ class Machine {
 	writeJournal() {
 		clearTimeout(this.journalTimer); this.journalTimer = 0;
 		const p = this.docs.machine && this.docs.machine.pattern;
-		Store.put(this.key + " journal", this.journal.size ? { docs: [...this.journal.values()].filter(e => e.kind !== "pat").map(({ kind, slot, doc }) => ({ kind, slot, doc })), pat: p ? p.current : null, base: this.kept.at || 0 } : null);
+		Store.put(this.key + " journal", this.journal.size ? { docs: [...this.journal.values()].filter(e => e.kind !== "pat").map(({ kind, slot, doc }) => ({ kind, slot, doc })), pat: p ? p.current : null, at: Date.now(), base: this.kept.at || 0 } : null);
 		if (this.journal.size) this.keptAt = Date.now();
 	}
-	dropJournal() { this.journal.clear(); this.back = null; if (this.key) this.writeJournal(); }
+	/* the chosen pattern by itself, at once: the store takes longer than a tab has that goes to another address */
+	keepPattern(p) { try { if (p == null) localStorage.removeItem(this.key + " pattern"); else localStorage.setItem(this.key + " pattern", JSON.stringify({ p, at: Date.now() })); } catch (_) { /* none here */ } }
+	keptPattern(after) { try { const q = JSON.parse(localStorage.getItem(this.key + " pattern")); return q && q.at > after ? q.p : null; } catch (_) { return null; } }
+	dropJournal() { this.journal.clear(); this.back = null; if (this.key) this.keepPattern(null); if (this.key) this.writeJournal(); }
 	async bringBack() {
 		const { docs, pat } = this.back, D = this.docs, wait = async ok => { for (let i = 0; i < 400 && !ok(); i++) await new Promise(r => setTimeout(r, 100)); return ok(); }; this.back = null;
 		if (!await wait(() => this.up && D.machine)) return;

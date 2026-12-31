@@ -148,6 +148,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
   (`Machine.noteChange`), and back in with `set` after a forced end. It belongs to one kept state (`base`) and is dropped with another.
   A change of the chosen pattern goes in too (`pat`), also when no document changed. A page that is hidden writes it at once.
+  The pattern alone also goes to `localStorage` at once (`keepPattern`), for a tab that is closed; the newest of the two counts.
 - What the pages say and mark: a sheet over the display repeats the display's line in its head; a dot means a kit that is not
   saved; red lines mark tracks and bars with steps; "MD A03  MM A01" stands in the display while the machines differ. Full
   value names come from `ValueNames` (shared with the desktop pages) where it is loaded, else the short ones.
@@ -161,9 +162,9 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - Export as WAV (`Wav` in `phoneFiles.js`): a sheet in Files on `page/mdmmRender.js`. It goes on while the sheet is closed. The ready
   file waits for a tap, because an iPhone opens its share sheet only on one. `Wav.old`: the beat is another one than in
   the ready file; the sheet says so. The Solo key's solo stays on other pages (an S on
-  the Mix tab) and in the project, as the computer's page keeps it (`soloSet`, `setup.solo`). A machine without a solo track is
-  silenced at its output (`hush`), so its own mutes stay. A song's row brings its mutes: they become the own ones, and the solo is
-  laid over them a moment after the row's first step (`Mutes.row`).
+  the Mix tab) and in the project, as the computer's page keeps it (`soloSet`, `setup.solo`). Our
+  engine keeps the solo beside the mutes, so the page changes no mute for it and a song's row can't break it. A machine without a solo
+  track is silenced at its output (`hush`).
 - As an app: Safari on an iPhone gives a page the whole screen only from the home screen (Share, Add to Home Screen), where it keeps
   its own work, apart from Safari's. The icon and the tags are in the page; no manifest is needed. To start **without a network** a site
   serves `phone-sw.js` beside the page, puts `<meta name="mdmm-offline" content="1">` in its head, and allows it in its policy

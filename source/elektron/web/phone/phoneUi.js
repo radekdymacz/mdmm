@@ -171,7 +171,7 @@ ${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="E
 /* ---------- what moves with the music ---------- */
 let lastStep = -1, stepAt = 0;
 function live(again) {
-	Meters.want(); Mutes.watch();
+	Meters.want();
 	const d = D(), st = d.step, s = S();
 	if (!Lcd.text) {
 		const ps = $("#lcd .ps"), t = st < 0 ? "--.--" : String((st >> 4) + 1).padStart(2, "0") + "." + String((st & 15) + 1).padStart(2, "0");
@@ -215,20 +215,20 @@ function rolling(run) {
 /* a new step: the tracks that play on it light up */
 function onStep(m, t) {
 	const i = machines.indexOf(m), d = models[i];
-	Sync.row(d, t.playing && d.songMode ? t.songRow : -1); Mutes.row(i, t.playing && d.songMode ? t.songRow : -1);
+	Sync.row(d, t.playing && d.songMode ? t.songRow : -1);
 	const st = t.playing ? t.step : -1;
 	if (m.wasStep === st && m.wasOn === t.playing) return;
 	if (m.wasOn !== t.playing) paint();
 	m.wasStep = st; m.wasOn = t.playing; m.stepAt = performance.now(); beat(m, d, st);
 	Sync.step(); Mutes.step(i, st);
-	if (st >= 0 && d.ready && !Mutes.out(i)) for (const e of $$(`#page .mk[data-m="${i}"]`)) if (d.marks(+e.dataset.mt).trig.has(st) && !d.muted(+e.dataset.mt)) flash(e);
+	if (st >= 0 && d.ready) for (const e of $$(`#page .mk[data-m="${i}"]`)) if (d.marks(+e.dataset.mt).trig.has(st) && !Mutes.silent(i, +e.dataset.mt)) flash(e);
 	if (i !== U.mach) return;
 	Time.step(st); Song.tick(d, t);
 	live();
 	if (st < 0 || !d.ready || Mutes.out(i)) return;
 	for (const e of $$("#page .pad[data-t], #page .top2 [data-t], #page .tk, #page .val[data-lev], #top .who")) {
 		const tr = +(e.dataset.t ?? e.dataset.lev ?? S().tr);
-		if (d.marks(tr).trig.has(st) && !d.muted(tr)) flash(e);
+		if (d.marks(tr).trig.has(st) && !Mutes.silent(i, tr)) flash(e);
 	}
 }
 function flash(e) {

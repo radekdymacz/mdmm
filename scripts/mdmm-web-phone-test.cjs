@@ -1515,16 +1515,15 @@ fs.mkdirSync(SHOTS, { recursive: true });
       { Acts.sheet("wav"); Acts.wavWhat("pattern"); await Wav.make(); await z(50); const fresh = !Wav.old, key = () => document.querySelector("#over .keys .on").dataset.a, a = key(); D().mark("trig", 3, 1, true); await until(() => Wav.old, 3000); paint(); await z(60);
         out["a file from before the last change says so, and Export is back"] = fresh && a === "wavShare" && Wav.old && key() === "wavMake" || JSON.stringify([fresh, a, Wav.old, key()]); Acts.close(); await Acts.undo(); }
       { Acts.top("mix"); Acts.mixTab("mutes"); const before = JSON.stringify([0, 1].map((i) => models[i].M.mutes || models[i].M.desk.mutes)); Acts.soloKey(); Mutes.tap ? 0 : 0; Mutes.alone("0.0", true); await z(900); Acts.top("sound"); await z(300);
-        const on = !!document.querySelector("#tabs .so") && machines[1].quiet && models[0].muted(1) && !models[0].muted(0); Acts.top("mix"); Acts.soloKey(); await z(900);
+        const on = !!document.querySelector("#tabs .so") && machines[1].quiet && Mutes.silent(0, 1) && !models[0].muted(1) && !Mutes.silent(0, 0); Acts.top("mix"); Acts.soloKey(); await z(900);
         out["a solo stays while its sound is shaped, and ends with its key"] = on && !Mutes.solo.size && !machines[1].quiet && !models[0].muted(1) && !document.querySelector("#tabs .so") && !models[1].muted(0) || JSON.stringify([on, before]); Acts.mixTab("levels"); }
-      { const off = (i) => Array.from({ length: models[i].tracks }, (_, t) => t).filter((t) => models[i].muted(t) && !models[i].unused(t)).length, all = Mutes.machine(0).length;
-        Acts.soloKey(); Mutes.alone("0.0", true); await z(800); Acts.muteT("2"); await z(300);
-        out["M under a solo changes only the own mutes"] = Mutes.own[0].has(2) && off(0) === all - 1;
-        const kept = machines[0].kept.setup.solo; out["the project has the solo as the computer's page writes it"] = !!kept && kept.tracks.join() === "0" && kept.mutes.join() === "2" || JSON.stringify(kept || null);
-        const r = { ...Pages.newRow(0, models[0]), mutes: [1] }; Object.defineProperty(models[0], "rows", { value: [r], configurable: true }); Mutes.rows[0] = -1; await machines[0].send({ op: "mute", t: 5, on: false }); Mutes.row(0, 0); await z(800); delete models[0].rows;
-        out["a song's row brings its mutes under the solo"] = [...Mutes.own[0]].join() === "1" && off(0) === all - 1;
-        Mutes.forget(); Mutes.take(machines[0], { tracks: [0], mutes: [2] }); await z(900); out["a project's solo is taken up"] = U.soloKey && machines[1].quiet && off(0) === all - 1;
-        Acts.soloKey(); await z(900); out["and leaves its own mutes"] = off(0) === 1 && models[0].muted(2) && !machines[1].quiet; await models[0].mute(2, false); await z(300); }
+      { const list = (f) => Array.from({ length: 16 }, (_, t) => t).filter(f).join(), own = () => list((t) => models[0].muted(t)), dead = () => list((t) => Mutes.silent(0, t)), rest = list((t) => t > 0);
+        Acts.soloKey(); Mutes.alone("0.0", true); await z(800); Acts.muteT("2"); await z(900);
+        out["M under a solo changes only the own mutes"] = own() === "2" && dead() === rest || JSON.stringify([own(), dead()]);
+        const kept = machines[0].kept.setup.solo; out["the project has the solo as the computer's page writes it"] = !!kept && kept.tracks.join() === "0" || JSON.stringify(kept || null);
+        await models[0].mute(5, true); await z(800); out["a mute that a song's row brings leaves the solo alone"] = own() === "2,5" && dead() === rest; await models[0].mute(5, false);
+        Mutes.forget(); await z(300); Mutes.take(machines[0], { tracks: [0] }); await z(300); out["a project's solo is taken up"] = U.soloKey && machines[1].quiet && dead() === rest;
+        Acts.soloKey(); await z(900); out["and leaves its own mutes"] = own() === "2" && dead() === "2" && !machines[1].quiet; await models[0].mute(2, false); await z(300); }
       { for (let t = 6; t < 16; t++) await models[1].mute(t, true); await z(800); Acts.allOn(); await z(900);
         out["All on reaches the Monomachine's empty tracks too"] = !Array.from({ length: 16 }, (_, t) => t).some((t) => models[1].muted(t)); }
       { const [a, b] = [0, 1]; for (const m of machines) await m.send({ op: "saveKit" }); await z(600); if (!D().rows.length) await Song.add(a); await z(300);
@@ -1537,7 +1536,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       Acts.top("seq"); Acts.tool("trig"); await z(700); { const at = () => [...document.querySelectorAll('#page [data-a="tool"]')].map((e) => Math.round(e.getBoundingClientRect().left)).join(); const a = at(); Acts.tool("swing"); await z(200); out["Swing leaves the other tools where they are"] = a === at(); Acts.tool("swing"); await z(60); out["tapped again it opens its amount"] = U.sheet === "value" && U.val === "w"; Acts.close(); Acts.tool("trig"); }
       { await transport(false); const was = models.map((d) => d.d.patterns[0].length); await machines[0].send({ op: "length", p: 0, v: 16 }); await machines[1].send({ op: "length", p: 0, v: 64 });
         for (const m of machines) for (const p of [20, 21]) await m.send({ op: "length", p, v: 16 });
-        const t1 = performance.now(); await Sync.pattern(0, true); await z(1800); const j = await Promise.all(machines.map((m) => Store.get(m.key + " journal"))); out["the chosen pattern is kept within two seconds"] = j.every((x, i) => x ? x.pat === 0 : performance.now() - t1 > Date.now() - machines[i].keptAt) || JSON.stringify(j.map((x) => x && x.pat));
+        await Sync.pattern(1, true); await until(() => all((d) => d.now === 1), 2000); await Sync.pattern(0, true); await until(() => all((d) => d.now === 0), 2000); const kept = machines.map((m) => m.keptPattern(0)).join(); out["the chosen pattern is kept at once"] = kept === "0,0" || kept;
         await Sync.run({ op: "play", force: true }); await z(2600); S().chain = [20, 21]; Acts.chain(); let alone = 0; const t0 = performance.now(), iv = setInterval(() => { if (models[0].now >= 20 && models[1].now < 20) alone ||= performance.now(); else if (alone > 1) { alone = performance.now() - alone; alone = alone < 1200 ? 1 : 0.5; } }, 5);
         const met = await until(() => all((d) => d.now === 20), 12000); await z(50); clearInterval(iv); out["a chain chosen while patterns of different length play starts on both at once"] = met && alone !== 0.5 && performance.now() - t0 > 2500 || JSON.stringify([met, alone]);
         /* Stop and Play: from the first pattern on both, and on through the chain */
