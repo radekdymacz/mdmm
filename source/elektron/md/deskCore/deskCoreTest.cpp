@@ -772,6 +772,16 @@ namespace
 		h.recordTake(ToyModel::Change{{1, 5}, {1, 6}}, g_takes + 899, 8);
 		check(h.inSession(8) == 1 && h.next(Dir::Undo)->front().before.value == 6, "a hit of the round before, read later, goes with the newer step");
 
+		// a value of the new round comes before the last hits of the round before are read: they go under it, in their own step
+		h.recordTake(ToyModel::Change{{3, 0}, {3, 1}}, g_takes + 952, 9);
+		h.record({ToyModel::Change{{4, 0}, {4, 1}}}, g_takes + 953, 9);
+		h.recordTake(ToyModel::Change{{1, 6}, {1, 7}}, g_takes + 952, 9);
+		h.recordTake(ToyModel::Change{{5, 6}, {5, 7}}, g_takes + 951, 9);
+		h.record({ToyModel::Change{{4, 1}, {4, 2}}}, g_takes + 953, 9);
+		check(h.inSession(9) == 3 && h.next(Dir::Undo)->size() == 1 && h.next(Dir::Undo)->front().before.value == 2, "a value turned over the end of a round: each round one step");
+		h.done(Dir::Undo, *h.next(Dir::Undo));
+		check(h.next(Dir::Undo)->size() == 2, "the round before with all of its own");
+
 		LiveTake t;
 		double now = 0;
 		int64_t at = 0;
@@ -794,6 +804,19 @@ namespace
 		go(30, 16);
 		auto d = t.split(one(0), 16, now);
 		check(d.size() == 1 && d[0].take != c[1].take && t.now(16, now) == d[0].take, "a value turned belongs to the round it came in");
+
+		LiveTake held;
+		std::swap(t, held);
+		t.begin(); at = 0; now = 0;
+		go(14, 16);
+		a = t.split(one(12), 16, now);
+		now += 125; go(5, 16);
+		b = t.split(one(1), 16, now, {one(1), one(1)});
+		check(b.size() == 1 && b[0].take == a[0].take && b[0].steps == one(1), "a note held over the end of a round: its end is in its own round's step");
+		b = t.split(one(1) | one(2), 16, now, {one(1), one(1)});
+		check(b.size() == 2 && b[0].take == a[0].take && b[1].take != a[0].take && b[1].steps == one(2), "also when a hit of the new round comes with it");
+		c = t.split(one(3), 16, now, {one(3), 0});
+		check(c.size() == 1 && c[0].take == b[1].take, "a note's end in its own round stays there");
 
 		LiveTake rest;
 		rest.begin(); at = 0; now = 0;

@@ -444,6 +444,34 @@ namespace elektronData
 		return steps;
 	}
 
+	NoteOffs newNoteOffs(const MmPattern& _a, const MmPattern& _b)
+	{
+		auto without = _b;
+		uint64_t off = 0, late = 0;
+		const auto look = [&](MmPattern& _p, const MmPattern& _was)
+		{
+			for(size_t t = 0; t < MmPattern::g_tracks; ++t)
+			{
+				for(MmPattern::Masks MmPattern::* const m : {&MmPattern::noteOff, &MmPattern::midiNoteOff})
+				{
+					const auto come = (_p.*m)[t] & ~(_was.*m)[t];
+					const bool midi = m == &MmPattern::midiNoteOff;
+					const auto notes = midi ? _p.midiNote[t] : _p.pitch[t] | _p.chord[t];
+					(_p.*m)[t] &= ~come;
+					off |= come;
+					// a note of the track before it in the pattern: that one ends there
+					if(notes)
+						late |= come & ~((notes & (~notes + 1)) - 1);
+				}
+			}
+		};
+		look(without, _a);
+		for(size_t l = 0; l < std::min(without.more.size(), _a.more.size()); ++l)
+			look(without.more[l], _a.more[l]);
+		const auto steps = off & ~changedSteps(_a, without);
+		return {steps, steps & ~late};
+	}
+
 	void takeSteps(MdPattern& _p, const MdPattern& _from, const uint64_t _steps, const size_t _track)
 	{
 		const auto take = [&](uint64_t& _to, const uint64_t _is) { _to = (_to & ~_steps) | (_is & _steps); };

@@ -70,6 +70,14 @@ namespace elektronData
 	uint64_t changedSteps(const MdPattern& _a, const MdPattern& _b);
 	uint64_t changedSteps(const MmPattern& _a, const MmPattern& _b);
 
+	// Of those, the steps where nothing but a NOTE OFF came in. crossing: the note it ends is from before step 1 of the pattern.
+	struct NoteOffs
+	{
+		uint64_t steps = 0, crossing = 0;
+	};
+	inline NoteOffs newNoteOffs(const MdPattern&, const MdPattern&) { return {}; }
+	NoteOffs newNoteOffs(const MmPattern& _a, const MmPattern& _b);
+
 	// _pattern with these steps as _from has them, on every track or only on _track (T7-T16 count on: 6-15). No heap but
 	// what the pattern has. A lock that finds no free row stays out.
 	constexpr size_t g_everyTrack = ~size_t{0};

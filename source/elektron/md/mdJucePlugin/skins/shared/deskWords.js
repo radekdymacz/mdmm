@@ -62,7 +62,7 @@ const UndoWords = (() => {
 	function note(r) {
 		if (!asked.has(r.id) || r.note && !/^(Undo|Redo)\b/.test(r.note)) return r.note;	/* the machine's own words: "Undone: recording", "Nothing more in this take" */
 		const w = asked.get(r.id), u = r.op ? r.op === "undo" : /^Undo/.test(r.note || "");
-		return w ? (r.note || (u ? "Undo" : "Redo")).replace(/^(Undo|Redo)/, `${u ? "Undone" : "Done again"}: ${low(w)}`) : r.note;
+		return w ? (r.note || (u ? "Undo" : "Redo")).replace(/^(Undo|Redo)( in [A-H]\d\d)?/, (_, x, at) => `${u ? "Undone" : "Done again"}${at || ""}: ${low(w)}`) : r.note;
 	}
 	function tips(undo, redo) {
 		if (!host) return;

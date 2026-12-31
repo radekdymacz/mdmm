@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -37,6 +39,7 @@ namespace deskCore
 			m_step = -1;
 			m_slot = -1;
 			m_erase = 0;
+			m_last = 0;
 			m_edges.clear();
 			m_takes.clear();
 		}
@@ -105,6 +108,7 @@ namespace deskCore
 			if(r.answered < r.asked)
 				lost(m_hold->first);
 			m_hold.reset();
+			m_last = 0;		// the Undo takes the newest round: a note's end after it has no round to go back to
 			return true;
 		}
 
@@ -121,7 +125,9 @@ namespace deskCore
 		}
 
 		// Which of the changed steps belong to which round, the oldest first; never empty.
-		std::vector<Share> split(const uint64_t _steps, const int _length, const double _nowMs)
+		// _offs: the steps of it where only the end of a held note came in. Such an end belongs to the round before when the note
+		// is from there, or when nothing else is in its own round: an Undo never leaves a note without its end.
+		std::vector<Share> split(uint64_t _steps, const int _length, const double _nowMs, const elektronData::NoteOffs& _offs = {})
 		{
 			if(m_erase)
 				return {{m_erase, _steps}};
@@ -130,14 +136,49 @@ namespace deskCore
 			const int ahead = length < 8 ? 1 : 2;
 			std::map<int64_t, uint64_t> rounds;
 			int64_t first = here, last = _steps ? 0 : here;
+			const auto posOf = [&](const int _s)
+			{
+				int d = _s < length ? (_s - at + length) % length : 0;
+				if(d > ahead)
+					d -= length;
+				return std::max<int64_t>(0, here + d);
+			};
+			uint64_t ends = 0;
+			if(m_last && _offs.steps)
+			{
+				// the rounds that have something of their own, this read's hits with them
+				std::set<int64_t> own;
+				for(const auto& [r, take] : m_takes)
+					own.insert(r);
+				for(int s = 0; s < 64; ++s)
+				{
+					if(((_steps & ~_offs.steps) >> s) & 1)
+						own.insert(round(posOf(s), length));
+				}
+				for(int s = 0; s < 64; ++s)
+				{
+					if(((_offs.steps >> s) & 1) && (((_offs.crossing >> s) & 1) || !own.count(round(posOf(s), length))))
+						ends |= uint64_t{1} << s;
+				}
+			}
+			_steps &= ~ends;
+			uint64_t endsTake = m_last;
+			if(ends)
+			{
+				const auto now = m_takes.find(round(here, length));
+				if(now != m_takes.end() && now != m_takes.begin())
+					endsTake = std::prev(now)->second;
+				if(!_steps)
+				{
+					m_hitMs = std::max(m_hitMs, _nowMs);
+					return {{endsTake, ends}};
+				}
+			}
 			for(int s = 0; s < 64; ++s)
 			{
 				if(!((_steps >> s) & 1))
 					continue;
-				int d = s < length ? (s - at + length) % length : 0;
-				if(d > ahead)
-					d -= length;
-				const auto pos = std::max<int64_t>(0, here + d);
+				const auto pos = posOf(s);
 				rounds[round(pos, length)] |= uint64_t{1} << s;
 				first = std::min(first, pos);
 				last = std::max(last, pos);
@@ -149,11 +190,14 @@ namespace deskCore
 				m_takes.clear();
 			m_hitMs = std::max(m_hitMs, when(last));
 			std::vector<Share> shares;
+			if(ends)
+				shares.push_back({endsTake, ends});
 			for(const auto& [r, steps] : rounds)
 			{
 				auto& take = m_takes[r];
 				if(!take)
 					take = next();
+				m_last = std::max(m_last, take);
 				shares.push_back({take, steps});
 			}
 			while(m_takes.size() > 3)
@@ -187,7 +231,7 @@ namespace deskCore
 			bool on = false;
 		};
 
-		uint64_t m_ids = 0;
+		uint64_t m_ids = 0, m_last = 0;		// m_last: the newest round that has a step
 		int m_slot = -1, m_step = -1;
 		int64_t m_pass = 0;
 		double m_stepAtMs = 0, m_stepMs = 125;
@@ -199,13 +243,33 @@ namespace deskCore
 		std::optional<std::pair<uint8_t, double>> m_hold;
 	};
 
+	// " in F13" when these changes are in one pattern, which is not _playing (values turned with them aside), else "".
+	template<typename Change, typename Kind>
+	std::string otherPattern(const std::vector<Change>& _changes, const Kind _pattern, const Kind _workingKit, const int _playing)
+	{
+		int slot = -1;
+		for(const auto& c : _changes)
+		{
+			const auto ref = c.ref();
+			if(ref.kind == _workingKit)
+				continue;
+			if(ref.kind != _pattern || (slot >= 0 && slot != static_cast<int>(ref.slot)))
+				return {};
+			slot = static_cast<int>(ref.slot);
+		}
+		if(slot < 0 || _playing < 0 || slot == _playing)
+			return {};
+		const auto n = slot % 16 + 1;
+		return std::string(" in ") + static_cast<char>('A' + slot / 16) + (n < 10 ? "0" : "") + std::to_string(n);
+	}
+
 	// What a read-back brought, as the pattern after each round it belongs to (Machine::takes).
 	template<typename Pattern>
 	auto byRound(LiveTake& _live, const Pattern& _before, const Pattern& _after, const int _length, const double _nowMs)
 	{
 		std::vector<std::pair<uint64_t, Pattern>> takes;
 		auto p = _before;
-		for(const auto& share : _live.split(changedSteps(_before, _after), _length, _nowMs))
+		for(const auto& share : _live.split(changedSteps(_before, _after), _length, _nowMs, newNoteOffs(_before, _after)))
 		{
 			takeSteps(p, _after, share.steps);
 			takes.push_back({g_takes + share.take, p});

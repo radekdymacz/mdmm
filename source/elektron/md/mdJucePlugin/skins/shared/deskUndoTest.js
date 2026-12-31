@@ -16,6 +16,7 @@ const key = () => ({ title: "", dataset: {} }), u = key(), r = key(), tips = () 
 send({ op: "trig", t: 4, s: 0 }); news(1, 0); check(tips() === "Undo: trig, track 5 step 1 (Cmd+Z) / Redo (Shift+Cmd+Z)", tips());
 send({ op: "param", t: 2, i: 1, v: 3 }); send({ op: "param", t: 2, i: 1, v: 4 }); news(2, 0); check(/^Undo: dec, track 3 \(/.test(tips()), tips());
 let m = send({ op: "undo" }); news(1, 1); check(UndoWords.note({ id: m.id, op: "undo", ok: true, note: "Undo" }) === "Undone: dec, track 3", "undo says the step");
+send({ op: "redo" }); news(2, 0); m = send({ op: "undo" }); news(1, 1); check(UndoWords.note({ id: m.id, op: "undo", ok: true, note: "Undo in F13" }) === "Undone in F13: dec, track 3", "a step of a pattern that does not play: which one");
 check(tips() === "Undo: trig, track 5 step 1 (Cmd+Z) / Redo: dec, track 3 (Shift+Cmd+Z)", tips());
 m = send({ op: "redo" }); news(2, 0); check(UndoWords.note({ id: m.id, op: "redo", ok: true, note: "Redo. Kit 2 plays no longer" }) === "Done again: dec, track 3. Kit 2 plays no longer", "redo says it, and what else the machine says");
 check(UndoWords.label(2) === "DEC, TRACK 3", "a redo keeps the step's words");

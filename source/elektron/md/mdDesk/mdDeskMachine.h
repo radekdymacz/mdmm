@@ -67,6 +67,11 @@ namespace mdDesk
 		uint64_t takeOf(const Ref& _ref) const override;
 		std::vector<std::pair<uint64_t, Document>> takes(const Ref& _ref, const Document& _before, const Document& _after) override;
 		uint64_t recording() const override { return m_profile.solos && m_telemetry.recording ? m_take : 0; }
+		std::string elsewhere(const std::vector<Change>& _changes) const override
+		{
+			const auto p = m_session.state().pattern;
+			return deskCore::otherPattern(_changes, DocKind::Pattern, DocKind::WorkingKit, p ? static_cast<int>(*p) : -1);
+		}
 		uint64_t turnedTake(const std::vector<Change>& _changes, const Documents& _view) override;
 		bool readTake() override;
 		void takingBack(const bool _on) override { m_takingBack = _on; }

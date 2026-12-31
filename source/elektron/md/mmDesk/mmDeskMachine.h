@@ -90,6 +90,10 @@ namespace mmDesk
 		uint64_t takeOf(const Ref& _ref) const override;
 		std::vector<std::pair<uint64_t, Document>> takes(const Ref& _ref, const Document& _before, const Document& _after) override;
 		uint64_t recording() const override { return m_liveTake && m_tel.recording == 2 ? m_take : 0; }
+		std::string elsewhere(const std::vector<Change>& _changes) const override
+		{
+			return deskCore::otherPattern(_changes, Kind::Pattern, Kind::WorkingKit, m_curPattern);
+		}
 		uint64_t turnedTake(const std::vector<Change>& _changes, const Documents& _view) override;
 		bool readTake() override;
 		void takingBack(const bool _on) override { m_takingBack = _on; }

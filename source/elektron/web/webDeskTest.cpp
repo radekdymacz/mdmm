@@ -921,6 +921,15 @@ namespace
 		r.run(1500);
 		check(shown() == all && history("take") == rounds, who + "and all of it is there again" + ran());
 		r.say(R"({"op":"stop"})", 700);
+
+		// a step of a pattern that does not play any more: the note says which one
+		r.say(R"({"op":"swing","p":0,"v":60})", 900);
+		r.say(R"({"op":"select","p":5})", 1500);
+		undo(700);
+		told("Undo in A01");
+		r.say(R"({"op":"select","p":0})", 1500);
+		r.say(R"({"op":"redo"})", 700);
+		told("Redo");
 	}
 }
 

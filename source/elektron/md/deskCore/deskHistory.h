@@ -36,6 +36,12 @@ namespace deskCore
 			if(_changes.empty())
 				return;
 			m_redo.clear();
+			if(_gesture >= g_takes)
+			{
+				for(const auto& c : _changes)
+					recordTake(c, _gesture, _session);
+				return;
+			}
 			if(_gesture && !m_undo.empty() && m_undo.back().gesture == _gesture)
 			{
 				auto& step = m_undo.back();
@@ -62,21 +68,35 @@ namespace deskCore
 		// A change of a take (Machine::takeOf), which grows while the machine records: it goes into the take's step also when
 		// steps of other documents came in between (the knobs turned meanwhile), so a take stays one step. A step of the same
 		// document in between starts a new one: the order of that document's changes holds.
-		// A later take's step holds a hit played ahead of its round: what comes in for the round before goes with it.
+		// A later take's step holds a hit played ahead of its round: what comes in for the round before goes with it when it is
+		// of the same document, else its own step stands under the later take's.
 		void recordTake(const Change& _change, const uint64_t _take, const uint64_t _session = 0)
 		{
-			for(auto step = m_undo.rbegin(); step != m_undo.rend(); ++step)
+			m_redo.clear();
+			auto at = m_undo.size();	// where a new step goes: under the later takes' ones
+			for(auto i = m_undo.size(); i-- > 0;)
 			{
-				const auto same = std::find_if(step->changes.begin(), step->changes.end(), [&](const Change& _c) { return _c.ref() == _change.ref(); });
-				if(same == step->changes.end())
-					continue;
-				if(step->gesture != _take && (step->gesture < g_takes || step->gesture < _take))
+				auto& step = m_undo[i];
+				const auto same = std::find_if(step.changes.begin(), step.changes.end(), [&](const Change& _c) { return _c.ref() == _change.ref(); });
+				const bool take = step.gesture >= g_takes;
+				if(same != step.changes.end())
+				{
+					if(!take || step.gesture < _take)
+						break;
+					same->after = _change.after;
+					return;
+				}
+				if(take && step.gesture == _take)
+				{
+					step.changes.push_back(_change);
+					return;
+				}
+				if(take && step.gesture < _take)
 					break;
-				m_redo.clear();
-				same->after = _change.after;
-				return;
+				if(take && _session && step.session == _session)
+					at = i;
 			}
-			record({_change}, _take, _session);
+			push(m_undo, {{_change}, _take, _session}, at);
 		}
 
 		// The changes to deliver for an undo (inverted, in reverse order) or a redo, or none.
@@ -160,10 +180,10 @@ namespace deskCore
 			uint64_t session = 0;
 		};
 
-		void push(std::deque<Step>& _list, Step _step)
+		void push(std::deque<Step>& _list, Step _step, const size_t _at = ~size_t{0})
 		{
 			const auto session = _step.session;
-			_list.push_back(std::move(_step));
+			_list.insert(_list.begin() + static_cast<std::ptrdiff_t>(std::min(_at, _list.size())), std::move(_step));
 			if(_list.size() <= m_limit)
 				return;
 			// a long recording pushes nothing out: half the limit is for it, then its oldest steps grow together

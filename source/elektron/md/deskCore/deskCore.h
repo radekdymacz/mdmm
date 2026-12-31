@@ -365,6 +365,8 @@ namespace deskCore
 		virtual bool readTake() { return false; }
 		// The changes submitted from now on until off are an Undo or a Redo: the machine records none of them.
 		virtual void takingBack(const bool _on) { (void)_on; }
+		// Where an Undo's changes are, when that is not what plays: " in F13".
+		virtual std::string elsewhere(const std::vector<Change>& _changes) const { (void)_changes; return {}; }
 		// B-045: a SysEx import is at work, or its slots are not read again yet: what the editor holds of a slot may not
 		// be what the machine holds, so the adapter asks no question about edits it cannot tell from that.
 		virtual void importing(const bool _on) { (void)_on; }
@@ -880,8 +882,10 @@ namespace deskCore
 					c.before = *now;
 			std::vector<std::string> errors;
 			std::string note = _redo ? "Redo" : "Undo";
+			const auto in = m_machine->elsewhere(*changes);
+			note += in;
 			if(session && m_history.ofTake(d))
-				note = _redo ? "Done again: recording" : "Undone: recording";
+				note = (_redo ? "Done again" : "Undone") + in + ": recording";
 			// refused while the machine still records it: the step stays for when it has stopped
 			const bool recording = std::any_of(changes->begin(), changes->end(), [&](const Change& _c) { return m_machine->takeOf(_c.ref()) != 0; });
 			m_machine->takingBack(true);
