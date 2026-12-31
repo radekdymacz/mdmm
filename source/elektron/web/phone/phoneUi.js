@@ -193,7 +193,7 @@ function live(again) {
 	if (again) for (const q of Touch.by.values()) if (q.kind === "val") q.el.classList.add("hold2");
 	if (d.ready && isMM()) {
 		const held = new Set(Touch.held()), now = new Set(st >= 0 && !Mutes.silent(1, s.tr) ? d.notes(s.tr).filter(n => st >= n.s && st < n.s + n.len).map(n => n.n) : []);
-		for (const e of $$("#page .cell")) { const n = +e.dataset.n, on = held.has(n); e.classList.toggle("on", on); e.classList.toggle("echo", !on && now.has(n)); }
+		for (const e of $$("#page .cell, #over .cell")) { const n = +e.dataset.n, on = held.has(n); e.classList.toggle("on", on); e.classList.toggle("echo", !on && now.has(n)); }
 	}
 	for (const e of $$('#page [data-a="bar"]')) e.classList.toggle("runs", st >= 0 && +e.dataset.v === st >> 4);
 	const strip = d.songMode && d.playing && d.d.telemetry && $("#page .strip"); if (strip && +strip.dataset.row !== d.d.telemetry.songRow) paint();
@@ -554,7 +554,7 @@ function value(id) {
 	if (id[0] === "z") return Tools.value(id);	/* phoneTools.js */
 	const [kind, a, b, c] = id.split("."), d = D(), t = +a, pid = +b, s = +c, m = mc();
 	switch (kind) {
-	case "p": return { name: d.name(t, pid), full: d.full(t, pid), title: d.full(t, pid), get: () => d.val(t, pid), set: (v, g) => d.set(t, pid, v, g), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), sel: () => { if (S().sel !== pid) { S().sel = pid; paint(); } } };
+	case "p": return { name: d.name(t, pid), full: d.full(t, pid), title: d.full(t, pid), get: () => d.val(t, pid), set: (v, g) => d.set(t, pid, v, g), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), ...(t > 15 && pid === Layers.VOICES ? { max: 5, k: .06 } : {}), sel: () => { if (pid < 56 && S().sel !== pid) { S().sel = pid; paint(); } } };
 	case "k": return { name: `STEP ${s + 1} ${d.name(t, pid)}`, full: `STEP ${s + 1} ${d.full(t, pid)}`, title: `${d.full(t, pid)}, step ${s + 1}`, get: () => d.lockAt(t, pid, s) ?? d.val(t, pid), set: (v, g) => d.lock(t, pid, s, v, g, true), fmt: v => d.fmt(t, pid, v), signed: d.signed(t, pid), choices: d.enumOf(t, pid), locked: d.lockAt(t, pid, s) != null, off: () => d.lock(t, pid, s, null) };
 	case "l": return { name: `${t + 1} ${d.machine(t)} LEVEL`, title: d.machine(t) + " level", get: () => d.level(t), set: (v, g) => d.setLevel(t, v, g), fmt: String, sel: () => { if (S().tr !== t) { S().tr = t; paint(); } } };
 	case "x": { const f = MASTER[t]; return { name: f[1].toUpperCase() + " " + f[4][pid], title: f[2] + " " + f[4][pid], get: () => d.K.masterFx[f[0]][pid], set: (v, g) => m.turn(id, { op: "masterFx", k: d.kit, fx: f[0], i: pid, v, g }), fmt: v => f[0] === "eq" && [1, 3, 5].includes(pid) ? (v > 64 ? "+" : "") + (v - 64) : String(v), signed: f[0] === "eq" && [1, 3, 5].includes(pid) }; }
@@ -671,7 +671,7 @@ const G = {
 			const dy = p.y - e.clientY;
 			if (!p.g) { if (Math.abs(dy) < 5) return; p.g = (this.fingers.find(q => q.g) || {}).g || mc().gesture(); p.y = e.clientY; return; }
 			const x = clamp(Math.round(p.from + (p.y - e.clientY) * p.k), p.v.min ?? 0, p.v.max ?? 127);
-			if (p.id[0] === "p" && recording()) { this.write(p, x); return; }
+			if (p.id[0] === "p" && recording() && +p.id.split(".")[1] < 16) { this.write(p, x); return; }	/* a lock moves sound A */
 			if (x === p.last) return;
 			p.last = x; p.v.set(x, p.g);
 			const two = this.fingers.filter(q => q !== p && q.last != null);	/* another finger on another value */

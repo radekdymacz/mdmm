@@ -168,6 +168,10 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - Chains: play starts what was chosen, a lit Chain key or one tapped pattern ends it; each pattern once, one bank, as the desks want.
 - The roll opens at the notes of the track (`Pages.roll`); the bar keys above it follow its place. Two values can be turned with
   two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).
+- The Monomachine's two sounds (`phoneLayers.js`, mm-data-contract.md 4.7). In the phone's numbers sound B of track t is 16 + t, with
+  pages 7 (BLEND and what goes with it) and 8 (the texture) after the machine's seven. BLEND stands at the foot of Play and Sound;
+  Sound shows A + B, A or B. A chosen sound is silent: the keys under the list play it. One's own sounds are the computer page's
+  (`mmeditor.sounds`). Chords stay on their track, without POLY, and a written chord raises VOICES.
 - Light and dark (`Look`): the sun or moon key at the top right sets both machines. The choice is the computer pages' own (`mddesk.plate`,
   `mmeditor.plate`), so pages of one site share it. Until someone chooses, the Machinedrum is dark and the Monomachine light. In
   phone.css `.dk` and `.lt` are the look, `.md` and `.mm` the machine (display, fill, accent).
@@ -227,7 +231,7 @@ count-in. The sheet is `skins/shared/deskFiles.js` (it shows where the host says
 - Sound in hand: the page asks for 20 ms (`latencyHint`), so that a block that takes longer is no crackle, and ends in a limiter
   (`mdmm-limit`). The engine is built with vector code (`-msimd128`): Chrome, Edge and Firefox since 2021, Safari since 16.4.
 - Too slow for every voice: the worklet tells the Monomachine 20 times a second how much of the time the sound took, both machines
-  of a page together (`Monomachine::setLoad`). Near all of it chords play fewer voices: those let go longest ago fade out in 20 ms,
+  of a page together (`Monomachine::setLoad`; the phone page counts a fifth more, its blocks are shorter). Near all of it chords play fewer voices: those let go longest ago fade out in 20 ms,
   then the oldest keys of the largest chord; a track keeps its last voice. They come back as the load falls. WAV export plays all.
 - A viewer that refuses worklet scripts (some apps' file previews): the single-machine page runs the machine on its own thread, with more latency.
 - Safari has no Web MIDI. The panel says so.

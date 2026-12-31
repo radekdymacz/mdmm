@@ -58,6 +58,7 @@ const Sounds = {
 		Acts.close(); this.hear(w.t); say(`${w.name} IS BACK`);
 	},
 	html() {
+		if (Layers.there()) return Layers.sheet();	/* the Monomachine on our own engine */
 		const d = D(), w = this.session(), i = U.mach, all = this.list, sounds = this.tab === "sounds" && all.length, cur = d.machine(w.t);
 		let body;
 		if (sounds) {
@@ -72,7 +73,7 @@ const Sounds = {
 	}
 };
 Object.assign(Acts, {
-	soundTab(v) { Sounds.tab = v; paint(); }, soundKind(v) { Sounds.kind[U.mach] = v; paint(); }, soundBack() { return Sounds.back(); },
+	soundTab(v) { Sounds.tab = v; paint(); }, soundKind(v) { Sounds.kind[U.mach] = v; paint(); }, soundBack() { return Layers.there() ? Layers.back() : Sounds.back(); },
 	sound(v) { const x = Sounds.list[+v]; if (x) return Sounds.put({ op: "soundPut", n: +v }, +v, x.name.toUpperCase()); },
 	setMachine(v) { const [id, n] = v.split("/"); return Sounds.put({ op: "machine", model: +id }, -1, Sounds.was(n)); },
 	soundMix() { const d = D(), t = S().tr; return Sounds.put({ op: "params", values: d.places(t, "syn").filter(p => p >= 0 && !["VOL", "PAN", "LEV"].includes(d.name(t, p))).map(p => { const v = Math.floor(Math.random() * 128); return d.mm ? [t, p >> 3, p & 7, v] : [t, p, v]; }) }, 0, "RANDOMISED"); }

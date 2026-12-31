@@ -28,7 +28,9 @@ const Sixteen = {
 	},
 	kit(d) {
 		return this.of(d, k => { const l = this.layers(k, () => this.blankSound(k)), M = { ...k.trackMasks }; for (const n in M) if (typeof M[n] === "number") l.forEach((x, i) => { M[n] |= ((x.trackMasks[n] || 0) & 63) << 6 * (i + 1); });
-			return { ...k, tracks: this.tracks(k, l), levels: [...k.levels.slice(0, 6), ...l.flatMap(x => x.levels.slice(0, 6))].slice(0, 16), trackMasks: M }; });
+			/* 16-31: the sounds B (phoneLayers.js), with their texture as a ninth page */
+			const blank = this.blankSound(k), b = [2, 3, 4].flatMap(i => (k.more && k.more[i] || blank).tracks.map(x => k.more && k.more[i] ? { ...x, pages: [...x.pages, x.multiEnv] } : { ...x, pages: [...x.pages.slice(0, 7), [0, 64, 0, 24, 0, 0, 0, 0], [0, 0, 0, 48, 0, 0]] })).slice(0, 16);
+			return { ...k, tracks: [...this.tracks(k, l), ...b], levels: [...k.levels.slice(0, 6), ...l.flatMap(x => x.levels.slice(0, 6))].slice(0, 16), trackMasks: M }; });
 	},
 	blankRow: () => [0, 1].map(() => ({ mutes: 0, trackTranspose: [0, 0, 0, 0, 0, 0] })),
 	/* a song's rows carry the ten tracks' mutes and transposes with them, as the row commands do */
@@ -103,15 +105,17 @@ class Model {
 	}
 	/* the parts of the sound: [id, name] */
 	get secs() { return this.mm ? [["syn", "Synth"], ["amp", "Amp"], ["flt", "Filter"], ["efx", "Effects"]] : [["syn", "Synth"], ["fx", "Effects"], ["rt", "Routing"]]; }
+	/* a track's number in words, for Undo */
+	track(t) { return t > 15 ? `${t - 15} B` : String(t + 1); }
 	names(t) {
 		this.index();
 		if (!this.mm) return MDX.slots(this.machine(t), this.cat);
 		const c = this.byName && this.byName[this.machine(t)], f = this.d.catalogue ? this.d.catalogue.fixedPages : [];
-		return [...(c ? c.synth : Array(8).fill("")), ...f.slice(0, 6).flat()];
+		return [...(c ? c.synth : Array(8).fill("")), ...f.slice(0, 6).flat(), ...(t > 15 ? Layers.NAMES : [])];
 	}
 	name(t, pid) { return (this.names(t)[pid] || "").split("·").pop(); }
 	/* in full, from the list that all pages share; the short one where it has none */
-	full(t, pid) { return typeof ValueNames !== "undefined" && ValueNames.of(this.mm, this.machine(t), this.name(t, pid), pid) || this.name(t, pid); }
+	full(t, pid) { return t > 15 && pid > 55 ? Layers.FULL[pid] || this.name(t, pid) : typeof ValueNames !== "undefined" && ValueNames.of(this.mm, this.machine(t), this.name(t, pid), pid) || this.name(t, pid); }
 	val(t, pid) {
 		const k = this.K && this.K.tracks[t];
 		if (!k) return 0;
@@ -120,6 +124,7 @@ class Model {
 	enumOf(t, pid) {
 		if (!this.mm) return null;
 		const pg = pid >> 3, i = pid & 7;
+		if (pg > 6) return null;
 		if (pg === 0) { const c = this.byName && this.byName[this.machine(t)]; return c && c.enums[i] || null; }
 		if (pg < 4) return null;
 		const l = this.d.catalogue.lfo;
@@ -135,8 +140,9 @@ class Model {
 	}
 	ix(v, n) { return Math.min(n - 1, Math.floor(v * n / 128)); }
 	raw(i, n) { return Math.min(127, Math.ceil(i * 128 / n)); }
-	signed(t, pid) { const n = this.name(t, pid); return this.mm ? MMX.SIGNED.has(n) && (pid >> 3 !== 0 || n === "TUNE") : ["PAN", "EQG", "BEND", "PB", "MBAL", "IBAL"].includes(n); }
+	signed(t, pid) { const n = this.name(t, pid); return pid > 55 ? false : this.mm ? MMX.SIGNED.has(n) && (pid >> 3 !== 0 || n === "TUNE") : ["PAN", "EQG", "BEND", "PB", "MBAL", "IBAL"].includes(n); }
 	fmt(t, pid, v) {
+		if (t > 15 && pid > 55) return Layers.fmt(pid, v);
 		const e = this.enumOf(t, pid);
 		if (e) return String(e[this.ix(v, e.length)]);
 		if (this.mm && pid < 8) { const tab = MMX.TAB[this.machine(t) + "." + this.name(t, pid)]; if (tab) return MMX.tabAt(tab, v).t; }
@@ -146,6 +152,7 @@ class Model {
 	setMany(list, g) { return this.m.send({ op: "params", k: this.kit, g, values: list.map(([t, pid, v]) => this.mm ? [t, pid >> 3, pid & 7, v] : [t, pid, v]) }); }
 	/* the value while a finger bends it: a control change, no undo step */
 	live(t, pid, v) {
+		if (t > 15) return;	/* a sound B has no controllers of its own */
 		if (this.mm) this.toTrack(t, 0xb0, MMX.CCBASE[pid >> 3] + (pid & 7), v);
 		else { const b = this.d.global && this.d.global.baseChannel != null ? this.d.global.baseChannel : 0; this.m.midi(0xb0 | (b + (t >> 2)) & 15, [16, 40, 72, 96][t & 3] + pid, v); }
 	}
@@ -242,6 +249,8 @@ class Model {
 		const L = this.len, m = this.marks(t);
 		s = clamp(s, 0, L - 1);
 		for (let e = s + 1; e < Math.min(L, s + len); e++) if (m.off.has(e)) this.setStep(t, e, null, g);
+		/* a written chord needs its voices: the track gets them with the first one */
+		if (n.length > 1 && !this.poly && Layers.there(this) && this.val(16 + t, Layers.VOICES) < n.length - 1) this.m.send({ op: "param", k: this.kit, t: 16 + t, page: 7, i: 7, v: Math.min(5, n.length - 1), g });
 		this.setStep(t, s, { n, a: true, f: true, l: true }, g);
 		const e = s + len;
 		if (e < L && !m.trig.has(e) && !m.off.has(e)) this.setStep(t, e, { off: true }, g);

@@ -1696,30 +1696,34 @@ namespace
 			return heard;
 		};
 		const auto level = [](const std::vector<float>& _x) { double sum = 0; for(const auto v : _x) sum += v * v; return db(std::sqrt(sum / static_cast<double>(_x.size()))); };
-		constexpr const char* names[]{"bottles", "horn", "glasses", "flute", "vibraphone", "harp", "crotales", "bass", "cellos", "violas", "wood", "upright"};
+		constexpr const char* names[]{"bottles", "mute", "horn", "trombone", "glasses", "clarinet", "flute", "marimba", "vibraphone", "tubes", "harp", "tongue",
+			"crotales", "harmonium", "bass", "violins", "cellos", "ebow", "violas", "voices", "wood", "kalimba", "upright", "toybell"};
 		value(2, 0);
 		value(4, 127);
-		for(int set = 0; set < 12; ++set)
+		for(int set = 0; set < 24; ++set)
 		{
-			value(0, ed::mmEnumValue(set, 12));
+			value(0, ed::mmEnumValue(set, 24));
 			value(3, 100);
-			const uint8_t note = set == 6 ? 86 : set == 2 || set == 3 ? 69 : set == 8 ? 45 : set == 7 ? 40 : 57;
+			const uint8_t note = set == 12 || set == 23 ? 86 : set == 4 || set == 6 || set == 17 ? 69 : set == 16 ? 45 : set == 14 ? 40 : 57;
 			const auto x = play(note);
 			double best = 0, at = 0;
+			const int octave = set == 9 ? 12 : 0;	// a tubular bell has no partial at the note one hears, but at its double
 			for(double cents = -300; cents <= 300; cents += 10)
-				if(const auto v = tone(x, note + cents / 100, 0, x.size()); v > best)
+				if(const auto v = tone(x, note + octave + cents / 100, 0, x.size()); v > best)
 				{
 					best = v;
 					at = cents;
 				}
 			std::printf("  %-11s %6.1f dB, %4.0f cents from the note\n", names[set], level(x), at);
 			check(level(x) > -45, std::string(names[set]) + " sound");
-			if(set != 10)
+			if(set != 20)
 				check(std::abs(at) <= 20, std::string(names[set]) + " are in tune");
 		}
 		for(int old = 0; old < 6; ++old)
-			check(ed::mmEnumIndex(ed::mmEnumValue(old, 6), 12) == old * 2, "a sound from when there were six recordings keeps its own");
-		value(0, ed::mmEnumValue(2, 12));	// the glasses
+			check(ed::mmEnumIndex(ed::mmEnumValue(old, 6), 24) == old * 4, "a sound from when there were six recordings keeps its own");
+		for(int old = 0; old < 12; ++old)
+			check(ed::mmEnumIndex(ed::mmEnumValue(old, 12), 24) == old * 2, "a sound from when there were twelve keeps its own");
+		value(0, ed::mmEnumValue(4, 24));	// the glasses
 		check(level(play(60, 12)) > -45, "LOOP holds a note for ten seconds");
 		value(3, 0);
 		check(level(play(72, 12)) < -80, "without it the recording ends");
