@@ -69,6 +69,7 @@
       });
     });
     document.querySelectorAll("[data-tourm]").forEach(function (b) { b.addEventListener("click", function () { state.machine = b.dataset.tourm; show(); }); });
+    document.querySelectorAll("[data-behind]").forEach(function (b) { b.addEventListener("click", function () { state.machine = b.dataset.behind; show(); }); });	/* the window behind comes to the front */
     plates.forEach(function (b) { b.addEventListener("click", function () { state.plate = b.dataset.plate; show(); }); });
   }
 

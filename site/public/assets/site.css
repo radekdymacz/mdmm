@@ -455,3 +455,48 @@ body > main { flex: 1 0 auto; }
 }
 @media (max-width: 560px) { .nav a.opt[href="/play/"] { order: 3; margin-right: 14px; } .faq summary { min-height: 44px; } }
 @media (max-width: 380px) { .nav a.opt[href="/play/"] { margin-right: 10px; } }
+
+/* The top of the home page: the dark plate of the machines, a short text, and both editors. The one behind comes to the front
+   with a click or with its tab. */
+.hero { padding: 48px 0 64px; background: var(--hw); color: var(--hw-text); text-align: left; overflow: hidden; }
+.pitch { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 32px 48px; align-items: end; }
+.hero h1 { max-width: none; margin: 0; color: #fff; font-size: clamp(34px, 4.3vw, 58px); line-height: 1.06; text-wrap: balance; }
+.hero .lede { max-width: 40ch; margin: 0 0 20px; font-size: 19px; line-height: 1.45; color: var(--hw-text); }
+.hero .btns { justify-content: flex-start; }
+.hero .btn-ghost { color: var(--hw-text); border-color: #55554e; }
+.hero .btn-ghost:hover { background: var(--hw-key); color: #fff; }
+.hero .meta { margin: 14px 0 0; color: var(--hw-muted); }
+.hero .meta a { color: var(--hw-text); }
+.hero .stage { position: relative; display: grid; grid-template-columns: repeat(100, minmax(0, 1fr)); margin-top: 44px; }
+.hero .wstabs { grid-area: 1 / 1 / 2 / 34; align-self: end; justify-content: flex-start; margin: 0 0 12px; z-index: 2; }
+.hero .win { grid-area: 2 / 1 / 3 / 84; z-index: 2; border-color: #4a4a44; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.behind { grid-area: 1 / 36 / 3 / 101; z-index: 1; display: none; align-self: start; padding: 0; border: 1px solid #4a4a44; background: var(--hw); text-align: left; cursor: pointer; }
+.behind .bar { position: relative; display: flex; align-items: center; height: 30px; padding: 0 10px; background: var(--chrome); }
+.behind .lights { display: flex; gap: 8px; }
+.behind .lights i { width: 12px; height: 12px; border-radius: 50%; background: #55554e; }
+.behind .title { position: absolute; left: 50%; transform: translateX(-50%); font: 500 13px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: var(--chrome-text); white-space: nowrap; }
+.behind img { display: block; width: 100%; height: auto; filter: brightness(.72); }
+.behind:hover img, .behind:focus-visible img { filter: none; }
+.stage:has(.win[data-machine="md"]) .behind[data-behind="mm"], .stage:has(.win[data-machine="mm"]) .behind[data-behind="md"] { display: block; }
+.hero .wstabs { min-height: 92px; align-items: flex-end; flex-wrap: nowrap; }
+/* the phone version, in the bottom right corner in front of both windows */
+.heroph { grid-area: 2 / 80 / 3 / 101; z-index: 3; align-self: end; display: block; }
+.heroph img { display: block; width: 100%; height: auto; border: 5px solid #0c0c0b; border-radius: 26px; background: #0c0c0b; box-shadow: 0 0 0 1px #6a6a62, 0 24px 60px rgba(0,0,0,.7); }
+.heroph:hover img, .heroph:focus-visible img { box-shadow: 0 0 0 2px var(--accent), 0 24px 60px rgba(0,0,0,.7); }
+.hero .shotcap { margin-top: 18px; text-align: left; color: var(--hw-muted); }
+.romsec { padding: 48px 0 0; }
+.romsec .rombox { max-width: none; margin: 0; }
+.romsec .small { margin: 14px 0 0; }
+@media (max-width: 900px) { .pitch { grid-template-columns: minmax(0, 1fr); } .hero .lede { max-width: 52ch; } }
+@media (max-width: 760px) {
+  .hero { padding: 36px 0 40px; }
+  .hero .btns .btn { flex: 1 1 100%; }
+  .hero .stage { display: block; margin-top: 32px; }
+  .hero .stage .behind[data-behind] { display: none !important; }
+  .heroph { display: none; }
+  .hero .wstabs { min-height: 0; }
+  .hero .wskey { flex: 1 1 0; justify-content: center; min-height: 44px; }
+  .hero .shots, .hero .shots img { aspect-ratio: 1 / 1; }
+}
+/* small tablets: the two links to parts of this page go, so the site's name has room */
+@media (max-width: 900px) { .nav a.opt[href^="/#"] { display: none; } .top .brand { flex: none; } }
