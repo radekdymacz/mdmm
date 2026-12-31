@@ -317,8 +317,11 @@ jobs:
             -v "${RUNNER_TEMP}/steamos-packages:/work/out" -e GITHUB_STEP_SUMMARY=/work/out/step-summary.md \
             "${STEAMOS_IMAGE}" bash /work/scripts/linux/steamos_start_test.sh packages /work/archives /work/out \
             /work/vst3host/mdmmVst3EditorHost
-          status=$?
-          exit ${status}
+
+      # The container has no kernel log of its own: a page process that crashed shows here, with the library it was in.
+      - name: Crashed processes (kernel log)
+        if: always()
+        run: sudo dmesg | grep -E 'segfault|trap |general protection|SIGBUS|oom' | tail -n 20 || true
 
       - name: Summary of the packages case
         if: always()

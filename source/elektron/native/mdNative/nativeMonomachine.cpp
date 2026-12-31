@@ -453,7 +453,8 @@ namespace mdNative
 		size_t free = g_tracks;
 		std::array<size_t, g_tracks> order{};
 		std::iota(order.begin(), order.end(), size_t{0});
-		std::stable_partition(order.begin(), order.end(), [&](const size_t _t) { return _t == m_keys; });
+		if(m_keys < g_tracks)	// the track under the keys first
+			std::rotate(order.begin(), order.begin() + m_keys, order.begin() + m_keys + 1);
 		for(const auto t : order)
 		{
 			const auto* const machine = ed::mmMachine(part(m_kit, t).machines[t % 6]);

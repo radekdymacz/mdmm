@@ -96,6 +96,7 @@ namespace mdJucePlugin
 		void onAck(uint64_t _seq);
 		// B-029 (Windows): a new web view loads the page from its start (its old window was destroyed)
 		void pageLoadsAgain();
+		bool startAgain(const juce::String& _why);
 		// The batch files up to _upTo; true when none of them is left (one that cannot be deleted stays registered)
 		bool deleteRecvFiles(uint64_t _upTo);
 		// Linux: the outbox as script files beside the page, strictly in order (mdPageBridge.h FileOutbox).
@@ -125,6 +126,7 @@ namespace mdJucePlugin
 		std::map<uint64_t, juce::File> m_recvFiles;	// written and not yet read by the page, by batch number
 		// Linux: the batches not written yet (a write failed), in order
 		std::unique_ptr<pageBridge::FileOutbox> m_files;
+		bool m_triedAgain = false;	// the page's process ended before the page came up, and it was loaded once more (startAgain)
 		juce::String m_pageUrl;		// what load() went to: a page that lost batches is loaded again (FileOutbox resync)
 		double m_nextResyncTry = 0;	// when to try that reload (again)
 		std::function<void()> m_onRestart;	// setOnRestart

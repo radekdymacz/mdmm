@@ -1540,7 +1540,12 @@ namespace
 		const std::string n = names[_r.in(0, 5)];
 		_k.name.fill(0);
 		for(size_t i = 0; i < n.size(); ++i) _k.name[i] = static_cast<uint8_t>(n[i]);
-		const auto& machines = ed::mmMachines();
+		static const auto machines = []
+		{
+			auto all = ed::mmMachines();
+			all.erase(std::remove_if(all.begin(), all.end(), [](const auto& _m) { return _m.own; }), all.end());	// no machine of the ROM's
+			return all;
+		}();
 		for(size_t t = 0; t < 6; ++t)
 		{
 			_k.levels[t] = static_cast<uint8_t>(_r.in(0, 127));

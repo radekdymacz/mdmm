@@ -288,7 +288,7 @@ namespace mdJucePlugin
 				if(_e.startsWith(g_failed))	// later: the web view may say so while it is being made
 					juce::MessageManager::callAsync([this, alive, why = _e.substring(g_failed.length())]
 					{
-						if(!alive.expired())
+						if(!alive.expired() && !startAgain(why))
 							fail(why);
 					});
 			},
@@ -306,7 +306,11 @@ namespace mdJucePlugin
 			});
 #if JUCE_WINDOWS && MDMM_WEBVIEW2
 		// B-029: WebView2 made again in a new window (its window was destroyed) loads the page from its start
-		m_web->setOnReload([this] { pageLoadsAgain(); });
+		m_web->setOnReload([this]
+		{
+			note("a new web view: the window it was in was closed or made again");
+			pageLoadsAgain();
+		});
 #endif
 	}
 
@@ -717,7 +721,7 @@ namespace mdJucePlugin
 	// the update banner). The window says so if it does not start in time (checkStarted), as for the first page.
 	void WebPageHost::pageLoadsAgain()
 	{
-		note("the page loads again in a new web view (the window it was in was closed or made again)");
+		note("the page starts again");
 		m_pageReady = false;
 		m_pagePainted = false;
 		m_shownSinceMs = 0;
@@ -726,6 +730,20 @@ namespace mdJucePlugin
 		m_cssZoom = 1.0;
 		if(m_onRestart)
 			m_onRestart();
+	}
+
+	// webkit2gtk's page process can end while the very first page loads (seen twice in the SteamOS start test). A new
+	// load starts a new process, so the page gets one more before the window says that it could not start.
+	bool WebPageHost::startAgain(const juce::String& _why)
+	{
+		if(!m_fileRecv || m_pageReady || m_triedAgain || m_failure || m_pageUrl.isEmpty() || !_why.contains("page process terminated"))
+			return false;
+		m_triedAgain = true;
+		note("the page's process ended before the page came up: it is loaded once more");
+		juce::Logger::writeToLog("Gearmulator editor page: its process ended before the page came up, loading it once more");
+		pageLoadsAgain();
+		m_web->goToURL(m_pageUrl);
+		return true;
 	}
 
 	bool WebPageHost::deleteRecvFiles(const uint64_t _upTo)
