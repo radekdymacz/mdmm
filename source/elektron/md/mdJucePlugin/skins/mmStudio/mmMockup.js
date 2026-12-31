@@ -1695,7 +1695,7 @@ const Words = {
 	}
 };
 const UndoWords = (() => {
-	let host = null, labels = [], over = null, word = null, at = 0, count = 0, redos = 0, again = false, step = 0;	/* step: the gesture of the last command */
+	let host = null, labels = [], over = null, word = null, at = 0, count = 0, redos = 0, again = false, turned = false, step = 0;	/* step: the gesture of the last command */
 	const asked = new Map(), low = t => t.toLowerCase().replace(/\b([a-km]\d+|(lfo|eq|midi)\d*)\b/g, x => x.toUpperCase()),	/* E04, K12, M1, LFO stay */ LATE = 3000;
 	/* every command on its way out (Bridge.onSend) */
 	function sent(m) {
@@ -1705,7 +1705,7 @@ const UndoWords = (() => {
 		const g = m.g || 0, target = host.d.mm ? m.op === "param" && m.page >= 4 && m.page <= 6 && m.i < 2 : m.op === "lfo";
 		if (target && g && g === step) return;
 		step = g;
-		const w = Words.of(host.d, m) && over || Words.of(host.d, m); if (w) { over = null; word = m.op === "set" ? null : w; at = Date.now(); again = false; }
+		const w = Words.of(host.d, m) && over || Words.of(host.d, m); if (w) { over = null; word = m.op === "set" ? null : w; turned = ["param", "params", "level", "tweak", "lfo"].includes(m.op); at = Date.now(); again = false; }
 	}
 	/* the machine's news: a step more is the last command's; without one it is what the machine recorded */
 	function hear(m) {
@@ -1713,6 +1713,8 @@ const UndoWords = (() => {
 		if (m.type === "reset") { labels = []; word = null; count = redos = 0; again = false; return; }
 		const h = m.doc.history || {}, n = h.undoCount || 0;
 		const r = h.redoCount || 0, now = word && Date.now() - at < LATE ? word : null;
+		/* a take being recorded: its steps are its rounds, with the values turned in them; another edit in it keeps its words */
+		if (h.take != null && n > count && !r && !again) { for (let i = Math.max(count, n - h.take) + 1; i <= n; i++) labels[i] = now && !turned ? now : "RECORDING"; labels.length = n + 1; word = null; count = n; redos = r; return; }
 		if (n > count && !r && !(again || !now && n + r === count + redos)) { for (let i = count + 1; i <= n; i++) labels[i] = now || (host.recording() ? "RECORDING" : null); labels.length = n + 1; word = null; }
 		if (n > count) again = false;
 		count = n; redos = r;
@@ -1720,7 +1722,7 @@ const UndoWords = (() => {
 	/* the newest step by another name: a new beat is several commands */
 	function name(w) { if (!host) return; labels[host.counts().undo] = w; host.drawn?.(); }
 	function note(r) {
-		if (!asked.has(r.id)) return r.note;
+		if (!asked.has(r.id) || r.note && !/^(Undo|Redo)\b/.test(r.note)) return r.note;	/* the machine's own words: "Undone: recording", "Nothing more in this take" */
 		const w = asked.get(r.id), u = r.op ? r.op === "undo" : /^Undo/.test(r.note || "");
 		return w ? (r.note || (u ? "Undo" : "Redo")).replace(/^(Undo|Redo)/, `${u ? "Undone" : "Done again"}: ${low(w)}`) : r.note;
 	}
@@ -1752,7 +1754,7 @@ if (typeof module !== "undefined") module.exports = { Words, UndoWords };
      its Undo empties the slot (or brings back what it held), and the pattern plays its old kit, with the changes it had.
    Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, select), one undo step.
      Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
-       now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo, redo (steps), waiting}
+       now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo, redo (steps), waiting, take (undo steps of the take being recorded, else null)}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
        sets() -> [{name, kit}], the engine's sound sets (the catalogue's starters); not there: none
        clock() -> {playing, rec, step, ms}, line -> [[step, steps long, start(), end()]]: what is played to hear the chosen sounds; not there: nothing
@@ -1937,13 +1939,22 @@ const Beat = (() => {
 		return list.length ? sounds(list[Math.floor(random() * list.length)], alone) : false;
 	}
 
+	/* the count-in of a recording: a take with nothing in it yet */
+	function taking(alone, text) {
+		if (alone || !host.now().own || typeof DeskClick === "undefined" || !DeskClick.counting()) return false;
+		host.say(text); return true;
+	}
+
 	/* ----- Undo: true when it was New beat's or Duplicate's (the page then sends no undo of its own) ----- */
 	function undo(alone) {
 		if (busy || !alone && partner?.busy?.()) { if (!alone) host.say("ONE MOMENT: THE BEAT IS STILL BEING MADE"); return true; }	/* the machine's own undo would take back half of it */
 		if (!host) return false;
+		if (taking(alone, "NOTHING MORE IN THIS TAKE")) return true;
+		if (host.now().take != null) return false;	/* while a take is recorded Undo stays inside it: the machine's own */
 		if (unsaved(alone)) return true;
 		while (last && last.undo > host.now().undo) last = before.pop() || null;	/* taken back in another way */
 		const b = last; if (!b || host.now().undo !== b.undo) return false;
+		if (!alone && partner?.taking?.()) { host.say("STOP RECORDING, THEN UNDO"); return true; }	/* the other machine records */
 		last = before.pop() || null; busy = true;	/* the beat before it can be taken back too */
 		if (!alone && partner) partner.undone();
 		(async () => {
@@ -2006,6 +2017,8 @@ const Beat = (() => {
 	function redo(alone) {
 		if (busy || !alone && partner?.busy?.()) { if (!alone && gone.length) host.say("ONE MOMENT: THE BEAT IS STILL BEING MADE"); return gone.length > 0; }
 		const n = host && host.now(); if (!n) return false;
+		if (taking(alone, "NOTHING TO REDO IN THIS TAKE")) return true;
+		if (n.take != null) return false;
 		if (!n.redo) gone = [];	/* something new was done since */
 		const x = gone[gone.length - 1]; if (!x || n.undo !== x.undo || n.song || x.save && n.pat !== x.save.pat) return false;
 		gone.pop(); busy = true;
@@ -2047,6 +2060,7 @@ const Beat = (() => {
 		if (m.type !== "machine" || !m.doc.history) return;
 		const n = (m.doc.history.undoCount || 0) + (m.doc.history.redoCount || 0);
 		if (!n && total && !busy) { last = saved = mend = next = null; before = []; gone = []; }
+		if (!m.doc.history.redoCount && !busy) gone = [];	/* something new was done since */
 		total = n;
 	}
 	return { connect(h) { host = h; if (typeof Bridge !== "undefined") Bridge.onMessage?.(counted); }, counted, free, has, elsewhere, saveAs, bare: () => !!(host && host.bare?.()), say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, redo, at, follow,
@@ -8238,7 +8252,7 @@ const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data
 if(HOST.history)UndoWords.connect({drawn:()=>UndoWords.tips($("#undo"),$("#redo")),d:{mm:true,track:t=>tLabel(t).replace(/^T/,""),name:(t,pid)=>{const m=S.tracks[t]?.m,g=PAGES[pid>>3],n=g&&m?g==="SYN"?MACH[m]?.p[pid&7]:FIXED[g][pid&7]:"";return ValueNames.of(true,m,n,pid)||n}},
  counts:()=>HOST.history(),recording:()=>!!S.rec});
 if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
- now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,redo:HOST.history().redo,waiting:HOST.waiting(),own:S.engine==="own"}),
+ now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,redo:HOST.history().redo,take:HOST.history().take,waiting:HOST.waiting(),own:S.engine==="own"}),
  pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
  settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),working:()=>HOST.working(),bare:()=>S.tracks.filter((t,i)=>!isMidiT(i)).every(t=>t.m==="GND-SIN"||t.m==="GND-GND"),sets:()=>HOST.starters(),clock:()=>({playing:!!S.playing,rec:!!S.rec,step:S.step,ms:stepMs()}),
  line:[[0,36,2],[3,48,1],[6,36,2],[10,43,1],[12,39,3]].map(([n,note,l])=>[n,l*.9,()=>HOST.hear(note-48,true),()=>HOST.hear(note-48,false)]),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});

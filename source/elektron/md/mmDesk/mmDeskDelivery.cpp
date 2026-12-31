@@ -188,6 +188,8 @@ namespace mmDesk
 			if(moved && machineState())
 				m_trnWanted = static_cast<uint8_t>(m_trnWanted | transposesMoved(*before, pattern));
 			pushDump(ref, ed::encodeMmPatternAll(pattern));
+			if(m_takingBack && livePattern(ref))
+				pumpRecv(now());	// at once: the pattern it was made from is the one read last
 			const bool atNextStart = before && wantTracks(*before, pattern, _intent);
 			std::string note = keep ? "The pattern now links " + kitLabel(_view, *keep) + ", the kit that plays (the machine loaded no kit when it was picked)." : "";
 			if(moved && m_playing && !machineState())
@@ -227,6 +229,8 @@ namespace mmDesk
 			if(after.position != m_curKit)
 				return refuse("Only the kit that plays can be edited live");
 			std::vector<std::string> notes;
+			if(m_takingBack && recording())
+				leaveUnrecorded(before, after);
 			deliverKitLive(before, after, reach(_view), notes);
 			noteRecLock(before, after, reach(_view));
 			// Pending until memory shows it (or it is too old to wait for); without memory nothing
@@ -242,6 +246,25 @@ namespace mmDesk
 		}
 		}
 		return ok();
+	}
+
+	// The values an Undo sets are no locks of the recording that runs.
+	void MmMachine::leaveUnrecorded(const ed::MmKit& _from, const ed::MmKit& _to)
+	{
+		Bytes values;
+		const auto tracks = [&](const ed::MmKit& _was, const ed::MmKit& _is, const int _first)
+		{
+			for(uint8_t t = 0; t < 6; ++t)
+				for(uint8_t pg = 0; pg < 7; ++pg)
+					for(uint8_t i = 0; i < 8; ++i)
+						if(_was.tracks[t].pages[pg][i] != _is.tracks[t].pages[pg][i])
+							values.insert(values.end(), {static_cast<uint8_t>(_first + t), pg, i, _is.tracks[t].pages[pg][i]});
+		};
+		tracks(_from, _to, 0);
+		for(size_t l = 0; l < std::min(_from.more.size(), _to.more.size()); ++l)
+			tracks(_from.more[l], _to.more[l], ed::g_mmMoreFirst + 6 * static_cast<int>(l));
+		if(!values.empty())
+			m_port.sendSysex(ed::mmOwn(ed::MmOwn::Unrecorded, values));
 	}
 
 	void MmMachine::deliverKitLive(const ed::MmKit& _from, const ed::MmKit& _to, const ChannelReach& _reach, std::vector<std::string>& _notes)
@@ -314,6 +337,8 @@ namespace mmDesk
 		const auto pattern = patternOf(_patternDump);
 		if(!pattern || m_curKit < 0 || static_cast<int>(pattern->kit) != m_curKit)
 			return;	// another kit loads: the edits of the kit that played are lost, as on the machine
+		if(m_profile.freeDumps)
+			return;	// our own engine loads another kit only
 		++m_reloadsPending;
 		m_reloadQueuedMs = clock();
 		m_stream.after([this, kit = m_curKit]
@@ -440,7 +465,7 @@ namespace mmDesk
 		}
 		// A dump still queued on SYSEX RECV (parked) goes first; the new one waits its turn (Held). Else
 		// paced; latest wins.
-		if(!m_pushes.want(_ref, _dump, now(), pushPolicy(_ref)))
+		if(!m_pushes.want(_ref, _dump, now(), m_takingBack && livePattern(_ref) ? deskCore::PushPolicy{0, 0} : pushPolicy(_ref)))
 			return false;
 		sendDump(_ref, std::move(_dump));
 		return true;
@@ -617,8 +642,16 @@ namespace mmDesk
 			const auto ref = tagged->second;
 			m_recvRefs.erase(tagged);
 			// On the wire now; its read-back waits for the gesture's quiet (pumpPushes).
-			if(auto* push = m_pushes.find(ref); push && push->parked)
+			auto* push = m_pushes.find(ref);
+			if(push && push->parked)
 				push->parked = false;
+			if(ref.kind == Kind::Pattern)
+				m_live.dumped(ref.slot, now());
+			if(push && livePattern(ref))
+			{
+				sendRequest(ref);
+				push->slot.askedBack(now());
+			}
 			if(ref.kind == Kind::Pattern && static_cast<int>(ref.slot) == m_curPattern)
 			{
 				reloadFollows(s.bytes);

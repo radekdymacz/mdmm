@@ -163,7 +163,7 @@ const kitFree=k=>{const d=S.kits[k];return k!==S.kit&&(d.empty||!!d.data&&d.data
 if(HOST.history)UndoWords.connect({drawn:()=>UndoWords.tips($("#undo"),$("#redo")),d:{mm:true,track:t=>tLabel(t).replace(/^T/,""),name:(t,pid)=>{const m=S.tracks[t]?.m,g=PAGES[pid>>3],n=g&&m?g==="SYN"?MACH[m]?.p[pid&7]:FIXED[g][pid&7]:"";return ValueNames.of(true,m,n,pid)||n}},
  counts:()=>HOST.history(),recording:()=>!!S.rec});
 if(HOST.playing){Beat.connect({kits:128,name:KNAME,loadOp:"loadKit",
- now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,redo:HOST.history().redo,waiting:HOST.waiting(),own:S.engine==="own"}),
+ now:()=>({pat:HOST.playing(),queued:S.queued,playing:S.playing,song:!!S.plays.songMode,kit:S.kit,edited:S.kitState==="edited",links:true,undo:HOST.history().undo,redo:HOST.history().redo,take:HOST.history().take,waiting:HOST.waiting(),own:S.engine==="own"}),
  pattern:p=>({loaded:!READING.pattern.has(p),has:hasPat(p)}),kit:k=>({loaded:!READING.kit.has(k),free:kitFree(k),name:kDisp(k)}),
  settled:(kind,slot)=>HOST.settled(kind,slot),settle:()=>1000,mark:()=>HOST.kitMark(),working:()=>HOST.working(),bare:()=>S.tracks.filter((t,i)=>!isMidiT(i)).every(t=>t.m==="GND-SIN"||t.m==="GND-GND"),sets:()=>HOST.starters(),clock:()=>({playing:!!S.playing,rec:!!S.rec,step:S.step,ms:stepMs()}),
  line:[[0,36,2],[3,48,1],[6,36,2],[10,43,1],[12,39,3]].map(([n,note,l])=>[n,l*.9,()=>HOST.hear(note-48,true),()=>HOST.hear(note-48,false)]),say:t=>toast(t),changed:()=>{HOST.redraw();Shelf.draw()}});

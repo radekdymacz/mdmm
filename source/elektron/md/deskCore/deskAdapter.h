@@ -62,6 +62,8 @@ namespace deskCore
 		void fail(const Ref& _ref, std::string _message) { m_events.push_back(Ev::failed(_ref, std::move(_message))); }
 		// The playhead for the page: the core publishes it as {"type":"telemetry", ...}.
 		void publishTelemetry(Value _body) { m_events.push_back(Ev::telemetry(std::move(_body))); }
+		// The last hits of a recording are in (Machine::readTake).
+		void takeIsIn() { m_events.push_back(Ev::takeIn()); }
 		// The machine started over: nothing it held is known.
 		void startedOver()
 		{

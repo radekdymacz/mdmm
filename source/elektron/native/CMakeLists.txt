@@ -115,7 +115,7 @@ add_library(mdNative STATIC
 	mdNative/nativeOriginalContent.cpp mdNative/nativeOriginalContent.h
 	mdNative/nativeMonomachine.cpp mdNative/nativeMonomachine.h mdNative/nativeMonomachineRecord.cpp
 	mdNative/nativeMonoStarter.cpp
-	mdNative/nativeArp.h mdNative/nativeClock.h mdNative/nativeSongEdit.h)
+	mdNative/nativeArp.h mdNative/nativeClock.h mdNative/nativeSongEdit.h mdNative/nativeUnread.h)
 # The original machines' factory kits, patterns and songs: a folder of its own with its own licence
 # (scripts/mdmm-original-content.py makes it from the user's ROM), compiled in when it is there. Without it the machines
 # start with this project's own.

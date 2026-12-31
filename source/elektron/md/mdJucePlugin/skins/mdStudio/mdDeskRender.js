@@ -7,7 +7,7 @@ let pendingRender = false, renderRaf = 0;
 let Base = null;	// the view last derived from the documents (V is it with the overlay)
 /* A machine document often changes only the view's status (TX, round trip, undo counts): then the
    view is the same value with the new status (no render); any other change of the derived view renders. */
-const STATUS = ["tx", "roundTrip", "canUndo", "canRedo", "undoCount", "redoCount"];
+const STATUS = ["tx", "roundTrip", "canUndo", "canRedo", "undoCount", "redoCount", "take"];
 function sameValue(a, b) {
 	if (a === b) return true;
 	if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;

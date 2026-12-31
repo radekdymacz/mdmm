@@ -1,6 +1,7 @@
 #pragma once
 
 #include "nativeClock.h"
+#include "nativeUnread.h"
 
 #include "elektronData/mdCommands.h"
 #include "elektronData/mdGlobal.h"
@@ -301,6 +302,7 @@ namespace mdNative
 			Place place;
 			uint8_t track = 0;
 		};
+		Unread m_unread;
 		std::vector<Recorded> m_recorded;	// trigs played ahead of their step: the engine gets them once it has passed
 
 		// the MIDI clock followed

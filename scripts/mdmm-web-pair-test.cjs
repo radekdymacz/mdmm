@@ -777,6 +777,38 @@ function inPage() {
 		await F[1].evaluate(() => { document.querySelector("#toast").textContent = ""; }); await front(1); await p.evaluate(() => Pair.setSync(false)); await F[1].evaluate(() => { document.querySelector("#toast").textContent = ""; }); await send(1, { op: "play" }); await wait(500); const why = await line(1); await send(1, { op: "stop" }); await wait(400); await p.evaluate(() => Pair.setSync(true)); await wait(500);
 		ck("  with the sync off, Play on the silent one says why", why === "SOLO ON THE MACHINEDRUM", why); await key(0, 0); await wait(300); await key(1, 0); await wait(500);
 		await front(0); await F[0].evaluate(() => document.querySelector("#allon").click()); await wait(500); ck("  M/S off on the silent machine takes it off", (await s()).join() === all.join(), await s()); }
+	/* Undo while a live recording runs: one round of the pattern, on the machine in front only, and never past the start of the take */
+	{
+		await send(0, { op: "tempo", bpm: 120 }); await wait(300);
+		await still(); const p0 = (await st()).sides[0].pat; await front(0); await F[0].evaluate(() => { Shelf.beat(false); }); await until(x => { const l = Pair.state.sides; return l[0].pat !== x && l[0].pat === l[1].pat; }, 15000, p0); await still(); await wait(900);
+		const hits = i => F[i].evaluate(i => i ? S.tracks.reduce((n, t) => n + (t.steps || []).filter(s => s && s.n?.length).length, 0) : Docs.patterns[machineState().pattern.current].tracks.reduce((n, t) => n + t.trigs.length, 0), i);
+		const take = i => F[i].evaluate(i => { const h = i ? HOST.history() : { take: V.take, undo: V.undoCount }; return [h.take, h.undo].join(); }, i);
+		const hit = i => F[i].evaluate(async i => { const m = { t: i ? 0 : 2, pitch: 0 }; Bridge.send({ op: "noteOn", vel: 100, ...m }); await new Promise(r => setTimeout(r, 60)); Bridge.send({ op: "noteOff", ...m }); }, i);
+		const press = async (i, redo) => { await front(i); await F[i].evaluate(redo => { document.querySelector("#toast").textContent = ""; document.querySelector(redo ? "#redo" : "#undo").click(); }, redo); await wait(450); return F[i].evaluate(() => document.querySelector("#toast").textContent); };
+		const state = async () => [await hits(0), await hits(1), await take(0), await take(1)].join(" "), same = (a, b) => a.toUpperCase() === b;
+		await F[0].evaluate(() => { document.activeElement?.blur?.(); });
+		/* in the count-in: the beat just made stays */
+		await F[0].evaluate(() => { DeskClick.set("count", true); }); await send(0, { op: "record" }); await wait(500); const pat0 = (await st()).sides[0].pat, early = await press(0);
+		ck("Undo in the count-in: nothing in the take yet, the new beat stays", same(early, "NOTHING MORE IN THIS TAKE") && (await st()).sides[0].pat === pat0, early);
+		await both(true); await F[0].evaluate(() => { DeskClick.set("count", false); }); await send(1, { op: "record", mode: "live" }); await wait(400);
+		const start = await state(), none = await press(0), start2 = await state(); ck("  and right after it", same(none, "NOTHING MORE IN THIS TAKE") && start === start2 && /^0 0 0,\d+ 0,\d+$/.test(start), [none, start, start2]);
+		/* a hit on both, in two rounds */
+		const middle = () => until(() => { const s = Pair.state.sides[0].step; return s >= 3 && s <= 5; }, 5000);
+		await middle(); await hit(0); await hit(1); await wait(1000); await middle(); await wait(250); await hit(0); await hit(1); await wait(700);
+		const full = await state(), one = await press(0), a = await state(), back = await press(1), b2 = await state(), again = await press(0, true), c2 = await state();
+		ck("both record: Undo takes back a round of the machine in front only", /^2 2 2,\d+ 2,/.test(full) && /^1 2 1,\d+ 2,/.test(a) && same(one, "UNDONE: RECORDING"), [full, one, a]);
+		ck("  and on the other one", /^1 1 1,\d+ 1,/.test(b2) && same(back, "UNDONE: RECORDING"), [back, b2]);
+		ck("  Redo brings it back, the recording goes on", /^2 1 2,\d+ 1,/.test(c2) && same(again, "DONE AGAIN: RECORDING") && (await st()).sides.every(s => s.playing), [again, c2]);
+		await press(0); await press(0); const past = await press(0), d2 = await state(); ck("  never past the start of the take", same(past, "NOTHING MORE IN THIS TAKE") && /^0 1 0,/.test(d2) && (await st()).sides[0].pat === pat0, [past, d2]);
+		/* only the other one records: the beat made on both stays on both */
+		await send(0, { op: "play" }); await wait(600); if (!(await st()).sides[0].playing) { await send(0, { op: "play" }); await both(true); } if (!await F[1].evaluate(() => S.rec)) await send(1, { op: "record", mode: "live" }); await wait(500);
+		const tk = [await take(0), await take(1)], stop = await press(0); ck("  the other one records still: the new beat can't go yet", tk[0].startsWith(",") && !tk[1].startsWith(",") && same(stop, "STOP RECORDING, THEN UNDO") && (await st()).sides.every(s => s.pat === pat0), [tk, stop]);
+		await send(1, { op: "stop" }); await both(false); await wait(900);
+		const left = await take(1); await press(1); const e2 = await state(); ck("after Stop the rounds are steps still", left.startsWith(",") && /^0 0 /.test(e2), [left, e2]);
+		/* the page goes right after an Undo: what was taken back stays away */
+		await front(0); await send(0, { op: "record" }); await both(true); await middle(); await hit(0); await wait(900); const kept = await hits(0); await F[0].evaluate(() => { document.querySelector("#undo").click(); }); await wait(150);
+		await p.close(); await open(""); await up(); await wait(1500); ck("the page closed right after an Undo: it stays taken back", kept === 1 && await hits(0) === 0 && (await st()).sides.every(s => s.pat === pat0), [kept, await hits(0), (await st()).sides.map(s => s.pat)]);
+	}
 	for (const i of [0, 1]) { await front(i); await F[i].evaluate(() => { DeskClick.set("first", true); document.activeElement?.blur?.(); document.querySelector("#rec").click(); }); await wait(200); const on = await F[i].evaluate(() => DeskClick.armed); await p.keyboard.press("Escape"); await wait(200);
 		ck(`Escape gives First hit starts up, on the ${i ? "MM" : "MD"}`, on && !await F[i].evaluate(() => { const a = DeskClick.armed; DeskClick.set("first", false); return a; })); }
 	await front(0);

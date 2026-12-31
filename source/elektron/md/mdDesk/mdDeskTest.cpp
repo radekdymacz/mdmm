@@ -1743,7 +1743,9 @@ namespace
 			readBack(second);
 			check(count() == before + 2, "the next recording is another step");
 			desk.onPageMessage(cmd(R"({"op":"undo","id":74})"));
-			check(!ok() && count() == before + 2, "undo while recording: refused, the step stays");
+			const auto note = std::find_if(page.rbegin(), page.rend(), [](const auto& _m) { return _m.find("type")->asString() == "result"; });
+			check(ok() && note != page.rend() && note->find("note")->asString() == "Stop recording, then Undo" && count() == before + 2 && std::get<ed::MdPattern>(shown()) == second,
+				"undo while recording: said in a few words, the step stays");
 			t.recording = false;
 			desk.onTelemetry(t);
 			readBack(second);

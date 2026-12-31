@@ -169,6 +169,7 @@ namespace mmDesk
 		m_pushes.clear();
 		m_mirror.clear();
 		m_readBackTrace.clear();
+		m_live.startOver();
 		m_stream.clear();
 		m_reloadsPending = 0;
 		m_restoreKit = -1;
@@ -419,7 +420,9 @@ namespace mmDesk
 			restoreWorkingKit(_view);
 		applyWorkingKit(_now, _view);
 		pumpPushes(_now);
-		publishTransport(_now, readWhileRecording(_now));
+		publishTransport(_now, readWhileRecording(_now, _view));
+		if(m_live.in(_now))
+			takeIsIn();
 	}
 
 	bool MmMachine::songDelivered() const

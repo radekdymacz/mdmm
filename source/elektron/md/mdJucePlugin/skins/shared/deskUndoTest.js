@@ -24,6 +24,12 @@ UndoWords.name("NEW BEAT E04"); check(/^Undo: new beat E04/.test(tips()), tips()
 const now = Date.now; Date.now = () => now() + 9000; news(3, 0); check(UndoWords.label(3) === null && /^Undo \(/.test(tips()), "a step nobody here made has no words"); rec = true; news(4, 0); check(UndoWords.label(4) === "RECORDING", "what the machine records is a recording"); Date.now = now;
 check(UndoWords.note({ id: 9999, op: "trig", ok: true, note: "Undo sample" }) === "Undo sample", "other notes stay");
 check(Words.of({ mm: false, name: () => "PTCH" }, { op: "lock", t: 0, s: 3, i: 0 }) === "LOCK PTCH, STEP 4" && Words.of({}, { op: "trig", t: 0 }) === "TRIG, TRACK 1", "a lock names its step; without a track name: its number");
+/* a take being recorded (history.take): a step for each round, with the values turned in it; the machine's own words stay */
+const take = (undo, redo, n) => { h = { undo, redo }; for (const f of heard) f({ type: "machine", doc: { history: { undoCount: undo, redoCount: redo, take: n } } }); };
+Date.now = now; rec = false; const n0 = h.undo; send({ op: "param", t: 2, i: 1, v: 3 }); take(n0 + 1, 0, 1); check(UndoWords.label(n0 + 1) === "RECORDING", "a value turned while a take is recorded: " + UndoWords.label(n0 + 1));
+send({ op: "clearPattern" }); take(n0 + 2, 0, 2); check(UndoWords.label(n0 + 2) === "PATTERN CLEARED" && UndoWords.label(n0 + 1) === "RECORDING", "another edit in it keeps its words");
+m = send({ op: "undo" }); take(n0 + 1, 1, 1); check(UndoWords.note({ id: m.id, op: "undo", ok: true, note: "Undone: recording" }) === "Undone: recording", "a round taken back, in the machine's words");
+m = send({ op: "undo" }); check(UndoWords.note({ id: m.id, op: "undo", ok: true, note: "Nothing more in this take" }) === "Nothing more in this take", "nothing left of it"); news(n0, 0);
 /* every command that makes an undo step has words */
 const model = f => fs.readFileSync(path.join(__dirname, "../../..", f), "utf8"), ops = new Set();
 for (const f of ["mdDesk/mdDeskModel.cpp", "mmDesk/mmDeskModel.cpp"]) for (const x of model(f).matchAll(/\{"(\w+)", Owner::Core,/g)) ops.add(x[1]);

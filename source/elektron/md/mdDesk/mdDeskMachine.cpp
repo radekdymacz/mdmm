@@ -397,6 +397,7 @@ namespace mdDesk
 		m_telemetrySeen = false;
 		m_recordedMs = -1e18;
 		m_recordedSinceRec = false;
+		m_live.startOver();
 		m_recordWaitMs = -1;
 		m_session = mdDataLink::Session([this](const Bytes& _b) { sendSysex(_b); });
 		wireSession();
@@ -610,8 +611,15 @@ namespace mdDesk
 		auto problems = ref.kind == DocKind::Pattern ? ed::validate(std::get<ed::MdPattern>(_doc)) : ed::validate(std::get<ed::MdSong>(_doc));
 		if(!problems.empty())
 			return {problems, {}, {}};
-		if(m_pushes.want(ref, _doc, now(), pushPolicy(ref)))
+		// an Undo into what is being recorded goes at once: the pattern it was made from is the one read last
+		const bool live = m_takingBack && takeOf(ref) && m_profile.solos;
+		if(m_pushes.want(ref, _doc, now(), live ? deskCore::PushPolicy{0, 0} : pushPolicy(ref)))
 			sendDump(_doc, _view);
+		if(live)
+		{
+			request(ref);
+			m_pushes[ref].slot.askedBack(now());
+		}
 		return ok();
 	}
 
@@ -630,11 +638,13 @@ namespace mdDesk
 	void MdMachine::sendPatternDump(const ed::MdPattern& _pattern, const Documents& _view)
 	{
 		m_mirror.sent(_pattern, false);
+		m_live.dumped(_pattern.position, now());
 		// A dump over the current pattern makes OS 1.63 load the kit it links from its slot, also when that
 		// is the kit that plays (measured, mdDeskFirmwareTest sampler): the unsaved edits of the working kit
 		// are gone. Taken before the dump, they go again as live edits right after it.
 		const auto kit = currentKit();
-		const bool reloads = m_session.state().pattern == _pattern.position && kit && _pattern.kit == *kit;
+		const bool reloads = !m_profile.solos	// our own engine loads another kit only
+			&& m_session.state().pattern == _pattern.position && kit && _pattern.kit == *kit;
 		const auto stored = reloads ? _view.kits.find(*kit) : _view.kits.end();
 		const auto* held = stored != _view.kits.end() ? heldKit(_view) : nullptr;
 		const auto working = held ? std::optional<ed::MdKit>(*held) : std::nullopt;
@@ -687,7 +697,7 @@ namespace mdDesk
 		{
 		case DocKind::Pattern:
 			// undo and redo come here without a review
-			if(m_telemetry.recording && m_session.state().pattern == ref.slot)
+			if(m_telemetry.recording && m_session.state().pattern == ref.slot && !recording())
 				return refuse(g_recordingOwns);
 			return pushDump(_change.after, _view);
 		case DocKind::Song:
@@ -734,7 +744,10 @@ namespace mdDesk
 			}
 			// While live recording a parameter becomes DATA ENTRY turns: the firmware records knob
 			// turns as locks, not CCs (P3). Which route is data: the machine's mode, then a pure split.
-			const auto route = routeKitEdits(delivery.edits, m_telemetry.recording && static_cast<bool>(m_port.turnKnob));
+			const bool back = m_takingBack && recording();	// an Undo's values are none of the recording's
+			if(back)
+				m_knobs.reset();
+			const auto route = routeKitEdits(delivery.edits, m_telemetry.recording && !back && static_cast<bool>(m_port.turnKnob));
 			for(const auto& e : route.knobs)
 				m_knobs.want(e.track, e.index, e.value);
 			for(const auto& e : route.live)
@@ -1208,6 +1221,7 @@ namespace mdDesk
 		if(!sendDirect(p))
 		{
 			m_mirror.sent(p, false);
+			m_live.dumped(p.position, now());
 			m_session.pushPattern(p, false);	// the kit was loaded or saved before it: nothing unsaved to bring back
 		}
 		settle(p, Source::Tracked);
@@ -1297,17 +1311,23 @@ namespace mdDesk
 			if(m_telemetry.knobPage < 0)
 				return refuse("The machine's knob page is not known here, so its locks cannot be removed live.");
 			releaseErase();
+			liveErase(true);
 			m_erasing = Erase{t, param};
 			pumpErase(now());
 			return ok("Removing track " + std::to_string(t + 1) + "'s locks of this parameter as they play, while the key is held.");
 		}
 		// another track: both up (EXIT/NO first, B-101), then both down again
 		releaseErase();
+		liveErase(true);
 		if(!pressKey("hold:exit"))
+		{
+			liveErase(false);
 			return refuse("TRIG keys need the local emulated machine");
+		}
 		if(!pressKey("hold:trig" + std::to_string(t + 1)))
 		{
 			pressKey("release:exit");
+			liveErase(false);
 			m_erasing.reset();
 			return refuse("TRIG keys need the local emulated machine");
 		}
@@ -1371,6 +1391,17 @@ namespace mdDesk
 			}
 		}
 		m_erasing.reset();
+		liveErase(false);
+	}
+
+	// What Erase takes away is an undo step of its own: the pattern is read before it begins and after it ended.
+	void MdMachine::liveErase(const bool _on)
+	{
+		const auto p = m_session.state().pattern;
+		if(!recording() || !p)
+			return;
+		request({DocKind::Pattern, *p});
+		m_live.erase(*p, _on);
 	}
 
 	// recTrig plays a track like its TRIG key, which the firmware records.
@@ -1812,7 +1843,10 @@ namespace mdDesk
 	{
 		switch(_ref.kind)
 		{
-		case DocKind::Pattern: m_session.requestPattern(_ref.slot); break;
+		case DocKind::Pattern:
+			m_live.asked(_ref.slot);
+			m_session.requestPattern(_ref.slot);
+			break;
 		case DocKind::Kit: m_session.requestKit(_ref.slot); break;
 		case DocKind::Song: m_session.requestSong(_ref.slot); break;
 		case DocKind::Global: m_session.requestGlobal(_ref.slot); break;
@@ -1947,6 +1981,9 @@ namespace mdDesk
 		m_loads.arrived(ref);
 		const auto* pattern = std::get_if<ed::MdPattern>(&_doc);
 		auto* found = m_pushes.find(ref);
+		// what is recorded meanwhile: the pattern from before the last dump is no news
+		if(pattern && !m_live.answered(pattern->position, now()) && m_profile.solos && takeOf(ref))
+			return;
 		if(!found)
 		{
 			if(pattern)
@@ -1977,7 +2014,9 @@ namespace mdDesk
 			// B-101: live recording writes the playing pattern itself (trigs played, locks turned or erased), so its
 			// read-back can never equal a dump sent before or while it recorded: the machine's pattern is the truth,
 			// not a failed push ("Push failed: the machine did not read back pattern A01" after md-seq-live-unlock)
-			if(ref.kind == DocKind::Pattern && m_session.state().pattern == ref.slot && m_recordedMs >= push.slot.sentMs())
+			if(m_profile.solos && pattern && takeOf(ref) && push.slot.next())
+				break;
+			if(ref.kind == DocKind::Pattern && m_session.state().pattern == ref.slot && (m_recordedMs >= push.slot.sentMs() || (m_profile.solos && takeOf(ref))))
 			{
 				push.slot.abandon();
 				m_mirror.hold(*pattern);
@@ -1994,6 +2033,8 @@ namespace mdDesk
 	{
 		const bool ownPush = m_pushes.busy({DocKind::Pattern, _p.position});
 		onDumpReadBack(_p);
+		if(m_live.in(now()))
+			takeIsIn();
 		// The current pattern names the kit the Sound and Mix workspaces edit. The read-back of the
 		// editor's own push re-reads it only when the pattern links another kit than the one that plays.
 		if(m_session.state().pattern == _p.position)
@@ -2297,10 +2338,14 @@ namespace mdDesk
 		const bool chained = _t.chainKnown && _t.chain.active
 			&& (!m_telemetry.chainKnown || !m_telemetry.chain.active || m_telemetry.chain.patterns != _t.chain.patterns);
 		if(_t.recording && !m_telemetry.recording)
-			++m_take;
+		{
+			m_take = m_live.next();
+			m_live.begin();
+		}
 		m_telemetry = _t;
 		if(_t.recording)
 		{
+			m_live.playhead(_t.pattern, _t.step, now());
 			m_recordedMs = now();
 			m_recordedSinceRec = true;
 		}
@@ -2371,6 +2416,36 @@ namespace mdDesk
 		return m_take && writes && _ref.kind == DocKind::Pattern && m_session.state().pattern == _ref.slot ? g_takes + m_take : 0;
 	}
 
+	std::vector<std::pair<uint64_t, Document>> MdMachine::takes(const Ref& _ref, const Document& _before, const Document& _after)
+	{
+		const auto* before = std::get_if<ed::MdPattern>(&_before);
+		const auto* after = std::get_if<ed::MdPattern>(&_after);
+		if(!m_profile.solos || !before || !after)
+			return Machine::takes(_ref, _before, _after);
+		std::vector<std::pair<uint64_t, Document>> takes;
+		for(auto& [take, p] : deskCore::byRound(m_live, *before, *after, after->length, now()))
+			takes.push_back({take, std::move(p)});
+		return takes;
+	}
+
+	uint64_t MdMachine::turnedTake(const std::vector<Change>& _changes, const Documents& _view)
+	{
+		const auto p = m_session.state().pattern ? _view.patterns.find(*m_session.state().pattern) : _view.patterns.end();
+		if(p == _view.patterns.end() || !deskCore::allOf(_changes, DocKind::WorkingKit))
+			return 0;
+		return g_takes + m_live.now(p->second.length, now());
+	}
+
+	bool MdMachine::readTake()
+	{
+		const auto p = m_session.state().pattern;
+		if(!m_profile.solos || !p || !takeOf({DocKind::Pattern, *p}))
+			return false;
+		request({DocKind::Pattern, *p});
+		m_live.hold(*p, now());
+		return true;
+	}
+
 	void MdMachine::pumpRecording(const double _now, const Documents& _view)
 	{
 		if(m_recLock && _now - m_recLock->atMs > 3000)
@@ -2380,7 +2455,9 @@ namespace mdDesk
 		pumpErase(_now);
 		// What the firmware records shows up in the pattern: read it back now and then.
 		const auto pattern = m_session.state().pattern;
-		if(pattern && _now - m_recordPollMs > 400 && !busy())
+		const auto* live = pattern && recording() && _view.patterns.count(*pattern) ? &_view.patterns.at(*pattern) : nullptr;
+		const bool may = !live || (!m_live.holds() && !m_live.closing(live->length));
+		if(pattern && may && _now - m_recordPollMs > (live ? m_live.readMs(live->length) : 400) && !busy())
 		{
 			m_recordPollMs = _now;
 			load({DocKind::Pattern, *pattern}, true);
@@ -2492,6 +2569,8 @@ namespace mdDesk
 		takeWorkingKit(&_view);
 		pumpRowTempo(_view);
 		pumpRecording(_now, _view);
+		if(m_live.in(_now))
+			takeIsIn();
 		pumpTweak(_now);
 		pumpCoalesced(_now);
 		pumpPushes(_now, _view);

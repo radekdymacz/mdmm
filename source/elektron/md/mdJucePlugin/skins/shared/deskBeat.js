@@ -16,7 +16,7 @@
      its Undo empties the slot (or brings back what it held), and the pattern plays its old kit, with the changes it had.
    Everything is the machine's own commands (saveKit, kitCopyTo, patCopyTo, patternKit, select), one undo step.
      Beat.connect({ kits, name (a kit name's length), loadOp, now(), pattern(p), kit(k), settled(kind, slot), settle(), mark(), say(text), changed() })
-       now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo, redo (steps), waiting}
+       now() -> {pat (the machine's), queued, playing, song (SONG mode), kit, edited, links (patterns recall kits), undo, redo (steps), waiting, take (undo steps of the take being recorded, else null)}
        pattern(p) -> {loaded, has}   kit(k) -> {loaded, free, name}
        sets() -> [{name, kit}], the engine's sound sets (the catalogue's starters); not there: none
        clock() -> {playing, rec, step, ms}, line -> [[step, steps long, start(), end()]]: what is played to hear the chosen sounds; not there: nothing
@@ -201,13 +201,22 @@ const Beat = (() => {
 		return list.length ? sounds(list[Math.floor(random() * list.length)], alone) : false;
 	}
 
+	/* the count-in of a recording: a take with nothing in it yet */
+	function taking(alone, text) {
+		if (alone || !host.now().own || typeof DeskClick === "undefined" || !DeskClick.counting()) return false;
+		host.say(text); return true;
+	}
+
 	/* ----- Undo: true when it was New beat's or Duplicate's (the page then sends no undo of its own) ----- */
 	function undo(alone) {
 		if (busy || !alone && partner?.busy?.()) { if (!alone) host.say("ONE MOMENT: THE BEAT IS STILL BEING MADE"); return true; }	/* the machine's own undo would take back half of it */
 		if (!host) return false;
+		if (taking(alone, "NOTHING MORE IN THIS TAKE")) return true;
+		if (host.now().take != null) return false;	/* while a take is recorded Undo stays inside it: the machine's own */
 		if (unsaved(alone)) return true;
 		while (last && last.undo > host.now().undo) last = before.pop() || null;	/* taken back in another way */
 		const b = last; if (!b || host.now().undo !== b.undo) return false;
+		if (!alone && partner?.taking?.()) { host.say("STOP RECORDING, THEN UNDO"); return true; }	/* the other machine records */
 		last = before.pop() || null; busy = true;	/* the beat before it can be taken back too */
 		if (!alone && partner) partner.undone();
 		(async () => {
@@ -270,6 +279,8 @@ const Beat = (() => {
 	function redo(alone) {
 		if (busy || !alone && partner?.busy?.()) { if (!alone && gone.length) host.say("ONE MOMENT: THE BEAT IS STILL BEING MADE"); return gone.length > 0; }
 		const n = host && host.now(); if (!n) return false;
+		if (taking(alone, "NOTHING TO REDO IN THIS TAKE")) return true;
+		if (n.take != null) return false;
 		if (!n.redo) gone = [];	/* something new was done since */
 		const x = gone[gone.length - 1]; if (!x || n.undo !== x.undo || n.song || x.save && n.pat !== x.save.pat) return false;
 		gone.pop(); busy = true;
@@ -311,6 +322,7 @@ const Beat = (() => {
 		if (m.type !== "machine" || !m.doc.history) return;
 		const n = (m.doc.history.undoCount || 0) + (m.doc.history.redoCount || 0);
 		if (!n && total && !busy) { last = saved = mend = next = null; before = []; gone = []; }
+		if (!m.doc.history.redoCount && !busy) gone = [];	/* something new was done since */
 		total = n;
 	}
 	return { connect(h) { host = h; if (typeof Bridge !== "undefined") Bridge.onMessage?.(counted); }, counted, free, has, elsewhere, saveAs, bare: () => !!(host && host.bare?.()), say: t => host.say(t), patternMode: () => patternMode(true), start, newBeat: () => start(false), duplicate: () => start(true), sets, pick, hear, sounds, surprise, fresh, undo, redo, at, follow,

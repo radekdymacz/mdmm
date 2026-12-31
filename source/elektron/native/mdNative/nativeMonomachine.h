@@ -2,6 +2,7 @@
 
 #include "nativeArp.h"
 #include "nativeClock.h"
+#include "nativeUnread.h"
 
 #include "elektronData/mmGlobal.h"
 #include "elektronData/mmKit.h"
@@ -333,6 +334,13 @@ namespace mdNative
 			Place place;
 			uint8_t track = 0;
 		};
+		Unread m_unread;
+		struct Unrecorded
+		{
+			uint64_t until = 0;		// frame
+			std::array<uint8_t, 4> value{};	// as MmOwn::Unrecorded has them
+		};
+		std::vector<Unrecorded> m_unrecorded;
 		std::vector<Recorded> m_recorded;	// notes played ahead of their step: the engine gets them once it has passed
 
 		std::array<std::bitset<128>, g_tracks> m_held;	// the notes MIDI holds

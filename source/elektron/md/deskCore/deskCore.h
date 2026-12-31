@@ -192,6 +192,7 @@ namespace deskCore
 			Settled,	// a submitted change of `ref` is no longer in flight: ok with the value the machine now
 						// holds (doc, when it is known), or failed with `message`
 			Telemetry,	// the machine's playhead for the page ({"type":"telemetry", ...body})
+			TakeIn,		// what was recorded last is read back (Machine::readTake)
 			Reset		// the machine started over (a reboot, a restored project): nothing it held before is
 						// known any more, and undo steps no longer apply to it
 		};
@@ -246,6 +247,12 @@ namespace deskCore
 			Event e;
 			e.kind = Kind::Telemetry;
 			e.notice = std::move(_body);
+			return e;
+		}
+		static Event takeIn()
+		{
+			Event e;
+			e.kind = Kind::TakeIn;
 			return e;
 		}
 		static Event reset()
@@ -341,7 +348,23 @@ namespace deskCore
 		// The machine writes _ref by itself while it records: the take's number (never 0, a new one for each recording, not
 		// one of the page's gestures), else 0. What it writes is read back, not submitted: the core makes one undo step of it.
 		virtual uint64_t takeOf(const Ref& _ref) const { (void)_ref; return 0; }
-		static constexpr uint64_t g_takes = uint64_t{1} << 62;	// where the takes' numbers begin
+		static constexpr uint64_t g_takes = deskCore::g_takes;	// where the takes' numbers begin
+		// What the machine recorded into _ref since it was read last, as the steps it makes: each take's number and the
+		// document after it, the oldest first.
+		virtual std::vector<std::pair<uint64_t, Doc>> takes(const Ref& _ref, const Doc& _before, const Doc& _after)
+		{
+			(void)_before;
+			return {{takeOf(_ref), _after}};
+		}
+		// A live recording runs that Undo can go into (our own engine): its number, else 0. Until it ends Undo and Redo keep
+		// to what was made in it.
+		virtual uint64_t recording() const { return 0; }
+		// While recording() runs: the take these changes belong to when they are values turned, else 0.
+		virtual uint64_t turnedTake(const std::vector<Change>& _changes, const Documents& _view) { (void)_changes; (void)_view; return 0; }
+		// Before an Undo of what is being recorded: the last hits are read back. True: Event TakeIn says when they are in.
+		virtual bool readTake() { return false; }
+		// The changes submitted from now on until off are an Undo or a Redo: the machine records none of them.
+		virtual void takingBack(const bool _on) { (void)_on; }
 		// B-045: a SysEx import is at work, or its slots are not read again yet: what the editor holds of a slot may not
 		// be what the machine holds, so the adapter asks no question about edits it cannot tell from that.
 		virtual void importing(const bool _on) { (void)_on; }
@@ -477,7 +500,9 @@ namespace deskCore
 			const auto delivered = deliver(r.changes, review.intent, errors, note);
 			const auto* g = _message.find("g");
 			const uint64_t gesture = g && g->isNumber() && g->asNumber() > 0 ? static_cast<uint64_t>(g->asNumber()) : 0;
-			m_history.record(delivered, gesture);
+			const auto session = m_machine->recording();
+			const auto turned = session && !(gesture && gesture == m_trial) ? m_machine->turnedTake(delivered, m_view) : 0;
+			m_history.record(delivered, turned ? turned : gesture, session);
 			if(!delivered.empty() && gesture != m_trial)
 				m_trial = 0;
 			result(_message, errors, note);
@@ -513,6 +538,7 @@ namespace deskCore
 		{
 			if(!m_machine)
 				return;
+			bool takeIn = false;
 			for(auto& e : m_machine->drain())
 			{
 				switch(e.kind)
@@ -556,6 +582,9 @@ namespace deskCore
 						publish(m);
 					}
 					break;
+				case Ev::Kind::TakeIn:
+					takeIn = true;
+					break;
 				case Ev::Kind::Telemetry:
 				{
 					Value t = Value::object();
@@ -573,6 +602,9 @@ namespace deskCore
 				}
 				}
 			}
+			if(takeIn)
+				for(const auto& [redo, message] : std::exchange(m_heldBack, {}))
+					takeBack(redo, message);
 		}
 
 		// The page (re)attached: everything once more.
@@ -652,6 +684,8 @@ namespace deskCore
 			history.set("redo", m_history.canRedo());
 			history.set("undoCount", static_cast<int>(m_history.size()));
 			history.set("redoCount", static_cast<int>(m_history.redoSize()));
+			if(const auto session = m_machine->recording())
+				history.set("take", static_cast<int>(m_history.inSession(session)));
 			doc.set("history", std::move(history));
 			const auto lc = m_machine->lifecycle();
 			doc.set("lifecycle", lifecycleName(lc));
@@ -750,7 +784,13 @@ namespace deskCore
 				if(!after || *after == *m_before)
 					return;
 				m_core.m_trial = 0;
-				m_core.m_history.recordTake(Change{std::move(*m_before), std::move(*after)}, m_take);
+				for(auto& [take, doc] : m_core.m_machine->takes(m_ref, *m_before, *after))
+				{
+					if(doc == *m_before)
+						continue;
+					m_core.m_history.recordTake(Change{std::move(*m_before), doc}, take, m_core.m_machine->recording());
+					m_before = std::move(doc);
+				}
 			}
 			Taken(const Taken&) = delete;
 			Taken& operator=(const Taken&) = delete;
@@ -809,10 +849,27 @@ namespace deskCore
 
 		// Undo and redo deliver like any edit: from what the page shows now (each change's `before`
 		// is the current view), and only what was delivered is recorded.
+		// While a live recording runs that they can go into, they wait for its last hits, and stay inside it.
 		void undoRedo(const bool _redo, const Value& _message)
+		{
+			if(!m_heldBack.empty() || (m_machine && m_machine->readTake()))
+			{
+				m_heldBack.push_back({_redo, _message});
+				return;
+			}
+			takeBack(_redo, _message);
+		}
+
+		void takeBack(const bool _redo, const Value& _message)
 		{
 			const auto d = _redo ? History<Change>::Direction::Redo : History<Change>::Direction::Undo;
 			auto changes = m_history.next(d);
+			const auto session = m_machine ? m_machine->recording() : 0;
+			if(session && m_history.session(d) != session)
+			{
+				result(_message, {}, _redo ? "Nothing to redo in this take" : "Nothing more in this take");
+				return;
+			}
 			if(!changes)
 			{
 				result(_message, {_redo ? "Nothing to redo" : "Nothing to undo"}, {});
@@ -823,10 +880,19 @@ namespace deskCore
 					c.before = *now;
 			std::vector<std::string> errors;
 			std::string note = _redo ? "Redo" : "Undo";
+			if(session && m_history.ofTake(d))
+				note = _redo ? "Done again: recording" : "Undone: recording";
 			// refused while the machine still records it: the step stays for when it has stopped
 			const bool recording = std::any_of(changes->begin(), changes->end(), [&](const Change& _c) { return m_machine->takeOf(_c.ref()) != 0; });
+			m_machine->takingBack(true);
 			const auto delivered = deliver(*changes, typename Adapter::Intent{}, errors, note);
-			if(!recording || !delivered.empty() || errors.empty())
+			m_machine->takingBack(false);
+			if(recording && !session && delivered.empty() && !errors.empty())
+			{
+				errors.clear();
+				note = _redo ? "Stop recording, then Redo" : "Stop recording, then Undo";
+			}
+			else if(!recording || !delivered.empty() || errors.empty())
 				m_history.done(d, delivered);
 			// a part of the step that can't go back any more (a live edit of a kit that plays no longer) is no failure when
 			// the rest went: the note says it
@@ -870,6 +936,8 @@ namespace deskCore
 			m_view = {};
 			m_dirty.clear();
 			m_history.clear();
+			for(const auto& [redo, message] : std::exchange(m_heldBack, {}))
+				result(message, {redo ? "Nothing to redo" : "Nothing to undo"}, {});
 			m_trial = 0;
 			m_lastMachine.reset();
 		}
@@ -879,6 +947,7 @@ namespace deskCore
 		std::map<Ref, DocState<Doc>> m_docs;
 		Documents m_view;
 		History<Change> m_history;
+		std::vector<std::pair<bool, Value>> m_heldBack;		// Undo (false) and Redo that wait for the last hits (Machine::readTake)
 		uint64_t m_trial = 0;		// the open trial's gesture (Core::trial), 0: none
 		Clipboard m_clipboard;
 		std::set<Ref> m_dirty;

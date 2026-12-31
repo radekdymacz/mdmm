@@ -33,7 +33,7 @@ const Words = {
 	}
 };
 const UndoWords = (() => {
-	let host = null, labels = [], over = null, word = null, at = 0, count = 0, redos = 0, again = false, step = 0;	/* step: the gesture of the last command */
+	let host = null, labels = [], over = null, word = null, at = 0, count = 0, redos = 0, again = false, turned = false, step = 0;	/* step: the gesture of the last command */
 	const asked = new Map(), low = t => t.toLowerCase().replace(/\b([a-km]\d+|(lfo|eq|midi)\d*)\b/g, x => x.toUpperCase()),	/* E04, K12, M1, LFO stay */ LATE = 3000;
 	/* every command on its way out (Bridge.onSend) */
 	function sent(m) {
@@ -43,7 +43,7 @@ const UndoWords = (() => {
 		const g = m.g || 0, target = host.d.mm ? m.op === "param" && m.page >= 4 && m.page <= 6 && m.i < 2 : m.op === "lfo";
 		if (target && g && g === step) return;
 		step = g;
-		const w = Words.of(host.d, m) && over || Words.of(host.d, m); if (w) { over = null; word = m.op === "set" ? null : w; at = Date.now(); again = false; }
+		const w = Words.of(host.d, m) && over || Words.of(host.d, m); if (w) { over = null; word = m.op === "set" ? null : w; turned = ["param", "params", "level", "tweak", "lfo"].includes(m.op); at = Date.now(); again = false; }
 	}
 	/* the machine's news: a step more is the last command's; without one it is what the machine recorded */
 	function hear(m) {
@@ -51,6 +51,8 @@ const UndoWords = (() => {
 		if (m.type === "reset") { labels = []; word = null; count = redos = 0; again = false; return; }
 		const h = m.doc.history || {}, n = h.undoCount || 0;
 		const r = h.redoCount || 0, now = word && Date.now() - at < LATE ? word : null;
+		/* a take being recorded: its steps are its rounds, with the values turned in them; another edit in it keeps its words */
+		if (h.take != null && n > count && !r && !again) { for (let i = Math.max(count, n - h.take) + 1; i <= n; i++) labels[i] = now && !turned ? now : "RECORDING"; labels.length = n + 1; word = null; count = n; redos = r; return; }
 		if (n > count && !r && !(again || !now && n + r === count + redos)) { for (let i = count + 1; i <= n; i++) labels[i] = now || (host.recording() ? "RECORDING" : null); labels.length = n + 1; word = null; }
 		if (n > count) again = false;
 		count = n; redos = r;
@@ -58,7 +60,7 @@ const UndoWords = (() => {
 	/* the newest step by another name: a new beat is several commands */
 	function name(w) { if (!host) return; labels[host.counts().undo] = w; host.drawn?.(); }
 	function note(r) {
-		if (!asked.has(r.id)) return r.note;
+		if (!asked.has(r.id) || r.note && !/^(Undo|Redo)\b/.test(r.note)) return r.note;	/* the machine's own words: "Undone: recording", "Nothing more in this take" */
 		const w = asked.get(r.id), u = r.op ? r.op === "undo" : /^Undo/.test(r.note || "");
 		return w ? (r.note || (u ? "Undo" : "Redo")).replace(/^(Undo|Redo)/, `${u ? "Undone" : "Done again"}: ${low(w)}`) : r.note;
 	}

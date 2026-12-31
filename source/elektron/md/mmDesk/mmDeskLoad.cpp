@@ -60,6 +60,8 @@ namespace mmDesk
 	{
 		if(const auto t = m_readBackTrace.find(_r); t != m_readBackTrace.end())
 			++t->second.requests;
+		if(_r.kind == Kind::Pattern)
+			m_live.asked(_r.slot);
 		auto ask = _r.kind == Kind::Pattern ? ed::mmPatternRequest(_r.slot) : _r.kind == Kind::Kit ? ed::mmKitRequest(_r.slot)
 			: _r.kind == Kind::Song ? ed::mmSongRequest(_r.slot) : ed::mmGlobalRequest(_r.slot);
 		if(m_profile.tracks > 6 && _r.kind != Kind::Global)
@@ -145,7 +147,11 @@ namespace mmDesk
 		if(m_profile.tracks > 6 && cmd != ed::g_mmGlobalDump)
 		{
 			if(cmd == ed::g_mmPatternDump || cmd == ed::g_mmKitDump || cmd == ed::g_mmSongDump)
+			{
+				if(cmd == ed::g_mmPatternDump)
+					m_live.asked(_m[9]);
 				m_port.sendSysex(ed::mmOwn(ed::MmOwn::Request, {static_cast<uint8_t>(cmd + 1), _m[9]}));	// a dump's request is its number + 1
+			}
 			return;
 		}
 		const auto slot = _m[9];
@@ -185,6 +191,24 @@ namespace mmDesk
 			noteReply(_r, !doc ? "undecodable" : "while its dump waits for SYSEX RECV", _sysex.size());
 		if(!doc)
 			return;
+		if(_r.kind == Kind::Pattern)
+		{
+			// what is recorded meanwhile: the pattern from before the last dump is no news
+			const bool fresh = m_live.answered(_r.slot, now());
+			const bool in = m_live.in(now());
+			if(fresh || !livePattern(_r))
+				takeDump(_r, _sysex, std::move(*doc));
+			if(in)
+				takeIsIn();
+			return;
+		}
+		takeDump(_r, _sysex, std::move(*doc));
+	}
+
+	void MmMachine::takeDump(const Ref& _r, const Bytes& _sysex, Document _doc)
+	{
+		auto* const doc = &_doc;
+		auto* found = m_pushes.find(_r);
 		// The editor's copy is ahead of the machine's until the edit is there: this reply is the pattern without it
 		if(_r.kind == Kind::Pattern && static_cast<int>(_r.slot) == m_relinked)
 		{
@@ -216,6 +240,16 @@ namespace mmDesk
 				// (the machine answered before it stored it); nothing else would ask, so the push timed out with the
 				// machine holding the edit and the page went back to the older document (the next + then built on
 				// that). Asked again, a bounded number of times, while nothing newer waits.
+				if(livePattern(_r))
+				{
+					// recorded since: the machine's pattern is the truth, unless a newer one waits to go
+					if(push.slot.next())
+						return;
+					push.slot.abandon();
+					m_mirror.hold(std::get<ed::MmPattern>(*doc));
+					settle(asPlayed(std::get<ed::MmPattern>(*doc)), Source::Dump);
+					return;
+				}
 				noteOlderReply(_r, *push.slot.inFlight(), _sysex);
 				// The machine's memory was not what the editor took it for (or did not take the edits): the whole pattern
 				if(direct && push.slot.asked() && !push.slot.next())

@@ -6,7 +6,10 @@
 
 #include "elektronData/json.h"
 #include "elektronData/mdClick.h"
+#include "elektronData/mdJson.h"
+#include "elektronData/mdKit.h"
 #include "elektronData/mdMachines.h"
+#include "elektronData/mdPattern.h"
 #include "elektronData/mmJson.h"
 #include "elektronData/mmLayers.h"
 
@@ -98,6 +101,7 @@ namespace
 		}
 		void sample(const int _slot, const std::string& _name, const Bytes& _wav) { m_desk->openFile("sample", _slot, _name, _wav); }
 		Bytes m_file;
+		std::string m_note;		// what the last command's result said
 
 	private:
 		void hear(const std::string& _text)
@@ -114,6 +118,8 @@ namespace
 				if(const auto* e = m.find("errors"); e && e->isArray())
 					for(const auto& x : e->asArray())
 						m_errors += x.asString() + "; ";
+				if(const auto* n = m.find("note"); n && n->isString())
+					m_note = n->asString();
 				const auto* kind = m.find("kind");
 				m_docs[{kind && kind->isString() ? kind->asString() : type->asString(), slot && slot->isNumber() ? static_cast<int>(slot->asNumber()) : -1}] = m;
 			}
@@ -694,10 +700,239 @@ namespace
 	}
 }
 
+namespace
+{
+	// Undo and Redo while a live recording runs: a round of the pattern each, the recording goes on.
+	void undoWhileRecording(const bool _mono)
+	{
+		Rig r(_mono);
+		r.run(12000);
+		const std::string who = _mono ? "Monomachine: " : "Machinedrum: ";
+		const auto history = [&](const char* _what) { return number(member(r.doc("machine"), {"doc", "history", _what})); };
+		// the steps with a trig on track _t, as a mask
+		const auto steps = [&](const int _t) -> uint64_t
+		{
+			if(_mono)
+				return pattern(r).amp[static_cast<size_t>(_t)];
+			return held<ed::MdPattern>(r, "pattern", 0, [](const Value& _v, auto& _e) { return ed::patternFromJson(_v, _e); }).trigs[static_cast<size_t>(_t)];
+		};
+		const auto to = [&](const int _step)
+		{
+			for(int i = 0; i < 2000 && number(member(r.doc("telemetry"), {"step"})) != _step; ++i)
+				r.run(3);
+		};
+		const auto hit = [&](const int _t, const double _ms = 20)
+		{
+			const auto t = std::to_string(_t);
+			r.say(_mono ? R"({"op":"noteOn","t":)" + t + R"(,"vel":100,"pitch":0},{"op":"noteOff","t":)" + t + "}" : R"({"op":"recTrig","t":)" + t + "}", _ms);
+		};
+		int before0 = 0;
+		const auto undo = [&](const double _ms = 60) { return r.say(R"({"op":"undo"})", _ms); };
+		const auto told = [&](const std::string& _what) { check(r.m_note == _what, who + "\"" + _what + "\"" + (r.m_note == _what ? "" : ", not \"" + r.m_note + "\"")); };
+		const auto ran = [&] { return ": " + std::to_string(steps(0)) + " " + std::to_string(steps(1)) + " " + std::to_string(steps(2)) + ", take " + std::to_string(history("take")) + ", undo " + std::to_string(history("undoCount")) + " of " + std::to_string(before0) + ", " + r.m_note; };
+		const std::string rec = _mono ? R"({"op":"record","mode":"live"})" : R"({"op":"record"})";
+		const auto recording = [&]
+		{
+			const auto* m = member(r.doc("telemetry"), {_mono ? "record" : "recording"});
+			return m && (m->isBool() ? m->asBool() : m->isString() && m->asString() == "live") && member(r.doc("telemetry"), {"playing"})->asBool();
+		};
+		r.say(R"({"op":"clearPattern","p":0})", 600);
+		r.say(R"({"op":"length","p":0,"v":16})", 900);
+		check(r.say(rec, 100).empty() && recording(), who + "it records");
+		const auto before = before0 = history("undoCount");
+		check(history("take") == 0, who + "nothing in the take yet");
+		check(undo().empty() && history("undoCount") == before, who + "Undo then takes back nothing older");
+		told("Nothing more in this take");
+
+		// three rounds, a track each
+		to(1);
+		hit(0);
+		to(9);
+		hit(0);
+		to(1);
+		hit(1);
+		to(10);
+		hit(1);
+		to(2);
+		hit(2);
+		to(6);
+		const auto one = steps(0), two = steps(1);
+		check(undo().empty() && steps(2) == 0 && steps(1) == two && steps(0) == one && one && two, who + "one Undo takes back the round that plays, " + std::to_string(history("take")));
+		told("Undone: recording");
+		check(recording() && history("take") == 2, who + "the recording goes on");
+		check(undo().empty() && steps(1) == 0 && steps(0) == one, who + "the next one the round before");
+		check(r.say(R"({"op":"redo"})", 60).empty() && steps(1) == two, who + "Redo brings it back");
+		told("Done again: recording");
+		undo();
+		check(undo().empty() && steps(0) == 0 && history("take") == 0, who + "and the first round");
+		undo();
+		told("Nothing more in this take");
+		r.run(2500);
+		check(steps(0) == 0 && steps(1) == 0 && steps(2) == 0 && recording(), who + "all of it stays away, no read-back brings it again");
+
+		// a hit in the same moment as Undo, before it and after it
+		to(4);
+		hit(0, 0);
+		undo(15);	// not longer than the desk needs to read the hits and to answer
+		hit(1, 0);
+		r.run(120);
+		check(steps(0) == 0 && steps(1) != 0, who + "a hit right before Undo goes, one right after it stays" + ran());
+		r.run(1500);
+		check(steps(0) == 0 && steps(1) != 0, who + "and so it is later on");
+		check(r.say(R"({"op":"redo"})", 60).empty(), who + "Redo after a new hit is no fault");
+		told("Nothing to redo in this take");
+		check(steps(0) == 0, who + "and brings nothing");
+		undo();
+		check(history("take") == 0 && steps(1) == 0, who + "empty again");
+
+		// a hit ahead of the next round's step 1
+		to(12);
+		hit(0);
+		to(15);
+		r.run(75);
+		hit(1, 0);
+		r.run(400);
+		check(steps(1) == 1 && steps(0) != 0, who + "played a little early: on step 1");
+		undo();
+		check(steps(1) == 0 && steps(0) != 0, who + "it is of the round it is heard in");
+		undo();
+		check(steps(0) == 0, who + "the round before goes on its own");
+
+		// a value turned
+		to(2);
+		hit(0);
+		const std::string value = _mono ? R"({"op":"param","k":0,"t":0,"page":1,"i":0,"v":)" : R"({"op":"param","k":0,"t":0,"i":1,"v":)";
+		const auto now = [&] { return _mono ? working(r).tracks[0].pages[1][0] : held<ed::MdKit>(r, "workingKit", 0, [](const Value& _v, auto& _e) { return ed::kitFromJson(_v, _e); }).params[0][1]; };
+		const auto was = now();
+		const auto locked = [&]
+		{
+			if(_mono)
+				return ed::mmLockParams(pattern(r)).size();
+			return ed::usedLockRows(held<ed::MdPattern>(r, "pattern", 0, [](const Value& _v, auto& _e) { return ed::patternFromJson(_v, _e); }));
+		};
+		to(5);
+		check(r.say(value + std::to_string(was > 60 ? was - 9 : was + 9) + R"(,"g":77})", 900).empty() && now() != was, who + "a value turned");
+		hit(0, 300);
+		check(locked() == 1, who + "it is recorded as a lock");
+		undo(300);
+		check(steps(0) == 0 && now() == was && locked() == 0, who + "one Undo takes both back, " + std::to_string(now()) + " " + std::to_string(was) + ", locks " + std::to_string(locked()));
+		to(3);
+		hit(0, 900);
+		check(now() == was && locked() == 0 && steps(0), who + "and makes no lock of the value it brings back");
+		undo();
+
+		// a rest of 2.5 s
+		to(1);
+		hit(0);
+		r.run(3000);
+		hit(1, 700);
+		check(history("take") == 2, who + "a rest ends a step");
+		undo();
+		undo();
+
+		// Erase
+		to(1);
+		hit(0);
+		to(6);
+		hit(0);
+		to(14);
+		const auto full = steps(0);
+		r.say(R"({"op":"liveErase","t":0,"on":true})", 0);
+		to(8);
+		r.say(R"({"op":"liveErase","t":0,"on":false})", 0);
+		hit(1, 500);
+		check(steps(0) != full && steps(1), who + "erased, and a hit after it");
+		undo(100);
+		check(steps(1) == 0 && steps(0) != full, who + "Undo takes the hit");
+		undo(100);
+		check(steps(0) == full, who + "then brings back what was erased, on its own");
+		const auto left = history("take");
+		check(r.say(_mono ? R"({"op":"record","mode":"off"})" : R"({"op":"play"})", 700).empty() && !recording() && history("take") == -1, who + "Record off");
+		check(left == 1 && history("undoCount") == before + 1, who + "the steps stay");
+		undo(700);
+		undo(700);
+		check(history("undoCount") == before - 1, who + "and Undo goes past the take" + ran());
+		r.say(R"({"op":"stop"})", 300);
+
+		// four steps: four rounds of them are one; 64 steps
+		r.say(R"({"op":"clearPattern","p":0})", 600);
+		r.say(R"({"op":"length","p":0,"v":)" + std::string(_mono ? "4" : "16") + "}", 900);
+		if(_mono)
+		{
+			r.say(rec, 100);
+			to(1);
+			hit(0);
+			to(3);
+			hit(1);
+			to(1);
+			hit(2, 1000);
+			check(history("take") == 1, who + "rounds of 4 steps go together, " + std::to_string(history("take")));
+			r.run(1500);
+			to(1);
+			hit(3, 500);
+			check(history("take") == 2, who + "up to 16 steps, " + std::to_string(history("take")));
+			undo();
+			check(steps(3) == 0 && steps(2) && steps(0), who + "the newest 16 go");
+			r.say(R"({"op":"stop"})", 700);
+		}
+		r.say(R"({"op":"totalLength","p":0,"v":64})", 300);
+		r.say(R"({"op":"length","p":0,"v":64})", 900);
+		r.say(R"({"op":"clearPattern","p":0})", 900);
+		r.say(rec, 100);
+		for(const int s : {3, 20, 38, 56})
+		{
+			to(s);
+			hit(s / 20);
+		}
+		to(3);
+		hit(3, 500);
+		check(history("take") == 2, who + "64 steps, a round each, " + std::to_string(history("take")));
+		undo();
+		check(steps(3) == 0 && steps(1) && steps(0), who + "the last one goes");
+		r.say(R"({"op":"stop"})", 700);
+
+		// played wildly, with an Undo and a Redo now and then: whatever came together, it all goes and all comes back
+		r.say(R"({"op":"length","p":0,"v":16})", 300);
+		r.say(R"({"op":"totalLength","p":0,"v":16})", 900);
+		r.say(R"({"op":"clearPattern","p":0})", 900);
+		r.say(rec, 100);
+		uint32_t dice = 7;
+		const auto roll = [&dice](const uint32_t _n) { return (dice = dice * 1103515245 + 12345) / 65536 % _n; };
+		std::string errors;
+		for(int i = 0; i < 220; ++i)
+		{
+			const auto what = roll(12);
+			if(what < 9)
+				hit(static_cast<int>(roll(6)), roll(260));
+			else
+				errors += r.say(what == 11 ? R"({"op":"redo"})" : R"({"op":"undo"})", roll(90));
+		}
+		r.run(1500);
+		std::array<uint64_t, 6> all{}, none{}, is{};
+		const auto shown = [&] { for(size_t t = 0; t < 6; ++t) is[t] = steps(static_cast<int>(t)); return is; };
+		all = shown();
+		const auto rounds = history("take");
+		for(int i = 0; i < rounds; ++i)
+			undo(20);
+		r.run(100);
+		check(errors.empty() && rounds > 3 && all != none && shown() == none && history("take") == 0, who + "wild: all of it taken back, " + std::to_string(rounds) + " " + errors);
+		for(int i = 0; i < rounds; ++i)
+			r.say(R"({"op":"redo"})", 20);
+		r.run(1500);
+		check(shown() == all && history("take") == rounds, who + "and all of it is there again" + ran());
+		r.say(R"({"op":"stop"})", 700);
+	}
+}
+
 int main(const int _argc, char** _argv)
 {
 	Rig rig;
 	rig.run(12000);
+	if(_argc == 2)
+	{
+		undoWhileRecording(_argv[1][0] == 'm');
+		return g_failures;
+	}
 	if(_argc > 2)
 	{
 		const auto* d = rig.doc(_argv[1], std::atoi(_argv[2]));
@@ -715,6 +950,8 @@ int main(const int _argc, char** _argv)
 	solos(true);
 	chainOnTime(false);
 	chainOnTime(true);
+	undoWhileRecording(false);
+	undoWhileRecording(true);
 	click();
 	countInMeetsTheSound();
 	std::printf(g_failures ? "FAIL (%d)\n" : "PASS\n", g_failures);

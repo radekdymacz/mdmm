@@ -36,7 +36,7 @@ function machine(o = {}) {
 		if (!["undo", "select", "saveKit", "kitLoad"].includes(a.op)) { if (a.g == null || a.g !== m.last) { m.steps.push({ kits: [...m.kits], pats: JSON.parse(JSON.stringify(m.pats)) }); m.undo++; } m.last = a.g; }
 		m.ops[a.op](a); setTimeout(() => opt.onResult({ ok: true, errors: [] }), 0);
 	} };
-	Beat.connect({ sets: () => [{ name: "Club", kit: "TRX" }, { name: "Dark", kit: "LOW" }], kits: 8, name: 16, loadOp: "kitLoad", now: () => ({ pat: m.pat, queued: m.queued, playing: m.playing, song: m.song, kit: m.kit, edited: m.edited, links: m.links, undo: m.undo, waiting: 0 }),
+	Beat.connect({ sets: () => [{ name: "Club", kit: "TRX" }, { name: "Dark", kit: "LOW" }], kits: 8, name: 16, loadOp: "kitLoad", now: () => ({ pat: m.pat, queued: m.queued, playing: m.playing, song: m.song, kit: m.kit, edited: m.edited, links: m.links, undo: m.undo, take: m.take ?? null, own: true, waiting: 0 }),
 		pattern: p => ({ loaded: true, has: !!m.pats[p]?.n }), kit: k => ({ loaded: true, free: k !== m.kit && !m.kits[k], name: k === m.kit ? m.work : m.kits[k]?.[0] || "" }),
 		settled: () => true, settle: () => 0, mark: () => m.work, say: t => m.said.push(t), changed() {} });
 	return m;
@@ -101,6 +101,10 @@ const ops = m => m.sent.map(a => a.op).join(" ");
 	const news = (undoCount, redoCount) => Beat.counted({ type: "machine", doc: { history: { undoCount, redoCount } } });
 	m = machine(); await Beat.newBeat(); news(1, 0); const mine = Beat.fresh(); news(0, 0); check(mine && !Beat.fresh() && !Beat.undo(), "a new project: Undo there knows nothing of the beat before it");
 	m = machine(); await Beat.newBeat(); news(1, 0); news(0, 1); news(1, 0); check(!!Beat.fresh(), "undone and done again: it still does");
+	/* a take that is recorded: Undo stays inside it, so it is the machine's own */
+	m = machine(); await Beat.newBeat(); m.take = 0; check(!Beat.undo() && !Beat.redo(), "while a take is recorded: the machine's own Undo and Redo");
+	m.take = null; global.DeskClick = { counting: () => true }; m.said.length = 0; check(Beat.undo() && m.pat === 1 && m.said.join() === "NOTHING MORE IN THIS TAKE" && Beat.redo(), "in the count-in: nothing in the take yet"); delete global.DeskClick;
+	Beat.partner = { free: () => true, start() {}, undone() {}, taking: () => true }; m.said.length = 0; check(Beat.undo() && m.said.join() === "STOP RECORDING, THEN UNDO" && !!Beat.fresh(), "the other machine records: the beat stays on both"); Beat.partner = null;
 	if (failures) { console.log(`${failures} FAILED`); process.exit(1); }
 	console.log("deskBeatTest: all passed");
 })();

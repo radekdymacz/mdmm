@@ -341,8 +341,10 @@ window.Pair = (() => {
 		return top && s[k] === top[s.i] ? top : null;
 	}
 	async function back(s, o, m) {
+		if (s.take != null) { pass(s, m); return; }
 		const u = m.op === "undo", top = marked(s, m.op), l = u ? marks : undone;
 		if (!top) { pass(s, m); return; }
+		if (o.take != null) { say(s, m, `Stop recording, then ${u ? "Undo" : "Redo"}`); return; }	/* it can't go with it now, and one alone would part them */
 		l.pop();
 		if (o[u ? "undo" : "redo"] !== top[o.i]) { pass(s, m); s.api.beat.say(`THE ${NAMES[o.i].toUpperCase()} HAS NEWER CHANGES: UNDO IT THERE`); return; }
 		const was = sides.map(x => x.undo);
@@ -400,6 +402,7 @@ window.Pair = (() => {
 		sets: () => joined() ? sides.map(s => s.api.beat.sets()) : null,
 		hear(late) { if (joined()) sides[1 - i].api.beat.hear(late); },
 		async chosen() { if (chosenAt) { const was = chosenAt; chosenAt = null; await pairSteps(was); } },
+		taking: () => joined() && sides[1 - i].take != null,	/* it records: its Undo stays inside the take */
 		busy: () => !!joint || joined() && sides[1 - i].api.beat.busy,
 		undone() { if (!joined()) return; meeting(); if (!sides[1 - i].api.beat.undo(true)) joint.left[1 - i] = true; },
 		redone() { if (!joined()) return; meeting(); if (!sides[1 - i].api.beat.redo(true)) joint.left[1 - i] = true; }
@@ -573,6 +576,7 @@ window.Pair = (() => {
 				const was = s.up; s.up = d.lifecycle === "ready" && !!d.input; mutes(); if (s.up && !was) solos(s);
 				s.pat = d.pattern && d.pattern.current != null ? d.pattern.current : 0; s.kit = d.kit && d.kit.current != null ? d.kit.current : 0;
 				s.undo = d.history ? d.history.undoCount : 0; s.redo = d.history ? d.history.redoCount : 0;
+				s.take = d.history?.take ?? null;	/* a take being recorded: Undo stays inside it */
 				while (marks.length && s.undo < marks[marks.length - 1][s.i]) marks.pop();	/* taken back: the next step there is another one */
 				s.edited = !!d.kit && d.kit.working === "edited"; s.song = !!(s.i ? d.song && d.song.songMode : d.songMode);
 				if (d.tempo && s.i === 1) tempo(s, d.tempo);

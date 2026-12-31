@@ -184,6 +184,7 @@ namespace mdNative
 		auto& p = m_patterns[place.pattern];
 		p = ed::withTrig(p, _track, place.step, true);
 		recordLocks(_track, place);
+		m_unread.recorded(place.pattern, _track, place.step, m_frame);
 		if(place.at < count)
 			writeStep(_track, place.step);
 		else if(m_recorded.size() < m_recorded.capacity())
@@ -241,8 +242,10 @@ namespace mdNative
 				p = ed::withoutLock(p, t, param, _place.step);
 				changed = true;
 			}
-			if(changed)
-				writeStep(t, _place.step);
+			if(!changed)
+				continue;
+			m_unread.recorded(_place.pattern, t, _place.step, m_frame);
+			writeStep(t, _place.step);
 		}
 	}
 }

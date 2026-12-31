@@ -65,6 +65,9 @@ right-click menu. With it:
   a song, the Monomachine keeps it: when the song mode ends, one that only the other machine still has goes too (`songMode`).
 - The sounds chosen for a new beat (a sound set, Same sounds, Surprise me, Empty) are chosen for both machines, and one Undo takes them back on both.
   A set is heard at once: a bar on both together when stopped, from the next beat on while the new, empty beat plays.
+- Undo while a machine records live (`deskCore/deskTake.h`, `LiveTake`): one step for each round of the pattern, on the machine in front only, and
+  never past the start of the take (`history.take`), also in the count-in. A step made on both waits while the other machine records. After Stop
+  the rounds are still steps of their own.
 - The mute pads (MUTES) hold both machines' tracks in both editors, the Machinedrum's first; on the bar waits for the end of the longer pattern.
 - One solo for both, with the sync off too (`solos`): a machine without an S is silent while the other one has one (`soloSet` with `elsewhere`), its tracks
   are dim (`S.soloAway`) and the display says SOLO ON THE MACHINEDRUM. An S there adds a track, M/S off there ends it. A WAV file has the same.

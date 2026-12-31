@@ -66,6 +66,16 @@ namespace elektronData
 	bool samePattern(const MdPattern& _a, const MdPattern& _b);
 	bool samePattern(const MmPattern& _a, const MmPattern& _b);
 
+	// The steps (bit n: step n) that differ on any track: trigs, notes, locks, accents, slides, swings.
+	uint64_t changedSteps(const MdPattern& _a, const MdPattern& _b);
+	uint64_t changedSteps(const MmPattern& _a, const MmPattern& _b);
+
+	// _pattern with these steps as _from has them, on every track or only on _track (T7-T16 count on: 6-15). No heap but
+	// what the pattern has. A lock that finds no free row stays out.
+	constexpr size_t g_everyTrack = ~size_t{0};
+	void takeSteps(MdPattern& _pattern, const MdPattern& _from, uint64_t _steps, size_t _track = g_everyTrack);
+	void takeSteps(MmPattern& _pattern, const MmPattern& _from, uint64_t _steps, size_t _track = g_everyTrack);
+
 	// What a desk knows of the machine's own patterns (each holds what it was sent or answered last), so a push
 	// can go as the edits that lead there from it.
 	template<typename Pattern>

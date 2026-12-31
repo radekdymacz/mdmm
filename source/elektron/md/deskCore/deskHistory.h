@@ -10,6 +10,8 @@
 
 namespace deskCore
 {
+	constexpr uint64_t g_takes = uint64_t{1} << 62;	// where the takes' gestures begin (Machine::takeOf)
+
 	// Undo/redo over documents. A step is the list of changes one command (or one drag
 	// gesture) made. Change needs `before`, `after` and `ref()`; inverting swaps before and after
 	// and keeps every other member. Pure values, no clocks.
@@ -28,7 +30,8 @@ namespace deskCore
 		// _gesture != 0 merges into the previous step when that step came from the
 		// same gesture: a drag is one undo step. The merged step keeps the first
 		// "before" of every document and the latest "after".
-		void record(const std::vector<Change>& _changes, const uint64_t _gesture)
+		// _session: the live recording it was made in (Machine::recording), 0: none.
+		void record(const std::vector<Change>& _changes, const uint64_t _gesture, const uint64_t _session = 0)
 		{
 			if(_changes.empty())
 				return;
@@ -53,26 +56,27 @@ namespace deskCore
 				}
 				return;
 			}
-			push(m_undo, {_changes, _gesture});
+			push(m_undo, {_changes, _gesture, _session});
 		}
 
 		// A change of a take (Machine::takeOf), which grows while the machine records: it goes into the take's step also when
 		// steps of other documents came in between (the knobs turned meanwhile), so a take stays one step. A step of the same
 		// document in between starts a new one: the order of that document's changes holds.
-		void recordTake(const Change& _change, const uint64_t _take)
+		// A later take's step holds a hit played ahead of its round: what comes in for the round before goes with it.
+		void recordTake(const Change& _change, const uint64_t _take, const uint64_t _session = 0)
 		{
 			for(auto step = m_undo.rbegin(); step != m_undo.rend(); ++step)
 			{
 				const auto same = std::find_if(step->changes.begin(), step->changes.end(), [&](const Change& _c) { return _c.ref() == _change.ref(); });
 				if(same == step->changes.end())
 					continue;
-				if(step->gesture != _take)
+				if(step->gesture != _take && (step->gesture < g_takes || step->gesture < _take))
 					break;
 				m_redo.clear();
 				same->after = _change.after;
 				return;
 			}
-			record({_change}, _take);
+			record({_change}, _take, _session);
 		}
 
 		// The changes to deliver for an undo (inverted, in reverse order) or a redo, or none.
@@ -92,11 +96,12 @@ namespace deskCore
 			auto& to = _d == Direction::Undo ? m_redo : m_undo;
 			if(from.empty())
 				return;
+			const auto gesture = from.back().gesture, session = from.back().session;
 			from.pop_back();
 			if(_delivered.empty())
 				return;
 			// Undo delivered inverted changes: the redo step is their inversion again.
-			push(to, {_d == Direction::Undo ? inverted(_delivered) : _delivered, 0});
+			push(to, {_d == Direction::Undo ? inverted(_delivered) : _delivered, gesture >= g_takes ? gesture : 0, session});
 		}
 
 		// Bounded memory: the oldest undo steps go until the undo list holds at most _max changes in all (the newest
@@ -111,6 +116,26 @@ namespace deskCore
 				total -= m_undo.front().changes.size();
 				m_undo.pop_front();
 			}
+		}
+
+		// The live recording the step next() gives was made in, 0: none.
+		uint64_t session(const Direction _d) const
+		{
+			const auto& from = _d == Direction::Undo ? m_undo : m_redo;
+			return from.empty() ? 0 : from.back().session;
+		}
+		bool ofTake(const Direction _d) const
+		{
+			const auto& from = _d == Direction::Undo ? m_undo : m_redo;
+			return !from.empty() && from.back().gesture >= g_takes;
+		}
+		// The undo steps made in that recording, down to the first one that was not.
+		size_t inSession(const uint64_t _session) const
+		{
+			size_t n = 0;
+			for(auto step = m_undo.rbegin(); step != m_undo.rend() && step->session == _session; ++step)
+				++n;
+			return n;
 		}
 
 		// The gesture of the newest undo step (0: none, or a step of no gesture).
@@ -132,13 +157,40 @@ namespace deskCore
 		{
 			std::vector<Change> changes;
 			uint64_t gesture = 0;
+			uint64_t session = 0;
 		};
 
 		void push(std::deque<Step>& _list, Step _step)
 		{
+			const auto session = _step.session;
 			_list.push_back(std::move(_step));
-			while(_list.size() > m_limit)
-				_list.pop_front();
+			if(_list.size() <= m_limit)
+				return;
+			// a long recording pushes nothing out: half the limit is for it, then its oldest steps grow together
+			if(session && _list.size() <= m_limit + m_limit / 2)
+				return;
+			if(session && joinOldest(_list, session))
+				return;
+			_list.pop_front();
+		}
+
+		static bool joinOldest(std::deque<Step>& _list, const uint64_t _session)
+		{
+			const auto older = std::find_if(_list.begin(), _list.end(), [&](const Step& _s) { return _s.session == _session; });
+			if(older == _list.end() || std::next(older) == _list.end() || std::next(older)->session != _session)
+				return false;
+			const auto newer = std::next(older);
+			for(auto& c : newer->changes)
+			{
+				const auto same = std::find_if(older->changes.begin(), older->changes.end(), [&](const Change& _c) { return _c.ref() == c.ref(); });
+				if(same == older->changes.end())
+					older->changes.push_back(std::move(c));
+				else
+					same->after = std::move(c.after);
+			}
+			older->gesture = newer->gesture;
+			_list.erase(newer);
+			return true;
 		}
 
 		static std::vector<Change> inverted(const std::vector<Change>& _changes)

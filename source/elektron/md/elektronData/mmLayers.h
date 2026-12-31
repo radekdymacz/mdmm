@@ -83,7 +83,8 @@ namespace elektronData
 		Routing,		// track, outputs, input, as 0x5C
 		Select,			// track: the one in focus
 		PlayFrom,		// song position (sixteenths, 2 x 7 bits, low first): plays from there, whatever TRANSPORT says about MIDI
-		Solo			// 1 while a solo holds, else 0; the tracks heard alone, the person's mutes (each 4 x 7 bits, low first, bit n: track n)
+		Solo,			// 1 while a solo holds, else 0; the tracks heard alone, the person's mutes (each 4 x 7 bits, low first, bit n: track n)
+		Unrecorded		// (track, page, index, value) again and again: these values follow within half a second, as an Undo's: LIVE RECORDING makes no locks of them
 	};
 	// Tracks are the editor's numbers.
 	std::vector<uint8_t> mmOwn(MmOwn _kind, const std::vector<uint8_t>& _data);

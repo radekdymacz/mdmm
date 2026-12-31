@@ -513,7 +513,7 @@
 		working() { return docs().workingKit?.doc; },
 		kitMark() { return JSON.stringify(docs().workingKit?.doc); },
 		redraw() { refresh(); },
-		history() { const h = machine?.history; return { undo: h?.undoCount || 0, redo: h?.redoCount || 0 }; },
+		history() { const h = machine?.history; return { undo: h?.undoCount || 0, redo: h?.redoCount || 0, take: h?.take ?? null }; },
 		togglePlay() { if (V().engReady()) send({ op: V().playing() ? "stop" : "play" }); },
 		/* wave 2: pause, resume, stop, panic, playFrom {i}, nudge {pct}; what the machine says comes as a toast (a question,
 		   TRANSPORT ACCEPT, is the "ask" message) */

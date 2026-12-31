@@ -149,6 +149,7 @@ namespace mdNative
 		m_in.reserve(1024);
 		m_out.reserve(256);
 		m_recorded.reserve(256);
+		m_unrecorded.reserve(256);
 		reset();
 	}
 
@@ -695,7 +696,10 @@ namespace mdNative
 			if(arg(0) == 0x53)
 				send(ed::mmDocument(ed::encodeMmKitAll(m_kits[slot])));
 			else if(arg(0) == 0x68)
+			{
 				send(ed::mmDocument(ed::encodeMmPatternAll(m_patterns[slot])));
+				m_unread.sent(slot);
+			}
 			else if(arg(0) == 0x6a && slot < Song::g_slots)
 				send(ed::mmDocument(ed::encodeMmSongAll(m_songs[slot])));
 			return;
@@ -711,6 +715,13 @@ namespace mdNative
 		{
 			const auto mask = [&](const size_t _i) { return arg(_i) | (uint32_t{arg(_i + 1)} << 7) | (uint32_t{arg(_i + 2)} << 14) | (uint32_t{arg(_i + 3)} << 21); };
 			setSolo(arg(0) != 0, mask(1), mask(5));
+			return;
+		}
+		if(_kind == ed::MmOwn::Unrecorded)
+		{
+			for(size_t i = 0; i + 4 <= count && m_unrecorded.size() < m_unrecorded.capacity(); i += 4)
+				if(ed::mmIsSynth(arg(i)))
+					m_unrecorded.push_back({m_frame + g_sampleRate / 2, {static_cast<uint8_t>(ed::mmPlaceOf(arg(i))), arg(i + 1), arg(i + 2), arg(i + 3)}});
 			return;
 		}
 		if(!ed::mmIsSynth(arg(0)))
@@ -832,6 +843,7 @@ namespace mdNative
 			break;
 		case 0x68:
 			send(ed::encodeMmPattern(m_patterns[a & 0x7f]));
+			m_unread.sent(a & 0x7f);
 			break;
 		case 0x6a:
 			if(a < Song::g_slots)
@@ -970,8 +982,9 @@ namespace mdNative
 			}
 			break;
 		case ed::g_mmPatternDump:
-			if(const auto p = ed::decodeMmPatternAll(_m); p && p->position < g_patterns)
+			if(auto p = ed::decodeMmPatternAll(_m); p && p->position < g_patterns)
 			{
+				m_unread.keep(*p, m_patterns[p->position], m_frame, uint64_t{2} * g_sampleRate);
 				m_patterns[p->position] = *p;
 				taken = true;
 				if(p->position == m_pattern)
@@ -1364,6 +1377,9 @@ namespace mdNative
 		if(chooseVoices())
 			applyTracks();
 		writePattern(m_patterns[m_pattern], playingPart(), false);
+		if(m_playing)
+			for(const auto& r : m_recorded)
+				writeRecorded(r.track);
 	}
 
 	void Monomachine::selectPattern(const uint8_t _slot)

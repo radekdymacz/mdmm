@@ -368,7 +368,10 @@ namespace mdNative
 			break;
 		case 0x68:
 			if(need(1))
+			{
 				send(ed::encodeMdPattern(m_patterns[arg(0) & 0x7f]));
+				m_unread.sent(arg(0) & 0x7f);
+			}
 			break;
 		case 0x6a:
 			if(need(1) && arg(0) < Song::g_slots)
@@ -565,8 +568,9 @@ namespace mdNative
 			}
 			break;
 		case ed::g_mdPatternDump:
-			if(const auto p = ed::decodeMdPattern(_m); p && p->position < g_patterns)
+			if(auto p = ed::decodeMdPattern(_m); p && p->position < g_patterns)
 			{
+				m_unread.keep(*p, m_patterns[p->position], m_frame, uint64_t{2} * g_sampleRate);
 				m_patterns[p->position] = *p;
 				// steps for a pattern that was left meanwhile: it gets its kit again
 				const auto kit = static_cast<uint8_t>(p->kit % Kit::g_slots);
@@ -982,11 +986,15 @@ namespace mdNative
 	}
 
 	// The pattern that plays was edited (or the kit's machines changed): it plays on with the new steps.
+	// The pattern that plays, written into the engine again. A trig played ahead of its step sounded already.
 	void Machinedrum::playingPatternChanged()
 	{
 		const auto& p = m_patterns[m_pattern];
 		const bool row = m_songMode && m_playing && m_shownLength;
 		writePattern(p, row ? m_shownStart : 0, row ? m_shownStart + m_shownLength : p.length, false);
+		for(const auto& r : m_recorded)
+			if(m_playing && r.place.pattern == m_pattern && r.place.step >= m_shownStart)
+				m_session->setPatternStep(r.track, r.place.step - m_shownStart, false);
 	}
 
 	// One step of a track as the pattern has it, into the pattern that plays.

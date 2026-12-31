@@ -1054,6 +1054,11 @@
         "redoCount": {
           "type": "integer",
           "minimum": 0
+        },
+        "take": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Only while our own engine records live: how many of the undo steps belong to this take. Undo and redo stay inside it."
         }
       }
     },
