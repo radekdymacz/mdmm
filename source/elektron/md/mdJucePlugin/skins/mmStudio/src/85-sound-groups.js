@@ -27,6 +27,7 @@ const MM_SYN_TAB={
  "FM+PAR":[SGM("Block 1","1FRQ 1ENV","fm"),SGM("Block 2","2FRQ 2ENV","fm"),SGM("Block 3","3FRQ 3ENV","fm"),SGM("Tone · pitch","TONE TUNE",null,"TONE: more high harmonics from every FM block. TUNE: the pitch.")],
  "FM+DYN":[SGM("Modulator 1","1FRQ 1FEN 1VOL 1VEN","fm"),SGM("Modulator 2","2FRQ 2ENV 2FB","fm"),TUNE_G],
  "VO-6":[SGM("Vowel","VOC1 VOC2 V-SW VOIC","vowel"),SGM("Consonant","CONS CLEN CVOL",null,"A trig is a consonant, then the vowel. CLEN: how long, CVOL: how loud (not every consonant has them)."),TUNE_G],
+ "REC-PLAY":[SGM("Recording","REC STRT RAND LOOP","rec"),SGM("Play","KEY REV",null,"KEY: how much the note moves the pitch; at 0 the recording plays as it is. REV: backwards."),TUNE_G],
  "FX-THRU":[SGM("Input","INP","fxin")],
  "FX-REVERB":[SGM("Reverb","DEC DAMP GATE","verb"),SGM("Filter","HP LP","hplp"),INP_G("MIX INP")],
  "FX-CHORUS":[SGM("Chorus","DEL DEP SPD FB","sweep"),SGM("Tone · width","WID LP",null,"WID: the stereo width. LP: the low-pass on the chorus."),INP_G("MIX INP")],

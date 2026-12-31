@@ -18,6 +18,7 @@
 #include "elektronData/factoryGlobals.h"
 #include "elektronData/mmJson.h"
 #include "elektronData/mmLayers.h"
+#include "elektronData/mmMachines.h"
 #include "elektronData/mmValidate.h"
 #include "elektronData/mmWave.h"
 #include "elektronData/syxImport.h"
@@ -2835,6 +2836,65 @@ void soundPut()
 		check((t < 6) == (after.more == k.more), "only that track's layer changes");
 	}
 	check(!run(R"({"op":"soundPut","k":7,"t":2,"n":1})").errors.empty(), "a sound that is not there is refused");
+
+	// a track's sound B (24-39)
+	mmDesk::Clipboard clip;
+	std::string error;
+	const auto edit = [&](const std::string& _json)
+	{
+		const auto r = mmDesk::apply(docs, *ed::json::parse(_json), clip, plays);
+		error = r.errors.empty() ? "" : r.errors[0];
+		if(r.clipboard)
+			clip = *r.clipboard;
+		if(!r.changes.empty())
+			docs.working = std::get<mmDesk::WorkingKit>(r.changes[0].after);
+		return r.errors.empty();
+	};
+	const auto& now = docs.working->kit;
+	check(edit(R"({"op":"soundPut","k":7,"t":26,"n":0})") && now.more[2].machines[2] == 8 && now.more[2].tracks[2].pages == pages, "a sound onto T3's sound B");
+	check(edit(R"({"op":"param","k":7,"t":26,"page":7,"i":0,"v":1})") && now.more[2].tracks[2].midi[0] == 1, "B on");
+	check(edit(R"({"op":"params","k":7,"values":[[26,7,1,90],[26,2,1,50],[2,2,1,51]]})") && now.more[2].tracks[2].midi[1] == 90
+		&& now.more[2].tracks[2].pages[2][1] == 50 && now.tracks[2].pages[2][1] == 51, "BLEND and both sounds' values in one edit");
+	check(edit(R"({"op":"level","k":7,"t":26,"v":70})") && now.more[2].levels[2] == 70, "B's own level");
+	check(!edit(R"({"op":"machine","k":7,"t":2,"model":40})") && error.find("T7 to T16") != std::string::npos
+		&& edit(R"({"op":"machine","k":7,"t":26,"model":40})") && now.more[2].machines[2] == ed::g_mmRecPlay
+		&& edit(R"({"op":"machine","k":7,"t":26,"model":8})"), "REC-PLAY on a sound B, not on T3");
+	check(edit(R"({"op":"param","k":7,"t":26,"page":8,"i":1,"v":43})") && now.more[2].tracks[2].multiEnv[1] == 43, "the texture is B's page 8");
+	{
+		// a saved sound: A's machine and pages, B's, B's MIDI page and texture
+		const auto hex = [](const std::initializer_list<int> _v) { std::string s; for(const auto v : _v) { char b[3]; std::snprintf(b, sizeof(b), "%02x", v); s += b; } return s; };
+		const auto page = [&](const int _v) { return hex({_v, _v, _v, _v, _v, _v, _v, _v}); };
+		const auto sound = [&](const int _a, const int _b)
+		{
+			std::string s = hex({_a});
+			for(int p = 0; p < 7; ++p)
+				s += page(10 + p);
+			s += hex({_b});
+			for(int p = 0; p < 7; ++p)
+				s += page(20 + p);
+			return s + hex({1, 2, 3, 4, 5, 6, 7, 4}) + hex({31, 32, 33, 34, 35, 36});
+		};
+		const auto set = [&](const std::string& _data) { return edit(R"({"op":"soundSet","k":7,"t":3,"data":")" + _data + "\"}"); };
+		check(set(sound(4, 40)) && now.machines[3] == 4 && now.tracks[3].pages[6][7] == 16 && now.more[2].machines[3] == 40
+			&& now.more[2].tracks[3].pages[0][0] == 20 && now.more[2].tracks[3].midi[7] == 4 && now.more[2].tracks[3].multiEnv[5] == 36, "a saved sound, both its sounds");
+		check(!set(sound(4, 13)) && !set(sound(99, 4)) && !set(sound(4, 8).substr(2)) && !set("zz" + sound(4, 8).substr(2)), "one that is broken is refused");
+		check(!set(sound(40, 4)), "and one with REC-PLAY as T4's sound A");
+		check(!edit(R"({"op":"soundMake","k":7,"t":3,"group":"pads","seed":5})"), "no engine that makes sounds here");
+		deskCore::Sounds<ed::MmKit>::provideMaker([&](const std::string&, const uint32_t _seed) { auto m = k; m.machines[0] = static_cast<uint8_t>(_seed); return m; });
+		check(edit(R"({"op":"soundMake","k":7,"t":3,"group":"pads","seed":5})") && now.machines[3] == 5, "a new sound");
+		deskCore::Sounds<ed::MmKit>::provideMaker({});
+	}
+	check(!edit(R"({"op":"machine","k":7,"t":26,"model":13})") && error.find("sound B") != std::string::npos, "no FX machine");
+	check(!edit(R"({"op":"route","k":7,"t":26,"out":2})") && !edit(R"({"op":"param","k":7,"t":22,"page":0,"i":0,"v":1})"), "B has no outputs of its own; 22 and 23 are no track");
+	check(edit(R"({"op":"copySound","k":7,"t":2})") && edit(R"({"op":"pasteSound","k":7,"t":21})") && now.more[4].tracks[3] == now.more[2].tracks[2]
+		&& now.more[4].machines[3] == 8 && now.more[4].levels[3] == 70, "a copied sound brings its sound B");
+	check(edit(R"({"op":"clearSound","k":7,"t":2})") && now.more[2] == ed::mmBlankLayer(now, 2), "a cleared one has none");
+	docs.kits[7] = k;
+	check(edit(R"({"op":"revertTrack","k":7,"t":21})") && now.more[4] == k.more[4] && now.more[1] == k.more[1], "Revert track takes B back too");
+	docs.working = mmDesk::WorkingKit{ed::mmMachinePart(k)};
+	check(!edit(R"({"op":"level","k":7,"t":26,"v":70})"), "the machine itself has no sound B");
+	docs.working = mmDesk::WorkingKit{k};
+	docs.kits.clear();
 	check(!run(R"({"op":"soundPut","k":7,"t":8,"n":0})").errors.empty(), "a MIDI track is refused");
 	const auto isTrial = [](const char* _op)
 	{

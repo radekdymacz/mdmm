@@ -189,6 +189,54 @@ namespace fna
         }
     }
 
+    void Engine::dropTrack(const size_t track)
+    {
+        if(track >= m_trackCount || trackDropping(track) || !trackWorks(track)) return;
+        monoClear(track);
+        m_drop[track].phase = Drop::Falls;
+    }
+
+    // The gain of this block, before the track is mixed: from `gain` to `next`.
+    void Engine::dropStep(const size_t track)
+    {
+        auto& d = m_drop[track];
+        d.gain = d.next;
+        switch(d.phase)
+        {
+        case Drop::None: return;
+        case Drop::Returns:
+            if(d.gain >= 1.0f) d = {};
+            else d.next = std::min(1.0f, d.gain + float(liveBlock) / float(dropBackFrames));
+            return;
+        case Drop::Falls:
+            if(d.gain > 0.0f) { d.next = std::max(0.0f, d.gain - float(liveBlock) / float(dropFrames)); return; }
+            m_voices[track].active = false;
+            if(m_voices[track].holdsMm()) m_voices[track].mdMm().cut();
+            d.phase = Drop::Rings;
+            d.frames = 0;
+            return;
+        case Drop::Rings:
+            if((d.frames += uint32_t(liveBlock)) < dropRingFrames || !restable(track)) return;
+            m_trackRest[track] = 1;   // from the next block on, as in restEndBlock
+            m_restZeroRun[track] = 0;
+            m_mixGraph.sleepTrackInserts(track);
+            return;   // still at 0 in this block; the resting track's silent block ends it, or a new note
+        }
+    }
+
+    void Engine::dropApply(const size_t track, float* const left, float* const right, const size_t begin, const size_t end) const
+    {
+        const auto& d = m_drop[track];
+        if(d.phase == Drop::None) return;
+        const float step = (d.next - d.gain) / float(liveBlock);
+        for(size_t f = begin; f < end; ++f)
+        {
+            const float g = d.gain + step * float(f + 1);
+            left[f] *= g;
+            if(right) right[f] *= g;
+        }
+    }
+
     // Block end: a track whose chain output stayed under restFloor for restHoldFrames and that has nothing pending rests from the next block on.
     void Engine::restEndBlock()
     {
@@ -618,12 +666,14 @@ namespace fna
                 m_mixGraph.clearTrackKey(track, liveBlock, 0);
                 if(!m_strips[track].flat()) { m_strips[track].reset(); m_stripsR[track].reset(); }
                 m_mixGraph.sleepTrackInserts(track);
+                m_drop[track] = {};
                 m_trackPlayed.set(track, false);
                 m_meterPeak[track] = 0.0f;
                 m_meterSq[track] = 0.0f;
                 if(spent.live() && spent.meter()->units()) spent.toTicks(cost::trackMix, cost::restMixTicks);
                 continue;
             }
+            dropStep(track);
             MixGraph::Side side;
             const bool printed = m_print.armed && m_print.kind == 0 && m_print.index == track;
             if(printed) for(auto& channel : m_printTrack) channel.fill(0.0f);
@@ -682,11 +732,12 @@ namespace fna
                         m_mixGraph.setTrackKey(track, signal.data() + begin, end - begin, begin);   // CAP5: the audio key of a Duck insert (the track's output before its nodes)
                         const bool stereo = layerPair || m_mixGraph.trackInsertsStereo(track);   // a stereo kind in the chain, or a Layers track: chain, strip and pan run on a pair (RC 2026-11-02)
                         if(stereo && !layerPair) std::copy(signal.begin() + begin, signal.begin() + end, signalR.begin() + begin);
-                        m_mixGraph.processTrackInserts(track, signal.data() + begin, end - begin, begin, stereo ? signalR.data() + begin : nullptr, layerPair ? SIZE_MAX : m_tracks[track].nodesBefore[3]);   // modular chain C1: the free nodes run right after the voice chain, before the strip; no-op with no slot filled (11b: the nodes placed among the stages ran in the chain)
+                        m_mixGraph.processTrackInserts(track, signal.data() + begin, end - begin, begin, stereo ? signalR.data() + begin : nullptr, m_tracks[track].layers.layered() ? SIZE_MAX : m_tracks[track].nodesBefore[3]);   // modular chain C1: the free nodes run right after the voice chain, before the strip; no-op with no slot filled (11b: the nodes placed among the stages ran in the chain)
                         if(stereo && !m_stripStereo.test(track)) m_stripsR[track] = m_strips[track];   // turning stereo: the right strip goes on from where the one strip was
                         m_stripStereo.assign(track, stereo);
                         m_strips[track].process(signal.data() + begin, uint32_t(end - begin));   // exact no-op while the strip is flat
                         if(stereo) m_stripsR[track].process(signalR.data() + begin, uint32_t(end - begin));
+                        dropApply(track, signal.data(), stereo ? signalR.data() : nullptr, begin, end);
                         const auto level = m_mixGraph.mix(track, signal.data(), begin, end, m_mixGraph.routed(track, graphOut), side, stereo ? signalR.data() : nullptr);
                         peak = std::max(peak, level.peak);
                         squares += level.sumSquares;

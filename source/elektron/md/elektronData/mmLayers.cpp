@@ -49,8 +49,8 @@ namespace elektronData
 				data.insert(data.end(), _dump.begin() + 1, _dump.end() - 1);
 			};
 			add(_encode(_doc));
-			for(const auto& l : _doc.more)
-				add(_encode(l));
+			for(size_t i = 0; i < mmLayersKept(_doc); ++i)
+				add(_encode(_doc.more[i]));
 			return mmOwn(MmOwn::Document, data);
 		}
 
@@ -67,10 +67,8 @@ namespace elektronData
 			}
 			if(dumps->size() == 1)		// said to be all there is (mmDocument)
 				return decodeAll<Doc>(dumps->front(), _decode);
-			if(dumps->size() != 1 + g_mmLayers)
-				return std::nullopt;
 			auto doc = _decode(dumps->front());
-			if(!doc)
+			if(!doc || (dumps->size() != 1 + g_mmLayers && dumps->size() != 1 + mmLayersIn(*doc)))
 				return std::nullopt;
 			for(size_t i = 1; i < dumps->size(); ++i)
 			{
@@ -79,6 +77,7 @@ namespace elektronData
 					return std::nullopt;
 				doc->more.push_back(std::move(*layer));
 			}
+			mmAddLayers(*doc);
 			mmSyncLayers(*doc);
 			return doc;
 		}
@@ -128,6 +127,18 @@ namespace elektronData
 		k.trigPos.fill(MmKit::g_noTrigPos);
 		k.position = _of.position;
 		k.name = _of.name;
+		return k;
+	}
+
+	MmKit mmBlankLayer(const MmKit& _of, const size_t _layer)
+	{
+		auto k = mmBlankLayer(_of);
+		if(_layer >= g_mmLayers)
+			for(auto& t : k.tracks)
+			{
+				t.midi = g_mmSecondStart;
+				t.multiEnv = g_mmTextureStart;
+			}
 		return k;
 	}
 
@@ -230,14 +241,17 @@ namespace elektronData
 	std::optional<MmKit> mmKitFromRawAll(const std::vector<uint8_t>& _raw, const uint8_t _position)
 	{
 		constexpr auto size = static_cast<std::ptrdiff_t>(MmKit::g_rawSize);
-		if(_raw.size() != MmKit::g_rawSize * (1 + g_mmLayers))
+		const auto layers = _raw.size() / MmKit::g_rawSize - 1;
+		if(_raw.size() % MmKit::g_rawSize || (layers != g_mmLayers && layers != g_mmKitLayers))
 			return mmKitFromRaw(_raw, _position);
 		auto k = mmKitFromRaw({_raw.begin(), _raw.begin() + size}, _position);
-		for(size_t i = 1; k && i <= g_mmLayers; ++i)
+		for(size_t i = 1; k && i <= layers; ++i)
 		{
 			const auto at = _raw.begin() + size * static_cast<std::ptrdiff_t>(i);
 			k->more.push_back(*mmKitFromRaw({at, at + size}, _position));
 		}
+		if(k)
+			mmAddLayers(*k);
 		return k;
 	}
 

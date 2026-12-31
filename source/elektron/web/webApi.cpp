@@ -53,6 +53,7 @@ extern "C"
 	EMSCRIPTEN_KEEPALIVE void mdmm_machine_start(const int _mono) { g_machine = mdmmWeb::Machine::create(_mono != 0); }
 	EMSCRIPTEN_KEEPALIVE void mdmm_machine_receive(const size_t _size) { g_machine->receive(g_in.data(), _size); }
 	EMSCRIPTEN_KEEPALIVE void mdmm_machine_gain(const float _gain) { g_machine->setGain(_gain); }
+	EMSCRIPTEN_KEEPALIVE void mdmm_machine_load(const double _load) { g_machine->setLoad(_load); }		// the share of its time the audio thread works
 	EMSCRIPTEN_KEEPALIVE float* mdmm_machine_input() { return g_input.data(); }		// left, then right, g_maxFrames each
 	EMSCRIPTEN_KEEPALIVE const float* mdmm_machine_output() { return g_output.data(); }	// A to F, g_maxFrames each
 	EMSCRIPTEN_KEEPALIVE void mdmm_machine_render(const int _hasInput, const size_t _frames)

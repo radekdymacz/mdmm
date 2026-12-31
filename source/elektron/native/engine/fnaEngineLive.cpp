@@ -48,7 +48,7 @@ namespace fna
         m_liveMode = enabled;
         resetLiveState();
         reinit(m_analysisMdTrackBlock);
-        m_trackRest.fill(0); m_restQuiet.fill(0); m_restZeroRun.fill(0); m_chainQuiet.fill(0); m_chainRest.fill(0); m_restCount = 0;
+        m_drop.fill({}); m_trackRest.fill(0); m_restQuiet.fill(0); m_restZeroRun.fill(0); m_chainQuiet.fill(0); m_chainRest.fill(0); m_restCount = 0;
         for(size_t track = 0; track < m_trackCount; ++track) { updateMdTrack(track, true); updateMdMixer(track, true); }
         return true;
     }

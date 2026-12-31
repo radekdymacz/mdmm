@@ -4,9 +4,11 @@
 #include "mmPattern.h"
 #include "mmSong.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace elektronData
@@ -33,17 +35,71 @@ namespace elektronData
 	constexpr size_t mmLayerOf(const int _t) { return static_cast<size_t>(_t - g_mmMoreFirst) / 6; }
 	constexpr size_t mmLayerTrack(const int _t) { return static_cast<size_t>(_t - g_mmMoreFirst) % 6; }
 
+	// Our own engine's second sound of a track, SOUND B: another machine with pages of its own that plays the track's notes,
+	// mixed with the track's own sound (A) by BLEND. A kit keeps it in the three layers behind T7-T16's, in the same form; the
+	// editor numbers them 24-39 (place 0-15), and mmLayerOf, mmLayerTrack and mmPlaceOf (18-33) go for them too. The MIDI page
+	// of such a track, which plays no MIDI, holds what the machine has no place for (MmSecond).
+	constexpr size_t g_mmKitLayers = g_mmLayers + 3;
+	constexpr int g_mmSecondFirst = 24;
+	constexpr int g_mmSecondEnd = g_mmSecondFirst + static_cast<int>(g_mmAllTracks);
+	constexpr bool mmIsSecond(const int _t) { return _t >= g_mmSecondFirst && _t < g_mmSecondEnd; }
+	// A synth track's number -> its sound B's, and back.
+	constexpr int mmSecondOf(const int _t) { return g_mmSecondFirst + mmPlaceOf(_t); }
+	constexpr int mmFirstOf(const int _second) { return mmTrackAt(_second - g_mmSecondFirst); }
+	// The MIDI page of a sound B. DRIVE and what follows go for the track with or without one.
+	enum MmSecond : uint8_t
+	{
+		MmSecondOn,		// 0 off
+		MmSecondBlend,	// 0 only A, 64 both, 127 only B
+		MmSecondMove,	// how far BLEND moves by itself, to both sides
+		MmSecondSpeed,	// and how fast
+		MmSecondDrive,
+		MmSecondWide,
+		MmSecondSpace,
+		MmSecondVoices	// how many notes the track plays at once, less one: 0 as on the machine
+	};
+	constexpr uint8_t g_mmMostVoices = 6;		// of one track
+	constexpr size_t g_mmExtraVoices = 16;		// beside the sixteen tracks, for the whole kit: the first tracks get theirs first
+	constexpr std::array<uint8_t, 8> g_mmSecondStart{0, 64, 0, 24, 0, 0, 0, 0};
+	// The MULTI ENV of a sound B, which has none: how worn and how alive the track sounds, on both of its sounds (page 8 in an
+	// edit). The engine's insert is native/engine/fnaMixWorn.h.
+	enum MmTexture : uint8_t
+	{
+		MmTextureNoise,		// a bed that plays along with the notes
+		// 0 tape, 1 vinyl, 2 dust, 3 rain, 4 shore, 5 air, 6 fire, 7 digital, 8 cassette, 9 room, 10 radio, 11 cloth, 12 leaves,
+		// 13 paper, 14 steam, 15 sparks, 16 mains hum; from 17 on each number is a mix of crackle, hiss and hum of its own
+		MmTextureKind,
+		MmTextureBreathe,	// the sound opens and closes by itself, A and B each in their own time
+		MmTextureRate,		// how fast
+		MmTextureVary,		// how differently each note starts
+		MmTextureWear,		// tape: wow, flutter, saturation, dropouts
+		MmTextureEnd
+	};
+	constexpr uint8_t g_mmTextureKinds = 128;
+	constexpr uint8_t g_mmTextureNamed = 17;	// those with a name; the rest are made
+	constexpr std::array<uint8_t, MmTextureEnd> g_mmTextureStart{0, 0, 0, 48, 0, 0};
+	constexpr int g_mmTexturePage = 8;
+
+	inline constexpr size_t mmLayersIn(const MmKit&) { return g_mmKitLayers; }
+	template<typename Doc> constexpr size_t mmLayersIn(const Doc&) { return g_mmLayers; }
+
 	// The layers a document gets that has none: GND-SIN at its start values and no notes, so they are silent.
 	MmKit mmBlankLayer(const MmKit& _of);
 	MmPattern mmBlankLayer(const MmPattern& _of);
 	MmSong mmBlankLayer(const MmSong& _of);
+	// Layer _layer (an index into more) of a document that never used it.
+	MmKit mmBlankLayer(const MmKit& _of, size_t _layer);
+	template<typename Doc> Doc mmBlankLayer(const Doc& _of, size_t) { return mmBlankLayer(_of); }
 
 	template<typename Doc> void mmAddLayers(Doc& _doc)
 	{
-		if(_doc.more.size() == g_mmLayers)
-			return;
-		_doc.more.clear();
-		_doc.more.assign(g_mmLayers, mmBlankLayer(_doc));
+		if(_doc.more.size() != g_mmLayers && _doc.more.size() != mmLayersIn(_doc))
+			_doc.more.clear();
+		while(_doc.more.size() < mmLayersIn(_doc))
+		{
+			auto layer = mmBlankLayer(_doc, _doc.more.size());
+			_doc.more.push_back(std::move(layer));
+		}
 	}
 	// The document as the machine has it: T1-T6.
 	template<typename Doc> Doc mmMachinePart(Doc _doc)
@@ -51,16 +107,18 @@ namespace elektronData
 		_doc.more.clear();
 		return _doc;
 	}
-	// Do T7-T16 hold anything?
-	template<typename Doc> bool mmUsesLayers(const Doc& _doc)
+	// Do T7-T16, or the sounds B, hold anything? From layer _from on.
+	template<typename Doc> bool mmUsesLayers(const Doc& _doc, const size_t _from = 0)
 	{
-		if(_doc.more.empty())
-			return false;
-		const auto blank = mmBlankLayer(_doc);
-		for(const auto& l : _doc.more)
-			if(l != blank)
+		for(size_t i = _from; i < _doc.more.size(); ++i)
+			if(_doc.more[i] != mmBlankLayer(_doc, i))
 				return true;
 		return false;
+	}
+	// The layers a file or message has to name: T7-T16's alone while no track has a sound B, as before there was one.
+	template<typename Doc> size_t mmLayersKept(const Doc& _doc)
+	{
+		return _doc.more.size() > g_mmLayers && !mmUsesLayers(_doc, g_mmLayers) ? g_mmLayers : _doc.more.size();
 	}
 	// The values a document has once, repeated in its layers.
 	void mmSyncLayers(MmKit& _kit);

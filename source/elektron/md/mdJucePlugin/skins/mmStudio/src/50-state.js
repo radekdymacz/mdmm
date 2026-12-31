@@ -8,7 +8,7 @@ const PLATES={mk1:"MKI",mk2:"MKII",mk2d:"MKII DARK"};
 const newAssign=()=>({mirr:true,hpf:true,lpf:true,tabs:{"JOY RL":[{pg:3,d:1,add:88},{pg:2,d:5,add:64}],"JOY U":[{pg:5,d:7,add:94},{pg:3,d:3,add:64}],"JOY D":[{pg:3,d:0,add:40},{pg:2,d:5,add:64}],VEL:[{pg:2,d:5,add:84},{pg:3,d:7,add:64}],KEY:[{pg:3,d:0,add:64},{pg:3,d:1,add:64}]}});
 const LEV_DEF=100;/* the level a new track has (newTrack, the cleared kit) */
 /* B-175, B-176: the firmware's own start values per machine (mmNewKitDefaultsFirmwareTest, 0x5B with init): raw bytes, an enumeration's index; unused slots 0 */
-const SYNDEF={"GND-GND":[0,0,0,0,0,0,0,0],"GND-SIN":[0,0,0,0,0,0,0,64],"GND-NOIS":[0,0,0,0,0,0,0,64],"SID-6581":[0,0,1,0,0,0,64,64],"SWAVE-SAW":[0,0,0,0,0,0,0,64],"SWAVE-PULS":[0,0,0,0,64,0,0,64],"SWAVE-ENS":[63,63,63,0,64,0,127,64],"DPRO-WAVE":[0,0,0,1,0,0,0,64],"DPRO-BBOX":[64,0,0,0,0,0,0,0],"DPRO-DDRW":[0,64,0,0,0,0,0,64],"DPRO-DENS":[63,63,63,0,0,0,0,64],"FM+STAT":[60,64,80,30,80,64,98,64],"FM+PAR":[60,64,80,64,102,80,98,64],"FM+DYN":[64,64,64,64,74,80,30,64],"VO-6":[64,64,1,0,0,64,64,64],"FX-THRU":[0,0,0,0,0,0,0,64],"FX-REVERB":[64,2,127,32,0,127,0,64],"FX-CHORUS":[64,64,64,127,0,0,127,64],"FX-DYNAMIX":[64,64,64,127,0,0,0,64],"FX-RINGMOD":[0,0,0,0,0,0,0,64],"FX-PHASER":[64,64,64,127,45,0,0,64],"FX-FLANGER":[64,64,64,127,45,0,0,64]};
+const SYNDEF={"GND-GND":[0,0,0,0,0,0,0,0],"GND-SIN":[0,0,0,0,0,0,0,64],"GND-NOIS":[0,0,0,0,0,0,0,64],"SID-6581":[0,0,1,0,0,0,64,64],"SWAVE-SAW":[0,0,0,0,0,0,0,64],"SWAVE-PULS":[0,0,0,0,64,0,0,64],"SWAVE-ENS":[63,63,63,0,64,0,127,64],"DPRO-WAVE":[0,0,0,1,0,0,0,64],"DPRO-BBOX":[64,0,0,0,0,0,0,0],"DPRO-DDRW":[0,64,0,0,0,0,0,64],"DPRO-DENS":[63,63,63,0,0,0,0,64],"FM+STAT":[60,64,80,30,80,64,98,64],"FM+PAR":[60,64,80,64,102,80,98,64],"FM+DYN":[64,64,64,64,74,80,30,64],"VO-6":[64,64,1,0,0,64,64,64],"REC-PLAY":[0,0,32,64,127,0,0,64],"FX-THRU":[0,0,0,0,0,0,0,64],"FX-REVERB":[64,2,127,32,0,127,0,64],"FX-CHORUS":[64,64,64,127,0,0,127,64],"FX-DYNAMIX":[64,64,64,127,0,0,0,64],"FX-RINGMOD":[0,0,0,0,0,0,0,64],"FX-PHASER":[64,64,64,127,45,0,0,64],"FX-FLANGER":[64,64,64,127,45,0,0,64]};
 function synDefaults(m){return[...(SYNDEF[m]||[0,0,0,0,0,0,0,0])]}
 function newTrack(m,name){return{m,name,v:{SYN:synDefaults(m),AMP:[...DEFV.AMP],FLT:[...DEFV.FLT],EFX:[...DEFV.EFX],LF1:[...DEFV.LFO],LF2:[...DEFV.LFO],LF3:[...DEFV.LFO]},
  lev:100,out:{AB:true,CD:false,EF:false},inp:"NEIBOR",mute:false,solo:false,steps:Array(64).fill(null),slide:new Set(),swing:new Set([1,3,5,7,9,11,13,15].flatMap(x=>[x,x+16,x+32,x+48])),
@@ -31,18 +31,26 @@ S.tracks=Array.from({length:6},()=>newTrack("GND-SIN",machName("GND-SIN")));
 /* Our own engine plays sixteen synth tracks (the view's tracks say it: setSynthTracks); a real machine and its OS six.
    Track numbers, on the whole page: 0-5 T1-T6, 6-11 M1-M6, 12-21 T7-T16. S.tracks is kept by track number, so with
    sixteen it has no entries 6-11 (map, forEach, some and filter pass over them). */
+/* A track's sound B (our own engine): a machine with pages and a level of its own, numbered 24 + the track's place, in
+   S.second. It has the track's steps; its pages MIX and TEX go with both sounds. */
+const secondT=t=>24+placeT(t),isSecondT=t=>t>=24,ownerT=t=>t<24?t:t<30?t-24:t-18;
+function newSecond(){const x=newTrack("GND-SIN",machName("GND-SIN"));x.v.MIX=[...SECDEF.MIX];x.v.TEX=[...SECDEF.TEX];return x}
+/* the sound the Sound page shows: the track's own, or its sound B (S.sndB) */
+const sndT=()=>S.sndB&&S.ws==="sound"&&more()&&!isMidiT(S.sel)?secondT(S.sel):S.sel;
+S.second=[];S.sndB=false;S.sndAB=false;/* both sounds selected: the dice rolls both */
 function setSynthTracks(n){const now=S.tracks.length>6?16:6;if(n===now)return false;
  if(n===6)S.tracks.length=6;else for(let t=12;t<22;t++)S.tracks[t]=newTrack("GND-SIN",machName("GND-SIN"));
  for(const k of[...S.locks.keys()])if(+k.split("|")[0]>=12)S.locks.delete(k);S.stepSel=null;S.marks?.clear();
+ S.second=[];if(n!==6)for(const t of synthT())S.second[secondT(t)]=newSecond();
  if(S.sel>=12&&n===6)S.sel=0;return true}
 S.midi=[1,2,3,4,5,6].map(k=>newMidi([10,3,4,5,6,7][k-1]));
 S.patKit=Array(128).fill(0);
 
 /* ===== Model helpers ===== */
 const isMidiT=t=>t>=6&&t<12;
-const trk=t=>isMidiT(t)?S.midi[t-6]:S.tracks[t];
+const trk=t=>isMidiT(t)?S.midi[t-6]:t>=24?S.second[t]:S.tracks[t];
 const placeT=t=>t<6?t:t-6;	/* a synth track's place, 0-15 */
-const tLabel=t=>isMidiT(t)?"M"+(t-5):"T"+(placeT(t)+1);
+const tLabel=t=>t>=24?tLabel(ownerT(t))+" B":isMidiT(t)?"M"+(t-5):"T"+(placeT(t)+1);
 const more=()=>S.tracks.length>6;	/* are there T7-T16? */
 const synthT=()=>more()?[0,1,2,3,4,5,12,13,14,15,16,17,18,19,20,21]:[0,1,2,3,4,5],midiT=()=>[6,7,8,9,10,11];
 const allT=()=>[...Array(more()?22:12).keys()],allTr=()=>allT().map(trk);	/* by track number */
@@ -57,6 +65,7 @@ function pidLabel(t,pid){const[pg]=pid.split(".");return pg+" "+pname(t,pid)}
 function destNames(t,pidx){const pg=LPAGES[pidx];if(pg==="PTCH")return PTCHD;if(pg==="MID")return FIXED.MID;const a=[...pnames(t,pg)].map(n=>n||"—");while(a.length<8)a.push("—");return a}
 function meta(t,pg,i){const tr=trk(t),name=pnames(t,pg)[i];
  if(pg.startsWith("LF")){if(i===0)return{name,en:LPAGES};if(i===1)return{name,en:destNames(t,tr.v[pg][0])};if(i===2)return{name,en:LTRIG};if(i===3)return{name,en:LWAVE};if(i===4)return{name,en:LMULT};return{name,max:127}}
+ if(SECPG[pg])return{name,def:SECDEF[pg][i],...({"MIX.1":{en:BLENDS},"MIX.3":{en:MOVES},"MIX.7":{en:VOICES},"TEX.1":{en:NOISES},"TEX.3":{en:SLOWS}}[pg+"."+i]||{max:127})};
  if(pg==="SYN"){const tab=TAB[tr.m+"."+name];if(tab)return{name,max:127,tab};const en=EN[tr.m+"."+name]||EN[name];if(en)return{name,en}}
  return{name,max:127,signed:SIGNED.has(name)}}
 /* LEN (P7): a click steps a page and goes round (16 32 48 64 16 ...), shift-click back; a scroll one step, 2-64.

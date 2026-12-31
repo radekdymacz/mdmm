@@ -15,7 +15,7 @@ const Words = {
 	list: {
 		trig: "TRIG", accent: "ACCENT", slide: "SLIDE", swingStep: "SWING", step: "NOTE", steps: "STEPS", lock: "LOCK", clearLane: "LOCKS CLEARED", clearLocks: "LOCKS CLEARED", clearSteps: "STEPS CLEARED", clearPattern: "PATTERN CLEARED", patClear: "PATTERN CLEARED",
 		pasteSteps: "STEPS PASTED", copyStepsTo: "STEPS COPIED", rotate: "STEPS MOVED", doublePattern: "DOUBLE LENGTH", length: "LENGTH", totalLength: "LENGTH", speed: "SPEED", swing: "SWING", accentAmount: "ACCENT AMOUNT", transpose: "TRANSPOSE", arp: "ARP",
-		param: "VALUE", params: "VALUES", level: "LEVEL", tweak: "ALL TRACKS", machine: "MACHINE", soundPut: "SOUND", clearSound: "SOUND CLEARED", lfo: "LFO", route: "OUTPUT", masterFx: "MASTER", kitName: "KIT NAME", trackPaste: "TRACK PASTED", trackClear: "TRACK CLEARED", revertTrack: "SOUND BACK",
+		param: "VALUE", params: "VALUES", level: "LEVEL", tweak: "ALL TRACKS", machine: "MACHINE", soundPut: "SOUND", soundMake: "NEW SOUND", soundSet: "SOUND", clearSound: "SOUND CLEARED", lfo: "LFO", route: "OUTPUT", masterFx: "MASTER", kitName: "KIT NAME", trackPaste: "TRACK PASTED", trackClear: "TRACK CLEARED", revertTrack: "SOUND BACK",
 		patPaste: "PATTERN PASTED", patCopyTo: "PATTERN COPIED", patternKit: "KIT OF THE PATTERN", kitPaste: "KIT PASTED", kitClear: "KIT CLEARED", kitCopyTo: "KIT COPIED", kitStarter: "SOUNDS", kitRename: "KIT NAME", saveKit: "KIT SAVED", kitSaveAs: "KIT SAVED",
 		rowSet: "SONG ROW", rowInsert: "SONG ROW ADDED", rowDelete: "SONG ROW DELETED", rowMove: "SONG ROW MOVED", pasteRow: "SONG ROW PASTED", songPaste: "SONG PASTED", songClear: "SONG CLEARED", songRename: "SONG NAME", songCopyTo: "SONG COPIED", tempo: "TEMPO", set: "WORK FROM BEFORE THE RESTART",
 		/* the computer's pages only */

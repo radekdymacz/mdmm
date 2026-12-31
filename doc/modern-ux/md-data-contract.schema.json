@@ -7821,7 +7821,7 @@
             },
             "t": {
               "type": "integer",
-              "minimum": 12,
+              "minimum": 0,
               "maximum": 21
             }
           },

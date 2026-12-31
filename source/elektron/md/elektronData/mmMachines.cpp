@@ -21,6 +21,7 @@ namespace elektronData
 			{7, "DPRO-BBOX", "DPRO", {"PTCH", "STRT", "", "", "RTRG", "RTIM", "", ""}, false, false},
 			{32, "DPRO-DDRW", "DPRO", {"WAV1", "MIX", "WAV2", "TIME", "BR1", "WID", "BR2", "TUNE"}, false, true},
 			{33, "DPRO-DENS", "DPRO", {"PCH2", "PCH3", "PCH4", "WAVE", "", "CHRL", "CHRW", "TUNE"}, false, true},
+			{g_mmRecPlay, "REC-PLAY", "REC", {"REC", "STRT", "RAND", "LOOP", "KEY", "REV", "", "TUNE"}, false, false, true},
 			{8, "FM+STAT", "FM+", {"1FRQ", "1FIN", "1ENV", "1FB", "2FRQ", "2VOL", "TONE", "TUNE"}, false, false},
 			{9, "FM+PAR", "FM+", {"1FRQ", "1ENV", "2FRQ", "2ENV", "3FRQ", "3ENV", "TONE", "TUNE"}, false, false},
 			{10, "FM+DYN", "FM+", {"1FRQ", "1FEN", "1VOL", "1VEN", "2FRQ", "2ENV", "2FB", "TUNE"}, false, false},
@@ -167,6 +168,9 @@ namespace elektronData
 				return waves;
 			}
 			return _slot == 3 || _slot == 4 ? onOff : std::vector<std::string>{};			// WPRS SYNC
+		case g_mmRecPlay:																	// REC-PLAY, fnaRecordings.h
+			if(_slot == 0) return {"BOTL", "HORN", "GLAS", "FLUT", "VIBE", "HARP", "CROT", "BASS", "CELL", "VLAS", "WOOD", "UPRT"};			// REC
+			return _slot == 5 ? onOff : std::vector<std::string>{};							// REV
 		case 11:																			// VO-6
 			if(_slot == 2) return onOff;													// V-SW
 			if(_slot == 4) return {"-", "B", "D", "F", "G", "H", "J", "K", "L", "M", "N", "P", "R", "RR", "S", "SJ", "T", "TH", "TJ", "V", "Z"};

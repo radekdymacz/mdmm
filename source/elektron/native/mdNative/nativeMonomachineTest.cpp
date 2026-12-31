@@ -2,9 +2,11 @@
 // answered, patterns, notes, kits, songs and the MIDI tracks play, and the state comes back.
 
 #include "nativeMonomachine.h"
+#include "nativePresets.h"
 
 #include "nativeOriginalContent.h"
 
+#include "fnaRecordings.h"
 #include "fnaOriginalSamples.h"
 #include "fnaRomTablesGate.h"
 
@@ -13,6 +15,7 @@
 #include "elektronData/mmDump.h"
 #include "elektronData/mmLayers.h"
 #include "elektronData/mmMachines.h"
+#include "elektronData/mmValidate.h"
 #include "elektronData/mmWave.h"
 
 #include <algorithm>
@@ -20,6 +23,8 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <map>
+#include <set>
 #include <string>
 
 using namespace mdNative;
@@ -132,6 +137,8 @@ namespace
 		rig.send(ed::mmLoadKit(40));
 		for(const auto& m : ed::mmMachines())
 		{
+			if(m.own)
+				continue;	// not on T1: recordings()
 			// an effect hears a noise on the track before it
 			rig.send(ed::mmAssignMachine(0, m.fx ? 2 : m.id, 1));
 			rig.send(ed::mmSetRouting(0, m.fx ? 0 : 1, 0));
@@ -1649,15 +1656,345 @@ namespace
 			heard += level("DPRO-BBOX", n) > -60 ? 1 : 0;
 		check(heard == 1, "DPRO-BBOX: one of the 24 drums is heard, " + std::to_string(heard));
 	}
+	// REC-PLAY plays the recordings at the note's pitch, on T7 to T16 and as a sound B: each note from another place when RAND
+	// says so, a loop for as long as it is held.
+	void recordings()
+	{
+		Rig rig;
+		constexpr uint8_t slot = 70;
+		constexpr uint8_t track = 12, rec = ed::g_mmRecPlay;	// T7
+		check(fna::loadRecordings(), "the recordings are all there");
+		constexpr size_t part = 32768;
+		auto k = rig.sine(slot);
+		k.tracks[0].pages[1] = {0, 127, 127, 0, 64, 60, 64, 0};	// it holds
+		for(auto& l : k.more)
+			for(auto& t : l.tracks)
+				t.pages = k.tracks[0].pages;
+		rig.send(ed::encodeMmKitAll(k));
+		rig.send(ed::mmLoadKit(slot));
+		const auto own = [&](const ed::MmOwn _kind, const Bytes& _data)
+		{
+			rig.send(ed::mmOwn(_kind, _data));
+			rig.run(64);
+		};
+		own(ed::MmOwn::Machine, {0, rec, 0});
+		check(rig.mm.workingKit().machines[0] != rec, "T1 goes to a real Monomachine: it does not take REC-PLAY");
+		own(ed::MmOwn::Machine, {ed::mmSecondOf(0), rec, 0});
+		check(rig.mm.workingKit().more[ed::mmLayerOf(ed::mmSecondOf(0))].machines[ed::mmLayerTrack(ed::mmSecondOf(0))] == rec, "T1's sound B takes it");
+		own(ed::MmOwn::Machine, {track, rec, 0});
+		check(rig.mm.workingKit().more[0].machines[0] == rec, "T7 takes it");
+		const auto value = [&](const uint8_t _param, const int _value) { own(ed::MmOwn::Param, {track, 0, _param, static_cast<uint8_t>(_value)}); };
+		const auto play = [&](const uint8_t _note, const size_t _wait = 0)
+		{
+			own(ed::MmOwn::Channel, {track, 1, _note, 100});
+			for(size_t w = 0; w < _wait; ++w)
+				rig.run(part);
+			rig.run(part);
+			auto heard = rig.left;
+			own(ed::MmOwn::Channel, {track, 0, _note, 0});
+			rig.run(part);
+			return heard;
+		};
+		const auto level = [](const std::vector<float>& _x) { double sum = 0; for(const auto v : _x) sum += v * v; return db(std::sqrt(sum / static_cast<double>(_x.size()))); };
+		constexpr const char* names[]{"bottles", "horn", "glasses", "flute", "vibraphone", "harp", "crotales", "bass", "cellos", "violas", "wood", "upright"};
+		value(2, 0);
+		value(4, 127);
+		for(int set = 0; set < 12; ++set)
+		{
+			value(0, ed::mmEnumValue(set, 12));
+			value(3, 100);
+			const uint8_t note = set == 6 ? 86 : set == 2 || set == 3 ? 69 : set == 8 ? 45 : set == 7 ? 40 : 57;
+			const auto x = play(note);
+			double best = 0, at = 0;
+			for(double cents = -300; cents <= 300; cents += 10)
+				if(const auto v = tone(x, note + cents / 100, 0, x.size()); v > best)
+				{
+					best = v;
+					at = cents;
+				}
+			std::printf("  %-11s %6.1f dB, %4.0f cents from the note\n", names[set], level(x), at);
+			check(level(x) > -45, std::string(names[set]) + " sound");
+			if(set != 10)
+				check(std::abs(at) <= 20, std::string(names[set]) + " are in tune");
+		}
+		for(int old = 0; old < 6; ++old)
+			check(ed::mmEnumIndex(ed::mmEnumValue(old, 6), 12) == old * 2, "a sound from when there were six recordings keeps its own");
+		value(0, ed::mmEnumValue(2, 12));	// the glasses
+		check(level(play(60, 12)) > -45, "LOOP holds a note for ten seconds");
+		value(3, 0);
+		check(level(play(72, 12)) < -80, "without it the recording ends");
+		value(3, 100);
+		const auto apart = [&]
+		{
+			const auto a = play(65), b = play(65);
+			double sum = 0;
+			for(size_t i = 0; i < a.size(); ++i)
+				sum += std::pow(a[i] - b[i], 2);
+			return db(std::sqrt(sum / static_cast<double>(a.size()))) - level(a);
+		};
+		const auto same = apart();
+		value(2, 100);
+		const auto other = apart();
+		std::printf("  two notes differ by %.1f dB, with RAND by %.1f dB\n", same, other);
+		check(other > -10, "RAND: every note starts somewhere else");
+	}
+
 	// The original's kits, patterns and songs in place of the starter's (nativeOriginalContent.h)
 	// T7-T16, this engine's own.
+	// A track's sound B, BLEND, DRIVE, WIDE and SPACE (elektronData/mmLayers.h)
+	void secondSounds()
+	{
+		Rig rig;
+		constexpr uint8_t slot = 70, tune = 48;
+		constexpr size_t part = 16384;
+		auto k = rig.sine(slot);
+		k.tracks[0].pages[1] = {0, 127, 127, 0, 64, 60, 64, 0};	// it holds
+		for(auto& l : k.more)
+			for(auto& t : l.tracks)
+				t.pages = k.tracks[0].pages;
+		rig.send(ed::encodeMmKitAll(k));
+		rig.send(ed::mmLoadKit(slot));
+		const auto own = [&](const ed::MmOwn _kind, const Bytes& _data) { rig.send(ed::mmOwn(_kind, _data)); };
+		const auto value = [&](const uint8_t _track, const ed::MmSecond _which, const uint8_t _value)
+		{
+			own(ed::MmOwn::Nrpn, {static_cast<uint8_t>(ed::mmSecondOf(_track)), static_cast<uint8_t>(0x38 + _which), _value});
+		};
+		struct Heard { double first = 0, third = 0, side = 0; };
+		std::vector<float> right;
+		const auto held = [&]
+		{
+			rig.run(part);
+			right.clear();
+			rig.run(part, [&] { right.insert(right.end(), rig.buffers[1].begin(), rig.buffers[1].end()); });
+			Heard h{tone(rig.left, tune, 0, part), tone(rig.left, tune + 19.02, 0, part), 0};
+			for(size_t i = 0; i < part; ++i)
+				h.side += std::pow(rig.left[i] - right[i], 2);
+			h.side = std::sqrt(h.side / part);
+			return h;
+		};
+		const auto near = [](const double _a, const double _b) { return std::abs(db(_a) - db(_b)) < 0.7; };
+
+		rig.send({0x90, tune, 100});
+		const auto alone = held();
+		check(alone.first > 0.02 && alone.third < 0.001, "T1 is a sine");
+		// B with a silent machine: only the track's own share is heard
+		own(ed::MmOwn::Machine, {24, 0, 0});
+		value(0, ed::MmSecondOn, 1);
+		check(near(held().first, alone.first * std::sqrt(0.5)), "BLEND in the middle: 3 dB less of A");
+		value(0, ed::MmSecondBlend, 0);
+		check(near(held().first, alone.first), "BLEND at 0: A as it is without B");
+		value(0, ed::MmSecondBlend, 127);
+		check(held().first < 0.001, "BLEND at 127: nothing of A");
+		// a saw as B: its third harmonic
+		own(ed::MmOwn::Machine, {24, 4, 0});
+		rig.send({0x80, tune, 0});
+		rig.run(part);
+		rig.send({0x90, tune, 100});
+		const auto b = held();
+		check(b.third > 0.003, "the track's note plays B: " + std::to_string(db(b.third)));
+		value(0, ed::MmSecondBlend, 64);
+		const auto both = held();
+		check(near(both.third, b.third * std::sqrt(0.5)), "and both in the middle");
+		own(ed::MmOwn::Param, {24, 7, 0, 50});
+		check(near(held().third, both.third * 0.25), "B's level is half, which is 12 dB as on the machine");
+		own(ed::MmOwn::Param, {24, 2, 1, 0});
+		own(ed::MmOwn::Param, {24, 2, 0, 0});
+		own(ed::MmOwn::Param, {24, 2, 5, 0});
+		check(held().third < both.third * 0.1, "B's filter closes while it is held");
+		own(ed::MmOwn::Param, {24, 2, 1, 127});
+		own(ed::MmOwn::Param, {24, 7, 0, 100});
+		rig.send({0xb0, ed::g_mmMuteCc, 1});
+		const auto muted = held();
+		check(muted.first < 1e-4 && muted.third < 1e-4, "the track's mute silences both");
+		rig.send({0xb0, ed::g_mmMuteCc, 0});
+		rig.send({0x80, tune, 0});
+		rig.run(part);
+		check(rig.run(part) < 1e-4, "a note off lets both go");
+
+		// BLEND moves by itself, once in about half a second
+		value(0, ed::MmSecondMove, 127);
+		value(0, ed::MmSecondSpeed, 96);
+		rig.send({0x90, tune, 100});
+		rig.run(part);
+		rig.run(44100);
+		double least = 1, most = 0;
+		for(size_t at = 0; at + 2048 <= rig.left.size(); at += 1024)
+		{
+			const auto level = tone(rig.left, tune + 19.02, at, 2048);
+			least = std::min(least, level);
+			most = std::max(most, level);
+		}
+		check(most > 0.8 * b.third && least < 0.1 * b.third, "BLEND moves: " + std::to_string(db(least)) + " to " + std::to_string(db(most)));
+		value(0, ed::MmSecondMove, 0);
+
+		// the track's effects, also without a sound B
+		value(0, ed::MmSecondOn, 0);
+		const auto dry = held();
+		check(near(dry.first, alone.first) && dry.third < 0.001, "switched off: A alone again");
+		value(0, ed::MmSecondDrive, 100);
+		const auto driven = held();
+		check(driven.third > 5 * dry.third && driven.third > 0.002, "DRIVE: " + std::to_string(db(driven.third)));
+		std::printf("  alone %.1f dB, driven %.1f dB\n", db(dry.first), db(driven.first));
+		value(0, ed::MmSecondDrive, 0);
+		check(near(held().first, dry.first) && held().third < 0.001, "DRIVE at 0: as before");
+		value(0, ed::MmSecondWide, 127);
+		const auto wide = held();
+		std::printf("  WIDE: side %.1f dB\n", db(wide.side));
+		check(dry.side < 0.05 * alone.first && wide.side > 0.1 * alone.first, "WIDE: the sides differ");
+		value(0, ed::MmSecondWide, 0);
+		value(0, ed::MmSecondSpace, 127);
+		rig.run(44100);
+		rig.send({0x80, tune, 0});
+		rig.run(part);
+		const auto tail = rig.run(part);
+		std::printf("  SPACE: %.1f dB after the note\n", db(tail));
+		check(tail > 1e-3, "SPACE goes on behind the note");
+		value(0, ed::MmSecondSpace, 0);
+		rig.run(44100 * 8);
+		check(rig.run(part) < 1e-3, "and ends");
+
+		// what makes it worn and alive (page 8 of the sound B)
+		const auto texture = [&](const ed::MmTexture _which, const uint8_t _value)
+		{
+			own(ed::MmOwn::Nrpn, {24, static_cast<uint8_t>(0x40 + _which), _value});
+		};
+		const auto level = [&](const size_t _from, const size_t _frames)
+		{
+			double sum = 0;
+			for(size_t i = _from; i < _from + _frames; ++i)
+				sum += rig.left[i] * rig.left[i];
+			return std::sqrt(sum / static_cast<double>(_frames));
+		};
+		rig.send({0x90, tune, 100});
+		const auto clean = held();
+		// all but the note itself: a sine of its pitch falls out of this difference
+		const auto rest = [&]
+		{
+			held();
+			const double turn = 2 * std::cos(2 * 3.14159265358979 * 440 * std::pow(2.0, (tune - 69) / 12.0) / 44100);
+			double sum = 0;
+			for(size_t i = 2; i < part; ++i)
+				sum += std::pow(rig.left[i] - turn * rig.left[i - 1] + rig.left[i - 2], 2);
+			return std::sqrt(sum / part);
+		};
+		const auto quiet = rest();
+		for(uint8_t kind = 0; kind < ed::g_mmTextureKinds; kind = static_cast<uint8_t>(kind < 20 ? kind + 1 : kind + 15))
+		{
+			texture(ed::MmTextureKind, kind);
+			texture(ed::MmTextureNoise, 100);
+			rig.run(22050);
+			const auto bed = rest();
+			std::printf("  NOISE %d: %.1f dB under the sound\n", kind, db(clean.first) - 3 - db(bed));
+			check(bed > 5 * quiet && bed < clean.first, "NOISE plays along");
+		}
+		texture(ed::MmTextureKind, 1);
+		rig.send({0x80, tune, 0});
+		rig.run(44100 * 12);
+		check(rig.run(part) < 1e-5, "NOISE ends with the sound");
+		texture(ed::MmTextureNoise, 0);
+		texture(ed::MmTextureBreathe, 127);
+		texture(ed::MmTextureRate, 96);		// about 1.9 breaths a second
+		rig.send({0x90, tune, 100});
+		rig.run(44100);
+		rig.run(44100 * 3);
+		least = 1;
+		most = 0;
+		for(size_t at = 0; at + 1024 <= rig.left.size(); at += 1024)
+		{
+			least = std::min(least, level(at, 1024));
+			most = std::max(most, level(at, 1024));
+		}
+		std::printf("  BREATHE: %.1f to %.1f dB\n", db(least), db(most));
+		check(most > 2 * least && most > 0.4 * clean.first, "BREATHE opens and closes the sound");
+		texture(ed::MmTextureBreathe, 0);
+		// VARY: how much of each note is there after 60 ms
+		const auto starts = [&]
+		{
+			double low = 1, high = 0;
+			for(int i = 0; i < 12; ++i)
+			{
+				rig.send({0x80, tune, 0});
+				rig.run(22050);
+				rig.send({0x90, tune, 100});
+				rig.run(44100 / 4);
+				const auto now = level(rig.mm.latency() + 2200, 1024);
+				low = std::min(low, now);
+				high = std::max(high, now);
+			}
+			std::printf("  starts: %.1f to %.1f dB\n", db(low), db(high));
+			return db(high) - db(low);
+		};
+		check(starts() < 1, "every note starts the same");
+		texture(ed::MmTextureVary, 127);
+		check(starts() > 6, "VARY: every note starts differently");
+		texture(ed::MmTextureVary, 0);
+		texture(ed::MmTextureWear, 127);
+		rig.run(22050);
+		check(held().third > 10 * clean.third, "WEAR: the tape saturates");
+		texture(ed::MmTextureWear, 0);
+		rig.run(22050);
+		const auto again = held();
+		check(near(again.first, clean.first) && again.third < 0.001, "all at 0: as before");
+		rig.send({0x80, tune, 0});
+		rig.run(part);
+
+		// in a pattern, on T16, with TRIG POS: T1's notes play T16's B
+		rig.send(ed::mmLoadKit(slot));
+		own(ed::MmOwn::Machine, {39, 4, 0});
+		value(21, ed::MmSecondOn, 1);
+		value(21, ed::MmSecondBlend, 127);
+		auto p = blankMonoPattern(slot);
+		p.length = 16;
+		auto& q = p.more[1];
+		q.amp[3] = q.filter[3] = q.lfo[3] = q.pitch[3] = ed::mmStepBit(0);
+		q.notes[3][0] = tune;
+		q.noteOff[3] = ed::mmStepBit(8);
+		ed::mmSyncLayers(p);
+		rig.send(ed::encodeMmPatternAll(p));
+		rig.send(ed::mmLoadPattern(slot));
+		rig.run(4096);
+		const auto step = static_cast<size_t>(44100.0 * 60 / 120 / 4);
+		const auto playsAt = [&](const size_t _step)
+		{
+			return tone(rig.left, tune + 19.02, rig.mm.latency() + _step * step + 600, 2 * step) > 0.004;
+		};
+		value(21, ed::MmSecondOn, 1);		// LOAD PATTERN brought the kit of the slot back
+		value(21, ed::MmSecondBlend, 127);
+		own(ed::MmOwn::Machine, {39, 4, 0});
+		rig.run(256);
+		rig.mm.play();
+		rig.run(16 * step);
+		check(playsAt(2) && !playsAt(11), "T16's step plays its B until its NOTE OFF");
+		rig.mm.stop();
+		rig.run(44100);
+
+		// kept with the kit, in the state, and in what an older version reads
+		const auto kit = rig.mm.workingKit();
+		check(kit.more.size() == ed::g_mmKitLayers && kit.more[4].machines[3] == 4 && kit.more[4].tracks[3].midi[1] == 127, "the working kit has it");
+		rig.send(ed::mmSaveKit(slot));
+		rig.run(256);
+		check(ed::decodeMmKitAll(rig.ask(ed::mmOwn(ed::MmOwn::Request, {0x53, slot}))) == kit, "asked for: the kit with its sounds B");
+		std::vector<uint8_t> state;
+		rig.mm.getState(state);
+		Rig other;
+		check(other.mm.setState(state.data(), state.size()) && other.mm.workingKit() == kit, "a project keeps it");
+		other.run(4096);
+		other.mm.play();
+		other.run(16 * step);
+		rig.left = other.left;
+		check(playsAt(2), "and plays it");
+		own(ed::MmOwn::Machine, {39, 13, 1});
+		rig.run(256);
+		check(rig.mm.workingKit().more[4].machines[3] == 4, "an FX machine is no sound B");
+	}
+
 	void moreTracks()
 	{
 		Rig rig;
 		const auto slot = uint8_t{90};
 		auto k = rig.sine(slot);
-		for(auto& l : k.more)
-			l.tracks = k.tracks;
+		for(size_t l = 0; l < ed::g_mmLayers; ++l)
+			k.more[l].tracks = k.tracks;
 		rig.send(ed::encodeMmKitAll(k));
 		auto p = blankMonoPattern(slot);
 		p.length = 16;
@@ -2010,6 +2347,433 @@ namespace
 		check(voices(p, &full) == voices(full), "and the pattern that waits counts");
 	}
 
+	// VOICES: a track that plays several notes by itself
+	void trackVoices()
+	{
+		constexpr size_t step = 5512;
+		Rig rig;
+		rig.send(ed::mmSetTempo(120));
+		auto k = rig.sine(20);
+		for(size_t t = 0; t < 6; ++t)
+			k.trigPos[t] = 0xff;
+		k.tracks[0].pages[1] = {0, 127, 127, 0, 64, 60, 64, 0};	// it holds
+		rig.send(ed::encodeMmKitAll(k));
+		auto p = blankMonoPattern(20);
+		p.length = 16;
+		p.kit = 20;
+		rig.send(ed::encodeMmPattern(p));
+		rig.send(ed::mmLoadPattern(20));
+		rig.run(256);
+		const auto extra = [&](const size_t _track, const uint8_t _more)
+		{
+			rig.send(ed::mmOwn(ed::MmOwn::Nrpn, {static_cast<uint8_t>(ed::mmSecondOf(_track)), static_cast<uint8_t>(0x38 + ed::MmSecondVoices), _more}));
+			rig.run(256);
+		};
+		std::vector<float> right;
+		struct Heard { double left = 0, right = 0; };
+		const auto held = [&](const std::initializer_list<uint8_t> _notes)
+		{
+			for(const auto n : _notes)
+				rig.send({0x90, n, 100});
+			right.clear();
+			rig.run(4 * step, [&] { right.insert(right.end(), rig.buffers[1].begin(), rig.buffers[1].end()); });
+			std::vector<Heard> h;
+			for(const auto n : _notes)
+				h.push_back({tone(rig.left, n, 2 * step, step), tone(right, n, 2 * step, step)});
+			for(const auto n : _notes)
+				rig.send({0x80, n, 0});
+			rig.run(4 * step);
+			return h;
+		};
+		const auto before = rig.mm.workingKit();
+		const auto mono = held({60, 64, 67});
+		check(mono[0].left > 0.005 && mono[1].left > 0.005 && mono[2].left > 0.005, "keys held together are a chord without VOICES too");
+		check(rig.mm.trackVoices(0) == 1 && rig.mm.workingKit() == before, "and the kit keeps its VOICES");
+		const auto glide = [&](const uint8_t _port) { rig.send(ed::mmOwn(ed::MmOwn::Param, {0, 1, 7, _port})); rig.run(256); };
+		glide(1);
+		const auto line = held({60, 64, 67});
+		check(line[0].left < 1e-3 && line[1].left < 1e-3 && line[2].left > 0.01, "a sound with glide plays the last key");
+		glide(before.tracks[0].pages[1][7]);
+		check(rig.run(4096) < 1e-3, "and no key hangs");
+		extra(0, 3);
+		const auto kit = rig.mm.workingKit();
+		const auto chord = held({60, 64, 67, 71});
+		bool leftish = false, rightish = false;
+		for(const auto& h : chord)
+		{
+			std::printf("  one of 4: left %.1f dB, right %.1f dB\n", db(h.left), db(h.right));
+			check(h.left + h.right > 0.005, "four keys are four notes");
+			leftish |= h.left > 1.15 * h.right;
+			rightish |= h.right > 1.15 * h.left;
+		}
+		check(leftish && rightish, "spread to both sides");
+		check(rig.run(4096) < 1e-3, "and all let go");
+		check(rig.mm.workingKit() == kit, "the kit is as it was");
+		// more keys than voices: no more than four sound
+		const auto six = held({60, 62, 64, 65, 67, 69});
+		size_t count = 0;
+		for(const auto& h : six)
+			count += h.left + h.right > 0.005;
+		check(count == 4, "six keys on four voices: " + std::to_string(count));
+		// 16 extra ones over the kit: three tracks of six and one of two, the next stays with one
+		for(size_t t = 0; t < 5; ++t)
+			extra(t, 5);
+		rig.run(256);
+		for(size_t t = 0; t < 5; ++t)
+			check(rig.mm.trackVoices(t) == (t < 3 ? 6 : t == 3 ? 2 : 1), "voices of T" + std::to_string(t + 1) + ": " + std::to_string(rig.mm.trackVoices(t)));
+		// the track under the fingers gets its own, whoever has them
+		{
+			const uint8_t channel = 4;
+			for(const uint8_t n : {60, 64, 67})
+				rig.send({static_cast<uint8_t>(0x90 | channel), n, 100});
+			rig.run(4 * step);
+			check(rig.mm.trackVoices(4) == 6 && tone(rig.left, 60, 2 * step, step) > 0.003 && tone(rig.left, 64, 2 * step, step) > 0.003, "a chord on the track that got none");
+			for(const uint8_t n : {60, 64, 67})
+				rig.send({static_cast<uint8_t>(0x80 | channel), n, 0});
+			rig.run(4 * step);
+			const auto left = rig.run(4096);
+			check(left < 1e-3, "it is let go: " + std::to_string(left));
+		}
+		for(size_t t = 0; t < 5; ++t)
+			extra(t, 0);
+
+		rig.run(256);
+		// a chord recorded on a track without VOICES plays as it was played: the kit gets them
+		rig.mm.recordLive();
+		rig.run(256);
+		for(const uint8_t n : {60, 64, 67})
+			rig.send({0x90, n, 100});
+		rig.run(2 * step);
+		for(const uint8_t n : {60, 64, 67})
+			rig.send({0x80, n, 0});
+		rig.run(step);
+		rig.mm.stop();
+		check(rig.mm.trackVoices(0) == 6, "a recorded chord keeps its voices: " + std::to_string(rig.mm.trackVoices(0)));
+		rig.run(8 * step);
+		rig.mm.play();
+		rig.run(2 * step);
+		check(tone(rig.left, 60, step, step / 2) > 0.003 && tone(rig.left, 64, step, step / 2) > 0.003, "and is heard from the pattern");
+		rig.mm.stop();
+		extra(0, 0);
+		rig.run(8 * step);
+
+		// a pattern's notes ring into each other, and its chords are chords
+		auto ringing = p;
+		for(const size_t s : {0, 2})
+		{
+			for(auto* m : {&ringing.amp, &ringing.filter, &ringing.lfo, &ringing.pitch})
+				(*m)[0] |= ed::mmStepBit(s);
+			ringing.notes[0][s] = s ? 67 : 60;
+		}
+		rig.send(ed::encodeMmPattern(ringing));
+		rig.send(ed::mmLoadPattern(20));
+		rig.run(256);
+		const auto played = [&]
+		{
+			rig.send(ed::mmOwn(ed::MmOwn::Param, {0, 1, 3, 110}));	// its release
+			rig.mm.play();
+			rig.run(6 * step);
+			const auto l = std::pair(tone(rig.left, 60, 4 * step, step), tone(rig.left, 67, 4 * step, step));
+			rig.mm.stop();
+			rig.run(step);
+			return l;
+		};
+		const auto one = played();
+		check(one.first < 1e-3 && one.second > 0.01, "one voice: the second note ends the first");
+		extra(0, 1);
+		const auto two = played();
+		std::printf("  first note under the second: %.1f dB, %.1f dB\n", db(two.first), db(two.second));
+		check(two.first > 0.005 && two.second > 0.005, "two voices: the first rings on");
+	}
+
+	// Any keys in any order, more than there are voices, on tracks with VOICES and without: once all are up it is quiet
+	void keysLetGo()
+	{
+		uint32_t seed = 1;
+		const auto random = [&](const uint32_t _n) { seed = seed * 1664525u + 1013904223u; return (seed >> 16) % _n; };
+		for(uint8_t more = 0; more < 7; ++more)	// the last: VOICES turned while keys are held
+		{
+			Rig rig;
+			auto k = rig.sine(20);
+			for(auto& t : k.tracks)
+				t.pages[1] = {0, 127, 127, 20, 64, 60, 64, 0};
+			ed::mmSyncLayers(k);
+			rig.send(ed::encodeMmKitAll(k));
+			rig.send(ed::mmLoadKit(20));
+			const bool turned = more == 6;
+			const auto voices = [&](const uint8_t _t, const uint8_t _more)
+			{
+				rig.send(ed::mmOwn(ed::MmOwn::Nrpn, {static_cast<uint8_t>(ed::mmSecondOf(_t)), static_cast<uint8_t>(0x38 + ed::MmSecondVoices), _more}));
+			};
+			for(uint8_t t = 0; t < 4; ++t)
+				voices(t, turned ? 0 : more);
+			rig.run(256);
+			std::array<std::bitset<128>, 5> down;
+			double most = 0;
+			for(size_t n = 0; n < 600; ++n)
+			{
+				const auto t = static_cast<uint8_t>(random(5));
+				const auto note = static_cast<uint8_t>(48 + random(24));
+				const bool on = !down[t].test(note) && down[t].count() < 9;
+				if(turned && n % 7 == 0)
+					voices(static_cast<uint8_t>(random(4)), static_cast<uint8_t>(random(3)));
+				down[t].set(note, on);
+				// a key up comes in both forms
+				rig.send({static_cast<uint8_t>((on || n % 2 ? 0x90 : 0x80) | t), note, static_cast<uint8_t>(on ? 1 + random(127) : 0)});
+				most = std::max(most, rig.run(256 * random(8)));
+			}
+			for(uint8_t t = 0; t < 5; ++t)
+				for(uint8_t note = 0; note < 128; ++note)
+					if(down[t].test(note))
+						rig.send({static_cast<uint8_t>(0x80 | t), note, 64});
+			rig.run(3 * 44100);
+			const auto left = rig.run(4096);
+			check(most > 0.05 && left < 1e-4, (turned ? "VOICES turned" : "VOICES " + std::to_string(more + 1)) + ": 600 keys, then quiet: " + std::to_string(left));
+		}
+	}
+
+	// A processor that is too slow: chords on five tracks, each voice taking a share of the time. Voices are given up until it fits,
+	// nothing hangs after that, and with time to spare all of them play again
+	void voicesForTheLoad()
+	{
+		Rig rig;
+		auto k = rig.sine(20);
+		for(auto& t : k.tracks)
+			t.pages[1] = {0, 127, 127, 20, 64, 60, 64, 0};
+		ed::mmSyncLayers(k);
+		rig.send(ed::encodeMmKitAll(k));
+		rig.send(ed::mmLoadKit(20));
+		for(uint8_t t = 0; t < 5; ++t)
+			rig.send(ed::mmOwn(ed::MmOwn::Nrpn, {static_cast<uint8_t>(ed::mmSecondOf(t)), static_cast<uint8_t>(0x38 + ed::MmSecondVoices), 3}));
+		rig.run(256);
+		const auto load = [&](const double _voice) { return 0.07 + _voice * static_cast<double>(rig.mm.soundingVoices()); };
+		const auto chords = [&](const uint8_t _velocity, const double _voice)
+		{
+			for(uint8_t t = 0; t < 5; ++t)
+				for(const uint8_t n : {48, 55, 60, 64})
+				{
+					rig.send({static_cast<uint8_t>(0x90 | t), n, _velocity});
+					rig.run(2205);
+					rig.mm.setLoad(load(_voice));
+				}
+		};
+		chords(100, 0);
+		const auto all = rig.mm.soundingVoices();
+		check(all == 20, "chords on five tracks: " + std::to_string(all) + " voices");
+		for(size_t n = 0; n < 20; ++n)
+		{
+			rig.mm.setLoad(load(0.08));
+			rig.run(2205);
+		}
+		const auto some = rig.mm.soundingVoices();
+		check(some >= 6 && load(0.08) < 0.86, "a slow processor: " + std::to_string(some) + " voices left");
+		check(rig.run(4096) > 0.05, "they still sound");
+		chords(0, 0.08);
+		chords(100, 0.08);
+		check(load(0.08) < 0.95, "chords again: " + std::to_string(rig.mm.soundingVoices()) + " voices");
+		chords(0, 0.08);
+		rig.run(3 * 44100);
+		check(rig.run(4096) < 1e-4 && !rig.mm.soundingVoices(), "quiet once the keys are up");
+		for(size_t n = 0; n < 60; ++n)
+		{
+			rig.mm.setLoad(0.1);
+			rig.run(2205);
+		}
+		chords(100, 0);
+		check(rig.mm.soundingVoices() == all, "with time to spare: " + std::to_string(rig.mm.soundingVoices()) + " voices");
+	}
+
+	// Every value of the AMP page reaches the voices of a chord, of both sounds (once a page with a fraction in PAN was refused, whole)
+	// [STOP] once lets every note go, with its echoes; pressed again it ends those too, and the next note plays as ever.
+	void stopTwice()
+	{
+		Rig rig;
+		auto kit = mdNative::blankMonoKit(0);
+		kit.machines[0] = 4;
+		kit.tracks[0].pages[1] = {0, 0, 60, 60, 64, 100, 64, 0};
+		kit.tracks[0].pages[3] = {64, 64, 0, 40, 100, 80, 0, 127};	// it feeds itself
+		kit.position = 5;
+		rig.send(ed::encodeMmKit(kit));
+		rig.send(ed::mmLoadKit(5));
+		rig.run(4096);
+		const auto loud = [&](const size_t _frames) { rig.run(_frames); double most = 0; for(const auto v : rig.left) most = std::max<double>(most, std::fabs(v)); return most; };
+		const auto play = [&] { rig.send({0x90, 60, 100}); const auto l = loud(8192); rig.send({0x80, 60, 0}); return l; };
+		const auto first = play();
+		rig.mm.stop();
+		check(first > 0.01 && loud(44100 * 4) > first / 4, "its echo goes on after a STOP");
+		rig.mm.stopKey();
+		loud(8192);
+		check(loud(44100) < 1e-4, "the second [STOP] ends it");
+		const auto again = play();
+		check(again > first * 0.7 && again < first * 1.4, "and the next note is as loud as the first: " + std::to_string(again) + ", " + std::to_string(first));
+	}
+
+	void valuesReachVoices()
+	{
+		const auto all = presets();
+		const auto at = std::find_if(all.begin(), all.end(), [](const auto& _p) { return _p.name == "SLOW HARBOUR"; });
+		for(const uint8_t track : {uint8_t{0}, uint8_t(ed::mmSecondOf(0))})
+		{
+			Rig rig;
+			auto kit = at->kit;
+			kit.position = 20;
+			const auto second = ed::mmSecondOf(0);
+			auto& b = kit.more[ed::mmLayerOf(second)].tracks[ed::mmLayerTrack(second)];
+			b.midi[ed::MmSecondBlend] = track ? 127 : 0;	// this sound alone
+			b.midi[ed::MmSecondMove] = b.multiEnv[0] = 0;
+			rig.send(ed::encodeMmKitAll(kit));
+			rig.send(ed::mmLoadKit(20));
+			const auto param = [&](const uint8_t _t, const uint8_t _page, const uint8_t _i, const uint8_t _v) { rig.send(ed::mmOwn(ed::MmOwn::Param, {_t, _page, _i, _v})); };
+			const auto chord = [&](const uint8_t _velocity) { for(const uint8_t n : {48, 55, 60}) rig.send({0x90, n, _velocity}); };
+			const auto name = std::string(track ? "B" : "A");
+			param(track, 1, 5, 0);
+			rig.run(8192);
+			chord(100);
+			check(rig.run(44100) < 1e-3, name + ": VOL 0 is silent for new notes");
+			param(track, 1, 5, 127);
+			rig.run(8192);
+			check(rig.run(22050) > 0.02, name + ": VOL 127 is heard on the notes held");
+			param(track, 1, 5, 0);
+			rig.run(22050);
+			check(rig.run(22050) < 0.01, name + ": and VOL 0 takes them away");
+			chord(0);
+		}
+	}
+
+	// A preset let go fades away: no note rings on for ever, nor the noise under it
+	// "presetSounds 2 8": the third of eight programs that share the presets, which take minutes
+	size_t g_share = 0, g_shares = 1;
+
+	void presetReleases()
+	{
+		size_t at = 0;
+		for(const auto& preset : presets())
+		{
+			if(at++ % g_shares != g_share)
+				continue;
+			Rig rig;
+			auto kit = preset.kit;
+			kit.position = 20;
+			rig.send(ed::encodeMmKitAll(kit));
+			rig.send(ed::mmLoadKit(20));
+			rig.run(512);
+			for(const uint8_t n : {48, 55, 60, 64})
+				rig.send({0x90, n, 100});
+			const auto held = rig.run(3 * 44100);
+			for(const uint8_t n : {48, 55, 60, 64})
+				rig.send({0x80, n, 0});
+			std::array<double, 5> left{};
+			for(auto& l : left)
+				l = rig.run(2 * 44100);
+			const auto& a = kit.tracks[0].pages[1];
+			const auto second = ed::mmSecondOf(0);
+			const auto& b = kit.more[ed::mmLayerOf(second)].tracks[ed::mmLayerTrack(second)];
+			std::printf("  %-22s A h%d d%d r%d, B h%d d%d r%d: held %.0f, then %.0f %.0f %.0f %.0f %.0f\n", preset.name.c_str(), a[1], a[2], a[3], b.pages[1][1], b.pages[1][2], b.pages[1][3], db(held),
+				db(left[0]), db(left[1]), db(left[2]), db(left[3]), db(left[4]));
+			check(left[4] < 1e-3, preset.name + " fades away once it is let go");
+		}
+	}
+
+	// How loud a preset is, its loudest 0.4 s in dB, played as its group is; _blend: another than its own
+	double presetLevel(Preset _p, const int _blend, const int _volumeA = -1, const int _volumeB = -1, const bool _alone = false)
+	{
+		Rig rig;
+		const auto second = ed::mmSecondOf(0);
+		auto& b = _p.kit.more[ed::mmLayerOf(second)].tracks[ed::mmLayerTrack(second)];
+		if(_blend >= 0)
+			b.midi[ed::MmSecondBlend] = static_cast<uint8_t>(_blend);
+		if(_volumeA >= 0)
+			_p.kit.tracks[0].pages[1][5] = static_cast<uint8_t>(_volumeA);
+		if(_volumeB >= 0)
+			b.pages[1][5] = static_cast<uint8_t>(_volumeB);
+		if(_alone)	// what moves would make every measurement another one
+		{
+			b.multiEnv = ed::g_mmTextureStart;
+			b.midi[ed::MmSecondMove] = 0;
+		}
+		_p.kit.position = 20;
+		rig.send(ed::encodeMmKitAll(_p.kit));
+		rig.send(ed::mmLoadKit(20));
+		rig.run(512);
+		const std::vector<uint8_t> notes = _p.group == "bass" ? std::vector<uint8_t>{33} : _p.group == "leads" ? std::vector<uint8_t>{69} : std::vector<uint8_t>{57, 60, 64};
+		for(const auto n : notes)
+			rig.send({0x90, n, 100});
+		double most = 0;
+		for(int i = 0; i < 8; ++i)
+		{
+			rig.run(17664);
+			most = std::max(most, std::sqrt((rig.level[0] * rig.level[0] + rig.level[1] * rig.level[1]) / 2));
+		}
+		return db(most);
+	}
+	constexpr double g_presetLevel = -27;
+
+	// _part of _parts: the recipes side by side in several programs
+	void volumes(const size_t _part, const size_t _parts)
+	{
+		std::string out = _part ? "" : "// written by nativeMonomachineTest volumes: VOL of sound A and sound B of every recipe in nativePresets.cpp\n";
+		const auto all = presets();
+		for(size_t n = all.size() * _part / _parts; n < all.size() * (_part + 1) / _parts; ++n)
+		{
+			const auto& p = all[n];
+			int v[2]{64, 64};
+			for(int side = 0; side < 2; ++side)
+				for(int round = 0; round < 2; ++round)
+				{
+					const auto l = presetLevel(p, side ? 127 : 0, v[0], v[1], true);
+					v[side] = std::clamp(static_cast<int>(std::lround(v[side] * std::pow(10.0, (g_presetLevel - l) / 40))), 8, 127);
+				}
+			// and both as the preset plays them
+			for(int round = 0; round < 2; ++round)
+			{
+				const auto by = std::pow(10.0, (g_presetLevel - presetLevel(p, -1, v[0], v[1])) / 40);
+				for(auto& x : v)
+					x = std::clamp(static_cast<int>(std::lround(x * by)), 8, 127);
+			}
+			out += "{" + std::to_string(v[0]) + ", " + std::to_string(v[1]) + "},\t// " + p.name + "\n";
+		}
+		std::printf("%s", out.c_str());
+	}
+
+	void presetSounds()
+	{
+		const auto all = presets();
+		std::map<std::string, int> groups;
+		std::set<std::string> names;
+		double least = 0, most = -200;
+		for(const auto& p : all)
+		{
+			++groups[p.group];
+			check(names.insert(p.name).second, p.name + " is there once");
+			if((names.size() - 1) % g_shares != g_share)
+				continue;
+			for(const auto& e : ed::validate(p.kit))	// the page puts them on every track
+				check(false, p.name + " is a kit on the contract: " + e);
+			const auto l = presetLevel(p, -1);
+			std::printf("  %-7s %-20s %.1f dB\n", p.group.c_str(), p.name.c_str(), l);
+			check(l > g_presetLevel - 8 && l < g_presetLevel + 6, p.name + " is as loud as the others: " + std::to_string(l));
+			least = std::min(least, l);
+			most = std::max(most, l);
+		}
+		for(const auto& g : presetGroups())
+			check(groups[g] >= 8, g + ": " + std::to_string(groups[g]));
+		check(groups.size() == presetGroups().size(), "every group is known");
+		std::printf("  %zu presets, %.1f to %.1f dB\n", all.size(), least, most);
+		for(const auto& g : presetGroups())
+			for(uint32_t seed = 1; seed <= 8; ++seed)
+			{
+				if(seed % g_shares != g_share)
+					continue;
+				const auto p = makePreset(g, seed), again = makePreset(g, seed);
+				check(p.kit == again.kit && p.kit != makePreset(g, seed + 1).kit, "a seed is a sound");
+				for(const auto& e : ed::validate(p.kit))
+					check(false, g + " " + std::to_string(seed) + " is a kit on the contract: " + e);
+				const auto l = presetLevel(p, -1);
+				std::printf("  %s %u: %.1f dB, %s\n", g.c_str(), seed, l, p.machines.c_str());
+				check(l > g_presetLevel - 11 && l < g_presetLevel + 8, g + " " + std::to_string(seed) + " is loud enough: " + std::to_string(l));
+			}
+	}
+
 	void originalContent()
 	{
 		mdNative::setOriginalContentForTest(nullptr);
@@ -2081,11 +2845,22 @@ int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"songChanges", songChanges}, {"song", song}, {"solos", solos}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
-		{"perform", perform}, {"moreTracks", moreTracks}, {"chords", chords}, {"trackPeaks", trackPeaks}, {"arps", arps},
+		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);
+	if(_argc >= 2 && !std::strcmp(_argv[1], "volumes"))	// > nativePresetVolumes.h; with "part of" the recipes in several programs: 0 4, 1 4, 2 4, 3 4
+	{
+		const auto parts = _argc > 3 ? std::max(1ul, std::strtoul(_argv[3], nullptr, 10)) : 1ul;
+		volumes(_argc > 3 ? std::strtoul(_argv[2], nullptr, 10) : 0, parts);
+		return 0;
+	}
+	if(_argc == 4)
+	{
+		g_share = std::strtoul(_argv[2], nullptr, 10);
+		g_shares = std::max(1ul, std::strtoul(_argv[3], nullptr, 10));
+	}
 	for(const auto& [name, part] : parts)
-		if(_argc < 2 ? part != originalSamples : name == _argv[1])	// that one in a process of its own: the engine reads the recordings once
+		if(_argc < 2 ? part != originalSamples : std::any_of(_argv + 1, _argv + _argc, [&](const char* _a) { return name == _a; }))	// that one in a process of its own: the engine reads the recordings once
 		{
 			std::printf("%s\n", name.c_str());
 			part();

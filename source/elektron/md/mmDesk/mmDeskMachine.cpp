@@ -101,7 +101,7 @@ namespace mmDesk
 			{
 				m_stream.value((_t << 12) | (_p << 8) | _i, 3, [own, send, _t, _p, _i, _v]
 				{
-					if(ed::mmIsMore(_t))
+					if(ed::mmIsMore(_t) || ed::mmIsSecond(_t))
 						own(ed::mmOwn(ed::MmOwn::Param, {_t, _p, _i, _v}));
 					else
 						send(_t, _p, _i, _v);
@@ -112,7 +112,7 @@ namespace mmDesk
 			{
 				m_stream.value(0x100000 | (_t << 8) | _p, 12, [own, send, _t, _p, _v]
 				{
-					if(ed::mmIsMore(_t))
+					if(ed::mmIsMore(_t) || ed::mmIsSecond(_t))
 						own(ed::mmOwn(ed::MmOwn::Nrpn, {_t, _p, _v}));
 					else
 						send(_t, _p, _v);
@@ -333,8 +333,9 @@ namespace mmDesk
 		{
 			for(size_t t = 0; t < ed::MmKit::g_tracks; ++t)
 			{
-				c.track(_first + t, machine(_now.machines[t]), machine(_was.machines[t]), !(_now.tracks[t] == _was.tracks[t]),
-					_now.levels[t] != _was.levels[t]);
+				const bool second = _first >= 6 * (1 + ed::g_mmLayers);
+				c.named((second ? "sound B of track " : "track ") + std::to_string(second ? _first + t - 17 : _first + t + 1), machine(_now.machines[t]),
+					machine(_was.machines[t]), !(_now.tracks[t] == _was.tracks[t]), _now.levels[t] != _was.levels[t]);
 				_rest.machines[t] = _now.machines[t];
 				_rest.tracks[t] = _now.tracks[t];
 				_rest.levels[t] = _now.levels[t];
@@ -538,6 +539,13 @@ namespace mmDesk
 		const auto* const kit = _view.workingKitOf(m_curKit);
 		if(m_curPattern < 0 || playing == _view.patterns.end() || !kit || !ed::mmIsSynth(_t))
 			return six;
+		// VOICES: the track has places of its own
+		if(kit->more.size() == ed::g_mmKitLayers)
+		{
+			const auto b = ed::mmSecondOf(_t);
+			if(const int more = kit->more[static_cast<size_t>(ed::mmLayerOf(b))].tracks[static_cast<size_t>(ed::mmLayerTrack(b))].midi[ed::MmSecondVoices])
+				return std::min(more + 1, six);
+		}
 		const auto next = m_queuedPattern < 0 ? _view.patterns.end() : _view.patterns.find(static_cast<uint8_t>(m_queuedPattern));
 		return static_cast<int>(ed::mmChordVoices(*kit, playing->second, next == _view.patterns.end() ? nullptr : &next->second,
 			static_cast<size_t>(ed::mmPlaceOf(_t))).size());

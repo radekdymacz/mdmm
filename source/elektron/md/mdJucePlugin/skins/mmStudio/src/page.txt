@@ -20,6 +20,7 @@ css   mmStudio/src/25-mm.css
 css   shared/deskLook.css
 css   mmStudio/src/30-look.css
 css   mmStudio/src/35-sixteen.css
+css   mmStudio/src/37-presets.css
 body  mmStudio/src/30-body.html
 js    mmStudio/src/40-data.js
 js    mmStudio/src/50-state.js
@@ -65,6 +66,7 @@ js    mmStudio/src/78-what.js
 js    mmStudio/src/80-notes.js
 js    mmStudio/src/85-sound-groups.js
 js    mmStudio/src/90-sound.js
+js    mmStudio/src/92-presets.js
 js    mmStudio/src/100-mix.js
 js    mmStudio/src/110-perform.js
 js    mmStudio/src/115-control.js

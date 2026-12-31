@@ -84,7 +84,7 @@ namespace fna
                 {2, 0,  720,  0.0f, 0,    0, 0,   3200,  false, 14000},   // Mid Screamer
                 {4, 60, 1500, 0.4f, 0,    0, 0,   0,     false, 8000},    // Hard Rodent
                 {8, 0,  0,    0.0f, 0,    0, 0,   0,     true,  14000},   // Wall Fuzz
-                {4, 0,  0,    0.0f, 1500, 3, 0.8f, 0,    false, 14000},   // Clean Blend
+                {2, 0,  0,    0.0f, 1500, 3, 0.8f, 0,    false, 14000},   // Clean Blend
                 {4, 0,  0,    0.0f, 0,    0, 0,   0,     false, 14000},   // Tube
                 {4, 0,  0,    0.0f, 90,   3, 0.8f, 10000, false, 14000},  // Tape
                 {4, 0,  0,    0.0f, 0,    0, 0,   0,     false, 8000},    // Fuzz
@@ -108,6 +108,30 @@ namespace fna
                     return c.m0 * x + c.m1 * v1 + c.m2 * v2;
                 }
                 void flush() { if(std::fabs(i1) < 1e-20f) i1 = 0; if(std::fabs(i2) < 1e-20f) i2 = 0; }
+            };
+            // Four of them side by side (vector code): lanes 0 and 1 are left and right with the coefficients a, 2 and 3 with b.
+            struct Svf4
+            {
+                float a1[4], a2[4], a3[4], m0[4], m1[4], m2[4];
+                Svf4(const Svf& a, const Svf& b)
+                    : a1{a.a1, a.a1, b.a1, b.a1}, a2{a.a2, a.a2, b.a2, b.a2}, a3{a.a3, a.a3, b.a3, b.a3}
+                    , m0{a.m0, a.m0, b.m0, b.m0}, m1{a.m1, a.m1, b.m1, b.m1}, m2{a.m2, a.m2, b.m2, b.m2} {}
+                explicit Svf4(const Svf& a) : Svf4(a, a) {}
+            };
+            struct SvfS4
+            {
+                float i1[4] = {}, i2[4] = {};
+                void tick(const Svf4& c, float* io)
+                {
+                    float v3[4], v1[4], v2[4];
+                    for(int j = 0; j < 4; ++j) v3[j] = io[j] - i2[j];
+                    for(int j = 0; j < 4; ++j) v1[j] = c.a1[j] * i1[j] + c.a2[j] * v3[j];
+                    for(int j = 0; j < 4; ++j) v2[j] = i2[j] + c.a2[j] * i1[j] + c.a3[j] * v3[j];
+                    for(int j = 0; j < 4; ++j) i1[j] = 2.0f * v1[j] - i1[j];
+                    for(int j = 0; j < 4; ++j) i2[j] = 2.0f * v2[j] - i2[j];
+                    for(int j = 0; j < 4; ++j) io[j] = c.m0[j] * io[j] + c.m1[j] * v1[j] + c.m2[j] * v2[j];
+                }
+                void flush() { for(auto* v : {i1, i2}) for(int j = 0; j < 4; ++j) if(std::fabs(v[j]) < 1e-20f) v[j] = 0; }
             };
             inline Svf svfG(const double g, const double k, const float m0, const float m1, const float m2)
             {
@@ -155,53 +179,76 @@ namespace fna
                 for(int i = 0; i < len; ++i) o[size_t(i)] = float(h[size_t(i)] / sum);
                 return o;
             }
+            // A FIR's sum of products in four running sums: the compiler makes vector code of it, which it may not do with one float sum
+            // (the filters were most of the kind's cost). The number of taps is a multiple of the lanes: padded() adds silent ones.
+            inline constexpr int kLanes = 4;
+            inline constexpr int padded(const int taps) { return (taps + kLanes - 1) / kLanes * kLanes; }
+            inline float dot(const float* a, const float* b, const int n)
+            {
+                float s[kLanes] = {};
+                for(int k = 0; k < n; k += kLanes) for(int j = 0; j < kLanes; ++j) s[j] += a[k + j] * b[k + j];
+                return (s[0] + s[2]) + (s[1] + s[3]);
+            }
+            // The filter is a half-band one: of the taps at an even distance from the middle only the middle one is not zero. So one of the two phases is a delay.
+            struct Half
+            {
+                std::vector<float> taps;   // the full phase, last first
+                float middle = 0;
+                int count = 0, delay = 0;  // the delay's in samples of the slower rate, counted from the newest
+                bool first = false;        // the full phase is the one of the even taps
+                void init(const int l, const double beta, const float gain)
+                {
+                    const auto h = kaiser(l, beta);
+                    const int d = (l - 1) / 2;
+                    first = d % 2 != 0; middle = h[size_t(d)] * gain; delay = d / 2;
+                    taps.clear();
+                    for(int k = l - 1; k >= 0; --k) if((k - d) % 2) taps.push_back(h[size_t(k)] * gain);
+                    count = padded(int(taps.size()));
+                    taps.insert(taps.begin(), size_t(count) - taps.size(), 0.0f);
+                }
+                // x: the newest sample of the full phase
+                float full(const float* x) const { return dot(taps.data(), x + 1 - count, count); }
+            };
             struct Up2
             {
-                std::vector<float> h, buf;
-                int len = 0, pre = 0;
-                void init(const int l, const double beta, const uint32_t maxIn)
-                {
-                    len = l; h = kaiser(l, beta); for(auto& v : h) v *= 2.0f;
-                    pre = (l + 1) / 2; buf.assign(size_t(pre) + maxIn, 0.0f);
-                }
+                Half f;
+                std::vector<float> buf;
+                int hist = 0;
+                void init(const int l, const double beta, const uint32_t maxIn) { f.init(l, beta, 2.0f); hist = std::max(f.count, f.delay + 1); buf.assign(size_t(hist) + maxIn, 0.0f); }
                 void reset() { std::fill(buf.begin(), buf.end(), 0.0f); }
                 void process(const float* in, float* out, const int n)
                 {
-                    std::memcpy(buf.data() + pre, in, size_t(n) * sizeof(float));
-                    const int ke = (len + 1) / 2, ko = (len - 1) / 2;
+                    std::memcpy(buf.data() + hist, in, size_t(n) * sizeof(float));
+                    const int a = f.first ? 0 : 1;
                     for(int i = 0; i < n; ++i)
                     {
-                        const float* x = buf.data() + pre + i;
-                        float e = 0, o = 0;
-                        for(int k = 0; k < ke; ++k) e += h[size_t(2 * k)] * x[-k];
-                        for(int k = 0; k < ko; ++k) o += h[size_t(2 * k + 1)] * x[-k];
-                        out[2 * i] = e; out[2 * i + 1] = o;
+                        const float* x = buf.data() + hist + i;
+                        out[2 * i + a] = f.full(x);
+                        out[2 * i + 1 - a] = f.middle * x[-f.delay];
                     }
-                    std::memmove(buf.data(), buf.data() + n, size_t(pre) * sizeof(float));
+                    std::memmove(buf.data(), buf.data() + n, size_t(hist) * sizeof(float));
                 }
             };
             struct Down2
             {
-                std::vector<float> h, buf;
-                int len = 0;
+                Half f;
+                std::vector<float> buf[2];   // the even and the odd samples of the input
+                int hist = 0;
                 void init(const int l, const double beta, const uint32_t maxOut)
                 {
-                    len = l; h = kaiser(l, beta);
-                    buf.assign(size_t(l - 1) + size_t(maxOut) * 2, 0.0f);
+                    f.init(l, beta, 1.0f); hist = std::max(f.count, f.delay + 1) + 1;
+                    for(auto& b : buf) b.assign(size_t(hist) + maxOut, 0.0f);
                 }
-                void reset() { std::fill(buf.begin(), buf.end(), 0.0f); }
+                void reset() { for(auto& b : buf) std::fill(b.begin(), b.end(), 0.0f); }
                 void process(const float* in, float* out, const int nOut)   // in has 2 x nOut samples
                 {
-                    const int hist = len - 1, d = hist / 2, nIn = 2 * nOut;
-                    std::memcpy(buf.data() + hist, in, size_t(nIn) * sizeof(float));
-                    for(int i = 0; i < nOut; ++i)
-                    {
-                        const float* z = buf.data() + hist + 2 * i - d;   // z[0] is the centre tap's input
-                        float acc = h[size_t(d)] * z[0];
-                        for(int k = 1; k <= d; ++k) acc += h[size_t(d - k)] * (z[k] + z[-k]);
-                        out[i] = acc;
-                    }
-                    std::memmove(buf.data(), buf.data() + nIn, size_t(hist) * sizeof(float));
+                    float* even = buf[0].data() + hist;
+                    float* odd = buf[1].data() + hist;
+                    for(int i = 0; i < nOut; ++i) { even[i] = in[2 * i]; odd[i] = in[2 * i + 1]; }
+                    // out[i] = sum of h[k] in[2 i - k]: the even taps meet the even samples, the odd ones the odd samples before them
+                    if(f.first) for(int i = 0; i < nOut; ++i) out[i] = f.full(even + i) + f.middle * odd[i - 1 - f.delay];
+                    else        for(int i = 0; i < nOut; ++i) out[i] = f.full(odd + i - 1) + f.middle * even[i - f.delay];
+                    for(auto& b : buf) std::memmove(b.data(), b.data() + nOut, size_t(hist) * sizeof(float));
                 }
             };
 
@@ -271,7 +318,6 @@ namespace fna
             {
                 std::vector<float> dry, pad;
                 size_t dryW = 0, padW = 0, padLen = 0;
-                SvfS lp1, lp2, hp1, hp2, bell, post, thump, hicut;
                 Op hpOp, splitOp, postLp, stackLo, stackHi, toneOp, dc, slewOp;
                 Adaa a1, a2;
                 foldcore::Folder fold;
@@ -290,7 +336,6 @@ namespace fna
                 void reset()
                 {
                     std::fill(dry.begin(), dry.end(), 0.0f); std::fill(pad.begin(), pad.end(), 0.0f); dryW = padW = 0;
-                    lp1 = lp2 = hp1 = hp2 = bell = post = thump = hicut = SvfS{};
                     hpOp = splitOp = postLp = stackLo = stackHi = toneOp = dc = slewOp = Op{};
                     resetShaper();
                     upA.reset(); upB.reset(); upC.reset(); dnA.reset(); dnB.reset(); dnC.reset();
@@ -317,6 +362,7 @@ namespace fna
             void reset() override
             {
                 for(auto& c : m_ch) c.reset();
+                m_split1 = m_split2 = m_bell = m_post = m_thump = m_cut = od::SvfS4{};
                 m_envIn = 0; m_hold = 0; m_off = 0; m_snap = true;
             }
             void setParam(const uint16_t id, const float value) override
@@ -347,7 +393,7 @@ namespace fna
                         m_envIn = a > m_envIn ? a + m_att * (m_envIn - a) : a + m_rel * (m_envIn - a);
                         peak = std::max(peak, float(a));
                     }
-                    for(int ch = 0; ch < 2; ++ch) run(m_ch[ch], io[ch], m_ct, int(c), int(m_off));
+                    run(io, m_ct, int(c), int(m_off));
                     for(int ch = 0; ch < 2; ++ch) for(uint32_t i = 0; i < c; ++i) peak = std::max(peak, std::fabs(io[ch][i]));
                     m_off = (m_off + c) % od::kChunk;
                     pos += c;
@@ -429,67 +475,95 @@ namespace fna
                 return ct;
             }
 
-            void run(od::Chan& ch, float* io, const od::Ctl& ct, const int n, const int off)
+            void run(float* const* io, const od::Ctl& ct, const int n, const int off)
             {
                 using namespace od;
                 const auto& sp = specs[size_t(m_model)];
-                float lo[kChunk], u[kChunk], v[kChunk];
+                const Svf4 split(ct.lr_lp, ct.lr_hp), bell(ct.bell), post(m_postBell), thump(ct.thump), cut(m_hicut);
+                float lo[2][kChunk], u[2][kChunk], v[2][kChunk];
                 constexpr float inv = 1.0f / float(kChunk);
                 for(int i = 0; i < n; ++i)
                 {
-                    const float x = io[i];
-                    const float d = ch.dry[ch.dryW]; ch.dry[ch.dryW] = x; ch.dryW = (ch.dryW + 1) % ch.dry.size();
-                    const float lowBand = ch.lp2.tick(ct.lr_lp, ch.lp1.tick(ct.lr_lp, d));
-                    const float highBand = ch.hp2.tick(ct.lr_hp, ch.hp1.tick(ct.lr_hp, x));
-                    lo[i] = ct.split ? lowBand : 0.0f;
-                    float y = ct.split ? highBand : x;
-                    if(ch.padLen) { const size_t w = ch.padW; const size_t rd = (w + ch.pad.size() - ch.padLen) % ch.pad.size(); ch.pad[w] = y; ch.padW = (w + 1) % ch.pad.size(); y = ch.pad[rd]; }
-                    y = ch.bell.tick(ct.bell, y);
-                    if(sp.hp > 0) y -= ch.hpOp.lp(m_Ghp, y);
+                    float band[4] = {0, 0, io[0][i], io[1][i]};   // low left, low right, high left, high right
+                    for(int c = 0; c < 2; ++c)
+                    {
+                        auto& ch = m_ch[c];
+                        band[c] = ch.dry[ch.dryW]; ch.dry[ch.dryW] = io[c][i]; if(++ch.dryW == ch.dry.size()) ch.dryW = 0;
+                    }
+                    m_split1.tick(split, band); m_split2.tick(split, band);
+                    float y4[4] = {};
+                    for(int c = 0; c < 2; ++c)
+                    {
+                        auto& ch = m_ch[c];
+                        lo[c][i] = ct.split ? band[c] : 0.0f;
+                        float y = ct.split ? band[2 + c] : io[c][i];
+                        if(ch.padLen) { const size_t w = ch.padW, rd = w >= ch.padLen ? w - ch.padLen : w + ch.pad.size() - ch.padLen; ch.pad[w] = y; if(++ch.padW == ch.pad.size()) ch.padW = 0; y = ch.pad[rd]; }
+                        y4[c] = y;
+                    }
+                    m_bell.tick(bell, y4);
                     const float t = float(off + i + 1) * inv;
                     const float D = ct.D0 + (ct.D1 - ct.D0) * t;
-                    if(sp.split > 0)
+                    for(int c = 0; c < 2; ++c)
                     {
-                        const float lp = ch.splitOp.lp(m_Gsplit, y);
-                        const float lg = ct.lowG0 + (ct.lowG1 - ct.lowG0) * t;
-                        y = lg * lp + D * (y - lp);
-                        u[i] = y * (1.0f / kRef);
+                        auto& ch = m_ch[c];
+                        float y = y4[c];
+                        if(sp.hp > 0) y -= ch.hpOp.lp(m_Ghp, y);
+                        if(sp.split > 0)
+                        {
+                            const float lp = ch.splitOp.lp(m_Gsplit, y);
+                            const float lg = ct.lowG0 + (ct.lowG1 - ct.lowG0) * t;
+                            y = lg * lp + D * (y - lp);
+                            u[c][i] = y * (1.0f / kRef);
+                        }
+                        else u[c][i] = D * y * (1.0f / kRef);
                     }
-                    else u[i] = D * y * (1.0f / kRef);
                 }
-                // oversample, shape, decimate
+                for(int c = 0; c < 2; ++c) drive(m_ch[c], u[c], v[c], ct, n);
+                // post filters, thump, tone, high cut, DC blocker, compensation, output
+                for(int i = 0; i < n; ++i)
+                {
+                    float p4[4] = {v[0][i] * kRef, v[1][i] * kRef, 0, 0};
+                    if(sp.bellDb != 0) m_post.tick(post, p4);
+                    for(int c = 0; c < 2; ++c)
+                    {
+                        auto& ch = m_ch[c];
+                        if(sp.lpHz > 0) p4[c] = ch.postLp.lp(m_Glp, p4[c]);
+                        if(sp.stack) p4[c] = ch.stackLo.lp(m_Gstack[0], p4[c]) + (p4[c] - ch.stackHi.lp(m_Gstack[1], p4[c]));
+                    }
+                    if(ct.split) m_thump.tick(thump, p4);
+                    for(int c = 0; c < 2; ++c)
+                    {
+                        const float tl = m_ch[c].toneOp.lp(m_Gtone, p4[c]);
+                        p4[c] = ct.toneLo * tl + ct.toneHi * (p4[c] - tl);
+                    }
+                    m_cut.tick(cut, p4);
+                    const float t = float(off + i + 1) * inv;
+                    const float cg = ct.comp0 + (ct.comp1 - ct.comp0) * t, og = ct.out0 + (ct.out1 - ct.out0) * t;
+                    for(int c = 0; c < 2; ++c)
+                    {
+                        const float p = (p4[c] - m_ch[c].dc.lp(m_Gdc, p4[c])) * cg;
+                        io[c][i] = (lo[c][i] + p) * og;
+                    }
+                }
+                for(auto* f : {&m_split1, &m_split2, &m_bell, &m_post, &m_thump, &m_cut}) f->flush();
+                for(auto& ch : m_ch) for(auto* f : {&ch.hpOp, &ch.splitOp, &ch.postLp, &ch.stackLo, &ch.stackHi, &ch.toneOp, &ch.dc}) f->flush();
+            }
+
+            // oversample, shape, decimate
+            void drive(od::Chan& ch, const float* u, float* v, const od::Ctl& ct, const int n)
+            {
+                using namespace od;
                 float a2[kChunk * 2], b4[kChunk * 4], c8[kChunk * 8];
-                const int os = sp.os;
-                int m = n * os;
-                float* sh = nullptr;
-                ch.upA.process(u, a2, n); sh = a2;
+                const int os = specs[size_t(m_model)].os;
+                float* sh = a2;
+                ch.upA.process(u, a2, n);
                 if(os >= 4) { ch.upB.process(a2, b4, n * 2); sh = b4; }
                 if(os >= 8) { ch.upC.process(b4, c8, n * 4); sh = c8; }
-                shape(ch, sh, m, ct);
+                shape(ch, sh, n * os, ct);
                 float d4[kChunk * 4], d2[kChunk * 2];
                 if(os >= 8) { ch.dnC.process(c8, d4, n * 4); sh = d4; }
                 if(os >= 4) { ch.dnB.process(sh, d2, n * 2); sh = d2; }
                 ch.dnA.process(sh, v, n);
-                // post filters, thump, tone, high cut, DC blocker, compensation, output
-                for(int i = 0; i < n; ++i)
-                {
-                    float p = v[i] * kRef;
-                    if(sp.bellDb != 0) p = ch.post.tick(m_postBell, p);
-                    if(sp.lpHz > 0) p = ch.postLp.lp(m_Glp, p);
-                    if(sp.stack) p = ch.stackLo.lp(m_Gstack[0], p) + (p - ch.stackHi.lp(m_Gstack[1], p));
-                    if(ct.split) p = ch.thump.tick(ct.thump, p);
-                    const float tl = ch.toneOp.lp(m_Gtone, p);
-                    p = ct.toneLo * tl + ct.toneHi * (p - tl);
-                    p = ch.hicut.tick(m_hicut, p);
-                    p -= ch.dc.lp(m_Gdc, p);
-                    const float t = float(off + i + 1) * inv;
-                    const float cg = ct.comp0 + (ct.comp1 - ct.comp0) * t;
-                    p *= cg;
-                    const float wet = lo[i] + p;
-                    io[i] = wet * (ct.out0 + (ct.out1 - ct.out0) * t);
-                }
-                ch.lp1.flush(); ch.lp2.flush(); ch.hp1.flush(); ch.hp2.flush(); ch.bell.flush(); ch.post.flush(); ch.thump.flush(); ch.hicut.flush();
-                ch.hpOp.flush(); ch.splitOp.flush(); ch.postLp.flush(); ch.stackLo.flush(); ch.stackHi.flush(); ch.toneOp.flush(); ch.dc.flush();
             }
 
             void shape(od::Chan& ch, float* x, const int m, const od::Ctl& ct)
@@ -520,10 +594,18 @@ namespace fna
                 case omBlend:
                 {
                     const double w = ct.blend, iD = ct.invD;
+                    // Adaa::step in two passes, so that the roots and divisions become vector code
+                    auto& a1 = ch.a1;
+                    double vs[kChunk * 4 + 1], Fs[kChunk * 4 + 1];
+                    if(!a1.primed) { a1.primed = true; a1.v0 = 0; a1.F0 = asymF1(0.0, 0.78); }
+                    vs[0] = a1.v0; Fs[0] = a1.F0;
+                    for(int i = 0; i < m; ++i) { vs[i + 1] = double(x[i]); Fs[i + 1] = asymF1(double(x[i]), 0.78); }
+                    a1.v0 = vs[m]; a1.F0 = Fs[m];
                     for(int i = 0; i < m; ++i)
                     {
-                        const double dirty = ch.a1.step(x[i], [](double v) { return asymF0(v, 0.78); }, [](double v) { return asymF1(v, 0.78); });
-                        x[i] = float((1.0 - w) * double(x[i]) * iD + w * dirty);
+                        const double d = vs[i + 1] - vs[i];
+                        const double dirty = std::fabs(d) > 1e-5 ? (Fs[i + 1] - Fs[i]) / d : asymF0(0.5 * (vs[i + 1] + vs[i]), 0.78);
+                        x[i] = float((1.0 - w) * vs[i + 1] * iD + w * dirty);
                     }
                     break;
                 }
@@ -581,6 +663,7 @@ namespace fna
             int m_model = 0;
             Smooth m_s{};
             od::Chan m_ch[2];
+            od::SvfS4 m_split1, m_split2, m_bell, m_post, m_thump, m_cut;   // the filters both channels share: left and right side by side
             float m_Gsplit = 0, m_Ghp = 0, m_Glp = 0, m_Gtone = 0, m_Gdc = 0, m_Gstack[2] = {0, 0};
             od::Svf m_postBell, m_hicut;
             float m_D = 1, m_lowG = 1, m_comp = 1, m_outPrev = 1;

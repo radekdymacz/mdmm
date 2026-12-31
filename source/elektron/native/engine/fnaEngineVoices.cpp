@@ -125,6 +125,7 @@ namespace fna
 	void Engine::startTrackNote(const size_t _track, const float _velocity, const int16_t _note, const float _semitones,
 	                            const int16_t _mdVelocity)
 	{
+		if(m_drop[_track].phase != Drop::None) m_drop[_track].phase = Drop::Returns;   // a track being given up is wanted again
 		wakeTrack(_track);   // rest below hearing: a note started on a resting track (its own trigger, or another track's Monomachine POLY) wakes it first
 		if(m_liveCapture)
 		{

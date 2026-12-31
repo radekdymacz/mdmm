@@ -10,7 +10,15 @@ const PAGES=["SYN","AMP","FLT","EFX","LF1","LF2","LF3"];
 const PAGEN={SYN:"Synthesis",AMP:"Amplification",FLT:"Filter",EFX:"Effects",LF1:"LFO 1",LF2:"LFO 2",LF3:"LFO 3",MID:"MIDI page"};
 const FIXED={AMP:["ATK","HOLD","DEC","REL","DIST","VOL","PAN","PORT"],FLT:["BASE","WDTH","HPQ","LPQ","ATK","DEC","BOFS","WOFS"],EFX:["EQF","EQG","SRR","DTIM","DSND","DFB","DBAS","DWID"],
  LF1:["PAGE","DEST","TRIG","WAVE","MULT","SPD","INTL","DPTH"],LF2:["PAGE","DEST","TRIG","WAVE","MULT","SPD","INTL","DPTH"],LF3:["PAGE","DEST","TRIG","WAVE","MULT","SPD","INTL","DPTH"],
- MID:["LEN","VEL","PB","PCHG","CC1","CC2","CC3","CC4"]};
+ MID:["LEN","VEL","PB","PCHG","CC1","CC2","CC3","CC4"],
+ /* what goes with a track's sound B (our own engine): its pages 7 and 8 */
+ MIX:["ON","BLND","MOVE","SPD","DRIV","WIDE","SPCE","VOIC"],TEX:["NOIS","KIND","BRTH","RATE","VARY","WEAR"]};
+const SECPG={MIX:7,TEX:8},SECDEF={MIX:[0,64,0,24,0,0,0,0],TEX:[0,0,0,48,0,0]};
+const NOISES=["TAPE","VINYL","DUST","RAIN","SHORE","AIR","FIRE","DIGI","CASS","ROOM","RADIO","CLOTH","LEAF","PAPER","STEAM","SPARK","HUM",...Array.from({length:111},(_,k)=>"#"+(k+1))],NOISE_NAMED=17,VOICES=["1","2","3","4","5","6"];
+/* BLEND in words, and the time one movement of BLEND (0.03 * 2^(v / 16) Hz in the engine) or one breath (0.02 * 2^(v * 8.64 / 127) Hz) takes */
+const BLENDS=Array.from({length:128},(_,v)=>v===0?"A":v===127?"B":Math.round(v/1.27)+"%");
+const secs=hz=>{const s=1/hz;return(s<10?s.toFixed(1):Math.round(s))+" s"};
+const MOVES=Array.from({length:128},(_,v)=>secs(.03*Math.pow(2,v/16))),SLOWS=Array.from({length:128},(_,v)=>secs(.02*Math.pow(2,v*8.64/127)));
 /* CC map, Appendix B: per track channel (base + track) */
 const CCBASE={SYN:48,AMP:56,FLT:72,EFX:80,LF1:88,LF2:104,LF3:112};
 /* Machines, Appendix A. id = the SysEx 0x5B machine number (Appendix C). The 8 SYN slots follow the OS 1.32B screens ("" = unused knob), which differ from the manual text in places. */
@@ -30,6 +38,7 @@ const MACH={
  "SWAVE-ENS":{id:14,p:["PCH2","PCH3","PCH4","WAVE","PW","CHRL","CHRW","TUNE"],about:"Up to four-note chords from one track. Lock PCH2-4 to change chord."},
  "DPRO-DDRW":{id:32,p:["WAV1","MIX","WAV2","TIME","BR1","WID","BR2","TUNE"],mk2:true,about:"Two of the 64 waveforms (factory or user) blended. MKII only."},
  "DPRO-DENS":{id:33,p:["PCH2","PCH3","PCH4","WAVE","","CHRL","CHRW","TUNE"],mk2:true,about:"Chords from one of the 64 waveforms. MKII only."},
+ "REC-PLAY":{id:40,p:["REC","STRT","RAND","LOOP","KEY","REV","","TUNE"],own:1,about:"A recording: blown bottles, a horn, wine glasses, a flute, a bowed vibraphone, a harp, crotales, a double bass, cellos, trembling violas, creaking wood, an old upright piano. RAND starts every note somewhere else."},
  "FX-THRU":{id:12,p:["","","","","","","","INP"],fx:1,about:"Passes its input through the track effects. Needs one trig to open."},
  "FX-REVERB":{id:13,p:["DEC","DAMP","GATE","MIX","HP","LP","","INP"],fx:1,about:"A gated reverb. GATE 127 turns the gate off."},
  "FX-CHORUS":{id:15,p:["DEL","DEP","SPD","MIX","FB","WID","LP","INP"],fx:1,about:"2 × 3 tap stereo chorus."},
@@ -37,9 +46,9 @@ const MACH={
  "FX-RINGMOD":{id:17,p:["WAVE","EXT","","MIX","","","","INP"],fx:1,about:"Ring-modulates the input with a sine-to-triangle carrier."},
  "FX-PHASER":{id:18,p:["CNTR","DEP","SPD","MIX","FB","WID","","INP"],fx:1,about:"Sweeping phaser, also widens."},
  "FX-FLANGER":{id:19,p:["DEL","DEP","SPD","MIX","FB","WID","","INP"],fx:1,about:"Flanger: notches spread evenly."}};
-const FAMS=[["SWAVE","SuperWave · analogue style"],["SID","SID · 6581 chip"],["DPRO","DigiPRO · digital waves"],["FM+","FM+ · frequency modulation"],["VO","VO · voice"],["GND","GND · basic"],["FX","FX · processes other audio"]];
+const FAMS=[["SWAVE","SuperWave · analogue style"],["SID","SID · 6581 chip"],["DPRO","DigiPRO · digital waves"],["FM+","FM+ · frequency modulation"],["VO","VO · voice"],["REC","REC · recordings"],["GND","GND · basic"],["FX","FX · processes other audio"]];
 const famKey=m=>m.startsWith("FM+")?"FM+":m.split("-")[0];
-const machName=m=>({"SWAVE-SAW":"SuperWave saw","SWAVE-PULS":"SuperWave pulse","SWAVE-ENS":"SuperWave ensemble","SID-6581":"SID 6581","DPRO-WAVE":"DigiPRO wave","DPRO-BBOX":"DigiPRO beat box","DPRO-DDRW":"DigiPRO double draw","DPRO-DENS":"DigiPRO ensemble","FM+STAT":"FM+ static","FM+PAR":"FM+ parallel","FM+DYN":"FM+ dynamic","VO-6":"VO-6 voice","GND-GND":"Ground","GND-SIN":"Sine","GND-NOIS":"Noise","FX-THRU":"Through","FX-REVERB":"Gate reverb","FX-CHORUS":"Chorus","FX-DYNAMIX":"Dynamix","FX-RINGMOD":"Ring modulator","FX-PHASER":"Phaser","FX-FLANGER":"Flanger"})[m]||m;
+const machName=m=>({"SWAVE-SAW":"SuperWave saw","SWAVE-PULS":"SuperWave pulse","SWAVE-ENS":"SuperWave ensemble","SID-6581":"SID 6581","DPRO-WAVE":"DigiPRO wave","DPRO-BBOX":"DigiPRO beat box","DPRO-DDRW":"DigiPRO double draw","DPRO-DENS":"DigiPRO ensemble","FM+STAT":"FM+ static","FM+PAR":"FM+ parallel","FM+DYN":"FM+ dynamic","VO-6":"VO-6 voice","REC-PLAY":"Recordings","GND-GND":"Ground","GND-SIN":"Sine","GND-NOIS":"Noise","FX-THRU":"Through","FX-REVERB":"Gate reverb","FX-CHORUS":"Chorus","FX-DYNAMIX":"Dynamix","FX-RINGMOD":"Ring modulator","FX-PHASER":"Phaser","FX-FLANGER":"Flanger"})[m]||m;
 const isFx=m=>!!MACH[m]?.fx;
 
 /* Enumerated values. Everything else is 0-127. */
@@ -50,7 +59,7 @@ const LTRIG=["FREE","TRIG","HOLD","ONE","HALF"];
 const LWAVE=["TRI","ITRI","SAW","ISAW","SQR","ISQR","EXP","IEXP","RMP","IRMP","RND"];
 const LMULT=["1X","2X","4X","8X","16X","32X","64X"];
 const CONS=["-","B","D","F","G","H","J","K","L","M","N","P","R","RR","S","SJ","T","TH","TJ","V","Z"];
-const EN={"SID-6581.WAVE":["TRI","SAW","PULS","MIX","NOIS"],"SID-6581.MOD":["OFF","RING","SYNC","R+S"],"SID-6581.MSRC":["MFRQ","PRCH"],
+const EN={"REC-PLAY.REC":["BOTL","HORN","GLAS","FLUT","VIBE","HARP","CROT","BASS","CELL","VLAS","WOOD","UPRT"],"REC-PLAY.REV":["OFF","ON"],"SID-6581.WAVE":["TRI","SAW","PULS","MIX","NOIS"],"SID-6581.MOD":["OFF","RING","SYNC","R+S"],"SID-6581.MSRC":["MFRQ","PRCH"],
  PWRS:["OFF","ON"],WPRS:["OFF","ON"],STON:["OFF","ON"],"V-SW":["OFF","ON"],CONS};
 /* Value lists the machine shows (B-149, B-150, B-151): a value is 0-127 and goes to the machine as it is; the page shows
    the entry it falls in, as the LCD writes it, and a step (wheel, arrows) moves one entry. An entry is {lo, t, r}: from

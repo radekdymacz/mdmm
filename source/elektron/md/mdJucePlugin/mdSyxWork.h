@@ -164,7 +164,7 @@ namespace mdJucePlugin
 		static constexpr const char* name = "Monomachine";
 		static constexpr bool waves = true;
 		static const Docs& docs(const elektronData::SyxFile& _f) { return _f.mm; }
-		// What a .syx has no place for: T7-T16 of our own engine (elektronData/mmLayers.h). Empty: nothing.
+		// What a .syx has no place for: T7-T16 and the sounds B of our own engine (elektronData/mmLayers.h). Empty: nothing.
 		static std::string leftOut(const Docs& _docs)
 		{
 			std::string what;
@@ -177,7 +177,7 @@ namespace mdJucePlugin
 			add(_docs.kits, "kit");
 			add(_docs.patterns, "pattern");
 			add(_docs.songs, "song");
-			return what.empty() ? what : "Tracks 7-16 are left out (" + what + "): a Monomachine has six tracks. A project keeps all sixteen.";
+			return what.empty() ? what : "Tracks 7-16 and sounds B are left out (" + what + "): a Monomachine has six tracks of one sound. A project keeps everything.";
 		}
 		static Docs machine(const mmDesk::Desk& _d)
 		{

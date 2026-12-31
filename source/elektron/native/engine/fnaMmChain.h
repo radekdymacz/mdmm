@@ -113,6 +113,22 @@ namespace fna
             m_floatDelay.resetState(m_ownLines.empty() ? nullptr : m_ownLines.data());
             m_heldGained[0] = m_heldGained[1] = 0.0f;
         }
+        // The note ends here, unheard (the caller faded it out): the words stay, the envelopes, the filters and the delay start from nothing at the next note.
+        void cut()
+        {
+            m_command = 0;
+            m_filter = MmFilterEnvelope{};
+            m_amp = MmAmpEnvelope{}; m_amp.state = 4;
+            m_gainApply = MmGainApply{};
+            m_srr = MmSrr{};
+            m_signal = MmFilterChain{};
+            m_floatFilter.reset();
+            m_floatSrr = MmFloatSrr{};
+            auto* const lines = m_externalLines != nullptr ? m_externalLines : m_ownLines.empty() ? nullptr : m_ownLines.data();
+            m_delay.resetState();
+            m_floatDelay.resetState(lines);
+            m_heldGained[0] = m_heldGained[1] = 0.0f;
+        }
         // The lookup tables the stages read: the original words or the independent alternatives (fnaMmRomSet.h); the default follows the build variant.
         void setRomSet(const MmRomSet& rom) { m_rom = &rom; }
         [[nodiscard]] const MmRomSet& romSet() const { return *m_rom; }

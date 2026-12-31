@@ -261,7 +261,7 @@ namespace mmDesk
 							values.insert(values.end(), {static_cast<uint8_t>(_first + t), pg, i, _is.tracks[t].pages[pg][i]});
 		};
 		tracks(_from, _to, 0);
-		for(size_t l = 0; l < std::min(_from.more.size(), _to.more.size()); ++l)
+		for(size_t l = 0; l < std::min({_from.more.size(), _to.more.size(), ed::g_mmLayers}); ++l)
 			tracks(_from.more[l], _to.more[l], ed::g_mmMoreFirst + 6 * static_cast<int>(l));
 		if(!values.empty())
 			m_port.sendSysex(ed::mmOwn(ed::MmOwn::Unrecorded, values));

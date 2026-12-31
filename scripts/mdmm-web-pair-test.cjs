@@ -480,7 +480,7 @@ function inPage() {
 	ck("the export offers both, and has chosen it in sync", await F[0].getAttribute('#syxpop [data-both="1"]', "aria-pressed") === "true"); await F[0].click('#syxpop [data-syxgo="close"]');
 	await send(1, { op: "level", k: 0, t: 21, v: 77 }); await wait(400); await send(1, { op: "saveKit" }); await wait(1200);	/* T16: our own engine's */
 	const full = await exported(0, save), n = count(full.b); ck("one file with both machines", /^MD \+ MM .*\.syx$/.test(full.name) && n[0] > 100 && n[1] > 100, [full.name, n]);
-	const said = await F[0].evaluate(() => MDMM_WEB.pair.apis()[1].exportSyx({ kinds: ["kit"] }).then(g => g.leftOut)); ck("  it says that T7-T16 are left out", /Tracks 7-16 are left out \(1 kit\)/.test(said), said);
+	const said = await F[0].evaluate(() => MDMM_WEB.pair.apis()[1].exportSyx({ kinds: ["kit"] }).then(g => g.leftOut)); ck("  it says that T7-T16 are left out", /Tracks 7-16 and sounds B are left out \(1 kit\)/.test(said), said);
 	const one = await exported(1, async f => { await f.click('#syxpop [data-both="0"]'); await save(f); }), n1 = count(one.b); ck("or this machine alone", n1[0] === 0 && n1[1] === n[1], [one.name, n1]);
 	const now = await exported(1, async f => { await f.click('#syxpop [data-both="1"]'); await f.click('#syxpop [data-sxnow="both"]'); }), n2 = count(now.b); ck("what plays now, of both", n2[0] === 2 && n2[1] === 2, [now.name, n2]);
 	const few = await exported(0, async f => { await f.click('#syxpop [data-sxk="all"]'); await save(f); }), n3 = count(few.b); ck("kinds and ranges, of both", n3[0] > 0 && n3[1] > 0 && n3[0] < n[0], [few.name, n3]);
@@ -536,7 +536,8 @@ function inPage() {
 		const beat = await p.evaluate(i => 60000 / Pair.state.sides[i].bpm, i), at = Date.now(); await send(i, { op: "record", ...(i ? { mode: "live" } : {}) });
 		await wait(3 * beat - 200); const early = (await st()).sides.some(s => s.playing), on = await both(true), took = Date.now() - at; await wait(1000);
 		const h = (await hits(false)).sort((a, b) => a[0] - b[0]), rec = await F[i].evaluate(i => !!(i ? S.rec : V.rec), i), other = await F[1 - i].evaluate(i => !!(i ? S.rec : V.rec), 1 - i);
-		const counted = h[0].slice(0, 4), gaps = counted.slice(1).map((f, n) => Math.round((f - counted[n]) / 44.1)), firsts = [h[0][4], h[1][0]].map(f => (f - counted[0]) / 44.1 - 4 * beat);
+		/* the other machine: what still echoes from the take before is no start; that none plays early is `early` above */
+		const counted = h[0].slice(0, 4), gaps = counted.slice(1).map((f, n) => Math.round((f - counted[n]) / 44.1)), echo = counted[0] + 3.5 * 44.1 * beat, firsts = [h[0][4], h[1].find(f => f > echo)].map(f => (f - counted[0]) / 44.1 - 4 * beat);
 		ck(`count-in on the ${i ? "MM" : "MD"}: four beats, then both play`, !early && on && took < 4 * beat + 900 && gaps.every(g => Math.abs(g - beat) < 1.1) && rec && !other, [took, beat, gaps, rec, other]);
 		ck("  heard on one machine, and both meet the count (ms)", firsts.every(f => Math.abs(f) < 5), firsts);
 		await wait(400); const still2 = (await st()).sides.every(s => s.playing); await send(i, { op: "stop" }); ck("  one start, and both stop", still2 && await both(false)); await wait(300);
@@ -552,9 +553,9 @@ function inPage() {
 	/* a sound tried by ear, then the other tab: it stays, and the window is closed */
 	for (const i of [0, 1]) {
 		await front(i); const before = await made(i); await F[i].evaluate(() => { document.querySelector('#tabs [data-ws="sound"]').click(); }); await wait(500);
-		const there = await F[i].evaluate(() => { SoundPick.open(); return SoundPick.shown; }); await wait(300); const row = await F[i].$('.sndpop [data-n]:nth-child(2)');
+		const there = await F[i].evaluate(i => { const w = i ? Presets : SoundPick; w.open(); return w.shown; }, i); await wait(300); const row = await F[i].$('.sndpop .mk:nth-child(2)');
 		if (row) await row.click(); await wait(900); await front(1 - i); await wait(900); const after = await made(i);
-		ck(`a sound tried on the ${i ? "MM" : "MD"}, then the other tab: kept as one step`, there && !!row && !(await F[i].evaluate(() => SoundPick.shown)) && after.undo === before.undo + 1, [there, !!row, before, after]);
+		ck(`a sound tried on the ${i ? "MM" : "MD"}, then the other tab: kept as one step`, there && !!row && !(await F[i].evaluate(i => (i ? Presets : SoundPick).shown, i)) && after.undo === before.undo + 1, [there, !!row, before, after]);
 		await front(i); await F[i].evaluate(i => { i ? undo() : undoLast(); document.querySelector('#tabs [data-ws="seq"]').click(); }, i); await wait(600);
 	}
 	await front(0);
@@ -691,7 +692,8 @@ function inPage() {
 		/* its LFOs free, and none of them on the value yet */
 		if (i) for (const g of [4, 5, 6]) { await send(1, { op: "param", t: 0, page: g, i: 7, v: 0 }); await send(1, { op: "param", t: 0, page: g, i: 1, v: 5 }); } else { const k = await F[0].evaluate(() => V.kit); await send(0, { op: "param", k, t: 0, i: 22, v: 0 }); await send(0, { op: "lfo", k, t: 0, field: "param", v: 9 }); }
 		await F[i].evaluate(() => { window.moved = []; Bridge.onSend(m => moved.push(m)); }); await wait(900);
-		const box = await F[i].evaluateHandle(() => document.querySelector('.pc[data-g="syn"], .pc[data-g="AMP"], .pc')); const r = await box.asElement().boundingBox(), name = await box.evaluate(e => e.dataset.n || e.getAttribute("aria-label") || e.textContent);
+		/* a value of the track's own pages: not the bar's BLEND, nor what stands under the tracks */
+		const box = await F[i].evaluateHandle(() => document.querySelector('.pc:not(.railfx *, .sdblend *)')); const r = await box.asElement().boundingBox(), name = await box.evaluate(e => e.dataset.n || e.getAttribute("aria-label") || e.textContent);
 		await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await p.mouse.down(); for (let n = 1; n < 8; n++) { await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2 - 4 * n); await wait(40); } await p.mouse.up(); await wait(900);
 		const tip = await F[i].evaluate(() => { const u = document.querySelector("#undo"); return u.dataset.undoTip || u.title; }), took = await F[i].evaluate(() => moved.some(m => m.op === "lfo" || m.op === "param" && m.page >= 4 && m.i < 2));
 		ck(`Undo names the value, not the free LFO that took it as its target, on the ${i ? "MM" : "MD"}`, took && !/lfo|target|page/i.test(tip) && /track 1/i.test(tip), [name, tip, took]);

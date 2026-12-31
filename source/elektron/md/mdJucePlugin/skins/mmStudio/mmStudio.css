@@ -1708,14 +1708,14 @@ svg.route{width:100%;height:auto;aspect-ratio:1200/146;min-height:0}
 .strip6 .busk button,.strip6 .busrow .kselbtn{height:22px}
 .strip6 .mrow{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .strip6 .mrow .ms{width:auto;height:22px}
-/* I-032: the output meters on the routing graph (100-mix.js): the LCD's ink only */
-svg.route .mgnd{fill:var(--lcd)}
-svg.route .mbg{fill:none;stroke:var(--ink);stroke-width:.6;opacity:.45}
-svg.route .mpk{fill:var(--ink);opacity:.3}
-svg.route .mrm{fill:var(--ink)}
-svg.route .mhd{fill:var(--ink)}
-svg.route .mclip{fill:transparent;stroke:var(--ink);stroke-width:.8}
-svg.route .mclip.on{fill:var(--ink)}
+/* I-032: the output meters on the routing graph (100-mix.js): light on the display's ink, as the level bars beside the faders */
+svg.route .mgnd{fill:var(--ink)}
+svg.route .mbg{fill:none;stroke:var(--lcd);stroke-width:.6;opacity:.45}
+svg.route .mpk{fill:var(--lcd);opacity:.4}
+svg.route .mrm{fill:var(--lcd)}
+svg.route .mhd{fill:var(--lcd)}
+svg.route .mclip{fill:transparent;stroke:var(--lcd);stroke-width:.8}
+svg.route .mclip.on{fill:var(--lcd)}
 svg.route .mtr.off{opacity:.3}
 
 /* B-169 part 2: a select inside a learn target keeps its place in the grid */
@@ -3513,10 +3513,74 @@ body.sixteen #seq canvas.roll[data-big]{height:clamp(290px,calc(var(--pvh,100vh)
 .mx.sixteen .mxh small{display:none}
 .mx.sixteen .mxc{padding:0 1px;min-width:0;overflow:hidden}
 .mx.sixteen .mxc i{font-size:9px;letter-spacing:0}
-/* the level bars of Mix (deskVolume.css): this display is pale, so the level is the ink and the ground is the display, as on the bus lines */
-.tmtr,.mainmeter>i{background:var(--lcd)!important;box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--ink) 55%,transparent)}
-.tmtr s,.mainmeter s{background:var(--ink)!important}
-.mainstrip.clip .mainmeter>i{box-shadow:inset 0 4px 0 var(--ink)!important}
+/* the level bars of Mix are deskVolume.css's, as on the Machinedrum: the sound is the display's light, rising on the display's ink. An edge
+   all round, so that an empty one is seen on the dark look too; on the light looks the display is nearly the plate's own shade, so the
+   sound is a clearer blue there */
+.tmtr{width:4px}
+.tmtr,.mainmeter>i{outline:1px solid var(--ink)}
+.mainmeter{gap:3px}
+:root[data-plate="mk2d"] :is(.tmtr,.mainmeter>i){outline-color:#4a4d50}
+:root:not([data-plate="mk2d"]) :is(.tmtr,.mainmeter) s{background:#8cc4e6}
+/* The Kit page's bar (sound A, BLEND, sound B, tools), its list, More, and what goes over both sounds under the tracks (90-sound.js, 92-presets.js) */
+.absw{display:inline-flex;gap:2px;flex:none}
+.noisedice .rowicon,.sndmore .rowicon{width:16px;height:16px;flex:none}
+.sndmore>button .rowicon path{stroke-width:2.6}
+.prlcd{flex:1 1 auto;min-width:0;height:28px;box-sizing:border-box;display:flex;align-items:center;background:var(--lcd);color:var(--ink);border-radius:3px}
+button.prname{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 auto;min-width:0;height:28px;padding:0 6px 0 12px;display:flex;align-items:center;gap:8px;font:inherit;letter-spacing:inherit;color:inherit}
+.prname span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:uppercase}
+.prname i{font-style:normal}
+.prname svg{width:10px;height:6px;flex:none;margin-left:auto}
+#prname{all:unset;box-sizing:border-box;width:100%;font:inherit;letter-spacing:inherit;text-transform:uppercase;border-bottom:1px dashed currentColor;color:inherit;cursor:text}
+.prfav{all:unset;cursor:pointer;display:grid;place-items:center;width:30px;height:28px;flex:none;color:inherit}
+.prfav[disabled]{opacity:.3;cursor:default}
+.prfav[aria-pressed=true] path{fill:var(--led);stroke:var(--led)}
+:is(.prname,.prfav):focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.prpop .mp-fams{gap:2px}
+.prpop .mf{min-height:28px;padding-block:3px}
+.prpop .prline{height:1px;margin:5px 0;background:var(--rule)}
+.prpop .sndgrid{height:min(470px,var(--room,470px))}
+.prpop #prfind{flex:1;min-width:0;height:30px;box-sizing:border-box;padding:0 10px;border:1px solid var(--rule);border-radius:3px;background:var(--lcd);color:var(--ink);font:13px var(--mono)}
+.prpop #prfind::placeholder{color:var(--ink);opacity:.6}
+.prpop .mp-prev{min-height:0;display:flex;align-items:center;gap:6px}
+.sndmore{position:relative;flex:none;display:inline-flex}
+.sndmorepop{position:absolute;z-index:20;top:36px;right:0;width:330px;padding:14px;background:var(--plate);border:2px solid var(--print);border-radius:6px;box-shadow:0 18px 40px rgba(0,0,0,.35);white-space:normal}
+.sndmorepop[hidden]{display:none}
+.smrow{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--rule);font:600 12px var(--sans);letter-spacing:.1em}
+.sndmorepop .mutband{flex-wrap:wrap;height:auto;margin:0;padding:0;background:none;gap:10px 8px;align-items:center;overflow:visible}
+.sndmorepop .gbt{flex:1 1 auto}
+.sndmorepop .gkeys{order:1}
+.sndmorepop .gscope{order:3;flex:1 1 100%}
+.sndmorepop .gsum{order:4;flex:1 1 100%;text-align:left;white-space:nowrap}
+.sndmorepop .gsum:empty{display:none}
+.noisedice{padding:0!important;min-width:0!important;width:28px;height:28px!important}
+/* the bar: a grid of fixed parts, so a longer name or another machine moves nothing */
+.sides{display:grid;grid-template-columns:206px 268px minmax(0,1fr) 298px max-content;gap:16px;align-items:center;height:28px;flex:none}
+.sdmach,.sdbox,.sdtools{display:flex;align-items:center;gap:2px;min-width:0}
+.sides .rowicon{width:16px;height:16px;flex:none}
+.sdbox .sdkey{width:36px;flex:none;justify-content:center}
+.sdbox .sdpow,.sdbox .sdpow[aria-pressed=true]{width:28px;flex:none;display:grid;place-items:center;background:var(--key);box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
+.sdbox .sdpow .led{margin:0}
+.sdbox.off .prlcd,.sdblend.off{opacity:.45}
+.sdmach .machbtn{flex:1 1 auto!important;width:auto!important;min-width:0;max-width:none;height:28px!important;grid-template-columns:auto minmax(0,1fr) 10px!important}
+.sdmach .machbtn .lcdtxt{width:106px!important;box-sizing:border-box;white-space:nowrap;padding-inline:0!important}
+.sdblend{display:flex;align-items:center;gap:8px;font:600 12px var(--sans);min-width:0}
+.sdblend .blendbar{flex:1 1 auto;min-width:0;height:28px!important;background:none;box-shadow:none;padding:0!important}
+.sdblend .blendbar::before{display:block;content:"";position:absolute;left:0;right:0;top:13px;height:2px;background:var(--print)}
+.sdblend .blendbar::after{bottom:auto;top:3px;left:var(--f);width:14px;height:22px;transform:translateX(-50%);border-radius:3px;background:var(--print)}
+.sdblend .blendbar :is(span,b){display:none}
+/* under the tracks: two boxes a line */
+.railfx{margin-top:10px;padding-top:7px;border-top:2px solid var(--print);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+.railfx header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;height:26px;margin-bottom:2px}
+.railfx h3{margin:0;font:600 12px var(--sans);letter-spacing:.1em}
+.railfx header .akey{width:26px;height:26px;padding:0;min-width:0}
+.railfx .rowicon{width:16px;height:16px}
+.railfx .pc{height:26px;padding:0 6px;text-transform:uppercase}
+.railfx .pc span{font-size:11px;letter-spacing:.02em}
+.railfx .pc b{font-size:12px;text-transform:none}
+.snd .sgnote{max-height:100%}
+.prmode{display:inline-flex;gap:2px;flex:none}
+.prpop .sndend .prfav{height:26px}
+@media (max-width:1380px){.sides{grid-template-columns:148px 252px minmax(0,1fr) 282px max-content;gap:12px}.sdmach .machbtn .mfam{visibility:hidden}}
 
 /* ===== The real machine's states (not in the mockup) ===== */
 .statusline,.errline{margin:6px 0 0;padding:6px 10px;border-radius:3px;font:12px var(--pix);text-transform:uppercase}

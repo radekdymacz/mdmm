@@ -1137,8 +1137,8 @@ namespace elektronData
 			if(_doc.more.empty())
 				return _v;
 			Value more = Value::array();
-			for(const auto& l : _doc.more)
-				more.push(_toJson(l));
+			for(size_t i = 0; i < mmLayersKept(_doc); ++i)
+				more.push(_toJson(_doc.more[i]));
 			_v.set("more", std::move(more));
 			return _v;
 		}
@@ -1150,12 +1150,13 @@ namespace elektronData
 			const auto* const more = _json.find("more");
 			if(!more || !_doc)
 				return _doc;
-			if(!more->isArray() || more->asArray().size() != g_mmLayers)
+			const auto count = more->isArray() ? more->asArray().size() : 0;
+			if(count != g_mmLayers && count != mmLayersIn(*_doc))
 			{
 				_errors.push_back("$.more: expected " + std::to_string(g_mmLayers) + " layers");
 				return std::nullopt;
 			}
-			for(size_t i = 0; i < g_mmLayers; ++i)
+			for(size_t i = 0; i < count; ++i)
 			{
 				const auto before = _errors.size();
 				auto layer = _fromJson(more->asArray()[i], _errors);
@@ -1170,6 +1171,7 @@ namespace elektronData
 				}
 				_doc->more.push_back(std::move(*layer));
 			}
+			mmAddLayers(*_doc);
 			mmSyncLayers(*_doc);
 			return _doc;
 		}

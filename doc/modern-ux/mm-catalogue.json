@@ -115,6 +115,19 @@
       "mk2": true
     },
     {
+      "id": 40,
+      "name": "REC-PLAY",
+      "family": "REC",
+      "synth": ["REC", "STRT", "RAND", "LOOP", "KEY", "REV", "", "TUNE"],
+      "enums": {
+        "0": ["BOTL", "HORN", "GLAS", "FLUT", "VIBE", "HARP", "CROT", "BASS", "CELL", "VLAS", "WOOD", "UPRT"],
+        "5": ["OFF", "ON"]
+      },
+      "fx": false,
+      "mk2": false,
+      "own": true
+    },
+    {
       "id": 8,
       "name": "FM+STAT",
       "family": "FM+",

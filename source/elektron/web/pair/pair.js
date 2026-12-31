@@ -108,7 +108,7 @@ window.Pair = (() => {
 	}
 	function sound(rate) {
 		if (!ctx) {
-			ctx = new AudioContext({ sampleRate: rate, latencyHint: "interactive" });
+			ctx = new AudioContext({ sampleRate: rate, latencyHint: .02 /* as mdmmWeb.js */ });
 			/* two machines together can go over full scale: caught at the end by mdmm-limit (mdmmWorklet.js), below that nothing changes */
 			out = ctx.createGain();
 			const end = node => { out.connect(node); node.connect(ctx.destination); }, press = () => {

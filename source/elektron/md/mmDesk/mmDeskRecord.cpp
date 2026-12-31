@@ -240,7 +240,7 @@ namespace mmDesk
 			}
 		};
 		look(_before, _after, 0, _reach);
-		for(size_t l = 0; l < std::min(_before.more.size(), _after.more.size()); ++l)
+		for(size_t l = 0; l < std::min({_before.more.size(), _after.more.size(), ed::g_mmLayers}); ++l)	// a sound B takes no locks
 			look(_before.more[l], _after.more[l], ed::g_mmMoreFirst + 6 * static_cast<int>(l), {});
 	}
 }

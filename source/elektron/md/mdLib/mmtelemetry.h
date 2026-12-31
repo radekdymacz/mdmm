@@ -58,8 +58,8 @@ namespace md
 		// (the kit dump's raw payload, 698 bytes, unsaved edits included).
 		static constexpr uint32_t g_workingKitAddress = 0x700023;
 		static constexpr size_t g_workingKitSize = 5 + 698;
-		// Our own engine's kit of sixteen tracks: three such payloads (elektronData::mmKitRawAll)
-		static constexpr size_t g_ownWorkingKitSize = 5 + 3 * 698;
+		// Our own engine's kit of sixteen tracks and their sounds B: six such payloads (elektronData::mmKitRawAll)
+		static constexpr size_t g_ownWorkingKitSize = 5 + 6 * 698;
 
 		// Screen words (the handler addresses the screen word holds).
 		static constexpr uint32_t g_screenBoot = 0x002c27f8;		// the start-up animation

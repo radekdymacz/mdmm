@@ -20,7 +20,9 @@ namespace elektronData
 		std::array<const char*, 8> synth;
 		bool fx;				// processes other audio (needs an input and a trig)
 		bool mk2;				// MKII only (user waveforms)
+		bool own = false;		// our engine's own: only on a track the machine has not (T7-T16, a sound B), so that a kit still goes to one
 	};
+	constexpr uint8_t g_mmRecPlay = 40;	// plays a recording (native/engine/fnaMmRec.h)
 
 	const std::vector<MmMachineInfo>& mmMachines();
 	const MmMachineInfo* mmMachine(uint8_t _id);

@@ -40,6 +40,10 @@ namespace deskCore
 			made() = {};
 			ready() = false;
 		}
+		// New sounds of a kind, the same for the same seed (command soundMake): track 1 of the kit it gives. Our own engine's Monomachine has them.
+		using Maker = std::function<Kit(const std::string& _kind, uint32_t _seed)>;
+		static void provideMaker(Maker _maker) { maker() = std::move(_maker); }
+		static Maker& maker() { static Maker m; return m; }
 		static const List& all()
 		{
 			if(!ready() && source())

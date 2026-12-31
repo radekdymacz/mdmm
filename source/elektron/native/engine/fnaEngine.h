@@ -161,6 +161,8 @@ namespace fna
                               MdMmFmStatCandidate = 73, MdMmFmParCandidate = 74, MdMmFmDynCandidate = 75, MdMmVo6Candidate = 76,
                               // the FX machines (docs/MACHINES.md (Monomachine FX machines and the bus model (review record))): 79 FX-THRU, 80 FX-REVERB, 81 FX-CHORUS, 82 FX-DYNAMIX, 83 FX-RINGMOD, 84 FX-PHASER, 85 FX-FLANGER
                               MdMmFxThruCandidate = 77, MdMmFxReverbCandidate = 78, MdMmFxChorusCandidate = 79, MdMmFxDynamixCandidate = 80, MdMmFxRingmodCandidate = 81, MdMmFxPhaserCandidate = 82, MdMmFxFlangerCandidate = 83,
+                              // 86 REC-PLAY (mdmm, fnaMmRec.h): our own machine on the Monomachine chain, it plays a recording
+                              MdMmRecPlayCandidate = 84,
                               // Mutable Instruments-derived machines (MIT, third-party code in engine/third_party/mutable): ABI id block 128..191,
                               // enum value = ABI id - 2 (docs/ENGINE.md (Machines)). MI-VA is ABI id 128, docs/DSP-MD.md (MI-VA: the Plaits virtual analog engine as a machine).
                               MdMiVaCandidate = 126,
@@ -213,7 +215,7 @@ namespace fna
     constexpr bool isCircuitMachine(const MachineType machine) { return machine == MachineType::MdCircuitCandidate; }
     constexpr bool isMultiMachine(const MachineType machine) { return machine == MachineType::MdMultiCandidate || machine == MachineType::MdWaveCandidate || isGranularMachine(machine); }   // both read the track's instrument plan, and a note's key moves their pitch
     // The Monomachine machines (ABI ids 64..85) and their kind in MmMachineCandidate order.
-    constexpr bool isMmMachine(const MachineType machine) { return machine >= MachineType::MdMmGndGndCandidate && machine <= MachineType::MdMmFxFlangerCandidate; }   // enum values 62..83, ABI ids 64..85 (no gaps: every id 64..85 is a machine)
+    constexpr bool isMmMachine(const MachineType machine) { return machine >= MachineType::MdMmGndGndCandidate && machine <= MachineType::MdMmRecPlayCandidate; }   // enum values 62..84, ABI ids 64..86 (no gaps: every id 64..86 is a machine)
     constexpr bool hasMmChain(const MachineType machine) { return isMmMachine(machine) || isMiMmSourceMachine(machine); }   // the machines whose sound goes through the Monomachine track chain
     constexpr MmMachineCandidate::Kind mmKindOf(const MachineType machine)
     {
@@ -240,6 +242,7 @@ namespace fna
         case MachineType::MdMmFxRingmodCandidate: return MmMachineCandidate::Kind::FxRingmod;
         case MachineType::MdMmFxPhaserCandidate: return MmMachineCandidate::Kind::FxPhaser;
         case MachineType::MdMmFxFlangerCandidate: return MmMachineCandidate::Kind::FxFlanger;
+        case MachineType::MdMmRecPlayCandidate: return MmMachineCandidate::Kind::RecPlay;
         default: return MmMachineCandidate::Kind::FmDyn;
         }
     }
@@ -250,7 +253,7 @@ namespace fna
             MachineType::MdMmFmDynCandidate, MachineType::MdMmSidCandidate, MachineType::MdMmSwavePulsCandidate, MachineType::MdMmSwaveEnsCandidate, MachineType::MdMmVo6Candidate,
             MachineType::MdMmDproWaveCandidate, MachineType::MdMmDproBboxCandidate, MachineType::MdMmDproDdrwCandidate, MachineType::MdMmDproDensCandidate,
             MachineType::MdMmFxThruCandidate, MachineType::MdMmFxReverbCandidate, MachineType::MdMmFxChorusCandidate, MachineType::MdMmFxDynamixCandidate, MachineType::MdMmFxRingmodCandidate,
-            MachineType::MdMmFxPhaserCandidate, MachineType::MdMmFxFlangerCandidate};
+            MachineType::MdMmFxPhaserCandidate, MachineType::MdMmFxFlangerCandidate, MachineType::MdMmRecPlayCandidate};
         return machines[size_t(kind)];
     }
     constexpr bool isMdSampleMachine(const MachineType machine) { return machine == MachineType::MdSamplePlayerCandidate || machine == MachineType::MdRamRecorderCandidate; }
@@ -1568,6 +1571,12 @@ namespace fna
         [[nodiscard]] const GeneratedMdWave& generatedWave() const { return m_generatedWave; }
         // True while the track is at rest (voice and chain skipped; the next event addressed to it wakes it).
         [[nodiscard]] bool trackAtRest(const size_t _track) const { return _track < m_trackCount && m_trackRest[_track] != 0; }
+        // Gives a track up to save its load: it fades out behind its inserts within dropFrames, its voice stops, and once what rings in its chain has died away unheard it rests.
+        // A note that starts on it meanwhile takes it back. Between blocks, on the render's thread.
+        void dropTrack(size_t _track);
+        [[nodiscard]] bool trackDropping(const size_t _track) const { return _track < m_trackCount && (m_drop[_track].phase == Drop::Falls || m_drop[_track].phase == Drop::Rings); }
+        // Whether the track costs anything now: its voice, its chain or its inserts run.
+        [[nodiscard]] bool trackWorks(const size_t _track) const { return _track < m_trackCount && (!m_trackRest[_track] || m_mixGraph.trackInsertsLive(_track)); }
         void captureVoiceLog(int track) { m_voiceLogTrack = track; m_voiceLogCount = 0; }   // test seam (chain-source gate)
         [[nodiscard]] size_t tracksAtRest() const { size_t n = 0; for(size_t t = 0; t < m_trackCount; ++t) n += m_trackRest[t] != 0; return n; }
         // Track-blocks skipped at rest since the last reset (a test and the benchmark read it).
@@ -2489,6 +2498,17 @@ namespace fna
         // Rest below hearing (see setRestHoldFrames): the quiet run of each track's output, whether it rests, the resting tracks of this block as a list
         // (their gate steps run per frame) and how many blocks of zeros they already wrote.
         std::array<uint32_t, maxTrackCount> m_restQuiet{};
+        static constexpr uint32_t dropFrames = 896, dropRingFrames = 1024, dropBackFrames = 128;   // 20 ms out, 23 ms for the chain to ring out, 3 ms back
+        struct Drop
+        {
+            enum Phase : uint8_t { None, Falls, Rings, Returns };
+            Phase phase = None;
+            uint32_t frames = 0;   // of Rings
+            float gain = 1.0f, next = 1.0f;   // at the block's start and end
+        };
+        std::array<Drop, maxTrackCount> m_drop{};
+        void dropStep(size_t track);
+        void dropApply(size_t track, float* left, float* right, size_t begin, size_t end) const;
         std::array<uint8_t, maxTrackCount> m_trackRest{};
         // The tracks the per-frame voice loop visits (routed = configured in live mode, and not at rest), ascending: rebuilt at every block start, changed in the block
         // by wakeTrack and by a route switch (awakeSync). With 128 prepared tracks and a few playing the loop walks the few, not the 128 (PERF-AUDIT.md 2.3).

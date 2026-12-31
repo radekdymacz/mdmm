@@ -85,13 +85,14 @@ namespace elektronData
 		std::vector<std::string> withLayers(const Doc& _doc, const Check& _check)
 		{
 			auto list = _check(_doc, false);
-			if(!_doc.more.empty() && _doc.more.size() != g_mmLayers)
-				list.emplace_back("expected " + std::to_string(g_mmLayers) + " layers of tracks 7-16");
+			if(!_doc.more.empty() && _doc.more.size() != mmLayersIn(_doc))
+				list.emplace_back("expected " + std::to_string(mmLayersIn(_doc)) + " layers of tracks 7-16 and sounds B");
 			for(size_t i = 0; i < _doc.more.size(); ++i)
 			{
-				const auto first = 7 + 6 * i;
+				const bool second = i >= g_mmLayers;
+				const auto first = second ? 1 + 6 * (i - g_mmLayers) : 7 + 6 * i;
 				for(const auto& e : _check(_doc.more[i], true))
-					list.push_back("tracks " + std::to_string(first) + "-" + std::to_string(std::min(first + 5, g_mmAllTracks)) + ": " + e);
+					list.push_back((second ? "sound B of tracks " : "tracks ") + std::to_string(first) + "-" + std::to_string(std::min(first + 5, g_mmAllTracks)) + ": " + e);
 				if(!_doc.more[i].more.empty())
 					list.emplace_back("a layer of tracks has no layers");
 			}
@@ -155,7 +156,9 @@ namespace elektronData
 		{
 			const auto base = "tracks[" + std::to_string(t) + "]";
 			p.range(_kit.levels[t], 0, 127, "levels[" + std::to_string(t) + "]");
-			p.check(mmMachine(_kit.machines[t]) != nullptr, base + ".machine " + std::to_string(_kit.machines[t]) + " is not an OS 1.32 machine");
+			const auto* const machine = mmMachine(_kit.machines[t]);
+			p.check(machine != nullptr, base + ".machine " + std::to_string(_kit.machines[t]) + " is not an OS 1.32 machine");
+			p.check(!machine || !machine->own || _layer, base + ".machine " + (machine ? machine->name : "") + " plays on T7 to T16 and as a sound B only");
 			if(const auto in = mmKitInput(_kit, t))
 				p.range(*in, 0, 6, base + ".input");
 			for(size_t pg = 0; pg < 7; ++pg)

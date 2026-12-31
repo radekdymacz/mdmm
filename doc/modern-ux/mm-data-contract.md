@@ -86,7 +86,7 @@ NOTE OFF.
 |---|---|---|
 | `name` | up to 11 characters (0x55) | live |
 | `levels[6]` | track levels (CC 7) | live |
-| `tracks[t].machine` | the 0x5B id; `machineName` is the manual's name. 22 machines; DPRO-DDRW (32) and DPRO-DENS (33) are MKII only | live |
+| `tracks[t].machine` | the 0x5B id; `machineName` is the manual's name. 22 machines; DPRO-DDRW (32) and DPRO-DENS (33) are MKII only. REC-PLAY (40, `own` in the catalogue) is our engine's: on T7-T16 and as a sound B only (4.7) | live |
 | `tracks[t].pages[8][8]` | SYN AMP FLT EFX LF1 LF2 LF3 (CC 48-119) and the MIDI page (LEN VEL PB PCHG CC1-4). The parameter names are `mmParamName`, read from the firmware's own screens | live, panel |
 | `tracks[t].outputs` | bus bits AB 1, CD 2, EF 4 (0x5C) | live |
 | `tracks[t].input` | 0 NEIGHBOR, 1 INP A, 2 INP B, 3 INP A+B, 4-6 BUS AB/CD/EF; null: none chosen (as the panel leaves a track it assigns a machine to; an FX machine then hears no input). Only FX machines take one: `input` on another machine is refused (0x5C sets only its outputs). Stored as the firmware's 0x5C does: routing byte bit 3 a bus (which: the bus word at 0x1ce), bit 4 an audio input in bits 6-7 (elektronData `mmKitInput`) | factory set, 0x5C |
@@ -245,6 +245,31 @@ the rest is in `more`, absent while nothing is on it: `more[0]` is T7-T12 and `m
   export for the machine leaves it out and says so (`leftOut`).
 - The engine's state keeps the plain dump in its chunk (`D`, `K`, `G`) and the full one after it in the small letter, so a
   version from before the layers plays T1-T6.
+
+### 4.7 Sound B (our own engine only)
+
+Every synth track can have a second sound, B: a machine with pages and a level of its own that plays the track's notes,
+mixed with the track's own sound (A) by BLEND. In a kit's `more` three more layers follow T7-T16's while a track has one:
+`more[2]` to `more[4]` hold the sounds B of tracks 1-6, 7-12 and 13-16. Without one a kit has the two layers, as before.
+
+- A sound B's number in `level`, `param`, `params`, `machine`, `legato`, `portamento`, `assign`, `copySound`, `pasteSound`,
+  `soundPut`, `clearSound` and `revertTrack`: **24 + the track's place (0-15)** (`mmSecondOf`). Its outputs, its input and its
+  notes are the track's; an FX machine is refused.
+- Its MIDI page (`page` 7, which it has no other use for) holds `[on, BLEND, movement, speed, DRIVE, WIDE, SPACE, VOICES]`. BLEND 0
+  is only A, 127 only B. VOICES 0-5: how many more notes the track plays at once, spread from left to right; the kit has 16
+  for all its tracks, the first tracks get theirs first. Keys held together on a track with VOICES 0 are a chord too, on voices
+  that are left (the kit stays as it is), but not with PORT, with LEGATO AMP off, an arpeggiator or TRIG POS; recording that chord
+  sets VOICES. The track under the fingers gets its voices before the others. DRIVE, WIDE (chorus) and SPACE (reverb) go for both sounds, also while B is off.
+- Its multi envelope (`page` 8, six values) is the texture of both sounds: `[NOISE, KIND, BREATHE, RATE, VARY, WEAR]`. KIND 0-15
+  are the named noises, 16 mains hum, 17-127 made mixes of crackle, hiss and hum. BREATHE and RATE: the level goes to and fro.
+  VARY: every note starts a little differently. WEAR: tape. SPACE is a plate.
+- REC-PLAY (40) plays recordings (`native/recordings`): REC which of its sounds, STRT where it starts, RAND how far each note's start
+  strays, LOOP the length of the loop (0: once), KEY how much the note moves the pitch, REV backwards.
+  It plays on T7-T16 and as a sound B: T1-T6's sound A goes to a real Monomachine, which has no such machine.
+- `soundMake {k, t, group, seed}` puts a new sound of a group (pads brass plucks keys organs leads bass) onto a track, the
+  same for the same seed. `soundSet {k, t, data}` puts one the page has saved: 256 hex digits, A's machine and seven pages,
+  B's the same, then B's MIDI page and texture. The catalogue's `sounds` of these groups carry that text as `values`.
+- Copying or putting a sound onto a track brings its sound B, or takes the one there away. Step locks move sound A.
 
 ## 5. Hardware limits (`validate`)
 

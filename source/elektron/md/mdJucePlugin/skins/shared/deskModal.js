@@ -145,7 +145,7 @@ const Modal = (() => {
    The pages keep writing plain titles. While the pointer is on an element its title (and those of the elements around it)
    is held here, so the browser has none to show; `title` still reads and writes as before, and it goes back when the
    pointer leaves. The first tip comes after WAIT ms, the next ones almost at once while the pointer goes from key to
-   key. A press, a key, the wheel and an open menu end it: it never covers what is being changed.
+   key. It stands under its element, over a heading, beside a narrow block. A press, a key, the wheel and an open menu end it: it never covers what is being changed.
    Over what is edited in the sequencer (EDITED: the notes, the steps, the lock lane, the velocities, the arp's steps and
    the dock's pictures) no tip opens at all; what the mouse does there is under ? (the step help and the keyboard view).
    split(text) gives {name, key, rest}: "Copy (⌘C): the track's page" is a name, its key and a line under them. */
@@ -185,7 +185,10 @@ const Tips = (() => {
 	function place() {
 		const M = 8, r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, lcd = el.closest(".lcdpanel")?.getBoundingClientRect();
 		const large = !lcd && (r.width > 320 || r.height > 90), top = large ? y - 6 : r.top, under = (large ? y + 12 : (lcd || r).bottom) + M;
-		tip.style.top = Math.round(under + h + M <= innerHeight ? under : Math.max(M, top - M - h)) + "px";
+		/* a heading's stands over it, and one in a narrow block (data-tips="beside") next to the block: neither covers the controls below */
+		const block = el.closest('[data-tips="beside"]')?.getBoundingClientRect(), over = !!el.closest("header,h2,h3,h4") && r.top - M - h >= M;
+		if (block) { tip.style.top = Math.round(Math.max(M, Math.min(innerHeight - h - M, r.top + r.height / 2 - h / 2))) + "px"; tip.style.left = Math.round(Math.min(innerWidth - w - M, block.right + M)) + "px"; return; }
+		tip.style.top = Math.round(over ? r.top - M - h : under + h + M <= innerHeight ? under : Math.max(M, top - M - h)) + "px";
 		tip.style.left = Math.round(Math.max(M, Math.min(innerWidth - w - M, (large ? x : r.left + r.width / 2) - w / 2))) + "px";
 	}
 	const menuOpen = () => { const k = document.querySelector("#kpop:not([hidden])"); return (k && !k.contains(el)) || !!el.closest("[aria-expanded=true]"); };

@@ -229,6 +229,8 @@ namespace mmDesk
 			m.set("enums", std::move(enums));
 			m.set("fx", mi.fx);
 			m.set("mk2", mi.mk2);
+			if(mi.own)
+				m.set("own", true);
 			machines.push(std::move(m));
 		}
 		c.set("machines", std::move(machines));
@@ -273,6 +275,17 @@ namespace mmDesk
 			std::vector<uint8_t> v;
 			for(const auto& p : pages)
 				v.insert(v.end(), p.begin(), p.end());
+			// one with a sound B: that one's machine, its pages, its MIDI page and the texture behind them, as in soundSet
+			if(const auto b = ed::mmSecondOf(static_cast<int>(_s.track)); _k.more.size() == ed::g_mmKitLayers && _k.more[ed::mmLayerOf(b)].tracks[ed::mmLayerTrack(b)].midi[ed::MmSecondOn])
+			{
+				const auto& k = _k.more[ed::mmLayerOf(b)];
+				const auto& t = k.tracks[ed::mmLayerTrack(b)];
+				v.push_back(k.machines[ed::mmLayerTrack(b)]);
+				for(const auto& p : t.pages)
+					v.insert(v.end(), p.begin(), p.end());
+				v.insert(v.end(), t.midi.begin(), t.midi.end());
+				v.insert(v.end(), t.multiEnv.begin(), t.multiEnv.end());
+			}
 			return v;
 		};
 		if(auto sounds = deskCore::Sounds<ed::MmKit>::list(soundValues); !sounds.asArray().empty())
@@ -315,6 +328,7 @@ namespace mmDesk
 		const Arg sOpt = deskCore::slotArg<MmModel>("s", Kind::Song, true);
 		constexpr int last = ed::g_mmTrackEnd - 1;	// T16 (12-21: T7-T16 of our own engine, elektronData/mmLayers.h)
 		const Arg t6{"t", ArgType::Integer, 0, last};	// a synth track
+		const Arg tB{"t", ArgType::Integer, 0, ed::g_mmSecondEnd - 1};	// a synth track, or its sound B (24-39)
 		const Arg m6{"t", ArgType::Integer, 0, 5};		// a MIDI track by itself
 		// DESIGN-UNIFY.md 4.1: the edit intents. Pattern edits name the pattern (p); the live kit edits the kit that
 		// plays (k, its working kit); the song edits a song (s); the global edits the active global; the library's ops
@@ -348,16 +362,18 @@ namespace mmDesk
 			{"set", Owner::Core, Gate::Input, -1, {{"kind", ArgType::Text, 0, 0, false, deskCore::kindNames<MmModel>()},
 				{"doc", ArgType::Object}}, "a whole document as the intent (workingKit: the kit that plays)", CoreOp::Set},
 			// ---- the edit intents: Mix (the kit that plays, the active global) ----
-			{"level", Owner::Core, Gate::Input, W, {k, t6, {"v", ArgType::Integer, 0, 127}}, "a track's level (LEV)"},
+			{"level", Owner::Core, Gate::Input, W, {k, tB, {"v", ArgType::Integer, 0, 127}}, "a track's level (LEV)"},
 			{"route", Owner::Core, Gate::Input, W, {k, t6, {"out", ArgType::Integer, 0, 7}}, "a track's mix buses: AB 1, CD 2, EF 4"},
 			{"input", Owner::Core, Gate::Input, W, {k, t6, {"v", ArgType::Integer, 0, 6}},
 				"an FX machine's input: 0 NEIGHBOR, 1 INP A, 2 INP B, 3 INP A+B, 4-6 BUS AB CD EF"},
-			{"param", Owner::Core, Gate::Input, W, {k, t12, page, i8, {"v", ArgType::Integer, 0, 127}},
-				"a kit value: a synth track's page 0-6 (SYN AMP FLT EFX LF1 LF2 LF3), a MIDI track's MIDI page (7)"},
+			{"param", Owner::Core, Gate::Input, W, {k, tB, {"page", ArgType::Integer, 0, ed::g_mmTexturePage, true}, i8, {"v", ArgType::Integer, 0, 127}},
+				"a kit value: a synth track's page 0-6 (SYN AMP FLT EFX LF1 LF2 LF3), a MIDI track's MIDI page (7);"
+				" a sound B's page 7: on, BLEND, its movement and speed, DRIVE, WIDE, SPACE; its page 8:"
+				" NOISE, the noise's kind (0-7), BREATHE, RATE, VARY, WEAR"},
 			{"trigPos", Owner::Core, Gate::Input, W, {k, t6, {"v", ArgType::IntegerOrNull, 0, last}}, "TRIG POS: the track that also plays this one's notes, null none"},
-			{"legato", Owner::Core, Gate::Input, W, {k, t6, {"env", ArgType::Text, 0, 0, false, {"amp", "filter", "lfo"}}, on},
+			{"legato", Owner::Core, Gate::Input, W, {k, tB, {"env", ArgType::Text, 0, 0, false, {"amp", "filter", "lfo"}}, on},
 				"LEGATO: whether that envelope fires again when notes overlap"},
-			{"portamento", Owner::Core, Gate::Input, W, {k, t6, {"v", ArgType::Text, 0, 0, false, {"always", "legato"}}}, "PORTAMENTO: ALWAYS or ONLY LEGATO"},
+			{"portamento", Owner::Core, Gate::Input, W, {k, tB, {"v", ArgType::Text, 0, 0, false, {"always", "legato"}}}, "PORTAMENTO: ALWAYS or ONLY LEGATO"},
 			{"routing", Owner::Core, Gate::Input, G, {{"v", ArgType::Text, 0, 0, false, {"3xSTEREO+AB=MIX", "3xSTEREO", "6xMONO"}}}, "the routing mode"},
 			{"midiTrack", Owner::Core, Gate::Input, G, {m6, {"ch", ArgType::Integer, 0, 15, true}, {"cc", ArgType::Array, 0, 0, true}},
 				"a MIDI sequencer track's channel and its CL1-4 CC numbers (four of 0-127, 128 = AFT)"},
@@ -418,22 +434,26 @@ namespace mmDesk
 				"CLEAR what (the machine's SUPER CLEAR): the named parts of track t: notes (and their locks), melody (the trigs pitchless), slide,"
 				" swing (every second 16th), locks, arp (OFF), transpose (0), sound (GND-SIN)", CoreOp::Edit, g_track},
 			// ---- the edit intents: Sound and Perform (the kit that plays) ----
-			{"machine", Owner::Core, Gate::Input, W, {k, t6, {"model", ArgType::Integer, 0, 255}, {"keepFx", ArgType::Bool, 0, 0, true}},
+			{"machine", Owner::Core, Gate::Input, W, {k, tB, {"model", ArgType::Integer, 0, 255}, {"keepFx", ArgType::Bool, 0, 0, true}},
 				"a track's machine (model: its SysEx 0x5B id): its SYN page starts at the machine's defaults; without keepFx (default on) the other pages too"},
-			{"clearSound", Owner::Core, Gate::Input, W, {k, t6}, "CLEAR MACHINE: GND-SIN, every page at its start"},
-			{"copySound", Owner::Core, Gate::Input, W, {k, t6}, "a track's machine and its seven pages to the clipboard"},
-			{"pasteSound", Owner::Core, Gate::Input, W, {k, t6}, "the clipboard's machine and pages onto a track"},
-			{"soundPut", Owner::Core, Gate::Input, W, {k, t6, {"n", ArgType::Integer, 0, 1023}},
+			{"clearSound", Owner::Core, Gate::Input, W, {k, tB}, "CLEAR MACHINE: GND-SIN, every page at its start"},
+			{"copySound", Owner::Core, Gate::Input, W, {k, tB}, "a track's machine and its seven pages to the clipboard"},
+			{"pasteSound", Owner::Core, Gate::Input, W, {k, tB}, "the clipboard's machine and pages onto a track"},
+			{"soundPut", Owner::Core, Gate::Input, W, {k, tB, {"n", ArgType::Integer, 0, 1023}},
 				"a finished sound (catalogue.sounds, n: its place there) onto a track: machine and values in one edit; the track keeps its LEVEL"},
+			{"soundMake", Owner::Core, Gate::Input, W, {k, t12, {"group", ArgType::Text, 0, 0, false, {"pads", "brass", "plucks", "keys", "organs", "leads", "bass"}}, {"seed", ArgType::Integer, 0, 2147483647}},
+				"a new sound of a group (pads, brass, plucks, keys, organs, leads, bass) onto a track, both its sounds and the texture; the same for the same seed"},
+			{"soundSet", Owner::Core, Gate::Input, W, {k, t12, {"data", ArgType::Text}},
+				"a saved sound onto a track: machine and seven pages of A, of B, B's MIDI page and the texture, two hex digits each"},
 			{"trialBegin", Owner::Core, Gate::None, -1, {{"g", ArgType::Integer, 1, 9007199254740991.0}}, "a trial of edits under the gesture g (the sounds' window)", CoreOp::Trial},
 			{"trialEnd", Owner::Core, Gate::None, -1, {{"g", ArgType::Integer, 1, 9007199254740991.0}, {"keep", ArgType::Bool, 0, 0, true}},
 				"the trial g ends: kept, or its step taken back while it is the newest one", CoreOp::Trial},
-			{"revertTrack", Owner::Core, Gate::Input, W, {k, t12},
+			{"revertTrack", Owner::Core, Gate::Input, W, {k, tB},
 				"the Sound page's Revert track: the track as the kit's slot stores it (a synth track: machine, pages, level, routing, assign rows,"
 				" its mask bits and where it forwards its notes; a MIDI track: its MIDI page)"},
 			{"params", Owner::Core, Gate::Input, W, {k, {"values", ArgType::Array}},
 				"many kit values at once (MUTATE, a screen's handle, Control All): values [[t, page, i 0-7, v 0-127]...], page as param's"},
-			{"assign", Owner::Core, Gate::Input, W, {k, t6, {"src", ArgType::Integer, 0, 5, true}, {"row", ArgType::Integer, 0, 1, true},
+			{"assign", Owner::Core, Gate::Input, W, {k, tB, {"src", ArgType::Integer, 0, 5, true}, {"row", ArgType::Integer, 0, 1, true},
 				{"page", ArgType::Integer, 0, 8, true}, {"dest", ArgType::Integer, 0, 7, true}, {"add", ArgType::Integer, -64, 63, true},
 				{"mirror", ArgType::Bool, 0, 0, true}, {"hpf", ArgType::Bool, 0, 0, true}, {"lpf", ArgType::Bool, 0, 0, true}},
 				"ASSIGN: a source's row (src 0 JOY R, 1 JOY L, 2 JOY U, 3 JOY D, 4 VEL, 5 KEY; row 0-1) gets page, dest, add; MIRROR, HPF, LPF"},

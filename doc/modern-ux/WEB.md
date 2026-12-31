@@ -9,6 +9,7 @@ internet. Nothing here is published by a script; putting it on a site is a separ
                                                  # Machinedrum and Monomachine Editor.html, Phone Editor.html
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
     node scripts/mdmm-web-wav-test.mjs           # Export as WAV, in node: under a minute
+    node scripts/mdmm-web-midi-test.mjs          # what a MIDI port's messages do, in node: at once
     node scripts/mdmm-web-page-test.cjs md       # the page in Chromium (Playwright): about a minute; also mm
     node scripts/mdmm-web-pair-test.cjs          # the page with both editors: about two minutes
     node scripts/mdmm-web-phone-test.cjs         # the phone page, with touches
@@ -220,6 +221,15 @@ count-in. The sheet is `skins/shared/deskFiles.js` (it shows where the host says
 - 44.1 kHz always (the engine's rate); the browser resamples for the device. Only the main outputs A and B are heard.
 - Chrome refuses a `blob:` worklet script in a page opened from a file and takes a `data:` one; the script tries both.
 - The worklet has no fine clock: the CPU meter adds up whole milliseconds over a second.
+- MIDI in (`web/page/mdmmMidiIn.js`): on the Monomachine a keyboard plays the track the page has selected, whatever its channel, with
+  velocity, the sustain pedal (CC 64), the bend and the wheel (the joystick); a controller's other knobs change nothing. AUDIO / MIDI has
+  BY CHANNEL for the machine's own way. The same key from two ports within 40 ms is one key, and one port's clock counts at a time.
+- Sound in hand: the page asks for 20 ms (`latencyHint`), so that a block that takes longer is no crackle, and ends in a limiter
+  (`mdmm-limit`). The engine is built with vector code (`-msimd128`): Chrome, Edge and Firefox since 2021, Safari since 16.4.
+- Too slow for every voice: the worklet tells the Monomachine 20 times a second how much of the time the sound took, both machines
+  of a page together (`Monomachine::setLoad`). Near all of it chords play fewer voices: those let go longest ago fade out in 20 ms,
+  then the oldest keys of the largest chord; a track keeps its last voice. They come back as the load falls. WAV export plays all.
+- A viewer that refuses worklet scripts (some apps' file previews): the single-machine page runs the machine on its own thread, with more latency.
 - Safari has no Web MIDI. The panel says so.
 
 ## Not there yet

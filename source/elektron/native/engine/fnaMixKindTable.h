@@ -323,7 +323,15 @@ namespace fna::mix::kinds
 	inline constexpr const char* const webParams72[] = {"ampshape", "ampatk", "amphold", "ampdec", "ampsus", "amprel", "ampcurve", "ampgain", "ampvel", "ampmod"};
 	inline constexpr int defaults72[] = {40, 0, 0, 64, 127, 50, 64, 127, 0, 0};
 	inline constexpr Param knobs72[] = {{0, "ampshape", "Shape", 40, {LawType::Step, 0, 0, 0, 0, 4, 0, 0}}, {1, "ampatk", "Attack", 0, {LawType::Raw, 0, 0, 0, 0, 0, 0, 0}}, {2, "amphold", "Hold", 0, {LawType::Raw, 0, 0, 0, 0, 0, 0, 0}}, {3, "ampdec", "Decay", 64, {LawType::Raw, 0, 0, 0, 0, 0, 0, 0}}, {4, "ampsus", "Sustain", 127, {LawType::Lin, 0, 100, 0, 0, 0, 0, 0}}, {5, "amprel", "Release", 50, {LawType::Raw, 0, 0, 0, 0, 0, 0, 0}}, {6, "ampcurve", "Curve", 64, {LawType::Bipolar, -64, 63, 0, 0, 0, 0, 0}}, {7, "ampgain", "Gain", 127, {LawType::Bipolar, -100, 100, 0, 0, 0, 0, 0}}, {8, "ampvel", "Velocity", 0, {LawType::Lin, 0, 100, 0, 0, 0, 0, 0}}, {9, "ampmod", "Mod", 0, {LawType::Step, 0, 0, 0, 0, 4, 0, 0}}};
-	inline constexpr size_t count = 70;
+	inline constexpr const char* const params73[] = {"wntype", "wnnoise", "wnbreathe", "wnrate", "wnvary", "wnwear", "wnseed"};
+	inline constexpr const char* const webParams73[] = {"wntype", "wnnoise", "wnbreathe", "wnrate", "wnvary", "wnwear", "wnseed"};
+	inline constexpr int defaults73[] = {0, 0, 0, 43, 0, 0, 0};
+	inline constexpr Param knobs73[] = {{0, "wntype", "Noise", 0, {LawType::Step, 0, 0, 0, 0, 128, 0, 0}}, {1, "wnnoise", "Amount", 0, {LawType::Lin, 0, 100, 0, 0, 0, 0, 0}}, {2, "wnbreathe", "Breathe", 0, {LawType::Lin, 0, 100, 0, 0, 0, 0, 0}}, {3, "wnrate", "Rate", 43, {LawType::Exp, 0.02, 8, 0, 0, 0, 0, 0}}, {4, "wnvary", "Vary", 0, {LawType::Lin, 0, 100, 0, 0, 0, 0, 0}}, {5, "wnwear", "Wear", 0, {LawType::Lin, 0, 100, 0, 0, 0, 0, 0}}, {6, "wnseed", "Seed", 0, {LawType::Raw, 0, 0, 0, 0, 0, 0, 0}}};
+	inline constexpr const char* const params74[] = {"decay", "tone", "predelay"};
+	inline constexpr const char* const webParams74[] = {"decay", "tone", "predelay"};
+	inline constexpr int defaults74[] = {78, 76, 8};
+	inline constexpr Param knobs74[] = {{0, "decay", "Decay", 78, {LawType::Exp, 0.4, 12, 0, 0, 0, 0, 1}}, {1, "tone", "Tone", 76, {LawType::Lin, 0, 100, 0, 0, 0, 0, 0}}, {2, "predelay", "Predelay", 8, {LawType::Lin, 0, 120, 0, 0, 0, 0, 0}}};
+	inline constexpr size_t count = 72;
 	inline constexpr Row table[count] = {
 		{1, "delay", "delay", "Delay", Role(0), 0, false, 0, 0, params1, webParams1, defaults1, nullptr, 0, 0},
 		{2, "reverb", "reverb", "Reverb", Role(0), 0, false, 0, 0, params2, webParams2, defaults2, nullptr, 0, 0},
@@ -395,6 +403,8 @@ namespace fna::mix::kinds
 		{69, "ins-fold", "fold", "Fold", Role(1), 0, true, 40, 8, params69, webParams69, defaults69, knobs69, 8, 7},
 		{71, "ins-driverack", "driverack", "Drive Rack", Role(1), 0, true, 39, 103, params71, webParams71, defaults71, knobs71, 103, 7},
 		{72, "ins-ampenv", "ampenv", "Amp envelope", Role(1), 0, false, 0, 10, params72, webParams72, defaults72, knobs72, 10, 1},
+		{73, "ins-worn", "worn", "Worn", Role(1), 0, false, 0, 7, params73, webParams73, defaults73, knobs73, 7, 1},
+		{74, "steel", "steel", "Steel Plate", Role(0), 0, false, 0, 3, params74, webParams74, defaults74, knobs74, 3, 0},
 	};
 	inline constexpr const Row* find(const uint16_t kind) { for(const auto& r : table) if(r.kind == kind) return &r; return nullptr; }
 	inline constexpr bool levelDependent(const uint16_t kind) { const auto* r = find(kind); return r && r->levelDependent; }

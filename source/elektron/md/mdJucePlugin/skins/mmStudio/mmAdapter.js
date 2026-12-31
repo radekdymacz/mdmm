@@ -810,8 +810,8 @@
 		else if (m.type === "autoReceive") { autoReceive = !!m.on; V().setAutoReceive(autoReceive, machine?.capabilities?.engine === "hw"); }
 		else if (m.type === "hostDump") { log("hostDump: " + m.text); V().toast(m.text); }
 		/* I-002, B-062: the notes a MIDI keyboard holds light the Perform keyboard's keys, those on a channel the machine
-		   plays (playedChannels) */
-		else if (m.type === "midiHeld") { const chs = playedChannels(); V().setMidiHeld((m.notes || []).filter(n => chs.has(n.ch)).map(n => n.note)); }
+		   plays (playedChannels) or played on a track itself (t: the browser version) */
+		else if (m.type === "midiHeld") { const chs = playedChannels(); V().setMidiHeld((m.notes || []).filter(n => n.t != null || chs.has(n.ch)).map(n => n.note)); }
 		/* 0.8: the MIDI monitor's counts (midiStats): the AUDIO / MIDI panel's Monitor row (WP4) */
 		else if (m.type === "midiStats") V().audioStats(m);
 		else if (m.type === "lcd") { lcdBits = Uint8Array.from(atob(m.bits || ""), c => c.charCodeAt(0)); showLcd(); }
