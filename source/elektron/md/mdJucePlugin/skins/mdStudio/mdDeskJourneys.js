@@ -1412,7 +1412,7 @@ const MdJourneys = (() => {
 			{ say: "the first letter key starts the recording", act: async (u, c) => { document.activeElement?.blur?.(); u.key("a", { code: "KeyA" }); },
 				machine: c => ok(V.playing && V.rec && !c.out.some(m => m.op === "record"), `playing ${V.playing}, sent ${JSON.stringify(c.out[0])}`), within: 6000 }
 		],
-		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); if ($1("#tempopop")) u.key("Escape"); await sleep(1500); if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } await sleep(400); u.click("#undo"); }
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); if ($1("#tempopop")) u.key("Escape"); await sleep(2200);	/* within two seconds PLAY goes on recording */ if (V.playing) { u.click("#play"); await until(() => !V.playing && !V.rec, 4000); } await sleep(400); u.click("#undo"); }
 	};
 	/* the same with a machine that records: the first hit is a trig on step 1 of the track it played, once */
 	const firstHitStep = {
@@ -1423,7 +1423,7 @@ const MdJourneys = (() => {
 				c.send0 = Bridge.send; Bridge.send = (m, o) => { if (m.op === "noteOn" && c.t == null) c.t = m.t; return c.send0.call(Bridge, m, o); }; u.click("#rec"); await sleep(300); document.activeElement?.blur?.(); u.key("s", { code: "KeyS" }); await until(() => V.playing, 3000); },
 				machine: c => ok(V.playing && V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t] && (V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t] !== c.was[c.t] || c.was[c.t].startsWith("1")) && V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t].startsWith("1"), `track ${c.t}: ${c.was[c.t]} then ${V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t]}`), within: 8000 }
 		],
-		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); await sleep(1500); if (V.playing) { u.click("#play"); await until(() => !V.playing, 4000); } await sleep(400); u.click("#undo"); }
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); await sleep(2200); if (V.playing) { u.click("#play"); await until(() => !V.playing && !V.rec, 4000); } await sleep(400); u.click("#undo"); }
 	};
 	/* the tracks' level bars on Mix: asked for with Mix, drawn from the message, by place; none without tracks */
 	const trackMeters = {
@@ -1454,7 +1454,7 @@ const MdJourneys = (() => {
 				machine: c => ok(c.trig && c.acc && c.n1 === c.n + 1 && !trigsOf(0).includes(c.s), `trig ${c.trig}, accent ${c.acc}, undo steps ${c.n1 - c.n}, after undo ${trigsOf(0).includes(c.s)}`), within: 5000 },
 			{ say: "back to Trig", act: u => u.click('#ttlegend [data-tt="trig"]'), screen: () => true },
 			go("sound"),
-			{ say: "an empty track: its key Choose a sound opens the Sounds window; Escape and undo", act: async (u, c) => { await until(idle, 3000); c.m0 = V.tracks[S.sel].m; cmd("machine", { k: V.kit, t: S.sel, model: Cat.byName["GND-EMPTY"].model, keepFx: false, g: "rest" }); await until(() => $1("[data-soundpick]"), 4000); await sleep(300); const k = $1("[data-soundpick]"), r = k.getBoundingClientRect(), x = k.nextElementSibling.getBoundingClientRect(); c.apart = x.left >= r.right; c.icon = !!k.querySelector("svg") && !k.innerHTML.includes("undefined"); u.click("[data-soundpick]"); await sleep(400); c.open = !!$1("#sndpop"); u.key("Escape"); await sleep(300); u.click("#undo"); },
+			{ say: "an empty track: its key Choose a sound opens the Sounds window; Escape and undo", act: async (u, c) => { await until(idle, 3000); c.m0 = V.tracks[S.sel].m; cmd("machine", { k: V.kit, t: S.sel, model: Cat.byName["GND-EMPTY"].model, keepFx: false, g: Bridge.gesture() }); await until(() => $1("[data-soundpick]"), 4000); await sleep(300); const k = $1("[data-soundpick]"), r = k.getBoundingClientRect(), x = k.nextElementSibling.getBoundingClientRect(); c.apart = x.left >= r.right; c.icon = !!k.querySelector("svg") && !k.innerHTML.includes("undefined"); u.click("[data-soundpick]"); await sleep(400); c.open = !!$1("#sndpop"); u.key("Escape"); await sleep(300); u.click("#undo"); },
 				machine: c => ok(c.open && c.apart && c.icon && !$1("#sndpop") && V.tracks[S.sel].m === c.m0, `open ${c.open}, text beside it ${c.apart}, icon ${c.icon}, machine ${V.tracks[S.sel].m}, was ${c.m0}`), within: 6000 }
 		],
 		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; }

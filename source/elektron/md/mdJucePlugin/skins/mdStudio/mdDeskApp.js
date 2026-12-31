@@ -341,6 +341,18 @@ function setMute(i, on) { const w = [[["mutes", i], on]]; if (!S.soloSet.size) w
    track on the machine; the user's mutes are the machine's when the first solo begins, M edits only them
    during a solo, and the last solo let go gives them back to the machine. */
 function applySolo() { for (const [i, on] of soloWrites(S, V.mutes, soloKeep())) setMute(i, on); }
+/* a playing song's row brings its own mutes: they become the user's (soloRow), and the solo goes on as soon as the machine says
+   them (soloHold) */
+let soloRowAt = -1, soloSaid = "", soloLater = 0;
+function soloRow(row) {
+	if (row === soloRowAt) return;
+	soloRowAt = row; const r = row >= 0 && S.soloSet.size ? V.song[row] : null; if (!r || r.type) return;
+	S.userMutes = new Set(r.mutes || []); V = view(); applySolo(); sendSolo();
+}
+function soloHold() {
+	const k = S.soloSet.size && songRowNow() >= 0 ? V.mutes.map(Number).join("") : "", was = soloSaid; soloSaid = k;
+	if (k && k !== was) { clearTimeout(soloLater); soloLater = setTimeout(() => { if (S.soloSet.size && songRowNow() >= 0) applySolo(); }, 0); }
+}
 /* the tracks a solo leaves alone: the RAM recorders (their mute is the sampler's capture and freeze) */
 function soloKeep() { return new Set(V.tracks.map((t, i) => machineFacts(t.m, Cat).recorder ? i : -1).filter(i => i >= 0)); }
 /* the solo set becomes next (a new Set: solo is UI state the view reads, never mutated in place) */

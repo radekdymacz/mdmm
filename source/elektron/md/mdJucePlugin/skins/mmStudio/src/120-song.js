@@ -103,7 +103,7 @@ const songPlayed=()=>S.plays.songMode&&S.playing&&S.songSteps>=0?String((S.songS
 function arrState(){return S.plays.songMode?(S.playing?"Playing"+(songPlayed()?" · "+songPlayed():""):"Stopped"):"Not playing"}
 function markSongRow(force){const st=document.getElementById("arrstate");if(st&&st.textContent!==arrState())st.textContent=arrState();
  document.querySelector(".songui")?.classList.toggle("songplaying",!!S.plays.songMode&&S.playing);
- const row=songRowNow();if(row===songRowShown&&!force)return;songRowShown=row;songLcd();
+ const row=songRowNow();soloRow(row);if(row===songRowShown&&!force)return;songRowShown=row;songLcd();
  const pl=document.getElementById("songPlays");if(pl)pl.textContent=playsText();if(S.ws!=="song")return;
  $$(".scell.ph").forEach(c=>c.classList.remove("ph"));if(row>=0)document.querySelector(`.scell[data-i="${row}"]`)?.classList.add("ph");
  $$(".durbar .db").forEach(d=>{const i=+d.dataset.i;d.classList.toggle("past",row>=0&&i<row);d.classList.toggle("now",i===row)})}
@@ -181,6 +181,11 @@ document.addEventListener("click",e=>{if(S.ws!=="song")return;
 /* a row as the song's intent: rowSet of the selected row (the page's row; the host makes the song's) */
 function editRow(i=S.songSel){edit("rowSet",{i,row:S.song[i]})}
 /* its tempo (undefined: keep), with the song's first row in the same step where it needs one (FirstTempo) */
+/* a playing song's row brings its own mutes: they become the user's (soloRow), and the solo goes on as soon as the machine says them (soloHold) */
+let soloRowAt=-1,soloLater=0;
+function soloRow(row){if(row===soloRowAt)return;soloRowAt=row;const ts=allTr(),r=row>=0&&HOST.mutes&&ts.some(x=>x.solo)?S.song[row]:null;if(!r||r.type)return;
+ const has=new Set(r.mutes||[]);ts.forEach((x,t)=>{x.mute=has.has(t)});HOST.mutes(soloFacts());render()}
+function soloHold(){clearTimeout(soloLater);soloLater=setTimeout(()=>{if(HOST.mutes&&songRowNow()>=0&&allTr().some(x=>x.solo))HOST.mutes(soloFacts())},0)}
 function rowTempo(i,bpm){const f=FirstTempo.edit(S.song,S.songSlot,i,bpm,S.bpm);if(f){S.song[f[0]].bpm=f[1];editRow(f[0])}S.song[i].bpm=bpm;editRow(i)}
 /* the page's rows after a move or a removal: loop and jump targets follow their rows (map: old place -> new), a HALT
    row's target is its own place (as the core's song rows, deskCore/deskEdits.h) */

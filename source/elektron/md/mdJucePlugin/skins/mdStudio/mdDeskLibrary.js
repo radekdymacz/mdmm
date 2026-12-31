@@ -147,7 +147,7 @@ function libAct(a) {
 
 /* what the library shows is the documents' and the machine's */
 Bridge.onMessage(m => {
-	if (m.type === "doc" || m.type === "machine" || m.type === "telemetry") Beat.follow();
+	if (m.type === "doc" || m.type === "machine" || m.type === "telemetry") { Beat.follow(); if (m.type === "machine") soloHold(); }
 	if ((LIB.open || Shelf.open) && (m.type === "doc" || m.type === "machine")) setTimeout(() => { drawLib(); Shelf.draw(); }, 30);
 });
 

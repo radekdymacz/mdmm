@@ -531,6 +531,7 @@ function show(v,all){
   /* the machine's own mutes (by track number; null: not known). The machine can come before the kit: T7-T16 are not there
      yet then, and get theirs when they are, since setSynthTracks shows the whole view again */
   const solo=allTr().some(x=>x.solo);
+  if(v.mutes&&solo&&songRowNow()>=0&&String(v.mutes)!==String(was.mutes))soloHold();
   if(v.mutes&&!solo)v.mutes.forEach((m,i)=>{if(m!=null&&trk(i)&&m!==was.mutes?.[i]&&!!trk(i).mute!==m){trk(i).mute=m;doc=true}});
   /* POLY is the machine's audio mode; the keyboard's other modes are the page's */
   if(v.poly!=null&&v.poly!==was.poly){const m=v.poly?"poly":S.mode==="poly"?"normal":S.mode;if(m!==S.mode){S.mode=m;doc=true}}

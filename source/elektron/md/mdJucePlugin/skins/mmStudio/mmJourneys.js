@@ -1394,7 +1394,7 @@ const MmJourneys = (() => {
 			{ say: "the first letter key starts the recording", act: async (u, c) => { document.activeElement?.blur?.(); u.key("a", { code: "KeyA" }); },
 				machine: c => ok(S().playing && S().rec && !c.out.some(m => m.op === "record"), `playing ${S().playing}, sent ${JSON.stringify(c.out[0])}`), within: 6000 }
 		],
-		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); if ($1("#tempopop")) u.key("Escape"); await sleep(1500); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } await sleep(400); u.click("#undo"); }
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); if ($1("#tempopop")) u.key("Escape"); await sleep(2200); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } await sleep(400); u.click("#undo"); }
 	};
 	/* the same with a machine that records: the first hit is a trig on step 1 of the track it played, once */
 	const firstHitStep = {

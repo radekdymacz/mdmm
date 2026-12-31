@@ -600,6 +600,26 @@ function inPage() {
 			ck(`a row's own tempo on the ${i ? "MM" : "MD"}: the first row keeps the one that plays, in one step, and loses it with that row`, l.join() === [2, 0, 2, 0].map(x => `[[${x && bpm},${x && bpm}],[${x && bpm},${x && bpm}]]`).join() && await tempi() === t0, [k, bpm, t0, l, await tempi()]); await F[i].click('[data-ws="seq"]');
 		}
 	}
+	/* a solo holds through the rows of a song, whose mutes become the user's; a file without a setup opens without the solo before it */
+	{
+		await still(); await front(0); const rows = i => F[i].evaluate(i => (i ? S.song : V.song).filter(r => !r.type).length, i);
+		for (let n = await rows(0); n < 2; n++) { await F[0].evaluate(n => { songCmd("rowInsert", { i: n, row: rowToContract({ pat: n, rep: 1 }, patLen) }); }, n); await wait(900); }
+		await F[0].evaluate(() => { rowSet(1, { ...V.song[1], mutes: [2, 4] }); }); await F[1].evaluate(() => { S.song[1].mutes = [3]; editRow(1); }); await wait(900);
+		for (const i of [0, 1]) { await front(i); await F[i].evaluate(i => { Bridge.onMessage(m => { if (m.type === "machine") window.__mut = JSON.stringify(m.doc.mutes ?? m.doc.desk?.mutes ?? Object.keys(m.doc)); }); document.querySelector(`#rail [data-solo="${1 - i}"]`).click(); }, i); } await wait(700); await F[0].evaluate(() => cmd("seqMode", { song: true, force: true })); await wait(1500);
+		await front(0); await F[0].evaluate(() => { cmd("tempo", { bpm: 200 }); }); await wait(300); await send(0, { op: "play", force: true }); await both(true);
+		const wrong = [0, 0], seen = [new Set(), new Set()], since = [["", 0], ["", 0]], end = Date.now() + 7000;
+		while (Date.now() < end) {
+			const l = await Promise.all(F.map((f, i) => f.evaluate(i => i ? [songRowNow(), __mut, S.tracks.flatMap((t, n) => t.mute ? [n] : []).join(), S.tracks.flatMap((t, n) => t.solo ? [n] : []).join()] : [songRowNow(), V.mutes.map(Number).join(""), [...S.userMutes].join(), [...S.soloSet].join()], i)));
+			l.forEach((x, i) => { const k = x.join("|"); if (k !== since[i][0]) since[i] = [k, Date.now()]; else if (Date.now() - since[i][1] > 250) seen[i].add(k); }); await wait(50);
+		}
+		for (const l of seen) for (const k of l) if (k.startsWith("-1")) l.delete(k);	/* the song is over */
+		const md = "1011111111111111", mm = '{"synth":62,"midi":63,"more":1023}';
+		ck("a solo holds through a song's rows, whose mutes become the user's, on both", [...seen[0]].sort().join() === `0|${md}||1,1|${md}|2,4|1` && [...seen[1]].sort().join() === `0|${mm}||0,1|${mm}|3|0`, seen.map(s => [...s]));
+		await send(0, { op: "stop" }); await both(false); await wait(500);
+		for (const i of [0, 1]) await F[i].evaluate(async i => { const a = MDMM_WEB.pair.apis()[i], p = await a.project(); a.load({ state: p.state, setup: null }); }, i);
+		await wait(3000); await up(); await still(); const left = await Promise.all(F.map((f, i) => f.evaluate(i => i ? S.tracks.filter(t => t.solo).length : S.soloSet.size, i)));
+		ck("a file without a setup opens without the solo before it", left.join() === "0,0", left);
+	}
 	await p.close(); await open("#md"); ck("#md opens with the Machinedrum", (await st()).front === 0);
 	await p.setViewportSize({ width: 1000, height: 700 }); await p.mouse.click(300, 600); await up(); await wait(2500); await p.screenshot({ path: D + "pair-small.png" });
 	console.log("console:", log.join("\n") || "clean"); if (log.length) bad++;

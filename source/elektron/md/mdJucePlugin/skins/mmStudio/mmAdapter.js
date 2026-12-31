@@ -124,7 +124,9 @@
 		showEngine();
 	}
 	/* a command's answer: its entries leave; a refused one shows the documents again */
+	const early = new Set();	/* a host may answer at once, inside send: then there is nothing left to expect */
 	function answered(r) {
+		early.add(r.id); if (early.size > 200) early.delete(early.values().next().value);
 		const had = Overlay.answered(r.id);
 		refresh(!r.ok && had);
 	}
@@ -236,7 +238,7 @@
 		V().toast(t);
 	}
 	/* a command whose value the view shows at once (the mutes, POLY, the tempo): [path, value] writes owned by its id */
-	function expect(id, writes) { Overlay.add(id, writes); }
+	function expect(id, writes, doc) { if (!early.has(id)) Overlay.add(id, writes, doc); }
 
 	/* ---------------- edit intents (DESIGN-UNIFY.md 4.1) ---------------- */
 	/* a drag's latest value replaces its waiting one (per what it moves); a click is its own command */
@@ -268,7 +270,7 @@
 			if (done) done(!!r.ok);
 		} });
 		clip = MmView.copied(v, c) || clip;
-		Overlay.add(id, MmView.writes(v, c, clip), docOf(op, c));
+		expect(id, MmView.writes(v, c, clip), docOf(op, c));
 		refresh();
 	}
 

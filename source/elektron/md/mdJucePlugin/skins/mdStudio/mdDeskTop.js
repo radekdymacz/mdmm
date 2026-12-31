@@ -324,6 +324,7 @@ function markSongRow(force) {
 	if (st && st.textContent !== arrState()) st.textContent = arrState();
 	document.querySelector(".songui")?.classList.toggle("songplaying", V.songMode === true && V.playing);
 	const row = songRowNow(), left = songLeftNow(), key = row + ":" + left;
+	soloRow(row);
 	if (key === songRowShown && !force) return;
 	songRowShown = key;
 	songLcd();
