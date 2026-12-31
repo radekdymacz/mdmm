@@ -440,7 +440,7 @@ function pictureHtml(name, alt) {
 	const { w, h } = pngSize(f(1440, 'png'));
 	const set = (ext) => [1440, 2880].filter((n) => fs.existsSync(f(n, ext))).map((n) => `/shots/${name}-${n}.${ext} ${n}w`).join(', ');
 	const sources = ['avif', 'webp'].filter((e) => fs.existsSync(f(1440, e))).map((e) => `<source type="image/${e}" srcset="${set(e)}" sizes="(min-width: 900px) 560px, 100vw">`).join('');
-	return `<picture>${sources}<img src="/shots/${name}-1440.png" width="${w}" height="${h}" alt="${esc(alt)}" loading="lazy"></picture>`;
+	return `<picture>${sources}<img src="/shots/${name}-1440.png" width="${w}" height="${h}" alt="${esc(alt)}"></picture>`;
 }
 
 // the PDFs are made by scripts/mdmm-guide-pdf.sh into temp/guide-pdf/; a copy beside the pages is what the buttons link to

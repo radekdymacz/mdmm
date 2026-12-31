@@ -436,3 +436,21 @@ body > main { flex: 1 0 auto; }
 .playsmall .btn-ghost { color: var(--hw-text); border-color: #55554e; }
 .playsmall .btn-ghost:hover { background: var(--hw-key); color: #fff; }
 @media (max-width: 640px) { .playlinks { display: none; } .playbar .brand b { display: none; } }
+
+/* The phone version: on a phone it comes first (its button and pictures in the hero), on a computer it has a part of its own */
+.onphone { display: none; }
+.phones { display: flex; justify-content: center; gap: 24px; }
+.phones picture { flex: 0 1 232px; min-width: 0; }
+.phones img { display: block; width: 100%; height: auto; border-radius: 22px; border: 5px solid #0c0c0b; background: #0c0c0b; }
+.phonesec { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 48px; align-items: center; }
+@media (max-width: 1000px) { .phonesec { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .onwide { display: none; }
+  p.onphone { display: block; }
+  span.onphone { display: inline; }
+  .phones.onphone { display: flex; gap: 14px; margin: 26px 0 8px; }
+  .phones img { border-radius: 18px; border-width: 4px; }
+  .nav a.opt[href="/play/"] { display: inline; }
+}
+@media (max-width: 560px) { .nav a.opt[href="/play/"] { order: 3; margin-right: 14px; } .faq summary { min-height: 44px; } }
+@media (max-width: 380px) { .nav a.opt[href="/play/"] { margin-right: 10px; } }

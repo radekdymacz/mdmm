@@ -2,7 +2,10 @@
 (function () {
   "use strict";
   window.mdmmPhonePage = function () { return "/play/app/phone" + (/^#m[dm]$/.test(location.hash) ? location.hash : /monomachine/.test(location.pathname) ? "#mm" : /machinedrum/.test(location.pathname) ? "#md" : ""); };
-  if (!window.matchMedia || !matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) >= 600) return;
+  /* a touch screen of phone size; some phones say their first pointer is a pen or a mouse, so any touch counts, or the phone's own name */
+  var touch = window.matchMedia && matchMedia("(any-pointer: coarse)").matches || navigator.maxTouchPoints > 0;
+  var named = /iPhone|iPod|Android.+Mobile/.test(navigator.userAgent);
+  if (!named && !(touch && Math.min(screen.width, screen.height) < 600)) return;
   window.mdmmPhone = true;
   location.replace(mdmmPhonePage());
 })();
