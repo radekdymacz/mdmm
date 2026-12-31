@@ -37,6 +37,21 @@ namespace mdNative
 				pages = {_syn, Page{0, 127, 127, 64, 64, 64, 64, 0}, Page{0, 127, 0, 0, 0, 32, 64, 64}, Page{64, 64, 0, 64, 64, 28, 0, 127},
 					Page{0, on(4, 8), 0, 0, 0, 64, 0, 0}, Page{0, on(4, 8), 0, 0, 0, 64, 0, 0}, Page{0, on(4, 8), 0, 0, 0, 64, 0, 0}};
 			}
+			// one that makePreset found and that was liked, as it was: the machine and its seven pages, two hex digits a value
+			explicit Layer(const char* _data) : lfos(3)
+			{
+				const auto next = [&_data]
+				{
+					const auto digit = [](const char _c) { return _c <= '9' ? _c - '0' : _c - 'a' + 10; };
+					const auto v = static_cast<uint8_t>(digit(_data[0]) * 16 + digit(_data[1]));
+					_data += 2;
+					return v;
+				};
+				machine = next();
+				for(auto& p : pages)
+					for(auto& v : p)
+						v = next();
+			}
 			// ATK HOLD DEC REL, then DIST, PORT and PAN; VOL is measured (g_volumes)
 			Layer& amp(const uint8_t _atk, const uint8_t _hold, const uint8_t _dec, const uint8_t _rel, const uint8_t _dist = 64, const uint8_t _port = 0, const uint8_t _pan = 64)
 			{
@@ -110,8 +125,8 @@ namespace mdNative
 					Layer(Saw, {110, 80, 70, 0, 0, 0, 0, 64}).amp(78, 127, 127, 65).flt(74, 0, 96, 80, 48).drift(10, 9).place(46, 11), {58, 34, 20, 26, 100, 82, 3}, {38, Shore, 70, 24, 58, 44}},
 				{"HOLLOW CHOIR", "pads", Layer(Voice, {20, 60, 64, 0, 0, 64, 0, 64}).amp(68, 127, 127, 65).flt(84, 0, 0, 64, 64, 10).morph(0, 60, 7).drift(9, 13),
 					Layer(Dens, {63, 63, 63, d(56), 0, 60, 90, 64}).amp(76, 127, 127, 68).flt(60, 4, 88, 92, 82).drift(6, 21).sweep(12, 10), {60, 46, 11, 14, 88, 112, 3}, {30, Air, 52, 30, 60, 30}},
-				{"RUST AND GOLD", "pads", Layer(Saw, {120, 96, 60, 0, 0, 40, 0, 64}).amp(56, 127, 127, 60, 72).flt(44, 22, 70, 104, 100).drift(10, 17).sweep(24, 8, Rnd),
-					Layer(Wave, {s(9), 40, 40, 0, 0, 0, 0, 64}).amp(72, 127, 127, 64).flt(68, 0, 0, 64, 64).morph(1, 54, 6).drift(7, 27), {44, 60, 26, 48, 78, 70, 3}, {50, Cassette, 38, 44, 76, 66}},
+				{"SLOW ENGINE", "pads", Layer("04520f1f0000000040407f7f4741734000001f0007456f406440400040401c007f00000000000e000600400000004000000040000000400000"),
+					Layer("04665b3f0000000040507f7f42425c4000005500046456403640400040401c007f00000000000b00091d600000000f002c0040000000400000"), {55, 47, 4, 8, 103, 121, 3}, {45, 116, 49, 28, 80, 46}},
 				{"GREENHOUSE", "pads", Layer(Dyn, {32, 64, 50, 64, 80, 64, 10, 64}).amp(64, 127, 127, 66).flt(72, 0, 86, 96, 44).drift(6, 12).sweep(16, 7),
 					Layer(Ens, {63, 63, 63, 0, 64, 40, 110, 64}).amp(78, 127, 127, 67).flt(54, 10, 92, 90, 88).drift(9, 16).place(36, 9), {70, 38, 16, 12, 96, 94, 3}, {42, Leaves, 64, 38, 70, 28}},
 				{"FROZEN LAKE", "pads", Layer(Par, {R1, 70, R3, 50, R4, 40, 84, 64}).amp(74, 127, 127, 70).flt(78, 0, 96, 96, 40, 10).drift(5, 9).sweep(20, 5),
@@ -410,8 +425,8 @@ namespace mdNative
 				// ---- bass
 				{"LONG WAY DOWN", "bass", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(0, 127, 127, 36, 72, 12).flt(90),
 					Layer(Saw, {90, 40, 20, 0, 0, 30, 0, 64}).amp(4, 127, 127, 40, 64, 14).flt(38, 10, 20, 84, 88, 12).drift(7).sweep(14, 10), {44, 16, 20, 52, 24, 10, 0}, {34, Tape, 16, 40, 30, 46}},
-				{"CONCRETE", "bass", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(0, 100, 90, 34, 84, 0).flt(80).lfo(Pitch, 4, One, Exp, 3, 100, 24),
-					Layer(Stat, {R1, 64, 70, 60, R12, 80, 100, 64}).amp(0, 60, 80, 36, 72, 0).flt(40, 12, 0, 60, 96, 14).drift(5), {40, 0, 24, 78, 12, 4, 0}, {28, Vinyl, 6, 40, 22, 40}},
+				{"FADED ORCHARD", "bass", Layer("01000000000000004000645e20512140000050000a003d403840400040401c007f00404d463764001600400000004000000040000000400000"),
+					Layer("28000d18617f000040097f7f264736400c0037000d0041403d40400040401c007f000000000008000700400000004000000040000000400000"), {52, 18, 47, 65, 29, 5, 0}, {45, 11, 17, 39, 25, 73}},
 				{"WARM ENGINE", "bass", Layer(Saw, {20, 20, 0, 0, 30, 90, 20, 64}).amp(2, 127, 127, 34, 74, 10).flt(26, 20, 0, 70, 90).drift(4),
 					Layer(Pulse, {30, 24, 60, 0, 60, 30, 0, 64}).amp(2, 127, 127, 36, 64, 12).flt(32, 8, 0, 64, 92, 10).drift(6, 20), {42, 14, 30, 60, 22, 8, 0}, {36, Cassette, 12, 44, 28, 56}},
 				{"RUBBER SOUL FM", "bass", Layer(Stat, {R1, 64, 40, 10, R1, 50, 90, 64}).amp(0, 16, 76, 34, 72, 6).flt(50, 0, 0, 50, 96),
