@@ -433,7 +433,7 @@ body > main { flex: 1 0 auto; }
 /* The phone version has a part of its own under the hero; on a phone the hero's button and line name it too */
 .onphone { display: none; }
 .phones { display: flex; justify-content: center; gap: 24px; }
-.phones picture { flex: 0 1 232px; min-width: 0; }
+.phones > span { flex: 0 1 232px; min-width: 0; }
 .phones img { display: block; width: 100%; height: auto; border-radius: 22px; border: 5px solid #0c0c0b; background: #0c0c0b; }
 .phonesec { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 48px; align-items: center; }
 @media (max-width: 1000px) { .phonesec { grid-template-columns: minmax(0, 1fr); } }
@@ -442,7 +442,7 @@ body > main { flex: 1 0 auto; }
   p.onphone { display: block; }
   span.onphone { display: inline; }
   .phones { gap: 12px; }
-  .phones picture:nth-child(2) { display: none; }
+  .phones > span:nth-child(2) { display: none; }
   .phones img { border-radius: 18px; border-width: 4px; }
   .nav a.opt[href="/play/"] { display: inline; }
 }
@@ -470,6 +470,7 @@ body > main { flex: 1 0 auto; }
 /* the phone shows the same machine as the window in front */
 /* the phone version, in the bottom right corner in front of both windows */
 .heroph { grid-area: 2 / 80 / 3 / 101; z-index: 3; align-self: end; display: block; }
+.heroph span { display: block; }
 .heroph img { display: block; width: 100%; height: auto; border: 5px solid #0c0c0b; border-radius: 26px; background: #0c0c0b; box-shadow: 0 0 0 1px #6a6a62, 0 24px 60px var(--plate-shadow); }
 .heroph:hover img, .heroph:focus-visible img { box-shadow: 0 0 0 2px var(--accent), 0 24px 60px var(--plate-shadow); }
 .hero .shotcap { margin-top: 18px; text-align: left; color: var(--plate-muted); }
