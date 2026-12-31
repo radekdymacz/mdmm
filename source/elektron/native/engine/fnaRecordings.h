@@ -20,7 +20,7 @@ namespace fna
 	{
 		static constexpr double rate = 32000.0;
 		static constexpr double gain = 6.0;	// the files are 15.6 dB down, so that FLAC packs them smaller
-		static constexpr size_t setCount = 12;
+		static constexpr size_t setCount = 24;
 		std::array<std::vector<Recording>, setCount> sets;	// by note, the lowest first
 
 		// The recording of a set whose note is nearest.

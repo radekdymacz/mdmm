@@ -61,7 +61,7 @@ const LTRIG=["FREE","TRIG","HOLD","ONE","HALF"];
 const LWAVE=["TRI","ITRI","SAW","ISAW","SQR","ISQR","EXP","IEXP","RMP","IRMP","RND"];
 const LMULT=["1X","2X","4X","8X","16X","32X","64X"];
 const CONS=["-","B","D","F","G","H","J","K","L","M","N","P","R","RR","S","SJ","T","TH","TJ","V","Z"];
-const EN={"REC-PLAY.REC":["BOTL","HORN","GLAS","FLUT","VIBE","HARP","CROT","BASS","CELL","VLAS","WOOD","UPRT"],"REC-PLAY.REV":["OFF","ON"],"SID-6581.WAVE":["TRI","SAW","PULS","MIX","NOIS"],"SID-6581.MOD":["OFF","RING","SYNC","R+S"],"SID-6581.MSRC":["MFRQ","PRCH"],
+const EN={"REC-PLAY.REC":["BOTL","MUTE","HORN","TROM","GLAS","CLAR","FLUT","MRMB","VIBE","TUBE","HARP","TONG","CROT","HRMN","BASS","VLNS","CELL","EBOW","VLAS","VOIC","WOOD","KALI","UPRT","TOYG"],"REC-PLAY.REV":["OFF","ON"],"SID-6581.WAVE":["TRI","SAW","PULS","MIX","NOIS"],"SID-6581.MOD":["OFF","RING","SYNC","R+S"],"SID-6581.MSRC":["MFRQ","PRCH"],
  PWRS:["OFF","ON"],WPRS:["OFF","ON"],STON:["OFF","ON"],"V-SW":["OFF","ON"],CONS};
 /* Value lists the machine shows (B-149, B-150, B-151): a value is 0-127 and goes to the machine as it is; the page shows
    the entry it falls in, as the LCD writes it, and a step (wheel, arrows) moves one entry. An entry is {lo, t, r}: from
@@ -7288,7 +7288,7 @@ const Presets=(()=>{
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  function fresh(){const t=ownerT(sndT()),x=base(t),group=GROUPS.some(y=>y[0]===tab)?tab:x?.group||"pads";put(t,{op:"soundMake",group,seed:Math.floor(Math.random()*2147483647)},{name:pick(FIRST)+" "+pick(LAST),group,fresh:true})}
  function save(){const t=ownerT(sndT()),x=base(t),d=data(t);if(d.length!==256){toast("The sound is not read yet.");return}
-  let name=x?.name||pick(FIRST)+" "+pick(LAST),k=2;const taken=n=>list("user").some(s=>s.name===n)||(HOST.sounds?.()||[]).some(s=>s.name===n);const was=name;while(taken(name))name=was+" "+k++;
+  let name=x?.name||pick(FIRST)+" "+pick(LAST),k=2;const taken=n=>list("user").some(s=>s.name===n)||(HOST.sounds?.()||[]).some(s=>s.name===n);const was=name;while(taken(name))name=was.replace(/ V\d+$/,"")+" V"+k++;/* not "NAME 2": that is what the list calls a sound's B */
   const group=x?.group||(GROUPS.some(y=>y[0]===tab)?tab:"pads");kept.user.push({name,group,data:d});keep();on={t,k:S.kit,name,group,u:true,data:d};tab=at="user";both=true;mode="";render();if(pop)draw();else open();const e=$("#prname");e?.focus();e?.select();toast(`Saved under Yours: ${name}.`)}
  function rename(v){const x=now(ownerT(sndT())),u=x&&kept.user.find(s=>s.name===x.name);v=v.trim().toUpperCase();if(!u||!v||v===u.name){render();return}
   if(list("user").some(s=>s.name===v)||(HOST.sounds?.()||[]).some(s=>s.name===v)){toast("There is a sound with this name.");render();return}
@@ -7301,7 +7301,7 @@ const Presets=(()=>{
   const k=e.target.closest?.(".sides button,#prpop button,[data-sndmore]");if(!k||k.disabled)return;const d=k.dataset;
   if(d.sdname){openSide(d.sdname);render();open(d.sdname)}
   else if("prmode"in d){both=!d.prmode;mode=d.prmode;at=group0();words=$("#prfind").value="";draw();pop.querySelector(`[data-prmode="${d.prmode}"]`)?.focus()}
-  else if("sddice"in d){const t=ownerT(sndT()),put={};for(const side of S.sndAB?["a","b"]:[sideNow()]){const l=sides().filter(plays(t,side));if(l.length)put[side]=pick(l)}
+  else if("sddice"in d){const t=ownerT(sndT()),put={};for(const side of S.sndAB?["a","b"]:[sideNow()]){const l=sides().filter(plays(t,side)).filter(s=>side==="b"||s.m!=="GND-NOIS");if(l.length)put[side]=pick(l)}
    if(Object.keys(put).length){turn="";chooseSides(put)}/* every roll is a step of its own: Undo goes back to the one before */$("[data-sddice]")?.focus()}
   else if("sdboth"in d){S.sndAB=!S.sndAB;if(S.sndAB&&!trk(secondT(S.sel)).v.MIX[0])secondOn(secondT(S.sel),true);render();$("[data-sdboth]")?.focus()}
   else if(d.sdstep){sideStep(d.side,+d.sdstep);$(`[data-sdstep="${d.sdstep}"][data-side="${d.side}"]`)?.focus()}

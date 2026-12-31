@@ -59,7 +59,7 @@ const LTRIG=["FREE","TRIG","HOLD","ONE","HALF"];
 const LWAVE=["TRI","ITRI","SAW","ISAW","SQR","ISQR","EXP","IEXP","RMP","IRMP","RND"];
 const LMULT=["1X","2X","4X","8X","16X","32X","64X"];
 const CONS=["-","B","D","F","G","H","J","K","L","M","N","P","R","RR","S","SJ","T","TH","TJ","V","Z"];
-const EN={"REC-PLAY.REC":["BOTL","HORN","GLAS","FLUT","VIBE","HARP","CROT","BASS","CELL","VLAS","WOOD","UPRT"],"REC-PLAY.REV":["OFF","ON"],"SID-6581.WAVE":["TRI","SAW","PULS","MIX","NOIS"],"SID-6581.MOD":["OFF","RING","SYNC","R+S"],"SID-6581.MSRC":["MFRQ","PRCH"],
+const EN={"REC-PLAY.REC":["BOTL","MUTE","HORN","TROM","GLAS","CLAR","FLUT","MRMB","VIBE","TUBE","HARP","TONG","CROT","HRMN","BASS","VLNS","CELL","EBOW","VLAS","VOIC","WOOD","KALI","UPRT","TOYG"],"REC-PLAY.REV":["OFF","ON"],"SID-6581.WAVE":["TRI","SAW","PULS","MIX","NOIS"],"SID-6581.MOD":["OFF","RING","SYNC","R+S"],"SID-6581.MSRC":["MFRQ","PRCH"],
  PWRS:["OFF","ON"],WPRS:["OFF","ON"],STON:["OFF","ON"],"V-SW":["OFF","ON"],CONS};
 /* Value lists the machine shows (B-149, B-150, B-151): a value is 0-127 and goes to the machine as it is; the page shows
    the entry it falls in, as the LCD writes it, and a step (wheel, arrows) moves one entry. An entry is {lo, t, r}: from
