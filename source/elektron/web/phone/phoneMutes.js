@@ -36,7 +36,7 @@ const Mutes = {
 	holds(i) { return [...this.solo].some(k => k.startsWith(i + ".")); },
 	/* silent because the solo is on the other machine */
 	out(i) { return this.solo.size > 0 && !this.holds(i); },
-	/* not heard, by a mute or the solo. A track that records the others keeps its mute in a solo: that is its recording */
+	/* not heard, by a mute or the solo: such a track looks dim on every page; the Mute keys show the own mute. A track that records the others keeps its mute in a solo: that is its recording */
 	silent(i, t) { return this.out(i) || (this.holds(i) && (i || !/^RAM-R/.test(models[i].machine(t))) ? !this.solo.has(this.key(i, t)) : this.muted(i, t)); },
 	hush() { machines.forEach((m, i) => m.hush(U.quiet[i] || this.out(i))); },
 	/* mutes: the person's; the engine takes them when a solo begins */

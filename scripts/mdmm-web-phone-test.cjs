@@ -1522,6 +1522,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
         out["M under a solo changes only the own mutes"] = own() === "2" && dead() === rest || JSON.stringify([own(), dead()]);
         const kept = machines[0].kept.setup.solo; out["the project has the solo as the computer's page writes it"] = !!kept && kept.tracks.join() === "0" || JSON.stringify(kept || null);
         await models[0].mute(5, true); await z(800); out["a mute that a song's row brings leaves the solo alone"] = own() === "2,5" && dead() === rest; await models[0].mute(5, false);
+        { const dim = [], dark = (q) => document.querySelectorAll("#page " + q).length, k = Mutes.solo.size; for (const m of ["0", "1"]) { Acts.mach(m); await z(200); Acts.top("play"); S().way = "pads"; paint(); await z(60); dim.push(m === "0" ? dark(".pad.mute") : 15); Acts.top("seq"); await z(60); dim.push(dark(".tk.mute")); Acts.top("mix"); Acts.mixTab("levels"); await z(60); dim.push(dark(".val.grey")); }
+          Acts.mach("0"); await z(200); out["what a solo silences looks silent on Play, in the Sequencer and in Mix"] = k === 1 && dim.join() === "15,15,15,15,16,16" || JSON.stringify([k, dim]); Acts.mixTab("mutes"); }
         Mutes.forget(); await z(300); Mutes.take(machines[0], { tracks: [0] }); await z(300); out["a project's solo is taken up"] = U.soloKey && machines[1].quiet && dead() === rest;
         Acts.soloKey(); await z(900); out["and leaves its own mutes"] = own() === "2" && dead() === "2" && !machines[1].quiet; await models[0].mute(2, false); await z(300); }
       { for (let t = 6; t < 16; t++) await models[1].mute(t, true); await z(800); Acts.allOn(); await z(900);
@@ -1546,7 +1548,12 @@ fs.mkdirSync(SHOTS, { recursive: true });
         await Sync.pattern(0, true); await until(() => all((d) => d.now === 0), 9000); await z(600); S().chain = [20, 21]; Acts.top("song"); Acts.chain(); await z(250);
         const seen = []; for (const m of ["0", "1"]) { Acts.mach(m); S().bank = 1; paint(); await z(60); seen.push([...document.querySelectorAll("#page .or")].map((e) => e.textContent).join(""), !!document.querySelector('#page [data-a="chain"].on')); } out["a waiting chain shows on both sides"] = !!Sync.wait && seen.join() === "12,true,12,true" || JSON.stringify([!!Sync.wait, seen]);
         await transport(false); await z(400); out["Play after a Stop while the chain waits starts it on both"] = await again(); Acts.mach("0");
-        await transport(false); await Sync.unchain(); for (const [i, m] of machines.entries()) await m.send({ op: "length", p: 0, v: was[i] }); await Sync.pattern(0, true); await z(500); }
+        await transport(false); await Song.mode(false); await z(300); const off = models.map((d) => !d.chain); if (!D().rows.length) await Song.add(0);
+        S().chain = [20, 21]; Acts.chain(); await until(() => all((d) => d.chain && d.playing), 4000); await transport(false); await z(300); await Song.mode(true); await until(() => all((d) => d.songMode), 2000); await Song.mode(false); await z(500);
+        off.push(...models.map((d) => !d.chain && !d.songMode)); out["Loop the pattern ends a chain on both, also behind a song"] = off.every(Boolean) || off.join();
+        S().chain = [20, 21]; Acts.chain(); await until(() => all((d) => d.chain && d.playing), 4000); await transport(false); await z(300); await Song.mode(true); await until(() => all((d) => d.songMode), 2000); await Sync.pattern(0, true); await z(700);
+        out["and so does a pattern tapped while the song is on"] = all((d) => !d.chain && !d.songMode && d.now === 0) || JSON.stringify(models.map((d) => [d.now, d.chain, d.songMode]));
+        await Sync.unchain(); for (const [i, m] of machines.entries()) await m.send({ op: "length", p: 0, v: was[i] }); await Sync.pattern(0, true); await z(500); }
       Acts.mach("0"); Acts.top("play");
       return out;
     });

@@ -183,7 +183,7 @@ function live(again) {
 	if (again) for (const p of Touch.pads.values()) { const e = $(`#page [data-t="${p.t}"].pad`); if (e) { e.classList.add("down"); if (p.bent) e.classList.add("bent"); } }
 	if (again) for (const q of Touch.by.values()) if (q.kind === "val") q.el.classList.add("hold2");
 	if (d.ready && isMM()) {
-		const held = new Set(Touch.held()), now = new Set(st >= 0 && !d.muted(s.tr) ? d.notes(s.tr).filter(n => st >= n.s && st < n.s + n.len).map(n => n.n) : []);
+		const held = new Set(Touch.held()), now = new Set(st >= 0 && !Mutes.silent(1, s.tr) ? d.notes(s.tr).filter(n => st >= n.s && st < n.s + n.len).map(n => n.n) : []);
 		for (const e of $$("#page .cell")) { const n = +e.dataset.n, on = held.has(n); e.classList.toggle("on", on); e.classList.toggle("echo", !on && now.has(n)); }
 	}
 	for (const e of $$('#page [data-a="bar"]')) e.classList.toggle("runs", st >= 0 && +e.dataset.v === st >> 4);
@@ -362,9 +362,9 @@ const Sync = {
 	   can't be repeated. A song's rows can do it */
 	/* the chain ends: a tapped pattern, or its key */
 	get chained() { return (this.both ? models : [D()]).some(d => d.chains); },
-	async unchain() {
+	async unchain(who = this.both ? [0, 1] : [U.mach]) {
 		this.drop();
-		const l = (this.both ? [0, 1] : [U.mach]).filter(i => models[i].chain);
+		const l = who.filter(i => models[i].chain);
 		await Promise.all(l.map(i => machines[i].send({ op: "chainClear" })));
 		for (let n = 0; n < 40 && l.some(i => models[i].chain); n++) await new Promise(ok => setTimeout(ok, 25));
 	},
@@ -573,7 +573,7 @@ const G = {
 			if (Time.pad(p.t)) { p.rub = true; return; }
 			if (d.mm) { p.n = 12 * (s.oct + 1) + s.root; d.noteOn(p.t, .4 + .6 * p.v, p.n); } else hit(p.t, p.v);
 			if (s.tr !== p.t) { s.tr = p.t; s.sel = s.lane = s.at = -1; s.note = null; paint(); Choices.save(); }
-			if (!d.silent(p.t)) say(d.machine(p.t) + (d.muted(p.t) ? "  MUTED" : ""));
+			if (!d.silent(p.t)) say(d.machine(p.t) + (d.muted(p.t) ? "  MUTED" : Mutes.silent(U.mach, p.t) ? "  SILENT: SOLO" : ""));
 		},
 		move(e, p, box) {
 			const q = this.find(e, box);

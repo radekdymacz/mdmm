@@ -155,6 +155,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - A tapped pattern or a chain ends a song that is on (`Beats.noSong`), as New beat does.
 - PLAY with a chain on starts it from its first pattern on both (`Sync.run`): the stop before a start ends the Monomachine's, so the old
   chain is cleared and PLAY waits until the new one is in.
+- "Loop the pattern" ends a chain on both too (`Song.loop`), after the song is off: the Monomachine keeps a chain behind a song that never played.
 - Chains: play starts what was chosen, a lit Chain key or one tapped pattern ends it; each pattern once, one bank, as the desks want.
 - The roll opens at the notes of the track (`Pages.roll`); the bar keys above it follow its place. Two values can be turned with
   two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).

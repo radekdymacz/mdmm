@@ -139,12 +139,16 @@ const Song = {
 	async mode(on) {
 		const c = { op: "seqMode", song: on };
 		if (on && !D().rows.length) { say("TAP A PATTERN FIRST"); return; }
-		if (!this.both) { await mc().send(c); return; }
+		Sync.drop();
+		if (!this.both) { await mc().send(c); if (!on) await this.loop([U.mach]); return; }
 		const t = models.map(d => d.len * stepMs(d));
 		if (on && models.every(d => d.playing && !d.songMode) && Math.abs(t[0] - t[1]) >= 5) { const lead = t[0] > t[1] ? 0 : 1; Sync.wait = { lead, cmd: c }; await machines[lead].send(c); Sync.step(); }
 		else await Machine.together(machines.map(m => [m, c]));
+		if (!on) await this.loop([0, 1]);
 		say(on ? "THE SONG PLAYS ON BOTH" : "THE PATTERN LOOPS");
 	},
+	/* one pattern again and again: a chain ends too, once the song is off (the machines keep it behind a song) */
+	async loop(who) { for (let n = 0; n < 40 && who.some(i => models[i].songMode); n++) await new Promise(ok => setTimeout(ok, 25)); await Sync.unchain(who); },
 	/* how often the row on the screen has played: the machine tells steps and rows, not repeats */
 	runs: { row: -1, n: 0, step: -1 },
 	tick(d, t) {

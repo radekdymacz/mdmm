@@ -97,7 +97,7 @@ const Beats = {
 		if (!l.length) return true;
 		await Promise.all(l.map(i => machines[i].send({ op: "seqMode", song: false })));
 		for (let n = 0; n < 60 && l.some(i => models[i].songMode); n++) await new Promise(r => setTimeout(r, 50));
-		if (!l.some(i => models[i].songMode)) return true;
+		if (!l.some(i => models[i].songMode)) { await Sync.unchain(l); return true; }
 		say("SONG MODE IS ON. TURN IT OFF FIRST"); return false;
 	},
 	async fresh() {

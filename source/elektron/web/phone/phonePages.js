@@ -24,7 +24,7 @@ const Pages = {
 	padKeys() {
 		const d = D(), s = S();
 		return Array.from({ length: d.tracks }, (_, t) => {
-			const m = d.marks(t), cls = `pad${s.tr === t ? " sel" : ""}${d.muted(t) ? " mute" : ""}`;
+			const m = d.marks(t), cls = `pad${s.tr === t ? " sel" : ""}${Mutes.silent(U.mach, t) ? " mute" : ""}`;
 			let p = ""; for (let i = 0; i < 16; i++) p += `M${6 + i * 12.5} 92V${m.trig.has(i) ? 12 : 74}`;
 			return `<button type="button" class="${cls}" data-t="${t}" aria-label="Play ${esc(d.machine(t))}"><span class="lab">${ico(d.icon(t), 32, 1.5, 24)}<span>${esc(d.machine(t))}</span></span><b class="tn">${t + 1}</b><span class="st">${line(p, 2)}</span></button>`;
 		}).join("");
@@ -61,7 +61,7 @@ const Pages = {
 	/* the tracks, the same on both machines and on every page: all of them at once, eight to a row, numbered, the chosen one lit */
 	trackKeys() {
 		const d = D(), s = S(), none = t => d.unused(t);
-		return `<div class="trk fix${d.tracks < 8 ? " few" : ""}">${Array.from({ length: d.tracks }, (_, t) => btn("track", t, `<b>${t + 1}</b>${none(t) ? "" : ico(d.icon(t), 15, 1.7, 24)}<span>${none(t) ? "" : esc(d.short(t))}</span>`, "tk" + (none(t) ? " none" : "") + (s.tr === t ? " sel" : "") + (d.muted(t) ? " mute" : "") + ((d.mm ? d.notes(t).length : d.marks(t).trig.size) ? " has" : ""), `Track ${t + 1}, ${none(t) ? "empty" : d.machine(t)}`, `data-t="${t}" aria-pressed="${s.tr === t}"`)).join("")}</div>`;
+		return `<div class="trk fix${d.tracks < 8 ? " few" : ""}">${Array.from({ length: d.tracks }, (_, t) => btn("track", t, `<b>${t + 1}</b>${none(t) ? "" : ico(d.icon(t), 15, 1.7, 24)}<span>${none(t) ? "" : esc(d.short(t))}</span>`, "tk" + (none(t) ? " none" : "") + (s.tr === t ? " sel" : "") + (Mutes.silent(U.mach, t) ? " mute" : "") + ((d.mm ? d.notes(t).length : d.marks(t).trig.size) ? " has" : ""), `Track ${t + 1}, ${none(t) ? "empty" : d.machine(t)}`, `data-t="${t}" aria-pressed="${s.tr === t}"`)).join("")}</div>`;
 	},
 	seq() {
 		const d = D(), s = S(), lk = s.view === "locks";
@@ -160,7 +160,7 @@ const Pages = {
 	mix() { return seg("mixTab", [["levels", "Levels"], ["mutes", "Mutes"]], U.mix, "sm") + (U.mix === "mutes" ? Mutes.html() : this.levels()); },
 	levels() {
 		const d = D(), s = S(), mute = Mutes.muted(U.mach, s.tr);
-		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: d.muted(t), cls: d.unused(t) ? "idle" : "", tap: "none", attr: `data-lev="${t}"`, mt: d.unused(t) ? null : t, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)"><span class="no"><b>${t + 1}</b>${d.unused(t) ? "" : ico(d.icon(t), 22, 1.5, 24)}</span>${esc(d.unused(t) ? "" : innerHeight <= 700 ? d.short(t) : d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
+		const pads = Array.from({ length: d.tracks }, (_, t) => pad(`l.${t}`, { sel: s.tr === t, grey: Mutes.silent(U.mach, t), cls: d.unused(t) ? "idle" : "", tap: "none", attr: `data-lev="${t}"`, mt: d.unused(t) ? null : t, html: `<span class="lab" style="display:flex;flex-direction:column;gap:3px;font:600 15px/18px var(--sans)"><span class="no"><b>${t + 1}</b>${d.unused(t) ? "" : ico(d.icon(t), 22, 1.5, 24)}</span>${esc(d.unused(t) ? "" : innerHeight <= 700 ? d.short(t) : d.machine(t))}</span>`, n: d.machine(t) + " level", v: d.muted(t) ? ico(K.mute, 18) : "" })).join("");
 		return `<div class="fill" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pads}</div><div class="keys fix">${btn("mute", "", ico(K.mute) + (mute ? "Unmute" : "Mute"), "key big soft" + (mute ? " on" : ""), "", `aria-pressed="${mute}"`)}${btn("page", "chan", ico(K.edit) + "Channel", "key big soft")}${btn("page", "master", ico(d.mm ? K.h : K.verb) + (d.mm ? "Routing" : "Master"), "key big soft")}</div><div class="keys fix">${NAMES.map((n, i) => btn("quiet", i, ico(U.quiet[i] ? K.mute : K.vol, 18) + n, "op both" + (U.quiet[i] ? " off" : ""), U.quiet[i] ? `${n} is silent, tap to hear it` : `${n} is heard, tap to silence it`, `aria-pressed="${!U.quiet[i]}"`)).join("")}</div>`;
 	},
 	chan() {
@@ -195,7 +195,7 @@ const Pages = {
 		const d = D(), s = S();
 		if (!d.mm) {
 			const b = Math.min(s.bar, Math.ceil(d.len / 16) - 1) * 16;
-			return `<div class="top2">${d.len > 16 ? Array.from({ length: Math.ceil(d.len / 16) }, (_, i) => btn("bar", i, i + 1, s.bar === i ? "on" : "", `Steps ${i * 16 + 1} to ${i * 16 + 16}`)).join("") : ""}${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div><div class="fill scroll">${Array.from({ length: 16 }, (_, t) => { const m = d.marks(t); return `<div class="wide">${btn("track", t, `${t + 1} ${esc(d.machine(t))}`, "nm" + (s.tr === t ? " on" : ""))}<div class="cs">${Array.from({ length: 16 }, (_, j) => { const i = b + j; return btn("cell", t + "." + i, "", m.trig.has(i) ? "on" : j % 4 === 0 ? "q" : "", `${d.machine(t)} step ${i + 1}`, `data-g="cell" data-s="${i}" aria-pressed="${m.trig.has(i)}"`); }).join("")}</div>${btn("muteT", t, "M", "mu" + (d.muted(t) ? " on" : ""), "Mute " + d.machine(t), `aria-pressed="${d.muted(t)}"`)}</div>`; }).join("")}</div>`;
+			return `<div class="top2">${d.len > 16 ? Array.from({ length: Math.ceil(d.len / 16) }, (_, i) => btn("bar", i, i + 1, s.bar === i ? "on" : "", `Steps ${i * 16 + 1} to ${i * 16 + 16}`)).join("") : ""}${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div><div class="fill scroll">${Array.from({ length: 16 }, (_, t) => { const m = d.marks(t); return `<div class="wide">${btn("track", t, `${t + 1} ${esc(d.machine(t))}`, "nm" + (s.tr === t ? " on" : "") + (Mutes.silent(0, t) ? " mute" : ""))}<div class="cs">${Array.from({ length: 16 }, (_, j) => { const i = b + j; return btn("cell", t + "." + i, "", m.trig.has(i) ? "on" : j % 4 === 0 ? "q" : "", `${d.machine(t)} step ${i + 1}`, `data-g="cell" data-s="${i}" aria-pressed="${m.trig.has(i)}"`); }).join("")}</div>${btn("muteT", t, "M", "mu" + (d.muted(t) ? " on" : ""), "Mute " + d.machine(t), `aria-pressed="${d.muted(t)}"`)}</div>`; }).join("")}</div>`;
 		}
 		return `<div class="top2">${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div>${this.trackKeys()}<div class="fill row" style="align-items:stretch;gap:10px"><div class="xy" data-g="xy" data-stick="1" style="width:min(34%,280px)"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0V100M0 50H200" stroke="currentColor" stroke-opacity=".25" stroke-width="1"/></svg><span class="dot" style="left:${50 + Stick.x * 42}%;top:${50 - Stick.y * 42}%"></span></div><div class="fill" style="display:flex;flex-direction:column;gap:6px;min-width:0">${this.gridHtml("land")}${this.gridKeys()}</div></div>`;
 	},
