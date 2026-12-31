@@ -50,9 +50,11 @@ const Presets=(()=>{
  let parts=[],partsOf="",exact=new Map();
  function sides(){const all=HOST.sounds?.()||[],key=all.length+"|"+kept.user.map(u=>u.name+u.data).join();if(key===partsOf)return parts;partsOf=key;parts=[];exact=new Map();
   const add=(name,group,part,sub,u)=>{if(exact.has(part))return;const m=Object.keys(MACH).find(m=>MACH[m].id===parseInt(part.slice(0,2),16));if(!m)return;const s={name,group,part,m,sub,u};exact.set(part,s);parts.push(s)};
-  const both=(name,group,d,u)=>{const m=x=>Object.keys(MACH).find(m=>MACH[m].id===parseInt(x,16))||"";add(name,group,d.slice(...AT.a),m(d.slice(0,2)),u);if(d.slice(MIX_ON,MIX_ON+2)!=="00")add(name+" 2",group,d.slice(...AT.b),m(d.slice(114,116)),u)};
+  /* some are far louder or softer by themselves than in their finished sound: the list has them with a VOL of their own, both ways have the name */
+  const vol=(part,v)=>v?part.slice(0,28)+hex([v])+part.slice(30):part,named=(part,own)=>{const s=exact.get(own);if(s&&!exact.has(part))exact.set(part,s)};
+  const both=(name,group,d,u,[va,vb]=[])=>{const m=x=>Object.keys(MACH).find(m=>MACH[m].id===parseInt(x,16))||"";const a=d.slice(...AT.a),b=d.slice(...AT.b);add(name,group,vol(a,va),m(d.slice(0,2)),u);named(a,vol(a,va));if(d.slice(MIX_ON,MIX_ON+2)!=="00"){add(name+" 2",group,vol(b,vb),m(d.slice(114,116)),u);named(b,vol(b,vb))}};
   const id=m=>hex([MACH[m]?.id||0]);
-  all.forEach(s=>{if(isGroup(s.kind))both(s.name,s.kind,id(s.machine)+s.values)});all.forEach(s=>{if(!isGroup(s.kind)&&s.values?.length===112)add(s.name,s.kind,id(s.machine)+s.values,s.machine)});
+  all.forEach(s=>{if(isGroup(s.kind))both(s.name,s.kind,id(s.machine)+s.values,false,s.alone)});all.forEach(s=>{if(!isGroup(s.kind)&&s.values?.length===112)add(s.name,s.kind,id(s.machine)+s.values,s.machine)});
   kept.user.forEach(u=>both(u.name,"user",u.data,true));return parts}
  /* what a side cannot play: an effect works on the tracks around it (A only), our own machines are not in a Monomachine's six tracks */
  const plays=(t,side)=>s=>!(isFx(s.m)&&side==="b")&&!(MACH[s.m].own&&side==="a"&&t<12);

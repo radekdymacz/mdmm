@@ -1577,7 +1577,7 @@
                 "type": "string"
               },
               "kind": {
-                "enum": ["saw", "digital", "fm", "chip", "voice", "sine", "drums"]
+                "enum": ["saw", "digital", "fm", "chip", "voice", "sine", "drums", "pads", "brass", "plucks", "keys", "organs", "leads", "bass"]
               },
               "from": {
                 "type": "string"
@@ -1587,8 +1587,19 @@
               },
               "values": {
                 "type": "string",
-                "description": "What soundPut writes, in the kit document's order, two hex digits each",
-                "pattern": "^[0-9a-f]{112}$"
+                "description": "What soundPut writes, in the kit document's order, two hex digits each; one with a sound B as soundSet's data without the first machine",
+                "pattern": "^[0-9a-f]{112}([0-9a-f]{142})?$"
+              },
+              "alone": {
+                "type": "array",
+                "description": "VOL of its sound A and its sound B when only one of them goes onto a side of a track. Missing: as in values",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 127
+                }
               }
             }
           }

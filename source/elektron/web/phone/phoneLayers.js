@@ -39,8 +39,10 @@ const Layers = {
 		const l = D().d.catalogue.sounds || [], key = l.length + "|" + this.kept.user.map(u => u.name + u.data).join(); if (this.partsOf === key) return this.all;
 		const M = D().d.catalogue.machines, id = new Map(M.map(m => [m.name, m.id])), name = new Map(M.map(m => [m.id, m.name])); this.partsOf = key; this.all = []; this.exact = new Map();
 		const add = (n, group, part, from) => { if (this.exact.has(part)) return; const m = parseInt(part.slice(0, 2), 16); if (!name.has(m)) return; const s = { name: n, group, part, m, from: from || name.get(m) }; this.exact.set(part, s); this.all.push(s); };
-		const both = (n, group, x) => { add(n, group, x.slice(...this.A)); if (x.slice(this.MIX, this.MIX + 2) !== "00") add(n + " 2", group, x.slice(...this.B)); };
-		for (const s of l) if (this.GROUPS.includes(s.kind)) both(s.name, s.kind, this.hex([id.get(s.machine) || 0]) + s.values);
+		/* some are far louder or softer by themselves than in their finished sound: the list has them with a VOL of their own, both ways have the name */
+		const one = (n, group, part, v) => { const own = v ? part.slice(0, 28) + this.hex([v]) + part.slice(30) : part; add(n, group, own); if (!this.exact.has(part) && this.exact.has(own)) this.exact.set(part, this.exact.get(own)); };
+		const both = (n, group, x, [a, b] = []) => { one(n, group, x.slice(...this.A), a); if (x.slice(this.MIX, this.MIX + 2) !== "00") one(n + " 2", group, x.slice(...this.B), b); };
+		for (const s of l) if (this.GROUPS.includes(s.kind)) both(s.name, s.kind, this.hex([id.get(s.machine) || 0]) + s.values, s.alone);
 		for (const s of l) if (!this.GROUPS.includes(s.kind) && (s.values || "").length === 112) add(s.name, s.kind, this.hex([id.get(s.machine) || 0]) + s.values);
 		for (const u of this.kept.user) both(u.name, "user", u.data);
 		return this.all;
