@@ -18,7 +18,8 @@
    Track numbers, everywhere: 0-5 the synth tracks, 6-11 the MIDI sequencer tracks, 12-21 T7-T16, which only our
    own engine plays (elektronData/mmLayers.h). The documents keep T7-T16 in `more`, two documents of six tracks
    (the last two not used; not there: nothing on T7-T16 yet). `tracks` of the page's kit is kept by track number,
-   so with sixteen tracks it has no entries 6-11.
+   so with sixteen tracks it has no entries 6-11. 24-39: the sounds B of T1-T16 (24 + the track's place), three more
+   documents of six in a kit's `more`; the page's kit keeps them by number in `second`.
 
    Depends on the mockup's tables: MACH, PAGES, EN, INPUTS, machName, clamp. The enumeration
    counts (which values are list indices, and how many) are the catalogue's (useCatalogue): the
@@ -99,7 +100,10 @@ const MmConvert = (() => {
 
 	/* ---------------- T7-T16 ---------------- */
 	const FIRST = 12, END = 22;	// T7 and the end
+	const SECOND = 24, SECONDS = 40;	// the first track's sound B and the end
+	const isSecond = t => t >= SECOND;
 	const isSynth = t => t < 6 || t >= FIRST;
+	const secondOf = t => SECOND + (t < 6 ? t : t - 6);
 	/* a document's part with track t, and t's place there: the document itself, or a layer of its `more` */
 	const partOf = (d, t) => t < FIRST ? d : d.more?.[Math.floor((t - FIRST) / 6)];
 	const placeIn = t => t < FIRST ? t : (t - FIRST) % 6;
@@ -116,6 +120,13 @@ const MmConvert = (() => {
 		levels: Array(6).fill(100), tracks: Array.from({ length: 6 }, blankTrack),
 		trackMasks: { mirror: 0, hpf: 0, lpf: 0, portamento: 0, legatoAmp: 0, legatoFilter: 0, legatoLfo: 0 }
 	});
+	/* what goes with a sound B, beside its seven pages: MIX (its page 7: on, BLEND, movement, speed, DRIVE, WIDE, SPACE, VOICES)
+	   and TEX (page 8, kept in its multiEnv: NOISE, its kind, BREATHE, RATE, VARY, WEAR); mmLayers.h has the start values */
+	const MIX0 = [0, 64, 0, 24, 0, 0, 0, 0], TEX0 = [0, 0, 0, 48, 0, 0];
+	const EXTRA = { 7: "MIX", 8: "TEX" };
+	const blankSeconds = () => { const k = blankKit(); for (const x of k.tracks) { x.pages[7] = [...MIX0]; x.multiEnv = [...TEX0]; } return k; };
+	const secondTrack = (part, x, k, first) => { const s = kitTrack(part, x, k, first); s.v.MIX = [...x.pages[7]]; s.v.TEX = [...(x.multiEnv || TEX0)]; return s; };
+	const blankSecond = t => { const k = blankSeconds(); return secondTrack(k, k.tracks[0], 0, t); };
 	const ODD = Array.from({ length: 32 }, (_, k) => k * 2 + 1);
 	const blankPattern = () => ({
 		tracks: Array.from({ length: 6 }, () => ({ trig: [], amp: [], filter: [], lfo: [], noteOff: [], notes: [], chord: [], slide: [], swing: ODD, transpose: 0, scale: 0, key: 0,
@@ -128,6 +139,14 @@ const MmConvert = (() => {
 	function kitToPage(d, global, all) {
 		const tracks = [];
 		for (const [part, first] of partsOf(d, all, blankKit)) part.tracks.forEach((x, t) => { if (first + t < END) tracks[first + t] = kitTrack(part, x, t, first); });
+		let second;
+		if (all) {
+			second = [];
+			for (let n = 0; n < 3; n++) {
+				const part = d.more?.[2 + n] ?? blankSeconds(), first = SECOND + 6 * n;
+				part.tracks.forEach((x, k) => { if (first + k < SECONDS) second[first + k] = secondTrack(part, x, k, first); });
+			}
+		}
 		const midi = d.tracks.map((x, t) => ({
 			v: { MID: [...x.pages[7]] },
 			cc: global ? [...global.midiSeq.ccs[t]] : [1, 2, 7, 10],
@@ -138,7 +157,7 @@ const MmConvert = (() => {
 		/* MULTI TRIG (MM-P4): the page counts the split track from 1 */
 		const mt = d.multiTrig;
 		const multi = mt ? { mode: mt.mode, splitKey: mt.splitKey, splitTrack: mt.splitTrack + 1, timing: mt.timing } : undefined;
-		return { tracks, midi, multi, menv: { ATK: e[0], DEC: e[1], SUS: e[2], REL: e[3], PORT: e[4] } };
+		return { tracks, second, midi, multi, menv: { ATK: e[0], DEC: e[1], SUS: e[2], REL: e[3], PORT: e[4] } };
 	}
 	/* track t of a part of the kit. T7-T16's trig position is a place among the sixteen (0-15): here its track number */
 	function kitTrack(d, x, t, first) {
@@ -335,6 +354,6 @@ const MmConvert = (() => {
 
 	return {
 		kitToPage, kitName, kitEmpty, patternToPage, songToPage, rowToPage, rowToFw, songRows, isSynth, partOf, placeIn, mapToPage,
-		modToFw, modToPage, hasTrigs, machineName, useCatalogue, ampEnv, enumN, valueToPage, valueToFw, lockKey, parseLockKey, TABS
+		modToFw, modToPage, hasTrigs, machineName, isSecond, secondOf, blankSecond, EXTRA, useCatalogue, ampEnv, enumN, valueToPage, valueToFw, lockKey, parseLockKey, TABS
 	};
 })();

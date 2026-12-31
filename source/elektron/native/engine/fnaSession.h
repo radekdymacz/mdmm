@@ -392,6 +392,8 @@ namespace fna
 			_out[MeterBank::loudMomentary] = l.momentary; _out[MeterBank::loudShort] = l.shortTerm; _out[MeterBank::loudIntegrated] = l.integrated;
 			_out[MeterBank::loudRange] = l.range; _out[MeterBank::truePeak] = l.truePeakDb; _out[MeterBank::dynamicRange] = l.dr;
 		}
+		// A track given up to save its load (Engine::dropTrack), between two render calls on their thread.
+		void dropTrack(const size_t _track) { m_engine.dropTrack(_track); }
 		// Only the peaks of the first _count tracks, for a reader that needs no more (mdmm's Mix pages).
 		void takeTrackPeaks(float* _out, size_t _count)
 		{

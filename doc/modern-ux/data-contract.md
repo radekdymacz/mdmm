@@ -602,13 +602,14 @@ command and whenever the device manager changes.
 | `midiInputs` `[{id, name, on}]` | every MIDI input and whether it is enabled |
 | `midiOutput` `{id, list:[{id, name}]}` | the MIDI output (`""` = none) |
 | `bluetooth` | Bluetooth MIDI pairing is available |
+| `midiPlays` | what a MIDI keyboard plays: `track`, the synth track the page has selected (the page tells it with `{"op":"keysTrack","t"}` after every change), or `channel`, each channel its own track as on the machine. Only in the standalone Monomachine on our own engine and in the browser version; in a plug-in the host's channels decide (`mdKeyTrack.h`) |
 | `setupError`, `inputPermission`, `inputNote` (0.8, B-155) | the last audio device setup's error (`""` = applied); the microphone permission the system holds (`granted`, `denied`, `notAsked`, `unknown`; macOS reads it, elsewhere `unknown`); why the External Input is on NONE after a device was chosen (`""` = nothing to say). The Info.plist carries `NSMicrophoneUsageDescription` and `NSBluetoothAlwaysUsageDescription` (Bluetooth MIDI's pairing window takes an app without the second key down) |
 | `midiLoop` (0.8, B-154) | the warning line when a MIDI port is on as an input and is also the output (IAC bus, loopMIDI port): what the editor sends comes straight back in and the sound turns to noise. `""` = no loop (`mdMidiLoop.h`) |
 
 Commands, `{"op":"audioSet", ...}` (the message's own `id` is the request number, so
 devices go in `device`): `set` = `driver`/`output`/`input`/`midiOutput` with `device`,
 `sampleRate`/`bufferSize` with `value`, `mute` with `on`, `outputChannel` with `index`
-and `on`, `midiInput` with `device` and `on`; or `do` = `test` (a test tone) or
+and `on`, `midiInput` with `device` and `on`, `midiPlays` with `plays`; or `do` = `test` (a test tone) or
 `bluetooth` (the system's pairing dialog). Each gets a `result` and a fresh document;
 changes are saved with the standalone's settings at once. `{"op":"audioMeter","on"}`
 starts or stops `{"type":"audioLevel","in":0-1}` (the input before the mute, 15 Hz).

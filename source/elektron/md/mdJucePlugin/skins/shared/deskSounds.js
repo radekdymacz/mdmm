@@ -141,6 +141,7 @@ const SoundPick = (() => {
 		document.addEventListener("keyup", e => { if (pop && e.key === " " && e.target.closest?.("#sndpop .mk")) e.preventDefault(); }, true);
 		addEventListener("resize", place);
 	}
-	return { connect(p) { page = p; }, key, emptyKey, open: () => { const a = document.getElementById("sndbtn"); if (a) open(a); }, close, follow, there, find, kindOf, present, get shown() { return !!pop; } };
+	/* kinds, face: for the window of a page that has its own (the Monomachine's presets) */
+	return { kinds: KINDS, face: k => icon(ICON[k] || k), connect(p) { page = p; }, key, emptyKey, open: () => { const a = document.getElementById("sndbtn"); if (a) open(a); }, close, follow, there, find, kindOf, present, get shown() { return !!pop; } };
 })();
 if (typeof module !== "undefined") module.exports = { SoundPick };

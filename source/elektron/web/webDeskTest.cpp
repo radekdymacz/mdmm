@@ -166,7 +166,7 @@ namespace
 			const auto e = _r.say(_command, _ms);
 			check(e.empty(), _what + (e.empty() ? "" : ": " + e));
 		};
-		check(pattern(_r).more.size() == ed::g_mmLayers && working(_r).more.size() == ed::g_mmLayers && kit(_r, 0).more.size() == ed::g_mmLayers,
+		check(pattern(_r).more.size() == ed::g_mmLayers && working(_r).more.size() == ed::g_mmKitLayers && kit(_r, 0).more.size() == ed::g_mmKitLayers,
 			"the page's documents have T7-T16");
 		took(R"({"op":"clearPattern","p":0})", "the pattern is cleared");
 		took(R"({"op":"length","p":0,"v":16})", "16 steps");
@@ -230,7 +230,7 @@ namespace
 		check(kit(_r, 0).more[1].machines[3] == 4 && kit(_r, 0).more[0].levels[0] == 77, "the stored kit has T7-T16");
 		took(R"({"op":"kitCopy","k":0})", "copy the kit");
 		took(R"({"op":"kitPaste","k":90,"force":true})", "paste it", 1500);
-		check(kit(_r, 90).more.size() == 2 && kit(_r, 90).more[1].machines[3] == 4, "the other slot has them");
+		check(kit(_r, 90).more.size() == ed::g_mmKitLayers && kit(_r, 90).more[1].machines[3] == 4, "the other slot has them");
 		// the machine's own dumps, asked for by an import or the plug-in's parameters, don't make the page forget T7-T16
 		_r.fromElsewhere({0xf0, 0, 0x20, 0x3c, 3, 0, 0x53, 0, 0xf7});
 		_r.run(500);

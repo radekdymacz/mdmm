@@ -18,6 +18,7 @@ const AMTIP={
  rate:"The device's sample rate. The machine's own rate is fixed; mdmm converts between the two",
  buffer:"Smaller: less latency, more CPU. Larger: safer on a busy computer",
  midiIn:"MIDI inputs that play and control the machine",
+ midiPlays:"SELECTED TRACK: a MIDI keyboard plays the track you have selected, with chords (VOICES), velocity and the sustain pedal. BY CHANNEL: each track listens on its own MIDI channel, and controllers move its values, as on the machine",
  midiOut:"Where the machine's own MIDI goes: its notes, CCs, program changes, clock and transport (never its SysEx)",
  bt:"Pair a Bluetooth MIDI device (the system's dialog)",
  monitor:"What the editor has taken in from MIDI and sent out since it started, counted live (hover a number for the types)" };
@@ -27,7 +28,8 @@ function amMonitor(){const s=AP.stats;if(!s)return`<span class="note">No MIDI co
  const rate=(c,k)=>p&&p[k]?Math.max(0,Math.round((c.total-p[k].total)/dt)):null,r=(c,k)=>{const v=rate(c,k);return v==null?"":` <i>${v}/s</i>`};
  const ty=c=>["note","cc","pc","clock","transport","sysex"].filter(k=>c.types&&c.types[k]).map(k=>amN(c.types[k])+" "+k).join(", ")||"nothing yet";
  const drop=s.dropped?(s.dropped.scheduled||0)+(s.dropped.external||0)+(s.dropped.allocation||0):0;
- return`<span class="ammon" title="Into the editor from a MIDI port or the host: ${amEsc(ty(i))}"><b>IN</b> <span class="mono">${amN(i.total)}</span>${r(i,"inHost")}</span><span class="ammon" title="Out of the editor to the MIDI output: ${amEsc(ty(o))}"><b>OUT</b> <span class="mono">${amN(o.total)}</span>${r(o,"outHost")}</span>${drop?`<span class="ammon amerr" title="MIDI events the editor had to drop">DROPPED <span class="mono">${amN(drop)}</span></span>`:""}`}
+ const l=s.last;return`<span class="ammon" title="Into the editor from a MIDI port or the host: ${amEsc(ty(i))}"><b>IN</b> <span class="mono">${amN(i.total)}</span>${r(i,"inHost")}</span><span class="ammon" title="Out of the editor to the MIDI output: ${amEsc(ty(o))}"><b>OUT</b> <span class="mono">${amN(o.total)}</span>${r(o,"outHost")}</span>${drop?`<span class="ammon amerr" title="MIDI events the editor had to drop">DROPPED <span class="mono">${amN(drop)}</span></span>`:""}${l?`<span class="ammon" title="The last key: its note, how hard, and the port it came from"><b>KEY</b> <span class="mono">${amNote(l.note)}</span> <i>${l.vel} · ${amEsc(l.port)}</i></span>`:""}`}
+const amNote=n=>"C C♯ D D♯ E F F♯ G G♯ A A♯ B".split(" ")[n%12]+(Math.floor(n/12)-1);
 function audioStats(m){AP.prev=AP.stats;AP.stats=Object.assign({},m,{at:Date.now()});const e=document.getElementById("ammon");if(AP.open&&e)e.innerHTML=amMonitor()}
 const amEsc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 /* the delay in whole milliseconds, rounded up (a hair over a whole number is that number) */
@@ -57,7 +59,7 @@ function drawAudio(){const pop=$("#audiopop");if(!pop)return;if(!AP.open){pop.hi
    <div class="grow2"><span class="ilab">Latency</span><b class="mono">${amMs(D.latencyMs)}</b></div></section>
   <section class="card amwide"><header><h3>MIDI</h3><span>inputs, output, Bluetooth</span></header>
    <div class="grow2 amtop"><span class="ilab">Inputs</span><span class="amins" title="${AMTIP.midiIn}">${(D.midiInputs||[]).map(m=>`<button class="amled" data-am="midiIn" data-id="${amEsc(m.id)}" aria-pressed="${!!m.on}"><i class="led${m.on?" on":""}"></i>${amEsc(m.name)}</button>`).join("")||`<span class="note">No MIDI inputs.</span>`}</span></div>
-   <div class="grow2"><span class="ilab">Output</span>${sel("midiOut",D.midiOutput?.id||"",D.midiOutput?.list||[],AMTIP.midiOut,"NONE")}${D.bluetooth?`<button class="amkey" data-am="bt" title="${AMTIP.bt}">BLUETOOTH MIDI…</button>`:""}</div>${D.midiLoop?`<div class="amnote amwarn" role="alert" id="amloop">${amEsc(D.midiLoop)}</div>`:""}<div class="grow2"><span class="ilab">Monitor</span><span class="ammons" id="ammon" title="${AMTIP.monitor}">${amMonitor()}</span></div>${typeof openGlobal==="function"?`<div class="grow2"><span class="ilab"></span><button class="amlink" data-am="global" title="GLOBAL: the machine's own settings, kept in its memory">The machine's MIDI channel and sync are in GLOBAL</button></div>`:""}</section>
+   <div class="grow2"><span class="ilab">Output</span>${sel("midiOut",D.midiOutput?.id||"",D.midiOutput?.list||[],AMTIP.midiOut,"NONE")}${D.bluetooth?`<button class="amkey" data-am="bt" title="${AMTIP.bt}">BLUETOOTH MIDI…</button>`:""}</div>${D.midiPlays?`<div class="grow2"><span class="ilab">Keyboard</span><span class="seg" title="${AMTIP.midiPlays}"><button data-am="midiPlays" data-v="track" aria-pressed="${D.midiPlays==="track"}">SELECTED TRACK</button><button data-am="midiPlays" data-v="channel" aria-pressed="${D.midiPlays==="channel"}">BY CHANNEL</button></span></div>`:""}${D.midiLoop?`<div class="amnote amwarn" role="alert" id="amloop">${amEsc(D.midiLoop)}</div>`:""}<div class="grow2"><span class="ilab">Monitor</span><span class="ammons" id="ammon" title="${AMTIP.monitor}">${amMonitor()}</span></div>${typeof openGlobal==="function"?`<div class="grow2"><span class="ilab"></span><button class="amlink" data-am="global" title="GLOBAL: the machine's own settings, kept in its memory">The machine's MIDI channel and sync are in GLOBAL</button></div>`:""}</section>
  </div>
  <div class="libfoot"><span>Also in the engine menu · Esc closes · a change applies at once and is kept</span><span class="fw">${amEsc(D.output?.id||"no output")}</span></div>`;
  if(typeof enhanceSelects==="function")enhanceSelects(pop);pop.hidden=false;placeAudio()}
@@ -72,6 +74,7 @@ function audioClick(a){const f=a.dataset.am;
  if(f==="bt"){audioSend({do:"bluetooth"});return}
  if(f==="mute"){audioSend({set:"mute",on:a.dataset.v==="1"});return}
  if(f==="chan"){audioSend({set:"outputChannel",index:+a.dataset.i,on:a.getAttribute("aria-pressed")!=="true"});return}
+ if(f==="midiPlays"){audioSend({set:"midiPlays",plays:a.dataset.v});return}
  if(f==="midiIn"){audioSend({set:"midiInput",device:a.dataset.id,on:a.getAttribute("aria-pressed")!=="true"});return}}
 document.addEventListener("change",e=>{const s=e.target.closest?.("#audiopop select[data-am]");if(!s)return;const f=s.dataset.am,v=s.value;
  const cmd={driver:{set:"driver",device:v},output:{set:"output",device:v},input:{set:"input",device:v},rate:{set:"sampleRate",value:+v},buffer:{set:"bufferSize",value:+v},midiOut:{set:"midiOutput",device:v}}[f];if(cmd)audioSend(cmd)});

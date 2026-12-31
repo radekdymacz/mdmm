@@ -19,6 +19,7 @@
 #include "elektronData/mmValidate.h"
 
 #include <algorithm>
+#include <set>
 #include <cctype>
 #include <cmath>
 #include <map>
@@ -92,7 +93,12 @@ namespace mmDesk
 		template<typename T>
 		using Edits = std::map<std::string, EditFn<T>>;
 
-		std::string trackName(const int _t) { return ed::mmIsSynth(_t) ? "T" + std::to_string(ed::mmPlaceOf(_t) + 1) : "M" + std::to_string(_t - 5); }
+		std::string trackName(const int _t)
+		{
+			if(ed::mmIsSecond(_t))
+				return trackName(ed::mmFirstOf(_t)) + "'s sound B";
+			return ed::mmIsSynth(_t) ? "T" + std::to_string(ed::mmPlaceOf(_t) + 1) : "M" + std::to_string(_t - 5);
+		}
 
 		// ---- a track of the pattern: a synth track (0-5; 12-21 T7-T16 of our own engine, elektronData/mmLayers.h) or a MIDI
 		// sequencer track (6-11) ----
@@ -100,11 +106,11 @@ namespace mmDesk
 		{
 			bool midi;
 			uint8_t t;		// 0-5 in its kind (and layer)
-			uint8_t layer;	// 0 the document itself, 1 and 2 its layers
+			uint8_t layer;	// 0 the document itself, 1 and 2 its layers; a kit's 3 to 5: the sounds B (24-39)
 		};
 		Track trackOf(const int _t)
 		{
-			if(ed::mmIsMore(_t))
+			if(ed::mmIsMore(_t) || ed::mmIsSecond(_t))
 				return {false, static_cast<uint8_t>(ed::mmLayerTrack(_t)), static_cast<uint8_t>(ed::mmLayerOf(_t) + 1)};
 			return {_t >= 6, static_cast<uint8_t>(_t >= 6 ? _t - 6 : _t), 0};
 		}
@@ -1168,11 +1174,26 @@ namespace mmDesk
 		std::optional<MmKit> param(MmKit _k, const In& _in)
 		{
 			const auto tr = trackOf(_in.a.integer("t"));
+			const auto i = static_cast<size_t>(_in.a.integer("i"));
+			const auto v = static_cast<uint8_t>(_in.a.integer("v"));
+			if(ed::mmIsSecond(_in.a.integer("t")) && _in.a.integer("page") == 7)	// BLEND and what goes with it
+			{
+				part(_k, tr).tracks[tr.t].midi[i] = v;
+				return _k;
+			}
+			if(_in.a.integer("page") == ed::g_mmTexturePage)
+			{
+				if(!ed::mmIsSecond(_in.a.integer("t")) || i >= ed::MmTextureEnd)
+				{
+					_in.a.error("page: 8 is a sound B's (NOISE, its kind, BREATHE, RATE, VARY, WEAR: i 0-5)");
+					return {};
+				}
+				part(_k, tr).tracks[tr.t].multiEnv[i] = v;
+				return _k;
+			}
 			const auto page = lockPage(_in, tr);
 			if(!page)
 				return {};
-			const auto i = static_cast<size_t>(_in.a.integer("i"));
-			const auto v = static_cast<uint8_t>(_in.a.integer("v"));
 			if(tr.midi)
 				_k.tracks[tr.t].midi[i] = v;
 			else
@@ -1243,6 +1264,7 @@ namespace mmDesk
 				{7, {64, 0, 0, 0, 0, 0, 0, 0}},	// DPRO-BBOX
 				{32, {0, 64, 0, 0, 0, 0, 0, 64}},	// DPRO-DDRW
 				{33, {63, 63, 63, 0, 0, 0, 0, 64}},	// DPRO-DENS
+				{ed::g_mmRecPlay, {0, 0, 32, 64, 127, 0, 0, 64}},	// REC-PLAY
 				{8, {60, 64, 80, 30, 80, 64, 98, 64}},	// FM+STAT
 				{9, {60, 64, 80, 64, 102, 80, 98, 64}},	// FM+PAR
 				{10, {64, 64, 64, 64, 74, 80, 30, 64}},	// FM+DYN
@@ -1323,9 +1345,87 @@ namespace mmDesk
 				_in.a.error("model: " + std::to_string(id) + " is not an OS 1.32B machine");
 				return {};
 			}
+			if(m->fx && ed::mmIsSecond(_in.a.integer("t")))
+			{
+				_in.a.error(m->name + std::string(" is an effect of the tracks around it: a sound B plays notes"));
+				return {};
+			}
+			if(m->own && !tr.layer)
+			{
+				_in.a.error(m->name + std::string(" is not in a Monomachine: T7 to T16 and the sounds B play it"));
+				return {};
+			}
 			assignMachine(k, t, static_cast<uint8_t>(id), !_in.a.has("keepFx") || _in.a.flag("keepFx"), !tr.layer && !t);
 			_in.note = trackName(_in.a.integer("t")) + " is " + m->name;
 			return _k;
+		}
+
+		// A synth track of one kit as another has it: its machine and pages, level, outputs and input, its assign rows and its
+		// bits of the kit's masks, and the track it forwards its notes to.
+		void copyTrack(MmKit& _to, const MmKit& _from, const size_t _t)
+		{
+			_to.machines[_t] = _from.machines[_t];
+			_to.tracks[_t].pages = _from.tracks[_t].pages;
+			_to.levels[_t] = _from.levels[_t];
+			_to.routing[_t] = _from.routing[_t];
+			const auto bus = [](const MmKit& _of) { return static_cast<unsigned>((_of.x1cd[1] << 8) | _of.x1cd[2]); };
+			const auto mine = static_cast<unsigned>(3u << (2 * _t));
+			const auto word = (bus(_to) & ~mine) | (bus(_from) & mine);
+			_to.x1cd[1] = static_cast<uint8_t>(word >> 8);
+			_to.x1cd[2] = static_cast<uint8_t>(word & 0xff);
+			_to.assignPage[_t] = _from.assignPage[_t];
+			_to.assignDest[_t] = _from.assignDest[_t];
+			_to.assignAdd[_t] = _from.assignAdd[_t];
+			_to.trigPos[_t] = _from.trigPos[_t];
+			const auto bit = [_t](uint8_t& _mine, const uint8_t _stored) { _mine = static_cast<uint8_t>((_mine & ~(1u << _t)) | (_stored & (1u << _t))); };
+			bit(_to.mirrorMask, _from.mirrorMask);
+			bit(_to.lpfMask, _from.lpfMask);
+			bit(_to.hpfMask, _from.hpfMask);
+			bit(_to.portamentoMask, _from.portamentoMask);
+			bit(_to.legatoAmp, _from.legatoAmp);
+			bit(_to.legatoFilter, _from.legatoFilter);
+			bit(_to.legatoLfo, _from.legatoLfo);
+		}
+		// A sound B with BLEND and what goes with it.
+		void copySecond(MmKit& _to, const MmKit& _from, const size_t _t)
+		{
+			copyTrack(_to, _from, _t);
+			_to.tracks[_t] = _from.tracks[_t];
+		}
+
+		// A track's sound B as a kit has it that never used one.
+		void clearSecond(MmKit& _k, const int _t)
+		{
+			if(_k.more.size() < ed::g_mmKitLayers || !ed::mmIsSynth(_t))
+				return;
+			const auto tr = trackOf(ed::mmSecondOf(_t));
+			copySecond(_k.more[tr.layer - 1u], ed::mmBlankLayer(_k, tr.layer - 1u), tr.t);
+		}
+		std::optional<Clipboard::Second> secondOf(const MmKit& _k, const int _t)
+		{
+			if(_k.more.size() < ed::g_mmKitLayers || !ed::mmIsSynth(_t))
+				return {};
+			const auto tr = trackOf(ed::mmSecondOf(_t));
+			const auto& k = _k.more[tr.layer - 1u];
+			const auto& v = k.tracks[tr.t];
+			if(!v.midi[ed::MmSecondOn] && !v.midi[ed::MmSecondDrive] && !v.midi[ed::MmSecondWide] && !v.midi[ed::MmSecondSpace] && !v.midi[ed::MmSecondVoices]
+				&& v.multiEnv == ed::g_mmTextureStart)
+				return {};
+			return Clipboard::Second{k.machines[tr.t], k.levels[tr.t], v.pages, v.midi, v.multiEnv};
+		}
+		// The sound that goes onto a track brings its sound B, or none.
+		void putSecond(MmKit& _k, const int _t, const std::optional<Clipboard::Second>& _second)
+		{
+			clearSecond(_k, _t);
+			if(!_second || _k.more.size() < ed::g_mmKitLayers || !ed::mmIsSynth(_t))
+				return;
+			const auto tr = trackOf(ed::mmSecondOf(_t));
+			auto& k = _k.more[tr.layer - 1u];
+			k.machines[tr.t] = _second->machine;
+			k.levels[tr.t] = _second->level;
+			k.tracks[tr.t].pages = _second->pages;
+			k.tracks[tr.t].midi = _second->values;
+			k.tracks[tr.t].multiEnv = _second->texture;
 		}
 
 		// CLEAR MACHINE: GND-SIN with every page at its start.
@@ -1335,6 +1435,7 @@ namespace mmDesk
 			auto& k = part(_k, tr);
 			const size_t t = tr.t;
 			assignMachine(k, t, 1, false, false);
+			clearSecond(_k, _in.a.integer("t"));
 			_in.note = trackName(_in.a.integer("t")) + " is GND-SIN again";
 			return _k;
 		}
@@ -1347,6 +1448,7 @@ namespace mmDesk
 			Clipboard::Sound c;
 			c.machine = k.machines[t];
 			c.pages = k.tracks[t].pages;
+			c.second = secondOf(_k, _in.a.integer("t"));
 			_in.clip.sound = c;
 			const auto* m = ed::mmMachine(c.machine);
 			_in.note = "Copied " + trackName(_in.a.integer("t")) + ": " + (m ? m->name : "its machine") + " and its seven pages";
@@ -1360,11 +1462,17 @@ namespace mmDesk
 				_in.a.error("Copy a machine first");
 				return {};
 			}
+			if(const auto* m = ed::mmMachine(_in.clip.sound->machine); m && m->fx && ed::mmIsSecond(_in.a.integer("t")))
+			{
+				_in.a.error(m->name + std::string(" is an effect of the tracks around it: a sound B plays notes"));
+				return {};
+			}
 			const auto tr = trackOf(_in.a.integer("t"));
 			auto& k = part(_k, tr);
 			const size_t t = tr.t;
 			k.machines[t] = _in.clip.sound->machine;
 			k.tracks[t].pages = _in.clip.sound->pages;
+			putSecond(_k, _in.a.integer("t"), _in.clip.sound->second);
 			const auto* m = ed::mmMachine(k.machines[t]);
 			_in.note = "Pasted " + std::string(m ? m->name : "the machine") + " onto " + trackName(_in.a.integer("t"));
 			return _k;
@@ -1385,7 +1493,74 @@ namespace mmDesk
 			k.machines[tr.t] = from->machines[sound->track];
 			k.tracks[tr.t].pages = from->tracks[sound->track].pages;
 			k.tracks[tr.t].pages[1][5] = sound->volume;
+			putSecond(_k, _in.a.integer("t"), secondOf(*from, static_cast<int>(sound->track)));
 			_in.note = "Put " + sound->name + " (" + sound->from + ") onto " + trackName(_in.a.integer("t"));
+			return _k;
+		}
+
+		// Both sounds of track _from of a kit onto track _t; the track keeps its LEVEL, outputs, assign rows and mask bits.
+		void putSound(MmKit& _to, const int _t, const MmKit& _from, const size_t _track)
+		{
+			const auto tr = trackOf(_t);
+			auto& k = part(_to, tr);
+			k.machines[tr.t] = _from.machines[_track];
+			k.tracks[tr.t].pages = _from.tracks[_track].pages;
+			putSecond(_to, _t, secondOf(_from, static_cast<int>(_track)));
+		}
+
+		// soundMake {k, t, group, seed}: a new sound of a group (Sounds::maker), the same for the same seed.
+		std::optional<MmKit> soundMake(MmKit _k, const In& _in)
+		{
+			const auto& make = deskCore::Sounds<MmKit>::maker();
+			if(!make)
+			{
+				_in.a.error("This engine makes no sounds");
+				return {};
+			}
+			const auto group = _in.a.text("group");
+			putSound(_k, _in.a.integer("t"), make(group, static_cast<uint32_t>(_in.a.integer("seed"))), 0);
+			_in.note = "A new sound (" + group + ") on " + trackName(_in.a.integer("t"));
+			return _k;
+		}
+
+		// soundSet {k, t, data}: a sound the person saved. data: two hex digits a byte: the machine of A and its seven pages, the
+		// machine of B and its seven, B's MIDI page (MmSecond) and the texture (MmTexture).
+		constexpr size_t g_soundBytes = 2 * (1 + 56) + 8 + ed::MmTextureEnd;
+		std::optional<MmKit> soundSet(MmKit _k, const In& _in)
+		{
+			const auto hex = _in.a.text("data");
+			std::vector<uint8_t> v;
+			for(size_t i = 0; i + 1 < hex.size() && v.size() < g_soundBytes; i += 2)
+			{
+				const auto digit = [&](const char _c) { return _c >= '0' && _c <= '9' ? _c - '0' : _c >= 'a' && _c <= 'f' ? _c - 'a' + 10 : 16; };
+				const int high = digit(hex[i]), low = digit(hex[i + 1]);
+				if(high > 7 || low > 15)
+					break;
+				v.push_back(static_cast<uint8_t>(high * 16 + low));
+			}
+			const auto* const a = v.empty() ? nullptr : ed::mmMachine(v[0]);
+			const auto* const b = v.size() < g_soundBytes ? nullptr : ed::mmMachine(v[57]);
+			if(hex.size() != g_soundBytes * 2 || !a || !b || b->fx)
+			{
+				_in.a.error("This is not a saved sound");
+				return {};
+			}
+			auto at = v.begin() + 1;
+			const auto take = [&](auto& _to) { std::copy_n(at, _to.size(), _to.begin()); at += static_cast<std::ptrdiff_t>(_to.size()); };
+			const auto tr = trackOf(_in.a.integer("t"));
+			auto& k = part(_k, tr);
+			k.machines[tr.t] = v[0];
+			for(auto& p : k.tracks[tr.t].pages)
+				take(p);
+			Clipboard::Second second{};
+			second.machine = *at++;
+			second.level = 100;
+			for(auto& p : second.pages)
+				take(p);
+			take(second.values);
+			take(second.texture);
+			putSecond(_k, _in.a.integer("t"), second);
+			_in.note = "Put a saved sound onto " + trackName(_in.a.integer("t"));
 			return _k;
 		}
 
@@ -1411,27 +1586,15 @@ namespace mmDesk
 				m.tracks[k].midi = s.tracks[k].midi;
 			else
 			{
-				m.machines[k] = s.machines[k];
-				m.tracks[k].pages = s.tracks[k].pages;
-				m.levels[k] = s.levels[k];
-				m.routing[k] = s.routing[k];
-				const auto bus = [](const MmKit& _of) { return static_cast<unsigned>((_of.x1cd[1] << 8) | _of.x1cd[2]); };
-				const auto mine = static_cast<unsigned>(3u << (2 * k));
-				const auto word = (bus(m) & ~mine) | (bus(s) & mine);
-				m.x1cd[1] = static_cast<uint8_t>(word >> 8);
-				m.x1cd[2] = static_cast<uint8_t>(word & 0xff);
-				m.assignPage[k] = s.assignPage[k];
-				m.assignDest[k] = s.assignDest[k];
-				m.assignAdd[k] = s.assignAdd[k];
-				m.trigPos[k] = s.trigPos[k];
-				const auto bit = [k](uint8_t& _mine, const uint8_t _stored) { _mine = static_cast<uint8_t>((_mine & ~(1u << k)) | (_stored & (1u << k))); };
-				bit(m.mirrorMask, s.mirrorMask);
-				bit(m.lpfMask, s.lpfMask);
-				bit(m.hpfMask, s.hpfMask);
-				bit(m.portamentoMask, s.portamentoMask);
-				bit(m.legatoAmp, s.legatoAmp);
-				bit(m.legatoFilter, s.legatoFilter);
-				bit(m.legatoLfo, s.legatoLfo);
+				if(ed::mmIsSecond(t))
+					copySecond(m, s, k);
+				else
+					copyTrack(m, s, k);
+				if(ed::mmIsSynth(t) && _k.more.size() == ed::g_mmKitLayers && it->second.more.size() == ed::g_mmKitLayers)
+				{
+					const auto b = trackOf(ed::mmSecondOf(t));
+					copySecond(_k.more[b.layer - 1u], it->second.more[b.layer - 1u], b.t);
+				}
 			}
 			_in.note = trackName(t) + " is back as kit " + std::to_string(_k.position + 1) + " stores it";
 			return _k;
@@ -1441,9 +1604,9 @@ namespace mmDesk
 		std::optional<MmKit> params(MmKit _k, const In& _in)
 		{
 			const auto& values = _in.a.value("values")->asArray();
-			if(values.size() > ed::g_mmAllTracks * 7 * 8 + 6 * 8)
+			if(values.size() > ed::g_mmAllTracks * (15 * 8 + ed::MmTextureEnd) + 6 * 8)
 			{
-				_in.a.error("values: at most 944 (every value of the kit once)");
+				_in.a.error("values: at most 2064 (every value of the kit once)");
 				return {};
 			}
 			for(size_t j = 0; j < values.size(); ++j)
@@ -1456,15 +1619,20 @@ namespace mmDesk
 						return {};
 					return static_cast<int>(a[_i].asNumber());
 				};
-				const auto t = num(0, 0, _k.more.empty() ? 11 : ed::g_mmTrackEnd - 1), pg = num(1, 0, 7), i = num(2, 0, 7), v = num(3, 0, 127);
-				if(!t || !pg || !i || !v || !ed::mmIsSynth(*t) != (*pg == 7))
+				const auto t = num(0, 0, _k.more.empty() ? 11 : ed::g_mmSecondEnd - 1), pg = num(1, 0, ed::g_mmTexturePage), i = num(2, 0, 7), v = num(3, 0, 127);
+				const bool fits = t && pg && (ed::mmIsSynth(*t) ? *pg < 7 : *t < 12 ? *pg == 7 : ed::mmIsSecond(*t) && (*pg < ed::g_mmTexturePage || (i && *i < ed::MmTextureEnd)));
+				if(!fits || !i || !v)
 				{
-					_in.a.error("values[" + std::to_string(j) + "]: expected [t, page (a synth track 0-6, a MIDI track 7), i 0-7, v 0-127]");
+					_in.a.error("values[" + std::to_string(j) + "]: expected [t, page (a synth track 0-6, a MIDI track 7, a sound B 0-8), i 0-7 (page 8: 0-5), v 0-127]");
 					return {};
 				}
 				const auto tr = trackOf(*t);
 				if(tr.midi)
 					_k.tracks[tr.t].midi[static_cast<size_t>(*i)] = static_cast<uint8_t>(*v);
+				else if(*pg == ed::g_mmTexturePage)
+					part(_k, tr).tracks[tr.t].multiEnv[static_cast<size_t>(*i)] = static_cast<uint8_t>(*v);
+				else if(*pg == 7)
+					part(_k, tr).tracks[tr.t].midi[static_cast<size_t>(*i)] = static_cast<uint8_t>(*v);
 				else
 					part(_k, tr).tracks[tr.t].pages[static_cast<size_t>(*pg)][static_cast<size_t>(*i)] = static_cast<uint8_t>(*v);
 			}
@@ -1567,11 +1735,19 @@ namespace mmDesk
 			return _k;
 		}
 
+		// The edits a track's sound B (24-39) takes; its outputs, input and notes are the track's.
+		bool takesSecond(const std::string& _op)
+		{
+			static const std::set<std::string> ops{"level", "param", "legato", "portamento", "machine", "clearSound", "copySound", "pasteSound", "soundPut",
+				"revertTrack", "assign"};
+			return ops.count(_op) != 0;
+		}
+
 		const Edits<MmKit>& kitEdits()
 		{
 			static const Edits<MmKit> edits{{"level", level}, {"route", route}, {"input", input}, {"param", param},
 				{"trigPos", trigPos}, {"legato", legato}, {"portamento", portamento}, {"machine", machine}, {"clearSound", clearSound},
-				{"copySound", copySound}, {"pasteSound", pasteSound}, {"soundPut", soundPut}, {"revertTrack", revertTrack}, {"params", params}, {"assign", assign}, {"multiEnv", multiEnv},
+				{"copySound", copySound}, {"pasteSound", pasteSound}, {"soundPut", soundPut}, {"soundMake", soundMake}, {"soundSet", soundSet}, {"revertTrack", revertTrack}, {"params", params}, {"assign", assign}, {"multiEnv", multiEnv},
 				{"multiTrig", multiTrig}, {"kitName", kitName}};
 			return edits;
 		}
@@ -1632,6 +1808,7 @@ namespace mmDesk
 			{
 				_v.sound.machine = part(*_k, tr).machines[tr.t];
 				_v.sound.pages = part(*_k, tr).tracks[tr.t].pages;
+				_v.sound.second = secondOf(*_k, _t);
 			}
 		}
 
@@ -1723,6 +1900,7 @@ namespace mmDesk
 			{
 				part(*_k, tr).machines[tr.t] = _v.sound.machine;
 				part(*_k, tr).tracks[tr.t].pages = _v.sound.pages;
+				putSecond(*_k, _t, _v.sound.second);
 			}
 		}
 
@@ -1770,7 +1948,10 @@ namespace mmDesk
 				}
 			}
 			if(_k && has(_m, PartSound) && !tr.midi)
+			{
 				assignMachine(part(*_k, tr), tr.t, 1, false, false);	// CLEAR MACHINE: GND-SIN
+				clearSecond(*_k, _t);
+			}
 		}
 
 		using TrackSpec = deskCore::trackParts::Spec<MmPattern, MmKit, Clipboard::Track>;
@@ -1797,7 +1978,7 @@ namespace mmDesk
 			if(!_doc.more.empty() || !(more(_command.find("t")) || more(_command.find("dt"))
 				|| any("rows", [](const Value& _x) { return _x.isObject() ? _x.find("t") : nullptr; }) || any("values", first) || any("to", [](const Value& _x) { return &_x; })))
 				return true;
-			_errors.emplace_back("T7-T16 are there on our own engine only: this one has the Monomachine's six tracks");
+			_errors.emplace_back("T7-T16 and sounds B are there on our own engine only: this one has the Monomachine's six tracks");
 			return false;
 		}
 
@@ -2200,7 +2381,7 @@ namespace mmDesk
 			k.trigPos[t] = MmKit::g_noTrigPos;
 		}
 		for(auto& l : k.more)
-			l = ed::mmBlankLayer(k);
+			l = ed::mmBlankLayer(k, static_cast<size_t>(&l - k.more.data()));
 		return k;
 	}
 
@@ -2512,7 +2693,18 @@ namespace mmDesk
 					_in.a.error("the kit that plays is not read yet");
 					return {};
 				}
-				if(_in.a.has("t") && !ed::mmIsSynth(_in.a.integer("t")) && _op != "param" && _op != "revertTrack")
+				const bool second = _in.a.has("t") && ed::mmIsSecond(_in.a.integer("t"));
+				if(_in.a.has("t") && _in.a.integer("t") >= ed::g_mmTrackEnd && !second)
+				{
+					_in.a.error("t: there is no such track");
+					return {};
+				}
+				if(second && !takesSecond(_op))
+				{
+					_in.a.error("t: a sound B has no " + _op + " of its own");
+					return {};
+				}
+				if(_in.a.has("t") && !second && !ed::mmIsSynth(_in.a.integer("t")) && _op != "param" && _op != "revertTrack")
 				{
 					_in.a.error("t: " + trackName(_in.a.integer("t")) + " is not a synth track");
 					return {};

@@ -376,12 +376,13 @@
 	/* I-003: with FOLLOW PLAYED TRACK on, a note from a MIDI controller (the plug-in's midiIn, never the editor's own
 	   keyboard) on a synth track's channel (base + t inside CHANNEL SPAN) selects that track */
 	function followPlayed(m) {
-		if (!follow || machine?.capabilities?.engine === "hw") return;	/* HW MIDI: the port carries the real machine's own MIDI out */
+		if (!follow || audioDocument?.midiPlays === "track" || machine?.capabilities?.engine === "hw") return;	/* HW MIDI: the port carries the real machine's own MIDI out */
 		for (let t = 0; t < 6; t++) if (trackChannel(t) === m.ch) { V().selectTrack(t); return; }
 	}
 	/* t: one of T7-T16, which have no channel (`ch` null): the message is for that track */
 	const midi = (b, key, t) => send(Object.assign({ op: "midi", b }, t != null ? { t } : {}), key ? { key } : {});
 	const more = t => t >= 12 ? t : null;
+	let selectedTold = null;	/* the track a MIDI keyboard plays, as the plug-in knows it */
 	let first = null;	/* the on-screen key that started a recording (First hit starts) */
 	let held = null;
 	function noteOff() { if (held) { midi([0x80 | held.ch, held.n, 0], undefined, held.t); held = null; } }
@@ -509,6 +510,17 @@
 		hear(pitch, on) { send(on ? { op: "noteOn", t: 0, vel: 102, pitch } : { op: "noteOff", t: 0, pitch }); },
 		starters() { return catalogue?.starters || []; },
 		sounds() { return catalogue?.sounds || []; },
+		/* the plug-in's file of the person's sounds; the browser version has none (localStorage keeps them there) */
+		keepSounds(all) {
+			if (window.MDMM_WEB) return false;
+			send(Object.assign({ op: "sounds" }, all || {}), { onResult: r => { if (!r.ok && all) V().toast(r.errors[0]); } });
+			return true;
+		},
+		selected(t) {
+			if (window.MDMM_WEB || t === selectedTold || audioDocument?.midiPlays == null) return;
+			selectedTold = t;
+			send({ op: "keysTrack", t }, { key: "keysTrack" });
+		},
 		soundValues(t) { return MmConvert.partOf(kitNow() || {}, t)?.tracks?.[MmConvert.placeIn(t)]?.pages.slice(0, 7).flat(); },
 		working() { return docs().workingKit?.doc; },
 		kitMark() { return JSON.stringify(docs().workingKit?.doc); },
@@ -759,6 +771,7 @@
 		v.setAudioEntry(false);
 		v.setEng("loading");
 		send({ op: "audio" });
+		window.MMHost.keepSounds();
 		Bridge.ready();
 	}
 
@@ -810,8 +823,8 @@
 		else if (m.type === "autoReceive") { autoReceive = !!m.on; V().setAutoReceive(autoReceive, machine?.capabilities?.engine === "hw"); }
 		else if (m.type === "hostDump") { log("hostDump: " + m.text); V().toast(m.text); }
 		/* I-002, B-062: the notes a MIDI keyboard holds light the Perform keyboard's keys, those on a channel the machine
-		   plays (playedChannels) */
-		else if (m.type === "midiHeld") { const chs = playedChannels(); V().setMidiHeld((m.notes || []).filter(n => chs.has(n.ch)).map(n => n.note)); }
+		   plays (playedChannels) or played on a track itself (t: the browser version) */
+		else if (m.type === "midiHeld") { const chs = playedChannels(); V().setMidiHeld((m.notes || []).filter(n => n.t != null || audioDocument?.midiPlays === "track" || chs.has(n.ch)).map(n => n.note)); }
 		/* 0.8: the MIDI monitor's counts (midiStats): the AUDIO / MIDI panel's Monitor row (WP4) */
 		else if (m.type === "midiStats") V().audioStats(m);
 		else if (m.type === "lcd") { lcdBits = Uint8Array.from(atob(m.bits || ""), c => c.charCodeAt(0)); showLcd(); }
@@ -819,7 +832,8 @@
 		else if (m.type === "solo") onSolo(m);
 		else if (m.type === "catalogue") onCatalogue(m.doc);
 		else if (m.type === "reset") onReset();
-		else if (m.type === "audio") { audioDocument = m.doc; V().setAudioEntry(!!(audioDocument && audioDocument.standalone)); V().redrawAudio(); }
+		else if (m.type === "sounds") V().setSounds(m);
+		else if (m.type === "audio") { audioDocument = m.doc; window.MMHost.selected(V().asgT()); V().setAudioEntry(!!(audioDocument && audioDocument.standalone)); V().redrawAudio(); }
 		else if (m.type === "audioLevel") V().audioLevel(m.in);
 		else if (m.type === "openAudio") V().openAudio();
 		else if (m.type === "files" || m.type === "fileMenu") Files.message(m);

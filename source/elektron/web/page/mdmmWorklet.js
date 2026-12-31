@@ -6,6 +6,10 @@ const QUANTA_PER_TAKE = 3;	/* the machine's facts go to the desk about every 9 m
    this scope and its thread, so each waits until all have their part and takes it at its next quantum, which is the same one. */
 const together = new Map();
 const LOAD_MS = 1000, LOAD_PART_MS = 100;
+/* The time this thread worked, for both machines of a page: every GUARD_MS each hears the share, and near all of it plays fewer
+   voices (Monomachine::setLoad) before the sound breaks up. */
+const GUARD_MS = 50;
+const thread = { busy: 0, from: 0, share: 0, n: 0 };
 
 registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 	constructor({ processorOptions: o }) {
@@ -95,6 +99,9 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 	measure(t0) {
 		const l = this.load, now = Date.now();
 		l.busy += now - t0; l.part += now - t0;
+		thread.busy += now - t0;
+		if (now - thread.from >= GUARD_MS) { thread.share = now - thread.from < 4 * GUARD_MS ? thread.busy / (now - thread.from) : 0; thread.busy = 0; thread.from = now; thread.n++; }
+		if (this.guarded !== thread.n) { this.guarded = thread.n; this.m._mdmm_machine_load(thread.share); }
 		if (now - l.partFrom >= LOAD_PART_MS) { l.worst = Math.max(l.worst, l.part / (now - l.partFrom)); l.part = 0; l.partFrom = now; }
 		if (now - l.from < LOAD_MS) return;
 		this.port.postMessage({ load: l.busy / (now - l.from), worst: Math.min(1, l.worst) });

@@ -1198,6 +1198,7 @@ namespace fna
             m_stash->retire(ins.slot);
             ins.slot = std::move(wrapped);
             if(track && kind == mix::kindInsertAmpEnv) static_cast<mix::AmpEnvInsert*>(ins.slot->model(0))->setFeed(&m_feed, uint16_t(ownerTrack(index)));   // 11c: the trigs of the list's track
+            if(track && kind == mix::kindInsertWorn) static_cast<mix::Worn*>(ins.slot->model(0))->setFeed(&m_feed, uint16_t(ownerTrack(index)));   // Worn: each note of the track starts differently
             if(track) m_trackInsertUsed[index] = 1; else m_busInsertUsed[index] = 1;
             ins.kind = kind;
             ins.shadow = ParamShadow{};

@@ -272,7 +272,16 @@ namespace
 	void machines()
 	{
 		std::puts("machines and commands");
-		check(ed::mmMachines().size() == 22, "22 machines in OS 1.32B");
+		const auto own = std::count_if(ed::mmMachines().begin(), ed::mmMachines().end(), [](const auto& _m) { return _m.own; });
+		check(ed::mmMachines().size() == 23 && own == 1, "22 machines in OS 1.32B and one of our own");
+		{
+			ed::MmKit k;
+			ed::mmAddLayers(k);
+			k.more[0].machines[0] = ed::g_mmRecPlay;
+			const auto t7 = ed::validate(k).size();
+			k.machines[0] = ed::g_mmRecPlay;
+			check(ed::validate(k).size() == t7 + 1, "REC-PLAY plays on T7, not on T1, which goes to a Monomachine");
+		}
 		check(ed::mmParamName(4, 0, 4) == "SUBX" && ed::mmParamName(4, 0, 3).empty(), "SWAVE-SAW's slot 5 is SUBX, slot 4 unused (firmware screen)");
 		check(ed::mmParamName(2, 0, 1) == "RED", "GND-NOIS: ST RED STON (firmware screen, not the manual's order)");
 		check(ed::mmParamName(0, 7, 0) == "LEN", "the MIDI page starts with LEN");
@@ -357,7 +366,7 @@ namespace
 	{
 		const auto plain = _encode(_doc);
 		ed::mmAddLayers(_doc);
-		check(_doc.more.size() == ed::g_mmLayers && !ed::mmUsesLayers(_doc), _what);
+		check(_doc.more.size() == ed::mmLayersIn(_doc) && !ed::mmUsesLayers(_doc), _what);
 		check(ed::validate(_doc).empty(), "blank layers are valid");
 		check(_encode(_doc) == plain, "blank layers: the message is the machine's own dump");
 		const auto read = _decode(plain);
@@ -406,7 +415,27 @@ namespace
 		k.more[1].levels[2] = 3;
 		const auto raw = ed::mmKitRawAll(k);
 		const auto fromRaw = ed::mmKitFromRawAll(raw, k.position);
-		check(raw.size() == 3 * ed::MmKit::g_rawSize && fromRaw && ed::mmKitRawAll(*fromRaw) == raw, "a kit's bytes with its layers");
+		check(raw.size() == 6 * ed::MmKit::g_rawSize && fromRaw && ed::mmKitRawAll(*fromRaw) == raw, "a kit's bytes with its layers");
+		// a track's second sound, B
+		check(ed::mmSecondOf(0) == 24 && ed::mmSecondOf(21) == 39 && ed::mmFirstOf(30) == 12 && ed::mmIsSecond(24) && !ed::mmIsSecond(23)
+			&& !ed::mmIsSynth(24) && ed::mmLayerOf(24) == 2 && ed::mmLayerOf(39) == 4 && ed::mmLayerTrack(39) == 3, "sounds B: 24-39");
+		auto before = k;
+		before.trigPos[0] = 5;
+		before.more.clear();
+		layersOf<ed::MmKit>(before, "a kit's sounds B", ed::encodeMmKitAll, ed::decodeMmKitAll, ed::mmKitToJson, ed::mmKitFromJson, +[](ed::MmKit& _k)
+		{
+			_k.more[4].machines[3] = 4;
+			_k.more[2].tracks[0].midi[ed::MmSecondBlend] = 90;
+		});
+		auto two = raw;
+		two.resize(3 * ed::MmKit::g_rawSize);
+		const auto old = ed::mmKitFromRawAll(two, k.position);
+		check(old && *old == k, "a kit's bytes from before the sounds B");
+		const auto json = ed::mmKitToJson(k);
+		check(json.find("more")->asArray().size() == 2, "a kit without a sound B is written as before");
+		auto b = k;
+		b.more[2].levels[0] = 90;
+		check(ed::mmKitToJson(b).find("more")->asArray().size() == 5, "and with one all five layers");
 		ed::MmSong s;
 		s.rows[0].bytes = {3, 0, 1, 0, 5, 1, 0, 16, 0, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff};
 		s.rows[1].bytes[0] = ed::MmSong::g_end;

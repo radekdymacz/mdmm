@@ -36,6 +36,9 @@
      waiting(), sendNow()             HW MIDI: how many messages wait for the machine's SYSEX RECV, and the
                                       person says it is there (the pattern field's SEND n dialog)
      sounds()                         the machine's finished sounds: {name, kind, from, machine} each (deskSounds.js)
+     keepSounds(all)                  the person's own sounds, for the plug-in's file ({user, fav, gone, goneFav}; without: read it), which
+                                      comes back through MMView.setSounds; false: there is no file, the browser keeps them
+     selected(t)                      the synth track the page has selected, after every drawing (a MIDI keyboard plays it)
      soundValues(t)                   track t's 56 values as the kit document has them, page by page
      playKey(note), keyUp(), joy(xy)  the keyboard (a key pressed, the keys let go) and the joystick
      noteOn(t, pitch, vel),           the home row, the piano roll's and the transpose keyboard's keys: the

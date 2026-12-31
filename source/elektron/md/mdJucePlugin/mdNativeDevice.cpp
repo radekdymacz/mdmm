@@ -1,5 +1,7 @@
 #include "mdNativeDevice.h"
 
+#include "mdKeyTrack.h"
+
 #include "nativeMachinedrum.h"
 #include "nativeMonomachine.h"
 
@@ -95,7 +97,7 @@ namespace mdJucePlugin
 				if(_command.a == Play)
 					m_machine.play();
 				else if(_command.a == Stop)
-					m_machine.stop();
+					stopKey();
 				else
 					press(_command);
 				return true;
@@ -103,6 +105,9 @@ namespace mdJucePlugin
 
 		protected:
 			virtual void press(const synthLib::DeviceCommand& _command) = 0;
+			virtual void stopKey() { m_machine.stop(); }
+			// A message of a MIDI keyboard or the host, not of the editor: true when the machine took it another way.
+			virtual bool takeKeys(const synthLib::SMidiEvent&, uint32_t) { return false; }
 			// After every block (and a new content): what the editor reads without the device lock.
 			virtual void publish() = 0;
 
@@ -120,7 +125,7 @@ namespace mdJucePlugin
 			{
 				if(!_ev.sysex.empty())
 					m_machine.receive(_ev.sysex.data(), _ev.sysex.size(), _offset);
-				else if(_ev.a >= 0x80)
+				else if(_ev.a >= 0x80 && (_ev.source == synthLib::MidiEventSource::Editor || !takeKeys(_ev, _offset)))
 				{
 					const std::array<uint8_t, 3> m{_ev.a, _ev.b, _ev.c};
 					const auto status = _ev.a & 0xf0;
@@ -322,7 +327,46 @@ namespace mdJucePlugin
 				return _page < pages.size() && _index < pages[_page].size() ? pages[_page][_index] : uint8_t{0};
 			}
 
+			void setLoad(const double _share) override { m_machine.setLoad(_share); }
+			void setKeysTrack(const int _track) override { m_keys.select(_track); }
+
+			void releaseKeys() override
+			{
+				Keys to{m_machine, 0};
+				m_keys.release(to);
+			}
+
 		private:
+			// where KeyTrack's messages go
+			struct Keys
+			{
+				mdNative::Monomachine& machine;
+				uint32_t offset;
+
+				void byChannel(const uint8_t _status, const uint8_t _a, const uint8_t _b) const
+				{
+					const std::array<uint8_t, 3> m{_status, _a, _b};
+					const auto kind = _status & 0xf0;
+					machine.receive(m.data(), kind == 0xc0 || kind == 0xd0 ? 2 : 3, offset);
+				}
+				void byTrack(const int _track, const uint8_t _status, const uint8_t _a, const uint8_t _b) const
+				{
+					const auto m = elektronData::mmChannelFor(static_cast<uint8_t>(elektronData::mmTrackAt(_track)), _status, _a, _b);
+					machine.receive(m.data(), m.size(), offset);
+				}
+			};
+
+			bool takeKeys(const synthLib::SMidiEvent& _ev, const uint32_t _offset) override
+			{
+				if(_ev.a >= 0xf0)
+					return false;	// the clock and the transport
+				Keys to{m_machine, _offset};
+				m_keys.take(to, _ev.a, _ev.b, _ev.c);
+				return true;
+			}
+
+			void stopKey() override { m_machine.stopKey(); }
+
 			void press(const synthLib::DeviceCommand& _command) override
 			{
 				constexpr auto tracks = static_cast<uint32_t>(g_keyTracks);
@@ -403,6 +447,7 @@ namespace mdJucePlugin
 			static constexpr size_t g_kitOffset = 5;	// md::MmTelemetry: [0] the kit number, [5..] the kit and its layers
 
 			std::shared_ptr<md::MmTelemetry> m_telemetry = std::make_shared<md::MmTelemetry>();
+			KeyTrack m_keys;
 			bool m_recv = false, m_wavesOpen = false;
 			uint32_t m_kitVersion = 0;
 			int m_kit = -1;

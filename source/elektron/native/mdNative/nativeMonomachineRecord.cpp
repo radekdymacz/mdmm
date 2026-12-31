@@ -170,6 +170,13 @@ namespace mdNative
 	}
 
 	// Before the key is counted as held (or let go).
+	// A chord that only the keys had voices for was recorded: the kit gets the VOICES, so the pattern plays it as it was played.
+	void Monomachine::keepChords(const size_t _track)
+	{
+		if(!m_poly && _track == m_keys && playsChords(_track) && !hasVoices(_track))
+			onNrpn(static_cast<uint8_t>(g_second + _track), static_cast<uint8_t>(g_nrpnMidi + ed::MmSecondVoices), static_cast<uint8_t>(m_voices[_track].size() - 1));
+	}
+
 	void Monomachine::recordNote(const size_t _track, const uint8_t _note, const bool _down)
 	{
 		auto held = m_held[_track];
@@ -187,6 +194,8 @@ namespace mdNative
 				last.step = static_cast<uint8_t>(m_stepCursor % lengthOf(p));
 				moveStep(1);
 			}
+			if(chord)
+				keepChords(_track);
 			writeNote(p, _track % 6, last.step, _note, chord);
 			writeRecorded(_track);
 			return;
@@ -195,6 +204,8 @@ namespace mdNative
 		if(_down)
 		{
 			const bool chord = held.any() && last.step < Pattern::g_steps && last.at == place.at;
+			if(chord)
+				keepChords(_track);
 			writeNote(part(m_patterns[place.pattern], _track), _track % 6, place.step, _note, chord);
 			last = place;
 			recorded(_track, place);
@@ -287,17 +298,23 @@ namespace mdNative
 		const auto& p = m_patterns[m_pattern];
 		const auto start = std::min(m_part.start, Pattern::g_steps - 1);
 		const auto length = std::clamp<size_t>(m_part.length ? m_part.length : p.length, 1, Pattern::g_steps - start);
-		for(size_t t = 0; t < g_tracks; ++t)
+		for(size_t t = 0; t < g_places; ++t)
 		{
 			if(m_source[t] != _track)
 				continue;
-			m_session->clearStepTrigs(t);
-			m_session->clearStepLocks(t);
-			writeTrack(p, t, start, length);
-			writeLocks(p, t, start, length);
-			for(const auto& r : m_recorded)
-				if(r.track == _track && r.place.pattern == m_pattern && r.place.step >= start && r.place.step < start + length)
-					m_session->setPatternStep(t, r.place.step - start, false);
+			for(const auto to : {t, g_places + t})
+			{
+				if(to != t && !secondPlays(m_kit, _track))
+					break;
+				m_session->clearStepTrigs(to);
+				m_session->clearStepLocks(to);
+				writeTrack(p, to, start, length);
+				if(to == t)
+					writeLocks(p, t, start, length);
+				for(const auto& r : m_recorded)
+					if(r.track == _track && r.place.pattern == m_pattern && r.place.step >= start && r.place.step < start + length)
+						m_session->setPatternStep(to, r.place.step - start, false);
+			}
 		}
 	}
 }

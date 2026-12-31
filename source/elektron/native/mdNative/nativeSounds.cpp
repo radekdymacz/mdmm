@@ -3,6 +3,7 @@
 #include "nativeMachinedrum.h"
 #include "nativeMonomachine.h"
 #include "nativeOriginalContent.h"
+#include "nativePresets.h"
 #include "nativeSoundLoudness.h"
 
 #include "fnaOriginalSamples.h"
@@ -50,7 +51,7 @@ namespace mdNative
 		constexpr Word g_synths[] = {{"GND-SIN", "sine", "Sine"}, {"GND-NOIS", "sine", "Noise"}, {"SID-6581", "chip", "SID chip"}, {"SWAVE-SAW", "saw", "Saw"},
 			{"SWAVE-PULS", "saw", "Pulse"}, {"SWAVE-ENS", "saw", "Ensemble"}, {"DPRO-WAVE", "digital", "Digital wave"}, {"DPRO-BBOX", "drums", "Beatbox"},
 			{"DPRO-DDRW", "digital", "Two digital waves"}, {"DPRO-DENS", "digital", "Digital ensemble"}, {"FM+STAT", "fm", "FM static"},
-			{"FM+PAR", "fm", "FM parallel"}, {"FM+DYN", "fm", "FM dynamic"}, {"VO-6", "voice", "Voice"}};
+			{"FM+PAR", "fm", "FM parallel"}, {"FM+DYN", "fm", "FM dynamic"}, {"VO-6", "voice", "Voice"}, {"REC-PLAY", "digital", "Recording"}};
 
 		// tracks of the original Monomachine kits that stay nearly silent with their VOL all the way up, also on a long note
 		constexpr const char* g_tooQuiet[] = {"FACTORY 5", "MULTI BBOX 4", "SPEIS 6", "FREEJAZZ 2", "BROKEN 1", "MULTI MONO 2", "HORNYACID 4"};
@@ -209,6 +210,12 @@ namespace mdNative
 			}
 		}
 		balance(l.sounds, dB);
+		// the instruments with two sounds, by group
+		for(auto& p : presets())
+		{
+			l.sounds.push_back({p.name, p.group, p.machines, ed::mmMachine(p.kit.machines[0])->name, l.kits.size(), 0, p.kit.tracks[0].pages[g_mmAmp][g_mmVol]});
+			l.kits.push_back(std::move(p.kit));
+		}
 		return l;
 	}
 
@@ -216,5 +223,6 @@ namespace mdNative
 	{
 		deskCore::Sounds<ed::MdKit>::provide(machinedrumSounds);
 		deskCore::Sounds<ed::MmKit>::provide(monomachineSounds);
+		deskCore::Sounds<ed::MmKit>::provideMaker([](const std::string& _group, const uint32_t _seed) { return makePreset(_group, _seed).kit; });
 	}
 }

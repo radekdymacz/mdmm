@@ -538,8 +538,8 @@
             "$ref": "#/$defs/kit"
           },
           "minItems": 2,
-          "maxItems": 2,
-          "description": "tracks 7-16 of our own engine, six and four (the last two of the second not used); not there: six tracks (mmLayers.h)"
+          "maxItems": 5,
+          "description": "tracks 7-16 of our own engine, six and four (the last two of the second not used), and behind them, when a track has a sound B, those of tracks 1-16; not there: six tracks (mmLayers.h)"
         },
         "version": {
           "const": 2
@@ -3306,6 +3306,47 @@
         },
         {
           "type": "object",
+          "description": "The sounds the person saved for our own engine, as the file of all projects holds them (mdSoundsFile.h): the answer to the sounds command.",
+          "required": ["type", "user", "fav"],
+          "properties": {
+            "type": {
+              "const": "sounds"
+            },
+            "schema": {
+              "const": "mm-desk/sounds"
+            },
+            "version": {
+              "const": 1
+            },
+            "user": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "group", "data"],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "group": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "string",
+                    "description": "256 hex digits, as soundSet takes them"
+                  }
+                }
+              }
+            },
+            "fav": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
           "description": "I-070: dumps from the host's MIDI in that AUTO RECEIVE sent to the machine (SYSEX RECV), when that job is over: ok false when not all of them went; text for a toast.",
           "required": ["type", "ok", "text"],
           "properties": {
@@ -3565,7 +3606,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             },
             "v": {
               "type": "integer",
@@ -3649,7 +3690,7 @@
         },
         {
           "type": "object",
-          "description": "core: a kit value: a synth track's page 0-6 (SYN AMP FLT EFX LF1 LF2 LF3), a MIDI track's MIDI page (7)",
+          "description": "core: a kit value: a synth track's page 0-6 (SYN AMP FLT EFX LF1 LF2 LF3), a MIDI track's MIDI page (7); a sound B's page 7: on, BLEND, its movement and speed, DRIVE, WIDE, SPACE; its page 8: NOISE, the noise's kind (0-7), BREATHE, RATE, VARY, WEAR",
           "required": ["op", "k", "t", "i", "v"],
           "properties": {
             "op": {
@@ -3673,12 +3714,12 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             },
             "page": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 7
+              "maximum": 8
             },
             "i": {
               "type": "integer",
@@ -3762,7 +3803,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             },
             "env": {
               "type": "string",
@@ -3800,7 +3841,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             },
             "v": {
               "type": "string",
@@ -4981,7 +5022,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             },
             "model": {
               "type": "integer",
@@ -5020,7 +5061,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             }
           },
           "additionalProperties": false
@@ -5051,7 +5092,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             }
           },
           "additionalProperties": false
@@ -5082,7 +5123,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             }
           },
           "additionalProperties": false
@@ -5113,12 +5154,86 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             },
             "n": {
               "type": "integer",
               "minimum": 0,
               "maximum": 1023
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "core: a new sound of a group (pads, brass, plucks, keys, organs, leads, bass) onto a track, both its sounds and the texture; the same for the same seed",
+          "required": ["op", "k", "t", "group", "seed"],
+          "properties": {
+            "op": {
+              "const": "soundMake"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "k": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 127
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 21
+            },
+            "group": {
+              "type": "string",
+              "enum": ["pads", "brass", "plucks", "keys", "organs", "leads", "bass"]
+            },
+            "seed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "core: a saved sound onto a track: machine and seven pages of A, of B, B's MIDI page and the texture, two hex digits each",
+          "required": ["op", "k", "t", "data"],
+          "properties": {
+            "op": {
+              "const": "soundSet"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "k": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 127
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 21
+            },
+            "data": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -5196,7 +5311,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             }
           },
           "additionalProperties": false
@@ -5256,7 +5371,7 @@
             "t": {
               "type": "integer",
               "minimum": 0,
-              "maximum": 21
+              "maximum": 39
             },
             "src": {
               "type": "integer",
@@ -7517,7 +7632,7 @@
             },
             "t": {
               "type": "integer",
-              "minimum": 12,
+              "minimum": 0,
               "maximum": 21
             }
           },
@@ -7995,7 +8110,7 @@
             },
             "set": {
               "type": "string",
-              "enum": ["driver", "output", "input", "mute", "outputChannel", "sampleRate", "bufferSize", "midiInput", "midiOutput"]
+              "enum": ["driver", "output", "input", "mute", "outputChannel", "sampleRate", "bufferSize", "midiInput", "midiOutput", "midiPlays"]
             },
             "do": {
               "type": "string",
@@ -8016,6 +8131,69 @@
               "type": "number",
               "minimum": 0,
               "maximum": 1000000
+            },
+            "plays": {
+              "type": "string",
+              "enum": ["track", "channel"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the synth track the page has selected (0-5, T7-T16 as 12-21): with midiPlays track a MIDI keyboard plays it",
+          "required": ["op", "t"],
+          "properties": {
+            "op": {
+              "const": "keysTrack"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 21
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the sounds the person saved, in one file for every project: without user only read; user ({name, group, data} each) and fav (names) are added to what the file holds, so two windows do not lose each other's; gone (data) and goneFav (names) go out of it. A sounds message with all of them follows",
+          "required": ["op"],
+          "properties": {
+            "op": {
+              "const": "sounds"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "user": {
+              "type": "array"
+            },
+            "fav": {
+              "type": "array"
+            },
+            "gone": {
+              "type": "array"
+            },
+            "goneFav": {
+              "type": "array"
             }
           },
           "additionalProperties": false

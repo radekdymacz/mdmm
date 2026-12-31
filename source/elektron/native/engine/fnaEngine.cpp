@@ -83,7 +83,7 @@ namespace fna
         }
         reinit(m_analysisMdTrackBlock);
         reinit(m_srcNoise);
-        m_trackRest.fill(0); m_restQuiet.fill(0); m_restZeroRun.fill(0); m_chainQuiet.fill(0); m_chainRest.fill(0); m_restCount = 0; m_restSkipped = 0;
+        m_drop.fill({}); m_trackRest.fill(0); m_restQuiet.fill(0); m_restZeroRun.fill(0); m_chainQuiet.fill(0); m_chainRest.fill(0); m_restCount = 0; m_restSkipped = 0;
         m_analysisMdTrackBlockPrepared = false;
         resetLiveState();
         reinit(m_fxLive); reinit(m_fxPost); reinit(m_fxPunch); reinit(m_fxShadow);

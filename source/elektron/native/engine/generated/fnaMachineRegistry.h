@@ -4,7 +4,7 @@
 // checked against the candidate's own constant, every Monomachine id and name against MmMachineCandidate, at compile time.
 
 	inline constexpr const char* schemaVersion = "fna.machines/1";
-	inline constexpr size_t rowCount = 126;
+	inline constexpr size_t rowCount = 127;
 	namespace keys
 	{
 		inline constexpr const char* const MdGndSinCandidate[] = {"PTCH", "DEC", "RAMP", "RDEC"};
@@ -88,6 +88,7 @@
 		inline constexpr const char* const MdMmFxRingmodCandidate[] = {"WAVE", "EXT", "-", "MIX", "-", "-", "-", "INP"};
 		inline constexpr const char* const MdMmFxPhaserCandidate[] = {"CNTR", "DEP", "SPD", "MIX", "FB", "WID", "-", "INP"};
 		inline constexpr const char* const MdMmFxFlangerCandidate[] = {"DEL", "DEP", "SPD", "MIX", "FB", "WID", "-", "INP"};
+		inline constexpr const char* const MdMmRecPlayCandidate[] = {"REC", "STRT", "RAND", "LOOP", "KEY", "REV", "-", "TUNE"};
 		inline constexpr const char* const MdMiVaCandidate[] = {"PTCH", "DEC", "HARM", "TIMB", "MORP", "ATT", "FINE", "LVL"};
 		inline constexpr const char* const MdMiVcfCandidate[] = {"PTCH", "DEC", "HARM", "TIMB", "MORP", "ACC", "FINE", "LVL"};
 		inline constexpr const char* const MdMiPdCandidate[] = {"PTCH", "DEC", "HARM", "TIMB", "MORP", "ACC", "FINE", "LVL"};
@@ -216,6 +217,7 @@
 		{MachineType::MdMmFxRingmodCandidate, 83, "FX-RINGMOD", 8, false, "mm-fx-ringmod", "MM-FX-RINGMOD", node::Family::Mm, node::Kind::AudioFx, node::Provenance::RecoveredMm, keys::MdMmFxRingmodCandidate, 8, "MM-FX-REVIEW.md"},
 		{MachineType::MdMmFxPhaserCandidate, 84, "FX-PHASER", 8, false, "mm-fx-phaser", "MM-FX-PHASER", node::Family::Mm, node::Kind::AudioFx, node::Provenance::RecoveredMm, keys::MdMmFxPhaserCandidate, 8, "MM-FX-REVIEW.md"},
 		{MachineType::MdMmFxFlangerCandidate, 85, "FX-FLANGER", 8, false, "mm-fx-flanger", "MM-FX-FLANGER", node::Family::Mm, node::Kind::AudioFx, node::Provenance::RecoveredMm, keys::MdMmFxFlangerCandidate, 8, "MM-FX-REVIEW.md"},
+		{MachineType::MdMmRecPlayCandidate, 86, "REC-PLAY", 8, false, "mm-rec-play", "MM-REC-PLAY", node::Family::Mm, node::Kind::Generator, node::Provenance::Own, keys::MdMmRecPlayCandidate, 8, ""},	// mdmm: added by hand, not in machines.json yet
 		{MachineType::MdMiVaCandidate, 128, "MI-VA", 8, false, "mi-va", "MI-VA", node::Family::Mi, node::Kind::Generator, node::Provenance::ThirdPartyMit, keys::MdMiVaCandidate, 8, "MD-MI-VA.md"},
 		{MachineType::MdMiVcfCandidate, 129, "MI-VCF", 8, false, "mi-vcf", "MI-VCF", node::Family::Mi, node::Kind::Generator, node::Provenance::ThirdPartyMit, keys::MdMiVcfCandidate, 8, "MACHINES.md"},
 		{MachineType::MdMiPdCandidate, 130, "MI-PD", 8, false, "mi-pd", "MI-PD", node::Family::Mi, node::Kind::Generator, node::Provenance::ThirdPartyMit, keys::MdMiPdCandidate, 8, "MACHINES.md"},
@@ -379,6 +381,9 @@
 	static_assert(MmMachineCandidate::parameterCount == 8, "mm-fx-flanger: knob count");
 	static_assert(MmMachineCandidate::abiId(MmMachineCandidate::Kind(21)) == 85 && mmMachineOf(MmMachineCandidate::Kind(21)) == MachineType::MdMmFxFlangerCandidate, "mm-fx-flanger: Monomachine id");
 	static_assert(sameText(MmMachineCandidate::name(MmMachineCandidate::Kind(21)), "FX-FLANGER"), "mm-fx-flanger: Monomachine name");
+	static_assert(MmMachineCandidate::parameterCount == 8, "mm-rec-play: knob count");
+	static_assert(MmMachineCandidate::abiId(MmMachineCandidate::Kind(22)) == 86 && mmMachineOf(MmMachineCandidate::Kind(22)) == MachineType::MdMmRecPlayCandidate, "mm-rec-play: Monomachine id");
+	static_assert(sameText(MmMachineCandidate::name(MmMachineCandidate::Kind(22)), "REC-PLAY"), "mm-rec-play: Monomachine name");
 	static_assert(MiVaCandidate::parameterCount == 8, "mi-va: knob count");
 	static_assert(MiVcfCandidate::parameterCount == 8, "mi-vcf: knob count");
 	static_assert(MiPdCandidate::parameterCount == 8, "mi-pd: knob count");

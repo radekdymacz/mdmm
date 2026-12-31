@@ -15,6 +15,7 @@
 	document.addEventListener("DOMContentLoaded", () => { if (resized) dispatchEvent(new Event("resize")); });
 
 	const W = window.MDMM_WEB, RATE = 44100, STEP_MS = 16;
+	const LATENCY = .02;	/* seconds of sound in hand: "interactive" is a few ms on a Mac, and one block that takes longer (six keys at once) is a crackle */
 	const enc = new TextEncoder(), dec = new TextDecoder();
 	const KIND = { midi: 77, state: 83, setState: 83, getState: 71, started: 82 };	/* webWire.h */
 	const OUT = { page: 74, script: 72, machine: 68, file: 70 };					/* webDesk.h */
@@ -113,22 +114,26 @@
 	   still and the machine goes by the page's clock (ticks), unheard; the editor is there and works */
 	async function start() {
 		const shared = P && P.sound(RATE);
-		ctx = shared ? shared.ctx : new AudioContext({ sampleRate: RATE, latencyHint: "interactive" });
-		if (!ctx.audioWorklet) throw new Error("This browser gives a page no audio worklet here. Chrome, Edge, Firefox or Safari 14.1 and later have it, on a page opened from a file or over https.");
+		ctx = shared ? shared.ctx : new AudioContext({ sampleRate: RATE, latencyHint: LATENCY });
+		if (!ctx.audioWorklet && shared) throw new Error("This browser gives a page no audio worklet here. Chrome, Edge, Firefox or Safari 14.1 and later have it, on a page opened from a file or over https.");
 		ctx.addEventListener("statechange", () => {
 			if (ctx.state === "running") { heard = true; if (waiting) begin(); } else if (heard) ctx.resume().catch(() => { });
 			audioChanged();
 		});
 		heard = ctx.state === "running";
-		await (shared ? shared.ready : addWorklet(W.worklet()));
+		let here = null;
+		if (shared) await shared.ready;
+		else try { await addWorklet(W.worklet()); } catch (e) { console.warn("[desk] no audio worklet, the machine runs in the page: " + e.message); here = inPage(W.worklet()); }
 		const wasm = await wasmBytes, original = await originalBytes;
 		const options = { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm, original, mono: W.mono } };
-		node = P ? P.node(options) : new AudioWorkletNode(ctx, "mdmm-machine", options);
+		node = P ? P.node(options) : here ? here("mdmm-machine", options) : new AudioWorkletNode(ctx, "mdmm-machine", options);
 		node.port.onmessage = onMachine;
 		node.onprocessorerror = () => fail("The sound engine stopped. Load the page again: your work up to the last save is kept.");
 		if (Keep.state) toMachine([withKind(KIND.setState, Keep.state)]);
 		setGain();
-		node.connect(shared ? shared.out : ctx.destination);
+		let out = shared ? shared.out : ctx.destination;
+		if (!shared && !here) { out = new AudioWorkletNode(ctx, "mdmm-limit", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); out.connect(ctx.destination); }	/* many chords at once can go over full scale */
+		node.connect(out);
 		started = true; tickAt = performance.now();
 		tellFiles();
 		page({ type: "audio", doc: audioDoc() });
@@ -154,6 +159,29 @@
 		try { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
 		catch (_) { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); }
 	}
+	/* A viewer that refuses every worklet script (the file previews of some apps): the same machine on the page's own thread, with more
+	   latency, and a busy page can be heard. The script goes in as one of the page's own, which such a viewer does run. */
+	function inPage(code) {
+		const kinds = {}, el = document.createElement("script");
+		class Processor { constructor() { const c = new MessageChannel(); this.port = c.port1; this.far = c.port2; } }
+		window.__mdmmInPage = [Processor, (name, type) => { kinds[name] = type; }, ctx.sampleRate];
+		el.textContent = `(function (AudioWorkletProcessor, registerProcessor, sampleRate) {${code}\n})(...window.__mdmmInPage);`;
+		document.head.append(el); el.remove(); delete window.__mdmmInPage;
+		if (!kinds["mdmm-machine"]) throw new Error("This viewer runs no sound engine. Open the page in Chrome.");
+		return (name, options) => {
+			const SIZE = 1024, QUANTUM = 128, p = new kinds[name](options), n = ctx.createScriptProcessor(SIZE, 2, 2);
+			const inputs = [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]], outputs = [[new Float32Array(QUANTUM), new Float32Array(QUANTUM)]];
+			n.onaudioprocess = e => {
+				for (let at = 0; at < SIZE; at += QUANTUM) {
+					for (let c = 0; c < 2; c++) inputs[0][c].set(e.inputBuffer.getChannelData(c).subarray(at, at + QUANTUM));
+					p.process(inputs, outputs);
+					for (let c = 0; c < 2; c++) e.outputBuffer.getChannelData(c).set(outputs[0][c], at);
+				}
+			};
+			n.port = p.far;
+			return n;
+		};
+	}
 	const withKind = (kind, bytes) => { const p = new Uint8Array(bytes.length + 1); p[0] = kind; p.set(bytes, 1); return p; };
 
 	/* ---------- the AUDIO / MIDI panel's document (skins/shared/deskAudio.js) ---------- */
@@ -167,13 +195,14 @@
 			sampleRate: { value: RATE, list: [RATE] }, bufferSize: { value: 128, list: [128] }, latencyMs: latency, running: started && ctx.state === "running",
 			midiInputs: [...midi.ins.values()].map(p => ({ id: p.id, name: p.name || "MIDI input", on: !midi.off.has(p.name) })),
 			midiOutput: { id: midi.out ? midi.out.id : "", list: [...midi.outs.values()].map(p => ({ id: p.id, name: p.name || "MIDI output" })) },
-			bluetooth: false, setupError: midi.note };
+			midiPlays: W.mono ? midi.plays : undefined, bluetooth: false, setupError: midi.note };
 	}
 	const audioChanged = () => page({ type: "audio", doc: audioDoc() });
 	async function audioSet(m) {
 		let ok = true, note = "";
 		if (m.do === "test") testTone();
-		else if (m.set === "midiInput") { const p = midi.ins.get(m.device); if (p) { m.on ? midi.off.delete(p.name) : midi.off.add(p.name); Keep.later(); } listen(); }
+		else if (m.set === "midiInput") { const p = midi.ins.get(m.device); if (p) { m.on ? midi.off.delete(p.name) : midi.off.add(p.name); Keep.later(); if (!m.on) letGo(p.id); } listen(); }
+		else if (m.set === "midiPlays") { letGo(); midi.plays = m.plays === "channel" ? "channel" : "track"; Keep.later(); }
 		else if (m.set === "midiOutput") { midi.out = midi.outs.get(m.device) || null; Keep.midiOut = midi.out ? midi.out.name : ""; Keep.later(); }
 		else if (m.set === "input") { note = await setInput(m.device); ok = !note; }
 		else if (m.set === "mute") { input.muted = m.on; wire(); }
@@ -213,7 +242,7 @@
 	}, 60);
 
 	/* ---------- MIDI ports ---------- */
-	const midi = { state: "new", access: null, ins: new Map(), outs: new Map(), off: new Set(), out: null, note: "", held: new Map() };
+	const midi = { state: "new", access: null, ins: new Map(), outs: new Map(), off: new Set(), out: null, note: "", plays: "track" };
 	async function askMidi() {
 		midi.state = "asked";
 		if (!navigator.requestMIDIAccess) { midi.state = "none"; midi.note = "This browser has no MIDI. Chrome, Edge and Firefox have it."; audioChanged(); return; }
@@ -227,26 +256,33 @@
 		} catch (e) { midi.state = "new"; midi.note = "The browser gave no MIDI: " + (e && e.message || e); audioChanged(); }
 	}
 	function ports() {
+		const was = [...midi.ins.keys()];
 		midi.ins = new Map([...midi.access.inputs.values()].filter(p => p.state !== "disconnected").map(p => [p.id, p]));
 		midi.outs = new Map([...midi.access.outputs.values()].filter(p => p.state !== "disconnected").map(p => [p.id, p]));
 		midi.out = [...midi.outs.values()].find(p => p.name === Keep.midiOut) || null;
 		listen(); audioChanged();
+		for (const id of was) if (!midi.ins.has(id)) letGo(id);	/* unplugged with a key down */
 	}
-	function listen() { for (const p of midi.ins.values()) p.onmidimessage = midi.off.has(p.name) ? null : onMidi; }
-	function onMidi(e) {
-		const d = e.data;
-		if (!d || !d.length || d[0] === 0xf0 || d[0] === 0xfe || !node) return;
+	function listen() { for (const p of midi.ins.values()) p.onmidimessage = midi.off.has(p.name) ? null : e => onMidi(e.data, p); }
+	/* the ways in: by default a keyboard plays the track the page has selected (the Monomachine); or each channel its own track, as on the machine */
+	const keys = new MdmmMidiIn({
+		machine: d => toMachine([withKind(KIND.midi, d)]),
+		track: (status, a, b, t) => toTheDesk([{ op: "midi", b: [status, a, b], t }]),
+		selected: () => W.mono && midi.plays === "track" && window.MMView ? window.MMView.asgT() : null,
+		now: () => performance.now(),
+	});
+	function onMidi(d, port) {
+		if (!d || !node) return;
 		/* two editors in one page: a keyboard plays the one in front (a key held over the switch still ends); a clock is for both */
-		if (P && !P.inFront && d[0] < 0xf0 && !(((d[0] & 0xf0) === 0x80 || ((d[0] & 0xf0) === 0x90 && !d[2])) && midi.held.has((d[0] & 15) * 128 + d[1]))) return;
-		toMachine([withKind(KIND.midi, d)]);
-		const kind = d[0] & 0xf0, ch = d[0] & 15;
-		if (kind !== 0x90 && kind !== 0x80) return;
-		const on = kind === 0x90 && d[2] > 0, key = ch * 128 + d[1];
-		on ? midi.held.set(key, { ch, note: d[1] }) : midi.held.delete(key);
-		if (on) page({ type: "midiIn", ch, note: d[1], vel: d[2] });
-		page({ type: "midiHeld", notes: [...midi.held.values()] });
+		const off = (d[0] & 0xf0) === 0x80 || ((d[0] & 0xf0) === 0x90 && !d[2]) || ((d[0] & 0xf0) === 0xb0 && d[1] === 64 && d[2] < 64);
+		if (P && !P.inFront && d[0] < 0xf0 && !off) return;
+		const { on, changed } = keys.take(d, port.id);
+		if (on) { keys.last = { note: on.note, vel: on.vel, port: port.name || "" }; if (!W.mono || midi.plays !== "track") page({ type: "midiIn", ...on }); }
+		if (changed) page({ type: "midiHeld", notes: keys.held });
 	}
-	function sendOut(bytes) { if (midi.out) try { midi.out.send(bytes); } catch (_) { /* the port went away */ } }
+	function letGo(port) { if (keys.release(port)) page({ type: "midiHeld", notes: keys.held }); }
+	setInterval(() => { if (meter) page({ type: "midiStats", directions: keys.counts, last: keys.last || null }); }, 500);
+	function sendOut(bytes) { if (midi.out) try { midi.out.send(bytes); keys.count("outHost", bytes[0]); } catch (_) { /* the port went away */ } }
 
 	/* ---------- files ---------- */
 	const openFile = async (use, slot, file) => {
@@ -330,7 +366,7 @@
 				const get = key => new Promise((ok, no) => { const r = this.db.transaction("kept").objectStore("kept").get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 				const k = await get(this.name); this.at = await get(this.name + " pattern");
 				if (!k) return;
-				this.on = k.on !== false; this.gain = k.gain || 0; this.midi = !!k.midi; this.midiOut = k.midiOut || ""; this.wav = k.wav || null; midi.off = new Set(k.midiOff || []); zoom = k.zoom || 0;
+				this.on = k.on !== false; this.gain = k.gain || 0; this.midi = !!k.midi; this.midiOut = k.midiOut || ""; this.wav = k.wav || null; midi.off = new Set(k.midiOff || []); midi.plays = k.midiPlays || "track"; zoom = k.zoom || 0;
 				if (this.on) { this.setup = k.setup || null; this.state = k.state || null; }
 			} catch (e) { console.warn("[desk] nothing is kept between visits here:", e); }
 		},
@@ -339,7 +375,7 @@
 			if (!this.db) return;
 			try {
 				this.db.transaction("kept", "readwrite").objectStore("kept").put({ on: this.on, setup: this.on ? this.setup : null, state: this.on ? this.state : null,
-					gain: this.gain, midi: this.midi, midiOut: this.midiOut, midiOff: [...midi.off], wav: this.wav, zoom: zoomSet ? zoom : 0 }, this.name);
+					gain: this.gain, midi: this.midi, midiOut: this.midiOut, midiOff: [...midi.off], midiPlays: midi.plays, wav: this.wav, zoom: zoomSet ? zoom : 0 }, this.name);
 			} catch (e) { console.warn("[desk] not kept:", e); }
 		},
 		ask() { this.askedAt = performance.now(); toMachine([Uint8Array.of(KIND.getState)]); },
@@ -632,7 +668,7 @@
 		synced(on) { synced = on; if (option) option.textContent = "MD + MM SYNC: " + (on ? "ON" : "OFF"); drawSync(); drawFiles(); },
 		/* files of both machines */
 		openSyx: (name, bytes) => fileToDesk("syx", 0, name, bytes), alert: text => alertCard(text),
-		exportSyx, project, load, saveAs, wavFacts, wavPart, wavChoice(c) { Keep.wav = c; Keep.later(); }, files, tellFiles, get beat() { return Beat; }, get mutes() { return MutePads; }, away(on) { MutePads.face?.away(on); }, get click() { return DeskClick; }, get sounds() { return SoundPick; }, get shelf() { return Shelf; },
+		exportSyx, project, load, saveAs, wavFacts, wavPart, wavChoice(c) { Keep.wav = c; Keep.later(); }, files, tellFiles, get beat() { return Beat; }, get mutes() { return MutePads; }, away(on) { MutePads.face?.away(on); }, get click() { return DeskClick; }, get sounds() { return typeof Presets !== "undefined" && Presets.there() ? Presets : SoundPick; }, get shelf() { return Shelf; },
 		filesChanged: () => drawFiles(),
 		startImport(check) { const b = $(`#syxpop [data-syxgo="${check ? "verify" : "start"}"]`); if (b && !b.disabled) b.click(); },
 		closeImport() { const b = $('#syxpop:not([hidden]) .btnrow [data-syxgo="close"]'); if (b) b.click(); }

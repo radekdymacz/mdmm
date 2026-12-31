@@ -2,13 +2,13 @@
    One editor per kind of picture. A canvas knows its page (data-pg) and its group's knobs (data-k), so one
    editor serves every machine that has them; a dot drags the knobs it stands for, a dot on a rail at the foot
    is a knob the picture shows. */
-const V=(pg)=>trk(S.sel).v[pg];
-const synIdx=n=>MACH[trk(S.sel).m].p.indexOf(n);
+const V=(pg)=>trk(sndT()).v[pg];
+const synIdx=n=>MACH[trk(sndT()).m].p.indexOf(n);
 const sv=n=>{const i=synIdx(n);return i<0?0:V("SYN")[i]};
-const sset=(n,v)=>{const i=synIdx(n);if(i>=0)V("SYN")[i]=clamp(Math.round(v),0,maxOf(meta(S.sel,"SYN",i)))};
+const sset=(n,v)=>{const i=synIdx(n);if(i>=0)V("SYN")[i]=clamp(Math.round(v),0,maxOf(meta(sndT(),"SYN",i)))};
 const gIdx=(pg,n)=>pg==="SYN"?synIdx(n):FIXED[pg].indexOf(n);
 const kget=(pg,n)=>{const i=gIdx(pg,n);return i<0?0:V(pg)[i]};
-const kset=(pg,n,v)=>{const i=gIdx(pg,n);if(i>=0)V(pg)[i]=clamp(Math.round(v),0,maxOf(meta(S.sel,pg,i)))};
+const kset=(pg,n,v)=>{const i=gIdx(pg,n);if(i>=0)V(pg)[i]=clamp(Math.round(v),0,maxOf(meta(sndT(),pg,i)))};
 const ck=c=>(c.dataset.k||"").split(" ").filter(Boolean);
 const u7=v=>clamp(v,0,127)/127;
 /* a dot on the foot rail for a knob: x is its value */
@@ -39,7 +39,7 @@ ED.sub={geo(W,H){return{x0:16,sp:(W-28)/27,base:H-21,hh:H-43}},
   g.font=SFONT;g.fillStyle=inkA(.6);g.fillText("BASE",X(0)-12,H-4);label(g,"subs below the base")},
  handles(W,H,c){const G=this.geo(W,H),X=s=>G.x0+(s+25)*G.sp;return this.bars(c).map(b=>({x:X(b.semi)+b.dx,y:G.base-sv(b.n)/127*G.hh,k:b.n,drag:(x,y)=>sset(b.n,(G.base-y)/G.hh*127)}))}};
 /* a pulse: SID's PW is the width; SWAVE's PW is signed, 0 = square, either end a spike. PWAD sweeps it (dashed) */
-ED.pulse={duty(){const m=trk(S.sel).m,p=sv("PW");return m==="SID-6581"?clamp(p/127,.03,.97):clamp(.5-Math.abs(p-64)/64*.46,.03,.97)},
+ED.pulse={duty(){const m=trk(sndT()).m,p=sv("PW");return m==="SID-6581"?clamp(p/127,.03,.97):clamp(.5-Math.abs(p-64)/64*.46,.03,.97)},
  draw(g,W,H){const ink=cssv("--ink"),d=this.duty(),ad=sv("PWAD")/127,T=22,B=H-22,yy=v=>v?T:B;grid(g,W,H);railDraw(g,W,H);
   if(ad)line(g,W,x=>{const p=(x/W*2)%1;return yy(p<clamp(d+ad*.4*(Math.floor(x/W*2)?1:.5),0.03,.97))},inkA(.5),1.5,[4,3]);
   line(g,W,x=>yy((x/W*2)%1<d),ink,2);label(g,`width ${Math.round(d*100)}%${ad?" · sweep "+sv("PWAD"):""}${sv("PWRS")?" · restarts":""}`)},
@@ -58,16 +58,16 @@ ED.chord={notes(){return["PCH2","PCH3","PCH4"].map(p=>tabAt(PCHTAB,sv(p))).filte
   label(g,"C + "+(N.length?N.map(o=>o.t).join(" "):"no other notes"))}};
 /* the ensemble's wave: saw through square to spikes (WAVE), PW mutates it; DPRO-DENS: one of the 64 waves, D01-D64 */
 /* a DigiPRO wave knob as the machine names it (B-150: 40-data.js WAVD, WAVS): {i: its index, t: D01 / S01} */
-const dpWave=n=>{const tab=TAB[trk(S.sel).m+"."+n];if(tab){const e=tabAt(tab,sv(n));return{i:e.r,t:e.n?e.t+" "+e.n:e.t}}const i=clamp(sv(n),0,31);return{i,t:WAVS[i]}};
-ED.enswave={draw(g,W,H){const ink=cssv("--ink"),m=trk(S.sel).m;grid(g,W,H);
+const dpWave=n=>{const tab=TAB[trk(sndT()).m+"."+n];if(tab){const e=tabAt(tab,sv(n));return{i:e.r,t:e.n?e.t+" "+e.n:e.t}}const i=clamp(sv(n),0,31);return{i,t:WAVS[i]}};
+ED.enswave={draw(g,W,H){const ink=cssv("--ink"),m=trk(sndT()).m;grid(g,W,H);
   if(m==="DPRO-DENS"){const a=dpWave("WAVE");line(g,W,x=>H/2+4-wfDP(a.i,(x/W*2)%1)*(H/2-24),ink,2);label(g,"wave "+a.t);return}
   const w=sv("WAVE")/127,pw=.5+(sv("PW")-64)/140;railDraw(g,W,H);
   line(g,W,x=>{const p=(x/W*2)%1,saw=1-2*p,sq=p<pw?1:-1,spk=p<.08?1:-.25;const v=w<.5?saw+(sq-saw)*w*2:sq+(spk-sq)*(w-.5)*2;return H/2+2-v*(H/2-24)},ink,2);label(g,w<.35?"saw":w<.65?"square":"spikes")},
- handles(W,H){return trk(S.sel).m==="DPRO-DENS"?[]:[railH(W,H,"SYN","WAVE")]}};
+ handles(W,H){return trk(sndT()).m==="DPRO-DENS"?[]:[railH(W,H,"SYN","WAVE")]}};
 /* DPRO-WAVE: WAVE (S01-S32) morphing into the next at WP; DPRO-DDRW: two waves (D01-D64) mixed (MIX) */
-ED.morph={draw(g,W,H){const m=trk(S.sel).m,dd=m==="DPRO-DDRW",a=dpWave(dd?"WAV1":"WAVE"),b=dd?dpWave("WAV2"):{i:(a.i+1)%32,t:WAVS[(a.i+1)%32]},bi=b.i,mix=(dd?sv("MIX"):sv("WP"))/127,ink=cssv("--ink");grid(g,W,H);
+ED.morph={draw(g,W,H){const m=trk(sndT()).m,dd=m==="DPRO-DDRW",a=dpWave(dd?"WAV1":"WAVE"),b=dd?dpWave("WAV2"):{i:(a.i+1)%32,t:WAVS[(a.i+1)%32]},bi=b.i,mix=(dd?sv("MIX"):sv("WP"))/127,ink=cssv("--ink");grid(g,W,H);
   line(g,W,x=>{const p=(x/W*2)%1;return H/2+4-((1-mix)*wfDP(a.i,p)+mix*wfDP(bi,p))*(H/2-24)},ink,2);label(g,dd?`${a.t} ↔ ${b.t} · mix ${sv("MIX")}`:`${a.t} → ${b.t}${sv("WPM")?" · sweeps":""}`)},
- handles(W,H){const dd=trk(S.sel).m==="DPRO-DDRW";return[{x:u7(sv(dd?"MIX":"WP"))*W,y:38,k:dd?"MIX":"WP",drag:x=>sset(dd?"MIX":"WP",x/W*127)}]}};
+ handles(W,H){const dd=trk(sndT()).m==="DPRO-DDRW";return[{x:u7(sv(dd?"MIX":"WP"))*W,y:38,k:dd?"MIX":"WP",drag:x=>sset(dd?"MIX":"WP",x/W*127)}]}};
 /* DPRO-BBOX: one hit, from STRT on (the key picks the drum) */
 ED.drum={draw(g,W,H){const ink=cssv("--ink"),s0=u7(sv("STRT"))*.5,f=.6+u7(sv("PTCH"))*1.2;grid(g,W,H);railDraw(g,W,H);
   for(let x=0;x<W;x++){const p=x/W+s0,v=Math.exp(-p*6)*Math.sin(p*90*f+Math.sin(p*400)*2);g.fillStyle=ink;g.fillRect(x,H/2-v*(H/2-24),1,1+Math.abs(v)*2)}label(g,"the key picks the drum")},
@@ -81,7 +81,7 @@ ED.rtrg={geo(W){const n=sv("RTRG"),dt=(6+u7(sv("RTIM"))*(W*.3));return{n:n>=127?
    frequency is the machine's (B-149: 40-data.js FMFRQ, FMDYN1, FMDYN2): the label writes it as the LCD does, the
    modulator turns at that ratio to the carrier */
 ED.fm={ks(c){const k=ck(c);return{f:k.find(n=>/FRQ$/.test(n)),a:k.find(n=>/(ENV|VOL)$/.test(n)&&!/VEN$/.test(n)),fb:k.find(n=>/FB$/.test(n))}},
- frq(n){const tab=TAB[trk(S.sel).m+"."+n],e=tab?tabAt(tab,sv(n)):null;return e?{r:e.r,t:e.t}:{r:1,t:"1"}},
+ frq(n){const tab=TAB[trk(sndT()).m+"."+n],e=tab?tabAt(tab,sv(n)):null;return e?{r:e.r,t:e.t}:{r:1,t:"1"}},
  draw(g,W,H,c){const K=this.ks(c),ink=cssv("--ink"),F=this.frq(K.f),r=F.r,I=(K.a?u7(sv(K.a)):.5)*4,fb=K.fb?u7(sv(K.fb)):0;grid(g,W,H);
   line(g,W,x=>{const p=x/W*2;return H/2+4-Math.sin(p*6.283*r)*(K.a?u7(sv(K.a)):.5)*(H/2-26)*.5},inkA(.4),1.2,[2,3]);
   line(g,W,x=>{const p=x/W*2,mod=Math.sin(p*6.283*r+fb*Math.sin(p*6.283*r));return H/2+4-Math.sin(p*6.283+I*mod)*(H/2-24)},ink,2);label(g,`${K.f} ${F.t}${fb?" · feedback":""}`)},
@@ -93,9 +93,16 @@ ED.vowel={draw(g,W,H){const P=[["O",35,5],["A",127,60],["I",40,110],["E",80,100]
 /* GND-NOIS: white (RED 0) through pink to red */
 ED.noise={draw(g,W,H){const ink=cssv("--ink"),red=u7(sv("RED"));grid(g,W,H);let y=0;for(let x=0;x<W;x+=2){const n=hashN(x)*2-1;y=y*red*.95+n*(1-red*.8);g.fillStyle=ink;g.fillRect(x,H/2,2,-clamp(y,-1,1)*(H/2-22))}
   label(g,red<.25?"white":red<.7?"pink":"red")}};
+/* REC-PLAY: where a note starts (the line; RAND: anywhere in the grey behind it), what LOOP repeats (the bar below; fnaMmRec.h) */
+ED.rec={draw(g,W,H){const ink=cssv("--ink"),n=sv("REC"),s=u7(sv("STRT"))*.9,far=Math.min(.9,s+u7(sv("RAND"))*.8),l=u7(sv("LOOP")),X=p=>6+p*(W-12);grid(g,W,H);railDraw(g,W,H);
+  g.fillStyle=inkA(.14);g.fillRect(X(s),18,X(far)-X(s),H-34);
+  for(let x=0;x<W-12;x+=2){const p=x/W,a=(n===5?Math.exp(-((p*9)%1)*5):Math.min(1,p*(n===3?40:9))*(1-p*.35))*(.55+.45*hashN(x+n*97));const h=a*(H-44);g.fillStyle=p<s?inkA(.3):ink;g.fillRect(6+x,H/2+2-h/2,1.4,h)}
+  g.fillStyle=ink;g.fillRect(X(s)-1,18,2,H-34);if(l){const r=1-s;g.fillRect(X(s+r*.3),H-14,(W-12)*r*(.05+.45*l),3)}
+  label(g,["bottles","wine glasses","bowed vibraphone","crotales","cello section","creaking wood"][n]+(l?" · loops":" · once"))},
+ handles(W,H){return[railH(W,H,"SYN","STRT")]}};
 /* FX-THRU: the input through the machine into the track's effects */
-ED.fxin={draw(g,W,H){const ink=cssv("--ink"),m=trk(S.sel).m,bw=Math.min(90,W*.4);grid(g,W,H);g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(W/2-bw/2,H/2-14,bw,28);g.font=SFONT;g.fillStyle=ink;g.fillText(m.slice(3),W/2-bw/2+6,H/2+3);
-  g.beginPath();g.moveTo(6,H/2);g.lineTo(W/2-bw/2-2,H/2);g.moveTo(W/2+bw/2,H/2);g.lineTo(W-6,H/2);g.stroke();g.fillText(inputLabel(S.sel),6,H/2-8);label(g,"needs a trig to open")}};
+ED.fxin={draw(g,W,H){const ink=cssv("--ink"),m=trk(sndT()).m,bw=Math.min(90,W*.4);grid(g,W,H);g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(W/2-bw/2,H/2-14,bw,28);g.font=SFONT;g.fillStyle=ink;g.fillText(m.slice(3),W/2-bw/2+6,H/2+3);
+  g.beginPath();g.moveTo(6,H/2);g.lineTo(W/2-bw/2-2,H/2);g.moveTo(W/2+bw/2,H/2);g.lineTo(W-6,H/2);g.stroke();g.fillText(inputLabel(sndT()),6,H/2-8);label(g,"needs a trig to open")}};
 /* FX-REVERB: the tail (DEC long, DAMP darker), cut at GATE (127: no gate) */
 ED.verb={draw(g,W,H){const ink=cssv("--ink"),dec=.08+u7(sv("DEC"))*.9,damp=u7(sv("DAMP")),gate=sv("GATE"),gx=gate>=127?W:12+u7(gate)*(W-24);grid(g,W,H);railDraw(g,W,H);
   g.fillStyle=ink;g.fillRect(8,20,3,H-40);for(let x=14;x<gx;x+=2){const p=(x-14)/W,a=Math.exp(-p/dec*(1+damp));const h=(H-40)*a*(.5+.5*hashN(x)*(1-damp*.6));g.fillRect(x,H/2-h/2,1.5,h)}
@@ -111,7 +118,7 @@ ED.comp={pt(W,H){const t=u7(sv("THRS")),r=1/(1+u7(sv("RAT"))*12),gn=u7(sv("GAIN"
   g.strokeStyle=ink;g.lineWidth=2;g.beginPath();for(let k=0;k<=40;k++){const u=k/40,o=(u<P.t?u:P.t+(u-P.t)*P.r)+P.gn;k?g.lineTo(P.X(u),P.Y(o)):g.moveTo(P.X(u),P.Y(o))}g.stroke();label(g,sv("RAT")>=127?"limiter":"1 : "+(1+Math.round(u7(sv("RAT"))*254)))},
  handles(W,H){const P=this.pt(W,H);return[{x:P.X(P.t),y:P.Y(P.t+P.gn),k:"THRS · GAIN",drag:(x,y)=>{sset("THRS",(x-8)/(W-16)*127);sset("GAIN",((H-10-y)/(H-34)-P.t)/.4*127)}}]}};
 /* chorus, phaser, flanger: the sweep over time, around DEL / CNTR by DEP at SPD; FB in words */
-ED.sweep={ks(){return trk(S.sel).m==="FX-PHASER"?"CNTR":"DEL"},
+ED.sweep={ks(){return trk(sndT()).m==="FX-PHASER"?"CNTR":"DEL"},
  geo(W,H){const c=u7(sv(this.ks())),d=u7(sv("DEP"))*.5,s=.5+u7(sv("SPD"))*6,Y=v=>H-10-clamp(v,0,1)*(H-34);return{c,d,s,Y}},
  draw(g,W,H){const G=this.geo(W,H),ink=cssv("--ink");grid(g,W,H);railDraw(g,W,H);line(g,W,x=>G.Y(G.c+G.d*Math.sin(x/W*6.283*G.s)),ink,2);label(g,(sv("FB")?"feedback "+sv("FB"):"no feedback"))},
  handles(W,H){const G=this.geo(W,H),k=this.ks(),xp=W/(4*G.s);return[{x:4,y:G.Y(G.c),k,drag:(x,y)=>sset(k,(H-10-y)/(H-34)*127)},{x:xp,y:G.Y(G.c+G.d),k:"DEP",drag:(x,y)=>sset("DEP",((H-10-y)/(H-34)-G.c)/.5*127)},railH(W,H,"SYN","SPD")]}};
@@ -181,7 +188,7 @@ ED.amp={geo(W,H,c){const e=ampTimes(V("AMP"))||{at:0,ho:0,de:Infinity,re:Infinit
    {x:G.rinf?W-5:G.X(G.off+e.re),y:G.Y(G.rinf?1:.1),k:"REL",drag:x=>set(3,x>=W-3?127:Math.min(126,ampValue("fall",G.S(x)-G.off)))}]}};
 /* the dashed curve: the envelope at its peak, BASE and WDTH moved by the signed BOFS and WOFS (B-148: 64 = no sweep) */
 ED.flt={resp(u,env){const f=V("FLT"),b=clamp((f[0]+(env?f[6]-64:0))/127,0,1),w=Math.max(0,(f[1]+(env?f[7]-64:0))/127),lp=Math.min(1,b+w);let d=0;if(u<b)d-=Math.pow((b-u)*7,2);if(u>lp)d-=Math.pow((u-lp)*7,2);d+=f[2]/127*1.6*Math.exp(-Math.pow((u-b)*26,2))+f[3]/127*1.6*Math.exp(-Math.pow((u-lp)*26,2));return d},
- draw(g,W,H){grid(g,W,H);const f=V("FLT"),A=!isMidiT(S.sel)?trk(S.sel).assign:null;if(f[6]!==64||f[7]!==64)line(g,W,x=>clamp(H/2+8-this.resp(x/W,1)*(H/4),6,H-6),inkA(.55),1.5,[5,4]);line(g,W,x=>clamp(H/2+8-this.resp(x/W)*(H/4),6,H-6),cssv("--ink"),2.2);
+ draw(g,W,H){grid(g,W,H);const f=V("FLT"),A=!isMidiT(sndT())?trk(sndT()).assign:null;if(f[6]!==64||f[7]!==64)line(g,W,x=>clamp(H/2+8-this.resp(x/W,1)*(H/4),6,H-6),inkA(.55),1.5,[5,4]);line(g,W,x=>clamp(H/2+8-this.resp(x/W)*(H/4),6,H-6),cssv("--ink"),2.2);
   const fixed=!A||A.hpf&&A.lpf?"":!A.hpf&&!A.lpf?" · fixed: no key tracking":!A.hpf?" · HPF fixed":" · LPF fixed";label(g,"base + width"+(fixed||(f[6]!==64||f[7]!==64?" · dashed = env peak":"")))},
  handles(W,H){const f=V("FLT"),b=f[0]/127,lp=Math.min(1,b+f[1]/127),yy=u=>clamp(H/2+8-this.resp(u)*(H/4),6,H-6);
   return[{x:Math.max(6,b*W),y:yy(b),k:"BASE · HPQ",drag:(x,y)=>{f[0]=clamp(Math.round(x/W*127));f[2]=clamp(Math.round((H/2+8-y)/(H/2)*127))}},{x:Math.min(W-6,lp*W),y:yy(lp),k:"WDTH · LPQ",drag:(x,y)=>{f[1]=clamp(Math.round((x/W-f[0]/127)*127));f[3]=clamp(Math.round((H/2+8-y)/(H/2)*127))}}]}};
@@ -200,7 +207,7 @@ function lfoTrace(v,N,M,len,step,trig,lock){const at=(i,s)=>{const x=step(s)?loc
  return out}
 /* the locks of this track on LFO l: the parameter indices (2-7) that have any, and the steps (0..len-1) with one */
 function lfoLocks(t,l,len){const idx=[],steps=new Set(),tr=trk(t);for(let i=2;i<8;i++){const m=S.locks.get(lkKey(t,l+"."+i));if(!m)continue;let any=false;for(const s of m.keys()){const q=tr.steps[s];if(s<len&&q&&!q.off){any=true;steps.add(s)}}if(any)idx.push(i)}return{idx,steps}}
-ED.lfo={draw(g,W,H,c){const l=c.dataset.l,v=V(l),t=S.sel,tr=trk(t),ink=cssv("--ink"),N=Math.max(32,Math.min(64,S.len)),cyc=lfoCycle(v),LK=lfoLocks(t,l,S.len);grid(g,W,H);
+ED.lfo={draw(g,W,H,c){const l=c.dataset.l,v=V(l),t=sndT(),tr=trk(ownerT(t)),ink=cssv("--ink"),N=Math.max(32,Math.min(64,S.len)),cyc=lfoCycle(v),LK=lfoLocks(t,l,S.len);grid(g,W,H);
   const act=s=>{const q=tr.steps[s];return!!q&&!q.off},tg=s=>act(s)&&!!tr.steps[s].l;
   const o=lfoTrace(v,N,Math.max(2,Math.floor(W)+1),S.len,act,tg,(i,s)=>S.locks.get(lkKey(t,l+"."+i))?.get(s)),sw=W/N;
   g.fillStyle=inkA(.1);LK.steps.forEach(s=>{for(let r=s;r<N;r+=S.len)g.fillRect(Math.round(r*sw),0,Math.max(1,Math.round(sw)),H-2)});
@@ -220,6 +227,7 @@ const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW 
  rtrg:"The retrigs: RTIM the time between (drag the second hit), RTRG how many (the rail; 127 = on and on).",
  fm:"The carrier after its modulator (dotted): the dot is the modulator's frequency (sideways) and level (up). Feedback roughens it.",
  vowel:"The vowel map: VOC1 across, VOC2 up, with the vowels of the manual's tutorial. Drag the dot.",
+ rec:"The recording: a note starts at the line (STRT, the rail), or anywhere in the grey behind it (RAND). The bar is what LOOP repeats; at 0 it plays once.",
  noise:"The noise: RED from white (0) through pink (64) to red (127).",
  fxin:"The input (INP AB, CD, EF or NEIBOR, the track before) through this machine into the track's own effects. An FX machine needs a trig to open.",
  verb:"The gated reverb: DEC how long (the dot), DAMP darker and shorter, GATE cuts the tail (the rail; 127 = no gate).",
@@ -242,16 +250,16 @@ const sndPlot=(ed,pg,knobs,extra="")=>`<div class="plot" title="${attrS(SND_TIP[
 /* a group's title: a MUTATE scope chip (its knobs join what R moves), or plain */
 function sgTitle(x){if(x.titleHtml)return x.titleHtml;if(x.mut===false)return x.title;const id=x.pg+":"+x.key;
  return`<button class="mutg" data-mutsg="${id}" aria-pressed="${S.mut.scope.has(id)}" title="Add ${attrS(x.title)} to what Mutate moves">${x.title}</button>`}
-const MM_PG_TIP={SYN:"the machine's SYNTHESIS page",AMP:"the AMPLIFICATION page",FLT:"the FILTER page",EFX:"the EFFECTS page",LF1:"LFO 1's page",LF2:"LFO 2's page",LF3:"LFO 3's page",MID:"the MIDI track's page"};
+const MM_PG_TIP={MIX:"the track, for both its sounds",TEX:"the track, for both its sounds",SYN:"the machine's SYNTHESIS page",AMP:"the AMPLIFICATION page",FLT:"the FILTER page",EFX:"the EFFECTS page",LF1:"LFO 1's page",LF2:"LFO 2's page",LF3:"LFO 3's page",MID:"the MIDI track's page"};
 /* a group: its title on the rule (the page's word on the first group of that page in its row), its screen
    or what its knobs do, its boxes; each part is a cell of the row's grid */
-function sgHtml(x,cols,tag,note){const t=S.sel;
+function sgHtml(x,cols,tag,note){const t=sndT();
  const body=x.body||`<div class="ctl" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${x.idx.map((i,k)=>pc(x.pg,i,{t,label:x.labels?.[k]||x.knobs[k]})).join("")}</div>`;
  return`<section class="sg" data-sg="${x.pg}:${x.key}"><header title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}"><h3>${sgTitle(x)}</h3>${tag==="off"?"<span>off</span>":""}${x.pg==="FLT"&&x.key==="filter"&&!isMidiT(t)?keyTrackKey(t):""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
 /* 0.6 wave 9 (B-064): the filter's key tracking, shown where the filter is; the switches stay in Perform › Assign › KEY
    (KIT › ASSIGN › KEY on the machine), where this key leads */
 function keyTrackKey(t){const A=trk(t).assign;return`<button class="keytrk" data-keytrk="${t}" title="The filter follows the note unless switched off: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Click: Perform › Assign › KEY, where they are switched (KIT › ASSIGN › KEY on the machine)" aria-label="Key tracking: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Opens Perform, Assign, KEY">KEY <i class="led ${A.hpf?"on":""}"></i>HPF <i class="led ${A.lpf?"on":""}"></i>LPF ›</button>`}
-function keyTrackGo(t){S.ws="perform";S.sel=t;S.asTab="KEY";render();requestAnimationFrame(()=>{const k=$(".keyrow");if(k){k.classList.add("flash");setTimeout(()=>k.classList.remove("flash"),1200)}})}
+function keyTrackGo(t){S.ws="perform";S.sel=ownerT(t);S.asTab="KEY";render();requestAnimationFrame(()=>{const k=$(".keyrow");if(k){k.classList.add("flash");setTimeout(()=>k.classList.remove("flash"),1200)}})}
 /* One row (shared/deskSoundLayout.js soundRow, as the Machinedrum Editor's): a group with a screen is a column of its
    own, the ones without pair up; a lone one says what its knobs do. The page's word on the first group of a page in
    the row (a group's own tag wins: an LFO that is off says so). */
@@ -267,7 +275,23 @@ function lfoGroup(t,k){const l="LF"+k,v=trk(t).v[l],dn=LPAGES[v[0]]?destNames(t,
    <span class="seg" data-lpid="${l}.2" data-t="${t}" data-set="ltrig" data-l="${l}" title="TRIG: FREE runs on, TRIG restarts it on a trig, HOLD keeps the value a trig takes, ONE and HALF play one cycle or half of one">${LTRIG.map((n,i)=>`<button data-v="${i}" aria-pressed="${v[2]===i}">${n}</button>`).join("")}</span></div>
    <div class="shapes w11" data-lpid="${l}.3" data-t="${t}">${LWAVE.map((n,i)=>`<button data-lwave="${l}" data-w="${i}" aria-pressed="${v[3]===i}" title="${n}" aria-label="${n}">${shapeIcon(i)}</button>`).join("")}</div>
    <div class="ctl" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[4,5,6,7].map(i=>pc(l,i,{t,label:FIXED[l][i]})).join("")}</div></div>`}}
-function machButton(m){return`<button class="machbtn" id="machbtn" aria-haspopup="dialog" aria-expanded="false" aria-label="Change machine"><span class="lcdtxt">${m}</span><span class="mfam">${famKey(m)}</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>`}
+/* ---- two sounds per track, blended (our own engine) ---- */
+/* A | B: which of the track's two sounds the page shows. Opening a sound B that is off switches it on. */
+function abSwitch(){const b=trk(secondT(ownerT(sndT()))).v.MIX[0],B=isSecondT(sndT());
+ return`<span class="absw" role="group" aria-label="The track's two sounds"><button class="akey" data-absnd="a" aria-pressed="${!B}" title="Sound A: the track's own sound">A</button><button class="akey" data-absnd="b" aria-pressed="${B}" title="${b?"Sound B: plays the same notes, mixed in by BLEND (at the foot of the page)":"Add a second sound: it plays the same notes, mixed in by BLEND (at the foot of the page)"}"><i class="led ${b?"on":""}"></i>B</button></span>${B?`<button class="akey aboff" data-aboff="1" title="Switch sound B off. Its settings stay">B off</button>`:""}`}
+/* the strip at the foot, for both sounds (with our engine's presets it stands under the tracks: Presets.railHtml): BLEND and what goes over them, from the engine's own effects */
+const TEX_TIP={"MIX.1":"BLEND: how much of A and B you hear. A: only A, B: only B","MIX.2":"MOVE: how far BLEND wanders by itself","MIX.3":"SPD: how long one wander takes",
+ "TEX.0":"NOISE: how much of it lies under the sound. It follows the sound's level and stops with it","TEX.1":"KIND: what makes the noise: tape, vinyl, dust, rain, shore, air, fire, digital, cassette, room, radio, cloth, leaves, paper, steam, sparks or hum. #1 to #111: made ones, each its own mix of crackle, hiss and hum","TEX.2":"BREATHE: slow swells of level, tone and pitch, never twice the same","TEX.3":"RATE: how long one breath takes",
+ "TEX.4":"VARY: every note starts a little differently: later, softer, darker, with a slower attack","TEX.5":"WEAR: old tape: wow, flutter, dropouts and lost highs","MIX.7":"VOICES: how many notes the track plays at once. They ring into each other and spread to both sides, wider with WIDE. A kit has 16 extra voices for all its tracks, the first tracks get theirs first","MIX.4":"DRIVE: warm distortion","MIX.5":"WIDE: a slow chorus, wide in the sides","MIX.6":"SPACE: how much goes to the plate reverb"};
+function textureGroups(b){const G=(title,...ids)=>{const[pg]=ids[0].split(".");
+  return{key:sgKey(title),title,pg,idx:ids.map(id=>+id.split(".")[1]),knobs:ids,mut:false,body:`<div class="ctl" style="grid-template-columns:repeat(${ids.length},minmax(0,1fr))${title==="Noise"?" 28px":""}">${ids.map(id=>{const[g,i]=id.split(".");return pc(g,+i,{t:b,label:FIXED[g][i],extra:`title="${attrS(TEX_TIP[id])}"`})}).join("")}${title==="Noise"?`<button class="akey noisedice" data-newnoise title="A new noise: its own mix of crackle, tape hiss and hum, another one each time" aria-label="A new noise">${rowIcon("dice")}</button>`:""}</div>`}};
+ return[G("Voices","MIX.7"),G("Blend A · B","MIX.1","MIX.2","MIX.3"),G("Noise","TEX.0","TEX.1"),G("Breathe","TEX.2","TEX.3"),G("Start · tape","TEX.4","TEX.5"),G("Drive · wide · space","MIX.4","MIX.5","MIX.6")]}
+function secondOn(b,on){trk(b).v.MIX[0]=on?1:0;edit("param",{t:b,page:SECPG.MIX,i:0,v:on?1:0})}
+document.addEventListener("click",e=>{const k=e.target.closest("[data-absnd],[data-aboff]");if(!k||!more()||isMidiT(S.sel))return;const b=secondT(S.sel);
+ if("aboff"in k.dataset){const on=!trk(b).v.MIX[0];S.sndB=on;S.sndAB=false;secondOn(b,on);render();$("[data-aboff]")?.focus();return}
+ S.sndAB=e.shiftKey&&(S.sndAB||S.sndB!==(k.dataset.absnd==="b"));S.sndB=k.dataset.absnd==="b";if((S.sndB||S.sndAB)&&!trk(b).v.MIX[0]){secondOn(b,true);toast(`${tLabel(S.sel)} has a second sound now: BLEND mixes the two.`)}
+ render();$(`[data-absnd="${k.dataset.absnd}"]`)?.focus()});
+function machButton(m,word=famKey(m)){return`<button class="machbtn" id="machbtn" aria-haspopup="dialog" aria-expanded="false" aria-label="Change machine"><span class="lcdtxt">${m}</span><span class="mfam">${word}</span><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>`}
 /* the track's pattern settings live in the Sequence dock: one key each to go there */
 function sndDockKeys(t){const midi=isMidiT(t);return`<span class="snddock" title="Stored in the pattern (arpeggiator, transpose) or the kit (${midi?"the MIDI page":"trig setup"}): edit them in the Pattern workspace's dock">${[["arp","Arp","arp"],["trn","Trans","trn"],[midi?"midipage":"trig",midi?"MIDI":"Trig",midi?"midi":"trig"]].map(([d,n,k])=>`<button class="akey" data-snddock="${d}" title="${DOCKN[k]}">${rowIcon(DOCK_ICON[k])}${n}</button>`).join("")}</span>`}
 /* 0.6: Revert track. The selected track goes back as the kit's slot stores it (the core's revertTrack: a synth track's machine,
@@ -275,17 +299,17 @@ function sndDockKeys(t){const midi=isMidiT(t);return`<span class="snddock" title
    differs from the slot (the page's own units, as the library keeps the slot: S.kits[k].data). The library's Reload does the whole kit. */
 function revertFacts(t){const st=S.kits[S.kit]?.data,J=JSON.stringify;
  if(!st)return{can:false,why:`${kitName(S.kit)} is not read from its slot yet.`};
- const a=trk(t),b=!isMidiT(t)?st.tracks?.[t]:st.midi?.[t-6];
+ const a=trk(t),b=isMidiT(t)?st.midi?.[t-6]:isSecondT(t)?st.second?.[t]:st.tracks?.[t],B=!isMidiT(t)&&!isSecondT(t)&&st.second?.[secondT(t)];
  if(!b)return{can:false,why:"This track is not in the stored kit."};
  const keys=!isMidiT(t)?["m","v","lev","out","inp","trigpos","port","leg","assign"]:["v"];
- return keys.some(k=>J(a[k])!==J(b[k]))
+ return keys.some(k=>J(a[k])!==J(b[k]))||B&&["m","v","lev"].some(k=>J(trk(secondT(t))[k])!==J(B[k]))
   ?{can:true,why:`Put ${tLabel(t)} back as ${kitName(S.kit)} stores it: ${!isMidiT(t)?"its machine, pages, level, routing, assign rows and forward":"its MIDI page"}. One undo step. The kit library's Reload does the whole kit.`}
   :{can:false,why:`${tLabel(t)} is as ${kitName(S.kit)} stores it.`}}
 function revertTip(f,t){return"Clear: back to the kit's saved sound (one undo)"+(f.can?"":`. ${tLabel(t)} is as saved.`)}
 function revertKey(t){const f=revertFacts(t);return clearKey(f.can,attrS(revertTip(f,t)),`Clear ${tLabel(t)} to the kit's saved sound`)}
-function syncRevert(){const b=$("#revert");if(!b)return;const f=revertFacts(S.sel);b.disabled=!f.can;b.title=revertTip(f,S.sel)}
-document.addEventListener("click",e=>{const b=e.target.closest("#revert");if(!b||b.disabled)return;edit("revertTrack",{t:S.sel})});
-function renderSound(){const t=S.sel,tr=trk(t);let rows,head;
+function syncRevert(){const b=$("#revert");if(!b)return;const f=revertFacts(sndT());b.disabled=!f.can;b.title=revertTip(f,sndT())}
+document.addEventListener("click",e=>{const b=e.target.closest("#revert");if(!b||b.disabled)return;edit("revertTrack",{t:sndT()})});
+function renderSound(){const t=sndT(),tr=trk(t);let rows,head;
  if(isMidiT(t)){const int=S.tracks[t-6],G=(title,idx,labels,plain)=>({key:sgKey(title),title,pg:"MID",idx,knobs:idx.map(i=>FIXED.MID[i]),labels,mut:false,note:plain});
   const cc=[4,5,6,7].map(i=>"CC "+(tr.cc[i-4]===128?"AFT":tr.cc[i-4]));
   rows=[[[G("Note",[0,1]),G("Bend · program",[2,3]),G("Controllers",[4,5,6,7],cc),{key:"ccnum",title:"CC numbers",pg:"cc",idx:[0,1,2,3],knobs:["CL1","CL2","CL3","CL4"],mut:false,tag:"global"},
@@ -295,25 +319,28 @@ function renderSound(){const t=S.sel,tr=trk(t);let rows,head;
   [...g.SYN,...g.AMP,...g.FLT,...g.EFX].forEach(x=>{x.plot=x.ed?sndPlot(x.ed,x.pg,x.knobs):""});
   const syn=g.SYN.length?g.SYN:[{key:"syn",title:"Synthesis",pg:"SYN",idx:[],knobs:[],n:0,w:3,mut:false,body:`<p class="sgabout">${MACH[tr.m].about}</p>`}];
   rows=[[[...syn,...g.AMP],"srcrow"],[[...g.FLT,...g.EFX],"tonerow"],[[1,2,3].map(k=>lfoGroup(t,k)),"lforow"]];
-  head=machButton(tr.m)+SoundPick.key()}
- $("#main").innerHTML=`<div class="snd mutating"><div class="sndhead">${head}${mutBarHtml()}${sndDockKeys(t)}${SecKeys.html()}</div>${rows.map(([list,cls])=>sgRow(list,cls)).join("")}</div>`;secLabels();altLabels();
- syncControls();redraw()}
+  if(more()&&!Presets.there())rows.push([textureGroups(secondT(t<24?t:ownerT(t))),"texrow"]);
+  head=(more()?abSwitch():"")+machButton(tr.m)+SoundPick.key()}
+ /* our own engine: one bar with both sounds (92-presets.js); else the machine and MUTATE stand in it */
+ const own=Presets.there()&&!isMidiT(t),bar=own?Presets.barHtml():`<div class="sndhead">${head}${mutBarHtml()}${isSecondT(t)?"":sndDockKeys(t)}${SecKeys.html()}</div>`;
+ $("#main").innerHTML=`<div class="snd mutating">${bar}${rows.map(([list,cls])=>sgRow(list,cls)).join("")}</div>`;secLabels();altLabels();
+ syncControls();Presets.fitRail();redraw()}
 
 /* machine picker (MD Editor pattern) */
 S.keepFx=true;
 function machList(f){return Object.keys(MACH).filter(m=>famKey(m)===f)}
-function openPicker(){const tr=trk(S.sel);S.pickFam=famKey(tr.m);drawPicker();
+function openPicker(){const tr=trk(sndT());S.pickFam=famKey(tr.m);drawPicker();
  const pop=$("#machpop"),b=$("#machbtn").getBoundingClientRect();pop.hidden=false;pop.style.top=(b.bottom+scrollY+6)+"px";pop.style.left=Math.max(16,Math.min(b.left+scrollX,innerWidth-pop.offsetWidth-16))+"px";$("#machbtn").setAttribute("aria-expanded","true");pop.querySelector(".mk[aria-pressed=true],.mk:not(:disabled)")?.focus()}
 function closePicker(){const pop=$("#machpop");if(pop.hidden)return;pop.hidden=true;$("#machbtn")?.setAttribute("aria-expanded","false")}
 function prevText(m){const k=MACH[m];return`<b>${m}</b> ${k.about} · ${k.p.filter(Boolean).join(" ")||"no parameters"}`}
-function drawPicker(){const tr=trk(S.sel),list=machList(S.pickFam);
+function drawPicker(){const tr=trk(sndT()),list=machList(S.pickFam);
  $("#machpop").innerHTML=`<div class="mp-fams">${FAMS.map(([f,n])=>`<button class="mf" data-fam="${f}" aria-pressed="${f===S.pickFam}"><i class="led"></i><b>${f}</b><span>${n.split(" · ")[1]}</span></button>`).join("")}</div>
   <div class="mp-right"><div class="mp-head"><span class="cap">${FAMS.find(x=>x[0]===S.pickFam)[1]}</span><span class="note">${list.length} machine${list.length>1?"s":""}</span></div>
-  <div class="mp-grid">${list.map(m=>{const off=MACH[m].mk2&&S.plate==="mk1";return`<button class="mk" data-mach="${m}" aria-pressed="${m===tr.m}" ${off?"disabled title='MKII only'":""}><b>${m.replace(/^[A-Z]+\+?-?/,"")||m}</b><span>${off?"MKII only":machName(m)}</span></button>`}).join("")}</div>
+  <div class="mp-grid">${list.map(m=>{const old=MACH[m].mk2&&S.plate==="mk1",own=MACH[m].own&&sndT()<12,off=old||own||isFx(m)&&isSecondT(sndT());return`<button class="mk" data-mach="${m}" aria-pressed="${m===tr.m}" ${off?`disabled title="${old?"MKII only":own?"Not in a Monomachine: it plays on T7 to T16 and as a sound B, with our engine":"An effect works on the tracks around it: use it as sound A"}"`:""}><b>${m.replace(/^[A-Z]+\+?-?/,"")||m}</b><span>${old?"MKII only":own?"T7-T16 and sound B":machName(m)}</span></button>`}).join("")}</div>
   <div class="mp-foot"><div class="mp-prev" id="mpprev">${prevText(tr.m)}</div><button class="mp-keep" id="mpkeep" aria-pressed="${S.keepFx}"><i class="led ${S.keepFx?"on":""}"></i>Keep track effects + LFOs</button></div></div>`}
 /* MACHINE: the machine intent (its start values are the core's; keep: the effects and LFOs stay); the SYN locks of the
    track go with the old machine (clearLane each) */
-function setMachine(v){const t=S.sel,tr=trk(t);const old=tr.m,synLocks=trackLockPids(t).filter(p=>p.startsWith("SYN."));tr.m=v;tr.name=machName(v);tr.v.SYN=synDefaults(v);if(!S.keepFx){tr.v.AMP=[...DEFV.AMP];tr.v.FLT=[...DEFV.FLT];tr.v.EFX=[...DEFV.EFX];tr.v.LF1=[...DEFV.LFO];tr.v.LF2=[...DEFV.LFO];tr.v.LF3=[...DEFV.LFO]}
+function setMachine(v){const t=sndT(),tr=trk(t);const old=tr.m,synLocks=trackLockPids(t).filter(p=>p.startsWith("SYN."));tr.m=v;tr.name=machName(v);tr.v.SYN=synDefaults(v);if(!S.keepFx){tr.v.AMP=[...DEFV.AMP];tr.v.FLT=[...DEFV.FLT];tr.v.EFX=[...DEFV.EFX];tr.v.LF1=[...DEFV.LFO];tr.v.LF2=[...DEFV.LFO];tr.v.LF3=[...DEFV.LFO]}
  for(const k of [...S.locks.keys()]){const[x,p]=k.split("|");if(+x===t&&p.startsWith("SYN."))S.locks.delete(k)}
  if(isFx(v)&&!isFx(old)){tr.inp=t===0?"INP AB":"NEIBOR";tr.v.AMP[2]=FX_AMP_DEF;tr.v.AMP[3]=FX_AMP_DEF;toast(`${v} needs audio in: input ${tr.inp}.`)}
  if(!S.lane.startsWith("SYN.")||pname(t,S.lane))0;else S.lane="FLT.1";
@@ -329,7 +356,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#machpop").hidd
 
 /* Finished sounds (deskSounds.js): the key beside the machine's */
 if(typeof Bridge!=="undefined")SoundPick.connect({send:(m,o)=>Bridge.send(m,o),gesture:()=>Bridge.gesture(),list:()=>HOST.sounds?HOST.sounds():[],toast:x=>toast(x),vel:()=>100,
- track:()=>({t:S.sel,k:S.kit,machine:trk(S.sel).m,label:tLabel(S.sel),values:HOST.soundValues?.(S.sel)}),own:[13],refused:()=>!engReady()?"The machine is not ready.":isMidiT(S.sel)?"A MIDI track has no sound.":"",
+ track:()=>({t:sndT(),k:S.kit,machine:trk(sndT()).m,label:tLabel(sndT()),values:HOST.soundValues?.(sndT())}),own:[13],refused:()=>!engReady()?"The machine is not ready.":isMidiT(S.sel)?"A MIDI track has no sound.":"",
  recording:()=>!!S.rec,heard:t=>S.playing&&audible(t)&&trk(t).steps.some(Boolean)});
 
 Keys.bind({ id: "sounds-window", scope: "sound", area: "Sounds window", keys: ["arrow keys"], group: "Sound", does: "In the Sounds window: the next sound, on the track and heard; Enter keeps it, Esc puts the old one back. Type in the field to find a name" });
@@ -339,15 +366,15 @@ Keys.bind({ id: "sounds-window", scope: "sound", area: "Sounds window", keys: ["
    picked by hand (lfoPick). A value that an LFO moves already asks for no other one. Only on the Kit page, where the
    change is seen; it belongs to the undo step of the move. A screen's handle that moves two values offers the first. */
 const lfoPicked=new Set(),lfoKey=(t,l)=>S.kit+"|"+t+"|"+l;
-function lfoPick(l){lfoPicked.add(lfoKey(S.sel,l))}
+function lfoPick(l){lfoPicked.add(lfoKey(sndT(),l))}
 function lfoFree(t,l){const tr=trk(t),pg=LPAGES.indexOf(l),r=pidRef(l+".7");
  return!tr.v[l][7]&&!lfoPicked.has(lfoKey(t,l))&&!S.locks.get(lkKey(t,l+".7"))?.size
   &&!Object.values(tr.assign.tabs).some(rows=>rows.some(a=>a.pg===pg&&a.d===7&&a.add!==64))
   &&!LD().mappings.some(m=>m.t===t&&m.pg===r.pg&&m.i===r.i)}
-function lfoFollow(t,pg,i){if(S.ws!=="sound"||t!==S.sel||isMidiT(t)||!["SYN","AMP","FLT","EFX"].includes(pg)||modBy(t,pg,i).length)return;
+function lfoFollow(t,pg,i){if(S.ws!=="sound"||t!==sndT()||isMidiT(t)||!["SYN","AMP","FLT","EFX"].includes(pg)||modBy(t,pg,i).length)return;
  const k=[1,2,3].find(k=>lfoFree(t,"LF"+k));if(!k)return;const v=trk(t).v["LF"+k],p=LPAGES.indexOf(pg);if(v[0]===p&&v[1]===i)return;
  editTrack(t,()=>{v[0]=p;v[1]=i});lfoShow(t,k)}
-function lfoFollowDrag(was){const t=S.sel;if(!active||active.lfo||!was[t])return;
+function lfoFollowDrag(was){const t=sndT();if(!active||active.lfo||!was[t])return;
  for(const pg of["SYN","AMP","FLT","EFX"]){const i=trk(t).v[pg].findIndex((x,n)=>x!==was[t][pg][n]);if(i>=0){active.lfo=true;lfoFollow(t,pg,i);return}}}
 /* the two lists of LFO k in place (a render would end the drag), lit for a moment */
 function lfoShow(t,k){const v=trk(t).v["LF"+k],row=$("#lp"+k)?.parentElement;if(!row)return;
@@ -364,4 +391,4 @@ function cordMove(e){if(!cord)return;if(!cord.on){if(Math.hypot(e.clientX-cord.x
 function cordEnd(e){if(!cord)return;if(!cord.on){cord=null;return}document.body.classList.remove("cording");
  /* the captured pointer's click goes to the name: not a click of its own after a drag */msClickEaten=true;setTimeout(()=>{msClickEaten=false},0);
  const el=document.elementFromPoint(e.clientX,e.clientY)?.closest(".pc.droptarget");$("#cordsvg").innerHTML="";$$(".droptarget,.dropok").forEach(p=>p.classList.remove("droptarget","dropok"));
- if(el){editTrack(S.sel,()=>{const v=V(cord.l);v[0]=LPAGES.indexOf(el.dataset.g);v[1]=+el.dataset.n;if(!v[7])v[7]=32});toast(`LFO ${cord.l[2]} → ${el.dataset.g} ${pname(S.sel,el.dataset.g+"."+el.dataset.n)} (PAGE and DEST set).`);cord=null;render();return}cord=null}
+ if(el){editTrack(sndT(),()=>{const v=V(cord.l);v[0]=LPAGES.indexOf(el.dataset.g);v[1]=+el.dataset.n;if(!v[7])v[7]=32});toast(`LFO ${cord.l[2]} → ${el.dataset.g} ${pname(sndT(),el.dataset.g+"."+el.dataset.n)} (PAGE and DEST set).`);cord=null;render();return}cord=null}

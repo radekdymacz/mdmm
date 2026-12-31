@@ -87,7 +87,7 @@ const editor = (e, own) => {
 	const find = name => { for (const d of e.dirs) { const f = path.join(SKINS, d, name); if (fs.existsSync(f)) return f; } throw new Error(`${e.name}: no ${name}`); };
 	const css = name => read(find(name)).replace(/url\("(fonts\/[^"]+)"\)/g, (_, f) => `url("data:font/ttf;base64,${fs.readFileSync(find(f)).toString("base64")}")`);
 	const head = `<style>${read(path.join(PAGE, "mdmmWeb.css"))}</style>
-${own ? packed(`mono: ${e.mono}, name: "${e.name}"`) : `<script>window.MDMM_WEB = { ...parent.MDMM_WEB, mono: ${e.mono}, name: "${e.name}", create: o => parent.createMdmm(o), pair: parent.Pair.side(${e.mono ? 1 : 0}) };</script>\n`}<script>${script('"use strict";\n' + read(path.join(PAGE, "mdmmRender.js")) + read(path.join(PAGE, "mdmmWeb.js")).replace('"use strict";\n', ""))}</script>
+${own ? packed(`mono: ${e.mono}, name: "${e.name}"`) : `<script>window.MDMM_WEB = { ...parent.MDMM_WEB, mono: ${e.mono}, name: "${e.name}", create: o => parent.createMdmm(o), pair: parent.Pair.side(${e.mono ? 1 : 0}) };</script>\n`}<script>${script('"use strict";\n' + read(path.join(PAGE, "mdmmRender.js")) + read(path.join(PAGE, "mdmmMidiIn.js")).replace('"use strict";\n', "") + read(path.join(PAGE, "mdmmWeb.js")).replace('"use strict";\n', ""))}</script>
 `;
 	let html = read(path.join(SKINS, e.page));
 	html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, n) => `<style>${css(n)}</style>`);

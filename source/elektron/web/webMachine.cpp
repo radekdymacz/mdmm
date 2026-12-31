@@ -282,6 +282,8 @@ namespace mdmmWeb
 
 		class Monomachine final : public MachineOf<mdNative::Monomachine>
 		{
+			void setLoad(const double _load) override { m_machine.setLoad(_load); }
+
 			void press(const uint8_t _kind, const uint8_t* _data, const size_t _size) override
 			{
 				if(_kind == toMachine::BankTrigs && _size > 1)
@@ -303,7 +305,7 @@ namespace mdmmWeb
 				switch(_key)
 				{
 				case MonoKey::Play: m_machine.play(); return;
-				case MonoKey::Stop: m_machine.stop(); return;
+				case MonoKey::Stop: m_machine.stopKey(); return;
 				case MonoKey::BankGroup: m_machine.toggleBankGroup(); return;
 				case MonoKey::Record: m_machine.pressRecord(); return;
 				case MonoKey::RecordLive: m_machine.recordLive(); return;

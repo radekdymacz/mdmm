@@ -76,15 +76,18 @@ function mmNotesTag(sp,name=n=>String(n)){const n=sp&&sp.notes;if(!n||n.motion==
 const MM_MUT_PAGES={SYN:["SYN"],AMP:["AMP"],FLT:["FLT"],EFX:["EFX"],LFO:["LF1","LF2","LF3"]};
 const MM_MUT_KEEP=new Set(["INP","PAGE","DEST"]);
 const MM_PG_INDEX={SYN:0,AMP:1,FLT:2,EFX:3,LF1:4,LF2:5,LF3:6};
+/* what makes a sound endless: a key let go at HOLD or REL 127 rings for ever, an echo over DFB 64 feeds itself. A roll goes no further than this, or than the sound itself went */
+const MM_MUT_MOST={"AMP.1":104,"AMP.3":104,"EFX.5":64};
 function mmMutate(spec,base,info){const out=[],protect=new Set(spec.protect||["VOL","TUNE"]);
+ const pull=(pg,i,v,t,k)=>Math.min(mutPull(v,spec.amount,genU(spec.seed,t,MM_PG_INDEX[pg]*8+i),k.max),Math.max(v,MM_MUT_MOST[pg+"."+i]??127));
  for(const t of spec.tracks){const tr=base[t];if(!tr||!tr.v||tr.m==="GND-GND")continue;
   for(const sc of spec.pages)for(const pg of MM_MUT_PAGES[sc]||[]){const vals=tr.v[pg];if(!vals)continue;
    for(let i=0;i<8;i++){const k=info(t,pg,i);if(!k||!k.name||protect.has(k.name)||MM_MUT_KEEP.has(k.name))continue;
-    out.push([t,pg,i,mutPull(vals[i],spec.amount,genU(spec.seed,t,MM_PG_INDEX[pg]*8+i),k.max)])}}
+    out.push([t,pg,i,pull(pg,i,vals[i],t,k)])}}
   /* the groups in scope (spec.extra[t]: [[pg, i]...]), each knob once, by the same rules */
   const have=new Set(out.filter(x=>x[0]===t).map(x=>x[1]+":"+x[2]));
   for(const[pg,i] of (spec.extra&&spec.extra[t])||[]){const vals=tr.v[pg],k=vals&&info(t,pg,i);if(!k||!k.name||protect.has(k.name)||MM_MUT_KEEP.has(k.name)||have.has(pg+":"+i))continue;
-   have.add(pg+":"+i);out.push([t,pg,i,mutPull(vals[i],spec.amount,genU(spec.seed,t,MM_PG_INDEX[pg]*8+i),k.max)])}}
+   have.add(pg+":"+i);out.push([t,pg,i,pull(pg,i,vals[i],t,k)])}}
  return out}
 
 /* ---- the roll's paint (the Machinedrum Editor's drag across steps, MM-PORT-PLAN.md 2026-10-05): the steps a..b

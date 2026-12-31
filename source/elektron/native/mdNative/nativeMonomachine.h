@@ -33,6 +33,9 @@ namespace mdNative
 	// Not played: the locks of LFO values that a MIDI track hears. An arpeggiator plays a track's held notes
 	// but not in POLY, where every note has its voice. Recording writes the synth tracks, not the MIDI tracks.
 	//
+	// Every synth track can have a second sound, B, which plays the same notes; BLEND mixes the two (elektronData/mmLayers.h,
+	// sounds B). In the engine it is a track of its own, 16 behind the track's. Step locks move the track's own sound.
+	//
 	// Six tracks are the machine's; ten more, T7-T16, are this engine's own (elektronData/mmLayers.h): synth tracks without
 	// a MIDI channel, which the messages of MmOwn reach, and the AUTO channel when one is in focus.
 	//
@@ -44,7 +47,13 @@ namespace mdNative
 
 		static constexpr uint32_t g_sampleRate = 44100;
 		static constexpr size_t g_tracks = elektronData::g_mmAllTracks;	// the synth tracks
+		// What plays them in the engine: a place for each track, and more for the tracks that play several notes at once
+		// (VOICES). The sounds B have as many behind them.
+		static constexpr size_t g_places = g_tracks + elektronData::g_mmExtraVoices;
 		static constexpr size_t g_midiTracks = 6;
+		// Inside, sound B of synth track t is track g_second + t of the kit: part and % 6 find it as they do T7-T16.
+		static constexpr uint8_t g_nrpnMidi = 0x38;	// the first of a track's 8 MIDI page values: a sound B's settings
+		static constexpr size_t g_second = static_cast<size_t>(elektronData::mmPlaceOf(elektronData::g_mmSecondFirst));
 		static constexpr size_t g_patterns = 128;
 		static constexpr size_t g_outputs = 6;	// A-F: AB, CD, EF
 
@@ -60,6 +69,16 @@ namespace mdNative
 
 		// The panel's keys the editor uses.
 		void play();		// again: pause
+
+		// The guard for a host whose processor may be too slow for every voice (the browser): how much of the time the sound took
+		// lately, 1 is all of it, told every 50 ms or so between two blocks. Near all of it fewer voices play: the ones let go
+		// longest ago fade out first, then the oldest keys of the largest chord. They come back one by one. Never told: all play.
+		// Below 0: nobody waits for the sound (a render to a file), all play at once.
+		void setLoad(double _load);
+		size_t soundingVoices() const { return sounding(); }
+		// how many notes a track plays at once by its VOICES, 1 when they are off or none is left
+		size_t trackVoices(const size_t _track) const { return hasVoices(_track) ? m_voices[_track].size() : 1; }
+		void stopKey();		// [STOP]: pressed while nothing plays it also ends what still sounds, as an echo that feeds itself
 		void stop();		// and every held note is let go; stopped already: the chain ends too
 		void toggleBankGroup() { m_bankGroup ^= 1; }
 		void toggleMidiMute(size_t _track) { m_mutes ^= _track < g_midiTracks ? 1u << (6 + _track) : 0u; }
@@ -176,6 +195,21 @@ namespace mdNative
 		template<typename Doc> static Doc& part(Doc& _doc, const size_t _track) { return _track < 6 ? _doc : _doc.more[_track / 6 - 1]; }
 		static uint32_t muteBit(const size_t _track) { return 1u << elektronData::mmTrackAt(static_cast<int>(_track)); }
 		bool untouched(size_t _track) const;
+		static bool isSecond(const size_t _track) { return _track >= g_second && _track < g_second + g_tracks; }
+		// Each place that plays track _track of the kit (or its sound B)
+		template<typename Call> void eachVoice(const size_t _track, const Call& _call) const
+		{
+			const auto from = isSecond(_track) ? _track - g_second : _track;
+			for(size_t t = 0; t < g_places; ++t)
+				if(m_source[t] == from)
+					_call(isSecond(_track) ? g_places + t : t);
+		}
+		const std::array<uint8_t, 8>& secondOf(const size_t _track) const { return part(m_kit, g_second + _track).tracks[_track % 6].midi; }
+		bool hasSecond(const size_t _track) const { return secondOf(_track)[elektronData::MmSecondOn] != 0; }
+		// Has the sound B of a track something to play: its own, or notes for another track's (TRIG POS)? The engine's random
+		// generators move with every trig, so a kit without sounds B sounds as it did before there were any.
+		static bool secondPlays(const Kit& _kit, size_t _track);
+		void play(uint64_t _at, size_t _track, int _note, float _velocity, bool _on);
 		void handle(const Timed& _message);
 		void onShort(uint8_t _status, uint8_t _a, uint8_t _b);
 		void onTrackMessage(size_t _track, uint8_t _status, uint8_t _a, uint8_t _b);
@@ -209,13 +243,30 @@ namespace mdNative
 		void applyKit();
 		void applyTrack(size_t _track);
 		void applyPage(size_t _track, size_t _page);
+		void applyLevels(size_t _track);
+		void applyEffects(size_t _track);
+		void blendMoves(size_t _frames);
 		void applyRouting();
 		void applyTracks();
 		// Chords (elektronData/mmVoices.h): free tracks play the notes of the track in focus with its sound.
 		bool chooseVoices();
-		void chordNote(uint8_t _note, uint8_t _velocity);
+		void chordNote(size_t _track, uint8_t _note, uint8_t _velocity);
+		// A track without VOICES whose keys are held together plays them as a chord too, on the places no track's VOICES took.
+		// Glide (PORT), LEGATO AMP off, the arpeggiator and a track that plays another one (TRIG POS) keep it at one note
+		bool keysCanChord(size_t _track) const;
+		void chordFromKeys(size_t _track);
+		// The places that sound; those being given up count no more. giveUp: one of the voices of chords less, false: there is none.
+		bool sounds(size_t _place) const;
+		size_t sounding() const;
+		bool giveUp();
+		void keepChords(size_t _track);
+		// VOICES: the track plays several notes at once, on places of its own
+		bool hasVoices(const size_t _track) const { return m_ownVoices[_track]; }
+		bool playsChords(const size_t _track) const { return hasVoices(_track) || (chordTrack() == _track && !m_voices[_track].empty()); }
+		size_t chordTrack() const { return m_poly ? m_track : m_keys; }	// the one that plays chords without VOICES, or none (g_nobody)
+		double panOffset(size_t _place) const;
 		void chordLevel();
-		double levelOf(size_t _track) const;
+		double levelOf(size_t _voice) const;
 		bool silent(const size_t _track, const uint32_t _mutes) const { return (heardMutes(_mutes) & muteBit(m_source[_track])) != 0; }
 		// The tracks not heard with _mutes: while a solo holds, every other one
 		uint32_t heardMutes(const uint32_t _mutes) const { return m_soloing ? ~m_solo : _mutes; }
@@ -226,8 +277,9 @@ namespace mdNative
 		void setParam(size_t _track, uint8_t _page, uint8_t _index, uint8_t _value);
 
 		// patterns into the sequencer
-		void writePattern(const Pattern& _pattern, const Part& _part, bool _blank);
+		void writePattern(const Pattern& _pattern, const Part& _part, bool _blank, size_t _only = g_nobody);	// _only: one track's places
 		void writeTrack(const Pattern& _pattern, size_t _track, size_t _start, size_t _length);
+		void writeVoice(const Pattern& _pattern, size_t _track, size_t _t, size_t _voice, size_t _start, size_t _length);
 		void writeLocks(const Pattern& _pattern, size_t _track, size_t _start, size_t _length);
 		void selectPattern(uint8_t _slot);
 		void stage(uint8_t _slot, const Part& _part);
@@ -344,15 +396,22 @@ namespace mdNative
 		std::vector<Recorded> m_recorded;	// notes played ahead of their step: the engine gets them once it has passed
 
 		std::array<std::bitset<128>, g_tracks> m_held;	// the notes MIDI holds
-		std::array<uint8_t, g_tracks> m_source{};	// whose sound and notes a track plays: its own, or as a voice of a chord
-		std::vector<uint8_t> m_voices;				// the tracks that play chords, the one in focus first; empty without POLY
+		static constexpr uint8_t g_nobody = 0xff;
+		std::array<uint8_t, g_places> m_source{};	// whose sound and notes a place plays: its track's own, or as a voice of a chord
+		using Voices = std::array<std::vector<uint8_t>, g_tracks>;
+		Voices m_voices;							// the places that play a track's chords, its own first; empty: one note at a time
+		std::array<bool, g_tracks> m_ownVoices{};	// by VOICES, not POLY
 		struct Voice
 		{
 			int note = -1;			// that a key holds
 			uint32_t used = 0;		// the higher, the later
 		};
-		std::array<Voice, g_tracks> m_voice{};		// by track
+		std::array<Voice, g_places> m_voice{};		// by place
 		uint32_t m_voiceUses = 0;
+		size_t m_mostVoices = g_places;				// what setLoad leaves
+		double m_load = 0;							// as told last
+		uint64_t m_gaveUp = 0;						// the frame it gave voices up last
+		uint8_t m_keys = g_nobody;	// the last track whose keys were held together: it gets its voices first
 		size_t m_chord = 0;			// the most keys held since the last pause, for the level
 		// The notes a track's arpeggiator turns into a run.
 		struct Held
@@ -365,6 +424,12 @@ namespace mdNative
 			double left = 0;		// frames to the next note
 		};
 		std::array<Held, g_tracks> m_arps;
+		std::array<double, g_tracks> m_blendPhase{};	// of BLEND's own movement
+		// each engine track's DRIVE, WIDE and SPACE, and its texture (elektronData::MmTexture) behind them, as the engine has them
+		static constexpr size_t g_texture = 3;
+		using Effects = std::array<uint8_t, g_texture + elektronData::MmTextureEnd>;
+		std::array<Effects, 2 * g_places> m_effects{};
+		std::array<std::array<bool, 2>, 2 * g_places> m_inserts{};	// and which of its two inserts it has
 		std::array<std::array<uint8_t, 4>, g_tracks> m_joystick{};	// right, left, up, down
 		std::array<uint8_t, 2> m_nrpn{0x7f, 0x7f};
 

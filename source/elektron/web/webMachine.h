@@ -21,6 +21,7 @@ namespace mdmmWeb
 		// _in: left and right, null for silence. _out: A to F.
 		virtual void render(const float* const* _in, float* const* _out, size_t _frames) = 0;
 		virtual void setGain(float _gain) = 0;
+		virtual void setLoad(double /*_load*/) {}	// Monomachine::setLoad; the Machinedrum has no voices to spare
 		// What it has to say: its MIDI at once, the facts and what changed when _facts.
 		virtual std::vector<Bytes> take(bool _facts) = 0;
 	};

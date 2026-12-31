@@ -111,12 +111,27 @@ namespace mmDesk
 	struct Clipboard
 	{
 		// A synth track's machine and its seven DATA pages (SYN AMP FLT EFX LF1-3).
+		// A track's sound B with its level and BLEND's values (elektronData/mmLayers.h).
+		struct Second
+		{
+			uint8_t machine = 0;
+			uint8_t level = 0;
+			std::array<std::array<uint8_t, 8>, 7> pages{};
+			std::array<uint8_t, 8> values{};
+			std::array<uint8_t, 6> texture{};
+
+			bool operator==(const Second& _o) const
+			{
+				return machine == _o.machine && level == _o.level && pages == _o.pages && values == _o.values && texture == _o.texture;
+			}
+		};
 		struct Sound
 		{
 			uint8_t machine = 0;
 			std::array<std::array<uint8_t, 8>, 7> pages{};
+			std::optional<Second> second;	// our own engine: the track's sound B
 
-			bool operator==(const Sound& _o) const { return machine == _o.machine && pages == _o.pages; }
+			bool operator==(const Sound& _o) const { return machine == _o.machine && pages == _o.pages && second == _o.second; }
 		};
 		// A block of steps (DESIGN-step-selection.md §7): `length` steps of one or more neighbouring tracks (a
 		// selection, steps x tracks; a track page is a block of one row). Steps, slide bits and lock steps are

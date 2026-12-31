@@ -15,6 +15,8 @@
 #include "fnaAwDeMud.h"
 #include "fnaMixDuck.h"
 #include "fnaMixAmpEnv.h"
+#include "fnaMixSteel.h"
+#include "fnaMixWorn.h"
 #include "fnaMixPeq.h"
 #include "fnaMixLowDuck.h"
 #include "fnaMixCompressor.h"
@@ -62,9 +64,9 @@ namespace fna
         // Latency a return kind may report (frames on the internal grid); the registry refuses more (section 2).
         inline constexpr uint32_t maxReturnLatency = 64;
 
-        inline const std::array<KindSpec, 70>& registry()
+        inline const std::array<KindSpec, 72>& registry()
         {
-            static const std::array<KindSpec, 70> rows{{
+            static const std::array<KindSpec, 72> rows{{
                 {kindDelay,  "delay",  KindRole::Return, 0, nullptr, 0, 0, []() -> std::unique_ptr<MixProcessor> { return std::make_unique<DelayReturn>(); }},
                 {kindReverb, "reverb", KindRole::Return, 0, nullptr, 0, 0, []() -> std::unique_ptr<MixProcessor> { return std::make_unique<ReverbReturn>(); }},
                 {kindChorus,  "chorus",  KindRole::Return, 0, chorusParams.data(),  uint8_t(chorusParams.size()),  0, []() -> std::unique_ptr<MixProcessor> { return std::make_unique<ModReturn>(0); }},
@@ -135,6 +137,8 @@ namespace fna
                 {kindInsertFold, "ins-fold", KindRole::Insert, 0, foldParams.data(), uint8_t(foldParams.size()), fd::kLatency, []() -> std::unique_ptr<MixProcessor> { return std::make_unique<Fold>(); }},
                 {kindInsertDriveRack, "ins-driverack", KindRole::Insert, 0, driveRackParams.data(), uint8_t(driveRackParams.size()), dr::kLatency, []() -> std::unique_ptr<MixProcessor> { return std::make_unique<DriveRack>(); }},
                 {kindInsertAmpEnv, "ins-ampenv", KindRole::Insert, 0, ampEnvParams.data(), uint8_t(ampEnvParams.size()), 0, []() -> std::unique_ptr<MixProcessor> { return std::make_unique<AmpEnvInsert>(); }},
+                {kindInsertWorn, "ins-worn", KindRole::Insert, 0, wornParams.data(), uint8_t(wornParams.size()), 0, []() -> std::unique_ptr<MixProcessor> { return std::make_unique<Worn>(); }},
+                {kindSteel, "steel", KindRole::Return, 0, steelParams.data(), uint8_t(steelParams.size()), 0, []() -> std::unique_ptr<MixProcessor> { return std::make_unique<Steel>(); }},
             }};
             return rows;
         }

@@ -109,6 +109,8 @@ check(same(m40, T.mmMutate(M(), kitBase, info)) && !same(m40, T.mmMutate(M({ see
 check(m40.some(([t, pg, i, v]) => v !== kitBase[t].v[pg][i]), "40 % moves the sound");
 const names = m40.map(([t, pg, i]) => info(t, pg, i).name);
 check(!names.some(n => ["VOL", "TUNE", "INP", "PAGE", "DEST"].includes(n)), "VOL, TUNE, an FX machine's INP and an LFO's PAGE and DEST never move");
+check([...Array(200).keys()].every(seed => T.mmMutate(M({ seed, amount: 100, pages: ["AMP", "EFX"] }), kitBase, info).every(([t, pg, i, v]) =>
+	!({ "AMP.1": 104, "AMP.3": 104, "EFX.5": 64 }[pg + "." + i] < v && kitBase[t].v[pg][i] < v))), "no roll makes a sound that never ends: HOLD, REL and DFB");
 check(T.mmMutate(M({ protect: [] }), kitBase, info).some(([t, pg, i]) => info(t, pg, i).name === "VOL"), "an empty protect list moves VOL too (INP, PAGE, DEST still stay)");
 check(!m40.some(([t]) => t === 5), "GND-GND has nothing to move");
 check(m40.every(([t, pg, i]) => !(pg === "SYN" && !T.MACH[kitBase[t].m].p[i])), "unused knobs (no name) are never touched");

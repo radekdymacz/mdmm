@@ -129,6 +129,7 @@ const MmView = (() => {
 		if (k.multi !== undefined) v.multi = k.multi;
 		v.menv = k.menv;
 		v.tracks = k.tracks.map((x, t) => Object.assign({}, x, p.tr[t]));
+		v.second = k.second;
 		v.midi = k.midi.map((x, t) => Object.assign({}, x, p.tr[6 + t]));
 		Object.assign(v, { len: p.len, mult: p.mult, swingAmt: p.swingAmt, patTrn: p.patTrn, locks: p.locks });
 		v.patSlot = Object.assign({ p: pat }, p.slot);
@@ -155,6 +156,9 @@ const MmView = (() => {
 	/* the synth tracks are kept by track number: 0-5, and 12-21 where there are sixteen */
 	const synth = t => C().isSynth(t);
 	const trackPath = t => synth(t) ? ["tracks", t] : ["midi", t - 6];
+	/* a track's sound, or its sound B (24-39) */
+	const soundPath = t => [C().isSecond(t) ? "second" : "tracks", t];
+	const soundOf = (v, t) => v[soundPath(t)[0]][t];
 	const trackOf = (v, t) => synth(t) ? v.tracks[t] : v.midi[t - 6];
 	const allTracks = v => [...Array(v.tracks.length > 6 ? v.tracks.length : 12).keys()];
 	/* a block of tracks runs down the rows T1-T6, T7-T16, M1-M6 (the core's rowOf and trackOnRow, mmDeskEdit.cpp) */
@@ -227,16 +231,16 @@ const MmView = (() => {
 	const ARP = { play: "PLAY", ojmp: "OJMP", mode: "MODE", length: "len" };
 	const rotStep = (s, by, len) => ((s + by) % len + len) % len;
 	const WRITES = {
-		level: (v, c) => [[["tracks", c.t, "lev"], c.v]],
+		level: (v, c) => [[[...soundPath(c.t), "lev"], c.v]],
 		/* as the core (0x5C): a machine that takes no input has none after it */
-		route: (v, c) => [[["tracks", c.t, "out"], { AB: !!(c.out & 1), CD: !!(c.out & 2), EF: !!(c.out & 4) }]]
-			.concat(!isFx(v.tracks[c.t].m) ? [[["tracks", c.t, "inp"], null]] : []),
-		input: (v, c) => [[["tracks", c.t, "inp"], INPUTS[c.v] ?? INPUTS[0]]],
-		param: (v, c) => synth(c.t) ? [[["tracks", c.t, "v", PAGES[c.page], c.i], C().valueToPage(v.tracks[c.t].m, PAGES[c.page], c.i, c.v)]]
+		route: (v, c) => [[[...soundPath(c.t), "out"], { AB: !!(c.out & 1), CD: !!(c.out & 2), EF: !!(c.out & 4) }]]
+			.concat(!isFx(soundOf(v, c.t).m) ? [[[...soundPath(c.t), "inp"], null]] : []),
+		input: (v, c) => [[[...soundPath(c.t), "inp"], INPUTS[c.v] ?? INPUTS[0]]],
+		param: (v, c) => C().EXTRA[c.page] && C().isSecond(c.t) ? [[["second", c.t, "v", C().EXTRA[c.page], c.i], c.v]] : synth(c.t) ? [[[...soundPath(c.t), "v", PAGES[c.page], c.i], C().valueToPage(soundOf(v, c.t).m, PAGES[c.page], c.i, c.v)]]
 			: [[["midi", c.t - 6, "v", "MID", c.i], c.v]],
-		trigPos: (v, c) => [[["tracks", c.t, "trigpos"], c.v ?? null]],
-		legato: (v, c) => [[["tracks", c.t, "leg", { amp: "amp", filter: "flt", lfo: "lfo" }[c.env]], c.on ? 1 : 0]],
-		portamento: (v, c) => [[["tracks", c.t, "port"], c.v === "always" ? 0 : 1]],
+		trigPos: (v, c) => [[[...soundPath(c.t), "trigpos"], c.v ?? null]],
+		legato: (v, c) => [[[...soundPath(c.t), "leg", { amp: "amp", filter: "flt", lfo: "lfo" }[c.env]], c.on ? 1 : 0]],
+		portamento: (v, c) => [[[...soundPath(c.t), "port"], c.v === "always" ? 0 : 1]],
 		routing: (v, c) => [[["routing"], c.v]],
 		globalMidi: (v, c) => ["base", "span", "auto", "multiTrig", "multiMap", "clockIn", "transportIn", "clockOut", "transportOut", "programChangeOut",
 			"sequencerOut", "arpOut", "keyboardOut"]
@@ -324,14 +328,14 @@ const MmView = (() => {
 		copyStepsTo: (v, c) => putWrites(v, blockOf(v, c.t, c.n || 1, c.from, c.to), c.dt ?? c.t, c.at, c.to - c.from),
 		/* ---- Sound and Perform: the kit that plays ---- */
 		machine: (v, c) => machineWrites(v, c.t, C().machineName(c.model), c.keepFx !== false),
-		clearSound: (v, c) => machineWrites(v, c.t, "GND-SIN", false),
+		clearSound: (v, c) => [...machineWrites(v, c.t, "GND-SIN", false), ...secondWrites(v, c.t, null)],
 		copySound: () => [],
 		/* Revert track: shown at the result (the core puts the track back as the kit's slot stores it) */
 		revertTrack: () => [],
-		pasteSound: (v, c, clip) => clip && clip.kind === "sound" ? soundWrites(v, c.t, clip.m, clip.v) : [],
+		pasteSound: (v, c, clip) => clip && clip.kind === "sound" ? [...soundWrites(v, c.t, clip.m, clip.v), ...secondWrites(v, c.t, clip.second)] : [],
 		params: (v, c) => c.values.flatMap(([t, page, i, x]) => WRITES.param(v, { t, page, i, v: x })),
 		assign: (v, c) => {
-			const at = ["tracks", c.t, "assign"], out = [], tab = (C().TABS.find(([, src]) => src === c.src) || [])[0];
+			const at = [...soundPath(c.t), "assign"], out = [], tab = (C().TABS.find(([, src]) => src === c.src) || [])[0];
 			if (tab) for (const [k, n, f] of [["page", "pg", x => x], ["dest", "d", x => x], ["add", "add", x => Math.max(0, Math.min(127, x + 64))]])
 				if (c[k] != null) out.push([[...at, "tabs", tab, c.row, n], f(c[k])]);
 			for (const [k, n] of [["mirror", "mirr"], ["hpf", "hpf"], ["lpf", "lpf"]]) if (c[k] != null) out.push([[...at, n], !!c[k]]);
@@ -400,19 +404,19 @@ const MmView = (() => {
 	   through) */
 	function machineWrites(v, t, m, keepFx) {
 		if (!m || !MACH[m]) return [];
-		const pages = Object.assign({}, v.tracks[t].v, { SYN: synDefaults(m) }), out = [];
+		const pages = Object.assign({}, soundOf(v, t).v, { SYN: synDefaults(m) }), out = [];
 		if (!keepFx) Object.assign(pages, { AMP: [...DEFV.AMP], FLT: [...DEFV.FLT], EFX: [...DEFV.EFX], LF1: [...DEFV.LFO], LF2: [...DEFV.LFO], LF3: [...DEFV.LFO] });
-		if (isFx(m) && !isFx(v.tracks[t].m)) {
+		if (isFx(m) && !isFx(soundOf(v, t).m)) {
 			pages.AMP = [...pages.AMP];
 			pages.AMP[2] = pages.AMP[3] = FX_AMP_DEF;
-			out.push([["tracks", t, "inp"], INPUTS[t === 0 ? 3 : 0]]);
+			out.push([[...soundPath(t), "inp"], INPUTS[t === 0 ? 3 : 0]]);
 		}
 		return out.concat(soundWrites(v, t, m, pages));
 	}
 	/* track t's machine and pages; its SYN locks follow the machine's parameters */
 	function soundWrites(v, t, m, pages) {
-		const out = [[["tracks", t, "m"], m], [["tracks", t, "name"], machName(m)]], was = v.tracks[t].m;
-		for (const pg of PAGES) out.push([["tracks", t, "v", pg], [...pages[pg]]]);
+		const at = soundPath(t), out = [[[...at, "m"], m], [[...at, "name"], machName(m)]], was = soundOf(v, t).m;
+		for (const pg of PAGES) out.push([[...at, "v", pg], [...pages[pg]]]);
 		for (const k of keysOf(v, t)) {
 			const [pg, i] = k.split("|")[1].split(".");
 			if (pg !== "SYN") continue;
@@ -421,6 +425,18 @@ const MmView = (() => {
 			if (was !== m) out.push([["locks", k], new Map([...v.locks.get(k)].map(([s, x]) => [s, C().valueToPage(m, "SYN", +i, C().valueToFw(was, "SYN", +i, x))]))]);
 		}
 		return out;
+	}
+	/* the sound that goes onto a track brings its sound B (copied), or takes the one there away */
+	function secondWrites(v, t, second) {
+		if (!v.second || C().isSecond(t)) return [];
+		const n = C().secondOf(t);
+		return [[["second", n], Object.assign(C().blankSecond(n), structuredClone(second || {}))]];
+	}
+	/* a track's sound B as a copy takes it: null while nothing of it is used (mmDeskEdit.cpp secondOf) */
+	function secondCopy(v, t) {
+		const x = v.second && !C().isSecond(t) ? v.second[C().secondOf(t)] : null, start = x && C().blankSecond(C().secondOf(t)).v;
+		if (!x || ![0, 4, 5, 6, 7].some(i => x.v.MIX[i]) && x.v.TEX.every((y, i) => y === start.TEX[i])) return null;
+		return { m: x.m, name: x.name, lev: x.lev, v: structuredClone(x.v) };
 	}
 	function mapWrites(v, f) {
 		if (!v.mmap) return [];
@@ -465,7 +481,7 @@ const MmView = (() => {
 	function copied(v, cmd) {
 		if (!v || !v.ready) return null;
 		if (cmd.op === "copySteps") return blockOf(v, cmd.t, cmd.n || 1, cmd.from, cmd.to);
-		if (cmd.op === "copySound") return { kind: "sound", m: v.tracks[cmd.t].m, v: structuredClone(v.tracks[cmd.t].v) };
+		if (cmd.op === "copySound") return { kind: "sound", m: soundOf(v, cmd.t).m, v: structuredClone(soundOf(v, cmd.t).v), second: secondCopy(v, cmd.t) };
 		if (cmd.op === "copyRow" && v.song?.[cmd.i] && v.song[cmd.i].type !== "end") return { kind: "row", row: structuredClone(v.song[cmd.i]) };
 		return null;
 	}
@@ -473,7 +489,7 @@ const MmView = (() => {
 	   the ones an edit writes deep into are copied first (only while there are writes) */
 	function own(v) {
 		if (!v || !v.ready) return v;
-		for (const k of ["tracks", "midi", "locks", "menv", "multi", "mmap", "song"]) if (v[k] !== undefined) v[k] = structuredClone(v[k]);
+		for (const k of ["tracks", "second", "midi", "locks", "menv", "multi", "mmap", "song"]) if (v[k] !== undefined) v[k] = structuredClone(v[k]);
 		return v;
 	}
 
@@ -483,13 +499,13 @@ const MmView = (() => {
 	   hold), a song row (MmConvert.rowToFw, on top of the row it replaces). docs: the documents the values come from
 	   ({pattern, kit, song}; none: the bands' own values and a new row's defaults). */
 	function toFw(c, v, docs = {}) {
-		const p = docs.pattern, k = docs.kit, m = t => v.tracks?.[t]?.m;
+		const p = docs.pattern, k = docs.kit, m = t => (C().isSecond(t) ? v.second : v.tracks)?.[t]?.m;
 		const lockFw = (t, page, i, s, x) => {
 			if (!synth(t)) return x;
 			const l = p && C().partOf(p, t)?.locks?.find(y => y.track === C().placeIn(t) && y.page === page && y.param === i), base = l?.steps.find(([y]) => y === s)?.[1];
 			return C().valueToFw(m(t), PAGES[page], i, x, base);
 		};
-		const knobFw = (t, page, i, x) => synth(t) ? C().valueToFw(m(t), PAGES[page], i, x, k ? C().partOf(k, t)?.tracks[C().placeIn(t)].pages[page][i] : null) : x;
+		const knobFw = (t, page, i, x) => page < 7 && synth(t) ? C().valueToFw(m(t), PAGES[page], i, x, k ? C().partOf(k, t)?.tracks[C().placeIn(t)].pages[page][i] : null) : x;
 		if (c.op === "param") c.v = knobFw(c.t, c.page, c.i, c.v);
 		if (c.op === "params") c.values = c.values.map(([t, page, i, x]) => [t, page, i, knobFw(t, page, i, x)]);
 		if (c.op === "lock" && c.v != null) c.v = lockFw(c.t, c.page, c.i, c.s, c.v);

@@ -29,6 +29,7 @@
 #include "fnaMmGndFloat.h"
 #include "fnaMmSid.h"
 #include "fnaMmSidFloat.h"
+#include "fnaMmRec.h"
 #include "fnaMmSwaveEns.h"
 #include "fnaMmSwavePuls.h"
 #include "fnaMmSwaveRom.h"
@@ -90,6 +91,7 @@ namespace fna::mm
         // DPRO-DENS: the delay line of its ensemble stage sits at slot 0 of the processor (as for SWAVE-ENS)
         inline void densInit(Record& r) { DproDens::init(r, 0); }
         template<class M> void gndRender(Record& r, int64_t inc, const VoiceContext& c, int32_t* out) { M::render(r, inc, *c.sine, out); }
+        inline void recRender(Record& r, int64_t, const VoiceContext&, int32_t* out) { RecPlay::render(r, out); }
         template<class M> void sidRender(Record& r, int64_t inc, const VoiceContext& c, int32_t* out) { M::render(r, inc, c.sid, out); }
         inline void noisRender(Record& r, int64_t inc, const VoiceContext& c, int32_t* out)
         {
@@ -155,6 +157,7 @@ namespace fna::mm
         static constexpr MachineOps gnd{&ops::recordInit<GndGnd>, &ops::recordTrigger<GndGnd>, &ops::gndRender<GndGnd>};
         static constexpr MachineOps sin{&ops::recordInit<GndSin>, &ops::recordTrigger<GndSin>, &ops::gndRender<GndSin>};
         static constexpr MachineOps nois{&ops::recordInit<GndNois>, &ops::recordTrigger<GndNois>, &ops::noisRender};
+        static constexpr MachineOps rec{&ops::recordInit<RecPlay>, &ops::recordTrigger<RecPlay>, &ops::recRender};
         static constexpr MachineOps sid{&ops::recordInit<Sid6581>, &ops::recordTrigger<Sid6581>, &ops::sidRender<Sid6581>};
         static constexpr MachineOps saw{&ops::recordInit<swave::SawVoice>, &ops::recordTrigger<swave::SawVoice>, &ops::swaveRender<swave::SawVoice>};
         static constexpr MachineOps puls{&ops::recordInit<swave::PulsVoice>, &ops::recordTrigger<swave::PulsVoice>, &ops::swaveRender<swave::PulsVoice>};
@@ -188,6 +191,7 @@ namespace fna::mm
         case 7: return &dproBbox;
         case 32: return &dproDdrw;
         case 33: return &dproDens;
+        case 40: return &rec;
         case 8: return &fmStat;
         case 9: return &fmPar;
         case 10: return &fmDyn;

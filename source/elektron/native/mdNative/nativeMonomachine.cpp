@@ -13,11 +13,13 @@
 #include "mdLib/mdautomation.h"
 
 #include "fnaMmDproRom.h"
+#include "fnaRecordings.h"
 #include "fnaSession.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <numeric>
 
 namespace mdNative
 {
@@ -29,11 +31,16 @@ namespace mdNative
 		constexpr float g_outputGain = 1.157f;
 		constexpr size_t g_block = 64;
 		constexpr float g_trigVelocity = 100.0f / 127.0f;	// what ASSIGN VEL gets from the sequencer's trigs
-		constexpr size_t g_engineTracks = Monomachine::g_tracks;
+		constexpr size_t g_engineTracks = 2 * Monomachine::g_places;	// the sounds B behind the places
 		constexpr size_t g_pages = 7, g_lfoPage = 4;
 		constexpr uint8_t g_waveDump = 0x5d, g_waveRequest = 0x5e;
 		constexpr uint8_t g_levelPage = 7, g_mutePage = 8;
-		constexpr uint8_t g_nrpnMidi = 0x38, g_nrpnMultiEnv = 0x40;	// 8 MIDI page values, 6 of the multi envelope
+		constexpr size_t g_panIndex = 6;	// of the AMP page
+		constexpr uint8_t g_nrpnMultiEnv = 0x40;	// 6 values of the multi envelope
+		// what the tracks' DRIVE, WIDE and SPACE are in the engine (fnaMixKindTable.h); its first two returns are the Machinedrum's
+		constexpr uint16_t g_wornKind = 73, g_driveKind = 66, g_wideKind = 3, g_spaceKind = 74;
+		constexpr uint32_t g_firstParam = 16;	// of an insert, behind its kind, its switch and its mix
+		constexpr size_t g_wideReturn = 2, g_spaceReturn = 3;
 		constexpr std::array<uint8_t, 4> g_stateId{'N', 'M', 'M', '1'};
 		// the MIDI page
 		constexpr uint8_t g_midiLen = 0, g_midiVel = 1, g_midiBend = 2, g_midiProgram = 3, g_midiCc = 4;
@@ -114,6 +121,7 @@ namespace mdNative
 			case 19: return T::MdMmFxFlangerCandidate;
 			case 32: return T::MdMmDproDdrwCandidate;
 			case 33: return T::MdMmDproDensCandidate;
+			case ed::g_mmRecPlay: return T::MdMmRecPlayCandidate;
 			default: return T::MdMmGndGndCandidate;
 			}
 		}();
@@ -134,6 +142,7 @@ namespace mdNative
 		, m_blank(std::make_unique<fna::TrackParameters>())
 		, m_build(std::make_unique<fna::TrackParameters>())
 	{
+		fna::loadRecordings();
 		m_session->prepare(g_sampleRate, g_engineTracks);
 		m_session->configureTapBuses(m_tap.size() / 2);
 		// The machine has no master effects: neither our bus compressor nor the Machinedrum's EQ, which the engine starts with
@@ -141,11 +150,18 @@ namespace mdNative
 		m_session->setMaster(fna::mix::masterMdEqOn, 0);
 		m_session->setVelocityToLevel(false);
 		*m_blank = m_session->trackParameters(0);
+		m_session->addReturn(g_wideReturn, g_wideKind);
+		for(const auto& [id, value] : {std::pair<uint16_t, float>{0, 24.0f}, {1, 64.0f}, {3, 64.0f}, {4, 100.0f}, {5, 100.0f}, {6, 100.0f}, {110, 120.0f}})
+			m_session->setReturnParam(g_wideReturn, id, value);
+		m_session->addReturn(g_spaceReturn, g_spaceKind);
+		for(const auto& [id, value] : {std::pair<uint16_t, float>{0, 4.2f}, {1, 55.0f}, {2, 14.0f}, {110, 130.0f}})
+			m_session->setReturnParam(g_spaceReturn, id, value);
 		for(auto& t : m_tap)
 			t.assign(g_block, 0.0f);
 		m_midiLfos = std::make_unique<MidiLfos>();
 		for(size_t t = 0; t < g_tracks; ++t)
 			m_source[t] = static_cast<uint8_t>(t);
+		std::fill(m_source.begin() + g_tracks, m_source.end(), g_nobody);
 		m_in.reserve(1024);
 		m_out.reserve(256);
 		m_recorded.reserve(256);
@@ -363,17 +379,44 @@ namespace mdNative
 
 	void Monomachine::onNrpn(const uint8_t _track, const uint8_t _param, const uint8_t _value)
 	{
-		if(_track >= g_tracks)
+		if(_track >= g_tracks && !isSecond(_track))
 			return;
 		auto& t = part(m_kit, _track).tracks[_track % 6];
 		if(_param >= g_nrpnMidi && _param < g_nrpnMidi + t.midi.size())
-			t.midi[_param - g_nrpnMidi] = _value;
+		{
+			const size_t i = _param - g_nrpnMidi;
+			t.midi[i] = _value;
+			if(isSecond(_track))
+			{
+				if(i == ed::MmSecondOn)
+				{
+					applyTrack(_track);
+					playingPatternChanged();
+				}
+				if(i == ed::MmSecondVoices)
+					playingPatternChanged();
+				if(i == ed::MmSecondWide && hasVoices(_track - g_second))
+				{
+					applyPage(_track - g_second, 1);
+					applyPage(_track, 1);
+				}
+				applyLevels(_track - g_second);
+				applyEffects(_track - g_second);
+			}
+		}
 		else if(_param >= g_nrpnMultiEnv && _param < g_nrpnMultiEnv + t.multiEnv.size())
 		{
 			t.multiEnv[_param - g_nrpnMultiEnv] = _value;
-			for(size_t to = 0; to < g_tracks; ++to)
-				if(m_source[to] == _track)
-					m_session->setMmMulti(to, {double(t.multiEnv[0]), double(t.multiEnv[1]), double(t.multiEnv[2]), double(t.multiEnv[3])});
+			if(isSecond(_track))
+			{
+				applyEffects(_track - g_second);
+				kitChanged();
+				return;
+			}
+			eachVoice(_track, [&](const size_t _to)
+			{
+				m_session->setMmMulti(_to, {double(t.multiEnv[0]), double(t.multiEnv[1]), double(t.multiEnv[2]), double(t.multiEnv[3])});
+			});
 		}
 		else
 			return;
@@ -382,93 +425,363 @@ namespace mdNative
 
 	// ---- notes ----
 
-	// The voices for the pattern that plays and the one that waits. False: they are the ones there were.
+	// A note of an engine track, and of the sound B behind it.
+	void Monomachine::play(const uint64_t _at, const size_t _track, const int _note, const float _velocity, const bool _on)
+	{
+		m_session->playNote(_at, _track, _note, _velocity, _on);
+		if(!_on || secondPlays(m_kit, m_source[_track]))
+			m_session->playNote(_at, g_places + _track, _note, _velocity, _on);
+	}
+
+	bool Monomachine::secondPlays(const Kit& _kit, size_t _track)
+	{
+		for(size_t hops = 0; hops < g_tracks && _track < g_tracks; ++hops)
+		{
+			if(part(_kit, g_second + _track).tracks[_track % 6].midi[ed::MmSecondOn])
+				return true;
+			_track = part(_kit, _track).trigPos[_track % 6];
+		}
+		return false;
+	}
+
+	// The voices for the pattern that plays and the one that waits, and those of each track with VOICES. False: they are the
+	// ones there were.
 	bool Monomachine::chooseVoices()
 	{
-		std::vector<uint8_t> voices;
-		if(m_poly)
+		Voices voices;
+		std::array<bool, g_tracks> own{};
+		size_t free = g_tracks;
+		std::array<size_t, g_tracks> order{};
+		std::iota(order.begin(), order.end(), size_t{0});
+		std::stable_partition(order.begin(), order.end(), [&](const size_t _t) { return _t == m_keys; });
+		for(const auto t : order)
+		{
+			const auto* const machine = ed::mmMachine(part(m_kit, t).machines[t % 6]);
+			const auto more = std::min<size_t>(secondOf(t)[ed::MmSecondVoices], ed::g_mmMostVoices - 1);
+			if(!more || free >= g_places || !machine || machine->fx)
+				continue;
+			own[t] = true;
+			voices[t].push_back(static_cast<uint8_t>(t));
+			for(size_t i = 0; i < more && free < g_places; ++i)
+				voices[t].push_back(static_cast<uint8_t>(free++));
+		}
+		if(m_poly && !own[m_track])
 		{
 			const int next = m_songMode ? m_cued < 0 ? -1 : m_song.rows[static_cast<size_t>(m_cued)].pattern() : m_queued;
-			voices = ed::mmChordVoices(m_kit, m_patterns[m_pattern], next < 0 || next >= static_cast<int>(g_patterns) ? nullptr : &m_patterns[static_cast<size_t>(next)], m_track);
+			voices[m_track] = ed::mmChordVoices(m_kit, m_patterns[m_pattern], next < 0 || next >= static_cast<int>(g_patterns) ? nullptr : &m_patterns[static_cast<size_t>(next)], m_track);
 		}
-		if(voices == m_voices)
+		else if(!m_poly && m_keys != g_nobody && !own[m_keys] && keysCanChord(m_keys) && free < g_places)
+		{
+			voices[m_keys].push_back(m_keys);
+			while(voices[m_keys].size() < ed::g_mmChordVoices && free < g_places)
+				voices[m_keys].push_back(static_cast<uint8_t>(free++));
+		}
+		if(voices == m_voices && own == m_ownVoices)
 			return false;
-		for(const auto t : m_voices)
-			if(auto& v = m_voice[t]; v.note >= 0 && std::find(voices.begin(), voices.end(), t) == voices.end())
+		std::array<uint8_t, g_places> source{};
+		std::fill(source.begin() + g_tracks, source.end(), g_nobody);
+		for(size_t t = 0; t < g_tracks; ++t)
+			source[t] = static_cast<uint8_t>(t);
+		for(size_t t = 0; t < g_tracks; ++t)
+			for(const auto p : voices[t])
+				source[p] = static_cast<uint8_t>(t);
+		const auto at = m_session->currentFrame();
+		for(size_t p = 0; p < g_places; ++p)
+		{
+			if(source[p] == m_source[p])
+				continue;
+			if(auto& v = m_voice[p]; v.note >= 0)
 			{
-				m_session->playNote(m_session->currentFrame(), t, v.note, 1.0f, false);
+				play(at, p, v.note, 1.0f, false);
 				v.note = -1;
 			}
-		m_voices = std::move(voices);
+			if(source[p] != g_nobody || p < g_tracks)
+				continue;
+			// a voice too many: no notes and no machine
+			*m_build = *m_blank;
+			m_build->machine = static_cast<fna::MachineType>(monomachineType(0));
+			for(const auto to : {p, g_places + p})
+			{
+				m_session->clearStepTrigs(to);
+				m_session->clearStepLocks(to);
+				m_session->setTrackParameters(to, *m_build);
+			}
+		}
+		const auto before = std::exchange(m_voices, std::move(voices));
+		m_ownVoices = own;
+		m_source = source;
+		// a track that plays chords from here on: the key held on it is the first voice's, or nobody would end it. More of them
+		// were waiting behind the newest: they are let go
 		for(size_t t = 0; t < g_tracks; ++t)
-			m_source[t] = static_cast<uint8_t>(t);
-		for(const auto t : m_voices)
-			m_source[t] = m_track;
+		{
+			if(before[t].empty() == m_voices[t].empty())
+				continue;
+			m_voice[t].note = -1;
+			if(m_voices[t].empty())
+				continue;
+			for(int n = 127; n >= 0; --n)
+			{
+				if(!m_held[t].test(static_cast<size_t>(n)))
+					continue;
+				if(m_voice[t].note < 0)
+					m_voice[t] = {n, ++m_voiceUses};
+				else
+					play(at, t, n, 1.0f, false);
+			}
+		}
 		return true;
+	}
+
+	bool Monomachine::keysCanChord(const size_t _t) const
+	{
+		constexpr size_t port = 7;	// of the AMP page
+		const auto& k = part(m_kit, _t);
+		const auto t = _t % 6;
+		const auto* const machine = ed::mmMachine(k.machines[t]);
+		const auto target = k.trigPos[t];
+		return machine && !machine->fx && !arpOf(_t).mode && (target >= g_tracks || target == _t)
+			&& (secondOf(_t)[ed::MmSecondVoices] || (!k.tracks[t].pages[1][port] && ((k.legatoAmp >> t) & 1)));
+	}
+
+	// A second key goes down on a track that plays one note: from here on it plays chords.
+	void Monomachine::chordFromKeys(const size_t _t)
+	{
+		m_keys = static_cast<uint8_t>(_t);
+		const auto before = m_voices;
+		if(!chooseVoices())
+			return;
+		bool alone = true;
+		for(size_t t = 0; t < g_tracks; ++t)
+			alone &= t == _t || m_voices[t] == before[t];
+		if(alone)	// a key is waiting: only what is new
+		{
+			for(const auto t : {_t, g_second + _t})
+				applyTrack(t);
+			applyEffects(_t);
+			applyRouting();
+			applyMutes();
+			writePattern(m_patterns[m_pattern], playingPart(), false, _t);
+		}
+		else
+			playingVoicesChanged();
+	}
+
+	// Where a voice of a track with VOICES stands between left and right, wider with WIDE.
+	double Monomachine::panOffset(const size_t _place) const
+	{
+		const auto from = m_source[_place % g_places];
+		if(from == g_nobody || !hasVoices(from))
+			return 0;
+		const auto& voices = m_voices[from];
+		const auto k = static_cast<size_t>(std::find(voices.begin(), voices.end(), _place % g_places) - voices.begin());
+		const double far = static_cast<double>(voices.size() - k / 2 * 2) / static_cast<double>(voices.size());
+		return (k % 2 ? 1 : -1) * far * (14 + 34.0 * secondOf(from)[ed::MmSecondWide] / 127);
 	}
 
 	// A key of a chord: the voice that rested longest plays it, or the one that began first gives way. The track in focus
 	// joins in unless the pattern plays it.
-	void Monomachine::chordNote(const uint8_t _note, const uint8_t _velocity)
+	void Monomachine::chordNote(const size_t _t, const uint8_t _note, const uint8_t _velocity)
 	{
 		const auto at = m_session->currentFrame();
+		const auto& voices = m_voices[_t];
 		const auto plays = [&](const uint8_t _t) { return m_voice[_t].note == _note; };
-		auto voice = std::find_if(m_voices.begin(), m_voices.end(), plays);
+		auto voice = std::find_if(voices.begin(), voices.end(), plays);
 		if(!_velocity)
 		{
-			if(voice == m_voices.end())
+			if(voice == voices.end())
 				return;
 			m_voice[*voice] = {-1, ++m_voiceUses};
-			m_session->playNote(at, *voice, _note, 1.0f, false);
+			play(at, *voice, _note, 1.0f, false);
 			return;
 		}
-		if(voice == m_voices.end())
+		if(voice == voices.end())
 		{
-			const auto& p = part(m_patterns[m_pattern], m_track);
-			const auto t = m_track % 6;
+			const auto& p = part(m_patterns[m_pattern], _t);
+			const auto t = _t % 6;
 			const bool sequenced = m_playing && (p.amp[t] | p.filter[t] | p.lfo[t] | p.pitch[t]);
-			voice = std::min_element(m_voices.begin() + (sequenced && m_voices.size() > 1 ? 1 : 0), m_voices.end(), [&](const uint8_t _a, const uint8_t _b)
+			voice = std::min_element(voices.begin() + (sequenced && !hasVoices(_t) && voices.size() > 1 ? 1 : 0), voices.end(), [&](const uint8_t _a, const uint8_t _b)
 			{
 				const auto& a = m_voice[_a];
 				const auto& b = m_voice[_b];
 				return (a.note >= 0) != (b.note >= 0) ? a.note < 0 : a.used < b.used;
 			});
 		}
+		// a voice taken from another key lets that one go: the engine keeps the keys of each place, and would go back to it
+		if(const auto before = m_voice[*voice].note; before >= 0 && before != _note)
+			play(at, *voice, before, 1.0f, false);
+		if(!sounds(*voice) && sounding() >= m_mostVoices)
+			giveUp();
 		m_voice[*voice] = {_note, ++m_voiceUses};
-		chordLevel();
-		m_session->playNote(at, *voice, _note, static_cast<float>(_velocity) / 127.0f, true);
+		if(!hasVoices(_t))
+			chordLevel();
+		play(at, *voice, _note, static_cast<float>(_velocity) / 127.0f, true);
+	}
+
+	bool Monomachine::sounds(const size_t _place) const
+	{
+		const auto works = [&](const size_t _to) { return m_session->engine().trackWorks(_to) && !m_session->engine().trackDropping(_to); };
+		return works(_place) || (hasSecond(m_source[_place]) && works(g_places + _place));
+	}
+
+	size_t Monomachine::sounding() const
+	{
+		size_t n = 0;
+		for(size_t p = 0; p < g_places; ++p)
+			n += m_source[p] != g_nobody && sounds(p);
+		return n;
+	}
+
+	bool Monomachine::giveUp()
+	{
+		std::array<size_t, g_tracks> chord{};
+		for(size_t p = 0; p < g_places; ++p)
+			if(m_source[p] != g_nobody && sounds(p))
+				++chord[m_source[p]];
+		size_t victim = g_places;
+		// a track keeps its last voice
+		const auto better = [&](const size_t _a, const size_t _b)
+		{
+			const auto& a = m_voice[_a];
+			const auto& b = m_voice[_b];
+			if((a.note < 0) != (b.note < 0))
+				return a.note < 0;
+			const auto of = chord[m_source[_a]], other = chord[m_source[_b]];
+			return a.note >= 0 && of != other ? of > other : a.used < b.used;
+		};
+		for(size_t p = 0; p < g_places; ++p)
+			if(m_source[p] != g_nobody && chord[m_source[p]] > 1 && sounds(p) && (victim == g_places || better(p, victim)))
+				victim = p;
+		if(victim == g_places)
+			return false;
+		if(auto& v = m_voice[victim]; v.note >= 0)
+		{
+			play(m_session->currentFrame(), victim, v.note, 1.0f, false);
+			v.note = -1;
+		}
+		m_session->dropTrack(victim);
+		if(hasSecond(m_source[victim]))
+			m_session->dropTrack(g_places + victim);
+		return true;
+	}
+
+	void Monomachine::setLoad(const double _now)
+	{
+		if(_now < 0)
+		{
+			m_load = 0;
+			m_mostVoices = g_places;
+			return;
+		}
+		// two readings: one short spike is the browser's, not the voices'
+		const auto told = std::clamp(_now, 0.0, 1.0);
+		const auto before = std::exchange(m_load, told);
+		const auto load = (told + before) / 2;
+		constexpr double most = 0.85, wanted = 0.72, base = 0.07, tells = 0.5;	// base: without any voice
+		constexpr uint64_t wait = 4410;		// what was given up last is still in the measure
+		if(m_frame - m_gaveUp < wait)
+			return;
+		const auto now = sounding();
+		// how many would fit at what one costs now, so that a chord does not have to overload it first
+		const auto fits = load > tells && now > 3 ? static_cast<double>(now) * (most - base) / (load - base) : static_cast<double>(m_mostVoices) + 1;
+		m_mostVoices = std::clamp<size_t>(static_cast<size_t>(std::lround(0.7 * static_cast<double>(m_mostVoices) + 0.3 * fits + 0.3)), 2, g_places);
+		if(std::min(told, before) < most)
+			return;
+		m_mostVoices = std::max<size_t>(2, std::min(now, static_cast<size_t>(static_cast<double>(now) * wanted / load)));
+		// a third of what can be given up at most: tracks nobody plays any more may still be in the count, and they rest by themselves
+		std::array<size_t, g_tracks> chord{};
+		for(size_t p = 0; p < g_places; ++p)
+			if(m_source[p] != g_nobody && sounds(p))
+				++chord[m_source[p]];
+		size_t spare = 0;
+		for(const auto n : chord)
+			spare += n > 1 ? n - 1 : 0;
+		m_mostVoices = std::max(m_mostVoices, now - std::min(now, (spare + 2) / 3));
+		m_gaveUp = m_frame;
+		for(auto n = now; n > m_mostVoices && giveUp(); --n)
+			;
 	}
 
 	// One key is as loud as without POLY; the more are held, the quieter each. Letting go changes nothing until all are up.
 	void Monomachine::chordLevel()
 	{
-		const auto held = std::min(m_held[m_track].count(), m_voices.size());
+		const auto held = std::min(m_held[chordTrack()].count(), m_voices[chordTrack()].size());
 		const auto chord = held > 1 ? std::max(held, m_chord) : held;
 		if(chord == m_chord)
 			return;
 		m_chord = chord;
-		applyPage(m_track, g_levelPage);
+		applyPage(chordTrack(), g_levelPage);
 	}
 
-	double Monomachine::levelOf(const size_t _t) const
+	// The level of an engine track: the track's, a chord's voices softer, and its share by BLEND: together as loud as one alone.
+	double Monomachine::levelOf(const size_t _voice) const
 	{
-		const auto level = part(m_kit, m_source[_t]).levels[m_source[_t] % 6];
-		return m_voices.empty() || m_source[_t] != m_track || m_chord < 2 ? level : level * std::pow(static_cast<double>(m_chord), -0.175);
+		const auto from = m_source[_voice % g_places];
+		if(from == g_nobody)
+			return 0;
+		double level = part(m_kit, from).levels[from % 6];
+		if(hasVoices(from))
+			level *= std::pow(static_cast<double>(std::min<size_t>(m_voices[from].size(), 4)), -0.175);	// the same for one note and for a chord
+		else if(!m_voices[from].empty() && m_chord > 1)
+			level *= std::pow(static_cast<double>(m_chord), -0.175);
+		const bool second = _voice >= g_places;
+		if(!hasSecond(from))
+			return second ? 0 : level;
+		const auto& v = secondOf(from);
+		constexpr double pi = 3.14159265358979323846;
+		const double moved = v[ed::MmSecondMove] ? v[ed::MmSecondMove] * std::sin(2 * pi * m_blendPhase[from]) : 0;
+		const double b = std::clamp((v[ed::MmSecondBlend] + moved - 64) / (v[ed::MmSecondBlend] + moved > 64 ? 63.0 : 64.0), -1.0, 1.0) * 0.5 + 0.5;
+		// a level's gain is its square
+		if(!second)
+			return level * std::sqrt(std::max(0.0, std::cos(b * pi / 2)));
+		return std::min(127.0, level * std::sqrt(std::sin(b * pi / 2)) * part(m_kit, g_second + from).levels[from % 6] / 100.0);
+	}
+
+	void Monomachine::applyLevels(const size_t _t)
+	{
+		const auto& mixer = m_blank->mdMixer;
+		for(const auto k : {_t, g_second + _t})
+			eachVoice(k, [&](const size_t _to) { m_session->setTrackMixer(_to, mixer.volume, static_cast<float>(levelOf(_to)), mixer.pan, 0, 0); });
+	}
+
+	// BLEND's own movement: a sine, 0.03 Hz at SPEED 0, twice as fast every 16.
+	void Monomachine::blendMoves(const size_t _frames)
+	{
+		for(size_t t = 0; t < g_tracks; ++t)
+		{
+			const auto& v = secondOf(t);
+			if(!v[ed::MmSecondOn] || !v[ed::MmSecondMove])
+				continue;
+			auto& phase = m_blendPhase[t];
+			phase += 0.03 * std::exp2(v[ed::MmSecondSpeed] / 16.0) * static_cast<double>(_frames) / g_sampleRate;
+			phase -= std::floor(phase);
+			applyLevels(t);
+		}
 	}
 
 	void Monomachine::joystickMoved(const size_t _t)
 	{
-		for(size_t t = 0; t < g_tracks; ++t)
+		for(size_t t = 0; t < g_places; ++t)
 			if(m_source[t] == _t)
+			{
 				m_session->setMmJoystick(t, m_joystick[_t]);
+				m_session->setMmJoystick(g_places + t, m_joystick[_t]);
+			}
 	}
 
 	void Monomachine::note(const size_t _t, const uint8_t _note, const uint8_t _velocity)
 	{
 		if(m_source[_t] != _t)
 			return;		// it is a voice of the chords
-		const bool chords = m_poly && _t == m_track;
 		const auto arp = arpOf(_t);
+		if(_velocity && !m_poly && !playsChords(_t) && m_held[_t].any() && !m_held[_t].test(_note) && keysCanChord(_t))
+			chordFromKeys(_t);
+		else if(_velocity && !m_poly && _t == m_keys && m_held[_t].none() && !keysCanChord(_t))
+		{
+			m_keys = g_nobody;
+			if(chooseVoices())
+				playingVoicesChanged();
+		}
+		const bool chords = (m_poly && _t == m_track) || (playsChords(_t) && !arp.mode);
 		const bool plays = arp.mode && !chords;
 		if(m_arps[_t].count && (!plays || (_velocity && m_held[_t].none())))
 			release(_t);	// it was switched off, or a new chord comes after the one that stayed
@@ -482,10 +795,10 @@ namespace mdNative
 		}
 		if(chords)
 		{
-			chordNote(_note, _velocity);
+			chordNote(_t, _note, _velocity);
 			return;
 		}
-		m_session->playNote(m_session->currentFrame(), _t, _note, static_cast<float>(_velocity ? _velocity : 127) / 127.0f, _velocity != 0);
+		play(m_session->currentFrame(), _t, _note, static_cast<float>(_velocity ? _velocity : 127) / 127.0f, _velocity != 0);
 	}
 
 	Arp::Settings Monomachine::arpOf(const size_t _t) const
@@ -558,6 +871,10 @@ namespace mdNative
 				}
 				h.first = false;
 				m_session->submit(e);
+				if(!secondPlays(m_kit, t))
+					continue;
+				e.track = static_cast<uint8_t>(g_places + t);
+				m_session->submit(e);
 			}
 			h.left -= static_cast<double>(_frames);
 		}
@@ -569,24 +886,33 @@ namespace mdNative
 		m_arps[_t].count = 0;
 		m_arps[_t].running = false;
 		const auto at = m_session->currentFrame();
-		if(m_poly && _t == m_track)
-			for(const auto v : m_voices)
+		if(playsChords(_t))
+			for(const auto v : m_voices[_t])
 				if(m_voice[v].note >= 0)
 				{
-					m_session->playNote(at, v, m_voice[v].note, 1.0f, false);
+					play(at, v, m_voice[v].note, 1.0f, false);
 					m_voice[v].note = -1;
 				}
 		for(int n = 0; n < 128 && m_held[_t].any(); ++n)
 			if(m_held[_t].test(static_cast<size_t>(n)))
 			{
 				m_held[_t].reset(static_cast<size_t>(n));
-				m_session->playNote(at, _t, n, 1.0f, false);
+				play(at, _t, n, 1.0f, false);
 			}
 		fna::Event e;
 		e.frame = at;
 		e.track = static_cast<uint8_t>(_t);
 		e.type = fna::Event::Type::NoteOff;
 		m_session->submit(e);
+		e.track = static_cast<uint8_t>(g_places + _t);
+		m_session->submit(e);
+		if(hasVoices(_t))
+			for(const auto v : m_voices[_t])
+				for(const size_t to : {size_t{v}, g_places + v})
+				{
+					e.track = static_cast<uint8_t>(to);
+					m_session->submit(e);
+				}
 	}
 
 	void Monomachine::releaseAll()
@@ -612,7 +938,11 @@ namespace mdNative
 		{
 		case 0:		// ALL TRK, with the multi envelope
 			for(size_t t = 0; t < g_tracks; ++t)
-				m_session->setTrackMultiTrig(t, m_source[t] == t && !untouched(t));
+			{
+				const bool joins = m_source[t] == t && !untouched(t);
+				m_session->setTrackMultiTrig(t, joins);
+				m_session->setTrackMultiTrig(g_places + t, joins && secondPlays(m_kit, t));
+			}
 			m_session->multiTrigNote(m_session->currentFrame(), _note, _velocity ? static_cast<float>(_velocity) / 127.0f : 1.0f, _velocity != 0);
 			break;
 		case 1:		// SPLIT KEY
@@ -724,9 +1054,20 @@ namespace mdNative
 					m_unrecorded.push_back({m_frame + g_sampleRate / 2, {static_cast<uint8_t>(ed::mmPlaceOf(arg(i))), arg(i + 1), arg(i + 2), arg(i + 3)}});
 			return;
 		}
-		if(!ed::mmIsSynth(arg(0)))
+		const bool second = ed::mmIsSecond(arg(0));
+		if(!ed::mmIsSynth(arg(0)) && !second)
 			return;
 		const auto t = static_cast<size_t>(ed::mmPlaceOf(arg(0)));
+		if(second)
+		{
+			if(_kind == ed::MmOwn::Param)
+				setParam(t, arg(1), arg(2), arg(3));
+			else if(_kind == ed::MmOwn::Nrpn)
+				onNrpn(static_cast<uint8_t>(t), arg(1), arg(2));
+			else if(_kind == ed::MmOwn::Machine)
+				assignMachine(t, arg(1), arg(2));
+			return;
+		}
 		switch(_kind)
 		{
 		case ed::MmOwn::Channel: onTrackMessage(t, static_cast<uint8_t>(0x80 | ((arg(1) & 7) << 4)), arg(2), arg(3)); break;
@@ -745,7 +1086,8 @@ namespace mdNative
 
 	void Monomachine::assignMachine(const size_t _t, const uint8_t _machine, const uint8_t _init)
 	{
-		if(!ed::mmMachine(_machine))
+		const auto* const machine = ed::mmMachine(_machine);
+		if(!machine || (isSecond(_t) && machine->fx) || (machine->own && _t < 6))
 			return;
 		auto& k = part(m_kit, _t);
 		const auto t = _t % 6;
@@ -767,6 +1109,7 @@ namespace mdNative
 		ed::mmSetKitOutputs(k, t, _outputs & 7);
 		ed::mmSetKitInput(k, t, machine && machine->fx ? std::optional<uint8_t>(std::min<uint8_t>(_input, 6)) : std::nullopt);
 		applyTrack(_t);
+		applyTrack(g_second + _t);
 		applyRouting();
 		kitChanged();
 	}
@@ -1017,6 +1360,7 @@ namespace mdNative
 	void Monomachine::loadKit(const uint8_t _slot)
 	{
 		m_kitSlot = _slot & 0x7f;
+		m_keys = g_nobody;
 		m_kit = m_kits[m_kitSlot];	// its layers' memory stays
 		if(m_kit.name[0] == 0xff)
 			m_kit = ed::mmKitAsLoaded(m_kit);
@@ -1054,25 +1398,35 @@ namespace mdNative
 	void Monomachine::applyTracks()
 	{
 		for(size_t t = 0; t < g_tracks; ++t)
+		{
 			applyTrack(t);
+			applyTrack(g_second + t);
+			applyEffects(t);
+		}
 		applyRouting();
 		applyMutes();
 	}
 
-	// The track's sound, on its voices too; a track that lends itself to a chord gets its own back later.
+	// The track's sound, on its voices too; a track that lends itself to a chord gets its own back later. A track without a
+	// sound B has a silent machine there, which passes the notes on that go to another track (TRIG POS).
 	void Monomachine::applyTrack(const size_t _t)
 	{
 		const auto& k = part(m_kit, _t);
 		const auto t = _t % 6;
 		const auto& v = k.tracks[t];
-		const auto* const machine = ed::mmMachine(k.machines[t]);
+		const auto first = isSecond(_t) ? _t - g_second : _t;	// whose notes and outputs it has
+		const auto& of = part(m_kit, first);
+		const auto number = isSecond(_t) && !hasSecond(first) ? uint8_t{0} : k.machines[t];
+		const auto* const machine = ed::mmMachine(number);
 		auto& p = *m_build;
 		p = *m_blank;
-		p.machine = static_cast<fna::MachineType>(monomachineType(k.machines[t]));
+		p.machine = static_cast<fna::MachineType>(monomachineType(number));
 		p.mdMixer.level = k.levels[t];
 		p.mdMixer.delaySend = p.mdMixer.reverbSend = 0;
 		p.mdLfo.enabled = false;
-		p.triggerTarget = static_cast<int8_t>(k.trigPos[t] < g_tracks && k.trigPos[t] != _t && !(m_poly && _t == m_track) ? k.trigPos[t] : -1);
+		const auto target = of.trigPos[t];
+		p.triggerTarget = static_cast<int8_t>(target < g_tracks && target != first && !(m_poly && first == m_track) ? target + (isSecond(_t) ? g_places : 0) : -1);
+		const auto forwards = p.triggerTarget;
 
 		auto& mm = p.mdGndFamily.mm;
 		for(size_t i = 0; i < 8; ++i)
@@ -1087,7 +1441,7 @@ namespace mdNative
 			mm.lfo[l] = {f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7]};
 		}
 		for(size_t i = 0; i < mm.multi.size(); ++i)
-			mm.multi[i] = v.multiEnv[i] & 127;
+			mm.multi[i] = of.tracks[t].multiEnv[i] & 127;
 		mm.portMode = (k.portamentoMask >> t) & 1 ? 0 : 1;
 		const auto bit = [&](const uint8_t _mask) { return (_mask >> t) & 1; };
 		mm.legato = static_cast<uint8_t>(bit(k.legatoAmp) | (bit(k.legatoFilter) << 1) | (bit(k.legatoLfo) << 2));
@@ -1101,48 +1455,104 @@ namespace mdNative
 			mm.assign[i] = {static_cast<uint8_t>(k.assignPage[t][from] & 127), static_cast<uint8_t>(k.assignDest[t][from] & 7),
 				static_cast<int8_t>(mirrored ? std::min(-add, 127) : add)};
 		}
-		mm.joystick = m_joystick[_t];
-		mm.outputs = ed::mmRoutingOutputs(k.routing[t]);
+		mm.joystick = m_joystick[first];
+		mm.outputs = ed::mmRoutingOutputs(of.routing[t]);
 		mm.input = machine && machine->fx ? ed::mmKitInput(k, t).value_or(fna::MmMachineCandidate::noInput) : 0;
-		for(size_t to = 0; to < g_tracks; ++to)
-			if(m_source[to] == _t)
+		eachVoice(_t, [&](const size_t _to)
+		{
+			p.mdMixer.level = static_cast<float>(levelOf(_to));
+			p.triggerTarget = _to % g_places == first ? forwards : int8_t{-1};	// one voice is enough to pass the notes on
+			if(hasVoices(first))
+				mm.page[g_panIndex] = static_cast<uint8_t>(std::clamp(v.pages[1][g_panIndex] + panOffset(_to), 0.0, 127.0));
+			m_session->setTrackParameters(_to, p);
+		});
+	}
+
+	// NOISE, BREATHE, VARY and WEAR, then DRIVE, on each of the track's two sounds: BLEND stays a blend, and A and B breathe
+	// and start each in their own way. WIDE and SPACE are one chorus and one plate that every track sends to, behind its level,
+	// and that play on AB.
+	void Monomachine::applyEffects(const size_t _t)
+	{
+		const auto& v = secondOf(_t);
+		const auto& texture = part(m_kit, g_second + _t).tracks[_t % 6].multiEnv;
+		Effects wanted{v[ed::MmSecondDrive], v[ed::MmSecondWide], v[ed::MmSecondSpace]};
+		std::copy(texture.begin(), texture.end(), wanted.begin() + g_texture);
+		for(const auto k : {_t, g_second + _t})
+			eachVoice(k, [&](const size_t _to)
 			{
-				p.mdMixer.level = static_cast<float>(levelOf(to));
-				m_session->setTrackParameters(to, p);
-			}
+				auto& has = m_effects[_to];
+				if(has == wanted)
+					return;
+				const auto insert = [&](const uint32_t _slot, const uint16_t _kind, const bool _on, const std::initializer_list<double> _params)
+				{
+					auto& there = m_inserts[_to][_slot];
+					const auto set = [&](const uint32_t _id, const double _value) { m_session->setNodeInsert(true, _to, _slot, _id, static_cast<float>(_value)); };
+					if(!_on && !there)
+						return;
+					if(!there)
+					{
+						set(0, _kind);
+						set(2, 100);
+						there = true;
+					}
+					set(1, _on ? 1 : 0);
+					uint32_t id = g_firstParam;
+					for(const auto p : _params)
+						set(id++, p);
+				};
+				if(!std::equal(texture.begin(), texture.end(), has.begin() + g_texture))
+				{
+					const auto part = [&](const ed::MmTexture _which) { return texture[_which] / 1.27; };
+					insert(0, g_wornKind, texture[ed::MmTextureNoise] || texture[ed::MmTextureBreathe] || texture[ed::MmTextureVary] || texture[ed::MmTextureWear],
+						{double(std::min<uint8_t>(texture[ed::MmTextureKind], ed::g_mmTextureKinds - 1)), part(ed::MmTextureNoise), part(ed::MmTextureBreathe),
+							0.02 * std::exp2(texture[ed::MmTextureRate] * 8.64 / 127), part(ed::MmTextureVary), part(ed::MmTextureWear), double(_to)});
+				}
+				if(has[0] != wanted[0])
+				{
+					const double drive = wanted[0] / 127.0;
+					insert(1, g_driveKind, wanted[0] != 0, {36 * drive, 3, 250, 5, 60, -2 * drive, 0, 6 * drive});
+				}
+				for(const auto& [i, to] : {std::pair<size_t, size_t>{1, g_wideReturn}, {2, g_spaceReturn}})
+					if(has[i] != wanted[i])
+						m_session->mixerSend(false, _to, to, wanted[i], false);
+				has = wanted;
+			});
 	}
 
 	// One DATA page (or 7, the level) of the working kit into the engine.
 	void Monomachine::applyPage(const size_t _t, const size_t _page)
 	{
+		if(_page >= g_pages)
+		{
+			applyLevels(isSecond(_t) ? _t - g_second : _t);
+			return;
+		}
+		if(isSecond(_t) && !hasSecond(_t - g_second))
+			return;		// it gets them when it is switched on
 		std::array<double, 8> v{};
 		const auto& k = part(m_kit, _t);
 		const auto t = _t % 6;
-		if(_page < g_pages)
-			for(size_t i = 0; i < 8; ++i)
-				v[i] = _page >= g_lfoPage ? lfoValue(i, k.tracks[t].pages[_page][i] & 127) : k.tracks[t].pages[_page][i] & 127;
-		for(size_t to = 0; to < g_tracks; ++to)
+		for(size_t i = 0; i < 8; ++i)
+			v[i] = _page >= g_lfoPage ? lfoValue(i, k.tracks[t].pages[_page][i] & 127) : k.tracks[t].pages[_page][i] & 127;
+		eachVoice(_t, [&](const size_t _to)
 		{
-			if(m_source[to] != _t)
-				continue;
+			if(_page == 1 && hasVoices(m_source[_to % g_places]))
+				v[g_panIndex] = std::floor(std::clamp((k.tracks[t].pages[1][g_panIndex] & 127) + panOffset(_to), 0.0, 127.0));	// the engine refuses a page with a fraction
 			if(_page == 0)
-				m_session->setMmKnobs(to, v);
+				m_session->setMmKnobs(_to, v);
 			else if(_page < g_lfoPage)
-				m_session->setMmPage(to, _page - 1, v);
-			else if(_page < g_pages)
-				m_session->setMmLfo(to, _page - g_lfoPage, v);
+				m_session->setMmPage(_to, _page - 1, v);
 			else
-			{
-				const auto& mixer = m_blank->mdMixer;
-				m_session->setTrackMixer(to, mixer.volume, static_cast<float>(levelOf(to)), mixer.pan, 0, 0);
-			}
-		}
+				m_session->setMmLfo(_to, _page - g_lfoPage, v);
+		});
 	}
 
 	void Monomachine::setParam(const size_t _t, const uint8_t _page, const uint8_t _index, const uint8_t _value)
 	{
 		if(_page == g_mutePage)
 		{
+			if(isSecond(_t))
+				return;
 			const auto bit = muteBit(_t);
 			m_mutes = _value ? m_mutes | bit : m_mutes & ~bit;
 			applyMutes();
@@ -1164,24 +1574,24 @@ namespace mdNative
 	// T13-T16 those of T1-T6 again.
 	void Monomachine::applyRouting()
 	{
-		for(size_t t = 0; t < g_tracks; ++t)
+		for(size_t t = 0; t < g_places; ++t)
 		{
 			const size_t from = m_source[t];
+			if(from == g_nobody)
+				continue;
 			const auto outputs = ed::mmRoutingOutputs(part(m_kit, from).routing[from % 6]);
-			if(global().routingMode == 2)
-				m_session->setTrackRoute(t, from % 6 / 2 + 1, false);
-			else
-			{
-				const size_t bus = outputs & 2 ? 2 : outputs & 4 ? 3 : 0;
-				m_session->setTrackRoute(t, bus, (outputs & 1) || global().routingMode == 0);
-			}
+			const bool mono = global().routingMode == 2;
+			const size_t bus = mono ? from % 6 / 2 + 1 : outputs & 2 ? 2 : outputs & 4 ? 3 : 0;
+			for(const auto to : {t, g_places + t})
+				m_session->setTrackRoute(to, bus, !mono && ((outputs & 1) || global().routingMode == 0));
 		}
 	}
 
 	void Monomachine::applyMutes()
 	{
-		for(size_t t = 0; t < g_tracks; ++t)
-			m_session->setTrackMuteSolo(t, silent(t, m_mutes), false);
+		for(size_t t = 0; t < g_places; ++t)
+			for(const auto to : {t, g_places + t})
+				m_session->setTrackMuteSolo(to, m_source[t] == g_nobody || silent(t, m_mutes), false);
 	}
 
 	void Monomachine::setSolo(const bool _on, const uint32_t _tracks, const uint32_t _mutes)
@@ -1198,9 +1608,12 @@ namespace mdNative
 	void Monomachine::stageRowMutes(const int _row)
 	{
 		fna::TrackMask silentTracks;
-		for(size_t t = 0; t < g_tracks; ++t)
-			if(silent(t, rowMutes(_row)))
+		for(size_t t = 0; t < g_places; ++t)
+			if(m_source[t] == g_nobody || silent(t, rowMutes(_row)))
+			{
 				silentTracks.set(t);
+				silentTracks.set(g_places + t);
+			}
 		m_session->stageMutes(silentTracks, true);	// from the row's first step
 	}
 
@@ -1238,7 +1651,7 @@ namespace mdNative
 	}
 
 	// _part of _pattern into the pattern the engine edits. _blank: that one is empty (a staged pattern).
-	void Monomachine::writePattern(const Pattern& _pattern, const Part& _part, const bool _blank)
+	void Monomachine::writePattern(const Pattern& _pattern, const Part& _part, const bool _blank, const size_t _only)
 	{
 		auto& s = *m_session;
 		const auto start = std::min(_part.start, Pattern::g_steps - 1);
@@ -1249,22 +1662,32 @@ namespace mdNative
 		s.setAccentAmount(0);
 		s.setSlideEditAll(false);
 		s.setMmPatternTranspose(_pattern.patternTranspose + _part.transpose + m_multiTranspose);
-		for(size_t n = 0; n < g_tracks; ++n)
+		for(size_t n = 0; n < g_engineTracks; ++n)
 		{
-			const size_t from = m_source[n];
-			const auto& pattern = part(_pattern, from);
-			const auto t = from % 6;
-			if(!_blank)
+			const size_t from = m_source[n % g_places];
+			if(from == g_nobody || (_only != g_nobody && from != _only))
+				continue;
+			s.setPatternLength(n, length);
+			if(n >= g_places && !_blank)
 			{
 				s.clearStepTrigs(n);
 				s.clearStepLocks(n);
 			}
-			s.setPatternLength(n, length);
+			// with the kit that plays or the one the pattern brings
+			if(n >= g_places && !secondPlays(m_kit, from) && !secondPlays(m_kits[_pattern.kit & 0x7f], from))
+				continue;
+			const auto& pattern = part(_pattern, from);
+			const auto t = from % 6;
+			if(n < g_places && !_blank)
+			{
+				s.clearStepTrigs(n);
+				s.clearStepLocks(n);
+			}
 			s.setTrackSwingOwn(n, true);
 			s.setMmTranspose(n, pattern.transpose.track[t] + _part.tracks[from], pattern.transpose.scale[t], pattern.transpose.key[t]);
 			const auto& a = pattern.arp;
 			fna::MmArp arp;
-			arp.mode = from == n ? a.mode[t] : 0;
+			arp.mode = from == n % g_places ? a.mode[t] : 0;
 			arp.play = a.playOjmp[t] & 7;
 			arp.ojmp = (a.playOjmp[t] >> 3) & 15;
 			arp.range = a.range[t];
@@ -1274,7 +1697,8 @@ namespace mdNative
 			arp.steps = a.steps[t];
 			s.setMmArp(n, arp);
 			writeTrack(_pattern, n, start, length);
-			writeLocks(_pattern, n, start, length);
+			if(n < g_places)
+				writeLocks(_pattern, n, start, length);
 		}
 	}
 
@@ -1307,15 +1731,22 @@ namespace mdNative
 	void Monomachine::writeTrack(const Pattern& _all, const size_t _track, const size_t _start, const size_t _length)
 	{
 		using L = fna::LockParameter;
-		const auto& pattern = part(_all, m_source[_track]);
-		const auto t = m_source[_track] % 6u;
+		const auto place = _track % g_places;	// a sound B plays what its track plays
+		const auto source = m_source[place];
+		const auto& pattern = part(_all, source);
+		const auto t = source % 6u;
 		auto& s = *m_session;
 		const auto at = [&](const size_t _n) { return _start + _n % _length; };
 		const auto lock = [&](const size_t _n, const L _id, const size_t _value) { s.setStepLock(_track, _n, _id, static_cast<float>(_value), true); };
 		// a step with an envelope or with none (a trigless trig: its note and its locks); what it does not start runs on
 		const auto trigs = pattern.amp[t] | pattern.filter[t] | pattern.lfo[t] | pattern.pitch[t];
 		// a chord's voice k plays the chords' notes k; the arpeggiator plays a chord on the track itself
-		const auto voice = m_source[_track] == _track ? size_t{0} : static_cast<size_t>(std::find(m_voices.begin(), m_voices.end(), _track) - m_voices.begin());
+		const auto voice = source == place ? size_t{0} : static_cast<size_t>(std::find(m_voices[source].begin(), m_voices[source].end(), place) - m_voices[source].begin());
+		if(hasVoices(source) && !pattern.arp.mode[t])
+		{
+			writeVoice(pattern, _track, t, voice, _start, _length);
+			return;
+		}
 		const auto chordNote = [&](const size_t _step)
 		{
 			size_t left = pattern.arp.mode[t] || !ed::mmStepSet(pattern.chord[t], _step) ? 0 : voice;
@@ -1362,6 +1793,64 @@ namespace mdNative
 			for(size_t i = 0; i < std::min<size_t>(pattern.chordNoteCount, Pattern::g_chordNoteCapacity) && others < 5; ++i)
 				if(const auto e = ed::mmNoteEntry(pattern.chordNotes[i]); e.track == t && e.step == at(n))
 					lock(n, static_cast<L>(static_cast<unsigned>(L::MmChord1) + others++), e.note);
+		}
+	}
+
+	// VOICES: each trig's notes go to the next voices in turn, so a note rings out while the next one starts; it is let go
+	// there. A slide, and a trig without its amp envelope, stay on the voice before.
+	void Monomachine::writeVoice(const Pattern& _pattern, const size_t _track, const size_t _t, const size_t _voice, const size_t _start, const size_t _length)
+	{
+		using L = fna::LockParameter;
+		auto& s = *m_session;
+		const auto count = m_voices[m_source[_track % g_places]].size();
+		const auto at = [&](const size_t _n) { return _start + _n % _length; };
+		const auto lock = [&](const size_t _n, const L _id, const size_t _value) { s.setStepLock(_track, _n, _id, static_cast<float>(_value), true); };
+		const auto trigs = _pattern.amp[_t] | _pattern.filter[_t] | _pattern.lfo[_t] | _pattern.pitch[_t];
+		const auto stays = [&](const size_t _step) { return ed::mmStepSet(_pattern.slide[_t], _step) || !ed::mmStepSet(_pattern.amp[_t], _step); };
+		size_t first = 0, next = 0;
+		for(size_t n = 0; n < _length; ++n)
+		{
+			s.setPatternStep(_track, n, false);
+			s.setStepVelocity(_track, n, g_trigVelocity);
+			s.setStepSlide(_track, n, ed::mmStepSet(_pattern.slide[_t], at(n)));
+			s.setStepSwing(_track, n, ed::mmStepSet(_pattern.swing[_t], at(n)));
+			if(!ed::mmStepSet(trigs, at(n)))
+				continue;
+			std::array<uint8_t, ed::g_mmMostVoices> notes{};
+			size_t held = 1;
+			notes[0] = Pattern::g_noNote;
+			for(size_t back = 0; back < _length && notes[0] > 127; ++back)
+				notes[0] = _pattern.notes[_t][at(n + _length - back)];
+			if(notes[0] > 127)
+				notes[0] = 60;
+			if(ed::mmStepSet(_pattern.chord[_t], at(n)))
+				for(size_t i = 0; i < std::min<size_t>(_pattern.chordNoteCount, Pattern::g_chordNoteCapacity) && held < std::min(count, notes.size()); ++i)
+					if(const auto e = ed::mmNoteEntry(_pattern.chordNotes[i]); e.track == _t && e.step == at(n))
+						notes[held++] = e.note;
+			if(!stays(at(n)))
+				first = next;
+			next = (first + held) % count;
+			const auto mine = (_voice + count - first) % count;
+			if(mine >= held)
+				continue;
+			s.setPatternStep(_track, n, true);
+			s.setStepTrigMask(_track, n, static_cast<uint8_t>((ed::mmStepSet(_pattern.amp[_t], at(n)) ? 1 : 0) | (ed::mmStepSet(_pattern.filter[_t], at(n)) ? 2 : 0)
+				| (ed::mmStepSet(_pattern.lfo[_t], at(n)) ? 4 : 0)));
+			lock(n, L::MmNote, notes[mine]);
+			if(ed::mmStepSet(_pattern.noteOff[_t], at(n)))
+			{
+				lock(n, L::MmNoteLength, Pattern::g_steps + 1);
+				continue;
+			}
+			for(size_t k = 1; k <= _length; ++k)
+			{
+				const bool trig = ed::mmStepSet(trigs, at(n + k));
+				if(!trig && !ed::mmStepSet(_pattern.noteOff[_t], at(n + k)))
+					continue;
+				if(!trig || !stays(at(n + k)))
+					lock(n, L::MmNoteLength, k);
+				break;
+			}
 		}
 	}
 
@@ -1968,6 +2457,7 @@ namespace mdNative
 		m_paused = true;
 		for(size_t t = 0; t < g_midiTracks; ++t)
 			midiRelease(t);
+		releaseAll();	// a sound that holds until its note ends would hold until the next PLAY
 		if(global().transportOut)
 			send({0xfc});
 	}
@@ -2079,6 +2569,23 @@ namespace mdNative
 		releaseAll();
 	}
 
+	void Monomachine::stopKey()
+	{
+		const bool again = !m_playing && !m_paused;
+		stop();
+		if(!again)
+			return;
+		for(size_t p = 0; p < 2 * g_places; ++p)
+		{
+			const size_t from = m_source[p % g_places];
+			if(from == g_nobody)
+				continue;
+			const auto* const machine = ed::mmMachine(part(m_kit, p < g_places ? from : g_second + from).machines[from % 6]);
+			if(!machine || !machine->fx)	// an effect plays what comes in, and that ends
+				m_session->dropTrack(p);
+		}
+	}
+
 	void Monomachine::clockTick()
 	{
 		if(!follows())
@@ -2154,6 +2661,7 @@ namespace mdNative
 	void Monomachine::renderBlock(const float* const* _in, float* const* _out, const size_t _frames)
 	{
 		arpAdvance(_frames);
+		blendMoves(_frames);
 		std::array<float, g_block> left{}, right{};
 		std::array<fna::Session::TapPair, 3> taps;
 		for(size_t i = 0; i < taps.size(); ++i)
@@ -2200,10 +2708,12 @@ namespace mdNative
 
 	std::array<float, Monomachine::g_tracks> Monomachine::takeTrackPeaks()
 	{
-		std::array<float, g_tracks> voices{}, peaks{};
+		std::array<float, g_engineTracks> voices{};
+		std::array<float, g_tracks> peaks{};
 		m_session->takeTrackPeaks(voices.data(), voices.size());
 		for(size_t v = 0; v < voices.size(); ++v)
-			peaks[m_source[v]] = std::max(peaks[m_source[v]], voices[v] * g_outputGain * fna::mix::mixToWord);
+			if(const auto from = m_source[v % g_places]; from != g_nobody)
+				peaks[from] = std::max(peaks[from], voices[v] * g_outputGain * fna::mix::mixToWord);
 		return peaks;
 	}
 

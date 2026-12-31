@@ -64,12 +64,16 @@ set(FNA_OWN
 	engine/fnaMiPhysElementsData.cc
 	engine/fnaMiPhysRings.cc
 	engine/fnaPlaitsWaveStub.cpp
+	engine/fnaRecordings.cpp
 	engine/fnaSequencer.cpp
 	engine/fnaSequencerMd.cpp
 	engine/fnaSession.cpp
 	engine/fnaStream.cpp
 	libs/fna-analog/src/analog.cpp)
-add_library(fnaEngine STATIC ${FNA_OWN} ${FNA_VENDORED})
+# The recordings of REC-PLAY (recordings/README.md, public domain).
+include(recordings/make.cmake)
+fna_embed_recordings(${CMAKE_CURRENT_SOURCE_DIR}/recordings ${CMAKE_CURRENT_BINARY_DIR}/fnaRecordingsData.cpp)
+add_library(fnaEngine STATIC ${FNA_OWN} ${FNA_VENDORED} ${CMAKE_CURRENT_BINARY_DIR}/fnaRecordingsData.cpp)
 # The original machines' recorded samples: a folder of its own with its own licence (scripts/mdmm-original-samples.py makes
 # it, PROVENANCE.md), compiled in when it is there. Without it the engine plays its own sounds.
 option(MDMM_ORIGINAL_SAMPLES "Compile originalSamples/ in when the folder is there" ON)
@@ -111,7 +115,7 @@ add_library(mdNative STATIC
 	mdNative/nativeMachines.cpp mdNative/nativeMachines.h
 	mdNative/nativeStarter.cpp
 	mdNative/nativeStarterSets.cpp mdNative/nativeStarterSets.h
-	mdNative/nativeSounds.cpp mdNative/nativeSounds.h mdNative/nativeSoundLoudness.h
+	mdNative/nativePresets.cpp mdNative/nativePresets.h mdNative/nativePresetVolumes.h mdNative/nativeSounds.cpp mdNative/nativeSounds.h mdNative/nativeSoundLoudness.h
 	mdNative/nativeOriginalContent.cpp mdNative/nativeOriginalContent.h
 	mdNative/nativeMonomachine.cpp mdNative/nativeMonomachine.h mdNative/nativeMonomachineRecord.cpp
 	mdNative/nativeMonoStarter.cpp
@@ -148,9 +152,15 @@ if(BUILD_TESTING)
 	add_executable(nativeMonomachineTest mdNative/nativeMonomachineTest.cpp)
 	target_link_libraries(nativeMonomachineTest PRIVATE mdNative fnaEngine)
 	set_property(TARGET nativeMonomachineTest PROPERTY FOLDER "Elektron/test")
-	foreach(part machines protocol plays linkedArps lfosOverKits originalBehaviour notes recording waves songChanges song solos midi clock state starter blocks perform arps samples content moreTracks chords trackPeaks)
+	foreach(part machines protocol plays linkedArps lfosOverKits originalBehaviour notes recording waves songChanges song solos midi clock state starter blocks perform arps samples content moreTracks secondSounds chords trackPeaks recordings trackVoices keysLetGo voicesForTheLoad stopTwice valuesReachVoices)
 		add_test(NAME nativeMonomachineTest-${part} COMMAND nativeMonomachineTest ${part})
 		set_tests_properties(nativeMonomachineTest-${part} PROPERTIES LABELS "UnitTest" TIMEOUT 120)
+	endforeach()
+	foreach(part presetReleases presetSounds)	# minutes, so in eight programs
+		foreach(share RANGE 7)
+			add_test(NAME nativeMonomachineTest-${part}-${share} COMMAND nativeMonomachineTest ${part} ${share} 8)
+			set_tests_properties(nativeMonomachineTest-${part}-${share} PROPERTIES LABELS "UnitTest" TIMEOUT 240)
+		endforeach()
 	endforeach()
 	# the editor's desk and the machine together, as the browser version has them
 	add_executable(webDeskTest ../web/webDeskTest.cpp ../web/webDesk.cpp ../web/webDesk.h ../web/webMachine.cpp ../web/webMachine.h ../web/webWire.h)

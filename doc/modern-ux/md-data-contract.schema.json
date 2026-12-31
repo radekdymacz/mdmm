@@ -1625,6 +1625,10 @@
         "bluetooth": {
           "type": "boolean"
         },
+        "midiPlays": {
+          "enum": ["track", "channel"],
+          "description": "What a MIDI keyboard plays: the synth track the page has selected (keysTrack), or each channel its own track, as on the machine. Only where there is the choice: the standalone Monomachine on our own engine, and the browser version."
+        },
         "setupError": {
           "type": "string",
           "description": "0.8 (WP4, B-155): what JUCE's last audio device setup returned (\"\" = it applied). Shown beside the Input row through inputNote."
@@ -7821,7 +7825,7 @@
             },
             "t": {
               "type": "integer",
-              "minimum": 12,
+              "minimum": 0,
               "maximum": 21
             }
           },
@@ -8299,7 +8303,7 @@
             },
             "set": {
               "type": "string",
-              "enum": ["driver", "output", "input", "mute", "outputChannel", "sampleRate", "bufferSize", "midiInput", "midiOutput"]
+              "enum": ["driver", "output", "input", "mute", "outputChannel", "sampleRate", "bufferSize", "midiInput", "midiOutput", "midiPlays"]
             },
             "do": {
               "type": "string",
@@ -8320,6 +8324,69 @@
               "type": "number",
               "minimum": 0,
               "maximum": 1000000
+            },
+            "plays": {
+              "type": "string",
+              "enum": ["track", "channel"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the synth track the page has selected (0-5, T7-T16 as 12-21): with midiPlays track a MIDI keyboard plays it",
+          "required": ["op", "t"],
+          "properties": {
+            "op": {
+              "const": "keysTrack"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 21
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the sounds the person saved, in one file for every project: without user only read; user ({name, group, data} each) and fav (names) are added to what the file holds, so two windows do not lose each other's; gone (data) and goneFav (names) go out of it. A sounds message with all of them follows",
+          "required": ["op"],
+          "properties": {
+            "op": {
+              "const": "sounds"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "user": {
+              "type": "array"
+            },
+            "fav": {
+              "type": "array"
+            },
+            "gone": {
+              "type": "array"
+            },
+            "goneFav": {
+              "type": "array"
             }
           },
           "additionalProperties": false

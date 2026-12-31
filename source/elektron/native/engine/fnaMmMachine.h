@@ -114,8 +114,8 @@ namespace fna
     {
     public:
         enum class Kind : uint8_t { GndGnd, GndSin, GndNois, SwaveSaw, FmStat, FmPar, FmDyn, Sid, SwavePuls, SwaveEns, Vo6, DproWave, DproBbox, DproDdrw, DproDens,
-                                    FxThru, FxReverb, FxChorus, FxDynamix, FxRingmod, FxPhaser, FxFlanger };
-        static constexpr size_t kindCount = 22;
+                                    FxThru, FxReverb, FxChorus, FxDynamix, FxRingmod, FxPhaser, FxFlanger, RecPlay };   // RecPlay (mdmm): our own, fnaMmRec.h
+        static constexpr size_t kindCount = 23;
         static constexpr size_t blockLength = 32;
         static constexpr size_t mmBlockFrames = 16;
         static constexpr size_t parameterCount = 8;
@@ -166,12 +166,12 @@ namespace fna
         // C ABI / engine machine id and the OS descriptor index of a kind.
         static constexpr uint32_t abiId(const Kind kind)
         {
-            constexpr uint32_t ids[kindCount] = {64, 65, 66, 68, 75, 76, 77, 67, 69, 70, 78, 71, 72, 73, 74, 79, 80, 81, 82, 83, 84, 85};
+            constexpr uint32_t ids[kindCount] = {64, 65, 66, 68, 75, 76, 77, 67, 69, 70, 78, 71, 72, 73, 74, 79, 80, 81, 82, 83, 84, 85, 86};
             return ids[size_t(kind)];
         }
         static constexpr int32_t descriptor(const Kind kind)
         {
-            constexpr int32_t ids[kindCount] = {0, 1, 2, 4, 8, 9, 10, 3, 5, 14, 11, 6, 7, 32, 33, 12, 13, 15, 16, 17, 18, 19};
+            constexpr int32_t ids[kindCount] = {0, 1, 2, 4, 8, 9, 10, 3, 5, 14, 11, 6, 7, 32, 33, 12, 13, 15, 16, 17, 18, 19, 40};
             return ids[size_t(kind)];
         }
         static constexpr bool kindOfAbiId(const uint32_t id, Kind& kind)
@@ -179,7 +179,7 @@ namespace fna
             for(size_t i = 0; i < kindCount; ++i) if(abiId(Kind(i)) == id) { kind = Kind(i); return true; }
             return false;
         }
-        static constexpr bool isFx(const Kind kind) { return size_t(kind) >= size_t(Kind::FxThru); }
+        static constexpr bool isFx(const Kind kind) { return size_t(kind) >= size_t(Kind::FxThru) && kind != Kind::RecPlay; }
         static constexpr uint8_t noInput = 7;
         // The routing word the CPU writes to Y(B-3) (docs/MACHINES.md (Monomachine FX machines and the bus model (review record)), the dispatcher's bus stages): the output buses in bits 0..2; for an FX machine its input, as the
         // kit stores it, becomes bit 4 (the tap: the track before) with the audio-input copy bits 6 and 7, or bit 3 (insert) with the flag of the input bus (12, 13, 14).
@@ -198,7 +198,7 @@ namespace fna
         static constexpr const char* name(const Kind kind)
         {
             constexpr const char* names[kindCount] = {"GND-GND", "GND-SIN", "GND-NOIS", "SWAVE-SAW", "FM+-STAT", "FM+-PAR", "FM+-DYN", "SID-6581", "SWAVE-PULS", "SWAVE-ENS", "VO-6", "DPRO-WAVE", "DPRO-BBOX", "DPRO-DDRW", "DPRO-DENS",
-                                                      "FX-THRU", "FX-REVERB", "FX-CHORUS", "FX-DYNAMIX", "FX-RINGMOD", "FX-PHASER", "FX-FLANGER"};
+                                                      "FX-THRU", "FX-REVERB", "FX-CHORUS", "FX-DYNAMIX", "FX-RINGMOD", "FX-PHASER", "FX-FLANGER", "REC-PLAY"};
             return names[size_t(kind)];
         }
         // The eight knob names as the firmware's own SYN page shows them after assigning each machine ("-" is a slot the machine does not use;
@@ -229,6 +229,7 @@ namespace fna
             case Kind::FxRingmod: return {"WAVE", "EXT", "-", "MIX", "-", "-", "-", "INP"};
             case Kind::FxPhaser: return {"CNTR", "DEP", "SPD", "MIX", "FB", "WID", "-", "INP"};
             case Kind::FxFlanger: return {"DEL", "DEP", "SPD", "MIX", "FB", "WID", "-", "INP"};
+            case Kind::RecPlay: return {"REC", "STRT", "RAND", "LOOP", "KEY", "REV", "-", "TUNE"};
             }
             return {};
         }
@@ -238,6 +239,7 @@ namespace fna
             switch(kind)
             {
             case Kind::GndNois: return {64, 64, 0, 0, 0, 0, 0, 64};
+            case Kind::RecPlay: return {0, 0, 32, 64, 127, 0, 0, 64};
             case Kind::SwaveSaw: return {100, 40, 64, 0, 32, 32, 32, 64};
             case Kind::FmStat: return {64, 64, 100, 20, 64, 40, 64, 64};
             case Kind::FmPar: return {64, 100, 64, 100, 64, 100, 64, 64};
@@ -462,6 +464,14 @@ namespace fna
         {
             m_held = false;
             if(m_prepared && m_sounding) { m_chain.command(MmTrackChain::Command::Release); m_control.noteOff(); }
+        }
+        // The voice is taken away, faded out by the engine (Engine::dropTrack): the next note starts from silence, with its whole attack.
+        void cut()
+        {
+            if(!m_prepared) return;
+            if(m_held) m_control.noteOff();
+            m_held = m_sounding = false;
+            m_chain.cut();
         }
         // The sequencer's pattern started: the Mod 4 MSEG with the restart mode Pattern restarts (a sounding voice; a trig in the first step carries it, see trigger).
         void patternStart() { if(m_prepared) m_control.patternStart(); }

@@ -52,6 +52,7 @@ list(APPEND SOURCES
 	mdPageEditor.cpp mdPageEditor.h mdPageZoom.h mdEditorMenu.h mdNoticeBook.h mdDroppedFiles.h
 	mdRomInstall.cpp mdRomInstall.h
 	mdSettingsMigration.cpp mdSettingsMigration.h
+	mdSoundsFile.cpp mdSoundsFile.h mdKeyTrack.h mdOwnEngineFeed.h
 	mdSessionMd.cpp mdSessionMm.cpp mdSessions.h mdSyxSession.h mdSyxWaves.h mdSyxWork.h
 	mdFactorySource.cpp mdFactorySource.h mdFactoryReset.h
 	mdStudioLink.cpp mdStudioLink.h
@@ -520,6 +521,21 @@ function(mdmm_plugin_targets)
 	add_test(NAME mdSettingsMigrationTest COMMAND mdSettingsMigrationTest)
 	set_tests_properties(mdSettingsMigrationTest PROPERTIES LABELS "UnitTest")
 	set_property(TARGET mdSettingsMigrationTest PROPERTY FOLDER "Elektron/test")
+
+	# The person's sounds for our own Monomachine, one file for every project (mdSoundsFile.h).
+	add_executable(mdSoundsFileTest mdSoundsFileTest.cpp mdSoundsFile.cpp)
+	target_include_directories(mdSoundsFileTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
+	target_link_libraries(mdSoundsFileTest PRIVATE elektronData juce::juce_core)
+	target_compile_definitions(mdSoundsFileTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0)
+	add_test(NAME mdSoundsFileTest COMMAND mdSoundsFileTest)
+	set_tests_properties(mdSoundsFileTest PROPERTIES LABELS "UnitTest")
+	set_property(TARGET mdSoundsFileTest PROPERTY FOLDER "Elektron/test")
+
+	# A MIDI keyboard on the selected track (mdKeyTrack.h) and the overload guard's readings (mdOwnEngineFeed.h), both pure.
+	add_executable(mdKeyTrackTest mdKeyTrackTest.cpp mdKeyTrack.h mdOwnEngineFeed.h)
+	add_test(NAME mdKeyTrackTest COMMAND mdKeyTrackTest)
+	set_tests_properties(mdKeyTrackTest PROPERTIES LABELS "UnitTest")
+	set_property(TARGET mdKeyTrackTest PROPERTY FOLDER "Elektron/test")
 
 	# Rosetta: whether the editor runs translated (mdProcessArch.h, pure, no JUCE: also builds as an x86_64 program
 	# for a run under Rosetta) and its notice with "Don't show again" kept in the config (mdRosettaNotice.h).
