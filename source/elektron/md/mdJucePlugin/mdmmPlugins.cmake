@@ -68,6 +68,7 @@ list(APPEND SOURCES
 	mdUpdater.cpp mdUpdater.h
 	mdFileActions.h mdFileMenu.h
 	mdWavRender.cpp mdWavRender.h
+	mdMenuLook.h
 
 	skins/mdStudio/mdStudio.rml
 	skins/mdStudio/mdStudio.html
@@ -958,6 +959,15 @@ function(mdmm_plugin_targets)
 
 	# A machine without its ROM is not an error: the session says "missing", the page's card takes the ROM,
 	# and the machine starts in place. The plain runs need no ROM; "install" needs the user's own (skips, 77, without).
+	# The apps' menu bar and menus as we draw them (mdMenuLook.h)
+	add_executable(mdMenuLookTest mdMenuLookTest.cpp mdMenuLook.h)
+	target_link_libraries(mdMenuLookTest PRIVATE juce_plugin_modules juce::juce_opengl)
+	target_include_directories(mdMenuLookTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../..)
+	target_compile_definitions(mdMenuLookTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	set_property(TARGET mdMenuLookTest PROPERTY FOLDER "Elektron/test")
+	add_test(NAME mdMenuLookTest COMMAND mdMenuLookTest ${CMAKE_CURRENT_SOURCE_DIR}/skins/mdStudio/fonts)
+	set_tests_properties(mdMenuLookTest PROPERTIES LABELS "UnitTest" TIMEOUT 60)
+
 	# Export as WAV by our own engine (mdWavRender.h)
 	add_executable(mdWavRenderTest mdWavRenderTest.cpp mdWavRender.cpp mdWavRender.h)
 	target_link_libraries(mdWavRenderTest PRIVATE mdNative elektronData)

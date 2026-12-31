@@ -2,7 +2,7 @@
 /* The project's file on the page (1.0, the journey review's proposal 4), both editors. The host keeps the file: the standalone
    apps (mdFileMenu.h, with the same entries in their File menu) and the web page (mdmmWeb.js). A plug-in offers none: there the
    DAW's project holds the machine.
-     host -> page  {type: "files", name, saved, auto, say, n}   there are project files: the open one's name ("" for none), when it was
+     host -> page  {type: "files", name, saved, auto, say, n, look}   there are project files: the open one's name ("" for none), when it was
                      saved and when the app last kept the work by itself ("15:42"), and a sentence to show, once for each n
                    {type: "fileMenu", do: "new" | "fresh" | "reset" | "import" | "export"}   the app's menu asks for a dialog of the page;
                      fresh: the project is saved (saveFirst), start the new one now
@@ -10,6 +10,7 @@
                      the machines in it (["MD", "MM"], one: no choice of files), what each choice is called ("E02 125 BPM", "Song 01"),
                      "pattern" or "song", what Play would play now, and the last choice, as below
                    {type: "fileMenu", do: "wavPart", part, end, note}   how far it is, 0 to 1; end: it is over, and what to say
+                     look: the host draws menus of its own and wants {op: "look", dark}
      page -> host  {op: "file", do: "wav"}   asks for the sheet; {do: "wavMake", what: "pattern" | "song", times, apart, ends:
                      {pattern, song: "loop" | "ring"}} makes the file; {do: "wavStop"} gives it up
                    {op: "file", do: "new" | "saveFirst" | "open" | "save" | "saveAs" | "forget"}   new: the app answers with the page's
@@ -107,11 +108,24 @@ const Files = (() => {
 		}
 	}
 	if (typeof window !== "undefined") { window.closeWav = closeWav; sheet(); }
+	/* an app draws menus of its own (files.look): it hears whether the page's plate is a dark one, now and when it changes */
+	function look() {
+		if (!state.look || typeof MutationObserver === "undefined") return;
+		let told = null;
+		const tell = () => {
+			const c = document.createElement("i"); c.style.color = "var(--plate)"; document.body.appendChild(c);
+			const [r, g, b] = (getComputedStyle(c).color.match(/[\d.]+/g) || [255, 255, 255]).map(Number); c.remove();
+			const dark = r * .3 + g * .59 + b * .11 < 110;
+			if (dark !== told) Bridge.send({ op: "look", dark: told = dark });
+		};
+		tell(); new MutationObserver(tell).observe(document.documentElement, { attributes: true, attributeFilter: ["data-plate"] });
+	}
 	function message(m) {
 		if (m.type === "fileMenu" && (m.do === "wav" || m.do === "wavPart")) { wavMessage(m); return true; }
 		if (m.type === "fileMenu") { Syx.menu(m.do); return true; }
 		if (m.type !== "files") return false;
-		state = m; entries(); fileKey();
+		const first = !state;
+		state = m; entries(); fileKey(); if (first) look();
 		if (m.say && m.n !== said) host.say(m.say);
 		said = m.n;
 		return true;

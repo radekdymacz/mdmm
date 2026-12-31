@@ -12,9 +12,12 @@
 #include "mdAbout.h"
 #include "mdAudioMidiLink.h"
 #include "mdFileMenu.h"
+#include "mdMenuLook.h"
 #include "mdPluginProcessor.h"
 #include "mdSettingsMigration.h"
 #include "mdUpdater.h"
+
+#include "BinaryData.h"
 
 #if JUCE_MAC
 #include "mdRecordMenu.h"
@@ -54,17 +57,38 @@ namespace mdJucePlugin
 			return editorName(_processor);
 		}
 
+		// Our own look for what JUCE draws: the menu bar (windowOpened) and, as the default look, the app's message boxes
+		void initialise(const juce::String& _commandLine) override
+		{
+			const auto face = [](const char* const _data, const int _size) { return juce::Typeface::createSystemTypefaceFor(_data, static_cast<size_t>(_size)); };
+			m_look = std::make_unique<MenuLook>(MenuLook::Fonts{face(BinaryData::BarlowCondensedMedium_ttf, BinaryData::BarlowCondensedMedium_ttfSize),
+				face(BinaryData::BarlowCondensedSemiBold_ttf, BinaryData::BarlowCondensedSemiBold_ttfSize),
+				face(BinaryData::IBMPlexMonoRegular_ttf, BinaryData::IBMPlexMonoRegular_ttfSize)});
+			juce::LookAndFeel::setDefaultLookAndFeel(m_look.get());
+			menuLookHandler() = [this](const bool _dark)
+			{
+				if(m_look && _dark != m_look->dark())
+					m_look->setDark(_dark);
+			};
+			jucePluginEditorLib::StandaloneApp::initialise(_commandLine);
+		}
+
 		// I-005: an update staged for after exit (Windows, Linux) starts its helper as the app quits
 		// (doc/modern-ux/DESIGN-updates.md); "Restart now" has started it already.
 		void shutdown() override
 		{
 			jucePluginEditorLib::StandaloneApp::shutdown();
+			menuLookHandler() = {};
+			juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
+			m_look.reset();
 			m_updater->launchPendingSwap(false);
 		}
 
 		void windowOpened(jucePluginEditorLib::StandaloneWindow& _window) override
 		{
 			auto* p = _window.getAudioProcessor();
+			if(m_look)
+				_window.setMenuLook(*m_look);
 			// 0.3.4: About <product> (mdAbout.h): the app menu on macOS, Help elsewhere
 			if(p)
 			{
@@ -106,6 +130,7 @@ namespace mdJucePlugin
 		}
 
 	private:
+		std::unique_ptr<MenuLook> m_look;
 		std::unique_ptr<FileMenu> m_files;
 #if JUCE_MAC
 		std::unique_ptr<RecordMenu> m_record;

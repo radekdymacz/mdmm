@@ -78,7 +78,8 @@ namespace mdJucePlugin
 			m.addCommandItem(&m_commands, Export);
 			m.addSeparator();
 			const auto kept = m_window.lastAutosave();
-			m.addItem(kept == juce::Time() ? juce::String("The app keeps your work by itself") : "Your work was kept by itself at " + clock(kept), false, false, [] {});
+			// no action: a note, not an entry that is off (mdMenuLook.h)
+			m.addItem(1, kept == juce::Time() ? juce::String("The app keeps your work by itself") : "Your work was kept by itself at " + clock(kept), false, false);
 			return m;
 		}
 
@@ -122,7 +123,7 @@ namespace mdJucePlugin
 				_info.addDefaultKeypress('s', cmd);
 				break;
 			case SaveAs:
-				_info.setInfo("Save As...", "Saves the project under another name", "File", 0);
+				_info.setInfo("Save as...", "Saves the project under another name", "File", 0);
 				_info.addDefaultKeypress('s', cmd | juce::ModifierKeys::shiftModifier);
 				break;
 			case Import:

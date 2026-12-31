@@ -138,6 +138,9 @@ namespace deskHost
 				"wav: asks for the sheet of Export as WAV (a fileMenu message), wavMake: makes the file from the sheet's choice, wavStop: gives it up; "
 				"refused in a plug-in",
 				Action::File, Actor::Window),
+			row("look", {{"dark", ArgType::Bool}},
+				"the page's plate is a dark one: the standalone's own menus follow it. Sent where a files message has look: true, and when the plate changes",
+				Action::Look, Actor::Window),
 			row("pageZoom", {{"step", ArgType::Integer, -1, 1}},
 				"the page's zoom one step smaller (-1), larger (1) or back to 100 % (0); the window remembers it", Action::PageZoom, Actor::Window),
 			// Files dropped on the window (macOS; mdDroppedFiles.h): the window keeps them and sends the drop message;

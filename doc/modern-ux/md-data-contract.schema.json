@@ -3455,6 +3455,9 @@
             },
             "wav": {
               "type": "boolean"
+            },
+            "look": {
+              "type": "boolean"
             }
           }
         },
@@ -7907,6 +7910,30 @@
             },
             "ends": {
               "type": "object"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the page's plate is a dark one: the standalone's own menus follow it. Sent where a files message has look: true, and when the plate changes",
+          "required": ["op", "dark"],
+          "properties": {
+            "op": {
+              "const": "look"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "dark": {
+              "type": ["boolean", "integer"]
             }
           },
           "additionalProperties": false

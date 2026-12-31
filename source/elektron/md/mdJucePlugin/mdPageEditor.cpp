@@ -1,4 +1,5 @@
 #include "mdFileActions.h"
+#include "mdMenuLook.h"
 #include "mdPageEditor.h"
 
 #include "mdAudioMidiLink.h"
@@ -308,6 +309,13 @@ namespace mdJucePlugin
 				if(run)
 					run(_message.find("do")->asString(), _message);
 			}
+			else if(row->handler.action == deskHost::Action::Look)
+			{
+				const auto* const dark = _message.find("dark");
+				if(const auto& set = menuLookHandler(); set && dark && dark->isBool())
+					set(dark->asBool());
+				m_page->send(deskCore::resultMessage(_message, {}, {}));
+			}
 			else if(row->handler.action == deskHost::Action::PageZoom)
 			{
 				setZoom(static_cast<int>(_message.find("step")->asNumber()));
@@ -612,6 +620,7 @@ namespace mdJucePlugin
 		m.set("say", s.say);
 		m.set("n", s.number);
 		m.set("wav", s.wav);
+		m.set("look", true);
 		m_page->send(std::move(m));
 	}
 
