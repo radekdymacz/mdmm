@@ -165,6 +165,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).
 - Undo while recording (`Take`): one step for each round of the pattern (of 16 steps at least); a hit played early for step 1 is the next
   round's, and 2.5 s of rest or Erase end a step too. Until Stop or Record off, Undo stays inside the take, or after a new beat made in it.
+  One press of Erase is one step. Undo names the pattern when it is not the one on the screen (`places`).
 - Meters (`Meters` in `phoneUi.js`): Mix asks the machine in view for `mixLevels` and draws `tracks`; the ROM sends none, so none show.
 - Export as WAV (`Wav` in `phoneFiles.js`): a sheet in Files on `page/mdmmRender.js`. It goes on while the sheet is closed. The ready
   file waits for a tap, because an iPhone opens its share sheet only on one. `Wav.old`: the beat is another one than in

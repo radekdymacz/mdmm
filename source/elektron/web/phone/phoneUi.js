@@ -248,12 +248,14 @@ const later = (ms, run) => ms > 0 ? setTimeout(run, ms) : run();
 /* a take is one undo step for each round of the pattern (16 steps at least), and a rest ends a step too. While a machine records, Undo
    stays inside the take: `takeFrom`, the undo steps there were when it began, or right after a new beat in it */
 const Take = {
-	g: 0, last: 0, round: 0, mach: -1,
+	g: 0, last: 0, round: 0, mach: -1, rub: null,
 	/* the round a hit belongs to now: one that comes early, for step 1, is the next one's; before the start it is the first one's */
 	at() { const d = D(), m = mc(); return d.playing ? m.starts * 1e5 + Math.floor((m.rounds + (nearStep().s < d.step ? 1 : 0)) / Math.ceil(16 / d.len)) : ((m.starts || 0) + 1) * 1e5; },
 	id() {
 		this.watch(); const n = performance.now(), same = this.mach === U.mach, r = same ? Math.max(this.at(), this.round) : this.at();
-		if (!same || n - this.last > 2500 || r !== this.round) this.g = mc().gesture();
+		/* Erase: one press is one step, however long it is held (each press has a set of its own) */
+		if (Time.erase ? Time.erase !== this.rub : !same || n - this.last > 2500 || r !== this.round) this.g = mc().gesture();
+		this.rub = Time.erase;
 		this.round = r; this.mach = U.mach; this.last = n; return this.g;
 	},
 	/* a new step of the machine: its rounds since the start */

@@ -1567,6 +1567,12 @@ fs.mkdirSync(SHOTS, { recursive: true });
         put(T[0]); await z(400); const one = Undos(i) - u0; S().rec = false; Take.watch(); Acts.undo(); await z(400); out[`after it Undo goes on, ${NAMES[i]}`] = one === 1 && has() === start && !machines[i].taking || JSON.stringify([one, has()]);
         await transport(false); for (const m of machines) await m.send({ op: "length", p: 0, v: was }); await z(200);
       }
+      { Acts.mach("0"); await z(300); const d = models[0], was = d.d.patterns[0].length; for (const m of machines) await m.send({ op: "length", p: 0, v: 16 }); await Sync.pattern(0, true); await z(300);
+        const t = Array.from({ length: 16 }, (_, x) => x).find((x) => !d.marks(x).trig.size), g = mc().gesture(); for (const s of [0, 4, 8, 12]) d.mark("trig", t, s, true, g); S().tr = t; S().rec = true; await z(300);
+        const u0 = Undos(0), el = document.createElement("i"); await transport(true, true); await until(() => d.playing && d.step === 10, 4000); const p = G.erase.down({}, el); await z(2600); G.erase.up({}, p); await z(300);
+        const left = d.marks(t).trig.size, n = Undos(0) - u0; Acts.undo(); await z(500); out["one press of Erase is one Undo, over the end of a round too"] = left === 0 && n === 1 && d.marks(t).trig.size === 4 || JSON.stringify([left, n, d.marks(t).trig.size]);
+        await transport(false); S().rec = false; Take.watch(); await Sync.pattern(1, true); await until(() => all((x) => x.now === 1), 3000); await z(300); Acts.undo(); await z(400); const far = Lcd.text; Acts.redo(); await z(400); out["Undo names a pattern that isn't on the screen"] = /^UNDONE IN A01: /.test(far) && /^AGAIN IN A01: /.test(Lcd.text) || JSON.stringify([far, Lcd.text]);
+        await Sync.pattern(0, true); for (const m of machines) await m.send({ op: "length", p: 0, v: was }); await z(300); }
       Acts.mach("0"); Acts.top("play");
       return out;
     });

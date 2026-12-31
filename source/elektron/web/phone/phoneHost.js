@@ -129,7 +129,7 @@ class Machine {
 		this.desk = null; this.node = null; this.waiting = []; this.results = new Map(); this.id = 0; this.gestures = 0;
 		this.merged = new Map(); this.timer = 0;
 		this.journal = new Map(); this.journalTimer = 0; this.back = null;	/* the documents changed since the last kept state */
-		this.labels = []; this.word = null;	/* what each undo step was, by its number */
+		this.labels = []; this.places = []; this.word = this.place = null;	/* what each undo step was, by its number, and in which pattern */
 		this.kept = { on: true, setup: null, state: null, gain: 0 };
 		this.unsent = new Set();	/* documents with an edit still on its way into the machine, "kit:4" */
 		this.askedAt = 0; this.wanted = null; this.up = false;
@@ -226,7 +226,7 @@ class Machine {
 				kinds.add(m.kind); break;
 			case "machine": {
 				const was = D.machine && D.machine.history ? D.machine.history.undoCount : 0, is = m.doc.history ? m.doc.history.undoCount : 0;
-				if (is > was && this.word) { this.labels[is] = this.word; this.word = null; }	/* a step more: that command's */
+				if (is > was && this.word) { this.labels[is] = this.word; this.places[is] = this.place; this.word = null; }	/* a step more: that command's */
 			}
 				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current && this.kept.on) { this.keepPattern(m.doc.pattern.current); this.journal.set("pat", { kind: "pat", asked: false }); this.journalSoon(); }	/* the chosen pattern is kept too, on its own */
 				D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
@@ -277,7 +277,7 @@ class Machine {
 			this.midi(0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x61, v >> 7 & 127, v & 127, 0xf7);
 		}
 		if (this.follow && "k" in c && !/^kit(CopyTo|Load|Clear|Paste|Starter)$|^loadKit$/.test(c.op)) { if (!c.g) c = { ...c, g: this.gesture() }; this.follow.change(c.g); }	/* Beats.lead */
-		const w = Words.of(models[this.mm ? 1 : 0], c); if (w) this.word = w;
+		const w = Words.of(models[this.mm ? 1 : 0], c); if (w) { this.word = w; this.place = Number.isInteger(c.p) && !("k" in c) ? c.p : null; }
 		if (/^(saveKit|kitSaveAs)$/.test(c.op)) this.savedAt = performance.now();	/* Sync.free */
 		const id = ++this.id, m = this.mm ? Machine.wire(c) : c;
 		return new Promise(ok => { this.results.set(id, ok); this.toDesk([{ ...m, id }]); });
@@ -373,7 +373,7 @@ class Machine {
 	async replace({ setup, state }) {
 		await this.sound();
 		if (setup) { this.desk._mdmm_desk_setup(this.put(this.text(setup))); this.kept.setup = setup; }
-		this.rowTempo = 0; this.dropJournal(); this.labels = [];
+		this.rowTempo = 0; this.dropJournal(); this.labels = []; this.places = [];
 		this.toMachine([this.packet(Machine.KIND.setState, state)]);
 		this.step();
 		this.askedAt = performance.now();

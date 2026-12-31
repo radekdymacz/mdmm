@@ -316,6 +316,8 @@ const Acts = {
 	rowTo(v) { const was = Pages.rowPattern(); U.sheet = "row"; if (+v !== was) Acts.rowPat(+v - was); paint(); say(`ROW ${S().row + 1}: ${patName(+v)}`); },
 	arpWay() { const s = S(); s.arpWay = ((s.arpWay || 0) + 1) % ARPS.length; Choices.save(); paint(); say("ARP " + ARPS[s.arpWay].toUpperCase()); },
 	rec() { const s = S(); s.rec = !s.rec; Take.last = 0; Take.watch(); Keep.drop(); paint(); say(s.rec ? D().playing ? "RECORDING" : U.first ? "HIT A PAD TO RECORD" : "RECORDING. PRESS PLAY" : "RECORDING OFF"); },
+	/* what an undo step was, and where, when that is not the pattern on the screen */
+	undone(n) { const w = mc().labels[n], p = mc().places[n], far = p != null && p !== D().pat && !(w || "").includes(patName(p)); return (far ? " IN " + patName(p) : "") + (w ? ": " + w : ""); },
 	undo(v) {
 		Take.watch();
 		if (mc().taking) {
@@ -326,9 +328,9 @@ const Acts = {
 		}
 		if (Beats.undo()) return;
 		const m = mc(); m.floor = Math.min(m.floor || 0, Undos(U.mach)); if (!D().canUndo || Undos(U.mach) <= m.floor) { say("NOTHING TO UNDO"); return; }
-		const w = mc().labels[Undos(U.mach)]; m.undoing = (m.undoing || 0) + 1; m.send({ op: "undo" }).then(r => { m.undoing--; if (r.ok) say(w ? "UNDONE: " + w : "UNDONE"); });
+		const w = this.undone(Undos(U.mach)); m.undoing = (m.undoing || 0) + 1; m.send({ op: "undo" }).then(r => { m.undoing--; if (r.ok) say("UNDONE" + w); });
 	},
-	redo() { U.menu = false; if (Beats.redo()) { paint(); return; } const w = mc().labels[Undos(U.mach) + 1]; mc().send({ op: "redo" }).then(r => { if (r.ok) say(w ? "AGAIN: " + w : "REDO"); }); },
+	redo() { U.menu = false; if (Beats.redo()) { paint(); return; } const w = this.undone(Undos(U.mach) + 1); mc().send({ op: "redo" }).then(r => { if (r.ok) say(w ? "AGAIN" + w : "REDO"); }); },
 	menu() { U.menu = !U.menu; paint(); }, tabs() { U.tabs = !U.tabs; paint(); }, close() { U.sheet = U.sheet === "value" && U.under || U.sheet === "rowpat" && "row" || (U.sheet === "name" && U.naming ? U.naming.back : ""); U.under = ""; U.naming = null; U.sure = false; paint(); },
 	sheet(v) { U.menu = false; U.noFile = ""; if (v === "machine") Sounds.now = null; U.sheet = v; U.sure = false; paint(); },
 	/* the display: its tempo opens Tempo, its pattern Patterns, its kit Kits */
