@@ -950,7 +950,7 @@ function still() {
 
 /* keys that act when the finger lands, as an instrument's do. The others wait for the finger to go: what loses something, what opens a
    sheet, what has another meaning when it is held, and everything in a list that can be scrolled from there */
-const QUICK = new Set(["track", "play", "rec", "top", "view", "songTab", "mixTab", "bar", "sec", "soundTab"]);
+const QUICK = new Set(["track", "play", "rec", "top", "view", "songTab", "mixTab", "bar", "sec", "soundTab", "songOf"]);
 function quickKey(e) {
 	const el = e.target.closest && e.target.closest("[data-a]"); if (!el || !QUICK.has(el.dataset.a) || el.disabled || e.button) return null;
 	for (let b = el.closest(".hs,.scroll"); b; b = b.parentElement && b.parentElement.closest(".hs,.scroll")) if (b.classList.contains("hs") ? b.scrollWidth > b.clientWidth + 1 : b.scrollHeight > b.clientHeight + 1) return null;

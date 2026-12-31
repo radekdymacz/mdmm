@@ -170,7 +170,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is
   needed. Each pattern of a row repeats until both end together, as on the computer (32 and 48 steps: three and two). A row that gets a
   tempo gives the song's first row the one that plays, or the second round would start in the last row's. Two songs
-  that differ are shown as the front machine's, with a line that says so; "Use it for both" writes it to the other machine: into the same
+  that differ are shown as the front machine's, with a key for each of the two; "One song for both" in the menu writes it to the other machine: into the same
   number when that is empty there, else it asks whether both go on in an empty number or the other song is replaced; one Undo either way, back to the songs before.
   Choosing a song moves both machines, whatever the two songs hold (the Machinedrum's 25 to 32 are its own).
 - The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is

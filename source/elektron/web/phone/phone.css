@@ -81,7 +81,7 @@ h2, h3, p { margin: 0; } h3 { font: 600 15px/20px var(--sans); color: var(--dm);
 .rows .li button.tm { flex: none; min-width: 58px; height: 38px; margin-right: -8px; padding: 0 10px; border-radius: 10px; background: var(--bg, transparent); box-shadow: inset 0 0 0 1px var(--ln); }
 .rows .main .tm { margin-left: auto; font: 600 17px var(--sans); color: var(--dm); }
 .how { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 12px; font: 500 18px/25px var(--sans); }
-.pats { display: flex; gap: 8px; } .pats .pt16 { flex: none; width: calc((100% - 24px) / 4); height: 56px; } .hint { color: var(--dm); font: 500 16px/20px var(--sans); } .warn { display: flex; align-items: center; gap: 10px; font: 500 15px/19px var(--sans); } .warn span { flex: 1; } .warn .op { flex: none; }
+.pats { display: flex; gap: 8px; } .pats .pt16 { flex: none; width: calc((100% - 24px) / 4); height: 56px; } .hint { color: var(--dm); font: 500 16px/20px var(--sans); }
 .pick h2 { font: 600 16px/22px var(--sans); color: var(--dm); margin: 12px 0 6px; } .pick h2:first-child { margin-top: 0; } .pick .pg { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,3.15fr); gap: 6px; margin-top: 6px; } .pick .pc { height: 24px; color: var(--word); } .pick .pk { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; } .pick .pk button { position: relative; height: 46px; border-radius: 11px; background: var(--pan); font: 600 15px var(--sans); } .pick .pk button i { position: absolute; right: 7px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--led); } .pick .op { padding: 0 6px; white-space: normal; line-height: 16px; }
 
 /* the foot: play, the display, record; then the four places */

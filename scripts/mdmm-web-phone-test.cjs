@@ -1672,7 +1672,9 @@ fs.mkdirSync(SHOTS, { recursive: true });
       out["a row added while the last one plays is heard"] = await until(() => all((d) => d.d.telemetry.songRow === 2), 30000) || JSON.stringify(rows);
       clearInterval(see); await Sync.run({ op: "stop" }); await Song.mode(false);
       await machines[1].send({ op: "rowDelete", s: models[1].songSlot, i: 0 }); await until(() => !Song.one, 1500); paint(); await z(100);
-      out["songs that differ are said, not repaired"] = !Song.one && !!document.querySelector(".warn");
+      out["songs that differ are said, not repaired"] = !Song.one && !!document.querySelector('#page [data-a="songOf"]');
+      { const both = () => JSON.stringify(models.map((d) => d.rows)), was = both(), n = []; for (const i of ["1", "0"]) { document.querySelector(`#page [data-a="songOf"][data-v="${i}"]`).click(); await z(80); n.push(U.mach === +i && document.querySelectorAll("#page [data-row]").length === models[i].rows.length); }
+        out["each of the two songs has its key, and looking changes neither"] = n.every(Boolean) && both() === was && Pages.menu().includes('data-a="songSame"'); }
       const other = JSON.stringify(models[1].rows), at1 = models[1].songSlot;
       await Song.same(); out["a song of the other machine is not replaced without a question"] = U.sheet === "ask" && JSON.stringify(models[1].rows) === other;
       Acts.close(); await Song.same(true); out["then they are one"] = Song.one;
