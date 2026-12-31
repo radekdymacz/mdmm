@@ -1525,6 +1525,11 @@ fs.mkdirSync(SHOTS, { recursive: true });
         out["a song's row brings its mutes under the solo"] = [...Mutes.own[0]].join() === "1" && off(0) === all - 1;
         Mutes.forget(); Mutes.take(machines[0], { tracks: [0], mutes: [2] }); await z(900); out["a project's solo is taken up"] = U.soloKey && machines[1].quiet && off(0) === all - 1;
         Acts.soloKey(); await z(900); out["and leaves its own mutes"] = off(0) === 1 && models[0].muted(2) && !machines[1].quiet; await models[0].mute(2, false); await z(300); }
+      { for (let t = 6; t < 16; t++) await models[1].mute(t, true); await z(800); Acts.allOn(); await z(900);
+        out["All on reaches the Monomachine's empty tracks too"] = !Array.from({ length: 16 }, (_, t) => t).some((t) => models[1].muted(t)); }
+      { const [a, b] = [0, 1]; for (const m of machines) await m.send({ op: "saveKit" }); await z(600); if (!D().rows.length) await Song.add(a); await z(300);
+        await Song.mode(true); await until(() => all((d) => d.songMode), 2000); await Sync.run({ op: "play", force: true }); await z(500); Acts.pat(String(b)); await z(600);
+        const said = Lcd.text; out["a pattern tapped while the song is on comes, and the song ends"] = await until(() => all((d) => !d.songMode && d.now === b), 9000) && /^SONG OFF/.test(said) || JSON.stringify([said, U.sheet, models.map((d) => [d.songMode, d.now])]); await Sync.run({ op: "stop" }); await z(300); }
       { const was = localStorage.getItem("mdmm-phone"); U.quiet = [false, true]; U.wav = { times: 8 }; Choices.save(); U.quiet = [false, false]; U.wav = null; Choices.load(); out["the WAV choice and the silenced machine are kept"] = U.quiet[1] && Wav.o.times === 8 && Wav.o.ends.song === "ring"; localStorage.setItem("mdmm-phone", was); U.quiet = [false, false]; U.wav = null; Choices.load(); }
       { const l = D().machine; D().machine = () => "GND-EMPTY"; D().noteOn(6, 1, 48); out["a track without a sound says so"] = Lcd.text === "NO SOUND ON TRACK 7. TAP SOUND" || Lcd.text; delete D().machine; }
       { U.sync = false; const p = D().now === 2 ? 1 : 2; D().picked = { p: D().now, at: 0 }; const t = models[1].now; await mc().send({ op: "selectPattern", p, force: true }).catch(() => 0); await until(() => D().now === p, 3000); U.sync = true; paint(); await z(2600);

@@ -30,7 +30,7 @@ const Mutes = {
 	},
 	later() { return U.onBar && models.some(d => d.playing); },
 	count() { if (this.wait.size) say(`${this.wait.size} WAIT${this.wait.size === 1 ? "S" : ""} FOR THE BAR`, true); else Lcd.clear(); paint(); },
-	allOn() { this.end(); const l = this.all().map(([i, t]) => [i, t, false]); if (!this.later()) { this.wait.clear(); this.send(l); say("ALL TRACKS ON"); return; } this.wait.clear(); for (const [i, t] of l) if (this.muted(i, t)) this.wait.set(this.key(i, t), false); this.count(); },
+	allOn() { this.end(); this.send([0, 1].flatMap(i => this.every(i)).filter(([i, t]) => models[i].unused(t)).map(([i, t]) => [i, t, false])); const l = this.all().map(([i, t]) => [i, t, false]); if (!this.later()) { this.wait.clear(); this.send(l); say("ALL TRACKS ON"); return; } this.wait.clear(); for (const [i, t] of l) if (this.muted(i, t)) this.wait.set(this.key(i, t), false); this.count(); },
 	/* ---- solo ---- one for both machines: on a machine with a solo track the others are muted, a machine without one is silent as a
 	   whole and keeps its mutes. own[i]: the mutes the person (or a song's row) has under the solo. The desk keeps both in the project,
 	   {tracks, mutes} a machine, as the computer's page has them, and says them again when one is opened */
@@ -55,7 +55,9 @@ const Mutes = {
 		this.hush(); this.tell(i); this.say(); paint();
 	},
 	/* the own mutes of a machine again */
-	give(i) { const o = this.own[i]; this.own[i] = null; if (o) this.send(this.machine(i).map(([, t]) => [i, t, o.has(t)])); },
+	give(i) { const o = this.own[i]; this.own[i] = null; if (o) this.send(this.every(i).map(([, t]) => [i, t, o.has(t)])); },
+	/* all sixteen: another page may have muted those with nothing on them too */
+	every(i) { return models[i].ready ? Array.from({ length: models[i].tracks }, (_, t) => [i, t]).filter(([, t]) => !this.free(i, t)) : []; },
 	end() { const held = this.solo.size; this.solo.clear(); for (const i of [0, 1]) if (this.holds(i)) { this.give(i); this.tell(i); } this.hush(); if (held) { Lcd.clear(); paint(); } },
 	/* another project comes in: nothing of the solo goes with it */
 	forget() { this.solo.clear(); U.soloKey = false; for (const i of [0, 1]) if (this.holds(i)) { this.own[i] = null; this.tell(i); } this.hush(); },

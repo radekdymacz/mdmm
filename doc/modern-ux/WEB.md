@@ -146,6 +146,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - What the pages say and mark: a sheet over the display repeats the display's line in its head; a dot means a kit that is not
   saved; red lines mark tracks and bars with steps; "MD A03  MM A01" stands in the display while the machines differ. Full
   value names come from `ValueNames` (shared with the desktop pages) where it is loaded, else the short ones.
+- A tapped pattern or a chain ends a song that is on (`Beats.noSong`), as New beat does.
 - Chains: play starts what was chosen, a lit Chain key or one tapped pattern ends it; each pattern once, one bank, as the desks want.
 - The roll opens at the notes of the track (`Pages.roll`); the bar keys above it follow its place. Two values can be turned with
   two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).
