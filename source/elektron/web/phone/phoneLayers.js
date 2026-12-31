@@ -89,11 +89,11 @@ const Layers = {
 	/* a new one nobody has heard, of the group that is open */
 	fresh(group) { const x = this.now("").x, g = [group, x && x.group].find(k => this.GROUPS.includes(k)) || "pads"; return this.put({ op: "soundMake", group: g, seed: Math.floor(Math.random() * 2147483647) }, { name: this.pick(this.FIRST) + " " + this.pick(this.LAST), group: g, from: "New", fresh: true, whole: true }); },
 	/* any sound for one side; all twelve values */
-	any() { this.session = null; const l = this.parts().filter(s => this.plays(s.m)); return this.choosePart(this.pick(l)); },
+	any() { this.session = null; const l = this.parts().filter(s => this.plays(s.m) && (this.side === "b" || s.m !== 2));	/* plain noise is no sound A */ return this.choosePart(this.pick(l)); },
 	roll() { const d = D(), t = 16 + S().tr, g = mc().gesture(); this.session = null; return d.setMany(Object.entries(this.ROLL).map(([p, [a, b]]) => [t, +p, a + Math.floor(Math.random() * (b - a + 1))]), g).then(r => { if (r.ok) say("ANOTHER ROOM, NOISE AND TAPE"); }); },
 	save() {
 		const x = this.data(), { x: was } = this.now(""), taken = n => this.list.some(s => s.name === n); if (!x) return;
-		let name = was ? was.name : this.pick(this.FIRST) + " " + this.pick(this.LAST); const base = name; for (let i = 2; taken(name); i++) name = `${base} ${i}`;
+		let name = was ? was.name : this.pick(this.FIRST) + " " + this.pick(this.LAST); const base = name; for (let i = 2; taken(name); i++) name = `${base.replace(/ V\d+$/, "")} V${i}`;	/* "NAME 2" is a sound's B */
 		Tools.askName("Name of the sound", name, 24, "machine", n => {
 			n = n.trim().toUpperCase(); if (!n) return; if (taken(n)) { say("THERE IS A SOUND WITH THIS NAME"); return; }
 			this.kept.user.push({ name: n, group: was && this.GROUPS.includes(was.group) ? was.group : "pads", data: x }); const ok = this.keep();
