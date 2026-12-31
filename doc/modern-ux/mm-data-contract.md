@@ -268,7 +268,10 @@ mixed with the track's own sound (A) by BLEND. In a kit's `more` three more laye
   It plays on T7-T16 and as a sound B: T1-T6's sound A goes to a real Monomachine, which has no such machine.
 - `soundMake {k, t, group, seed}` puts a new sound of a group (pads brass plucks keys organs leads bass) onto a track, the
   same for the same seed. `soundSet {k, t, data}` puts one the page has saved: 256 hex digits, A's machine and seven pages,
-  B's the same, then B's MIDI page and texture. The catalogue's `sounds` of these groups carry that text as `values`.
+  B's the same, then B's MIDI page and texture. The catalogue's `sounds` of these groups carry that text as `values`,
+  and a few have `alone`: VOL of A and of B when only one of them goes onto a side of a track. On our engine a finished sound
+  also brings its KEY LP and HP bits (`soundPut`, `soundMake`, `soundSet` when A changes), one with a sound B its portamento
+  and legato bits too.
 - Copying or putting a sound onto a track brings its sound B, or takes the one there away. Step locks move sound A.
 
 ## 5. Hardware limits (`validate`)

@@ -2763,6 +2763,7 @@ namespace
 			check(groups[g] >= 8, g + ": " + std::to_string(groups[g]));
 		check(groups.size() == presetGroups().size(), "every group is known");
 		std::printf("  %zu presets, %.1f to %.1f dB\n", all.size(), least, most);
+		check(std::count_if(all.begin(), all.end(), [](const auto& _p) { return _p.alone.first && _p.alone.second; }) == 18, "18 have another VOL for each of their sounds alone");
 		for(const auto& g : presetGroups())
 			for(uint32_t seed = 1; seed <= 8; ++seed)
 			{

@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace mdNative
@@ -16,6 +17,7 @@ namespace mdNative
 		std::string group;				// one of presetGroups()
 		std::string machines;			// "SWAVE-SAW + FM+STAT", for the second line
 		elektronData::MmKit kit;		// track 1 is the sound
+		std::pair<uint8_t, uint8_t> alone{};	// VOL of its sound A and its sound B as a sound of their own (one side of a track): the same but for the few that are then much louder or softer than the others
 	};
 	const std::vector<std::string>& presetGroups();	// pads brass plucks keys organs leads bass
 	std::vector<Preset> presets();

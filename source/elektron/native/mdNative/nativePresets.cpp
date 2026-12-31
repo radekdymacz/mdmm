@@ -463,6 +463,34 @@ namespace mdNative
 		constexpr Volume g_volumes[] = {
 #include "nativePresetVolumes.h"
 		};
+		// The two sounds of these are far louder or softer by themselves than together with the texture, DRIVE and SPACE: VOL
+		// that brings each to -19 to -29 dB, its peaks under -4 (measured on track 1 with one voice and no sound B)
+		struct Alone
+		{
+			const char* name;
+			Volume volume;
+		};
+		constexpr Alone g_alone[] = {
+			{"RADIATOR HYMN", {78, 43}},
+			{"GLASS RAIN", {90, 77}},
+			{"TOY PIANO SHOP", {127, 101}},
+			{"KALIMBA DUST", {86, 97}},
+			{"DAMP CELLAR", {99, 76}},
+			{"PAPER HARP", {64, 95}},
+			{"SMALL MACHINES", {91, 95}},
+			{"MUSIC BOX FOR NOBODY", {127, 113}},
+			{"SEVEN MARBLES", {87, 74}},
+			{"MATCHSTICK ORCHESTRA", {113, 85}},
+			{"PIZZICATO GHOSTS", {127, 74}},
+			{"FELT ROOM", {43, 113}},
+			{"WORN WURLY", {94, 62}},
+			{"VESPERS", {35, 43}},
+			{"LONELY WHISTLE", {40, 60}},
+			{"SAND FLUTE", {58, 78}},
+			{"GRAVEL ROAD", {36, 33}},
+			{"FUSE BOX", {37, 33}},
+		};
+
 		Volume volumeOf(const size_t _recipe) { return _recipe < std::size(g_volumes) ? g_volumes[_recipe] : Volume{64, 64}; }
 
 		ed::MmKit kitOf(Layer _a, Layer _b, const Volume _volume, const Mix& _mix, const Texture& _texture)
@@ -581,6 +609,9 @@ namespace mdNative
 		const auto& from = recipes();
 		for(size_t i = 0; i < from.size(); ++i)
 			all.push_back(presetOf(from[i].name, from[i].group, from[i].a, from[i].b, volumeOf(i), from[i].mix, from[i].texture));
+		for(const auto& [name, volume] : g_alone)
+			if(const auto it = std::find_if(all.begin(), all.end(), [n = std::string(name)](const auto& _p) { return _p.name == n; }); it != all.end())
+				it->alone = {volume.a, volume.b};
 		return all;
 	}
 
