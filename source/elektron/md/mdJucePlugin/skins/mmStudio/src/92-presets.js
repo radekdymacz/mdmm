@@ -10,8 +10,16 @@ const Presets=(()=>{
  let kept={user:[],fav:[]},tab="pads",on=null,g=0,turn="";
  /* one turn of trying is one undo step: the whole sound, A or B, on one track of one kit */
  const gesture=(t,who)=>{const x=S.kit+":"+t+who;if(x!==turn||!g){turn=x;g=Bridge.gesture()}return g};
- try{const v=JSON.parse(localStorage.getItem(STORE)||"null");if(v&&Array.isArray(v.user)&&Array.isArray(v.fav))kept={user:v.user.filter(x=>x&&typeof x.name==="string"&&/^[0-9a-f]{256}$/.test(x.data)),fav:v.fav.filter(x=>typeof x==="string")}}catch(_){}
- const keep=()=>{try{localStorage.setItem(STORE,JSON.stringify(kept))}catch(_){toast("This browser keeps nothing: the sound is lost when the page closes.")}};
+ const clean=v=>({user:(v.user||[]).filter(x=>x&&typeof x.name==="string"&&/^[0-9a-f]{256}$/.test(x.data)).map(({name,group,data})=>({name,group,data})),fav:(v.fav||[]).filter(x=>typeof x==="string")});
+ try{const v=JSON.parse(localStorage.getItem(STORE)||"null");if(v&&Array.isArray(v.user)&&Array.isArray(v.fav))kept=clean(v)}catch(_){}
+ /* in the apps and plug-ins a file keeps them, for every project (HOST.keepSounds): what the file had and is not here any more is thrown out of it */
+ let filed=null,asked=0;
+ const toFile=()=>{const f=filed||{user:[],fav:[]};if(HOST.keepSounds?.({...kept,gone:f.user.filter(x=>!kept.user.some(y=>y.data===x.data)).map(x=>x.data),goneFav:f.fav.filter(n=>!kept.fav.includes(n))}))asked++};
+ function take(m){asked=Math.max(0,asked-1);const all=clean(m),first=!filed,mine=kept;filed=all;if(asked)return;
+  /* the first time: what an earlier version kept in the page goes into the file */
+  const more=first&&(mine.user.some(x=>!all.user.some(y=>y.data===x.data))||mine.fav.some(n=>!all.fav.includes(n)));if(more){kept={user:[...mine.user,...all.user.filter(x=>!mine.user.some(y=>y.data===x.data))],fav:[...new Set([...mine.fav,...all.fav])]};toFile();return}
+  if(JSON.stringify(all)===JSON.stringify(mine))return;kept={user:all.user.map(x=>({...x})),fav:[...all.fav]};if(pop)draw();else if(!$("#prname"))render()}
+ const keep=()=>{if(filed)toFile();try{localStorage.setItem(STORE,JSON.stringify(kept))}catch(_){toast("This browser keeps nothing: the sound is lost when the page closes.")}};
  const hex=v=>v.map(b=>(b&127).toString(16).padStart(2,"0")).join("");
  const there=()=>more()&&!!HOST.soundValues&&(HOST.sounds?.()||[]).some(s=>s.kind==="pads");
  /* what the track holds, as soundSet takes it; behind A's machine it is what the catalogue calls values */
@@ -153,7 +161,7 @@ const Presets=(()=>{
   const all=[...pop.querySelectorAll(".mk")],i=all.indexOf(document.activeElement),b=all[i<0?0:Math.max(0,Math.min(all.length-1,i+by))];e.preventDefault();e.stopImmediatePropagation();if(b&&b!==all[i]){b.focus();b.click()}},true);
  addEventListener("resize",()=>{place();fitRail()});
  document.addEventListener("keydown",e=>{if(e.target.id==="prname"&&(e.key==="Enter"||e.key==="Escape")){if(e.key==="Escape")e.target.value=e.target.defaultValue;e.target.blur();e.preventDefault()}});
- return{barHtml,railHtml,word,fitRail,mark,there,open,close,follow,get shown(){return!!pop},fresh,save,now,list,get tab(){return tab}}})();
+ return{barHtml,railHtml,word,fitRail,mark,there,open,close,follow,get shown(){return!!pop},fresh,save,now,list,take,get kept(){return kept},get tab(){return tab}}})();
 
 /* the dice beside the noise's kind: a mix of crackle, hiss and hum nobody chose (17 to 127, native/engine/fnaMixWorn.h) */
 document.addEventListener("click",e=>{const k=e.target.closest?.("[data-newnoise]");if(!k||!more())return;const b=secondT(ownerT(sndT())),x=trk(b).v.TEX,g=Bridge.gesture(),kind=NOISE_NAMED+Math.floor(Math.random()*(128-NOISE_NAMED));

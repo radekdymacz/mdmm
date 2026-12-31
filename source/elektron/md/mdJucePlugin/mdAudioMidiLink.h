@@ -79,6 +79,11 @@ namespace mdJucePlugin
 		// The standalone's sound card: from the block's time to its sound, as the driver reports it. 0 in a plug-in.
 		static double outputLatencySeconds(const juce::AudioProcessor& _processor);
 
+		// What a MIDI keyboard plays: _plays says "track", "channel" or "" (no such choice), _choose takes one of the two.
+		using KeysPlay = std::function<std::string()>;
+		using ChooseKeys = std::function<void(const std::string&)>;
+		void setKeys(KeysPlay _plays, ChooseKeys _choose) { m_keysPlay = std::move(_plays); m_chooseKeys = std::move(_choose); }
+
 		bool standalone() const { return holder() != nullptr; }
 		// The standalone's audio and MIDI devices in one line: the driver, the device, its rate and buffer, running or
 		// not, the MIDI inputs (on or off) and the output. Empty in a plug-in (the host owns them).
@@ -107,6 +112,9 @@ namespace mdJucePlugin
 
 		juce::AudioProcessor& m_processor;
 		ToPage m_toPage;
+		KeysPlay m_keysPlay;
+		ChooseKeys m_chooseKeys;
+		std::string m_keysShown;	// what the page was told last
 		Log m_log;
 		std::string m_logged;	// the summary last logged
 		std::string m_loopLogged;	// the loop warning last logged

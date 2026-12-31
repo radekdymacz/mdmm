@@ -761,7 +761,7 @@ const MM_SEAM={
  "host":[
   "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","playing","settled","kitMark","working","starters","hear","redraw","togglePlay",
   "selectPattern","kit","tempo","mutes","keyMode","record","chain","chainClear","seqMode","loadSong","saveSong","waiting",
-  "sendNow","sounds","soundValues","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
+  "sendNow","sounds","keepSounds","selected","soundValues","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
   "engine","chooseRom","removeRom","useRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
   "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","follow","autoReceive",
   "waveList","waveChoose","waveLoad","waveRename","waveCopy","waveErase","waveUndo","waveSendNow"],
@@ -772,7 +772,7 @@ const MM_SEAM={
   "setEngineLabel","setEngineTip","setEngines","setAudioEntry","setMemory","setFollow","setAutoReceive","selectTrack","clearLearnTarget","setMapping","setLearn","setModulation",
   "setCtlSetup","disable","setRecord","setRecLock","setLcd","setKeyDown","setMidiHeld","setPst","closeFirmwareDialog","bootRom",
   "bootInstalled","syxPreview","syxProgress","syxExported","syxExportInfo","render","renderTop","drawLib","toast","ask","redraw","movePH",
-  "setPos","flashTracks","goWs","clickStep","autoRange","kitSave","redrawAudio","audioLevel","audioStats","openAudio","mixLevels","mixMetersAgain","mixMeterState","setWaves","setWaveFile"]};
+  "setPos","flashTracks","goWs","clickStep","autoRange","kitSave","redrawAudio","audioLevel","audioStats","openAudio","mixLevels","mixMetersAgain","mixMeterState","setWaves","setWaveFile","setSounds"]};
 
 /* ---- 55-host.js ---- */
 /* ===== Host (P6): the seam between this UI and what plays it =====
@@ -813,6 +813,9 @@ const MM_SEAM={
      waiting(), sendNow()             HW MIDI: how many messages wait for the machine's SYSEX RECV, and the
                                       person says it is there (the pattern field's SEND n dialog)
      sounds()                         the machine's finished sounds: {name, kind, from, machine} each (deskSounds.js)
+     keepSounds(all)                  the person's own sounds, for the plug-in's file ({user, fav, gone, goneFav}; without: read it), which
+                                      comes back through MMView.setSounds; false: there is no file, the browser keeps them
+     selected(t)                      the synth track the page has selected, after every drawing (a MIDI keyboard plays it)
      soundValues(t)                   track t's 56 values as the kit document has them, page by page
      playKey(note), keyUp(), joy(xy)  the keyboard (a key pressed, the keys let go) and the joystick
      noteOn(t, pitch, vel),           the home row, the piano roll's and the transpose keyboard's keys: the
@@ -7165,8 +7168,16 @@ const Presets=(()=>{
  let kept={user:[],fav:[]},tab="pads",on=null,g=0,turn="";
  /* one turn of trying is one undo step: the whole sound, A or B, on one track of one kit */
  const gesture=(t,who)=>{const x=S.kit+":"+t+who;if(x!==turn||!g){turn=x;g=Bridge.gesture()}return g};
- try{const v=JSON.parse(localStorage.getItem(STORE)||"null");if(v&&Array.isArray(v.user)&&Array.isArray(v.fav))kept={user:v.user.filter(x=>x&&typeof x.name==="string"&&/^[0-9a-f]{256}$/.test(x.data)),fav:v.fav.filter(x=>typeof x==="string")}}catch(_){}
- const keep=()=>{try{localStorage.setItem(STORE,JSON.stringify(kept))}catch(_){toast("This browser keeps nothing: the sound is lost when the page closes.")}};
+ const clean=v=>({user:(v.user||[]).filter(x=>x&&typeof x.name==="string"&&/^[0-9a-f]{256}$/.test(x.data)).map(({name,group,data})=>({name,group,data})),fav:(v.fav||[]).filter(x=>typeof x==="string")});
+ try{const v=JSON.parse(localStorage.getItem(STORE)||"null");if(v&&Array.isArray(v.user)&&Array.isArray(v.fav))kept=clean(v)}catch(_){}
+ /* in the apps and plug-ins a file keeps them, for every project (HOST.keepSounds): what the file had and is not here any more is thrown out of it */
+ let filed=null,asked=0;
+ const toFile=()=>{const f=filed||{user:[],fav:[]};if(HOST.keepSounds?.({...kept,gone:f.user.filter(x=>!kept.user.some(y=>y.data===x.data)).map(x=>x.data),goneFav:f.fav.filter(n=>!kept.fav.includes(n))}))asked++};
+ function take(m){asked=Math.max(0,asked-1);const all=clean(m),first=!filed,mine=kept;filed=all;if(asked)return;
+  /* the first time: what an earlier version kept in the page goes into the file */
+  const more=first&&(mine.user.some(x=>!all.user.some(y=>y.data===x.data))||mine.fav.some(n=>!all.fav.includes(n)));if(more){kept={user:[...mine.user,...all.user.filter(x=>!mine.user.some(y=>y.data===x.data))],fav:[...new Set([...mine.fav,...all.fav])]};toFile();return}
+  if(JSON.stringify(all)===JSON.stringify(mine))return;kept={user:all.user.map(x=>({...x})),fav:[...all.fav]};if(pop)draw();else if(!$("#prname"))render()}
+ const keep=()=>{if(filed)toFile();try{localStorage.setItem(STORE,JSON.stringify(kept))}catch(_){toast("This browser keeps nothing: the sound is lost when the page closes.")}};
  const hex=v=>v.map(b=>(b&127).toString(16).padStart(2,"0")).join("");
  const there=()=>more()&&!!HOST.soundValues&&(HOST.sounds?.()||[]).some(s=>s.kind==="pads");
  /* what the track holds, as soundSet takes it; behind A's machine it is what the catalogue calls values */
@@ -7308,7 +7319,7 @@ const Presets=(()=>{
   const all=[...pop.querySelectorAll(".mk")],i=all.indexOf(document.activeElement),b=all[i<0?0:Math.max(0,Math.min(all.length-1,i+by))];e.preventDefault();e.stopImmediatePropagation();if(b&&b!==all[i]){b.focus();b.click()}},true);
  addEventListener("resize",()=>{place();fitRail()});
  document.addEventListener("keydown",e=>{if(e.target.id==="prname"&&(e.key==="Enter"||e.key==="Escape")){if(e.key==="Escape")e.target.value=e.target.defaultValue;e.target.blur();e.preventDefault()}});
- return{barHtml,railHtml,word,fitRail,mark,there,open,close,follow,get shown(){return!!pop},fresh,save,now,list,get tab(){return tab}}})();
+ return{barHtml,railHtml,word,fitRail,mark,there,open,close,follow,get shown(){return!!pop},fresh,save,now,list,take,get kept(){return kept},get tab(){return tab}}})();
 
 /* the dice beside the noise's kind: a mix of crackle, hiss and hum nobody chose (17 to 127, native/engine/fnaMixWorn.h) */
 document.addEventListener("click",e=>{const k=e.target.closest?.("[data-newnoise]");if(!k||!more())return;const b=secondT(ownerT(sndT())),x=trk(b).v.TEX,g=Bridge.gesture(),kind=NOISE_NAMED+Math.floor(Math.random()*(128-NOISE_NAMED));
@@ -8660,7 +8671,7 @@ function audioClick(a){const f=a.dataset.am;
  if(f==="bt"){audioSend({do:"bluetooth"});return}
  if(f==="mute"){audioSend({set:"mute",on:a.dataset.v==="1"});return}
  if(f==="chan"){audioSend({set:"outputChannel",index:+a.dataset.i,on:a.getAttribute("aria-pressed")!=="true"});return}
- if(f==="midiPlays"){audioSend({set:"midiPlays",value:a.dataset.v});return}
+ if(f==="midiPlays"){audioSend({set:"midiPlays",plays:a.dataset.v});return}
  if(f==="midiIn"){audioSend({set:"midiInput",device:a.dataset.id,on:a.getAttribute("aria-pressed")!=="true"});return}}
 document.addEventListener("change",e=>{const s=e.target.closest?.("#audiopop select[data-am]");if(!s)return;const f=s.dataset.am,v=s.value;
  const cmd={driver:{set:"driver",device:v},output:{set:"output",device:v},input:{set:"input",device:v},rate:{set:"sampleRate",value:+v},buffer:{set:"bufferSize",value:+v},midiOut:{set:"midiOutput",device:v}}[f];if(cmd)audioSend(cmd)});
@@ -9288,7 +9299,7 @@ function render(){const f=focusedValue();renderPage();if(f){const el=(document.q
 function renderPage(){closePicker();closeK();const sl=$("#seqscroll")?.scrollLeft||0;renderTop();{const m=(S.ws==="seq"||S.ws==="sound")&&S.side==="midi";S.sel=sideT(S.sel,m)}const full=["mix","perform","song","control"].includes(S.ws);
  $("#body").className="body "+(full?"full ":"")+"ws-"+S.ws;document.documentElement.classList.toggle("songpage",S.ws==="song");$("#rail").hidden=full;if(!full)renderRail();renderSub();
  ({control:renderControl,seq:renderSeq,sound:renderSound,mix:renderMix,perform:renderPerform,song:renderSong})[S.ws]();if(S.ws!=="perform")closeMap();
- const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));if(S.learn)document.body.classList.add("learn");movePH(false);polyFollows();mixMetersSync()}
+ const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));if(S.learn)document.body.classList.add("learn");movePH(false);polyFollows();mixMetersSync();HOST.selected?.(asgT())}
 /* 0.6 wave 9 (B-064): POLY plays the machine's track in focus; the synth track the person selects here (rail, Assign's
    1-6) is the one that plays it: a new selection while in POLY moves it (the host presses that TRACK key) */
 /* the Multi envelope's "choose Multi trig" rings that key while pointed at (no :has(): macOS 12's WebKit) */
@@ -9503,7 +9514,7 @@ window.MMView={
  setFollow,setAutoReceive,selectTrack:followSelect,setLcd,setKeyDown,setMidiHeld,setPst,closeFirmwareDialog,bootRom:r=>Boot.rom(r),bootInstalled:o=>Boot.showInstalled(o),syxPreview:m=>Syx.preview(m),syxProgress:m=>Syx.progress(m),syxExported:m=>Syx.exported(m),syxExportInfo:m=>Syx.exportInfo(m),
  /* calls */
  render,renderTop,drawLib,toast,ask,redraw,movePH,setPos,flashTracks,goWs,clickStep,autoRange,kitSave,
- redrawAudio:()=>{if(AP.open)drawAudio()},audioLevel,audioStats,openAudio,mixLevels,mixMetersAgain,mixMeterState,setWaves,setWaveFile};
+ redrawAudio:()=>{if(AP.open)drawAudio()},audioLevel,audioStats,openAudio,mixLevels,mixMetersAgain,mixMeterState,setWaves,setWaveFile,setSounds:m=>Presets.take(m)};
 /* the view gives exactly the seam's members (53-seam.js) */
 {const have=Object.keys(window.MMView),odd=[...MM_SEAM.view.filter(k=>!have.includes(k)),...have.filter(k=>!MM_SEAM.view.includes(k))];if(odd.length)console.warn("MMView and 53-seam.js differ: "+odd.join(", "))}
 /* The self-tests (a diagnostics build's bundle sets window.MMDiagnostics before this script) play the

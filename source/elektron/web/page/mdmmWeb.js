@@ -202,7 +202,7 @@
 		let ok = true, note = "";
 		if (m.do === "test") testTone();
 		else if (m.set === "midiInput") { const p = midi.ins.get(m.device); if (p) { m.on ? midi.off.delete(p.name) : midi.off.add(p.name); Keep.later(); if (!m.on) letGo(p.id); } listen(); }
-		else if (m.set === "midiPlays") { letGo(); midi.plays = m.value === "channel" ? "channel" : "track"; Keep.later(); }
+		else if (m.set === "midiPlays") { letGo(); midi.plays = m.plays === "channel" ? "channel" : "track"; Keep.later(); }
 		else if (m.set === "midiOutput") { midi.out = midi.outs.get(m.device) || null; Keep.midiOut = midi.out ? midi.out.name : ""; Keep.later(); }
 		else if (m.set === "input") { note = await setInput(m.device); ok = !note; }
 		else if (m.set === "mute") { input.muted = m.on; wire(); }

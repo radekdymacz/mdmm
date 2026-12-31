@@ -666,6 +666,12 @@ namespace mdNative
 
 	void Monomachine::setLoad(const double _now)
 	{
+		if(_now < 0)
+		{
+			m_load = 0;
+			m_mostVoices = g_places;
+			return;
+		}
 		// two readings: one short spike is the browser's, not the voices'
 		const auto told = std::clamp(_now, 0.0, 1.0);
 		const auto before = std::exchange(m_load, told);

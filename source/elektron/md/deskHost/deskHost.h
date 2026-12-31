@@ -34,6 +34,8 @@ namespace deskHost
 		KnobTurn,			// B-205 (0.9.1): a knob row dragged on the page: the host parameter Knob k + 1 follows
 		AudioPublish,		// the standalone's audio and MIDI devices
 		AudioSet,
+		KeysTrack,			// the synth track the page has selected: a MIDI keyboard plays it (the standalone Monomachine on our own engine)
+		Sounds,				// the sounds the person saved (our own engine): read, or kept in a file every project shares (mdSoundsFile.h)
 		AudioMeter,
 		ChooseRom,			// P7: the native file chooser for a firmware file (.bin, or a .zip with it)
 		ChooseSyx,			// P7: the native file chooser for a .syx to import (its preview follows)
@@ -107,6 +109,7 @@ namespace deskHost
 		BufferSize,		// value
 		MidiInput,		// device, on: a MIDI input enabled
 		MidiOutput,		// device: the MIDI output
+		MidiPlays,		// plays: what a MIDI keyboard plays, "track" (the selected one) or "channel"
 		Count
 	};
 

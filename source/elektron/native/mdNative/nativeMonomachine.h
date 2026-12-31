@@ -73,6 +73,7 @@ namespace mdNative
 		// The guard for a host whose processor may be too slow for every voice (the browser): how much of the time the sound took
 		// lately, 1 is all of it, told every 50 ms or so between two blocks. Near all of it fewer voices play: the ones let go
 		// longest ago fade out first, then the oldest keys of the largest chord. They come back one by one. Never told: all play.
+		// Below 0: nobody waits for the sound (a render to a file), all play at once.
 		void setLoad(double _load);
 		size_t soundingVoices() const { return sounding(); }
 		// how many notes a track plays at once by its VOICES, 1 when they are off or none is left

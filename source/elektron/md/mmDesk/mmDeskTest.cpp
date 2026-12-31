@@ -4100,7 +4100,7 @@ void checkContract(const bool _write)
 	// The plug-in's host sends these; this test has no host.
 	const auto r = contract::checkMessages(*root, g_published, {"learn", "audio", "audioLevel", "openAudio", "files", "fileMenu",
 		"romInstall", "romInfo", "notice", "syxPreview", "syxProgress", "syxExport", "syxExportInfo", "syxReset", "host", "link", "audioRun", "cpuLoad", "outputLevel", "machineMemory", "midiIn", "midiHeld", "midiStats", "mixLevels", "editorMenu",
-		"zoom", "drop", "dragFiles", "waveList", "waveFile", "hostDump"});
+		"zoom", "drop", "dragFiles", "waveList", "waveFile", "hostDump", "sounds"});
 	for(const auto& p : r.off)
 		std::printf("    %s\n", p.c_str());
 	for(const auto& u : r.unseen)

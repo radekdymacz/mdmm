@@ -3306,6 +3306,47 @@
         },
         {
           "type": "object",
+          "description": "The sounds the person saved for our own engine, as the file of all projects holds them (mdSoundsFile.h): the answer to the sounds command.",
+          "required": ["type", "user", "fav"],
+          "properties": {
+            "type": {
+              "const": "sounds"
+            },
+            "schema": {
+              "const": "mm-desk/sounds"
+            },
+            "version": {
+              "const": 1
+            },
+            "user": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "group", "data"],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "group": {
+                    "type": "string"
+                  },
+                  "data": {
+                    "type": "string",
+                    "description": "256 hex digits, as soundSet takes them"
+                  }
+                }
+              }
+            },
+            "fav": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
           "description": "I-070: dumps from the host's MIDI in that AUTO RECEIVE sent to the machine (SYSEX RECV), when that job is over: ok false when not all of them went; text for a toast.",
           "required": ["type", "ok", "text"],
           "properties": {
@@ -8069,7 +8110,7 @@
             },
             "set": {
               "type": "string",
-              "enum": ["driver", "output", "input", "mute", "outputChannel", "sampleRate", "bufferSize", "midiInput", "midiOutput"]
+              "enum": ["driver", "output", "input", "mute", "outputChannel", "sampleRate", "bufferSize", "midiInput", "midiOutput", "midiPlays"]
             },
             "do": {
               "type": "string",
@@ -8090,6 +8131,69 @@
               "type": "number",
               "minimum": 0,
               "maximum": 1000000
+            },
+            "plays": {
+              "type": "string",
+              "enum": ["track", "channel"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the synth track the page has selected (0-5, T7-T16 as 12-21): with midiPlays track a MIDI keyboard plays it",
+          "required": ["op", "t"],
+          "properties": {
+            "op": {
+              "const": "keysTrack"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "t": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 21
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: the sounds the person saved, in one file for every project: without user only read; user ({name, group, data} each) and fav (names) are added to what the file holds, so two windows do not lose each other's; gone (data) and goneFav (names) go out of it. A sounds message with all of them follows",
+          "required": ["op"],
+          "properties": {
+            "op": {
+              "const": "sounds"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "user": {
+              "type": "array"
+            },
+            "fav": {
+              "type": "array"
+            },
+            "gone": {
+              "type": "array"
+            },
+            "goneFav": {
+              "type": "array"
             }
           },
           "additionalProperties": false
