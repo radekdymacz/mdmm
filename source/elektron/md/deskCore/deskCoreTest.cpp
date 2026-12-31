@@ -222,7 +222,7 @@ namespace
 		LoadQueue<R> a;
 		LoadQueue<R>::Policy fast{0, 1, 2, 2000, 2};
 		for(int i = 1; i <= 5; ++i)
-			a.want({0, i}, false);
+			a.want({0, static_cast<uint8_t>(i)}, false);
 		check(a.next(0, 800, true, fast).send->slot == 1, "the first is in flight");
 		auto more = a.ahead(0, true, fast);
 		check(more.size() == 2 && more[0].slot == 2 && more[1].slot == 3 && a.pending() == 5, "two more are asked for, and still to come");
