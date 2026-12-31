@@ -1554,6 +1554,19 @@ fs.mkdirSync(SHOTS, { recursive: true });
         S().chain = [20, 21]; Acts.chain(); await until(() => all((d) => d.chain && d.playing), 4000); await transport(false); await z(300); await Song.mode(true); await until(() => all((d) => d.songMode), 2000); await Sync.pattern(0, true); await z(700);
         out["and so does a pattern tapped while the song is on"] = all((d) => !d.chain && !d.songMode && d.now === 0) || JSON.stringify(models.map((d) => [d.now, d.chain, d.songMode]));
         await Sync.unchain(); for (const [i, m] of machines.entries()) await m.send({ op: "length", p: 0, v: was[i] }); await Sync.pattern(0, true); await z(500); }
+      /* Undo while recording: a step for each round, and never out of the take */
+      for (const i of [0, 1]) {
+        Acts.mach(String(i)); await z(300); await transport(false); const d = models[i], was = d.d.patterns[0].length; for (const m of machines) await m.send({ op: "length", p: 0, v: 16 }); await Sync.pattern(0, true); await z(300);
+        const T = Array.from({ length: 16 }, (_, t) => t).filter((t) => !d.marks(t).trig.size).slice(0, 3), has = () => T.map((t) => d.marks(t).trig.size).join(), start = has(); S().rec = true; U.count = U.first = false; const u0 = Undos(i);
+        const put = (t) => i ? d.putNote(t, nearStep().s, [48], 1, Take.id()) : hit(t, .5), stepIs = (n) => until(() => d.playing && d.step === n, 4000);
+        await transport(true, true); await stepIs(3); put(T[0]); await stepIs(6); put(T[0]);
+        await stepIs(4); put(T[1]); await stepIs(9); put(T[1]); await stepIs(15); await z(stepMs(d) * .75); put(T[2]); await stepIs(5); put(T[2]); await z(300);
+        const all = has(), seen = [Undos(i) - u0], word = []; for (let k = 0; k < 4; k++) { Acts.undo(); await z(450); seen.push(has()); word.push(Lcd.text); }
+        const a = start.split(",").map(Number), more = (l) => l.map((x, k) => a[k] + x).join();
+        out[`each Undo takes one round of a recording, ${NAMES[i]}`] = seen.join("|") === ["3", more([2, 2, 0]), more([2, 0, 0]), start, start].join("|") && word[3] === "NOTHING MORE IN THIS TAKE" && all === more([2, 2, 2]) || JSON.stringify([start, all, seen, word]);
+        put(T[0]); await z(400); const one = Undos(i) - u0; S().rec = false; Take.watch(); Acts.undo(); await z(400); out[`after it Undo goes on, ${NAMES[i]}`] = one === 1 && has() === start && !machines[i].taking || JSON.stringify([one, has()]);
+        await transport(false); for (const m of machines) await m.send({ op: "length", p: 0, v: was }); await z(200);
+      }
       Acts.mach("0"); Acts.top("play");
       return out;
     });

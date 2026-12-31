@@ -73,6 +73,6 @@ const Time = {
 };
 G.tap = { down(e, el) { el.classList.add("down"); Time.tap(); return { el }; }, move() { }, up(e, p) { p.el.classList.remove("down"); } };
 G.erase = {
-	down(e, el) { el.classList.add("down"); Time.erase = new Set(); Time.rub(nearStep().s); say(`ERASING TRACK ${S().tr + 1}`, true); return { el, at: performance.now() }; },
-	move() { }, up(e, p) { p.el.classList.remove("down"); Time.erase = null; if (performance.now() - p.at < 250) say("HOLD IT: HITS GO AS THEY PASS"); else Lcd.letGo(); }
+	down(e, el) { el.classList.add("down"); Time.erase = new Set(); Take.last = 0; Time.rub(nearStep().s); say(`ERASING TRACK ${S().tr + 1}`, true); return { el, at: performance.now() }; },
+	move() { }, up(e, p) { p.el.classList.remove("down"); Time.erase = null; Take.last = 0; if (performance.now() - p.at < 250) say("HOLD IT: HITS GO AS THEY PASS"); else Lcd.letGo(); }
 };

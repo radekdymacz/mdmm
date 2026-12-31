@@ -315,11 +315,18 @@ const Acts = {
 	rowGrid() { const r = Pages.rowPattern(); U.gridBank = r >> 4; U.sheet = "rowpat"; paint(); },
 	rowTo(v) { const was = Pages.rowPattern(); U.sheet = "row"; if (+v !== was) Acts.rowPat(+v - was); paint(); say(`ROW ${S().row + 1}: ${patName(+v)}`); },
 	arpWay() { const s = S(); s.arpWay = ((s.arpWay || 0) + 1) % ARPS.length; Choices.save(); paint(); say("ARP " + ARPS[s.arpWay].toUpperCase()); },
-	rec() { const s = S(); s.rec = !s.rec; Take.last = 0; Keep.drop(); paint(); say(s.rec ? D().playing ? "RECORDING" : U.first ? "HIT A PAD TO RECORD" : "RECORDING. PRESS PLAY" : "RECORDING OFF"); },
-	undo() {
+	rec() { const s = S(); s.rec = !s.rec; Take.last = 0; Take.watch(); Keep.drop(); paint(); say(s.rec ? D().playing ? "RECORDING" : U.first ? "HIT A PAD TO RECORD" : "RECORDING. PRESS PLAY" : "RECORDING OFF"); },
+	undo(v) {
+		Take.watch();
+		if (mc().taking) {
+			const n = Take.mach === U.mach ? performance.now() - Take.last : 1e9;
+			if (n < 200 && v !== "now") { setTimeout(() => Acts.undo("now"), 200 - n); return; }	/* the newest hit is still on its way: this Undo is for it too */
+			if (Take.over()) { say("NOTHING MORE IN THIS TAKE"); return; }
+			Take.last = 0;
+		}
 		if (Beats.undo()) return;
 		const m = mc(); m.floor = Math.min(m.floor || 0, Undos(U.mach)); if (!D().canUndo || Undos(U.mach) <= m.floor) { say("NOTHING TO UNDO"); return; }
-		const w = mc().labels[Undos(U.mach)]; mc().send({ op: "undo" }).then(r => { if (r.ok) say(w ? "UNDONE: " + w : "UNDONE"); });
+		const w = mc().labels[Undos(U.mach)]; m.undoing = (m.undoing || 0) + 1; m.send({ op: "undo" }).then(r => { m.undoing--; if (r.ok) say(w ? "UNDONE: " + w : "UNDONE"); });
 	},
 	redo() { U.menu = false; if (Beats.redo()) { paint(); return; } const w = mc().labels[Undos(U.mach) + 1]; mc().send({ op: "redo" }).then(r => { if (r.ok) say(w ? "AGAIN: " + w : "REDO"); }); },
 	menu() { U.menu = !U.menu; paint(); }, tabs() { U.tabs = !U.tabs; paint(); }, close() { U.sheet = U.sheet === "value" && U.under || U.sheet === "rowpat" && "row" || (U.sheet === "name" && U.naming ? U.naming.back : ""); U.under = ""; U.naming = null; U.sure = false; paint(); },
@@ -352,7 +359,7 @@ const Acts = {
 	lfoTrack(v) { mc().send({ op: "lfo", k: D().kit, t: S().tr, field: "track", v: +v }); }, lfoParam(v) { mc().send({ op: "lfo", k: D().kit, t: S().tr, field: "param", v: +v }); Acts.close(); },
 	lfoPage(v) { const d = D(), s = S(); d.set(s.tr, 32 + s.lfo * 8, d.raw(+v, d.d.catalogue.lfo.pages.length), 0); }, lfoDest(v) { const d = D(), s = S(); d.set(s.tr, 33 + s.lfo * 8, d.raw(+v, 8), 0); Acts.close(); },
 	axis(v) { const s = S(); s[U.sheet] = +v; s.trail = []; Choices.save(); Acts.close(); },
-	moveRec() { const s = S(), on = recording(); s.rec = !on; if (!on && !D().playing) transport(true); Take.last = 0; paint(); say(on ? "RECORDING OFF" : "MOVE TO RECORD"); },
+	moveRec() { const s = S(), on = recording(); s.rec = !on; Take.watch(); if (!on && !D().playing) transport(true); Take.last = 0; paint(); say(on ? "RECORDING OFF" : "MOVE TO RECORD"); },
 	addNote(v, el, e) { const r = el.getBoundingClientRect(), d = D(), s = S(), st = clamp(Math.floor((e.clientX - r.left) / 30), 0, d.len - 1), n = Pages.TOP - Math.floor((e.clientY - r.top) / 28), old = d.stepAt(s.tr, st), g = mc().gesture(); const chord = s.chord && old && old.n ? [...old.n, n] : [n]; const q = d.notes(s.tr).find(x => x.s === st); if (q && q.off >= 0 && !s.chord) d.setStep(s.tr, q.off, null, g); d.putNote(s.tr, st, chord, q && s.chord ? q.len : 2, g); s.note = { s: st, i: chord.length - 1 }; hearNote(s.tr, n); say(`${noteName(n)} STEP ${st + 1}`); },
 	dropNote() { const d = D(), s = S(), q = s.note && d.notes(s.tr).find(x => x.s === s.note.s && x.i === s.note.i); if (q) d.dropNote(s.tr, q, mc().gesture()); s.note = null; paint(); }, openStep(v) { U.from = U.top; U.top = "sound"; const n = +v; go("", { at: n, bar: n >> 4, sec: Pages.stepSec(S()) }); say(`STEP ${n + 1}: DRAG TO LOCK`); },
 	mute() { Mutes.mark(U.mach, S().tr); }, muteT(v) { Mutes.mark(U.mach, +v); }, track(v) { const s = S(); U.from = ""; s.tr = +v; s.lane = s.sel = -1; s.at = -1; s.note = null; s.trail = []; if (!D().playing) hear(+v); paint(); },

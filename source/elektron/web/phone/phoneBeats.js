@@ -25,9 +25,9 @@ const Beats = {
 	/* ---- one Undo for what was done on both: steps = {name, from, who, marks: [undo steps each machine had right after it]} ---- */
 	steps: [],
 	/* kits: the ones that played before */
-	done(name, from, p, who, gs, kits) { this.steps.push({ name, from, p, who, gs, kits, marks: who.map(Undos) }); if (this.steps.length > 30) this.steps.shift(); },
+	done(name, from, p, who, gs, kits) { this.steps.push({ name, from, p, who, gs, kits, marks: who.map(Undos) }); if (p !== from) Take.anew(who); if (this.steps.length > 30) this.steps.shift(); },
 	/* the same step grew (another sound set for the new beat) */
-	grew() { const s = this.steps[this.steps.length - 1]; if (s) s.marks = s.who.map(Undos); },
+	grew() { const s = this.steps[this.steps.length - 1]; if (s) { s.marks = s.who.map(Undos); if (s.p !== s.from) Take.anew(s.who); } },
 	/* true: Undo was one of these and is taken care of */
 	undo() {
 		if (this.backing) { this.more++; return true; }	/* the one before is still at work: this one comes after it */

@@ -163,6 +163,8 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - Chains: play starts what was chosen, a lit Chain key or one tapped pattern ends it; each pattern once, one bank, as the desks want.
 - The roll opens at the notes of the track (`Pages.roll`); the bar keys above it follow its place. Two values can be turned with
   two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).
+- Undo while recording (`Take`): one step for each round of the pattern (of 16 steps at least); a hit played early for step 1 is the next
+  round's, and 2.5 s of rest or Erase end a step too. Until Stop or Record off, Undo stays inside the take, or after a new beat made in it.
 - Meters (`Meters` in `phoneUi.js`): Mix asks the machine in view for `mixLevels` and draws `tracks`; the ROM sends none, so none show.
 - Export as WAV (`Wav` in `phoneFiles.js`): a sheet in Files on `page/mdmmRender.js`. It goes on while the sheet is closed. The ready
   file waits for a tap, because an iPhone opens its share sheet only on one. `Wav.old`: the beat is another one than in

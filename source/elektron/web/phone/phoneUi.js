@@ -219,7 +219,7 @@ function onStep(m, t) {
 	const st = t.playing ? t.step : -1;
 	if (m.wasStep === st && m.wasOn === t.playing) return;
 	if (m.wasOn !== t.playing) paint();
-	m.wasStep = st; m.wasOn = t.playing; m.stepAt = performance.now(); beat(m, d, st);
+	Take.step(m, st); m.wasStep = st; m.wasOn = t.playing; Take.watch(); m.stepAt = performance.now(); beat(m, d, st);
 	Sync.step(); Mutes.step(i, st);
 	if (st >= 0 && d.ready) for (const e of $$(`#page .mk[data-m="${i}"]`)) if (d.marks(+e.dataset.mt).trig.has(st) && !Mutes.silent(i, +e.dataset.mt)) flash(e);
 	if (i !== U.mach) return;
@@ -245,8 +245,25 @@ function nearStep() {
 	return f > .55 && f < 1.5 ? { s: (d.step + 1) % d.len, wait: Math.max(0, (1 - f) * ms) + 40 } : { s: Math.max(0, d.step), wait: 0 };
 }
 const later = (ms, run) => ms > 0 ? setTimeout(run, ms) : run();
-/* one take is one undo step, until nothing was recorded for a while */
-const Take = { g: 0, last: 0, id() { const n = performance.now(); if (n - this.last > 2500) this.g = mc().gesture(); this.last = n; return this.g; } };
+/* a take is one undo step for each round of the pattern (16 steps at least), and a rest ends a step too. While a machine records, Undo
+   stays inside the take: `takeFrom`, the undo steps there were when it began, or right after a new beat in it */
+const Take = {
+	g: 0, last: 0, round: 0, mach: -1,
+	/* the round a hit belongs to now: one that comes early, for step 1, is the next one's; before the start it is the first one's */
+	at() { const d = D(), m = mc(); return d.playing ? m.starts * 1e5 + Math.floor((m.rounds + (nearStep().s < d.step ? 1 : 0)) / Math.ceil(16 / d.len)) : ((m.starts || 0) + 1) * 1e5; },
+	id() {
+		this.watch(); const n = performance.now(), same = this.mach === U.mach, r = same ? Math.max(this.at(), this.round) : this.at();
+		if (!same || n - this.last > 2500 || r !== this.round) this.g = mc().gesture();
+		this.round = r; this.mach = U.mach; this.last = n; return this.g;
+	},
+	/* a new step of the machine: its rounds since the start */
+	step(m, st) { if (st < 0) return; if (!m.wasOn) { m.starts = (m.starts || 0) + 1; m.rounds = 0; } else if (st < m.wasStep) m.rounds++; },
+	watch() { machines.forEach((m, i) => { const on = U.ms[i].rec && (models[i].playing || Time.going || Time.counting); if (on && !m.taking) m.takeFrom = Undos(i); m.taking = on; }); },
+	/* a new beat or a copy in the middle of it: what was before stays out of reach */
+	anew(who) { for (const i of who) if (machines[i].taking) machines[i].takeFrom = Undos(i); },
+	/* nothing of the take is left to undo; undoing: undos still on their way */
+	over() { const m = mc(); return m.taking && Undos(U.mach) - (m.undoing || 0) <= m.takeFrom; }
+};
 Words.take = () => Take.g;
 const recording = () => S().rec && (D().playing || Time.going || Time.near);
 
@@ -700,7 +717,7 @@ const G = {
 			const r = el.getBoundingClientRect(), d = D(), s = S(), x = clamp((e.clientX - r.left) / r.width, 0, 1), y = clamp(1 - (e.clientY - r.top) / r.height, 0, 1);
 			if (p.stick) { Stick.set(p.t, x * 2 - 1, y * 2 - 1); return; }
 			const [a, b] = Bend.pair(), vx = Math.round(x * 127), vy = Math.round(y * 127);
-			if (recording()) { const st = d.step; if (d.mm || d.marks(p.t).trig.has(st)) { d.lock(p.t, a, st, vx, p.g, true); d.lock(p.t, b, st, vy, p.g, true); } d.live(p.t, a, vx); d.live(p.t, b, vy); s.xyNow = [vx, vy]; p.back = p.back || [a, b, d.val(p.t, a), d.val(p.t, b)]; }
+			if (recording()) { const st = d.step; if (d.mm || d.marks(p.t).trig.has(st)) { const g = Take.id(); d.lock(p.t, a, st, vx, g, true); d.lock(p.t, b, st, vy, g, true); } d.live(p.t, a, vx); d.live(p.t, b, vy); s.xyNow = [vx, vy]; p.back = p.back || [a, b, d.val(p.t, a), d.val(p.t, b)]; }
 			else { s.xyNow = null; d.set(p.t, a, vx, p.g); d.set(p.t, b, vy, p.g); }
 			s.trail.push([vx, vy]); if (s.trail.length > 28) s.trail.shift();
 			say(`${d.name(p.t, a)} ${d.fmt(p.t, a, vx)}  ${d.name(p.t, b)} ${d.fmt(p.t, b, vy)}`, true); paint();
