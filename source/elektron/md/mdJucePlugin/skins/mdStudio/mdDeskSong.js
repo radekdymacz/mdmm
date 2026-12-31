@@ -78,7 +78,14 @@ function songPickSet(v) {
 	}
 	S.songPick = v; S.modeSentAt = performance.now(); S.modeWanted = v === "song";
 	cmd("seqMode", { song: v === "song" });
+	if (v === "pattern") chainEnd();
 	render();
+}
+/* PATTERN, and a pick of the pattern that already plays: the machine's chain ends (its own gesture for it is that pattern's key) */
+function chainEnd() {
+	if (!canDo(V, "chains") || !(chainDoc()?.active || S.chainSent)) return;
+	if (S.songPick === "chain") S.songPick = "pattern";
+	S.chainDraft = []; S.chainOwnEnd = true; S.chainPending = { until: performance.now() + 4000 }; cmd("chainClear"); S.chainSent = false;
 }
 function chainDoc() { const d = machineState().desk || {}; return d.chain || null; }
 /* Every pad (and BACK) chains at once: the pads are sent as the machine's chain 150 ms after the last

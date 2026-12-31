@@ -242,7 +242,7 @@ function sendControl(el, v) {
 function sendLevel(t, v) { cmd("level", { k: V.kit, t, v }, "lev:" + t, [[["tracks", t, "level"], v]]); }
 function goPattern(p) {
 	p = (p + 128) % 128;
-	if (p === V.pat && V.queued == null) return;
+	if (p === V.pat && V.queued == null) { chainEnd(); return; }
 	cmd("select", { p });
 }
 function saveKit() { cmd("saveKit"); }

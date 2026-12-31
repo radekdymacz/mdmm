@@ -138,7 +138,7 @@ function patClear(p) {
 	if (!hasPat(p)) { toast(patName(p) + " is already empty."); return; }
 	cmd("patClear", { p });
 }
-function patGo(p, now) { LIB.sel = p; if (p === V.pat && V.queued == null) { drawLib(true); return; } if (now) cmd("select", { p, now: true }); else goPattern(p); drawLib(true); }
+function patGo(p, now) { LIB.sel = p; if (p === V.pat && V.queued == null) { chainEnd(); drawLib(true); return; } if (now) cmd("select", { p, now: true }); else goPattern(p); drawLib(true); }
 function libAct(a) {
 	const k = LIB.sel, kit = LIB.open === "kit";
 	({ close: () => closeLib(true), save: () => saveKit(), saveas: () => kitSaveAs(k), reload: kitReload, undokit: () => cmd("loadUndoKit", {}), rename: () => startRename(k),

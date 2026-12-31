@@ -355,7 +355,9 @@ window.Pair = (() => {
 		if (lose.length) { question(s, lose, { op: "seqMode", song: true }, "You changed these kits, and the song brings other ones:", "Play without saving", "Save them, then play"); say(s, m); return; }
 		drop();
 		const force = m.song && (m.force || s.playing || o.playing) ? { force: true } : {};
-		together(() => { pass(s, { ...m, ...force }); post(o, { op: "seqMode", song: m.song, ...force }); });
+		/* the Machinedrum forgets its chain in a song, the Monomachine keeps it: one that the machine in front no longer has goes */
+		const has = x => x.song && x.machine.desk?.chain?.active, over = !m.song && has(o) && !has(s);
+		together(() => { pass(s, { ...m, ...force }); post(o, { op: "seqMode", song: m.song, ...force }); if (over) post(o, { op: "chainClear" }); });
 	}
 	/* ---------- New beat and Duplicate (shared/deskBeat.js) on both: each editor makes its own copy, and the switch to it, or back
 	   by Undo, waits here until both have asked for it. Their kits are saved by then ---------- */
@@ -548,7 +550,7 @@ window.Pair = (() => {
 				const id = m.id, r = m.type === "result" && s.waits.get(id);
 				if (m.type === "ask") { s.asked = 1; if (s.i !== front) show(s.i); }	/* a question of the machine behind has to be seen */
 				if (s.tell && s.tell.id === id) { if (m.ok) m.note = (m.note || "Song loaded") + s.tell.text; s.tell = null; }
-				if (s.alone && s.alone.id === id) { if (m.ok && /^Chained/.test(m.note)) m.note = s.alone.note; if (m.type === "result") s.alone = null; }
+				if (s.alone && s.alone.id === id) { if (m.ok && /^Chain(ed| next)/.test(m.note)) m.note = s.alone.note; if (m.type === "result") s.alone = null; }
 				if (r) { s.waits.delete(id); r(m); }
 				return m.type === "ask" || !(id > OWN);
 			}

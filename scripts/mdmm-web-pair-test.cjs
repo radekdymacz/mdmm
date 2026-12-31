@@ -40,9 +40,13 @@ function inPage() {
 
 (async () => {
 	const b = await chromium.launch({ args: ["--mute-audio"] });
-	const c = await b.newContext({ viewport: { width: 1440, height: 860 }, acceptDownloads: true }), log = [];
-	await c.addInitScript(inPage);
-	await c.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });	/* as in Safari and Firefox: every Save is a download */
+	const log = []; let c;
+	const store = async () => {	/* a browser that has kept nothing yet */
+		c = await b.newContext({ viewport: { width: 1440, height: 860 }, acceptDownloads: true });
+		await c.addInitScript(inPage);
+		await c.addInitScript(() => { delete window.showSaveFilePicker; delete window.showOpenFilePicker; });	/* as in Safari and Firefox: every Save is a download */
+	};
+	await store();
 	let p, F;
 	const open = async (hash = "") => {
 		p = await c.newPage();
@@ -629,7 +633,7 @@ function inPage() {
 	await p.setViewportSize({ width: 1000, height: 700 }); await p.mouse.click(300, 600); await up(); await wait(2500); await p.screenshot({ path: D + "pair-small.png" });
 	}
 	if (part !== "1") {	/* what the walks of the journey review found; on a page of its own */
-	if (part !== "2") { await p.close(); await open(""); }
+	if (part !== "2") { await c.close(); await store(); await open(""); }
 	await p.mouse.click(300, 600);
 	/* the tempo typed, a chain while they play, and the chosen pattern after a quick close */
 	await front(0); await send(0, { op: "stop" }); await both(false); await up();
@@ -715,6 +719,34 @@ function inPage() {
 	for (const i of [0, 1]) { await front(i); const r = await send(i, { op: "chain", patterns: [94, 95], force: true }), w = new RegExp(`^Chained on the ${i ? "Monomachine" : "Machinedrum"} only: F16 has another length on the ${i ? "Machinedrum" : "Monomachine"}`); await wait(300);
 		ck(`a chain of different lengths says where it plays, on the ${i ? "MM" : "MD"}`, w.test(r.note), r.note); await send(i, { op: "chainClear" }); await wait(500); }
 	await send(1, { op: "length", p: 95, v: 16 }); await send(1, { op: "speed", p: 95, v: "2X" }); await wait(700); await front(0); { const r = await send(0, { op: "chain", patterns: [94, 95], force: true }); ck("  and of different speed", /another speed/.test(r.note), r.note); await send(0, { op: "chainClear" }); await wait(500); }
+	/* the same line in the page itself, also after the question about a changed kit; and PATTERN, or a pick of the pattern that plays, ends a chain on both */
+	{	const line = i => F[i].evaluate(() => document.querySelector("#toast").textContent), chains = () => Promise.all([F[0].evaluate(() => !!chainDoc()?.active), F[1].evaluate(() => !!S.plays.chain?.active)]).then(a => a.join()), is = async (v, ms = 5000) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await chains() === v) return true; await wait(50); } return false; };
+		const chain = (i, l) => F[i].evaluate(([i, l]) => { document.querySelector("#toast").textContent = ""; i ? HOST.chain(l) : cmd("chain", { patterns: l }); }, [i, l]), key = (i, v) => F[i].evaluate(v => document.querySelector(`[data-set="songpick"] [data-v="${v}"]`).click(), v);
+		const kit = i => F[i].evaluate(i => i ? S.kit : V.kit, i);
+		await send(0, { op: "select", p: 0, force: true }); await until(() => Pair.state.sides.every(s => s.pat === 0), 4000); await wait(900);
+		const own = [await kit(0), await kit(1)]; for (const i of [0, 1]) { const other = (own[i] + 1) % 64; for (const q of [40, 41]) { await send(i, { op: "length", p: q, v: i && q === 41 ? 12 : 16 }); await send(i, { op: "patternKit", p: q, v: other }); } } await wait(900);
+		for (const i of [0, 1]) {
+			await front(i); const only = new RegExp(`^Chained on the ${i ? "Monomachine" : "Machinedrum"} only`), here = i ? "false,true" : "true,false";
+			await send(i, { op: "saveKit" }); await wait(900); await chain(i, [40, 41]); await is(here); await wait(300); const plain = await line(i); await send(i, { op: "chainClear" }); await is("false,false"); await wait(500); await send(i, { op: "select", p: 0, force: true }); await until(() => Pair.state.sides.every(s => s.pat === 0), 4000); await wait(900);
+			for (let n = 0; n < 60 && await kit(i) !== own[i]; n++) await wait(50);
+			const k = await kit(i), edit = await send(i, i ? { op: "param", k, t: 0, page: 1, i: 6, v: 33 + Date.now() % 60 } : { op: "level", k, t: 5, v: 20 + Date.now() % 60 }); await wait(800);
+			await chain(i, [40, 41]); await F[i].waitForSelector("#dlg .dlgbox button.cream", { timeout: 3000 }).catch(() => { }); const asked = await F[i].evaluate(() => { const b = document.querySelector("#dlg .dlgbox button.cream"); b?.click(); return b?.textContent; });
+			const on = await is(here, 8000); await wait(500); const saved = await line(i);
+			ck(`the ${i ? "MM" : "MD"}'s page says that only it is chained, also after "${asked}"`, only.test(plain) && /save/i.test(asked) && on && only.test(saved), { plain, asked, on, saved, k, edit: edit.ok || edit.errors }); await send(i, { op: "chainClear" }); await is("false,false"); await wait(500);
+		}
+		const got = [];
+		for (const i of [0, 1]) for (const how of ["PATTERN", "the pattern that plays", "playing", "a song"]) {
+			await front(i); await F[i].evaluate(() => document.querySelector('[data-ws="song"]').click()); await wait(200);
+			await send(i, { op: "chain", patterns: [84, 85], force: true }); const on = await is("true,true"); await wait(900);
+			if (how === "playing") { await send(i, { op: "play" }); await both(true); await wait(500); }
+			if (how === "a song") { await key(i, "song"); await until(() => Pair.state.sides.every(s => s.song), 5000); await wait(600); }
+			if (how === "the pattern that plays") await F[i].evaluate(i => goPattern(i ? S.pat : V.pat), i); else await key(i, "pattern");
+			const off = await is("false,false"); await wait(700); const lit = await F[i].evaluate(() => S.songPick), song = (await st()).sides.some(s => s.song);
+			got.push([i ? "MM" : "MD", how, on, off, lit, song]); if (how === "playing") { await send(i, { op: "stop" }); await both(false); } await wait(500);
+		}
+		ck("PATTERN, or a pick of the pattern that plays, ends the chain on both, also playing and after a song", got.every(g => g[2] && g[3] && g[4] === "pattern" && !g[5]), got.filter(g => !(g[2] && g[3] && g[4] === "pattern" && !g[5])));
+		/* CHAIN keeps it */
+		await front(0); await send(0, { op: "chain", patterns: [84, 85], force: true }); await is("true,true"); await wait(900); await key(0, "chain"); await wait(1200); ck("  CHAIN keeps it", await chains() === "true,true"); await key(0, "pattern"); await is("false,false"); await F[0].evaluate(() => document.querySelector('[data-ws="seq"]').click()); await wait(300); }
 	for (const i of [0, 1]) { await front(i); await F[i].evaluate(() => { DeskClick.set("first", true); document.activeElement?.blur?.(); document.querySelector("#rec").click(); }); await wait(200); const on = await F[i].evaluate(() => DeskClick.armed); await p.keyboard.press("Escape"); await wait(200);
 		ck(`Escape gives First hit starts up, on the ${i ? "MM" : "MD"}`, on && !await F[i].evaluate(() => { const a = DeskClick.armed; DeskClick.set("first", false); return a; })); }
 	await front(0);

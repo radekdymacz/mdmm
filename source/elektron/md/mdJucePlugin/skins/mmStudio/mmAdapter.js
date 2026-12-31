@@ -437,7 +437,7 @@
 	   (as the Machinedrum Editor's onAsk) */
 	function onAsk(m) {
 		const strip = c => { const o = Object.assign({}, c); delete o.id; delete o.force; return o; };
-		const again = () => send(Object.assign(strip(m.command), { force: true }));
+		const again = () => send(Object.assign(strip(m.command), { force: true }), { onResult: noteOf });
 		const through = list => list.length ? send(strip(list[0]), { onResult: r => { if (r.ok) through(list.slice(1)); } }) : again();
 		const alts = m.command ? (m.alternatives || []).map(a => [a.label, "cream", () => through(a.first || [])]) : [];
 		V().ask(m.message || "The machine asks before it goes on.", m.command ? [...alts, [m.confirm || "Go on", "danger", again], ["Cancel", "", () => {}]] : [["OK", "", () => {}]]);
@@ -575,14 +575,14 @@
 		},
 		/* MM-P8: the machine's pattern chain (the Song palette's CHAIN), and its end */
 		chain(patterns) {
-			send({ op: "chain", patterns }, { onResult: r => { if (!r.ok) V().toast(r.errors[0] || "The machine did not take the chain."); } });
+			send({ op: "chain", patterns }, { onResult: r => { if (!r.ok) V().toast(r.errors[0] || "The machine did not take the chain."); else noteOf(r); } });
 		},
 		/* 0.3.5: the Song page's PATTERN | SONG switch; the view shows the status the machine reports (song.songMode) */
 		seqMode(song) {
 			send({ op: "seqMode", song }, { onResult: r => { if (!r.ok) V().toast(r.errors[0] || "The machine did not change its mode."); } });
 		},
 		chainClear() {
-			send({ op: "chainClear" }, { onResult: r => { if (!r.ok) V().toast(r.errors[0] || "The chain did not end."); } });
+			send({ op: "chainClear" }, { onResult: r => { if (!r.ok) V().toast(r.errors[0] || "The chain did not end."); else noteOf(r); } });
 		},
 		loadSong(slot) {
 			songEdit = null;

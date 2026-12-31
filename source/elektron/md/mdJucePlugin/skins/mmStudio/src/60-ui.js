@@ -60,7 +60,7 @@ function setKitState(st){S.kitState=st;const s=$("#save");if(!s)return;
  s.lastElementChild.textContent=st==="edited"?"edited":st==="unknown"?"…":"saved";
  s.title=st==="edited"?"Kit edits are not saved on the machine. They are kept in the DAW project.":st==="unknown"?"Not yet known: still reading this kit from the machine.":"The kit matches its saved slot on the machine."}
 function saveKit(){if(HOST.kit)return HOST.kit("save",S.kit);S.kits[S.kit]={name:S.workName,empty:false,data:captureKit()};setKitState("clean");demoRebase(true);tx();toast("Saved "+kitName(S.kit)+" on the machine (SAVE KIT). The overwritten kit went to the UNDO KIT slot.")}
-function goPattern(p,now){p=(p+128)%128;if(p===S.pat&&S.queued==null)return;const kitChange=S.patKit[p]!==S.kit,go=now?()=>switchNow(p):()=>queuePattern(p);
+function goPattern(p,now){p=(p+128)%128;if(p===S.pat&&S.queued==null)return chainEnd();const kitChange=S.patKit[p]!==S.kit,go=now?()=>switchNow(p):()=>queuePattern(p);
  /* a host's machine asks itself (its ask protocol); the mockup's example engine asks here */
  if(kitChange&&S.kitState==="edited"&&!HOST.selectPattern){ask(`<b>${patName(p)}</b> uses kit <b>${kitName(S.patKit[p])}</b>. Your edits to <b>${kitName(S.kit)}</b> are not saved. The Monomachine keeps them in its UNDO KIT slot, but only until the next unsaved switch.`,
   [["Save kit, then switch","cream",()=>{saveKit();go()}],["Switch (edits to UNDO KIT)","danger",go],["Cancel","",()=>{}]]);return}go()}

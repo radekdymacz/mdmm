@@ -61,6 +61,8 @@ right-click menu. With it:
 - A chain goes to both only when each of its patterns lasts as long on one as on the other (length and speed). While they play patterns of different length
   the longer one gets it first and the other when their ends meet (`Sync.wait`), as with a tapped pattern. A machine in song mode takes no patterns from the other.
   PLAY after a stop starts a chain from its first pattern on both: the old chain is cleared and set again before (`rechain`).
+  PATTERN on the SONG page, and a pick of the pattern that already plays, end a chain on both. The Machinedrum forgets its chain in
+  a song, the Monomachine keeps it: when the song mode ends, one that only the other machine still has goes too (`songMode`).
 - The sounds chosen for a new beat (a sound set, Same sounds, Surprise me, Empty) are chosen for both machines, and one Undo takes them back on both.
   A set is heard at once: a bar on both together when stopped, from the next beat on while the new, empty beat plays.
 - The mute pads (MUTES) hold both machines' tracks in both editors, the Machinedrum's first; on the bar waits for the end of the longer pattern.

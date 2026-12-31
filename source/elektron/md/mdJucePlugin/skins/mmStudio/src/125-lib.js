@@ -150,7 +150,7 @@ function patClear(p){if(!hasPat(p)){toast(patName(p)+" is already empty.");retur
 /* MM-095: the kit a pattern plays (its link); over the pattern that plays the machine loads it at once (measured) */
 function patKitSet(p,k){if(S.patKit[p]===k)return;if(HOST.library){HOST.library("patternKit",{p,v:k});return}S.patKit[p]=k;drawLib(true);toast(`${patName(p)} plays ${kitName(k)}.`)}
 document.addEventListener("change",e=>{if(e.target.id==="patkit"&&LIB.open==="pat")patKitSet(LIB.sel,+e.target.value)});
-function patGo(p,now){LIB.sel=p;if(p===S.pat&&S.queued==null){drawLib(true);return}goPattern(p,now);drawLib(true)}
+function patGo(p,now){LIB.sel=p;goPattern(p,now);drawLib(true)}
 function libAct(a){const k=LIB.sel,kit=LIB.open==="kit";
  ({close:()=>closeLib(true),load:()=>kitLoad(k),save:kitSave,saveas:()=>kitSaveAs(k),reload:kitReload,undokit:kitUndo,rename:()=>startRename(k),
    copy:()=>kit?kitCopy(k):patCopy(k),paste:()=>kit?kitPaste(k):patPaste(k),clear:()=>kit?kitClear(k):patClear(k),go:()=>patGo(k,false),now:()=>patGo(k,true)})[a]?.()}
