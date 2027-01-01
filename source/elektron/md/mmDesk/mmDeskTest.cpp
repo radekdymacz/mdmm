@@ -2791,12 +2791,13 @@ void soundPut()
 	using Sounds = deskCore::Sounds<ed::MmKit>;
 	check(!mmDesk::MmModel::catalogue().find("sounds"), "no sounds without a host that gives them");
 	check(!mmDesk::MmModel::catalogue().find("waves"), "nor DigiPRO waves");
-	deskCore::Waves::provide([] { deskCore::Waves::List l; l.original = true; l.single.resize(33); l.digipro.resize(64); l.digipro[1][2] = -300; return l; });
+	deskCore::Waves::provide([] { deskCore::Waves::List l; l.original = true; l.single.resize(33); l.digipro.resize(64); l.digipro[1][2] = -300; l.drums.resize(24); l.drums[23][255] = -7; l.sid.resize(1); return l; });
 	{
 		const auto c = mmDesk::MmModel::catalogue();
 		const auto* waves = c.find("waves");
 		check(waves && waves->find("original")->asBool() && waves->find("single")->asArray().size() == 33
-			&& waves->find("digipro")->asArray()[1].asArray()[2].asNumber() == -300, "the catalogue has the waves the host gives");
+			&& waves->find("digipro")->asArray()[1].asArray()[2].asNumber() == -300 && waves->find("drums")->asArray()[23].asArray()[255].asNumber() == -7
+			&& waves->find("sid")->asArray().size() == 1, "the catalogue has the waves the host gives");
 	}
 	deskCore::Waves::provide({});
 	ed::MmKit from;

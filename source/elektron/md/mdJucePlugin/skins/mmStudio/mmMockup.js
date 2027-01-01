@@ -814,7 +814,8 @@ const MM_SEAM={
                                       person says it is there (the pattern field's SEND n dialog)
      sounds()                         the machine's finished sounds: {name, kind, from, machine} each (deskSounds.js)
      waves()                          the DigiPRO waves as the engine plays them: {original, single: S01-S32 and the one behind, digipro:
-                                      D01-D64}, 128 points a cycle (deskWaves.h); null: there are none
+                                      D01-D64, sid: [MIX], 128 points a cycle, drums: DPRO-BBOX's 24, highest and lowest of 128
+                                      parts each, rec: how loud REC-PLAY's recordings are, 64 hex bytes each} (deskWaves.h); null: there are none
      keepSounds(all)                  the person's own sounds, for the plug-in's file ({user, fav, gone, goneFav}; without: read it), which
                                       comes back through MMView.setSounds; false: there is no file, the browser keeps them
      selected(t)                      the synth track the page has selected, after every drawing (a MIDI keyboard plays it)
@@ -6809,15 +6810,17 @@ ED.sub={geo(W,H){return{x0:16,sp:(W-28)/27,base:H-21,hh:H-43}},
   for(const b of this.bars(c)){const v=sv(b.n)/127,x=X(b.semi)+b.dx;stem(x,v*G.hh,2,ink);g.fillStyle=ink;g.font=SFONT;g.fillText(b.n==="SUBX"?"SQ":b.n==="SUB2"?"-24":"-12",x-7,H-4)}
   g.font=SFONT;g.fillStyle=inkA(.6);g.fillText("BASE",X(0)-12,H-4);label(g,"subs below the base")},
  handles(W,H,c){const G=this.geo(W,H),X=s=>G.x0+(s+25)*G.sp;return this.bars(c).map(b=>({x:X(b.semi)+b.dx,y:G.base-sv(b.n)/127*G.hh,k:b.n,drag:(x,y)=>sset(b.n,(G.base-y)/G.hh*127)}))}};
-/* a pulse: SID's PW is the width; SWAVE's PW is signed, 0 = square, either end a spike. PWAD sweeps it (dashed) */
-ED.pulse={duty(){const m=trk(sndT()).m,p=sv("PW");return m==="SID-6581"?clamp(p/127,.03,.97):clamp(.5-Math.abs(p-64)/64*.46,.03,.97)},
+/* a pulse: SID's PW is a square at either end and closes (silent) in the middle, as the engine plays it; SWAVE's PW is signed,
+   0 = square, either end a spike. PWAD sweeps it (dashed) */
+const sidDuty=p=>clamp(1-Math.abs(p-64)/128,.5,.985);
+ED.pulse={duty(){const m=trk(sndT()).m,p=sv("PW");return m==="SID-6581"?sidDuty(p):clamp(.5-Math.abs(p-64)/64*.46,.03,.97)},
  draw(g,W,H){const ink=cssv("--ink"),d=this.duty(),ad=sv("PWAD")/127,T=22,B=H-22,yy=v=>v?T:B;grid(g,W,H);railDraw(g,W,H);
   if(ad)line(g,W,x=>{const p=(x/W*2)%1;return yy(p<clamp(d+ad*.4*(Math.floor(x/W*2)?1:.5),0.03,.97))},inkA(.5),1.5,[4,3]);
   line(g,W,x=>yy((x/W*2)%1<d),ink,2);label(g,`width ${Math.round(d*100)}%${ad?" · sweep "+sv("PWAD"):""}${sv("PWRS")?" · restarts":""}`)},
  handles(W,H){return[railH(W,H,"SYN","PW")]}};
 /* SID: the waveform (TRI SAW PULS MIX NOIS) with its modulation in words */
-ED.sidwave={draw(g,W,H){const w=sv("WAVE"),pw=sv("PW")/127,ink=cssv("--ink");grid(g,W,H);
-  line(g,W,x=>{const p=(x/W*3)%1;const v=[1-4*Math.abs(p-.5),2*p-1,p<pw?1:-1,((p*7)%1<.5?1:-1)*(p<.5?1:.4),RND[Math.floor(x/3)%8]][w]??0;return H/2+4-v*(H/2-22)},ink,2);
+ED.sidwave={draw(g,W,H){const w=sv("WAVE"),pw=sidDuty(sv("PW")),mix=engWaves()?.sid?.[0],top=mix&&dpTop(mix),ink=cssv("--ink");grid(g,W,H);
+  line(g,W,x=>{const p=(x/W*3)%1;const v=[1-4*Math.abs(p-.5),2*p-1,p<pw?1:-1,mix?dpAt(mix,p)/top:((p*7)%1<.5?1:-1)*(p<.5?1:.4),RND[Math.floor(x/3)%8]][w]??0;return H/2+4-v*(H/2-22)},ink,2);
   label(g,EN["SID-6581.WAVE"][w]+(sv("MOD")?" · "+EN["SID-6581.MOD"][sv("MOD")]+(sv("MSRC")?" from PRCH":" from MFRQ"):""))}};
 /* SWAVE-ENS / DPRO-DENS: the chord from one track, C plus PCH2-4 as the machine reads them (B-151: 40-data.js PCHTAB):
    OFF no note, a semitone on its key, an interval ratio on its nearest key, marked with a ring. Two octaves, C in the middle */
@@ -6833,7 +6836,8 @@ const dpWave=n=>{const tab=TAB[trk(sndT()).m+"."+n];if(tab){const e=tabAt(tab,sv
 /* The DigiPRO waves as the engine plays them (HOST.waves): one cycle of 128 points, [0] DPRO-WAVE's S01 to S32 and the one
    behind them, [1] D01 to D64, a user waveform (118-digipro.js) in its place once it is read. null: not known (no host, or
    an emulated machine in a build without its recordings), and the screens draw a made-up curve */
-function dpCycle(digi,i){const W=HOST.waves?HOST.waves():null;if(!W||!(W.original||S.engine==="own"))return null;
+function engWaves(){const W=HOST.waves?HOST.waves():null;return W&&(W.original||S.engine==="own")?W:null}
+function dpCycle(digi,i){const W=engWaves();if(!W)return null;
  const u=digi?dgWave(i):null;if(u&&u.user&&u.points.length){const top=Math.max(1,...u.points.map(Math.abs));return u.points.map(v=>v*3110/top)}/* the engine's own scaling (Monomachine::onWave) */
  return(digi?W.digipro:W.single)[i]||null}
 /* between the points, round the cycle */
@@ -6843,8 +6847,11 @@ const dpTop=(...cs)=>Math.max(1,...cs.flatMap(c=>c.map(Math.abs)));
 const dpBits=(v,br)=>{const s=Math.pow(2,br*3/32);return br?(Math.floor(v/s)+.5)*s:v};
 ED.enswave={draw(g,W,H){const ink=cssv("--ink"),m=trk(sndT()).m;grid(g,W,H);
   if(m==="DPRO-DENS"){const a=dpWave("WAVE"),c=dpCycle(true,a.i),top=c&&dpTop(c);line(g,W,x=>H/2+4-(c?dpAt(c,x/W*2)/top:wfDP(a.i,(x/W*2)%1))*(H/2-24),ink,2);label(g,"wave "+a.t);return}
-  const w=sv("WAVE")/127,pw=.5+(sv("PW")-64)/140;railDraw(g,W,H);
-  line(g,W,x=>{const p=(x/W*2)%1,saw=1-2*p,sq=p<pw?1:-1,spk=p<.08?1:-.25;const v=w<.5?saw+(sq-saw)*w*2:sq+(spk-sq)*(w-.5)*2;return H/2+2-v*(H/2-24)},ink,2);label(g,w<.35?"saw":w<.65?"square":"spikes")},
+  /* SWAVE-ENS as the engine makes it (fnaMmSwaveEns.h, checked against its sound): a cycle has two steps, one at its start and one at PW,
+     and falls evenly between them. WAVE turns the steps from equal (a saw) to opposite (a pulse) */
+  const w=sv("WAVE")/256,pw=(.01+sv("PW")*1.96/128)%1,up=.045-.154*w,dn=.045-.027*w,mean=dn*(1-pw)+up-(up+dn)/2,at=p=>up+(p>=pw?dn:0)-(up+dn)*p-mean;railDraw(g,W,H);
+  let top=.001;for(let k=0;k<128;k++)top=Math.max(top,Math.abs(at(k/128)));
+  const pc=Math.round(pw*100);line(g,W,x=>H/2+4-at((x/W*2)%1)/top*(H/2-24),ink,2);label(g,sv("WAVE")<16?"saw":sv("WAVE")>111?`pulse ${pc}%`:`saw + pulse ${pc}%`)},
  handles(W,H){return trk(sndT()).m==="DPRO-DENS"?[]:[railH(W,H,"SYN","WAVE")]}};
 /* DPRO-WAVE: two cycles of WAVE (S01-S32); from the start of each cycle to WP plays the next wave instead (shaded), so that
    WP slides from one into the other. DPRO-DDRW: two waves (D01-D64) mixed (MIX), each in BR1's and BR2's steps */
@@ -6855,9 +6862,14 @@ ED.morph={dd:()=>trk(sndT()).m==="DPRO-DDRW",
   if(wp){g.fillStyle=inkA(.14);for(const x of[0,W/2])g.fillRect(x,22,wp*W/2,H-22)}
   line(g,W,x=>{const p=(x/W*2)%1;return H/2+6-clamp(dd?(1-mix)*bits(A(p),"BR1")+mix*bits(B(p),"BR2"):p<wp?B(p):A(p),-1,1)*(H/2-22)},ink,2);label(g,dd?`${a.t} ↔ ${b.t} · mix ${sv("MIX")}`:`${a.t} → ${b.t}${sv("WPM")?" · sweeps":""}`)},
  handles(W,H){return this.dd()?[{x:u7(sv("MIX"))*W,y:38,k:"MIX",drag:x=>sset("MIX",x/W*127)}]:[{x:sv("WP")/128*W/2,y:38,k:"WP",drag:x=>sset("WP",x/(W/2)*128)}]}};
-/* DPRO-BBOX: one hit, from STRT on (the key picks the drum) */
-ED.drum={draw(g,W,H){const ink=cssv("--ink"),s0=u7(sv("STRT"))*.5,f=.6+u7(sv("PTCH"))*1.2;grid(g,W,H);railDraw(g,W,H);
-  for(let x=0;x<W;x++){const p=x/W+s0,v=Math.exp(-p*6)*Math.sin(p*90*f+Math.sin(p*400)*2);g.fillStyle=ink;g.fillRect(x,H/2-v*(H/2-24),1,1+Math.abs(v)*2)}label(g,"the key picks the drum")},
+/* DPRO-BBOX: the drum of the track's first note (none: BD1), from STRT on, as long as PTCH makes it (an octave every 32; the
+   whole width is the drum from its start at PTCH 64). Without the engine's drums (engWaves) a made-up hit */
+ED.drum={note(){const t=trk(sndT());for(const s of t.steps||[])if(s&&!s.off&&s.n&&s.n.length)return s.n[0];return 48},
+ draw(g,W,H){const ink=cssv("--ink"),n=this.note(),k=((n%24)+24)%24,d=engWaves()?.drums?.[k],s0=sv("STRT")/256,f=Math.pow(2,(sv("PTCH")-64)/32+(Math.floor(n/24)-2)/2);grid(g,W,H);railDraw(g,W,H);g.fillStyle=ink;
+  if(d){const top=dpTop(d),N=d.length/2,mid=H/2+4,h=H/2-26;for(let x=0;x<W;x++){const a=Math.floor((s0+x/W*f)*N),b=Math.max(a+1,Math.floor((s0+(x+1)/W*f)*N));if(a>=N)break;let hi=-top,lo=top;for(let i=a;i<b&&i<N;i++){hi=Math.max(hi,d[i*2]);lo=Math.min(lo,d[i*2+1])}
+    g.fillRect(x,mid-hi/top*h,1,Math.max(1.5,(hi-lo)/top*h))}}
+  else for(let x=0;x<W;x++){const p=x/W+s0,v=Math.exp(-p*6)*Math.sin(p*90*f+Math.sin(p*400)*2);g.fillRect(x,H/2-v*(H/2-24),1,1+Math.abs(v)*2)}
+  label(g,BBOX[48+k]+" · the key picks")},
  handles(W,H){return[railH(W,H,"SYN","STRT")]}};
 /* retrigs: how many (RTRG, 127 = on and on), how far apart (RTIM) */
 ED.rtrg={geo(W){const n=sv("RTRG"),dt=(6+u7(sv("RTIM"))*(W*.3));return{n:n>=127?99:n,dt}},
@@ -6883,9 +6895,9 @@ ED.noise={draw(g,W,H){const ink=cssv("--ink"),red=u7(sv("RED"));grid(g,W,H);let 
 /* REC-PLAY: where a note starts (the line; RAND: anywhere in the grey behind it), what LOOP repeats (the bar below; fnaMmRec.h) */
 ED.rec={draw(g,W,H){const ink=cssv("--ink"),n=sv("REC"),s=u7(sv("STRT"))*.9,far=Math.min(.9,s+u7(sv("RAND"))*.8),l=u7(sv("LOOP")),X=p=>6+p*(W-12);grid(g,W,H);railDraw(g,W,H);
   g.fillStyle=inkA(.14);g.fillRect(X(s),18,X(far)-X(s),H-34);
-  for(let x=0;x<W-12;x+=2){const p=x/W,a=(n===5?Math.exp(-((p*9)%1)*5):Math.min(1,p*(n===3?40:9))*(1-p*.35))*(.55+.45*hashN(x+n*97));const h=a*(H-44);g.fillStyle=p<s?inkA(.3):ink;g.fillRect(6+x,H/2+2-h/2,1.4,h)}
+  const sh=HOST.waves?.()?.rec?.[n];if(sh)for(let x=0;x<W-12;x+=2){const p=x/(W-12),h=parseInt(sh.substr(Math.floor(p*64)*2,2),16)/255*(H-44)+1;g.fillStyle=p<s?inkA(.3):ink;g.fillRect(6+x,H/2+2-h/2,1.4,h)}
   g.fillStyle=ink;g.fillRect(X(s)-1,18,2,H-34);if(l){const r=1-s;g.fillRect(X(s+r*.3),H-14,(W-12)*r*(.05+.45*l),3)}
-  label(g,["bottles","wine glasses","bowed vibraphone","crotales","cello section","creaking wood"][n]+(l?" · loops":" · once"))},
+  label(g,EN["REC-PLAY.REC"][n]+(l?" · loops":" · once"))},
  handles(W,H){return[railH(W,H,"SYN","STRT")]}};
 /* FX-THRU: the input through the machine into the track's effects */
 ED.fxin={draw(g,W,H){const ink=cssv("--ink"),m=trk(sndT()).m,bw=Math.min(90,W*.4);grid(g,W,H);g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(W/2-bw/2,H/2-14,bw,28);g.font=SFONT;g.fillStyle=ink;g.fillText(m.slice(3),W/2-bw/2+6,H/2+3);
@@ -6912,12 +6924,14 @@ ED.sweep={ks(){return trk(sndT()).m==="FX-PHASER"?"CNTR":"DEL"},
 /* FX-RINGMOD: the carrier, sine to triangle (WAVE); EXT in words */
 ED.carrier={draw(g,W,H){const ink=cssv("--ink"),w=u7(sv("WAVE"));grid(g,W,H);railDraw(g,W,H);line(g,W,x=>{const p=(x/W*3)%1,s=Math.sin(p*6.283),t=1-4*Math.abs(((p+.25)%1)-.5);return H/2-((1-w)*s+w*t)*(H/2-24)},ink,2);label(g,w<.5?"sine":"triangle")},
  handles(W,H){return[railH(W,H,"SYN","WAVE")]}};
-/* AMP DIST: in to out (dashed = clean) */
+/* AMP DIST: in to out (dashed = clean), as the engine's chain has it (fnaMmChainFloat.h): below 64 only quieter, above it a hard
+   clip, harder and harder. The input is a sine as loud as GND-SIN */
 ED.dist={k(){return(kget("AMP","DIST")-64)/63},
- draw(g,W,H){const k=this.k(),a=1+Math.abs(k)*9,ink=cssv("--ink"),X=u=>8+(u+1)/2*(W-16),Y=v=>H/2+6-v*(H/2-22);grid(g,W,H);
+ curve(v){if(v<64){const q=Math.exp(.0388485*(4*v-256));return u=>u*q}const d=v/64-1,j=Math.floor(d*256),x2=j*j/1079.9,s=j<33?1/(1+x2):Math.max(1/Math.sqrt(2+2*x2),.35355),G=(.016211+.98378*d*d)/.016211;return u=>clamp(.28*G*u,-1,1)*s/.28},
+ draw(g,W,H){const v=kget("AMP","DIST"),f=this.curve(v),ink=cssv("--ink"),X=u=>8+(u+1)/2*(W-16),Y=y=>H/2+6-y/1.3*(H/2-22);grid(g,W,H);
   g.setLineDash([4,3]);g.strokeStyle=inkA(.5);g.beginPath();g.moveTo(X(-1),Y(-1));g.lineTo(X(1),Y(1));g.stroke();g.setLineDash([]);
-  g.strokeStyle=ink;g.lineWidth=2;g.beginPath();for(let i=0;i<=40;i++){const u=i/20-1,v=k>=0?Math.tanh(u*a)/Math.tanh(a):Math.sin(u*Math.PI/2*(1+Math.abs(k)*3))/(1+Math.abs(k));i?g.lineTo(X(u),Y(v)):g.moveTo(X(u),Y(v))}g.stroke();label(g,k?(k>0?"drive":"fold"):"clean")},
- handles(W,H){return[{x:8+.8*(W-16),y:H/2+6-.6*(H/2-22)-this.k()*(H/2-22)*.35,k:"DIST",drag:(x,y)=>kset("AMP","DIST",64+((H/2+6-.6*(H/2-22))-y)/((H/2-22)*.35)*63)}]}};
+  g.strokeStyle=ink;g.lineWidth=2;g.beginPath();for(let i=0;i<=80;i++){const u=i/40-1;i?g.lineTo(X(u),Y(f(u))):g.moveTo(X(u),Y(f(u)))}g.stroke();label(g,v===64?"clean":v>64?"clips":"quieter")},
+ handles(W,H){return[{x:8+.8*(W-16),y:H/2+6-.46*(H/2-22)-this.k()*(H/2-22)*.35,k:"DIST",drag:(x,y)=>kset("AMP","DIST",64+((H/2+6-.46*(H/2-22))-y)/((H/2-22)*.35)*63)}]}};
 /* AMP VOL PAN: the track in the stereo field */
 ED.pan={draw(g,W,H){const ink=cssv("--ink");grid(g,W,H);g.font=SFONT;g.fillStyle=ink;g.fillText("L",6,H-6);g.fillText("R",W-12,H-6);g.fillStyle=inkA(.5);g.fillRect(W/2,20,1,H-30);
   const p=kget("AMP","PAN")-64;label(g,p?(p<0?"left "+(-p):"right "+p):"centre")},
@@ -7008,9 +7022,9 @@ const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW 
  pulse:"Two cycles of the pulse: PW its width (SWAVE: 0 = square, either end a spike), dashed the PWAD sweep. The dot on the rail is PW.",
  sidwave:"The SID's waveform at PW; the modulation (RING, SYNC) and where its second frequency comes from in the title.",
  chord:"The notes one trig plays: C, and PCH2-4 up or down from it: OFF, -12 to +12 semitones, or an interval (2/3 to 3/2, a ring on the nearest key). Lock PCH2-4 per step to change chord.",
- enswave:"The ensemble's wave: WAVE from saw through square to spikes (the rail), PW mutates it. DPRO-DENS: two cycles of its DigiPRO wave.",
+ enswave:"The ensemble's wave: WAVE from a saw (0) to a pulse (127, the rail), PW how wide the pulse is. DPRO-DENS: two cycles of its DigiPRO wave.",
  morph:"Two cycles of the wave as it sounds: up to WP (shaded) each cycle plays the next wave, so WP slides from one into the other (DPRO-DDRW: MIX blends WAV1 and WAV2, BR1 and BR2 step them). Drag the dot sideways.",
- drum:"One hit from STRT on (the rail); the key picks which of the 24 drums plays.",
+ drum:"The drum of the track's first note, from STRT on (the rail); PTCH plays it faster or slower. The key picks which of the 24 drums plays.",
  rtrg:"The retrigs: RTIM the time between (drag the second hit), RTRG how many (the rail; 127 = on and on).",
  fm:"The carrier after its modulator (dotted): the dot is the modulator's frequency (sideways) and level (up). Feedback roughens it.",
  vowel:"The vowel map: VOC1 across, VOC2 up, with the vowels of the manual's tutorial. Drag the dot.",

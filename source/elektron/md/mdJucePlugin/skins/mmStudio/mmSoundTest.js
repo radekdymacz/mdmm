@@ -81,8 +81,8 @@ const screen = (name, mid) => {
 	vm.runInContext(`var ED=ED||{},drawn=[],labelled="";var grid=()=>{},railDraw=()=>{},cssv=()=>"#000",inkA=()=>"#000",label=(g,t)=>{labelled=t},
 		line=(g,W,f)=>{let far=f(0);for(let x=0;x<W;x++){const y=f(x);if(Math.abs(y-mid)>Math.abs(far-mid))far=y}drawn.push(far);curve=f};var curve=null,HOST=HOST||{},dgWave=()=>null;`
 		+ (stateCtx.V ? "" : sound.slice(sound.indexOf("const V=(pg)"), sound.indexOf("function railDraw")).replace(/^const /gm, "var ")
-			+ "\n" + sound.split("\n").filter(l => /^(const dpWave=|const SFONT=|function wfDP\(|function hashN\()/.test(l)).join("\n").replace(/^const /gm, "var ")
-				+ "\n" + sound.slice(sound.indexOf("function dpCycle("), sound.indexOf("ED.enswave=")).replace(/^const /gm, "var ") + "\n") + sound.slice(a, b) + `;this.E={ED,get drawn(){return drawn},get labelled(){return labelled},get curve(){return curve},reset(){drawn=[];labelled=""}};`, stateCtx);
+			+ "\n" + sound.split("\n").filter(l => /^(const dpWave=|const sidDuty=|const SFONT=|function wfDP\(|function hashN\()/.test(l)).join("\n").replace(/^const /gm, "var ")
+				+ "\n" + sound.slice(sound.indexOf("function engWaves("), sound.indexOf("ED.enswave=")).replace(/^const /gm, "var ") + "\n") + sound.slice(a, b) + `;this.E={ED,get drawn(){return drawn},get labelled(){return labelled},get curve(){return curve},reset(){drawn=[];labelled=""}};`, stateCtx);
 	return stateCtx.E;
 };
 /* a canvas context that draws nothing */
@@ -162,10 +162,26 @@ const box = (m, pg, name, v) => { P.S.sel = 0; P.S.tracks[0].m = m; const i = pg
 	const known = { original: true, single: [sq, flat(0)], digipro: [flat(1000), flat(-1000)] }, H = 100, Y = v => H / 2 + 6 - v * (H / 2 - 22), near = (a, b) => Math.abs(a - b) < .01;
 	const E2 = screen("morph", 0), curve = (m, vals) => { box(m, "SYN", MACH_P(m)[0], 0); MACH_P(m).forEach((n, i) => P.S.tracks[0].v.SYN[i] = vals[n] || 0); E2.reset(); E2.ED.morph.draw(G2D, 200, H); return E2.curve; };
 	stateCtx.HOST.waves = () => known;
+	vm.runInContext("var RND=[0,0,0,0,0,0,0,0];", stateCtx);
 	let y = curve("DPRO-WAVE", { WP: 32 });
 	check(near(y(10), Y(0)) && near(y(30), Y(1)) && near(y(75), Y(-1)) && near(y(110), Y(0)), "DPRO-WAVE: up to WP the next wave, then the wave itself, in both cycles");
 	y = curve("DPRO-DDRW", { WAV2: 2, MIX: 127 }); const all2 = y(20); y = curve("DPRO-DDRW", { WAV2: 2 });
 	check(near(y(20), Y(1)) && near(all2, Y(-1)), "DPRO-DDRW: MIX 0 is WAV1, 127 is WAV2");
+	/* the SID's mixed wave is the engine's, its pulse a square at either end of PW and closed in the middle */
+	Object.assign(known, { sid: [flat(0).map((_, i) => i < 64 ? 500 : -1000)], drums: [] });
+	const E3 = screen("sidwave", 0); box("SID-6581", "SYN", "WAVE", 0); P.S.tracks[0].v.SYN[MACH_P("SID-6581").indexOf("WAVE")] = 3; E3.reset(); E3.ED.sidwave.draw(G2D, 300, H);
+	check(E3.labelled === "MIX" && Math.abs(E3.curve(30) - E3.curve(70)) > 40 && near(E3.curve(20), E3.curve(40)), "SID MIX: the wave the engine plays");
+	const E4 = screen("pulse", 0), duty = v => { P.S.tracks[0].v.SYN[MACH_P("SID-6581").indexOf("PW")] = v; return E4.ED.pulse.duty(); };
+	check([0, 32, 64, 96].map(duty).join(" ") === "0.5 0.75 0.985 0.75", "SID PW: 0 a square, 64 closed");
+	/* SWAVE-ENS: one step a cycle is a saw, two opposite ones a pulse */
+	const E5 = screen("enswave", 0), ens = (w, pw) => { box("SWAVE-ENS", "SYN", "WAVE", 0); ["WAVE", "PW"].forEach((n, i) => P.S.tracks[0].v.SYN[MACH_P("SWAVE-ENS").indexOf(n)] = [w, pw][i]); E5.reset(); E5.ED.enswave.draw(G2D, 200, H); return E5.labelled; };
+	check(ens(0, 32) === "saw" && ens(127, 32) === "pulse 50%" && ens(127, 96) === "pulse 48%", "SWAVE-ENS: WAVE from a saw to a pulse, PW its width");
+	/* DPRO-BBOX: the drum of the track's first note, BD1 without one */
+	const E6 = screen("drum", 0); box("DPRO-BBOX", "SYN", "STRT", 0); E6.ED.drum.draw(G2D, 200, H);
+	check(E6.ED.drum.note() === 48 ? E6.labelled.startsWith("BD1 ") : E6.labelled.length > 4, "DPRO-BBOX: the drum that plays: " + E6.labelled);
+	/* AMP DIST: below 64 quieter, at 64 as it is, above it a clip that flattens the top */
+	const E7 = screen("dist", 0), d40 = E7.ED.dist.curve(40), d64 = E7.ED.dist.curve(64), d100 = E7.ED.dist.curve(100);
+	check(d40(1) < .1 && near(d40(.5) * 2, d40(1)) && near(d64(1), 1) && d100(.1) > .5 && d100(1) === d100(.5), "AMP DIST: a level below 64, a hard clip above");
 	delete stateCtx.HOST.waves;
 }
 {
