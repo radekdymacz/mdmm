@@ -470,6 +470,65 @@ namespace
 		is(play(sid, off, false), "72 72 72 72 72 72 ", "SID leaves one note alone");
 	}
 
+	// What a note's first 2 to 4 ms hold besides its own steady sine, against the sine: the original's filters run on between the notes, so nothing
+	double besidesTheSine(const std::vector<float>& _x)
+	{
+		const auto from = static_cast<size_t>(std::find_if(_x.begin(), _x.end(), [](const float _v) { return std::abs(_v) > 1e-3f; }) - _x.begin());
+		if(from + 4000 > _x.size())
+			return 1;
+		// the sine through frames 1800 to 4000, and how far a stretch is from it
+		const auto distance = [&](const double _hz, const size_t _begin, const size_t _end)
+		{
+			const auto w = 2 * 3.14159265358979 * _hz / 44100;
+			double ss = 0, cc = 0, sc = 0, xs = 0, xc = 0;
+			for(size_t i = 1800; i < 4000; ++i)
+			{
+				const auto s = std::sin(w * static_cast<double>(i)), c = std::cos(w * static_cast<double>(i));
+				ss += s * s; cc += c * c; sc += s * c; xs += _x[from + i] * s; xc += _x[from + i] * c;
+			}
+			const auto d = ss * cc - sc * sc, a = (xs * cc - xc * sc) / d, b = (xc * ss - xs * sc) / d;
+			double sum = 0;
+			for(size_t i = _begin; i < _end; ++i)
+				sum += std::pow(_x[from + i] - a * std::sin(w * static_cast<double>(i)) - b * std::cos(w * static_cast<double>(i)), 2);
+			return std::sqrt(sum / static_cast<double>(_end - _begin) / ((a * a + b * b) / 2));
+		};
+		auto best = 128.0;
+		for(const auto step : {0.1, 0.002})
+			for(auto hz = best - 40 * step, at = best; hz < at + 40 * step; hz += step)
+				if(distance(hz, 1800, 4000) < distance(best, 1800, 4000))
+					best = hz;
+		return distance(best, 88, 176);
+	}
+
+	void noteStarts()
+	{
+		Rig rig;
+		auto k = rig.sine(20);
+		k.tracks[0].pages[1] = {0, 127, 127, 0, 64, 40, 64, 0};
+		rig.send(ed::encodeMmKit(k));
+		rig.send(ed::mmLoadKit(20));
+		rig.run(22050);
+		double worst = 0;
+		for(size_t i = 0; i < 12; ++i)	// the first one sets the pitch
+		{
+			rig.send({0x90, 48, 100});
+			rig.run(8192);
+			if(i)
+				worst = std::max(worst, besidesTheSine(rig.left));
+			rig.send({0x80, 48, 0});
+			rig.run(22016 + i * 1792);
+		}
+		std::printf("  besides the sine: %.4f\n", worst);
+		check(worst < 0.02, "a note after a rest starts with its sine alone, " + std::to_string(worst));
+		// a value turned while nothing sounds is there from the next note's first frame on: DIST 0 is silence
+		rig.send({0xb0, ed::mmParamCc(1, 4), 0});
+		rig.run(44032);
+		rig.send({0x90, 48, 100});
+		rig.run(8192);
+		const auto peak = std::abs(*std::max_element(rig.left.begin(), rig.left.end(), [](const float _a, const float _b) { return std::abs(_a) < std::abs(_b); }));
+		check(peak < 1e-3, "DIST 0 is silent from the start, " + std::to_string(peak));
+	}
+
 	// What the original's machines do whether or not anything plays, and what its sequencer sends them
 	void originalBehaviour()
 	{
@@ -3061,7 +3120,7 @@ namespace
 
 int main(const int _argc, char** _argv)
 {
-	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
+	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"noteStarts", noteStarts}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"songChanges", songChanges}, {"song", song}, {"solos", solos}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
 		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"echoes", echoes}, {"ownDrums", ownDrums}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
