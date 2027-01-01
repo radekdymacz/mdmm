@@ -46,7 +46,7 @@ namespace fna::mm
         static constexpr uint32_t startBase = 0x147632, startCount = 25;
         static constexpr size_t sampleCount = 24;
 
-        explicit DproAudio(const TableSource source = defaultTableSource)
+        explicit DproAudio(const TableSource source = defaultTableSource())
         {
             m_words.assign(windowEnd - waveBase, 0);
             if(effectiveTableSource(source) == TableSource::Original) loadOriginal(); else generate();
@@ -154,7 +154,7 @@ namespace fna::mm
     class DproFilterTable
     {
     public:
-        explicit DproFilterTable(const TableSource source = defaultTableSource) : m_original(effectiveTableSource(source) == TableSource::Original)
+        explicit DproFilterTable(const TableSource source = defaultTableSource()) : m_original(effectiveTableSource(source) == TableSource::Original)
         {
             for(size_t i = 0; i < m_words.size(); ++i) m_words[i] = m_original ? fna::romTables::mmDproFilter[i] : 0;
             if(m_original) { m_float5 = FloatDecimator(m_words.data(), m_words[10], 2, 5); m_float7 = FloatDecimator(m_words.data(), m_words[10], 2, 7); }
@@ -180,7 +180,7 @@ namespace fna::mm
     {
     public:
         static constexpr uint32_t base = 0x14f800, count = 133120, frame = 2048, frames = 64, firstFrame = 2048;
-        explicit DproWaveMemory(const TableSource source = defaultTableSource) : m_words(count, 0), m_original(effectiveTableSource(source) == TableSource::Original)
+        explicit DproWaveMemory(const TableSource source = defaultTableSource()) : m_words(count, 0), m_original(effectiveTableSource(source) == TableSource::Original)
         {
             namespace t = fna::romTables;
             if(m_original && t::mmDproWaveMemoryCount == count) for(uint32_t i = 0; i < count; ++i) m_words[i] = t::mmDproWaveMemory[i];
@@ -261,7 +261,7 @@ namespace fna::mm
     {
     public:
         static constexpr uint32_t base = 0x147cc0, count = 59, rowStart = 0x147cc5;   // the five words below rowStart are opcodes of DPRO-DDRW (read as data at very low pitches)
-        explicit DproRows(const TableSource source = defaultTableSource)
+        explicit DproRows(const TableSource source = defaultTableSource())
         {
             namespace t = fna::romTables;
             if(effectiveTableSource(source) == TableSource::Original && t::mmDproRowsCount == count) for(uint32_t i = 0; i < count; ++i) m_words[i] = t::mmDproRows[i];
@@ -286,7 +286,7 @@ namespace fna::mm
     {
     public:
         static constexpr uint32_t base = 0x144c49, count = 128;
-        explicit DproRecip(const TableSource source = defaultTableSource)
+        explicit DproRecip(const TableSource source = defaultTableSource())
         {
             namespace t = fna::romTables;
             for(uint32_t i = 0; i < count; ++i)
@@ -307,7 +307,7 @@ namespace fna::mm
     class DproKernel
     {
     public:
-        explicit DproKernel(const TableSource source = defaultTableSource)
+        explicit DproKernel(const TableSource source = defaultTableSource())
         {
             namespace t = fna::romTables;
             if(effectiveTableSource(source) != TableSource::Original) generate();

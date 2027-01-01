@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmFmDecayCount = 129;
 	inline constexpr int mmFmDecayFirstIndex = 0;
-	inline constexpr std::array<int32_t, mmFmDecayCount> mmFmDecay
+	inline FNA_TABLE std::array<int32_t, mmFmDecayCount> mmFmDecay
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmFmDecay.inc"

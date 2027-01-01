@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t dynamixGainCount = 128;
 	inline constexpr int dynamixGainFirstIndex = 0;
-	inline constexpr std::array<int32_t, dynamixGainCount> dynamixGain
+	inline FNA_TABLE std::array<int32_t, dynamixGainCount> dynamixGain
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/dynamixGain.inc"

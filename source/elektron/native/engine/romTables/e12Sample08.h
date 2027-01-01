@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t e12Sample08Count = 16249;
 	inline constexpr int e12Sample08FirstIndex = 0;
-	inline constexpr std::array<int32_t, e12Sample08Count> e12Sample08
+	inline FNA_TABLE std::array<int32_t, e12Sample08Count> e12Sample08
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/e12Sample08.inc"

@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t eqScalarAngleCount = 2589;
 	inline constexpr int eqScalarAngleFirstIndex = -541;
-	inline constexpr std::array<int32_t, eqScalarAngleCount> eqScalarAngle
+	inline FNA_TABLE std::array<int32_t, eqScalarAngleCount> eqScalarAngle
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/eqScalarAngle.inc"

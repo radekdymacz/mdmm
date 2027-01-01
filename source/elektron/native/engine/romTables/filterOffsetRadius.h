@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t filterOffsetRadiusCount = 128;
 	inline constexpr int filterOffsetRadiusFirstIndex = 0;
-	inline constexpr std::array<int32_t, filterOffsetRadiusCount> filterOffsetRadius
+	inline FNA_TABLE std::array<int32_t, filterOffsetRadiusCount> filterOffsetRadius
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/filterOffsetRadius.inc"

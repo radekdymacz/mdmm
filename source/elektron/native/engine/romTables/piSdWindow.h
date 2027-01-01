@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t piSdWindowCount = 1131;
 	inline constexpr int piSdWindowFirstIndex = 0;
-	inline constexpr std::array<int32_t, piSdWindowCount> piSdWindow
+	inline FNA_TABLE std::array<int32_t, piSdWindowCount> piSdWindow
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/piSdWindow.inc"

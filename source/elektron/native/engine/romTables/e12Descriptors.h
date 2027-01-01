@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t e12DescriptorsCount = 63;
 	inline constexpr int e12DescriptorsFirstIndex = 0;
-	inline constexpr std::array<int32_t, e12DescriptorsCount> e12Descriptors
+	inline FNA_TABLE std::array<int32_t, e12DescriptorsCount> e12Descriptors
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/e12Descriptors.inc"

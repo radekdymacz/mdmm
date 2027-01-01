@@ -31,11 +31,10 @@ namespace fna
     {
     public:
         enum class Source : uint8_t { Original, Fna };
-        static constexpr bool defaultOriginal =
-#if defined(FNA_TRX_SD_FNA_TABLES) || !FNA_ROM_TABLES
-            false;
+#ifdef FNA_TRX_SD_FNA_TABLES
+        static bool defaultOriginal() { return false; }
 #else
-            true;
+        static bool defaultOriginal() { return romTablesThere(); }
 #endif
         struct View
         {
@@ -62,7 +61,7 @@ namespace fna
         // The CLIP curve a host uses when it converts knobs without an engine at hand.
         static const int32_t* defaultClipCurve()
         {
-            if constexpr(defaultOriginal) return original().clipCurve;
+            if(defaultOriginal()) return original().clipCurve;
             else
             {
                 static const TrxSdTables fnaTables = [] { TrxSdTables t; t.generate(); return t; }();

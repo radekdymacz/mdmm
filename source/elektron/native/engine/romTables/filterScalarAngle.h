@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t filterScalarAngleCount = 2726;
 	inline constexpr int filterScalarAngleFirstIndex = -682;
-	inline constexpr std::array<int32_t, filterScalarAngleCount> filterScalarAngle
+	inline FNA_TABLE std::array<int32_t, filterScalarAngleCount> filterScalarAngle
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/filterScalarAngle.inc"

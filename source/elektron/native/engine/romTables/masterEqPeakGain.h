@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t masterEqPeakGainCount = 64;
 	inline constexpr int masterEqPeakGainFirstIndex = 0;
-	inline constexpr std::array<int32_t, masterEqPeakGainCount> masterEqPeakGain
+	inline FNA_TABLE std::array<int32_t, masterEqPeakGainCount> masterEqPeakGain
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/masterEqPeakGain.inc"

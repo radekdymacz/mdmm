@@ -2,6 +2,7 @@
 // Puts the originals' samples, tables and factory content into the browser version's pages, on the computer that has them:
 // no compiler, only node. The pages are the ones scripts/mdmm-web.mjs --slots made, which hold none of it.
 //   node scripts/mdmm-web-original.mjs [--native DIR] --pages DIR --out DIR
+//   node scripts/mdmm-web-original.mjs [--native DIR] --block FILE      (the data alone: scripts/mdmm-app-original.py)
 //     --native: the folder with originalSamples/, originalTables/ and originalContent/ (default: source/elektron/native here)
 //     --pages:  the folder with the pages to fill
 //     --out:    where the filled pages go. They hold Elektron's data: for this computer only, not to publish or send.
@@ -11,7 +12,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const VERSION = 1;		// webOriginal.cpp's
+const VERSION = 1;		// nativeOriginalData.cpp's
 const SLOT = '<script type="text/plain" id="mdmm-original">';
 const fail = why => { throw new Error(why); };
 
@@ -24,7 +25,7 @@ function numbers(file) {
 	return n;
 }
 
-/* The three folders as the page's block (webOriginal.h), and what is in it. */
+/* The three folders as the page's block (nativeOriginalData.h), and what is in it. */
 export function block(native) {
 	const dir = name => { const d = path.join(native, name); if (!fs.existsSync(d)) fail(`${d} is missing`); return d; };
 	const entries = [], TYPE = { 1: Uint8Array, 2: Uint16Array, 4: Int32Array };
@@ -70,14 +71,19 @@ export function block(native) {
 const WORDS16 = new Set(["mdSampleLaw"]);
 
 function main() {
-	const usage = () => { console.error("usage: node scripts/mdmm-web-original.mjs [--native DIR] --pages DIR --out DIR"); process.exit(2); };
-	const opt = { native: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../source/elektron/native"), pages: "", out: "" };
+	const usage = () => { console.error("usage: node scripts/mdmm-web-original.mjs [--native DIR] (--pages DIR --out DIR | --block FILE)"); process.exit(2); };
+	const opt = { native: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../source/elektron/native"), pages: "", out: "", block: "" };
 	for (const a = process.argv.slice(2); a.length;) {
 		const x = a.shift().replace(/^--/, "");
 		if (!(x in opt) || !a.length) usage();
 		opt[x] = path.resolve(a.shift());
 	}
-	if (!opt.pages || !opt.out) usage();
+	if (opt.block && !opt.pages && !opt.out) {
+		const { data, says } = block(opt.native);
+		fs.writeFileSync(opt.block, data);
+		return console.log(`${opt.block}: ${says}; ${data.length} bytes, format ${VERSION}.`);
+	}
+	if (!opt.pages || !opt.out || opt.block) usage();
 	if (opt.pages === opt.out) fail("--out must be another folder than --pages");
 	const { data, says } = block(opt.native), packed = zlib.gzipSync(data, { level: 9 }).toString("base64");
 	const pages = fs.readdirSync(opt.pages).filter(f => f.endsWith(".html")).map(f => {

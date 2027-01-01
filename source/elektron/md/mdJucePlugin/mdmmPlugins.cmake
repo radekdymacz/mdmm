@@ -57,6 +57,7 @@ list(APPEND SOURCES
 	mdFactorySource.cpp mdFactorySource.h mdFactoryReset.h
 	mdStudioLink.cpp mdStudioLink.h
 	mdNativeDevice.cpp mdNativeDevice.h
+	mdOriginalSounds.cpp mdOriginalSounds.h
 	mdWebPageHost.cpp mdWebPageHost.h
 	mmStudioLink.cpp mmStudioLink.h
 	$<$<PLATFORM_ID:Darwin>:mdStudioWebZoom.mm> mdWebFocus.h
@@ -512,6 +513,14 @@ function(mdmm_plugin_targets)
 	add_test(NAME mdDiagnosticsZipTest COMMAND mdDiagnosticsZipTest)
 	set_tests_properties(mdDiagnosticsZipTest PROPERTIES LABELS "UnitTest")
 	set_property(TARGET mdDiagnosticsZipTest PROPERTY FOLDER "Elektron/test")
+
+	# The original sounds a package carries behind its binary or in its bundle (mdOriginalSounds.h).
+	add_executable(mdOriginalSoundsTest mdOriginalSoundsTest.cpp mdOriginalSounds.cpp mdOriginalSounds.h)
+	target_link_libraries(mdOriginalSoundsTest PRIVATE juce::juce_core mdNative)
+	target_compile_definitions(mdOriginalSoundsTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_STANDALONE_APPLICATION=1 JUCE_USE_CURL=0)
+	add_test(NAME mdOriginalSoundsTest COMMAND mdOriginalSoundsTest)
+	set_tests_properties(mdOriginalSoundsTest PROPERTIES LABELS "UnitTest" TIMEOUT 60)
+	set_property(TARGET mdOriginalSoundsTest PROPERTY FOLDER "Elektron/test")
 
 	# The editors' own settings files: the one-time copy from upstream's names (mdSettingsMigration.h).
 	add_executable(mdSettingsMigrationTest mdSettingsMigrationTest.cpp mdSettingsMigration.cpp)

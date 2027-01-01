@@ -9,7 +9,7 @@
 
 namespace fna::romTables
 {
-	inline constexpr std::array<int32_t, 4096> trxSdWindow
+	inline FNA_TABLE std::array<int32_t, 4096> trxSdWindow
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/trxSdWindow.inc"

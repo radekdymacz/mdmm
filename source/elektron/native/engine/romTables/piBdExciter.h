@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t piBdExciterCount = 1480;
 	inline constexpr int piBdExciterFirstIndex = 0;
-	inline constexpr std::array<int32_t, piBdExciterCount> piBdExciter
+	inline FNA_TABLE std::array<int32_t, piBdExciterCount> piBdExciter
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/piBdExciter.inc"

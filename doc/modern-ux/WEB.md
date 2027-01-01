@@ -253,6 +253,7 @@ On a computer without Emscripten, node alone is enough. The pages are compiled e
     node scripts/mdmm-web-original.mjs --pages DIR --out DIR   # where the three folders are
     node scripts/mdmm-web-test.mjs "DIR/Machinedrum Editor.html"
 
-The engine reads its table slots at the start then (`webOriginal.h`). `--slots` compiles a copy of the engine made in the build folder, whose
-slots are plain arrays; the engine's own files are the same for every build. The data is one block with a version, a size and a
+The engine reads its table slots at the start then (`webOriginal.h`, `mdNative/nativeOriginalData.h`): `--slots` sets
+`MDMM_ORIGINAL_SLOTS`, which makes them plain arrays. The apps and plug-ins are built the same way (`source/elektron/native/PROVENANCE.md`).
+The data is one block with a version, a size and a
 checksum. A page whose tables are not exactly the ones it was built for refuses to start and names the table.

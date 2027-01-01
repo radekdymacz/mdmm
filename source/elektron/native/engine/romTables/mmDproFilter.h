@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmDproFilterCount = 11;
 	inline constexpr uint32_t mmDproFilterBase = 0x0;
-	inline constexpr std::array<int32_t, mmDproFilterCount> mmDproFilter
+	inline FNA_TABLE std::array<int32_t, mmDproFilterCount> mmDproFilter
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmDproFilter.inc"

@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t piModalDecayCount = 512;
 	inline constexpr int piModalDecayFirstIndex = 0;
-	inline constexpr std::array<int32_t, piModalDecayCount> piModalDecay
+	inline FNA_TABLE std::array<int32_t, piModalDecayCount> piModalDecay
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/piModalDecay.inc"

@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t piRcFilterBCount = 512;
 	inline constexpr int piRcFilterBFirstIndex = 0;
-	inline constexpr std::array<int32_t, piRcFilterBCount> piRcFilterB
+	inline FNA_TABLE std::array<int32_t, piRcFilterBCount> piRcFilterB
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/piRcFilterB.inc"

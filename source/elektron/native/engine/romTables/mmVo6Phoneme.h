@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmVo6SetupCount = 357;
 	inline constexpr size_t mmVo6FrameCount = 210;
-	inline constexpr std::array<int32_t, mmVo6SetupCount> mmVo6Setup
+	inline FNA_TABLE std::array<int32_t, mmVo6SetupCount> mmVo6Setup
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmVo6Setup.inc"
@@ -19,7 +19,7 @@ namespace fna::romTables
 #else
 	{};
 #endif
-	inline constexpr std::array<int32_t, mmVo6FrameCount> mmVo6Frame
+	inline FNA_TABLE std::array<int32_t, mmVo6FrameCount> mmVo6Frame
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmVo6Frame.inc"

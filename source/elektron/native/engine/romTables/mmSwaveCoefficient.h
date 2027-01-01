@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmSwaveCoefficientCount = 1600;
 	inline constexpr uint32_t mmSwaveCoefficientBase = 0x1435c6;
-	inline constexpr std::array<int32_t, mmSwaveCoefficientCount> mmSwaveCoefficient
+	inline FNA_TABLE std::array<int32_t, mmSwaveCoefficientCount> mmSwaveCoefficient
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmSwaveCoefficient.inc"

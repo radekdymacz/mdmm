@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t inpFilterDecayCount = 256;
 	inline constexpr int inpFilterDecayFirstIndex = 0;
-	inline constexpr std::array<int32_t, inpFilterDecayCount> inpFilterDecay
+	inline FNA_TABLE std::array<int32_t, inpFilterDecayCount> inpFilterDecay
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/inpFilterDecay.inc"

@@ -40,7 +40,7 @@ namespace fna
         [[nodiscard]] View fna() const { return {m_decay.data()}; }
         [[nodiscard]] View view(TableSource source) const { return source == TableSource::Original ? original() : fna(); }
         // The decay law a host uses when it converts knobs without an engine at hand (the original table, the default source).
-        static const int32_t* defaultDecayTable() { if constexpr(romTablesCompiled) return original().decay; else return generatedTables<TrxCbFnaTables>().fna().decay; }
+        static const int32_t* defaultDecayTable() { if(romTablesThere()) return original().decay; else return generatedTables<TrxCbFnaTables>().fna().decay; }
 
     private:
         std::array<int32_t, TrxCbCandidate::decayTableLength> m_decay{};

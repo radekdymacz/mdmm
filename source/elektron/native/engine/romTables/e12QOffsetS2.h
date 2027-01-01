@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t e12QOffsetS2Count = 128;
 	inline constexpr int e12QOffsetS2FirstIndex = 0;
-	inline constexpr std::array<int32_t, e12QOffsetS2Count> e12QOffsetS2
+	inline FNA_TABLE std::array<int32_t, e12QOffsetS2Count> e12QOffsetS2
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/e12QOffsetS2.inc"

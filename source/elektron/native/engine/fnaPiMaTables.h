@@ -62,7 +62,7 @@ namespace fna
         }
         [[nodiscard]] PiMaCandidate::Tables view(TableSource source) const { return source == TableSource::Original ? original() : fna(); }
         // The tables a host uses when it converts knobs without an engine at hand (the original, the default source).
-        static PiMaCandidate::Tables defaultTables() { if constexpr(romTablesCompiled) return original(); else return generatedTables<PiMaFnaTables>().fna(); }
+        static PiMaCandidate::Tables defaultTables() { if(romTablesThere()) return original(); else return generatedTables<PiMaFnaTables>().fna(); }
 
     private:
         static double gain(double i, double a, double b, double c) { return 2896.30937608 / std::sqrt(a + b * i + c * i * i); }

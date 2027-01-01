@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t piRsRattleDecayCount = 64;
 	inline constexpr int piRsRattleDecayFirstIndex = 0;
-	inline constexpr std::array<int32_t, piRsRattleDecayCount> piRsRattleDecay
+	inline FNA_TABLE std::array<int32_t, piRsRattleDecayCount> piRsRattleDecay
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/piRsRattleDecay.inc"

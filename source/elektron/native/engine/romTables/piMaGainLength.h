@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t piMaGainLengthCount = 128;
 	inline constexpr int piMaGainLengthFirstIndex = 0;
-	inline constexpr std::array<int32_t, piMaGainLengthCount> piMaGainLength
+	inline FNA_TABLE std::array<int32_t, piMaGainLengthCount> piMaGainLength
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/piMaGainLength.inc"

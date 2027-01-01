@@ -2123,7 +2123,7 @@ namespace fna
         MmSharedTables m_mmTables;   // the Monomachine machines' tables (pitch stage, sine, SWAVE and FM+ tables), prepared in prepare()
         TrxBdFnaTransient::Window m_trxT1{}, m_trxT2{};
         TrxSdTables m_trxSdFna;
-        TrxSdTables::Source m_trxSdSource = TrxSdTables::defaultOriginal ? TrxSdTables::Source::Original : TrxSdTables::Source::Fna;
+        TrxSdTables::Source m_trxSdSource = TrxSdTables::defaultOriginal() ? TrxSdTables::Source::Original : TrxSdTables::Source::Fna;
         [[nodiscard]] TrxSdCandidate::Tables trxSdTables() const
         {
             const auto view = m_trxSdFna.view(m_trxSdSource);
@@ -2286,7 +2286,7 @@ namespace fna
         void refreshE12TempoControls();
         const int32_t* m_trxOverrideT1 = nullptr;
         const int32_t* m_trxOverrideT2 = nullptr;
-        TableSource m_tableSource = TrxSdTables::defaultOriginal ? TableSource::Original : TableSource::Fna;
+        TableSource m_tableSource = TrxSdTables::defaultOriginal() ? TableSource::Original : TableSource::Fna;
         [[nodiscard]] TrxBdCandidate::Tables trxTables() const
         {
             if(m_trxOverrideT1 && m_trxOverrideT2) return {m_generatedWave.data(), m_trxOverrideT1, m_trxOverrideT2};

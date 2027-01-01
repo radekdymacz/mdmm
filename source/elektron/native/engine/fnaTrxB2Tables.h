@@ -39,7 +39,7 @@ namespace fna
         [[nodiscard]] View fna() const { return {m_hold.data()}; }
         [[nodiscard]] View view(TableSource source) const { return source == TableSource::Original ? original() : fna(); }
         // The HOLD law a host uses when it converts knobs without an engine at hand (the original table, the default source).
-        static const int32_t* defaultHoldTable() { if constexpr(romTablesCompiled) return original().hold; else return generatedTables<TrxB2FnaTables>().fna().hold; }
+        static const int32_t* defaultHoldTable() { if(romTablesThere()) return original().hold; else return generatedTables<TrxB2FnaTables>().fna().hold; }
 
     private:
         std::array<int32_t, TrxB2Candidate::holdTableLength> m_hold{};

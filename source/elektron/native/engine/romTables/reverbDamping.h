@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t reverbDampingCount = 384;
 	inline constexpr int reverbDampingFirstIndex = 0;
-	inline constexpr std::array<int32_t, reverbDampingCount> reverbDamping
+	inline FNA_TABLE std::array<int32_t, reverbDampingCount> reverbDamping
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/reverbDamping.inc"

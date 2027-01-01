@@ -74,6 +74,44 @@ set(FNA_OWN
 include(recordings/make.cmake)
 fna_embed_recordings(${CMAKE_CURRENT_SOURCE_DIR}/recordings ${CMAKE_CURRENT_BINARY_DIR}/fnaRecordingsData.cpp)
 add_library(fnaEngine STATIC ${FNA_OWN} ${FNA_VENDORED} ${CMAKE_CURRENT_BINARY_DIR}/fnaRecordingsData.cpp)
+# Places for the original machines' data instead of the data: the tables are empty arrays, and a block that a program finds at its
+# start fills them (mdNative/nativeOriginalData.h). Until then the engine plays its own sounds. The default where none of the
+# three folders below is there; ON leaves them out also when they are.
+set(slotsDefault ON)
+foreach(d originalSamples originalTables originalContent)
+	if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${d})
+		set(slotsDefault OFF)
+	endif()
+endforeach()
+option(MDMM_ORIGINAL_SLOTS "Places for the original data, filled when a program starts" ${slotsDefault})
+if(MDMM_ORIGINAL_SLOTS)
+	message(STATUS "Native engine: with places for the original data")
+	set(MDMM_ORIGINAL_SAMPLES OFF)
+	set(MDMM_ORIGINAL_TABLES OFF)
+	set(MDMM_ORIGINAL_CONTENT OFF)
+	set(slots "")
+	set(slotHeaders "")
+	file(GLOB headers RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/engine/romTables CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/engine/romTables/*.h)
+	foreach(h ${headers})
+		file(READ ${CMAKE_CURRENT_SOURCE_DIR}/engine/romTables/${h} text)
+		string(REGEX MATCHALL "inline FNA_TABLE std::array<[^>\n]*> [A-Za-z0-9_]+[ \t]*\r?\n#if FNA_ROM_TABLES" found "${text}")
+		string(REGEX MATCHALL "std::array<" all "${text}")
+		list(LENGTH found foundCount)
+		list(LENGTH all allCount)
+		if(NOT foundCount EQUAL allCount)
+			message(FATAL_ERROR "${h}: a table slot this file does not know how to read")
+		endif()
+		foreach(f ${found})
+			string(REGEX REPLACE "^inline FNA_TABLE std::array<[^>]*> ([A-Za-z0-9_]+).*" "SLOT(\\1)\n" f "${f}")
+			string(APPEND slots "${f}")
+		endforeach()
+		string(APPEND slotHeaders "#include \"romTables/${h}\"\n")
+	endforeach()
+	file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/slots/fnaTableSlots.h CONTENT "${slotHeaders}" @ONLY)
+	file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/slots/fnaTableSlots.inc CONTENT "${slots}" @ONLY)
+	target_include_directories(fnaEngine PUBLIC ${CMAKE_CURRENT_BINARY_DIR}/slots)
+	target_compile_definitions(fnaEngine PUBLIC FNA_TABLE_SLOTS=1)
+endif()
 # The original machines' recorded samples: a folder of its own with its own licence (scripts/mdmm-original-samples.py makes
 # it, PROVENANCE.md), compiled in when it is there. Without it the engine plays its own sounds.
 option(MDMM_ORIGINAL_SAMPLES "Compile originalSamples/ in when the folder is there" ON)
@@ -116,7 +154,7 @@ add_library(mdNative STATIC
 	mdNative/nativeStarter.cpp
 	mdNative/nativeStarterSets.cpp mdNative/nativeStarterSets.h
 	mdNative/nativePresets.cpp mdNative/nativePresets.h mdNative/nativePresetVolumes.h mdNative/nativeSounds.cpp mdNative/nativeSounds.h mdNative/nativeSoundLoudness.h
-	mdNative/nativeOriginalContent.cpp mdNative/nativeOriginalContent.h
+	mdNative/nativeOriginalContent.cpp mdNative/nativeOriginalContent.h mdNative/nativeOriginalData.cpp mdNative/nativeOriginalData.h
 	mdNative/nativeMonomachine.cpp mdNative/nativeMonomachine.h mdNative/nativeMonomachineRecord.cpp
 	mdNative/nativeMonoStarter.cpp
 	mdNative/nativeArp.h mdNative/nativeClock.h mdNative/nativeSongEdit.h mdNative/nativeUnread.h)
@@ -162,6 +200,11 @@ if(BUILD_TESTING)
 			set_tests_properties(nativeMonomachineTest-${part}-${share} PROPERTIES LABELS "UnitTest" TIMEOUT 1200)
 		endforeach()
 	endforeach()
+	add_executable(nativeOriginalDataTest mdNative/nativeOriginalDataTest.cpp)
+	target_link_libraries(nativeOriginalDataTest PRIVATE mdNative fnaEngine)
+	set_property(TARGET nativeOriginalDataTest PROPERTY FOLDER "Elektron/test")
+	add_test(NAME nativeOriginalDataTest COMMAND nativeOriginalDataTest)
+	set_tests_properties(nativeOriginalDataTest PROPERTIES LABELS "UnitTest" TIMEOUT 300)
 	# the editor's desk and the machine together, as the browser version has them
 	add_executable(webDeskTest ../web/webDeskTest.cpp ../web/webDesk.cpp ../web/webDesk.h ../web/webMachine.cpp ../web/webMachine.h ../web/webWire.h)
 	target_link_libraries(webDeskTest PRIVATE mdNative fnaEngine mdDesk mmDesk deskHost elektronData deskWire)

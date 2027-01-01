@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmPitchIncrementCount = 2048;
 	inline constexpr int mmPitchIncrementFirstIndex = 0;
-	inline constexpr std::array<int32_t, mmPitchIncrementCount> mmPitchIncrement
+	inline FNA_TABLE std::array<int32_t, mmPitchIncrementCount> mmPitchIncrement
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmPitchIncrement.inc"

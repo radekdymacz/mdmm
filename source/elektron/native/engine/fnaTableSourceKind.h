@@ -16,12 +16,15 @@ namespace fna
     // selectable there, every request for it is answered with Fna (effectiveTableSource), and Fna is the default.
     enum class TableSource : uint8_t { Original = 0, Fna = 1 };
 
-    inline constexpr bool romTablesCompiled = FNA_ROM_TABLES != 0;
-    inline constexpr TableSource defaultTableSource = romTablesCompiled ? TableSource::Original : TableSource::Fna;
-    inline constexpr TableSource effectiveTableSource(const TableSource source)
-    {
-        return romTablesCompiled ? source : TableSource::Fna;
-    }
+    // A build with places for the tables (FNA_TABLE_SLOTS) is the independent variant until they are filled, before the first engine.
+#if FNA_TABLE_SLOTS
+    inline bool tableSlotsFilled = false;
+    inline bool romTablesThere() { return tableSlotsFilled; }
+#else
+    constexpr bool romTablesThere() { return FNA_ROM_TABLES != 0; }
+#endif
+    inline FNA_TABLE TableSource defaultTableSource() { return romTablesThere() ? TableSource::Original : TableSource::Fna; }
+    inline FNA_TABLE TableSource effectiveTableSource(const TableSource source) { return romTablesThere() ? source : TableSource::Fna; }
 
     // The FNA table set of a class that has generate()/fna(), built once on first use. For hosts and defaults that need
     // tables "without an engine at hand": the independent build variant has no original() data to fall back on.

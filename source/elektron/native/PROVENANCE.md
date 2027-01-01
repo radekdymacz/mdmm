@@ -55,6 +55,18 @@ What the tables change, measured in the engine's repository (`docs/TESTING.md` t
 without them. Another sound without them have P-I-MT, ML and SD, VO-6 and the DigiPRO machines; clearly different are
 TRX-BD, SD and RS, P-I-BD and RS and SID. The E12 machines need the samples, from either folder.
 
+### Places instead of the data
+
+Where none of the three folders is there, a build has empty places for the data (`MDMM_ORIGINAL_SLOTS`, by default on then).
+A program fills them once at its start from a block (`mdNative/nativeOriginalData.h`) and plays its own sounds when it finds
+none. So a release's packages are built and tested without the data, and get it afterwards on the computer that has the folders:
+
+    python3 scripts/mdmm-app-original.py --packages DIR --out DIR --tag mdmm-vX
+
+It refuses data with a gap, so no stand-in plays in a release, and changes nothing else in a package. `mdOriginalSounds.h` says
+where a package has its block. The log of an editor's start has a line `original sounds:` (`complete`, or what is missing), and
+the engine menu of an app with a stand-in says `NATIVE ENGINE (STAND-IN SOUNDS)`.
+
 ## No data of the original machines elsewhere
 
 `engine/romTables/` holds the names and sizes of the slots where the engine's own repository keeps tables read from the

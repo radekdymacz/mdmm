@@ -41,7 +41,7 @@ namespace fna
         {
             return effectiveTableSource(source) == TableSource::Original ? original() : generated();
         }
-        static const MmRomSet& standard() { return get(defaultTableSource); }
+        static const MmRomSet& standard() { return get(defaultTableSource()); }
 
         // The DPRO tables of a source, built on first request (control thread, MmSharedTables::prepare).
         static const mm::DproSet& dproSet(const TableSource source)
