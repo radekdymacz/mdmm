@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t trxRsResonatorCount = 2;
 	inline constexpr int trxRsResonatorFirstIndex = 0;
-	inline constexpr std::array<int32_t, trxRsResonatorCount> trxRsResonator
+	inline FNA_TABLE std::array<int32_t, trxRsResonatorCount> trxRsResonator
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/trxRsResonator.inc"

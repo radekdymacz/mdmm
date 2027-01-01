@@ -27,6 +27,7 @@ namespace deskCore
 			size_t kit = 0;			// where it is: an index into List::kits, and the track there
 			size_t track = 0;
 			uint8_t volume = 0;		// its VOL, the very loud and the very quiet ones brought nearer to the others
+			std::pair<uint8_t, uint8_t> alone{};	// a sound with two sounds of which one by itself needs another VOL: both of them
 		};
 		struct List
 		{
@@ -70,6 +71,13 @@ namespace deskCore
 					hex += "0123456789abcdef"[b & 15];
 				}
 				v.set("values", std::move(hex));
+				if(s.alone.first)
+				{
+					auto alone = elektronData::json::Value::array();
+					alone.push(static_cast<int>(s.alone.first));
+					alone.push(static_cast<int>(s.alone.second));
+					v.set("alone", std::move(alone));
+				}
 				a.push(std::move(v));
 			}
 			return a;

@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t piMtModeFrequencyCount = 16;
 	inline constexpr int piMtModeFrequencyFirstIndex = 0;
-	inline constexpr std::array<int32_t, piMtModeFrequencyCount> piMtModeFrequency
+	inline FNA_TABLE std::array<int32_t, piMtModeFrequencyCount> piMtModeFrequency
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/piMtModeFrequency.inc"

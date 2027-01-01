@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmDproSampleCount = 63049;
 	inline constexpr uint32_t mmDproSampleBase = 0x103e7b;
-	inline constexpr std::array<int32_t, mmDproSampleCount> mmDproSample
+	inline FNA_TABLE std::array<int32_t, mmDproSampleCount> mmDproSample
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmDproSample.inc"

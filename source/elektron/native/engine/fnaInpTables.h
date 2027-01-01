@@ -70,7 +70,7 @@ namespace fna
         }
         [[nodiscard]] InpCandidate::Tables view(const TableSource source) const { return source == TableSource::Original ? original() : fna(); }
         // The tables a host uses when it converts knobs without an engine at hand (the original, the default source).
-        static InpCandidate::Tables defaultTables() { if constexpr(romTablesCompiled) return original(); else return generatedTables<InpFnaTables>().fna(); }
+        static InpCandidate::Tables defaultTables() { if(romTablesThere()) return original(); else return generatedTables<InpFnaTables>().fna(); }
 
     private:
         static constexpr double scale = 5931641.601515722;   // 2^22.5

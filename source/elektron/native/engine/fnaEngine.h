@@ -2123,7 +2123,7 @@ namespace fna
         MmSharedTables m_mmTables;   // the Monomachine machines' tables (pitch stage, sine, SWAVE and FM+ tables), prepared in prepare()
         TrxBdFnaTransient::Window m_trxT1{}, m_trxT2{};
         TrxSdTables m_trxSdFna;
-        TrxSdTables::Source m_trxSdSource = TrxSdTables::defaultOriginal ? TrxSdTables::Source::Original : TrxSdTables::Source::Fna;
+        TrxSdTables::Source m_trxSdSource = TrxSdTables::defaultOriginal() ? TrxSdTables::Source::Original : TrxSdTables::Source::Fna;
         [[nodiscard]] TrxSdCandidate::Tables trxSdTables() const
         {
             const auto view = m_trxSdFna.view(m_trxSdSource);
@@ -2286,7 +2286,7 @@ namespace fna
         void refreshE12TempoControls();
         const int32_t* m_trxOverrideT1 = nullptr;
         const int32_t* m_trxOverrideT2 = nullptr;
-        TableSource m_tableSource = TrxSdTables::defaultOriginal ? TableSource::Original : TableSource::Fna;
+        TableSource m_tableSource = TrxSdTables::defaultOriginal() ? TableSource::Original : TableSource::Fna;
         [[nodiscard]] TrxBdCandidate::Tables trxTables() const
         {
             if(m_trxOverrideT1 && m_trxOverrideT2) return {m_generatedWave.data(), m_trxOverrideT1, m_trxOverrideT2};
@@ -2319,7 +2319,7 @@ namespace fna
         std::array<int16_t, maxTrackCount> m_mdAccent{};
         std::array<bool, maxTrackCount> m_mdInverted{}, m_liveInverted{};
         // Slides: one per track and kit word (0..23 and the extra-LFO words 24..32).
-        struct Slide { bool active = false; uint16_t ticks = 0, count = 0; int32_t start = 0, increment = 0; uint64_t from = 0; };
+        struct Slide { bool active = false, moved = false; uint16_t ticks = 0, count = 0; int32_t start = 0, increment = 0; uint64_t from = 0; };
         std::array<std::array<Slide, MdControlPass::totalWordCount>, maxTrackCount> m_slides{};
         std::array<ControlRole, maxTrackCount> m_controlRole{};
         std::array<MdMidiTrack, maxTrackCount> m_midi{};

@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmDproRecipCount = 128;
 	inline constexpr uint32_t mmDproRecipBase = 0x144c49;
-	inline constexpr std::array<int32_t, mmDproRecipCount> mmDproRecip
+	inline FNA_TABLE std::array<int32_t, mmDproRecipCount> mmDproRecip
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmDproRecip.inc"

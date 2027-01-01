@@ -265,13 +265,35 @@ namespace
 			return answerOf(_published, id) == "ok" && ready(_kind);
 		};
 		// a step of the pattern that plays, as each page writes it; and that pattern as the page last got it
+		int edits = 780;
 		const auto edit = [&](const int _step)
 		{
-			const auto at = std::to_string(_step);
+			const auto at = std::to_string(_step), n = std::to_string(++edits);
+			const auto from = _published.size();
 			_session.onPageMessage(*elektronData::json::parse(_mm
-				? R"({"op":"step","id":750,"g":)" + at + R"(,"p":0,"t":0,"s":)" + at + R"(,"v":{"n":[61],"a":1,"f":1,"l":1}})"
-				: R"({"op":"trig","id":750,"g":)" + at + R"(,"p":0,"t":0,"s":)" + at + R"(,"on":true})"));
-			pump(6000);		// the edit's dump and its read-back
+				? R"({"op":"step","id":)" + n + R"(,"g":)" + at + R"(,"p":0,"t":0,"s":)" + at + R"(,"v":{"n":[61],"a":1,"f":1,"l":1}})"
+				: R"({"op":"trig","id":)" + n + R"(,"g":)" + at + R"(,"p":0,"t":0,"s":)" + at + R"(,"on":true})"));
+			// the edit's dump and its read-back
+			const auto inMachine = [&]
+			{
+				for(auto i = from; i < _published.size(); ++i)
+				{
+					const auto& m = _published[i];
+					const auto *const slot = m.find("slot"), *const pending = m.find("pending");
+					if(str(m, "type") == "doc" && str(m, "kind") == "pattern" && slot && slot->isNumber() && slot->asNumber() == 0
+						&& pending && pending->isBool() && !pending->asBool())
+						return true;
+				}
+				return false;
+			};
+			const bool in = until([&] { return inMachine(); });
+			pump(3000);
+			if(in && answerOf(_published, edits) == "ok")
+				return;
+			std::printf("  the edit of step %d: '%s', %s\n", _step, answerOf(_published, edits).c_str(), in ? "read back" : "never read back");
+			for(auto i = from; i < _published.size(); ++i)
+				if(const auto type = str(_published[i], "type"); type == "result" || type == "machine" || (type == "doc" && str(_published[i], "kind") == "pattern"))
+					std::printf("    %s\n", elektronData::json::write(_published[i]).substr(0, 400).c_str());
 		};
 		const auto pattern = [&]
 		{

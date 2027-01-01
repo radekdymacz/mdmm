@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t driveInputGainCount = 256;
 	inline constexpr int driveInputGainFirstIndex = 0;
-	inline constexpr std::array<int32_t, driveInputGainCount> driveInputGain
+	inline FNA_TABLE std::array<int32_t, driveInputGainCount> driveInputGain
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/driveInputGain.inc"

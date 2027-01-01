@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmSlewCurveCount = 256;
 	inline constexpr int mmSlewCurveFirstIndex = -128;
-	inline constexpr std::array<int32_t, mmSlewCurveCount> mmSlewCurve
+	inline FNA_TABLE std::array<int32_t, mmSlewCurveCount> mmSlewCurve
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmSlewCurve.inc"

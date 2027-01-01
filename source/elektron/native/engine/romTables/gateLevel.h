@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t gateLevelCount = 128;
 	inline constexpr int gateLevelFirstIndex = 0;
-	inline constexpr std::array<int32_t, gateLevelCount> gateLevel
+	inline FNA_TABLE std::array<int32_t, gateLevelCount> gateLevel
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/gateLevel.inc"

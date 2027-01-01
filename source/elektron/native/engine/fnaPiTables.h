@@ -122,7 +122,7 @@ namespace fna
         // What a host uses for knob conversion without an engine at hand (the original, the default source).
         static const int32_t* defaultControlTable() { return defaultView().control; }
         // The tables a host or a default control set uses without an engine at hand.
-        static View defaultView() { if constexpr(romTablesCompiled) return original(); else return generatedTables<PiFnaTables>().fna(); }
+        static View defaultView() { if(romTablesThere()) return original(); else return generatedTables<PiFnaTables>().fna(); }
 
     private:
         static int32_t word(const double value)

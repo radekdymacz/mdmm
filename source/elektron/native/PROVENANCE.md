@@ -29,6 +29,10 @@ of the pattern on both machines (the original Machinedrum: until its last step).
 mutes until its pattern begins.
 On the Monomachine [STOP] pressed while nothing plays also ends what still sounds (`Monomachine::stopKey`), as an echo that feeds itself.
 
+`fnaMmDproWaves.h` is this project's own and not in the engine's repository: the recipes of the DigiPRO waves (DPRO-WAVE, DPRO-DDRW,
+DPRO-DENS) for a build without the original recordings, made from the waves' names with the original's loudness. Before it those builds
+played one plain series from sine to saw. With the recordings the originals play and the recipes are not used.
+
 Added for the sounds B, and not in the engine's repository. It has to keep these numbers free: insert kind 73 `fnaMixWorn.h` (noises,
 breathing, uneven starts, tape), return kind 74 `fnaMixSteel.h` (a plate), machine 86 REC-PLAY `fnaMmRec.h` with `fnaRecordings.{h,cpp}`
 (rows added by hand in `fnaMixRegistry.h`, `fnaMixKindTable.h` and `generated/fnaMachineRegistry.h`). `fnaEngineRender.cpp` also has a
@@ -54,6 +58,18 @@ firmware code goes into any of them. With `originalTables/` the engine is the on
 What the tables change, measured in the engine's repository (`docs/TESTING.md` there): most machines sound the same
 without them. Another sound without them have P-I-MT, ML and SD, VO-6 and the DigiPRO machines; clearly different are
 TRX-BD, SD and RS, P-I-BD and RS and SID. The E12 machines need the samples, from either folder.
+
+### Places instead of the data
+
+Where none of the three folders is there, a build has empty places for the data (`MDMM_ORIGINAL_SLOTS`, by default on then).
+A program fills them once at its start from a block (`mdNative/nativeOriginalData.h`) and plays its own sounds when it finds
+none. So a release's packages are built and tested without the data, and get it afterwards on the computer that has the folders:
+
+    python3 scripts/mdmm-app-original.py --packages DIR --out DIR --tag mdmm-vX
+
+It refuses data with a gap, so no stand-in plays in a release, and changes nothing else in a package. `mdOriginalSounds.h` says
+where a package has its block. The log of an editor's start has a line `original sounds:` (`complete`, or what is missing), and
+the engine menu of an app with a stand-in says `NATIVE ENGINE (STAND-IN SOUNDS)`.
 
 ## No data of the original machines elsewhere
 

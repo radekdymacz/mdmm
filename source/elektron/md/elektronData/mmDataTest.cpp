@@ -191,6 +191,12 @@ namespace
 		s.rows[1].bytes[0] = ed::MmSong::g_loop;
 		s.rows[1].bytes[ed::mmSongRow::g_target] = 0;
 		s.rows[2].bytes[0] = ed::MmSong::g_end;
+		{
+			auto fill = s;
+			fill.rows[0].bytes[ed::mmSongRow::g_offset] = 12;
+			fill.rows[0].bytes[ed::mmSongRow::g_length] = 4;
+			check(ed::validate(fill).empty(), "the last four steps of a pattern are a row");
+		}
 		const auto sdoc = ed::mmSongToJson(s);
 		const auto& rows = sdoc.find("rows")->asArray();
 		check(rows.size() == 3 && rows[1].find("kind")->asString() == "loop" && rows[2].find("kind")->asString() == "end",

@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t e12FilterMapPCount = 4096;
 	inline constexpr int e12FilterMapPFirstIndex = 0;
-	inline constexpr std::array<int32_t, e12FilterMapPCount> e12FilterMapP
+	inline FNA_TABLE std::array<int32_t, e12FilterMapPCount> e12FilterMapP
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/e12FilterMapP.inc"

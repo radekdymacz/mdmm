@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t piDecayLongCount = 228;
 	inline constexpr int piDecayLongFirstIndex = 0;
-	inline constexpr std::array<int32_t, piDecayLongCount> piDecayLong
+	inline FNA_TABLE std::array<int32_t, piDecayLongCount> piDecayLong
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/piDecayLong.inc"

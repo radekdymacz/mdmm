@@ -14,6 +14,7 @@
 #include "mdMachineMemory.h"
 #include "mdMachineMemoryService.h"
 #include "mdMachineFacts.h"
+#include "mdOwnEngineFeed.h"
 #include "mdPlusDriveJob.h"
 
 #include <functional>
@@ -166,7 +167,7 @@ namespace mdJucePlugin
 		midiIn::Notes heldMidiNotes() const { return m_midiHeld.notes(); }
 		// I-002, B-062: every held note let go (a MIDI input opened, closed or switched; the HW MIDI engine on or off;
 		// released by the host; bypassed: processBlockStarted). A note off that never comes cannot leave a key lit.
-		void midiInputsChanged() override { m_midiHeld.clear(); }
+		void midiInputsChanged() override { m_midiHeld.clear(); m_ownFeed->letGo(); }
 		void releaseResources() override { m_midiHeld.clear(); }	// the base does nothing here
 		// Tester switch (doc/md_mm_performance_diagnostics.md): run the emulation as before the step 1
 		// speed-ups (md::Device::setSpeedUps), more host CPU. Applies at once, but for the link between the DSPs
@@ -232,6 +233,7 @@ namespace mdJucePlugin
 	    pluginLib::Controller* createController() override;
 		// Always false: the pluginLib translator is never made (MIDI Learn is the session's and the LearnRouter's)
 		bool usesMidiLearn() const override;
+		bool machineStateExpected() const override { return machineFacts().kind != MachineFacts::Kind::Native; }	// ours is in the editor's chunks
 		void saveChunkData(baseLib::BinaryStream& _stream) override;
 		void loadChunkData(baseLib::ChunkReader& _reader) override;
 		bool loadCustomData(const std::vector<uint8_t>& _sourceBuffer) override;
@@ -247,6 +249,13 @@ namespace mdJucePlugin
 		// The person plays our own engine (NativeDevice) though a ROM is there: createDevice then makes it. Saved with the
 		// project (chunk "ENGN", DeskHost::saveChunks); a project without it plays the ROM's machine where there is one.
 		// The caller restarts the machine (DeskSession::chooseMachine), except for a project that comes (engineOf).
+		// A MIDI keyboard in the standalone Monomachine on our own engine plays the track the page has selected (0-15), or by its
+		// channel the track that listens there, as in a plug-in; kept in the editor's settings. Message thread.
+		static constexpr const char* g_midiPlaysKey = "midiPlays";
+		bool keysChoice() const { return m_keysChoice; }	// whether this instance has that choice (the standalone Monomachine)
+		bool keysPlaySelected() const { return m_keysChoice && m_keysSelected; }
+		void setKeysPlaySelected(bool _on);
+		void setSelectedTrack(int _track);
 		bool ownEngineChosen() const { return m_ownEngine.load(std::memory_order_acquire); }
 		void chooseOwnEngine(bool _own) { m_ownEngine.store(_own, std::memory_order_release); }
 
@@ -316,6 +325,10 @@ namespace mdJucePlugin
 		outputLevel::Meter m_outputMeter;
 		std::atomic<bool> m_mixMeterWanted{false};
 		const std::shared_ptr<mixMeters::TrackMeter> m_trackMeter = std::make_shared<mixMeters::TrackMeter>();
+		const std::shared_ptr<OwnEngineFeed> m_ownFeed = std::make_shared<OwnEngineFeed>();
+		bool m_keysChoice = false, m_keysSelected = true;	// message thread
+		int m_selectedTrack = 0;
+		void feedKeys() { m_ownFeed->setKeysTrack(keysPlaySelected() ? m_selectedTrack : OwnEngineFeed::g_byChannel); }
 		mixMeters::Meter m_mixMeter;		// I-032: written on the audio thread once a block, read by the session
 		midiIn::Queue m_midiIn;
 		std::atomic<bool> m_hostDumpCapture{false};	// I-070

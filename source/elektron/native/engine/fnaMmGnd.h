@@ -104,7 +104,7 @@ namespace fna::mm
         }
         static void render(Record& r, int64_t inc, const SineTable& sine, int32_t* _out)
         {
-            static const Taps standard = taps(defaultTableSource);   // for callers without a context (gates, tests)
+            static const Taps standard = taps(defaultTableSource());   // for callers without a context (gates, tests)
             render(r, inc, sine, standard, _out);
         }
         static void render(Record& r, int64_t, const SineTable&, const Taps& tap, int32_t* _out)

@@ -576,7 +576,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await ev(() => Acts.top("play"));
     await w(300);
     await tap('[data-a="chord"]');
-    ck("chords: POLY on", await ev(() => D().poly));
+    ck("chords on the track itself, without POLY", await ev(() => S().chord && !D().poly));
     const g3 = await mid('.cell[data-d="4"]');
     await T("touchStart", [[g3[0], g3[1]]]);
     await w(250);
@@ -587,7 +587,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     );
     await T("touchEnd", []);
     await tap('[data-a="chord"]');
-    ck("POLY off", !(await ev(() => D().poly)));
+    ck("chords off", !(await ev(() => S().chord)));
     await tap('[data-a="flag"][data-v="arp"]');
     await T("touchStart", [
       [g3[0], g3[1]],
@@ -1445,7 +1445,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       // the channel: the same names in the same order on both
       const names = [];
       for (const m of ["0", "1"]) { Acts.mach(m); Acts.page("chan"); await z(100); names.push([...document.querySelectorAll("#page .val .n")].map((e) => e.innerText.trim())); }
-      out["one name and one order for a channel's values"] = names[0].join() === "Level,Volume,Pan,Drive,Delay,Reverb" && names[1].join() === "Level,Volume,Pan,Drive,Delay" || JSON.stringify(names);
+      out["one name and one order for a channel's values"] = names[0].join() === "Level,Volume,Pan,Drive,Delay,Reverb" && names[1].join() === "Level,Volume,Pan,Drive,Delay,Reverb,Chorus" || JSON.stringify(names);
       out["the joystick starts on the low-pass"] = Bend.pair().map((x) => D().name(S().tr, x)).join() === "WDTH,LPQ";
       // one song
       Acts.mach("0"); Acts.top("song"); Acts.page("arr"); await z(100);
@@ -1578,6 +1578,15 @@ fs.mkdirSync(SHOTS, { recursive: true });
         const first = [await look(0), await look(1)].join("|"); document.querySelector('#top [data-a="look"]').click(); const dark = [await look(0), await look(1), localStorage.getItem("mddesk.plate"), localStorage.getItem("mmeditor.plate")].join("|"); document.querySelector('#top [data-a="look"]').click(); Look.now = [null, null]; Look.load(); const light = [await look(0), await look(1), localStorage.getItem("mddesk.plate"), localStorage.getItem("mmeditor.plate")].join("|");
         out["one key makes both machines dark or light, and it is remembered"] = first === DK + "|" + LT && dark === [DK, DK, "mk2", "mk2d"].join("|") && light === [LT, LT, "mk1", "mk2"].join("|") || JSON.stringify([first, dark, light]);
         Look.names.forEach(([k], i) => had[i] == null ? localStorage.removeItem(k) : localStorage.setItem(k, had[i])); Look.load(); paint(); }
+      /* the Monomachine's two sounds (phoneLayers.js) */
+      { Acts.mach("1"); Acts.close(); Acts.top("sound"); await z(100); const d = D(), t = S().tr, was = Layers.data(), u = Undos(1), find = (n) => Layers.list.find((s) => s.name === n), back = async () => { while (Undos(1) > u) { mc().send({ op: "undo" }); const n = Undos(1); for (let i = 0; i < 50 && Undos(1) === n; i++) await z(20); } };
+        await Layers.choose(find("SLOW HARBOUR")); await Layers.choose(find("TIDE CLOCK")); await z(200); const [now, u1] = [Layers.now(""), Undos(1)];
+        out["a finished sound sets both sounds, is known by its values, and two tries are one step"] = now.same && now.x.name === "TIDE CLOCK" && Layers.on() && u1 === u + 1 || JSON.stringify([now, u1 - u]);
+        d.set(16 + t, 57, 100, mc().gesture()); mc().flush(); await z(250); const a = Layers.data().slice(0, 114); Acts.side("b"); await Layers.step(1); await z(200);
+        out["BLEND is kept, B changes alone and the name says it"] = d.val(16 + t, 57) === 100 && Layers.data().slice(0, 114) === a && Layers.t === 16 + t && Layers.label("").name !== "TIDE CLOCK" && !Layers.label("b").changed || JSON.stringify([d.val(16 + t, 57), Layers.t, Layers.label("")]);
+        const v = d.val(16 + t, 63); Acts.side(""); await Acts.overRoll(); await z(200); out["the dice leaves the voices"] = d.val(16 + t, 63) === v; await back(); await z(200);
+        out["and all of it can be undone"] = Layers.data() === was;
+        const T = 11, n0 = Undos(1); d.putNote(T, 0, [48, 52, 55], 4, mc().gesture()); await z(400); out["a written chord gets its voices, in one step"] = d.val(16 + T, 63) === 2 && d.notes(T).length === 3 && Undos(1) === n0 + 1 || JSON.stringify([d.val(16 + T, 63), Undos(1) - n0]); await back(); }
       Acts.mach("0"); Acts.top("play");
       return out;
     });

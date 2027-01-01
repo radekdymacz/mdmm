@@ -6,6 +6,7 @@
 #include "mdPluginProcessor.h"
 #include "nativeSounds.h"
 #include "nativeStarterSets.h"
+#include "nativeWaves.h"
 #if MDMM_EDITFLOW_DRIVER
 #include "mdEditFlowDriver.h"
 #endif
@@ -29,6 +30,7 @@ namespace mdJucePlugin
 	{
 		mdNative::provideStarterSets();		// a new beat's sounds, whichever engine plays
 		mdNative::provideSounds();			// and finished sounds for a track
+		mdNative::provideWaves();			// and the DigiPRO waves as they are, for their pictures
 		genericUI::messageRoute::enable();	// no native alerts: the page shows what the plug-in has to say
 	}
 

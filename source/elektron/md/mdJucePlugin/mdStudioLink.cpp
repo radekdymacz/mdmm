@@ -169,8 +169,12 @@ namespace mdJucePlugin
 		if(states.empty())
 			return false;
 		editFlow::panelOut(states.size());
-		// Held 40 ms each in machine time (the audio thread sends them).
-		return m_processor.sendDeskCommands(md::DeskDevice::panelSequenceCommands(states, md::g_samplerate * 40 / 1000), states.size());
+		// Each held for a moment of machine time (the audio thread sends them).
+		std::vector<synthLib::DeviceCommand> commands;
+		for(size_t i = 0; i < states.size(); ++i)
+			for(const auto& c : md::DeskDevice::panelSequenceCommands({states[i]}, md::g_samplerate * md::panelKeyHoldMs(_key == "recordPlay", i) / 1000))
+				commands.push_back(c);
+		return m_processor.sendDeskCommands(commands, states.size());
 	}
 
 	bool StudioLink::pressPlusDriveKey(const std::string& _key)
@@ -370,7 +374,19 @@ namespace mdJucePlugin
 		return true;
 	}
 
-	deskCore::LifeFacts::Probe StudioLink::probe() const
+	deskCore::LifeFacts::Probe StudioLink::probe()
+	{
+		const auto p = look();
+		// The machine runs (again): the desk starts over now, and a kit that this link gave it before that is gone.
+		// Nobody writes the region again until something changes, so the page would show the stored kit over the
+		// restored one that plays.
+		if(p == deskCore::LifeFacts::Probe::Running && m_probed != p)
+			m_workingKitSource = nullptr;
+		m_probed = p;
+		return p;
+	}
+
+	deskCore::LifeFacts::Probe StudioLink::look() const
 	{
 		using P = deskCore::LifeFacts::Probe;
 		// from the facts the audio thread published (DESIGN-audio-lock.md step 2): no device lock every desk step

@@ -1428,6 +1428,26 @@ namespace mmDesk
 			k.tracks[tr.t].multiEnv = _second->texture;
 		}
 
+		// How a finished sound's filter follows the keys (KEY LP and HP) belongs to the sound: without it one with a narrow
+		// WIDTH is nearly silent on the higher keys. Our own engine only: the machine's kits keep their bits. _whole: the
+		// portamento and legato bits as well, which a sound with voices and a sound B is made with.
+		void putKeys(MmKit& _k, const int _t, const MmKit& _from, const size_t _track, const bool _whole)
+		{
+			if(_k.more.size() != ed::g_mmKitLayers)
+				return;
+			const auto tr = trackOf(_t);
+			auto& k = part(_k, tr);
+			const auto bit = [&](uint8_t& _mine, const uint8_t _theirs) { _mine = static_cast<uint8_t>((_mine & ~(1u << tr.t)) | (((_theirs >> _track) & 1u) << tr.t)); };
+			bit(k.lpfMask, _from.lpfMask);
+			bit(k.hpfMask, _from.hpfMask);
+			if(!_whole)
+				return;
+			bit(k.portamentoMask, _from.portamentoMask);
+			bit(k.legatoAmp, _from.legatoAmp);
+			bit(k.legatoFilter, _from.legatoFilter);
+			bit(k.legatoLfo, _from.legatoLfo);
+		}
+
 		// CLEAR MACHINE: GND-SIN with every page at its start.
 		std::optional<MmKit> clearSound(MmKit _k, const In& _in)
 		{
@@ -1479,7 +1499,7 @@ namespace mmDesk
 		}
 
 		// soundPut {k, t, n}: a finished sound (deskSounds.h) onto a track, T7-T16 too: its machine and seven pages. The
-		// track keeps its own LEVEL, outputs, assign rows and mask bits; the sound's VOL is the list's.
+		// track keeps its own LEVEL, outputs and assign rows, and but for putKeys its mask bits; the sound's VOL is the list's.
 		std::optional<MmKit> soundPut(MmKit _k, const In& _in)
 		{
 			const auto [sound, from] = deskCore::Sounds<MmKit>::at(_in.a.integer("n"));
@@ -1493,18 +1513,21 @@ namespace mmDesk
 			k.machines[tr.t] = from->machines[sound->track];
 			k.tracks[tr.t].pages = from->tracks[sound->track].pages;
 			k.tracks[tr.t].pages[1][5] = sound->volume;
-			putSecond(_k, _in.a.integer("t"), secondOf(*from, static_cast<int>(sound->track)));
+			const auto second = secondOf(*from, static_cast<int>(sound->track));
+			putKeys(_k, _in.a.integer("t"), *from, sound->track, second.has_value());
+			putSecond(_k, _in.a.integer("t"), second);
 			_in.note = "Put " + sound->name + " (" + sound->from + ") onto " + trackName(_in.a.integer("t"));
 			return _k;
 		}
 
-		// Both sounds of track _from of a kit onto track _t; the track keeps its LEVEL, outputs, assign rows and mask bits.
+		// Both sounds of track _from of a kit onto track _t; the track keeps its LEVEL, outputs and assign rows.
 		void putSound(MmKit& _to, const int _t, const MmKit& _from, const size_t _track)
 		{
 			const auto tr = trackOf(_t);
 			auto& k = part(_to, tr);
 			k.machines[tr.t] = _from.machines[_track];
 			k.tracks[tr.t].pages = _from.tracks[_track].pages;
+			putKeys(_to, _t, _from, _track, true);
 			putSecond(_to, _t, secondOf(_from, static_cast<int>(_track)));
 		}
 
@@ -1549,9 +1572,27 @@ namespace mmDesk
 			const auto take = [&](auto& _to) { std::copy_n(at, _to.size(), _to.begin()); at += static_cast<std::ptrdiff_t>(_to.size()); };
 			const auto tr = trackOf(_in.a.integer("t"));
 			auto& k = part(_k, tr);
+			const auto wasMachine = k.machines[tr.t];
+			const auto was = k.tracks[tr.t].pages;
 			k.machines[tr.t] = v[0];
 			for(auto& p : k.tracks[tr.t].pages)
 				take(p);
+			// another sound A follows the keys as the finished sound it is, or as those with a sound B do; the same one stays as it is
+			if(k.machines[tr.t] != wasMachine || k.tracks[tr.t].pages != was)
+			{
+				const auto& all = deskCore::Sounds<MmKit>::all();
+				const auto it = std::find_if(all.sounds.begin(), all.sounds.end(), [&](const auto& _s)
+				{
+					const auto& f = all.kits[_s.kit];
+					auto pages = f.tracks[_s.track].pages;
+					pages[1][5] = _s.volume;
+					return f.machines[_s.track] == v[0] && pages == k.tracks[tr.t].pages;
+				});
+				if(it != all.sounds.end())
+					putKeys(_k, _in.a.integer("t"), all.kits[it->kit], it->track, secondOf(all.kits[it->kit], static_cast<int>(it->track)).has_value());
+				else
+					putKeys(_k, _in.a.integer("t"), MmKit{}, 0, true);
+			}
 			Clipboard::Second second{};
 			second.machine = *at++;
 			second.level = 100;

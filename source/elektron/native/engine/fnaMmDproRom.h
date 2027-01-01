@@ -8,7 +8,9 @@
 //   * DERIVED NUMBERS: the pitch table (X:$140000, PitchIncrementTable), the SWAVE detune rows and the two small DPRO-DDRW/DENS lookups
 //     (a reciprocal table and a mask table, exact closed forms below), the decimating filter's eleven constants.
 #include "fnaMmDecimatorFloat.h"
+#include "fnaMmDproDrums.h"
 #include "fnaMmDproKernel.h"
+#include "fnaMmDproWaves.h"
 #include "fnaMmDsp.h"
 #include "fnaMmSwaveRom.h"
 #include "fnaMmTables.h"
@@ -46,7 +48,7 @@ namespace fna::mm
         static constexpr uint32_t startBase = 0x147632, startCount = 25;
         static constexpr size_t sampleCount = 24;
 
-        explicit DproAudio(const TableSource source = defaultTableSource)
+        explicit DproAudio(const TableSource source = defaultTableSource())
         {
             m_words.assign(windowEnd - waveBase, 0);
             if(effectiveTableSource(source) == TableSource::Original) loadOriginal(); else generate();
@@ -75,52 +77,39 @@ namespace fna::mm
             for(uint32_t i = 0; i < sampleWords; ++i) m_words[sampleBase - waveBase + i] = t::mmDproSample[i];
             for(uint32_t i = 0; i < startCount; ++i) m_start[i] = t::mmDproStart[i];
         }
-        // The FNA placeholders (TO BE REPLACED before any release; docs/MACHINES.md (DPRO machines (Monomachine DigiPRO): sample-asset audit and machine DSP review)): 33 wave blocks of 512 12-bit samples (block k: a
-        // band-limited mix of its first k+1 harmonics with a falling 1/h law, a sine at block 0), 24 samples of 2,600 words with a decaying
-        // sine sweep (even numbers) or a decaying noise burst (odd numbers). Same address layout as the original: the sample table's
-        // window ends at the same end marker.
+        // For a build without the recordings: 33 wave blocks of 512 12-bit samples (dproWaves::raw) and 24 drums (fnaMmDproDrums.h), both our own, the drums one
+        // after another from the same address as the original's.
         void generate()
         {
             m_original = false;
             constexpr double twoPi = 6.283185307179586476925286766559;
             auto pack = [](const int hi, const int lo) { return int32_t(((hi & 0xfff) << 12) | (lo & 0xfff)) << 8 >> 8; };
             for(uint32_t block = 0; block < 33; ++block)
-                for(uint32_t w = 0; w < 256; ++w)
-                {
-                    int code[2];
-                    for(int half = 0; half < 2; ++half)
-                    {
-                        const double ph = twoPi * double(2 * w + uint32_t(half)) / 512.0;
-                        double v = 0;
-                        for(uint32_t h = 1; h <= block + 1; ++h) v += std::sin(ph * double(h)) / double(h);
-                        v *= 0.8 / (block == 0 ? 1.0 : 1.4);
-                        code[half] = int(std::lround(v * 1900.0));
-                    }
-                    m_words[waveBase - waveBase + block * 256 + w] = pack(code[0], code[1]);
-                }
-            uint32_t at = sampleBase;
-            uint32_t noise = 0x1f2e3d4cu;
-            for(uint32_t s = 0; s < sampleCount; ++s)
             {
-                const uint32_t length = s + 1 == sampleCount ? windowEnd - at : sampleWords / uint32_t(sampleCount);
-                m_start[s] = int32_t(at);
-                for(uint32_t w = 0; w < length; ++w)
+                const auto wave = dproWaves::raw(block);
+                std::array<double, 512> cycle{};
+                double peak = 2047.0;                     // a wave with higher peaks is turned down, not cut
+                for(uint32_t n = 0; n < 512; ++n)
                 {
-                    int code[2];
-                    for(int half = 0; half < 2; ++half)
+                    for(int h = 1; h <= 180; ++h)
                     {
-                        const double t = double(2 * w + uint32_t(half)) / double(2 * length);
-                        const double env = std::exp(-6.0 * t);
-                        double v;
-                        if(s % 2 == 0) v = std::sin(twoPi * (40.0 + 140.0 * std::exp(-9.0 * t)) * t * 6.0 * (1.0 + 0.05 * double(s)));
-                        else { noise = noise * 1664525u + 1013904223u; v = (double(noise >> 20) / 2048.0 - 1.0); }
-                        code[half] = int(std::lround(v * env * 1800.0));
+                        const double ph = twoPi * double((n * uint32_t(h)) % 512) / 512.0;
+                        cycle[n] += wave.sine[size_t(h)] * std::sin(ph) + wave.cosine[size_t(h)] * std::cos(ph);
                     }
-                    m_words[at - waveBase + w] = pack(code[0], code[1]);
+                    peak = std::max(peak, std::fabs(cycle[n]));
                 }
-                at += length;
+                const auto code = [&](const uint32_t n) { return int(std::lround(cycle[n] * 2047.0 / peak)); };
+                for(uint32_t w = 0; w < 256; ++w) m_words[block * 256 + w] = pack(code(2 * w), code(2 * w + 1));
             }
-            m_start[sampleCount] = int32_t(windowEnd);
+            uint32_t at = sampleBase;
+            for(size_t s = 0; s < sampleCount; ++s)
+            {
+                const auto drum = dproDrums::words(s, windowEnd - at);
+                m_start[s] = int32_t(at);
+                std::copy(drum.begin(), drum.end(), m_words.begin() + (at - waveBase));
+                at += uint32_t(drum.size());
+            }
+            m_start[sampleCount] = int32_t(at);
             takeRecorded();
         }
         // A build with the original recordings (fnaOriginalSamples.h) plays those: the waves, and the 24 drums one after another when all are there.
@@ -154,7 +143,7 @@ namespace fna::mm
     class DproFilterTable
     {
     public:
-        explicit DproFilterTable(const TableSource source = defaultTableSource) : m_original(effectiveTableSource(source) == TableSource::Original)
+        explicit DproFilterTable(const TableSource source = defaultTableSource()) : m_original(effectiveTableSource(source) == TableSource::Original)
         {
             for(size_t i = 0; i < m_words.size(); ++i) m_words[i] = m_original ? fna::romTables::mmDproFilter[i] : 0;
             if(m_original) { m_float5 = FloatDecimator(m_words.data(), m_words[10], 2, 5); m_float7 = FloatDecimator(m_words.data(), m_words[10], 2, 7); }
@@ -174,13 +163,13 @@ namespace fna::mm
     // Frame layout (recovered, docs/MACHINES.md (DPRO machines (Monomachine DigiPRO): sample-asset audit and machine DSP review) section 8): mip level k (k = 0..8) is a block of N = 1024 >> k words at frame offset 0x800 - (0x800 >> k), the words
     // are 24-bit samples of one cycle of the wave band-limited to N / 2 harmonics; the oscillator reads the level's block as its samples (stream r4) and the block
     // in front of it (2 N words, the previous level's block, or the previous frame for level 0) as pairs whose low bytes form a second 16-bit value that it blends in.
-    // Original = engine/romTables/mmDproWaveMemory.h (recorded audio content, E12 rule). FNA = 64 designed waves (generate): the low bytes are zero, so the
+    // Original = engine/romTables/mmDproWaveMemory.h (recorded audio content, E12 rule). FNA = 64 designed waves (fnaMmDproWaves.h): the low bytes are zero, so the
     // blend term is zero and only the level's own samples sound.
     class DproWaveMemory
     {
     public:
         static constexpr uint32_t base = 0x14f800, count = 133120, frame = 2048, frames = 64, firstFrame = 2048;
-        explicit DproWaveMemory(const TableSource source = defaultTableSource) : m_words(count, 0), m_original(effectiveTableSource(source) == TableSource::Original)
+        explicit DproWaveMemory(const TableSource source = defaultTableSource()) : m_words(count, 0), m_original(effectiveTableSource(source) == TableSource::Original)
         {
             namespace t = fna::romTables;
             if(m_original && t::mmDproWaveMemoryCount == count) for(uint32_t i = 0; i < count; ++i) m_words[i] = t::mmDproWaveMemory[i];
@@ -197,9 +186,7 @@ namespace fna::mm
         }
         [[nodiscard]] const int32_t* frameData(const uint32_t w) const { return m_words.data() + firstFrame + (w < frames ? w : 0) * frame; }
     private:
-        // Wave w: w < 32 an additive family from a sine to a bright saw-like series (harmonic h at h^-1 exp(-(h - 1) k), k falling with w); w >= 32 a phase-modulated
-        // sine (sin(t + b sin(r t)), b rising with w, r = 1..4) whose spectrum is taken by a discrete Fourier transform. Every wave peaks at 3110 x 256 (the level of the
-        // original waves) at level 0; the lower levels keep only the harmonics a block of N words can hold (N / 2 - 1).
+        // The 64 waves of fnaMmDproWaves.h; the lower levels keep only the harmonics a block of N words can hold (N / 2 - 1).
         void generate()
         {
             // A build with the original recordings (fnaOriginalSamples.h) plays those; the lead-in before the first wave stays silent.
@@ -209,45 +196,24 @@ namespace fna::mm
                 return;
             }
             constexpr double twoPi = 6.283185307179586476925286766559;
-            constexpr int cycle = 1024, maxHarmonic = 511;
+            constexpr int cycle = 1024;
             std::array<double, cycle> cosTable{}, sinTable{};
             for(int i = 0; i < cycle; ++i) { cosTable[size_t(i)] = std::cos(twoPi * double(i) / cycle); sinTable[size_t(i)] = std::sin(twoPi * double(i) / cycle); }
-            std::array<double, maxHarmonic + 1> sine{}, cosine{};
-            std::array<double, cycle> signal{};
             for(uint32_t w = 0; w < frames; ++w)
             {
-                sine.fill(0.0); cosine.fill(0.0);
-                if(w < 32)
-                {
-                    const double u = double(w) / 31.0, decay = 3.0 * (1.0 - u) * (1.0 - u) + 0.002;
-                    for(int h = 1; h <= maxHarmonic; ++h) sine[size_t(h)] = std::exp(-double(h - 1) * decay) / double(h);
-                }
-                else
-                {
-                    const double depth = 4.0 * double(w - 32) / 31.0 + 0.05;
-                    const int ratio = 1 + int((w - 32) % 4);
-                    for(int n = 0; n < cycle; ++n) signal[size_t(n)] = std::sin(twoPi * double(n) / cycle + depth * sinTable[size_t((n * ratio) % cycle)]);
-                    for(int h = 1; h <= maxHarmonic; ++h)
-                    {
-                        double a = 0.0, b = 0.0;
-                        for(int n = 0; n < cycle; ++n) { const int k = (h * n) % cycle; a += signal[size_t(n)] * sinTable[size_t(k)]; b += signal[size_t(n)] * cosTable[size_t(k)]; }
-                        sine[size_t(h)] = 2.0 * a / cycle; cosine[size_t(h)] = 2.0 * b / cycle;
-                    }
-                }
+                const auto wave = dproWaves::digiPro(w);
+                const auto &sine = wave.sine, &cosine = wave.cosine;
                 const auto level = [&](const int k, const int n) {
                     const int length = cycle >> k, top = length / 2 - 1;
                     double v = 0.0;
                     for(int h = 1; h <= top; ++h) { const int idx = int((int64_t(h) * n * (cycle / length)) % cycle); v += sine[size_t(h)] * sinTable[size_t(idx)] + cosine[size_t(h)] * cosTable[size_t(idx)]; }
                     return v;
                 };
-                double peak = 1e-9;
-                for(int n = 0; n < cycle; ++n) peak = std::max(peak, std::fabs(level(0, n)));
-                const double scale = 3110.0 / peak;
                 const uint32_t start = firstFrame + w * frame;
                 for(int k = 0; k <= 8; ++k)
                 {
                     const uint32_t offset = 0x800u - (0x800u >> k);
-                    for(int n = 0; n < (cycle >> k); ++n) m_words[start + offset + uint32_t(n)] = int32_t(std::lround(level(k, n) * scale)) * 256;
+                    for(int n = 0; n < (cycle >> k); ++n) m_words[start + offset + uint32_t(n)] = int32_t(std::lround(level(k, n))) * 256;
                 }
             }
         }
@@ -261,7 +227,7 @@ namespace fna::mm
     {
     public:
         static constexpr uint32_t base = 0x147cc0, count = 59, rowStart = 0x147cc5;   // the five words below rowStart are opcodes of DPRO-DDRW (read as data at very low pitches)
-        explicit DproRows(const TableSource source = defaultTableSource)
+        explicit DproRows(const TableSource source = defaultTableSource())
         {
             namespace t = fna::romTables;
             if(effectiveTableSource(source) == TableSource::Original && t::mmDproRowsCount == count) for(uint32_t i = 0; i < count; ++i) m_words[i] = t::mmDproRows[i];
@@ -286,7 +252,7 @@ namespace fna::mm
     {
     public:
         static constexpr uint32_t base = 0x144c49, count = 128;
-        explicit DproRecip(const TableSource source = defaultTableSource)
+        explicit DproRecip(const TableSource source = defaultTableSource())
         {
             namespace t = fna::romTables;
             for(uint32_t i = 0; i < count; ++i)
@@ -307,7 +273,7 @@ namespace fna::mm
     class DproKernel
     {
     public:
-        explicit DproKernel(const TableSource source = defaultTableSource)
+        explicit DproKernel(const TableSource source = defaultTableSource())
         {
             namespace t = fna::romTables;
             if(effectiveTableSource(source) != TableSource::Original) generate();

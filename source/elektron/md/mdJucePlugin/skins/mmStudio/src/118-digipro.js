@@ -23,8 +23,10 @@ const dgDemoWave=(n,name,f)=>({wave:n,known:true,user:true,name,points:Array.fro
 function dgDemo(){if(DG.list)return;const w=Array.from({length:64},(_,n)=>({wave:n,known:true,user:false,name:"",points:[]}));
  w[0]=dgDemoWave(0,"SAW",x=>2*x-1);w[3]=dgDemoWave(3,"SQR",x=>x<.5?.6:-.6);DG.list={ok:true,running:false,waves:w,undo:0,waitsFor:"",text:"Example waveforms."}}
 function dgWave(n){return DG.list&&DG.list.waves?DG.list.waves[n]:null}
-function dgSvg(w){if(!w||!w.user||!w.points||!w.points.length)return"";const p=w.points.map((v,i)=>`${(i*128/(w.points.length-1)).toFixed(1)},${(32-v/4).toFixed(1)}`).join(" ");
- return`<svg class="dpdraw" viewBox="0 0 128 64" preserveAspectRatio="none" aria-label="${DGN(w.wave)} waveform"><line x1="0" y1="32" x2="128" y2="32"/><polyline points="${p}"/></svg>`}
+/* the selected position's wave: the user's, or the factory one as the engine plays it (dpCycle, 90-sound.js), fainter */
+function dgSvg(w){if(!w)return"";const own=w.user&&w.points&&w.points.length,f=own?null:w.known?dpCycle(true,w.wave):null;if(!own&&!f)return"";
+ const top=f?dpTop(f):1,pts=own?w.points:f.map(v=>v/top*112);const p=pts.map((v,i)=>`${(i*128/(pts.length-1)).toFixed(1)},${(32-v/4).toFixed(1)}`).join(" ");
+ return`<svg class="dpdraw${own?"":" factory"}" viewBox="0 0 128 64" preserveAspectRatio="none" aria-label="${DGN(w.wave)} waveform"><line x1="0" y1="32" x2="128" y2="32"/><polyline points="${p}"/></svg>`}
 function digiproCard(){
  if(!DG.asked){DG.asked=true;if(HOST.waveList)HOST.waveList(false);else dgDemo()}
  const L=DG.list,mk1=S.plate==="mk1",w=dgWave(DG.sel),busy=!L||L.running,user=!!(w&&w.user),known=!!(w&&w.known),noErase=NA.panelKeys||"";

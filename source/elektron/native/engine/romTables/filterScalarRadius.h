@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t filterScalarRadiusCount = 2476;
 	inline constexpr int filterScalarRadiusFirstIndex = -428;
-	inline constexpr std::array<int32_t, filterScalarRadiusCount> filterScalarRadius
+	inline FNA_TABLE std::array<int32_t, filterScalarRadiusCount> filterScalarRadius
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/filterScalarRadius.inc"

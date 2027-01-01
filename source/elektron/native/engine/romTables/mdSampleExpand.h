@@ -10,7 +10,7 @@
 namespace fna::romTables
 {
 	inline constexpr size_t mdSampleExpandCount = 4608;
-	inline constexpr std::array<int32_t, mdSampleExpandCount> mdSampleExpand
+	inline FNA_TABLE std::array<int32_t, mdSampleExpandCount> mdSampleExpand
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mdSampleExpand.inc"

@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t trxBdWindowT2Count = 288;
 	inline constexpr int trxBdWindowT2FirstIndex = 0;
-	inline constexpr std::array<int32_t, trxBdWindowT2Count> trxBdWindowT2
+	inline FNA_TABLE std::array<int32_t, trxBdWindowT2Count> trxBdWindowT2
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/trxBdWindowT2.inc"

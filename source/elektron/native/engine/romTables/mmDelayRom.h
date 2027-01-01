@@ -9,7 +9,7 @@
 
 namespace fna::romTables
 {
-	inline constexpr std::array<int32_t, 514> mmDelayRom
+	inline FNA_TABLE std::array<int32_t, 514> mmDelayRom
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmDelayRom.inc"

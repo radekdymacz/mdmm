@@ -323,6 +323,72 @@ namespace
 			check(std::abs(a - b) < 1, "a new machine's first hit: " + std::to_string(a) + ", a later one: " + std::to_string(b));
 		}
 
+		// a hit by hand after STOP has the track's own values, not the locks of the last step that played
+		{
+			Rig rig;
+			auto p = *ed::decodeMdPattern(rig.ask(ed::mdPatternRequest(70)));
+			for(auto& t : p.trigs)
+				t = 0;
+			p.kit = 0;
+			p.length = 16;
+			p.trigs[0] = 1;
+			p.lockMasks.fill(0);
+			p.lockMasks[0] = 1u << 17;	// VOL
+			for(auto& row : p.lockRows)
+				row.fill(ed::MdPattern::g_noLock);
+			p.lockRows[0][0] = 0;
+			rig.send(ed::encodeMdPattern(p));
+			rig.send(ed::mdLoadPattern(70));
+			rig.run(44100);
+			rig.md.trig(0);
+			const auto before = db(rig.run(8192));
+			rig.run(44100);
+			rig.md.pressKey("play");
+			const auto locked = db(rig.run(8192));
+			rig.md.pressKey("stop");
+			rig.run(44100);
+			rig.md.trig(0);
+			const auto after = db(rig.run(8192));
+			rig.send(ed::mdOwnHit({0, {{17, 0}, {21, 40}}}));
+			rig.run(44100);
+			rig.md.trig(0);
+			const auto quiet = db(rig.run(8192));
+			rig.run(44100);
+			rig.md.trig(0);
+			const auto again = db(rig.run(8192));
+			check(quiet < before - 30 && std::abs(again - before) < 1, "a hit with values of its own, then the track's again: " + std::to_string(quiet) + ", " + std::to_string(again));
+			check(ed::decodeMdKit(rig.ask(ed::mdKitRequest(0)))->params[0][17] != 0, "the kit keeps its own");
+			check(locked < before - 30, "a lock of VOL 0 silences its step, " + std::to_string(locked));
+			check(std::abs(after - before) < 1, "a hit after STOP is as loud as before, " + std::to_string(before) + ", " + std::to_string(after));
+		}
+
+		// a hit that comes one second after the last sound has died away (when a track goes to rest) is heard as the others
+		{
+			Rig rig;
+			rig.send(ed::mdLoadKit(20));
+			rig.send(ed::mdAssignMachine(0, *ed::mdMachineModel("TRX-BD"), ed::MdMachineInit::SynthesisEffectsRouting));
+			rig.send({0xb0, 16, 60});	// PTCH
+			rig.run(88200);
+			const auto peak = [&] { float p = 0; for(const auto x : rig.l) p = std::max(p, std::abs(x)); return p; };
+			size_t frames = 0, quiet = 0;
+			float loud = 0;
+			rig.md.trig(0);
+			rig.run(132300, [&] { frames += rig.l.size(); loud = std::max(loud, peak()); if(peak() > 1e-6f) quiet = frames; }, 16);
+			check(loud > 0.01f && quiet < 88200, "the drum sounds and dies away, " + std::to_string(loud) + " " + std::to_string(quiet));
+			int lost = 0;
+			for(size_t gap = quiet + 44100 - 304; gap <= quiet + 44100 + 96; gap += 16)
+			{
+				rig.run(88200);
+				rig.md.trig(0);
+				rig.run(gap, {}, 16);
+				rig.md.trig(0);
+				float heard = 0;
+				rig.run(4096, [&] { heard = std::max(heard, peak()); }, 16);
+				lost += heard < loud / 10;
+			}
+			check(lost == 0, std::to_string(lost) + " hits lost a second after the last sound");
+		}
+
 		// the first hit after an edit takes the LFO's value like the later ones: the kit's END would stop this sample at once
 		{
 			Rig rig;
@@ -443,6 +509,85 @@ namespace
 		rig.send(ed::encodeMdPattern(p));
 		rig.run(44100);
 		check(db(rig.run(22050)) < -60, "a VOL lock is heard");
+	}
+
+	// FLTF locked to 100 on the second of four notes. The original moves the filter with the note, not before it: the locked note is heard for a moment
+	// (OS 1.63: 8 dB under the first) and the one after it, whose filter comes back while it sounds, is a thump (21 dB over the first; 9 dB after a 30).
+	void lockedFilter()
+	{
+		Rig rig;
+		rig.send(ed::mdLoadPattern(40));
+		rig.send(ed::mdAssignMachine(0, 1, ed::MdMachineInit::SynthesisEffectsRouting));	// GND-SIN
+		rig.run(11008);
+		auto p = mdNative::blankPattern(40);
+		p.length = 16;
+		p.trigs[0] = 0x1111;
+		p = *ed::withLock(*ed::withLock(p, 0, 12, 4, 100), 0, 12, 12, 30);
+		rig.send(ed::encodeMdPattern(p));
+		rig.run(44032);
+		std::vector<float> heard;
+		rig.md.play();
+		rig.run(44100 / 2 * 5 / 64 * 64, [&] { heard.insert(heard.end(), rig.l.begin(), rig.l.end()); }, 64);
+		std::array<double, 5> peak{};
+		for(size_t i = 0; i < heard.size(); ++i)
+			peak[std::min<size_t>(i / 22050, 4)] = std::max(peak[std::min<size_t>(i / 22050, 4)], double{std::abs(heard[i])});
+		for(auto& x : peak)
+			x = db(x);
+		std::printf("  the locked note %.1f dB, the one after it %.1f dB, after a lower lock %.1f dB\n", peak[1] - peak[0], peak[2] - peak[0], peak[4] - peak[0]);
+		check(peak[1] - peak[0] > -14 && peak[1] - peak[0] < -3, "a locked filter closes with its note");
+		check(peak[2] - peak[0] > 14, "the filter comes back while the next note sounds");
+		check(peak[4] - peak[0] > 3, "after a lower lock as well");
+	}
+
+	// A pattern stopped in the middle of a pitch slide: the next note, played or of a pattern, has the kit's pitch again
+	void slideCutOff()
+	{
+		Rig rig;
+		rig.send(ed::mdLoadPattern(40));
+		rig.send(ed::mdAssignMachine(0, 1, ed::MdMachineInit::SynthesisEffectsRouting));	// GND-SIN
+		rig.run(11008);
+		const auto crossings = [&]
+		{
+			std::vector<float> heard;
+			rig.run(4416, {}, 64);
+			rig.run(4416, [&] { heard.insert(heard.end(), rig.l.begin(), rig.l.end()); }, 64);
+			int n = 0;
+			for(size_t i = 1; i < heard.size(); ++i)
+				n += heard[i - 1] < 0 && heard[i] >= 0;
+			return n;
+		};
+		auto plain = mdNative::blankPattern(40);
+		plain.length = 16;
+		plain.trigs[0] = 0x1111;
+		auto p = *ed::withLock(*ed::withLock(plain, 0, 0, 4, 100), 0, 0, 12, 30);
+		p.slideEditAll = 1;
+		p.slidePattern = 0xffff;
+		p.position = p.kit = 41;	// with a kit of its own, the same one
+		auto k = rig.md.workingKit();
+		for(const uint8_t slot : {40, 41})
+		{
+			k.position = slot;
+			rig.send(ed::encodeMdKit(k));
+		}
+		plain.kit = 40;
+		rig.send(ed::encodeMdPattern(plain));
+		rig.send(ed::encodeMdPattern(p));
+		rig.md.play();
+		const auto before = crossings();
+		rig.md.stop();
+		rig.run(44032);
+		rig.send(ed::mdLoadPattern(41));
+		rig.run(256);
+		rig.md.play();
+		rig.run(5512 * 5 / 64 * 64, {}, 64);	// from step 4 to 8 the pitch falls
+		rig.md.stop();
+		rig.run(44032);
+		rig.send(ed::mdLoadPattern(40));
+		rig.run(256);
+		rig.md.play();
+		const auto after = crossings();
+		std::printf("  periods in 100 ms: %d, after the slide %d\n", before, after);
+		check(before > 5 && std::abs(after - before) <= 1, "a slide that was cut off leaves the pitch alone");
 	}
 
 	// Live recording and chains as measured on OS 1.63 (P3-RESULT.md)
@@ -1163,6 +1308,7 @@ namespace
 		samples.piMl = {silence.data(), 2681};
 		samples.romSlots[0] = {tone.data(), tone.size(), 22050, "TONE"};
 		samples.romSlots[47] = {tone.data(), 4000, 44100, "LAST"};
+		samples.romSlots[46] = {tone.data(), 4000, 44100, "LOOP", 1000, 3000};
 		fna::setOriginalSamplesForTest(&samples);
 
 		Rig rig;
@@ -1185,6 +1331,17 @@ namespace
 		check(level("P-I-MT") > -72, "P-I-MT keeps the engine's sound");
 		check(level("ROM-01") > -60 && level("ROM-48") > -60, "the ROM slots hold the factory's samples");
 		check(level("ROM-02") < -90, "a slot without one is empty");
+		const auto late = [&](Rig& _rig, const char* const _name)	// 0.5 s after the sample's end
+		{
+			_rig.send(ed::mdAssignMachine(0, *ed::mdMachineModel(_name), ed::MdMachineInit::SynthesisEffectsRouting));
+			_rig.run(22050);
+			_rig.md.trig(0);
+			_rig.run(26000);
+			return db(_rig.run(8192));
+		};
+		check(late(rig, "ROM-47") > -50, "a sample with a loop goes on after its end");
+		check(late(rig, "ROM-48") < -90, "one without ends");
+		check(rig.md.samples()->rom[46].loop && rig.md.samples()->rom[46].loop == std::pair(1000u, 3000u) && !rig.md.samples()->rom[47].loop, "the loop is listed");
 		const auto& first = rig.md.samples()->rom[0];
 		check(first.name == "TONE" && first.rate == 22050 && first.pcm && *first.pcm == tone, "ROM-01 is listed");
 
@@ -1196,6 +1353,17 @@ namespace
 		for(const auto& p : dump->packets)
 			rig.send(p);
 		rig.run(4096);
+		// one with a loop from 500 on, as its header says
+		auto loops = *ed::mdSdsDump(30, own, 44100, "GOON");
+		loops.header[13] = 500 & 0x7f;
+		loops.header[14] = 500 >> 7;
+		loops.header[16] = 1499 & 0x7f;		// the last one that plays
+		loops.header[17] = 1499 >> 7;
+		loops.header[19] = 0;
+		rig.send(loops.header);
+		for(const auto& p : loops.packets)
+			rig.send(p);
+		rig.run(4096);
 		std::vector<uint8_t> state;
 		rig.md.getState(state);
 		Rig back;
@@ -1203,6 +1371,7 @@ namespace
 		const auto& rom = back.md.samples()->rom;
 		check(rom[0].pcm && *rom[0].pcm == tone && rom[0].name == "TONE" && rom[0].rate == 22050, "the factory's sample comes back");
 		check(rom[47].pcm && *rom[47].pcm == own && rom[47].name == "MINE", "the user's sample comes back in its place");
+		check(!rom[47].loop && rom[30].loop && rom[30].loop == std::pair(500u, 1500u) && rom[46].loop, "and so does what loops");
 		const std::array<uint8_t, 4> needle{static_cast<uint8_t>(tone[100] & 0xff), static_cast<uint8_t>((tone[100] >> 8) & 0xff),
 			static_cast<uint8_t>(tone[101] & 0xff), static_cast<uint8_t>((tone[101] >> 8) & 0xff)};
 		check(std::search(state.begin(), state.end(), needle.begin(), needle.end()) == state.end(), "a project holds no copy of the factory's samples");
@@ -1366,7 +1535,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
-	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"lockedFilter", lockedFilter}, {"slideCutOff", slideCutOff}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
 		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);

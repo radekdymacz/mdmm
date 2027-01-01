@@ -262,7 +262,7 @@ namespace fna
 
         // ---- panel level -----------------------------------------------------------------------------
 
-        static Plan echoPlan(const Knobs& k, const double bpm, const TableSource source = defaultTableSource)
+        static Plan echoPlan(const Knobs& k, const double bpm, const TableSource source = defaultTableSource())
         {
             Plan p = skeleton();
             echoFromWords(nominalWords(k, EchoTime), tempoWord(bpm), source, p.echo);
@@ -271,7 +271,7 @@ namespace fna
 
         // Builds the whole plan. Returns false (output untouched) for an out-of-range knob or a
         // control a recovered converter refuses; the caller keeps its previous plan then.
-        static bool plan(const Knobs& k, const double bpm, Plan& out, const TableSource source = defaultTableSource)
+        static bool plan(const Knobs& k, const double bpm, Plan& out, const TableSource source = defaultTableSource())
         {
             if(!valid(k) || !std::isfinite(bpm)) return false;
             Plan p = skeleton();

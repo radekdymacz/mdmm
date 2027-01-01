@@ -411,6 +411,7 @@ namespace mdJucePlugin
 
 	void AudioMidiLink::publish()
 	{
+		m_keysShown = m_keysPlay ? m_keysPlay() : std::string();
 		json::Value m = json::Value::object();
 		m.set("type", "audio");
 		m.set("doc", document());
@@ -495,6 +496,8 @@ namespace mdJucePlugin
 			outList.push(std::move(v));
 		}
 		d.set("midiOutput", named(str(dm.getDefaultMidiOutputIdentifier()), outList));
+		if(const auto plays = m_keysPlay ? m_keysPlay() : std::string(); !plays.empty())
+			d.set("midiPlays", plays);
 		d.set("bluetooth", juce::BluetoothMidiDevicePairingDialogue::isAvailable());
 		d.set("setupError", m_setupError);
 		d.set("inputPermission", audioInput::name(micPermission::state()));
@@ -644,6 +647,16 @@ namespace mdJucePlugin
 				m_log("MIDI: " + refused);
 			return refused;
 		}
+		case S::MidiPlays:
+		{
+			const auto* plays = stringOf(_c, "plays");
+			if(!plays)
+				return needs("plays");
+			if(!m_chooseKeys || !m_keysPlay || m_keysPlay().empty())
+				return "The keyboard plays by its channel here.";
+			m_chooseKeys(*plays);
+			return {};
+		}
 		case S::Count: break;
 		}
 		return "audioSet: unknown setting " + *what;
@@ -685,6 +698,8 @@ namespace mdJucePlugin
 
 	void AudioMidiLink::tick()
 	{
+		if(holder() && m_keysPlay && m_keysPlay() != m_keysShown)
+			publish();		// another engine runs: the choice came or went
 		if(!m_meter || !m_inputLevel || ++m_meterTicks % 2)
 			return;
 		json::Value m = json::Value::object();

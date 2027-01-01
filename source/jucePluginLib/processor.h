@@ -300,6 +300,8 @@ namespace pluginLib
 		synthLib::DeviceError m_deviceError = synthLib::DeviceError::None;
 		// The machine state a host save captures; a test replaces it to make a capture fail
 		virtual bool captureMachineState(std::vector<uint8_t>& _state);
+		// False while a machine runs that keeps its content in a chunk of its own: no state here is no failed save.
+		virtual bool machineStateExpected() const { return true; }
 		// A project's machine state put in (load): also the state a failed save falls back to
 		void restoreMachineState(const std::vector<uint8_t>& _state);
 		std::unique_ptr<synthLib::Device> m_device;

@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmSidFilterCount = 11;
 	inline constexpr int mmSidFilterFirstIndex = 0;
-	inline constexpr std::array<int32_t, mmSidFilterCount> mmSidFilter
+	inline FNA_TABLE std::array<int32_t, mmSidFilterCount> mmSidFilter
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmSidFilter.inc"

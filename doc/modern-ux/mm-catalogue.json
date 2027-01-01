@@ -120,7 +120,7 @@
       "family": "REC",
       "synth": ["REC", "STRT", "RAND", "LOOP", "KEY", "REV", "", "TUNE"],
       "enums": {
-        "0": ["BOTL", "HORN", "GLAS", "FLUT", "VIBE", "HARP", "CROT", "BASS", "CELL", "VLAS", "WOOD", "UPRT"],
+        "0": ["BOTL", "MUTE", "HORN", "TROM", "GLAS", "CLAR", "FLUT", "MRMB", "VIBE", "TUBE", "HARP", "TONG", "CROT", "HRMN", "BASS", "VLNS", "CELL", "EBOW", "VLAS", "VOIC", "WOOD", "KALI", "UPRT", "TOYG"],
         "5": ["OFF", "ON"]
       },
       "fx": false,

@@ -9,7 +9,7 @@
 
 namespace fna::romTables
 {
-	inline constexpr std::array<int32_t, 128> mmEnvDecay
+	inline FNA_TABLE std::array<int32_t, 128> mmEnvDecay
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmEnvDecay.inc"

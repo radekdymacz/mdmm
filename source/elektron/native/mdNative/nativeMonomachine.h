@@ -73,6 +73,7 @@ namespace mdNative
 		// The guard for a host whose processor may be too slow for every voice (the browser): how much of the time the sound took
 		// lately, 1 is all of it, told every 50 ms or so between two blocks. Near all of it fewer voices play: the ones let go
 		// longest ago fade out first, then the oldest keys of the largest chord. They come back one by one. Never told: all play.
+		// Below 0: nobody waits for the sound (a render to a file), all play at once.
 		void setLoad(double _load);
 		size_t soundingVoices() const { return sounding(); }
 		// how many notes a track plays at once by its VOICES, 1 when they are off or none is left
@@ -209,6 +210,7 @@ namespace mdNative
 		// generators move with every trig, so a kit without sounds B sounds as it did before there were any.
 		static bool secondPlays(const Kit& _kit, size_t _track);
 		void play(uint64_t _at, size_t _track, int _note, float _velocity, bool _on);
+		void ownValues(uint64_t _at, size_t _place);
 		void handle(const Timed& _message);
 		void onShort(uint8_t _status, uint8_t _a, uint8_t _b);
 		void onTrackMessage(size_t _track, uint8_t _status, uint8_t _a, uint8_t _b);
@@ -433,6 +435,8 @@ namespace mdNative
 		std::array<uint8_t, 2> m_nrpn{0x7f, 0x7f};
 
 		bool m_playing = false;
+		std::array<std::vector<std::array<uint8_t, 3>>, g_tracks> m_hitValues;	// MmOwn::Hit: for the next note by hand
+		std::bitset<g_places> m_stepValues;	// places that may still have the values of the last step that played
 		bool m_paused = false;
 		int m_position = -1;	// a song position received while stopped
 		int m_row = 0;				// -1: the song begins when the pattern that plays ends

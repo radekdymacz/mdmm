@@ -67,7 +67,8 @@ namespace fna
                 m_note = Note{}; m_onset = 1.0f; m_bright = 1.0f;
                 m_breath = Breath{}; m_breath.at = 0.3;   // not at a turning point
                 m_open = m_breath.value();
-                m_wowPhase = m_flutPhase = 0.0; m_wander = m_wanderTo = 0.0; m_wanderCount = 0;
+                m_wowPhase = m_flutPhase = 1.5 * pi;   // the tape's shortest delay: in tune and hardly late
+                m_wander = m_wanderTo = 0.0; m_wanderCount = 0;
                 m_delay = m_delayStep = 0.0f; m_slide = 0.0; m_drop = 1.0f; m_dropLeft = m_dropLen = 0;
                 m_humC = 1.0f; m_humS = 0.0f; m_since = 1 << 30;
                 m_burst = 0.0f; m_busy = m_colour = m_gust = Walk{}; m_wave = Wave{}; m_whC = 1.0f; m_whS = 0.0f;
@@ -215,7 +216,10 @@ namespace fna
 
             void plan()
             {
-                const float k = float(1.0 - std::exp(-m_tick / 0.030));
+                // before the first sound and after a silence longer than the line nothing is in it that could bend or click
+                const bool still = m_since >= int64_t(0.05 * m_rate);
+                // with no noise left either, what is set is there at once
+                const float k = still && m_env <= 1.0e-5f ? 1.0f : float(1.0 - std::exp(-m_tick / 0.030));
                 for(int i = 0; i < 4; ++i)
                 {
                     m_cur[i] += (m_target[i] - m_cur[i]) * k;
@@ -279,12 +283,16 @@ namespace fna
                     const double wow = 0.55 * std::exp2(1.1 * m_wander), flut = 7.5 * std::exp2(0.35 * m_wander);
                     m_wowPhase += 2 * pi * wow * m_tick; if(m_wowPhase > 2 * pi) m_wowPhase -= 2 * pi;
                     m_flutPhase += 2 * pi * flut * m_tick; if(m_flutPhase > 2 * pi) m_flutPhase -= 2 * pi;
-                    const double base = std::min(1.0, wear * 20.0 + double(m_cur[2]) * 20.0) * 0.012;
-                    sec = base + wear * (std::min(0.0128 / (2 * pi * wow), 0.0075) * std::sin(m_wowPhase) + 0.0035 / (2 * pi * flut) * std::sin(m_flutPhase)) + m_slide * base / 0.012;
+                    // no longer than what moves needs: every note comes this much later than the other tracks'
+                    const double base = wear * 0.0076 + double(m_cur[2]) * 0.0030;
+                    sec = base + wear * (std::min(0.0128 / (2 * pi * wow), 0.0075) * std::sin(m_wowPhase) + 0.0035 / (2 * pi * flut) * std::sin(m_flutPhase)) + m_slide;
                 }
-                // the base delay comes in slowly, so turning a knob is a small bend and no click
+                // the base delay comes in slowly, so turning a knob is a small bend and no click; a note after a silence starts with
+                // all of it, or it would be 35 cents flat until the delay has come in
                 const float to = float(std::max(0.0, sec) * m_rate);
-                m_delayStep = std::clamp((to - m_delay) / float(kChunk), -0.02f, 0.02f);
+                m_delayStep = (to - m_delay) / float(kChunk);
+                if(still && std::fabs(m_delayStep) > 0.02f) { m_delay = to; m_delayStep = 0.0f; }
+                m_delayStep = std::clamp(m_delayStep, -0.02f, 0.02f);
                 // the tape itself
                 m_drop0 = m_drop;
                 if(wear > 0.0)

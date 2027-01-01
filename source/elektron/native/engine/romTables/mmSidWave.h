@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmSidWaveCount = 4096;
 	inline constexpr int mmSidWaveFirstIndex = 0;
-	inline constexpr std::array<int32_t, mmSidWaveCount> mmSidWave
+	inline FNA_TABLE std::array<int32_t, mmSidWaveCount> mmSidWave
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmSidWave.inc"

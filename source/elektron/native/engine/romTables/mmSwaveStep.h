@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmSwaveStepCount = 517;
 	inline constexpr uint32_t mmSwaveStepBase = 0x130;
-	inline constexpr std::array<int32_t, mmSwaveStepCount> mmSwaveStep
+	inline FNA_TABLE std::array<int32_t, mmSwaveStepCount> mmSwaveStep
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmSwaveStep.inc"

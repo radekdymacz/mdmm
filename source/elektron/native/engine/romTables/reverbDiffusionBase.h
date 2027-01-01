@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t reverbDiffusionBaseCount = 5;
 	inline constexpr int reverbDiffusionBaseFirstIndex = 0;
-	inline constexpr std::array<int32_t, reverbDiffusionBaseCount> reverbDiffusionBase
+	inline FNA_TABLE std::array<int32_t, reverbDiffusionBaseCount> reverbDiffusionBase
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/reverbDiffusionBase.inc"

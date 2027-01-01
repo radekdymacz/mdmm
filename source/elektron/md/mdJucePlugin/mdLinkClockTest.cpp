@@ -283,6 +283,33 @@ namespace
 		m.session->passed(msg("stop"));
 		m.step();
 		check(linkOnSoonAfter({}), "a STOP long past does not count: started since (a key on the machine, a MIDI Start)");
+
+		// STOP and PLAY at once, between two looks at the clock: a Start the machine lost then is given again too
+		{
+			Machine m;
+			const auto run = [&](const bool _want) { for(int k = 0; k < 400 && m.clock.running() != _want; ++k) { m.block(); std::this_thread::sleep_for(std::chrono::milliseconds(10)); } return m.clock.running() == _want; };
+			m.link_("on", true);
+			for(int k = 0; k < 40; ++k)
+				m.step();
+			(void)m.session->take(msg("play"), m.facts);
+			check(run(true), "PLAY: the machine gets its Start");
+			m.facts.plays = true;
+			for(int k = 0; k < 20; ++k)
+				m.step();
+			(void)m.session->take(msg("stop"), m.facts);
+			m.facts.plays = false;
+			check(run(false), "STOP stops it");
+			(void)m.session->take(msg("play"), m.facts);
+			check(run(true), "PLAY at once: its Start");
+			bool again = false;
+			for(int k = 0; k < 30 && !again; ++k)
+			{
+				m.step();
+				m.block();
+				again = !m.clock.running();		// restart: it waits for its next bar
+			}
+			check(again, "the machine stands: Start again");
+		}
 	}
 
 	// Changes close together: Link takes each over on its own thread, and one still queued puts its older tempo back for a

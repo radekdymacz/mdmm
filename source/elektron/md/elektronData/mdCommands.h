@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace elektronData
@@ -65,6 +66,15 @@ namespace elektronData
 	};
 	std::vector<uint8_t> mdOwnSolo(const MdOwnSolo& _solo);
 	std::optional<MdOwnSolo> mdOwnSoloFrom(const std::vector<uint8_t>& _sysex);
+	// Only our own engine takes it: F0 7D 'M' 'D' 2, track, (parameter, value) again and again, F7: the track's next hit by hand has
+	// these values, as a step has its locks. The kit keeps its own.
+	struct MdOwnHit
+	{
+		uint8_t track = 0;
+		std::vector<std::pair<uint8_t, uint8_t>> values;
+	};
+	std::vector<uint8_t> mdOwnHit(const MdOwnHit& _hit);
+	std::optional<MdOwnHit> mdOwnHitFrom(const std::vector<uint8_t>& _sysex);
 	std::vector<uint8_t> mdSetMuteGroup(uint8_t _track, uint8_t _target);
 	// Up to 16 characters, 7-bit; shorter names are NUL padded.
 	std::vector<uint8_t> mdSetKitName(const std::string& _name);

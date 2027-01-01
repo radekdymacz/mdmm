@@ -10,7 +10,7 @@ const Pages = {
 	/* ---- frame ---- */
 	header() {
 		const d = D(), s = S(), cap = `<div class="glass cap row">${U.page ? "" : this.lookKey("b c")}${btn("undo", "", ico(K.undo), "b c", "Undo")}${btn("menu", "", ico(K.more, 20, 2.4), "b c", "More", `aria-expanded="${U.menu}"`)}</div>`;
-		const name = d.ready && U.top === "sound" ? `<button type="button" class="nm2" data-a="sheet" data-v="machine" aria-label="Change the machine, ${esc(d.machine(s.tr))}"><b>${esc(d.machine(s.tr))}</b><span>Change ${ico(K.drop, 13, 2.4)}</span></button>` : `<h1 class="vh">${{ play: "Play", seq: "Sequencer", sound: "Sound", mix: "Mix", song: "Song" }[U.top]}</h1>`;
+		const name = d.ready && U.top === "sound" && !Layers.there() ? `<button type="button" class="nm2" data-a="sheet" data-v="machine" aria-label="Change the machine, ${esc(d.machine(s.tr))}"><b>${esc(d.machine(s.tr))}</b><span>Change ${ico(K.drop, 13, 2.4)}</span></button>` : `<h1 class="vh">${{ play: "Play", seq: "Sequencer", sound: "Sound", mix: "Mix", song: "Song" }[U.top]}</h1>`;
 		if (!U.page) return `${name}<div class="glass cap mach row" role="group" aria-label="Instrument">${["MD", "MM"].map((n, i) => btn("mach", i, `<span class="lg">${NAMES[i]}</span><span class="sm">${n}</span>`, (U.mach === i ? "on" : "") + (U.mach !== i && !U.sync && models[i].playing ? " runs" : ""), NAMES[i], `aria-pressed="${U.mach === i}"`)).join("")}</div>${cap}`;
 		const title = { pick: "New lock", chan: "Channel", master: d.mm ? "Routing" : "Master effects", arr: "Arrange", sampler: "Sampler" }[U.page];
 		const back = btn("back", "", ico(K.back, 22, 1.9), "back c", "Back");
@@ -33,7 +33,7 @@ const Pages = {
 	/* Play: hit the pads or the note grid, or bend two values with one finger */
 	play() {
 		const d = D(), s = S(), move = s.way === "move";
-		if (d.mm) return `${this.trackKeys()}${move ? this.move() : this.gridHtml("home") + this.gridKeys()}${seg("way", [["pads", "Grid"], ["move", "Joystick"]], s.way, "sm")}`;
+		if (d.mm) return `${this.trackKeys()}${move ? this.move() : this.gridHtml("home") + this.gridKeys()}${seg("way", [["pads", "Grid"], ["move", "Joystick"]], s.way, "sm")}${Layers.strip()}`;
 		return `${move ? this.trackKeys() + this.move() : `<div class="fill g4 g4x4" data-g="pads">${this.padKeys()}</div>`}<div class="row fix" style="gap:6px"><div class="fill">${seg("way", [["pads", "Pads"], ["move", "Move"]], s.way, "sm")}</div>${s.roll ? btn("rate", "", RATES[s.rate][0], "hold", "Speed of the roll", 'style="width:52px;height:40px;font-family:var(--mono);padding:0"') : ""}${btn("flag", "roll", "Roll", "hold" + (s.roll ? " on" : ""), "Roll: repeat while a pad is held", `style="width:64px;height:40px" aria-pressed="${s.roll}"`)}${btn("flag", "bend", "Bend", "hold" + (s.bend ? " on" : ""), "Bend: push a held pad sideways", `style="width:64px;height:40px" aria-pressed="${s.bend}"`)}</div>`;
 	},
 
@@ -117,14 +117,17 @@ const Pages = {
 	sound() {
 		const d = D(), s = S(), secs = [...d.secs, ["lfo", "LFO"]], tabs = seg("sec", secs, s.sec);
 		if (s.at >= d.len) s.at = -1;
-		if (s.sec === "lfo") return this.trackKeys() + this.lfo() + tabs;
-		graph.mm = d.mm;
-		if (s.at >= 0) { const on = d.mm || d.marks(s.tr).trig.has(s.at); return `${this.trackKeys()}${this.stepKeys()}${this.stepBar()}${this.eight(s.tr, s.sec, p => pad(`k.${s.tr}.${p}.${s.at}`, { n: d.name(s.tr, p), grey: d.lockAt(s.tr, p, s.at) == null, cls: on ? "" : "no" }))}${tabs}`; }
-		const gs = d.groups(s.tr, s.sec), g = gs.find(x => x.k.includes(s.sel)) || gs[0], first = new Map(gs.map(x => [x.k[0], x]));
-		return `${this.trackKeys()}${this.stepKeys()}${g ? this.curve(g.t, g.ed, g.k.map(p => `p.${s.tr}.${p}`)) : ""}${this.eight(s.tr, s.sec, p => { const x = first.get(p); return pad(`p.${s.tr}.${p}`, { sel: p === s.sel, curve: x && x.ed ? graph(x.ed, x.k.map(q => d.val(s.tr, q)), x.k.map(q => d.name(s.tr, q)), 24).d : "" }); })}${tabs}`;
+		/* the Monomachine's two sounds (phoneLayers.js): the page is about A + B, or one of them; its strip and its name stay where they are */
+		const two = Layers.there(), t = Layers.t, head = this.trackKeys() + (two ? Layers.head() : ""), foot = two ? Layers.strip(true) : "", steps = t < 16 ? this.stepKeys() : "";
+		if (two && !Layers.side) return head + Layers.both() + Layers.keys() + foot;
+		if (s.sec === "lfo") return head + this.lfo() + tabs + foot;
+		graph.mm = d.mm; graph.waves = d.d.catalogue.waves; graph.machine = d.machine(t); graph.note = d.mm ? d.notes(s.tr).map(x => x.n)[0] : undefined;
+		if (s.at >= 0 && t < 16) { const on = d.mm || d.marks(s.tr).trig.has(s.at); return `${head}${steps}${this.stepBar()}${this.eight(s.tr, s.sec, p => pad(`k.${s.tr}.${p}.${s.at}`, { n: d.name(s.tr, p), grey: d.lockAt(s.tr, p, s.at) == null, cls: on ? "" : "no" }))}${tabs}${foot}`; }
+		const gs = d.groups(t, s.sec), g = gs.find(x => x.k.includes(s.sel)) || gs[0], first = new Map(gs.map(x => [x.k[0], x]));
+		return `${head}${steps}${g ? this.curve(g.t, g.ed, g.k.map(p => `p.${t}.${p}`)) : ""}${this.eight(t, s.sec, p => { const x = first.get(p); return pad(`p.${t}.${p}`, { sel: p === s.sel, curve: x && x.ed ? graph(x.ed, x.k.map(q => d.val(t, q)), x.k.map(q => d.name(t, q)), 24).d : "" }); })}${tabs}${foot}`;
 	},
 	lfo() {
-		const d = D(), s = S(), t = s.tr;
+		const d = D(), s = S(), t = Layers.t;
 		if (d.mm) {
 			const b = 32 + s.lfo * 8, L = d.d.catalogue.lfo, w = d.ix(d.val(t, b + 3), L.waves.length), wn = L.waves[w], base = { TRI: "tri", SAW: "saw", SQR: "sqr", EXP: "exp", RMP: "rmp", RND: "rnd" }, f0 = WAVES[base[wn] || base[wn.replace(/^I/, "")]] || WAVES.tri, inv = !base[wn], f = inv ? u => 1 - f0(u) : f0;
 			const now = LFO_MM.indexOf(base[wn] || base[wn.slice(1)]), pg = d.ix(d.val(t, b), L.pages.length), ds = d.dests(t, 4 + s.lfo);
@@ -139,7 +142,7 @@ const Pages = {
 	/* ---- Move, Joystick ---- */
 	move() {
 		const d = D(), s = S(), t = s.tr, [a, b] = Bend.pair(), [vx, vy] = s.xyNow || [d.val(t, a), d.val(t, b)], la = d.locks(t).get(a) || new Map(), lb = d.locks(t).get(b) || new Map(), ga = d.group(t, a), gb = d.group(t, b);
-		graph.mm = d.mm;
+		graph.mm = d.mm; graph.waves = d.d.catalogue.waves; graph.machine = d.machine(t); graph.note = d.mm ? d.notes(s.tr).map(x => x.n)[0] : undefined;
 		const c = g => g ? graph(g.ed, g.k.map(p => d.val(t, p)), g.k.map(p => d.name(t, p))).d : "", y = v => `clamp(34px,${100 - v / 1.27}%,100% - 34px)`, x = v => `clamp(34px,${v / 1.27}%,100% - 34px)`;
 		return `<div class="xy fill" data-g="xy" role="img" aria-label="Two-way pad"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0V100M100 0V100M150 0V100M0 25H200M0 50H200M0 75H200" stroke="currentColor" stroke-opacity=".13" stroke-width="1"/><path d="${c(ga)}" stroke="currentColor" stroke-opacity=".7" stroke-width="3"/>${gb && gb.t !== (ga || {}).t ? `<path d="${c(gb)}" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/>` : ""}<path d="${s.trail.map((p, i) => (i ? "L" : "M") + (p[0] / .635).toFixed(1) + " " + (100 - p[1] / 1.27).toFixed(1)).join("") || "M0 0"}" stroke="var(--hot)" stroke-opacity=".5" stroke-width="10"/></svg>${[...la].filter(([q]) => lb.has(q)).slice(0, 16).map(([q, v]) => `<span class="rec" style="left:${x(v)};top:${y(lb.get(q))}"></span>`).join("")}<span class="dot" style="left:${x(vx)};top:${y(vy)}"></span></div>
 <div class="fix" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 58px;gap:8px">${[["mx", a, vx, K.h, "Sideways"], ["my", b, vy, K.v, "Up and down"]].map(([w, p, v, ic, n]) => `<button type="button" class="pickv" data-a="sheet" data-v="${w}" aria-label="${n} moves ${esc(d.name(t, p))}">${ico(ic)}<span>${esc(d.name(t, p))}</span><b>${esc(d.fmt(t, p, v))}</b></button>`).join("")}${btn("moveRec", "", `<svg viewBox="0 0 18 18" width="24" height="24" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="currentColor"/></svg>`, "key red" + (recording() ? " on" : ""), "Record moves as locks", `style="height:58px" aria-pressed="${recording()}"`)}</div>`;
@@ -165,8 +168,8 @@ const Pages = {
 		return `<div class="fill" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pads}</div><div class="keys fix">${btn("mute", "", ico(K.mute) + (mute ? "Unmute" : "Mute"), "key big soft" + (mute ? " on" : ""), "", `aria-pressed="${mute}"`)}${btn("page", "chan", ico(K.edit) + "Channel", "key big soft")}${btn("page", "master", ico(d.mm ? K.h : K.verb) + (d.mm ? "Routing" : "Master"), "key big soft")}</div><div class="keys fix">${NAMES.map((n, i) => btn("quiet", i, ico(U.quiet[i] ? K.mute : K.vol, 18) + n, "op both" + (U.quiet[i] ? " off" : ""), U.quiet[i] ? `${n} is silent, tap to hear it` : `${n} is heard, tap to silence it`, `aria-pressed="${!U.quiet[i]}"`)).join("")}</div>`;
 	},
 	chan() {
-		const d = D(), s = S(), t = s.tr, /* one name and one order for these values in every version */ list = d.mm ? [[13, "Volume", K.vol], [14, "Pan", K.h], [12, "Drive", K.drive], [28, "Delay", K.echo]] : [[17, "Volume", K.vol], [18, "Pan", K.h], [16, "Drive", K.drive], [19, "Delay", K.echo], [20, "Reverb", K.verb]], mute = Mutes.muted(U.mach, t);
-		return `<div class="fill" style="display:grid;grid-template-columns:repeat(${d.mm ? 2 : 3},minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pad(`l.${t}`, { n: "Level", html: `<span style="display:flex;flex-direction:column;gap:5px">${ico(K.trig, 24)}Level</span>` })}${list.filter(([p]) => d.name(t, p)).map(([p, n, ic]) => pad(`p.${t}.${p}`, { n, html: `<span style="display:flex;flex-direction:column;gap:5px">${ico(ic, 24)}${n}</span>` })).join("")}${btn("mute", "", ico(K.mute, 24) + (mute ? "Unmute" : "Mute"), "key soft" + (mute ? " on" : ""), "", `style="height:auto;font-size:17px${d.mm ? "" : ";grid-column:span 3"}" aria-pressed="${mute}"`)}</div>`;
+		const d = D(), s = S(), t = s.tr, /* one name and one order for these values in every version */ list = d.mm ? [[13, "Volume", K.vol], [14, "Pan", K.h], [12, "Drive", K.drive], [28, "Delay", K.echo], ...(Layers.there() ? [["b62", "Reverb", K.verb], ["b61", "Chorus", K.swing]] : []), ...(Layers.on(t) ? [["b57", "Blend", K.h]] : [])] : [[17, "Volume", K.vol], [18, "Pan", K.h], [16, "Drive", K.drive], [19, "Delay", K.echo], [20, "Reverb", K.verb]], mute = Mutes.muted(U.mach, t);
+		return `<div class="fill" style="display:grid;grid-template-columns:repeat(${d.mm ? 2 : 3},minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px">${pad(`l.${t}`, { n: "Level", html: `<span style="display:flex;flex-direction:column;gap:5px">${ico(K.trig, 24)}Level</span>` })}${list.filter(([p]) => p[0] === "b" || d.name(t, p)).map(([p, n, ic]) => pad(p[0] === "b" ? `p.${16 + t}.${p.slice(1)}` : `p.${t}.${p}`, { n, html: `<span style="display:flex;flex-direction:column;gap:5px">${ico(ic, 24)}${n}</span>` })).join("")}${btn("mute", "", ico(K.mute, 24) + (mute ? "Unmute" : "Mute"), "key soft" + (mute ? " on" : ""), "", `style="height:auto;font-size:17px;grid-column:span ${d.mm ? Layers.there() && Layers.on(t) ? 2 : 1 : 3}" aria-pressed="${mute}"`)}</div>`;
 	},
 	master() {
 		const d = D(), s = S();
@@ -198,7 +201,7 @@ const Pages = {
 			const b = Math.min(s.bar, Math.ceil(d.len / 16) - 1) * 16;
 			return `<div class="top2">${d.len > 16 ? Array.from({ length: Math.ceil(d.len / 16) }, (_, i) => btn("bar", i, i + 1, s.bar === i ? "on" : "", `Steps ${i * 16 + 1} to ${i * 16 + 16}`)).join("") : ""}${this.lookKey("c")}${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div><div class="fill scroll">${Array.from({ length: 16 }, (_, t) => { const m = d.marks(t); return `<div class="wide">${btn("track", t, `${t + 1} ${esc(d.machine(t))}`, "nm" + (s.tr === t ? " on" : "") + (Mutes.silent(0, t) ? " mute" : ""))}<div class="cs">${Array.from({ length: 16 }, (_, j) => { const i = b + j; return btn("cell", t + "." + i, "", m.trig.has(i) ? "on" : j % 4 === 0 ? "q" : "", `${d.machine(t)} step ${i + 1}`, `data-g="cell" data-s="${i}" aria-pressed="${m.trig.has(i)}"`); }).join("")}</div>${btn("muteT", t, "M", "mu" + (d.muted(t) ? " on" : ""), "Mute " + d.machine(t), `aria-pressed="${d.muted(t)}"`)}</div>`; }).join("")}</div>`;
 		}
-		return `<div class="top2">${this.lookKey("c")}${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div>${this.trackKeys()}<div class="fill row" style="align-items:stretch;gap:10px"><div class="xy" data-g="xy" data-stick="1" style="width:min(34%,280px)"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0V100M0 50H200" stroke="currentColor" stroke-opacity=".25" stroke-width="1"/></svg><span class="dot" style="left:${50 + Stick.x * 42}%;top:${50 - Stick.y * 42}%"></span></div><div class="fill" style="display:flex;flex-direction:column;gap:6px;min-width:0">${this.gridHtml("land")}${this.gridKeys()}</div></div>`;
+		return `<div class="top2">${this.lookKey("c")}${btn("undo", "", ico(K.undo), "c", "Undo")}${this.wideMach()}</div>${this.trackKeys()}<div class="fill row" style="align-items:stretch;gap:10px"><div style="width:min(34%,280px);display:flex;flex-direction:column;gap:6px"><div class="xy fill" data-g="xy" data-stick="1"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0V100M0 50H200" stroke="currentColor" stroke-opacity=".25" stroke-width="1"/></svg><span class="dot" style="left:${50 + Stick.x * 42}%;top:${50 - Stick.y * 42}%"></span></div>${Layers.strip("land")}</div><div class="fill" style="display:flex;flex-direction:column;gap:6px;min-width:0">${this.gridHtml("land")}${this.gridKeys()}</div></div>`;
 	},
 	/* ---- what lies over a page ---- */
 	over() {
@@ -231,7 +234,7 @@ const Pages = {
 		if (U.sheet === "pattern") return this.drawer();
 		if (U.sheet === "beat") return this.beat();
 		if (U.sheet === "machine") return Sounds.html();
-		const d = D(), s = S(), t = s.tr;
+		const d = D(), s = S(), t = U.sheet === "lfoTarget" ? Layers.t : s.tr;
 		let h = "", title = "";
 		if (U.sheet === "ask") {
 			const m = U.ask; title = m.title || (m.message.startsWith("You changed") ? "Save the sounds?" : U.asker.name);
@@ -330,11 +333,11 @@ const Acts = {
 		}
 		if (Beats.undo()) return;
 		const m = mc(); m.floor = Math.min(m.floor || 0, Undos(U.mach)); if (!D().canUndo || Undos(U.mach) <= m.floor) { say("NOTHING TO UNDO"); return; }
-		const w = this.undone(Undos(U.mach)); m.undoing = (m.undoing || 0) + 1; m.send({ op: "undo" }).then(r => { m.undoing--; if (r.ok) say("UNDONE" + w); });
+		const w = this.undone(Undos(U.mach)); m.undoing = (m.undoing || 0) + 1; m.send({ op: "undo" }).then(r => { m.undoing--; if (r.ok) say("UNDONE" + w.toUpperCase()); });
 	},
 	redo() { U.menu = false; if (Beats.redo()) { paint(); return; } const w = this.undone(Undos(U.mach) + 1); mc().send({ op: "redo" }).then(r => { if (r.ok) say(w ? "AGAIN" + w : "REDO"); }); },
 	menu() { U.menu = !U.menu; paint(); }, tabs() { U.tabs = !U.tabs; paint(); }, close() { U.sheet = U.sheet === "value" && U.under || U.sheet === "rowpat" && "row" || (U.sheet === "name" && U.naming ? U.naming.back : ""); U.under = ""; U.naming = null; U.sure = false; paint(); },
-	sheet(v) { U.menu = false; U.noFile = ""; if (v === "machine") Sounds.now = null; U.sheet = v; U.sure = false; paint(); },
+	sheet(v) { U.menu = false; U.noFile = ""; if (v === "machine") { Sounds.now = null; if (Layers.there()) Layers.open(); } U.sheet = v; U.sure = false; paint(); },
 	/* the display: its tempo opens Tempo, its pattern Patterns, its kit Kits */
 	display(v, el, e) { const q = e && e.clientX && [...el.querySelectorAll("[data-d]")].find(x => { const r = x.getBoundingClientRect(); return e.clientX > r.left - 6 && e.clientX < r.right + 6 && e.clientY > r.top - 4 && e.clientY < r.bottom + 4; }); if (q) { U.drawer = q.dataset.d; U.saveAs = false; } Acts.sheet("pattern"); },
 	top(v) { U.from = ""; const T = TOPS, a = T.indexOf(U.top), b = T.indexOf(v), was = U.page; U.top = v; go("", null, was ? "out" : a === b ? null : b > a ? "left" : "right"); },
@@ -343,7 +346,12 @@ const Acts = {
 	page(v) { go(v, v === "sound" && S().sec === "lfo" ? {} : null); },
 	flag(v) { const s = S(); s[v] = !s[v]; if (v === "hex") Pages.size = {}; if (v === "arp" && !s.arp) Arp.stop(); Choices.save(); paint(); say({ roll: s.roll ? "HOLD A PAD TO ROLL" : "ROLL OFF", bend: s.bend ? "PUSH A HELD PAD SIDEWAYS" : "BEND OFF", hex: s.hex ? "HEXAGONS" : "SQUARES", arp: s.arp ? "ARP ON" : "ARP OFF" }[v]); },
 	/* the key is for the fingers. Chords that are written in a pattern stay chords, so a line of single notes can go over them */
-	chord() { const s = S(); s.chord = !s.chord; if (!s.chord && D().hasChords()) { Choices.save(); paint(); say("SINGLE NOTES. WRITTEN CHORDS STAY"); return; } mc().send({ op: "poly", on: s.chord, t: s.tr }).then(r => { if (r.ok) say(!s.chord ? "CHORDS OFF" : (n => n && n < 6 ? `CHORDS OF ${n} ${n === 1 ? "NOTE" : "NOTES"}, THE REST PLAYS ON` : `CHORDS ON TRACK ${s.tr + 1}`)(D().M.polyVoices)); }); Choices.save(); paint(); },
+	chord() {
+		const s = S(); s.chord = !s.chord;
+		/* our own engine plays keys held together as a chord on their track; POLY, which takes the voices of other tracks, only ends here */
+		if (Layers.there()) { Choices.save(); paint(); say(s.chord ? `CHORDS ON TRACK ${s.tr + 1}` : "CHORDS OFF"); if (!s.chord && D().poly && !D().hasChords()) mc().send({ op: "poly", on: false, t: s.tr }); return; }
+	 if (!s.chord && D().hasChords()) { Choices.save(); paint(); say("SINGLE NOTES. WRITTEN CHORDS STAY"); return; } mc().send({ op: "poly", on: s.chord, t: s.tr }).then(r => { if (r.ok) say(!s.chord ? "CHORDS OFF" : (n => n && n < 6 ? `CHORDS OF ${n} ${n === 1 ? "NOTE" : "NOTES"}, THE REST PLAYS ON` : `CHORDS ON TRACK ${s.tr + 1}`)(D().M.polyVoices)); }); Choices.save(); paint();
+	},
 	rate() { const s = S(); s.rate = (s.rate + 1) % RATES.length; Choices.save(); paint(); say(`${isMM() ? "ARP" : "ROLL"} ${RATES[s.rate][0]}`); },
 	oct(v) { const s = S(); s.oct = clamp(s.oct + +v, 0, 7); Choices.save(); paint(); }, root(v) { S().root = +v; Choices.save(); paint(); }, scale(v) { S().scale = v; Pages.size = {}; Choices.save(); paint(); },
 	bar(v) { S().bar = +v; const el = $("#page [data-roll]"); if (el) el.scrollLeft = v * 480; paint(); }, tool(v) { if (v === "swing" && S().tool === v) { Acts.openVal("w"); return; } S().tool = v; paint(); if (v === "swing") say(`SWING ${value("w").get()} %${value("w").get() === 50 ? " IS NONE" : ""}. TAP AGAIN TO SET IT`); }, sec(v) { const s = S(); s.sec = v; s.sel = -1; Choices.save(); paint(); }, fx(v) { S().fx = +v; paint(); },
@@ -357,11 +365,11 @@ const Acts = {
 		for (const i of st) d.lock(s.tr, p, i, clamp(Math.round(f(d.len > 1 ? i / (d.len - 1) : 0) * 127)), g); say("DRAWN");
 	},
 	lfoN(v) { S().lfo = +v; paint(); },
-	lfoWave(v) { const d = D(), s = S(), b = 32 + s.lfo * 8, L = d.d.catalogue.lfo.waves, now = L[d.ix(d.val(s.tr, b + 3), L.length)], name = ["TRI", "SAW", "SQR", "EXP", "RMP", "RND"][+v], want = now === name && L.includes("I" + name) ? "I" + name : name; d.set(s.tr, b + 3, d.raw(L.indexOf(want), L.length), 0); },
-	lfoTrig(v) { const d = D(), s = S(); if (d.mm) d.set(s.tr, 32 + s.lfo * 8 + 2, d.raw(+v, d.d.catalogue.lfo.trigs.length), 0); else mc().send({ op: "lfo", k: d.kit, t: s.tr, field: "update", v: +v }); },
+	lfoWave(v) { const d = D(), s = S(), b = 32 + s.lfo * 8, L = d.d.catalogue.lfo.waves, now = L[d.ix(d.val(Layers.t, b + 3), L.length)], name = ["TRI", "SAW", "SQR", "EXP", "RMP", "RND"][+v], want = now === name && L.includes("I" + name) ? "I" + name : name; d.set(Layers.t, b + 3, d.raw(L.indexOf(want), L.length), 0); },
+	lfoTrig(v) { const d = D(), s = S(); if (d.mm) d.set(Layers.t, 32 + s.lfo * 8 + 2, d.raw(+v, d.d.catalogue.lfo.trigs.length), 0); else mc().send({ op: "lfo", k: d.kit, t: s.tr, field: "update", v: +v }); },
 	lfoShape(v) { mc().send({ op: "lfo", k: D().kit, t: S().tr, field: "shape" + v[0], v: +v.slice(1) }); },
 	lfoTrack(v) { mc().send({ op: "lfo", k: D().kit, t: S().tr, field: "track", v: +v }); }, lfoParam(v) { mc().send({ op: "lfo", k: D().kit, t: S().tr, field: "param", v: +v }); Acts.close(); },
-	lfoPage(v) { const d = D(), s = S(); d.set(s.tr, 32 + s.lfo * 8, d.raw(+v, d.d.catalogue.lfo.pages.length), 0); }, lfoDest(v) { const d = D(), s = S(); d.set(s.tr, 33 + s.lfo * 8, d.raw(+v, 8), 0); Acts.close(); },
+	lfoPage(v) { const d = D(), s = S(); d.set(Layers.t, 32 + s.lfo * 8, d.raw(+v, d.d.catalogue.lfo.pages.length), 0); }, lfoDest(v) { const d = D(), s = S(); d.set(Layers.t, 33 + s.lfo * 8, d.raw(+v, 8), 0); Acts.close(); },
 	axis(v) { const s = S(); s[U.sheet] = +v; s.trail = []; Choices.save(); Acts.close(); },
 	moveRec() { const s = S(), on = recording(); s.rec = !on; Take.watch(); if (!on && !D().playing) transport(true); Take.last = 0; paint(); say(on ? "RECORDING OFF" : "MOVE TO RECORD"); },
 	addNote(v, el, e) { const r = el.getBoundingClientRect(), d = D(), s = S(), st = clamp(Math.floor((e.clientX - r.left) / 30), 0, d.len - 1), n = Pages.TOP - Math.floor((e.clientY - r.top) / 28), old = d.stepAt(s.tr, st), g = mc().gesture(); const chord = s.chord && old && old.n ? [...old.n, n] : [n]; const q = d.notes(s.tr).find(x => x.s === st); if (q && q.off >= 0 && !s.chord) d.setStep(s.tr, q.off, null, g); d.putNote(s.tr, st, chord, q && s.chord ? q.len : 2, g); s.note = { s: st, i: chord.length - 1 }; hearNote(s.tr, n); say(`${noteName(n)} STEP ${st + 1}`); },

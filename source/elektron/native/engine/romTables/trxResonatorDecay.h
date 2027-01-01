@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t trxResonatorDecayCount = 4096;
 	inline constexpr int trxResonatorDecayFirstIndex = -2048;
-	inline constexpr std::array<int32_t, trxResonatorDecayCount> trxResonatorDecay
+	inline FNA_TABLE std::array<int32_t, trxResonatorDecayCount> trxResonatorDecay
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/trxResonatorDecay.inc"

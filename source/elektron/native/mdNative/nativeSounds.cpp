@@ -213,7 +213,7 @@ namespace mdNative
 		// the instruments with two sounds, by group
 		for(auto& p : presets())
 		{
-			l.sounds.push_back({p.name, p.group, p.machines, ed::mmMachine(p.kit.machines[0])->name, l.kits.size(), 0, p.kit.tracks[0].pages[g_mmAmp][g_mmVol]});
+			l.sounds.push_back({p.name, p.group, p.machines, ed::mmMachine(p.kit.machines[0])->name, l.kits.size(), 0, p.kit.tracks[0].pages[g_mmAmp][g_mmVol], p.alone});
 			l.kits.push_back(std::move(p.kit));
 		}
 		return l;

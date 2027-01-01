@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t piModalRadiusCount = 512;
 	inline constexpr int piModalRadiusFirstIndex = 0;
-	inline constexpr std::array<int32_t, piModalRadiusCount> piModalRadius
+	inline FNA_TABLE std::array<int32_t, piModalRadiusCount> piModalRadius
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/piModalRadius.inc"

@@ -225,9 +225,11 @@ namespace md
 	{
 		if(static_cast<CommandKind>(_command.kind) == CommandKind::PatternEdits)
 			return queuePatternEdits(_command);
+		const bool counted = m_click.counting();
 		if(applyClick(m_click, _command, getSamplerate()))
 		{
-			if(static_cast<CommandKind>(_command.kind) == CommandKind::CountIn && !_command.a)
+			// only a count-in's own keys: the page also sends this without one, and RECORD + PLAY of "First hit starts" went with it
+			if(counted && static_cast<CommandKind>(_command.kind) == CommandKind::CountIn && !_command.a)
 				m_panelSequenceNext = m_panelSequenceSize;
 			return true;
 		}

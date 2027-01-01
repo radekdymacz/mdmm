@@ -86,6 +86,8 @@ namespace mdDesk
 		const Telemetry& telemetry() const override { return m_telemetry; }
 		std::string sendSample(uint8_t _slot, const elektronData::MdSampleUpload& _upload) override;
 		void cancelSample() override;
+		bool canEmptySlots() const override { return m_profile.emptySlots; }
+		void emptySlot(uint8_t _slot) override;
 		const SdsSender::Progress& sampleProgress() const override { return m_sds.progress(); }
 		uint64_t audition(const elektronData::AuditionClip& _clip) override { return m_port.audition ? m_port.audition(_clip) : 0; }
 		elektronData::AuditionStatus auditionStatus() const override { return m_port.auditionStatus ? m_port.auditionStatus() : elektronData::AuditionStatus{}; }
@@ -353,6 +355,19 @@ namespace mdDesk
 		int m_reloadsPending = 0;
 		double m_reloadQueuedMs = 0;
 		static constexpr double g_reloadHoldMs = 10000;	// a reload not restored by then holds nothing any more
+		// A kit put into the slot that plays (library: clear, paste, a sound set) goes as its dump and LOAD KIT. OS 1.63 can
+		// lose that load while it still loads the kit for the command before: the slot has the new kit, the old one
+		// plays on. Memory says so; then LOAD KIT goes again (pumpKitPut).
+		struct KitPut
+		{
+			elektronData::MdKit before, after;
+			double atMs = 0;
+			int again = 0;
+		};
+		std::optional<KitPut> m_kitPut;
+		unsigned m_kitPuts = 0;		// counts them: a restore asked for before one is not for the kit after it
+		static constexpr double g_kitPutMs = 600;	// memory shows a loaded kit well before this
+		void pumpKitPut(double _now);
 		static constexpr double g_songReloadQuietMs = 300;
 		static constexpr double g_recordWaitMs = 3000;	// B-101: REC waits at most this long for a pattern push
 		// liveErase: the page says the key is still held every 250 ms; without word for this long the keys are let go

@@ -10,7 +10,7 @@
 namespace fna::romTables
 {
 	inline constexpr uint32_t mmFilterRomBase = 0x141a98;
-	inline constexpr std::array<int32_t, 11822> mmFilterRom
+	inline FNA_TABLE std::array<int32_t, 11822> mmFilterRom
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmFilterRom.inc"

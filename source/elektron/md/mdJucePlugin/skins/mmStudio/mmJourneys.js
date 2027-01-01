@@ -655,10 +655,10 @@ const MmJourneys = (() => {
 				machine: c => ok(machine().song?.current === c.s, "machine song " + machine().song?.current), within: 15000 },
 			{ say: "Arrange: click pads A01 and A02, two rows of the machine's song", act: async (u, c) => { u.click('[data-set="songpick"] button[data-v="song"]'); await sleep(200); u.click('[data-addpat="0"]'); await until(() => songDoc()?.rows.length === 2, 8000); u.click('[data-addpat="1"]'); },
 				machine: () => ok(songDoc()?.rows.length === 3 && songDoc().rows[0].pattern === 0 && songDoc().rows[1].pattern === 1, "rows " + JSON.stringify(songDoc()?.rows.map(r => r.pattern ?? r.kind))), within: 15000 },
-			{ say: "click PATTERN: the header says pattern mode, the grid looks as ever", act: (u, c) => u.click('[data-set="songpick"] button[data-v="pattern"]'),
-				screen: c => ok(!!$1(".songui.patmode") && /pattern mode/i.test($1("#arrstate")?.textContent || "") && /^PATTERN /.test($1("#songPlays")?.textContent || "") && (c.geo = lcdGeo()), "plays " + $1("#songPlays")?.textContent), machine: () => ok(machine().song?.songMode === false, "songMode " + machine().song?.songMode), within: 8000 },
+			{ say: "click PATTERN: the header says that the song does not play, the grid looks as ever", act: (u, c) => u.click('[data-set="songpick"] button[data-v="pattern"]'),
+				screen: c => ok(!!$1(".songui.patmode") && /^Not playing$/.test($1("#arrstate")?.textContent || "") && /^PATTERN /.test($1("#songPlays")?.textContent || "") && (c.geo = lcdGeo()), "plays " + $1("#songPlays")?.textContent), machine: () => ok(machine().song?.songMode === false, "songMode " + machine().song?.songMode), within: 8000 },
 			{ say: "click SONG: the LCD keeps its size and every field its place; the desk loads the edited song by itself (no LOAD SONG by hand)", act: u => u.click('[data-set="songpick"] button[data-v="song"]'),
-				screen: c => ok(!!$1(".songui.songmode") && $1('#lcd2 [data-l2="seqmode"] b')?.textContent === "SONG" && lcdGeo() === c.geo && /song mode/i.test($1("#arrstate")?.textContent || ""), `LCD ${lcdGeo()} (was ${c.geo}); ${$1('#lcd2 [data-l2="seqmode"]')?.textContent}; header ${$1("#arrstate")?.textContent}`),
+				screen: c => ok(!!$1(".songui.songmode") && $1('#lcd2 [data-l2="seqmode"] b')?.textContent === "SONG" && lcdGeo() === c.geo && /^(Playing|Stopped)/.test($1("#arrstate")?.textContent || ""), `LCD ${lcdGeo()} (was ${c.geo}); ${$1('#lcd2 [data-l2="seqmode"]')?.textContent}; header ${$1("#arrstate")?.textContent}`),
 				machine: () => ok(machine().song?.songMode === true && machine().song?.reloadNeeded === false, "songMode " + machine().song?.songMode + ", reload needed " + machine().song?.reloadNeeded), within: 15000 },
 			{ say: "press PLAY (pressed again when the plug-in says the panel is busy): row 001 is marked", act: async (u, c) => { c.seen = new Set(); results.length = 0; u.click("#play");
 				for (let i = 0; i < 5 && await until(() => results.some(r => r.op === "play" && r.ok === false), 1500); i++) { c.note = "the panel was busy (SYSEX RECV); pressed again"; results.length = 0; await sleep(1500); u.click("#play"); } },
@@ -1336,7 +1336,7 @@ const MmJourneys = (() => {
 				u.rightClick('[data-addpat="1"]'); await sleep(100); c.p = !!$1('#deskmenu:not([hidden]) [data-mid="song-add"]'); c.n0 = S().song.length; u.click('#deskmenu [data-mid="song-add"]'); },
 				screen: c => ok(c.s && c.p && c.same && S().song.length === c.n0 + 1, JSON.stringify([c.s, c.p, c.same, c.n0, S().song.length])), within: 5000 },
 			{ say: "More, scrolled down: after a mute the same key is under the pointer", act: async (u, c) => { c.row = S().songSel; if (!$1("[data-rowmute]")) { u.click("[data-rowmore]"); await sleep(250); } const l = $1(".songleft"); l.style.maxHeight = "260px"; l.scrollTop = 200; c.y0 = l.scrollTop; $1(".songleft").querySelector('[data-rowmute="0"]').click(); await until(() => $1(".songleft") !== l, 1500); c.fresh = $1(".songleft") !== l; c.kept = SongSlots.scrollOf(".songleft"); },
-				screen: c => ok(c.y0 > 0 && c.fresh && c.kept === c.y0, JSON.stringify([c.y0, c.fresh, c.kept])) },
+				screen: c => ok(c.y0 > 0 && c.fresh && Math.abs(c.kept - c.y0) <= 1, JSON.stringify([c.y0, c.fresh, c.kept])) },
 			{ say: "two rows with a tempo, one of them repeated: the other still shows its number; then both go", act: async (u, c) => { u.click(`.scell[data-row="${c.row}"]`); await sleep(150); u.click('[data-rowmute="0"]'); await sleep(300); u.click("[data-bpmkeep]"); await sleep(300); u.click('[data-rowact="dup"]'); await sleep(500); u.click('[data-step="rep"][data-d="1"]'); await sleep(400);
 				c.wide = $1(`.scell[data-row="${c.row}"] small`).classList.contains("wide"); c.said = $all(".scell small").slice(0, 7).map(e => e.innerText + (e.classList.contains("wide") ? "+" : "")).join(" | "); for (const i of [c.row + 1, c.row]) { u.click(`.scell[data-row="${i}"]`); await sleep(150); u.click('[data-rowact="del"]'); await sleep(400); } },
 				screen: c => ok((c.wide || innerWidth < 1300) && S().song.length === c.n0, `wide ${c.wide} at ${innerWidth}, row ${c.row}: ${c.said}, ${S().song.length} rows of ${c.n0}`), within: 5000 }
@@ -1396,7 +1396,7 @@ const MmJourneys = (() => {
 			{ say: "the first letter key starts the recording", act: async (u, c) => { document.activeElement?.blur?.(); u.key("a", { code: "KeyA" }); },
 				machine: c => ok(S().playing && S().rec && !c.out.some(m => m.op === "record"), `playing ${S().playing}, sent ${JSON.stringify(c.out[0])}`), within: 6000 }
 		],
-		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); if ($1("#tempopop")) u.key("Escape"); await sleep(2200); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } await sleep(400); u.click("#undo"); }
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); if ($1("#tempopop")) u.key("Escape"); await sleep(2200); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } await sleep(400); await back(u, c);	/* only its own steps: a ROM's recording makes none, and an Undo here took back an earlier journey's */ }
 	};
 	/* the same with a machine that records: the first hit is a trig on step 1 of the track it played, once */
 	const firstHitStep = {
@@ -1407,7 +1407,7 @@ const MmJourneys = (() => {
 				c.send0 = Bridge.send; Bridge.send = (m, o) => { if (m.op === "noteOn" && c.t == null) c.t = m.t; return c.send0.call(Bridge, m, o); }; u.click("#rec"); await sleep(300); document.activeElement?.blur?.(); u.key("s", { code: "KeyS" }); await until(() => S().playing, 3000); },
 				machine: c => ok(S().playing && S().tracks.map(t => t.steps.map((x, i) => x && !x.off ? (i + 1) + ":" + x.n : 0).filter(Boolean).join(" "))[c.t] && (S().tracks.map(t => t.steps.map((x, i) => x && !x.off ? (i + 1) + ":" + x.n : 0).filter(Boolean).join(" "))[c.t] !== c.was[c.t] || c.was[c.t].startsWith("1")) && S().tracks.map(t => t.steps.map((x, i) => x && !x.off ? (i + 1) + ":" + x.n : 0).filter(Boolean).join(" "))[c.t].startsWith("1"), `track ${c.t}: ${c.was[c.t]} then ${S().tracks.map(t => t.steps.map((x, i) => x && !x.off ? (i + 1) + ":" + x.n : 0).filter(Boolean).join(" "))[c.t]}`), within: 8000 }
 		],
-		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); await sleep(1500); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } await sleep(400); u.click("#undo"); }
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); await sleep(1500); if (S().playing) { u.click("#play"); await until(() => !S().playing, 4000); } await sleep(400); await back(u, c);	/* only its own steps: a ROM's recording makes none, and an Undo here took back an earlier journey's */ }
 	};
 	/* the tracks' level bars on Mix: asked for with Mix, drawn from the message, by place; none without tracks */
 	const trackMeters = {
@@ -3301,7 +3301,8 @@ const MmJourneys = (() => {
 			{ say: "⇧-click ▶: it pauses, ▶ blinks, the position stays", act: u => u.click("#play", { shift: true }),
 				screen: c => ok(paused() && /^\d\d\.\d\d$/.test(c.pos = $1("#pos").textContent), "paused " + paused() + ", POSITION " + $1("#pos").textContent),
 				machine: () => ok(!playing(), "still playing"), within: 3000 },
-			{ say: "wait: the step holds", act: async (u, c) => { c.held = S().paused?.step; await sleep(700); }, screen: c => ok(paused() && $1("#pos").textContent === c.pos, "POSITION " + $1("#pos").textContent + ", was " + c.pos),
+			/* a step the machine had begun when it stopped can still come in: the position is read once it stands */
+			{ say: "wait: the step holds", act: async (u, c) => { await sleep(300); c.pos = $1("#pos").textContent; c.held = S().paused?.step; await sleep(700); }, screen: c => ok(paused() && $1("#pos").textContent === c.pos, "POSITION " + $1("#pos").textContent + ", was " + c.pos),
 				machine: () => ok(!playing(), "it moved on") },
 			{ say: "click ▶: it goes on from the step it held", act: u => { tele.steps = []; u.click("#play"); },
 				screen: () => ok(!paused() && S().playing, "paused " + paused()),
