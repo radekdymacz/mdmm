@@ -76,7 +76,7 @@ function graph(kind, v, n = [], fine = 72) {
 	case "claps": { const w = .05 + .07 * p(1); curve(u => { let s = 0; for (let i = 0; i < 4; i++) if (u > i * w) s = Math.max(s, Math.exp(-(u - i * w) * (i === 3 ? 5 : 26))); return .05 + .88 * s; }); dot(3 * w, .93, 1, 0); break; }
 	case "trem": curve(u => .5 + .44 * (.1 + .9 * p(0)) * Math.sin(u * tau * (1 + 7 * p(1)))); dot(.12 + .76 * p(1), .5 + .4 * p(0), v.length > 1 ? 1 : 0, 0); break;
 	case "sample": { const a = p(0), b = p(1); for (let i = 0; i < 60; i++) { const x = (i + .5) / 60, h = (.1 + .38 * roughly(i)) * Math.exp(-(i % 15) / 7) * (x >= Math.min(a, b) && x <= Math.max(a, b) ? 1 : .25); L(x, .5 - h, 1); L(x, .5 + h); } dot(a, .5, 0); dot(b, .5, 1); break; }
-	default: curve(() => .1 + .8 * p(0)); dot(.5, .1 + .8 * p(0), undefined, 0);
+	default: L(0, .06, 1); L(1, .94); dot(p(0), .06 + .88 * p(0), 0, 0);	/* one value: where it stands between low and high */
 	}
 	return { d, pts };
 }

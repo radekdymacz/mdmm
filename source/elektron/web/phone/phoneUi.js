@@ -193,9 +193,29 @@ function live(again) {
 		const held = new Set(Touch.held()), now = new Set(st >= 0 && !Mutes.silent(1, s.tr) ? d.notes(s.tr).filter(n => st >= n.s && st < n.s + n.len).map(n => n.n) : []);
 		for (const e of $$("#page .cell, #over .cell")) { const n = +e.dataset.n, on = held.has(n); e.classList.toggle("on", on); e.classList.toggle("echo", !on && now.has(n)); }
 	}
+	follow(st);
 	for (const e of $$('#page [data-a="bar"]')) e.classList.toggle("runs", st >= 0 && +e.dataset.v === st >> 4);
 	const strip = d.songMode && d.playing && d.d.telemetry && $("#page .strip"); if (strip && +strip.dataset.row !== d.d.telemetry.songRow) paint();
 	if (d.songMode) for (const e of $$("#page [data-row-now]")) e.classList.toggle("now", !!d.d.telemetry && d.playing && +e.dataset.rowNow === d.d.telemetry.songRow);
+}
+/* Sound while it plays: a locked value shows the playing step's, as long as it is heard (to the track's next hit), then its own again.
+   A value under a finger shows its own: that is what the finger changes */
+function follow(st) {
+	const d = D(), els = U.top === "sound" && !U.page && S().at < 0 ? $$('#page .ln[data-v^="p."]') : []; if (!els.length || !d.ready) return;
+	const t = S().tr, l = d.locks(t), on = d.marks(t).trig, any = s => on.has(s) || d.mm && [...l.values()].some(x => x.has(s)); let s = Mutes.silent(U.mach, t) ? -1 : st;
+	while (s >= 0 && !any(s)) s--;
+	const fingers = [...Touch.by.values()], held = new Set(fingers.filter(q => q.kind === "val").map(q => q.p.id)), drawn = fingers.some(q => q.kind === "curve");
+	const shown = id => { const [, a, b] = id.split(".").map(Number); return s < 0 || a !== t || drawn || held.has(id) || !l.has(b) ? null : l.get(b).get(s) ?? null; };
+	let turned = false;
+	for (const e of els) {
+		const x = shown(e.dataset.v); if (x == null && !e._lk) continue;
+		const v = value(e.dataset.v), y = x ?? v.get(), f = v.fmt(y), n = e.querySelector(".v"); e._lk = x != null; turned = true;
+		if (n.textContent !== f) n.textContent = f;
+		e.querySelector(".br u").style.cssText = lineBar(v, y);
+	}
+	const c = turned && Pages.curveNow, box = c && $('#page [data-g="curve"]'); if (!box) return;
+	const v = c.ids.map(value), g = graph(c.ed, v.map((x, i) => shown(c.ids[i]) ?? x.get()), v.map(x => x.name.split(" ").pop())), pts = box.querySelectorAll(".pt");
+	box.querySelector("path").setAttribute("d", g.d); g.pts.forEach((p, i) => { if (pts[i]) pts[i].style.cssText = `left:${p.x.toFixed(1)}%;top:${p.y.toFixed(1)}%`; });
 }
 /* m.beat: when a step began, as a clock that runs evenly. The news of a step comes some ms late, never early: an early one counts more */
 function beat(m, d, st) {
@@ -518,6 +538,7 @@ const Arp = {
 };
 /* everything held is let go: another page, another machine */
 function quiet() {
+	clearTimeout(Peek.late);
 	for (const p of Touch.pads.values()) clearInterval(p.timer);
 	for (const p of Touch.grid.values()) for (const n of p.notes) D().noteOff(p.t, n);
 	Arp.stop(); Bend.end(); clearInterval(Touch.xyTimer); clearTimeout(Touch.stepTimer);
@@ -562,13 +583,18 @@ function value(id) {
 function pad(id, o = {}) {
 	const v = value(id), x = v.get(), lo = v.min ?? 0, hi = v.max ?? 127, u = (x - lo) / (hi - lo) * 100, f = v.fmt(x);
 	const fill = v.signed ? `bottom:${Math.min(50, u).toFixed(1)}%;height:${Math.max(1.6, Math.abs(u - 50)).toFixed(1)}%` : `bottom:0;height:${u.toFixed(1)}%`;
-	return `<button type="button" class="val t ${o.cls || ""}${o.sel ? " sel" : ""}${o.grey ? " grey" : ""}" data-g="val" data-v="${id}"${o.s != null ? ` data-s="${o.s}"` : ""}${o.tap ? ` data-tap="${o.tap}"` : ""} ${o.attr || ""} aria-label="${esc((o.n || v.name) + " " + f)}"><span class="f" style="${fill}"></span><span class="n">${o.html || esc(o.n ?? v.name)}</span>${o.curve ? `<span class="cu">${line(o.curve, 1.6)}</span>` : ""}<span class="v${f.length > 5 ? " long" : ""}">${o.blank ? "" : o.v || esc(f)}</span>${o.mt != null ? `<i class="mt" data-mt="${o.mt}" aria-hidden="true"></i>` : ""}</button>`;
+	/* a lock's number never lies across the edge of the fill: above a low one, inside a high one */
+	const inside = o.tap === "lock" && !o.grey && !v.signed && u > 42, clear = v.signed ? u < 50 ? "bottom:calc(50% + 6px)" : "bottom:calc(50% - 26px)" : inside ? "" : `bottom:calc(${u.toFixed(1)}% + 6px)`;
+	return `<button type="button" class="val t ${inside ? "hi " : ""}${o.cls || ""}${o.sel ? " sel" : ""}${o.grey ? " grey" : ""}" data-g="val" data-v="${id}"${o.s != null ? ` data-s="${o.s}"` : ""}${o.tap ? ` data-tap="${o.tap}"` : ""} ${o.attr || ""} aria-label="${esc((o.n || v.name) + " " + f)}"><span class="f" style="${fill}"></span><span class="n">${o.html || esc(o.n ?? v.name)}</span>${o.curve ? `<span class="cu">${line(o.curve, 1.6)}</span>` : ""}<span class="v${f.length > 5 ? " long" : ""}"${o.tap === "lock" ? ` style="${clear}"` : ""}>${o.blank ? "" : o.v || esc(f)}</span>${o.mt != null ? `<i class="mt" data-mt="${o.mt}" aria-hidden="true"></i>` : ""}</button>`;
 }
 
+function lineBar(v, x) {
+	const lo = v.min ?? 0, u = clamp((x - lo) / ((v.max ?? 127) - lo) * 100, 0, 100);
+	return v.signed ? `left:${Math.min(50, u).toFixed(1)}%;width:${Math.max(1.5, Math.abs(u - 50)).toFixed(1)}%` : `width:${u.toFixed(1)}%`;
+}
 /* a value as a line: its name, its number and how far it goes, dragged sideways or up. o as pad's; tag: a mark before the name */
 function ln(id, o = {}) {
-	const v = value(id), x = v.get(), lo = v.min ?? 0, hi = v.max ?? 127, u = clamp((x - lo) / (hi - lo) * 100, 0, 100), f = v.fmt(x);
-	const bar = v.signed ? `left:${Math.min(50, u).toFixed(1)}%;width:${Math.max(1.5, Math.abs(u - 50)).toFixed(1)}%` : `width:${u.toFixed(1)}%`;
+	const v = value(id), x = v.get(), f = v.fmt(x), bar = lineBar(v, x);
 	return `<button type="button" class="ln t ${o.cls || ""}${o.sel ? " sel" : ""}${o.grey ? " grey" : ""}" data-g="val" data-v="${id}"${o.tap ? ` data-tap="${o.tap}"` : ""} ${o.attr || ""} aria-label="${esc((o.n || v.name) + " " + f)}"><span class="n">${o.tag || ""}${esc(o.n ?? words(v.full || v.name))}</span><em class="v">${o.v || esc(f)}</em><i class="br"><u style="${bar}"></u>${o.mt ? `<b class="mt" data-mt="${o.mt}" aria-hidden="true"></b>` : ""}</i></button>`;
 }
 /* the full names, as long as half a phone is wide */
@@ -683,7 +709,7 @@ const G = {
 			p.last = x; p.v.set(x, p.g);
 			const two = this.fingers.filter(q => q !== p && q.last != null);	/* another finger on another value */
 			say(two.length ? [...two, p].slice(-2).map(q => `${q.v.name} ${q.v.fmt(q.last)}`).join("  ") : `${this.says(p.v, p.id)} ${p.v.fmt(x)}`, true);
-			if (p.id[0] === "k" && U.top === "seq") hear(+p.id.split(".")[1]);
+			if (p.id[0] === "k") Peek.hear(p.id, x);
 		},
 		/* recording: the drag is heard at once and becomes a lock on every step that passes; the sound itself stays */
 		write(p, x) {
@@ -695,8 +721,8 @@ const G = {
 		up(e, p) {
 			p.el.classList.remove("hold2"); clearInterval(p.every);
 			if (p.rec) { D().live(p.rec.t, p.rec.pid, p.from); Lcd.letGo(); return; }
-			if (p.g) { Lcd.letGo(); return; }
-			if (p.el.dataset.tap === "lock") { const [, t, pid, s] = p.id.split(".").map(Number), d = D(); if (p.v.locked) { d.lock(t, pid, s, null); say(`STEP ${s + 1} LOCK OFF`); } else { d.lock(t, pid, s, p.v.get()); say(`${p.v.name} ${p.v.fmt(p.v.get())}`); hear(t); } return; }
+			if (p.g) { Lcd.letGo(); if (p.id[0] === "p" && U.top === "sound") hear(+p.id.split(".")[1] % 24); return; }
+			if (p.el.dataset.tap === "lock") { const [, t, pid, s] = p.id.split(".").map(Number), d = D(); if (p.v.locked) { d.lock(t, pid, s, null); say(`STEP ${s + 1} LOCK OFF`); } else { d.lock(t, pid, s, p.v.get()); say(`${p.v.name} ${p.v.fmt(p.v.get())}`); Peek.hear(p.id, p.v.get()); } return; }
 			if (p.el.dataset.tap === "none") { Lcd.letGo(); return; }
 			if (p.el.dataset.tap === "level") { Lcd.letGo(); if (this.fingers.length) return; const r = p.el.getBoundingClientRect(), x = e.clientX - r.left, [i, t] = [+p.id[0], +p.id.slice(4)]; if (x < 30) Mutes.mark(i, t); else if (x > r.width - 56) Acts.openVal(p.id); else { Tracks.choose(i, t); Acts.page("chan"); } return; }
 			Lcd.letGo(); if (this.fingers.length) return; Acts.openVal(p.id);
@@ -707,15 +733,15 @@ const G = {
 		down(e, el) {
 			const c = Pages.curveNow; if (!c || !c.pts.length) return null;
 			const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top - 22) / (r.height - 22) * 100;
-			const pt = c.pts.reduce((a, b) => Math.hypot(b.x - x, (b.y - y) * .5) < Math.hypot(a.x - x, (a.y - y) * .5) ? b : a), vx = pt.kx == null ? null : value(c.ids[pt.kx]), vy = pt.ky == null ? null : value(c.ids[pt.ky]);
-			return { vx, vy, x: e.clientX, y: e.clientY, x0: vx && vx.get(), y0: vy && vy.get(), g: 0 };
+			const pt = c.pts.reduce((a, b) => Math.hypot(b.x - x, (b.y - y) * .5) < Math.hypot(a.x - x, (a.y - y) * .5) ? b : a), vx = pt.kx == null ? null : value(c.ids[pt.kx]), vy = pt.ky == null ? null : value(c.ids[pt.ky]), one = pt.ky != null && pt.kx === pt.ky;	/* one value: sideways and up */
+			return { vx: one ? null : vx, vy, one: one ? 127 / r.width : 0, x: e.clientX, y: e.clientY, x0: vx && vx.get(), y0: vy && vy.get(), g: 0 };
 		},
 		move(e, p) {
 			const dx = e.clientX - p.x, dy = p.y - e.clientY;
 			if (!p.g) { if (Math.hypot(dx, dy) < 5) return; p.g = mc().gesture(); }
 			const t = [];
 			if (p.vx && p.vx !== p.vy) { const v = clamp(Math.round(p.x0 + dx * .5)); p.vx.set(v, p.g); t.push(`${p.vx.name} ${p.vx.fmt(v)}`); }
-			if (p.vy) { const v = clamp(Math.round(p.y0 + dy * .9)); p.vy.set(v, p.g); t.push(`${p.vy.name} ${p.vy.fmt(v)}`); }
+			if (p.vy) { const v = clamp(Math.round(p.y0 + dx * p.one + dy * .9)); p.vy.set(v, p.g); t.push(`${p.vy.name} ${p.vy.fmt(v)}`); }
 			say(t.join("  "), true);
 		},
 		up(e, p) { Lcd.letGo(); if (p.g && U.top === "sound" && !D().playing) hear(S().tr); }
@@ -838,6 +864,19 @@ function hear(t, now) {
 	heardAt = performance.now(); const n = 12 * (S().oct + 1) + S().root, go = () => { d.noteOn(t, .85, n); if (d.mm) setTimeout(() => d.noteOff(t, n), 180); };
 	if (now) go(); else setTimeout(go, 25);
 }
+/* one step as the pattern will play it, with all its locks, while nothing plays: the values go with the hit (MdOwnHit, MmOwn::Hit),
+   the track keeps its own. v: the value under the finger, which the pattern may not have yet */
+const Peek = {
+	late: 0,
+	hear(id, v) {
+		const [, t, pid, s] = id.split(".").map(Number), d = D(); clearTimeout(this.late);
+		if (d.playing || t > 15) { hear(t); return; }
+		if (performance.now() - heardAt < 90) { const m = U.mach; this.late = setTimeout(() => { if (U.mach === m) this.hear(id, v); }, 95); return; }	/* the last value of a drag is always heard */
+		const at = new Map([...d.locks(t)].filter(([, l]) => l.has(s)).map(([p, l]) => [p, l.get(s)])); at.set(pid, v);
+		mc().midi(0xf0, 0x7d, 0x4d, ...(d.mm ? [0x4d, 12, t < 6 ? t : t + 6, ...[...at].flatMap(([p, x]) => [p >> 3, p & 7, x])] : [0x44, 2, t, ...[...at].flat()]), 0xf7);
+		hear(t, true);
+	}
+};
 function hearNote(t, n) { const d = D(); if (d.playing) return; d.noteOn(t, .85, n); setTimeout(() => d.noteOff(t, n), 180); }
 const noteName = n => (isFlat(S().root, S().scale) ? NOTE_FLAT : NOTE)[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
 

@@ -137,6 +137,11 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - Every value is a line (`ln`): drag it sideways or up and down, tap for the exact number; locks, steps and the arpeggio's notes are pads
   that fill (`pad`). The chord key uses the Monomachine's POLY mode:
   a chord's notes play on tracks that have none in the pattern, up to `polyVoices` of them, and the others play on.
+- Locks: the row above the grid names the value the steps change (`Pages.lanes`: the usual ones, a dot on those with locks; All opens every
+  value and the shapes). A step dragged while nothing plays is heard as the pattern will play it (`Peek`, phoneUi.js): the
+  step's values go to the engine with the hit (`MdOwnHit`, `MmOwn::Hit`), so the track itself keeps its own. While it plays, the Sound page shows the
+  playing step's locked values (`follow`) until the track's next hit. After STOP the first hit by hand has the track's own values: the
+  engine keeps a step's locks until the next trig, and that is the one (`m_stepValues` in both machines).
 - Four places at the bottom: **Sequencer** (the start: steps, or notes of a synth; Locks; Pads, which are the note grid of a synth),
   **Sound** (its name opens the sounds; with record on, a drag while playing writes locks), **Mix** (levels and mutes of all tracks;
   a line's picture mutes, its name opens the channel) and **Song** (the song's rows, or patterns). A tap on the display opens the

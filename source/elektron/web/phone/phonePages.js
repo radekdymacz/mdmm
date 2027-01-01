@@ -16,7 +16,6 @@ const Pages = {
 		if (U.top === "song") return (U.song === "rows" ? name(Song.name(), `${(n => n ? n + (n === 1 ? " part" : " parts") : "Empty")(d.rows.filter(r => r.kind === "pattern").length)}${Song.name() === "Song " + (d.songSlot + 1) ? "" : `, song ${d.songSlot + 1}`}`, 'data-a="sheet" data-v="songs"', `${Song.name()}, open another song`) : name("Patterns", "Bank " + "ABCDEFGH"[this.bank()])) + it;
 		const t = s.tr, title = d.title(t);
 		if (U.top === "sound" && s.at >= 0) return name(`Step ${s.at + 1}`, `${title}, this step`) + btn("at", -1, "Done", "q ink", "Back to the whole sound") + it;
-		if (U.top === "seq" && s.view === "locks") { const p = this.laneNow(), more = [...d.locks(t)].filter(([x, l]) => x !== p && l.size).length; return name(words(d.full(t, p)), `Locks of ${title}${more ? `, ${more} more` : ""}`, 'data-a="page" data-v="pick"', `${d.full(t, p)}, choose what to lock`) + it; }
 		const two = d.mm && Layers.there(), side = two && U.top === "sound" ? Layers.side : "", l = two ? Layers.label(side) : null, n = l ? nice(l.name) : title;
 		return name(n, d.machine(side === "b" ? 16 + t : t), 'data-a="sheet" data-v="machine"', `${n}, choose a sound`, l && l.changed ? '<i class="ud" role="img" aria-label="changed"></i>' : "")
 			+ (U.top === "sound" ? btn(two ? side ? "soundAny" : "soundNew" : "random", "", ico(K.dice, 20, 1.6), "ib c di", two ? side ? "Any sound for " + side.toUpperCase() : "A new sound nobody has heard" : "Random values") : "") + it;
@@ -66,7 +65,7 @@ const Pages = {
 	seq() {
 		const d = D(), s = S(); if (s.hold >= d.len) s.hold = -1;
 		if (s.view === "pads") return this.trackKeys() + this.play();
-		return this.trackKeys() + (s.view === "locks" ? this.locks() + this.mode(this.dots()) : d.mm ? this.notes() : this.steps() + (s.hold >= 0 && !U.grip ? this.tools() : this.mode(this.dots())));
+		return this.trackKeys() + (s.view === "locks" ? this.lanes() + this.locks() + this.mode(this.dots()) : d.mm ? this.notes() : this.steps() + (s.hold >= 0 && !U.grip ? this.tools() : this.mode(this.dots())));
 	},
 	/* the bars of a longer pattern, small, marked where the track has something */
 	dots() {
@@ -99,10 +98,16 @@ const Pages = {
 		return `<div class="rw fix tl">${kinds.map(([k, n]) => { const o = m[k].has(s.at) && (k === "trig" || k === "off" || on); return btn("mark", k, n, "q" + (o ? " lit" : ""), n, `aria-pressed="${o}"`); }).join("")}</div>`;
 	},
 	/* ---- Locks ---- */
-	laneNow() { const d = D(), s = S(), l = d.locks(s.tr), all = d.all(s.tr); if (s.lane < 0 || !all.includes(s.lane)) s.lane = [...l.keys()].find(p => all.includes(p)) ?? (d.mm ? 16 : 12); return s.lane; },
+	laneNow() { const d = D(), s = S(), l = d.locks(s.tr), all = d.all(s.tr); if (s.lane < 0 || !all.includes(s.lane)) s.lane = [...l.keys()].find(p => all.includes(p)) ?? (d.mm ? 16 : all.includes(0) ? 0 : 12); return s.lane; },
+	/* which value the grid below changes, with the usual ones to tap; a dot: this track has locks of it. Then what a step does */
+	lanes() {
+		const d = D(), s = S(), t = s.tr, p = this.laneNow(), all = d.all(t), l = d.locks(t), has = x => l.has(x) && l.get(x).size, main = (d.mm ? [16, 17, 10, 13, 28, 0] : /^R[OA]M-/.test(d.machine(t)) ? [0, 4, 5, 12, 13, 17, 6] : [0, 1, 12, 13, 17, 19, 20]).filter(x => all.includes(x));
+		const ids = [...main, ...all.filter(x => !main.includes(x) && (has(x) || x === p))], n = words(d.full(t, p)), hits = d.mm || [...d.marks(t).trig].some(x => x >> 4 === s.bar);
+		return `<div class="lan fix"><div class="rw"><div class="hs row fill" data-at="on" data-at1="${t}.${p}" data-k="lan">${ids.map(x => btn("laneTo", x, esc(words(d.full(t, x))) + (has(x) ? "<i></i>" : ""), "chip" + (x === p ? " on" : ""), `${d.full(t, x)}${has(x) ? ", has locks" : ""}`, `data-k="${x}" aria-pressed="${x === p}"`)).join("")}</div>${btn("page", "pick", "All", "q", "All values, and shapes to draw")}</div><p>${hits ? `Drag a step to give it its own <b>${esc(n)}</b>` : "No hits here yet. Add some in Steps first"}</p></div>`;
+	},
 	locks() {
 		const d = D(), s = S(), p = this.laneNow(), m = d.marks(s.tr), lane = d.locks(s.tr).get(p) || new Map(); if (s.bar >= Math.ceil(d.len / 16)) s.bar = 0;
-		return `<div class="fill g4 g4x4 lks">${Array.from({ length: 16 }, (_, j) => { const i = s.bar * 16 + j, on = lane.has(i), ok = i < d.len && (d.mm || m.trig.has(i)); return pad(`k.${s.tr}.${p}.${i}`, { n: j % 4 ? "" : String(i + 1), grey: !on, cls: (on && lane.get(i) > 24 ? "hi " : "") + (ok ? "" : "no") + (i >= d.len ? " out" : "") + (m.trig.has(i) ? " tg" : ""), s: i, tap: "lock" }); }).join("")}</div>`;
+		return `<div class="fill g4 g4x4 lks">${Array.from({ length: 16 }, (_, j) => { const i = s.bar * 16 + j, on = lane.has(i), ok = i < d.len && (d.mm || m.trig.has(i)); return pad(`k.${s.tr}.${p}.${i}`, { n: j % 4 ? "" : String(i + 1), grey: !on, cls: (ok ? "" : "no") + (i >= d.len ? " out" : "") + (m.trig.has(i) ? " tg" : ""), s: i, tap: "lock" }); }).join("")}</div>`;
 	},
 	/* what to lock: what is locked already, a shape for the chosen value, then every value */
 	pick() {
@@ -113,7 +118,7 @@ const Pages = {
 	/* ---- Sound ---- */
 	curve(title, ed, ids, right = "") {
 		const v = ids.map(value), g = graph(ed, v.map(x => x.get()), v.map(x => x.name.split(" ").pop()));
-		this.curveNow = { ids, pts: g.pts };
+		this.curveNow = { ids, ed, pts: g.pts };
 		return `<div class="curve t" data-g="curve" role="img" aria-label="${esc(title)}, drag to shape">${line(g.d, 3)}<span class="nm">${esc(title)}</span><span class="pts">${g.pts.map(p => `<span class="pt" style="left:${p.x.toFixed(1)}%;top:${p.y.toFixed(1)}%"></span>`).join("")}</span>${right}</div>`;
 	},
 	sound() {
@@ -352,7 +357,7 @@ const Acts = {
 	},
 	toolDone() { const s = S(); s.hold = -1; s.also = []; s.note = null; paint(); }, sec(v) { const s = S(); s.sec = v; s.sel = -1; Choices.save(); paint(); }, fx(v) { U.ms[0].fx = +v; paint(); },
 	mark(v) { const d = D(), s = S(), g = mc().gesture(); if (v === "off") { const on = d.marks(s.tr).off.has(s.at); d.setStep(s.tr, s.at, on ? null : { off: true }, g); return; } if (d.mm && v === "trig") { const on = d.marks(s.tr).trig.has(s.at); if (on) d.setStep(s.tr, s.at, null, g); else d.setStep(s.tr, s.at, { n: [12 * (s.oct + 1) + s.root], a: true, f: true, l: true }, g); return; } toggleMark(v, s.tr, s.at, g); },
-	lane(v) { Acts.pickLane(v); }, pickLane(v) { go("", { lane: +v, view: "locks" }); say("NOW DRAG A STEP"); },
+	lane(v) { Acts.pickLane(v); }, laneTo(v) { S().lane = +v; paint(); }, pickLane(v) { go("", { lane: +v, view: "locks" }); say("NOW DRAG A STEP"); },
 	shape(v) {
 		const d = D(), s = S(), p = s.lane, m = d.marks(s.tr), g = mc().gesture();
 		if (v === "clear") { d.clearLane(s.tr, p); say("CLEARED"); return; }
@@ -403,7 +408,7 @@ const Acts = {
 	rowPat(v) { const d = D(), r = d.rows[S().row], p = clamp(r.pattern + +v, 0, 127), n = Pages.newRow(p); mc().send({ op: "rowSet", s: d.songSlot, i: S().row, row: d.mm ? { ...r, pattern: p, length: n.length } : { ...r, pattern: p, start: 0, end: n.end } }); },
 	/* one visit to the sheet is one undo step */
 	exact(v) { const x = value(U.val); U.valG = U.valG || mc().gesture(); x.set(clamp(+v, x.min ?? 0, x.max ?? 127), U.valG); mc().flush(); paint(); },
-	nudge(v) { const x = value(U.val); U.valG = U.valG || mc().gesture(); x.set(clamp((x.start ? x.start(x.get()) : x.get()) + +v, x.min ?? 0, x.max ?? 127), U.valG); mc().flush(); paint(); if (/^[pk]/.test(U.val)) hear(+U.val.split(".")[1]); },
+	nudge(v) { const x = value(U.val); U.valG = U.valG || mc().gesture(); x.set(clamp((x.start ? x.start(x.get()) : x.get()) + +v, x.min ?? 0, x.max ?? 127), U.valG); mc().flush(); paint(); if (U.val[0] === "k") Peek.hear(U.val, x.get()); else if (U.val[0] === "p") hear(+U.val.split(".")[1]); },
 	choice(v) { const x = value(U.val), d = D(); U.valG = U.valG || mc().gesture(); x.set(d.raw(+v, x.choices.length), U.valG); mc().flush(); paint(); }, unlock() { value(U.val).off(); Acts.close(); },
 	speed(v) { const d = models[v ?? U.mach], l = ["1X", "2X", "3/4X", "3/2X"], now = d.P.tempoMultiplier || d.P.multiplier; d.m.send({ op: "speed", p: d.pat, v: l[(l.indexOf(now) + 1) % 4] }); },
 	saveKit() { mc().send({ op: "saveKit" }).then(r => { if (r.ok) say("KIT SAVED"); }); },

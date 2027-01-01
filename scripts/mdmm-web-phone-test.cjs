@@ -318,8 +318,79 @@ fs.mkdirSync(SHOTS, { recursive: true });
     await p.screenshot({ path: SHOTS + "phone-locks.png" });
     await tap('.val[data-s="2"]');
     ck("a tap takes the lock away", !(await L()), await L());
-    await tap("#top .hd");
-    ck("the name opens what to lock", (await ev(() => U.page)) === "pick");
+    ck(
+      "the line above the steps names the value",
+      (await ev(() => $(".lan p b").textContent)) ===
+        (await ev(() => words(D().full(0, S().lane)))),
+    );
+    /* a step dragged while nothing plays is heard with its own value; the track then has its own again */
+    await ev(() => {
+      const m = mc(),
+        f = m.midi;
+      window.hits = [];
+      m.midi = function (...b) {
+        if (b[1] === 0x7d) hits.push(b);
+        return f.apply(this, b);
+      };
+    });
+    const own = await ev(() => D().val(0, S().lane));
+    await T("touchStart", [[lk[0], lk[1]]]);
+    for (let i = 1; i <= 6; i++) {
+      await T("touchMove", [[lk[0], lk[1] - i * 8]]);
+      await w(40);
+    }
+    await T("touchEnd", []);
+    await w(300);
+    ck(
+      "a dragged step is heard with its lock, the track keeps its own value",
+      (await ev(() => {
+        const b = hits.at(-1) || [],
+          l = D().lockAt(0, S().lane, 2);
+        delete mc().midi;
+        return b.some(
+          (x, i) => i > 5 && i % 2 === 0 && x === S().lane && b[i + 1] === l,
+        );
+      })) && (await ev(() => D().val(0, S().lane))) === own,
+      own,
+    );
+    /* the Sound page follows the locks while it plays */
+    const seen = await ev(async () => {
+      const d = D(),
+        p = S().lane,
+        g = mc().gesture();
+      d.lock(0, p, 2, 99, g);
+      U.top = "sound";
+      S().sec = d.secs.find(([x]) =>
+        d.groups(0, x).some((q) => q.k.includes(p)),
+      )[0];
+      paint();
+      await new Promise((r) => setTimeout(r, 300));
+      const at = () => $(`.ln[data-v="p.0.${p}"] .v`).textContent,
+        l = new Set(),
+        t = setInterval(() => l.add(at()), 15);
+      await Acts.play();
+      await new Promise((r) => setTimeout(r, 2200));
+      await Acts.play();
+      clearInterval(t);
+      await new Promise((r) => setTimeout(r, 400));
+      const o = {
+        lock: l.has(d.fmt(0, p, 99)),
+        own: l.has(d.fmt(0, p, d.val(0, p))),
+        after: at() === d.fmt(0, p, d.val(0, p)),
+      };
+      d.lock(0, p, 2, null, mc().gesture());
+      U.top = "seq";
+      paint();
+      await new Promise((r) => setTimeout(r, 300));
+      return o;
+    });
+    ck(
+      "Sound shows the step's lock, then its own value",
+      seen.lock && seen.own && seen.after,
+      JSON.stringify(seen),
+    );
+    await tap('.lan [data-a="page"]');
+    ck("All opens what to lock", (await ev(() => U.page)) === "pick");
     await p.screenshot({ path: SHOTS + "phone-pick.png" });
     await tap('[data-a="shape"][data-v="up"]');
     await tap('[data-a="back"]');

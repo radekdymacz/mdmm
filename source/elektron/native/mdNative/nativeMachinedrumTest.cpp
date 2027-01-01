@@ -323,6 +323,45 @@ namespace
 			check(std::abs(a - b) < 1, "a new machine's first hit: " + std::to_string(a) + ", a later one: " + std::to_string(b));
 		}
 
+		// a hit by hand after STOP has the track's own values, not the locks of the last step that played
+		{
+			Rig rig;
+			auto p = *ed::decodeMdPattern(rig.ask(ed::mdPatternRequest(70)));
+			for(auto& t : p.trigs)
+				t = 0;
+			p.kit = 0;
+			p.length = 16;
+			p.trigs[0] = 1;
+			p.lockMasks.fill(0);
+			p.lockMasks[0] = 1u << 17;	// VOL
+			for(auto& row : p.lockRows)
+				row.fill(ed::MdPattern::g_noLock);
+			p.lockRows[0][0] = 0;
+			rig.send(ed::encodeMdPattern(p));
+			rig.send(ed::mdLoadPattern(70));
+			rig.run(44100);
+			rig.md.trig(0);
+			const auto before = db(rig.run(8192));
+			rig.run(44100);
+			rig.md.pressKey("play");
+			const auto locked = db(rig.run(8192));
+			rig.md.pressKey("stop");
+			rig.run(44100);
+			rig.md.trig(0);
+			const auto after = db(rig.run(8192));
+			rig.send(ed::mdOwnHit({0, {{17, 0}, {21, 40}}}));
+			rig.run(44100);
+			rig.md.trig(0);
+			const auto quiet = db(rig.run(8192));
+			rig.run(44100);
+			rig.md.trig(0);
+			const auto again = db(rig.run(8192));
+			check(quiet < before - 30 && std::abs(again - before) < 1, "a hit with values of its own, then the track's again: " + std::to_string(quiet) + ", " + std::to_string(again));
+			check(ed::decodeMdKit(rig.ask(ed::mdKitRequest(0)))->params[0][17] != 0, "the kit keeps its own");
+			check(locked < before - 30, "a lock of VOL 0 silences its step, " + std::to_string(locked));
+			check(std::abs(after - before) < 1, "a hit after STOP is as loud as before, " + std::to_string(before) + ", " + std::to_string(after));
+		}
+
 		// the first hit after an edit takes the LFO's value like the later ones: the kit's END would stop this sample at once
 		{
 			Rig rig;

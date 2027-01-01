@@ -276,6 +276,8 @@ namespace mdNative
 		bool m_songMode = false;
 
 		bool m_playing = false;
+		std::array<std::vector<std::pair<uint8_t, uint8_t>>, g_tracks> m_hitValues;	// MdOwnHit: for the next hit by hand
+		uint32_t m_stepValues = 0;	// tracks that may still have the values of the last step that played
 		bool m_paused = false;
 		int m_position = -1;	// a song position received while stopped
 		int m_row = 0;				// -1: the song begins when the pattern that plays ends
