@@ -501,6 +501,7 @@ function clickSamplerSteps(e) {
 		setMachine("RAM-R" + n, r); setMachine("RAM-P" + n, p);
 		/* the main mix as the source, the recorder out of it (recorderOutOfMix) */
 		Object.entries(SOURCES[0][2]).forEach(([k, v]) => sendParam(r, "syn", k, v));
+		if (newSampler()) sendParam(r, "syn", "LEN", V.len >= 32 ? 127 : V.len * 4);	/* one loop of the pattern, 2 bars at most: nothing more is recorded after STOP */
 		if (V.tracks[r].rt.VOL !== 0) { recVol[r] = V.tracks[r].rt.VOL; sendParam(r, "rt", "VOL", 0); }
 		if (!noTrig && S.smpOnce) cmd("clearSteps", { p: V.pat, t: r, from: 0, to: V.len }, undefined, V.tracks[r].trigs.map((on, s) => on && [["tracks", r, "trigs", s], false]).filter(Boolean));
 		if (noTrig || S.smpOnce) cmd("trig", { p: V.pat, t: r, s: 0, on: true }, undefined, [[["tracks", r, "trigs", 0], true]]);

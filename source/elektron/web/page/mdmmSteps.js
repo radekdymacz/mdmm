@@ -88,6 +88,8 @@ const StepList = (() => {
 		hear, own, will, top, undo: () => step(list, false), redo: () => step(undone, true),
 		/* run() with all its changes as one step, or as more of the step e when that is still the newest. Returns the step, null: nothing changed */
 		async together(w, run, e) { if (join) { await run(); return join && join.entry; } const j = join = { words: w, entry: e && top() === e ? e : null }; try { if (j.entry) j.entry.words = w; await run(); } finally { if (join === j) join = null; } changed(); return j.entry; },
+		/* the running together() by other words: less was done than asked */
+		name(w) { if (join) { join.words = w; if (join.entry) join.entry.words = w; } },
 		/* run() sends edits of the machine's document: done when they are in its list */
 		async edit(run) { const n = u; run(); await until(() => u !== n, 1000); },
 		/* a step taken back as if it had never been */

@@ -758,7 +758,7 @@ namespace elektronData
 		for(const auto v : mono)
 		{
 			clipped |= v > 1.0f || v < -1.0f;
-			u.samples.push_back(static_cast<int16_t>(std::lround(std::clamp(v, -1.0f, 1.0f) * 32767.0f)));
+			u.samples.push_back(v <= -1.0f ? int16_t{-32768} : static_cast<int16_t>(std::lround(std::min(v, 1.0f) * 32767.0f)));	// the lowest value of a file stays what it is
 		}
 		if(clipped)
 			u.notes.push_back("Peaks above full scale were clipped.");
