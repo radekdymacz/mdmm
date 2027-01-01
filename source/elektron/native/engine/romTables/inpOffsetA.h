@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t inpOffsetACount = 128;
 	inline constexpr int inpOffsetAFirstIndex = 0;
-	inline constexpr std::array<int32_t, inpOffsetACount> inpOffsetA
+	inline FNA_TABLE std::array<int32_t, inpOffsetACount> inpOffsetA
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/inpOffsetA.inc"

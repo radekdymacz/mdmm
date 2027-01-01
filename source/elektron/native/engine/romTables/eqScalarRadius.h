@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t eqScalarRadiusCount = 2649;
 	inline constexpr int eqScalarRadiusFirstIndex = -601;
-	inline constexpr std::array<int32_t, eqScalarRadiusCount> eqScalarRadius
+	inline FNA_TABLE std::array<int32_t, eqScalarRadiusCount> eqScalarRadius
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/eqScalarRadius.inc"

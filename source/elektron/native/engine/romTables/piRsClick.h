@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t piRsClickCount = 586;
 	inline constexpr int piRsClickFirstIndex = 0;
-	inline constexpr std::array<int32_t, piRsClickCount> piRsClick
+	inline FNA_TABLE std::array<int32_t, piRsClickCount> piRsClick
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/piRsClick.inc"

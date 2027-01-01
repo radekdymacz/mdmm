@@ -116,8 +116,12 @@ function Send-RealKeys($Process) {
         [MdmmInput]::Key([byte]$key[1], $false); [MdmmInput]::Key([byte]$key[0], $false)
         Start-Sleep -Milliseconds 400
     }
-    Start-Sleep -Milliseconds 500
-    $probe = Find-KeyProbe -ProcessId $Process.Id
+    # The last key can reach the accessibility tree late on a cold runner (the first app, 2027-01-01): read for up to 5 s
+    for ($try = 0; $try -lt 10; $try++) {
+        Start-Sleep -Milliseconds 500
+        $probe = Find-KeyProbe -ProcessId $Process.Id
+        if ($probe -and $probe.Current.Name -like '*shift+`?*') { break }
+    }
     if ($probe) { return $probe.Current.Name }
     return 'the key probe went'
 }

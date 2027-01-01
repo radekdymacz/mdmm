@@ -37,7 +37,7 @@ const Sound = (() => {
 		async node(mono, wasm, original) {
 			await added;
 			if (!main) {
-				const n = new AudioWorkletNode(ctx, "mdmm-machine", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm, original, mono } });
+				const n = new AudioWorkletNode(ctx, "mdmm-machine", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { wasm, original, mono, reserve: 1.2 } });
 				let hear = () => { };
 				n.port.onmessage = e => hear(e.data);
 				n.onprocessorerror = () => hear({ error: "The sound engine stopped. Load the page again: your work up to the last save is kept." });
@@ -258,7 +258,7 @@ class Machine {
 	/* a command of the contract now; answers with its result */
 	/* the desk's number of a Monomachine track: 6-11 are its MIDI tracks, 7-16 come after them */
 	static wire(m) {
-		const n = t => typeof t === "number" && t > 5 ? t + 6 : t, o = { ...m };
+		const n = t => typeof t === "number" && t > 5 ? t > 15 ? t + 8 : t + 6 : t, o = { ...m };
 		if ("t" in o) o.t = n(o.t);
 		if (Array.isArray(o.to)) o.to = o.to.map(n);
 		if (o.op === "soloSet") { o.tracks = o.tracks.map(n); o.mutes = o.mutes.map(n); }

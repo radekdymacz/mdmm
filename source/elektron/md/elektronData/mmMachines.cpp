@@ -169,7 +169,8 @@ namespace elektronData
 			}
 			return _slot == 3 || _slot == 4 ? onOff : std::vector<std::string>{};			// WPRS SYNC
 		case g_mmRecPlay:																	// REC-PLAY, fnaRecordings.h
-			if(_slot == 0) return {"BOTL", "HORN", "GLAS", "FLUT", "VIBE", "HARP", "CROT", "BASS", "CELL", "VLAS", "WOOD", "UPRT"};			// REC
+			if(_slot == 0) return {"BOTL", "MUTE", "HORN", "TROM", "GLAS", "CLAR", "FLUT", "MRMB", "VIBE", "TUBE", "HARP", "TONG",
+				"CROT", "HRMN", "BASS", "VLNS", "CELL", "EBOW", "VLAS", "VOIC", "WOOD", "KALI", "UPRT", "TOYG"};			// REC
 			return _slot == 5 ? onOff : std::vector<std::string>{};							// REV
 		case 11:																			// VO-6
 			if(_slot == 2) return onOff;													// V-SW

@@ -10,7 +10,7 @@
 namespace fna::romTables
 {
 	inline constexpr size_t mdSampleFiltersCount = 10;
-	inline constexpr std::array<int32_t, mdSampleFiltersCount> mdSampleFilters
+	inline FNA_TABLE std::array<int32_t, mdSampleFiltersCount> mdSampleFilters
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mdSampleFilters.inc"

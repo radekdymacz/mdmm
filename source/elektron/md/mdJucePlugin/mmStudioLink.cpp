@@ -372,7 +372,19 @@ namespace mdJucePlugin
 		return true;
 	}
 
-	deskCore::LifeFacts::Probe MmStudioLink::probe() const
+	deskCore::LifeFacts::Probe MmStudioLink::probe()
+	{
+		const auto p = look();
+		// The machine runs (again): the desk starts over now, and a kit that this link gave it before that is gone.
+		// Nobody writes the region again until something changes, so the page would show the stored kit over the
+		// restored one that plays.
+		if(p == deskCore::LifeFacts::Probe::Running && m_probed != p)
+			m_workingKitSource = nullptr;
+		m_probed = p;
+		return p;
+	}
+
+	deskCore::LifeFacts::Probe MmStudioLink::look() const
 	{
 		using P = deskCore::LifeFacts::Probe;
 		// from the facts the audio thread published (DESIGN-audio-lock.md step 2): no device lock every desk step

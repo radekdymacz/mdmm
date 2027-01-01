@@ -128,6 +128,9 @@ namespace mdJucePlugin
 			{
 				if(!m_clock.playing())
 				{
+					// right after a STOP: alone the clock is stopped and started again between two steps, and the Start
+					// before this one would count for it (one the machine lost was not given again)
+					forgetStart();
 					m_clock.play();
 					if(!m_follows)
 						return Answer{true, "Starts at a bar of the Link session, once the machine has its new clock setting."};
@@ -294,6 +297,14 @@ namespace mdJucePlugin
 				m_settings.setValue("linkBpm", m_keptBpm = bpm);
 		}
 
+		void forgetStart()
+		{
+			if(m_startedMs >= 0)
+				log("Stop to the machine");
+			m_startedMs = -1;
+			m_played = false;
+		}
+
 		// The machine got its Start and stands (its panel was busy, say): Start again at the next bar. Not once it has
 		// played: then something stopped it.
 		void startAgain(const Facts& _f, const double _nowMs)
@@ -302,10 +313,7 @@ namespace mdJucePlugin
 				m_tries = 0;
 			if(!m_clock.running())
 			{
-				if(m_startedMs >= 0)
-					log("Stop to the machine");
-				m_startedMs = -1;
-				m_played = false;
+				forgetStart();
 				return;
 			}
 			if(m_startedMs < 0)

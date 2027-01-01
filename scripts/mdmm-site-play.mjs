@@ -7,6 +7,8 @@
 //   node scripts/mdmm-site-play.mjs fetch        take them from the GitHub release play.json names, unless they are there already
 //   node scripts/mdmm-site-play.mjs check        exit 1 unless all are there and are the pages play.json names
 //   accept ... --with-original                  the pages in DIR may hold the original machines' kits, patterns and sounds
+// The Sampler's starter sounds (DIR/starter-sounds, when the computer page has a library) travel with the pages: play.json pins
+// each file, and they are not in git either. They are not on a release yet: `fetch` takes them only from where they are.
 // play.json pins each page's SHA-256, so no other page gets out by mistake. A page with the original machines' data is
 // refused unless play.json marks that very file with "original": true: the owner's decision for the two web pages of 1.0. Such a page is never in git. site/wrangler.jsonc runs `fetch` before a deploy,
 // which ends in the same check.
@@ -62,6 +64,19 @@ function look(file, id, pinned, site, allowed) {
 /* the guide's PDFs, made by mdmm-guide-pdf.sh, travel the same way: pinned here, taken from the release */
 const GUIDES = ["machinedrum-editor-guide.pdf", "monomachine-editor-guide.pdf"], GUIDE = path.join(SITE, "public/guide");
 
+/* the starter sounds beside the computer page: {file: sha256}, or null when there are none */
+const SOUNDS = "starter-sounds";
+function sounds(dir) {
+	const at = path.join(dir, SOUNDS);
+	if (!fs.existsSync(at)) return null;
+	const files = fs.readdirSync(at).sort(), odd = files.filter(f => f !== "sounds.json" && !/^[a-z]+\.flac$/.test(f));
+	if (odd.length || !files.includes("sounds.json")) fail(`${at} is not a folder of starter sounds${odd.length ? ": " + odd.join(", ") : ""}`);
+	return Object.fromEntries(files.map(f => [f, sha(fs.readFileSync(path.join(at, f)))]));
+}
+function sameSounds(dir, pinned) {
+	if (JSON.stringify(sounds(dir)) !== JSON.stringify(pinned.sounds || null)) fail(`${path.join(dir, SOUNDS)} does not hold the starter sounds site/play.json names`);
+}
+
 async function main() {
 	const args = process.argv.slice(2), allowed = args.includes("--with-original"), [what, dir, tag] = args.filter(a => a !== "--with-original"), ids = Object.keys(PAGES);
 	if (!(["check", "fetch"].includes(what) || (what === "put" && dir) || (what === "accept" && dir && /^(none|mdmm-v[\w.-]+)$/.test(tag || "")))) {
@@ -73,6 +88,7 @@ async function main() {
 		const list = { release: tag === "none" ? "" : tag };
 		for (const id of ids) list[id] = look(from(id), id, null, false, allowed);
 		for (const g of GUIDES) list[g] = look(path.join(GUIDE, g), g);
+		const s = sounds(path.resolve(dir)); if (s) list.sounds = s;
 		fs.writeFileSync(LIST, JSON.stringify(list, null, 2) + "\n");
 	}
 	const pinned = JSON.parse(fs.readFileSync(LIST, "utf8"));
@@ -80,6 +96,9 @@ async function main() {
 	fs.mkdirSync(APP, { recursive: true });
 	if (what === "put" || what === "accept") {
 		for (const id of ids) look(from(id), id, pinned);
+		sameSounds(path.resolve(dir), pinned);
+		fs.rmSync(path.join(APP, SOUNDS), { recursive: true, force: true });
+		if (pinned.sounds) fs.cpSync(path.join(path.resolve(dir), SOUNDS), path.join(APP, SOUNDS), { recursive: true });
 		for (const id of ids) fs.writeFileSync(to(id), forSite(id, fs.readFileSync(from(id))));
 	}
 	if (what === "fetch") {
@@ -94,7 +113,8 @@ async function main() {
 		}
 	}
 	for (const { key, file } of what === "put" ? all.slice(0, ids.length) : all) look(file, key, pinned, true);
-	const extra = fs.readdirSync(APP).filter(f => f !== "phone-sw.js" && !ids.some(id => f === id + ".html"));
+	sameSounds(APP, pinned);
+	const extra = fs.readdirSync(APP).filter(f => f !== "phone-sw.js" && f !== SOUNDS && !ids.some(id => f === id + ".html"));
 	if (extra.length) fail(`${APP} holds more than the two pages: ${extra.join(", ")}`);
 	const original = ids.filter(id => pinned[id].original);
 	console.log(`site: both editors, the phone page and both guides${original.length ? ", with the original kits and sounds in: " + original.join(", ") : ", our own sounds"}${pinned.release ? ", for " + pinned.release : " (preview only)"}`);

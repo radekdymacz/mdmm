@@ -36,6 +36,7 @@ target_sources(deskCore PRIVATE
 	deskSolo.h
 	deskSongRow.h
 	deskSounds.h
+	deskWaves.h
 	deskStarters.h
 	deskStream.h
 )

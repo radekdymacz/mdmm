@@ -227,6 +227,7 @@ const DeskClick = (() => {
 	const show = n => { const r = typeof document !== "undefined" && document.querySelector("#rec"); if (r) { if (n) r.dataset.count = n; else delete r.dataset.count; } };
 	function even() {
 		if (!host) return;
+		risen();
 		if (!host.ready()) { sent = ""; return; }
 		const ticks = TICKS[host.mult()] || 6, k = state.click ? "on " + ticks : "";
 		if (k === sent) return;
@@ -246,7 +247,7 @@ const DeskClick = (() => {
 	function over() { until = 0; timers.forEach(clearTimeout); timers = []; show(0); }
 	/* First hit starts: ● only waits (armed); the first key or pad the hand plays (hit(), right before its noteOn) starts the
 	   recording and is its step 1: one command, {op: "record", t, vel, pitch}, so nothing comes between. ▶ starts it without one */
-	let armed = false, hand = false, first = null, recAt = -1e9;
+	let armed = false, hand = false, first = null, recAt = -1e9, rises = false, risesAt = 0;
 	const lamp = () => { if (typeof document !== "undefined") document.querySelector("#rec")?.classList.toggle("armed", armed); };
 	function disarm() { if (!armed) return; armed = false; lamp(); }
 	/* the ● key: true when it was only armed, or let go of */
@@ -258,7 +259,10 @@ const DeskClick = (() => {
 	}
 	const hit = () => { hand = armed; };
 	/* ▶ within two seconds of ●, the machines' own order: the recording goes on */
-	const justRec = () => now() - recAt < 2000;
+	const justRec = () => { risen(); return now() - recAt < 2000 || rises && !!host?.playing() && now() - risesAt < 4000; };	/* the last: it plays, REC is on its way */
+	/* a recording that waited for the machine (an edit on its way): a second from when it runs, if that is later. Asked by ▶ too:
+	   the page may not have been drawn since */
+	function risen() { if (!rises || !host?.recording()) return; rises = false; if (now() - risesAt < 10000) recAt = Math.max(recAt, now() - 1000); }
 	const live = () => ({ op: "record", ...(host.live || {}) });
 	/* a command on its way to the machine; what comes back goes instead of it */
 	function before(m) {
@@ -271,14 +275,15 @@ const DeskClick = (() => {
 		}
 		if (armed) {
 			if (m.op === "noteOn" && byHand) {
-				disarm(); even(); recAt = now(); first = { t: m.t, pitch: m.pitch, at: now() };
+				disarm(); even(); recAt = risesAt = now(); rises = true; first = { t: m.t, pitch: m.pitch, at: now() };
 				return { ...m, ...live() };
 			}
 			if (m.op === "play") m = { ...m, ...live() };
 			if (["play", "record", "stop", "panic", "playFrom", "pause", "resume"].includes(m.op)) disarm();
 		}
 		const starts = m.op === "record" && (!m.mode || m.mode === "live");
-		if (m.op === "record") recAt = starts && !host.recording() && !counting() ? now() : -1e9;
+		if (m.op === "record") { rises = starts && !host.recording() && !counting(); recAt = rises ? now() : -1e9; risesAt = now(); }
+		if (m.op === "stop" || m.op === "panic") rises = false;
 		if (counting()) {
 			if (!["play", "record", "stop", "pause", "resume", "playFrom", "panic"].includes(m.op)) return m;
 			over(); host.send({ op: "click", count: 0 });

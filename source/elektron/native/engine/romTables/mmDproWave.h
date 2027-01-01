@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmDproWaveCount = 8448;
 	inline constexpr uint32_t mmDproWaveBase = 0x101d7b;
-	inline constexpr std::array<int32_t, mmDproWaveCount> mmDproWave
+	inline FNA_TABLE std::array<int32_t, mmDproWaveCount> mmDproWave
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmDproWave.inc"

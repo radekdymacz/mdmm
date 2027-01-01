@@ -545,7 +545,8 @@ namespace mdDesk
 	{
 		const auto caps = machine().capabilities();
 		Bytes probe;
-		if(!caps.has("panelKeys") || !machine().readScreen(probe))
+		const bool own = machine().canEmptySlots();	// our own engine: no menus to go through
+		if(!own && (!caps.has("panelKeys") || !machine().readScreen(probe)))
 			return "The editor erases a sample by pressing the machine's keys and watching its screen, and this engine has neither (a real "
 				"Machinedrum). Erase it in SAMPLE MGR on the machine: FUNCTION + PATTERN/SONG, FILE, SAMPLE MGR, ERASE.";
 		if(!caps.has("sampleAudio"))
@@ -571,6 +572,17 @@ namespace mdDesk
 				return romLabel(slot) + " holds no sample: there is nothing to erase.";
 		}
 		m_erase.emplace(std::move(run));
+		if(own)
+		{
+			for(size_t i = 0; i < m_samples->rom.size(); ++i)
+				if(!m_samples->rom[i].empty && (_slot < 0 || i == static_cast<size_t>(_slot)))
+					machine().emptySlot(static_cast<uint8_t>(i));
+			m_erase->verifying = true;
+			m_erase->verifyUntil = (m_device.nowMs ? m_device.nowMs() : 0) + g_eraseVerifyMs;
+			publishErase("running", "Erasing.");
+			flush();
+			return {};
+		}
 		publishErase("running", _slot >= 0 ? "Erasing " + romLabel(static_cast<uint8_t>(_slot)) + " with the machine's own keys. Leave the machine alone until it is done."
 			: "Erasing every ROM slot with the machine's own keys. Leave the machine alone until it is done.");
 		return {};

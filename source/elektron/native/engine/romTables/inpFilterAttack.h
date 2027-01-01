@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t inpFilterAttackCount = 256;
 	inline constexpr int inpFilterAttackFirstIndex = 0;
-	inline constexpr std::array<int32_t, inpFilterAttackCount> inpFilterAttack
+	inline FNA_TABLE std::array<int32_t, inpFilterAttackCount> inpFilterAttack
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/inpFilterAttack.inc"

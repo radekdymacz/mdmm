@@ -88,6 +88,11 @@ namespace mdJucePlugin
 		static constexpr size_t g_tracks = 16;
 		virtual std::array<float, g_tracks> takeTrackPeaks() = 0;
 
+		// What the processor tells the machine after a block (OwnEngineFeed), on the thread that renders. The Machinedrum needs neither.
+		virtual void setLoad(double) {}		// the share of its time the audio took: near all of it fewer voices play (Monomachine::setLoad)
+		virtual void setKeysTrack(int) {}	// the synth track (0-15) a MIDI keyboard plays; KeyTrack::g_byChannel: the channels say
+		virtual void releaseKeys() {}		// a keyboard went away: the keys it held down come up
+
 		// What the machine keeps, for the project's own chunk (DeskHost, "NATV"); empty: as a new machine starts.
 		virtual std::vector<uint8_t> content() const = 0;
 		// Empty or not readable: as a new machine starts.

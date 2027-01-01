@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t reverbDecayCount = 384;
 	inline constexpr int reverbDecayFirstIndex = 0;
-	inline constexpr std::array<int32_t, reverbDecayCount> reverbDecay
+	inline FNA_TABLE std::array<int32_t, reverbDecayCount> reverbDecay
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/reverbDecay.inc"

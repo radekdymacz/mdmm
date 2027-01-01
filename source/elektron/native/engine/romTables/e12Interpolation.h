@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t e12InterpolationCount = 1024;
 	inline constexpr int e12InterpolationFirstIndex = 0;
-	inline constexpr std::array<int32_t, e12InterpolationCount> e12Interpolation
+	inline FNA_TABLE std::array<int32_t, e12InterpolationCount> e12Interpolation
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/e12Interpolation.inc"

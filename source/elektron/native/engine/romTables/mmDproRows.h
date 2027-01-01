@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmDproRowsCount = 59;
 	inline constexpr uint32_t mmDproRowsBase = 0x147cc0;
-	inline constexpr std::array<int32_t, mmDproRowsCount> mmDproRows
+	inline FNA_TABLE std::array<int32_t, mmDproRowsCount> mmDproRows
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmDproRows.inc"

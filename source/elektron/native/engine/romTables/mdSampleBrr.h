@@ -10,7 +10,7 @@
 namespace fna::romTables
 {
 	inline constexpr size_t mdSampleBrrCount = 128;
-	inline constexpr std::array<int32_t, mdSampleBrrCount> mdSampleBrr
+	inline FNA_TABLE std::array<int32_t, mdSampleBrrCount> mdSampleBrr
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mdSampleBrr.inc"

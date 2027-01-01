@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmSwaveSmoothCount = 224;
 	inline constexpr uint32_t mmSwaveSmoothBase = 0x143d06;
-	inline constexpr std::array<int32_t, mmSwaveSmoothCount> mmSwaveSmooth
+	inline FNA_TABLE std::array<int32_t, mmSwaveSmoothCount> mmSwaveSmooth
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmSwaveSmooth.inc"

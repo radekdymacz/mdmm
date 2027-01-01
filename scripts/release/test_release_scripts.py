@@ -488,6 +488,64 @@ else:
     print("  (no /bin/sh here: the installer clean-up is not run)")
 
 
+# scripts/mdmm-app-original.py on made-up packages and a made-up block: only the programs change, by the data behind them.
+import io  # noqa: E402
+import struct  # noqa: E402
+import tarfile  # noqa: E402
+import zipfile  # noqa: E402
+
+with tempfile.TemporaryDirectory() as tmp:
+    script = os.path.join(HERE, "..", "mdmm-app-original.py")
+    packages, block_file = os.path.join(tmp, "packages"), os.path.join(tmp, "block")
+    os.makedirs(packages)
+    body = (struct.pack("<II", 2, 12) + b"s/romSlot_01" + struct.pack("<IIII", 2, 2, 44100, 4) + b"KICKabcd"
+            + struct.pack("<I", 11) + b"s/dproWaves" + struct.pack("<IIII", 4, 1, 0, 0) + b"\xff\xfe\xfd\xfc")
+    block = b"MDMMORIG" + struct.pack("<III", 1, 20 + len(body), 0) + body
+    with open(block_file, "wb") as f:
+        f.write(block)
+    for machine in ("Machinedrum", "Monomachine"):
+        top, product = machine + "-Editor-Windows-x64/", machine + " Editor"
+        with zipfile.ZipFile(os.path.join(packages, machine + "-Editor-Windows-x64-not-tested.zip"), "w") as z:
+            z.writestr(top + product + ".exe", b"MZ exe")
+            z.writestr(top + product + ".vst3/Contents/x86_64-win/" + product + ".vst3", b"MZ dll")
+            z.writestr(top + product + ".vst3/Contents/Resources/moduleinfo.json", b"{}")
+            z.writestr(top + "README.txt", b"read me")
+        top = machine + "-Editor-Linux-x64/"
+        with tarfile.open(os.path.join(packages, machine + "-Editor-Linux-x64-not-tested.tar.gz"), "w:gz") as t:
+            for name, mode in (("Standalone/" + product, 0o755), ("Standalone/libgtk-3.so", 0o755),
+                               ("VST3/" + product + ".vst3/Contents/x86_64-linux/" + product + ".so", 0o755), ("README.txt", 0o644)):
+                info = tarfile.TarInfo(top + name)
+                info.size, info.mode = 3, mode
+                t.addfile(info, io.BytesIO(b"ELF"))
+    out = os.path.join(tmp, "out")
+
+    def fill(source, target, *more):
+        return subprocess.run([sys.executable, script, "--packages", source, "--block", block_file, "--out", target, *more], capture_output=True, text=True)
+    r = fill(packages, out)
+    check(r.returncode != 0 and "stand-ins would play" in r.stderr and "s/dproWaves" not in r.stderr and "s/romSlot_01" not in r.stderr and "s/romSlot_02" in r.stderr and "t/mmDproWave" in r.stderr and not os.listdir(out),
+          "mdmm-app-original: data with gaps is refused, each gap by name")
+    r = fill(packages, out, "--incomplete")
+    check(r.returncode == 1 and "NOT made: the macOS installers (0 packages found)" in r.stdout and r.stdout.count("NOT made") == 1,
+          "mdmm-app-original: a package that is not there is said, and the exit is 1")
+    tail = block + b"MDMMTAIL" + struct.pack("<Q", len(block))
+    with zipfile.ZipFile(os.path.join(out, "Monomachine-Editor-Windows-x64-not-tested.zip")) as z:
+        top = "Monomachine-Editor-Windows-x64/"
+        check(z.read(top + "Monomachine Editor.exe") == b"MZ exe" + tail
+              and z.read(top + "Monomachine Editor.vst3/Contents/x86_64-win/Monomachine Editor.vst3") == b"MZ dll" + tail
+              and z.read(top + "README.txt") == b"read me", "mdmm-app-original: the Windows programs have the data behind them, nothing else changed")
+    with tarfile.open(os.path.join(out, "Machinedrum-Editor-Linux-x64-not-tested.tar.gz")) as t:
+        top = "Machinedrum-Editor-Linux-x64/"
+        app, shim = t.getmember(top + "Standalone/Machinedrum Editor"), t.getmember(top + "Standalone/libgtk-3.so")
+        check(t.extractfile(app).read() == b"ELF" + tail and app.mode == 0o755 and shim.size == 3,
+              "mdmm-app-original: the Linux programs too, and they stay executable")
+    with open(os.path.join(out, "SHA256SUMS")) as f:
+        check(len(f.read().splitlines()) == 4, "mdmm-app-original: SHA256SUMS names the four archives")
+    r = fill(out, os.path.join(tmp, "twice"), "--incomplete")
+    check(r.returncode != 0 and "has the data already" in r.stderr, "mdmm-app-original: a filled package is not filled twice")
+    r = fill(packages, out)
+    check(r.returncode != 0 and "is not empty" in r.stderr, "mdmm-app-original: an old result is not overwritten")
+
+
 # The README's "latest" link follows the version: the notes of the version the plug-ins carry (the first thing a
 # reader of the repository sees), and that file exists. Bump MDMM_EDITOR_VERSION and forget the README, and this fails.
 root = os.path.join(HERE, "..", "..")

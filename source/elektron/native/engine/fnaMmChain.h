@@ -91,6 +91,8 @@ namespace fna
         // The delay's current time in frames and its line rate (the voice's end-of-tail estimate), from the path that renders.
         [[nodiscard]] double delayTimeSamples() const { return m_path == AudioPath::Float ? m_floatDelay.time : double(m_delay.time.value()) / 16777216.0; }
         [[nodiscard]] double delayRate() const { return m_path == AudioPath::Float ? m_floatDelay.rate : double(m_delay.rate.value()) / 16777216.0; }
+        // Frames since the lines last held anything (the float path; the oracle path does not count).
+        [[nodiscard]] uint32_t delayQuietFrames() const { return m_path == AudioPath::Float ? m_floatDelay.quietFrames : 1u << 30; }
         [[nodiscard]] bool delayAvailable() const { return m_delayAvailable; }
         // Back to a cold, killed track with default words; allocation-free (the delay lines stay allocated and are cleared).
         void reset()
@@ -128,6 +130,13 @@ namespace fna
             m_delay.resetState();
             m_floatDelay.resetState(lines);
             m_heldGained[0] = m_heldGained[1] = 0.0f;
+        }
+        // The voice has ended and its delay is silent. On the original the lines run on and empty; ours stand still, and what an older sound left behind a short
+        // delay time came back at the next note with a longer one.
+        void emptyDelay()
+        {
+            if(m_path != AudioPath::Float || m_floatDelay.quietFrames >= 1u << 30) return;   // nothing in them
+            m_floatDelay.resetState(floatLines());
         }
         // The lookup tables the stages read: the original words or the independent alternatives (fnaMmRomSet.h); the default follows the build variant.
         void setRomSet(const MmRomSet& rom) { m_rom = &rom; }
@@ -226,6 +235,25 @@ namespace fna
                 return;
             }
             voiceStages(in, gains.ramp, gainedLeft, gainedRight);
+        }
+        // A silent track's block: the filter envelope runs on.
+        void idle() { const Words& w = renderWords(); m_filter.step(w.fltAttack, w.fltDecay, *m_rom); }
+        // A resonance that goes on ringing longer than what MmMachineCandidate keeps of a silent machine.
+        [[nodiscard]] bool ringsLong() const { return std::max(m_words.fltHpq, m_words.fltLpq) > (32 << 16); }
+        // A block nobody hears, right before a note (MmMachineCandidate::warm): through the EQ, the filters and the distortion, the envelopes as they are.
+        void warm(const int32_t* in)
+        {
+            const Words& w = renderWords();
+            m_cutoff = MmCutoff::compute(w.fltBase, w.fltWidth, w.fltBaseOffset, w.fltWidthOffset, m_filter.level, w.keyWord, w.modeWord);
+            static constexpr std::array<int32_t, 32> shut{};
+            if(m_path == AudioPath::Float)
+            {
+                float left[17], right[17];
+                floatVoiceStages(in, shut, left, right);
+                return;
+            }
+            std::array<int32_t, 17> left, right;
+            voiceStages(in, shut, left, right);
         }
         void renderTrackStages(const std::array<int32_t, 17>& gainedLeft, const std::array<int32_t, 17>& gainedRight, int32_t* out)
         {

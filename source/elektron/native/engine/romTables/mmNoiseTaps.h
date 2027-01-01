@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmNoiseTapsCount = 7;
 	inline constexpr int mmNoiseTapsFirstIndex = 0;
-	inline constexpr std::array<int32_t, mmNoiseTapsCount> mmNoiseTaps
+	inline FNA_TABLE std::array<int32_t, mmNoiseTapsCount> mmNoiseTaps
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmNoiseTaps.inc"

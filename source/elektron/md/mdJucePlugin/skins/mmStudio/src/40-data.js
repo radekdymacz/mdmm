@@ -29,7 +29,7 @@ const MACH={
  "SID-6581":{id:3,p:["PW","PWAD","PWRS","WAVE","MOD","MSRC","MFRQ","TUNE"],about:"MOS 6581 oscillator with ring mod and sync. MSRC = PRCH takes the second frequency from the track before."},
  "SWAVE-SAW":{id:4,p:["UNIL","UNIW","UNIX","","SUBX","SUB1","SUB2","TUNE"],about:"Eight saw oscillators: base, unison pair, extended pair, three subs."},
  "SWAVE-PULS":{id:5,p:["UNIL","UNIW","SUB1","SUB2","PW","PWAD","PWRS","TUNE"],about:"Five pulse oscillators, three with pulse width sweep."},
- "DPRO-WAVE":{id:6,p:["WAVE","WP","WPM","WPRS","SYNC","SFRQ","","TUNE"],about:"32 raw 12-bit waveforms. WP morphs into the next one."},
+ "DPRO-WAVE":{id:6,p:["WAVE","WP","WPM","WPRS","SYNC","SFRQ","","TUNE"],about:"32 raw 12-bit waveforms. WP slides into the next one: each cycle plays the next wave up to WP."},
  "DPRO-BBOX":{id:7,p:["PTCH","STRT","","","RTRG","RTIM","",""],about:"24 drum sounds from C-3 upwards. The key picks the sound."},
  "FM+STAT":{id:8,p:["1FRQ","1FIN","1ENV","1FB","2FRQ","2VOL","TONE","TUNE"],about:"The versatile FM+: two listed-frequency modulators."},
  "FM+PAR":{id:9,p:["1FRQ","1ENV","2FRQ","2ENV","3FRQ","3ENV","TONE","TUNE"],about:"Three parallel copies of the FM+ block."},
@@ -59,7 +59,7 @@ const LTRIG=["FREE","TRIG","HOLD","ONE","HALF"];
 const LWAVE=["TRI","ITRI","SAW","ISAW","SQR","ISQR","EXP","IEXP","RMP","IRMP","RND"];
 const LMULT=["1X","2X","4X","8X","16X","32X","64X"];
 const CONS=["-","B","D","F","G","H","J","K","L","M","N","P","R","RR","S","SJ","T","TH","TJ","V","Z"];
-const EN={"REC-PLAY.REC":["BOTL","HORN","GLAS","FLUT","VIBE","HARP","CROT","BASS","CELL","VLAS","WOOD","UPRT"],"REC-PLAY.REV":["OFF","ON"],"SID-6581.WAVE":["TRI","SAW","PULS","MIX","NOIS"],"SID-6581.MOD":["OFF","RING","SYNC","R+S"],"SID-6581.MSRC":["MFRQ","PRCH"],
+const EN={"REC-PLAY.REC":["BOTL","MUTE","HORN","TROM","GLAS","CLAR","FLUT","MRMB","VIBE","TUBE","HARP","TONG","CROT","HRMN","BASS","VLNS","CELL","EBOW","VLAS","VOIC","WOOD","KALI","UPRT","TOYG"],"REC-PLAY.REV":["OFF","ON"],"SID-6581.WAVE":["TRI","SAW","PULS","MIX","NOIS"],"SID-6581.MOD":["OFF","RING","SYNC","R+S"],"SID-6581.MSRC":["MFRQ","PRCH"],
  PWRS:["OFF","ON"],WPRS:["OFF","ON"],STON:["OFF","ON"],"V-SW":["OFF","ON"],CONS};
 /* Value lists the machine shows (B-149, B-150, B-151): a value is 0-127 and goes to the machine as it is; the page shows
    the entry it falls in, as the LCD writes it, and a step (wheel, arrows) moves one entry. An entry is {lo, t, r}: from

@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t trxCbDecayCount = 300;
 	inline constexpr int trxCbDecayFirstIndex = 612;
-	inline constexpr std::array<int32_t, trxCbDecayCount> trxCbDecay
+	inline FNA_TABLE std::array<int32_t, trxCbDecayCount> trxCbDecay
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/trxCbDecay.inc"

@@ -2264,6 +2264,8 @@ namespace
 		int wrote = 0, kept = 0;
 		for(const auto& info : ed::mmMachines())
 		{
+			if(info.own)	// no machine of the ROM's
+				continue;
 			r.readTelemetry();
 			const auto before = workingKitInMemory(r);
 			r.m.send(ed::mmAssignMachine(t, info.id, 1));

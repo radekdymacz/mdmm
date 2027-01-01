@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t inpCoefACount = 2527;
 	inline constexpr int inpCoefAFirstIndex = -482;
-	inline constexpr std::array<int32_t, inpCoefACount> inpCoefA
+	inline FNA_TABLE std::array<int32_t, inpCoefACount> inpCoefA
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/inpCoefA.inc"

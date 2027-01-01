@@ -181,15 +181,21 @@ const Tips = (() => {
 		if (name) { const h = add("header", "", tip); add("b", name, h); if (key) add("kbd", keyText(key), h); }
 		if (rest) { const p = add("p", rest, tip); if (!name && key) add("kbd", keyText(key), p); }
 	}
+	/* a page that zooms itself (deskZoom.js, Linux): getBoundingClientRect counts zoomed pixels in Chrome and unzoomed ones in WebKit,
+	   innerWidth stays the window's. k: such a pixel in one of a style; w, h: the window in getBoundingClientRect's */
+	function scale() {
+		const page = document.documentElement?.getBoundingClientRect?.().width || innerWidth, seen = tip.getBoundingClientRect?.().width, w = Math.min(innerWidth, page);
+		return { k: seen && tip.offsetWidth ? seen / tip.offsetWidth : 1, w, h: innerHeight * w / innerWidth };
+	}
 	/* under the element, above it where there is no room; a large one (a canvas, a panel): beside the pointer; the LCD's: under the display, never over it */
 	function place() {
-		const M = 8, r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, lcd = el.closest(".lcdpanel")?.getBoundingClientRect();
+		const M = 8, r = el.getBoundingClientRect(), z = scale(), w = tip.offsetWidth * z.k, h = tip.offsetHeight * z.k, lcd = el.closest(".lcdpanel")?.getBoundingClientRect();
+		const put = (top, left) => { tip.style.top = Math.round(top / z.k) + "px"; tip.style.left = Math.round(left / z.k) + "px"; };
 		const large = !lcd && (r.width > 320 || r.height > 90), top = large ? y - 6 : r.top, under = (large ? y + 12 : (lcd || r).bottom) + M;
 		/* a heading's stands over it, and one in a narrow block (data-tips="beside") next to the block: neither covers the controls below */
 		const block = el.closest('[data-tips="beside"]')?.getBoundingClientRect(), over = !!el.closest("header,h2,h3,h4") && r.top - M - h >= M;
-		if (block) { tip.style.top = Math.round(Math.max(M, Math.min(innerHeight - h - M, r.top + r.height / 2 - h / 2))) + "px"; tip.style.left = Math.round(Math.min(innerWidth - w - M, block.right + M)) + "px"; return; }
-		tip.style.top = Math.round(over ? r.top - M - h : under + h + M <= innerHeight ? under : Math.max(M, top - M - h)) + "px";
-		tip.style.left = Math.round(Math.max(M, Math.min(innerWidth - w - M, (large ? x : r.left + r.width / 2) - w / 2))) + "px";
+		if (block) { put(Math.max(M, Math.min(z.h - h - M, r.top + r.height / 2 - h / 2)), Math.min(z.w - w - M, block.right + M)); return; }
+		put(over ? r.top - M - h : under + h + M <= z.h ? under : Math.max(M, top - M - h), Math.max(M, Math.min(z.w - w - M, (large ? x : r.left + r.width / 2) - w / 2)));
 	}
 	const menuOpen = () => { const k = document.querySelector("#kpop:not([hidden])"); return (k && !k.contains(el)) || !!el.closest("[aria-expanded=true]"); };
 	function show() {

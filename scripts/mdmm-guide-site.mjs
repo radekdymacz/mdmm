@@ -6,14 +6,14 @@ export const SITE_SOCIAL = `<meta property="og:type" content="website">
 <meta property="og:title" content="MD and MM, on one big screen">
 <meta property="og:description" content="Free editors for the Elektron Machinedrum and Monomachine. Play both in your browser or on your phone, or as plug-ins and apps for macOS, with test builds for Windows and Linux. No ROM needed.">
 <meta property="og:url" content="https://mdmm.dev/guide/">
-<meta property="og:image" content="https://mdmm.dev/og.png?v=1.0-2">
+<meta property="og:image" content="https://mdmm.dev/og.png?v=1.0-3">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The MD Editor in front of the MM Editor, both dark, with the phone version beside them.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="MD and MM, on one big screen">
 <meta name="twitter:description" content="Free editors for the Elektron Machinedrum and Monomachine. Play both in your browser or on your phone, or as plug-ins and apps for macOS, with test builds for Windows and Linux. No ROM needed.">
-<meta name="twitter:image" content="https://mdmm.dev/og.png?v=1.0-2">
+<meta name="twitter:image" content="https://mdmm.dev/og.png?v=1.0-3">
 `;
 
 export const SITE_HEADER = `<header class="top">

@@ -8,10 +8,50 @@ const DRAW = { room: "env", metal: "spec", strike: "atk", grains: "claps", imp: 
 	comp: "comp", sample: "sample", rec: "env", sidwave: "wave", pulse: "pulse", uni: "uni", sub: "osc", enswave: "wave", morph: "fm", drum: "osc", vowel: "resp", fxin: "drive", hplp: "resp",
 	sweep: "trem", carrier: "fm", amp: "ahdr", dist: "drive", flt: "filt", fenv: "ahdr", delay: "rtrg", dflt: "band", am: "trem", peq: "eq" };
 
+/* the sound of a Monomachine's wave as the engine plays it: a DigiPRO wave (catalogue.waves, deskCore/deskWaves.h), as ED.morph and ED.enswave of the
+   computer's page draw it: DPRO-WAVE plays the next wave up to WP in each cycle, DPRO-DDRW mixes two; the SID's waves and pulse, SWAVE-ENS's saw to pulse; the first note's drum of DPRO-BBOX from STRT on (ED.sidwave, ED.pulse, ED.drum). null: another group */
+function digipro(kind, v, n, waves) {
+	const i = a => n.indexOf(a), val = a => v[i(a)] || 0, one = (w, p) => { const x = p * w.length, k = Math.floor(x), a = w[k % w.length]; return a + (w[(k + 1) % w.length] - a) * (x - k); };
+	let a, b, mix = null, wp = 0;
+	const sid = graph.machine === "SID-6581", high = (at, k, x) => ({ at: u => .48 + .42 * at(u * 2 % 1), x, k });
+	if (kind === "sidwave" && waves.sid) {
+		const m = waves.sid[0], top = Math.max(1, ...m.map(Math.abs)), w = Math.min(4, val("WAVE") * 5 >> 7);
+		return high([p => 1 - 4 * Math.abs(p - .5), p => 2 * p - 1, p => p < .5 ? 1 : -1, p => one(m, p) / top, p => roughly(Math.floor(p * 16)) * 2 - 1][w], undefined, null);
+	}
+	if (kind === "pulse" && i("PW") >= 0) { const pw = val("PW"), d = sid ? clamp(1 - Math.abs(pw - 64) / 128, .5, .985) : clamp(.5 - Math.abs(pw - 64) / 64 * .46, .03, .97); return high(p => p < d ? 1 : -1, i("PW"), d / 2); }
+	if (kind === "enswave" && i("PW") >= 0) {
+		const w = val("WAVE") / 256, d = (.01 + val("PW") * 1.96 / 128) % 1, up = .045 - .154 * w, dn = .045 - .027 * w, mean = dn * (1 - d) + (up - dn) / 2, at = p => up + (p >= d ? dn : 0) - (up + dn) * p - mean;
+		let top = .001; for (let k = 0; k < 64; k++) top = Math.max(top, Math.abs(at(k / 64)));
+		return high(p => at(p) / top, i("WAVE"), val("WAVE") / 127);
+	}
+	if (kind === "rec" && waves.rec) {
+		const shape = waves.rec[val("REC") * waves.rec.length >> 7] || "", s = val("STRT") / 128 * .9; let turn = 0;
+		return { at: u => .48 + .42 * (turn ^= 1, turn ? 1 : -1) * (parseInt(shape.substr(Math.min(63, Math.floor((s + u * (1 - s)) * 64)) * 2, 2), 16) || 0) / 255, x: 0, k: i("STRT") };
+	}
+	if (kind === "drum" && waves.drums) {
+		const n = graph.note ?? 48, d = waves.drums[(n % 24 + 24) % 24], N = d.length / 2, top = Math.max(1, ...d.map(Math.abs)), s = val("STRT") / 256, f = 2 ** ((val("PTCH") - 64) / 32 + (Math.floor(n / 24) - 2) / 2); let turn = 0;
+		return { at: u => { const k = Math.floor((s + u * f) * N); return .48 + .42 * (k < N ? d[k * 2 + (turn ^= 1)] / top : 0); }, x: s, k: i("STRT") };
+	}
+	if (kind === "morph" && i("WAVE") >= 0) { const k = val("WAVE") >> 2; a = waves.single[k]; b = waves.single[k + 1]; wp = val("WP") / 128; }
+	else if (kind === "morph" && i("WAV1") >= 0) { a = waves.digipro[val("WAV1") >> 1]; b = waves.digipro[val("WAV2") >> 1]; mix = val("MIX") / 127; }
+	else if (kind === "enswave" && n.length === 1 && i("WAVE") >= 0) a = b = waves.digipro[val("WAVE") >> 1];
+	if (!a || !b) return null;
+	const top = Math.max(1, ...a.map(Math.abs), ...b.map(Math.abs));
+	return { at: u => { const p = u * 2 % 1, y = mix != null ? one(a, p) * (1 - mix) + one(b, p) * mix : one(p < wp ? b : a, p); return .48 + .42 * y / top; }, x: mix != null ? mix : a === b ? null : wp / 2, k: i(mix != null ? "MIX" : "WP") };
+}
+
+/* AMP DIST of the Monomachine, in to out: below 64 quieter, above it a hard clip (ED.dist, fnaMmChainFloat.h) */
+function mmDist(v) {
+	if (v < 64) { const q = Math.exp(.0388485 * (4 * v - 256)); return u => u * q; }
+	const d = v / 64 - 1, j = Math.floor(d * 256), x2 = j * j / 1079.9, s = j < 33 ? 1 / (1 + x2) : Math.max(1 / Math.sqrt(2 + 2 * x2), .35355), G = (.016211 + .98378 * d * d) / .016211;
+	return u => clamp(.28 * G * u, -1, 1) * s / .28;
+}
+
 /* a group's curve in a 200 x 100 field and its handles: {d, pts: [{x, y (percent), kx, ky (which value a drag sideways, up moves)}]}
    v: the values 0-127, n: their names */
 function graph(kind, v, n = [], fine = 72) {
-	kind = DRAW[kind] || kind;
+	const waves = graph.mm && graph.waves ? digipro(kind, v, n, graph.waves) : null;
+	kind = waves ? "digipro" : DRAW[kind] || kind;
 	const p = i => v[i] == null ? .5 : v[i] / 127, pts = [];
 	let d = "";
 	const L = (x, y, m) => { d += (m ? "M" : "L") + (x * 200).toFixed(1) + " " + ((1 - y) * 88 + 6).toFixed(1); };
@@ -19,6 +59,7 @@ function graph(kind, v, n = [], fine = 72) {
 	const dot = (x, y, kx, ky) => pts.push({ x: clamp(x, .03, .97) * 100, y: (1 - clamp(y, .04, .96)) * 88 + 6, kx, ky });
 	const at = (...names) => names.map(a => n.indexOf(a)).find(i => i >= 0) ?? -1, tau = 6.283;
 	switch (kind) {
+	case "digipro": for (let i = 0; i <= fine * 3; i++) L(i / fine / 3, waves.at(i / fine / 3), !i); if (waves.x != null) dot(waves.x, .92, waves.k, undefined); break;
 	case "pitch": {
 		const r = at("RAMP", "BUMP", "BEND"), e = at("RDEC", "BENV"), f = u => .12 + .35 * p(0) + .5 * (r < 0 ? 0 : n[r] === "BEND" ? p(r) - .5 : p(r)) * Math.exp(-u * (3 + 16 * (1 - (e < 0 ? .5 : p(e)))));
 		curve(f); dot(.96, f(.96), undefined, 0); if (r >= 0) dot(e < 0 ? .06 : .06 + .5 * p(e), f(e < 0 ? .06 : .06 + .5 * p(e)), e < 0 ? undefined : e, r); break;
@@ -63,7 +104,9 @@ function graph(kind, v, n = [], fine = 72) {
 		L(0, .04, 1); L(T, .04 + T * .9); L(1, .04 + (T + (1 - T) * k) * .9); dot(T, .04 + T * .9, i < 0 ? 0 : i); dot(.95, .04 + (T + (.95 - T) * k) * .9, undefined, r < 0 ? 1 : r); break;
 	}
 	case "srr": { const s = Math.round(30 - 26 * p(0)); curve(u => .5 + .42 * Math.sin(Math.floor(u * s) / s * tau * 1.5)); dot(.12 + .76 * p(0), .1, 0); break; }
-	case "drive": { const g = 1 + 7 * (n[0] === "DIST" && v.length === 1 ? Math.abs(p(0) - (graph.mm ? .5 : 0)) * (graph.mm ? 2 : 1) : p(0)); curve(u => .5 + .44 * Math.tanh((u * 2 - 1) * g) / Math.tanh(g)); dot(.5 + .5 / g, .5 + .44 * .76 / Math.tanh(g), undefined, 0); break; }
+	case "drive": {
+		if (graph.mm && n[0] === "DIST" && v.length === 1) { const f = mmDist(v[0]); curve(u => .5 + .44 / 1.3 * f(u * 2 - 1)); dot(.8, .5 + .44 / 1.3 * f(.6), undefined, 0); break; }
+		 const g = 1 + 7 * (n[0] === "DIST" && v.length === 1 ? Math.abs(p(0) - (graph.mm ? .5 : 0)) * (graph.mm ? 2 : 1) : p(0)); curve(u => .5 + .44 * Math.tanh((u * 2 - 1) * g) / Math.tanh(g)); dot(.5 + .5 / g, .5 + .44 * .76 / Math.tanh(g), undefined, 0); break; }
 	case "pan": { const x = .08 + .84 * p(1), y = .12 + .8 * p(0); L(.03, .04, 1); L(.97, .04); L(.5, .04, 1); L(.5, .14); L(x, .04, 1); L(x, y); dot(x, y, 1, 0); break; }
 	case "sends": L(.3, .04, 1); L(.3, .1 + .82 * p(0)); L(.7, .04, 1); L(.7, .1 + .82 * p(1)); dot(.3, .1 + .82 * p(0), undefined, 0); dot(.7, .1 + .82 * p(1), undefined, 1); break;
 	case "bars": v.forEach((_, i) => { const x = (i + .5) / v.length; L(x, .02, 1); L(x, .06 + .86 * p(i)); dot(x, .06 + .86 * p(i), undefined, i); }); break;

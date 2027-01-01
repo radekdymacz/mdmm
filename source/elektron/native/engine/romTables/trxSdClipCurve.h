@@ -9,7 +9,7 @@
 
 namespace fna::romTables
 {
-	inline constexpr std::array<int32_t, 198> trxSdClipCurve
+	inline FNA_TABLE std::array<int32_t, 198> trxSdClipCurve
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/trxSdClipCurve.inc"

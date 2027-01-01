@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t trxB2HoldTableCount = 256;
 	inline constexpr int trxB2HoldTableFirstIndex = 0;
-	inline constexpr std::array<int32_t, trxB2HoldTableCount> trxB2HoldTable
+	inline FNA_TABLE std::array<int32_t, trxB2HoldTableCount> trxB2HoldTable
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/trxB2HoldTable.inc"

@@ -1,21 +1,36 @@
 {
-  "release": "mdmm-v1.0.0-rc5",
+  "release": "mdmm-v1.0.0-rc6",
   "editors": {
-    "sha256": "d4244e8bd83e32ab648e887b457a03a53ce54c8ebcabdd5ce96ae99ad01df8a8",
-    "bytes": 9780330,
+    "sha256": "1e63a2485fbd9bfe63c8d9c2c65d68d62172d36ae48d1b0a7720b40af51063fc",
+    "bytes": 16367829,
     "original": true
   },
   "phone": {
-    "sha256": "eb63a1dba8dc0e526e0dcbb3e9be812967cec65c77fab765a84c2cc4d8e4e326",
-    "bytes": 8712001,
+    "sha256": "20ab8eafdc4b0f0b5f19c472e5ece4b1e262dd22bf1ca5418753a4c66be4507b",
+    "bytes": 15249103,
     "original": true
   },
   "machinedrum-editor-guide.pdf": {
-    "sha256": "12517540dbfb19157dcb435e72efd8975954a03f029da8f87f449fdfa8603686",
-    "bytes": 10994533
+    "sha256": "986804164af0623bc806f33ef2fe3d753e07afe644138dd08581e6e154bb4ce3",
+    "bytes": 11309655
   },
   "monomachine-editor-guide.pdf": {
-    "sha256": "582fb6768119de8222982798577d51b4dd71f579953347054d0a232abe0e13d5",
-    "bytes": 10862549
+    "sha256": "cdc7fa33694df2067a9df4fbfdacc581696000cd20daf568237b5621f1753c13",
+    "bytes": 11169031
+  },
+  "sounds": {
+    "bass.flac": "f33fdf8070a51c01a9850bb2c3366e9509ae8fb92618db5b1393dc70833eaa3d",
+    "clap.flac": "1347ecc2c33cbeaacafda43d58e584e0c03b5da33b085156a996b1d319f6f0a5",
+    "cymbal.flac": "210d4511d938a4cf9125a58769f962500018c56659e435f5cecc994a42efbb68",
+    "fx.flac": "9d3cc37767eaa28e8cda756d4efad688fac41007ab18886e1a1f9bd8a628fcfe",
+    "hat.flac": "686a4e3b1227f84b4c948f1b3d353319c5585646c85435d68085ec55530c22a7",
+    "kick.flac": "dad6895c3af8083d7394914a6b546baf73f2d204f5abc7371caf57e97edff9e0",
+    "loop.flac": "d4e524800e16eb689b6176c0db84a6eb913f4e84bf6ebe081068ad066ea3e0b9",
+    "perc.flac": "e4f22281be2cf389068288ab25b99e395fb660506cf8f0c9965d9147535bc79a",
+    "snare.flac": "3eeaaf4dae6d4deb03811e65b1ca1860e4dfce3898d523e9a064cab86dc91d1e",
+    "sounds.json": "1c02f24cf6491bca809ea2e2520b72ce178d3a5b13a452f598f44a0f1fd17fc5",
+    "synth.flac": "335040566da43f418c38c9ab28dc8b69af87ffe13be36c9bf09a6b460c7da423",
+    "tom.flac": "2874bdd76e861bd0de29f988f86892005df1c0422c0d7dda443adcb0534f9c61",
+    "voice.flac": "d0790e8aa75ec3528bebd56306893ebb85c3b569b2190defea12e890010e9657"
   }
 }

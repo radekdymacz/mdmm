@@ -297,7 +297,7 @@ namespace fna
         }
         [[nodiscard]] View view(TableSource source) const { return source == TableSource::Original ? original() : fna(); }
         // The tables a default control set or a host uses without an engine at hand.
-        static View defaultView() { if constexpr(romTablesCompiled) return original(); else return generatedTables<E12FnaTables>().fna(); }
+        static View defaultView() { if(romTablesThere()) return original(); else return generatedTables<E12FnaTables>().fna(); }
 
     private:
         static uint32_t startOf(const int32_t* descriptors, size_t index) { return uint32_t(descriptors[3 * index]) & 0xffffff; }

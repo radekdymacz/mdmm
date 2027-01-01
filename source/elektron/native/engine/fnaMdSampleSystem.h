@@ -252,7 +252,7 @@ namespace fna
 
     private:
         std::shared_ptr<MdSampleBank> m_bank = std::make_shared<MdSampleBank>();   // shared by copies of the engine (a session swap)
-        TableSource m_source = defaultTableSource;
+        TableSource m_source = defaultTableSource();
         bool m_allocateOnTrigger = true;
         bool m_provisionOnSelect = false;
         bool m_hostOwnsBank = false;

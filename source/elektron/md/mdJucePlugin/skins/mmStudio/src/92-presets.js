@@ -10,8 +10,16 @@ const Presets=(()=>{
  let kept={user:[],fav:[]},tab="pads",on=null,g=0,turn="";
  /* one turn of trying is one undo step: the whole sound, A or B, on one track of one kit */
  const gesture=(t,who)=>{const x=S.kit+":"+t+who;if(x!==turn||!g){turn=x;g=Bridge.gesture()}return g};
- try{const v=JSON.parse(localStorage.getItem(STORE)||"null");if(v&&Array.isArray(v.user)&&Array.isArray(v.fav))kept={user:v.user.filter(x=>x&&typeof x.name==="string"&&/^[0-9a-f]{256}$/.test(x.data)),fav:v.fav.filter(x=>typeof x==="string")}}catch(_){}
- const keep=()=>{try{localStorage.setItem(STORE,JSON.stringify(kept))}catch(_){toast("This browser keeps nothing: the sound is lost when the page closes.")}};
+ const clean=v=>({user:(v.user||[]).filter(x=>x&&typeof x.name==="string"&&/^[0-9a-f]{256}$/.test(x.data)).map(({name,group,data})=>({name,group,data})),fav:(v.fav||[]).filter(x=>typeof x==="string")});
+ try{const v=JSON.parse(localStorage.getItem(STORE)||"null");if(v&&Array.isArray(v.user)&&Array.isArray(v.fav))kept=clean(v)}catch(_){}
+ /* in the apps and plug-ins a file keeps them, for every project (HOST.keepSounds): what the file had and is not here any more is thrown out of it */
+ let filed=null,asked=0;
+ const toFile=()=>{const f=filed||{user:[],fav:[]};if(HOST.keepSounds?.({...kept,gone:f.user.filter(x=>!kept.user.some(y=>y.data===x.data)).map(x=>x.data),goneFav:f.fav.filter(n=>!kept.fav.includes(n))}))asked++};
+ function take(m){asked=Math.max(0,asked-1);const all=clean(m),first=!filed,mine=kept;filed=all;if(asked)return;
+  /* the first time: what an earlier version kept in the page goes into the file */
+  const more=first&&(mine.user.some(x=>!all.user.some(y=>y.data===x.data))||mine.fav.some(n=>!all.fav.includes(n)));if(more){kept={user:[...mine.user,...all.user.filter(x=>!mine.user.some(y=>y.data===x.data))],fav:[...new Set([...mine.fav,...all.fav])]};toFile();return}
+  if(JSON.stringify(all)===JSON.stringify(mine))return;kept={user:all.user.map(x=>({...x})),fav:[...all.fav]};if(pop)draw();else if(!$("#prname"))render()}
+ const keep=()=>{if(filed)toFile();try{localStorage.setItem(STORE,JSON.stringify(kept))}catch(_){toast("This browser keeps nothing: the sound is lost when the page closes.")}};
  const hex=v=>v.map(b=>(b&127).toString(16).padStart(2,"0")).join("");
  const there=()=>more()&&!!HOST.soundValues&&(HOST.sounds?.()||[]).some(s=>s.kind==="pads");
  /* what the track holds, as soundSet takes it; behind A's machine it is what the catalogue calls values */
@@ -42,9 +50,11 @@ const Presets=(()=>{
  let parts=[],partsOf="",exact=new Map();
  function sides(){const all=HOST.sounds?.()||[],key=all.length+"|"+kept.user.map(u=>u.name+u.data).join();if(key===partsOf)return parts;partsOf=key;parts=[];exact=new Map();
   const add=(name,group,part,sub,u)=>{if(exact.has(part))return;const m=Object.keys(MACH).find(m=>MACH[m].id===parseInt(part.slice(0,2),16));if(!m)return;const s={name,group,part,m,sub,u};exact.set(part,s);parts.push(s)};
-  const both=(name,group,d,u)=>{const m=x=>Object.keys(MACH).find(m=>MACH[m].id===parseInt(x,16))||"";add(name,group,d.slice(...AT.a),m(d.slice(0,2)),u);if(d.slice(MIX_ON,MIX_ON+2)!=="00")add(name+" 2",group,d.slice(...AT.b),m(d.slice(114,116)),u)};
+  /* some are far louder or softer by themselves than in their finished sound: the list has them with a VOL of their own, both ways have the name */
+  const vol=(part,v)=>v?part.slice(0,28)+hex([v])+part.slice(30):part,named=(part,own)=>{const s=exact.get(own);if(s&&!exact.has(part))exact.set(part,s)};
+  const both=(name,group,d,u,[va,vb]=[])=>{const m=x=>Object.keys(MACH).find(m=>MACH[m].id===parseInt(x,16))||"";const a=d.slice(...AT.a),b=d.slice(...AT.b);add(name,group,vol(a,va),m(d.slice(0,2)),u);named(a,vol(a,va));if(d.slice(MIX_ON,MIX_ON+2)!=="00"){add(name+" 2",group,vol(b,vb),m(d.slice(114,116)),u);named(b,vol(b,vb))}};
   const id=m=>hex([MACH[m]?.id||0]);
-  all.forEach(s=>{if(isGroup(s.kind))both(s.name,s.kind,id(s.machine)+s.values)});all.forEach(s=>{if(!isGroup(s.kind)&&s.values?.length===112)add(s.name,s.kind,id(s.machine)+s.values,s.machine)});
+  all.forEach(s=>{if(isGroup(s.kind))both(s.name,s.kind,id(s.machine)+s.values,false,s.alone)});all.forEach(s=>{if(!isGroup(s.kind)&&s.values?.length===112)add(s.name,s.kind,id(s.machine)+s.values,s.machine)});
   kept.user.forEach(u=>both(u.name,"user",u.data,true));return parts}
  /* what a side cannot play: an effect works on the tracks around it (A only), our own machines are not in a Monomachine's six tracks */
  const plays=(t,side)=>s=>!(isFx(s.m)&&side==="b")&&!(MACH[s.m].own&&side==="a"&&t<12);
@@ -122,7 +132,7 @@ const Presets=(()=>{
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  function fresh(){const t=ownerT(sndT()),x=base(t),group=GROUPS.some(y=>y[0]===tab)?tab:x?.group||"pads";put(t,{op:"soundMake",group,seed:Math.floor(Math.random()*2147483647)},{name:pick(FIRST)+" "+pick(LAST),group,fresh:true})}
  function save(){const t=ownerT(sndT()),x=base(t),d=data(t);if(d.length!==256){toast("The sound is not read yet.");return}
-  let name=x?.name||pick(FIRST)+" "+pick(LAST),k=2;const taken=n=>list("user").some(s=>s.name===n)||(HOST.sounds?.()||[]).some(s=>s.name===n);const was=name;while(taken(name))name=was+" "+k++;
+  let name=x?.name||pick(FIRST)+" "+pick(LAST),k=2;const taken=n=>list("user").some(s=>s.name===n)||(HOST.sounds?.()||[]).some(s=>s.name===n);const was=name;while(taken(name))name=was.replace(/ V\d+$/,"")+" V"+k++;/* not "NAME 2": that is what the list calls a sound's B */
   const group=x?.group||(GROUPS.some(y=>y[0]===tab)?tab:"pads");kept.user.push({name,group,data:d});keep();on={t,k:S.kit,name,group,u:true,data:d};tab=at="user";both=true;mode="";render();if(pop)draw();else open();const e=$("#prname");e?.focus();e?.select();toast(`Saved under Yours: ${name}.`)}
  function rename(v){const x=now(ownerT(sndT())),u=x&&kept.user.find(s=>s.name===x.name);v=v.trim().toUpperCase();if(!u||!v||v===u.name){render();return}
   if(list("user").some(s=>s.name===v)||(HOST.sounds?.()||[]).some(s=>s.name===v)){toast("There is a sound with this name.");render();return}
@@ -135,7 +145,7 @@ const Presets=(()=>{
   const k=e.target.closest?.(".sides button,#prpop button,[data-sndmore]");if(!k||k.disabled)return;const d=k.dataset;
   if(d.sdname){openSide(d.sdname);render();open(d.sdname)}
   else if("prmode"in d){both=!d.prmode;mode=d.prmode;at=group0();words=$("#prfind").value="";draw();pop.querySelector(`[data-prmode="${d.prmode}"]`)?.focus()}
-  else if("sddice"in d){const t=ownerT(sndT()),put={};for(const side of S.sndAB?["a","b"]:[sideNow()]){const l=sides().filter(plays(t,side));if(l.length)put[side]=pick(l)}
+  else if("sddice"in d){const t=ownerT(sndT()),put={};for(const side of S.sndAB?["a","b"]:[sideNow()]){const l=sides().filter(plays(t,side)).filter(s=>side==="b"||s.m!=="GND-NOIS");if(l.length)put[side]=pick(l)}
    if(Object.keys(put).length){turn="";chooseSides(put)}/* every roll is a step of its own: Undo goes back to the one before */$("[data-sddice]")?.focus()}
   else if("sdboth"in d){S.sndAB=!S.sndAB;if(S.sndAB&&!trk(secondT(S.sel)).v.MIX[0])secondOn(secondT(S.sel),true);render();$("[data-sdboth]")?.focus()}
   else if(d.sdstep){sideStep(d.side,+d.sdstep);$(`[data-sdstep="${d.sdstep}"][data-side="${d.side}"]`)?.focus()}
@@ -153,7 +163,7 @@ const Presets=(()=>{
   const all=[...pop.querySelectorAll(".mk")],i=all.indexOf(document.activeElement),b=all[i<0?0:Math.max(0,Math.min(all.length-1,i+by))];e.preventDefault();e.stopImmediatePropagation();if(b&&b!==all[i]){b.focus();b.click()}},true);
  addEventListener("resize",()=>{place();fitRail()});
  document.addEventListener("keydown",e=>{if(e.target.id==="prname"&&(e.key==="Enter"||e.key==="Escape")){if(e.key==="Escape")e.target.value=e.target.defaultValue;e.target.blur();e.preventDefault()}});
- return{barHtml,railHtml,word,fitRail,mark,there,open,close,follow,get shown(){return!!pop},fresh,save,now,list,get tab(){return tab}}})();
+ return{barHtml,railHtml,word,fitRail,mark,there,open,close,follow,get shown(){return!!pop},fresh,save,now,list,take,get kept(){return kept},get tab(){return tab}}})();
 
 /* the dice beside the noise's kind: a mix of crackle, hiss and hum nobody chose (17 to 127, native/engine/fnaMixWorn.h) */
 document.addEventListener("click",e=>{const k=e.target.closest?.("[data-newnoise]");if(!k||!more())return;const b=secondT(ownerT(sndT())),x=trk(b).v.TEX,g=Bridge.gesture(),kind=NOISE_NAMED+Math.floor(Math.random()*(128-NOISE_NAMED));

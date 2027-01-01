@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t trxHatWindowsCount = 492;
 	inline constexpr int trxHatWindowsFirstIndex = 0;
-	inline constexpr std::array<int32_t, trxHatWindowsCount> trxHatWindows
+	inline FNA_TABLE std::array<int32_t, trxHatWindowsCount> trxHatWindows
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/trxHatWindows.inc"

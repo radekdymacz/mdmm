@@ -9,7 +9,7 @@
 
 namespace fna::romTables
 {
-	inline constexpr std::array<int32_t, 512> trxSdPitchCos
+	inline FNA_TABLE std::array<int32_t, 512> trxSdPitchCos
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/trxSdPitchCos.inc"

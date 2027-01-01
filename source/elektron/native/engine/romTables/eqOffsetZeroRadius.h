@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t eqOffsetZeroRadiusCount = 128;
 	inline constexpr int eqOffsetZeroRadiusFirstIndex = 0;
-	inline constexpr std::array<int32_t, eqOffsetZeroRadiusCount> eqOffsetZeroRadius
+	inline FNA_TABLE std::array<int32_t, eqOffsetZeroRadiusCount> eqOffsetZeroRadius
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/eqOffsetZeroRadius.inc"

@@ -624,10 +624,13 @@ namespace mdJucePlugin
 	{
 		// DESIGN-audio-lock.md step 2: the machine's facts, published under the device lock by whoever holds it (the
 		// audio thread at each block's end), read by every thread without it. The callback owns the store it writes.
-		getPlugin().setFactsCallback([facts = m_facts, tracks = m_trackMeter](synthLib::Device* const _device)
+		getPlugin().setFactsCallback([facts = m_facts, tracks = m_trackMeter, feed = m_ownFeed](synthLib::Device* const _device)
 		{
 			if(auto* const own = dynamic_cast<NativeDevice*>(_device))
+			{
 				tracks->onBlock(own->takeTrackPeaks());
+				feed->tell(*own);
+			}
 			facts->write(machineFactsOf(_device));
 		});
 		if(m_model == md::MachineModel::Machinedrum)
@@ -685,6 +688,9 @@ namespace mdJucePlugin
 		startTimer(250);	// B-035: the start-up log's line every second, in the plug-in too (recordBoot)
 		if(_standaloneState || wrapperType == wrapperType_Standalone)
 			m_link = std::make_unique<LinkClock>();	// before the session, which asks for it
+		m_keysChoice = m_model == md::MachineModel::Monomachine && (_standaloneState || wrapperType == wrapperType_Standalone);
+		m_keysSelected = getConfig().getValue(g_midiPlaysKey, "track") != "channel";
+		feedKeys();
 		m_desk = std::make_unique<DeskHost>(*this);
 		m_desk->startSession();
 		// I-024: the machine memory's folder: the test's, or the data folder's for a plug-in or the standalone (a
@@ -1192,8 +1198,25 @@ namespace mdJucePlugin
 	{
 		// the host's rate (a host that called prepareToPlay alone sets only the plug-in's: a plain member read)
 		const double rate = getSampleRate() > 0 ? getSampleRate() : static_cast<double>(getPlugin().getHostSamplerate());
-		m_cpuMeter.onBlock(cpuClockNs() - m_blockStartNs, _frames, rate, isNonRealtime());
+		const auto busy = cpuClockNs() - m_blockStartNs;
+		m_cpuMeter.onBlock(busy, _frames, rate, isNonRealtime());
+		m_ownFeed->onBlock(busy, _frames, rate, isNonRealtime());
 		m_learnRouter.endBlock();
+	}
+
+	void AudioPluginAudioProcessor::setKeysPlaySelected(const bool _on)
+	{
+		m_keysSelected = _on;
+		getConfig().setValue(g_midiPlaysKey, _on ? "track" : "channel");
+		getConfig().saveIfNeeded();
+		m_ownFeed->letGo();
+		feedKeys();
+	}
+
+	void AudioPluginAudioProcessor::setSelectedTrack(const int _track)
+	{
+		m_selectedTrack = _track;
+		feedKeys();
 	}
 
 	// I-021: the output meter: one pass over the enabled outputs a block, three compare-exchanges (mdOutputLevel.h)

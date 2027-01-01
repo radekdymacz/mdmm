@@ -8,9 +8,12 @@
 #include "mdPluginProcessor.h"
 #include "mdProcessArch.h"
 #include "mdRosettaNotice.h"
+#include "mdSoundsFile.h"
 #include "mdDeskHost.h"
 #include "mdWebPageHost.h"
 #include "mdPageZoom.h"
+
+#include "elektronData/mmLayers.h"
 
 #include <atomic>
 #include <cmath>
@@ -85,6 +88,11 @@ namespace mdJucePlugin
 		m_audio = std::make_unique<AudioMidiLink>(getProcessor(),
 			[this](json::Value _m) { m_page->send(std::move(_m)); },
 			[this](const std::string& _line) { if(m_page) m_page->note(juce::String(_line)); });
+		m_audio->setKeys([&processor]
+		{
+			const bool choice = processor.keysChoice() && processor.machineFacts().kind == MachineFacts::Kind::Native;
+			return std::string(!choice ? "" : processor.keysPlaySelected() ? "track" : "channel");
+		}, [&processor](const std::string& _plays) { processor.setKeysPlaySelected(_plays == "track"); });
 		if(m_session)
 			m_session->setLog([this](const std::string& _l) { if(m_page) m_page->log(juce::String(_l)); });
 		if(m_session)
@@ -315,6 +323,23 @@ namespace mdJucePlugin
 				if(const auto& set = menuLookHandler(); set && dark && dark->isBool())
 					set(dark->asBool());
 				m_page->send(deskCore::resultMessage(_message, {}, {}));
+			}
+			else if(row->handler.action == deskHost::Action::KeysTrack)
+			{
+				const auto t = static_cast<int>(_message.find("t")->asNumber());
+				const bool synth = elektronData::mmIsSynth(t);
+				if(synth)
+					dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).setSelectedTrack(elektronData::mmPlaceOf(t));
+				m_page->send(deskCore::resultMessage(_message, synth ? std::vector<std::string>{} : std::vector<std::string>{"t: a synth track"}, {}));
+			}
+			else if(row->handler.action == deskHost::Action::Sounds)
+			{
+				const juce::File file(juce::String::fromUTF8((getProcessor().getDataFolder() + "sounds/Monomachine sounds.json").c_str()));
+				std::string error;
+				auto all = soundsFile::document(soundsFile::handle(file, _message, error));
+				all.set("type", "sounds");
+				m_page->send(std::move(all));
+				m_page->send(deskCore::resultMessage(_message, error.empty() ? std::vector<std::string>{} : std::vector<std::string>{error}, {}));
 			}
 			else if(row->handler.action == deskHost::Action::PageZoom)
 			{

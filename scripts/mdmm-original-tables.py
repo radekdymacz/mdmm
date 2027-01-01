@@ -16,7 +16,7 @@ import sys
 
 NATIVE = pathlib.Path(__file__).resolve().parent.parent / "source/elektron/native"
 SLOTS, OUT = NATIVE / "engine/romTables", NATIVE / "originalTables"
-ARRAY = r"inline constexpr std::array<(\w+),\s*(\w+)>\s+(\w+)[^\n]*\n#if FNA_ROM_TABLES\n(.*?)^#else"
+ARRAY = r"inline (?:constexpr|FNA_TABLE) std::array<(\w+),\s*(\w+)>\s+(\w+)[^\n]*\n#if FNA_ROM_TABLES\n(.*?)^#else"
 
 LICENCE = """# Licence of the original tables
 

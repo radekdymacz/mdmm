@@ -1,4 +1,5 @@
 #include "mdDeskSession.h"
+#include "mdOriginalSounds.h"
 #include "mdFactoryReset.h"
 #include "mdSessions.h"
 
@@ -168,7 +169,7 @@ namespace mdJucePlugin
 		{
 			return {
 				{mdDesk::emulatorProfile(), [](DeskSession& _s) { return std::make_unique<MdEmuEngine>(_s); }, romAvailability},
-				{mdDesk::nativeProfile(), [](DeskSession& _s) { return std::make_unique<MdEmuEngine>(_s); }, {}, "NATIVE ENGINE (BUILT-IN)"},
+				{mdDesk::nativeProfile(), [](DeskSession& _s) { return std::make_unique<MdEmuEngine>(_s); }, {}, OriginalSounds::menuLabel()},
 				{mdDesk::wireProfile(), [](DeskSession& _s) { return std::make_unique<MdWireEngine>(_s); }, midiOutAvailability}};
 		}
 

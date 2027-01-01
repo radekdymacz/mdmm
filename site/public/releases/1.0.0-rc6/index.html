@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MD + MM Editor 1.0.0-rc6 release notes</title>
+<meta name="description" content="The Monomachine on our own engine has two sounds on every track, and 168 presets to start from.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#fbfbf7">
+<link rel="canonical" href="https://mdmm.dev/releases/1.0.0-rc6/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MD + MM Editor">
+<meta property="og:title" content="MD + MM Editor 1.0.0-rc6 release notes">
+<meta property="og:description" content="The Monomachine on our own engine has two sounds on every track, and 168 presets to start from.">
+<meta property="og:url" content="https://mdmm.dev/releases/1.0.0-rc6/">
+<meta property="og:image" content="https://mdmm.dev/og.png?v=1.0-3">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The MD Editor in front of the MM Editor, both dark, with the phone version beside them.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MD + MM Editor 1.0.0-rc6 release notes">
+<meta name="twitter:description" content="The Monomachine on our own engine has two sounds on every track, and 168 presets to start from.">
+<meta name="twitter:image" content="https://mdmm.dev/og.png?v=1.0-3">
+<link rel="stylesheet" href="/design/tokens.css">
+<link rel="stylesheet" href="/assets/site.css?v=20261231z">
+<link rel="stylesheet" href="/guide/guide.css?v=20261231x">
+<script src="/assets/theme.js?v=20261008"></script>
+</head>
+<body class="gd">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="MD + MM Editor, home"><i class="dot" aria-hidden="true"></i><b>MD + MM Editor</b></a>
+    <nav class="nav" aria-label="Main">
+      <a class="opt" href="/play/">Play</a>
+      <a class="opt" href="/#features">Features</a>
+      <a class="keep" href="/guide/">Guide</a>
+      <a class="opt" href="/#faq">FAQ</a>
+      <a class="disc" href="https://discord.gg/8xwXwBHbtn" aria-label="Discord community"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H7l-3 2.5V11.5H2.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="5.5" cy="7.5" r="1" fill="currentColor"/><circle cx="8" cy="7.5" r="1" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1" fill="currentColor"/></svg><span>Discord</span></a>
+      <button class="themebtn" type="button" data-theme-toggle aria-label="Switch to dark theme"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/sponsors/radekdymacz" target="_blank" rel="noopener">Sponsor</a>
+      <a class="btn btn-primary btn-sm" href="/get/">Download free</a>
+    </nav>
+  </div>
+</header>
+<main id="main" class="checkout legalpage guide">
+  <div class="wrap">
+    <span class="eyebrow">Release notes</span>
+    <h1>Machinedrum Editor + Monomachine Editor 1.0 RC6</h1>
+<p><small>Released 2027-01-01</small></p>
+<p>The Monomachine on our own engine has two sounds on every track, and 168 presets to start from. Making a beat takes fewer steps: pick a finished sound, record with a click, take back one round at a time, and export the result as a WAV.</p>
+<p><b>This is a release candidate:</b> complete, tested, and meant to become 1.0. It is not signed by Apple yet. The editors call themselves 0.9.1 (1.0 RC6), so they still offer you 1.0 when it is out. Please keep a copy of important projects.</p>
+<p>Built on top of <a href="/releases/1.0.0-rc5/">1.0 RC5</a>, which brought our own engine, the browser version and the speed-ups. Screenshots, features and FAQ: <b><a href="https://mdmm.dev">https://mdmm.dev</a></b> · User guide: <b><a href="https://mdmm.dev/guide/">https://mdmm.dev/guide/</a></b></p>
+<h2>New</h2>
+<ul>
+<li><b>Monomachine: two sounds on every track, on our own engine.</b> BLEND goes from sound A to sound B. Noise, drive, tape, chorus and a plate reverb go over both, and a track plays chords of up to six notes.
+</li>
+<li><b>168 presets:</b> pads, brass, plucks, keys, organs, leads and basses. Many mix the synth with one of 24 recorded instruments, among them muted trumpet, marimba, tubular bells, harmonium and e-bow guitar (public domain recordings from freesound.org). The dice makes more. The sounds you save are in every project.
+</li>
+<li><b>Monomachine app: a MIDI keyboard plays the selected track</b> on our own engine. AUDIO / MIDI &gt; Keyboard goes back to one channel for each track. In a plug-in, the host's channels choose the tracks as before.
+</li>
+<li><b>Machinedrum: finished sounds by kind, by name and by ear.</b> The Sounds window on the Kit page plays each one on your track before you take it. One Undo brings the old sound back. On our own engine.
+</li>
+<li><b>Undo while you record.</b> A press takes back one round of the pattern, and never more than the take itself. On our own engine; with a ROM, stop recording first.
+</li>
+<li><b>Export as WAV</b>, in the File menu of the apps. A second machine plays your pattern or song in the background, so what you hear goes on. On our own engine.
+</li>
+<li><b>Click, count-in and tap tempo</b> in the TEMPO window. Or let your first hit start the pattern.
+</li>
+<li><b>Mute pads for every track.</b> Tap to mute, hold to hear one track alone. A mute can wait for the next bar.
+</li>
+<li><b>A level meter for each track on Mix</b>, on our own engine.
+</li>
+<li><b>Monomachine: chords on the tracks that are free</b>, while the others play on. A grid in your scale can take the keyboard's place on Perform.
+</li>
+<li><b>Monomachine: the DPRO machines' pictures show the real waves</b>, and how WP, MIX and BR change them.
+</li>
+<li><b>Loop song:</b> one key makes the song start over.
+</li>
+<li><b>Right-click menus</b> on pads, patterns, kits and songs, and rename on the pad itself.
+</li>
+</ul>
+<h2>Better</h2>
+<ul>
+<li><b>A quick second turn of a knob no longer resets it.</b> Two quick drags on one value were taken for a double-click, and the value jumped to its default.
+</li>
+<li><b>A run of the wheel or the arrow keys on one control is one Undo step.</b>
+</li>
+<li><b>An Undo in a pattern that does not play says which pattern it changed.</b>
+</li>
+<li><b>No help text opens over the notes, steps and locks while you edit.</b>
+</li>
+<li><b>The Windows and Linux apps' menus, file windows and questions have the editors' own look</b>, light and dark.
+</li>
+<li><b>An Erase key</b> for the track or the lane on the screen.
+</li>
+</ul>
+<h2>Fixes</h2>
+<ul>
+<li><b>Our own engine in the apps and plug-ins plays the right waves, drums and kits</b>, the same as in the browser. RC5 had stand-ins for many of them, which you heard most on the Monomachine's DPRO machines.
+</li>
+<li><b>Machinedrum: ROM samples with a loop go on sounding</b>, as on the machine, and so do looped samples you send over MIDI. On our own engine.
+</li>
+<li><b>Monomachine: a note after a rest starts clean.</b> A false sound of about 15 ms came with almost every one, on our own engine.
+</li>
+<li><b>Monomachine: no old echo comes back after a kit change</b> or when DTIM goes up after a rest, on our own engine.
+</li>
+<li><b>Monomachine: one SID-6581 setting on track 1 is no longer far too loud</b> (MSRC PRCH with ring and sync), on our own engine.
+</li>
+<li><b>Machinedrum: a locked filter, EQ or distortion changes with its note</b>, not a moment before it, so the last sound no longer ends in a thump. On our own engine.
+</li>
+<li><b>Machinedrum: STOP in the middle of a slide no longer leaves the next pattern out of tune</b>, on our own engine.
+</li>
+<li><b>Monomachine: long delay times keep their echoes at slow tempos</b>, on our own engine. They were lost completely, for instance with the longest DTIM at 60 BPM.
+</li>
+<li><b>Monomachine: chords and notes start in tune and on time.</b> With VARY or WEAR each chord note began flat and jumped into tune after half a second.
+</li>
+<li><b>After a restart the page shows the kit that plays.</b> On our own engine it showed the saved kit, while your changed one was playing, until you touched a value.
+</li>
+<li><b>STOP pressed while nothing plays ends what still sounds</b>, on the Monomachine's own engine.
+</li>
+<li><b>After STOP a track plays its own sound again</b>, on our own engine. It kept the last step's locks, so a hit by hand ignored the track's own values, and changes to them, until PLAY.
+</li>
+<li><b>Play right after Record goes on recording</b>, also while an edit is still on its way.
+</li>
+<li><b>Solo holds through a whole song.</b> It ended at the song's next row.
+</li>
+<li><b>After two new beats in a row, two Undos take both back.</b>
+</li>
+<li><b>"Save them, then play" starts a song once</b>, not two or three times.
+</li>
+<li><b>New beat opens the new pattern in SONG mode too.</b>
+</li>
+<li><b>An Undo after New or Open no longer jumps to a pattern of the old project.</b>
+</li>
+<li><b>A chain goes on after STOP without a skip</b>, on our own engine.
+</li>
+<li><b>A hit no longer goes missing</b> when it comes exactly one second after the track's last sound, on our own engine.
+</li>
+<li><b>Monomachine songs with a row that starts late in its pattern can be edited.</b> Every change to such a song was refused.
+</li>
+<li><b>Erase and Erase all on the Sampler page work on our own engine.</b>
+</li>
+<li><b>Ableton Link: PLAY right after STOP starts the others too.</b>
+</li>
+<li><b>Linux: an editor whose web view stops during the start loads it again by itself.</b>
+</li>
+</ul>
+<h2>In the browser and on the phone</h2>
+<p>Everything above except the apps' menus is on <b><a href="https://mdmm.dev/play/">https://mdmm.dev/play/</a></b> too. There both machines share one click, one count-in, one solo and one song list.</p>
+<h2>Upgrade</h2>
+<ul>
+<li>Projects, settings, ROM images and machine memory from RC5 and 0.9.1 are used as they are.
+</li>
+<li><b>Going back to 0.9.1:</b> it cannot read a Machinedrum project with a +Drive, and saving there loses it. Remove the +Drive and save first. It also cannot run projects made with X.14 or with our own engine.
+</li>
+<li><b>Tracks 7 to 16, sound B and the effects over both are for our engine only.</b> A SysEx export for the machine takes sound A of tracks 1 to 6 and says so.
+</li>
+<li><b>Going back to RC5:</b> it opens these projects, but a kit that uses sound B or its effects comes up empty there, and saving there loses it. Keep a copy first. Kits without sound B open as before.
+</li>
+</ul>
+<h2>Known</h2>
+<ul>
+<li><b>Not signed or notarised yet.</b> macOS blocks the installer at first: open it once, then choose System Settings &gt; Privacy &amp; Security &gt; <b>Open Anyway</b> (on macOS 12 to 14: right-click the installer &gt; <b>Open</b>). The Windows files are not signed either.
+</li>
+<li><b>Monomachine: LIVE RECORDING can record no lock after the GLOBAL base channel was changed</b> (B-196).
+</li>
+<li><b>Monomachine: a GLOBAL change made while the editor is still reading the machine at project open may not reach the memory file</b> (B-192).
+</li>
+<li><b>Machinedrum: after a sample is sent by SDS, live recording records nothing until you restart the editor</b> (B-133). The machine's OS 1.63 bug; the editor keeps the hardware's behaviour.
+</li>
+<li><b>Monomachine: after several quick Undos, a track's level and output can rarely stay as edited</b> (B-190). Look at them after a series of Undos.
+</li>
+<li><b>Monomachine: a sound you saved from a track with the filter's KEY tracking off comes back with it on.</b> Switch it off again on the track.
+</li>
+<li><b>The computer page as a download has no starter sounds in the Sampler's library.</b> The one on <a href="https://mdmm.dev/play/">https://mdmm.dev/play/</a> has them.
+</li>
+<li><b>Without a sound device the apps wait for one</b> before they show your patterns.
+</li>
+<li><b>Hardware MIDI is beta.</b>
+</li>
+<li><b>Windows and Linux are community-tested.</b> Please send your logs with Save Diagnostics.
+</li>
+</ul>
+<h2>Platforms</h2>
+<ul>
+<li>macOS 12 or later (Intel and Apple silicon).
+</li>
+<li>Windows x64 and Linux x64: community-tested. Feedback welcome: <a href="https://mdmm.dev/contact/">https://mdmm.dev/contact/</a>
+</li>
+</ul>
+    <p><a href="/releases/">All release notes</a> · <a href="/get/">Download</a></p>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap grid">
+    <p><b>MD + MM Editor</b> <span data-version></span> · Machinedrum Editor and Monomachine Editor<br>A NativeKloud Consulting project — <a href="https://nativekloud.com">nativekloud.com</a></p>
+    <p><b>Free software</b> under the <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL-3</a>. <a href="https://github.com/radekdymacz/mdmm">Source</a> · <a href="https://github.com/radekdymacz/mdmm/releases">All releases</a></p>
+    <p><b>Credits.</b> Built on <a href="https://github.com/joelanders/gearmulator-md-mm">gearmulator-md-mm</a> by joelanders (the Machinedrum and Monomachine emulation) and <a href="https://github.com/dsp56300/gearmulator">Gearmulator</a> by The Usual Suspects (dsp56300). Thanks to Elektron for the instruments.</p>
+    <p class="legal"><a href="/guide/">Guide</a> · <a href="/releases/">Release notes</a> · <a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a> · <a href="/refunds/">Refunds</a> · <a href="/contact/">Contact</a> · <a href="https://discord.gg/8xwXwBHbtn">Discord</a> · <a href="https://github.com/sponsors/radekdymacz">Sponsor</a> · <a href="&#109;&#97;&#105;&#108;&#116;&#111;&#58;&#114;&#97;&#100;&#101;&#107;&#100;&#121;&#109;&#97;&#99;&#122;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;">&#114;&#97;&#100;&#101;&#107;&#100;&#121;&#109;&#97;&#99;&#122;&#64;&#103;&#109;&#97;&#105;&#108;&#46;&#99;&#111;&#109;</a></p>
+    <p><b>Trademarks.</b> Elektron, Machinedrum and Monomachine are trademarks of Elektron Music Machines. This project is independent and not affiliated with or endorsed by Elektron, joelanders or The Usual Suspects. No cookies, no analytics, no third-party scripts.</p>
+  </div>
+</footer>
+
+<script src="/config.js"></script>
+<script src="/assets/main.js?v=20261008" defer></script>
+<script src="/guide/guide.js" defer></script>
+</body>
+</html>

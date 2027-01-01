@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t e12RsRatioCount = 128;
 	inline constexpr int e12RsRatioFirstIndex = 0;
-	inline constexpr std::array<int32_t, e12RsRatioCount> e12RsRatio
+	inline FNA_TABLE std::array<int32_t, e12RsRatioCount> e12RsRatio
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/e12RsRatio.inc"

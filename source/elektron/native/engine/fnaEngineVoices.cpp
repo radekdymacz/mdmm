@@ -52,13 +52,13 @@ namespace fna
         if(latch)
         {
             const uint32_t leadMain = _mdVelocity != 0 ? MdControlClock::sequencerServiceLead : MdControlClock::noteServiceLead, leadTarget = leadMain;
-            if(!polySounding(_track)) m_liveClock.noteTrigger(m_frame, unsigned(_track));
+            if(!polySounding(_track)) m_liveClock.noteTrigger(m_frame, unsigned(_track), _mdVelocity != 0 ? MdControlClock::sequencerServiceLead : 0u);
             cancelSlides(_track);   // the trig service reloads the words now; the slide the sequencer starts after it must survive the voice's latch
             m_pendingNotes[m_pendingNoteCount++] = {_track, _velocity, _note, _semitones, _mdVelocity, noteLatchFrame(_track, leadMain), false};
             if(hasTarget)
             {
                 const auto target = static_cast<size_t>(triggerTarget);
-                if(!polySounding(target)) m_liveClock.noteTrigger(m_frame, unsigned(triggerTarget), _mdVelocity != 0 ? 0u : MdControlClock::noteServiceLead);
+                if(!polySounding(target)) m_liveClock.noteTrigger(m_frame, unsigned(triggerTarget), _mdVelocity != 0 ? MdControlClock::sequencerServiceLead : MdControlClock::noteServiceLead);
                 cancelSlides(target);
                 m_pendingNotes[m_pendingNoteCount++] = {target, _velocity, _note, _semitones, _mdVelocity, noteLatchFrame(target, leadTarget), true};
             }

@@ -10,6 +10,7 @@
 #include "deskCore/deskContract.h"
 #include "deskCore/deskKinds.h"
 #include "deskCore/deskSounds.h"
+#include "deskCore/deskWaves.h"
 #include "deskHost/deskHost.h"
 
 #include "elektronData/mmCommands.h"
@@ -2789,6 +2790,16 @@ void soundPut()
 	std::printf("soundPut: a finished sound onto a track\n");
 	using Sounds = deskCore::Sounds<ed::MmKit>;
 	check(!mmDesk::MmModel::catalogue().find("sounds"), "no sounds without a host that gives them");
+	check(!mmDesk::MmModel::catalogue().find("waves"), "nor DigiPRO waves");
+	deskCore::Waves::provide([] { deskCore::Waves::List l; l.original = true; l.single.resize(33); l.digipro.resize(64); l.digipro[1][2] = -300; l.drums.resize(24); l.drums[23][255] = -7; l.sid.resize(1); return l; });
+	{
+		const auto c = mmDesk::MmModel::catalogue();
+		const auto* waves = c.find("waves");
+		check(waves && waves->find("original")->asBool() && waves->find("single")->asArray().size() == 33
+			&& waves->find("digipro")->asArray()[1].asArray()[2].asNumber() == -300 && waves->find("drums")->asArray()[23].asArray()[255].asNumber() == -7
+			&& waves->find("sid")->asArray().size() == 1, "the catalogue has the waves the host gives");
+	}
+	deskCore::Waves::provide({});
 	ed::MmKit from;
 	from.machines[3] = 8;
 	for(size_t pg = 0; pg < 7; ++pg)
@@ -2877,6 +2888,14 @@ void soundPut()
 		const auto set = [&](const std::string& _data) { return edit(R"({"op":"soundSet","k":7,"t":3,"data":")" + _data + "\"}"); };
 		check(set(sound(4, 40)) && now.machines[3] == 4 && now.tracks[3].pages[6][7] == 16 && now.more[2].machines[3] == 40
 			&& now.more[2].tracks[3].pages[0][0] == 20 && now.more[2].tracks[3].midi[7] == 4 && now.more[2].tracks[3].multiEnv[5] == 36, "a saved sound, both its sounds");
+		// how its filter follows the keys comes with a sound A, and stays when only B changes
+		docs.working->kit.lpfMask = docs.working->kit.legatoAmp = 0;
+		check(set(sound(4, 8)) && now.lpfMask == 0 && now.legatoAmp == 0, "another sound B alone leaves T4's KEY tracking");
+		check(set(sound(5, 8)) && now.lpfMask == 1 << 3 && now.legatoAmp == 1 << 3, "another sound A brings its own, on T4 only");
+		docs.working->kit.lpfMask = docs.working->kit.hpfMask = 0x3f;
+		const auto put = edit(R"({"op":"soundPut","k":7,"t":3,"n":0})");
+		check(put && ((now.lpfMask >> 3) & 1) == ((k.lpfMask >> deskCore::Sounds<ed::MmKit>::all().sounds[0].track) & 1) && (now.lpfMask | 1 << 3) == 0x3f, "a finished sound brings its kit's");
+		check(set(sound(4, 40)), "back");
 		check(!set(sound(4, 13)) && !set(sound(99, 4)) && !set(sound(4, 8).substr(2)) && !set("zz" + sound(4, 8).substr(2)), "one that is broken is refused");
 		check(!set(sound(40, 4)), "and one with REC-PLAY as T4's sound A");
 		check(!edit(R"({"op":"soundMake","k":7,"t":3,"group":"pads","seed":5})"), "no engine that makes sounds here");
@@ -4100,7 +4119,7 @@ void checkContract(const bool _write)
 	// The plug-in's host sends these; this test has no host.
 	const auto r = contract::checkMessages(*root, g_published, {"learn", "audio", "audioLevel", "openAudio", "files", "fileMenu",
 		"romInstall", "romInfo", "notice", "syxPreview", "syxProgress", "syxExport", "syxExportInfo", "syxReset", "host", "link", "audioRun", "cpuLoad", "outputLevel", "machineMemory", "midiIn", "midiHeld", "midiStats", "mixLevels", "editorMenu",
-		"zoom", "drop", "dragFiles", "waveList", "waveFile", "hostDump"});
+		"zoom", "drop", "dragFiles", "waveList", "waveFile", "hostDump", "sounds"});
 	for(const auto& p : r.off)
 		std::printf("    %s\n", p.c_str());
 	for(const auto& u : r.unseen)

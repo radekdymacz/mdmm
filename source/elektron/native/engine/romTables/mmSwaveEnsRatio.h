@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmSwaveEnsRatioCount = 256;
 	inline constexpr uint32_t mmSwaveEnsRatioBase = 0x101a7b;
-	inline constexpr std::array<int32_t, mmSwaveEnsRatioCount> mmSwaveEnsRatio
+	inline FNA_TABLE std::array<int32_t, mmSwaveEnsRatioCount> mmSwaveEnsRatio
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmSwaveEnsRatio.inc"

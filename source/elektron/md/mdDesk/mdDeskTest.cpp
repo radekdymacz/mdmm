@@ -1398,6 +1398,39 @@ namespace
 		desk.onDeviceSysex(status(ed::MdStatus::Kit, 7));
 		desk.tick();
 		check(desk.documents().working && desk.documents().working->kit == next, "then the new kit comes from memory");
+		// A kit put into the slot that plays: the machine lost LOAD KIT (it was still loading), memory shows the old one
+		const auto loads = [&] { return std::count_if(wire.begin(), wire.end(), [](const auto& _w) { return _w.size() > 7 && _w == ed::mdLoadKit(7); }); };
+		const auto clearKit = [&]
+		{
+			wire.clear();
+			desk.onPageMessage(cmd(R"({"op":"kitClear","k":7,"name":"A01","force":true,"id":9})"));
+			for(int i = 0; i < 40 && !loads(); ++i) { now += 25; desk.tick(); }	// its dump first, in the stream
+		};
+		desk.onDeviceSysex(ed::encodeMdKit(next));
+		now = 3000;
+		clearKit();
+		check(loads() == 1, "a kit put into the slot that plays is loaded: " + std::to_string(loads()));
+		desk.onWorkingKitMemory(region(next));
+		now += 300;
+		desk.tick();
+		check(loads() == 1, "the machine gets its time to load it");
+		for(int i = 0; i < 12; ++i) { now += 50; desk.tick(); }
+		check(loads() == 2, "the old kit plays on: LOAD KIT goes again, once: " + std::to_string(loads()));
+		const auto empty = desk.documents().kits.at(7);
+		desk.onWorkingKitMemory(region(empty));
+		now = 6000;
+		desk.tick();
+		check(loads() == 2 && kitWorking(desk) == "clean", "loaded: nothing more goes");
+		// An edit right after it is not lost to a second load
+		desk.onPageMessage(cmd(R"({"op":"undo","id":10})"));
+		desk.onWorkingKitMemory(region(next));
+		now = 9000;
+		desk.tick();
+		clearKit();
+		desk.onPageMessage(cmd(R"({"op":"param","k":7,"t":0,"i":2,"v":9,"id":11})"));
+		now = 10000;
+		desk.tick();
+		check(loads() == 1, "an edit after it: the kit is not loaded again");
 		check(!ed::mdWorkingKitFromMemory(std::vector<uint8_t>(10, 0)), "a short region is refused");
 
 		// P6: the desk outlives the machine: a reboot (a restored project) starts over.

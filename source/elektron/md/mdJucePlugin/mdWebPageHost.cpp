@@ -77,6 +77,8 @@ namespace mdJucePlugin
 		// B-201 (Linux): the page is up and its window showing, but it has painted nothing within this (generous: a
 		// loaded CI runner or a slow first frame must not trigger it)
 		constexpr double g_pagePaintTimeoutMs = 15000.0;
+		// A page whose last word came within this after loading ended while it started (startAgain)
+		constexpr double g_pageStartingMs = 5000.0;
 
 		// Replaces every "<open>NAME<close>" with _make(NAME).
 		std::string replaceAll(const std::string& _text, const std::string& _open, const std::string& _close,
@@ -288,7 +290,7 @@ namespace mdJucePlugin
 				if(_e.startsWith(g_failed))	// later: the web view may say so while it is being made
 					juce::MessageManager::callAsync([this, alive, why = _e.substring(g_failed.length())]
 					{
-						if(!alive.expired())
+						if(!alive.expired() && !startAgain(why))
 							fail(why);
 					});
 			},
@@ -306,7 +308,11 @@ namespace mdJucePlugin
 			});
 #if JUCE_WINDOWS && MDMM_WEBVIEW2
 		// B-029: WebView2 made again in a new window (its window was destroyed) loads the page from its start
-		m_web->setOnReload([this] { pageLoadsAgain(); });
+		m_web->setOnReload([this]
+		{
+			note("the page loads again in a new web view (the window it was in was closed or made again)");	// smoke_mdmm.ps1 looks for it
+			pageLoadsAgain();
+		});
 #endif
 	}
 
@@ -453,6 +459,7 @@ namespace mdJucePlugin
 	void WebPageHost::onBridge(const std::string& _url)
 	{
 		namespace bridge = pageBridge;
+		m_heardMs = juce::Time::getMillisecondCounterHiRes();
 		if(bridge::startsWith(_url, bridge::g_log))
 		{
 			const auto line = juce::URL::removeEscapeChars(juce::String(_url.substr(std::strlen(bridge::g_log))));
@@ -717,7 +724,6 @@ namespace mdJucePlugin
 	// the update banner). The window says so if it does not start in time (checkStarted), as for the first page.
 	void WebPageHost::pageLoadsAgain()
 	{
-		note("the page loads again in a new web view (the window it was in was closed or made again)");
 		m_pageReady = false;
 		m_pagePainted = false;
 		m_shownSinceMs = 0;
@@ -726,6 +732,36 @@ namespace mdJucePlugin
 		m_cssZoom = 1.0;
 		if(m_onRestart)
 			m_onRestart();
+	}
+
+	// webkit2gtk's page process can end while the very first page starts (seen in the SteamOS start test): before the page
+	// spoke, or just after, before it drew or read anything. The system may also tell of it late (it writes a core file
+	// first), when the window already says that nothing was painted. A new load starts a new process, so a page that was
+	// starting gets one more; the machine lives in the plug-in, so nothing is lost. Later ends are said as before.
+	bool WebPageHost::startAgain(const juce::String& _why)
+	{
+		if(!m_fileRecv || m_triedAgain || m_pageUrl.isEmpty() || !_why.contains("page process terminated") || (m_failure && !m_paintFailure))
+			return false;
+		if(m_pagePainted && m_heardMs - m_loadMs > g_pageStartingMs)	// by its last word, not by when its end was told
+			return false;
+		m_triedAgain = true;
+		note(juce::String("the page's process ended while the page started (") + (m_pagePainted ? "painted" : m_pageReady ? "up, not painted" : "not up yet")
+			+ "): it is loaded once more");
+		juce::Logger::writeToLog("Gearmulator editor page: its process ended while the page started, loading it once more");
+		if(m_failure)
+		{
+			m_failure.reset();
+			m_paintFailure = false;
+			m_web->setVisible(true);
+		}
+		// what the ended page was sent and never read is not for the new one, which reads from batch 1
+		m_outbox.clear();
+		deleteRecvFiles(std::numeric_limits<uint64_t>::max());
+		if(m_files)
+			m_files->restart();
+		pageLoadsAgain();
+		m_web->goToURL(m_pageUrl);
+		return true;
 	}
 
 	bool WebPageHost::deleteRecvFiles(const uint64_t _upTo)

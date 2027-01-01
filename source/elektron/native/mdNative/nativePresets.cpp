@@ -37,6 +37,21 @@ namespace mdNative
 				pages = {_syn, Page{0, 127, 127, 64, 64, 64, 64, 0}, Page{0, 127, 0, 0, 0, 32, 64, 64}, Page{64, 64, 0, 64, 64, 28, 0, 127},
 					Page{0, on(4, 8), 0, 0, 0, 64, 0, 0}, Page{0, on(4, 8), 0, 0, 0, 64, 0, 0}, Page{0, on(4, 8), 0, 0, 0, 64, 0, 0}};
 			}
+			// one that makePreset found and that was liked, as it was: the machine and its seven pages, two hex digits a value
+			explicit Layer(const char* _data) : lfos(3)
+			{
+				const auto next = [&_data]
+				{
+					const auto digit = [](const char _c) { return _c <= '9' ? _c - '0' : _c - 'a' + 10; };
+					const auto v = static_cast<uint8_t>(digit(_data[0]) * 16 + digit(_data[1]));
+					_data += 2;
+					return v;
+				};
+				machine = next();
+				for(auto& p : pages)
+					for(auto& v : p)
+						v = next();
+			}
 			// ATK HOLD DEC REL, then DIST, PORT and PAN; VOL is measured (g_volumes)
 			Layer& amp(const uint8_t _atk, const uint8_t _hold, const uint8_t _dec, const uint8_t _rel, const uint8_t _dist = 64, const uint8_t _port = 0, const uint8_t _pan = 64)
 			{
@@ -90,8 +105,10 @@ namespace mdNative
 
 		constexpr uint8_t d(const int _wave) { return static_cast<uint8_t>(_wave * 2); }	// DPRO-DDRW and -DENS: D01-D64
 		// REC-PLAY's recordings
-		constexpr uint8_t Bottles = on(0, 12), Horn = on(1, 12), Glasses = on(2, 12), Flute = on(3, 12), Vibes = on(4, 12), Harp = on(5, 12), Crotales = on(6, 12), Contrabass = on(7, 12),
-			Cello = on(8, 12), Violas = on(9, 12), Wood = on(10, 12), Upright = on(11, 12);
+		constexpr uint8_t Bottles = on(0, 24), Horn = on(2, 24), Glasses = on(4, 24), Flute = on(6, 24), Vibes = on(8, 24), Harp = on(10, 24),
+			Crotales = on(12, 24), Contrabass = on(14, 24), Cello = on(16, 24), Violas = on(18, 24), Wood = on(20, 24), Upright = on(22, 24),
+			Muted = on(1, 24), Trombone = on(3, 24), Clarinet = on(5, 24), Marimba = on(7, 24), Tubes = on(9, 24), Tongue = on(11, 24),
+			Harmonium = on(13, 24), Violins = on(15, 24), Ebow = on(17, 24), Voices = on(19, 24), Kalimba = on(21, 24), Toybells = on(23, 24);
 		constexpr uint8_t s(const int _wave) { return static_cast<uint8_t>(_wave * 4); }	// DPRO-WAVE: S01-S32
 		// the ratios of FM+STAT and FM+PAR
 		enum Ratio : uint8_t { R14 = 32, R12 = 59, R34 = 70, R1 = 80, R125 = 86, R15 = 91, R175 = 96, R2 = 102, R25 = 107, R3 = 112, R35 = 118, R4 = 123 };
@@ -108,8 +125,8 @@ namespace mdNative
 					Layer(Saw, {110, 80, 70, 0, 0, 0, 0, 64}).amp(78, 127, 127, 65).flt(74, 0, 96, 80, 48).drift(10, 9).place(46, 11), {58, 34, 20, 26, 100, 82, 3}, {38, Shore, 70, 24, 58, 44}},
 				{"HOLLOW CHOIR", "pads", Layer(Voice, {20, 60, 64, 0, 0, 64, 0, 64}).amp(68, 127, 127, 65).flt(84, 0, 0, 64, 64, 10).morph(0, 60, 7).drift(9, 13),
 					Layer(Dens, {63, 63, 63, d(56), 0, 60, 90, 64}).amp(76, 127, 127, 68).flt(60, 4, 88, 92, 82).drift(6, 21).sweep(12, 10), {60, 46, 11, 14, 88, 112, 3}, {30, Air, 52, 30, 60, 30}},
-				{"RUST AND GOLD", "pads", Layer(Saw, {120, 96, 60, 0, 0, 40, 0, 64}).amp(56, 127, 127, 60, 72).flt(44, 22, 70, 104, 100).drift(10, 17).sweep(24, 8, Rnd),
-					Layer(Wave, {s(9), 40, 40, 0, 0, 0, 0, 64}).amp(72, 127, 127, 64).flt(68, 0, 0, 64, 64).morph(1, 54, 6).drift(7, 27), {44, 60, 26, 48, 78, 70, 3}, {50, Cassette, 38, 44, 76, 66}},
+				{"SLOW ENGINE", "pads", Layer("04520f1f0000000040407f7f4741734000001f0007456f406440400040401c007f00000000000e000600400000004000000040000000400000"),
+					Layer("04665b3f0000000040507f7f42425c4000005500046456403640400040401c007f00000000000b00091d600000000f002c0040000000400000"), {55, 47, 4, 8, 103, 121, 3}, {45, 116, 49, 28, 80, 46}},
 				{"GREENHOUSE", "pads", Layer(Dyn, {32, 64, 50, 64, 80, 64, 10, 64}).amp(64, 127, 127, 66).flt(72, 0, 86, 96, 44).drift(6, 12).sweep(16, 7),
 					Layer(Ens, {63, 63, 63, 0, 64, 40, 110, 64}).amp(78, 127, 127, 67).flt(54, 10, 92, 90, 88).drift(9, 16).place(36, 9), {70, 38, 16, 12, 96, 94, 3}, {42, Leaves, 64, 38, 70, 28}},
 				{"FROZEN LAKE", "pads", Layer(Par, {R1, 70, R3, 50, R4, 40, 84, 64}).amp(74, 127, 127, 70).flt(78, 0, 96, 96, 40, 10).drift(5, 9).sweep(20, 5),
@@ -142,6 +159,20 @@ namespace mdNative
 					Layer(Rec, {Bottles, 20, 80, 120, 127, 0, 0, 64}).amp(66, 127, 127, 66).flt(70, 0).drift(8, 22), {70, 54, 20, 42, 80, 84, 3}, {52, Steam, 44, 40, 72, 58}},
 				{"CATHEDRAL OF GLASS", "pads", Layer(Par, {R1, 40, R3, 56, R4, 34, 84, 64}).amp(84, 127, 127, 72).flt(64, 0, 96, 104, 60).drift(5, 13).place(46, 9),
 					Layer(Rec, {Glasses, 24, 90, 127, 127, 0, 0, 64}).amp(74, 127, 127, 71).flt(72, 0).drift(6, 20).sweep(16, 6), {84, 30, 8, 8, 104, 124, 3}, {24, Rain, 62, 22, 76, 24}},
+				{"NUNS ON THE RADIO", "pads", Layer(Dens, {63, 63, 63, d(36), 0, 50, 84, 64}).amp(62, 127, 127, 65).flt(48, 6, 80, 96, 82).drift(9, 14),
+					Layer(Rec, {Voices, 14, 70, 120, 127, 0, 0, 64}).amp(66, 127, 127, 68).flt(74, 0).drift(8, 22).place(38, 8), {84, 36, 13, 26, 88, 108, 3}, {40, Radio, 50, 28, 72, 52}},
+				{"VIOLINS IN THE LOFT", "pads", Layer(Pulse, {66, 40, 20, 0, 40, 60, 0, 64}).amp(70, 127, 127, 66).flt(42, 10, 84, 100, 86).drift(8, 15).morph(4, 36, 8),
+					Layer(Rec, {Violins, 12, 80, 120, 127, 0, 0, 64}).amp(68, 127, 127, 68).flt(60, 0, 92, 100, 78).drift(7, 21), {80, 38, 12, 18, 90, 104, 3}, {36, Vinyl, 54, 24, 70, 40}},
+				{"EBOW HORIZON", "pads", Layer(Par, {R1, 56, R2, 44, R3, 30, 80, 64}).amp(80, 127, 127, 70).flt(68, 0, 94, 98, 60).drift(6, 10),
+					Layer(Rec, {Ebow, 16, 80, 120, 127, 0, 0, 64}).amp(76, 127, 127, 71).flt(70, 0).drift(6, 19).place(44, 6).sweep(16, 8), {78, 44, 9, 20, 100, 116, 3}, {30, Shore, 62, 20, 78, 32}},
+				{"CLARINETS AT NIGHT", "pads", Layer(Two, {d(4), 44, d(34), 60, 0, 12, 0, 64}).amp(70, 127, 127, 67).flt(50, 0, 82, 98, 76).drift(7, 13).morph(1, 40, 7),
+					Layer(Rec, {Clarinet, 10, 70, 120, 127, 0, 0, 64}).amp(66, 127, 127, 68).flt(66, 0).drift(7, 22).tremolo(8, 38), {76, 40, 11, 14, 88, 102, 3}, {38, Rain, 56, 24, 70, 36}},
+				{"MUTED MORNING", "pads", Layer(Ens, {63, 63, 63, 0, 64, 40, 80, 64}).amp(66, 127, 127, 66).flt(44, 8, 80, 98, 84).drift(8, 16),
+					Layer(Rec, {Muted, 16, 80, 120, 127, 0, 0, 64}).amp(72, 127, 127, 69).flt(48, 6, 90, 100, 74).drift(7, 20).place(40, 9), {74, 36, 13, 28, 84, 110, 3}, {46, Leaves, 48, 26, 72, 48}},
+				{"BELLS UNDER WATER", "pads", Layer(Voice, {30, 60, 64, 0, 0, 64, 0, 64}).amp(74, 127, 127, 69).flt(74, 0, 0, 64, 64, 8).morph(0, 40, 6).drift(8, 14),
+					Layer(Rec, {Tubes, 30, 90, 127, 127, 0, 0, 40}).amp(70, 127, 127, 72).flt(58, 0).drift(9, 18).sweep(18, 6), {70, 46, 10, 12, 100, 120, 3}, {28, Shore, 66, 18, 80, 40}},
+				{"SLEEPING TROMBONES", "pads", Layer(Saw, {70, 40, 30, 0, 0, 0, 0, 64}).amp(64, 127, 127, 65).flt(38, 6, 78, 100, 90).drift(9, 12),
+					Layer(Rec, {Trombone, 14, 70, 120, 127, 0, 0, 64}).amp(70, 127, 127, 67).flt(50, 4, 88, 100, 82).drift(7, 23).place(32, 7), {74, 32, 12, 30, 80, 100, 3}, {42, Cassette, 46, 28, 68, 56}},
 
 				// ---- brass
 				{"BRICK HORNS", "brass", Layer(Saw, {80, 40, 0, 0, 0, 40, 0, 64}).amp(26, 127, 127, 50, 70).flt(36, 12, 46, 84, 108).scoop(6).drift(6),
@@ -176,6 +207,14 @@ namespace mdNative
 					Layer(Par, {R1, 76, R1, 60, R2, 44, 90, 64}).amp(44, 127, 127, 60).flt(50, 0, 56, 90, 88).drift(7, 24), {54, 34, 24, 56, 68, 62, 3}, {44, Steam, 60, 44, 50, 52}},
 				{"SUBMARINE CHORALE", "brass", Layer(Saw, {70, 40, 0, 0, 20, 40, 40, 64}).amp(52, 127, 127, 64).flt(28, 8, 66, 100, 98).drift(7, 18).sweep(8, 10),
 					Layer(Rec, {Horn, 8, 40, 110, 127, 0, 0, 40}).amp(48, 127, 127, 64).flt(50, 6, 60, 100, 82).drift(6, 13), {79, 26, 14, 40, 70, 90, 3}, {40, Room, 36, 30, 58, 44}},
+				{"BACK ALLEY TRUMPET", "brass", Layer(Pulse, {40, 24, 0, 0, 90, 14, 0, 64}).amp(18, 127, 127, 48, 72).flt(40, 18, 34, 78, 98).scoop(6, 58).drift(7, 20),
+					Layer(Rec, {Muted, 0, 16, 110, 127, 0, 0, 64}).amp(8, 127, 127, 50, 74).flt(80, 0).drift(7, 26), {84, 18, 26, 48, 46, 76, 2}, {44, Vinyl, 18, 44, 56, 56}},
+				{"SOOT AND VELVET", "brass", Layer(Stat, {R1, 65, 60, 30, R1, 60, 90, 64}).amp(34, 127, 127, 56).flt(46, 4, 54, 92, 90).scoop(4, 60).drift(6, 17),
+					Layer(Rec, {Trombone, 8, 50, 120, 127, 0, 0, 64}).amp(36, 127, 127, 60).flt(56, 6, 48, 92, 86).drift(8, 21), {70, 24, 18, 52, 66, 84, 3}, {48, Fire, 28, 36, 58, 58}},
+				{"LATE CHOIR OF HORNS", "brass", Layer(Ens, {63, 63, 1, 0, 64, 30, 70, 64}).amp(44, 127, 127, 60).flt(38, 8, 62, 98, 98).drift(8, 14),
+					Layer(Rec, {Muted, 6, 50, 120, 127, 0, 0, 40}).amp(40, 127, 127, 60).flt(62, 0).drift(8, 25).vibrato(3, 72), {72, 30, 18, 34, 74, 96, 3}, {40, Air, 36, 30, 60, 42}},
+				{"RIVER BARGE", "brass", Layer(Dyn, {64, 60, 60, 58, 64, 60, 30, 64}).amp(30, 127, 127, 54).flt(44, 8, 50, 90, 96).drift(7, 16).tremolo(8, 30),
+					Layer(Rec, {Clarinet, 0, 30, 110, 127, 0, 0, 40}).amp(24, 127, 127, 54, 74).flt(70, 0).drift(8, 24), {74, 26, 24, 54, 56, 70, 3}, {50, Shore, 26, 42, 56, 58}},
 
 				// ---- plucks
 				{"GLASS RAIN", "plucks", Layer(Stat, {R4, 64, 40, 0, R1, 40, 90, 64}).amp(0, 0, 70, 74).flt(80, 0, 0, 58, 70).echo(48, 44, 56).drift(4).place(56, 22),
@@ -220,6 +259,20 @@ namespace mdNative
 					Layer(Rec, {Harp, 0, 20, 0, 127, 0, 0, 64}).amp(0, 16, 80, 78).flt(74, 0).echo(64, 36, 50).drift(6, 25), {76, 32, 20, 10, 88, 100, 3}, {32, Leaves, 24, 38, 40, 34}},
 				{"PIZZICATO GHOSTS", "plucks", Layer(Pulse, {40, 20, 0, 0, 64, 20, 0, 64}).amp(0, 2, 60, 58).flt(28, 14, 0, 44, 104).drift(6, 16),
 					Layer(Rec, {Contrabass, 0, 12, 0, 127, 0, 0, 64}).amp(0, 10, 68, 58).flt(66, 4, 0, 60, 80).echo(48, 40, 54).drift(6, 24), {58, 26, 18, 18, 80, 106, 3}, {30, Room, 24, 36, 38, 42}},
+				{"ISLAND POSTCARD", "plucks", Layer(Stat, {R1, 64, 30, 0, R2, 30, 80, 64}).amp(0, 0, 64, 62).flt(60, 0, 0, 52, 86).drift(5, 15),
+					Layer(Rec, {Tongue, 0, 12, 0, 127, 0, 0, 64}).amp(0, 20, 84, 74).flt(82, 0).echo(48, 34, 44).drift(5, 23), {88, 18, 16, 14, 78, 88, 3}, {34, Shore, 20, 36, 40, 38}},
+				{"SLEEPY MARIMBA", "plucks", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(0, 0, 56, 54, 70).flt(96).drift(5, 18),
+					Layer(Rec, {Marimba, 0, 10, 0, 127, 0, 0, 64}).amp(0, 14, 80, 64).flt(66, 0, 0, 58, 88).drift(7, 26), {90, 20, 18, 24, 60, 78, 3}, {46, Vinyl, 18, 42, 44, 60}},
+				{"THUMBS AND DUST", "plucks", Layer(Pulse, {30, 20, 0, 0, 104, 10, 0, 64}).amp(0, 0, 48, 50).flt(40, 14, 0, 42, 100).drift(6, 17),
+					Layer(Rec, {Kalimba, 0, 14, 0, 127, 0, 0, 64}).amp(0, 16, 78, 62).flt(74, 0).drift(8, 28).place(36, 20), {88, 22, 24, 34, 58, 70, 3}, {50, Dust, 16, 44, 46, 68}},
+				{"TOWER CLOCK", "plucks", Layer(Par, {R1, 40, R35, 30, R2, 24, 78, 64}).amp(0, 2, 78, 70).flt(64, 0, 0, 66, 80).drift(6, 13),
+					Layer(Rec, {Tubes, 0, 10, 100, 127, 0, 0, 64}).amp(0, 30, 92, 78).flt(76, 0).drift(6, 21), {82, 20, 18, 22, 76, 112, 2}, {38, Rain, 24, 32, 36, 46}},
+				{"GLOCKEN IN A TIN", "plucks", Layer(Stat, {R4, 64, 24, 0, R3, 20, 74, 64}).amp(0, 0, 56, 60).flt(66, 0, 0, 50, 80).drift(6, 18),
+					Layer(Rec, {Toybells, 0, 10, 0, 127, 0, 0, 40}).amp(0, 14, 76, 68).flt(58, 0).drift(9, 30).echo(40, 30, 40), {82, 24, 20, 26, 70, 84, 3}, {44, Sparks, 18, 42, 42, 62}},
+				{"PALM COURT", "plucks", Layer(Wave, {s(7), 30, 40, 0, 0, 0, 0, 64}).amp(0, 1, 60, 56).flt(46, 10, 0, 50, 96).drift(6, 19),
+					Layer(Rec, {Marimba, 0, 14, 0, 127, 0, 0, 88}).amp(0, 12, 76, 66).flt(84, 0).echo(56, 36, 46).drift(6, 24).place(42, 16), {82, 24, 20, 16, 80, 86, 3}, {32, Leaves, 22, 40, 40, 36}},
+				{"DRIFTWOOD LUTE", "plucks", Layer(Saw, {30, 24, 10, 0, 0, 0, 0, 64}).amp(0, 0, 58, 54).flt(30, 22, 0, 46, 108).drift(6, 16),
+					Layer(Rec, {Tongue, 2, 24, 0, 127, 0, 0, 40}).amp(0, 10, 72, 62).flt(54, 6, 0, 54, 88).drift(8, 27), {76, 26, 22, 30, 62, 74, 3}, {42, Fire, 18, 44, 48, 54}},
 
 				// ---- keys
 				{"LATE TRAIN KEYS", "keys", Layer(Stat, {R1, 66, 48, 14, R1, 56, 80, 64}).amp(0, 4, 88, 48).flt(58, 0, 0, 72, 90).drift(5).tremolo(10, 56),
@@ -264,6 +317,18 @@ namespace mdNative
 					Layer(Rec, {Crotales, 10, 30, 0, 127, 0, 0, 40}).amp(1, 10, 84, 68).flt(64, 0).drift(6, 25).place(48, 13), {40, 24, 22, 18, 80, 104, 4}, {34, Rain, 20, 42, 34, 38}},
 				{"WOODEN MALLETS", "keys", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(0, 2, 70, 46, 74).flt(100, 0, 0, 50, 84).lfo(Pitch, 3, One, Exp, 3, 110, 14).drift(4),
 					Layer(Rec, {Contrabass, 0, 8, 0, 127, 0, 0, 88}).amp(0, 6, 62, 46).flt(78, 0, 0, 50, 90).drift(6, 23), {46, 10, 24, 28, 54, 70, 4}, {40, Dust, 12, 46, 38, 44}},
+				{"TONGUE DRUM KEYS", "keys", Layer(Dyn, {30, 64, 44, 56, 64, 40, 0, 64}).amp(0, 4, 84, 52).flt(60, 0, 0, 62, 84).drift(5, 16),
+					Layer(Rec, {Tongue, 0, 8, 0, 127, 0, 0, 64}).amp(0, 30, 90, 60).flt(78, 0).drift(6, 25), {72, 20, 18, 18, 72, 80, 4}, {36, Vinyl, 18, 38, 36, 46}},
+				{"MARIMBA AFTER HOURS", "keys", Layer(Stat, {R1, 64, 40, 8, R1, 44, 84, 64}).amp(0, 4, 82, 50, 70).flt(48, 0, 0, 60, 90).tremolo(14, 56).drift(6, 18),
+					Layer(Rec, {Marimba, 0, 8, 0, 127, 0, 0, 64}).amp(0, 20, 84, 54).flt(60, 4, 0, 58, 90).drift(7, 26), {68, 22, 22, 46, 54, 64, 4}, {46, Cassette, 16, 42, 40, 66}},
+				{"NURSERY AT DUSK", "keys", Layer(Two, {d(34), 30, d(8), 40, 0, 10, 0, 64}).amp(0, 6, 86, 58).flt(58, 0, 0, 68, 82).drift(7, 17),
+					Layer(Rec, {Toybells, 0, 12, 0, 127, 0, 0, 40}).amp(0, 20, 84, 64).flt(52, 0).drift(10, 32).tremolo(12, 48), {60, 26, 20, 24, 66, 90, 4}, {48, Cloth, 18, 38, 44, 72}},
+				{"MOTEL VIBRAPHONE", "keys", Layer(Par, {R1, 50, R4, 24, R2, 20, 80, 64}).amp(0, 6, 88, 58).flt(66, 0, 0, 70, 78).tremolo(18, 52).drift(5, 14),
+					Layer(Rec, {Kalimba, 0, 10, 0, 127, 0, 0, 64}).amp(0, 10, 74, 56).flt(62, 0, 0, 54, 86).drift(7, 23), {54, 20, 18, 28, 70, 82, 4}, {40, Rain, 18, 40, 36, 54}},
+				{"CHURCH HALL PIANO", "keys", Layer(Dyn, {30, 60, 50, 60, 64, 46, 6, 64}).amp(0, 10, 92, 54).flt(56, 0, 0, 68, 86).drift(6, 19),
+					Layer(Rec, {Tubes, 0, 14, 90, 127, 0, 0, 40}).amp(2, 14, 88, 66).flt(50, 0).drift(6, 24), {44, 20, 18, 24, 70, 106, 4}, {42, Room, 20, 34, 38, 50}},
+				{"WARPED CLARINET KEYS", "keys", Layer(Stat, {R1, 65, 46, 12, R1, 50, 82, 64}).amp(0, 6, 88, 50).flt(50, 0, 0, 64, 90).vibrato(5, 40).drift(8, 20),
+					Layer(Rec, {Clarinet, 4, 30, 110, 127, 0, 0, 64}).amp(10, 20, 92, 54).flt(56, 0).vibrato(6, 46), {58, 26, 24, 38, 64, 72, 4}, {50, Cassette, 18, 42, 44, 88}},
 
 				// ---- organs
 				{"CHAPEL DRAWBAR", "organs", Layer(Par, {R2, 64, R3, 64, R4, 64, 60, 64}).amp(6, 127, 127, 34).flt(74, 0).tremolo(12, 66).drift(4),
@@ -298,6 +363,14 @@ namespace mdNative
 					Layer(Saw, {60, 24, 40, 0, 0, 0, 0, 64}).amp(4, 127, 127, 30).flt(42, 8, 0, 50, 88).drift(7, 21), {40, 24, 34, 72, 64, 48, 4}, {46, Radio, 14, 54, 52, 64}},
 				{"FOREST PIPES", "organs", Layer(Two, {d(4), 40, d(7), 76, 0, 10, 0, 64}).amp(20, 127, 127, 46).flt(62, 0).drift(8, 14).place(40, 9),
 					Layer(Rec, {Flute, 20, 80, 110, 127, 0, 0, 40}).amp(26, 127, 127, 48).flt(70, 0).drift(7, 23), {56, 44, 15, 18, 80, 94, 4}, {48, Leaves, 48, 32, 66, 38}},
+				{"TRAVELLING HARMONIUM", "organs", Layer(Pulse, {24, 20, 40, 0, 64, 20, 0, 64}).amp(14, 127, 127, 40).flt(50, 10, 26, 80, 82).drift(8, 22),
+					Layer(Rec, {Harmonium, 0, 40, 120, 127, 0, 0, 64}).amp(12, 127, 127, 42).flt(86, 0).drift(6, 18), {88, 22, 16, 32, 60, 66, 4}, {42, Vinyl, 34, 34, 54, 52}},
+				{"PRAYER WHEEL", "organs", Layer(Two, {d(7), 50, d(16), 40, 0, 10, 0, 64}).amp(20, 127, 127, 48).flt(56, 0).tremolo(10, 30).drift(6, 15),
+					Layer(Rec, {Harmonium, 16, 80, 120, 127, 0, 0, 40}).amp(24, 127, 127, 52).flt(68, 0).drift(7, 23).place(44, 12), {72, 40, 15, 18, 84, 100, 4}, {38, Shore, 46, 26, 62, 38}},
+				{"REED AND BREATH", "organs", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(12, 127, 127, 44, 72).flt(98).drift(5, 16).tremolo(8, 54),
+					Layer(Rec, {Clarinet, 10, 60, 120, 127, 0, 0, 64}).amp(16, 127, 127, 46).flt(72, 0).drift(6, 21), {76, 26, 16, 28, 70, 88, 4}, {44, Air, 40, 30, 58, 44}},
+				{"SUNDAY SCHOOL", "organs", Layer(Par, {R1, 56, R2, 50, R4, 30, 72, 64}).amp(8, 127, 127, 40, 70).flt(60, 0).tremolo(14, 58).drift(6, 18),
+					Layer(Rec, {Voices, 10, 70, 120, 127, 0, 0, 64}).amp(28, 127, 127, 54).flt(60, 0).drift(8, 24), {48, 34, 18, 36, 74, 94, 4}, {46, Room, 34, 30, 60, 62}},
 
 				// ---- leads
 				{"SILVER THREAD", "leads", Layer(Saw, {40, 20, 0, 0, 0, 0, 0, 64}).amp(8, 127, 127, 50, 70, 34).flt(56, 20, 20, 80, 88).vibrato(4).echo(64, 36, 50),
@@ -338,12 +411,22 @@ namespace mdNative
 					Layer(Rec, {Bottles, 0, 30, 110, 127, 0, 0, 64}).amp(12, 80, 112, 58, 64, 28).flt(78, 0).drift(7, 22), {62, 24, 18, 24, 60, 96, 0}, {42, Vinyl, 20, 38, 58, 48}},
 				{"BOWED SAW", "leads", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(26, 127, 127, 58, 76, 72).flt(104).vibrato(12, 70).drift(8, 20),
 					Layer(Rec, {Vibes, 24, 60, 120, 127, 0, 0, 64}).amp(30, 127, 127, 62, 64, 66).flt(74, 0).vibrato(10, 70), {54, 30, 18, 26, 58, 104, 0}, {44, Vinyl, 26, 36, 60, 58}},
+				{"NOIR TRUMPET", "leads", Layer(Pulse, {34, 20, 0, 0, 96, 10, 0, 64}).amp(16, 127, 127, 52, 68, 28).flt(38, 16, 30, 82, 96).vibrato(4, 76),
+					Layer(Rec, {Muted, 0, 12, 110, 127, 0, 0, 64}).amp(8, 127, 127, 54, 72, 28).flt(82, 0).scoop(4, 60).drift(6, 24), {86, 16, 20, 40, 44, 92, 0}, {44, Rain, 16, 40, 52, 48}},
+				{"LONG DISTANCE GUITAR", "leads", Layer(Saw, {40, 34, 0, 0, 0, 0, 0, 64}).amp(20, 127, 127, 58, 74, 40).flt(44, 18, 32, 88, 92).vibrato(5, 72),
+					Layer(Rec, {Ebow, 0, 30, 120, 127, 0, 0, 64}).amp(22, 127, 127, 60, 78, 40).flt(76, 0).vibrato(4, 68).echo(64, 40, 50), {80, 26, 34, 52, 66, 98, 0}, {36, Air, 20, 36, 56, 40}},
+				{"CLARINET IN THE RAIN", "leads", Layer(Two, {d(4), 40, d(40), 40, 0, 8, 0, 64}).amp(16, 127, 127, 52, 66, 26).flt(56, 0, 24, 82, 84).drift(7, 20),
+					Layer(Rec, {Clarinet, 0, 14, 110, 127, 0, 0, 64}).amp(12, 127, 127, 54, 68, 26).flt(84, 0).drift(6, 23).vibrato(3, 70), {84, 20, 18, 22, 52, 90, 0}, {46, Rain, 22, 34, 54, 40}},
+				{"ONE VIOLIN SECTION", "leads", Layer(Ens, {63, 63, 63, 0, 64, 20, 60, 64}).amp(26, 127, 127, 58, 64, 36).flt(48, 10, 40, 90, 90).drift(7, 17),
+					Layer(Rec, {Violins, 0, 40, 120, 127, 0, 0, 64}).amp(24, 127, 127, 60, 66, 36).flt(82, 0).drift(6, 22), {78, 26, 18, 30, 72, 98, 0}, {34, Vinyl, 22, 36, 56, 36}},
+				{"SINGING CROWD", "leads", Layer(Voice, {30, 50, 64, 0, 0, 64, 0, 64}).amp(28, 127, 127, 58, 64, 34).flt(74, 0).morph(0, 30, 9).vibrato(4, 72),
+					Layer(Rec, {Voices, 0, 40, 120, 127, 0, 0, 64}).amp(26, 127, 127, 60, 68, 34).flt(78, 0).drift(7, 24), {66, 28, 20, 38, 76, 104, 0}, {38, Room, 26, 34, 60, 50}},
 
 				// ---- bass
 				{"LONG WAY DOWN", "bass", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(0, 127, 127, 36, 72, 12).flt(90),
 					Layer(Saw, {90, 40, 20, 0, 0, 30, 0, 64}).amp(4, 127, 127, 40, 64, 14).flt(38, 10, 20, 84, 88, 12).drift(7).sweep(14, 10), {44, 16, 20, 52, 24, 10, 0}, {34, Tape, 16, 40, 30, 46}},
-				{"CONCRETE", "bass", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(0, 100, 90, 34, 84, 0).flt(80).lfo(Pitch, 4, One, Exp, 3, 100, 24),
-					Layer(Stat, {R1, 64, 70, 60, R12, 80, 100, 64}).amp(0, 60, 80, 36, 72, 0).flt(40, 12, 0, 60, 96, 14).drift(5), {40, 0, 24, 78, 12, 4, 0}, {28, Vinyl, 6, 40, 22, 40}},
+				{"FADED ORCHARD", "bass", Layer("01000000000000004000645e20512140000050000a003d403840400040401c007f00404d463764001600400000004000000040000000400000"),
+					Layer("28000d18617f000040097f7f264736400c0037000d0041403d40400040401c007f000000000008000700400000004000000040000000400000"), {52, 18, 47, 65, 29, 5, 0}, {45, 11, 17, 39, 25, 73}},
 				{"WARM ENGINE", "bass", Layer(Saw, {20, 20, 0, 0, 30, 90, 20, 64}).amp(2, 127, 127, 34, 74, 10).flt(26, 20, 0, 70, 90).drift(4),
 					Layer(Pulse, {30, 24, 60, 0, 60, 30, 0, 64}).amp(2, 127, 127, 36, 64, 12).flt(32, 8, 0, 64, 92, 10).drift(6, 20), {42, 14, 30, 60, 22, 8, 0}, {36, Cassette, 12, 44, 28, 56}},
 				{"RUBBER SOUL FM", "bass", Layer(Stat, {R1, 64, 40, 10, R1, 50, 90, 64}).amp(0, 16, 76, 34, 72, 6).flt(50, 0, 0, 50, 96),
@@ -376,6 +459,12 @@ namespace mdNative
 					Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(2, 127, 127, 40, 76, 14).flt(80), {58, 24, 28, 80, 22, 10, 0}, {32, Tape, 12, 46, 36, 50}},
 				{"HORN OF THE DEEP", "bass", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(6, 127, 127, 50, 72, 26).flt(80),
 					Layer(Rec, {Horn, 6, 30, 110, 127, 0, 0, 64}).amp(24, 127, 127, 54, 76, 28).flt(44, 8, 40, 94, 88).drift(6, 16), {54, 22, 14, 50, 36, 38, 0}, {38, Room, 28, 30, 44, 46}},
+				{"TROMBONE FLOOR", "bass", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(2, 127, 127, 44, 72, 20).flt(90),
+					Layer(Rec, {Trombone, 0, 12, 110, 127, 0, 0, 64}).amp(6, 127, 127, 42, 78, 20).flt(44, 6, 18, 70, 92).drift(5, 20), {46, 10, 14, 58, 14, 18, 0}, {26, Dust, 12, 40, 34, 44}},
+				{"MARIMBA LOW END", "bass", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(0, 20, 92, 40, 72, 0).flt(88),
+					Layer(Rec, {Marimba, 0, 8, 0, 127, 0, 0, 64}).amp(0, 14, 74, 42, 74).flt(60, 0, 0, 52, 90).drift(5, 22), {50, 8, 14, 50, 16, 20, 0}, {28, Vinyl, 10, 42, 34, 50}},
+				{"HARMONIUM CELLAR", "bass", Layer(Sine, {0, 0, 0, 0, 0, 0, 0, 64}).amp(4, 127, 127, 46, 74, 14).flt(84),
+					Layer(Rec, {Harmonium, 4, 30, 120, 127, 0, 0, 64}).amp(10, 127, 127, 46, 80, 14).flt(34, 14, 24, 80, 90).drift(6, 18), {48, 16, 12, 66, 18, 22, 0}, {32, Fire, 16, 36, 38, 48}},
 
 			};
 			return all;
@@ -389,6 +478,34 @@ namespace mdNative
 		constexpr Volume g_volumes[] = {
 #include "nativePresetVolumes.h"
 		};
+		// The two sounds of these are far louder or softer by themselves than together with the texture, DRIVE and SPACE: VOL
+		// that brings each to -19 to -29 dB, its peaks under -4 (measured on track 1 with one voice and no sound B)
+		struct Alone
+		{
+			const char* name;
+			Volume volume;
+		};
+		constexpr Alone g_alone[] = {
+			{"RADIATOR HYMN", {78, 43}},
+			{"GLASS RAIN", {90, 77}},
+			{"TOY PIANO SHOP", {127, 101}},
+			{"KALIMBA DUST", {86, 97}},
+			{"DAMP CELLAR", {99, 76}},
+			{"PAPER HARP", {64, 95}},
+			{"SMALL MACHINES", {91, 95}},
+			{"MUSIC BOX FOR NOBODY", {127, 113}},
+			{"SEVEN MARBLES", {87, 74}},
+			{"MATCHSTICK ORCHESTRA", {113, 85}},
+			{"PIZZICATO GHOSTS", {127, 74}},
+			{"FELT ROOM", {43, 113}},
+			{"WORN WURLY", {94, 62}},
+			{"VESPERS", {35, 43}},
+			{"LONELY WHISTLE", {40, 60}},
+			{"SAND FLUTE", {58, 78}},
+			{"GRAVEL ROAD", {36, 33}},
+			{"FUSE BOX", {37, 33}},
+		};
+
 		Volume volumeOf(const size_t _recipe) { return _recipe < std::size(g_volumes) ? g_volumes[_recipe] : Volume{64, 64}; }
 
 		ed::MmKit kitOf(Layer _a, Layer _b, const Volume _volume, const Mix& _mix, const Texture& _texture)
@@ -507,6 +624,9 @@ namespace mdNative
 		const auto& from = recipes();
 		for(size_t i = 0; i < from.size(); ++i)
 			all.push_back(presetOf(from[i].name, from[i].group, from[i].a, from[i].b, volumeOf(i), from[i].mix, from[i].texture));
+		for(const auto& [name, volume] : g_alone)
+			if(const auto it = std::find_if(all.begin(), all.end(), [n = std::string(name)](const auto& _p) { return _p.name == n; }); it != all.end())
+				it->alone = {volume.a, volume.b};
 		return all;
 	}
 
@@ -525,6 +645,9 @@ namespace mdNative
 		auto b = any();
 		if(b == a)
 			b = own[(static_cast<size_t>(std::find(own.begin(), own.end(), a) - own.begin()) + 1) % own.size()];
+		// two noises are no note: then the first keeps the sound B it was made with
+		if(all[a].a.machine == Noise && all[b].b.machine == Noise)
+			b = a;
 		auto first = all[a].a, second = all[b].b;
 		vary(r, first);
 		vary(r, second);

@@ -229,6 +229,10 @@ run() {
 	fi
 	echo "${label}: running"
 	record "${label}" "running" "yes"
+	if grep -q 'its process ended while the page started' "${out}/${name}-stderr.txt"; then
+		echo "::warning::${label}: WebKit's page process ended at the start; the page was loaded once more"
+		record "${label}" "WebKit page process ended at the start, loaded once more" "it happened"
+	fi
 	if grep -q 'WebKitWebProcess' "${out}/${name}-processes.txt"; then
 		echo "${label}: WebKitWebProcess is running (webkit2gtk found through the shim)"
 		record "${label}" "WebKit page process" "yes"

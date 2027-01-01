@@ -99,7 +99,7 @@ namespace fna::mm
         }
         inline void noisRenderFloat(Record& r, int64_t inc, const VoiceContext& c, int32_t* out)
         {
-            static const GndNois::Taps standard = GndNois::taps(defaultTableSource);
+            static const GndNois::Taps standard = GndNois::taps(defaultTableSource());
             GndNoisFloat::render(r, inc, *c.sine, c.noiseTaps != nullptr ? *c.noiseTaps : standard, out);
         }
         template<class M, bool Float = false> void swaveRender(Record& r, int64_t, const VoiceContext& c, int32_t* out)

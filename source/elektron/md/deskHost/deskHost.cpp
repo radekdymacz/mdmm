@@ -7,7 +7,7 @@ namespace deskHost
 	namespace
 	{
 		constexpr std::array<const char*, static_cast<size_t>(AudioSetting::Count)> g_settings{
-			"driver", "output", "input", "mute", "outputChannel", "sampleRate", "bufferSize", "midiInput", "midiOutput"};
+			"driver", "output", "input", "mute", "outputChannel", "sampleRate", "bufferSize", "midiInput", "midiOutput", "midiPlays"};
 		constexpr std::array<const char*, static_cast<size_t>(AudioAction::Count)> g_actions{"test", "bluetooth"};
 
 		template<size_t N>
@@ -173,8 +173,16 @@ namespace deskHost
 				"knob row k (0-7) dragged on the page to v: the host parameter Knob k + 1 shows it (a DAW records or maps it); "
 				"the page moves the row's targets itself", Action::KnobTurn),
 			row("audio", {}, "the standalone's audio and MIDI devices", Action::AudioPublish, Actor::Window),
-			row("audioSet", {set, act, device, on, channel, value}, "change one audio or MIDI setting (set), or do something (do)",
+			row("audioSet", {set, act, device, on, channel, value, {"plays", ArgType::Text, 0, 0, true, {"track", "channel"}}}, "change one audio or MIDI setting (set), or do something (do)",
 				Action::AudioSet, Actor::Window),
+			row("keysTrack", {{"t", ArgType::Integer, 0, 21}},
+				"the synth track the page has selected (0-5, T7-T16 as 12-21): with midiPlays track a MIDI keyboard plays it", Action::KeysTrack, Actor::Window),
+			row("sounds", {{"user", ArgType::Array, 0, 0, true}, {"fav", ArgType::Array, 0, 0, true}, {"gone", ArgType::Array, 0, 0, true},
+					{"goneFav", ArgType::Array, 0, 0, true}},
+				"the sounds the person saved, in one file for every project: without user only read; user ({name, group, data} each) and fav (names) "
+				"are added to what the file holds, so two windows do not lose each other's; gone (data) and goneFav (names) go out of it. A sounds "
+				"message with all of them follows",
+				Action::Sounds, Actor::Window),
 			row("audioMeter", {on}, "", Action::AudioMeter, Actor::Window),
 			row("outputGain", {{"db", ArgType::Number, -60, 6}},
 				"the editor's volume in dB (I-021: the LCD's output meter): the plug-in's output gain on every output, after the "

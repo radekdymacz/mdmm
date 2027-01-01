@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t masterEqPeakWidthCount = 128;
 	inline constexpr int masterEqPeakWidthFirstIndex = 0;
-	inline constexpr std::array<int32_t, masterEqPeakWidthCount> masterEqPeakWidth
+	inline FNA_TABLE std::array<int32_t, masterEqPeakWidthCount> masterEqPeakWidth
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/masterEqPeakWidth.inc"

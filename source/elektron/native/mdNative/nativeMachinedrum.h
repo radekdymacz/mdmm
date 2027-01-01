@@ -250,8 +250,9 @@ namespace mdNative
 			std::shared_ptr<const std::vector<int16_t>> pcm;
 			uint32_t rate = 0;
 			std::string name;
+			int32_t loop = -1, loopEnd = 0;	// from where to where it goes on sounding (nothing after that plays); negative: it ends
 
-			bool operator==(const Sample& _o) const { return pcm == _o.pcm && rate == _o.rate && name == _o.name; }
+			bool operator==(const Sample& _o) const { return pcm == _o.pcm && rate == _o.rate && name == _o.name && loop == _o.loop && loopEnd == _o.loopEnd; }
 		};
 		using Samples = std::array<Sample, elektronData::g_mdRomSlots>;
 		static const Samples& factorySamples();		// what the ROM slots hold at the start; empty without the original samples
@@ -276,6 +277,8 @@ namespace mdNative
 		bool m_songMode = false;
 
 		bool m_playing = false;
+		std::array<std::vector<std::pair<uint8_t, uint8_t>>, g_tracks> m_hitValues;	// MdOwnHit: for the next hit by hand
+		uint32_t m_stepValues = 0;	// tracks that may still have the values of the last step that played
 		bool m_paused = false;
 		int m_position = -1;	// a song position received while stopped
 		int m_row = 0;				// -1: the song begins when the pattern that plays ends
@@ -323,6 +326,7 @@ namespace mdNative
 			uint32_t rate = 0;
 			uint8_t bits = 16;
 			uint32_t length = 0;
+			int32_t loop = -1, loopEnd = 0;
 			uint8_t packet = 0;		// the number of the one to come
 			std::vector<int16_t> samples;
 		} m_transfer;

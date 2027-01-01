@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t masterEqLowCount = 128;
 	inline constexpr int masterEqLowFirstIndex = 0;
-	inline constexpr std::array<int32_t, masterEqLowCount> masterEqLow
+	inline FNA_TABLE std::array<int32_t, masterEqLowCount> masterEqLow
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/masterEqLow.inc"

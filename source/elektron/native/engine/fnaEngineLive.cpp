@@ -362,7 +362,16 @@ namespace fna
 
     void Engine::cancelSlides(const size_t track)
     {
-        if(track < m_trackCount) for(auto& slide : m_slides[track]) slide.active = false;
+        if(track >= m_trackCount) return;
+        for(unsigned word = 0; word < MdControlPass::totalWordCount; ++word)
+        {
+            auto& slide = m_slides[track][word];
+            slide.active = false;
+            if(!slide.moved) continue;
+            // The word stands where the slide left it, cut off when the sequencer stopped: a trig has the kit's value or its lock's again.
+            slide.moved = false;
+            m_liveClock.triggerParam(std::max(m_frame, m_liveClock.now()), unsigned(track), word, m_liveIntent[track][word]);
+        }
     }
 
     // A slide starts after the trig service installed the locks: s is the lock value, e the next trig's lock value or, without
@@ -377,7 +386,7 @@ namespace fna
         const int32_t s = knob(start);
         const int32_t e = end >= 0.0f ? knob(end) : int32_t(liveKnobs(m_tracks[track])[size_t(word)]);
         auto& slide = m_slides[track][size_t(word)];
-        slide = {true, uint16_t(ticks), 0, s, int32_t((int64_t(e - s) * 128) / int64_t(ticks)), frame};
+        slide = {true, slide.moved, uint16_t(ticks), 0, s, int32_t((int64_t(e - s) * 128) / int64_t(ticks)), frame};
         if(word < int(MdControlPass::wordCount) && !((m_liveSlideMask[track] >> word) & 1u))
         {
             m_liveSlideMask[track] |= uint32_t(1) << word;
@@ -393,6 +402,7 @@ namespace fna
                 auto& slide = m_slides[track][word];
                 if(!slide.active || frame <= slide.from) continue;
                 ++slide.count;
+                slide.moved = true;
                 const int32_t value = (slide.start * 128 + int32_t(slide.count) * slide.increment) >> 7;
                 m_liveClock.setKnobParam(std::max(m_frame, m_liveClock.now()), unsigned(track), word, unsigned(std::clamp(value, 0, 127)));
                 if(slide.count >= slide.ticks) slide.active = false;   // the word then holds

@@ -42,7 +42,7 @@ namespace fna
         enum class DynamixStartup { ControlledSeed, Original };
         // The plan for the Editor's default Echo/Gate/EQ/Dynamix panel at 120 BPM, with the observed reverb topology
         // (LiveReturnsMap). The returns panel (setLiveReturnsKnob) edits it from there.
-        static ReturnsMasterCandidate::Plan defaultLiveReturnsPlan(TableSource source = defaultTableSource);
+        static ReturnsMasterCandidate::Plan defaultLiveReturnsPlan(TableSource source = defaultTableSource());
         // The research fixture plan of raw words (not a UI mapping), used by the returns tests.
         static ReturnsMasterCandidate::Plan defaultLivePlan();
 		// The one prepare. Fixed 44,100 Hz internal clock: sources -> block-routed track chain (MdTrackBlockCandidate) ->

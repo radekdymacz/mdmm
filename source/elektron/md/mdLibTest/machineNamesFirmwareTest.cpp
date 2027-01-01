@@ -132,6 +132,8 @@ int main(int _argc, char** _argv)
 		{
 			for(const auto& info : ed::mmMachines())
 			{
+				if(info.own)	// no machine of the ROM's
+					continue;
 				m.send(ed::mmAssignMachine(0, info.id, 1));
 				m.run(600);
 				m.panel(md::PanelControl::Exit);

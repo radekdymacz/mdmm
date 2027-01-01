@@ -128,8 +128,8 @@ namespace
 				const auto states = md::panelKeySequence(md::MachineModel::Machinedrum, _key);
 				if(_key == "hold:function" || _key == "release:function")
 					m_functionHeld = _key == "hold:function";
-				for(const auto& st : states)
-					m_keys.push_back({st, 40});
+				for(size_t i = 0; i < states.size(); ++i)
+					m_keys.push_back({states[i], md::panelKeyHoldMs(_key == "recordPlay", i)});
 				return !states.empty();
 			};
 			port.device.turnKnob = [this](const uint8_t _e, const int _steps)
@@ -1571,6 +1571,47 @@ namespace
 				std::string("the editor's longer pattern is the machine's: ") + (round ? "steps 17-32 are page 2 again, nothing copied (the trip up filled the later pages)"
 					: later ? "nothing copied (a trig past the old length)" : "steps 1-16 repeated into 17-32"));
 		}
+	}
+
+	// "New beat", then a click on Empty at once (e2e md-beat-new, 2027-01-01): LOAD KIT of a slot, and a few ms later another
+	// kit into it with LOAD KIT behind it. What the firmware does by itself is printed; the desk must end on the new kit.
+	void kitPutWhileLoading(Rig& _rig)
+	{
+		auto& m = _rig.machine();
+		auto& desk = _rig.desk();
+		std::puts("== A kit put into the slot that plays while the machine still loads it");
+		_rig.runUntil([&] { return desk.documents().kits.size() == 64 && !desk.isBusy(); }, 30000);
+		const auto settle = [&] { _rig.runUntil([&] { return !desk.isBusy(); }, 2000); _rig.run(200); };
+		const auto cur = *desk.linkState().kit;
+		const auto working = desk.documents().working->kit;
+		const auto inMemory = [&] { return ed::mdWorkingKitFromMemory(workingKitRegion(m)); };
+		int id = 970;
+		for(const bool post : {false, true})
+			for(const double gap : {0.0, 10.0, 20.0, 40.0, 80.0, 160.0})
+			{
+				_rig.postOnly = post;
+				_rig.pageConfirmed("{\"op\":\"kitCopyTo\",\"from\":" + std::to_string(cur) + ",\"to\":45,\"id\":" + std::to_string(++id) + "}");
+				settle();
+				_rig.pageConfirmed("{\"op\":\"kitLoad\",\"k\":45,\"force\":true,\"id\":" + std::to_string(++id) + "}");
+				settle();
+				_rig.run(500);
+				check(inMemory() && inMemory()->position == 45 && inMemory()->models == working.models, "K46 plays the copied kit");
+				_rig.page("{\"op\":\"kitLoad\",\"k\":45,\"force\":true,\"id\":" + std::to_string(++id) + "}");
+				_rig.run(gap);
+				_rig.page("{\"op\":\"kitClear\",\"k\":45,\"name\":\"E01\",\"force\":true,\"id\":" + std::to_string(++id) + "}");
+				const auto empty = [&] { const auto k = inMemory(); return k && k->position == 45 && std::all_of(k->models.begin(), k->models.end(), [](const uint32_t _m) { return _m == 0; }); };
+				_rig.run(500);
+				const bool byItself = empty();
+				_rig.run(2500);
+				std::printf("  %s, %3.0f ms after LOAD KIT: %s\n", post ? "posted" : "sent", gap, byItself ? "the machine loads the new kit" : "the OLD kit plays on after 500 ms");
+				check(empty(), "the new kit plays");
+				const auto& w = desk.documents().working;
+				check(w && w->kit.position == 45 && mdDesk::kitNameText(w->kit) == "E01" && std::all_of(w->kit.models.begin(), w->kit.models.end(), [](const uint32_t _m) { return _m == 0; }),
+					"and the editor shows it");
+			}
+		_rig.postOnly = false;
+		_rig.pageConfirmed("{\"op\":\"kitLoad\",\"k\":" + std::to_string(cur) + ",\"force\":true,\"id\":999}");
+		settle();
 	}
 
 	void library(Rig& _rig)
@@ -5360,6 +5401,16 @@ int main(const int _argc, char** _argv)
 		{
 			ctrLfoTrack(rom, romPath);
 			std::printf("mdDeskFirmwareTest ctrlfo: %s (%d failure(s))\n", g_failures ? "FAIL" : "PASS", g_failures);
+			return g_failures ? 1 : 0;
+		}
+		if(mode == "kitput")
+		{
+			Rig rig(rom, romPath);
+			rig.page(R"({"op":"ready"})");
+			rig.runUntil([&] { return rig.desk().isReady() && rig.desk().linkState().kit && rig.desk().linkState().pattern && rig.desk().documents().working; }, 8000);
+			kitPutWhileLoading(rig);
+			check(g_contract.loaded() && g_contract.bad() == 0, g_contract.summary());
+			std::printf("mdDeskFirmwareTest kitput: %s (%d failure(s))\n", g_failures ? "FAIL" : "PASS", g_failures);
 			return g_failures ? 1 : 0;
 		}
 		if(mode == "liveerase")

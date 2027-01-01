@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t mmDproKernelYCount = 256;
 	inline constexpr uint32_t mmDproKernelYBase = 0x334;
-	inline constexpr std::array<int32_t, mmDproKernelYCount> mmDproKernelY
+	inline FNA_TABLE std::array<int32_t, mmDproKernelYCount> mmDproKernelY
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/mmDproKernelY.inc"

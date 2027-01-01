@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t echoFilterCoefficientCount = 256;
 	inline constexpr int echoFilterCoefficientFirstIndex = 0;
-	inline constexpr std::array<int32_t, echoFilterCoefficientCount> echoFilterCoefficient
+	inline FNA_TABLE std::array<int32_t, echoFilterCoefficientCount> echoFilterCoefficient
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/echoFilterCoefficient.inc"

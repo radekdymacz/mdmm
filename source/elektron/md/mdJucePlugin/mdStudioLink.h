@@ -84,7 +84,7 @@ namespace mdJucePlugin
 		bool readLcd(std::vector<uint8_t>& _bits);
 		// What the device says about the firmware: Missing (no valid device / ROM), Unsupported (not MD OS
 		// 1.63), Loading, Booting or Running.
-		deskCore::LifeFacts::Probe probe() const;
+		deskCore::LifeFacts::Probe probe();
 
 		// The name of kit parameter _index (0-24) in the plug-in's parameter layer.
 		static const char* parameterName(uint8_t _index);
@@ -99,6 +99,7 @@ namespace mdJucePlugin
 		Controller& controller() { return m_controller; }
 
 	private:
+		deskCore::LifeFacts::Probe look() const;
 		void onDeviceSysex(const synthLib::SysexBuffer& _message);
 		bool sendPanel(uint8_t _row, uint8_t _mask) const;
 		pluginLib::Parameter* parameter(uint8_t _track, uint8_t _index) const;
@@ -126,6 +127,7 @@ namespace mdJucePlugin
 		mutable uint64_t m_nativeEpoch = 0;
 		const void* m_sampleSource = nullptr;
 		const void* m_workingKitSource = nullptr;
+		deskCore::LifeFacts::Probe m_probed = deskCore::LifeFacts::Probe::Loading;
 		std::shared_ptr<StudioLink*> m_alive;
 	};
 }

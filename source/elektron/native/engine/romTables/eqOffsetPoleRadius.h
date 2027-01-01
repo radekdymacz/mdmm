@@ -11,7 +11,7 @@ namespace fna::romTables
 {
 	inline constexpr size_t eqOffsetPoleRadiusCount = 128;
 	inline constexpr int eqOffsetPoleRadiusFirstIndex = 0;
-	inline constexpr std::array<int32_t, eqOffsetPoleRadiusCount> eqOffsetPoleRadius
+	inline FNA_TABLE std::array<int32_t, eqOffsetPoleRadiusCount> eqOffsetPoleRadius
 #if FNA_ROM_TABLES
 	{{
 #include "../../originalTables/eqOffsetPoleRadius.inc"

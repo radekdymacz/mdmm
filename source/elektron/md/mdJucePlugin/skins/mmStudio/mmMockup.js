@@ -31,7 +31,7 @@ const MACH={
  "SID-6581":{id:3,p:["PW","PWAD","PWRS","WAVE","MOD","MSRC","MFRQ","TUNE"],about:"MOS 6581 oscillator with ring mod and sync. MSRC = PRCH takes the second frequency from the track before."},
  "SWAVE-SAW":{id:4,p:["UNIL","UNIW","UNIX","","SUBX","SUB1","SUB2","TUNE"],about:"Eight saw oscillators: base, unison pair, extended pair, three subs."},
  "SWAVE-PULS":{id:5,p:["UNIL","UNIW","SUB1","SUB2","PW","PWAD","PWRS","TUNE"],about:"Five pulse oscillators, three with pulse width sweep."},
- "DPRO-WAVE":{id:6,p:["WAVE","WP","WPM","WPRS","SYNC","SFRQ","","TUNE"],about:"32 raw 12-bit waveforms. WP morphs into the next one."},
+ "DPRO-WAVE":{id:6,p:["WAVE","WP","WPM","WPRS","SYNC","SFRQ","","TUNE"],about:"32 raw 12-bit waveforms. WP slides into the next one: each cycle plays the next wave up to WP."},
  "DPRO-BBOX":{id:7,p:["PTCH","STRT","","","RTRG","RTIM","",""],about:"24 drum sounds from C-3 upwards. The key picks the sound."},
  "FM+STAT":{id:8,p:["1FRQ","1FIN","1ENV","1FB","2FRQ","2VOL","TONE","TUNE"],about:"The versatile FM+: two listed-frequency modulators."},
  "FM+PAR":{id:9,p:["1FRQ","1ENV","2FRQ","2ENV","3FRQ","3ENV","TONE","TUNE"],about:"Three parallel copies of the FM+ block."},
@@ -61,7 +61,7 @@ const LTRIG=["FREE","TRIG","HOLD","ONE","HALF"];
 const LWAVE=["TRI","ITRI","SAW","ISAW","SQR","ISQR","EXP","IEXP","RMP","IRMP","RND"];
 const LMULT=["1X","2X","4X","8X","16X","32X","64X"];
 const CONS=["-","B","D","F","G","H","J","K","L","M","N","P","R","RR","S","SJ","T","TH","TJ","V","Z"];
-const EN={"REC-PLAY.REC":["BOTL","HORN","GLAS","FLUT","VIBE","HARP","CROT","BASS","CELL","VLAS","WOOD","UPRT"],"REC-PLAY.REV":["OFF","ON"],"SID-6581.WAVE":["TRI","SAW","PULS","MIX","NOIS"],"SID-6581.MOD":["OFF","RING","SYNC","R+S"],"SID-6581.MSRC":["MFRQ","PRCH"],
+const EN={"REC-PLAY.REC":["BOTL","MUTE","HORN","TROM","GLAS","CLAR","FLUT","MRMB","VIBE","TUBE","HARP","TONG","CROT","HRMN","BASS","VLNS","CELL","EBOW","VLAS","VOIC","WOOD","KALI","UPRT","TOYG"],"REC-PLAY.REV":["OFF","ON"],"SID-6581.WAVE":["TRI","SAW","PULS","MIX","NOIS"],"SID-6581.MOD":["OFF","RING","SYNC","R+S"],"SID-6581.MSRC":["MFRQ","PRCH"],
  PWRS:["OFF","ON"],WPRS:["OFF","ON"],STON:["OFF","ON"],"V-SW":["OFF","ON"],CONS};
 /* Value lists the machine shows (B-149, B-150, B-151): a value is 0-127 and goes to the machine as it is; the page shows
    the entry it falls in, as the LCD writes it, and a step (wheel, arrows) moves one entry. An entry is {lo, t, r}: from
@@ -761,7 +761,7 @@ const MM_SEAM={
  "host":[
   "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","playing","settled","kitMark","working","starters","hear","redraw","togglePlay",
   "selectPattern","kit","tempo","mutes","keyMode","record","chain","chainClear","seqMode","loadSong","saveSong","waiting",
-  "sendNow","sounds","soundValues","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
+  "sendNow","sounds","waves","keepSounds","selected","soundValues","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
   "engine","chooseRom","removeRom","useRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
   "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","follow","autoReceive",
   "waveList","waveChoose","waveLoad","waveRename","waveCopy","waveErase","waveUndo","waveSendNow"],
@@ -772,7 +772,7 @@ const MM_SEAM={
   "setEngineLabel","setEngineTip","setEngines","setAudioEntry","setMemory","setFollow","setAutoReceive","selectTrack","clearLearnTarget","setMapping","setLearn","setModulation",
   "setCtlSetup","disable","setRecord","setRecLock","setLcd","setKeyDown","setMidiHeld","setPst","closeFirmwareDialog","bootRom",
   "bootInstalled","syxPreview","syxProgress","syxExported","syxExportInfo","render","renderTop","drawLib","toast","ask","redraw","movePH",
-  "setPos","flashTracks","goWs","clickStep","autoRange","kitSave","redrawAudio","audioLevel","audioStats","openAudio","mixLevels","mixMetersAgain","mixMeterState","setWaves","setWaveFile"]};
+  "setPos","flashTracks","goWs","clickStep","autoRange","kitSave","redrawAudio","audioLevel","audioStats","openAudio","mixLevels","mixMetersAgain","mixMeterState","setWaves","setWaveFile","setSounds"]};
 
 /* ---- 55-host.js ---- */
 /* ===== Host (P6): the seam between this UI and what plays it =====
@@ -813,6 +813,12 @@ const MM_SEAM={
      waiting(), sendNow()             HW MIDI: how many messages wait for the machine's SYSEX RECV, and the
                                       person says it is there (the pattern field's SEND n dialog)
      sounds()                         the machine's finished sounds: {name, kind, from, machine} each (deskSounds.js)
+     waves()                          the DigiPRO waves as the engine plays them: {original, single: S01-S32 and the one behind, digipro:
+                                      D01-D64, sid: [MIX], 128 points a cycle, drums: DPRO-BBOX's 24, highest and lowest of 128
+                                      parts each, rec: how loud REC-PLAY's recordings are, 64 hex bytes each} (deskWaves.h); null: there are none
+     keepSounds(all)                  the person's own sounds, for the plug-in's file ({user, fav, gone, goneFav}; without: read it), which
+                                      comes back through MMView.setSounds; false: there is no file, the browser keeps them
+     selected(t)                      the synth track the page has selected, after every drawing (a MIDI keyboard plays it)
      soundValues(t)                   track t's 56 values as the kit document has them, page by page
      playKey(note), keyUp(), joy(xy)  the keyboard (a key pressed, the keys let go) and the joystick
      noteOn(t, pitch, vel),           the home row, the piano roll's and the transpose keyboard's keys: the
@@ -3273,15 +3279,21 @@ const Tips = (() => {
 		if (name) { const h = add("header", "", tip); add("b", name, h); if (key) add("kbd", keyText(key), h); }
 		if (rest) { const p = add("p", rest, tip); if (!name && key) add("kbd", keyText(key), p); }
 	}
+	/* a page that zooms itself (deskZoom.js, Linux): getBoundingClientRect counts zoomed pixels in Chrome and unzoomed ones in WebKit,
+	   innerWidth stays the window's. k: such a pixel in one of a style; w, h: the window in getBoundingClientRect's */
+	function scale() {
+		const page = document.documentElement?.getBoundingClientRect?.().width || innerWidth, seen = tip.getBoundingClientRect?.().width, w = Math.min(innerWidth, page);
+		return { k: seen && tip.offsetWidth ? seen / tip.offsetWidth : 1, w, h: innerHeight * w / innerWidth };
+	}
 	/* under the element, above it where there is no room; a large one (a canvas, a panel): beside the pointer; the LCD's: under the display, never over it */
 	function place() {
-		const M = 8, r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, lcd = el.closest(".lcdpanel")?.getBoundingClientRect();
+		const M = 8, r = el.getBoundingClientRect(), z = scale(), w = tip.offsetWidth * z.k, h = tip.offsetHeight * z.k, lcd = el.closest(".lcdpanel")?.getBoundingClientRect();
+		const put = (top, left) => { tip.style.top = Math.round(top / z.k) + "px"; tip.style.left = Math.round(left / z.k) + "px"; };
 		const large = !lcd && (r.width > 320 || r.height > 90), top = large ? y - 6 : r.top, under = (large ? y + 12 : (lcd || r).bottom) + M;
 		/* a heading's stands over it, and one in a narrow block (data-tips="beside") next to the block: neither covers the controls below */
 		const block = el.closest('[data-tips="beside"]')?.getBoundingClientRect(), over = !!el.closest("header,h2,h3,h4") && r.top - M - h >= M;
-		if (block) { tip.style.top = Math.round(Math.max(M, Math.min(innerHeight - h - M, r.top + r.height / 2 - h / 2))) + "px"; tip.style.left = Math.round(Math.min(innerWidth - w - M, block.right + M)) + "px"; return; }
-		tip.style.top = Math.round(over ? r.top - M - h : under + h + M <= innerHeight ? under : Math.max(M, top - M - h)) + "px";
-		tip.style.left = Math.round(Math.max(M, Math.min(innerWidth - w - M, (large ? x : r.left + r.width / 2) - w / 2))) + "px";
+		if (block) { put(Math.max(M, Math.min(z.h - h - M, r.top + r.height / 2 - h / 2)), Math.min(z.w - w - M, block.right + M)); return; }
+		put(over ? r.top - M - h : under + h + M <= z.h ? under : Math.max(M, top - M - h), Math.max(M, Math.min(z.w - w - M, (large ? x : r.left + r.width / 2) - w / 2)));
 	}
 	const menuOpen = () => { const k = document.querySelector("#kpop:not([hidden])"); return (k && !k.contains(el)) || !!el.closest("[aria-expanded=true]"); };
 	function show() {
@@ -3832,6 +3844,7 @@ const DeskClick = (() => {
 	const show = n => { const r = typeof document !== "undefined" && document.querySelector("#rec"); if (r) { if (n) r.dataset.count = n; else delete r.dataset.count; } };
 	function even() {
 		if (!host) return;
+		risen();
 		if (!host.ready()) { sent = ""; return; }
 		const ticks = TICKS[host.mult()] || 6, k = state.click ? "on " + ticks : "";
 		if (k === sent) return;
@@ -3851,7 +3864,7 @@ const DeskClick = (() => {
 	function over() { until = 0; timers.forEach(clearTimeout); timers = []; show(0); }
 	/* First hit starts: ● only waits (armed); the first key or pad the hand plays (hit(), right before its noteOn) starts the
 	   recording and is its step 1: one command, {op: "record", t, vel, pitch}, so nothing comes between. ▶ starts it without one */
-	let armed = false, hand = false, first = null, recAt = -1e9;
+	let armed = false, hand = false, first = null, recAt = -1e9, rises = false, risesAt = 0;
 	const lamp = () => { if (typeof document !== "undefined") document.querySelector("#rec")?.classList.toggle("armed", armed); };
 	function disarm() { if (!armed) return; armed = false; lamp(); }
 	/* the ● key: true when it was only armed, or let go of */
@@ -3863,7 +3876,10 @@ const DeskClick = (() => {
 	}
 	const hit = () => { hand = armed; };
 	/* ▶ within two seconds of ●, the machines' own order: the recording goes on */
-	const justRec = () => now() - recAt < 2000;
+	const justRec = () => { risen(); return now() - recAt < 2000 || rises && !!host?.playing() && now() - risesAt < 4000; };	/* the last: it plays, REC is on its way */
+	/* a recording that waited for the machine (an edit on its way): a second from when it runs, if that is later. Asked by ▶ too:
+	   the page may not have been drawn since */
+	function risen() { if (!rises || !host?.recording()) return; rises = false; if (now() - risesAt < 10000) recAt = Math.max(recAt, now() - 1000); }
 	const live = () => ({ op: "record", ...(host.live || {}) });
 	/* a command on its way to the machine; what comes back goes instead of it */
 	function before(m) {
@@ -3876,14 +3892,15 @@ const DeskClick = (() => {
 		}
 		if (armed) {
 			if (m.op === "noteOn" && byHand) {
-				disarm(); even(); recAt = now(); first = { t: m.t, pitch: m.pitch, at: now() };
+				disarm(); even(); recAt = risesAt = now(); rises = true; first = { t: m.t, pitch: m.pitch, at: now() };
 				return { ...m, ...live() };
 			}
 			if (m.op === "play") m = { ...m, ...live() };
 			if (["play", "record", "stop", "panic", "playFrom", "pause", "resume"].includes(m.op)) disarm();
 		}
 		const starts = m.op === "record" && (!m.mode || m.mode === "live");
-		if (m.op === "record") recAt = starts && !host.recording() && !counting() ? now() : -1e9;
+		if (m.op === "record") { rises = starts && !host.recording() && !counting(); recAt = rises ? now() : -1e9; risesAt = now(); }
+		if (m.op === "stop" || m.op === "panic") rises = false;
 		if (counting()) {
 			if (!["play", "record", "stop", "pause", "resume", "playFrom", "panic"].includes(m.op)) return m;
 			over(); host.send({ op: "click", count: 0 });
@@ -6797,15 +6814,17 @@ ED.sub={geo(W,H){return{x0:16,sp:(W-28)/27,base:H-21,hh:H-43}},
   for(const b of this.bars(c)){const v=sv(b.n)/127,x=X(b.semi)+b.dx;stem(x,v*G.hh,2,ink);g.fillStyle=ink;g.font=SFONT;g.fillText(b.n==="SUBX"?"SQ":b.n==="SUB2"?"-24":"-12",x-7,H-4)}
   g.font=SFONT;g.fillStyle=inkA(.6);g.fillText("BASE",X(0)-12,H-4);label(g,"subs below the base")},
  handles(W,H,c){const G=this.geo(W,H),X=s=>G.x0+(s+25)*G.sp;return this.bars(c).map(b=>({x:X(b.semi)+b.dx,y:G.base-sv(b.n)/127*G.hh,k:b.n,drag:(x,y)=>sset(b.n,(G.base-y)/G.hh*127)}))}};
-/* a pulse: SID's PW is the width; SWAVE's PW is signed, 0 = square, either end a spike. PWAD sweeps it (dashed) */
-ED.pulse={duty(){const m=trk(sndT()).m,p=sv("PW");return m==="SID-6581"?clamp(p/127,.03,.97):clamp(.5-Math.abs(p-64)/64*.46,.03,.97)},
+/* a pulse: SID's PW is a square at either end and closes (silent) in the middle, as the engine plays it; SWAVE's PW is signed,
+   0 = square, either end a spike. PWAD sweeps it (dashed) */
+const sidDuty=p=>clamp(1-Math.abs(p-64)/128,.5,.985);
+ED.pulse={duty(){const m=trk(sndT()).m,p=sv("PW");return m==="SID-6581"?sidDuty(p):clamp(.5-Math.abs(p-64)/64*.46,.03,.97)},
  draw(g,W,H){const ink=cssv("--ink"),d=this.duty(),ad=sv("PWAD")/127,T=22,B=H-22,yy=v=>v?T:B;grid(g,W,H);railDraw(g,W,H);
   if(ad)line(g,W,x=>{const p=(x/W*2)%1;return yy(p<clamp(d+ad*.4*(Math.floor(x/W*2)?1:.5),0.03,.97))},inkA(.5),1.5,[4,3]);
   line(g,W,x=>yy((x/W*2)%1<d),ink,2);label(g,`width ${Math.round(d*100)}%${ad?" · sweep "+sv("PWAD"):""}${sv("PWRS")?" · restarts":""}`)},
  handles(W,H){return[railH(W,H,"SYN","PW")]}};
 /* SID: the waveform (TRI SAW PULS MIX NOIS) with its modulation in words */
-ED.sidwave={draw(g,W,H){const w=sv("WAVE"),pw=sv("PW")/127,ink=cssv("--ink");grid(g,W,H);
-  line(g,W,x=>{const p=(x/W*3)%1;const v=[1-4*Math.abs(p-.5),2*p-1,p<pw?1:-1,((p*7)%1<.5?1:-1)*(p<.5?1:.4),RND[Math.floor(x/3)%8]][w]??0;return H/2+4-v*(H/2-22)},ink,2);
+ED.sidwave={draw(g,W,H){const w=sv("WAVE"),pw=sidDuty(sv("PW")),mix=engWaves()?.sid?.[0],top=mix&&dpTop(mix),ink=cssv("--ink");grid(g,W,H);
+  line(g,W,x=>{const p=(x/W*3)%1;const v=[1-4*Math.abs(p-.5),2*p-1,p<pw?1:-1,mix?dpAt(mix,p)/top:((p*7)%1<.5?1:-1)*(p<.5?1:.4),RND[Math.floor(x/3)%8]][w]??0;return H/2+4-v*(H/2-22)},ink,2);
   label(g,EN["SID-6581.WAVE"][w]+(sv("MOD")?" · "+EN["SID-6581.MOD"][sv("MOD")]+(sv("MSRC")?" from PRCH":" from MFRQ"):""))}};
 /* SWAVE-ENS / DPRO-DENS: the chord from one track, C plus PCH2-4 as the machine reads them (B-151: 40-data.js PCHTAB):
    OFF no note, a semitone on its key, an interval ratio on its nearest key, marked with a ring. Two octaves, C in the middle */
@@ -6818,18 +6837,43 @@ ED.chord={notes(){return["PCH2","PCH3","PCH4"].map(p=>tabAt(PCHTAB,sv(p))).filte
 /* the ensemble's wave: saw through square to spikes (WAVE), PW mutates it; DPRO-DENS: one of the 64 waves, D01-D64 */
 /* a DigiPRO wave knob as the machine names it (B-150: 40-data.js WAVD, WAVS): {i: its index, t: D01 / S01} */
 const dpWave=n=>{const tab=TAB[trk(sndT()).m+"."+n];if(tab){const e=tabAt(tab,sv(n));return{i:e.r,t:e.n?e.t+" "+e.n:e.t}}const i=clamp(sv(n),0,31);return{i,t:WAVS[i]}};
+/* The DigiPRO waves as the engine plays them (HOST.waves): one cycle of 128 points, [0] DPRO-WAVE's S01 to S32 and the one
+   behind them, [1] D01 to D64, a user waveform (118-digipro.js) in its place once it is read. null: not known (no host, or
+   an emulated machine in a build without its recordings), and the screens draw a made-up curve */
+function engWaves(){const W=HOST.waves?HOST.waves():null;return W&&(W.original||S.engine==="own")?W:null}
+function dpCycle(digi,i){const W=engWaves();if(!W)return null;
+ const u=digi?dgWave(i):null;if(u&&u.user&&u.points.length){const top=Math.max(1,...u.points.map(Math.abs));return u.points.map(v=>v*3110/top)}/* the engine's own scaling (Monomachine::onWave) */
+ return(digi?W.digipro:W.single)[i]||null}
+/* between the points, round the cycle */
+function dpAt(c,p){const x=(p-Math.floor(p))*c.length,i=Math.floor(x),a=c[i%c.length];return a+(c[(i+1)%c.length]-a)*(x-i)}
+const dpTop=(...cs)=>Math.max(1,...cs.flatMap(c=>c.map(Math.abs)));
+/* BR1, BR2: the steps a wave is left with (measured on the engine: 16-bit units) */
+const dpBits=(v,br)=>{const s=Math.pow(2,br*3/32);return br?(Math.floor(v/s)+.5)*s:v};
 ED.enswave={draw(g,W,H){const ink=cssv("--ink"),m=trk(sndT()).m;grid(g,W,H);
-  if(m==="DPRO-DENS"){const a=dpWave("WAVE");line(g,W,x=>H/2+4-wfDP(a.i,(x/W*2)%1)*(H/2-24),ink,2);label(g,"wave "+a.t);return}
-  const w=sv("WAVE")/127,pw=.5+(sv("PW")-64)/140;railDraw(g,W,H);
-  line(g,W,x=>{const p=(x/W*2)%1,saw=1-2*p,sq=p<pw?1:-1,spk=p<.08?1:-.25;const v=w<.5?saw+(sq-saw)*w*2:sq+(spk-sq)*(w-.5)*2;return H/2+2-v*(H/2-24)},ink,2);label(g,w<.35?"saw":w<.65?"square":"spikes")},
+  if(m==="DPRO-DENS"){const a=dpWave("WAVE"),c=dpCycle(true,a.i),top=c&&dpTop(c);line(g,W,x=>H/2+4-(c?dpAt(c,x/W*2)/top:wfDP(a.i,(x/W*2)%1))*(H/2-24),ink,2);label(g,"wave "+a.t);return}
+  /* SWAVE-ENS as the engine makes it (fnaMmSwaveEns.h, checked against its sound): a cycle has two steps, one at its start and one at PW,
+     and falls evenly between them. WAVE turns the steps from equal (a saw) to opposite (a pulse) */
+  const w=sv("WAVE")/256,pw=(.01+sv("PW")*1.96/128)%1,up=.045-.154*w,dn=.045-.027*w,mean=dn*(1-pw)+up-(up+dn)/2,at=p=>up+(p>=pw?dn:0)-(up+dn)*p-mean;railDraw(g,W,H);
+  let top=.001;for(let k=0;k<128;k++)top=Math.max(top,Math.abs(at(k/128)));
+  const pc=Math.round(pw*100);line(g,W,x=>H/2+4-at((x/W*2)%1)/top*(H/2-24),ink,2);label(g,sv("WAVE")<16?"saw":sv("WAVE")>111?`pulse ${pc}%`:`saw + pulse ${pc}%`)},
  handles(W,H){return trk(sndT()).m==="DPRO-DENS"?[]:[railH(W,H,"SYN","WAVE")]}};
-/* DPRO-WAVE: WAVE (S01-S32) morphing into the next at WP; DPRO-DDRW: two waves (D01-D64) mixed (MIX) */
-ED.morph={draw(g,W,H){const m=trk(sndT()).m,dd=m==="DPRO-DDRW",a=dpWave(dd?"WAV1":"WAVE"),b=dd?dpWave("WAV2"):{i:(a.i+1)%32,t:WAVS[(a.i+1)%32]},bi=b.i,mix=(dd?sv("MIX"):sv("WP"))/127,ink=cssv("--ink");grid(g,W,H);
-  line(g,W,x=>{const p=(x/W*2)%1;return H/2+4-((1-mix)*wfDP(a.i,p)+mix*wfDP(bi,p))*(H/2-24)},ink,2);label(g,dd?`${a.t} ↔ ${b.t} · mix ${sv("MIX")}`:`${a.t} → ${b.t}${sv("WPM")?" · sweeps":""}`)},
- handles(W,H){const dd=trk(sndT()).m==="DPRO-DDRW";return[{x:u7(sv(dd?"MIX":"WP"))*W,y:38,k:dd?"MIX":"WP",drag:x=>sset(dd?"MIX":"WP",x/W*127)}]}};
-/* DPRO-BBOX: one hit, from STRT on (the key picks the drum) */
-ED.drum={draw(g,W,H){const ink=cssv("--ink"),s0=u7(sv("STRT"))*.5,f=.6+u7(sv("PTCH"))*1.2;grid(g,W,H);railDraw(g,W,H);
-  for(let x=0;x<W;x++){const p=x/W+s0,v=Math.exp(-p*6)*Math.sin(p*90*f+Math.sin(p*400)*2);g.fillStyle=ink;g.fillRect(x,H/2-v*(H/2-24),1,1+Math.abs(v)*2)}label(g,"the key picks the drum")},
+/* DPRO-WAVE: two cycles of WAVE (S01-S32); from the start of each cycle to WP plays the next wave instead (shaded), so that
+   WP slides from one into the other. DPRO-DDRW: two waves (D01-D64) mixed (MIX), each in BR1's and BR2's steps */
+ED.morph={dd:()=>trk(sndT()).m==="DPRO-DDRW",
+ draw(g,W,H){const dd=this.dd(),a=dpWave(dd?"WAV1":"WAVE"),b=dd?dpWave("WAV2"):{i:a.i+1,t:WAVS[a.i+1]||"a 33rd"},ca=dpCycle(dd,a.i),cb=dpCycle(dd,b.i),
+   wp=dd?0:sv("WP")/128,mix=sv("MIX")/127,ink=cssv("--ink"),top=ca&&cb?dpTop(ca,cb):0,A=p=>top?dpAt(ca,p)/top:wfDP(a.i,p),B=p=>top?dpAt(cb,p)/top:wfDP(b.i,p),
+   bits=(v,n)=>top?dpBits(v*top,sv(n))/top:v;grid(g,W,H);
+  if(wp){g.fillStyle=inkA(.14);for(const x of[0,W/2])g.fillRect(x,22,wp*W/2,H-22)}
+  line(g,W,x=>{const p=(x/W*2)%1;return H/2+6-clamp(dd?(1-mix)*bits(A(p),"BR1")+mix*bits(B(p),"BR2"):p<wp?B(p):A(p),-1,1)*(H/2-22)},ink,2);label(g,dd?`${a.t} ↔ ${b.t} · mix ${sv("MIX")}`:`${a.t} → ${b.t}${sv("WPM")?" · sweeps":""}`)},
+ handles(W,H){return this.dd()?[{x:u7(sv("MIX"))*W,y:38,k:"MIX",drag:x=>sset("MIX",x/W*127)}]:[{x:sv("WP")/128*W/2,y:38,k:"WP",drag:x=>sset("WP",x/(W/2)*128)}]}};
+/* DPRO-BBOX: the drum of the track's first note (none: BD1), from STRT on, as long as PTCH makes it (an octave every 32; the
+   whole width is the drum from its start at PTCH 64). Without the engine's drums (engWaves) a made-up hit */
+ED.drum={note(){const t=trk(sndT());for(const s of t.steps||[])if(s&&!s.off&&s.n&&s.n.length)return s.n[0];return 48},
+ draw(g,W,H){const ink=cssv("--ink"),n=this.note(),k=((n%24)+24)%24,d=engWaves()?.drums?.[k],s0=sv("STRT")/256,f=Math.pow(2,(sv("PTCH")-64)/32+(Math.floor(n/24)-2)/2);grid(g,W,H);railDraw(g,W,H);g.fillStyle=ink;
+  if(d){const top=dpTop(d),N=d.length/2,mid=H/2+4,h=H/2-26;for(let x=0;x<W;x++){const a=Math.floor((s0+x/W*f)*N),b=Math.max(a+1,Math.floor((s0+(x+1)/W*f)*N));if(a>=N)break;let hi=-top,lo=top;for(let i=a;i<b&&i<N;i++){hi=Math.max(hi,d[i*2]);lo=Math.min(lo,d[i*2+1])}
+    g.fillRect(x,mid-hi/top*h,1,Math.max(1.5,(hi-lo)/top*h))}}
+  else for(let x=0;x<W;x++){const p=x/W+s0,v=Math.exp(-p*6)*Math.sin(p*90*f+Math.sin(p*400)*2);g.fillRect(x,H/2-v*(H/2-24),1,1+Math.abs(v)*2)}
+  label(g,BBOX[48+k]+" · the key picks")},
  handles(W,H){return[railH(W,H,"SYN","STRT")]}};
 /* retrigs: how many (RTRG, 127 = on and on), how far apart (RTIM) */
 ED.rtrg={geo(W){const n=sv("RTRG"),dt=(6+u7(sv("RTIM"))*(W*.3));return{n:n>=127?99:n,dt}},
@@ -6855,9 +6899,9 @@ ED.noise={draw(g,W,H){const ink=cssv("--ink"),red=u7(sv("RED"));grid(g,W,H);let 
 /* REC-PLAY: where a note starts (the line; RAND: anywhere in the grey behind it), what LOOP repeats (the bar below; fnaMmRec.h) */
 ED.rec={draw(g,W,H){const ink=cssv("--ink"),n=sv("REC"),s=u7(sv("STRT"))*.9,far=Math.min(.9,s+u7(sv("RAND"))*.8),l=u7(sv("LOOP")),X=p=>6+p*(W-12);grid(g,W,H);railDraw(g,W,H);
   g.fillStyle=inkA(.14);g.fillRect(X(s),18,X(far)-X(s),H-34);
-  for(let x=0;x<W-12;x+=2){const p=x/W,a=(n===5?Math.exp(-((p*9)%1)*5):Math.min(1,p*(n===3?40:9))*(1-p*.35))*(.55+.45*hashN(x+n*97));const h=a*(H-44);g.fillStyle=p<s?inkA(.3):ink;g.fillRect(6+x,H/2+2-h/2,1.4,h)}
+  const sh=HOST.waves?.()?.rec?.[n];if(sh)for(let x=0;x<W-12;x+=2){const p=x/(W-12),h=parseInt(sh.substr(Math.floor(p*64)*2,2),16)/255*(H-44)+1;g.fillStyle=p<s?inkA(.3):ink;g.fillRect(6+x,H/2+2-h/2,1.4,h)}
   g.fillStyle=ink;g.fillRect(X(s)-1,18,2,H-34);if(l){const r=1-s;g.fillRect(X(s+r*.3),H-14,(W-12)*r*(.05+.45*l),3)}
-  label(g,["bottles","wine glasses","bowed vibraphone","crotales","cello section","creaking wood"][n]+(l?" · loops":" · once"))},
+  label(g,EN["REC-PLAY.REC"][n]+(l?" · loops":" · once"))},
  handles(W,H){return[railH(W,H,"SYN","STRT")]}};
 /* FX-THRU: the input through the machine into the track's effects */
 ED.fxin={draw(g,W,H){const ink=cssv("--ink"),m=trk(sndT()).m,bw=Math.min(90,W*.4);grid(g,W,H);g.strokeStyle=ink;g.lineWidth=2;g.strokeRect(W/2-bw/2,H/2-14,bw,28);g.font=SFONT;g.fillStyle=ink;g.fillText(m.slice(3),W/2-bw/2+6,H/2+3);
@@ -6884,12 +6928,14 @@ ED.sweep={ks(){return trk(sndT()).m==="FX-PHASER"?"CNTR":"DEL"},
 /* FX-RINGMOD: the carrier, sine to triangle (WAVE); EXT in words */
 ED.carrier={draw(g,W,H){const ink=cssv("--ink"),w=u7(sv("WAVE"));grid(g,W,H);railDraw(g,W,H);line(g,W,x=>{const p=(x/W*3)%1,s=Math.sin(p*6.283),t=1-4*Math.abs(((p+.25)%1)-.5);return H/2-((1-w)*s+w*t)*(H/2-24)},ink,2);label(g,w<.5?"sine":"triangle")},
  handles(W,H){return[railH(W,H,"SYN","WAVE")]}};
-/* AMP DIST: in to out (dashed = clean) */
+/* AMP DIST: in to out (dashed = clean), as the engine's chain has it (fnaMmChainFloat.h): below 64 only quieter, above it a hard
+   clip, harder and harder. The input is a sine as loud as GND-SIN */
 ED.dist={k(){return(kget("AMP","DIST")-64)/63},
- draw(g,W,H){const k=this.k(),a=1+Math.abs(k)*9,ink=cssv("--ink"),X=u=>8+(u+1)/2*(W-16),Y=v=>H/2+6-v*(H/2-22);grid(g,W,H);
+ curve(v){if(v<64){const q=Math.exp(.0388485*(4*v-256));return u=>u*q}const d=v/64-1,j=Math.floor(d*256),x2=j*j/1079.9,s=j<33?1/(1+x2):Math.max(1/Math.sqrt(2+2*x2),.35355),G=(.016211+.98378*d*d)/.016211;return u=>clamp(.28*G*u,-1,1)*s/.28},
+ draw(g,W,H){const v=kget("AMP","DIST"),f=this.curve(v),ink=cssv("--ink"),X=u=>8+(u+1)/2*(W-16),Y=y=>H/2+6-y/1.3*(H/2-22);grid(g,W,H);
   g.setLineDash([4,3]);g.strokeStyle=inkA(.5);g.beginPath();g.moveTo(X(-1),Y(-1));g.lineTo(X(1),Y(1));g.stroke();g.setLineDash([]);
-  g.strokeStyle=ink;g.lineWidth=2;g.beginPath();for(let i=0;i<=40;i++){const u=i/20-1,v=k>=0?Math.tanh(u*a)/Math.tanh(a):Math.sin(u*Math.PI/2*(1+Math.abs(k)*3))/(1+Math.abs(k));i?g.lineTo(X(u),Y(v)):g.moveTo(X(u),Y(v))}g.stroke();label(g,k?(k>0?"drive":"fold"):"clean")},
- handles(W,H){return[{x:8+.8*(W-16),y:H/2+6-.6*(H/2-22)-this.k()*(H/2-22)*.35,k:"DIST",drag:(x,y)=>kset("AMP","DIST",64+((H/2+6-.6*(H/2-22))-y)/((H/2-22)*.35)*63)}]}};
+  g.strokeStyle=ink;g.lineWidth=2;g.beginPath();for(let i=0;i<=80;i++){const u=i/40-1;i?g.lineTo(X(u),Y(f(u))):g.moveTo(X(u),Y(f(u)))}g.stroke();label(g,v===64?"clean":v>64?"clips":"quieter")},
+ handles(W,H){return[{x:8+.8*(W-16),y:H/2+6-.46*(H/2-22)-this.k()*(H/2-22)*.35,k:"DIST",drag:(x,y)=>kset("AMP","DIST",64+((H/2+6-.46*(H/2-22))-y)/((H/2-22)*.35)*63)}]}};
 /* AMP VOL PAN: the track in the stereo field */
 ED.pan={draw(g,W,H){const ink=cssv("--ink");grid(g,W,H);g.font=SFONT;g.fillStyle=ink;g.fillText("L",6,H-6);g.fillText("R",W-12,H-6);g.fillStyle=inkA(.5);g.fillRect(W/2,20,1,H-30);
   const p=kget("AMP","PAN")-64;label(g,p?(p<0?"left "+(-p):"right "+p):"centre")},
@@ -6980,9 +7026,9 @@ const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW 
  pulse:"Two cycles of the pulse: PW its width (SWAVE: 0 = square, either end a spike), dashed the PWAD sweep. The dot on the rail is PW.",
  sidwave:"The SID's waveform at PW; the modulation (RING, SYNC) and where its second frequency comes from in the title.",
  chord:"The notes one trig plays: C, and PCH2-4 up or down from it: OFF, -12 to +12 semitones, or an interval (2/3 to 3/2, a ring on the nearest key). Lock PCH2-4 per step to change chord.",
- enswave:"The ensemble's wave: WAVE from saw through square to spikes (the rail), PW mutates it.",
- morph:"Two cycles of the wave: WP morphs it into the next one (DPRO-DDRW: MIX blends WAV1 and WAV2). Drag the dot sideways.",
- drum:"One hit from STRT on (the rail); the key picks which of the 24 drums plays.",
+ enswave:"The ensemble's wave: WAVE from a saw (0) to a pulse (127, the rail), PW how wide the pulse is. DPRO-DENS: two cycles of its DigiPRO wave.",
+ morph:"Two cycles of the wave as it sounds: up to WP (shaded) each cycle plays the next wave, so WP slides from one into the other (DPRO-DDRW: MIX blends WAV1 and WAV2, BR1 and BR2 step them). Drag the dot sideways.",
+ drum:"The drum of the track's first note, from STRT on (the rail); PTCH plays it faster or slower. The key picks which of the 24 drums plays.",
  rtrg:"The retrigs: RTIM the time between (drag the second hit), RTRG how many (the rail; 127 = on and on).",
  fm:"The carrier after its modulator (dotted): the dot is the modulator's frequency (sideways) and level (up). Feedback roughens it.",
  vowel:"The vowel map: VOC1 across, VOC2 up, with the vowels of the manual's tutorial. Drag the dot.",
@@ -7165,8 +7211,16 @@ const Presets=(()=>{
  let kept={user:[],fav:[]},tab="pads",on=null,g=0,turn="";
  /* one turn of trying is one undo step: the whole sound, A or B, on one track of one kit */
  const gesture=(t,who)=>{const x=S.kit+":"+t+who;if(x!==turn||!g){turn=x;g=Bridge.gesture()}return g};
- try{const v=JSON.parse(localStorage.getItem(STORE)||"null");if(v&&Array.isArray(v.user)&&Array.isArray(v.fav))kept={user:v.user.filter(x=>x&&typeof x.name==="string"&&/^[0-9a-f]{256}$/.test(x.data)),fav:v.fav.filter(x=>typeof x==="string")}}catch(_){}
- const keep=()=>{try{localStorage.setItem(STORE,JSON.stringify(kept))}catch(_){toast("This browser keeps nothing: the sound is lost when the page closes.")}};
+ const clean=v=>({user:(v.user||[]).filter(x=>x&&typeof x.name==="string"&&/^[0-9a-f]{256}$/.test(x.data)).map(({name,group,data})=>({name,group,data})),fav:(v.fav||[]).filter(x=>typeof x==="string")});
+ try{const v=JSON.parse(localStorage.getItem(STORE)||"null");if(v&&Array.isArray(v.user)&&Array.isArray(v.fav))kept=clean(v)}catch(_){}
+ /* in the apps and plug-ins a file keeps them, for every project (HOST.keepSounds): what the file had and is not here any more is thrown out of it */
+ let filed=null,asked=0;
+ const toFile=()=>{const f=filed||{user:[],fav:[]};if(HOST.keepSounds?.({...kept,gone:f.user.filter(x=>!kept.user.some(y=>y.data===x.data)).map(x=>x.data),goneFav:f.fav.filter(n=>!kept.fav.includes(n))}))asked++};
+ function take(m){asked=Math.max(0,asked-1);const all=clean(m),first=!filed,mine=kept;filed=all;if(asked)return;
+  /* the first time: what an earlier version kept in the page goes into the file */
+  const more=first&&(mine.user.some(x=>!all.user.some(y=>y.data===x.data))||mine.fav.some(n=>!all.fav.includes(n)));if(more){kept={user:[...mine.user,...all.user.filter(x=>!mine.user.some(y=>y.data===x.data))],fav:[...new Set([...mine.fav,...all.fav])]};toFile();return}
+  if(JSON.stringify(all)===JSON.stringify(mine))return;kept={user:all.user.map(x=>({...x})),fav:[...all.fav]};if(pop)draw();else if(!$("#prname"))render()}
+ const keep=()=>{if(filed)toFile();try{localStorage.setItem(STORE,JSON.stringify(kept))}catch(_){toast("This browser keeps nothing: the sound is lost when the page closes.")}};
  const hex=v=>v.map(b=>(b&127).toString(16).padStart(2,"0")).join("");
  const there=()=>more()&&!!HOST.soundValues&&(HOST.sounds?.()||[]).some(s=>s.kind==="pads");
  /* what the track holds, as soundSet takes it; behind A's machine it is what the catalogue calls values */
@@ -7197,9 +7251,11 @@ const Presets=(()=>{
  let parts=[],partsOf="",exact=new Map();
  function sides(){const all=HOST.sounds?.()||[],key=all.length+"|"+kept.user.map(u=>u.name+u.data).join();if(key===partsOf)return parts;partsOf=key;parts=[];exact=new Map();
   const add=(name,group,part,sub,u)=>{if(exact.has(part))return;const m=Object.keys(MACH).find(m=>MACH[m].id===parseInt(part.slice(0,2),16));if(!m)return;const s={name,group,part,m,sub,u};exact.set(part,s);parts.push(s)};
-  const both=(name,group,d,u)=>{const m=x=>Object.keys(MACH).find(m=>MACH[m].id===parseInt(x,16))||"";add(name,group,d.slice(...AT.a),m(d.slice(0,2)),u);if(d.slice(MIX_ON,MIX_ON+2)!=="00")add(name+" 2",group,d.slice(...AT.b),m(d.slice(114,116)),u)};
+  /* some are far louder or softer by themselves than in their finished sound: the list has them with a VOL of their own, both ways have the name */
+  const vol=(part,v)=>v?part.slice(0,28)+hex([v])+part.slice(30):part,named=(part,own)=>{const s=exact.get(own);if(s&&!exact.has(part))exact.set(part,s)};
+  const both=(name,group,d,u,[va,vb]=[])=>{const m=x=>Object.keys(MACH).find(m=>MACH[m].id===parseInt(x,16))||"";const a=d.slice(...AT.a),b=d.slice(...AT.b);add(name,group,vol(a,va),m(d.slice(0,2)),u);named(a,vol(a,va));if(d.slice(MIX_ON,MIX_ON+2)!=="00"){add(name+" 2",group,vol(b,vb),m(d.slice(114,116)),u);named(b,vol(b,vb))}};
   const id=m=>hex([MACH[m]?.id||0]);
-  all.forEach(s=>{if(isGroup(s.kind))both(s.name,s.kind,id(s.machine)+s.values)});all.forEach(s=>{if(!isGroup(s.kind)&&s.values?.length===112)add(s.name,s.kind,id(s.machine)+s.values,s.machine)});
+  all.forEach(s=>{if(isGroup(s.kind))both(s.name,s.kind,id(s.machine)+s.values,false,s.alone)});all.forEach(s=>{if(!isGroup(s.kind)&&s.values?.length===112)add(s.name,s.kind,id(s.machine)+s.values,s.machine)});
   kept.user.forEach(u=>both(u.name,"user",u.data,true));return parts}
  /* what a side cannot play: an effect works on the tracks around it (A only), our own machines are not in a Monomachine's six tracks */
  const plays=(t,side)=>s=>!(isFx(s.m)&&side==="b")&&!(MACH[s.m].own&&side==="a"&&t<12);
@@ -7277,7 +7333,7 @@ const Presets=(()=>{
  const pick=a=>a[Math.floor(Math.random()*a.length)];
  function fresh(){const t=ownerT(sndT()),x=base(t),group=GROUPS.some(y=>y[0]===tab)?tab:x?.group||"pads";put(t,{op:"soundMake",group,seed:Math.floor(Math.random()*2147483647)},{name:pick(FIRST)+" "+pick(LAST),group,fresh:true})}
  function save(){const t=ownerT(sndT()),x=base(t),d=data(t);if(d.length!==256){toast("The sound is not read yet.");return}
-  let name=x?.name||pick(FIRST)+" "+pick(LAST),k=2;const taken=n=>list("user").some(s=>s.name===n)||(HOST.sounds?.()||[]).some(s=>s.name===n);const was=name;while(taken(name))name=was+" "+k++;
+  let name=x?.name||pick(FIRST)+" "+pick(LAST),k=2;const taken=n=>list("user").some(s=>s.name===n)||(HOST.sounds?.()||[]).some(s=>s.name===n);const was=name;while(taken(name))name=was.replace(/ V\d+$/,"")+" V"+k++;/* not "NAME 2": that is what the list calls a sound's B */
   const group=x?.group||(GROUPS.some(y=>y[0]===tab)?tab:"pads");kept.user.push({name,group,data:d});keep();on={t,k:S.kit,name,group,u:true,data:d};tab=at="user";both=true;mode="";render();if(pop)draw();else open();const e=$("#prname");e?.focus();e?.select();toast(`Saved under Yours: ${name}.`)}
  function rename(v){const x=now(ownerT(sndT())),u=x&&kept.user.find(s=>s.name===x.name);v=v.trim().toUpperCase();if(!u||!v||v===u.name){render();return}
   if(list("user").some(s=>s.name===v)||(HOST.sounds?.()||[]).some(s=>s.name===v)){toast("There is a sound with this name.");render();return}
@@ -7290,7 +7346,7 @@ const Presets=(()=>{
   const k=e.target.closest?.(".sides button,#prpop button,[data-sndmore]");if(!k||k.disabled)return;const d=k.dataset;
   if(d.sdname){openSide(d.sdname);render();open(d.sdname)}
   else if("prmode"in d){both=!d.prmode;mode=d.prmode;at=group0();words=$("#prfind").value="";draw();pop.querySelector(`[data-prmode="${d.prmode}"]`)?.focus()}
-  else if("sddice"in d){const t=ownerT(sndT()),put={};for(const side of S.sndAB?["a","b"]:[sideNow()]){const l=sides().filter(plays(t,side));if(l.length)put[side]=pick(l)}
+  else if("sddice"in d){const t=ownerT(sndT()),put={};for(const side of S.sndAB?["a","b"]:[sideNow()]){const l=sides().filter(plays(t,side)).filter(s=>side==="b"||s.m!=="GND-NOIS");if(l.length)put[side]=pick(l)}
    if(Object.keys(put).length){turn="";chooseSides(put)}/* every roll is a step of its own: Undo goes back to the one before */$("[data-sddice]")?.focus()}
   else if("sdboth"in d){S.sndAB=!S.sndAB;if(S.sndAB&&!trk(secondT(S.sel)).v.MIX[0])secondOn(secondT(S.sel),true);render();$("[data-sdboth]")?.focus()}
   else if(d.sdstep){sideStep(d.side,+d.sdstep);$(`[data-sdstep="${d.sdstep}"][data-side="${d.side}"]`)?.focus()}
@@ -7308,7 +7364,7 @@ const Presets=(()=>{
   const all=[...pop.querySelectorAll(".mk")],i=all.indexOf(document.activeElement),b=all[i<0?0:Math.max(0,Math.min(all.length-1,i+by))];e.preventDefault();e.stopImmediatePropagation();if(b&&b!==all[i]){b.focus();b.click()}},true);
  addEventListener("resize",()=>{place();fitRail()});
  document.addEventListener("keydown",e=>{if(e.target.id==="prname"&&(e.key==="Enter"||e.key==="Escape")){if(e.key==="Escape")e.target.value=e.target.defaultValue;e.target.blur();e.preventDefault()}});
- return{barHtml,railHtml,word,fitRail,mark,there,open,close,follow,get shown(){return!!pop},fresh,save,now,list,get tab(){return tab}}})();
+ return{barHtml,railHtml,word,fitRail,mark,there,open,close,follow,get shown(){return!!pop},fresh,save,now,list,take,get kept(){return kept},get tab(){return tab}}})();
 
 /* the dice beside the noise's kind: a mix of crackle, hiss and hum nobody chose (17 to 127, native/engine/fnaMixWorn.h) */
 document.addEventListener("click",e=>{const k=e.target.closest?.("[data-newnoise]");if(!k||!more())return;const b=secondT(ownerT(sndT())),x=trk(b).v.TEX,g=Bridge.gesture(),kind=NOISE_NAMED+Math.floor(Math.random()*(128-NOISE_NAMED));
@@ -8050,8 +8106,10 @@ const dgDemoWave=(n,name,f)=>({wave:n,known:true,user:true,name,points:Array.fro
 function dgDemo(){if(DG.list)return;const w=Array.from({length:64},(_,n)=>({wave:n,known:true,user:false,name:"",points:[]}));
  w[0]=dgDemoWave(0,"SAW",x=>2*x-1);w[3]=dgDemoWave(3,"SQR",x=>x<.5?.6:-.6);DG.list={ok:true,running:false,waves:w,undo:0,waitsFor:"",text:"Example waveforms."}}
 function dgWave(n){return DG.list&&DG.list.waves?DG.list.waves[n]:null}
-function dgSvg(w){if(!w||!w.user||!w.points||!w.points.length)return"";const p=w.points.map((v,i)=>`${(i*128/(w.points.length-1)).toFixed(1)},${(32-v/4).toFixed(1)}`).join(" ");
- return`<svg class="dpdraw" viewBox="0 0 128 64" preserveAspectRatio="none" aria-label="${DGN(w.wave)} waveform"><line x1="0" y1="32" x2="128" y2="32"/><polyline points="${p}"/></svg>`}
+/* the selected position's wave: the user's, or the factory one as the engine plays it (dpCycle, 90-sound.js), fainter */
+function dgSvg(w){if(!w)return"";const own=w.user&&w.points&&w.points.length,f=own?null:w.known?dpCycle(true,w.wave):null;if(!own&&!f)return"";
+ const top=f?dpTop(f):1,pts=own?w.points:f.map(v=>v/top*112);const p=pts.map((v,i)=>`${(i*128/(pts.length-1)).toFixed(1)},${(32-v/4).toFixed(1)}`).join(" ");
+ return`<svg class="dpdraw${own?"":" factory"}" viewBox="0 0 128 64" preserveAspectRatio="none" aria-label="${DGN(w.wave)} waveform"><line x1="0" y1="32" x2="128" y2="32"/><polyline points="${p}"/></svg>`}
 function digiproCard(){
  if(!DG.asked){DG.asked=true;if(HOST.waveList)HOST.waveList(false);else dgDemo()}
  const L=DG.list,mk1=S.plate==="mk1",w=dgWave(DG.sel),busy=!L||L.running,user=!!(w&&w.user),known=!!(w&&w.known),noErase=NA.panelKeys||"";
@@ -8660,7 +8718,7 @@ function audioClick(a){const f=a.dataset.am;
  if(f==="bt"){audioSend({do:"bluetooth"});return}
  if(f==="mute"){audioSend({set:"mute",on:a.dataset.v==="1"});return}
  if(f==="chan"){audioSend({set:"outputChannel",index:+a.dataset.i,on:a.getAttribute("aria-pressed")!=="true"});return}
- if(f==="midiPlays"){audioSend({set:"midiPlays",value:a.dataset.v});return}
+ if(f==="midiPlays"){audioSend({set:"midiPlays",plays:a.dataset.v});return}
  if(f==="midiIn"){audioSend({set:"midiInput",device:a.dataset.id,on:a.getAttribute("aria-pressed")!=="true"});return}}
 document.addEventListener("change",e=>{const s=e.target.closest?.("#audiopop select[data-am]");if(!s)return;const f=s.dataset.am,v=s.value;
  const cmd={driver:{set:"driver",device:v},output:{set:"output",device:v},input:{set:"input",device:v},rate:{set:"sampleRate",value:+v},buffer:{set:"bufferSize",value:+v},midiOut:{set:"midiOutput",device:v}}[f];if(cmd)audioSend(cmd)});
@@ -9288,7 +9346,7 @@ function render(){const f=focusedValue();renderPage();if(f){const el=(document.q
 function renderPage(){closePicker();closeK();const sl=$("#seqscroll")?.scrollLeft||0;renderTop();{const m=(S.ws==="seq"||S.ws==="sound")&&S.side==="midi";S.sel=sideT(S.sel,m)}const full=["mix","perform","song","control"].includes(S.ws);
  $("#body").className="body "+(full?"full ":"")+"ws-"+S.ws;document.documentElement.classList.toggle("songpage",S.ws==="song");$("#rail").hidden=full;if(!full)renderRail();renderSub();
  ({control:renderControl,seq:renderSeq,sound:renderSound,mix:renderMix,perform:renderPerform,song:renderSong})[S.ws]();if(S.ws!=="perform")closeMap();
- const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));if(S.learn)document.body.classList.add("learn");movePH(false);polyFollows();mixMetersSync()}
+ const sc=$("#seqscroll");if(sc){sc.scrollLeft=sl;const l=$("#lanescroll");if(l)l.scrollLeft=sl}enhanceSelects($("#main"));if(S.learn)document.body.classList.add("learn");movePH(false);polyFollows();mixMetersSync();HOST.selected?.(asgT())}
 /* 0.6 wave 9 (B-064): POLY plays the machine's track in focus; the synth track the person selects here (rail, Assign's
    1-6) is the one that plays it: a new selection while in POLY moves it (the host presses that TRACK key) */
 /* the Multi envelope's "choose Multi trig" rings that key while pointed at (no :has(): macOS 12's WebKit) */
@@ -9503,7 +9561,7 @@ window.MMView={
  setFollow,setAutoReceive,selectTrack:followSelect,setLcd,setKeyDown,setMidiHeld,setPst,closeFirmwareDialog,bootRom:r=>Boot.rom(r),bootInstalled:o=>Boot.showInstalled(o),syxPreview:m=>Syx.preview(m),syxProgress:m=>Syx.progress(m),syxExported:m=>Syx.exported(m),syxExportInfo:m=>Syx.exportInfo(m),
  /* calls */
  render,renderTop,drawLib,toast,ask,redraw,movePH,setPos,flashTracks,goWs,clickStep,autoRange,kitSave,
- redrawAudio:()=>{if(AP.open)drawAudio()},audioLevel,audioStats,openAudio,mixLevels,mixMetersAgain,mixMeterState,setWaves,setWaveFile};
+ redrawAudio:()=>{if(AP.open)drawAudio()},audioLevel,audioStats,openAudio,mixLevels,mixMetersAgain,mixMeterState,setWaves,setWaveFile,setSounds:m=>Presets.take(m)};
 /* the view gives exactly the seam's members (53-seam.js) */
 {const have=Object.keys(window.MMView),odd=[...MM_SEAM.view.filter(k=>!have.includes(k)),...have.filter(k=>!MM_SEAM.view.includes(k))];if(odd.length)console.warn("MMView and 53-seam.js differ: "+odd.join(", "))}
 /* The self-tests (a diagnostics build's bundle sets window.MMDiagnostics before this script) play the
