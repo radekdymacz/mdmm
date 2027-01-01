@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace elektronData
@@ -16,6 +18,7 @@ namespace elektronData
 	{
 		std::shared_ptr<const std::vector<int16_t>> pcm;
 		uint32_t rate = 0;
+		std::optional<std::pair<uint32_t, uint32_t>> loop;		// it goes on from the first to the second (not with it) until it is stopped
 	};
 
 	// The latest request as the mixer sees it. id 0: none (or another mixer: a new device).

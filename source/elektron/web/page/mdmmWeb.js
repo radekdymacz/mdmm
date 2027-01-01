@@ -70,6 +70,8 @@
 		const go = () => { if (rest.length) toTheDesk(rest); rest = []; };
 		for (const m of batch) {
 			if (own(m)) continue;
+			/* what was taken back or done again is kept now, not with the next round: it stays so when the page is closed soon after */
+			if ((m.op === "undo" || m.op === "redo") && started && Keep.on) setTimeout(() => Keep.ask(), 30);
 			if (P && P.takes(m)) { go(); P.take(m); } else rest.push(m);
 		}
 		go();

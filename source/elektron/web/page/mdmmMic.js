@@ -25,10 +25,11 @@ const SampleMic = (() => {
 		const x = pcm.slice(from, to), n = x.length, f = Math.max(1, Math.min(88, n >> 2)); let top = 0; for (const v of x) top = Math.max(top, Math.abs(v));
 		const g = plain ? 1 : Math.min(.95 / Math.max(top, 1e-5), 50), cut = !plain || to < pcm.length; for (let i = 0; i < n; i++) x[i] *= g * Math.min(1, from ? i / f : 1, cut ? (n - 1 - i) / f : 1); return x;
 	}
-	function wav(x, rate = RATE) {
-		const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b), s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
-		s(0, "RIFF"); v.setUint32(4, 36 + x.length * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, x.length * 2, true);
-		for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, clamp(Math.round(x[i] * 32768), -32768, 32767), true); return new Uint8Array(b);
+	/* own: a slot's own samples go back as they were, with their loop {start, end} or null (mdSamples.cpp) */
+	function wav(x, rate = RATE, own) {
+		const b = new ArrayBuffer(44 + x.length * 2 + (own === undefined ? 0 : 16)), v = new DataView(b), s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+		s(0, "RIFF"); v.setUint32(4, b.byteLength - 8, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, x.length * 2, true);
+		for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, clamp(Math.round(x[i] * 32768), -32768, 32767), true); if (own !== undefined) { const o = 44 + x.length * 2; s(o, "mdmm"); v.setUint32(o + 4, 8, true); v.setUint32(o + 8, own ? own.start : 0, true); v.setUint32(o + 12, own ? own.end : 0, true); } return new Uint8Array(b);
 	}
 	/* an end to a new place. The piece is never longer than what fits: the other end comes along */
 	function move(t, end, at, most) {
@@ -103,7 +104,7 @@ const SampleMic = (() => {
 	/* ---- into the machine ---- */
 	async function load(slot, name, take) {
 		if (sent) return { state: "failed", text: "A sample is on its way. Wait a moment." };
-		const r = await new Promise(ok => { sent = { slot, ok }; host.load(slot, name + ".wav", wav(piece(take), take.rate)); setTimeout(() => ok({ state: "late", text: "The sample did not arrive in time. Look at the slot, then try again." }), 60000); });
+		const r = await new Promise(ok => { sent = { slot, ok }; host.load(slot, name + ".wav", wav(piece(take), take.rate, take.own)); setTimeout(() => ok({ state: "late", text: "The sample did not arrive in time. Look at the slot, then try again." }), 60000); });
 		sent = null; return r;
 	}
 	return Object.defineProperties(api, Object.getOwnPropertyDescriptors({

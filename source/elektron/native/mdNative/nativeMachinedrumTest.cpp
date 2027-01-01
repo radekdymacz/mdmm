@@ -1306,6 +1306,8 @@ namespace
 		const auto some = played(30, {64, 127, 127, 0, 0, 127, 47, 53});
 		std::printf("  47 retrigs %zu\n", some.size());
 		check(some.size() > 60000, "  retrigs: longer than the sample");
+		const auto round = mdNative::Machinedrum::samplePlayed(pcm, 44100, 30, {80, 127, 127, 0, 0, 127, 0, 0}, std::pair(4000u, 22000u));
+		check(round.size() > 430000 && top({round.end() - 100000, round.end() - 50000}) > 11000, "  a loop goes on: ten seconds");
 		check(mdNative::Machinedrum::samplePlayed({}, 44100, 3, {}).empty(), "  nothing: nothing");
 	}
 

@@ -272,14 +272,14 @@ namespace mdDesk
 		uint64_t id = 0;
 		elektronData::AuditionClip clip;
 		if(s)
-			clip = {s->pcm, s->rate};
+			clip = {s->pcm, s->rate, s->loop};
 		if(const auto* const values = _message.find("values"); s && values && values->isArray() && values->asArray().size() == 8)
 		{
 			std::array<uint8_t, 8> v{};
 			for(size_t i = 0; i < v.size(); ++i)
 				v[i] = static_cast<uint8_t>(std::clamp(values->asArray()[i].asNumber(), 0.0, 127.0));
 			if(auto played = machine().samplePlayed(*s, v); !played.empty())
-				clip = {std::make_shared<const std::vector<int16_t>>(std::move(played)), 44100};
+				clip = {std::make_shared<const std::vector<int16_t>>(std::move(played)), 44100, std::nullopt};
 		}
 		if(s && !(id = machine().audition(clip)))
 			why = "This engine cannot play a sample.";
@@ -365,7 +365,9 @@ namespace mdDesk
 		upload.samples = *s.pcm;
 		upload.rate = s.rate;
 		upload.name = name->asString();
-		if(s.loop)
+		if(s.loop && machine().sampleLoops())
+			upload.loop = s.loop;
+		else if(s.loop)
 			upload.notes.push_back("The slot's loop points are not sent again.");
 		if(const auto why = machine().sendSample(slot, upload); !why.empty())
 			return refuse(why);
@@ -414,7 +416,7 @@ namespace mdDesk
 		step.before.slot = _slot;
 		step.before.name = _s.name;
 		step.before.rate = _s.rate;
-		step.before.loop = _s.loop.has_value();
+		step.before.loop = _s.loop;
 		step.before.pcm = _s.pcm;
 		return step;
 	}
@@ -455,7 +457,9 @@ namespace mdDesk
 		upload.samples = *_clip.pcm;
 		upload.rate = _clip.rate;
 		upload.name = name;
-		if(_clip.loop)
+		if(_clip.loop && machine().sampleLoops())
+			upload.loop = _clip.loop;
+		else if(_clip.loop)
 			upload.notes.push_back("The loop points are not sent.");
 		if(const auto why = machine().sendSample(_slot, upload); !why.empty())
 			return why;
@@ -495,7 +499,7 @@ namespace mdDesk
 		c.slot = static_cast<uint8_t>(_slot);
 		c.name = ram ? "RAM" + std::to_string(_slot + 1) : s.name;
 		c.rate = s.rate;
-		c.loop = s.loop.has_value();
+		c.loop = s.loop;
 		c.pcm = s.pcm;
 		m_clip = std::move(c);
 		return {};

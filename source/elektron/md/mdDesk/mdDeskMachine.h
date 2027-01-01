@@ -84,6 +84,7 @@ namespace mdDesk
 		void onHostMute(uint8_t _track, bool _muted) override;
 		void sendModulation(uint8_t _track, uint8_t _param, uint8_t _value, const Documents& _view) override;
 		const Telemetry& telemetry() const override { return m_telemetry; }
+		bool sampleLoops() const override { return m_profile.emptySlots; }
 		std::string sendSample(uint8_t _slot, const elektronData::MdSampleUpload& _upload) override;
 		void cancelSample() override;
 		bool canEmptySlots() const override { return m_profile.emptySlots; }

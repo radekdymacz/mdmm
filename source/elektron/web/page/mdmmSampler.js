@@ -58,7 +58,7 @@ const SamplerPage = (() => {
 	/* where it is after ms, 0..1 of the sample; -1: not known (retrigs) */
 	function playhead(aud, ms) {
 		const [bank, slot] = aud.key.split(":"), a = [bank, +slot], s = held(a), y = Object.fromEntries(SMPL.map((n, i) => [n, aud.own[i]])); if (!s || y.RTRG) return -1;
-		const A = au(y.STRT, a), B = au(y.END, a), d = ms / 1000 * s.rate * 2 ** ((y.PTCH - 64) / 32) / s.length; return d >= Math.abs(B - A) ? 1 : A + Math.sign(B - A) * d;
+		const A = au(y.STRT, a), B = au(y.END, a), d = ms / 1000 * s.rate * 2 ** ((y.PTCH - 64) / 32) / s.length; if (s.loop && B > A && y.END === 127 && A + d >= s.loop.end / s.length) { const f = s.loop.start / s.length, t = s.loop.end / s.length; return f + (A + d - f) % (t - f); } return d >= Math.abs(B - A) ? 1 : A + Math.sign(B - A) * d;
 	}
 	const rom = i => smpSlotOf("rom", i), at = () => S.smpSlot.startsWith("RAM") ? ["ram", +S.smpSlot.slice(3) - 1] : ["rom", +S.smpSlot.slice(3) - 1];
 	const isRam = () => S.smpSlot.startsWith("RAM"), full = s => !!(s && !s.empty), held = a => { const s = smpSlotOf(a[0], a[1]); return full(s) ? s : null; };
@@ -601,12 +601,10 @@ const SamplerPage = (() => {
 		};
 		addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
 	}
-	const filed = v => { const a = Math.abs(v), w = Math.round(a * 32768 / 32767); for (const q of [w, w - 1, w + 1]) if (Math.round(Math.fround(Math.fround(q / 32768) * 32767)) === a) return Math.sign(v) * q / 32768; return v / 32768; };
 	/* from the start: what the slots hold is known before the first change of them, and Undo works on every page */
 	addEventListener("DOMContentLoaded", () => StepList.connect({
-		slot: i => SampleMic.slot(false, i), erase: i => out1(i), own: putOwn, ownWords: k => { const [b, i] = k.split(":"); return `values of ${b === "ram" ? "RAM " + (+i + 1) : "slot " + two(+i + 1)}`; }, say: toast, sending: () => !!smpLoad && smpLoad.state === "sending",
-		/* the number in a file that the desk reads as v (mdSamples.cpp: v / 32768 * 32767 in floats), so a sample comes back bit for bit */
-		load: async (i, x) => { const r = await SampleMic.load(i, x.name || "SMPL", { pcm: Float32Array.from(x.pcm, filed), from: 0, to: x.pcm.length, rate: x.rate, plain: true }); return r.state === "done" ? "" : r.text || "The sample did not go in."; },
+		slot: i => SampleMic.slot(false, i), erase: i => out1(i), erasing: () => smpErasing(), own: putOwn, ownWords: k => { const [b, i] = k.split(":"); return `values of ${b === "ram" ? "RAM " + (+i + 1) : "slot " + two(+i + 1)}`; }, say: toast, sending: () => !!smpLoad && smpLoad.state === "sending",
+		load: async (i, x) => { const r = await SampleMic.load(i, x.name || "SMPL", { pcm: Float32Array.from(x.pcm, v => v / 32768), from: 0, to: x.pcm.length, rate: x.rate, plain: true, own: x.loop || null }); return r.state === "done" ? "" : r.text || "The sample did not go in."; },
 		changed: () => { syncUndoCounts(); if (S.ws === "sampler") scheduleRender(); }
 	}));
 	return { START, own, turn, played, follow, playhead, render, rail, step, tile, clip, files, loaded, get state() { return { tab, cur, from, kind, hot, going, waiting, trial, beat }; } };

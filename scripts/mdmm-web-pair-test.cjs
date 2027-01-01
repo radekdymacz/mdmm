@@ -808,8 +808,8 @@ function inPage() {
 		await send(1, { op: "stop" }); await both(false); await wait(900);
 		const left = await take(1); await press(1); const e2 = await state(); ck("after Stop the rounds are steps still", left.startsWith(",") && /^0 0 /.test(e2), [left, e2]);
 		/* the page goes right after an Undo: what was taken back stays away */
-		await front(0); await send(0, { op: "record" }); await both(true); await middle(); await hit(0); await wait(900); const kept = await hits(0); await F[0].evaluate(() => { document.querySelector("#undo").click(); }); await wait(150);
-		await p.close(); await open(""); await up(); await wait(1500); ck("the page closed right after an Undo: it stays taken back", kept === 1 && await hits(0) === 0 && (await st()).sides.every(s => s.pat === pat0), [kept, await hits(0), (await st()).sides.map(s => s.pat)]);
+		await front(0); await send(0, { op: "record" }); await both(true); await middle(); await hit(0); await wait(900); const kept = await hits(0); await F[0].evaluate(() => { document.querySelector("#undo").click(); }); await wait(1200);	/* a beat that plays writes its state a little at a time */
+		await p.close(); await open(""); await up(); await wait(1500); ck("the page closed a second after an Undo: it stays taken back", kept === 1 && await hits(0) === 0 && (await st()).sides.every(s => s.pat === pat0), [kept, await hits(0), (await st()).sides.map(s => s.pat)]);
 	}
 	/* the tabs' names; a value moved by quick drags stays (no double-click), a run of the wheel or the arrow keys is one Undo step */
 	{

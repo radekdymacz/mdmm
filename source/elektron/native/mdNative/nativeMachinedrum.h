@@ -131,7 +131,8 @@ namespace mdNative
 		void readRam();
 		// A sample (16-bit, _rate Hz) as a track with these eight values (PTCH DEC HOLD BRR STRT END RTRG RTIM) plays it: 44.1 kHz,
 		// without effects, ten seconds at most. _slot: 0 to 47, -1 a RAM take (ROM-01 to 24 count their values another way).
-		static std::vector<int16_t> samplePlayed(const std::vector<int16_t>& _pcm, uint32_t _rate, int _slot, const std::array<uint8_t, 8>& _values);
+		static std::vector<int16_t> samplePlayed(const std::vector<int16_t>& _pcm, uint32_t _rate, int _slot, const std::array<uint8_t, 8>& _values,
+			const std::optional<std::pair<uint32_t, uint32_t>>& _loop = std::nullopt);
 
 		// Everything the machine keeps, as one block (documents as their own SysEx dumps). setState changes nothing when
 		// the block is not one.

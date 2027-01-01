@@ -120,7 +120,7 @@ function audBtn(at, t) {
 	const na = why || (!s || s.empty ? "The slot is empty." : "");
 	return `<button class="aud" data-aud="${at ? audKey(at) : ""}" ${track ? `data-audt="${t}"` : ""} aria-pressed="${!!on}" ${na ? `disabled title="${na}"` : `title="${audTitle(on, track ? t : null)}"`}>${audFace(on && !track)}</button>`;
 }
-const audTitle = (on, t) => t != null ? `Play: as track ${t + 1} plays it, with the values it has now. Turn a value to hear it again. A muted track: the plain sample` : on ? "Stop" : "Play the sample once, from the start, without a track's values";
+const audTitle = (on, t) => t != null ? `Play: as track ${t + 1} plays it, with the values it has now. Turn a value to hear it again. A muted track: the plain sample` : on ? "Stop" : "Play the sample from the start, without a track's values. One that loops goes on until Stop";
 const audT = b => b.dataset.audt == null ? null : +b.dataset.audt, audIs = b => !!Aud && Aud.key === b.dataset.aud && Aud.t === audT(b);
 const audFace = on => on ? `<svg viewBox="0 0 8 8" aria-hidden="true"><rect x="1" y="1" width="6" height="6"/></svg>STOP` : `<svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1.5 1v6l5.5-3z"/></svg>PLAY`;
 /* a waveform canvas with its audition button and playhead */
@@ -128,7 +128,7 @@ const waveBox = (canvas, at, t) => `<div class="wavebox">${canvas}${audBtn(at, t
 function onAudition(m) {
 	const key = m.bank + ":" + m.slot;
 	if (Aud && Aud.t != null) return;	/* a track's note took its place */
-	if (m.state === "playing") Aud = { key, t: null, t0: performance.now(), length: m.length, rate: m.rate, own: Aud && Aud.key === key ? Aud.own : null, last: Aud ? Aud.last : 0 };
+	if (m.state === "playing") Aud = { key, t: null, t0: performance.now(), length: m.length, rate: m.rate, loop: smpSlotOf(m.bank, m.slot)?.loop, own: Aud && Aud.key === key ? Aud.own : null, last: Aud ? Aud.last : 0 };
 	else if (Aud && Aud.key === key) Aud = null;
 	syncAud();
 }
@@ -169,7 +169,7 @@ function audTrackAt(a, now) {
 function audPlain(key, bank, slot) {
 	const s = smpSlotOf(bank, slot); if (!s) return;
 	const own = newSampler() ? SamplerPage.played([bank, slot]) : null;	/* the values of a sample on no track, or on one that can't be heard now */
-	Aud = { key, t: null, t0: performance.now(), length: s.length, rate: s.rate, own, last: performance.now() };
+	Aud = { key, t: null, t0: performance.now(), length: s.length, rate: s.rate, loop: s.loop, own, last: performance.now() };
 	cmd("audition", own ? { bank, slot, values: own } : { bank, slot }, undefined, undefined, r => { if (!r.ok && Aud && Aud.key === key) { Aud = null; syncAud(); } });
 	syncAud();
 }

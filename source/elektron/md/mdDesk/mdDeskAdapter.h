@@ -133,6 +133,8 @@ namespace mdDesk
 		// P9, UW samples: _upload to ROM slot _slot (0-47) as SDS, paced by the machine's handshake
 		// (SdsSender); the device's other SysEx waits meanwhile. The reason when it cannot start ("" =
 		// started).
+		// A sample sent to the machine may go with its loop (our own engine).
+		virtual bool sampleLoops() const { return false; }
 		virtual std::string sendSample(uint8_t _slot, const elektronData::MdSampleUpload& _upload) = 0;
 		virtual void cancelSample() = 0;
 		// Our own engine only (Profile::emptySlots): the ROM slot is empty from now on; false: this machine can't.

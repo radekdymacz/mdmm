@@ -38,6 +38,8 @@ namespace mdmmWeb
 					Reader r(data, size);
 					elektronData::AuditionClip clip;
 					clip.rate = r.get<uint32_t>();
+					if(const auto from = r.get<uint32_t>(), to = r.get<uint32_t>(); from < to)
+						clip.loop = {from, to};
 					if(const size_t n = r.left() / 2; clip.rate && n)
 					{
 						auto pcm = std::make_shared<std::vector<int16_t>>(n);

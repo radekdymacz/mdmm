@@ -609,6 +609,7 @@ namespace mdmmWeb
 				{
 					Writer w(toMachine::Audition);
 					w.put(_clip.pcm ? _clip.rate : 0);
+					w.put(_clip.loop ? _clip.loop->first : uint32_t{0}).put(_clip.loop ? _clip.loop->second : uint32_t{0});
 					if(_clip.pcm)
 						w.bytes(_clip.pcm->data(), _clip.pcm->size() * sizeof(int16_t));
 					m_auditionPlays = _clip.pcm != nullptr;
@@ -623,7 +624,7 @@ namespace mdmmWeb
 				};
 				d.samplePlayed = [](const ed::MdSampleSlot& _slot, const std::array<uint8_t, 8>& _values)
 				{
-					return mdNative::Machinedrum::samplePlayed(*_slot.pcm, _slot.rate, _slot.ram ? -1 : _slot.slot, _values);
+					return mdNative::Machinedrum::samplePlayed(*_slot.pcm, _slot.rate, _slot.ram ? -1 : _slot.slot, _values, _slot.loop);
 				};
 				const auto profile = noRom(mdDesk::nativeProfile());
 				auto desk = std::make_unique<mdDesk::Desk>(port<mdDesk::Desk::Port>(std::move(d)), profile);

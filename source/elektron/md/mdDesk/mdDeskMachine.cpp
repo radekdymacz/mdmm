@@ -303,7 +303,7 @@ namespace mdDesk
 			return "A sample is already on its way. Wait for it, or stop it.";
 		if(m_telemetry.recording)
 			return "The machine is recording. Stop it first.";
-		auto dump = ed::mdSdsDump(_slot, _upload.samples, _upload.rate, _upload.name);
+		auto dump = ed::mdSdsDump(_slot, _upload.samples, _upload.rate, _upload.name, _upload.loop);
 		if(!dump)
 			return "The sample could not be made into SDS (ROM slot 1-48, 1 to 2 million samples).";
 		m_sds.start(_slot, std::move(*dump), now(), [this](const Bytes& _b) { m_out.sample(_b); }, m_profile.samplePackets);

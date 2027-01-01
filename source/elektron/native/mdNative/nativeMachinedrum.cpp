@@ -836,7 +836,8 @@ namespace mdNative
 		}
 	}
 
-	std::vector<int16_t> Machinedrum::samplePlayed(const std::vector<int16_t>& _pcm, const uint32_t _rate, const int _slot, const std::array<uint8_t, 8>& _values)
+	std::vector<int16_t> Machinedrum::samplePlayed(const std::vector<int16_t>& _pcm, const uint32_t _rate, const int _slot, const std::array<uint8_t, 8>& _values,
+		const std::optional<std::pair<uint32_t, uint32_t>>& _loop)
 	{
 		using Player = fna::MdSamplePlayer;
 		const auto system = std::make_unique<fna::MdSampleSystem>();
@@ -846,7 +847,8 @@ namespace mdNative
 		const uint32_t source = _slot < 0 ? 25 : static_cast<uint32_t>(_slot) + 1;
 		std::vector<int16_t> out;
 		fna::MdSampleSource src;
-		if(system->bank().loadPcm(tables, source, f.data(), f.size(), _rate) != fna::MdSampleStatus::Ok || !system->bank().source(source, src))
+		const bool loops = _loop && _loop->first < _loop->second && _loop->second <= f.size();
+		if(system->bank().loadPcm(tables, source, f.data(), loops ? _loop->second : f.size(), _rate, loops ? static_cast<int64_t>(_loop->first) : -1) != fna::MdSampleStatus::Ok || !system->bank().source(source, src))
 			return out;
 		std::array<double, 8> knobs{};
 		std::copy(_values.begin(), _values.end(), knobs.begin());
@@ -873,6 +875,9 @@ namespace mdNative
 			if(player.state().stopped && out.size() > heard + 4410)
 				break;
 		}
+		if(!player.state().stopped)	// a loop or retrigs without an end: ten seconds, without a click
+			for(size_t i = 0; i < 2205 && i < out.size(); ++i)
+				out[out.size() - 1 - i] = static_cast<int16_t>(out[out.size() - 1 - i] * static_cast<int>(i) / 2205);
 		out.resize(heard);
 		return out;
 	}

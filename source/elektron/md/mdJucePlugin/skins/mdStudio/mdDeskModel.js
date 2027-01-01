@@ -380,7 +380,8 @@ function waveColumns(peaks, scale, cols) {
 	return out;
 }
 /* the audition's playhead, 0..1 of the slot, ms after it started at the sample's own rate */
-function auditionAt(aud, ms) { return aud && aud.length && aud.rate ? Math.min(1, Math.max(0, ms / 1000 * aud.rate / aud.length)) : 0; }
+/* where an audition is, 0..1; a loop goes round */
+function auditionAt(aud, ms) { if (aud && aud.loop) { const { start, end } = aud.loop, p = Math.max(0, ms / 1000 * aud.rate); return (p < end ? p : start + (p - start) % (end - start)) / aud.length; } return aud && aud.length && aud.rate ? Math.min(1, Math.max(0, ms / 1000 * aud.rate / aud.length)) : 0; }
 /* The view the renderers read: view(), replaced on every document and command. Before the first
    document it is the overlay over deriveView(Docs, S) with Docs still empty (its shape is
    EMPTY_DOCS's); nameOf is already this file's own, and V is first set once S (the page's UI

@@ -30,8 +30,8 @@ const StepList = (() => {
 	}
 
 	/* ---- the 48 slots: what changed in them is a step, whoever did it ---- */
-	const sign = s => !s || s.empty ? "" : [s.length, s.rate, s.name, (s.peaks || []).join()].join("|");
-	const held = (s, i) => { const x = s && !s.empty ? host.slot(i) : null; return x ? { pcm: x.pcm, rate: x.rate, name: String(s.name || "").trim() } : null; };
+	const sign = s => !s || s.empty ? "" : [s.length, s.rate, s.name, s.loop ? s.loop.start + "-" + s.loop.end : "", (s.peaks || []).join()].join("|");
+	const held = (s, i) => { const x = s && !s.empty ? host.slot(i) : null; return x ? { pcm: x.pcm, rate: x.rate, name: String(s.name || "").trim(), loop: s.loop || null } : null; };
 	function bank(d) {
 		const rom = d && d.rom; if (!rom || !host) return;
 		if (!slots || Date.now() < calm && !order) { slots = rom.map((s, i) => ({ sign: sign(s), held: held(s, i) })); return; }
@@ -65,8 +65,9 @@ const StepList = (() => {
 	async function put(e, again) {
 		const l = [...e.smp].map(([i, c]) => [i, again ? c.after : c.before]).sort((a, b) => !!a[1] - !!b[1]);	/* what is emptied first makes the room */
 		for (const [i, x] of l) {
-			if (!x) { if (!slots[i].held) continue; host.erase(i); if (!await until(() => !slots[i].held, 6000)) return "The slot could not be emptied."; continue; }
-			const q = await host.load(i, x); if (q) return q; await until(() => slots[i].held && Math.abs(slots[i].held.pcm.length - x.pcm.length) <= 1, 3000);
+			if (!x) { if (!slots[i].held) continue; await until(() => !host.erasing(), 6000); host.erase(i);	/* one at a time: the machine is at it a little longer than the slot holds something */
+				if (!await until(() => !slots[i].held && !host.erasing(), 6000)) return "The slot could not be emptied."; continue; }
+			await until(() => !host.erasing(), 6000); const q = await host.load(i, x); if (q) return q; await until(() => slots[i].held && Math.abs(slots[i].held.pcm.length - x.pcm.length) <= 1, 3000);
 		}
 		return "";
 	}
