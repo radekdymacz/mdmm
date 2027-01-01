@@ -141,7 +141,7 @@ function audTrack(key, t, plain) {
 	const [bank, slot] = key.split(":"), s = smpSlotOf(bank, +slot); if (!s) return;
 	if (Aud && Aud.t == null) cmd("auditionStop", {});
 	const now = performance.now(), a = Aud = { key, t, at: now, last: now, sig: audSig(t), ptch: V.tracks[t]?.syn?.PTCH, pos: 0, length: s.length, rate: s.rate };
-	Bridge.send({ op: "noteOn", t, vel: 100, pitch: 0 }, { onResult: r => { if (r && !r.ok && Aud === a) { Aud = null; plain(); } } });
+	Bridge.send({ op: "noteOn", t, vel: 127 /* a plain step's */, pitch: 0 }, { onResult: r => { if (r && !r.ok && Aud === a) { Aud = null; plain(); } } });
 	clearTimeout(audNote.off); audNote.off = setTimeout(() => Bridge.send({ op: "noteOff", t, pitch: 0 }), 400);
 	syncAud();
 }

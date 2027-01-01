@@ -222,7 +222,8 @@ in use asks first, and Undo sample brings the old one back.
 
 The big PLAY plays the slot as the track under Playback plays it (`noteOn`, `audTrack` in `mdDeskSampler.js`): its values, effects and
 level. PTCH bends what sounds; the engine reads the other values at a note's start, so the page plays the sample again when one is
-turned, while it sounds and up to 2 s after. No track, a muted one or a live recording: the plain sample (`audition`), as on the tiles.
+turned, while it sounds and up to 2 s after. No track, a muted one or a live recording: the plain sample (`audition`), as on the tiles,
+mixed at .3: as loud as a track with VOL and LEV at 127 plays it (`webMachine.cpp`), so the two don't differ by 16 dB or more.
 `scripts/mdmm-web-sampler-test.cjs` listens to it, and checks that nothing on the page moves from slot to slot.
 
 ## Export as WAV

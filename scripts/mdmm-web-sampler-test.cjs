@@ -16,7 +16,7 @@ let bad = 0; const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "
 	const heard = async (f, ms = 2500) => {
 		await p.evaluate(() => { __r = []; __on = true; }); await f(); await wait(ms);
 		return p.evaluate(() => { __on = false; const x = new Float32Array(__r.reduce((n, y) => n + y.length, 0)); let o = 0; for (const y of __r) { x.set(y, o); o += y.length; } const W = Math.round(__rate * .05), out = [], from = x.findIndex(v => Math.abs(v) > .004); if (from < 0) return [];
-			for (let i = from; i + W <= x.length; i += W) { let z = 0, e = 0; for (let j = i + 1; j < i + W; j++) { if (x[j - 1] < 0 && x[j] >= 0) z++; e += x[j] * x[j]; } out.push(Math.sqrt(e / W) < .003 ? 0 : z * 20); } while (out.length && !out[out.length - 1]) out.pop(); return out; });
+			for (let i = from; i + W <= x.length; i += W) { let z = 0, e = 0; for (let j = i + 1; j < i + W; j++) { if (x[j - 1] < 0 && x[j] >= 0) z++; e += x[j] * x[j]; } out.push(Math.sqrt(e / W) < .003 ? 0 : z * 20); } while (out.length && !out[out.length - 1]) out.pop(); window.__top = x.reduce((m, v) => Math.max(m, Math.abs(v)), 0); return out; });
 	};
 	const near = (a, z, d = 45) => Math.abs(a - z) <= d, turn = (k, v) => p.evaluate(([k, v]) => sendParam(2, "syn", k, v), [k, v]), set = async o => { for (const k in o) await turn(k, o[k]); await wait(2600); }, last = h => h[h.length - 2];
 	let h = await heard(play); ck("no track plays it: PLAY is the plain sample", near(h[1], 325) && near(last(h), 885) && h.length > 38, h.join(" "));
@@ -34,6 +34,16 @@ let bad = 0; const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "
 	await set({ STRT: 64, END: 127 }); await p.evaluate(() => { for (let t = 0; t < 16; t++) if (t !== 2) setMute(t, true); cmd("play", {}); }); await p.waitForFunction(() => V.playing); await wait(1500);
 	const alone = await heard(() => wait(1), 900); h = await heard(play); ck("while a pattern plays (the other tracks muted): the same values", !alone.length && near(h[1], 480) && near(last(h), 885), [alone.length, h.join(" ")]); await p.evaluate(() => { cmd("stop", {}); for (let t = 0; t < 16; t++) if (t !== 2) setMute(t, false); });
 	await wait(800); await p.evaluate(() => setMute(2, true)); await wait(600); h = await heard(play); ck("a muted track: the plain sample", near(h[1], 325) && h.length > 38, h.join(" ")); await p.evaluate(() => setMute(2, false));
+	/* the last step's locks end with STOP: then the track's own values are heard, and a turned one too */
+	await set({ STRT: 0, END: 127, PTCH: 64 }); await p.evaluate(async () => { for (let t = 0; t < 16; t++) if (t !== 2) setMute(t, true); for (const s of [0, 4, 8, 12]) { cmd("trig", { p: V.pat, t: 2, s, on: true }); setLock(2, "PTCH", s, 96); } });
+	await wait(600);
+	const top = () => p.evaluate(() => __top), loud = (vol, lev) => p.evaluate(([v, l]) => { sendParam(2, "rt", "VOL", v); cmd("level", { k: V.kit, t: 2, v: l }); }, [vol, lev]), [vol, lev] = await p.evaluate(() => [V.tracks[2].rt.VOL, V.tracks[2].level]);
+	await p.evaluate(() => sendParam(2, "rt", "PAN", 64)); await wait(600); await heard(play); const byHand = await top(); await loud(127, 127); await wait(600); await heard(play); const full = await top(); await p.evaluate(() => setMute(2, true)); await wait(500); await heard(play); const plain = await top(); await p.evaluate(() => setMute(2, false)); await loud(vol, lev); await wait(600);
+	ck("the plain sample is about as loud as a full track plays it", plain / full > .8 && plain / full < 1.3, [byHand, full, plain]);
+	h = await heard(async () => { await p.evaluate(() => cmd("play", {})); }, 1500); const inPattern = await top(); ck("PLAY is as loud as the pattern's own steps", Math.abs(byHand / inPattern - 1) < .1, [byHand, inPattern]); ck("a pitch lock is heard in the pattern", h.slice(3, 20).filter(x => x > 560).length > 10, h.join(" ")); await p.evaluate(() => cmd("stop", {})); await wait(2600);
+	h = await heard(play); ck("after STOP: the track's own pitch, not the last step's lock", near(h[1], 325) && near(last(h), 885) && h.length > 36, h.join(" "));
+	await p.evaluate(() => cmd("play", {})); await wait(1200); await p.evaluate(() => cmd("stop", {})); await wait(2600); h = await heard(async () => { await turn("PTCH", 32); await play(); }); ck("  and a value turned after STOP", near(h[1], 165, 40), h.slice(0, 12).join(" "));
+	await p.evaluate(() => { for (let t = 0; t < 16; t++) if (t !== 2) setMute(t, false); });
 	/* the page stays still */
 	const places = () => p.evaluate(() => [".wavebox", ".rommsg", ".romside", ".romplay", ".romplay .cap", ".romtiles", "[data-smperase]", "[data-smpexportall]", ".slotsay"].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(v => Math.round(v * 10) / 10).join(); }).join(" "));
 	for (const width of [1280, 1440, 1900]) {

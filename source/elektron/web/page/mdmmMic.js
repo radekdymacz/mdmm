@@ -107,7 +107,8 @@ const SampleMic = (() => {
 		if (heard) { hush(); face(); return; }
 		const ctx = host.ctx(), x = piece(take); if (!ctx) return;
 		ctx.resume().catch(() => { });
-		const b = ctx.createBuffer(1, x.length, RATE), s = heard = ctx.createBufferSource(); b.copyToChannel(x, 0); s.buffer = b; s.connect(ctx.destination); s.onended = () => { if (heard === s) { heard = null; face(); } }; s.start(); face();
+		const b = ctx.createBuffer(1, x.length, RATE), s = heard = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = .3;	/* as a full track plays it (webMachine.cpp) */
+		b.copyToChannel(x, 0); s.buffer = b; s.connect(g); g.connect(ctx.destination); s.onended = () => { if (heard === s) { heard = null; face(); } }; s.start(); face();
 	}
 	function face() { const b = pop.querySelector('[data-mic="listen"]'); if (b) { b.textContent = heard ? "Stop" : "Listen"; b.setAttribute("aria-pressed", String(!!heard)); } }
 	/* ---- into the machine ---- */

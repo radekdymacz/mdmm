@@ -102,7 +102,7 @@ namespace mdmmWeb
 				for(size_t c = 0; c < g_outputs; ++c)
 					out[c] = _out[c] ? _out[c] + done : nullptr;
 				m_machine.render(_in ? in.data() : nullptr, out.data(), _frames - done);
-				m_audition.mix(_out[0], _out[1], _frames, M::g_sampleRate);
+				m_audition.mix(_out[0], _out[1], _frames, M::g_sampleRate, 0.3f);	// as loud as a track with VOL and LEV at 127 plays it
 				for(size_t c = 0; c < g_outputs; ++c)
 				{
 					float peak = m_facts.peak[c], energy = m_facts.energy[c], gain = m_gainNow;
