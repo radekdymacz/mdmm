@@ -556,6 +556,7 @@ namespace fna
                 m_idled[m_idleAt++ % idledBlocks] = {machine, m_voice.rec.x(-0x1d), m_voice.rec.x(-0x27), (m_voice.rec.x(-0x19) & 1) != 0};
                 m_chain.setRomSet(tables.romSet());
                 m_chain.idle();
+                if(m_chain.ringsLong()) warm();   // 23 ms are not enough: its filters run all the time
                 if(m_voice.rec.x(-0x1c) == int32_t(mm::swave::EnsVoice::continuation))   // the ensemble's own LFO
                 {
                     if(m_voice.path == mm::VoicePath::Float) { std::array<float, 16> left{}, right{}; ensembleStageFloat(this, left.data(), right.data(), 0, 0); }
@@ -714,8 +715,8 @@ namespace fna
                 r.y(mm::rec::kPitch) = live; r.x(-0x21) = live; r.x(-0x22) = live; r.x(-0x20) = live; r.x(-0x1f) = 0;
             }
         }
-        // SID-6581 (MSRC PRCH) and DPRO-WAVE (SYNC) read the pitch of the track before (word -1); without one it is the voice's own.
-        void neighbourPitch() { m_voice.rec.x(-1) = m_neighbourPitch != 0 ? m_neighbourPitch : m_sharedPitch; }
+        // SID-6581 (MSRC PRCH) and DPRO-WAVE (SYNC) read the pitch of the track before (word -1); without one it is 0, as on the original.
+        void neighbourPitch() { m_voice.rec.x(-1) = m_neighbourPitch; }
         // Frames of silence that the chain's delay can produce between two repeats: 0 without a send, once the lines are empty. A long time at a slow tempo is up
         // to 4 s (DTIM 127 at 30 BPM: the line at a rate below 0.1); a voice that ended before that lost every repeat. The repeats of a send that has gone back to
         // neutral (a lock, an LFO) ring on.
@@ -814,7 +815,7 @@ namespace fna
             {
                 const auto& block = m_idled[k % idledBlocks];
                 auto words = block.words;
-                if(const auto at = k - (m_idleAt - count); at < idledFade)   // not a start of its own
+                if(const auto at = k - (m_idleAt - count); m_idleAt > idledBlocks && at < idledFade)   // what came before is gone: not a start of its own
                     for(size_t i = 0; i < words.size(); ++i) words[i] = int32_t(int64_t(words[i]) * int64_t(at * words.size() + i) / int64_t(idledFade * words.size()));
                 m_chain.words().machineScale = block.scale; m_chain.words().keyWord = block.key; m_chain.words().mono = block.mono;
                 m_chain.warm(words.data());

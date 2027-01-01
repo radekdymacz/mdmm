@@ -527,6 +527,23 @@ namespace
 		rig.run(8192);
 		const auto peak = std::abs(*std::max_element(rig.left.begin(), rig.left.end(), [](const float _a, const float _b) { return std::abs(_a) < std::abs(_b); }));
 		check(peak < 1e-3, "DIST 0 is silent from the start, " + std::to_string(peak));
+		// a high-pass above the sine, at a resonance that rings for longer than 23 ms: nothing of it at the start (0.018 from the last 23 ms alone)
+		k.tracks[0].pages[2] = {40, 50, 127, 60, 30, 60, 84, 90};
+		rig.send(ed::encodeMmKit(k));
+		rig.send(ed::mmLoadKit(20));
+		rig.run(44032);
+		auto ring = 0.0f;
+		for(size_t i = 0; i < 6; ++i)
+		{
+			rig.send({0x90, 48, 100});
+			rig.run(4096);
+			for(const auto f : rig.left)
+				ring = std::max(ring, std::abs(f));
+			rig.send({0x80, 48, 0});
+			rig.run(22016 + i * 1792);
+		}
+		std::printf("  high HPQ: %.5f\n", ring);
+		check(ring < 5e-3, "a high HPQ does not ring at a note, " + std::to_string(ring));
 	}
 
 	// What the original's machines do whether or not anything plays, and what its sequencer sends them

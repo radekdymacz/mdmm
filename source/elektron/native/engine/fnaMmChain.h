@@ -231,6 +231,8 @@ namespace fna
         }
         // A silent track's block: the filter envelope runs on.
         void idle() { const Words& w = renderWords(); m_filter.step(w.fltAttack, w.fltDecay, *m_rom); }
+        // A resonance that goes on ringing longer than what MmMachineCandidate keeps of a silent machine.
+        [[nodiscard]] bool ringsLong() const { return std::max(m_words.fltHpq, m_words.fltLpq) > (32 << 16); }
         // A block nobody hears, right before a note (MmMachineCandidate::warm): through the EQ, the filters and the distortion, the envelopes as they are.
         void warm(const int32_t* in)
         {
