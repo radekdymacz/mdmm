@@ -52,7 +52,7 @@ const Tracks = {
 			const d = models[i]; if (!d.ready) return "";
 			const { has, free } = this.rest(i), all = d.d.catalogue.sounds || [], full = !has.length && !free.length;
 			const kinds = free.length ? Sounds.KINDS[i].filter(([k]) => all.some(s => s.kind === k) && (!i || !d.wide || !Layers.there(d) || Layers.GROUPS.includes(k))) : [];
-			return `<section class="${i ? "mm" : "md"}"><h3>${i ? "Synths" : "Drums"} <i>${NAMES[i]}</i></h3>${full ? `<p>All ${d.tracks} tracks are in use.</p>` : ""}<div class="tiles">${has.map(t => tile(`${i}.${t}`, d.icon(t), d.title(t))).join("")}${kinds.map(([k, n, m]) => tile(`${i}.new.${k}`, ICONS[i ? "mm" : "md"](m), n)).join("")}</div></section>`;
+			return `<section class="${i ? "mm" : "md"}"><h3>${i ? "Synths" : "Drums"} <i>${NAMES[i]}</i></h3>${full ? `<p>All ${d.tracks} tracks are in use.</p>` : ""}<div class="tiles">${i ? "" : btn("mic", "new", `<i class="recd"></i><span>Record</span>`, "tile", "Record a sample")}${has.map(t => tile(`${i}.${t}`, d.icon(t), d.title(t))).join("")}${kinds.map(([k, n, m]) => tile(`${i}.new.${k}`, ICONS[i ? "mm" : "md"](m), n)).join("")}</div></section>`;
 		}).join("");
 	},
 	async put(v) {

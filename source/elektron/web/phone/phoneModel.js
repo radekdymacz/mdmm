@@ -96,9 +96,11 @@ class Model {
 	/* nothing on it: an empty machine, or a track above 6 as the engine leaves it */
 	unused(t) { const n = this.machine(t); return /EMPTY$/.test(n) || this.mm && t > 5 && n === "GND-SIN" && !this.marks(t).trig.size; }
 	icon(t) { return ICONS[this.mm ? "mm" : "md"](this.machine(t)); }
-	short(t) { const m = this.machine(t); const [a, ...b] = m.split(/[-+]/), n = b.join("-"); return !n ? m : this.mm && /^\d/.test(n) ? a : n; }
+	short(t) { const s = this.sampled(t); if (s) return s; const m = this.machine(t); const [a, ...b] = m.split(/[-+]/), n = b.join("-"); return !n ? m : this.mm && /^\d/.test(n) ? a : n; }
 	/* its name in words: a drum by what it is, a synth by the finished sound that is on it, else by its machine */
-	title(t) { return this.unused(t) && !this.mm ? "Empty" : this.memo("title" + t, () => { const n = this.machine(t); this.index(); if (!this.mm) return MDX.nameOf(n, this.cat) || n; if (Layers.there(this)) return nice(Layers.label("", t).name); return MMX.machName(n) || n; }); }
+	/* a sample's own name, once it has one */
+	sampled(t) { const r = this.mm || !this.d.samples ? null : /^ROM-(\d\d)$/.exec(this.machine(t)), x = r && this.d.samples.rom[r[1] - 1]; return x && !x.empty && (x.name || "").trim() || ""; }
+	title(t) { return this.sampled(t) || (this.unused(t) && !this.mm ? "Empty" : this.memo("title" + t, () => { const n = this.machine(t); this.index(); if (!this.mm) return MDX.nameOf(n, this.cat) || n; if (Layers.there(this)) return nice(Layers.label("", t).name); return MMX.machName(n) || n; })); }
 	muted(t) { const u = this.M.mutes || {}; return this.mm ? !!((t < 6 ? u.synth : (u.more || 0) << 6) >> t & 1) : !!(this.M.desk && this.M.desk.mutes || []).includes(t); }
 	level(t) { return this.K ? this.mm ? this.K.levels[t] : this.K.tracks[t].level : 0; }
 	mute(t, on) { return this.m.send({ op: "mute", t, on }); }

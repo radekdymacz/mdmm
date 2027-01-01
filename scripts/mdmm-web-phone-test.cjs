@@ -13,7 +13,7 @@ const PAGES = path.resolve(
     path.resolve(process.argv[3] || path.join(ROOT, "temp/web-shots")) + "/";
 fs.mkdirSync(SHOTS, { recursive: true });
 (async () => {
-  const b = await chromium.launch({ args: ["--mute-audio"] });
+  const b = await chromium.launch({ args: ["--mute-audio", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
   let bad = 0;
   const ck = (n, ok, x = "") => {
     if (!ok) bad++;
@@ -1816,6 +1816,36 @@ fs.mkdirSync(SHOTS, { recursive: true });
       return out;
     });
     for (const [n, ok] of Object.entries(news)) ck(n, ok === true, ok === true ? "" : ok);
+    {
+      /* a sample of one's own (phoneSampler.js); the browser's pretended microphone beeps every second */
+      const go = (ms) => p.waitForFunction(() => !Mic.state || Mic.state === "on", null, { timeout: ms });
+      await ev(async () => { Acts.close(); machTo(0); stepsTo(); if (!D().playing) await transport(true); Acts.sheet("add"); });
+      await w(300);
+      await tap('#over [data-a="mic"]'); await w(200);
+      await tap('[data-a="micStart"]'); await p.waitForFunction(() => Mic.state === "on", null, { timeout: 8000 });
+      ck("Record: the beat stops and the machines' sound stands still", await ev(() => !models.some((d) => d.playing) && Sound.state === "suspended"));
+      await w(2600);
+      ck("it counts and shows how loud it is", await ev(() => +$("#mictime").textContent > 1.5 && Mic.level > .01), await ev(() => $("#mictime").textContent + " " + Mic.level));
+      await tap('[data-a="micStop"]'); await go(5000); await w(300);
+      ck("Stop: a take with its silence left out, and the sound is back", await ev(() => { const t = Mic.take; return !!t && t.to - t.from > 400 && t.to - t.from < t.pcm.length && /^REC\d$/.test(t.name) && Sound.state === "running"; }), await ev(() => JSON.stringify([Mic.bad, Mic.take && [Mic.take.from, Mic.take.to, Mic.take.pcm.length], Sound.state])));
+      await p.screenshot({ path: SHOTS + "phone-record.png" });
+      const end = await ev(() => { const r = $(".trim").getBoundingClientRect(), t = Mic.take; t.to = t.pcm.length; t.from = 0; paint(); return [r.right, r.top + 40, r.width, t.to]; });
+      await w(100);
+      await T("touchStart", [[end[0] - 2, end[1]]]); for (let i = 1; i <= 6; i++) { await T("touchMove", [[end[0] - 2 - i * end[2] / 12, end[1]]]); await w(20); } await T("touchEnd", []); await w(200);
+      ck("its end goes with the finger", await ev((n) => Math.abs(Mic.take.to / n - .5) < .04 && Mic.take.from === 0, end[3]), await ev(() => Mic.take.to));
+      const was = await ev(() => { const s = Mic.slots(), t = Mic.to.track; return { slot: Mic.to.slot, free: s[Mic.to.slot].empty, used: s.filter((x) => !x.empty).length, t, name: D().machine(t), undo: Undos(0) }; });
+      await tap('[data-a="micPut"]'); await go(20000); await w(600);
+      ck("Use: into a free slot and on the track, heard, in one step", await ev((a) => { const d = models[0], x = d.d.samples.rom[a.slot]; return a.free && !x.empty && d.d.samples.rom.filter((y) => !y.empty).length === a.used + 1 && !U.sheet && S().tr === a.t && d.machine(a.t) === "ROM-" + String(a.slot + 1).padStart(2, "0") && d.title(a.t) === x.name.trim() && Undos(0) === a.undo + 1; }, was), await ev(() => JSON.stringify([Mic.bad, U.sheet, S().tr, models[0].title(S().tr), Undos(0)])) + JSON.stringify(was));
+      await ev(() => Acts.undo()); await w(500);
+      ck("Undo: the track's sound before; the sample stays in its slot", await ev((a) => models[0].machine(a.t) === a.name && !models[0].d.samples.rom[a.slot].empty, was));
+      await ev((a) => { Mic.take = { pcm: new Float32Array(9000).fill(.5), name: "NEXT", from: 0, to: 9000, view: [0, 9000] }; Mic.open({ slot: a.slot }); }, was); await w(200);
+      await tap('[data-a="micPut"]'); await w(300);
+      ck("a slot in use asks first; Cancel leaves it and the take", await ev(() => U.sheet === "ask" && /Replace/.test(U.ask.title)));
+      await tap('.sheet [data-a="close"]');
+      ck("and comes back to the take", await ev((a) => U.sheet === "mic" && Mic.take.name === "NEXT" && models[0].d.samples.rom[a.slot].name.trim() !== "NEXT", was));
+      ck("no microphone allowed: it says what to do, and the sound is back", await ev(async () => { const m = navigator.mediaDevices, k = m.getUserMedia; m.getUserMedia = () => Promise.reject(new DOMException("", "NotAllowedError")); Mic.take = null; await Mic.start(); delete m.getUserMedia; if (m.getUserMedia !== k) m.getUserMedia = k; await new Promise((r) => setTimeout(r, 300)); return /not allowed/.test(Mic.bad) && !Mic.state && Sound.state === "running"; }));
+      await ev(() => { Mic.bad = ""; Acts.close(); });
+    }
   } catch (e) {
     ck("the test ran to its end", false, String(e.stack).slice(0, 600));
     await p.screenshot({ path: SHOTS + "phone-fail.png" });

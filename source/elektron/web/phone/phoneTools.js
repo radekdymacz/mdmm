@@ -124,7 +124,7 @@ const Tools = (() => {
 			const d = D(), i = U.slot, x = d.d.samples && d.d.samples.rom[i]; if (!x) return ["Sample", ""];
 			const no = x.empty ? "disabled" : "", l = D().m.loading1;	/* a sample goes into the machine as it did over MIDI: that takes a while */
 			return [`Sample ${i + 1}`, `<p>${l && l.slot === i ? `Loading ${esc(l.name)}: ${Math.round(l.sent / l.total * 100)} %` : x.empty ? "Empty" : `${esc(x.name || "No name")}, ${(x.length / Math.max(1, x.rate)).toFixed(2)} seconds`}</p>` + keys(op("audition", i, K.vol, "Play", "", no), op("useSample", i, K.trig, `On ${d.title(S().tr)}`))
-				+ keys(op("loadSample", i, K.open, "Load a file"), op("smName", "", K.pen, "Rename", "", no)) + keys(op("smCopy", "", K.copy, "Copy", "", no), op("smPaste", "", K.paste, "Paste"))
+				+ keys(btn("mic", "slot", `<i class="recd"></i>Record`, "op"), op("loadSample", i, K.open, "Load a file"), op("smName", "", K.pen, "Rename", "", no)) + keys(op("smCopy", "", K.copy, "Copy", "", no), op("smPaste", "", K.paste, "Paste"))
 				+ op("smUndo", "", K.undo, "Undo the last sample change")];
 		}
 	};

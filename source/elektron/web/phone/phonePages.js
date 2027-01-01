@@ -191,7 +191,7 @@ const Pages = {
 	/* ---- Sampler ---- */
 	sampler() {
 		const d = D(), s = S(), rom = d.d.samples ? d.d.samples.rom : [], name = i => "ROM-" + String(i + 1).padStart(2, "0"), ram = d.machine(12).startsWith("RAM-R");
-		return `<div class="row fix" style="gap:8px">${btn("resample", "", ico(K.smp) + (ram ? "The recorder is on two tracks" : "Record the mix into a RAM machine"), "op fill", "", ram ? "disabled" : "")}</div><div class="fill scroll list" data-k="rom">${rom.map((x, i) => `<div class="li"><span class="num c">${i + 1}</span>${btn("audition", i, `${esc(x.empty ? "Empty" : x.name || name(i))}<span>${x.empty ? "" : (x.length / Math.max(1, x.rate)).toFixed(2) + " s"}</span>`, "main", "Play sample " + (i + 1), 'style="font-size:17px"')}${btn("slot", i, ico(K.edit), "b c", "Load, copy, rename or erase slot " + (i + 1))}${btn("useSample", i, ico(K.trig), "b c", `Put it on ${esc(d.title(s.tr))}`)}</div>`).join("") || '<p style="color:var(--dm)">No samples yet.</p>'}</div>`;
+		return `<div class="row fix" style="gap:8px">${btn("mic", "free", `<i class="recd"></i>Record a sample`, "op fill")}</div><div class="row fix" style="gap:8px">${btn("resample", "", ico(K.smp) + (ram ? "The recorder is on two tracks" : "Record the mix into a RAM machine"), "op fill", "", ram ? "disabled" : "")}</div><div class="fill scroll list" data-k="rom">${rom.map((x, i) => `<div class="li"><span class="num c">${i + 1}</span>${btn("audition", i, `${esc(x.empty ? "Empty" : x.name || name(i))}<span>${x.empty ? "" : (x.length / Math.max(1, x.rate)).toFixed(2) + " s"}</span>`, "main", "Play sample " + (i + 1), 'style="font-size:17px"')}${btn("slot", i, ico(K.edit), "b c", "Load, copy, rename or erase slot " + (i + 1))}${btn("useSample", i, ico(K.trig), "b c", `Put it on ${esc(d.title(s.tr))}`)}</div>`).join("") || '<p style="color:var(--dm)">No samples yet.</p>'}</div>`;
 	},
 	/* ---- sideways ---- */
 	wide() {
@@ -433,8 +433,9 @@ const Acts = {
 	factory(v) { const i = +v; if (U.sure !== i + 1) { U.sure = i + 1; paint(); return; } U.sure = false; U.sheet = ""; Tracks.clear(); machines[i].send({ op: "machineReset", how: "factory" }).then(r => { if (r.ok) say("FIRST CONTENT IS BACK"); }); paint(); },
 	audition(v) { mc().send({ op: "audition", bank: "rom", slot: +v }); }, loadSample(v) { mc().send({ op: "chooseSample", slot: +v }); },
 	/* a sample machine starts plain: the values of the machine before it would cut the sample short */
+	PLAIN: [64, 127, 127, 0, 0, 127, 0, 0],
 	async plain(t, name, values, g) { const d = D(), m = d.d.catalogue.machines.find(x => x.machine === name); if (!m) return false; if (d.machine(t) === name) return true; const r = await mc().send({ op: "machine", k: d.kit, t, model: m.model, g }); if (!r.ok) return false; await mc().send({ op: "clearSound", k: d.kit, t, g }); await mc().send({ op: "params", k: d.kit, g, values: values.map((v, i) => [t, i, v]) }); return true; },
-	async useSample(v) { const t = S().tr, n = "ROM-" + String(+v + 1).padStart(2, "0"); if (await Acts.plain(t, n, [64, 127, 127, 0, 0, 127, 0, 0], mc().gesture())) { say(`${n} ON TRACK ${t + 1}`); hear(t); } },
+	async useSample(v) { const t = S().tr, n = "ROM-" + String(+v + 1).padStart(2, "0"); if (await Acts.plain(t, n, Acts.PLAIN, mc().gesture())) { say(`${n} ON TRACK ${t + 1}`); hear(t); } },
 	async resample() { const g = mc().gesture(); if (!await Acts.plain(12, "RAM-R1", [127, 64, 0, 64, 0, 0, 127, 127], g) || !await Acts.plain(13, "RAM-P1", [64, 127, 127, 0, 0, 127, 0, 0], g)) return; D().mark("trig", 12, 0, true, g); Tracks.add(0, 12); Tracks.add(0, 13); say("TRACK 13 RECORDS, 14 PLAYS"); }
 };
 Pages.rowPattern = () => { const k = S().row, u = Song.one && Song.at(k); if (!u) return (D().rows[k] || {}).pattern ?? D().pat; const who = U.rowWho ?? 2; return who === 2 ? u.p[U.mach] : u.p[who]; };

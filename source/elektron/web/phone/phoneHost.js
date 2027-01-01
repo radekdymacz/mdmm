@@ -8,11 +8,13 @@ const Sound = (() => {
 	const RATE = 44100;
 	let ctx = null, added = null, main = false, out = null, clock = 0;	/* clock: the last buffer a machine on the page's thread was asked for */
 	/* Chrome takes no blob: script in a page opened from a file, but a data: one; a page's rules (CSP) may allow only blob: */
-	async function add(code) {
+	async function add(ctx, code) {
 		try { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
 		catch (_) { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); }
 	}
+	let held = false, heard = null;
 	return {
+		add,
 		/* inside the first touch */
 		open() {
 			if (ctx) return;
@@ -20,7 +22,7 @@ const Sound = (() => {
 			ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: RATE, latencyHint: "interactive" });
 			ctx.resume();
 			/* two machines together can go over full scale: caught at the end, below that nothing changes */
-			added = (ctx.audioWorklet ? add(window.MDMM_WEB.worklet()).catch(() => { main = true; }) : Promise.resolve(main = true)).then(() => {
+			added = (ctx.audioWorklet ? add(ctx, window.MDMM_WEB.worklet()).catch(() => { main = true; }) : Promise.resolve(main = true)).then(() => {
 				if (main) { out = ctx.createDynamicsCompressor(); out.threshold.value = -1; out.knee.value = 0; out.ratio.value = 20; out.attack.value = .001; out.release.value = .08; }
 				else out = new AudioWorkletNode(ctx, "mdmm-limit", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
 				out.connect(ctx.destination);
@@ -31,7 +33,16 @@ const Sound = (() => {
 			});
 		},
 		begin() { this.on = true; return this.wake(); },
-		wake() { if (ctx && this.on && ctx.state !== "running") ctx.resume().catch(() => { }); },
+		/* the microphone is on (phoneSampler.js): no touch starts the sound until it is off */
+		async hold(on) {
+			held = on; if (!ctx) return;
+			if (on) await Promise.race([ctx.suspend().catch(() => { }), new Promise(ok => setTimeout(ok, 500))]);
+			else { this.wake(); setTimeout(() => this.wake(), 400); }	/* an iPhone is not back at once */
+		},
+		/* a sound of the page itself, one at a time */
+		play(x, rate) { this.hush(); if (!ctx || !x.length) return; this.wake(); const b = ctx.createBuffer(1, x.length, rate), s = heard = ctx.createBufferSource(); b.copyToChannel(x, 0); s.buffer = b; s.connect(out); s.start(); },
+		hush() { if (heard) try { heard.stop(); } catch (_) { /* it is over */ } heard = null; },
+		wake() { if (ctx && this.on && !held && ctx.state !== "running") ctx.resume().catch(() => { }); },
 		get state() { return ctx ? ctx.state : "none"; },
 		get inPage() { return main; },
 		/* what the browser and the phone need after the machine made a sound, in ms; 0: the browser does not say */
@@ -257,6 +268,7 @@ class Machine {
 				const going = m.state === "sending", now = going ? Math.floor(m.sent / Math.max(1, m.total) * 20) : -1;
 				if (m.error) this.on.say(m.error, this); else if (m.state === "done") this.on.say(`${m.name} is in slot ${m.slot + 1}`, this); else if (going && now !== this.shown1) this.on.say(`Loading ${now * 5} %`, this); else if (m.text && !going) this.on.say(m.text, this);
 				if (now !== this.shown1) kinds.add("samples");
+				if (!going && Mic.sent) Mic.sent(m.state === "done");
 				this.shown1 = now; this.loading1 = going ? m : null; break;
 			}
 			}

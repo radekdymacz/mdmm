@@ -161,6 +161,12 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - One visit to a value's sheet, and one recording, is one undo step. A message is shrunk until it fits the display.
 - Mutes (`phoneMutes.js`, Mix > Mutes): every track on the list, several fingers at once; hold one to hear it alone. On the bar:
   what is tapped waits and goes to both machines half a step before the bar of the longer pattern.
+- A sample of one's own (`phoneSampler.js`, `Mic`; in Add a track, in a drum's sounds under Samples, and in the Sampler): the microphone or
+  any sound file the phone can play, up to 20 s. Its silence is left out, start and end are dragged, it is made as loud as it can be, and
+  goes as a WAV through the same way as a loaded file into the first free slot and onto a drum track. A slot in use asks first. An iPhone
+  gives no microphone to a page that said "playback" and plays softly or through the ear piece while it is on, so the beat stops, the
+  machines' sound stands still, and `navigator.audioSession` changes before and after. A site has to allow it
+  (`Permissions-Policy: microphone=(self)`), and the page needs https. The Monomachine has no sampler: drum tracks only.
 - Sounds (`phoneSounds.js`, the name at the top of Sequencer and Sound): the tracks of the kits the machine starts with, by kind (`catalogue.sounds`,
   `soundPut`; `mdNative/nativeSounds.h`), beside the list of machines. The sheet stays open, all that is tried on a track is one undo step,
   Put back takes it back. The track keeps its LEVEL; sounds more than 9 dB from the middle one get a nearer VOL,
