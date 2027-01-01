@@ -142,6 +142,7 @@ const MdJourneys = (() => {
 		name, proves: m.proves,
 		steps: [
 			{ say: `tap ${m.shift ? "Shift+" : ""}${key.toUpperCase()} five times, about 0.5 s apart`, act: async (u, c) => { c.b0 = Docs.global.tempo; document.activeElement?.blur?.();
+				if (key === "t" && KB.pads) setPadKeys(false);	/* T is a pad while the letter keys are the 16 pads (the default) */
 				/* a new run of taps: the page counts a tap less than 2 s after the last one into the same average (a tap
 				   journey right after another one, as in a shard of the page tier, measured the gap between them) */
 				if (typeof TAP !== "undefined" && TAP.length) await sleep(2100);
