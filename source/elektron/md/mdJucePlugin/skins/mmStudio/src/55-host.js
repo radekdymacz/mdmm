@@ -37,7 +37,8 @@
                                       person says it is there (the pattern field's SEND n dialog)
      sounds()                         the machine's finished sounds: {name, kind, from, machine} each (deskSounds.js)
      waves()                          the DigiPRO waves as the engine plays them: {original, single: S01-S32 and the one behind, digipro:
-                                      D01-D64}, 128 points a cycle (deskWaves.h); null: there are none
+                                      D01-D64, sid: [MIX], 128 points a cycle, drums: DPRO-BBOX's 24, highest and lowest of 128
+                                      parts each, rec: how loud REC-PLAY's recordings are, 64 hex bytes each} (deskWaves.h); null: there are none
      keepSounds(all)                  the person's own sounds, for the plug-in's file ({user, fav, gone, goneFav}; without: read it), which
                                       comes back through MMView.setSounds; false: there is no file, the browser keeps them
      selected(t)                      the synth track the page has selected, after every drawing (a MIDI keyboard plays it)

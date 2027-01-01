@@ -896,6 +896,9 @@ namespace
 		// what the editor draws of the engine's own (nativeWaves.h): every wave another one, and what its name says
 		const auto shown = mdNative::monomachineWaves();
 		check(shown.single.size() == 33 && shown.digipro.size() == 64, "33 waves of DPRO-WAVE and the 64 DigiPRO ones");
+		const auto heard = [](const auto& _points) { return std::any_of(_points.begin(), _points.end(), [](const int16_t _v) { return _v != 0; }); };
+		check(shown.drums.size() == 24 && std::all_of(shown.drums.begin(), shown.drums.end(), heard) && shown.sid.size() == 1 && heard(shown.sid[0]),
+			"and the 24 drums of DPRO-BBOX and the SID's mixed wave");
 		const auto harmonic = [](const auto& _cycle, const int _h)
 		{
 			std::complex<double> sum;
@@ -1705,6 +1708,7 @@ namespace
 		fna::setOriginalSamplesForTest(&samples);
 		const auto shown = mdNative::monomachineWaves();
 		check(!before && shown.original && shown.single[0] == deskCore::Waves::Cycle{} && shown.digipro[63] == deskCore::Waves::Cycle{}, "the editor draws the recorded waves");
+		check(shown.drums.size() == 24 && shown.drums[1] == deskCore::Waves::Drum{} && shown.drums[2][0] == 0x700 && shown.drums[2][255] <= -0x700, "and the recorded drums");
 
 		Rig rig;
 		rig.send(ed::mmLoadKit(40));
@@ -1736,6 +1740,36 @@ namespace
 		constexpr uint8_t slot = 70;
 		constexpr uint8_t track = 12, rec = ed::g_mmRecPlay;	// T7
 		check(fna::loadRecordings(), "the recordings are all there");
+		{
+			const auto drawn = mdNative::monomachineWaves().recordings;
+			const auto& sets = *fna::recordings();
+			bool same = drawn.size() == static_cast<size_t>(sets.setCount);
+			for(size_t s = 0; s < static_cast<size_t>(sets.setCount); ++s)
+			{
+				const auto& pcm = sets.find(static_cast<int>(s), 6000)->pcm;
+				constexpr size_t parts = 64;
+				std::array<double, parts> high{};
+				double top = 1;
+				for(size_t i = 0; i < pcm.size(); ++i)
+				{
+					auto& h = high[i * parts / pcm.size()];
+					h = std::max(h, std::abs(static_cast<double>(pcm[i])));
+					top = std::max(top, h);
+				}
+				std::string line;
+				for(const double h : high)
+				{
+					char digits[8];
+					std::snprintf(digits, sizeof(digits), "%02x", static_cast<unsigned>(std::lround(h / top * 255)) & 0xffu);
+					line += digits;
+				}
+				if(s < drawn.size() && drawn[s] == line)
+					continue;
+				same = false;
+				std::printf("\t\t\t\"%s\",\n", line.c_str());
+			}
+			check(same, "the editors draw the recordings as they are (else: the lines for nativeWaves.cpp)");
+		}
 		constexpr size_t part = 32768;
 		auto k = rig.sine(slot);
 		k.tracks[0].pages[1] = {0, 127, 127, 0, 64, 60, 64, 0};	// it holds
