@@ -29,7 +29,7 @@ const MACH={
  "SID-6581":{id:3,p:["PW","PWAD","PWRS","WAVE","MOD","MSRC","MFRQ","TUNE"],about:"MOS 6581 oscillator with ring mod and sync. MSRC = PRCH takes the second frequency from the track before."},
  "SWAVE-SAW":{id:4,p:["UNIL","UNIW","UNIX","","SUBX","SUB1","SUB2","TUNE"],about:"Eight saw oscillators: base, unison pair, extended pair, three subs."},
  "SWAVE-PULS":{id:5,p:["UNIL","UNIW","SUB1","SUB2","PW","PWAD","PWRS","TUNE"],about:"Five pulse oscillators, three with pulse width sweep."},
- "DPRO-WAVE":{id:6,p:["WAVE","WP","WPM","WPRS","SYNC","SFRQ","","TUNE"],about:"32 raw 12-bit waveforms. WP morphs into the next one."},
+ "DPRO-WAVE":{id:6,p:["WAVE","WP","WPM","WPRS","SYNC","SFRQ","","TUNE"],about:"32 raw 12-bit waveforms. WP slides into the next one: each cycle plays the next wave up to WP."},
  "DPRO-BBOX":{id:7,p:["PTCH","STRT","","","RTRG","RTIM","",""],about:"24 drum sounds from C-3 upwards. The key picks the sound."},
  "FM+STAT":{id:8,p:["1FRQ","1FIN","1ENV","1FB","2FRQ","2VOL","TONE","TUNE"],about:"The versatile FM+: two listed-frequency modulators."},
  "FM+PAR":{id:9,p:["1FRQ","1ENV","2FRQ","2ENV","3FRQ","3ENV","TONE","TUNE"],about:"Three parallel copies of the FM+ block."},

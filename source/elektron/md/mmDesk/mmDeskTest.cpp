@@ -10,6 +10,7 @@
 #include "deskCore/deskContract.h"
 #include "deskCore/deskKinds.h"
 #include "deskCore/deskSounds.h"
+#include "deskCore/deskWaves.h"
 #include "deskHost/deskHost.h"
 
 #include "elektronData/mmCommands.h"
@@ -2789,6 +2790,15 @@ void soundPut()
 	std::printf("soundPut: a finished sound onto a track\n");
 	using Sounds = deskCore::Sounds<ed::MmKit>;
 	check(!mmDesk::MmModel::catalogue().find("sounds"), "no sounds without a host that gives them");
+	check(!mmDesk::MmModel::catalogue().find("waves"), "nor DigiPRO waves");
+	deskCore::Waves::provide([] { deskCore::Waves::List l; l.original = true; l.single.resize(33); l.digipro.resize(64); l.digipro[1][2] = -300; return l; });
+	{
+		const auto c = mmDesk::MmModel::catalogue();
+		const auto* waves = c.find("waves");
+		check(waves && waves->find("original")->asBool() && waves->find("single")->asArray().size() == 33
+			&& waves->find("digipro")->asArray()[1].asArray()[2].asNumber() == -300, "the catalogue has the waves the host gives");
+	}
+	deskCore::Waves::provide({});
 	ed::MmKit from;
 	from.machines[3] = 8;
 	for(size_t pg = 0; pg < 7; ++pg)
