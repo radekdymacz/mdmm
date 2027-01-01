@@ -4,10 +4,10 @@
    it is only told what to do. Packets: webWire.h, toMachine Click, CountIn and Later. */
 const Time = {
 	TICKS: { "1X": 6, "2X": 3, "3/2X": 4, "3/4X": 8 },
-	/* ---- the click: from the machine on the screen, or the other one where that one is silent ---- */
+	/* ---- the click: from the drums, or from the synths where the drums are silent ---- */
 	sent: ["", ""],
 	even() {
-		const front = U.quiet[U.mach] ? 1 - U.mach : U.mach;
+		const front = U.quiet[0] ? 1 : 0;
 		machines.forEach((m, i) => {
 			const d = models[i], P = d.d.patterns[d.now], n = this.TICKS[P && (P.tempoMultiplier || P.multiplier)] || 6, on = U.click && i === front ? 1 : 0, k = on + "." + n;
 			if (!m.node || this.sent[i] === k) return;
@@ -19,7 +19,7 @@ const Time = {
 	get counting() { return performance.now() < this.until; },
 	/* packets that start the machines, on a count-in: they wait inside the machines, and both let go on the same sample */
 	hold(packets, i, bpm) {
-		const c = new Uint8Array(7); c[0] = 74; c[1] = 4; c[2] = i === (U.quiet[U.mach] ? 1 - U.mach : U.mach) ? 1 : 0;
+		const c = new Uint8Array(7); c[0] = 74; c[1] = 4; c[2] = i === (U.quiet[0] ? 1 : 0) ? 1 : 0;
 		new DataView(c.buffer).setUint32(3, Math.round(44100 * 60 / bpm), true);
 		return [c, ...packets.map(p => { const l = new Uint8Array(p.length + 1); l[0] = 76; l.set(p, 1); return l; })];
 	},

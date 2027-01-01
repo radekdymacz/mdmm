@@ -8,6 +8,7 @@ const together = new Map();
 const LOAD_MS = 1000, LOAD_PART_MS = 100;
 /* The time this thread worked, for both machines of a page: every GUARD_MS each hears the share, and near all of it plays fewer
    voices (Monomachine::setLoad) before the sound breaks up. */
+let module = null;	/* one for both machines of a page: compiled once */
 const GUARD_MS = 50;
 const thread = { busy: 0, from: 0, share: 0, n: 0 };
 
@@ -20,7 +21,7 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 		this.unseen = false;	/* the page still works on the last facts */
 		this.load = { busy: 0, part: 0, worst: 0, from: Date.now(), partFrom: Date.now() };
 		this.port.onmessage = e => (this.m ? this.receive(e.data) : this.queue.push(e.data));
-		const wasm = new WebAssembly.Module(o.wasm);
+		const wasm = module = module || new WebAssembly.Module(o.wasm);
 		createMdmm({
 			instantiateWasm: (imports, done) => { const i = new WebAssembly.Instance(wasm, imports); done(i, wasm); return i.exports; }
 		}).then(m => {

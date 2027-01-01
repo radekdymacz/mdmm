@@ -13,7 +13,11 @@ const Beats = {
 		for (let n = 0; n < 300 && !who.every(all); n++) { if (!n) say("READING THE PATTERNS", true); await new Promise(r => setTimeout(r, 100)); }
 		return who.every(all);
 	},
-	freePattern(who, from) { return Array.from({ length: 127 }, (_, i) => (from + 1 + i) % 128).find(p => who.every(i => models[i].empty(p) && models[i].queued !== p)) ?? null; },
+	/* empty, and not a place that a song already plays: what is made in it would come up there too */
+	freePattern(who, from) {
+		const sung = new Set(who.flatMap(i => Object.keys(models[i].d.songs).flatMap(n => (Song.rows(i, +n) || []).filter(r => r.kind === "pattern").map(r => r.pattern))));
+		return Array.from({ length: 127 }, (_, i) => (from + 1 + i) % 128).find(p => !sung.has(p) && who.every(i => models[i].empty(p) && models[i].queued !== p)) ?? null;
+	},
 	/* the first kit with no machine in it that no beat uses; its name doesn't count (free kits have odd ones). A beat is one on both
 	   machines: steps on the other one alone keep this one's kit too */
 	freeKit(i) {
@@ -25,17 +29,17 @@ const Beats = {
 	/* ---- one Undo for what was done on both: steps = {name, from, who, marks: [undo steps each machine had right after it]} ---- */
 	steps: [],
 	/* kits: the ones that played before */
-	done(name, from, p, who, gs, kits) { this.steps.push({ name, from, p, who, gs, kits, marks: who.map(Undos) }); if (p !== from) Take.anew(who); if (this.steps.length > 30) this.steps.shift(); },
+	done(name, from, p, who, gs, kits) { this.steps.push({ name, from, p, who, gs, kits, marks: who.map(Undos) }); { const s = this.steps[this.steps.length - 1]; queueMicrotask(() => Past.beat(s)); } if (p !== from) Take.anew(who); if (this.steps.length > 30) this.steps.shift(); },
 	/* the same step grew (another sound set for the new beat) */
 	grew() { const s = this.steps[this.steps.length - 1]; if (s) { s.marks = s.who.map(Undos); if (s.p !== s.from) Take.anew(s.who); } },
-	/* true: Undo was one of these and is taken care of */
-	undo() {
+	/* m: the machine with the newest step. true: Undo was one of these and is taken care of */
+	undo(m) {
 		if (this.backing) { this.more++; return true; }	/* the one before is still at work: this one comes after it */
 		while (this.steps.length && this.steps[this.steps.length - 1].who.some((i, j) => Undos(i) < this.steps[this.steps.length - 1].marks[j])) this.steps.pop();	/* undone in another way */
-		const s = this.steps[this.steps.length - 1], at = s ? s.who.indexOf(U.mach) : -1;
+		const s = this.steps[this.steps.length - 1], at = s ? s.who.indexOf(m) : -1;
 		/* what went only into the other machine from here is this Undo's too, until something else is done here */
-		const there = s && at < 0 && s.here && Undos(U.mach) === s.here[U.mach];
-		if (!there && (at < 0 || Undos(U.mach) !== s.marks[at])) return false;
+		const there = s && at < 0 && s.here && Undos(m) === s.here[m];
+		if (!there && (at < 0 || Undos(m) !== s.marks[at])) return false;
 		const late = s.who.find((i, j) => Undos(i) > s.marks[j]);
 		if (late != null) { say(`UNDO THE ${NAMES[late].toUpperCase()}'S CHANGES FIRST`); return true; }
 		this.steps.pop();
@@ -45,14 +49,15 @@ const Beats = {
 	},
 	/* the step that Undo took back last, once more on both */
 	gone: [],
-	redo() {
+	redo(m) {
 		const s = this.gone[this.gone.length - 1];
 		if (this.backing) return true;
-		if (!s || !s.who.includes(U.mach) && !(s.here && Undos(U.mach) === s.here[U.mach])) return false;
-		if (!s.who.every((i, j) => Undos(i) === s.marks[j] - 1 && models[i].canRedo)) { if (Undos(U.mach) === s.marks[s.who.indexOf(U.mach)] - 1) this.gone.pop(); return false; }
+		if (!s || !s.who.includes(m) && !(s.here && Undos(m) === s.here[m])) return false;
+		if (!s.who.every((i, j) => Undos(i) === s.marks[j] - 1 && models[i].canRedo)) { if (Undos(m) === s.marks[s.who.indexOf(m)] - 1) this.gone.pop(); return false; }
 		this.gone.pop(); this.backing = true; this.more = 0;
 		(async () => {
 			await Song.to(s, 1);
+			for (const i of s.who) machines[i].again = 1;
 			const r = await Promise.all(s.who.map(i => machines[i].send({ op: "redo" })));
 			if (!r.every(x => x.ok)) return;
 			this.steps.push(s); await this.counted(s, 0);
@@ -60,7 +65,7 @@ const Beats = {
 			const k = s.who.map(i => models[i].kitOf(s.p));
 			await this.landed(s.who, s.p, k);
 			this.bank(-1);
-			if (await Sync.pattern(s.p, true, s.name === "NEW BEAT")) await this.arrive(s.who, s.p, k);
+			if (await Sync.pattern(s.p, true, s.name !== "COPY")) await this.arrive(s.who, s.p, k);
 			paint(); say(`${s.name} AGAIN: ${patName(s.p)}`);
 		})().finally(() => { this.backing = false; });
 		return true;
@@ -81,7 +86,7 @@ const Beats = {
 		/* with extended patterns off a pattern brings no kit: the one from before again, the new beat's is empty in a moment */
 		await Promise.all(s.who.map((i, j) => s.kits && s.kits[j] !== models[i].kit && models[i].kitOf(s.p) === models[i].kit ? machines[i].send(i ? { op: "loadKit", k: s.kits[j], force: true } : { op: "kitLoad", k: s.kits[j], force: true }) : null));
 		const r = await Promise.all(s.who.map(i => machines[i].send({ op: "undo" })));
-		await this.counted(s, 1);
+		await this.counted(s, 1); await Song.to(s, 0);
 		this.bank(-1); paint();
 		if (r.every(x => x.ok)) this.gone.push(s);
 		if (r.every(x => x.ok)) say(`${s.name} UNDONE. BACK TO ${patName(s.from)}`);
@@ -100,7 +105,8 @@ const Beats = {
 		if (!l.some(i => models[i].songMode)) { await Sync.unchain(l); return true; }
 		say("SONG MODE IS ON. TURN IT OFF FIRST"); return false;
 	},
-	async fresh() {
+	/* part: {name, add(p, who, g), text(p), songs}: it also becomes a row of the song, in the same undo step (Song.fresh, Song.part) */
+	async fresh(part) {
 		if (this.busy) return;
 		this.busy = true;
 		try {
@@ -115,6 +121,7 @@ const Beats = {
 			const k = who.map(i => this.freeKit(i)), g = who.map(i => machines[i].gesture()), fromKit = ds.map(d => d.kit), poor = who.filter((_, j) => k[j] == null);
 			/* the beat it comes from keeps its sounds: its kit is left as it is heard */
 			await Promise.all(who.map((i, j) => ds[j].edited ? machines[i].send({ op: "saveKit" }) : null));
+			who.forEach((i, j) => Tracks.forget(i, k[j]));
 			this.now = { p, from, who, g, k, fromKit, set: -1 };
 			const set = this.names.length ? Math.min(this.last, this.names.length - 1) : -1;
 			const ok = await Promise.all(who.map(async (i, j) => {
@@ -123,9 +130,11 @@ const Beats = {
 				const r = await this.sound(j, set);
 				return r.ok && (await m.send({ op: "patternKit", p, v: k[j], g: g[j] })).ok;
 			}));
+			if (part && ok.every(Boolean)) ok.push(await part.add(p, who, g));
 			this.now.set = set;
 			if (!ok.every(Boolean)) { ds.forEach(d => { d.picked = null; }); this.now = null; return; }
-			this.done("NEW BEAT", from, p, who, g, fromKit);
+			this.done(part ? part.name : "NEW BEAT", from, p, who, g, fromKit);
+			if (part && part.songs) this.steps[this.steps.length - 1].songs = part.songs;
 			await this.landed(who, p, k);
 			/* while something plays it starts now: steps tapped before the old pattern ends would go into that one */
 			const there = await Sync.pattern(p, true, true);
@@ -133,9 +142,9 @@ const Beats = {
 			if (!there) return;
 			await this.arrive(who, p, k);
 			if (D().now !== p) return;
-			U.top = "seq"; go("", { view: "steps", at: -1, note: null, bank: p >> 4, bar: 0 });
+			U.top = "seq"; Tracks.settle(); go("", { view: "steps", at: -1, note: null, hold: -1, bank: p >> 4, bar: 0 });
 			if (set >= 0) { U.sheet = "beat"; paint(); this.hear(); }
-			say(poor.length ? `${patName(p)} SHARES ${patName(from)}'S SOUNDS: NO FREE KIT` : `NEW BEAT IN ${patName(p)}`);
+			say(poor.length ? `${patName(p)} SHARES ${patName(from)}'S SOUNDS: NO FREE KIT` : part ? part.text(p) : `NEW BEAT IN ${patName(p)}`);
 		} finally { this.busy = false; }
 	},
 	/* the kit and the pattern are in the machines: one that takes an edit still takes no key */
@@ -216,6 +225,7 @@ const Beats = {
 			if (p == null) { say("NO EMPTY PATTERN LEFT"); return; }
 			await Promise.all(who.map((i, j) => ds[j].edited && ds[j].kitOf(from) === ds[j].kit ? machines[i].send({ op: "saveKit" }) : null));
 			const k = who.map(i => this.freeKit(i)), g = who.map(i => machines[i].gesture());
+			who.forEach((i, j) => { Tracks.forget(i, k[j]); if (k[j] != null) Tracks.kept[i + "." + k[j]] = [...(Tracks.kept[i + "." + ds[j].kitOf(from)] || [])]; });
 			const ok = await Promise.all(who.map(async (i, j) => {
 				const m = machines[i], src = ds[j].kitOf(from), c = { g: g[j], force: true };
 				if (k[j] != null && !(await m.send({ op: "kitCopyTo", from: src, to: k[j], ...c, name: this.kitName(i, p, src === ds[j].kit ? ds[j].kitName : this.title(i, src)) })).ok) return false;

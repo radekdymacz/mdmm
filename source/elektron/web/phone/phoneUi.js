@@ -9,14 +9,16 @@ const ico = (d, s = 20, w = 1.7, vb = 16) => `<svg class="i" aria-hidden="true" 
 const line = (d, w = 3, c = "currentColor") => `<svg class="g" aria-hidden="true" viewBox="0 0 200 100" preserveAspectRatio="none"><path d="${d}" stroke="${c}" stroke-width="${w}"/></svg>`;
 const NAMES = ["Machinedrum", "Monomachine"], calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* the desktop editors' tables name knobs as they are; each machine's own choices on the screen live here */
-const fresh = mm => ({ tr: 0, sec: mm ? "flt" : "syn", sel: -1, lane: -1, at: -1, bar: 0, view: "steps", way: "pads", tool: "trig", roll: false, bend: false, lfo: 0, fx: 0, mx: -1, my: -1, trail: [], note: null, bank: -1, kits: -1, chain: null, rec: false,
+/* the desktop editors' tables name knobs as they are; each machine's own choices on the screen live here. The person sees one list of
+   tracks (phoneTracks.js): what is about the place in the pattern or the song is the same for both */
+const fresh = mm => ({ tr: 0, sec: mm ? "flt" : "syn", sel: -1, lane: -1, at: -1, hold: -1, also: [], over: 0, bar: 0, view: "steps", way: "pads", tool: "trig", roll: false, bend: false, lfo: 0, fx: 0, mx: -1, my: -1, trail: [], note: null, bank: -1, kits: -1, chain: null, rec: false,
 	root: 0, scale: "Minor", hex: false, chord: false, arp: false, arpWay: 0, rate: 1, oct: mm ? 3 : 0, roll0: null, row: 0 });
-const U = { mach: 0, top: "play", page: "", sheet: "", drawer: "pats", menu: false, tabs: false, sync: true, click: false, count: false, first: false, onBar: false, soloKey: false, mix: "levels", quiet: [false, false], swiped: "", ms: [fresh(false), fresh(true)] };
+const U = { mach: 0, top: "seq", song: "rows", grip: null, page: "", sheet: "", drawer: "pats", menu: false, sync: true, click: false, count: false, first: false, onBar: false, soloKey: false, mix: "levels", quiet: [false, false], swiped: "", ms: [fresh(false), fresh(true)] };
+for (const k of ["view", "bar", "bank", "row", "chain", "rec"]) Object.defineProperty(U.ms[1], k, { enumerable: true, get: () => U.ms[0][k], set: v => { U.ms[0][k] = v; } });
 const machines = [], models = [];
 const S = () => U.ms[U.mach], D = () => models[U.mach], mc = () => machines[U.mach], isMM = () => U.mach === 1;
-/* the five places, and the pages behind them. The chosen track is the same in all of them */
-const TOPS = ["play", "seq", "sound", "mix", "song"], UP = { chan: "", master: "", arr: "", sampler: "", pick: "" };
+/* the four places, and the pages behind them. The chosen track is the same in all of them */
+const TOPS = ["seq", "sound", "mix", "song"], UP = { chan: "", master: "", sampler: "", pick: "" };
 /* the whole screen: the bar round the page has the page's colour. As an app from the home screen, an iPhone that lets the page
    under its status bar gives it a height that is too short by that bar; the page then takes the rest itself */
 const Screen = {
@@ -31,17 +33,17 @@ const landscape = () => innerWidth > innerHeight && innerHeight <= 560;
 
 /* choices that stay between visits (the music itself: phoneHost.js) */
 const Choices = {
-	keys: ["tr", "sec", "view", "way", "tool", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "arpWay", "rate", "oct"],
-	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; U.sync = k.together !== false; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; if (k.wav) U.wav = k.wav; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
-	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, together: U.sync, click: U.click, count: U.count, first: U.first, onBar: U.onBar, wav: U.wav, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
+	keys: ["tr", "sec", "over", "roll", "bend", "mx", "my", "root", "scale", "hex", "chord", "arp", "arpWay", "rate", "oct"],
+	load() { try { const k = JSON.parse(localStorage.getItem("mdmm-phone") || "{}"); (k.ms || []).forEach((o, i) => { for (const n of this.keys) if (o && o[n] !== undefined) U.ms[i][n] = o[n]; }); if (k.mach === 1) U.mach = 1; if (k.tracks) Tracks.kept = k.tracks; for (const n of ["click", "count", "first", "onBar"]) U[n] = !!k[n]; if (k.mix === "mutes") U.mix = k.mix; if (k.wav) U.wav = k.wav; U.quiet = (k.quiet || [false, false]).map(Boolean); if (U.quiet[0] && U.quiet[1]) U.quiet = [false, false]; } catch (_) { /* none */ } },
+	save() { try { localStorage.setItem("mdmm-phone", JSON.stringify({ mach: U.mach, tracks: Tracks.kept, click: U.click, count: U.count, first: U.first, onBar: U.onBar, wav: U.wav, mix: U.mix, quiet: U.quiet, ms: U.ms.map(s => Object.fromEntries(this.keys.map(n => [n, s[n]]))) })); } catch (_) { /* a page without storage */ } }
 };
 
 /* light or dark: one key sets both machines, and the computer's pages of the same site have the same choice (their names for it). Until
-   it is pressed the Machinedrum is dark and the Monomachine light */
+   it is pressed the page is light */
 const Look = {
 	names: [["mddesk.plate", "mk1", "mk2"], ["mmeditor.plate", "mk2", "mk2d"]], now: [null, null],
 	load() { this.now = this.names.map(([k, light, dark]) => { try { const v = localStorage.getItem(k); return v === light ? true : v === dark ? false : null; } catch (_) { return null; } }); },
-	light(i) { return this.now[i] ?? i === 1; },
+	light() { return this.now[0] ?? this.now[1] ?? true; },
 	set(on) { this.now = [on, on]; this.names.forEach(([k, light, dark]) => { try { localStorage.setItem(k, on ? light : dark); } catch (_) { /* a page without storage */ } }); paint(); }
 };
 
@@ -77,19 +79,15 @@ let queued = 0;
 function paint() { if (!queued) queued = requestAnimationFrame(() => { queued = 0; paintNow(); }); }
 function paintNow() {
 	const app = $("#app"), land = landscape();
-	const cls = [isMM() ? "mm" : "md", Look.light(U.mach) ? "lt" : "dk", U.page && !land ? "inner" : "home", U.tabs ? "tabs" : "", land ? "land" : "", Keep.on && !recording() ? "keeping" : ""].filter(Boolean).join(" ");
+	const cls = [isMM() ? "mm" : "md", Look.light() ? "lt" : "dk", land ? "land" : "", Keep.on && !recording() ? "keeping" : ""].filter(Boolean).join(" ");
 	if (app.className !== cls) { app.className = cls; Screen.colour(); }
-	const top = $("#top"), tc = U.page ? "in" : "home";
-	if (top.className !== tc) top.className = tc;
-	const s = S(), d = D();
+	const s = S(), d = D(); Tracks.named = null;
 	s.tr = clamp(s.tr, 0, d.tracks - 1);
 	put("#top", Pages.header());
 	put("#page", d.ready ? land ? Pages.wide() : Pages[U.page || U.top]() : `<p class="fill c" style="font:500 18px var(--sans)">Starting the ${NAMES[U.mach]}…</p>`);
 	if (put("#lcd", lcdHtml())) Lcd.fit();
 	put("#tabs", Pages.tabs());
-	put("#round", `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="${TABICON[U.top]}" fill="currentColor"/></svg>`);
 	put("#over", Pages.over());
-	put("#veil", U.tabs ? `<div class="dim t" data-a="tabs"></div>` : "");
 	live(true);
 	Pages.after(); Time.even();
 }
@@ -97,7 +95,7 @@ function paintNow() {
 function go(page, set, how) {
 	const from = U.page, into = !how && page !== from ? (page && (UP[page] === from || !from) ? "in" : "out") : how;
 	quiet();
-	U.page = page; U.menu = U.tabs = false; U.sheet = ""; U.swiped = "";
+	Tracks.home(); U.page = page; U.menu = false; U.sheet = ""; U.grip = null; for (const s of U.ms) { s.hold = -1; s.also = []; } U.swiped = "";
 	if (set) Object.assign(S(), set);
 	Lcd.clear();
 	if (page !== from) { shown.delete("#page"); $("#page").textContent = ""; }
@@ -125,33 +123,33 @@ const Lcd = {
 	letGo() { if (this.held) this.say(this.text); },
 	clear() { clearTimeout(this.timer); if (this.text) { this.text = ""; this.held = false; paint(); } }
 };
-/* Mix > Levels: how loud each track is now, drawn past the pages' strings. Only the machine in view is asked, only while the page
+/* Mix > Levels: how loud each track is now, drawn past the pages' strings. Both machines are asked, only while the page
    shows; the desk forgets it on "ready", so it is asked again when nothing comes. No tracks in the answer: no meters */
 const Meters = {
 	FLOOR: 48, FALL: 40,	/* dB in view; dB a second */
-	who: -1, at: 0, frame: 0, last: 0, to: [], db: [],
+	on: false, at: [0, 0], frame: 0, last: 0, to: [[], []], db: [[], []],
 	get shown() { return U.top === "mix" && !U.page && U.mix !== "mutes" && !document.hidden; },
 	want() {
-		const i = this.shown && D().ready ? U.mach : -1, now = performance.now();
-		if (i !== this.who) { if (this.who >= 0) machines[this.who].send({ op: "mixMeters", on: false }); this.who = i; this.at = -1e9; this.to = []; this.db = []; }
-		if (i >= 0 && now - this.at > 1500) { this.at = now; machines[i].send({ op: "mixMeters", on: true }); }
+		const on = this.shown, now = performance.now();
+		if (on !== this.on) { this.on = on; if (!on) for (const m of machines) if (m.desk) m.send({ op: "mixMeters", on: false }); this.at = [-1e9, -1e9]; this.to = [[], []]; this.db = [[], []]; }
+		if (on) machines.forEach((m, i) => { if (models[i].ready && now - this.at[i] > 1500) { this.at[i] = now; m.send({ op: "mixMeters", on: true }); } });
 	},
 	hear(m, tracks) {
-		if (this.who < 0 || machines[this.who] !== m || !tracks) return;
-		if (m.quiet) tracks = tracks.map(() => -96);
-		this.at = performance.now(); this.to = tracks; tracks.forEach((x, t) => { if (!(this.db[t] >= x)) this.db[t] = x; });
-		if (!this.frame) { this.last = this.at; this.frame = requestAnimationFrame(() => this.draw()); }
+		if (!this.on || !tracks) return;
+		const i = machines.indexOf(m), db = this.db[i]; if (m.quiet) tracks = tracks.map(() => -96);
+		this.at[i] = performance.now(); this.to[i] = tracks; tracks.forEach((x, t) => { if (!(db[t] >= x)) db[t] = x; });
+		if (!this.frame) { this.last = this.at[i]; this.frame = requestAnimationFrame(() => this.draw()); }
 	},
 	draw() {
 		const now = performance.now(), fall = Math.min(.1, (now - this.last) / 1000) * this.FALL; this.last = now; this.frame = 0;
 		let moves = false;
 		for (const e of $$("#page [data-mt]")) {
-			const t = +e.dataset.mt, x = this.db[t] ?? -96, v = Math.max(0, Math.min(1, 1 + x / this.FLOOR)).toFixed(3);
+			const [i, t] = e.dataset.mt.split("."), x = this.db[i][t] ?? -96, v = Math.max(0, Math.min(1, 1 + x / this.FLOOR)).toFixed(3);
 			if (e._v !== v) { e._v = v; e.style.setProperty("--l", v); }
 			if (x > -this.FLOOR) moves = true;
 		}
-		this.db = this.db.map((x, t) => Math.max(x - fall, now - this.at < 300 ? this.to[t] : -96));
-		if (moves && this.who >= 0) this.frame = requestAnimationFrame(() => this.draw());
+		this.db = this.db.map((l, i) => l.map((x, t) => Math.max(x - fall, now - this.at[i] < 300 ? this.to[i][t] : -96)));
+		if (moves && this.on) this.frame = requestAnimationFrame(() => this.draw());
 	}
 };
 const say = (t, hold) => Lcd.say(t, hold);
@@ -162,7 +160,7 @@ const Apart = {
 		const [a, b] = models;
 		if (!U.sync || !a.ready || !b.ready || a.now === b.now || models.some(d => d.ahead || d.chosen !== d.now)) { this.since = 0; return ""; }
 		if (!this.since) { this.since = performance.now(); setTimeout(paint, 1200); }
-		return performance.now() - this.since < 1000 ? "" : `MD ${patName(a.now)}  MM ${patName(b.now)}`;
+		return performance.now() - this.since < 1000 ? "" : `DRUMS ${patName(a.now)}  SYNTHS ${patName(b.now)}`;
 	}
 };
 /* a mark at what has changes that are not saved */
@@ -172,9 +170,9 @@ function lcdHtml() {
 	const kit = d.kitName ? "K" + String(d.kit + 1).padStart(2, "0") + " " + d.kitName : "KIT " + (d.kit + 1);
 	const mid = Lcd.text ? `<span class="ms${["", " two", " two s", " two xs"][Lcd.wide || 0]}">${esc(Lcd.text)}</span>`
 		: `<span class="l1"><span data-d="pats">${patName(d.pat)}${d.songMode ? " S" : ""}</span><span class="bt"><i></i><i></i><i></i><i></i><span class="ps">--.--</span></span></span><span class="l2"><span data-d="kits">${d.pat !== d.now ? patName(d.now) + " STILL PLAYS" : q >= 0 && q !== d.pat ? "NEXT " + patName(q) : Apart.text || unsaved(d) + esc(kit)}</span><span data-d="time">${Math.round(d.bpm * 10) / 10} BPM</span></span>`;
-	return `<button class="pl c" type="button" data-a="play" aria-label="${on ? "Stop" : "Play"}"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="${on ? "M3 3h14v14H3z" : "M4 2 18 10 4 18z"}" fill="currentColor"/></svg></button>
-<button class="rc c${s.rec ? " on" : ""}" type="button" data-a="rec" aria-label="Record" aria-pressed="${s.rec}"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="currentColor"/></svg></button>
-${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="Erase: hold it, and the track's hits go as they pass">${ico(K.erase, 20)}</button>` : ""}<button class="tx" type="button" data-a="display" aria-label="Pattern, kit and tempo">${mid}</button>`;
+	return `<button class="pl c" type="button" data-a="play" aria-label="${on ? "Stop" : Song.shown && Song.count ? "Play the song" : "Play"}"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="${on ? "M3 3h14v14H3z" : "M4 2 18 10 4 18z"}" fill="currentColor"/></svg></button>
+<div class="lcd row"><button class="tx" type="button" data-a="display" aria-label="Pattern, kit and tempo">${mid}</button>${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="Erase: hold it, and the track's hits go as they pass">${ico(K.erase, 20)}</button>` : ""}</div>
+<button class="rc c${s.rec ? " on" : ""}" type="button" data-a="rec" aria-label="Record" aria-pressed="${s.rec}"><i></i></button>`;
 }
 
 /* ---------- what moves with the music ---------- */
@@ -188,16 +186,36 @@ function live(again) {
 		$$("#lcd .bt i").forEach((e, i) => e.classList.toggle("on", st >= 0 && ((st >> 2) & 3) === i));
 	}
 	for (const e of $$("#page [data-s]")) e.classList.toggle("now", st >= 0 && +e.dataset.s === st);
-	const ph = $("#page .ph"); if (ph) { ph.style.left = 46 + st * 30 + "px"; ph.style.display = st < 0 ? "none" : ""; }
+	const ph = $("#page .ph"); if (ph) { ph.style.left = Pages.KEYS + st * Pages.SW + "px"; ph.style.display = st < 0 ? "none" : ""; }
 	if (again) for (const p of Touch.pads.values()) { const e = $(`#page [data-t="${p.t}"].pad`); if (e) { e.classList.add("down"); if (p.bent) e.classList.add("bent"); } }
 	if (again) for (const q of Touch.by.values()) if (q.kind === "val") q.el.classList.add("hold2");
 	if (d.ready && isMM()) {
 		const held = new Set(Touch.held()), now = new Set(st >= 0 && !Mutes.silent(1, s.tr) ? d.notes(s.tr).filter(n => st >= n.s && st < n.s + n.len).map(n => n.n) : []);
 		for (const e of $$("#page .cell, #over .cell")) { const n = +e.dataset.n, on = held.has(n); e.classList.toggle("on", on); e.classList.toggle("echo", !on && now.has(n)); }
 	}
+	follow(st);
 	for (const e of $$('#page [data-a="bar"]')) e.classList.toggle("runs", st >= 0 && +e.dataset.v === st >> 4);
 	const strip = d.songMode && d.playing && d.d.telemetry && $("#page .strip"); if (strip && +strip.dataset.row !== d.d.telemetry.songRow) paint();
-	if (d.songMode) for (const e of $$("#page [data-row-now]")) e.classList.toggle("now", !!d.d.telemetry && d.playing && +e.dataset.rowNow === d.d.telemetry.songRow);
+	if (d.songMode) { const now = Song.shown ? Song.playing() : -1; for (const e of $$("#page [data-row-now]")) e.classList.toggle("now", +e.dataset.rowNow === now); }
+}
+/* Sound while it plays: a locked value shows the playing step's, as long as it is heard (to the track's next hit), then its own again.
+   A value under a finger shows its own: that is what the finger changes */
+function follow(st) {
+	const d = D(), els = U.top === "sound" && !U.page && S().at < 0 ? $$('#page .ln[data-v^="p."]') : []; if (!els.length || !d.ready) return;
+	const t = S().tr, l = d.locks(t), on = d.marks(t).trig, any = s => on.has(s) || d.mm && [...l.values()].some(x => x.has(s)); let s = Mutes.silent(U.mach, t) ? -1 : st;
+	while (s >= 0 && !any(s)) s--;
+	const fingers = [...Touch.by.values()], held = new Set(fingers.filter(q => q.kind === "val").map(q => q.p.id)), drawn = fingers.some(q => q.kind === "curve");
+	const shown = id => { const [, a, b] = id.split(".").map(Number); return s < 0 || a !== t || drawn || held.has(id) || !l.has(b) ? null : l.get(b).get(s) ?? null; };
+	let turned = false;
+	for (const e of els) {
+		const x = shown(e.dataset.v); if (x == null && !e._lk) continue;
+		const v = value(e.dataset.v), y = x ?? v.get(), f = v.fmt(y), n = e.querySelector(".v"); e._lk = x != null; turned = true;
+		if (n.textContent !== f) n.textContent = f;
+		e.querySelector(".br u").style.cssText = lineBar(v, y);
+	}
+	const c = turned && Pages.curveNow, box = c && $('#page [data-g="curve"]'); if (!box) return;
+	const v = c.ids.map(value), g = graph(c.ed, v.map((x, i) => shown(c.ids[i]) ?? x.get()), v.map(x => x.name.split(" ").pop())), pts = box.querySelectorAll(".pt");
+	box.querySelector("path").setAttribute("d", g.d); g.pts.forEach((p, i) => { if (pts[i]) pts[i].style.cssText = `left:${p.x.toFixed(1)}%;top:${p.y.toFixed(1)}%`; });
 }
 /* m.beat: when a step began, as a clock that runs evenly. The news of a step comes some ms late, never early: an early one counts more */
 function beat(m, d, st) {
@@ -230,18 +248,13 @@ function onStep(m, t) {
 	if (m.wasOn !== t.playing) paint();
 	Take.step(m, st); m.wasStep = st; m.wasOn = t.playing; Take.watch(); m.stepAt = performance.now(); beat(m, d, st);
 	Sync.step(); Mutes.step(i, st);
-	if (st >= 0 && d.ready) for (const e of $$(`#page .mk[data-m="${i}"]`)) if (d.marks(+e.dataset.mt).trig.has(st) && !Mutes.silent(i, +e.dataset.mt)) flash(e);
+	if (st >= 0 && d.ready && !Mutes.out(i)) for (const e of $$(`#page [data-tk^="${i}."]`)) { const tr = +e.dataset.tk.split(".")[1]; if (d.marks(tr).trig.has(st) && !Mutes.silent(i, tr)) flash(e); }
 	if (i !== U.mach) return;
 	Time.step(st); Song.tick(d, t);
 	live();
-	if (st < 0 || !d.ready || Mutes.out(i)) return;
-	for (const e of $$("#page .pad[data-t], #page .top2 [data-t], #page .tk, #page .val[data-lev], #top .who")) {
-		const tr = +(e.dataset.t ?? e.dataset.lev ?? S().tr);
-		if (d.marks(tr).trig.has(st) && !Mutes.silent(i, tr)) flash(e);
-	}
 }
 function flash(e) {
-	const c = e.classList.contains("val") ? "flash" : e.classList.contains("who") ? "on" : "hit";
+	const c = "hit";
 	e.classList.add(c); clearTimeout(e._f); e._f = setTimeout(() => e.classList.remove(c), 110);
 }
 
@@ -273,7 +286,7 @@ const Take = {
 	/* a new beat or a copy in the middle of it: what was before stays out of reach */
 	anew(who) { for (const i of who) if (machines[i].taking) machines[i].takeFrom = Undos(i); },
 	/* nothing of the take is left to undo; undoing: undos still on their way */
-	over() { const m = mc(); return m.taking && Undos(U.mach) - (m.undoing || 0) <= m.takeFrom; }
+	over(i, n) { const m = machines[i]; return m.taking && n <= m.takeFrom; }
 };
 Words.take = () => Take.g;
 const recording = () => S().rec && (D().playing || Time.going || Time.near);
@@ -299,7 +312,7 @@ const Sync = {
 		if (!this.bpm) this.bpm = b[this.lead]; else for (const i of [1 - U.mach, U.mach]) if (news(i)) this.bpm = b[i];
 		this.seen = b;
 		const late = b.map((x, i) => i).filter(i => b[i] !== this.bpm);
-		for (const i of late) { const m = machines[i], was = Undos(i); m.send({ op: "tempo", bpm: this.bpm }).then(() => { if (was <= (m.floor || 0)) m.floor = Undos(i); }); }	/* floor: a step nobody made is none to undo */
+		for (const i of late) { const m = machines[i], was = Undos(i); m.send({ op: "tempo", bpm: this.bpm, g: Order.key }).then(() => { if (was <= (m.floor || 0)) m.floor = Undos(i); }); }	/* floor: a step nobody made is none to undo */
 		if (late.length) this.again(800);
 	},
 	/* a row of the Machinedrum's song begins: with a tempo of its own, that is the tempo from there on, on both */
@@ -320,8 +333,9 @@ const Sync = {
 	   first: commands for both that a stop would undo (a chain), sent right before each start.
 	   now: without the bar that a recording can start with (Time) */
 	async run(op, first, now) {
+		if (op.op !== "playFrom") Song.twin = -1;
 		if (["play", "playFrom"].includes(op.op) && !op.force) {	/* a song brings the kits of its rows */
-			const who = [0, 1].filter(i => (U.sync || i === U.mach) && (models[i].songMode || (op.op === "playFrom" && (i === U.mach || Song.one))) && models[i].edited && models[i].rows.some(r => r.kind === "pattern" && models[i].kitOf(r.pattern) !== models[i].kit));
+			const who = [0, 1].filter(i => (U.sync || i === U.mach) && (models[i].songMode || (op.op === "playFrom" && (i === U.mach || Song.one || Song.twin >= 0))) && models[i].edited && models[i].rows.some(r => r.kind === "pattern" && models[i].kitOf(r.pattern) !== models[i].kit));
 			if (who.length) { const { id, ...c } = op; this.asks(who, "the song brings other kits", "play", () => this.run({ ...c, force: true }, first, now)); return { ok: false, errors: [] }; }
 		}
 		/* PLAY with a chain on: from its first pattern, on each machine that has it (the stop before a start ends the Monomachine's) */
@@ -336,12 +350,12 @@ const Sync = {
 		if (!U.sync) { if (first) await m.send(first[0][1]); return count ? (await lead([[m, op]]))[0] : m.send(op); }
 		await o.sound();
 		for (let i = 0; on && i < 100 && !machines.every(x => x.up); i++) { if (!i) say("STARTING", true); await new Promise(ok => setTimeout(ok, 50)); if (turn !== this.turn) return { ok: false }; }
-		const md = models[0]; if (on && md.songMode && md.song) this.row(md, (U.mach === 0 || Song.one) && op.i || 0);
+		const md = models[0]; if (on && md.songMode && md.song) this.row(md, op.op === "playFrom" ? U.mach === 0 || Song.one ? op.i : Math.max(0, Song.twin) : 0);
 		this.even();
 		if (on && models.some(d => d.playing)) { await Machine.together(machines.map(x => [x, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 40)); }
 		if (on && !(Time.going && !machines[1].unsent.size)) { /* a first hit sounds already: that stop would cut it */ await this.free(); if (turn !== this.turn) return { ok: false }; }
 		let late = false;	/* a machine took the command but plays only once an edit is in */
-		const twin = op.op === "playFrom" && Song.one ? { op: "playFrom", i: op.i, force: true } : { op: "play", force: true };
+		const twin = op.op === "playFrom" && (Song.one || Song.twin >= 0) ? { op: "playFrom", i: Song.one ? op.i : Song.twin, force: true } : { op: "play", force: true };
 		const go = async () => {
 			if (first) {	/* a chain that was on goes first: else PLAY would come before the new one, and start in the middle */
 				const of = first.map(([x, c]) => [models[machines.indexOf(x)], c.patterns]), until = async ok => { for (let i = 0; i < 120 && !of.every(ok); i++) await new Promise(ok => setTimeout(ok, 25)); };
@@ -400,6 +414,10 @@ const Sync = {
 	news(p) { const off = this.songOff ? "SONG OFF. " : "", d = D(); this.songOff = false; if (d.playing && d.pat !== p) say(`${off}NEXT ${patName(p)}${off ? "" : ". AGAIN: NOW"}`); else if (off) say(off + patName(p)); },
 	async chain(l, sure) {
 		const c = { op: "chain", patterns: l.slice(0, 16), ...(sure ? { force: true } : {}) }, long = d => c.patterns.map(p => { const x = d.d.patterns[p]; return x ? Math.round(x.length * stepMs({ bpm: 120, P: x })) : 0; }).join(), both = (this.both || Song.both) && long(models[0]) === long(models[1]);
+		/* one machine alone would leave the other behind: only where that one has nothing to play */
+		const plays = [0, 1].filter(i => c.patterns.some(p => !models[i].empty(p)));
+		if (!both && plays.length > 1) { say("THEIR LENGTHS DIFFER. A SONG FITS THEM"); return; }
+		if (!both && plays.length && plays[0] !== U.mach) { const l1 = Tracks.of(plays[0]); Tracks.choose(plays[0], l1[0] ?? 0); }
 		if (!sure && this.loses(both ? [0, 1] : [U.mach], c.patterns, () => this.chain(l, true))) return;
 		if (!await Beats.noSong()) return;
 		const all = machines.map(m => [m, c]), on = D().playing;
@@ -410,7 +428,7 @@ const Sync = {
 		const r = !on ? await this.run({ op: "play" }, both ? all : [[mc(), c]]) : apart ? await machines[lead].send(c) : both ? (await Machine.together(all))[U.mach] : await mc().send(c);
 		if (apart) { if (r.ok) this.step(); else this.drop(); paint(); }
 		if (!r.ok) return;
-		say(this.both && !both ? `CHAIN ON THE ${NAMES[U.mach].toUpperCase()} ONLY: THE LENGTHS DIFFER. A SONG FITS THEM` : "CHAIN " + l.map(patName).slice(0, 4).join(" "));
+		say("CHAIN " + l.map(patName).slice(0, 4).join(" "));
 	},
 	async pattern(p, sure, at1) {
 		if (this.chained) await this.unchain();
@@ -446,11 +464,6 @@ const Sync = {
 		this.wait = null;
 		machines[1 - lead].send(cmd).then(() => setTimeout(() => { if (!this.wait) b.next = null; }, 300));
 	},
-	set(on) {
-		this.drop(); U.sync = on; Choices.save();
-		if (on) { this.bpm = 0; this.lead = U.mach; if (models.some(d => d.playing)) this.run({ op: "play" }); else this.other.sound().then(() => this.even()); }
-		paint(); say(on ? "BOTH MACHINES IN SYNC" : "EACH MACHINE ON ITS OWN");
-	}
 };
 const selectPattern2 = (p, now) => Sync.pattern(p, true, now).then(ok => { if (ok) Sync.news(p); });
 const askFirst = (m, q) => { if (q.message) q = { ...q, message: q.message.replace(/^Reload (<b>.*?<\/b>) from the machine\?/, "Go back to $1 as it was saved?") }; Object.assign(U, { before: U.sheet === "pattern" ? U.sheet : "", ask: q, asker: m, sheet: "ask", menu: false }); Lcd.clear(); paint(); };
@@ -526,6 +539,7 @@ const Arp = {
 };
 /* everything held is let go: another page, another machine */
 function quiet() {
+	clearTimeout(Peek.late);
 	for (const p of Touch.pads.values()) clearInterval(p.timer);
 	for (const p of Touch.grid.values()) for (const n of p.notes) D().noteOff(p.t, n);
 	Arp.stop(); Bend.end(); clearInterval(Touch.xyTimer); clearTimeout(Touch.stepTimer);
@@ -551,6 +565,8 @@ const Bend = {
 
 /* ---------- a value under a finger. data-v: "p.t.pid" the sound, "k.t.pid.s" a lock, "l.t" a level, "x.fx.i" a master effect, "t" tempo, "n" length, "w" swing ---------- */
 function value(id) {
+	/* "0:..." or "1:...": of that machine, whichever track is chosen */
+	if (id[1] === ":") { const was = U.mach, i = +id[0]; U.mach = i; try { const v = value(id.slice(2)), t = id.slice(2, 4) === "l." ? +id.slice(4) : -1; if (v) v.sel = t < 0 ? null : () => { if (U.mach !== i || S().tr !== t) { Tracks.choose(i, t); paint(); } }; return v; } finally { U.mach = was; } }
 	if (id[0] === "z") return Tools.value(id);	/* phoneTools.js */
 	const [kind, a, b, c] = id.split("."), d = D(), t = +a, pid = +b, s = +c, m = mc();
 	switch (kind) {
@@ -568,8 +584,22 @@ function value(id) {
 function pad(id, o = {}) {
 	const v = value(id), x = v.get(), lo = v.min ?? 0, hi = v.max ?? 127, u = (x - lo) / (hi - lo) * 100, f = v.fmt(x);
 	const fill = v.signed ? `bottom:${Math.min(50, u).toFixed(1)}%;height:${Math.max(1.6, Math.abs(u - 50)).toFixed(1)}%` : `bottom:0;height:${u.toFixed(1)}%`;
-	return `<button type="button" class="val t ${o.cls || ""}${o.sel ? " sel" : ""}${o.grey ? " grey" : ""}" data-g="val" data-v="${id}"${o.s != null ? ` data-s="${o.s}"` : ""}${o.tap ? ` data-tap="${o.tap}"` : ""} ${o.attr || ""} aria-label="${esc((o.n || v.name) + " " + f)}"><span class="f" style="${fill}"></span><span class="n">${o.html || esc(o.n ?? v.name)}</span>${o.curve ? `<span class="cu">${line(o.curve, 1.6)}</span>` : ""}<span class="v${f.length > 5 ? " long" : ""}">${o.blank ? "" : o.v || esc(f)}</span>${o.mt != null ? `<i class="mt" data-mt="${o.mt}" aria-hidden="true"></i>` : ""}</button>`;
+	/* a lock's number never lies across the edge of the fill: above a low one, inside a high one */
+	const inside = o.tap === "lock" && !o.grey && !v.signed && u > 42, clear = v.signed ? u < 50 ? "bottom:calc(50% + 6px)" : "bottom:calc(50% - 26px)" : inside ? "" : `bottom:calc(${u.toFixed(1)}% + 6px)`;
+	return `<button type="button" class="val t ${inside ? "hi " : ""}${o.cls || ""}${o.sel ? " sel" : ""}${o.grey ? " grey" : ""}" data-g="val" data-v="${id}"${o.s != null ? ` data-s="${o.s}"` : ""}${o.tap ? ` data-tap="${o.tap}"` : ""} ${o.attr || ""} aria-label="${esc((o.n || v.name) + " " + f)}"><span class="f" style="${fill}"></span><span class="n">${o.html || esc(o.n ?? v.name)}</span>${o.curve ? `<span class="cu">${line(o.curve, 1.6)}</span>` : ""}<span class="v${f.length > 5 ? " long" : ""}"${o.tap === "lock" ? ` style="${clear}"` : ""}>${o.blank ? "" : o.v || esc(f)}</span>${o.mt != null ? `<i class="mt" data-mt="${o.mt}" aria-hidden="true"></i>` : ""}</button>`;
 }
+
+function lineBar(v, x) {
+	const lo = v.min ?? 0, u = clamp((x - lo) / ((v.max ?? 127) - lo) * 100, 0, 100);
+	return v.signed ? `left:${Math.min(50, u).toFixed(1)}%;width:${Math.max(1.5, Math.abs(u - 50)).toFixed(1)}%` : `width:${u.toFixed(1)}%`;
+}
+/* a value as a line: its name, its number and how far it goes, dragged sideways or up. o as pad's; tag: a mark before the name */
+function ln(id, o = {}) {
+	const v = value(id), x = v.get(), f = v.fmt(x), bar = lineBar(v, x);
+	return `<button type="button" class="ln t ${o.cls || ""}${o.sel ? " sel" : ""}${o.grey ? " grey" : ""}" data-g="val" data-v="${id}"${o.tap ? ` data-tap="${o.tap}"` : ""} ${o.attr || ""} aria-label="${esc((o.n || v.name) + " " + f)}"><span class="n">${o.tag || ""}${esc(o.n ?? words(v.full || v.name))}</span><em class="v">${o.v || esc(f)}</em><i class="br"><u style="${bar}"></u>${o.mt ? `<b class="mt" data-mt="${o.mt}" aria-hidden="true"></b>` : ""}</i></button>`;
+}
+/* the full names, as long as half a phone is wide */
+const words = n => n.replace("Amplitude modulation", "AM").replace(/ [Ff]requency$/, " freq").replace(/^Envelope to /, "Env to ").replace(/^(High|Low)-pass filter Q$/, "$1-pass Q").replace(/^Delay time modulation /, "Time mod ").replace("Sample rate reduction", "Sample rate").replace("Pitch ramp", "Ramp").replace(/ level$/, "").replace("Extended", "Ext.");
 
 /* ---------- gestures: data-g names one; the pointer that starts it keeps it ---------- */
 const Touch = {
@@ -659,24 +689,33 @@ const G = {
 		says: v => (v.full || v.name).toUpperCase(),
 		down(e, el) {
 			const id = el.dataset.v, v = value(id); if (!v) return null;
-			if (el.classList.contains("no")) { say(`STEP ${+id.split(".")[3] + 1} HAS NO TRIG`); return null; }
+			if (el.classList.contains("no")) return { el, id, v, no: true, x: e.clientX, y: e.clientY };	/* nothing to drag, but a place to swipe from */
 			if (v.sel) v.sel();
 			el.classList.add("hold2");
 			say(`${this.says(v, id)} ${v.fmt(v.get())}`, true);
-			const p = { el, id, v, from: v.start ? v.start(v.get()) : v.get(), y: e.clientY, k: v.k || Math.min(1.4, ((v.max ?? 127) - (v.min ?? 0)) / el.clientHeight), g: 0, last: null };
+			const p = { el, id, v, from: v.start ? v.start(v.get()) : v.get(), y: e.clientY, x: e.clientX, wide: el.classList.contains("ln") ? (v.max ?? 127) - (v.min ?? 0) : 0, k: v.k || Math.min(1.4, ((v.max ?? 127) - (v.min ?? 0)) / (el.classList.contains("ln") ? 90 : el.clientHeight)), g: 0, last: null };
 			if (id[0] === "p") p.every = setInterval(() => { if (p.rec && recording()) this.write(p, p.last); }, 20);	/* a finger that rests still writes */
 			return p;
 		},
 		move(e, p) {
-			const dy = p.y - e.clientY;
-			if (!p.g) { if (Math.abs(dy) < 5) return; p.g = (this.fingers.find(q => q.g) || {}).g || mc().gesture(); p.y = e.clientY; return; }
-			const x = clamp(Math.round(p.from + (p.y - e.clientY) * p.k), p.v.min ?? 0, p.v.max ?? 127);
+			const dy = p.y - e.clientY, dx = e.clientX - p.x;
+			if (p.flick) { Flick.move(e, p); return; }
+			if (!p.g && p.el.dataset.tap === "lock") {	/* up and down the value, sideways another bar */
+				if (Math.abs(dx) >= Math.abs(dy)) { if (Math.abs(dx) >= 14 && this.fingers.length === 1 && Flick.bars() > 1) { p.el.classList.remove("hold2"); Lcd.letGo(); Flick.start(e, p); } return; }
+				if (p.no) return;
+			}
+			if (!p.g) {
+				const side = p.wide && Math.abs(dx) > Math.abs(dy); if (Math.abs(side ? dx : dy) < 5) return;
+				if (side) { p.side = true; p.k = p.v.k || p.wide / p.el.clientWidth; }	/* a line goes with the finger */
+				p.g = (this.fingers.find(q => q.g) || {}).g || mc().gesture(); p.y = e.clientY; p.x = e.clientX; return;
+			}
+			const x = clamp(Math.round(p.from + (p.side ? dx : p.y - e.clientY) * p.k), p.v.min ?? 0, p.v.max ?? 127);
 			if (p.id[0] === "p" && recording() && +p.id.split(".")[1] < 16) { this.write(p, x); return; }	/* a lock moves sound A */
 			if (x === p.last) return;
 			p.last = x; p.v.set(x, p.g);
 			const two = this.fingers.filter(q => q !== p && q.last != null);	/* another finger on another value */
 			say(two.length ? [...two, p].slice(-2).map(q => `${q.v.name} ${q.v.fmt(q.last)}`).join("  ") : `${this.says(p.v, p.id)} ${p.v.fmt(x)}`, true);
-			if (p.id[0] === "k" && U.top === "seq") hear(+p.id.split(".")[1]);
+			if (p.id[0] === "k") Peek.hear(p.id, x);
 		},
 		/* recording: the drag is heard at once and becomes a lock on every step that passes; the sound itself stays */
 		write(p, x) {
@@ -687,10 +726,13 @@ const G = {
 		},
 		up(e, p) {
 			p.el.classList.remove("hold2"); clearInterval(p.every);
+			if (p.flick) { Flick.end(e, p); return; }
+			if (p.no) { if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 14) say(`STEP ${+p.id.split(".")[3] + 1} HAS NO TRIG`); return; }
 			if (p.rec) { D().live(p.rec.t, p.rec.pid, p.from); Lcd.letGo(); return; }
-			if (p.g) { Lcd.letGo(); return; }
-			if (p.el.dataset.tap === "lock") { const [, t, pid, s] = p.id.split(".").map(Number), d = D(); if (p.v.locked) { d.lock(t, pid, s, null); say(`STEP ${s + 1} LOCK OFF`); } else { d.lock(t, pid, s, p.v.get()); say(`${p.v.name} ${p.v.fmt(p.v.get())}`); hear(t); } return; }
+			if (p.g) { Lcd.letGo(); if (p.id[0] === "p" && U.top === "sound") hear(+p.id.split(".")[1] % 24); return; }
+			if (p.el.dataset.tap === "lock") { const [, t, pid, s] = p.id.split(".").map(Number), d = D(); if (p.v.locked) { d.lock(t, pid, s, null); say(`STEP ${s + 1} LOCK OFF`); } else { d.lock(t, pid, s, p.v.get()); say(`${p.v.name} ${p.v.fmt(p.v.get())}`); Peek.hear(p.id, p.v.get()); } return; }
 			if (p.el.dataset.tap === "none") { Lcd.letGo(); return; }
+			if (p.el.dataset.tap === "level") { Lcd.letGo(); if (this.fingers.length) return; const r = p.el.getBoundingClientRect(), x = e.clientX - r.left, [i, t] = [+p.id[0], +p.id.slice(4)]; if (x < 30) Mutes.mark(i, t); else if (x > r.width - 56) Acts.openVal(p.id); else { Tracks.choose(i, t); Acts.page("chan"); } return; }
 			Lcd.letGo(); if (this.fingers.length) return; Acts.openVal(p.id);
 		}
 	},
@@ -699,15 +741,15 @@ const G = {
 		down(e, el) {
 			const c = Pages.curveNow; if (!c || !c.pts.length) return null;
 			const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top - 22) / (r.height - 22) * 100;
-			const pt = c.pts.reduce((a, b) => Math.hypot(b.x - x, (b.y - y) * .5) < Math.hypot(a.x - x, (a.y - y) * .5) ? b : a), vx = pt.kx == null ? null : value(c.ids[pt.kx]), vy = pt.ky == null ? null : value(c.ids[pt.ky]);
-			return { vx, vy, x: e.clientX, y: e.clientY, x0: vx && vx.get(), y0: vy && vy.get(), g: 0 };
+			const pt = c.pts.reduce((a, b) => Math.hypot(b.x - x, (b.y - y) * .5) < Math.hypot(a.x - x, (a.y - y) * .5) ? b : a), vx = pt.kx == null ? null : value(c.ids[pt.kx]), vy = pt.ky == null ? null : value(c.ids[pt.ky]), one = pt.ky != null && pt.kx === pt.ky;	/* one value: sideways and up */
+			return { vx: one ? null : vx, vy, one: one ? 127 / r.width : 0, x: e.clientX, y: e.clientY, x0: vx && vx.get(), y0: vy && vy.get(), g: 0 };
 		},
 		move(e, p) {
 			const dx = e.clientX - p.x, dy = p.y - e.clientY;
 			if (!p.g) { if (Math.hypot(dx, dy) < 5) return; p.g = mc().gesture(); }
 			const t = [];
 			if (p.vx && p.vx !== p.vy) { const v = clamp(Math.round(p.x0 + dx * .5)); p.vx.set(v, p.g); t.push(`${p.vx.name} ${p.vx.fmt(v)}`); }
-			if (p.vy) { const v = clamp(Math.round(p.y0 + dy * .9)); p.vy.set(v, p.g); t.push(`${p.vy.name} ${p.vy.fmt(v)}`); }
+			if (p.vy) { const v = clamp(Math.round(p.y0 + dx * p.one + dy * .9)); p.vy.set(v, p.g); t.push(`${p.vy.name} ${p.vy.fmt(v)}`); }
 			say(t.join("  "), true);
 		},
 		up(e, p) { Lcd.letGo(); if (p.g && U.top === "sound" && !D().playing) hear(S().tr); }
@@ -735,33 +777,51 @@ const G = {
 		},
 		up(e, p) { clearInterval(Touch.xyTimer); const d = D(); if (p.stick) { Stick.set(p.t, 0, 0); return; } if (p.n != null) d.noteOff(p.t, d.mm ? p.n : undefined); if (p.back) { d.live(p.t, p.back[0], p.back[2]); d.live(p.t, p.back[1], p.back[3]); S().xyNow = null; } Lcd.letGo(); paint(); }
 	},
-	/* a step: tap for the tool, hold for all of it; a drag paints */
+	/* a step: tap for the tool; a drag paints. Held, its marks and values stand below, until Done (Pages.tools): a tap then takes
+	   another step there, or gives it the mark that was chosen */
 	step: {
 		down(e, el) {
-			const s = +el.dataset.s, p = { s, el, done: new Set(), y: e.clientY, x: e.clientX };
-			Touch.stepTimer = setTimeout(() => { p.held = true; Acts.openStep(s); }, 380);
+			const s = +el.dataset.s, p = { s, el, done: new Set(), y: e.clientY, x: e.clientX, at: performance.now() }, d = D();
+			/* seen and heard when the finger lands; the pattern gets it when it goes, for a held step only opens its tools */
+			el.classList.add("pr");
+			if (S().hold < 0 && s < d.len && !d.marks(S().tr).trig.has(s)) { p.lit = true; el.classList.add("on"); hear(S().tr, true); }
+			Touch.stepTimer = setTimeout(() => { p.held = true; this.dark(p); if (s < D().len) { const q = S(); q.hold = s; q.also = []; q.told = true; U.grip = null; paint(); say(`STEP ${s + 1}. TAP MORE STEPS TO ADD THEM`); } }, 380);
 			return p;
 		},
 		move(e, p) {
 			if (p.held) return;
+			if (p.flick) { Flick.move(e, p); return; }
+			/* sideways at once: another bar. After a rest, slowly, or up and down: the steps on the way */
+			if (!p.g && Flick.bars() > 1 && performance.now() - p.at < 220) {
+				const x = Math.abs(e.clientX - p.x), y = Math.abs(e.clientY - p.y); if (Math.max(x, y) < 14) return;
+				if (x > y) { clearTimeout(Touch.stepTimer); this.dark(p); if (p.lit) hushed(S().tr); Flick.start(e, p); return; }
+			}
 			const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest("[data-g=step]");
 			if (!b || (b === p.el && !p.g)) return;
 			clearTimeout(Touch.stepTimer);
 			if (!p.g) { p.g = mc().gesture(); this.apply(p, p.s); }
 			this.apply(p, +b.dataset.s);
 		},
+		dark(p) { p.el.classList.remove("pr"); if (p.lit) p.el.classList.remove("on"); },
 		apply(p, s) {
 			if (p.done.has(s) || s >= D().len) return;
 			p.done.add(s);
-			const t = S().tr, kind = S().tool, d = D();
-			if (p.on == null) { p.g = p.g || mc().gesture(); p.on = toggleMark(kind, t, s, p.g); if (p.on && kind === "trig") hear(t); say(StepWords.one(kind, s, p.on)); }
+			const t = S().tr, kind = "trig", d = D();
+			if (S().hold >= 0) { this.choose(p, s); return; }
+			if (p.on == null) { p.g = p.g || mc().gesture(); p.on = toggleMark(kind, t, s, p.g); if (p.on && !p.lit) hear(t); say(StepWords.one(kind, s, p.on)); }
 			else { if (d.marks(t)[kind].has(s) !== p.on) d.mark(kind, t, s, p.on, p.g); say(StepWords.many(kind, p.done.size, p.on), true); }
 		},
-		up(e, p) { clearTimeout(Touch.stepTimer); if (p.held) return; if (!p.g) this.apply(p, p.s); Lcd.letGo(); }
+		up(e, p) { const s = S(); clearTimeout(Touch.stepTimer); p.el.classList.remove("pr"); if (p.held) return; if (p.flick) { Flick.end(e, p); return; } if (!p.g) this.apply(p, p.s); if (s.hold >= 0) return; Lcd.letGo(); if (p.on && !s.told && D().marks(s.tr).trig.size >= 3) { s.told = true; setTimeout(() => say("HOLD A STEP: ACCENT, VALUES"), 700); } },
+		/* while a step is held in the row below, a tap on another one adds it to the choice, or takes it out */
+		choose(p, s) {
+			const q = S(), d = D(), l = [q.hold, ...q.also], in1 = l.includes(s); if (p.on == null) p.on = !in1; if (p.on === in1) return;
+			if (p.on) { if (!d.marks(q.tr).trig.has(s)) { d.mark("trig", q.tr, s, true, p.g || mc().gesture()); hear(q.tr); } l.push(s); } else l.splice(l.indexOf(s), 1);
+			q.hold = l.length ? l[0] : -1; q.also = l.slice(1); paint(); say(!l.length ? "" : l.length === 1 ? `STEP ${l[0] + 1}` : `${l.length} STEPS`);
+		}
 	},
-	/* the Machinedrum's whole pattern, held sideways: a tap or a drag along a track; up and down the list moves */
+	/* the whole pattern, held sideways, all tracks: a tap or a drag along a track; up and down the list moves */
 	cell: {
-		down(e, el) { const [t, s] = el.dataset.v.split(".").map(Number); return { t, s, x: e.clientX, el, done: new Set() }; },
+		down(e, el) { const [i, t, s] = el.dataset.v.split(".").map(Number); if (U.mach !== i) { quiet(); U.mach = i; } return { t, s, x: e.clientX, el, done: new Set() }; },
 		move(e, p) {
 			if (!p.g && Math.abs(e.clientX - p.x) < 8) return;
 			const row = p.el.parentElement.getBoundingClientRect(), n = Math.min(15, Math.max(0, Math.floor((e.clientX - row.left) / row.width * 16)));
@@ -770,9 +830,9 @@ const G = {
 		},
 		apply(p, s) {
 			const d = D(); if (p.done.has(s) || s >= d.len) return; p.done.add(s);
-			if (!p.g) { p.g = mc().gesture(); p.on = !d.marks(p.t).trig.has(s); if (S().tr !== p.t) { S().tr = p.t; S().sel = S().lane = S().at = -1; } if (p.on) hear(p.t); }
-			if (d.marks(p.t).trig.has(s) !== p.on) d.mark("trig", p.t, s, p.on, p.g);
-			say(`${d.machine(p.t)}  ${p.done.size > 1 ? StepWords.many("trig", p.done.size, p.on) : StepWords.one("trig", s, p.on)}`, true);
+			if (!p.g) { p.g = mc().gesture(); p.on = !d.marks(p.t).trig.has(s); this.n = 12 * (S().oct + 1) + S().root; if (S().tr !== p.t) { S().tr = p.t; S().sel = S().lane = S().at = -1; } if (p.on) hear(p.t); }
+			if (d.marks(p.t).trig.has(s) !== p.on) { if (d.mm) d.setStep(p.t, s, p.on ? { n: [this.n], a: true, f: true, l: true } : null, p.g); else d.mark("trig", p.t, s, p.on, p.g); }
+			say(`${d.title(p.t).toUpperCase()}  ${p.done.size > 1 ? StepWords.many("trig", p.done.size, p.on) : StepWords.one("trig", s, p.on)}`, true);
 		},
 		up(e, p) { if (!p.g) this.apply(p, p.s); Lcd.letGo(); paint(); }
 	},
@@ -785,7 +845,7 @@ const G = {
 			return { q, el, x: e.clientX, y: e.clientY, end: r.right - e.clientX < Math.min(18, r.width * .4), to: { ...q } };
 		},
 		move(e, p) {
-			const d = D(), dx = Math.round((e.clientX - p.x) / 30), dy = Math.round((p.y - e.clientY) / 28), q = p.q, was = p.to.n;
+			const d = D(), dx = Math.round((e.clientX - p.x) / Pages.SW), dy = Math.round((p.y - e.clientY) / 28), q = p.q, was = p.to.n;
 			p.to = p.end ? { ...q, len: clamp(q.len + dx, 1, d.len - q.s) } : { ...q, s: clamp(q.s + dx, 0, d.len - 1), n: clamp(q.n + dy, 12, 119) };
 			p.moved = p.moved || dx || dy;
 			if (p.to.n !== was) hearNote(S().tr, p.to.n);
@@ -812,39 +872,99 @@ const Stick = {
 };
 /* the track once, to hear a change while nothing plays */
 let heardAt = 0;
-function hear(t) { const d = D(); if (d.playing || performance.now() - heardAt < 90) return; heardAt = performance.now(); const n = 12 * (S().oct + 1) + S().root; setTimeout(() => { d.noteOn(t, .85, n); if (d.mm) setTimeout(() => d.noteOff(t, n), 180); }, 25); }
+/* now: nothing is on its way to the machine that this note should have */
+function hear(t, now) {
+	const d = D(); if (d.playing || performance.now() - heardAt < 90) return;
+	heardAt = performance.now(); const n = 12 * (S().oct + 1) + S().root, go = () => { d.noteOn(t, .85, n); if (d.mm) setTimeout(() => d.noteOff(t, n), 180); };
+	if (now) go(); else setTimeout(go, 25);
+}
+/* one step as the pattern will play it, with all its locks, while nothing plays: the values go with the hit (MdOwnHit, MmOwn::Hit),
+   the track keeps its own. v: the value under the finger, which the pattern may not have yet */
+const Peek = {
+	late: 0,
+	hear(id, v) {
+		const [, t, pid, s] = id.split(".").map(Number), d = D(); clearTimeout(this.late);
+		if (d.playing || t > 15) { hear(t); return; }
+		if (performance.now() - heardAt < 90) { const m = U.mach; this.late = setTimeout(() => { if (U.mach === m) this.hear(id, v); }, 95); return; }	/* the last value of a drag is always heard */
+		const at = new Map([...d.locks(t)].filter(([, l]) => l.has(s)).map(([p, l]) => [p, l.get(s)])); at.set(pid, v);
+		mc().midi(0xf0, 0x7d, 0x4d, ...(d.mm ? [0x4d, 12, t < 6 ? t : t + 6, ...[...at].flatMap(([p, x]) => [p >> 3, p & 7, x])] : [0x44, 2, t, ...[...at].flat()]), 0xf7);
+		hear(t, true);
+	}
+};
 function hearNote(t, n) { const d = D(); if (d.playing) return; d.noteOn(t, .85, n); setTimeout(() => d.noteOff(t, n), 180); }
 const noteName = n => (isFlat(S().root, S().scale) ? NOTE_FLAT : NOTE)[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+
+/* a swipe over the steps or the locks: the grid goes with the finger, then the next 16 steps come, or the ones before. It ends at the last bar */
+const Flick = {
+	bars: () => U.top === "seq" && !U.page && !landscape() ? Math.ceil(D().len / 16) : 0,
+	grid: () => $("#page .g4x4"),
+	to: dx => { const b = S().bar + (dx < 0 ? 1 : -1); return b >= 0 && b < Flick.bars() ? b : -1; },
+	start(e, p) { p.flick = true; this.move(e, p); },
+	move(e, p) { const g = this.grid(), dx = e.clientX - p.x; if (g) g.style.transform = `translateX(${(dx * (this.to(dx) < 0 ? .12 : .4)).toFixed(1)}px)`; },
+	end(e, p, cancelled) {
+		const g = this.grid(), dx = e.clientX - p.x, b = cancelled || Math.abs(dx) < 36 ? -1 : this.to(dx), was = g ? g.style.transform : ""; if (g) g.style.transform = "";
+		const go = (a, o) => { const x = this.grid(); if (x && x.animate && !calm()) x.animate([{ transform: a, opacity: o }, { transform: "none", opacity: 1 }], { duration: 220, easing: "cubic-bezier(.2,.85,.25,1)" }); };
+		if (b < 0) { go(was || "none", 1); return; }
+		Acts.bar(b); paintNow(); go(`translateX(${dx < 0 ? 90 : -90}px)`, .2); say(`STEPS ${b * 16 + 1} TO ${Math.min(D().len, b * 16 + 16)}`);
+	}
+};
+/* a hit that turned out to be a swipe ends: the same track again, without volume. Drums only */
+function hushed(t) { if (D().playing) return; mc().midi(0xf0, 0x7d, 0x4d, 0x44, 2, t, 17, 0, 0xf7); D().noteOn(t, .01, 60); }
 
 /* a swipe where no gesture lives: the title changes the track, the display the pattern, an inner page goes back. The page itself never moves with the finger */
 const Swipe = {
 	p: null,
 	down(e) {
 		const c = q => e.target.closest && e.target.closest(q);
-		this.p = U.sheet || U.menu || U.tabs || c("[data-g],.hs,.roll") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, row: c("[data-row]"), zone: c("#lcd") ? "lcd" : c("#top") ? "top" : c("[data-bank]") ? "bank" : "page" };
+		this.p = U.sheet || U.menu || c("[data-g],.hs,.roll") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, row: c("[data-row]"), zone: c("[data-bank]") ? "bank" : c("#page .g4x4") ? "grid" : c("#lcd") ? "lcd" : c("#top") ? "top" : "page" };
 	},
 	move(e) {
 		const p = this.p; if (!p || e.pointerId !== p.id) return;
 		const dx = e.clientX - p.x, dy = e.clientY - p.y;
-		if (!p.on) { if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { this.p = null; return; } if (Math.abs(dx) < 12) return; p.on = true; }
+		if (!p.on) { if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { this.p = null; return; } if (Math.abs(dx) < 12) return; p.on = true; if (p.zone === "grid" && Flick.bars() > 1) Flick.start(e, p); }
+		if (p.flick) { Flick.move(e, p); return; }
 		if (p.row) { const li = p.row.querySelector(".li"); if (li) { li.style.transition = "none"; li.style.transform = `translateX(${clamp(dx + (U.swiped === p.row.dataset.row ? -88 : 0), -96, 0)}px)`; } }
 	},
 	up(e, cancelled) {
 		const p = this.p; this.p = null;
 		if (!p || !p.on) return;
 		blockClick();
+		if (p.flick) { Flick.end(e, p, cancelled); return; }
 		const dx = e.clientX - p.x, far = Math.abs(dx) > 44 && !cancelled, dir = dx < 0 ? 1 : -1;
 		if (p.row) { const li = p.row.querySelector(".li"); U.swiped = far ? dir > 0 ? p.row.dataset.row : "" : U.swiped; if (li) { li.style.transition = ""; li.style.transform = ""; } shown.delete("#page"); paint(); return; }
 		if (!far || landscape()) return;
 		if (p.zone === "lcd") { selectPattern(clamp(D().pat + dir, 0, 127)); return; }
-		if (p.zone === "top") { if (U.page && Pages.steps1(U.page)) nextTrack(dir); return; }
+		if (p.zone === "top") { if (U.page ? U.page === "chan" : ["seq", "sound"].includes(U.top)) nextTrack(dir); return; }
 		if (U.page) { if (dir < 0) go(UP[U.page]); return; }
 		if (p.zone === "bank") { S().bank = (Pages.bank() + dir + 8) % 8; paintNow(); move(dir > 0 ? "left" : "right"); return; }
 	}
 };
+/* one rule for the app: a held track, bar or pattern has its tools in the row under the grid (a held step has its own, G.step) */
+const Grip = {
+	p: null,
+	down(e) {
+		const el = !U.sheet && !U.menu && e.target.closest && e.target.closest("[data-hold]"); clearTimeout(this.timer); this.p = null; if (!el) return;
+		this.p = { x: e.clientX, y: e.clientY, id: e.pointerId };
+		this.timer = setTimeout(() => { Swipe.p = null; this.p.done = true; this.take(el.dataset.hold, el.dataset.v); }, 400);
+	},
+	move(e) { const p = this.p; if (p && p.id === e.pointerId && !p.done && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 9) { clearTimeout(this.timer); this.p = null; } },
+	up() { clearTimeout(this.timer); if (this.p && this.p.done) blockClick(); this.p = null; },
+	take(kind, v) {
+		if (kind === "track") { const [i, t] = v.split(".").map(Number); Tracks.choose(i, t); say(Tracks.name(i, t).toUpperCase()); }
+		else if (kind === "bar") { U.allTracks = false; Acts.bar(v); say(`BAR ${+v + 1} OF ${Tracks.name(U.mach, S().tr).toUpperCase()}`); }
+		else say(`PATTERN ${patName(+v)}`);
+		S().hold = -1; S().also = []; S().note = null; U.grip = { kind, v }; paint();
+	},
+	html() {
+		const g = U.grip, k = (a, n, on, c = "") => btn(a, g.kind === "pattern" ? g.v : "", n, "q " + c + (on ? "lit" : ""), "", on == null ? "" : `aria-pressed="${!!on}"`); if (!g) return "";
+		const key = U.mach + "." + S().tr, rest = g.kind === "track" ? k("mute", "Mute", Mutes.muted(U.mach, S().tr)) + k("gripSolo", "Solo", Mutes.solo.has(key)) + k("copyTrack", "Copy") + k("pasteTrack", "Paste") + k("clearTrack", "Clear")
+			: g.kind === "bar" ? k("stCopy", "Copy") + k("stPaste", "Paste") + k("stNext", "Repeat") + k("stClear", "Clear") : k("copyPat", "Copy") + k("pastePat", "Paste") + k("clearPat", "Clear");
+		return `<div class="rw fix tl">${rest}${btn("gripDone", "", "Done", "q ink")}</div>`;
+	}
+};
 function nextTrack(dir) {
-	const d = D(), s = S();
-	go(U.page, { tr: (s.tr + dir + d.tracks) % d.tracks, sel: -1, lane: -1, at: -1, note: null, trail: [] }, dir > 0 ? "left" : "right");
+	const [i, t] = Tracks.next(dir); Tracks.choose(i, t);
+	go(U.page, { sel: -1, lane: -1, at: -1, note: null, trail: [] }, dir > 0 ? "left" : "right");
 }
 function selectPattern(p, now) { return Sync.pattern(p, false, now).then(ok => { if (ok && (!now || Sync.songOff)) Sync.news(p); return ok; }); }
 const Undos = i => models[i].M.history ? models[i].M.history.undoCount : 0;
@@ -900,7 +1020,16 @@ function still() {
 	document.addEventListener("focusout", () => setTimeout(() => scrollTo(0, 0), 60));
 }
 
+/* keys that act when the finger lands, as an instrument's do. The others wait for the finger to go: what loses something, what opens a
+   sheet, what has another meaning when it is held, and everything in a list that can be scrolled from there */
+const QUICK = new Set(["track", "play", "rec", "top", "view", "songTab", "mixTab", "bar", "sec", "soundTab"]);
+function quickKey(e) {
+	const el = e.target.closest && e.target.closest("[data-a]"); if (!el || !QUICK.has(el.dataset.a) || el.disabled || e.button) return null;
+	for (let b = el.closest(".hs,.scroll"); b; b = b.parentElement && b.parentElement.closest(".hs,.scroll")) if (b.classList.contains("hs") ? b.scrollWidth > b.clientWidth + 1 : b.scrollHeight > b.clientHeight + 1) return null;
+	return el;
+}
 function pointers() {
+	let acted = false;	/* the click that this touch leaves behind has been answered */
 	const app = $("#app"), by = Touch.by;
 	const pads = new Set(["pads", "grid", "mute"]);
 	app.addEventListener("pointerdown", e => {
@@ -908,7 +1037,9 @@ function pointers() {
 		at.x = e.clientX; at.y = e.clientY;
 		const el = e.target.closest && e.target.closest("[data-g]");
 		mine = !!el;
-		Swipe.down(e);
+		Swipe.down(e); Grip.down(e);
+		const key = el ? null : quickKey(e); acted = !!key;
+		if (key) { Acts[key.dataset.a](key.dataset.v, key, e); return; }
 		if (!el || (e.pointerType === "mouse" && e.button)) return;
 		const kind = el.dataset.g, g = G[kind];
 		if (!pads.has(kind) && [...by.values()].some(q => !pads.has(q.kind) && !(kind === "val" && q.kind === "val"))) return;	/* several values, else one thing at a time */
@@ -921,17 +1052,18 @@ function pointers() {
 	app.addEventListener("pointermove", e => {
 		const q = by.get(e.pointerId);
 		if (q) { q.g.move(e, q.p, q.el); return; }
-		Swipe.move(e);
+		Swipe.move(e); Grip.move(e);
 	});
 	const end = cancelled => e => {
 		const q = by.get(e.pointerId);
-		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy" && q.kind !== "erase" && q.kind !== "mute") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); clearInterval(q.p.every); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
-		Swipe.up(e, cancelled);
+		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy" && q.kind !== "erase" && q.kind !== "mute") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); if (q.kind === "step") q.g.dark(q.p); if (q.p.flick) Flick.end(e, q.p, true); clearInterval(q.p.every); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
+		Grip.up(); Swipe.up(e, cancelled);
 	};
 	app.addEventListener("pointerup", end(false));
 	app.addEventListener("pointercancel", end(true));
 	app.addEventListener("click", e => {
 		const el = e.target.closest("[data-a]");
+		if (e.detail && acted) { acted = false; return; }
 		if (el && e.detail && (mine || performance.now() < blocked)) return;
 		if (el) { Acts[el.dataset.a](el.dataset.v, el, e); return; }
 		/* a keyboard or VoiceOver press on something that is dragged */

@@ -17,7 +17,7 @@ const Sounds = {
 		const d = D(), t = S().tr, w = this.now;
 		if (w && w.mach === U.mach && w.t === t && w.k === d.kit) return w;
 		const name = d.machine(t), all = this.list, own = all.find(x => x.machine === name), icon = d.icon(t), like = this.KINDS[U.mach].find(([k, , m]) => ICONS[d.mm ? "mm" : "md"](m) === icon && all.some(x => x.kind === k));
-		this.kind[U.mach] = own ? own.kind : like ? like[0] : this.kind[U.mach] || (all[0] || {}).kind;
+		this.kind[U.mach] = !U.mach && /^ROM-/.test(name) ? "sample" : own ? own.kind : like ? like[0] : this.kind[U.mach] || (all[0] || {}).kind;
 		const x = d.K.tracks[t];
 		return this.now = { mach: U.mach, t, k: d.kit, g: mc().gesture(), steps: Undos(U.mach), name, n: this.present(t), tried: false, lfo: d.mm ? null : { ...x.lfo }, values: Array.from({ length: d.mm ? 56 : 24 }, (_, p) => [t, p, d.val(t, p)]).filter(x => Number.isInteger(x[2])) };
 	},
@@ -57,23 +57,26 @@ const Sounds = {
 		}
 		Acts.close(); this.hear(w.t); say(`${w.name} IS BACK`);
 	},
+	/* Samples: a new one from the microphone, then those in the sampler, then the finished sounds */
+	own(t) { const cur = D().machine(t); return btn("mic", t, `<span><b>Record a sample</b><i>Microphone or sound file</i></span><i class="recd"></i>`, "snd") + Mic.slots().map((x, n) => { if (x.empty) return ""; const on = cur === "ROM-" + String(n + 1).padStart(2, "0"); return btn("sampleOn", n, `<span><b>${esc(x.name || "Sample " + (n + 1))}</b><i>Slot ${n + 1}, ${(x.length / Math.max(1, x.rate)).toFixed(2)} s</i></span>${on ? ico(K.vol, 22) : ""}`, "snd" + (on ? " on" : ""), "", `aria-pressed="${on}"`); }).join(""); },
 	html() {
 		if (Layers.there()) return Layers.sheet();	/* the Monomachine on our own engine */
 		const d = D(), w = this.session(), i = U.mach, all = this.list, sounds = this.tab === "sounds" && all.length, cur = d.machine(w.t);
 		let body;
 		if (sounds) {
-			const kinds = this.KINDS[i].filter(([k]) => all.some(x => x.kind === k));
-			body = `<div class="hs row fix" style="gap:6px" data-at="on" data-k="kinds${i}.${w.t}">${kinds.map(([k, n, m]) => btn("soundKind", k, ico(ICONS[d.mm ? "mm" : "md"](m), 22, 1.5, 24) + n, "chip" + (this.kind[i] === k ? " on" : ""), "", `aria-pressed="${this.kind[i] === k}"`)).join("")}</div><div class="fill scroll snds" data-at="on" data-k="s${i}${this.kind[i]}.${w.t}">${all.map((x, n) => x.kind !== this.kind[i] ? "" : btn("sound", n, `<span><b>${esc(x.name)}</b><i>${esc(x.from)}</i></span>${w.n === n ? ico(K.vol, 22) : ""}`, "snd" + (w.n === n ? " on" : ""), "", `aria-pressed="${w.n === n}"`)).join("")}</div>`;
+			const kinds = this.KINDS[i].filter(([k]) => all.some(x => x.kind === k) || !i && k === "sample");
+			body = `<div class="hs row fix" style="gap:6px" data-at="on" data-k="kinds${i}.${w.t}">${kinds.map(([k, n, m]) => btn("soundKind", k, ico(ICONS[d.mm ? "mm" : "md"](m), 22, 1.5, 24) + n, "chip" + (this.kind[i] === k ? " on" : ""), "", `aria-pressed="${this.kind[i] === k}"`)).join("")}</div><div class="fill scroll snds" data-at="on" data-k="s${i}${this.kind[i]}.${w.t}">${!i && this.kind[i] === "sample" ? this.own(w.t) : ""}${all.map((x, n) => x.kind !== this.kind[i] ? "" : btn("sound", n, `<span><b>${esc(x.name)}</b><i>${esc(x.from)}</i></span>${w.n === n ? ico(K.vol, 22) : ""}`, "snd" + (w.n === n ? " on" : ""), "", `aria-pressed="${w.n === n}"`)).join("")}</div>`;
 		} else {
 			const fam = new Map();
 			for (const m of d.d.catalogue.machines) if (!(m.own && w.t < 6) && (d.mm || !m.os || m.os === "1.63" || d.K.firmware.format.version >= 64) && !["INP", "MID"].includes(m.family)) { if (!fam.has(m.family)) fam.set(m.family, []); fam.get(m.family).push(m); }
 			body = `<div class="fill scroll" data-at="on" data-k="m${i}">${[...fam].map(([f, l]) => `<h3 style="margin:10px 0 6px">${this.FAMILIES[f] || this.FAMILIES[f.replace("+", "")] || f}</h3><div class="g4" style="grid-template-columns:repeat(3,minmax(0,1fr))">${l.map(m => { const n = m.machine || m.name; return btn("setMachine", (d.mm ? m.id : m.model) + "/" + n, ico(ICONS[d.mm ? "mm" : "md"](n), 20, 1.6, 24) + (d.mm ? this.words(n) : esc(n.replace(/^(TRX|EFM|E12|GND|CTR|P-I|NFX)[-+]/, ""))), "op" + (n === cur ? " on" : ""), n); }).join("")}</div>`).join("")}</div>`;
 		}
-		return `<div class="sheet drw bt sn" role="dialog" aria-label="Sounds for track ${w.t + 1}" data-k="machine"><div class="row fix" style="gap:8px"><div class="fill">${all.length ? seg("soundTab", [["sounds", "Sounds"], ["machines", "Machines"]], sounds ? "sounds" : "machines") : `<h2>Machines</h2>`}</div>${btn("close", "", ico(K.drop, 22, 2), "x c", "Close")}</div>${body}<div class="keys fix">${btn("soundBack", "", ico(K.undo, 18) + "Put back", "op", "", w.tried ? "" : "disabled")}${btn("soundMix", "", ico(K.dice, 18) + "Randomise", "op")}${btn("close", "", ico(K.ok, 18, 2) + "Keep", "op on")}</div></div>`;
+		return `<div class="sheet drw bt sn" role="dialog" aria-label="Sounds for ${esc(d.title(w.t))}" data-k="machine"><div class="row fix" style="gap:8px"><div class="fill">${all.length ? seg("soundTab", [["sounds", "Sounds"], ["machines", "Machines"]], sounds ? "sounds" : "machines") : `<h2>Machines</h2>`}</div></div>${body}<div class="keys fix">${btn("soundBack", "", ico(K.undo, 18) + "Put back", "op", "", w.tried ? "" : "disabled")}${btn("soundMix", "", ico(K.dice, 18) + "Randomise", "op")}${btn("close", "", ico(K.ok, 18, 2) + "Done", "op on")}</div></div>`;
 	}
 };
 Object.assign(Acts, {
 	soundTab(v) { Sounds.tab = v; paint(); }, soundKind(v) { Sounds.kind[U.mach] = v; paint(); }, soundBack() { return Layers.there() ? Layers.back() : Sounds.back(); },
+	async sampleOn(v) { const w = Sounds.session(), n = "ROM-" + String(+v + 1).padStart(2, "0"); if (!await Acts.plain(w.t, n, Acts.PLAIN, w.g) || Sounds.now !== w) return; w.tried = true; w.n = -1; S().sel = S().lane = -1; Sounds.hear(w.t); say(D().title(w.t)); paint(); },
 	sound(v) { const x = Sounds.list[+v]; if (x) return Sounds.put({ op: "soundPut", n: +v }, +v, x.name.toUpperCase()); },
 	setMachine(v) { const [id, n] = v.split("/"); return Sounds.put({ op: "machine", model: +id }, -1, Sounds.was(n)); },
 	soundMix() { const d = D(), t = S().tr; return Sounds.put({ op: "params", values: d.places(t, "syn").filter(p => p >= 0 && !["VOL", "PAN", "LEV"].includes(d.name(t, p))).map(p => { const v = Math.floor(Math.random() * 128); return d.mm ? [t, p >> 3, p & 7, v] : [t, p, v]; }) }, 0, "RANDOMISED"); }
