@@ -10,6 +10,7 @@ internet. Nothing here is published by a script; putting it on a site is a separ
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
     node scripts/mdmm-web-sampler-test.cjs       # the Sampler page's PLAY by its sound, and its layout: under two minutes
     node scripts/mdmm-web-sampler-page-test.cjs  # the Sampler page by hand: every key, drag and drop: under two minutes
+    node scripts/mdmm-web-steps-test.cjs         # one Undo, In the beat, Erase what no kit plays: under a minute
     node scripts/mdmm-web-library-test.cjs       # its library: files, folders, search, trim, favourites, the copy, a reload: about a minute
     node scripts/mdmm-web-mic-test.cjs           # Record on the Sampler page, with a pretended microphone: under a minute
     node scripts/mdmm-web-wav-test.mjs           # Export as WAV, in node: under a minute
