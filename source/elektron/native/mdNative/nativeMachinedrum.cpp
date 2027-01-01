@@ -324,6 +324,11 @@ namespace mdNative
 			setSolo(*solo);
 			return;
 		}
+		if(auto hit = ed::mdOwnHitFrom(_m))
+		{
+			m_hitValues[hit->track] = std::move(hit->values);
+			return;
+		}
 		if(_m.size() < 8 || _m[1] != 0x00 || _m[2] != 0x20 || _m[3] != 0x3c || _m[4] != 0x02)
 			return;
 		if(ed::mdDumpCommand(_m))
@@ -1292,6 +1297,7 @@ namespace mdNative
 	{
 		if(!m_playing)
 			return;
+		m_stepValues = ~uint32_t{0};
 		const auto loads = m_session->engine().kitLoadCount();
 		if(loads != m_kitLoads)
 		{
@@ -1523,6 +1529,28 @@ namespace mdNative
 		fna::Event e;
 		e.frame = m_session->currentFrame();
 		e.track = static_cast<uint8_t>(_track);
+		// the last step's locks hold until the next trig: after STOP that is this one, and it has the track's own values
+		auto& values = m_hitValues[_track];
+		if(!values.empty() || (!m_playing && ((m_stepValues >> _track) & 1)))
+		{
+			m_stepValues &= ~(uint32_t{1} << _track);
+			e.type = fna::Event::Type::ResetTrackParameters;
+			m_session->submit(e);
+			e.type = fna::Event::Type::SetParameterLock;
+			for(const auto& [param, value] : values)
+			{
+				bool known = false;
+				e.parameter = param < Kit::g_paramsPerTrack ? lockOf(m_kit.models[_track], param, known) : fna::LockParameter{};
+				e.value = value;
+				if(known)
+					m_session->submit(e);
+				m_stepValues |= uint32_t{1} << _track;
+			}
+			values.clear();
+			e.type = fna::Event::Type::Trigger;
+			e.parameter = {};
+			e.value = {};
+		}
 		e.velocity = static_cast<float>(_velocity) / 127.0f;
 		m_session->submit(e);
 		if(m_recording && m_playing)

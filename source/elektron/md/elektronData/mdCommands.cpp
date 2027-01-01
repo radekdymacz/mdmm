@@ -173,6 +173,29 @@ namespace elektronData
 		return MdOwnSolo{_m[5] != 0, mask(6), mask(9)};
 	}
 
+	std::vector<uint8_t> mdOwnHit(const MdOwnHit& _hit)
+	{
+		std::vector<uint8_t> m{0xf0, 0x7d, 'M', 'D', 2, static_cast<uint8_t>(_hit.track & 0x0f)};
+		for(const auto& [param, value] : _hit.values)
+		{
+			m.push_back(param & 0x7f);
+			m.push_back(value & 0x7f);
+		}
+		m.push_back(0xf7);
+		return m;
+	}
+
+	std::optional<MdOwnHit> mdOwnHitFrom(const std::vector<uint8_t>& _m)
+	{
+		if(_m.size() < 7 || _m.size() % 2 == 0 || _m[0] != 0xf0 || _m[1] != 0x7d || _m[2] != 'M' || _m[3] != 'D' || _m[4] != 2 || _m[5] > 15 || _m.back() != 0xf7)
+			return std::nullopt;
+		MdOwnHit hit;
+		hit.track = _m[5];
+		for(size_t i = 6; i + 2 < _m.size(); i += 2)
+			hit.values.emplace_back(_m[i], _m[i + 1]);
+		return hit;
+	}
+
 	std::vector<uint8_t> mdSetMuteGroup(const uint8_t _track, const uint8_t _target)
 	{
 		return command(g_muteGroupId, {static_cast<uint8_t>(_track & 0x0f), _target});

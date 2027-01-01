@@ -906,7 +906,9 @@ namespace fna
             unsigned(event.type) <= unsigned(Event::Type::NoteOff) &&
             (event.type != Event::Type::SetParameterLock ||
              (isLockParameter(event.parameter) && (unsigned(event.parameter) <= unsigned(LockParameter::MdGndRampDecay) ||
-               rawGndLockSlotIndex(event.parameter) >= 4) &&
+               rawGndLockSlotIndex(event.parameter) >= 4 ||
+               (event.parameter >= LockParameter::MdLfoSpeed && event.parameter <= LockParameter::MdLfoMix) ||
+               (event.parameter >= LockParameter::MmPageLockFirst && event.parameter <= LockParameter::MmPageLockLast)) &&
               (!isRawGndLockParameter(event.parameter) || validRawGndKnobValue(event.value)))) &&
             std::isfinite(event.velocity) && std::isfinite(event.value) && std::isfinite(event.semitones);
     }
