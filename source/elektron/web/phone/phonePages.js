@@ -325,7 +325,6 @@ const Acts = {
 	play() {
 		const on = !(D().playing || Time.counting), s = S(), l = s.chain;
 		/* Play plays what is on the screen: the song on its page, elsewhere the pattern */
-		if (on && U.sheet === "styles" && Parts.now) { Parts.hear(Parts.now.part); return; }
 		if (on && Song.shown && Song.count) { Song.go(); return; }
 		if (on && D().songMode) { Beats.noSong().then(ok => { if (ok) Acts.play(); }); return; }
 		if (on && l && l.length > 1) { Acts.chain(); return; }

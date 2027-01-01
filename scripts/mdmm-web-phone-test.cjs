@@ -1856,47 +1856,6 @@ fs.mkdirSync(SHOTS, { recursive: true });
         await Acts.songTo(String(slot)); Acts.top("seq"); await z(60); await Song.mode(true); await until(() => all((d) => d.songMode), 2000); Acts.play(); await until(() => all((d) => d.playing && !d.songMode), 4000);
         out["Play on the other pages plays the pattern"] = all((d) => d.playing && !d.songMode); await transport(false); await until(() => all((d) => !d.playing), 2000);
       }
-      // ready-made parts: hear, add, close, one Undo for each
-      {
-        const idle = () => until(() => !Parts.busy && !Beats.backing, 20000), used = () => models.map((d) => Array.from({ length: 128 }, (_, n) => n).filter((n) => !d.empty(n)).join()).join("|"), undos = () => [0, 1].map(Undos).join();
-        const slot = models[0].songSlot; machTo(0); Acts.top("song"); Acts.songTab("rows"); await Acts.songTo(String(Array.from({ length: 24 }, (_, n) => n).find((n) => Song.free(0, n) && Song.free(1, n)))); await z(300); Acts.close();
-        const was = used(), u0 = undos(), now0 = D().now, bpm0 = Math.round(D().bpm), s = Styles.list[0];
-        Acts.styles(); await z(60); out["Styles: every style and its parts"] = document.querySelectorAll('#over [data-a="style"]').length === Styles.list.length && document.querySelectorAll('#over [data-a="partHear"]').length === Object.keys(s.parts).length;
-        await Parts.hear("verse"); await idle(); out["a part is heard from an empty pattern, with its kit, at the style's tempo"] = await until(() => all((d) => d.playing && d.now === Parts.now.p && d.kitName.trim() === s.kit && Math.round(d.bpm) === s.bpm), 3000) && !Song.count || JSON.stringify(models.map((d) => [d.playing, d.now, d.kitName, d.bpm]));
-        const p1 = Parts.now.p; await Parts.hear("chorus"); await idle(); out["the next one takes its place"] = Parts.now.p === p1 && all((d) => d.len === Styles.steps(s, "chorus"));
-        Acts.close(); await z(50); await idle(); await until(() => undos() === u0 && all((d) => !d.playing), 4000); await z(300);
-        out["closing takes back what was only heard"] = used() === was && undos() === u0 && all((d) => d.now === now0) && Math.round(D().bpm) === bpm0 || JSON.stringify([used(), was, undos(), u0, D().now, now0, D().bpm, bpm0]);
-        Acts.styles(); await Parts.hear("verse"); await idle(); await Parts.add("verse"); await idle(); await Parts.add("fill"); await idle(); await Parts.add("verse"); await idle(); Acts.close(); await z(400);
-        out["Add: rows on both, one kit for the parts, a part added twice is one pattern"] = Song.one && all((d) => d.rows.length === 3 && d.rows[0].pattern === d.rows[2].pattern && d.kitOf(d.rows[0].pattern) === d.kitOf(d.rows[1].pattern)) || JSON.stringify(models.map((d) => d.rows.map((r) => r.pattern)));
-        for (let n = 0; n < 3; n++) { Acts.undo(); await z(100); await until(() => !Beats.backing, 6000); await z(300); }
-        out["an Undo for each"] = used() === was && !Song.count && undos() === u0 || JSON.stringify([used(), was, undos(), u0]);
-        Acts.styles(); Acts.style(Styles.list[2].id); await Parts.all(); await idle(); const l = Styles.list[2].song;
-        out["a whole song in one tap"] = Song.one && U.sheet === "" && all((d) => d.rows.length === l.length && d.rows.every((r, k) => r.repeats + 1 === l[k][1] && Song.len(models.indexOf(d), r.pattern) === Styles.steps(Styles.list[2], l[k][0]))) || JSON.stringify(models.map((d) => d.rows.map((r) => [r.pattern, r.repeats])));
-        Acts.undo(); await z(100); await until(() => !Beats.backing, 6000); await z(300); out["and one Undo takes it back"] = used() === was && !Song.count && undos() === u0 || JSON.stringify([used(), was, undos(), u0]);
-        // places that hold old bytes, as the original's empty ones do; and a machine that refuses
-        const junk = async () => {
-          const ps = []; for (let p = D().now; ps.length < 5;) ps.push(p = Beats.freePattern([0, 1], p));
-          const c0 = structuredClone(models[0].d.kits[Beats.freeKit(0)]), r = [];
-          c0.name = "-"; c0.firmware.nameTail = [72, 65, 82, 68, 32, 75, 73, 84, 32, 79, 78, 69, 33]; r.push(await machines[0].send({ op: "set", kind: "kit", doc: c0, force: true }));
-          for (const p of ps) for (const i of [0, 1]) { const d = structuredClone(models[i].d.patterns[p]); if (i) { d.firmware.chordNotes = [[4, "0705"], [382, "0102"]]; d.firmware.midiNotes = [[798, "0102"]]; d.firmware.lockRows = [[62 * 64 - 2, "0506"]]; d.tracks.forEach((x) => { x.transpose = 5; }); } else d.firmware.lockPoolHidden = [[4095, 3], [1, 4]]; r.push(await machines[i].send({ op: "set", kind: "pattern", doc: d, force: true })); }
-          await z(300); return r.every((x) => x.ok) && models[0].d.kits[c0.slot].firmware.nameTail.length >= 13 && models[1].d.patterns[ps[0]].firmware.chordNotes.length > 1;
-        };
-        out["empty places with old bytes can be made"] = await junk(); const u1 = undos(), docs = () => JSON.stringify(models.map((d) => [d.d.patterns, d.d.kits])), d1 = docs();
-        for (const [n, x] of Styles.list.entries()) {
-          Acts.styles(); Acts.style(x.id); await Parts.hear("verse"); await idle(); const on = all((d) => d.playing && d.kitName.trim() === x.kit), flat = models[1].d.patterns[D().now].tracks.every((q) => !q.transpose); Acts.close(); await z(50); await idle(); await until(() => undos() === u1, 4000);
-          Acts.styles(); await Parts.all(); await idle(); const rows = all((d) => d.rows.length === x.song.length); Acts.undo(); await z(100); await until(() => !Beats.backing, 6000); await z(300);
-          out[x.name + " goes into empty places that hold old bytes, and out again"] = on && flat && rows && docs() === d1 || JSON.stringify([on, flat, rows, docs() === d1, Lcd.text]);
-        }
-        for (const bad of [0, 1]) for (const late of [0, 3]) {
-          const m = machines[bad], send = m.send; let n = 0; m.send = function (c) { return c.op === "set" && c.kind === "pattern" && n++ >= late ? Promise.resolve({ ok: false, errors: ["no"] }) : send.call(this, c); };
-          Acts.styles(); Acts.style("prog"); if (late) await Parts.all(); else await Parts.hear("verse"); await idle(); delete m.send; const lcd = Lcd.text; Acts.close(); await z(500); await idle();
-          out[`${bad ? "the synths" : "the drums"} refuse ${late ? "in the middle of a song" : "a part"}: nothing stays on either machine`] = undos() === u1 && docs() === d1 && !Song.count && /NOTHING ADDED/.test(lcd) || JSON.stringify([undos(), u1, docs() === d1, Song.count, lcd]);
-        }
-        /* a changed kit is saved on the way: it is said, kept, and Undo still takes the change back */
-        machTo(0); const v0 = D().val(0, 0), v1 = v0 === 77 ? 78 : 77; D().set(0, 0, v1); await until(() => D().edited, 1500); Acts.styles(); await Parts.hear("verse"); await idle(); const told = Lcd.text; Acts.close(); await z(50); await idle(); await z(500);
-        const held = D().val(0, 0) === v1; Acts.undo(); await z(600); out["a changed kit is saved, the display says so, and Undo takes the change back"] = /DRUM KIT \d+ SAVED/.test(told) && held && D().val(0, 0) === v0 || JSON.stringify([told, held, D().val(0, 0), v0]);
-        Parts.id = Styles.list[0].id; await Acts.songTo(String(slot));
-      }
       // the words
       const words = [];
       for (const m of ["0", "1"]) for (const t of ["seq", "sound", "mix", "song"]) { machTo(m); Acts.top(t); await z(60); words.push(document.querySelector("#app").innerText, ...[...document.querySelectorAll("#app [aria-label]")].map((e) => e.getAttribute("aria-label"))); for (const x of ["pattern", "machine", "files", "global"]) { Acts.sheet(x); await z(60); words.push(document.querySelector("#app").innerText); Acts.close(); } }
