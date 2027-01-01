@@ -110,46 +110,84 @@ function drawSlot(g, W, H, at, from, to, dim) {
    sample's rate here, never from a stream. */
 let Aud = null, audRaf = 0;
 const audKey = at => at[0] + ":" + at[1];
-function audBtn(at) {
-	const s = at && smpSlotOf(at[0], at[1]), why = at ? smpWhy(at) : "", on = Aud && at && Aud.key === audKey(at);
+/* t: the track that plays the slot. Its PLAY is the track's own note, with the values it has now (pitch, decay, start, end, retrig…,
+   effects and level); without a track, or with one that is muted, it is the plain sample. */
+function audBtn(at, t) {
+	const s = at && smpSlotOf(at[0], at[1]), why = at ? smpWhy(at) : "", track = at && t != null && t >= 0, on = Aud && at && Aud.key === audKey(at) && Aud.t === (track ? t : null) && !Aud.over;
 	const na = why || (!s || s.empty ? "The slot is empty." : "");
-	return `<button class="aud" data-aud="${at ? audKey(at) : ""}" aria-pressed="${!!on}" ${na ? `disabled title="${na}"` : `title="${on ? "Stop" : "Play the sample once, from the start"}"`}>${audFace(on)}</button>`;
+	return `<button class="aud" data-aud="${at ? audKey(at) : ""}" ${track ? `data-audt="${t}"` : ""} aria-pressed="${!!on}" ${na ? `disabled title="${na}"` : `title="${audTitle(on, track ? t : null)}"`}>${audFace(on && !track)}</button>`;
 }
+const audTitle = (on, t) => t != null ? `Play: as track ${t + 1} plays it, with the values it has now. Turn a value to hear it again. A muted track: the plain sample` : on ? "Stop" : "Play the sample once, from the start, without a track's values";
+const audT = b => b.dataset.audt == null ? null : +b.dataset.audt, audIs = b => !!Aud && Aud.key === b.dataset.aud && Aud.t === audT(b);
 const audFace = on => on ? `<svg viewBox="0 0 8 8" aria-hidden="true"><rect x="1" y="1" width="6" height="6"/></svg>STOP` : `<svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1.5 1v6l5.5-3z"/></svg>PLAY`;
 /* a waveform canvas with its audition button and playhead */
-const waveBox = (canvas, at) => `<div class="wavebox">${canvas}${audBtn(at)}<i class="audph" aria-hidden="true" hidden></i></div>`;
+const waveBox = (canvas, at, t) => `<div class="wavebox">${canvas}${audBtn(at, t)}<i class="audph" aria-hidden="true" hidden></i></div>`;
 function onAudition(m) {
 	const key = m.bank + ":" + m.slot;
-	if (m.state === "playing") Aud = { key, t0: performance.now(), length: m.length, rate: m.rate };
+	if (Aud && Aud.t != null) return;	/* a track's note took its place */
+	if (m.state === "playing") Aud = { key, t: null, t0: performance.now(), length: m.length, rate: m.rate };
 	else if (Aud && Aud.key === key) Aud = null;
 	syncAud();
 }
 function toggleAud(b) {
-	const key = b.dataset.aud, [bank, slot] = key.split(":");
-	if (Aud && Aud.key === key) { cmd("auditionStop", {}); Aud = null; syncAud(); return; }
-	const s = smpSlotOf(bank, +slot); if (!s) return;
-	Aud = { key, t0: performance.now(), length: s.length, rate: s.rate };
-	cmd("audition", { bank, slot: +slot }, undefined, undefined, r => { if (!r.ok && Aud && Aud.key === key) { Aud = null; syncAud(); } });
+	const key = b.dataset.aud, [bank, slot] = key.split(":"), t = audT(b);
+	if (t != null && !V.rec && audible(t)) { audTrack(key, t, () => audPlain(key, bank, +slot)); return; }
+	if (Aud && Aud.t == null && Aud.key === key) { cmd("auditionStop", {}); Aud = null; syncAud(); return; }
+	audPlain(key, bank, +slot);
+}
+/* as the track plays it; each press plays it again. PTCH bends what sounds; the engine reads the other values when a note starts,
+   so a change of them plays it again, while it sounds and for AUD_MORE ms after (a short sample is over before a value is turned). A track that can't be played so (the engine's reason) leaves the plain sample. */
+function audTrack(key, t, plain) {
+	const [bank, slot] = key.split(":"), s = smpSlotOf(bank, +slot); if (!s) return;
+	if (Aud && Aud.t == null) cmd("auditionStop", {});
+	const now = performance.now(), a = Aud = { key, t, at: now, last: now, sig: audSig(t), ptch: V.tracks[t]?.syn?.PTCH, pos: 0, length: s.length, rate: s.rate };
+	Bridge.send({ op: "noteOn", t, vel: 100, pitch: 0 }, { onResult: r => { if (r && !r.ok && Aud === a) { Aud = null; plain(); } } });
+	clearTimeout(audNote.off); audNote.off = setTimeout(() => Bridge.send({ op: "noteOff", t, pitch: 0 }), 400);
+	syncAud();
+}
+const AUD_MORE = 2000, audSig = t => { const y = V.tracks[t]?.syn; return y ? SMPL.slice(1).map(k => y[k]).join() : ""; };
+/* a frame of a track's note: true while it goes on */
+function audFollow(a, now) {
+	const sig = audSig(a.t), ptch = V.tracks[a.t]?.syn?.PTCH;
+	if (sig !== a.sig || (a.over && ptch !== a.ptch)) a.change = now;
+	a.sig = sig; a.ptch = ptch;
+	if (a.change && !V.rec && (now - a.change > 90 || now - a.last > 250)) { audTrack(a.key, a.t, () => { }); return; }
+	if (!a.over) { a.u = audTrackAt(a, now); if (a.u == null) { a.over = now; a.u = 1; syncAud(); } }
+	else if (now - a.over > (V.playing ? 0 : AUD_MORE) && !a.change) { Aud = null; syncAud(); }
+}
+/* where a track's note is, 0..1 of the slot, by the values it has now; null once it is over. The retrigs start over: no playhead */
+function audTrackAt(a, now) {
+	const y = V.tracks[a.t]?.syn; if (!y || y.STRT == null) return null;
+	const [bank, slot] = a.key.split(":"), law = v => bank === "rom" && +slot < 24 ? (v / 127) ** 2 : v / 127;	/* ROM-01 to 24 start and end finer at the front, as on the machine */
+	const from = law(y.STRT), to = law(y.END), len = Math.abs(to - from);
+	a.pos += (now - a.at) / 1000 * a.rate * 2 ** ((y.PTCH - 64) / 64 * 2) / a.length; a.at = now;
+	return a.pos >= len ? null : y.RTRG ? -1 : from + Math.sign(to - from) * a.pos;
+}
+function audPlain(key, bank, slot) {
+	const s = smpSlotOf(bank, slot); if (!s) return;
+	Aud = { key, t: null, t0: performance.now(), length: s.length, rate: s.rate };
+	cmd("audition", { bank, slot }, undefined, undefined, r => { if (!r.ok && Aud && Aud.key === key) { Aud = null; syncAud(); } });
 	syncAud();
 }
 /* the buttons' faces and the playheads, without a render */
 function syncAud() {
 	for (const b of $$("[data-aud]")) {
-		const on = !!Aud && Aud.key === b.dataset.aud; if (b.getAttribute("aria-pressed") === String(on)) continue;
-		b.setAttribute("aria-pressed", String(on)); b.innerHTML = audFace(on); if (!b.disabled) b.title = on ? "Stop" : "Play the sample once, from the start";
+		const on = audIs(b) && !Aud.over, t = audT(b); if (b.getAttribute("aria-pressed") === String(on)) continue;
+		b.setAttribute("aria-pressed", String(on)); b.innerHTML = audFace(on && t == null); if (!b.disabled) b.title = audTitle(on, t);
 	}
 	if (Aud && !audRaf) audRaf = requestAnimationFrame(audTick);
 	if (!Aud) for (const p of $$(".audph")) p.hidden = true;
 }
 function audTick() {
 	audRaf = 0; if (!Aud) return;
-	const u = auditionAt(Aud, performance.now() - Aud.t0);
-	for (const b of $$("[data-aud]")) { const p = (b.closest(".wavebox,.romtile") || b.parentElement).querySelector(".audph"); if (!p) continue; p.hidden = Aud.key !== b.dataset.aud || u >= 1; p.style.width = (u * 100).toFixed(2) + "%"; }
-	if (u < 1) audRaf = requestAnimationFrame(audTick);
+	const now = performance.now(), track = Aud.t != null; if (track) audFollow(Aud, now); if (!Aud) return;
+	const u = track ? Aud.u ?? 0 : auditionAt(Aud, now - Aud.t0);
+	for (const b of $$("[data-aud]")) { const p = (b.closest(".wavebox,.romtile") || b.parentElement).querySelector(".audph"); if (!p) continue; p.hidden = !audIs(b) || u >= 1 || u < 0; p.style.width = (u * 100).toFixed(2) + "%"; }
+	if (!audRaf && (track || u < 1)) audRaf = requestAnimationFrame(audTick);
 }
 /* after a render: an audition whose waveform is gone (or can no longer play) stops */
 function audKeep() {
-	if (Aud && !$$("[data-aud]").some(b => b.dataset.aud === Aud.key && !b.disabled)) { cmd("auditionStop", {}); Aud = null; }
+	if (Aud && !$$("[data-aud]").some(b => audIs(b) && !b.disabled)) { if (Aud.t == null) cmd("auditionStop", {}); Aud = null; }
 	syncAud();
 }
 /* P9: the sample on its way to a ROM slot (sampleLoad), shown on that slot's card. */
@@ -192,12 +230,13 @@ function nextSmpDrop() {
 	cmd("dropSample", { drop: d.drop, n: d.n, slot: d.slot }, undefined, undefined,
 		r => { if (!r.ok) { smpDrops = []; smpDropWait = null; } });
 }
+/* its line under the waveform has a place of its own, so the page stays still when it comes and goes */
 function smpLoadCard(k) {
-	const m = smpLoad; if (!m || m.slot !== k - 1) return "";
+	const m = smpLoad; if (!m || (m.slot !== k - 1 && m.state !== "sending")) return "";
 	const f = m.total ? Math.round(m.sent / m.total * 100) : 0;
-	const notes = (m.notes || []).map(n => `<span class="note">${n}</span>`).join(" ");
-	if (m.state === "sending") return `<div class="irow"><span class="ilab">Sending</span><div class="meter" style="flex:1"><div class="row"><span>${m.file} → ${romCode(k)} · ${m.name}${m.handshake === false ? " · no handshake" : ""}</span><b>${f}%</b></div><div class="bar"><i style="--f:${f}%"></i></div></div><button data-smpstop="1" title="Stop sending (SDS CANCEL)">Stop</button></div>${notes ? `<div class="irow"><span class="ilab"></span>${notes}</div>` : ""}`;
-	return `<div class="irow"><span class="ilab">${m.state === "done" ? "Loaded" : m.state === "cancelled" ? "Stopped" : "Not loaded"}</span><span class="note">${m.text}${notes ? " " + notes : ""}</span></div>`;
+	if (m.state === "sending") return `<span class="ilab">Sending</span><div class="meter" style="flex:1"><div class="row"><span>${m.file} → ${romCode(k)} · ${m.name}${m.handshake === false ? " · no handshake" : ""}</span><b>${f}%</b></div><div class="bar"><i style="--f:${f}%"></i></div></div><button data-smpstop="1" title="Stop sending (SDS CANCEL)">Stop</button>`;
+	const all = [m.text, ...(m.notes || [])].join(" ").replace(/"/g, "&quot;");
+	return `<span class="ilab">${m.state === "done" ? "Loaded" : m.state === "cancelled" ? "Stopped" : "Not loaded"}</span><span class="note" title="${all}">${all}</span>`;
 }
 const recTrack = n => V.tracks.findIndex(t => t.m === "RAM-R" + n), playTrack = n => V.tracks.findIndex(t => t.m === "RAM-P" + n);
 /* Names the user sent this session (0x73). A real machine cannot report them; the emulated one's are
@@ -267,9 +306,14 @@ function renderSlots() {
 		return `<button class="slotk ram st-${st}" data-slot="RAM${n}" aria-pressed="${S.smpSlot === "RAM" + n}"><i class="led"></i><b>RAM ${n}</b><span>${STATE_TXT[st]}${r >= 0 ? " · R" + (r + 1) : ""}</span></button>`; }).join("")}
  <div class="scap">ROM · kept · 48 slots</div><div class="romgrid">${Array.from({ length: 48 }, (_, i) => { const k = i + 1;
 		const used = V.tracks.map((t, i) => t.m === romCode(k) ? i + 1 : 0).filter(Boolean), s = smpSlotOf("rom", i);
-		return `<button class="slotk rom ${used.length ? "has" : ""}" data-slot="ROM${k}" aria-pressed="${S.smpSlot === "ROM" + k}" ${s && s.empty ? 'style="opacity:.55"' : ""} title="${romCode(k)}${romName(k) ? " · " + romName(k) + (s ? "" : " (sent this session)") : ""}${s ? " · " + smpInfo(s) : ""}${used.length ? " · played by track " + used.join(", ") : ""}">${romName(k) || String(k).padStart(2, "0")}</button>`; }).join("")}</div>
+		return `<button class="slotk rom ${used.length ? "has" : ""}" data-slot="ROM${k}" aria-pressed="${S.smpSlot === "ROM" + k}" ${s && s.empty ? 'style="opacity:.55"' : ""} data-say="${romCode(k)}${romName(k) ? " · " + romName(k) + (s ? "" : " (sent this session)") : ""}${s ? " · " + smpInfo(s) : ""}${used.length ? " · played by track " + used.join(", ") : ""}">${romName(k) || String(k).padStart(2, "0")}</button>`; }).join("")}</div><div class="slotsay" id="slotsay" aria-live="off"></div>
  ${smpBank() ? "" : `<div class="scap" title="${NA.names + " " + NA.memory}">${smpWhy() || ""}</div>`}</div>`;
 }
+/* what a small ROM key holds: on a line under the keys, as a tip would cover the keys below and the tiles */
+if (typeof document !== "undefined" && document.addEventListener) for (const t of ["mouseover", "focusin"]) document.addEventListener(t, e => {
+	const out = $("#slotsay"); if (!out) return;
+	const b = e.target.closest?.(".slotk.rom"); out.textContent = b ? b.dataset.say : "";
+});
 /* P4: an empty RAM slot is one call to action. It shows what changes (which machines are replaced,
    which trigs stay), does it as one undo step, and then the recorder is ready below. */
 function setupTracks() {
@@ -353,7 +397,7 @@ function romTiles(sel, sending) {
 		const k = i + 1, s = b ? b.rom[i] : null, code = romCode(k), name = romName(k), empty = !!(s && s.empty), lit = inKit.has(code);
 		const face = s && !empty ? `<canvas class="tw" data-k="${k}" aria-hidden="true"></canvas>` : empty ? `<span class="twno">empty</span>` : "";
 		const act = empty ? `<button class="twload" data-smpload="${k}" ${sending ? "disabled" : ""} title="Choose a WAV or AIFF file for ${code}">Load…</button>${recKey(k, sending, true)}` : audBtn(["rom", i]);
-		return `<div class="romtile ${lit ? "has" : ""} ${empty ? "empty" : ""} ${s ? "" : "nowave"}"><button class="twsel" data-romtile="${k}" aria-pressed="${sel === k}" title="${code}${name ? " · " + name : ""}${s ? " · " + smpInfo(s) : ""}${lit ? " · used by this kit" : ""}"><span class="twhead"><i class="led ${lit ? "on" : ""}"></i><b>${String(k).padStart(2, "0")}</b><span>${name}</span><small>${smpTime(s)}</small></span>${face}</button>${act}<i class="audph" aria-hidden="true" hidden></i></div>`;
+		return `<div class="romtile ${lit ? "has" : ""} ${empty ? "empty" : ""} ${s ? "" : "nowave"}"><button class="twsel" data-romtile="${k}" aria-pressed="${sel === k}" aria-label="${code}${name ? " · " + name : ""}${s ? " · " + smpInfo(s) : ""}${lit ? " · used by this kit" : ""}"><span class="twhead"><i class="led ${lit ? "on" : ""}"></i><b>${String(k).padStart(2, "0")}</b><span>${name}</span><small>${smpTime(s)}</small></span>${face}</button>${act}<i class="audph" aria-hidden="true" hidden></i></div>`;
 	}).join("")}</div></section>`;
 }
 /* a tile's wave: the overview at a bin every WAVE_CSS_PX (the detail view's solid look), drawn again only
@@ -390,7 +434,7 @@ function renderSampler() {
      <button class="${st === "live" ? "cream" : ""}" data-slotmode="live" aria-pressed="${st === "live"}" title="Record again on every loop (unmutes the recorder track)">Live</button>
      <button class="${st === "frozen" ? "cream" : ""}" data-slotmode="frozen" aria-pressed="${st === "frozen"}" title="Mute the recorder track and keep this take">Freeze</button>
      <button class="rec" data-capture="${n}" title="Record one loop, then freeze">Capture next loop</button>
-     <span class="grow"></span><span class="note ramna" title="${NA.ramLoad}">RAM holds only what RAM-R records: no file load</span>${audBtn(at)}</div>
+     <span class="grow"></span><span class="note ramna" title="${NA.ramLoad}">RAM holds only what RAM-R records: no file load</span>${audBtn(at, p)}</div>
      <div class="wavecv"><canvas class="ed smpwave" data-ed="slot" data-n="${n}" aria-label="Captured audio with start and end markers"></canvas><i class="audph" aria-hidden="true" hidden></i></div></div></section>
    <section class="card smpman"><header><h3>Keep and export</h3><span>RAM ${n} · the take as it is now</span></header>${smpManagerBar("ram", n - 1, smpLoad && smpLoad.state === "sending")}</section>
    <section class="card ramsteps"><header><h3>Steps</h3><span class="chophead">${ps.length > 1 ? ps.map(i => `<button class="${i === p ? "cream" : ""}" data-choptrk="${i}">Track ${i + 1}</button>`).join("") : ""}</span></header>
@@ -408,12 +452,11 @@ function renderSampler() {
 		/* The selected slot on top (its waveform, its actions, the playback of the track that plays it),
 		   every ROM slot under it (romTiles). */
 		h = `<section class="card romsel"><header><h3>${code} <button class="nameedit note" data-rename="${k}" title="Click to rename ${code}: 4 letters. The sample stays the same.">${s && s.name ? s.name : romName(k) ? "sent: " + romName(k) : "no name"}</button></h3><span title="${s ? "" : NA.names}">${s ? smpInfo(s) : smpWhy() || ""}</span></header>
-   <div class="romtop">${waveBox(`<canvas class="ed smpwave" data-ed="rom" data-k="${k}" aria-label="${code} waveform"></canvas>`, ["rom", k - 1])}
-    <div class="romside"><div class="slotbar"><span class="note">${users.length ? "Used by " + users.map(i => "track " + (i + 1)).join(", ") : "Not used in this kit"}</span></div>
+   <div class="romtop"><div class="romwave">${waveBox(`<canvas class="ed smpwave" data-ed="rom" data-k="${k}" aria-label="${code} waveform"></canvas>`, ["rom", k - 1], u)}<div class="rommsg" role="status">${smpLoadCard(k)}</div></div>
+    <div class="romside"><div class="slotbar romuse"><span class="note">${users.length ? "Used by " + users.map(i => "track " + (i + 1)).join(", ") : "Not used in this kit"}</span></div>
      <div class="slotbar"><button class="cream" data-romput="${k}">Put on track ${S.sel + 1}</button><button data-smpload="${k}" ${sending ? "disabled" : ""} title="Choose a WAV or AIFF file for ${code}. It becomes mono, 16-bit, and is cut if the memory is full. It replaces what the slot holds.">Load sample…</button>${recKey(k, sending)}</div>
      ${smpManagerBar("rom", k - 1, sending)}
-     ${u != null ? `<div class="romplay"><div class="cap">Playback · track ${u + 1}</div><div class="ctl four">${SMPL.map(q => pc("syn", q, { t: u })).join("")}</div></div>` : `<div class="romplay"><div class="cap">Playback</div><span class="note">No track in this kit plays ${code}. Put it on a track to set its pitch, decay, start and end here.</span></div>`}</div></div>
-   ${smpLoadCard(k)}</section>
+     ${u != null ? `<div class="romplay"><div class="cap">Playback · track ${u + 1}</div><div class="ctl four">${SMPL.map(q => pc("syn", q, { t: u })).join("")}</div></div>` : `<div class="romplay"><div class="cap">Playback</div><span class="note">No track in this kit plays ${code}. Put it on a track to set its pitch, decay, start and end here.</span></div>`}</div></div></section>
    ${romTiles(k, sending)}`;
 	}
 	/* .setup: the page is the set-up card alone (a class, not :has(): macOS 12's WebKit 15 has none, B-054) */

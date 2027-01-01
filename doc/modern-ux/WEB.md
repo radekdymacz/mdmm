@@ -8,6 +8,7 @@ internet. Nothing here is published by a script; putting it on a site is a separ
     node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html,
                                                  # Machinedrum and Monomachine Editor.html, Phone Editor.html
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
+    node scripts/mdmm-web-sampler-test.cjs       # the Sampler page's PLAY by its sound, and its layout: under two minutes
     node scripts/mdmm-web-mic-test.cjs           # Record on the Sampler page, with a pretended microphone: under a minute
     node scripts/mdmm-web-wav-test.mjs           # Export as WAV, in node: under a minute
     node scripts/mdmm-web-midi-test.mjs          # what a MIDI port's messages do, in node: at once
@@ -216,6 +217,13 @@ in use asks first, and Undo sample brings the old one back.
 - The site must allow it: https, and `Permissions-Policy: microphone=(self)` for the page with both editors and for the Machinedrum's.
 - An app would need the input in its window: WebView2 and WKWebView ask the host for it, and on the Mac the app's Info.plist needs
   `NSMicrophoneUsageDescription`; in a plug-in the DAW's own permission counts.
+
+## PLAY on the Sampler page
+
+The big PLAY plays the slot as the track under Playback plays it (`noteOn`, `audTrack` in `mdDeskSampler.js`): its values, effects and
+level. PTCH bends what sounds; the engine reads the other values at a note's start, so the page plays the sample again when one is
+turned, while it sounds and up to 2 s after. No track, a muted one or a live recording: the plain sample (`audition`), as on the tiles.
+`scripts/mdmm-web-sampler-test.cjs` listens to it, and checks that nothing on the page moves from slot to slot.
 
 ## Export as WAV
 

@@ -1857,10 +1857,22 @@ body.erasing .pc.erasing,body.erasing .fader.erasing{box-shadow:inset 0 0 0 2px 
 /* The Sampler's ROM view: the selected slot on top (its waveform beside its actions and playback), then
    every ROM slot as a tile (its overview wave, lit when this kit plays it, faint when empty). */
 .romtop{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:16px;align-items:start}
+/* one size for every slot: the message line, the track line, the clipboard line and the playback values keep their place when they are empty */
+.romsel>header{height:20px}
+.romwave{display:grid;grid-template-rows:auto 30px;gap:8px;min-width:0}
+.rommsg{display:flex;align-items:center;gap:10px;min-width:0;overflow:hidden}
+.rommsg .note{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.romuse{height:18px;flex-wrap:nowrap!important}
+.romuse .note{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.romside .smpclip{flex-basis:100%;height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.romside [data-romput]{min-width:112px}
+.romside [data-smperase]{min-width:72px}
+.smpmem{flex:1}
+.slotsay{height:86px;overflow:hidden;box-sizing:border-box;padding-top:6px;font:11px/16px var(--mono);color:var(--print2)}
 @media (max-width:1100px){.romtop{grid-template-columns:minmax(0,1fr)}}
-.romtop canvas.ed.smpwave{height:172px}
+.romtop canvas.ed.smpwave{height:210px}
 .romside{display:grid;gap:10px;align-content:start;min-width:0}
-.romplay{display:grid;gap:6px}
+.romplay{display:grid;gap:6px;align-content:start;min-height:94px}
 .romplay .cap{font:600 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--print2)}
 /* A narrow window (1280): the top bar fits, so MKII is not cut off: tighter gaps and workspace keys */
 @media (max-width:1340px){header.top{column-gap:8px!important}header.top .left{gap:8px!important}header.top .tabs>button{min-width:0!important;padding-left:6px!important;padding-right:6px!important}}
