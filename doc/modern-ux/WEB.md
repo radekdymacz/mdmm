@@ -9,6 +9,7 @@ internet. Nothing here is published by a script; putting it on a site is a separ
                                                  # Machinedrum and Monomachine Editor.html, Phone Editor.html
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
     node scripts/mdmm-web-sampler-test.cjs       # the Sampler page's PLAY by its sound, and its layout: under two minutes
+    node scripts/mdmm-web-sampler-page-test.cjs  # the Sampler page by hand: every key, drag and drop: under two minutes
     node scripts/mdmm-web-mic-test.cjs           # Record on the Sampler page, with a pretended microphone: under a minute
     node scripts/mdmm-web-wav-test.mjs           # Export as WAV, in node: under a minute
     node scripts/mdmm-web-midi-test.mjs          # what a MIDI port's messages do, in node: at once
@@ -206,17 +207,27 @@ setups; the page with both editors keeps both machines in one file). Chrome and 
 Shift: Save as; Cmd/Ctrl+O: Open); a browser without that file access downloads a new one. New and Open ask first when there is work
 that no file holds. The desktop app does not read these files yet.
 
-## Record a sample
+## The Sampler page
 
-Sampler page of the Machinedrum: Record… beside Load sample…, and a red key on every empty ROM tile (`web/page/mdmmMic.js`, in the
-browser pages only; the apps' pages look for `SampleMic` and show no key without it). The microphone or a chosen sound input, mono, up
-to 20 s or what the sample memory has free. A beat that plays stops first. Silence before and after is left out, start and end are
-dragged on the display, Listen plays it as it will be, and it goes through the way of Load sample… as a WAV, at full level. A slot
-in use asks first, and Undo sample brings the old one back.
+The browser version has a Sampler page of its own (`web/page/mdmmSampler.js`, `.css`; the apps keep theirs). `mdDeskSampler.js` hands the
+page over when `SamplerPage` is there, and keeps the audition, the loading, the clipboard, the RAM steps and the words, which the new page uses.
 
-- The site must allow it: https, and `Permissions-Policy: microphone=(self)` for the page with both editors and for the Machinedrum's.
-- An app would need the input in its window: WebView2 and WKWebView ask the host for it, and on the Mac the app's Info.plist needs
-  `NSMicrophoneUsageDescription`; in a plug-in the DAW's own permission counts.
+- Left: the track list of PATTERN and KIT. Orange numbers: the tracks that play the chosen slot. Middle: the chosen sample (display with
+  start, end, hold and decay, eight values), the 48 slots, RAM 1 to 4. Right: Library (what the slots hold, what was recorded), Record, RAM.
+- Sizes: sixteen columns beside the track list (display 8, values 4, right side 4), the slots twelve across on the first twelve. Nothing
+  moves from slot to slot; the page test measures it at four window sizes.
+- The markup is written once (`SHELL`), then only what is different (`put`). A slot's place follows the selected track.
+- A slot is replaced or erased at once, with Undo sample; it asks only when another kit plays it (`kitsOf`).
+- Our own engine erases a slot with a sample of no length (`Profile::emptySlots`), since it has no panel whose keys could be pressed.
+- Not there yet: a library that is kept in the browser, the waves of RAM takes (the engine does not hand them out), one Undo for all.
+
+### Record
+
+`web/page/mdmmMic.js` takes up to 20 s from the microphone or a sound input. The beat stops, silence is left out, start and end can be
+dragged in the small display, and the piece is made as loud as it can be and goes as a WAV through the same way as a loaded file. A site has
+to allow it (`Permissions-Policy: microphone=(self)`), and the page needs https. Recordings last as long as the page is open.
+An app would need the input in its window: WebView2 and WKWebView ask the host for it, and on the Mac the app's Info.plist needs
+`NSMicrophoneUsageDescription`; in a plug-in the DAW's own permission counts.
 
 ## PLAY on the Sampler page
 

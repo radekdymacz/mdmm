@@ -1,4 +1,4 @@
-/* Record on the Sampler page (source/elektron/web/page/mdmmMic.js), with the browser's pretended microphone (a short beep every half second).
+/* RECORD on the Sampler page (source/elektron/web/page/mdmmMic.js and mdmmSampler.js), with the browser's pretended microphone (a short beep every half second).
      node scripts/mdmm-web-mic-test.cjs [folder with the pages] [folder for pictures]
    In the page with both editors, and that the Machinedrum's own page has it too. Needs playwright (MDMM_PLAYWRIGHT). Exits 1 on a failure. */
 "use strict";
@@ -20,36 +20,28 @@ const browser = more => chromium.launch({ args: ["--mute-audio", "--use-fake-dev
 		await p.waitForFunction(() => window.Pair && Pair.state.sides.every(x => x && x.up), null, { timeout: 60000 }); await p.mouse.click(700, 5); await p.waitForTimeout(2500);
 		let f, mm; for (const x of p.frames()) if (x !== p.mainFrame()) { if (await x.evaluate(() => MDMM_WEB.mono)) mm = x; else f = x; } await f.click('[data-ws="sampler"]'); await p.waitForTimeout(700); return { p, f, mm };
 	};
-	const { p, f, mm } = await pair(b), wait = n => p.waitForTimeout(n), mic = () => f.evaluate(() => SampleMic.state), press = n => f.click(`[data-mic="${n}"]`), shot = n => shots ? p.screenshot({ path: path.join(shots, n + ".png") }) : 0;
-	const rom = k => f.evaluate(k => { const x = Docs.samples.rom[k]; return { empty: !!x.empty, name: (x.name || "").trim(), length: x.length }; }, k), shown = () => f.evaluate(() => !document.querySelector("#micpop").hidden);
+	const { p, f, mm } = await pair(b), wait = n => p.waitForTimeout(n), mic = () => f.evaluate(() => SampleMic.state), shot = n => shots ? p.screenshot({ path: path.join(shots, n + ".png") }) : 0, takes = () => f.evaluate(() => SamplerPage.state.takes.map(t => ({ name: t.name, from: t.from, to: t.to, length: t.pcm.length, slot: t.slot })));
+	const rom = k => f.evaluate(k => { const x = Docs.samples.rom[k]; return { empty: !!x.empty, name: (x.name || "").trim(), length: x.length }; }, k), show = k => f.click(`[data-smxslot="ROM${k + 1}"]`);
 	const until = async (what, ms = 15000) => { for (let n = 0; n < ms / 100; n++) { if (await what()) return true; await wait(100); } return false; };
-	const free = await f.evaluate(() => Docs.samples.rom.map((x, i) => x.empty ? i : -1).filter(i => i >= 0)), A = free[0], B = free[1]; await f.evaluate(k => { S.smpSlot = "ROM" + (k + 1); render(); }, A); await wait(300);
-	const take = async (ms = 1800) => { await press("start"); await until(async () => (await mic()).state === "on"); await wait(ms); await press("stop"); await until(async () => (await mic()).state === ""); return mic(); };
-	ck("empty slots have a Record key each, the chosen slot one in its bar", await f.locator(".twrec").count() === free.length && await f.locator(".smprec").count() === 1, free.length);
-	await shot("mic-page");
-	await f.evaluate(() => cmd("play", {})); await until(() => f.evaluate(() => V.playing)); await f.locator(`.twrec[data-smprec="${A + 1}"]`).click(); ck("a tile's key opens it for that slot", await shown() && (await mic()).slot === A);
-	let m = await take(); ck("recording stops the beat", await f.evaluate(() => !V.playing)); ck("a take with its silence left out, and a name", m.take && m.take.name === "REC1" && m.take.to - m.take.from > 20000, m);
-	await shot("mic-take");
-	const box = await f.locator(".miclcd.wave").boundingBox(), end = await f.locator('.mich[data-end="1"]').boundingBox(), px = end.x + end.width / 2;
-	await p.mouse.move(px, end.y + 80); await p.mouse.down(); await p.mouse.move(box.x + box.width * .6, end.y + 80, { steps: 5 }); await p.mouse.up();
-	let n = await mic(); ck("its end is dragged", Math.abs(n.take.to / n.take.length - .6) < .02 && n.take.from === m.take.from, n.take); await p.keyboard.press("ArrowLeft"); ck("  and moved with the arrow keys", (await mic()).take.to < n.take.to); n = await mic();
-	await press("listen"); ck("Listen plays, and ends by itself", (await f.textContent('[data-mic="listen"]')) === "Stop" && await until(async () => (await f.textContent('[data-mic="listen"]')) === "Listen", 5000));
-	await f.fill("#micname", "my snare"); ck("the name takes four letters", (await mic()).take.name === "MYSN", (await mic()).take.name);
-	await p.keyboard.press("Escape"); ck("Esc closes, the take stays", !(await shown()) && (await mic()).take !== null);
-	await f.locator(`.twrec[data-smprec="${A + 1}"]`).click(); await press("save"); ck("saved in the empty slot", await until(async () => !(await rom(A)).empty), await rom(A));
-	const one = await rom(A); ck("  with its name and length", one.name === "MYSN" && one.length === n.take.to - n.take.from && !(await shown()), [one, n.take]);
-	/* a slot in use */
-	await f.click(".romsel [data-smprec]"); m = await take(1200); await press("save"); await wait(300); ck("a slot in use asks first", await f.locator("#dlg:visible").count() === 1 && (await f.textContent("#dlg")).includes("Replace ROM-"), await f.textContent("#dlg")); await shot("mic-replace");
-	await f.click('#dlg button:has-text("Cancel")'); await wait(500); ck("  Cancel keeps the old sample and the take", (await rom(A)).name === "MYSN" && (await mic()).take !== null && await shown());
-	await press("save"); await f.click('#dlg button:has-text("Replace")'); ck("  Replace puts the new one in", await until(async () => (await rom(A)).name === "REC1"), await rom(A)); await wait(500);
-	await f.click("[data-smpundo]:not(:disabled)"); ck("  Undo sample brings the old one back", await until(async () => (await rom(A)).name === "MYSN" && (await rom(A)).length === one.length), await rom(A));
-	/* onto a track */
-	await wait(500); await f.locator(`.twrec[data-smprec="${B + 1}"]`).click(); await take(1200); await press("track"); await until(async () => !(await rom(B)).empty);
-	ck("saved and put on the chosen track", await until(() => f.evaluate(k => V.tracks[S.sel].m === romCode(k), B + 1)), await f.evaluate(() => V.tracks[S.sel].m));
-	ck("the Monomachine has no such key", await mm.evaluate(() => typeof SampleMic === "undefined" && !document.querySelector("#micpop")));
-	await p.close(); const own = await b.newPage(); await own.goto(file("Machinedrum")); await own.waitForSelector("#seq .st", { timeout: 40000 }); ck("the Machinedrum's own page has it", await own.evaluate(() => !!document.querySelector("#micpop") && SampleMic.state.state === "")); await b.close();
+	const free = await f.evaluate(() => Docs.samples.rom.map((x, i) => x.empty ? i : -1).filter(i => i >= 0)), A = free[1], B = free[2];
+	const take = async (ms = 1800, go = "#smxgo") => { const n = (await takes()).length; await f.click(go); await until(async () => (await mic()).state === "on"); await wait(ms); await shot("mic-on"); await f.click("#smxgo"); await until(async () => (await takes()).length > n); return (await takes()).pop(); };
+	await show(A); await f.evaluate(() => cmd("play", {})); await until(() => f.evaluate(() => V.playing)); let m = await take(1800, "#smxhow [data-smxrec]");
+	ck("Record in an empty slot's display starts at once, and stops the beat", m && await f.evaluate(() => !V.playing && SamplerPage.state.tab === "rec")); ck("the take is listed, its silence left out", m.name === "Take 1" && m.to - m.from > 20000 && m.from > 0 && await f.locator("#smxtakes .lr").count() === 1, m); await shot("mic-take");
+	const c = await f.locator("#smxpv").boundingBox(), x0 = c.x + m.to / m.length * c.width; await p.mouse.move(Math.min(x0, c.x + c.width - 1), c.y + 50); await p.mouse.down(); await p.mouse.move(c.x + c.width * .6, c.y + 50, { steps: 5 }); await p.mouse.up();
+	let n = (await takes())[0]; ck("its end is dragged", Math.abs(n.to / n.length - .6) < .02 && n.from === m.from, n); ck("  and it is heard, and ends by itself", (await f.textContent("#smxpvplay")) === "STOP" && await until(async () => (await f.textContent("#smxpvplay")) === "PLAY", 5000));
+	await f.click("#smxsoundmore"); await wait(80); await f.locator('[role="menuitem"]', { hasText: "Rename" }).click(); await wait(80); await p.keyboard.press("Control+A"); await p.keyboard.type("My snare 3"); await p.keyboard.press("Enter"); ck("a name of any length", (await takes())[0].name === "My snare 3");
+	await f.click("#smxtoslot"); ck("into the chosen slot, with four letters of it", await until(async () => !(await rom(A)).empty) && await until(async () => (await rom(A)).name === "MS03"), await rom(A)); const one = await rom(A); ck("  only the chosen piece", one.length === n.to - n.from, [one, n]); await wait(600);
+	ck("  the list says where it is", (await f.textContent("#smxtakes .lr em")).trim() === String(A + 1).padStart(2, "0"));
+	/* a slot in use: at once, with Undo */
+	await take(1200); await f.click("#smxtoslot"); ck("a slot in use is replaced at once", await until(async () => (await rom(A)).name === "TAK2"), await rom(A)); await wait(600); await f.click("#smxtools [data-smpundo]:not(:disabled)"); ck("  Undo sample brings the old one back", await until(async () => { const r = await rom(A); return r.name === "MS03" && r.length === one.length; }), await rom(A)); await wait(600);
+	/* onto a track: the first empty slot */
+	await f.click("#smxtotrack"); ck("onto the track: into the first empty slot", await until(async () => !(await rom(free[0])).empty) && await until(() => f.evaluate(k => V.tracks[S.sel].m === romCode(k), free[0] + 1)), await f.evaluate(() => V.tracks[S.sel].m)); await wait(600);
+	{ const s = await f.locator("#smxtakes .lr").first().boundingBox(), t = await f.locator(`[data-smxslot="ROM${B + 1}"]`).boundingBox(); await p.mouse.move(s.x + 60, s.y + 12); await p.mouse.down(); await p.mouse.move(s.x + 30, s.y + 30); await p.mouse.move(t.x + 20, t.y + 20, { steps: 5 }); await p.mouse.up(); ck("dragged onto a slot", await until(async () => !(await rom(B)).empty)); await wait(600); }
+	ck("the library has them too", await f.click('[data-smxtab="lib"]').then(() => f.locator("#smxlist .lr .kic").count()) >= 5 && (await f.textContent("#smxlist .grp")) === "Recorded");
+	ck("the Monomachine has no such page", await mm.evaluate(() => typeof SampleMic === "undefined" && typeof SamplerPage === "undefined"));
+	await p.close(); const own = await b.newPage(); await own.goto(file("Machinedrum")); await own.waitForSelector("#seq .st", { timeout: 40000 }); ck("the Machinedrum's own page has it", await own.evaluate(() => typeof SamplerPage === "object" && SampleMic.state.state === "")); await b.close();
 	/* not allowed: this browser can't be asked here, so its answer is pretended */
-	b = await browser([]); { const { p, f } = await pair(b); await f.evaluate(k => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("", "NotAllowedError"); }; S.smpSlot = "ROM" + (k + 1); render(); }, A); await p.click("#look"); await f.locator(".twrec").first().click(); await f.click('[data-mic="start"]'); await p.waitForTimeout(500);
-		const s = await f.evaluate(() => SampleMic.state); ck("refused: the page says what to do, and Record stays", s.state === "" && /not allowed/.test(s.bad) && await f.locator('[data-mic="start"]:enabled').count() === 1, s); if (shots) await p.screenshot({ path: path.join(shots, "mic-dark.png") }); } await b.close();
+	b = await browser([]); { const { p, f } = await pair(b); await f.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("", "NotAllowedError"); }; }); await p.click("#look"); await f.click('[data-smxtab="rec"]'); await f.click("#smxgo"); await p.waitForTimeout(500);
+		const s = await f.evaluate(() => SampleMic.state); ck("refused: the page says what to do, and Record stays", s.state === "" && /not allowed/.test(s.bad) && (await f.textContent(".recsay")) === s.bad && await f.locator("#smxgo:enabled").count() === 1, s); if (shots) await p.screenshot({ path: path.join(shots, "mic-dark.png") }); } await b.close();
 	ck("no errors in the page", !log.length, log); console.log(bad ? bad + " FAILED" : "ALL OK"); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error("CRASH", e.message.slice(0, 900)); process.exit(1); });

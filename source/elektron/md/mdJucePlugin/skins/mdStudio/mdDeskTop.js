@@ -126,7 +126,7 @@ const CAP_CONTROLS = {
 	liveRecord: "#rec",
 	chains: "[data-chainpad]",
 	sampleNames: "[data-rename]",
-	sampleLoad: "[data-smpload],[data-smprec],[data-smppaste],[data-smpundo]",
+	sampleLoad: "[data-smpload],[data-smppaste],[data-smpundo]",
 	sampleAudio: "[data-aud],[data-smpcopy],[data-smpexport],[data-smpexportall],[data-smpexportsyx],[data-smpexportallsyx],[data-smperase],[data-smperaseall],[data-ramrom]",
 	modulators: '[data-addsrc],[data-delsrc],[data-srcshape],[data-minv],[data-mdel],#maddl,[data-set="srcrate"] button,[data-set="lcurve"] button,.pc[data-g="src"],.pc[data-g="link"]' };
 const CAP_INFO = ["panelKeys", "lcd", "workingKitMemory", "mutesFromMemory", "panic"];
@@ -246,8 +246,9 @@ function th(i, extra = "") {
  <button class="ms m" data-mute="${i}" aria-pressed="${t.mute}" aria-label="Mute track ${i + 1}">M</button><button class="ms s" data-solo="${i}" aria-pressed="${t.solo}" aria-label="Solo track ${i + 1}">S</button>${S.ws === "seq" ? `<button class="ms g${genIsKept(i) ? " kept" : ""}" data-genopen="${i}" aria-label="GEN, track ${i + 1}" title="GEN: generate this track · ⌘-click: keep on ⌥R all${genIsKept(i) ? " (kept now)" : ""}"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><circle cx="5.6" cy="5.6" r=".9"/><circle cx="10.4" cy="5.6" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="5.6" cy="10.4" r=".9"/><circle cx="10.4" cy="10.4" r=".9"/></svg><svg class="lk" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="5.5" width="9" height="6" rx="1" fill="currentColor" stroke="none"/><path d="M3.5 5.5V4a2.5 2.5 0 0 1 5 0v1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>` : ""}</div>`;
 }
 function renderRail() {
-	if (S.ws === "sampler") { renderSlots(); return; }
-	$("#rail").innerHTML = `<div class="railhead ${S.ws === "seq" || S.ws === "sound" ? "tall" : ""}">Track${muteKey()}<button class="iconkey allon" id="allon" ${S.soloAway || V.tracks.some(t => t.mute || t.solo) ? "" : "disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>` + V.tracks.map((_, i) => th(i)).join("") + (S.ws === "seq" ? `<div class="railparams"><div class="rphead"><span class="cap">Lock parameter</span></div><div class="pgrid vert" id="chips"></div></div>` : "");
+	if (S.ws === "sampler" && !newSampler()) { renderSlots(); return; }
+	$("#rail").innerHTML = `<div class="railhead ${S.ws === "seq" || S.ws === "sound" || S.ws === "sampler" ? "tall" : ""}">Track${muteKey()}<button class="iconkey allon" id="allon" ${S.soloAway || V.tracks.some(t => t.mute || t.solo) ? "" : "disabled"} title="Unmute and unsolo every track (0)">M/S off</button></div>` + V.tracks.map((_, i) => th(i)).join("") + (S.ws === "seq" ? `<div class="railparams"><div class="rphead"><span class="cap">Lock parameter</span></div><div class="pgrid vert" id="chips"></div></div>` : "");
+	if (S.ws === "sampler") SamplerPage.rail();
 }
 /* ===== LCD line 2: the workspace's own values ===== */
 const L2 = (k, label, val, title, edit) => `<span class="l2 ${edit ? "ed" : ""} ${edit && (k === "swing" || k === "accAmt") && globalMaps(k === "swing" ? 33 : 34).length ? "mapped" : ""} ${edit && S.ctl.learnT && S.ctl.learnT.g === (k === "swing" ? 33 : k === "accAmt" ? 34 : -1) ? "learnt" : ""}" ${edit ? `data-l2="${k}" role="button" tabindex="0"` : ""} title="${title || ""}"><small>${label}</small><b>${val}</b></span>`;
@@ -385,6 +386,7 @@ function onTelemetry(m) {
 let phLast = -1;
 function stepMs() { const m = multFactor(V.mult); return 60000 / (V.bpm || 120) / 4 / m; }
 function movePH() {
+	if (S.ws === "sampler" && newSampler()) { SamplerPage.step(); return; }
 	const seq = document.getElementById("seq") || document.querySelector(".smpseq"); if (!seq) return; let ph = document.getElementById("phcol");
 	const col = V.playing && S.step >= 0 ? seq.querySelectorAll(`.st[data-s="${S.step}"],[data-rc="${S.step}"],[data-cp="${S.step}"]`) : [], c = col[0];
 	if (!c) { if (ph) ph.style.opacity = "0"; phLast = -1; return; }

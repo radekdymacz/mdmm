@@ -10,8 +10,8 @@ let bad = 0; const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "
 	await p.addInitScript(() => { const to = AudioNode.prototype.connect; window.__r = []; AudioNode.prototype.connect = function (d, ...a) { if (d instanceof AudioDestinationNode && !this.__t) { this.__t = 1; const s = this.context.createScriptProcessor(1024, 2, 1); s.onaudioprocess = e => { window.__rate = e.inputBuffer.sampleRate; if (window.__on) window.__r.push(new Float32Array(e.inputBuffer.getChannelData(0))); }; to.call(this, s); to.call(s, d); } return to.call(this, d, ...a); }; });
 	await p.goto("file://" + encodeURI(path.join(dir, "Machinedrum Editor.html"))); await p.waitForSelector("#seq .st", { timeout: 60000 }); await p.mouse.click(700, 5); await wait(2500);
 	await p.click('[data-ws="sampler"]'); const k = await p.evaluate(() => { const i = Docs.samples.rom.findIndex(x => x.empty); select(2); S.smpSlot = "ROM" + (i + 1); render(); return i; }); await wait(300);
-	const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.click(".romsel [data-smpload]")]); await fc.setFiles({ name: "SWP.wav", mimeType: "audio/wav", buffer: Buffer.from(SampleMic.wav(sweep)) });
-	await p.waitForFunction(k => !Docs.samples.rom[k].empty && smpLoad.state === "done", k); const play = () => p.click(".romtop .aud");
+	const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.click("#smxhow [data-smxload]")]); await fc.setFiles({ name: "SWP.wav", mimeType: "audio/wav", buffer: Buffer.from(SampleMic.wav(sweep)) });
+	await p.waitForFunction(k => !Docs.samples.rom[k].empty && smpLoad.state === "done", k); const play = () => p.click("#smxplay .aud");
 	/* what is heard after f: [Hz] every 50 ms from the first sound on (0: silence), without the crossings of a cut */
 	const heard = async (f, ms = 2500) => {
 		await p.evaluate(() => { __r = []; __on = true; }); await f(); await wait(ms);
@@ -20,7 +20,7 @@ let bad = 0; const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "
 	};
 	const near = (a, z, d = 45) => Math.abs(a - z) <= d, turn = (k, v) => p.evaluate(([k, v]) => sendParam(2, "syn", k, v), [k, v]), set = async o => { for (const k in o) await turn(k, o[k]); await wait(2600); }, last = h => h[h.length - 2];
 	let h = await heard(play); ck("no track plays it: PLAY is the plain sample", near(h[1], 325) && near(last(h), 885) && h.length > 38, h.join(" "));
-	await p.evaluate(() => { S.keepFx = true; }); await p.click("[data-romput]"); await p.waitForFunction(() => document.querySelector(".romtop .aud").dataset.audt === "2"); await wait(600);
+	await p.evaluate(() => { S.keepFx = true; }); await p.click("#smxonto"); await p.waitForFunction(() => document.querySelector("#smxplay .aud").dataset.audt === "2"); await wait(3000);
 	h = await heard(play); ck("on a track, as it is: all of it", near(h[1], 325) && near(last(h), 885), h.join(" "));
 	await set({ PTCH: 96 }); h = await heard(play); ck("PTCH 96: an octave up, half as long", near(h[1], 660, 80) && h.length >= 18 && h.length <= 23, h.join(" "));
 	await set({ PTCH: 64, STRT: 64 }); h = await heard(play); ck("STRT 64: from a quarter on, as ROM-01 to 24 count it", near(h[1], 480) && near(last(h), 885) && h.length <= 32, h.join(" "));
@@ -45,13 +45,13 @@ let bad = 0; const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "
 	await p.evaluate(() => cmd("play", {})); await wait(1200); await p.evaluate(() => cmd("stop", {})); await wait(2600); h = await heard(async () => { await turn("PTCH", 32); await play(); }); ck("  and a value turned after STOP", near(h[1], 165, 40), h.slice(0, 12).join(" "));
 	await p.evaluate(() => { for (let t = 0; t < 16; t++) if (t !== 2) setMute(t, false); });
 	/* the page stays still */
-	const places = () => p.evaluate(() => [".wavebox", ".rommsg", ".romside", ".romplay", ".romplay .cap", ".romtiles", "[data-smperase]", "[data-smpexportall]", ".slotsay"].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(v => Math.round(v * 10) / 10).join(); }).join(" "));
-	for (const width of [1280, 1440, 1900]) {
-		await p.setViewportSize({ width, height: 900 }); const at = async (f, k) => { await p.evaluate(f, k); await p.evaluate(() => render()); await wait(120); return places(); };
-		const own = await at(k => { S.smpSlot = "ROM" + (k + 1); smpLoad = null; }, k), rest = [await at(k => { smpLoad = { slot: k, state: "done", text: "Sent ".repeat(80) }; }, k), await at(() => { S.smpSlot = "ROM40"; }), await at(() => { smpLoad = { slot: 39, state: "sending", sent: 1, total: 3, file: "a long name of a file.wav", name: "ABCD" }; }),
+	const places = () => p.evaluate(() => [".big", "#smxplay .aud", ".vals", ".vals .pc:last-child", ".who", "#smxonto", "#smxtools button", ".tiles", ".tile:last-child", ".rams", "#smxall", ".ptabs", ".pbody"].map(q => { const r = document.querySelector(".smx " + q).getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(v => Math.round(v * 10) / 10).join(); }).join(" "));
+	for (const [width, height, want] of [[1280, 640, "488,112 119,25 58,63"], [1440, 753, "594,135 146,31 71,85"], [1800, 878, "774,168 191,39 93,107"], [2560, 1264, "1224,208 303,49 150,187"]]) {
+		await p.setViewportSize({ width, height }); const at = async (f, k) => { await p.evaluate(f, k); await p.evaluate(() => render()); await wait(120); return places(); };
+		const own = await at(k => { S.smpSlot = "ROM" + (k + 1); smpLoad = null; }, k), rest = [await at(k => { smpLoad = { slot: k, state: "done", text: "Sent ".repeat(80), at: Date.now() }; }, k), await at(() => { S.smpSlot = "ROM40"; }), await at(() => { S.smpSlot = "RAM2"; }), await at(() => { S.smpSlot = "ROM40"; smpLoad = { slot: 39, state: "sending", sent: 1, total: 3, file: "a long name of a file.wav", name: "ABCD" }; }),
 			await at(k => { smpLoad = null; smpHist.clip = { bank: "rom", slot: k, name: "SWP", length: 88200, rate: 44100 }; }, k)]; await at(() => { smpHist.clip = null; });
 		ck(width + " wide: nothing moves from slot to slot, nor with a message", rest.every(x => x === own), rest.map(x => x === own));
+		const size = await p.evaluate(() => [".big", ".vals .pc", ".tile"].map(q => { const r = document.querySelector(".smx " + q).getBoundingClientRect(); return Math.round(r.width) + "," + Math.round(r.height); }).join(" ")), a = size.split(/[ ,]/).map(Number), w = want.split(/[ ,]/).map(Number); ck("  the drawing's sizes, no scroll bar", a.every((v, i) => Math.abs(v - w[i]) <= 4) && await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth), size + " / " + want);
 	}
-	await p.hover(".slotk.rom:nth-child(6)"); await wait(600); ck("a small ROM key says what it holds under the keys, no tip over them", (await p.textContent("#slotsay")).startsWith("ROM-06") && !(await p.evaluate(() => Tips.shown)));
 	ck("no errors in the page", !log.length, log); console.log(bad ? bad + " FAILED" : "ALL OK"); await b.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error("CRASH", e.message.slice(0, 900)); process.exit(1); });

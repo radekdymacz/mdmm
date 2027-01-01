@@ -17,6 +17,9 @@ const NA = {
 	memory: "Sample memory in use: a real Machinedrum does not report it over MIDI.",
 	names: "Sample names: a real Machinedrum takes a new name (Rename) but never reports names, so only the names sent this session are shown." };
 /* P9: the slots as the plug-in read them (Docs.samples), or why there is nothing to draw. */
+/* the browser version has a page of its own (web/page/mdmmSampler.js): the slots once, the chosen one above them, recording and RAM at
+   the right. It uses what is here: the audition, the loading, the clipboard, the steps, the words. The apps keep this page */
+const newSampler = () => typeof SamplerPage !== "undefined";
 const smpBank = () => canDo(V, "sampleAudio") ? Docs.samples : null;
 function smpSlotOf(kind, i) { const b = smpBank(); return b ? b[kind][i] : null; }
 /* the sample slot machine m plays or records (["rom", 0-47], ["ram", 0-3]), or null */
@@ -193,7 +196,7 @@ function audKeep() {
 /* P9: the sample on its way to a ROM slot (sampleLoad), shown on that slot's card. */
 let smpLoad = null;
 function onSampleLoad(m) {
-	smpLoad = m; if (typeof SampleMic !== "undefined") SampleMic.loaded(m);
+	smpLoad = m; if (newSampler()) SamplerPage.loaded(m);
 	if (m.state !== "sending") { toast(m.text); if (m.state === "done") smpLoad.doneAt = Date.now(); }
 	if (m.state !== "sending" && smpDropWait === m.slot) nextSmpDrop();
 	if (S.ws === "sampler") scheduleRender();
@@ -211,6 +214,7 @@ function smpDropSlot(x, y) {
 	return S.smpSlot.startsWith("ROM") ? +S.smpSlot.slice(3) - 1 : -1;
 }
 function dropSamples(drop, items, x, y) {
+	if (newSampler() && S.ws === "sampler") return SamplerPage.drop(drop, items, x, y);
 	if (S.ws !== "sampler") return "Open the Sampler and select a ROM slot, then drop the samples.";
 	if (!canDo(V, "sampleLoad")) return V.caps.reasons.sampleLoad || "This engine cannot load samples.";
 	if (smpDrops.length || smpDropWait != null || (smpLoad && smpLoad.state === "sending"))
@@ -385,8 +389,6 @@ const UNITS = {
    same S.page / S.viewAll / S.follow), one row for the recorder's trigs and one for the player's chops. */
 const smpLab = (t, what, cls = "") => `<span class="srlab ${cls}" title="${what} · track ${t + 1} · ${V.tracks[t].m}"><b>${what}</b><small><em>${t + 1}</em>${V.tracks[t].m}</small></span>`;
 const smpCols = () => `var(--srlab) ${cols()}`;
-/* Record: in the browser version only (web/page/mdmmMic.js); an app would need the sound input in its window's place */
-const recKey = (k, sending, small) => typeof SampleMic === "undefined" ? "" : `<button class="${small ? "twrec" : "smprec"}" data-smprec="${k}" ${sending ? "disabled" : ""} ${small ? `aria-label="Record into ${romCode(k)}"` : ""} title="Record a sample into ${romCode(k)}: from the microphone or a sound input"><i class="dot"></i>${small ? "" : "Record…"}</button>`;
 /* Every ROM slot as a tile: its overview wave (no detail asked), number, name, lit when this kit plays
    it, faint when empty, its own audition key; an empty one offers Load sample…. A click selects it. */
 function romTiles(sel, sending) {
@@ -396,13 +398,14 @@ function romTiles(sel, sending) {
   <div class="romtiles">${Array.from({ length: 48 }, (_, i) => {
 		const k = i + 1, s = b ? b.rom[i] : null, code = romCode(k), name = romName(k), empty = !!(s && s.empty), lit = inKit.has(code);
 		const face = s && !empty ? `<canvas class="tw" data-k="${k}" aria-hidden="true"></canvas>` : empty ? `<span class="twno">empty</span>` : "";
-		const act = empty ? `<button class="twload" data-smpload="${k}" ${sending ? "disabled" : ""} title="Choose a WAV or AIFF file for ${code}">Load…</button>${recKey(k, sending, true)}` : audBtn(["rom", i]);
+		const act = empty ? `<button class="twload" data-smpload="${k}" ${sending ? "disabled" : ""} title="Choose a WAV or AIFF file for ${code}">Load…</button>` : audBtn(["rom", i]);
 		return `<div class="romtile ${lit ? "has" : ""} ${empty ? "empty" : ""} ${s ? "" : "nowave"}"><button class="twsel" data-romtile="${k}" aria-pressed="${sel === k}" aria-label="${code}${name ? " · " + name : ""}${s ? " · " + smpInfo(s) : ""}${lit ? " · used by this kit" : ""}"><span class="twhead"><i class="led ${lit ? "on" : ""}"></i><b>${String(k).padStart(2, "0")}</b><span>${name}</span><small>${smpTime(s)}</small></span>${face}</button>${act}<i class="audph" aria-hidden="true" hidden></i></div>`;
 	}).join("")}</div></section>`;
 }
 /* a tile's wave: the overview at a bin every WAVE_CSS_PX (the detail view's solid look), drawn again only
    when the slot, the size or the plate changed */
 function drawTile(c) {
+	if (newSampler()) { SamplerPage.tile(c); return; }
 	const dpr = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight, s = smpSlotOf("rom", +c.dataset.k - 1); if (!W || !H || !s || s.empty) return;
 	const ink = cssv("--ink"), sig = [W, H, dpr, ink, s.length, s.peaks.length, s.peaks[0], s.peaks[s.peaks.length >> 1]].join(":"); if (c._sig === sig) return; c._sig = sig;
 	c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
@@ -418,6 +421,7 @@ function smpOpen() {
 	S.chopTrack = null;
 }
 function renderSampler() {
+	if (newSampler()) { SamplerPage.render(); return; }
 	document.documentElement.classList.toggle("viewall", !!S.viewAll); const id = S.smpSlot; let h = "", ram = false;
 	if (id.startsWith("RAM")) {
 		const n = +id.slice(3), r = recTrack(n), ps = players(n), st = slotState(n);
@@ -454,7 +458,7 @@ function renderSampler() {
 		h = `<section class="card romsel"><header><h3>${code} <button class="nameedit note" data-rename="${k}" title="Click to rename ${code}: 4 letters. The sample stays the same.">${s && s.name ? s.name : romName(k) ? "sent: " + romName(k) : "no name"}</button></h3><span title="${s ? "" : NA.names}">${s ? smpInfo(s) : smpWhy() || ""}</span></header>
    <div class="romtop"><div class="romwave">${waveBox(`<canvas class="ed smpwave" data-ed="rom" data-k="${k}" aria-label="${code} waveform"></canvas>`, ["rom", k - 1], u)}<div class="rommsg" role="status">${smpLoadCard(k)}</div></div>
     <div class="romside"><div class="slotbar romuse"><span class="note">${users.length ? "Used by " + users.map(i => "track " + (i + 1)).join(", ") : "Not used in this kit"}</span></div>
-     <div class="slotbar"><button class="cream" data-romput="${k}">Put on track ${S.sel + 1}</button><button data-smpload="${k}" ${sending ? "disabled" : ""} title="Choose a WAV or AIFF file for ${code}. It becomes mono, 16-bit, and is cut if the memory is full. It replaces what the slot holds.">Load sample…</button>${recKey(k, sending)}</div>
+     <div class="slotbar"><button class="cream" data-romput="${k}">Put on track ${S.sel + 1}</button><button data-smpload="${k}" ${sending ? "disabled" : ""} title="Choose a WAV or AIFF file for ${code}. It becomes mono, 16-bit, and is cut if the memory is full. It replaces what the slot holds.">Load sample…</button></div>
      ${smpManagerBar("rom", k - 1, sending)}
      ${u != null ? `<div class="romplay"><div class="cap">Playback · track ${u + 1}</div><div class="ctl four">${SMPL.map(q => pc("syn", q, { t: u })).join("")}</div></div>` : `<div class="romplay"><div class="cap">Playback</div><span class="note">No track in this kit plays ${code}. Put it on a track to set its pitch, decay, start and end here.</span></div>`}</div></div></section>
    ${romTiles(k, sending)}`;
@@ -541,7 +545,6 @@ function clickSlots(e) {
 	const cap = e.target.closest("[data-capture]"); if (cap) { const n = +cap.dataset.capture, r = recTrack(n); if (!V.playing) { toast("Press PLAY first. The capture starts at the next loop."); return true; } if (r < 0) return true; S.capture[n] = "armed"; userMute(r, true); toast("RAM " + n + ": records the next whole loop, then freezes."); render(); return true; }
 	const ct = e.target.closest("[data-choptrk]"); if (ct) { S.chopTrack = +ct.dataset.choptrk; render(); return true; }
 	const sl = e.target.closest("[data-smpload]"); if (sl) { if (!sl.disabled) cmd("chooseSample", { slot: +sl.dataset.smpload - 1 }); return true; }
-	const rk = e.target.closest("[data-smprec]"); if (rk) { if (!rk.disabled) { S.smpSlot = "ROM" + rk.dataset.smprec; render(); SampleMic.open(+rk.dataset.smprec - 1); } return true; }
 	if (e.target.closest("[data-smpstop]")) { cmd("sampleCancel", {}); return true; }
 	const au = e.target.closest("[data-aud]"); if (au) { if (!au.disabled) toggleAud(au); return true; }
 	const cp = e.target.closest("[data-smpcopy]"); if (cp) { if (!cp.disabled) { const [bank, slot] = smpAt(cp.dataset.smpcopy); cmd("sampleCopy", { bank, slot }, undefined, undefined, r => { if (r.ok) toast(`Copied ${smpName(bank, slot)}. Select a ROM slot and click Paste.`); }); } return true; }

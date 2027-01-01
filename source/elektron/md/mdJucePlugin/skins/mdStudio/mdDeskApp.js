@@ -331,6 +331,7 @@ function secAction(kind) {
 	if (S.ws === "sound") { const a = { k: V.kit, t: S.sel }; cmd(kind === "copy" ? "copySound" : kind === "clear" ? "clearSound" : "pasteSound", a); return; }
 	if (S.ws === "song") { const i = S.songSel;
 		if (kind === "copy") songCmd("copyRow", { i }); else if (kind === "clear") songAction("del"); else { const at = V.song[i]?.type === "end" ? i : i + 1; songCmd("pasteRow", { i: at }); S.songSel = at; } return; }
+	if (S.ws === "sampler" && newSampler()) { SamplerPage.clip(kind); return; }
 	toast("Copy, clear and paste work in Pattern, Kit and Song.");
 }
 
