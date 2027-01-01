@@ -11,7 +11,7 @@ let bad = 0; const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "
 	await p.goto("file://" + encodeURI(path.join(dir, "Machinedrum Editor.html"))); await p.waitForSelector("#seq .st", { timeout: 60000 }); await p.mouse.click(700, 5); await wait(2500);
 	await p.click('[data-ws="sampler"]'); const k = await p.evaluate(() => { const i = Docs.samples.rom.findIndex(x => x.empty); select(2); S.smpSlot = "ROM" + (i + 1); render(); return i; }); await wait(300);
 	const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.click("#smxhow [data-smxload]")]); await fc.setFiles({ name: "SWP.wav", mimeType: "audio/wav", buffer: Buffer.from(SampleMic.wav(sweep)) });
-	await p.waitForFunction(k => !Docs.samples.rom[k].empty && smpLoad.state === "done", k); const play = () => p.click("#smxplay .aud");
+	await p.waitForFunction(k => !Docs.samples.rom[k].empty && smpLoad.state === "done", k); await wait(2600);	/* it is heard once by itself */ const play = () => p.click("#smxplay .aud");
 	/* what is heard after f: [Hz] every 50 ms from the first sound on (0: silence), without the crossings of a cut */
 	const heard = async (f, ms = 2500) => {
 		await p.evaluate(() => { __r = []; __on = true; }); await f(); await wait(ms);

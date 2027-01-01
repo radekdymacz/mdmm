@@ -1,9 +1,9 @@
 "use strict";
 /* Recording in the browser version: the microphone or the chosen sound input becomes a take with its silence left out. The Sampler page
    (mdmmSampler.js) has the keys, keeps the takes and sends them to a slot. Taken over from the phone page (phone/phoneSampler.js).
-     SampleMic.connect({ctx(), worklet(ctx, code), load(slot, name, bytes)})  mdmmWeb.js: the page's sound and the way into the desk
+     SampleMic.connect({ctx(), worklet(ctx, code), load(slot, name, bytes), rom(i)})  mdmmWeb.js: the page's sound, the way into the desk, the machine's own samples
      SampleMic.on = f          called when something changed (state) and while it records
-     start(), stop()           a take is {pcm, from, to}, 44.1 kHz mono: SampleMic.took(take)
+     start(), stop()           a take is {pcm, from, to, rate?, plain?}, mono: SampleMic.took(take)
      load(slot, name, take)    into a slot, the way of Load a file: a promise of the desk's last sampleLoad message
      hear(take, done), hush()  a take as it will be
      trim, piece, wav, move    pure, for the test */
@@ -20,15 +20,15 @@ const SampleMic = (() => {
 		const loud = v => v > top * .06, from = Math.max(0, peaks.findIndex(loud) - 1) * W, end = (peaks.length - [...peaks].reverse().findIndex(loud) + 8) * W;
 		return { from, to: Math.min(pcm.length, Math.max(from + LEAST, end), from + Math.max(LEAST, Math.floor(most))) };
 	}
-	/* what goes to the machine: the piece, as loud as it can be, without a click at its ends */
-	function piece({ pcm, from, to }) {
+	/* what goes to the machine: the piece, as loud as it can be (plain: as it is), without a click where it was cut */
+	function piece({ pcm, from, to, plain }) {
 		const x = pcm.slice(from, to), n = x.length, f = Math.max(1, Math.min(88, n >> 2)); let top = 0; for (const v of x) top = Math.max(top, Math.abs(v));
-		const g = Math.min(.95 / Math.max(top, 1e-5), 50); for (let i = 0; i < n; i++) x[i] *= g * Math.min(1, from ? i / f : 1, (n - 1 - i) / f); return x;
+		const g = plain ? 1 : Math.min(.95 / Math.max(top, 1e-5), 50), cut = !plain || to < pcm.length; for (let i = 0; i < n; i++) x[i] *= g * Math.min(1, from ? i / f : 1, cut ? (n - 1 - i) / f : 1); return x;
 	}
-	function wav(x) {
+	function wav(x, rate = RATE) {
 		const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b), s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
-		s(0, "RIFF"); v.setUint32(4, 36 + x.length * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, RATE, true); v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, x.length * 2, true);
-		for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.round(clamp(x[i], -1, 1) * 32767), true); return new Uint8Array(b);
+		s(0, "RIFF"); v.setUint32(4, 36 + x.length * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, x.length * 2, true);
+		for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, clamp(Math.round(x[i] * 32768), -32768, 32767), true); return new Uint8Array(b);
 	}
 	/* an end to a new place. The piece is never longer than what fits: the other end comes along */
 	function move(t, end, at, most) {
@@ -97,17 +97,17 @@ const SampleMic = (() => {
 	function hear(take, over) {
 		hush(); const ctx = host.ctx(), x = piece(take); if (!ctx) return 0;
 		ctx.resume().catch(() => { });
-		const b = ctx.createBuffer(1, x.length, RATE), s = heard = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = .3;	/* as a full track plays it (webMachine.cpp) */
-		b.copyToChannel(x, 0); s.buffer = b; s.connect(g); g.connect(ctx.destination); s.onended = () => { if (heard === s) { heard = null; over(); } }; s.start(); return x.length / RATE;
+		const b = ctx.createBuffer(1, x.length, take.rate || RATE), s = heard = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = .3;	/* as a full track plays it (webMachine.cpp) */
+		b.copyToChannel(x, 0); s.buffer = b; s.connect(g); g.connect(ctx.destination); s.onended = () => { if (heard === s) { heard = null; over(); } }; s.start(); return x.length / (take.rate || RATE);
 	}
 	/* ---- into the machine ---- */
 	async function load(slot, name, take) {
 		if (sent) return { state: "failed", text: "A sample is on its way. Wait a moment." };
-		const r = await new Promise(ok => { sent = { slot, ok }; host.load(slot, name + ".wav", wav(piece(take))); setTimeout(() => ok({ state: "late", text: "The sample did not arrive in time. Look at the slot, then try again." }), 60000); });
+		const r = await new Promise(ok => { sent = { slot, ok }; host.load(slot, name + ".wav", wav(piece(take), take.rate)); setTimeout(() => ok({ state: "late", text: "The sample did not arrive in time. Look at the slot, then try again." }), 60000); });
 		sent = null; return r;
 	}
 	return Object.defineProperties(api, Object.getOwnPropertyDescriptors({
-		RATE, MOST, connect(h) { host = h; }, start, stop, look, hear, hush, load, trim, piece, wav, move,
+		RATE, MOST, connect(h) { host = h; }, start, stop, look, hear, hush, load, rom: i => host.rom && host.rom(i), trim, piece, wav, move,
 		loaded(m) { if (sent && m.slot === sent.slot && m.state !== "sending") sent.ok(m); },
 		get state() { return { state, bad, level, time, parts, rate, input, inputs }; }, set input(v) { input = v; }
 	}));

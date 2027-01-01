@@ -304,7 +304,12 @@
 		i.onchange = () => { if (i.files[0]) run(i.files[0]); i.remove(); };
 		document.body.appendChild(i); i.click();
 	}
-	if (typeof SampleMic !== "undefined") SampleMic.connect({ ctx: () => ctx, worklet: addTo, load: (slot, name, b) => fileToDesk("sample", slot, name, b) });
+	if (typeof SampleMic !== "undefined") SampleMic.connect({ ctx: () => ctx, worklet: addTo, load: (slot, name, b) => fileToDesk("sample", slot, name, b), rom: romSlot });
+	/* what ROM slot i holds from the factory, when the page has the originals: {rate, name, pcm}, or null */
+	function romSlot(i) {
+		const n = desk ? desk._mdmm_rom(i) : 0; if (!n) return null; const b = desk.HEAPU8.slice(desk._mdmm_packet(), desk._mdmm_packet() + n), v = new DataView(b.buffer);
+		return { rate: v.getUint32(0, true), name: new TextDecoder().decode(b.subarray(4, 12)).replace(/\0.*$/, ""), pcm: new Int16Array(b.buffer, 12) };
+	}
 	const choose = m => pick(m.accept, f => openFile(m.use, m.slot, f));
 	let written = null;		/* who takes the file the desk writes next, instead of a download */
 	function saveAs(name, bytes) {
@@ -331,6 +336,7 @@
 		if (!hasFiles(e)) return;
 		e.preventDefault(); over = 0;
 		if (!started) return;
+		if (typeof SamplerPage !== "undefined" && SamplerPage.files(e)) { page({ type: "dragFiles", active: false }); return; }	/* sounds, for its library */
 		dropped.id++; dropped.files = [...e.dataTransfer.files];
 		const z = zoom;
 		page({ type: "drop", drop: dropped.id, items: dropped.files.map((f, n) => ({ n, kind: kindOf(f.name), name: f.name })), x: e.clientX / z, y: e.clientY / z });

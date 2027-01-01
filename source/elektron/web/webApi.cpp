@@ -4,10 +4,13 @@
 #include "webMachine.h"
 #include "webOriginal.h"
 
+#include "fnaOriginalSamples.h"
+
 #include <emscripten.h>
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <deque>
 
 namespace
@@ -49,6 +52,19 @@ extern "C"
 		static std::string error;
 		error = mdmmWeb::loadOriginal(g_in.data(), _size);
 		return error.c_str();
+	}
+	// A sample of the Machinedrum's ROM slots as the factory left them, at mdmm_packet: rate (4 bytes), name (8), 16-bit samples. Its size, or 0.
+	EMSCRIPTEN_KEEPALIVE size_t mdmm_rom(const size_t _slot)
+	{
+		const auto& slots = fna::originalSamples().romSlots;
+		if(_slot >= slots.size() || !slots[_slot].pcm || !slots[_slot].frames)
+			return 0;
+		const auto& s = slots[_slot];
+		g_packet.assign(12 + s.frames * 2, 0);
+		std::memcpy(g_packet.data(), &s.rate, 4);
+		std::memcpy(g_packet.data() + 4, s.name, std::min<size_t>(std::strlen(s.name), 8));
+		std::memcpy(g_packet.data() + 12, s.pcm, s.frames * 2);
+		return g_packet.size();
 	}
 	EMSCRIPTEN_KEEPALIVE void mdmm_machine_start(const int _mono) { g_machine = mdmmWeb::Machine::create(_mono != 0); }
 	EMSCRIPTEN_KEEPALIVE void mdmm_machine_receive(const size_t _size) { g_machine->receive(g_in.data(), _size); }

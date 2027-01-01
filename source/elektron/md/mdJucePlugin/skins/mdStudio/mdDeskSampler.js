@@ -197,7 +197,7 @@ function audKeep() {
 let smpLoad = null;
 function onSampleLoad(m) {
 	smpLoad = m; if (newSampler()) SamplerPage.loaded(m);
-	if (m.state !== "sending") { toast(m.text); if (m.state === "done") smpLoad.doneAt = Date.now(); }
+	if (m.state !== "sending") { if (m.state !== "done" || !newSampler() || S.ws !== "sampler") toast(m.text); if (m.state === "done") smpLoad.doneAt = Date.now(); }
 	if (m.state !== "sending" && smpDropWait === m.slot) nextSmpDrop();
 	if (S.ws === "sampler") scheduleRender();
 }
@@ -214,7 +214,6 @@ function smpDropSlot(x, y) {
 	return S.smpSlot.startsWith("ROM") ? +S.smpSlot.slice(3) - 1 : -1;
 }
 function dropSamples(drop, items, x, y) {
-	if (newSampler() && S.ws === "sampler") return SamplerPage.drop(drop, items, x, y);
 	if (S.ws !== "sampler") return "Open the Sampler and select a ROM slot, then drop the samples.";
 	if (!canDo(V, "sampleLoad")) return V.caps.reasons.sampleLoad || "This engine cannot load samples.";
 	if (smpDrops.length || smpDropWait != null || (smpLoad && smpLoad.state === "sending"))
@@ -294,7 +293,7 @@ function smpNameEdit(el, k) {
 	const end = keep => {
 		if (done) return; done = true; smpNaming = false;
 		const v = i.value.toUpperCase().trim(); if (keep && v && v !== old) cmd("sampleName", { slot: k - 1, name: v });
-		render();
+		i.replaceWith(el); render();
 	};
 	i.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); end(e.key === "Enter"); } });
 	i.addEventListener("blur", () => setTimeout(() => end(true), 200));

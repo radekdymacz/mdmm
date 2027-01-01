@@ -35,6 +35,7 @@ async function rig(mono) {
 		const why = machine._mdmm_original(put(machine, original));
 		check(!machine.HEAPU8[why], "takes the original data", original.length + " bytes " + Buffer.from(machine.HEAPU8.subarray(why, machine.HEAPU8.indexOf(0, why))));
 	}
+	if (!mono) { const n = machine._mdmm_rom(0), b = machine.HEAPU8.slice(machine._mdmm_packet(), machine._mdmm_packet() + n); check(original ? n > 1000 && /^[ -~]{1,4}/.test(dec.decode(b.subarray(4, 12))) && new DataView(b.buffer).getUint32(0, true) > 20000 : !n || n > 1000, "the machine's own samples can be read", original ? dec.decode(b.subarray(4, 8)) : n + " bytes"); check(machine._mdmm_rom(48) === 0, "  and no more than 48"); }
 	machine._mdmm_machine_start(mono); desk._mdmm_desk_start(mono);
 	const r = { up: [], down: [], lag: 0, page: [], state: null, frames: 0, busy: 0, peak: 0, sides: [0, 0], id: 0 };
 	r.say = m => desk._mdmm_desk_page(put(desk, enc.encode(JSON.stringify([m]))));

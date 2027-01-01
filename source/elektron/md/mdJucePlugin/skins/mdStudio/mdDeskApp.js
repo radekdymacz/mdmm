@@ -190,7 +190,7 @@ function setKitState(st) {
 	s.title = (st === "edited" ? "Kit edits are not saved on the machine. They are kept in the DAW project." : st === "clean" ? "The kit matches its saved slot on the machine." : "Not known yet")
 		+ (V.kitSource === "memory" ? " Read from the machine's memory." : "");
 }
-function syncUndoCounts() { const u = $("#undon"), r = $("#redon"); if (u) u.textContent = V.undoCount || ""; if (r) r.textContent = V.redoCount || ""; UndoWords.tips($("#undo"), $("#redo")); }
+function syncUndoCounts() { if (newSampler()) SamplerPage.steps(); const u = $("#undon"), r = $("#redon"); if (u) u.textContent = V.undoCount || ""; if (r) r.textContent = V.redoCount || ""; UndoWords.tips($("#undo"), $("#redo")); }
 /* Commands at the gesture (P6): a control that changed a kit value sends that value; nothing is
    compared with an earlier copy. */
 function sendParam(t, g, n, v) {
@@ -247,7 +247,7 @@ function goPattern(p) {
 }
 function saveKit() { cmd("saveKit"); }
 /* Undo: right after New beat or Duplicate it also goes back to the pattern before (deskBeat.js) */
-function undoLast() { if (!Beat.undo()) cmd("undo"); }
+function undoLast() { if (newSampler() && SamplerPage.undo()) return; if (!Beat.undo()) cmd("undo"); }
 function redoLast() { if (!Beat.redo()) cmd("redo"); }
 /* The plug-in asks before a command would lose something (P6: one protocol, the plug-in's): its
    message, its alternatives, its confirm button, Cancel. Confirm sends the command again with force; an

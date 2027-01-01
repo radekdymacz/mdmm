@@ -10,6 +10,7 @@ internet. Nothing here is published by a script; putting it on a site is a separ
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
     node scripts/mdmm-web-sampler-test.cjs       # the Sampler page's PLAY by its sound, and its layout: under two minutes
     node scripts/mdmm-web-sampler-page-test.cjs  # the Sampler page by hand: every key, drag and drop: under two minutes
+    node scripts/mdmm-web-library-test.cjs       # its library: files, folders, search, trim, favourites, the copy, a reload: about a minute
     node scripts/mdmm-web-mic-test.cjs           # Record on the Sampler page, with a pretended microphone: under a minute
     node scripts/mdmm-web-wav-test.mjs           # Export as WAV, in node: under a minute
     node scripts/mdmm-web-midi-test.mjs          # what a MIDI port's messages do, in node: at once
@@ -213,19 +214,40 @@ The browser version has a Sampler page of its own (`web/page/mdmmSampler.js`, `.
 page over when `SamplerPage` is there, and keeps the audition, the loading, the clipboard, the RAM steps and the words, which the new page uses.
 
 - Left: the track list of PATTERN and KIT. Orange numbers: the tracks that play the chosen slot. Middle: the chosen sample (display with
-  start, end, hold and decay, eight values), the 48 slots, RAM 1 to 4. Right: Library (what the slots hold, what was recorded), Record, RAM.
+  start, end, hold and decay, eight values), the 48 slots, RAM 1 to 4. Right: Library, Record, RAM.
 - Sizes: sixteen columns beside the track list (display 8, values 4, right side 4), the slots twelve across on the first twelve. Nothing
   moves from slot to slot; the page test measures it at four window sizes.
 - The markup is written once (`SHELL`), then only what is different (`put`). A slot's place follows the selected track.
 - A slot is replaced or erased at once, with Undo sample; it asks only when another kit plays it (`kitsOf`).
 - Our own engine erases a slot with a sample of no length (`Profile::emptySlots`), since it has no panel whose keys could be pressed.
-- Not there yet: a library that is kept in the browser, the waves of RAM takes (the engine does not hand them out), one Undo for all.
+- Undo (key and Ctrl/Cmd+Z) takes back the newest step, a sample's or the work's (`SamplerPage.steps`). Filling an empty slot is no step yet.
+- Not there yet: the waves of RAM takes (the engine does not hand them out), trying a sound in the beat, one Undo for everything.
+
+### The library
+
+`web/page/mdmmLibrary.js` keeps the sounds (`SoundLibrary`), `mdmmSampler.js` shows them. They belong to this browser on this computer, not to
+the project: a project holds what its 48 slots hold.
+
+- The store: IndexedDB `mdmm-sounds` with `sounds` (name, folder, kind, length, rate, trim, star, wave), `audio` (16-bit mono, by id) and
+  `marks` (kind, star and trim of sounds that are not ours to change). Other tabs hear of changes over a `BroadcastChannel`. At the first
+  own sound the page asks the browser to keep the store (`storage.persist`); Safari may still empty it after seven days without a visit.
+  Without a store the sounds last as long as the page, and the page says so. More than fits is refused with a reason.
+- Where sounds come from: recordings (kept as soon as they end), files and folders (keys, or dropped anywhere on the page; WAV, AIFF, what
+  the browser can decode, SysEx and zip), the starter sounds, and the machine's own samples in a page that has them (`mdmm_rom`).
+  WAV and AIFF are read by our own code, sample for sample; stereo is mixed to mono, and a sound has at most two minutes.
+- The kind (kick, snare...) is guessed from the name and can be changed. The search takes words from name, folder and kind.
+- "Save a copy" writes a zip of WAV files with `sounds.json`; adding that zip brings everything back, on any computer.
+- Into a slot or onto a track goes the chosen piece (Start to End). A track gets the first empty slot, or one that has the sound already.
+
+The starter sounds (356, made with our own engines) are not in this repository. A site serves them in the folder `starter-sounds/` beside
+the page: `sounds.json` and one FLAC a kind. They are fetched only when the Sampler page is first opened; without them, or from a file on
+the disk, the library simply has none.
 
 ### Record
 
 `web/page/mdmmMic.js` takes up to 20 s from the microphone or a sound input. The beat stops, silence is left out, start and end can be
 dragged in the small display, and the piece is made as loud as it can be and goes as a WAV through the same way as a loaded file. A site has
-to allow it (`Permissions-Policy: microphone=(self)`), and the page needs https. Recordings last as long as the page is open.
+to allow it (`Permissions-Policy: microphone=(self)`), and the page needs https. A recording goes into the library.
 An app would need the input in its window: WebView2 and WKWebView ask the host for it, and on the Mac the app's Info.plist needs
 `NSMicrophoneUsageDescription`; in a plug-in the DAW's own permission counts.
 

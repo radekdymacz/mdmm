@@ -23,7 +23,8 @@
 .smx .k[aria-pressed=true] .lp,.smx .k.lit .lp{background:var(--led);box-shadow:0 0 6px 1px var(--led)}
 .smx .k svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .smx .k.ic{width:28px;padding:0}
-.smx :is(.k,.tile,.list,.st2,input):focus-visible{outline:2px solid var(--led);outline-offset:1px}
+.smx :is(.k,.tile,.kd,.st2):focus-visible{outline:2px solid var(--led);outline-offset:1px}
+.smx :is(.list,input):focus-visible{outline:2px solid var(--led);outline-offset:-2px}
 
 /* ---- row 1: what is chosen, where it goes, the tools in the order of the other pages ---- */
 .smx .head{flex:none;min-width:0}
@@ -110,28 +111,48 @@
 .smx .pbody{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;padding-top:12px}
 .smx .part{min-height:0;display:grid}
 .smx .part[hidden],.smx .pfoot[hidden]{display:none}
-.smx #p-lib{grid-template-rows:30px minmax(0,1fr);row-gap:6px}
+.smx #p-lib{grid-template-rows:30px 26px minmax(0,1fr);row-gap:6px}
+.smx .find{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:4px}
+.smx .find .k{height:30px;width:30px}
+.smx .from{display:grid;grid-template-columns:.62fr 1.2fr 1.1fr 1.1fr .5fr;gap:2px}
+.smx .from .k{height:26px;padding:0 2px;font-size:11px;letter-spacing:.06em;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
+.smx .cols{min-height:0;display:grid;grid-template-columns:minmax(84px,.3fr) minmax(0,1fr);gap:8px;padding-top:2px}
+.smx .kinds{min-height:0;display:grid;grid-auto-rows:minmax(19px,29px);align-content:start;gap:1px;height:100%}
+.smx .kd{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;min-width:0;padding:0 6px;border-radius:3px;color:var(--print2);font:500 14px/1 var(--sans);letter-spacing:.02em;cursor:pointer;white-space:nowrap}
+.smx .kd svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.smx .kd:hover{background:var(--plate3)}
+.smx .kd[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
 .smx .findbox{position:relative}
 .smx .findbox svg{position:absolute;left:8px;top:7px;width:16px;height:16px;fill:none;stroke:var(--keydim);stroke-width:1.6;stroke-linecap:round;pointer-events:none}
 .smx .findbox input{box-sizing:border-box;width:100%;height:30px;padding:0 44px 0 31px;border:0;border-radius:3px;background:var(--key);color:var(--keytext);font:500 14px/1 var(--sans);letter-spacing:.02em;appearance:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
 .smx .findbox input::placeholder{color:var(--keydim);opacity:1}
 .smx .findbox input::-webkit-search-cancel-button{display:none}
 .smx .findbox small{position:absolute;right:9px;top:0;line-height:30px;font:400 11px/30px var(--mono);color:var(--keydim);pointer-events:none}
-.smx .list{position:relative;min-height:0;overflow-y:auto;overflow-x:hidden;border-radius:4px;background:var(--plate2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rule) 55%,transparent);scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.smx .list{container-type:inline-size;position:relative;min-height:0;overflow-y:auto;overflow-x:hidden;border-radius:4px;background:var(--plate2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rule) 55%,transparent);scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
 .smx .list .pad{position:relative}
 .smx .list .grp{position:absolute;left:0;right:0;height:26px;box-sizing:border-box;display:flex;align-items:flex-end;padding:0 10px 5px;font:600 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--print3)}
-.smx .lr{all:unset;box-sizing:border-box;position:absolute;left:0;right:0;height:26px;display:grid;grid-template-columns:16px minmax(0,1fr) 15px 46px 32px;align-items:center;gap:7px;padding:0 6px 0 9px;color:var(--print);cursor:pointer;user-select:none;-webkit-user-select:none}
+.smx .lr{all:unset;box-sizing:border-box;position:absolute;left:0;right:0;height:26px;display:grid;grid-template-columns:16px minmax(0,1fr) 15px 46px 32px 20px;align-items:center;gap:7px;padding:0 6px 0 9px;color:var(--print);cursor:pointer;user-select:none;-webkit-user-select:none}
 .smx .lr .kic{display:grid}
 .smx .lr .kic svg{width:16px;height:16px;fill:none;stroke:var(--print3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .smx .lr b{font:500 14px/1.2 var(--sans);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .smx .lr .wv{width:46px;height:18px;fill:var(--lcd);opacity:.6}
+.smx .lr .star{all:unset;width:20px;height:22px;display:grid;place-items:center;color:var(--print3);opacity:0;cursor:pointer}
+.smx .lr .star svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+.smx .lr:hover .star,.smx .lr .star[aria-pressed=true]{opacity:1}
+.smx .lr .star[aria-pressed=true] svg{fill:var(--lcd);stroke:var(--lcd)}
 .smx .lr em{font:400 11px/1 var(--mono);color:var(--print3)}
-.smx .lr small{font:400 11px/1 var(--mono);color:var(--print3);text-align:right}
+.smx .lr small{pointer-events:none;font:400 11px/1 var(--mono);color:var(--print3);text-align:right}
 .smx .lr:hover{background:var(--plate3)}
 .smx .lr[aria-selected=true]{background:var(--cream);color:var(--creamtext)}
-.smx .lr[aria-selected=true] :is(small,em){color:var(--creamtext)}
+.smx .lr[aria-selected=true] :is(small,em,.star){color:var(--creamtext)}
 .smx .lr[aria-selected=true] .kic svg{stroke:var(--creamtext)}
 .smx .lr[aria-selected=true] .wv{fill:#b9402a;opacity:1}
+.smx .lr[aria-selected=true] .star{opacity:1}
+.smx .lr[aria-selected=true] .star[aria-pressed=true] svg{fill:#b9402a;stroke:#b9402a}
+.smx .list .grp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a narrow list keeps the names whole: first the small wave gets shorter, then it goes and the star takes the length's place */
+@container (max-width:296px){.smx .lr{grid-template-columns:16px minmax(0,1fr) 15px 24px 30px 20px;gap:6px}.smx .lr .wv{width:24px}}
+@container (max-width:250px){.smx .lr{grid-template-columns:16px minmax(0,1fr) 15px 30px;gap:5px;padding:0 6px 0 8px}.smx .lr .wv{display:none}.smx .lr :is(small,.star){grid-area:1/4;justify-self:end}.smx .lr:is(:hover,[aria-selected=true],:has(.star[aria-pressed=true])) small{opacity:0}}
 .smx .nolist{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:0 20px;text-align:center;color:var(--print2);font:500 14px/1.35 var(--sans)}
 
 /* ---- the foot of the library and the recorder: the sound you hear, and where it goes ---- */
@@ -143,6 +164,8 @@
 .smx :is(.big.off,.pv:not(.lit)) .aud{color:var(--keytext);background:var(--key2);box-shadow:none}
 .smx :is(.big.off,.pv:not(.lit)) .aud:hover:not(:disabled){background:color-mix(in srgb,var(--keytext) 22%,var(--key))}
 .smx .pv:not(.lit) .aud[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+.smx .tile.coming::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent 0 30%,var(--led) 50%,transparent 70%) 0 0/200% 100%;animation:coming 1s linear infinite}
+@keyframes coming{from{background-position:200% 0}to{background-position:0 0}}
 .smx .goes{display:grid;grid-template-columns:1fr 1fr 28px;gap:4px}
 .smx .goes .k{height:30px;padding:0 3px;gap:6px;letter-spacing:.05em}
 .smx .pvname{position:absolute;left:5px;top:4px;width:calc(100% - 84px);height:22px;box-sizing:border-box;border:0;border-radius:2px;padding:0 6px;background:var(--ink);color:var(--lcd);font:500 13px/1 var(--mono)}
@@ -183,7 +206,7 @@
 .smx .vals8 .pc b{font-size:13px;white-space:nowrap}
 .smx.tight .vals8 .pc b{font-size:12px;letter-spacing:-.03em}
 .smx .vals8 .pc:has(.pu)>b{display:none}
-.smx .vals8 .pu{margin-left:auto;font:500 12px/1 var(--mono);color:var(--keytext);white-space:nowrap}
+.smx .vals8 .pu{margin-left:auto;padding-left:4px;font:500 12px/1 var(--mono);color:var(--keytext);white-space:nowrap}
 .smx .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px}
 .smx .steps>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
 .smx .pgs{margin-left:auto;display:flex;gap:2px}

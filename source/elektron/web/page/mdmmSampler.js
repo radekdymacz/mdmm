@@ -2,11 +2,12 @@
 /* The Sampler page of the browser version (the drawing and its sizes: doc/modern-ux/WEB.md). Three parts that never move:
      left    the track list of PATTERN and KIT (mdDeskTop.js); a track with a sample says its slot and name
      middle  the chosen sample: its name and keys, its display with four handles, its eight values; under it the 48 slots and RAM 1 to 4
-     right   LIBRARY (what the slots hold and what was recorded), RECORD (mdmmMic.js), RAM (set-up, state, source, steps)
+     right   LIBRARY (mdmmLibrary.js keeps it), RECORD (mdmmMic.js), RAM (set-up, state, source, steps)
    The machine, the audition, the loading, the clipboard and the steps are mdDeskSampler.js's, which hands the page over to this one when it
    is there. The page is built once; after that only what changed is written again, so nothing loses its place, its focus or its scroll. */
 const SamplerPage = (() => {
-	const TABS = [["lib", "Library"], ["rec", "Record"], ["ram", "RAM"]], PAIRS = ["PTCH", "BRR", "STRT", "END", "HOLD", "DEC", "RTRG", "RTIM"];
+	const TABS = [["lib", "Library"], ["rec", "Record"], ["ram", "RAM"]], Lib = SoundLibrary,
+		FROM = [["all", "All", "Every sound"], ["rec", "Recorded", "What you recorded"], ["file", "My files", "Your own files and folders"], ["built", "Built in", "The machine's own samples and the sounds that come with the library"], ["fav", "", "Favourites"]], PAIRS = ["PTCH", "BRR", "STRT", "END", "HOLD", "DEC", "RTRG", "RTIM"];
 	const WORD = {
 		PTCH: ["Pitch", "PTCH: 64 plays the sample as it is, 32 steps are an octave"], BRR: ["Bits", "BRR: takes bits away, the sound gets rough"],
 		STRT: ["Start", "STRT: where in the sample it starts"], END: ["End", "END: where it stops. Before the start, the sample plays backwards"],
@@ -20,11 +21,20 @@ const SamplerPage = (() => {
 	const ICON = {
 		down: '<path d="m4 6.200 4 4 4-4"/>', find: '<circle cx="7" cy="7" r="4.300"/><path d="m10.300 10.300 3.400 3.400"/>', to: '<path d="M9.500 8H2.500M5.200 5.200 2.400 8l2.800 2.800M8 2.500h5.500v11H8"/>',
 		back: '<path d="M3 8a5 5 0 1 0 1.800-3.800M4.500 1.800v2.700h2.700"/>', ok: '<path d="m3 8.500 3.300 3.300L13 5"/>', mic: '<rect x="6" y="1.800" width="4" height="7.400" rx="2"/><path d="M3.800 7.500a4.200 4.200 0 0 0 8.400 0M8 11.700v2.500"/>',
-		arrow: '<path d="M1 8h13M10 4l4 4-4 4"/>', rec: '<circle cx="8" cy="8" r="3.500"/>', wave: '<path d="M2 8h1.500M5 5v6M7.500 3v10M10 6v4M12.500 7.200v1.600"/>'
+		arrow: '<path d="M1 8h13M10 4l4 4-4 4"/>', rec: '<circle cx="8" cy="8" r="3.500"/>', plus: '<path d="M8 3v10M3 8h10"/>', star: '<path d="M8 2.300l1.750 3.600 3.950.55-2.850 2.750.7 3.900L8 11.250 4.450 13.100l.7-3.900L2.300 6.450l3.950-.55z"/>'
 	};
+	/* from the sounds window (24 x 24) */
+	const KI = {
+		all: "M4 6h16M4 12h16M4 18h16", kick: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 18l-2 3M18 18l2 3",
+		snare: "M4 9c0-2 3.6-3.5 8-3.5S20 7 20 9s-3.6 3.5-8 3.5S4 11 4 9zM4 9v6c0 2 3.6 3.5 8 3.5s8-1.5 8-3.5V9M8 12.2v5.8M12 12.5v6M16 12.2v5.8",
+		clap: "M7 21c-3-2-3.5-5-2-8l3-6 1.5.8L8 12l5-7 1.5 1.2L11 12l5-5 1.3 1.3-6 8.7M17 3v2.5M21 5l-2 1.8M21.5 9.5H19", hat: "M3 9.5c3-1.5 15-1.5 18 0M3 12.5c3 1.5 15 1.5 18 0M12 3v5.5M12 13.5V21M8 21h8",
+		cymbal: "M3 11 20 5.5M3 11c3 1 14-2.5 17-5.5M12 8.5V21M8 21h8", tom: "M4 7c0-2 3.6-3 8-3s8 1 8 3-3.6 3-8 3-8-1-8-3zM4 7v10c0 2 3.6 3 8 3s8-1 8-3V7",
+		perc: "M12 3a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 13v8M10.5 7h.01M13.5 9h.01", bass: "M2 12c3-9 7-9 10 0s7 9 10 0", synth: "M2 17 9 7v10l7-10v10l6-9", voice: "M4 12c3-5 13-5 16 0-3 5-13 5-16 0zM4 12h16",
+		fx: "M12 3v5M12 16v5M3 12h5M16 12h5M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.500 2.500M8.500 15.500 6 18", loop: "M5 12a7 7 0 0 1 12-5l2 2M19 4v5h-5M19 12a7 7 0 0 1-12 5l-2-2M5 20v-5h5" };
+	const kindIcon = k => `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="${KI[k]}"/></svg>`;
 	const icon = k => `<svg class="rowicon" viewBox="0 0 16 16" aria-hidden="true">${ICON[k]}</svg>`;
 	const two = n => String(n).padStart(2, "0"), esc = s => attr(String(s)).replace(/>/g, "&gt;"), secs = n => (n / 44100).toFixed(2) + " s", cap = s => s[0].toUpperCase() + s.slice(1);
-	let tab = "lib", lastRom = "", lastRam = "RAM1", seen = -1, words = "", cur = "", takes = [], count = 0, going = null, pend = null, hot = "", ear = null, earRaf = 0, clipTip = "";
+	let tab = "lib", lastRom = "", lastRam = "RAM1", seen = -1, words = "", from = "all", kind = "", cur = "", waiting = "", going = null, hot = "", ear = null, earRaf = 0, shownSlot = "";
 
 	/* ===== what there is ===== */
 	const rom = i => smpSlotOf("rom", i), at = () => S.smpSlot.startsWith("RAM") ? ["ram", +S.smpSlot.slice(3) - 1] : ["rom", +S.smpSlot.slice(3) - 1];
@@ -52,13 +62,15 @@ const SamplerPage = (() => {
  <div class="head col12"><div class="who"><span class="code" id="smxcode"></span><span class="namebox" id="smxname"></span><span class="grow"></span><span class="fact" id="smxfact"></span></div>${key("smxonto", "", "onto")}<span class="tools" id="smxtools"></span></div>
  <div class="panel col12"><div class="big wavebox" id="smxbig"><canvas class="ed smxwave" data-ed="smx" aria-label="The chosen sample. Start, end, hold and decay can be dragged, a click plays it"></canvas><i class="audph" aria-hidden="true" hidden></i><span class="saying" id="smxsay" role="status"></span><span id="smxplay"></span><span class="how" id="smxhow"></span></div><div class="vals" id="smxvals"></div></div>
  <div class="shead"><h3>Slots</h3><span class="dim" id="smxcount"></span><span class="grow"></span><span class="mem" id="smxmem"><span class="dim" id="smxfree"></span><span class="mbar"><i class="use"></i><i class="ramroom"></i><i class="want"></i></span></span>${key("smxall", icon("down"), "ic", `aria-haspopup="menu" aria-label="All slots" title="All slots: export, erase"`)}</div>
- <div class="tiles col12" id="smxtiles"></div>
+ <div class="tiles col12" id="smxtiles" data-tips="over"></div>
  <div class="rams col12" id="smxrams"></div>
 </div>
 <section class="brw" id="smxside" aria-label="Library, recording and RAM">
  <div class="ptabs" role="tablist">${TABS.map(([k, n]) => `<button type="button" class="k" role="tab" data-smxtab="${k}"><i class="lp"></i>${n}</button>`).join("")}</div>
  <div class="pbody">
-  <div class="part" id="p-lib"><label class="findbox">${icon("find")}<input id="smxfind" type="search" placeholder="Find a sound" aria-label="Find a sound by its name or slot" title="Find a sound by its name or slot (/)" autocomplete="off" spellcheck="false"><small id="smxfound"></small></label><div class="list" id="smxlist" role="listbox" aria-label="Sounds" tabindex="0"><div class="pad"></div></div></div>
+  <div class="part" id="p-lib"><div class="find"><label class="findbox">${icon("find")}<input id="smxfind" type="search" placeholder="Find a sound" aria-label="Find a sound by its name, kind or folder" title="Find a sound by its name, kind or folder (/)" autocomplete="off" spellcheck="false"><small id="smxfound"></small></label>${key("smxadd", icon("plus"), "ic", `aria-haspopup="menu" aria-label="Add sounds" title="Add sounds: files or a whole folder. They stay in the library of this browser"`)}</div>
+   <div class="from" role="group" aria-label="Where the sounds come from">${FROM.map(([k, n, tip]) => `<button type="button" class="k" data-smxfrom="${k}" title="${tip}" ${n ? "" : `aria-label="${tip}"`}>${n || icon("star")}</button>`).join("")}</div>
+   <div class="cols"><div class="kinds" role="group" aria-label="Kinds">${[["", "All kinds"], ...Lib.KINDS].map(([k, n]) => `<button type="button" class="kd" data-smxkind="${k}">${kindIcon(k || "all")}<span>${n}</span></button>`).join("")}</div><div class="list" id="smxlist" role="listbox" aria-label="Sounds" tabindex="0"><div class="pad"></div></div></div></div>
   <div class="part" id="p-rec"><div class="recbox" id="smxrec"></div><div class="list" id="smxtakes" role="listbox" aria-label="Your recordings" tabindex="0"><div class="pad"></div></div></div>
   <div class="part" id="p-ram"></div>
   <div class="pfoot" id="smxfoot"><div class="pv"><canvas id="smxpv" aria-label="The sound you hear: drag its start and end"></canvas><span class="pvsay" id="smxpvsay"></span><span id="smxpvplay"></span></div><div class="goes" id="smxgoes"></div></div>
@@ -81,8 +93,8 @@ const SamplerPage = (() => {
 		if (seen < 0 && isRam() && !tracksOf(at()).length && recTrack(at()[1] + 1) < 0) S.smpSlot = "ROM" + (1 + Math.max(0, smpBank() ? smpBank().rom.findIndex(full) : 0));
 		if (S.sel !== seen) { seen = S.sel; const own = slotOfTrack(S.sel); if (own && own !== S.smpSlot) choose(own, false, true); }
 		if (isRam()) { lastRam = S.smpSlot; tab = "ram"; } else { lastRom = S.smpSlot; if (tab === "ram") tab = "lib"; }
-		S.chopTrack = isRam() ? player(at()) : null;
-		update(); syncControls(); redraw();
+		S.chopTrack = isRam() ? player(at()) : null; steps();
+		update(); syncControls(); redraw(); if (shownSlot !== S.smpSlot) { shownSlot = S.smpSlot; renderSub(); }	/* the top display names the slot */
 	}
 	function update() {
 		if (!$(".smx") || !S.smpSlot) return;
@@ -137,7 +149,7 @@ const SamplerPage = (() => {
 		const a = at(), s = held(a), b = blank(a), p = player(a), m = msgFor(a), box = $("#smxbig"), into = m && m.state === "sending", y = p != null ? V.tracks[p].syn : null;
 		box.classList.toggle("off", !s && !into); box.classList.toggle("going", !!into);
 		const pct = into && m.total ? Math.round(m.sent / m.total * 100) : 0, e = $("#smxsay");
-		say(e, into ? `Going in ${pct} %` : m ? [m.state === "done" ? "" : m.state === "cancelled" ? "Stopped:" : "Not loaded:", m.text, ...(m.notes || [])].filter(Boolean).join(" ") : s ? (p != null ? `As track ${p + 1} plays it${y.END < y.STRT ? ", backwards" : ""}` : "On no track: the plain sample") : ""); e.title = m && !into ? e.textContent : "";
+		say(e, into ? `Going in ${pct} %` : m ? (m.state === "done" ? [`In slot ${two(a[1] + 1)}${s ? ": " + romName(a[1] + 1).trim() : ""}.`] : [m.state === "cancelled" ? "Stopped:" : "Not loaded:", m.text]).concat(m.notes || []).join(" ") : s ? (p != null ? `As track ${p + 1} plays it${y.END < y.STRT ? ", backwards" : ""}` : "On no track: the plain sample") : ""); e.title = m && !into ? e.textContent : "";
 		put($("#smxplay"), into ? `<button type="button" class="aud" data-smpstop="1" aria-pressed="true" title="Stop: what was in the slot stays">${audFace(true)}</button>` : a[0] === "ram" && !s && p != null ? `<button type="button" class="aud" data-smxram="${p}" title="Play what RAM ${a[1] + 1} holds, as track ${p + 1} plays it">${audFace(false)}</button>` : audBtn(a, p));
 		put($("#smxhow"), !into && b && a[0] === "rom" && smpBank() ? `<button type="button" class="aud" data-smxload="1">Load a file</button><button type="button" class="aud" data-smxrec="1">Record</button>` : "");
 	}
@@ -150,7 +162,7 @@ const SamplerPage = (() => {
 		const time = u => (u - A) * R * s.length / step, put = t => A + R * t * step / s.length, level = t => t <= hold ? 1 : Math.exp(-(t - hold) / dec);
 		return { s, p, y, A, B, R, step, hold, dec, end, time, put, level };
 	}
-	const TOP = H => H < 140 ? 30 : 36, FOOT = 16;
+	const TOP = () => 36, FOOT = 16;
 	const ed = {
 		to: () => { const p = player(at()); return p == null ? null : { t: p, g: "syn" }; },
 		draw(g, W, H, c) {
@@ -229,7 +241,7 @@ const SamplerPage = (() => {
 	function memory() {
 		const b = smpBank(), bar = $("#smxmem .mbar"); say($("#smxcount"), b ? `${b.rom.filter(x => !x.empty).length} of 48` : ""); say($("#smxfree"), b ? `${(Math.max(0, b.capacity - b.used - KEPT) / 44100).toFixed(1)} of ${(b.capacity / 44100).toFixed(1)} s free` : smpWhy());
 		if (!b) { bar.hidden = true; return; } bar.hidden = false;
-		const t = tab !== "ram" && cur && sound(cur), i = isRam() ? firstEmpty() : at()[1], want = t && t.take ? t.take.to - t.take.from : 0, over = want > 0 && i >= 0 && room(i) < want, pc = n => Math.max(0, Math.min(100, n / b.capacity * 100)) + "%";
+		const t = tab !== "ram" && sound(cur), i = isRam() ? firstEmpty() : at()[1], want = t && slotOf(t) < 0 ? t.to - t.from : 0, over = want > 0 && i >= 0 && room(i) < want, pc = n => Math.max(0, Math.min(100, n / b.capacity * 100)) + "%";
 		bar.querySelector(".use").style.width = pc(b.used); bar.querySelector(".ramroom").style.width = pc(KEPT); const w = bar.querySelector(".want"); w.style.left = pc(b.used); w.style.width = want ? pc(Math.min(want, b.capacity - b.used)) : "0"; bar.classList.toggle("over", over);
 		$("#smxmem").title = `Sample memory: the slots hold ${(b.used / 44100).toFixed(1)} s, 4 s are kept for the RAM recorders.${want ? ` The striped part is what ${t.name} would take.` : ""}`;
 	}
@@ -240,61 +252,68 @@ const SamplerPage = (() => {
 		$("#p-lib").hidden = tab !== "lib"; $("#p-rec").hidden = tab !== "rec"; $("#p-ram").hidden = tab !== "ram"; $("#smxfoot").hidden = tab === "ram";
 		recorder(); ramPanel(); lists(); foot();
 	}
-	/* ---- the sounds: what the slots hold, and the takes of this session ---- */
-	const fold = s => String(s).toLowerCase().replace(/[\s-]+/g, "");
-	function sounds() {
-		const b = smpBank(), l = takes.map(t => ({ id: "t" + t.id, grp: "Recorded", name: t.name, take: t, len: t.to - t.from, peaks: t.peaks, slot: t.slot != null && full(rom(t.slot)) && rom(t.slot).length === t.sent ? t.slot : -1 })).reverse();
-		if (b) b.rom.forEach((s, i) => { if (full(s)) l.push({ id: "s" + i, grp: "In the slots", name: romName(i + 1).trim() || romCode(i + 1), slot: i, len: s.length, rate: s.rate, peaks: s.peaks }); });
-		return l;
-	}
-	const sound = id => sounds().find(s => s.id === id) || null;
-	const found = () => { const w = words.split(/\s+/).map(fold).filter(Boolean); return sounds().filter(s => w.every(x => fold(s.name + (s.slot >= 0 ? " " + romCode(s.slot + 1) : "")).includes(x))); };
-	const shown = () => tab === "rec" ? sounds().filter(s => s.take) : found();
+	/* ---- the sounds ---- */
+	const sound = id => id ? Lib.get(id) : null, shown = () => tab === "rec" ? Lib.search({ from: "rec" }) : Lib.search({ from, kind, words });
+	/* the slot that holds a sound: known by its four letters and its length, so that it is found again after a visit too */
+	const slotOf = s => { const b = smpBank(), n = s.to - s.from, c = Lib.code(s); return b ? b.rom.findIndex((r, i) => full(r) && Math.abs(r.length - n) <= 1 && (i === s.slot || romName(i + 1).trim() === c)) : -1; };
+	const line = w => Lib.heights(w).map((v, i) => { const h = Math.max(.4, v * 8.4); return `M${(i * 46 / 32).toFixed(1)} ${(9 - h).toFixed(1)}h1v${(2 * h).toFixed(1)}h-1z`; }).join("");
 	/* only the lines in sight are drawn */
 	function lists() {
 		const rec = tab === "rec", el = $(rec ? "#smxtakes" : "#smxlist"); if (tab === "ram" || !el || !el.clientHeight) return;
-		const l = shown(), rows = []; let g = ""; for (const s of l) { if (s.grp !== g) rows.push({ h: g = s.grp }); rows.push({ s }); }
-		const pad = el.querySelector(".pad"); pad.style.height = rows.length * ROW + "px"; if (!rec) say($("#smxfound"), String(l.length));
+		const l = shown(), rows = []; let g = ""; for (const s of l) { if (s.folder !== g) rows.push({ h: g = s.folder }); rows.push({ s }); }
+		const pad = el.querySelector(".pad"); pad.style.height = rows.length * ROW + "px";
+		if (!rec) { say($("#smxfound"), String(l.length)); for (const b of $$("#p-lib [data-smxfrom]")) b.setAttribute("aria-pressed", b.dataset.smxfrom === from); for (const b of $$("#p-lib [data-smxkind]")) b.setAttribute("aria-pressed", b.dataset.smxkind === kind); }
 		const a = Math.max(0, Math.floor(el.scrollTop / ROW) - 3), z = Math.min(rows.length, a + Math.ceil(el.clientHeight / ROW) + 7); let h = "";
-		for (let i = a; i < z; i++) { const r = rows[i], y = `top:${i * ROW}px`; if (r.h != null) { h += `<div class="grp" style="${y}">${r.h}</div>`; continue; } const s = r.s; h += `<div class="lr" role="option" data-smxsound="${s.id}" aria-selected="${s.id === cur}" style="${y}"><span class="kic">${icon(s.take ? "mic" : "wave")}</span><b>${esc(s.name)}</b><em${s.slot >= 0 ? ` title="In slot ${two(s.slot + 1)}">${two(s.slot + 1)}` : ">"}</em><canvas class="wv" data-id="${s.id}"></canvas><small>${(s.len / (s.rate || 44100)).toFixed(2)}</small></div>`; }
-		put(pad, h); for (const c of pad.querySelectorAll("canvas.wv")) { const s = l.find(x => x.id === c.dataset.id), on = s.id === cur, ink = on ? "#b9402a" : cssv("--lcd"); sketch(c, s.peaks, s.take ? 1 : 127, ink + s.len, ink, on ? 1 : .6, 1.5); }
-		let n = el.querySelector(".nolist"); const none = l.length ? "" : rec ? "Your recordings are listed here." : words ? "No sound has this name." : smpWhy() || "The slots are empty.";
+		for (let i = a; i < z; i++) {
+			const r = rows[i], y = `top:${i * ROW}px`; if (r.h != null) { h += `<div class="grp" style="${y}"><span>${esc(r.h)}</span></div>`; continue; } const s = r.s, sl = slotOf(s);
+			h += `<div class="lr" role="option" data-smxsound="${esc(s.id)}" aria-selected="${s.id === cur}" style="${y}"><span class="kic">${kindIcon(s.kind)}</span><b>${esc(s.name)}</b><em${sl >= 0 ? ` title="In slot ${two(sl + 1)}">${two(sl + 1)}` : ">"}</em><svg class="wv" viewBox="0 0 46 18" preserveAspectRatio="none" aria-hidden="true"><path d="${line(s.wave)}"/></svg><small>${(s.len / s.rate).toFixed(2)}</small><button type="button" class="star" data-smxstar="${esc(s.id)}" aria-pressed="${s.fav}" aria-label="Favourite" title="Favourite" tabindex="-1">${icon("star")}</button></div>`;
+		}
+		put(pad, h);
+		let n = el.querySelector(".nolist"); const none = l.length ? "" : rec ? "Your recordings are kept here." : words ? "No sound has this name." : from === "file" ? "Drop sounds or a folder here." : from === "fav" ? "A star in the list makes a favourite." : from === "rec" ? "Your recordings are kept here." : "Nothing here yet.";
 		if (none) { if (!n) { n = document.createElement("div"); n.className = "nolist"; el.appendChild(n); } say(n, none); } else if (n) n.remove();
 	}
-	function pick(id, hear = true) { cur = id; lists(); foot(); memory(); if (hear) playSound(); }
+	/* a sound is chosen and heard. Its samples may be on their way first: the next click tries again when they don't come */
+	async function pick(id, hear = true) { cur = id; quiet(); lists(); const s = sound(id); foot(); memory(); if (!s || !await ready(s) || cur !== id || tab === "ram") return; if (hear) playSound(); else foot(); }
+	async function ready(s, slot) {
+		if (Lib.here(s)) return true; const e = slot != null && $(`#smxtiles [data-smxslot="ROM${slot + 1}"]`); waiting = s.id; if (e) e.classList.add("coming"); foot();
+		try { await Lib.pcm(s); return true; } catch (_) { toast(s.pack ? "This sound can't be loaded. Check the connection." : "This sound is gone from the browser's store."); return false; } finally { if (waiting === s.id) waiting = ""; if (e) e.classList.remove("coming"); foot(); }
+	}
 	function walk(d) {
 		const l = shown(), i = l.findIndex(s => s.id === cur), s = l[i < 0 ? 0 : clamp(i + d, 0, l.length - 1)]; if (!s) return;
-		const el = $(tab === "rec" ? "#smxtakes" : "#smxlist"); let n = 0, g = ""; for (const x of l) { if (x.grp !== g) { g = x.grp; n++; } if (x === s) break; n++; } const y = n * ROW;
+		const el = $(tab === "rec" ? "#smxtakes" : "#smxlist"); let n = 0, g = ""; for (const x of l) { if (x.folder !== g) { g = x.folder; n++; } if (x === s) break; n++; } const y = n * ROW;
 		if (y < el.scrollTop + ROW) el.scrollTop = Math.max(0, y - ROW); else if (y + ROW > el.scrollTop + el.clientHeight) el.scrollTop = y + ROW - el.clientHeight; if (s.id !== cur) pick(s.id);
 	}
-	/* a sound of the lists: a slot's through the machine (the plain sample), a take through the page */
+	/* what SampleMic plays and sends: a recording as loud as it can be, any other sound as it is */
+	const take = s => ({ pcm: Lib.here(s), from: s.from, to: s.to, rate: s.rate, plain: s.src !== "rec" });
 	function playSound() {
-		const s = sound(cur); if (!s) return; quiet();
-		if (!s.take) { const b = $("#smxpvplay .aud"); if (b && !b.disabled) audPlain("rom:" + s.slot, "rom", s.slot); return; }
+		const s = sound(cur); if (!s) return; if (!Lib.here(s)) { pick(cur); return; } quiet();
 		if (Aud) { if (Aud.t == null) cmd("auditionStop", {}); Aud = null; syncAud(); }
-		const len = SampleMic.hear(s.take, () => { ear = null; foot(); }); ear = { id: s.id, t0: performance.now(), len }; foot(); if (!earRaf) earRaf = requestAnimationFrame(earTick);
+		const len = SampleMic.hear(take(s), () => { ear = null; foot(); }); ear = { id: s.id, t0: performance.now(), len }; foot(); if (!earRaf) earRaf = requestAnimationFrame(earTick);
 	}
 	function quiet() { if (ear) { SampleMic.hush(); ear = null; } }
 	function earTick() { earRaf = 0; if (!ear) { preview(); return; } preview(); earRaf = requestAnimationFrame(earTick); }
 
 	/* ---- their foot: the sound you hear, and where it goes ---- */
 	function foot() {
-		if (tab === "ram" || !$("#smxfoot")) return; const s = cur && sound(cur), rec = SampleMic.state.state === "on", busy = SampleMic.state.state !== "" || sending(), i = isRam() ? firstEmpty() : at()[1], t = S.sel, same = s && !s.take && s.slot === i;
-		put($("#smxpvplay"), !s || rec ? "" : s.take ? `<button type="button" class="aud" data-smxhear="1" aria-pressed="${!!ear}" title="${ear ? "Stop" : "Play the sound"}">${audFace(!!ear)}</button>` : audBtn(["rom", s.slot]));
+		if (tab === "ram" || !$("#smxfoot")) return; const s = sound(cur), rec = SampleMic.state.state === "on", busy = SampleMic.state.state !== "" || sending() || (s && waiting === s.id), i = isRam() ? firstEmpty() : at()[1], t = S.sel, sl = s ? slotOf(s) : -1, same = sl >= 0 && sl === i;
+		put($("#smxpvplay"), !s || rec ? "" : `<button type="button" class="aud" data-smxhear="1" aria-pressed="${!!ear}" title="${ear ? "Stop" : "Play the sound"}">${audFace(!!ear)}</button>`);
 		put($("#smxgoes"), key("smxtoslot", `${icon("to")}Slot ${two(i + 1)}`, "", `${!s || busy || i < 0 || same ? "disabled" : ""} title="${!s ? "Choose a sound first" : same ? `It is in slot ${two(i + 1)}` : `Into slot ${two(i + 1)}${i >= 0 && full(rom(i)) ? `: replaces ${esc(romName(i + 1).trim() || "its sample")}` : ""} (Shift+Enter)`}"`)
-			+ key("smxtotrack", `${icon("to")}Track ${t + 1}`, "cream", `${!s || busy ? "disabled" : ""} title="${s && s.slot >= 0 ? `Track ${t + 1} plays it` : `Into the first empty slot, and track ${t + 1} plays it`} (Enter)"`)
-			+ key("smxsoundmore", icon("down"), "ic", `aria-haspopup="menu" aria-label="This sound" title="This sound: export, rename" ${s && !rec ? "" : "disabled"}`));
+			+ key("smxtotrack", `${icon("to")}Track ${t + 1}`, "cream", `${!s || busy ? "disabled" : ""} title="${sl >= 0 ? `Track ${t + 1} plays it` : `Into the first empty slot, and track ${t + 1} plays it`} (Enter)"`)
+			+ key("smxsoundmore", icon("down"), "ic", `aria-haspopup="menu" aria-label="This sound" title="This sound: name, kind, favourite, export, remove" ${s && !rec ? "" : "disabled"}`));
 		preview(); syncAud();
 	}
+	let wide = { id: "", col: null };
 	function preview() {
-		const c = $("#smxpv"); if (!c || !c.clientWidth || tab === "ram") return; const m = SampleMic.state, rec = m.state === "on", s = rec ? null : cur && sound(cur), dpr = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight, g = c.getContext("2d");
+		const c = $("#smxpv"); if (!c || !c.clientWidth || tab === "ram") return; const m = SampleMic.state, rec = m.state === "on", s = rec ? null : sound(cur), dpr = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight, g = c.getContext("2d");
 		c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0); c.parentElement.classList.toggle("lit", rec); const mid = (20 + H) / 2, half = (H - 20) / 2 - 3, lcd = cssv("--lcd");
 		if (rec) { say($("#smxpvsay"), "Recording"); bars(g, W, mid, half, soFar(m, Math.round(W / 3)), 1, () => 1, cssv("--ink")); return; }
 		if (!s) { say($("#smxpvsay"), ""); g.fillStyle = cssv("--keydim"); g.font = "10px Silkscreen, monospace"; g.textAlign = "center"; g.fillText(tab === "rec" ? "PRESS RECORD" : "CLICK A SOUND TO HEAR IT", W / 2, H / 2 + 4); return; }
-		const t = s.take, n = Math.round(W / 2), col = waveColumns(t ? t.wide : s.peaks, t ? 1 : 127, n), u0 = t ? t.from / t.pcm.length : 0, u1 = t ? t.to / t.pcm.length : 1; say($("#smxpvsay"), `${s.name}  ${(s.len / (s.rate || 44100)).toFixed(2)} s`);
-		bars(g, W, mid, half, col, 1, u => u >= u0 && u <= u1 ? 1 : .3, lcd);
-		if (t) { g.fillStyle = cssv("--keytext"); for (const [u, l] of [[u0, 1], [u1, 0]]) { const x = Math.max(1, Math.min(W - 1, u * W)); g.fillRect(x - .75, 20, 1.5, H - 20); g.fillRect(l ? x : x - 6, H - 10, 6, 10); } }
-		if (ear && t) { const x = (u0 + (u1 - u0) * Math.min(1, (performance.now() - ear.t0) / 1000 / ear.len)) * W; g.fillStyle = cssv("--keytext"); g.fillRect(x - .5, 20, 1.5, H - 20); }
+		const x = Lib.here(s), u0 = s.from / s.len, u1 = s.to / s.len; say($("#smxpvsay"), `${s.name}  ${x ? ((s.to - s.from) / s.rate).toFixed(2) + " s" : waiting === s.id ? "loading" : "not loaded"}`);
+		if (!x) { bars(g, W, mid, half, Lib.heights(s.wave).flatMap(v => [-v, v]), 1, () => .5, lcd); return; }
+		if (wide.id !== s.id) wide = { id: s.id, col: columns(x, 512) };
+		bars(g, W, mid, half, waveColumns(wide.col, 1, Math.round(W / 2)), 1, u => u >= u0 && u <= u1 ? 1 : .3, lcd);
+		g.fillStyle = cssv("--keytext"); for (const [u, l] of [[u0, 1], [u1, 0]]) { const q = Math.max(1, Math.min(W - 1, u * W)); g.fillRect(q - .75, 20, 1.5, H - 20); g.fillRect(l ? q : q - 6, H - 10, 6, 10); }
+		if (ear) { const q = (u0 + (u1 - u0) * Math.min(1, (performance.now() - ear.t0) / 1000 / ear.len)) * W; g.fillRect(q - .5, 20, 1.5, H - 20); }
 	}
 	/* what has been recorded so far, n columns */
 	let heardN = 0, heardPart = 0, heardLow = [], heardTop = .02;
@@ -315,12 +334,11 @@ const SamplerPage = (() => {
 		say(el.querySelector(".tim span"), (on ? m.time : 0).toFixed(1)); const p = el.querySelector(".recsay"); p.classList.toggle("bad", !!m.bad); say(p, m.bad || (m.state === "ask" ? "Allow the microphone in the browser." : on ? "Recording. The beat is stopped." : "Silence before and after is left out. A beat that plays is stopped."));
 	}
 	const columns = (x, n) => { const o = new Float32Array(n * 2); let top = .01; for (let i = 0; i < n; i++) { let lo = 0, hi = 0; for (let j = Math.floor(i * x.length / n), e = Math.max(j + 1, Math.floor((i + 1) * x.length / n)); j < e; j++) { const v = x[j] || 0; if (v < lo) lo = v; if (v > hi) hi = v; } o[2 * i] = lo; o[2 * i + 1] = hi; top = Math.max(top, -lo, hi); } for (let i = 0; i < o.length; i++) o[i] /= top; return o; };
-	const look = t => { t.wide = columns(t.pcm, 512); t.peaks = columns(t.pcm.subarray(t.from, t.to), 64); return t; };
-	function took(t) { const id = ++count; takes.push(look({ id, name: "Take " + id, slot: null, ...t })); if (S.ws === "sampler" && tab !== "ram") pick("t" + id, !V.playing); else cur = "t" + id; }
-	/* four letters for the machine from a name: its words' first letters and its number */
-	function four(n) {
-		const w = String(n).toUpperCase().match(/[A-Z]+|\d+/g) || ["SMPL"], a = w.filter(x => !/\d/.test(x)), d = (w.filter(x => /\d/.test(x)).pop() || "").slice(-2), first = a.map(x => x[0]).join("");
-		if (!a.length) return d.padStart(2, "0"); if (!d) return a.length > 2 ? first.slice(0, 4) : a[0].slice(0, a[1] ? 2 : 4) + (a[1] ? a[1].slice(0, 2) : ""); return a.length > 1 ? first.slice(0, 2) + d.padStart(2, "0") : a[0].slice(0, 4 - d.length) + d;
+	/* a recording is kept as loud as it can be, so that a quiet one loses nothing in 16 bits */
+	async function took(t) {
+		let top = 1e-5; for (const v of t.pcm) top = Math.max(top, Math.abs(v)); const g = Math.min(.95 / top, 50), n = Lib.all().reduce((m, s) => Math.max(m, s.src === "rec" && +(/^Take (\d+)$/.exec(s.name) || [])[1] || 0), 0);
+		const { s } = await Lib.add({ src: "rec", name: "Take " + (n + 1), folder: "Recorded", from: t.from, to: t.to }, t.pcm.map(v => v * g)); if (s.loose) toast("This browser keeps no sounds: the recording is gone when the page is closed.");
+		if (S.ws === "sampler" && tab !== "ram") pick(s.id, !V.playing); else cur = s.id;
 	}
 
 	/* ---- RAM: the machine records itself ---- */
@@ -369,46 +387,68 @@ const SamplerPage = (() => {
 		if (a[0] === "ram" && recTrack(a[1] + 1) < 0) { toast(`Set up RAM ${a[1] + 1} first, at the right.`); return; }
 		putOn(plays(a), t); S.sel = seen = t; S.smpSlot = (a[0] === "rom" ? "ROM" : "RAM") + (a[1] + 1); window.render(); if (!V.playing) setTimeout(hearSlot, 60);
 	}
-	/* a take into slot i; then(): when it is in */
-	function takeIn(s, i, then) {
-		const t = s.take, n = t.to - t.from; if (sending()) { toast("A sample is on its way. Wait a moment."); return; }
+	/* a sound of the library into slot i; then(): when it is in */
+	async function soundIn(s, i, then) {
+		if (sending()) { toast("A sample is on its way. Wait a moment."); return; } if (!await ready(s, i)) return; const n = s.to - s.from;
 		if (n > room(i)) { toast(`${secs(n - room(i))} too long for the memory: make it shorter, or erase a slot.`); return; }
-		sure(i, NEW, "Replace it", async () => {
-			quiet(); going = { slot: i, peaks: columns(t.pcm.subarray(t.from, t.to), 256) }; S.smpSlot = "ROM" + (i + 1); window.render();
-			const r = await SampleMic.load(i, four(t.name), t); going = null; if (r.state !== "done") { toast(r.text || "The sample did not go in. Try again."); window.render(); return; }
-			t.slot = i; await until(() => full(rom(i)), 3000); t.sent = (rom(i) || {}).length; if (then) then(); window.render(); if (!V.playing) hearSlot();
-		});
+		sure(i, NEW, "Replace it", async () => { S.smpSlot = "ROM" + (i + 1); if (await send(s, i)) { if (then) then(); window.render(); if (!V.playing) hearSlot(); } });
 	}
+	async function send(s, i) {
+		const t = take(s); quiet(); going = { slot: i, peaks: columns(t.pcm.subarray(t.from, t.to), 256) }; window.render();
+		const r = await SampleMic.load(i, Lib.code(s), t); going = null; if (r.state !== "done") { toast(r.text || "The sample did not go in. Try again."); window.render(); return false; }
+		s.slot = i; await until(() => full(rom(i)) && Math.abs(rom(i).length - t.to + t.from) <= 1, 3000); return true;
+	}
+	/* Undo takes back the newest change of both lists, the samples' and the document's: when each step came */
+	const came = { doc: [], smp: [] };
+	function steps() { for (const [l, n] of [[came.doc, V.undoCount || 0], [came.smp, smpHist.undo ? smpHist.undo.depth : 0]]) { if (n < l.length) l.length = n; while (l.length < n) l.push(performance.now()); } }
+	function undo() { steps(); if (S.ws !== "sampler" || !came.smp.length || (came.doc.length && came.doc[came.doc.length - 1] > came.smp[came.smp.length - 1])) return false; const b = $("#smxtools [data-smpundo]"); if (!b || b.disabled) return false; b.click(); return true; }
 	const until = async (f, ms) => { for (const e = Date.now() + ms; !f() && Date.now() < e;) await new Promise(ok => setTimeout(ok, 30)); };
 	function toSlot(s, i) {
-		if (i < 0) { toast("All 48 slots are full: choose the slot it may replace."); return; } if (s.take) { takeIn(s, i); return; }
-		if (s.slot !== i) slotCopy(["rom", s.slot], i);
+		if (i < 0) { toast("All 48 slots are full: choose the slot it may replace."); return; } if (slotOf(s) === i) { choose("ROM" + (i + 1), true); return; } soundIn(s, i);
 	}
 	function toTrack(s, t) {
-		if (s.slot >= 0) { onTrack(["rom", s.slot], t); return; }
+		const has = slotOf(s); if (has >= 0) { onTrack(["rom", has], t); return; }
 		const i = firstEmpty(); if (i < 0) { toast("All 48 slots are full: choose the slot it may replace, then press Slot."); return; }
-		takeIn(s, i, () => { putOn(romCode(i + 1), t); S.sel = seen = t; });
+		soundIn(s, i, () => { putOn(romCode(i + 1), t); S.sel = seen = t; });
 	}
 	/* a slot or a RAM take onto another slot */
 	function slotCopy(a, i) {
 		const s = held(a); if (!s) { toast(smpWhy(a) || `${name(a)} is empty.`); return; } if (sending()) { toast("A sample is on its way. Wait a moment."); return; } if (s.length > room(i)) { toast(`${secs(s.length - room(i))} too long for the memory: erase a slot first.`); return; }
 		sure(i, NEW, "Replace it", () => { if (a[0] === "ram") cmd("ramToRom", { ram: a[1], slot: i }); else cmd("sampleCopy", { bank: a[0], slot: a[1] }, undefined, undefined, r => { if (r.ok) cmd("samplePaste", { slot: i }); }); if (a[0] === "rom") { S.smpSlot = "ROM" + (i + 1); window.render(); } });
 	}
-	const load = i => sure(i, NEW, "Choose a file", () => cmd("chooseSample", { slot: i }));
+	const load = i => sure(i, NEW, "Choose a file", () => chooseFiles(false, l => addFiles(l, { slot: i })));
 	function erase(i) { sure(i, "Erase it there too?", "Erase", () => { if (Aud && Aud.t == null) cmd("auditionStop", {}); cmd("sampleErase", { slot: i }); }); }
 	function eraseAll() { const n = smpBank().rom.filter(full).length; ask(`Erase all ${n} samples? Undo sample does not bring them back. Every kit that plays one goes quiet there.`, [["Erase all", "danger", () => cmd("sampleEraseAll", {})], ["Cancel", "", () => { }]]); }
 	function clip(kind) { const b = $(`#smxtools [data-${kind === "copy" ? "smpcopy" : kind === "paste" ? "smxpaste" : "smxerase"}]`); if (!b) return; if (b.disabled) toast(b.title); else b.click(); }
-	/* ---- a file dropped on the page: on a track into the first empty slot, and the track plays it; else into the slot under the mouse, or the chosen one ---- */
-	function drop(id, items, x, y) {
-		if (!canDo(V, "sampleLoad")) return V.caps.reasons.sampleLoad || "This engine cannot load samples."; if (smpDrops.length || smpDropWait != null || sending()) return "A sample is on its way: drop the next ones when it is in.";
-		const e = document.elementFromPoint(x, y), th = e && e.closest("#rail .th[data-sel]"), tl = e && e.closest("#smxtiles .tile"), first = tl ? +tl.dataset.smxslot.slice(3) - 1 : th || isRam() ? firstEmpty() : at()[1];
-		if (first < 0) return "All 48 slots are full: drop it on the slot it may replace."; const l = th ? items.slice(0, 1) : items.slice(0, 48 - first), left = items.length - l.length;
-		const go = () => { if (th) pend = { slot: first, t: +th.dataset.sel }; S.smpSlot = "ROM" + (first + 1); window.render(); smpDrops = l.map((q, i) => ({ drop: id, n: q.n, slot: first + i })); nextSmpDrop(); };
-		if (l.length === 1) sure(first, NEW, "Replace it", go); else ask(`Load ${l.length} samples into ${romCode(first + 1)} to ${romCode(first + l.length)}? Each replaces what its slot holds.`, [["Load", "danger", go], ["Cancel", "", () => { }]]);
-		return left ? (th ? "One sample for a track: the others were not loaded." : `ROM-48 is the last slot: ${left} sample${left === 1 ? "" : "s"} not loaded.`) : "";
+	/* ---- the person's own files: into the library, and into slots when they were meant for one ---- */
+	function chooseFiles(folder, then, one) {
+		const i = document.createElement("input"); i.type = "file"; i.multiple = !one; if (folder) i.webkitdirectory = true; else i.accept = one ? ".zip" : "audio/*,.wav,.aif,.aiff,.mp3,.m4a,.flac,.ogg"; i.style.display = "none";
+		i.onchange = () => { if (i.files.length) then(Lib.listed(i.files)); i.remove(); }; i.oncancel = () => i.remove(); document.body.appendChild(i); i.click();
+	}
+	/* to: {slot} or {track}, or nothing: only into the library */
+	async function addFiles(l, to = {}) {
+		if (!l.length) { toast("No sound files in there."); return; } let told = performance.now(); if (l.length > 3) toast(`Reading ${l.length} files.`);
+		const r = await Lib.read(l, (n, all) => { if (performance.now() - told > 2500 && n < all) { told = performance.now(); toast(`${n} of ${all} files are in.`); if ($(".smx")) lists(); } }), n = r.sounds.length; if (!n) { toast(r.bad.length === 1 ? `${r.bad[0]} can't be read as a sound.` : "No sound could be read."); return; }
+		const first = r.sounds[0], words1 = [r.added === 1 && n === 1 ? `${first.name} is in the library.` : r.added ? `${r.added} sounds are in the library.` : n === 1 ? `${first.name} was in the library already.` : "They were all in the library already.", r.bad.length && `${r.bad.length} can't be read: ${r.bad.slice(0, 3).join(", ")}${r.bad.length > 3 ? " and others" : ""}.`, r.sounds.some(s => s.cut) && "Of a long one only the first two minutes.", r.sounds.some(s => s.loose) && "This browser does not keep them: they are gone when the page is closed."].filter(Boolean).join(" ");
+		if (S.ws !== "sampler") { toast(words1); return; }
+		if (to.track != null) { cur = first.id; toTrack(first, to.track); return; }
+		if (to.slot != null) { if (n === 1) { cur = first.id; toSlot(first, to.slot); return; } const fit = r.sounds.slice(0, 48 - to.slot), go = async () => { for (let i = 0; i < fit.length; i++) { const q = to.slot + i, len = fit[i].to - fit[i].from; if (len > room(q)) { toast(`The memory is full: ${i} of ${fit.length} are in.`); break; } S.smpSlot = "ROM" + (q + 1); if (!await ready(fit[i]) || !await send(fit[i], q)) break; } window.render(); }; toast(words1); ask(`Load ${fit.length} samples into ${romCode(to.slot + 1)} to ${romCode(to.slot + fit.length)}? Each replaces what its slot holds.`, [["Load", "danger", go], ["Only in the library", "", () => { }]]); return; }
+		if (tab === "ram") showTab("lib"); tab = "lib"; from = first.src; kind = words = ""; $("#smxfind").value = ""; window.render(); toast(words1); pick(first.id, n === 1 && !V.playing); scrollTo(first);
+	}
+	function scrollTo(s) { const el = $("#smxlist"); let n = 0, g = ""; for (const x of shown()) { if (x.folder !== g) { g = x.folder; n++; } if (x === s) break; n++; } el.scrollTop = Math.max(0, (n - 2) * ROW); lists(); }
+	/* something is dropped on the page (mdmmWeb.js asks first): on a track into the first empty slot, and the track plays it; on a slot or the
+	   display there; on the right side, or a whole folder anywhere, only into the library. false: no sound is in it */
+	function files(e) {
+		if (S.ws !== "sampler" || !$(".smx")) return false; const c = Lib.collect(e.dataTransfer); if (!c) return false;
+		const q = s => e.target.closest && e.target.closest(s), th = q("#rail .th[data-sel]"), tl = q("#smxtiles .tile"), to = c.many || q("#smxside") ? {} : th ? { track: +th.dataset.sel } : { slot: tl ? +tl.dataset.smxslot.slice(3) - 1 : isRam() ? firstEmpty() : at()[1] };
+		if (to.slot < 0) { toast("All 48 slots are full: drop it on the slot it may replace."); return true; } c.files.then(l => addFiles(l, to), () => toast("That could not be read.")); return true;
+	}
+	async function saveLibrary() {
+		if (!Lib.all().some(s => s.src !== "built")) { toast("Nothing to save yet: the library has no sounds of yours."); return; } toast("Writing the library.");
+		try { download(await Lib.save(), `mdmm sounds ${new Date().toISOString().slice(0, 10)}.zip`); } catch (e) { toast(e && e.message || "The library could not be saved."); }
 	}
 	function loaded(m) {
-		SampleMic.loaded(m); m.at = Date.now(); if (m.state === "sending") return; if (pend && pend.slot === m.slot) { const p = pend; pend = null; if (m.state === "done") { putOn(romCode(m.slot + 1), p.t); S.sel = seen = p.t; } }
+		SampleMic.loaded(m); m.at = Date.now(); if (m.state === "sending") return;
 		setTimeout(() => { if (smpLoad === m && S.ws === "sampler" && !interacting()) update(); }, 12100);
 	}
 
@@ -421,13 +461,17 @@ const SamplerPage = (() => {
 			: [...(smpWhy(a) ? [{ note: "The recordings can't be exported yet." }] : []), { label: "Export WAV", enabled: !!s, run: out({ bank: "ram", slot: a[1] }) }, { label: "Export all RAM…", enabled: !smpWhy(a), run: out({ bank: "ram", all: true }) }]);
 		if (b.id === "smxall") { const any = !!bank && bank.rom.some(x => !x.empty); return menuAt(b, [{ label: "Export all as WAV…", enabled: any, run: out({ bank: "rom", all: true }) }, { label: "Export all as SysEx…", enabled: any, run: out({ bank: "rom", all: true, format: "syx" }) }, "-", { label: "Erase all…", enabled: any && !busy && !smpErasing(), run: eraseAll }]); }
 		if (b.id === "smxin") { const m = SampleMic.state; return menuAt(b, [["", "The browser's sound input"], ...m.inputs.map(d => [d.deviceId, d.label])].map(([v, t]) => ({ label: t, checked: v === m.input, run: () => { SampleMic.input = v; recorder(); } }))); }
-		const q = sound(cur); if (!q) return; const t = q.take;
-		menuAt(b, [{ label: "Rename…", enabled: !!t || q.slot >= 0, run: () => t ? rename(t) : (choose("ROM" + (q.slot + 1)), $("#smxname [data-rename]")?.click()) }, { label: "Export WAV", run: t ? () => saveTake(t) : out({ bank: "rom", slot: q.slot }) }, ...(t ? ["-", { label: "Remove from the list", run: () => { quiet(); takes = takes.filter(x => x !== t); cur = ""; update(); toast(`${t.name} removed. A slot that holds it keeps it.`); } }] : [])]);
+		if (b.id === "smxadd") return menuAt(b, [{ label: "Add files…", run: () => chooseFiles(false, addFiles) }, { label: "Add a folder…", run: () => chooseFiles(true, addFiles) }, "-", { label: "Save a copy of the library…", run: saveLibrary }, { label: "Open a saved library…", run: () => chooseFiles(false, addFiles, true) }, "-", { note: Lib.kept ? "Your sounds stay in this browser, on this computer. They are not in the project file." : "This browser keeps nothing: your sounds are gone when the page is closed." }]);
+		const s1 = sound(cur); if (!s1) return; const mine = s1.src !== "built";
+		menuAt(b, [{ label: "Rename…", enabled: mine, run: () => rename(s1) }, { label: `Kind: ${Lib.KINDS.find(k => k[0] === s1.kind)[1]}…`, run: () => setTimeout(() => menuAt(b, Lib.KINDS.map(([k, n]) => ({ label: n, checked: k === s1.kind, run: () => { s1.kind = k; Lib.set(s1); update(); } }))), 0) }, { label: "Favourite", checked: s1.fav, run: () => star(s1) },
+			{ label: "Whole sound", enabled: s1.from > 0 || s1.to < s1.len, run: () => { s1.from = 0; s1.to = s1.len; Lib.set(s1); foot(); memory(); } }, { label: "Export WAV", run: async () => { if (await ready(s1)) download(new Blob([SampleMic.wav(SampleMic.piece(take(s1)), s1.rate)], { type: "audio/wav" }), (s1.name.replace(/[\\/:*?"<>|]+/g, "-") || "Sound") + ".wav"); } }, "-",
+			{ label: "Remove from the library…", enabled: mine, run: () => ask(`Remove <b>${esc(s1.name)}</b> from the library? A slot that holds it keeps it.`, [["Remove", "danger", () => { quiet(); Lib.remove(s1); cur = ""; update(); }], ["Cancel", "", () => { }]]) }]);
 	}
-	function saveTake(t) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([SampleMic.wav(SampleMic.piece(t))], { type: "audio/wav" })); a.download = t.name.replace(/[^\w -]+/g, "") + ".wav"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
-	function rename(t) {
-		const f = document.createElement("input"); f.className = "pvname"; f.value = t.name; f.maxLength = 40; f.spellcheck = false; f.setAttribute("aria-label", "Name of the sound"); $("#smxfoot .pv").appendChild(f); setTimeout(() => { f.focus(); f.select(); }, 0); let over = false;
-		const end = ok => { if (over) return; over = true; const v = f.value.trim(); f.remove(); if (ok && v) t.name = v; update(); }; f.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); end(e.key === "Enter"); } }); f.addEventListener("blur", () => end(true));
+	function star(s) { s.fav = !s.fav; Lib.set(s); lists(); }
+	function download(blob, file) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+	function rename(s) {
+		const f = document.createElement("input"); f.className = "pvname"; f.value = s.name; f.maxLength = 40; f.spellcheck = false; f.setAttribute("aria-label", "Name of the sound"); $("#smxfoot .pv").appendChild(f); setTimeout(() => { f.focus(); f.select(); }, 0); let over = false;
+		const end = ok => { if (over) return; over = true; const v = f.value.trim(); f.remove(); if (ok && v && v !== s.name) { s.slot = slotOf(s); s.name = v; Lib.set(s); } update(); }; f.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" || e.key === "Escape") { e.preventDefault(); end(e.key === "Enter"); } }); f.addEventListener("blur", () => end(true));
 	}
 
 	/* ===== clicks, keys, drags ===== */
@@ -441,19 +485,23 @@ const SamplerPage = (() => {
 		if ((b = q("[data-smxslot]"))) { choose(b.dataset.smxslot, true); return true; }
 		if (q("canvas.smxwave")) { const c = e.target; if (!nearest(c, e) && !Held.now) { if (held(at())) hearSlot(); } return true; }
 		if ((b = q("[data-smxtab]"))) { showTab(b.dataset.smxtab); return true; }
-		if ((b = q("[data-smxsound]"))) { const s = b.dataset.smxsound; if (e.detail === 2) { const x = sound(s); if (x) toTrack(x, S.sel); return true; } if (s === cur && (ear || (Aud && Aud.t == null && Aud.key === "rom:" + s.slice(1)))) { quiet(); if (Aud && Aud.t == null) { cmd("auditionStop", {}); Aud = null; syncAud(); } foot(); } else pick(s); b.closest(".list")?.focus({ preventScroll: true }); return true; }
+		if ((b = q("[data-smxstar]"))) { star(sound(b.dataset.smxstar)); return true; }
+		if ((b = q("[data-smxfrom]"))) { from = b.dataset.smxfrom; $("#smxlist").scrollTop = 0; lists(); return true; }
+		if ((b = q("[data-smxkind]"))) { kind = kind === b.dataset.smxkind ? "" : b.dataset.smxkind; if (kind && Lib.all().some(s => s.pack === kind)) Lib.pack(kind).catch(() => { }); $("#smxlist").scrollTop = 0; lists(); return true; }
+		if ((b = q("[data-smxsound]"))) { const s = b.dataset.smxsound; if (e.detail === 2) { const x = sound(s); if (x) toTrack(x, S.sel); return true; } if (s === cur && ear) { quiet(); foot(); } else pick(s); b.closest(".list")?.focus({ preventScroll: true }); return true; }
 		if (q("[data-smxload]")) { load(at()[1]); return true; } if (q("[data-smxrec]")) { showTab("rec"); SampleMic.start(); return true; }
 		if (q("#smxonto")) { onTrack(at(), S.sel); return true; } if (q("[data-smxerase]")) { erase(at()[1]); return true; } if (q("[data-smxpaste]")) { const i = at()[1]; sure(i, NEW, "Replace it", () => cmd("samplePaste", { slot: i })); return true; }
-		if ((b = q("[data-smxmore],#smxall,#smxin,#smxsoundmore"))) { menus(b); return true; }
+		if ((b = q("[data-smxmore],#smxall,#smxin,#smxadd,#smxsoundmore"))) { menus(b); return true; }
 		if (q("[data-smxhear]")) { if (ear) { quiet(); foot(); } else playSound(); return true; } if ((b = q("[data-smxram]"))) { ramPlay(+b.dataset.smxram); return true; }
 		if (q("#smxtoslot")) { const s = sound(cur); if (s) toSlot(s, isRam() ? firstEmpty() : at()[1]); return true; } if (q("#smxtotrack")) { const s = sound(cur); if (s) toTrack(s, S.sel); return true; }
 		if (q("#smxgo")) { if (SampleMic.state.state === "on" || SampleMic.state.state === "ask") SampleMic.stop(); else { quiet(); SampleMic.start(); } return true; }
 		if ((b = q("[data-smxkeep]"))) { const i = firstEmpty(); if (i < 0) toast("All 48 slots are full: drag the RAM key onto the slot it may replace."); else slotCopy(["ram", +b.dataset.smxkeep], i); return true; }
 		return false;
 	}
-	let ready = false;
+	let begun = false;
 	function start() {
-		if (ready) return; ready = true; ED.smx = ed; UNITS.rateq = v => [v >= 127 ? "full" : String(v), UNITS.rate(v)[1].split(" The manual gives")[0]]; CLICKS.unshift(click); SampleMic.took = took; SampleMic.on = () => { if (S.ws !== "sampler" || !$(".smx")) return; recorder(); if (SampleMic.state.state === "on") preview(); else { foot(); memory(); } };
+		if (begun) return; begun = true; ED.smx = ed; UNITS.rateq = v => [v >= 127 ? "full" : String(v), UNITS.rate(v)[1].split(" The manual gives")[0]]; CLICKS.unshift(click); SampleMic.took = took; SampleMic.on = () => { if (S.ws !== "sampler" || !$(".smx")) return; recorder(); if (SampleMic.state.state === "on") preview(); else { foot(); memory(); } };
+		Lib.on = () => { if (S.ws !== "sampler" || !$(".smx")) return; lists(); foot(); memory(); }; Lib.open({ rom: SampleMic.rom, starter: /^https?:/.test(parent.location.protocol) ? "starter-sounds/" : "" });
 		const main = $("#main");
 		main.addEventListener("input", e => { if (e.target.id === "smxfind") { words = e.target.value; $("#smxlist").scrollTop = 0; lists(); } });
 		main.addEventListener("keydown", e => {
@@ -465,11 +513,11 @@ const SamplerPage = (() => {
 		main.addEventListener("pointermove", e => { if (S.ws !== "sampler" || e.buttons) return; const c = e.target.closest("canvas.smxwave"), p = e.target.closest("#smxvals .pc[data-g]"); setHot(c ? (nearest(c, e) || {}).k || "" : p ? p.dataset.n : ""); if (c) c.style.cursor = hot ? "ew-resize" : held(at()) ? "pointer" : "default"; });
 		main.addEventListener("pointerleave", () => setHot(""));
 		/* the ends of a take */
-		main.addEventListener("pointermove", e => { if (e.target.id !== "smxpv" || e.buttons) return; const s = sound(cur), r = e.target.getBoundingClientRect(), x = e.clientX - r.left; e.target.style.cursor = s && s.take && [s.take.from, s.take.to].some(v => Math.abs(v / s.take.pcm.length * r.width - x) < 9) ? "ew-resize" : "pointer"; });
+		main.addEventListener("pointermove", e => { if (e.target.id !== "smxpv" || e.buttons) return; const s = sound(cur), r = e.target.getBoundingClientRect(), x = e.clientX - r.left; e.target.style.cursor = s && Lib.here(s) && [s.from, s.to].some(v => Math.abs(v / s.len * r.width - x) < 9) ? "ew-resize" : "pointer"; });
 		main.addEventListener("pointerdown", e => {
-			if (e.target.id !== "smxpv" || e.button || SampleMic.state.state) return; const s = sound(cur); if (!s) return; const t = s.take, c = e.target, r = c.getBoundingClientRect(), n = t ? t.pcm.length : 1, to = m => Math.max(0, Math.min(1, (m.clientX - r.left) / r.width)) * n, a = t ? Math.abs(to(e) - t.from) : 1e9, z = t ? Math.abs(to(e) - t.to) : 1e9;
-			if (Math.min(a, z) / n * r.width > 9) { if (ear) { quiet(); foot(); } else playSound(); return; }
-			const end = z <= a ? 1 : 0; quiet(); c.setPointerCapture(e.pointerId); const mv = m => { SampleMic.move(t, end, to(m), SampleMic.MOST * 44100); preview(); memory(); }, up = () => { c.removeEventListener("pointermove", mv); c.removeEventListener("pointerup", up); c.removeEventListener("pointercancel", up); look(t); lists(); playSound(); };
+			if (e.target.id !== "smxpv" || e.button || SampleMic.state.state) return; const s = sound(cur); if (!s) return; const c = e.target, r = c.getBoundingClientRect(), to = m => Math.max(0, Math.min(1, (m.clientX - r.left) / r.width)) * s.len, a = Math.abs(to(e) - s.from), z = Math.abs(to(e) - s.to);
+			if (!Lib.here(s) || Math.min(a, z) / s.len * r.width > 9) { if (ear) { quiet(); foot(); } else playSound(); return; }
+			const end = z <= a ? 1 : 0, t = take(s); quiet(); c.setPointerCapture(e.pointerId); const mv = m => { SampleMic.move(t, end, to(m), s.len); s.from = Math.round(t.from); s.to = Math.round(t.to); preview(); memory(); }, up = () => { c.removeEventListener("pointermove", mv); c.removeEventListener("pointerup", up); c.removeEventListener("pointercancel", up); Lib.set(s); lists(); playSound(); };
 			c.addEventListener("pointermove", mv); c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up); e.preventDefault();
 		});
 		document.addEventListener("pointerdown", carry);
@@ -477,7 +525,7 @@ const SamplerPage = (() => {
 	}
 	/* a sound or a slot dragged onto a slot, the display or a track */
 	function carry(e) {
-		dragged = false; if (S.ws !== "sampler" || e.button || e.pointerType === "touch") return; const row = e.target.closest?.("[data-smxsound]"), tl = e.target.closest?.("[data-smxslot]"); if (!row && !tl) return;
+		dragged = false; if (S.ws !== "sampler" || e.button || e.pointerType === "touch") return; const row = e.target.closest?.("[data-smxsound]"), tl = e.target.closest?.("[data-smxslot]"); if ((!row && !tl) || e.target.closest("[data-smxstar]")) return;
 		const s = row ? sound(row.dataset.smxsound) : null, a = tl ? [tl.dataset.smxslot.slice(0, 3).toLowerCase(), +tl.dataset.smxslot.slice(3) - 1] : null; if (tl && !held(a) && !(a[0] === "ram" && recTrack(a[1] + 1) >= 0)) return; if (row && !s) return;
 		const x0 = e.clientX, y0 = e.clientY; let g = null, over = null; const hit = m => { const n = document.elementFromPoint(m.clientX, m.clientY), t = n && (n.closest("#rail .th[data-sel]") || n.closest(row ? "#smxtiles .tile,#smxbig" : "#smxtiles .tile")); return t && t !== tl ? t : null; };
 		const mv = m => { if (!m.buttons) { up(m); return; } if (!g) { if (Math.hypot(m.clientX - x0, m.clientY - y0) < 6) return; g = document.createElement("div"); g.className = "ghost"; g.textContent = s ? s.name : a[0] === "ram" ? name(a) : `${two(a[1] + 1)} ${romName(a[1] + 1).trim()}`; document.body.appendChild(g); } g.style.left = m.clientX + "px"; g.style.top = m.clientY + "px"; const o = hit(m); if (o !== over) { over && over.classList.remove("over"); over = o; over && over.classList.add("over"); } };
@@ -487,6 +535,6 @@ const SamplerPage = (() => {
 		};
 		addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
 	}
-	return { render, rail, step, tile, clip, drop, loaded, four, get state() { return { tab, cur, takes, hot, going }; } };
+	return { render, rail, step, steps, undo, tile, clip, files, loaded, get state() { return { tab, cur, from, kind, hot, going, waiting }; } };
 })();
 if (typeof module !== "undefined") module.exports = { SamplerPage };
