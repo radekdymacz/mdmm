@@ -380,6 +380,7 @@ namespace mdDesk
 		m_dumpAgain.clear();
 		m_out.clear();
 		m_reloadsPending = 0;
+		m_kitPut.reset();
 		m_working = deskCore::switched<ed::MdKit>();
 		m_keys = {};
 		m_chain.drop();
@@ -656,10 +657,11 @@ namespace mdDesk
 		{
 			++m_reloadsPending;
 			m_reloadQueuedMs = now();
-			m_out.after([this, storedKit = stored->second, w = *working]
+			m_out.after([this, storedKit = stored->second, w = *working, puts = m_kitPuts]
 			{
 				m_reloadsPending = std::max(0, m_reloadsPending - 1);
-				restoreWorkingKit(storedKit, w);
+				if(puts == m_kitPuts)	// another kit was put there meanwhile: these edits went with the old one
+					restoreWorkingKit(storedKit, w);
 			}, now());
 		}
 	}
@@ -717,6 +719,9 @@ namespace mdDesk
 			// LOAD KIT makes it the working kit: memory shows it, or (no memory) it is what was sent.
 			if(playing)
 			{
+				++m_kitPuts;
+				if(const auto* w = m_profile.memory ? heldKit(_view) : nullptr; w && !ed::mdSameKitSound(*w, after))
+					m_kitPut = KitPut{*w, after, now(), 0};
 				m_working = deskCore::switched(m_working);
 				m_working.seed = false;
 				observe(WorkingKit{after}, Source::Tracked);
@@ -725,6 +730,7 @@ namespace mdDesk
 		}
 		case DocKind::WorkingKit:
 		{
+			m_kitPut.reset();	// edited: a LOAD KIT now would lose it
 			const auto kit = currentKit();
 			const auto& before = std::get<WorkingKit>(_change.before).kit;
 			const auto& after = std::get<WorkingKit>(_change.after).kit;
@@ -2168,6 +2174,7 @@ namespace mdDesk
 		if(slot == _value)
 			return;
 		slot = _value;
+		m_kitPut.reset();
 		// Something else moved the kit that plays: the machine holds it (memory will show it too),
 		// so the next change builds on this one. The one value goes into each copy that describes
 		// the kit (the edits expected, the last image); neither is replaced by the other.
@@ -2567,6 +2574,7 @@ namespace mdDesk
 		if(m_wire.replied)
 			pumpLoads(_now);
 		takeWorkingKit(&_view);
+		pumpKitPut(_now);
 		pumpRowTempo(_view);
 		pumpRecording(_now, _view);
 		if(m_live.in(_now))
@@ -2576,6 +2584,27 @@ namespace mdDesk
 		pumpPushes(_now, _view);
 		pumpRecordStart(_now);
 		pumpSongReload(_now);
+	}
+
+	void MdMachine::pumpKitPut(const double _now)
+	{
+		if(!m_kitPut)
+			return;
+		if(!canSendSysex() || m_out.sending(_now))
+			m_kitPut->atMs = _now;	// its time starts once the machine has it
+		if(_now - m_kitPut->atMs < g_kitPutMs)
+			return;
+		auto& put = *m_kitPut;
+		const auto slot = put.after.position;
+		// The old kit to the letter, or nothing to do: loaded, edited on the panel, another kit by now
+		if(!m_memoryKit || m_memoryKit->position != slot || currentKit() != slot || !ed::mdSameKitSound(*m_memoryKit, put.before) || put.again >= 3)
+		{
+			m_kitPut.reset();
+			return;
+		}
+		++put.again;
+		put.atMs = _now;
+		m_session.loadKit(slot);
 	}
 
 	void MdMachine::pumpRowTempo(const Documents& _view)

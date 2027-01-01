@@ -83,6 +83,8 @@ PY
 	done
 	for p in $PIDS; do wait "$p" || { echo "a journey job failed (pid $p, exit $?)"; RC=1; }; done
 	tail -qn 1 "$OUT"/journeys-*.log
+	# what failed, in the run's own log too (the report is an artifact)
+	grep -hE "^(.*JOURNEY [^ ]+ (FAIL|left:)|FAIL )" "$OUT"/journeys-*.log | cut -c1-600 || true
 fi
 PAGEARGS=()
 if [ $REPORT_ONLY = 1 ] && [ -d "$OUT/page" ]; then PAGEARGS=(--page "$OUT/page")

@@ -61,7 +61,7 @@ source/elektron/md/mdJucePlugin/skins/*	-	-	-	-	no	2 2c 7d
 source/elektron/md/deskCore/*	deskCoreTest|deskLearnTest|mdDeskTest|mmDeskTest|deskWire	mdIntentCasesFirmwareTest|mmIntentCasesFirmwareTest|mdTransportFirmwareTest|mmTransportFirmwareTest	*	-	no	2 2b 2c 4 7d
 source/elektron/md/deskHost/*	deskCoreTest|deskLearnTest|mdDeskTest|mmDeskTest	-	*	-	no	2 2b 2c 7d
 source/elektron/md/deskStubHost/*	-	-	*	-	no	2c
-source/elektron/md/mdDesk/*	mdDeskTest|mdDataLinkTest	mdIntentCasesFirmwareTest|mdTransportFirmwareTest|mdLiveEraseFirmwareTest	md-*	-	no	2 2b 2c 4 7d
+source/elektron/md/mdDesk/*	mdDeskTest|mdDataLinkTest	mdIntentCasesFirmwareTest|mdTransportFirmwareTest|mdLiveEraseFirmwareTest|mdKitPutFirmwareTest	md-*	-	no	2 2b 2c 4 7d
 source/elektron/md/mmDesk/*	mmDeskTest	mmIntentCasesFirmwareTest|mmDeskFirmwareTest|mmEmptyResetFirmwareTest|mmFactoryResetFirmwareTest|mmAutoReceiveFirmwareTest|mmNewKitDefaultsFirmwareTest|mmOjmpLayoutFirmwareTest|mmTransportFirmwareTest|mmStepRecordFirmwareTest|mmPerformSoundFirmwareTest|mmChordEraseFirmwareTest|mmRecLockGlobalFirmwareTest	mm-*	-	no	2 2b 2c 4 7d
 source/elektron/md/mdDataLink/*	mdDataLinkTest|mdDeskTest	mdIntentCasesFirmwareTest	md-*	-	no	2 2b 4 7d
 source/elektron/md/deskWire/*	deskWire	mdTransportFirmwareTest|mmTransportFirmwareTest	-	*-engine-hw-*	no	2 2b 7d
@@ -72,7 +72,7 @@ source/elektron/md/mdmmUpdate/*	mdmmUpdate|mdmmReleaseScripts	-	-	-	no	2
 # --- the emulation: the machines themselves
 source/elektron/md/mdLib/*	mdLib|mdRam|mdUart|mdState|mdSequencer|mdFlash|mdAudio|mdMidi|mdHostRx|mdIdle|mdTransport|mdSds|mdTurbo|mdMemory|mmSine|mmDigiPro|mmSysex	mdSessionFirmwareTest|mmBootFirmwareTest|mdAudioFirmwareTest|mmAudioFirmwareTest	-	*-boot-card	yes	1 2 2b 3 4 5 5b 6a 6b 7a 7d
 source/elektron/md/mdLibTest/goldens/*	-	-	-	-	yes	5
-source/elektron/md/mdLibTest/mdDeskFirmwareTest.cpp	-	mdIntentCasesFirmwareTest|mdTransportFirmwareTest|mdLiveEraseFirmwareTest	-	-	no	2 2b
+source/elektron/md/mdLibTest/mdDeskFirmwareTest.cpp	-	mdIntentCasesFirmwareTest|mdTransportFirmwareTest|mdLiveEraseFirmwareTest|mdKitPutFirmwareTest	-	-	no	2 2b
 source/elektron/md/mdLibTest/mdSampleManagerProbeFirmwareTest.cpp	-	mdSampleManagerProbeFirmwareTest	-	-	no	2 2b
 source/elektron/md/mdLibTest/machineNamesFirmwareTest.cpp	-	mdMachineNamesFirmwareTest|mmMachineNamesFirmwareTest	-	-	no	2 2b
 source/elektron/md/mdLibTest/mmDeskFirmwareTest.cpp	-	mmEmptyResetFirmwareTest|mmFactoryResetFirmwareTest|mmAutoReceiveFirmwareTest|mmNewKitDefaultsFirmwareTest|mmOjmpLayoutFirmwareTest|mmIntentCasesFirmwareTest|mmStepRecordFirmwareTest|mmPerformSoundFirmwareTest|mmChordEraseFirmwareTest|mmRecLockGlobalFirmwareTest	-	-	no	2 2b

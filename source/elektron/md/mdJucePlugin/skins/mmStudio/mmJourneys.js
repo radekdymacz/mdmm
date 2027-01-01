@@ -3301,7 +3301,8 @@ const MmJourneys = (() => {
 			{ say: "⇧-click ▶: it pauses, ▶ blinks, the position stays", act: u => u.click("#play", { shift: true }),
 				screen: c => ok(paused() && /^\d\d\.\d\d$/.test(c.pos = $1("#pos").textContent), "paused " + paused() + ", POSITION " + $1("#pos").textContent),
 				machine: () => ok(!playing(), "still playing"), within: 3000 },
-			{ say: "wait: the step holds", act: async (u, c) => { c.held = S().paused?.step; await sleep(700); }, screen: c => ok(paused() && $1("#pos").textContent === c.pos, "POSITION " + $1("#pos").textContent + ", was " + c.pos),
+			/* a step the machine had begun when it stopped can still come in: the position is read once it stands */
+			{ say: "wait: the step holds", act: async (u, c) => { await sleep(300); c.pos = $1("#pos").textContent; c.held = S().paused?.step; await sleep(700); }, screen: c => ok(paused() && $1("#pos").textContent === c.pos, "POSITION " + $1("#pos").textContent + ", was " + c.pos),
 				machine: () => ok(!playing(), "it moved on") },
 			{ say: "click ▶: it goes on from the step it held", act: u => { tele.steps = []; u.click("#play"); },
 				screen: () => ok(!paused() && S().playing, "paused " + paused()),
