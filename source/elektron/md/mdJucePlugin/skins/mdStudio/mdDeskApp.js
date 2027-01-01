@@ -190,7 +190,13 @@ function setKitState(st) {
 	s.title = (st === "edited" ? "Kit edits are not saved on the machine. They are kept in the DAW project." : st === "clean" ? "The kit matches its saved slot on the machine." : "Not known yet")
 		+ (V.kitSource === "memory" ? " Read from the machine's memory." : "");
 }
-function syncUndoCounts() { if (newSampler()) SamplerPage.steps(); const u = $("#undon"), r = $("#redon"); if (u) u.textContent = V.undoCount || ""; if (r) r.textContent = V.redoCount || ""; UndoWords.tips($("#undo"), $("#redo")); }
+/* ownSteps: the browser version keeps one list for the document and the samples (web/page/mdmmSteps.js) */
+const ownSteps = () => typeof StepList !== "undefined";
+function syncUndoCounts() {
+	const u = $("#undo"), r = $("#redo"), own = ownSteps(), n = own ? StepList.undos : V.undoCount, m = own ? StepList.redos : V.redoCount; if (!u) return;
+	u.disabled = own ? !n : !V.canUndo; r.disabled = own ? !m : !V.canRedo; if ($("#undon")) $("#undon").textContent = n || ""; if ($("#redon")) $("#redon").textContent = m || "";
+	UndoWords.tips(u, r); if (own) for (const [e, w, name, keys] of [[u, StepList.tip(false), "Undo", "Cmd+Z"], [r, StepList.tip(true), "Redo", "Shift+Cmd+Z"]]) if (w) e.title = e.dataset.undoTip = `${name}: ${w} (${Modifiers.say(keys)})`;
+}
 /* Commands at the gesture (P6): a control that changed a kit value sends that value; nothing is
    compared with an earlier copy. */
 function sendParam(t, g, n, v) {
@@ -249,8 +255,8 @@ function goPattern(p) {
 }
 function saveKit() { cmd("saveKit"); }
 /* Undo: right after New beat or Duplicate it also goes back to the pattern before (deskBeat.js) */
-function undoLast() { if (newSampler() && SamplerPage.undo()) return; if (!Beat.undo()) cmd("undo"); }
-function redoLast() { if (!Beat.redo()) cmd("redo"); }
+function undoLast() { if (ownSteps() && StepList.undo()) return; if (!Beat.undo()) cmd("undo"); }
+function redoLast() { if (ownSteps() && StepList.redo()) return; if (!Beat.redo()) cmd("redo"); }
 /* The plug-in asks before a command would lose something (P6: one protocol, the plug-in's): its
    message, its alternatives, its confirm button, Cancel. Confirm sends the command again with force; an
    alternative ("Save and load") sends its first commands, each when the one before was taken, then the same;

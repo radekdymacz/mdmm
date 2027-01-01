@@ -225,7 +225,12 @@ page over when `SamplerPage` is there, and keeps the audition, the loading, the 
   with PLAY. A track that gets the sample takes them; a slot that loses its track keeps the track's. They are not in the kit before that.
 - RAM 1 to 4: the engine hands out what was recorded (`mdmm_desk_sample(1, slot)`), when the recorder rests or, in a loop without a rest, when the
   next take starts. So the wave, PLAY, Export WAV and Keep as a sample (the library and the first empty slot) work as for a slot.
-- Not there yet: trying a sound in the beat, one Undo for everything.
+- **One Undo** (`web/page/mdmmSteps.js`, `StepList`): the Undo and Redo keys take back the newest step on any page, the document's, a slot's or the
+  values of a sample on no track. The document keeps its own list (its counts tell this one); the slots' samples are kept here, before and after, up
+  to 40 MB. `together()` makes one step of a sound into a slot and onto a track, of Erase all and of Erase what no kit plays. The apps keep "Undo sample".
+- **In the beat** (key in the library's foot): a click or an arrow key puts the sound on the selected track at once, while the beat plays. It takes the
+  track's own slot when no other track or kit plays that one, else an empty slot. Put back (Esc), Keep (Enter); anything else that is done keeps it. One step.
+- **Erase what no kit plays** (key beside the memory): asks first, with the names; only when all 64 kits are read.
 
 ### The library
 

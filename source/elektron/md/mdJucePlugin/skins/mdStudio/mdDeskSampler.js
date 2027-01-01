@@ -46,7 +46,7 @@ function onSampleExport(m) { toast(m.text); }
 /* 0.9: Erase (sampleErase): the machine's own keys pressed by the plug-in; running until done, stopped (nothing erased) or failed */
 let smpErase = null;
 function onSampleErase(m) {
-	smpErase = m; if (m.state !== "running") toast(m.text);
+	smpErase = m; if (m.state !== "running" && !(ownSteps() && m.state === "done")) toast(m.text);	/* the browser version says it itself */
 	/* a step that did not find its screen: what the plug-in saw (hashes, then the LCD as the firmware probe dumps it) into the log */
 	if (m.seen) { Bridge.log("sampleErase " + m.state + ": " + m.seen); (m.lcd || []).forEach(r => Bridge.log("sampleErase LCD |" + r)); }
 	if (S.ws === "sampler") scheduleRender();

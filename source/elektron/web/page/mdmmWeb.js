@@ -291,6 +291,7 @@
 		if (P && use === "syx") P.openSyx(file.name, b); else fileToDesk(use, slot, file.name, b);
 	};
 	const fileToDesk = (use, slot, name, b) => {
+		if (use === "sample" && typeof StepList !== "undefined") StepList.will(`${name.replace(/\.\w+$/, "")} into slot ${String(slot + 1).padStart(2, "0")}`);
 		const u = enc.encode(use), n = enc.encode(name);
 		const all = new Uint8Array(u.length + n.length + b.length);
 		all.set(u); all.set(n, u.length); all.set(b, u.length + n.length);

@@ -166,7 +166,7 @@
 .smx .pv:not(.lit) .aud[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
 .smx .tile.coming::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent 0 30%,var(--led) 50%,transparent 70%) 0 0/200% 100%;animation:coming 1s linear infinite}
 @keyframes coming{from{background-position:200% 0}to{background-position:0 0}}
-.smx .goes{display:grid;grid-template-columns:1fr 1fr 28px;gap:4px}
+.smx .goes{display:grid;grid-template-columns:1.16fr 1fr 1.06fr 28px;gap:4px}
 .smx .goes .k{height:30px;padding:0 3px;gap:6px;letter-spacing:.05em}
 .smx .pvname{position:absolute;left:5px;top:4px;width:calc(100% - 84px);height:22px;box-sizing:border-box;border:0;border-radius:2px;padding:0 6px;background:var(--ink);color:var(--lcd);font:500 13px/1 var(--mono)}
 
