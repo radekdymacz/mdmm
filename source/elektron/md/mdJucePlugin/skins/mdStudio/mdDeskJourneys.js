@@ -1090,6 +1090,7 @@ const MdJourneys = (() => {
 
 	/* ---------- Song ---------- */
 	const songRows = () => Docs.songs[currentSongSlot()]?.rows || [];
+	const loopRows = () => songRows().filter(r => r.kind === "loop").length;
 	/* the SONG key: on the ROM's machine the song is loaded and read again with it, and a row added meanwhile shows a moment
 	   without it (two runs of 31 December: a click lost, a row set on the old song and refused): wait until that is over */
 	const songKey = async u => { u.click('[data-set="songpick"] button[data-v="song"]'); await until(() => V.songMode === true && !!$1('[data-addpat="0"]'), 8000); await sleep(300); await until(idle, 4000); await sleep(400); };
@@ -1421,7 +1422,7 @@ const MdJourneys = (() => {
 			{ say: "the first letter key starts the recording", act: async (u, c) => { document.activeElement?.blur?.(); u.key("a", { code: "KeyA" }); },
 				machine: c => ok(V.playing && V.rec && !c.out.some(m => m.op === "record"), `playing ${V.playing}, sent ${JSON.stringify(c.out[0])}`), within: 6000 }
 		],
-		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); if ($1("#tempopop")) u.key("Escape"); await sleep(2200);	/* within two seconds PLAY goes on recording */ if (V.playing) { u.click("#play"); await until(() => !V.playing && !V.rec, 4000); } await sleep(400); u.click("#undo"); }
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); if ($1("#tempopop")) u.key("Escape"); await sleep(2200);	/* within two seconds PLAY goes on recording */ if (V.playing) { u.click("#play"); await until(() => !V.playing && !V.rec, 4000); } await sleep(400); await back(u, c);	/* only its own steps: a ROM's recording makes none, and an Undo here took back an earlier journey's */ }
 	};
 	/* the same with a machine that records: the first hit is a trig on step 1 of the track it played, once */
 	const firstHitStep = {
@@ -1432,7 +1433,7 @@ const MdJourneys = (() => {
 				c.send0 = Bridge.send; Bridge.send = (m, o) => { if (m.op === "noteOn" && c.t == null) c.t = m.t; return c.send0.call(Bridge, m, o); }; u.click("#rec"); await sleep(300); document.activeElement?.blur?.(); u.key("s", { code: "KeyS" }); await until(() => V.playing, 3000); },
 				machine: c => ok(V.playing && V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t] && (V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t] !== c.was[c.t] || c.was[c.t].startsWith("1")) && V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t].startsWith("1"), `track ${c.t}: ${c.was[c.t]} then ${V.tracks.map(t => t.trigs.map((x, i) => x ? i + 1 : 0).filter(Boolean).join(" "))[c.t]}`), within: 8000 }
 		],
-		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); await sleep(2200); if (V.playing) { u.click("#play"); await until(() => !V.playing && !V.rec, 4000); } await sleep(400); u.click("#undo"); }
+		async tidy(u, c) { if (c.send0) Bridge.send = c.send0; DeskClick.set("first", false); await sleep(2200); if (V.playing) { u.click("#play"); await until(() => !V.playing && !V.rec, 4000); } await sleep(400); await back(u, c);	/* only its own steps: a ROM's recording makes none, and an Undo here took back an earlier journey's */ }
 	};
 	/* the tracks' level bars on Mix: asked for with Mix, drawn from the message, by place; none without tracks */
 	const trackMeters = {
@@ -1917,14 +1918,14 @@ const MdJourneys = (() => {
 		name: "md-song-row-inspector", proves: ["MD-149", "MD-154", "MD-157"],
 		steps: [
 			go("song"),
-			{ say: "add a row (Arrange, pad A01): it is selected", act: async (u, c) => { await songKey(u); c.r0 = JSON.stringify(songRows()); c.n0 = songRows().length; u.click('[data-addpat="0"]'); await until(() => songRows().length === c.n0 + 1, 4000); c.i = S.songSel; },
+			{ say: "add a row (Arrange, pad A01): it is selected", act: async (u, c) => { await songKey(u); c.r0 = JSON.stringify(songRows()); c.n0 = songRows().length; c.loops = loopRows(); u.click('[data-addpat="0"]'); await until(() => songRows().length === c.n0 + 1, 4000); c.i = S.songSel; },
 				machine: c => ok(songRows().length === c.n0 + 1 && songRows()[c.i]?.kind === "pattern", "rows " + songRows().length) },
 			{ say: "click Repeat +", act: (u, c) => { c.rep = songRows()[c.i].repeats; u.click('[data-step="rep"][data-d="1"]'); }, machine: c => ok(songRows()[c.i].repeats === c.rep + 1, "repeats " + songRows()[c.i].repeats), screen: c => ok($1('[data-step="rep"][data-d="1"]')?.previousElementSibling?.textContent === String(c.rep + 2), "shows " + $1('[data-step="rep"][data-d="1"]')?.previousElementSibling?.textContent) },
 			{ say: "open More (it stays open from an earlier row: then no click) and mute track 1 for the row", act: async u => { if (!S.songMore) { u.click("[data-rowmore]"); await sleep(250); } u.click('[data-rowmute="0"]'); }, machine: c => ok((songRows()[c.i].mutes || []).includes(0), "mutes " + JSON.stringify(songRows()[c.i].mutes)), screen: () => ok($1('[data-rowmute="0"]')?.classList.contains("off"), "key not off") },
 			{ say: "click Add loop: a loop row after it", act: async u => { u.click('[data-rowact="loop"]'); await sleep(400); Journey.snapshot("md-song-loop"); }, machine: c => ok(songRows()[c.i + 1]?.kind === "loop", "row " + JSON.stringify(songRows()[c.i + 1])), screen: () => ok($all("#tl .scell.loop").length >= 1, "no loop cell") },
 			{ say: "right-click the loop row: the row's own menu, not the editor's, the row selected", act: async (u, c) => { u.rightClick(`#tl .scell[data-row="${c.i + 1}"]`); await until(() => !!$1('#deskmenu [data-mid="rowdel"]'), 2000); },
 				screen: c => ok(!!$1('#deskmenu:not([hidden]) [data-mid="rowdel"]') && !$1('#deskmenu [data-mid="zoom"]') && $1('#deskmenu [data-mid="rowdup"]')?.disabled, "menu " + $1("#deskmenu")?.textContent) },
-			{ say: "Remove in it takes the loop row out", act: u => u.click('#deskmenu [data-mid="rowdel"]'), machine: c => ok(songRows()[c.i + 1]?.kind !== "loop" && songRows().length === c.n0 + 1, "rows " + songRows().length), screen: () => ok($1("#deskmenu").hidden, "menu still open"), within: 15000 }
+			{ say: "Remove in it takes the loop row out", act: u => u.click('#deskmenu [data-mid="rowdel"]'), machine: c => ok(loopRows() === c.loops && songRows().length === c.n0 + 1, `rows ${songRows().length}, loops ${loopRows()}, before ${c.n0} and ${c.loops}`), screen: () => ok($1("#deskmenu").hidden, "menu still open"), within: 15000 }
 		],
 		async tidy(u, c) { if (S.songMore && $1("[data-rowmore]")) u.click("[data-rowmore]"); if (c.r0) await undoUntil(u, () => JSON.stringify(songRows()) === c.r0, 8); await back(u, c); }
 	};
