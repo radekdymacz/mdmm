@@ -729,7 +729,7 @@ window.Pair = (() => {
 		const pages = await Promise.all(["md", "mm"].map(id => W.unpack("mdmm-page-" + id).then(b => new TextDecoder().decode(b))));
 		pages.forEach((html, i) => {
 			const f = document.createElement("iframe");
-			f.title = TABS[i]; f.allow = "autoplay; midi; microphone";
+			f.title = TABS[i]; f.allow = "autoplay; midi; microphone *";
 			f.id = "editor-" + i; f.dataset.zooms = "1"; f.setAttribute("role", "tabpanel"); f.setAttribute("aria-labelledby", keys[i].id);
 			f.srcdoc = html;
 			f.addEventListener("load", () => { if (!i) dress(f); plate(f, i); keyboard(f, i); if (i === front) toFront(); });

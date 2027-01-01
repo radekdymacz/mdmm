@@ -155,9 +155,10 @@
 	for (const type of ["pointerdown", "mousedown", "keydown", "pointerup", "touchend", "click"]) addEventListener(type, wake, true);
 	const begin = () => dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));	/* closes the start-up screen that waits (gate) */
 	/* Chrome takes no blob: script in a page opened from a file, but a data: one; a page's rules (CSP) may allow only blob: */
-	async function addWorklet(code) {
-		try { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
-		catch (_) { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); }
+	const addWorklet = code => addTo(ctx, code);
+	async function addTo(to, code) {
+		try { await to.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
+		catch (_) { await to.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); }
 	}
 	/* A viewer that refuses every worklet script (the file previews of some apps): the same machine on the page's own thread, with more
 	   latency, and a busy page can be heard. The script goes in as one of the page's own, which such a viewer does run. */
@@ -303,6 +304,7 @@
 		i.onchange = () => { if (i.files[0]) run(i.files[0]); i.remove(); };
 		document.body.appendChild(i); i.click();
 	}
+	if (typeof SampleMic !== "undefined") SampleMic.connect({ ctx: () => ctx, worklet: addTo, load: (slot, name, b) => fileToDesk("sample", slot, name, b) });
 	const choose = m => pick(m.accept, f => openFile(m.use, m.slot, f));
 	let written = null;		/* who takes the file the desk writes next, instead of a download */
 	function saveAs(name, bytes) {

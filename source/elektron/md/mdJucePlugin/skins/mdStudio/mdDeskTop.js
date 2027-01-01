@@ -126,7 +126,7 @@ const CAP_CONTROLS = {
 	liveRecord: "#rec",
 	chains: "[data-chainpad]",
 	sampleNames: "[data-rename]",
-	sampleLoad: "[data-smpload],[data-smppaste],[data-smpundo]",
+	sampleLoad: "[data-smpload],[data-smprec],[data-smppaste],[data-smpundo]",
 	sampleAudio: "[data-aud],[data-smpcopy],[data-smpexport],[data-smpexportall],[data-smpexportsyx],[data-smpexportallsyx],[data-smperase],[data-smperaseall],[data-ramrom]",
 	modulators: '[data-addsrc],[data-delsrc],[data-srcshape],[data-minv],[data-mdel],#maddl,[data-set="srcrate"] button,[data-set="lcurve"] button,.pc[data-g="src"],.pc[data-g="link"]' };
 const CAP_INFO = ["panelKeys", "lcd", "workingKitMemory", "mutesFromMemory", "panic"];

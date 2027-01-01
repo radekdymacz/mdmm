@@ -24,3 +24,36 @@
 #seq .st{touch-action:none}
 /* a finger on the steps paints; without this the browser takes the drag to scroll */
 #seq .st{touch-action:none}
+/* Record on the Sampler page (mdmmMic.js) */
+.smprec .dot,.twrec .dot,.micfoot .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--led)}
+.smprec,.micfoot button{display:inline-flex;align-items:center;gap:8px}
+.romtile .twrec{position:absolute;left:4px;bottom:4px;height:18px;width:24px;padding:0;display:grid;place-items:center}
+.micpop{width:min(620px,calc(100vw - 32px));gap:12px}
+.micpop[hidden]{display:none}
+.micpop .libhead{display:flex;align-items:center;gap:12px}
+.micpop .libhead .libx{margin-left:auto}
+.miclcd{position:relative;height:170px;border-radius:4px;background:var(--lcd);color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font:500 14px var(--mono);touch-action:none;text-align:center}
+.miclcd b{font:400 40px/1 Silkscreen,var(--mono)}
+.miclcd .miclev,.miclcd .micbar{display:block;width:70%;height:12px;border:1px solid var(--ink)}
+.miclcd .micbar{height:4px;border:0;background:color-mix(in srgb,var(--ink) 25%,transparent)}
+.miclcd u{display:block;height:100%;width:0;background:var(--ink)}
+.miclcd.wave{cursor:ew-resize;margin:0 8px}
+.miclcd canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+.miclcd .out{position:absolute;top:0;bottom:0;background:var(--lcd);opacity:.72}
+.miclcd .out.a{left:0}.miclcd .out.z{right:0}
+.miclcd .mich{all:unset;position:absolute;top:0;bottom:0;width:16px;margin-left:-8px;cursor:ew-resize}
+.miclcd .mich::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:var(--ink)}
+.miclcd .mich::after{content:"";position:absolute;left:1px;width:14px;height:14px;border-radius:50%;box-sizing:border-box;border:3px solid var(--ink);background:var(--lcd)}
+.miclcd .mich.a::after{top:10px}.miclcd .mich.z::after{bottom:10px}
+.miclcd .mich:focus-visible::after{background:var(--ink)}
+.micsay{margin:0;min-height:20px;font:500 13px/20px var(--sans);color:var(--print2)}
+.micname,.micin{display:flex;align-items:center;gap:10px}
+.micname .ilab,.micin .ilab{min-width:44px}
+.micname input{width:84px;height:30px;box-sizing:border-box;padding:0 10px;border:1px solid var(--rule);border-radius:3px;background:var(--lcd);color:var(--ink);font:500 15px var(--mono);text-transform:uppercase}
+.micin select{min-width:0;flex:1;height:30px;padding:0 8px;border:0;border-radius:3px;background:var(--key);color:var(--keytext);font:500 13px var(--sans)}
+.micfoot{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.micfoot .grow{flex:1}
+.micfoot button{height:34px;padding:0 14px}
+.micfoot .rec{background:var(--rec);color:#fff}
+.micfoot .rec .dot{background:#fff}
+.micfoot .sq{display:inline-block;width:10px;height:10px;background:#fff}
