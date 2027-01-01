@@ -511,6 +511,34 @@ namespace
 		check(db(rig.run(22050)) < -60, "a VOL lock is heard");
 	}
 
+	// FLTF locked to 100 on the second of four notes. The original moves the filter with the note, not before it: the locked note is heard for a moment
+	// (OS 1.63: 8 dB under the first) and the one after it, whose filter comes back while it sounds, is a thump (21 dB over the first; 9 dB after a 30).
+	void lockedFilter()
+	{
+		Rig rig;
+		rig.send(ed::mdLoadPattern(40));
+		rig.send(ed::mdAssignMachine(0, 1, ed::MdMachineInit::SynthesisEffectsRouting));	// GND-SIN
+		rig.run(11008);
+		auto p = mdNative::blankPattern(40);
+		p.length = 16;
+		p.trigs[0] = 0x1111;
+		p = *ed::withLock(*ed::withLock(p, 0, 12, 4, 100), 0, 12, 12, 30);
+		rig.send(ed::encodeMdPattern(p));
+		rig.run(44032);
+		std::vector<float> heard;
+		rig.md.play();
+		rig.run(44100 / 2 * 5 / 64 * 64, [&] { heard.insert(heard.end(), rig.l.begin(), rig.l.end()); }, 64);
+		std::array<double, 5> peak{};
+		for(size_t i = 0; i < heard.size(); ++i)
+			peak[std::min<size_t>(i / 22050, 4)] = std::max(peak[std::min<size_t>(i / 22050, 4)], double{std::abs(heard[i])});
+		for(auto& x : peak)
+			x = db(x);
+		std::printf("  the locked note %.1f dB, the one after it %.1f dB, after a lower lock %.1f dB\n", peak[1] - peak[0], peak[2] - peak[0], peak[4] - peak[0]);
+		check(peak[1] - peak[0] > -14 && peak[1] - peak[0] < -3, "a locked filter closes with its note");
+		check(peak[2] - peak[0] > 14, "the filter comes back while the next note sounds");
+		check(peak[4] - peak[0] > 3, "after a lower lock as well");
+	}
+
 	// Live recording and chains as measured on OS 1.63 (P3-RESULT.md)
 	void recording()
 	{
@@ -1456,7 +1484,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
-	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"lockedFilter", lockedFilter}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
 		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
 		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);

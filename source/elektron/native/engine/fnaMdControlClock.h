@@ -86,6 +86,8 @@ namespace fna
                     m_writerPending[t][w] = m_writer[t][w] = initialWord;
                     m_lockDue[t][w] = none;
                 }
+            m_held.fill(0);
+            m_heldCount = 0;
             m_latticeDue.fill(none);
             m_lockCount.fill(0);
             m_latticePending = m_lockTotal = m_pendCount = 0;
@@ -104,6 +106,7 @@ namespace fna
         bool advanceTo(uint64_t frame)
         {
             if(frame < m_now) return false;
+            if(m_heldCount) releaseHeld(frame);
             for(;;)
             {
                 uint64_t next = m_nextPass;
@@ -125,7 +128,7 @@ namespace fna
                     // A played note's flag is read by the first slot at least noteServiceLead frames after it rose (recorded, docs/DSP-MD.md (MD trigger service: reload of all words, service lattice, note lead (review record))).
                     if(m_pendCount)
                         for(unsigned t = 0; t < m_pass.count(); ++t)
-                            if(m_pendDue[t] != none && m_pendDue[t] <= next) { if(!m_pass.pending(t)) m_pass.setVelocity(t, m_pendVelocity[t]); m_pass.trigger(t); m_pendDue[t] = none; --m_pendCount; }
+                            if(m_pendDue[t] != none && m_pendDue[t] <= next) { if(!m_pass.pending(t)) m_pass.setVelocity(t, m_pendVelocity[t]); m_pass.trigger(t); m_pendDue[t] = none; --m_pendCount; installHeld(t); }
                     if(regular || (m_service && m_pass.anyPending()) || m_extraPass)
                     {
                         // Pass stages in the recovered order; the writers (mixer words, machine
@@ -201,6 +204,44 @@ namespace fna
         {
             if(track >= m_pass.count() || param >= totalParamCount || value > 127 || !advanceTo(frame)) return false;
             const uint16_t raw = uint16_t(value * knobScale);
+            if(m_service && param >= firstWordParam && param < firstWordParam + wordCount)
+            {
+                hold(frame, track, param, raw);
+                return true;
+            }
+            return loadNow(frame, track, param, raw);
+        }
+        // A step's words for the DSP (8..16) and its note go out with the same service pass: until that pass the sound before keeps its own. So a filter that
+        // a lock had moved comes back while the new note sounds already, which is heard (a thump of up to 20 dB, GND-SIN with FLTF locked to 100).
+        // Without a note at the same frame there is no pass to wait for.
+        void hold(const uint64_t frame, const unsigned track, const unsigned param, const uint16_t raw)
+        {
+            if(!m_held[track]) { ++m_heldCount; m_heldFrame[track] = frame; }
+            m_held[track] |= uint16_t(1u << (param - firstWordParam));
+            m_heldRaw[track][param - firstWordParam] = raw;
+        }
+        void installHeld(const unsigned track)
+        {
+            if(!m_held[track]) return;
+            for(unsigned w = 0; w < wordCount; ++w)
+                if((m_held[track] >> w) & 1u) m_pass.loadWord(track, firstWordParam + w, m_heldRaw[track][w], m_heldRaw[track][w], m_heldRaw[track][w]);
+            m_held[track] = 0;
+            --m_heldCount;
+        }
+        void releaseHeld(const uint64_t frame)
+        {
+            for(unsigned t = 0; t < m_pass.count(); ++t)
+                if(m_held[t] && m_heldFrame[t] < frame && m_pendDue[t] == none)
+                {
+                    const auto words = m_held[t];
+                    m_held[t] = 0;
+                    --m_heldCount;
+                    for(unsigned w = 0; w < wordCount; ++w)
+                        if((words >> w) & 1u) loadNow(m_heldFrame[t], t, firstWordParam + w, m_heldRaw[t][w]);
+                }
+        }
+        bool loadNow(const uint64_t frame, const unsigned track, const unsigned param, const uint16_t raw)
+        {
             m_pass.loadWord(track, param, raw, raw, raw);
             if(param >= paramCount) return true;   // extra-LFO words are read by the pass only, never published
             m_snapshot[track][param] = m_effective[track][param] = raw;
@@ -213,6 +254,8 @@ namespace fna
         bool forceRawParam(unsigned track, unsigned param, uint16_t raw)
         {
             if(track >= m_pass.count() || param >= totalParamCount) return false;
+            if(m_held[track] && param >= firstWordParam && param < firstWordParam + wordCount)
+                if(!(m_held[track] &= uint16_t(~(1u << (param - firstWordParam))))) --m_heldCount;
             m_pass.loadWord(track, param, raw, raw, raw);
             if(param >= paramCount) return true;
             m_snapshot[track][param] = m_effective[track][param] = m_published[track][param] =
@@ -328,6 +371,10 @@ namespace fna
         uint64_t m_nextWriter = none;
         bool m_extraPass = false;
         std::array<std::array<uint64_t, paramCount>, maxTrackCount> m_lockDue{};
+        std::array<std::array<uint16_t, wordCount>, maxTrackCount> m_heldRaw{};   // a step's words on their way to the service pass of its note (hold())
+        std::array<uint64_t, maxTrackCount> m_heldFrame{};
+        std::array<uint16_t, maxTrackCount> m_held{};
+        uint32_t m_heldCount = 0;
         std::array<uint16_t, maxTrackCount> m_lockCount{};   // per track, how many of m_lockDue are pending (not none)
         std::array<uint64_t, maxTrackCount> m_latticeDue{};
         uint32_t m_latticePending = 0, m_lockTotal = 0, m_pendCount = 0;   // how many of m_latticeDue, m_lockDue and m_pendDue are pending (not none): the scans skip at 0   // a track's share of the 96-frame publication, due landingOffset(t) frames late
