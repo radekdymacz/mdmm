@@ -2319,7 +2319,7 @@ namespace fna
         std::array<int16_t, maxTrackCount> m_mdAccent{};
         std::array<bool, maxTrackCount> m_mdInverted{}, m_liveInverted{};
         // Slides: one per track and kit word (0..23 and the extra-LFO words 24..32).
-        struct Slide { bool active = false; uint16_t ticks = 0, count = 0; int32_t start = 0, increment = 0; uint64_t from = 0; };
+        struct Slide { bool active = false, moved = false; uint16_t ticks = 0, count = 0; int32_t start = 0, increment = 0; uint64_t from = 0; };
         std::array<std::array<Slide, MdControlPass::totalWordCount>, maxTrackCount> m_slides{};
         std::array<ControlRole, maxTrackCount> m_controlRole{};
         std::array<MdMidiTrack, maxTrackCount> m_midi{};
