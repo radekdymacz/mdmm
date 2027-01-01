@@ -539,6 +539,57 @@ namespace
 		check(peak[4] - peak[0] > 3, "after a lower lock as well");
 	}
 
+	// A pattern stopped in the middle of a pitch slide: the next note, played or of a pattern, has the kit's pitch again
+	void slideCutOff()
+	{
+		Rig rig;
+		rig.send(ed::mdLoadPattern(40));
+		rig.send(ed::mdAssignMachine(0, 1, ed::MdMachineInit::SynthesisEffectsRouting));	// GND-SIN
+		rig.run(11008);
+		const auto crossings = [&]
+		{
+			std::vector<float> heard;
+			rig.run(4416, {}, 64);
+			rig.run(4416, [&] { heard.insert(heard.end(), rig.l.begin(), rig.l.end()); }, 64);
+			int n = 0;
+			for(size_t i = 1; i < heard.size(); ++i)
+				n += heard[i - 1] < 0 && heard[i] >= 0;
+			return n;
+		};
+		auto plain = mdNative::blankPattern(40);
+		plain.length = 16;
+		plain.trigs[0] = 0x1111;
+		auto p = *ed::withLock(*ed::withLock(plain, 0, 0, 4, 100), 0, 0, 12, 30);
+		p.slideEditAll = 1;
+		p.slidePattern = 0xffff;
+		p.position = p.kit = 41;	// with a kit of its own, the same one
+		auto k = rig.md.workingKit();
+		for(const uint8_t slot : {40, 41})
+		{
+			k.position = slot;
+			rig.send(ed::encodeMdKit(k));
+		}
+		plain.kit = 40;
+		rig.send(ed::encodeMdPattern(plain));
+		rig.send(ed::encodeMdPattern(p));
+		rig.md.play();
+		const auto before = crossings();
+		rig.md.stop();
+		rig.run(44032);
+		rig.send(ed::mdLoadPattern(41));
+		rig.run(256);
+		rig.md.play();
+		rig.run(5512 * 5 / 64 * 64, {}, 64);	// from step 4 to 8 the pitch falls
+		rig.md.stop();
+		rig.run(44032);
+		rig.send(ed::mdLoadPattern(40));
+		rig.run(256);
+		rig.md.play();
+		const auto after = crossings();
+		std::printf("  periods in 100 ms: %d, after the slide %d\n", before, after);
+		check(before > 5 && std::abs(after - before) <= 1, "a slide that was cut off leaves the pitch alone");
+	}
+
 	// Live recording and chains as measured on OS 1.63 (P3-RESULT.md)
 	void recording()
 	{
@@ -1557,7 +1608,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
-	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"lockedFilter", lockedFilter}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
+	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"lockedFilter", lockedFilter}, {"slideCutOff", slideCutOff}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
 		{"clock", clock}, {"state", stateAndSamples}, {"ram", ramTakes}, {"played", playedSample}, {"blocks", blockSizes},
 		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);
