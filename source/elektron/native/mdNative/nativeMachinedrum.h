@@ -125,9 +125,13 @@ namespace mdNative
 		// The sample slots; the pointer changes with the content.
 		std::shared_ptr<const elektronData::MdSampleBank> samples() const { return m_samples; }
 		// Brings the RAM recordings into samples(), for a host that shows them: to call some 20 to 60 times a second, where render() is
-		// called. A take comes when nothing was added to it for g_ramRest calls, read in parts while the machine plays. Without peaks.
+		// called. It is read while it grows, and comes
+		// when nothing was added for g_ramRest calls or the next one starts. Without peaks.
 		static constexpr uint8_t g_ramRest = 6;
 		void readRam();
+		// A sample (16-bit, _rate Hz) as a track with these eight values (PTCH DEC HOLD BRR STRT END RTRG RTIM) plays it: 44.1 kHz,
+		// without effects, ten seconds at most. _slot: 0 to 47, -1 a RAM take (ROM-01 to 24 count their values another way).
+		static std::vector<int16_t> samplePlayed(const std::vector<int16_t>& _pcm, uint32_t _rate, int _slot, const std::array<uint8_t, 8>& _values);
 
 		// Everything the machine keeps, as one block (documents as their own SysEx dumps). setState changes nothing when
 		// the block is not one.
@@ -263,8 +267,11 @@ namespace mdNative
 		std::shared_ptr<const elektronData::MdSampleBank> m_samples;
 		struct RamTake
 		{
-			std::pair<uint32_t, int64_t> seen{0, 0}, shown{0, 0};	// which take, its length
-			uint8_t rest = 0;
+			uint32_t take = 0;		// how many were started
+			int64_t length = 0;		// of it, when last looked at
+			int32_t rate = 0;
+			uint8_t rest = 0;		// how often it was not longer than the time before
+			bool shown = true;
 			std::vector<int16_t> pcm;
 		};
 		std::array<RamTake, 4> m_takes;

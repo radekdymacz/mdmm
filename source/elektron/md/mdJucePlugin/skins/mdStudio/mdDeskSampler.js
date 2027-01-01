@@ -128,7 +128,7 @@ const waveBox = (canvas, at, t) => `<div class="wavebox">${canvas}${audBtn(at, t
 function onAudition(m) {
 	const key = m.bank + ":" + m.slot;
 	if (Aud && Aud.t != null) return;	/* a track's note took its place */
-	if (m.state === "playing") Aud = { key, t: null, t0: performance.now(), length: m.length, rate: m.rate };
+	if (m.state === "playing") Aud = { key, t: null, t0: performance.now(), length: m.length, rate: m.rate, own: Aud && Aud.key === key ? Aud.own : null, last: Aud ? Aud.last : 0 };
 	else if (Aud && Aud.key === key) Aud = null;
 	syncAud();
 }
@@ -168,8 +168,9 @@ function audTrackAt(a, now) {
 }
 function audPlain(key, bank, slot) {
 	const s = smpSlotOf(bank, slot); if (!s) return;
-	Aud = { key, t: null, t0: performance.now(), length: s.length, rate: s.rate };
-	cmd("audition", { bank, slot }, undefined, undefined, r => { if (!r.ok && Aud && Aud.key === key) { Aud = null; syncAud(); } });
+	const own = newSampler() ? SamplerPage.played([bank, slot]) : null;	/* the values of a sample on no track, or on one that can't be heard now */
+	Aud = { key, t: null, t0: performance.now(), length: s.length, rate: s.rate, own, last: performance.now() };
+	cmd("audition", own ? { bank, slot, values: own } : { bank, slot }, undefined, undefined, r => { if (!r.ok && Aud && Aud.key === key) { Aud = null; syncAud(); } });
 	syncAud();
 }
 /* the buttons' faces and the playheads, without a render */
@@ -184,9 +185,10 @@ function syncAud() {
 function audTick() {
 	audRaf = 0; if (!Aud) return;
 	const now = performance.now(), track = Aud.t != null; if (track) audFollow(Aud, now); if (!Aud) return;
-	const u = track ? Aud.u ?? 0 : auditionAt(Aud, now - Aud.t0);
+	if (!track && newSampler() && SamplerPage.follow(Aud, now)) return;
+	const u = track ? Aud.u ?? 0 : Aud.own ? SamplerPage.playhead(Aud, now - Aud.t0) : auditionAt(Aud, now - Aud.t0);
 	for (const b of $$("[data-aud]")) { const p = (b.closest(".wavebox,.romtile") || b.parentElement).querySelector(".audph"); if (!p) continue; p.hidden = !audIs(b) || u >= 1 || u < 0; p.style.width = (u * 100).toFixed(2) + "%"; }
-	if (!audRaf && (track || u < 1)) audRaf = requestAnimationFrame(audTick);
+	if (!audRaf && (track || Aud.own || u < 1)) audRaf = requestAnimationFrame(audTick);
 }
 /* after a render: an audition whose waveform is gone (or can no longer play) stops */
 function audKeep() {

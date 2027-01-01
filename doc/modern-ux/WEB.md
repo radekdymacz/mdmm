@@ -221,7 +221,11 @@ page over when `SamplerPage` is there, and keeps the audition, the loading, the 
 - A slot is replaced or erased at once, with Undo sample; it asks only when another kit plays it (`kitsOf`).
 - Our own engine erases a slot with a sample of no length (`Profile::emptySlots`), since it has no panel whose keys could be pressed.
 - Undo (key and Ctrl/Cmd+Z) takes back the newest step, a sample's or the work's (`SamplerPage.steps`). Filling an empty slot is no step yet.
-- Not there yet: the waves of RAM takes (the engine does not hand them out), trying a sound in the beat, one Undo for everything.
+- A slot that no track plays has its own eight values (`own`, kept in the browser under `mdmm-slot-values`): turned, dragged on the wave, heard
+  with PLAY. A track that gets the sample takes them; a slot that loses its track keeps the track's. They are not in the kit before that.
+- RAM 1 to 4: the engine hands out what was recorded (`mdmm_desk_sample(1, slot)`), when the recorder rests or, in a loop without a rest, when the
+  next take starts. So the wave, PLAY, Export WAV and Keep as a sample (the library and the first empty slot) work as for a slot.
+- Not there yet: trying a sound in the beat, one Undo for everything.
 
 ### The library
 
@@ -255,7 +259,8 @@ An app would need the input in its window: WebView2 and WKWebView ask the host f
 
 The big PLAY plays the slot as the track under Playback plays it (`noteOn`, `audTrack` in `mdDeskSampler.js`): its values, effects and
 level. PTCH bends what sounds; the engine reads the other values at a note's start, so the page plays the sample again when one is
-turned, while it sounds and up to 2 s after. No track, a muted one or a live recording: the plain sample (`audition`), as on the tiles,
+turned, while it sounds and up to 2 s after. No track, a muted one or a live recording: `audition` with the
+eight values (the slot's own or the track's), which the engine's own sample player renders (`Machinedrum::samplePlayed`),
 mixed at .3: as loud as a track with VOL and LEV at 127 plays it (`webMachine.cpp`), so the two don't differ by 16 dB or more.
 `scripts/mdmm-web-sampler-test.cjs` listens to it, and checks that nothing on the page moves from slot to slot.
 

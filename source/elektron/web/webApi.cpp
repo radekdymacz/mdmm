@@ -94,6 +94,12 @@ extern "C"
 		g_desk->openFile(inText(0, _use), _slot, inText(_use, _name), mdmmWeb::Bytes(data, data + _size));
 	}
 	EMSCRIPTEN_KEEPALIVE void mdmm_desk_load(const double _load, const double _worst) { g_desk->setLoad(_load, _worst); }
+	// What sample slot _slot holds now, at mdmm_packet: a zero byte, rate (4 bytes), 16-bit samples. Its size, or 0.
+	EMSCRIPTEN_KEEPALIVE size_t mdmm_desk_sample(const int _ram, const size_t _slot)
+	{
+		g_packet = g_desk->sample(_ram != 0, _slot);
+		return g_packet.size();
+	}
 	EMSCRIPTEN_KEEPALIVE void mdmm_desk_step(const double _nowMs)
 	{
 		g_desk->step(_nowMs);

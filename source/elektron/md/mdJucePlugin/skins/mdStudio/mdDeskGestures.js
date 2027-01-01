@@ -359,7 +359,7 @@ window.addEventListener("blur", () => { if (dragging()) endDrag(); });
 document.addEventListener("pointerup", () => setTimeout(() => { if (!interacting()) Gesture.end(); }), true);
 main.addEventListener("wheel", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (!el) return; e.preventDefault(); const d = (e.deltaY || e.deltaX) < 0 ? 1 : -1; turned(el, () => setV(el, getV(el) + d * (e.shiftKey ? 10 : 1))); }, { passive: false });
 main.addEventListener("keydown", e => { kitNudge(e); });
-main.addEventListener("dblclick", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (el && !ValueEdit.isOpenClick(e) && DoubleClick.still()) setV(el, el.dataset.n === "VOL" || el.dataset.g === "lev" ? 100 : 64); });
+main.addEventListener("dblclick", e => { const el = e.target.closest(".pc[data-g],.fader[data-g]"); if (el && !ValueEdit.isOpenClick(e) && DoubleClick.still()) setV(el, el.dataset.n === "VOL" || el.dataset.g === "lev" ? 100 : el.dataset.g === "own" ? SamplerPage.START[el.dataset.n] : 64); });
 main.addEventListener("keydown", e => { const el = e.target.closest("[data-g]"); if (!el) return; if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey && el.matches(".pc,.fader")) { e.preventDefault(); ValueEdit.open(el, ValueBox); return; } const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]; if (d == null) return; e.preventDefault(); turned(el, () => setV(el, getV(el) + d * (e.shiftKey ? 10 : 1))); });
 
 /* ===== Steps: a drag across them paints them (P7): the first step decides (on or off) and every step the pointer

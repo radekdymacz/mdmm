@@ -1189,12 +1189,45 @@ namespace
 		const auto two = a.md.samples();
 		check(two != one && two->ram[0].pcm != one->ram[0].pcm && two->rom[0].pcm == one->rom[0].pcm, "  another take of that length is");
 		check(two->ram[1].empty, "  the other buffers stay empty");
+		// a loop recorded again and again: each take when the next one starts
+		for(int i = 0; i < 3; ++i)
+		{
+			a.md.trig(0);
+			a.md.trig(1);
+			take(40);
+		}
+		const auto loop = a.md.samples()->ram[0];
+		std::printf("  a loop of 30720 samples: %u\n", loop.length);
+		check(loop.length > 30300 && loop.length <= 30720, "  a take that the next one cuts off is there, with its end");
 		a.run(4096);
 		a.md.trig(2);
 		a.md.reset();
 		take(20);
 		check(a.md.samples()->ram[0].empty == !a.md.samples()->ram[0].pcm, "  after a reset the list and the memory agree");
 		std::printf("  after a reset: %s\n", a.md.samples()->ram[0].empty ? "empty" : "still there");
+	}
+
+	// a sample on no track, with values: the same as a track plays
+	void playedSample()
+	{
+		std::vector<int16_t> pcm(22050);
+		for(size_t i = 0; i < pcm.size(); ++i)
+			pcm[i] = static_cast<int16_t>(12000 * std::sin(static_cast<double>(i) * 0.05));
+		const auto played = [&](const int _slot, const std::array<uint8_t, 8>& _v) { return mdNative::Machinedrum::samplePlayed(pcm, 44100, _slot, _v); };
+		const auto top = [](const std::vector<int16_t>& _x) { int t = 0; for(const int v : _x) t = std::max(t, std::abs(v)); return t; };
+		const auto whole = played(30, {64, 127, 127, 0, 0, 127, 0, 0});
+		std::printf("  whole: %zu samples, top %d\n", whole.size(), top(whole));
+		check(std::abs(static_cast<int>(whole.size()) - 22050) < 800 && std::abs(top(whole) - 12000) < 600, "the whole sample, as loud as it is");
+		const auto up = played(30, {96, 127, 127, 0, 0, 127, 0, 0}), half = played(30, {64, 127, 127, 0, 0, 64, 0, 0}), quarter = played(3, {64, 127, 127, 0, 0, 64, 0, 0}), off = played(30, {64, 30, 0, 0, 0, 127, 0, 0}), again = played(30, {64, 127, 127, 0, 0, 20, 127, 40});
+		std::printf("  an octave up %zu, END 64 %zu and in ROM-04 %zu, DEC 30 %zu, endless retrigs %zu\n", up.size(), half.size(), quarter.size(), off.size(), again.size());
+		check(std::abs(static_cast<int>(up.size()) - 11025) < 1600, "  PTCH 96: half as long");
+		check(std::abs(static_cast<int>(half.size()) - 11025) < 900 && std::abs(static_cast<int>(quarter.size()) - 5512) < 900, "  END 64: a half, a quarter in the first 24 slots");
+		check(off.size() < 15000 && off.size() > 1000, "  DEC 30: fades");
+		check(again.size() > 400000 && again.size() <= 441000, "  retrigs without an end: ten seconds");
+		const auto some = played(30, {64, 127, 127, 0, 0, 127, 47, 53});
+		std::printf("  47 retrigs %zu\n", some.size());
+		check(some.size() > 60000, "  retrigs: longer than the sample");
+		check(mdNative::Machinedrum::samplePlayed({}, 44100, 3, {}).empty(), "  nothing: nothing");
 	}
 
 	void blockSizes()
@@ -1473,7 +1506,7 @@ int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
 	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
-		{"clock", clock}, {"state", stateAndSamples}, {"ram", ramTakes}, {"blocks", blockSizes},
+		{"clock", clock}, {"state", stateAndSamples}, {"ram", ramTakes}, {"played", playedSample}, {"blocks", blockSizes},
 		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, test] : tests)

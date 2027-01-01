@@ -152,7 +152,7 @@
 .smx .list .grp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* a narrow list keeps the names whole: first the small wave gets shorter, then it goes and the star takes the length's place */
 @container (max-width:296px){.smx .lr{grid-template-columns:16px minmax(0,1fr) 15px 24px 30px 20px;gap:6px}.smx .lr .wv{width:24px}}
-@container (max-width:250px){.smx .lr{grid-template-columns:16px minmax(0,1fr) 15px 30px;gap:5px;padding:0 6px 0 8px}.smx .lr .wv{display:none}.smx .lr :is(small,.star){grid-area:1/4;justify-self:end}.smx .lr:is(:hover,[aria-selected=true],:has(.star[aria-pressed=true])) small{opacity:0}}
+@container (max-width:250px){.smx .lr{grid-template-columns:16px minmax(0,1fr) 15px 36px;gap:5px;padding:0 6px 0 8px}.smx .lr .wv{display:none}.smx .lr :is(small,.star){grid-area:1/4;justify-self:end}.smx .lr:is(:hover,[aria-selected=true],:has(.star[aria-pressed=true])) small{opacity:0}}
 .smx .nolist{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:0 20px;text-align:center;color:var(--print2);font:500 14px/1.35 var(--sans)}
 
 /* ---- the foot of the library and the recorder: the sound you hear, and where it goes ---- */
@@ -250,3 +250,4 @@
 .smx .st2.past{opacity:.45}
 .smx .steps .st2:disabled{opacity:.5;cursor:default}
 .ghost{position:fixed;z-index:50;pointer-events:none;padding:6px 10px;border-radius:3px;background:var(--cream);color:var(--creamtext);font:600 13px/1 var(--sans);letter-spacing:.04em;box-shadow:0 6px 16px rgba(0,0,0,.4);transform:translate(12px,8px)}
+.smx :is(.pvname,.find input)::selection{background:var(--lcd);color:var(--ink)}

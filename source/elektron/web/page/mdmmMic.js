@@ -107,7 +107,7 @@ const SampleMic = (() => {
 		sent = null; return r;
 	}
 	return Object.defineProperties(api, Object.getOwnPropertyDescriptors({
-		RATE, MOST, connect(h) { host = h; }, start, stop, look, hear, hush, load, rom: i => host.rom && host.rom(i), trim, piece, wav, move,
+		RATE, MOST, connect(h) { host = h; }, start, stop, look, hear, hush, load, even, rom: i => host.rom && host.rom(i), slot: (ram, i) => host.slot && host.slot(ram, i), trim, piece, wav, move,
 		loaded(m) { if (sent && m.slot === sent.slot && m.state !== "sending") sent.ok(m); },
 		get state() { return { state, bad, level, time, parts, rate, input, inputs }; }, set input(v) { input = v; }
 	}));

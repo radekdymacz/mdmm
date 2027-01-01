@@ -20,6 +20,14 @@ let bad = 0; const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "
 	};
 	const near = (a, z, d = 45) => Math.abs(a - z) <= d, turn = (k, v) => p.evaluate(([k, v]) => sendParam(2, "syn", k, v), [k, v]), set = async o => { for (const k in o) await turn(k, o[k]); await wait(2600); }, last = h => h[h.length - 2];
 	let h = await heard(play); ck("no track plays it: PLAY is the plain sample", near(h[1], 325) && near(last(h), 885) && h.length > 38, h.join(" "));
+	/* a sample on no track has its own eight values: turned, heard, kept with the slot, taken by the track */
+	const own = async o => { await p.evaluate(o => { SamplerPage.turn(o); render(); }, o); await wait(2600); }, whole = { PTCH: 64, BRR: 0, STRT: 0, END: 127, HOLD: 127, DEC: 127, RTRG: 0, RTIM: 0 };
+	await own({ PTCH: 96 }); h = await heard(play); ck("on no track, PTCH 96: an octave up, half as long", near(h[1], 660, 80) && h.length >= 18 && h.length <= 23, h.join(" ")); const ownTop = await p.evaluate(() => __top);
+	await own({ PTCH: 64, STRT: 64 }); h = await heard(play); ck("  STRT 64: from a quarter on", near(h[1], 480) && near(last(h), 885), h.join(" ")); await own({ STRT: 127, END: 0 }); h = await heard(play); ck("  backwards", near(h[2], 860) && near(last(h), 320), h.join(" "));
+	await own({ STRT: 0, END: 127, RTRG: 47, RTIM: 53 }); await wait(3500); h = await heard(play); ck("  RTRG: starts over and over", h.slice(1, 14).filter(x => near(x, 325)).length > 10, h.join(" "));
+	await own({ RTRG: 0, RTIM: 0, HOLD: 0, DEC: 30 }); h = await heard(play); ck("  HOLD and DEC: short", h.length < 12, h.length); await own({ HOLD: 127, DEC: 127 });
+	h = await heard(async () => { await play(); await wait(500); await p.evaluate(() => SamplerPage.turn({ PTCH: 96 })); }); ck("  turned while it sounds: heard with it", near(h[5], 405, 60) && h.slice(14, 18).every(x => x > 620), h.join(" "));
+	await own(whole); h = await heard(play); ck("  as loud as the plain sample", Math.abs(ownTop / await p.evaluate(() => __top) - 1) < .15, [ownTop, await p.evaluate(() => __top)]);
 	await p.evaluate(() => { S.keepFx = true; }); await p.click("#smxonto"); await p.waitForFunction(() => document.querySelector("#smxplay .aud").dataset.audt === "2"); await wait(3000);
 	h = await heard(play); ck("on a track, as it is: all of it", near(h[1], 325) && near(last(h), 885), h.join(" "));
 	await set({ PTCH: 96 }); h = await heard(play); ck("PTCH 96: an octave up, half as long", near(h[1], 660, 80) && h.length >= 18 && h.length <= 23, h.join(" "));
@@ -33,7 +41,7 @@ let bad = 0; const ck = (n, ok, x = "") => { if (!ok) bad++; console.log((ok ? "
 	await set({ STRT: 0, END: 50 }); await play(); await wait(900); h = await heard(() => turn("STRT", 20), 900); ck("turned just after a short one: played again", h.length > 2 && near(h[1], 360), h.join(" ")); await wait(2500); h = await heard(() => turn("STRT", 4), 900); ck("turned later: quiet", !h.length, h.join(" "));
 	await set({ STRT: 64, END: 127 }); await p.evaluate(() => { for (let t = 0; t < 16; t++) if (t !== 2) setMute(t, true); cmd("play", {}); }); await p.waitForFunction(() => V.playing); await wait(1500);
 	const alone = await heard(() => wait(1), 900); h = await heard(play); ck("while a pattern plays (the other tracks muted): the same values", !alone.length && near(h[1], 480) && near(last(h), 885), [alone.length, h.join(" ")]); await p.evaluate(() => { cmd("stop", {}); for (let t = 0; t < 16; t++) if (t !== 2) setMute(t, false); });
-	await wait(800); await p.evaluate(() => setMute(2, true)); await wait(600); h = await heard(play); ck("a muted track: the plain sample", near(h[1], 325) && h.length > 38, h.join(" ")); await p.evaluate(() => setMute(2, false));
+	await wait(800); await p.evaluate(() => setMute(2, true)); await wait(600); h = await heard(play); ck("a muted track: its sample with its values", near(h[1], 480) && near(last(h), 885), h.join(" ")); await p.evaluate(() => setMute(2, false));
 	/* the last step's locks end with STOP: then the track's own values are heard, and a turned one too */
 	await set({ STRT: 0, END: 127, PTCH: 64 }); await p.evaluate(async () => { for (let t = 0; t < 16; t++) if (t !== 2) setMute(t, true); for (const s of [0, 4, 8, 12]) { cmd("trig", { p: V.pat, t: 2, s, on: true }); setLock(2, "PTCH", s, 96); } });
 	await wait(600);

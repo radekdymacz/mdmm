@@ -270,14 +270,25 @@ namespace mdDesk
 			s = nullptr;
 		}
 		uint64_t id = 0;
-		if(s && !(id = machine().audition({s->pcm, s->rate})))
+		elektronData::AuditionClip clip;
+		if(s)
+			clip = {s->pcm, s->rate};
+		if(const auto* const values = _message.find("values"); s && values && values->isArray() && values->asArray().size() == 8)
+		{
+			std::array<uint8_t, 8> v{};
+			for(size_t i = 0; i < v.size(); ++i)
+				v[i] = static_cast<uint8_t>(std::clamp(values->asArray()[i].asNumber(), 0.0, 127.0));
+			if(auto played = machine().samplePlayed(*s, v); !played.empty())
+				clip = {std::make_shared<const std::vector<int16_t>>(std::move(played)), 44100};
+		}
+		if(s && !(id = machine().audition(clip)))
 			why = "This engine cannot play a sample.";
 		if(!id)
 		{
 			result(_message, {why}, {});
 			return;
 		}
-		m_audition = Audition{s->ram, s->slot, s->length, s->rate, id};
+		m_audition = Audition{s->ram, s->slot, static_cast<uint32_t>(clip.pcm->size()), clip.rate, id};
 		publishAudition(true);
 		result(_message, {}, {});
 	}

@@ -102,6 +102,9 @@ namespace mdDesk
 		// 0 = not possible. Unset: this engine has no sound of its own (a real Machinedrum).
 		std::function<uint64_t(const elektronData::AuditionClip&)> audition;
 		std::function<elektronData::AuditionStatus()> auditionStatus;
+		// A slot's sample as a track with these eight values (PTCH DEC HOLD BRR STRT END RTRG RTIM) plays it, 44.1 kHz. Unset:
+		// only the plain sample.
+		std::function<std::vector<int16_t>(const elektronData::MdSampleSlot&, const std::array<uint8_t, 8>&)> samplePlayed;
 	};
 
 	// The Machinedrum's adapter interface (P6): deskCore's Machine protocol plus the facts a
@@ -140,6 +143,7 @@ namespace mdDesk
 		// engine cannot. The status of the latest request (another id: it is gone, e.g. a new device).
 		virtual uint64_t audition(const elektronData::AuditionClip&) { return 0; }
 		virtual elektronData::AuditionStatus auditionStatus() const { return {}; }
+		virtual std::vector<int16_t> samplePlayed(const elektronData::MdSampleSlot&, const std::array<uint8_t, 8>&) { return {}; }
 		// 0.9, Erase (mdDeskErase.h): a panel key pressed and the machine's screen as it is now (128 x 64, one bit a pixel); the
 		// adapter owns the device edge, so the desk asks it. Not possible here: false.
 		virtual bool pressPanel(const std::string&) { return false; }

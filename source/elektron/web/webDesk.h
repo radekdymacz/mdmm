@@ -25,6 +25,8 @@ namespace mdmmWeb
 		virtual void fromMachine(const uint8_t* _packet, size_t _size) = 0;
 		// A file the user chose: _use "syx", "sample" (_slot: the ROM slot), "wave" (_slot: the position).
 		virtual void openFile(const std::string& _use, int _slot, const std::string& _name, const Bytes& _data) = 0;
+		// What a sample slot holds now: rate (4 bytes), 16-bit samples; empty: nothing, or no slots here.
+		virtual Bytes sample(bool _ram, size_t _slot) const { (void)_ram; (void)_slot; return {}; }
 		virtual void loadSetup(const std::string& _json) = 0;
 		// Every 8 ms or so.
 		virtual void step(double _nowMs) = 0;

@@ -214,6 +214,7 @@ function sendMfx(id, n, v) { const i = MFXD[id].k.indexOf(n), fx = mfxName(id); 
    "to" says where they go (a track's page, or a master effect). */
 function sendEditor(c, vals) {
 	const to = ED[c.dataset.ed].to?.(c); if (!to || !vals) return;
+	if (to.g === "own") { SamplerPage.turn(vals); return; }
 	/* the LFO's SPD DEPTH SHMIX are its routing page's LFOS LFOD LFOM: those are what Alt moves on every track */
 	if (to.g === "lfo") {
 		if (tweakEditor({ t: to.t, g: "rt" }, Object.fromEntries(Object.entries(vals).map(([n, v]) => [lfoRtName(n, to.t), v]).filter(([n]) => n)))) return;
@@ -237,6 +238,7 @@ function sendControl(el, v) {
 	else if (d.g === "lfo") sendLfo(t, d.n, v);
 	else if (d.g === "mfx") sendMfx(d.f, d.n, v);
 	else if (d.g === "lev") sendLevel(t, v);
+	else if (d.g === "own") SamplerPage.turn({ [d.n]: v });	/* a sample on no track: the browser version keeps its values */
 }
 /* LEV: the kit's level of track t (the machine's LEVEL knob; the kit that plays takes it at once as its level CC) */
 function sendLevel(t, v) { cmd("level", { k: V.kit, t, v }, "lev:" + t, [[["tracks", t, "level"], v]]); }
@@ -270,7 +272,7 @@ function ref(el) {
 	const d = el.dataset, t = d.t != null ? +d.t : S.sel, tr = V.tracks[t];
 	switch (d.g) {
 	case "syn": return [tr.syn, d.n]; case "fx": return [tr.fx, d.n]; case "rt": return [tr.rt, d.n]; case "lfo": return [tr.lfo, d.n];
-	case "lev": return [tr, "level"];
+	case "lev": return [tr, "level"]; case "own": return [SamplerPage.own(), d.n];
 	case "mfx": return [V.mfx[d.f].v, d.n]; case "src": return [Mods.source(d.src), d.n]; case "link": return [Mods.doc.links[+d.li], d.n];
 	}
 }
@@ -310,7 +312,7 @@ function syncControls() {
 			if (mp.length) el.title = "Mapped: " + mp.map(m => "CC " + m.cc).join(", ");
 		}
 		/* a lock on LFOS, LFOD or LFOM shows on the LFO section's SPD, DEPTH, SHMIX (the same kit parameters) */
-		if (el.classList.contains("pc") && !["mfx", "src", "link", "lev"].includes(el.dataset.g)) el.classList.toggle("lk", V.locks.has(lk(el.dataset.t != null ? +el.dataset.t : S.sel, el.dataset.g === "lfo" ? lfoRtName(el.dataset.n, el.dataset.t != null ? +el.dataset.t : S.sel) : el.dataset.n)));
+		if (el.classList.contains("pc") && !["mfx", "src", "link", "lev", "own"].includes(el.dataset.g)) el.classList.toggle("lk", V.locks.has(lk(el.dataset.t != null ? +el.dataset.t : S.sel, el.dataset.g === "lfo" ? lfoRtName(el.dataset.n, el.dataset.t != null ? +el.dataset.t : S.sel) : el.dataset.n)));
 	});
 	/* B-169: the values that belong to no track (the master effects, and the top bar's tempo, swing and accent) show their mapping and the LEARN target the same way */
 	$$("#main .pc[data-g='mfx']").forEach(el => markGlobal(el));

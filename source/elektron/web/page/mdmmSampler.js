@@ -37,6 +37,28 @@ const SamplerPage = (() => {
 	let tab = "lib", lastRom = "", lastRam = "RAM1", seen = -1, words = "", from = "all", kind = "", cur = "", waiting = "", going = null, hot = "", ear = null, earRaf = 0, shownSlot = "";
 
 	/* ===== what there is ===== */
+	/* the eight values of a sample that no track plays: kept with its slot in this browser, until a track takes them. Another sample in
+	   the slot (another length) starts afresh */
+	const OWN = "mdmm-slot-values", owns = (() => { try { return JSON.parse(localStorage.getItem(OWN)) || {}; } catch (_) { return {}; } })();
+	const ownOf = a => { const o = owns[a.join(":")], s = held(a); return o && s && o.length === s.length ? o.v : null; }, own = (a = at()) => ownOf(a) || START;
+	function keepOwn(a, v) {
+		const s = held(a), k = a.join(":"); if (!s) return; if (PAIRS.every(n => v[n] === START[n])) delete owns[k]; else owns[k] = { length: s.length, v };
+		try { localStorage.setItem(OWN, JSON.stringify(owns)); } catch (_) { }
+	}
+	function turn(vals) { const a = at(); keepOwn(a, { ...own(a), ...vals }); display(); if (!Aud && late && late.key === a.join(":") && performance.now() - late.at < AUD_MORE) audPlain(late.key, a[0], a[1]); }
+	/* the values PLAY uses when it is not a track's own note (SMPL's order), null: the plain sample */
+	function played(a) { const p = player(a), y = p == null ? own(a) : V.tracks[p].syn; return y.STRT == null || PAIRS.every(n => y[n] === START[n]) ? null : SMPL.map(n => y[n]); }
+	/* a value turned while it sounds: played again with it. true: it was */
+	let late = null;
+	function follow(aud, now) {
+		late = { key: aud.key, at: now }; const [bank, slot] = aud.key.split(":"), v = played([bank, +slot]); if (String(v) === String(aud.own)) { aud.change = 0; return false; }
+		aud.change = aud.change || now; if (now - (aud.last || 0) < 120) return false; audPlain(aud.key, bank, +slot); return true;
+	}
+	/* where it is after ms, 0..1 of the sample; -1: not known (retrigs) */
+	function playhead(aud, ms) {
+		const [bank, slot] = aud.key.split(":"), a = [bank, +slot], s = held(a), y = Object.fromEntries(SMPL.map((n, i) => [n, aud.own[i]])); if (!s || y.RTRG) return -1;
+		const A = au(y.STRT, a), B = au(y.END, a), d = ms / 1000 * s.rate * 2 ** ((y.PTCH - 64) / 32) / s.length; return d >= Math.abs(B - A) ? 1 : A + Math.sign(B - A) * d;
+	}
 	const rom = i => smpSlotOf("rom", i), at = () => S.smpSlot.startsWith("RAM") ? ["ram", +S.smpSlot.slice(3) - 1] : ["rom", +S.smpSlot.slice(3) - 1];
 	const isRam = () => S.smpSlot.startsWith("RAM"), full = s => !!(s && !s.empty), held = a => { const s = smpSlotOf(a[0], a[1]); return full(s) ? s : null; };
 	const plays = a => a[0] === "rom" ? romCode(a[1] + 1) : "RAM-P" + (a[1] + 1), name = a => a[0] === "rom" ? romCode(a[1] + 1) : "RAM " + (a[1] + 1);
@@ -69,7 +91,7 @@ const SamplerPage = (() => {
  <div class="ptabs" role="tablist">${TABS.map(([k, n]) => `<button type="button" class="k" role="tab" data-smxtab="${k}"><i class="lp"></i>${n}</button>`).join("")}</div>
  <div class="pbody">
   <div class="part" id="p-lib"><div class="find"><label class="findbox">${icon("find")}<input id="smxfind" type="search" placeholder="Find a sound" aria-label="Find a sound by its name, kind or folder" title="Find a sound by its name, kind or folder (/)" autocomplete="off" spellcheck="false"><small id="smxfound"></small></label>${key("smxadd", icon("plus"), "ic", `aria-haspopup="menu" aria-label="Add sounds" title="Add sounds: files or a whole folder. They stay in the library of this browser"`)}</div>
-   <div class="from" role="group" aria-label="Where the sounds come from">${FROM.map(([k, n, tip]) => `<button type="button" class="k" data-smxfrom="${k}" title="${tip}" ${n ? "" : `aria-label="${tip}"`}>${n || icon("star")}</button>`).join("")}</div>
+   <div class="from" role="group" data-tips="over" aria-label="Where the sounds come from">${FROM.map(([k, n, tip]) => `<button type="button" class="k" data-smxfrom="${k}" title="${tip}" ${n ? "" : `aria-label="${tip}"`}>${n || icon("star")}</button>`).join("")}</div>
    <div class="cols"><div class="kinds" role="group" aria-label="Kinds">${[["", "All kinds"], ...Lib.KINDS].map(([k, n]) => `<button type="button" class="kd" data-smxkind="${k}">${kindIcon(k || "all")}<span>${n}</span></button>`).join("")}</div><div class="list" id="smxlist" role="listbox" aria-label="Sounds" tabindex="0"><div class="pad"></div></div></div></div>
   <div class="part" id="p-rec"><div class="recbox" id="smxrec"></div><div class="list" id="smxtakes" role="listbox" aria-label="Your recordings" tabindex="0"><div class="pad"></div></div></div>
   <div class="part" id="p-ram"></div>
@@ -124,7 +146,7 @@ const SamplerPage = (() => {
 		const fact = $("#smxfact"), kits = ram || !s ? [] : kitsOf(i); say(fact, s ? `${smpTime(s)}${ram ? "" : ` · ${smpKb(s)} KB · ${(s.rate / 1000).toFixed(1)} kHz`}` : "");
 		fact.title = s ? `${s.length.toLocaleString("en-GB")} samples at ${s.rate.toLocaleString("en-GB")} Hz, 16-bit mono.${s.loop ? " It loops." : ""}${ram ? "" : kits.length ? ` Also played in ${kitsSay(kits)}.` : " No other kit plays it."}` : "";
 		const on = p.includes(S.sel), o = $("#smxonto"), rec = ram && recTrack(i + 1) < 0; o.className = "k onto " + (on ? "lit" : "cream"); put(o, on ? `<i class="lp"></i>On track ${S.sel + 1}` : `Put on track ${S.sel + 1}`);
-		o.disabled = on || (ram ? rec : !s && !!smpBank()); o.title = on ? `Track ${S.sel + 1} plays this ${ram ? "recorder" : "sample"}` : rec ? `Set up ${code} first, at the right` : o.disabled ? `${code} is empty` : `Track ${S.sel + 1} plays ${code}. It keeps its effects, its level and its values; start and end go back to the whole sample`;
+		o.disabled = on || (ram ? rec : !s && !!smpBank()); o.title = on ? `Track ${S.sel + 1} plays this ${ram ? "recorder" : "sample"}` : rec ? `Set up ${code} first, at the right` : o.disabled ? `${code} is empty` : `Track ${S.sel + 1} plays ${code}. It keeps its effects and its level, and ${ownOf(a) ? "takes the values you set here" : "its values; start and end go back to the whole sample"}`;
 		const u = smpHist.undo, c = smpHist.clip, busy = sending() ? "A sample is on its way" : "", none = s ? "" : why || `${code} is empty`, tools = $("#smxtools");
 		if (!tools.children.length) tools.innerHTML = [["smpundo", "1", "back", "Undo sample"], ["smpcopy", "", "copy", "Copy"], ["smxerase", "", "clear", "Erase"], ["smxpaste", "", "paste", "Paste"], ["smxmore", "", "down", "This sample"]].map(([d, v, ic, l]) => `<button type="button" class="k ic" data-${d}="${v}" aria-label="${l}"${d === "smxmore" ? ' aria-haspopup="menu"' : ""}>${ICON[ic] ? icon(ic) : rowIcon(ic)}</button>`).join("");
 		const [bu, bc, be, bp, bm] = tools.children, can = cap => canDo(V, cap) ? "" : V.caps.reasons[cap] || "Not available with this engine.";
@@ -141,7 +163,7 @@ const SamplerPage = (() => {
 	function blank(a) {
 		if (!V.midi) return V.lifecycle === "unsupported" ? ["No sampler", "This firmware is not OS 1.63 UW"] : ["One moment", "The machine is not running yet"];
 		if (a[0] === "ram" && recTrack(a[1] + 1) < 0) return ["Not in this kit", "Set it up at the right: one track records, one plays"];
-		if (smpWhy(a)) return a[0] === "ram" && smpBank() ? [cap(STATE_TXT[slotState(a[1] + 1)]), "It records and plays. Its picture is not shown yet"] : ["No picture", smpWhy(a)];
+		if (smpWhy(a)) return a[0] === "ram" && smpBank() ? [cap(STATE_TXT[slotState(a[1] + 1)]), "It records and plays"] : ["No picture", smpWhy(a)];
 		return held(a) ? null : a[0] === "ram" ? ["Nothing recorded yet", "Press play: it records the next loop"] : ["Empty", "Choose a sound at the right, or drop a file here"];
 	}
 	const msgFor = a => { const m = smpLoad; return m && a[0] === "rom" && m.slot === a[1] && (m.state === "sending" || Date.now() - (m.at || 0) < 12000) ? m : null; };
@@ -149,22 +171,22 @@ const SamplerPage = (() => {
 		const a = at(), s = held(a), b = blank(a), p = player(a), m = msgFor(a), box = $("#smxbig"), into = m && m.state === "sending", y = p != null ? V.tracks[p].syn : null;
 		box.classList.toggle("off", !s && !into); box.classList.toggle("going", !!into);
 		const pct = into && m.total ? Math.round(m.sent / m.total * 100) : 0, e = $("#smxsay");
-		say(e, into ? `Going in ${pct} %` : m ? (m.state === "done" ? [`In slot ${two(a[1] + 1)}${s ? ": " + romName(a[1] + 1).trim() : ""}.`] : [m.state === "cancelled" ? "Stopped:" : "Not loaded:", m.text]).concat(m.notes || []).join(" ") : s ? (p != null ? `As track ${p + 1} plays it${y.END < y.STRT ? ", backwards" : ""}` : "On no track: the plain sample") : ""); e.title = m && !into ? e.textContent : "";
+		say(e, into ? `Going in ${pct} %` : m ? (m.state === "done" ? [`In slot ${two(a[1] + 1)}${s ? ": " + romName(a[1] + 1).trim() : ""}.`] : [m.state === "cancelled" ? "Stopped:" : "Not loaded:", m.text]).concat(m.notes || []).join(" ") : s ? (p != null ? `As track ${p + 1} plays it${y.END < y.STRT ? ", backwards" : ""}` : ownOf(a) ? "Not in the kit yet: put it on a track" : "On no track yet") : ""); e.title = m && !into ? e.textContent : "";
 		put($("#smxplay"), into ? `<button type="button" class="aud" data-smpstop="1" aria-pressed="true" title="Stop: what was in the slot stays">${audFace(true)}</button>` : a[0] === "ram" && !s && p != null ? `<button type="button" class="aud" data-smxram="${p}" title="Play what RAM ${a[1] + 1} holds, as track ${p + 1} plays it">${audFace(false)}</button>` : audBtn(a, p));
 		put($("#smxhow"), !into && b && a[0] === "rom" && smpBank() ? `<button type="button" class="aud" data-smxload="1">Load a file</button><button type="button" class="aud" data-smxrec="1">Record</button>` : "");
 	}
 	const ta = (u, a) => clamp(Math.round((law(a) === 2 ? Math.sqrt(u) : u) * 127)), au = (v, a) => (v / 127) ** law(a);
 	/* the sample as its track plays it: where it starts and ends, for how long it holds and how it fades (u: 0..1 of the sample) */
 	function shape(a) {
-		const s = held(a), p = player(a); if (!s || p == null) return null;
-		const y = V.tracks[p].syn; if (y.STRT == null) return null;
+		const s = held(a), p = player(a); if (!s) return null;
+		const y = p == null ? own(a) : V.tracks[p].syn; if (y.STRT == null) return null;
 		const A = au(y.STRT, a), B = au(y.END, a), R = B < A ? -1 : 1, step = 2 ** ((y.PTCH - 64) / 32) * s.rate / 44100, hold = holdFor(y.HOLD, a), dec = decayFor(y.DEC), end = Math.abs(B - A) * s.length / step;	/* in samples of 44.1 kHz */
 		const time = u => (u - A) * R * s.length / step, put = t => A + R * t * step / s.length, level = t => t <= hold ? 1 : Math.exp(-(t - hold) / dec);
 		return { s, p, y, A, B, R, step, hold, dec, end, time, put, level };
 	}
 	const TOP = () => 36, FOOT = 16;
 	const ed = {
-		to: () => { const p = player(at()); return p == null ? null : { t: p, g: "syn" }; },
+		to: () => { const p = player(at()); return p == null ? { g: "own" } : { t: p, g: "syn" }; },
 		draw(g, W, H, c) {
 			const a = at(), s = held(a), m = msgFor(a), into = m && m.state === "sending", b = blank(a), dark = !s && !into, ink = dark ? cssv("--keytext") : cssv("--ink"), top = TOP(H), mid = (top + H - FOOT) / 2, half = (H - FOOT - top) / 2;
 			g.save(); g.globalAlpha = dark ? .07 : .13; g.strokeStyle = ink; g.lineWidth = .7; g.beginPath(); for (let i = 1; i < 16; i++) { const x = Math.round(i * W / 16) + .5; g.moveTo(x, 0); g.lineTo(x, H); } for (let i = 1; i < 4; i++) { const y = Math.round(i * H / 4) + .5; g.moveTo(0, y); g.lineTo(W, y); } g.stroke(); g.restore();
@@ -194,7 +216,7 @@ const SamplerPage = (() => {
 			const held = Held.as("editor"), act = held && held.c === c ? held.k : hot;
 			for (const q of ed.handles(W, H).reverse()) {
 				const on = q.k === act; g.beginPath(); g.arc(q.x, q.y, 5.5, 0, 7); g.fillStyle = cssv(on ? "--ink" : "--lcd"); g.fill(); g.lineWidth = 2.5; g.strokeStyle = cssv("--ink"); g.stroke(); if (!on) continue;
-				const t = `${WORD[q.k][0].toUpperCase()} ${V.tracks[player(at())].syn[q.k]}`; g.font = "10px Silkscreen, monospace"; const w = g.measureText(t).width + 8, x = q.x + 10 + w > W ? q.x - 10 - w : q.x + 10, y = Math.min(H - 15, Math.max(1, q.y - 7)); g.fillStyle = cssv("--ink"); g.fillRect(x, y, w, 14); g.fillStyle = cssv("--lcd"); g.fillText(t, x + 4, y + 10);
+				const t = `${WORD[q.k][0].toUpperCase()} ${shape(at()).y[q.k]}`; g.font = "10px Silkscreen, monospace"; const w = g.measureText(t).width + 8, x = q.x + 10 + w > W ? q.x - 10 - w : q.x + 10, y = Math.min(H - 15, Math.max(1, q.y - 7)); g.fillStyle = cssv("--ink"); g.fillRect(x, y, w, 14); g.fillStyle = cssv("--lcd"); g.fillText(t, x + 4, y + 10);
 			}
 		}
 	};
@@ -208,10 +230,10 @@ const SamplerPage = (() => {
 	function setHot(k) { if (k === hot || Held.as("editor")) return; hot = k; for (const e of $$("#smxvals .pc")) e.classList.toggle("hot", e.dataset.n === k); redraw(); }
 
 	/* ---- its eight values ---- */
-	const box = (n, t, unit, dim) => `<div class="pc${dim ? " idle" : ""}" ${dim ? `aria-disabled="true"` : `role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="127" data-g="syn" data-t="${t}"`} data-n="${n}" aria-label="${WORD[n][0]}" title="${esc(dim || WORD[n][0] + ": " + WORD[n][1])}"><span>${WORD[n][2] && $(".smx").classList.contains("tight") ? WORD[n][2] : WORD[n][0]}</span>${unit && !dim ? `<i class="pu" data-unit="${unit}"></i>` : ""}<b>${dim ? START[n] ?? "—" : ""}</b></div>`;
+	const box = (n, t, unit, dim) => `<div class="pc${dim ? " idle" : ""}" ${dim ? `aria-disabled="true"` : `role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="127" ${t == null ? `data-g="own"` : `data-g="syn" data-t="${t}"`}`} data-n="${n}" aria-label="${WORD[n][0]}" title="${esc(dim || WORD[n][0] + ": " + WORD[n][1])}"><span>${WORD[n][2] && $(".smx").classList.contains("tight") ? WORD[n][2] : WORD[n][0]}</span>${unit && !dim ? `<i class="pu" data-unit="${unit}"></i>` : ""}<b>${dim ? START[n] ?? "—" : ""}</b></div>`;
 	function values() {
-		const a = at(), p = player(a); put($("#smxvals"), PAIRS.map(n => box(n, p, "", p == null ? "On no track: put it on a track to set this" : "")).join(""));
-		if (p != null) for (const e of $$("#smxvals .pc")) { e.title = `${WORD[e.dataset.n][0]}: ${WORD[e.dataset.n][1]}. Track ${p + 1}`; e.classList.toggle("hot", e.dataset.n === hot); }
+		const a = at(), p = player(a); put($("#smxvals"), PAIRS.map(n => box(n, p, "", p == null && !held(a) ? (a[0] === "ram" ? "Nothing is recorded" : "The slot is empty") : "")).join(""));
+		if (p != null || held(a)) for (const e of $$("#smxvals .pc")) { e.title = `${WORD[e.dataset.n][0]}: ${WORD[e.dataset.n][1]}. ${p == null ? "It stays with the slot; a track takes it when you put the sample on one" : "Track " + (p + 1)}`; e.classList.toggle("hot", e.dataset.n === hot); }
 	}
 
 	/* ---- the 48 slots and the four recorders ---- */
@@ -266,7 +288,7 @@ const SamplerPage = (() => {
 		const a = Math.max(0, Math.floor(el.scrollTop / ROW) - 3), z = Math.min(rows.length, a + Math.ceil(el.clientHeight / ROW) + 7); let h = "";
 		for (let i = a; i < z; i++) {
 			const r = rows[i], y = `top:${i * ROW}px`; if (r.h != null) { h += `<div class="grp" style="${y}"><span>${esc(r.h)}</span></div>`; continue; } const s = r.s, sl = slotOf(s);
-			h += `<div class="lr" role="option" data-smxsound="${esc(s.id)}" aria-selected="${s.id === cur}" style="${y}"><span class="kic">${kindIcon(s.kind)}</span><b>${esc(s.name)}</b><em${sl >= 0 ? ` title="In slot ${two(sl + 1)}">${two(sl + 1)}` : ">"}</em><svg class="wv" viewBox="0 0 46 18" preserveAspectRatio="none" aria-hidden="true"><path d="${line(s.wave)}"/></svg><small>${(s.len / s.rate).toFixed(2)}</small><button type="button" class="star" data-smxstar="${esc(s.id)}" aria-pressed="${s.fav}" aria-label="Favourite" title="Favourite" tabindex="-1">${icon("star")}</button></div>`;
+			h += `<div class="lr" role="option" data-smxsound="${esc(s.id)}" aria-selected="${s.id === cur}" style="${y}"><span class="kic">${kindIcon(s.kind)}</span><b>${esc(s.name)}</b><em${sl >= 0 ? ` title="In slot ${two(sl + 1)}">${two(sl + 1)}` : ">"}</em><svg class="wv" viewBox="0 0 46 18" preserveAspectRatio="none" aria-hidden="true"><path d="${line(s.wave)}"/></svg><small>${((s.to - s.from) / s.rate).toFixed(2)}</small><button type="button" class="star" data-smxstar="${esc(s.id)}" aria-pressed="${s.fav}" aria-label="Favourite" title="Favourite" tabindex="-1">${icon("star")}</button></div>`;
 		}
 		put(pad, h);
 		let n = el.querySelector(".nolist"); const none = l.length ? "" : rec ? "Your recordings are kept here." : words ? "No sound has this name." : from === "file" ? "Drop sounds or a folder here." : from === "fav" ? "A star in the list makes a favourite." : from === "rec" ? "Your recordings are kept here." : "Nothing here yet.";
@@ -351,7 +373,7 @@ const SamplerPage = (() => {
 		const src = set ? "main" : sourceOf(r), mix = !set && samplesMix(r) && V.tracks[r].rt.VOL !== 0, rtr = V.tracks[T1].trigs.slice(0, V.len).filter(Boolean).length, choice = rtr > 1 || (rtr === 1 && !V.tracks[T1].trigs[0]), take = held(a), none = take ? "" : smpWhy(a) || `RAM ${n} holds no recording.`;
 		const html = `<div class="sec"><h3>RAM ${n} records the machine itself</h3><div class="sflow">${trk("r", T1, "records")}${icon("arrow")}${trk("p", T2, "plays")}</div>${set
 			? `<div class="srow">${k("Keep its trigs", 'data-smponce="0"', choice && !S.smpOnce, choice ? "The recorder's track keeps its trigs and records on each" : "The track has no trigs to keep: one goes on step 1", !choice)}${k("Once a loop", 'data-smponce="1"', !!S.smpOnce || !choice, "One trig on step 1: it records once a loop", !choice)}</div><div class="srow"><button type="button" class="k cream" data-setupgo="${n}" title="Both tracks change their machine and keep their effects. One Undo takes it back">Set up RAM ${n}</button></div>`
-			: `<div class="srow w3">${k("Live", 'data-slotmode="live"', st === "live", "Live: records again on every loop")}${k("Freeze", 'data-slotmode="frozen"', st === "frozen", "Freeze: keeps this recording")}${k("Next loop", `data-capture="${n}"`, st === "cap", "Records one whole loop, then keeps it")}</div><div class="srow"><button type="button" class="k" data-smxkeep="${n - 1}" ${none || sending() ? "disabled" : ""} title="${esc(none || "Into the first empty slot, as a sample. For another slot, drag the RAM key onto it")}">${icon("ok")}Keep as a sample</button></div>`}</div>
+			: `<div class="srow w3">${k("Live", 'data-slotmode="live"', st === "live", "Live: records again on every loop")}${k("Freeze", 'data-slotmode="frozen"', st === "frozen", "Freeze: keeps this recording")}${k("Next loop", `data-capture="${n}"`, st === "cap", "Records one whole loop, then keeps it")}</div><div class="srow"><button type="button" class="k" data-smxkeep="${n - 1}" ${none || sending() ? "disabled" : ""} title="${esc(none || "Into the library and the first empty slot. For another slot, drag the RAM key onto it")}">${icon("ok")}Keep as a sample</button></div>`}</div>
 <div class="sec"><h3>Source</h3><div class="srow">${SOURCES.map(([id, l]) => `<button type="button" class="k${id === "main" && mix ? " recmix" : ""}" data-recsrc="${id}" data-t="${T1}" aria-pressed="${!set && src === id}" ${set ? "disabled" : ""} title="${esc(set ? "Set up first" : id === "main" ? mixHint(r) : "Records " + l)}">${l}</button>`).join("")}</div><div class="vals8">${RAMR.map(q => box(q, T1, q === "LEN" ? "len" : q === "RATE" ? "rateq" : "", set ? "Set up first" : "")).join("")}</div></div>
 <div class="sec grow"><header><h3>Record on</h3><span class="dim">track ${T1 + 1}</span>${pages}</header>${steps("recon", "rc", T1, "Record on")}</div>
 <div class="sec grow"><header><h3>Chops</h3><span class="dim" title="Drag a chop up or down: where it starts. Alt-click: backwards. Shift-click: a retrig">${T2 == null ? "no track plays it" : "track " + (T2 + 1)}</span>${pages}</header>${steps("chop", "cp", T2, "Chop")}</div>`;
@@ -379,8 +401,11 @@ const SamplerPage = (() => {
 	const NEW = "They get the new sound too.";
 	/* machine m on track t: a track that played a sample keeps its values, start and end go back to the whole one */
 	function putOn(m, t) {
-		const tr = V.tracks[t], f = machineFacts(tr.m, Cat), was = f.sampler ? Object.fromEntries(SMPL.map(k => [k, tr.syn[k]])) : null; if (tr.m === m) return; S.keepFx = true; Gesture.begin(); sendMachine(m, t);
-		if (was) for (const k of SMPL) { const v = k === "STRT" ? 0 : k === "END" ? 127 : was[k]; if (v != null) sendParam(t, "syn", k, v); } Gesture.end();
+		const tr = V.tracks[t], f = machineFacts(tr.m, Cat), was = f.sampler ? Object.fromEntries(SMPL.map(k => [k, tr.syn[k]])) : null, to = machineFacts(m, Cat).slot, mine = to && ownOf(to); if (tr.m === m) return;
+		if (was && f.slot && was.STRT != null && tracksOf(f.slot).length === 1) keepOwn(f.slot, Object.fromEntries(PAIRS.map(n => [n, was[n]])));	/* the slot it leaves keeps them */
+		S.keepFx = true; Gesture.begin(); sendMachine(m, t);
+		if (mine) for (const k of SMPL) sendParam(t, "syn", k, mine[k]);
+		else if (was) for (const k of SMPL) { const v = k === "STRT" ? 0 : k === "END" ? 127 : was[k]; if (v != null) sendParam(t, "syn", k, v); } Gesture.end();
 		toast(tr.trigs.slice(0, V.len).some(Boolean) ? `Track ${t + 1} now plays ${m}.` : `Track ${t + 1} plays ${m}. It has no steps yet: set them under Pattern.`);
 	}
 	function onTrack(a, t) {
@@ -417,6 +442,13 @@ const SamplerPage = (() => {
 		sure(i, NEW, "Replace it", () => { if (a[0] === "ram") cmd("ramToRom", { ram: a[1], slot: i }); else cmd("sampleCopy", { bank: a[0], slot: a[1] }, undefined, undefined, r => { if (r.ok) cmd("samplePaste", { slot: i }); }); if (a[0] === "rom") { S.smpSlot = "ROM" + (i + 1); window.render(); } });
 	}
 	const load = i => sure(i, NEW, "Choose a file", () => chooseFiles(false, l => addFiles(l, { slot: i })));
+	/* what a slot or a RAM take holds, as a sound of the library */
+	async function toLibrary(a, name) {
+		const x = SampleMic.slot(a[0] === "ram", a[1]); if (!x) { toast("There is nothing to keep."); return null; }
+		const pcm = await SampleMic.even(Float32Array.from(x.pcm, v => v / 32768), x.rate), { s, old } = await Lib.add({ src: "rec", name, folder: "Recorded" }, pcm);
+		toast(old ? `${s.name} is in the library already.` : `${s.name} is in the library${s.loose ? ", until the page is closed" : ""}.`); return s;
+	}
+	const takeName = n => { const k = Lib.all().reduce((m, s) => Math.max(m, +((new RegExp(`^RAM ${n} take (\\d+)$`)).exec(s.name) || [])[1] || 0), 0); return `RAM ${n} take ${k + 1}`; };
 	function erase(i) { sure(i, "Erase it there too?", "Erase", () => { if (Aud && Aud.t == null) cmd("auditionStop", {}); cmd("sampleErase", { slot: i }); }); }
 	function eraseAll() { const n = smpBank().rom.filter(full).length; ask(`Erase all ${n} samples? Undo sample does not bring them back. Every kit that plays one goes quiet there.`, [["Erase all", "danger", () => cmd("sampleEraseAll", {})], ["Cancel", "", () => { }]]); }
 	function clip(kind) { const b = $(`#smxtools [data-${kind === "copy" ? "smpcopy" : kind === "paste" ? "smxpaste" : "smxerase"}]`); if (!b) return; if (b.disabled) toast(b.title); else b.click(); }
@@ -457,8 +489,8 @@ const SamplerPage = (() => {
 	const out = (args) => () => cmd("sampleExport", args);
 	function menus(b) {
 		const a = at(), s = held(a), busy = sending(), bank = smpBank();
-		if (b.dataset.smxmore != null) return menuAt(b, a[0] === "rom" ? [{ label: `Load a file into ${romCode(a[1] + 1)}…`, enabled: !busy && canDo(V, "sampleLoad"), run: () => load(a[1]) }, "-", { label: "Export WAV", enabled: !!s, run: out({ bank: "rom", slot: a[1] }) }, { label: "Export SysEx", enabled: !!s, run: out({ bank: "rom", slot: a[1], format: "syx" }) }]
-			: [...(smpWhy(a) ? [{ note: "The recordings can't be exported yet." }] : []), { label: "Export WAV", enabled: !!s, run: out({ bank: "ram", slot: a[1] }) }, { label: "Export all RAM…", enabled: !smpWhy(a), run: out({ bank: "ram", all: true }) }]);
+		if (b.dataset.smxmore != null) return menuAt(b, a[0] === "rom" ? [{ label: `Load a file into ${romCode(a[1] + 1)}…`, enabled: !busy && canDo(V, "sampleLoad"), run: () => load(a[1]) }, "-", { label: "Add to the library", enabled: !!s, run: () => toLibrary(a, romName(a[1] + 1).trim() || romCode(a[1] + 1)) }, { label: "Export WAV", enabled: !!s, run: out({ bank: "rom", slot: a[1] }) }, { label: "Export SysEx", enabled: !!s, run: out({ bank: "rom", slot: a[1], format: "syx" }) }]
+			: [...(smpWhy(a) ? [{ note: smpWhy(a) }] : []), { label: "Add to the library", enabled: !!s, run: () => toLibrary(a, takeName(a[1] + 1)) }, { label: "Export WAV", enabled: !!s, run: out({ bank: "ram", slot: a[1] }) }, { label: "Export all RAM…", enabled: !smpWhy(a), run: out({ bank: "ram", all: true }) }]);
 		if (b.id === "smxall") { const any = !!bank && bank.rom.some(x => !x.empty); return menuAt(b, [{ label: "Export all as WAV…", enabled: any, run: out({ bank: "rom", all: true }) }, { label: "Export all as SysEx…", enabled: any, run: out({ bank: "rom", all: true, format: "syx" }) }, "-", { label: "Erase all…", enabled: any && !busy && !smpErasing(), run: eraseAll }]); }
 		if (b.id === "smxin") { const m = SampleMic.state; return menuAt(b, [["", "The browser's sound input"], ...m.inputs.map(d => [d.deviceId, d.label])].map(([v, t]) => ({ label: t, checked: v === m.input, run: () => { SampleMic.input = v; recorder(); } }))); }
 		if (b.id === "smxadd") return menuAt(b, [{ label: "Add files…", run: () => chooseFiles(false, addFiles) }, { label: "Add a folder…", run: () => chooseFiles(true, addFiles) }, "-", { label: "Save a copy of the library…", run: saveLibrary }, { label: "Open a saved library…", run: () => chooseFiles(false, addFiles, true) }, "-", { note: Lib.kept ? "Your sounds stay in this browser, on this computer. They are not in the project file." : "This browser keeps nothing: your sounds are gone when the page is closed." }]);
@@ -495,7 +527,7 @@ const SamplerPage = (() => {
 		if (q("[data-smxhear]")) { if (ear) { quiet(); foot(); } else playSound(); return true; } if ((b = q("[data-smxram]"))) { ramPlay(+b.dataset.smxram); return true; }
 		if (q("#smxtoslot")) { const s = sound(cur); if (s) toSlot(s, isRam() ? firstEmpty() : at()[1]); return true; } if (q("#smxtotrack")) { const s = sound(cur); if (s) toTrack(s, S.sel); return true; }
 		if (q("#smxgo")) { if (SampleMic.state.state === "on" || SampleMic.state.state === "ask") SampleMic.stop(); else { quiet(); SampleMic.start(); } return true; }
-		if ((b = q("[data-smxkeep]"))) { const i = firstEmpty(); if (i < 0) toast("All 48 slots are full: drag the RAM key onto the slot it may replace."); else slotCopy(["ram", +b.dataset.smxkeep], i); return true; }
+		if ((b = q("[data-smxkeep]"))) { const i = firstEmpty(); const a = ["ram", +b.dataset.smxkeep]; toLibrary(a, takeName(a[1] + 1)).then(() => { if (i < 0) toast("It is in the library. All 48 slots are full: drag the RAM key onto the slot it may replace."); else slotCopy(a, i); }); return true; }
 		return false;
 	}
 	let begun = false;
@@ -535,6 +567,6 @@ const SamplerPage = (() => {
 		};
 		addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
 	}
-	return { render, rail, step, steps, undo, tile, clip, files, loaded, get state() { return { tab, cur, from, kind, hot, going, waiting }; } };
+	return { START, own, turn, played, follow, playhead, render, rail, step, steps, undo, tile, clip, files, loaded, get state() { return { tab, cur, from, kind, hot, going, waiting }; } };
 })();
 if (typeof module !== "undefined") module.exports = { SamplerPage };

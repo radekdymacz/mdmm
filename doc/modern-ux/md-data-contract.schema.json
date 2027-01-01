@@ -7160,7 +7160,7 @@
         },
         {
           "type": "object",
-          "description": "setup: play a slot's sample once from the start on the plug-in's own output (the emulator); another audition stops; {\"type\":\"audition\"} says when it plays and stops",
+          "description": "setup: play a slot's sample once from the start on the plug-in's own output (the emulator); another audition stops; values: as a track with these eight (PTCH DEC HOLD BRR STRT END RTRG RTIM) plays it, where the host can; {\"type\":\"audition\"} says when it plays and stops",
           "required": ["op", "bank", "slot"],
           "properties": {
             "op": {
@@ -7184,6 +7184,9 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 47
+            },
+            "values": {
+              "type": "array"
             }
           },
           "additionalProperties": false

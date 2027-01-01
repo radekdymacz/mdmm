@@ -7,6 +7,7 @@
 #include "mdDesk/mdDeskSetup.h"
 #include "mdJucePlugin/mdSyxWork.h"
 #include "mmDesk/mmDesk.h"
+#include "nativeMachinedrum.h"
 #include "nativeSounds.h"
 #include "nativeStarterSets.h"
 
@@ -619,6 +620,10 @@ namespace mdmmWeb
 						return ed::AuditionStatus{m_audition, m_auditionPlays, 0};	// on its way
 					return ed::AuditionStatus{m_facts.auditionId, m_facts.auditionPlaying != 0, m_facts.auditionPosition};
 				};
+				d.samplePlayed = [](const ed::MdSampleSlot& _slot, const std::array<uint8_t, 8>& _values)
+				{
+					return mdNative::Machinedrum::samplePlayed(*_slot.pcm, _slot.rate, _slot.ram ? -1 : _slot.slot, _values);
+				};
 				const auto profile = noRom(mdDesk::nativeProfile());
 				auto desk = std::make_unique<mdDesk::Desk>(port<mdDesk::Desk::Port>(std::move(d)), profile);
 				desk->loadSetup(mdDesk::deskSetupToJson({}));
@@ -725,6 +730,16 @@ namespace mdmmWeb
 			{
 				if(_slot >= 0 && _slot < 48)
 					m_desk->loadSample(static_cast<uint8_t>(_slot), _name, _data);
+			}
+
+			Bytes sample(const bool _ram, const size_t _slot) const override
+			{
+				if(!m_bank)
+					return {};
+				const auto& list = _ram ? m_bank->ram : m_bank->rom;
+				if(_slot >= list.size() || !list[_slot].pcm)
+					return {};
+				return Writer(0).put(list[_slot].rate).bytes(list[_slot].pcm->data(), list[_slot].pcm->size() * sizeof(int16_t)).take();
 			}
 
 			void exportSamples(const Value& _message) override

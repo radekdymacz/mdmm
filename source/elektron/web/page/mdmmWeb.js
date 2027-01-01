@@ -304,11 +304,16 @@
 		i.onchange = () => { if (i.files[0]) run(i.files[0]); i.remove(); };
 		document.body.appendChild(i); i.click();
 	}
-	if (typeof SampleMic !== "undefined") SampleMic.connect({ ctx: () => ctx, worklet: addTo, load: (slot, name, b) => fileToDesk("sample", slot, name, b), rom: romSlot });
+	if (typeof SampleMic !== "undefined") SampleMic.connect({ ctx: () => ctx, worklet: addTo, load: (slot, name, b) => fileToDesk("sample", slot, name, b), rom: romSlot, slot: slotNow });
 	/* what ROM slot i holds from the factory, when the page has the originals: {rate, name, pcm}, or null */
 	function romSlot(i) {
 		const n = desk ? desk._mdmm_rom(i) : 0; if (!n) return null; const b = desk.HEAPU8.slice(desk._mdmm_packet(), desk._mdmm_packet() + n), v = new DataView(b.buffer);
 		return { rate: v.getUint32(0, true), name: new TextDecoder().decode(b.subarray(4, 12)).replace(/\0.*$/, ""), pcm: new Int16Array(b.buffer, 12) };
+	}
+	/* what sample slot i (or RAM take i) holds now: {rate, pcm}, or null */
+	function slotNow(ram, i) {
+		const n = desk ? desk._mdmm_desk_sample(ram ? 1 : 0, i) : 0; if (n < 6) return null; const b = desk.HEAPU8.slice(desk._mdmm_packet() + 1, desk._mdmm_packet() + n);
+		return { rate: new DataView(b.buffer).getUint32(0, true), pcm: new Int16Array(b.buffer, 4) };
 	}
 	const choose = m => pick(m.accept, f => openFile(m.use, m.slot, f));
 	let written = null;		/* who takes the file the desk writes next, instead of a download */
