@@ -68,6 +68,8 @@ check(byId(m, "play").enabled === false && byId(m, "pause").enabled === false, "
 	{ const perf = globalThis.performance; let t = 1e6; Object.defineProperty(globalThis, "performance", { value: { now: () => t }, configurable: true });
 		f.rec = false; go({ op: "record" }); t += 3400; check(!DeskClick.justRec(), "3.4 s after RECORD, the machine does not run yet: PLAY plays");
 		f.rec = true; DeskClick.even(); check(DeskClick.justRec(), "it runs now: PLAY right after it leaves the recording alone"); t += 1100; DeskClick.even(); check(!DeskClick.justRec(), "a second later PLAY stops it");
+		f.rec = false; go({ op: "record" }); t += 3400; f.rec = true; check(DeskClick.justRec(), "the same before the page was drawn again"); t += 1100; check(!DeskClick.justRec(), "and a second later PLAY stops it");
+		f.rec = f.playing = false; go({ op: "record" }); t += 2500; f.playing = true; check(DeskClick.justRec(), "it plays and REC is on its way: PLAY leaves it alone"); t += 2000; check(!DeskClick.justRec(), "not for ever: PLAY stops what plays"); f.playing = false;
 		f.rec = false; DeskClick.before({ op: "stop" }); Object.defineProperty(globalThis, "performance", { value: perf, configurable: true }); }
 	DeskClick.set("click", true); out.length = 0;
 	f.ready = false; DeskClick.even(); f.ready = true; DeskClick.even();

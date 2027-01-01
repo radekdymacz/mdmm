@@ -86,6 +86,8 @@ namespace mdDesk
 		const Telemetry& telemetry() const override { return m_telemetry; }
 		std::string sendSample(uint8_t _slot, const elektronData::MdSampleUpload& _upload) override;
 		void cancelSample() override;
+		bool canEmptySlots() const override { return m_profile.emptySlots; }
+		void emptySlot(uint8_t _slot) override;
 		const SdsSender::Progress& sampleProgress() const override { return m_sds.progress(); }
 		uint64_t audition(const elektronData::AuditionClip& _clip) override { return m_port.audition ? m_port.audition(_clip) : 0; }
 		elektronData::AuditionStatus auditionStatus() const override { return m_port.auditionStatus ? m_port.auditionStatus() : elektronData::AuditionStatus{}; }

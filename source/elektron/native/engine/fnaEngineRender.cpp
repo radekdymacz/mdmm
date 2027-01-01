@@ -174,9 +174,10 @@ namespace fna
     // awake track.
     void Engine::wakeTrack(const size_t track)
     {
-        if(track >= m_trackCount || !m_trackRest[track]) return;
+        if(track >= m_trackCount) return;
+        m_restQuiet[track] = 0;   // a note starts the quiet second again, also on a track not at rest yet: its sound comes out a block or two later
+        if(!m_trackRest[track]) return;
         m_trackRest[track] = 0;
-        m_restQuiet[track] = 0;
         m_restZeroRun[track] = 0;
         awakeSync(track);
         for(size_t i = 0; i < m_restCount; ++i)

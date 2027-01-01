@@ -3841,8 +3841,7 @@ const DeskClick = (() => {
 	const show = n => { const r = typeof document !== "undefined" && document.querySelector("#rec"); if (r) { if (n) r.dataset.count = n; else delete r.dataset.count; } };
 	function even() {
 		if (!host) return;
-		/* a recording that waited for the machine (an edit on its way): a second from when it runs, if that is later */
-		if (rises && host.recording()) { rises = false; if (now() - risesAt < 10000) recAt = Math.max(recAt, now() - 1000); }
+		risen();
 		if (!host.ready()) { sent = ""; return; }
 		const ticks = TICKS[host.mult()] || 6, k = state.click ? "on " + ticks : "";
 		if (k === sent) return;
@@ -3874,7 +3873,10 @@ const DeskClick = (() => {
 	}
 	const hit = () => { hand = armed; };
 	/* ▶ within two seconds of ●, the machines' own order: the recording goes on */
-	const justRec = () => now() - recAt < 2000;
+	const justRec = () => { risen(); return now() - recAt < 2000 || rises && !!host?.playing() && now() - risesAt < 4000; };	/* the last: it plays, REC is on its way */
+	/* a recording that waited for the machine (an edit on its way): a second from when it runs, if that is later. Asked by ▶ too:
+	   the page may not have been drawn since */
+	function risen() { if (!rises || !host?.recording()) return; rises = false; if (now() - risesAt < 10000) recAt = Math.max(recAt, now() - 1000); }
 	const live = () => ({ op: "record", ...(host.live || {}) });
 	/* a command on its way to the machine; what comes back goes instead of it */
 	function before(m) {

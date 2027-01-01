@@ -193,7 +193,7 @@ namespace mdDesk
 	{
 		static const Profile p{"own", "NATIVE ENGINE", "Engine: Native Groovebox, this project's own sound engine, plays the "
 			"Machinedrum's machines and needs no ROM. With a ROM loaded, this menu also runs the real Machinedrum OS 1.63 instead.", false, false, true, true,
-			{200, 750}, {}, false, false, 64, true, true};
+			{200, 750}, {}, false, false, 64, true, true, true};
 		return p;
 	}
 
@@ -308,6 +308,19 @@ namespace mdDesk
 			return "The sample could not be made into SDS (ROM slot 1-48, 1 to 2 million samples).";
 		m_sds.start(_slot, std::move(*dump), now(), [this](const Bytes& _b) { m_out.sample(_b); }, m_profile.samplePackets);
 		return {};
+	}
+
+	// Our own engine's erase: a sample of no length (its header, one packet), without a name.
+	void MdMachine::emptySlot(const uint8_t _slot)
+	{
+		auto dump = ed::mdSdsDump(_slot, {0}, 44100, " ");
+		if(!dump || dump->packets.empty())
+			return;
+		for(size_t i = 10; i < 13; ++i)
+			dump->header[i] = 0;
+		sendSysex(dump->header);
+		sendSysex(dump->packets.front());
+		sendSysex(dump->name);
 	}
 
 	void MdMachine::cancelSample()

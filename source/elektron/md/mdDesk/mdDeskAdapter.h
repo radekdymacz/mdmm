@@ -52,6 +52,7 @@ namespace mdDesk
 		// Our own engine answers at once: documents are read a few at a time, without a pause between two (LoadQueue::ahead)
 		bool fastReads = false;
 		bool solos = false;		// it keeps a solo beside its mutes (deskCore::Machine::solo)
+		bool emptySlots = false;	// it takes a sample of no length as an empty ROM slot (the editor's erase without the panel)
 	};
 
 	const Profile& emulatorProfile();	// "emu"
@@ -131,6 +132,9 @@ namespace mdDesk
 		// started).
 		virtual std::string sendSample(uint8_t _slot, const elektronData::MdSampleUpload& _upload) = 0;
 		virtual void cancelSample() = 0;
+		// Our own engine only (Profile::emptySlots): the ROM slot is empty from now on; false: this machine can't.
+		virtual bool canEmptySlots() const { return false; }
+		virtual void emptySlot(uint8_t) {}
 		virtual const SdsSender::Progress& sampleProgress() const = 0;
 		// P9: _clip heard once on the plug-in's own output (null pcm: stop), the request's id; 0 = this
 		// engine cannot. The status of the latest request (another id: it is gone, e.g. a new device).
