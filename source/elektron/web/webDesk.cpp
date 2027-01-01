@@ -9,6 +9,7 @@
 #include "mmDesk/mmDesk.h"
 #include "nativeSounds.h"
 #include "nativeStarterSets.h"
+#include "nativeWaves.h"
 
 #include "deskCore/deskSetup.h"
 #include "elektronData/mdSamples.h"
@@ -842,6 +843,7 @@ namespace mdmmWeb
 	{
 		mdNative::provideStarterSets();
 		mdNative::provideSounds();
+		mdNative::provideWaves();
 		if(_mono)
 			return std::make_unique<MmHost>();
 		return std::make_unique<MdHost>();

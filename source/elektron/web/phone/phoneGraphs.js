@@ -8,10 +8,24 @@ const DRAW = { room: "env", metal: "spec", strike: "atk", grains: "claps", imp: 
 	comp: "comp", sample: "sample", rec: "env", sidwave: "wave", pulse: "pulse", uni: "uni", sub: "osc", enswave: "wave", morph: "fm", drum: "osc", vowel: "resp", fxin: "drive", hplp: "resp",
 	sweep: "trem", carrier: "fm", amp: "ahdr", dist: "drive", flt: "filt", fenv: "ahdr", delay: "rtrg", dflt: "band", am: "trem", peq: "eq" };
 
+/* two cycles of a DigiPRO wave as the engine plays it (catalogue.waves, deskCore/deskWaves.h), as ED.morph and ED.enswave of the
+   computer's page draw it: DPRO-WAVE plays the next wave up to WP in each cycle, DPRO-DDRW mixes two. null: another machine's group */
+function digipro(kind, v, n, waves) {
+	const i = a => n.indexOf(a), val = a => v[i(a)] || 0, one = (w, p) => { const x = p * w.length, k = Math.floor(x), a = w[k % w.length]; return a + (w[(k + 1) % w.length] - a) * (x - k); };
+	let a, b, mix = null, wp = 0;
+	if (kind === "morph" && i("WAVE") >= 0) { const k = val("WAVE") >> 2; a = waves.single[k]; b = waves.single[k + 1]; wp = val("WP") / 128; }
+	else if (kind === "morph" && i("WAV1") >= 0) { a = waves.digipro[val("WAV1") >> 1]; b = waves.digipro[val("WAV2") >> 1]; mix = val("MIX") / 127; }
+	else if (kind === "enswave" && n.length === 1 && i("WAVE") >= 0) a = b = waves.digipro[val("WAVE") >> 1];
+	if (!a || !b) return null;
+	const top = Math.max(1, ...a.map(Math.abs), ...b.map(Math.abs));
+	return { at: u => { const p = u * 2 % 1, y = mix != null ? one(a, p) * (1 - mix) + one(b, p) * mix : one(p < wp ? b : a, p); return .48 + .42 * y / top; }, x: mix != null ? mix : a === b ? null : wp / 2, k: i(mix != null ? "MIX" : "WP") };
+}
+
 /* a group's curve in a 200 x 100 field and its handles: {d, pts: [{x, y (percent), kx, ky (which value a drag sideways, up moves)}]}
    v: the values 0-127, n: their names */
 function graph(kind, v, n = [], fine = 72) {
-	kind = DRAW[kind] || kind;
+	const waves = graph.mm && graph.waves ? digipro(kind, v, n, graph.waves) : null;
+	kind = waves ? "digipro" : DRAW[kind] || kind;
 	const p = i => v[i] == null ? .5 : v[i] / 127, pts = [];
 	let d = "";
 	const L = (x, y, m) => { d += (m ? "M" : "L") + (x * 200).toFixed(1) + " " + ((1 - y) * 88 + 6).toFixed(1); };
@@ -19,6 +33,7 @@ function graph(kind, v, n = [], fine = 72) {
 	const dot = (x, y, kx, ky) => pts.push({ x: clamp(x, .03, .97) * 100, y: (1 - clamp(y, .04, .96)) * 88 + 6, kx, ky });
 	const at = (...names) => names.map(a => n.indexOf(a)).find(i => i >= 0) ?? -1, tau = 6.283;
 	switch (kind) {
+	case "digipro": for (let i = 0; i <= fine * 3; i++) L(i / fine / 3, waves.at(i / fine / 3), !i); if (waves.x != null) dot(waves.x, .92, waves.k, undefined); break;
 	case "pitch": {
 		const r = at("RAMP", "BUMP", "BEND"), e = at("RDEC", "BENV"), f = u => .12 + .35 * p(0) + .5 * (r < 0 ? 0 : n[r] === "BEND" ? p(r) - .5 : p(r)) * Math.exp(-u * (3 + 16 * (1 - (e < 0 ? .5 : p(e)))));
 		curve(f); dot(.96, f(.96), undefined, 0); if (r >= 0) dot(e < 0 ? .06 : .06 + .5 * p(e), f(e < 0 ? .06 : .06 + .5 * p(e)), e < 0 ? undefined : e, r); break;

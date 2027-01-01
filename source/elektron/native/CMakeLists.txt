@@ -116,6 +116,7 @@ add_library(mdNative STATIC
 	mdNative/nativeStarter.cpp
 	mdNative/nativeStarterSets.cpp mdNative/nativeStarterSets.h
 	mdNative/nativePresets.cpp mdNative/nativePresets.h mdNative/nativePresetVolumes.h mdNative/nativeSounds.cpp mdNative/nativeSounds.h mdNative/nativeSoundLoudness.h
+	mdNative/nativeWaves.cpp mdNative/nativeWaves.h
 	mdNative/nativeOriginalContent.cpp mdNative/nativeOriginalContent.h
 	mdNative/nativeMonomachine.cpp mdNative/nativeMonomachine.h mdNative/nativeMonomachineRecord.cpp
 	mdNative/nativeMonoStarter.cpp

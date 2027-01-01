@@ -31,7 +31,7 @@ const MACH={
  "SID-6581":{id:3,p:["PW","PWAD","PWRS","WAVE","MOD","MSRC","MFRQ","TUNE"],about:"MOS 6581 oscillator with ring mod and sync. MSRC = PRCH takes the second frequency from the track before."},
  "SWAVE-SAW":{id:4,p:["UNIL","UNIW","UNIX","","SUBX","SUB1","SUB2","TUNE"],about:"Eight saw oscillators: base, unison pair, extended pair, three subs."},
  "SWAVE-PULS":{id:5,p:["UNIL","UNIW","SUB1","SUB2","PW","PWAD","PWRS","TUNE"],about:"Five pulse oscillators, three with pulse width sweep."},
- "DPRO-WAVE":{id:6,p:["WAVE","WP","WPM","WPRS","SYNC","SFRQ","","TUNE"],about:"32 raw 12-bit waveforms. WP morphs into the next one."},
+ "DPRO-WAVE":{id:6,p:["WAVE","WP","WPM","WPRS","SYNC","SFRQ","","TUNE"],about:"32 raw 12-bit waveforms. WP slides into the next one: each cycle plays the next wave up to WP."},
  "DPRO-BBOX":{id:7,p:["PTCH","STRT","","","RTRG","RTIM","",""],about:"24 drum sounds from C-3 upwards. The key picks the sound."},
  "FM+STAT":{id:8,p:["1FRQ","1FIN","1ENV","1FB","2FRQ","2VOL","TONE","TUNE"],about:"The versatile FM+: two listed-frequency modulators."},
  "FM+PAR":{id:9,p:["1FRQ","1ENV","2FRQ","2ENV","3FRQ","3ENV","TONE","TUNE"],about:"Three parallel copies of the FM+ block."},
@@ -761,7 +761,7 @@ const MM_SEAM={
  "host":[
   "ownsClock","engineLabels","notes","start","commit","intent","library","undo","redo","history","playing","settled","kitMark","working","starters","hear","redraw","togglePlay",
   "selectPattern","kit","tempo","mutes","keyMode","record","chain","chainClear","seqMode","loadSong","saveSong","waiting",
-  "sendNow","sounds","keepSounds","selected","soundValues","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
+  "sendNow","sounds","waves","keepSounds","selected","soundValues","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
   "engine","chooseRom","removeRom","useRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
   "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","follow","autoReceive",
   "waveList","waveChoose","waveLoad","waveRename","waveCopy","waveErase","waveUndo","waveSendNow"],
@@ -813,6 +813,8 @@ const MM_SEAM={
      waiting(), sendNow()             HW MIDI: how many messages wait for the machine's SYSEX RECV, and the
                                       person says it is there (the pattern field's SEND n dialog)
      sounds()                         the machine's finished sounds: {name, kind, from, machine} each (deskSounds.js)
+     waves()                          the DigiPRO waves as the engine plays them: {original, single: S01-S32 and the one behind, digipro:
+                                      D01-D64}, 128 points a cycle (deskWaves.h); null: there are none
      keepSounds(all)                  the person's own sounds, for the plug-in's file ({user, fav, gone, goneFav}; without: read it), which
                                       comes back through MMView.setSounds; false: there is no file, the browser keeps them
      selected(t)                      the synth track the page has selected, after every drawing (a MIDI keyboard plays it)
@@ -6827,15 +6829,31 @@ ED.chord={notes(){return["PCH2","PCH3","PCH4"].map(p=>tabAt(PCHTAB,sv(p))).filte
 /* the ensemble's wave: saw through square to spikes (WAVE), PW mutates it; DPRO-DENS: one of the 64 waves, D01-D64 */
 /* a DigiPRO wave knob as the machine names it (B-150: 40-data.js WAVD, WAVS): {i: its index, t: D01 / S01} */
 const dpWave=n=>{const tab=TAB[trk(sndT()).m+"."+n];if(tab){const e=tabAt(tab,sv(n));return{i:e.r,t:e.n?e.t+" "+e.n:e.t}}const i=clamp(sv(n),0,31);return{i,t:WAVS[i]}};
+/* The DigiPRO waves as the engine plays them (HOST.waves): one cycle of 128 points, [0] DPRO-WAVE's S01 to S32 and the one
+   behind them, [1] D01 to D64, a user waveform (118-digipro.js) in its place once it is read. null: not known (no host, or
+   an emulated machine in a build without its recordings), and the screens draw a made-up curve */
+function dpCycle(digi,i){const W=HOST.waves?HOST.waves():null;if(!W||!(W.original||S.engine==="own"))return null;
+ const u=digi?dgWave(i):null;if(u&&u.user&&u.points.length){const top=Math.max(1,...u.points.map(Math.abs));return u.points.map(v=>v*3110/top)}/* the engine's own scaling (Monomachine::onWave) */
+ return(digi?W.digipro:W.single)[i]||null}
+/* between the points, round the cycle */
+function dpAt(c,p){const x=(p-Math.floor(p))*c.length,i=Math.floor(x),a=c[i%c.length];return a+(c[(i+1)%c.length]-a)*(x-i)}
+const dpTop=(...cs)=>Math.max(1,...cs.flatMap(c=>c.map(Math.abs)));
+/* BR1, BR2: the steps a wave is left with (measured on the engine: 16-bit units) */
+const dpBits=(v,br)=>{const s=Math.pow(2,br*3/32);return br?(Math.floor(v/s)+.5)*s:v};
 ED.enswave={draw(g,W,H){const ink=cssv("--ink"),m=trk(sndT()).m;grid(g,W,H);
-  if(m==="DPRO-DENS"){const a=dpWave("WAVE");line(g,W,x=>H/2+4-wfDP(a.i,(x/W*2)%1)*(H/2-24),ink,2);label(g,"wave "+a.t);return}
+  if(m==="DPRO-DENS"){const a=dpWave("WAVE"),c=dpCycle(true,a.i),top=c&&dpTop(c);line(g,W,x=>H/2+4-(c?dpAt(c,x/W*2)/top:wfDP(a.i,(x/W*2)%1))*(H/2-24),ink,2);label(g,"wave "+a.t);return}
   const w=sv("WAVE")/127,pw=.5+(sv("PW")-64)/140;railDraw(g,W,H);
   line(g,W,x=>{const p=(x/W*2)%1,saw=1-2*p,sq=p<pw?1:-1,spk=p<.08?1:-.25;const v=w<.5?saw+(sq-saw)*w*2:sq+(spk-sq)*(w-.5)*2;return H/2+2-v*(H/2-24)},ink,2);label(g,w<.35?"saw":w<.65?"square":"spikes")},
  handles(W,H){return trk(sndT()).m==="DPRO-DENS"?[]:[railH(W,H,"SYN","WAVE")]}};
-/* DPRO-WAVE: WAVE (S01-S32) morphing into the next at WP; DPRO-DDRW: two waves (D01-D64) mixed (MIX) */
-ED.morph={draw(g,W,H){const m=trk(sndT()).m,dd=m==="DPRO-DDRW",a=dpWave(dd?"WAV1":"WAVE"),b=dd?dpWave("WAV2"):{i:(a.i+1)%32,t:WAVS[(a.i+1)%32]},bi=b.i,mix=(dd?sv("MIX"):sv("WP"))/127,ink=cssv("--ink");grid(g,W,H);
-  line(g,W,x=>{const p=(x/W*2)%1;return H/2+4-((1-mix)*wfDP(a.i,p)+mix*wfDP(bi,p))*(H/2-24)},ink,2);label(g,dd?`${a.t} ↔ ${b.t} · mix ${sv("MIX")}`:`${a.t} → ${b.t}${sv("WPM")?" · sweeps":""}`)},
- handles(W,H){const dd=trk(sndT()).m==="DPRO-DDRW";return[{x:u7(sv(dd?"MIX":"WP"))*W,y:38,k:dd?"MIX":"WP",drag:x=>sset(dd?"MIX":"WP",x/W*127)}]}};
+/* DPRO-WAVE: two cycles of WAVE (S01-S32); from the start of each cycle to WP plays the next wave instead (shaded), so that
+   WP slides from one into the other. DPRO-DDRW: two waves (D01-D64) mixed (MIX), each in BR1's and BR2's steps */
+ED.morph={dd:()=>trk(sndT()).m==="DPRO-DDRW",
+ draw(g,W,H){const dd=this.dd(),a=dpWave(dd?"WAV1":"WAVE"),b=dd?dpWave("WAV2"):{i:a.i+1,t:WAVS[a.i+1]||"a 33rd"},ca=dpCycle(dd,a.i),cb=dpCycle(dd,b.i),
+   wp=dd?0:sv("WP")/128,mix=sv("MIX")/127,ink=cssv("--ink"),top=ca&&cb?dpTop(ca,cb):0,A=p=>top?dpAt(ca,p)/top:wfDP(a.i,p),B=p=>top?dpAt(cb,p)/top:wfDP(b.i,p),
+   bits=(v,n)=>top?dpBits(v*top,sv(n))/top:v;grid(g,W,H);
+  if(wp){g.fillStyle=inkA(.14);for(const x of[0,W/2])g.fillRect(x,22,wp*W/2,H-22)}
+  line(g,W,x=>{const p=(x/W*2)%1;return H/2+6-clamp(dd?(1-mix)*bits(A(p),"BR1")+mix*bits(B(p),"BR2"):p<wp?B(p):A(p),-1,1)*(H/2-22)},ink,2);label(g,dd?`${a.t} ↔ ${b.t} · mix ${sv("MIX")}`:`${a.t} → ${b.t}${sv("WPM")?" · sweeps":""}`)},
+ handles(W,H){return this.dd()?[{x:u7(sv("MIX"))*W,y:38,k:"MIX",drag:x=>sset("MIX",x/W*127)}]:[{x:sv("WP")/128*W/2,y:38,k:"WP",drag:x=>sset("WP",x/(W/2)*128)}]}};
 /* DPRO-BBOX: one hit, from STRT on (the key picks the drum) */
 ED.drum={draw(g,W,H){const ink=cssv("--ink"),s0=u7(sv("STRT"))*.5,f=.6+u7(sv("PTCH"))*1.2;grid(g,W,H);railDraw(g,W,H);
   for(let x=0;x<W;x++){const p=x/W+s0,v=Math.exp(-p*6)*Math.sin(p*90*f+Math.sin(p*400)*2);g.fillStyle=ink;g.fillRect(x,H/2-v*(H/2-24),1,1+Math.abs(v)*2)}label(g,"the key picks the drum")},
@@ -6989,8 +7007,8 @@ const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW 
  pulse:"Two cycles of the pulse: PW its width (SWAVE: 0 = square, either end a spike), dashed the PWAD sweep. The dot on the rail is PW.",
  sidwave:"The SID's waveform at PW; the modulation (RING, SYNC) and where its second frequency comes from in the title.",
  chord:"The notes one trig plays: C, and PCH2-4 up or down from it: OFF, -12 to +12 semitones, or an interval (2/3 to 3/2, a ring on the nearest key). Lock PCH2-4 per step to change chord.",
- enswave:"The ensemble's wave: WAVE from saw through square to spikes (the rail), PW mutates it.",
- morph:"Two cycles of the wave: WP morphs it into the next one (DPRO-DDRW: MIX blends WAV1 and WAV2). Drag the dot sideways.",
+ enswave:"The ensemble's wave: WAVE from saw through square to spikes (the rail), PW mutates it. DPRO-DENS: two cycles of its DigiPRO wave.",
+ morph:"Two cycles of the wave as it sounds: up to WP (shaded) each cycle plays the next wave, so WP slides from one into the other (DPRO-DDRW: MIX blends WAV1 and WAV2, BR1 and BR2 step them). Drag the dot sideways.",
  drum:"One hit from STRT on (the rail); the key picks which of the 24 drums plays.",
  rtrg:"The retrigs: RTIM the time between (drag the second hit), RTRG how many (the rail; 127 = on and on).",
  fm:"The carrier after its modulator (dotted): the dot is the modulator's frequency (sideways) and level (up). Feedback roughens it.",
@@ -8069,8 +8087,10 @@ const dgDemoWave=(n,name,f)=>({wave:n,known:true,user:true,name,points:Array.fro
 function dgDemo(){if(DG.list)return;const w=Array.from({length:64},(_,n)=>({wave:n,known:true,user:false,name:"",points:[]}));
  w[0]=dgDemoWave(0,"SAW",x=>2*x-1);w[3]=dgDemoWave(3,"SQR",x=>x<.5?.6:-.6);DG.list={ok:true,running:false,waves:w,undo:0,waitsFor:"",text:"Example waveforms."}}
 function dgWave(n){return DG.list&&DG.list.waves?DG.list.waves[n]:null}
-function dgSvg(w){if(!w||!w.user||!w.points||!w.points.length)return"";const p=w.points.map((v,i)=>`${(i*128/(w.points.length-1)).toFixed(1)},${(32-v/4).toFixed(1)}`).join(" ");
- return`<svg class="dpdraw" viewBox="0 0 128 64" preserveAspectRatio="none" aria-label="${DGN(w.wave)} waveform"><line x1="0" y1="32" x2="128" y2="32"/><polyline points="${p}"/></svg>`}
+/* the selected position's wave: the user's, or the factory one as the engine plays it (dpCycle, 90-sound.js), fainter */
+function dgSvg(w){if(!w)return"";const own=w.user&&w.points&&w.points.length,f=own?null:w.known?dpCycle(true,w.wave):null;if(!own&&!f)return"";
+ const top=f?dpTop(f):1,pts=own?w.points:f.map(v=>v/top*112);const p=pts.map((v,i)=>`${(i*128/(pts.length-1)).toFixed(1)},${(32-v/4).toFixed(1)}`).join(" ");
+ return`<svg class="dpdraw${own?"":" factory"}" viewBox="0 0 128 64" preserveAspectRatio="none" aria-label="${DGN(w.wave)} waveform"><line x1="0" y1="32" x2="128" y2="32"/><polyline points="${p}"/></svg>`}
 function digiproCard(){
  if(!DG.asked){DG.asked=true;if(HOST.waveList)HOST.waveList(false);else dgDemo()}
  const L=DG.list,mk1=S.plate==="mk1",w=dgWave(DG.sel),busy=!L||L.running,user=!!(w&&w.user),known=!!(w&&w.known),noErase=NA.panelKeys||"";

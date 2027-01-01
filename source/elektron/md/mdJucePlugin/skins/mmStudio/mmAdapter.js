@@ -510,6 +510,7 @@
 		hear(pitch, on) { send(on ? { op: "noteOn", t: 0, vel: 102, pitch } : { op: "noteOff", t: 0, pitch }); },
 		starters() { return catalogue?.starters || []; },
 		sounds() { return catalogue?.sounds || []; },
+		waves() { return catalogue?.waves || null; },
 		/* the plug-in's file of the person's sounds; the browser version has none (localStorage keeps them there) */
 		keepSounds(all) {
 			if (window.MDMM_WEB) return false;

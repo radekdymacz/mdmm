@@ -3,6 +3,7 @@
 
 #include "nativeMonomachine.h"
 #include "nativePresets.h"
+#include "nativeWaves.h"
 
 #include "nativeOriginalContent.h"
 
@@ -20,6 +21,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <cstring>
 #include <functional>
@@ -890,6 +892,42 @@ namespace
 		broken[100] ^= 1;
 		rig.send(broken);
 		check(ask(rig, 5).empty(), "a broken dump is refused");
+
+		// what the editor draws of the engine's own (nativeWaves.h): every wave another one, and what its name says
+		const auto shown = mdNative::monomachineWaves();
+		check(shown.single.size() == 33 && shown.digipro.size() == 64, "33 waves of DPRO-WAVE and the 64 DigiPRO ones");
+		const auto harmonic = [](const auto& _cycle, const int _h)
+		{
+			std::complex<double> sum;
+			for(size_t i = 0; i < _cycle.size(); ++i)
+				sum += std::polar(static_cast<double>(_cycle[i]), -2 * 3.14159265358979 * _h * static_cast<double>(i) / static_cast<double>(_cycle.size()));
+			return std::abs(sum);
+		};
+		size_t alike = 0;
+		for(const auto* bank : {&shown.single, &shown.digipro})
+			for(size_t a = 0; a < bank->size(); ++a)
+				for(size_t b = 0; b < a; ++b)
+				{
+					double dot = 0, aa = 1, bb = 1;
+					for(size_t i = 0; i < (*bank)[a].size(); ++i)
+					{
+						const double x = (*bank)[a][i], y = (*bank)[b][i];
+						dot += x * y;
+						aa += x * x;
+						bb += y * y;
+					}
+					alike += dot / std::sqrt(aa * bb) > 0.999 ? 1 : 0;
+				}
+		if(!shown.original)
+		{
+			check(!alike, "no two waves are the same one, " + std::to_string(alike));
+			const auto& sine = shown.digipro[0];
+			const auto& square = shown.digipro[4];
+			const auto& saw = shown.digipro[5];
+			check(harmonic(sine, 2) + harmonic(sine, 3) < 0.01 * harmonic(sine, 1), "D01 is a sine");
+			check(harmonic(square, 2) < 0.01 * harmonic(square, 1) && std::abs(harmonic(square, 3) / harmonic(square, 1) - 1.0 / 3) < 0.03, "D05 is a square");
+			check(std::abs(harmonic(saw, 2) / harmonic(saw, 1) - 0.5) < 0.03, "D06 is a saw");
+		}
 	}
 
 	// While it plays: a song that is edited plays on as it is now, SONG mode begins at the pattern's end, and a row's mutes
@@ -1663,7 +1701,10 @@ namespace
 		for(size_t i = 0; i < samples.dproDrums.size(); ++i)
 			samples.dproDrums[i] = {silence.data(), 1000 + i * 100};
 		samples.dproDrums[2] = {loud.data(), loud.size()};
+		const bool before = mdNative::monomachineWaves().original;
 		fna::setOriginalSamplesForTest(&samples);
+		const auto shown = mdNative::monomachineWaves();
+		check(!before && shown.original && shown.single[0] == deskCore::Waves::Cycle{} && shown.digipro[63] == deskCore::Waves::Cycle{}, "the editor draws the recorded waves");
 
 		Rig rig;
 		rig.send(ed::mmLoadKit(40));
