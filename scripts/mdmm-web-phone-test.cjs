@@ -1856,6 +1856,25 @@ fs.mkdirSync(SHOTS, { recursive: true });
         await Acts.songTo(String(slot)); Acts.top("seq"); await z(60); await Song.mode(true); await until(() => all((d) => d.songMode), 2000); Acts.play(); await until(() => all((d) => d.playing && !d.songMode), 4000);
         out["Play on the other pages plays the pattern"] = all((d) => d.playing && !d.songMode); await transport(false); await until(() => all((d) => !d.playing), 2000);
       }
+      // ready-made parts: hear, add, close, one Undo for each
+      {
+        const idle = () => until(() => !Parts.busy && !Beats.backing, 20000), used = () => models.map((d) => Array.from({ length: 128 }, (_, n) => n).filter((n) => !d.empty(n)).join()).join("|"), undos = () => [0, 1].map(Undos).join();
+        const slot = models[0].songSlot; machTo(0); Acts.top("song"); Acts.songTab("rows"); await Acts.songTo(String(Array.from({ length: 24 }, (_, n) => n).find((n) => Song.free(0, n) && Song.free(1, n)))); await z(300); Acts.close();
+        const was = used(), u0 = undos(), now0 = D().now, bpm0 = Math.round(D().bpm), s = Styles.list[0];
+        Acts.styles(); await z(60); out["Styles: every style and its parts"] = document.querySelectorAll('#over [data-a="style"]').length === Styles.list.length && document.querySelectorAll('#over [data-a="partHear"]').length === Object.keys(s.parts).length;
+        await Parts.hear("verse"); await idle(); out["a part is heard from an empty pattern, with its kit, at the style's tempo"] = await until(() => all((d) => d.playing && d.now === Parts.now.p && d.kitName.trim() === s.kit && Math.round(d.bpm) === s.bpm), 3000) && !Song.count || JSON.stringify(models.map((d) => [d.playing, d.now, d.kitName, d.bpm]));
+        const p1 = Parts.now.p; await Parts.hear("chorus"); await idle(); out["the next one takes its place"] = Parts.now.p === p1 && all((d) => d.len === Styles.steps(s, "chorus"));
+        Acts.close(); await z(50); await idle(); await until(() => undos() === u0 && all((d) => !d.playing), 4000); await z(300);
+        out["closing takes back what was only heard"] = used() === was && undos() === u0 && all((d) => d.now === now0) && Math.round(D().bpm) === bpm0 || JSON.stringify([used(), was, undos(), u0, D().now, now0, D().bpm, bpm0]);
+        Acts.styles(); await Parts.hear("verse"); await idle(); await Parts.add("verse"); await idle(); await Parts.add("fill"); await idle(); await Parts.add("verse"); await idle(); Acts.close(); await z(400);
+        out["Add: rows on both, one kit for the parts, a part added twice is one pattern"] = Song.one && all((d) => d.rows.length === 3 && d.rows[0].pattern === d.rows[2].pattern && d.kitOf(d.rows[0].pattern) === d.kitOf(d.rows[1].pattern)) || JSON.stringify(models.map((d) => d.rows.map((r) => r.pattern)));
+        for (let n = 0; n < 3; n++) { Acts.undo(); await z(100); await until(() => !Beats.backing, 6000); await z(300); }
+        out["an Undo for each"] = used() === was && !Song.count && undos() === u0 || JSON.stringify([used(), was, undos(), u0]);
+        Acts.styles(); Acts.style(Styles.list[2].id); await Parts.all(); await idle(); const l = Styles.list[2].song;
+        out["a whole song in one tap"] = Song.one && U.sheet === "" && all((d) => d.rows.length === l.length && d.rows.every((r, k) => r.repeats + 1 === l[k][1] && Song.len(models.indexOf(d), r.pattern) === Styles.steps(Styles.list[2], l[k][0]))) || JSON.stringify(models.map((d) => d.rows.map((r) => [r.pattern, r.repeats])));
+        Acts.undo(); await z(100); await until(() => !Beats.backing, 6000); await z(300); out["and one Undo takes it back"] = used() === was && !Song.count && undos() === u0 || JSON.stringify([used(), was, undos(), u0]);
+        Parts.id = Styles.list[0].id; await Acts.songTo(String(slot));
+      }
       // the words
       const words = [];
       for (const m of ["0", "1"]) for (const t of ["seq", "sound", "mix", "song"]) { machTo(m); Acts.top(t); await z(60); words.push(document.querySelector("#app").innerText, ...[...document.querySelectorAll("#app [aria-label]")].map((e) => e.getAttribute("aria-label"))); for (const x of ["pattern", "machine", "files", "global"]) { Acts.sheet(x); await z(60); words.push(document.querySelector("#app").innerText); Acts.close(); } }

@@ -188,6 +188,10 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   new beat as its first row: an empty pattern that no song uses and a kit of its own; one Undo); rename, copy, paste and clear at the
   open one. New among the patterns (`Song.part`) is the same as the next row. A row has a key for how often it plays; its sheet shows the
   pattern and the times, the rest is under More, "Start again at the end" in the menu.
+- Styles, beside New, has ready-made parts (`phoneStyles.js`: the music, `phoneParts.js`: the sheet). A tap on a part plays it from an
+  empty pattern with an empty kit, the next one takes the same place, Add keeps it there as the song's next row, and closing takes back
+  what was only heard. The parts of a style share one kit. An empty song takes the style's tempo, else the parts follow the song. "Add
+  all" writes every part and the rows of a whole song. Each of these is one Undo step.
 - PLAY plays what is on the screen: the song on the Song page, on every other page the pattern. Only while something plays the Song page
   has a key to go to the song, or to loop the pattern (`Song.mode`).
 - One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is
