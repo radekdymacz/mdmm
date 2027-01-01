@@ -2712,6 +2712,38 @@ namespace
 		check(again > first * 0.7 && again < first * 1.4, "and the next note is as loud as the first: " + std::to_string(again) + ", " + std::to_string(first));
 	}
 
+	// Every echo of a short note comes, also when the track has been silent for seconds before it, and when the send is back in the middle by then.
+	void echoes()
+	{
+		for(const auto [bpm, time, back] : {std::array{120, 63, 0}, std::array{60, 127, 0}, std::array{40, 127, 0}, std::array{40, 127, 1}})
+		{
+			Rig rig;
+			rig.send(ed::mmSetTempo(static_cast<uint32_t>(bpm)));
+			auto kit = blankMonoKit(5);
+			kit.tracks[0].pages[1] = {0, 4, 20, 20, 64, 110, 64, 0};
+			kit.tracks[0].pages[3] = {64, 64, 0, static_cast<uint8_t>(time), 0, 40, 0, 127};
+			ed::mmSyncLayers(kit);
+			rig.send(ed::encodeMmKit(kit));
+			rig.send(ed::mmLoadKit(5));
+			rig.run(4096);
+			rig.send({0x90, 60, 110});
+			rig.run(4096);
+			rig.send({0x80, 60, 0});
+			rig.run(8192);
+			if(back)
+				rig.send(ed::mmOwn(ed::MmOwn::Param, {0, 3, 4, 64}));
+			const auto gap = static_cast<size_t>((time + 1) * 60.0 / bpm / 64.0 * 44100.0);
+			rig.run(3 * gap + 8192);
+			for(size_t echo = 1; echo < 4; ++echo)
+			{
+				double most = 0;
+				for(size_t i = echo * gap - 12288 - 1000; i < echo * gap - 12288 + 6000; ++i)
+					most = std::max<double>(most, std::fabs(rig.left[i]));
+				check(most > 0.05, std::to_string(bpm) + " BPM, DTIM " + std::to_string(time) + (back ? ", send put back" : "") + ": echo " + std::to_string(echo) + " at " + std::to_string(db(most)) + " dB");
+			}
+		}
+	}
+
 	void valuesReachVoices()
 	{
 		const auto all = presets();
@@ -2950,7 +2982,7 @@ int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"songChanges", songChanges}, {"song", song}, {"solos", solos}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
-		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
+		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"echoes", echoes}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	if(_argc >= 2 && !std::strcmp(_argv[1], "volumes"))	// > nativePresetVolumes.h; with "part of" the recipes in several programs: 0 4, 1 4, 2 4, 3 4

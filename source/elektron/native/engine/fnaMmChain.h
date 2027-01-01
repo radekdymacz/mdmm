@@ -91,6 +91,8 @@ namespace fna
         // The delay's current time in frames and its line rate (the voice's end-of-tail estimate), from the path that renders.
         [[nodiscard]] double delayTimeSamples() const { return m_path == AudioPath::Float ? m_floatDelay.time : double(m_delay.time.value()) / 16777216.0; }
         [[nodiscard]] double delayRate() const { return m_path == AudioPath::Float ? m_floatDelay.rate : double(m_delay.rate.value()) / 16777216.0; }
+        // Frames since the lines last held anything (the float path; the oracle path does not count).
+        [[nodiscard]] uint32_t delayQuietFrames() const { return m_path == AudioPath::Float ? m_floatDelay.quietFrames : 1u << 30; }
         [[nodiscard]] bool delayAvailable() const { return m_delayAvailable; }
         // Back to a cold, killed track with default words; allocation-free (the delay lines stay allocated and are cleared).
         void reset()
