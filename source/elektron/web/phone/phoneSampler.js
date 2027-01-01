@@ -14,10 +14,13 @@ const Mic = {
 	/* opened from Add (track -1: a new one), from a drum's sounds (that track), from the Sampler (its slot, no track) */
 	open(to = {}) {
 		const free = this.slots().findIndex(x => x.empty), rest = Tracks.rest(0);
-		const track = to.track >= 0 ? to.track : to.track === -1 ? rest.free[0] ?? rest.has[0] ?? Tracks.of(0)[0] : null;
+		const track = to.track >= 0 ? to.track : to.track === -1 ? rest.free[0] ?? this.spare() : null;
 		this.to = { slot: to.slot ?? (free < 0 ? this.slots().length - 1 : free), track, all: rest };
 		this.bad = ""; U.menu = false; U.sheet = "mic"; paint();
 	},
+	/* no empty track: the one that is missed least. Without steps in any pattern of this kit, else in this one, else with the fewest;
+	   of the same ones the last, as the first tracks are the kick and the snare */
+	spare() { const d = models[0], all = Tracks.played(0), n = t => (d.marks(t).trig.size * 2) + (all >> t & 1); return Array.from({ length: d.tracks }, (_, t) => t).sort((a, b) => n(a) - n(b) || b - a)[0]; },
 	/* ---- the microphone ---- */
 	async start() {
 		if (this.state) return;

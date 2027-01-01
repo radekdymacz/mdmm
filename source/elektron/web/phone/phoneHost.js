@@ -246,7 +246,7 @@ class Machine {
 				const was = D.machine && D.machine.history ? D.machine.history.undoCount : 0, is = m.doc.history ? m.doc.history.undoCount : 0;
 				const key = this.word ? this.wordG : 0, more = is > was || is === 200 && !(m.doc.history.redoCount > 0);	/* 200: the machine holds no more, a new step pushes out the oldest */
 				if (more && this.word) { this.labels[is] = this.word; this.places[is] = this.place; this.word = null; }	/* a step more: that command's */
-				if (is !== was || more && key) this.on.count(this, was, is, key);
+				if (is !== was || more && key) { this.on.count(this, was, is, key); Past.count(this.mm ? 1 : 0, was, is, key); }
 			}
 				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current && this.kept.on) { this.keepPattern(m.doc.pattern.current); this.journal.set("pat", { kind: "pat", asked: false }); this.journalSoon(); }	/* the chosen pattern is kept too, on its own */
 				D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
@@ -345,6 +345,7 @@ class Machine {
 		if (!["pattern", "kit", "song", "workingKit"].includes(m.kind) || !this.kept.on || this.bringing) return;
 		const slot = m.slot ?? m.doc.slot, D = this.docs, w = D.workingKit, old = m.kind === "workingKit" ? w && w.slot === slot ? w.doc : null : D[m.kind + "s"][slot];
 		if (!old || !m.pending && JSON.stringify(old) === JSON.stringify(m.doc)) return;	/* read for the first time, or once more */
+		Past.note(this.mm ? 1 : 0, m.kind, slot, old, m.doc, !!m.pending);
 		this.journal.set(m.kind + ":" + (m.kind === "workingKit" ? "" : slot), { kind: m.kind, slot, doc: m.doc, asked: false });
 		this.journalSoon();
 	}
@@ -358,18 +359,20 @@ class Machine {
 	/* the chosen pattern by itself, at once: the store takes longer than a tab has that goes to another address */
 	keepPattern(p) { try { if (p == null) localStorage.removeItem(this.key + " pattern"); else localStorage.setItem(this.key + " pattern", JSON.stringify({ p, at: Date.now() })); } catch (_) { /* none here */ } }
 	keptPattern(after) { try { const q = JSON.parse(localStorage.getItem(this.key + " pattern")); return q && q.at > after ? q.p : null; } catch (_) { return null; } }
-	dropJournal() { this.journal.clear(); this.back = null; if (this.key) this.keepPattern(null); if (this.key) this.writeJournal(); }
+	dropJournal() { Past.clear(); this.journal.clear(); this.back = null; if (this.key) this.keepPattern(null); if (this.key) this.writeJournal(); }
 	async bringBack() {
 		const { docs, pat } = this.back, D = this.docs, wait = async ok => { for (let i = 0; i < 400 && !ok(); i++) await new Promise(r => setTimeout(r, 100)); return ok(); }; this.back = null;
 		if (!await wait(() => this.up && D.machine)) return;
 		Machine.opening = (Machine.opening || 0) + 1; say("OPENING YOUR LAST WORK", true);
-		const g = this.gesture(), order = ["kit", "pattern", "song"]; let n = 0;
+		const g = this.gesture(), order = ["kit", "pattern", "song"], had = this.docs.machine.history ? this.docs.machine.history.undoCount : 0; let n = 0;
+		this.returning = true;	/* what comes back is no step of anybody: Undo leaves it, and Past doesn't count it */
 		for (const e of docs.filter(e => order.includes(e.kind)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)))
 			if (await wait(() => D[e.kind + "s"][e.slot]) && (await this.send({ op: "set", kind: e.kind, doc: e.doc, g, force: true })).ok) n++;
 		if (pat != null && D.machine.pattern && D.machine.pattern.current !== pat) await this.send({ op: "select", p: pat, force: true });
 		const w = docs.find(e => e.kind === "workingKit");
 		if (w && await wait(() => D.workingKit && D.workingKit.slot === w.slot && D.machine.pattern.current === (pat ?? D.machine.pattern.current)) && (await this.send({ op: "set", kind: "workingKit", doc: w.doc, g, force: true })).ok) n++;
-		if (n) this.ask();
+		if (n) { await wait(() => this.docs.machine.history.undoCount > had); await new Promise(r => setTimeout(r, 200)); this.floor = this.docs.machine.history.undoCount; this.ask(); }
+		this.returning = false;
 		if (!--Machine.opening && Lcd.text === "OPENING YOUR LAST WORK") Lcd.clear();
 	}
 	get playing() { return !!(this.docs.telemetry && this.docs.telemetry.playing); }

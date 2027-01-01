@@ -116,6 +116,9 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   Underneath the machines stay apart: kits, patterns, SysEx and kept work are the hardware's.
 - One Undo (`Order` in `phoneTracks.js`): each machine has its own steps, `Order` knows which one had the newest. Steps of one gesture on
   both (tempo, a bar more, a pattern pasted: `Acts.two`) go together.
+- Undo after the page was closed (`Past` in `phonePast.js`): the last 30 steps are kept as the documents before and after them, beside the
+  work. They are used only by a tap, after the desks' own steps, and only while every document is exactly as the step left it; else they
+  go and the work stays. A new beat, a new song or a copy ends what is kept.
 - The Monomachine's 16 tracks: the phone counts tracks 0-15. `Sixteen` (`phoneModel.js`) makes one document of the first six and the
   ten in `more`; `Machine.wire` (`phoneHost.js`) turns 6-15 into the desk's 12-21 in every command.
 - `phoneTools.js`: the desktop editors' tools as sheets: copy, paste and clear for steps, sounds, kits, songs and rows; rotate, transpose,

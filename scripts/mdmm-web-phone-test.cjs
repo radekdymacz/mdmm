@@ -1845,6 +1845,29 @@ fs.mkdirSync(SHOTS, { recursive: true });
       ck("and comes back to the take", await ev((a) => U.sheet === "mic" && Mic.take.name === "NEXT" && models[0].d.samples.rom[a.slot].name.trim() !== "NEXT", was));
       ck("no microphone allowed: it says what to do, and the sound is back", await ev(async () => { const m = navigator.mediaDevices, k = m.getUserMedia; m.getUserMedia = () => Promise.reject(new DOMException("", "NotAllowedError")); Mic.take = null; await Mic.start(); delete m.getUserMedia; if (m.getUserMedia !== k) m.getUserMedia = k; await new Promise((r) => setTimeout(r, 300)); return /not allowed/.test(Mic.bad) && !Mic.state && Sound.state === "running"; }));
       await ev(() => { Mic.bad = ""; Acts.close(); });
+      ck("no empty track: the recording is offered a track that plays nothing, if there is one", await ev(() => { const n = (t) => D().marks(t).trig.size * 2 + (Tracks.played(0) >> t & 1), t = Mic.spare(); return Array.from({ length: 16 }, (_, x) => x).every((x) => n(x) >= n(t)); }));
+      const slot = () => ev((n) => JSON.stringify(models[0].d.samples.rom[n]), was.slot), full = await slot();
+      await ev((n) => { Acts.page("sampler"); Acts.slot(n); }, was.slot); await w(300);
+      await tap('[data-a="smErase"]'); await p.waitForFunction((n) => models[0].d.samples.rom[n].empty, was.slot, { timeout: 15000 }).catch(() => {}); await w(300);
+      ck("Erase: the slot is empty", await ev((n) => models[0].d.samples.rom[n].empty, was.slot), await ev(() => Lcd.text));
+      await tap('[data-a="smUndo"]'); await p.waitForFunction((n) => !models[0].d.samples.rom[n].empty, was.slot, { timeout: 15000 }).catch(() => {}); await w(300);
+      ck("its Undo brings the very sample back", (await slot()) === full);
+      await ev(() => { Acts.close(); Acts.top("seq"); });
+    }
+    {
+      /* Undo after the page was closed (phonePast.js) */
+      const sum = (q) => q.evaluate(() => JSON.stringify(models.map((d) => [d.d.patterns[d.pat], d.d.workingKit.doc]))), all = (q) => q.waitForFunction(() => models.every((d, i) => Object.keys(d.d.patterns).length >= 128 && Object.keys(d.d.kits).length >= (i ? 128 : 64)), null, { timeout: 60000 });
+      await ev(async () => { await transport(false); Past.clear(); }); await w(800);
+      const s0 = await sum(p), s = await ev(() => [...Array(16).keys()].find((n) => !models[0].marks(12).trig.has(n)));
+      await ev((n) => models[0].mark("trig", 12, n, true), s); await w(600); const s1 = await sum(p);
+      await ev(() => models[1].set(0, 8, models[1].val(0, 8) === 77 ? 50 : 77, 0)); await w(600); const s2 = await sum(p);
+      await w(6500); await p.close();
+      const q = await open(""), un = async (a) => { await q.evaluate((x) => Acts[x](), a); await q.waitForTimeout(1000); return sum(q); }; await all(q); await q.waitForTimeout(1500);
+      ck("closed and opened: the work is the same", (await sum(q)) === s2);
+      ck("Undo takes back what was done before, one step each", (await un("undo")) === s1 && (await un("undo")) === s0, await q.evaluate(() => Lcd.text));
+      ck("and Redo does it again", (await un("redo")) === s1 && (await un("redo")) === s2, await q.evaluate(() => Lcd.text));
+      await q.evaluate(() => { const e = Past.steps[Past.steps.length - 1]; e.changes[0].after = { ...e.changes[0].after, other: 1 }; });
+      ck("work that is not as the step left it is not touched", (await un("undo")) === s2 && (await q.evaluate(() => Lcd.text)) === "NOTHING TO UNDO", await q.evaluate(() => Lcd.text));
     }
   } catch (e) {
     ck("the test ran to its end", false, String(e.stack).slice(0, 600));

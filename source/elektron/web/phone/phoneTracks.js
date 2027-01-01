@@ -119,13 +119,14 @@ Object.assign(Acts, {
 		const e = Order.last();
 		if (taking && (!e || Take.over(e.i, e.n))) { say("NOTHING MORE IN THIS TAKE"); return; }
 		if (taking) Take.last = 0;
-		if (!e) { if (!Beats.backing) say("NOTHING TO UNDO"); else Beats.undo(U.mach); return; }
+		if (!e) { if (Beats.backing) Beats.undo(U.mach); else Past.undo().then(did => { if (!did) say("NOTHING TO UNDO"); }); return; }
 		if (Beats.undo(e.i)) return;
 		const two = Order.twin(e), w = Acts.undone(e.i, e.n);
 		for (const x of two ? [e, two] : [e]) { x.going = true; machines[x.i].send({ op: "undo" }).then(r => { if (!r.ok) x.going = false; else if (x === e) say("UNDONE" + w.toUpperCase()); }); }
 	},
 	redo() {
 		U.menu = false;
+		if (Past.undone.length) { paint(); Past.redo().then(did => { if (!did) say("NOTHING TO REDO"); }); return; }
 		const e = Order.gone[Order.gone.length - 1] || [0, 1].filter(i => models[i].canRedo).map(i => ({ i, key: 0 }))[0];
 		if (!e) { paint(); say("NOTHING TO REDO"); return; }
 		if (Beats.redo(e.i)) { paint(); return; }

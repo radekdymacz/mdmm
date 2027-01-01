@@ -50,6 +50,7 @@ Acts.homeAsk = () => { const e = Home.ask; Home.ask = null; U.sheet = ""; paint(
 		try {
 			const other = machines[1 - mc0].sound().catch(e => console.error("[phone]", e));
 			await mc().sound(); await other;
+			await Past.load();
 			Sound.begin();
 			boot.classList.add("gone"); setTimeout(() => boot.remove(), 500);
 			paint();
@@ -57,7 +58,7 @@ Acts.homeAsk = () => { const e = Home.ask; Home.ask = null; U.sheet = ""; paint(
 		} catch (e) { on.fail(String(e && e.message || e)); }
 	};
 	boot.addEventListener("click", start); boot.addEventListener("keydown", start);
-	document.addEventListener("visibilitychange", () => { Meters.want(); if (document.hidden) { quiet(); for (const m of machines) if (m.journalTimer) m.writeJournal(); for (const m of machines) if (m.node && m.kept.on) m.ask(); } else Sound.wake(); });
+	document.addEventListener("visibilitychange", () => { Meters.want(); if (document.hidden) { quiet(); Past.write(); for (const m of machines) if (m.journalTimer) m.writeJournal(); for (const m of machines) if (m.node && m.kept.on) m.ask(); } else Sound.wake(); });
 	window.mdmmPhone = { U, machines, models, get audio() { return Sound.state; }, get inPage() { return Sound.inPage; } };
 	paint();
 })();

@@ -124,7 +124,7 @@ const Tools = (() => {
 			const d = D(), i = U.slot, x = d.d.samples && d.d.samples.rom[i]; if (!x) return ["Sample", ""];
 			const no = x.empty ? "disabled" : "", l = D().m.loading1;	/* a sample goes into the machine as it did over MIDI: that takes a while */
 			return [`Sample ${i + 1}`, `<p>${l && l.slot === i ? `Loading ${esc(l.name)}: ${Math.round(l.sent / l.total * 100)} %` : x.empty ? "Empty" : `${esc(x.name || "No name")}, ${(x.length / Math.max(1, x.rate)).toFixed(2)} seconds`}</p>` + keys(op("audition", i, K.vol, "Play", "", no), op("useSample", i, K.trig, `On ${d.title(S().tr)}`))
-				+ keys(btn("mic", "slot", `<i class="recd"></i>Record`, "op"), op("loadSample", i, K.open, "Load a file"), op("smName", "", K.pen, "Rename", "", no)) + keys(op("smCopy", "", K.copy, "Copy", "", no), op("smPaste", "", K.paste, "Paste"))
+				+ keys(btn("mic", "slot", `<i class="recd"></i>Record`, "op"), op("loadSample", i, K.open, "Load a file"), op("smName", "", K.pen, "Rename", "", no)) + keys(op("smCopy", "", K.copy, "Copy", "", no), op("smPaste", "", K.paste, "Paste"), op("smErase", "", K.bin, "Erase", "", no))
 				+ op("smUndo", "", K.undo, "Undo the last sample change")];
 		}
 	};
@@ -166,6 +166,18 @@ const Tools = (() => {
 		kitClear() { send({ op: "kitClear", k: D().kit }).then(r => { if (r.ok && r.note) say("KIT CLEARED"); }); }, kitBack() { send({ op: D().mm ? "loadKit" : "reloadKit" }).then(r => { if (r.ok && U.sheet !== "ask") say("THE KIT AS IT WAS SAVED"); }); },
 		slot(v) { U.slot = +v; U.sheet = "sample"; paint(); },
 		smCopy() { send({ op: "sampleCopy", bank: "rom", slot: slotNow() }, "SAMPLE COPIED"); }, smPaste() { send({ op: "samplePaste", slot: slotNow() }, "PASTING"); },
+		/* the desk erases with the panel's keys, which our own machine does not have. So the slot gets a sample of no length, as SDS. Its
+		   own sample is sent once more before, with its name: the desk keeps what it replaces, and "Undo the last sample change" brings it back */
+		async smErase() {
+			const m = machines[0], slot = slotNow(), x = () => D().d.samples.rom[slot], was = x(), until = async (ok, ms) => { for (let n = 0; n < ms / 50 && !ok(); n++) await new Promise(r => setTimeout(r, 50)); return ok(); };
+			if (!was || was.empty || m.loading1) return;
+			if (D().playing && S().rec) { say("STOP RECORDING FIRST"); return; }
+			const done = new Promise(ok => { Mic.sent = ok; setTimeout(() => ok(false), 60000); }), r = await m.send({ op: "sampleName", slot, name: (was.name || "").trim() || "SMPL" }), kept = r.ok && await done; Mic.sent = null;
+			if (!kept) { say("NOT ERASED"); return; }
+			const data = [0xf0, 0x7e, 0, 2, 0, ...Array(120).fill(0)]; data.push(data.slice(1).reduce((a, b) => a ^ b, 0) & 127, 0xf7);
+			m.midi(0xf0, 0x7e, 0, 1, slot, 0, 16, 0x14, 0x31, 1, ...Array(10).fill(0), 0xf7); m.midi(...data);
+			say(await until(() => x().empty, 3000) ? `SAMPLE ${slot + 1} ERASED. UNDO IS BELOW` : "NOT ERASED"); paint();
+		},
 		smUndo() { send({ op: "sampleUndo" }, "THE SAMPLE BEFORE"); },
 		smName() { const x = D().d.samples.rom[U.slot], slot = U.slot; askName("Name of the sample", x.name || "", 4, "sample", name => send({ op: "sampleName", slot, name }, "SAMPLE " + name)); },
 		extended() { machines[0].send({ op: "extended", on: !models[0].d.global.extendedMode }); }
