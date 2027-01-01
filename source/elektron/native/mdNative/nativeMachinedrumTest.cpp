@@ -362,6 +362,33 @@ namespace
 			check(std::abs(after - before) < 1, "a hit after STOP is as loud as before, " + std::to_string(before) + ", " + std::to_string(after));
 		}
 
+		// a hit that comes one second after the last sound has died away (when a track goes to rest) is heard as the others
+		{
+			Rig rig;
+			rig.send(ed::mdLoadKit(20));
+			rig.send(ed::mdAssignMachine(0, *ed::mdMachineModel("TRX-BD"), ed::MdMachineInit::SynthesisEffectsRouting));
+			rig.send({0xb0, 16, 60});	// PTCH
+			rig.run(88200);
+			const auto peak = [&] { float p = 0; for(const auto x : rig.l) p = std::max(p, std::abs(x)); return p; };
+			size_t frames = 0, quiet = 0;
+			float loud = 0;
+			rig.md.trig(0);
+			rig.run(132300, [&] { frames += rig.l.size(); loud = std::max(loud, peak()); if(peak() > 1e-6f) quiet = frames; }, 16);
+			check(loud > 0.01f && quiet < 88200, "the drum sounds and dies away, " + std::to_string(loud) + " " + std::to_string(quiet));
+			int lost = 0;
+			for(size_t gap = quiet + 44100 - 304; gap <= quiet + 44100 + 96; gap += 16)
+			{
+				rig.run(88200);
+				rig.md.trig(0);
+				rig.run(gap, {}, 16);
+				rig.md.trig(0);
+				float heard = 0;
+				rig.run(4096, [&] { heard = std::max(heard, peak()); }, 16);
+				lost += heard < loud / 10;
+			}
+			check(lost == 0, std::to_string(lost) + " hits lost a second after the last sound");
+		}
+
 		// the first hit after an edit takes the LFO's value like the later ones: the kit's END would stop this sample at once
 		{
 			Rig rig;
