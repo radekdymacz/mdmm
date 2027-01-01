@@ -2744,6 +2744,53 @@ namespace
 		}
 	}
 
+	// Without the original recordings DPRO-BBOX plays drums of our own, and they sound like their names: how low and how long
+	void ownDrums()
+	{
+		if(fna::originalSamples().dproDrums[0].count)
+			return;
+		Rig rig;
+		auto kit = blankMonoKit(5);
+		kit.machines[0] = 7;
+		kit.tracks[0].pages[0] = {64, 0, 0, 0, 0, 0, 0, 0};
+		kit.tracks[0].pages[1] = {0, 127, 127, 127, 64, 100, 64, 0};
+		ed::mmSyncLayers(kit);
+		rig.send(ed::encodeMmKit(kit));
+		rig.send(ed::mmLoadKit(5));
+		rig.run(4096);
+		struct Heard { double crossings, seconds, peak; };	// zero crossings a second, as a measure of brightness
+		const auto play = [&](const uint8_t _drum)
+		{
+			rig.send({0x90, static_cast<uint8_t>(48 + _drum), 110});
+			rig.run(22050);
+			rig.send({0x80, static_cast<uint8_t>(48 + _drum), 0});
+			size_t first = 0, last = 0, crossings = 0;
+			double most = 0;
+			for(const auto v : rig.left)
+				most = std::max<double>(most, std::fabs(v));
+			for(size_t i = 1; i < rig.left.size(); ++i)
+				if(std::fabs(rig.left[i]) > most * 0.03)
+				{
+					first = first ? first : i;
+					last = i;
+				}
+			for(size_t i = first + 1; i < last; ++i)
+				crossings += (rig.left[i] < 0) != (rig.left[i - 1] < 0);
+			const auto seconds = static_cast<double>(last - first) / 44100.0;
+			return Heard{static_cast<double>(crossings) / std::max(seconds, 1e-3), seconds, most};
+		};
+		std::array<Heard, 24> d;
+		for(uint8_t i = 0; i < 24; ++i)
+		{
+			d[i] = play(i);
+			check(d[i].peak > 0.1 && d[i].seconds > 0.01 && d[i].seconds < 0.45, "drum " + std::to_string(i) + " is heard and ends: " + std::to_string(d[i].seconds) + " s");
+		}
+		check(d[0].crossings < 250 && d[12].crossings < 300 && d[0].seconds < 0.1, "BD1 and BD2 are low and short: " + std::to_string(d[0].crossings) + ", " + std::to_string(d[12].crossings));
+		check(d[8].crossings > 6000 && d[9].crossings > 6000 && d[9].seconds > 3 * d[8].seconds, "CH and OH are bright, OH is the longer one");
+		check(d[11].seconds > 0.25 && d[11].crossings > 4000, "CRSH is long and bright");
+		check(d[2].crossings < 600 && d[2].seconds > 0.12 && d[18].seconds < 0.05, "TOM1 is low, WOOD is a tick");
+	}
+
 	void valuesReachVoices()
 	{
 		const auto all = presets();
@@ -2982,7 +3029,7 @@ int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"songChanges", songChanges}, {"song", song}, {"solos", solos}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
-		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"echoes", echoes}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
+		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"echoes", echoes}, {"ownDrums", ownDrums}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	if(_argc >= 2 && !std::strcmp(_argv[1], "volumes"))	// > nativePresetVolumes.h; with "part of" the recipes in several programs: 0 4, 1 4, 2 4, 3 4

@@ -8,6 +8,7 @@
 //   * DERIVED NUMBERS: the pitch table (X:$140000, PitchIncrementTable), the SWAVE detune rows and the two small DPRO-DDRW/DENS lookups
 //     (a reciprocal table and a mask table, exact closed forms below), the decimating filter's eleven constants.
 #include "fnaMmDecimatorFloat.h"
+#include "fnaMmDproDrums.h"
 #include "fnaMmDproKernel.h"
 #include "fnaMmDproWaves.h"
 #include "fnaMmDsp.h"
@@ -76,10 +77,8 @@ namespace fna::mm
             for(uint32_t i = 0; i < sampleWords; ++i) m_words[sampleBase - waveBase + i] = t::mmDproSample[i];
             for(uint32_t i = 0; i < startCount; ++i) m_start[i] = t::mmDproStart[i];
         }
-        // The FNA placeholders (TO BE REPLACED before any release; docs/MACHINES.md (DPRO machines (Monomachine DigiPRO): sample-asset audit and machine DSP review)): 33 wave blocks of 512 12-bit samples
-        // (dproWaves::raw), 24 samples of 2,600 words with a decaying
-        // sine sweep (even numbers) or a decaying noise burst (odd numbers). Same address layout as the original: the sample table's
-        // window ends at the same end marker.
+        // For a build without the recordings: 33 wave blocks of 512 12-bit samples (dproWaves::raw) and 24 drums (fnaMmDproDrums.h), both our own, the drums one
+        // after another from the same address as the original's.
         void generate()
         {
             m_original = false;
@@ -103,28 +102,14 @@ namespace fna::mm
                 for(uint32_t w = 0; w < 256; ++w) m_words[block * 256 + w] = pack(code(2 * w), code(2 * w + 1));
             }
             uint32_t at = sampleBase;
-            uint32_t noise = 0x1f2e3d4cu;
-            for(uint32_t s = 0; s < sampleCount; ++s)
+            for(size_t s = 0; s < sampleCount; ++s)
             {
-                const uint32_t length = s + 1 == sampleCount ? windowEnd - at : sampleWords / uint32_t(sampleCount);
+                const auto drum = dproDrums::words(s, windowEnd - at);
                 m_start[s] = int32_t(at);
-                for(uint32_t w = 0; w < length; ++w)
-                {
-                    int code[2];
-                    for(int half = 0; half < 2; ++half)
-                    {
-                        const double t = double(2 * w + uint32_t(half)) / double(2 * length);
-                        const double env = std::exp(-6.0 * t);
-                        double v;
-                        if(s % 2 == 0) v = std::sin(twoPi * (40.0 + 140.0 * std::exp(-9.0 * t)) * t * 6.0 * (1.0 + 0.05 * double(s)));
-                        else { noise = noise * 1664525u + 1013904223u; v = (double(noise >> 20) / 2048.0 - 1.0); }
-                        code[half] = int(std::lround(v * env * 1800.0));
-                    }
-                    m_words[at - waveBase + w] = pack(code[0], code[1]);
-                }
-                at += length;
+                std::copy(drum.begin(), drum.end(), m_words.begin() + (at - waveBase));
+                at += uint32_t(drum.size());
             }
-            m_start[sampleCount] = int32_t(windowEnd);
+            m_start[sampleCount] = int32_t(at);
             takeRecorded();
         }
         // A build with the original recordings (fnaOriginalSamples.h) plays those: the waves, and the 24 drums one after another when all are there.
