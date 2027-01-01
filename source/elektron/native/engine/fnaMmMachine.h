@@ -626,7 +626,7 @@ namespace fna
             // The voice is finished once the amplifier envelope has died away and the output has been silent for as long as the delay can stay silent between repeats
             // (nothing for a neutral send: the first silent block ends it; with a send, the time to the next repeat: the delay's time over its rate, plus a margin).
             m_quietFrames = sum < 1.0e-14 ? m_quietFrames + uint32_t(blockLength) : 0u;
-            if(m_chain.ampEnvelope().level < 64 && m_quietFrames > 0 && m_quietFrames >= delayGapFrames()) { m_sounding = false; }
+            if(m_chain.ampEnvelope().level < 64 && m_quietFrames > 0 && m_quietFrames >= delayGapFrames()) { m_sounding = false; m_chain.emptyDelay(); }
             return true;
         }
 
@@ -699,7 +699,7 @@ namespace fna
                 }
             }
             m_quietFrames = (sum < 1.0e-14 && !voicesSounding) ? m_quietFrames + uint32_t(blockLength) : 0u;
-            if(!voicesSounding && m_quietFrames > 0 && m_quietFrames >= delayGapFrames()) m_sounding = false;
+            if(!voicesSounding && m_quietFrames > 0 && m_quietFrames >= delayGapFrames()) { m_sounding = false; m_chain.emptyDelay(); }
             return true;
         }
 

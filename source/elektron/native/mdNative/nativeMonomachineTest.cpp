@@ -2852,6 +2852,29 @@ namespace
 				check(most > 0.05, std::to_string(bpm) + " BPM, DTIM " + std::to_string(time) + (back ? ", send put back" : "") + ": echo " + std::to_string(echo) + " at " + std::to_string(db(most)) + " dB");
 			}
 		}
+		// a short delay ends soon; what it leaves in the lines is not heard when the next sound has a longer one
+		Rig rig;
+		auto kit = blankMonoKit(5);
+		kit.tracks[0].pages[1] = {0, 20, 20, 2, 64, 110, 64, 0};
+		kit.tracks[0].pages[3] = {64, 64, 0, 1, 120, 0, 0, 127};
+		rig.send(ed::encodeMmKit(kit));
+		rig.send(ed::mmLoadKit(5));
+		rig.run(4096);
+		rig.send({0x90, 60, 110});
+		rig.run(8192);
+		rig.send({0x80, 60, 0});
+		rig.run(44032);
+		kit.tracks[0].pages[1][5] = 0;
+		kit.tracks[0].pages[3][3] = 30;
+		rig.send(ed::encodeMmKit(kit));
+		rig.send(ed::mmLoadKit(5));
+		rig.run(22016);
+		rig.send({0x90, 60, 110});
+		rig.run(44032);
+		float most = 0;
+		for(const auto f : rig.left)
+			most = std::max(most, std::fabs(f));
+		check(most < 1e-4f, "no echo of the sound before, " + std::to_string(most));
 	}
 
 	// Without the original recordings DPRO-BBOX plays drums of our own, and they sound like their names: how low and how long

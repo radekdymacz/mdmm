@@ -131,6 +131,13 @@ namespace fna
             m_floatDelay.resetState(lines);
             m_heldGained[0] = m_heldGained[1] = 0.0f;
         }
+        // The voice has ended and its delay is silent. On the original the lines run on and empty; ours stand still, and what an older sound left behind a short
+        // delay time came back at the next note with a longer one.
+        void emptyDelay()
+        {
+            if(m_path != AudioPath::Float || m_floatDelay.quietFrames >= 1u << 30) return;   // nothing in them
+            m_floatDelay.resetState(floatLines());
+        }
         // The lookup tables the stages read: the original words or the independent alternatives (fnaMmRomSet.h); the default follows the build variant.
         void setRomSet(const MmRomSet& rom) { m_rom = &rom; }
         [[nodiscard]] const MmRomSet& romSet() const { return *m_rom; }
