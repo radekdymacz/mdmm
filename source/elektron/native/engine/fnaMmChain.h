@@ -229,6 +229,23 @@ namespace fna
             }
             voiceStages(in, gains.ramp, gainedLeft, gainedRight);
         }
+        // A silent track's block: the filter envelope runs on.
+        void idle() { const Words& w = renderWords(); m_filter.step(w.fltAttack, w.fltDecay, *m_rom); }
+        // A block nobody hears, right before a note (MmMachineCandidate::warm): through the EQ, the filters and the distortion, the envelopes as they are.
+        void warm(const int32_t* in)
+        {
+            const Words& w = renderWords();
+            m_cutoff = MmCutoff::compute(w.fltBase, w.fltWidth, w.fltBaseOffset, w.fltWidthOffset, m_filter.level, w.keyWord, w.modeWord);
+            static constexpr std::array<int32_t, 32> shut{};
+            if(m_path == AudioPath::Float)
+            {
+                float left[17], right[17];
+                floatVoiceStages(in, shut, left, right);
+                return;
+            }
+            std::array<int32_t, 17> left, right;
+            voiceStages(in, shut, left, right);
+        }
         void renderTrackStages(const std::array<int32_t, 17>& gainedLeft, const std::array<int32_t, 17>& gainedRight, int32_t* out)
         {
             const auto gains = stepControl();

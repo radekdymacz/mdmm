@@ -348,6 +348,7 @@ namespace fna
             m_voice.cachedMachine = -1;   // forces the machine's init on the first trigger
             setUpRecord(m_voice.rec, kind, m_controls);
             m_chain.reset();
+            m_idleAt = 0;
             setUpControl();
             m_sounding = false;
             m_voice.rec.y(mm::rec::kPitch) = m_pitchWord;
@@ -430,6 +431,7 @@ namespace fna
             const bool over = mask == 7 && legato && held;
             const uint8_t fire = over ? m_controls.legato : m_sounding ? mask : uint8_t(7);
             if(!m_sounding && !(fire & 1)) return;   // its envelope has ended and does not start again
+            if(!m_sounding) warm();
             if(fire & 1)
             {
                 r.y(mm::rec::kPending) = mm::sext24(uint32_t(r.y(mm::rec::kPending)) | 0x80u);
@@ -533,7 +535,7 @@ namespace fna
 
         // The machine while its envelope is shut (mdmm, 2026-12-29). The original runs a machine whether or not its track sounds: the oscillators are somewhere
         // in their cycles when a note opens the envelope, those of an ensemble apart from each other, and a reverb has taken in the tracks before it. The
-        // machine and its control run, an FX machine on the input setFxInput() gave; the chain does not. An FX machine whose input and output have been
+        // machine and its control run, an FX machine on the input setFxInput() gave; of the chain only the filter envelope does (a note's start runs the rest, see warm()). An FX machine whose input and output have been
         // silent for as long as the delay memory lasts stops, its control goes on.
         void idle(const MmSharedTables& tables)
         {
@@ -551,6 +553,9 @@ namespace fna
                 neighbourPitch();
                 m_sharedPitch = m_voice.renderBlock(tables.context(), machine.data(), fxMachine ? m_fxIn.data() + half * 32 : nullptr, fxMachine ? &fx : nullptr).sharedPitch;
                 quiet = quiet && std::all_of(machine.begin(), machine.end(), [](const int32_t w) { return std::abs(w) < 16; });
+                m_idled[m_idleAt++ % idledBlocks] = {machine, m_voice.rec.x(-0x1d), m_voice.rec.x(-0x27), (m_voice.rec.x(-0x19) & 1) != 0};
+                m_chain.setRomSet(tables.romSet());
+                m_chain.idle();
                 if(m_voice.rec.x(-0x1c) == int32_t(mm::swave::EnsVoice::continuation))   // the ensemble's own LFO
                 {
                     if(m_voice.path == mm::VoicePath::Float) { std::array<float, 16> left{}, right{}; ensembleStageFloat(this, left.data(), right.data(), 0, 0); }
@@ -797,6 +802,26 @@ namespace fna
             for(int k = 0; k < 4; ++k) m_multi.setKnob(k, m_controls.multi[size_t(k)]);
         }
 
+        // The original's filters run on while a track is silent, so a note opens its envelope on a settled sound. Ours stood still since the last note: with
+        // its memory and its values each note began with a false sound of some 15 ms. The blocks the machine played unheard just before the note go through
+        // the filters now: the same sound, without the load of filters that nobody hears.
+        void warm()
+        {
+            const auto count = std::min<uint32_t>(m_idleAt, idledBlocks);
+            if(count == 0) return;
+            applyControl();
+            for(uint32_t k = m_idleAt - count; k != m_idleAt; ++k)
+            {
+                const auto& block = m_idled[k % idledBlocks];
+                auto words = block.words;
+                if(const auto at = k - (m_idleAt - count); at < idledFade)   // not a start of its own
+                    for(size_t i = 0; i < words.size(); ++i) words[i] = int32_t(int64_t(words[i]) * int64_t(at * words.size() + i) / int64_t(idledFade * words.size()));
+                m_chain.words().machineScale = block.scale; m_chain.words().keyWord = block.key; m_chain.words().mono = block.mono;
+                m_chain.warm(words.data());
+            }
+            m_idleAt = 0;
+        }
+
         // The words of the control clock into the chain's CPU block and the record (once per 16-frame chain block).
         void applyControl()
         {
@@ -823,6 +848,11 @@ namespace fna
         mm::Voice m_voice;
         mm::swave::EnsRing m_ensRing;
         MmTrackChain m_chain;
+        // What the machine played unheard just before a note (idle(), warm()): 23 ms
+        static constexpr uint32_t idledBlocks = 64, idledFade = 32;
+        struct Idled { std::array<int32_t, 32> words; int32_t scale, key; bool mono; };
+        std::array<Idled, idledBlocks> m_idled{};
+        uint32_t m_idleAt = 0;
         std::array<MmTrackChain::Probe, 2> m_halfProbe{};
         std::array<std::array<int32_t, 32>, 2> m_halfMachine{};
         MmTrackControl m_control;
