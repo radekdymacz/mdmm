@@ -108,7 +108,17 @@ namespace mdmmWeb
 			samples.dproDrums[i] = words("dproDrum_" + two(i));
 		for(size_t i = 0; i < samples.romSlots.size(); ++i)
 			if(const auto it = g_entries.find("s/romSlot_" + two(i + 1)); it != g_entries.end() && it->second.width == 2)
-				samples.romSlots[i] = {it->second.as<int16_t>(), it->second.count, it->second.rate, it->second.label.c_str()};
+				samples.romSlots[i] = {it->second.as<int16_t>(), it->second.count, it->second.rate, it->second.label.c_str(), -1, 0};
+		if(const auto it = g_entries.find("s/romLoops"); it != g_entries.end() && it->second.width == 4)
+			for(size_t i = 0; i < samples.romSlots.size() && i * 2 + 1 < it->second.count; ++i)	// from, to; -1: it ends
+			{
+				const auto* const l = it->second.as<int32_t>() + i * 2;
+				if(l[0] >= 0 && l[0] < l[1] && static_cast<size_t>(l[1]) <= samples.romSlots[i].frames)
+				{
+					samples.romSlots[i].loop = l[0];
+					samples.romSlots[i].loopEnd = l[1];
+				}
+			}
 		fna::setOriginalSamplesForTest(&samples);
 
 		static mdNative::OriginalContent content;

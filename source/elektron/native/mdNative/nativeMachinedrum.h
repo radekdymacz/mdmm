@@ -250,8 +250,9 @@ namespace mdNative
 			std::shared_ptr<const std::vector<int16_t>> pcm;
 			uint32_t rate = 0;
 			std::string name;
+			int32_t loop = -1, loopEnd = 0;	// from where to where it goes on sounding (nothing after that plays); negative: it ends
 
-			bool operator==(const Sample& _o) const { return pcm == _o.pcm && rate == _o.rate && name == _o.name; }
+			bool operator==(const Sample& _o) const { return pcm == _o.pcm && rate == _o.rate && name == _o.name && loop == _o.loop && loopEnd == _o.loopEnd; }
 		};
 		using Samples = std::array<Sample, elektronData::g_mdRomSlots>;
 		static const Samples& factorySamples();		// what the ROM slots hold at the start; empty without the original samples
@@ -325,6 +326,7 @@ namespace mdNative
 			uint32_t rate = 0;
 			uint8_t bits = 16;
 			uint32_t length = 0;
+			int32_t loop = -1, loopEnd = 0;
 			uint8_t packet = 0;		// the number of the one to come
 			std::vector<int16_t> samples;
 		} m_transfer;
