@@ -529,6 +529,15 @@ fs.mkdirSync(SHOTS, { recursive: true });
       ck("a held step opens its tools and stays empty", held === s0 && (await ev(() => D().marks(0).trig.size)) === n0);
       await ev(() => { S().hold = -1; Acts.top("song"); }); await w(300);
       ck("the way to the Home Screen: in the menu, not in the app itself", await ev(() => { const a = Pages.menu().includes('data-v="home"'), was = Home.alone; Home.alone = true; const b = Pages.menu().includes('data-v="home"'); Home.alone = was; return a && !b; }));
+      /* Keep comes after two played notes: what is on the sheet stays (the keys and the second lines went with it, 1 January) */
+      await ev(() => { U.mach = 1; S().tr = 0; Acts.top("sound"); Acts.sheet("machine"); Acts.soundTab("sounds"); }); await w(400);
+      if (await ev(() => !document.querySelector("#over .snd i") && !!document.querySelector("#over .chip"))) await tap("#over .chip");
+      if (await ev(() => !!document.querySelector("#over .kb"))) {
+        const seen = () => ev(() => [Keep.on, ...["#over .kb .cell i", "#over .snd i"].map((q) => document.querySelector(q).getBoundingClientRect().height > 8)].join());
+        const k0 = await seen(); await tap('#over .kb .cell[data-d="0"]'); await tap('#over .kb .cell[data-d="2"]'); const k1 = await seen();
+        ck("the sheet's keys and the sounds' second lines stay when Keep comes", k0 === "false,true,true" && k1 === "true,true,true", k0 + " > " + k1);
+      }
+      await ev(() => { Keep.drop(); Acts.close(); Acts.top("seq"); Acts.top("song"); }); await w(200);
       await ev(async ([p, m, t, v]) => { await Sync.pattern(p, true); U.mach = m; S().tr = t; S().view = v; paint(); }, pat); await w(400);
       if (played) { await tap('[data-a="play"]'); await w(900); }
     }
