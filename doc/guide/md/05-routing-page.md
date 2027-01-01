@@ -6,7 +6,7 @@ The routing parameters set how a track's sound goes through the distortion, the 
 There are two places to set them:
 
 - On the Kit workspace they are groups of the second row, after the track effects: **Drive**, **Level · pan** and **Sends**.
-- On the Mix workspace each track has a strip. Under its level fader are the boxes **VOL**, **PAN**, **DIST**, **DEL** and **REV**, then **OUT**, **M** and **S**.
+- On the Mix workspace each track has a strip. Under its level fader are the boxes **VOL**, **PAN**, **DRIVE** (the machine's DIST), **DELAY** (DEL) and **REVERB** (REV), then **OUT**, **M** and **S**.
 
 ![A strip on the Mix workspace](shot:md-mix-strip)
 
@@ -25,7 +25,7 @@ To set it:
 2. Select the track on the rail. The page shows the synthesis, effects and routing groups together.
 3. Drag the dot in **Drive**, or click the **DIST** box and press the up or down arrow key. The value changes in the kit.
 
-On the Mix workspace use the **DIST** box of the strip.
+On the Mix workspace use the **DRIVE** box of the strip.
 
 ![The Kit workspace with the routing groups in the second row](shot:md-sound-groups)
 
@@ -37,6 +37,10 @@ On the Mix workspace use the **DIST** box of the strip.
 On the Mix workspace **VOL** is the first box under the fader. Drag the box, or press {key:value-up-down} while it has focus. Double-click it to set 100. On the Kit workspace **VOL** is in the group **Level · pan**.
 
 To take a change back, press {key:undo}. The box goes back to its old value.
+
+With our own engine a thin bar beside each fader shows the level of that track. It is measured before the master effects. With a ROM there is no such bar.
+
+The last strip, **MAIN**, is the output volume of the editor, with its meter. Double-click its fader for 0 dB. It is not a value of the machine.
 
 NOTE: The big fader of a strip is the level of the track, not **VOL**. Up to version 0.9.1 the fader was **VOL**.
 

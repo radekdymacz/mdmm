@@ -30,7 +30,9 @@ The shelf is the quick way to change the pattern or the kit. It opens under the 
 2. Click a bank key, A to H, or a range of kits, 1 to 16 and up, to see others.
 3. Click a pattern. While the machine is stopped, the pattern changes at once. While it plays, the pattern starts at the end of the one that plays. Its frame is red until then.
 4. Click a kit. It loads at once. If the kit has unsaved edits, the editor asks first.
-5. Click the same field again to close the shelf.
+5. Right-click a pattern or a kit to copy, paste, clear or rename it. The new name is typed on the pad.
+6. Drag a pattern or a kit onto another place to copy it there.
+7. Click the same field again to close the shelf.
 
 ![The shelf: patterns on the left, kits on the right](shot:mm-shelf)
 
@@ -106,7 +108,7 @@ For a chord note on a step, hold [⇧] and click the roll there. Right-click a s
 In live recording you play the keys while the pattern runs, and the machine writes the notes to the steps that play. The firmware quantises them.
 
 1. Select the track to record.
-2. Press {key:record}. The machine starts if it was stopped, and the record light comes on. Clicking the record key while the machine plays does the same.
+2. Press {key:record}. The machine starts if it was stopped, and the record light comes on. Clicking the record key does the same.
 3. Play with {key:piano-white} or the on-screen keyboard.
 4. Press {key:record} again to stop recording. If the editor says the panel is busy, wait a moment and press it again.
 

@@ -66,8 +66,8 @@
     <h3>Playing</h3>
     <div class="tablewrap"><table><tbody>
       <tr><th scope="row"><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> / <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd></th><td>MD: Play the 16 tracks, while the keys are pads: Q to I tracks 1 to 8, A to K tracks 9 to 16. While recording: records the trigs</td></tr>
-      <tr><th scope="row"><kbd>P</kbd></th><td>MD: The letter keys as 16 track pads or as the piano of the selected track (now the piano); also in the engine menu</td></tr>
-      <tr><th scope="row"><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></th><td>MD: Play the selected track: white keys C D E F G A B C D, from any workspace. ROM and RAM-P machines are pitched (PTCH, 3 steps a semitone; given back when the key is let go), others play at their own pitch. While recording: records the trig<br>MM: Play the selected synth track: white keys C D E F G A B C D, real notes on its MIDI channel, from any workspace. While live recording the machine records them</td></tr>
+      <tr><th scope="row"><kbd>P</kbd></th><td>MD: The letter keys as 16 track pads or as the piano of the selected track (now pads); also in the engine menu</td></tr>
+      <tr><th scope="row"><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></th><td>MD: Play the selected track: white keys C D E F G A B C D, from any workspace. ROM and RAM-P machines are pitched (PTCH, 3 steps a semitone; given back when the key is let go), others play at their own pitch. While recording: records the trig<br>MM: Play the selected synth track: white keys C D E F G A B C D (with the scale grid on Perform: the notes of its scale), real notes on its MIDI channel, from any workspace. While live recording the machine records them</td></tr>
       <tr><th scope="row"><kbd>Z</kbd> / <kbd>X</kbd></th><td>MD: Octave down / up, −2 to +2<br>MM: Octave down / up, −4 to +6: every note 0-127 (now 0: A is C-3, MIDI 48). Perform: the Octave stepper moves the on-screen keyboard over the same notes</td></tr>
       <tr><th scope="row"><kbd>C</kbd> / <kbd>V</kbd></th><td>Velocity down / up: 20 40 60 80 100 127</td></tr>
       <tr><th scope="row"><kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>O</kbd> <kbd>P</kbd></th><td>MM: The black keys above them: C♯ D♯ F♯ G♯ A♯ C♯ D♯, so the two rows play every semitone</td></tr>
@@ -87,10 +87,12 @@
       <tr><th scope="row"><kbd>0</kbd></th><td>Unmute and unsolo every track</td></tr>
       <tr><th scope="row"><kbd>⌥</kbd> <kbd>Delete</kbd> / <kbd>Backspace</kbd></th><td>MD: Pattern: clear the whole pattern: every track's trigs and locks<br>MM: Pattern: clear the whole pattern: every track's notes, slides and locks (one undo step)</td></tr>
       <tr><th scope="row"><kbd>⌥</kbd> <kbd>M</kbd></th><td>Mute every track; when none is audible, unmute every track</td></tr>
+      <tr><th scope="row"><kbd>⇧</kbd> <kbd>M</kbd></th><td>Mute pads: every track under your fingers. Tap: mute, hold: solo</td></tr>
     </tbody></table></div>
 
     <h3>Transport</h3>
     <div class="tablewrap"><table><tbody>
+      <tr><th scope="row"><kbd>⇧</kbd> <kbd>C</kbd></th><td>The click on every beat, on or off (also in the TEMPO window, with the count-in)</td></tr>
       <tr><th scope="row"><kbd>⇧</kbd> <kbd>Space</kbd></th><td>Pause: the machine holds its step; again (or ▶) goes on from it, STOP ends it (also ⇧-click ▶)</td></tr>
       <tr><th scope="row"><kbd>⌘</kbd> <kbd>.</kbd></th><td>MD: Panic: every voice off (the machine's STOP twice)<br>MM: Panic: every note off (All Notes Off on each track's channel) and STOP</td></tr>
       <tr><th scope="row"><kbd>-</kbd> / <kbd>=</kbd></th><td>Hold: the tempo 10 % slower (-) or faster (=) while held, as the TEMPO menu's nudge</td></tr>
@@ -299,7 +301,12 @@
 
     <h3>Mouse: Anywhere</h3>
     <div class="tablewrap"><table><tbody>
-      <tr><th scope="row">right-click</th><td>The editor's menu: zoom and window size, updates, the log folder, Developer</td></tr>
+      <tr><th scope="row">right-click</th><td>The editor's menu: zoom and window size, updates, Help</td></tr>
+    </tbody></table></div>
+
+    <h3>Mouse: Sounds window</h3>
+    <div class="tablewrap"><table><tbody>
+      <tr><th scope="row">arrow keys</th><td>In the Sounds window: the next sound, on the track and heard; Enter keeps it, Esc puts the old one back. Type in the field to find a name</td></tr>
     </tbody></table></div>
 
     <h3>Mouse: GEN</h3>
