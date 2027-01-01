@@ -38,6 +38,7 @@ doc/manuals/
 site/public/guide/*.pdf
 # The editors in the browser, 5 MB each: scripts/mdmm-site-play.mjs puts them there, not kept in git
 site/public/play/app/*.html
+site/public/play/app/starter-sounds/
 
 # CI packages downloaded for a hand test (gh run download); never committed
 /artifacts/
