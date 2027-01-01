@@ -498,7 +498,8 @@ with tempfile.TemporaryDirectory() as tmp:
     script = os.path.join(HERE, "..", "mdmm-app-original.py")
     packages, block_file = os.path.join(tmp, "packages"), os.path.join(tmp, "block")
     os.makedirs(packages)
-    body = struct.pack("<II", 1, 5) + b"c/one" + struct.pack("<IIII", 1, 2, 0, 0) + b"ab"
+    body = (struct.pack("<II", 2, 12) + b"s/romSlot_01" + struct.pack("<IIII", 2, 2, 44100, 4) + b"KICKabcd"
+            + struct.pack("<I", 11) + b"s/dproWaves" + struct.pack("<IIII", 4, 1, 0, 0) + b"\xff\xfe\xfd\xfc")
     block = b"MDMMORIG" + struct.pack("<III", 1, 20 + len(body), 0) + body
     with open(block_file, "wb") as f:
         f.write(block)
@@ -521,7 +522,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def fill(source, target, *more):
         return subprocess.run([sys.executable, script, "--packages", source, "--block", block_file, "--out", target, *more], capture_output=True, text=True)
     r = fill(packages, out)
-    check(r.returncode != 0 and "stand-ins would play" in r.stderr and "s/dproWaves" in r.stderr and "t/mmDproWave" in r.stderr and not os.listdir(out),
+    check(r.returncode != 0 and "stand-ins would play" in r.stderr and "s/dproWaves" not in r.stderr and "s/romSlot_01" not in r.stderr and "s/romSlot_02" in r.stderr and "t/mmDproWave" in r.stderr and not os.listdir(out),
           "mdmm-app-original: data with gaps is refused, each gap by name")
     r = fill(packages, out, "--incomplete")
     check(r.returncode == 1 and "NOT made: the macOS installers (0 packages found)" in r.stdout and r.stdout.count("NOT made") == 1,

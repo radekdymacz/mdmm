@@ -50,8 +50,8 @@ def names_of(block):
 		names.add(block[at:at + size].decode())
 		at += size
 		width, count, _rate = u32(), u32(), u32()
-		at += u32()
-		at += width * count
+		label = u32()	# before `at` is read: u32 moves it
+		at += label + width * count
 	return names
 
 
