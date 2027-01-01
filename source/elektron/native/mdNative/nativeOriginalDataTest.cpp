@@ -23,6 +23,7 @@ int main()
 #include "fnaTableSourceKind.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -104,6 +105,10 @@ int main()
 	auto e = tables();
 	e.add("s/dproWaves", 4, 33 * 256, 2);
 	e.add("s/romSlot_01", 2, 100, 3, 44100, "AB");
+	e.add("s/romLoops", 4, 96, 0);
+	for(const auto& [at, value] : {std::pair{0, 10u}, {1, 90u}, {2, 0xffffffffu}})	// slot 1 goes on from 10 to 90, slot 2 ends
+		for(size_t b = 0; b < 4; ++b)
+			e.bytes[e.bytes.size() - 96 * 4 + static_cast<size_t>(at) * 4 + b] = static_cast<uint8_t>(value >> (8 * b));
 	e.add("c/machinedrum", 1, 3, 4);
 	auto good = block(e);
 
@@ -125,6 +130,7 @@ int main()
 	const auto& s = fna::originalSamples();
 	check(s.dproWaves.is(33 * 256) && s.dproWaves.words[7] == 0x02020202, "the waves are there");
 	check(s.romSlots[0].frames == 100 && s.romSlots[0].rate == 44100 && s.romSlots[0].pcm[99] == 0x0303 && std::string(s.romSlots[0].name) == "AB", "a ROM slot has its sound, its rate and its name");
+	check(s.romSlots[0].loop == 10 && s.romSlots[0].loopEnd == 90 && s.romSlots[1].loop < 0, "and the loop it goes on in");
 	check(!s.romSlots[1].pcm && !s.piBd.words, "what the block doesn't have stays empty");
 	const auto missing = mdNative::originalDataMissing();
 	check(missing.find("the tables") == std::string::npos && missing.find("DPRO waves") == std::string::npos && missing.find("ROM-1,") == std::string::npos

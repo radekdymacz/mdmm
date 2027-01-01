@@ -46,6 +46,7 @@ export function block(native) {
 
 	const samples = dir("originalSamples"), code = fs.readFileSync(path.join(samples, "originalSamples.cpp"), "utf8");
 	const slots = new Map([...code.matchAll(/s\.romSlots\[\d+\] = \{(romSlot_\d\d), (\d+), (\d+), "([^"]*)"\};/g)].map(m => [m[1], { count: +m[2], rate: +m[3], label: m[4] }]));
+	const loops = [...code.matchAll(/^\s*s\.romSlots\[(\d+)\]\.loop = (\d+), s\.romSlots\[\1\]\.loopEnd = (\d+);$/gm)].map(m => [+m[1], +m[2], +m[3]]);
 	const wanted = [...code.matchAll(/^#include "(\w+)\.inc"$/gm)].map(m => m[1]);
 	if (!wanted.length) fail("originalSamples/originalSamples.cpp names no samples");
 	for (const name of wanted) {
@@ -53,6 +54,14 @@ export function block(native) {
 		if (/^romSlot_/.test(name) && !(slot && slot.count === v.length)) fail(`originalSamples/${name}.inc: not the length its .cpp says`);
 		slot ? add("s/" + name, 2, v, slot.rate, slot.label) : add("s/" + name, 4, v);
 	}
+
+	const loopAt = new Array(96).fill(-1);		// from where to where a sample goes on sounding
+	for (const [slot, from, to] of loops) {
+		const s = slots.get("romSlot_" + String(slot + 1).padStart(2, "0"));
+		if (!s || from >= to || to > s.count) fail(`originalSamples.cpp: the loop of ROM slot ${slot + 1} is outside its sample`);
+		loopAt.splice(slot * 2, 2, from, to);
+	}
+	if (loops.length) add("s/romLoops", 4, loopAt);
 
 	const content = dir("originalContent");
 	for (const name of ["machinedrum", "monomachine"]) {
@@ -66,7 +75,7 @@ export function block(native) {
 	let h = 2166136261;
 	for (const b of body) h = Math.imul(h ^ b, 16777619) >>> 0;
 	return { data: Buffer.concat([Buffer.from("MDMMORIG"), u32(VERSION), u32(20 + body.length), u32(h), body]),
-		says: `${tableCount} tables, ${wanted.length - slots.size} recordings, ${slots.size} ROM slots, factory content of both machines` };
+		says: `${tableCount} tables, ${wanted.length - slots.size} recordings, ${slots.size} ROM slots (${loops.length} loop), factory content of both machines` };
 }
 const WORDS16 = new Set(["mdSampleLaw"]);
 

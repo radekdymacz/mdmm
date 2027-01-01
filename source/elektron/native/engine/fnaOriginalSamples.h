@@ -26,6 +26,7 @@ namespace fna
         size_t frames = 0;
         uint32_t rate = 0;
         const char* name = "";
+        int32_t loop = -1, loopEnd = 0;   // from where to where it goes on sounding, in samples, and nothing after that plays; negative: it ends
     };
 
     struct OriginalSamples

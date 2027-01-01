@@ -58,7 +58,7 @@ def names_of(block):
 def missing_in(block):
 	"""What the machines would play a stand-in for (nativeOriginalData.cpp's originalDataMissing, and the table slots)."""
 	need = {f"s/e12_{i:02d}" for i in range(21)} | {f"s/dproDrum_{i:02d}" for i in range(24)} | {f"s/romSlot_{i:02d}" for i in range(1, ROM_SLOTS + 1)}
-	need |= {"s/piBd", "s/piSd", "s/piMt", "s/piMl", "s/piRs", "s/dproWaves", "s/dproFrames", "c/machinedrum", "c/monomachine"}
+	need |= {"s/piBd", "s/piSd", "s/piMt", "s/piMl", "s/piRs", "s/dproWaves", "s/dproFrames", "s/romLoops", "c/machinedrum", "c/monomachine"}
 	for header in (ROOT / "source/elektron/native/engine/romTables").glob("*.h"):
 		need |= {"t/" + n for n in re.findall(r"^\s*inline FNA_TABLE std::array<[^>]*>\s+(\w+)", header.read_text(), re.M)}
 	return sorted(need - names_of(block))
