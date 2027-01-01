@@ -116,30 +116,29 @@ def fill_tar(source, target, block):
 	return filled
 
 
-def files_of(path):
+def parts_of(path, filled):
+	"""Each file's mode and checksum, one file in memory at a time; a program's with the data: what is before it, and the data's."""
+	def part(name, mode, data):
+		has = block_of(data) if name in filled else b""
+		tested = data[:-16 - len(has)] if has else data
+		return mode, hashlib.sha256(tested).digest(), hashlib.sha256(has).digest()
 	if path.name.endswith(".zip"):
 		with zipfile.ZipFile(path) as z:
-			return {i.filename: z.read(i) for i in z.infolist() if not i.is_dir()}
+			return {i.filename: part(i.filename, i.external_attr, z.read(i)) for i in z.infolist() if not i.is_dir()}
 	with tarfile.open(path, "r:gz") as t:
-		return {i.name: (i.mode, t.extractfile(i).read()) for i in t if i.isfile()}
+		return {i.name: part(i.name, i.mode, t.extractfile(i).read()) for i in t if i.isfile()}
 
 
 def check(source, target, block, filled):
 	"""The same files, and only the programs differ: by the data behind them."""
 	if len(filled) != 2:
 		fail(f"{source.name}: {len(filled)} programs in it, 2 expected: {', '.join(filled)}")
-	old, new = files_of(source), files_of(target)
+	old, new = parts_of(source, filled), parts_of(target, filled)
 	if old.keys() != new.keys():
 		fail(f"{target.name}: other files than {source.name}")
-	for name, before in old.items():
-		after = new[name]
-		if name in filled:
-			mode, tested = before if isinstance(before, tuple) else (None, before)
-			mode2, now = after if isinstance(after, tuple) else (None, after)
-			if mode != mode2 or block_of(now) != block or now[:-16 - len(block)] != tested:
-				fail(f"{target.name}: {name} is not the tested program with the data")
-		elif before != after:
-			fail(f"{target.name}: {name} changed")
+	for name, (mode, tested, _) in old.items():
+		if new[name] != (mode, tested, hashlib.sha256(block if name in filled else b"").digest()):
+			fail(f"{target.name}: {name} is not the tested file" + (" with the data" if name in filled else ""))
 
 
 def fill_macos(source, out, block, tag, work):
@@ -157,6 +156,14 @@ def fill_macos(source, out, block, tag, work):
 	filled = work / source.name
 	run("ditto", "-c", "-k", *(["--keepParent", tops[0]] if len(tops) == 1 else [tree]), filled)
 	run(ROOT / "scripts/macos/package_mdmm_installers.sh", filled, out, tag)
+
+
+def sha256_of(path):
+	h = hashlib.sha256()
+	with open(path, "rb") as f:
+		while part := f.read(1 << 20):
+			h.update(part)
+	return h.hexdigest()
 
 
 def main():
@@ -203,7 +210,7 @@ def main():
 			missing.append("the macOS installers" + ("" if len(mac) == 1 else f" ({len(mac)} packages found)"))
 
 	made = sorted(p for p in out.iterdir() if p.is_file())
-	(out / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in made))
+	(out / "SHA256SUMS").write_text("".join(f"{sha256_of(p)}  {p.name}\n" for p in made))
 	print(f"{len(made)} files in {out}, {len(block)} bytes of data in each program")
 	for m in missing:
 		print("NOT made: " + m)
