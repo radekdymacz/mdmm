@@ -645,6 +645,9 @@ namespace mdNative
 		auto b = any();
 		if(b == a)
 			b = own[(static_cast<size_t>(std::find(own.begin(), own.end(), a) - own.begin()) + 1) % own.size()];
+		// two noises are no note: then the first keeps the sound B it was made with
+		if(all[a].a.machine == Noise && all[b].b.machine == Noise)
+			b = a;
 		auto first = all[a].a, second = all[b].b;
 		vary(r, first);
 		vary(r, second);

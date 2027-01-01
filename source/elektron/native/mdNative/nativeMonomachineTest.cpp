@@ -1968,6 +1968,34 @@ namespace
 		check(held().third > 10 * clean.third, "WEAR: the tape saturates");
 		texture(ed::MmTextureWear, 0);
 		rig.run(22050);
+		// a note in a silence: in tune from its start (the tape's delay that came in with it made it 35 cents flat), hardly late
+		for(const auto which : {ed::MmTextureVary, ed::MmTextureWear})
+		{
+			texture(which, 40);
+			for(int i = 0; i < 2; ++i)
+			{
+				rig.send({0x80, tune, 0});
+				rig.run(44100);
+				rig.send({0x90, tune, 100});
+				rig.run(44100 / 2);
+				const auto& x = rig.left;
+				// the time of sixteen waves, from crossing zero upwards to crossing it again
+				const auto crossing = [&](size_t _at)
+				{
+					while(_at + 1 < x.size() && !(x[_at] <= 0 && x[_at + 1] > 0))
+						++_at;
+					return static_cast<double>(_at) - x[_at] / (x[_at + 1] - x[_at]);
+				};
+				const auto wave = 44100.0 / (440.0 * std::pow(2.0, (tune - 69) / 12.0));
+				const auto from = crossing(rig.mm.latency() + 3000);
+				const auto to = crossing(static_cast<size_t>(from + 15.5 * wave));
+				const auto cents = -1200 * std::log2((to - from) / (16 * wave));
+				std::printf("  note start: %.1f cents\n", cents);
+				check(std::abs(cents) < 12, "VARY and WEAR: a note starts in tune");
+			}
+			texture(which, 0);
+			rig.run(22050);
+		}
 		const auto again = held();
 		check(near(again.first, clean.first) && again.third < 0.001, "all at 0: as before");
 		rig.send({0x80, tune, 0});
