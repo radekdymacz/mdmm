@@ -734,11 +734,83 @@ namespace mdNative
 			ed::MdSampleSlot slot;
 			slot.ram = true;
 			slot.slot = i;
-			bank->ram.push_back(slot);
+			bank->ram.push_back(before && i < before->ram.size() ? before->ram[i] : slot);
 		}
-		bank->ramReason = "The RAM recordings of this engine are not shown yet.";
+		bank->ramReadable = m_showsRam;
+		if(!m_showsRam)
+			bank->ramReason = "The RAM recordings of this engine are not shown yet.";
 		bank->signature = (before ? before->signature : 0) + 1;
 		m_samples = std::move(bank);
+	}
+
+	void Machinedrum::readRam()
+	{
+		static_assert(std::tuple_size_v<decltype(m_takes)> == ed::g_mdRamSlots);
+		if(!m_samples)
+			return;
+		std::shared_ptr<ed::MdSampleBank> next;
+		const auto change = [&]
+		{
+			if(!next)
+				next = std::make_shared<ed::MdSampleBank>(*m_samples);
+			return next.get();
+		};
+		if(!m_showsRam)
+		{
+			m_showsRam = true;
+			change()->ramReadable = true;
+			next->ramReason.clear();
+		}
+		auto& system = m_session->mdSample();
+		const auto& tables = system.tables();
+		for(uint8_t i = 0; i < m_takes.size(); ++i)
+		{
+			auto& t = m_takes[i];
+			const auto* const r = system.bank().ram(i + 1u);
+			const int64_t length = r && r->used && tables.expand ? r->length : 0;
+			const std::pair now{system.takes(i + 1u), length};
+			if(now != t.seen)
+			{
+				t.seen = now;
+				t.rest = 0;
+				t.pcm.clear();
+				continue;
+			}
+			if(now == t.shown || ++t.rest < g_ramRest)
+				continue;
+			t.rest = g_ramRest;
+			if(length > 0)
+			{
+				const auto size = static_cast<size_t>(length);
+				t.pcm.reserve(size);
+				for(const auto end = std::min(size, t.pcm.size() + (m_playing ? 16384 : size)); t.pcm.size() < end;)
+				{
+					const auto at = t.pcm.size();
+					const auto word = r->words[1 + at / 2];
+					t.pcm.push_back(static_cast<int16_t>(std::clamp(tables.expand[(at & 1 ? word : word >> 12) & 0xfff] >> 8, -32768, 32767)));
+				}
+				if(t.pcm.size() < size)
+					continue;
+			}
+			auto& slot = change()->ram[i];
+			slot = {};
+			slot.ram = true;
+			slot.slot = i;
+			if(length > 0)
+			{
+				slot.empty = false;
+				slot.length = static_cast<uint32_t>(length);
+				slot.rate = static_cast<uint32_t>(std::lround(r->rate * 44100.0 / fna::mdSampleImport::nativeRateScale));
+				slot.pcm = std::make_shared<const std::vector<int16_t>>(std::move(t.pcm));
+			}
+			t.pcm = {};
+			t.shown = now;
+		}
+		if(next)
+		{
+			++next->signature;
+			m_samples = std::move(next);
+		}
 	}
 
 	// ---- the kit ----

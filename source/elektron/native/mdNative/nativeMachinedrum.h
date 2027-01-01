@@ -124,6 +124,10 @@ namespace mdNative
 
 		// The sample slots; the pointer changes with the content.
 		std::shared_ptr<const elektronData::MdSampleBank> samples() const { return m_samples; }
+		// Brings the RAM recordings into samples(), for a host that shows them: to call some 20 to 60 times a second, where render() is
+		// called. A take comes when nothing was added to it for g_ramRest calls, read in parts while the machine plays. Without peaks.
+		static constexpr uint8_t g_ramRest = 6;
+		void readRam();
 
 		// Everything the machine keeps, as one block (documents as their own SysEx dumps). setState changes nothing when
 		// the block is not one.
@@ -257,6 +261,14 @@ namespace mdNative
 		static const Samples& factorySamples();		// what the ROM slots hold at the start; empty without the original samples
 		Samples m_pcm;
 		std::shared_ptr<const elektronData::MdSampleBank> m_samples;
+		struct RamTake
+		{
+			std::pair<uint32_t, int64_t> seen{0, 0}, shown{0, 0};	// which take, its length
+			uint8_t rest = 0;
+			std::vector<int16_t> pcm;
+		};
+		std::array<RamTake, 4> m_takes;
+		bool m_showsRam = false;
 
 		Kit m_kit;				// the working kit
 		Song m_song;			// the working song

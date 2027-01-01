@@ -1157,6 +1157,46 @@ namespace
 		check(std::equal(again.begin(), again.end(), state.begin() + 3, state.end()), "the state saved again is the same");
 	}
 
+	void ramTakes()
+	{
+		Rig a;
+		const auto take = [&](const int _calls) { for(int i = 0; i < _calls; ++i) { a.run(735); a.md.readRam(); } };
+		a.md.readRam();
+		check(a.md.samples()->ramReadable && a.md.samples()->ram.size() == 4 && a.md.samples()->ram[0].empty, "RAM: readable, nothing recorded");
+		a.send(ed::mdAssignMachine(0, *ed::mdMachineModel("TRX-BD"), ed::MdMachineInit::SynthesisEffectsRouting));
+		a.send(ed::mdAssignMachine(1, *ed::mdMachineModel("RAM-R1"), ed::MdMachineInit::SynthesisEffectsRouting));
+		a.send(ed::mdAssignMachine(2, *ed::mdMachineModel("RAM-P1"), ed::MdMachineInit::SynthesisEffectsRouting));
+		for(const auto& [k, v] : {std::pair<uint8_t, uint8_t>{40, 64}, {46, 64}})	// MLEV, LEN
+			a.send({0xb0, k, v});
+		a.run(4096);
+		a.md.trig(1);
+		a.md.trig(0);
+		take(3);
+		check(a.md.samples()->ram[0].empty, "  not shown while it records");
+		take(900);
+		const auto one = a.md.samples();
+		const auto& r = one->ram[0];
+		int top = 0;
+		if(r.pcm)
+			for(const int v : *r.pcm)
+				top = std::max(top, std::abs(v));
+		std::printf("  %u samples at %u Hz, top %d\n", r.length, r.rate, top);
+		check(!r.empty && r.pcm && r.pcm->size() == r.length && r.length > 4000 && r.rate > 4000 && r.rate <= 44100 && top > 500, "  a take is there, and it has the drum");
+		take(30);
+		check(a.md.samples() == one, "  the same take isn't brought again");
+		a.md.trig(1);
+		take(900);
+		const auto two = a.md.samples();
+		check(two != one && two->ram[0].pcm != one->ram[0].pcm && two->rom[0].pcm == one->rom[0].pcm, "  another take of that length is");
+		check(two->ram[1].empty, "  the other buffers stay empty");
+		a.run(4096);
+		a.md.trig(2);
+		a.md.reset();
+		take(20);
+		check(a.md.samples()->ram[0].empty == !a.md.samples()->ram[0].pcm, "  after a reset the list and the memory agree");
+		std::printf("  after a reset: %s\n", a.md.samples()->ram[0].empty ? "empty" : "still there");
+	}
+
 	void blockSizes()
 	{
 		// the same audio however the host cuts it
@@ -1433,7 +1473,7 @@ int main(const int _argc, char** _argv)
 {
 	const std::string only = _argc > 1 ? _argv[1] : "";
 	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
-		{"clock", clock}, {"state", stateAndSamples}, {"blocks", blockSizes},
+		{"clock", clock}, {"state", stateAndSamples}, {"ram", ramTakes}, {"blocks", blockSizes},
 		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, test] : tests)

@@ -218,6 +218,7 @@ namespace fna
             r.rec.trigger(r.target, 0, 0x100);
             m_bank->commitRecording(j, r.target);
             m_owner[j < m_owner.size() ? j : 0] = int(track) + 1;
+            ++m_takes[j < m_takes.size() ? j : 0];
             r.active = true;
             return true;
         }
@@ -244,6 +245,8 @@ namespace fna
             m_bank->commitRecording(r.buffer, r.target);
             return ok;
         }
+        // How often a recording was started in buffer j: two takes of one length are told apart by it.
+        [[nodiscard]] uint32_t takes(const uint32_t j) const { return m_takes[j < m_takes.size() ? j : 0]; }
         [[nodiscard]] size_t recorderCount() const { return m_recorders.size(); }
         [[nodiscard]] bool recorderActive(const size_t track) const { return track < m_recorders.size() && m_recorders[track].active; }
         void stopRecorder(const size_t track) { if(track < m_recorders.size()) m_recorders[track].active = false; }
@@ -253,6 +256,7 @@ namespace fna
     private:
         std::shared_ptr<MdSampleBank> m_bank = std::make_shared<MdSampleBank>();   // shared by copies of the engine (a session swap)
         TableSource m_source = defaultTableSource;
+        std::array<uint32_t, 16> m_takes{};
         bool m_allocateOnTrigger = true;
         bool m_provisionOnSelect = false;
         bool m_hostOwnsBank = false;
