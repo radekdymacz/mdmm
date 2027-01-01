@@ -165,7 +165,8 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   `soundPut`; `mdNative/nativeSounds.h`), beside the list of machines. The sheet stays open, all that is tried on a track is one undo step,
   Put back takes it back. The track keeps its LEVEL; sounds more than 9 dB from the middle one get a nearer VOL,
   and seven that stay nearly silent at any VOL are left out.
-- The Song page has New song (the next number that is empty on both; it stops first), Open, Name, a key for how often a row plays, and
+- The Song page has New song (`Song.fresh`: the next song that is empty on both, with a new beat as its first row: an empty pattern that no
+  song uses and a kit of its own; one Undo), New among the patterns (`Song.part`: the same as the next row), Open, Name, a key for how often a row plays, and
   Play song; a row's sheet shows the pattern and the times, the rest is under More, "Start again at the end" in the menu.
 - One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is
   needed. Each pattern of a row repeats until both end together, as on the computer (32 and 48 steps: three and two). A row that gets a

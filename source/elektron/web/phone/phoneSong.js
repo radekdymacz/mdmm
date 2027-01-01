@@ -47,17 +47,30 @@ const Song = {
 	/* what the song on the screen is called; the machines fill a name nobody gave with other signs */
 	name() { const d = D(), x = d.song && d.song.name || "", n = /^[?\0]/.test(x) ? "" : x.replace(/[^ -~]/g, "").trim(); return n || "Song " + (d.songSlot + 1); },
 	get loops() { const l = D().rows[D().rows.length - 1]; return !!l && l.kind === "loop"; },
-	/* the next empty number, on both when they play together; it stops first, for the machines change songs only while they stand still */
+	/* a clean start: the next empty song (the one that is open, when it is empty), and a new beat as its first row, with an empty pattern
+	   and a kit of its own. It stops first, for the machines change songs only while they stand still. Nothing that exists is written over */
 	async fresh() {
-		const who = this.both ? [0, 1] : [U.mach], here = models[who[0]].songSlot;
-		if (who.every(i => models[i].songSlot === here && this.free(i, here))) { say("THIS SONG IS EMPTY. TAP A PATTERN"); return; }
-		const n = Array.from({ length: who.length > 1 || U.mach ? 24 : 32 }, (_, x) => x).find(x => who.every(i => this.free(i, x)));
+		const who = this.both ? [0, 1] : [U.mach], was = models.map(d => d.songSlot), here = was[who[0]];
+		const n = [here, ...Array.from({ length: who.length > 1 || U.mach ? 24 : 32 }, (_, x) => x)].find(x => who.every(i => this.free(i, x)));
 		if (n == null) { say("EVERY SONG IS IN USE. CLEAR ONE FIRST"); return; }
+		if (Beats.busy) return;
+		if (!await Beats.read(who)) { say("STILL READING. TRY AGAIN"); return; }
 		if (models.some(d => d.playing)) await transport(false);
 		if (!await this.still()) { say("STOP FIRST"); return; }
-		if (who.some(i => models[i].songMode)) await Beats.noSong();
+		if (who.some(i => models[i].songMode) && !await Beats.noSong()) return;
 		U.song = "rows"; U.sheet = "";
-		const ok = await this.load(n, who); shown.delete("#page"); paint(); say(ok ? `SONG ${n + 1}. TAP A PATTERN` : "NOT DONE");
+		const ok = await this.load(n, who); shown.delete("#page"); paint(); if (!ok) { say("NOT DONE"); return; }
+		if (Beats.freePattern(who, D().now) == null) { say("NO EMPTY PATTERN LEFT. TAP ONE TO ADD IT"); return; }
+		await this.part(`SONG ${n + 1} STARTS WITH `, "NEW SONG", [was, models.map(d => d.songSlot)]);
+	},
+	/* a new beat that is the song's next row at once */
+	part(text, name = "NEW PART", songs = null) {
+		const k = this.end(D()), one = this.one;
+		return Beats.fresh({ name, songs, text: p => text ? text + patName(p) : `${patName(p)} IS ROW ${k + 1}`, add: async (p, who, g) => {
+			const u = { p: [p, p], unit: this.unit([p, p]), times: 1, tempo: null };
+			const r = await Promise.all(who.map((i, j) => one || i === U.mach ? machines[i].send({ op: "rowInsert", s: models[i].songSlot, i: k, row: one ? this.row(i, u) : Pages.newRow(p, models[i]), g: g[j] }) : { ok: true }));
+			S().row = k; return r.every(x => x.ok);
+		} });
 	},
 	/* the song from its first row, or one pattern again */
 	async go() {
@@ -190,7 +203,7 @@ const Song = {
 		const tags = (r, k) => { const x = one && models[o].rows[k], t = []; if (x && x.pattern !== r.pattern && !models[o].empty(x.pattern)) t.push(`${short[o]} ${patName(x.pattern)}`); const silent = (i, y) => Array.from({ length: models[i].tracks }, (_, t1) => t1).filter(t1 => i ? Sixteen.muted(y, t1) : (y.mutes || []).includes(t1)).length, q = silent(U.mach, r) + (x ? silent(o, x) : 0); if (q) t.push(`${q} silent`); if (r.tempo) t.push(`${Math.round(r.tempo)} BPM`); return t.map(n => `<em>${n}</em>`).join(""); };
 		const li = (r, k) => `<div class="swrow" data-row="${k}" data-k="r${k}">${btn("rowDel", k, ico(K.bin), "del c", "Delete row " + (k + 1))}<div class="li${S().row === k ? " on" : ""}" data-row-now="${k}"${U.swiped === String(k) ? ' style="transform:translateX(-88px)"' : ""}>${btn("rowPlay", k, String(k + 1), "num", "Play from row " + (k + 1))}${btn("row", k, r.kind === "pattern" ? `${patName(r.pattern)}${this.bars(ds, r.pattern)}<span class="tg">${tags(r, k)}</span>` : `<u>${text(r)}</u><span class="tm">${r.kind === "loop" ? r.repeats ? "× " + r.repeats : "always" : ""}</span>`, "main", "Edit row " + (k + 1))}${r.kind === "pattern" ? btn("rowTimes", k, `<span data-times="${k}">${this.count(d, k)}</span>`, "tm", `How often row ${k + 1} plays`) : ""}</div></div>`;
 		const has = Array.from({ length: 128 }, (_, p) => p).filter(p => (this.both ? models : [d]).some(x => !x.empty(p))), list = has.length ? has : [d.pat];
-		return `<div class="rw r fix">${btn("songNew", "", ico(K.plus, 18) + "New song", "q")}${btn("sheet", "songs", ico(K.open, 18) + "Open", "q", "Open another song")}${btn("songName", "", ico(K.pen, 18) + "Name", "q", "Name this song")}</div>${this.both && !one ? seg("songOf", [[0, "Drum song"], [1, "Synth song"]], U.mach, "sm") : ""}<div class="fill scroll" data-k="rows"><div class="list rows">${rows.map(li).join("")}</div>${rows.length ? "" : `<p class="hint">A song plays your patterns one after the other. Tap them below in the order you want.</p>`}</div><p class="hint fix">Tap a pattern to add it</p><div class="hs row fix pats" data-k="pats">${list.map(p => btn("rowOf", p, patName(p) + this.bars(this.both ? models : [d], p), "pt16" + (p === d.now ? " on" : ""), `Add ${patName(p)} to the song`)).join("")}</div>`;
+		return `<div class="rw r fix">${btn("songNew", "", ico(K.plus, 18) + "New song", "q")}${btn("sheet", "songs", ico(K.open, 18) + "Open", "q", "Open another song")}${btn("songName", "", ico(K.pen, 18) + "Name", "q", "Name this song")}</div>${this.both && !one ? seg("songOf", [[0, "Drum song"], [1, "Synth song"]], U.mach, "sm") : ""}<div class="fill scroll" data-k="rows"><div class="list rows">${rows.map(li).join("")}</div>${rows.length ? "" : `<p class="hint">A song plays your patterns one after the other. Tap them below in the order you want, or tap New for an empty one with new sounds.</p>`}</div><p class="hint fix">Tap a pattern to add it</p><div class="hs row fix pats" data-k="pats">${btn("songPart", "", ico(K.plus, 20) + "<span>New</span>", "pt16 plus", "A new empty pattern as the next row")}${list.map(p => btn("rowOf", p, patName(p) + this.bars(this.both ? models : [d], p), "pt16" + (p === d.now ? " on" : ""), `Add ${patName(p)} to the song`)).join("")}</div>`;
 	},
 	/* the sheet of a row that both machines have */
 	sheet(k) {
@@ -210,7 +223,7 @@ const Song = {
 	const one = Object.fromEntries(["rowPlay", "rowUp", "rowDel", "rowPat", "rowKind", "rowPaste", "rowCopy", "songTo", "songClear", "songCopy", "songPaste", "songName"].map(n => [n, Acts[n]]));
 	const both = (name, run) => { Acts[name] = v => Song.one ? run(v) : one[name](v); };
 	Object.assign(Acts, {
-		songMode(v) { return Song.mode(v === "1"); }, songSame() { U.menu = false; paint(); return Song.same(); }, songOf(v) { if (+v !== U.mach) Tracks.choose(+v, U.ms[+v].tr).row = -1; U.swiped = ""; paint(); }, songNew() { return Song.fresh(); }, songGo() { return Song.go(); }, rowTimes(v) { S().row = +v; Acts.openVal(Song.one ? "z.stimes" : "z.rtimes"); }, rowMore() { U.rowMore = !U.rowMore; paint(); }, rowOf(v) { return Song.add(+v); }, rowAdd() { return Song.add(D().pat); }, rowWho(v) { U.rowWho = +v; paint(); },
+		songMode(v) { return Song.mode(v === "1"); }, songSame() { U.menu = false; paint(); return Song.same(); }, songOf(v) { if (+v !== U.mach) Tracks.choose(+v, U.ms[+v].tr).row = -1; U.swiped = ""; paint(); }, songNew() { return Song.fresh(); }, songPart() { return Song.part(); }, songGo() { return Song.go(); }, rowTimes(v) { S().row = +v; Acts.openVal(Song.one ? "z.stimes" : "z.rtimes"); }, rowMore() { U.rowMore = !U.rowMore; paint(); }, rowOf(v) { return Song.add(+v); }, rowAdd() { return Song.add(D().pat); }, rowWho(v) { U.rowWho = +v; paint(); },
 		songLoop() { U.menu = false; const d = D(), n = d.rows.length, l = d.rows[n - 1]; if (!n) { say("TAP A PATTERN FIRST"); return; } const off = l.kind === "loop", c = i => off ? { op: "rowDelete", i: n - 1 } : { op: "rowInsert", i: n, row: Song.blank(i, { kind: "loop", target: 0, repeats: 0 }) }; return (Song.one ? Song.write("LOOP", c) : mc().send({ ...c(U.mach), s: d.songSlot }).then(r => r.ok)).then(ok => { if (ok) say(off ? "THE SONG ENDS" : "THE SONG STARTS AGAIN AT ITS END"); paint(); }); },
 		rowMute2(v) { const [i, t] = v.split(".").map(Number), k = S().row, r = models[i].rows[k]; machines[i].send({ op: "rowSet", s: models[i].songSlot, i: k, row: i ? Sixteen.mute(r, t) : { ...r, mutes: r.mutes.includes(t) ? r.mutes.filter(x => x !== t) : [...r.mutes, t].sort((a, b) => a - b) } }).then(paint); }
 	});

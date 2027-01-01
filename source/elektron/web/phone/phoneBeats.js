@@ -13,7 +13,11 @@ const Beats = {
 		for (let n = 0; n < 300 && !who.every(all); n++) { if (!n) say("READING THE PATTERNS", true); await new Promise(r => setTimeout(r, 100)); }
 		return who.every(all);
 	},
-	freePattern(who, from) { return Array.from({ length: 127 }, (_, i) => (from + 1 + i) % 128).find(p => who.every(i => models[i].empty(p) && models[i].queued !== p)) ?? null; },
+	/* empty, and not a place that a song already plays: what is made in it would come up there too */
+	freePattern(who, from) {
+		const sung = new Set(who.flatMap(i => Object.keys(models[i].d.songs).flatMap(n => (Song.rows(i, +n) || []).filter(r => r.kind === "pattern").map(r => r.pattern))));
+		return Array.from({ length: 127 }, (_, i) => (from + 1 + i) % 128).find(p => !sung.has(p) && who.every(i => models[i].empty(p) && models[i].queued !== p)) ?? null;
+	},
 	/* the first kit with no machine in it that no beat uses; its name doesn't count (free kits have odd ones). A beat is one on both
 	   machines: steps on the other one alone keep this one's kit too */
 	freeKit(i) {
@@ -61,7 +65,7 @@ const Beats = {
 			const k = s.who.map(i => models[i].kitOf(s.p));
 			await this.landed(s.who, s.p, k);
 			this.bank(-1);
-			if (await Sync.pattern(s.p, true, s.name === "NEW BEAT")) await this.arrive(s.who, s.p, k);
+			if (await Sync.pattern(s.p, true, s.name !== "COPY")) await this.arrive(s.who, s.p, k);
 			paint(); say(`${s.name} AGAIN: ${patName(s.p)}`);
 		})().finally(() => { this.backing = false; });
 		return true;
@@ -82,7 +86,7 @@ const Beats = {
 		/* with extended patterns off a pattern brings no kit: the one from before again, the new beat's is empty in a moment */
 		await Promise.all(s.who.map((i, j) => s.kits && s.kits[j] !== models[i].kit && models[i].kitOf(s.p) === models[i].kit ? machines[i].send(i ? { op: "loadKit", k: s.kits[j], force: true } : { op: "kitLoad", k: s.kits[j], force: true }) : null));
 		const r = await Promise.all(s.who.map(i => machines[i].send({ op: "undo" })));
-		await this.counted(s, 1);
+		await this.counted(s, 1); await Song.to(s, 0);
 		this.bank(-1); paint();
 		if (r.every(x => x.ok)) this.gone.push(s);
 		if (r.every(x => x.ok)) say(`${s.name} UNDONE. BACK TO ${patName(s.from)}`);
@@ -101,7 +105,8 @@ const Beats = {
 		if (!l.some(i => models[i].songMode)) { await Sync.unchain(l); return true; }
 		say("SONG MODE IS ON. TURN IT OFF FIRST"); return false;
 	},
-	async fresh() {
+	/* part: {name, add(p, who, g), text(p), songs}: it also becomes a row of the song, in the same undo step (Song.fresh, Song.part) */
+	async fresh(part) {
 		if (this.busy) return;
 		this.busy = true;
 		try {
@@ -125,9 +130,11 @@ const Beats = {
 				const r = await this.sound(j, set);
 				return r.ok && (await m.send({ op: "patternKit", p, v: k[j], g: g[j] })).ok;
 			}));
+			if (part && ok.every(Boolean)) ok.push(await part.add(p, who, g));
 			this.now.set = set;
 			if (!ok.every(Boolean)) { ds.forEach(d => { d.picked = null; }); this.now = null; return; }
-			this.done("NEW BEAT", from, p, who, g, fromKit);
+			this.done(part ? part.name : "NEW BEAT", from, p, who, g, fromKit);
+			if (part && part.songs) this.steps[this.steps.length - 1].songs = part.songs;
 			await this.landed(who, p, k);
 			/* while something plays it starts now: steps tapped before the old pattern ends would go into that one */
 			const there = await Sync.pattern(p, true, true);
@@ -137,7 +144,7 @@ const Beats = {
 			if (D().now !== p) return;
 			U.top = "seq"; Tracks.settle(); go("", { view: "steps", at: -1, note: null, hold: -1, bank: p >> 4, bar: 0 });
 			if (set >= 0) { U.sheet = "beat"; paint(); this.hear(); }
-			say(poor.length ? `${patName(p)} SHARES ${patName(from)}'S SOUNDS: NO FREE KIT` : `NEW BEAT IN ${patName(p)}`);
+			say(poor.length ? `${patName(p)} SHARES ${patName(from)}'S SOUNDS: NO FREE KIT` : part ? part.text(p) : `NEW BEAT IN ${patName(p)}`);
 		} finally { this.busy = false; }
 	},
 	/* the kit and the pattern are in the machines: one that takes an edit still takes no key */
