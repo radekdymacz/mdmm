@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <utility>
 
 namespace mdmmWeb
 {
@@ -37,6 +38,8 @@ namespace mdmmWeb
 					Reader r(data, size);
 					elektronData::AuditionClip clip;
 					clip.rate = r.get<uint32_t>();
+					if(const auto from = r.get<uint32_t>(), to = r.get<uint32_t>(); from < to)
+						clip.loop = {from, to};
 					if(const size_t n = r.left() / 2; clip.rate && n)
 					{
 						auto pcm = std::make_shared<std::vector<int16_t>>(n);
@@ -102,7 +105,7 @@ namespace mdmmWeb
 				for(size_t c = 0; c < g_outputs; ++c)
 					out[c] = _out[c] ? _out[c] + done : nullptr;
 				m_machine.render(_in ? in.data() : nullptr, out.data(), _frames - done);
-				m_audition.mix(_out[0], _out[1], _frames, M::g_sampleRate);
+				m_audition.mix(_out[0], _out[1], _frames, M::g_sampleRate, 0.3f);	// as loud as a track with VOL and LEV at 127 plays it
 				for(size_t c = 0; c < g_outputs; ++c)
 				{
 					float peak = m_facts.peak[c], energy = m_facts.energy[c], gain = m_gainNow;
@@ -249,9 +252,10 @@ namespace mdmmWeb
 				m_facts.songMode = s.songMode;
 				m_facts.recording = s.recording;
 				m_facts.knobPage = s.knobPage;
+				m_machine.readRam();
 				if(const auto bank = m_machine.samples(); bank && bank != m_samples)
 				{
-					m_samples = bank;
+					const auto before = std::exchange(m_samples, bank);
 					Writer w(toDesk::Samples);
 					w.put(bank->signature).put(bank->ramReadable).text(bank->ramReason);
 					for(const auto* slots : {&bank->rom, &bank->ram})
@@ -259,8 +263,14 @@ namespace mdmmWeb
 						w.put(static_cast<uint32_t>(slots->size()));
 						for(const auto& slot : *slots)
 						{
-							w.put(slot.slot).put(slot.empty).put(slot.length).put(slot.rate).text(slot.name);
+							// samples the desk has already don't go again
+							const auto& was = !before ? nullptr : slots == &bank->rom ? &before->rom : &before->ram;
+							const auto at = static_cast<size_t>(&slot - slots->data());
+							const bool same = was && at < was->size() && slot.pcm && (*was)[at].pcm == slot.pcm;
+							w.put(slot.slot).put(same).put(slot.empty).put(slot.length).put(slot.rate).text(slot.name);
 							w.put(slot.loop ? slot.loop->first : ~uint32_t{0}).put(slot.loop ? slot.loop->second : 0);
+							if(same)
+								continue;
 							w.put(static_cast<uint32_t>(slot.peaks.size())).bytes(slot.peaks.data(), slot.peaks.size());
 							const uint32_t n = slot.pcm ? static_cast<uint32_t>(slot.pcm->size()) : 0;
 							w.put(n).bytes(n ? slot.pcm->data() : nullptr, n * sizeof(int16_t));

@@ -68,7 +68,7 @@ Bridge.onMessage(m => {
 		if (!Base || !sameValue(beyondStatus(Base), beyondStatus(next))) { scheduleRender(); break; }
 		Base = next;
 		V = Object.assign({}, V, Object.fromEntries(STATUS.map(k => [k, next[k]])));
-		$("#undo").disabled = !V.canUndo; $("#redo").disabled = !V.canRedo; syncUndoCounts(); syncTx();
+		syncUndoCounts(); syncTx();
 		break;
 	}
 	case "telemetry": onTelemetry(m); break;

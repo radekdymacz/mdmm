@@ -192,8 +192,8 @@ const Tips = (() => {
 		const M = 8, r = el.getBoundingClientRect(), z = scale(), w = tip.offsetWidth * z.k, h = tip.offsetHeight * z.k, lcd = el.closest(".lcdpanel")?.getBoundingClientRect();
 		const put = (top, left) => { tip.style.top = Math.round(top / z.k) + "px"; tip.style.left = Math.round(left / z.k) + "px"; };
 		const large = !lcd && (r.width > 320 || r.height > 90), top = large ? y - 6 : r.top, under = (large ? y + 12 : (lcd || r).bottom) + M;
-		/* a heading's stands over it, and one in a narrow block (data-tips="beside") next to the block: neither covers the controls below */
-		const block = el.closest('[data-tips="beside"]')?.getBoundingClientRect(), over = !!el.closest("header,h2,h3,h4") && r.top - M - h >= M;
+		/* a heading's stands over it (data-tips="over": other blocks' too), and one in a narrow block (data-tips="beside") next to the block: neither covers the controls below */
+		const block = el.closest('[data-tips="beside"]')?.getBoundingClientRect(), over = !!el.closest('header,h2,h3,h4,[data-tips="over"]') && r.top - M - h >= M;
 		if (block) { put(Math.max(M, Math.min(z.h - h - M, r.top + r.height / 2 - h / 2)), Math.min(z.w - w - M, block.right + M)); return; }
 		put(over ? r.top - M - h : under + h + M <= z.h ? under : Math.max(M, top - M - h), Math.max(M, Math.min(z.w - w - M, (large ? x : r.left + r.width / 2) - w / 2)));
 	}

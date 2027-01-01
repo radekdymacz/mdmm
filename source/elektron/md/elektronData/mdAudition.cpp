@@ -1,6 +1,7 @@
 #include "mdAudition.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace elektronData
 {
@@ -46,16 +47,20 @@ namespace elektronData
 			return false;
 		const auto& pcm = *clip.pcm;
 		const size_t n = pcm.size();
+		const bool loops = clip.loop && clip.loop->first < clip.loop->second && clip.loop->second <= n;
+		const double from = loops ? clip.loop->first : 0, to = loops ? clip.loop->second : 0;
 		const double step = clip.rate / _outRate;
 		constexpr float scale = 1.0f / 32768.0f;
 		for(size_t f = 0; f < _frames; ++f)
 		{
-			const double position = static_cast<double>(_v.frame) * step;
+			double position = static_cast<double>(_v.frame) * step;
+			if(loops && position >= to)
+				position = from + std::fmod(position - from, to - from);
 			const auto i = static_cast<size_t>(position);
 			if(i >= n || (_fading && !_v.fade))
 				return false;
 			const float frac = static_cast<float>(position - static_cast<double>(i));
-			const float s0 = pcm[i], s1 = i + 1 < n ? pcm[i + 1] : s0;
+			const float s0 = pcm[i], s1 = loops && i + 1 == clip.loop->second ? pcm[clip.loop->first] : i + 1 < n ? pcm[i + 1] : s0;
 			float v = (s0 + (s1 - s0) * frac) * scale * _gain;
 			if(_fading)
 				v *= static_cast<float>(_v.fade--) / g_fadeFrames;
@@ -65,7 +70,7 @@ namespace elektronData
 				_right[f] += v;
 			++_v.frame;
 		}
-		return static_cast<size_t>(static_cast<double>(_v.frame) * step) < n;
+		return loops || static_cast<size_t>(static_cast<double>(_v.frame) * step) < n;
 	}
 
 	void AuditionMixer::mix(float* _left, float* _right, const size_t _frames, const double _outRate, const float _gain)

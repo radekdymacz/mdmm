@@ -214,6 +214,9 @@ namespace fna
             raw.limitFrames = p.recordFrames;
             r.rec.setRaw(raw);
             if(machineChanged) r.rec.init();
+            const size_t k = j < m_takes.size() ? j : 0;
+            m_takeBefore[k] = m_bank->ram(j)->length;
+            ++m_takes[k];
             r.rec.setRingStart(0x100);
             r.rec.trigger(r.target, 0, 0x100);
             m_bank->commitRecording(j, r.target);
@@ -244,6 +247,10 @@ namespace fna
             m_bank->commitRecording(r.buffer, r.target);
             return ok;
         }
+        // How often a recording was started in buffer j: two takes of one length are told apart by it.
+        [[nodiscard]] uint32_t takes(const uint32_t j) const { return m_takes[j < m_takes.size() ? j : 0]; }
+        // The length of the recording the newest one writes over: what the new one has not reached of it is still in the buffer.
+        [[nodiscard]] int64_t takeBefore(const uint32_t j) const { return m_takeBefore[j < m_takeBefore.size() ? j : 0]; }
         [[nodiscard]] size_t recorderCount() const { return m_recorders.size(); }
         [[nodiscard]] bool recorderActive(const size_t track) const { return track < m_recorders.size() && m_recorders[track].active; }
         void stopRecorder(const size_t track) { if(track < m_recorders.size()) m_recorders[track].active = false; }
@@ -253,6 +260,8 @@ namespace fna
     private:
         std::shared_ptr<MdSampleBank> m_bank = std::make_shared<MdSampleBank>();   // shared by copies of the engine (a session swap)
         TableSource m_source = defaultTableSource();
+        std::array<uint32_t, 16> m_takes{};
+        std::array<int64_t, 16> m_takeBefore{};
         bool m_allocateOnTrigger = true;
         bool m_provisionOnSelect = false;
         bool m_hostOwnsBank = false;

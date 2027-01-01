@@ -376,7 +376,8 @@ namespace elektronData
 		return b;
 	}
 
-	std::optional<MdSdsDump> mdSdsDump(const uint8_t _slot, const std::vector<int16_t>& _samples, const uint32_t _rate, const std::string& _name)
+	std::optional<MdSdsDump> mdSdsDump(const uint8_t _slot, const std::vector<int16_t>& _samples, const uint32_t _rate, const std::string& _name,
+		const std::optional<std::pair<uint32_t, uint32_t>>& _loop)
 	{
 		if(_slot >= g_mdRomSlots || _samples.empty() || _samples.size() > 0x1fffff || !_rate)
 			return std::nullopt;
@@ -395,9 +396,10 @@ namespace elektronData
 		d.header = {0xf0, 0x7e, 0x00, 0x01, _slot, 0x00, 16};
 		put21(period);
 		put21(words);
-		put21(0);
-		put21(words - 1);
-		d.header.push_back(0x7f);	// no loop
+		const bool loops = _loop && _loop->first < _loop->second && _loop->second <= words;
+		put21(loops ? _loop->first : 0);
+		put21(loops ? _loop->second - 1 : words - 1);
+		d.header.push_back(loops ? 0x00 : 0x7f);	// forward, or no loop
 		d.header.push_back(0xf7);
 		constexpr size_t perPacket = 40;	// 120 bytes, 3 a 16-bit sample
 		for(size_t first = 0, n = 0; first < _samples.size(); first += perPacket, ++n)
@@ -501,6 +503,7 @@ namespace elektronData
 			uint32_t channels = 0, rate = 0, bits = 0, format = 0;
 			const uint8_t* data = nullptr;
 			size_t dataSize = 0;
+			AudioClip c;
 			for(size_t o = 12; o + 8 <= _b.size();)
 			{
 				const auto id = std::string(reinterpret_cast<const char*>(&_b[o]), 4);
@@ -521,6 +524,12 @@ namespace elektronData
 					data = &_b[body];
 					dataSize = avail;
 				}
+				else if(id == "mdmm" && avail >= 8)
+				{
+					c.own = true;
+					if(const auto from = le32(&_b[body]), to = le32(&_b[body + 4]); from < to)
+						c.loop = {from, to};
+				}
 				o = body + size + (size & 1);
 			}
 			if(!format || !data)
@@ -533,7 +542,6 @@ namespace elektronData
 				_error = "This WAV file is compressed (format " + std::to_string(format) + "); save it as PCM.";
 				return std::nullopt;
 			}
-			AudioClip c;
 			c.rate = rate;
 			if(!readFrames(c, data, dataSize, channels, bits, format == 3, true, true, _error))
 				return std::nullopt;
@@ -752,6 +760,13 @@ namespace elektronData
 			std::snprintf(t, sizeof(t), "Cut to %.2f s of %.2f s: the sample memory left.", _maxSamples / double(u.rate), mono.size() / double(u.rate));
 			u.notes.push_back(t);
 			mono.resize(_maxSamples);
+		}
+		if(_c.own && _c.channels.size() == 1 && mono.size() == frames)
+		{
+			for(const auto v : mono)
+				u.samples.push_back(static_cast<int16_t>(std::clamp(static_cast<int>(std::lround(v * 32768.0f)), -32768, 32767)));
+			u.loop = _c.loop;
+			return u;
 		}
 		bool clipped = false;
 		u.samples.reserve(mono.size());

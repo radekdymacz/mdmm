@@ -1,0 +1,253 @@
+/* The Sampler page of the browser version (mdmmSampler.js). Colours, fonts and keys are the editor's own (--key, --cream,
+   --lcd, --ink, --print, --rule); everything of it is under .smx.
+   One system of sizes:
+     across  sixteen columns beside the track list: display 8, values 4, library 4; the 48 slots on the first 12 (12 x 4),
+             a RAM recorder on 3. So every edge stands over another one.
+     down    a slot : the display : the field of slots = 1 : 1.6 : 4.2 (each about 1.6 or 2.6 times the one before).
+     gaps    4 in a group, 12 between blocks, 20 between areas.
+     type    18 the chosen sample, 14 names and values, 12 titles and keys, 11 numbers and facts.
+     colour  the display is filled: what you work on. Everything else is quiet; the chosen slot and track take its colour.
+   No row depends on what a slot holds, so nothing moves from slot to slot. */
+
+/* ---- the page ---- */
+.smx{--browse:clamp(304px,25%,480px);--g:4px;--hole:color-mix(in srgb,var(--plate2) 62%,var(--plate));flex:1 1 auto!important;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) var(--browse);gap:20px}
+.smx .mid{container-type:inline-size;min-width:0;min-height:0;display:flex;flex-direction:column}
+.smx .col12{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--g)}
+.smx button{font-family:var(--sans)}
+.smx .k{box-sizing:border-box;height:28px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:3px;background:var(--key);color:var(--keytext);font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 rgba(0,0,0,.35)}
+.smx .k:hover:not(:disabled){background:var(--key2)}
+.smx .k.cream,.smx .k[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+.smx .k.cream:hover:not(:disabled),.smx .k[aria-pressed=true]:hover:not(:disabled){background:var(--cream);filter:brightness(.95)}
+.smx .k:disabled{opacity:.42;cursor:default}
+.smx .k .lp{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ledoff)}
+.smx .k[aria-pressed=true] .lp,.smx .k.lit .lp{background:var(--led);box-shadow:0 0 6px 1px var(--led)}
+.smx .k svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.smx .k.ic{width:28px;padding:0}
+.smx :is(.k,.tile,.kd,.st2):focus-visible{outline:2px solid var(--led);outline-offset:1px}
+.smx :is(.list,input):focus-visible{outline:2px solid var(--led);outline-offset:-2px}
+
+/* ---- row 1: what is chosen, where it goes, the tools in the order of the other pages ---- */
+.smx .head{flex:none;min-width:0}
+.smx .who{box-sizing:border-box;grid-column:span 6;min-width:0;height:28px;display:flex;align-items:center;gap:10px;padding:0 10px 0 5px;border-radius:3px;background:var(--key);color:var(--keytext);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 rgba(0,0,0,.35)}
+.smx .who .code{flex:none;box-sizing:border-box;width:64px;text-align:center;padding:4px 0;border-radius:2px;background:var(--lcd);color:var(--ink);font:12px/1 var(--pix);text-transform:uppercase}
+.smx .who .nam{all:unset;flex:1 1 auto;min-width:48px;height:22px;display:flex;align-items:center;font:600 18px/1 var(--sans);letter-spacing:.05em;color:var(--keytext);cursor:text;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:2px}
+.smx .who button.nam:hover{box-shadow:0 1px 0 var(--keydim)}
+.smx .who .nam[disabled]{cursor:default;box-shadow:none}
+.smx .who input.nam{background:var(--lcd);color:var(--ink);padding:0 6px;font:600 15px/1 var(--mono);text-transform:uppercase;min-width:0;width:60px}
+.smx .who .fact{flex:none;font:400 11px/1 var(--mono);color:var(--keydim);white-space:nowrap}
+.smx .onto{grid-column:span 2;min-width:0;padding:0 4px;overflow:hidden}
+.smx .onto:disabled{opacity:1;background:var(--key);color:var(--keytext)}
+.smx .grow{flex:1 1 0;min-width:0}
+.smx .tools{grid-column:span 4;display:flex;gap:2px;justify-content:flex-end}
+
+/* ---- row 2: the chosen sample: its display, and the eight values in pairs beside it ---- */
+.smx .panel{flex:1 1 0;min-height:112px;max-height:208px;margin-top:12px}
+.smx .big{position:relative;grid-column:span 8;min-height:0}
+.smx .big canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:4px;background:var(--lcd);display:block;touch-action:none;cursor:pointer}
+.smx .big canvas.grab{cursor:ew-resize}
+/* an empty slot: the display is off */
+.smx .big.off canvas{background:var(--key)}
+.smx .aud{all:unset;box-sizing:border-box;position:absolute;top:8px;right:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;width:64px;height:22px;border-radius:2px;font:12px/1 var(--pix);text-transform:uppercase;color:var(--ink);background:var(--lcd);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 60%,transparent)}
+.smx .aud svg{width:8px;height:8px;fill:currentColor}
+.smx .aud:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 15%,var(--lcd))}
+.smx .aud[aria-pressed=true]{background:var(--ink);color:var(--lcd)}
+.smx .aud:disabled{opacity:.35;cursor:default}
+.smx .aud:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.smx .big.over::after,.smx .tile.over::after{content:"";position:absolute;inset:0;border-radius:4px;box-shadow:inset 0 0 0 3px var(--cream);pointer-events:none}
+.smx .how{position:absolute;left:0;right:0;top:calc(50% + 12px);display:flex;justify-content:center;gap:6px;pointer-events:none}
+.smx .how[hidden]{display:none}
+.smx .how .aud{position:static;width:auto;padding:0 12px;height:26px;pointer-events:auto}
+
+/* the values: the editor's own boxes (.pc), four rows of two */
+.smx .vals{grid-column:span 4;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:var(--g)}
+.smx .vals .pc{height:auto;min-height:0}
+.smx .vals .pc>span{letter-spacing:.08em;text-transform:uppercase}
+.smx .vals .pc.hot:not(.idle){background-color:var(--key2)}
+.smx :is(.vals,.vals8) .pc.idle{pointer-events:none;background:var(--hole);box-shadow:none;background-image:none}
+.smx :is(.vals,.vals8) .pc.idle>*{opacity:.55;color:var(--print3)}
+.smx :is(.vals,.vals8) .pc.idle::after{display:none}
+
+/* ---- row 3: the slots' title and the memory ---- */
+.smx .shead{flex:none;height:34px;margin-top:20px;border-top:1px solid var(--rule);display:flex;align-items:center;gap:10px;min-width:0;box-sizing:border-box}
+.smx h3{margin:0;font:600 12px/14px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--print);white-space:nowrap}
+.smx .dim{font:400 11px/14px var(--mono);color:var(--print3);white-space:nowrap}
+
+/* ---- row 4: the 48 slots, four rows of twelve: 1 to 24 for hits, 25 to 48 for loops ---- */
+.smx .tiles{flex:2.618 1 0;min-height:236px;max-height:calc(41.67cqw - 6px);grid-template-rows:repeat(4,minmax(0,1fr))}
+.smx .tile{all:unset;box-sizing:border-box;position:relative;min-width:0;min-height:0;display:grid;grid-template-rows:14px minmax(0,1fr) 15px;padding:3px 5px 3px;border-radius:3px;background:var(--key);color:var(--keytext);cursor:pointer;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 rgba(0,0,0,.35);user-select:none;-webkit-user-select:none}
+.smx .tile:hover{background:var(--key2)}
+.smx .tile .no{display:flex;align-items:center;justify-content:space-between;font:500 11px/14px var(--mono);color:var(--keydim)}
+.smx .tile .no i{width:6px;height:6px;border-radius:50%;background:transparent}
+.smx .tile.kit .no i{background:var(--led);box-shadow:0 0 5px 1px var(--led)}
+.smx .tile canvas{display:block;box-sizing:border-box;width:100%;height:max(72%,min(100%,24px));min-height:0;align-self:center}
+.smx .tile b{display:block;font:500 12px/15px var(--mono);letter-spacing:0;white-space:nowrap;overflow:hidden;text-align:left}
+.smx .tile.empty{background:var(--hole);box-shadow:none;color:var(--print3)}
+.smx .tile.empty:hover{background:var(--plate3)}
+.smx .tile.empty .no{color:var(--print3)}
+.smx .tile.on{background:var(--lcd);color:var(--ink);box-shadow:none}
+.smx .tile.on .no{color:var(--ink)}
+.smx .tile.on.kit .no i{background:var(--ink);box-shadow:none}
+.smx .tile.on.empty{background:var(--hole);color:var(--print);box-shadow:inset 0 0 0 2px var(--lcd)}
+.smx .tile.on.empty .no{color:var(--print)}
+.smx .tile .ld{position:absolute;left:0;bottom:0;height:3px;background:var(--led)}
+
+/* ---- row 5: the four RAM recorders ---- */
+.smx .rams{flex:none;height:30px;margin-top:12px}
+.smx .rams .tile{grid-column:span 3}
+.smx .tile.ram{display:flex;align-items:center;gap:8px;padding:0 10px 2px}
+.smx .tile.ram b{flex:none;font:600 12px/1 var(--sans);letter-spacing:.1em}
+.smx .tile.ram .lp{flex:none;width:7px;height:7px;border-radius:50%;background:var(--ledoff)}
+.smx .tile.ram.live .lp{background:var(--led);box-shadow:0 0 6px 1px var(--led)}
+.smx .tile.ram canvas{flex:1 1 0;min-width:0;height:22px}
+.smx .tile.ram small{flex:none;font:500 12px/1 var(--sans);color:var(--keydim)}
+.smx .tile.ram.empty small{color:var(--print3)}
+.smx .tile.ram.on small{color:var(--ink)}
+.smx .tile.ram.on.empty small{color:var(--print2)}
+
+/* ---- the right side: where sounds come from ---- */
+.smx .brw{min-width:0;min-height:0;display:grid;grid-template-rows:28px minmax(0,1fr)}
+.smx .ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.smx .ptabs .k{letter-spacing:.12em;padding:0 6px}
+.smx .pbody{min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;padding-top:12px}
+.smx .part{min-height:0;display:grid}
+.smx .part[hidden],.smx .pfoot[hidden]{display:none}
+.smx #p-lib{grid-template-rows:30px 26px minmax(0,1fr);row-gap:6px}
+.smx .find{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:4px}
+.smx .find .k{height:30px;width:30px}
+.smx .from{display:grid;grid-template-columns:.62fr 1.2fr 1.1fr 1.1fr .5fr;gap:2px}
+.smx .from .k{height:26px;padding:0 2px;font-size:11px;letter-spacing:.06em;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35)}
+.smx .cols{min-height:0;display:grid;grid-template-columns:minmax(84px,.3fr) minmax(0,1fr);gap:8px;padding-top:2px}
+.smx .kinds{min-height:0;display:grid;grid-auto-rows:minmax(19px,29px);align-content:start;gap:1px;height:100%}
+.smx .kd{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;min-width:0;padding:0 6px;border-radius:3px;color:var(--print2);font:500 14px/1 var(--sans);letter-spacing:.02em;cursor:pointer;white-space:nowrap}
+.smx .kd svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.smx .kd:hover{background:var(--plate3)}
+.smx .kd[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+.smx .findbox{position:relative}
+.smx .findbox svg{position:absolute;left:8px;top:7px;width:16px;height:16px;fill:none;stroke:var(--keydim);stroke-width:1.6;stroke-linecap:round;pointer-events:none}
+.smx .findbox input{box-sizing:border-box;width:100%;height:30px;padding:0 44px 0 31px;border:0;border-radius:3px;background:var(--key);color:var(--keytext);font:500 14px/1 var(--sans);letter-spacing:.02em;appearance:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.5)}
+.smx .findbox input::placeholder{color:var(--keydim);opacity:1}
+.smx .findbox input::-webkit-search-cancel-button{display:none}
+.smx .findbox small{position:absolute;right:9px;top:0;line-height:30px;font:400 11px/30px var(--mono);color:var(--keydim);pointer-events:none}
+.smx .list{container-type:inline-size;position:relative;min-height:0;overflow-y:auto;overflow-x:hidden;border-radius:4px;background:var(--plate2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rule) 55%,transparent);scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.smx .list .pad{position:relative}
+.smx .list .grp{position:absolute;left:0;right:0;height:26px;box-sizing:border-box;display:flex;align-items:flex-end;padding:0 10px 5px;font:600 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--print3)}
+.smx .lr{all:unset;box-sizing:border-box;position:absolute;left:0;right:0;height:26px;display:grid;grid-template-columns:16px minmax(0,1fr) 15px 46px 32px 20px;align-items:center;gap:7px;padding:0 6px 0 9px;color:var(--print);cursor:pointer;user-select:none;-webkit-user-select:none}
+.smx .lr .kic{display:grid}
+.smx .lr .kic svg{width:16px;height:16px;fill:none;stroke:var(--print3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.smx .lr b{font:500 14px/1.2 var(--sans);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.smx .lr .wv{width:46px;height:18px;fill:var(--lcd);opacity:.6}
+.smx .lr .star{all:unset;width:20px;height:22px;display:grid;place-items:center;color:var(--print3);opacity:0;cursor:pointer}
+.smx .lr .star svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round}
+.smx .lr:hover .star,.smx .lr .star[aria-pressed=true]{opacity:1}
+.smx .lr .star[aria-pressed=true] svg{fill:var(--lcd);stroke:var(--lcd)}
+.smx .lr em{font:400 11px/1 var(--mono);color:var(--print3)}
+.smx .lr small{pointer-events:none;font:400 11px/1 var(--mono);color:var(--print3);text-align:right}
+.smx .lr:hover{background:var(--plate3)}
+.smx .lr[aria-selected=true]{background:var(--cream);color:var(--creamtext)}
+.smx .lr[aria-selected=true] :is(small,em,.star){color:var(--creamtext)}
+.smx .lr[aria-selected=true] .kic svg{stroke:var(--creamtext)}
+.smx .lr[aria-selected=true] .wv{fill:#b9402a;opacity:1}
+.smx .lr[aria-selected=true] .star{opacity:1}
+.smx .lr[aria-selected=true] .star[aria-pressed=true] svg{fill:#b9402a;stroke:#b9402a}
+.smx .list .grp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a narrow list keeps the names whole: first the small wave gets shorter, then it goes and the star takes the length's place */
+@container (max-width:296px){.smx .lr{grid-template-columns:16px minmax(0,1fr) 15px 24px 30px 20px;gap:6px}.smx .lr .wv{width:24px}}
+@container (max-width:250px){.smx .lr{grid-template-columns:16px minmax(0,1fr) 15px 36px;gap:5px;padding:0 6px 0 8px}.smx .lr .wv{display:none}.smx .lr :is(small,.star){grid-area:1/4;justify-self:end}.smx .lr:is(:hover,[aria-selected=true],:has(.star[aria-pressed=true])) small{opacity:0}}
+.smx .nolist{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:0 20px;text-align:center;color:var(--print2);font:500 14px/1.35 var(--sans)}
+
+/* ---- the foot of the library and the recorder: the sound you hear, and where it goes ---- */
+.smx .pfoot{display:grid;grid-template-rows:64px 30px;gap:6px;padding-top:8px}
+.smx .pv{position:relative;min-width:0;border-radius:4px;overflow:hidden;background:var(--key);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.smx .pv.lit{background:var(--lcd)}
+.smx .pv canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+.smx .pv .aud{top:5px;right:5px;height:20px}
+.smx :is(.big.off,.pv:not(.lit)) .aud{color:var(--keytext);background:var(--key2);box-shadow:none}
+.smx :is(.big.off,.pv:not(.lit)) .aud:hover:not(:disabled){background:color-mix(in srgb,var(--keytext) 22%,var(--key))}
+.smx .pv:not(.lit) .aud[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+.smx .tile.coming::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent 0 30%,var(--led) 50%,transparent 70%) 0 0/200% 100%;animation:coming 1s linear infinite}
+@keyframes coming{from{background-position:200% 0}to{background-position:0 0}}
+.smx .goes{display:grid;grid-template-columns:1.16fr 1fr 1.06fr 28px;gap:4px}
+.smx .goes .k{height:30px;padding:0 3px;gap:6px;letter-spacing:.05em}
+.smx .pvname{position:absolute;left:5px;top:4px;width:calc(100% - 84px);height:22px;box-sizing:border-box;border:0;border-radius:2px;padding:0 6px;background:var(--ink);color:var(--lcd);font:500 13px/1 var(--mono)}
+
+/* ---- RECORD ---- */
+.smx #p-rec{grid-template-rows:auto minmax(0,1fr);row-gap:10px}
+.smx .recbox{display:grid;gap:6px}
+.smx .recin{justify-content:flex-start;letter-spacing:.04em;text-transform:none;font-size:14px;font-weight:500}
+.smx .recin svg:last-child{margin-left:auto}
+.smx .lev{position:relative;height:10px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--ledoff) 0 5px,transparent 5px 7px);overflow:hidden}
+.smx .lev i{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(90deg,var(--led) 0 5px,transparent 5px 7px)}
+.smx .recgo{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:4px}
+.smx .recgo .k{height:44px;font-size:15px;letter-spacing:.12em;gap:10px}
+.smx .recgo .k .dot{width:14px;height:14px;border-radius:50%;background:var(--led)}
+.smx .recgo .k.going{background:var(--led);color:#fff}
+.smx .recgo .k.going .dot{background:#fff;border-radius:2px}
+.smx .recgo .tim{box-sizing:border-box;display:grid;place-content:center;justify-items:center;gap:3px;border-radius:3px;background:var(--lcd);color:var(--ink);font:16px/1 var(--pix)}
+.smx .recgo .tim small{font:10px/1 var(--pix);opacity:.75}
+
+/* ---- RAM ---- */
+.smx #p-ram{grid-template-rows:auto auto minmax(46px,90px) minmax(46px,90px);align-content:start;gap:12px;overflow-y:auto;scrollbar-width:none}
+.smx .sec{display:grid;gap:5px}
+.smx .sec.grow{grid-template-rows:16px minmax(26px,1fr);min-height:0}
+.smx .sec>header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0;padding:0;border:0;min-height:14px}
+.smx .srow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
+.smx .srow.w3{grid-template-columns:1fr 1fr 1.7fr}
+.smx .srow .k{padding:0 4px;gap:6px}
+.smx .sflow{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);align-items:center;gap:4px}
+.smx .sflow>svg{width:18px;height:14px;fill:none;stroke:var(--print3);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.smx .strk{display:grid;grid-template-columns:24px minmax(0,1fr) 24px;height:34px;border-radius:3px;background:var(--key);color:var(--keytext);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 rgba(0,0,0,.35);align-items:center;text-align:center;overflow:hidden}
+.smx .strk button{all:unset;height:100%;display:grid;place-items:center;cursor:pointer;color:var(--keydim)}
+.smx .strk button:hover{background:var(--key2);color:var(--keytext)}
+.smx .strk span{display:grid;gap:2px;font:600 13px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.smx .strk small{font:500 11px/1 var(--sans);letter-spacing:.04em;color:var(--keydim);text-transform:none}
+.smx .vals8{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.smx .vals8 .pc{height:30px;padding:0 6px}
+.smx .vals8 .pc span{font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.smx .vals8 .pc b{font-size:13px;white-space:nowrap}
+.smx.tight .vals8 .pc b{font-size:12px;letter-spacing:-.03em}
+.smx .vals8 .pc:has(.pu)>b{display:none}
+.smx .vals8 .pu{margin-left:auto;padding-left:4px;font:500 12px/1 var(--mono);color:var(--keytext);white-space:nowrap}
+.smx .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px}
+.smx .steps>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+.smx .pgs{margin-left:auto;display:flex;gap:2px}
+.smx .pgs button{all:unset;box-sizing:border-box;width:20px;height:16px;display:grid;place-items:center;border-radius:2px;font:500 11px/1 var(--mono);color:var(--print2);cursor:pointer}
+.smx .pgs button[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+.smx .pgs button:disabled{color:var(--print3);opacity:.55;cursor:default}
+.smx .st2{all:unset;box-sizing:border-box;position:relative;min-height:26px;border-radius:2px;background:var(--key);color:var(--keydim);display:grid;place-items:center;font:500 12px/1 var(--mono);cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 rgba(0,0,0,.35);user-select:none;-webkit-user-select:none;touch-action:none}
+.smx .st2:hover{background:var(--key2)}
+.smx .st2[aria-pressed=true]{background:var(--lcd);color:var(--ink);box-shadow:none}
+.smx .st2.now{outline:1px solid var(--led)}
+
+/* ---- the memory ---- */
+.smx .mem{flex:none;display:flex;align-items:center;gap:10px}
+.smx .mbar{position:relative;width:15cqw;height:6px;border-radius:2px;background:var(--plate2);box-shadow:inset 0 0 0 1px var(--rule);overflow:hidden}
+.smx .mbar i{position:absolute;top:0;bottom:0;left:0;background:var(--print3)}
+.smx .mbar .ramroom{left:auto;right:0;background:repeating-linear-gradient(90deg,var(--rule) 0 1px,transparent 1px 3px)}
+.smx .mbar .want{background:repeating-linear-gradient(110deg,var(--print) 0 2px,transparent 2px 5px);opacity:.85}
+.smx .mbar.over .want{background:var(--led);opacity:1}
+.smx .shead .k.ic{height:22px;width:28px}
+
+/* ---- the track list on this page: the tracks that play the chosen slot have an orange number; one that plays no sample is thin ---- */
+#rail .th.plays .n{background:var(--lcd);border-color:var(--lcd);color:var(--ink)}
+#rail .th.syn .nm b{color:var(--print3)}
+#rail .th.over{outline:2px solid var(--lcd);outline-offset:-2px}
+#rail .th .nm small{font:400 11px/1 var(--mono);color:var(--print3);align-self:center}
+
+/* ---- what the displays say ---- */
+.smx .saying{position:absolute;left:10px;top:8px;max-width:calc(100% - 92px);height:22px;font:10px/22px var(--pix);text-transform:uppercase;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.smx .big.off .saying{color:var(--keytext)}
+.smx .pvsay{position:absolute;left:8px;top:5px;max-width:calc(100% - 84px);height:20px;font:10px/20px var(--pix);text-transform:uppercase;color:var(--lcd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.smx .pv.lit .pvsay{color:var(--ink)}
+.smx .namebox{min-width:0;flex:0 1 auto;display:flex}
+.smx .who .nam.none{color:var(--keydim);font-weight:500}
+.smx .mbar[hidden]{display:none}
+.smx .recsay{margin:0;min-height:30px;font:500 12px/15px var(--sans);color:var(--print2)}
+.smx .recsay.bad{color:var(--led)}
+.smx .strk.still{display:grid;grid-template-columns:minmax(0,1fr)}
+.smx .wavebox{margin:0;height:auto;width:auto}
+.smx .st2 .cpn{font:500 12px/1 var(--mono)}
+.smx .st2 .cpfx{position:absolute;left:0;right:0;bottom:2px;text-align:center;font:500 7px/1 var(--mono);overflow:hidden;white-space:nowrap}
+.smx .st2.past{opacity:.45}
+.smx .steps .st2:disabled{opacity:.5;cursor:default}
+.ghost{position:fixed;z-index:50;pointer-events:none;padding:6px 10px;border-radius:3px;background:var(--cream);color:var(--creamtext);font:600 13px/1 var(--sans);letter-spacing:.04em;box-shadow:0 6px 16px rgba(0,0,0,.4);transform:translate(12px,8px)}
+.smx :is(.pvname,.find input)::selection{background:var(--lcd);color:var(--ink)}

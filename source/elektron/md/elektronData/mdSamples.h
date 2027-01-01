@@ -152,7 +152,8 @@ namespace elektronData
 		std::vector<std::vector<uint8_t>> packets;
 		std::vector<uint8_t> bytes() const;		// all of it, in order (as a .syx would hold it)
 	};
-	std::optional<MdSdsDump> mdSdsDump(uint8_t _slot, const std::vector<int16_t>& _samples, uint32_t _rate, const std::string& _name);
+	std::optional<MdSdsDump> mdSdsDump(uint8_t _slot, const std::vector<int16_t>& _samples, uint32_t _rate, const std::string& _name,
+		const std::optional<std::pair<uint32_t, uint32_t>>& _loop = std::nullopt);	// _loop: from where to where (not with it)
 
 	// An SDS handshake reply: F0 7E dd (7F ACK | 7E NAK | 7C WAIT | 7D CANCEL) pp F7.
 	enum class SdsReply : uint8_t { Ack, Nak, Wait, Cancel };
@@ -163,6 +164,9 @@ namespace elektronData
 	{
 		uint32_t rate = 0;
 		std::vector<std::vector<float>> channels;
+		// A slot's own samples, as the browser version's Undo puts them back (a WAV with an "mdmm" chunk): 16 bits that stay what they are.
+		bool own = false;
+		std::optional<std::pair<uint32_t, uint32_t>> loop;
 		size_t frames() const { return channels.empty() ? 0 : channels.front().size(); }
 	};
 	// WAV (PCM 8/16/24/32, float 32/64, extensible) and AIFF / AIFC (PCM, sowt, fl32). _error says why not.
@@ -179,6 +183,7 @@ namespace elektronData
 		uint32_t rate = 0;
 		std::string name;					// 4 characters from the file name
 		std::vector<std::string> notes;		// what was changed, in plain words
+		std::optional<std::pair<uint32_t, uint32_t>> loop;		// from where to where (not with it) it goes on sounding
 	};
 	constexpr uint32_t g_mdSampleMaxRate = 44100;
 	std::optional<MdSampleUpload> prepareMdSample(const AudioClip& _clip, const std::string& _fileName, uint32_t _maxSamples,
