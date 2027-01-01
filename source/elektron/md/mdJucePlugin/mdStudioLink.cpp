@@ -169,8 +169,12 @@ namespace mdJucePlugin
 		if(states.empty())
 			return false;
 		editFlow::panelOut(states.size());
-		// Held 40 ms each in machine time (the audio thread sends them).
-		return m_processor.sendDeskCommands(md::DeskDevice::panelSequenceCommands(states, md::g_samplerate * 40 / 1000), states.size());
+		// Each held for a moment of machine time (the audio thread sends them).
+		std::vector<synthLib::DeviceCommand> commands;
+		for(size_t i = 0; i < states.size(); ++i)
+			for(const auto& c : md::DeskDevice::panelSequenceCommands({states[i]}, md::g_samplerate * md::panelKeyHoldMs(_key == "recordPlay", i) / 1000))
+				commands.push_back(c);
+		return m_processor.sendDeskCommands(commands, states.size());
 	}
 
 	bool StudioLink::pressPlusDriveKey(const std::string& _key)

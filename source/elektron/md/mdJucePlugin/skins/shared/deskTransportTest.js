@@ -64,7 +64,12 @@ check(byId(m, "play").enabled === false && byId(m, "pause").enabled === false, "
 	DeskClick.key(); check(go({ op: "stop" }) === "stop" && !DeskClick.armed, "STOP: given up");
 	DeskClick.key(); check(go({ op: "play" }) === "record", "PLAY while it waits: the recording starts without a hit");
 	f.playing = true; check(!DeskClick.key(), "while it plays RECORD records at once"); f.playing = false;
-	DeskClick.set("first", false); DeskClick.set("click", true); out.length = 0;
+	DeskClick.set("first", false);
+	{ const perf = globalThis.performance; let t = 1e6; Object.defineProperty(globalThis, "performance", { value: { now: () => t }, configurable: true });
+		f.rec = false; go({ op: "record" }); t += 3400; check(!DeskClick.justRec(), "3.4 s after RECORD, the machine does not run yet: PLAY plays");
+		f.rec = true; DeskClick.even(); check(DeskClick.justRec(), "it runs now: PLAY right after it leaves the recording alone"); t += 1100; DeskClick.even(); check(!DeskClick.justRec(), "a second later PLAY stops it");
+		f.rec = false; DeskClick.before({ op: "stop" }); Object.defineProperty(globalThis, "performance", { value: perf, configurable: true }); }
+	DeskClick.set("click", true); out.length = 0;
 	f.ready = false; DeskClick.even(); f.ready = true; DeskClick.even();
 	check(out.splice(0).length === 1, "a machine that starts again is told again");
 	DeskClick.set("click", false); DeskClick.set("count", false);

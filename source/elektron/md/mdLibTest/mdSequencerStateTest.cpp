@@ -58,6 +58,8 @@ int main()
 	const auto rp = md::panelKeySequence(md::MachineModel::Machinedrum, "recordPlay");
 	check(rp.size() == 4 && rp[0].mask == 0x02 && rp[1].mask == 0x06 && rp[2].mask == 0x02 && rp[3].mask == 0,
 		"recordPlay holds RECORD, presses PLAY, releases both");
+	check(md::panelKeyHoldMs(true, 0) == 40 && md::panelKeyHoldMs(true, 1) + md::panelKeyHoldMs(true, 2) + md::panelKeyHoldMs(true, 3) < 40
+		&& md::panelKeyHoldMs(false, 1) == 40, "a key behind recordPlay comes within a third of a step at 120 BPM");
 	const auto t16 = md::panelKeySequence(md::MachineModel::Machinedrum, "trig16");
 	check(t16.size() == 2 && t16[0].row == 0x21 && t16[0].mask == 0x80 && t16[1].mask == 0, "trig16 is TRIG key 16");
 	check(md::panelKeySequence(md::MachineModel::Machinedrum, "trig17").empty(), "no TRIG key 17");

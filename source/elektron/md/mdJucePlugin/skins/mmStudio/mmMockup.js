@@ -3841,6 +3841,8 @@ const DeskClick = (() => {
 	const show = n => { const r = typeof document !== "undefined" && document.querySelector("#rec"); if (r) { if (n) r.dataset.count = n; else delete r.dataset.count; } };
 	function even() {
 		if (!host) return;
+		/* a recording that waited for the machine (an edit on its way): a second from when it runs, if that is later */
+		if (rises && host.recording()) { rises = false; if (now() - risesAt < 10000) recAt = Math.max(recAt, now() - 1000); }
 		if (!host.ready()) { sent = ""; return; }
 		const ticks = TICKS[host.mult()] || 6, k = state.click ? "on " + ticks : "";
 		if (k === sent) return;
@@ -3860,7 +3862,7 @@ const DeskClick = (() => {
 	function over() { until = 0; timers.forEach(clearTimeout); timers = []; show(0); }
 	/* First hit starts: ● only waits (armed); the first key or pad the hand plays (hit(), right before its noteOn) starts the
 	   recording and is its step 1: one command, {op: "record", t, vel, pitch}, so nothing comes between. ▶ starts it without one */
-	let armed = false, hand = false, first = null, recAt = -1e9;
+	let armed = false, hand = false, first = null, recAt = -1e9, rises = false, risesAt = 0;
 	const lamp = () => { if (typeof document !== "undefined") document.querySelector("#rec")?.classList.toggle("armed", armed); };
 	function disarm() { if (!armed) return; armed = false; lamp(); }
 	/* the ● key: true when it was only armed, or let go of */
@@ -3885,14 +3887,15 @@ const DeskClick = (() => {
 		}
 		if (armed) {
 			if (m.op === "noteOn" && byHand) {
-				disarm(); even(); recAt = now(); first = { t: m.t, pitch: m.pitch, at: now() };
+				disarm(); even(); recAt = risesAt = now(); rises = true; first = { t: m.t, pitch: m.pitch, at: now() };
 				return { ...m, ...live() };
 			}
 			if (m.op === "play") m = { ...m, ...live() };
 			if (["play", "record", "stop", "panic", "playFrom", "pause", "resume"].includes(m.op)) disarm();
 		}
 		const starts = m.op === "record" && (!m.mode || m.mode === "live");
-		if (m.op === "record") recAt = starts && !host.recording() && !counting() ? now() : -1e9;
+		if (m.op === "record") { rises = starts && !host.recording() && !counting(); recAt = rises ? now() : -1e9; risesAt = now(); }
+		if (m.op === "stop" || m.op === "panic") rises = false;
 		if (counting()) {
 			if (!["play", "record", "stop", "pause", "resume", "playFrom", "panic"].includes(m.op)) return m;
 			over(); host.send({ op: "click", count: 0 });

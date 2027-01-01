@@ -128,8 +128,8 @@ namespace
 				const auto states = md::panelKeySequence(md::MachineModel::Machinedrum, _key);
 				if(_key == "hold:function" || _key == "release:function")
 					m_functionHeld = _key == "hold:function";
-				for(const auto& st : states)
-					m_keys.push_back({st, 40});
+				for(size_t i = 0; i < states.size(); ++i)
+					m_keys.push_back({states[i], md::panelKeyHoldMs(_key == "recordPlay", i)});
 				return !states.empty();
 			};
 			port.device.turnKnob = [this](const uint8_t _e, const int _steps)

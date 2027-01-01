@@ -25,4 +25,9 @@ namespace md
 	// Empty if unknown.
 	std::vector<PanelPacket> panelKeySequence(MachineModel _model, const std::string& _key);
 
+	// How long state _index of a key's sequence is held on the Machinedrum, in ms of machine time. "recordPlay" is over
+	// 30 ms after PLAY: a TRIG key right behind it ("First hit starts") must count for step 1, and with 40 ms a state it
+	// came 120 ms after PLAY, a step later at 120 BPM.
+	constexpr uint32_t panelKeyHoldMs(const bool _recordPlay, const size_t _index) { return _recordPlay && _index ? 10 : 40; }
+
 }
