@@ -31,7 +31,7 @@ Acts.homeAsk = () => { const e = Home.ask; Home.ask = null; U.sheet = ""; paint(
 	/* an app: iPhones give a page the whole screen only from the home screen, where it also has its own store */
 	const { alone, own } = Home;
 	if (own && !alone && /iPhone/.test(navigator.userAgent)) $("#boot p").innerHTML = "For full screen: Share, then Add to Home Screen.<br>Work made here stays here, so add it first. The steps are under the three dots too.";
-	if (own && document.querySelector("meta[name=mdmm-offline]") && navigator.serviceWorker) navigator.serviceWorker.register("phone-sw.js").catch(() => {});	/* starts without a network: a site that serves this file puts that tag in the page */
+	if (own && document.querySelector("meta[name=mdmm-offline]") && navigator.serviceWorker) navigator.serviceWorker.register("phone-sw.js").catch(e => console.warn("[phone] starts only with a network:", String(e)));	/* starts without a network: a site that serves this file puts that tag in the page */
 	const boot = $("#boot"), pre = boot.querySelector("pre"), t0 = performance.now();
 	/* the start-up picture of the editors. Upright, the four words stand under each other at twice the size: [row, from, to] in the picture */
 	const words = [[21, 6, 78], [21, 85, 153], [32, 14, 68], [32, 75, 146]];
