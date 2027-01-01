@@ -688,7 +688,7 @@ const G = {
 		says: v => (v.full || v.name).toUpperCase(),
 		down(e, el) {
 			const id = el.dataset.v, v = value(id); if (!v) return null;
-			if (el.classList.contains("no")) { say(`STEP ${+id.split(".")[3] + 1} HAS NO TRIG`); return null; }
+			if (el.classList.contains("no")) return { el, id, v, no: true, x: e.clientX, y: e.clientY };	/* nothing to drag, but a place to swipe from */
 			if (v.sel) v.sel();
 			el.classList.add("hold2");
 			say(`${this.says(v, id)} ${v.fmt(v.get())}`, true);
@@ -698,6 +698,11 @@ const G = {
 		},
 		move(e, p) {
 			const dy = p.y - e.clientY, dx = e.clientX - p.x;
+			if (p.flick) { Flick.move(e, p); return; }
+			if (!p.g && p.el.dataset.tap === "lock") {	/* up and down the value, sideways another bar */
+				if (Math.abs(dx) >= Math.abs(dy)) { if (Math.abs(dx) >= 14 && this.fingers.length === 1 && Flick.bars() > 1) { p.el.classList.remove("hold2"); Lcd.letGo(); Flick.start(e, p); } return; }
+				if (p.no) return;
+			}
 			if (!p.g) {
 				const side = p.wide && Math.abs(dx) > Math.abs(dy); if (Math.abs(side ? dx : dy) < 5) return;
 				if (side) { p.side = true; p.k = p.v.k || p.wide / p.el.clientWidth; }	/* a line goes with the finger */
@@ -720,6 +725,8 @@ const G = {
 		},
 		up(e, p) {
 			p.el.classList.remove("hold2"); clearInterval(p.every);
+			if (p.flick) { Flick.end(e, p); return; }
+			if (p.no) { if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 14) say(`STEP ${+p.id.split(".")[3] + 1} HAS NO TRIG`); return; }
 			if (p.rec) { D().live(p.rec.t, p.rec.pid, p.from); Lcd.letGo(); return; }
 			if (p.g) { Lcd.letGo(); if (p.id[0] === "p" && U.top === "sound") hear(+p.id.split(".")[1] % 24); return; }
 			if (p.el.dataset.tap === "lock") { const [, t, pid, s] = p.id.split(".").map(Number), d = D(); if (p.v.locked) { d.lock(t, pid, s, null); say(`STEP ${s + 1} LOCK OFF`); } else { d.lock(t, pid, s, p.v.get()); say(`${p.v.name} ${p.v.fmt(p.v.get())}`); Peek.hear(p.id, p.v.get()); } return; }
@@ -773,7 +780,7 @@ const G = {
 	   another step there, or gives it the mark that was chosen */
 	step: {
 		down(e, el) {
-			const s = +el.dataset.s, p = { s, el, done: new Set(), y: e.clientY, x: e.clientX }, d = D();
+			const s = +el.dataset.s, p = { s, el, done: new Set(), y: e.clientY, x: e.clientX, at: performance.now() }, d = D();
 			/* seen and heard when the finger lands; the pattern gets it when it goes, for a held step only opens its tools */
 			el.classList.add("pr");
 			if (S().hold < 0 && s < d.len && !d.marks(S().tr).trig.has(s)) { p.lit = true; el.classList.add("on"); hear(S().tr, true); }
@@ -782,6 +789,12 @@ const G = {
 		},
 		move(e, p) {
 			if (p.held) return;
+			if (p.flick) { Flick.move(e, p); return; }
+			/* sideways at once: another bar. After a rest, slowly, or up and down: the steps on the way */
+			if (!p.g && Flick.bars() > 1 && performance.now() - p.at < 220) {
+				const x = Math.abs(e.clientX - p.x), y = Math.abs(e.clientY - p.y); if (Math.max(x, y) < 14) return;
+				if (x > y) { clearTimeout(Touch.stepTimer); this.dark(p); if (p.lit) hushed(S().tr); Flick.start(e, p); return; }
+			}
 			const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest("[data-g=step]");
 			if (!b || (b === p.el && !p.g)) return;
 			clearTimeout(Touch.stepTimer);
@@ -797,7 +810,7 @@ const G = {
 			if (p.on == null) { p.g = p.g || mc().gesture(); p.on = toggleMark(kind, t, s, p.g); if (p.on && !p.lit) hear(t); say(StepWords.one(kind, s, p.on)); }
 			else { if (d.marks(t)[kind].has(s) !== p.on) d.mark(kind, t, s, p.on, p.g); say(StepWords.many(kind, p.done.size, p.on), true); }
 		},
-		up(e, p) { const s = S(); clearTimeout(Touch.stepTimer); p.el.classList.remove("pr"); if (p.held) return; if (!p.g) this.apply(p, p.s); if (s.hold >= 0) return; Lcd.letGo(); if (p.on && !s.told && D().marks(s.tr).trig.size >= 3) { s.told = true; setTimeout(() => say("HOLD A STEP: ACCENT, VALUES"), 700); } },
+		up(e, p) { const s = S(); clearTimeout(Touch.stepTimer); p.el.classList.remove("pr"); if (p.held) return; if (p.flick) { Flick.end(e, p); return; } if (!p.g) this.apply(p, p.s); if (s.hold >= 0) return; Lcd.letGo(); if (p.on && !s.told && D().marks(s.tr).trig.size >= 3) { s.told = true; setTimeout(() => say("HOLD A STEP: ACCENT, VALUES"), 700); } },
 		/* while a step is held in the row below, a tap on another one adds it to the choice, or takes it out */
 		choose(p, s) {
 			const q = S(), d = D(), l = [q.hold, ...q.also], in1 = l.includes(s); if (p.on == null) p.on = !in1; if (p.on === in1) return;
@@ -880,23 +893,42 @@ const Peek = {
 function hearNote(t, n) { const d = D(); if (d.playing) return; d.noteOn(t, .85, n); setTimeout(() => d.noteOff(t, n), 180); }
 const noteName = n => (isFlat(S().root, S().scale) ? NOTE_FLAT : NOTE)[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
 
+/* a swipe over the steps or the locks: the grid goes with the finger, then the next 16 steps come, or the ones before. It ends at the last bar */
+const Flick = {
+	bars: () => U.top === "seq" && !U.page && !landscape() ? Math.ceil(D().len / 16) : 0,
+	grid: () => $("#page .g4x4"),
+	to: dx => { const b = S().bar + (dx < 0 ? 1 : -1); return b >= 0 && b < Flick.bars() ? b : -1; },
+	start(e, p) { p.flick = true; this.move(e, p); },
+	move(e, p) { const g = this.grid(), dx = e.clientX - p.x; if (g) g.style.transform = `translateX(${(dx * (this.to(dx) < 0 ? .12 : .4)).toFixed(1)}px)`; },
+	end(e, p, cancelled) {
+		const g = this.grid(), dx = e.clientX - p.x, b = cancelled || Math.abs(dx) < 36 ? -1 : this.to(dx), was = g ? g.style.transform : ""; if (g) g.style.transform = "";
+		const go = (a, o) => { const x = this.grid(); if (x && x.animate && !calm()) x.animate([{ transform: a, opacity: o }, { transform: "none", opacity: 1 }], { duration: 220, easing: "cubic-bezier(.2,.85,.25,1)" }); };
+		if (b < 0) { go(was || "none", 1); return; }
+		Acts.bar(b); paintNow(); go(`translateX(${dx < 0 ? 90 : -90}px)`, .2); say(`STEPS ${b * 16 + 1} TO ${Math.min(D().len, b * 16 + 16)}`);
+	}
+};
+/* a hit that turned out to be a swipe ends: the same track again, without volume. Drums only */
+function hushed(t) { if (D().playing) return; mc().midi(0xf0, 0x7d, 0x4d, 0x44, 2, t, 17, 0, 0xf7); D().noteOn(t, .01, 60); }
+
 /* a swipe where no gesture lives: the title changes the track, the display the pattern, an inner page goes back. The page itself never moves with the finger */
 const Swipe = {
 	p: null,
 	down(e) {
 		const c = q => e.target.closest && e.target.closest(q);
-		this.p = U.sheet || U.menu || c("[data-g],.hs,.roll") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, row: c("[data-row]"), zone: c("#lcd") ? "lcd" : c("#top") ? "top" : c("[data-bank]") ? "bank" : "page" };
+		this.p = U.sheet || U.menu || c("[data-g],.hs,.roll") ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, row: c("[data-row]"), zone: c("[data-bank]") ? "bank" : c("#page .g4x4") ? "grid" : c("#lcd") ? "lcd" : c("#top") ? "top" : "page" };
 	},
 	move(e) {
 		const p = this.p; if (!p || e.pointerId !== p.id) return;
 		const dx = e.clientX - p.x, dy = e.clientY - p.y;
-		if (!p.on) { if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { this.p = null; return; } if (Math.abs(dx) < 12) return; p.on = true; }
+		if (!p.on) { if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { this.p = null; return; } if (Math.abs(dx) < 12) return; p.on = true; if (p.zone === "grid" && Flick.bars() > 1) Flick.start(e, p); }
+		if (p.flick) { Flick.move(e, p); return; }
 		if (p.row) { const li = p.row.querySelector(".li"); if (li) { li.style.transition = "none"; li.style.transform = `translateX(${clamp(dx + (U.swiped === p.row.dataset.row ? -88 : 0), -96, 0)}px)`; } }
 	},
 	up(e, cancelled) {
 		const p = this.p; this.p = null;
 		if (!p || !p.on) return;
 		blockClick();
+		if (p.flick) { Flick.end(e, p, cancelled); return; }
 		const dx = e.clientX - p.x, far = Math.abs(dx) > 44 && !cancelled, dir = dx < 0 ? 1 : -1;
 		if (p.row) { const li = p.row.querySelector(".li"); U.swiped = far ? dir > 0 ? p.row.dataset.row : "" : U.swiped; if (li) { li.style.transition = ""; li.style.transform = ""; } shown.delete("#page"); paint(); return; }
 		if (!far || landscape()) return;
@@ -1023,7 +1055,7 @@ function pointers() {
 	});
 	const end = cancelled => e => {
 		const q = by.get(e.pointerId);
-		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy" && q.kind !== "erase" && q.kind !== "mute") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); if (q.kind === "step") q.g.dark(q.p); clearInterval(q.p.every); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
+		if (q) { by.delete(e.pointerId); if (cancelled && q.kind !== "pads" && q.kind !== "grid" && q.kind !== "xy" && q.kind !== "erase" && q.kind !== "mute") { clearTimeout(Touch.stepTimer); q.el.classList.remove("hold2"); if (q.kind === "step") q.g.dark(q.p); if (q.p.flick) Flick.end(e, q.p, true); clearInterval(q.p.every); Lcd.letGo(); S().drag = null; paint(); } else q.g.up(e, q.p); return; }
 		Grip.up(); Swipe.up(e, cancelled);
 	};
 	app.addEventListener("pointerup", end(false));

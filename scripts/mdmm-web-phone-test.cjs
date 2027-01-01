@@ -299,6 +299,80 @@ fs.mkdirSync(SHOTS, { recursive: true });
     /* locks */
     await tap('[data-a="top"][data-v="seq"]');
     ck("the held step is let go", await ev(() => S().hold < 0));
+    {
+    /* a swipe over the grid: another bar, and nothing else */
+    await ev(async () => {
+      await Acts.barAdd();
+      await new Promise((r) => setTimeout(r, 400));
+      Acts.bar(0);
+    });
+    await w(300);
+    const swipe = async (s, dx, rest = 0) => {
+        const a = await mid(s);
+        await T("touchStart", [[a[0], a[1]]]);
+        await w(rest);
+        for (let i = 1; i <= 6; i++) {
+          await T("touchMove", [[a[0] + (dx * i) / 6, a[1]]]);
+          await w(12);
+        }
+        await T("touchEnd", []);
+        await w(400);
+      },
+      now = () => ev(() => [[...D().marks(0).trig].join(), D().locks(0).size, Undos(0)].join("/")),
+      was = await now(),
+      bars = [];
+    for (const [s, dx] of [[2, -120], [18, -120], [17, 120], [1, 120]]) {
+      await swipe(`[data-g="step"][data-s="${s}"]`, dx);
+      bars.push(await ev(() => S().bar));
+    }
+    ck("a swipe over the steps goes to the next bar and back, no further", bars.join() === "1,1,0,0", bars.join());
+    await ev(() => Acts.view("locks"));
+    await w(300);
+    await swipe('.val[data-s="2"]', -120);
+    ck("over the locks too", (await ev(() => S().bar)) === 1);
+    ck("it changes no step, no lock and leaves no Undo step", (await now()) === was, was + " > " + (await now()));
+    await ev(() => {
+      Acts.view("steps");
+      Acts.bar(0);
+    });
+    await w(300);
+    await swipe('[data-g="step"][data-s="1"]', 180, 260);
+    ck("a drag after a rest still draws steps", (await ev(() => S().bar)) === 0 && (await ev(() => Undos(0))) > +was.split("/")[2], await now());
+    await ev(async () => {
+      await mc().send({ op: "undo" });
+      await mc().send({ op: "undo" });
+    });
+    await w(400);
+    ck("one bar again", (await ev(() => D().len)) === 16, await ev(() => D().len));
+    }
+    /* all tracks in one line */
+    {
+      const line = () =>
+        ev(() => {
+          const l = $("[data-line]"),
+            a = l.getBoundingClientRect(),
+            r = l.querySelector(".sel").getBoundingClientRect();
+          return { x: l.scrollLeft, end: l.scrollWidth - l.clientWidth, sel: U.mach + "." + S().tr, seen: r.left >= a.left - 1 && r.right <= a.right + 1, y: a.y + a.height / 2, one: document.querySelectorAll("#page .trk .ru").length === 1 };
+        });
+      const a = await line();
+      await T("touchStart", [[300, a.y]]);
+      for (let i = 1; i <= 10; i++) {
+        await T("touchMove", [[300 - i * 20, a.y]]);
+        await w(16);
+      }
+      await T("touchEnd", []);
+      await w(900);
+      const z = await line();
+      ck("the tracks are one line that slides, and a swipe chooses none", a.one && a.end > 20 && z.x > a.x && z.sel === a.sel, JSON.stringify([a, z]));
+      const last = await ev(() => Tracks.list.at(-1));
+      await ev(([i, t]) => { Tracks.choose(i, t); paint(); }, last);
+      await w(900);
+      const e = await line();
+      ck("the chosen track comes into view", e.seen && e.sel === last.join("."), JSON.stringify(e));
+      await ev(() => { Tracks.choose(0, 0); paint(); });
+      await w(900);
+      ck("and the first one again", (await line()).seen);
+    }
     await tap('[data-a="view"][data-v="locks"]');
     await ev(() => D().lock(0, 1, 4, null, mc().gesture()));
     await w(300);

@@ -148,6 +148,10 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   drawer: patterns, kits, tempo. What is rare is in sheets: the dots at the top right, the dots in Pads.
 - What is held has its tools in the row under the grid, until Done: a step (accent, swing, slide, delete, its values; tap more steps to
   add them), and with `data-hold` (`Grip`) a track, a bar or a pattern.
+- The tracks are one line (`Pages.trackKeys`): up to seven fit, more slide, drums first, synths behind a thin rule with their icons in blue, Add
+  always at the end. The line fades where it goes on, stays where it stood on another page, and brings the chosen track into view.
+- A quick sideways swipe over the steps or the locks goes 16 steps on or back (`Flick`), to the last bar and no further. On Steps a finger that
+  moves slowly, rests first, or goes up and down draws steps as before, and so does every drag in a pattern of one bar.
 - Swipes (`Swipe`): over the name the next track, over the display another pattern, over the patterns another bank, over a song row its
   Delete key, on an inner page back.
 - **Both machines play together**: one tempo, one start. Their packets carry a meeting's

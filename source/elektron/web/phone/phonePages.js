@@ -28,8 +28,9 @@ const Pages = {
 		const l = Tracks.list, s = S(), key = ([i, t]) => { const d = models[i], on = i === U.mach && s.tr === t, n = d.unused(t) ? "Empty" : d.short(t), same = l.filter(([j, u]) => j === i && !d.unused(u) && d.short(u) === n); return btn("track", i + "." + t, `${ico(Mutes.muted(i, t) ? K.mute : d.icon(t), 20, 1.7, Mutes.muted(i, t) ? 16 : 24)}<span>${esc(n)}${same.length > 1 ? " " + (same.findIndex(x => x[1] === t) + 1) : ""}</span>`, `tk ${i ? "mm" : "md"}${on ? " sel" : ""}${Mutes.silent(i, t) ? " mute" : ""}${d.marks(t).trig.size ? " has" : ""}`, `${NAMES[i]} track ${t + 1}, ${Tracks.name(i, t)}${Mutes.muted(i, t) ? ", muted" : ""}`, `data-tk="${i}.${t}" data-hold="track" data-k="${i}.${t}" aria-pressed="${on}"`); };
 		const add = l.length < 32 ? btn("sheet", "add", ico(K.plus, 20) + "<span>Add</span>", "tk plus", "Add a track", `data-k="add" aria-expanded="${U.sheet === "add"}"`) : "";
 		if (l.length < 8) return `<div class="trk fix">${l.map(key).join("")}${add}</div>`;
-		const rows = [0, 1].map(i => l.filter(x => x[0] === i)).filter(x => x.length);	/* drums above, synths below; what doesn't fit slides */
-		return `<div class="trk two fix">${rows.map((r, n) => { const last = n === rows.length - 1; return `<div class="trw">${`<div class="hs${r.length > (last && add ? 7 : 8) ? " more" : ""}" data-at="on" data-at1="${U.mach}.${s.tr}">${r.map(key).join("")}</div>`}${last ? add : ""}</div>`; }).join("")}</div>`;
+		/* more than fit: one line that slides, drums, then synths behind a thin rule; Add stays at its end */
+		const rows = [0, 1].map(i => l.filter(x => x[0] === i)).filter(x => x.length);
+		return `<div class="trk one fix"><div class="hs" data-line="1" data-k="line" data-at="on" data-at1="${U.mach}.${s.tr}">${rows.map(r => r.map(key).join("")).join('<i class="ru" data-k="rule" aria-hidden="true"></i>')}</div>${add}</div>`;
 	},
 	/* ---- Pads: hit the drums, play the note grid, or bend two values with one finger ---- */
 	padKeys() {
@@ -286,14 +287,23 @@ const Pages = {
 		const stand = () => { if (!el.isConnected || !el.clientHeight) return; const u = S(); u.roll0 = [el.scrollLeft, el.scrollTop, `${u.tr}.${D().pat}`]; const last = Math.ceil(D().len / 16) - 1, bar = clamp(el.scrollLeft + 2 >= el.scrollWidth - el.clientWidth && el.scrollLeft > 0 ? last : Math.floor((el.scrollLeft + el.clientWidth / 3) / (16 * SW)), 0, last); if (bar !== u.bar) { u.bar = bar; paint(); } };
 		if (first) el.addEventListener("scroll", stand); stand();
 	},
+	/* the line of tracks fades where it goes on */
+	lineAt: null,
+	edges(l) { l.classList.toggle("lft", l.scrollLeft > 3); l.classList.toggle("rgt", l.scrollLeft < l.scrollWidth - l.clientWidth - 3); },
 	after() {
 		for (const g of $$("#page .grid")) { const r = g.getBoundingClientRect(), k = g.dataset.grid, z = this.size[k]; if (r.height && (!z || Math.abs(z.h - r.height) > 2 || Math.abs(z.w - r.width) > 2)) { this.size[k] = { w: r.width, h: r.height }; paint(); } }
 		const roll = $("#page [data-roll]"), s = S(), trk = $("#page .trk"), low = Math.round((trk ? trk.getBoundingClientRect().bottom : $("#page").getBoundingClientRect().top) + 6) + "px";
 		if (this.low !== low) { this.low = low; $("#app").style.setProperty("--low", low); }
+		const line = $("#page [data-line]"), stood = this.lineAt;
+		if (line && !line._on) {	/* a new page: the line stands where it stood */
+			line._on = true; if (stood != null) line.scrollLeft = stood;
+			line.addEventListener("scroll", () => { if (line.isConnected) { this.lineAt = line.scrollLeft; this.edges(line); } }, { passive: true });
+		}
+		if (line) this.edges(line);
 		/* a list starts at what is chosen: the pattern in Arrange, the sound or the machine that the track has */
 		for (const l of $$('#page .pats, #page [data-at="on"], #over [data-at="on"]')) if (l._at !== (l.dataset.at1 || l.dataset.k)) {
 			l._at = l.dataset.at1 || l.dataset.k; const o = l.querySelector(".on, .sel"); if (!o) continue;
-			const a = l.getBoundingClientRect(), b = o.getBoundingClientRect(); if (l.dataset.at1 && b.left >= a.left && b.right <= a.right) continue; l.scrollLeft += b.left - a.left - (a.width - b.width) / 2; l.scrollTop += b.top - a.top - (a.height - b.height) / 2;
+			const a = l.getBoundingClientRect(), b = o.getBoundingClientRect(); if (l.dataset.at1 && b.left >= a.left && b.right <= a.right) continue; if (l === line && stood != null && !calm()) { l.scrollTo({ left: l.scrollLeft + b.left - a.left - (a.width - b.width) / 2, behavior: "smooth" }); continue; } l.scrollLeft += b.left - a.left - (a.width - b.width) / 2; l.scrollTop += b.top - a.top - (a.height - b.height) / 2;
 		}
 		if (roll) this.roll(roll);
 		if (Keep.was !== Keep.on) { Keep.was = Keep.on; Lcd.fit(); }
