@@ -200,7 +200,8 @@ namespace elektronData
 			{
 				p.range(b[mmSongRow::g_repeats], 0, 63, base + ".repeats");
 				p.range(b[mmSongRow::g_length], 1, 64, base + ".length");
-				p.check(b[mmSongRow::g_offset] < b[mmSongRow::g_length], base + ".offset must be below the length");
+				// the length counts from the offset: steps 13-16 of a pattern, as a fill, are offset 12 and length 4 (manual 1-77)
+				p.range(b[mmSongRow::g_offset], 0, 63, base + ".offset");
 				const auto tempo = _song.rows[i].tempo();
 				p.check(tempo == MmSong::g_keepTempo || (tempo >= 30 && tempo <= 300), base + ".tempo must be 30-300 BPM or keep");
 			}
