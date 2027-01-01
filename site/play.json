@@ -11,12 +11,12 @@
     "original": true
   },
   "machinedrum-editor-guide.pdf": {
-    "sha256": "12517540dbfb19157dcb435e72efd8975954a03f029da8f87f449fdfa8603686",
-    "bytes": 10994533
+    "sha256": "986804164af0623bc806f33ef2fe3d753e07afe644138dd08581e6e154bb4ce3",
+    "bytes": 11309655
   },
   "monomachine-editor-guide.pdf": {
-    "sha256": "582fb6768119de8222982798577d51b4dd71f579953347054d0a232abe0e13d5",
-    "bytes": 10862549
+    "sha256": "cdc7fa33694df2067a9df4fbfdacc581696000cd20daf568237b5621f1753c13",
+    "bytes": 11169031
   },
   "sounds": {
     "bass.flac": "f33fdf8070a51c01a9850bb2c3366e9509ae8fb92618db5b1393dc70833eaa3d",
