@@ -4,6 +4,7 @@
 
 #include "deskCore/deskKinds.h"
 #include "deskCore/deskSounds.h"
+#include "deskCore/deskWaves.h"
 #include "deskCore/deskStarters.h"
 
 #include "elektronData/mmJson.h"
@@ -292,6 +293,8 @@ namespace mmDesk
 			c.set("sounds", std::move(sounds));
 		if(auto starters = deskCore::Starters<ed::MmKit>::list(); !starters.asArray().empty())
 			c.set("starters", std::move(starters));
+		if(auto waves = deskCore::Waves::list(); waves.isObject())
+			c.set("waves", std::move(waves));
 		return c;
 	}
 

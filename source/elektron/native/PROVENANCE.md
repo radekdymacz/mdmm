@@ -29,6 +29,10 @@ of the pattern on both machines (the original Machinedrum: until its last step).
 mutes until its pattern begins.
 On the Monomachine [STOP] pressed while nothing plays also ends what still sounds (`Monomachine::stopKey`), as an echo that feeds itself.
 
+`fnaMmDproWaves.h` is this project's own and not in the engine's repository: the recipes of the DigiPRO waves (DPRO-WAVE, DPRO-DDRW,
+DPRO-DENS) for a build without the original recordings, made from the waves' names with the original's loudness. Before it those builds
+played one plain series from sine to saw. With the recordings the originals play and the recipes are not used.
+
 Added for the sounds B, and not in the engine's repository. It has to keep these numbers free: insert kind 73 `fnaMixWorn.h` (noises,
 breathing, uneven starts, tape), return kind 74 `fnaMixSteel.h` (a plate), machine 86 REC-PLAY `fnaMmRec.h` with `fnaRecordings.{h,cpp}`
 (rows added by hand in `fnaMixRegistry.h`, `fnaMixKindTable.h` and `generated/fnaMachineRegistry.h`). `fnaEngineRender.cpp` also has a

@@ -121,7 +121,7 @@ const Pages = {
 		const two = Layers.there(), t = Layers.t, head = this.trackKeys() + (two ? Layers.head() : ""), foot = two ? Layers.strip(true) : "", steps = t < 16 ? this.stepKeys() : "";
 		if (two && !Layers.side) return head + Layers.both() + Layers.keys() + foot;
 		if (s.sec === "lfo") return head + this.lfo() + tabs + foot;
-		graph.mm = d.mm;
+		graph.mm = d.mm; graph.waves = d.d.catalogue.waves;
 		if (s.at >= 0 && t < 16) { const on = d.mm || d.marks(s.tr).trig.has(s.at); return `${head}${steps}${this.stepBar()}${this.eight(s.tr, s.sec, p => pad(`k.${s.tr}.${p}.${s.at}`, { n: d.name(s.tr, p), grey: d.lockAt(s.tr, p, s.at) == null, cls: on ? "" : "no" }))}${tabs}${foot}`; }
 		const gs = d.groups(t, s.sec), g = gs.find(x => x.k.includes(s.sel)) || gs[0], first = new Map(gs.map(x => [x.k[0], x]));
 		return `${head}${steps}${g ? this.curve(g.t, g.ed, g.k.map(p => `p.${t}.${p}`)) : ""}${this.eight(t, s.sec, p => { const x = first.get(p); return pad(`p.${t}.${p}`, { sel: p === s.sel, curve: x && x.ed ? graph(x.ed, x.k.map(q => d.val(t, q)), x.k.map(q => d.name(t, q)), 24).d : "" }); })}${tabs}${foot}`;
@@ -142,7 +142,7 @@ const Pages = {
 	/* ---- Move, Joystick ---- */
 	move() {
 		const d = D(), s = S(), t = s.tr, [a, b] = Bend.pair(), [vx, vy] = s.xyNow || [d.val(t, a), d.val(t, b)], la = d.locks(t).get(a) || new Map(), lb = d.locks(t).get(b) || new Map(), ga = d.group(t, a), gb = d.group(t, b);
-		graph.mm = d.mm;
+		graph.mm = d.mm; graph.waves = d.d.catalogue.waves;
 		const c = g => g ? graph(g.ed, g.k.map(p => d.val(t, p)), g.k.map(p => d.name(t, p))).d : "", y = v => `clamp(34px,${100 - v / 1.27}%,100% - 34px)`, x = v => `clamp(34px,${v / 1.27}%,100% - 34px)`;
 		return `<div class="xy fill" data-g="xy" role="img" aria-label="Two-way pad"><svg class="g" viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0V100M100 0V100M150 0V100M0 25H200M0 50H200M0 75H200" stroke="currentColor" stroke-opacity=".13" stroke-width="1"/><path d="${c(ga)}" stroke="currentColor" stroke-opacity=".7" stroke-width="3"/>${gb && gb.t !== (ga || {}).t ? `<path d="${c(gb)}" stroke="currentColor" stroke-opacity=".3" stroke-width="3"/>` : ""}<path d="${s.trail.map((p, i) => (i ? "L" : "M") + (p[0] / .635).toFixed(1) + " " + (100 - p[1] / 1.27).toFixed(1)).join("") || "M0 0"}" stroke="var(--hot)" stroke-opacity=".5" stroke-width="10"/></svg>${[...la].filter(([q]) => lb.has(q)).slice(0, 16).map(([q, v]) => `<span class="rec" style="left:${x(v)};top:${y(lb.get(q))}"></span>`).join("")}<span class="dot" style="left:${x(vx)};top:${y(vy)}"></span></div>
 <div class="fix" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 58px;gap:8px">${[["mx", a, vx, K.h, "Sideways"], ["my", b, vy, K.v, "Up and down"]].map(([w, p, v, ic, n]) => `<button type="button" class="pickv" data-a="sheet" data-v="${w}" aria-label="${n} moves ${esc(d.name(t, p))}">${ico(ic)}<span>${esc(d.name(t, p))}</span><b>${esc(d.fmt(t, p, v))}</b></button>`).join("")}${btn("moveRec", "", `<svg viewBox="0 0 18 18" width="24" height="24" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="currentColor"/></svg>`, "key red" + (recording() ? " on" : ""), "Record moves as locks", `style="height:58px" aria-pressed="${recording()}"`)}</div>`;

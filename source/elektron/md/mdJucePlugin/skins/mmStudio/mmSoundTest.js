@@ -79,9 +79,10 @@ const screen = (name, mid) => {
 	const a = sound.indexOf(`ED.${name}=`), b = sound.indexOf("\n/*", a);
 	stateCtx.mid = mid;
 	vm.runInContext(`var ED=ED||{},drawn=[],labelled="";var grid=()=>{},railDraw=()=>{},cssv=()=>"#000",inkA=()=>"#000",label=(g,t)=>{labelled=t},
-		line=(g,W,f)=>{let far=f(0);for(let x=0;x<W;x++){const y=f(x);if(Math.abs(y-mid)>Math.abs(far-mid))far=y}drawn.push(far)};`
+		line=(g,W,f)=>{let far=f(0);for(let x=0;x<W;x++){const y=f(x);if(Math.abs(y-mid)>Math.abs(far-mid))far=y}drawn.push(far);curve=f};var curve=null,HOST=HOST||{},dgWave=()=>null;`
 		+ (stateCtx.V ? "" : sound.slice(sound.indexOf("const V=(pg)"), sound.indexOf("function railDraw")).replace(/^const /gm, "var ")
-			+ "\n" + sound.split("\n").filter(l => /^(const dpWave=|const SFONT=|function wfDP\(|function hashN\()/.test(l)).join("\n").replace(/^const /gm, "var ") + "\n") + sound.slice(a, b) + `;this.E={ED,get drawn(){return drawn},get labelled(){return labelled},reset(){drawn=[];labelled=""}};`, stateCtx);
+			+ "\n" + sound.split("\n").filter(l => /^(const dpWave=|const SFONT=|function wfDP\(|function hashN\()/.test(l)).join("\n").replace(/^const /gm, "var ")
+				+ "\n" + sound.slice(sound.indexOf("function dpCycle("), sound.indexOf("ED.enswave=")).replace(/^const /gm, "var ") + "\n") + sound.slice(a, b) + `;this.E={ED,get drawn(){return drawn},get labelled(){return labelled},get curve(){return curve},reset(){drawn=[];labelled=""}};`, stateCtx);
 	return stateCtx.E;
 };
 /* a canvas context that draws nothing */
@@ -153,9 +154,19 @@ const box = (m, pg, name, v) => { P.S.sel = 0; P.S.tracks[0].m = m; const i = pg
 	check([10, 34, 102, 126].map(v => P.fmt(wv, idx(v))).join(" ") === "S03 S09 S26 S32", "the machine's 10 34 102 126 are S03 S09 S26 S32 on the page");
 	const E = screen("morph", 0), lab = (m, vals) => { box(m, "SYN", MACH_P(m)[0], 0); Object.entries(vals).forEach(([n, v]) => P.S.tracks[0].v.SYN[MACH_P(m).indexOf(n)] = v); E.reset(); E.ED.morph.draw(G2D, 200, 100); return E.labelled; };
 	check(lab("DPRO-DDRW", { WAV1: 71, WAV2: 127, MIX: 30 }) === "D36 STR4 ↔ D64 FEMÖ · mix 30", "the DDRW screen names its waves as the machine: " + E.labelled);
-	check(lab("DPRO-WAVE", { WAVE: 31, WPM: 0 }) === "S32 → S01", "the DPRO-WAVE screen morphs S32 into S01: " + E.labelled);
+	check(lab("DPRO-WAVE", { WAVE: 31, WPM: 0 }) === "S32 → a 33rd", "the DPRO-WAVE screen slides S32 into the wave behind it, not into S01: " + E.labelled);
 	const W = screen("enswave", 0); box("DPRO-DENS", "SYN", "WAVE", 0); P.S.tracks[0].v.SYN[3] = 71; W.reset(); W.ED.enswave.draw(G2D, 200, 100);
 	check(W.labelled === "wave D36 STR4", "the DENS wave screen: " + W.labelled);
+	/* the waves as they are, when the host knows them: S01 a square, S02 a flat line; D01 up, D02 down */
+	const flat = v => Array(128).fill(v), sq = flat(0).map((_, i) => i < 64 ? 1000 : -1000);
+	const known = { original: true, single: [sq, flat(0)], digipro: [flat(1000), flat(-1000)] }, H = 100, Y = v => H / 2 + 6 - v * (H / 2 - 22), near = (a, b) => Math.abs(a - b) < .01;
+	const E2 = screen("morph", 0), curve = (m, vals) => { box(m, "SYN", MACH_P(m)[0], 0); MACH_P(m).forEach((n, i) => P.S.tracks[0].v.SYN[i] = vals[n] || 0); E2.reset(); E2.ED.morph.draw(G2D, 200, H); return E2.curve; };
+	stateCtx.HOST.waves = () => known;
+	let y = curve("DPRO-WAVE", { WP: 32 });
+	check(near(y(10), Y(0)) && near(y(30), Y(1)) && near(y(75), Y(-1)) && near(y(110), Y(0)), "DPRO-WAVE: up to WP the next wave, then the wave itself, in both cycles");
+	y = curve("DPRO-DDRW", { WAV2: 2, MIX: 127 }); const all2 = y(20); y = curve("DPRO-DDRW", { WAV2: 2 });
+	check(near(y(20), Y(1)) && near(all2, Y(-1)), "DPRO-DDRW: MIX 0 is WAV1, 127 is WAV2");
+	delete stateCtx.HOST.waves;
 }
 {
 	/* B-151: PCH2-4 of SWAVE-ENS and DPRO-DENS as the machine lists them (OS 1.32B, 33 entries, OFF at 63-65) */
