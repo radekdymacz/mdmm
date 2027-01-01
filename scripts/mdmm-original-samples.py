@@ -4,11 +4,13 @@
 Recordings and sampled waves only. The engine's tables, coefficients and addresses of the original are never copied:
 the DPRO-BBOX block is cut into its 24 drums here, so that the cut positions do not have to be kept as a table.
 
-  mdmm-original-samples.py <native-groovebox checkout> [--rom-slots <folder>]
+  mdmm-original-samples.py <native-groovebox checkout> [--rom-slots <folder>] [--loops <file>]
+  mdmm-original-samples.py --loops <file>      puts the loops into the folder that is there
 
 The checkout is the private repository that holds the words (engine/romTables/). --rom-slots is a folder with the WAV
 files that the Machinedrum editor writes with Sampler > Export all from a machine in its factory state ("ROM-01 NAME.wav");
-without it the ROM slots stay empty.
+without it the ROM slots stay empty. --loops is the file that mdOriginalDataTool writes: a line "slot start end" for
+each ROM sample that goes on sounding between two points; a WAV file of Export all does not say it.
 
 The folder is not under GPL-3.0 and goes into a commit of its own. LICENCE.md is written once with a placeholder that
 has to be filled in before the folder is pushed anywhere, and is never overwritten.
@@ -99,11 +101,29 @@ def read_rom_slots(folder):
 	return slots
 
 
+def put_loops(path):
+	"""Lines into originalSamples.cpp, after the slots'; those of an earlier run go."""
+	cpp = OUT / "originalSamples.cpp"
+	lines = [l for l in cpp.read_text().split("\n") if not re.fullmatch(r"\s*s\.romSlots\[\d+\]\.loop = .*", l)]
+	counts = {int(m.group(1)): int(m.group(2)) for l in lines if (m := re.match(r"\s*s\.romSlots\[(\d+)\] = \{romSlot_\d\d, (\d+), ", l))}
+	loops = [tuple(map(int, l.split())) for l in path.read_text().splitlines() if l.strip()]
+	for slot, start, end in loops:
+		if not 0 <= start < end <= counts.get(slot - 1, 0):
+			fail(f"{path}: the loop of ROM-{slot:02d} is outside its sample")
+	where = lines.index("\t\t\treturn s;")
+	lines[where:where] = [f"\t\t\ts.romSlots[{slot - 1}].loop = {start}, s.romSlots[{slot - 1}].loopEnd = {end};" for slot, start, end in loops]
+	cpp.write_text("\n".join(lines))
+	print(f"{cpp}: {len(loops)} loops")
+
+
 def main():
 	args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-	args.add_argument("checkout", type=pathlib.Path)
+	args.add_argument("checkout", type=pathlib.Path, nargs="?")
 	args.add_argument("--rom-slots", type=pathlib.Path)
+	args.add_argument("--loops", type=pathlib.Path)
 	args = args.parse_args()
+	if not args.checkout:
+		return put_loops(args.loops) if args.loops else fail("no checkout")
 	tables = args.checkout / "engine/romTables"
 
 	# everything is read and checked before anything is written
@@ -145,6 +165,8 @@ def main():
 	lines += ["\t\t\treturn s;", "\t\t}();", "\t\treturn all_;", "\t}", "}", ""]
 	(OUT / "originalSamples.cpp").write_text("\n".join(lines))
 	(OUT / "README.md").write_text(readme)
+	if args.loops:
+		put_loops(args.loops)
 	if not (OUT / "LICENCE.md").exists():
 		(OUT / "LICENCE.md").write_text(LICENCE)
 	print(f"{OUT}: {len(data)} recordings, {len(slots)} ROM slots. Fill in LICENCE.md before any push.")

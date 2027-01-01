@@ -629,6 +629,9 @@ namespace mdNative
 			m_transfer.bits = _m[6];
 			m_transfer.rate = static_cast<uint32_t>(std::lround(1e9 / period));
 			m_transfer.length = get21(10);
+			const auto loop = get21(13), end = std::min(get21(16) + 1, m_transfer.length);	// the last one that plays
+			m_transfer.loop = _m[19] != 0x7f && loop < end ? static_cast<int32_t>(loop) : -1;
+			m_transfer.loopEnd = static_cast<int32_t>(end);
 			m_transfer.packet = 0;
 			m_transfer.samples.clear();
 			m_transfer.samples.reserve(m_transfer.length);
@@ -673,6 +676,8 @@ namespace mdNative
 				m_transfer.active = false;
 				auto& s = m_pcm[m_transfer.slot];
 				s.rate = m_transfer.rate;
+				s.loop = m_transfer.loop;
+				s.loopEnd = m_transfer.loop < 0 ? 0 : m_transfer.loopEnd;
 				s.pcm = m_transfer.samples.empty() ? nullptr : std::make_shared<const std::vector<int16_t>>(std::move(m_transfer.samples));
 				m_transfer.samples = {};
 				applySamples();
@@ -690,7 +695,7 @@ namespace mdNative
 			const auto& slots = fna::originalSamples().romSlots;
 			for(size_t i = 0; i < all.size() && i < slots.size(); ++i)
 				if(const auto& s = slots[i]; s.pcm && s.frames)
-					all[i] = {std::make_shared<const std::vector<int16_t>>(s.pcm, s.pcm + s.frames), s.rate, s.name};
+					all[i] = {std::make_shared<const std::vector<int16_t>>(s.pcm, s.pcm + s.frames), s.rate, s.name, s.loop, s.loopEnd};
 			return all;
 		}();
 		return samples;
@@ -714,15 +719,17 @@ namespace mdNative
 				slot.length = static_cast<uint32_t>(s.pcm->size());
 				slot.rate = s.rate;
 				slot.pcm = s.pcm;
+				if(s.loop >= 0)
+					slot.loop = std::pair(static_cast<uint32_t>(s.loop), static_cast<uint32_t>(s.loopEnd));
 				const auto& pcm = *s.pcm;
-				if(old && old->pcm == s.pcm)
+				if(old && old->pcm == s.pcm && old->loop == slot.loop)
 					slot.peaks = old->peaks;
 				else
 				{
 					slot.peaks = ed::mdPeaks(slot.length, ed::g_mdSampleBins, [&](const uint32_t _i) { return static_cast<float>(pcm[_i]) / 32768.0f; });
 					std::vector<float> f(pcm.size());
 					std::transform(pcm.begin(), pcm.end(), f.begin(), [](const int16_t _v) { return static_cast<float>(_v) / 32768.0f; });
-					system.bank().loadPcm(system.tables(), i + 1u, f.data(), f.size(), s.rate);
+					system.bank().loadPcm(system.tables(), i + 1u, f.data(), s.loop < 0 ? f.size() : static_cast<size_t>(s.loopEnd), s.rate, s.loop);
 				}
 			}
 			else if(old && old->pcm)
@@ -1917,6 +1924,13 @@ namespace mdNative
 				b.push_back(static_cast<uint8_t>((v >> 8) & 0xff));
 			}
 			chunk(_state, 'P', b);
+			if(s.loop >= 0)
+			{
+				Bytes l{static_cast<uint8_t>(_part)};
+				put32(l, static_cast<uint32_t>(s.loop));
+				put32(l, static_cast<uint32_t>(s.loopEnd));
+				chunk(_state, 'Q', l);	// after its sample; a version before this leaves it out
+			}
 			return;
 		}
 		chunk(_state, 'K', ed::encodeMdKit(m_kit));
@@ -1986,6 +2000,18 @@ namespace mdNative
 					s.rate = std::clamp<uint32_t>(s.rate, 1000, 192000);
 					if(!pcm.empty())
 						s.pcm = std::make_shared<const std::vector<int16_t>>(std::move(pcm));
+				}
+				break;
+			case 'Q':
+				if(p.data.size() == 9 && p.data[0] < m_pcm.size())
+				{
+					auto& s = m_pcm[p.data[0]];
+					const auto from = get32(p.data.data() + 1), to = get32(p.data.data() + 5);
+					if(s.pcm && from < to && to <= s.pcm->size())
+					{
+						s.loop = static_cast<int32_t>(from);
+						s.loopEnd = static_cast<int32_t>(to);
+					}
 				}
 				break;
 			case 'R':

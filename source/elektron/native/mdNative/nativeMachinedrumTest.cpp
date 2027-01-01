@@ -1302,6 +1302,7 @@ namespace
 		samples.piMl = {silence.data(), 2681};
 		samples.romSlots[0] = {tone.data(), tone.size(), 22050, "TONE"};
 		samples.romSlots[47] = {tone.data(), 4000, 44100, "LAST"};
+		samples.romSlots[46] = {tone.data(), 4000, 44100, "LOOP", 1000, 3000};
 		fna::setOriginalSamplesForTest(&samples);
 
 		Rig rig;
@@ -1324,6 +1325,17 @@ namespace
 		check(level("P-I-MT") > -72, "P-I-MT keeps the engine's sound");
 		check(level("ROM-01") > -60 && level("ROM-48") > -60, "the ROM slots hold the factory's samples");
 		check(level("ROM-02") < -90, "a slot without one is empty");
+		const auto late = [&](Rig& _rig, const char* const _name)	// 0.5 s after the sample's end
+		{
+			_rig.send(ed::mdAssignMachine(0, *ed::mdMachineModel(_name), ed::MdMachineInit::SynthesisEffectsRouting));
+			_rig.run(22050);
+			_rig.md.trig(0);
+			_rig.run(26000);
+			return db(_rig.run(8192));
+		};
+		check(late(rig, "ROM-47") > -50, "a sample with a loop goes on after its end");
+		check(late(rig, "ROM-48") < -90, "one without ends");
+		check(rig.md.samples()->rom[46].loop && rig.md.samples()->rom[46].loop == std::pair(1000u, 3000u) && !rig.md.samples()->rom[47].loop, "the loop is listed");
 		const auto& first = rig.md.samples()->rom[0];
 		check(first.name == "TONE" && first.rate == 22050 && first.pcm && *first.pcm == tone, "ROM-01 is listed");
 
@@ -1335,6 +1347,17 @@ namespace
 		for(const auto& p : dump->packets)
 			rig.send(p);
 		rig.run(4096);
+		// one with a loop from 500 on, as its header says
+		auto loops = *ed::mdSdsDump(30, own, 44100, "GOON");
+		loops.header[13] = 500 & 0x7f;
+		loops.header[14] = 500 >> 7;
+		loops.header[16] = 1499 & 0x7f;		// the last one that plays
+		loops.header[17] = 1499 >> 7;
+		loops.header[19] = 0;
+		rig.send(loops.header);
+		for(const auto& p : loops.packets)
+			rig.send(p);
+		rig.run(4096);
 		std::vector<uint8_t> state;
 		rig.md.getState(state);
 		Rig back;
@@ -1342,6 +1365,7 @@ namespace
 		const auto& rom = back.md.samples()->rom;
 		check(rom[0].pcm && *rom[0].pcm == tone && rom[0].name == "TONE" && rom[0].rate == 22050, "the factory's sample comes back");
 		check(rom[47].pcm && *rom[47].pcm == own && rom[47].name == "MINE", "the user's sample comes back in its place");
+		check(!rom[47].loop && rom[30].loop && rom[30].loop == std::pair(500u, 1500u) && rom[46].loop, "and so does what loops");
 		const std::array<uint8_t, 4> needle{static_cast<uint8_t>(tone[100] & 0xff), static_cast<uint8_t>((tone[100] >> 8) & 0xff),
 			static_cast<uint8_t>(tone[101] & 0xff), static_cast<uint8_t>((tone[101] >> 8) & 0xff)};
 		check(std::search(state.begin(), state.end(), needle.begin(), needle.end()) == state.end(), "a project holds no copy of the factory's samples");
