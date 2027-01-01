@@ -170,7 +170,7 @@ function lcdHtml() {
 	const kit = d.kitName ? "K" + String(d.kit + 1).padStart(2, "0") + " " + d.kitName : "KIT " + (d.kit + 1);
 	const mid = Lcd.text ? `<span class="ms${["", " two", " two s", " two xs"][Lcd.wide || 0]}">${esc(Lcd.text)}</span>`
 		: `<span class="l1"><span data-d="pats">${patName(d.pat)}${d.songMode ? " S" : ""}</span><span class="bt"><i></i><i></i><i></i><i></i><span class="ps">--.--</span></span></span><span class="l2"><span data-d="kits">${d.pat !== d.now ? patName(d.now) + " STILL PLAYS" : q >= 0 && q !== d.pat ? "NEXT " + patName(q) : Apart.text || unsaved(d) + esc(kit)}</span><span data-d="time">${Math.round(d.bpm * 10) / 10} BPM</span></span>`;
-	return `<button class="pl c" type="button" data-a="play" aria-label="${on ? "Stop" : "Play"}"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="${on ? "M3 3h14v14H3z" : "M4 2 18 10 4 18z"}" fill="currentColor"/></svg></button>
+	return `<button class="pl c" type="button" data-a="play" aria-label="${on ? "Stop" : Song.shown && Song.count ? "Play the song" : "Play"}"><svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="${on ? "M3 3h14v14H3z" : "M4 2 18 10 4 18z"}" fill="currentColor"/></svg></button>
 <div class="lcd row"><button class="tx" type="button" data-a="display" aria-label="Pattern, kit and tempo">${mid}</button>${recording() ? `<button class="er c" type="button" data-g="erase" aria-label="Erase: hold it, and the track's hits go as they pass">${ico(K.erase, 20)}</button>` : ""}</div>
 <button class="rc c${s.rec ? " on" : ""}" type="button" data-a="rec" aria-label="Record" aria-pressed="${s.rec}"><i></i></button>`;
 }
@@ -196,7 +196,7 @@ function live(again) {
 	follow(st);
 	for (const e of $$('#page [data-a="bar"]')) e.classList.toggle("runs", st >= 0 && +e.dataset.v === st >> 4);
 	const strip = d.songMode && d.playing && d.d.telemetry && $("#page .strip"); if (strip && +strip.dataset.row !== d.d.telemetry.songRow) paint();
-	if (d.songMode) for (const e of $$("#page [data-row-now]")) e.classList.toggle("now", !!d.d.telemetry && d.playing && +e.dataset.rowNow === d.d.telemetry.songRow);
+	if (d.songMode) { const now = Song.shown ? Song.playing() : -1; for (const e of $$("#page [data-row-now]")) e.classList.toggle("now", +e.dataset.rowNow === now); }
 }
 /* Sound while it plays: a locked value shows the playing step's, as long as it is heard (to the track's next hit), then its own again.
    A value under a finger shows its own: that is what the finger changes */
@@ -333,8 +333,9 @@ const Sync = {
 	   first: commands for both that a stop would undo (a chain), sent right before each start.
 	   now: without the bar that a recording can start with (Time) */
 	async run(op, first, now) {
+		if (op.op !== "playFrom") Song.twin = -1;
 		if (["play", "playFrom"].includes(op.op) && !op.force) {	/* a song brings the kits of its rows */
-			const who = [0, 1].filter(i => (U.sync || i === U.mach) && (models[i].songMode || (op.op === "playFrom" && (i === U.mach || Song.one))) && models[i].edited && models[i].rows.some(r => r.kind === "pattern" && models[i].kitOf(r.pattern) !== models[i].kit));
+			const who = [0, 1].filter(i => (U.sync || i === U.mach) && (models[i].songMode || (op.op === "playFrom" && (i === U.mach || Song.one || Song.twin >= 0))) && models[i].edited && models[i].rows.some(r => r.kind === "pattern" && models[i].kitOf(r.pattern) !== models[i].kit));
 			if (who.length) { const { id, ...c } = op; this.asks(who, "the song brings other kits", "play", () => this.run({ ...c, force: true }, first, now)); return { ok: false, errors: [] }; }
 		}
 		/* PLAY with a chain on: from its first pattern, on each machine that has it (the stop before a start ends the Monomachine's) */
@@ -349,12 +350,12 @@ const Sync = {
 		if (!U.sync) { if (first) await m.send(first[0][1]); return count ? (await lead([[m, op]]))[0] : m.send(op); }
 		await o.sound();
 		for (let i = 0; on && i < 100 && !machines.every(x => x.up); i++) { if (!i) say("STARTING", true); await new Promise(ok => setTimeout(ok, 50)); if (turn !== this.turn) return { ok: false }; }
-		const md = models[0]; if (on && md.songMode && md.song) this.row(md, (U.mach === 0 || Song.one) && op.i || 0);
+		const md = models[0]; if (on && md.songMode && md.song) this.row(md, op.op === "playFrom" ? U.mach === 0 || Song.one ? op.i : Math.max(0, Song.twin) : 0);
 		this.even();
 		if (on && models.some(d => d.playing)) { await Machine.together(machines.map(x => [x, { op: "stop" }])); await new Promise(ok => setTimeout(ok, 40)); }
 		if (on && !(Time.going && !machines[1].unsent.size)) { /* a first hit sounds already: that stop would cut it */ await this.free(); if (turn !== this.turn) return { ok: false }; }
 		let late = false;	/* a machine took the command but plays only once an edit is in */
-		const twin = op.op === "playFrom" && Song.one ? { op: "playFrom", i: op.i, force: true } : { op: "play", force: true };
+		const twin = op.op === "playFrom" && (Song.one || Song.twin >= 0) ? { op: "playFrom", i: Song.one ? op.i : Song.twin, force: true } : { op: "play", force: true };
 		const go = async () => {
 			if (first) {	/* a chain that was on goes first: else PLAY would come before the new one, and start in the middle */
 				const of = first.map(([x, c]) => [models[machines.indexOf(x)], c.patterns]), until = async ok => { for (let i = 0; i < 120 && !of.every(ok); i++) await new Promise(ok => setTimeout(ok, 25)); };
@@ -1021,7 +1022,7 @@ function still() {
 
 /* keys that act when the finger lands, as an instrument's do. The others wait for the finger to go: what loses something, what opens a
    sheet, what has another meaning when it is held, and everything in a list that can be scrolled from there */
-const QUICK = new Set(["track", "play", "rec", "top", "view", "songTab", "mixTab", "bar", "sec", "soundTab", "songOf"]);
+const QUICK = new Set(["track", "play", "rec", "top", "view", "songTab", "mixTab", "bar", "sec", "soundTab"]);
 function quickKey(e) {
 	const el = e.target.closest && e.target.closest("[data-a]"); if (!el || !QUICK.has(el.dataset.a) || el.disabled || e.button) return null;
 	for (let b = el.closest(".hs,.scroll"); b; b = b.parentElement && b.parentElement.closest(".hs,.scroll")) if (b.classList.contains("hs") ? b.scrollWidth > b.clientWidth + 1 : b.scrollHeight > b.clientHeight + 1) return null;

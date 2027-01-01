@@ -56,7 +56,7 @@ const Wav = {
 		return now.all !== w.all || !models.some(d => d.playing && (d.songMode || d.chain)) && now.now !== w.now;
 	},
 	get share() { try { return !!navigator.canShare && navigator.canShare({ files: [new File([new Uint8Array(1)], "a.wav", { type: "audio/wav" })] }); } catch (_) { return false; } },
-	get kind() { return this.what || (D().songMode && D().rows.length ? "song" : "pattern"); },
+	get kind() { return this.what || ((D().songMode || Song.shown) && D().rows.length ? "song" : "pattern"); },
 	job() {
 		const o = this.o, what = this.kind;
 		return { machines: models.map((d, i) => ({ name: ["MD", "MM"][i], mono: d.mm, bpm: d.bpm, gain: machines[i].quiet || machines[i].kept.gain <= -60 ? 0 : Math.pow(10, machines[i].kept.gain / 20),

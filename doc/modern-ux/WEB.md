@@ -183,14 +183,20 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   `soundPut`; `mdNative/nativeSounds.h`), beside the list of machines. The sheet stays open, all that is tried on a track is one undo step,
   Put back takes it back. The track keeps its LEVEL; sounds more than 9 dB from the middle one get a nearer VOL,
   and seven that stay nearly silent at any VOL are left out.
-- The Song page has New song (`Song.fresh`: the next song that is empty on both, with a new beat as its first row: an empty pattern that no
-  song uses and a kit of its own; one Undo), New among the patterns (`Song.part`: the same as the next row), Open, Name, a key for how often a row plays, and
-  Play song; a row's sheet shows the pattern and the times, the rest is under More, "Start again at the end" in the menu.
+- The Song page is the rows, the patterns to add under them and nothing else. A tap on the song's name renames it. Songs opens the list
+  (`Song.library`): a tap opens one, also while another plays; New song at its top (`Song.fresh`: the next song that is empty on both, with a
+  new beat as its first row: an empty pattern that no song uses and a kit of its own; one Undo); rename, copy, paste and clear at the
+  open one. New among the patterns (`Song.part`) is the same as the next row. A row has a key for how often it plays; its sheet shows the
+  pattern and the times, the rest is under More, "Start again at the end" in the menu.
+- PLAY plays what is on the screen: the song on the Song page, on every other page the pattern. Only while something plays the Song page
+  has a key to go to the song, or to loop the pattern (`Song.mode`).
 - One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is
   needed. Each pattern of a row repeats until both end together, as on the computer (32 and 48 steps: three and two). A row that gets a
   tempo gives the song's first row the one that plays, or the second round would start in the last row's. Two songs
-  that differ are shown as the front machine's, with a key for each of the two; "One song for both" in the menu writes it to the other machine: into the same
-  number when that is empty there, else it asks whether both go on in an empty number or the other song is replaced; one Undo either way, back to the songs before.
+  that differ (the original demos) are one list too, side by side by time (`Song.merged`): a new row wherever a row of either begins. They
+  play as they are. The first change asks, then writes that list into an empty number of both (`Song.join`) and goes on with the change; the
+  two songs stay. Loops with a count are written out; the shorter song goes round, or is silent, until the longer one ends. Where the speeds
+  of the two don't share a step the drums' rows are used. With nothing on one machine the other's rows are both's, without a question.
   Choosing a song moves both machines, whatever the two songs hold (the Machinedrum's 25 to 32 are its own).
 - The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is
   asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
@@ -203,7 +209,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 - A tapped pattern or a chain ends a song that is on (`Beats.noSong`), as New beat does.
 - PLAY with a chain on starts it from its first pattern on both (`Sync.run`): the stop before a start ends the Monomachine's, so the old
   chain is cleared and PLAY waits until the new one is in.
-- Ending the song (the lit "Song is on") ends a chain on both too (`Song.loop`), after the song is off: the Monomachine keeps a chain behind a song that never played.
+- Ending the song ("Loop this pattern") ends a chain on both too (`Song.loop`), after the song is off: the Monomachine keeps a chain behind a song that never played.
 - Chains: play starts what was chosen, a lit Chain key or one tapped pattern ends it; each pattern once, one bank, as the desks want.
 - The roll opens at the notes of the track (`Pages.roll`); the bar keys under it follow its place. Two values can be turned with
   two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).

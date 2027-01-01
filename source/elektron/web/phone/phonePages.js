@@ -13,7 +13,8 @@ const Pages = {
 		if (U.page) return btn("back", "", ico(K.back, 22, 1.9), "ib c back", "Back") + name({ pick: "What to lock", chan: "Channel", master: "Master", sampler: "Sampler" }[U.page], { chan: d.ready ? d.title(s.tr) : "", pick: d.ready ? d.title(s.tr) : "", master: "Drum effects, synth outputs", sampler: "Samples of the drums" }[U.page]) + it;
 		if (!d.ready) return name("mdmm", "") + it;
 		if (U.top === "mix") return name("Mix", `${Tracks.list.length} tracks`) + it;
-		if (U.top === "song") return (U.song === "rows" ? name(Song.name(), `${(n => n ? n + (n === 1 ? " part" : " parts") : "Empty")(d.rows.filter(r => r.kind === "pattern").length)}${Song.name() === "Song " + (d.songSlot + 1) ? "" : `, song ${d.songSlot + 1}`}`, 'data-a="sheet" data-v="songs"', `${Song.name()}, open another song`) : name("Patterns", "Bank " + "ABCDEFGH"[this.bank()])) + it;
+		if (U.top === "song" && U.song === "rows") { const n = Song.list().filter(x => x.r.some(r => r && r.kind === "pattern")).length, x = Song.name(); return name(x, n ? n + (n === 1 ? " part" : " parts") : "Empty", 'data-a="songName"', `${x}, rename`) + `<div class="sp"></div>` + btn("sheet", "songs", "Songs", "q", "Open another song, or start a new one") + it.replace('<div class="sp"></div>', ""); }
+		if (U.top === "song") return name("Patterns", "Bank " + "ABCDEFGH"[this.bank()]) + it;
 		const t = s.tr, title = d.title(t);
 		if (U.top === "sound" && s.at >= 0) return name(`Step ${s.at + 1}`, `${title}, this step`) + btn("at", -1, "Done", "q ink", "Back to the whole sound") + it;
 		const two = d.mm && Layers.there(), side = two && U.top === "sound" ? Layers.side : "", l = two ? Layers.label(side) : null, n = l ? nice(l.name) : title;
@@ -192,7 +193,7 @@ const Pages = {
 	/* the song in small: all of a short one, of a longer one the row that plays with the next two, and the number of rows */
 	song() {
 		const chain = S().chain, runs = !chain && Sync.chained, rows = U.song === "rows";
-		return `${rows ? Song.html() : this.patKeys()}${Grip.html() || `<div class="rw fix">${seg("songTab", [["rows", "Song"], ["pats", "Patterns"]], U.song)}${rows ? D().rows.length || D().songMode ? btn("songGo", "", D().songMode ? "Song is on" : "Play song", "q" + (D().songMode ? " lit" : ""), D().songMode ? "The song is on: back to one pattern" : "Play the song", `aria-pressed="${D().songMode}"`) : "" : btn("newBeat", "", ico(K.plus, 18) + "New", "q", "New beat in the next empty pattern") + btn("chain", "", chain ? "Play chain" : "Chain", "q" + (chain || runs ? " lit" : ""), chain ? "Play the chain" : runs ? "The chain is on: end it" : "Chain patterns")}</div>`}`;
+		return `${rows ? Song.html() : this.patKeys()}${Grip.html() || `<div class="rw fix">${seg("songTab", [["rows", "Song"], ["pats", "Patterns"]], U.song)}${rows ? "" : btn("newBeat", "", ico(K.plus, 18) + "New", "q", "New beat in the next empty pattern") + btn("chain", "", chain ? "Play chain" : "Chain", "q" + (chain || runs ? " lit" : ""), chain ? "Play the chain" : runs ? "The chain is on: end it" : "Chain patterns")}</div>`}`;
 	},
 	/* ---- Sampler ---- */
 	sampler() {
@@ -213,7 +214,7 @@ const Pages = {
 	},
 	menu() {
 		const d = D(), it = (a, v, ic, n, x = "", more = "", cls = "") => btn(a, v, ico(ic) + `<span>${n}</span>${x ? `<em>${esc(x)}</em>` : ""}`, cls, "", more), song = U.top === "song" && !U.page, p = patName(d.chosen), t = d.ready ? d.title(S().tr) : "";
-		return `<div class="menu scroll" role="menu">${song ? `<h3>Pattern ${p}</h3>` + it("copyPat", "", K.copy, "Copy") + it("pastePat", "", K.paste, "Paste") + it("edit", "pattern", K.edit, "Edit pattern") + it("clearPat", "", K.bin, "Clear", "", "", "bad") + "<h3>Song</h3>" + (U.song === "rows" ? (Song.both && !Song.one ? it("songSame", "", K.twice, "One song for both", "", `aria-label="Use this song for the drums and the synths"`) : "") + it("songLoop", "", K.loop, "Start again at the end", Song.loops ? "On" : "", `aria-pressed="${Song.loops}"`) : "") + it("sheet", "songs", K.song, "Songs", String(d.songSlot + 1))
+		return `<div class="menu scroll" role="menu">${song ? `<h3>Pattern ${p}</h3>` + it("copyPat", "", K.copy, "Copy") + it("pastePat", "", K.paste, "Paste") + it("edit", "pattern", K.edit, "Edit pattern") + it("clearPat", "", K.bin, "Clear", "", "", "bad") + "<h3>Song</h3>" + (U.song === "rows" ? it("songLoop", "", K.loop, "Start again at the end", Song.loops ? "On" : "", `aria-pressed="${Song.loops}"`) : "") + it("sheet", "songs", K.song, "Songs", String(d.songSlot + 1))
 			: `<h3>${esc(t)}</h3>` + it("copyTrack", "", K.copy, "Copy") + it("pasteTrack", "", K.paste, "Paste") + it("edit", "steps", K.trig, "Edit steps") + it("edit", "track", K.h, "Edit track") + it("edit", "sound", K.edit, "Edit sound") + (d.mm ? it("edit", "arp", K.arp, "Arpeggiator") : "") + (d.mm && Layers.there() ? it("overRoll", "", K.dice, "Dice, A + B values only") + (Layers.on() ? it("secondOff", "", K.mute, "Sound B off") : "") : "") + it("dropTrack", "", K.minus, "Remove track") + it("clearTrack", "", K.bin, "Clear track", "", "", "bad")}<h3>Everything</h3>${it("redo", "", K.redo, "Redo", "", Past.undone.length || Order.gone.length || models.some(x => x.canRedo) ? "" : "disabled")}${it("sheet", "files", K.save, "Files")}${it("page", "sampler", K.smp, "Sampler")}${it("sheet", "global", K.gear, "Settings")}${Home.can ? it("sheet", "home", K.plus, "Add to Home Screen") : ""}</div>`;
 	},
 	/* the drawer over the display: patterns and kits to tap, one after the other; it stays until it is closed */
@@ -323,6 +324,9 @@ const Acts = {
 	},
 	play() {
 		const on = !(D().playing || Time.counting), s = S(), l = s.chain;
+		/* Play plays what is on the screen: the song on its page, elsewhere the pattern */
+		if (on && Song.shown && Song.count) { Song.go(); return; }
+		if (on && D().songMode) { Beats.noSong().then(ok => { if (ok) Acts.play(); }); return; }
 		if (on && l && l.length > 1) { Acts.chain(); return; }
 		if (on && l) { s.chain = null; if (l.length) { startBeat(l[0]).then(ok => { if (ok) transport(true); }); return; } }
 		if (on && s.rec && !U.count) say("RECORDING"); else if (on && D().chains && !D().songMode) say("CHAIN " + D().chains.map(patName).slice(0, 4).join(" "));

@@ -105,11 +105,7 @@ const Tools = (() => {
 			const d = D(), tabs = [["steps", "Steps"], ["track", "Track"], ["sound", "Sound"], ...(d.mm ? [["arp", "Arp"]] : []), ["pattern", "Pattern"]], tab = tabs.some(x => x[0] === U.edit) ? U.edit : "steps";
 			return ["Edit " + (tab === "pattern" ? "pattern" : d.title(S().tr)), seg("editTab", tabs, tab, "sm") + `<div class="scroll tools">${EDIT[tab]()}</div>`];
 		},
-		songs() {
-			const d = D(), n = d.mm ? 24 : 32, now = d.songSlot, name = x => x ? (x.name || "").replace(/[^ -~]/g, "").trim() : "";
-			return ["Songs", btn("songNew", "", ico(K.plus, 18) + "New song", "op on") + `<div class="scroll tools">${grid(4, Array.from({ length: n }, (_, i) => { const x = d.d.songs[i], has = x && x.rows.some(r => r.kind !== "end") || Song.both && i < 24 && !!(Song.rows(1 - U.mach, i) || []).length; if (!has && i !== now && !U.allSongs) return ""; return btn("songTo", i, `${String(i + 1).padStart(2, "0")}<b>${esc(has ? /^[?\0]/.test(x.name || "") ? "Song" : name(x) || "Song" : name(x) && !/^[?\0]/.test(x.name) ? name(x) : "Empty")}</b>`, "pt16 kt sg" + (i === now ? " on" : has ? "" : " none"), `Song ${i + 1}`); }))}</div>` + op("allSongs", "", "", U.allSongs ? "Only the songs in use" : `All ${n} numbers`)
-				+ keys(op("songName", "", K.pen, "Rename"), op("songCopy", "", K.copy, "Copy")) + keys(op("songPaste", "", K.paste, "Paste"), op("songClear", "", K.bin, "Clear"))];
-		},
+		songs() { return Song.library(); },
 		row() {
 			const d = D(), s = S(), r = row(); if (!r) return ["Row", ""];
 			const mute = i => d.mm ? Sixteen.muted(r, i) : (r.mutes || []).includes(i), last = s.row === 0;

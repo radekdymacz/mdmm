@@ -646,7 +646,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
     }
     await tap('[data-a="top"][data-v="song"]');
     await tap('[data-a="songTab"][data-v="rows"]');
-    await ev(async () => { if (Song.both && !Song.one) await Song.same(); });
+    await ev(async () => { if (Song.both && !Song.one) await Song.join(); });
     await w(300);
     await tap(".pats [data-a=rowOf]");
     await w(300);
@@ -658,10 +658,10 @@ fs.mkdirSync(SHOTS, { recursive: true });
       ck("a tab answers when the finger lands", (await down('[data-a="top"][data-v="mix"]', 60, () => U.top)) === "mix");
       ck("and the finger's end does not press again", (await ev(() => U.top)) === "mix");
       await tap('[data-a="top"][data-v="song"]');
-      await tap('[data-a="songGo"]'); await w(1500);
-      ck("Play song: both play it", await ev(() => models.every((d) => d.playing && d.songMode)));
+      await ev(() => transport(false)); await w(500); await tap('[data-a="play"]'); await w(1500);
+      ck("Play on the Song page: both play the song", await ev(() => models.every((d) => d.playing && d.songMode)));
       const had = await ev(() => ({ used: Object.keys(models[0].d.patterns).map(Number).filter((p) => models.some((d) => !d.empty(p))), kits: models.map((d) => Object.keys(d.d.kits).map(Number).filter((k) => !d.kitEmpty(k))), now: models.map((d) => d.now), count: Object.keys(models[0].d.patterns).filter((p) => !models[0].empty(+p)).length }));
-      await tap('[data-a="songNew"]'); await w(3000);
+      await tap('[data-a="sheet"][data-v="songs"].q'); await tap('[data-a="songNew"]'); await w(3000);
       ck("New song: it stops; an empty number on both with a new empty pattern and its own kits as the first row", await ev(([n, had]) => { const p = D().now; return models.every((d, i) => !d.playing && !d.songMode && d.songSlot === models[0].songSlot && d.songSlot !== n && d.rows.length === 1 && d.rows[0].pattern === p && d.empty(p) && d.kit === d.kitOf(p) && !had.kits[i].includes(d.kit)) && !had.used.includes(p); }, [here, had]), await ev(() => JSON.stringify(models.map((d) => [d.songSlot, d.now, d.kit, d.rows.length]))));
       await ev(() => { Acts.close(); Acts.top("song"); }); await w(300); await tap('[data-a="songPart"]'); await w(2000);
       ck("New among the patterns: one more of them as the next row", await ev(() => models.every((d) => d.rows.length === 2 && d.rows[1].pattern === d.now && d.empty(d.now) && d.rows[0].pattern !== d.now)));
@@ -691,7 +691,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
       }
       await ev(() => { Keep.drop(); Acts.close(); Acts.top("seq"); Acts.top("song"); }); await w(200);
       await ev(async ([p, m, t, v]) => { await Sync.pattern(p, true); U.mach = m; S().tr = t; S().view = v; paint(); }, pat); await w(400);
-      if (played) { await tap('[data-a="play"]'); await w(900); }
+      if (played) { await ev(() => Acts.top("seq")); await tap('[data-a="play"]'); await w(900); await ev(() => Acts.top("song")); await w(200); }	/* the pattern: a song of one row would end */
     }
     const rowNo = 0;
     await tap(`[data-a="row"][data-v="${rowNo}"]`);
@@ -1815,7 +1815,6 @@ fs.mkdirSync(SHOTS, { recursive: true });
       out["the joystick starts on the low-pass"] = Bend.pair().map((x) => D().name(S().tr, x)).join() === "WDTH,LPQ";
       // one song
       machTo(0); Acts.top("song"); Acts.songTab("rows"); await z(100);
-      if (!Song.one) await Song.same(true);
       await Acts.songClear(); await until(() => all((d) => !d.rows.length), 1500);
       const u = [0, 1].map(Undos);
       await Song.add(0); await Song.add(1);
@@ -1833,16 +1832,30 @@ fs.mkdirSync(SHOTS, { recursive: true });
       out["a row added while the last one plays is heard"] = await until(() => all((d) => d.d.telemetry.songRow === 2), 30000) || JSON.stringify(rows);
       clearInterval(see); await Sync.run({ op: "stop" }); await Song.mode(false);
       await machines[1].send({ op: "rowDelete", s: models[1].songSlot, i: 0 }); await until(() => !Song.one, 1500); paint(); await z(100);
-      out["songs that differ are said, not repaired"] = !Song.one && !!document.querySelector('#page [data-a="songOf"]');
-      { const both = () => JSON.stringify(models.map((d) => d.rows)), was = both(), n = []; for (const i of ["1", "0"]) { document.querySelector(`#page [data-a="songOf"][data-v="${i}"]`).click(); await z(80); n.push(U.mach === +i && document.querySelectorAll("#page [data-row]").length === models[i].rows.length); }
-        out["each of the two songs has its key, and looking changes neither"] = n.every(Boolean) && both() === was && Pages.menu().includes('data-a="songSame"'); }
-      const other = JSON.stringify(models[1].rows), at1 = models[1].songSlot;
-      await Song.same(); out["a song of the other machine is not replaced without a question"] = U.sheet === "ask" && JSON.stringify(models[1].rows) === other;
-      Acts.close(); await Song.same(true); out["then they are one"] = Song.one;
-      Acts.undo(); await until(() => !Beats.backing && !Song.one, 2000); out["and one Undo brings the other machine's song back"] = JSON.stringify(models[1].rows) === other;
-      const none = Array.from({ length: 24 }, (_, n) => n).find((n) => Song.free(0, n) && Song.free(1, n));
-      await Acts.songTo(String(none)); out["another song is chosen on both, also while they differ"] = Song.one && all((d) => d.songSlot === none);
-      await Acts.songTo(String(at1)); await Song.same(true);
+      // two songs that differ: one list, side by side by time, and the first change makes one of a copy
+      {
+        const list = () => document.querySelectorAll("#page [data-row]").length, slot = models[1].songSlot, put = async (i, rows) => { await machines[i].send({ op: "songClear", s: slot, force: true }); for (const [k, r] of rows.entries()) await machines[i].send({ op: "rowInsert", s: slot, i: k, row: r.kind ? Song.blank(i, r) : { ...Pages.newRow(0, models[i]), ...r } }); };
+        await put(0, [{}, { repeats: 2 }, { start: 4, end: 12, tempo: 140 }, { mutes: [1, 2] }, { kind: "loop", target: 1, repeats: 1 }]);
+        await put(1, [{ repeats: 1 }, { offset: 12, length: 4 }, { length: 8, repeats: 2 }, { kind: "loop", target: 0, repeats: 0 }]);
+        await until(() => models[0].rows.length === 5 && models[1].rows.length === 4, 2000); paint(); await z(100);
+        const sound = (rows, T) => [0, 1].map((i) => { const o = []; for (const s of Song.walk(i, rows ? rows[i] : undefined, T).spans) { const r = s.r, tps = Song.tps(i, r.pattern), L = Song.once(i, r); for (let q = s.t; q < s.end && o.length < T / 6; q += tps) o.push([r.pattern, (i ? r.offset : r.start) + ((q - s.t) % L) / tps, JSON.stringify(r.mutes)].join()); } return o.join(" "); });
+        const T = Math.max(...[0, 1].map((i) => Song.walk(i).end)), was = sound(null, T), m = Song.merged(), docs = () => JSON.stringify(models.map((d) => d.d.songs[slot].rows)), kept = docs();
+        out["songs that differ are one list, with no key for each"] = !Song.one && m.exact && list() === m.rows.length && !/Drum song|Synth song/.test(document.querySelector("#app").innerText) || JSON.stringify([m.exact, list(), m.rows.length]);
+        Acts.row("1"); await z(60); out["a change asks first"] = U.sheet === "ask" && docs() === kept || U.sheet; Acts.close();
+        Acts.row("1"); await z(60); await Acts.answer("-1"); await until(() => Song.one && U.sheet === "row", 4000);
+        const now = sound(models.map((d) => d.rows), T);
+        out["then a copy in an empty number is one song, which opens the row that was tapped"] = Song.one && U.sheet === "row" && S().row === 1 && all((d) => d.songSlot !== slot) || JSON.stringify([Song.one, U.sheet, models.map((d) => d.songSlot)]);
+        out["it plays the same steps, rows and mutes on both"] = now.every((x, i) => x.startsWith(was[i])) || JSON.stringify([was, now]);
+        out["and the two stay as they were"] = docs() === kept;
+        Acts.close(); Acts.undo(); await until(() => !Beats.backing && all((d) => d.songSlot === slot), 3000); out["one Undo is back at the two"] = all((d) => d.songSlot === slot) && docs() === kept && !Song.one;
+        await put(1, []); await until(() => !models[1].rows.length, 2000); await Acts.rowOf("0"); await until(() => Song.one, 2000);
+        out["with nothing on one machine it asks nothing"] = Song.one && U.sheet !== "ask" && models[0].rows.length === 6 || JSON.stringify([U.sheet, models.map((d) => d.rows.length)]);
+        const none = Array.from({ length: 24 }, (_, n) => n).find((n) => Song.free(0, n) && Song.free(1, n));
+        Acts.songTab("rows"); Acts.play(); await until(() => all((d) => d.playing && d.songMode), 4000); out["Play on the Song page plays the song"] = all((d) => d.playing && d.songMode);
+        await Acts.songTo(String(none)); out["another song can be opened while one plays"] = Song.one && all((d) => d.songSlot === none && !d.playing);
+        await Acts.songTo(String(slot)); Acts.top("seq"); await z(60); await Song.mode(true); await until(() => all((d) => d.songMode), 2000); Acts.play(); await until(() => all((d) => d.playing && !d.songMode), 4000);
+        out["Play on the other pages plays the pattern"] = all((d) => d.playing && !d.songMode); await transport(false); await until(() => all((d) => !d.playing), 2000);
+      }
       // the words
       const words = [];
       for (const m of ["0", "1"]) for (const t of ["seq", "sound", "mix", "song"]) { machTo(m); Acts.top(t); await z(60); words.push(document.querySelector("#app").innerText, ...[...document.querySelectorAll("#app [aria-label]")].map((e) => e.getAttribute("aria-label"))); for (const x of ["pattern", "machine", "files", "global"]) { Acts.sheet(x); await z(60); words.push(document.querySelector("#app").innerText); Acts.close(); } }
