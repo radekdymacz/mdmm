@@ -13,16 +13,29 @@ const Parts = {
 		const who = Beats.who, from = D().now; if (!await Beats.read(who)) { say("STILL READING. TRY AGAIN"); return null; }
 		const ps = []; for (let p = from; ps.length < n;) { p = Beats.freePattern(who, p); if (p == null || ps.includes(p)) { say("NO EMPTY PATTERN LEFT"); return null; } ps.push(p); }
 		const had = this.kits(s, who), k = had ? null : who.map(i => Beats.freeKit(i)); if (k && k.some(x => x == null)) { say("NO EMPTY KIT LEFT"); return null; }
-		await Promise.all(who.map(i => models[i].edited ? machines[i].send({ op: "saveKit" }) : null));
+		/* the kit that plays is left: its changes are kept in it, and the display says so */
+		const saved = who.filter(i => models[i].edited), was = who.map(Undos); await Promise.all(saved.map(i => machines[i].send({ op: "saveKit" })));
 		if (k) who.forEach((i, j) => Tracks.forget(i, k[j]));
-		return { style: s.id, ps, p: ps[0], k, kit: had || k, from, who, g: who.map(i => machines[i].gesture()), old: who.map(i => models[i].kit), empty: !Song.count };
+		return { style: s.id, ps, p: ps[0], k, kit: had || k, from, who, g: who.map(i => machines[i].gesture()), old: who.map(i => models[i].kit), empty: !Song.count, was, saved: saved.map(i => `${i ? "SYNTH" : "DRUM"} KIT ${models[i].kit + 1}`) };
 	},
 	/* part into the place. The first one opens the Undo step, the others go into the same */
 	async put(b, s, part, p = b.p) {
-		const ok = await Styles.write(p, b.open ? null : b.k, s, part, b.who, b.g, b.kit); if (!ok) { say("NOT DONE"); return false; }
-		if (!b.open) { b.open = true; if (b.empty) await this.tempo(b, s.bpm); Beats.done("STYLE", b.from, b.p, b.who, b.g, b.old); } else Beats.grew();
+		const ok = await Styles.write(p, b.open ? null : b.k, s, part, b.who, b.g, b.kit); if (!ok) { await this.fail(b); return false; }
+		if (!b.open) { b.open = true; if (b.empty) await this.tempo(b, s.bpm); Beats.done("STYLE", b.from, b.p, b.who, b.g, b.old); b.step = Beats.steps[Beats.steps.length - 1]; } else Beats.grew();
 		b.part = part; await Beats.landed(b.who, p, b.kit); return true;
 	},
+	/* something was refused: what landed, on one machine or both, goes again */
+	async fail(b) {
+		for (let n = 0, last = ""; n < 20; n++) { const x = b.who.map(Undos).join(); if (n > 5 && x === last) break; last = x; await new Promise(ok => setTimeout(ok, 50)); }
+		if (b.step) Beats.grew();
+		else {
+			const j = b.who.map((_, n) => n).filter(n => Undos(b.who[n]) > b.was[n]), of = l => j.map(n => l[n]);
+			if (j.length) { Beats.done("STYLE", b.from, b.p, of(b.who), of(b.g), of(b.old)); b.step = Beats.steps[Beats.steps.length - 1]; }
+		}
+		await this.stop(); this.now = b; await this.back(); say("THIS PART DOESN'T FIT HERE. NOTHING ADDED");
+	},
+	/* said once: the changed kits that were saved on the way */
+	kept(b) { const l = b.saved.splice(0); return l.length ? `. ${l.join(" AND ")} SAVED` : ""; },
 	/* an empty song takes the style's tempo; else the parts follow the song */
 	async tempo(b, bpm) { if (U.sync) { Sync.bpm = bpm; Sync.hold = performance.now() + 700; } await Promise.all(b.who.map((i, j) => machines[i].send({ op: "tempo", bpm, g: b.g[j] }))); },
 	async rows(b, s, l) {
@@ -43,7 +56,7 @@ const Parts = {
 			if (!same) { if (this.now && this.now.style !== s.id) await this.back(); const b = this.now || await this.place(s); if (!b || !await this.put(b, s, part)) return; this.now = b; }
 			const b = this.now; if (D().now !== b.p) { await Sync.pattern(b.p, true); await Beats.arrive(b.who, b.p, b.kit); }
 			if (U.sheet !== "styles") { await this.back(); return; }
-			this.ours = true; await transport(true); say(`${s.name} ${Styles.NAMES[part]}`.toUpperCase());
+			this.ours = true; await transport(true); say(`${s.name} ${Styles.NAMES[part]}`.toUpperCase() + this.kept(b));
 		});
 	},
 	add(part) {
@@ -52,8 +65,8 @@ const Parts = {
 			if (!this.now && p != null && !models.every(d => d.empty(p))) { await Song.add(p); say(`${name} IS ROW ${S().row + 1}`); return; }	/* once more */
 			if (this.now && this.now.style !== s.id) { await this.stop(); await this.back(); }
 			const b = this.now || await this.place(s); if (!b || b.part !== part && !await this.put(b, s, part)) return;
-			this.now = null; if (!await this.rows(b, s, [[b.p, 1]])) { say("NOT DONE"); return; }
-			this.added[key] = b.p; say(`${name} IS ROW ${S().row + 1}`);
+			this.now = null; if (!await this.rows(b, s, [[b.p, 1]])) { await this.fail(b); return; }
+			this.added[key] = b.p; say(`${name} IS ROW ${S().row + 1}` + this.kept(b));
 		});
 	},
 	/* every part in the order of a whole song */
@@ -63,16 +76,15 @@ const Parts = {
 			const b = await this.place(s, l.length); if (!b) return;
 			say("ADDING THE SONG", true);
 			for (const [i, part] of l.entries()) if (!await this.put(b, s, part, b.ps[i])) return;
-			if (!await this.rows(b, s, s.song.map(([part, times]) => [b.ps[l.indexOf(part)], times]))) { say("NOT DONE"); return; }
+			if (!await this.rows(b, s, s.song.map(([part, times]) => [b.ps[l.indexOf(part)], times]))) { await this.fail(b); return; }
 			this.ours = false; await Sync.pattern(b.p, true); await Beats.arrive(b.who, b.p, b.kit);
-			S().row = -1; U.sheet = ""; say(`${s.name.toUpperCase()}: ${s.song.length} ROWS. TAP PLAY`);
+			S().row = -1; U.sheet = ""; say(`${s.name.toUpperCase()}: ${s.song.length} ROWS. TAP PLAY` + this.kept(b));
 		});
 	},
 	/* what was only heard goes again */
 	async back() {
-		const b = this.now; this.now = null; if (!b || !b.open) return;
-		const s = Beats.steps[Beats.steps.length - 1]; if (!s || s.gs !== b.g) return;
-		Beats.undo(b.who[0]); for (let n = 0; n < 200 && Beats.backing; n++) await new Promise(ok => setTimeout(ok, 25));
+		const b = this.now; this.now = null; if (!b || !b.step || Beats.steps[Beats.steps.length - 1] !== b.step) return;
+		Beats.undo(b.step.who[0]); for (let n = 0; n < 200 && Beats.backing; n++) await new Promise(ok => setTimeout(ok, 25));
 		Lcd.clear();
 	},
 	/* the sheet is closed */

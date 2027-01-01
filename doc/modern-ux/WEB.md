@@ -192,6 +192,8 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   empty pattern with an empty kit, the next one takes the same place, Add keeps it there as the song's next row, and closing takes back
   what was only heard. The parts of a style share one kit. An empty song takes the style's tempo, else the parts follow the song. "Add
   all" writes every part and the rows of a whole song. Each of these is one Undo step.
+  An empty place of the original content still holds old bytes, which `Styles.bare` leaves out. If a machine refuses something, what
+  landed on either one goes again (`Parts.fail`). A changed kit is saved first, as New does; the display names it.
 - PLAY plays what is on the screen: the song on the Song page, on every other page the pattern. Only while something plays the Song page
   has a key to go to the song, or to loop the pattern (`Song.mode`).
 - One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is

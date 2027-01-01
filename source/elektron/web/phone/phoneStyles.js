@@ -135,9 +135,17 @@ const Styles = {
 		}));
 	},
 	/* ---- documents ---- */
+	/* a place's own document, to write into: an empty place of the original content still holds bytes of what was there once (the rest of
+	   a longer name, old locks and notes behind the used ones), which don't fit what comes in */
+	bare(doc) {
+		const d = structuredClone(doc), f = d.firmware;
+		if (f) { delete f.nameTail; delete f.lockPoolHidden; for (const n of ["lockRows", "midiNotes", "chordNotes"]) if (f[n]) f[n] = []; }
+		if (d.more) d.more = d.more.map(x => x && this.bare(x));
+		return d;
+	},
 	drumKit(s, k, name) {
 		const cat = models[0].d.catalogue.machines, old = models[0].d.kits[k], places = Object.fromEntries(Object.entries(s.drums).map(([n, d]) => [this.PLACE[n], d]));
-		return { ...structuredClone(old), slot: k, name, masterFx: structuredClone(this.MASTER), tracks: old.tracks.map((_, t) => {
+		return { ...this.bare(old), slot: k, name, masterFx: structuredClone(this.MASTER), tracks: old.tracks.map((_, t) => {
 			const d = places[t], blank = { synth: Array(8).fill(0), effects: [0, 0, 64, 64, 0, 127, 0, 0], lfo: { track: t, param: 0, shape1: 0, shape2: 1, update: 1 }, trigGroup: null };
 			if (!d) return { model: 0, machine: "GND-EMPTY", level: 100, ...blank, routing: [0, 100, 64, 0, 0, 64, 0, 0], muteGroup: null };
 			const [machine, v, level, pan, reverb] = d;
@@ -146,14 +154,14 @@ const Styles = {
 	},
 	drumPattern(s, part, p, k) {
 		const old = models[0].d.patterns[p], hits = this.hits(s, part), n = this.steps(s, part), by = Object.fromEntries(Object.entries(hits).map(([d, l]) => [this.PLACE[d], l]));
-		return { ...structuredClone(old), slot: p, kit: k, length: n, totalLength: Math.ceil(n / 16) * 16, tempoMultiplier: "1X", swingAmount: 0, accent: { editAll: 0, steps: [] },
+		return { ...this.bare(old), slot: p, kit: k, length: n, totalLength: Math.ceil(n / 16) * 16, tempoMultiplier: "1X", swingAmount: 0, accent: { editAll: 0, steps: [] },
 			tracks: old.tracks.map((t, i) => ({ ...structuredClone(t), trigs: (by[i] || []).map(h => h[0]), accent: [], slide: [] })),
 			locks: Object.entries(by).filter(([, l]) => l.some(h => h[1] !== 9)).map(([t, l]) => ({ track: +t, param: 17, steps: l.filter(h => h[1] !== 9).map(([at, v]) => [at, this.VOL[v]]) })) };
 	},
 	/* a finished sound of the catalogue on each track: A's seven pages, B's machine and its seven, then BLEND and the texture, two hex digits a value (phoneLayers.js) */
 	synthKit(s, k, name) {
 		const old = models[1].d.kits[k], cat = models[1].d.catalogue, blank = Sixteen.blankSound({ tracks: [{ multiEnv: [0, 0, 127, 127, 0, 0] }] });
-		const layer = b => ({ ...structuredClone(old), more: undefined, slot: k, name, levels: Array(6).fill(100), tracks: blank.tracks.map(t => ({ ...structuredClone(t), extra: "0000", ...(b ? { pages: [...t.pages.slice(0, 7), [0, 64, 0, 24, 0, 0, 0, 0]], multiEnv: [0, 0, 0, 48, 0, 0] } : {}) })) });
+		const layer = b => ({ ...this.bare(old), more: undefined, slot: k, name, levels: Array(6).fill(100), tracks: blank.tracks.map(t => ({ ...structuredClone(t), extra: "0000", ...(b ? { pages: [...t.pages.slice(0, 7), [0, 64, 0, 24, 0, 0, 0, 0]], multiEnv: [0, 0, 0, 48, 0, 0] } : {}) })) });
 		const A = layer(false), more = [layer(false), layer(false), layer(true), layer(true), layer(true)], B = more[2], page = (v, n) => Array.from({ length: 7 }, (_, i) => v.slice(n + i * 8, n + i * 8 + 8));
 		s.synths.forEach(([sound, level, voices], t) => {
 			const x = cat.sounds.find(q => q.name === sound), v = x && x.values.match(/../g).map(h => parseInt(h, 16)); if (!x || v.length !== 127) throw new Error("No sound " + sound);
@@ -165,17 +173,18 @@ const Styles = {
 		return { ...A, more };
 	},
 	synthPattern(s, part, p, k) {
-		const old = structuredClone(models[1].d.patterns[p]), n = this.steps(s, part), chordNotes = [];
+		const old = this.bare(models[1].d.patterns[p]), n = this.steps(s, part), chordNotes = [], plain = Sixteen.blankSteps().tracks[0];
 		const tracks = old.tracks.map((t, i) => {
 			const l = this.notes(s, part)[i] || [], trig = l.map(x => x.s), on = new Set(trig);
 			for (const x of l) for (const q of x.n.slice(1)) chordNotes.push([i, x.s, q]);
-			return { ...t, trig, amp: trig, filter: trig, lfo: trig, notes: l.map(x => [x.s, x.n[0]]), chord: l.filter(x => x.n.length > 1).map(x => x.s), noteOff: [...new Set(l.map(x => x.s + x.len))].filter(e => e < n && !on.has(e)).sort((a, b) => a - b), slide: [] };
+			return { ...t, transpose: plain.transpose, scale: plain.scale, key: plain.key, arp: structuredClone(plain.arp), trig, amp: trig, filter: trig, lfo: trig, notes: l.map(x => [x.s, x.n[0]]), chord: l.filter(x => x.n.length > 1).map(x => x.s), noteOff: [...new Set(l.map(x => x.s + x.len))].filter(e => e < n && !on.has(e)).sort((a, b) => a - b), slide: [] };
 		});
 		return { ...old, slot: p, kit: k, length: n, multiplier: "1X", swingAmount: 0, patternTranspose: 0, tracks, chordNotes, locks: [] };
 	},
 	/* ---- a part into the empty pattern p, its sounds into the empty kit k[j] (null: the kit is there already, kit: its number). who: the machines, 0 drums, 1 synths; g: an Undo step for each. true: all of it landed */
 	async write(p, k, s, part, who, g, kit = k) {
-		const ok = await Promise.all(who.map(async (i, j) => {
+		/* a machine that refuses, or a document that can't be made, ends only its own: the other one is waited for */
+		const ok = await Promise.all(who.map(async (i, j) => { try {
 			const send = async c => (await machines[i].send({ force: true, g: g[j], ...c })).ok;
 			if (k && k[j] != null) {
 				if (!i) { if (!await send({ op: "set", kind: "kit", doc: this.drumKit(s, k[j], s.kit) })) return false; }
@@ -183,7 +192,7 @@ const Styles = {
 			}
 			const at = k && k[j] != null ? k[j] : kit[j];
 			return send({ op: "set", kind: "pattern", doc: i ? this.synthPattern(s, part, p, at) : this.drumPattern(s, part, p, at) });
-		}));
+		} catch (e) { console.warn(e); return false; } }));
 		return ok.every(Boolean);
 	}
 };
