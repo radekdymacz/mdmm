@@ -492,7 +492,7 @@ namespace fna
             writePosition -= std::floor(writePosition / double(lineFrames)) * double(lineFrames);
 
             const bool neutral = w.send == 0x400000;
-            const bool active = lines != nullptr && (!neutral || quietFrames < uint32_t(8 * lineFrames));
+            const bool active = lines != nullptr && (!neutral || quietFrames < uint32_t(16 * lineFrames));   // longer than the longest time between two repeats (DTIM 127 at 30 BPM)
             float wetA[16], wetB[16];
             if(active)
             {

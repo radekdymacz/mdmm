@@ -711,12 +711,15 @@ namespace fna
         }
         // SID-6581 (MSRC PRCH) and DPRO-WAVE (SYNC) read the pitch of the track before (word -1); without one it is the voice's own.
         void neighbourPitch() { m_voice.rec.x(-1) = m_neighbourPitch != 0 ? m_neighbourPitch : m_sharedPitch; }
-        // Frames of silence that the chain's delay can produce between two repeats: 0 without a send.
+        // Frames of silence that the chain's delay can produce between two repeats: 0 without a send, once the lines are empty. A long time at a slow tempo is up
+        // to 4 s (DTIM 127 at 30 BPM: the line at a rate below 0.1); a voice that ended before that lost every repeat. The repeats of a send that has gone back to
+        // neutral (a lock, an LFO) ring on.
         [[nodiscard]] uint32_t delayGapFrames() const
         {
-            if(!m_chain.delayAvailable() || m_chain.probe().delayWords.send == MmTrackChain::neutralSend) return 0;
-            const double rate = std::max(0.25, m_chain.delayRate());
-            return uint32_t(std::min(double(MmDelay::lineWords) * 4.0, m_chain.delayTimeSamples() / rate + 512.0));
+            if(!m_chain.delayAvailable()) return 0;
+            const double rate = std::max(1.0 / 16.0, m_chain.delayRate());
+            const auto gap = uint32_t(m_chain.delayTimeSamples() / rate + 512.0);
+            return m_chain.probe().delayWords.send != MmTrackChain::neutralSend || m_chain.delayQuietFrames() < gap ? gap : 0u;
         }
         static constexpr int32_t referencePitch = 0x3000;   // calibration pitch word (6 octaves)
         // C4 (MIDI 60) is the sounding reference; the sequencer or a pooled voice moves it by semitones.
