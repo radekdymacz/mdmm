@@ -258,6 +258,37 @@ namespace
 		check(note(79, 8) < 0.6 * note(72, 0) && note(79, 8) > 0.0005, "a lock of the AMP page");
 		std::printf("  C5 %.4f, after its NOTE OFF %.5f, again %.4f, G5 locked %.4f\n", note(72, 0), tone(rig.left, 72, 3 * step, 4096), note(72, 4), note(79, 8));
 
+		// a note by hand after STOP has the track's own level, not the lock of the last step that played
+		{
+			Rig hand;
+			hand.send(ed::encodeMmKit(k));
+			auto q = p;
+			q.lockRows[0].fill(0xff);
+			q.lockRows[0][0] = 0;
+			hand.send(ed::encodeMmPattern(q));
+			hand.send(ed::mmLoadPattern(20));
+			hand.run(8192);
+			const auto key = [&]
+			{
+				hand.send({0x90, 72, 127});
+				const auto level = hand.run(8192);
+				hand.send({0x80, 72, 0});
+				hand.run(44100);
+				return level;
+			};
+			const auto before = key();
+			hand.mm.play();
+			const auto locked = hand.run(8192);
+			hand.mm.stop();
+			hand.run(44100);
+			const auto after = key();
+			hand.send(ed::mmOwn(ed::MmOwn::Hit, {0, 1, 5, 0}));
+			const auto quiet = key(), again = key();
+			check(quiet < 0.1 * before && again > 0.8 * before, "a note with values of its own, then the track's again, " + std::to_string(quiet) + ", " + std::to_string(again));
+			check(before > 0.01 && locked < 0.1 * before, "a lock of VOL 0 silences its step");
+			check(after > 0.8 * before && after < 1.25 * before, "a note after STOP is as loud as before, " + std::to_string(before) + ", " + std::to_string(after));
+		}
+
 		// a transpose of the pattern and the track, held to C major
 		rig.mm.stop();
 		p.patternTranspose = 3;

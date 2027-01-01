@@ -210,6 +210,7 @@ namespace mdNative
 		// generators move with every trig, so a kit without sounds B sounds as it did before there were any.
 		static bool secondPlays(const Kit& _kit, size_t _track);
 		void play(uint64_t _at, size_t _track, int _note, float _velocity, bool _on);
+		void ownValues(uint64_t _at, size_t _place);
 		void handle(const Timed& _message);
 		void onShort(uint8_t _status, uint8_t _a, uint8_t _b);
 		void onTrackMessage(size_t _track, uint8_t _status, uint8_t _a, uint8_t _b);
@@ -434,6 +435,8 @@ namespace mdNative
 		std::array<uint8_t, 2> m_nrpn{0x7f, 0x7f};
 
 		bool m_playing = false;
+		std::array<std::vector<std::array<uint8_t, 3>>, g_tracks> m_hitValues;	// MmOwn::Hit: for the next note by hand
+		std::bitset<g_places> m_stepValues;	// places that may still have the values of the last step that played
 		bool m_paused = false;
 		int m_position = -1;	// a song position received while stopped
 		int m_row = 0;				// -1: the song begins when the pattern that plays ends

@@ -425,9 +425,41 @@ namespace mdNative
 
 	// ---- notes ----
 
+	// The last step's locks hold until the next trig. After STOP that is a note played by hand, and it has the track's own values.
+	void Monomachine::ownValues(const uint64_t _at, const size_t _place)
+	{
+		const size_t of = _place < g_places ? m_source[_place] : g_nobody;
+		auto* const values = of < g_tracks && !m_hitValues[of].empty() ? &m_hitValues[of] : nullptr;
+		if(!values && (m_playing || !m_stepValues.test(_place)))
+			return;
+		m_stepValues.set(_place, values != nullptr);
+		fna::Event e;
+		e.frame = _at;
+		e.type = fna::Event::Type::ResetTrackParameters;
+		for(const auto track : {_place, g_places + _place})
+		{
+			e.track = static_cast<uint8_t>(track);
+			m_session->submit(e);
+		}
+		if(!values)
+			return;
+		e.track = static_cast<uint8_t>(_place);		// a step's locks are its first sound's
+		e.type = fna::Event::Type::SetParameterLock;
+		for(const auto& [page, param, value] : *values)
+			if(page < g_pages && param < 8)
+			{
+				e.parameter = lockOf(page, param);
+				e.value = page >= g_lfoPage ? lfoValue(param, value) : value;
+				m_session->submit(e);
+			}
+		values->clear();
+	}
+
 	// A note of an engine track, and of the sound B behind it.
 	void Monomachine::play(const uint64_t _at, const size_t _track, const int _note, const float _velocity, const bool _on)
 	{
+		if(_on)
+			ownValues(_at, _track);
 		m_session->playNote(_at, _track, _note, _velocity, _on);
 		if(!_on || secondPlays(m_kit, m_source[_track]))
 			m_session->playNote(_at, g_places + _track, _note, _velocity, _on);
@@ -870,6 +902,7 @@ namespace mdNative
 					e.ticks = arp.trigs & 7;
 				}
 				h.first = false;
+				ownValues(e.frame, t);
 				m_session->submit(e);
 				if(!secondPlays(m_kit, t))
 					continue;
@@ -1080,6 +1113,11 @@ namespace mdNative
 		case ed::MmOwn::Machine: assignMachine(t, arg(1), arg(2)); break;
 		case ed::MmOwn::Routing: setRouting(t, arg(1), arg(2)); break;
 		case ed::MmOwn::Select: selectTrack(t); break;
+		case ed::MmOwn::Hit:
+			m_hitValues[t].clear();
+			for(size_t i = 1; i + 3 <= count; i += 3)
+				m_hitValues[t].push_back({arg(i), arg(i + 1), arg(i + 2)});
+			break;
 		default: break;
 		}
 	}
@@ -2139,6 +2177,7 @@ namespace mdNative
 	{
 		if(!m_playing)
 			return;
+		m_stepValues.set();
 		const auto loads = m_session->engine().kitLoadCount();
 		if(loads != m_kitLoads)
 		{
