@@ -126,7 +126,8 @@ namespace mdJucePlugin
 		std::map<uint64_t, juce::File> m_recvFiles;	// written and not yet read by the page, by batch number
 		// Linux: the batches not written yet (a write failed), in order
 		std::unique_ptr<pageBridge::FileOutbox> m_files;
-		bool m_triedAgain = false;	// the page's process ended before the page came up, and it was loaded once more (startAgain)
+		double m_heardMs = 0;	// when the page last said anything
+		bool m_triedAgain = false;	// the page's process ended while the page started, and it was loaded once more (startAgain)
 		juce::String m_pageUrl;		// what load() went to: a page that lost batches is loaded again (FileOutbox resync)
 		double m_nextResyncTry = 0;	// when to try that reload (again)
 		std::function<void()> m_onRestart;	// setOnRestart

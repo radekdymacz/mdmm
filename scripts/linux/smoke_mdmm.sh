@@ -229,7 +229,7 @@ run() {
 	fi
 	echo "${label}: running"
 	record "${label}" "running" "yes"
-	if grep -q 'its process ended before the page came up' "${out}/${name}-stderr.txt"; then
+	if grep -q 'its process ended while the page started' "${out}/${name}-stderr.txt"; then
 		echo "::warning::${label}: WebKit's page process ended at the start; the page was loaded once more"
 		record "${label}" "WebKit page process ended at the start, loaded once more" "it happened"
 	fi
