@@ -90,6 +90,8 @@ namespace mdJucePlugin
 		const machineMidiOut::RouteAfterLoad machineMidiRoute(m_processor.getMidiRoutingMatrix());	// B-037, as in loadCustomData
 		m_processor.loadChunkData(reader);	// with this host's own readers
 		(void)reader.tryRead();
+		if(!pluginLib::findChunk(_project.chunks, pluginLib::fourCC("RAMF")))
+			m_processor.setRamRecordingMode(md::RamRecordingMode::Original);	// a project from before that choice, as in loadCustomData
 	}
 
 	bool DeskHost::holdState(const void* const _data, const int _size)

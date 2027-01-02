@@ -478,8 +478,7 @@ namespace mdJucePlugin
 		}
 		if(startOver)
 			m_processor.machineMemoryStartsOver();
-		if(m_processor.machineFacts().withoutRom())
-			machineWillBeReplaced(m_processor);
+		machineWillBeReplaced(m_processor);	// from one ROM to another too: the DAW's values must not meet a machine that is starting
 		if(!processor.rebootDevice())
 			return false;
 		if(project.getSize() > 0)

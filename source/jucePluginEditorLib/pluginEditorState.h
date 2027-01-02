@@ -100,6 +100,7 @@ namespace jucePluginEditorLib
 		virtual Editor* createEditor(const Skin& _skin) = 0;
 
 		Processor& m_processor;
+		std::weak_ptr<int> alive() const { return m_alive; }	// expired: this object went, a posted call must not use it
 
 	private:
 		void setGuiScale(int _scale) const;

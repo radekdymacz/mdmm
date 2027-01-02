@@ -121,6 +121,15 @@ namespace mdJucePlugin
 			m_listening->removeChangeListener(this);
 	}
 
+	bool AudioMidiLink::withoutSound() const
+	{
+		const auto* const h = holder();
+		if(!h)
+			return false;
+		const auto* const device = h->deviceManager.getCurrentAudioDevice();
+		return !device || !const_cast<juce::AudioIODevice*>(device)->isPlaying();
+	}
+
 	double AudioMidiLink::outputLatencySeconds(const juce::AudioProcessor& _processor)
 	{
 		auto* const h = juce::StandalonePluginHolder::getInstance();

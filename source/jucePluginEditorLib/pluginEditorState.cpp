@@ -423,9 +423,9 @@ void PluginEditorState::addSettingsEntry(juceRmlUi::Menu& _menu)
 {
 	_menu.addSeparator();
 
-	_menu.addEntry("Settings...", [this]
+	_menu.addEntry("Settings...", [this, alive = alive()]
 	{
-		juce::MessageManager::callAsync([this, alive = std::weak_ptr<int>(m_alive)]
+		juce::MessageManager::callAsync([this, alive]
 		{
 			if(alive.expired())
 				return;		// the window went in between

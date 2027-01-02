@@ -81,20 +81,23 @@ namespace mdJucePlugin
 		}));
 		// 1.0 review M5: one zip to send with a report (the logs, versions, system, audio and MIDI setup, settings, the last
 		// performance capture; never a ROM or the machine's memory). Native, so it works when the page failed (B-201).
-		help.push_back(action("save-diagnostics", "Save Diagnostics...", [&processor]
+		help.push_back(action("save-diagnostics", "Save Diagnostics...", [&processor, alive = alive()]
 		{
-			juce::MessageManager::callAsync([&processor]	// after the menu closed
+			juce::MessageManager::callAsync([&processor, alive]	// after the menu closed
 			{
-				diagnosticsSave::run(processor);
+				if(!alive.expired())	// the plug-in can go in between
+					diagnosticsSave::run(processor);
 			});
 		}));
 		if(juce::JUCEApplicationBase::isStandaloneApp())
 		{
 			// B-007: the page's AUDIO / MIDI panel (in a plug-in the host owns audio and MIDI)
-			m.items.push_back(action("audio-midi", "Audio/MIDI Settings...", [this]
+			m.items.push_back(action("audio-midi", "Audio/MIDI Settings...", [this, alive = alive()]
 			{
-				juce::MessageManager::callAsync([this]	// after the menu closed, as the menu bar's entry does
+				juce::MessageManager::callAsync([this, alive]	// after the menu closed, as the menu bar's entry does
 				{
+					if(alive.expired())
+						return;
 					if(auto* editor = dynamic_cast<jucePluginEditorLib::AudioMidiSettingsEditor*>(getEditor()))
 						editor->openAudioMidiSettings();
 				});
@@ -183,9 +186,13 @@ namespace mdJucePlugin
 			auto label = std::to_string(percent) + " %";
 			if(w > 0 && h > 0)
 				label += "  (" + std::to_string(static_cast<int>(w * percent / 100)) + " \xc3\x97 " + std::to_string(static_cast<int>(h * percent / 100)) + ")";
-			sizes.push_back(action("window-" + std::to_string(percent), label, [this, percent]
+			sizes.push_back(action("window-" + std::to_string(percent), label, [this, percent, alive = alive()]
 			{
-				juce::MessageManager::callAsync([this, percent] { evSetGuiScale(percent); });	// after the menu closed
+				juce::MessageManager::callAsync([this, percent, alive]	// after the menu closed
+				{
+					if(!alive.expired())
+						evSetGuiScale(percent);
+				});
 			}, {}, std::abs(now - percent) < 0.5));
 		}
 		return submenu("window-size", "Window Size", std::move(sizes));

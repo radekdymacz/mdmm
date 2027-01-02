@@ -134,7 +134,7 @@ function inPage() {
 		const r = await start(i, () => p.keyboard.press("Space"));
 		ck(`play on the ${i ? "MM" : "MD"} plays both`, r.on, r.s.map(x => x.step)); ck("  both tabs show it", await p.evaluate(() => document.querySelectorAll("#tabs .plays").length) === 2);
 		console.log("     first sound, ms apart", ((r.first[1] - r.first[0]) / 44.1).toFixed(1));
-		await wait(5000); const s = (await st()).sides; ck("in step after a while", Math.abs((s[1].step & 15) - s[0].step) <= 1 || Math.abs((s[1].step & 15) - s[0].step) === 15, s.map(x => x.step));
+		await wait(5000); const s = (await st()).sides; ck("in step after a while", [0, 1, 15].includes(Math.abs((s[1].step & 15) - (s[0].step & 15))), s.map(x => x.step));
 		await p.keyboard.press("Space"); ck("and stops both", await both(false));
 	}
 	await p.keyboard.press("Space"); await both(true); await wait(700); await p.keyboard.press("Shift+Space"); ck("pause holds both", await both(false));

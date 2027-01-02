@@ -662,20 +662,13 @@ namespace mdJucePlugin
 		if((!_held && !m_automationReady.load(std::memory_order_acquire))
 			|| getAutomationBaseChannel() == 0x7f)
 		{
-			// the routing went while this entry was in hand: it left the FIFO, so the recovery scan keeps its slot
-			slot.scanPublication.store(observed, std::memory_order_release);
-			return true;
+			return false;	// the routing went while this entry was in hand
 		}
 
 		if(_realtime)
 		{
 			if(!transmitRealtimeParameterChange(_queued.change))
-			{
-				// The port's queue is full: the entry left the FIFO too. Without the marker the slot stayed dirty with
-				// nobody to send it until the parameter moved again.
-				slot.scanPublication.store(observed, std::memory_order_release);
-				return false;
-			}
+				return false;	// the port's queue is full
 		}
 		else
 		{
@@ -741,13 +734,20 @@ namespace mdJucePlugin
 		while(processed < queueLimit)
 		{
 			QueuedAutomationChange queued;
-			if(!m_realtimeAutomationChanges.tryPop(queued))
+			if(m_undeliveredChange)
+				queued = *m_undeliveredChange;
+			else if(!m_realtimeAutomationChanges.tryPop(queued))
 			{
 				queueEmpty = true;
 				break;
 			}
+			// What can't go now (a full port, the routing gone) stays the first in line: nothing is lost or overtaken.
 			if(!deliverAutomationPublication(queued, _realtime, _held))
+			{
+				m_undeliveredChange = queued;
 				return;
+			}
+			m_undeliveredChange.reset();
 			++processed;
 		}
 
