@@ -1714,6 +1714,7 @@ svg.route .mbg{fill:none;stroke:var(--lcd);stroke-width:.6;opacity:.45}
 svg.route .mpk{fill:var(--lcd);opacity:.4}
 svg.route .mrm{fill:var(--lcd)}
 svg.route .mhd{fill:var(--lcd)}
+svg.route .mpk,svg.route .mrm,svg.route .mhd{transform-box:fill-box;transform-origin:0 50%;will-change:transform}
 svg.route .mclip{fill:transparent;stroke:var(--lcd);stroke-width:.8}
 svg.route .mclip.on{fill:var(--lcd)}
 svg.route .mtr.off{opacity:.3}

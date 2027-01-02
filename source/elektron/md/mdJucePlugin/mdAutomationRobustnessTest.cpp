@@ -1333,22 +1333,41 @@ namespace
 			if(refusals)
 				std::this_thread::sleep_for(std::chrono::milliseconds(1));
 		}
-		auto& probe = *parameters(_harness, false).front();
+		const auto probes = parameters(_harness, false);
+		auto& probe = *probes[0];
+		auto& other = *probes[1];
 		const auto before = controller.getTransmittedAutomationChangeCount();
-		hostWrite(probe, static_cast<int>((probe.getUnnormalizedValue() + 41) & 0x7f));
+		// three writes, a later one of another parameter between them: all arrive, in this order
+		const int base = probe.getUnnormalizedValue();
+		const std::array<std::pair<pluginLib::Parameter*, int>, 3> writes{{{&probe, (base + 41) & 0x7f},
+			{&other, (other.getUnnormalizedValue() + 23) & 0x7f}, {&probe, (base + 77) & 0x7f}}};
+		auto digest = controller.getTransmittedAutomationDigest();
+		for(const auto& [parameter, value] : writes)
+		{
+			hostWrite(*parameter, value);
+			const auto& d = parameter->getDescription();
+			const auto bytes = md::automation::encodeParameterChange(_harness.model,
+				{d.page, parameter->getPart(), d.index, static_cast<uint8_t>(value)}, controller.getAutomationBaseChannel());
+			require(bytes.has_value(), "the full port's probe did not encode");
+			for(const auto byte : *bytes)
+				digest = (digest ^ byte) * 1099511628211ull;
+		}
 		controller.processRealtimeParameterChanges(64);
 		const auto whileFull = controller.getTransmittedAutomationChangeCount();
 		open.store(true);
-		for(int i = 0; i < 2000 && controller.getTransmittedAutomationChangeCount() == before; ++i)
+		for(int i = 0; i < 2000 && controller.getTransmittedAutomationChangeCount() < before + writes.size(); ++i)
 		{
 			std::this_thread::sleep_for(std::chrono::milliseconds(1));
 			controller.processRealtimeParameterChanges(64);
 		}
+		for(int i = 0; i < 16; ++i)
+			controller.processRealtimeParameterChanges(1024);	// nothing comes twice
 		const auto after = controller.getTransmittedAutomationChangeCount();
 		ports.setMidiOutputSink(std::unique_ptr<pluginLib::MidiOutputSink>());
 		matrix = matrixBefore;
 		require(refusals == 50 && whileFull == before, "the full port took the host write");
-		require(after == before + 1, "a host write that met a full MIDI port was not sent once the port was free");
+		require(after == before + writes.size(), "host writes that met a full MIDI port were not each sent once when the port was free");
+		require(controller.getTransmittedAutomationDigest() == digest, "host writes that met a full MIDI port came in another order");
 	}
 
 	void verifyArchitecture(const md::MachineModel _model)

@@ -28,18 +28,20 @@ function mixFeed(m,now){(m.pairs||[]).slice(0,3).forEach((q,k)=>{const P=MIXM.pa
   c.pk=Math.max(fp,pk);c.rm=Math.max(fr,rm);c.t=now})})}
 /* what is drawn for pair k, channel i at time now: bar ends as fractions of the meter */
 function mixShown(k,i,now){const P=MIXM.pairs[k],c=P.ch[i];return{pk:mpos(mdecay(c.pk,c.t,now)),rm:mpos(mdecay(c.rm,c.t,now)),hd:mpos(mholdAt(c,now)),clip:now-P.clipAt<MCLIP,on:P.on}}
-function meterSvg(k,y){const nm=["A/B","C/D","E/F"][k],bar=(i,yy)=>`<rect class="mbg" x="${MX0}" y="${yy}" width="${MXW}" height="3.5"/><rect class="mpk" data-mp="${k}.${i}" x="${MX0}" y="${yy}" width="0" height="3.5"/><rect class="mrm" data-mr="${k}.${i}" x="${MX0}" y="${yy}" width="0" height="3.5"/><rect class="mhd" data-mh="${k}.${i}" x="${MX0}" y="${yy}" width="1.5" height="3.5"/>`;
+function meterSvg(k,y){const nm=["A/B","C/D","E/F"][k],bar=(i,yy)=>`<rect class="mbg" x="${MX0}" y="${yy}" width="${MXW}" height="3.5"/><rect class="mpk" data-mp="${k}.${i}" x="${MX0}" y="${yy}" width="${MXW}" height="3.5" style="transform:scaleX(0)"/><rect class="mrm" data-mr="${k}.${i}" x="${MX0}" y="${yy}" width="${MXW}" height="3.5" style="transform:scaleX(0)"/><rect class="mhd" data-mh="${k}.${i}" x="${MX0}" y="${yy}" width="1.5" height="3.5"/>`;
  return`<g class="mtr" data-mt="${k}"><title>${nm} meter: RMS (solid), peak (pale) and the peak hold, in dBFS from -60 to 0, left over right. Measured on the output, after the volume.</title><rect class="mgnd" x="${MX0-10}" y="${y+4}" width="${MXW+12}" height="9"/>${bar(0,y+4.5)}${bar(1,y+9)}<rect class="mclip" data-mc="${k}" x="${MX0-8}" y="${y+4.5}" width="4.5" height="8"/></g>`}
 function mixMeterEls(){const E=MIXM.els;if(E&&E.root.isConnected)return E;const root=document.querySelector("svg.route");if(!root)return MIXM.els=null;
  const one=a=>{const o={};root.querySelectorAll(`[${a}]`).forEach(e=>{o[e.getAttribute(a)]=e});return o};
  return MIXM.els={root,pk:one("data-mp"),rm:one("data-mr"),hd:one("data-mh"),clip:one("data-mc"),grp:one("data-mt")}}
+/* the bars move by a transform on a layer of their own (20-mm.css): a width laid the whole picture out anew each time */
+const mto=(e,t)=>{if(e&&e.style.transform!==t)e.style.transform=t};
 function mixMeterPaint(now,force){const E=mixMeterEls();if(!E)return;MIXM.at=now;if(force)MIXM.drawn="";let key="";
  BUSES.forEach((b,k)=>{const sh=[0,1].map(i=>mixShown(k,i,now));key+=sh.map(x=>[x.pk,x.rm,x.hd,x.clip,x.on].map(v=>typeof v==="number"?Math.round(v*MXW):+v).join(",")).join(";")+"|"});
  if(key===MIXM.drawn)return;MIXM.drawn=key;
  BUSES.forEach((b,k)=>{const P=MIXM.pairs[k];E.grp[k]?.classList.toggle("off",!P.on);
   [0,1].forEach(i=>{const x=mixShown(k,i,now),id=k+"."+i;
-   E.pk[id]?.setAttribute("width",(x.pk*MXW).toFixed(1));E.rm[id]?.setAttribute("width",(x.rm*MXW).toFixed(1));
-   E.hd[id]?.setAttribute("x",(MX0+Math.max(0,x.hd*MXW-1.5)).toFixed(1));E.hd[id]?.setAttribute("opacity",x.hd>0?"1":"0")});
+   mto(E.pk[id],`scaleX(${x.pk.toFixed(3)})`);mto(E.rm[id],`scaleX(${x.rm.toFixed(3)})`);
+   mto(E.hd[id],`translateX(${Math.max(0,x.hd*MXW-1.5).toFixed(1)}px)`);E.hd[id]?.setAttribute("opacity",x.hd>0?"1":"0")});
   E.clip[k]?.classList.toggle("on",mixShown(k,0,now).clip)})}
 /* between messages the bars fall on their own, as often as messages come: on every frame they kept a slow computer busy */
 function mixMeterFrame(){MIXM.raf=0;if(!MIXM.want)return;if(performance.now()-MIXM.at>=40)mixMeterPaint(performance.now());MIXM.raf=requestAnimationFrame(mixMeterFrame)}

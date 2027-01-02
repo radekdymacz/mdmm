@@ -33,10 +33,10 @@ async function pair(b) {
 	};
 	const up = async p => {
 		await p.waitForFunction(() => window.Pair && Pair.state.sides.every(x => x && x.up), null, { timeout: 60000 });
-		let f, mm; for (const x of p.frames()) if (x !== p.mainFrame()) { if (await x.evaluate(() => MDMM_WEB.mono)) mm = x; else f = x; }
+		let f, mm; await until(async () => { f = mm = null; for (const x of p.frames()) if (x !== p.mainFrame()) { const m = await x.evaluate(() => MDMM_WEB.mono).catch(() => null); if (m) mm = x; else if (m === false) f = x; } return f && mm; });
 		await until(() => f.evaluate(() => mdmmWeb.state.kept > 0), 20000); await wait(1200);
 		const row = () => f.evaluate(() => [...document.querySelectorAll("#seq .st")].slice(32, 64).map(e => /\bon\b/.test(e.className) ? "x" : ".").join(""));
-		const press = async i => { const r = await (await f.$$("#seq .st"))[32 + i].boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); };
+		const press = async i => { let r = null; await until(async () => { const e = (await f.$$("#seq .st"))[32 + i]; return r = e && await e.boundingBox().catch(() => null); });	/* drawn anew in between: asked again */ await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); };
 		const text = () => f.evaluate(() => document.body.innerText);
 		return { p, f, mm, row, press, text, about: () => f.evaluate(() => Files.state) };
 	};

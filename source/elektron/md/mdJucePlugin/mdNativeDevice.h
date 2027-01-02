@@ -71,7 +71,7 @@ namespace mdJucePlugin
 		private:
 			std::mutex m_mutex;
 			Bank m_bank;
-			Bank m_old;		// the one before: read() lets go of it, so that it is not freed on the audio thread
+			std::array<Bank, 4> m_old;	// the ones before: read() lets go of them, so that they are not freed on the audio thread
 			uint32_t m_sequence = 0;
 		};
 

@@ -781,7 +781,7 @@ const MmJourneys = (() => {
 	Bridge.onMessage(m => { if (m.type === "mixLevels") mixSeen.n++; });
 	const mixInject = (rms, peak, clip) => window.gm.recv([{ type: "mixLevels", pairs: [0, 1, 2].map(k => ({ on: k < 2, clip: !!clip && k === 0, peak: [peak - 20 * k, peak - 20 * k], rms: [rms - 20 * k, rms - 20 * k] })) }]);
 	/* (pair k is 20 dB quieter than the one before: C/D and E/F show lower bars) */
-	const mixBar = (cls, k = 0, i = 0) => +($1(`[data-${cls}="${k}.${i}"]`)?.getAttribute("width") ?? NaN);
+	const mixBar = (cls, k = 0, i = 0) => 90 * parseFloat($1(`[data-${cls}="${k}.${i}"]`)?.style.transform.slice(7) ?? NaN), mixHold = () => 1052 + parseFloat($1('[data-mh="0.0"]').style.transform.slice(11));
 	const mixMeters = {
 		name: "mm-mix-meters", proves: [],
 		steps: [
@@ -796,7 +796,7 @@ const MmJourneys = (() => {
 					await sleep(120);
 					c.lo = mixBar("mr");
 					mixInject(-10, -3, false);
-					c.rm = mixBar("mr"); c.pk = mixBar("mp"); c.hd = +$1('[data-mh="0.0"]').getAttribute("x"); c.mid = mixBar("mr", 1, 0);
+					c.rm = mixBar("mr"); c.pk = mixBar("mp"); c.hd = mixHold(); c.mid = mixBar("mr", 1, 0);
 					c.W = 90; Journey.snapshot("mm-mix-meters"); },
 				screen: c => ok(c.rm > c.lo && Math.abs(c.rm - c.W * 50 / 60) < 3 && Math.abs(c.pk - c.W * 57 / 60) < 3 && c.pk > c.rm && c.hd > c.rm && c.hd > 1052 + c.W * 0.9 && c.hd < 1052 + c.W && c.mid < c.rm,
 					`before ${c.lo}, RMS ${c.rm} (want ${(c.W * 50 / 60).toFixed(1)}), peak ${c.pk} (want ${(c.W * 57 / 60).toFixed(1)}), hold x ${c.hd}, C/D ${c.mid}`) },
@@ -804,7 +804,7 @@ const MmJourneys = (() => {
 				act: async (u, c) => { mixInject(-6, 2, true); c.clip = $all(".mclip.on").map(e => e.dataset.mc).join(","); },
 				screen: c => ok(c.clip === "0", "lit: " + c.clip) },
 			{ say: "with nothing louder the bars fall by themselves, the hold tick stays",
-				act: async (u, c) => { c.hi = mixBar("mr"); c.hold0 = +$1('[data-mh="0.0"]').getAttribute("x"); await sleep(900); c.lo2 = mixBar("mr"); c.hold1 = +$1('[data-mh="0.0"]').getAttribute("x"); },
+				act: async (u, c) => { c.hi = mixBar("mr"); c.hold0 = mixHold(); await sleep(900); c.lo2 = mixBar("mr"); c.hold1 = mixHold(); },
 				screen: c => ok(c.lo2 < c.hi - 5 && Math.abs(c.hold1 - c.hold0) < 1, `RMS ${c.hi} then ${c.lo2}, hold x ${c.hold0} then ${c.hold1}`) },
 			{ say: "a pair the host did not enable (E/F) is dimmed", screen: () => ok($1('[data-mt="2"]').classList.contains("off") && !$1('[data-mt="0"]').classList.contains("off"), "E/F off " + $1('[data-mt="2"]').classList.contains("off")) },
 			{ say: "leave Mix for Pattern: the meters stop (no frames, the page tells the plug-in off) and the plug-in stops sending",

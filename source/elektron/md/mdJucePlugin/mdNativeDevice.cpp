@@ -512,7 +512,7 @@ namespace mdJucePlugin
 
 	NativeDevice::Samples::Bank NativeDevice::Samples::read(uint32_t& _sequence)
 	{
-		Bank old;	// freed here, after the lock
+		decltype(m_old) old;	// freed here, after the lock
 		const std::lock_guard lock(m_mutex);
 		old.swap(m_old);
 		_sequence = m_sequence;
@@ -524,7 +524,13 @@ namespace mdJucePlugin
 		const std::unique_lock lock(m_mutex, std::try_to_lock);
 		if(!lock || m_bank == _bank)
 			return;
-		m_old = std::move(m_bank);
+		for(auto& old : m_old)
+		{
+			if(old)
+				continue;
+			old = std::move(m_bank);
+			break;
+		}
 		m_bank = _bank;
 		++m_sequence;
 	}
