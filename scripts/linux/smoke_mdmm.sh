@@ -260,7 +260,7 @@ run() {
 	# A finished package (mdmm-release-check.yml) has the original sounds in it, whole; GitHub's own builds don't.
 	if [[ "${MDMM_EXPECT_ORIGINAL:-0}" == 1 ]]; then
 		local sounds
-		sounds="$(grep -R -h -o --include='editor-*.log' 'original sounds: .*' "${smokeHome}/data" 2>/dev/null | head -n 1)"
+		sounds="$(grep -R -h -o --include='editor-*.log' 'original sounds: .*' "${smokeHome}/data" 2>/dev/null | head -n 1 | tr -d '\r')"
 		if [[ "${sounds}" == "original sounds: loaded, "*", complete" ]]; then
 			record "${label}" "original sounds" "yes"
 		else

@@ -66,6 +66,8 @@ run() {
 	local name="$1" label="$2" machine="$3"
 	shift 3
 	local wanted="NATIVE ENGINE|READING MACHINE|CPU: the host has not started the audio yet|K01 OWN (ANALOG|SAWS)"
+	# a finished package starts with the machines' own first kit
+	[[ "${MDMM_EXPECT_ORIGINAL:-0}" == 1 ]] && wanted+="|K01 (TRX UW|SUPERWAVES)"
 	echo "== ${label}: $*"
 	"$@" > "${out}/${name}-stdout.txt" 2> "${out}/${name}-stderr.txt" &
 	local pid=$!
@@ -120,7 +122,7 @@ run() {
 	# A finished package (mdmm-release-check.yml) has the original sounds in it, whole; GitHub's own builds don't.
 	if [[ "${MDMM_EXPECT_ORIGINAL:-0}" == 1 ]]; then
 		local sounds
-		sounds="$(find "${GEARMULATOR_DATA_ROOT}" -path "*${machine}*" -name 'editor-*.log' ! -name '*-previous.log' -exec grep -h -o 'original sounds: .*' {} + 2>/dev/null | tail -n 1)"
+		sounds="$(find "${GEARMULATOR_DATA_ROOT}" -path "*${machine}*" -name 'editor-*.log' ! -name '*-previous.log' -exec grep -h -o 'original sounds: .*' {} + 2>/dev/null | tail -n 1 | tr -d '\r')"
 		if [[ "${sounds}" == "original sounds: loaded, "*", complete" ]]; then
 			record "${label}" "original sounds" "yes"
 		else
