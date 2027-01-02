@@ -1229,6 +1229,82 @@ namespace
 		}
 	}
 
+	// SONG chosen in a pause, with a song without a pattern row: PLAY has nothing to play. With one: it plays from its first.
+	void songInAPause()
+	{
+		Rig rig;
+		rig.run(1000);
+		rig.mm.play();
+		rig.run(20000);
+		rig.mm.play();
+		check(!rig.mm.status().playing, "a pause");
+		rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 1));
+		rig.run(3000);
+		rig.mm.play();
+		rig.run(20000);
+		check(!rig.mm.status().playing, "an empty song does not play after a pause");
+		rig.mm.stop();
+		auto s = *ed::decodeMmSong(rig.ask(ed::mmSongRequest(3)));
+		s.rows[0].bytes[0] = ed::MmSong::g_loop;
+		s.rows[0].bytes[ed::mmSongRow::g_target] = 1;
+		s.rows[1].bytes[0] = 30;
+		s.rows[1].bytes[ed::mmSongRow::g_length] = 16;
+		s.rows[2].bytes[0] = 0xff;
+		rig.send(ed::encodeMmSong(s));
+		rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 0));
+		rig.run(3000);
+		rig.mm.play();
+		rig.run(20000);
+		rig.mm.play();
+		rig.send(ed::mmLoadSong(3));
+		rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 1));
+		rig.run(3000);
+		rig.mm.play();
+		rig.run(5000);
+		check(rig.mm.status().playing && rig.mm.status().pattern == 30, "a song that starts with a jump plays after a pause");
+	}
+
+	// PAUSE and STOP end a MIDI track's arpeggio, not only its note.
+	void midiArpEnds()
+	{
+		for(const bool stop : {false, true})
+		{
+			Rig rig;
+			auto p = blankMonoPattern(20);
+			p.kit = 20;
+			p.midiTrig[1] = p.midiNote[1] = ed::mmStepBit(0);
+			p.midiNoteCount = 1;
+			p.midiNotes[0] = ed::mmNoteEntryWord({1, 0, 60});
+			p.midiArp.mode[1] = 1;
+			p.midiArp.playOjmp[1] = 2;
+			p.midiArp.speed[1] = 5;
+			p.midiArp.length[1] = 16;
+			p.midiArp.steps[1].fill(0x40);
+			auto k = blankMonoKit(20);
+			k.tracks[1].midi[0] = 127;
+			rig.send(ed::encodeMmKit(k));
+			rig.send(ed::encodeMmPattern(p));
+			rig.send(ed::mmLoadKit(20));
+			rig.send(ed::mmLoadPattern(20));
+			rig.run(256);
+			rig.out.clear();
+			const auto starts = [&]
+			{
+				return std::count_if(rig.out.begin(), rig.out.end(), [](const auto& _m) { return (_m.second[0] & 0xf0) == 0x90; });
+			};
+			rig.mm.play();
+			rig.run(44100);
+			check(starts() > 2, "the MIDI track's arpeggio plays");
+			if(stop)
+				rig.mm.stop();
+			else
+				rig.mm.play();
+			rig.out.clear();
+			rig.run(44100 * 2);
+			check(starts() == 0, std::string("the arpeggio ends with ") + (stop ? "STOP" : "PAUSE") + ": " + std::to_string(starts()) + " more notes");
+		}
+	}
+
 	void song()
 	{
 		namespace r = ed::mmSongRow;
@@ -3161,7 +3237,7 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"noteStarts", noteStarts}, {"notes", notes}, {"recording", recording}, {"waves", waves},
-		{"songChanges", songChanges}, {"song", song}, {"solos", solos}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
+		{"songChanges", songChanges}, {"song", song}, {"songInAPause", songInAPause}, {"midiArpEnds", midiArpEnds}, {"solos", solos}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
 		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"echoes", echoes}, {"ownDrums", ownDrums}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);

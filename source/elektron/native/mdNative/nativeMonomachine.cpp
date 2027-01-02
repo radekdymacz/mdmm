@@ -1,4 +1,6 @@
 #include "nativeMonomachine.h"
+
+#include "nativeState.h"
 #include "nativeSongEdit.h"
 
 #include "elektronData/mmVoices.h"
@@ -2496,7 +2498,7 @@ namespace mdNative
 		m_playing = false;
 		m_paused = true;
 		for(size_t t = 0; t < g_midiTracks; ++t)
-			midiRelease(t);
+			midiStop(t);	// its arpeggio as well
 		releaseAll();	// a sound that holds until its note ends would hold until the next PLAY
 		if(global().transportOut)
 			send({0xfc});
@@ -2575,9 +2577,14 @@ namespace mdNative
 			pause();
 		else if(m_paused && m_songMode && m_row >= 0 && m_position < 0)
 		{
-			startRow(m_row);
-			m_position = 0;		// keeps the row
-			begin(0);
+			if(static_cast<size_t>(m_row) < Song::g_rows && m_song.rows[static_cast<size_t>(m_row)].pattern() < g_patterns)
+			{
+				startRow(m_row);
+				m_position = 0;		// keeps the row
+				begin(0);
+			}
+			else
+				start();	// no pattern on that row (SONG was chosen in the pause): from the song's first one, if it has any
 		}
 		else if(m_paused && m_position < 0)
 			resume();
@@ -2605,7 +2612,7 @@ namespace mdNative
 		m_session->cancelStagedPattern();
 		m_session->setTransport(false, bpm());
 		for(size_t t = 0; t < g_midiTracks; ++t)
-			midiRelease(t);
+			midiStop(t);
 		releaseAll();
 	}
 
@@ -2841,27 +2848,28 @@ namespace mdNative
 		}
 	}
 
+	bool Monomachine::stateWhole(const uint8_t* const _data, const size_t _size)
+	{
+		const auto parts = readState(g_stateId, _data, _size);
+		return parts && std::all_of(parts->begin(), parts->end(), [](const StatePart& _p)
+		{
+			switch(_p.kind)
+			{
+			// with the further tracks or second sounds: a message of our own around the dumps
+			case 'd': return ed::decodeMmKitAll(_p.data) || ed::decodeMmPatternAll(_p.data) || ed::decodeMmSongAll(_p.data);
+			case 'k': return ed::decodeMmKitAll(_p.data).has_value();
+			case 'g': return ed::decodeMmSongAll(_p.data).has_value();
+			default: return stateDumpWhole(_p);
+			}
+		});
+	}
+
 	bool Monomachine::setState(const uint8_t* const _data, const size_t _size)
 	{
-		if(_size < g_stateId.size() || !std::equal(g_stateId.begin(), g_stateId.end(), _data))
-			return false;
-		// the block is whole before anything changes
-		struct Chunk
-		{
-			char kind;
-			Bytes data;
-		};
-		std::vector<Chunk> parts;
-		for(size_t at = g_stateId.size(); at < _size;)
-		{
-			if(_size - at < 5)
-				return false;
-			const auto size = get32(_data + at + 1);
-			if(size > _size - at - 5)
-				return false;
-			parts.push_back({static_cast<char>(_data[at]), Bytes(_data + at + 5, _data + at + 5 + size)});
-			at += 5 + size_t{size};
-		}
+		const auto read = readState(g_stateId, _data, _size);
+		if(!read)
+			return false;	// the block is whole before anything changes
+		const auto& parts = *read;
 
 		stop();
 		for(uint8_t i = 0; i < g_patterns; ++i)

@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <map>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1361,6 +1362,47 @@ namespace
 			"the recording is 9.5 dB below the mix: " + std::to_string(direct - played));
 	}
 
+	// A finished recording costs no more than a track that is at rest: it was copied onto itself in every block.
+	void recordingAtRest()
+	{
+		Rig rig;
+		rig.send(ed::mdAssignMachine(0, *ed::mdMachineModel("RAM-R1"), ed::MdMachineInit::SynthesisEffectsRouting));
+		rig.run(4410);
+		const auto least = [&]	// the shortest of 20, so that another program on the computer does not count
+		{
+			double best = 1e9;
+			for(int i = 0; i < 20; ++i)
+			{
+				const auto from = std::chrono::steady_clock::now();
+				rig.run(4410);
+				best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count());
+			}
+			return best;
+		};
+		const auto before = least();
+		rig.md.trig(0);
+		rig.run(44100 * 4);
+		const auto after = least();
+		std::printf("  0.1 s takes %.2f ms, after a recording %.2f ms\n", before * 1000, after * 1000);
+		check(after < before * 2, "a recorder costs nothing after its recording");
+	}
+
+	// SONG chosen in a pause, with a song without a pattern row: PLAY has nothing to play.
+	void songInAPause()
+	{
+		Rig rig;
+		rig.run(1000);
+		rig.md.play();
+		rig.run(20000);
+		rig.md.play();
+		check(!rig.md.status().playing, "a pause");
+		rig.send(ed::mdSetStatus(ed::MdStatus::SequencerMode, 1));
+		rig.run(3000);
+		rig.md.play();
+		rig.run(20000);
+		check(!rig.md.status().playing, "an empty song does not play after a pause");
+	}
+
 	void originalSamples()
 	{
 		if(FNA_ROM_TABLES)
@@ -1612,7 +1654,7 @@ int main(const int _argc, char** _argv)
 	const std::string only = _argc > 1 ? _argv[1] : "";
 	const std::pair<const char*, void (*)()> tests[] = {{"machines", machines}, {"protocol", protocol}, {"kitLinks", kitLinks}, {"lentKits", lentKits}, {"trackPeaks", trackPeaks}, {"trigs", trigs}, {"plays", plays}, {"lockedFilter", lockedFilter}, {"slideCutOff", slideCutOff}, {"recording", recording}, {"recordedOnce", recordedOnce}, {"chains", chains}, {"lastMoment", lastMoment}, {"songChanges", songChanges}, {"song", song}, {"solos", solos},
 		{"clock", clock}, {"state", stateAndSamples}, {"ram", ramTakes}, {"played", playedSample}, {"blocks", blockSizes},
-		{"resampling", resampling}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
+		{"resampling", resampling}, {"recordingAtRest", recordingAtRest}, {"songInAPause", songInAPause}, {"samples", originalSamples}, {"content", originalContent}, {"sets", starterSets}, {"sounds", sounds}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	for(const auto& [name, test] : tests)
 	{
