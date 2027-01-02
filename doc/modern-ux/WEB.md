@@ -256,6 +256,8 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 
 **Two tabs.** Each goes on from the state it found (`at`). When another tab has put work there meanwhile, this one doesn't write over it: it
 says that the other tab keeps the work, and offers to keep its own or to load the newest. A tab nobody worked in says nothing.
+What a tab only brought back from the journal stays the work of the tab that wrote it, and a pattern chosen there is nobody's, so neither stops
+the tab that is worked in. With both editors in one page the File menu says "kept" only when both machines are, and names the one that isn't.
 **A store that refuses** (full, not allowed): the page says so once, and the File menu no longer says that the work is kept, until a write
 goes through again. **A damaged project** is refused before it replaces anything (`mdmm_state_whole`: the block, and every document's checksum).
 

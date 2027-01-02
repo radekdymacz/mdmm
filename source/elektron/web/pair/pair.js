@@ -698,7 +698,7 @@ window.Pair = (() => {
 	}
 
 	/* the project file that is open, one for both editors (page/mdmmWeb.js) */
-	const doc = { name: "", handle: null, saved: "", auto: "", unkept: "", say: "", n: 0, tell: () => { for (const s of sides) if (s) s.api.tellFiles(); } };
+	const doc = { name: "", handle: null, saved: "", auto: "", unkept: "", whys: {}, say: "", n: 0, tell: () => { for (const s of sides) if (s) s.api.tellFiles(); } };
 	/* its keys while the tabs have the keyboard; in an editor they are the editor's */
 	addEventListener("keydown", e => {
 		const what = (e.metaKey || e.ctrlKey) && !e.altKey && { s: e.shiftKey ? "saveAs" : "save", o: "open" }[e.key.toLowerCase()];
