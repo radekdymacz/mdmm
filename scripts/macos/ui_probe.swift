@@ -116,7 +116,13 @@ case "keys":
 	let codes: [String: CGKeyCode] = ["a": 0, "c": 8, "d": 2, "v": 9, "x": 7, "z": 6, "y": 16, "/": 44, "escape": 53, "space": 49]
 	for spec in args[3...] {
 		guard front() else {
-			print("another app came to the front: stopped before \(spec)"); exit(1)
+			// who is in front, or an app too busy to say (kAXErrorCannotComplete, -25204): two different faults
+			var value: CFTypeRef?
+			let began = Date()
+			let error = AXUIElementCopyAttributeValue(app, kAXFrontmostAttribute as CFString, &value)
+			print("not in front any more: stopped before \(spec); in front: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody"), "
+				+ "the app's answer \(error.rawValue) \(value.map { "\($0)" } ?? "none") after \(Int(Date().timeIntervalSince(began) * 1000)) ms; \(probeText())")
+			exit(1)
 		}
 		var parts = spec.lowercased().split(separator: "+").map(String.init)
 		guard let name = parts.popLast(), let code = codes[name] else { print("not a key this knows: \(spec)"); exit(2) }
