@@ -225,7 +225,7 @@
 		if (m.do === "test") testTone();
 		else if (m.set === "midiInput") { const p = midi.ins.get(m.device); if (p) { m.on ? midi.off.delete(p.name) : midi.off.add(p.name); Keep.later(); if (!m.on) letGo(p.id); } listen(); }
 		else if (m.set === "midiPlays") { letGo(); midi.plays = m.plays === "channel" ? "channel" : "track"; Keep.later(); }
-		else if (m.set === "midiOutput") { midi.out = midi.outs.get(m.device) || null; Keep.midiOut = midi.out ? midi.out.name : ""; Keep.later(); }
+		else if (m.set === "midiOutput") { midi.out = midi.outs.get(m.device) || null; out.to(midi.out); Keep.midiOut = midi.out ? midi.out.name : ""; Keep.later(); }
 		else if (m.set === "input") { note = await setInput(m.device); ok = !note; }
 		else if (m.set === "mute") { input.muted = m.on; wire(); }
 		else if (m.set !== "sampleRate" && m.set !== "bufferSize") { ok = false; note = "The browser chooses this one."; }
@@ -282,6 +282,7 @@
 		midi.ins = new Map([...midi.access.inputs.values()].filter(p => p.state !== "disconnected").map(p => [p.id, p]));
 		midi.outs = new Map([...midi.access.outputs.values()].filter(p => p.state !== "disconnected").map(p => [p.id, p]));
 		midi.out = [...midi.outs.values()].find(p => p.name === Keep.midiOut) || null;
+		out.to(midi.out);
 		listen(); audioChanged();
 		for (const id of was) if (!midi.ins.has(id)) letGo(id);	/* unplugged with a key down */
 	}
@@ -304,7 +305,8 @@
 	}
 	function letGo(port) { if (keys.release(port)) page({ type: "midiHeld", notes: keys.held }); }
 	setInterval(() => { if (meter) page({ type: "midiStats", directions: keys.counts, last: keys.last || null }); }, 500);
-	function sendOut(bytes) { if (midi.out) try { midi.out.send(bytes); keys.count("outHost", bytes[0]); } catch (_) { /* the port went away */ } }
+	const out = new MdmmMidiOut();	/* what sounds on the port ends with the port or the page */
+	function sendOut(bytes) { if (out.send(bytes)) keys.count("outHost", bytes[0]); }
 
 	/* ---------- files ---------- */
 	const openFile = async (use, slot, file) => {
@@ -900,6 +902,6 @@
 	/* the journal at once, for a tab that is closed has no time; a tab only left alone gets the whole state too */
 	const leave = () => { if (started && Keep.on && (Keep.soon || Keep.journal.size)) Keep.note(true); if (Keep.timer) Keep.write(); };
 	addEventListener("visibilitychange", () => { if (!document.hidden) return; leave(); if (started && Keep.on && !Keep.comeback && !Keep.returning) Keep.ask(); });
-	addEventListener("pagehide", leave);
+	addEventListener("pagehide", () => { leave(); out.quiet(); });
 	window.mdmmWeb = { get state() { return { waiting, started, playing: Keep.playing, kept: Keep.state ? Keep.state.length : 0, zoom, audio: ctx && ctx.state }; }, saveProject, openProject };
 })();
