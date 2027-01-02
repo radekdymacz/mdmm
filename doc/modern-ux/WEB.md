@@ -19,7 +19,7 @@ internet. Nothing here is published by a script; putting it on a site is a separ
     node scripts/mdmm-web-pair-test.cjs          # the page with both editors: about two minutes
     node scripts/mdmm-web-phone-test.cjs         # the phone page, with touches
     node scripts/mdmm-web-kept-test.cjs          # what both pages keep: a page closed at once, two tabs, a full store, damaged files: about four minutes
-    node scripts/mdmm-web-extras-test.cjs        # the setting EXTRA EFFECTS off and on in all four pages: about a minute
+    node scripts/mdmm-web-extras-test.cjs        # the setting EXTRA EFFECTS off and on in all four pages: about two minutes
 
 ## How it is made
 

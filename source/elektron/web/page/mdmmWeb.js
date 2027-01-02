@@ -82,7 +82,8 @@
 		else if (m.do === "gain") { Keep.gain = m.db; setGain(); Keep.later(); }
 	}
 	let extrasOn = true;	/* as this page's desk has it */
-	const extras = on => { if (on === extrasOn) return; extrasOn = on; toTheDesk([{ op: "extras", on }]); };
+	/* the other editor of a pair may switch it while this desk starts: the desk takes Extras.on when it is ready */
+	const extras = on => { if (!desk) { toMachine([withKind(KIND.extras, [on ? 1 : 0])]); return; } if (on === extrasOn) return; extrasOn = on; toTheDesk([{ op: "extras", on }]); };
 	const volume = db => toTheDesk([{ op: "outputGain", db }]);	/* MAIN: the desk shows it and says it back (fromDesk) */
 	const setGain = () => { if (node) node.port.postMessage({ gain: Keep.gain <= -60 ? 0 : Math.pow(10, Keep.gain / 20) }); };
 
