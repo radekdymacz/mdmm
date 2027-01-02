@@ -8,7 +8,7 @@ set -uo pipefail
 dir="$1"; host="$2"; status=0; rows=()
 work="$(mktemp -d)"
 native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
-bundle() { find "${dir}/$1" -name "$2.vst3" -prune 2>/dev/null | head -n 1; }
+bundle() { find "${dir}/$1/unpacked/" -name "$2.vst3" -prune 2>/dev/null | head -n 1; }
 play() {	# <label> <vst3> [options]
 	local label="$1" vst3="$2" n="${#rows[@]}"; shift 2
 	mkdir -p "${work}/data-${n}"
@@ -32,7 +32,8 @@ for product in "Machinedrum Editor" "Monomachine Editor"; do
 		[[ "${release}" == "${RELEASE_TAG}" ]] && continue
 		old="$(bundle "${release}" "${product}")"
 		state="$(native "${work}/state-${#rows[@]}.txt")"
-		play "${product} of ${release} saves" "${old}" --save "${state}"
+		silent=""; [[ "${release}" == mdmm-v0.* ]] && silent="--silent"	# no engine without a ROM before 1.0
+		play "${product} of ${release} saves" "${old}" ${silent} --save "${state}"
 		play "${product} opens that" "${new}" --state "${state}"
 	done
 done

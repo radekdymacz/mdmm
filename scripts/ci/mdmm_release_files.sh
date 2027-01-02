@@ -24,7 +24,7 @@ for release in "${tag}" ${PREVIOUS:-}; do
 		mkdir -p "${dir}/${release}/unpacked"
 		case "${name}" in
 			*.tar.gz) tar -C "${dir}/${release}/unpacked" -xzf "${file}" ;;
-			*.zip) unzip -q -o "${file}" -d "${dir}/${release}/unpacked/${name%.zip}" ;;
+			*.zip) 7z x -y -bso0 -bsp0 "-o${dir}/${release}/unpacked/${name%.zip}" "${file}" ;;	# no unzip on GitHub's Windows
 			*.pkg) [[ "${release}" == "${tag}" ]] || pkgutil --expand-full "${file}" "${dir}/${release}/unpacked/${name%.pkg}" ;;
 		esac
 	done

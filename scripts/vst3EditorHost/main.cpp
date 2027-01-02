@@ -3,7 +3,7 @@
 // audio device, opens its editor in a window and quits after the given seconds. Exit code 0 when the editor opened.
 //
 //   mdmmVst3EditorHost <plug-in.vst3> [seconds] [--background] [--state <file>] [--reopen <seconds>]
-//   mdmmVst3EditorHost <plug-in.vst3> --sound [--rate <Hz>] [--block <frames>] [--state <file>] [--save <file>]
+//   mdmmVst3EditorHost <plug-in.vst3> --sound [--silent] [--rate <Hz>] [--block <frames>] [--state <file>] [--save <file>]
 //
 // --state: the plug-in's state to start from, a file holding it as JUCE's MemoryBlock base64 text (what a JUCE
 // standalone keeps as "filterState" in its settings), given to the plug-in before its editor opens.
@@ -15,6 +15,7 @@
 // --sound: no window. The plug-in gets notes on every MIDI channel for six seconds and must be heard; then its state goes into
 // a second copy of it, as a DAW opening the project does, and that one must be heard too, about as loud. Prints what it
 // measured; exit code 1 when a copy stays silent, is not a number, or differs by more than 6 dB.
+// --silent: both may stay silent (0.9.1 and older play nothing without a ROM).
 // With --save the first copy's state is written to a file, which --state reads: so one version opens what another saved.
 //
 // --background (macOS): the host never takes the focus nor comes to the front: an accessory app (no Dock icon,
@@ -174,10 +175,12 @@ namespace
 				saveFile = juce::File::getCurrentWorkingDirectory().getChildFile(args[i + 1].unquoted());
 				args.removeRange(i, 2);
 			}
+			const bool silent = args.contains("--silent");
+			args.removeString("--silent");
 			if(args.contains("--sound") && args.size() == 2)
 			{
 				args.removeString("--sound");
-				return sound(args[0].unquoted(), rate, block, stateFile, saveFile);
+				return sound(args[0].unquoted(), rate, block, stateFile, saveFile, silent);
 			}
 			if(args.size() < 1)
 				return fail("usage: mdmmVst3EditorHost <plug-in.vst3> [seconds] [--background] [--state <file>] "
@@ -244,7 +247,7 @@ namespace
 			quit();
 		}
 
-		void sound(const juce::String& _path, const double _rate, const int _block, const juce::File& _state, const juce::File& _save)
+		void sound(const juce::String& _path, const double _rate, const int _block, const juce::File& _state, const juce::File& _save, const bool _silent)
 		{
 			juce::VST3PluginFormat format;
 			juce::OwnedArray<juce::PluginDescription> types;
@@ -271,9 +274,9 @@ namespace
 					<< " dB, mean " << juce::Decibels::gainToDecibels(heard.rms) << " dB" << std::endl;
 				if(!heard.numbers)
 					return fail(juce::String(what) + " gives values that are no numbers");
-				if(heard.peak < 0.01)
+				if(heard.peak < 0.01 && !_silent)
 					return fail(juce::String(what) + " stays silent");
-				if(first > 0 && std::abs(juce::Decibels::gainToDecibels(heard.rms / first)) > 6.0)
+				if(first > 0 && !_silent && std::abs(juce::Decibels::gainToDecibels(heard.rms / first)) > 6.0)
 					return fail("the copy is not as loud as the plug-in");
 				first = heard.rms;
 				plugin->getStateInformation(state);

@@ -17,6 +17,10 @@ on:
       tag:
         description: The release's tag (a draft's too)
         required: true
+      signed:
+        description: The macOS packages must be signed and notarized
+        type: boolean
+        default: false
   push:
     branches:
       - "release-check/mdmm-v*"
@@ -29,9 +33,9 @@ concurrency:
 
 env:
   TAG: ${{ inputs.tag }}
-  PREVIOUS: mdmm-v1.0.0-rc5 mdmm-v1.0.0-rc6
+  PREVIOUS: mdmm-v0.9.1 mdmm-v1.0.0-rc5 mdmm-v1.0.0-rc6
   MDMM_EXPECT_ORIGINAL: "1"
-  MDMM_EXPECT_SIGNED: "0"
+  MDMM_EXPECT_SIGNED: ${{ inputs.signed && '1' || '0' }}
 
 jobs:
   linux:
@@ -168,12 +172,13 @@ jobs:
       - name: Download the release and check the sums
         run: ./scripts/ci/mdmm_release_files.sh 'macOS.pkg' "${RUNNER_TEMP}/files"
 
-      - name: Install both packages, check the installation
+      - name: Install both packages over 0.9.1, check the installation
         run: |
           set -euo pipefail
           . scripts/mdmm-product.env
           mkdir -p "${RUNNER_TEMP}/empty-data" "${RUNNER_TEMP}/files/${RELEASE_TAG}/unpacked"
           for product in "${MDMM_PRODUCT_NAME_MD}" "${MDMM_PRODUCT_NAME_MM}"; do
+            sudo installer -pkg "${RUNNER_TEMP}/files/mdmm-v0.9.1/${product// /-}-macOS.pkg" -target /
             sudo installer -pkg "${RUNNER_TEMP}/files/${RELEASE_TAG}/${product// /-}-macOS.pkg" -target /
           done
           GEARMULATOR_DATA_ROOT="${RUNNER_TEMP}/empty-data" ./scripts/macos/verify_mdmm_pkg_install.sh
