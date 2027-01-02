@@ -109,7 +109,8 @@ namespace pluginLib
 		{
 			if(!_numSamples)
 				return;
-			const float target = getOutputGain();
+			// HW MIDI: the real machine is heard, not the built-in one behind the editor
+			const float target = m_externalMidi.isOn() ? 0.0f : getOutputGain();
 			const float from = m_appliedOutputGain;
 			m_appliedOutputGain = target;
 			if(from == target)

@@ -197,6 +197,27 @@ namespace
 			"shutdown did not stop the physical output sink");
 	}
 
+	void testNotesEndWithTheirOutput()
+	{
+		pluginLib::MidiOutputDispatcher dispatcher;
+		auto first = std::make_shared<SinkState>(), second = std::make_shared<SinkState>();
+		dispatcher.setOutput(sink(first, "first"));
+		dispatcher.send(juce::MidiMessage::noteOn(1, 60, uint8_t{100}));
+		dispatcher.send(juce::MidiMessage::noteOn(4, 64, uint8_t{100}));
+		dispatcher.send(juce::MidiMessage::noteOn(1, 62, uint8_t{100}));
+		dispatcher.send(juce::MidiMessage::noteOn(1, 62, uint8_t{0}));
+		require(waitFor(first, [](const SinkState& value) { return value.messages.size() == 4; }), "the notes did not go out");
+		dispatcher.setOutput(sink(second, "second"));
+		{
+			const std::lock_guard lock(first->mutex);
+			require(first->messages.size() == 6 && first->messages[4][0] == 0x80 && first->messages[4][1] == 60
+				&& first->messages[5][0] == 0x83 && first->messages[5][1] == 64, "notes sounding on an output did not end when it was replaced");
+		}
+		dispatcher.close();
+		const std::lock_guard lock(second->mutex);
+		require(second->messages.empty(), "the next output got something of the old one's notes");
+	}
+
 	void testConcurrentProducers()
 	{
 		pluginLib::MidiOutputDispatcher dispatcher;
@@ -249,6 +270,7 @@ int main()
 	{
 		testSaturationAndBlockingSend();
 		testReplacementAndShutdown();
+		testNotesEndWithTheirOutput();
 		testConcurrentProducers();
 		std::cout << "midiOutputDispatcherTest: PASS\n";
 		return 0;

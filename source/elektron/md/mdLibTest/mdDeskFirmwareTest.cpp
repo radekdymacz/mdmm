@@ -1814,7 +1814,14 @@ namespace
 			};
 			m_desk = std::make_unique<mdDesk::Desk>(port, mdDesk::wireProfile());
 			m_machine.onSysex = [this](const Bytes& _b) { if(m_connected) m_toDesk.send(ms(m_machine.now()), _b); };
+			m_machine.onMidi = [this](const synthLib::SMidiEvent& _e)	// of the rest the plug-in keeps the CCs for the editor
+			{
+				if(m_connected && (_e.a & 0xf0) == 0xb0)
+					m_toDesk.send(ms(m_machine.now()), {_e.a, _e.b, _e.c});
+			};
 		}
+		// Straight into the machine's MIDI in, past the desk (a broken message on the cable)
+		void toMachine(const Bytes& _b) { m_toMachine.send(ms(m_machine.now()), _b); }
 
 		void page(const std::string& _json) { m_result.reset(); g_contract.command(parse(_json)); m_desk->onPageMessage(parse(_json)); }
 		void run(const double _ms)
@@ -1887,7 +1894,7 @@ namespace
 					m_machine.send(b);
 			}
 			m_machine.step();
-			m_wire.pump(ms(m_machine.now()), [this](const Bytes& _b) { m_desk->onDeviceSysex(_b); });
+			m_wire.pump(ms(m_machine.now()), [this](const Bytes& _b) { m_desk->onWire(m_channel, _b); });
 			if(m_machine.now() - m_lastTick >= g_rate / 30)
 			{
 				m_lastTick = m_machine.now();
@@ -1936,6 +1943,34 @@ namespace
 		hw.page("{\"op\":\"param\",\"k\":" + std::to_string(kit) + ",\"t\":0,\"i\":16,\"v\":" + std::to_string(v) + ",\"id\":981}");
 		hw.run(300);
 		check(m.read8(ed::g_mdWorkingKitAddress + ed::g_mdWorkingKitParamsOffset + 16) == v, "a kit value goes out as a CC and the machine plays it");
+		// 1.0: a knob turned on the machine itself: its CC comes to the editor, and the next kit that goes out keeps it.
+		{
+			const uint8_t before = m.read8(ed::g_mdWorkingKitAddress + ed::g_mdWorkingKitParamsOffset + 2);
+			m.send(ed::mdSetStatus(ed::MdStatus::Track, 0));
+			m.run(40);
+			for(int i = 0; i < 5; ++i)
+				m.hardware().trySendPanelEvent(0x32, before > 100 ? 0xff : 0x01);	// DATA ENTRY C, track 1, synthesis page
+			hw.run(1500);
+			const uint8_t turned = m.read8(ed::g_mdWorkingKitAddress + ed::g_mdWorkingKitParamsOffset + 2);
+			const int shown = hw.desk().documents().working->kit.params[0][2];
+			check(turned != before && shown == turned, "a knob turned on the machine shows in the editor (" + std::to_string(before) + " -> " + std::to_string(turned)
+				+ ", shown " + std::to_string(shown) + ")");
+		}
+		// 1.0: half a pattern dump, a damaged one and a stray end: the machine goes on answering and its pattern is as it was.
+		{
+			const auto stored = ed::decodeMdPattern(m.request(ed::mdPatternRequest(pat), ed::g_mdPatternDump));
+			const auto dump = ed::encodeMdPattern(hw.desk().documents().patterns.at(pat));
+			auto half = Bytes(dump.begin(), dump.begin() + 2000);
+			half.push_back(0xf7);
+			auto damaged = dump;
+			damaged[300] ^= 0x11;
+			hw.toMachine(half);
+			hw.toMachine(damaged);
+			hw.toMachine({0xf7});
+			hw.run(6000);
+			const auto after = ed::decodeMdPattern(m.request(ed::mdPatternRequest(pat), ed::g_mdPatternDump));
+			check(hw.lifecycle() == "ready" && stored && after && *stored == *after, "half a dump and a damaged one change nothing, and the machine answers on");
+		}
 		// The kit library over MIDI.
 		const auto kitsAt = m.now();
 		const bool kits = hw.runUntil([&] { return hw.desk().documents().kits.size() == 64; }, 60000);
