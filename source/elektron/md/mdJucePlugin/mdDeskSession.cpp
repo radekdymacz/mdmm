@@ -857,8 +857,7 @@ namespace mdJucePlugin
 				p->getExternalMidi().drainIn(in);
 				std::vector<deskWire::Bytes> out;
 				for(const auto& e : in)
-					if(!e.sysex.empty())
-						out.emplace_back(e.sysex.begin(), e.sysex.end());
+					out.emplace_back(e.sysex.begin(), e.sysex.end());
 				return out;
 			});
 		}

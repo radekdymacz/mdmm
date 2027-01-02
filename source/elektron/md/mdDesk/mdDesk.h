@@ -61,6 +61,8 @@ namespace mdDesk
 		// A kit parameter changed outside the desk (host automation, MIDI learn). _index 24 = level.
 		void onHostKitParam(uint8_t _track, uint8_t _index, uint8_t _value);
 		void onHostMute(uint8_t _track, bool _muted);
+		// HW MIDI: what the machine sent, whole messages: SysEx, and the CCs of its knobs, levels and mutes
+		void onWire(uint8_t _baseChannel, const Bytes& _message);
 		// Every tick, also without telemetry (valid = false).
 		void onTelemetry(const Telemetry& _telemetry);
 		// The working-kit region read from the machine's memory (elektronData::mdWorkingKitFromMemory).
