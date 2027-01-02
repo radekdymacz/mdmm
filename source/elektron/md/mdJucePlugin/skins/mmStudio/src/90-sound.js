@@ -73,32 +73,44 @@ function dpAt(c,p){const x=(p-Math.floor(p))*c.length,i=Math.floor(x),a=c[i%c.le
 const dpTop=(...cs)=>Math.max(1,...cs.flatMap(c=>c.map(Math.abs)));
 /* BR1, BR2: the steps a wave is left with (measured on the engine: 16-bit units) */
 const dpBits=(v,br)=>{const s=Math.pow(2,br*3/32);return br?(Math.floor(v/s)+.5)*s:v};
+/* a drag up or down on a DigiPRO picture steps through the waves, 7 pixels a wave (ED.x.area, 130-main.js) */
+const WAVE_PX=7;
+function waveDrag(n){const i0=dpWave(n).i,tab=TAB[trk(sndT()).m+"."+n],top=(tab?64:32)-1;return{k:n,drag:d=>{const i=clamp(i0+Math.round(d/WAVE_PX),0,top);if(i!==dpWave(n).i)sset(n,tab?i*2:i)}}}
+/* at the foot: what a drag up or down changes, each with its two arrows; the one being dragged on a shaded half */
+function waveHint(g,W,H,names,c){const on=typeof active!=="undefined"&&active&&active.c===c?active.k:null,w=W/names.length;g.font=SFONT;names.forEach((n,i)=>{const r=i>0,x=r?W-8-g.measureText(n).width-9:8;
+  if(n===on){g.fillStyle=inkA(.1);g.fillRect(i*w,0,w,H)}g.fillStyle=inkA(n===on?1:.55);g.beginPath();g.moveTo(x,H-9);g.lineTo(x+5,H-9);g.lineTo(x+2.5,H-13);g.moveTo(x,H-7);g.lineTo(x+5,H-7);g.lineTo(x+2.5,H-3);g.fill();g.fillText(n,x+9,H-5)})}
 ED.enswave={draw(g,W,H){const ink=cssv("--ink"),m=trk(sndT()).m;grid(g,W,H);
-  if(m==="DPRO-DENS"){const a=dpWave("WAVE"),c=dpCycle(true,a.i),top=c&&dpTop(c);line(g,W,x=>H/2+4-(c?dpAt(c,x/W*2)/top:wfDP(a.i,(x/W*2)%1))*(H/2-24),ink,2);label(g,"wave "+a.t);return}
+  if(m==="DPRO-DENS"){waveHint(g,W,H,["WAVE"]);const a=dpWave("WAVE"),c=dpCycle(true,a.i),top=c&&dpTop(c);line(g,W,x=>H/2+4-(c?dpAt(c,x/W*2)/top:wfDP(a.i,(x/W*2)%1))*(H/2-24),ink,2);label(g,"wave "+a.t);return}
   /* SWAVE-ENS as the engine makes it (fnaMmSwaveEns.h, checked against its sound): a cycle has two steps, one at its start and one at PW,
      and falls evenly between them. WAVE turns the steps from equal (a saw) to opposite (a pulse) */
   const w=sv("WAVE")/256,pw=(.01+sv("PW")*1.96/128)%1,up=.045-.154*w,dn=.045-.027*w,mean=dn*(1-pw)+up-(up+dn)/2,at=p=>up+(p>=pw?dn:0)-(up+dn)*p-mean;railDraw(g,W,H);
   let top=.001;for(let k=0;k<128;k++)top=Math.max(top,Math.abs(at(k/128)));
   const pc=Math.round(pw*100);line(g,W,x=>H/2+4-at((x/W*2)%1)/top*(H/2-24),ink,2);label(g,sv("WAVE")<16?"saw":sv("WAVE")>111?`pulse ${pc}%`:`saw + pulse ${pc}%`)},
- handles(W,H){return trk(sndT()).m==="DPRO-DENS"?[]:[railH(W,H,"SYN","WAVE")]}};
+ handles(W,H){return trk(sndT()).m==="DPRO-DENS"?[]:[railH(W,H,"SYN","WAVE")]},
+ area(W){return trk(sndT()).m==="DPRO-DENS"?{y:waveDrag("WAVE")}:null}};
 /* DPRO-WAVE: two cycles of WAVE (S01-S32); from the start of each cycle to WP plays the next wave instead (shaded), so that
    WP slides from one into the other. DPRO-DDRW: two waves (D01-D64) mixed (MIX), each in BR1's and BR2's steps */
 ED.morph={dd:()=>trk(sndT()).m==="DPRO-DDRW",
- draw(g,W,H){const dd=this.dd(),a=dpWave(dd?"WAV1":"WAVE"),b=dd?dpWave("WAV2"):{i:a.i+1,t:WAVS[a.i+1]||"a 33rd"},ca=dpCycle(dd,a.i),cb=dpCycle(dd,b.i),
+ draw(g,W,H,c){const dd=this.dd(),a=dpWave(dd?"WAV1":"WAVE"),b=dd?dpWave("WAV2"):{i:a.i+1,t:WAVS[a.i+1]||"a 33rd"},ca=dpCycle(dd,a.i),cb=dpCycle(dd,b.i),
    wp=dd?0:sv("WP")/128,mix=sv("MIX")/127,ink=cssv("--ink"),top=ca&&cb?dpTop(ca,cb):0,A=p=>top?dpAt(ca,p)/top:wfDP(a.i,p),B=p=>top?dpAt(cb,p)/top:wfDP(b.i,p),
    bits=(v,n)=>top?dpBits(v*top,sv(n))/top:v;grid(g,W,H);
+  waveHint(g,W,H,dd?["WAV1","WAV2"]:["WAVE"],c);
   if(wp){g.fillStyle=inkA(.14);for(const x of[0,W/2])g.fillRect(x,22,wp*W/2,H-22)}
   line(g,W,x=>{const p=(x/W*2)%1;return H/2+6-clamp(dd?(1-mix)*bits(A(p),"BR1")+mix*bits(B(p),"BR2"):p<wp?B(p):A(p),-1,1)*(H/2-22)},ink,2);label(g,dd?`${a.t} ↔ ${b.t} · mix ${sv("MIX")}`:`${a.t} → ${b.t}${sv("WPM")?" · sweeps":""}`)},
- handles(W,H){return this.dd()?[{x:u7(sv("MIX"))*W,y:38,k:"MIX",drag:x=>sset("MIX",x/W*127)}]:[{x:sv("WP")/128*W/2,y:38,k:"WP",drag:x=>sset("WP",x/(W/2)*128)}]}};
-/* DPRO-BBOX: the drum of the track's first note (none: BD1), from STRT on, as long as PTCH makes it (an octave every 32; the
+ handles(W,H){return this.dd()?[{x:u7(sv("MIX"))*W,y:38,k:"MIX",drag:x=>sset("MIX",x/W*127)}]:[{x:sv("WP")/128*W/2,y:38,k:"WP",drag:x=>sset("WP",x/(W/2)*128)}]},
+ /* the whole picture is one handle: up or down the wave (DPRO-DDRW: of the half it starts in), sideways MIX or WP */
+ whole:true,area(W,H,x){const s=(n,px)=>{const v=sv(n);return{k:n,drag:d=>sset(n,v+d/px*128)}};return this.dd()?{x:s("MIX",W),y:waveDrag(x<W/2?"WAV1":"WAV2")}:{x:s("WP",W/2),y:waveDrag("WAVE")}}};
+/* DPRO-BBOX: the drum that plays, or the one picked (Drums, 94-drums.js), from STRT on, as long as PTCH makes it (an octave every 32; the
    whole width is the drum from its start at PTCH 64). Without the engine's drums (engWaves) a made-up hit */
-ED.drum={note(){const t=trk(sndT());for(const s of t.steps||[])if(s&&!s.off&&s.n&&s.n.length)return s.n[0];return 48},
+ED.drum={note:()=>Drums.note(),
  draw(g,W,H){const ink=cssv("--ink"),n=this.note(),k=((n%24)+24)%24,d=engWaves()?.drums?.[k],s0=sv("STRT")/256,f=Math.pow(2,(sv("PTCH")-64)/32+(Math.floor(n/24)-2)/2);grid(g,W,H);railDraw(g,W,H);g.fillStyle=ink;
   if(d){const top=dpTop(d),N=d.length/2,mid=H/2+4,h=H/2-26;for(let x=0;x<W;x++){const a=Math.floor((s0+x/W*f)*N),b=Math.max(a+1,Math.floor((s0+(x+1)/W*f)*N));if(a>=N)break;let hi=-top,lo=top;for(let i=a;i<b&&i<N;i++){hi=Math.max(hi,d[i*2]);lo=Math.min(lo,d[i*2+1])}
     g.fillRect(x,mid-hi/top*h,1,Math.max(1.5,(hi-lo)/top*h))}}
   else for(let x=0;x<W;x++){const p=x/W+s0,v=Math.exp(-p*6)*Math.sin(p*90*f+Math.sin(p*400)*2);g.fillRect(x,H/2-v*(H/2-24),1,1+Math.abs(v)*2)}
-  label(g,BBOX[48+k]+" · the key picks")},
- handles(W,H){return[railH(W,H,"SYN","STRT")]}};
+  label(g,BBOX[48+k]+" · "+noteName(n))},
+ handles(W,H){return[railH(W,H,"SYN","STRT")]},
+ area(W){const s=sv("STRT"),k=(Drums.note()%24+24)%24;let at=k;return{x:{k:"STRT",drag:d=>sset("STRT",s+d/(W-12)*127)},
+  y:{k:"DRUM",quiet:true,drag:d=>{const n=clamp(k+Math.round(d/WAVE_PX),0,23);if(n!==at){at=n;Drums.pick(48+n)}}}}}};
 /* retrigs: how many (RTRG, 127 = on and on), how far apart (RTIM) */
 ED.rtrg={geo(W){const n=sv("RTRG"),dt=(6+u7(sv("RTIM"))*(W*.3));return{n:n>=127?99:n,dt}},
  draw(g,W,H){const G=this.geo(W),ink=cssv("--ink");grid(g,W,H);railDraw(g,W,H);for(let k=0;k<=G.n;k++){const x=10+k*G.dt;if(x>W-4)break;const h=(H-38)*Math.pow(.86,k);g.fillStyle=ink;g.fillRect(x,H-14-h,3,h)}
@@ -251,8 +263,8 @@ const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW 
  sidwave:"The SID's waveform at PW; the modulation (RING, SYNC) and where its second frequency comes from in the title.",
  chord:"The notes one trig plays: C, and PCH2-4 up or down from it: OFF, -12 to +12 semitones, or an interval (2/3 to 3/2, a ring on the nearest key). Lock PCH2-4 per step to change chord.",
  enswave:"The ensemble's wave: WAVE from a saw (0) to a pulse (127, the rail), PW how wide the pulse is. DPRO-DENS: two cycles of its DigiPRO wave.",
- morph:"Two cycles of the wave as it sounds: up to WP (shaded) each cycle plays the next wave, so WP slides from one into the other (DPRO-DDRW: MIX blends WAV1 and WAV2, BR1 and BR2 step them). Drag the dot sideways.",
- drum:"The drum of the track's first note, from STRT on (the rail); PTCH plays it faster or slower. The key picks which of the 24 drums plays.",
+ morph:"Two cycles of the wave as it sounds: drag up or down to choose it.",
+ drum:"The drum: drag up or down to choose one, or click its name above. The dot is STRT, where it starts.",
  rtrg:"The retrigs: RTIM the time between (drag the second hit), RTRG how many (the rail; 127 = on and on).",
  fm:"The carrier after its modulator (dotted): the dot is the modulator's frequency (sideways) and level (up). Feedback roughens it.",
  vowel:"The vowel map: VOC1 across, VOC2 up, with the vowels of the manual's tutorial. Drag the dot.",
@@ -274,8 +286,16 @@ const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW 
  delay:"The repeats over one bar: DTIM apart (in 256ths: 64 = a beat), DSND how loud (below 0 keeps stereo, above ping-pongs), DFB how much each keeps.",
  dflt:"The repeats' band: DBAS the low edge, DWID up to the high edge. Drag the edges.",
  lfo:"The LFO across the pattern (two bars at least), as the trig mode makes it and as this track's locks on TRIG, WAVE, MULT, SPD, INTL and DPTH change it: a lock holds for its own step (shaded; the tick is taller). The ticks are this track's LFO trigs. Drag its name (LFO 1, 2 or 3) onto any value to route it there."};
+/* where one kind of picture stands for different knobs, each machine has its own words */
+const SND_TIP_OF={"DPRO-WAVE morph":"The wave: drag up or down to choose it, sideways for WP. Up to WP (shaded) each cycle plays the next wave.",
+ "DPRO-DDRW morph":"Two waves, mixed: drag up or down on the left half for WAV1, on the right half for WAV2. Sideways: MIX.",
+ "DPRO-DENS enswave":"The wave: drag up or down to choose it.",
+ "SWAVE-ENS enswave":"The ensemble's wave: WAVE from a saw (0) to a pulse (127, the rail), PW how wide the pulse is.",
+ "SID-6581 pulse":"The pulse: PW is its width, a square at 0 and 127, closed at 64. Dashed: how far PWAD sweeps it.",
+ "SWAVE-PULS pulse":"The pulse: PW is its width, a square at 0, a spike at either end. Dashed: how far PWAD sweeps it."};
+const sndTip=ed=>SND_TIP_OF[trk(sndT()).m+" "+ed]||SND_TIP[ed];
 const attrS=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
-const sndPlot=(ed,pg,knobs,extra="")=>`<div class="plot" title="${attrS(SND_TIP[ed]||"Drag the dots.")}"><canvas class="ed" data-ed="${ed}" data-pg="${pg}" data-k="${knobs.join(" ")}" ${extra} aria-label="${attrS(SND_TIP[ed]||"")}"></canvas></div>`;
+const sndPlot=(ed,pg,knobs,extra="")=>`<div class="plot" data-tips="over" title="${attrS(sndTip(ed)||"Drag the dots.")}"><canvas class="ed" data-ed="${ed}" data-pg="${pg}" data-k="${knobs.join(" ")}" ${extra} aria-label="${attrS(sndTip(ed)||"")}"></canvas></div>`;
 /* a group's title: a MUTATE scope chip (its knobs join what R moves), or plain */
 function sgTitle(x){if(x.titleHtml)return x.titleHtml;if(x.mut===false)return x.title;const id=x.pg+":"+x.key;
  return`<button class="mutg" data-mutsg="${id}" aria-pressed="${S.mut.scope.has(id)}" title="Add ${attrS(x.title)} to what Mutate moves">${x.title}</button>`}
@@ -284,7 +304,7 @@ const MM_PG_TIP={MIX:"the track, for both its sounds",TEX:"the track, for both i
    or what its knobs do, its boxes; each part is a cell of the row's grid */
 function sgHtml(x,cols,tag,note){const t=sndT();
  const body=x.body||`<div class="ctl" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${x.idx.map((i,k)=>pc(x.pg,i,{t,label:x.labels?.[k]||x.knobs[k]})).join("")}</div>`;
- return`<section class="sg" data-sg="${x.pg}:${x.key}"><header title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}"><h3>${sgTitle(x)}</h3>${tag==="off"?"<span>off</span>":""}${x.pg==="FLT"&&x.key==="filter"&&!isMidiT(t)?keyTrackKey(t):""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
+ return`<section class="sg" data-sg="${x.pg}:${x.key}"><header title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}"><h3>${sgTitle(x)}</h3>${tag==="off"?"<span>off</span>":""}${x.pg==="FLT"&&x.key==="filter"&&!isMidiT(t)?keyTrackKey(t):""}${x.ed==="drum"?Drums.keyHtml():""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
 /* 0.6 wave 9 (B-064): the filter's key tracking, shown where the filter is; the switches stay in Perform › Assign › KEY
    (KIT › ASSIGN › KEY on the machine), where this key leads */
 function keyTrackKey(t){const A=trk(t).assign;return`<button class="keytrk" data-keytrk="${t}" title="The filter follows the note unless switched off: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Click: Perform › Assign › KEY, where they are switched (KIT › ASSIGN › KEY on the machine)" aria-label="Key tracking: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Opens Perform, Assign, KEY">KEY <i class="led ${A.hpf?"on":""}"></i>HPF <i class="led ${A.lpf?"on":""}"></i>LPF ›</button>`}
