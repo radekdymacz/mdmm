@@ -1,5 +1,7 @@
 #include "mmPattern.h"
 
+#include <algorithm>
+
 #include "mmDump.h"
 #include "mmLayout.h"
 
@@ -113,6 +115,16 @@ namespace elektronData
 					if((_pattern.lockMasks[t][pg] >> i) & 1)
 						params.push_back({t, pg, i});
 		return params;
+	}
+
+	void mmCountLockRows(MmPattern& _pattern)
+	{
+		size_t rows = 0;
+		for(const auto& track : _pattern.lockMasks)
+			for(const auto mask : track)
+				for(uint32_t m = mask; m; m &= m - 1)
+					++rows;
+		_pattern.lockRowCount = static_cast<uint8_t>(std::min(rows, MmPattern::g_lockRows));
 	}
 
 	int mmLockRow(const MmPattern& _pattern, const MmLockParam& _param)

@@ -1531,6 +1531,26 @@ namespace
 		check(block == again, "and is the same");
 		check(b.mm.workingKit().tracks[2].pages[2][1] == 99 && b.mm.status().tempo == 141 * 24, "the unsaved edit is there");
 		check(!b.mm.setState(block.data(), block.size() - 3), "a cut block is refused");
+		// whole or not: cut off between two chunks, a changed byte in a dump's head, in a wave
+		{
+			check(Monomachine::stateWhole(block.data(), block.size()), "the state is whole");
+			std::vector<size_t> at;
+			const auto next = [](const Bytes& _b, const size_t _at) { return _at + 5 + (size_t{_b[_at + 1]} | size_t{_b[_at + 2]} << 8 | size_t{_b[_at + 3]} << 16 | size_t{_b[_at + 4]} << 24); };
+			for(size_t i = 4; i < block.size(); i = next(block, i))
+				at.push_back(i);
+			for(const auto cut : {at.size() - 1, at.size() - 2, at.size() / 2, size_t{1}})
+				check(!Monomachine::stateWhole(block.data(), at[cut]), "one cut off between two chunks is not");
+			for(const size_t i : {0, 2, 4, 6})
+			{
+				auto bad = block;
+				bad[at[0] + 5 + i] ^= 1;
+				check(!Monomachine::stateWhole(bad.data(), bad.size()), "nor one with a changed byte in a dump's head");
+			}
+			auto wave = block;
+			const Bytes w{'W', 4, 0, 0, 0, 0xf0, 0, 0x20, 0xf7};
+			wave.insert(wave.end(), w.begin(), w.end());
+			check(!Monomachine::stateWhole(wave.data(), wave.size()), "nor one with a damaged wave");
+		}
 		b.mm.getState(again);
 		check(std::equal(block.begin(), block.end(), again.begin() + static_cast<std::ptrdiff_t>(block.size())), "and changes nothing");
 		std::printf("  the state is %zu bytes\n", block.size());
@@ -2487,6 +2507,20 @@ namespace
 			}
 			Monomachine six;
 			check(more > 2 && six.setState(old.data(), old.size()), "the state without them is taken");
+			{
+				// the kit that plays with a damaged part for T7-T16: its six tracks stay
+				auto torn = state;
+				for(size_t at = 4; at + 5 <= torn.size();)
+				{
+					const auto size = 5 + (size_t{torn[at + 1]} | size_t{torn[at + 2]} << 8 | size_t{torn[at + 3]} << 16 | size_t{torn[at + 4]} << 24);
+					if(torn[at] == 'k')
+						std::fill(torn.begin() + static_cast<ptrdiff_t>(at + 5), torn.begin() + static_cast<ptrdiff_t>(at + size), uint8_t{0});
+					at += size;
+				}
+				Monomachine part;
+				check(part.setState(torn.data(), torn.size()) && part.workingKit().machines == rig.mm.workingKit().machines
+					&& part.workingKit().tracks == rig.mm.workingKit().tracks, "a damaged part for T7-T16 leaves T1-T6 of the kit that plays");
+			}
 			check(six.workingKit().levels == rig.mm.workingKit().levels && six.workingKit().machines == rig.mm.workingKit().machines
 				&& six.pattern(slot).amp == rig.mm.pattern(slot).amp && six.pattern(slot).more[0].amp == decltype(six.pattern(slot).amp){}, "and has T1-T6 alone");
 		}

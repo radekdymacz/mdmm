@@ -283,7 +283,8 @@ namespace deskCore
 			_rows.erase(_rows.begin() + static_cast<std::ptrdiff_t>(at));
 			_rows = remapTargets(std::move(_rows), map);
 			// a loop over that row alone has nothing left to repeat: it goes too
-			const auto& next = _rows[at];
+			const Value none;	// the last row of a song that is full to the last one, without END
+			const auto& next = at < _rows.size() ? _rows[at] : none;
 			const auto* kind = next.find("kind");
 			const auto* target = next.find("target");
 			if(kind && kind->isString() && kind->asString() == "loop" && target && target->isNumber() && static_cast<size_t>(target->asNumber()) >= at)

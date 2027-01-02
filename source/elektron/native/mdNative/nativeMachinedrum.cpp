@@ -1959,7 +1959,17 @@ namespace mdNative
 	bool Machinedrum::stateWhole(const uint8_t* const _data, const size_t _size)
 	{
 		const auto parts = readState(g_stateId, _data, _size);
-		return parts && std::all_of(parts->begin(), parts->end(), stateDumpWhole);
+		return parts && stateEnds(*parts, 10) && std::all_of(parts->begin(), parts->end(), [](const StatePart& _p)
+		{
+			switch(stateDumpWhole(_p) ? _p.kind : 0)
+			{
+			case 0: return false;
+			case 'D': return ed::decodeMdKit(_p.data) || ed::decodeMdPattern(_p.data) || ed::decodeMdSong(_p.data) || ed::decodeMdGlobal(_p.data);
+			case 'K': return ed::decodeMdKit(_p.data).has_value();
+			case 'G': return ed::decodeMdSong(_p.data).has_value();
+			default: return true;
+			}
+		});
 	}
 
 	bool Machinedrum::setState(const uint8_t* const _data, const size_t _size)
