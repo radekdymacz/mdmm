@@ -933,6 +933,56 @@ namespace
 	}
 }
 
+namespace
+{
+	// A project that is damaged leaves the work as it is, and the page can ask before it is opened (webApi.cpp, mdmm_state_whole).
+	void damagedProject(const bool _mono)
+	{
+		const auto machine = Machine::create(_mono);
+		const auto state = [&]
+		{
+			machine->receive(&toMachine::GetState, 1);
+			Bytes all;
+			std::array<std::array<float, 128>, Machine::g_outputs> out{};
+			std::array<float*, Machine::g_outputs> o{};
+			for(size_t i = 0; i < out.size(); ++i)
+				o[i] = out[i].data();
+			const std::array<const float*, 2> in{};
+			for(int i = 0; i < 4000 && all.empty(); ++i)
+			{
+				machine->render(in.data(), o.data(), 128);
+				for(const auto& p : machine->take(true))
+					if(p[0] == toDesk::State)
+						all.assign(p.begin() + 1, p.end());
+			}
+			return all;
+		};
+		const auto set = [&](Bytes _s) { _s.insert(_s.begin(), toMachine::SetState); machine->receive(_s.data(), _s.size()); };
+		const auto factory = state();
+		check(Machine::stateWhole(_mono, factory.data(), factory.size()), "a state as it was made is whole");
+		// other work than the factory's: without its kits, patterns and songs
+		Bytes work(factory.begin(), factory.begin() + 4);
+		const auto sizeAt = [&](const size_t _at) { return size_t{5} + factory[_at + 1] + (size_t{factory[_at + 2]} << 8) + (size_t{factory[_at + 3]} << 16); };
+		size_t at = 4, n = 0;
+		for(; at < factory.size(); at += sizeAt(at), ++n)
+			if(n < 9 || factory[at] != 'D')
+				work.insert(work.end(), factory.begin() + static_cast<std::ptrdiff_t>(at), factory.begin() + static_cast<std::ptrdiff_t>(at + sizeAt(at)));
+		set(work);
+		const auto mine = state();
+		check(!mine.empty() && mine != factory, "another work");
+		auto shorter = factory;
+		shorter.resize(shorter.size() / 2);
+		auto flipped = factory;
+		flipped[4 + 5 + 40] ^= 1;
+		check(!Machine::stateWhole(_mono, shorter.data(), shorter.size()) && !Machine::stateWhole(_mono, flipped.data(), flipped.size())
+			&& !Machine::stateWhole(!_mono, factory.data(), factory.size()), "half a state, one with a changed byte, the other machine's: not whole");
+		set(shorter);
+		check(state() == mine, "half a state leaves the work as it is");
+		set({});
+		check(state() == factory, "none at all: a new project");
+	}
+}
+
 int main(const int _argc, char** _argv)
 {
 	Rig rig;
@@ -948,6 +998,8 @@ int main(const int _argc, char** _argv)
 		std::printf("%s\n%s\n", rig.types().c_str(), d ? ed::json::write(*d).substr(0, 6000).c_str() : "none");
 		return 0;
 	}
+	damagedProject(true);
+	damagedProject(false);
 	reads(true);
 	reads(false);
 	moreTracks(rig);

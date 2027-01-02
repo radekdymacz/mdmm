@@ -61,7 +61,8 @@ const Mic = {
 			const all = new Float32Array(n); let at = 0; for (const x of parts) { all.set(x, at); at += x.length; }
 			await this.have(await this.even(all.subarray(0, Math.max(0, n - Math.round(rate * .06))), rate), "REC");	/* without the finger on Stop */
 		} catch (e) {
-			await off(); const no = e && e.name;
+			await off(); if (turn !== this.turn) return;	/* given up, and perhaps asked again: that one goes on */
+			const no = e && e.name;
 			this.bad = no === "NotAllowedError" || no === "SecurityError" ? "The microphone is not allowed for this page. Allow it in the browser's settings for this page, then tap Record again." : no === "NotFoundError" ? "No microphone was found." : "The microphone did not start. Close other apps that use it, then tap Record again.";
 			if (!/^Not(Allowed|Found)Error$/.test(no)) console.warn("[phone] microphone:", e);	/* those two are an answer, not a fault */
 		}

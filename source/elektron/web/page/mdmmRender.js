@@ -54,9 +54,9 @@ const Render = (() => {
 	/* ---- a machine of its own ---- */
 	async function machine(job, m) {
 		const w = await job.create({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(job.wasm, imports).then(i => done(i, job.wasm)); return {}; } });
-		const say = (kind, ...bytes) => { w.HEAPU8.set([kind, ...bytes], w._mdmm_in(bytes.length + 1)); w._mdmm_machine_receive(bytes.length + 1); };
+		const say = (kind, ...bytes) => { const at = w._mdmm_in(bytes.length + 1); w.HEAPU8.set([kind, ...bytes], at); w._mdmm_machine_receive(bytes.length + 1); };
 		const sysex = (...b) => say(KIND.midi, 0xf0, 0, 0x20, 0x3c, m.mono ? 3 : 2, 0, ...b, 0xf7);
-		if (job.original) { const d = new Uint8Array(job.original); w.HEAPU8.set(d, w._mdmm_in(d.length)); w._mdmm_original(d.length); }
+		if (job.original) { const d = new Uint8Array(job.original); const at = w._mdmm_in(d.length); w.HEAPU8.set(d, at); w._mdmm_original(d.length); }
 		w._mdmm_machine_start(m.mono ? 1 : 0);
 		const at = w._mdmm_in(m.state.length + 1); w.HEAPU8[at] = KIND.setState; w.HEAPU8.set(m.state, at + 1); w._mdmm_machine_receive(m.state.length + 1);
 		const t = tempo24(m.bpm);
