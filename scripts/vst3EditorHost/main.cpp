@@ -3,6 +3,7 @@
 // audio device, opens its editor in a window and quits after the given seconds. Exit code 0 when the editor opened.
 //
 //   mdmmVst3EditorHost <plug-in.vst3> [seconds] [--background] [--state <file>] [--reopen <seconds>]
+//   mdmmVst3EditorHost <plug-in.vst3> --sound [--rate <Hz>] [--block <frames>] [--state <file>] [--save <file>]
 //
 // --state: the plug-in's state to start from, a file holding it as JUCE's MemoryBlock base64 text (what a JUCE
 // standalone keeps as "filterState" in its settings), given to the plug-in before its editor opens.
@@ -10,6 +11,11 @@
 // --reopen: after that many seconds the editor's window is closed (its editor deleted: the plug-in's view is removed,
 // as a DAW closing the plug-in's window does) and a second later opened again with a new editor (B-029: on Windows the
 // page was blank after that; the start test checks it comes back, scripts/windows/smoke_mdmm.ps1).
+//
+// --sound: no window. The plug-in gets notes on every MIDI channel for six seconds and must be heard; then its state goes into
+// a second copy of it, as a DAW opening the project does, and that one must be heard too, about as loud. Prints what it
+// measured; exit code 1 when a copy stays silent, is not a number, or differs by more than 6 dB.
+// With --save the first copy's state is written to a file, which --state reads: so one version opens what another saved.
 //
 // --background (macOS): the host never takes the focus nor comes to the front: an accessory app (no Dock icon,
 // never activated), App Nap off, its window small (720 x 462: the editors' page zoomed to half), in the
@@ -19,6 +25,7 @@
 #include "juce_gui_basics/juce_gui_basics.h"
 
 #include <atomic>
+#include <cmath>
 #include <iostream>
 
 #if JUCE_MAC
@@ -90,6 +97,42 @@ namespace
 		juce::AudioBuffer<float> m_buffer;
 	};
 
+	// Six seconds as fast as they go: notes on every channel (the Machinedrum's pads and a middle key for the Monomachine's tracks).
+	struct Heard { double peak = 0, rms = 0; bool numbers = true; };
+	Heard listen(juce::AudioPluginInstance& _plugin, const double _rate, const int _block)
+	{
+		Heard heard;
+		juce::AudioBuffer<float> buffer(std::max(1, std::max(_plugin.getTotalNumInputChannels(), _plugin.getTotalNumOutputChannels())), _block);
+		const int channels = std::min(2, _plugin.getTotalNumOutputChannels());
+		const int every = static_cast<int>(_rate / 2 / _block) + 1, blocks = static_cast<int>(_rate * 6 / _block);
+		double sum = 0;
+		juce::int64 count = 0;
+		for(int i = 0; i < blocks; ++i)
+		{
+			buffer.clear();
+			juce::MidiBuffer midi;
+			for(int c = 1; c <= 16 && i % every == 0; ++c)
+				for(const int note : {36, 60})
+					midi.addEvent(juce::MidiMessage::noteOn(c, note, static_cast<juce::uint8>(110)), 0);
+			for(int c = 1; c <= 16 && i % every == every / 2; ++c)
+				for(const int note : {36, 60})
+					midi.addEvent(juce::MidiMessage::noteOff(c, note), 0);
+			_plugin.processBlock(buffer, midi);
+			for(int c = 0; c < channels; ++c)
+				for(int f = 0; f < _block; ++f)
+				{
+					const double v = buffer.getSample(c, f);
+					heard.numbers = heard.numbers && std::isfinite(v);
+					heard.peak = std::max(heard.peak, std::abs(v));
+					sum += v * v;
+					++count;
+				}
+			juce::Thread::sleep(1);	// the editor core's own threads get their turn
+		}
+		heard.rms = count ? std::sqrt(sum / static_cast<double>(count)) : 0;
+		return heard;
+	}
+
 	class App final : public juce::JUCEApplication, private juce::Timer
 	{
 	public:
@@ -104,7 +147,7 @@ namespace
 			juce::File stateFile;
 			if(const auto i = args.indexOf("--state"); i >= 0 && i + 1 < args.size())
 			{
-				stateFile = juce::File(args[i + 1].unquoted());
+				stateFile = juce::File::getCurrentWorkingDirectory().getChildFile(args[i + 1].unquoted());
 				args.removeRange(i, 2);
 			}
 			int reopenSeconds = 0;
@@ -112,6 +155,29 @@ namespace
 			{
 				reopenSeconds = args[i + 1].getIntValue();
 				args.removeRange(i, 2);
+			}
+			double rate = g_sampleRate;
+			int block = g_blockSize;
+			if(const auto i = args.indexOf("--rate"); i >= 0 && i + 1 < args.size())
+			{
+				rate = args[i + 1].getDoubleValue();
+				args.removeRange(i, 2);
+			}
+			if(const auto i = args.indexOf("--block"); i >= 0 && i + 1 < args.size())
+			{
+				block = args[i + 1].getIntValue();
+				args.removeRange(i, 2);
+			}
+			juce::File saveFile;
+			if(const auto i = args.indexOf("--save"); i >= 0 && i + 1 < args.size())
+			{
+				saveFile = juce::File::getCurrentWorkingDirectory().getChildFile(args[i + 1].unquoted());
+				args.removeRange(i, 2);
+			}
+			if(args.contains("--sound") && args.size() == 2)
+			{
+				args.removeString("--sound");
+				return sound(args[0].unquoted(), rate, block, stateFile, saveFile);
 			}
 			if(args.size() < 1)
 				return fail("usage: mdmmVst3EditorHost <plug-in.vst3> [seconds] [--background] [--state <file>] "
@@ -175,6 +241,48 @@ namespace
 		{
 			std::cerr << _why << std::endl;
 			setApplicationReturnValue(1);
+			quit();
+		}
+
+		void sound(const juce::String& _path, const double _rate, const int _block, const juce::File& _state, const juce::File& _save)
+		{
+			juce::VST3PluginFormat format;
+			juce::OwnedArray<juce::PluginDescription> types;
+			format.findAllTypesForFile(types, _path);
+			if(types.isEmpty())
+				return fail("no VST3 plug-in in " + _path);
+			juce::MemoryBlock state;
+			if(_state != juce::File() && (!state.fromBase64Encoding(_state.loadFileAsString().trim()) || state.isEmpty()))
+				return fail("no state in " + _state.getFullPathName());
+			double first = 0;
+			for(const auto* what : {"the plug-in", "a copy from its state"})
+			{
+				juce::String error;
+				const auto plugin = format.createInstanceFromDescription(*types[0], _rate, _block, error);
+				if(!plugin)
+					return fail("the plug-in did not load: " + error);
+				plugin->enableAllBuses();
+				if(!state.isEmpty())
+					plugin->setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+				plugin->prepareToPlay(_rate, _block);
+				listen(*plugin, _rate, _block);	// it starts up
+				const auto heard = listen(*plugin, _rate, _block);
+				std::cout << "sound of " << what << " at " << _rate << " Hz, " << _block << " frames: peak " << juce::Decibels::gainToDecibels(heard.peak)
+					<< " dB, mean " << juce::Decibels::gainToDecibels(heard.rms) << " dB" << std::endl;
+				if(!heard.numbers)
+					return fail(juce::String(what) + " gives values that are no numbers");
+				if(heard.peak < 0.01)
+					return fail(juce::String(what) + " stays silent");
+				if(first > 0 && std::abs(juce::Decibels::gainToDecibels(heard.rms / first)) > 6.0)
+					return fail("the copy is not as loud as the plug-in");
+				first = heard.rms;
+				plugin->getStateInformation(state);
+				plugin->releaseResources();
+				if(state.isEmpty())
+					return fail("the plug-in gives no state");
+				if(_save != juce::File() && !_save.replaceWithText(state.toBase64Encoding()))
+					return fail("could not write " + _save.getFullPathName());
+			}
 			quit();
 		}
 

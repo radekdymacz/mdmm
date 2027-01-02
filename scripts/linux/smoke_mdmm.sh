@@ -257,6 +257,17 @@ run() {
 		head -n 20 "${out}/${name}-ui-errors.txt" | sed 's/^/   /'
 		record "${label}" "page shows \"${wanted/|/ or }\"" "no"
 	fi
+	# A finished package (mdmm-release-check.yml) has the original sounds in it, whole; GitHub's own builds don't.
+	if [[ "${MDMM_EXPECT_ORIGINAL:-0}" == 1 ]]; then
+		local sounds
+		sounds="$(grep -R -h -o --include='editor-*.log' 'original sounds: .*' "${smokeHome}/data" 2>/dev/null | head -n 1)"
+		if [[ "${sounds}" == "original sounds: loaded, "*", complete" ]]; then
+			record "${label}" "original sounds" "yes"
+		else
+			fail "${label}: the original sounds are not whole (${sounds:-no word in the log})"
+			record "${label}" "original sounds" "no: ${sounds:-no word in the log}"
+		fi
+	fi
 	# Real input (0.3.3 lost Cmd+C / Cmd+V on macOS; this proves Ctrl+C and the rest reach the page here too): a real
 	# click (XTEST) at the page's key probe, the bottom-left corner of the window (skins/shared/deskKeys.js), then real
 	# key presses; the probe, read through AT-SPI, lists the keys that reached the page.

@@ -1,0 +1,209 @@
+name: MD/MM release check
+
+# The finished files of a release, as users download them (doc/release/CI.md): installed or unpacked on macOS, Windows
+# and Linux, started, and made to sound. mdmm-ci.yml tests what GitHub built; the original sounds are put in after that
+# (scripts/mdmm-app-original.py), so these files are others, and only this workflow starts them. It builds nothing of
+# the product and changes nothing on the release.
+#   - SHA256SUMS fits every file;
+#   - the same start tests as in the CI (scripts/*/smoke_mdmm.*), and the start-up log says that the original sounds are whole;
+#   - pluginval on each plug-in, auval on the macOS AUs;
+#   - each VST3 plays notes in a small host at three sample rates, and a copy of it opened from its state sounds alike
+#     (scripts/vst3EditorHost --sound); it also opens what the plug-ins of the releases in PREVIOUS saved.
+# By hand with a tag (a draft's files too: that needs the write permission), or by a push to release-check/<tag>.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release's tag (a draft's too)
+        required: true
+  push:
+    branches:
+      - "release-check/mdmm-v*"
+
+permissions: {}
+
+concurrency:
+  group: release-check-${{ inputs.tag || github.ref }}
+  cancel-in-progress: true
+
+env:
+  TAG: ${{ inputs.tag }}
+  PREVIOUS: mdmm-v1.0.0-rc5 mdmm-v1.0.0-rc6
+  MDMM_EXPECT_ORIGINAL: "1"
+  MDMM_EXPECT_SIGNED: "0"
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            packages: libwebkit2gtk-4.0-37 libgtk-3-0 libasound2 libgl1
+          - os: ubuntu-24.04
+            packages: libwebkit2gtk-4.1-0 libgtk-3-0t64 libasound2t64 libgl1
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: write # a draft's files are seen only with it; nothing is written
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Download the release and check the sums
+        run: ./scripts/ci/mdmm_release_files.sh 'Linux-x64-not-tested.tar.gz' "${RUNNER_TEMP}/files"
+
+      - name: Install packages
+        run: >-
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb x11-utils xdotool imagemagick
+          inotify-tools dbus dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 libglib2.0-bin tesseract-ocr
+          ${{ matrix.packages }} libx11-6 libxext6 libxcursor1 libxinerama1 libxrandr2 libxrender1
+          libxcomposite1 libfreetype6 libfontconfig1 ninja-build pkg-config libasound2-dev libx11-dev libxext-dev
+          libxinerama-dev libxrandr-dev libxcursor-dev libxrender-dev libxcomposite-dev libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev
+
+      - name: Build the small VST3 host
+        run: |
+          set -euo pipefail
+          cmake -S scripts/vst3EditorHost -B "${RUNNER_TEMP}/vst3host" -G Ninja -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake --build "${RUNNER_TEMP}/vst3host" --parallel 4 > /dev/null
+          echo "VST3_HOST=$(find "${RUNNER_TEMP}/vst3host" -type f -name mdmmVst3EditorHost -perm -u+x)" >> "${GITHUB_ENV}"
+
+      - name: Plug-ins make sound, and open what older ones saved
+        run: xvfb-run -a ./scripts/ci/mdmm_release_sound.sh "${RUNNER_TEMP}/files" "${VST3_HOST}"
+
+      - name: Start each standalone and VST3
+        if: always()
+        run: ./scripts/linux/smoke_mdmm.sh "${RUNNER_TEMP}/files/${RELEASE_TAG}" "${RUNNER_TEMP}/smoke" "${VST3_HOST}"
+
+      - name: pluginval on each VST3
+        if: always()
+        run: |
+          set -euo pipefail
+          mapfile -t plugins < <(find "${RUNNER_TEMP}/files/${RELEASE_TAG}/unpacked" -maxdepth 4 -name '*.vst3')
+          xvfb-run -a ./scripts/ci/mdmm_pluginval.sh --out "${RUNNER_TEMP}/smoke/pluginval" --label "Linux ${{ matrix.os }}, release files" "${plugins[@]}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: release-check-${{ matrix.os }}
+          path: ${{ runner.temp }}/smoke
+          retention-days: 30
+
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    timeout-minutes: 75
+    permissions:
+      contents: write # a draft's files are seen only with it; nothing is written
+    env:
+      GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Download the release and check the sums
+        run: |
+          ./scripts/ci/mdmm_release_files.sh 'Windows-x64-not-tested.zip' "$(cygpath -u "${RUNNER_TEMP}")/files"
+
+      - name: Build the small VST3 host
+        run: |
+          set -euo pipefail
+          build="$(cygpath -u "${RUNNER_TEMP}")/vst3host"
+          cmake -S scripts/vst3EditorHost -B "$(cygpath -m "${build}")" -G "Visual Studio 17 2022" -A x64 > /dev/null
+          cmake --build "$(cygpath -m "${build}")" --config Release --parallel 4 -- -verbosity:minimal
+          echo "VST3_HOST=$(cygpath -m "$(find "${build}" -name mdmmVst3EditorHost.exe | head -n 1)")" >> "${GITHUB_ENV}"
+
+      - name: Plug-ins make sound, and open what older ones saved
+        run: ./scripts/ci/mdmm_release_sound.sh "$(cygpath -u "${RUNNER_TEMP}")/files" "${VST3_HOST}"
+
+      - name: Start each standalone and VST3
+        if: always()
+        shell: pwsh
+        run: ./scripts/windows/smoke_mdmm.ps1 -PackageDir "${{ runner.temp }}\files\$env:RELEASE_TAG\unpacked" -OutputDir "${{ runner.temp }}\smoke" -Vst3Host "$env:VST3_HOST"
+
+      - name: pluginval on each VST3
+        if: always()
+        run: |
+          set -euo pipefail
+          tmp="$(cygpath -u "${RUNNER_TEMP}")"
+          mapfile -t plugins < <(find "${tmp}/files/${RELEASE_TAG}/unpacked" -maxdepth 4 -name '*.vst3' -prune)
+          ./scripts/ci/mdmm_pluginval.sh --out "${tmp}/smoke/pluginval" --label "Windows, release files" "${plugins[@]}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: release-check-windows
+          path: ${{ runner.temp }}\smoke
+          retention-days: 30
+
+  macos:
+    name: macOS, installed from the packages (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    permissions:
+      contents: write # a draft's files are seen only with it; nothing is written
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Download the release and check the sums
+        run: ./scripts/ci/mdmm_release_files.sh 'macOS.pkg' "${RUNNER_TEMP}/files"
+
+      - name: Install both packages, check the installation
+        run: |
+          set -euo pipefail
+          . scripts/mdmm-product.env
+          mkdir -p "${RUNNER_TEMP}/empty-data" "${RUNNER_TEMP}/files/${RELEASE_TAG}/unpacked"
+          for product in "${MDMM_PRODUCT_NAME_MD}" "${MDMM_PRODUCT_NAME_MM}"; do
+            sudo installer -pkg "${RUNNER_TEMP}/files/${RELEASE_TAG}/${product// /-}-macOS.pkg" -target /
+          done
+          GEARMULATOR_DATA_ROOT="${RUNNER_TEMP}/empty-data" ./scripts/macos/verify_mdmm_pkg_install.sh
+          for product in "${MDMM_PRODUCT_NAME_MD}" "${MDMM_PRODUCT_NAME_MM}"; do
+            ditto "/Applications/${product}.app" "${RUNNER_TEMP}/files/${RELEASE_TAG}/unpacked/${product}.app"
+            ditto "/Library/Audio/Plug-Ins/VST3/${product}.vst3" "${RUNNER_TEMP}/files/${RELEASE_TAG}/unpacked/${product}.vst3"
+            ditto "/Library/Audio/Plug-Ins/Components/${product}.component" "${RUNNER_TEMP}/files/${RELEASE_TAG}/unpacked/${product}.component"
+          done
+
+      - name: Build the small VST3 host
+        run: ./scripts/macos/build_vst3_host.sh "${RUNNER_TEMP}/vst3host" 2>/dev/null >> "${GITHUB_ENV}"
+
+      - name: Plug-ins make sound, and open what older ones saved
+        run: ./scripts/ci/mdmm_release_sound.sh "${RUNNER_TEMP}/files" "${VST3_HOST}"
+
+      - name: Start each standalone and VST3, run auval
+        if: always()
+        run: ./scripts/macos/smoke_mdmm.sh "${RUNNER_TEMP}/files/${RELEASE_TAG}/unpacked" "${RUNNER_TEMP}/smoke" "${VST3_HOST}"
+
+      - name: pluginval on each installed VST3 and AU
+        if: always()
+        run: |
+          . scripts/mdmm-product.env
+          ./scripts/ci/mdmm_pluginval.sh --out "${RUNNER_TEMP}/smoke/pluginval" --label "${{ matrix.os }}, installed release files" \
+            "/Library/Audio/Plug-Ins/VST3/${MDMM_PRODUCT_NAME_MD}.vst3" "/Library/Audio/Plug-Ins/VST3/${MDMM_PRODUCT_NAME_MM}.vst3" \
+            "/Library/Audio/Plug-Ins/Components/${MDMM_PRODUCT_NAME_MD}.component" "/Library/Audio/Plug-Ins/Components/${MDMM_PRODUCT_NAME_MM}.component"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: release-check-${{ matrix.os }}
+          path: ${{ runner.temp }}/smoke
+          retention-days: 30
