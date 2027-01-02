@@ -38,6 +38,11 @@
       "sha256": "42db5eaef005c217af076bfd619b64e91d319a168d65dbf700af482d9bccef87",
       "bytes": 15249255,
       "original": true
+    },
+    "editors": {
+      "sha256": "9e8428beddccb7f1cb8ae50a58aaced1cfe0e9328bbd9befead31ea2b0d636de",
+      "bytes": 16367985,
+      "original": true
     }
   }
 }
