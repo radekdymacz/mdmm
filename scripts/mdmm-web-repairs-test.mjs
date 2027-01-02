@@ -26,10 +26,10 @@ for (const mono of both) {
 	build(2); x = r.do({ op: "rowDelete", s: S, i: 2 }); check(rows(r, S) === "P P E", "  its only row goes, and the loop with it", rows(r, S) + said(x));
 
 	if (mono) {
-		const seconds = () => JSON.stringify(doc(r, "workingKit").more.slice(2).map(m => m.tracks.map(t => t.multiEnv)));
+		const seconds = () => JSON.stringify(doc(r, "workingKit").more.flatMap(m => m.tracks).slice(10).map(t => t.multiEnv));
 		const k = doc(r, "workingKit").slot; r.do({ op: "machine", k, t: 22, model: 4 }, 500); const before = seconds();
 		for (let i = 0; i < 6; i++) r.do({ op: "multiEnv", k, i, v: 33 + i }, 100);
-		r.run(300); const all = doc(r, "workingKit"); check([all, ...all.more.slice(0, 2)].every(m => m.tracks.every(t => t.multiEnv.join() === "33,34,35,36,37,38")), "ALL TRACKS: the envelope is on all 16"); check(seconds() === before, "  and the second sounds keep their texture", before === "[]" ? "none there" : "");
+		r.run(300); const all = doc(r, "workingKit"); check([all, ...all.more].flatMap(m => m.tracks).slice(0, 16).every(t => t.multiEnv.join() === "33,34,35,36,37,38"), "ALL TRACKS: the envelope is on all 16"); check(seconds() === before, "  and the second sounds keep their texture", before === "[]" ? "none there" : "");
 
 		/* a MIDI track's arpeggio */
 		const p = structuredClone(doc(r, "pattern", 0)), m = p.midiTracks[1]; Object.assign(m.arp, { play: 2, mode: 1, speed: 5, length: 16, steps: Array(16).fill(64) });
