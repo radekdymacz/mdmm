@@ -102,12 +102,12 @@ const StepSel = (() => {
 	/* ---- the step menu's visible key (Radek, 2026-10-12: nothing only behind a right-click): a small ⋯ inside the
 	   top-right corner of the selection's last step that is on screen; a click opens the same step menu, right-click
 	   stays a shortcut. It floats (no row of its own, the layout stays), under the popovers and hidden while a dialog
-	   or a menu is open. It is placed frame by frame only while there is a selection (moreWake starts that, from the
+	   or a menu is open. It is placed frame by frame while it moves, and looked after a few times a second while it stands, only while there is a selection (moreWake starts that, from the
 	   editors' syncSel, a scroll or a resize). o: {active(): a selection on the Pattern page; cells(): the selected
 	   steps in order; clip(): the scrolling grid, the part of it on screen; open(x, y): the step menu there} ---- */
 	/* held: a press on the page (a click, a drag or a ⌘-drag over the steps) hides the key until the release, so it
 	   never sits under the pointer's path (it moves to the selection's last step as a drag grows the selection) */
-	let more = null, moreRaf = 0, held = false;
+	let more = null, moreRaf = 0, moreAt = "", moreStill = 0, moreNap = 0, held = false;
 	function morePlace() {
 		const b = more?.b, o = more?.o; if (!b) return false;
 		if (!o.active()) { b.hidden = true; return false; }
@@ -122,15 +122,18 @@ const StepSel = (() => {
 		/* inside the corner only: never over the step's centre, where a click or a drag starts (0.6 e2e: the real
 		   editor's ⌘-drag was "covered by #stepmore") */
 		const w = Math.max(6, Math.min(16, Math.floor(r.width / 2) - 2)), h = Math.max(6, Math.min(11, Math.floor(r.height / 2) - 2));
-		b.hidden = false; b.style.width = w + "px"; b.style.height = h + "px";
-		b.style.left = Math.round(r.right - w - 1) + "px"; b.style.top = Math.round(r.top + 1) + "px";
+		const x = Math.round(r.right - w - 1), y = Math.round(r.top + 1), at = [x, y, w, h].join();
+		if (b.hidden) b.hidden = false;
+		if (at !== moreAt) { moreAt = at; moreStill = 0; b.style.width = w + "px"; b.style.height = h + "px"; b.style.left = x + "px"; b.style.top = y + "px"; }
 		return true;
 	}
 	function moreWake() {
+		moreStill = 0;
+		if (moreNap) { clearTimeout(moreNap); moreNap = moreRaf = 0; }
 		if (!more || moreRaf || typeof requestAnimationFrame === "undefined") return;
 		/* a frame that runs at once (a test's stand-in) must not recurse */
 		let inTick = false;
-		const tick = () => { if (inTick) return; inTick = true; moreRaf = morePlace() ? (requestAnimationFrame(tick) || -1) : 0; inTick = false; };
+		const tick = () => { if (inTick) return; inTick = true; moreRaf = 0; if (morePlace()) { if (++moreStill < 20) moreRaf = requestAnimationFrame(tick) || -1; else { moreRaf = -1; moreNap = setTimeout(() => { moreNap = 0; tick(); }, 120); } } inTick = false; };
 		moreRaf = -1;
 		moreRaf = requestAnimationFrame(tick) || -1;
 	}

@@ -16,6 +16,8 @@ namespace mdmmWeb
 
 		virtual ~Machine() = default;
 		static std::unique_ptr<Machine> create(bool _mono);
+		// Whether a state (a project's, toMachine::SetState) came through whole. One that did not changes nothing.
+		static bool stateWhole(bool _mono, const uint8_t* _data, size_t _size);
 
 		virtual void receive(const uint8_t* _packet, size_t _size) = 0;
 		// _in: left and right, null for silence. _out: A to F.

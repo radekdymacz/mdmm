@@ -9,6 +9,7 @@
 #include "mmLayers.h"
 #include "mmMachines.h"
 #include "mmPattern.h"
+#include "patternEdits.h"
 #include "mmSong.h"
 #include "mmValidate.h"
 #include "mmWave.h"
@@ -99,6 +100,31 @@ namespace
 		p.lockRowCount = 2;
 		check(!ed::validate(p).empty(), "a row count that does not match the masks is refused");
 		p.lockRowCount = 3;
+		{
+			// a dump whose row count says something else than its masks: a lock more goes into its own row all the same
+			auto good = p;
+			for(size_t i = 0; i < 3; ++i)
+			{
+				good.lockRows[i].fill(ed::MmPattern::g_noLock);
+				good.lockRows[i][5] = static_cast<uint8_t>(10 + i);
+			}
+			auto from = emptyPattern();
+			from.lockMasks[0][1] = 0x01;
+			from.lockRowCount = 1;
+			from.lockRows[0].fill(ed::MmPattern::g_noLock);
+			from.lockRows[0][9] = 77;
+			auto want = good;
+			ed::takeSteps(want, from, uint64_t{1} << 9, 0);
+			check(want.lockRowCount == 4 && want.lockRows[1][9] == 77 && want.lockRows[3][5] == 12, "a lock more, in its place");
+			for(const int count : {0, 1, 61, 62, 63, 255})
+			{
+				auto bad = good;
+				bad.lockRowCount = static_cast<uint8_t>(count);
+				ed::takeSteps(bad, from, uint64_t{1} << 9, 0);
+				check(bad.lockRowCount == 4 && std::equal(bad.lockRows.begin(), bad.lockRows.begin() + 4, want.lockRows.begin()),
+					("the same with a row count of " + std::to_string(count)).c_str());
+			}
+		}
 		check(ed::mmPatternFromRaw(ed::mmPatternRaw(p), 7).has_value(), "raw <-> value");
 		check(ed::mmPatternRaw(p).size() == ed::MmPattern::g_rawSize, "the raw pattern is 6,520 bytes");
 		check(ed::mmPatternRaw(p)[0x274] == 0x04 && ed::mmPatternRaw(p)[0x27b] == 0x02 && ed::mmPatternRaw(p)[0x27c] == 0x01,

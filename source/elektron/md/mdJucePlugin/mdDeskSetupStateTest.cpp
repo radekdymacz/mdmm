@@ -17,10 +17,15 @@
 
 #include "juce_audio_processors/juce_audio_processors.h"
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
+#include <mutex>
 #include <string>
+#include <thread>
 
 namespace
 {
@@ -643,6 +648,90 @@ int main()
 			const bool again = ext.takeIn(big);
 			ext.drainIn(in);
 			check(again && in.size() == 1 && ext.inDropped() == dropped0 + 2, "after a drain there is room again");
+		}
+		// 1.0: with HW MIDI on, what comes in is the real machine's own MIDI out. Its knobs (CCs) are the editor's too, and
+		// nothing of it reaches the built-in machine, which would play along and have its kit changed; that one is silent.
+		{
+			using mdJucePlugin::midiMonitor::Direction;
+			const auto toFirmware = [&] { return b.midiMonitorCounts().total(Direction::InFirmware); };
+			const auto before = toFirmware();
+			juce::MidiBuffer played;
+			const uint8_t clock[] = {0xf8}, start[] = {0xfa};
+			played.addEvent(juce::MidiMessage::noteOn(1, 36, uint8_t{100}), 0);
+			played.addEvent(juce::MidiMessage::controllerEvent(1, 16, 77), 1);
+			played.addEvent(clock, 1, 2);
+			played.addEvent(start, 1, 3);
+			jb.processBlock(audio, played);
+			in.clear();
+			b.getExternalMidi().drainIn(in);
+			check(in.size() == 1 && in[0].sysex.size() == 3 && in[0].sysex[0] == 0xb0 && in[0].sysex[1] == 16 && in[0].sysex[2] == 77,
+				"a knob turned on the real machine comes to the editor; its notes and clock do not");
+			check(toFirmware() == before, "and nothing of it reaches the built-in machine");
+			std::vector<float> ones(256, 1.0f);
+			std::array<float*, 1> out1{ones.data()};
+			b.applyOutputGain(out1, ones.size());
+			check(std::all_of(ones.begin(), ones.end(), [](const float _v) { return _v == 0.0f; }), "which is silent meanwhile");
+		}
+		// 1.0: a MIDI port that takes nothing (a stalled driver) never holds the audio; what waited goes out in its order
+		{
+			struct Stalled final : pluginLib::MidiOutputSink
+			{
+				struct State
+				{
+					std::mutex m;
+					std::condition_variable c;
+					bool open = false;
+					std::vector<int> got;
+				};
+				explicit Stalled(State& _s) : s(_s) {}
+				juce::String getIdentifier() const override { return "stalled"; }
+				void start() override {}
+				void stop() override {}
+				bool isRunning() const override { return true; }
+				void sendMessageNow(const juce::MidiMessage& _m) override
+				{
+					std::unique_lock lock(s.m);
+					s.c.wait(lock, [this] { return s.open; });
+					s.got.push_back(_m.getControllerValue() + 128 * _m.getControllerNumber());
+				}
+				State& s;
+			};
+			Stalled::State port;
+			b.getMidiPorts().setMidiOutputSink(std::make_unique<Stalled>(port));
+			constexpr int count = 400;	// three times what the port's queue holds
+			for(int i = 0; i < count; ++i)
+				b.getExternalMidi().send(synthLib::SMidiEvent(synthLib::MidiEventSource::Editor, 0xb0, static_cast<uint8_t>(i / 128), static_cast<uint8_t>(i % 128)));
+			std::atomic<bool> done{false};
+			std::thread blocks([&]
+			{
+				for(int i = 0; i < 5; ++i)
+				{
+					juce::MidiBuffer none;
+					jb.processBlock(audio, none);
+				}
+				done = true;
+			});
+			for(int i = 0; i < 300 && !done; ++i)
+				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+			check(done, "the audio goes on while a MIDI port takes nothing");
+			{
+				const std::scoped_lock lock(port.m);
+				port.open = true;
+			}
+			port.c.notify_all();
+			blocks.join();
+			const auto arrived = [&] { const std::scoped_lock lock(port.m); return port.got.size(); };
+			for(int i = 0; i < 1000 && arrived() < count; ++i)
+			{
+				juce::MidiBuffer none;
+				jb.processBlock(audio, none);
+				std::this_thread::sleep_for(std::chrono::milliseconds(2));
+			}
+			bool ordered = arrived() == count;
+			for(int i = 0; i < count && ordered; ++i)
+				ordered = port.got[static_cast<size_t>(i)] == i;
+			check(ordered, "and everything arrives, in order, once it does");
+			b.getMidiPorts().setMidiOutputSink(nullptr);
 		}
 		b.getExternalMidi().set(false);
 		jb.releaseResources();

@@ -58,3 +58,6 @@ button.prname{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 auto;min-w
 .prmode{display:inline-flex;gap:2px;flex:none}
 .prpop .sndend .prfav{height:26px}
 @media (max-width:1380px){.sides{grid-template-columns:148px 252px minmax(0,1fr) 282px max-content;gap:12px}.sdmach .machbtn .mfam{visibility:hidden}}
+.railoff{grid-template-columns:minmax(0,1fr)}
+.railoff p{margin:0 0 5px;font:400 13px/1.35 var(--sans);overflow-wrap:break-word}
+.railoff .akey{height:26px}

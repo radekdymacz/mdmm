@@ -540,10 +540,12 @@ const Arp = {
 /* everything held is let go: another page, another machine */
 function quiet() {
 	clearTimeout(Peek.late);
-	for (const p of Touch.pads.values()) clearInterval(p.timer);
+	/* the finger may still be there: what it does from now on is nothing */
+	for (const p of Touch.pads.values()) { if (p.stop) p.stop(); p.stop = null; p.el.classList.remove("down", "bent"); if (p.rub) Time.pad(null, p.t); else if (isMM() && p.n != null) D().noteOff(p.t, p.n); }
 	for (const p of Touch.grid.values()) for (const n of p.notes) D().noteOff(p.t, n);
-	Arp.stop(); Bend.end(); clearInterval(Touch.xyTimer); clearTimeout(Touch.stepTimer);
+	Arp.stop(); Bend.end(); if (Touch.xy) Touch.xy(); clearTimeout(Touch.stepTimer);
 	Touch.pads.clear(); Touch.grid.clear();
+	for (const q of Touch.by.values()) if (/^(pads|grid|xy)$/.test(q.kind)) q.g = { move() { }, up() { } };
 	/* a key held alone ends; what the Solo key chose stays until that key is tapped again */
 	if (!Mutes.solo.size) U.soloKey = false; else if (U.soloKey) Lcd.letGo(); else Mutes.end();
 }
@@ -603,7 +605,7 @@ const words = n => n.replace("Amplitude modulation", "AM").replace(/ [Ff]requenc
 
 /* ---------- gestures: data-g names one; the pointer that starts it keeps it ---------- */
 const Touch = {
-	pads: new Map(), grid: new Map(), by: new Map(), xyTimer: 0, stepTimer: 0,
+	pads: new Map(), grid: new Map(), by: new Map(), xy: null, stepTimer: 0,
 	held() { return S().arp ? Arp.last != null ? [Arp.last] : [] : [...this.grid.values()].flatMap(p => p.notes); }
 };
 const StepWords = {
@@ -763,7 +765,8 @@ const G = {
 			if (p.stick) return p;
 			const N = [0, 7, 12, 15, 12, 7, 3, 10]; let n = 0;
 			const note = () => { if (d.playing) return; const k = 12 * (s.oct + 1) + s.root + N[n++ % 8]; if (p.n != null) d.noteOff(p.t, p.n); p.n = d.mm ? k : 0; d.noteOn(p.t, .85, k); };
-			setTimeout(note, 25); Touch.xyTimer = setInterval(note, stepMs(d) * 2);
+			const first = setTimeout(note, 25), more = setInterval(note, stepMs(d) * 2);
+			Touch.xy = () => { clearTimeout(first); clearInterval(more); Touch.xy = null; if (p.n != null) d.noteOff(p.t, d.mm ? p.n : undefined); p.n = null; };
 			return p;
 		},
 		move(e, p, el) {
@@ -775,7 +778,7 @@ const G = {
 			s.trail.push([vx, vy]); if (s.trail.length > 28) s.trail.shift();
 			say(`${d.name(p.t, a)} ${d.fmt(p.t, a, vx)}  ${d.name(p.t, b)} ${d.fmt(p.t, b, vy)}`, true); paint();
 		},
-		up(e, p) { clearInterval(Touch.xyTimer); const d = D(); if (p.stick) { Stick.set(p.t, 0, 0); return; } if (p.n != null) d.noteOff(p.t, d.mm ? p.n : undefined); if (p.back) { d.live(p.t, p.back[0], p.back[2]); d.live(p.t, p.back[1], p.back[3]); S().xyNow = null; } Lcd.letGo(); paint(); }
+		up(e, p) { const d = D(); if (p.stick) { Stick.set(p.t, 0, 0); return; } if (Touch.xy) Touch.xy(); if (p.back) { d.live(p.t, p.back[0], p.back[2]); d.live(p.t, p.back[1], p.back[3]); S().xyNow = null; } Lcd.letGo(); paint(); }
 	},
 	/* a step: tap for the tool; a drag paints. Held, its marks and values stand below, until Done (Pages.tools): a tap then takes
 	   another step there, or gives it the mark that was chosen */

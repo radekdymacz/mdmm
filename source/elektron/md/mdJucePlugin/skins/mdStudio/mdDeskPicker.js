@@ -77,7 +77,12 @@ function audition(v) {
 function audNote(t) {
 	if (V.rec) { toast("Recording: the audition plays no note (it would record a trig). The machine is on the track."); return; }
 	Bridge.send({ op: "noteOn", t, vel: 100, pitch: 0 }, { onResult: r => { if (r && !r.ok && r.errors?.length) toast(r.errors[0]); } });
-	clearTimeout(audNote.off); audNote.off = setTimeout(() => Bridge.send({ op: "noteOff", t, pitch: 0 }), 400);
+	audLater(t);
+}
+/* one audition at a time: another track's ends here, or its own note off would never be sent */
+function audLater(t) {
+	if (audNote.off && audNote.t !== t) Bridge.send({ op: "noteOff", t: audNote.t, pitch: 0 });
+	clearTimeout(audNote.off); audNote.t = t; audNote.off = setTimeout(() => { audNote.off = 0; Bridge.send({ op: "noteOff", t, pitch: 0 }); }, 400);
 }
 /* the audition ends: kept, or taken back by the core (only while its step is the newest one) */
 function endAudition(keep) {

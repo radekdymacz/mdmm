@@ -102,12 +102,23 @@ namespace deskCore
 		// the adapter from here; the old one is gone when this returns.
 		void setEngine(std::unique_ptr<Adapter> _adapter)
 		{
+			if(m_machine)
+				_adapter->setExtras(m_machine->extras());
 			m_core.setMachine(_adapter.get());
 			m_machine = std::move(_adapter);
 			if(!m_core.pageReadyNow())
 				return;
 			m_core.startOver();
 			onReady({});
+			flush();
+		}
+
+		// EXTRA EFFECTS (Machine::setExtras): the page gets what follows from it with the machine document.
+		void setExtras(const bool _on)
+		{
+			if(m_machine->extras() == _on)
+				return;
+			m_machine->setExtras(_on);
 			flush();
 		}
 

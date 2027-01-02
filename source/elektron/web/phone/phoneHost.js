@@ -66,7 +66,7 @@ const Sound = (() => {
 	/* the worklet's class once more, with the page's own thread as its clock: later sound, but sound */
 	async function inPage(mono, wasm, original) {
 		const m = await createMdmm({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(wasm, imports).then(r => done(r.instance, r.module)); return {}; } });
-		if (original) { const d = new Uint8Array(original); m.HEAPU8.set(d, m._mdmm_in(d.length)); m._mdmm_original(d.length); }
+		if (original) { const d = new Uint8Array(original); const at = m._mdmm_in(d.length); m.HEAPU8.set(d, at); m._mdmm_original(d.length); }
 		m._mdmm_machine_start(mono ? 1 : 0);
 		let hear = () => { };
 		const N = 128, sp = ctx.createScriptProcessor(1024, 0, 2);
@@ -74,7 +74,7 @@ const Sound = (() => {
 		const take = d => {
 			if (wait) { wait.after.push(d); return; }
 			if (d.together != null) { wait = { at: d.at, packets: d.packets, after: [] }; return; }
-			for (const p of d) { m.HEAPU8.set(p, m._mdmm_in(p.length)); m._mdmm_machine_receive(p.length); }
+			for (const p of d) { const at = m._mdmm_in(p.length); m.HEAPU8.set(p, at);	/* in this order: the memory may grow */ m._mdmm_machine_receive(p.length); }
 		};
 		sp.onaudioprocess = e => {
 			clock = Math.max(clock, e.playbackTime);
@@ -102,27 +102,8 @@ const Sound = (() => {
 	}
 })();
 
-/* what stays between visits: the store of the browser version */
-const Store = (() => {
-	let db = null;
-	const opened = new Promise(ok => {
-		try {
-			const r = indexedDB.open("mdmm-browser", 1);
-			r.onupgradeneeded = () => r.result.createObjectStore("kept");
-			r.onsuccess = () => { db = r.result; ok(); };
-			r.onerror = () => ok();
-		} catch (_) { ok(); }
-	});
-	return {
-		async get(name) {
-			await opened;
-			if (!db) return null;
-			return new Promise(ok => { try { const r = db.transaction("kept").objectStore("kept").get(name); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); } catch (_) { ok(null); } });
-		},
-		put(name, value) { if (db) try { db.transaction("kept", "readwrite").objectStore("kept").put(value, name); } catch (e) { console.warn("[phone] not kept:", e); } },
-		get works() { return !!db; }
-	};
-})();
+/* what stays between visits: the store of the browser version (page/mdmmKept.js) */
+const Store = { get: KeptStore.get, put: KeptStore.set, get works() { return KeptStore.works; } };
 
 const Wasm = (() => {
 	let bytes = null, module = null;
@@ -137,7 +118,7 @@ class Machine {
 	static KIND = { midi: 77, state: 83, setState: 83, getState: 71 };	/* webWire.h */
 	static OUT = { page: 74, script: 72, machine: 68, file: 70 };		/* webDesk.h */
 	static STEP_MS = 16;
-	static IDLE_MS = 5000; static PLAYING_MS = 60000; static JOURNAL_MS = 1500;	/* the machine writes its state in up to 3 ms of the sound's time: seldom while it plays */
+	static IDLE_MS = 5000; static PLAYING_MS = 60000; static JOURNAL_MS = 300;	/* the machine writes its state in up to 3 ms of the sound's time: seldom while it plays */
 	/* on: {change(machine, kinds), tick(machine, telemetry), say(text), fail(text)} */
 	constructor(mm, name, on) {
 		this.mm = mm; this.name = name; this.on = on;
@@ -148,7 +129,8 @@ class Machine {
 		this.labels = []; this.places = []; this.word = this.place = null;	/* what each undo step was, by its number, and in which pattern */
 		this.kept = { on: true, setup: null, state: null, gain: 0 };
 		this.unsent = new Set();	/* documents with an edit still on its way into the machine, "kit:4" */
-		this.askedAt = 0; this.wanted = null; this.up = false;
+		this.askedAt = 0; this.wanted = []; this.box = null; this.loose = false; this.asked1 = false; this.up = false;
+		this.globals = {};
 		this.rowTempo = 0;	/* the Machinedrum: the tempo a song's row set. It plays on with it, and its global, the document, keeps the old one */
 		this.enc = new TextEncoder(); this.dec = new TextDecoder();
 	}
@@ -157,16 +139,18 @@ class Machine {
 	async loadNow() {
 		this.original = await window.MDMM_WEB.original();
 		this.key = this.name + (this.original ? " original" : "");
-		const k = await Store.get(this.key);
+		this.box = KeptStore.of(this.key, why => this.on.unkept(this, why));
+		const { kept: k, journal } = await this.box.open();
 		if (k) Object.assign(this.kept, k);
 		if (!this.kept.on) this.kept.setup = this.kept.state = null;
-		else { const j = await Store.get(this.key + " journal"); if (j && j.base === (this.kept.at || 0)) this.back = j; const p = this.keptPattern(Math.max(this.kept.at || 0, this.back && this.back.at || 0)); if (p != null) this.back = { docs: [], ...this.back, pat: p }; }	/* another page (the computer's) may have kept its own work since */
+		else { this.back = journal; const p = KeptStore.patternSince(this.key, Math.max(this.kept.at || 0, this.back && this.back.at || 0)) ?? (this.back ? null : this.kept.pat); if (p != null) this.back = { docs: [], ...this.back, pat: p }; }	/* another page (the computer's) may have kept its own work since */
 		const module = await Wasm.module();
 		const m = await createMdmm({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(module, imports).then(i => done(i, module)); return {}; } });
-		if (this.original) { const d = new Uint8Array(this.original); m.HEAPU8.set(d, m._mdmm_in(d.length)); m._mdmm_original(d.length); }	/* the sound sets of a new beat */
+		if (this.original) { const d = new Uint8Array(this.original); const at = m._mdmm_in(d.length); m.HEAPU8.set(d, at); m._mdmm_original(d.length); }	/* the sound sets of a new beat */
 		m._mdmm_desk_start(this.mm ? 1 : 0);
 		this.desk = m;
 		if (this.kept.setup) m._mdmm_desk_setup(this.put(this.text(this.kept.setup)));
+		if (!Extras.on) this.toDesk([{ op: "extras", on: false }]);
 		this.toDesk([{ op: "ready", id: ++this.id }]);
 		setInterval(() => this.step(), Machine.STEP_MS);
 		setInterval(() => this.keepTick(), 1000);
@@ -186,21 +170,23 @@ class Machine {
 	made() { }
 	/* ---- packets ---- */
 	text(o) { return this.enc.encode(JSON.stringify(o)); }
-	put(bytes) { this.desk.HEAPU8.set(bytes, this.desk._mdmm_in(bytes.length)); return bytes.length; }
+	put(bytes) { const at = this.desk._mdmm_in(bytes.length); this.desk.HEAPU8.set(bytes, at); return bytes.length; }	/* first the room: when the memory grows, HEAPU8 is another one */
 	packet(kind, bytes) { const p = new Uint8Array(bytes.length + 1); p[0] = kind; p.set(bytes, 1); return p; }
 	toMachine(packets) { if (this.held) { this.held.push(...packets); return; } if (this.node) this.node.post(packets, packets.map(p => p.buffer)); else this.waiting.push(...packets); }
 	toDesk(batch) { this.desk._mdmm_desk_page(this.put(this.text(batch))); this.step(); }
 	step() { if (!this.desk) return; this.desk._mdmm_desk_step(performance.now()); this.drain(); }
 	drain() {
-		const out = [], O = Machine.OUT, d = this.desk;
+		const out = [], said = [], O = Machine.OUT, d = this.desk;
 		for (let n; (n = d._mdmm_next());) {
 			const at = d._mdmm_packet(), p = d.HEAPU8.slice(at, at + n);
-			if (p[0] === O.machine) out.push(p.slice(1));
-			else if (p[0] === O.page) this.hear(JSON.parse(this.dec.decode(p.subarray(1))));
+			if (p[0] === O.machine) out.push(p.slice(1)); else said.push(p);
+		}
+		if (out.length) this.toMachine(out);	/* before the page hears anything: an answer can bring the next command from inside this loop */
+		for (const p of said) {
+			if (p[0] === O.page) this.hear(JSON.parse(this.dec.decode(p.subarray(1))));
 			else if (p[0] === O.script) this.asked(JSON.parse(this.dec.decode(p.subarray(1))));
 			else if (p[0] === O.file) { const z = new DataView(p.buffer).getUint32(1, true); Files.save(this.dec.decode(p.subarray(5, 5 + z)), p.slice(5 + z)); }
 		}
-		if (out.length) this.toMachine(out);
 	}
 	fromMachine(d) {
 		if (d.error) { this.on.fail(d.error); return; }
@@ -219,6 +205,7 @@ class Machine {
 		if (m.do === "choose") Files.pick(m.accept, f => this.file(m.use, m.slot, f));
 		else if (m.do === "setup") { this.kept.setup = m.setup; this.write(); }
 		else if (m.do === "keep") { this.kept.on = m.on; this.write(); }
+		else if (m.do === "extras") Extras.set(m.on);
 		else if (m.do === "gain") this.gain(m.db);
 	}
 	gain(db) { this.kept.gain = db; if (this.node) this.node.post({ gain: db <= -60 ? 0 : Math.pow(10, db / 20) }); this.write(); }
@@ -249,10 +236,12 @@ class Machine {
 				if (is !== was || more && key) { this.on.count(this, was, is, key); Past.count(this.mm ? 1 : 0, was, is, key); }
 			}
 				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current && this.kept.on) { this.keepPattern(m.doc.pattern.current); this.journal.set("pat", { kind: "pat", asked: false }); this.journalSoon(); }	/* the chosen pattern is kept too, on its own */
-				D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
+				const six = d => String(((d && d.capabilities || {}).values || {}).tracks) === "6", turned = this.mm && D.machine && six(D.machine) !== six(m.doc);
+				D.machine = m.doc; if (turned) Tracks.turned(); this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
 			case "catalogue": D.catalogue = m.doc; break;
-			case "samples": D.samples = m.doc; break;
-			case "reset": Object.assign(D, { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} }); break;
+			case "samples": { const s = JSON.stringify([m.doc.rom, m.doc.ram]); if (this.slots && s !== this.slots && this.node && !this.back && !this.returning) this.loose = true; this.slots = s; D.samples = m.doc; break; }
+			case "reset": this.globals = {}; if (this.up && !this.back && !this.returning) { this.journal.clear(); this.loose = true; this.ask(); }	/* other content: work too, and no document says it */
+				Object.assign(D, { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} }); break;
 			case "telemetry": { D.telemetry = m; this.on.tick(this, m); break; }
 			case "solo": this.on.solo(this, m); break;
 			case "mixLevels": this.on.levels(this, m.tracks); break;
@@ -336,56 +325,87 @@ class Machine {
 	/* a channel message straight to the machine: no undo step, no document */
 	midi(...bytes) { this.toMachine([this.packet(Machine.KIND.midi, Uint8Array.from(bytes))]); }
 	/* ---- what is kept, and the project as a file ---- */
-	/* gone: the journal gets shorter, after the state that holds what goes */
-	write(gone) { this.shorter = this.shorter || gone; clearTimeout(this.writer); this.writer = setTimeout(() => { if (!this.key) return; this.kept.at = Date.now(); Store.put(this.key, { ...this.kept, setup: this.kept.on ? this.kept.setup : null, state: this.kept.on ? this.kept.state : null }); if (this.shorter || this.journal.size) { this.shorter = false; this.writeJournal(); } }, 400); }
-	ask() { this.askedAt = performance.now(); for (const e of this.journal.values()) e.asked = true; if (this.node) this.toMachine([Uint8Array.of(Machine.KIND.getState)]); }
+	/* work: somebody's work is in the new state, not only what is chosen or how loud it is */
+	write(work) { this.work = this.work || work; clearTimeout(this.writer); this.writer = setTimeout(() => this.writeNow(), 400); }
+	async writeNow() {
+		clearTimeout(this.writer); this.writer = 0; if (!this.box || this.back || this.returning) return;	/* the last visit's journal goes on from the state that is there */
+		clearTimeout(this.journalTimer); this.journalTimer = 0;
+		const work = this.work, on = this.kept.on, l = this.lines(), done = [...this.journal].filter(([, e]) => e.done); this.work = false; this.unsaved = true; const { at, ...all } = this.kept, pat = this.docs.machine && this.docs.machine.pattern ? this.docs.machine.pattern.current : null;
+		if (await this.box.put({ all: { ...all, pat: pat !== this.patAsked ? pat : null /* chosen while the state was on its way */, setup: on ? all.setup : null, state: on ? all.state : null }, settings: { gain: all.gain }, journal: on ? l.journal : null, work: !!work || l.work })) {
+			this.unsaved = false; for (const [k, e] of done) if (this.journal.get(k) === e) this.journal.delete(k);
+			if (on) this.keptAt = Date.now();
+		} else { this.work ||= work; for (const [, e] of done) e.done = false; }	/* not there: they stay in the journal, and the next state tries again */
+	}
+	ask() { if (!this.node) return; if (this.flying && performance.now() - this.askedAt < 20000) { this.again = true; return; } this.flying = true;	/* one at a time: an answer tells of which question it is only then */ this.askedAt = performance.now(); this.patAsked = this.docs.machine && this.docs.machine.pattern ? this.docs.machine.pattern.current : null; for (const e of this.journal.values()) e.asked = !e.pend; this.asked1 = this.asked1 || this.loose; this.loose = false; if (this.node) this.toMachine([Uint8Array.of(Machine.KIND.getState)]); }
 	/* the machine's whole state costs sound time, so it is asked for seldom while it plays. What changes in between is kept by
 	   itself, a document each: the desk shows it to the page anyway. After a forced end it goes back in (bringBack) */
 	noteChange(m) {
-		if (!["pattern", "kit", "song", "workingKit"].includes(m.kind) || !this.kept.on || this.bringing) return;
-		const slot = m.slot ?? m.doc.slot, D = this.docs, w = D.workingKit, old = m.kind === "workingKit" ? w && w.slot === slot ? w.doc : null : D[m.kind + "s"][slot];
+		let global = null; if (m.kind === "global") { const n = m.slot ?? m.doc.slot ?? 0; global = this.globals[n]; this.globals[n] = m.doc; }	/* the Monomachine has eight, all read at the start */
+		if (!["global", "pattern", "kit", "song", "workingKit"].includes(m.kind) || !this.kept.on) return;
+		const slot = m.slot ?? m.doc.slot, D = this.docs, w = D.workingKit, old = m.kind === "workingKit" ? w && w.slot === slot ? w.doc : null : m.kind === "global" ? global : D[m.kind + "s"][slot];
+		if (m.kind === "workingKit" && w && w.slot !== slot && !this.returning && this.journal.delete("workingKit:")) this.journalSoon();	/* another kit plays: the one before is saved (its own document) or given up */
+		const key = m.kind + ":" + (m.kind === "workingKit" ? "" : slot ?? ""), e = this.journal.get(key); if (e && !m.pending) e.pend = false;	/* the machine has it: the next state does too */
 		if (!old || !m.pending && JSON.stringify(old) === JSON.stringify(m.doc)) return;	/* read for the first time, or once more */
-		Past.note(this.mm ? 1 : 0, m.kind, slot, old, m.doc, !!m.pending);
-		this.journal.set(m.kind + ":" + (m.kind === "workingKit" ? "" : slot), { kind: m.kind, slot, doc: m.doc, asked: false });
+		if (m.kind !== "global") Past.note(this.mm ? 1 : 0, m.kind, slot, old, m.doc, !!m.pending);
+		this.journal.set(key, { kind: m.kind, slot, doc: m.doc, pend: !!m.pending, asked: false, old: this.theirs(key, m.doc) });
 		this.journalSoon();
 	}
-	journalSoon() { if (!this.journalTimer && this.key && this.kept.on) this.journalTimer = setTimeout(() => this.writeJournal(), Machine.JOURNAL_MS); }
-	writeJournal() {
+	/* while the last visit's documents go back in, a change is theirs until the document is what it was; what differs after that is the person's */
+	theirs(key, doc) { if (!this.returning) return false; const t = this.returning.get(key), is = JSON.stringify(doc) === t; if (is) this.returning.delete(key + " "); return is || t === undefined || this.returning.has(key + " "); }
+	static coming(docs) { return new Map(docs.flatMap(({ kind, slot, doc }) => { const k = kind + ":" + (kind === "workingKit" ? "" : slot ?? ""); return [[k, JSON.stringify(doc)], [k + " ", 1]]; })); }
+	journalSoon() { if (!this.journalTimer && !this.returning && this.key && this.kept.on) this.journalTimer = setTimeout(() => this.writeJournal(), Machine.JOURNAL_MS); }
+	async writeJournal(now) {
 		clearTimeout(this.journalTimer); this.journalTimer = 0;
-		const p = this.docs.machine && this.docs.machine.pattern;
-		Store.put(this.key + " journal", this.journal.size ? { docs: [...this.journal.values()].filter(e => e.kind !== "pat").map(({ kind, slot, doc }) => ({ kind, slot, doc })), pat: p ? p.current : null, at: Date.now(), base: this.kept.at || 0 } : null);
-		if (this.journal.size) this.keptAt = Date.now();
+		if (!this.box || this.back || this.returning) return;
+		if (await this.box.put({ ...this.lines(now), now }) && this.journal.size) this.keptAt = Date.now();
 	}
-	/* the chosen pattern by itself, at once: the store takes longer than a tab has that goes to another address */
-	keepPattern(p) { try { if (p == null) localStorage.removeItem(this.key + " pattern"); else localStorage.setItem(this.key + " pattern", JSON.stringify({ p, at: Date.now() })); } catch (_) { /* none here */ } }
-	keptPattern(after) { try { const q = JSON.parse(localStorage.getItem(this.key + " pattern")); return q && q.at > after ? q.p : null; } catch (_) { return null; } }
-	dropJournal() { Past.clear(); this.journal.clear(); this.back = null; if (this.key) this.keepPattern(null); if (this.key) this.writeJournal(); }
+	/* the journal as it is kept, and whether some of it is this visit's work */
+	lines(now) {
+		const p = this.docs.machine && this.docs.machine.pattern, all = [...this.journal.values()].filter(e => now || !e.done), l = all.filter(e => e.kind !== "pat");	/* done: in a state that is on its way into the store */
+		return { journal: all.length ? { docs: l.map(({ kind, slot, doc, done }) => ({ kind, slot, doc, done })), pat: p ? p.current : null } : null, work: l.some(e => !e.old) };
+	}
+	/* the page goes: the journal at once, for the store has no time for the whole state */
+	leave() { if (this.kept.on && this.journal.size) this.writeJournal(true); if (this.writer) this.writeNow(); }
+	/* the chosen pattern by itself, at once; not from a page that doesn't keep its work */
+	keepPattern(p) { if (!this.box || this.box.why !== "other") KeptStore.pattern(this.key, p); }
+	dropJournal() { Past.clear(); this.journal.clear(); this.back = null; this.returning = false; if (this.key) this.keepPattern(null); }
 	async bringBack() {
-		const { docs, pat } = this.back, D = this.docs, wait = async ok => { for (let i = 0; i < 400 && !ok(); i++) await new Promise(r => setTimeout(r, 100)); return ok(); }; this.back = null;
-		if (!await wait(() => this.up && D.machine)) return;
+		const { docs, pat } = this.back, D = this.docs, wait = async (ok, n = 400) => { for (let i = 0; i < n && !ok(); i++) await new Promise(r => setTimeout(r, 100)); return ok(); };
+		if (!await wait(() => this.up && D.machine) || !this.back) return;	/* until then it stays in the store as it is (writeNow) */
+		this.back = null;
 		Machine.opening = (Machine.opening || 0) + 1; say("OPENING YOUR LAST WORK", true);
 		const g = this.gesture(), order = ["kit", "pattern", "song"], had = this.docs.machine.history ? this.docs.machine.history.undoCount : 0; let n = 0;
-		this.returning = true;	/* what comes back is no step of anybody: Undo leaves it, and Past doesn't count it */
+		this.returning = Machine.coming(docs);	/* what comes back is no step of anybody: Undo leaves it, and Past doesn't count it */
+		for (const all of docs.filter(e => e.kind === "global")) if (await wait(() => D.global, 50)) await this.send({ op: "set", kind: "global", doc: all.doc, g, force: true });
 		for (const e of docs.filter(e => order.includes(e.kind)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)))
 			if (await wait(() => D[e.kind + "s"][e.slot]) && (await this.send({ op: "set", kind: e.kind, doc: e.doc, g, force: true })).ok) n++;
 		if (pat != null && D.machine.pattern && D.machine.pattern.current !== pat) await this.send({ op: "select", p: pat, force: true });
 		const w = docs.find(e => e.kind === "workingKit");
-		if (w && await wait(() => D.workingKit && D.workingKit.slot === w.slot && D.machine.pattern.current === (pat ?? D.machine.pattern.current)) && (await this.send({ op: "set", kind: "workingKit", doc: w.doc, g, force: true })).ok) n++;
-		if (n) { await wait(() => this.docs.machine.history.undoCount > had); await new Promise(r => setTimeout(r, 200)); this.floor = this.docs.machine.history.undoCount; this.ask(); }
-		this.returning = false;
+		if (w) {	/* only the kit of the pattern that plays: loading another one would give the pattern that kit */
+			await wait(() => D.machine.pattern.current === (pat ?? D.machine.pattern.current) && D.workingKit && D.patterns[D.machine.pattern.current]);	/* a slow phone reads them for a while */
+			const here = () => D.workingKit && D.workingKit.slot === w.slot, p = D.patterns[D.machine.pattern.current];
+			if (!await wait(here, 30) && p && p.kit === w.slot) { await this.send({ op: this.mm ? "loadKit" : "kitLoad", k: w.slot, force: true }); await wait(here, 30); }
+		}
+		if (w && D.workingKit && D.workingKit.slot === w.slot && (await this.send({ op: "set", kind: "workingKit", doc: w.doc, g, force: true })).ok) n++;
+		if (n) { await wait(() => this.docs.machine.history.undoCount > had, 10);	/* none comes when the state had it all */ await new Promise(r => setTimeout(r, 200)); this.floor = this.docs.machine.history.undoCount; }
+		this.returning = false; this.ask();
 		if (!--Machine.opening && Lcd.text === "OPENING YOUR LAST WORK") Lcd.clear();
 	}
 	get playing() { return !!(this.docs.telemetry && this.docs.telemetry.playing); }
-	keepTick() { if (this.node && this.up && this.kept.on && performance.now() - this.askedAt >= (this.playing ? Machine.PLAYING_MS : Machine.IDLE_MS)) this.ask(); }
+	keepTick() { if (this.node && this.up && this.kept.on && !this.back && !this.returning && performance.now() - this.askedAt >= (this.playing ? Machine.PLAYING_MS : Machine.IDLE_MS)) this.ask(); }
 	keepState(bytes) {
 		const o = this.kept.state, same = o && o.length === bytes.length && o.every((b, i) => b === bytes[i]);
-		this.kept.state = bytes; this.keptAt = Date.now();
-		let gone = false; for (const [k, e] of this.journal) if (e.asked) { this.journal.delete(k); gone = true; }	/* this state has them */
-		if (!same) this.write(gone); else if (gone) this.writeJournal();
-		if (this.wanted) { this.wanted(); this.wanted = null; }
+		this.kept.state = bytes; this.flying = false;
+		let gone = false, work = this.asked1; this.asked1 = false; for (const e of this.journal.values()) if (e.asked) { e.done = gone = true; work ||= !e.old && e.kind !== "pat"; }	/* this state has them */
+		if (!same || gone || this.unsaved) { this.work ||= work; this.writeNow(); } else if (this.box && !this.box.why) this.keptAt = Date.now();
+		if (this.again) { this.again = false; this.ask(); } else for (const w of this.wanted.splice(0)) w();
 	}
 	/* what the machine holds now, unsaved work too */
-	async state() { await this.sound(); return new Promise(ok => { this.wanted = () => ok(this.kept.state); this.ask(); }); }
+	async state() { await this.sound(); return new Promise(ok => { this.wanted.push(() => ok(this.kept.state)); this.ask(); }); }
+	/* this page's work, whatever another tab kept (KeptStore) */
+	async takeOver() { const over = this.box.mine(); this.loose = true; await this.state(); this.work = true; await this.writeNow(); over(); }
+	/* whether a project's state for this machine came through whole (webApi.cpp) */
+	async whole(state) { await this.load(); return !!this.desk._mdmm_state_whole(this.mm ? 1 : 0, this.put(state)); }
 	/* the machine's part of a project file */
 	async project() {
 		const b = await this.state();
@@ -399,6 +419,7 @@ class Machine {
 		if (setup) { this.desk._mdmm_desk_setup(this.put(this.text(setup))); this.kept.setup = setup; }
 		this.rowTempo = 0; this.dropJournal(); this.labels = []; this.places = [];
 		this.toMachine([this.packet(Machine.KIND.setState, state)]);
+		this.kept.state = state; this.slots = ""; this.work = true; this.writeNow();	/* kept at once: the state of it comes from the machine only later */
 		this.step();
 		this.askedAt = performance.now();
 	}
@@ -428,13 +449,19 @@ const Files = {
 		return true;
 	},
 	/* a project file's parts, one for each machine in it: the phone and a page of one machine write one, the computer's page with
-	   both editors two ({machines: [...]}). Null: not a project */
+	   both editors two ({machines: [...]}). Null: not a project; "damaged": it was one */
 	async project(f) {
 		try {
 			const p = JSON.parse(await f.text());
 			if (p.format !== this.FORMAT) return null;
-			const l = (p.machines || [p]).map(x => ({ machine: x.machine, setup: x.setup, state: Uint8Array.from(atob(x.state), c => c.charCodeAt(0)) }));
-			return l.length && l.every(x => x.machine && x.state.length) ? l : null;
+			const l = [];
+			for (const x of p.machines || [p]) {
+				const m = machines.find(m => m.name === x.machine); if (!m) continue;
+				try { x.state = Uint8Array.from(atob(x.state), c => c.charCodeAt(0)); } catch (_) { return "damaged"; }
+				if (!await m.whole(x.state)) return "damaged";
+				l.push({ machine: x.machine, setup: x.setup, state: x.state });
+			}
+			return l.length ? l : null;
 		} catch (_) { return null; }
 	}
 };

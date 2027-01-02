@@ -379,7 +379,7 @@ namespace fna
                     if(!(at1(s.count) - need < 0))
                     {
                         target.length = s.count; target.rate = s.rateWord;
-                        if(!(s.pointer > 0x135406))
+                        if(s.pointer >= stagingBase && !(s.pointer > 0x135406))	// still staged: a recording in place moves no more
                         {
                             const int64_t from = s.pointer, to = target.startWord;
                             s.pointer = to;

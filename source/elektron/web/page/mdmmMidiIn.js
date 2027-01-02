@@ -118,4 +118,23 @@ class MdmmMidiIn {
 		return mine.length > 0;
 	}
 }
-if (typeof module !== "undefined") module.exports = { MdmmMidiIn };
+/* What goes out to a MIDI port: the notes sounding there end when another port is chosen, the port is turned off or the page
+   goes (otherwise they sound on for ever at the other end).
+   send(bytes) → whether the port took them; to(port): the port from now on, null for none; quiet(): every note off */
+class MdmmMidiOut {
+	constructor() { this.port = null; this.on = new Map(); }
+	send(bytes) {
+		if (!this.port) return false;
+		try { this.port.send(bytes); } catch (_) { return false; /* it went away */ }
+		const kind = bytes[0] & 0xf0, key = (bytes[0] & 15) * 128 + bytes[1];
+		if (kind === 0x90 && bytes[2] > 0) this.on.set(key, (this.on.get(key) || 0) + 1);
+		else if (kind === 0x80 || kind === 0x90) { const n = this.on.get(key) || 0; n > 1 ? this.on.set(key, n - 1) : this.on.delete(key); }
+		return true;
+	}
+	quiet() {
+		for (const [key, n] of this.on) for (let i = 0; i < n; i++) try { this.port.send([0x80 | key >> 7, key & 127, 0]); } catch (_) { /* it went away */ }
+		this.on.clear();
+	}
+	to(port) { if (port === this.port) return; this.quiet(); this.port = port; }
+}
+if (typeof module !== "undefined") module.exports = { MdmmMidiIn, MdmmMidiOut };

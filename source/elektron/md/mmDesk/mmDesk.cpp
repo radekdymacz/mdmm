@@ -2,6 +2,8 @@
 
 #include "mmDeskMachine.h"
 
+#include "deskWire/mmWire.h"
+
 #include "elektronData/mmValidate.h"
 
 #include <array>
@@ -195,6 +197,17 @@ namespace mmDesk
 	}
 
 
+	void Desk::onWire(const uint8_t _baseChannel, const Bytes& _message)
+	{
+		if(!_message.empty() && _message[0] == 0xf0)
+			onDeviceSysex(_message);
+		else if(const auto h = deskWire::mm::heard(_baseChannel, _message))
+		{
+			machine().onMachineParam(h->track, h->page, h->index, h->value, documents());
+			flush();
+		}
+	}
+
 	void Desk::onTelemetry(const Telemetry& _t)
 	{
 		// App modulators move on the machine's own steps (the adapter's step edge).
@@ -204,6 +217,8 @@ namespace mmDesk
 
 	void Desk::runModulators()
 	{
+		if(!machine().extras())
+			return;
 		if(auto m = m_mods.step(machine(), documents(), g_mmModLimits, machine().telemetry().step, machine().playing(), now()))
 			publish(*m);
 		flush();

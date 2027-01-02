@@ -1229,6 +1229,82 @@ namespace
 		}
 	}
 
+	// SONG chosen in a pause, with a song without a pattern row: PLAY has nothing to play. With one: it plays from its first.
+	void songInAPause()
+	{
+		Rig rig;
+		rig.run(1000);
+		rig.mm.play();
+		rig.run(20000);
+		rig.mm.play();
+		check(!rig.mm.status().playing, "a pause");
+		rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 1));
+		rig.run(3000);
+		rig.mm.play();
+		rig.run(20000);
+		check(!rig.mm.status().playing, "an empty song does not play after a pause");
+		rig.mm.stop();
+		auto s = *ed::decodeMmSong(rig.ask(ed::mmSongRequest(3)));
+		s.rows[0].bytes[0] = ed::MmSong::g_loop;
+		s.rows[0].bytes[ed::mmSongRow::g_target] = 1;
+		s.rows[1].bytes[0] = 30;
+		s.rows[1].bytes[ed::mmSongRow::g_length] = 16;
+		s.rows[2].bytes[0] = 0xff;
+		rig.send(ed::encodeMmSong(s));
+		rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 0));
+		rig.run(3000);
+		rig.mm.play();
+		rig.run(20000);
+		rig.mm.play();
+		rig.send(ed::mmLoadSong(3));
+		rig.send(ed::mmSetStatus(ed::MmStatus::SongMode, 1));
+		rig.run(3000);
+		rig.mm.play();
+		rig.run(5000);
+		check(rig.mm.status().playing && rig.mm.status().pattern == 30, "a song that starts with a jump plays after a pause");
+	}
+
+	// PAUSE and STOP end a MIDI track's arpeggio, not only its note.
+	void midiArpEnds()
+	{
+		for(const bool stop : {false, true})
+		{
+			Rig rig;
+			auto p = blankMonoPattern(20);
+			p.kit = 20;
+			p.midiTrig[1] = p.midiNote[1] = ed::mmStepBit(0);
+			p.midiNoteCount = 1;
+			p.midiNotes[0] = ed::mmNoteEntryWord({1, 0, 60});
+			p.midiArp.mode[1] = 1;
+			p.midiArp.playOjmp[1] = 2;
+			p.midiArp.speed[1] = 5;
+			p.midiArp.length[1] = 16;
+			p.midiArp.steps[1].fill(0x40);
+			auto k = blankMonoKit(20);
+			k.tracks[1].midi[0] = 127;
+			rig.send(ed::encodeMmKit(k));
+			rig.send(ed::encodeMmPattern(p));
+			rig.send(ed::mmLoadKit(20));
+			rig.send(ed::mmLoadPattern(20));
+			rig.run(256);
+			rig.out.clear();
+			const auto starts = [&]
+			{
+				return std::count_if(rig.out.begin(), rig.out.end(), [](const auto& _m) { return (_m.second[0] & 0xf0) == 0x90; });
+			};
+			rig.mm.play();
+			rig.run(44100);
+			check(starts() > 2, "the MIDI track's arpeggio plays");
+			if(stop)
+				rig.mm.stop();
+			else
+				rig.mm.play();
+			rig.out.clear();
+			rig.run(44100 * 2);
+			check(starts() == 0, std::string("the arpeggio ends with ") + (stop ? "STOP" : "PAUSE") + ": " + std::to_string(starts()) + " more notes");
+		}
+	}
+
 	void song()
 	{
 		namespace r = ed::mmSongRow;
@@ -1455,6 +1531,26 @@ namespace
 		check(block == again, "and is the same");
 		check(b.mm.workingKit().tracks[2].pages[2][1] == 99 && b.mm.status().tempo == 141 * 24, "the unsaved edit is there");
 		check(!b.mm.setState(block.data(), block.size() - 3), "a cut block is refused");
+		// whole or not: cut off between two chunks, a changed byte in a dump's head, in a wave
+		{
+			check(Monomachine::stateWhole(block.data(), block.size()), "the state is whole");
+			std::vector<size_t> at;
+			const auto next = [](const Bytes& _b, const size_t _at) { return _at + 5 + (size_t{_b[_at + 1]} | size_t{_b[_at + 2]} << 8 | size_t{_b[_at + 3]} << 16 | size_t{_b[_at + 4]} << 24); };
+			for(size_t i = 4; i < block.size(); i = next(block, i))
+				at.push_back(i);
+			for(const auto cut : {at.size() - 1, at.size() - 2, at.size() / 2, size_t{1}})
+				check(!Monomachine::stateWhole(block.data(), at[cut]), "one cut off between two chunks is not");
+			for(const size_t i : {0, 2, 4, 6})
+			{
+				auto bad = block;
+				bad[at[0] + 5 + i] ^= 1;
+				check(!Monomachine::stateWhole(bad.data(), bad.size()), "nor one with a changed byte in a dump's head");
+			}
+			auto wave = block;
+			const Bytes w{'W', 4, 0, 0, 0, 0xf0, 0, 0x20, 0xf7};
+			wave.insert(wave.end(), w.begin(), w.end());
+			check(!Monomachine::stateWhole(wave.data(), wave.size()), "nor one with a damaged wave");
+		}
 		b.mm.getState(again);
 		check(std::equal(block.begin(), block.end(), again.begin() + static_cast<std::ptrdiff_t>(block.size())), "and changes nothing");
 		std::printf("  the state is %zu bytes\n", block.size());
@@ -2411,6 +2507,20 @@ namespace
 			}
 			Monomachine six;
 			check(more > 2 && six.setState(old.data(), old.size()), "the state without them is taken");
+			{
+				// the kit that plays with a damaged part for T7-T16: its six tracks stay
+				auto torn = state;
+				for(size_t at = 4; at + 5 <= torn.size();)
+				{
+					const auto size = 5 + (size_t{torn[at + 1]} | size_t{torn[at + 2]} << 8 | size_t{torn[at + 3]} << 16 | size_t{torn[at + 4]} << 24);
+					if(torn[at] == 'k')
+						std::fill(torn.begin() + static_cast<ptrdiff_t>(at + 5), torn.begin() + static_cast<ptrdiff_t>(at + size), uint8_t{0});
+					at += size;
+				}
+				Monomachine part;
+				check(part.setState(torn.data(), torn.size()) && part.workingKit().machines == rig.mm.workingKit().machines
+					&& part.workingKit().tracks == rig.mm.workingKit().tracks, "a damaged part for T7-T16 leaves T1-T6 of the kit that plays");
+			}
 			check(six.workingKit().levels == rig.mm.workingKit().levels && six.workingKit().machines == rig.mm.workingKit().machines
 				&& six.pattern(slot).amp == rig.mm.pattern(slot).amp && six.pattern(slot).more[0].amp == decltype(six.pattern(slot).amp){}, "and has T1-T6 alone");
 		}
@@ -2559,6 +2669,88 @@ namespace
 				full.more[t / 6 - 1].amp[t % 6] = 1;
 		check(voices(full) == "3 15 1 4 5 6 ", "then the others that are free: " + voices(full));
 		check(voices(p, &full) == voices(full), "and the pattern that waits counts");
+	}
+
+	// setExtras: without them the machine plays what the original has, and nothing of the rest is lost.
+	void extras()
+	{
+		constexpr uint8_t slot = 20;
+		constexpr size_t step = 5512;
+		Rig all, plain;		// plain: the same content without T7-T16 and the sounds B
+		auto k = all.sine(slot);
+		for(size_t t = 0; t < 6; ++t)
+			k.trigPos[t] = 0xff;
+		k.tracks[0].pages[1] = {0, 127, 127, 0, 64, 60, 64, 0};
+		k.trigPos[1] = 6;	// T2 plays T7 too
+		k.more[0].tracks[0].pages[1] = k.tracks[0].pages[1];
+		k.more[2].machines[0] = 4;
+		k.more[2].tracks[0].pages[1] = k.tracks[0].pages[1];
+		k.more[2].tracks[0].midi = {1, 64, 40, 40, 80, 90, 100, 3};
+		k.more[2].tracks[0].multiEnv = {90, 3, 60, 60, 70, 70};
+		auto p = blankMonoPattern(slot);
+		p.length = 16;
+		p.kit = slot;
+		ed::mmAddLayers(p);
+		for(const auto& [t, s] : {std::pair<size_t, size_t>{0, 0}, {1, 4}})
+			p.amp[t] = p.filter[t] = p.lfo[t] = p.pitch[t] = uint64_t{1} << s, p.notes[t][s] = static_cast<uint8_t>(60 + t);
+		p.more[0].amp[0] = p.more[0].filter[0] = p.more[0].lfo[0] = p.more[0].pitch[0] = uint64_t{1} << 8;
+		p.more[0].notes[0][8] = 79;
+		const auto load = [&](Rig& _rig, const ed::MmKit& _k, const ed::MmPattern& _p)
+		{
+			_rig.send(ed::encodeMmKitAll(_k));
+			_rig.send(ed::encodeMmPatternAll(_p));
+			_rig.send(ed::mmLoadPattern(slot));
+			_rig.run(256);
+		};
+		const auto stereo = [](Rig& _rig, const size_t _frames)
+		{
+			std::vector<float> x;
+			_rig.run(_frames, [&] { for(const auto c : {0, 1}) x.insert(x.end(), _rig.buffers[c].begin(), _rig.buffers[c].end()); });
+			return x;
+		};
+		auto six = ed::mmMachinePart(k);
+		six.trigPos[1] = 0xff;
+		all.mm.setExtras(false);
+		load(all, k, p);
+		load(plain, six, ed::mmMachinePart(p));
+		const auto kit = all.mm.workingKit();
+		check(kit.more == k.more, "off, the kit keeps T7-T16 and the sounds B");
+		all.mm.play();
+		plain.mm.play();
+		const auto off = stereo(all, 16 * step);
+		check(off == stereo(plain, 16 * step), "off, the kit plays bit for bit as one without extras");
+		check(tone(all.left, 79, 8 * step, 2 * step) < 1e-4, "T7 is silent");
+		all.mm.setExtras(true);
+		stereo(all, 16 * step);
+		check(tone(all.left, 79, 8 * step, 2 * step) > 0.003, "on again, T7 plays in the running pattern");
+		check(all.mm.trackVoices(0) == 4 && all.mm.workingKit() == kit, "and the kit has its voices and values");
+		all.send(ed::mmOwnSolo(true, 1u << 12, 0));	// T7 alone
+		all.mm.setExtras(false);
+		all.run(step);
+		check(all.run(16 * step) > 0.003, "a solo of a track that is gone silences nobody");
+		all.send(ed::mmOwnSolo(false, 0, 0));
+		all.mm.stop();
+		all.run(44100);
+
+		// keys
+		const auto keys = [&](const uint8_t _velocity) { for(const uint8_t n : {60, 64, 67}) all.send({0x90, n, _velocity}); };
+		const auto sounding = [&] { int n = 0; for(const auto note : {60, 64, 67}) n += tone(all.left, note, 2048, 8192) > 0.003; return n; };
+		keys(100);
+		all.run(12288);
+		check(sounding() == 1, "one track, one note: " + std::to_string(sounding()));
+		keys(0);
+		all.run(44100);
+		all.send(ed::mmSetStatus(ed::MmStatus::Poly, 1));
+		keys(100);
+		all.run(12288);
+		check(sounding() == 3, "POLY plays the chord: " + std::to_string(sounding()));
+		keys(0);
+		check(ed::mmChordVoices(k, p, nullptr, 2, false) == std::vector<uint8_t>{2, 0, 1, 3, 4, 5}, "POLY has the machine's six tracks, with notes or without");
+		all.send(ed::mmSetStatus(ed::MmStatus::Poly, 0));
+		all.send(ed::mmChannelFor(12, 0x90, 79, 100));
+		all.run(12288);
+		check(tone(all.left, 79, 2048, 8192) < 1e-4, "a key for T7 does nothing");
+		check(all.mm.workingKit() == kit, "the kit is as it was");
 	}
 
 	// VOICES: a track that plays several notes by itself
@@ -3161,8 +3353,8 @@ namespace
 int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"noteStarts", noteStarts}, {"notes", notes}, {"recording", recording}, {"waves", waves},
-		{"songChanges", songChanges}, {"song", song}, {"solos", solos}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
-		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"echoes", echoes}, {"ownDrums", ownDrums}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
+		{"songChanges", songChanges}, {"song", song}, {"songInAPause", songInAPause}, {"midiArpEnds", midiArpEnds}, {"solos", solos}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
+		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"extras", extras}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"echoes", echoes}, {"ownDrums", ownDrums}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	if(_argc >= 2 && !std::strcmp(_argv[1], "volumes"))	// > nativePresetVolumes.h; with "part of" the recipes in several programs: 0 4, 1 4, 2 4, 3 4

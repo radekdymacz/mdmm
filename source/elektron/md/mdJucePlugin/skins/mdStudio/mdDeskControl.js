@@ -151,10 +151,16 @@ function ccRows(maps) {
 	for (const m of maps) { const id = rowId(m); if (!rows.some(r => r.id === id)) rows.push({ id, ch: m.ch, cc: m.cc, note: !!m.note, label: sourceWords(m) + (m.ch === 255 ? "" : " ch " + (m.ch + 1)), knob: -1 }); }
 	return rows;
 }
+/* the App LFOs and Random: not with EXTRA EFFECTS off; the ones this project has are kept, and said */
+function appKeys() {
+	if (ExtraFx.on(V.caps)) return `<div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="random">+ Random</button></div>`;
+	const n = Mods.doc.sources.length;
+	return n ? `<div class="note" data-extrasoff>${n === 1 ? "1 App LFO or Random is" : n + " App LFOs and Randoms are"} kept and not heard: extra effects are off in the engine menu.</div>` : "";
+}
 function renderControl() {
 	const L = Docs.learn || { mappings: [], learning: null }, maps = L.mappings, rows = ccRows(maps);
 	const C = S.ctl;
-	if (C.sel == null || (C.sel.startsWith("app:") && !Mods.source(C.sel.slice(4))) || (!C.sel.startsWith("app:") && !rows.some(r => r.id === C.sel))) C.sel = rows[0].id;
+	if (C.sel == null || (C.sel.startsWith("app:") && !(ExtraFx.on(V.caps) && Mods.source(C.sel.slice(4)))) || (!C.sel.startsWith("app:") && !rows.some(r => r.id === C.sel))) C.sel = rows[0].id;
 	const mapsOf = id => maps.filter(m => rowId(m) === id);
 	const max = learnMax(), paused = learnPaused(), left = L.left || [];
 	const status = `<div class="lstat">
@@ -164,7 +170,7 @@ function renderControl() {
 	const mx = `<div class="mx"><span></span>${V.tracks.map((t, i) => `<span class="mxh" title="${t.name}"><b>${i + 1}</b><small>${t.m}</small></span>`).join("")}<span class="mxh" title="Values that belong to no track: the master effects, the tempo, the pattern's swing and accent"><b>FX</b><small>GLOBAL</small></span>
   ${rows.map(src => { const ms = mapsOf(src.id); return `<button class="srch ${src.id === C.sel ? "sel" : ""} k-cc" data-src="${src.id}" style="--f:0%" title="${ms.length ? ms.length + " target" + (ms.length > 1 ? "s" : "") : "Not mapped: does nothing yet"}"><span class="sk">${src.note ? "NOTE" : "CC"} ${src.cc}</span><b>${src.label}</b><span class="sv mono">${ms.length ? ms.length : "–"}</span></button>
    ${[...V.tracks.map((t, i) => i), "g"].map(i => { const ls = ms.filter(m => inColumn(m, i)), nm = l => l.g != null ? globalName(l.g) : learnName(i, l.i, l.name), label = i === "g" ? "global values" : "track " + (i + 1); return `<button class="mxc ${ls.length ? "on" : ""} ${src.id === C.sel && C.selT === i ? "sel" : ""}" data-mxsrc="${src.id}" data-mxt="${i}" title="${ls.map(nm).join(", ") || "Map " + src.label + " to " + label}">${ls.slice(0, 2).map(l => `<i>${nm(l)}</i>`).join("")}${ls.length > 2 ? `<i>+${ls.length - 2}</i>` : ""}</button>`; }).join("")}`; }).join("")}
-  ${Mods.doc.sources.map(modRow).join("")}</div>`;
+  ${ExtraFx.on(V.caps) ? Mods.doc.sources.map(modRow).join("") : ""}</div>`;
 	const app = C.sel.startsWith("app:") ? Mods.source(C.sel.slice(4)) : null;
 	let insp;
 	if (app) insp = modInspector(app);
@@ -180,9 +186,9 @@ function renderControl() {
    ${overridesText(l) ? `<span class="note ovr" data-ovr="${l.index}">${overridesText(l)}</span>` : ""}</div>`).join("") || `<div class="note">Not mapped: this row does nothing yet.</div>`}</div>
   <div class="irow addrow"><span class="ilab">Add</span><select id="ct">${row.note ? "" : V.tracks.map((x, i) => `<option value="${i}" ${!addG && i === t ? "selected" : ""}>Track ${i + 1} · ${x.m}</option>`).join("")}<option value="g" ${addG ? "selected" : ""}>Global values (FX, tempo, pattern, keys)</option></select>
    <select id="cp">${addG ? globalOptions(row.note) : slots(V.tracks[t].m, Cat).map((p, i) => p ? `<option value="${i}">${p}</option>` : "").join("") + `<option value="24">LEVEL</option>`}</select><button class="cream" id="caddl" ${maps.length >= max ? "disabled" : ""} title="${maps.length >= max ? "The project holds " + max + " mappings at most. Remove one first." : ""}">Add target</button></div>
-  <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="random">+ Random</button></div></section>`;
+  ${appKeys()}</section>`;
 	}
-	$("#main").innerHTML = `<div class="ctlui"><section class="card"><header><h3>Mapping matrix</h3><span>rows = controller knobs, learned CCs and app modulators · columns = tracks</span></header>${status}${mx}</section>${insp}</div>`;
+	$("#main").innerHTML = `<div class="ctlui"><section class="card"><header><h3>Mapping matrix</h3><span>rows = controller knobs${ExtraFx.on(V.caps) ? ", learned CCs and app modulators" : " and learned CCs"} · columns = tracks</span></header>${status}${mx}</section>${insp}</div>`;
 	syncControls();
 }
 /* Values and the CC rate while the machine plays: in place, no re-render. */

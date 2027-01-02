@@ -370,6 +370,16 @@ namespace deskCore
 		// B-045: a SysEx import is at work, or its slots are not read again yet: what the editor holds of a slot may not
 		// be what the machine holds, so the adapter asks no question about edits it cannot tell from that.
 		virtual void importing(const bool _on) { (void)_on; }
+
+		// EXTRA EFFECTS, the person's setting: off, the editor shows and the machine plays what the original has. Nothing
+		// that is hidden then leaves a document.
+		void setExtras(const bool _on) { m_extras = _on; }
+		bool extras() const { return m_extras; }
+		// What the kit and the pattern that play hold of it, in words ("" nothing): the page says it while the setting is off.
+		virtual std::string extrasUsed(const Documents& _view) const { (void)_view; return {}; }
+
+	private:
+		bool m_extras = true;
 	};
 
 	// The engine-neutral core (P6): documents as observed + pending, pure edits (the
@@ -698,6 +708,10 @@ namespace deskCore
 			auto caps = m_machine->capabilities();
 			for(const auto& u : Model::unsupported())
 				caps.set(u.name, false, u.reason);
+			caps.values.emplace_back("extras", m_machine->extras() ? "on" : "off");
+			if(!m_machine->extras())
+				if(const auto used = m_machine->extrasUsed(m_view); !used.empty())
+					caps.values.emplace_back("extrasUsed", used);
 			doc.set("capabilities", caps.toJson());
 			Value engines = Value::array();
 			for(const auto& e : m_engines)

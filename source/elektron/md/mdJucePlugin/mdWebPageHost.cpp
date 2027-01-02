@@ -19,9 +19,11 @@
 
 #include "mdmmVersion.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <mutex>
 #include <utility>
 
 namespace mdJucePlugin
@@ -786,6 +788,24 @@ namespace mdJucePlugin
 	void WebPageHost::setStartupLog(const juce::File& _file)
 	{
 		m_startupLog = _file;
+		// Two windows of one editor in the same host: the second writes a file of its own ("editor-x-2.log"). It used to
+		// move the first one's away, which went on writing under the old name into the second one's.
+		static std::mutex mutex;
+		static std::vector<std::weak_ptr<const juce::String>> taken;	// the logs of the windows that are open now
+		if(_file != juce::File())
+		{
+			const std::lock_guard lock(mutex);
+			taken.erase(std::remove_if(taken.begin(), taken.end(), [](const auto& _t) { return _t.expired(); }), taken.end());
+			const auto isTaken = [&](const juce::File& _f)
+			{
+				return std::any_of(taken.begin(), taken.end(), [&](const auto& _t) { const auto t = _t.lock(); return t && *t == _f.getFullPathName(); });
+			};
+			m_logTaken.reset();
+			for(int n = 2; isTaken(m_startupLog); ++n)
+				m_startupLog = _file.getSiblingFile(_file.getFileNameWithoutExtension() + "-" + juce::String(n) + _file.getFileExtension());
+			m_logTaken = std::make_shared<const juce::String>(m_startupLog.getFullPathName());
+			taken.push_back(m_logTaken);
+		}
 		if(m_startupLog == juce::File() || !m_startupLog.getParentDirectory().createDirectory().wasOk())
 		{
 			m_startupLog = juce::File();

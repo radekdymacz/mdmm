@@ -609,6 +609,46 @@ namespace
 		r = run(docs, cmd(R"({"op":"pasteRow","s":1,"i":1})"), clip);
 		check(r.errors.empty() && std::get<ed::MdSong>(r.changes.at(0).after).rows.size() == 6, "paste a row");
 
+		// The rows a loop repeats, one after the other: the loop stays one, and goes with the last of them.
+		const auto kinds = [](const ed::MdSong& _s)
+		{
+			std::string out;
+			for(size_t i = 0; i < _s.rows.size(); ++i)
+				switch(ed::songRowKind(_s.rows[i], i))
+				{
+				case ed::MdSongRowKind::Pattern: out += "P "; break;
+				case ed::MdSongRowKind::Loop: out += "L" + std::to_string(_s.rows[i].target) + " "; break;
+				case ed::MdSongRowKind::Jump: out += "J "; break;
+				case ed::MdSongRowKind::Halt: out += "H "; break;
+				default: out += "E"; break;
+				}
+			return out;
+		};
+		const auto edit = [&](const ed::json::Value& _c)
+		{
+			r = run(docs, _c, clip);
+			if(!r.errors.empty() || r.changes.empty())
+				return r.errors.empty() ? std::string("nothing") : "refused: " + r.errors[0];
+			docs.set(r.changes[0].after);
+			return kinds(std::get<ed::MdSong>(r.changes[0].after));
+		};
+		const auto is = [](const std::string& _got, const std::string& _want, const char* _what) { check(_got == _want, std::string(_what) + ": " + _got); };
+		is(kinds(docs.songs.at(1)), "P P P L1 E", "the song before");
+		is(edit(cmd(R"({"op":"rowMove","s":1,"from":3,"to":2})")), "P P L1 P E", "the loop one row up");
+		is(edit(cmd(R"({"op":"rowMove","s":1,"from":2,"to":1})")), "P L0 P P E", "over its first row: it repeats the row above it");
+		is(edit(cmd(R"({"op":"rowMove","s":1,"from":1,"to":0})")), "refused: A loop needs a row above it to go back to", "to the top");
+		is(edit(cmd(R"({"op":"rowMove","s":1,"from":0,"to":1})")), "refused: A loop needs a row above it to go back to", "its only row below it");
+		is(edit(cmd(R"({"op":"copyRow","s":1,"i":1})")), "nothing", "copy the loop");
+		is(edit(cmd(R"({"op":"pasteRow","s":1,"i":0})")), "refused: A loop needs a row above it to go back to", "paste it at the top");
+		is(edit(cmd(R"({"op":"rowDelete","s":1,"i":0})")), "P P E", "a loop goes with the only row it repeats");
+
+		// A dump whose last row is no END: it is refused, and nothing is read behind it.
+		auto endless = docs.songs.at(1);
+		endless.rows.pop_back();
+		docs.set(endless);
+		is(kinds(docs.songs.at(1)), "P P ", "a song without END");
+		is(edit(cmd(R"({"op":"rowDelete","s":1,"i":1})")), "refused: $: the last row must be END", "its last row stays, and nothing behind it is read");
+
 		// The 256-row song is full.
 		r = run(docs, cmd(R"({"op":"rowInsert","s":0,"i":0,"row":{"kind":"halt"}})"), clip);
 		check(!r.errors.empty(), "a 257th row is refused");
@@ -2959,6 +2999,33 @@ namespace
 		check(muted() == 1, "the machine has it");
 		tell(true, 2, 0);
 		check(muted() == 0, "and what the machine changes after that is shown");
+
+		// EXTRA EFFECTS off: the app modulators rest, and the setup keeps them
+		int turned = 0;
+		port.toPage = [&](const Value& _m) { turned += _m.find("type")->asString() == "mod"; g_published.push_back(_m); };
+		Desk e(port);
+		const auto play = [&]
+		{
+			turned = 0;
+			for(int i = 0; i < 16; ++i)
+			{
+				now += 120;
+				t.playing = true;
+				t.step = i;
+				e.onTelemetry(t);
+				e.tick();
+			}
+			return turned;
+		};
+		e.onPageMessage(*ed::json::parse(R"({"op":"ready"})"));
+		e.setProbe(Desk::Probe::Running);
+		t.mutes = 0;
+		e.onPageMessage(*ed::json::parse(R"({"op":"modSet","id":2,"doc":{"schema":"md-desk/modulators","version":1,"sources":[{"id":"l1","kind":"lfo"}],"links":[{"source":"l1","track":1,"param":9}]}})"));
+		const int with = play();
+		e.setExtras(false);
+		const int without = play();
+		e.setExtras(true);
+		check(with > 0 && !without && play() > 0, "extra effects off: the app LFO rests until they are on again, " + std::to_string(with) + " " + std::to_string(without));
 	}
 
 	void testTransport()

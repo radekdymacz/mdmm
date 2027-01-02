@@ -52,6 +52,28 @@ An editor from before 1.0 RC5 opens such a project with tracks 1 to 6. When you 
 - The six separate outputs of the plug-in are shared: tracks 7 and 13 go with track 1, 8 and 14 with track 2, and so on.
 - The phone version shows them in its own layout.
 
+## EXTRA EFFECTS ON OR OFF
+
+The editor adds sounds and effects that the Monomachine does not have. They are on. If you want the instrument as it was made, switch them off.
+
+1. Open the engine menu, from the engine's name at the left of the LCD.
+2. Choose **EXTRA EFFECTS**. The state at its right changes from ON to OFF.
+
+Off, these are not on the page and not heard:
+
+- Sound B of a track, with **BLEND** and its movement.
+- **DRIVE**, **CHORUS**, **REVERB** and the noise and tape controls under the tracks.
+- **VOICES**, and chords from keys held together on a track. **Poly** works as on the machine.
+- Tracks 7 to 16, and the REC-PLAY machine with its recordings.
+- The finished sounds that are made of these.
+- **App LFO** and **Random** on the **Control** page.
+
+Your kits and patterns keep all of it. When the kit that plays uses some of it, the **Kit** page says what, under the tracks, with **Turn on**. Undo, GEN, the libraries, names and SysEx work the same with it on or off.
+
+It is your setting and not the project's, so a project you open does not change it. With your ROM only **App LFO** and **Random** are added, so only they go. On the web pages one switch goes for the Machinedrum, the Monomachine and the phone page in the same browser. The Machinedrum and the Monomachine apps each have their own.
+
+NOTE: Off, a new sound put on a track still replaces the whole sound there, sound B too. **Undo** brings it back.
+
 ## MACHINE MEMORY
 <!-- rows: MM-X01 @77a95b -->
 

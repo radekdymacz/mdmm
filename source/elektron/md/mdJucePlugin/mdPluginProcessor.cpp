@@ -278,6 +278,7 @@ namespace mdJucePlugin
 		const juce::File folder(juce::String::fromUTF8(getPublicRomFolder().c_str()));
 		if(!_fileName.empty() && !findRomByName(m_model, folder, _fileName))
 			return false;
+		const std::lock_guard lock(m_romNamesMutex);
 		m_romChoice = _fileName;
 		return true;
 	}
@@ -285,8 +286,8 @@ namespace mdJucePlugin
 	std::string AudioPluginAudioProcessor::activeRomName() const
 	{
 		const juce::File folder(juce::String::fromUTF8(getPublicRomFolder().c_str()));
-		if(!m_romChoice.empty() && findRomByName(m_model, folder, m_romChoice))
-			return m_romChoice;
+		if(const auto choice = romChoice(); !choice.empty() && findRomByName(m_model, folder, choice))
+			return choice;
 		return {};
 	}
 
@@ -302,17 +303,19 @@ namespace mdJucePlugin
 
 	md::Firmware AudioPluginAudioProcessor::chosenFirmware() const
 	{
-		if(!activeRomName().empty())
-			return firmwareOf(m_romChoice);
+		if(const auto active = activeRomName(); !active.empty())
+			return firmwareOf(active);
 		return md::identifyFirmware(md::RomLoader::findROM(m_model).data());
 	}
 
 	void AudioPluginAudioProcessor::keepLeftProject(const md::Firmware _firmware)
 	{
-		const auto choice = std::exchange(m_romChoice, {});
+		const auto choice = romChoice();
+		const auto name = [this](const std::string& _name) { const std::lock_guard lock(m_romNamesMutex); m_romChoice = _name; };
+		name({});
 		juce::MemoryBlock project;
 		getStateInformation(project);
-		m_romChoice = choice;
+		name(choice);
 		m_leftProjects[_firmware] = std::move(project);
 	}
 
@@ -330,10 +333,10 @@ namespace mdJucePlugin
 	{
 		// the chosen ROM goes first: a project that names another image than the one running restarts the machine on it
 		// before the machine's own state is read
-		if(!m_romChoice.empty())
+		if(const auto choice = romChoice(); !choice.empty())
 		{
 			baseLib::ChunkWriter chunk(_stream, "ROMC", 1);
-			_stream.write(m_romChoice);
+			_stream.write(choice);
 		}
 		// I-024: a save not yet in the machine memory file is written first; what still is not (a write failed, KEEP
 		// MEMORY off) is named in the state, so the standalone's next start keeps it over the file's slots
@@ -349,12 +352,22 @@ namespace mdJucePlugin
 				_stream.write(k.index);
 			}
 		}
-		if(m_model == md::MachineModel::Machinedrum)
-		{
-			baseLib::ChunkWriter chunk(_stream, "RAMF", 1);
-			_stream.write(static_cast<uint8_t>(getRamRecordingMode()));
-		}
+		saveRamRecordingMode(_stream);
 		m_desk->saveChunks(_stream);	// the editor's setup and the automation parameters (they live without a machine)
+	}
+
+	void AudioPluginAudioProcessor::saveRamRecordingMode(baseLib::BinaryStream& _stream) const
+	{
+		if(m_model != md::MachineModel::Machinedrum)
+			return;
+		baseLib::ChunkWriter chunk(_stream, "RAMF", 1);
+		_stream.write(static_cast<uint8_t>(getRamRecordingMode()));
+	}
+
+	void AudioPluginAudioProcessor::saveOwnSettings(baseLib::BinaryStream& _stream)
+	{
+		saveSettingsChunks(_stream);
+		saveRamRecordingMode(_stream);
 	}
 
 	void AudioPluginAudioProcessor::loadChunkData(baseLib::ChunkReader& _reader)
@@ -366,8 +379,12 @@ namespace mdJucePlugin
 			if(m_keepRomChoice || name.empty() || !useRom(name))
 				return;
 			// no device yet: its first start uses the choice; none running (the stand-in): the ROM's arrival restarts it
-			if(!m_runningRom.empty() && m_runningRom != name)
+			if(const auto running = runningRomName(); !running.empty() && running != name)
+			{
+				if(hasController())
+					dynamic_cast<Controller&>(getController()).machineWillBeReplaced();	// as with every other change of the machine
 				(void)rebootDevice();
+			}
 		});
 		jucePluginEditorLib::Processor::loadChunkData(_reader);
 		m_desk->addChunkReaders(_reader);
@@ -689,6 +706,8 @@ namespace mdJucePlugin
 		if(_standaloneState || wrapperType == wrapperType_Standalone)
 			m_link = std::make_unique<LinkClock>();	// before the session, which asks for it
 		m_keysChoice = m_model == md::MachineModel::Monomachine && (_standaloneState || wrapperType == wrapperType_Standalone);
+		m_extras = getConfig().getBoolValue(g_extrasKey, true);
+		m_ownFeed->setExtras(m_extras);
 		m_keysSelected = getConfig().getValue(g_midiPlaysKey, "track") != "channel";
 		feedKeys();
 		m_desk = std::make_unique<DeskHost>(*this);
@@ -1365,7 +1384,8 @@ namespace mdJucePlugin
 		if(m_bootRom.empty())
 		{
 			const auto roms = romsInFolder(m_model, juce::File(juce::String::fromUTF8(getPublicRomFolder().c_str())));
-			m_bootRom = !m_runningRom.empty() ? m_runningRom : roms.empty() ? std::string("none") : roms.front().getFileName().toStdString();
+			const auto running = runningRomName();
+			m_bootRom = !running.empty() ? running : roms.empty() ? std::string("none") : roms.front().getFileName().toStdString();
 		}
 		s.rom = m_bootRom;
 		m_boot.record(s);
@@ -1413,7 +1433,7 @@ namespace mdJucePlugin
 		synthLib::DeviceCreateParams params;
 		params.customData = md::deviceCustomData(m_model);
 		// the image this instance was told to run (several may sit in the ROM folder); else the engine's search
-		m_runningRom.clear();
+		setRunningRom({});
 		if(ownEngineChosen())
 		{
 			auto own = NativeDevice::create(m_model);
@@ -1421,25 +1441,25 @@ namespace mdJucePlugin
 				own->setContent(native);
 			return own.release();
 		}
-		if(!m_romChoice.empty())
+		if(const auto choice = romChoice(); !choice.empty())
 		{
 			const juce::File folder(juce::String::fromUTF8(getPublicRomFolder().c_str()));
-			if(const auto f = findRomByName(m_model, folder, m_romChoice))
+			if(const auto f = findRomByName(m_model, folder, choice))
 			{
 				juce::MemoryBlock mb;
 				if(f->loadFileAsData(mb))
 				{
 					params.romData.assign(static_cast<const uint8_t*>(mb.getData()), static_cast<const uint8_t*>(mb.getData()) + mb.getSize());
 					params.romName = f->getFullPathName().toStdString();
-					m_runningRom = m_romChoice;
+					setRunningRom(choice);
 				}
 			}
 		}
-		if(m_runningRom.empty())
+		if(runningRomName().empty())
 		{
 			const auto found = md::RomLoader::findROM(m_model);
 			if(found.isValid())
-				m_runningRom = juce::File(juce::String::fromUTF8(found.getFilename().c_str())).getFileName().toStdString();
+				setRunningRom(juce::File(juce::String::fromUTF8(found.getFilename().c_str())).getFileName().toStdString());
 		}
 		params.homePath = m_deviceHomePath ? *m_deviceHomePath : getDataFolder();
 		auto d = std::make_unique<md::DeskDevice>(params, m_initialPatchRam);
@@ -1587,6 +1607,14 @@ namespace mdJucePlugin
 		getConfig().setValue(machineMemory::g_keepKey, _keep);
 		getConfig().saveIfNeeded();
 		m_memory.setKeep(_keep);
+	}
+
+	void AudioPluginAudioProcessor::setExtras(const bool _on)
+	{
+		getConfig().setValue(g_extrasKey, _on);
+		getConfig().saveIfNeeded();
+		m_extras = _on;
+		m_ownFeed->setExtras(_on);
 	}
 
 	pluginLib::Controller* AudioPluginAudioProcessor::createController()

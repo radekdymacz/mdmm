@@ -1714,6 +1714,7 @@ svg.route .mbg{fill:none;stroke:var(--lcd);stroke-width:.6;opacity:.45}
 svg.route .mpk{fill:var(--lcd);opacity:.4}
 svg.route .mrm{fill:var(--lcd)}
 svg.route .mhd{fill:var(--lcd)}
+svg.route .mpk,svg.route .mrm,svg.route .mhd{transform-box:fill-box;transform-origin:0 50%;will-change:transform}
 svg.route .mclip{fill:transparent;stroke:var(--lcd);stroke-width:.8}
 svg.route .mclip.on{fill:var(--lcd)}
 svg.route .mtr.off{opacity:.3}
@@ -2474,6 +2475,7 @@ header>.hlp{margin-right:auto}
 .engmenu .kopt b{font:600 11px var(--mono);opacity:.75}
 .engmenu .kgrp{padding:8px 2px 1px}
 .engmenu .kgrp:first-child{padding-top:0}
+.engmenu .knote{margin:0 9px 5px;max-width:250px;font:400 11px/1.35 var(--sans);color:var(--print)}
 
 /* Text in three steps, one rule on every page. What you look for (a slot's number, a value, the chosen thing): strong, full
    colour. What it is called (a kit's, a song's, a parameter's name): thin and a little softer. What is only good to know
@@ -2951,7 +2953,7 @@ body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
 .lcdpanel .volf.clip .volclip{background:var(--ink);opacity:1}
 .lcdpanel .volf .volbars{position:relative;flex:1;min-height:0;display:flex;gap:3px}
 .lcdpanel .volf .volbar{position:relative;width:5px;box-sizing:border-box;border:1px solid var(--ink);border-radius:1px}
-.lcdpanel .volf .volfill{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--ink);opacity:.45;transition:height .25s linear}
+.lcdpanel .volf .volfill{position:absolute;left:0;right:0;top:0;bottom:0;transform:scaleY(0);transform-origin:bottom;will-change:transform;background:var(--ink);opacity:.45;transition:transform .25s linear}
 .lcdpanel .volf .volhold{position:absolute;left:0;right:0;height:1px;margin-bottom:-1px;bottom:0;background:var(--ink)}
 .lcdpanel .volf .volhold[hidden]{display:none}
 .lcdpanel .volf .volzero{position:absolute;left:-4px;width:2px;height:1px;margin-bottom:-1px;bottom:90.9%;background:var(--ink)}
@@ -2979,7 +2981,7 @@ body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
 .mainlvl{display:grid;grid-template-columns:11px 32px minmax(0,1fr);gap:4px;min-height:0;margin:9px 0}
 .mainmeter{display:flex;gap:1px}
 .mainmeter>i{position:relative;flex:1;background:var(--ink);border-radius:1px;overflow:hidden}
-.mainmeter s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd);transition:height .25s linear}
+.mainmeter s{position:absolute;left:0;right:0;top:0;bottom:0;transform:scaleY(0);transform-origin:bottom;will-change:transform;background:var(--lcd);transition:transform .25s linear}
 .mainstrip.clip .mainmeter>i{box-shadow:inset 0 4px 0 var(--lcd)}
 .mainlvl .fader.mainfader{margin:0!important;height:auto!important;min-height:0;width:100%}
 .mainscale{position:relative}
@@ -2987,7 +2989,7 @@ body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
 /* a track's own level, left of its fader's cap: MAIN's colours, the whole height of the fader */
 .tmtr{display:none;position:absolute;left:calc(50% - 17px);top:0;bottom:0;width:3px;background:var(--ink);border-radius:1px;overflow:hidden;pointer-events:none}
 body.tmeters .tmtr{display:block}
-.tmtr s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd)}
+.tmtr s{position:absolute;left:0;right:0;top:0;bottom:0;transform:scaleY(0);transform-origin:bottom;background:var(--lcd)}
 /* a narrow window: a strip keeps the name of its machine and gives up the family */
 .strip .tnm em,.strip6 .mc em{font-style:normal}
 @media (max-width:1420px){.strip .tnm em,.strip6 .mc em{display:none}}
@@ -2996,10 +2998,12 @@ body.tmeters .tmtr{display:block}
 .vedit{position:fixed;z-index:9000;box-sizing:border-box;margin:0;padding:0 6px;border:1px solid var(--ink);border-radius:3px;background:var(--lcd);color:var(--ink);font:600 13px var(--mono);text-align:center;outline:none;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .vedit.bad{border-color:var(--rec);box-shadow:0 0 0 1px var(--rec),0 2px 8px rgba(0,0,0,.35)}
 /* The trig square on a Mix strip's head (deskTrig.js), both editors: a small square, off until its track trigs, then a
-   flash in the accent colour that goes out by itself (CSS animation, restarted by the script). */
-.trigsq{display:block;width:8px;height:8px;flex:none;box-sizing:border-box;border:1px solid var(--print3,#888);border-radius:1px;background:transparent;opacity:.8}
-.trigsq.fl{animation:trigsqflash 150ms ease-out}
-@keyframes trigsqflash{0%{background:var(--led);border-color:var(--led);box-shadow:0 0 6px 1px var(--led);opacity:1}100%{background:transparent;box-shadow:none;opacity:.8}}
+   flash in the accent colour that goes out by itself (CSS animation, restarted by the script).
+   Only the opacity of a layer of its own moves: a colour and a shadow were painted anew on every frame, for each square. */
+.trigsq{position:relative;display:block;width:8px;height:8px;flex:none;box-sizing:border-box;border:1px solid var(--print3,#888);border-color:color-mix(in srgb,var(--print3,#888) 80%,transparent);border-radius:1px;background:transparent}
+.trigsq::after{content:"";position:absolute;inset:-1px;border-radius:1px;background:var(--led);box-shadow:0 0 6px 1px var(--led);opacity:0;will-change:opacity;pointer-events:none}
+.trigsq.fl::after{animation:trigsqflash 150ms ease-out}
+@keyframes trigsqflash{0%{opacity:1}100%{opacity:0}}
 /* The Song page's song slots (deskSongSlots.js) and the PATTERN · CHAIN · SONG keys of its one palette (0.6 wave 1,
    doc/modern-ux/DESIGN-machine-menus.md §2, Song). Both editors: the same classes, the page's own tokens. */
 .songui.withlib{grid-template-columns:366px minmax(340px,400px) minmax(0,1fr)!important}
@@ -3238,6 +3242,12 @@ body.erasing .rail .th.sel{box-shadow:inset 0 0 0 2px var(--rec)!important}
 .sg>header>.keytrk{flex:none;margin-left:auto;height:18px;padding:0 6px;display:inline-flex;gap:4px;align-items:center;font:600 10px var(--sans);letter-spacing:.1em;text-transform:uppercase}
 .sg>header>.keytrk .led{width:6px;height:6px}
 .sg>header>span+.keytrk{margin-left:8px}
+/* DPRO-BBOX: its drum by name, and the 24 to choose from (94-drums.js) */
+.drumkey b{font:10px var(--pix);letter-spacing:.06em}.drumkey svg{width:8px;height:5px}
+.drumpop{position:fixed;z-index:50;display:grid;grid-template-columns:repeat(6,56px);gap:4px;padding:8px;background:var(--plate);border:1px solid var(--ink);border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.drumpop button{height:38px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.drumpop button[aria-pressed=true]{background:var(--cream);color:var(--creamtext)}
+.drumpop b{font:10px var(--pix);letter-spacing:.04em}.drumpop small{font:500 9px var(--mono);opacity:.6}
 .asgcard .keyrow.flash{outline:2px solid var(--led);outline-offset:3px;border-radius:3px}
 .menvsay b{font-weight:600}
 .menvsay .menvto{display:block;margin-top:2px}
@@ -3582,6 +3592,9 @@ button.prname{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 auto;min-w
 .prmode{display:inline-flex;gap:2px;flex:none}
 .prpop .sndend .prfav{height:26px}
 @media (max-width:1380px){.sides{grid-template-columns:148px 252px minmax(0,1fr) 282px max-content;gap:12px}.sdmach .machbtn .mfam{visibility:hidden}}
+.railoff{grid-template-columns:minmax(0,1fr)}
+.railoff p{margin:0 0 5px;font:400 13px/1.35 var(--sans);overflow-wrap:break-word}
+.railoff .akey{height:26px}
 
 /* ===== The real machine's states (not in the mockup) ===== */
 .statusline,.errline{margin:6px 0 0;padding:6px 10px;border-radius:3px;font:12px var(--pix);text-transform:uppercase}

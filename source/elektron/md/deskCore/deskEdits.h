@@ -140,6 +140,38 @@ namespace deskCore
 			return _rows;
 		}
 
+		// A row's target says what it is: a loop goes back, a jump goes on, a halt points at itself. After the rows moved each
+		// stays what it was: a loop whose first row is below it now goes back to the row above it, a jump on to the next one.
+		// False: a loop is the first row, with nothing above it to go back to.
+		inline bool keepKind(Value& _row, const size_t _at)
+		{
+			const auto* kind = _row.find("kind");
+			const auto* target = _row.find("target");
+			if(!kind || !kind->isString() || !target || !target->isNumber())
+				return true;
+			const auto is = static_cast<int>(target->asNumber()), at = static_cast<int>(_at);
+			int to = is;
+			if(kind->asString() == "loop")
+				to = std::min(is, at - 1);
+			else if(kind->asString() == "jump")
+				to = std::max(is, at + 1);
+			else if(kind->asString() == "halt")
+				to = at;
+			if(to != is && to >= 0)
+				_row = withMember(_row, "target", to);
+			return to >= 0;
+		}
+		inline bool keepKinds(Rows& _rows, const Edit& _e)
+		{
+			for(size_t i = 0; i < _rows.size(); ++i)
+				if(!keepKind(_rows[i], i))
+				{
+					_e.errors.push_back("A loop needs a row above it to go back to");
+					return false;
+				}
+			return true;
+		}
+
 		// The integer argument _key, inside [_min, _max] (the errors as the command table words them).
 		inline std::optional<int> within(const Edit& _e, const char* _key, const int _min, const int _max)
 		{
@@ -225,7 +257,13 @@ namespace deskCore
 				_e.errors.push_back("Copy a song row first");
 				return {};
 			}
-			return insertRow(std::move(_rows), _e, *_e.clip);
+			auto row = *_e.clip;
+			if(!keepKind(row, size_t(_e.command.find("i")->asNumber())))
+			{
+				_e.errors.push_back("A loop needs a row above it to go back to");
+				return {};
+			}
+			return insertRow(std::move(_rows), _e, row);
 		}
 
 		inline std::optional<Rows> rowDelete(Rows _rows, const Edit& _e)
@@ -243,7 +281,23 @@ namespace deskCore
 			for(size_t j = 0; j < map.size(); ++j)
 				map[j] = j <= at ? j : j - 1;
 			_rows.erase(_rows.begin() + static_cast<std::ptrdiff_t>(at));
-			return remapTargets(std::move(_rows), map);
+			_rows = remapTargets(std::move(_rows), map);
+			// a loop over that row alone has nothing left to repeat: it goes too
+			const Value none;	// the last row of a song that is full to the last one, without END
+			const auto& next = at < _rows.size() ? _rows[at] : none;
+			const auto* kind = next.find("kind");
+			const auto* target = next.find("target");
+			if(kind && kind->isString() && kind->asString() == "loop" && target && target->isNumber() && static_cast<size_t>(target->asNumber()) >= at)
+			{
+				_e.note = "Deleted with the loop that repeated only this row";
+				auto command = Value::object();
+				command.set("i", static_cast<int>(at));
+				std::string note;
+				return rowDelete(std::move(_rows), {command, _e.errors, note, _e.clip, _e.maxRows});
+			}
+			if(!keepKinds(_rows, _e))
+				return {};
+			return _rows;
 		}
 
 		inline std::optional<Rows> rowMove(Rows _rows, const Edit& _e)
@@ -269,6 +323,8 @@ namespace deskCore
 			Rows reordered;
 			for(const auto j : order)
 				reordered.push_back(_rows[j]);
+			if(!keepKinds(reordered, _e))
+				return {};
 			return reordered;
 		}
 

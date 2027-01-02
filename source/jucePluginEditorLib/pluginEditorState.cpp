@@ -218,8 +218,10 @@ bool PluginEditorState::loadSkin(const Skin& _skin, const uint32_t _fallbackInde
 					return;
 
 				_event.StopPropagation();
-				juce::MessageManager::callAsync([this]
+				juce::MessageManager::callAsync([this, alive = std::weak_ptr<int>(m_alive)]
 				{
+					if(alive.expired())
+						return;		// the window went in between
 					loadSkin(m_currentSkin);
 				});
 			}
@@ -421,10 +423,12 @@ void PluginEditorState::addSettingsEntry(juceRmlUi::Menu& _menu)
 {
 	_menu.addSeparator();
 
-	_menu.addEntry("Settings...", [this]
+	_menu.addEntry("Settings...", [this, alive = alive()]
 	{
-		juce::MessageManager::callAsync([this]
+		juce::MessageManager::callAsync([this, alive]
 		{
+			if(alive.expired())
+				return;		// the window went in between
 			if(auto* editor = getEditor())
 				editor->showSettings(true);
 		});

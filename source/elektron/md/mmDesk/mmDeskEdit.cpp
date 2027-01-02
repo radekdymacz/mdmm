@@ -217,18 +217,18 @@ namespace mmDesk
 				return;
 			const auto& lp = params[_row];
 			_p.lockMasks[lp.track][lp.page] &= static_cast<uint8_t>(~(1u << lp.param));
-			const size_t count = std::min<size_t>(_p.lockRowCount, MmPattern::g_lockRows);
+			const auto count = std::min(params.size(), MmPattern::g_lockRows);
 			for(size_t r = _row; r + 1 < count; ++r)
 				_p.lockRows[r] = _p.lockRows[r + 1];
-			if(count)
-				_p.lockRows[count - 1].fill(MmPattern::g_noLock);
-			_p.lockRowCount = static_cast<uint8_t>(count ? count - 1 : 0);
+			_p.lockRows[count - 1].fill(MmPattern::g_noLock);
+			ed::mmCountLockRows(_p);
 		}
 		// the row of a parameter, made when it has none (-1: all 62 are in use)
 		int rowFor(MmPattern& _p, const ed::MmLockParam& _lp)
 		{
 			if(const auto r = ed::mmLockRow(_p, _lp); r >= 0)
 				return r;
+			ed::mmCountLockRows(_p);
 			if(_p.lockRowCount >= MmPattern::g_lockRows)
 				return -1;
 			_p.lockMasks[_lp.track][_lp.page] |= static_cast<uint8_t>(1u << _lp.param);
@@ -716,7 +716,8 @@ namespace mmDesk
 					bits = deskCore::doubledBits(bits, _len);
 			for(auto& row : _p.notes)
 				deskCore::doubleRow(row, _len, MmPattern::g_noNote);
-			for(size_t r = 0; r < _p.lockRowCount && r < MmPattern::g_lockRows; ++r)
+			ed::mmCountLockRows(_p);
+			for(size_t r = 0; r < _p.lockRowCount; ++r)
 				deskCore::doubleRow(_p.lockRows[r], _len, MmPattern::g_noLock);
 			// the note pools: the new half's entries are copies of the first half's (a chord note belongs to a chord step)
 			const auto copyEntries = [&](auto _pool, const auto _attached, const char* _what)
@@ -1724,9 +1725,9 @@ namespace mmDesk
 			const auto v = static_cast<uint8_t>(_in.a.integer("v"));
 			for(auto& tr : _k.tracks)
 				tr.multiEnv[i] = v;
-			for(auto& l : _k.more)
-				for(auto& tr : l.tracks)
-					tr.multiEnv[i] = v;
+			// the further tracks; the places after T16 are second sounds, which keep their texture there
+			for(size_t t = 0; t < ed::g_mmMoreTracks && t / 6 < _k.more.size(); ++t)
+				_k.more[t / 6].tracks[t % 6].multiEnv[i] = v;
 			return _k;
 		}
 
@@ -2437,8 +2438,10 @@ namespace mmDesk
 				setStep(p, tr, s, StepValue{}, error);
 			slideOf(p, tr) = 0;
 		}
-		while(p.lockRowCount)
-			removeRow(p, 0);
+		p.lockMasks = {};
+		p.lockRowCount = 0;
+		for(auto& row : p.lockRows)
+			row.fill(MmPattern::g_noLock);
 		for(auto& l : p.more)
 			l = emptyPattern(l);
 		return p;

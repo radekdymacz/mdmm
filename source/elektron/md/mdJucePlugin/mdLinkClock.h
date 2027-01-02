@@ -80,6 +80,7 @@ namespace mdJucePlugin
 		std::atomic<double> m_latency{0.0};
 		std::atomic<uint32_t> m_restart{0};
 		LinkFollower m_follower;
+		double m_rate = 0;			// the sample rate the time filter learned its line at
 		double m_samples = 0;		// the frames since the time filter was reset
 		bool m_wasEverOn = false;
 		bool m_wasOn = false;

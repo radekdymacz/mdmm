@@ -1130,6 +1130,25 @@ int main(const int _argc, char** const _argv)
 			check(processor->getDeskHost()->setup() == setupText, "no ROM: the editor's setup is saved and restored with the held project");
 			ap.setStateInformation(moved.getData(), static_cast<int>(moved.getSize()));
 			check(processor->getDeskHost()->setup().empty(), "and a project without one starts from the default setup");
+			// The plug-in's own settings too: the master volume and the sample rate conversion were lost with our own engine.
+			{
+				const auto mode = processor->getResamplerMode();
+				const auto other = mode == synthLib::Resampler::Mode::Legacy ? synthLib::Resampler::Mode::MameHq : synthLib::Resampler::Mode::Legacy;
+				processor->setOutputGain(0.25f);
+				processor->setResamplerMode(other);
+				juce::MemoryBlock quiet;
+				ap.getStateInformation(quiet);
+				processor->setOutputGain(1.0f);
+				processor->setResamplerMode(mode);
+				ap.setStateInformation(quiet.getData(), static_cast<int>(quiet.getSize()));
+				check(std::abs(processor->getOutputGain() - 0.25f) < 0.0001f, "no ROM: the master volume is saved and restored with the project");
+				check(processor->getResamplerMode() == other, "and the sample rate conversion");
+				juce::MemoryBlock same;
+				ap.getStateInformation(same);
+				check(same == quiet, "and that project is handed back byte for byte");
+				processor->setOutputGain(1.0f);
+				processor->setResamplerMode(mode);
+			}
 		}
 
 		ap.setStateInformation(kept, sizeof(kept));

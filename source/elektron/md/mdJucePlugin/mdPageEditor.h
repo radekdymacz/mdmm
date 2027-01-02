@@ -113,6 +113,8 @@ namespace mdJucePlugin
 		std::string m_bannerShown;		// what it says (sent again only when that changes)
 		juce::int64 m_nextUpdatePoll = 0;
 		std::string m_filesShown;		// the files message the page has
+		void watchSound();
+		int m_soundlessTicks = 0;	// -1: said for this outage
 		bool m_rosettaOffered = false;	// offerRosettaNotice ran for this window
 		int m_menuSerial = 0;							// the editor's menu last sent to the page (editorMenu's menu)
 		std::vector<std::function<void()>> m_menuActions;	// its entries' actions, by their n

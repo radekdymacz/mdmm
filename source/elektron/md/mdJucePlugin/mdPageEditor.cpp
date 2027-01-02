@@ -65,6 +65,9 @@ namespace mdJucePlugin
 			m_session->detach();
 		}
 		m_audio.reset();
+		// the file is free for the next window now; what comes meanwhile waits for this instance's next one
+		if(m_page)
+			dynamic_cast<AudioPluginAudioProcessor&>(getProcessor()).bootDiagnostics().setLog({});
 		m_page.reset();
 	}
 
@@ -166,7 +169,7 @@ namespace mdJucePlugin
 			showUpdateBanner();
 		});
 		// B-035: the processor's start-up lines (the host's audio calls, the machine's boot) go into the same log
-		processor.bootDiagnostics().setLog(startupLog);
+		processor.bootDiagnostics().setLog(m_page->startupLog());	// this window's: a second one has a file of its own
 		m_page->load();
 #if MDMM_DIAGNOSTICS
 		if(m_session)
@@ -665,6 +668,7 @@ namespace mdJucePlugin
 				m_rosettaOffered = true;
 				offerRosettaNotice();
 			}
+			watchSound();
 			showFiles();
 			const auto now = juce::Time::currentTimeMillis();
 			if(m_nextUpdatePoll == 0)
@@ -681,6 +685,29 @@ namespace mdJucePlugin
 		}
 		m_page->checkStarted();	// B-022
 		m_page->flush();
+	}
+
+	// The app without a running sound device: the machine is never called and the page waits for its first pattern for
+	// good. Said once an outage, after 5 s (a device that changes its rate stops for a moment).
+	void PageEditor::watchSound()
+	{
+		if(!m_audio || !m_audio->withoutSound())
+		{
+			m_soundlessTicks = 0;
+			return;
+		}
+		if(m_soundlessTicks < 0 || ++m_soundlessTicks * getTimerInterval() < 5000)
+			return;
+		m_soundlessTicks = -1;
+		if(m_page->selfTest().isNotEmpty())
+			return;		// a journey's run has no use for a dialog
+		genericUI::messageRoute::offer({"No sound device", "The machine runs on the sound device's clock, and no sound device is running, so it stands still. "
+			"Choose an output in the sound settings.", {"Sound settings", "OK"},
+			[this, alive = std::weak_ptr<int>(m_alive)](const int _button)
+			{
+				if(_button == 0 && !alive.expired())
+					openAudioMidiSettings();
+			}});
 	}
 
 	void PageEditor::offerRosettaNotice()

@@ -20,6 +20,7 @@ namespace mdJucePlugin::wavRender
 		Bytes content;			// empty: as a new machine starts
 		bool song = false;		// the working song once through, else the pattern that plays
 		int times = 4;			// how often the pattern plays
+		bool extras = true;		// EXTRA EFFECTS (Monomachine::setExtras)
 		bool loop = true;		// the file joins its own start without a gap; else the last sounds end by themselves
 	};
 

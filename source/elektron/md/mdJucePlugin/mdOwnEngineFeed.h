@@ -1,7 +1,7 @@
 #pragma once
 
 // What the processor tells our own engine (mdNativeDevice.h) from outside its device lock: how much of the time the sound takes
-// (the guard against an overload, Monomachine::setLoad) and which track a MIDI keyboard plays (mdKeyTrack.h). Atomics only: the
+// (the guard against an overload, Monomachine::setLoad), whether it has more than the machine has and which track a MIDI keyboard plays (mdKeyTrack.h). Atomics only: the
 // audio thread measures, the message thread chooses, and tell() hands it over under the device lock after each block. Pure,
 // the device is a template for the test.
 
@@ -39,6 +39,8 @@ namespace mdJucePlugin
 
 		// Any thread: the synth track (0-15) a keyboard plays, or g_byChannel.
 		void setKeysTrack(const int _track) noexcept { m_keysTrack.store(_track, std::memory_order_relaxed); }
+		// EXTRA EFFECTS (Monomachine::setExtras), the person's setting.
+		void setExtras(const bool _on) noexcept { m_extras.store(_on, std::memory_order_relaxed); }
 		// A keyboard went away or its port was switched: the keys it held come up.
 		void letGo() noexcept { m_letGo.store(true, std::memory_order_release); }
 
@@ -48,6 +50,7 @@ namespace mdJucePlugin
 		{
 			if(m_letGo.exchange(false, std::memory_order_acquire))
 				_device.releaseKeys();
+			_device.setExtras(m_extras.load(std::memory_order_relaxed));
 			_device.setKeysTrack(m_keysTrack.load(std::memory_order_relaxed));
 			if(const auto n = m_readings.load(std::memory_order_acquire); n != m_told)
 			{
@@ -63,5 +66,6 @@ namespace mdJucePlugin
 		std::atomic<double> m_share{0};
 		std::atomic<int> m_keysTrack{g_byChannel};
 		std::atomic<bool> m_letGo{false};
+		std::atomic<bool> m_extras{true};
 	};
 }
