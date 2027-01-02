@@ -25,9 +25,9 @@ Acts.homeAsk = () => { const e = Home.ask; Home.ask = null; U.sheet = ""; paint(
 		fail: t => { const b = $("#boot"); b.classList.remove("gone"); b.innerHTML = `<p></p><button type="button">Load again</button>`; b.querySelector("p").textContent = t; b.onclick = () => location.reload(); },
 		/* what page/mdmmKept.js found out about the store */
 		unkept: (m, why) => {
-			if (!why) { paint(); return; } if (U.sheet === "ask") { paint(); return; }
-			if (why === "other") askFirst(m, { title: "Open in another tab", message: "Your work is open in another tab too, and that one keeps it. What you change here is <b>not kept</b>.", alternatives: [{ label: "Load the newest work" }], confirm: "Keep this tab's work", run: async v => { if (v >= 0) { location.reload(); return; } for (const q of machines) if (q.box) await q.takeOver(); say("KEPT: THIS TAB"); } });
-			else askFirst(m, { title: "Your work is not kept", message: "This browser's storage is full, or it is not allowed for this page. Save your work in a file before you leave.", alternatives: [], confirm: "Save a file", run: async () => { await Project.save(); } });
+			if (!why) { paint(); return; } if (U.sheet === "ask") { if (!U.ask.unkept) setTimeout(() => { if (m.box.why === why) on.unkept(m, why); }, 1000); paint(); return; }	/* after that question */
+			if (why === "other") askFirst(m, { unkept: true, title: "Open in another tab", message: "Your work is open in another tab too, and that one keeps it. What you change here is <b>not kept</b>.", alternatives: [{ label: "Load the newest work" }], confirm: "Keep this tab's work", run: async v => { if (v >= 0) { location.reload(); return; } for (const q of machines) if (q.box) await q.takeOver(); say("KEPT: THIS TAB"); } });
+			else askFirst(m, { unkept: true, title: "Your work is not kept", message: "This browser's storage is full, or it is not allowed for this page. Save your work in a file before you leave.", alternatives: [], confirm: "Save a file", run: async () => { await Project.save(); } });
 		},
 		count: (m, was, is, key) => Order.count(machines.indexOf(m), was, is, key), change: () => { Sync.changed(); paint(); }
 	};

@@ -1,7 +1,7 @@
 /* What the pages keep (source/elektron/web/page/mdmmKept.js) and what they do when something is wrong: a page closed right after an edit, two
    tabs, a store that refuses, a damaged project; on the phone also a held Roll, two saves at once, the microphone and large or damaged sounds.
-     node scripts/mdmm-web-kept-test.cjs [folder with the pages] [pair|phone|mixed]
-   About two minutes each. Needs playwright (MDMM_PLAYWRIGHT). Exits 1 on a failure. */
+     node scripts/mdmm-web-kept-test.cjs [folder with the pages] [pair|edges|phone|phone-edges|mixed]
+   About two minutes each; edges and phone-edges one, and only when named. Needs playwright (MDMM_PLAYWRIGHT). Exits 1 on a failure. */
 "use strict";
 const path = require("path"), { chromium } = require(process.env.MDMM_PLAYWRIGHT || "playwright");
 const dir = path.resolve(process.argv[2] || path.join(__dirname, "../temp/web-pages")), only = process.argv[3] || "", file = n => "file://" + encodeURI(path.join(dir, n + " Editor.html"));
@@ -10,7 +10,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), log = [];
 const until = async (what, ms = 15000) => { for (let n = 0; n < ms / 50; n++) { if (await what()) return true; await wait(50); } return false; };
 /* a store that takes nothing once window.__full is set; a microphone whose first question is refused late */
 const pretend = () => {
-	const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { const r = put.apply(this, a); let full = false; try { full = top.__full; } catch (_) { /* */ } if (full) this.transaction.abort(); return r; };
+	const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { const r = put.apply(this, a); let full = false; try { full = top.__full; } catch (_) { /* */ } if (full) { const t = this.transaction; queueMicrotask(() => { try { t.abort(); } catch (_) { /* twice */ } }); } return r; };
 	delete window.showSaveFilePicker;
 	const d = navigator.mediaDevices; if (!d) return; const real = d.getUserMedia.bind(d); window.__tracks = []; let n = 0;
 	d.getUserMedia = async o => { if (!n++) { await new Promise(r => { window.__refuse = r; }); throw new DOMException("", "NotAllowedError"); } const s = await real(o); window.__tracks.push(...s.getTracks()); return s; };
@@ -41,6 +41,7 @@ async function pair(b) {
 		return { p, f, mm, row, press, text, about: () => f.evaluate(() => Files.state) };
 	};
 	const fresh = () => b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }).then(async c => { await c.addInitScript(pretend); return c; });
+	if (only === "edges") return edges(b, { fresh, open, up });
 	{	/* the desk reads some hundred documents at the start: the page draws itself now and then, not for each */
 		const c = await fresh(); await c.addInitScript(() => addEventListener("DOMContentLoaded", () => { if (typeof renderPage !== "function") return; const r = renderPage; window.__drawn = 0; window.renderPage = renderPage = () => { window.__drawn++; r(); }; }));
 		const t = await open(c); await wait(5000); const n = await t.f.evaluate(() => window.__drawn); ck("the start: drawn a few times, not for every document", n > 0 && n < 16, String(n)); ck("  and every document arrived", await t.f.evaluate(() => Object.keys(Docs.patterns).length === 128 && Object.keys(Docs.kits).length === 64)); await c.close();
@@ -95,6 +96,7 @@ async function phone(b) {
 		return { p, val: () => p.evaluate(() => [models[0].val(0, 0), models[1].val(0, 0)]), set: v => p.evaluate(v => { models.forEach(d => d.set(0, 0, v)); machines.forEach(m => m.flush()); }, v), text: () => p.evaluate(() => document.body.innerText) };
 	};
 	const open = async c => { const p = await c.newPage(); p.on("pageerror", e => log.push("phone: " + e.message)); await p.goto(file("Phone")); return up(p); };
+	if (only === "phone-edges") return phoneEdges(b, { fresh, open, up });
 	{
 		const c = await fresh(); let t = await open(c); for (const [n, ms] of [[99, 60], [33, 700]]) { await t.set(n); await wait(ms); await t.p.reload(); t = await up(t.p); ck(`a value is there again, closed ${ms} ms after it`, await until(async () => (await t.val()).every(v => v === n), 9000), await t.val()); }
 		ck("  and Undo leaves it", await t.p.evaluate(async () => { Acts.undo(); await new Promise(r => setTimeout(r, 800)); return true; })); await c.close();
@@ -128,11 +130,51 @@ async function phone(b) {
 	{	/* the two-value pad, touched for less than it takes to begin */
 		const n = await p.evaluate(async () => { U.mach = 1; paint(); const q = G.xy.down({ clientX: 200, clientY: 300, pointerId: 5 }, document.body); await new Promise(r => setTimeout(r, 5)); G.xy.up({}, q); await new Promise(r => setTimeout(r, 200)); const n = q.n; U.mach = 0; paint(); return n ?? null; }); ck("a tap on Move leaves no note", n === null, String(n));
 	}
-	const mic = await p.evaluate(async () => { const w = t => new Promise(r => setTimeout(r, t)); Mic.to = Mic.to || { slot: 40 }; Mic.start(); await w(300); Mic.stop(); await w(200); Mic.start(); await w(2500); const on = Mic.state; __refuse(); await w(800); const still = Mic.state; Mic.stop(); await w(1500); return [on, still, __tracks.map(x => x.readyState).join(), Mic.state]; });
+	const mic = await p.evaluate(async () => { const w = t => new Promise(r => setTimeout(r, t)); Mic.to = Mic.to || { slot: 40 }; Mic.start(); await w(300); Mic.stop(); await w(200); Mic.start(); for (let i = 0; i < 100 && Mic.state !== "on"; ++i) await w(100); const on = Mic.state; __refuse(); await w(800); const still = Mic.state; Mic.stop(); await w(1500); return [on, still, __tracks.map(x => x.readyState).join(), Mic.state]; });
 	ck("the microphone, asked for again before the first answer: it records on, and Stop turns it off", mic.join() === "on,on,ended,", mic);
 	const big = await p.evaluate(async () => { const n = 75e6, w = new ArrayBuffer(44 + n * 2), d = new DataView(w), t = (o, s) => [...s].forEach((c, i) => d.setUint8(o + i, c.charCodeAt(0))); t(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); t(8, "WAVEfmt "); [[16, 16, 4], [20, 1, 2], [22, 1, 2], [24, 44100, 4], [28, 88200, 4], [32, 2, 2], [34, 16, 2]].forEach(([o, v, z]) => z === 4 ? d.setUint32(o, v, true) : d.setUint16(o, v, true)); t(36, "data"); d.setUint32(40, n * 2, true); try { await machines[0].file("sample", 40, new File([w], "Long.wav")); return ""; } catch (e) { return String(e); } });
 	ck("a sound file of 150 MB is read", big === "", big);
 	const wav = await Promise.race([p.evaluate(async () => { const u = new Uint8Array(24), t = (o, s) => [...s].forEach((c, i) => { u[o + i] = c.charCodeAt(0); }); t(0, "RIFF"); t(8, "WAVE"); t(12, "LIST"); u.set([0xf8, 0xff, 0xff, 0xff], 16); await machines[0].file("sample", 40, new File([u], "x.wav")); return "answered"; }), wait(9000).then(() => "the page hangs")]); ck("a damaged WAV of 24 bytes", wav === "answered", wav);
+}
+/* what the review of the store found: a second tab beside work that is not in the store yet, a kit given up, the first content again */
+async function edges(b, { fresh, open, up }) {
+	const gone = async t => { await t.p.goto("about:blank"); await t.p.close(); };
+	const all = [
+		async () => {
+			const c = await fresh(), t = await open(c); await until(() => t.f.evaluate(() => Object.keys(Docs.patterns).length === 128)); const k = await t.f.evaluate(() => { const a = Docs.patterns, n = a[0].kit; for (let p = 1; p < 16; p++) if (a[p] && a[p].kit !== n) return [p, a[p].kit]; return null; }); await wait(6000);
+			await t.f.evaluate(() => cmd("param", { k: kitDocOf(Docs).slot, t: 0, i: 0, v: 99 })); await wait(600); await t.f.evaluate(p => cmd("select", { p, force: true }), k[0]); await until(() => t.f.evaluate(p => V.pat === p, k[0])); await wait(300); await t.p.reload(); const u = await up(t.p); await wait(6500);
+			const now = await u.f.evaluate(p => [V.pat, Docs.patterns[p].kit, kitDocOf(Docs).slot], k[0]); ck("a kit given up, another pattern, closed at once: that pattern keeps its own kit", now.join() === [k[0], k[1], k[1]].join(), [now, k]); await c.close();
+		}, async () => {
+			const c = await fresh(), one = await open(c); await wait(6000); const two = await open(c); await one.p.bringToFront(); const i = (await one.row()).indexOf("."); await one.press(i); await until(async () => (await one.row())[i] === "x", 3000); await gone(one);
+			await two.p.bringToFront(); await two.f.evaluate(() => cmd("pageZoom", { step: 1 })); await wait(1500); await gone(two); const three = await open(c); ck("closed at once beside another tab, which only changes its zoom: the edit is there", await until(async () => (await three.row())[i] === "x", 6000), await three.row()); await c.close();
+		}, async () => {
+			const c = await fresh(); await c.addInitScript(() => { window.__full = true; }); const t = await open(c); await wait(11000); ck("a store that refuses from the start: the File menu never says kept", !(await t.about()).auto, await t.about());
+			await t.press((await t.row()).indexOf(".")); await until(async () => /does not keep your work/.test(await t.text()), 9000); await wait(5500); await t.p.evaluate(() => { window.__full = false; }); ck("  and room again, without another edit: it is kept", await until(async () => { const a = await t.about(); return !!a.auto && !a.unkept; }, 12000), await t.about()); await c.close();
+		}, async () => {
+			const c = await fresh(), t = await open(c), was = await t.row(); await t.press(was.indexOf(".")); await wait(7000); await t.f.evaluate(() => cmd("machineReset", { how: "factory" })); await until(async () => (await t.row()) === was, 4000); await wait(2500); await t.p.reload(); const u = await up(t.p);
+			await wait(1500); ck("the first content again, closed soon after: it stays", (await u.row()) === was, [was, await u.row()]); await c.close();
+		}, async () => {
+			const c = await fresh(), t = await open(c), w = t.f; const r = await w.evaluate(async () => { const w = t => new Promise(r => setTimeout(r, t)), M = SampleMic; M.start(); await w(300); M.stop(); await w(200); M.start(); for (let i = 0; i < 100 && M.state.state !== "on"; ++i) await w(100); const on = M.state.state; top.__refuse ? top.__refuse() : window.__refuse(); await w(800); const still = M.state.state; M.stop(); await w(2000); return [on, still, M.state.state]; });
+			ck("the Sampler's microphone, asked for again before the first answer: Stop ends it", r.join() === "on,on,", r); await c.close();
+		}];
+	await Promise.all(all.map(f => f().catch(e => ck("a case ran to its end", false, e.message.slice(0, 400)))));
+}
+async function phoneEdges(b, { fresh, open, up }) {
+	const all = [
+		async () => {
+			const c = await fresh(), one = await open(c); await one.p.evaluate(() => transport(true)); const two = await open(c); await one.p.bringToFront(); await one.set(61); await wait(900); await two.p.bringToFront(); await wait(7000);
+			await one.p.close(); await two.p.close(); const three = await open(c); ck("nothing kept yet, and a second tab idle beside the work: the work is there", (await three.val()).every(v => v === 61), await three.val()); await c.close();
+		}, async () => {
+			const c = await fresh(), t = await open(c); await wait(6000); await t.set(21); await wait(600); await t.p.evaluate(async () => { models.forEach(d => d.set(0, 0, 22)); machines.forEach(m => m.flush()); await Promise.all(machines.map(m => new Promise(r => { m.wanted.push(r); m.ask(); }))); }); await t.p.reload(); const u = await up(t.p);
+			ck("closed in the moment the state comes: the last edit is there", await until(async () => (await u.val()).every(v => v === 22), 6000), await u.val()); await u.p.evaluate(() => machines[0].send({ op: "tempo", bpm: 133 })); await wait(700); await u.p.reload(); const x = await up(u.p), g = () => x.p.evaluate(() => machines[0].docs.global.tempo);
+			ck("a tempo is there again, closed 700 ms after it", await until(async () => await g() === 133, 6000), String(await g())); await c.close();
+		}, async () => {
+			const c = await fresh(), t = await open(c), r = await t.p.evaluate(async () => {
+				const e = document.body, at = () => { const s = S(), v = D().val(s.tr, Bend.pair()[0]); return v; }; U.mach = 0; paint(); const q = G.xy.down({ clientX: 200, clientY: 300, pointerId: 9 }, e); Touch.by.set(9, { kind: "xy", g: G.xy, p: q, el: e }); await new Promise(r => setTimeout(r, 150)); quiet();
+				const a = at(), x = Touch.by.get(9); x.g.move({ clientX: 380, clientY: 10 }, x.p, e); await new Promise(r => setTimeout(r, 300)); const b = at(); Touch.by.delete(9); return [a, b];
+			}); ck("a finger still on Move after the page changed turns nothing", r[0] === r[1], r); await c.close();
+		}];
+	await Promise.all(all.map(f => f().catch(e => ck("a case ran to its end", false, e.message.slice(0, 400)))));
 }
 /* a computer's page and the phone's in one browser: one store */
 async function mixed(b) {
@@ -159,7 +201,7 @@ async function mixed(b) {
 	await d.f[0].evaluate(() => cmd("select", { p: 9, force: true })); await wait(1500); await d.p.close(); q = await phone(); ck("  and the other way round", await q.pat() === 9, String(await q.pat())); await c.close();
 }
 (async () => {
-	for (const [n, f] of [["pair", pair], ["phone", phone], ["mixed", mixed]]) if (!only || only === n) {
+	for (const [n, f] of [["pair", pair], ["phone", phone], ["mixed", mixed]]) if (!only || only === n || only === "edges" && n === "pair" || only === "phone-edges" && n === "phone") {
 		const b = await chromium.launch({ args: ["--mute-audio", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] }); console.log(n);
 		try { await f(b); } catch (e) { ck(n + " ran to its end", false, e.message.slice(0, 600)); } await Promise.race([b.close(), wait(4000)]);
 	}

@@ -28,7 +28,8 @@ const Mic = {
 		const turn = ++this.turn; this.state = "ask"; this.bad = ""; Sound.hush(); paint();
 		const session = navigator.audioSession, type = t => { try { if (session) session.type = t; } catch (_) { /* not this browser */ } };
 		let stream = null, ctx = null, node = null;
-		const off = async () => { if (stream) stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); if (ctx) await Promise.race([ctx.close().catch(() => { }), new Promise(r => setTimeout(r, 500))]); type("playback"); await Sound.hold(false); };
+		const off = async () => { if (stream) stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); if (ctx) await Promise.race([ctx.close().catch(() => { }), new Promise(r => setTimeout(r, 500))]); if (turn !== this.turn && this.state) return;	/* asked again meanwhile: the sound is that one's */
+			type("playback"); await Sound.hold(false); };
 		try {
 			type("play-and-record");
 			/* asked for inside the tap. Without the phone's work for calls: it takes music for noise */

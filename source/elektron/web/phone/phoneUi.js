@@ -545,6 +545,7 @@ function quiet() {
 	for (const p of Touch.grid.values()) for (const n of p.notes) D().noteOff(p.t, n);
 	Arp.stop(); Bend.end(); if (Touch.xy) Touch.xy(); clearTimeout(Touch.stepTimer);
 	Touch.pads.clear(); Touch.grid.clear();
+	for (const q of Touch.by.values()) if (/^(pads|grid|xy)$/.test(q.kind)) q.g = { move() { }, up() { } };
 	/* a key held alone ends; what the Solo key chose stays until that key is tapped again */
 	if (!Mutes.solo.size) U.soloKey = false; else if (U.soloKey) Lcd.letGo(); else Mutes.end();
 }
