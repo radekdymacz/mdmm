@@ -18,6 +18,13 @@ const pretend = () => {
 const flip = s => { const p = JSON.parse(s), l = p.machines || [p], a = [...l[0].state], i = Math.floor(a.length / 2); a[i] = a[i] === "A" ? "B" : "A"; l[0].state = a.join(""); return JSON.stringify(p); };
 const cut = s => { const p = JSON.parse(s), l = p.machines || [p]; l[0].state = l[0].state.slice(0, 4000); return JSON.stringify(p); };
 
+/* a button pressed the way a person does, at its middle: it has to be the thing that is there */
+const real = async (p, f, name, touch) => {
+	let h = null; await until(async () => (h = (await f.evaluateHandle(n => [...document.querySelectorAll("button")].find(x => x.textContent.trim().startsWith(n) && x.getBoundingClientRect().width > 0) || null, name)).asElement()), 9000); if (!h) return false;
+	await wait(400); const r = await h.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2; if (touch) await p.touchscreen.tap(x, y); else await p.mouse.click(x, y); await wait(300);
+	return !await h.evaluate(e => e.isConnected && e.getBoundingClientRect().width > 0);
+};
+
 async function pair(b) {
 	const errors = p => p.on("pageerror", e => log.push("pair: " + e.message));
 	const open = async c => {
@@ -46,13 +53,21 @@ async function pair(b) {
 		if (!ms) { await wait(7000); await t.p.reload(); t = await up(t.p); ck("  and after one more reload", await until(async () => (await t.row()) === mine, 8000), await t.row()); }
 		await c.close();
 	}
+	{	/* a second tab opened right after an edit brings that edit back: it is the first one's work still, which goes on as it was */
+		const c = await fresh(), one = await open(c); await one.f.evaluate(() => cmd("play", {})); await wait(7000); const was = await one.row(), i = was.indexOf("."), k = was.indexOf(".", i + 1); await one.press(i); await wait(600);
+		const two = await open(c); ck("a second tab opened right after an edit has it", await until(async () => (await two.row())[i] === "x", 6000)); await one.p.bringToFront(); await one.press(k); await wait(9000); ck("  the first one goes on and hears nothing", !/another tab/i.test(await one.text()));
+		const three = await open(c); ck("  and its work is what is kept", await until(async () => { const r = await three.row(); return r[i] === "x" && r[k] === "x"; }, 6000), await three.row()); await c.close();
+	}
 	{
 		const c = await fresh(), one = await open(c), two = await open(c); const was = await one.row(), i = was.indexOf("."), k = was.indexOf(".", i + 1);
 		await one.p.bringToFront(); await wait(7000); await one.press(i); await wait(7000); ck("two tabs: the one that is worked in hears nothing", !/another tab/i.test(await one.text()));
 		await two.p.bringToFront(); await two.press(k); ck("  the other one says that it does not keep its work", await until(async () => /another tab/i.test(await two.text()), 9000));
 		await wait(1000); const three = await open(c); await until(async () => (await three.row())[i] === "x", 6000); const now = await three.row(); ck("  and the first one's is there", now[i] === "x" && now[k] === was[k], [was, now]); await three.p.close();
-		await two.p.bringToFront(); await two.f.evaluate(() => [...document.querySelectorAll("button")].find(x => /Keep this tab/.test(x.textContent))?.click()); await wait(5000);
-		const four = await open(c); await until(async () => (await four.row())[k] === "x", 6000); const then = await four.row(); ck("  unless it is told to", then[k] === "x", [was, then]); await c.close();
+		await two.p.bringToFront(); ck("  Leave it, by a click", await real(two.p, two.f, "Leave it")); const m = (await two.row()).indexOf("."); await two.press(m); const said = []; for (let n = 0; n < 9; n++) { await wait(1000); said.push(await two.about()); }
+		ck("  it goes on saying so while the other machine is kept", said.every(a => /another tab/i.test(a.unkept) && !a.auto), said.find(a => !a.unkept || a.auto) || said[0].unkept); ck("  in the other editor's File menu too", /another tab/i.test((await two.mm.evaluate(() => Files.state)).unkept));
+		await two.p.reload(); Object.assign(two, await up(two.p)); await until(async () => (await two.row())[i] === "x", 6000); await one.p.bringToFront(); const o = (await one.row()).indexOf(".", k + 1); await one.press(o); await wait(7000);
+		await two.p.bringToFront(); await two.press(k); ck("  asked again after a reload; Keep this tab's work, by a click", await real(two.p, two.f, "Keep this tab")); ck("  and then it says when it was kept", await until(async () => { const a = await two.about(); return !!a.auto && !a.unkept; }, 9000), await two.about());
+		const four = await open(c); await until(async () => (await four.row())[k] === "x", 6000); const then = await four.row(); ck("  the store has this tab's work, not the other one's", then[k] === "x" && then[i] === "x" && then[o] === ".", [was, then]); await c.close();
 	}
 	{
 		const c = await fresh(), t = await open(c); await wait(6000); ck("kept by itself: the File menu says when", !!(await t.about()).auto && !(await t.about()).unkept, await t.about());
@@ -84,11 +99,17 @@ async function phone(b) {
 		const c = await fresh(); let t = await open(c); for (const [n, ms] of [[99, 60], [33, 700]]) { await t.set(n); await wait(ms); await t.p.reload(); t = await up(t.p); ck(`a value is there again, closed ${ms} ms after it`, await until(async () => (await t.val()).every(v => v === n), 9000), await t.val()); }
 		ck("  and Undo leaves it", await t.p.evaluate(async () => { Acts.undo(); await new Promise(r => setTimeout(r, 800)); return true; })); await c.close();
 	}
+	{	/* the second tab only brings back or chooses a pattern: nobody's work, so the first one goes on as it was */
+		const c = await fresh(), one = await open(c); await one.set(44); await wait(900); const two = await open(c); ck("a second tab opened right after an edit has it", (await two.val()).every(v => v === 44), await two.val());
+		await one.p.bringToFront(); await one.set(45); await wait(900); await two.p.evaluate(() => machines[0].send({ op: "select", p: 3, force: true })); await wait(900); await one.p.bringToFront(); await one.set(46); await wait(7000);
+		ck("  the first one goes on and hears nothing", !/another tab/i.test(await one.text())); const three = await open(c); ck("  and its work is what is kept", (await three.val())[1] === 46 && await three.p.evaluate(() => machines[0].docs.kits[models[0].kit] !== undefined), await three.val()); await c.close();
+	}
 	{
 		const c = await fresh(), one = await open(c), two = await open(c); await one.p.bringToFront(); await one.set(101); await wait(7000); ck("two tabs: the one that is worked in hears nothing", !/another tab/i.test(await one.text()));
 		await two.p.bringToFront(); await two.set(55); ck("  the other one says that it does not keep its work", await until(async () => /another tab/i.test(await two.text()), 9000)); await wait(1000);
 		const three = await open(c); ck("  and the first one's is there", (await three.val()).every(v => v === 101), await three.val()); await three.p.close(); await two.p.bringToFront();
-		await two.p.evaluate(() => [...document.querySelectorAll("button")].find(x => /Keep this tab/.test(x.textContent))?.click()); await wait(6000); const four = await open(c); ck("  unless it is told to", (await four.val()).every(v => v === 55), await four.val()); await c.close();
+		ck("  the Files page goes on saying so", await two.p.evaluate(async () => { const r = []; models[0].set(0, 0, 56); machines.forEach(m => m.flush()); for (let n = 0; n < 8; n++) { await new Promise(r => setTimeout(r, 1000)); r.push(Tools.sheets.files()[1]); } return r.every(t => /Another tab keeps your work/.test(t)); })); await two.set(55);
+		ck("  Keep this tab's work, by a tap", await real(two.p, two.p, "Keep this tab", true)); await wait(6000); const four = await open(c); ck("  unless it is told to", (await four.val()).every(v => v === 55), await four.val()); await c.close();
 	}
 	{
 		const c = await fresh(), t = await open(c); await t.p.evaluate(() => { window.__full = true; }); await t.set(77); ck("a store that refuses: the page says so", await until(async () => /not kept/i.test(await t.text()), 9000)); await c.close();

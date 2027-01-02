@@ -3,6 +3,7 @@
    same site, the computer's pages and the phone's alike. In it under the machine's name
      name               {at, state, setup, gain, ...}   the machine's whole state and the page's settings. at: when somebody's work was last written into it
      name + " journal"  {base, tab, at, docs, pat}      the documents that changed since that state (base: its at), by the tab `tab`
+                        whose work they are ("": nobody's, only the pattern chosen there); brought back in another tab they stay that tab's
    and in localStorage, for a tab that is closed this instant (the store takes longer than it has), the journal once more.
 
    Two tabs: each goes on from the state it found. Once another tab has put its own work there, this one's would take its place without
@@ -33,7 +34,7 @@ const KeptStore = (() => {
 	/* tell(why): what put() found out, each time it is something else */
 	return { get works() { return there; }, get, set, of(name, tell) {
 		const quick = name + " journal";
-		let at = 0, seen = "", force = false, why = "";
+		let at = 0, seen = 0, whose = "", force = false, why = "";
 		const say = w => { if (w !== why) { why = w; tell(w); } };
 		const swift = j => { try { if (j) localStorage.setItem(quick, JSON.stringify(j)); else localStorage.removeItem(quick); return true; } catch (_) { return false; } };
 		const box = {
@@ -44,28 +45,28 @@ const KeptStore = (() => {
 				try { q = JSON.parse(localStorage.getItem(quick)); } catch (_) { /* none here */ }
 				at = kept && kept.at || 0;
 				const l = [j, q].filter(x => x && Array.isArray(x.docs) && (x.base || 0) === at).sort((a, b) => b.at - a.at);
-				seen = j && j.tab || "";
+				seen = j && j.at || 0; whose = l[0] && l[0].tab || "";	/* the journal in the store as this tab knows it: another tab that goes on writing makes it a newer one */
 				return { kept, journal: l[0] || null };
 			},
 			/* all: the whole record (none: only the journal); settings: the part of it that is no work; journal: {docs, pat} or null for none;
 			   work: somebody's work is in it. True when it is in the store */
 			async put({ all, settings, journal, work, now }) {
 				if (why === "other" && !force) return false;
-				const db = await open(), line = j => j && { ...j, at: Date.now(), base: at, tab: me };
+				const db = await open(), line = j => j && { ...j, at: Date.now(), base: at, tab: work ? me : j.docs.length ? whose || me : "" };
 				if (now && journal) swift(line(journal));
 				if (!db) { if (work) say("refused"); return false; }
 				return new Promise(ok => {
-					const was = at; let other = false, over = false;
-					const end = good => { if (over) return; over = true; if (other) say("other"); else if (!good) { at = was; if (work) say("refused"); } else if (why === "refused" || force) say(""); if (good && !now) swift(null); ok(good && !other); };
+					const was = at, knew = seen; let other = false, over = false;
+					const end = good => { if (over) return; over = true; if (other) say("other"); else if (!good) { at = was; seen = knew; if (work) say("refused"); } else if (why === "refused" || force) say(""); if (good && !now) swift(null); ok(good && !other); };
 					try {
 						const t = db.transaction("kept", "readwrite"), s = t.objectStore("kept"), one = s.get(name), two = s.get(quick);
 						t.oncomplete = () => end(true); t.onabort = t.onerror = () => end(false);
 						two.onsuccess = () => {
 							const k = one.result, j = two.result;
-							const foreign = !force && !!k && ((k.at || 0) !== at || !!j && (j.base || 0) === at && !!j.tab && j.tab !== me && j.tab !== seen);
+							const foreign = !force && !!k && ((k.at || 0) !== at || !!j && (j.base || 0) === at && !!j.tab && j.tab !== me && j.at !== seen);
 							if (foreign) { if (work) other = true; else if (settings) s.put({ ...k, ...settings }, name); return; }
 							if (all) { if (work) at = Math.max(Date.now(), at + 1); s.put({ ...all, at }, name); }
-							s.put(line(journal) || null, quick); seen = me;
+							const l = line(journal) || null; s.put(l, quick); seen = l ? l.at : 0;
 						};
 					} catch (e) { console.warn("[kept] not kept:", e); end(false); }
 				});

@@ -421,7 +421,13 @@
 			clearTimeout(this.soon); this.soon = 0; if (!this.box || !this.on || this.comeback || this.returning) return;
 			const { journal, work } = this.lines(); return this.done(await this.box.put({ journal, work, now }));
 		},
-		done(good) { if (good && this.on) { const t = clock(); if (Doc.auto !== t || Doc.unkept) { Doc.auto = t; Doc.unkept = ""; Doc.tell(); } } return good; },
+		done(good) { if (good && this.on) this.says(""); return good; },
+		/* why this machine's work is not kept ("": it is). Two editors of one page share the File menu's line: it says "kept" only when both are */
+		says(why) {
+			Doc.whys[W.name] = why; const l = Object.keys(Doc.whys).filter(n => Doc.whys[n]), one = P && l.length === 1 ? `your ${l[0]} work` : "your work";
+			const unkept = !l.length ? "" : Doc.whys[l[0]] === "other" ? `Another tab keeps ${one}, this one does not` : `This browser does not keep ${one}: save it in a file`, auto = unkept ? "" : clock();
+			if (Doc.auto !== auto || Doc.unkept !== unkept) { Doc.auto = auto; Doc.unkept = unkept; Doc.tell(); }
+		},
 		/* the desk published a document: what it was is still in Now */
 		change(m) {
 			if (!this.on || this.comeback || !started) return;
@@ -473,7 +479,7 @@
 		},
 		told(why) {
 			if (!why) return;
-			Doc.auto = ""; Doc.unkept = why === "other" ? "Another tab keeps your work, this one does not" : "This browser does not keep your work: save it in a file"; Doc.tell();
+			this.says(why);
 			if (why === "other") ask(`The ${W.name} is open in another tab, and that one keeps its work. What you change here is <b>not kept</b>.`, [
 				["Keep this tab's work instead", "cream", async () => { const over = this.box.mine(); this.loose = true; this.ask(); await new Promise(ok => this.wanted.push(ok)); await this.write(true); over(); }],
 				["Load the newest work", "", () => location.reload()], ["Leave it", "", () => { }]]);
@@ -493,7 +499,7 @@
 	/* the project file that is open: one for both editors of a page. Where the browser can, Save writes into it again; elsewhere every
 	   Save is a download */
 	const clock = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
-	const Doc = P ? P.doc : { name: "", handle: null, saved: "", auto: "", say: "", unkept: "", n: 0, tell: () => tellFiles() };
+	const Doc = P ? P.doc : { name: "", handle: null, saved: "", auto: "", say: "", unkept: "", whys: {}, n: 0, tell: () => tellFiles() };
 	const tellFiles = () => page({ type: "files", name: Doc.name, saved: Doc.saved, auto: Doc.auto, unkept: Doc.unkept, say: Doc.say, n: Doc.n, wav: true });
 	const KIND_OF_FILE = [{ description: "mdmm project", accept: { "application/x-mdmm-project": [EXT] } }];
 	/* a file of the person's choice; undefined: they closed the window; null: this browser has no such window here */
