@@ -29,6 +29,10 @@ The two editor files and the two guide PDFs are not in git. They are assets of t
 pins the release's tag and each file's SHA-256. On the release the pages are called `mdmm-Both-Editors-Browser.html`
 and `mdmm-Phone-Browser.html`; the PDFs keep their names. The site does not use the pages with one editor.
 
+A repair between two releases: `node scripts/mdmm-site-play.mjs newer DIR phone --with-original` (or `editors`) puts a newer page on the
+site only. It is pinned under `newer` in `site/play.json`; the release and its sums stay. The next `accept` ends it. No release holds
+such a page, so keep DIR: `put DIR` takes it from there.
+
 1. Build the pair with our own sounds. Make the PDFs: `scripts/mdmm-guide.mjs`, `scripts/mdmm-guide-pdf.sh`, `scripts/mdmm-guide.mjs`.
 2. `node scripts/mdmm-site-play.mjs accept DIR TAG` checks the files, writes `site/play.json` and copies the pair into the
    site. Commit that file. With TAG `none` the pair is for a preview only, and a deploy stops.

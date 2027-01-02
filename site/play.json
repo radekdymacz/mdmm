@@ -32,5 +32,12 @@
     "synth.flac": "335040566da43f418c38c9ab28dc8b69af87ffe13be36c9bf09a6b460c7da423",
     "tom.flac": "2874bdd76e861bd0de29f988f86892005df1c0422c0d7dda443adcb0534f9c61",
     "voice.flac": "d0790e8aa75ec3528bebd56306893ebb85c3b569b2190defea12e890010e9657"
+  },
+  "newer": {
+    "phone": {
+      "sha256": "42db5eaef005c217af076bfd619b64e91d319a168d65dbf700af482d9bccef87",
+      "bytes": 15249255,
+      "original": true
+    }
   }
 }

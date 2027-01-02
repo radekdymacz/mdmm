@@ -6,6 +6,8 @@
 //                                                TAG "none": for a preview, a deploy then stops
 //   node scripts/mdmm-site-play.mjs fetch        take them from the GitHub release play.json names, unless they are there already
 //   node scripts/mdmm-site-play.mjs check        exit 1 unless all are there and are the pages play.json names
+//   node scripts/mdmm-site-play.mjs newer DIR ID     the site gets a newer page (editors or phone) than the release holds: written into play.json
+//                                                under "newer", so what is pinned for the release stays, then put. `accept` ends it
 //   accept ... --with-original                  the pages in DIR may hold the original machines' kits, patterns and sounds
 // The Sampler's starter sounds (DIR/starter-sounds, when the computer page has a library) travel with the pages: play.json pins
 // each file, and they are not in git either. They are not on a release yet: `fetch` takes them only from where they are.
@@ -25,6 +27,9 @@ const LIST = path.join(SITE, "play.json");
 const RELEASES = "https://github.com/radekdymacz/mdmm/releases/download/";
 /* the names on the release: GitHub turns a space into a dot */
 export const ASSETS = { editors: "mdmm-Both-Editors-Browser.html", phone: "mdmm-Phone-Browser.html" };
+
+/* the page the site serves: the release's, or a newer one that no release holds */
+const served = (pinned, id) => pinned.newer?.[id] || pinned[id];
 
 const fail = why => { throw new Error(why); };
 const sha = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
@@ -54,10 +59,10 @@ function look(file, id, pinned, site, allowed) {
 	if (site && id === "phone" && !there.includes(TAG)) fail(`${file} has no offline tag: put it there with this script`);
 	const is = { sha256: sha(bytes), bytes: bytes.length };
 	if (hasOriginal(bytes)) {
-		if (!(pinned ? pinned[id]?.original : allowed)) fail(`${file} holds the original machines' data, and site/play.json does not name it as such a page`);
+		if (!(pinned ? served(pinned, id)?.original : allowed)) fail(`${file} holds the original machines' data, and site/play.json does not name it as such a page`);
 		is.original = true;
 	}
-	if (pinned && is.sha256 !== pinned[id]?.sha256) fail(`${file} is not the page site/play.json names (a new build: "accept" it)`);
+	if (pinned && is.sha256 !== served(pinned, id)?.sha256) fail(`${file} is not the page site/play.json names (a new build: "accept" it)`);
 	return is;
 }
 
@@ -79,8 +84,8 @@ function sameSounds(dir, pinned) {
 
 async function main() {
 	const args = process.argv.slice(2), allowed = args.includes("--with-original"), [what, dir, tag] = args.filter(a => a !== "--with-original"), ids = Object.keys(PAGES);
-	if (!(["check", "fetch"].includes(what) || (what === "put" && dir) || (what === "accept" && dir && /^(none|mdmm-v[\w.-]+)$/.test(tag || "")))) {
-		console.error("usage: node scripts/mdmm-site-play.mjs check | fetch | put DIR | accept DIR TAG [--with-original]");
+	if (!(["check", "fetch"].includes(what) || (what === "put" && dir) || (what === "newer" && dir && ids.includes(tag)) || (what === "accept" && dir && /^(none|mdmm-v[\w.-]+)$/.test(tag || "")))) {
+		console.error("usage: node scripts/mdmm-site-play.mjs check | fetch | put DIR | newer DIR editors|phone [--with-original] | accept DIR TAG [--with-original]");
 		process.exit(2);
 	}
 	const from = id => [PAGES[id], ASSETS[id]].map(f => path.join(path.resolve(dir), f)).find((f, i) => i || fs.existsSync(f)), to = id => path.join(APP, id + ".html");
@@ -91,10 +96,15 @@ async function main() {
 		const s = sounds(path.resolve(dir)); if (s) list.sounds = s;
 		fs.writeFileSync(LIST, JSON.stringify(list, null, 2) + "\n");
 	}
+	if (what === "newer") {
+		const list = JSON.parse(fs.readFileSync(LIST, "utf8"));
+		list.newer = { ...list.newer, [tag]: look(from(tag), tag, null, false, allowed) };
+		fs.writeFileSync(LIST, JSON.stringify(list, null, 2) + "\n");
+	}
 	const pinned = JSON.parse(fs.readFileSync(LIST, "utf8"));
 	const all = [...ids.map(id => ({ key: id, file: to(id), asset: ASSETS[id] })), ...GUIDES.map(g => ({ key: g, file: path.join(GUIDE, g), asset: g }))];
 	fs.mkdirSync(APP, { recursive: true });
-	if (what === "put" || what === "accept") {
+	if (["put", "accept", "newer"].includes(what)) {
 		for (const id of ids) look(from(id), id, pinned);
 		sameSounds(path.resolve(dir), pinned);
 		fs.rmSync(path.join(APP, SOUNDS), { recursive: true, force: true });
@@ -104,7 +114,8 @@ async function main() {
 	if (what === "fetch") {
 		if (!pinned.release) fail("site/play.json names no release: its pages are for a preview only. \"accept\" the final ones with the release's tag");
 		for (const { key, file, asset } of all) {
-			if (fs.existsSync(file) && sha(asReleased(key, fs.readFileSync(file))) === pinned[key].sha256) { if (key !== "phone" || fs.readFileSync(file).includes(TAG)) continue; }
+			if (fs.existsSync(file) && sha(asReleased(key, fs.readFileSync(file))) === served(pinned, key).sha256) { if (key !== "phone" || fs.readFileSync(file).includes(TAG)) continue; }
+			if (pinned.newer?.[key]) fail(`${file} is a newer page than the release holds: put it from where it was built ("put DIR")`);
 			const url = `${RELEASES}${pinned.release}/${asset}`, r = await fetch(url);
 			if (!r.ok) fail(`${url}: ${r.status}`);
 			const bytes = Buffer.from(await r.arrayBuffer());
@@ -116,8 +127,8 @@ async function main() {
 	sameSounds(APP, pinned);
 	const extra = fs.readdirSync(APP).filter(f => f !== "phone-sw.js" && f !== SOUNDS && !ids.some(id => f === id + ".html"));
 	if (extra.length) fail(`${APP} holds more than the two pages: ${extra.join(", ")}`);
-	const original = ids.filter(id => pinned[id].original);
-	console.log(`site: both editors, the phone page and both guides${original.length ? ", with the original kits and sounds in: " + original.join(", ") : ", our own sounds"}${pinned.release ? ", for " + pinned.release : " (preview only)"}`);
+	const original = ids.filter(id => served(pinned, id).original);
+	console.log(`site: both editors, the phone page and both guides${original.length ? ", with the original kits and sounds in: " + original.join(", ") : ", our own sounds"}${pinned.release ? ", for " + pinned.release + Object.keys(pinned.newer || {}).map(id => ", with a newer " + id + " page").join("") : " (preview only)"}`);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href)
 	try { await main(); } catch (e) { console.error("mdmm-site-play: " + e.message); process.exit(1); }
