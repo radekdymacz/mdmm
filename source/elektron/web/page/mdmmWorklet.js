@@ -27,7 +27,7 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 		}).then(m => {
 			if (o.original) {
 				const data = new Uint8Array(o.original);
-				m.HEAPU8.set(data, m._mdmm_in(data.length));
+				const room = m._mdmm_in(data.length); m.HEAPU8.set(data, room);	/* the memory may grow in between */
 				let at = m._mdmm_original(data.length), error = "";
 				for (; m.HEAPU8[at]; at++) error += String.fromCharCode(m.HEAPU8[at]);
 				if (error) throw new Error(error);
@@ -50,7 +50,7 @@ registerProcessor("mdmm-machine", class extends AudioWorkletProcessor {
 			return;
 		}
 		for (const p of d) {
-			m.HEAPU8.set(p, m._mdmm_in(p.length));
+			const at = m._mdmm_in(p.length); m.HEAPU8.set(p, at);
 			m._mdmm_machine_receive(p.length);
 		}
 	}
