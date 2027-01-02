@@ -31,8 +31,12 @@ const KeptStore = (() => {
 		const db = await open(); if (!db) return null;
 		return new Promise(ok => { try { const r = db.transaction("kept").objectStore("kept").get(key); r.onsuccess = () => ok(r.result ?? null); r.onerror = () => ok(null); } catch (_) { ok(null); } });
 	}
+	/* the chosen pattern by itself, at once: the state with it comes seconds later, and the store takes longer than a closed tab has.
+	   patternSince: the one chosen after that time, by whichever page; null: none, the state or the journal has it */
+	function pattern(name, p) { try { if (p == null) localStorage.removeItem(name + " pattern"); else localStorage.setItem(name + " pattern", JSON.stringify({ p, at: Date.now() })); } catch (_) { /* none here */ } }
+	function patternSince(name, at) { try { const q = JSON.parse(localStorage.getItem(name + " pattern")); return q && q.at > at ? q.p : null; } catch (_) { return null; } }
 	/* tell(why): what put() found out, each time it is something else */
-	return { get works() { return there; }, get, set, of(name, tell) {
+	return { get works() { return there; }, get, set, pattern, patternSince, of(name, tell) {
 		const quick = name + " journal";
 		let at = 0, seen = 0, whose = "", force = false, why = "";
 		const say = w => { if (w !== why) { why = w; tell(w); } };

@@ -1,6 +1,6 @@
 /* What the pages keep (source/elektron/web/page/mdmmKept.js) and what they do when something is wrong: a page closed right after an edit, two
    tabs, a store that refuses, a damaged project; on the phone also a held Roll, two saves at once, the microphone and large or damaged sounds.
-     node scripts/mdmm-web-kept-test.cjs [folder with the pages] [pair|phone]
+     node scripts/mdmm-web-kept-test.cjs [folder with the pages] [pair|phone|mixed]
    About two minutes each. Needs playwright (MDMM_PLAYWRIGHT). Exits 1 on a failure. */
 "use strict";
 const path = require("path"), { chromium } = require(process.env.MDMM_PLAYWRIGHT || "playwright");
@@ -134,8 +134,32 @@ async function phone(b) {
 	ck("a sound file of 150 MB is read", big === "", big);
 	const wav = await Promise.race([p.evaluate(async () => { const u = new Uint8Array(24), t = (o, s) => [...s].forEach((c, i) => { u[o + i] = c.charCodeAt(0); }); t(0, "RIFF"); t(8, "WAVE"); t(12, "LIST"); u.set([0xf8, 0xff, 0xff, 0xff], 16); await machines[0].file("sample", 40, new File([u], "x.wav")); return "answered"; }), wait(9000).then(() => "the page hangs")]); ck("a damaged WAV of 24 bytes", wav === "answered", wav);
 }
+/* a computer's page and the phone's in one browser: one store */
+async function mixed(b) {
+	const c = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true }); await c.addInitScript(pretend);
+	const errors = (p, n) => p.on("pageerror", e => log.push(n + ": " + e.message));
+	const desk = async p => {
+		if (!p) { p = await c.newPage(); errors(p, "desk"); await p.goto(file("Machinedrum and Monomachine")); } else await p.reload();
+		await p.waitForFunction(() => window.Pair && Pair.state.sides.every(x => x && x.up), null, { timeout: 60000 }); let md, mm; for (const x of p.frames()) if (x !== p.mainFrame()) { if (await x.evaluate(() => MDMM_WEB.mono)) mm = x; else md = x; }
+		await until(() => md.evaluate(() => mdmmWeb.state.kept > 0), 20000); await wait(2500); const f = [md, mm];
+		return { p, f, val: () => Promise.all(f.map((x, i) => x.evaluate(i => i ? S.tracks[0].v.SYN[0] : kitDocOf(Docs).tracks[0].synth[0], i))), pat: () => p.evaluate(() => Pair.state.sides[0].pat),
+			set: v => Promise.all(f.map((x, i) => x.evaluate(([i, v]) => { if (i) edit("param", { t: 0, page: 0, i: 0, v }); else cmd("param", { k: kitDocOf(Docs).slot, t: 0, i: 0, v }); }, [i, v]))), text: async () => (await Promise.all(f.map(x => x.evaluate(() => document.body.innerText)))).join(" ") };
+	};
+	const phone = async p => {
+		if (!p) { p = await c.newPage(); errors(p, "phone"); await p.setViewportSize({ width: 390, height: 760 }); await p.goto(file("Phone")); } else await p.reload();
+		await wait(1200); await p.mouse.click(195, 380); await p.waitForFunction(() => !document.querySelector("#boot") && machines.every(m => m.up && m.node), null, { timeout: 60000 }); await until(() => p.evaluate(() => machines.every(m => !m.back && !m.returning && m.docs.workingKit)), 20000); await wait(1500);
+		return { p, val: () => p.evaluate(() => [models[0].val(0, 0), models[1].val(0, 0)]), set: v => p.evaluate(v => { models.forEach(d => d.set(0, 0, v)); machines.forEach(m => m.flush()); }, v), text: () => p.evaluate(() => document.body.innerText), pat: () => p.evaluate(() => machines[0].docs.machine.pattern.current) };
+	};
+	const both = (v, n) => v.every(x => x === n); let d = await desk(); await d.set(71); await wait(7000); let q = await phone(); ck("a value from the computer's page is on the phone's", both(await q.val(), 71), await q.val());
+	await q.set(72); await wait(700); await q.p.close(); d = await desk(d.p); await until(async () => both(await d.val(), 72), 9000); ck("  and one from the phone's on the computer's", both(await d.val(), 72), await d.val());
+	q = await phone(); await wait(7000); await d.p.bringToFront(); await d.set(73); await wait(7000); ck("the phone's page only open beside it: the computer's hears nothing", !/another tab/i.test(await d.text()));
+	await q.p.bringToFront(); await q.set(74); ck("  worked in, it says that it does not keep its work", await until(async () => /another tab/i.test(await q.text()), 9000)); ck("  Keep this tab's work", await real(q.p, q.p, "Keep this tab")); await wait(6000);
+	await d.p.bringToFront(); await d.set(75); ck("  then the computer's says so, for each machine", await until(async () => (await d.text()).match(/is open in another tab/gi)?.length === 2, 9000)); d = await desk(d.p); await until(async () => both(await d.val(), 74), 9000); ck("  and loads what the phone's kept", both(await d.val(), 74), await d.val());
+	await q.p.evaluate(() => machines[0].send({ op: "select", p: 5, force: true })); await wait(1500); await q.p.close(); d = await desk(d.p); await wait(1500); ck("the pattern chosen on the phone is the computer's after a reload", await d.pat() === 5, String(await d.pat()));
+	await d.f[0].evaluate(() => cmd("select", { p: 9, force: true })); await wait(1500); await d.p.close(); q = await phone(); ck("  and the other way round", await q.pat() === 9, String(await q.pat())); await c.close();
+}
 (async () => {
-	for (const [n, f] of [["pair", pair], ["phone", phone]]) if (!only || only === n) {
+	for (const [n, f] of [["pair", pair], ["phone", phone], ["mixed", mixed]]) if (!only || only === n) {
 		const b = await chromium.launch({ args: ["--mute-audio", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] }); console.log(n);
 		try { await f(b); } catch (e) { ck(n + " ran to its end", false, e.message.slice(0, 600)); } await Promise.race([b.close(), wait(4000)]);
 	}

@@ -208,7 +208,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 0.3 s later
   (`Machine.noteChange`), and back in with `set` after a forced end. It belongs to one kept state (`base`) and is dropped with another.
   A change of the chosen pattern goes in too (`pat`), also when no document changed. A page that is hidden writes it at once.
-  The pattern alone also goes to `localStorage` at once (`keepPattern`), for a tab that is closed; the newest of the two counts.
+  The pattern alone also goes to `localStorage` at once (`KeptStore.pattern`, the same for the phone and the computer), for a tab that is closed; the newest of the two counts.
 - What the pages say and mark: a sheet over the display repeats the display's line in its head; a dot means a kit that is not
   saved; a dot under a bar's number: the track has steps there; "MD A03  MM A01" stands in the display while the machines differ. Full
   value names come from `ValueNames` (shared with the desktop pages) where it is loaded, else the short ones.
@@ -261,7 +261,7 @@ the tab that is worked in. With both editors in one page the File menu says "kep
 **A store that refuses** (full, not allowed): the page says so once, and the File menu no longer says that the work is kept, until a write
 goes through again. **A damaged project** is refused before it replaces anything (`mdmm_state_whole`: the block, and every document's checksum).
 
-MAIN's level is kept too, and goes into a project file. The chosen pattern is kept on its own at once (`Keep.follow`), and chosen again at the start when the state is older.
+MAIN's level is kept too, and goes into a project file. The chosen pattern is kept on its own at once (`Keep.follow`, `KeptStore.pattern`), and chosen again at the start when the state is older; the phone page shares it.
 KEEP MEMORY: OFF starts from factory memory each time.
 
 New project…, Open project…, Save and Save as… work on a `.mdmmweb` file (JSON: `format`, `version`, `machines`: the same states and

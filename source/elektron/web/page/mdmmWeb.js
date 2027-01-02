@@ -394,12 +394,12 @@
 			}
 			if (p === this.pattern) return;
 			this.pattern = p;
-			if (this.on && this.box.why !== "other") KeptStore.set(this.name + " pattern", p);
+			if (this.on && this.box.why !== "other") KeptStore.pattern(this.name, p);
 		},
 		name: W.name,	/* a page with the originals' data keeps its own work: pages opened from files share one store, and another page's work would hide its songs */
 		async open() {
 			this.box = KeptStore.of(this.name, why => this.told(why));
-			const { kept: k, journal } = await this.box.open(); this.at = await KeptStore.get(this.name + " pattern");
+			const { kept: k, journal } = await this.box.open(); this.at = KeptStore.patternSince(this.name, Math.max(k && k.at || 0, journal && journal.at || 0)) ?? (journal && journal.pat) ?? null;
 			if (!k) { if (journal) this.comeback = journal; return; }
 			this.on = k.on !== false; this.gain = k.gain || 0; this.midi = !!k.midi; this.midiOut = k.midiOut || ""; this.wav = k.wav || null; midi.off = new Set(k.midiOff || []); midi.plays = k.midiPlays || "track"; zoom = k.zoom || 0;
 			if (this.on) { this.setup = k.setup || null; this.state = k.state || null; this.comeback = journal; }

@@ -142,7 +142,7 @@ class Machine {
 		const { kept: k, journal } = await this.box.open();
 		if (k) Object.assign(this.kept, k);
 		if (!this.kept.on) this.kept.setup = this.kept.state = null;
-		else { this.back = journal; const p = this.keptPattern(Math.max(this.kept.at || 0, this.back && this.back.at || 0)); if (p != null) this.back = { docs: [], ...this.back, pat: p }; }	/* another page (the computer's) may have kept its own work since */
+		else { this.back = journal; const p = KeptStore.patternSince(this.key, Math.max(this.kept.at || 0, this.back && this.back.at || 0)); if (p != null) this.back = { docs: [], ...this.back, pat: p }; }	/* another page (the computer's) may have kept its own work since */
 		const module = await Wasm.module();
 		const m = await createMdmm({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(module, imports).then(i => done(i, module)); return {}; } });
 		if (this.original) { const d = new Uint8Array(this.original); const at = m._mdmm_in(d.length); m.HEAPU8.set(d, at); m._mdmm_original(d.length); }	/* the sound sets of a new beat */
@@ -352,9 +352,8 @@ class Machine {
 	}
 	/* the page goes: the journal at once, for the store has no time for the whole state */
 	leave() { if (this.kept.on && this.journal.size) this.writeJournal(true); if (this.writer) this.writeNow(); }
-	/* the chosen pattern by itself, at once: the store takes longer than a tab has that goes to another address */
-	keepPattern(p) { try { if (p == null) localStorage.removeItem(this.key + " pattern"); else localStorage.setItem(this.key + " pattern", JSON.stringify({ p, at: Date.now() })); } catch (_) { /* none here */ } }
-	keptPattern(after) { try { const q = JSON.parse(localStorage.getItem(this.key + " pattern")); return q && q.at > after ? q.p : null; } catch (_) { return null; } }
+	/* the chosen pattern by itself, at once; not from a page that doesn't keep its work */
+	keepPattern(p) { if (!this.box || this.box.why !== "other") KeptStore.pattern(this.key, p); }
 	dropJournal() { Past.clear(); this.journal.clear(); this.back = null; this.returning = false; if (this.key) this.keepPattern(null); }
 	async bringBack() {
 		const { docs, pat } = this.back, D = this.docs, wait = async ok => { for (let i = 0; i < 400 && !ok(); i++) await new Promise(r => setTimeout(r, 100)); return ok(); }; 
