@@ -2951,7 +2951,7 @@ body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
 .lcdpanel .volf.clip .volclip{background:var(--ink);opacity:1}
 .lcdpanel .volf .volbars{position:relative;flex:1;min-height:0;display:flex;gap:3px}
 .lcdpanel .volf .volbar{position:relative;width:5px;box-sizing:border-box;border:1px solid var(--ink);border-radius:1px}
-.lcdpanel .volf .volfill{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--ink);opacity:.45;transition:height .25s linear}
+.lcdpanel .volf .volfill{position:absolute;left:0;right:0;top:0;bottom:0;transform:scaleY(0);transform-origin:bottom;will-change:transform;background:var(--ink);opacity:.45;transition:transform .25s linear}
 .lcdpanel .volf .volhold{position:absolute;left:0;right:0;height:1px;margin-bottom:-1px;bottom:0;background:var(--ink)}
 .lcdpanel .volf .volhold[hidden]{display:none}
 .lcdpanel .volf .volzero{position:absolute;left:-4px;width:2px;height:1px;margin-bottom:-1px;bottom:90.9%;background:var(--ink)}
@@ -2979,7 +2979,7 @@ body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
 .mainlvl{display:grid;grid-template-columns:11px 32px minmax(0,1fr);gap:4px;min-height:0;margin:9px 0}
 .mainmeter{display:flex;gap:1px}
 .mainmeter>i{position:relative;flex:1;background:var(--ink);border-radius:1px;overflow:hidden}
-.mainmeter s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd);transition:height .25s linear}
+.mainmeter s{position:absolute;left:0;right:0;top:0;bottom:0;transform:scaleY(0);transform-origin:bottom;will-change:transform;background:var(--lcd);transition:transform .25s linear}
 .mainstrip.clip .mainmeter>i{box-shadow:inset 0 4px 0 var(--lcd)}
 .mainlvl .fader.mainfader{margin:0!important;height:auto!important;min-height:0;width:100%}
 .mainscale{position:relative}
@@ -2987,7 +2987,7 @@ body.liverec .top .lcdpanel .lcdt #erasekey{visibility:visible}
 /* a track's own level, left of its fader's cap: MAIN's colours, the whole height of the fader */
 .tmtr{display:none;position:absolute;left:calc(50% - 17px);top:0;bottom:0;width:3px;background:var(--ink);border-radius:1px;overflow:hidden;pointer-events:none}
 body.tmeters .tmtr{display:block}
-.tmtr s{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--lcd)}
+.tmtr s{position:absolute;left:0;right:0;top:0;bottom:0;transform:scaleY(0);transform-origin:bottom;background:var(--lcd)}
 /* a narrow window: a strip keeps the name of its machine and gives up the family */
 .strip .tnm em,.strip6 .mc em{font-style:normal}
 @media (max-width:1420px){.strip .tnm em,.strip6 .mc em{display:none}}

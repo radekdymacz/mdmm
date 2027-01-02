@@ -392,10 +392,11 @@ function movePH() {
 	if (!c) { if (ph) ph.style.opacity = "0"; phLast = -1; return; }
 	let fresh = false; if (!ph) { fresh = true; ph = document.createElement("div"); ph.id = "phcol"; ph.setAttribute("aria-hidden", "true"); seq.appendChild(ph); }
 	const last = col[col.length - 1];
-	const wrap = fresh || phLast < 0 || c.offsetLeft < phLast;
+	/* read first, then written: a read after a write lays the page out again */
+	const x = c.offsetLeft, w = c.offsetWidth, top = c.offsetTop, foot = last.offsetTop + last.offsetHeight, wrap = fresh || phLast < 0 || x < phLast;
 	ph.style.transition = wrap ? "opacity .15s" : `transform ${Math.round(Math.min(stepMs() * .85, 140))}ms cubic-bezier(.2,.7,.3,1),opacity .15s`;
-	ph.style.width = c.offsetWidth + "px"; ph.style.top = (c.offsetTop - 3) + "px"; ph.style.height = (last.offsetTop + last.offsetHeight - c.offsetTop + 6) + "px";
-	ph.style.transform = `translateX(${c.offsetLeft}px)`; ph.style.opacity = "1"; phLast = c.offsetLeft;
+	ph.style.width = w + "px"; ph.style.top = (top - 3) + "px"; ph.style.height = (foot - top + 6) + "px";
+	ph.style.transform = `translateX(${x}px)`; ph.style.opacity = "1"; phLast = x;
 }
 
 /* POSITION: bar.step of the machine's playhead (a 16-step bar), --.-- when stopped. */

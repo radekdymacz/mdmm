@@ -106,6 +106,7 @@ namespace mdJucePlugin
 
 		AudioPluginAudioProcessor& m_processor;
 		Controller& m_controller;
+		std::shared_ptr<StudioLink*> m_alive;	// before the listener that uses it: made first, gone last
 		baseLib::EventListener<synthLib::SysexBuffer> m_sysexListener;
 		std::vector<baseLib::EventListener<pluginLib::Parameter*>> m_paramListeners;
 		std::array<std::atomic<uint32_t>, 16> m_dirtyParams{};		// bit n = index n (0-25)
@@ -128,6 +129,5 @@ namespace mdJucePlugin
 		const void* m_sampleSource = nullptr;
 		const void* m_workingKitSource = nullptr;
 		deskCore::LifeFacts::Probe m_probed = deskCore::LifeFacts::Probe::Loading;
-		std::shared_ptr<StudioLink*> m_alive;
 	};
 }

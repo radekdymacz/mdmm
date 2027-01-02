@@ -2,6 +2,7 @@
 
 #include "mdController.h"
 #include "mdDeskSession.h"
+#include "mdMachineMidiOut.h"
 #include "mdNativeDevice.h"
 #include "mdPluginProcessor.h"
 #include "nativeSounds.h"
@@ -54,7 +55,12 @@ namespace mdJucePlugin
 		// alpha project's MIDI mapping (read only), what our own engine keeps, the DAW's values on their way to it, and that it was
 		// chosen. The rest (the device state "MIDI", the machine
 		// memory's mark "MMEM", ...) is the machine's or is taken from the project when the machine comes.
-		constexpr std::array<std::array<char, 4>, 6> g_machineFree{pluginLib::fourCC("MDSK"), pluginLib::fourCC("NATV"), pluginLib::fourCC("NATP"), pluginLib::fourCC("ENGN"),
+		// The plug-in's own settings live without a machine too: the gain, the sample rate conversion, the MIDI ports and
+		// routes, the program's name, the RAM recorders' way (AudioPluginAudioProcessor::saveOwnSettings).
+		constexpr std::array<std::array<char, 4>, 14> g_machineFree{
+			pluginLib::fourCC("GAIN"), pluginLib::fourCC("DSPC"), pluginLib::fourCC("DSSR"), pluginLib::fourCC("RSMP"), pluginLib::fourCC("mpIO"),
+			pluginLib::fourCC("MiRM"), pluginLib::fourCC("PROG"), pluginLib::fourCC("RAMF"),
+			pluginLib::fourCC("MDSK"), pluginLib::fourCC("NATV"), pluginLib::fourCC("NATP"), pluginLib::fourCC("ENGN"),
 			pluginLib::fourCC("AUTO"), pluginLib::fourCC("MDLN")};
 	}
 
@@ -62,6 +68,7 @@ namespace mdJucePlugin
 	std::vector<pluginLib::ProjectChunk> DeskHost::machineFreeChunks() const
 	{
 		baseLib::BinaryStream s;
+		m_processor.saveOwnSettings(s);
 		saveChunks(s);
 		std::vector<uint8_t> block;
 		s.toVector(block);
@@ -80,7 +87,8 @@ namespace mdJucePlugin
 		beginProjectLoad();
 		baseLib::BinaryStream s(pluginLib::writeChunks(given));
 		baseLib::ChunkReader reader(s);
-		addChunkReaders(reader);
+		const machineMidiOut::RouteAfterLoad machineMidiRoute(m_processor.getMidiRoutingMatrix());	// B-037, as in loadCustomData
+		m_processor.loadChunkData(reader);	// with this host's own readers
 		(void)reader.tryRead();
 	}
 
@@ -111,10 +119,18 @@ namespace mdJucePlugin
 			heldFree = m_heldFree;
 		}
 		const auto now = machineFreeChunks();
+		if(held.empty())
+		{
+			// no project to keep: the plug-in's own state saves what moved, and nothing is saved when nothing did
+			const bool asNew = std::all_of(now.begin(), now.end(), [this](const pluginLib::ProjectChunk& _c)
+			{
+				const auto* const c = pluginLib::findChunk(m_newSettings, _c.fourCC);
+				return c && *c == _c;
+			});
+			return asNew ? std::optional<std::vector<uint8_t>>(std::vector<uint8_t>{}) : std::nullopt;
+		}
 		if(now == heldFree)
 			return held;
-		if(held.empty())
-			return std::nullopt;	// no project to keep: the plug-in's own state saves them
 		auto project = pluginLib::parseProject(held);
 		if(!project)
 			return held;
@@ -173,6 +189,14 @@ namespace mdJucePlugin
 
 	void DeskHost::startSession()
 	{
+		{
+			baseLib::BinaryStream s;
+			m_processor.saveOwnSettings(s);
+			std::vector<uint8_t> block;
+			s.toVector(block);
+			if(auto chunks = pluginLib::parseChunks(block))
+				m_newSettings = std::move(*chunks);
+		}
 		m_session = DeskSession::create(m_processor);
 #if MDMM_EDITFLOW_DRIVER
 		m_editFlowDriver = startEditFlowDriver(m_processor, *m_session);

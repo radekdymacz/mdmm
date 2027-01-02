@@ -71,8 +71,8 @@ const el = strips[0];
 check(el.attrs.role === "slider" && el.attrs["aria-valuenow"] === "-6" && el.attrs["aria-valuetext"] === "-6.0 dB" && el.dataset.gain === "-6", "a slider at the plug-in's volume");
 check(el.querySelector(".volcap").style.bottom === (V.pos(-6) * 100).toFixed(1) + "%", "the volume line at -6 dB");
 const L = el.querySelector(".volL"), R = el.querySelector(".volR");
-check(L.querySelector(".volfill").style.height === (V.pos(20 * Math.log10(0.5)) * 100).toFixed(1) + "%"
-	&& R.querySelector(".volfill").style.height === (V.pos(20 * Math.log10(0.1)) * 100).toFixed(1) + "%", "each bar its side's level in dBFS on the same scale");
+check(L.querySelector(".volfill").style.transform === `scaleY(${V.pos(20 * Math.log10(0.5)).toFixed(3)})`
+	&& R.querySelector(".volfill").style.transform === `scaleY(${V.pos(20 * Math.log10(0.1)).toFixed(3)})`, "each bar its side's level in dBFS on the same scale");
 check(L.querySelector(".volhold").style.bottom === (V.pos(20 * Math.log10(0.5)) * 100).toFixed(1) + "%" && !L.querySelector(".volhold").hidden, "each bar its own peak hold");
 check(!el.classList.contains("clip"), "no clip yet");
 const tip = body.children.find(c => /voltip/.test(c.className));

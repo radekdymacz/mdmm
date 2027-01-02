@@ -462,9 +462,9 @@ const Syx = (() => {
 	pop.addEventListener("pointerdown", e => {
 		const v = e.target.closest?.("[data-sxv]"); if (!v || e.button !== 0) return;
 		let y = e.clientY, moved = 0;
-		const move = ev => { const d = Math.trunc((y - ev.clientY) / 6); if (d) { nudge(v, d); y -= d * 6; moved += Math.abs(d); v.dataset.dragged = "1"; } };
-		const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (!moved) delete v.dataset.dragged; };
-		addEventListener("pointermove", move); addEventListener("pointerup", up);
+		const move = ev => { if (!ev.buttons) { up(); return; } const d = Math.trunc((y - ev.clientY) / 6); if (d) { nudge(v, d); y -= d * 6; moved += Math.abs(d); v.dataset.dragged = "1"; } };
+		const up = () => { removeEventListener("pointermove", move); for (const n of ["pointerup", "pointercancel", "blur"]) removeEventListener(n, up); if (!moved) delete v.dataset.dragged; };
+		addEventListener("pointermove", move); for (const n of ["pointerup", "pointercancel", "blur"]) addEventListener(n, up);	/* let go outside the window too */
 	});
 	function select(how) {
 		const list = last.items[tab] || [];

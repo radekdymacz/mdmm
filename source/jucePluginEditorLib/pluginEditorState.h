@@ -108,6 +108,7 @@ namespace jucePluginEditorLib
 		Skin m_currentSkin;
 		float m_rootScale = 1.0f;
 		std::vector<Skin> m_includedSkins;
+		std::shared_ptr<int> m_alive = std::make_shared<int>(0);	// what a posted call asks before it uses this object
 		std::vector<uint8_t> m_instanceConfig;
 		std::string m_skinFolderName;
 	};

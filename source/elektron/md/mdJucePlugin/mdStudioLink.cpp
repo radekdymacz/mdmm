@@ -37,8 +37,8 @@ namespace mdJucePlugin
 	StudioLink::StudioLink(AudioPluginAudioProcessor& _processor, Controller& _controller)
 		: m_processor(_processor)
 		, m_controller(_controller)
-		, m_sysexListener(_controller.evDeviceSysex, [this](const synthLib::SysexBuffer& _m) { onDeviceSysex(_m); })
 		, m_alive(std::make_shared<StudioLink*>(this))
+		, m_sysexListener(_controller.evDeviceSysex, [this](const synthLib::SysexBuffer& _m) { onDeviceSysex(_m); })
 	{
 		for(uint8_t t = 0; t < 16; ++t)
 		{

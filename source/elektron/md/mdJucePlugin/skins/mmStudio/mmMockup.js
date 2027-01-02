@@ -2100,8 +2100,8 @@ if (typeof module !== "undefined") module.exports = { Beat };
 /* The project's file on the page (1.0, the journey review's proposal 4), both editors. The host keeps the file: the standalone
    apps (mdFileMenu.h, with the same entries in their File menu) and the web page (mdmmWeb.js). A plug-in offers none: there the
    DAW's project holds the machine.
-     host -> page  {type: "files", name, saved, auto, say, n, look}   there are project files: the open one's name ("" for none), when it was
-                     saved and when the app last kept the work by itself ("15:42"), and a sentence to show, once for each n
+     host -> page  {type: "files", name, saved, auto, unkept, say, n, look}   there are project files: the open one's name ("" for none), when it was
+                     saved and when the app last kept the work by itself ("15:42") or why it does not (unkept), and a sentence to show, once for each n
                    {type: "fileMenu", do: "new" | "fresh" | "reset" | "import" | "export"}   the app's menu asks for a dialog of the page;
                      fresh: the project is saved (saveFirst), start the new one now
                    {type: "fileMenu", do: "wav", names, pattern, song, first, last}   the sheet of Export as WAV (files.wav: the host can):
@@ -2127,7 +2127,7 @@ const Files = (() => {
 	}
 	/* the times and the name, as Save's tooltip */
 	function about(s) {
-		return [s.name ? `${s.name}${s.saved ? `, saved at ${s.saved}` : ""}` : "Not saved in a file yet", s.auto ? `The app kept your work at ${s.auto}` : ""].filter(Boolean).join(". ") + ".";
+		return [s.name ? `${s.name}${s.saved ? `, saved at ${s.saved}` : ""}` : "Not saved in a file yet", s.unkept || s.auto && `The app kept your work at ${s.auto}`].filter(Boolean).join(". ") + ".";
 	}
 	function entries() {
 		const sel = document.getElementById("engsel"); if (!sel) return;
@@ -2157,7 +2157,7 @@ const Files = (() => {
 			it("Save", "file-save", "save"), it("Save as…", "file-save-as", "saveAs"),
 			...(state.wav ? [{ id: "file-wav", label: "Export as WAV…", run: () => run("wav") }] : []), "-",
 			{ id: "file-import", label: "Import SysEx…", run: () => Syx.menu("import") }, { id: "file-export", label: "Export SysEx…", run: () => Syx.menu("export") }, "-",
-			{ note: state.auto ? `Your work was kept by itself at ${state.auto}` : "Your work is kept by itself" }];
+			{ note: state.unkept || (state.auto ? `Your work was kept by itself at ${state.auto}` : "Your work is kept by itself") }];
 	}
 	/* ---- Export as WAV: one small sheet (#wavpop) ---- */
 	let pop = null, wav = null;	/* wav: {names, pattern, song, what, times, apart, ends, part: null or 0 to 1} */
@@ -2784,12 +2784,12 @@ const StepSel = (() => {
 	/* ---- the step menu's visible key (Radek, 2026-10-12: nothing only behind a right-click): a small ⋯ inside the
 	   top-right corner of the selection's last step that is on screen; a click opens the same step menu, right-click
 	   stays a shortcut. It floats (no row of its own, the layout stays), under the popovers and hidden while a dialog
-	   or a menu is open. It is placed frame by frame only while there is a selection (moreWake starts that, from the
+	   or a menu is open. It is placed frame by frame while it moves, and looked after a few times a second while it stands, only while there is a selection (moreWake starts that, from the
 	   editors' syncSel, a scroll or a resize). o: {active(): a selection on the Pattern page; cells(): the selected
 	   steps in order; clip(): the scrolling grid, the part of it on screen; open(x, y): the step menu there} ---- */
 	/* held: a press on the page (a click, a drag or a ⌘-drag over the steps) hides the key until the release, so it
 	   never sits under the pointer's path (it moves to the selection's last step as a drag grows the selection) */
-	let more = null, moreRaf = 0, held = false;
+	let more = null, moreRaf = 0, moreAt = "", moreStill = 0, moreNap = 0, held = false;
 	function morePlace() {
 		const b = more?.b, o = more?.o; if (!b) return false;
 		if (!o.active()) { b.hidden = true; return false; }
@@ -2804,15 +2804,18 @@ const StepSel = (() => {
 		/* inside the corner only: never over the step's centre, where a click or a drag starts (0.6 e2e: the real
 		   editor's ⌘-drag was "covered by #stepmore") */
 		const w = Math.max(6, Math.min(16, Math.floor(r.width / 2) - 2)), h = Math.max(6, Math.min(11, Math.floor(r.height / 2) - 2));
-		b.hidden = false; b.style.width = w + "px"; b.style.height = h + "px";
-		b.style.left = Math.round(r.right - w - 1) + "px"; b.style.top = Math.round(r.top + 1) + "px";
+		const x = Math.round(r.right - w - 1), y = Math.round(r.top + 1), at = [x, y, w, h].join();
+		if (b.hidden) b.hidden = false;
+		if (at !== moreAt) { moreAt = at; moreStill = 0; b.style.width = w + "px"; b.style.height = h + "px"; b.style.left = x + "px"; b.style.top = y + "px"; }
 		return true;
 	}
 	function moreWake() {
+		moreStill = 0;
+		if (moreNap) { clearTimeout(moreNap); moreNap = moreRaf = 0; }
 		if (!more || moreRaf || typeof requestAnimationFrame === "undefined") return;
 		/* a frame that runs at once (a test's stand-in) must not recurse */
 		let inTick = false;
-		const tick = () => { if (inTick) return; inTick = true; moreRaf = morePlace() ? (requestAnimationFrame(tick) || -1) : 0; inTick = false; };
+		const tick = () => { if (inTick) return; inTick = true; moreRaf = 0; if (morePlace()) { if (++moreStill < 20) moreRaf = requestAnimationFrame(tick) || -1; else { moreRaf = -1; moreNap = setTimeout(() => { moreNap = 0; tick(); }, 120); } } inTick = false; };
 		moreRaf = -1;
 		moreRaf = requestAnimationFrame(tick) || -1;
 	}
@@ -4121,9 +4124,10 @@ const DeskCaps = (() => {
 				if (disable && "disabled" in el && !el.disabled) { el.disabled = true; was.disabled = true; }
 				mine.set(el, was);
 			}
-			el.dataset[attr] = "1";
-			el.title = why;
-			el.setAttribute("aria-disabled", "true");
+			/* only what is not so yet: this runs often, and each write wakes whoever watches the page */
+			if (el.dataset[attr] !== "1") el.dataset[attr] = "1";
+			if (el.title !== why) el.title = why;
+			if (el.getAttribute?.("aria-disabled") !== "true") el.setAttribute("aria-disabled", "true");
 		}
 		for (const [cap, sel] of Object.entries(cards)) {
 			const card = one(sel), why = reason(cap);
@@ -4969,9 +4973,9 @@ const Syx = (() => {
 	pop.addEventListener("pointerdown", e => {
 		const v = e.target.closest?.("[data-sxv]"); if (!v || e.button !== 0) return;
 		let y = e.clientY, moved = 0;
-		const move = ev => { const d = Math.trunc((y - ev.clientY) / 6); if (d) { nudge(v, d); y -= d * 6; moved += Math.abs(d); v.dataset.dragged = "1"; } };
-		const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (!moved) delete v.dataset.dragged; };
-		addEventListener("pointermove", move); addEventListener("pointerup", up);
+		const move = ev => { if (!ev.buttons) { up(); return; } const d = Math.trunc((y - ev.clientY) / 6); if (d) { nudge(v, d); y -= d * 6; moved += Math.abs(d); v.dataset.dragged = "1"; } };
+		const up = () => { removeEventListener("pointermove", move); for (const n of ["pointerup", "pointercancel", "blur"]) removeEventListener(n, up); if (!moved) delete v.dataset.dragged; };
+		addEventListener("pointermove", move); for (const n of ["pointerup", "pointercancel", "blur"]) addEventListener(n, up);	/* let go outside the window too */
 	});
 	function select(how) {
 		const list = last.items[tab] || [];
@@ -7452,7 +7456,7 @@ function outOf(b){if(S.routing==="6xMONO")return"not sent out";if(b==="AB")retur
    sample over 0 dBFS). -60 dB at the left end, 0 dBFS at the right. Decay is the page's: 30 dB a second, the bars fall
    on their own between messages. An output the host did not enable is dimmed. The LCD's ink only. */
 const MX0=1052,MXW=90,MFLOOR=-60,MFALL=0.03,MHOLD=1500,MCLIP=4000,MQ=-96;
-const MIXM={want:false,raf:0,els:null,drawn:"",pairs:BUSES.map(()=>({on:false,clipAt:-1e9,ch:[0,1].map(()=>({pk:MQ,rm:MQ,hv:MQ,ht:-1e9,t:0}))}))};
+const MIXM={want:false,raf:0,els:null,drawn:"",at:0,pairs:BUSES.map(()=>({on:false,clipAt:-1e9,ch:[0,1].map(()=>({pk:MQ,rm:MQ,hv:MQ,ht:-1e9,t:0}))}))};
 const mdecay=(v,t0,now)=>Math.max(MQ,v-MFALL*Math.max(0,now-t0));
 const mholdAt=(c,now)=>now-c.ht<MHOLD?c.hv:mdecay(c.hv,c.ht+MHOLD,now);
 const mpos=db=>Math.max(0,Math.min(1,(db-MFLOOR)/-MFLOOR));
@@ -7468,7 +7472,7 @@ function meterSvg(k,y){const nm=["A/B","C/D","E/F"][k],bar=(i,yy)=>`<rect class=
 function mixMeterEls(){const E=MIXM.els;if(E&&E.root.isConnected)return E;const root=document.querySelector("svg.route");if(!root)return MIXM.els=null;
  const one=a=>{const o={};root.querySelectorAll(`[${a}]`).forEach(e=>{o[e.getAttribute(a)]=e});return o};
  return MIXM.els={root,pk:one("data-mp"),rm:one("data-mr"),hd:one("data-mh"),clip:one("data-mc"),grp:one("data-mt")}}
-function mixMeterPaint(now,force){const E=mixMeterEls();if(!E)return;if(force)MIXM.drawn="";let key="";
+function mixMeterPaint(now,force){const E=mixMeterEls();if(!E)return;MIXM.at=now;if(force)MIXM.drawn="";let key="";
  BUSES.forEach((b,k)=>{const sh=[0,1].map(i=>mixShown(k,i,now));key+=sh.map(x=>[x.pk,x.rm,x.hd,x.clip,x.on].map(v=>typeof v==="number"?Math.round(v*MXW):+v).join(",")).join(";")+"|"});
  if(key===MIXM.drawn)return;MIXM.drawn=key;
  BUSES.forEach((b,k)=>{const P=MIXM.pairs[k];E.grp[k]?.classList.toggle("off",!P.on);
@@ -7476,7 +7480,8 @@ function mixMeterPaint(now,force){const E=mixMeterEls();if(!E)return;if(force)MI
    E.pk[id]?.setAttribute("width",(x.pk*MXW).toFixed(1));E.rm[id]?.setAttribute("width",(x.rm*MXW).toFixed(1));
    E.hd[id]?.setAttribute("x",(MX0+Math.max(0,x.hd*MXW-1.5)).toFixed(1));E.hd[id]?.setAttribute("opacity",x.hd>0?"1":"0")});
   E.clip[k]?.classList.toggle("on",mixShown(k,0,now).clip)})}
-function mixMeterFrame(){MIXM.raf=0;if(!MIXM.want)return;mixMeterPaint(performance.now());MIXM.raf=requestAnimationFrame(mixMeterFrame)}
+/* between messages the bars fall on their own, as often as messages come: on every frame they kept a slow computer busy */
+function mixMeterFrame(){MIXM.raf=0;if(!MIXM.want)return;if(performance.now()-MIXM.at>=40)mixMeterPaint(performance.now());MIXM.raf=requestAnimationFrame(mixMeterFrame)}
 /* the host's message: into the state, drawn at once when this page is shown; a message while it is not (a restarted page,
    a host that did not hear the page leave) is answered with off */
 function mixLevels(m){if(!MIXM.want){if(HOST.mixMeters)HOST.mixMeters(false);return}mixFeed(m,performance.now());mixMeterPaint(performance.now());DeskVolume.trackLevels(m.tracks)}
@@ -9453,7 +9458,8 @@ function markNa(){
  for(const[kind,attr] of [["pattern","ps"],["kit","ks"]])for(const el of $$(`#libpop .${attr}[data-${attr}]`)){const miss=READING[kind].has(+el.dataset[attr]);
   if(miss!==(el.dataset.na==="1")){if(miss){el.dataset.na="1";el.title=READ_NOTE}else delete el.dataset.na}}}
 let naQueued=false;
-new MutationObserver(()=>{if(!naQueued){naQueued=true;queueMicrotask(()=>{naQueued=false;markNa()})}}).observe(document.body,{childList:true,subtree:true});
+/* new controls only: POSITION and other words that change while it plays bring none */
+new MutationObserver(l=>{if(!naQueued&&l.some(m=>[...m.addedNodes].some(n=>n.nodeType===1))){naQueued=true;queueMicrotask(()=>{naQueued=false;markNa()})}}).observe(document.body,{childList:true,subtree:true});
 DeskCaps.guard({attr:"na",events:["pointerdown","click","change","wheel","keydown","dragstart"],say:t=>toast(t)});
 function disable(cap,why){NA[cap]=why||"";markNa()}
 function setReading(kind,slots){READING[kind]=new Set(slots);markNa()}
