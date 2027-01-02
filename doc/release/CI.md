@@ -287,6 +287,16 @@ Flow: develop locally, all tests on CI. merge main into `release/0.x.y` -> push 
    Radek runs it until CI has the Cloudflare secrets). The Discord announcement waits up to an hour for the release
    page to be live, so its link preview has the image.
 
+## The finished files: `mdmm-release-check.yml`
+
+The original sounds go into the packages after CI (`scripts/mdmm-app-original.py`), so what users download is not what CI
+started. This workflow downloads a release (a draft too), checks SHA256SUMS, and on Windows, two Ubuntu versions and both
+macOS chips: starts the apps and the VST3, runs pluginval and auval, plays notes in each plug-in at three sample rates,
+opens what the plug-ins of earlier releases saved, and on macOS installs the release over 0.9.1.
+
+- By hand, with the tag: on the filled draft, before it is published. By a push to `release-check/<tag>`: after it.
+- The editors wait for a late answer on GitHub's Intel Macs; `ui_probe.swift` prints how late.
+
 ## PGO (profile-guided optimisation, macOS)
 
 The macOS editors are built with a profile of the emulation at work (lever L6,
