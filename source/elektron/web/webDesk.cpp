@@ -7,6 +7,7 @@
 #include "mdDesk/mdDeskSetup.h"
 #include "mdJucePlugin/mdSyxWork.h"
 #include "mmDesk/mmDesk.h"
+#include "nativeMachinedrum.h"
 #include "nativeSounds.h"
 #include "nativeStarterSets.h"
 #include "nativeWaves.h"
@@ -608,6 +609,7 @@ namespace mdmmWeb
 				{
 					Writer w(toMachine::Audition);
 					w.put(_clip.pcm ? _clip.rate : 0);
+					w.put(_clip.loop ? _clip.loop->first : uint32_t{0}).put(_clip.loop ? _clip.loop->second : uint32_t{0});
 					if(_clip.pcm)
 						w.bytes(_clip.pcm->data(), _clip.pcm->size() * sizeof(int16_t));
 					m_auditionPlays = _clip.pcm != nullptr;
@@ -619,6 +621,10 @@ namespace mdmmWeb
 					if(m_facts.auditionId < m_audition)
 						return ed::AuditionStatus{m_audition, m_auditionPlays, 0};	// on its way
 					return ed::AuditionStatus{m_facts.auditionId, m_facts.auditionPlaying != 0, m_facts.auditionPosition};
+				};
+				d.samplePlayed = [](const ed::MdSampleSlot& _slot, const std::array<uint8_t, 8>& _values)
+				{
+					return mdNative::Machinedrum::samplePlayed(*_slot.pcm, _slot.rate, _slot.ram ? -1 : _slot.slot, _values, _slot.loop);
 				};
 				const auto profile = noRom(mdDesk::nativeProfile());
 				auto desk = std::make_unique<mdDesk::Desk>(port<mdDesk::Desk::Port>(std::move(d)), profile);
@@ -680,6 +686,7 @@ namespace mdmmWeb
 						{
 							s.ram = slots == &bank.ram;
 							s.slot = _r.get<uint8_t>();
+							const bool same = _r.get<bool>();
 							s.empty = _r.get<bool>();
 							s.length = _r.get<uint32_t>();
 							s.rate = _r.get<uint32_t>();
@@ -687,6 +694,16 @@ namespace mdmmWeb
 							const auto from = _r.get<uint32_t>(), to = _r.get<uint32_t>();
 							if(from != ~uint32_t{0})
 								s.loop = {from, to};
+							if(same)
+							{
+								const auto* const had = m_bank ? slots == &bank.rom ? &m_bank->rom : &m_bank->ram : nullptr;
+								const auto at = static_cast<size_t>(&s - slots->data());
+								if(!had || at >= had->size())
+									return;
+								s.peaks = (*had)[at].peaks;
+								s.pcm = (*had)[at].pcm;
+								continue;
+							}
 							const auto peaks = _r.get<uint32_t>();
 							if(const auto* p = reinterpret_cast<const int8_t*>(_r.bytes(peaks)))
 								s.peaks.assign(p, p + peaks);
@@ -695,6 +712,8 @@ namespace mdmmWeb
 							{
 								auto pcm = std::make_shared<std::vector<int16_t>>(n);
 								std::memcpy(pcm->data(), p, size_t{n} * 2);
+								if(s.peaks.empty())
+									s.peaks = ed::mdPeaks(n, ed::g_mdSampleBins, [&](const uint32_t _i) { return static_cast<float>((*pcm)[_i]) / 32768.0f; });
 								s.pcm = std::move(pcm);
 							}
 						}
@@ -713,6 +732,16 @@ namespace mdmmWeb
 			{
 				if(_slot >= 0 && _slot < 48)
 					m_desk->loadSample(static_cast<uint8_t>(_slot), _name, _data);
+			}
+
+			Bytes sample(const bool _ram, const size_t _slot) const override
+			{
+				if(!m_bank)
+					return {};
+				const auto& list = _ram ? m_bank->ram : m_bank->rom;
+				if(_slot >= list.size() || !list[_slot].pcm)
+					return {};
+				return Writer(0).put(list[_slot].rate).bytes(list[_slot].pcm->data(), list[_slot].pcm->size() * sizeof(int16_t)).take();
 			}
 
 			void exportSamples(const Value& _message) override

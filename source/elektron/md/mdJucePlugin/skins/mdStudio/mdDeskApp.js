@@ -190,7 +190,13 @@ function setKitState(st) {
 	s.title = (st === "edited" ? "Kit edits are not saved on the machine. They are kept in the DAW project." : st === "clean" ? "The kit matches its saved slot on the machine." : "Not known yet")
 		+ (V.kitSource === "memory" ? " Read from the machine's memory." : "");
 }
-function syncUndoCounts() { const u = $("#undon"), r = $("#redon"); if (u) u.textContent = V.undoCount || ""; if (r) r.textContent = V.redoCount || ""; UndoWords.tips($("#undo"), $("#redo")); }
+/* ownSteps: the browser version keeps one list for the document and the samples (web/page/mdmmSteps.js) */
+const ownSteps = () => typeof StepList !== "undefined";
+function syncUndoCounts() {
+	const u = $("#undo"), r = $("#redo"), own = ownSteps(), n = own ? StepList.undos : V.undoCount, m = own ? StepList.redos : V.redoCount; if (!u) return;
+	u.disabled = own ? !n : !V.canUndo; r.disabled = own ? !m : !V.canRedo; if ($("#undon")) $("#undon").textContent = n || ""; if ($("#redon")) $("#redon").textContent = m || "";
+	UndoWords.tips(u, r); if (own) for (const [e, w, name, keys] of [[u, StepList.tip(false), "Undo", "Cmd+Z"], [r, StepList.tip(true), "Redo", "Shift+Cmd+Z"]]) if (w) e.title = e.dataset.undoTip = `${name}: ${w} (${Modifiers.say(keys)})`;
+}
 /* Commands at the gesture (P6): a control that changed a kit value sends that value; nothing is
    compared with an earlier copy. */
 function sendParam(t, g, n, v) {
@@ -214,6 +220,7 @@ function sendMfx(id, n, v) { const i = MFXD[id].k.indexOf(n), fx = mfxName(id); 
    "to" says where they go (a track's page, or a master effect). */
 function sendEditor(c, vals) {
 	const to = ED[c.dataset.ed].to?.(c); if (!to || !vals) return;
+	if (to.g === "own") { SamplerPage.turn(vals); return; }
 	/* the LFO's SPD DEPTH SHMIX are its routing page's LFOS LFOD LFOM: those are what Alt moves on every track */
 	if (to.g === "lfo") {
 		if (tweakEditor({ t: to.t, g: "rt" }, Object.fromEntries(Object.entries(vals).map(([n, v]) => [lfoRtName(n, to.t), v]).filter(([n]) => n)))) return;
@@ -237,6 +244,7 @@ function sendControl(el, v) {
 	else if (d.g === "lfo") sendLfo(t, d.n, v);
 	else if (d.g === "mfx") sendMfx(d.f, d.n, v);
 	else if (d.g === "lev") sendLevel(t, v);
+	else if (d.g === "own") SamplerPage.turn({ [d.n]: v });	/* a sample on no track: the browser version keeps its values */
 }
 /* LEV: the kit's level of track t (the machine's LEVEL knob; the kit that plays takes it at once as its level CC) */
 function sendLevel(t, v) { cmd("level", { k: V.kit, t, v }, "lev:" + t, [[["tracks", t, "level"], v]]); }
@@ -247,8 +255,8 @@ function goPattern(p) {
 }
 function saveKit() { cmd("saveKit"); }
 /* Undo: right after New beat or Duplicate it also goes back to the pattern before (deskBeat.js) */
-function undoLast() { if (!Beat.undo()) cmd("undo"); }
-function redoLast() { if (!Beat.redo()) cmd("redo"); }
+function undoLast() { if (ownSteps() && StepList.undo()) return; if (!Beat.undo()) cmd("undo"); }
+function redoLast() { if (ownSteps() && StepList.redo()) return; if (!Beat.redo()) cmd("redo"); }
 /* The plug-in asks before a command would lose something (P6: one protocol, the plug-in's): its
    message, its alternatives, its confirm button, Cancel. Confirm sends the command again with force; an
    alternative ("Save and load") sends its first commands, each when the one before was taken, then the same;
@@ -270,7 +278,7 @@ function ref(el) {
 	const d = el.dataset, t = d.t != null ? +d.t : S.sel, tr = V.tracks[t];
 	switch (d.g) {
 	case "syn": return [tr.syn, d.n]; case "fx": return [tr.fx, d.n]; case "rt": return [tr.rt, d.n]; case "lfo": return [tr.lfo, d.n];
-	case "lev": return [tr, "level"];
+	case "lev": return [tr, "level"]; case "own": return [SamplerPage.own(), d.n];
 	case "mfx": return [V.mfx[d.f].v, d.n]; case "src": return [Mods.source(d.src), d.n]; case "link": return [Mods.doc.links[+d.li], d.n];
 	}
 }
@@ -310,7 +318,7 @@ function syncControls() {
 			if (mp.length) el.title = "Mapped: " + mp.map(m => "CC " + m.cc).join(", ");
 		}
 		/* a lock on LFOS, LFOD or LFOM shows on the LFO section's SPD, DEPTH, SHMIX (the same kit parameters) */
-		if (el.classList.contains("pc") && !["mfx", "src", "link", "lev"].includes(el.dataset.g)) el.classList.toggle("lk", V.locks.has(lk(el.dataset.t != null ? +el.dataset.t : S.sel, el.dataset.g === "lfo" ? lfoRtName(el.dataset.n, el.dataset.t != null ? +el.dataset.t : S.sel) : el.dataset.n)));
+		if (el.classList.contains("pc") && !["mfx", "src", "link", "lev", "own"].includes(el.dataset.g)) el.classList.toggle("lk", V.locks.has(lk(el.dataset.t != null ? +el.dataset.t : S.sel, el.dataset.g === "lfo" ? lfoRtName(el.dataset.n, el.dataset.t != null ? +el.dataset.t : S.sel) : el.dataset.n)));
 	});
 	/* B-169: the values that belong to no track (the master effects, and the top bar's tempo, swing and accent) show their mapping and the LEARN target the same way */
 	$$("#main .pc[data-g='mfx']").forEach(el => markGlobal(el));
@@ -331,6 +339,7 @@ function secAction(kind) {
 	if (S.ws === "sound") { const a = { k: V.kit, t: S.sel }; cmd(kind === "copy" ? "copySound" : kind === "clear" ? "clearSound" : "pasteSound", a); return; }
 	if (S.ws === "song") { const i = S.songSel;
 		if (kind === "copy") songCmd("copyRow", { i }); else if (kind === "clear") songAction("del"); else { const at = V.song[i]?.type === "end" ? i : i + 1; songCmd("pasteRow", { i: at }); S.songSel = at; } return; }
+	if (S.ws === "sampler" && newSampler()) { SamplerPage.clip(kind); return; }
 	toast("Copy, clear and paste work in Pattern, Kit and Song.");
 }
 

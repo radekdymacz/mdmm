@@ -174,7 +174,7 @@ namespace mdDesk
 			uint8_t slot = 0;
 			std::string name;
 			uint32_t rate = 0;
-			bool loop = false;
+			std::optional<std::pair<uint32_t, uint32_t>> loop;
 			std::shared_ptr<const std::vector<int16_t>> pcm;
 			uint32_t length() const { return pcm ? static_cast<uint32_t>(pcm->size()) : 0; }
 		};

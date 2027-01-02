@@ -70,6 +70,8 @@
 		const go = () => { if (rest.length) toTheDesk(rest); rest = []; };
 		for (const m of batch) {
 			if (own(m)) continue;
+			/* what was taken back or done again is kept now, not with the next round: it stays so when the page is closed soon after */
+			if ((m.op === "undo" || m.op === "redo") && started && Keep.on) setTimeout(() => Keep.ask(), 30);
 			if (P && P.takes(m)) { go(); P.take(m); } else rest.push(m);
 		}
 		go();
@@ -155,9 +157,10 @@
 	for (const type of ["pointerdown", "mousedown", "keydown", "pointerup", "touchend", "click"]) addEventListener(type, wake, true);
 	const begin = () => dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));	/* closes the start-up screen that waits (gate) */
 	/* Chrome takes no blob: script in a page opened from a file, but a data: one; a page's rules (CSP) may allow only blob: */
-	async function addWorklet(code) {
-		try { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
-		catch (_) { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); }
+	const addWorklet = code => addTo(ctx, code);
+	async function addTo(to, code) {
+		try { await to.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
+		catch (_) { await to.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); }
 	}
 	/* A viewer that refuses every worklet script (the file previews of some apps): the same machine on the page's own thread, with more
 	   latency, and a busy page can be heard. The script goes in as one of the page's own, which such a viewer does run. */
@@ -290,6 +293,7 @@
 		if (P && use === "syx") P.openSyx(file.name, b); else fileToDesk(use, slot, file.name, b);
 	};
 	const fileToDesk = (use, slot, name, b) => {
+		if (use === "sample" && typeof StepList !== "undefined") StepList.will(`${name.replace(/\.\w+$/, "")} into slot ${String(slot + 1).padStart(2, "0")}`);
 		const u = enc.encode(use), n = enc.encode(name);
 		const all = new Uint8Array(u.length + n.length + b.length);
 		all.set(u); all.set(n, u.length); all.set(b, u.length + n.length);
@@ -302,6 +306,17 @@
 		i.type = "file"; i.accept = accept; i.style.display = "none";
 		i.onchange = () => { if (i.files[0]) run(i.files[0]); i.remove(); };
 		document.body.appendChild(i); i.click();
+	}
+	if (typeof SampleMic !== "undefined") SampleMic.connect({ ctx: () => ctx, worklet: addTo, load: (slot, name, b) => fileToDesk("sample", slot, name, b), rom: romSlot, slot: slotNow });
+	/* what ROM slot i holds from the factory, when the page has the originals: {rate, name, pcm}, or null */
+	function romSlot(i) {
+		const n = desk ? desk._mdmm_rom(i) : 0; if (!n) return null; const b = desk.HEAPU8.slice(desk._mdmm_packet(), desk._mdmm_packet() + n), v = new DataView(b.buffer);
+		return { rate: v.getUint32(0, true), name: new TextDecoder().decode(b.subarray(4, 12)).replace(/\0.*$/, ""), pcm: new Int16Array(b.buffer, 12) };
+	}
+	/* what sample slot i (or RAM take i) holds now: {rate, pcm}, or null */
+	function slotNow(ram, i) {
+		const n = desk ? desk._mdmm_desk_sample(ram ? 1 : 0, i) : 0; if (n < 6) return null; const b = desk.HEAPU8.slice(desk._mdmm_packet() + 1, desk._mdmm_packet() + n);
+		return { rate: new DataView(b.buffer).getUint32(0, true), pcm: new Int16Array(b.buffer, 4) };
 	}
 	const choose = m => pick(m.accept, f => openFile(m.use, m.slot, f));
 	let written = null;		/* who takes the file the desk writes next, instead of a download */
@@ -329,6 +344,7 @@
 		if (!hasFiles(e)) return;
 		e.preventDefault(); over = 0;
 		if (!started) return;
+		if (typeof SamplerPage !== "undefined" && SamplerPage.files(e)) { page({ type: "dragFiles", active: false }); return; }	/* sounds, for its library */
 		dropped.id++; dropped.files = [...e.dataTransfer.files];
 		const z = zoom;
 		page({ type: "drop", drop: dropped.id, items: dropped.files.map((f, n) => ({ n, kind: kindOf(f.name), name: f.name })), x: e.clientX / z, y: e.clientY / z });

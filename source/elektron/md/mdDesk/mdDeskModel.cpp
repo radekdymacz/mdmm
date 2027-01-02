@@ -433,8 +433,8 @@ namespace mdDesk
 			{"sampleWave", Owner::Setup, Gate::None, -1, {{"bank", ArgType::Text, 0, 0, false, {"rom", "ram"}}, {"slot", ArgType::Integer, 0, 47},
 				{"bins", ArgType::Integer, 1, static_cast<double>(ed::g_mdSampleWaveMaxBins)}},
 				"a slot's waveform at the width it is drawn at: {\"type\":\"sampleWave\"} with up to bins min, max pairs (16-bit)"},
-			{"audition", Owner::Setup, Gate::None, -1, {{"bank", ArgType::Text, 0, 0, false, {"rom", "ram"}}, {"slot", ArgType::Integer, 0, 47}},
-				"play a slot's sample once from the start on the plug-in's own output (the emulator); another audition stops; {\"type\":\"audition\"} says when it plays and stops"},
+			{"audition", Owner::Setup, Gate::None, -1, {{"bank", ArgType::Text, 0, 0, false, {"rom", "ram"}}, {"slot", ArgType::Integer, 0, 47}, opt({"values", ArgType::Array})},
+				"play a slot's sample once from the start on the plug-in's own output (the emulator); another audition stops; values: as a track with these eight (PTCH DEC HOLD BRR STRT END RTRG RTIM) plays it, where the host can; {\"type\":\"audition\"} says when it plays and stops"},
 			{"auditionStop", Owner::Setup, Gate::None, -1, {}, "stop the audition"},
 			// ---- 0.9: the sample manager (doc/release/0.9/md-sample-manager.md) ----
 			{"sampleCopy", Owner::Setup, Gate::None, -1, {{"bank", ArgType::Text, 0, 0, false, {"rom", "ram"}}, {"slot", ArgType::Integer, 0, 47}},

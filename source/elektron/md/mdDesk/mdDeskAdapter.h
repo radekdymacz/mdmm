@@ -102,6 +102,9 @@ namespace mdDesk
 		// 0 = not possible. Unset: this engine has no sound of its own (a real Machinedrum).
 		std::function<uint64_t(const elektronData::AuditionClip&)> audition;
 		std::function<elektronData::AuditionStatus()> auditionStatus;
+		// A slot's sample as a track with these eight values (PTCH DEC HOLD BRR STRT END RTRG RTIM) plays it, 44.1 kHz. Unset:
+		// only the plain sample.
+		std::function<std::vector<int16_t>(const elektronData::MdSampleSlot&, const std::array<uint8_t, 8>&)> samplePlayed;
 	};
 
 	// The Machinedrum's adapter interface (P6): deskCore's Machine protocol plus the facts a
@@ -130,6 +133,8 @@ namespace mdDesk
 		// P9, UW samples: _upload to ROM slot _slot (0-47) as SDS, paced by the machine's handshake
 		// (SdsSender); the device's other SysEx waits meanwhile. The reason when it cannot start ("" =
 		// started).
+		// A sample sent to the machine may go with its loop (our own engine).
+		virtual bool sampleLoops() const { return false; }
 		virtual std::string sendSample(uint8_t _slot, const elektronData::MdSampleUpload& _upload) = 0;
 		virtual void cancelSample() = 0;
 		// Our own engine only (Profile::emptySlots): the ROM slot is empty from now on; false: this machine can't.
@@ -140,6 +145,7 @@ namespace mdDesk
 		// engine cannot. The status of the latest request (another id: it is gone, e.g. a new device).
 		virtual uint64_t audition(const elektronData::AuditionClip&) { return 0; }
 		virtual elektronData::AuditionStatus auditionStatus() const { return {}; }
+		virtual std::vector<int16_t> samplePlayed(const elektronData::MdSampleSlot&, const std::array<uint8_t, 8>&) { return {}; }
 		// 0.9, Erase (mdDeskErase.h): a panel key pressed and the machine's screen as it is now (128 x 64, one bit a pixel); the
 		// adapter owns the device edge, so the desk asks it. Not possible here: false.
 		virtual bool pressPanel(const std::string&) { return false; }

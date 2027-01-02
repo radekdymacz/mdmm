@@ -8,6 +8,11 @@ internet. Nothing here is published by a script; putting it on a site is a separ
     node scripts/mdmm-web.mjs                    # temp/web-pages/Machinedrum Editor.html, Monomachine Editor.html,
                                                  # Machinedrum and Monomachine Editor.html, Phone Editor.html
     node scripts/mdmm-web-test.mjs               # the module alone, in node: about 5 s
+    node scripts/mdmm-web-sampler-test.cjs       # the Sampler page's PLAY by its sound, and its layout: under two minutes
+    node scripts/mdmm-web-sampler-page-test.cjs  # the Sampler page by hand: every key, drag and drop: under two minutes
+    node scripts/mdmm-web-steps-test.cjs         # one Undo, In the beat, Erase what no kit plays: under a minute
+    node scripts/mdmm-web-library-test.cjs       # its library: files, folders, search, trim, favourites, the copy, a reload: about a minute
+    node scripts/mdmm-web-mic-test.cjs           # Record on the Sampler page, with a pretended microphone: under a minute
     node scripts/mdmm-web-wav-test.mjs           # Export as WAV, in node: under a minute
     node scripts/mdmm-web-midi-test.mjs          # what a MIDI port's messages do, in node: at once
     node scripts/mdmm-web-page-test.cjs md       # the page in Chromium (Playwright): about a minute; also mm
@@ -99,32 +104,62 @@ one to save wins.
 ## The phone version
 
 `Phone Editor.html` (source: `source/elektron/web/phone`) is a second page on the same module: **both** machines in one page, with
-a layout for one hand. `#md` or `#mm` in the address picks the machine it opens with. Four instances of the module run in it: a
+a layout for one hand. There is no switch between them: the page has one list of tracks, and the chosen track's machine decides which
+controls it shows. `#md` or `#mm` in the address picks the machine of the first chosen track. Four instances of the module run in it: a
 desk and a machine each. Without an audio worklet the machine runs on the page's own thread instead.
 
 - `phoneHost.js`: the sound, the store, and one `Machine` each: the desk, the packets, commands (`send`), values under a finger
   (`turn`, one command a frame), files. The page sends the desktop editors' own commands and never changes a document itself.
 - `phoneModel.js`: one way to read both machines (tracks, sounds, locks, notes), on the desktop editors' tables (`MDX`, `MMX`:
   their files, each set in a function by `scripts/mdmm-web.mjs`). `phoneGraphs.js`: the curves and icons.
-- `phoneUi.js`: state, painting, gestures, playing and recording. `phonePages.js`: what each page shows, what its keys do, the start.
+- `phoneUi.js`: state, painting, gestures, playing and recording. `phonePages.js`: what each page shows, what its keys do.
+  `phoneStart.js`: the start, after every other file.
+- One list of tracks (`Tracks` in `phoneTracks.js`): drums, then synths, `"machine.track"` by name. A track is on it when a pattern with
+  the kit that plays has steps on it, or when Add put it there; it stays as long as the kit is used (`Choices` keeps it). Up to seven
+  stand in one row, more in two that slide, drums above synths. An empty beat begins with three drums and a synth. "Remove track" clears
+  its steps in this pattern and leaves the sound in the kit. `U.mach` is the machine of the chosen track (`Tracks.choose`).
+  Underneath the machines stay apart: kits, patterns, SysEx and kept work are the hardware's.
+- One Undo (`Order` in `phoneTracks.js`): each machine has its own steps, `Order` knows which one had the newest. Steps of one gesture on
+  both (tempo, a bar more, a pattern pasted: `Acts.two`) go together.
+- Undo after the page was closed (`Past` in `phonePast.js`): the last 30 steps are kept as the documents before and after them, beside the
+  work. They are used only by a tap, after the desks' own steps, and only while every document is exactly as the step left it; else they
+  go and the work stays. A new beat, a new song or a copy ends what is kept.
 - The Monomachine's 16 tracks: the phone counts tracks 0-15. `Sixteen` (`phoneModel.js`) makes one document of the first six and the
   ten in `more`; `Machine.wire` (`phoneHost.js`) turns 6-15 into the desk's 12-21 in every command.
 - `phoneTools.js`: the desktop editors' tools as sheets: copy, paste and clear for steps, sounds, kits, songs and rows; rotate, transpose,
   spread evenly, accent amount, arpeggiator, glide, song rows, samples. Left out: MIDI and SysEx (Safari on iPhone has no Web MIDI),
   the Monomachine's MIDI tracks and multi trig, separate outputs, the app's own modulators.
-- Sync (`Sync` in `phoneUi.js`, switched in Settings): play, stop, tempo and pattern go to both machines. While they play, a
-  pattern comes on both at the end of the one that lasts longer; tapped again, now. Mix can silence one machine (`hush`).
+- Sync (`Sync` in `phoneUi.js`, always on): play, stop, tempo and pattern go to both machines. While they play, a pattern comes on
+  both at the end of the one that lasts longer; tapped again, now. Mix > Master plays the drums or the synths only (`hush`).
 - Delay: a pad plays on touch, nothing is held back, and the end of the mix (`mdmm-limit` in `mdmmWorklet.js`) looks ahead by
   nothing; the browser's own compressor would add 6 ms. Settings shows what the browser says it adds after that.
+  Keys that lose nothing (`QUICK`: tracks, Play, record, tabs) act when the finger lands, a step lights and sounds then and is written when
+  the finger goes. The sound's clock stands still until both machines are made (`Sound.begin`): Safari adds each buffer that comes late to
+  the delay of all that follows (WebKit's RemoteAudioDestination).
+- Home Screen: `Home` (phoneStart.js) tells the steps, in the menu and in Settings, and is gone once the page runs from there.
 - The page stands still (`still()`): Safari ignores `user-scalable=no`, so a touch only scrolls what can scroll that way.
 - Kept work: under the same names as the desktop pages, so on the same site a phone and a desktop window of **one browser** share it.
-- Every value is a pad that fills: drag up or down, tap for the exact number. The chord key uses the Monomachine's POLY mode:
+- Every value is a line (`ln`): drag it sideways or up and down, tap for the exact number; locks, steps and the arpeggio's notes are pads
+  that fill (`pad`). The chord key uses the Monomachine's POLY mode:
   a chord's notes play on tracks that have none in the pattern, up to `polyVoices` of them, and the others play on.
-- Five places at the bottom, always the same track: **Play** (pads or note grid, Move or Joystick), **Sequencer** (steps or notes, locks),
-  **Sound** (the machine's name changes it; tap a step and the values below are that step's locks; with record on, a drag while
-  playing writes locks), **Mix** and **Song** (New makes a beat in the next empty pattern with the sounds that play now). Hold a step
-  in the Sequencer to open it in Sound. A tap on the display opens the drawer: patterns, kits, tempo.
-- **Both machines play together** (on by default, switched in Settings): one tempo, one start. Their packets carry a meeting's
+- Locks: the row above the grid names the value the steps change (`Pages.lanes`: the usual ones, a dot on those with locks; All opens every
+  value and the shapes). A step dragged while nothing plays is heard as the pattern will play it (`Peek`, phoneUi.js): the
+  step's values go to the engine with the hit (`MdOwnHit`, `MmOwn::Hit`), so the track itself keeps its own. While it plays, the Sound page shows the
+  playing step's locked values (`follow`) until the track's next hit. After STOP the first hit by hand has the track's own values: the
+  engine keeps a step's locks until the next trig, and that is the one (`m_stepValues` in both machines).
+- Four places at the bottom: **Sequencer** (the start: steps, or notes of a synth; Locks; Pads, which are the note grid of a synth),
+  **Sound** (its name opens the sounds; with record on, a drag while playing writes locks), **Mix** (levels and mutes of all tracks;
+  a line's picture mutes, its name opens the channel) and **Song** (the song's rows, or patterns). A tap on the display opens the
+  drawer: patterns, kits, tempo. What is rare is in sheets: the dots at the top right, the dots in Pads.
+- What is held has its tools in the row under the grid, until Done: a step (accent, swing, slide, delete, its values; tap more steps to
+  add them), and with `data-hold` (`Grip`) a track, a bar or a pattern.
+- The tracks are one line (`Pages.trackKeys`): up to seven fit, more slide, drums first, synths behind a thin rule with their icons in blue, Add
+  always at the end. The line fades where it goes on, stays where it stood on another page, and brings the chosen track into view.
+- A quick sideways swipe over the steps or the locks goes 16 steps on or back (`Flick`), to the last bar and no further. On Steps a finger that
+  moves slowly, rests first, or goes up and down draws steps as before, and so does every drag in a pattern of one bar.
+- Swipes (`Swipe`): over the name the next track, over the display another pattern, over the patterns another bank, over a song row its
+  Delete key, on an inner page back.
+- **Both machines play together**: one tempo, one start. Their packets carry a meeting's
   number, and the worklets take them in the same block (`together` in `page/mdmmWorklet.js`).
 - New beats and copies (`phoneBeats.js`): New beat takes the next pattern that is empty on both machines and the first kit without a
   machine on each (its name doesn't count), writes a sound set's kit there (`kitStarter`, `catalogue.starters`), links the pattern to
@@ -141,17 +176,32 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   POLY stays on while a chord is written in any pattern. A chain holds each pattern once, so patterns of different length chain on
   the machine in front only.
 - One visit to a value's sheet, and one recording, is one undo step. A message is shrunk until it fits the display.
-- Mutes (`phoneMutes.js`, Mix > Mutes): the 32 keys of both machines, several fingers at once; hold one to hear it alone. On the bar:
+- Mutes (`phoneMutes.js`, Mix > Mutes): every track on the list, several fingers at once; hold one to hear it alone. On the bar:
   what is tapped waits and goes to both machines half a step before the bar of the longer pattern.
-- Sounds (`phoneSounds.js`, the machine's name on Sound): the tracks of the kits the machine starts with, by kind (`catalogue.sounds`,
+- A sample of one's own (`phoneSampler.js`, `Mic`; in Add a track, in a drum's sounds under Samples, and in the Sampler): the microphone or
+  any sound file the phone can play, up to 20 s. Its silence is left out, start and end are dragged, it is made as loud as it can be, and
+  goes as a WAV through the same way as a loaded file into the first free slot and onto a drum track. A slot in use asks first. An iPhone
+  gives no microphone to a page that said "playback" and plays softly or through the ear piece while it is on, so the beat stops, the
+  machines' sound stands still, and `navigator.audioSession` changes before and after. A site has to allow it
+  (`Permissions-Policy: microphone=(self)`), and the page needs https. The Monomachine has no sampler: drum tracks only.
+- Sounds (`phoneSounds.js`, the name at the top of Sequencer and Sound): the tracks of the kits the machine starts with, by kind (`catalogue.sounds`,
   `soundPut`; `mdNative/nativeSounds.h`), beside the list of machines. The sheet stays open, all that is tried on a track is one undo step,
   Put back takes it back. The track keeps its LEVEL; sounds more than 9 dB from the middle one get a nearer VOL,
   and seven that stay nearly silent at any VOL are left out.
+- The Song page is the rows, the patterns to add under them and nothing else. A tap on the song's name renames it. Songs opens the list
+  (`Song.library`): a tap opens one, also while another plays; New song at its top (`Song.fresh`: the next song that is empty on both, with a
+  new beat as its first row: an empty pattern that no song uses and a kit of its own; one Undo); rename, copy, paste and clear at the
+  open one. New among the patterns (`Song.part`) is the same as the next row. A row has a key for how often it plays; its sheet shows the
+  pattern and the times, the rest is under More, "Start again at the end" in the menu.
+- PLAY plays what is on the screen: the song on the Song page, on every other page the pattern. Only while something plays the Song page
+  has a key to go to the song, or to loop the pattern (`Song.mode`).
 - One song (`phoneSong.js`): in sync each row is written to both machines' current songs at the same place, so no new kind of song is
   needed. Each pattern of a row repeats until both end together, as on the computer (32 and 48 steps: three and two). A row that gets a
   tempo gives the song's first row the one that plays, or the second round would start in the last row's. Two songs
-  that differ are shown as the front machine's, with a line that says so; "Use it for both" writes it to the other machine: into the same
-  number when that is empty there, else it asks whether both go on in an empty number or the other song is replaced; one Undo either way, back to the songs before.
+  that differ (the original demos) are one list too, side by side by time (`Song.merged`): a new row wherever a row of either begins. They
+  play as they are. The first change asks, then writes that list into an empty number of both (`Song.join`) and goes on with the change; the
+  two songs stay. Loops with a count are written out; the shorter song goes round, or is silent, until the longer one ends. Where the speeds
+  of the two don't share a step the drums' rows are used. With nothing on one machine the other's rows are both's, without a question.
   Choosing a song moves both machines, whatever the two songs hold (the Machinedrum's 25 to 32 are its own).
 - The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is
   asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
@@ -159,26 +209,26 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   A change of the chosen pattern goes in too (`pat`), also when no document changed. A page that is hidden writes it at once.
   The pattern alone also goes to `localStorage` at once (`keepPattern`), for a tab that is closed; the newest of the two counts.
 - What the pages say and mark: a sheet over the display repeats the display's line in its head; a dot means a kit that is not
-  saved; red lines mark tracks and bars with steps; "MD A03  MM A01" stands in the display while the machines differ. Full
+  saved; a dot under a bar's number: the track has steps there; "MD A03  MM A01" stands in the display while the machines differ. Full
   value names come from `ValueNames` (shared with the desktop pages) where it is loaded, else the short ones.
 - A tapped pattern or a chain ends a song that is on (`Beats.noSong`), as New beat does.
 - PLAY with a chain on starts it from its first pattern on both (`Sync.run`): the stop before a start ends the Monomachine's, so the old
   chain is cleared and PLAY waits until the new one is in.
-- "Loop the pattern" ends a chain on both too (`Song.loop`), after the song is off: the Monomachine keeps a chain behind a song that never played.
+- Ending the song ("Loop this pattern") ends a chain on both too (`Song.loop`), after the song is off: the Monomachine keeps a chain behind a song that never played.
 - Chains: play starts what was chosen, a lit Chain key or one tapped pattern ends it; each pattern once, one bank, as the desks want.
-- The roll opens at the notes of the track (`Pages.roll`); the bar keys above it follow its place. Two values can be turned with
+- The roll opens at the notes of the track (`Pages.roll`); the bar keys under it follow its place. Two values can be turned with
   two fingers and are one Undo. Sideways, a drag along a track of the whole pattern paints steps (`G.cell`).
 - The Monomachine's two sounds (`phoneLayers.js`, mm-data-contract.md 4.7). In the phone's numbers sound B of track t is 16 + t, with
-  pages 7 (BLEND and what goes with it) and 8 (the texture) after the machine's seven. BLEND stands at the foot of Play and Sound;
+  pages 7 (BLEND and what goes with it) and 8 (the texture) after the machine's seven. BLEND stands under the note grid and on Sound;
   Sound shows A + B, A or B. A chosen sound is silent: the keys under the list play it. One's own sounds are the computer page's
   (`mmeditor.sounds`). Chords stay on their track, without POLY, and a written chord raises VOICES.
-- Light and dark (`Look`): the sun or moon key at the top right sets both machines. The choice is the computer pages' own (`mddesk.plate`,
-  `mmeditor.plate`), so pages of one site share it. Until someone chooses, the Machinedrum is dark and the Monomachine light. In
+- Light and dark (`Look`): the sun or moon key at the top right sets the page. The choice is the computer pages' own (`mddesk.plate`,
+  `mmeditor.plate`), so pages of one site share it. Until someone chooses, the page is light. In
   phone.css `.dk` and `.lt` are the look, `.md` and `.mm` the machine (display, fill, accent).
 - Undo while recording (`Take`): one step for each round of the pattern (of 16 steps at least); a hit played early for step 1 is the next
   round's, and 2.5 s of rest or Erase end a step too. Until Stop or Record off, Undo stays inside the take, or after a new beat made in it.
   One press of Erase is one step. Undo names the pattern when it is not the one on the screen (`places`).
-- Meters (`Meters` in `phoneUi.js`): Mix asks the machine in view for `mixLevels` and draws `tracks`; the ROM sends none, so none show.
+- Meters (`Meters` in `phoneUi.js`): Mix asks both machines for `mixLevels` and draws `tracks`; the ROM sends none, so none show.
 - Export as WAV (`Wav` in `phoneFiles.js`): a sheet in Files on `page/mdmmRender.js`. It goes on while the sheet is closed. The ready
   file waits for a tap, because an iPhone opens its share sheet only on one. `Wav.old`: the beat is another one than in
   the ready file; the sheet says so. The Solo key's solo stays on other pages (an S on
@@ -189,7 +239,7 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   its own work, apart from Safari's. The icon and the tags are in the page; no manifest is needed. To start **without a network** a site
   serves `phone-sw.js` beside the page, puts `<meta name="mdmm-offline" content="1">` in its head, and allows it in its policy
   (`worker-src 'self'`, `connect-src 'self'`).
-- Not in it: MIDI, SysEx, the lock and control editors, MM MIDI tracks and the arpeggiator's own settings; the desktop pages have them.
+- Not in it: MIDI, SysEx, the lock and control editors, MM MIDI tracks; the desktop pages have them.
   Tested in Chromium with touches (`scripts/mdmm-web-phone-test.cjs`); the first version also ran on a real iPhone.
 
 ## What is kept
@@ -203,6 +253,67 @@ New project…, Open project…, Save and Save as… work on a `.mdmmweb` file (
 setups; the page with both editors keeps both machines in one file). Chrome and Edge write into the same file again (Cmd/Ctrl+S;
 Shift: Save as; Cmd/Ctrl+O: Open); a browser without that file access downloads a new one. New and Open ask first when there is work
 that no file holds. The desktop app does not read these files yet.
+
+## The Sampler page
+
+The browser version has a Sampler page of its own (`web/page/mdmmSampler.js`, `.css`; the apps keep theirs). `mdDeskSampler.js` hands the
+page over when `SamplerPage` is there, and keeps the audition, the loading, the clipboard, the RAM steps and the words, which the new page uses.
+
+- Left: the track list of PATTERN and KIT. Orange numbers: the tracks that play the chosen slot. Middle: the chosen sample (display with
+  start, end, hold and decay, eight values), the 48 slots, RAM 1 to 4. Right: Library, Record, RAM.
+- Sizes: sixteen columns beside the track list (display 8, values 4, right side 4), the slots twelve across on the first twelve. Nothing
+  moves from slot to slot; the page test measures it at four window sizes.
+- The markup is written once (`SHELL`), then only what is different (`put`). A slot's place follows the selected track.
+- A slot is replaced or erased at once, with Undo sample; it asks only when another kit plays it (`kitsOf`).
+- Our own engine erases a slot with a sample of no length (`Profile::emptySlots`), since it has no panel whose keys could be pressed.
+- Undo (key and Ctrl/Cmd+Z) takes back the newest step, a sample's or the work's (`SamplerPage.steps`). Filling an empty slot is no step yet.
+- A slot that no track plays has its own eight values (`own`, kept in the browser under `mdmm-slot-values`): turned, dragged on the wave, heard
+  with PLAY. A track that gets the sample takes them; a slot that loses its track keeps the track's. They are not in the kit before that.
+- RAM 1 to 4: the engine hands out what was recorded (`mdmm_desk_sample(1, slot)`), when the recorder rests or, in a loop without a rest, when the
+  next take starts. So the wave, PLAY, Export WAV and Keep as a sample (the library and the first empty slot) work as for a slot.
+- **One Undo** (`web/page/mdmmSteps.js`, `StepList`): the Undo and Redo keys take back the newest step on any page, the document's, a slot's or the
+  values of a sample on no track. The document keeps its own list (its counts tell this one); the slots' samples are kept here, before and after, up
+  to 40 MB. `together()` makes one step of a sound into a slot and onto a track, of Erase all and of Erase what no kit plays. The apps keep "Undo sample".
+- **In the beat** (key in the library's foot): a click or an arrow key puts the sound on the selected track at once, while the beat plays. It takes the
+  track's own slot when no other track or kit plays that one, else an empty slot. Put back (Esc), Keep (Enter); anything else that is done keeps it. One step.
+- **Erase what no kit plays** (key beside the memory): asks first, with the names; only when all 64 kits are read.
+
+### The library
+
+`web/page/mdmmLibrary.js` keeps the sounds (`SoundLibrary`), `mdmmSampler.js` shows them. They belong to this browser on this computer, not to
+the project: a project holds what its 48 slots hold.
+
+- The store: IndexedDB `mdmm-sounds` with `sounds` (name, folder, kind, length, rate, trim, star, wave), `audio` (16-bit mono, by id) and
+  `marks` (kind, star and trim of sounds that are not ours to change). Other tabs hear of changes over a `BroadcastChannel`. At the first
+  own sound the page asks the browser to keep the store (`storage.persist`); Safari may still empty it after seven days without a visit.
+  Without a store the sounds last as long as the page, and the page says so. More than fits is refused with a reason.
+- Where sounds come from: recordings (kept as soon as they end), files and folders (keys, or dropped anywhere on the page; WAV, AIFF, what
+  the browser can decode, SysEx and zip), the starter sounds, and the machine's own samples in a page that has them (`mdmm_rom`).
+  WAV and AIFF are read by our own code, sample for sample; stereo is mixed to mono, and a sound has at most two minutes.
+- The kind (kick, snare...) is guessed from the name and can be changed. The search takes words from name, folder and kind.
+- "Save a copy" writes a zip of WAV files with `sounds.json`; adding that zip brings everything back, on any computer.
+- Into a slot or onto a track goes the chosen piece (Start to End). A track gets the first empty slot, or one that has the sound already.
+
+The starter sounds (356, made with our own engines) are not in this repository. A site serves them in the folder `starter-sounds/` beside
+the page: `sounds.json` and one FLAC a kind. They are fetched only when the Sampler page is first opened; without them, or from a file on
+the disk, the library simply has none.
+
+### Record
+
+`web/page/mdmmMic.js` takes up to 20 s from the microphone or a sound input. The beat stops, silence is left out, start and end can be
+dragged in the small display, and the piece is made as loud as it can be and goes as a WAV through the same way as a loaded file. A site has
+to allow it (`Permissions-Policy: microphone=(self)`), and the page needs https. A recording goes into the library.
+An app would need the input in its window: WebView2 and WKWebView ask the host for it, and on the Mac the app's Info.plist needs
+`NSMicrophoneUsageDescription`; in a plug-in the DAW's own permission counts.
+
+## PLAY on the Sampler page
+
+The big PLAY plays the slot as the track under Playback plays it (`noteOn`, `audTrack` in `mdDeskSampler.js`): its values, effects and
+level. PTCH bends what sounds; the engine reads the other values at a note's start, so the page plays the sample again when one is
+turned, while it sounds and up to 2 s after. No track, a muted one or a live recording: `audition` with the
+eight values (the slot's own or the track's), which the engine's own sample player renders (`Machinedrum::samplePlayed`),
+mixed at .3: as loud as a track with VOL and LEV at 127 plays it (`webMachine.cpp`), so the two don't differ by 16 dB or more.
+`scripts/mdmm-web-sampler-test.cjs` listens to it, and checks that nothing on the page moves from slot to slot.
 
 ## Export as WAV
 

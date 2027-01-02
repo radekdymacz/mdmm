@@ -45,7 +45,7 @@ const document = orAny({ addEventListener: listen("document"), activeElement: nu
 const sent = [], bridgeListeners = [];
 let id = 0;
 const Bridge = orAny({ send(msg) { sent.push(msg); return ++id; }, onMessage(f) { bridgeListeners.push(f); }, gesture: () => ++id, ready() { }, log() { } });
-const scope = new Proxy({ setTimeout, clearTimeout, document, addEventListener: listen("window"), Bridge }, {
+const scope = new Proxy({ SamplerPage: undefined /* the browser version's */, setTimeout, clearTimeout, document, addEventListener: listen("window"), Bridge }, {
 	has: () => true,
 	get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in real ? real[k] : any,
 	set: (t, k, v) => { t[k] = v; return true; } });
@@ -479,7 +479,7 @@ check(P.Boot.audioWord({ plugin: true, seconds: 9, blocks: 900, realtime: 1.0 })
 	/* what is under a point of the page (document.elementFromPoint): nothing, unless a test says */
 	let pointAt = () => null;
 	const win = { addEventListener() { }, gmDev: batch => { for (const m of batch) native.onPageMessage(m); } };
-	const scope2 = new Proxy({ setTimeout: f => { timers2.push(f); return timers2.length; }, clearTimeout() { },
+	const scope2 = new Proxy({ SamplerPage: undefined, setTimeout: f => { timers2.push(f); return timers2.length; }, clearTimeout() { },
 		window: win, location: { protocol: "http:", search: "" },
 		document: orAny({ addEventListener() { }, activeElement: null, readyState: "complete",
 			elementFromPoint: (x, y) => pointAt(x, y) }), addEventListener() { },

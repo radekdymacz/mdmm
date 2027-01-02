@@ -8,11 +8,13 @@ const Sound = (() => {
 	const RATE = 44100;
 	let ctx = null, added = null, main = false, out = null, clock = 0;	/* clock: the last buffer a machine on the page's thread was asked for */
 	/* Chrome takes no blob: script in a page opened from a file, but a data: one; a page's rules (CSP) may allow only blob: */
-	async function add(code) {
+	async function add(ctx, code) {
 		try { await ctx.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code)); }
 		catch (_) { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" }))); }
 	}
+	let held = false, heard = null;
 	return {
+		add,
 		/* inside the first touch */
 		open() {
 			if (ctx) return;
@@ -20,13 +22,27 @@ const Sound = (() => {
 			ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: RATE, latencyHint: "interactive" });
 			ctx.resume();
 			/* two machines together can go over full scale: caught at the end, below that nothing changes */
-			added = (ctx.audioWorklet ? add(window.MDMM_WEB.worklet()).catch(() => { main = true; }) : Promise.resolve(main = true)).then(() => {
+			added = (ctx.audioWorklet ? add(ctx, window.MDMM_WEB.worklet()).catch(() => { main = true; }) : Promise.resolve(main = true)).then(() => {
 				if (main) { out = ctx.createDynamicsCompressor(); out.threshold.value = -1; out.knee.value = 0; out.ratio.value = 20; out.attack.value = .001; out.release.value = .08; }
 				else out = new AudioWorkletNode(ctx, "mdmm-limit", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
 				out.connect(ctx.destination);
+				/* The machines are made on the sound's thread, and that takes a while. Safari adds every buffer that comes late to the delay
+				   of all that follows, for as long as the page is open (WebKit, RemoteAudioDestination::render), so the clock stands still
+				   until both are there (begin) */
+				return main ? 0 : Promise.race([ctx.suspend().catch(() => { }), new Promise(ok => setTimeout(ok, 500))]);
 			});
 		},
-		wake() { if (ctx && ctx.state !== "running") ctx.resume().catch(() => { }); },
+		begin() { this.on = true; return this.wake(); },
+		/* the microphone is on (phoneSampler.js): no touch starts the sound until it is off */
+		async hold(on) {
+			held = on; if (!ctx) return;
+			if (on) await Promise.race([ctx.suspend().catch(() => { }), new Promise(ok => setTimeout(ok, 500))]);
+			else { this.wake(); setTimeout(() => this.wake(), 400); }	/* an iPhone is not back at once */
+		},
+		/* a sound of the page itself, one at a time */
+		play(x, rate) { this.hush(); if (!ctx || !x.length) return; this.wake(); const b = ctx.createBuffer(1, x.length, rate), s = heard = ctx.createBufferSource(); b.copyToChannel(x, 0); s.buffer = b; s.connect(out); s.start(); },
+		hush() { if (heard) try { heard.stop(); } catch (_) { /* it is over */ } heard = null; },
+		wake() { if (ctx && this.on && !held && ctx.state !== "running") ctx.resume().catch(() => { }); },
 		get state() { return ctx ? ctx.state : "none"; },
 		get inPage() { return main; },
 		/* what the browser and the phone need after the machine made a sound, in ms; 0: the browser does not say */
@@ -158,14 +174,16 @@ class Machine {
 	sound() { return this.sounding = this.sounding || this.soundNow(); }
 	async soundNow() {
 		await this.load();
-		const n = await Sound.node(this.mm, await Wasm.bytes(), this.original);
+		const n = await Sound.node(this.mm, await Wasm.bytes(), this.original), made = Sound.inPage ? 0 : new Promise(ok => { this.made = ok; setTimeout(ok, 6000); });
 		n.on(d => this.fromMachine(d));
 		this.node = n; this.hush(this.quiet);
 		if (this.kept.state) n.post([this.packet(Machine.KIND.setState, this.kept.state)]);
 		this.gain(this.kept.gain);
 		for (const p of this.waiting.splice(0)) n.post([p]);
 		if (this.back) this.bringBack();
+		await made;
 	}
+	made() { }
 	/* ---- packets ---- */
 	text(o) { return this.enc.encode(JSON.stringify(o)); }
 	put(bytes) { this.desk.HEAPU8.set(bytes, this.desk._mdmm_in(bytes.length)); return bytes.length; }
@@ -186,7 +204,7 @@ class Machine {
 	}
 	fromMachine(d) {
 		if (d.error) { this.on.fail(d.error); return; }
-		if (d.up) return;
+		if (d.up) { this.made(); return; }
 		if (d.load != null) { this.load1 = d.load; this.desk._mdmm_desk_load(d.load, d.worst); return; }
 		const K = Machine.KIND;
 		for (const p of d.packets) {
@@ -226,7 +244,9 @@ class Machine {
 				kinds.add(m.kind); break;
 			case "machine": {
 				const was = D.machine && D.machine.history ? D.machine.history.undoCount : 0, is = m.doc.history ? m.doc.history.undoCount : 0;
-				if (is > was && this.word) { this.labels[is] = this.word; this.places[is] = this.place; this.word = null; }	/* a step more: that command's */
+				const key = this.word ? this.wordG : 0, more = is > was || is === 200 && !(m.doc.history.redoCount > 0);	/* 200: the machine holds no more, a new step pushes out the oldest */
+				if (more && this.word) { this.labels[is] = this.word; this.places[is] = this.place; this.word = null; }	/* a step more: that command's */
+				if (is !== was || more && key) { this.on.count(this, was, is, key); Past.count(this.mm ? 1 : 0, was, is, key); }
 			}
 				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current && this.kept.on) { this.keepPattern(m.doc.pattern.current); this.journal.set("pat", { kind: "pat", asked: false }); this.journalSoon(); }	/* the chosen pattern is kept too, on its own */
 				D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
@@ -248,6 +268,7 @@ class Machine {
 				const going = m.state === "sending", now = going ? Math.floor(m.sent / Math.max(1, m.total) * 20) : -1;
 				if (m.error) this.on.say(m.error, this); else if (m.state === "done") this.on.say(`${m.name} is in slot ${m.slot + 1}`, this); else if (going && now !== this.shown1) this.on.say(`Loading ${now * 5} %`, this); else if (m.text && !going) this.on.say(m.text, this);
 				if (now !== this.shown1) kinds.add("samples");
+				if (!going && Mic.sent) Mic.sent(m.state === "done");
 				this.shown1 = now; this.loading1 = going ? m : null; break;
 			}
 			}
@@ -277,7 +298,7 @@ class Machine {
 			this.midi(0xf0, 0x00, 0x20, 0x3c, 0x02, 0x00, 0x61, v >> 7 & 127, v & 127, 0xf7);
 		}
 		if (this.follow && "k" in c && !/^kit(CopyTo|Load|Clear|Paste|Starter)$|^loadKit$/.test(c.op)) { if (!c.g) c = { ...c, g: this.gesture() }; this.follow.change(c.g); }	/* Beats.lead */
-		const w = Words.of(models[this.mm ? 1 : 0], c); if (w) { this.word = w; this.place = Number.isInteger(c.p) && !("k" in c) ? c.p : null; }
+		const w = Words.of(models[this.mm ? 1 : 0], c); if (w) { this.word = w; this.wordG = c.g || 0; this.place = Number.isInteger(c.p) && !("k" in c) ? c.p : null; }
 		if (/^(saveKit|kitSaveAs)$/.test(c.op)) this.savedAt = performance.now();	/* Sync.free */
 		const id = ++this.id, m = this.mm ? Machine.wire(c) : c;
 		return new Promise(ok => { this.results.set(id, ok); this.toDesk([{ ...m, id }]); });
@@ -324,6 +345,7 @@ class Machine {
 		if (!["pattern", "kit", "song", "workingKit"].includes(m.kind) || !this.kept.on || this.bringing) return;
 		const slot = m.slot ?? m.doc.slot, D = this.docs, w = D.workingKit, old = m.kind === "workingKit" ? w && w.slot === slot ? w.doc : null : D[m.kind + "s"][slot];
 		if (!old || !m.pending && JSON.stringify(old) === JSON.stringify(m.doc)) return;	/* read for the first time, or once more */
+		Past.note(this.mm ? 1 : 0, m.kind, slot, old, m.doc, !!m.pending);
 		this.journal.set(m.kind + ":" + (m.kind === "workingKit" ? "" : slot), { kind: m.kind, slot, doc: m.doc, asked: false });
 		this.journalSoon();
 	}
@@ -337,18 +359,20 @@ class Machine {
 	/* the chosen pattern by itself, at once: the store takes longer than a tab has that goes to another address */
 	keepPattern(p) { try { if (p == null) localStorage.removeItem(this.key + " pattern"); else localStorage.setItem(this.key + " pattern", JSON.stringify({ p, at: Date.now() })); } catch (_) { /* none here */ } }
 	keptPattern(after) { try { const q = JSON.parse(localStorage.getItem(this.key + " pattern")); return q && q.at > after ? q.p : null; } catch (_) { return null; } }
-	dropJournal() { this.journal.clear(); this.back = null; if (this.key) this.keepPattern(null); if (this.key) this.writeJournal(); }
+	dropJournal() { Past.clear(); this.journal.clear(); this.back = null; if (this.key) this.keepPattern(null); if (this.key) this.writeJournal(); }
 	async bringBack() {
 		const { docs, pat } = this.back, D = this.docs, wait = async ok => { for (let i = 0; i < 400 && !ok(); i++) await new Promise(r => setTimeout(r, 100)); return ok(); }; this.back = null;
 		if (!await wait(() => this.up && D.machine)) return;
 		Machine.opening = (Machine.opening || 0) + 1; say("OPENING YOUR LAST WORK", true);
-		const g = this.gesture(), order = ["kit", "pattern", "song"]; let n = 0;
+		const g = this.gesture(), order = ["kit", "pattern", "song"], had = this.docs.machine.history ? this.docs.machine.history.undoCount : 0; let n = 0;
+		this.returning = true;	/* what comes back is no step of anybody: Undo leaves it, and Past doesn't count it */
 		for (const e of docs.filter(e => order.includes(e.kind)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)))
 			if (await wait(() => D[e.kind + "s"][e.slot]) && (await this.send({ op: "set", kind: e.kind, doc: e.doc, g, force: true })).ok) n++;
 		if (pat != null && D.machine.pattern && D.machine.pattern.current !== pat) await this.send({ op: "select", p: pat, force: true });
 		const w = docs.find(e => e.kind === "workingKit");
 		if (w && await wait(() => D.workingKit && D.workingKit.slot === w.slot && D.machine.pattern.current === (pat ?? D.machine.pattern.current)) && (await this.send({ op: "set", kind: "workingKit", doc: w.doc, g, force: true })).ok) n++;
-		if (n) this.ask();
+		if (n) { await wait(() => this.docs.machine.history.undoCount > had); await new Promise(r => setTimeout(r, 200)); this.floor = this.docs.machine.history.undoCount; this.ask(); }
+		this.returning = false;
 		if (!--Machine.opening && Lcd.text === "OPENING YOUR LAST WORK") Lcd.clear();
 	}
 	get playing() { return !!(this.docs.telemetry && this.docs.telemetry.playing); }

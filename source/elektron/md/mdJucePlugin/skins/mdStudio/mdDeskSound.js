@@ -30,7 +30,7 @@ const sndPlot = (inner, tip, note) => `<div class="plot" title="${attr(tip)}">${
    machine that has them */
 function sndScreen(ed, tr, at, knobs = []) {
 	if (!ed) return "";
-	if (ed === "sample") return sndPlot(waveBox(`<canvas class="ed" data-ed="sample" aria-label="Sample with start and end markers. Drag the markers."></canvas>`, at), SND_TIP.sample, smpWhy(at));
+	if (ed === "sample") return sndPlot(waveBox(`<canvas class="ed" data-ed="sample" aria-label="Sample with start and end markers. Drag the markers."></canvas>`, at, S.sel), SND_TIP.sample, smpWhy(at));
 	if (ed === "rec") return sndPlot(waveBox(`<canvas class="ed" data-ed="rec" aria-label="Recording window. Drag LEN."></canvas>`, at), SND_TIP.rec, smpWhy(at));
 	const tip = SND_TIP[ed] || "Drag the dots.";
 	return sndPlot(`<canvas class="ed" data-ed="${ed}" data-k="${knobs.join(" ")}" aria-label="${attr(tip)}"></canvas>`, tip);

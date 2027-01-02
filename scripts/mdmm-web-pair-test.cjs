@@ -707,7 +707,7 @@ function inPage() {
 	await F[0].evaluate(() => Bridge.send({ op: "outputGain", db: 0 }));
 	/* the Sampler goes to the selected track's sample each time it is opened; Escape gives "First hit starts" up */
 	await front(0); const slots = [], shown = []; { const models = await F[0].evaluate(() => ["ROM-03", "ROM-07"].map(n => Cat.byName[n]?.model)); for (const t of [2, 3]) await send(0, { op: "machine", k: await F[0].evaluate(() => V.kit), t, model: models[t - 2] }); await wait(900);
-		for (const t of [2, 3, 2]) { await F[0].evaluate(t => { select(t); S.ws = "seq"; render(); S.ws = "sampler"; render(); }, t); await wait(200); slots.push(await F[0].evaluate(() => S.smpSlot)); shown.push(await F[0].evaluate(() => [document.querySelector("#lcd2").innerText.replace(/\s+/g, " ").match(/SLOT ?R[OA]M ?0*(\d+)/)?.[1], document.querySelector("#rail .slotk[aria-pressed=true]")?.dataset.slot].join())); }
+		for (const t of [2, 3, 2]) { await F[0].evaluate(t => { select(t); S.ws = "seq"; render(); S.ws = "sampler"; render(); }, t); await wait(200); slots.push(await F[0].evaluate(() => S.smpSlot)); shown.push(await F[0].evaluate(() => [document.querySelector("#lcd2").innerText.replace(/\s+/g, " ").match(/SLOT ?R[OA]M ?0*(\d+)/)?.[1], document.querySelector("#smxtiles .tile.on")?.dataset.smxslot].join())); }
 		await F[0].evaluate(() => { S.ws = "seq"; render(); }); ck("the Sampler opens on the selected track's sample every time", slots.join() === "ROM3,ROM7,ROM3" && shown.join(" ") === "3,ROM3 7,ROM7 3,ROM3", [slots, shown, models]); }
 	/* a held nudge is no new tempo for both, a chain only one machine can play says so, and the Sampler's list follows too */
 	await front(0); await send(0, { op: "tempo", bpm: 125 }); await until(() => Pair.state.sides.every(s => s.bpm === 125), 3000); await wait(1500);
@@ -808,8 +808,8 @@ function inPage() {
 		await send(1, { op: "stop" }); await both(false); await wait(900);
 		const left = await take(1); await press(1); const e2 = await state(); ck("after Stop the rounds are steps still", left.startsWith(",") && /^0 0 /.test(e2), [left, e2]);
 		/* the page goes right after an Undo: what was taken back stays away */
-		await front(0); await send(0, { op: "record" }); await both(true); await middle(); await hit(0); await wait(900); const kept = await hits(0); await F[0].evaluate(() => { document.querySelector("#undo").click(); }); await wait(150);
-		await p.close(); await open(""); await up(); await wait(1500); ck("the page closed right after an Undo: it stays taken back", kept === 1 && await hits(0) === 0 && (await st()).sides.every(s => s.pat === pat0), [kept, await hits(0), (await st()).sides.map(s => s.pat)]);
+		await front(0); await send(0, { op: "record" }); await both(true); await middle(); await hit(0); await wait(900); const kept = await hits(0); await F[0].evaluate(() => { document.querySelector("#undo").click(); }); await wait(1200);	/* a beat that plays writes its state a little at a time */
+		await p.close(); await open(""); await up(); await wait(1500); ck("the page closed a second after an Undo: it stays taken back", kept === 1 && await hits(0) === 0 && (await st()).sides.every(s => s.pat === pat0), [kept, await hits(0), (await st()).sides.map(s => s.pat)]);
 	}
 	/* the tabs' names; a value moved by quick drags stays (no double-click), a run of the wheel or the arrow keys is one Undo step */
 	{

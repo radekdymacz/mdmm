@@ -741,11 +741,145 @@ namespace mdNative
 			ed::MdSampleSlot slot;
 			slot.ram = true;
 			slot.slot = i;
-			bank->ram.push_back(slot);
+			bank->ram.push_back(before && i < before->ram.size() ? before->ram[i] : slot);
 		}
-		bank->ramReason = "The RAM recordings of this engine are not shown yet.";
+		bank->ramReadable = m_showsRam;
+		if(!m_showsRam)
+			bank->ramReason = "The RAM recordings of this engine are not shown yet.";
 		bank->signature = (before ? before->signature : 0) + 1;
 		m_samples = std::move(bank);
+	}
+
+	void Machinedrum::readRam()
+	{
+		static_assert(std::tuple_size_v<decltype(m_takes)> == ed::g_mdRamSlots);
+		if(!m_samples)
+			return;
+		std::shared_ptr<ed::MdSampleBank> next;
+		const auto change = [&]
+		{
+			if(!next)
+				next = std::make_shared<ed::MdSampleBank>(*m_samples);
+			return next.get();
+		};
+		if(!m_showsRam)
+		{
+			m_showsRam = true;
+			change()->ramReadable = true;
+			next->ramReason.clear();
+		}
+		auto& system = m_session->mdSample();
+		const auto& tables = system.tables();
+		for(uint8_t i = 0; i < m_takes.size(); ++i)
+		{
+			auto& t = m_takes[i];
+			const auto* const r = system.bank().ram(i + 1u);
+			const int64_t length = r && r->used && tables.expand ? r->length : 0;
+			const auto read = [&](const int64_t _to, const size_t _most)
+			{
+				for(const auto end = std::min(static_cast<size_t>(std::max<int64_t>(0, _to)), t.pcm.size() + _most); t.pcm.size() < end;)
+				{
+					const auto at = t.pcm.size();
+					const auto word = r->words[1 + at / 2];
+					t.pcm.push_back(static_cast<int16_t>(std::clamp(tables.expand[(at & 1 ? word : word >> 12) & 0xfff] >> 8, -32768, 32767)));
+				}
+			};
+			const auto show = [&]
+			{
+				auto& slot = change()->ram[i];
+				slot = {};
+				slot.ram = true;
+				slot.slot = i;
+				if(!t.pcm.empty())
+				{
+					slot.empty = false;
+					slot.length = static_cast<uint32_t>(t.pcm.size());
+					slot.rate = static_cast<uint32_t>(std::lround(t.rate * 44100.0 / fna::mdSampleImport::nativeRateScale));
+					slot.pcm = std::make_shared<const std::vector<int16_t>>(std::move(t.pcm));
+				}
+				t.pcm = {};
+				t.shown = true;
+			};
+			const auto take = system.takes(i + 1u);
+			if(take != t.take || length < t.length)
+			{
+				// a loop that is recorded again and again never rests: the take before, with its end, which is still in the buffer
+				if(const auto had = static_cast<int64_t>(t.pcm.size()); !t.shown && had && take == t.take + 1 && length < had && system.takeBefore(i + 1u) - had < 16384)
+				{
+					read(std::min(system.takeBefore(i + 1u), static_cast<int64_t>(r->words.size() - 4) * 2), 16384);
+					show();
+				}
+				t.take = take;
+				t.length = 0;
+				t.rest = 0;
+				t.pcm.clear();
+				t.shown = false;
+			}
+			t.rest = length == t.length ? static_cast<uint8_t>(std::min<int>(t.rest + 1, g_ramRest)) : uint8_t{0};
+			t.length = length;
+			if(t.shown)
+			{
+				if(!t.rest)
+					t.shown = false;		// longer than what was shown: read again
+				continue;
+			}
+			if(length)
+				t.rate = r->rate;
+			read(length, m_playing ? 16384 : static_cast<size_t>(length));
+			if(t.rest >= g_ramRest && static_cast<int64_t>(t.pcm.size()) >= length)
+				show();
+		}
+		if(next)
+		{
+			++next->signature;
+			m_samples = std::move(next);
+		}
+	}
+
+	std::vector<int16_t> Machinedrum::samplePlayed(const std::vector<int16_t>& _pcm, const uint32_t _rate, const int _slot, const std::array<uint8_t, 8>& _values,
+		const std::optional<std::pair<uint32_t, uint32_t>>& _loop)
+	{
+		using Player = fna::MdSamplePlayer;
+		const auto system = std::make_unique<fna::MdSampleSystem>();
+		const auto tables = system->tables();
+		std::vector<float> f(_pcm.size());
+		std::transform(_pcm.begin(), _pcm.end(), f.begin(), [](const int16_t _v) { return static_cast<float>(_v) / 32768.0f; });
+		const uint32_t source = _slot < 0 ? 25 : static_cast<uint32_t>(_slot) + 1;
+		std::vector<int16_t> out;
+		fna::MdSampleSource src;
+		const bool loops = _loop && _loop->first < _loop->second && _loop->second <= f.size();
+		if(system->bank().loadPcm(tables, source, f.data(), loops ? _loop->second : f.size(), _rate, loops ? static_cast<int64_t>(_loop->first) : -1) != fna::MdSampleStatus::Ok || !system->bank().source(source, src))
+			return out;
+		std::array<double, 8> knobs{};
+		std::copy(_values.begin(), _values.end(), knobs.begin());
+		Player player;
+		Player::Raw raw;
+		if(!Player::fromKnobs(fna::MdSampleSystem::variantOf(source), knobs, tables, raw))
+			return out;
+		player.prepare();
+		player.setRaw(raw);
+		player.init(static_cast<int32_t>(source) - 1);
+		player.trigger(src);
+		Player::WordBlock block{};
+		constexpr float level = 2.55f / 256.0f;	// the player is 8 dB below the sample; a track's level makes up for it
+		size_t heard = 0;
+		while(out.size() < 440960)
+		{
+			player.render(tables, src, block);
+			for(const auto w : block)
+			{
+				out.push_back(static_cast<int16_t>(std::clamp(static_cast<int>(static_cast<float>(w) * level), -32768, 32767)));
+				if(std::abs(static_cast<int>(out.back())) > 8)
+					heard = out.size();
+			}
+			if(player.state().stopped && out.size() > heard + 4410)
+				break;
+		}
+		if(!player.state().stopped)	// a loop or retrigs without an end: ten seconds, without a click
+			for(size_t i = 0; i < 2205 && i < out.size(); ++i)
+				out[out.size() - 1 - i] = static_cast<int16_t>(out[out.size() - 1 - i] * static_cast<int>(i) / 2205);
+		out.resize(heard);
+		return out;
 	}
 
 	// ---- the kit ----
