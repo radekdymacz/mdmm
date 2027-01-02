@@ -137,7 +137,7 @@ namespace mdJucePlugin
 
 		void step(mmDesk::Desk& _desk, uint64_t, uint64_t) override
 		{
-			m_wire.wire().pump(nowMs(), [&_desk](const std::vector<uint8_t>& _m) { _desk.onDeviceSysex(_m); });
+			m_wire.wire().pump(nowMs(), [this, &_desk](const std::vector<uint8_t>& _m) { _desk.onWire(m_channel, _m); });
 		}
 
 	private:

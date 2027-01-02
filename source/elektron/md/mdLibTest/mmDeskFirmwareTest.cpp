@@ -179,6 +179,12 @@ namespace
 				else if(!unplugged)
 					toDesk.send(ms(), _b);	// the machine's MIDI out is DIN too
 			};
+			if(hw)
+				m.onMidi = [this](const synthLib::SMidiEvent& _e)	// of the rest the plug-in keeps the CCs for the editor
+				{
+					if(!unplugged && (_e.a & 0xf0) == 0xb0)
+						toDesk.send(ms(), {_e.a, _e.b, _e.c});
+				};
 			m.onBlock = [this]
 			{
 				while(!panel.empty() && panel.front().first <= m.now())
@@ -361,7 +367,7 @@ namespace
 				{
 					// the wire engine's step: out at DIN speed, what arrived in whole; no telemetry, no memory
 					readTelemetry();	// for the test's own checks
-					wire.pump(ms(), [this](const Bytes& _b) { desk->onDeviceSysex(_b); });
+					wire.pump(ms(), [this](const Bytes& _b) { desk->onWire(channel, _b); });
 					for(auto& b : toMachine.arrived(ms()))
 					{
 						hwBytesOut += b.size();
@@ -3996,6 +4002,32 @@ namespace
 		uint32_t seq = 0;
 		r.tel.readWorkingKit(region, seq);
 		check(region.size() > 5 && region[5 + 0x11 + 8 + 5] == k.tracks[0].pages[1][5], "a kit value as a CC reaches the machine's working kit");
+
+		// 1.0: knobs turned on the machine itself: their CCs come to the editor.
+		{
+			const auto held = [&] { r.tel.readWorkingKit(region, seq); return ed::mmKitFromRaw(Bytes(region.begin() + 5, region.begin() + 5 + ed::MmKit::g_rawSize), 0); };
+			const auto before = held();
+			for(const int knob : {0, 1, 2})
+			{
+				const auto cmd = *md::panelEncoderCommand(g_mm, static_cast<md::PanelEncoder>(static_cast<int>(md::PanelEncoder::DataEntryA) + knob));
+				auto at = std::max(r.m.now(), r.panel.empty() ? uint64_t{0} : r.panel.back().first) + 64;
+				for(int i = 0; i < mmDesk::g_knobPulses * 6; ++i, at += g_rate / 100)
+					r.panel.emplace_back(at, md::PanelPacket{cmd, static_cast<uint8_t>(knob == 1 ? 0xff : 0x01)});
+				r.run(600);
+			}
+			r.run(1000);
+			const auto after = held();
+			const auto shown = r.desk->workingKit();
+			int turned = 0, off = 0;
+			for(size_t t = 0; before && after && shown && t < 6; ++t)
+				for(size_t pg = 0; pg < 7; ++pg)
+					for(size_t i = 0; i < 8; ++i)
+					{
+						turned += after->tracks[t].pages[pg][i] != before->tracks[t].pages[pg][i];
+						off += after->tracks[t].pages[pg][i] != shown->tracks[t].pages[pg][i];
+					}
+			check(turned > 0 && off == 0, "knobs turned on the machine show in the editor (" + std::to_string(turned) + " values turned, " + std::to_string(off) + " shown wrong)");
+		}
 
 		// A pattern edit waits for SYSEX RECV, which only the person can open.
 		const auto slot = static_cast<uint8_t>(r.desk->currentPattern());

@@ -1115,6 +1115,21 @@ function(mdmm_plugin_targets)
 			LABELS "Integration;FirmwareTest" SKIP_RETURN_CODE 77 TIMEOUT 1500)
 	endforeach()
 
+	# 1.0: the whole editor on HW MIDI, in real time, with our own machine at the other end of the cable (no ROM). By
+	# hand also through the computer's MIDI, on virtual ports of its own: mdHwMidiCableTest <md|mm> virtual
+	add_executable(mdHwMidiCableTest mdHwMidiCableTest.cpp)
+	target_link_libraries(mdHwMidiCableTest PRIVATE
+		mdJucePlugin jucePluginEditorLib mdLib mdNative juce_plugin_modules
+		juce::juce_opengl)
+	target_include_directories(mdHwMidiCableTest PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/../../.. ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+	target_compile_definitions(mdHwMidiCableTest PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1)
+	set_property(TARGET mdHwMidiCableTest PROPERTY FOLDER "Elektron/test")
+	foreach(m md mm)
+		add_test(NAME mdHwMidiCableTest-${m} COMMAND mdHwMidiCableTest ${m})
+		set_tests_properties(mdHwMidiCableTest-${m} PROPERTIES LABELS "UnitTest;Midi" TIMEOUT 120)
+	endforeach()
+
 	# The built bundles carry the identity in scripts/mdmm-product.env (the AU codes, the VST3 class IDs that follow
 	# from them, the bundle identifiers) and not the codes up to 0.5.x, the original Gearmulator MD / MM's (B-048).
 	# Read-only: it looks at the products folder, installs nothing (no auval: that needs the AU registered).

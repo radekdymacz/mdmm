@@ -536,6 +536,24 @@ namespace mmDesk
 			observe(WorkingKit{k}, Source::Tracked);
 	}
 
+	// The machine holds the value already. It goes into every copy that describes the kit (the edits expected as well), so
+	// the next kit dump carries it instead of putting the old value back.
+	void MmMachine::onMachineParam(const uint8_t _track, const uint8_t _page, const uint8_t _index, const uint8_t _value, const Documents& _view)
+	{
+		if(m_curKit < 0 || _track > 5 || _page > 7 || _index > 7 || (_page == 7 && _index != 0) || _value > 127)
+			return;
+		const auto set = [&](ed::MmKit& _k) { (_page == 7 ? _k.levels[_track] : _k.tracks[_track].pages[_page][_index]) = _value; };
+		if(m_working.expect.to && m_working.expect.to->position == m_curKit)
+			set(*m_working.expect.to);
+		const auto* w = _view.workingKitOf(m_curKit);
+		if(!w)
+			return;
+		auto k = *w;
+		set(k);
+		if(!(k == *w))
+			observe(WorkingKit{k}, Source::Tracked);
+	}
+
 	// The working kit from memory, through the one working-copy policy (deskCore::fromImage): status
 	// says which kit plays; an image of another kit waits and asks for status.
 	void MmMachine::applyWorkingKit(const double _now, const Documents& _view)

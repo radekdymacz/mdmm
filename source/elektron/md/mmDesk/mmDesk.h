@@ -55,6 +55,8 @@ namespace mmDesk
 		// md::MmTelemetry's working-kit region: [0] kit number, [5..] the raw kit.
 		// Device facts; what they change goes out at once, as with the MD's.
 		void onWorkingKit(const Bytes& _region) { machine().onWorkingKit(_region); flush(); }
+		// HW MIDI: what the machine sent, whole messages: SysEx, and the CCs of its DATA knobs and levels
+		void onWire(uint8_t _baseChannel, const Bytes& _message);
 		void setProbe(Probe _probe) { machine().setProbe(_probe); flush(); }
 		// B-210: the host's transport stopped (or its MIDI Stop came), and runs again (MmAdapter::onHostStop)
 		void onHostStop() { machine().onHostStop(documents()); flush(); }
