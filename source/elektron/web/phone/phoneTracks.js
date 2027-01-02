@@ -30,6 +30,8 @@ const Tracks = {
 	named: null,
 	names() { if (this.named) return this.named; const l = this.list.map(([i, t]) => [i + "." + t, models[i].title(t)]), n = {}, at = {}; for (const [, x] of l) n[x] = (n[x] || 0) + 1; return this.named = new Map(l.map(([k, x]) => [k, n[x] > 1 ? `${x} ${at[x] = (at[x] || 0) + 1}` : x])); },
 	name(i, t) { return this.names().get(i + "." + t) || models[i].title(t); },
+	/* the short one of the line of tracks: SAW 1 */
+	label(i, t, l = this.list) { const d = models[i], n = d.unused(t) ? "Empty" : d.short(t), same = l.filter(([j, u]) => j === i && !d.unused(u) && d.short(u) === n); return n + (same.length > 1 ? " " + (same.findIndex(x => x[1] === t) + 1) : ""); },
 	add(i, t) { const k = this.key(i), l = this.kept[k] = this.kept[k] || []; if (!l.includes(t)) l.push(t); Choices.save(); },
 	/* a kit's place got other sounds: its list starts anew */
 	forget(i, k) { if (k != null) delete this.kept[i + "." + k]; },

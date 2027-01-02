@@ -26,7 +26,7 @@ const Pages = {
 
 	/* ---- the tracks: all that are in use, drums then synths, eight to a row, and Add ---- */
 	trackKeys() {
-		const l = Tracks.list, s = S(), key = ([i, t]) => { const d = models[i], on = i === U.mach && s.tr === t, n = d.unused(t) ? "Empty" : d.short(t), same = l.filter(([j, u]) => j === i && !d.unused(u) && d.short(u) === n); return btn("track", i + "." + t, `${ico(Mutes.muted(i, t) ? K.mute : d.icon(t), 20, 1.7, Mutes.muted(i, t) ? 16 : 24)}<span>${esc(n)}${same.length > 1 ? " " + (same.findIndex(x => x[1] === t) + 1) : ""}</span>`, `tk ${i ? "mm" : "md"}${on ? " sel" : ""}${Mutes.silent(i, t) ? " mute" : ""}${d.marks(t).trig.size ? " has" : ""}`, `${NAMES[i]} track ${t + 1}, ${Tracks.name(i, t)}${Mutes.muted(i, t) ? ", muted" : ""}`, `data-tk="${i}.${t}" data-hold="track" data-k="${i}.${t}" aria-pressed="${on}"`); };
+		const l = Tracks.list, s = S(), key = ([i, t]) => { const d = models[i], on = i === U.mach && s.tr === t; return btn("track", i + "." + t, `${ico(Mutes.muted(i, t) ? K.mute : d.icon(t), 20, 1.7, Mutes.muted(i, t) ? 16 : 24)}<span>${esc(Tracks.label(i, t, l))}</span>`, `tk ${i ? "mm" : "md"}${on ? " sel" : ""}${Mutes.silent(i, t) ? " mute" : ""}${d.marks(t).trig.size ? " has" : ""}`, `${NAMES[i]} track ${t + 1}, ${Tracks.name(i, t)}${Mutes.muted(i, t) ? ", muted" : ""}`, `data-tk="${i}.${t}" data-hold="track" data-k="${i}.${t}" aria-pressed="${on}"`); };
 		const add = l.length < 32 ? btn("sheet", "add", ico(K.plus, 20) + "<span>Add</span>", "tk plus", "Add a track", `data-k="add" aria-expanded="${U.sheet === "add"}"`) : "";
 		if (l.length < 8) return `<div class="trk fix">${l.map(key).join("")}${add}</div>`;
 		/* more than fit: one line that slides, drums, then synths behind a thin rule; Add stays at its end */
@@ -126,7 +126,7 @@ const Pages = {
 	sound() {
 		const d = D(), s = S(), secs = [...d.secs, ["lfo", "LFO"]], two = d.mm && Layers.there(); if (s.at >= d.len) s.at = -1;
 		if (!secs.some(x => x[0] === s.sec)) s.sec = secs[0][0];
-		const tabs = U.grip ? Grip.html() : seg("sec", s.at >= 0 ? d.secs : secs, s.at >= 0 ? this.stepSec(s) : s.sec), used = d.mm && !Extras.on && ((d.M.capabilities || {}).values || {}).extrasUsed, head = this.trackKeys() + (used && s.at < 0 ? btn("extras", "", `<span>Extra effects off: ${esc(used)}</span><b>Turn on</b>`, "op opw fix exoff", `Extra effects are off. In use here: ${used}. Turn them on`) : "");
+		const tabs = U.grip ? Grip.html() : seg("sec", s.at >= 0 ? d.secs : secs, s.at >= 0 ? this.stepSec(s) : s.sec), used = d.mm && !Extras.on && (((d.M.capabilities || {}).values || {}).extrasUsed || "").replace(/T(\d+)/g, (_, n) => n > 6 ? "track " + n : Tracks.label(1, n - 1)), head = this.trackKeys() + (used && s.at < 0 ? btn("extras", "", `<span>Extra effects off: ${esc(used)}</span><b>Turn on</b>`, "op opw fix exoff", `Extra effects are off. In use here: ${used}. Turn them on`) : "");
 		if (s.at >= 0) { const on = d.mm || d.marks(s.tr).trig.has(s.at), sec = this.stepSec(s); return `${head}${this.stepBar()}${this.stepKeys()}${this.eight(s.tr, sec, p => ln(`k.${s.tr}.${p}.${s.at}`, { n: words(d.full(s.tr, p)), grey: d.lockAt(s.tr, p, s.at) == null, cls: on ? "" : "no" }))}${tabs}`; }
 		/* a synth's two sounds (phoneLayers.js): A + B with what goes over both, or one of them; nothing changes its place */
 		const side = Layers.side, t = d.mm ? Layers.t : s.tr;
