@@ -328,6 +328,7 @@ namespace mdJucePlugin
 			}
 
 			void setLoad(const double _share) override { m_machine.setLoad(_share); }
+			void setExtras(const bool _on) override { m_machine.setExtras(_on); }
 			void setKeysTrack(const int _track) override { m_keys.select(_track); }
 
 			void releaseKeys() override

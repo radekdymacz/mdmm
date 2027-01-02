@@ -150,6 +150,7 @@ class Machine {
 		m._mdmm_desk_start(this.mm ? 1 : 0);
 		this.desk = m;
 		if (this.kept.setup) m._mdmm_desk_setup(this.put(this.text(this.kept.setup)));
+		if (!Extras.on) this.toDesk([{ op: "extras", on: false }]);
 		this.toDesk([{ op: "ready", id: ++this.id }]);
 		setInterval(() => this.step(), Machine.STEP_MS);
 		setInterval(() => this.keepTick(), 1000);
@@ -204,6 +205,7 @@ class Machine {
 		if (m.do === "choose") Files.pick(m.accept, f => this.file(m.use, m.slot, f));
 		else if (m.do === "setup") { this.kept.setup = m.setup; this.write(); }
 		else if (m.do === "keep") { this.kept.on = m.on; this.write(); }
+		else if (m.do === "extras") Extras.set(m.on);
 		else if (m.do === "gain") this.gain(m.db);
 	}
 	gain(db) { this.kept.gain = db; if (this.node) this.node.post({ gain: db <= -60 ? 0 : Math.pow(10, db / 20) }); this.write(); }
@@ -234,7 +236,8 @@ class Machine {
 				if (is !== was || more && key) { this.on.count(this, was, is, key); Past.count(this.mm ? 1 : 0, was, is, key); }
 			}
 				if (D.machine && m.doc.pattern && D.machine.pattern && m.doc.pattern.current !== D.machine.pattern.current && this.kept.on) { this.keepPattern(m.doc.pattern.current); this.journal.set("pat", { kind: "pat", asked: false }); this.journalSoon(); }	/* the chosen pattern is kept too, on its own */
-				D.machine = m.doc; this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
+				const six = d => String(((d && d.capabilities || {}).values || {}).tracks) === "6", turned = this.mm && D.machine && six(D.machine) !== six(m.doc);
+				D.machine = m.doc; if (turned) Tracks.turned(); this.up = m.doc.lifecycle === "ready" && !!m.doc.input; break;
 			case "catalogue": D.catalogue = m.doc; break;
 			case "samples": { const s = JSON.stringify([m.doc.rom, m.doc.ram]); if (this.slots && s !== this.slots && this.node && !this.back && !this.returning) this.loose = true; this.slots = s; D.samples = m.doc; break; }
 			case "reset": this.globals = {}; if (this.up && !this.back && !this.returning) { this.journal.clear(); this.loose = true; this.ask(); }	/* other content: work too, and no document says it */

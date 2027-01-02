@@ -217,6 +217,8 @@ namespace mmDesk
 
 	void Desk::runModulators()
 	{
+		if(!machine().extras())
+			return;
 		if(auto m = m_mods.step(machine(), documents(), g_mmModLimits, machine().telemetry().step, machine().playing(), now()))
 			publish(*m);
 		flush();

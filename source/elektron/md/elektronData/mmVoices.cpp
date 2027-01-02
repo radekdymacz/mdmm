@@ -17,7 +17,7 @@ namespace elektronData
 		}
 	}
 
-	std::vector<uint8_t> mmChordVoices(const MmKit& _kit, const MmPattern& _playing, const MmPattern* const _next, const size_t _track)
+	std::vector<uint8_t> mmChordVoices(const MmKit& _kit, const MmPattern& _playing, const MmPattern* const _next, const size_t _track, const bool _more)
 	{
 		std::vector<uint8_t> voices{static_cast<uint8_t>(_track)};
 		if(_kit.more.size() < g_mmLayers || _track >= g_mmAllTracks)
@@ -29,6 +29,13 @@ namespace elektronData
 		};
 		if(effect(_track))
 			return voices;
+		if(!_more)
+		{
+			for(size_t t = 0; t < 6; ++t)
+				if(t != _track)
+					voices.push_back(static_cast<uint8_t>(t));
+			return voices;
+		}
 		const auto free = [&](const size_t _t)
 		{
 			if(_t == _track || plays(&_playing, _t) || plays(_next, _t) || effect(_t))

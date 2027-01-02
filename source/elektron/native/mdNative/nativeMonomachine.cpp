@@ -467,8 +467,10 @@ namespace mdNative
 			m_session->playNote(_at, g_places + _track, _note, _velocity, _on);
 	}
 
-	bool Monomachine::secondPlays(const Kit& _kit, size_t _track)
+	bool Monomachine::secondPlays(const Kit& _kit, size_t _track) const
 	{
+		if(!m_extras)
+			return false;
 		for(size_t hops = 0; hops < g_tracks && _track < g_tracks; ++hops)
 		{
 			if(part(_kit, g_second + _track).tracks[_track % 6].midi[ed::MmSecondOn])
@@ -500,10 +502,10 @@ namespace mdNative
 			for(size_t i = 0; i < more && free < g_places; ++i)
 				voices[t].push_back(static_cast<uint8_t>(free++));
 		}
-		if(m_poly && !own[m_track])
+		if(m_poly && !own[m_track] && has(m_track))
 		{
 			const int next = m_songMode ? m_cued < 0 ? -1 : m_song.rows[static_cast<size_t>(m_cued)].pattern() : m_queued;
-			voices[m_track] = ed::mmChordVoices(m_kit, m_patterns[m_pattern], next < 0 || next >= static_cast<int>(g_patterns) ? nullptr : &m_patterns[static_cast<size_t>(next)], m_track);
+			voices[m_track] = ed::mmChordVoices(m_kit, m_patterns[m_pattern], next < 0 || next >= static_cast<int>(g_patterns) ? nullptr : &m_patterns[static_cast<size_t>(next)], m_track, m_extras);
 		}
 		else if(!m_poly && m_keys != g_nobody && !own[m_keys] && keysCanChord(m_keys) && free < g_places)
 		{
@@ -574,7 +576,7 @@ namespace mdNative
 		const auto t = _t % 6;
 		const auto* const machine = ed::mmMachine(k.machines[t]);
 		const auto target = k.trigPos[t];
-		return machine && !machine->fx && !arpOf(_t).mode && (target >= g_tracks || target == _t)
+		return m_extras && machine && !machine->fx && !arpOf(_t).mode && (target >= g_tracks || target == _t)
 			&& (secondOf(_t)[ed::MmSecondVoices] || (!k.tracks[t].pages[1][port] && ((k.legatoAmp >> t) & 1)));
 	}
 
@@ -736,6 +738,29 @@ namespace mdNative
 			;
 	}
 
+	void Monomachine::setExtras(const bool _on)
+	{
+		if(_on == m_extras)
+			return;
+		releaseAll();
+		m_extras = _on;
+		m_keys = g_nobody;
+		chooseVoices();
+		playingVoicesChanged();
+		if(m_cued >= 0)
+		{
+			stage(m_song.rows[static_cast<size_t>(m_cued)].pattern(), partOf(m_cued));
+			stageRowMutes(m_cued);
+		}
+		else if(m_queued >= 0)
+			stage(static_cast<uint8_t>(m_queued), {});
+		if(_on)
+			return;
+		for(size_t p = 0; p < 2 * g_places; ++p)	// what rings on in the tracks, voices and sounds B that are gone
+			if(p >= g_places || m_source[p] == g_nobody || !has(m_source[p]))
+				m_session->dropTrack(p);
+	}
+
 	// One key is as loud as without POLY; the more are held, the quieter each. Letting go changes nothing until all are up.
 	void Monomachine::chordLevel()
 	{
@@ -805,8 +830,8 @@ namespace mdNative
 
 	void Monomachine::note(const size_t _t, const uint8_t _note, const uint8_t _velocity)
 	{
-		if(m_source[_t] != _t)
-			return;		// it is a voice of the chords
+		if(m_source[_t] != _t || !has(_t))
+			return;		// it is a voice of the chords, or not there
 		const auto arp = arpOf(_t);
 		if(_velocity && !m_poly && !playsChords(_t) && m_held[_t].any() && !m_held[_t].test(_note) && keysCanChord(_t))
 			chordFromKeys(_t);
@@ -962,6 +987,8 @@ namespace mdNative
 	{
 		if(_t < 6)
 			return false;
+		if(!m_extras)
+			return true;
 		const auto& k = part(m_kit, _t);
 		const auto blank = ed::mmBlankLayer(m_kit);
 		const auto t = _t % 6;
@@ -1466,7 +1493,7 @@ namespace mdNative
 		p.mdMixer.delaySend = p.mdMixer.reverbSend = 0;
 		p.mdLfo.enabled = false;
 		const auto target = of.trigPos[t];
-		p.triggerTarget = static_cast<int8_t>(target < g_tracks && target != first && !(m_poly && first == m_track) ? target + (isSecond(_t) ? g_places : 0) : -1);
+		p.triggerTarget = static_cast<int8_t>(has(target) && target != first && !(m_poly && first == m_track) ? target + (isSecond(_t) ? g_places : 0) : -1);
 		const auto forwards = p.triggerTarget;
 
 		auto& mm = p.mdGndFamily.mm;
@@ -1515,7 +1542,7 @@ namespace mdNative
 	void Monomachine::applyEffects(const size_t _t)
 	{
 		const auto& v = secondOf(_t);
-		const auto& texture = part(m_kit, g_second + _t).tracks[_t % 6].multiEnv;
+		const auto& texture = m_extras ? part(m_kit, g_second + _t).tracks[_t % 6].multiEnv : ed::g_mmTextureStart;
 		Effects wanted{v[ed::MmSecondDrive], v[ed::MmSecondWide], v[ed::MmSecondSpace]};
 		std::copy(texture.begin(), texture.end(), wanted.begin() + g_texture);
 		for(const auto k : {_t, g_second + _t})
@@ -1715,6 +1742,15 @@ namespace mdNative
 				s.clearStepLocks(n);
 			}
 			// with the kit that plays or the one the pattern brings
+			if(!has(from))
+			{
+				if(!_blank)
+				{
+					s.clearStepTrigs(n);
+					s.clearStepLocks(n);
+				}
+				continue;
+			}
 			if(n >= g_places && !secondPlays(m_kit, from) && !secondPlays(m_kits[_pattern.kit & 0x7f], from))
 				continue;
 			const auto& pattern = part(_pattern, from);

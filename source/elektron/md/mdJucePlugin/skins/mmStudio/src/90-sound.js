@@ -377,7 +377,7 @@ function renderSound(){const t=sndT(),tr=trk(t);let rows,head;
 
 /* machine picker (MD Editor pattern) */
 S.keepFx=true;
-function machList(f){return Object.keys(MACH).filter(m=>famKey(m)===f)}
+function machList(f){return Object.keys(MACH).filter(m=>famKey(m)===f&&!(MACH[m].own&&!more()))}
 function openPicker(){const tr=trk(sndT());S.pickFam=famKey(tr.m);drawPicker();
  const pop=$("#machpop"),b=$("#machbtn").getBoundingClientRect();pop.hidden=false;pop.style.top=(b.bottom+scrollY+6)+"px";pop.style.left=Math.max(16,Math.min(b.left+scrollX,innerWidth-pop.offsetWidth-16))+"px";$("#machbtn").setAttribute("aria-expanded","true");pop.querySelector(".mk[aria-pressed=true],.mk:not(:disabled)")?.focus()}
 function closePicker(){const pop=$("#machpop");if(pop.hidden)return;pop.hidden=true;$("#machbtn")?.setAttribute("aria-expanded","false")}

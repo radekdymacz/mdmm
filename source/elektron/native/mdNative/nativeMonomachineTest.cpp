@@ -2671,6 +2671,88 @@ namespace
 		check(voices(p, &full) == voices(full), "and the pattern that waits counts");
 	}
 
+	// setExtras: without them the machine plays what the original has, and nothing of the rest is lost.
+	void extras()
+	{
+		constexpr uint8_t slot = 20;
+		constexpr size_t step = 5512;
+		Rig all, plain;		// plain: the same content without T7-T16 and the sounds B
+		auto k = all.sine(slot);
+		for(size_t t = 0; t < 6; ++t)
+			k.trigPos[t] = 0xff;
+		k.tracks[0].pages[1] = {0, 127, 127, 0, 64, 60, 64, 0};
+		k.trigPos[1] = 6;	// T2 plays T7 too
+		k.more[0].tracks[0].pages[1] = k.tracks[0].pages[1];
+		k.more[2].machines[0] = 4;
+		k.more[2].tracks[0].pages[1] = k.tracks[0].pages[1];
+		k.more[2].tracks[0].midi = {1, 64, 40, 40, 80, 90, 100, 3};
+		k.more[2].tracks[0].multiEnv = {90, 3, 60, 60, 70, 70};
+		auto p = blankMonoPattern(slot);
+		p.length = 16;
+		p.kit = slot;
+		ed::mmAddLayers(p);
+		for(const auto& [t, s] : {std::pair<size_t, size_t>{0, 0}, {1, 4}})
+			p.amp[t] = p.filter[t] = p.lfo[t] = p.pitch[t] = uint64_t{1} << s, p.notes[t][s] = static_cast<uint8_t>(60 + t);
+		p.more[0].amp[0] = p.more[0].filter[0] = p.more[0].lfo[0] = p.more[0].pitch[0] = uint64_t{1} << 8;
+		p.more[0].notes[0][8] = 79;
+		const auto load = [&](Rig& _rig, const ed::MmKit& _k, const ed::MmPattern& _p)
+		{
+			_rig.send(ed::encodeMmKitAll(_k));
+			_rig.send(ed::encodeMmPatternAll(_p));
+			_rig.send(ed::mmLoadPattern(slot));
+			_rig.run(256);
+		};
+		const auto stereo = [](Rig& _rig, const size_t _frames)
+		{
+			std::vector<float> x;
+			_rig.run(_frames, [&] { for(const auto c : {0, 1}) x.insert(x.end(), _rig.buffers[c].begin(), _rig.buffers[c].end()); });
+			return x;
+		};
+		auto six = ed::mmMachinePart(k);
+		six.trigPos[1] = 0xff;
+		all.mm.setExtras(false);
+		load(all, k, p);
+		load(plain, six, ed::mmMachinePart(p));
+		const auto kit = all.mm.workingKit();
+		check(kit.more == k.more, "off, the kit keeps T7-T16 and the sounds B");
+		all.mm.play();
+		plain.mm.play();
+		const auto off = stereo(all, 16 * step);
+		check(off == stereo(plain, 16 * step), "off, the kit plays bit for bit as one without extras");
+		check(tone(all.left, 79, 8 * step, 2 * step) < 1e-4, "T7 is silent");
+		all.mm.setExtras(true);
+		stereo(all, 16 * step);
+		check(tone(all.left, 79, 8 * step, 2 * step) > 0.003, "on again, T7 plays in the running pattern");
+		check(all.mm.trackVoices(0) == 4 && all.mm.workingKit() == kit, "and the kit has its voices and values");
+		all.send(ed::mmOwnSolo(true, 1u << 12, 0));	// T7 alone
+		all.mm.setExtras(false);
+		all.run(step);
+		check(all.run(16 * step) > 0.003, "a solo of a track that is gone silences nobody");
+		all.send(ed::mmOwnSolo(false, 0, 0));
+		all.mm.stop();
+		all.run(44100);
+
+		// keys
+		const auto keys = [&](const uint8_t _velocity) { for(const uint8_t n : {60, 64, 67}) all.send({0x90, n, _velocity}); };
+		const auto sounding = [&] { int n = 0; for(const auto note : {60, 64, 67}) n += tone(all.left, note, 2048, 8192) > 0.003; return n; };
+		keys(100);
+		all.run(12288);
+		check(sounding() == 1, "one track, one note: " + std::to_string(sounding()));
+		keys(0);
+		all.run(44100);
+		all.send(ed::mmSetStatus(ed::MmStatus::Poly, 1));
+		keys(100);
+		all.run(12288);
+		check(sounding() == 3, "POLY plays the chord: " + std::to_string(sounding()));
+		keys(0);
+		check(ed::mmChordVoices(k, p, nullptr, 2, false) == std::vector<uint8_t>{2, 0, 1, 3, 4, 5}, "POLY has the machine's six tracks, with notes or without");
+		all.send(ed::mmSetStatus(ed::MmStatus::Poly, 0));
+		all.send(ed::mmChannelFor(12, 0x90, 79, 100));
+		all.run(12288);
+		check(tone(all.left, 79, 2048, 8192) < 1e-4, "a key for T7 does nothing");
+		check(all.mm.workingKit() == kit, "the kit is as it was");
+	}
+
 	// VOICES: a track that plays several notes by itself
 	void trackVoices()
 	{
@@ -3272,7 +3354,7 @@ int main(const int _argc, char** _argv)
 {
 	const std::vector<std::pair<std::string, void (*)()>> parts{{"machines", machines}, {"protocol", protocol}, {"plays", plays}, {"linkedArps", linkedArps}, {"lfosOverKits", lfosOverKits}, {"originalBehaviour", originalBehaviour}, {"noteStarts", noteStarts}, {"notes", notes}, {"recording", recording}, {"waves", waves},
 		{"songChanges", songChanges}, {"song", song}, {"songInAPause", songInAPause}, {"midiArpEnds", midiArpEnds}, {"solos", solos}, {"midi", midi}, {"clock", clock}, {"state", state}, {"starter", starter}, {"blocks", blocks},
-		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"echoes", echoes}, {"ownDrums", ownDrums}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
+		{"perform", perform}, {"moreTracks", moreTracks}, {"secondSounds", secondSounds}, {"extras", extras}, {"recordings", recordings}, {"chords", chords}, {"trackVoices", trackVoices}, {"keysLetGo", keysLetGo}, {"voicesForTheLoad", voicesForTheLoad}, {"stopTwice", stopTwice}, {"echoes", echoes}, {"ownDrums", ownDrums}, {"valuesReachVoices", valuesReachVoices}, {"presetReleases", presetReleases}, {"presetSounds", presetSounds}, {"trackPeaks", trackPeaks}, {"arps", arps},
 		{"samples", originalSamples}, {"content", originalContent}};
 	mdNative::setOriginalContentForTest(&g_noContent);
 	if(_argc >= 2 && !std::strcmp(_argv[1], "volumes"))	// > nativePresetVolumes.h; with "part of" the recipes in several programs: 0 4, 1 4, 2 4, 3 4

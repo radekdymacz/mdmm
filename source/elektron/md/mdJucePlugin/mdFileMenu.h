@@ -415,6 +415,7 @@ namespace mdJucePlugin
 			wavRender::Job job;
 			job.mono = mono();
 			job.content = content();
+			job.extras = !processor() || processor()->extras();
 			job.song = text(_message.find("what")) == "song";
 			const auto* const times = _message.find("times");
 			job.times = times && times->isNumber() ? std::clamp(static_cast<int>(times->asNumber()), 1, 8) : 4;

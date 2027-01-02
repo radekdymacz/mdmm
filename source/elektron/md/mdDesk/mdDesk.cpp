@@ -979,6 +979,8 @@ namespace mdDesk
 	// App modulators move on the machine's own steps.
 	void Desk::runModulators()
 	{
+		if(!machine().extras())
+			return;
 		const auto& t = machine().telemetry();
 		if(auto m = m_mods.step(machine(), documents(), g_mdModLimits, t.step, t.playing, now()))
 			publish(*m);

@@ -706,6 +706,8 @@ namespace mdJucePlugin
 		if(_standaloneState || wrapperType == wrapperType_Standalone)
 			m_link = std::make_unique<LinkClock>();	// before the session, which asks for it
 		m_keysChoice = m_model == md::MachineModel::Monomachine && (_standaloneState || wrapperType == wrapperType_Standalone);
+		m_extras = getConfig().getBoolValue(g_extrasKey, true);
+		m_ownFeed->setExtras(m_extras);
 		m_keysSelected = getConfig().getValue(g_midiPlaysKey, "track") != "channel";
 		feedKeys();
 		m_desk = std::make_unique<DeskHost>(*this);
@@ -1605,6 +1607,14 @@ namespace mdJucePlugin
 		getConfig().setValue(machineMemory::g_keepKey, _keep);
 		getConfig().saveIfNeeded();
 		m_memory.setKeep(_keep);
+	}
+
+	void AudioPluginAudioProcessor::setExtras(const bool _on)
+	{
+		getConfig().setValue(g_extrasKey, _on);
+		getConfig().saveIfNeeded();
+		m_extras = _on;
+		m_ownFeed->setExtras(_on);
 	}
 
 	pluginLib::Controller* AudioPluginAudioProcessor::createController()

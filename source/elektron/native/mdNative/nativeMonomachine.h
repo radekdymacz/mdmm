@@ -75,6 +75,10 @@ namespace mdNative
 		// longest ago fade out first, then the oldest keys of the largest chord. They come back one by one. Never told: all play.
 		// Below 0: nobody waits for the sound (a render to a file), all play at once.
 		void setLoad(double _load);
+
+		// Off: only what the original has. Six synth tracks of one sound, chords in POLY alone, no effects beyond the original's.
+		// The kits, patterns and songs keep everything, and on brings it back. The person's choice, not a part of state().
+		void setExtras(bool _on);
 		size_t soundingVoices() const { return sounding(); }
 		// how many notes a track plays at once by its VOICES, 1 when they are off or none is left
 		size_t trackVoices(const size_t _track) const { return hasVoices(_track) ? m_voices[_track].size() : 1; }
@@ -206,11 +210,16 @@ namespace mdNative
 				if(m_source[t] == from)
 					_call(isSecond(_track) ? g_places + t : t);
 		}
-		const std::array<uint8_t, 8>& secondOf(const size_t _track) const { return part(m_kit, g_second + _track).tracks[_track % 6].midi; }
+		const std::array<uint8_t, 8>& secondOf(const size_t _track) const
+		{
+			return m_extras ? part(m_kit, g_second + _track).tracks[_track % 6].midi : elektronData::g_mmSecondStart;
+		}
+		// Does the machine have synth track _track: all sixteen, or the original's six (setExtras)?
+		bool has(const size_t _track) const { return _track < (m_extras ? g_tracks : 6); }
 		bool hasSecond(const size_t _track) const { return secondOf(_track)[elektronData::MmSecondOn] != 0; }
 		// Has the sound B of a track something to play: its own, or notes for another track's (TRIG POS)? The engine's random
 		// generators move with every trig, so a kit without sounds B sounds as it did before there were any.
-		static bool secondPlays(const Kit& _kit, size_t _track);
+		bool secondPlays(const Kit& _kit, size_t _track) const;
 		void play(uint64_t _at, size_t _track, int _note, float _velocity, bool _on);
 		void ownValues(uint64_t _at, size_t _place);
 		void handle(const Timed& _message);
@@ -272,7 +281,13 @@ namespace mdNative
 		double levelOf(size_t _voice) const;
 		bool silent(const size_t _track, const uint32_t _mutes) const { return (heardMutes(_mutes) & muteBit(m_source[_track])) != 0; }
 		// The tracks not heard with _mutes: while a solo holds, every other one
-		uint32_t heardMutes(const uint32_t _mutes) const { return m_soloing ? ~m_solo : _mutes; }
+		uint32_t heardMutes(const uint32_t _mutes) const
+		{
+			if(m_extras)
+				return m_soloing ? ~m_solo : _mutes;
+			// a solo of tracks that are not there is none
+			return (m_soloing && (!m_solo || (m_solo & ~g_moreMutes)) ? ~m_solo : _mutes) | g_moreMutes;
+		}
 		void setSolo(bool _on, uint32_t _tracks, uint32_t _mutes);
 		void stageRowMutes(int _row);
 		void applyMutes();
@@ -371,6 +386,8 @@ namespace mdNative
 		uint8_t m_midiTrack = 0;
 		uint8_t m_bankGroup = 0;
 		uint32_t m_mutes = 0;		// the person's or the song row's, also while a solo holds
+		bool m_extras = true;	// setExtras
+		static constexpr uint32_t g_moreMutes = ((1u << elektronData::g_mmMoreTracks) - 1) << elektronData::g_mmMoreFirst;
 		bool m_soloing = false;
 		uint32_t m_solo = 0;		// heard alone; none while m_soloing: the solo is on the other machine
 		uint16_t m_tempo = 125 * 24;

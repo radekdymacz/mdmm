@@ -559,6 +559,9 @@ so a setup without it is off; anything but a boolean is off, said as an error) a
 keyboard) on the Machinedrum's four base channels that the Global key map gives a track, or on a Monomachine
 synth track's channel (base + t inside CHANNEL SPAN), selects that track while the option is on.
 
+EXTRA EFFECTS is `{"op":"extras","on":true|false}`, both editors: the person's setting, not the setup's. Off, the app
+modulators are neither shown nor run, and `capabilities.values.extras` is "off". See mm-data-contract.md, 4.8.
+
 AUTO RECEIVE (I-070, the Monomachine, doc/release/0.9/mm-auto-receive.md) is the setup's `autoReceive` boolean: the page
 says `{"op":"autoReceiveSet","on":true|false}` (the engine menu's entry), the desk keeps it beside `solo` (written only
 when it differs from the default, on since 0.9.0 (Radek, 2026-11-05), so off is written as `false` and a project

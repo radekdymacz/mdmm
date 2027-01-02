@@ -209,6 +209,11 @@ namespace deskHost
 				"KEEP MEMORY: on, a session without a project state starts from the machine memory file and every save on the "
 				"machine writes it; off, neither (the file stays); kept in the editor's settings; a machineMemory message follows",
 				Action::MemoryKeep),
+			row("extras", {{"on", ArgType::Bool}},
+				"EXTRA EFFECTS: what this editor added to the machines' sound (the Monomachine on our own engine: a second sound a track, "
+				"its effects and noise, VOICES, T7-T16, REC-PLAY; both machines: the app modulators); off, it is neither shown nor "
+				"heard and every document keeps it; the person's setting, not the project's; capabilities.values.extras says it",
+				Action::Extras),
 			// 0.9 wave 2 (doc/release/0.9/mm-digipro.md): the Monomachine's DigiPRO manager, the GLOBAL page's DigiPRO card
 			row("waveList", {{"again", ArgType::Bool, 0, 0, true}},
 				"the DigiPRO user waveforms: the 64 positions read from the machine (0x5E, once a session; again with again), a "

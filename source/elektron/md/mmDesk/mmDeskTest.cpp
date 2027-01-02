@@ -1315,6 +1315,34 @@ void sixteenTracks()
 	const auto* const mutes = machine.find("mutes");
 	const auto* const more = mutes ? mutes->find("more") : nullptr;
 	check(more && more->asNumber() == 4, "T9 muted on the machine: bit 2 of mutes.more");
+
+	// EXTRA EFFECTS off: a Monomachine's six tracks, and what the pattern has more is said
+	ed::MmPattern p;
+	p.arp.length.fill(1);
+	p.midiArp.length.fill(1);
+	ed::mmAddLayers(p);
+	p.more[0].amp[1] = 1;
+	p.more[1].lfo[3] = 2;
+	for(const auto param : {0x01, 0x02, 0x04})
+		d.onDeviceSysex({0xf0, 0, 0x20, 0x3c, 3, 0, 0x72, static_cast<uint8_t>(param), 0, 0xf7});
+	tel.pattern = 0;
+	for(int i = 0; i < 200; ++i, now += 10)
+	{
+		if(i % 50 == 20)
+			d.onDeviceSysex(ed::mmDocument(ed::encodeMmPatternAll(p)));
+		d.onTelemetry(tel);
+		d.tick();
+	}
+	const auto value = [&](const char* _what)
+	{
+		const auto* const v = machine.find("capabilities")->find("values")->find(_what);
+		return v ? v->asString() : std::string("none");
+	};
+	check(value("extras") == "on" && value("tracks") == "16" && value("extrasUsed") == "none", "extra effects are on by themselves");
+	d.setExtras(false);
+	check(value("extras") == "off" && value("tracks") == "6" && value("extrasUsed") == "notes on T8, T16", "off: six tracks, and what is in use");
+	d.setExtras(true);
+	check(value("tracks") == "16" && value("extrasUsed") == "none", "on again");
 }
 
 // A pattern that the machine changed to by itself is asked for when the telemetry shows it, not at the next look (a second).
