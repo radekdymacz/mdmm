@@ -1,4 +1,6 @@
 #include "nativeMachinedrum.h"
+
+#include "nativeState.h"
 #include "nativeSongEdit.h"
 
 #include "nativeMachines.h"
@@ -1635,9 +1637,15 @@ namespace mdNative
 			resume();
 		else if(m_paused && m_songMode && m_position < 0)
 		{
-			startRow(m_row);
-			m_position = 0;		// keeps the row
-			begin(0);
+			const auto row = static_cast<size_t>(m_row);
+			if(row < m_song.rows.size() && ed::songRowKind(m_song.rows[row], row) == ed::MdSongRowKind::Pattern)
+			{
+				startRow(m_row);
+				m_position = 0;		// keeps the row
+				begin(0);
+			}
+			else
+				start();	// no pattern on that row (SONG was chosen in the pause): from the song's first one, if it has any
 		}
 		else
 			start();
@@ -1948,27 +1956,18 @@ namespace mdNative
 			chunk(_state, 'L', {m_kitSlot});	// the kit that plays is lent
 	}
 
+	bool Machinedrum::stateWhole(const uint8_t* const _data, const size_t _size)
+	{
+		const auto parts = readState(g_stateId, _data, _size);
+		return parts && std::all_of(parts->begin(), parts->end(), stateDumpWhole);
+	}
+
 	bool Machinedrum::setState(const uint8_t* const _data, const size_t _size)
 	{
-		if(_size < g_stateId.size() || !std::equal(g_stateId.begin(), g_stateId.end(), _data))
-			return false;
-		// the block is whole before anything changes
-		struct Part
-		{
-			char kind;
-			Bytes data;
-		};
-		std::vector<Part> parts;
-		for(size_t at = g_stateId.size(); at < _size;)
-		{
-			if(_size - at < 5)
-				return false;
-			const auto size = get32(_data + at + 1);
-			if(size > _size - at - 5)
-				return false;
-			parts.push_back({static_cast<char>(_data[at]), Bytes(_data + at + 5, _data + at + 5 + size)});
-			at += 5 + size_t{size};
-		}
+		const auto read = readState(g_stateId, _data, _size);
+		if(!read)
+			return false;	// the block is whole before anything changes
+		const auto& parts = *read;
 
 		stop();
 		m_chain = {};

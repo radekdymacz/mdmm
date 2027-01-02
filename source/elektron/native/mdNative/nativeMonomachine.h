@@ -163,6 +163,8 @@ namespace mdNative
 		size_t stateParts() const;
 		void getStatePart(size_t _part, Bytes& _state) const;
 		bool setState(const uint8_t* _data, size_t _size);
+		// Whether setState would take all of it: the block and every document in it came through unchanged.
+		static bool stateWhole(const uint8_t* _data, size_t _size);
 
 		// Back to the start content: the original's (nativeOriginalContent.h) when the build has it, or monomachineStarter.
 		void reset();
