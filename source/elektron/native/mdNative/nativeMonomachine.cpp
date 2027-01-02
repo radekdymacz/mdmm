@@ -2851,15 +2851,18 @@ namespace mdNative
 	bool Monomachine::stateWhole(const uint8_t* const _data, const size_t _size)
 	{
 		const auto parts = readState(g_stateId, _data, _size);
-		return parts && std::all_of(parts->begin(), parts->end(), [](const StatePart& _p)
+		return parts && stateEnds(*parts, 13) && std::all_of(parts->begin(), parts->end(), [](const StatePart& _p)
 		{
-			switch(_p.kind)
+			switch(stateDumpWhole(_p) ? _p.kind : 0)
 			{
+			case 0: return false;
+			case 'D': return ed::decodeMmKitAll(_p.data) || ed::decodeMmPatternAll(_p.data) || ed::decodeMmSongAll(_p.data) || ed::decodeMmGlobal(_p.data);
+			case 'W': return ed::decodeMmWave(_p.data).has_value();
 			// with the further tracks or second sounds: a message of our own around the dumps
 			case 'd': return ed::decodeMmKitAll(_p.data) || ed::decodeMmPatternAll(_p.data) || ed::decodeMmSongAll(_p.data);
-			case 'k': return ed::decodeMmKitAll(_p.data).has_value();
-			case 'g': return ed::decodeMmSongAll(_p.data).has_value();
-			default: return stateDumpWhole(_p);
+			case 'K': case 'k': return ed::decodeMmKitAll(_p.data).has_value();
+			case 'G': case 'g': return ed::decodeMmSongAll(_p.data).has_value();
+			default: return true;
 			}
 		});
 	}
@@ -2893,7 +2896,10 @@ namespace mdNative
 				if(p.data.size() >= 8)
 					onDump(p.data);
 				break;
-			case 'K': case 'k': working = ed::decodeMmKitAll(p.data); break;
+			case 'K': case 'k':
+				if(auto k = ed::decodeMmKitAll(p.data))	// one that is damaged leaves the six tracks read before it
+					working = std::move(k);
+				break;
 			case 'G': case 'g':
 				if(const auto s = ed::decodeMmSongAll(p.data))
 					m_song = *s;

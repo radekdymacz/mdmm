@@ -38,6 +38,16 @@ namespace mdNative
 	}
 
 	// A document of the state as it was written: a byte that changed on the way makes setState leave the document out.
+	// Not cut off between two chunks either: what plays, its song and the selection are the last three that every state has.
+	inline bool stateEnds(const std::vector<StatePart>& _parts, const size_t _selection)
+	{
+		const auto has = [&](const char _kind, const size_t _size)
+		{
+			return std::any_of(_parts.begin(), _parts.end(), [&](const StatePart& _p) { return _p.kind == _kind && _p.data.size() >= _size; });
+		};
+		return has('K', 1) && has('G', 1) && has('S', _selection);
+	}
+
 	inline bool stateDumpWhole(const StatePart& _p)
 	{
 		return (_p.kind != 'D' && _p.kind != 'K' && _p.kind != 'G') || elektronData::isDumpTrailerValid(_p.data);

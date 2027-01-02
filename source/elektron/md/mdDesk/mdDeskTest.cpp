@@ -642,6 +642,13 @@ namespace
 		is(edit(cmd(R"({"op":"pasteRow","s":1,"i":0})")), "refused: A loop needs a row above it to go back to", "paste it at the top");
 		is(edit(cmd(R"({"op":"rowDelete","s":1,"i":0})")), "P P E", "a loop goes with the only row it repeats");
 
+		// A dump whose last row is no END: it is refused, and nothing is read behind it.
+		auto endless = docs.songs.at(1);
+		endless.rows.pop_back();
+		docs.set(endless);
+		is(kinds(docs.songs.at(1)), "P P ", "a song without END");
+		is(edit(cmd(R"({"op":"rowDelete","s":1,"i":1})")), "refused: $: the last row must be END", "its last row stays, and nothing behind it is read");
+
 		// The 256-row song is full.
 		r = run(docs, cmd(R"({"op":"rowInsert","s":0,"i":0,"row":{"kind":"halt"}})"), clip);
 		check(!r.errors.empty(), "a 257th row is refused");

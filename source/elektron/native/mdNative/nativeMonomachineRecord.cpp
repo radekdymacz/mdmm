@@ -54,7 +54,8 @@ namespace mdNative
 			auto& mask = _p.lockMasks[_track][_page];
 			if((mask >> _param) & 1)
 				return row < Pattern::g_lockRows ? static_cast<int>(row) : -1;
-			if(_p.lockRowCount >= Pattern::g_lockRows || row > _p.lockRowCount)
+			ed::mmCountLockRows(_p);
+			if(_p.lockRowCount >= Pattern::g_lockRows)
 				return -1;
 			const auto at = _p.lockRows.begin() + static_cast<std::ptrdiff_t>(row);
 			std::move_backward(at, _p.lockRows.begin() + _p.lockRowCount, _p.lockRows.begin() + _p.lockRowCount + 1);

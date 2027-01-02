@@ -172,6 +172,8 @@ namespace elektronData
 	std::vector<MmLockParam> mmLockParams(const MmPattern& _pattern);
 	// Row index of a locked parameter, or -1.
 	int mmLockRow(const MmPattern& _pattern, const MmLockParam& _param);
+	// The rows are those of the masks; the count beside them comes from a dump and may say anything. An edit sets it right first.
+	void mmCountLockRows(MmPattern& _pattern);
 
 	inline bool mmStepSet(const uint64_t _mask, const size_t _step) { return (_mask >> _step) & 1; }
 	inline uint64_t mmStepBit(const size_t _step) { return uint64_t{1} << _step; }
