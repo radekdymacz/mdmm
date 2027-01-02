@@ -137,6 +137,22 @@ files, so merge it first.
 - `scripts/macos/macsetup_Gearmulator-Elektron.command` (zip only): becomes
   unnecessary for signed bundles. Keep it or retire it with the zip.
 
+## Packages with the original sounds: sign after filling (1.0 and later)
+
+Since 1.0 RC6 the original sounds are put into the packages after GitHub's build, on the Mac
+(`scripts/mdmm-app-original.py`). On macOS they are files inside the bundles, so a signature made before that
+breaks. So the order is: fill, sign, notarize, and GitHub's own signing job is not used:
+
+1. **Don't set the five GitHub secrets.** With them the tag workflow signs the packages without the sounds.
+2. In the shell that runs the filling, set the variables of the next section (the identities from the login
+   keychain, the notary key) and `MDMM_NOTARIZE=1`. Check the identities with `security find-identity -v`.
+3. Run the filling as always. It calls `package_mdmm_installers.sh`, which signs, notarizes and staples the filled
+   bundles, packages and images:
+   `python3 scripts/mdmm-app-original.py --packages DIR --block FILE --out OUT --tag mdmm-vX.Y.Z`
+4. `MDMM_EXPECT_SIGNED=1 scripts/macos/verify_mdmm_signed.sh OUT`, then upload OUT to the draft, and run
+   `mdmm-release-check.yml` on it with `signed` on.
+5. Change the "not signed" texts (section 4 above).
+
 ## Signing locally (Radek's Mac)
 
 The same scripts work by hand. The identities come from the login keychain:

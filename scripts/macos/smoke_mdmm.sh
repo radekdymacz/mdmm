@@ -66,6 +66,8 @@ run() {
 	local name="$1" label="$2" machine="$3"
 	shift 3
 	local wanted="NATIVE ENGINE|READING MACHINE|CPU: the host has not started the audio yet|K01 OWN (ANALOG|SAWS)"
+	# a finished package starts with the machines' own first kit
+	[[ "${MDMM_EXPECT_ORIGINAL:-0}" == 1 ]] && wanted+="|K01 (TRX UW|SUPERWAVES)"
 	echo "== ${label}: $*"
 	"$@" > "${out}/${name}-stdout.txt" 2> "${out}/${name}-stderr.txt" &
 	local pid=$!
@@ -116,6 +118,17 @@ run() {
 		echo "-- texts in the accessibility tree (first 80)"
 		head -n 80 "${out}/${name}-ui.txt" | sed 's/^/   /'
 		record "${label}" "page shows \"${wanted//|/ or }\"" "no"
+	fi
+	# A finished package (mdmm-release-check.yml) has the original sounds in it, whole; GitHub's own builds don't.
+	if [[ "${MDMM_EXPECT_ORIGINAL:-0}" == 1 ]]; then
+		local sounds
+		sounds="$(find "${GEARMULATOR_DATA_ROOT}" -path "*${machine}*" -name 'editor-*.log' ! -name '*-previous.log' -exec grep -h -o 'original sounds: .*' {} + 2>/dev/null | tail -n 1 | tr -d '\r')"
+		if [[ "${sounds}" == "original sounds: loaded, "*", complete" ]]; then
+			record "${label}" "original sounds" "yes"
+		else
+			fail "${label}: the original sounds are not whole (${sounds:-no word in the log})"
+			record "${label}" "original sounds" "no: ${sounds:-no word in the log}"
+		fi
 	fi
 	# Real keys (0.3.3 lost ⌘C / ⌘V on macOS: JUCE's web view turned them into copy: / paste: commands the page never
 	# heard): the app in front, a real click on the page's key probe, then real key presses through the system's event
