@@ -76,7 +76,8 @@ const SampleMic = (() => {
 			if (ends) took = { pcm, ...ends };
 			else bad = pcm.length ? "Nothing was heard. Check the input and its level, then record again." : "That was too short. Record again.";
 		} catch (e) {
-			await off(); done = null; if (mine !== turn) return;
+			await off(); if (mine !== turn) return;	/* given up, and perhaps asked again: that one goes on */
+			done = null;
 			const no = e && e.name;
 			if (no === "OverconstrainedError") input = "";
 			bad = no === "NotAllowedError" || no === "SecurityError" ? "The microphone is not allowed for this page. Allow it in the browser (beside the address), then click Record again."

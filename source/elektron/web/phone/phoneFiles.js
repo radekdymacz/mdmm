@@ -24,7 +24,7 @@ const Project = {
 };
 Object.assign(Acts, {
 	save() { U.menu = false; U.sheet = ""; paint(); Project.save(); },
-	newProject() { U.menu = false; Project.replace("Start a new project?", "Every pattern, kit and song of the drums and the synths goes back to the first content. Undo does not bring your work back.", "Start new", async () => { await Promise.all(machines.map(m => m.send({ op: "machineReset", how: "factory" }))); machines.forEach(m => { m.loose = true; m.ask(); }); say("NEW PROJECT"); }); },
+	newProject() { U.menu = false; Project.replace("Start a new project?", "Every pattern, kit and song of the drums and the synths goes back to the first content. Undo does not bring your work back.", "Start new", async () => { await Promise.all(machines.map(m => m.send({ op: "machineReset", how: "factory" }))); machines.forEach(m => { m.dropJournal(); m.loose = true; m.ask(); }); say("NEW PROJECT"); }); },
 	open() { U.menu = false; U.noFile = ""; Files.pick(Files.EXT, f => Acts.openFile(f)); },
 	/* each part of the file into its own machine, whichever is on the screen */
 	async openFile(f) {

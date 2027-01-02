@@ -39,7 +39,7 @@ const Past = {
 	clear() { this.steps = []; this.undone = []; this.loose = [{}, {}]; this.keep(); },
 	/* ---- kept between visits ---- */
 	keep() { if (this.on && !this.timer) this.timer = setTimeout(() => this.write(), this.MS); },
-	write() { clearTimeout(this.timer); this.timer = 0; if (this.on) Store.put(this.key, this.steps.length ? { version: 1, steps: this.steps } : null); },
+	write() { clearTimeout(this.timer); this.timer = 0; if (this.on && !machines.some(m => m.box && m.box.why === "other")) Store.put(this.key, this.steps.length ? { version: 1, steps: this.steps } : null); },
 	async load() {
 		try { const k = await Store.get(this.key); if (k && k.version === 1 && !this.steps.length && machines.every(m => m.kept.on)) this.steps = k.steps.map(e => ({ ...e, n: 0 })); } catch (_) { /* then there are none */ }
 		this.ready = true;
