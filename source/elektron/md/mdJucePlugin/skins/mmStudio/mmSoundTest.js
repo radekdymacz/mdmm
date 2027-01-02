@@ -86,7 +86,7 @@ const screen = (name, mid) => {
 	return stateCtx.E;
 };
 /* a canvas context that draws nothing */
-const G2D = new Proxy({}, { get: () => () => {}, set: () => true });
+const G2D = new Proxy({}, { get: (_, k) => k === "measureText" ? () => ({ width: 20 }) : () => {}, set: () => true });
 const MACH_P = m => T.MACH[m].p;
 const box = (m, pg, name, v) => { P.S.sel = 0; P.S.tracks[0].m = m; const i = pg === "SYN" ? T.MACH[m].p.indexOf(name) : T.FIXED[pg].indexOf(name); const mt = P.meta(0, pg, i); return { mt, text: P.fmt(mt, v) }; };
 {
@@ -176,9 +176,18 @@ const box = (m, pg, name, v) => { P.S.sel = 0; P.S.tracks[0].m = m; const i = pg
 	/* SWAVE-ENS: one step a cycle is a saw, two opposite ones a pulse */
 	const E5 = screen("enswave", 0), ens = (w, pw) => { box("SWAVE-ENS", "SYN", "WAVE", 0); ["WAVE", "PW"].forEach((n, i) => P.S.tracks[0].v.SYN[MACH_P("SWAVE-ENS").indexOf(n)] = [w, pw][i]); E5.reset(); E5.ED.enswave.draw(G2D, 200, H); return E5.labelled; };
 	check(ens(0, 32) === "saw" && ens(127, 32) === "pulse 50%" && ens(127, 96) === "pulse 48%", "SWAVE-ENS: WAVE from a saw to a pulse, PW its width");
-	/* DPRO-BBOX: the drum of the track's first note, BD1 without one */
+	/* DPRO-BBOX: the drum that Drums (94-drums.js) says */
+	stateCtx.Drums = { at: 68, note() { return this.at; }, pick(n) { this.at = n; } };
 	const E6 = screen("drum", 0); box("DPRO-BBOX", "SYN", "STRT", 0); E6.ED.drum.draw(G2D, 200, H);
-	check(E6.ED.drum.note() === 48 ? E6.labelled.startsWith("BD1 ") : E6.labelled.length > 4, "DPRO-BBOX: the drum that plays: " + E6.labelled);
+	check(E6.labelled === "SHKR · G#4", "DPRO-BBOX: the drum that plays and its key: " + E6.labelled);
+	const ar = E6.ED.drum.area(200); ar.y.drag(-21); const dn = stateCtx.Drums.at; ar.y.drag(700);
+	check(dn === 65 && stateCtx.Drums.at === 71, "a drag down goes three drums back, up to the last one");
+	/* a drag on the DigiPRO pictures: up and down the wave, of the half it starts in; sideways MIX */
+	const E8 = screen("morph", 0), syn = n => P.S.tracks[0].v.SYN[MACH_P("DPRO-DDRW").indexOf(n)]; box("DPRO-DDRW", "SYN", "MIX", 0);
+	MACH_P("DPRO-DDRW").forEach((n, i) => P.S.tracks[0].v.SYN[i] = { WAV1: 17, WAV2: 14, MIX: 73 }[n] || 0);
+	E8.ED.morph.area(200, H, 20).y.drag(14); E8.ED.morph.area(200, H, 150).y.drag(-7);
+	check([syn("WAV1"), syn("WAV2"), syn("MIX")].join(" ") === "20 12 73", "DPRO-DDRW: the left half steps WAV1, the right half WAV2, MIX stays: " + [syn("WAV1"), syn("WAV2"), syn("MIX")]);
+	E8.ED.morph.area(200, H, 150).x.drag(50); check([syn("WAV1"), syn("WAV2"), syn("MIX")].join(" ") === "20 12 105", "sideways: MIX alone");
 	/* AMP DIST: below 64 quieter, at 64 as it is, above it a clip that flattens the top */
 	const E7 = screen("dist", 0), d40 = E7.ED.dist.curve(40), d64 = E7.ED.dist.curve(64), d100 = E7.ED.dist.curve(100);
 	check(d40(1) < .1 && near(d40(.5) * 2, d40(1)) && near(d64(1), 1) && d100(.1) > .5 && d100(1) === d100(.5), "AMP DIST: a level below 64, a hard clip above");
