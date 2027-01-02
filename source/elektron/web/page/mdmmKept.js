@@ -104,3 +104,10 @@ const KeptStore = (() => {
 		return box;
 	} };
 })();
+
+/* EXTRA EFFECTS: one setting of the person's for both machines, on the computer's pages and the phone's (on by default) */
+const Extras = (() => {
+	const KEY = "mdmm extras"; let on = true;
+	try { on = localStorage.getItem(KEY) !== "off"; } catch (_) { /* none here: on, until the page closes as it was set */ }
+	return { get on() { return on; }, set(v) { on = v; try { if (on) localStorage.removeItem(KEY); else localStorage.setItem(KEY, "off"); } catch (_) { /* none here */ } } };
+})();

@@ -428,6 +428,7 @@ namespace mdJucePlugin
 		{
 			m_engine = m_record->make(*this);
 			m_desk = std::make_unique<DeskT>(m_engine->adapter(m_record->profile), port());
+			m_desk->setExtras(processor().extras());
 			// What the machine does now, before the page's first document: a machine still being prepared is
 			// "loading" from the start, never addressed as a running one (B-003).
 			m_desk->setProbe(m_engine->probe());
@@ -512,6 +513,11 @@ namespace mdJucePlugin
 			}
 			case Action::MemoryKeep:
 				processor().setKeepMachineMemory(_message.find("on")->asBool());
+				reply(_message, true, "");
+				break;
+			case Action::Extras:
+				processor().setExtras(_message.find("on")->asBool());
+				m_desk->setExtras(processor().extras());
 				reply(_message, true, "");
 				break;
 			case Action::MemoryFactory:

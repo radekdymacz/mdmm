@@ -355,6 +355,65 @@ namespace
 		took(R"({"op":"poly","on":false})", 1000);
 	}
 
+	// EXTRA EFFECTS off: the editor shows a Monomachine, hears one, says what the kit has more, and changes nothing in it
+	void extras(Rig& _r)
+	{
+		const auto took = [&](const std::string& _command, const double _ms = 400)
+		{
+			const auto e = _r.say(_command, _ms);
+			check(e.empty(), "taken: " + _command.substr(0, 60) + " " + e);
+		};
+		const auto value = [&](const char* _what)
+		{
+			const auto* v = member(_r.doc("machine"), {"doc", "capabilities", "values", _what});
+			return v && v->isString() ? v->asString() : std::string();
+		};
+		const auto kit = [&] { return ed::json::write(ed::mmKitToJson(working(_r))); };
+		const auto levels = [&]
+		{
+			took(R"({"op":"mixMeters","on":true})", 100);
+			took(R"({"op":"play"})", 0);
+			std::vector<double> most(16, -96);
+			for(int i = 0; i < 60; ++i)
+			{
+				_r.run(40);
+				const auto* m = _r.doc("mixLevels");
+				const auto* tracks = m ? m->find("tracks") : nullptr;
+				for(size_t t = 0; tracks && t < tracks->asArray().size(); ++t)
+					most[t] = std::max(most[t], tracks->asArray()[t].asNumber());
+			}
+			took(R"({"op":"stop"})");
+			took(R"({"op":"stop"})", 1500);
+			took(R"({"op":"mixMeters","on":false})");
+			return most;
+		};
+		const auto k = std::to_string(number(member(_r.doc("machine"), {"doc", "kit", "current"})));
+		took(R"({"op":"clearPattern","p":44})", 1000);
+		for(const int t : {0, 12})
+			took(R"({"op":"step","p":44,"t":)" + std::to_string(t) + R"(,"s":0,"v":{"n":[60],"a":true,"f":true,"l":true}})");
+		took(R"({"op":"param","k":)" + k + R"(,"t":24,"page":7,"i":0,"v":1})");
+		took(R"({"op":"param","k":)" + k + R"(,"t":26,"page":7,"i":6,"v":50})");
+		took(R"({"op":"modSet","doc":{"schema":"mm-desk/modulators","version":1,"sources":[{"id":"l1","kind":"lfo"}],"links":[{"source":"l1","track":1,"param":9}]}})", 1000);
+		check(value("extras") == "on" && value("tracks") == "16" && value("extrasUsed").empty(), "extra effects are on by themselves");
+		const auto lfo = [&] { const auto* const m = _r.doc("mod"); return m ? ed::json::write(*m) : std::string(); };
+		auto was = lfo();
+		auto most = levels();
+		check(most[6] > -60, "T7 plays, " + std::to_string(most[6]) + " dB");
+		check(lfo() != was, "the app LFO runs");
+		const auto mine = kit();
+		took(R"({"op":"extras","on":false})", 1000);
+		was = lfo();
+		check(value("extras") == "off" && value("tracks") == "6", "off: a Monomachine's six tracks");
+		check(value("extrasUsed") == "sound B or effects on T1, T3; notes on T7", "it says what is in use: " + value("extrasUsed"));
+		most = levels();
+		check(most[0] > -60 && most[6] < -90, "T1 plays, T7 does not, " + std::to_string(most[0]) + ", " + std::to_string(most[6]) + " dB");
+		check(kit() == mine && lfo() == was, "nothing in the kit has changed, and the app LFO rested");
+		took(R"({"op":"extras","on":true})", 1000);
+		most = levels();
+		check(value("tracks") == "16" && value("extrasUsed").empty() && most[6] > -60, "on again: everything is back");
+		took(R"({"op":"modSet","doc":{"schema":"mm-desk/modulators","version":1,"sources":[],"links":[]}})");
+	}
+
 	void kitAndEdits(Rig& _r)
 	{
 		const auto at = [&](const uint8_t _p) { return held<ed::MmPattern>(_r, "pattern", _p, [](const Value& _v, auto& _e) { return ed::mmPatternFromJson(_v, _e); }); };
@@ -1006,6 +1065,7 @@ int main(const int _argc, char** _argv)
 	kitAndEdits(rig);
 	songs(rig);
 	chords(rig);
+	extras(rig);
 	machinedrum();
 	solos(false);
 	solos(true);

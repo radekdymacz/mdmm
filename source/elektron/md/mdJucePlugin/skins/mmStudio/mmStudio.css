@@ -2475,6 +2475,7 @@ header>.hlp{margin-right:auto}
 .engmenu .kopt b{font:600 11px var(--mono);opacity:.75}
 .engmenu .kgrp{padding:8px 2px 1px}
 .engmenu .kgrp:first-child{padding-top:0}
+.engmenu .knote{margin:0 9px 5px;max-width:250px;font:400 11px/1.35 var(--sans);color:var(--print)}
 
 /* Text in three steps, one rule on every page. What you look for (a slot's number, a value, the chosen thing): strong, full
    colour. What it is called (a kit's, a song's, a parameter's name): thin and a little softer. What is only good to know
@@ -3591,6 +3592,9 @@ button.prname{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 auto;min-w
 .prmode{display:inline-flex;gap:2px;flex:none}
 .prpop .sndend .prfav{height:26px}
 @media (max-width:1380px){.sides{grid-template-columns:148px 252px minmax(0,1fr) 282px max-content;gap:12px}.sdmach .machbtn .mfam{visibility:hidden}}
+.railoff{grid-template-columns:minmax(0,1fr)}
+.railoff p{margin:0 0 5px;font:400 13px/1.35 var(--sans);overflow-wrap:break-word}
+.railoff .akey{height:26px}
 
 /* ===== The real machine's states (not in the mockup) ===== */
 .statusline,.errline{margin:6px 0 0;padding:6px 10px;border-radius:3px;font:12px var(--pix);text-transform:uppercase}

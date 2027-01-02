@@ -1003,6 +1003,14 @@
             "dumps": {
               "enum": ["recv", "manual"]
             },
+            "extras": {
+              "enum": ["on", "off"],
+              "description": "EXTRA EFFECTS, the person's setting: off, the editor and our own engine have what the original has"
+            },
+            "extrasUsed": {
+              "type": "string",
+              "description": "what the kit and the pattern that play have of it, in words, while it is off"
+            },
             "tracks": {
               "enum": ["6", "16"],
               "description": "the synth tracks the engine plays: 16 on our own (track numbers 12-21 are T7-T16)"
@@ -8367,6 +8375,30 @@
           "properties": {
             "op": {
               "const": "memoryKeep"
+            },
+            "id": {
+              "type": "integer"
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "force": {
+              "type": ["boolean", "integer"]
+            },
+            "on": {
+              "type": ["boolean", "integer"]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "host: EXTRA EFFECTS: what this editor added to the machines' sound (the Monomachine on our own engine: a second sound a track, its effects and noise, VOICES, T7-T16, REC-PLAY; both machines: the app modulators); off, it is neither shown nor heard and every document keeps it; the person's setting, not the project's; capabilities.values.extras says it",
+          "required": ["op", "on"],
+          "properties": {
+            "op": {
+              "const": "extras"
             },
             "id": {
               "type": "integer"

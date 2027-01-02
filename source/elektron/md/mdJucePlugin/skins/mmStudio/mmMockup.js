@@ -763,13 +763,13 @@ const MM_SEAM={
   "selectPattern","kit","tempo","mutes","keyMode","record","chain","chainClear","seqMode","loadSong","saveSong","waiting",
   "sendNow","sounds","waves","keepSounds","selected","soundValues","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
   "engine","chooseRom","removeRom","useRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
-  "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","follow","autoReceive",
+  "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","extras","follow","autoReceive",
   "waveList","waveChoose","waveLoad","waveRename","waveCopy","waveErase","waveUndo","waveSendNow"],
  "view":[
   "audible","mutedFor","more","soloed","engReady","asgT","tLabel","noteName","pname","machName","kitName","gated","busy","sel","mode",
   "playing","step","tempo","engineState","kitState","learnTarget","learning","ctlSetup","show","startEmpty",
   "setPatternSlot","setKitSlot","setReading","setTempo","setSolo","setInput","setPlaying","setStep","setPausedStep","setSongRow","setSongSteps","setEng","dlgOpen",
-  "setEngineLabel","setEngineTip","setEngines","setAudioEntry","setMemory","setFollow","setAutoReceive","selectTrack","clearLearnTarget","setMapping","setLearn","setModulation",
+  "setEngineLabel","setEngineTip","setEngines","setAudioEntry","setExtras","setMemory","setFollow","setAutoReceive","selectTrack","clearLearnTarget","setMapping","setLearn","setModulation",
   "setCtlSetup","disable","setRecord","setRecLock","setLcd","setKeyDown","setMidiHeld","setPst","closeFirmwareDialog","bootRom",
   "bootInstalled","syxPreview","syxProgress","syxExported","syxExportInfo","render","renderTop","drawLib","toast","ask","redraw","movePH",
   "setPos","flashTracks","goWs","clickStep","autoRange","kitSave","redrawAudio","audioLevel","audioStats","openAudio","mixLevels","mixMetersAgain","mixMeterState","setWaves","setWaveFile","setSounds"]};
@@ -845,6 +845,7 @@ const MM_SEAM={
      follow()       I-003: the engine menu's FOLLOW PLAYED TRACK on / off; the state comes back with MMView.setFollow, and the
                                       host selects the track a MIDI controller played with MMView.selectTrack
      autoReceive()  I-070: the engine menu's AUTO RECEIVE on / off; the state comes back with MMView.setAutoReceive
+     extras(on)     the engine menu's EXTRA EFFECTS; the state comes back with the machine's capabilities (MMView.setExtras)
      memory(what)   I-024: "keep" (the engine menu's KEEP MEMORY on / off) or "factory" (RESET MACHINE…'s Start from
                                       factory memory, asked by the panel); the state comes back with MMView.setMemory
      chooseRom(), revealRom(), recheck()   the start-up card's keys (P7): the native file chooser for the
@@ -3605,17 +3606,29 @@ function closeDeskMenu() { DeskMenu.close(); }
    entry this table does not name is an engine. A switch ("KEEP MEMORY: ON") shows its state at the right.
    Each editor's openK draws it; the choices themselves stay the select's options. */
 const ENGINE_MENU = [["Engine", null], ["Files", ["file-open", "file-save", "file-save-as", "rom", "import", "export", "plusDrive"]],
-	["Settings", ["global", "audio", "memoryKeep", "followPlayed", "autoReceive", "padKeys", "plate"]], ["Reset", ["reset"]]];
+	["Settings", ["global", "audio", "extras", "memoryKeep", "followPlayed", "autoReceive", "padKeys", "plate"]], ["Reset", ["reset"]]];
 function engineMenuHtml(sel, optionHtml) {
 	const all = [...sel.options].filter(o => !o.hidden), named = ENGINE_MENU.flatMap(g => g[1] || []);
 	return ENGINE_MENU.map(([label, ids]) => {
 		const list = ids ? ids.map(v => all.find(o => o.value === v)).filter(Boolean) : all.filter(o => !named.includes(o.value));
-		return list.length ? `<div class="kgrp">${label}</div>` + list.map(o => optionHtml(o, sel)).join("") : "";
+		return list.length ? `<div class="kgrp">${label}</div>` + list.map(o => optionHtml(o, sel) + (o.value === "extras" ? `<p class="knote">${ExtraFx.about}</p>` : "")).join("") : "";
 	}).join("");
 }
+/* EXTRA EFFECTS, the person's setting: what we added to the two machines. Off, the editor shows and plays what the originals
+   have, and every kit keeps the rest (capabilities.values: extras "on" or "off", extrasUsed what the kit that plays has of it). */
+const ExtraFx = {
+	about: "What the originals do not have: on the Monomachine a second sound, drive, chorus, reverb, noise, chords and tracks 7 to 16, on both the App LFOs.",
+	on: caps => !caps || !caps.values || caps.values.extras !== "off",
+	used: caps => ExtraFx.on(caps) ? "" : caps.values.extrasUsed || "",
+	said: on => on ? "Extra effects are on." : "Extra effects are off. Your kits keep them.",
+	entry(caps) {
+		const o = document.querySelector('#engsel option[value="extras"]'); if (!o) return;
+		o.hidden = !(caps && caps.values && caps.values.extras); o.textContent = "EXTRA EFFECTS: " + (ExtraFx.on(caps) ? "ON" : "OFF");
+	}
+};
 /* "NAME: STATE" as two parts, so the states stand in one column. */
 function engineMenuText(text) { const i = text.indexOf(": "); return i < 0 ? text : `<span>${text.slice(0, i)}</span><b>${text.slice(i + 2)}</b>`; }
-if (typeof module !== "undefined") module.exports = { DeskMenu, engineMenuHtml, engineMenuText };
+if (typeof module !== "undefined") module.exports = { DeskMenu, ExtraFx, engineMenuHtml, engineMenuText };
 
 /* ---- shared/deskTransport.js ---- */
 "use strict";
@@ -5281,7 +5294,7 @@ function pc(g,n,{t,label,cls="",extra=""}={}){if(n==null)return`<div class="pc e
 function page8(t,pg){const names=pnames(t,pg);return Array.from({length:8},(_,i)=>names[i]?pc(pg,i,{t,label:names[i]}):pc(0,null)).join("")}
 function modBy(t,pg,i){const out=[];if(isMidiT(t))return out;const tr=trk(t);["LF1","LF2","LF3"].forEach((l,k)=>{const v=tr.v[l];if(v[7]>0&&LPAGES[v[0]]===pg&&v[1]===i)out.push(k+1)});return out}
 function syncControls(){
- $$("#main [data-g],#rail .railfx [data-g],#mappop:not([hidden]) [data-g]").forEach(el=>{if(!el.classList.contains("pc")&&!el.classList.contains("fader"))return;const r=ref(el);if(!r)return;const[o,n,m,t,g]=r,v=o[n];
+ $$("#main [data-g],#rail:not([hidden]) .railfx [data-g],#mappop:not([hidden]) [data-g]").forEach(el=>{if(!el.classList.contains("pc")&&!el.classList.contains("fader"))return;const r=ref(el);if(!r)return;const[o,n,m,t,g]=r,v=o[n];
   const mx=maxOf(m);el.style.setProperty("--f",(v==null?0:v/mx*100)+"%");el.setAttribute("aria-valuenow",v);el.setAttribute("aria-valuemax",mx);
   if(m.signed&&el.classList.contains("pc")){const q=v/mx*100;el.classList.add("bip");el.style.setProperty("--pl",Math.min(q,50.4)+"%");el.style.setProperty("--pw",Math.max(1.5,Math.abs(q-50.4))+"%")}
   /* a PAN bar reads as a mixer does: L / C / R */
@@ -7160,7 +7173,7 @@ function renderSound(){const t=sndT(),tr=trk(t);let rows,head;
 
 /* machine picker (MD Editor pattern) */
 S.keepFx=true;
-function machList(f){return Object.keys(MACH).filter(m=>famKey(m)===f)}
+function machList(f){return Object.keys(MACH).filter(m=>famKey(m)===f&&!(MACH[m].own&&!more()))}
 function openPicker(){const tr=trk(sndT());S.pickFam=famKey(tr.m);drawPicker();
  const pop=$("#machpop"),b=$("#machbtn").getBoundingClientRect();pop.hidden=false;pop.style.top=(b.bottom+scrollY+6)+"px";pop.style.left=Math.max(16,Math.min(b.left+scrollX,innerWidth-pop.offsetWidth-16))+"px";$("#machbtn").setAttribute("aria-expanded","true");pop.querySelector(".mk[aria-pressed=true],.mk:not(:disabled)")?.focus()}
 function closePicker(){const pop=$("#machpop");if(pop.hidden)return;pop.hidden=true;$("#machbtn")?.setAttribute("aria-expanded","false")}
@@ -7345,7 +7358,9 @@ const Presets=(()=>{
   OVER_TIP={"MIX.5":"Chorus: slow and wide in the sides","MIX.6":"Reverb: how much goes to the plate reverb","TEX.1":TEX_TIP["TEX.1"].replace("KIND","TYPE"),"TEX.3":"Every: how long one breath takes","TEX.5":TEX_TIP["TEX.5"].replace("WEAR: old tape","Tape: an old one"),"MIX.2":"Drift: how far BLEND wanders between A and B by itself","MIX.3":"Every: how long one wander of BLEND takes"};
  /* the same words for Undo; BLEND is the bar's */
  const word=(g,i)=>g==="MIX"&&i===1?"Blend":OVER.find(([id])=>id===g+"."+i)?.[1];
- function railHtml(){if(S.ws!=="sound"||!there()||isMidiT(S.sel))return"";const b=secondT(ownerT(S.sel));
+ /* off in the settings (EXTRA EFFECTS) while this kit or pattern has some of it: said in the same place, and the way back */
+ function offHtml(){const used=ExtraFx.used(S.caps);return used?`<section class="railfx railoff" aria-label="Extra effects are off"><header><h3>Extra effects off</h3></header><p>In use here: ${attrS(used)}. Not heard now, but kept.</p><button class="akey" data-extras title="${ExtraFx.about}">Turn on</button></section>`:""}
+ function railHtml(){if(S.ws!=="sound")return"";if(!more())return offHtml();if(!there()||isMidiT(S.sel))return"";const b=secondT(ownerT(S.sel));
   return`<section class="railfx" data-tips="beside" aria-label="For both sounds of the track"><header><h3>A + B</h3><button class="akey aicon" data-overdice title="Roll all of these but VOICES: another noise, drive, chorus, reverb, breathing, tape and drift each time" aria-label="Roll all of these but the voices">${rowIcon("dice")}</button></header>${OVER.map(([id,w])=>{const[g,i]=id.split(".");return pc(g,+i,{t:b,label:w,extra:`title="${attrS(OVER_TIP[id]||TEX_TIP[id])}"`})}).join("")}</section>`}
  /* from, to: where a roll stays musical */
  const ROLL={"MIX.4":[0,60],"MIX.5":[20,110],"MIX.6":[20,100],"TEX.0":[8,64],"TEX.1":[0,127],"TEX.2":[10,80],"TEX.3":[20,75],"TEX.4":[10,80],"TEX.5":[5,60],"MIX.2":[0,60],"MIX.3":[10,64]};
@@ -7405,6 +7420,7 @@ const Presets=(()=>{
   if(list("user").some(s=>s.name===v)||(HOST.sounds?.()||[]).some(s=>s.name===v)){toast("There is a sound with this name.");render();return}
   kept.fav=kept.fav.map(n=>n===u.name?v:n);u.name=v;if(on)on.name=v;keep();render()}
  document.addEventListener("click",e=>{
+  if(e.target.closest?.("[data-extras]")){if(HOST.extras)HOST.extras(true);return}
   if(e.target.closest?.("[data-overdice]")){rollOver();return}
   if(e.target.closest?.("[data-soundpick]")&&there()){open();return}
   if(moreOn&&!e.target.closest?.(".sndmore")&&document.contains(e.target))showMore(false);
@@ -7878,15 +7894,18 @@ function setLearn(doc){const prev=S.ctl.doc;S.ctl.doc=doc;const ms=doc.mappings|
  if(typeof GP!=="undefined"&&GP.open&&typeof drawGlobal==="function")drawGlobal();
  if(S.ws==="control")render();else syncControls()}
 const ALLT=()=>rowsT();
+/* the App LFOs and Random: not with EXTRA EFFECTS off; the ones this project has are kept, and said */
+function appKeys(){if(ExtraFx.on(S.caps))return`<div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div>`;
+ const n=S.ctl.sources.filter(x=>x.kind!=="cc").length;return n?`<div class="note" data-extrasoff>${n===1?"1 App LFO or Random is":n+" App LFOs and Randoms are"} kept and not heard: extra effects are off in the engine menu.</div>`:""}
 function targetOpts(t){return pagesOf(t).flatMap(pg=>pnames(t,pg).map((n,i)=>n?opt(pg+"."+i,pg+" "+n,""):"")).join("")}
 /* the values a CC row can take: only what the plug-in's learn takes (limits), the level last */
 function learnOpts(t){if(t>=learnTracks())return"";const o=[];PAGES.forEach((pg,p)=>pnames(t,pg).forEach((n,i)=>{if(n&&canLearn(t,p,i))o.push(opt(pg+"."+i,pg+" "+n,""))}));if(canLearn(t,LEVELPG,0))o.push(opt("LVL.0","LEVEL",""));return o.join("")}
 const clampT=t=>t<learnTracks()?t:0;
 function renderControl(){const C=S.ctl,rows=ccRows();
  const isCc=rows.some(r=>r.id===C.sel);
- if(!isCc&&!C.sources.some(x=>x.id===C.sel&&x.kind!=="cc"))C.sel=rows[0].id;
+ if(!isCc&&!(ExtraFx.on(S.caps)&&C.sources.some(x=>x.id===C.sel&&x.kind!=="cc")))C.sel=rows[0].id;
  const selRow=rows.find(r=>r.id===C.sel),sel=selRow?{...selRow,kind:"cc"}:srcById(C.sel);
- const cs=rows.map(r=>({...r,kind:"cc",val:srcById(r.id).val})),srcs=[...cs,...C.sources.filter(x=>x.kind!=="cc")];
+ const cs=rows.map(r=>({...r,kind:"cc",val:srcById(r.id).val})),apps=ExtraFx.on(S.caps)?C.sources.filter(x=>x.kind!=="cc"):[],srcs=[...cs,...apps];
  const mx=`<div class="mx${more()?" sixteen":""}"><span></span>${ALLT().map(i=>`<span class="mxh" title="${trk(i).name}"><b>${tLabel(i)}</b><small>${!isMidiT(i)?shortM(trk(i).m):"CH"+String(trk(i).ch).padStart(2,"0")}</small></span>`).join("")}<span class="mxh" title="Values that belong to no track: the tempo, the master tune, the multi envelope, the pattern's swing"><b>FX</b><small>GLOBAL</small></span>
   ${srcs.map(sr=>{const cc=sr.kind==="cc",ms=cc?mapsOf(sr.id):[];return`<button class="srch ${sr.id===C.sel?"sel":""} k-${sr.kind}" data-src="${sr.id}" style="--f:${sr.val/127*100}%"${HOST.notes?` title="${cc?HOST.notes.ccSource:HOST.notes.appSource}"`:""}><span class="sk">${cc?(sr.note?"NOTE ":"CC ")+sr.cc:"APP"}</span><b>${sr.label}</b><span class="sv mono">${sr.val}</span></button>
    ${[...ALLT(),"g"].map(i=>{const sl=sr.id===C.sel&&C.selT===i?"sel":"";
@@ -7908,7 +7927,7 @@ function renderControl(){const C=S.ctl,rows=ccRows();
   ${full?`<div class="note" data-learnnote="full">${limitMax()} mappings at most: remove one to add another.</div>`:""}
   <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${sel.note?"":ALLT().filter(i=>i<learnTracks()).map(i=>opt(i,tLabel(i)+" · "+trk(i).m,addG?-1:addT)).join("")}${opt("g","Global values (tempo, tune, transpose, arp, assign, MIDI tracks, keys)",addG?"g":-1)}</select>
    <select id="lp" aria-label="Target value">${addG?globalOptions(sel.note):learnOpts(addT)}</select><button class="cream" id="laddl"${full?" disabled":""}>Add target</button></div>
-  <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div></section>`;
+  ${appKeys()}</section>`;
  }else{
  const links=C.links.map((l,li)=>({l,li})).filter(o=>o.l.src===sel.id&&(C.selT==null||o.l.t===C.selT));
  const appParams=sel.kind==="lfo"?`<div class="irow"><span class="ilab">Shape</span><div class="shapes">${[0,2,4,6,8,10].map(i=>`<button data-srcshape="${i}" aria-pressed="${sel.SHAPE===i}" title="${LWAVE[i]}">${shapeIcon(i)}</button>`).join("")}</div></div>
@@ -7926,7 +7945,7 @@ function renderControl(){const C=S.ctl,rows=ccRows();
    <button class="ptog ${l.inv?"on":""}" data-linv="${li}"><i class="led"></i>Inv</button><button class="iconkey" data-ldel="${li}" aria-label="Remove target" title="Remove">×</button></div>`).join("")||`<div class="note">No targets yet. Add one below.</div>`}</div>
   <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${ALLT().map(i=>opt(i,tLabel(i)+" · "+(!isMidiT(i)?trk(i).m:"MIDI CH"+trk(i).ch),C.addT)).join("")}</select>
    <select id="lp" aria-label="Target value">${targetOpts(C.addT)}</select><button class="cream" id="laddl">Add target</button></div>
-  <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div></section>`}
+  ${appKeys()}</section>`}
  $("#main").innerHTML=`<div class="ctlui"><section class="card"><header><h3>Mapping matrix</h3><span>rows = sources · columns = tracks · drag a knob row to turn it</span></header>${mx}</section>${insp}</div>`;
  syncControls()}
 let knobDrag=null;
@@ -9245,6 +9264,7 @@ document.addEventListener("change",e=>{if(["kgroot","kgscale"].includes(e.target
  if(id==="romfile"){checkRom(e.target.files[0]);return}
  if(id==="engsel"){if(v==="global"){e.target.value=S.engine;openGlobal();return}if(v==="audio"){e.target.value=S.engine;openAudio();return}if(v==="rom"){e.target.value=S.engine;if(HOST.romManage)HOST.romManage();else firstRun();return}
   if(v==="import"||v==="export"||v==="reset"||v.startsWith("file-")){e.target.value=S.engine;if(!Files.menu(v))Syx.menu(v);return}
+  if(v==="extras"){e.target.value=S.engine;if(HOST.extras)HOST.extras(!ExtraFx.on(S.caps));return}
   if(v==="memoryKeep"){e.target.value=S.engine;if(HOST.memory)HOST.memory("keep");return}
   if(v==="plate"){e.target.value=S.engine;{const k=Object.keys(PLATES);setPlate(k[(k.indexOf(S.plate)+1)%k.length])}return}
   if(v==="followPlayed"){e.target.value=S.engine;if(HOST.follow)HOST.follow();return}
@@ -9542,11 +9562,14 @@ function setRecord(mode,at=-1){const was=S.recMode;S.recMode=mode;S.rec=mode==="
 /* an engine state's LCD label: [text, led "on" | "blink" | "off", tooltip] */
 function setEngineLabel(st,label){ENG[st]=label;if(S.eng===st)setEng(st)}
 /* a host's engine map ([{id, label, available, reason}]) in the engine menu, before the menu's own entries */
-function setEngines(list,current){const sel=$("#engsel");if(!sel)return;const own=["audio","global","rom","file-open","file-save","file-save-as","import","export","reset","memoryKeep","followPlayed","autoReceive","plate"];
+function setEngines(list,current){const sel=$("#engsel");if(!sel)return;const own=["audio","global","rom","file-open","file-save","file-save-as","import","export","reset","extras","memoryKeep","followPlayed","autoReceive","plate"];
  for(const o of [...sel.options])if(!own.includes(o.value)&&!list.some(e=>e.id===o.value))o.remove();
  const first=[...sel.options].find(o=>own.includes(o.value))||null;
  for(const e of list){let o=sel.querySelector(`option[value="${e.id}"]`);if(!o){o=document.createElement("option");o.value=e.id}sel.insertBefore(o,first);o.textContent=e.label;o.disabled=!e.available;o.title=e.available?"":e.reason||""}
  if(current){sel.value=current;S.engine=current}}
+/* EXTRA EFFECTS as the machine document says it (capabilities): the menu, and what the Kit and Control pages show */
+function setExtras(caps){const was=JSON.stringify([ExtraFx.on(S.caps),ExtraFx.used(S.caps)]);S.caps=caps;ExtraFx.entry(caps);
+ if(JSON.stringify([ExtraFx.on(caps),ExtraFx.used(caps)])!==was&&(S.ws==="sound"||S.ws==="control"))render()}
 /* I-024: the engine menu's KEEP MEMORY as the host says ({keep, available, saved, note}), only where the host keeps a
    machine memory file (doc/modern-ux/DESIGN-machine-memory.md); RESET MACHINE… offers starting from factory memory (S.mem) */
 function setMemory(m){S.mem=m;const k=document.querySelector('#engsel option[value="memoryKeep"]');if(!k)return;
@@ -9630,7 +9653,7 @@ window.MMView={
  show,startEmpty,setPatternSlot,setKitSlot,setReading,setSolo,setTempo:bpm=>{S.bpm=bpm},
  setInput,setPlaying,setStep,setPausedStep,setSongRow:r=>{S.songRow=r;markSongRow()},
  setSongSteps:n=>{S.songSteps=n;const st=document.getElementById("arrstate");if(st&&st.textContent!==arrState())st.textContent=arrState()},
- setEng,dlgOpen:()=>!$("#dlg").hidden,setEngineLabel,setEngineTip,setEngines,setAudioEntry,setMemory,clearLearnTarget:()=>{S.learnT=null},setMapping,setLearn,setModulation,setCtlSetup,disable,
+ setEng,dlgOpen:()=>!$("#dlg").hidden,setEngineLabel,setEngineTip,setEngines,setAudioEntry,setExtras,setMemory,clearLearnTarget:()=>{S.learnT=null},setMapping,setLearn,setModulation,setCtlSetup,disable,
  setRecord,setRecLock,
  setFollow,setAutoReceive,selectTrack:followSelect,setLcd,setKeyDown,setMidiHeld,setPst,closeFirmwareDialog,bootRom:r=>Boot.rom(r),bootInstalled:o=>Boot.showInstalled(o),syxPreview:m=>Syx.preview(m),syxProgress:m=>Syx.progress(m),syxExported:m=>Syx.exported(m),syxExportInfo:m=>Syx.exportInfo(m),
  /* calls */

@@ -1558,6 +1558,8 @@ namespace
 		if(op == "outputGain")
 			if(const auto* db = _message.find("db"); db && db->isNumber())
 				_gainDb = db->asNumber();
+		if(op == "extras")
+			_desk.setExtras(_message.find("on")->asBool());
 		if(op == "mixMeters")
 			if(const auto* on = _message.find("on"); on && on->isBool())
 				g_mix.on = on->asBool();

@@ -17,7 +17,7 @@
 	const W = window.MDMM_WEB, RATE = 44100, STEP_MS = 16;
 	const LATENCY = .02;	/* seconds of sound in hand: "interactive" is a few ms on a Mac, and one block that takes longer (six keys at once) is a crackle */
 	const enc = new TextEncoder(), dec = new TextDecoder();
-	const KIND = { midi: 77, state: 83, setState: 83, getState: 71, started: 82 };	/* webWire.h */
+	const KIND = { midi: 77, state: 83, setState: 83, getState: 71, started: 82, extras: 88 };	/* webWire.h */
 	const OUT = { page: 74, script: 72, machine: 68, file: 70 };					/* webDesk.h */
 	const $ = s => document.querySelector(s), P = W.pair || null;
 	let desk = null, node = null, ctx = null, started = false;
@@ -78,8 +78,11 @@
 		if (m.do === "choose") choose(m);
 		else if (m.do === "setup") { Keep.setup = m.setup; Keep.later(); }
 		else if (m.do === "keep") { Keep.on = m.on; Keep.later(); }
+		else if (m.do === "extras") { Extras.set(extrasOn = m.on); if (P) for (const a of P.apis()) a.extras(m.on); }
 		else if (m.do === "gain") { Keep.gain = m.db; setGain(); Keep.later(); }
 	}
+	let extrasOn = true;	/* as this page's desk has it */
+	const extras = on => { if (on === extrasOn) return; extrasOn = on; toTheDesk([{ op: "extras", on }]); };
 	const volume = db => toTheDesk([{ op: "outputGain", db }]);	/* MAIN: the desk shows it and says it back (fromDesk) */
 	const setGain = () => { if (node) node.port.postMessage({ gain: Keep.gain <= -60 ? 0 : Math.pow(10, Keep.gain / 20) }); };
 
@@ -151,6 +154,7 @@
 		node.port.onmessage = onMachine;
 		node.onprocessorerror = () => fail("The sound engine stopped. Load the page again: your work up to the last save is kept.");
 		if (Keep.state) toMachine([withKind(KIND.setState, Keep.state)]);
+		if (!Extras.on) toMachine([withKind(KIND.extras, [0])]);
 		setGain();
 		let out = shared ? shared.out : ctx.destination;
 		if (!shared && !here) { out = new AudioWorkletNode(ctx, "mdmm-limit", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); out.connect(ctx.destination); }	/* many chords at once can go over full scale */
@@ -571,7 +575,7 @@
 		try {
 			const machines = await Promise.all(sides().map(a => a.wavPart(m.what === "song"))), original = await originalBytes.catch(() => null);
 			const wasm = await (P ? P.module() : wasmBytes.then(b => WebAssembly.compile(b)));
-			const made = await Render.wav({ create: W.create || createMdmm, wasm, original, machines, lead: P ? P.i : 0, what: m.what, times: m.times, apart: m.apart && machines.length > 1, end: m.ends[m.what] }, part => said({ part }), mine.signal);
+			const made = await Render.wav({ create: W.create || createMdmm, wasm, original, machines, extras: Extras.on, lead: P ? P.i : 0, what: m.what, times: m.times, apart: m.apart && machines.length > 1, end: m.ends[m.what] }, part => said({ part }), mine.signal);
 			for (const f of made) saveAs(f.name, f.bytes);
 			said({ end: true, note: `${made.map(f => f.name).join(" and ")} in your downloads` });
 		} catch (e) { if (!e || e.name !== "AbortError") said({ end: true, note: e && e.message || String(e) }); }
@@ -778,6 +782,7 @@
 	});
 	const api = {
 		post: m => toTheDesk([m]),
+		extras,
 		page: m => window.gm.recv(m),
 		hold() { held = []; },
 		held() { const h = held; held = null; return h; },
@@ -830,6 +835,7 @@
 		desk = m;
 		if (Keep.setup) desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(Keep.setup))));
 		if (Keep.gain) volume(Keep.gain);
+		extras(Extras.on);
 		for (const batch of toDesk.splice(0)) window.gmDev(batch);
 		zoomSet ? showZoom() : fit();
 		setInterval(step, STEP_MS);

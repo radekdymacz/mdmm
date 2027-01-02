@@ -82,7 +82,7 @@ const LIFE = {
 	ready: { label: "READY", led: "on" } };
 const lifeOf = l => LIFE[l] || LIFE.booting;
 /* the engine menu's own entries (not engines) */
-const ENGINE_ACTIONS = ["global", "audio", "rom", "file-open", "file-save", "file-save-as", "import", "export", "reset", "plusDrive", "memoryKeep", "followPlayed", "padKeys", "plate"];
+const ENGINE_ACTIONS = ["global", "audio", "rom", "file-open", "file-save", "file-save-as", "import", "export", "reset", "plusDrive", "extras", "memoryKeep", "followPlayed", "padKeys", "plate"];
 function engineLabel() {
 	const e = lifeOf(V.lifecycle);
 	if (V.lifecycle === "ready") return [V.caps.label || e.label, e.led, V.caps.about || ""];
@@ -114,6 +114,7 @@ function renderEngine() {
 	btn.title = about || "Engine: " + txt.toLowerCase() + ". Editing starts when it is ready.";
 	const sel = document.getElementById("engsel");
 	if (sel) renderEngineMenu(sel);
+	ExtraFx.entry(V.caps);
 	markCapabilities();
 }
 /* What the engine cannot do (P6): each capability's controls, disabled with its reason while
@@ -148,6 +149,7 @@ document.addEventListener("change", e => {
 	else if (v === "followPlayed") { sel.value = V.caps.engine; renderEngine(); cmd("followSet", { on: !Follow.on }, undefined, undefined, r => { if (r.ok) { Follow.on = !Follow.on; renderFollowMenu(); } }); }
 	else if (v === "plate") { sel.value = V.caps.engine; renderEngine(); setPlate(S.plate === "mk2" ? "mk1" : "mk2"); }
 	else if (v === "memoryKeep") { sel.value = V.caps.engine; renderEngine(); cmd("memoryKeep", { on: !Memory.keep }); }
+	else if (v === "extras") { const on = !ExtraFx.on(V.caps); sel.value = V.caps.engine; renderEngine(); cmd("extras", { on }, undefined, undefined, r => { if (r.ok) toast(ExtraFx.said(on)); }); }
 	else if (v === "plusDrive") { sel.value = V.caps.engine; renderEngine(); openDrive(); }
 	else if (Files.menu(v) || Syx.menu(v)) { sel.value = V.caps.engine; renderEngine(); }	/* IMPORT SYSEX…, EXPORT SYSEX…, RESET MACHINE… (wave 6) */
 	else if ((machineState().engines || []).some(x => x.id === v)) cmd("engine", { kind: v });

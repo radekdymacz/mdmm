@@ -78,7 +78,9 @@ const Presets=(()=>{
   OVER_TIP={"MIX.5":"Chorus: slow and wide in the sides","MIX.6":"Reverb: how much goes to the plate reverb","TEX.1":TEX_TIP["TEX.1"].replace("KIND","TYPE"),"TEX.3":"Every: how long one breath takes","TEX.5":TEX_TIP["TEX.5"].replace("WEAR: old tape","Tape: an old one"),"MIX.2":"Drift: how far BLEND wanders between A and B by itself","MIX.3":"Every: how long one wander of BLEND takes"};
  /* the same words for Undo; BLEND is the bar's */
  const word=(g,i)=>g==="MIX"&&i===1?"Blend":OVER.find(([id])=>id===g+"."+i)?.[1];
- function railHtml(){if(S.ws!=="sound"||!there()||isMidiT(S.sel))return"";const b=secondT(ownerT(S.sel));
+ /* off in the settings (EXTRA EFFECTS) while this kit or pattern has some of it: said in the same place, and the way back */
+ function offHtml(){const used=ExtraFx.used(S.caps);return used?`<section class="railfx railoff" aria-label="Extra effects are off"><header><h3>Extra effects off</h3></header><p>In use here: ${attrS(used)}. Not heard now, but kept.</p><button class="akey" data-extras title="${ExtraFx.about}">Turn on</button></section>`:""}
+ function railHtml(){if(S.ws!=="sound")return"";if(!more())return offHtml();if(!there()||isMidiT(S.sel))return"";const b=secondT(ownerT(S.sel));
   return`<section class="railfx" data-tips="beside" aria-label="For both sounds of the track"><header><h3>A + B</h3><button class="akey aicon" data-overdice title="Roll all of these but VOICES: another noise, drive, chorus, reverb, breathing, tape and drift each time" aria-label="Roll all of these but the voices">${rowIcon("dice")}</button></header>${OVER.map(([id,w])=>{const[g,i]=id.split(".");return pc(g,+i,{t:b,label:w,extra:`title="${attrS(OVER_TIP[id]||TEX_TIP[id])}"`})}).join("")}</section>`}
  /* from, to: where a roll stays musical */
  const ROLL={"MIX.4":[0,60],"MIX.5":[20,110],"MIX.6":[20,100],"TEX.0":[8,64],"TEX.1":[0,127],"TEX.2":[10,80],"TEX.3":[20,75],"TEX.4":[10,80],"TEX.5":[5,60],"MIX.2":[0,60],"MIX.3":[10,64]};
@@ -138,6 +140,7 @@ const Presets=(()=>{
   if(list("user").some(s=>s.name===v)||(HOST.sounds?.()||[]).some(s=>s.name===v)){toast("There is a sound with this name.");render();return}
   kept.fav=kept.fav.map(n=>n===u.name?v:n);u.name=v;if(on)on.name=v;keep();render()}
  document.addEventListener("click",e=>{
+  if(e.target.closest?.("[data-extras]")){if(HOST.extras)HOST.extras(true);return}
   if(e.target.closest?.("[data-overdice]")){rollOver();return}
   if(e.target.closest?.("[data-soundpick]")&&there()){open();return}
   if(moreOn&&!e.target.closest?.(".sndmore")&&document.contains(e.target))showMore(false);

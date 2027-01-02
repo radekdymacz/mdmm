@@ -68,7 +68,7 @@ const Wav = {
 		Object.assign(this, { part: 0, made: null, bad: "", from: { what: job.what, pats: job.machines.map(m => m.pattern), ...this.facts(job) } }); paint();
 		try {
 			for (const [i, m] of machines.entries()) job.machines[i].state = await m.state();
-			const made = await Render.wav({ ...job, create: createMdmm, wasm: await Wasm.module(), original: machines[0].original }, x => { const n = Math.floor(x * 100); if (this.at !== at || n === shown) return; shown = n; this.part = x; if (U.sheet === "wav" || U.sheet === "files") paint(); }, at.signal);
+			const made = await Render.wav({ ...job, create: createMdmm, wasm: await Wasm.module(), original: machines[0].original, extras: Extras.on }, x => { const n = Math.floor(x * 100); if (this.at !== at || n === shown) return; shown = n; this.part = x; if (U.sheet === "wav" || U.sheet === "files") paint(); }, at.signal);
 			if (this.at !== at) return;
 			this.made = made; if (U.sheet !== "wav") say(`${Render.title(job)} IS READY. OPEN FILES`);
 		} catch (e) { if (this.at === at && (!e || e.name !== "AbortError")) this.bad = "The file could not be made. " + (e && e.message || ""); }

@@ -239,7 +239,7 @@ namespace mmDesk
 		c.set("multiMap", true);
 		c.set("portamento", true);
 		c.values.emplace_back("dumps", manualDumps() ? "manual" : "recv");
-		c.values.emplace_back("tracks", std::to_string(m_profile.tracks));
+		c.values.emplace_back("tracks", std::to_string(extras() ? m_profile.tracks : 6));
 		return c;
 	}
 
@@ -533,7 +533,7 @@ namespace mmDesk
 	int MmMachine::polyVoices(const Documents& _view, const int _t) const
 	{
 		constexpr auto six = static_cast<int>(ed::g_mmChordVoices);
-		if(m_profile.tracks <= 6)
+		if(m_profile.tracks <= 6 || !extras())
 			return six;
 		const auto playing = _view.patterns.find(static_cast<uint8_t>(m_curPattern));
 		const auto* const kit = _view.workingKitOf(m_curKit);
@@ -549,6 +549,39 @@ namespace mmDesk
 		const auto next = m_queuedPattern < 0 ? _view.patterns.end() : _view.patterns.find(static_cast<uint8_t>(m_queuedPattern));
 		return static_cast<int>(ed::mmChordVoices(*kit, playing->second, next == _view.patterns.end() ? nullptr : &next->second,
 			static_cast<size_t>(ed::mmPlaceOf(_t))).size());
+	}
+
+	// "sound B or effects on T1, T3; notes on T8"
+	std::string MmMachine::extrasUsed(const Documents& _view) const
+	{
+		const auto list = [](const char* _what, const auto& _has, const int _from, const int _to)
+		{
+			std::string s;
+			for(int place = _from; place < _to; ++place)
+				if(_has(ed::mmTrackAt(place)))
+					s += (s.empty() ? std::string(_what) : std::string(", ")) + "T" + std::to_string(place + 1);
+			return s;
+		};
+		std::string used;
+		if(const auto* const kit = _view.workingKitOf(m_curKit); kit && kit->more.size() == ed::g_mmKitLayers)
+			used = list("sound B or effects on ", [&](const int _t)
+			{
+				const auto b = ed::mmSecondOf(_t);
+				const auto& track = kit->more[ed::mmLayerOf(b)].tracks[ed::mmLayerTrack(b)];
+				return track.midi[ed::MmSecondOn] || track.midi[ed::MmSecondDrive] || track.midi[ed::MmSecondWide] || track.midi[ed::MmSecondSpace]
+					|| track.midi[ed::MmSecondVoices] || track.multiEnv[ed::MmTextureNoise] || track.multiEnv[ed::MmTextureBreathe]
+					|| track.multiEnv[ed::MmTextureVary] || track.multiEnv[ed::MmTextureWear];
+			}, 0, 6);
+		if(const auto p = _view.patterns.find(static_cast<uint8_t>(m_curPattern)); m_curPattern >= 0 && p != _view.patterns.end() && !p->second.more.empty())
+			if(const auto notes = list("notes on ", [&](const int _t)
+			{
+				const auto& l = p->second.more[ed::mmLayerOf(_t)];
+				const auto n = ed::mmLayerTrack(_t);
+				return (l.amp[n] | l.filter[n] | l.lfo[n] | l.pitch[n]) != 0;
+			}, 6, 16);
+				!notes.empty())
+				used += (used.empty() ? "" : "; ") + notes;
+		return used;
 	}
 
 	Value MmMachine::state(const Documents& _view) const

@@ -394,6 +394,18 @@ namespace mdmmWeb
 					publishMemory();
 					break;
 				}
+				case Action::Extras:
+				{
+					const bool on = flagOf(_message, "on");
+					m_desk->setExtras(on);
+					send(Writer(toMachine::Extras).put<uint8_t>(on));
+					Value m = Value::object();
+					m.set("do", "extras");
+					m.set("on", on);
+					toScript(m);
+					reply(_message, true, "");
+					break;
+				}
 				case Action::Click:
 				{
 					if(_message.find("on"))

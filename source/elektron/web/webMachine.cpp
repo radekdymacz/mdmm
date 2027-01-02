@@ -306,6 +306,8 @@ namespace mdmmWeb
 					m_waves = true;
 					m_machine.eraseWave(_data[0] - 1);
 				}
+				else if(_kind == toMachine::Extras && _size == 1)
+					m_machine.setExtras(_data[0] != 0);
 				else if(_kind == toMachine::MonoKeys)
 					for(size_t i = 0; i < _size; ++i)
 						key(static_cast<MonoKey>(_data[i]));

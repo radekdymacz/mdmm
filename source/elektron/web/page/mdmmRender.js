@@ -8,6 +8,7 @@
                                   machines keep their balance); pattern: the slot that plays; song: the song's slot;
                                   rows: its rows as the document has them; patterns: p => that pattern's document
        lead: 0                    the machine whose pattern or song gives the name
+       extras: true               false: without the extra effects
        what: "pattern" | "song", times: 1 to 8, apart: false | true, end: "loop" | "ring" }
      Render.wav(job, onProgress 0..1, signal) -> [{ name: "E02 125 BPM.wav", bytes }], or an AbortError
      Render.title(job)            "E02 125 BPM" or "Song 01"
@@ -20,7 +21,7 @@ const Render = (() => {
 	   trig every 64 (16) frames; with SETTLE a multiple of both the first step lies in the middle of what that adds, and none is
 	   further than 1 ms from its place */
 	const HEARD = [266, 96];
-	const KIND = { midi: 77, setState: 83, key: 75, monoKeys: 67 };	/* webWire.h */
+	const KIND = { midi: 77, setState: 83, key: 75, monoKeys: 67, extras: 88 };	/* webWire.h */
 	const two = n => String(n).padStart(2, "0");
 	/* ---- how long ---- */
 	const tempo24 = bpm => Math.min(300 * 24, Math.max(30 * 24, Math.round((bpm || 120) * 24)));	/* the machines count tempo in 24ths */
@@ -59,6 +60,7 @@ const Render = (() => {
 		if (job.original) { const d = new Uint8Array(job.original); const at = w._mdmm_in(d.length); w.HEAPU8.set(d, at); w._mdmm_original(d.length); }
 		w._mdmm_machine_start(m.mono ? 1 : 0);
 		const at = w._mdmm_in(m.state.length + 1); w.HEAPU8[at] = KIND.setState; w.HEAPU8.set(m.state, at + 1); w._mdmm_machine_receive(m.state.length + 1);
+		if (job.extras === false) say(KIND.extras, 0);
 		const t = tempo24(m.bpm);
 		sysex(0x71, 0x10, job.what === "song" ? 1 : 0);
 		sysex(0x61, t >> 7, t & 127);

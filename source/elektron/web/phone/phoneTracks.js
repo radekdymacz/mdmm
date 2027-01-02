@@ -34,6 +34,8 @@ const Tracks = {
 	/* a kit's place got other sounds: its list starts anew */
 	forget(i, k) { if (k != null) delete this.kept[i + "." + k]; },
 	clear() { this.kept = {}; },
+	/* sixteen synth tracks or six (Extra effects): what was made of the documents is made again, and the chosen one is there */
+	turned() { this.seen = new WeakMap(); models[1].cache = {}; if (U.ms[1].tr >= models[1].tracks) U.ms[1].tr = 0; },
 	/* the other machine's track: what is on the screen stays, the controls become that machine's */
 	choose(i, t) {
 		if (i !== U.mach) { quiet(); Keep.drop(); U.mach = i; machines[i].sound(); }

@@ -61,6 +61,7 @@ namespace deskHost
 		Click,				// the metronome and the count-in (elektronData::Click), mixed in after the machine
 		OutputGain,			// I-021: the editor's volume (the plug-in's output gain, after the emulation)
 		MemoryKeep,			// I-024: KEEP MEMORY on or off (the machine memory file for new sessions)
+		Extras,				// EXTRA EFFECTS on or off: what the editor and our own engine have more than the original
 		MemoryFactory,		// I-024: RESET MACHINE… > Start from factory memory (the file goes; the page asked the user first)
 		MixMeters,			// I-032: the Mix page is shown (on) or left (off): the output pair meters' levels (mixLevels) flow or stop
 		Waves,				// 0.9 wave 2: the Monomachine's DigiPRO manager (the session's SysEx work, mdSyxWaves.h)

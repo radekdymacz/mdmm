@@ -2293,6 +2293,7 @@ header>.hlp{margin-right:auto}
 .engmenu .kopt b{font:600 11px var(--mono);opacity:.75}
 .engmenu .kgrp{padding:8px 2px 1px}
 .engmenu .kgrp:first-child{padding-top:0}
+.engmenu .knote{margin:0 9px 5px;max-width:250px;font:400 11px/1.35 var(--sans);color:var(--print)}
 
 /* Text in three steps, one rule on every page. What you look for (a slot's number, a value, the chosen thing): strong, full
    colour. What it is called (a kit's, a song's, a parameter's name): thin and a little softer. What is only good to know

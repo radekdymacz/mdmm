@@ -200,6 +200,10 @@ namespace mdJucePlugin
 		uint32_t machineMemoryVersion() const { return m_memory.version(); }
 		bool keepMachineMemory() const { return m_memory.keep(); }
 		void setKeepMachineMemory(bool _keep);
+		// EXTRA EFFECTS, the person's setting for every project (on by default): off, our own engine and the editor have what the
+		// original has. Message thread.
+		bool extras() const { return m_extras; }
+		void setExtras(bool _on);
 		// The start's decision is made (the file's slots laid over, or not needed): tests wait for it
 		bool machineMemoryStarted() const { return m_memory.started(); }
 		// Tests: the next restore the machine memory asks for (the start's overlay, factory memory) is refused at once
@@ -255,6 +259,7 @@ namespace mdJucePlugin
 		// A MIDI keyboard in the standalone Monomachine on our own engine plays the track the page has selected (0-15), or by its
 		// channel the track that listens there, as in a plug-in; kept in the editor's settings. Message thread.
 		static constexpr const char* g_midiPlaysKey = "midiPlays";
+		static constexpr const char* g_extrasKey = "extraEffects";
 		bool keysChoice() const { return m_keysChoice; }	// whether this instance has that choice (the standalone Monomachine)
 		bool keysPlaySelected() const { return m_keysChoice && m_keysSelected; }
 		void setKeysPlaySelected(bool _on);
@@ -328,6 +333,7 @@ namespace mdJucePlugin
 		outputLevel::Meter m_outputMeter;
 		std::atomic<bool> m_mixMeterWanted{false};
 		const std::shared_ptr<mixMeters::TrackMeter> m_trackMeter = std::make_shared<mixMeters::TrackMeter>();
+		bool m_extras = true;
 		const std::shared_ptr<OwnEngineFeed> m_ownFeed = std::make_shared<OwnEngineFeed>();
 		bool m_keysChoice = false, m_keysSelected = true;	// message thread
 		int m_selectedTrack = 0;

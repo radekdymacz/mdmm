@@ -2999,6 +2999,33 @@ namespace
 		check(muted() == 1, "the machine has it");
 		tell(true, 2, 0);
 		check(muted() == 0, "and what the machine changes after that is shown");
+
+		// EXTRA EFFECTS off: the app modulators rest, and the setup keeps them
+		int turned = 0;
+		port.toPage = [&](const Value& _m) { turned += _m.find("type")->asString() == "mod"; g_published.push_back(_m); };
+		Desk e(port);
+		const auto play = [&]
+		{
+			turned = 0;
+			for(int i = 0; i < 16; ++i)
+			{
+				now += 120;
+				t.playing = true;
+				t.step = i;
+				e.onTelemetry(t);
+				e.tick();
+			}
+			return turned;
+		};
+		e.onPageMessage(*ed::json::parse(R"({"op":"ready"})"));
+		e.setProbe(Desk::Probe::Running);
+		t.mutes = 0;
+		e.onPageMessage(*ed::json::parse(R"({"op":"modSet","id":2,"doc":{"schema":"md-desk/modulators","version":1,"sources":[{"id":"l1","kind":"lfo"}],"links":[{"source":"l1","track":1,"param":9}]}})"));
+		const int with = play();
+		e.setExtras(false);
+		const int without = play();
+		e.setExtras(true);
+		check(with > 0 && !without && play() > 0, "extra effects off: the app LFO rests until they are on again, " + std::to_string(with) + " " + std::to_string(without));
 	}
 
 	void testTransport()

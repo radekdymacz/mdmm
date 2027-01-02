@@ -91,6 +91,7 @@ namespace mdJucePlugin
 
 		// What the processor tells the machine after a block (OwnEngineFeed), on the thread that renders. The Machinedrum needs neither.
 		virtual void setLoad(double) {}		// the share of its time the audio took: near all of it fewer voices play (Monomachine::setLoad)
+		virtual void setExtras(bool) {}		// EXTRA EFFECTS: what the machine has more than the original (Monomachine::setExtras)
 		virtual void setKeysTrack(int) {}	// the synth track (0-15) a MIDI keyboard plays; KeyTrack::g_byChannel: the channels say
 		virtual void releaseKeys() {}		// a keyboard went away: the keys it held down come up
 
