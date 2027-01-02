@@ -1724,8 +1724,9 @@ namespace mmDesk
 			const auto v = static_cast<uint8_t>(_in.a.integer("v"));
 			for(auto& tr : _k.tracks)
 				tr.multiEnv[i] = v;
-			for(auto& l : _k.more)
-				for(auto& tr : l.tracks)
+			// the further tracks; the layers after them are second sounds, which keep their texture there
+			for(size_t l = 0; l < ed::g_mmLayers && l < _k.more.size(); ++l)
+				for(auto& tr : _k.more[l].tracks)
 					tr.multiEnv[i] = v;
 			return _k;
 		}

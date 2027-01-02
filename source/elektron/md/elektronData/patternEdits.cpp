@@ -363,6 +363,14 @@ namespace elektronData
 
 		void mmPutLock(MmPattern& _p, const size_t _i, const size_t _step, const uint8_t _value)
 		{
+			// the rows are those of the masks; the count beside them comes from a dump and may say anything
+			int rows = 0;
+			for(const auto& track : _p.lockMasks)
+				for(const auto mask : track)
+					for(uint32_t m = mask; m; m &= m - 1)
+						++rows;
+			_p.lockRowCount = static_cast<uint8_t>(std::min(rows, static_cast<int>(MmPattern::g_lockRows)));
+
 			int row = mmRowOf(_p, _i);
 			if(row < 0)
 			{
