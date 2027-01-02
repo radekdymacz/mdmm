@@ -225,6 +225,11 @@ foreach ($run in $runs) {
     }
     $logWanted = @('WebView2 runtime')
     if (-not $failureRun) { $logWanted += 'page up' }
+    # A finished package (mdmm-release-check.yml) has the original sounds in it, whole; GitHub's own builds don't
+    if ($env:MDMM_EXPECT_ORIGINAL -eq '1') {
+        $logWanted += 'original sounds: loaded'
+        if ($logText -match 'NOT complete') { $logWanted += 'the original sounds whole' }
+    }
     if ($run.ContainsKey('LogWants')) { $logWanted += $run.LogWants }
     if ($failureRun) { $logWanted += 'FAILED:' }
     $logMissing = @($logWanted | Where-Object { -not $logText.Contains($_) })

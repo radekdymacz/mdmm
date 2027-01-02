@@ -115,9 +115,16 @@ case "keys":
 	// The ANSI keyboard's virtual key codes (HIToolbox Events.h) for the keys the start test presses.
 	let codes: [String: CGKeyCode] = ["a": 0, "c": 8, "d": 2, "v": 9, "x": 7, "z": 6, "y": 16, "/": 44, "escape": 53, "space": 49]
 	for spec in args[3...] {
+		// An app at work on the last key answers late (GitHub's Intel Macs: about a second after cmd+D); that is not another
+		// app in front. It gets five seconds, and nothing is pressed before it says that it is in front.
+		let began = Date()
+		while !front() && Date().timeIntervalSince(began) < 5 { Thread.sleep(forTimeInterval: 0.1) }
+		let waited = Int(Date().timeIntervalSince(began) * 1000)
 		guard front() else {
-			print("another app came to the front: stopped before \(spec)"); exit(1)
+			print("not in front any more: stopped before \(spec) after \(waited) ms; in front: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody"); \(probeText())")
+			exit(1)
 		}
+		if waited > 500 { print("the app answered \(waited) ms late before \(spec)") }
 		var parts = spec.lowercased().split(separator: "+").map(String.init)
 		guard let name = parts.popLast(), let code = codes[name] else { print("not a key this knows: \(spec)"); exit(2) }
 		var flags = CGEventFlags()
