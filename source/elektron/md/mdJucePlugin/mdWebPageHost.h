@@ -141,6 +141,7 @@ namespace mdJucePlugin
 		bool m_keptDrawn = false;	// a background run (mdBackgroundRun.h): the page draws while covered
 		mutable juce::File m_logFile;	// created on the first line
 		juce::File m_startupLog;	// B-022 (setStartupLog)
+		std::shared_ptr<const juce::String> m_logTaken;	// this window's claim on that file, as long as it lives
 		mutable std::vector<juce::String> m_early;	// lines noted before the start-up log was named
 		double m_loadMs = 0;		// when load() asked for the page
 		bool m_noStartTest = false;	// GEARMULATOR_MDMM_PAGE_TEST=nostart (load())

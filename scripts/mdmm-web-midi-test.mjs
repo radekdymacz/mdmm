@@ -1,7 +1,7 @@
 // What a MIDI port's messages do in the browser version (source/elektron/web/page/mdmmMidiIn.js), without a browser. Exits 1 on a failure.
 import { createRequire } from "module";
 import path from "path";
-const { MdmmMidiIn } = createRequire(import.meta.url)(path.join(import.meta.dirname, "../source/elektron/web/page/mdmmMidiIn.js"));
+const { MdmmMidiIn, MdmmMidiOut } = createRequire(import.meta.url)(path.join(import.meta.dirname, "../source/elektron/web/page/mdmmMidiIn.js"));
 let failed = 0;
 const check = (got, want, what) => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a !== b) { failed++; console.log(`FAIL ${what}: ${a}, expected ${b}`); } else console.log("ok   " + what); };
 function rig(track = 3) {
@@ -64,6 +64,18 @@ function rig(track = 3) {
 	check(r.do("B", [0x90, 60, 90], [0x80, 60, 0]).length, 1, "another port's pedal stays");
 	const c = rig(null); c.do("A", [0xb2, 64, 127]); c.midi.release("A");
 	check(c.do("A"), [[0xb2, 64, 0]], "by channel too");
+}
+{
+	const port = () => { const p = { sent: [], send: b => { if (p.gone) throw new Error("gone"); p.sent.push([...b]); } }; return p; };
+	const a = port(), b = port(), o = new MdmmMidiOut();
+	check(o.send([0x90, 60, 90]), false, "no port chosen: nothing goes out");
+	o.to(a); o.send([0x90, 60, 90]); o.send([0x93, 62, 90]); o.send([0x90, 64, 90]); o.send([0x80, 64, 0]); o.send([0xf8]); o.to(a);
+	check(a.sent.length, 5, "the same port again changes nothing");
+	a.sent = []; o.to(b); check(a.sent, [[0x80, 60, 0], [0x83, 62, 0]], "another port: what sounds on the old one ends there");
+	check(b.sent, [], "and nothing of it goes to the new one");
+	o.send([0x90, 60, 90]); o.send([0x90, 60, 80]); o.send([0x90, 60, 0]); b.sent = []; o.quiet(); o.quiet();
+	check(b.sent, [[0x80, 60, 0]], "the page goes: what sounds ends, once");
+	o.send([0x90, 61, 90]); b.gone = true; check([o.send([0x90, 62, 90]), (o.to(null), o.on.size)], [false, 0], "a port that went away stops nothing");
 }
 console.log(failed ? `${failed} FAILED` : "mdmm-web-midi-test: PASS");
 process.exit(failed ? 1 : 0);

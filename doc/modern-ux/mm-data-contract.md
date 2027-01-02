@@ -274,6 +274,15 @@ mixed with the track's own sound (A) by BLEND. In a kit's `more` three more laye
   and legato bits too.
 - Copying or putting a sound onto a track brings its sound B, or takes the one there away. Step locks move sound A.
 
+### 4.8 Extra effects off
+
+`{"op":"extras","on":true|false}` (the engine menu's EXTRA EFFECTS, both editors) switches what this editor added to the sound:
+4.6, 4.7 (also the finished sounds with a sound B, chords of held keys and REC-PLAY) and the app modulators. It is the person's
+setting: the apps and plug-ins keep it in their settings (`extraEffects`), the web pages in the browser (`mdmm extras`), never in
+a project or a SysEx file. `capabilities.values` says `extras` "on" or "off". Off, `tracks` is "6", and `extrasUsed` says what the
+working kit and the pattern that plays have of it ("sound B or effects on T1, T3; notes on T7"), left out when nothing. Every
+document keeps its `more` layers and nothing is written for the switch. The Machinedrum's documents have only `extras`.
+
 ## 5. Hardware limits (`validate`)
 
 | Document | Limit |

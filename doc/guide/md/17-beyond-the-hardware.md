@@ -23,6 +23,12 @@ To use the ROM for the first time, choose **LOAD ROM** in the engine menu. See t
 - The machine's own LCD screens and menus do not exist, so a control that would press the machine's keys for you is off. It says why.
 - The +Drive and OS X.14 belong to the ROM engine.
 
+## EXTRA EFFECTS ON OR OFF
+
+On the Machinedrum the editor adds one thing to the sound that the machine does not have: the app modulators **App LFO** and **Random** on the **Control** page. They are on. For the instrument as it was made, open the engine menu and choose **EXTRA EFFECTS**. The state at its right changes from ON to OFF. The modulators are then not on the page and move nothing. The project keeps them, and they are back when you turn it on again.
+
+It is your setting and not the project's. On the web pages the same switch goes for the Monomachine, which has more of its own: see chapter 24 of its guide.
+
 ## MACHINE MEMORY
 <!-- rows: MD-X01 @152d0b -->
 

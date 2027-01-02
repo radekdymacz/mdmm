@@ -148,7 +148,7 @@ function libAct(a) {
 /* what the library shows is the documents' and the machine's */
 Bridge.onMessage(m => {
 	if (m.type === "doc" || m.type === "machine" || m.type === "telemetry") { Beat.follow(); if (m.type === "machine") soloHold(); }
-	if ((LIB.open || Shelf.open) && (m.type === "doc" || m.type === "machine")) setTimeout(() => { drawLib(); Shelf.draw(); }, 30);
+	if ((LIB.open || Shelf.open) && (m.type === "doc" || m.type === "machine")) LIB.soon ||= setTimeout(() => { LIB.soon = 0; drawLib(); Shelf.draw(); }, 30);	/* once for a row of them */
 });
 
 /* what an Undo takes back (deskWords.js) */

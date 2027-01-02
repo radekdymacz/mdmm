@@ -117,7 +117,7 @@ function rerenderSeq(){const sl=$("#seqscroll")?.scrollLeft||0;renderRail();rend
 function clickStep(t,s,e){const tr=trk(t),st=tr.steps[s];
  if(e.shiftKey){tr.steps[s]=st?.off?null:{off:1};handOff(t,s);if(!st?.off)clearStepLocks(t,s)}
  else if(e.altKey&&!isMidiT(t)){if(!st||st.off)tr.steps[s]={n:[lastNote(t,s)],a:0,f:0,l:0};else{const k=stepKind(st);Object.assign(st,k==="full"?{a:0,f:0,l:0}:{a:1,f:1,l:1})}}
- else{if(st&&!st.off){tr.steps[s]=null;clearStepLocks(t,s)}else tr.steps[s]=note(lastNote(t,s))}
+ else{if(st&&!st.off){tr.steps[s]=null;clearStepLocks(t,s)}else tr.steps[s]=note(Drums.forNew(t,s))}
  editStep(t,s);renderTop();if(t!==S.sel){S.sel=t;stepFocus();autoRange(t);render()}else rerenderSeq()}
 let laneDraw=null;
 function laneDown(e){const lb=e.target.closest?.(".lb"),kit=e.target.closest?.("[data-kitvalue]");if(!lb&&!kit&&e.target.id!=="lane")return false;
@@ -223,15 +223,16 @@ ED.lane={draw(g,W,H,c){const G=laneGeom(c),t=G.t,tr=trk(t),ink=cssv("--ink");if(
   if(!audible(t))g.globalAlpha=.45;
   /* the keys sit in the rows' left gutter, as a DAW's piano roll: white keys the gutter's width, black keys from
      its left edge; C and the top row are named on the key's right end. The hovered row is lit, the key held lit more */
-  if(G.big){const X0=G.firstX,KW=G.kw,BW=Math.round(KW*.55),led=cssv("--led"),hov=S.rollHov?.t===t?S.rollHov.n:null,lit=rollLit(t);
+  if(G.big){const X0=G.firstX,KW=G.kw,BW=Math.round(KW*.55),led=cssv("--led"),box=tr.m==="DPRO-BBOX"&&G.rh>=10/* a drum box: its rows are drums by name, not piano keys */,hov=S.rollHov?.t===t?S.rollHov.n:null,lit=rollLit(t);
    for(let n=G.lo;n<=G.hi;n++){const y=G.y(n),blk=[1,3,6,8,10].includes(n%12);if(blk){g.fillStyle=inkA(.05);g.fillRect(X0,y,G.lastX-X0,G.rh)}
    if(!inScale(tr,n)){g.fillStyle=inkA(.07);for(let x=X0;x<G.lastX;x+=6)g.fillRect(x,y,3,G.rh)}
    if(n%12===0){g.fillStyle=inkA(.3);g.fillRect(X0,y+G.rh-.5,G.lastX-X0,1)}
    if(n===hov||lit.has(n)){g.fillStyle=inkA(lit.has(n)?.16:.09);g.fillRect(X0,y,G.lastX-X0,G.rh)}
-   g.fillStyle=inkA(.12);g.fillRect(0,y+.5,KW,G.rh-1);if(blk){g.fillStyle=ink;g.fillRect(0,y+.5,BW,G.rh-1)}
-   if(n===hov||lit.has(n)){g.save();g.globalAlpha=lit.has(n)?.85:.45;g.fillStyle=led;g.fillRect(0,y+.5,blk?BW:KW,G.rh-1);g.restore()}
+   g.fillStyle=inkA(.12);g.fillRect(0,y+.5,KW,G.rh-1);if(blk&&!box){g.fillStyle=ink;g.fillRect(0,y+.5,BW,G.rh-1)}
+   if(n===hov||lit.has(n)){g.save();g.globalAlpha=lit.has(n)?.85:.45;g.fillStyle=led;g.fillRect(0,y+.5,blk&&!box?BW:KW,G.rh-1);g.restore()}
    /* the top row says its note too; a black one leaves that to the white key under it, whose name fits beside the keys */
-   if(n%12===0||n===G.hi-([1,3,6,8,10].includes(G.hi%12)?1:0)){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.textAlign="right";g.fillText(noteName(n),KW-3,y+G.rh/2+3.5);g.textAlign="left"}}}
+   if(box){g.fillStyle=ink;g.font=SFONT;g.textAlign="right";g.fillText(Drums.name(n),KW-3,y+G.rh/2+3.5);g.textAlign="left"}
+   else if(n%12===0||n===G.hi-([1,3,6,8,10].includes(G.hi%12)?1:0)){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.textAlign="right";g.fillText(noteName(n),KW-3,y+G.rh/2+3.5);g.textAlign="left"}}}
   else{g.fillStyle=ink;g.font="10px Silkscreen, monospace";const ns=tr.steps.slice(0,S.len).flatMap(x=>x?.n||[]);if(ns.length){const mn=Math.min(...ns),mx=Math.max(...ns);g.fillText(mn===mx?noteName(mn).replace("-",""):noteName(mn).replace("-","")+"-"+noteName(mx).replace("-",""),G.lastX+4,11)}const st=rowStatus(t);if(st)g.fillText(st,G.lastX+4,H-5)}
   G.vs.forEach(s=>{const x=G.col[s];if(!x)return;if(s%4===0){g.fillStyle=inkA(G.big?.1:.07);g.fillRect(x.x0,0,x.x1-x.x0,G.H)}});
   if(G.big)drawSel(g,G,t);
@@ -251,7 +252,7 @@ ED.lane={draw(g,W,H,c){const G=laneGeom(c),t=G.t,tr=trk(t),ink=cssv("--ink");if(
    if(G.big&&c0){const vis=sp.n.filter(n=>n>=G.lo&&n<=G.hi),top=vis.length?Math.max(...vis):null;
     rollTopMarks(g,G,t,sp.s,c0.x0,c0.x1-c0.x0,top==null?7:sp.kind==="trigless"?G.y(top)+(G.rh-Math.max(5,Math.min(10,c0.x1-c0.x0-4,G.rh-4)))/2:G.y(top)+1)}
    else if(c0&&stepLocked(t,sp.s)){g.fillStyle=ink;g.fillRect(c0.x0+2,1,5,3)}
-   if(G.big&&c0&&sp.n[0]>=G.lo&&sp.n[0]<=G.hi){const lab=tr.m==="DPRO-BBOX"?BBOX[sp.n[0]]:tr.m==="VO-6"?(()=>{const v=S.locks.get(lkKey(t,"SYN.4"))?.get(sp.s);return v!=null?CONS[v]:null})():null;if(lab){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.fillText(lab,c0.x0+2,Math.max(9,G.y(sp.n[0])-2))}}
+   if(G.big&&c0&&sp.n[0]>=G.lo&&sp.n[0]<=G.hi){const lab=tr.m==="DPRO-BBOX"?(G.rh>=10?null:Drums.name(sp.n[0])):tr.m==="VO-6"?(()=>{const v=S.locks.get(lkKey(t,"SYN.4"))?.get(sp.s);return v!=null?CONS[v]:null})():null;if(lab){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.fillText(lab,c0.x0+2,Math.max(9,G.y(sp.n[0])-2))}}
    if(G.big&&midi&&c0&&S.locks.get(lkKey(t,"MID.1"))?.has(sp.s)){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.fillText("V"+velOf(t,sp.s),c0.x0+2,G.y(sp.n[0])-2)}});
   /* NOTE OFFs: one that ends a note is where its bar ends (a faint line); one that ends nothing is marked */
   G.vs.forEach(s=>{if(!tr.steps[s]?.off||!G.col[s])return;const x=G.col[s].x0,ends=MmRoll.before(tr.steps,S.len,s)!=null;g.fillStyle=ends?inkA(.25):ink;g.fillRect(x,0,ends?1:2,H);if(G.big){rollOffLamp(g,x,G.col[s].x1-x);if(!ends){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.fillText("OFF",x+3,19)}}});

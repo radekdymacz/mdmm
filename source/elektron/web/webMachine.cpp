@@ -50,8 +50,10 @@ namespace mdmmWeb
 					break;
 				}
 				case toMachine::SetState:
-					if(!size || !m_machine.setState(data, size))
+					if(!size)
 						m_machine.reset();
+					else
+						m_machine.setState(data, size);		// one that is damaged changes nothing
 					if(m_statePart)
 						beginState();	// asked for before: of the new content
 					m_kitVersion = 0;
@@ -304,6 +306,8 @@ namespace mdmmWeb
 					m_waves = true;
 					m_machine.eraseWave(_data[0] - 1);
 				}
+				else if(_kind == toMachine::Extras && _size == 1)
+					m_machine.setExtras(_data[0] != 0);
 				else if(_kind == toMachine::MonoKeys)
 					for(size_t i = 0; i < _size; ++i)
 						key(static_cast<MonoKey>(_data[i]));
@@ -377,5 +381,10 @@ namespace mdmmWeb
 		if(_mono)
 			return std::make_unique<Monomachine>();
 		return std::make_unique<Machinedrum>();
+	}
+
+	bool Machine::stateWhole(const bool _mono, const uint8_t* const _data, const size_t _size)
+	{
+		return _mono ? mdNative::Monomachine::stateWhole(_data, _size) : mdNative::Machinedrum::stateWhole(_data, _size);
 	}
 }

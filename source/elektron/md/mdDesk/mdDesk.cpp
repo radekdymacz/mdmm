@@ -2,6 +2,8 @@
 
 #include "mdDeskMachine.h"
 
+#include "deskWire/mdWire.h"
+
 #include "elektronData/mdNames.h"
 #include "elektronData/mdValidate.h"
 
@@ -977,6 +979,8 @@ namespace mdDesk
 	// App modulators move on the machine's own steps.
 	void Desk::runModulators()
 	{
+		if(!machine().extras())
+			return;
 		const auto& t = machine().telemetry();
 		if(auto m = m_mods.step(machine(), documents(), g_mdModLimits, t.step, t.playing, now()))
 			publish(*m);
@@ -993,6 +997,19 @@ namespace mdDesk
 	void Desk::onHostMute(const uint8_t _track, const bool _muted)
 	{
 		machine().onHostMute(_track, _muted);
+	}
+
+	void Desk::onWire(const uint8_t _baseChannel, const Bytes& _message)
+	{
+		if(!_message.empty() && _message[0] == 0xf0)
+			onDeviceSysex(_message);
+		else if(const auto h = deskWire::md::heard(_baseChannel, _message))
+		{
+			if(h->index == deskWire::md::g_muteIndex)
+				onHostMute(h->track, h->value != 0);
+			else
+				onHostKitParam(h->track, h->index, h->value);
+		}
 	}
 
 	void Desk::onTelemetry(const Telemetry& _telemetry)

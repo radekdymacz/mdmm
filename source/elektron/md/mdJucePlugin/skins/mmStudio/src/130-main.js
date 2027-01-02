@@ -108,7 +108,7 @@ onMain("pointerdown",e=>{
  const h=e.button===0&&e.target.closest(".lfohandle");if(h){cordStart(e,h);return}
  const pk=e.button===0&&e.target.closest('canvas[data-ed="dktrn"]');if(pk){trnDown(pk,e);e.preventDefault();return}
  const roll=e.target.closest("canvas.roll");if(roll){roll.setPointerCapture(e.pointerId);rollDown(roll,e);e.preventDefault();return}
- const c=e.target.closest("canvas.ed");if(c){const hh=nearest(c,e);if(!hh)return;active={c,k:hh.k,all:e.altKey&&!isMidiT(S.sel)&&!isSecondT(sndT())};if(active.all)allTip();c.setPointerCapture(e.pointerId);e.preventDefault();redraw();return}
+ const c=e.target.closest("canvas.ed");if(c){const ed=ED[c.dataset.ed],r=c.getBoundingClientRect(),hh=ed.whole?null:nearest(c,e),area=hh?null:ed.area?.(r.width,r.height,e.clientX-r.left);if(!hh&&!area||e.button>0)return;active={c,k:hh?.k,area,x:e.clientX,y:e.clientY,all:e.altKey&&!isMidiT(S.sel)&&!isSecondT(sndT())};if(active.all)allTip();c.setPointerCapture(e.pointerId);e.preventDefault();redraw();return}
  const el=e.target.closest(".pc[data-g],.fader[data-g]");if(el&&ValueEdit.isOpenClick(e)){e.preventDefault();ValueEdit.open(el,ValueBox);return}
  if(el){const t=el.dataset.t!=null?+el.dataset.t:S.sel;drag={el,x:e.clientX,y:e.clientY,v:getV(el),vert:el.classList.contains("fader")&&(el.querySelector(".tr")?.getBoundingClientRect().height||150),hz:el.classList.contains("hz")&&el.getBoundingClientRect().width,mx:maxOf(ref(el)[2]),all:e.altKey&&!isMidiT(t)&&!isSecondT(t)&&PAGES.includes(el.dataset.g)};if(drag.all)allTip();el.setPointerCapture(e.pointerId);el.classList.add("act");e.preventDefault();return}
  if(laneDown(e))return;
@@ -120,7 +120,7 @@ onMain("pointermove",e=>{
  if(e.buttons===0&&e.pointerType==="mouse"&&dragging()){endDrag(e);return}
  if(cord){cordMove(e);return}
  const roll=e.target.closest?.("canvas.roll")||(rollDrag&&$("#roll"));if(roll&&(rollDrag||e.target===roll)){rollMove(roll,e);if(rollDrag)return}
- if(active){const r=active.c.getBoundingClientRect(),hh=ED[active.c.dataset.ed].handles(r.width,r.height,active.c).find(h=>h.k===active.k);if(hh){active.moved=true;const before=active.all?pagesCopy(S.sel):null,was={},menvWas={...S.menv};if(!isMidiT(S.sel))for(const k of new Set([...synthT(),sndT()]))was[k]=pagesCopy(k);hh.drag(clamp(e.clientX-r.left,0,r.width),clamp(e.clientY-r.top,0,r.height));if(before)controlAllFrom(S.sel,before);
+ if(active){const r=active.c.getBoundingClientRect(),hh=active.area?areaDrag(active,e):ED[active.c.dataset.ed].handles(r.width,r.height,active.c).find(h=>h.k===active.k);if(hh){active.moved=!hh.quiet;const before=active.all?pagesCopy(S.sel):null,was={},menvWas={...S.menv};if(!isMidiT(S.sel))for(const k of new Set([...synthT(),sndT()]))was[k]=pagesCopy(k);hh.drag(clamp(e.clientX-r.left,0,r.width),clamp(e.clientY-r.top,0,r.height));if(before)controlAllFrom(S.sel,before);
   /* a screen's handle moves kit values: their param intents; MULTI ENV's its own */
   if(!editParams(was))editMenv(menvWas);else lfoFollowDrag(was);syncControls();redraw()}return}
  if(drag){const fine=e.shiftKey?.25:1,scale=drag.mx<16?drag.mx/127*1.6:1;/* a horizontal bar (the Mix PAN): its width is the whole range */
@@ -130,9 +130,13 @@ onMain("pointermove",e=>{
  if(joyDrag){if(joyDrag==="reg")jxRegMove(e);else joyAt(e);return}
  if(splitDrag){const kb=$("#kb").getBoundingClientRect(),[lo,hi]=kbRange(),whites=[];for(let n=lo;n<=hi;n++)if(!isBlack(n))whites.push(n);const i=clamp(Math.round((e.clientX-kb.left)/kb.width*KB_WHITE_COUNT),1,whites.length-1);if(S.multi.splitKey!==whites[i]){S.multi.splitKey=whites[i];$("#kb").innerHTML=renderKb();$("#splitm").setPointerCapture?.(e.pointerId)}return}
  if(kbDown){const k=document.elementFromPoint(e.clientX,e.clientY)?.closest(".kb [data-key]");if(k&&KBLIT.mouse!==+k.dataset.key)playKey(+k.dataset.key);return}
- const c=e.target.closest?.("canvas.ed");if(c)c.style.cursor=ED[c.dataset.ed]?.cursor?.(c,e)||(nearest(c,e)?"grab":"default");
+ const c=e.target.closest?.("canvas.ed");if(c)c.style.cursor=ED[c.dataset.ed]?.cursor?.(c,e)||(ED[c.dataset.ed]?.whole?"move":nearest(c,e)?"grab":ED[c.dataset.ed]?.area?.(1,1,0)?"ns-resize":"default");
  /* the kit line is grabbed with a vertical arrow */
  const ln=$("#lane");if(ln)ln.classList.toggle("kithot",!e.altKey&&!e.shiftKey&&!!kitHit(e))});
+/* a drag anywhere on a screen (ED.x.area: {x, y}, each {k, drag(pixels)}): its first 5 pixels say whether it goes sideways or up and
+   down, and it stays with that one, so that no drag changes both */
+function areaDrag(a,e){const dx=e.clientX-a.x,dy=a.y-e.clientY;if(!a.axis){if(Math.max(Math.abs(dx),Math.abs(dy))<5)return null;const k=Math.abs(dx)>Math.abs(dy)?"x":"y";if(!a.area[k])return null;a.axis=k;a.k=a.area[k].k}
+ const d=a.axis==="x"?dx:dy;return{quiet:a.area[a.axis].quiet,drag:()=>a.area[a.axis].drag(d-Math.sign(d)*4)}}
 function allTip(){if(S.allTold)return;S.allTold=1;toast("Control All: this value moves on every synth track by the same amount (MIDI tracks stay).")}
 function endDrag(e){trnUp();if(cord){cordEnd(e);return}if(rollDrag)rollUp();const moved=active?.moved||drag?.moved;if(active){active=null;redraw()}if(drag){drag.el.classList.remove("act");drag=null}if(moved)hearChange();endLaneDraw();
  if(kbDown&&HOST.keyUp)HOST.keyUp();
@@ -264,6 +268,7 @@ document.addEventListener("change",e=>{if(["kgroot","kgscale"].includes(e.target
  if(id==="romfile"){checkRom(e.target.files[0]);return}
  if(id==="engsel"){if(v==="global"){e.target.value=S.engine;openGlobal();return}if(v==="audio"){e.target.value=S.engine;openAudio();return}if(v==="rom"){e.target.value=S.engine;if(HOST.romManage)HOST.romManage();else firstRun();return}
   if(v==="import"||v==="export"||v==="reset"||v.startsWith("file-")){e.target.value=S.engine;if(!Files.menu(v))Syx.menu(v);return}
+  if(v==="extras"){e.target.value=S.engine;if(HOST.extras)HOST.extras(!ExtraFx.on(S.caps));return}
   if(v==="memoryKeep"){e.target.value=S.engine;if(HOST.memory)HOST.memory("keep");return}
   if(v==="plate"){e.target.value=S.engine;{const k=Object.keys(PLATES);setPlate(k[(k.indexOf(S.plate)+1)%k.length])}return}
   if(v==="followPlayed"){e.target.value=S.engine;if(HOST.follow)HOST.follow();return}
@@ -376,7 +381,7 @@ function tick(){const prev=S.step;S.step=(S.step+1)%S.len;ctlTick();if(S.step===
    the tempo LED change; no step cell is marked (their glows repainted a column of cells every step), no canvas is
    redrawn (they draw no playhead), and following the playhead to another page rebuilds the sequencer only */
 let stepPage=-1;
-function stepShown(prev){if(S.step===prev)return;MutePads.step();const pp=Math.floor(S.step/16);
+function stepShown(prev){if(S.step===prev)return;MutePads.step();Drums.step();const pp=Math.floor(S.step/16);
  if(pp!==stepPage){stepPage=pp;$$(".pl").forEach(b=>b.classList.toggle("plnow",+b.dataset.plp===pp&&S.playing))}
  if(S.follow&&S.ws==="seq"&&!S.viewAll&&pp!==S.page&&!laneDraw&&!menuOpen()){S.page=pp;followPage()}
  $("#tempoled").classList.toggle("on",S.step%4===0);setPos();queueMicrotask(movePH);
@@ -426,7 +431,7 @@ function setPos(){const at=S.playing&&S.step>=0?S.step:S.paused&&S.paused.step>=
 function setStep(step){if(step===S.step)return;const prev=S.step;S.step=step;stepShown(prev)}
 /* B-104: paused, the step the machine holds (the key reaches it a moment after the click): POSITION and CONTINUE's step */
 function setPausedStep(step){if(!S.paused||step<0||S.paused.step===step)return;S.paused.step=step;setPos()}
-function setPlaying(on){if(S.playing===on)return;if(!on)jxStopRandom();S.playing=on;if(on)S.paused=null;if(!on){$$(".pl").forEach(b=>b.classList.remove("plnow"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));S.step=-1}setPos();renderTop();redraw();movePH(false);markSongRow()}
+function setPlaying(on){if(S.playing===on)return;if(!on)jxStopRandom();S.playing=on;Drums.show();if(on)S.paused=null;if(!on){$$(".pl").forEach(b=>b.classList.remove("plnow"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));S.step=-1}setPos();renderTop();redraw();movePH(false);markSongRow()}
 function togglePlay(){if(HOST.togglePlay)return HOST.togglePlay();if(!S.playing&&S.eng&&!engReady())return;S.playing=!S.playing;clearInterval(clock);$$(".pl").forEach(b=>b.classList.remove("plnow"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));if(S.playing){S.step=-1;tick();restartClock()}else S.queued=null;setPos();renderTop();redraw();movePH(false)}
 
 /* ===== Render ===== */
@@ -479,7 +484,8 @@ function markNa(){
  for(const[kind,attr] of [["pattern","ps"],["kit","ks"]])for(const el of $$(`#libpop .${attr}[data-${attr}]`)){const miss=READING[kind].has(+el.dataset[attr]);
   if(miss!==(el.dataset.na==="1")){if(miss){el.dataset.na="1";el.title=READ_NOTE}else delete el.dataset.na}}}
 let naQueued=false;
-new MutationObserver(()=>{if(!naQueued){naQueued=true;queueMicrotask(()=>{naQueued=false;markNa()})}}).observe(document.body,{childList:true,subtree:true});
+/* new controls only: POSITION and other words that change while it plays bring none */
+new MutationObserver(l=>{if(!naQueued&&l.some(m=>[...m.addedNodes].some(n=>n.nodeType===1))){naQueued=true;queueMicrotask(()=>{naQueued=false;markNa()})}}).observe(document.body,{childList:true,subtree:true});
 DeskCaps.guard({attr:"na",events:["pointerdown","click","change","wheel","keydown","dragstart"],say:t=>toast(t)});
 function disable(cap,why){NA[cap]=why||"";markNa()}
 function setReading(kind,slots){READING[kind]=new Set(slots);markNa()}
@@ -560,11 +566,14 @@ function setRecord(mode,at=-1){const was=S.recMode;S.recMode=mode;S.rec=mode==="
 /* an engine state's LCD label: [text, led "on" | "blink" | "off", tooltip] */
 function setEngineLabel(st,label){ENG[st]=label;if(S.eng===st)setEng(st)}
 /* a host's engine map ([{id, label, available, reason}]) in the engine menu, before the menu's own entries */
-function setEngines(list,current){const sel=$("#engsel");if(!sel)return;const own=["audio","global","rom","file-open","file-save","file-save-as","import","export","reset","memoryKeep","followPlayed","autoReceive","plate"];
+function setEngines(list,current){const sel=$("#engsel");if(!sel)return;const own=["audio","global","rom","file-open","file-save","file-save-as","import","export","reset","extras","memoryKeep","followPlayed","autoReceive","plate"];
  for(const o of [...sel.options])if(!own.includes(o.value)&&!list.some(e=>e.id===o.value))o.remove();
  const first=[...sel.options].find(o=>own.includes(o.value))||null;
  for(const e of list){let o=sel.querySelector(`option[value="${e.id}"]`);if(!o){o=document.createElement("option");o.value=e.id}sel.insertBefore(o,first);o.textContent=e.label;o.disabled=!e.available;o.title=e.available?"":e.reason||""}
  if(current){sel.value=current;S.engine=current}}
+/* EXTRA EFFECTS as the machine document says it (capabilities): the menu, and what the Kit and Control pages show */
+function setExtras(caps){const was=JSON.stringify([ExtraFx.on(S.caps),ExtraFx.used(S.caps)]);S.caps=caps;ExtraFx.entry(caps);
+ if(JSON.stringify([ExtraFx.on(caps),ExtraFx.used(caps)])!==was&&(S.ws==="sound"||S.ws==="control"))render()}
 /* I-024: the engine menu's KEEP MEMORY as the host says ({keep, available, saved, note}), only where the host keeps a
    machine memory file (doc/modern-ux/DESIGN-machine-memory.md); RESET MACHINE… offers starting from factory memory (S.mem) */
 function setMemory(m){S.mem=m;const k=document.querySelector('#engsel option[value="memoryKeep"]');if(!k)return;
@@ -648,7 +657,7 @@ window.MMView={
  show,startEmpty,setPatternSlot,setKitSlot,setReading,setSolo,setTempo:bpm=>{S.bpm=bpm},
  setInput,setPlaying,setStep,setPausedStep,setSongRow:r=>{S.songRow=r;markSongRow()},
  setSongSteps:n=>{S.songSteps=n;const st=document.getElementById("arrstate");if(st&&st.textContent!==arrState())st.textContent=arrState()},
- setEng,dlgOpen:()=>!$("#dlg").hidden,setEngineLabel,setEngineTip,setEngines,setAudioEntry,setMemory,clearLearnTarget:()=>{S.learnT=null},setMapping,setLearn,setModulation,setCtlSetup,disable,
+ setEng,dlgOpen:()=>!$("#dlg").hidden,setEngineLabel,setEngineTip,setEngines,setAudioEntry,setExtras,setMemory,clearLearnTarget:()=>{S.learnT=null},setMapping,setLearn,setModulation,setCtlSetup,disable,
  setRecord,setRecLock,
  setFollow,setAutoReceive,selectTrack:followSelect,setLcd,setKeyDown,setMidiHeld,setPst,closeFirmwareDialog,bootRom:r=>Boot.rom(r),bootInstalled:o=>Boot.showInstalled(o),syxPreview:m=>Syx.preview(m),syxProgress:m=>Syx.progress(m),syxExported:m=>Syx.exported(m),syxExportInfo:m=>Syx.exportInfo(m),
  /* calls */

@@ -82,7 +82,7 @@ const LIFE = {
 	ready: { label: "READY", led: "on" } };
 const lifeOf = l => LIFE[l] || LIFE.booting;
 /* the engine menu's own entries (not engines) */
-const ENGINE_ACTIONS = ["global", "audio", "rom", "file-open", "file-save", "file-save-as", "import", "export", "reset", "plusDrive", "memoryKeep", "followPlayed", "padKeys", "plate"];
+const ENGINE_ACTIONS = ["global", "audio", "rom", "file-open", "file-save", "file-save-as", "import", "export", "reset", "plusDrive", "extras", "memoryKeep", "followPlayed", "padKeys", "plate"];
 function engineLabel() {
 	const e = lifeOf(V.lifecycle);
 	if (V.lifecycle === "ready") return [V.caps.label || e.label, e.led, V.caps.about || ""];
@@ -114,6 +114,7 @@ function renderEngine() {
 	btn.title = about || "Engine: " + txt.toLowerCase() + ". Editing starts when it is ready.";
 	const sel = document.getElementById("engsel");
 	if (sel) renderEngineMenu(sel);
+	ExtraFx.entry(V.caps);
 	markCapabilities();
 }
 /* What the engine cannot do (P6): each capability's controls, disabled with its reason while
@@ -148,6 +149,7 @@ document.addEventListener("change", e => {
 	else if (v === "followPlayed") { sel.value = V.caps.engine; renderEngine(); cmd("followSet", { on: !Follow.on }, undefined, undefined, r => { if (r.ok) { Follow.on = !Follow.on; renderFollowMenu(); } }); }
 	else if (v === "plate") { sel.value = V.caps.engine; renderEngine(); setPlate(S.plate === "mk2" ? "mk1" : "mk2"); }
 	else if (v === "memoryKeep") { sel.value = V.caps.engine; renderEngine(); cmd("memoryKeep", { on: !Memory.keep }); }
+	else if (v === "extras") { const on = !ExtraFx.on(V.caps); sel.value = V.caps.engine; renderEngine(); cmd("extras", { on }, undefined, undefined, r => { if (r.ok) toast(ExtraFx.said(on)); }); }
 	else if (v === "plusDrive") { sel.value = V.caps.engine; renderEngine(); openDrive(); }
 	else if (Files.menu(v) || Syx.menu(v)) { sel.value = V.caps.engine; renderEngine(); }	/* IMPORT SYSEX…, EXPORT SYSEX…, RESET MACHINE… (wave 6) */
 	else if ((machineState().engines || []).some(x => x.id === v)) cmd("engine", { kind: v });
@@ -392,10 +394,11 @@ function movePH() {
 	if (!c) { if (ph) ph.style.opacity = "0"; phLast = -1; return; }
 	let fresh = false; if (!ph) { fresh = true; ph = document.createElement("div"); ph.id = "phcol"; ph.setAttribute("aria-hidden", "true"); seq.appendChild(ph); }
 	const last = col[col.length - 1];
-	const wrap = fresh || phLast < 0 || c.offsetLeft < phLast;
+	/* read first, then written: a read after a write lays the page out again */
+	const x = c.offsetLeft, w = c.offsetWidth, top = c.offsetTop, foot = last.offsetTop + last.offsetHeight, wrap = fresh || phLast < 0 || x < phLast;
 	ph.style.transition = wrap ? "opacity .15s" : `transform ${Math.round(Math.min(stepMs() * .85, 140))}ms cubic-bezier(.2,.7,.3,1),opacity .15s`;
-	ph.style.width = c.offsetWidth + "px"; ph.style.top = (c.offsetTop - 3) + "px"; ph.style.height = (last.offsetTop + last.offsetHeight - c.offsetTop + 6) + "px";
-	ph.style.transform = `translateX(${c.offsetLeft}px)`; ph.style.opacity = "1"; phLast = c.offsetLeft;
+	ph.style.width = w + "px"; ph.style.top = (top - 3) + "px"; ph.style.height = (foot - top + 6) + "px";
+	ph.style.transform = `translateX(${x}px)`; ph.style.opacity = "1"; phLast = x;
 }
 
 /* POSITION: bar.step of the machine's playhead (a 16-step bar), --.-- when stopped. */

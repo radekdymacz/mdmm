@@ -763,13 +763,13 @@ const MM_SEAM={
   "selectPattern","kit","tempo","mutes","keyMode","record","chain","chainClear","seqMode","loadSong","saveSong","waiting",
   "sendNow","sounds","waves","keepSounds","selected","soundValues","playKey","keyUp","transport","noteOn","noteOff","joy","learning","learnTarget","learnBind","learnAdd","learnInvert","learnRemove","knobTurn","modulators",
   "engine","chooseRom","removeRom","useRom","romManage","syxChoose","syxExport","syxStart","syxStop","syxPlace","syxExportInfo","machineReset","revealRom",
-  "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","follow","autoReceive",
+  "recheck","firstRun","bootScreen","renderPst","menu","audioDoc","audioSend","audioMeter","mixMeters","globalSlot","memory","extras","follow","autoReceive",
   "waveList","waveChoose","waveLoad","waveRename","waveCopy","waveErase","waveUndo","waveSendNow"],
  "view":[
   "audible","mutedFor","more","soloed","engReady","asgT","tLabel","noteName","pname","machName","kitName","gated","busy","sel","mode",
   "playing","step","tempo","engineState","kitState","learnTarget","learning","ctlSetup","show","startEmpty",
   "setPatternSlot","setKitSlot","setReading","setTempo","setSolo","setInput","setPlaying","setStep","setPausedStep","setSongRow","setSongSteps","setEng","dlgOpen",
-  "setEngineLabel","setEngineTip","setEngines","setAudioEntry","setMemory","setFollow","setAutoReceive","selectTrack","clearLearnTarget","setMapping","setLearn","setModulation",
+  "setEngineLabel","setEngineTip","setEngines","setAudioEntry","setExtras","setMemory","setFollow","setAutoReceive","selectTrack","clearLearnTarget","setMapping","setLearn","setModulation",
   "setCtlSetup","disable","setRecord","setRecLock","setLcd","setKeyDown","setMidiHeld","setPst","closeFirmwareDialog","bootRom",
   "bootInstalled","syxPreview","syxProgress","syxExported","syxExportInfo","render","renderTop","drawLib","toast","ask","redraw","movePH",
   "setPos","flashTracks","goWs","clickStep","autoRange","kitSave","redrawAudio","audioLevel","audioStats","openAudio","mixLevels","mixMetersAgain","mixMeterState","setWaves","setWaveFile","setSounds"]};
@@ -845,6 +845,7 @@ const MM_SEAM={
      follow()       I-003: the engine menu's FOLLOW PLAYED TRACK on / off; the state comes back with MMView.setFollow, and the
                                       host selects the track a MIDI controller played with MMView.selectTrack
      autoReceive()  I-070: the engine menu's AUTO RECEIVE on / off; the state comes back with MMView.setAutoReceive
+     extras(on)     the engine menu's EXTRA EFFECTS; the state comes back with the machine's capabilities (MMView.setExtras)
      memory(what)   I-024: "keep" (the engine menu's KEEP MEMORY on / off) or "factory" (RESET MACHINE…'s Start from
                                       factory memory, asked by the panel); the state comes back with MMView.setMemory
      chooseRom(), revealRom(), recheck()   the start-up card's keys (P7): the native file chooser for the
@@ -2100,8 +2101,8 @@ if (typeof module !== "undefined") module.exports = { Beat };
 /* The project's file on the page (1.0, the journey review's proposal 4), both editors. The host keeps the file: the standalone
    apps (mdFileMenu.h, with the same entries in their File menu) and the web page (mdmmWeb.js). A plug-in offers none: there the
    DAW's project holds the machine.
-     host -> page  {type: "files", name, saved, auto, say, n, look}   there are project files: the open one's name ("" for none), when it was
-                     saved and when the app last kept the work by itself ("15:42"), and a sentence to show, once for each n
+     host -> page  {type: "files", name, saved, auto, unkept, say, n, look}   there are project files: the open one's name ("" for none), when it was
+                     saved and when the app last kept the work by itself ("15:42") or why it does not (unkept), and a sentence to show, once for each n
                    {type: "fileMenu", do: "new" | "fresh" | "reset" | "import" | "export"}   the app's menu asks for a dialog of the page;
                      fresh: the project is saved (saveFirst), start the new one now
                    {type: "fileMenu", do: "wav", names, pattern, song, first, last}   the sheet of Export as WAV (files.wav: the host can):
@@ -2127,7 +2128,7 @@ const Files = (() => {
 	}
 	/* the times and the name, as Save's tooltip */
 	function about(s) {
-		return [s.name ? `${s.name}${s.saved ? `, saved at ${s.saved}` : ""}` : "Not saved in a file yet", s.auto ? `The app kept your work at ${s.auto}` : ""].filter(Boolean).join(". ") + ".";
+		return [s.name ? `${s.name}${s.saved ? `, saved at ${s.saved}` : ""}` : "Not saved in a file yet", s.unkept || s.auto && `The app kept your work at ${s.auto}`].filter(Boolean).join(". ") + ".";
 	}
 	function entries() {
 		const sel = document.getElementById("engsel"); if (!sel) return;
@@ -2157,7 +2158,7 @@ const Files = (() => {
 			it("Save", "file-save", "save"), it("Save as…", "file-save-as", "saveAs"),
 			...(state.wav ? [{ id: "file-wav", label: "Export as WAV…", run: () => run("wav") }] : []), "-",
 			{ id: "file-import", label: "Import SysEx…", run: () => Syx.menu("import") }, { id: "file-export", label: "Export SysEx…", run: () => Syx.menu("export") }, "-",
-			{ note: state.auto ? `Your work was kept by itself at ${state.auto}` : "Your work is kept by itself" }];
+			{ note: state.unkept || (state.auto ? `Your work was kept by itself at ${state.auto}` : "Your work is kept by itself") }];
 	}
 	/* ---- Export as WAV: one small sheet (#wavpop) ---- */
 	let pop = null, wav = null;	/* wav: {names, pattern, song, what, times, apart, ends, part: null or 0 to 1} */
@@ -2784,12 +2785,12 @@ const StepSel = (() => {
 	/* ---- the step menu's visible key (Radek, 2026-10-12: nothing only behind a right-click): a small ⋯ inside the
 	   top-right corner of the selection's last step that is on screen; a click opens the same step menu, right-click
 	   stays a shortcut. It floats (no row of its own, the layout stays), under the popovers and hidden while a dialog
-	   or a menu is open. It is placed frame by frame only while there is a selection (moreWake starts that, from the
+	   or a menu is open. It is placed frame by frame while it moves, and looked after a few times a second while it stands, only while there is a selection (moreWake starts that, from the
 	   editors' syncSel, a scroll or a resize). o: {active(): a selection on the Pattern page; cells(): the selected
 	   steps in order; clip(): the scrolling grid, the part of it on screen; open(x, y): the step menu there} ---- */
 	/* held: a press on the page (a click, a drag or a ⌘-drag over the steps) hides the key until the release, so it
 	   never sits under the pointer's path (it moves to the selection's last step as a drag grows the selection) */
-	let more = null, moreRaf = 0, held = false;
+	let more = null, moreRaf = 0, moreAt = "", moreStill = 0, moreNap = 0, held = false;
 	function morePlace() {
 		const b = more?.b, o = more?.o; if (!b) return false;
 		if (!o.active()) { b.hidden = true; return false; }
@@ -2804,15 +2805,18 @@ const StepSel = (() => {
 		/* inside the corner only: never over the step's centre, where a click or a drag starts (0.6 e2e: the real
 		   editor's ⌘-drag was "covered by #stepmore") */
 		const w = Math.max(6, Math.min(16, Math.floor(r.width / 2) - 2)), h = Math.max(6, Math.min(11, Math.floor(r.height / 2) - 2));
-		b.hidden = false; b.style.width = w + "px"; b.style.height = h + "px";
-		b.style.left = Math.round(r.right - w - 1) + "px"; b.style.top = Math.round(r.top + 1) + "px";
+		const x = Math.round(r.right - w - 1), y = Math.round(r.top + 1), at = [x, y, w, h].join();
+		if (b.hidden) b.hidden = false;
+		if (at !== moreAt) { moreAt = at; moreStill = 0; b.style.width = w + "px"; b.style.height = h + "px"; b.style.left = x + "px"; b.style.top = y + "px"; }
 		return true;
 	}
 	function moreWake() {
+		moreStill = 0;
+		if (moreNap) { clearTimeout(moreNap); moreNap = moreRaf = 0; }
 		if (!more || moreRaf || typeof requestAnimationFrame === "undefined") return;
 		/* a frame that runs at once (a test's stand-in) must not recurse */
 		let inTick = false;
-		const tick = () => { if (inTick) return; inTick = true; moreRaf = morePlace() ? (requestAnimationFrame(tick) || -1) : 0; inTick = false; };
+		const tick = () => { if (inTick) return; inTick = true; moreRaf = 0; if (morePlace()) { if (++moreStill < 20) moreRaf = requestAnimationFrame(tick) || -1; else { moreRaf = -1; moreNap = setTimeout(() => { moreNap = 0; tick(); }, 120); } } inTick = false; };
 		moreRaf = -1;
 		moreRaf = requestAnimationFrame(tick) || -1;
 	}
@@ -3602,17 +3606,29 @@ function closeDeskMenu() { DeskMenu.close(); }
    entry this table does not name is an engine. A switch ("KEEP MEMORY: ON") shows its state at the right.
    Each editor's openK draws it; the choices themselves stay the select's options. */
 const ENGINE_MENU = [["Engine", null], ["Files", ["file-open", "file-save", "file-save-as", "rom", "import", "export", "plusDrive"]],
-	["Settings", ["global", "audio", "memoryKeep", "followPlayed", "autoReceive", "padKeys", "plate"]], ["Reset", ["reset"]]];
+	["Settings", ["global", "audio", "extras", "memoryKeep", "followPlayed", "autoReceive", "padKeys", "plate"]], ["Reset", ["reset"]]];
 function engineMenuHtml(sel, optionHtml) {
 	const all = [...sel.options].filter(o => !o.hidden), named = ENGINE_MENU.flatMap(g => g[1] || []);
 	return ENGINE_MENU.map(([label, ids]) => {
 		const list = ids ? ids.map(v => all.find(o => o.value === v)).filter(Boolean) : all.filter(o => !named.includes(o.value));
-		return list.length ? `<div class="kgrp">${label}</div>` + list.map(o => optionHtml(o, sel)).join("") : "";
+		return list.length ? `<div class="kgrp">${label}</div>` + list.map(o => optionHtml(o, sel) + (o.value === "extras" ? `<p class="knote">${ExtraFx.about}</p>` : "")).join("") : "";
 	}).join("");
 }
+/* EXTRA EFFECTS, the person's setting: what we added to the two machines. Off, the editor shows and plays what the originals
+   have, and every kit keeps the rest (capabilities.values: extras "on" or "off", extrasUsed what the kit that plays has of it). */
+const ExtraFx = {
+	about: "What the originals do not have: on the Monomachine a second sound, drive, chorus, reverb, noise, chords and tracks 7 to 16, on both the App LFOs.",
+	on: caps => !caps || !caps.values || caps.values.extras !== "off",
+	used: caps => ExtraFx.on(caps) ? "" : caps.values.extrasUsed || "",
+	said: on => on ? "Extra effects are on." : "Extra effects are off. Your kits keep them.",
+	entry(caps) {
+		const o = document.querySelector('#engsel option[value="extras"]'); if (!o) return;
+		o.hidden = !(caps && caps.values && caps.values.extras); o.textContent = "EXTRA EFFECTS: " + (ExtraFx.on(caps) ? "ON" : "OFF");
+	}
+};
 /* "NAME: STATE" as two parts, so the states stand in one column. */
 function engineMenuText(text) { const i = text.indexOf(": "); return i < 0 ? text : `<span>${text.slice(0, i)}</span><b>${text.slice(i + 2)}</b>`; }
-if (typeof module !== "undefined") module.exports = { DeskMenu, engineMenuHtml, engineMenuText };
+if (typeof module !== "undefined") module.exports = { DeskMenu, ExtraFx, engineMenuHtml, engineMenuText };
 
 /* ---- shared/deskTransport.js ---- */
 "use strict";
@@ -4121,9 +4137,10 @@ const DeskCaps = (() => {
 				if (disable && "disabled" in el && !el.disabled) { el.disabled = true; was.disabled = true; }
 				mine.set(el, was);
 			}
-			el.dataset[attr] = "1";
-			el.title = why;
-			el.setAttribute("aria-disabled", "true");
+			/* only what is not so yet: this runs often, and each write wakes whoever watches the page */
+			if (el.dataset[attr] !== "1") el.dataset[attr] = "1";
+			if (el.title !== why) el.title = why;
+			if (el.getAttribute?.("aria-disabled") !== "true") el.setAttribute("aria-disabled", "true");
 		}
 		for (const [cap, sel] of Object.entries(cards)) {
 			const card = one(sel), why = reason(cap);
@@ -4969,9 +4986,9 @@ const Syx = (() => {
 	pop.addEventListener("pointerdown", e => {
 		const v = e.target.closest?.("[data-sxv]"); if (!v || e.button !== 0) return;
 		let y = e.clientY, moved = 0;
-		const move = ev => { const d = Math.trunc((y - ev.clientY) / 6); if (d) { nudge(v, d); y -= d * 6; moved += Math.abs(d); v.dataset.dragged = "1"; } };
-		const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (!moved) delete v.dataset.dragged; };
-		addEventListener("pointermove", move); addEventListener("pointerup", up);
+		const move = ev => { if (!ev.buttons) { up(); return; } const d = Math.trunc((y - ev.clientY) / 6); if (d) { nudge(v, d); y -= d * 6; moved += Math.abs(d); v.dataset.dragged = "1"; } };
+		const up = () => { removeEventListener("pointermove", move); for (const n of ["pointerup", "pointercancel", "blur"]) removeEventListener(n, up); if (!moved) delete v.dataset.dragged; };
+		addEventListener("pointermove", move); for (const n of ["pointerup", "pointercancel", "blur"]) addEventListener(n, up);	/* let go outside the window too */
 	});
 	function select(how) {
 		const list = last.items[tab] || [];
@@ -5277,7 +5294,7 @@ function pc(g,n,{t,label,cls="",extra=""}={}){if(n==null)return`<div class="pc e
 function page8(t,pg){const names=pnames(t,pg);return Array.from({length:8},(_,i)=>names[i]?pc(pg,i,{t,label:names[i]}):pc(0,null)).join("")}
 function modBy(t,pg,i){const out=[];if(isMidiT(t))return out;const tr=trk(t);["LF1","LF2","LF3"].forEach((l,k)=>{const v=tr.v[l];if(v[7]>0&&LPAGES[v[0]]===pg&&v[1]===i)out.push(k+1)});return out}
 function syncControls(){
- $$("#main [data-g],#rail .railfx [data-g],#mappop:not([hidden]) [data-g]").forEach(el=>{if(!el.classList.contains("pc")&&!el.classList.contains("fader"))return;const r=ref(el);if(!r)return;const[o,n,m,t,g]=r,v=o[n];
+ $$("#main [data-g],#rail:not([hidden]) .railfx [data-g],#mappop:not([hidden]) [data-g]").forEach(el=>{if(!el.classList.contains("pc")&&!el.classList.contains("fader"))return;const r=ref(el);if(!r)return;const[o,n,m,t,g]=r,v=o[n];
   const mx=maxOf(m);el.style.setProperty("--f",(v==null?0:v/mx*100)+"%");el.setAttribute("aria-valuenow",v);el.setAttribute("aria-valuemax",mx);
   if(m.signed&&el.classList.contains("pc")){const q=v/mx*100;el.classList.add("bip");el.style.setProperty("--pl",Math.min(q,50.4)+"%");el.style.setProperty("--pw",Math.max(1.5,Math.abs(q-50.4))+"%")}
   /* a PAN bar reads as a mixer does: L / C / R */
@@ -5469,7 +5486,7 @@ function rerenderSeq(){const sl=$("#seqscroll")?.scrollLeft||0;renderRail();rend
 function clickStep(t,s,e){const tr=trk(t),st=tr.steps[s];
  if(e.shiftKey){tr.steps[s]=st?.off?null:{off:1};handOff(t,s);if(!st?.off)clearStepLocks(t,s)}
  else if(e.altKey&&!isMidiT(t)){if(!st||st.off)tr.steps[s]={n:[lastNote(t,s)],a:0,f:0,l:0};else{const k=stepKind(st);Object.assign(st,k==="full"?{a:0,f:0,l:0}:{a:1,f:1,l:1})}}
- else{if(st&&!st.off){tr.steps[s]=null;clearStepLocks(t,s)}else tr.steps[s]=note(lastNote(t,s))}
+ else{if(st&&!st.off){tr.steps[s]=null;clearStepLocks(t,s)}else tr.steps[s]=note(Drums.forNew(t,s))}
  editStep(t,s);renderTop();if(t!==S.sel){S.sel=t;stepFocus();autoRange(t);render()}else rerenderSeq()}
 let laneDraw=null;
 function laneDown(e){const lb=e.target.closest?.(".lb"),kit=e.target.closest?.("[data-kitvalue]");if(!lb&&!kit&&e.target.id!=="lane")return false;
@@ -5575,15 +5592,16 @@ ED.lane={draw(g,W,H,c){const G=laneGeom(c),t=G.t,tr=trk(t),ink=cssv("--ink");if(
   if(!audible(t))g.globalAlpha=.45;
   /* the keys sit in the rows' left gutter, as a DAW's piano roll: white keys the gutter's width, black keys from
      its left edge; C and the top row are named on the key's right end. The hovered row is lit, the key held lit more */
-  if(G.big){const X0=G.firstX,KW=G.kw,BW=Math.round(KW*.55),led=cssv("--led"),hov=S.rollHov?.t===t?S.rollHov.n:null,lit=rollLit(t);
+  if(G.big){const X0=G.firstX,KW=G.kw,BW=Math.round(KW*.55),led=cssv("--led"),box=tr.m==="DPRO-BBOX"&&G.rh>=10/* a drum box: its rows are drums by name, not piano keys */,hov=S.rollHov?.t===t?S.rollHov.n:null,lit=rollLit(t);
    for(let n=G.lo;n<=G.hi;n++){const y=G.y(n),blk=[1,3,6,8,10].includes(n%12);if(blk){g.fillStyle=inkA(.05);g.fillRect(X0,y,G.lastX-X0,G.rh)}
    if(!inScale(tr,n)){g.fillStyle=inkA(.07);for(let x=X0;x<G.lastX;x+=6)g.fillRect(x,y,3,G.rh)}
    if(n%12===0){g.fillStyle=inkA(.3);g.fillRect(X0,y+G.rh-.5,G.lastX-X0,1)}
    if(n===hov||lit.has(n)){g.fillStyle=inkA(lit.has(n)?.16:.09);g.fillRect(X0,y,G.lastX-X0,G.rh)}
-   g.fillStyle=inkA(.12);g.fillRect(0,y+.5,KW,G.rh-1);if(blk){g.fillStyle=ink;g.fillRect(0,y+.5,BW,G.rh-1)}
-   if(n===hov||lit.has(n)){g.save();g.globalAlpha=lit.has(n)?.85:.45;g.fillStyle=led;g.fillRect(0,y+.5,blk?BW:KW,G.rh-1);g.restore()}
+   g.fillStyle=inkA(.12);g.fillRect(0,y+.5,KW,G.rh-1);if(blk&&!box){g.fillStyle=ink;g.fillRect(0,y+.5,BW,G.rh-1)}
+   if(n===hov||lit.has(n)){g.save();g.globalAlpha=lit.has(n)?.85:.45;g.fillStyle=led;g.fillRect(0,y+.5,blk&&!box?BW:KW,G.rh-1);g.restore()}
    /* the top row says its note too; a black one leaves that to the white key under it, whose name fits beside the keys */
-   if(n%12===0||n===G.hi-([1,3,6,8,10].includes(G.hi%12)?1:0)){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.textAlign="right";g.fillText(noteName(n),KW-3,y+G.rh/2+3.5);g.textAlign="left"}}}
+   if(box){g.fillStyle=ink;g.font=SFONT;g.textAlign="right";g.fillText(Drums.name(n),KW-3,y+G.rh/2+3.5);g.textAlign="left"}
+   else if(n%12===0||n===G.hi-([1,3,6,8,10].includes(G.hi%12)?1:0)){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.textAlign="right";g.fillText(noteName(n),KW-3,y+G.rh/2+3.5);g.textAlign="left"}}}
   else{g.fillStyle=ink;g.font="10px Silkscreen, monospace";const ns=tr.steps.slice(0,S.len).flatMap(x=>x?.n||[]);if(ns.length){const mn=Math.min(...ns),mx=Math.max(...ns);g.fillText(mn===mx?noteName(mn).replace("-",""):noteName(mn).replace("-","")+"-"+noteName(mx).replace("-",""),G.lastX+4,11)}const st=rowStatus(t);if(st)g.fillText(st,G.lastX+4,H-5)}
   G.vs.forEach(s=>{const x=G.col[s];if(!x)return;if(s%4===0){g.fillStyle=inkA(G.big?.1:.07);g.fillRect(x.x0,0,x.x1-x.x0,G.H)}});
   if(G.big)drawSel(g,G,t);
@@ -5603,7 +5621,7 @@ ED.lane={draw(g,W,H,c){const G=laneGeom(c),t=G.t,tr=trk(t),ink=cssv("--ink");if(
    if(G.big&&c0){const vis=sp.n.filter(n=>n>=G.lo&&n<=G.hi),top=vis.length?Math.max(...vis):null;
     rollTopMarks(g,G,t,sp.s,c0.x0,c0.x1-c0.x0,top==null?7:sp.kind==="trigless"?G.y(top)+(G.rh-Math.max(5,Math.min(10,c0.x1-c0.x0-4,G.rh-4)))/2:G.y(top)+1)}
    else if(c0&&stepLocked(t,sp.s)){g.fillStyle=ink;g.fillRect(c0.x0+2,1,5,3)}
-   if(G.big&&c0&&sp.n[0]>=G.lo&&sp.n[0]<=G.hi){const lab=tr.m==="DPRO-BBOX"?BBOX[sp.n[0]]:tr.m==="VO-6"?(()=>{const v=S.locks.get(lkKey(t,"SYN.4"))?.get(sp.s);return v!=null?CONS[v]:null})():null;if(lab){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.fillText(lab,c0.x0+2,Math.max(9,G.y(sp.n[0])-2))}}
+   if(G.big&&c0&&sp.n[0]>=G.lo&&sp.n[0]<=G.hi){const lab=tr.m==="DPRO-BBOX"?(G.rh>=10?null:Drums.name(sp.n[0])):tr.m==="VO-6"?(()=>{const v=S.locks.get(lkKey(t,"SYN.4"))?.get(sp.s);return v!=null?CONS[v]:null})():null;if(lab){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.fillText(lab,c0.x0+2,Math.max(9,G.y(sp.n[0])-2))}}
    if(G.big&&midi&&c0&&S.locks.get(lkKey(t,"MID.1"))?.has(sp.s)){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.fillText("V"+velOf(t,sp.s),c0.x0+2,G.y(sp.n[0])-2)}});
   /* NOTE OFFs: one that ends a note is where its bar ends (a faint line); one that ends nothing is marked */
   G.vs.forEach(s=>{if(!tr.steps[s]?.off||!G.col[s])return;const x=G.col[s].x0,ends=MmRoll.before(tr.steps,S.len,s)!=null;g.fillStyle=ends?inkA(.25):ink;g.fillRect(x,0,ends?1:2,H);if(G.big){rollOffLamp(g,x,G.col[s].x1-x);if(!ends){g.fillStyle=ink;g.font="10px Silkscreen, monospace";g.fillText("OFF",x+3,19)}}});
@@ -5918,7 +5936,7 @@ function homeDown(e){if(e.repeat||KB.held.has(e.code))return;const t=S.sel,L=e.c
 function homeUp(code){const h=KB.held.get(code);if(!h)return;KB.held.delete(code);paintKb();const on=new Set([...KB.held.values()].flatMap(x=>x.t===h.t?x.ns:[]));h.ns.forEach(n=>{if(!on.has(n))keyNote(h.t,n,0)})}
 /* a host plays the machine (the note intent: pitch in semitones from KEYS_BASE, C3); the example only shows the track's lamp */
 /* a click on a track's name plays it once, while the machine stands */
-function hearTrack(t){if(S.playing||S.rec||!trk(t)||isMidiT(t)||!Keys.free())return;const n=clamp(KEYS_BASE+12*KB.oct);keyNote(t,n,KB.vel);setTimeout(()=>keyNote(t,n,0),350)}
+function hearTrack(t){if(S.playing||S.rec||!trk(t)||isMidiT(t)||!Keys.free())return;const n=Drums.is(t)?Drums.note(t):clamp(KEYS_BASE+12*KB.oct);keyNote(t,n,KB.vel);setTimeout(()=>keyNote(t,n,0),350)}
 /* on the Kit page, once a value was moved or MUTATE ran: the track plays once, while the machine stands */
 function hearChange(){if(S.ws==="sound"&&!DeskClick.counting()){clearTimeout(hearChange.t);const t=S.sel;hearChange.t=setTimeout(()=>hearTrack(t),40)}}
 document.addEventListener("contextmenu",e=>{const h=e.target.closest?.("#rail .th[data-sel],.strip6[data-sel]");if(!h||!engReady())return;
@@ -5927,7 +5945,7 @@ document.addEventListener("contextmenu",e=>{const h=e.target.closest?.("#rail .t
   can:id=>({hear:!S.playing&&!S.rec&&!midi,mute:muteOk(t),solo:muteOk(t),machine:!midi,sounds:!midi,copy:page,paste:page,clear:page,random:page})[id]!==false,
   run:id=>({hear:()=>hearTrack(t),mute:()=>document.querySelector(`#rail [data-mute="${t}"],.strip6 [data-mute="${t}"]`)?.click(),solo:()=>document.querySelector(`#rail [data-solo="${t}"],.strip6 [data-solo="${t}"]`)?.click(),
    machine:()=>{if(S.ws!=="sound"){S.ws="sound";render()}openPicker()},sounds:()=>{if(S.ws!=="sound"){S.ws="sound";render()}Presets.there()?Presets.open():SoundPick.open()},random:()=>randomise(false)}[id]||(()=>secAction(id)))()})},true);
-function keyNote(t,n,vel){if(vel&&S.ws==="mix"&&!isMidiT(t)&&audible(t))DeskTrig.light([t]);if(HOST.noteOn){const p=n-KEYS_BASE;return vel?HOST.noteOn(t,p,vel):HOST.noteOff(t,p)}if(vel){flashTracks([t]);kbTell("eg","Example: in the app the keys play the machine.")}}
+function keyNote(t,n,vel){if(vel)Drums.played(t,n);if(vel&&S.ws==="mix"&&!isMidiT(t)&&audible(t))DeskTrig.light([t]);if(HOST.noteOn){const p=n-KEYS_BASE;return vel?HOST.noteOn(t,p,vel):HOST.noteOff(t,p)}if(vel){flashTracks([t]);kbTell("eg","Example: in the app the keys play the machine.")}}
 function kbVel(d){KB.vel=keyVel(KB.vel,d);toast(`Keyboard velocity ${KB.vel}`)}
 function kbOct(d){KB.oct=clamp(KB.oct+d,KEYS_OCT[0],KEYS_OCT[1]);toast(`Keyboard octave ${KB.oct>0?"+":""}${KB.oct}: A plays ${noteName(KEYS_BASE+12*KB.oct)} (MIDI ${KEYS_BASE+12*KB.oct})`)}
 document.addEventListener("keyup",e=>homeUp(e.code));addEventListener("blur",()=>[...KB.held.keys()].forEach(homeUp));
@@ -6381,7 +6399,7 @@ function selSteps(x,f){const rows=[];for(const t of selT(x)){f(t,trk(t));rows.pu
    every selected note off (a NOTE OFF stays) */
 function selTrigs(){const x=selShown();if(!x)return false;let on=false;
  for(const t of selT(x))for(let s=x.from;s<x.to;s++)if(!trk(t).steps[s])on=true;
- selSteps(x,(t,tr)=>{for(let s=x.from;s<x.to;s++){const st=tr.steps[s];if(on){if(!st)tr.steps[s]=note(lastNote(t,s))}else if(st&&!st.off){tr.steps[s]=null;tr.slide.delete(s);clearStepLocks(t,s)}}});
+ selSteps(x,(t,tr)=>{for(let s=x.from;s<x.to;s++){const st=tr.steps[s];if(on){if(!st)tr.steps[s]=note(Drums.forNew(t,s))}else if(st&&!st.off){tr.steps[s]=null;tr.slide.delete(s);clearStepLocks(t,s)}}});
  return true}
 /* the step menu's marks (since 2026-10-12 the only place they are set; the roll shows them on the notes, 70-seq.js):
    NOTE OFF on every selected step (off again when each is one); a trigless trig on every selected step (an empty step
@@ -6471,9 +6489,10 @@ function stepMenuItems(t,s,pitch){const x=S.stepSel,st=trk(t).steps[s],one=StepS
    {id:"step-env",label:"Envelopes",items:[["a","Amp"],["f","Filter"],["l","LFO"]].map(([k,n])=>({id:"step-env-"+k,label:n,key:"",checked:selHas(k),enabled:selHasTrig(),run:()=>selMark(k)}))}]),
   {id:"step-slide",label:"Slide",key:"",checked:selHas("slide"),run:()=>selMark("slide")},
   {id:"step-swing",label:"Swing",key:"",checked:selHas("swing"),run:()=>selMark("swing")},
+  ...Drums.menu(selShown()||{t:rowT(t),n:1,from:s,to:s+1}),
   ...(one&&pitch!=null&&st?.n&&!st.n.includes(pitch)?[{id:"step-chord",label:`Chord note ${noteName(pitch)}`,key:keyOf("roll-chord"),run:()=>selChord(t,s,pitch)}]:[])];
  const items=StepSel.menuItems({marks,copy:()=>selCopy(),cut:()=>selCut(),paste:()=>selPaste(),canPaste:!!clipSize(),duplicate:()=>selDuplicate(),clear:()=>selClear(),
-  fill:n=>fillEvery(t,s,n,pitch??lastNote(t,s)),key:keyOf});
+  fill:n=>fillEvery(t,s,n,pitch??Drums.forNew(t,s)),key:keyOf});
  /* MM-083: right after Clear, the locks alone */
  const at=items.findIndex(x=>x&&x.id==="delete");items.splice(at+1,0,{id:"clear-step-locks",label:"Clear locks (keep the notes)",key:"",run:()=>selClearLocks()});
  return items}
@@ -6850,32 +6869,44 @@ function dpAt(c,p){const x=(p-Math.floor(p))*c.length,i=Math.floor(x),a=c[i%c.le
 const dpTop=(...cs)=>Math.max(1,...cs.flatMap(c=>c.map(Math.abs)));
 /* BR1, BR2: the steps a wave is left with (measured on the engine: 16-bit units) */
 const dpBits=(v,br)=>{const s=Math.pow(2,br*3/32);return br?(Math.floor(v/s)+.5)*s:v};
+/* a drag up or down on a DigiPRO picture steps through the waves, 7 pixels a wave (ED.x.area, 130-main.js) */
+const WAVE_PX=7;
+function waveDrag(n){const i0=dpWave(n).i,tab=TAB[trk(sndT()).m+"."+n],top=(tab?64:32)-1;return{k:n,drag:d=>{const i=clamp(i0+Math.round(d/WAVE_PX),0,top);if(i!==dpWave(n).i)sset(n,tab?i*2:i)}}}
+/* at the foot: what a drag up or down changes, each with its two arrows; the one being dragged on a shaded half */
+function waveHint(g,W,H,names,c){const on=typeof active!=="undefined"&&active&&active.c===c?active.k:null,w=W/names.length;g.font=SFONT;names.forEach((n,i)=>{const r=i>0,x=r?W-8-g.measureText(n).width-9:8;
+  if(n===on){g.fillStyle=inkA(.1);g.fillRect(i*w,0,w,H)}g.fillStyle=inkA(n===on?1:.55);g.beginPath();g.moveTo(x,H-9);g.lineTo(x+5,H-9);g.lineTo(x+2.5,H-13);g.moveTo(x,H-7);g.lineTo(x+5,H-7);g.lineTo(x+2.5,H-3);g.fill();g.fillText(n,x+9,H-5)})}
 ED.enswave={draw(g,W,H){const ink=cssv("--ink"),m=trk(sndT()).m;grid(g,W,H);
-  if(m==="DPRO-DENS"){const a=dpWave("WAVE"),c=dpCycle(true,a.i),top=c&&dpTop(c);line(g,W,x=>H/2+4-(c?dpAt(c,x/W*2)/top:wfDP(a.i,(x/W*2)%1))*(H/2-24),ink,2);label(g,"wave "+a.t);return}
+  if(m==="DPRO-DENS"){waveHint(g,W,H,["WAVE"]);const a=dpWave("WAVE"),c=dpCycle(true,a.i),top=c&&dpTop(c);line(g,W,x=>H/2+4-(c?dpAt(c,x/W*2)/top:wfDP(a.i,(x/W*2)%1))*(H/2-24),ink,2);label(g,"wave "+a.t);return}
   /* SWAVE-ENS as the engine makes it (fnaMmSwaveEns.h, checked against its sound): a cycle has two steps, one at its start and one at PW,
      and falls evenly between them. WAVE turns the steps from equal (a saw) to opposite (a pulse) */
   const w=sv("WAVE")/256,pw=(.01+sv("PW")*1.96/128)%1,up=.045-.154*w,dn=.045-.027*w,mean=dn*(1-pw)+up-(up+dn)/2,at=p=>up+(p>=pw?dn:0)-(up+dn)*p-mean;railDraw(g,W,H);
   let top=.001;for(let k=0;k<128;k++)top=Math.max(top,Math.abs(at(k/128)));
   const pc=Math.round(pw*100);line(g,W,x=>H/2+4-at((x/W*2)%1)/top*(H/2-24),ink,2);label(g,sv("WAVE")<16?"saw":sv("WAVE")>111?`pulse ${pc}%`:`saw + pulse ${pc}%`)},
- handles(W,H){return trk(sndT()).m==="DPRO-DENS"?[]:[railH(W,H,"SYN","WAVE")]}};
+ handles(W,H){return trk(sndT()).m==="DPRO-DENS"?[]:[railH(W,H,"SYN","WAVE")]},
+ area(W){return trk(sndT()).m==="DPRO-DENS"?{y:waveDrag("WAVE")}:null}};
 /* DPRO-WAVE: two cycles of WAVE (S01-S32); from the start of each cycle to WP plays the next wave instead (shaded), so that
    WP slides from one into the other. DPRO-DDRW: two waves (D01-D64) mixed (MIX), each in BR1's and BR2's steps */
 ED.morph={dd:()=>trk(sndT()).m==="DPRO-DDRW",
- draw(g,W,H){const dd=this.dd(),a=dpWave(dd?"WAV1":"WAVE"),b=dd?dpWave("WAV2"):{i:a.i+1,t:WAVS[a.i+1]||"a 33rd"},ca=dpCycle(dd,a.i),cb=dpCycle(dd,b.i),
+ draw(g,W,H,c){const dd=this.dd(),a=dpWave(dd?"WAV1":"WAVE"),b=dd?dpWave("WAV2"):{i:a.i+1,t:WAVS[a.i+1]||"a 33rd"},ca=dpCycle(dd,a.i),cb=dpCycle(dd,b.i),
    wp=dd?0:sv("WP")/128,mix=sv("MIX")/127,ink=cssv("--ink"),top=ca&&cb?dpTop(ca,cb):0,A=p=>top?dpAt(ca,p)/top:wfDP(a.i,p),B=p=>top?dpAt(cb,p)/top:wfDP(b.i,p),
    bits=(v,n)=>top?dpBits(v*top,sv(n))/top:v;grid(g,W,H);
+  waveHint(g,W,H,dd?["WAV1","WAV2"]:["WAVE"],c);
   if(wp){g.fillStyle=inkA(.14);for(const x of[0,W/2])g.fillRect(x,22,wp*W/2,H-22)}
   line(g,W,x=>{const p=(x/W*2)%1;return H/2+6-clamp(dd?(1-mix)*bits(A(p),"BR1")+mix*bits(B(p),"BR2"):p<wp?B(p):A(p),-1,1)*(H/2-22)},ink,2);label(g,dd?`${a.t} ↔ ${b.t} · mix ${sv("MIX")}`:`${a.t} → ${b.t}${sv("WPM")?" · sweeps":""}`)},
- handles(W,H){return this.dd()?[{x:u7(sv("MIX"))*W,y:38,k:"MIX",drag:x=>sset("MIX",x/W*127)}]:[{x:sv("WP")/128*W/2,y:38,k:"WP",drag:x=>sset("WP",x/(W/2)*128)}]}};
-/* DPRO-BBOX: the drum of the track's first note (none: BD1), from STRT on, as long as PTCH makes it (an octave every 32; the
+ handles(W,H){return this.dd()?[{x:u7(sv("MIX"))*W,y:38,k:"MIX",drag:x=>sset("MIX",x/W*127)}]:[{x:sv("WP")/128*W/2,y:38,k:"WP",drag:x=>sset("WP",x/(W/2)*128)}]},
+ /* the whole picture is one handle: up or down the wave (DPRO-DDRW: of the half it starts in), sideways MIX or WP */
+ whole:true,area(W,H,x){const s=(n,px)=>{const v=sv(n);return{k:n,drag:d=>sset(n,v+d/px*128)}};return this.dd()?{x:s("MIX",W),y:waveDrag(x<W/2?"WAV1":"WAV2")}:{x:s("WP",W/2),y:waveDrag("WAVE")}}};
+/* DPRO-BBOX: the drum that plays, or the one picked (Drums, 94-drums.js), from STRT on, as long as PTCH makes it (an octave every 32; the
    whole width is the drum from its start at PTCH 64). Without the engine's drums (engWaves) a made-up hit */
-ED.drum={note(){const t=trk(sndT());for(const s of t.steps||[])if(s&&!s.off&&s.n&&s.n.length)return s.n[0];return 48},
+ED.drum={note:()=>Drums.note(),
  draw(g,W,H){const ink=cssv("--ink"),n=this.note(),k=((n%24)+24)%24,d=engWaves()?.drums?.[k],s0=sv("STRT")/256,f=Math.pow(2,(sv("PTCH")-64)/32+(Math.floor(n/24)-2)/2);grid(g,W,H);railDraw(g,W,H);g.fillStyle=ink;
   if(d){const top=dpTop(d),N=d.length/2,mid=H/2+4,h=H/2-26;for(let x=0;x<W;x++){const a=Math.floor((s0+x/W*f)*N),b=Math.max(a+1,Math.floor((s0+(x+1)/W*f)*N));if(a>=N)break;let hi=-top,lo=top;for(let i=a;i<b&&i<N;i++){hi=Math.max(hi,d[i*2]);lo=Math.min(lo,d[i*2+1])}
     g.fillRect(x,mid-hi/top*h,1,Math.max(1.5,(hi-lo)/top*h))}}
   else for(let x=0;x<W;x++){const p=x/W+s0,v=Math.exp(-p*6)*Math.sin(p*90*f+Math.sin(p*400)*2);g.fillRect(x,H/2-v*(H/2-24),1,1+Math.abs(v)*2)}
-  label(g,BBOX[48+k]+" · the key picks")},
- handles(W,H){return[railH(W,H,"SYN","STRT")]}};
+  label(g,BBOX[48+k]+" · "+noteName(n))},
+ handles(W,H){return[railH(W,H,"SYN","STRT")]},
+ area(W){const s=sv("STRT"),k=(Drums.note()%24+24)%24;let at=k;return{x:{k:"STRT",drag:d=>sset("STRT",s+d/(W-12)*127)},
+  y:{k:"DRUM",quiet:true,drag:d=>{const n=clamp(k+Math.round(d/WAVE_PX),0,23);if(n!==at){at=n;Drums.pick(48+n)}}}}}};
 /* retrigs: how many (RTRG, 127 = on and on), how far apart (RTIM) */
 ED.rtrg={geo(W){const n=sv("RTRG"),dt=(6+u7(sv("RTIM"))*(W*.3));return{n:n>=127?99:n,dt}},
  draw(g,W,H){const G=this.geo(W),ink=cssv("--ink");grid(g,W,H);railDraw(g,W,H);for(let k=0;k<=G.n;k++){const x=10+k*G.dt;if(x>W-4)break;const h=(H-38)*Math.pow(.86,k);g.fillStyle=ink;g.fillRect(x,H-14-h,3,h)}
@@ -7028,8 +7059,8 @@ const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW 
  sidwave:"The SID's waveform at PW; the modulation (RING, SYNC) and where its second frequency comes from in the title.",
  chord:"The notes one trig plays: C, and PCH2-4 up or down from it: OFF, -12 to +12 semitones, or an interval (2/3 to 3/2, a ring on the nearest key). Lock PCH2-4 per step to change chord.",
  enswave:"The ensemble's wave: WAVE from a saw (0) to a pulse (127, the rail), PW how wide the pulse is. DPRO-DENS: two cycles of its DigiPRO wave.",
- morph:"Two cycles of the wave as it sounds: up to WP (shaded) each cycle plays the next wave, so WP slides from one into the other (DPRO-DDRW: MIX blends WAV1 and WAV2, BR1 and BR2 step them). Drag the dot sideways.",
- drum:"The drum of the track's first note, from STRT on (the rail); PTCH plays it faster or slower. The key picks which of the 24 drums plays.",
+ morph:"Two cycles of the wave as it sounds: drag up or down to choose it.",
+ drum:"The drum: drag up or down to choose one, or click its name above. The dot is STRT, where it starts.",
  rtrg:"The retrigs: RTIM the time between (drag the second hit), RTRG how many (the rail; 127 = on and on).",
  fm:"The carrier after its modulator (dotted): the dot is the modulator's frequency (sideways) and level (up). Feedback roughens it.",
  vowel:"The vowel map: VOC1 across, VOC2 up, with the vowels of the manual's tutorial. Drag the dot.",
@@ -7051,8 +7082,16 @@ const SND_TIP={uni:"The base saw (middle) and the unison pair either side: UNIW 
  delay:"The repeats over one bar: DTIM apart (in 256ths: 64 = a beat), DSND how loud (below 0 keeps stereo, above ping-pongs), DFB how much each keeps.",
  dflt:"The repeats' band: DBAS the low edge, DWID up to the high edge. Drag the edges.",
  lfo:"The LFO across the pattern (two bars at least), as the trig mode makes it and as this track's locks on TRIG, WAVE, MULT, SPD, INTL and DPTH change it: a lock holds for its own step (shaded; the tick is taller). The ticks are this track's LFO trigs. Drag its name (LFO 1, 2 or 3) onto any value to route it there."};
+/* where one kind of picture stands for different knobs, each machine has its own words */
+const SND_TIP_OF={"DPRO-WAVE morph":"The wave: drag up or down to choose it, sideways for WP. Up to WP (shaded) each cycle plays the next wave.",
+ "DPRO-DDRW morph":"Two waves, mixed: drag up or down on the left half for WAV1, on the right half for WAV2. Sideways: MIX.",
+ "DPRO-DENS enswave":"The wave: drag up or down to choose it.",
+ "SWAVE-ENS enswave":"The ensemble's wave: WAVE from a saw (0) to a pulse (127, the rail), PW how wide the pulse is.",
+ "SID-6581 pulse":"The pulse: PW is its width, a square at 0 and 127, closed at 64. Dashed: how far PWAD sweeps it.",
+ "SWAVE-PULS pulse":"The pulse: PW is its width, a square at 0, a spike at either end. Dashed: how far PWAD sweeps it."};
+const sndTip=ed=>SND_TIP_OF[trk(sndT()).m+" "+ed]||SND_TIP[ed];
 const attrS=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
-const sndPlot=(ed,pg,knobs,extra="")=>`<div class="plot" title="${attrS(SND_TIP[ed]||"Drag the dots.")}"><canvas class="ed" data-ed="${ed}" data-pg="${pg}" data-k="${knobs.join(" ")}" ${extra} aria-label="${attrS(SND_TIP[ed]||"")}"></canvas></div>`;
+const sndPlot=(ed,pg,knobs,extra="")=>`<div class="plot" data-tips="over" title="${attrS(sndTip(ed)||"Drag the dots.")}"><canvas class="ed" data-ed="${ed}" data-pg="${pg}" data-k="${knobs.join(" ")}" ${extra} aria-label="${attrS(sndTip(ed)||"")}"></canvas></div>`;
 /* a group's title: a MUTATE scope chip (its knobs join what R moves), or plain */
 function sgTitle(x){if(x.titleHtml)return x.titleHtml;if(x.mut===false)return x.title;const id=x.pg+":"+x.key;
  return`<button class="mutg" data-mutsg="${id}" aria-pressed="${S.mut.scope.has(id)}" title="Add ${attrS(x.title)} to what Mutate moves">${x.title}</button>`}
@@ -7061,7 +7100,7 @@ const MM_PG_TIP={MIX:"the track, for both its sounds",TEX:"the track, for both i
    or what its knobs do, its boxes; each part is a cell of the row's grid */
 function sgHtml(x,cols,tag,note){const t=sndT();
  const body=x.body||`<div class="ctl" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${x.idx.map((i,k)=>pc(x.pg,i,{t,label:x.labels?.[k]||x.knobs[k]})).join("")}</div>`;
- return`<section class="sg" data-sg="${x.pg}:${x.key}"><header title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}"><h3>${sgTitle(x)}</h3>${tag==="off"?"<span>off</span>":""}${x.pg==="FLT"&&x.key==="filter"&&!isMidiT(t)?keyTrackKey(t):""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
+ return`<section class="sg" data-sg="${x.pg}:${x.key}"><header title="Its knobs are on ${MM_PG_TIP[x.pg]||x.pg}"><h3>${sgTitle(x)}</h3>${tag==="off"?"<span>off</span>":""}${x.pg==="FLT"&&x.key==="filter"&&!isMidiT(t)?keyTrackKey(t):""}${x.ed==="drum"?Drums.keyHtml():""}</header>${x.plot||(note?`<p class="sgnote" title="${attrS(note)}">${note}</p>`:"")}${body}</section>`}
 /* 0.6 wave 9 (B-064): the filter's key tracking, shown where the filter is; the switches stay in Perform › Assign › KEY
    (KIT › ASSIGN › KEY on the machine), where this key leads */
 function keyTrackKey(t){const A=trk(t).assign;return`<button class="keytrk" data-keytrk="${t}" title="The filter follows the note unless switched off: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Click: Perform › Assign › KEY, where they are switched (KIT › ASSIGN › KEY on the machine)" aria-label="Key tracking: HPF ${A.hpf?"on":"off"}, LPF ${A.lpf?"on":"off"}. Opens Perform, Assign, KEY">KEY <i class="led ${A.hpf?"on":""}"></i>HPF <i class="led ${A.lpf?"on":""}"></i>LPF ›</button>`}
@@ -7134,7 +7173,7 @@ function renderSound(){const t=sndT(),tr=trk(t);let rows,head;
 
 /* machine picker (MD Editor pattern) */
 S.keepFx=true;
-function machList(f){return Object.keys(MACH).filter(m=>famKey(m)===f)}
+function machList(f){return Object.keys(MACH).filter(m=>famKey(m)===f&&!(MACH[m].own&&!more()))}
 function openPicker(){const tr=trk(sndT());S.pickFam=famKey(tr.m);drawPicker();
  const pop=$("#machpop"),b=$("#machbtn").getBoundingClientRect();pop.hidden=false;pop.style.top=(b.bottom+scrollY+6)+"px";pop.style.left=Math.max(16,Math.min(b.left+scrollX,innerWidth-pop.offsetWidth-16))+"px";$("#machbtn").setAttribute("aria-expanded","true");pop.querySelector(".mk[aria-pressed=true],.mk:not(:disabled)")?.focus()}
 function closePicker(){const pop=$("#machpop");if(pop.hidden)return;pop.hidden=true;$("#machbtn")?.setAttribute("aria-expanded","false")}
@@ -7198,6 +7237,45 @@ function cordEnd(e){if(!cord)return;if(!cord.on){cord=null;return}document.body.
  /* the captured pointer's click goes to the name: not a click of its own after a drag */msClickEaten=true;setTimeout(()=>{msClickEaten=false},0);
  const el=document.elementFromPoint(e.clientX,e.clientY)?.closest(".pc.droptarget");$("#cordsvg").innerHTML="";$$(".droptarget,.dropok").forEach(p=>p.classList.remove("droptarget","dropok"));
  if(el){editTrack(sndT(),()=>{const v=V(cord.l);v[0]=LPAGES.indexOf(el.dataset.g);v[1]=+el.dataset.n;if(!v[7])v[7]=32});toast(`LFO ${cord.l[2]} → ${el.dataset.g} ${pname(sndT(),el.dataset.g+"."+el.dataset.n)} (PAGE and DEST set).`);cord=null;render();return}cord=null}
+
+/* ---- 94-drums.js ---- */
+/* ===== DPRO-BBOX: which of its 24 drums =====
+   The note picks the drum (C-3 = BD1, 24 of them; an octave or two away they play slower or faster), here and in a Monomachine, and
+   nothing of it is stored but the notes. The page keeps, per track and only while it is open:
+     heard    the drum the pattern played last (stepShown: the step's first note, with the track's and the pattern's transpose;
+              an arpeggio's own notes and a scale's corrections are not followed)
+     picked   the drum the person chose last: by name, by a drag on the picture, with a key or a MIDI keyboard
+   note()     what the picture shows: while the pattern plays the one heard, else the one picked, else the pattern's first
+   forNew()   the note of a new step: the one picked, else the note before it as on every machine */
+const Drums=(()=>{const heard=new Map(),picked=new Map();let pop=null,midi=new Set();
+ const is=t=>!isMidiT(t)&&trk(t)?.m==="DPRO-BBOX",drum=n=>((n%24)+24)%24,name=n=>BBOX[48+drum(n)];
+ function first(t){for(const s of trk(t).steps||[])if(s&&!s.off&&s.n&&s.n.length)return s.n[0]}
+ function note(t=ownerT(sndT())){return(S.playing?heard.get(t):null)??picked.get(t)??heard.get(t)??first(t)??48}
+ function show(){if(S.ws!=="sound"||!is(sndT())){close();return}const n=note();$$('canvas[data-ed="drum"]').forEach(drawEd);
+  const k=$("[data-drumkey] b");if(k)k.textContent=name(n);pop?.querySelectorAll("[data-drum]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.drum===drum(n)))}
+ function step(){const t=ownerT(sndT());if(S.ws!=="sound"||!is(sndT())||isMidiT(S.sel))return;const st=trk(t).steps[S.step];if(!st||st.off||!st.a||!audible(t))return;
+  const tr=trk(t).tr,by=tr?tr.TRACK-64+(tr.SCALE===1?0:S.patTrn-64):0,n=(st.n?st.n[0]:lastNote(t,S.step))+by,was=heard.get(t);heard.set(t,n);if(was!==n)show()}
+ function played(t,n){t=ownerT(t);if(!is(t)&&!(isMidiT(t)||!trk(secondT(t))?false:is(secondT(t))))return;picked.set(t,n);heard.set(t,n);show()}
+ /* a MIDI keyboard's notes: the newest one of the selected track */
+ function held(notes){const now=new Set(notes||[]);for(const n of now)if(!midi.has(n)&&!isMidiT(S.sel))played(S.sel,n);midi=now}
+ let off=null;
+ function pick(n,quiet){const t=ownerT(sndT());if(quiet||S.rec){picked.set(t,n);heard.set(t,n);show();if(quiet)return}off?.();keyNote(t,n,KB.vel);const id=setTimeout(()=>off?.(),350);off=()=>{clearTimeout(id);off=null;keyNote(t,n,0)}}
+ const forNew=(t,s)=>is(t)&&picked.has(t)?picked.get(t):lastNote(t,s);
+ const keyHtml=()=>`<button class="keytrk drumkey" data-drumkey aria-haspopup="dialog" aria-expanded="false" title="The drum: click to choose one of the 24 by name"><b>${name(note())}</b><svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>`;
+ function close(focus){if(!pop)return;pop.remove();pop=null;const k=$("[data-drumkey]");k?.setAttribute("aria-expanded","false");if(focus)k?.focus()}
+ function open(){close();const k=$("[data-drumkey]");if(!k)return;const r=k.getBoundingClientRect(),now=drum(note());pop=document.createElement("div");pop.className="drumpop";pop.setAttribute("role","dialog");pop.setAttribute("aria-label","Drums of DPRO-BBOX");
+  pop.innerHTML=Object.entries(BBOX).map(([n,w])=>`<button data-drum="${n-48}" aria-pressed="${n-48===now}" aria-label="${w}, key ${noteName(+n)}"><b>${w}</b><small>${noteName(+n)}</small></button>`).join("");document.body.appendChild(pop);
+  /* beside the picture, so that it stays in sight */
+  const sg=$('canvas[data-ed="drum"]').getBoundingClientRect();pop.style.left=Math.max(8,Math.min(sg.right+6,innerWidth-pop.offsetWidth-8))+"px";pop.style.top=Math.min(r.bottom+6,innerHeight-pop.offsetHeight-8)+"px";k.setAttribute("aria-expanded","true");pop.querySelector("[aria-pressed=true]")?.focus({preventScroll:true})}
+ document.addEventListener("pointerdown",e=>{if(pop&&!pop.contains(e.target)&&!e.target.closest?.("[data-drumkey]"))close()},true);
+ document.addEventListener("click",e=>{const d=e.target.closest?.("[data-drum]");if(d){pick(48+ +d.dataset.drum);return}if(e.target.closest?.("[data-drumkey]"))pop?close(true):open()});
+ document.addEventListener("keydown",e=>{if(!pop)return;if(e.key==="Escape"){e.stopPropagation();e.preventDefault();close(true);return}
+  const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-6,ArrowDown:6}[e.key],b=document.activeElement?.closest?.("[data-drum]");if(!d||!b)return;e.preventDefault();e.stopPropagation();pop.querySelector(`[data-drum="${clamp(+b.dataset.drum+d,0,23)}"]`)?.focus()},true);
+ /* the step menu's Drum: the selected steps' notes of the DPRO-BBOX tracks become that drum */
+ function menu(x){const ts=selT(x).filter(is);if(!ts.length)return[];const on=ts.flatMap(t=>trk(t).steps.slice(x.from,x.to)).filter(s=>s&&!s.off&&s.n);
+  return[{id:"step-drum",label:"Drum",items:Object.entries(BBOX).map(([n,w])=>({id:"step-drum-"+n,label:w,key:noteName(+n),checked:on.length>0&&on.every(s=>s.n[0]===+n),enabled:on.length>0,
+   run:()=>{for(const t of ts)picked.set(t,+n);selSteps(x,(t,tr)=>{if(is(t))for(let s=x.from;s<x.to;s++){const st=tr.steps[s];if(st&&!st.off&&st.n)st.n=[+n,...st.n.slice(1).filter(c=>c!==+n)]}})}}))}]}
+ return{is,name,note,step,show,played,held,pick,forNew,keyHtml,menu,close}})();
 
 /* ---- 92-presets.js ---- */
 /* ===== Presets: the instruments of our own engine, by group (catalogue.sounds of the kinds below, native/mdNative/nativePresets.cpp) =====
@@ -7280,7 +7358,9 @@ const Presets=(()=>{
   OVER_TIP={"MIX.5":"Chorus: slow and wide in the sides","MIX.6":"Reverb: how much goes to the plate reverb","TEX.1":TEX_TIP["TEX.1"].replace("KIND","TYPE"),"TEX.3":"Every: how long one breath takes","TEX.5":TEX_TIP["TEX.5"].replace("WEAR: old tape","Tape: an old one"),"MIX.2":"Drift: how far BLEND wanders between A and B by itself","MIX.3":"Every: how long one wander of BLEND takes"};
  /* the same words for Undo; BLEND is the bar's */
  const word=(g,i)=>g==="MIX"&&i===1?"Blend":OVER.find(([id])=>id===g+"."+i)?.[1];
- function railHtml(){if(S.ws!=="sound"||!there()||isMidiT(S.sel))return"";const b=secondT(ownerT(S.sel));
+ /* off in the settings (EXTRA EFFECTS) while this kit or pattern has some of it: said in the same place, and the way back */
+ function offHtml(){const used=ExtraFx.used(S.caps);return used?`<section class="railfx railoff" aria-label="Extra effects are off"><header><h3>Extra effects off</h3></header><p>In use here: ${attrS(used)}. Not heard now, but kept.</p><button class="akey" data-extras title="${ExtraFx.about}">Turn on</button></section>`:""}
+ function railHtml(){if(S.ws!=="sound")return"";if(!more())return offHtml();if(!there()||isMidiT(S.sel))return"";const b=secondT(ownerT(S.sel));
   return`<section class="railfx" data-tips="beside" aria-label="For both sounds of the track"><header><h3>A + B</h3><button class="akey aicon" data-overdice title="Roll all of these but VOICES: another noise, drive, chorus, reverb, breathing, tape and drift each time" aria-label="Roll all of these but the voices">${rowIcon("dice")}</button></header>${OVER.map(([id,w])=>{const[g,i]=id.split(".");return pc(g,+i,{t:b,label:w,extra:`title="${attrS(OVER_TIP[id]||TEX_TIP[id])}"`})}).join("")}</section>`}
  /* from, to: where a roll stays musical */
  const ROLL={"MIX.4":[0,60],"MIX.5":[20,110],"MIX.6":[20,100],"TEX.0":[8,64],"TEX.1":[0,127],"TEX.2":[10,80],"TEX.3":[20,75],"TEX.4":[10,80],"TEX.5":[5,60],"MIX.2":[0,60],"MIX.3":[10,64]};
@@ -7340,6 +7420,7 @@ const Presets=(()=>{
   if(list("user").some(s=>s.name===v)||(HOST.sounds?.()||[]).some(s=>s.name===v)){toast("There is a sound with this name.");render();return}
   kept.fav=kept.fav.map(n=>n===u.name?v:n);u.name=v;if(on)on.name=v;keep();render()}
  document.addEventListener("click",e=>{
+  if(e.target.closest?.("[data-extras]")){if(HOST.extras)HOST.extras(true);return}
   if(e.target.closest?.("[data-overdice]")){rollOver();return}
   if(e.target.closest?.("[data-soundpick]")&&there()){open();return}
   if(moreOn&&!e.target.closest?.(".sndmore")&&document.contains(e.target))showMore(false);
@@ -7391,7 +7472,7 @@ function outOf(b){if(S.routing==="6xMONO")return"not sent out";if(b==="AB")retur
    sample over 0 dBFS). -60 dB at the left end, 0 dBFS at the right. Decay is the page's: 30 dB a second, the bars fall
    on their own between messages. An output the host did not enable is dimmed. The LCD's ink only. */
 const MX0=1052,MXW=90,MFLOOR=-60,MFALL=0.03,MHOLD=1500,MCLIP=4000,MQ=-96;
-const MIXM={want:false,raf:0,els:null,drawn:"",pairs:BUSES.map(()=>({on:false,clipAt:-1e9,ch:[0,1].map(()=>({pk:MQ,rm:MQ,hv:MQ,ht:-1e9,t:0}))}))};
+const MIXM={want:false,raf:0,els:null,drawn:"",at:0,pairs:BUSES.map(()=>({on:false,clipAt:-1e9,ch:[0,1].map(()=>({pk:MQ,rm:MQ,hv:MQ,ht:-1e9,t:0}))}))};
 const mdecay=(v,t0,now)=>Math.max(MQ,v-MFALL*Math.max(0,now-t0));
 const mholdAt=(c,now)=>now-c.ht<MHOLD?c.hv:mdecay(c.hv,c.ht+MHOLD,now);
 const mpos=db=>Math.max(0,Math.min(1,(db-MFLOOR)/-MFLOOR));
@@ -7402,20 +7483,23 @@ function mixFeed(m,now){(m.pairs||[]).slice(0,3).forEach((q,k)=>{const P=MIXM.pa
   c.pk=Math.max(fp,pk);c.rm=Math.max(fr,rm);c.t=now})})}
 /* what is drawn for pair k, channel i at time now: bar ends as fractions of the meter */
 function mixShown(k,i,now){const P=MIXM.pairs[k],c=P.ch[i];return{pk:mpos(mdecay(c.pk,c.t,now)),rm:mpos(mdecay(c.rm,c.t,now)),hd:mpos(mholdAt(c,now)),clip:now-P.clipAt<MCLIP,on:P.on}}
-function meterSvg(k,y){const nm=["A/B","C/D","E/F"][k],bar=(i,yy)=>`<rect class="mbg" x="${MX0}" y="${yy}" width="${MXW}" height="3.5"/><rect class="mpk" data-mp="${k}.${i}" x="${MX0}" y="${yy}" width="0" height="3.5"/><rect class="mrm" data-mr="${k}.${i}" x="${MX0}" y="${yy}" width="0" height="3.5"/><rect class="mhd" data-mh="${k}.${i}" x="${MX0}" y="${yy}" width="1.5" height="3.5"/>`;
+function meterSvg(k,y){const nm=["A/B","C/D","E/F"][k],bar=(i,yy)=>`<rect class="mbg" x="${MX0}" y="${yy}" width="${MXW}" height="3.5"/><rect class="mpk" data-mp="${k}.${i}" x="${MX0}" y="${yy}" width="${MXW}" height="3.5" style="transform:scaleX(0)"/><rect class="mrm" data-mr="${k}.${i}" x="${MX0}" y="${yy}" width="${MXW}" height="3.5" style="transform:scaleX(0)"/><rect class="mhd" data-mh="${k}.${i}" x="${MX0}" y="${yy}" width="1.5" height="3.5"/>`;
  return`<g class="mtr" data-mt="${k}"><title>${nm} meter: RMS (solid), peak (pale) and the peak hold, in dBFS from -60 to 0, left over right. Measured on the output, after the volume.</title><rect class="mgnd" x="${MX0-10}" y="${y+4}" width="${MXW+12}" height="9"/>${bar(0,y+4.5)}${bar(1,y+9)}<rect class="mclip" data-mc="${k}" x="${MX0-8}" y="${y+4.5}" width="4.5" height="8"/></g>`}
 function mixMeterEls(){const E=MIXM.els;if(E&&E.root.isConnected)return E;const root=document.querySelector("svg.route");if(!root)return MIXM.els=null;
  const one=a=>{const o={};root.querySelectorAll(`[${a}]`).forEach(e=>{o[e.getAttribute(a)]=e});return o};
  return MIXM.els={root,pk:one("data-mp"),rm:one("data-mr"),hd:one("data-mh"),clip:one("data-mc"),grp:one("data-mt")}}
-function mixMeterPaint(now,force){const E=mixMeterEls();if(!E)return;if(force)MIXM.drawn="";let key="";
+/* the bars move by a transform on a layer of their own (20-mm.css): a width laid the whole picture out anew each time */
+const mto=(e,t)=>{if(e&&e.style.transform!==t)e.style.transform=t};
+function mixMeterPaint(now,force){const E=mixMeterEls();if(!E)return;MIXM.at=now;if(force)MIXM.drawn="";let key="";
  BUSES.forEach((b,k)=>{const sh=[0,1].map(i=>mixShown(k,i,now));key+=sh.map(x=>[x.pk,x.rm,x.hd,x.clip,x.on].map(v=>typeof v==="number"?Math.round(v*MXW):+v).join(",")).join(";")+"|"});
  if(key===MIXM.drawn)return;MIXM.drawn=key;
  BUSES.forEach((b,k)=>{const P=MIXM.pairs[k];E.grp[k]?.classList.toggle("off",!P.on);
   [0,1].forEach(i=>{const x=mixShown(k,i,now),id=k+"."+i;
-   E.pk[id]?.setAttribute("width",(x.pk*MXW).toFixed(1));E.rm[id]?.setAttribute("width",(x.rm*MXW).toFixed(1));
-   E.hd[id]?.setAttribute("x",(MX0+Math.max(0,x.hd*MXW-1.5)).toFixed(1));E.hd[id]?.setAttribute("opacity",x.hd>0?"1":"0")});
+   mto(E.pk[id],`scaleX(${x.pk.toFixed(3)})`);mto(E.rm[id],`scaleX(${x.rm.toFixed(3)})`);
+   mto(E.hd[id],`translateX(${Math.max(0,x.hd*MXW-1.5).toFixed(1)}px)`);E.hd[id]?.setAttribute("opacity",x.hd>0?"1":"0")});
   E.clip[k]?.classList.toggle("on",mixShown(k,0,now).clip)})}
-function mixMeterFrame(){MIXM.raf=0;if(!MIXM.want)return;mixMeterPaint(performance.now());MIXM.raf=requestAnimationFrame(mixMeterFrame)}
+/* between messages the bars fall on their own, as often as messages come: on every frame they kept a slow computer busy */
+function mixMeterFrame(){MIXM.raf=0;if(!MIXM.want)return;if(performance.now()-MIXM.at>=40)mixMeterPaint(performance.now());MIXM.raf=requestAnimationFrame(mixMeterFrame)}
 /* the host's message: into the state, drawn at once when this page is shown; a message while it is not (a restarted page,
    a host that did not hear the page leave) is answered with off */
 function mixLevels(m){if(!MIXM.want){if(HOST.mixMeters)HOST.mixMeters(false);return}mixFeed(m,performance.now());mixMeterPaint(performance.now());DeskVolume.trackLevels(m.tracks)}
@@ -7633,10 +7717,10 @@ function paintKb(){$$("canvas.roll[data-big]").forEach(drawEd);$$(".kb [data-key
 function kbFollowOct(n,cur){const lo=12*(cur+1);if(n>=lo&&n<=Math.min(lo+47,KB_HI))return cur;return clamp(Math.floor(n/12)-2,KBOCT[0],KBOCT[1])}
 const kbAnyHeld=()=>KBLIT.mouse!=null||GRID.held.size>0||KB.held.size>0||KBLIT.midi.size>0;
 function kbFollow(n){if(!S.kbFollow)return false;const o=kbFollowOct(n,S.kbOct);if(o===S.kbOct)return false;S.kbOct=o;if(S.ws==="perform")render();return true}
-function setMidiHeld(notes){const was=kbAnyHeld();KBLIT.midi=new Set(notes||[]);if(!was&&KBLIT.midi.size)kbFollow(Math.min(...KBLIT.midi));paintKb()}
+function setMidiHeld(notes){Drums.held(notes);const was=kbAnyHeld();KBLIT.midi=new Set(notes||[]);if(!was&&KBLIT.midi.size)kbFollow(Math.min(...KBLIT.midi));paintKb()}
 /* a key shown held by the mouse (null: none) and the keyboard's info line (null: unchanged) */
 function setKeyDown(n,info){KBLIT.mouse=n;paintKb();const el=$("#kbinfo");if(el&&info!=null)el.textContent=info}
-function playKey(n){if(HOST.playKey)return HOST.playKey(n);setKeyDown(n,null);let ts=[],msg="";
+function playKey(n){if(S.mode==="normal")Drums.played(asgT(),n);if(HOST.playKey)return HOST.playKey(n);setKeyDown(n,null);let ts=[],msg="";
  if(S.mode==="normal"||S.mode==="poly"){const t=asgT();ts=[t];msg=`${S.mode==="poly"?"POLY ":""}${tLabel(t)} ${noteName(n)}`}
  else if(S.mode==="multi"){const m=S.multi.mode;if(m===0){ts=synthT();msg=`All tracks ${noteName(n)}`}else if(m===1){const up=n>=S.multi.splitKey,a=S.multi.splitTrack-1;ts=synthT().filter(i=>up===(i>=a));msg=`${up?"Upper":"Lower"} zone ${noteName(n)}`}
   else{S.mtTrn=n-60;msg=`${m===2?"Restart":"Transpose"} pattern ${S.mtTrn>=0?"+":""}${S.mtTrn}${S.multi.timing?" at the next "+TIMS[S.multi.timing]:""}`;if(!S.playing)togglePlay();else if(m===2){S.step=-1}ts=synthT()}}
@@ -7810,15 +7894,18 @@ function setLearn(doc){const prev=S.ctl.doc;S.ctl.doc=doc;const ms=doc.mappings|
  if(typeof GP!=="undefined"&&GP.open&&typeof drawGlobal==="function")drawGlobal();
  if(S.ws==="control")render();else syncControls()}
 const ALLT=()=>rowsT();
+/* the App LFOs and Random: not with EXTRA EFFECTS off; the ones this project has are kept, and said */
+function appKeys(){if(ExtraFx.on(S.caps))return`<div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div>`;
+ const n=S.ctl.sources.filter(x=>x.kind!=="cc").length;return n?`<div class="note" data-extrasoff>${n===1?"1 App LFO or Random is":n+" App LFOs and Randoms are"} kept and not heard: extra effects are off in the engine menu.</div>`:""}
 function targetOpts(t){return pagesOf(t).flatMap(pg=>pnames(t,pg).map((n,i)=>n?opt(pg+"."+i,pg+" "+n,""):"")).join("")}
 /* the values a CC row can take: only what the plug-in's learn takes (limits), the level last */
 function learnOpts(t){if(t>=learnTracks())return"";const o=[];PAGES.forEach((pg,p)=>pnames(t,pg).forEach((n,i)=>{if(n&&canLearn(t,p,i))o.push(opt(pg+"."+i,pg+" "+n,""))}));if(canLearn(t,LEVELPG,0))o.push(opt("LVL.0","LEVEL",""));return o.join("")}
 const clampT=t=>t<learnTracks()?t:0;
 function renderControl(){const C=S.ctl,rows=ccRows();
  const isCc=rows.some(r=>r.id===C.sel);
- if(!isCc&&!C.sources.some(x=>x.id===C.sel&&x.kind!=="cc"))C.sel=rows[0].id;
+ if(!isCc&&!(ExtraFx.on(S.caps)&&C.sources.some(x=>x.id===C.sel&&x.kind!=="cc")))C.sel=rows[0].id;
  const selRow=rows.find(r=>r.id===C.sel),sel=selRow?{...selRow,kind:"cc"}:srcById(C.sel);
- const cs=rows.map(r=>({...r,kind:"cc",val:srcById(r.id).val})),srcs=[...cs,...C.sources.filter(x=>x.kind!=="cc")];
+ const cs=rows.map(r=>({...r,kind:"cc",val:srcById(r.id).val})),apps=ExtraFx.on(S.caps)?C.sources.filter(x=>x.kind!=="cc"):[],srcs=[...cs,...apps];
  const mx=`<div class="mx${more()?" sixteen":""}"><span></span>${ALLT().map(i=>`<span class="mxh" title="${trk(i).name}"><b>${tLabel(i)}</b><small>${!isMidiT(i)?shortM(trk(i).m):"CH"+String(trk(i).ch).padStart(2,"0")}</small></span>`).join("")}<span class="mxh" title="Values that belong to no track: the tempo, the master tune, the multi envelope, the pattern's swing"><b>FX</b><small>GLOBAL</small></span>
   ${srcs.map(sr=>{const cc=sr.kind==="cc",ms=cc?mapsOf(sr.id):[];return`<button class="srch ${sr.id===C.sel?"sel":""} k-${sr.kind}" data-src="${sr.id}" style="--f:${sr.val/127*100}%"${HOST.notes?` title="${cc?HOST.notes.ccSource:HOST.notes.appSource}"`:""}><span class="sk">${cc?(sr.note?"NOTE ":"CC ")+sr.cc:"APP"}</span><b>${sr.label}</b><span class="sv mono">${sr.val}</span></button>
    ${[...ALLT(),"g"].map(i=>{const sl=sr.id===C.sel&&C.selT===i?"sel":"";
@@ -7840,7 +7927,7 @@ function renderControl(){const C=S.ctl,rows=ccRows();
   ${full?`<div class="note" data-learnnote="full">${limitMax()} mappings at most: remove one to add another.</div>`:""}
   <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${sel.note?"":ALLT().filter(i=>i<learnTracks()).map(i=>opt(i,tLabel(i)+" · "+trk(i).m,addG?-1:addT)).join("")}${opt("g","Global values (tempo, tune, transpose, arp, assign, MIDI tracks, keys)",addG?"g":-1)}</select>
    <select id="lp" aria-label="Target value">${addG?globalOptions(sel.note):learnOpts(addT)}</select><button class="cream" id="laddl"${full?" disabled":""}>Add target</button></div>
-  <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div></section>`;
+  ${appKeys()}</section>`;
  }else{
  const links=C.links.map((l,li)=>({l,li})).filter(o=>o.l.src===sel.id&&(C.selT==null||o.l.t===C.selT));
  const appParams=sel.kind==="lfo"?`<div class="irow"><span class="ilab">Shape</span><div class="shapes">${[0,2,4,6,8,10].map(i=>`<button data-srcshape="${i}" aria-pressed="${sel.SHAPE===i}" title="${LWAVE[i]}">${shapeIcon(i)}</button>`).join("")}</div></div>
@@ -7858,7 +7945,7 @@ function renderControl(){const C=S.ctl,rows=ccRows();
    <button class="ptog ${l.inv?"on":""}" data-linv="${li}"><i class="led"></i>Inv</button><button class="iconkey" data-ldel="${li}" aria-label="Remove target" title="Remove">×</button></div>`).join("")||`<div class="note">No targets yet. Add one below.</div>`}</div>
   <div class="irow addrow"><span class="ilab">Add</span><select id="lt" aria-label="Target track">${ALLT().map(i=>opt(i,tLabel(i)+" · "+(!isMidiT(i)?trk(i).m:"MIDI CH"+trk(i).ch),C.addT)).join("")}</select>
    <select id="lp" aria-label="Target value">${targetOpts(C.addT)}</select><button class="cream" id="laddl">Add target</button></div>
-  <div class="irow"><span class="ilab"></span><button data-addsrc="lfo">+ App LFO</button><button data-addsrc="rnd">+ Random</button></div></section>`}
+  ${appKeys()}</section>`}
  $("#main").innerHTML=`<div class="ctlui"><section class="card"><header><h3>Mapping matrix</h3><span>rows = sources · columns = tracks · drag a knob row to turn it</span></header>${mx}</section>${insp}</div>`;
  syncControls()}
 let knobDrag=null;
@@ -9017,7 +9104,7 @@ onMain("pointerdown",e=>{
  const h=e.button===0&&e.target.closest(".lfohandle");if(h){cordStart(e,h);return}
  const pk=e.button===0&&e.target.closest('canvas[data-ed="dktrn"]');if(pk){trnDown(pk,e);e.preventDefault();return}
  const roll=e.target.closest("canvas.roll");if(roll){roll.setPointerCapture(e.pointerId);rollDown(roll,e);e.preventDefault();return}
- const c=e.target.closest("canvas.ed");if(c){const hh=nearest(c,e);if(!hh)return;active={c,k:hh.k,all:e.altKey&&!isMidiT(S.sel)&&!isSecondT(sndT())};if(active.all)allTip();c.setPointerCapture(e.pointerId);e.preventDefault();redraw();return}
+ const c=e.target.closest("canvas.ed");if(c){const ed=ED[c.dataset.ed],r=c.getBoundingClientRect(),hh=ed.whole?null:nearest(c,e),area=hh?null:ed.area?.(r.width,r.height,e.clientX-r.left);if(!hh&&!area||e.button>0)return;active={c,k:hh?.k,area,x:e.clientX,y:e.clientY,all:e.altKey&&!isMidiT(S.sel)&&!isSecondT(sndT())};if(active.all)allTip();c.setPointerCapture(e.pointerId);e.preventDefault();redraw();return}
  const el=e.target.closest(".pc[data-g],.fader[data-g]");if(el&&ValueEdit.isOpenClick(e)){e.preventDefault();ValueEdit.open(el,ValueBox);return}
  if(el){const t=el.dataset.t!=null?+el.dataset.t:S.sel;drag={el,x:e.clientX,y:e.clientY,v:getV(el),vert:el.classList.contains("fader")&&(el.querySelector(".tr")?.getBoundingClientRect().height||150),hz:el.classList.contains("hz")&&el.getBoundingClientRect().width,mx:maxOf(ref(el)[2]),all:e.altKey&&!isMidiT(t)&&!isSecondT(t)&&PAGES.includes(el.dataset.g)};if(drag.all)allTip();el.setPointerCapture(e.pointerId);el.classList.add("act");e.preventDefault();return}
  if(laneDown(e))return;
@@ -9029,7 +9116,7 @@ onMain("pointermove",e=>{
  if(e.buttons===0&&e.pointerType==="mouse"&&dragging()){endDrag(e);return}
  if(cord){cordMove(e);return}
  const roll=e.target.closest?.("canvas.roll")||(rollDrag&&$("#roll"));if(roll&&(rollDrag||e.target===roll)){rollMove(roll,e);if(rollDrag)return}
- if(active){const r=active.c.getBoundingClientRect(),hh=ED[active.c.dataset.ed].handles(r.width,r.height,active.c).find(h=>h.k===active.k);if(hh){active.moved=true;const before=active.all?pagesCopy(S.sel):null,was={},menvWas={...S.menv};if(!isMidiT(S.sel))for(const k of new Set([...synthT(),sndT()]))was[k]=pagesCopy(k);hh.drag(clamp(e.clientX-r.left,0,r.width),clamp(e.clientY-r.top,0,r.height));if(before)controlAllFrom(S.sel,before);
+ if(active){const r=active.c.getBoundingClientRect(),hh=active.area?areaDrag(active,e):ED[active.c.dataset.ed].handles(r.width,r.height,active.c).find(h=>h.k===active.k);if(hh){active.moved=!hh.quiet;const before=active.all?pagesCopy(S.sel):null,was={},menvWas={...S.menv};if(!isMidiT(S.sel))for(const k of new Set([...synthT(),sndT()]))was[k]=pagesCopy(k);hh.drag(clamp(e.clientX-r.left,0,r.width),clamp(e.clientY-r.top,0,r.height));if(before)controlAllFrom(S.sel,before);
   /* a screen's handle moves kit values: their param intents; MULTI ENV's its own */
   if(!editParams(was))editMenv(menvWas);else lfoFollowDrag(was);syncControls();redraw()}return}
  if(drag){const fine=e.shiftKey?.25:1,scale=drag.mx<16?drag.mx/127*1.6:1;/* a horizontal bar (the Mix PAN): its width is the whole range */
@@ -9039,9 +9126,13 @@ onMain("pointermove",e=>{
  if(joyDrag){if(joyDrag==="reg")jxRegMove(e);else joyAt(e);return}
  if(splitDrag){const kb=$("#kb").getBoundingClientRect(),[lo,hi]=kbRange(),whites=[];for(let n=lo;n<=hi;n++)if(!isBlack(n))whites.push(n);const i=clamp(Math.round((e.clientX-kb.left)/kb.width*KB_WHITE_COUNT),1,whites.length-1);if(S.multi.splitKey!==whites[i]){S.multi.splitKey=whites[i];$("#kb").innerHTML=renderKb();$("#splitm").setPointerCapture?.(e.pointerId)}return}
  if(kbDown){const k=document.elementFromPoint(e.clientX,e.clientY)?.closest(".kb [data-key]");if(k&&KBLIT.mouse!==+k.dataset.key)playKey(+k.dataset.key);return}
- const c=e.target.closest?.("canvas.ed");if(c)c.style.cursor=ED[c.dataset.ed]?.cursor?.(c,e)||(nearest(c,e)?"grab":"default");
+ const c=e.target.closest?.("canvas.ed");if(c)c.style.cursor=ED[c.dataset.ed]?.cursor?.(c,e)||(ED[c.dataset.ed]?.whole?"move":nearest(c,e)?"grab":ED[c.dataset.ed]?.area?.(1,1,0)?"ns-resize":"default");
  /* the kit line is grabbed with a vertical arrow */
  const ln=$("#lane");if(ln)ln.classList.toggle("kithot",!e.altKey&&!e.shiftKey&&!!kitHit(e))});
+/* a drag anywhere on a screen (ED.x.area: {x, y}, each {k, drag(pixels)}): its first 5 pixels say whether it goes sideways or up and
+   down, and it stays with that one, so that no drag changes both */
+function areaDrag(a,e){const dx=e.clientX-a.x,dy=a.y-e.clientY;if(!a.axis){if(Math.max(Math.abs(dx),Math.abs(dy))<5)return null;const k=Math.abs(dx)>Math.abs(dy)?"x":"y";if(!a.area[k])return null;a.axis=k;a.k=a.area[k].k}
+ const d=a.axis==="x"?dx:dy;return{quiet:a.area[a.axis].quiet,drag:()=>a.area[a.axis].drag(d-Math.sign(d)*4)}}
 function allTip(){if(S.allTold)return;S.allTold=1;toast("Control All: this value moves on every synth track by the same amount (MIDI tracks stay).")}
 function endDrag(e){trnUp();if(cord){cordEnd(e);return}if(rollDrag)rollUp();const moved=active?.moved||drag?.moved;if(active){active=null;redraw()}if(drag){drag.el.classList.remove("act");drag=null}if(moved)hearChange();endLaneDraw();
  if(kbDown&&HOST.keyUp)HOST.keyUp();
@@ -9173,6 +9264,7 @@ document.addEventListener("change",e=>{if(["kgroot","kgscale"].includes(e.target
  if(id==="romfile"){checkRom(e.target.files[0]);return}
  if(id==="engsel"){if(v==="global"){e.target.value=S.engine;openGlobal();return}if(v==="audio"){e.target.value=S.engine;openAudio();return}if(v==="rom"){e.target.value=S.engine;if(HOST.romManage)HOST.romManage();else firstRun();return}
   if(v==="import"||v==="export"||v==="reset"||v.startsWith("file-")){e.target.value=S.engine;if(!Files.menu(v))Syx.menu(v);return}
+  if(v==="extras"){e.target.value=S.engine;if(HOST.extras)HOST.extras(!ExtraFx.on(S.caps));return}
   if(v==="memoryKeep"){e.target.value=S.engine;if(HOST.memory)HOST.memory("keep");return}
   if(v==="plate"){e.target.value=S.engine;{const k=Object.keys(PLATES);setPlate(k[(k.indexOf(S.plate)+1)%k.length])}return}
   if(v==="followPlayed"){e.target.value=S.engine;if(HOST.follow)HOST.follow();return}
@@ -9285,7 +9377,7 @@ function tick(){const prev=S.step;S.step=(S.step+1)%S.len;ctlTick();if(S.step===
    the tempo LED change; no step cell is marked (their glows repainted a column of cells every step), no canvas is
    redrawn (they draw no playhead), and following the playhead to another page rebuilds the sequencer only */
 let stepPage=-1;
-function stepShown(prev){if(S.step===prev)return;MutePads.step();const pp=Math.floor(S.step/16);
+function stepShown(prev){if(S.step===prev)return;MutePads.step();Drums.step();const pp=Math.floor(S.step/16);
  if(pp!==stepPage){stepPage=pp;$$(".pl").forEach(b=>b.classList.toggle("plnow",+b.dataset.plp===pp&&S.playing))}
  if(S.follow&&S.ws==="seq"&&!S.viewAll&&pp!==S.page&&!laneDraw&&!menuOpen()){S.page=pp;followPage()}
  $("#tempoled").classList.toggle("on",S.step%4===0);setPos();queueMicrotask(movePH);
@@ -9335,7 +9427,7 @@ function setPos(){const at=S.playing&&S.step>=0?S.step:S.paused&&S.paused.step>=
 function setStep(step){if(step===S.step)return;const prev=S.step;S.step=step;stepShown(prev)}
 /* B-104: paused, the step the machine holds (the key reaches it a moment after the click): POSITION and CONTINUE's step */
 function setPausedStep(step){if(!S.paused||step<0||S.paused.step===step)return;S.paused.step=step;setPos()}
-function setPlaying(on){if(S.playing===on)return;if(!on)jxStopRandom();S.playing=on;if(on)S.paused=null;if(!on){$$(".pl").forEach(b=>b.classList.remove("plnow"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));S.step=-1}setPos();renderTop();redraw();movePH(false);markSongRow()}
+function setPlaying(on){if(S.playing===on)return;if(!on)jxStopRandom();S.playing=on;Drums.show();if(on)S.paused=null;if(!on){$$(".pl").forEach(b=>b.classList.remove("plnow"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));S.step=-1}setPos();renderTop();redraw();movePH(false);markSongRow()}
 function togglePlay(){if(HOST.togglePlay)return HOST.togglePlay();if(!S.playing&&S.eng&&!engReady())return;S.playing=!S.playing;clearInterval(clock);$$(".pl").forEach(b=>b.classList.remove("plnow"));$("#tempoled").classList.remove("on");$$(".ph").forEach(c=>c.classList.remove("ph"));if(S.playing){S.step=-1;tick();restartClock()}else S.queued=null;setPos();renderTop();redraw();movePH(false)}
 
 /* ===== Render ===== */
@@ -9388,7 +9480,8 @@ function markNa(){
  for(const[kind,attr] of [["pattern","ps"],["kit","ks"]])for(const el of $$(`#libpop .${attr}[data-${attr}]`)){const miss=READING[kind].has(+el.dataset[attr]);
   if(miss!==(el.dataset.na==="1")){if(miss){el.dataset.na="1";el.title=READ_NOTE}else delete el.dataset.na}}}
 let naQueued=false;
-new MutationObserver(()=>{if(!naQueued){naQueued=true;queueMicrotask(()=>{naQueued=false;markNa()})}}).observe(document.body,{childList:true,subtree:true});
+/* new controls only: POSITION and other words that change while it plays bring none */
+new MutationObserver(l=>{if(!naQueued&&l.some(m=>[...m.addedNodes].some(n=>n.nodeType===1))){naQueued=true;queueMicrotask(()=>{naQueued=false;markNa()})}}).observe(document.body,{childList:true,subtree:true});
 DeskCaps.guard({attr:"na",events:["pointerdown","click","change","wheel","keydown","dragstart"],say:t=>toast(t)});
 function disable(cap,why){NA[cap]=why||"";markNa()}
 function setReading(kind,slots){READING[kind]=new Set(slots);markNa()}
@@ -9469,11 +9562,14 @@ function setRecord(mode,at=-1){const was=S.recMode;S.recMode=mode;S.rec=mode==="
 /* an engine state's LCD label: [text, led "on" | "blink" | "off", tooltip] */
 function setEngineLabel(st,label){ENG[st]=label;if(S.eng===st)setEng(st)}
 /* a host's engine map ([{id, label, available, reason}]) in the engine menu, before the menu's own entries */
-function setEngines(list,current){const sel=$("#engsel");if(!sel)return;const own=["audio","global","rom","file-open","file-save","file-save-as","import","export","reset","memoryKeep","followPlayed","autoReceive","plate"];
+function setEngines(list,current){const sel=$("#engsel");if(!sel)return;const own=["audio","global","rom","file-open","file-save","file-save-as","import","export","reset","extras","memoryKeep","followPlayed","autoReceive","plate"];
  for(const o of [...sel.options])if(!own.includes(o.value)&&!list.some(e=>e.id===o.value))o.remove();
  const first=[...sel.options].find(o=>own.includes(o.value))||null;
  for(const e of list){let o=sel.querySelector(`option[value="${e.id}"]`);if(!o){o=document.createElement("option");o.value=e.id}sel.insertBefore(o,first);o.textContent=e.label;o.disabled=!e.available;o.title=e.available?"":e.reason||""}
  if(current){sel.value=current;S.engine=current}}
+/* EXTRA EFFECTS as the machine document says it (capabilities): the menu, and what the Kit and Control pages show */
+function setExtras(caps){const was=JSON.stringify([ExtraFx.on(S.caps),ExtraFx.used(S.caps)]);S.caps=caps;ExtraFx.entry(caps);
+ if(JSON.stringify([ExtraFx.on(caps),ExtraFx.used(caps)])!==was&&(S.ws==="sound"||S.ws==="control"))render()}
 /* I-024: the engine menu's KEEP MEMORY as the host says ({keep, available, saved, note}), only where the host keeps a
    machine memory file (doc/modern-ux/DESIGN-machine-memory.md); RESET MACHINE… offers starting from factory memory (S.mem) */
 function setMemory(m){S.mem=m;const k=document.querySelector('#engsel option[value="memoryKeep"]');if(!k)return;
@@ -9557,7 +9653,7 @@ window.MMView={
  show,startEmpty,setPatternSlot,setKitSlot,setReading,setSolo,setTempo:bpm=>{S.bpm=bpm},
  setInput,setPlaying,setStep,setPausedStep,setSongRow:r=>{S.songRow=r;markSongRow()},
  setSongSteps:n=>{S.songSteps=n;const st=document.getElementById("arrstate");if(st&&st.textContent!==arrState())st.textContent=arrState()},
- setEng,dlgOpen:()=>!$("#dlg").hidden,setEngineLabel,setEngineTip,setEngines,setAudioEntry,setMemory,clearLearnTarget:()=>{S.learnT=null},setMapping,setLearn,setModulation,setCtlSetup,disable,
+ setEng,dlgOpen:()=>!$("#dlg").hidden,setEngineLabel,setEngineTip,setEngines,setAudioEntry,setExtras,setMemory,clearLearnTarget:()=>{S.learnT=null},setMapping,setLearn,setModulation,setCtlSetup,disable,
  setRecord,setRecLock,
  setFollow,setAutoReceive,selectTrack:followSelect,setLcd,setKeyDown,setMidiHeld,setPst,closeFirmwareDialog,bootRom:r=>Boot.rom(r),bootInstalled:o=>Boot.showInstalled(o),syxPreview:m=>Syx.preview(m),syxProgress:m=>Syx.progress(m),syxExported:m=>Syx.exported(m),syxExportInfo:m=>Syx.exportInfo(m),
  /* calls */

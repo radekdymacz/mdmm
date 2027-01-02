@@ -101,6 +101,9 @@ namespace mdJucePlugin
 	bool LearnRouter::publishAndSettle(const LearnTable& _table, const unsigned _timeoutMs) noexcept
 	{
 		publish(_table);
+		// The table's stores are seen before the flag is read, and by a block whose flag was not seen (beginBlock has the
+		// other half): without the two fences both sides could miss each other and a block still take the old table.
+		std::atomic_thread_fence(std::memory_order_seq_cst);
 		// Any block that begins from here on takes the empty table. A block running now ends or is followed by the next.
 		const auto seen = m_blocks.load(std::memory_order_seq_cst);
 		const auto start = std::chrono::steady_clock::now();
@@ -122,6 +125,7 @@ namespace mdJucePlugin
 	{
 		m_inBlock.store(true, std::memory_order_seq_cst);
 		m_blocks.fetch_add(1, std::memory_order_seq_cst);
+		std::atomic_thread_fence(std::memory_order_seq_cst);	// with publishAndSettle's
 		m_audioThread.store(threadKey(), std::memory_order_relaxed);
 		m_haveAudioThread.store(true, std::memory_order_release);
 

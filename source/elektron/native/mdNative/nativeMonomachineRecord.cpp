@@ -54,7 +54,8 @@ namespace mdNative
 			auto& mask = _p.lockMasks[_track][_page];
 			if((mask >> _param) & 1)
 				return row < Pattern::g_lockRows ? static_cast<int>(row) : -1;
-			if(_p.lockRowCount >= Pattern::g_lockRows || row > _p.lockRowCount)
+			ed::mmCountLockRows(_p);
+			if(_p.lockRowCount >= Pattern::g_lockRows)
 				return -1;
 			const auto at = _p.lockRows.begin() + static_cast<std::ptrdiff_t>(row);
 			std::move_backward(at, _p.lockRows.begin() + _p.lockRowCount, _p.lockRows.begin() + _p.lockRowCount + 1);
@@ -295,6 +296,8 @@ namespace mdNative
 	// trig played ahead of its step sounded already: that step stays silent this time.
 	void Monomachine::writeRecorded(const size_t _track)
 	{
+		if(!has(_track))
+			return;
 		const auto& p = m_patterns[m_pattern];
 		const auto start = std::min(m_part.start, Pattern::g_steps - 1);
 		const auto length = std::clamp<size_t>(m_part.length ? m_part.length : p.length, 1, Pattern::g_steps - start);

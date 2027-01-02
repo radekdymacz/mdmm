@@ -10,6 +10,7 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include <optional>
 
 namespace mdJucePlugin
 {
@@ -210,6 +211,7 @@ namespace mdJucePlugin
 		std::map<Address, size_t> m_automationSlotIndices;
 		RealtimeQueue<QueuedAutomationChange,
 			RealtimeAutomationCapacity> m_realtimeAutomationChanges;
+		std::optional<QueuedAutomationChange> m_undeliveredChange;	// taken from the FIFO and not sent yet; the drain's own
 		size_t m_dirtyScanPosition = 0;
 		bool m_minimumBudgetRecoveryTurn = true;
 		std::atomic_flag m_realtimeAutomationDrain = ATOMIC_FLAG_INIT;

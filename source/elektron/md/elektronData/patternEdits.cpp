@@ -363,6 +363,7 @@ namespace elektronData
 
 		void mmPutLock(MmPattern& _p, const size_t _i, const size_t _step, const uint8_t _value)
 		{
+			mmCountLockRows(_p);
 			int row = mmRowOf(_p, _i);
 			if(row < 0)
 			{

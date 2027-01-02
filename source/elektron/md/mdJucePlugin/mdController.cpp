@@ -661,12 +661,14 @@ namespace mdJucePlugin
 			return true;
 		if((!_held && !m_automationReady.load(std::memory_order_acquire))
 			|| getAutomationBaseChannel() == 0x7f)
-			return true;
+		{
+			return false;	// the routing went while this entry was in hand
+		}
 
 		if(_realtime)
 		{
 			if(!transmitRealtimeParameterChange(_queued.change))
-				return false;
+				return false;	// the port's queue is full
 		}
 		else
 		{
@@ -732,13 +734,20 @@ namespace mdJucePlugin
 		while(processed < queueLimit)
 		{
 			QueuedAutomationChange queued;
-			if(!m_realtimeAutomationChanges.tryPop(queued))
+			if(m_undeliveredChange)
+				queued = *m_undeliveredChange;
+			else if(!m_realtimeAutomationChanges.tryPop(queued))
 			{
 				queueEmpty = true;
 				break;
 			}
+			// What can't go now (a full port, the routing gone) stays the first in line: nothing is lost or overtaken.
 			if(!deliverAutomationPublication(queued, _realtime, _held))
+			{
+				m_undeliveredChange = queued;
 				return;
+			}
+			m_undeliveredChange.reset();
 			++processed;
 		}
 

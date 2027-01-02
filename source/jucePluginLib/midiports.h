@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <bitset>
 #include <condition_variable>
 #include <memory>
 #include <mutex>
@@ -67,8 +68,12 @@ namespace pluginLib
 		void push(juce::MidiMessage&& _message);
 		juce::MidiMessage pop();
 		void clear();
+		void noteSent(const juce::MidiMessage& _message);
+		void endNotes();
 
 		std::unique_ptr<MidiOutputSink> m_output;
+		// The notes sounding at the other end (channel * 128 + note). The sender thread's, and setOutput's once that one ended
+		std::bitset<16 * 128> m_sounding;
 		std::array<juce::MidiMessage, Capacity> m_messages;
 		size_t m_read = 0;
 		size_t m_write = 0;
@@ -97,6 +102,7 @@ namespace pluginLib
 		juce::MidiInput* getMidiInput() const;
 
 		bool setMidiOutput(const juce::String& _out);
+		bool setMidiOutputSink(std::unique_ptr<MidiOutputSink> _out) { return m_midiOutput.setOutput(std::move(_out)); }
 		bool setMidiInput(const juce::String& _in);
 
 		juce::String getInputId() const;
@@ -114,6 +120,8 @@ namespace pluginLib
 		}
 
 		bool trySend(const synthLib::SMidiEvent& _message);
+		// SysEx too (it allocates): false when the port's queue takes nothing now. Never waits.
+		bool trySendAny(const synthLib::SMidiEvent& _message) { return m_midiOutput.trySend(toJuceMidiMessage(_message)); }
 
 		void close();
 

@@ -74,9 +74,13 @@ window.Pair = (() => {
 	/* the keyboard is always the front editor's. Both have start-up pictures and questions that take it for their page: the hidden one
 	   is inert, and where a browser lets it through all the same, it goes back. A press in the editor brings it from the tabs: the
 	   editor's own controls hold the browser's way of doing that */
-	const toFront = () => frames[front].contentWindow.focus();
+	const toFront = () => {
+		const f = frames[front]; f.contentWindow.focus();
+		/* Safari, in a site's frame: the window alone does not take it, and the element may have it without the editor in it */
+		if (document.hasFocus() && !(document.activeElement === f && f.contentDocument.hasFocus())) { f.blur(); f.focus(); }
+	};
 	/* a site gives the keyboard to this page as a whole, not to an editor */
-	const mine = () => setTimeout(() => { if (frames[front] && document.hasFocus() && (!document.activeElement || document.activeElement === document.body)) toFront(); });
+	const mine = () => setTimeout(() => { if (frames[front] && document.hasFocus() && (!document.activeElement || document.activeElement === document.body || document.activeElement === frames[front] && !frames[front].contentDocument.hasFocus())) toFront(); });
 	addEventListener("focus", mine);
 	function keyboard(f, i) {
 		const back = () => { if (i !== front && document.activeElement === f) { f.contentDocument.activeElement?.blur(); toFront(); } };
@@ -698,7 +702,7 @@ window.Pair = (() => {
 	}
 
 	/* the project file that is open, one for both editors (page/mdmmWeb.js) */
-	const doc = { name: "", handle: null, saved: "", auto: "", say: "", n: 0, tell: () => { for (const s of sides) if (s) s.api.tellFiles(); } };
+	const doc = { name: "", handle: null, saved: "", auto: "", unkept: "", whys: {}, say: "", n: 0, tell: () => { for (const s of sides) if (s) s.api.tellFiles(); } };
 	/* its keys while the tabs have the keyboard; in an editor they are the editor's */
 	addEventListener("keydown", e => {
 		const what = (e.metaKey || e.ctrlKey) && !e.altKey && { s: e.shiftKey ? "saveAs" : "save", o: "open" }[e.key.toLowerCase()];

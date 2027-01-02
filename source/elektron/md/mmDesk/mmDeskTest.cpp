@@ -1315,6 +1315,34 @@ void sixteenTracks()
 	const auto* const mutes = machine.find("mutes");
 	const auto* const more = mutes ? mutes->find("more") : nullptr;
 	check(more && more->asNumber() == 4, "T9 muted on the machine: bit 2 of mutes.more");
+
+	// EXTRA EFFECTS off: a Monomachine's six tracks, and what the pattern has more is said
+	ed::MmPattern p;
+	p.arp.length.fill(1);
+	p.midiArp.length.fill(1);
+	ed::mmAddLayers(p);
+	p.more[0].amp[1] = 1;
+	p.more[1].lfo[3] = 2;
+	for(const auto param : {0x01, 0x02, 0x04})
+		d.onDeviceSysex({0xf0, 0, 0x20, 0x3c, 3, 0, 0x72, static_cast<uint8_t>(param), 0, 0xf7});
+	tel.pattern = 0;
+	for(int i = 0; i < 200; ++i, now += 10)
+	{
+		if(i % 50 == 20)
+			d.onDeviceSysex(ed::mmDocument(ed::encodeMmPatternAll(p)));
+		d.onTelemetry(tel);
+		d.tick();
+	}
+	const auto value = [&](const char* _what)
+	{
+		const auto* const v = machine.find("capabilities")->find("values")->find(_what);
+		return v ? v->asString() : std::string("none");
+	};
+	check(value("extras") == "on" && value("tracks") == "16" && value("extrasUsed") == "none", "extra effects are on by themselves");
+	d.setExtras(false);
+	check(value("extras") == "off" && value("tracks") == "6" && value("extrasUsed") == "notes on T8, T16", "off: six tracks, and what is in use");
+	d.setExtras(true);
+	check(value("tracks") == "16" && value("extrasUsed") == "none", "on again");
 }
 
 // A pattern that the machine changed to by itself is asked for when the telemetry shows it, not at the next look (a second).
@@ -2871,6 +2899,11 @@ void soundPut()
 		&& edit(R"({"op":"machine","k":7,"t":26,"model":40})") && now.more[2].machines[2] == ed::g_mmRecPlay
 		&& edit(R"({"op":"machine","k":7,"t":26,"model":8})"), "REC-PLAY on a sound B, not on T3");
 	check(edit(R"({"op":"param","k":7,"t":26,"page":8,"i":1,"v":43})") && now.more[2].tracks[2].multiEnv[1] == 43, "the texture is B's page 8");
+	const auto before = docs.working;
+	check(edit(R"({"op":"multiEnv","k":7,"i":1,"v":99})") && now.tracks[5].multiEnv[1] == 99 && now.more[1].tracks[3].multiEnv[1] == 99
+		&& now.more[2].tracks[2].multiEnv[1] == 43, "ALL TRACKS' envelope: every track, and no sound B's texture");
+	check(now.more[1].tracks[4] == before->kit.more[1].tracks[4] && now.more[1].tracks[5] == before->kit.more[1].tracks[5], "and nothing on the two places after T16");
+	docs.working = before;
 	{
 		// a saved sound: A's machine and pages, B's, B's MIDI page and texture
 		const auto hex = [](const std::initializer_list<int> _v) { std::string s; for(const auto v : _v) { char b[3]; std::snprintf(b, sizeof(b), "%02x", v); s += b; } return s; };
@@ -4391,6 +4424,47 @@ void memoryFields()
 	check(tempo() == 125, "memory disagrees for longer than settleMs: memory's tempo");
 }
 
+// The count of lock rows comes from a dump and may say anything; the rows are those of the masks.
+void wrongRowCounts()
+{
+	std::puts("a pattern whose count of lock rows is wrong");
+	auto good = emptyPattern(3);
+	good.pitch[0] = good.amp[0] = 1 | 1 << 5;
+	good.pitch[1] = good.amp[1] = 1;
+	good.lockMasks[0][1] = 0x03;
+	good.lockMasks[1][2] = 0x80;
+	good.lockRowCount = 3;
+	for(size_t r = 0; r < 3; ++r)
+		good.lockRows[r][0] = static_cast<uint8_t>(40 + r);
+	const auto edited = [&](ed::MmPattern _p, const char* _json)
+	{
+		mmDesk::Documents docs;
+		docs.patterns[3] = std::move(_p);
+		mmDesk::Clipboard clip;
+		const auto r = mmDesk::apply(docs, *ed::json::parse(_json), clip, {});
+		check(r.errors.empty() && r.changes.size() == 1, (r.errors.empty() ? std::string("one change") : r.errors[0]).c_str());
+		return r.changes.empty() ? ed::MmPattern{} : std::get<ed::MmPattern>(r.changes[0].after);
+	};
+	constexpr auto more = R"({"op":"lock","p":3,"t":0,"page":1,"i":4,"s":5,"v":77})", gone = R"({"op":"lock","p":3,"t":0,"page":1,"i":0,"s":0,"v":null})";
+	const auto withMore = edited(good, more), without = edited(good, gone);
+	check(withMore.lockRowCount == 4 && withMore.lockRows[2][5] == 77 && withMore.lockRows[3][0] == 42, "a lock more, in its place");
+	check(without.lockRowCount == 2 && without.lockRows[0][0] == 41 && without.lockRows[1][0] == 42, "and one gone");
+	for(const int count : {0, 1, 62, 63, 255})
+	{
+		auto bad = good;
+		bad.lockRowCount = static_cast<uint8_t>(count);
+		check(edited(bad, more) == withMore && edited(bad, gone) == without, ("the same with a count of " + std::to_string(count)).c_str());
+		const auto empty = mmDesk::emptyPattern(bad);
+		check(!empty.lockRowCount && ed::mmLockParams(empty).empty() && empty == mmDesk::emptyPattern(good), "cleared, it has no locks");
+	}
+	// more masks than rows
+	auto full = good;
+	for(auto& track : full.lockMasks)
+		track.fill(0xff);
+	full.lockRowCount = 255;
+	check(ed::mmLockParams(mmDesk::emptyPattern(full)).empty(), "cleared with every mask set: no locks left");
+}
+
 int main(const int _argc, char** _argv)
 {
 	if(_argc > 2 && std::string(_argv[1]) == "--factory-global")	// B-051: the factory global of a slot as the contract writes it
@@ -4414,6 +4488,7 @@ int main(const int _argc, char** _argv)
 	kitAsLoaded();
 	revertTrack();
 	soundPut();
+	wrongRowCounts();
 	kitAfterPatternDump();
 	kitAfterPatternDump(9);
 	workingKitWaitsForStream();

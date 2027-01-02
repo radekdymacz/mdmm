@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <map>
 #include <memory>
+#include <type_traits>
 
 namespace mdJucePlugin::wavRender
 {
@@ -218,6 +219,8 @@ namespace mdJucePlugin::wavRender
 		{
 			Result out;
 			const auto m = machine<T>(_job.content);
+			if constexpr(std::is_same_v<T, Mm>)
+				m->setExtras(_job.extras);
 			const auto title = namesOf<T>(*m);
 			out.name = _job.song ? title.song : title.pattern;
 			const double once = pass<T>(*m);

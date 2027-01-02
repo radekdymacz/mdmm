@@ -37,9 +37,10 @@ const DeskCaps = (() => {
 				if (disable && "disabled" in el && !el.disabled) { el.disabled = true; was.disabled = true; }
 				mine.set(el, was);
 			}
-			el.dataset[attr] = "1";
-			el.title = why;
-			el.setAttribute("aria-disabled", "true");
+			/* only what is not so yet: this runs often, and each write wakes whoever watches the page */
+			if (el.dataset[attr] !== "1") el.dataset[attr] = "1";
+			if (el.title !== why) el.title = why;
+			if (el.getAttribute?.("aria-disabled") !== "true") el.setAttribute("aria-disabled", "true");
 		}
 		for (const [cap, sel] of Object.entries(cards)) {
 			const card = one(sel), why = reason(cap);

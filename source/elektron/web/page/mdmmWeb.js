@@ -17,7 +17,7 @@
 	const W = window.MDMM_WEB, RATE = 44100, STEP_MS = 16;
 	const LATENCY = .02;	/* seconds of sound in hand: "interactive" is a few ms on a Mac, and one block that takes longer (six keys at once) is a crackle */
 	const enc = new TextEncoder(), dec = new TextDecoder();
-	const KIND = { midi: 77, state: 83, setState: 83, getState: 71, started: 82 };	/* webWire.h */
+	const KIND = { midi: 77, state: 83, setState: 83, getState: 71, started: 82, extras: 88 };	/* webWire.h */
 	const OUT = { page: 74, script: 72, machine: 68, file: 70 };					/* webDesk.h */
 	const $ = s => document.querySelector(s), P = W.pair || null;
 	let desk = null, node = null, ctx = null, started = false;
@@ -26,10 +26,29 @@
 	const result = (m, ok, note) => page({ type: "result", op: m.op, id: m.id, ok, errors: ok ? [] : [note || "Not done."], note: note || "" });
 
 	/* ---------- the desk ---------- */
-	const put = bytes => { desk.HEAPU8.set(bytes, desk._mdmm_in(bytes.length)); return bytes.length; };
+	const into = (m, bytes) => { const at = m._mdmm_in(bytes.length); m.HEAPU8.set(bytes, at); return bytes.length; };	/* first the room: when the memory grows, HEAPU8 is another one */
+	const put = bytes => into(desk, bytes);
 	/* the machine's packets leave before the page hears anything: an answer ("saved") can bring the next command ("change the
 	   pattern") at once, from inside this loop, and that one may not overtake what it waited for */
 	const words = [];
+	/* At the start, and after a project was opened, the desk reads every pattern, kit and song, some hundred a second, and says each time
+	   how far it is. The page would draw itself again for each (a slow computer stood still for it): those go to it a few times a second,
+	   seldom to an editor behind the other tab. Anything else goes at once, after what came before it */
+	const gathered = [], ALONE = new Set(["telemetry", "outputLevel", "cpuLoad", "mixLevels", "midiIn"]);
+	let gatherTimer = 0, docs = 0, docsFrom = 0, reading = false;
+	const recv = m => window.gm.recv(P ? P.hear(m) : m);
+	function tellGathered() {
+		clearTimeout(gatherTimer); gatherTimer = 0; if (!gathered.length) return;
+		const all = gathered.splice(0), last = all.map(x => x.type).lastIndexOf("machine"); recv(all.filter((x, i) => x.type !== "machine" || i === last));
+	}
+	function tellPage(m) {
+		const now = performance.now(), read = x => x.type === "doc" && !x.pending;
+		if (now - docsFrom > 300) { reading = docs > 4 && now - docsFrom < 600; docs = 0; docsFrom = now; }
+		docs += m.filter(read).length;
+		if ((reading || docs > 4) && m.every(x => x.type === "machine" || read(x))) { gathered.push(...m); gatherTimer = gatherTimer || setTimeout(tellGathered, P && !P.inFront ? 1000 : 250); return; }
+		if (!m.every(x => ALONE.has(x.type))) tellGathered();
+		recv(m);
+	}
 	function drain() {
 		const packets = [];
 		for (let n; (n = desk._mdmm_next());) {
@@ -39,7 +58,7 @@
 		if (packets.length) toMachine(packets);
 		while (words.length) {
 			const p = words.shift();
-			if (p[0] === OUT.page) { const m = JSON.parse(dec.decode(p.subarray(1))); window.gm.recv(P ? P.hear(m) : m); if (written) for (const x of m) if (x.type === "syxExport" && !x.running && written) written(null, null, x); }
+			if (p[0] === OUT.page) { const m = JSON.parse(dec.decode(p.subarray(1))); tellPage(m); if (written) for (const x of m) if (x.type === "syxExport" && !x.running && written) written(null, null, x); }
 			else if (p[0] === OUT.script) fromDesk(JSON.parse(dec.decode(p.subarray(1))));
 			else if (p[0] === OUT.file) {
 				const size = new DataView(p.buffer).getUint32(1, true);
@@ -59,8 +78,12 @@
 		if (m.do === "choose") choose(m);
 		else if (m.do === "setup") { Keep.setup = m.setup; Keep.later(); }
 		else if (m.do === "keep") { Keep.on = m.on; Keep.later(); }
+		else if (m.do === "extras") { Extras.set(extrasOn = m.on); if (P) for (const a of P.apis()) a.extras(m.on); }
 		else if (m.do === "gain") { Keep.gain = m.db; setGain(); Keep.later(); }
 	}
+	let extrasOn = true;	/* as this page's desk has it */
+	/* the other editor of a pair may switch it while this desk starts: the desk takes Extras.on when it is ready */
+	const extras = on => { if (!desk) { toMachine([withKind(KIND.extras, [on ? 1 : 0])]); return; } if (on === extrasOn) return; extrasOn = on; toTheDesk([{ op: "extras", on }]); };
 	const volume = db => toTheDesk([{ op: "outputGain", db }]);	/* MAIN: the desk shows it and says it back (fromDesk) */
 	const setGain = () => { if (node) node.port.postMessage({ gain: Keep.gain <= -60 ? 0 : Math.pow(10, Keep.gain / 20) }); };
 
@@ -132,6 +155,7 @@
 		node.port.onmessage = onMachine;
 		node.onprocessorerror = () => fail("The sound engine stopped. Load the page again: your work up to the last save is kept.");
 		if (Keep.state) toMachine([withKind(KIND.setState, Keep.state)]);
+		if (!Extras.on) toMachine([withKind(KIND.extras, [0])]);
 		setGain();
 		let out = shared ? shared.out : ctx.destination;
 		if (!shared && !here) { out = new AudioWorkletNode(ctx, "mdmm-limit", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }); out.connect(ctx.destination); }	/* many chords at once can go over full scale */
@@ -206,7 +230,7 @@
 		if (m.do === "test") testTone();
 		else if (m.set === "midiInput") { const p = midi.ins.get(m.device); if (p) { m.on ? midi.off.delete(p.name) : midi.off.add(p.name); Keep.later(); if (!m.on) letGo(p.id); } listen(); }
 		else if (m.set === "midiPlays") { letGo(); midi.plays = m.plays === "channel" ? "channel" : "track"; Keep.later(); }
-		else if (m.set === "midiOutput") { midi.out = midi.outs.get(m.device) || null; Keep.midiOut = midi.out ? midi.out.name : ""; Keep.later(); }
+		else if (m.set === "midiOutput") { midi.out = midi.outs.get(m.device) || null; out.to(midi.out); Keep.midiOut = midi.out ? midi.out.name : ""; Keep.later(); }
 		else if (m.set === "input") { note = await setInput(m.device); ok = !note; }
 		else if (m.set === "mute") { input.muted = m.on; wire(); }
 		else if (m.set !== "sampleRate" && m.set !== "bufferSize") { ok = false; note = "The browser chooses this one."; }
@@ -263,6 +287,7 @@
 		midi.ins = new Map([...midi.access.inputs.values()].filter(p => p.state !== "disconnected").map(p => [p.id, p]));
 		midi.outs = new Map([...midi.access.outputs.values()].filter(p => p.state !== "disconnected").map(p => [p.id, p]));
 		midi.out = [...midi.outs.values()].find(p => p.name === Keep.midiOut) || null;
+		out.to(midi.out);
 		listen(); audioChanged();
 		for (const id of was) if (!midi.ins.has(id)) letGo(id);	/* unplugged with a key down */
 	}
@@ -285,7 +310,8 @@
 	}
 	function letGo(port) { if (keys.release(port)) page({ type: "midiHeld", notes: keys.held }); }
 	setInterval(() => { if (meter) page({ type: "midiStats", directions: keys.counts, last: keys.last || null }); }, 500);
-	function sendOut(bytes) { if (midi.out) try { midi.out.send(bytes); keys.count("outHost", bytes[0]); } catch (_) { /* the port went away */ } }
+	const out = new MdmmMidiOut();	/* what sounds on the port ends with the port or the page */
+	function sendOut(bytes) { if (out.send(bytes)) keys.count("outHost", bytes[0]); }
 
 	/* ---------- files ---------- */
 	const openFile = async (use, slot, file) => {
@@ -352,59 +378,132 @@
 
 	/* ---------- what stays between visits, and the project as a file ---------- */
 	const EXT = ".mdmmweb", FORMAT = "mdmm-browser-project";
-	const KEEP_MS = 5000;	/* while it plays the machine writes its state a little at a time (webMachine.cpp), so this costs the sound nothing */
+	const JOURNAL_MS = 200, KEEP_MS = 5000;	/* while it plays the machine writes its state a little at a time (webMachine.cpp), so this costs the sound nothing */
 	const Keep = {
 		on: true, setup: null, state: null, gain: 0, midi: false, midiOut: "", wav: null, timer: 0, askedAt: 0, playing: false, wanted: [],
-		db: null,
+		box: null,
+		/* the documents changed since the kept state (mdmmKept.js): the whole state takes the machine a second or more, a document is
+		   there at once. loose: work that is in no document of the journal (samples); asked: of it, what the state asked for has */
+		journal: new Map(), soon: 0, loose: false, asked: false, comeback: null, back: false,
 		/* the chosen pattern on its own, kept at once: the state with it comes seconds later. at: what the last visit left, until the
 		   machine has its state back; then the pattern is chosen again if it is not the state's */
-		at: null, pattern: null, back: false,
+		at: null, pattern: null,
 		follow(d) {
 			const p = d.pattern && d.pattern.current;
 			if (p == null || !started || d.lifecycle !== "ready" || !d.input) return;
 			if (!this.back) {
 				this.back = true; const want = this.at; this.at = null;
 				const moving = (W.mono ? d.song && d.song.songMode : d.songMode) || d.desk && d.desk.chain && d.desk.chain.active;
-				if (this.on && this.state && want != null && want !== p && !moving) { this.pattern = want; toTheDesk([{ op: "select", p: want, force: true }]); return; }
+				const go = this.on && (this.state || this.comeback) && want != null && want !== p && !moving;
+				if (go) { this.pattern = want; toTheDesk([{ op: "select", p: want, force: true }]); }
+				if (this.comeback) this.bringBack(go ? want : p);
+				if (go) return;
 			}
 			if (p === this.pattern) return;
 			this.pattern = p;
-			if (this.db && this.on) try { this.db.transaction("kept", "readwrite").objectStore("kept").put(p, this.name + " pattern"); } catch (e) { console.warn("[desk] not kept:", e); }
+			if (this.on && this.box.why !== "other") KeptStore.pattern(this.name, p);
 		},
 		name: W.name,	/* a page with the originals' data keeps its own work: pages opened from files share one store, and another page's work would hide its songs */
 		async open() {
-			try {
-				this.db = await new Promise((ok, no) => {
-					const r = indexedDB.open("mdmm-browser", 1);
-					r.onupgradeneeded = () => r.result.createObjectStore("kept");
-					r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
-				});
-				const get = key => new Promise((ok, no) => { const r = this.db.transaction("kept").objectStore("kept").get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-				const k = await get(this.name); this.at = await get(this.name + " pattern");
-				if (!k) return;
-				this.on = k.on !== false; this.gain = k.gain || 0; this.midi = !!k.midi; this.midiOut = k.midiOut || ""; this.wav = k.wav || null; midi.off = new Set(k.midiOff || []); midi.plays = k.midiPlays || "track"; zoom = k.zoom || 0;
-				if (this.on) { this.setup = k.setup || null; this.state = k.state || null; }
-			} catch (e) { console.warn("[desk] nothing is kept between visits here:", e); }
+			this.box = KeptStore.of(this.name, why => this.told(why));
+			const { kept: k, journal } = await this.box.open(); this.at = KeptStore.patternSince(this.name, Math.max(k && k.at || 0, journal && journal.at || 0)) ?? (journal && journal.pat) ?? (k && k.pat) ?? null;
+			if (!k) { if (journal) this.comeback = journal; return; }
+			this.on = k.on !== false; this.gain = k.gain || 0; this.midi = !!k.midi; this.midiOut = k.midiOut || ""; this.wav = k.wav || null; midi.off = new Set(k.midiOff || []); midi.plays = k.midiPlays || "track"; zoom = k.zoom || 0;
+			if (this.on) { this.setup = k.setup || null; this.state = k.state || null; this.comeback = journal; }
 		},
+		get settings() { return { gain: this.gain, midi: this.midi, midiOut: this.midiOut, midiOff: [...midi.off], midiPlays: midi.plays, wav: this.wav, zoom: zoomSet ? zoom : 0 }; },
 		later() { clearTimeout(this.timer); this.timer = setTimeout(() => this.write(), 400); },
-		write() {
-			if (!this.db) return;
-			try {
-				this.db.transaction("kept", "readwrite").objectStore("kept").put({ on: this.on, setup: this.on ? this.setup : null, state: this.on ? this.state : null,
-					gain: this.gain, midi: this.midi, midiOut: this.midiOut, midiOff: [...midi.off], midiPlays: midi.plays, wav: this.wav, zoom: zoomSet ? zoom : 0 }, this.name);
-			} catch (e) { console.warn("[desk] not kept:", e); }
+		/* what the page has of the journal; work: some of it is this visit's */
+		lines(now) {
+			const l = [...this.journal.values()].filter(e => now || !e.done);	/* done: in a state that is on its way into the store */
+			return { journal: l.length ? { docs: l.map(({ kind, slot, doc, done }) => ({ kind, slot, doc, done })), pat: this.pattern } : null, work: l.some(e => !e.old) };
 		},
-		ask() { this.askedAt = performance.now(); toMachine([Uint8Array.of(KIND.getState)]); },
+		async write(work) {
+			clearTimeout(this.timer); clearTimeout(this.soon); this.timer = this.soon = 0;
+			if (!this.box || this.comeback || this.returning) return;	/* the last visit's journal goes on from the state that is there */
+			const { journal, work: w } = this.lines(), done = [...this.journal].filter(([, e]) => e.done), owed = this.owed = !!work || !!this.owed; this.unsaved = true;
+			const good = await this.box.put({ all: { on: this.on, pat: this.pattern !== this.patAsked ? this.pattern : null /* chosen while the state was on its way */, setup: this.on ? this.setup : null, state: this.on ? this.state : null, ...this.settings }, settings: this.settings, journal: this.on ? journal : null, work: owed || w });
+			if (good) { this.unsaved = this.owed = false; for (const [k, e] of done) if (this.journal.get(k) === e) this.journal.delete(k); } else for (const [, e] of done) e.done = false;	/* not there: they stay in the journal, and the next state tries again */
+			return this.done(good);
+		},
+		async note(now) {
+			clearTimeout(this.soon); this.soon = 0; if (!this.box || !this.on || this.comeback || this.returning) return;
+			const { journal, work } = this.lines(now); return this.done(await this.box.put({ journal, work, now }));
+		},
+		done(good) { if (good && this.on) this.says(""); return good; },
+		/* why this machine's work is not kept ("": it is). Two editors of one page share the File menu's line: it says "kept" only when both are */
+		says(why) {
+			Doc.whys[W.name] = why; const l = Object.keys(Doc.whys).filter(n => Doc.whys[n]), one = P && l.length === 1 ? `your ${l[0]} work` : "your work";
+			if (this.memory) page(this.memory);	/* KEEP MEMORY's word in the menu */
+			const unkept = !l.length ? "" : Doc.whys[l[0]] === "other" ? `Another tab keeps ${one}, this one does not` : `This browser does not keep ${one}: save it in a file`, auto = unkept ? "" : clock();
+			if (Doc.auto !== auto || Doc.unkept !== unkept) { Doc.auto = auto; Doc.unkept = unkept; Doc.tell(); }
+		},
+		/* the desk published a document: what it was is still in Now */
+		change(m) {
+			let global = null; if (m.kind === "global") { const n = m.slot ?? m.doc.slot ?? 0; global = this.globals[n]; this.globals[n] = m.doc; }	/* the Monomachine has eight, all read at the start */
+			if (!this.on || this.comeback || !started) return;
+			const slot = m.slot ?? m.doc.slot, D = Now.docs, w = D.workingKit, old = m.kind === "workingKit" ? w && w.slot === slot ? w.doc : null : m.kind === "global" ? global : (D[m.kind + "s"] || {})[slot];
+			if (m.kind === "workingKit" && w && w.slot !== slot && !this.returning && this.journal.delete("workingKit:") && !this.soon) this.soon = setTimeout(() => this.note(), JOURNAL_MS);	/* another kit plays: the one before is saved (its own document) or given up */
+			const key = m.kind + ":" + (m.kind === "workingKit" ? "" : slot ?? ""), e = this.journal.get(key); if (e && !m.pending) e.pend = false;	/* the machine has it: the next state does too */
+			if (!old || JSON.stringify(old) === JSON.stringify(m.doc)) return;	/* read for the first time, or once more */
+			this.journal.set(key, { kind: m.kind, slot, doc: m.doc, pend: !!m.pending, old: this.theirs(key, m.doc) });
+			if (!this.returning && !this.soon) this.soon = setTimeout(() => this.note(), JOURNAL_MS);
+		},
+		/* while the last visit's documents go back in, a change is theirs until the document is what it was; what differs after that is the person's */
+		theirs(key, doc) { if (!this.returning) return false; const t = this.returning.get(key), is = JSON.stringify(doc) === t; if (is) this.returning.delete(key + " "); return is || t === undefined || this.returning.has(key + " "); },
+		samples(d) { const s = JSON.stringify([d.rom, d.ram]); if (this.slots && this.slots !== s && this.back && !this.comeback) { this.loose = true; this.ask(); } this.slots = s; },
+		/* the documents of a page that was closed before the machine gave its state: back in, in the order they need each other */
+		async bringBack(pattern) {
+			const { docs } = this.comeback, D = () => Now.docs, wait = async (ok, n = 100) => { for (let i = 0; i < n && !ok(); i++) await new Promise(r => setTimeout(r, 50)); return !!ok(); };
+			const send = c => new Promise(ok => { const id = this.id = (this.id || 9e8) + 1; this.answers.set(id, ok); setTimeout(() => ok({ ok: false }), 5000); toTheDesk([{ ...c, id }]); });
+			const g = Date.now() * 100, order = ["global", "kit", "pattern", "song"]; this.returning = new Map(docs.flatMap(({ kind, slot, doc }) => { const k = kind + ":" + (kind === "workingKit" ? "" : slot ?? ""); return [[k, JSON.stringify(doc)], [k + " ", 1]]; }));
+			try {
+				for (const e of docs.filter(e => order.includes(e.kind)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))) {
+					const there = () => e.kind === "global" ? D().global : (D()[e.kind + "s"] || {})[e.slot];
+					if (!there() && e.kind !== "global") toTheDesk([{ op: "load", kind: e.kind, slot: e.slot }]);
+					this.comeback = null;	/* from here on its documents are in this page's journal */
+					if (await wait(there)) await send({ op: "set", kind: e.kind, doc: e.doc, g, force: true });
+				}
+				this.comeback = null;
+				const w = docs.find(e => e.kind === "workingKit"), here = () => D().workingKit && D().workingKit.slot === w.slot;
+				if (w) {
+					await wait(() => Now.machine && Now.machine.pattern.current === pattern);
+					/* only the kit of the pattern that plays: loading another one would give the pattern that kit */
+					const own = () => { const p = D().patterns[pattern]; return !!p && p.kit === w.slot; };
+					await wait(() => D().workingKit && D().patterns[pattern], 600);	/* a slow computer reads them for a while */
+					if (!await wait(() => here() || !!D().workingKit && !own()) || !here() && own()) { await send(W.mono ? { op: "loadKit", k: w.slot, force: true } : { op: "kitLoad", k: w.slot, force: true }); await wait(here); }
+					if (here()) await send({ op: "set", kind: "workingKit", doc: w.doc, g, force: true });
+				}
+			} finally { this.comeback = null; this.returning = false; this.ask(); }
+		},
+		globals: {}, answers: new Map(), slots: "", returning: false, id: 0,
+		ask() { if (this.flying && performance.now() - this.askedAt < 20000) { this.again = true; return; } this.flying = true;	/* one at a time: an answer tells of which question it is only then */ this.askedAt = performance.now(); this.patAsked = this.pattern; for (const e of this.journal.values()) e.asked = !e.pend; this.asked = this.asked || this.loose; this.loose = false; toMachine([Uint8Array.of(KIND.getState)]); },
 		tick() {
-			if (!started || !this.on) return;
+			if (!started || !this.on || this.comeback || this.returning) return;
 			if (performance.now() - this.askedAt >= KEEP_MS) this.ask();
 		},
 		machine(bytes) {
 			const same = this.state && this.state.length === bytes.length && this.state.every((b, i) => b === bytes[i]);
-			this.state = bytes;
-			if (!same) this.write();
-			for (const w of this.wanted.splice(0)) w();
-			if (this.on && this.db) { const t = clock(); if (Doc.auto !== t) { Doc.auto = t; Doc.tell(); } }
+			this.state = bytes; this.flying = false;
+			let gone = false, work = this.asked; this.asked = false;
+			for (const e of this.journal.values()) if (e.asked) { e.done = gone = true; work ||= !e.old; }	/* this state has them */
+			if (!same || this.unsaved || gone) this.write(work); else if (this.box && !this.box.why && !this.comeback) this.done(true);
+			if (this.again) { this.again = false; this.ask(); } else for (const w of this.wanted.splice(0)) w();
+		},
+		/* work that no document shows: samples, waveforms, the machine's first content again */
+		more() { if (!this.back || this.comeback || this.returning || !this.on) return; this.loose = true; this.ask(); },
+		/* another content: a project, or a new one. Kept at once, for the state of it comes from the machine only later */
+		replaced(state) {
+			this.journal.clear(); this.comeback = null; this.loose = false; this.state = state.length ? state : null; this.slots = "";
+			this.write(true); this.askedAt = performance.now();
+		},
+		told(why) {
+			if (!why) return;
+			this.says(why);
+			if (why === "other") ask(`The ${W.name} is open in another tab, and that one keeps its work. What you change here is <b>not kept</b>.`, [
+				["Keep this tab's work instead", "cream", async () => { const over = this.box.mine(); this.loose = true; this.ask(); await new Promise(ok => this.wanted.push(ok)); await this.write(true); over(); }],
+				["Load the newest work", "", () => (P ? parent : window).location.reload()], ["Leave it", "", () => { }]]);
+			else alertCard("This browser does not keep your work: its storage is full, or it is not allowed for this page. Save your work in a file before you close the page (File, Save).");
 		}
 	};
 	const b64 = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
@@ -420,8 +519,8 @@
 	/* the project file that is open: one for both editors of a page. Where the browser can, Save writes into it again; elsewhere every
 	   Save is a download */
 	const clock = () => { const d = new Date(), two = n => String(n).padStart(2, "0"); return `${two(d.getHours())}:${two(d.getMinutes())}`; };
-	const Doc = P ? P.doc : { name: "", handle: null, saved: "", auto: "", say: "", n: 0, tell: () => tellFiles() };
-	const tellFiles = () => page({ type: "files", name: Doc.name, saved: Doc.saved, auto: Doc.auto, say: Doc.say, n: Doc.n, wav: true });
+	const Doc = P ? P.doc : { name: "", handle: null, saved: "", auto: "", say: "", unkept: "", whys: {}, n: 0, tell: () => tellFiles() };
+	const tellFiles = () => page({ type: "files", name: Doc.name, saved: Doc.saved, auto: Doc.auto, unkept: Doc.unkept, say: Doc.say, n: Doc.n, wav: true });
 	const KIND_OF_FILE = [{ description: "mdmm project", accept: { "application/x-mdmm-project": [EXT] } }];
 	/* a file of the person's choice; undefined: they closed the window; null: this browser has no such window here */
 	async function chosen(how, options) {
@@ -446,9 +545,13 @@
 	/* ---------- Export as WAV: the sheet is the page's (skins/shared/deskFiles.js), the sound mdmmRender.js makes ---------- */
 	const Now = { docs: { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} }, machine: null };	/* what the desk published */
 	const hears = m => {
-		if (m.type === "reset") Now.docs = { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} };
+		if (m.type === "reset") { Keep.globals = {}; if (!Keep.comeback && !Keep.returning) { Keep.journal.clear(); Keep.more(); } Now.docs = { patterns: {}, kits: {}, songs: {}, global: null, workingKit: null, sources: {} }; }
 		else if (m.type === "machine") { Now.machine = m.doc; Keep.follow(m.doc); }
-		else if (m.type === "doc" && typeof storeDoc === "function") storeDoc(Now.docs, m);
+		else if (m.type === "doc" && typeof storeDoc === "function") { Keep.change(m); storeDoc(Now.docs, m); }
+		else if (m.type === "samples") Keep.samples(m.doc);
+		else if (m.type === "result" && m.ok && /^wave(Load|Rename|Copy|Erase|Undo)$/.test(m.op)) { Keep.more(); setTimeout(() => Keep.more(), 3000); }	/* the machine takes them a moment later */
+		else if (m.type === "result" && Keep.answers.has(m.id)) { Keep.answers.get(m.id)(m); Keep.answers.delete(m.id); }
+		else if (m.type === "machineMemory") { Keep.memory = { ...m, saved: true, note: "" }; if (Keep.box && Keep.box.why) { m.saved = false; m.note = Doc.unkept; } }
 	};
 	const songOf = () => { const g = Now.machine && Now.machine.song; return g && g.current != null ? g.current : 0; };
 	const wavFacts = () => { const d = Now.machine || {}; return { name: W.mono ? "MM" : "MD", mono: W.mono, bpm: (W.mono ? d.tempo : (Now.docs.global || {}).tempo) || 120, gain: Keep.gain <= -60 || MutePads.face?.quiet() ? 0 : Math.pow(10, Keep.gain / 20),
@@ -473,7 +576,7 @@
 		try {
 			const machines = await Promise.all(sides().map(a => a.wavPart(m.what === "song"))), original = await originalBytes.catch(() => null);
 			const wasm = await (P ? P.module() : wasmBytes.then(b => WebAssembly.compile(b)));
-			const made = await Render.wav({ create: W.create || createMdmm, wasm, original, machines, lead: P ? P.i : 0, what: m.what, times: m.times, apart: m.apart && machines.length > 1, end: m.ends[m.what] }, part => said({ part }), mine.signal);
+			const made = await Render.wav({ create: W.create || createMdmm, wasm, original, machines, extras: Extras.on, lead: P ? P.i : 0, what: m.what, times: m.times, apart: m.apart && machines.length > 1, end: m.ends[m.what] }, part => said({ part }), mine.signal);
 			for (const f of made) saveAs(f.name, f.bytes);
 			said({ end: true, note: `${made.map(f => f.name).join(" and ")} in your downloads` });
 		} catch (e) { if (!e || e.name !== "AbortError") said({ end: true, note: e && e.message || String(e) }); }
@@ -515,6 +618,11 @@
 		try { p = JSON.parse(await file.text()); if (p.format !== FORMAT) p = null; } catch (_) { p = null; }
 		if (!p) { alertCard(`${file.name} is not a project of this browser version.`); return; }
 		const all = p.machines || [p];
+		for (const x of all) if (x.machine === W.name || P && P.names.includes(x.machine)) {
+			let good = false;
+			try { const state = from64(x.state); good = !!desk._mdmm_state_whole(P ? P.names.indexOf(x.machine) : W.mono ? 1 : 0, put(state)); } catch (_) { /* not even text */ }
+			if (!good) { alertCard(`${file.name} is damaged and was not opened. Your work is as it was.`); return; }
+		}
 		/* Save writes both machines: not into a file that came with one */
 		const whole = !P || P.names.every(n => all.some(x => x.machine === n));
 		const go = (names, load) => {
@@ -531,8 +639,8 @@
 		if (typeof gain === "number") volume(gain);	/* a file from before has none: MAIN stays */
 		desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(setup || {})))); Keep.setup = setup || {};	/* a file without one: none, as New */
 		toMachine([withKind(KIND.setState, state)]);
+		Keep.replaced(state);
 		step();
-		Keep.askedAt = performance.now();
 	}
 
 	/* ---------- zoom and the right-click menu ---------- */
@@ -675,6 +783,7 @@
 	});
 	const api = {
 		post: m => toTheDesk([m]),
+		extras,
 		page: m => window.gm.recv(m),
 		hold() { held = []; },
 		held() { const h = held; held = null; return h; },
@@ -722,11 +831,12 @@
 		const module = await (P ? P.module() : wasmBytes.then(b => WebAssembly.compile(b)));
 		const m = await (W.create || createMdmm)({ instantiateWasm: (imports, done) => { WebAssembly.instantiate(module, imports).then(i => done(i, module)); return {}; } });
 		const data = await originalBytes.catch(() => null);
-		if (data) { const d = new Uint8Array(data); m.HEAPU8.set(d, m._mdmm_in(d.length)); m._mdmm_original(d.length); }	/* the sound sets of a new beat */
+		if (data) m._mdmm_original(into(m, new Uint8Array(data)));	/* the sound sets of a new beat */
 		m._mdmm_desk_start(W.mono ? 1 : 0);
 		desk = m;
 		if (Keep.setup) desk._mdmm_desk_setup(put(enc.encode(JSON.stringify(Keep.setup))));
 		if (Keep.gain) volume(Keep.gain);
+		extras(Extras.on);
 		for (const batch of toDesk.splice(0)) window.gmDev(batch);
 		zoomSet ? showZoom() : fit();
 		setInterval(step, STEP_MS);
@@ -796,6 +906,9 @@
 		addEventListener("contextmenu", e => { if (e.isTrusted && (held || eatClick)) { stop(e); menu(); } }, true);
 		addEventListener("click", e => { if (e.isTrusted && eatClick) { eatClick = false; stop(e); } }, true);
 	})();
-	addEventListener("visibilitychange", () => { if (document.hidden && started && Keep.on) Keep.ask(); });
+	/* the journal at once, for a tab that is closed has no time; a tab only left alone gets the whole state too */
+	const leave = () => { if (started && Keep.on && (Keep.soon || Keep.journal.size)) Keep.note(true); if (Keep.timer) Keep.write(); };
+	addEventListener("visibilitychange", () => { if (!document.hidden) return; leave(); if (started && Keep.on && !Keep.comeback && !Keep.returning) Keep.ask(); });
+	addEventListener("pagehide", () => { leave(); out.quiet(); });
 	window.mdmmWeb = { get state() { return { waiting, started, playing: Keep.playing, kept: Keep.state ? Keep.state.length : 0, zoom, audio: ctx && ctx.state }; }, saveProject, openProject };
 })();

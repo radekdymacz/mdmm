@@ -24,18 +24,18 @@ const Project = {
 };
 Object.assign(Acts, {
 	save() { U.menu = false; U.sheet = ""; paint(); Project.save(); },
-	newProject() { U.menu = false; Project.replace("Start a new project?", "Every pattern, kit and song of the drums and the synths goes back to the first content. Undo does not bring your work back.", "Start new", async () => { await Promise.all(machines.map(m => m.send({ op: "machineReset", how: "factory" }))); say("NEW PROJECT"); }); },
+	newProject() { U.menu = false; Project.replace("Start a new project?", "Every pattern, kit and song of the drums and the synths goes back to the first content. Undo does not bring your work back.", "Start new", async () => { await Promise.all(machines.map(m => m.send({ op: "machineReset", how: "factory" }))); machines.forEach(m => { m.dropJournal(); m.loose = true; m.ask(); }); say("NEW PROJECT"); }); },
 	open() { U.menu = false; U.noFile = ""; Files.pick(Files.EXT, f => Acts.openFile(f)); },
 	/* each part of the file into its own machine, whichever is on the screen */
 	async openFile(f) {
-		const parts = await Files.project(f), list = parts && machines.map(m => [m, parts.find(x => x.machine === m.name)]).filter(x => x[1]);
-		if (!list || !list.length) { U.noFile = f.name; U.sheet = "files"; paint(); return; }
+		const parts = await Files.project(f), list = Array.isArray(parts) && machines.map(m => [m, parts.find(x => x.machine === m.name)]).filter(x => x[1]);
+		if (!list || !list.length) { U.noFile = f.name; U.broken = parts === "damaged"; U.sheet = "files"; paint(); return; }
 		Project.replace("Replace your work?", `<b>${esc(f.name)}</b> replaces every pattern, kit and song on the ${list.map(([m]) => m.name).join(" and the ")}. Undo does not bring them back.`, "Replace", async () => { for (const [m, x] of list) await m.replace(x); say("PROJECT OPENED"); });
 	}
 });
 Tools.sheets.files = () => {
 	const kept = Math.min(...machines.map(m => m.keptAt || Infinity)), key = (a, ic, n, t) => btn(a, "", `${ico(ic, 22)}<span><b>${n}</b><i>${t}</i></span>`, "op fl");
-	return ["Files", `${U.noFile ? `<p class="bad" role="alert">${esc(U.noFile)} is not an mdmm project.</p>` : ""}${key("newProject", K.empty, "New", "Drums and synths back to their first content")}${key("open", K.open, "Open", "A project from the phone or the computer")}${key("save", K.save, "Save", "Drums and synths in one file")}${btn("sheet", "wav", `${ico(K.vol, 22)}<span><b>Export as WAV</b><i>${Wav.at ? `Making it: ${Math.floor(Wav.part * 100)} %` : Wav.made && !Wav.old ? "Ready to " + (Wav.share ? "share" : "save") : "The pattern or the song as sound"}</i></span>`, "op fl")}<p>${!Store.works ? "This page can't keep your work here. Save it to a file before you leave." : `Your work stays in this browser too${kept < Infinity ? `, kept ${Project.ago(kept)}` : ""}. A file is safer, and opens on the computer.`}</p>`];
+	return ["Files", `${U.noFile ? `<p class="bad" role="alert">${esc(U.noFile)} ${U.broken ? "is damaged and was not opened. Your work is as it was." : "is not an mdmm project."}</p>` : ""}${key("newProject", K.empty, "New", "Drums and synths back to their first content")}${key("open", K.open, "Open", "A project from the phone or the computer")}${key("save", K.save, "Save", "Drums and synths in one file")}${btn("sheet", "wav", `${ico(K.vol, 22)}<span><b>Export as WAV</b><i>${Wav.at ? `Making it: ${Math.floor(Wav.part * 100)} %` : Wav.made && !Wav.old ? "Ready to " + (Wav.share ? "share" : "save") : "The pattern or the song as sound"}</i></span>`, "op fl")}<p>${machines.some(m => m.box && m.box.why === "other") ? "Another tab keeps your work, this one does not." : !Store.works || machines.some(m => m.box && m.box.why) ? "This page can't keep your work here. Save it to a file before you leave." : `Your work stays in this browser too${kept < Infinity ? `, kept ${Project.ago(kept)}` : ""}. A file is safer, and opens on the computer.`}</p>`];
 };
 /* Export as WAV: the sheet, and the work of page/mdmmRender.js under way. It goes on while the sheet is closed and the beat plays.
    An iPhone opens its share sheet only on a fresh tap, so the ready file waits for one */
@@ -68,7 +68,7 @@ const Wav = {
 		Object.assign(this, { part: 0, made: null, bad: "", from: { what: job.what, pats: job.machines.map(m => m.pattern), ...this.facts(job) } }); paint();
 		try {
 			for (const [i, m] of machines.entries()) job.machines[i].state = await m.state();
-			const made = await Render.wav({ ...job, create: createMdmm, wasm: await Wasm.module(), original: machines[0].original }, x => { const n = Math.floor(x * 100); if (this.at !== at || n === shown) return; shown = n; this.part = x; if (U.sheet === "wav" || U.sheet === "files") paint(); }, at.signal);
+			const made = await Render.wav({ ...job, create: createMdmm, wasm: await Wasm.module(), original: machines[0].original, extras: Extras.on }, x => { const n = Math.floor(x * 100); if (this.at !== at || n === shown) return; shown = n; this.part = x; if (U.sheet === "wav" || U.sheet === "files") paint(); }, at.signal);
 			if (this.at !== at) return;
 			this.made = made; if (U.sheet !== "wav") say(`${Render.title(job)} IS READY. OPEN FILES`);
 		} catch (e) { if (this.at === at && (!e || e.name !== "AbortError")) this.bad = "The file could not be made. " + (e && e.message || ""); }

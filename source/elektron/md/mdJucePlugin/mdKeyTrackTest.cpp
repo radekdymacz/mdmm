@@ -34,7 +34,9 @@ namespace
 	{
 		double load = -2;
 		int track = -2, loads = 0, releases = 0;
+		bool extras = false;
 		void setLoad(const double _l) { load = _l; ++loads; }
+		void setExtras(const bool _on) { extras = _on; }
 		void setKeysTrack(const int _t) { track = _t; }
 		void releaseKeys() { ++releases; }
 	};
@@ -97,6 +99,10 @@ int main()
 	feed.tell(d);
 	check(std::to_string(d.loads) + " " + std::to_string(static_cast<int>(d.load * 100 + .5)) + " " + std::to_string(d.track) + " " + std::to_string(d.releases),
 		"1 80 4 1", "a reading every 50 ms, told once");
+	check(d.extras ? "all" : "plain", "all", "extra effects are on by themselves");
+	feed.setExtras(false);
+	feed.tell(d);
+	check(d.extras ? "all" : "plain", "plain", "and off when the person wants the original");
 	feed.onBlock(1, 480, 48000, true);
 	feed.tell(d);
 	check(d.load < 0 ? "all" : "guarded", "all", "a render to a file plays every voice");

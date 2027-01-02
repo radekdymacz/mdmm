@@ -60,7 +60,7 @@ ${slots ? '<script type="text/plain" id="mdmm-original"></script>\n' : ""}<scrip
 window.MDMM_WEB = { ${facts}, version: "${version}", edition: "${edition}",
 	/* the bytes packed in this page: the module, and the originals' data in a page made for it (null: another page) */
 	unpack: async id => {
-		const packed = Uint8Array.from(atob(document.getElementById(id).textContent), c => c.charCodeAt(0));
+		const text = document.getElementById(id).textContent, packed = Uint8Array.fromBase64 ? Uint8Array.fromBase64(text) : ((s, b = new Uint8Array(s.length)) => { for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i); return b; })(atob(text));
 		return new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
 	},
 	wasm: () => MDMM_WEB.unpack("mdmm-wasm"),
@@ -87,7 +87,7 @@ const editor = (e, own) => {
 	const find = name => { for (const d of e.dirs) { const f = path.join(SKINS, d, name); if (fs.existsSync(f)) return f; } throw new Error(`${e.name}: no ${name}`); };
 	const css = name => read(find(name)).replace(/url\("(fonts\/[^"]+)"\)/g, (_, f) => `url("data:font/ttf;base64,${fs.readFileSync(find(f)).toString("base64")}")`);
 	const head = `<style>${read(path.join(PAGE, "mdmmWeb.css"))}${e.mono ? "" : read(path.join(PAGE, "mdmmSampler.css"))}</style>
-${own ? packed(`mono: ${e.mono}, name: "${e.name}"`) : `<script>window.MDMM_WEB = { ...parent.MDMM_WEB, mono: ${e.mono}, name: "${e.name}", create: o => parent.createMdmm(o), pair: parent.Pair.side(${e.mono ? 1 : 0}) };</script>\n`}<script>${script('"use strict";\n' + read(path.join(PAGE, "mdmmRender.js")) + read(path.join(PAGE, "mdmmMidiIn.js")).replace('"use strict";\n', "") + (e.mono ? "" : ["mdmmMic.js", "mdmmLibrary.js", "mdmmSteps.js", "mdmmSampler.js"].map(f => read(path.join(PAGE, f)).replace('"use strict";\n', "")).join("")) + read(path.join(PAGE, "mdmmWeb.js")).replace('"use strict";\n', ""))}</script>
+${own ? packed(`mono: ${e.mono}, name: "${e.name}"`) : `<script>window.MDMM_WEB = { ...parent.MDMM_WEB, mono: ${e.mono}, name: "${e.name}", create: o => parent.createMdmm(o), pair: parent.Pair.side(${e.mono ? 1 : 0}) };</script>\n`}<script>${script('"use strict";\n' + read(path.join(PAGE, "mdmmRender.js")) + read(path.join(PAGE, "mdmmKept.js")).replace('"use strict";\n', "") + read(path.join(PAGE, "mdmmMidiIn.js")).replace('"use strict";\n', "") + (e.mono ? "" : ["mdmmMic.js", "mdmmLibrary.js", "mdmmSteps.js", "mdmmSampler.js"].map(f => read(path.join(PAGE, f)).replace('"use strict";\n', "")).join("")) + read(path.join(PAGE, "mdmmWeb.js")).replace('"use strict";\n', ""))}</script>
 `;
 	let html = read(path.join(SKINS, e.page));
 	html = html.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, n) => `<style>${css(n)}</style>`);
@@ -110,6 +110,6 @@ const storeDoc = MDX.storeDoc;\n${skin("shared/deskValueNames.js").replace('"use
 	const boot = skin("shared/deskBoot.js"), art = boot.slice(boot.indexOf("const BootArt ="), boot.indexOf("const Boot ="));
 	const css = font("Barlow Condensed", 500, "BarlowCondensed-Medium.ttf") + font("Barlow Condensed", 600, "BarlowCondensed-SemiBold.ttf") + font("IBM Plex Mono", "400 600", "IBMPlexMono-Medium.ttf") + font("Silkscreen", 400, "Silkscreen-Regular.ttf") + read(path.join(P, "phone.css"));
 	write("Phone", read(path.join(P, "phone.html")).replace("</head>", () => `<link rel="apple-touch-icon" href="data:image/png;base64,${fs.readFileSync(path.join(P, "icon.png")).toString("base64")}">\n<style>${css}</style>\n</head>`)
-		.replace("</body>", () => packed(`name: "mdmm", edition: "${edition}"`) + [tables, art, `/* mdmmRender.js */\n` + read(path.join(PAGE, "mdmmRender.js")), ...["phoneHost.js", "phoneGraphs.js", "phoneModel.js", "phoneUi.js", "phoneTime.js", "phoneMutes.js", "phonePages.js", "phoneTracks.js", "phonePast.js", "phoneTools.js", "phoneSounds.js", "phoneLayers.js", "phoneBeats.js", "phoneSong.js", "phoneFiles.js", "phoneSampler.js", "phoneStart.js"].map(f => `/* ${f} */\n` + read(path.join(P, f)))].map(s => `<script>${script(s)}</script>\n`).join("") + "</body>"));
+		.replace("</body>", () => packed(`name: "mdmm", edition: "${edition}"`) + [tables, art, `/* mdmmRender.js */\n` + read(path.join(PAGE, "mdmmRender.js")), `/* mdmmKept.js */\n` + read(path.join(PAGE, "mdmmKept.js")), ...["phoneHost.js", "phoneGraphs.js", "phoneModel.js", "phoneUi.js", "phoneTime.js", "phoneMutes.js", "phonePages.js", "phoneTracks.js", "phonePast.js", "phoneTools.js", "phoneSounds.js", "phoneLayers.js", "phoneBeats.js", "phoneSong.js", "phoneFiles.js", "phoneSampler.js", "phoneStart.js"].map(f => `/* ${f} */\n` + read(path.join(P, f)))].map(s => `<script>${script(s)}</script>\n`).join("") + "</body>"));
 }
 console.log(ORIGINAL.length ? `With original Elektron data (${ORIGINAL.join(", ")}): for this computer only, do not publish or send these pages.` : slots ? "Without original Elektron data: scripts/mdmm-web-original.mjs puts it in." : "Without original Elektron data.");

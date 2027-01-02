@@ -81,9 +81,13 @@ namespace pluginLib
 			}
 		}
 
-		if (m_controller)
-			m_controller->tryEnqueueRealtimeMidiMessage(_ev);
-		midiToFirmware(_ev, false);
+		// HW MIDI: the real machine's notes, controls and clock are not for the built-in one
+		if(!m_externalMidi.keepsFromDevice(_ev))
+		{
+			if (m_controller)
+				m_controller->tryEnqueueRealtimeMidiMessage(_ev);
+			midiToFirmware(_ev, false);
+		}
 		if (m_midiRoutingMatrix.enabled(_ev, synthLib::MidiEventSource::Physical))
 			m_midiPorts.send(_ev);
 	}
@@ -384,6 +388,11 @@ namespace pluginLib
 				s.write(buffer);
 			}
 		}
+		saveSettingsChunks(s);
+	}
+
+	void Processor::saveSettingsChunks(baseLib::BinaryStream& s)
+	{
 		{
 			baseLib::ChunkWriter cw(s, "GAIN", 1);
 			s.write<uint32_t>(1);	// version

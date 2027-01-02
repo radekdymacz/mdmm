@@ -180,14 +180,26 @@ function closeDeskMenu() { DeskMenu.close(); }
    entry this table does not name is an engine. A switch ("KEEP MEMORY: ON") shows its state at the right.
    Each editor's openK draws it; the choices themselves stay the select's options. */
 const ENGINE_MENU = [["Engine", null], ["Files", ["file-open", "file-save", "file-save-as", "rom", "import", "export", "plusDrive"]],
-	["Settings", ["global", "audio", "memoryKeep", "followPlayed", "autoReceive", "padKeys", "plate"]], ["Reset", ["reset"]]];
+	["Settings", ["global", "audio", "extras", "memoryKeep", "followPlayed", "autoReceive", "padKeys", "plate"]], ["Reset", ["reset"]]];
 function engineMenuHtml(sel, optionHtml) {
 	const all = [...sel.options].filter(o => !o.hidden), named = ENGINE_MENU.flatMap(g => g[1] || []);
 	return ENGINE_MENU.map(([label, ids]) => {
 		const list = ids ? ids.map(v => all.find(o => o.value === v)).filter(Boolean) : all.filter(o => !named.includes(o.value));
-		return list.length ? `<div class="kgrp">${label}</div>` + list.map(o => optionHtml(o, sel)).join("") : "";
+		return list.length ? `<div class="kgrp">${label}</div>` + list.map(o => optionHtml(o, sel) + (o.value === "extras" ? `<p class="knote">${ExtraFx.about}</p>` : "")).join("") : "";
 	}).join("");
 }
+/* EXTRA EFFECTS, the person's setting: what we added to the two machines. Off, the editor shows and plays what the originals
+   have, and every kit keeps the rest (capabilities.values: extras "on" or "off", extrasUsed what the kit that plays has of it). */
+const ExtraFx = {
+	about: "What the originals do not have: on the Monomachine a second sound, drive, chorus, reverb, noise, chords and tracks 7 to 16, on both the App LFOs.",
+	on: caps => !caps || !caps.values || caps.values.extras !== "off",
+	used: caps => ExtraFx.on(caps) ? "" : caps.values.extrasUsed || "",
+	said: on => on ? "Extra effects are on." : "Extra effects are off. Your kits keep them.",
+	entry(caps) {
+		const o = document.querySelector('#engsel option[value="extras"]'); if (!o) return;
+		o.hidden = !(caps && caps.values && caps.values.extras); o.textContent = "EXTRA EFFECTS: " + (ExtraFx.on(caps) ? "ON" : "OFF");
+	}
+};
 /* "NAME: STATE" as two parts, so the states stand in one column. */
 function engineMenuText(text) { const i = text.indexOf(": "); return i < 0 ? text : `<span>${text.slice(0, i)}</span><b>${text.slice(i + 2)}</b>`; }
-if (typeof module !== "undefined") module.exports = { DeskMenu, engineMenuHtml, engineMenuText };
+if (typeof module !== "undefined") module.exports = { DeskMenu, ExtraFx, engineMenuHtml, engineMenuText };

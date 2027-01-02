@@ -192,6 +192,7 @@
 		V().setEngines(d.engines || [], d.capabilities?.engine);
 		markCapabilities(d.capabilities);
 		refresh();
+		V().setExtras(d.capabilities || null);
 		/* live recording: the step the value sent locks (desk.recLock {track, param = page x 8 + value, step}) */
 		const rl = d.desk?.recLock, rk = rl ? rl.track + ":" + rl.param + ":" + rl.step : "";
 		if (rk !== last.recLock) { last.recLock = rk; V().setRecLock(rl ? { t: rl.track, pid: PAGES[rl.param >> 3] + "." + (rl.param & 7), s: rl.step } : null); }
@@ -669,6 +670,7 @@
 		/* I-070: AUTO RECEIVE on or off (kept with the project; the plug-in says it with the solo) */
 		autoReceive() { send({ op: "autoReceiveSet", on: !autoReceive }, { onResult: r => { if (r.ok) { autoReceive = !autoReceive; V().setAutoReceive(autoReceive, machine?.capabilities?.engine === "hw"); } else V().toast(r.errors[0]); } }); },
 		follow() { send({ op: "followSet", on: !follow }, { onResult: r => { if (r.ok) { follow = !follow; V().setFollow(follow); } else V().toast(r.errors[0]); } }); },
+		extras(on) { send({ op: "extras", on }, { onResult: r => V().toast(r.ok ? ExtraFx.said(on) : r.errors[0]) }); },
 		memory(what) {
 			if (what === "keep") send({ op: "memoryKeep", on: !memory.keep }, { onResult: r => { if (!r.ok) V().toast(r.errors[0]); } });
 			else send({ op: "memoryFactory" }, { onResult: r => V().toast(r.ok ? r.note : r.errors[0]) });

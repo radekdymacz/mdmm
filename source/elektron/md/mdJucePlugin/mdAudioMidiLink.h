@@ -85,6 +85,7 @@ namespace mdJucePlugin
 		void setKeys(KeysPlay _plays, ChooseKeys _choose) { m_keysPlay = std::move(_plays); m_chooseKeys = std::move(_choose); }
 
 		bool standalone() const { return holder() != nullptr; }
+		bool withoutSound() const;	// the app has no running sound device: nothing calls the machine, so it stands still
 		// The standalone's audio and MIDI devices in one line: the driver, the device, its rate and buffer, running or
 		// not, the MIDI inputs (on or off) and the output. Empty in a plug-in (the host owns them).
 		std::string summary() const;

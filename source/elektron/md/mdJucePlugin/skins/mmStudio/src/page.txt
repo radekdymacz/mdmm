@@ -66,6 +66,7 @@ js    mmStudio/src/78-what.js
 js    mmStudio/src/80-notes.js
 js    mmStudio/src/85-sound-groups.js
 js    mmStudio/src/90-sound.js
+js    mmStudio/src/94-drums.js
 js    mmStudio/src/92-presets.js
 js    mmStudio/src/100-mix.js
 js    mmStudio/src/110-perform.js

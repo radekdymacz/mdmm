@@ -355,6 +355,65 @@ namespace
 		took(R"({"op":"poly","on":false})", 1000);
 	}
 
+	// EXTRA EFFECTS off: the editor shows a Monomachine, hears one, says what the kit has more, and changes nothing in it
+	void extras(Rig& _r)
+	{
+		const auto took = [&](const std::string& _command, const double _ms = 400)
+		{
+			const auto e = _r.say(_command, _ms);
+			check(e.empty(), "taken: " + _command.substr(0, 60) + " " + e);
+		};
+		const auto value = [&](const char* _what)
+		{
+			const auto* v = member(_r.doc("machine"), {"doc", "capabilities", "values", _what});
+			return v && v->isString() ? v->asString() : std::string();
+		};
+		const auto kit = [&] { return ed::json::write(ed::mmKitToJson(working(_r))); };
+		const auto levels = [&]
+		{
+			took(R"({"op":"mixMeters","on":true})", 100);
+			took(R"({"op":"play"})", 0);
+			std::vector<double> most(16, -96);
+			for(int i = 0; i < 60; ++i)
+			{
+				_r.run(40);
+				const auto* m = _r.doc("mixLevels");
+				const auto* tracks = m ? m->find("tracks") : nullptr;
+				for(size_t t = 0; tracks && t < tracks->asArray().size(); ++t)
+					most[t] = std::max(most[t], tracks->asArray()[t].asNumber());
+			}
+			took(R"({"op":"stop"})");
+			took(R"({"op":"stop"})", 1500);
+			took(R"({"op":"mixMeters","on":false})");
+			return most;
+		};
+		const auto k = std::to_string(number(member(_r.doc("machine"), {"doc", "kit", "current"})));
+		took(R"({"op":"clearPattern","p":44})", 1000);
+		for(const int t : {0, 12})
+			took(R"({"op":"step","p":44,"t":)" + std::to_string(t) + R"(,"s":0,"v":{"n":[60],"a":true,"f":true,"l":true}})");
+		took(R"({"op":"param","k":)" + k + R"(,"t":24,"page":7,"i":0,"v":1})");
+		took(R"({"op":"param","k":)" + k + R"(,"t":26,"page":7,"i":6,"v":50})");
+		took(R"({"op":"modSet","doc":{"schema":"mm-desk/modulators","version":1,"sources":[{"id":"l1","kind":"lfo"}],"links":[{"source":"l1","track":1,"param":9}]}})", 1000);
+		check(value("extras") == "on" && value("tracks") == "16" && value("extrasUsed").empty(), "extra effects are on by themselves");
+		const auto lfo = [&] { const auto* const m = _r.doc("mod"); return m ? ed::json::write(*m) : std::string(); };
+		auto was = lfo();
+		auto most = levels();
+		check(most[6] > -60, "T7 plays, " + std::to_string(most[6]) + " dB");
+		check(lfo() != was, "the app LFO runs");
+		const auto mine = kit();
+		took(R"({"op":"extras","on":false})", 1000);
+		was = lfo();
+		check(value("extras") == "off" && value("tracks") == "6", "off: a Monomachine's six tracks");
+		check(value("extrasUsed") == "sound B or effects on T1, T3; notes on T7", "it says what is in use: " + value("extrasUsed"));
+		most = levels();
+		check(most[0] > -60 && most[6] < -90, "T1 plays, T7 does not, " + std::to_string(most[0]) + ", " + std::to_string(most[6]) + " dB");
+		check(kit() == mine && lfo() == was, "nothing in the kit has changed, and the app LFO rested");
+		took(R"({"op":"extras","on":true})", 1000);
+		most = levels();
+		check(value("tracks") == "16" && value("extrasUsed").empty() && most[6] > -60, "on again: everything is back");
+		took(R"({"op":"modSet","doc":{"schema":"mm-desk/modulators","version":1,"sources":[],"links":[]}})");
+	}
+
 	void kitAndEdits(Rig& _r)
 	{
 		const auto at = [&](const uint8_t _p) { return held<ed::MmPattern>(_r, "pattern", _p, [](const Value& _v, auto& _e) { return ed::mmPatternFromJson(_v, _e); }); };
@@ -933,6 +992,56 @@ namespace
 	}
 }
 
+namespace
+{
+	// A project that is damaged leaves the work as it is, and the page can ask before it is opened (webApi.cpp, mdmm_state_whole).
+	void damagedProject(const bool _mono)
+	{
+		const auto machine = Machine::create(_mono);
+		const auto state = [&]
+		{
+			machine->receive(&toMachine::GetState, 1);
+			Bytes all;
+			std::array<std::array<float, 128>, Machine::g_outputs> out{};
+			std::array<float*, Machine::g_outputs> o{};
+			for(size_t i = 0; i < out.size(); ++i)
+				o[i] = out[i].data();
+			const std::array<const float*, 2> in{};
+			for(int i = 0; i < 4000 && all.empty(); ++i)
+			{
+				machine->render(in.data(), o.data(), 128);
+				for(const auto& p : machine->take(true))
+					if(p[0] == toDesk::State)
+						all.assign(p.begin() + 1, p.end());
+			}
+			return all;
+		};
+		const auto set = [&](Bytes _s) { _s.insert(_s.begin(), toMachine::SetState); machine->receive(_s.data(), _s.size()); };
+		const auto factory = state();
+		check(Machine::stateWhole(_mono, factory.data(), factory.size()), "a state as it was made is whole");
+		// other work than the factory's: without its kits, patterns and songs
+		Bytes work(factory.begin(), factory.begin() + 4);
+		const auto sizeAt = [&](const size_t _at) { return size_t{5} + factory[_at + 1] + (size_t{factory[_at + 2]} << 8) + (size_t{factory[_at + 3]} << 16); };
+		size_t at = 4, n = 0;
+		for(; at < factory.size(); at += sizeAt(at), ++n)
+			if(n < 9 || factory[at] != 'D')
+				work.insert(work.end(), factory.begin() + static_cast<std::ptrdiff_t>(at), factory.begin() + static_cast<std::ptrdiff_t>(at + sizeAt(at)));
+		set(work);
+		const auto mine = state();
+		check(!mine.empty() && mine != factory, "another work");
+		auto shorter = factory;
+		shorter.resize(shorter.size() / 2);
+		auto flipped = factory;
+		flipped[4 + 5 + 40] ^= 1;
+		check(!Machine::stateWhole(_mono, shorter.data(), shorter.size()) && !Machine::stateWhole(_mono, flipped.data(), flipped.size())
+			&& !Machine::stateWhole(!_mono, factory.data(), factory.size()), "half a state, one with a changed byte, the other machine's: not whole");
+		set(shorter);
+		check(state() == mine, "half a state leaves the work as it is");
+		set({});
+		check(state() == factory, "none at all: a new project");
+	}
+}
+
 int main(const int _argc, char** _argv)
 {
 	Rig rig;
@@ -948,12 +1057,15 @@ int main(const int _argc, char** _argv)
 		std::printf("%s\n%s\n", rig.types().c_str(), d ? ed::json::write(*d).substr(0, 6000).c_str() : "none");
 		return 0;
 	}
+	damagedProject(true);
+	damagedProject(false);
 	reads(true);
 	reads(false);
 	moreTracks(rig);
 	kitAndEdits(rig);
 	songs(rig);
 	chords(rig);
+	extras(rig);
 	machinedrum();
 	solos(false);
 	solos(true);

@@ -2,8 +2,8 @@
 /* The project's file on the page (1.0, the journey review's proposal 4), both editors. The host keeps the file: the standalone
    apps (mdFileMenu.h, with the same entries in their File menu) and the web page (mdmmWeb.js). A plug-in offers none: there the
    DAW's project holds the machine.
-     host -> page  {type: "files", name, saved, auto, say, n, look}   there are project files: the open one's name ("" for none), when it was
-                     saved and when the app last kept the work by itself ("15:42"), and a sentence to show, once for each n
+     host -> page  {type: "files", name, saved, auto, unkept, say, n, look}   there are project files: the open one's name ("" for none), when it was
+                     saved and when the app last kept the work by itself ("15:42") or why it does not (unkept), and a sentence to show, once for each n
                    {type: "fileMenu", do: "new" | "fresh" | "reset" | "import" | "export"}   the app's menu asks for a dialog of the page;
                      fresh: the project is saved (saveFirst), start the new one now
                    {type: "fileMenu", do: "wav", names, pattern, song, first, last}   the sheet of Export as WAV (files.wav: the host can):
@@ -29,7 +29,7 @@ const Files = (() => {
 	}
 	/* the times and the name, as Save's tooltip */
 	function about(s) {
-		return [s.name ? `${s.name}${s.saved ? `, saved at ${s.saved}` : ""}` : "Not saved in a file yet", s.auto ? `The app kept your work at ${s.auto}` : ""].filter(Boolean).join(". ") + ".";
+		return [s.name ? `${s.name}${s.saved ? `, saved at ${s.saved}` : ""}` : "Not saved in a file yet", s.unkept || s.auto && `The app kept your work at ${s.auto}`].filter(Boolean).join(". ") + ".";
 	}
 	function entries() {
 		const sel = document.getElementById("engsel"); if (!sel) return;
@@ -59,7 +59,7 @@ const Files = (() => {
 			it("Save", "file-save", "save"), it("Save as…", "file-save-as", "saveAs"),
 			...(state.wav ? [{ id: "file-wav", label: "Export as WAV…", run: () => run("wav") }] : []), "-",
 			{ id: "file-import", label: "Import SysEx…", run: () => Syx.menu("import") }, { id: "file-export", label: "Export SysEx…", run: () => Syx.menu("export") }, "-",
-			{ note: state.auto ? `Your work was kept by itself at ${state.auto}` : "Your work is kept by itself" }];
+			{ note: state.unkept || (state.auto ? `Your work was kept by itself at ${state.auto}` : "Your work is kept by itself") }];
 	}
 	/* ---- Export as WAV: one small sheet (#wavpop) ---- */
 	let pop = null, wav = null;	/* wav: {names, pattern, song, what, times, apart, ends, part: null or 0 to 1} */

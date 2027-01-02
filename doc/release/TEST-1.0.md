@@ -6,11 +6,13 @@ The rest runs without a person (doc/release/LOCAL-GATE.md, CI.md). Each line: th
 
 Work on a copy: first send yourself a full SysEx backup from the machine. Connect MIDI in and out, both ways, no other gear on the bus. In the editor's engine menu choose HW MIDI, and the machine's ports in AUDIO / MIDI.
 
+What runs without a machine: `nativeCableTest` and `mdHwMidiCableTest` put a stand-in machine (our own engine) at the far end of a MIDI cable that loses, cuts, damages, doubles and delays messages, pulls the cable and plugs it in again, and turn knobs on both sides. These steps are for what only the real machine shows: its own timing, its own controller messages, its SYSEX RECV screen and your MIDI interface.
+
 1. **Connect.** The card "Connecting" goes, and the display shows the machine's own pattern, kit and tempo.
 2. **Reconnect.** Pull the MIDI cable for 10 seconds, then plug it in: the editor says that no machine answers, then comes back by itself.
 3. **Edit from the editor.** Turn five knobs on three tracks, place four trigs and one lock: you hear each on the machine, and its own screen shows the same values.
-4. **Edit on the machine.** Turn two knobs and load another kit on the machine: the editor follows.
-5. **Mutes.** Mute three tracks in the editor, unmute one on the machine: both agree.
+4. **Edit on the machine.** Turn two knobs on the machine, then turn another knob of the same track in the editor: the editor shows all three, and the first two don't jump back. Load another kit on the machine: the editor follows. Knobs need the machine's own controller messages switched on in its GLOBAL menu.
+5. **Mutes.** Mute three tracks in the editor: the machine mutes them. Machinedrum: unmute one on the machine, and both agree. Monomachine: a mute made on the machine is not shown in the editor; that is a known limit.
 6. **Transport.** PLAY and STOP from the editor, then tempo up and down: the machine follows, without a jump back.
 7. **Save and load.** SAVE KIT and SAVE PATTERN from the editor, switch the machine to another pattern and back: the edits are there.
 8. **A long transfer.** Import one pattern bank with a SysEx file: it ends, and the machine answers the panel after it.

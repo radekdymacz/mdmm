@@ -145,7 +145,7 @@ function audTrack(key, t, plain) {
 	if (Aud && Aud.t == null) cmd("auditionStop", {});
 	const now = performance.now(), a = Aud = { key, t, at: now, last: now, sig: audSig(t), ptch: V.tracks[t]?.syn?.PTCH, pos: 0, length: s.length, rate: s.rate };
 	Bridge.send({ op: "noteOn", t, vel: 127 /* a plain step's */, pitch: 0 }, { onResult: r => { if (r && !r.ok && Aud === a) { Aud = null; plain(); } } });
-	clearTimeout(audNote.off); audNote.off = setTimeout(() => Bridge.send({ op: "noteOff", t, pitch: 0 }), 400);
+	audLater(t);
 	syncAud();
 }
 const AUD_MORE = 2000, audSig = t => { const y = V.tracks[t]?.syn; return y ? SMPL.slice(1).map(k => y[k]).join() : ""; };

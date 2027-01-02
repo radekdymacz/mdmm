@@ -18,6 +18,8 @@ internet. Nothing here is published by a script; putting it on a site is a separ
     node scripts/mdmm-web-page-test.cjs md       # the page in Chromium (Playwright): about a minute; also mm
     node scripts/mdmm-web-pair-test.cjs          # the page with both editors: about two minutes
     node scripts/mdmm-web-phone-test.cjs         # the phone page, with touches
+    node scripts/mdmm-web-kept-test.cjs          # what both pages keep: a page closed at once, two tabs, a full store, damaged files: about four minutes
+    node scripts/mdmm-web-extras-test.cjs        # the setting EXTRA EFFECTS off and on in all four pages: about two minutes
 
 ## How it is made
 
@@ -204,10 +206,10 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
   of the two don't share a step the drums' rows are used. With nothing on one machine the other's rows are both's, without a question.
   Choosing a song moves both machines, whatever the two songs hold (the Machinedrum's 25 to 32 are its own).
 - The project is one file with both machines, version 2, the same as the computer's page with both editors. The engine's whole state is
-  asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 1.5 s later
+  asked for once a minute while it plays; every document that changes in between goes into a journal in the same store 0.3 s later
   (`Machine.noteChange`), and back in with `set` after a forced end. It belongs to one kept state (`base`) and is dropped with another.
   A change of the chosen pattern goes in too (`pat`), also when no document changed. A page that is hidden writes it at once.
-  The pattern alone also goes to `localStorage` at once (`keepPattern`), for a tab that is closed; the newest of the two counts.
+  The pattern alone also goes to `localStorage` at once (`KeptStore.pattern`, the same for the phone and the computer), for a tab that is closed; the newest of the two counts.
 - What the pages say and mark: a sheet over the display repeats the display's line in its head; a dot means a kit that is not
   saved; a dot under a bar's number: the track has steps there; "MD A03  MM A01" stands in the display while the machines differ. Full
   value names come from `ValueNames` (shared with the desktop pages) where it is loaded, else the short ones.
@@ -244,9 +246,23 @@ desk and a machine each. Without an audio worklet the machine runs on the page's
 
 ## What is kept
 
-The machine's state and the editor's setup, in the browser's IndexedDB, per editor: every 5 s when something changed, also
-while it plays, and when the page is hidden. The machine writes its state in parts, a few per audio block, so the sound goes on.
-MAIN's level is kept too, and goes into a project file. The chosen pattern is kept on its own at once (`Keep.follow`), and chosen again at the start when the state is older.
+`web/page/mdmmKept.js`, the same for the computer's pages and the phone's, in the browser's IndexedDB, per editor:
+
+- the machine's whole state and the editor's setup, every 5 s when something changed, also while it plays, and when the page is hidden.
+  The machine writes its state in parts, a few per audio block, so the sound goes on, but it takes a second or more;
+- a **journal** of the documents (patterns, kits, songs, the kit that plays, the computer's global too) that changed since that state,
+  0.2 to 0.3 s after a change. A page that is closed this instant writes it to `localStorage`, which needs no time. At the next start
+  they go back in with `set` (`bringBack`); the whole state then has them;
+- a project that was opened, or a new one, at once.
+
+**Two tabs.** Each goes on from the state it found (`at`). When another tab has put work there meanwhile, this one doesn't write over it: it
+says that the other tab keeps the work, and offers to keep its own or to load the newest. A tab nobody worked in says nothing.
+What a tab only brought back from the journal stays the work of the tab that wrote it, and a pattern chosen there is nobody's, so neither stops
+the tab that is worked in. With both editors in one page the File menu says "kept" only when both machines are, and names the one that isn't.
+**A store that refuses** (full, not allowed): the page says so once, and the File menu no longer says that the work is kept, until a write
+goes through again. **A damaged project** is refused before it replaces anything (`mdmm_state_whole`: the block, and every document's checksum).
+
+MAIN's level is kept too, and goes into a project file. The chosen pattern is kept on its own at once (`Keep.follow`, `KeptStore.pattern`), and chosen again at the start when the state is older; the phone page shares it.
 KEEP MEMORY: OFF starts from factory memory each time.
 
 New project…, Open project…, Save and Save as… work on a `.mdmmweb` file (JSON: `format`, `version`, `machines`: the same states and

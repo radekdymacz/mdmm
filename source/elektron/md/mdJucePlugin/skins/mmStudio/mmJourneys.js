@@ -781,7 +781,7 @@ const MmJourneys = (() => {
 	Bridge.onMessage(m => { if (m.type === "mixLevels") mixSeen.n++; });
 	const mixInject = (rms, peak, clip) => window.gm.recv([{ type: "mixLevels", pairs: [0, 1, 2].map(k => ({ on: k < 2, clip: !!clip && k === 0, peak: [peak - 20 * k, peak - 20 * k], rms: [rms - 20 * k, rms - 20 * k] })) }]);
 	/* (pair k is 20 dB quieter than the one before: C/D and E/F show lower bars) */
-	const mixBar = (cls, k = 0, i = 0) => +($1(`[data-${cls}="${k}.${i}"]`)?.getAttribute("width") ?? NaN);
+	const mixBar = (cls, k = 0, i = 0) => 90 * parseFloat($1(`[data-${cls}="${k}.${i}"]`)?.style.transform.slice(7) ?? NaN), mixHold = () => 1052 + parseFloat($1('[data-mh="0.0"]').style.transform.slice(11));
 	const mixMeters = {
 		name: "mm-mix-meters", proves: [],
 		steps: [
@@ -796,7 +796,7 @@ const MmJourneys = (() => {
 					await sleep(120);
 					c.lo = mixBar("mr");
 					mixInject(-10, -3, false);
-					c.rm = mixBar("mr"); c.pk = mixBar("mp"); c.hd = +$1('[data-mh="0.0"]').getAttribute("x"); c.mid = mixBar("mr", 1, 0);
+					c.rm = mixBar("mr"); c.pk = mixBar("mp"); c.hd = mixHold(); c.mid = mixBar("mr", 1, 0);
 					c.W = 90; Journey.snapshot("mm-mix-meters"); },
 				screen: c => ok(c.rm > c.lo && Math.abs(c.rm - c.W * 50 / 60) < 3 && Math.abs(c.pk - c.W * 57 / 60) < 3 && c.pk > c.rm && c.hd > c.rm && c.hd > 1052 + c.W * 0.9 && c.hd < 1052 + c.W && c.mid < c.rm,
 					`before ${c.lo}, RMS ${c.rm} (want ${(c.W * 50 / 60).toFixed(1)}), peak ${c.pk} (want ${(c.W * 57 / 60).toFixed(1)}), hold x ${c.hd}, C/D ${c.mid}`) },
@@ -804,7 +804,7 @@ const MmJourneys = (() => {
 				act: async (u, c) => { mixInject(-6, 2, true); c.clip = $all(".mclip.on").map(e => e.dataset.mc).join(","); },
 				screen: c => ok(c.clip === "0", "lit: " + c.clip) },
 			{ say: "with nothing louder the bars fall by themselves, the hold tick stays",
-				act: async (u, c) => { c.hi = mixBar("mr"); c.hold0 = +$1('[data-mh="0.0"]').getAttribute("x"); await sleep(900); c.lo2 = mixBar("mr"); c.hold1 = +$1('[data-mh="0.0"]').getAttribute("x"); },
+				act: async (u, c) => { c.hi = mixBar("mr"); c.hold0 = mixHold(); await sleep(900); c.lo2 = mixBar("mr"); c.hold1 = mixHold(); },
 				screen: c => ok(c.lo2 < c.hi - 5 && Math.abs(c.hold1 - c.hold0) < 1, `RMS ${c.hi} then ${c.lo2}, hold x ${c.hold0} then ${c.hold1}`) },
 			{ say: "a pair the host did not enable (E/F) is dimmed", screen: () => ok($1('[data-mt="2"]').classList.contains("off") && !$1('[data-mt="0"]').classList.contains("off"), "E/F off " + $1('[data-mt="2"]').classList.contains("off")) },
 			{ say: "leave Mix for Pattern: the meters stop (no frames, the page tells the plug-in off) and the plug-in stops sending",
@@ -1414,7 +1414,7 @@ const MmJourneys = (() => {
 		name: "mm-track-meters", proves: [],
 		steps: [
 			{ say: "open Mix: the page asks for levels", act: async (u, c) => { c.out = []; c.send0 = Bridge.send; Bridge.send = (m, o) => { c.out.push(m); return c.send0.call(Bridge, m, o); }; u.click(tab("seq")); await sleep(200); u.click(tab("mix")); await sleep(200); }, screen: c => ok(c.out.some(m => m.op === "mixMeters" && m.on === true) && $all("[data-tm]").length === $all(".strip6").length, `asked ${JSON.stringify(c.out.filter(m => m.op === "mixMeters"))}, bars ${$all("[data-tm]").length}`) },
-			{ say: "a message with track levels: track 2 at -6 dB is a tall bar, a silent track has none", act: async (u, c) => { const L = Array(16).fill(-96); L[1] = -6; window.gm.recv([{ type: "mixLevels", pairs: [0, 1, 2].map(() => ({ on: true, clip: false, peak: [-96, -96], rms: [-96, -96] })), tracks: L }]); const h = n => $1(`[data-tm="${n}"] s`).style.height; c.h = [h(0), h(1)]; c.w = $1('[data-tm="1"]').getBoundingClientRect().width; Journey.snapshot("mm-track-meters"); },
+			{ say: "a message with track levels: track 2 at -6 dB is a tall bar, a silent track has none", act: async (u, c) => { const L = Array(16).fill(-96); L[1] = -6; window.gm.recv([{ type: "mixLevels", pairs: [0, 1, 2].map(() => ({ on: true, clip: false, peak: [-96, -96], rms: [-96, -96] })), tracks: L }]); const h = n => 100 * $1(`[data-tm="${n}"] s`).style.transform.slice(7, -1); c.h = [h(0), h(1)]; c.w = $1('[data-tm="1"]').getBoundingClientRect().width; Journey.snapshot("mm-track-meters"); },
 				screen: c => ok(parseFloat(c.h[1]) > 75 && parseFloat(c.h[0]) === 0 && c.w > 2, `heights ${c.h.join()}, width ${c.w}`) },
 			{ say: "a message without tracks (a ROM): no bars", act: async (u, c) => { window.gm.recv([{ type: "mixLevels", pairs: [0, 1, 2].map(() => ({ on: true, clip: false, peak: [-96, -96], rms: [-96, -96] })) }]); c.w = $1('[data-tm="1"]').getBoundingClientRect().width; }, screen: c => ok(c.w === 0, "width " + c.w) },
 			{ say: "leave Mix: the levels are switched off", act: async (u, c) => { c.out.length = 0; u.click(tab("seq")); await sleep(300); }, screen: c => ok(c.out.some(m => m.op === "mixMeters" && m.on === false), JSON.stringify(c.out.slice(0, 3))) }
@@ -4011,7 +4011,7 @@ const MmJourneys = (() => {
 			go("seq"), sel(0),
 			{ say: "click SPD on the LCD four times: 1X, 2X, 3/4X, 3/2X, in that order, each the pattern's multiplier", act: async (u, c) => { c.n0 = histN(); c.bad = []; c.seen = [patDoc().multiplier]; for (let i = 0; i < 4; i++) { const m = patDoc().multiplier; u.click('#lcd2 [data-l2="mult"]'); if (!await until(() => patDoc().multiplier !== m, 3000)) { c.bad.push("SPD stayed " + m); break; } c.seen.push(patDoc().multiplier); } },
 				screen: c => ok(!c.bad.length && ["1X", "2X", "3/4X", "3/2X"].every(m => c.seen.includes(m)) && c.seen[4] === c.seen[0] && same(c.seen.slice(0, 4).map(x => ["1X", "2X", "3/4X", "3/2X"].indexOf(x)).map((x, k, a) => (x - a[0] + 4) % 4), [0, 1, 2, 3]), "seen " + c.seen + " " + c.bad), within: 1000 },
-			{ say: "scroll SWG up and down past its ends: it stops at 50 % and at 80 %, the pattern holds the percent over 50", act: async (u, c) => { for (let i = 0; i < 40; i++) { u.wheel('#lcd2 [data-l2="swing"]', 1); await sleep(15); } await sleep(300); c.hi = patDoc().swingAmount; c.hit = $1('#lcd2 [data-l2="swing"] b').textContent; for (let i = 0; i < 40; i++) { u.wheel('#lcd2 [data-l2="swing"]', -1); await sleep(15); } await sleep(300); c.lo = patDoc().swingAmount; c.lot = $1('#lcd2 [data-l2="swing"] b').textContent; },
+			{ say: "scroll SWG up and down past its ends: it stops at 50 % and at 80 %, the pattern holds the percent over 50", act: async (u, c) => { for (let i = 0; i < 40; i++) { u.wheel('#lcd2 [data-l2="swing"]', 1); await sleep(15); } await until(() => patDoc().swingAmount === 30, 3000); c.hi = patDoc().swingAmount; c.hit = $1('#lcd2 [data-l2="swing"] b').textContent; for (let i = 0; i < 40; i++) { u.wheel('#lcd2 [data-l2="swing"]', -1); await sleep(15); } await until(() => patDoc().swingAmount === 0, 3000); c.lo = patDoc().swingAmount; c.lot = $1('#lcd2 [data-l2="swing"] b').textContent; },
 				machine: c => ok(c.hi === 30 && c.lo === 0 && c.hit === "80%" && c.lot === "50%", `top ${c.hi} ${c.hit}, bottom ${c.lo} ${c.lot}`), within: 8000 },
 			{ say: "click ×2 on the LCD: the pattern doubles, the new pages copies of the first (the notes of the first half again in the second)", act: async (u, c) => { c.len0 = patDoc().length; if (c.len0 > 32) { u.click('#lcd2 [data-l2="len"]'); await sleep(500); } c.len = patDoc().length; c.t0 = bitsOf(0, "trig").filter(s => s < c.len); c.notes0 = (patDoc().tracks[0].notes || []).filter(([s]) => s < c.len); u.click('#lcd2 [data-l2="dbl"]'); await until(() => patDoc().length === c.len * 2, 4000); },
 				machine: c => ok(patDoc().length === c.len * 2 && same(bitsOf(0, "trig").filter(s => s >= c.len && s < 2 * c.len).map(s => s - c.len), c.t0) && same((patDoc().tracks[0].notes || []).filter(([s]) => s >= c.len && s < 2 * c.len).map(([s, n]) => [s - c.len, n]), c.notes0), `length ${patDoc().length} for ${c.len * 2}; trigs ${bitsOf(0, "trig")} (first half ${c.t0}); notes ${JSON.stringify(patDoc().tracks[0].notes)}`), within: 8000 },

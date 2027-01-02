@@ -104,6 +104,7 @@ namespace mmDesk
 		bool onTelemetry(const Telemetry& _telemetry) override;
 		void onWorkingKit(const Bytes& _region) override;
 		void sendModulation(uint8_t _track, uint8_t _param, uint8_t _value, const Documents& _view) override;
+		void onMachineParam(uint8_t _track, uint8_t _page, uint8_t _index, uint8_t _value, const Documents& _view) override;
 		void onHostStop(const Documents& _view) override;
 		void onHostPlay() override;
 		const Telemetry& telemetry() const override { return m_tel; }
@@ -324,6 +325,7 @@ namespace mmDesk
 		void pumpSongReload(double _now);
 		void loadEditedSong(double _now);
 		int polyVoices(const Documents& _view, int _track) const;
+		std::string extrasUsed(const Documents& _view) const override;
 		bool songWaitsForLoad() const;		// the machine stands in SONG mode with an edit of its song not loaded
 		bool songIsIn();
 		void askTaken(double _now);

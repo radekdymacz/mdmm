@@ -328,6 +328,7 @@ namespace mdJucePlugin
 			}
 
 			void setLoad(const double _share) override { m_machine.setLoad(_share); }
+			void setExtras(const bool _on) override { m_machine.setExtras(_on); }
 			void setKeysTrack(const int _track) override { m_keys.select(_track); }
 
 			void releaseKeys() override
@@ -512,7 +513,9 @@ namespace mdJucePlugin
 
 	NativeDevice::Samples::Bank NativeDevice::Samples::read(uint32_t& _sequence)
 	{
+		decltype(m_old) old;	// freed here, after the lock
 		const std::lock_guard lock(m_mutex);
+		old.swap(m_old);
 		_sequence = m_sequence;
 		return m_bank;
 	}
@@ -522,6 +525,13 @@ namespace mdJucePlugin
 		const std::unique_lock lock(m_mutex, std::try_to_lock);
 		if(!lock || m_bank == _bank)
 			return;
+		for(auto& old : m_old)
+		{
+			if(old)
+				continue;
+			old = std::move(m_bank);
+			break;
+		}
 		m_bank = _bank;
 		++m_sequence;
 	}
