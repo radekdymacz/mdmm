@@ -116,6 +116,7 @@ namespace mdJucePlugin
 		mutable std::mutex m_heldMutex;
 		std::vector<uint8_t> m_held;
 		std::vector<pluginLib::ProjectChunk> m_heldFree;	// the machine-free chunks as the held project left them
+		std::vector<pluginLib::ProjectChunk> m_newSettings;	// the plug-in's own settings as a new one has them (startSession)
 		std::atomic<uint32_t> m_setupVersion{0};
 		std::unique_ptr<DeskSession> m_session;
 		std::shared_ptr<void> m_editFlowDriver;	// a test build's edit-flow driver (mdEditFlowDriver.h); gone before the session

@@ -80,6 +80,7 @@ namespace mdJucePlugin
 
 		AudioPluginAudioProcessor& m_processor;
 		Controller& m_controller;
+		std::shared_ptr<MmStudioLink*> m_alive;	// before the listener that uses it: made first, gone last
 		baseLib::EventListener<synthLib::SysexBuffer> m_sysexListener;
 		std::vector<baseLib::EventListener<pluginLib::Parameter*>> m_paramListeners;
 		std::array<std::atomic<uint64_t>, 6> m_dirtyParams{};		// bit page*8+index; 56 level, 57 mute
@@ -96,6 +97,5 @@ namespace mdJucePlugin
 		deskCore::LifeFacts::Probe m_probed = deskCore::LifeFacts::Probe::Loading;
 		mutable uint64_t m_nativeSeen = 0;		// our own engine's device and epoch (mdNativeDevice.h), as the desk last read it
 		mutable uint64_t m_nativeEpoch = 0;
-		std::shared_ptr<MmStudioLink*> m_alive;
 	};
 }

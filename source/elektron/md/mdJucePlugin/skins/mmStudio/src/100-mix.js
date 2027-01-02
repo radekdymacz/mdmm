@@ -17,7 +17,7 @@ function outOf(b){if(S.routing==="6xMONO")return"not sent out";if(b==="AB")retur
    sample over 0 dBFS). -60 dB at the left end, 0 dBFS at the right. Decay is the page's: 30 dB a second, the bars fall
    on their own between messages. An output the host did not enable is dimmed. The LCD's ink only. */
 const MX0=1052,MXW=90,MFLOOR=-60,MFALL=0.03,MHOLD=1500,MCLIP=4000,MQ=-96;
-const MIXM={want:false,raf:0,els:null,drawn:"",pairs:BUSES.map(()=>({on:false,clipAt:-1e9,ch:[0,1].map(()=>({pk:MQ,rm:MQ,hv:MQ,ht:-1e9,t:0}))}))};
+const MIXM={want:false,raf:0,els:null,drawn:"",at:0,pairs:BUSES.map(()=>({on:false,clipAt:-1e9,ch:[0,1].map(()=>({pk:MQ,rm:MQ,hv:MQ,ht:-1e9,t:0}))}))};
 const mdecay=(v,t0,now)=>Math.max(MQ,v-MFALL*Math.max(0,now-t0));
 const mholdAt=(c,now)=>now-c.ht<MHOLD?c.hv:mdecay(c.hv,c.ht+MHOLD,now);
 const mpos=db=>Math.max(0,Math.min(1,(db-MFLOOR)/-MFLOOR));
@@ -33,7 +33,7 @@ function meterSvg(k,y){const nm=["A/B","C/D","E/F"][k],bar=(i,yy)=>`<rect class=
 function mixMeterEls(){const E=MIXM.els;if(E&&E.root.isConnected)return E;const root=document.querySelector("svg.route");if(!root)return MIXM.els=null;
  const one=a=>{const o={};root.querySelectorAll(`[${a}]`).forEach(e=>{o[e.getAttribute(a)]=e});return o};
  return MIXM.els={root,pk:one("data-mp"),rm:one("data-mr"),hd:one("data-mh"),clip:one("data-mc"),grp:one("data-mt")}}
-function mixMeterPaint(now,force){const E=mixMeterEls();if(!E)return;if(force)MIXM.drawn="";let key="";
+function mixMeterPaint(now,force){const E=mixMeterEls();if(!E)return;MIXM.at=now;if(force)MIXM.drawn="";let key="";
  BUSES.forEach((b,k)=>{const sh=[0,1].map(i=>mixShown(k,i,now));key+=sh.map(x=>[x.pk,x.rm,x.hd,x.clip,x.on].map(v=>typeof v==="number"?Math.round(v*MXW):+v).join(",")).join(";")+"|"});
  if(key===MIXM.drawn)return;MIXM.drawn=key;
  BUSES.forEach((b,k)=>{const P=MIXM.pairs[k];E.grp[k]?.classList.toggle("off",!P.on);
@@ -41,7 +41,8 @@ function mixMeterPaint(now,force){const E=mixMeterEls();if(!E)return;if(force)MI
    E.pk[id]?.setAttribute("width",(x.pk*MXW).toFixed(1));E.rm[id]?.setAttribute("width",(x.rm*MXW).toFixed(1));
    E.hd[id]?.setAttribute("x",(MX0+Math.max(0,x.hd*MXW-1.5)).toFixed(1));E.hd[id]?.setAttribute("opacity",x.hd>0?"1":"0")});
   E.clip[k]?.classList.toggle("on",mixShown(k,0,now).clip)})}
-function mixMeterFrame(){MIXM.raf=0;if(!MIXM.want)return;mixMeterPaint(performance.now());MIXM.raf=requestAnimationFrame(mixMeterFrame)}
+/* between messages the bars fall on their own, as often as messages come: on every frame they kept a slow computer busy */
+function mixMeterFrame(){MIXM.raf=0;if(!MIXM.want)return;if(performance.now()-MIXM.at>=40)mixMeterPaint(performance.now());MIXM.raf=requestAnimationFrame(mixMeterFrame)}
 /* the host's message: into the state, drawn at once when this page is shown; a message while it is not (a restarted page,
    a host that did not hear the page leave) is answered with off */
 function mixLevels(m){if(!MIXM.want){if(HOST.mixMeters)HOST.mixMeters(false);return}mixFeed(m,performance.now());mixMeterPaint(performance.now());DeskVolume.trackLevels(m.tracks)}

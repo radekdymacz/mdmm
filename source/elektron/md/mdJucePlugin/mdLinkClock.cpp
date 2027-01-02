@@ -112,9 +112,10 @@ namespace mdJucePlugin
 				return LinkFollower::Transport{false, 0.0, 0.0};
 			return {};
 		}
-		if(!m_wasOn || m_samples > 1e12)
+		if(!m_wasOn || m_samples > 1e12 || _sampleRate != m_rate)
 		{
 			m_wasOn = true;
+			m_rate = _sampleRate;
 			m_samples = 0;
 			m_peer->hostTime.reset();
 		}

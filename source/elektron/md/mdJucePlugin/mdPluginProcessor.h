@@ -235,6 +235,9 @@ namespace mdJucePlugin
 		bool usesMidiLearn() const override;
 		bool machineStateExpected() const override { return machineFacts().kind != MachineFacts::Kind::Native; }	// ours is in the editor's chunks
 		void saveChunkData(baseLib::BinaryStream& _stream) override;
+		// The plug-in's own settings, which live without a machine (DeskHost::holdState): pluginLib's, and "RAMF"
+		void saveOwnSettings(baseLib::BinaryStream& _stream);
+		void saveRamRecordingMode(baseLib::BinaryStream& _stream) const;
 		void loadChunkData(baseLib::ChunkReader& _reader) override;
 		bool loadCustomData(const std::vector<uint8_t>& _sourceBuffer) override;
 		// No ROM: the project stays as it was (DeskHost::holdState, UPSTREAM.md); the ROM's arrival restores it.
@@ -263,7 +266,7 @@ namespace mdJucePlugin
 		// the folder), saved with the project (chunk "ROMC"). Empty: the engine's own search finds one.
 		// useRom checks the name and makes the choice; the caller restarts the machine (rebootDevice).
 		bool useRom(const std::string& _fileName);
-		const std::string& romChoice() const { return m_romChoice; }
+		std::string romChoice() const { const std::lock_guard lock(m_romNamesMutex); return m_romChoice; }
 		// the file name of the image the machine runs or would run now (the choice, else the search's first)
 		std::string activeRomName() const;
 		// The firmware of the image the next start runs: the chosen one's, else what the engine's search finds
@@ -276,7 +279,7 @@ namespace mdJucePlugin
 		juce::MemoryBlock takeLeftProject(md::Firmware _firmware);
 		void machineMemoryStartsOver() { m_memory.startOver(); }
 		// the file name the machine started with (the choice, or what the search found); empty before a device exists
-		const std::string& runningRomName() const { return m_runningRom; }
+		std::string runningRomName() const { const std::lock_guard lock(m_romNamesMutex); return m_runningRom; }
 		// the project (a state as getStateInformation made it) loaded again after a restart, with the machine memory's
 		// "replaced" mark; the held state's way, for a state in hand
 		void restoreState(const void* _data, int _size);
@@ -352,6 +355,9 @@ namespace mdJucePlugin
 		void engineOf(const void* _data, int _size);
 		std::atomic<bool> m_ownEngine{false};
 		bool m_keepRomChoice = false;	// restoreHeldState: the person chose the image, the project's name for it does not count
+		// The two names: a project load on the host's thread writes them while the session reads them on the message thread
+		mutable std::mutex m_romNamesMutex;
+		void setRunningRom(std::string _name) { const std::lock_guard lock(m_romNamesMutex); m_runningRom = std::move(_name); }
 		std::string m_romChoice;	// the ROM folder's file this instance was told to run ("" = none chosen)
 		std::map<md::Firmware, juce::MemoryBlock> m_leftProjects;
 		std::string m_runningRom;	// the file name the last createDevice used

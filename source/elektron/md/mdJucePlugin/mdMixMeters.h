@@ -130,7 +130,7 @@ namespace mdJucePlugin::mixMeters
 		Levels take() noexcept
 		{
 			const uint32_t old = m_active.fetch_xor(1u, std::memory_order_seq_cst);
-			while(m_busy[old].load(std::memory_order_acquire))
+			while(m_busy[old].load(std::memory_order_seq_cst))	// Dekker: an acquire could still miss the claim
 				std::this_thread::yield();		// the audio thread is in the last block it began on this window
 			Window& w = m_win[old];
 			Levels l;

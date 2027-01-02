@@ -94,6 +94,9 @@ namespace pluginLib
 
 		virtual void saveCustomData(std::vector<uint8_t>& _targetBuffer);
 		virtual void saveChunkData(baseLib::BinaryStream& s);
+		// The part of saveChunkData that is the plug-in's own and not the machine's: the gain, the sample rate conversion,
+		// the MIDI ports and routes, the program's name
+		void saveSettingsChunks(baseLib::BinaryStream& s);
 		virtual bool loadCustomData(const std::vector<uint8_t>& _sourceBuffer);
 		virtual void loadChunkData(baseLib::ChunkReader& _cr);
 

@@ -153,7 +153,7 @@ const DeskVolume = (() => {
 		const s = state || { l: quiet, r: quiet, clip: false };
 		for (const [k, c] of [["L", s.l], ["R", s.r]]) {
 			const bar = b.querySelector(".vol" + k);
-			bar.querySelector(".volfill").style.height = (pos(dbOfLevel(c.level)) * 100).toFixed(1) + "%";
+			bar.querySelector(".volfill").style.transform = rise(dbOfLevel(c.level));
 			const h = bar.querySelector(".volhold");
 			h.style.bottom = (pos(dbOfLevel(c.hold)) * 100).toFixed(1) + "%";
 			h.hidden = !(c.hold > 0.001);
@@ -199,11 +199,13 @@ const DeskVolume = (() => {
 		}
 		f.style.setProperty("--f", (p * 100).toFixed(1) + "%");
 		f.setAttribute("aria-valuenow", String(gain == null ? MIN : gain)); f.setAttribute("aria-valuetext", text(gain));
-		m.querySelector(".mainread").textContent = text(gain).replace(" dB", "");
-		m.querySelector(".mtl s").style.height = (pos(dbOfLevel(s.l.level)) * 100).toFixed(1) + "%";
-		m.querySelector(".mtr s").style.height = (pos(dbOfLevel(s.r.level)) * 100).toFixed(1) + "%";
+		const r = m.querySelector(".mainread"), said = text(gain).replace(" dB", ""); if (r.textContent !== said) r.textContent = said;
+		m.querySelector(".mtl s").style.transform = rise(dbOfLevel(s.l.level));
+		m.querySelector(".mtr s").style.transform = rise(dbOfLevel(s.r.level));
 		m.classList.toggle("clip", !!(state && state.clip));
 	}
+	/* a level's bar: the whole height, scaled from its foot. A height would lay the page out again for every picture of its glide */
+	const rise = db => `scaleY(${pos(db).toFixed(3)})`;
 	/* the level of each track on Mix, only from our own engine (mixLevels' tracks: 16 peaks in dBFS, T1 to T16 by place):
 	   a thin bar beside the fader, on MAIN's scale, with the meter's own fall. No tracks (a ROM, a real machine): no bars.
 	   trackBar(i): the bar's HTML inside a fader; trackLevels(list): the bars after a message, or gone (null) */
@@ -215,7 +217,7 @@ const DeskVolume = (() => {
 		if (!on) { trackSt = []; return; }
 		const t = now(), dt = Math.max(0, t - trackAt); trackAt = t;
 		trackSt = list.map((db, i) => side(trackSt[i] || { level: 0, hold: 0, holdAt: -1e9 }, db > -96 ? Math.pow(10, db / 20) : 0, dt, t));
-		for (const b of document.querySelectorAll("[data-tm]")) b.firstElementChild.style.height = (pos(dbOfLevel(trackSt[+b.dataset.tm]?.level || 0)) * 100).toFixed(1) + "%";
+		for (const b of document.querySelectorAll("[data-tm]")) b.firstElementChild.style.transform = rise(dbOfLevel(trackSt[+b.dataset.tm]?.level || 0));
 	}
 	function update(m) {
 		last = m;

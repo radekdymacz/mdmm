@@ -1295,6 +1295,62 @@ namespace
 		return true;
 	}
 
+	// A MIDI output whose queue is full for a moment (a slow port, or its thread holding the lock): a host write that
+	// met it left the queue of changes and was sent only if the parameter moved again.
+	void verifyFullOutputReplay(Harness& _harness)
+	{
+		struct SlowPort : pluginLib::MidiOutputSink
+		{
+			explicit SlowPort(std::atomic<bool>& _open) : open(_open) {}
+			juce::String getIdentifier() const override { return "slow port"; }
+			void start() override { running = true; }
+			void stop() override { running = false; }
+			bool isRunning() const override { return running; }
+			void sendMessageNow(const juce::MidiMessage&) override
+			{
+				while(!open.load())
+					std::this_thread::sleep_for(std::chrono::milliseconds(1));
+			}
+			std::atomic<bool>& open;
+			std::atomic<bool> running{false};
+		};
+		auto& controller = _harness.controller;
+		auto& processor = controller.getProcessor();
+		auto& ports = processor.getMidiPorts();
+		auto& matrix = processor.getMidiRoutingMatrix();
+		using Source = synthLib::MidiEventSource;
+		const auto matrixBefore = matrix;
+		for(int i = 0; i < 64; ++i)
+			controller.processRealtimeParameterChanges(1024);	// no recovery marker left of the overflow before
+		std::atomic<bool> open{false};
+		require(ports.setMidiOutputSink(std::make_unique<SlowPort>(open)), "the slow port was not taken");
+		matrix.setEnabled(Source::Editor, Source::Physical, synthLib::MidiRoutingMatrix::EventType::All, true);
+		const synthLib::SMidiEvent filler(Source::Editor, 0xb0, 1, 1);
+		int refusals = 0;	// a refusal may be the lock alone: full is several in a row
+		for(int i = 0; i < 1000000 && refusals < 50; ++i)
+		{
+			refusals = ports.trySend(filler) ? 0 : refusals + 1;
+			if(refusals)
+				std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+		auto& probe = *parameters(_harness, false).front();
+		const auto before = controller.getTransmittedAutomationChangeCount();
+		hostWrite(probe, static_cast<int>((probe.getUnnormalizedValue() + 41) & 0x7f));
+		controller.processRealtimeParameterChanges(64);
+		const auto whileFull = controller.getTransmittedAutomationChangeCount();
+		open.store(true);
+		for(int i = 0; i < 2000 && controller.getTransmittedAutomationChangeCount() == before; ++i)
+		{
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+			controller.processRealtimeParameterChanges(64);
+		}
+		const auto after = controller.getTransmittedAutomationChangeCount();
+		ports.setMidiOutputSink(std::unique_ptr<pluginLib::MidiOutputSink>());
+		matrix = matrixBefore;
+		require(refusals == 50 && whileFull == before, "the full port took the host write");
+		require(after == before + 1, "a host write that met a full MIDI port was not sent once the port was free");
+	}
+
 	void verifyArchitecture(const md::MachineModel _model)
 	{
 		verifyRetriedKitSynchronization(_model, false);
@@ -1311,6 +1367,7 @@ namespace
 		verifyStateLoadReplacesSameSlotBaseline(harness);
 		verifyMuteOwnership(harness);
 		verifyOrderedIntentArchitecture(harness);
+		verifyFullOutputReplay(harness);
 		verifyAdversarialRestoreSynchronization(harness);
 		verifyConcurrentPublicationArchitecture(harness);
 		std::cout << "mdAutomationRobustnessTest: " << modelName(_model)

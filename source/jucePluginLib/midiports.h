@@ -97,6 +97,7 @@ namespace pluginLib
 		juce::MidiInput* getMidiInput() const;
 
 		bool setMidiOutput(const juce::String& _out);
+		bool setMidiOutputSink(std::unique_ptr<MidiOutputSink> _out) { return m_midiOutput.setOutput(std::move(_out)); }
 		bool setMidiInput(const juce::String& _in);
 
 		juce::String getInputId() const;

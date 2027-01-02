@@ -384,6 +384,11 @@ namespace pluginLib
 				s.write(buffer);
 			}
 		}
+		saveSettingsChunks(s);
+	}
+
+	void Processor::saveSettingsChunks(baseLib::BinaryStream& s)
+	{
 		{
 			baseLib::ChunkWriter cw(s, "GAIN", 1);
 			s.write<uint32_t>(1);	// version
