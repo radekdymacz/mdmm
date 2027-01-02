@@ -104,6 +104,7 @@ namespace mmDesk
 		bool onTelemetry(const Telemetry& _telemetry) override;
 		void onWorkingKit(const Bytes& _region) override;
 		void sendModulation(uint8_t _track, uint8_t _param, uint8_t _value, const Documents& _view) override;
+		void onMachineParam(uint8_t _track, uint8_t _page, uint8_t _index, uint8_t _value, const Documents& _view) override;
 		void onHostStop(const Documents& _view) override;
 		void onHostPlay() override;
 		const Telemetry& telemetry() const override { return m_tel; }

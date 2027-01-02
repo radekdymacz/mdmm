@@ -110,6 +110,8 @@ namespace mmDesk
 		virtual void onWorkingKit(const Bytes& _region) = 0;
 		// App modulation of the kit that plays: param = DATA page * 8 + index.
 		virtual void sendModulation(uint8_t _track, uint8_t _param, uint8_t _value, const Documents& _view) = 0;
+		// HW MIDI: a DATA knob (_page 0-6) or the level (_page 7) turned on the machine itself
+		virtual void onMachineParam(uint8_t _track, uint8_t _page, uint8_t _index, uint8_t _value, const Documents& _view) = 0;
 
 		// B-210, in a DAW: the host's transport stopped, or the host's MIDI in sent MIDI Stop. The firmware heard MIDI Stop,
 		// which on the Monomachine is a pause (PROBES-manual-gaps.md P1, P1b): LOAD SONG and a cued pattern wait for a real

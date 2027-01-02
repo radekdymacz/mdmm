@@ -39,6 +39,26 @@ namespace deskWire::md
 		return Bytes{(*cc)[0], (*cc)[1], (*cc)[2]};
 	}
 
+	// What a knob, a level or a mute turned on the machine sends (its own CCs, the same map as above): _index 0-23 a kit
+	// parameter, g_levelIndex the level, g_muteIndex the mute (_value 0 or 1). Nothing for any other message or channel.
+	constexpr uint8_t g_muteIndex = 25;
+	struct Heard
+	{
+		uint8_t track = 0, index = 0, value = 0;
+	};
+	inline std::optional<Heard> heard(const uint8_t _baseChannel, const Bytes& _m)
+	{
+		namespace a = ::md::automation;
+		if(_m.size() != 3)
+			return std::nullopt;
+		const auto c = a::decodeParameterChange(::md::MachineModel::Machinedrum, {_m[0], _m[1], _m[2]}, _baseChannel);
+		if(!c)
+			return std::nullopt;
+		const auto index = c->page == a::machinedrum::Level ? g_levelIndex : c->page == a::machinedrum::Mute ? g_muteIndex
+			: static_cast<uint8_t>(c->page * 8 + c->index);
+		return Heard{c->track, index, c->value};
+	}
+
 	// A note on (_velocity 1-127) or note off (0) on MIDI channel _channel (0-15).
 	inline std::optional<Bytes> note(const uint8_t _channel, const uint8_t _note, const uint8_t _velocity)
 	{

@@ -125,6 +125,7 @@ namespace pluginLib
 			m_thread.reset();
 		}
 
+		endNotes();
 		{
 			std::lock_guard lock(m_mutex);
 			if(m_output != nullptr && m_output->isRunning())
@@ -181,8 +182,30 @@ namespace pluginLib
 			lock.unlock();
 			m_condition.notify_all();
 			if(output != nullptr)
+			{
 				output->sendMessageNow(message);
+				noteSent(message);
+			}
 		}
+	}
+
+	void MidiOutputDispatcher::noteSent(const juce::MidiMessage& _message)
+	{
+		if(_message.isNoteOnOrOff())
+			m_sounding.set(static_cast<size_t>(_message.getChannel() - 1) * 128 + static_cast<size_t>(_message.getNoteNumber()), _message.isNoteOn());
+	}
+
+	// The output goes (another one is chosen, the plug-in or the app closes): what it still sounds would sound for ever,
+	// since its note offs would go to the next output or nowhere.
+	void MidiOutputDispatcher::endNotes()
+	{
+		if(m_output != nullptr && m_sounding.any())
+		{
+			for(size_t i = 0; i < m_sounding.size(); ++i)
+				if(m_sounding[i])
+					m_output->sendMessageNow(juce::MidiMessage::noteOff(static_cast<int>(i / 128) + 1, static_cast<int>(i % 128)));
+		}
+		m_sounding.reset();
 	}
 
 	MidiPorts::MidiPorts(Processor& _processor) : m_processor(_processor)
