@@ -20,6 +20,8 @@
 #include "native/mdNative/nativeMachinedrum.h"
 #include "native/mdNative/nativeMonomachine.h"
 
+#include "dsp56kBase/threadtools.h"
+
 #include "juce_audio_utils/juce_audio_utils.h"
 
 #include <algorithm>
@@ -35,6 +37,10 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+#if !JUCE_WINDOWS
+#include <ctime>
+#endif
 
 #if JUCE_MAC
 #include <CoreFoundation/CoreFoundation.h>
@@ -61,6 +67,24 @@ namespace
 	}
 
 	Bytes bytesOf(const juce::MidiMessage& _m) { return Bytes(_m.getRawData(), _m.getRawData() + _m.getRawDataSize()); }
+
+	// What this thread itself has run, in ms (0 on Windows): a block that took longer waited or was not scheduled
+	double threadMs()
+	{
+#if JUCE_WINDOWS
+		return 0;
+#else
+		timespec t{};
+		clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+		return static_cast<double>(t.tv_sec) * 1e3 + static_cast<double>(t.tv_nsec) / 1e6;
+#endif
+	}
+
+	struct Block
+	{
+		uint64_t n = 0;
+		double wall = 0, own = 0;	// ms
+	};
 
 	// The machine at the far end, on its own thread, in real time
 	template<typename Machine>
@@ -264,18 +288,26 @@ namespace
 		jp.prepareToPlay(44100.0, 256);
 		std::atomic<bool> stop{false};
 		std::atomic<float> loudest{0};
-		std::atomic<double> longest{0};
+		std::vector<Block> slow;	// the audio thread's until it ended: blocks over 1 ms
+		slow.reserve(4096);
+		uint64_t blocks = 0;
 		std::thread audio([&]
 		{
+			// as a host's audio thread runs (macOS; elsewhere this does nothing)
+			dsp56k::ThreadTools::setCurrentThreadRealtimeParameters(44100, 256);
 			juce::AudioBuffer<float> buffer(jp.getTotalNumOutputChannels(), 256);
 			const auto start = Clock::now();
 			for(uint64_t n = 0; !stop; ++n)
 			{
 				buffer.clear();
 				juce::MidiBuffer midi;
+				const auto own = threadMs();
 				const auto t = Clock::now();
 				jp.processBlock(buffer, midi);
-				longest = std::max(longest.load(), std::chrono::duration<double, std::milli>(Clock::now() - t).count());
+				const Block b{n, std::chrono::duration<double, std::milli>(Clock::now() - t).count(), threadMs() - own};
+				if(b.wall > 1 && slow.size() < slow.capacity())
+					slow.push_back(b);
+				blocks = n + 1;
 				loudest = std::max(loudest.load(), buffer.getMagnitude(0, buffer.getNumSamples()));
 				std::this_thread::sleep_until(start + std::chrono::microseconds(n * 256 * 1000000 / 44100));
 			}
@@ -367,10 +399,14 @@ namespace
 			check(pumpUntil([&] { return lifecycle() == "ready"; }, 8000), "and the editor goes on");
 			check(pumpUntil([&] { return shown() == 59; }, 3000), "with the kit it had");
 			check(errors == errors0, "nothing else failed");
-			std::printf("  (the longest audio block took %.1f ms of 5.8)\n", longest.load());
 		}
 		stop = true;
 		audio.join();
+		std::sort(slow.begin(), slow.end(), [](const Block& _a, const Block& _b) { return _a.wall > _b.wall; });
+		std::printf("  (%zu of %llu audio blocks took over 1 ms of 5.8)\n", slow.size(), static_cast<unsigned long long>(blocks));
+		for(size_t i = 0; i < std::min<size_t>(slow.size(), 8); ++i)
+			std::printf("  (at %.2f s: %.1f ms, of which the audio thread ran %.1f)\n",
+				static_cast<double>(slow[i].n) * 256 / 44100, slow[i].wall, slow[i].own);
 		session->detach();
 		jp.releaseResources();
 		unplug();
