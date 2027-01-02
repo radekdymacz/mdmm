@@ -272,7 +272,8 @@ namespace elektronData
 		const auto q = [](const int _v) { return static_cast<int16_t>(std::max(-32767, _v)); };
 		for(size_t b = 0; b < bins; ++b)
 		{
-			const auto from = n * b / bins, to = std::max(from + 1, n * (b + 1) / bins);
+			const auto at = [&](const size_t _b) { return static_cast<size_t>(uint64_t{n} * _b / bins); };		// size_t has 32 bits in a browser
+			const auto from = at(b), to = std::max(from + 1, at(b + 1));
 			const auto [lo, hi] = std::minmax_element(p.begin() + static_cast<std::ptrdiff_t>(from), p.begin() + static_cast<std::ptrdiff_t>(to));
 			out.push_back(q(*lo));
 			out.push_back(q(*hi));
@@ -530,6 +531,8 @@ namespace elektronData
 					if(const auto from = le32(&_b[body]), to = le32(&_b[body + 4]); from < to)
 						c.loop = {from, to};
 				}
+				if(size > _b.size() - body)
+					break;		// the last one; its size may be wrong, and 32 bits would come round
 				o = body + size + (size & 1);
 			}
 			if(!format || !data)
@@ -591,6 +594,8 @@ namespace elektronData
 						dataSize = avail - 8 - offset;
 					}
 				}
+				if(size > _b.size() - body)
+					break;		// the last one; its size may be wrong, and 32 bits would come round
 				o = body + size + (size & 1);
 			}
 			if(!comm || !data)

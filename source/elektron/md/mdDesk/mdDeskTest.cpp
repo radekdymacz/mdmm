@@ -609,6 +609,39 @@ namespace
 		r = run(docs, cmd(R"({"op":"pasteRow","s":1,"i":1})"), clip);
 		check(r.errors.empty() && std::get<ed::MdSong>(r.changes.at(0).after).rows.size() == 6, "paste a row");
 
+		// The rows a loop repeats, one after the other: the loop stays one, and goes with the last of them.
+		const auto kinds = [](const ed::MdSong& _s)
+		{
+			std::string out;
+			for(size_t i = 0; i < _s.rows.size(); ++i)
+				switch(ed::songRowKind(_s.rows[i], i))
+				{
+				case ed::MdSongRowKind::Pattern: out += "P "; break;
+				case ed::MdSongRowKind::Loop: out += "L" + std::to_string(_s.rows[i].target) + " "; break;
+				case ed::MdSongRowKind::Jump: out += "J "; break;
+				case ed::MdSongRowKind::Halt: out += "H "; break;
+				default: out += "E"; break;
+				}
+			return out;
+		};
+		const auto edit = [&](const ed::json::Value& _c)
+		{
+			r = run(docs, _c, clip);
+			if(!r.errors.empty() || r.changes.empty())
+				return r.errors.empty() ? std::string("nothing") : "refused: " + r.errors[0];
+			docs.set(r.changes[0].after);
+			return kinds(std::get<ed::MdSong>(r.changes[0].after));
+		};
+		const auto is = [](const std::string& _got, const std::string& _want, const char* _what) { check(_got == _want, std::string(_what) + ": " + _got); };
+		is(kinds(docs.songs.at(1)), "P P P L1 E", "the song before");
+		is(edit(cmd(R"({"op":"rowMove","s":1,"from":3,"to":2})")), "P P L1 P E", "the loop one row up");
+		is(edit(cmd(R"({"op":"rowMove","s":1,"from":2,"to":1})")), "P L0 P P E", "over its first row: it repeats the row above it");
+		is(edit(cmd(R"({"op":"rowMove","s":1,"from":1,"to":0})")), "refused: A loop needs a row above it to go back to", "to the top");
+		is(edit(cmd(R"({"op":"rowMove","s":1,"from":0,"to":1})")), "refused: A loop needs a row above it to go back to", "its only row below it");
+		is(edit(cmd(R"({"op":"copyRow","s":1,"i":1})")), "nothing", "copy the loop");
+		is(edit(cmd(R"({"op":"pasteRow","s":1,"i":0})")), "refused: A loop needs a row above it to go back to", "paste it at the top");
+		is(edit(cmd(R"({"op":"rowDelete","s":1,"i":0})")), "P P E", "a loop goes with the only row it repeats");
+
 		// The 256-row song is full.
 		r = run(docs, cmd(R"({"op":"rowInsert","s":0,"i":0,"row":{"kind":"halt"}})"), clip);
 		check(!r.errors.empty(), "a 257th row is refused");

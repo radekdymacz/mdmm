@@ -2871,6 +2871,10 @@ void soundPut()
 		&& edit(R"({"op":"machine","k":7,"t":26,"model":40})") && now.more[2].machines[2] == ed::g_mmRecPlay
 		&& edit(R"({"op":"machine","k":7,"t":26,"model":8})"), "REC-PLAY on a sound B, not on T3");
 	check(edit(R"({"op":"param","k":7,"t":26,"page":8,"i":1,"v":43})") && now.more[2].tracks[2].multiEnv[1] == 43, "the texture is B's page 8");
+	const auto before = docs.working;
+	check(edit(R"({"op":"multiEnv","k":7,"i":1,"v":99})") && now.tracks[5].multiEnv[1] == 99 && now.more[1].tracks[3].multiEnv[1] == 99
+		&& now.more[2].tracks[2].multiEnv[1] == 43, "ALL TRACKS' envelope: every track, and no sound B's texture");
+	docs.working = before;
 	{
 		// a saved sound: A's machine and pages, B's, B's MIDI page and texture
 		const auto hex = [](const std::initializer_list<int> _v) { std::string s; for(const auto v : _v) { char b[3]; std::snprintf(b, sizeof(b), "%02x", v); s += b; } return s; };
