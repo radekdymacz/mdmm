@@ -35,13 +35,13 @@
   },
   "newer": {
     "phone": {
-      "sha256": "42db5eaef005c217af076bfd619b64e91d319a168d65dbf700af482d9bccef87",
-      "bytes": 15249255,
+      "sha256": "be954c425067d40e442197f92a759d2b182ef92a460b3502be4840335c179934",
+      "bytes": 15270107,
       "original": true
     },
     "editors": {
-      "sha256": "9e8428beddccb7f1cb8ae50a58aaced1cfe0e9328bbd9befead31ea2b0d636de",
-      "bytes": 16367985,
+      "sha256": "0db79aa88020945d713df3f9977a13dc2d3b53892b0ec60b1aa57a3e3cf9c66c",
+      "bytes": 16388792,
       "original": true
     }
   }
